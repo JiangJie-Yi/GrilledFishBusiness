@@ -1,14 +1,18 @@
-"""The raw potatoes and sweet potatoes in their sacks (produce.glb, node "ProduceSacks"), after the photoscanned sack of potatoes the owner
-pointed to (looked at, nothing taken from it): three burlap sacks standing upright against the kitchen side of the bar, full to the brim,
-open (the owner's, 2026-11-10: they looked like barrels, or paper tubes wrapped in white cloth): heavy at the foot, slumped and bulging out,
-drawn in a little at the waist, lumpy all over where what's inside presses the cloth out; their mouths rolled down outward into a thick soft
-cuff, what's in them heaped up out of it, a few leaning on the cuff; a seam with its flap down the front; no woven bands (the sweet potatoes'
-tied round instead with a rough jute twine, its ends hanging); the weave coarse, pressed in (a normal map), and grimy toward the foot (one of
-potatoes, one of sweet potatoes, one of onions); a few have rolled out onto the floor in front.
+"""The row of raw vegetables at the cook's left (produce.glb). The sacks of potatoes, sweet potatoes and onions (node "ProduceSacks"), after the
+photoscanned sack of potatoes the owner pointed to (looked at, nothing taken from it): three burlap sacks standing upright against the kitchen
+side of the bar, full to the brim, open (the owner's, 2026-11-10: they looked like barrels, or paper tubes wrapped in white cloth): heavy at
+the foot, slumped and bulging out, drawn in a little at the waist, lumpy all over where what's inside presses the cloth out; their mouths
+rolled down outward into a thick soft cuff, what's in them heaped up out of it, a few leaning on the cuff; a seam with its flap down the front;
+no woven bands (the sweet potatoes' tied round instead with a rough jute twine, its ends hanging); the weave coarse, pressed in (a normal map),
+and grimy toward the foot; one of each rolled out onto the floor in front.
 
-And the sack of binchotan (node "CharcoalSack") that stands on the floor by the cook table, its crate on the table filled from it: the same
-sack in a darker cloth, a band of black stripes and a red stamp printed on it, the sticks standing up out of its mouth ("CharcoalStick0".."13":
-the game shows as many as the sack has left).
+In front of them two crates and a basket ("VegCrate", "VegCrate2", "VegBasket"). And the sack of binchotan (node "CharcoalSack") that stands on
+the floor by the cook table, its crate on the table filled from it: the same sack in a darker cloth, a band of black stripes and a red stamp
+printed on it, the sticks standing up out of its mouth ("CharcoalStick0".."13": the game shows as many as the sack has left).
+
+The vegetables themselves are blender/foodraw.py's (item 1834, the owner's 「老闆左邊那一排蔬果區，也請做得飽滿一些，現在看起來都還太虛」), one
+mesh a shape however many of it there are, let fall into what holds them one after another (blender/fall.py) till they stand heaped over its brim:
+the first so many of them, whatever the stock, lie as they would if the rest had never been put in.
 
 The game's frame, in the room's units: y up, the sacks along x (about 1.1 across), their backs to -z, the middle of their foot at the
 origin; the charcoal sack on its own, its foot's middle at the origin.
@@ -18,17 +22,22 @@ Run:
 """
 import math
 import os
+import random
 import sys
 
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Quaternion, Vector
+from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import common  # noqa: E402
 from common import *  # noqa: E402,F403
-from tubers import potato, potato_skin, sweet_potato, sweet_potato_skin  # noqa: E402
+import foodkit  # noqa: E402
+import foodraw  # noqa: E402
+from fall import Fall, any_way, fence, lay  # noqa: E402
+from fall import heap as fell  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -129,16 +138,20 @@ def liner_shade(u, v):
     return (deep * (0.86 + 0.14 * fine)).astype(np.float32)
 
 
-# (the potatoes' and sweet potatoes' own skins, as dug: blender/tubers.py)
-POTATO_SKIN, SWEET_SKIN = potato_skin(512), sweet_potato_skin(512, dug=True)
+def stream(at):
+    """the shared random numbers where they stood when this picture was first painted: each picture that stays is the one the owner settled, whatever
+    was painted before it is made now or not (item 1834)"""
+    common.rng = np.random.default_rng(7)
+    common.rng.bit_generator.advance(at)
+
+
+stream(133917)
 M = {
     # (no bands woven round them (the owner's: stiff and too regular, like a barrel's hoops), no creases' grime round them; the weave pressed
     # in, the cloth rough (0.95))
     "sackP": burlap("ProduceSackPotato", creases=False, nrm=WEAVE_N),
     "sackS": burlap("ProduceSackSweet", creases=False, nrm=WEAVE_N),
     "sackO": burlap("ProduceSackOnion", creases=False, nrm=WEAVE_N),
-    "potato": pbr("ProducePotato", (1, 1, 1), tex=image("produce_potato", POTATO_SKIN[0]), nrm=image("produce_potato_n", POTATO_SKIN[1], data=True), rough=0.85),
-    "sweet": pbr("ProduceSweetPotato", (1, 1, 1), tex=image("produce_sweet", SWEET_SKIN[0]), nrm=image("produce_sweet_n", SWEET_SKIN[1], data=True), rough=0.55),
     # (a rough jute twine, earthy yellow)
     "tie": pbr("ProduceTwine", tuple(lin("#b58f52")), rough=0.95),
     "sackC": burlap("CharcoalSackCloth", base=("#4a3c2a", "#9a8460"), stripes=True),
@@ -449,178 +462,376 @@ def tube_obj(name, pts, rad, mat, cyclic=False, res=0):
     parts.append(ob)
     return ob
 
-
-def world_bvh(objs):
-    """the objects (and what hangs from them) as one tree, where they are now"""
-    bpy.context.view_layer.update()
-    verts, polys = [], []
-    for o in objs:
-        for ob in [o] + list(o.children_recursive):
-            m = ob.matrix_world
-            base = len(verts)
-            verts += [m @ v.co for v in ob.data.vertices]
-            polys += [[base + i for i in pg.vertices] for pg in ob.data.polygons]
-    return BVHTree.FromPolygons(verts, polys)
-
-
-def settle(o, cloth, step=0.003, most=0.08):
-    """lifted until it's clear of the sack's cloth: resting on the cuff, or in the mouth, not through it; how far it went"""
-    up = 0.0
-    while cloth.overlap(world_bvh([o])) and up < most:
-        o.location.z += step
-        up += step
-    return up
+# ---- the vegetables (item 1834): every kind of them on one picture ("T_Produce": its colours, its normals, how rough it is), so all that's in a
+# container is one material's ----
+def harvest():
+    """each of foodraw's vegetables, one mesh each (its long way up), by its name"""
+    foods = [make() for make in foodraw.FOODS.values()]
+    page = foodkit.Page("Produce", foods).bake()
+    mat = foodkit.material("Produce", foodkit.to_image("T_Produce", page.colour), foodkit.to_image("T_Produce_N", page.normal, data=True),
+                           foodkit.to_image("T_Produce_M", foodkit.half(page.mask), data=True))
+    for f in foods:
+        # (the kit's Y up is Z here)
+        f.me.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+        while f.me.color_attributes:
+            f.me.color_attributes.remove(f.me.color_attributes[0])
+        f.me.materials.append(mat)
+    return {f.name: f.me for f in foods}
 
 
-# ---- the tubers, as the Ebisu and the lucky cats are made (the owner's): a clean, coarse grid of quads with what a detailed one looks like baked
-# onto it. (The real tubers were too many triangles; a picture painted for the heap, and then a shell laid over it with the heap baked on,
-# didn't look right: a heap of potatoes is its potatoes' outlines.) A few of each kind are made twice from one seed, at full detail and as a
-# coarse grid (the same shape, unwrapped the same way); the detailed one's skin and shape are baked onto the coarse one's own cell of a shared
-# picture (its colour, and a normal map, so the room's light shades it as if it were round and shows its eyes and creases), and every tuber
-# in the heaps and on the floor is one of these, turned and sized its own way.
-TUBER_CELL = 256
-TEMPLATES = [("potato", 11), ("potato", 23), ("potato", 37), ("potato", 41), ("sweet", 5), ("sweet", 17), ("sweet", 29)]
-POTATO_SIZE, SWEET_SIZE = 0.057, 0.05
+VEG = harvest()
 
 
-def to_srgb(c):
-    """linear light (as Cycles bakes it) to the sRGB an 8-bit picture holds (as the skins it was baked from were painted)"""
-    c = np.clip(c, 0, 1)
-    return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(c, 1 / 2.4) - 0.055).astype(np.float32)
-
-
-def tuber_pair(kind, seed_, k):
-    """a tuber twice from one seed: at full detail, and as a coarse grid of quads (12 round and 8 from pole to pole, a potato; 10 round and 10
-    along, a sweet potato: coarser and their outlines showed corners close up); set apart from the others while they're baked"""
-    out = []
-    for detail in (True, False):
-        name = f"Tuber{kind}{seed_}{'Hi' if detail else ''}"
-        if kind == "potato":
-            o = potato(name, M["potato"], size=POTATO_SIZE * 2.1, seed=seed_, seg=28 if detail else 12, rings=18 if detail else 8)
-        else:
-            o = sweet_potato(name, M["sweet"], length=SWEET_SIZE * 4.3, girth=SWEET_SIZE * 1.8, bend=0.1, seed=seed_,
-                             rings=28 if detail else 10, around=18 if detail else 10)
-        o.location = (k * 0.5, 3.0, 0.0)
-        out.append(o)
+def body_of(me):
+    """its biggest piece alone (an ear of corn without its torn husk, a radish without its leaves): what it falls by; leaves give, and lie on the
+    others"""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    left, pieces = set(bm.verts), []
+    while left:
+        piece, todo = set(), [left.pop()]
+        while todo:
+            v = todo.pop()
+            piece.add(v)
+            for e in v.link_edges:
+                w = e.other_vert(v)
+                if w in left:
+                    left.remove(w)
+                    todo.append(w)
+        pieces.append(piece)
+    big = max(pieces, key=len)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v not in big], context="VERTS")
+    out = bpy.data.meshes.new(me.name + "Body")
+    bm.to_mesh(out)
+    bm.free()
     return out
 
 
-def bake_tubers():
-    """each template's detailed twin baked onto it (Cycles, selected to active): its colour and its normal map, in its cell of one picture"""
-    sc = bpy.context.scene
-    sc.render.engine = "CYCLES"
-    sc.cycles.device = "CPU"
-    try:
-        sc.cycles.use_denoising = False
-    except AttributeError:
-        pass
-    W, H = TUBER_CELL * 4, TUBER_CELL * 2
-    col_img = bpy.data.images.new("TuberBakeColour", W, H, float_buffer=True)
-    nrm_img = bpy.data.images.new("TuberBakeNormal", W, H, float_buffer=True)
-    nrm_img.colorspace_settings.name = "Non-Color"
-    bake = bpy.data.materials.new("TuberBake")
-    bake.use_nodes = True
-    node = bake.node_tree.nodes.new("ShaderNodeTexImage")
-    bake.node_tree.nodes.active = node
-    lows = {}
-    for k, (kind, seed_) in enumerate(TEMPLATES):
-        hi, lo = tuber_pair(kind, seed_, k)
-        cx, cy = k % 4, k // 4
-        for d in lo.data.uv_layers.active.data:
-            d.uv = ((cx + 0.03 + d.uv.x * 0.94) / 4, (cy + 0.03 + d.uv.y * 0.94) / 2)
-        lo.data.materials.clear()
-        lo.data.materials.append(bake)
-        bpy.context.view_layer.update()
-        for img, kind_, kw in ((col_img, "DIFFUSE", {"pass_filter": {"COLOR"}}), (nrm_img, "NORMAL", {"normal_space": "TANGENT"})):
-            node.image = img
-            bpy.ops.object.select_all(action="DESELECT")
-            hi.select_set(True)
-            lo.select_set(True)
-            bpy.context.view_layer.objects.active = lo
-            sc.cycles.samples = 4
-            bpy.ops.object.bake(type=kind_, use_selected_to_active=True, cage_extrusion=0.005, max_ray_distance=0.02, margin=6,
-                                margin_type="EXTEND", use_clear=(k == 0), **kw)
-        me = hi.data
-        bpy.data.objects.remove(hi, do_unlink=True)
-        bpy.data.meshes.remove(me)
-        lows[(kind, seed_)] = lo
-    col = to_srgb(np.array(col_img.pixels[:], np.float32).reshape(H, W, 4)[..., :3])
-    nrm = np.array(nrm_img.pixels[:], np.float32).reshape(H, W, 4)[..., :3].copy()
-    if os.environ.get("TUBER_DEBUG"):
-        for nm, img in (("col", col_img), ("nrm", nrm_img)):
-            img.filepath_raw = os.path.join(os.environ["TUBER_DEBUG"], f"tuber_{nm}.png")
-            img.file_format = "PNG"
-            img.save()
-    bpy.data.images.remove(col_img)
-    bpy.data.images.remove(nrm_img)
-    mat = pbr("ProduceTuber", (1, 1, 1), tex=image("produce_tuber", col), nrm=image("produce_tuber_n", nrm, data=True), rough=0.8)
-    for lo in lows.values():
-        lo.data.materials.clear()
-        lo.data.materials.append(mat)
-    bpy.data.materials.remove(bake)
-    print("TUBER_TRIS", {f"{k}{s_}": sum(len(p.vertices) - 2 for p in lo.data.polygons) for (k, s_), lo in lows.items()})
-    return lows
+BODY = {k: body_of(VEG[k]) for k in ("Corn1", "Radish0")}
+# (one size in every container (item 1197, the owner's 「然後東西比例不太對」), foodraw's, the room's: each container's drawn this much up in the
+# game (Decor's SacksAt and VEG_AT))
+SACK_K, CRATE_K, BASKET_K = 1 / 1.4, 1 / 1.11, 1 / 1.1
 
 
-LOWS = bake_tubers()
-PLACED = {"potato": 0, "sweet": 0}
+def stood(rnd, tip):
+    """its stalk up, tipped as far as `tip` any way"""
+    a, t = rnd.uniform(0, 2 * math.pi), rnd.uniform(0, tip)
+    return lay((math.sin(t) * math.cos(a), math.cos(t), math.sin(t) * math.sin(a)), front=(1, 0, 0), roll=rnd.uniform(0, 2 * math.pi))
 
 
-def tuber(name, x, y, z, size, kind, rot=(0.0, 0.0, 0.0)):
-    """a potato or a sweet potato: one of the baked ones (each kind's in turn), its middle at (x, y, z), `size` as the old round ones were (a
-    potato about twice it long, a sweet potato about four times), turned by `rot`"""
-    ts = [t for t in TEMPLATES if t[0] == kind]
-    t = ts[PLACED[kind] % len(ts)]
-    PLACED[kind] += 1
-    o = bpy.data.objects.new(name, LOWS[t].data)
+def heap(fall, kinds, name, parent, scale, zone, turn, good, seed_, tries=60, vary=0.04):
+    """what's in one container, or one bin of it: `kinds`' vegetables let fall into it one after another (fall.py's heap): "<name>0", "<name>1"...
+    under `parent`, the first the lowest"""
+    at, backs = fell(fall, [BODY.get(k, VEG[k]) for k in kinds], scale, zone, turn, good, seed_, name, tries, vary)
+    made = [put(f"{name}{k}", VEG[kind], m, parent) for k, (kind, m) in enumerate(zip(kinds, at))]
+    print("HEAP", name, len(made), "of", len(kinds), "taken back", backs, "top", round(max(max((o.matrix_basis @ v.co).z for v in o.data.vertices) for o in made), 3))
+    return made
+
+
+def put(name, me, m, parent=None):
+    o = bpy.data.objects.new(name, me)
     bpy.context.collection.objects.link(o)
-    o.location = P(x, y, z)
-    o.rotation_euler = rot
-    o.scale = [size / (POTATO_SIZE if kind == "potato" else SWEET_SIZE)] * 3
+    o.matrix_basis = m
+    o.parent = parent
     parts.append(o)
     return o
 
 
-# ---- onions, carrots, burdock (the owner's: the sacks hold potatoes, onions and sweet potatoes; carrots and burdock in a crate beside them)
-def skin_picture(name, base, dark, streaks, lined=0.5, n=256):
-    """a vegetable's skin, u round it and v along it: `base` to `dark` in soft patches, `streaks` fine lines along it"""
-    u, v = grid01(n)
-    col = mix(lin(base), lin(dark), smooth(0.35, 0.75, fbm(n, 4, 6)))
-    lines = smooth(0.85, 1.0, np.abs(np.sin((u * streaks + (fbm(n, 2, 3) - 0.5) * 2.0) * np.pi)))
-    col = mix(col, lin(dark) * 0.75, lines * lined)
-    return image(name, col)
+def on_floor(name, me, x, z, turn, scale, floor=0.0):
+    """one by itself on the floor, over (x, z)"""
+    m = Matrix.Translation(P(x, 0, z)) @ turn.to_matrix().to_4x4() @ Matrix.Scale(scale, 4)
+    low = min((m @ v.co).z for v in me.vertices)
+    return put(name, me, Matrix.Translation((0, 0, floor + 0.001 - low)) @ m)
 
 
-def onion_picture(n=256):
-    """(item 532, the owner's 「洋蔥這怪怪的」: in lin()'s values put into a picture that's read as sRGB, its tan came out twice darkened, a
-    saturated orange marbled in big blotches, balls of bread) an onion's dry skin as it's seen (its colours written as they're meant to look):
-    golden brown, paper thin, fine veins running from its root up to its neck (u round it, v up it), a few torn patches of the outer skin off
-    showing the paler layer under it, browner and darker toward its root and its neck, a little sheen down its shoulders"""
-    u, v = grid01(n)
-    hx = lambda h: np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)], np.float32)
-    col = mix(hx("#b97a35"), hx("#9e6128"), smooth(0.3, 0.8, fbm(n, 3, 5)))
-    # (its veins: twenty-two round it, wavering a little, each a fine darker line)
-    wob = (fbm(n, 2, 4) - 0.5) * 0.06
-    vein = smooth(0.82, 1.0, np.abs(np.sin((u + wob) * 22 * np.pi)))
-    col = mix(col, hx("#6e4219"), vein * 0.5)
-    # (torn patches of the outer skin: paler, the veins faint in them, a darker edge round each)
-    tear = fbm(n, 4, 3)
-    patch = smooth(0.74, 0.78, tear)
-    col = mix(col, hx("#d9ae6e"), patch * 0.7)
-    col = mix(col, hx("#7a4c22"), np.clip(smooth(0.71, 0.74, tear) - patch, 0, 1) * 0.5)
-    # (darker toward the root and up the neck)
-    ends = np.maximum(smooth(0.2, 0.0, v), smooth(0.78, 1.0, v))
-    col = mix(col, hx("#5e3816"), ends * 0.65)
-    # (a soft sheen down its shoulders)
-    col = col * (1.0 + 0.12 * np.exp(-((v - 0.62) / 0.12) ** 2))[..., None]
-    return image("produce_onion", np.clip(col, 0, 1))
+def gone(things):
+    for o in things:
+        me = o.data
+        bpy.data.objects.remove(o, do_unlink=True)
+        bpy.data.meshes.remove(me)
+
+# ---- an emptied sack (item 417, the owner's 「有點怪，不真實」 over the emptied sacks: item 222 squashed the full sack to a third of its height,
+# and it read as a wooden bowl, its cuff a thick ring, its weave pressed into a grain, its lining a dark hollow): its sides rolled down to the
+# floor, as a shopkeeper rolls an emptied sack, a fat soft roll of the cloth all round, thick here and thin there, bunched tall and narrow
+# where it's pinched; inside it the sack's bottom lying flat in the light, a few creases running in from the roll. The game shows it in the
+# full sack's place when there's none of what it holds ("ProduceSackEmpty0" to 2) ----
+EMPTY_SEG, EMPTY_TUBE = 24, 8
+FLOOR_E = 0.006         # (the floor under the sacks in the game, over their foot: measured, tests/e2e/_sackfloor417.mjs: 0.0057)
 
 
-M["onion"] = pbr("ProduceOnion", (1, 1, 1), tex=onion_picture(), rough=0.5)
-M["onion_root"] = pbr("ProduceOnionRoot", tuple(lin("#b89a70")), rough=0.9)
-M["carrot"] = pbr("ProduceCarrot", (1, 1, 1), tex=skin_picture("produce_carrot", "#ec7f2c", "#c55a16", 10), rough=0.6)
-M["carrot_leaf"] = pbr("ProduceCarrotLeaf", tuple(lin("#4f8a34")), rough=0.7)
-M["gobo"] = pbr("ProduceGobo", (1, 1, 1), tex=skin_picture("produce_gobo", "#a98355", "#7d5c36", 18), rough=0.85)
+def empty_sack(name, cx, cz, r, mat="sackE", salt=0):
+    """an emptied sack rolled down: its roll round (cx, cz) about as wide as the sack stood (r), its bottom inside it on the floor"""
+    rnd = __import__("random").Random(salt * 6007 + 31)
+    ph = [rnd.uniform(0, 6.3) for _ in range(8)]
+    pinches = [(rnd.uniform(0, 2 * math.pi), rnd.uniform(0.12, 0.34)) for _ in range(6)]
+    # (the folds across the roll where the cloth's creased as it went round: narrow, here and there)
+    folds = [(rnd.uniform(0, 2 * math.pi), rnd.uniform(0.07, 0.14)) for _ in range(9)]
+
+    def wrap(d):
+        return math.atan2(math.sin(d), math.cos(d))
+
+    def pinch(a):
+        return min(0.5, sum(k * math.exp(-(wrap(a - pa) / 0.17) ** 2) for pa, k in pinches))
+
+    def ring_r(a):
+        # (out of round, as cloth lies: wider one way, a lobe or two)
+        return r * (0.96 + 0.06 * math.sin(2 * a + ph[0]) + 0.04 * math.sin(3 * a + ph[1]) + 0.02 * math.sin(5 * a + ph[7]))
+
+    def fold(a):
+        return sum(k * math.exp(-(wrap(a - fa) / 0.045) ** 2) for fa, k in folds)
+
+    def tube(a):
+        # (rolled unevenly: fatter here, thinner there; bunched where it's pinched, narrower and taller)
+        t = 0.034 * (1 + 0.3 * math.sin(3 * a + ph[2]) + 0.12 * math.sin(7 * a + ph[3]) + 0.06 * math.sin(13 * a + ph[4])) * (1 - fold(a))
+        k = pinch(a)
+        return t * (1 - 0.55 * k), t * (1 + 0.5 * k)
+
+    def at(x, y, z):
+        return P(x, y, max(WALL_Z + 0.004, z))
+
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new()
+    A = [2 * math.pi * j / EMPTY_SEG + ph[5] for j in range(EMPTY_SEG)]
+    # ---- the roll: a soft tube round, twisting a little as it goes (a rolled sock's), resting on the floor
+    rows = []
+    for k in range(EMPTY_TUBE):
+        row = []
+        for a in A:
+            R = ring_r(a)
+            th, tv = tube(a)
+            phi = 2 * math.pi * k / EMPTY_TUBE + 0.45 * math.sin(5 * a + ph[6])
+            ox, oy = math.cos(phi) * th, math.sin(phi) * tv
+            # (on the floor, its top up and down a little round as it lies)
+            row.append(bm.verts.new(at(cx + (R + ox) * math.cos(a), FLOOR_E + 0.001 + tv * (1 + 0.12 * math.sin(2 * a + ph[1])) + oy, cz + (R + ox) * math.sin(a))))
+        rows.append(row)
+    for k in range(EMPTY_TUBE):
+        k2 = (k + 1) % EMPTY_TUBE
+        for j in range(EMPTY_SEG):
+            j2 = (j + 1) % EMPTY_SEG
+            f = bm.faces.new((rows[k][j], rows[k][j2], rows[k2][j2], rows[k2][j]))
+            # (the weave as the standing sack's: twice round it; across the roll a strip of the picture's clean middle)
+            for loop, (jj, kk) in zip(f.loops, ((j, k), (j + 1, k), (j + 1, k + 1), (j, k + 1))):
+                loop[uv].uv = (jj / EMPTY_SEG * 2, 0.5 + kk / EMPTY_TUBE * 0.3)
+    # ---- the bottom: the sack's floor lying flat inside the roll, its edge tucked under the roll's inside, a few soft creases running in
+    bottom = []
+    for q, rho in enumerate((1.0, 0.62)):
+        ring_ = []
+        for a in A:
+            R = ring_r(a)
+            th, tv = tube(a)
+            rr = (R - 0.35 * th) * rho
+            y = FLOOR_E + 0.006 + 0.003 * rho * math.cos(6 * a + ph[7]) * (1 if q == 0 else 0.6)
+            ring_.append(bm.verts.new(at(cx + rr * math.cos(a), y, cz + rr * math.sin(a))))
+        bottom.append(ring_)
+    floor_ = []
+    for j in range(EMPTY_SEG):
+        j2 = (j + 1) % EMPTY_SEG
+        floor_.append(bm.faces.new((bottom[0][j], bottom[0][j2], bottom[1][j2], bottom[1][j])))
+    floor_ += ladder_fill(bm, bottom[1])
+    # (the bottom's picture laid flat across it, the cloth's clean middle)
+    for f in floor_:
+        for loop in f.loops:
+            q = loop.vert.co
+            loop[uv].uv = ((q.x - cx) / 0.54 + 0.5, 0.45 + (q.y + cz) / 0.68)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    o = mesh_object(name, bm, mat)
+    print("EMPTY_SACK", name, len(o.data.polygons), "faces")
+    return o
+
+
+# ---- the three sacks, standing close together, a little apart at their cuffs; the middle one a step back ----
+# (the counter's face behind them, in this frame (Decor's SACKS_AT puts it here): every sack's back pressed flat this side of it)
+WALL_Z = -0.255
+SACKS = [  # (x, z, height, radius, material, lean, what's in it)
+    # (squatter than they were, as full sacks of potatoes sag (the owner's, 2026-11-11: not like vases))
+    # (close together (the owner's, 2026-11-11): 0.39 apart, they were 0.43)
+    # (half as tall again (the owner's, 2026-11-11): 0.41, 0.45, 0.38 before)
+    # (fuller, 1.12 times as round (the owner's, 2026-11-11), a little further apart for it)
+    (-0.405, -0.035, 0.615, 0.172, "sackP", (-0.02, -0.014), "potato"),
+    (0.0, -0.04, 0.675, 0.181, "sackS", (0.006, -0.016), "sweet"),
+    (0.4, -0.045, 0.57, 0.167, "sackO", (0.02, -0.012), "onion"),
+]
+
+rims = []
+for i, (x, z, h, r, mat, lean, kind) in enumerate(SACKS):
+    front = math.pi / 2 + (i - 1) * 0.35
+    body, rim, top = open_sack(f"ProduceSack{i}", x, z, h, r, mat, lean, front=front, salt=i, tie=(kind == "sweet"))
+    rims.append((x + lean[0] * h, z + lean[1] * h, h, sum(top) / len(top)))
+    # (and the sack emptied, rolled down where it stands (item 417): the game's to show in its place when there's none of it)
+    empty_sack(f"ProduceSackEmpty{i}", x, z, r * 1.02, salt=i)
+# ---- what's in them, heaped up out of the cuff (item 1834; the owner's, 2026-11-17, "too perfunctory" of a flat dark disc with a few tubers laid
+# on it; till this item a low dome with a heap's picture baked on it, a ring of tubers round it): let fall in till they stand in a dome over the
+# cuff, those at its edge leaning on it. Some 1.7 times as big across as they were (item 1197 made them small, as big as the crates' vegetables
+# then), as everything in the row is now ----
+IN_SACKS = {
+    "potato": ("ProducePotato", [f"Potato{(k * 2 + k // 3) % 3}" for k in range(24)], lambda rnd, k: any_way(rnd)),
+    # (the sweet potatoes lying every way round, not on their ends)
+    "sweet": ("ProduceSweet", [f"Sweet{(k * 2 + k // 3) % 3}" for k in range(17)],
+              lambda rnd, k: lay((math.cos(a := rnd.uniform(0, 6.3)), rnd.uniform(-0.35, 0.35), math.sin(a)), roll=rnd.uniform(0, 6.3))),
+    # (the onions more or less on their roots, their necks up)
+    "onion": ("ProduceOnion", [f"Onion{(k + k // 2) % 2}" for k in range(20)], lambda rnd, k: stood(rnd, 1.0)),
+}
+DOME = 0.09                      # (how much higher the heap stands in the mouth's middle than at its cuff)
+bpy.context.view_layer.update()
+against = fence(-1.2, 1.2, 0.0, 1.4, WALL_Z - 0.03, WALL_Z)
+fall = Fall([against] + [bpy.data.objects[f"ProduceSack{i}{n}"] for i in range(3) for n in ("", "Inside")])
+for i, (tx, tz, h, R) in enumerate(rims):
+    name, kinds, turn = IN_SACKS[SACKS[i][6]]
+
+    def zone(rnd, k):
+        a, rho = rnd.uniform(0, 2 * math.pi), R * 0.98 * math.sqrt(rnd.random())
+        return tx + rho * math.cos(a), tz + rho * math.sin(a)
+
+    def good(x_, y_, z_, m):
+        rho = math.hypot(x_ - tx, z_ - tz) / R
+        return None if rho > 1.02 or y_ < h * 0.7 else y_ + DOME * rho * rho
+    heap(fall, kinds, name, None, SACK_K, zone, turn, good, 1834 + i)
+fall.done()
+gone([against])
+
+
+def sealed_sack(name, cx, cz, L, W, T, yaw, mat, salt=0, seg=16, NU=14, stand=False):
+    """a sack of potatoes not yet opened (the owner's, 2026-11-11, after a photo of old burlap sacks), lying on the floor as it was set down:
+    a pillow stuffed full, its ends sewn shut across into a thin flat lip, each end's two corners standing out in points (dog-ears), what's
+    inside pressing the cloth out in lumps, slumped flat under its own weight where it lies. Along x (L long) before it's turned `yaw`, W across,
+    T thick; its middle over (cx, cz), its underside on the floor. Its picture as the standing sacks': round it twice (u), along it (v).
+    `stand`: stood up on its end instead (the owner's, 2026-11-11), its sewn end at the top, its foot settled flatter and wider under its
+    weight, W across its front, T front to back"""
+    rnd = __import__("random").Random(salt * 131 + 7)
+    ph = [rnd.uniform(0, 6.3) for _ in range(6)]
+    lumps = [(rnd.uniform(-0.8, 0.8), rnd.uniform(0, 2 * math.pi), rnd.uniform(0.06, 0.11)) for _ in range(16)]
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new()
+    cy, sy = math.cos(yaw), math.sin(yaw)
+    rows = []
+    for i in range(NU + 1):
+        u = -1 + 2 * i / NU
+        # (full in its middle, drawn in to the sewn lip at its ends; the lip as wide as the sack, its corners drawn out a little further)
+        pinch = max(0.06, (1 - abs(u) ** 5)) ** 0.55
+        wide = 1 + 0.08 * abs(u) ** 8
+        if stand:
+            # (stood on it: its foot not sewn thin but settled, full and a little spread; its belly full; drawn in to shoulders up toward the
+            # sewn top, whose two corners stand out past them)
+            # (its top flat (the owner's, 2026-11-11): full nearly to the top, then closed quickly into the sewn edge, no sloping shoulders;
+            # shut tight there, a thin seam (it stood a hand's width open at the top, and looked unsealed))
+            pinch = max(0.7, (1 - abs(u) ** 6)) ** 0.4 if u < 0 else max(0.03, max(0.0, 1 - u ** 12) ** 0.3)
+            wide = (1 + 0.05 * math.cos(u * math.pi / 2) + (0.08 * abs(u) ** 3 if u < 0 else 0)) * (1 - 0.06 * max(0.0, u - 0.6) / 0.4) + 0.12 * max(0.0, u) ** 16
+        row = []
+        for j in range(seg):
+            th = 2 * math.pi * j / seg
+            y = T / 2 * pinch * math.sin(th)
+            # (slumped: flatter under, where it lies, than over)
+            if y < 0 and not stand:
+                y *= 0.6
+            z = W / 2 * wide * math.cos(th) * (0.88 + 0.12 * pinch)
+            # (the potatoes inside pressing it out here and there, more on top; a few soft creases across it)
+            bump = sum(amp * math.exp(-((u - lu) / 0.22) ** 2 - (math.atan2(math.sin(th - lt), math.cos(th - lt)) / 0.6) ** 2) for lu, lt, amp in lumps)
+            bump += 0.015 * math.sin(7 * u + ph[0] + 2 * th) * math.cos(3 * th + ph[1])
+            k = 1 + bump * pinch
+            x = L / 2 * u * (1 + 0.02 * math.sin(3 * th + ph[2]))
+            lx, ly, lz = x, y * k, z * k
+            if stand:
+                # (up on its end: along it up, across it along x, its thickness front to back; turned yaw about up)
+                X, Y, Z = lz, lx + L / 2, ly
+                row.append(bm.verts.new(P(cx + X * cy - Z * sy, max(0.0, Y), max(WALL_Z, cz + X * sy + Z * cy))))
+            else:
+                row.append(bm.verts.new(P(cx + lx * cy - lz * sy, ly + T / 2 * 0.6, cz + lx * sy + lz * cy)))
+        rows.append((row, (u + 1) / 2 * 0.9))
+    for q in range(NU):
+        (r0, v0), (r1, v1) = rows[q], rows[q + 1]
+        for j in range(seg):
+            j2 = (j + 1) % seg
+            f = bm.faces.new((r0[j], r0[j2], r1[j2], r1[j]))
+            for loop, (jj, vv) in zip(f.loops, ((j, v0), (j + 1, v0), (j + 1, v1), (j, v1))):
+                loop[uv].uv = (jj / seg * 2, vv)
+    # (the sewn ends closed across in a ladder)
+    ladder_fill(bm, rows[0][0])
+    ladder_fill(bm, rows[-1][0][::-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return mesh_object(name, bm, mat)
+
+
+# ---- a sack of potatoes not yet opened, stood up on its end beside the open ones, at the potatoes' end (the owner's, 2026-11-11: it lay
+# on the floor in front of them; stood up, clear of the counter's face behind) ----
+sealed_sack("ProduceSackSealed", -0.81, -0.08, 0.75, 0.38, 0.3, -0.12, "sackP", salt=3, stand=True)
+# ---- a few rolled out in front ----
+# (item 608, the owner's 「這顆馬鈴薯移到袋子腳邊」: at the potato sack's foot, on the floor between it and the sweet potatoes' sack, lying
+# front to back where they part; in front of them, at (-0.22, 0.29), it lay inside the root vegetables' crate since the crates came in
+# front of the sacks (item 262) and were drawn deeper (item 524). Item 1834: further in between them, as big as the rest are now, 1 cm and
+# more clear of both and of the crate's back (measured where they stand in the game))
+loose = on_floor("ProduceLoose0", VEG["Potato2"], -0.219, 0.1014, lay((0, 1, 0), front=(0.14, 0, 1)), SACK_K)
+# ---- (item 641, the Tester's: emptied and rolled down, the sacks either side of it laid their rolls 2.4 and 3.2 cm into it) each emptied
+# sack's roll pushed in round it toward its own middle, as cloth lies against something there: a column at a time (the roll's cross-section
+# at one bearing, moved as one, never squashed thin), as far as keeps it LOOSE_AIR clear of the potato, the columns either side taken part
+# of the way in, so it's a dent and not a step. (Its vertices kept 1.2 cm off: the faces between them come a little nearer, 0.3 cm at 0.6) ----
+LOOSE_AIR = 0.012
+
+
+def keep_off(name, cx, cz, other):
+    o = bpy.data.objects.get(name)
+    if o is None or o.type != "MESH":
+        return 0
+    bm = bmesh.new()
+    bm.from_object(other, bpy.context.evaluated_depsgraph_get())
+    bm.transform(other.matrix_world)
+    tree = BVHTree.FromBMesh(bm)
+    bm.free()
+    up = Vector((0.0001, 0.0002, 1.0)).normalized()
+
+    def clear(w):
+        n, q = 0, w.copy()
+        for _ in range(30):
+            hit = tree.ray_cast(q, up)
+            if hit[0] is None:
+                break
+            n += 1
+            q = hit[0] + up * 1e-5
+        if n % 2:
+            return False
+        f = tree.find_nearest(w)
+        return f[0] is None or f[3] >= LOOSE_AIR
+    mw = o.matrix_world
+    inv = mw.inverted()
+    # (each vertex's bearing round the sack's middle, the game's frame: its x, and z as Blender's -y)
+    cols = {}
+    for v in o.data.vertices:
+        w = mw @ v.co
+        a = round(math.atan2(-w.y - cz, w.x - cx), 4)
+        cols.setdefault(a, []).append(v)
+    keys = sorted(cols)
+    need = []
+    for a in keys:
+        rad = Vector((math.cos(a), -math.sin(a), 0.0))
+        s = 0.0
+        for v in cols[a]:
+            w = mw @ v.co
+            k = 0.0
+            while k < 0.09 and not clear(w - rad * k):
+                k += 0.002
+            s = max(s, k)
+        need.append(s)
+    n = len(keys)
+    moved = 0
+    for j, a in enumerate(keys):
+        s = max(need[j], 0.6 * max(need[j - 1], need[(j + 1) % n]), 0.3 * max(need[j - 2], need[(j + 2) % n]))
+        if s <= 0:
+            continue
+        rad = Vector((math.cos(a), -math.sin(a), 0.0))
+        for v in cols[a]:
+            v.co = inv @ ((mw @ v.co) - rad * s)
+        moved += 1
+    o.data.update()
+    return moved
+
+
+for i, (x, z, h, r, mat, lean, kind) in enumerate(SACKS):
+    print("KEPT_OFF", f"ProduceSackEmpty{i}", keep_off(f"ProduceSackEmpty{i}", x, z, loose), "columns")
+# (a potato and an onion: the owner's. Item 1834: before the sack that's not opened yet, beside the green peppers' crate: at (0.24, 0.31) it
+# lay under the wicker basket and half in it, since the owner set the basket there (item 524); at the onion sack's foot, as big as onions
+# are now, it stood in the way of the door of the fridge under the cook table, which swings over the floor there at 0.1)
+on_floor("ProduceLooseOnion", VEG["Onion0"], -0.92, 0.146, lay((0.75, 0.35, 0.55), roll=0.6), SACK_K)
+sack_parts = list(parts)
+
 def crate_wood(n=512, tones=("#b98f5c", "#e2c595"), salt=0):
     """an old produce crate's pine (the owner's, 2026-11-11: a better crate): planed boards gone grey-brown with use, the grain running
     along u, a knot or two, darker toward the board's ends and edges where it's handled and wet, and a nail's head in near each end"""
@@ -788,73 +999,8 @@ def crate_atlas(tones, salt, mark, origin, produce, stamp, soil=False):
     return out
 
 
+stream(2098664)
 M["crate"] = pbr("ProduceCrate", (1, 1, 1), tex=image("produce_crate", crate_atlas(("#b98f5c", "#e2c595"), 0, "山", "高知県産", "夏野菜", "秀")), rough=0.8)
-
-
-def lathe_veg(name, prof, seg, mat):
-    """a vegetable turned from `prof` [(radius, height)...] bottom to top, `seg` round, its ends closed (filled in rows on export, no fan to a
-    centre point); u round it, v up it"""
-    bm = bmesh.new()
-    uvl = bm.loops.layers.uv.new()
-    rows = [[bm.verts.new((r * math.cos(2 * math.pi * j / seg), r * math.sin(2 * math.pi * j / seg), z)) for j in range(seg)] for r, z in prof]
-    for k in range(len(rows) - 1):
-        for j in range(seg):
-            j2 = (j + 1) % seg
-            f = bm.faces.new((rows[k][j], rows[k][j2], rows[k + 1][j2], rows[k + 1][j]))
-            for l, (uu, vv) in zip(f.loops, ((j, k), (j + 1, k), (j + 1, k + 1), (j, k + 1))):
-                l[uvl].uv = (uu / seg, vv / (len(rows) - 1))
-    bm.faces.new(list(reversed(rows[0])))
-    bm.faces.new(rows[-1])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return mesh_object(name, bm, mat)
-
-
-def onion(name, x, y, z, size, rot=(0.0, 0.0, 0.0), coarse=False):
-    """a yellow onion: a squat ball drawn up into a pointed neck, a flat root end with a short tuft; `size` its radius; 12 round. `coarse`:
-    one deep in a sack's heap (item 1197: small there, and many of them), 8 round and its profile in fewer steps"""
-    rnd = __import__("random").Random(name)
-    sq = 0.82 + 0.1 * rnd.random()
-    # (item 532: its base flatter and its shoulders drawn up into a longer neck, so it reads an onion and not a ball from any side)
-    prof = [(0.3, -0.84), (0.7, -0.74), (0.96, -0.46), (1.0, -0.12), (0.9, 0.26), (0.62, 0.6), (0.3, 0.88), (0.12, 1.14), (0.05, 1.42)]
-    if coarse:
-        prof = [(0.3, -0.84), (0.9, -0.62), (1.0, -0.12), (0.84, 0.36), (0.42, 0.8), (0.1, 1.2), (0.05, 1.42)]
-    # (10 round (item 555: 12; an onion's outline as round, its veins in its picture))
-    o = lathe_veg(name, [(r * size, h * size * sq) for r, h in prof], 8 if coarse else 10, "onion")
-    o.location = P(x, y, z)
-    o.rotation_euler = rot
-    root = lathe_veg(name + "Root", [(0.22 * size, -0.95 * size * sq), (0.26 * size, -0.86 * size * sq)], 8, "onion_root")
-    root.parent = o
-    return o
-
-
-def carrot(name, x, y, z, length, rot):
-    """a carrot: a long taper from its shoulder to a thin tip, 8 round; three stalks of its leaves cut short above the shoulder"""
-    r = length * 0.12
-    prof = [(0.06 * r, -length * 0.5)] + [(r * (0.25 + 0.75 * t ** 0.7), -length * 0.5 + length * t) for t in (0.2, 0.45, 0.7, 0.9)]
-    prof += [(r * 0.9, length * 0.5), (r * 0.5, length * 0.53)]
-    o = lathe_veg(name, prof, 8, "carrot")
-    o.location = P(x, y, z)
-    o.rotation_euler = rot
-    for k in range(3):
-        a = 2 * math.pi * k / 3
-        bpy.ops.mesh.primitive_cylinder_add(vertices=4, radius=r * 0.12, depth=length * 0.35,
-                                            location=(math.cos(a) * r * 0.25, math.sin(a) * r * 0.25, length * 0.53 + length * 0.16),
-                                            rotation=(math.cos(a) * 0.25, math.sin(a) * 0.25, 0))
-        lf = active()
-        lf.name = f"{name}Leaf{k}"
-        lf.data.materials.append(M["carrot_leaf"])
-        lf.parent = o
-        parts.append(lf)
-    return o
-
-
-def gobo(name, x, y, z, length, rot, thick=1.0):
-    """a burdock root: long and thin, a little thicker at its top, 6 round; `thick`, as much thicker or thinner than the usual"""
-    r = 0.012 * thick
-    o = lathe_veg(name, [(r * 0.35, -length / 2), (r * 0.8, -length / 4), (r, 0.0), (r * 1.1, length / 4), (r * 1.15, length / 2)], 6, "gobo")
-    o.location = P(x, y, z)
-    o.rotation_euler = rot
-    return o
 
 
 # (item 1194, the owner's 「然後木箱的豐富度不太夠」: every board of a crate was the same picture, its knot and its nails in the same place on
@@ -894,575 +1040,6 @@ def board(name, cx, cy, cz, w, h, d, strip=None, flip=False, face=None):
     return o
 
 
-# ---- what fills each sack's mouth (the owner's, 2026-11-17: "too perfunctory": the open sacks showed their mouth as a flat dark disc, a few
-# tubers laid on it): a low dome of quads across the mouth with a heap of that sack's tubers baked onto it (colour and normal map, as the
-# tubers themselves are), the loose tubers still standing out of it. One mesh a sack ("ProducePotatoHeap", "ProduceSweetHeap",
-# "ProduceOnionHeap"), for the game to hide with the rest of what's in the sack when there's none left ----
-HEAP_TOP, HEAP_EDGE, HEAP_N, HEAP_PX = 0.04, -0.012, 10, 512
-# (item 1197, the owner's 「然後東西比例不太對」: the sacks' potatoes, sweet potatoes and onions were made big (a potato 12 cm long, a sweet
-# potato 21 by 9, an onion 9 across) and the sacks are drawn 1.4 times (the owner's): 17, 30 and 12.6 cm in the room, beside the crates'
-# tomatoes at their 7 cm drawn 1.11 times (7.8 cm), a sweet potato wider than the sack's mouth. Each kind as much smaller, the sacks as they
-# were: in the room a potato 10 cm, a sweet potato 21 by 8.8, an onion 9 across, as the crates' vegetables are, a little over their size;
-# their heaps in the mouths more of them for it; the sweet potatoes a little smaller again, 19 by 7.8, and their skin as dug (tubers.py))
-TUBER_K = {"potato": 0.6, "sweet": 0.62, "onion": 0.71}
-HEAP_REACH = 0.98                # (how far out toward the cloth, of the mouth's radius)
-HEAP_NAMES = {"potato": "ProducePotatoHeap", "sweet": "ProduceSweetHeap", "onion": "ProduceOnionHeap"}
-
-
-def drop(o):
-    """a part made only to be baked from: out of the scene and the parts list, its children with it"""
-    for c in list(o.children):
-        drop(c)
-    if o in parts:
-        parts.remove(o)
-    me = o.data
-    bpy.data.objects.remove(o, do_unlink=True)
-    if me is not None and me.users == 0 and isinstance(me, bpy.types.Mesh):
-        bpy.data.meshes.remove(me)
-
-
-def heap_hi(kind, tx, tz, h, R, rnd):
-    """the detailed heap to bake from: the tubers close-packed in a dome over the mouth (jittered rows, a little sunk, turned every way)"""
-    out = []
-    step = {"potato": 0.062, "sweet": 0.066, "onion": 0.058}[kind]
-    n = int(R * 1.2 / step) + 1
-    k = 0
-    for gi in range(-n, n + 1):
-        for gj in range(-n, n + 1):
-            dx, dz = gi * step + rnd.uniform(-0.012, 0.012) + (0.5 * step if gj % 2 else 0.0), gj * step * 0.9 + rnd.uniform(-0.012, 0.012)
-            rr = math.hypot(dx, dz) / R
-            if rr > 1.15:
-                continue
-            y = h + HEAP_EDGE + (HEAP_TOP - HEAP_EDGE) * max(0.0, 1 - min(rr, 1.0) ** 2.2) ** 0.8 - 0.006
-            at_ = P(tx + dx, y, tz + dz)
-            if kind == "potato":
-                o = potato(f"HeapHi{k}", M["potato"], size=0.057 * 2.1 * rnd.uniform(0.82, 1.0), seed=rnd.choice([11, 23, 37, 41]), seg=24, rings=16)
-                o.rotation_euler = (rnd.uniform(0, 6.3), rnd.uniform(0, 6.3), rnd.uniform(0, 6.3))
-            elif kind == "sweet":
-                o = sweet_potato(f"HeapHi{k}", M["sweet"], length=0.05 * 4.3 * rnd.uniform(0.8, 1.0), girth=0.05 * 1.8, bend=0.1,
-                                 seed=rnd.choice([5, 17, 29]), rings=22, around=16)
-                o.rotation_euler = (rnd.uniform(-0.3, 0.3), rnd.uniform(-0.35, 0.35), rnd.uniform(0, 6.3))
-            else:
-                o = onion(f"HeapHi{k}", 0, 0, 0, 0.044 * rnd.uniform(0.85, 1.0), rot=(rnd.uniform(-0.6, 0.6), rnd.uniform(-0.6, 0.6), rnd.uniform(0, 6.3)))
-                for c in list(o.children):
-                    drop(c)
-                bpy.context.view_layer.objects.active = o
-                o.modifiers.new("fine", "SUBSURF").levels = 1
-                bpy.ops.object.modifier_apply(modifier="fine")
-            o.location = at_
-            if o not in out:
-                out.append(o)
-            k += 1
-    return out
-
-
-def bake_heap(name, hi, low, ground=(0.2, 0.12, 0.07)):
-    """the heap's colour and normals baked from `hi` onto `low` (Cycles, selected to active), into pictures of their own; (colour, normal)"""
-    sc = bpy.context.scene
-    sc.render.engine = "CYCLES"
-    sc.cycles.device = "CPU"
-    sc.cycles.samples = 4
-    try:
-        sc.cycles.use_denoising = False
-    except AttributeError:
-        pass
-    S = HEAP_PX
-    col_img = bpy.data.images.new(name + "Colour", S, S, float_buffer=True)
-    nrm_img = bpy.data.images.new(name + "Normal", S, S, float_buffer=True)
-    nrm_img.colorspace_settings.name = "Non-Color"
-    # (a flat colour of the tubers' own (`ground`, linear) and a flat normal under them, for where a ray finds nothing)
-    fill = np.zeros((S, S, 4), np.float32)
-    fill[..., :3] = ground
-    fill[..., 3] = 1
-    col_img.pixels = fill.ravel()
-    fill[..., :3] = (0.5, 0.5, 1.0)
-    nrm_img.pixels = fill.ravel()
-    bake = bpy.data.materials.new("HeapBake")
-    bake.use_nodes = True
-    node = bake.node_tree.nodes.new("ShaderNodeTexImage")
-    bake.node_tree.nodes.active = node
-    low.data.materials.clear()
-    low.data.materials.append(bake)
-    bpy.context.view_layer.update()
-    for img, kind_, kw in ((col_img, "DIFFUSE", {"pass_filter": {"COLOR"}}), (nrm_img, "NORMAL", {"normal_space": "TANGENT"})):
-        node.image = img
-        bpy.ops.object.select_all(action="DESELECT")
-        for o in hi:
-            o.select_set(True)
-        low.select_set(True)
-        bpy.context.view_layer.objects.active = low
-        bpy.ops.object.bake(type=kind_, use_selected_to_active=True, cage_extrusion=0.03, max_ray_distance=0.06, margin=8,
-                            margin_type="EXTEND", use_clear=False, **kw)
-    col = to_srgb(np.array(col_img.pixels[:], np.float32).reshape(S, S, 4)[..., :3])
-    nrm = np.array(nrm_img.pixels[:], np.float32).reshape(S, S, 4)[..., :3].copy()
-    bpy.data.images.remove(col_img)
-    bpy.data.images.remove(nrm_img)
-    bpy.data.materials.remove(bake)
-    return col, nrm
-
-
-def heap_of(kind, tx, tz, h, top, A0, cloth=None):
-    """a sack's heap under the loose ones on top: real tubers (onions), close-packed across its mouth a little sunk, each one of the baked
-    templates turned and sized its own way, lifted clear of the cloth; joined into one mesh for the game to hide with the rest when the sack's
-    empty (item 314, the owner's, 2026-11-18: 「貼圖有點怪」「原本地瓜、馬鈴薯、洋蔥的貼圖還比較好看些」: a heap of tubers baked onto a dome over the
-    mouth read as flat red shards and blotches, its colours off the tubers' own; a heap of potatoes is its potatoes' outlines, as e64b275e
-    found trying a painted heap and a baked shell)"""
-    rnd = __import__("random").Random(len(parts) * 17 + 3)
-    seg = len(top)
-    R = sum(top) / seg
-    step = {"potato": 0.064, "sweet": 0.08, "onion": 0.064}[kind] * TUBER_K[kind] * 1.1
-    keep = {"potato": 0.07, "sweet": 0.06, "onion": 0.055}[kind] * TUBER_K[kind]
-    K = TUBER_K[kind]
-    n = int(R / step) + 1
-    made = []
-    k = 0
-    for gi in range(-n, n + 1):
-        for gj in range(-n, n + 1):
-            dx = gi * step + (0.5 * step if gj % 2 else 0.0) + rnd.uniform(-0.01, 0.01) * K
-            dz = gj * step * 0.88 + rnd.uniform(-0.01, 0.01) * K
-            r = math.hypot(dx, dz)
-            if r > R - keep:
-                continue
-            y = h + 0.002 + 0.02 * max(0.0, 1 - (r / R) ** 2)
-            name = f"{HEAP_NAMES[kind]}Part{k}"
-            if kind == "potato":
-                o = tuber(name, tx + dx, y, max(WALL_Z + 0.04 * K, tz + dz), 0.054 * K * rnd.uniform(0.9, 1.05), "potato",
-                          rot=(rnd.uniform(0, 6.3), rnd.uniform(0, 6.3), rnd.uniform(0, 6.3)))
-            elif kind == "sweet":
-                o = tuber(name, tx + dx, y, max(WALL_Z + 0.04 * K, tz + dz), 0.047 * K * rnd.uniform(0.9, 1.05), "sweet",
-                          rot=(rnd.uniform(-0.2, 0.2), rnd.uniform(-0.3, 0.3), rnd.uniform(0, 6.3)))
-            else:
-                o = onion(name, tx + dx, y, max(WALL_Z + 0.04 * K, tz + dz), 0.041 * K * rnd.uniform(0.9, 1.05),
-                          rot=(rnd.uniform(-0.6, 0.6), rnd.uniform(-0.6, 0.6), rnd.uniform(0, 6.3)), coarse=True)
-            made.append(o)
-            k += 1
-    # (each its own copy (the templates' meshes are shared), lifted clear of the cloth as the loose ones are, the little roots of an onion with it)
-    for o in made:
-        if o.data.users > 1:
-            o.data = o.data.copy()
-        if cloth is not None:
-            settle(o, cloth)
-    # (item 1197: the smaller tubers close-packed lie into one another; a face of one with every corner inside a neighbour can't be seen, and
-    # goes, as the deep ones do below: the heap's potatoes were 6,340 triangles, 39 of them)
-    bpy.context.view_layer.update()
-    trees = [(o, world_bvh([o]), o.matrix_world.translation.copy()) for o in made]
-    buried_n = 0
-    for o in made:
-        mw = o.matrix_world.copy()
-        c = mw.translation
-        near = [t for (q, t, qc) in trees if q is not o and (qc - c).length < 0.16 * K + 0.03]
-        if not near:
-            continue
-        bm = bmesh.new()
-        bm.from_mesh(o.data)
-
-        def buried(v):
-            p = mw @ v.co
-            for t in near:
-                loc, nrm, _, _ = t.find_nearest(p)
-                if loc is not None and (p - loc).dot(nrm) < -0.0005:
-                    return True
-            return False
-        vin = {v.index: buried(v) for v in bm.verts}
-        gone = [f for f in bm.faces if all(vin[v.index] for v in f.verts)]
-        buried_n += len(gone)
-        bmesh.ops.delete(bm, geom=gone, context="FACES")
-        bm.to_mesh(o.data)
-        bm.free()
-    print("HEAP_BURIED", HEAP_NAMES[kind], buried_n, "faces")
-    every = []
-    for o in made:
-        every.append(o)
-        for c in list(o.children):
-            if c.type == "MESH":
-                if c.data.users > 1:
-                    c.data = c.data.copy()
-                every.append(c)
-    for o in every:
-        if o in parts:
-            parts.remove(o)
-    bpy.ops.object.select_all(action="DESELECT")
-    for o in every:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = made[0]
-    for o in every:
-        if o.parent is not None:
-            mw = o.matrix_world.copy()
-            o.parent = None
-            o.matrix_world = mw
-    bpy.ops.object.join()
-    heap = bpy.context.view_layer.objects.active
-    heap.name = HEAP_NAMES[kind]
-    heap.data.name = HEAP_NAMES[kind]
-    # (item 555: what of the heap can't be seen dropped: a face wholly down in the sack, 2.5 cm under the mouth's edge (behind the cuff,
-    # under the tubers over it), or facing down onto the ones under it and under the mouth's edge. Not nearer the mouth than that: a tuber's
-    # ink line is drawn from its far side too, and cut there its outline went missing against the lining)
-    bm = bmesh.new()
-    bm.from_mesh(heap.data)
-    mw = heap.matrix_world
-    rot = mw.to_3x3()
-    before = len(bm.faces)
-    deep = lambda f, d: all((mw @ v.co).z < h - d for v in f.verts)
-    gone = [f for f in bm.faces if deep(f, 0.025) or ((rot @ f.normal).normalized().z < -0.55 and deep(f, 0.01))]
-    bmesh.ops.delete(bm, geom=gone, context="FACES")
-    bm.to_mesh(heap.data)
-    bm.free()
-    print("HEAP_CULL", HEAP_NAMES[kind], before, "->", before - len(gone))
-    parts.append(heap)
-    print("HEAP", HEAP_NAMES[kind], len(made), "tubers, tris", sum(len(f.vertices) - 2 for f in heap.data.polygons))
-    return heap
-
-
-# ---- an emptied sack (item 417, the owner's 「有點怪，不真實」 over the emptied sacks: item 222 squashed the full sack to a third of its height,
-# and it read as a wooden bowl, its cuff a thick ring, its weave pressed into a grain, its lining a dark hollow): its sides rolled down to the
-# floor, as a shopkeeper rolls an emptied sack, a fat soft roll of the cloth all round, thick here and thin there, bunched tall and narrow
-# where it's pinched; inside it the sack's bottom lying flat in the light, a few creases running in from the roll. The game shows it in the
-# full sack's place when there's none of what it holds ("ProduceSackEmpty0" to 2) ----
-EMPTY_SEG, EMPTY_TUBE = 24, 8
-FLOOR_E = 0.006         # (the floor under the sacks in the game, over their foot: measured, tests/e2e/_sackfloor417.mjs: 0.0057)
-
-
-def empty_sack(name, cx, cz, r, mat="sackE", salt=0):
-    """an emptied sack rolled down: its roll round (cx, cz) about as wide as the sack stood (r), its bottom inside it on the floor"""
-    rnd = __import__("random").Random(salt * 6007 + 31)
-    ph = [rnd.uniform(0, 6.3) for _ in range(8)]
-    pinches = [(rnd.uniform(0, 2 * math.pi), rnd.uniform(0.12, 0.34)) for _ in range(6)]
-    # (the folds across the roll where the cloth's creased as it went round: narrow, here and there)
-    folds = [(rnd.uniform(0, 2 * math.pi), rnd.uniform(0.07, 0.14)) for _ in range(9)]
-
-    def wrap(d):
-        return math.atan2(math.sin(d), math.cos(d))
-
-    def pinch(a):
-        return min(0.5, sum(k * math.exp(-(wrap(a - pa) / 0.17) ** 2) for pa, k in pinches))
-
-    def ring_r(a):
-        # (out of round, as cloth lies: wider one way, a lobe or two)
-        return r * (0.96 + 0.06 * math.sin(2 * a + ph[0]) + 0.04 * math.sin(3 * a + ph[1]) + 0.02 * math.sin(5 * a + ph[7]))
-
-    def fold(a):
-        return sum(k * math.exp(-(wrap(a - fa) / 0.045) ** 2) for fa, k in folds)
-
-    def tube(a):
-        # (rolled unevenly: fatter here, thinner there; bunched where it's pinched, narrower and taller)
-        t = 0.034 * (1 + 0.3 * math.sin(3 * a + ph[2]) + 0.12 * math.sin(7 * a + ph[3]) + 0.06 * math.sin(13 * a + ph[4])) * (1 - fold(a))
-        k = pinch(a)
-        return t * (1 - 0.55 * k), t * (1 + 0.5 * k)
-
-    def at(x, y, z):
-        return P(x, y, max(WALL_Z + 0.004, z))
-
-    bm = bmesh.new()
-    uv = bm.loops.layers.uv.new()
-    A = [2 * math.pi * j / EMPTY_SEG + ph[5] for j in range(EMPTY_SEG)]
-    # ---- the roll: a soft tube round, twisting a little as it goes (a rolled sock's), resting on the floor
-    rows = []
-    for k in range(EMPTY_TUBE):
-        row = []
-        for a in A:
-            R = ring_r(a)
-            th, tv = tube(a)
-            phi = 2 * math.pi * k / EMPTY_TUBE + 0.45 * math.sin(5 * a + ph[6])
-            ox, oy = math.cos(phi) * th, math.sin(phi) * tv
-            # (on the floor, its top up and down a little round as it lies)
-            row.append(bm.verts.new(at(cx + (R + ox) * math.cos(a), FLOOR_E + 0.001 + tv * (1 + 0.12 * math.sin(2 * a + ph[1])) + oy, cz + (R + ox) * math.sin(a))))
-        rows.append(row)
-    for k in range(EMPTY_TUBE):
-        k2 = (k + 1) % EMPTY_TUBE
-        for j in range(EMPTY_SEG):
-            j2 = (j + 1) % EMPTY_SEG
-            f = bm.faces.new((rows[k][j], rows[k][j2], rows[k2][j2], rows[k2][j]))
-            # (the weave as the standing sack's: twice round it; across the roll a strip of the picture's clean middle)
-            for loop, (jj, kk) in zip(f.loops, ((j, k), (j + 1, k), (j + 1, k + 1), (j, k + 1))):
-                loop[uv].uv = (jj / EMPTY_SEG * 2, 0.5 + kk / EMPTY_TUBE * 0.3)
-    # ---- the bottom: the sack's floor lying flat inside the roll, its edge tucked under the roll's inside, a few soft creases running in
-    bottom = []
-    for q, rho in enumerate((1.0, 0.62)):
-        ring_ = []
-        for a in A:
-            R = ring_r(a)
-            th, tv = tube(a)
-            rr = (R - 0.35 * th) * rho
-            y = FLOOR_E + 0.006 + 0.003 * rho * math.cos(6 * a + ph[7]) * (1 if q == 0 else 0.6)
-            ring_.append(bm.verts.new(at(cx + rr * math.cos(a), y, cz + rr * math.sin(a))))
-        bottom.append(ring_)
-    floor_ = []
-    for j in range(EMPTY_SEG):
-        j2 = (j + 1) % EMPTY_SEG
-        floor_.append(bm.faces.new((bottom[0][j], bottom[0][j2], bottom[1][j2], bottom[1][j])))
-    floor_ += ladder_fill(bm, bottom[1])
-    # (the bottom's picture laid flat across it, the cloth's clean middle)
-    for f in floor_:
-        for loop in f.loops:
-            q = loop.vert.co
-            loop[uv].uv = ((q.x - cx) / 0.54 + 0.5, 0.45 + (q.y + cz) / 0.68)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    o = mesh_object(name, bm, mat)
-    print("EMPTY_SACK", name, len(o.data.polygons), "faces")
-    return o
-
-
-# ---- the three sacks, standing close together, a little apart at their cuffs; the middle one a step back ----
-# (the counter's face behind them, in this frame (Decor's SACKS_AT puts it here): every sack's back pressed flat this side of it)
-WALL_Z = -0.255
-SACKS = [  # (x, z, height, radius, material, lean, what's in it)
-    # (squatter than they were, as full sacks of potatoes sag (the owner's, 2026-11-11: not like vases))
-    # (close together (the owner's, 2026-11-11): 0.39 apart, they were 0.43)
-    # (half as tall again (the owner's, 2026-11-11): 0.41, 0.45, 0.38 before)
-    # (fuller, 1.12 times as round (the owner's, 2026-11-11), a little further apart for it)
-    (-0.405, -0.035, 0.615, 0.172, "sackP", (-0.02, -0.014), "potato"),
-    (0.0, -0.04, 0.675, 0.181, "sackS", (0.006, -0.016), "sweet"),
-    (0.4, -0.045, 0.57, 0.167, "sackO", (0.02, -0.012), "onion"),
-]
-
-
-def lean_out(a, tilt):
-    """turned to lie along the way out of the sack at bearing `a` (the game's: from +x toward +z), tipped `tilt` down at its outer end (a
-    tuber lies along its own x)"""
-    return (0.0, tilt, -a)
-
-
-for i, (x, z, h, r, mat, lean, kind) in enumerate(SACKS):
-    front = math.pi / 2 + (i - 1) * 0.35
-    body, rim, top = open_sack(f"ProduceSack{i}", x, z, h, r, mat, lean, front=front, salt=i, tie=(kind == "sweet"))
-    cloth = world_bvh([o for o in parts if o.name.startswith(f"ProduceSack{i}") and "Inside" not in o.name])
-    mouth = sum(top) / len(top)
-    tx, tz = x + lean[0] * h, z + lean[1] * h
-    heap = []
-    # (what's in it, heaped up out of the cuff: a ring round inside the mouth at heights each its own, more on top, as full as a sack can
-    # be; a couple at the front leaning out on the cuff)
-    # (item 1197: each kind TUBER_K as big, and as much lower over the mouth; the ring and the edge where they were, the ones on top closer)
-    K = TUBER_K[kind]
-    if kind == "potato":
-        for k in range(7):
-            a = 2 * math.pi * k / 7 + 0.3
-            heap.append(tuber(f"ProducePotato{i}{k}", tx + mouth * 0.55 * math.cos(a), h + (0.012 + 0.01 * ((k * 3) % 4) / 3) * K, tz + mouth * 0.55 * math.sin(a),
-                              0.057 * K, "potato", rot=(k * 0.7, k * 1.3 + a, k * 0.4)))
-        for k, da in enumerate((-0.7, 0.75)):
-            a = front + da
-            heap.append(tuber(f"ProducePotatoEdge{i}{k}", tx + mouth * 0.84 * math.cos(a), h + 0.022 * K, tz + mouth * 0.84 * math.sin(a), 0.056 * K, "potato",
-                              rot=lean_out(a, 0.35)))
-        for k, (dx_, dz_, dy) in enumerate([(-0.035, -0.02, 0.0), (0.04, -0.015, 0.012), (0.0, 0.04, 0.006)]):
-            heap.append(tuber(f"ProducePotatoTop{i}{k}", tx + dx_ * K, h + (0.062 + dy) * K, tz + dz_ * K, 0.056 * K, "potato", rot=(k * 1.1, k * 0.7, k * 0.9)))
-    elif kind == "onion":
-        for k in range(6):
-            a = 2 * math.pi * k / 6 + i
-            heap.append(onion(f"ProduceOnion{i}{k}", tx + mouth * 0.55 * math.cos(a), h + (0.018 + 0.008 * (k % 3) / 2) * K, tz + mouth * 0.55 * math.sin(a), 0.045 * K,
-                              rot=(0.3 * math.cos(a), 0.3 * math.sin(a), k)))
-        for k, da in enumerate((-0.75, 0.7)):
-            a = front + da
-            heap.append(onion(f"ProduceOnionEdge{i}{k}", tx + mouth * 0.86 * math.cos(a), h + 0.03 * K, tz + mouth * 0.86 * math.sin(a), 0.043 * K,
-                              rot=(0.5 * math.sin(a), -0.5 * math.cos(a), k * 1.7)))
-        for k, (dx_, dz_, dy) in enumerate([(-0.03, -0.02, 0.0), (0.035, 0.0, 0.008), (0.0, 0.04, 0.004)]):
-            heap.append(onion(f"ProduceOnionTop{i}{k}", tx + dx_ * K, h + (0.068 + dy) * K, tz + dz_ * K, 0.044 * K, rot=(0.2 * k, -0.15 * k, k)))
-    else:
-        for k, (dx_, dz_, dy, a) in enumerate([(-0.06, -0.05, 0.0, 0.4), (0.07, 0.0, 0.012, -0.6), (-0.02, 0.07, 0.004, 1.2), (0.03, -0.02, 0.05, 0.1)]):
-            heap.append(tuber(f"ProduceSweet{i}{k}", tx + dx_, h + (0.014 + dy) * K, tz + dz_, 0.05 * K, "sweet", rot=(0.0, 0.15 * k, a)))
-        # (two at the front's sides: one laid out over the cuff, one stood up out of the heap against it)
-        for k, (da, rr_, dy, tilt) in enumerate(((-0.6, 0.74, 0.03, 0.32), (0.85, 0.66, 0.05, -0.55))):
-            a = front + da
-            heap.append(tuber(f"ProduceSweetEdge{i}{k}", tx + mouth * rr_ * math.cos(a), h + dy * K, tz + mouth * rr_ * math.sin(a), 0.05 * K, "sweet",
-                              rot=lean_out(a, tilt)))
-    # (each lifted till it's clear of the cloth: on the cuff, not through it)
-    lifts = {o.name: round(settle(o, cloth), 3) for o in heap}
-    print("SETTLED", i, {k_: v for k_, v in lifts.items() if v})
-    # (and what's under them: the heap filling the mouth, so there's no flat dark disc to look down onto)
-    heap_of(kind, tx, tz, h, top, (front + math.pi / 2) % (2 * math.pi / 24), cloth)
-    # (and the sack emptied, rolled down where it stands (item 417): the game's to show in its place when there's none of it)
-    empty_sack(f"ProduceSackEmpty{i}", x, z, r * 1.02, salt=i)
-
-
-def sealed_sack(name, cx, cz, L, W, T, yaw, mat, salt=0, seg=16, NU=14, stand=False):
-    """a sack of potatoes not yet opened (the owner's, 2026-11-11, after a photo of old burlap sacks), lying on the floor as it was set down:
-    a pillow stuffed full, its ends sewn shut across into a thin flat lip, each end's two corners standing out in points (dog-ears), what's
-    inside pressing the cloth out in lumps, slumped flat under its own weight where it lies. Along x (L long) before it's turned `yaw`, W across,
-    T thick; its middle over (cx, cz), its underside on the floor. Its picture as the standing sacks': round it twice (u), along it (v).
-    `stand`: stood up on its end instead (the owner's, 2026-11-11), its sewn end at the top, its foot settled flatter and wider under its
-    weight, W across its front, T front to back"""
-    rnd = __import__("random").Random(salt * 131 + 7)
-    ph = [rnd.uniform(0, 6.3) for _ in range(6)]
-    lumps = [(rnd.uniform(-0.8, 0.8), rnd.uniform(0, 2 * math.pi), rnd.uniform(0.06, 0.11)) for _ in range(16)]
-    bm = bmesh.new()
-    uv = bm.loops.layers.uv.new()
-    cy, sy = math.cos(yaw), math.sin(yaw)
-    rows = []
-    for i in range(NU + 1):
-        u = -1 + 2 * i / NU
-        # (full in its middle, drawn in to the sewn lip at its ends; the lip as wide as the sack, its corners drawn out a little further)
-        pinch = max(0.06, (1 - abs(u) ** 5)) ** 0.55
-        wide = 1 + 0.08 * abs(u) ** 8
-        if stand:
-            # (stood on it: its foot not sewn thin but settled, full and a little spread; its belly full; drawn in to shoulders up toward the
-            # sewn top, whose two corners stand out past them)
-            # (its top flat (the owner's, 2026-11-11): full nearly to the top, then closed quickly into the sewn edge, no sloping shoulders;
-            # shut tight there, a thin seam (it stood a hand's width open at the top, and looked unsealed))
-            pinch = max(0.7, (1 - abs(u) ** 6)) ** 0.4 if u < 0 else max(0.03, max(0.0, 1 - u ** 12) ** 0.3)
-            wide = (1 + 0.05 * math.cos(u * math.pi / 2) + (0.08 * abs(u) ** 3 if u < 0 else 0)) * (1 - 0.06 * max(0.0, u - 0.6) / 0.4) + 0.12 * max(0.0, u) ** 16
-        row = []
-        for j in range(seg):
-            th = 2 * math.pi * j / seg
-            y = T / 2 * pinch * math.sin(th)
-            # (slumped: flatter under, where it lies, than over)
-            if y < 0 and not stand:
-                y *= 0.6
-            z = W / 2 * wide * math.cos(th) * (0.88 + 0.12 * pinch)
-            # (the potatoes inside pressing it out here and there, more on top; a few soft creases across it)
-            bump = sum(amp * math.exp(-((u - lu) / 0.22) ** 2 - (math.atan2(math.sin(th - lt), math.cos(th - lt)) / 0.6) ** 2) for lu, lt, amp in lumps)
-            bump += 0.015 * math.sin(7 * u + ph[0] + 2 * th) * math.cos(3 * th + ph[1])
-            k = 1 + bump * pinch
-            x = L / 2 * u * (1 + 0.02 * math.sin(3 * th + ph[2]))
-            lx, ly, lz = x, y * k, z * k
-            if stand:
-                # (up on its end: along it up, across it along x, its thickness front to back; turned yaw about up)
-                X, Y, Z = lz, lx + L / 2, ly
-                row.append(bm.verts.new(P(cx + X * cy - Z * sy, max(0.0, Y), max(WALL_Z, cz + X * sy + Z * cy))))
-            else:
-                row.append(bm.verts.new(P(cx + lx * cy - lz * sy, ly + T / 2 * 0.6, cz + lx * sy + lz * cy)))
-        rows.append((row, (u + 1) / 2 * 0.9))
-    for q in range(NU):
-        (r0, v0), (r1, v1) = rows[q], rows[q + 1]
-        for j in range(seg):
-            j2 = (j + 1) % seg
-            f = bm.faces.new((r0[j], r0[j2], r1[j2], r1[j]))
-            for loop, (jj, vv) in zip(f.loops, ((j, v0), (j + 1, v0), (j + 1, v1), (j, v1))):
-                loop[uv].uv = (jj / seg * 2, vv)
-    # (the sewn ends closed across in a ladder)
-    ladder_fill(bm, rows[0][0])
-    ladder_fill(bm, rows[-1][0][::-1])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return mesh_object(name, bm, mat)
-
-
-# ---- a sack of potatoes not yet opened, stood up on its end beside the open ones, at the potatoes' end (the owner's, 2026-11-11: it lay
-# on the floor in front of them; stood up, clear of the counter's face behind) ----
-sealed_sack("ProduceSackSealed", -0.81, -0.08, 0.75, 0.38, 0.3, -0.12, "sackP", salt=3, stand=True)
-# ---- a few rolled out in front ----
-# (item 608, the owner's 「這顆馬鈴薯移到袋子腳邊」: at the potato sack's foot, on the floor between it and the sweet potatoes' sack, lying
-# front to back where they part; in front of them, at (-0.22, 0.29), it lay inside the root vegetables' crate since the crates came in
-# front of the sacks (item 262) and were drawn deeper (item 524))
-# (item 641, the Tester's: it touched the full sweet potatoes' sack (0.1 cm): 1.2 cm along and 0.5 out, 1.3 cm clear of it, scanned. Not
-# further out: within 10 cm of the root crate's back (0.245 out, as the game sets it) it's hidden behind it from the front)
-loose = tuber("ProduceLoose0", -0.219, 0.034 * TUBER_K["potato"], 0.09, 0.055 * TUBER_K["potato"], "potato", rot=(0.25, 0.0, 1.45))
-# ---- (item 641, the Tester's: emptied and rolled down, the sacks either side of it laid their rolls 2.4 and 3.2 cm into it) each emptied
-# sack's roll pushed in round it toward its own middle, as cloth lies against something there: a column at a time (the roll's cross-section
-# at one bearing, moved as one, never squashed thin), as far as keeps it LOOSE_AIR clear of the potato, the columns either side taken part
-# of the way in, so it's a dent and not a step. (Its vertices kept 1.2 cm off: the faces between them come a little nearer, 0.3 cm at 0.6) ----
-LOOSE_AIR = 0.012
-
-
-def keep_off(name, cx, cz, other):
-    o = bpy.data.objects.get(name)
-    if o is None or o.type != "MESH":
-        return 0
-    bm = bmesh.new()
-    bm.from_object(other, bpy.context.evaluated_depsgraph_get())
-    bm.transform(other.matrix_world)
-    tree = BVHTree.FromBMesh(bm)
-    bm.free()
-    up = Vector((0.0001, 0.0002, 1.0)).normalized()
-
-    def clear(w):
-        n, q = 0, w.copy()
-        for _ in range(30):
-            hit = tree.ray_cast(q, up)
-            if hit[0] is None:
-                break
-            n += 1
-            q = hit[0] + up * 1e-5
-        if n % 2:
-            return False
-        f = tree.find_nearest(w)
-        return f[0] is None or f[3] >= LOOSE_AIR
-    mw = o.matrix_world
-    inv = mw.inverted()
-    # (each vertex's bearing round the sack's middle, the game's frame: its x, and z as Blender's -y)
-    cols = {}
-    for v in o.data.vertices:
-        w = mw @ v.co
-        a = round(math.atan2(-w.y - cz, w.x - cx), 4)
-        cols.setdefault(a, []).append(v)
-    keys = sorted(cols)
-    need = []
-    for a in keys:
-        rad = Vector((math.cos(a), -math.sin(a), 0.0))
-        s = 0.0
-        for v in cols[a]:
-            w = mw @ v.co
-            k = 0.0
-            while k < 0.09 and not clear(w - rad * k):
-                k += 0.002
-            s = max(s, k)
-        need.append(s)
-    n = len(keys)
-    moved = 0
-    for j, a in enumerate(keys):
-        s = max(need[j], 0.6 * max(need[j - 1], need[(j + 1) % n]), 0.3 * max(need[j - 2], need[(j + 2) % n]))
-        if s <= 0:
-            continue
-        rad = Vector((math.cos(a), -math.sin(a), 0.0))
-        for v in cols[a]:
-            v.co = inv @ ((mw @ v.co) - rad * s)
-        moved += 1
-    o.data.update()
-    return moved
-
-
-for i, (x, z, h, r, mat, lean, kind) in enumerate(SACKS):
-    print("KEPT_OFF", f"ProduceSackEmpty{i}", keep_off(f"ProduceSackEmpty{i}", x, z, loose), "columns")
-# (a potato and an onion: the owner's)
-onion("ProduceLooseOnion", 0.24, 0.044 * TUBER_K["onion"], 0.31, 0.044 * TUBER_K["onion"], rot=(1.4, 0.3, 0.6))
-# ---- the stepped stand of six wooden baskets that stood beside the onions' sack is gone (the owner's, 2026-11-15: crossed out, and "take
-# it" when asked); the summer vegetables are in the crate and the wicker basket in front of the sacks now (item 133) ----
-
-M["tomato"] = pbr("ProduceTomato", tuple(lin("#c8261a")), rough=0.3, coat=0.5)
-M["calyx"] = pbr("ProduceCalyx", tuple(lin("#3f7a2a")), rough=0.7)
-M["cucumber"] = pbr("ProduceCucumber", tuple(lin("#2f6a24")), rough=0.5)
-M["eggplant"] = pbr("ProduceEggplant", tuple(lin("#3a1438")), rough=0.25, coat=0.6)
-M["piman"] = pbr("ProducePiman", tuple(lin("#2c7a1e")), rough=0.25, coat=0.5)
-M["paprika_r"] = pbr("ProducePaprikaRed", tuple(lin("#c81e14")), rough=0.25, coat=0.5)
-M["paprika_y"] = pbr("ProducePaprikaYellow", tuple(lin("#f2b414")), rough=0.25, coat=0.5)
-
-
-def ball(name, x, y, z, r, mat, squash=(1.0, 1.0, 1.0), rot=(0.0, 0.0, 0.0)):
-    """a round vegetable: an icosphere (no pole fanning to a point), 80 faces, squashed as given"""
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r, location=P(x, y, z), rotation=rot)
-    o = active()
-    o.scale = squash
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    o.name = name
-    o.data.materials.append(M[mat])
-    for pg in o.data.polygons:
-        pg.use_smooth = True
-    parts.append(o)
-    return o
-
-
-def stem(name, x, y, z, length, mat="calyx", r=0.004):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=5, radius=r, depth=length, location=P(x, y + length / 2, z))
-    o = active()
-    o.name = name
-    o.data.materials.append(M[mat])
-    parts.append(o)
-    return o
-
-
-def long_veg(name, x, y, z, length, r, mat, rot, seg=8, tip=0.6):
-    """a cucumber or an eggplant lying in its basket: a long round shape, its stem end narrower (`tip`)"""
-    prof = [(r * 0.35, -length / 2), (r * 0.85, -length * 0.38), (r, -length * 0.1), (r * 0.95, length * 0.2), (r * tip, length * 0.42), (r * tip * 0.5, length / 2)]
-    o = lathe_veg(name, prof, seg, mat)
-    o.location = P(x, y, z)
-    o.rotation_euler = rot
-    return o
-
-
-
-# ---- two baskets of vegetables on the floor in front of the potatoes' and sweet potatoes' sacks (item 133, the owner's, 2026-11-15: "two
-# vegetable baskets like the reference pictures, in the red circle"): a slatted wooden crate heaped with cabbages, peppers and a pumpkin, and a
-# wicker basket with a handle, a cabbage, broccoli, radishes, cucumbers and a courgette in it. Each its own node (VegCrate, VegBasket), its foot's
-# middle at its origin, for the game to stand them where it likes ----
-veg_from = len(parts)
-
-
 def wicker(n=1024):
     """a wicker basket's weave (item 153, the owner's, 2026-11-15: the old picture was plain bars in a deep orange, no weave in it): willow
     weavers running round it (rows along u), each rounded across its height, over one upright stake and under the next, the next row the
@@ -1488,6 +1065,7 @@ def wicker(n=1024):
     return col
 
 
+stream(2226552)
 M["wicker"] = pbr("VegWicker", (1, 1, 1), tex=image("veg_wicker", wicker()), rough=0.8)
 M["wicker_cane"] = pbr("VegWickerCane", tuple(lin("#c9a36a")), rough=0.7)
 
@@ -1516,167 +1094,10 @@ def lattice_picture(W=1024, H=128, n=24):
 
 _lat_rgb, _lat_a = lattice_picture()
 M["lattice"] = pbr("VegLatticeCutout", (1, 1, 1), tex=image("veg_lattice", _lat_rgb, alpha=_lat_a), rough=0.7, blend=True)
-def cabbage_picture(name, base, deep, n=256):
-    """a cabbage's leaf (item 153: the old one's dark wavy lines read as a watermelon's): a pale green, deeper in soft patches, and its veins
-    pale, near white, running from its root up and out (along v), a few branching off"""
-    u, v = grid01(n)
-    col = mix(lin(base), lin(deep), smooth(0.4, 0.8, fbm(n, 3, 4)) * 0.6)
-    wob = (fbm(n, 2, 3) - 0.5) * 0.35
-    main = smooth(0.9, 0.99, np.abs(np.sin((u * 6 + wob) * np.pi)))
-    side = smooth(0.95, 1.0, np.abs(np.sin((u * 18 + v * 3 + wob * 2) * np.pi))) * smooth(0.2, 0.6, v)
-    col = mix(col, lin("#eef5d6"), np.clip(main * 0.85 + side * 0.4, 0, 1))
-    return image(name, col)
-
-
-M["cabbage"] = pbr("VegCabbage", (1, 1, 1), tex=cabbage_picture("veg_cabbage", "#b6d98a", "#7fb556"), rough=0.6)
-M["cabbage_pale"] = pbr("VegCabbagePale", (1, 1, 1), tex=cabbage_picture("veg_cabbage_pale", "#d4e8a8", "#a6cc78"), rough=0.6)
-def buds(n=256):
-    """broccoli's florets: tight buds, a dark green with lighter tips speckled over it"""
-    d = vnoise(n, 40, 40)
-    return mix(lin("#3d7226"), lin("#8fbe5a"), smooth(0.45, 0.8, d))
-
-
-M["broccoli"] = pbr("VegBroccoli", (1, 1, 1), tex=image("veg_broccoli", buds()), rough=0.85)
-# (an outer leaf of a cabbage: both its sides drawn, the head seen through between them)
-M["cabbage_leaf"] = pbr("VegCabbageLeaf", (1, 1, 1), tex=cabbage_picture("veg_cabbage_leaf", "#9fcd6c", "#5f9a3c"), rough=0.6)
-M["cabbage_leaf"].use_backface_culling = False
-M["broccoli_stem"] = pbr("VegBroccoliStem", tuple(lin("#8cb85a")), rough=0.6)
-M["pumpkin"] = pbr("VegPumpkin", (1, 1, 1), tex=skin_picture("veg_pumpkin", "#e88a2a", "#c0601a", 10, 0.6), rough=0.5)
-M["radish"] = pbr("VegRadish", tuple(lin("#a8183a")), rough=0.35, coat=0.4)
-M["courgette"] = pbr("VegCourgette", (1, 1, 1), tex=skin_picture("veg_courgette", "#b6d27a", "#7ea84c", 12, 0.5), rough=0.45)
-
-
-def qball(name, x, y, z, r, mat, squash=(1.0, 1.0, 1.0), rot=(0.0, 0.0, 0.0), cuts=3, shape=None):
-    """a round vegetable made finer (item 153, the owner's, 2026-11-15: "the quality isn't OK": icospheres of 80 faces, every face seen): a
-    cube's faces cut `cuts`+1 by `cuts`+1 and pushed out round, quads all over (no pole), smooth; `shape(n)` scales the radius along the
-    direction n (lobes, a dimple); laid out in the picture round it (u) and up it (v)"""
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=2.0)
-    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=cuts, use_grid_fill=True)
-    uvl = bm.loops.layers.uv.new()
-    for v in bm.verts:
-        n = v.co.normalized()
-        k = shape(n) if shape else 1.0
-        v.co = Vector((n.x * r * k * squash[0], n.y * r * k * squash[1], n.z * r * k * squash[2]))
-    for f in bm.faces:
-        us = []
-        for l in f.loops:
-            n = l.vert.co.normalized()
-            us.append((math.atan2(n.y, n.x) + math.pi) / (2 * math.pi))
-        wrap = max(us) - min(us) > 0.5
-        for l, u_ in zip(f.loops, us):
-            l[uvl].uv = (u_ + (1.0 if wrap and u_ < 0.5 else 0.0), 0.5 + l.vert.co.normalized().z * 0.5)
-    o = mesh_object(name, bm, mat)
-    o.location = P(x, y, z)
-    o.rotation_euler = rot
-    return o
-
-
-def leaf_shell(name, x, y, z, r, mat, tilt, turn, reach=1.15, flare=0.18):
-    """a cabbage's outer leaf: a cup of a sphere `reach` rad round its middle, a little bigger than the head, its edge flared out, cupped round
-    it from the side `turn`, leant `tilt` off upright; rings from a little round its middle out (no fan to it), both its sides drawn"""
-    bm = bmesh.new()
-    uvl = bm.loops.layers.uv.new()
-    SEG, RINGS = 10, 4
-    rows = []
-    for k in range(RINGS + 1):
-        a = 0.25 + (reach - 0.25) * k / RINGS
-        rr = r * (1.05 + flare * (k / RINGS) ** 2)
-        rows.append([bm.verts.new((rr * math.sin(a) * math.cos(2 * math.pi * j / SEG + 0.3 * math.sin(j * 1.7)),
-                                   rr * math.sin(a) * math.sin(2 * math.pi * j / SEG + 0.3 * math.sin(j * 1.7)), rr * math.cos(a))) for j in range(SEG)])
-    for k in range(RINGS):
-        for j in range(SEG):
-            j2 = (j + 1) % SEG
-            f = bm.faces.new((rows[k][j], rows[k][j2], rows[k + 1][j2], rows[k + 1][j]))
-            for l, (uu, vv) in zip(f.loops, ((j, k), (j + 1, k), (j + 1, k + 1), (j, k + 1))):
-                l[uvl].uv = (uu / SEG, vv / RINGS)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    o = mesh_object(name, bm, mat)
-    o.location = P(x, y, z)
-    o.rotation_euler = (tilt, 0.0, turn)
-    return o
-
-
-def cabbage(name, x, y, z, r, mat, leaf_mat, rot=0.0):
-    """a cabbage: its tight head (a fine round), three outer leaves cupped round it from three sides, their edges flared out"""
-    qball(name, x, y, z, r, mat, squash=(1, 1, 0.92), rot=(0.2, 0.1, rot), cuts=2)
-    for k in range(3):
-        leaf_shell(f"{name}Leaf{k}", x, y, z, r, leaf_mat, tilt=1.25, turn=rot + k * 2 * math.pi / 3)
-
-
-def paprika(name, x, y, z, r, mat, rot=0.0, cuts=2):
-    """a bell pepper: four lobes round it, its shoulders up round a dimple where its stalk is, glossy; the stalk a short thick green one"""
-    def lobes(n):
-        th = math.atan2(n.y, n.x)
-        return (1 + 0.1 * math.cos(4 * th) * (1 - abs(n.z))) * (1 - 0.18 * max(0.0, n.z - 0.75) / 0.25)
-    qball(name, x, y, z, r, mat, squash=(1, 1, 1.08), rot=(0.15, 0.1, rot), cuts=cuts, shape=lobes)
-    stem(name + "Stem", x, y + r * 0.8, z, 0.014, r=0.0055)
-
-
-def broccoli(name, x, y, z, s=1.0):
-    """a head of broccoli: a pale stalk, nine small florets bunched into a dome on it (a fine round each), budded (the picture)"""
-    stem(name + "Stalk", x, y, z, 0.05 * s, mat="broccoli_stem", r=0.012 * s)
-    for k in range(9):
-        a = k * 2.4
-        ring = 0 if k == 0 else (1 if k < 6 else 2)
-        rr = (0.0, 0.02, 0.03)[ring] * s
-        qball(f"{name}Floret{k}", x + rr * math.cos(a), y + (0.066 - 0.012 * ring) * s, z + rr * math.sin(a), (0.017 - 0.002 * ring) * s, "broccoli",
-              squash=(1, 1, 0.85), cuts=1)
-
-
-# ---- the three containers (the owner's, 2026-11-17: "the basket should look more like the reference, bigger; the crate bigger, one more, better
-# made, each holding different vegetables"; and with no vegetables, empty): the wicker basket of leaf vegetables (VegBasket), a crate of the
-# summer fruit vegetables (VegCrate) and one of the roots (VegCrate2). Each is a node of its own, its foot's middle at its origin; under it
-# "<Container>_Frame" (what it's made of) and one group a kind of vegetable, "<Container>_<Kind>", holding that kind's vegetables one by one
-# ("<Container>_<Kind>_0", "_1"...: the lowest, the ones that stand on the floor, first; the game shows as many as there's stock for, the last
-# ones going first, and each stands on the container's floor or on the ones before it, so nothing hangs in the air) ----
-M["radish_leaf"] = pbr("VegRadishLeaf", (1, 1, 1), tex=cabbage_picture("veg_radish_leaf", "#6fae45", "#3f7e2a"), rough=0.6)
-M["radish_leaf"].use_backface_culling = False
-M["paprika_o"] = pbr("ProducePaprikaOrange", tuple(lin("#e8700f")), rough=0.25, coat=0.5)
-M["daikon"] = pbr("VegDaikon", (1, 1, 1), tex=skin_picture("veg_daikon", "#f2f0e2", "#dcdccb", 8, 0.25), rough=0.5)
-M["daikon_top"] = pbr("VegDaikonTop", tuple(lin("#a8c878")), rough=0.6)
-M["negi_white"] = pbr("VegNegiWhite", tuple(lin("#eef0dc")), rough=0.5)
-M["negi_green"] = pbr("VegNegiGreen", (1, 1, 1), tex=skin_picture("veg_negi", "#3f8a3a", "#2c6a2a", 9, 0.5), rough=0.55)
 # (the roots' crate a little older and greyer than the other, the same raw pine (item 315: both were a dark stained brown))
-M["crate2"] = pbr("ProduceCrateRoots", (1, 1, 1), tex=image("produce_crate2", crate_atlas(("#a8865c", "#d6bc92"), 5, "十", "北海道産", "根菜", "優", soil=True)),
+stream(2299762)
+M["crate2"] = pbr("ProduceCrateRoots", (1, 1, 1), tex=image("produce_crate2", crate_atlas(("#a8865c", "#d6bc92"), 5, "十", "北海道産", "青果", "優", soil=True)),
                   rough=0.8)
-
-
-def corn_husk_picture(n=256):
-    """(item 1193) an ear of corn's husk, u round it and v along it from its stalk to its tip (its colours as they're meant to look): fresh green
-    leaves wrapped round, their veins running along, paler where one leaf's edge lies over the next, yellowing and drier toward the tip"""
-    u, v = grid01(n)
-    hx = lambda h: np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)], np.float32)
-    col = mix(hx("#7fae4c"), hx("#5d8c35"), smooth(0.3, 0.8, fbm(n, 3, 6)))
-    wob = (fbm(n, 2, 5) - 0.5) * 0.05
-    vein = smooth(0.8, 1.0, np.abs(np.sin((u + wob) * 26 * np.pi)))
-    col = mix(col, hx("#4c7429"), vein * 0.45)
-    # (the leaves' edges, each one a pale line where it lies over the next, five round it, running a little round it as they go)
-    edge = smooth(0.94, 0.99, np.abs(np.sin((u + v * 0.12 + wob) * 5 * np.pi)))
-    col = mix(col, hx("#c9dc93"), edge * 0.7)
-    col = mix(col, hx("#c9c27a"), smooth(0.72, 1.0, v) * 0.55)
-    return col
-
-
-def corn_kernel_picture(n=256):
-    """(item 1193) an ear's kernels, u round it (16 rows) and v along it: each a rounded yellow lozenge, a little gloss on it, the gaps darker;
-    the rows a half step apart"""
-    u, v = grid01(n)
-    hx = lambda h: np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)], np.float32)
-    ru, rv = 16, 26
-    row = np.floor(u * ru)
-    fu, fv = (u * ru) % 1.0, (v * rv + 0.5 * (row % 2)) % 1.0
-    d = np.hypot(fu - 0.5, (fv - 0.5) * 1.2)
-    col = mix(hx("#f4cb4e"), hx("#e8ad2f"), smooth(0.3, 0.8, fbm(n, 4, 4)))
-    col = col * (0.6 + 0.4 * smooth(0.56, 0.3, d))[..., None]
-    col = mix(col, hx("#fff3b8"), smooth(0.16, 0.04, np.hypot(fu - 0.42, fv - 0.36)) * 0.65)
-    return col
-
-
-M["corn_husk"] = pbr("VegCornHusk", (1, 1, 1), tex=image("veg_corn_husk", corn_husk_picture()), rough=0.75)
-M["corn_kernel"] = pbr("VegCornKernel", (1, 1, 1), tex=image("veg_corn_kernel", corn_kernel_picture()), rough=0.45, coat=0.2)
-M["corn_silk"] = pbr("VegCornSilk", tuple(lin("#8a6532")), rough=0.9)
-M["corn_stalk"] = pbr("VegCornStalk", tuple(lin("#d4cf96")), rough=0.85)
 
 
 def newspaper_picture(n=512, soil=False, salt=0):
@@ -1718,61 +1139,142 @@ def newspaper_picture(n=512, soil=False, salt=0):
     return col
 
 
+stream(2445790)
 M["paper"] = pbr("CrateNewspaper", (1, 1, 1), tex=image("crate_newspaper", newspaper_picture()), rough=0.9)
+stream(3385586)
 M["paper_soil"] = pbr("CrateNewspaperSoil", (1, 1, 1), tex=image("crate_newspaper_soil", newspaper_picture(soil=True, salt=1)), rough=0.9)
 
+# ---- the crates' frames ----
+CRATE_W, CRATE_D = 0.54, 0.36
+# (their boards as high as they're drawn (item 524, the owner's: their sides drawn up 1.58 where the rest of them's 1.11): made so here since item
+# 1834; the game drew these a second way up only, and their boards' ends and the vegetables' places had to be worked out from it)
+CRATE_SKID, CRATE_BASE, CRATE_SIDE, CRATE_GAP, CRATE_T = 0.0256, 0.0171, 0.0712, 0.0171, 0.014
+CRATE_FLOOR, CRATE_RIM = CRATE_SKID + CRATE_BASE, CRATE_SKID + 3 * CRATE_SIDE + 2 * CRATE_GAP
 
-def liner(name, W, D, floor, mat, salt=0):
-    """(item 1194) a sheet of newspaper laid on a crate's floor (W across x, D along z inside, its foot's middle the origin): clear of the
-    corner posts, a little askew, crumpled a few millimetres, its edges curling up a centimetre or two (more at its corners); one face, its
-    picture laid on it flat from over it"""
-    rnd = __import__("random").Random(1194 + salt)
-    NX, NZ = 8, 5
-    ang = rnd.uniform(-0.04, 0.04)
+
+def crate_frame(cont, root, mat, dividers=()):
+    """a slatted crate (CRATE_W along x, CRATE_D along z, its foot's middle the origin): two skids under it, a floor of five boards with gaps, three
+    side boards on each long side and three on each end with a gap between each, and a square post inside each corner; `dividers`: the thin boards
+    that part it inside, (x0, z0, x1, z1, how far over its rim) each"""
+    W, D, T, top = CRATE_W, CRATE_D, CRATE_T, CRATE_RIM
+    n0 = len(parts)
+    # (item 1194: each board on a strip of its own sort (crate_atlas): the skids and the posts the old grey one, the middle side boards the
+    # stencilled ones (the back's its print turned round, to read from out behind it), the ends' middle ones the hand hold, the near end's top
+    # board the grading label, the floor the paler; the rest the two plain ones by turns, every other one end for end)
+    for sd in (-1, 1):
+        board(f"{cont}Skid{sd}", 0.0, CRATE_SKID / 2, sd * (D / 2 - 0.075), W - 0.05, CRATE_SKID, 0.034, strip=2, flip=sd > 0)
+        for k in range(3):
+            y_ = CRATE_SKID + k * (CRATE_SIDE + CRATE_GAP) + CRATE_SIDE / 2
+            side = (3 if sd > 0 else 4) if k == 1 else (k + (sd > 0)) % 2
+            # (the stencilled one's print on its outside only (Blender's -y on the front, +y behind), its inside and edges plain)
+            board(f"{cont}Side{sd}{k}", 0.0, y_, sd * (D / 2 - T / 2), W, CRATE_SIDE, T, strip=side, flip=k == 2, face=(1, -sd) if k == 1 else None)
+            end = 5 if k == 1 else 6 if (k == 2 and sd > 0) else (k + 1 + (sd > 0)) % 2
+            board(f"{cont}End{sd}{k}", sd * (W / 2 - T / 2), y_, 0.0, T, CRATE_SIDE, D - 2 * T - 0.004, strip=end, flip=end < 2 and sd < 0,
+                  face=(0, sd) if end == 6 else (0, 0) if end == 5 else None)
+        for sz in (-1, 1):
+            high = top - CRATE_SKID - 0.0085
+            board(f"{cont}Post{sd}{sz}", sd * (W / 2 - T - 0.015), CRATE_SKID + high / 2, sz * (D / 2 - T - 0.015), 0.03, high, 0.03, strip=2, flip=sz > 0)
+    FW = (D - 2 * T - 0.01) / 5
+    for k in range(5):
+        board(f"{cont}Floor{k}", 0.0, CRATE_SKID + CRATE_BASE / 2, (k - 2) * (FW + 0.0025), W - 2 * T - 0.006, CRATE_BASE, FW - 0.002, strip=7, flip=k % 2 == 1)
+    for k, (x0, z0, x1, z1, over) in enumerate(dividers):
+        high = top + over - CRATE_FLOOR
+        board(f"{cont}Divider{k}", (x0 + x1) / 2, CRATE_FLOOR + high / 2, (z0 + z1) / 2, max(x1 - x0, 0.009), high, max(z1 - z0, 0.009), strip=k % 2, flip=k > 0)
+    for o in parts[n0:]:
+        o.data.materials.clear()
+        o.data.materials.append(M[mat])
+        o.parent = root
+    return parts[n0:]
+
+
+# ---- the newspaper they lie on ----
+SHEET = 0.42                    # (how much of the sheet one of the picture's sides is)
+
+
+def sheet_mesh(name, quads, mat):
+    """a sheet of newspaper out of `quads`: (four corners (the game's frame), four places on the picture) each, each its own flat crease"""
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new()
-    grid = []
-    for j in range(NZ + 1):
-        row = []
-        for i in range(NX + 1):
-            a, b = i / NX, j / NZ
-            x, z = (a - 0.5) * W, (b - 0.5) * D
-            x, z = x * math.cos(ang) - z * math.sin(ang), x * math.sin(ang) + z * math.cos(ang)
-            edge = max(abs(a - 0.5), abs(b - 0.5)) * 2
-            corner = abs(a - 0.5) * abs(b - 0.5) * 4
-            y = floor + 0.0012 + rnd.uniform(0.0, 0.003) + (0.012 + 0.01 * corner + rnd.uniform(0, 0.006)) * (edge >= 0.999)
-            vtx = bm.verts.new(P(x, y, z))
-            row.append((vtx, a, b))
-        grid.append(row)
-    for j in range(NZ):
-        for i in range(NX):
-            q = [grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]]
-            f = bm.faces.new([t[0] for t in q])
-            for lp, (_, a, b) in zip(f.loops, q):
-                lp[uvl].uv = (0.04 + a * 0.92, 0.04 + b * 0.92)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    for f in bm.faces:
-        if f.normal.z < 0:
-            f.normal_flip()
-    return mesh_object(name, bm, mat)
+    at = {}
+    for q in (q for pts, _ in quads for q in pts):
+        k = tuple(round(c, 5) for c in q)
+        if k not in at:
+            at[k] = bm.verts.new(P(*q))
+    for pts, uvs in quads:
+        f = bm.faces.new([at[tuple(round(c, 5) for c in q)] for q in pts])
+        for lp, uv in zip(f.loops, uvs):
+            lp[uvl].uv = uv
+    o = mesh_object(name, bm, mat)
+    for p in o.data.polygons:
+        p.use_smooth = False
+    return o
 
 
-def napa_picture(n=256):
-    """a napa cabbage's skin: cream white low down, going to a frilled yellow green at its top, its ribs running up it (u round it, v up)"""
-    u, v = grid01(n)
-    wob = (fbm(n, 3, 3) - 0.5) * 0.3
-    ribs = smooth(0.6, 1.0, np.abs(np.sin((u * 9 + wob) * np.pi)))
-    top = smooth(0.5, 0.85, v + (fbm(n, 4, 4) - 0.5) * 0.3)
-    col = mix(lin("#ece9bc"), lin("#a9c964"), top * 0.85)
-    col = mix(col, lin("#fbfbe6"), ribs * (1 - top * 0.4) * 0.5)
-    return col
+def up_the_side(ring, rows, uv0):
+    """the sheet up what holds it: `ring` (x, z) round it, `rows` (k -> (y, how far out)) from its foot up; `uv0` the picture's place at (0, 0)"""
+    n, quads = len(ring), []
+    cx, cz = sum(q[0] for q in ring) / n, sum(q[1] for q in ring) / n
+
+    def at(j, r):
+        x, z = ring[j % n]
+        y, out = rows[r](j % n)
+        a = math.atan2(z - cz, x - cx)
+        return x + out * math.cos(a), y, z + out * math.sin(a)
+    for j in range(n):
+        (xa, za), (xb, zb) = ring[j], ring[(j + 1) % n]
+        for r in range(len(rows) - 1):
+            pts = [at(j, r), at(j + 1, r), at(j + 1, r + 1), at(j, r + 1)]
+            # (folded up from the floor: the picture goes on up the side it's nearer to)
+            along_x = abs(xb - xa) >= abs(zb - za)
+            sx, sz = (0, math.copysign(1, za + zb)) if along_x else (math.copysign(1, xa + xb), 0)
+            quads.append((pts, [(uv0[0] + (q[0] + sx * q[1]) / SHEET, uv0[1] - (q[2] + sz * q[1]) / SHEET) for q in pts]))
+    return quads
 
 
-M["napa"] = pbr("VegNapa", (1, 1, 1), tex=image("veg_napa", napa_picture()), rough=0.6)
+def bedding(name, mat, under, salt=0):
+    """(item 1834) what a crate's vegetables lie on: the crate stuffed with old newspaper as a greengrocer does, a sheet of it over the top of the
+    stuffing, `under`: (z, how far under the rim) from its back to its front; the sheet's up its sides, round its corner posts and a little over its
+    rim. (Item 1194's lay on the crate's floor, what was in it a third of the way up.)"""
+    rnd = random.Random(1194 + salt)
+    NX, X, Z = 8, 0.252, 0.162
+    xs = [-X, *(-0.2235 + 0.447 * i / (NX - 2) for i in range(NX - 1)), X]
+    zs = [-Z, -0.1335, *(z for z, _ in under if abs(z) < 0.13), 0.1335, Z]
+    NZ = len(zs) - 1
+    uv0 = (0.5 + 0.13 * salt, 0.5 + 0.31 * salt)
+    lift = [[rnd.uniform(-0.005, 0.005) for _ in zs] for _ in xs]
+
+    def on(i, j):
+        return xs[i], CRATE_RIM - float(np.interp(zs[j], [q[0] for q in under], [q[1] for q in under])) + lift[i][j], zs[j]
+
+    def flat(q):
+        return uv0[0] + q[0] / SHEET, uv0[1] - q[2] / SHEET
+    quads = []
+    for i in range(NX):
+        for j in range(NZ):
+            if i in (0, NX - 1) and j in (0, NZ - 1):
+                continue                    # (the corner posts')
+            pts = [on(i, j), on(i, j + 1), on(i + 1, j + 1), on(i + 1, j)]
+            # (cut into its triangles the way that keeps clear of the corner posts' corners, where most sheets meet)
+            if {(i, j), (i + 1, j + 1)} & {(1, 1), (NX - 1, 1), (1, NZ - 1), (NX - 1, NZ - 1)}:
+                pts = pts[1:] + pts[:1]
+            quads.append((pts, [flat(q) for q in pts]))
+    a, b, c, d = 1, NX - 1, 1, NZ - 1
+    ring = [*((i, 0) for i in range(a, b + 1)), (b, c), *((NX, j) for j in range(c, d + 1)), (b, d), *((i, NZ) for i in range(b, a - 1, -1)), (a, d),
+            *((0, j) for j in range(d, c - 1, -1)), (a, c)]
+    n = len(ring)
+    wave = [0.5 + 0.5 * math.sin(2 * math.pi * (2.3 * k / n + 0.17 * salt)) * math.sin(2 * math.pi * 5 * k / n + salt) for k in range(n)]
+    rags = [rnd.uniform(0, 1) for _ in range(n)]
+    rows = [lambda k: (CRATE_FLOOR + 0.002, 0.0), lambda k: (min(on(*ring[k])[1], CRATE_RIM - 0.002), 0.0), lambda k: (CRATE_RIM + 0.004, -0.001 - 0.002 * rags[k]),
+            lambda k: (CRATE_RIM + 0.012 + 0.016 * wave[k] + 0.008 * rags[k], 0.012 + 0.012 * rags[k - 3])]
+    return sheet_mesh(name, quads + up_the_side([(xs[i], zs[j]) for i, j in ring], rows, uv0), mat)
+
+
+# ---- the containers: each a node of its own, its foot's middle at its origin; under it "<Container>_Frame" (what it's made of) and one group a
+# kind of vegetable, "<Container>_<Kind>", holding that kind's one by one ("<Container>_<Kind>_0", "_1"...: the lowest first; the game shows as
+# many as there's stock for, the last ones going first, and each lies on what holds it or on those before it, so nothing hangs in the air).
+# The owner's, 2026-11-17: "the basket should look more like the reference, bigger; the crate bigger, one more, better made, each holding
+# different vegetables"; and with no vegetables, empty ----
 EMPTIES = []
-GROUPS = {}
-CONT_ROOT = {}
-KIND_N = {}
 
 
 def empty(name, parent=None):
@@ -1783,348 +1285,80 @@ def empty(name, parent=None):
     return e
 
 
-def mk(cont, kind, build, *a, **kw):
-    """one vegetable of `kind` in `cont`: whatever `build` makes gathered under "<cont>_<kind>_<n>", in the group "<cont>_<kind>" """
-    n0 = len(parts)
-    build(*a, **kw)
-    made = [o for o in parts[n0:] if o.parent is None]
-    if (cont, kind) not in GROUPS:
-        GROUPS[(cont, kind)] = empty(f"{cont}_{kind}", CONT_ROOT[cont])
-    k = KIND_N.get((cont, kind), 0)
-    KIND_N[(cont, kind)] = k + 1
-    it = empty(f"{cont}_{kind}_{k}", GROUPS[(cont, kind)])
-    for o in made:
-        o.parent = it
-    return it
+def bins(cont, frame, paper, boxes):
+    """a crate's kinds, each let fall into its own part of it: `boxes`: (kind, its vegetables, (x0, x1, z0, z1), where (rnd, k -> x, z; None: anywhere
+    in it), how each is turned, how high in the middle over its edges, its seed, and, for one to lie stalk up, how much lower (m) it must lie stalk
+    down to be taken so). Clear of its neighbours' as it's heaped over the boards between them"""
+    laid = []
+    for kind, veg, (x0, x1, z0, z1), zone, turn, dome, seed_, *upright in boxes:
+        # (its sides go on a little over the rim, for the falling ones alone to find: only to where a heap stands by itself. Not behind and before:
+        # there each leans on the crate's own boards)
+        walls = [fence(x0 - 0.012, x0, 0.1, CRATE_RIM + 0.05, z0 - 0.05, z1 + 0.02), fence(x1, x1 + 0.012, 0.1, CRATE_RIM + 0.05, z0 - 0.05, z1 + 0.02)]
+        cx, cz, hx, hz = (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2
+
+        def good(x, y, z, m):
+            u, v = (x - cx) / hx, (z - cz) / hz
+            tipped = sum(upright) * (1 - m.to_3x3().normalized().col[2].z) / 2
+            return None if abs(u) > 1 or abs(v) > 1.3 or y < CRATE_FLOOR else y + dome * (u * u + v * v) + tipped
+        fall = Fall([*frame, paper, *walls], beside=laid)
+        laid += heap(fall, veg, f"{cont}_{kind}_", empty(f"{cont}_{kind}", bpy.data.objects[cont]), CRATE_K,
+                     zone or (lambda rnd, k: (cx + hx * 0.85 * rnd.uniform(-1, 1), cz + hz * 0.85 * rnd.uniform(-1, 1))), turn, good, seed_)
+        fall.done()
+        gone(walls)
 
 
-def aim(d, roll=0.0):
-    """the turn that lays a lathe's own +z along `d` (the game's frame), rolled `roll` round itself"""
-    v = P(*d).normalized()
-    return (Vector((0, 0, 1)).rotation_difference(v) @ Quaternion((0, 0, 1), roll)).to_euler()
+def side_by_side(x0, x1, n, z):
+    """long ones lying side by side, `n` of them in the bottom row, one less in each row on it"""
+    w = (x1 - x0) / n
+    xs = [x0 + w * (r / 2 + j + 0.5) for r in range(n) for j in range(n - r)]
+    return lambda rnd, k: (xs[min(k, len(xs) - 1)] + rnd.uniform(-0.008, 0.008), z + rnd.uniform(-0.03, 0.03))
 
 
-def leaf_card(name, base, yaw, pitch, length, width, mat, bend=0.9):
-    """a leaf: a strip of 4 by 2 quads springing from `base` (the game's frame) outward at bearing `yaw`, rising `pitch` off flat and curving
-    over by `bend` along its length, widest in its middle; both its sides drawn (the material's)"""
-    bm = bmesh.new()
-    uvl = bm.loops.layers.uv.new()
-    out = Vector((math.cos(yaw), 0.0, math.sin(yaw)))
-    side = Vector((-math.sin(yaw), 0.0, math.cos(yaw)))
-    cur = Vector(base)
-    ang = pitch
-    rows = []
-    N = 4
-    for k in range(N + 1):
-        t = k / N
-        w = width * (0.35 + 0.65 * math.sin(math.pi * min(1.0, 0.18 + 0.82 * t)) ** 0.6)
-        rows.append([bm.verts.new(P(*(cur + side * w * s))) for s in (-0.5, 0.0, 0.5)])
-        ang -= bend / N
-        step = length / N
-        cur = cur + out * math.cos(ang) * step + Vector((0.0, math.sin(ang) * step, 0.0))
-    for k in range(N):
-        for i in range(2):
-            f = bm.faces.new((rows[k][i], rows[k][i + 1], rows[k + 1][i + 1], rows[k + 1][i]))
-            for loop, (ii, kk) in zip(f.loops, ((i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1))):
-                loop[uvl].uv = (ii / 2, kk / N)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return mesh_object(name, bm, mat)
-
-
-def capped(o, z, rad, mat, stalk=0.012, name="Cap"):
-    """a calyx (a little low dome, six round) and a short stalk, hung on the lathe `o` at z up its own axis"""
-    cap = lathe_veg(o.name + name, [(rad, 0.0), (rad * 0.8, rad * 0.22), (rad * 0.28, rad * 0.4)], 6, mat)
-    cap.parent = o
-    cap.location = (0, 0, z)
-    if stalk:
-        bpy.ops.mesh.primitive_cylinder_add(vertices=5, radius=rad * 0.2, depth=stalk, location=(0, 0, 0))
-        st = active()
-        st.name = o.name + name + "Stalk"
-        st.data.materials.append(M[mat])
-        st.parent = o
-        st.location = (0, 0, z + rad * 0.3 + stalk / 2)
-        parts.append(st)
-    return cap
-
-
-def tomato(name, x, y, z, r, rot=0.0):
-    """a tomato: a fine round a little flattened, dimpled where its calyx sits, the calyx and stalk on it"""
-    o = qball(name, x, y, z, r, "tomato", squash=(1, 1, 0.88), rot=(0.1, 0.05, rot), cuts=2,
-              shape=lambda n: 1 - 0.14 * max(0.0, (n.z - 0.8) / 0.2) ** 2)
-    capped(o, r * 0.78, r * 0.45, "calyx", stalk=r * 0.3)
-    return o
-
-
-def eggplant(name, x, y, z, length, r, d, roll=0.0):
-    """an eggplant along game direction `d`, middle at (x, y, z): glossy, fat at its blossom end, narrower toward the calyx, a green cap on it"""
-    o = long_veg(name, x, y, z, length, r, "eggplant", (0, 0, 0), seg=10, tip=0.55)
-    o.rotation_euler = aim(d, roll)
-    capped(o, length / 2 - r * 0.1, r * 0.62, "calyx", stalk=r * 0.8)
-    return o
-
-
-def piman(name, x, y, z, d, roll=0.0, length=0.1, r=0.016):
-    """a green pepper along `d`: a long tapering one with its stalk"""
-    o = lathe_veg(name, [(r * 0.25, -length / 2), (r * 0.8, -length * 0.4), (r, -length * 0.1), (r * 0.95, length * 0.2), (r * 0.7, length * 0.4),
-                         (r * 0.35, length / 2)], 6, "piman")
-    o.location = P(x, y, z)
-    o.rotation_euler = aim(d, roll)
-    capped(o, length / 2 - 0.002, r * 0.5, "calyx", stalk=0.014)
-    return o
-
-
-def carrot2(name, x, y, z, length, d):
-    """a carrot along `d`, its shoulder (and its cut-short leaves) at the front"""
-    o = carrot(name, x, y, z, length, (0, 0, 0))
-    o.rotation_euler = aim(d)
-    return o
-
-
-def daikon(name, x, y, z, length, r, d):
-    """a daikon along `d`: a long fat white root drawn to a tail, a short crown of pale green stalks cut at its shoulder"""
-    prof = [(r * 0.12, -length / 2), (r * 0.5, -length * 0.42), (r * 0.9, -length * 0.25), (r, 0.0), (r * 0.98, length * 0.25), (r * 0.8, length * 0.42),
-            (r * 0.45, length * 0.5)]
-    o = lathe_veg(name, prof, 12, "daikon")
-    o.location = P(x, y, z)
-    o.rotation_euler = aim(d)
-    top = lathe_veg(name + "Crown", [(r * 0.4, 0.0), (r * 0.3, 0.012), (r * 0.12, 0.024)], 6, "daikon_top")
-    top.parent = o
-    top.location = (0, 0, length * 0.5 - 0.002)
-    return o
-
-
-def negi(name, x, y, z, length, r, d):
-    """a leek along `d` (its white end toward -d, the green leaves the rest), a short tuft of roots at the white end"""
-    wl = length * 0.38
-    o = lathe_veg(name, [(r * 0.45, -wl / 2), (r * 0.9, -wl / 2 + 0.006), (r, 0.0), (r * 1.02, wl / 2)], 8, "negi_white")
-    # (x, y, z the whole leek's middle: its white end's middle is half of the length less the white's half back along it)
-    o.location = P(*(Vector((x, y, z)) + Vector(d).normalized() * (wl / 2 - length / 2)))
-    o.rotation_euler = aim(d)
-    g = lathe_veg(name + "Green", [(r * 1.0, 0.0), (r * 1.04, (length - wl) * 0.3), (r * 0.85, (length - wl) * 0.7), (r * 0.3, length - wl)], 8, "negi_green")
-    g.parent = o
-    g.location = (0, 0, wl / 2 - 0.001)
-    root = lathe_veg(name + "Root", [(r * 0.4, 0.0), (r * 0.28, -0.012)], 6, "onion_root")
-    root.parent = o
-    root.location = (0, 0, -wl / 2 + 0.001)
-    return o
-
-
-def corn(name, x, y, z, length, r, d, roll=0.0, open_=False):
-    """(item 1193) an ear of corn in its husk along `d`, its middle at (x, y, z): the cut stalk at its foot, the husk's leaves wrapped tight
-    over the ear and drawn to a point, a tuft of brown silk out of the tip; `open_`: the husk's top torn back, its leaves' lip turned out
-    round a hand's breadth of the yellow ear and its silk"""
-    L = length
-    if open_:
-        prof = [(r * 0.42, -L / 2), (r * 0.84, -L * 0.42), (r, -L * 0.2), (r * 0.98, L * 0.04), (r * 1.06, L * 0.1), (r * 1.13, L * 0.13)]
-    else:
-        prof = [(r * 0.42, -L / 2), (r * 0.84, -L * 0.42), (r, -L * 0.2), (r * 0.97, L * 0.1), (r * 0.8, L * 0.3), (r * 0.46, L * 0.43), (r * 0.12, L / 2)]
-    o = lathe_veg(name, prof, 8, "corn_husk")
-    o.location = P(x, y, z)
-    o.rotation_euler = aim(d, roll)
-    st = lathe_veg(name + "Stalk", [(r * 0.36, 0.0), (r * 0.35, -0.014), (r * 0.33, -0.026)], 6, "corn_stalk")
-    st.parent = o
-    st.location = (0, 0, -L / 2 + 0.002)
-    if open_:
-        ear = lathe_veg(name + "Ear", [(r * 0.9, 0.0), (r * 0.92, L * 0.17), (r * 0.78, L * 0.3), (r * 0.34, L * 0.37)], 8, "corn_kernel")
-        ear.parent = o
-        ear.location = (0, 0, L * 0.05)
-        silk = lathe_veg(name + "Silk", [(r * 0.3, 0.0), (r * 0.16, 0.012), (r * 0.05, 0.022)], 5, "corn_silk")
-        silk.parent = o
-        silk.location = (0, 0, L * 0.05 + L * 0.37 - 0.002)
-    else:
-        silk = lathe_veg(name + "Silk", [(r * 0.16, 0.0), (r * 0.1, 0.012), (r * 0.03, 0.024)], 5, "corn_silk")
-        silk.parent = o
-        silk.location = (0, 0, L / 2 - 0.003)
-    return o
-
-
-def radish(name, x, y, z, r, yaw):
-    """a red radish (a fine round, a thin tail under it) with a tuft of leaves fanned from its top"""
-    o = qball(name, x, y, z, r, "radish", squash=(1, 1, 0.95), cuts=1)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=5, radius=r * 0.09, depth=r * 0.5, location=(0, 0, -r * 1.05))
-    tail = active()
-    tail.name = name + "Tail"
-    tail.data.materials.append(M["radish"])
-    tail.parent = o
-    parts.append(tail)
-    for k in range(3):
-        leaf_card(f"{name}Leaf{k}", (x, y + r * 0.85, z), yaw + k * 2 * math.pi / 3 + 0.3, 0.8, r * 2.6, r * 1.7, "radish_leaf", bend=0.6)
-    return o
-
-
-def napa(name, x, y, z, r, tall, yaw):
-    """a napa cabbage standing: a tall fine round (cream low down, frilled green at its top) with leaves flaring out of its crown; (x, y, z) its
-    foot"""
-    o = qball(name, x, y + tall / 2, z, r, "napa", squash=(1, 1, tall / 2 / r), rot=(0, 0, yaw), cuts=3,
-              shape=lambda n: (1 - 0.3 * max(0.0, n.z - 0.45) ** 1.5) * (1 + 0.05 * math.cos(6 * math.atan2(n.y, n.x))))
-    for k in range(5):
-        leaf_card(f"{name}Frill{k}", (x, y + tall * 0.9, z), yaw + k * 2 * math.pi / 5, 1.0, r * 1.5, r * 1.1, "cabbage_leaf", bend=1.3)
-    return o
-
-
-def lean_veg(name, ang, rho0, y0, length, r, mat, seg=8, tip=0.7):
-    """a long vegetable (a cucumber or a courgette) stood in the basket: its low end on the floor at bearing `ang` (from +z toward +x), `rho0`
-    from the middle, `y0` up; leant out against the basket's inner wall (or its lattice's inner side) as high as its length lets it reach"""
-    def wall(y):
-        pts = [(rr, yy) for rr, yy in inner[::-1]]          # (inner profile from the floor up: radius, height)
-        for (r0, y0_), (r1, y1_) in zip(pts[:-1], pts[1:]):
-            if y0_ <= y <= y1_:
-                return r0 + (r1 - r0) * (y - y0_) / (y1_ - y0_)
-        return pts[-1][0] + (y - pts[-1][1]) * 0.17
-    lo = Vector((rho0 * math.sin(ang), y0, rho0 * math.cos(ang)))
-    best = None
-    for k in range(200):
-        yt = y0 + (LAT1 - y0) * k / 199
-        rt = wall(yt) - r * 1.25 - 0.004
-        d_ = math.hypot(rt - rho0, yt - y0)
-        if d_ >= length - r * 0.35:
-            best = (rt, yt)
-            break
-    rt, yt = best or (wall(LAT1) - r * 1.25, LAT1)
-    hi = Vector((rt * math.sin(ang), yt, rt * math.cos(ang)))
-    d = (hi - lo).normalized()
-    c = lo + d * (length / 2 - r * 0.35)
-    o = long_veg(name, c.x, c.y, c.z, length, r, mat, (0, 0, 0), seg=seg, tip=tip)
-    o.rotation_euler = aim(d)
-    return o
-
-
-def crate_frame(cont, root, W, D, mat, gap=0.012):
-    """a slatted crate (outer W along x, D along z, its foot's middle the origin): two skids under it, a floor of five boards with gaps, three
-    side boards on each long side and three on each end with a gap between each, and a square post inside each corner; returns (floor top,
-    wall top)"""
-    SK, FL, T = 0.018, 0.012, 0.014
-    n0 = len(parts)
-    SLh = 0.05
-    top = SK + 3 * SLh + 2 * gap
-    # (item 1194: each board on a strip of its own sort (crate_atlas): the skids and the posts the old grey one, the middle side boards the
-    # stencilled ones (the back's its print turned round, to read from out behind it), the ends' middle ones the hand hold, the near end's top
-    # board the grading label, the floor the paler; the rest the two plain ones by turns, every other one end for end)
-    for sd in (-1, 1):
-        board(f"{cont}Skid{sd}", 0.0, SK / 2, sd * (D / 2 - 0.075), W - 0.05, SK, 0.034, strip=2, flip=sd > 0)
-        for k in range(3):
-            y_ = SK + k * (SLh + gap) + SLh / 2
-            side = (3 if sd > 0 else 4) if k == 1 else (k + (sd > 0)) % 2
-            # (the stencilled one's print on its outside only (Blender's -y on the front, +y behind), its inside and edges plain)
-            board(f"{cont}Side{sd}{k}", 0.0, y_, sd * (D / 2 - T / 2), W, SLh, T, strip=side, flip=k == 2, face=(1, -sd) if k == 1 else None)
-            end = 5 if k == 1 else 6 if (k == 2 and sd > 0) else (k + 1 + (sd > 0)) % 2
-            board(f"{cont}End{sd}{k}", sd * (W / 2 - T / 2), y_, 0.0, T, SLh, D - 2 * T - 0.004, strip=end, flip=end < 2 and sd < 0,
-                  face=(0, sd) if end == 6 else (0, 0) if end == 5 else None)
-        for sz in (-1, 1):
-            board(f"{cont}Post{sd}{sz}", sd * (W / 2 - T - 0.015), SK + (top - SK - 0.006) / 2 + 0.0, sz * (D / 2 - T - 0.015), 0.03, top - SK - 0.006, 0.03,
-                  strip=2, flip=sz > 0)
-    FW = (D - 2 * T - 0.01) / 5
-    for k in range(5):
-        board(f"{cont}Floor{k}", 0.0, SK + FL / 2, (k - 2) * (FW + 0.0025), W - 2 * T - 0.006, FL, FW - 0.002, strip=7, flip=k % 2 == 1)
-    for o in parts[n0:]:
-        if o.name.startswith(cont):
-            o.data.materials.clear()
-            o.data.materials.append(M[mat])
-        o.parent = root
-    return SK + FL, top
-
-
-CRATE_W, CRATE_D = 0.54, 0.36
-
-
-def pile(zone, shapes, rnd, cell=0.004, tries=36):
-    """where each of a kind's pieces comes to rest, one after another, the first at the bottom (item 315, the owner's, 2026-11-18: 「木箱跟菜籃
-    時再不自然」: they lay in rows and layers, as on a shop's shelf, every one turned the same way): each tried at a few places and turns in
-    `zone` (x0, x1, z0, z1, the floor's height), dropped there onto what's under it (the floor, or the pieces of its kind already in), and kept
-    where it came to rest lowest: a heap that fills from the floor up, each one lying on something (so as they're used, from the top, none's
-    left in the air). `shapes`: each piece's (radius, half its height, its length (0: round), its turn (a function of the random, or None: any
-    way)); returns each one's middle and turn, (x, y, z, yaw)"""
-    x0, x1, z0, z1, fy = zone
-    nx, nz = int((x1 - x0) / cell) + 1, int((z1 - z0) / cell) + 1
-    X, Z = np.meshgrid(x0 + np.arange(nx) * cell, z0 + np.arange(nz) * cell)
-    hf = np.full((nz, nx), fy, np.float64)
-    out = []
-    for r, half, length, turn in shapes:
-        best = None
-        for _ in range(tries):
-            yaw = turn(rnd) if turn else rnd.uniform(0, 2 * math.pi)
-            reach = max(0.0, length / 2 - r)
-            ex, ez = abs(math.cos(yaw)) * reach + r, abs(math.sin(yaw)) * reach + r
-            if x1 - x0 < 2 * ex or z1 - z0 < 2 * ez:
-                continue
-            cx, cz = rnd.uniform(x0 + ex, x1 - ex), rnd.uniform(z0 + ez, z1 - ez)
-            # (each cell's distance from the piece's spine: a point (round), or a segment along its turn)
-            ux, uz = math.cos(yaw), math.sin(yaw)
-            t = np.clip((X - cx) * ux + (Z - cz) * uz, -reach, reach)
-            d = np.hypot(X - cx - t * ux, Z - cz - t * uz)
-            m = d < r
-            if not m.any():
-                continue
-            # (its middle as high as it must be for its underside to clear every cell under it)
-            y = float((hf[m] + half * np.sqrt(np.clip(1 - (d[m] / r) ** 2, 0, 1))).max())
-            score = y + rnd.uniform(0, 0.003)
-            if best is None or score < best[0]:
-                best = (score, cx, y, cz, yaw, d)
-        _, cx, y, cz, yaw, d = best
-        m = d < r
-        hf = np.where(m, np.maximum(hf, y + half * np.sqrt(np.clip(1 - (d / r) ** 2, 0, 1))), hf)
-        out.append((cx, y, cz, yaw))
-    return out
-
-
-# ---- the crate of summer vegetables: tomatoes, sweet peppers, aubergines, green peppers (the stock's Tomato, Paprika, Eggplant, Piman) ----
-veg_from = len(parts)
+# ---- the crate of summer vegetables: green peppers and aubergines behind, sweet peppers and tomatoes before (the stock's Piman, Eggplant, Paprika,
+# Tomato), each in its own quarter, its colours beside the others' (item 1834: five kinds of them lay in it any way, a layer or two on its floor;
+# the corn's in the other crate now). The board between the two rows stands a little over the rim: what's before it leans on it ----
 crate1_root = empty("VegCrate")
-CONT_ROOT["VegCrate"] = crate1_root
-F1, TOP1 = crate_frame("VegCrate", empty("VegCrate_Frame", crate1_root), CRATE_W, CRATE_D, "crate")
-import random as _random
-rnd1 = _random.Random(315)
-# (inside the crate: clear of its walls and its corner posts; each kind its own quarter, heaped from the floor (item 315))
-IX, IZ = CRATE_W / 2 - 0.05, CRATE_D / 2 - 0.035
-TR = 0.035
-# (item 1193, the owner's 「玉米不該在冷藏區，應該是長溫，可放在木箱」: the corn kept here now, at room temperature with the summer's other
-# vegetables, in its husk: its right third, the ears lying across the crate (front to back) side by side and one on two, every other one's
-# husk torn back off its yellow ear; the four kinds before (9, 8, 4 and 12 of them) the rest of it, their quarters narrower, fewer each)
-CX0 = 0.075
-CORN_L, CORN_R = 0.24, 0.026
-for k, (x_, y_, z_, yaw) in enumerate(pile((CX0, IX, -IZ, IZ, F1), [(CORN_R, CORN_R, CORN_L, lambda r: math.pi / 2 + r.uniform(-0.12, 0.12))] * 5, rnd1)):
-    mk("VegCrate", "Corn", corn, f"VegCrateCorn{k}", x_, y_ + 0.0008, z_, CORN_L, CORN_R, (math.cos(yaw), 0, math.sin(yaw)), roll=k * 0.9, open_=k % 2 == 1)
-for k, (x_, y_, z_, yaw) in enumerate(pile((-IX, -0.07, 0.0, IZ, F1), [(TR, TR * 0.88, 0, None)] * 7, rnd1)):
-    mk("VegCrate", "Tomato", tomato, f"VegCrateTomato{k}", x_, y_, z_, TR, rot=yaw)
-for k, (x_, y_, z_, yaw) in enumerate(pile((-IX, -0.07, -IZ, 0.0, F1), [(0.036, 0.039, 0, None)] * 6, rnd1)):
-    mat = ("paprika_r", "paprika_y", "paprika_o")[(k + k // 3) % 3]
-    mk("VegCrate", "Paprika", paprika, f"VegCratePaprika{k}", x_, y_, z_, 0.036, mat, rot=yaw)
-EGG_R = 0.029
-# (the aubergines lying along the crate in their narrower quarter, each its own way round; the peppers any way)
-for k, (x_, y_, z_, yaw) in enumerate(pile((-0.065, CX0 - 0.006, 0.0, IZ, F1), [(EGG_R, EGG_R, 0.12, lambda r: r.uniform(-0.2, 0.2) + r.choice((0.0, math.pi)))] * 3, rnd1)):
-    mk("VegCrate", "Eggplant", eggplant, f"VegCrateEggplant{k}", x_, y_ + 0.0008, z_, 0.12, EGG_R, (math.cos(yaw), 0, math.sin(yaw)), roll=k * 1.3)
-for k, (x_, y_, z_, yaw) in enumerate(pile((-0.065, CX0 - 0.006, -IZ, 0.0, F1), [(0.016, 0.0168, 0.1, None)] * 9, rnd1)):
-    mk("VegCrate", "Piman", piman, f"VegCratePiman{k}", x_, y_, z_, (math.cos(yaw), rnd1.uniform(-0.08, 0.08), math.sin(yaw)), roll=rnd1.uniform(0, 6))
-# (item 1194: the sheet of newspaper under them, clear of the posts)
-mk("VegCrate", "Paper", liner, "VegCratePaper0", CRATE_W - 0.1, CRATE_D - 0.1, F1, "paper", salt=0)
-crate_parts = parts[veg_from:]
+SPLIT1, MID1 = -0.022, -0.022
+crate1_frame = crate_frame("VegCrate", empty("VegCrate_Frame", crate1_root), "crate",
+                           ((-0.254, MID1, 0.254, MID1, 0.03), (SPLIT1, -0.164, SPLIT1, MID1, -0.012), (0.0, MID1, 0.0, 0.164, -0.012)))
+crate1_paper = bedding("VegCrate_Paper_0", "paper", ((-0.162, 0.01), (-0.09, 0.065), (MID1 - 0.012, 0.125), (MID1 + 0.012, 0.09), (0.05, 0.11), (0.162, 0.135)))
+crate1_paper.parent = empty("VegCrate_Paper", crate1_root)
+B1, F1 = (-0.16, MID1 - 0.007), (MID1 + 0.007, 0.16)
+leaning = lambda rnd, k: lay((rnd.uniform(-0.08, 0.08), rnd.uniform(0.75, 0.95), -1), roll=rnd.uniform(0, 6.3))
+bins("VegCrate", crate1_frame, crate1_paper, (
+    # (the long ones leaning on the back side by side, their stalks up)
+    ("Eggplant", [f"Eggplant{k % 2}" for k in range(6)], (SPLIT1 + 0.007, 0.249, *B1), side_by_side(SPLIT1 + 0.007, 0.249, 3, -0.11), leaning, 0.0, 42),
+    ("Piman", [f"Piman{k % 2}" for k in range(7)], (-0.249, SPLIT1 - 0.007, *B1), side_by_side(-0.249, SPLIT1 - 0.007, 3, -0.1), leaning, 0.0, 41),
+    ("Paprika", [("PaprikaR", "PaprikaY", "PaprikaO")[(k + k // 3) % 3] for k in range(5)], (-0.249, -0.007, *F1), None, lambda rnd, k: stood(rnd, 0.9), 0.05, 43),
+    # (their stars showing (item 1846), as a greengrocer lays them, and their painted light above: any way they fell, two of the seven were red balls;
+    # the seed the one of some forty that hides most of its paper from whoever stands before it)
+    ("Tomato", [f"Tomato{(k + k // 2) % 2}" for k in range(7)], (0.007, 0.249, *F1), None, lambda rnd, k: stood(rnd, 0.5), 0.0, 52, 0.2),
+))
 
-# ---- the crate of roots: burdock in its earth (the stock's Gobo). Item 1196, the owner's 「根菜木箱的冷藏蔬菜也改成對上庫存」: the carrots,
-# daikon and leeks are kept chilled (data/storage), and so shown in the cook table's fridge (blender/cubbystock.py), not here at room
-# temperature; the crate's all burdock now, as a greengrocer keeps it, muddy, lying front to back on the newspaper, its sticks not all as
-# long or as thick ----
-veg_from = len(parts)
+# ---- the crate of corn, in its husk, and of burdock in its earth (the stock's GrilledCorn, Gobo), long ones all, lying down toward whoever stands
+# before it. Item 1196, the owner's 「根菜木箱的冷藏蔬菜也改成對上庫存」: the carrots, daikon and leeks are kept chilled (data/storage), and so
+# shown in the cook table's fridge (blender/cubbystock.py), not here at room temperature; item 1193, the owner's 「玉米不該在冷藏區，應該是長溫，可放在
+# 木箱」: the corn's kept here, in its husk, a few torn back off their yellow ears ----
 crate2_root = empty("VegCrate2")
-CONT_ROOT["VegCrate2"] = crate2_root
-F2, TOP2 = crate_frame("VegCrate2", empty("VegCrate2_Frame", crate2_root), CRATE_W, CRATE_D, "crate2")
-CR = 0.0204
-rnd2 = _random.Random(3152)
-# (each lying roughly front to back in its own strip, a little askew, heaped from the floor (item 315); the leeks across the walls' tops)
-along_z = lambda spread: (lambda r: math.pi / 2 + r.uniform(-spread, spread))
-GOBO_N = 18
-gobo_sizes = [(rnd2.uniform(0.25, 0.3), rnd2.uniform(0.85, 1.15)) for _ in range(GOBO_N)]
-for k, ((x_, y_, z_, yaw), (gl, gt)) in enumerate(zip(pile((-IX, IX, -0.163, 0.163, F2), [(0.0138 * gt, 0.0138 * gt, gl, along_z(0.09)) for gl, gt in gobo_sizes], rnd2), gobo_sizes)):
-    mk("VegCrate2", "Gobo", gobo, f"VegCrate2Gobo{k}", x_, y_ + 0.0008, z_, gl, (math.pi / 2, 0, yaw - math.pi / 2), thick=gt)
-# (item 1194: the roots' newspaper, the earth off them dusted over it)
-mk("VegCrate2", "Paper", liner, "VegCrate2Paper0", CRATE_W - 0.1, CRATE_D - 0.1, F2, "paper_soil", salt=1)
-crate2_parts = parts[veg_from:]
-crate2_parts = [o for o in crate2_parts if o.parent is not None or True]
+SPLIT2 = 0.061
+crate2_frame = crate_frame("VegCrate2", empty("VegCrate2_Frame", crate2_root), "crate2", ((SPLIT2, -0.164, SPLIT2, 0.164, -0.012),))
+crate2_paper = bedding("VegCrate2_Paper_0", "paper_soil", ((-0.162, 0.03), (-0.045, 0.055), (0.045, 0.075), (0.162, 0.1)), salt=1)
+crate2_paper.parent = empty("VegCrate2_Paper", crate2_root)
+OPEN = (1, 4, 5)
+bins("VegCrate2", crate2_frame, crate2_paper, (
+    # (the open ears' silk toward the cook, their kernels up; the two beside the first of them the other way round, so they lie close)
+    ("Corn", ["Corn1" if k in OPEN else "Corn0" for k in range(6)], (-0.249, SPLIT2 - 0.007, -0.16, 0.16), side_by_side(-0.249, SPLIT2 - 0.007, 3, 0.0),
+     lambda rnd, k: lay((rnd.uniform(-0.06, 0.06), 0.3, -1), front=(1, 0, 0), roll=rnd.uniform(0, 6.3)) if k in (0, 2)
+     else lay((rnd.uniform(-0.08, 0.08), -0.3, 1), front=(rnd.uniform(-0.3, 0.3), 1, 0) if k in OPEN else (1, 0, 0), roll=0 if k in OPEN else rnd.uniform(0, 6.3)), 0.0, 45),
+    # (the burdock leaning out over the back, its thick end up)
+    ("Gobo", [f"Gobo{(k + k // 3) % 2}" for k in range(10)], (SPLIT2 + 0.007, 0.249, -0.16, 0.16), side_by_side(SPLIT2 + 0.007, 0.249, 4, -0.03),
+     lambda rnd, k: lay((rnd.uniform(-0.04, 0.04), 0.42, -1), roll=rnd.uniform(0, 6.3)), 0.0, 46),
+))
 
 # ---- the wicker basket: round, flared, woven (its weave seen inside and out), an open diamond lattice band round the top between two canes,
 # a tall doubled-cane handle arched over ----
 basket_from = len(parts)
 basket_root = empty("VegBasket")
-CONT_ROOT["VegBasket"] = basket_root
 frame_b = empty("VegBasket_Frame", basket_root)
 seg = 24
 bm = bmesh.new()
@@ -2181,34 +1415,91 @@ HANDLE_UP = 0.15
 for s_, dz in enumerate((-0.0085, 0.0085)):
     tube_obj(f"VegBasketHandle{s_}", [(-lat_r(LAT1) * 0.985 * math.cos(math.pi * t / 10), 0.17 + (LAT1 - 0.17 + HANDLE_UP) * math.sin(math.pi * t / 10) ** 0.85, dz)
                                       for t in range(11)], 0.0085, "wicker_cane", res=1).parent = frame_b
-RIM_TOP = LAT1 + 0.0075
-B_ = 0.012                        # (its floor's top)
-# (the leaves: a napa cabbage at the back left, a green cabbage at the front left, two heads of broccoli at the right, radishes with their
-# leaves at the front, cucumbers and a courgette leaning on the rim)
-def pol(th, rho):
-    return rho * math.sin(math.radians(th)), rho * math.cos(math.radians(th))
+B_BED = 0.115                    # (what's in it lies on newspaper too, stuffed under: this high)
 
 
-nx_, nz_ = pol(225, 0.062)
-mk("VegBasket", "Napa", napa, "VegBasketNapa0", nx_, B_ + 0.002, nz_, 0.05, 0.30, 0.4)
-cx_, cz_ = pol(-55, 0.08)
-mk("VegBasket", "Cabbage", cabbage, "VegBasketCabbage0", cx_, B_ + 0.052, cz_, 0.052, "cabbage_pale", "cabbage_leaf", rot=0.8)
-bx_, bz_ = pol(105, 0.068)
-mk("VegBasket", "Broccoli", broccoli, "VegBasketBroccoli0", bx_, B_ + 0.002, bz_, 1.2)
-for k, (x_, z_) in enumerate(((-0.005, 0.105), (0.03, 0.1), (0.012, 0.075))):
-    mk("VegBasket", "Radish", radish, f"VegBasketRadish{k}", x_, B_ + 0.026, z_, 0.018, k * 1.3)
-# (the long ones lying on the leaves and leaning out on the rim, low, each its own way (item 315: they stood up nearly straight from the
-# floor, side by side); the leaves under them always there while they are (the game shows the basket's other kinds with them))
-for k, (ang, rho, up) in enumerate(((200, 0.03, 0.055), (138, 0.05, 0.062))):
-    mk("VegBasket", "Cucumber", lean_veg, f"VegBasketCucumber{k}", math.radians(ang), rho, B_ + up, 0.2, 0.016, "cucumber")
-mk("VegBasket", "Zucchini", lean_veg, "VegBasketZucchini0", math.radians(62), 0.04, B_ + 0.05, 0.22, 0.022, "courgette", 8, 0.8)
+def wall(y):
+    """how far out the inside of the weave is, `y` up (as it's made above)"""
+    ys, rs = [q[1] for q in reversed(inner)], [q[0] for q in reversed(inner)]
+    return float(np.interp(y, ys, rs)) - 0.003
+
+
+def basket_bed(name, mat):
+    """(item 1834) the basket's own newspaper: a sheet of it over the stuffing, up inside the weave to under the lattice"""
+    rnd = random.Random(1834)
+    n, uv0 = 6, (0.37, 0.61)
+    lift = [[rnd.uniform(-0.006, 0.006) for _ in range(n + 1)] for _ in range(n + 1)]
+
+    def on(i, j):
+        # (a square's grid laid out round)
+        a, b = 2 * i / n - 1, 2 * j / n - 1
+        r = max(abs(a), abs(b))
+        if r == 0:
+            return 0.0, B_BED - 0.006, 0.0
+        t = math.pi / 4 * (b / a) if abs(a) >= abs(b) else math.pi / 2 - math.pi / 4 * (a / b)
+        s = 1 if (a if abs(a) >= abs(b) else b) > 0 else -1
+        x, z = s * r * math.cos(t), s * r * math.sin(t)
+        y = B_BED + (lift[i][j] if r < 1 else 0.0) - 0.006 * (1 - r)
+        return x * wall(y), y, z * wall(y)
+    quads = []
+    for i in range(n):
+        for j in range(n):
+            pts = [on(i, j), on(i, j + 1), on(i + 1, j + 1), on(i + 1, j)]
+            quads.append((pts, [(uv0[0] + q[0] / SHEET, uv0[1] - q[2] / SHEET) for q in pts]))
+    edge = [*((i, 0) for i in range(n)), *((n, j) for j in range(n)), *((i, n) for i in range(n, 0, -1)), *((0, j) for j in range(n, 0, -1))]
+    ring, foot = [(on(i, j)[0], on(i, j)[2]) for i, j in edge], [on(i, j)[1] for i, j in edge]
+    rags = [rnd.uniform(0, 1) for _ in ring]
+
+    def up(k, y, off):
+        return y, wall(y) - wall(foot[k]) + off
+    rows = [lambda k: (foot[k], 0.0), lambda k: up(k, (foot[k] + 0.166) / 2, -0.002 * rags[k]), lambda k: up(k, 0.166 + 0.012 * rags[k], -0.001)]
+    return sheet_mesh(name, quads + up_the_side(ring, rows, uv0), mat)
+
+
+basket_paper = basket_bed("VegBasket_Paper_0", "paper")
+basket_paper.parent = empty("VegBasket_Paper", basket_root)
+# (what's in it (item 1834: a handful lay about its floor): a napa cabbage leaning out behind, a round one before it and a head of broccoli
+# across from it, a bunch of radishes at its front, a courgette behind, the cucumbers in a fan out over its rim. The cucumbers alone are counted
+# (data/larder), and come last, so they come and go by themselves)
+bpy.context.view_layer.update()
+holding = [o for o in parts if o.parent is frame_b and "Handle" not in o.name] + [basket_paper]
+handle = [o for o in parts if o.parent is frame_b and "Handle" in o.name]
+near = lambda x, z, off=0.02: (lambda rnd, k: (x + rnd.uniform(-off, off), z + rnd.uniform(-off, off)))
+
+
+def into_basket(fall, kinds):
+    laid = []
+    for kind, veg, zone, turn, want, tries in kinds:
+        def good(x, y, z, m):
+            if math.hypot(x, z) > 0.21 or y < 0.08:
+                return None
+            # (no leaf of it out through the wicker, only over the rim)
+            for v in VEG[veg[0]].vertices:
+                q = m @ v.co
+                if q.z < 0.172 and math.hypot(q.x, q.y) > wall(q.z) - 0.004:
+                    return None
+            return 0.5 * y + math.hypot(x - want[0], z - want[1])
+        laid += heap(fall, veg, f"VegBasket_{kind}_", empty(f"VegBasket_{kind}", basket_root), BASKET_K, zone, turn, good, 1834, tries)
+    fall.done()
+    return laid
+
+
+# (the tall ones behind, leaning on the rim; the cabbage before them on the left. The right of its front is kept clear of them meanwhile)
+walls = [fence(0.016, 0.024, 0.08, 0.36, 0.012, 0.2), fence(0.016, 0.2, 0.08, 0.3, 0.004, 0.012)]
+others = into_basket(Fall(holding + walls, avoid=handle), (
+    ("Napa", ["Napa0"], near(-0.08, -0.09), lambda rnd, k: lay((rnd.uniform(-0.6, -0.3), 1, rnd.uniform(-0.7, -0.4)), roll=rnd.uniform(0, 6.3)), (-0.09, -0.1), 60),
+    ("Zucchini", ["Zucchini0"], near(0.015, -0.13, 0.03), lambda rnd, k: lay((rnd.uniform(-0.1, 0.2), 1.6, rnd.uniform(-0.9, -0.5)), roll=rnd.uniform(0, 6.3)), (0.02, -0.15), 60),
+    ("Broccoli", ["Broccoli0"], near(0.105, -0.07), lambda rnd, k: lay((rnd.uniform(0.1, 0.4), 1, rnd.uniform(-0.3, 0.1)), roll=rnd.uniform(0, 6.3)), (0.11, -0.07), 60),
+    ("Cabbage", ["Cabbage0"], near(-0.09, 0.09, 0.03), lambda rnd, k: stood(rnd, 0.5), (-0.1, 0.09), 60),
+))
+gone(walls)
+# (there radishes in front, and the cucumbers in a bunch behind them, leaning out over the rim: last, since they're the ones the stock counts)
+into_basket(Fall(holding + others, avoid=handle), (
+    ("Radish", ["Radish0"] * 2, near(0.03, 0.15, 0.03), lambda rnd, k: lay((rnd.uniform(-1.0, 0.2), rnd.uniform(0.5, 1.0), rnd.uniform(-1.0, 0.2)), roll=rnd.uniform(0, 6.3)), (0.02, 0.17), 120),
+    ("Cucumber", ["Cucumber0"] * 5, near(0.11, 0.08, 0.06), lambda rnd, k: lay((1, rnd.uniform(0.2, 0.5), rnd.uniform(0.1, 0.8)), roll=rnd.uniform(0, 6.3)), (0.11, 0.08), 160),
+))
 basket_parts = parts[basket_from:]
-roots3 = [crate1_root, crate2_root, basket_root]
-crate_parts = [o for o in crate_parts]
-veg_parts = crate_parts + crate2_parts + basket_parts
-sack_parts = [o for o in parts if o not in veg_parts]
-for lo in LOWS.values():
-    bpy.data.objects.remove(lo, do_unlink=True)
+veg_parts = [o for o in parts if o not in sack_parts]
 
 
 def stick(name, x, y0, z, length, rad, tilt, spin):
@@ -2258,19 +1549,15 @@ charcoal_parts = [o for o in parts if o not in sack_parts and o not in veg_parts
 # ---- under their roots ----
 root = bpy.data.objects.new("ProduceSacks", None)
 bpy.context.collection.objects.link(root)
-# (only what isn't hung from another part already: an onion's root tuft and a carrot's leaves stay with it (taken off them, the tufts lay
-# in a heap under the floor and the leaves inside the sweet potatoes' sack, the onions bare))
 for o in sack_parts:
-    if o.parent is None:
-        o.parent = root
+    o.parent = root
 croot = bpy.data.objects.new("CharcoalSack", None)
 bpy.context.collection.objects.link(croot)
 for o in charcoal_parts:
-    if o.parent is None:
-        o.parent = croot
+    o.parent = croot
 croot.location = P(1.2, 0, 0)
 # (the three containers side by side along x, a metre apart, each with its foot's middle at its own origin)
-veg_roots = roots3
+veg_roots = (crate1_root, crate2_root, basket_root)
 for vr, at in zip(veg_roots, (2.0, 2.9, 3.8)):
     vr.location = P(at, 0, 0)
 top = bpy.data.objects.new("Produce", None)

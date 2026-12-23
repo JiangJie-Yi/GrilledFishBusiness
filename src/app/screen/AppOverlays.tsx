@@ -43,6 +43,7 @@ import type { StaffPart } from '@/app/domains/staff'
 import type { OwnerTillPart } from '@/app/domains/ownerTill'
 import type { MenuPart } from '@/app/domains/menu'
 import type { NavigationPart } from '@/app/domains/navigation'
+import type { DevicePart } from '@/app/domains/device'
 import type { StagePart } from '@/app/domains/stage'
 import type { AutoPilotPart } from '@/app/domains/autoPilot'
 import type { OrdersPart } from '@/app/domains/orders'
@@ -58,7 +59,7 @@ import { money } from '@/data/currency'
 // (the menu board's memo is with its chunk, in app/lazyPanels: item 800)
 const FirstDayGuideM = memo(FirstDayGuide)
 
-export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, panelsPart, guidePart, dayLogPart, shopDayPart, staffPart, ownerTillPart, menuPart, navigationPart, stagePart, autoPilotPart, ordersPart, boardPart }: { chatCore: ChatCore; viewCore: ViewCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; panelsPart: PanelsPart; guidePart: GuidePart; dayLogPart: DayLogPart; shopDayPart: ShopDayPart; staffPart: StaffPart; ownerTillPart: OwnerTillPart; menuPart: MenuPart; navigationPart: NavigationPart; stagePart: StagePart; autoPilotPart: AutoPilotPart; ordersPart: OrdersPart; boardPart: BoardPart }) {
+export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, panelsPart, guidePart, dayLogPart, shopDayPart, staffPart, ownerTillPart, menuPart, navigationPart, devicePart, stagePart, autoPilotPart, ordersPart, boardPart }: { chatCore: ChatCore; viewCore: ViewCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; panelsPart: PanelsPart; guidePart: GuidePart; dayLogPart: DayLogPart; shopDayPart: ShopDayPart; staffPart: StaffPart; ownerTillPart: OwnerTillPart; menuPart: MenuPart; navigationPart: NavigationPart; devicePart: DevicePart; stagePart: StagePart; autoPilotPart: AutoPilotPart; ordersPart: OrdersPart; boardPart: BoardPart }) {
   const { lang } = chatCore
   const { tillOpen } = viewCore
   const { cash, dayStart, ledger } = moneyCore
@@ -72,6 +73,7 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
   const { closeOutfit, closeTill, outfitOpen, tillAll, tillDrawer, tillLedger, tillLocked, tillTake, tillTakings } = ownerTillPart
   const { menuByRef } = menuPart
   const { tipGo } = navigationPart
+  const { glBroke, glLost } = devicePart
   const { flatGrill } = stagePart
   const { bust } = autoPilotPart
   const { startOver } = ordersPart
@@ -139,7 +141,9 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
           return { from: s.from, revenue: sum.revenue, cashIn: d('tillIn'), taken: d('till'), spent: sum.revenue - sum.profit, profit: sum.profit }
         })()} />
       <OutfitPanel lang={lang} open={outfitOpen} onClose={closeOutfit} />
-      <LoadingScreen scene={!NO_WEBGL && !flatGrill} />
+      {/* (item 1845: none where the browser gives no 3D view at all: no shop's coming, and it lay over the card that says so (AppCanvas) till every
+          one of the shop's files had been fetched for nothing) */}
+      {!NO_WEBGL && <LoadingScreen scene={!flatGrill} broke={glBroke} lost={glLost} />}
     </>
   )
 }

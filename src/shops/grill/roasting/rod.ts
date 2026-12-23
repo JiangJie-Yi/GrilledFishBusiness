@@ -13,7 +13,6 @@ import { PUSH_S } from '@/game/kitchen/chefFlow'
 import { shoved } from '@/game/staff/boardWork'
 import type { Piece } from './piece'
 import { PULL_MS, PULL_OUT, rodReach, ROD_LEN, standardStick } from './pieceLook'
-import { STICK_FOOT_R, STICK_TOP_R, STICK_TOP_Y } from './tools'
 import { unlayCopy } from './plateLay'
 import { ONE, STICK_AXIS, STICK_TURN } from './tuning'
 
@@ -72,7 +71,7 @@ export function fitRod(p: Rodded, m: THREE.Mesh) {
 export type Span = { u: THREE.Vector3; up: THREE.Vector3; mid: THREE.Vector3; loop: number; tip: number; lo: number; hi: number; top: number; long: number }
 const SPAN_V = new THREE.Vector3(), SPAN_M = new THREE.Matrix4()
 /** ... measured off its shape, once for each */
-export function spanOf(p: Pick<Piece, 'node' | 'homeP' | 'homeQ0' | 'sticks' | 'stickMid' | 'food' | 'loose'>): Span {
+export function spanOf(p: Pick<Piece, 'node' | 'sticks' | 'stickMid' | 'food' | 'loose'>): Span {
   const n = p.node
   if (n.userData.span) return n.userData.span as Span
   const sc = (n.userData.home?.s as THREE.Vector3 | undefined) ?? ONE, rod = p.sticks[0], out = rod?.userData.rodOut as THREE.Vector3 | undefined
@@ -82,11 +81,9 @@ export function spanOf(p: Pick<Piece, 'node' | 'homeP' | 'homeQ0' | 'sticks' | '
     s.long = s.u.length()
     s.u.normalize()
     s.mid.copy(p.stickMid).multiply(sc)
-    // (which way of it is up as it lies: the way out from the fire as it stands there (Roasting's flatQ))
-    const phi = Math.atan2(p.homeP.z, p.homeP.x), lean = STICK_FOOT_R - STICK_TOP_R
-    const stick = new THREE.Vector3(-lean * Math.cos(phi), STICK_TOP_Y, -lean * Math.sin(phi)).normalize()
-    s.up.set(Math.cos(phi), 0, Math.sin(phi))
-    s.up.addScaledVector(stick, -s.up.dot(stick)).normalize().applyQuaternion(p.homeQ0.clone().invert())
+    // (which way of it is up as it lies: in from its food's face, as its model was made to lie (Roasting's flatQ; item 1831))
+    s.up.set(0, 0, -1)
+    s.up.addScaledVector(s.u, -s.up.dot(s.u)).normalize()
   }
   const each = (m: THREE.Mesh, at: THREE.Vector3 | undefined, f: (along: number, high: number) => void) => {
     const pos = m.geometry.getAttribute('position')
@@ -99,16 +96,6 @@ export function spanOf(p: Pick<Piece, 'node' | 'homeP' | 'homeQ0' | 'sticks' | '
   n.userData.span = s
   return s
 }
-
-/** a skewered piece's turn as it lies on the board (`q`, Roasting's flatQ), its rod brought level: each leans its own way over the fire, and laid flat as they
- * all stand there on the average it was up to 9 degrees off (a leek's loop 5.6 cm down in the board, where the second cook's hand is to push it: item 1829) */
-export function levelled(p: Parameters<typeof spanOf>[0], q: THREE.Quaternion) {
-  if (!p.sticks.length) return q
-  SPAN_V.copy(spanOf(p).u).applyQuaternion(q)
-  LEVEL.copy(SPAN_V).setY(0)
-  return LEVEL.lengthSq() < 1e-6 ? q : q.premultiply(LEVEL_Q.setFromUnitVectors(SPAN_V, LEVEL.normalize()))
-}
-const LEVEL = new THREE.Vector3(), LEVEL_Q = new THREE.Quaternion()
 
 /** how long a rod takes to be pushed through its food on the board (ms) */
 const PUSH_MS = PUSH_S * 1000

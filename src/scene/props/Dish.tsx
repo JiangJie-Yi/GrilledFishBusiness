@@ -53,20 +53,20 @@ const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
 const UP = new THREE.Vector3(0, 1, 0)
 
 /**
- * Natural variation for one piece: ±15% in size and a random turn — about its own skewer (local X, the stick
+ * Natural variation for one piece: ±4% in size and a random turn — about its own skewer (local X, the stick
  * axis in blender/grilledfish.py) for skewers, about the vertical for food lying in a pot or bowl.
  */
 function jitter(node: THREE.Object3D, skewer: boolean, gentle = false) {
   if (gentle) {
     // shaped food (onigiri, mochi): the same proportions every time, just a touch bigger or smaller
-    node.scale.multiplyScalar(0.95 + Math.random() * 0.1)
+    node.scale.multiplyScalar(0.96 + Math.random() * 0.08)
     node.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, Math.random() * Math.PI * 2))
     return
   }
-  // size varies a lot, and not evenly: some pieces come out plumper, some longer
-  node.scale.multiplyScalar(0.78 + Math.random() * 0.44)
-  node.scale.y *= 0.88 + Math.random() * 0.24
-  node.scale.z *= 0.88 + Math.random() * 0.24
+  // (item 1831: a little, the same every way: at most game/service/offSkewer's OWN_MOST. It was 0.78 to 1.22 times and 0.88 to 1.12 again
+  // across, so one mackerel came half again as big as the next, drawn at its own size on the fire and put back to a dish's one length on its
+  // plate; now a piece is one size from the fire to its customer, and fits its plate as it is)
+  node.scale.multiplyScalar(0.96 + Math.random() * 0.08)
   const q = skewer
     ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), (Math.random() - 0.5) * 0.5)
     : new THREE.Quaternion().setFromAxisAngle(UP, Math.random() * Math.PI * 2)
@@ -88,7 +88,12 @@ const gradientMap = (() => {
   return t
 })()
 
-function toToon(src: THREE.MeshStandardMaterial): THREE.MeshToonMaterial {
+/** (item 1831: what's set beside the food on a plate too, a model of its own drawn as the food is: guestbar/garnish) */
+export function toToon(src: THREE.MeshStandardMaterial): THREE.MeshToonMaterial {
+  // (item 1824: a food's third picture, how it takes the fire and the light (the glTF's metal-and-rough one), kept in the glow's slot, which
+  // the food doesn't use otherwise; its points' colour is its raw tint, not a tint to be laid on it. Both read by its own shader only
+  // (shops/grill/roasting/foodLook))
+  const mask = src.roughnessMap && src.roughnessMap === src.metalnessMap ? src.roughnessMap : null
   const toon = new THREE.MeshToonMaterial({
     name: src.name,
     color: src.color,
@@ -96,10 +101,10 @@ function toToon(src: THREE.MeshStandardMaterial): THREE.MeshToonMaterial {
     normalMap: src.normalMap,
     normalScale: src.normalScale,
     emissive: src.emissive,
-    emissiveMap: src.emissiveMap,
+    emissiveMap: mask ?? src.emissiveMap,
     emissiveIntensity: src.emissiveIntensity,
-    // per-vertex tint from Blender (the soot on the fire side of the stones)
-    vertexColors: src.vertexColors,
+    // per-vertex tint from Blender (the soot on the fire side of the stones); (none for a food's stick or its foil: what's there is its food's)
+    vertexColors: !mask && src.vertexColors && !/^(BambooSkewer|Foil|Wrapper)/.test(src.name),
     // keep alpha-blended materials (the fire pit's faded edge) transparent
     transparent: src.transparent,
     opacity: src.opacity,
@@ -156,7 +161,7 @@ function scaleOutline(outline: THREE.Mesh) {
 }
 
 /** Inverted-hull ink outline: back faces pushed out along the normals. */
-function makeOutline(mesh: THREE.Mesh): THREE.Mesh {
+export function makeOutline(mesh: THREE.Mesh): THREE.Mesh {
   const material = new THREE.ShaderMaterial({
     uniforms: { uWidth: { value: 0 }, uColor: { value: INK } },
     vertexShader: /* glsl */ `

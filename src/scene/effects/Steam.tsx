@@ -11,6 +11,10 @@ const HOOD_IN = 0.1
  * room; and how much quicker it all moves with the fan full on (its puffs rising, its swirl) */
 const HOOD_SPREAD = 1.7
 const HOOD_HURRY = 0.6
+/** (item 1846, the style check's 「熱氣從正上方看像碎玻璃」) how steeply it's looked down on (the sine of it: 1, from straight over it) where it starts to
+ * go faint, and where it's gone, not drawn: its sheets stand upright, and from over them they're seen edge-on, short hard strips across one
+ * another, splinters of glass. At 51 degrees and at 74; the game's own views look down at 46 at most */
+const OVER_FROM = 0.78, OVER_GONE = 0.96
 // (item 804: a steam's sheets in one geometry, drawn at once: each vertex with its sheet's seed (aSeed) and its sheet's turn about the upright
 // (aTurn, its cos and sin), already turned by it; the twist is about the upright too, so it comes out the same either side of the turn, and
 // the drift, in the sheet's own frame as each sheet was drawn by itself, is turned with it)
@@ -186,6 +190,14 @@ function SteamImpl({ layers = 4, width = 1.1, height = 1.6, opacity = 0.55, colo
     setMaterial(m)
     return () => { SPARE.push(m) }
   }, [])
+  // (its colours only as they change (item 1846): read from their words again for every steam every frame)
+  useLayoutEffect(() => {
+    if (!material) return
+    const u = material.uniforms
+    u.uColor.value.set(color)
+    u.uShade.value.set(shade)
+    u.uSpeed.value = speed
+  }, [material, color, shade, speed])
   const time = useRef(0)
   const group = useRef<THREE.Group>(null)
   useFrame(({ camera }, delta) => {
@@ -196,26 +208,28 @@ function SteamImpl({ layers = 4, width = 1.1, height = 1.6, opacity = 0.55, colo
     // gentle steam is also lower: wisps hug the surface, a full boil rises its whole height (drawn into a hood: all of it, faint or thick)
     if (group.current && level) group.current.scale.y = drawn ? 1 : 0.35 + 0.65 * level.current
     // (none at all: not drawn (item 227: the grill's black smoke, at nothing but while something burns, and its pale smoke between batches,
-    // were their sheets drawn see-through every frame, a dozen draws for nothing); the same program as the rest of the steam, made at load)
-    if (group.current && level) group.current.visible = level.current > 0.004
-    // (facing the camera: its turn in the world toward it, less what its parent's turned)
-    if (face && group.current?.parent) {
-      const g = group.current
+    // were their sheets drawn see-through every frame, a dozen draws for nothing); the same program as the rest of the steam, made at load;
+    // nor looked down on from over it (item 1846), and nothing of it worked out while it isn't)
+    const g = group.current, much = level ? level.current : 1
+    let seen = 0
+    if (g && much > 0.004) {
       g.getWorldPosition(FACE_AT)
+      seen = 1 - THREE.MathUtils.smoothstep(Math.abs(camera.position.y - FACE_AT.y) / camera.position.distanceTo(FACE_AT), OVER_FROM, OVER_GONE)
+    }
+    if (g) g.visible = seen > 0.01
+    if (!g?.visible) return
+    // (facing the camera: its turn in the world toward it, less what its parent's turned)
+    if (face && g.parent) {
       const yaw = Math.atan2(camera.position.x - FACE_AT.x, camera.position.z - FACE_AT.z)
-      g.parent!.getWorldQuaternion(FACE_Q)
+      g.parent.getWorldQuaternion(FACE_Q)
       g.rotation.y = yaw - FACE_E.setFromQuaternion(FACE_Q, 'YXZ').y
     }
     if (material) {
       const u = material.uniforms
       u.uTime.value = time.current
-      u.uOpacity.value = opacity * (level ? level.current : 1)
-      u.uColor.value.set(color)
-      u.uShade.value.set(shade)
-      u.uSpeed.value = speed
+      u.uOpacity.value = opacity * much * seen
       // (the hood's mouth in its own frame, as it's turned to face the camera this frame)
       if (drawn && hood) {
-        const g = group.current!
         g.updateWorldMatrix(true, false)
         g.worldToLocal(HOOD_AT.copy(hood.mouth))
         const y = Math.max(0.05, HOOD_AT.y)

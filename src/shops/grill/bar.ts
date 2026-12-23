@@ -6,7 +6,7 @@ import type { WaterTap } from '@/game/service/waterCups'
 import { startSkewers, type Skewers } from '@/game/kitchen/skewers'
 import type { Lay } from '@/game/kitchen/coalPile'
 import { stillSeen } from '@/game/kitchen/chefFlow'
-import { RUSH } from '@/game/world/shopState'
+import { RUSH, goneHome } from '@/game/world/shopState'
 import { keep } from '@/game/system/hotKeep'
 import { emptyKama, type Kama } from '@/game/kitchen/rice'
 import type { PrepJob } from '@/game/staff/closedTalk'
@@ -47,6 +47,7 @@ import { CLEANER_SCRUBS, DISH_SOAP, DISH_SOAP_SQUEEZES, TOILET_CLEANER, takeDose
 import { SOAP_PUMP } from '@/game/service/handWash'
 import { bookBath, newBathQueue, settleFor } from '@/game/staff/dormBath'
 import type { StoolRest } from '@/game/staff/stoolTidy'
+import { newDue, readyFor, stillDue } from '@/game/staff/ownerDue'
 import { minutesNow } from '@/ui/kit/clockStore'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { yen as ofYen } from '@/data/osaka'
@@ -574,6 +575,19 @@ export const ownerFree = (by: OwnerJob) => OWNER_OUT.by === null || OWNER_OUT.by
 /** the day put away (the shop shut): whatever job has him lets him go, its round dropped with it. (Item 1836) but not out at the stone lantern, nor
  * washing up: those rounds go on by themselves and let him go as they end; let go of here as well there were two of him till he was back */
 export const ownerBack = () => { if (OWNER_OUT.by && OWNER_OUT.by !== 'lantern' && OWNER_OUT.by !== 'wash') ownerAway(OWNER_OUT.by, false) }
+/** (item 1843) which of the floor's jobs wants him off his fire just now (game/staff/ownerDue): his hands empty first, his tongs put down on their rest (`clear`,
+ * Boss's each frame). They stayed up in the air where he'd stood */
+export const OWNER_DUE = keep(import.meta.hot, 'OWNER_DUE', newDue<OwnerJob>())
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __ownerDue: OWNER_DUE })
+/** asked each time round by a job that wants him, nothing else keeping him from it: true, he's off on it now */
+export const ownerReady = (by: OwnerJob) => readyFor(OWNER_DUE, by, SEEN.ms)
+/** ... and each frame between two such, by a job that doesn't ask every frame */
+export const ownerWaited = (by: OwnerJob) => stillDue(OWNER_DUE, by, SEEN.ms)
+/** (item 1843) whether he's at his fire, to take things on and off it: seen there just now, and not off on a job since */
+export const atHisFire = () => seenLately(OWNER_GRILL.seenAt) && !OWNER_OUT.on
+/** (item 1843) his fire left for him to come back to: he's off on a job that asked for him first, back in a minute. (Not one serving or seeing to the plates by
+ * himself: open, the shop has a server and a second cook of its own where none's hired (game/staff/handover's dutyList), so it's for the last of them not in yet) */
+export const fireLeft = () => OWNER_OUT.on && (OWNER_OUT.by === 'wash' || OWNER_OUT.by === 'coal' || OWNER_OUT.by === 'lantern')
 /** (item 1836) asked every frame by a job with a round of its own (washing up; his rice of an afternoon, item 1580, on the plater's way): its round under way,
  * it has him if nobody else does; none under way, it hasn't. Its round gone with the bar it was begun in (put in the scene afresh by a hot update), he'd be put
  * away for good */
@@ -646,9 +660,6 @@ export const SERVICE = keep(import.meta.hot, 'SERVICE', {
   /** how far the plate under each piece being carried has been turned from the way it stood at the plating place (radians about up), as the
    * server sets it down before its customer (item 228: seatTurn); what's on it turns with it (Roasting) */
   turn: new Map<string, number>(),
-  /** (item 1333) how big the plate under each piece being carried is drawn just now against its size at its customer's place: taken up off the
-   * plating place, from that place's size (guestbar/service's ON_TABLE) to its own; what's on it grows with it (Roasting) */
-  size: new Map<string, number>(),
   /** (item 1333) where each piece served through the plating place lies on its plate (game/plateSize's plateSpotFor, Roasting's): the server's
    * tray lays it there on the plate it carries, as the plating place did and its customer's place will */
   spot: new Map<string, PlateSpot>(),
@@ -1652,21 +1663,27 @@ export const LIP_H = 0.3
  * behind it (`stackLay`), where a server stands in front of it to take it up (`serverLay`) and where the plater sets down what they bring
  * (`platerAlong`): to the right of the tasting bowl, clear of it and of the bin behind (measured from above, 2026-11-04)
  */
-export const PLATING_SPOT = { along: 2.86, lay: 1.8, stackLay: 0.75, serverLay: 2.6, platerAlong: 3.4 }
+// (item 1831: laid out again for the bigger plates, a wide platter 0.41 by 0.245 (0.82 by 0.49 here), each lying its length back across the table:
+// the first on the front edge at the table's end, clear of the iron tray by the fire (to along 2.28, its tongs' ends to 2.35))
+// (and a server 5 cm of the scene's further off its front: their empty tray held up against them clear of its edge)
+export const PLATING_SPOT = { along: 2.8, lay: 1.64, stackLay: 0.78, serverLay: 2.65, platerAlong: 3.4 }
 /** a place in the scene's frame (ALONG, LAY, height) into the bar's (what toGrillScene undoes) */
 const sceneToBar = (along: number, lay: number, y = 0) => new THREE.Vector3().addScaledVector(ALONG, along).addScaledVector(LAY, lay).setY(y)
   .sub(ROAST_OFFSET).divideScalar(GRILL_SCALE)
 /** how many plates can stand ready at the plating place at once (one seat's each: the owner's, 2026-11-10, three places, A B C, and no
- * more: what's done for a fourth waits by the fire); and where each stands (from the ready place back across the table, the bar's units:
- * a row down the table's end, the plates and what's on them clear of each other), their stack of clean plates behind them */
+ * more: what's done for a fourth waits by the fire) */
 export const READY_SLOTS = 3
-// (a plate's width and a little apart (the owner's, 2026-11-11: two plates stood in each other there, 0.32 apart and 0.46 across); the clean
-// stack beside the last of them, toward the chef (there's no room behind it for a fourth plate before the third cook's bay). A long plate
-// lies along the row, 0.255 of it on the table (0.3 at ON_TABLE's 0.85): 0.235 apart, two of them ran into each other end to end, "the
-// plates strung together" (item 250); 0.275, two centimetres between them)
-export const readyAlong = (k: number) => -0.275 * k
-export const PLATE_STACK_ALONG = readyAlong(READY_SLOTS - 1)
-export const PLATE_STACK_ACROSS = -0.24
+/** a place at the plating place from the ready plate's, the bar's units: back across the table (along `dir`: below 0, away from its front edge)
+ * and along it (`across`) */
+export type PlatingAt = { readonly back: number; readonly across: number }
+/** where each of them stands, and their stack of clean plates */
+// (a plate's width and a little apart (the owner's, 2026-11-11: two plates stood in each other there, 0.32 apart and 0.46 across). Item 1831: one
+// behind another down the table's end, 0.275 apart, they'd have run into each other half their length (a long plate's 0.39, a wide platter's
+// 0.41, each lying back across the table): the first on the front edge, the other two side by side behind it toward the chef, 1 to 2 cm
+// between any two wide ones and 2 to the iron tray in front of them; the clean stack behind the first, at the table's end, where whoever
+// brings the clean ones reaches it from)
+export const READY_AT: readonly PlatingAt[] = [{ back: 0, across: 0 }, { back: -0.43, across: -0.255 }, { back: -0.43, across: -0.515 }]
+export const PLATE_STACK_AT: PlatingAt = { back: -0.43, across: 0 }
 /**
  * The plating place, in the bar's frame (the frame GuestBar3D walks its servers in): the ready plate's place on the table (`at`, its `top`
  * the table's top), the way its places run (`dir`, unit: back across the table from the front edge) and across it (`across`); where a
@@ -1693,8 +1710,11 @@ export type ReadyPlate = { seat: number; plate: boolean; flying: number; landed:
  * seat's food on it; GuestBar3D draws the plate and has a server come for it, the slot freed as it's taken up)
  */
 export const PLATING = keep(import.meta.hot, 'PLATING', { stock: 0, coming: 0, slots: Array.from({ length: READY_SLOTS }, () => null as ReadyPlate | null) })
-/** which end of a plated piece its head is at (Roasting's flatQ lays its stick's top end toward the way it's laid, 1, or its foot, -1) */
-const HEAD_END = 1
+/** which way a plate's turned as it's set down before its customer: what lay toward the table's front at the plating place (`dir`, the stick's
+ * top end: Roasting's flatQ) toward their left (1) or their right (-1) */
+// (item 1831: -1, so a plate is drawn and planned as its customer sees it, its +x their right and its +z toward them (game/service/plateSize), and
+// a whole fish, its head at the stick's foot, has it on their left; with 1 it lay with its head on their right)
+const HEAD_END = -1
 /**
  * A plate set down before its customer (item 228): turned from the way it stood at the plating place (what's on it lying back across the
  * cook table, the plating place's `dir`) to lie along their counter, a fish's head on their left (the place's +along: PLACE), as a long
@@ -1806,7 +1826,26 @@ export const barToFire = (v: THREE.Vector3) => v.clone().multiplyScalar(GRILL_SC
 export const PLATES_OUT = keep(import.meta.hot, 'PLATES_OUT', new Set<number>())
 /** the kitchen's plater (the third cook, or the second) off their place, fetching plates for the plating place: GuestBar3D walks a figure of them,
  * Roasting's at their place is hidden meanwhile (the owner, plating with no cook to, is OWNER_OUT) */
-export const PLATER_OUT: { id: string | null } = keep(import.meta.hot, 'PLATER_OUT', { id: null })
+export const PLATER_OUT: { id: string | null; walker: Shown | null } = keep(import.meta.hot, 'PLATER_OUT', { id: null, walker: null })
+/** a figure, as far as whether it's shown */
+type Shown = { visible: boolean }
+/** (item 1843) the crew's own figures, at their places (Roasting's CrewWalk puts each of them in, by whose it is) */
+export const CREW_OWN: Map<string, Shown> = keep(import.meta.hot, 'CREW_OWN', new Map())
+/**
+ * (item 1843) one of the crew out from their place on a round GuestBar3D walks them on (`out`: PLATER_OUT, HELPER_OUT), or back at it (`id` null): the one of
+ * them at their place put away and the one that walks for them (`walker`, GuestBar3D's) shown, or the other way about, in this same moment, as ownerAway does
+ * the owner's. Each file showed its own as its own frame came round to it, and the third cook off to lend the floor a hand was nowhere for a frame, and back,
+ * there twice for two (seven times of seven, six of six). Both go on saying each frame which of them it is, as ever: by then it's so
+ */
+export function crewAway(out: { id: string | null; walker: Shown | null }, id: string | null) {
+  const whose = id ?? out.id
+  if (out.id === id || whose === null) return
+  out.id = id
+  const own = CREW_OWN.get(whose)
+  // (item 1842: nor back at their place once they've gone home)
+  if (own) own.visible = id === null && !goneHome(whose)
+  if (out.walker) out.walker.visible = id !== null
+}
 /**
  * (item 845, the Tester window's 872) the second cook out lending the floor a hand, with a third cook at the plating: what's plated waiting at
  * the plating place with both servers busy (tired late at night, at half their pace, it waited as long as an hour, and a customer was seen out
@@ -1821,9 +1860,10 @@ export const PLATER_OUT: { id: string | null } = keep(import.meta.hot, 'PLATER_O
  * `heldFrom`, since when they've waited for it (-1: not), not for ever (GuestBar3D's RUNNER_HOLD_MS: what's wanted may be none he can take);
  * `queued`, how many of the orders wait in their stores for the second cook (Roasting): the torch (kitchen/torch, item 1562) calls him only
  * with none
+ * (item 1842) `stays`: there's some of the closing up left for him with the shop left: not off home yet (CrewWalk), back out to it from his board
  */
-export const HELPER_OUT = keep(import.meta.hot, 'HELPER_OUT', { id: null as string | null, home: new THREE.Vector3(), face: new THREE.Vector3(0, 0, 1),
-  homeSet: false, atBoard: false, spareAt: -Infinity, wanted: false, heldFrom: -1, queued: 0 })
+export const HELPER_OUT = keep(import.meta.hot, 'HELPER_OUT', { id: null as string | null, walker: null as Shown | null, home: new THREE.Vector3(), face: new THREE.Vector3(0, 0, 1),
+  homeSet: false, atBoard: false, spareAt: -Infinity, wanted: false, heldFrom: -1, queued: 0, stays: false })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __helperOut: HELPER_OUT })
 /** the dish dryer in the sink's cabinet (game/plates' Dryer: what's in it, its time left); `open`, its door down (0..1) to load or unload it
  * (Sink.tsx draws it, GuestBar3D runs it) */
@@ -2143,6 +2183,9 @@ export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, sta
    * the fire, taken off it, turned over where it stands), how far on he is with it (0..1, game/staff/fireActs), how free his tongs' hand is (0 as they
    * touch it), which way round he goes with it (±1), and how far round its rod his tongs are (`wind`, radians) */
   beat: { id: null as null | 'lay' | 'lift' | 'turn', t: 0, free: 1, side: 1, wind: 0 },
+  /** (item 1843) something of it still his to see to before he's off on a job of the floor's (OWNER_DUE): in his tongs, being turned over, seasoned, fanned; or done
+   * on the fire and not off it yet (`done`: Roasting's runChef, each time round) */
+  toDo: false, done: false,
   /** (item 1829) what his eyes are on: where (the world), and whether there's anything; and where what he's seasoning stands (the world: the top of it,
    * what his hand goes out over), how long he's at it (`dabUntil` less when he began, ms) */
   look: new THREE.Vector3(), looking: false, dabAt: new THREE.Vector3(), dabFor: 900 })
@@ -2156,8 +2199,13 @@ export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, sta
 export const SELF_GRILL = keep(import.meta.hot, 'SELF_GRILL', { on: false, phone: false, say: null as null | 'go' | 'again' | 'slip' | 'burnt',
   fish: { zh: '', ja: '', en: '' } })
 /** the second cook (二廚), fetching the orders out of the stores and skewering them at the board (Roasting's CrewWalk): who he is, and
- * whether he's on a round now (with no third cook he plates and keeps the fire too: GuestBar3D sends him only between rounds) */
-export const FETCHER: { id: string | null; busy: boolean } = keep(import.meta.hot, 'FETCHER', { id: null, busy: false })
+ * whether he's on a round now (with no third cook he plates and keeps the fire too: GuestBar3D sends him only between rounds).
+ * (item 1844) `due`: orders wait in their stores for him with room for them on the board, and he's not sent for them (`bare`: the board run down), as
+ * the grill last looked, and how many were `waiting`; `trips`: how many times running he's gone for them since he last did something else for somebody;
+ * `lone`: when (SEEN's) he was last at the plating and the rest of it as well, going for them only as it's their turn; `go`: it is (game/kitchen/kitchenCrew's
+ * fetchSays and fetchTurn); `sent`: off for them, and not seen back yet */
+export const FETCHER: { id: string | null; busy: boolean; due: null | 'some' | 'bare'; waiting: number; trips: number; lone: number; go: boolean; sent: boolean } =
+  keep(import.meta.hot, 'FETCHER', { id: null, busy: false, due: null, waiting: 0, trips: 0, lone: -1e9, go: false, sent: false })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __ownerGrill: OWNER_GRILL, __fetcher: FETCHER })
 /**
  * The fire kept by the third cook (三廚, the plater: the owner's, a robata's kitchen split three ways): the grill (Roasting) asks for charcoal

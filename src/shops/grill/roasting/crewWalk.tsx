@@ -7,6 +7,7 @@ import { TRAY_AT } from '@/scene/people/StaffFigure'
 import { commuteOf, delayOf, paceOf, unit } from '@/game/staff/commute'
 import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { DOOR_BOUND } from '@/shops/grill/guestbar/shopFront'
+import { OFF_AFTER, OFF_STEP } from '@/shops/grill/guestbar/closing'
 import { blobOf } from '@/scene/effects/BlobShadow'
 import { shadeUnder, staffStand, standAt } from '@/shops/grill/guestbar/doorStand'
 import { atStair, drawnInTurn, onStair, shadowsCast, staffDoorOf, stairTurn, stairWayUp } from '@/shops/grill/staff/stairTrip'
@@ -38,7 +39,7 @@ const SEAT_BEND = 0.15, WAIST_BEND = 0.55, SAT_TIP = 0.07, SEAT_ROUND = 0.57, SE
 /** (item 1382) the cashier's figure's body (StaffFigure's, its tip and its squash as it's drawn this frame), found once */
 const FIG_BODY = new WeakMap<THREE.Object3D, THREE.Object3D>()
 import { LATE_IN, SHOP, STAFF_GAZE, clockIn, comeInNow, goneHome, idleTick, paceOfStaff } from '@/game/world/shopState'
-import { aisleCornerOf, aisleOf, FIGURES, STAFF_DOOR_HOLD, CUBBY_HELD, CUBBY_OPEN, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
+import { aisleCornerOf, aisleOf, CREW_OWN, FIGURES, STAFF_DOOR_HOLD, CUBBY_HELD, CUBBY_OPEN, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
 import { CHEF_AT, CHEF_SCALE, DAIS_LEVELS, NOTCH_STEP, fromBar, toBar, floorAt } from './kitchen'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { wayLevel } from '@/game/world/daisEdge'
@@ -184,6 +185,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
   /** (one who sits (the cashier): how far they're sat down on their seat from their place on the floor beside it, 0 stood there .. 1 sat; and
    * the seat's place and turn in their frame, where it was last measured) */
   const sat = useRef(0)
+  /** (item 1842) the third cook, stayed on for the closing up as the shop was left: off home at once after it, as briskly as the floor's (guestbar/closing's OFF_AFTER, OFF_STEP) */
+  const stayed = useRef(false)
   const seatAt = useRef<{ p: THREE.Vector3; yaw: number } | null>(null)
   /** where they stand: their place (the third cook's is his own bay in the cook table now (SOUS_AT): it was out on the kitchen's floor and
    * moved off anything stood there each day (KITCHEN_ROUTE.clear: the warming counter was put where he stood); that moved him out of
@@ -594,7 +597,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     if (!o) return
     KITCHEN_FOLK.add(o)
     FIGURES.set(o, role === 'sous' ? 'sous' : 'other')
-    return () => { KITCHEN_FOLK.delete(o); FIGURES.delete(o); SHOP.walking.delete(id); COMMUTERS.delete(id) }
+    CREW_OWN.set(id, o)
+    return () => { KITCHEN_FOLK.delete(o); FIGURES.delete(o); SHOP.walking.delete(id); COMMUTERS.delete(id); if (CREW_OWN.get(id) === o) CREW_OWN.delete(id) }
   }, [id, role])
   // (item 1409: one of tonight's at the counter, whose seat's whose (till/paying), till they're off the list)
   useEffect(() => {
@@ -641,7 +645,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
    * for them as they near it; whether it's done */
   const stepCommute = (o: THREE.Group, dt: number) => {
     const tr = commute.current!
-    const pose = tripStep(tr, tick(dt), 1.6, (v) => (o.parent ? o.parent.localToWorld(v.clone()) : v.clone()))
+    const pose = tripStep(tr, tick(dt), stayed.current && tr.dir === 'out' ? OFF_STEP : 1.6, (v) => (o.parent ? o.parent.localToWorld(v.clone()) : v.clone()))
     if (pose.door) DOOR_BOUND.add(o); else DOOR_BOUND.delete(o)
     o.position.copy(pose.p)
     if (pose.yaw !== null) o.rotation.y = turnToward(o.rotation.y, pose.yaw, tick(dt))
@@ -715,10 +719,15 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     // (item 1842: home already, the shop just shut: not back at their place till the redraw takes them off; nor one who'd turned back on their way in (not `arrived`: with the
     // shop open yet, there at once))
     if (!off && goneHome(id)) { o.visible = false; return }
-    if (!SHOP.leaving && !(off && offNow())) {
+    // (item 1842: the third cook, some of the closing up left for him as the shop's left: at his board yet, or out at it (GuestBar3D), the shop not shut on him)
+    const stays = !!helper && SHOP.leaving && HELPER_OUT.stays && arrived.current && !commute.current
+    if (!SHOP.leaving) stayed.current = false
+    else if (stays) { stayed.current = true; SHOP.walking.add(id) }
+    if ((!SHOP.leaving || stays) && !(off && offNow())) {
       gone.current = 0
       path.current = null
-      // (off fetching plates for the plating place: GuestBar3D walks them meanwhile; or out carrying for the floor, item 845)
+      // (off fetching plates for the plating place: GuestBar3D walks them meanwhile; or out carrying for the floor, item 845. Item 1843: put away and shown as
+      // that sets off and comes home (bar's crewAway); here, that it stays so)
       o.visible = PLATER_OUT.id !== id && HELPER_OUT.id !== id
       if (helper) HELPER_OUT.atBoard = false
       // (coming in as the shop opens: in at the front door, or down the stair through the staff door, each at their own moment; unseen
@@ -948,7 +957,9 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     if (fetcher) { CHEF_TRIP.phase = 'idle'; CHEF_TRIP.keys = []; CHEF_TRIP.shape = -1; trip.current = null; o.userData.carry = o.userData.prep = false; FETCHER.busy = false }
     if (!commute.current || commute.current.dir !== 'out') {
       const w = wayOf(o.position.clone().setY(way[0].y), o)
-      commute.current = SHOP.leaving ? makeTrip(id, 'out', w, delayOf(id, SHOP.day), paceOf(id), wayStair.current) : offTrip(id, w, wayStair.current)
+      commute.current = SHOP.leaving ? makeTrip(id, 'out', w, stayed.current ? OFF_AFTER : delayOf(id, SHOP.day), paceOf(id), wayStair.current) : offTrip(id, w, wayStair.current)
+      // (item 1842: the third cook, no longer at his board: some of the closing up come to be done as he walked home, he was sent out to it from there as well, two of him)
+      if (helper) HELPER_OUT.atBoard = false
       // (item 1409: down off a seat, straight off: finishing up by it first as the others do (delayOf), the chair's stood in its back for up to 4 s)
       if (seat) commute.current.wait = OFF_SEAT_S
       SHOP.walking.add(id)

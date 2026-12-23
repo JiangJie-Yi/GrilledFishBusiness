@@ -5,9 +5,10 @@ import { Glyph } from '@/ui/art/GameIcons'
 /**
  * Catches an error anywhere below it so a crash on some phone doesn't wipe the whole page blank: it shows what
  * went wrong (so it can be reported) and a button to reload. `inline` is for the 3D view, so the menu and the
- * rest of the page stay usable if only the 3D part fails.
+ * rest of the page stay usable if only the 3D part fails. `onCaught` is told of the error, and null as what broke is taken down
+ * (a hot update puts it in afresh): the loading veil lies over this card, and says it itself (item 1845).
  */
-export class Crash extends Component<{ children: ReactNode; inline?: boolean }, { error: Error | null; where: string }> {
+export class Crash extends Component<{ children: ReactNode; inline?: boolean; onCaught?: (error: Error | null) => void }, { error: Error | null; where: string }> {
   state = { error: null as Error | null, where: '' }
 
   static getDerivedStateFromError(error: Error) {
@@ -17,6 +18,11 @@ export class Crash extends Component<{ children: ReactNode; inline?: boolean }, 
   componentDidCatch(error: Error, info: ErrorInfo) {
     this.setState({ where: (info.componentStack ?? '').split('\n').filter(Boolean).slice(0, 4).join(' < ') })
     console.error(error)
+    this.props.onCaught?.(error)
+  }
+
+  componentWillUnmount() {
+    if (this.state.error) this.props.onCaught?.(null)
   }
 
   render() {

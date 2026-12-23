@@ -212,35 +212,6 @@ def _rng(k):
     return np.random.default_rng(k)
 
 
-def p_rice(w, h):
-    """cooked rice: grains packed close, each a little dome lit from the upper left, the gaps between them a shade darker and warmer"""
-    rr = _rng(3531)
-    hgt = np.zeros((h, w), np.float32)
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    n = int(w * h / 26)
-    for _ in range(n):
-        cx, cy = rr.uniform(0, w), rr.uniform(0, h)
-        a = rr.uniform(0, math.pi)
-        L, W = rr.uniform(4.6, 6.4) * w / 256, rr.uniform(2.1, 2.9) * w / 256
-        x0, x1 = int(max(0, cx - L - 1)), int(min(w, cx + L + 2))
-        y0, y1 = int(max(0, cy - L - 1)), int(min(h, cy + L + 2))
-        if x1 <= x0 or y1 <= y0:
-            continue
-        dx, dy = xx[y0:y1, x0:x1] - cx, yy[y0:y1, x0:x1] - cy
-        p = (dx * math.cos(a) + dy * math.sin(a)) / L
-        q = (-dx * math.sin(a) + dy * math.cos(a)) / W
-        dome = np.sqrt(np.clip(1 - (p * p + q * q), 0, 1)) * rr.uniform(0.75, 1.0)
-        hgt[y0:y1, x0:x1] = np.maximum(hgt[y0:y1, x0:x1], dome)
-    gx = np.roll(hgt, -1, 1) - np.roll(hgt, 1, 1)
-    gy = np.roll(hgt, -1, 0) - np.roll(hgt, 1, 0)
-    lit = np.clip(0.75 - 0.55 * gx + 0.55 * gy, 0.35, 1.1)
-    base = np.array((0.95, 0.945, 0.915), np.float32)
-    col = base[None, None, :] * (0.8 + 0.2 * smooth(0.0, 0.5, hgt))[..., None] * (0.9 + 0.13 * lit)[..., None]
-    gap = 1 - smooth(0.02, 0.3, hgt)
-    col = mix(col, (0.79, 0.76, 0.69), gap * 0.75)
-    return col
-
-
 def p_nori(w, h):
     rr = _rng(3532)
     col = np.array((0.07, 0.11, 0.075), np.float32)[None, None, :] * (0.7 + 0.6 * fbm(w, 26, 26, 3))[..., None]
@@ -290,46 +261,6 @@ def p_dish(w, h):
     col = mix(col, cob, ring * 0.95)
     col = mix(col, cob, (np.hypot(x, y) < 0.05).astype(np.float32))
     # (the unglazed foot ring, seen as the outside's bottom maps here)
-    return col
-
-
-def p_ume(w, h):
-    col = mix((0.5, 0.05, 0.07), (0.74, 0.13, 0.12), fbm(w, 6, 6, 4))
-    wr = np.abs(vnoise(w, 9, 9) - 0.5) < 0.035
-    col = mix(col, (0.33, 0.02, 0.04), wr.astype(np.float32) * 0.8)
-    col = mix(col, (0.93, 0.5, 0.46), smooth(0.86, 0.95, vnoise(w, 7, 7)) * 0.35)
-    return col
-
-
-def p_salmon(w, h):
-    u, v = grid01(w)
-    col = mix((0.93, 0.5, 0.36), (0.99, 0.72, 0.56), smooth(0.45, 0.8, vnoise(w, 16, 16)))
-    fat = (np.sin((u * 5 + v * 11 + fbm(w, 4, 4, 3) * 2.5) * 2 * math.pi) * 0.5 + 0.5) ** 10
-    col = mix(col, (0.98, 0.88, 0.8), fat * 0.6)
-    gaps = smooth(0.0, 0.18, vnoise(w, 20, 20))
-    col = mix(col, (0.7, 0.32, 0.22), (1 - gaps) * 0.6)
-    return col
-
-
-def p_kombu(w, h):
-    u, v = grid01(w)
-    s = np.sin((v * 16 + u * 3 + fbm(w, 3, 3, 3) * 2) * 2 * math.pi) * 0.5 + 0.5
-    col = mix((0.09, 0.08, 0.05), (0.3, 0.25, 0.14), smooth(0.8, 1.0, s) * 0.8)
-    col = mix(col, (0.86, 0.79, 0.62), smooth(0.93, 0.97, vnoise(w, 46, 46)) * 0.9)
-    return col
-
-
-def p_takuan(w, h):
-    """a slice of pickled daikon (the half moon's straight edge along the cell's foot): bright yellow, fibres out from its middle, its rim
-    paler and clearer"""
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    x, y = (xx + 0.5) / w * 2 - 1, (yy + 0.5) / h
-    r = np.hypot(x, y)
-    a = np.arctan2(y, x)
-    col = mix((0.95, 0.76, 0.18), (0.99, 0.86, 0.36), fbm(w, 4, 4, 3))
-    fib = (np.sin(a * 40 + fbm(w, 3, 3, 3) * 3) * 0.5 + 0.5) ** 4
-    col = mix(col, (0.88, 0.66, 0.12), fib * 0.35 * smooth(0.15, 0.6, r))
-    col = mix(col, (0.99, 0.93, 0.62), smooth(0.86, 0.98, r) * 0.7)
     return col
 
 
