@@ -261,7 +261,7 @@ function Crate() {
         <mesh position={[0, T + 0.15, 0]} visible={false}><boxGeometry args={[W - 2 * T, 0.3, D - 2 * T]} /></mesh>
         <StaticBatch key={`${shown.n}|${shown.skip}|${shown.cut}`}>
           {drawn.map((s, i) => (
-            <Inked key={i} geometry={stickGeos[s.g].geo} map={bin.face ?? undefined} grow={1.07} sideOnly position={s.p} rotation={s.r} />
+            <Inked key={i} geometry={stickGeos[s.g].geo} map={bin.cold ?? undefined} grow={1.07} sideOnly position={s.p} rotation={s.r} />
           ))}
         </StaticBatch>
       </group>
@@ -508,7 +508,7 @@ function HeldStick({ held }: { held: RefObject<Held> }) {
   })
   return (
     <group ref={g} visible={false} rotation={[0.3, 0.4, Math.PI / 2]}>
-      <Inked geometry={geo} map={bin.face ?? undefined} grow={1.07} sideOnly />
+      <Inked geometry={geo} map={bin.cold ?? undefined} grow={1.07} sideOnly />
     </group>
   )
 }

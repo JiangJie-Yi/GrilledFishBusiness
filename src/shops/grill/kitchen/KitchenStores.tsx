@@ -7,6 +7,7 @@ import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
+import { useBinchotan } from './binchotanModel'
 import { countedBatch, mergeByMaterial, pileBatch, plainColours } from '@/scene/render/StaticBatch'
 import { lumpsOf, type Lump } from '@/game/kitchen/sackTake'
 import { parOf, sackSlump, unitsShown } from '@/game/stock/pantry'
@@ -36,10 +37,10 @@ const OPEN = /^(ProduceSack|CharcoalSack|CrateNewspaper)/
  * counter's shade); what's in the fridges, their crates, baskets and plates with it (blender/foodlarder.py, items 1824 and 1831: they've a lamp) */
 const FOOD_LIFT: Record<string, number> = { Produce: 1.15, Larder: 1 }
 /** the produce sacks' cloth: its cross-weave pressed in (a normal map, blender/produce.py's WEAVE_N), kept */
-const WOVEN = /^ProduceSack(Potato|Sweet|Onion|Empty)$/
+const WOVEN = /^(ProduceSack(Potato|Sweet|Onion|Empty)|CharcoalSackCloth)$/
 /** how much brighter each sack's burlap is drawn than it's woven */
 // (the produce sacks' a little too, to an old sack's light tan (the owner's, 2026-11-11))
-const BURLAP_LIFT: Record<string, number> = { CharcoalSackCloth: 1.18, ProduceSackPotato: 1.15, ProduceSackSweet: 1.15, ProduceSackOnion: 1.22, ProduceSackLiner: 1.15,
+const BURLAP_LIFT: Record<string, number> = { CharcoalSackCloth: 1.3, ProduceSackPotato: 1.15, ProduceSackSweet: 1.15, ProduceSackOnion: 1.22, ProduceSackLiner: 1.15,
   ProduceSackEmpty: 1.15 }
 /** the produce sacks' cloth dyed another colour: none now (the owner's, 2026-11-11: the white was too white, an old burlap sack's tan as it's
  * woven, grime and all; they'd been dyed a bleached cotton-hemp, 2026-11-09); kept for a sack that wants one */
@@ -86,6 +87,7 @@ const SACK_PRINT: Record<string, { u: number; name: string; from: string; kg: st
   ProduceSackPotato: { u: 0.389, name: 'じゃがいも', from: '北海道産', kg: '20kg', mark: '特' },
   ProduceSackSweet: { u: 0.5, name: 'さつまいも', from: '鹿児島産', kg: '10kg', mark: '甘' },
   ProduceSackOnion: { u: 0.611, name: '玉ねぎ', from: '淡路島産', kg: '20kg', mark: '秀' },
+  CharcoalSackCloth: { u: 0.5, name: '備長炭', from: '紀州産', kg: '15kg', mark: '炭' },
 }
 /** a sack's picture with its print on it: stencilled ink soaked into the weave (lighter where the threads stand, broken here and there),
  * mirrored (u runs round the sack the other way to how it's read from outside) */
@@ -158,7 +160,7 @@ function fromOnce(map: THREE.Texture, key: string, make: (map: THREE.Texture) =>
   return t
 }
 /** too small or too fine for an ink line (the labels and the marks on things; a sheet of newspaper, an edge all round) */
-const UNINKED = /Label|Mark|Spice\d|SpiceCap|FoilRoll|ProduceSack\dInside|Lattice|_Paper_/
+const UNINKED = /Label|Mark|Spice\d|SpiceCap|FoilRoll|ProduceSack\dInside|CharcoalSackBodyInside|Lattice|_Paper_/
 /** a card whose picture is its shape (the basket's lattice band, item 555): cut by its alpha, both its sides drawn */
 const CUTOUT = /Cutout/
 
@@ -613,25 +615,45 @@ export function VegBasket({ node }: { node: VegNode }) {
 }
 /** how many sticks the sack shows full (two sacks' worth and over: all of them) */
 const STICKS_SHOWN = 14
+/** (item 1883) the sticks as they stand in it, in the order they're shown (the outer ring goes first, the middle ones stand longest): each one's
+ * foot (the sack's frame), which way it leans out and how far (rad), how long, how thick (its model's radius), turned how about itself: no two
+ * alike, as binchotan comes, thin branches and stout ones, their tops at every height */
+const SACK_FOOT = 0.34
+const SACK_COAL = Array.from({ length: STICKS_SHOWN }, (_, k) => {
+  const f = (s: number) => { const x = Math.sin((k + 1) * s) * 43758.5453; return x - Math.floor(x) }
+  const inner = k < 5, a = (2 * Math.PI * (inner ? k : k - 5)) / (inner ? 5 : 9) + (inner ? 0 : 0.3), out = inner ? 0.046 : 0.1
+  return { x: out * Math.cos(a), z: out * Math.sin(a), a, lean: (inner ? 0.04 : 0.13) + 0.05 * f(12.9898), len: 0.22 + 0.11 * f(78.233),
+    r: (inner ? 0.016 : 0.018) + 0.009 * f(39.425), spin: 6.28 * f(93.989) }
+})
+let sackCoal: THREE.MeshToonMaterial | null = null
 /**
- * The sack of binchotan on the floor by the cook table (blender/produce.py's CharcoalSack): the crate on the table is filled from it. As many
- * sticks stand up out of it as it has left (none, when it's empty); pointed at, it lights and says how many; clicked, the stock opens on its
- * supplies' tab.
+ * The sack of binchotan on the floor by the cook table (blender/produce.py's CharcoalSack, item 1883: an open jute sack, its print here): the
+ * crate on the table is filled from it. As many sticks stand up out of it as it has left (none, when it's empty), the crate's own
+ * (binchotanModel); pointed at, it lights and says how many; clicked, the stock opens on its supplies' tab.
  */
 export function CharcoalSack() {
   const gltf = useGLTF(PRODUCE_URL) as unknown as { scene: THREE.Group }
+  const bin = useBinchotan()
   const { obj, sticks, mouth } = useMemo(() => {
-    const r = partOf(gltf.scene, 'CharcoalSack', 0.004, (o) => /^CharcoalStick/.test(o.name))
-    r.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true })
-    const list: THREE.Mesh[] = []
-    r.traverse((o) => { if (/^CharcoalStick\d+$/.test(o.name) && (o as THREE.Mesh).isMesh) list.push(o as THREE.Mesh) })
-    // (the outer ring goes first, the middle ones stand longest: the sticks in the order they're shown, the middle's first; all of them one
-    // mesh and one ink line, cut to as many as are left (they were a mesh and a line each: 28 draws))
-    list.sort((a, b) => +b.name.slice(13) - +a.name.slice(13))
+    const r = partOf(gltf.scene, 'CharcoalSack', 0.004)
     // (its mouth, where a delivery's sticks are stood in (item 607): the top of its sack, not of the sticks standing up out of it)
-    const mouth = mouthOf(r, (o) => !/^CharcoalStick/.test(o.name))
+    const mouth = mouthOf(r)
+    const mat = (sackCoal ??= Object.assign(new THREE.MeshToonMaterial({ map: bin.cold }), { name: 'SackCharcoal' }))
+    const list = SACK_COAL.map((s, k) => {
+      const m = new THREE.Mesh(bin.stick(s.len, s.r, k), mat)
+      m.name = `CharcoalStick${k}`
+      // (leant out about its foot, turned about itself first)
+      m.quaternion.setFromAxisAngle(new THREE.Vector3(Math.sin(s.a), 0, -Math.cos(s.a)), s.lean).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s.spin))
+      m.position.set(0, s.len / 2, 0).applyQuaternion(m.quaternion).add(new THREE.Vector3(s.x, SACK_FOOT, s.z))
+      m.receiveShadow = true
+      return m
+    })
+    r.add(...list)
+    inkModel(r, (m) => !/^CharcoalStick/.test(m.name), { width: 0.0026, weld: true })
+    r.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true })
+    // (all of them one mesh and one ink line, cut to as many as are left (they were a mesh and a line each: 28 draws))
     return { obj: r, sticks: countedBatch(r, list), mouth }
-  }, [gltf])
+  }, [gltf, bin])
   const shown = useRef(-1)
   useFrame((_, dt) => {
     const left = SUPPLIES.coal()

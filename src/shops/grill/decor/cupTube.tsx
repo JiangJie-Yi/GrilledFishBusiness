@@ -46,17 +46,18 @@ const BIN_H = CUP_BIN_H, HEAP_Y = 0.032, HEAP_RISE = BIN_H - 0.04 - (HEAP_Y + 0.
  * Where a customer stands to the tube and to the bin under it (the one place), in each one's frame. Item 1808: they're in the gap between the
  * drinks fridge's side and the dispenser, 21 cm wide, and a customer's 50: square before it, their left side was 6 to 17 cm into the fridge.
  * Stood before the dispenser instead, turned 55° aside (`cup-turn`, `bin-turn`: what they face), the right hand into the gap by way of before it
- * (`cup-via`, `bin-via`: clear of the drip tray's corner).
+ * (`cup-via`, `bin-via`: clear of the drip tray's corner). Item 1878: the dispenser and the bin 0.132 further out from the wall, the tube on it
+ * still: its marks that much further out from it.
  */
-export const TUBE_STAND: [number, number, number] = [0.28, 0, 0.927], BIN_STAND: [number, number, number] = [0.28, 0, 0.629]
-const TUBE_TURN: [number, number, number] = [-0.266, 0, 0.545], BIN_TURN: [number, number, number] = [-0.266, 0, 0.247]
-const TUBE_VIA: [number, number, number] = [0.033, -0.437, 0.5], BIN_VIA: [number, number, number] = [0.033, 0.613, 0.269]
+export const TUBE_STAND: [number, number, number] = [0.28, 0, 1.059], BIN_STAND: [number, number, number] = [0.28, 0, 0.629]
+const TUBE_TURN: [number, number, number] = [-0.266, 0, 0.677], BIN_TURN: [number, number, number] = [-0.266, 0, 0.247]
+const TUBE_VIA: [number, number, number] = [0.033, -0.437, 0.632], BIN_VIA: [number, number, number] = [0.033, 0.613, 0.269]
 /** how far out from the tube's axis a hand takes the bottom cup by its rim (item 1808: on the axis itself, it was 1.6 cm into the wall) */
 const LIP_OUT = 0.027
 /** where the stock keeper stands to them, in each one's frame (item 1808: square before each he was 13 cm into the fridge's side, bent to the bin
  * his head in the dispenser's too): to the tube before the dispenser's left, leant in and up on his toes, both hands into the gap; to the bin a
  * step further out and to its right, bent to it before the dispenser, its bag coming straight out of the gap to his side by the fridge */
-export const TUBE_KEEP: [number, number, number] = [0.284, 0, 0.82], BIN_KEEP: [number, number, number] = [0.367, 0, 0.735]
+export const TUBE_KEEP: [number, number, number] = [0.284, 0, 0.952], BIN_KEEP: [number, number, number] = [0.367, 0, 0.735]
 /** (the stock keeper's sleeve) its middle over the tube's top as it's let go into it, and how long the cups take to slide down (s) */
 export const SLEEVE_START = TUBE_Y1 + SLEEVE_LEN / 2 - 0.03
 /** the tube's cap: its middle (its skirt's), and how far up and out it's lifted off (its frame's metres) */

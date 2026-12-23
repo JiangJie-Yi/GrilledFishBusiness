@@ -9,6 +9,8 @@ import { TAKEOUT } from '@/shops/grill/bar'
 import { ALONG, nameOver } from '@/shops/grill/bar'
 import { TasteBowlImpl } from './serving'
 import { warmLater } from '@/scene/render/Prewarm'
+import { NO_RAY } from '@/scene/interact/pickable'
+import { inkBoxes } from '@/scene/render/inkHull'
 import { CEDAR_SAYS } from '@/game/guests/takeoutPack'
 import { useStoveFood, type Stacked } from '@/shops/grill/kitchen/stoveFood'
 
@@ -211,6 +213,16 @@ function bentoLid() {
   lidGeo = { wood: mergeGeometries(wood.map((g) => g.toNonIndexed()))!, rest: mergeGeometries(parts.map((g) => g.toNonIndexed()))! }
   return lidGeo
 }
+/** (item 1888, the owner's 「外帶便當請加黑線」) how wide the ink line is round a takeaway's box: the bowls' on the counter beside it (SideBowls' 0.0012
+ * of the bar's units, two of these to one) */
+export const BOX_INK = 0.0024
+/** the lines round the box and round its lid (its cap, down to its rim's foot): each as one block, what's inside it left alone */
+const blockInk = (w: number, y0: number, y1: number, d: number) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, y1 - y0, d).translate(0, (y0 + y1) / 2, (BOX_Z0 + BOX_Z1) / 2))
+  return inkBoxes(m, [[m]], BOX_INK)
+}
+const BOX_LINE = blockInk(BOX_W, 0, BOX_H, BOX_Z1 - BOX_Z0)
+const LID_LINE = blockInk(BOX_W + 2 * LID_RIM_T + 0.002, LID_RIM, LID_TOP, BOX_Z1 - BOX_Z0 + 2 * LID_RIM_T + 0.002)
 /** the wrapping paper's print (掛け紙): cream paper, a red double rule round it, the shop's name down it in black, 焼魚 beside it in red, the
  * shop's square seal under */
 const KAKEGAMI = signTexture(256, Math.round(256 * (BOX_W - 0.03) / (BOX_Z1 - BOX_Z0 - 0.03)), (g, w, h) => {
@@ -272,8 +284,10 @@ const OneBox = memo(function OneBox({ tier }: { tier: number }) {
   return (
     <group ref={g} position-y={tier * BOX_TIER} visible={false}>
       <mesh geometry={bentoBox()} material={BENTO_WOOD_MAT} castShadow receiveShadow raycast={raycastShown} />
+      <mesh geometry={BOX_LINE.geometry} material={BOX_LINE.material} raycast={NO_RAY} userData-inked />
       <mesh geometry={food.shape(SIDES)} material={food.mat} castShadow receiveShadow raycast={raycastShown} userData-inked />
       <group ref={lid} visible={false}>
+        <mesh geometry={LID_LINE.geometry} material={LID_LINE.material} raycast={NO_RAY} userData-inked />
         <mesh geometry={bentoLid().wood} material={BENTO_WOOD_MAT} castShadow receiveShadow raycast={raycastShown} />
         <mesh geometry={bentoLid().rest} material={BENTO_MAT} castShadow receiveShadow raycast={raycastShown} />
         <mesh geometry={kakegami()} material={KAKEGAMI_MAT} receiveShadow raycast={raycastShown} />

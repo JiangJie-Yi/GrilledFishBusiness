@@ -7,8 +7,8 @@ no woven bands (the sweet potatoes' tied round instead with a rough jute twine, 
 and grimy toward the foot; one of each rolled out onto the floor in front.
 
 In front of them two crates and a basket ("VegCrate", "VegCrate2", "VegBasket"). And the sack of binchotan (node "CharcoalSack") that stands on
-the floor by the cook table, its crate on the table filled from it: the same sack in a darker cloth, a band of black stripes and a red stamp
-printed on it, the sticks standing up out of its mouth ("CharcoalStick0".."13": the game shows as many as the sack has left).
+the floor by the cook table, its crate on the table filled from it: an open sack as the others are, in a browner jute (item 1883; the sticks
+standing in it, as many as the sack has left, and its print are the game's).
 
 The vegetables themselves are blender/foodraw.py's (item 1834, the owner's 「老闆左邊那一排蔬果區，也請做得飽滿一些，現在看起來都還太虛」), one
 mesh a shape however many of it there are, let fall into what holds them one after another (blender/fall.py) till they stand heaped over its brim:
@@ -76,10 +76,10 @@ WEAVE = weave_of()
 WEAVE_N = image("produce_weave_n", to_normal(WEAVE["relief"], 1.4), data=True)
 
 
-def burlap(name, band=None, base=("#7e5f3a", "#d2b07c"), stripes=False, creases=True, nrm=None, shade=None, half=False):
+def burlap(name, band=None, base=("#7e5f3a", "#d2b07c"), creases=True, nrm=None, shade=None, half=False):
     """burlap: the weave (WEAVE) flecked, a little hairy; grimier toward the foot, and (`creases`) in the creases round its upper part (where
-    v is 0.55, 0.7, 0.83 up it); `band` a colour woven round it near the top; `stripes` three black bands printed round it and a red stamp
-    (the charcoal's); `nrm` its relief; `shade` (u, v -> how light) laid over it last; `half` its picture at half its size"""
+    v is 0.55, 0.7, 0.83 up it); `band` a colour woven round it near the top;
+    `nrm` its relief; `shade` (u, v -> how light) laid over it last; `half` its picture at half its size"""
     S, u, v, f = WEAVE["S"], WEAVE["u"], WEAVE["v"], WEAVE["f"]
     wx, wy, over, tone, gaps = WEAVE["wx"], WEAVE["wy"], WEAVE["over"], WEAVE["tone"], WEAVE["gaps"]
     # (jute as it's woven (the owner's, 2026-11-11: the sacks nothing like sacks, a checkerboard in olive): each thread round, lighter along
@@ -106,15 +106,6 @@ def burlap(name, band=None, base=("#7e5f3a", "#d2b07c"), stripes=False, creases=
     if band is not None:
         b = smooth(0.0, 0.012, 0.03 - np.abs(v - 0.72)) * np.where(over > 0, 1.0, 0.75)
         col = mix(col, lin(band) * (0.75 + 0.25 * thread)[..., None], b)
-    if stripes:
-        # (printed, so a little broken where the weave's high: three black bands round it, and a red stamp on its front)
-        ink = np.zeros_like(u)
-        for c in (0.36, 0.42, 0.48):
-            ink = np.maximum(ink, smooth(0.012, 0.004, np.abs(v - c)))
-        sx, sy = (u - 0.25) * 4.0, (v - 0.62) * 4.6
-        ring = smooth(0.05, 0.0, np.abs(np.sqrt(sx * sx + sy * sy) - 0.32)) + smooth(0.32, 0.26, np.sqrt(sx * sx + sy * sy)) * smooth(0.06, 0.0, np.abs(sx))
-        col = mix(col, lin("#141210"), np.clip(ink, 0, 1) * (0.55 + 0.45 * thread) * 0.9)
-        col = mix(col, lin("#b3261e"), np.clip(ring, 0, 1) * (0.5 + 0.5 * thread) * 0.85)
     if shade is not None:
         col = col * shade(u, v)[..., None]
     if half:
@@ -145,6 +136,12 @@ def stream(at):
     common.rng.bit_generator.advance(at)
 
 
+def then(at, made):
+    """what's just been painted, the shared random numbers put on to where they stood after what was painted there before it"""
+    stream(at)
+    return made
+
+
 stream(133917)
 M = {
     # (no bands woven round them (the owner's: stiff and too regular, like a barrel's hoops), no creases' grime round them; the weave pressed
@@ -154,14 +151,13 @@ M = {
     "sackO": burlap("ProduceSackOnion", creases=False, nrm=WEAVE_N),
     # (a rough jute twine, earthy yellow)
     "tie": pbr("ProduceTwine", tuple(lin("#b58f52")), rough=0.95),
-    "sackC": burlap("CharcoalSackCloth", base=("#4a3c2a", "#9a8460"), stripes=True),
+    # (item 1883: the charcoal's a browner jute than the produce's, no bands round it; what's painted after it as it was: stream)
+    "sackC": then(1433256, burlap("CharcoalSackCloth", base=("#705338", "#c4a478"), creases=False, nrm=WEAVE_N)),
     "inside": pbr("ProduceSackInside", tuple(lin("#2e2416")), rough=1.0),
     # (the open sacks' lining (item 401): their burlap seen from inside, a little darker, its fine folds and its fall into the dark painted on)
     "liner": burlap("ProduceSackLiner", base=("#6e5232", "#c4a26e"), creases=False, shade=liner_shade, half=True),
     # (an emptied sack rolled down (item 417): the same burlap, nothing printed on it)
     "sackE": burlap("ProduceSackEmpty", creases=False, nrm=WEAVE_N),
-    # (binchotan has a dull metallic sheen, near black)
-    "coal": pbr("CharcoalSackStick", tuple(lin("#2a2a2e")), rough=0.45, metal=0.35),
 }
 parts = []
 
@@ -177,76 +173,6 @@ def mesh_object(name, bm, mat):
         p.use_smooth = True
     parts.append(o)
     return o
-
-
-def sack(name, cx, cz, h, r, mat, lean=(0.0, 0.0), seg=24, front=math.pi / 2, salt=0, inside=True):
-    """a sack standing full, after the photoscan: a soft barrel from its slumped foot up to its mouth, shallow creases round the upper part
-    where it was gathered (deeper on some sides than others), lumpy up top with what's in it; the cloth's edge at the mouth folded in over
-    what's heaped there; a dark floor just inside, under what's heaped (no looking down into an empty sack); and a seam down the front (at
-    angle `front`), a flap of the cloth standing proud of it. Cylindrical UVs, the weave running round it"""
-    rnd = __import__("random").Random(salt + int(cx * 1000))
-    ph = [rnd.uniform(0, 6.3) for _ in range(6)]
-    # (heights up it: dense where the creases are, a fold at each)
-    ts = [0.0, 0.04, 0.16, 0.32, 0.47, 0.53, 0.58, 0.67, 0.72, 0.8, 0.85, 0.92, 1.0]
-    CREASES = ((0.555, 0.045), (0.705, 0.035), (0.835, 0.03))
-
-    def radius(t, a):
-        base = r * (0.9 + 0.1 * math.sin(math.pi * min(1.0, t * 1.1)) ** 0.6)
-        if t < 0.06:
-            base *= 1.05 - 0.4 * (0.06 - t)            # (the foot slumped out under its weight, rounded under)
-        for (tc, depth) in CREASES:
-            d = (t - tc) / 0.022
-            base -= r * depth * math.exp(-d * d) * (0.55 + 0.45 * math.sin(2 * a + ph[0] + tc * 9))
-        # (what's inside pressing out, lumpy toward the top)
-        base *= 1 + 0.035 * t * math.sin(3 * a + ph[1]) * math.cos(2 * a - ph[2] + t * 3)
-        return base
-    bm = bmesh.new()
-    uv = bm.loops.layers.uv.new()
-    rows = []
-    dx, dz = lean
-    for k, t in enumerate(ts):
-        y = h * t
-        row = []
-        for jn in range(seg):
-            a = 2 * math.pi * jn / seg
-            rr = radius(t, a) if t > 0 else radius(0.0, a) * 0.92
-            row.append(bm.verts.new(P(cx + rr * math.cos(a) + dx * y, y, cz + rr * math.sin(a) + dz * y)))
-        rows.append((row, t))
-    # (the mouth: the cloth's edge rising a little, then folded in and down over what's heaped there)
-    top_r = [radius(1.0, 2 * math.pi * jn / seg) for jn in range(seg)]
-    for (rf, dy, tv) in ((0.97, 0.02, 1.04), (0.82, 0.026, 1.08), (0.7, 0.01, 1.12)):
-        row = []
-        for jn in range(seg):
-            a = 2 * math.pi * jn / seg
-            gather = 1 + 0.06 * math.sin(5 * a + ph[3]) * math.cos(2 * a + ph[4])
-            rr = top_r[jn] * rf * gather
-            y = h + dy * (0.8 + 0.4 * math.sin(3 * a + ph[5]) ** 2)
-            row.append(bm.verts.new(P(cx + rr * math.cos(a) + dx * h, y, cz + rr * math.sin(a) + dz * h)))
-        rows.append((row, tv))
-    for k in range(len(rows) - 1):
-        (r0, t0), (r1, t1) = rows[k], rows[k + 1]
-        for jn in range(seg):
-            j2 = (jn + 1) % seg
-            f = bm.faces.new((r0[jn], r1[jn], r1[j2], r0[j2]))
-            for loop, (jj, tt) in zip(f.loops, ((jn, t0), (jn, t1), (jn + 1, t1), (jn + 1, t0))):
-                loop[uv].uv = (jj / seg * 2, tt * 1.4)
-    # (its foot: closed across in a ladder facing down, not a fan into its middle)
-    ladder_fill(bm, rows[0][0])
-    o = mesh_object(name, bm, mat)
-    # ---- the dark floor just inside the mouth, under what's heaped there (none where a heap fills it) ----
-    bm = bmesh.new()
-    if not inside:
-        bm.free()
-        return seam_of(name, cx, cz, h, r, mat, lean, front, ts, radius, ph, o)
-    ring = [bm.verts.new(P(cx + top_r[jn] * 0.86 * math.cos(2 * math.pi * jn / seg) + dx * h, h - 0.012,
-                           cz + top_r[jn] * 0.86 * math.sin(2 * math.pi * jn / seg) + dz * h)) for jn in range(seg)]
-    bm.faces.new(ring)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    for fc in bm.faces:
-        if fc.normal.z < 0:
-            fc.normal_flip()
-    mesh_object(name + "Inside", bm, "inside")
-    return seam_of(name, cx, cz, h, r, mat, lean, front, ts, radius, ph, o)
 
 
 def seam_of(name, cx, cz, h, r, mat, lean, front, ts, radius, ph, o):
@@ -281,12 +207,12 @@ def seam_of(name, cx, cz, h, r, mat, lean, front, ts, radius, ph, o):
     return o
 
 
-def open_sack(name, cx, cz, h, r, mat, lean=(0.0, 0.0), seg=24, front=math.pi / 2, salt=0, tie=False):
+def open_sack(name, cx, cz, h, r, mat, lean=(0.0, 0.0), seg=24, front=math.pi / 2, salt=0, tie=False, seam=True):
     """a sack standing full and open (the owner's, 2026-11-10: not a barrel, not a tube): heavy at its foot (its bottom third bulging out some
     12 per cent, slumped and rounded under on the floor), drawn in a little at its waist, a touch out of round, lumpy all over where what's
     inside presses the cloth out (more toward the top); its mouth rolled down outward into a thick soft cuff, uneven round it, its edge tucked
     back against the body under it; a dark floor just inside, under what's heaped there; a seam down the front; `tie`: a rough twine round its
-    upper middle, drawing the cloth in a little, knotted, its two ends hanging. Returns it, its cuff's top all round (`rim`: the radius and
+    upper middle, drawing the cloth in a little, knotted, its two ends hanging; `seam`: the seam down its side sewn on. Returns it, its cuff's top all round (`rim`: the radius and
     height at each of its angles) and its mouth's own radius there"""
     rnd = __import__("random").Random(salt * 7919 + 13)
     ph = [rnd.uniform(0, 6.3) for _ in range(10)]
@@ -412,7 +338,8 @@ def open_sack(name, cx, cz, h, r, mat, lean=(0.0, 0.0), seg=24, front=math.pi / 
     mesh_object(name + "Inside", bm, "liner")
     # ---- the seam, below the cuff
     # (down its side, toward the back, as a sack's is sewn: its front left for what's printed on it (the owner's, 2026-11-11))
-    seam_of(name, cx, cz, h, r, mat, lean, front + math.pi * 0.62, [t for t in ts if t <= 0.92], radius, ph, o)
+    if seam:
+        seam_of(name, cx, cz, h, r, mat, lean, front + math.pi * 0.62, [t for t in ts if t <= 0.92], radius, ph, o)
     # ---- the twine: round the waist, knotted at the front's side, its ends hanging
     if tie:
         y = h * TIE_T
@@ -1502,48 +1429,12 @@ basket_parts = parts[basket_from:]
 veg_parts = [o for o in parts if o not in sack_parts]
 
 
-def stick(name, x, y0, z, length, rad, tilt, spin):
-    """a stick of binchotan standing up out of the sack: knobbly, a few flat facets and cracks, its top end cut"""
-    bm = bmesh.new()
-    segs, n = 6, 3
-    rnd = __import__("random").Random(name)
-    rows = []
-    for k in range(n + 1):
-        t = k / n
-        row = []
-        for jn in range(segs):
-            a = 2 * math.pi * jn / segs
-            rr = rad * (0.88 + 0.22 * rnd.random()) * (1 - 0.08 * t)
-            row.append(bm.verts.new(Vector((rr * math.cos(a), rr * math.sin(a), length * t))))
-        rows.append(row)
-    for k in range(n):
-        for jn in range(segs):
-            j2 = (jn + 1) % segs
-            bm.faces.new((rows[k][jn], rows[k][j2], rows[k + 1][j2], rows[k + 1][jn]))
-    bm.faces.new(list(reversed(rows[0])))
-    bm.faces.new(rows[-1])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    o = mesh_object(name, bm, "coal")
-    for pg in o.data.polygons:
-        pg.use_smooth = False
-    o.location = P(x, y0, z)
-    o.rotation_euler = (tilt[0], tilt[1], spin)
-    return o
-
-
-# ---- the sack of binchotan, on its own: the sticks standing up out of it ----
-CH_H, CH_R = 0.5, 0.17
-sack("CharcoalSackBody", 0.0, 0.0, CH_H, CH_R, "sackC", front=math.pi / 2, salt=9)
-coal = []
-rnd = __import__("random").Random(5)
-for k in range(14):
-    # (packed upright: an inner ring and an outer one, leaning out a little, their tops at different heights)
-    ring_r = CH_R * (0.25 if k < 5 else 0.6)
-    a = 2 * math.pi * (k if k < 5 else k - 5) / (5 if k < 5 else 9) + (0.3 if k >= 5 else 0)
-    x, z = ring_r * math.cos(a), ring_r * math.sin(a)
-    lean_ = 0.12 if k >= 5 else 0.05
-    coal.append(stick(f"CharcoalStick{k}", x, CH_H - 0.16, z, 0.24 + 0.05 * rnd.random(), 0.016 + 0.004 * rnd.random(),
-                      (-math.sin(a) * lean_, math.cos(a) * lean_), rnd.random() * 6))
+# ---- the sack of binchotan, on its own (item 1883, the owner's 「炭袋黑黑一坨看不清，要符合真實世界的樣子」: a straight barrel of dark cloth with
+# three black bands round it, taken for a wooden tub; near-black sticks in it): an open jute sack as the produce's are, its mouth rolled down,
+# the shop's print on its front (the game's: KitchenStores' SACK_PRINT). The sticks standing in it are the game's too, the crate's and the
+# fire's own (blender/binchotan.py), not made here ----
+CH_H, CH_R = 0.5, 0.165
+open_sack("CharcoalSackBody", 0.0, 0.0, CH_H, CH_R, "sackC", seg=16, front=math.pi / 2, salt=9, seam=False)
 charcoal_parts = [o for o in parts if o not in sack_parts and o not in veg_parts]
 
 # ---- under their roots ----

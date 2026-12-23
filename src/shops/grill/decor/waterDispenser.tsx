@@ -52,16 +52,17 @@ export const DISP_SCALE = 0.75
  * 1.3401 of the model's metres up); the body's own top above is what was 22 under the picture, which is hung higher for the bottle now
  * (DiningRoom's KOI_Y) */
 export const DISP_TOP = 1.3401 * DISP_SCALE
-/** its body's back this far out from the wall's face in the room's units (blender/waterdispenser.py's WALL_GAP behind it, its valve on the
- * wall's face): out past the wainscot's rail (4.5 out from the face) and the skirting (2.6), with 6 mm to spare */
-export const DISP_BACK = (D / 2 + 0.068) * DISP_SCALE
+/** its middle this far out from the wall's face in the room's units (blender/waterdispenser.py's WALL_GAP behind its back, its socket on the
+ * wall's face): its back 15 cm out (item 1878, the owner's 「飲水機再往前移…避免被廁所門撞到」: it was 5, and the men's room's door, 11.2 out
+ * at its face, slides open along the wall behind it) */
+export const DISP_BACK = (D / 2 + 0.2) * DISP_SCALE
 /** what's set under the picture's middle (the model's metres off its own middle, along it): the middle of it and the cups' stand on its right,
  * which stood there till item 1808 (the owner's 「旁邊的箱子移除」); the dispenser stays where the owner has it */
 export const DISP_MID = 0.195
 /** where a customer stands to use it (out in front of its taps, a little to their right, the model's metres) and the way they come to it
  * from (further out: on the aisle's own line, item 1808; in from there they came slanting by the drinks fridge, their heads 6 cm into its
  * door) */
-export const DISP_STAND = 0.42, DISP_FROM = 1.04, DISP_STAND_X = 0.1
+export const DISP_STAND = 0.42, DISP_FROM = 0.908, DISP_STAND_X = 0.1
 
 /** (item 1792) its details painted on (its vents, the drip tray's grille, its maker's badge, the energy label: blender/waterdispenser.py's
  * DispDetail): their picture and its alpha, the paint's edges cut clean (drawn with the rest, never blended over them); given the model's

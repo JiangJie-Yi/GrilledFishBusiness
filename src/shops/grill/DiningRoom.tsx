@@ -53,7 +53,7 @@ const SCROLL_K = 1, SCROLL_Y = RAIL_FOOT - 0.5575 * SCROLL_K
  * first; on its left now, over the bin, by the owner's 「紙杯架位移」 (item 1808): edit.ts's BASES) and its frame's foot over the floor (the
  * tube's foot, 0.75, over the wainscot's rail, 0.64; its cups' rims a customer's reach up); the bin for the cups to the dispenser's left,
  * along and its middle out from the wall (its metres: clear of the dispenser's side, 0.165 in front, 0.12 to its left) */
-const CUP_TUBE_X = 0.625, CUP_TUBE_Y = 0.74, CUP_BIN_X = -0.3, CUP_BIN_Z = 0.065 + 0.233
+const CUP_TUBE_X = 0.625, CUP_TUBE_Y = 0.74, CUP_BIN_X = -0.3, CUP_BIN_Z = 0.065 + 0.233 + 0.132
 /** the openings behind the fridges in the stock room's wall, each [from, to, its top] along the wall (two fridges side by side one opening,
  * item 554, the owner's 「中間這塊拿掉」: the 2 cm of wall left between them went with the post) */
 const fridgeOpenings = (fridges: [number, number][]) => [...fridges].sort((p, q) => p[0] - q[0]).reduce<number[][]>((acc, [a, b]) => {
