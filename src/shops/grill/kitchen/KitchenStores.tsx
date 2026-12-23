@@ -411,6 +411,9 @@ export function ProduceSacks() {
         const p = piles[i]
         return p.at.flatMap((item, j) => (j < Math.floor(p.shown) ? inWorld(r, lumps[item], (g.scale.y - 1) * (heights[item] - g.position.y)) : []))
       }
+      // (and how high its cloth's rim is)
+      const cloth = r.worldToLocal(new THREE.Vector3(foot.x, box.max.y, foot.z)).y - g.position.y
+      g.userData.rim = () => r.localToWorld(new THREE.Vector3(0, g.position.y + cloth * g.scale.y, 0)).y
       // (its emptied one: hidden till it's empty)
       const e = r.getObjectByName(`ProduceSackEmpty${i}`) ?? null
       if (e) e.visible = false
@@ -547,6 +550,7 @@ export function VegBasket({ node }: { node: VegNode }) {
     // (a fine ink line: the room's 4 mm round vegetables this small drew a thick black ring round each, a cartoon's blobs (item 153))
     const r = partOf(gltf.scene, node, 0.0022, (o) => !!vegOf(o))
     r.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true })
+    const rim = mouthOf(r, (o) => !/Handle/.test(o.name) && (/_Paper_/.test(o.name) || !vegOf(o))).y
     // (each kind's pieces by material, and by their number)
     const byKind = new Map<string, Map<THREE.Material, { m: THREE.Mesh; i: number }[]>>()
     r.traverse((o) => {
@@ -576,6 +580,8 @@ export function VegBasket({ node }: { node: VegNode }) {
     // (what's heaped in it now, all of it or the ones of one food: which of them the second cook's hands go to (roasting/crew's sackSpot, item 1834))
     r.userData.heap = (food?: string): Lump[] =>
       kinds.flatMap((k) => (food && k.stock !== food ? [] : k.at.flatMap(({ i, item }) => (i < Math.floor(k.shown) ? inWorld(r, lumps[item], 0) : []))))
+    // (and how high its sides are, the newspaper in it with them, the basket's handle not)
+    r.userData.rim = () => r.localToWorld(new THREE.Vector3(0, rim, 0)).y
     // (its mouth: the top of what it's made of, where a delivery's put in (item 607))
     return { obj: r, kinds, pile, mouth: mouthOf(r) }
   }, [gltf, node])

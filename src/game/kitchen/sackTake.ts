@@ -65,18 +65,23 @@ export function takeHold(heap: readonly Lump[], want: readonly Lump[], me: Spot,
   return got
 }
 
+/** the mouth of what he takes it out of, or reaches over: its middle, how far out its sides are at the most, and how high its rim is */
+export interface Mouth { x: number; z: number; r: number; top: number }
 /** how low the underside of what he's drawing in to him may be, `tall` high and his hands `half` its length either side of its middle (at `x`, `z`,
- * along `across`), held by its two ends: clear of what's left under it and under his hands (-Infinity: past the heap) */
-export function clearOf(heap: readonly Lump[], x: number, z: number, across: Spot, half: number, tall: number): number {
+ * along `across`), held by its two ends: clear of what's left under it and under his hands, and, over one of the `mouths`, of its rim (-Infinity:
+ * past them all) */
+export function clearOf(heap: readonly Lump[], x: number, z: number, across: Spot, half: number, tall: number, mouths?: readonly Mouth[]): number {
   let low = -Infinity
-  for (const k of [-0.5, 0, 0.5]) low = Math.max(low, restsAt(heap, x + across.x * half * k, z + across.z * half * k, tall / 2) - tall / 2)
-  for (const k of [-1, 1]) low = Math.max(low, restsAt(heap, x + across.x * half * k, z + across.z * half * k, HAND_HALF) - tall / 2)
+  for (let k = -0.5; k <= 0.5; k += 0.5) low = Math.max(low, restsAt(heap, x + across.x * half * k, z + across.z * half * k, tall / 2) - tall / 2)
+  for (let k = -1; k <= 1; k += 2) low = Math.max(low, restsAt(heap, x + across.x * half * k, z + across.z * half * k, HAND_HALF) - tall / 2)
+  if (mouths) for (const m of mouths) if (Math.hypot(x - m.x, z - m.z) < m.r) low = Math.max(low, m.top, m.top + HAND_HALF - tall / 2)
   return low
 }
 
-/** as he comes up to it his hands go out before him, this far short of where he'll stand to it (the scene's lengths), when he's turned to it so far (the
- * cosine between the way he faces and the way to it): begun only once he stood there, they were still on their way down into a sack
- * nearly out as he straightened up with it */
-export const COMES_FROM = 1.3, COMES_TURNED = 0.5
-/** how far before him they are then, `off` how far he's from what he'll take and `far` how far he will be as he stands there: no further than that */
-export const comesOut = (off: number, far: number) => Math.min(off, far)
+/** as he comes up to it, this far short of where he'll stand to it (the scene's lengths), his hands come up before his chest, this far out before him and
+ * this far either side; and out over it once he's turned to it so far (the cosine between the way he faces and the way to it). He comes along the
+ * kitchen with it at his side and turns to it at the last: out over it at once they swept over what's next to it, and begun only once he stood there
+ * they were still on their way down into a sack nearly out as he straightened up with it */
+export const COMES_FROM = 1.3, COMES_TURNED = 0.82, READY_OUT = 0.5, READY_APART = 0.13
+/** where his hands are, `left` of the way there still to go, turned `turned` to it: at his sides (null), before his chest, or out over it */
+export const comingUp = (left: number, turned: number): 'ready' | 'over' | null => (left > COMES_FROM ? null : turned < COMES_TURNED ? 'ready' : 'over')

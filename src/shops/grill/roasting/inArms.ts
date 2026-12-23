@@ -6,11 +6,11 @@
 import * as THREE from 'three'
 import { armful, overTable, roundEdge, allDown, laidBy, type Armful, type Edge } from '@/game/kitchen/armful'
 import { cubbyReachAt } from '@/game/kitchen/cubbyTake'
-import { clearOf, comesOut, COMES_FROM, COMES_TURNED, HAND_HALF } from '@/game/kitchen/sackTake'
+import { clearOf, comingUp, HAND_HALF, READY_APART, READY_OUT } from '@/game/kitchen/sackTake'
 import { TRAY_AT } from '@/scene/people/StaffFigure'
 import { ALONG, FIGURES, KITCHEN_SLID, LAY } from '@/shops/grill/bar'
 import { goesOnFrom, toKnife } from './boardHands'
-import { CHEF_TRIP, CUBBY_REACH, inHandFrom, SACK_ACROSS, SACK_HAND_GAP, SACK_HEAP, SACK_MOUTH, SACK_OVER } from './crew'
+import { CHEF_TRIP, CUBBY_REACH, inHandFrom, SACK_ACROSS, SACK_HAND_GAP, SACK_HEAP, SACK_LIFT_MOST, SACK_MOUTH, SACK_MOUTHS, SACK_OVER } from './crew'
 import { BOARD_COOK_AT, COOK_TABLE } from './kitchen'
 import { TABLE_T } from './common'
 import { UP } from './tuning'
@@ -30,8 +30,8 @@ const CHEST = 0.4
 /** how far either side of its middle his hands are under it, at the most; and how high over the table he has it, clear of the board, his hands under it */
 const HANDS_APART = 0.2
 export const OVER_TABLE = 0.165
-/** how quickly it goes from one hold to the next (of what's left, a second) */
-const SETTLE = 11
+/** how quickly it goes from one hold to the next (of what's left, a second); up out of a sack, over what's in its way */
+const SETTLE = 11, LIFTS = 18
 
 const A = {
   keys: null as string[] | null, held: [] as Piece[], boxes: [] as HeldBox[], arm: armful([]) as Armful, measured: false, on: false,
@@ -74,28 +74,61 @@ function hisFigure(): THREE.Object3D | null {
   return best
 }
 
-/** (item 1834) coming up to a sack, a crate or the basket he's to take something out of: his hands out before him over it, and on it as he's there
- * (CrewWalk has them there from the next frame on) */
+/** (item 1834) coming up to a sack, a crate or the basket he's to take something out of: his hands up before his chest, out over it as he's turned to it,
+ * and on it as he's there, till he has it in hand */
 function comesUp(fig: THREE.Object3D, yaw: number) {
   const T = CHEF_TRIP
   // (the first frame of his way there, where he's going isn't worked out yet: CrewWalk's)
-  const first = A.setOff !== T.keys
-  A.setOff = T.phase === 'toStore' || T.phase === 'taking' ? T.keys : null
-  if (first || !fig.parent || !SACK_HEAP.length) return
-  if (T.phase === 'toStore') {
-    const off = V.copy(SACK_MOUTH).sub(fig.position).setY(0).length()
-    if (Math.hypot(T.spot.x - fig.position.x, T.spot.z - fig.position.z) > COMES_FROM || off < 1e-4) return
-    V.divideScalar(off)
-    if (V.x * Math.sin(yaw) + V.z * Math.cos(yaw) < COMES_TURNED) return
-    V.multiplyScalar(comesOut(off, Math.hypot(SACK_MOUTH.x - T.spot.x, SACK_MOUTH.z - T.spot.z))).add(fig.position).setY(SACK_OVER.y)
-  } else if (T.phase === 'taking' && !fig.userData.handsAt) V.copy(SACK_MOUTH)
-  else return
-  HANDS.left.copy(V).addScaledVector(SACK_ACROSS, SACK_HAND_GAP)
-  HANDS.right.copy(V).addScaledVector(SACK_ACROSS, -SACK_HAND_GAP)
+  const first = A.setOff !== T.keys, taking = T.phase === 'taking'
+  A.setOff = T.phase === 'toStore' || taking ? T.keys : null
+  if (first || !A.setOff || !fig.parent || !SACK_HEAP.length) return
+  const off = V.copy(SACK_MOUTH).sub(fig.position).setY(0).length()
+  if (off < 1e-4) return
+  V.divideScalar(off)
+  const at = comingUp(taking ? 0 : Math.hypot(T.spot.x - fig.position.x, T.spot.z - fig.position.z), V.x * Math.sin(yaw) + V.z * Math.cos(yaw))
+  if (!at) return
+  let apart = SACK_HAND_GAP
+  ACROSS.copy(SACK_ACROSS)
+  if (at === 'ready') {
+    // (turned with him: no nearer anything than he is)
+    V.set(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(READY_OUT).add(fig.position).setY(Math.min(SACK_OVER.y, fig.position.y + SACK_LIFT_MOST))
+    ACROSS.set(Math.cos(yaw), 0, -Math.sin(yaw))
+    apart = READY_APART
+  } else if (taking) V.copy(SACK_MOUTH)
+  else V.multiplyScalar(Math.min(off, Math.hypot(SACK_MOUTH.x - T.spot.x, SACK_MOUTH.z - T.spot.z))).add(fig.position).setY(SACK_OVER.y)
+  HANDS.left.copy(V).addScaledVector(ACROSS, apart)
+  HANDS.right.copy(V).addScaledVector(ACROSS, -apart)
   fig.parent.localToWorld(HANDS.left)
   fig.parent.localToWorld(HANDS.right)
   fig.userData.handsAt = HANDS
 }
+const ACROSS = new THREE.Vector3()
+
+/** (item 1834) how low the underside of what he has may be, `f` of the way from where it is to where he'll hold it (`ahead`, `right`), over the open sacks'
+ * and the crates' rims as well or over what's heaped there only (`P`, `faces`, `DIR` as they are this frame) */
+function leastLow(frame: THREE.Object3D, arm: Armful, ahead: number, right: number, f: number, rims: boolean): number {
+  V.copy(P).addScaledVector(FWD, THREE.MathUtils.lerp(A.ahead, ahead, f)).addScaledVector(SIDE, THREE.MathUtils.lerp(A.right, right, f)).setY(0)
+  frame.worldToLocal(V)
+  return clearOf(SACK_HEAP, V.x, V.z, DIR, arm.right / 2 + 0.025, arm.up, rims ? SACK_MOUTHS : undefined) - V.y
+}
+/** out of a sack, a crate or the basket: up first over its rim and what's left in it, then in to him over them: `ahead`, `right` and `low` where he'll
+ * hold it */
+function drawIn(frame: THREE.Object3D, arm: Armful, ahead: number, right: number, low: number, dt: number) {
+  let over = low
+  for (let i = 0; i <= 4; i++) over = Math.max(over, leastLow(frame, arm, ahead, right, i / 4, true))
+  A.low += (over - A.low) * (1 - Math.exp(-(over > A.low ? LIFTS : SETTLE) * dt))
+  // (in as far as it's up for)
+  let f = 1 - Math.exp(-SETTLE * dt)
+  while (f > 0.02 && leastLow(frame, arm, ahead, right, f, true) > A.low + 0.015) f /= 2
+  if (f > 0.02) { A.ahead += (ahead - A.ahead) * f; A.right += (right - A.right) * f }
+  // (him turned and gone on with it: never through the rest)
+  A.low = Math.max(A.low, leastLow(frame, arm, ahead, right, 0, false))
+  // (well away from them)
+  frame.worldToLocal(V.copy(P))
+  if (SACK_MOUTHS.every((m) => Math.hypot(V.x - m.x, V.z - m.z) > m.r + GONE)) { SACK_HEAP.length = 0; SACK_MOUTHS.length = 0 }
+}
+/** past this far off the last of them, what's heaped there is no longer in his way */
+const GONE = 1.2
 
 /**
  * What he has in his hands this frame, if anything: `find` the piece of a key, `boxOf` how one lies (false: not there to be measured yet),
@@ -168,9 +201,12 @@ export function bringArms(dt: number, find: (key: string) => Piece | undefined, 
     }
   } else {
     const k = taking && !sacks ? 1 : 1 - Math.exp(-SETTLE * dt)
-    A.ahead += (ahead - A.ahead) * k
-    A.right += (right - A.right) * k
-    A.low += (low - A.low) * k
+    // (out of a sack: drawIn, below)
+    if (!sacks) {
+      A.ahead += (ahead - A.ahead) * k
+      A.right += (right - A.right) * k
+      A.low += (low - A.low) * k
+    }
     A.over += (over1 - A.over) * k
     A.ends += (ends - A.ends) * k
   }
@@ -184,12 +220,8 @@ export function bringArms(dt: number, find: (key: string) => Piece | undefined, 
   // (square across him; what comes out of the fridge along the table's edge all the way, the way he turns to be at the board)
   if (cubby) DIR.copy(ALONG); else DIR.copy(SIDE)
   OUT.crossVectors(UP, DIR)
+  if (sacks && fig.parent) drawIn(fig.parent, arm, ahead, right, low, dt)
   MID.copy(P).addScaledVector(FWD, A.ahead).addScaledVector(SIDE, A.right)
-  // (item 1834: out of a sack, over the rest of what's heaped there as he draws it in to him, not through it)
-  if (sacks && SACK_HEAP.length && fig.parent) {
-    fig.parent.worldToLocal(V.copy(MID).setY(0))
-    A.low = Math.max(A.low, clearOf(SACK_HEAP, V.x, V.z, DIR, arm.right / 2 + 0.025, arm.up) - V.y)
-  }
   // (up over the table before its leading side's at the edge; and out of the fridge, before the edge while it's level with it)
   let height = A.low
   if (outOf) {

@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { clearOf, comesOut, GRIP_IN, HAND_HALF, lumpsOf, restsAt, takeHold, type Lump } from '@/game/kitchen/sackTake'
+import { clearOf, comingUp, GRIP_IN, HAND_HALF, lumpsOf, restsAt, takeHold, type Lump } from '@/game/kitchen/sackTake'
 
 /** a sack's middle and its mouth (the scene's units: 0.28 across from its middle); he stands before it, his hands 0.075 either side */
 const MOUTH = 0.28, ME = { x: 0, z: 0.8 }, ACROSS = { x: 1, z: 0 }, GAP = 0.075
@@ -84,9 +84,18 @@ feature('二廚從麻袋、木箱、提籃拿蔬果（第 1834 項）', () => {
     and('離開袋子以後就不再被架高，可以放低到胸前', (w) => { expect((w.way as { low: number }[]).at(-1)!.low).toBe(-Infinity) })
   })
 
-  scenario('走過去的路上手就先伸出來，人還遠時不會伸得比站定時更長', ({ then, and }) => {
-    then('離得遠，手停在站定時的那個距離', () => { expect(comesOut(2.2, 1.2)).toBe(1.2) })
-    and('走到了，手正好在要拿的那顆上面', () => { expect(comesOut(1.2, 1.2)).toBe(1.2) })
+  scenario('木箱、提籃裡的，先抬過箱口再收回來，不從箱板穿過去', ({ given, when, then, and }) => {
+    const BOX = { x: 0, z: 0, r: 0.3, top: 0.5 }
+    given('箱底躺著最後一根小黃瓜，箱口比它高很多', (w) => { w.heap = [{ x: 0, z: 0, y: 0.1, wide: 0.05, tall: 0.05 }] })
+    when('他拿起來往胸前收', (w) => { w.low = [0, 0.15, 0.29, 0.4].map((z) => clearOf(w.heap as Lump[], 0, z, ACROSS, 0.14, 0.1, [BOX])) })
+    then('還在箱子裡就得抬到箱口上面，手也是', (w) => { for (const y of (w.low as number[]).slice(0, 3)) { expect(y).toBeGreaterThanOrEqual(0.5); expect(y + 0.05 - HAND_HALF).toBeGreaterThanOrEqual(0.5 - 1e-9) } })
+    and('出了箱子就可以放低', (w) => { expect((w.low as number[])[3]).toBe(-Infinity) })
+  })
+
+  scenario('走過去的路上手就先抬到胸前，轉過來面向袋子才伸出去，不掃過旁邊的東西', ({ then, and }) => {
+    then('離得還遠，手在身邊', () => { expect(comingUp(2, 1)).toBeNull() })
+    and('快到了、還沒轉過來，手先抬到胸前', () => { expect(comingUp(0.8, 0.1)).toBe('ready'); expect(comingUp(0, 0.5)).toBe('ready') })
+    and('轉過來了就伸到袋子上面', () => { expect(comingUp(0.3, 0.97)).toBe('over'); expect(comingUp(0, 1)).toBe('over') })
   })
 
   scenario('空袋子沒有東西可以拿', ({ then }) => {
