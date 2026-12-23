@@ -111,11 +111,14 @@ export const tuftsClear = (tufts: readonly { x: number; z: number; r: number }[]
  * (item 1225: held till it's eaten it all, feedOn); (item 1367) its belly rubbed as it lies on its back for him (his hand out to it, the
  * rub, back to his knee: RUB; held till it's over on its back, none if it doesn't roll over: feedOn); the plate taken up off the street
  * (in his hands TAKE_AT into it); up again with it */
-export const FEED_BEAT = { kneel: 0.6, put: 0.9, wait: 0.7, pet: 3.0, watch: 1.4, rub: 4.8, take: 0.9, rise: 0.6 }
+export const FEED_BEAT = { kneel: 0.6, put: 0.9, wait: 0.7, pet: 3.0, watch: 1.4, take: 0.9, rub: 4.8, rise: 0.6 }
 export type FeedBeat = keyof typeof FEED_BEAT
-export const FEED_ORDER: readonly FeedBeat[] = ['kneel', 'put', 'wait', 'pet', 'watch', 'rub', 'take', 'rise']
+export const FEED_ORDER: readonly FeedBeat[] = ['kneel', 'put', 'wait', 'pet', 'watch', 'take', 'rub', 'rise']
 /** (item 1367) his rub (s): his hand out from his knee to its belly, rubbing it (small rounds, RUB_ROUNDS of them), back to his knee */
-export const RUB = { reach: 1.2, rub: 2.8, back: 0.8 }, RUB_ROUNDS = 4
+// (item 1851, the owner's 「貓咪翻肚給人摸的時候動作太過僵硬」, a hand on its belly with no arm to it: from where he put the plate down, the plate
+// between them, it was three arms' lengths off) The plate taken up first; then, it in his left hand by his knee, he shuffles up to the cat (RUB_NEAR of the
+// world nearer, once the plate's out of the way) and strokes its belly from its chest down, RUB_ROUNDS strokes; back where he crouched, and up
+export const RUB = { reach: 1.2, rub: 2.8, back: 0.8 }, RUB_ROUNDS = 3, RUB_NEAR = 0.42
 /** (item 1367) how many of the fed ones roll over for him once they've eaten (the rest lick themselves clean and go, as before); the longest
  * one lies on its back for him (s: he's called in, it gets up) */
 export const ROLL_FED = 0.7, ROLL_FED_MOST = 9
@@ -155,17 +158,16 @@ export const fishDown = (t: number) => t >= beatAt('put') + LET_GO * FEED_BEAT.p
 /** (item 1225) whether the plate's back in his hands (taken up off the street) `t` into his beats */
 export const plateUp = (t: number, order = FEED_ORDER) => t >= beatAt('take', order) + TAKE_AT * FEED_BEAT.take
 /** (item 1225) his beats on `dt` from `t`: held at his watch's end till it's eaten it all (`done`: or it's gone, or he's waited WATCH_MOST);
- * (item 1367) then, as it rolls for him (`roll`): held there till it's over on its back, on through his rub once it is; none (it won't, or
- * it's up again), on to the take (from his rub's middle as much as its start) */
-export function feedOn(t: number, dt: number, done: boolean, order = FEED_ORDER, roll: FedRoll = 'no') {
+ * (item 1367) the plate taken up, then, as it rolls for him (`roll`): held there till it's over on its back, on through his rub once it is; none
+ * (it won't, or it's up again, or he's called: `off`), straight up, or, his hand out to it already, back from as far as it is (item 1851) */
+export function feedOn(t: number, dt: number, done: boolean, order = FEED_ORDER, roll: FedRoll = 'no', off = false) {
   if (!order.includes('watch')) return t + dt
-  const rub = beatAt('rub', order), take = beatAt('take', order)
-  if (t >= take) return t + dt
-  if (t < rub) return Math.min(rub, t + dt)
-  if (!done) return t
-  if (roll === 'no') return take
-  if (roll === 'coming' && t <= rub) return rub
-  return Math.min(take, t + dt)
+  const rub = beatAt('rub', order), take = beatAt('take', order), rise = beatAt('rise', order), back = rub + RUB.reach + RUB.rub
+  if (t >= rise) return t + dt
+  if (t < take) return Math.min(take, t + dt)
+  if (t < rub) return t <= take && !done ? t : t + dt < rub ? t + dt : roll === 'no' || off ? rise : rub
+  if (roll === 'no' || off) return t <= rub ? rise : t < rub + RUB.reach ? back + (1 - (t - rub) / RUB.reach) * RUB.back : t < back ? back : t + dt
+  return roll === 'coming' && t <= rub ? rub : t + dt
 }
 
 /**

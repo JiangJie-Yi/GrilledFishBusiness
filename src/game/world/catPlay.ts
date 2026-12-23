@@ -206,7 +206,7 @@ function leafAt(beat: PlayBeat, k: number): LeafAt {
 export type RollBeat = 'down' | 'flop' | 'over' | 'wriggle' | 'back' | 'up' | 'shake'
 /** rolling on its back in the dust (or for the owner, fed): down onto its chest, over onto its side, onto its back; wriggling there (the most
  * of it: held while he rubs its belly); back over onto its side, up, and a shake (s each) */
-export const ROLL_BEATS: Record<RollBeat, number> = { down: 0.5, flop: 0.45, over: 0.5, wriggle: 2.4, back: 0.5, up: 0.5, shake: 0.9 }
+export const ROLL_BEATS: Record<RollBeat, number> = { down: 0.75, flop: 0.7, over: 0.75, wriggle: 2.4, back: 0.7, up: 1.0, shake: 0.9 }
 export const ROLL_ORDER: readonly RollBeat[] = ['down', 'flop', 'over', 'wriggle', 'back', 'up', 'shake']
 /** the whole of it (s), its wriggling `wriggle` long */
 export const rollLen = (wriggle = ROLL_BEATS.wriggle) => ROLL_ORDER.reduce((a, b) => a + (b === 'wriggle' ? wriggle : ROLL_BEATS[b]), 0)

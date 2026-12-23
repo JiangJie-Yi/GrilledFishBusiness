@@ -57,7 +57,7 @@ import { airbrush, gradientMap, hash, lookOf } from './Person3D'
 import { PHONE, PHONE_APPS, PHONE_CASES, appOffset, phoneApp, phonePieces, phoneScreens } from './phoneLook'
 import { BOOK, CARDS, PAPER, cardHole, cardRing, coverOffset, leafHinge, printAtlas, readPieces, tipHinge, type ReadPart } from './readLook'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
-import { addSleeves, bodyRound, sleeveShare } from './sleeves'
+import { addSleeves, bodyRound, reachArm, sleeveShare } from './sleeves'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { cloth, curls } from './patterns'
 import type { Mood } from './people'
@@ -2635,6 +2635,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       // (item 1134: their right hand out before them for what's handed to them (a takeaway's bag over the till), and back)
       const rk = reachOut?.() ?? 0
       tillRiseWant.current = 0
+      reachArm(fig.handL, 0)
       if (rk > 0) {
         // (item 1133: or out to a place in the world (their note over the till's tray, their change up off it, their card to the reader))
         const to = reachAt?.() ?? null
@@ -2643,6 +2644,8 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
           // (item 1356: over the till's counter, as far as ARM_TILL: up on their toes as far as it's past the arm, not leant in; the hand up
           // first and then in over the counter's edge, coming back out first and then down)
           const d = REACH_AT.distanceTo(SHOULDER_R)
+          // (item 1851: down to a cat on the street, their arm all the way out to their hand)
+          if (REACH_AT.y < LOW_REACH) reachArm(fig.handL, rk)
           // (item 1744: not for a reach down below their middle (a cat on the street, bent down to it): up on their toes for that, they rose off it)
           tillRiseWant.current = REACH_AT.y < LOW_REACH ? 0 : Math.min(1, Math.max(0, (d - ARM) / TILL_PAST)) * rk
           // (past ARM_TILL, short of it across the counter at its height: drawn in along the line from the shoulder, a child's hand (the

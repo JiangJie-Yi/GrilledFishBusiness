@@ -1,6 +1,7 @@
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { reachArm } from '@/scene/people/sleeves'
 import { TRAY_FOOT, OBON_AT, OBON_HAND_X, OBON_HAND_Y, SweepBroom, ownerSweepPose, floorWipePose, LEAN_WAIST, OWNER_BEND } from '@/scene/people/StaffFigure'
 import { motionOf } from '@/scene/people/crewMotionStore'
 import { pinHand, type Pin } from '@/scene/people/pinnedHand'
@@ -440,6 +441,8 @@ function OwnerWalkerImpl() {
         base.copy(parent.worldToLocal(o.parent.localToWorld(OWNER_HAND))).sub(palm)
         base.lerpVectors(h.at, base, carryK)
       } else base.copy(h.at)
+      // (item 1851: down to a cat, his arm all the way out to his hand)
+      if (h.upper) reachArm(h.node, o.parent?.userData.armOut ? holdK : 0)
       if (!posing) {
         h.node.position.copy(base)
         if (atK > 0) h.node.position.lerp(atTo.current[h.upper ? 1 : 0], atK)

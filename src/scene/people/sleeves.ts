@@ -21,7 +21,16 @@ export const SLEEVE_ARM = { T: [0.21, 0.475, 0] as const, W: [0.31, 0.322, 0.05]
 type ArmSpec = { side: number; T: number[]; W: number[]; Wh: number[]; a: number[]; q0: number[]; hand: string; rest: number[]; up: boolean; body: number[] }
 /** what a sleeve's part has found (its hand's part), when it was last turned, the wrist it turned toward then, and whether it had settled
  * there (nothing to do again while the wrist stays put) */
-type ArmState = { hand: THREE.Object3D | null; t: number; w: [number, number, number]; still: boolean }
+type ArmState = { hand: THREE.Object3D | null; t: number; w: [number, number, number]; still: boolean; far: number }
+
+/**
+ * (item 1851, the owner's shot of a cat being stroked by a hand with no arm to it) A hand reached far out to something (a cat on the ground) has its
+ * arm drawn out to it: its hand's `userData.armOut` (0 its sleeve as ever, swinging on its shoulder, its hand floating below it .. 1 all the way), set
+ * by whoever puts the hand there and back to 0 as it comes back. The sleeve points straight at the wrist and is as long as it takes for its cuff to be on
+ * it (CUFF_IN over the wrist, short of it: the mitten's round fills it), and a little slimmer: the same few faces, longer
+ */
+const CUFF_IN = -0.06, SLIM = 0.66
+export const reachArm = (hand: THREE.Object3D | null | undefined, k: number) => { if (hand) hand.userData.armOut = k }
 
 const W_AT = new THREE.Vector3(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), A = new THREE.Vector3(), D = new THREE.Vector3()
 const Q = new THREE.Quaternion(), Q0 = new THREE.Quaternion()
@@ -48,7 +57,7 @@ export class ArmBone extends THREE.Group {
 function solveArm(o: ArmBone) {
   const spec = o.userData.arm as ArmSpec | undefined, p = o.parent
   if (!spec || !p) return
-  const st = (o.arm ??= { hand: (spec.up ? p.parent : p)?.getObjectByName(spec.hand) ?? null, t: -1, w: [NaN, 0, 0], still: false })
+  const st = (o.arm ??= { hand: (spec.up ? p.parent : p)?.getObjectByName(spec.hand) ?? null, t: -1, w: [NaN, 0, 0], still: false, far: 0 })
   const hand = st.hand
   if (!hand) return
   // (the wrist: its rest's carried as the hand is carried now, in the sleeve's parent's frame; the hand put away (scaled to nothing): the
@@ -61,20 +70,32 @@ function solveArm(o: ArmBone) {
   const moved = Math.abs(W_AT.x - st.w[0]) + Math.abs(W_AT.y - st.w[1]) + Math.abs(W_AT.z - st.w[2]) > 1e-6
   const now = performance.now() / 1000, first = st.t < 0, dt = first ? 1 : Math.min(0.1, now - st.t)
   st.t = now
-  if (!moved && st.still) return
+  const far = Math.min(1, Math.max(0, (hand.userData.armOut as number | undefined) ?? 0)), farMoved = Math.abs(far - st.far) > 1e-4
+  st.far = far
+  if (!moved && !farMoved && st.still) return
   st.w[0] = W_AT.x; st.w[1] = W_AT.y; st.w[2] = W_AT.z
   const [tx, ty, tz] = spec.T, [ax, ay, az] = spec.a
   aimSleeve(tx, ty, tz, ax, ay, az, W_AT.x, W_AT.y, W_AT.z, SLEEVE_ARM.len, spec.body as BodyRound, AIM)
   A.fromArray(spec.a)
   Q0.fromArray(spec.q0)
-  Q.setFromUnitVectors(A, D.set(AIM.x, AIM.y, AIM.z)).multiply(Q0)
+  D.set(AIM.x, AIM.y, AIM.z)
+  let long = 1
+  if (far > 0) {
+    // (item 1851: straight out to the wrist, its cuff on it)
+    const gone = Math.hypot(W_AT.x - tx, W_AT.y - ty, W_AT.z - tz)
+    if (gone > 1e-4) { A.set((W_AT.x - tx) / gone, (W_AT.y - ty) / gone, (W_AT.z - tz) / gone); D.lerp(A, far).normalize(); long = 1 + far * Math.max(0, (gone + CUFF_IN) / SLEEVE_ARM.len - 1) }
+    A.fromArray(spec.a)
+  }
+  Q.setFromUnitVectors(A, D).multiply(Q0)
   o.position.set(tx, ty, tz)
   // (eased over (the first time straight there): a hand snapped somewhere, the sleeve swings after it)
-  const k = first ? 1 : 1 - Math.exp(-SLEEVE.ease * dt)
+  // (item 1851: reaching, as quick as its hand)
+  const k = first || far > 0.99 ? 1 : 1 - Math.exp(-(SLEEVE.ease + 50 * far) * dt)
   const left = o.quaternion.angleTo(Q)
   if (left < 1e-4) o.quaternion.copy(Q); else o.quaternion.slerp(Q, k)
   st.still = left < 1e-4
-  o.scale.set(1, 1, 1)
+  const slim = Math.max(SLIM, 1 - 0.35 * (long - 1))
+  o.scale.set(slim, long, slim)
   if (import.meta.env?.DEV) o.userData.reach = [AIM.turn, AIM.pushed, AIM.deep]
 }
 
