@@ -46,7 +46,7 @@ import { businessDay, flowFor, rainAt, showerGap, stormTakeaway, typhoonPhone, w
 import { CROWD_ALL, crowdCap, crowdMask, mayComeIn, type CrowdIn } from '@/game/guests/crowdCap'
 import { setCrowdNow } from '@/ui/kit/crowdStore'
 import { stampBuffs } from '@/ui/kit/stampStore'
-import { alongWay, bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, gatherIn, glowingFor, keepBurning, lastsFor, type Lay, pieceOf, roomFor, settleBed, settlePieces, throwForce, type WayIn, wayOver } from '@/game/kitchen/coalPile'
+import { alongWay, bedStick, burntOn, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, gatherIn, glowingFor, keepBurning, lastsFor, type Lay, pieceOf, roomFor, settleBed, settlePieces, throwForce, type WayIn, wayOver } from '@/game/kitchen/coalPile'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { CHEFS } from '@/data/chefs'
@@ -4733,8 +4733,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (c.tongs) continue
       if (c.bounced) {
         // (held by the fire's level: burning on short of its ash, or kindled back to it (fanned up, the level up again); else burning down)
-        const d = delta * GAME_SPEED.value
-        c.age = c.held && !c.dying ? (c.age < COAL_HOLD_S ? Math.min(COAL_HOLD_S, c.age + d) : Math.max(COAL_HOLD_S, c.age - 2 * d)) : c.age + d
+        c.age = burntOn(c.age, !!c.held && !c.dying, delta, COAL_HOLD_S)
         // (burning down: a stick of binchotan keeps its length and shape as it goes, only a little slimmer, its glow dying back at the end as it
         // greys over with ash and lies there pale until it's pushed out; pushed out by new ones, it crumbles to a puff of ash, fading away in a second and a half)
         const burnt = c.dying ? (c.dyT += delta) / 1.5 : Math.min(1, c.age / COAL_LAST_S)
@@ -4752,7 +4751,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // (burnt through near the end of its life, it gives way and breaks, the pieces falling)
         if (!c.dying && c.age / COAL_LAST_S >= 0.95) { breakStick(c); continue }
         // (item 1562: faster under the kitchen's torch's flame, by where it lies on the bed (this frame's: the coals' own))
-        c.heat = Math.min(1, c.heat + (delta * GAME_SPEED.value / COAL_KINDLE_S) * torchKindle(c.x, c.z))
+        c.heat = Math.min(1, c.heat + (delta / COAL_KINDLE_S) * torchKindle(c.x, c.z))
         // (item 1835: how that looks, each bit of it by where it lies in the fire, is coalLayer's: black, catching from its head in, red-hot under
         // a film of ash, the last third of its life the ash taking over as the glow dies back)
         c.look.lit = c.heat
@@ -4780,7 +4779,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
       // (item 1832: let go of by the irons, on its way to its place (layOn); by the game's clock, as the hand that let it go is)
       if (c.laid) {
-        const l = c.laid, u = Math.min(1, (l.t += cdt * GAME_SPEED.value) / l.s)
+        const l = c.laid, u = Math.min(1, (l.t += tick(delta)) / l.s)
         layOn(c, u)
         if (u >= 1) { c.laid = undefined; c.bounced = c.settled = true; burst(c.x, c.y, c.z); coalClink(0.25); slipTo(c, 0.3) }
         continue
@@ -4813,7 +4812,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     let crumbOld = false
     for (let ki = 0; ki < crumbList.length; ki++) {
       const k = crumbList[ki], l = k.lay
-      k.age += delta * GAME_SPEED.value
+      k.age += delta
       // (burning away where it lies: smaller, its underside where it was)
       const left = 1 - 0.28 * Math.min(1, k.age / CRUMB_FADES), at = l.y - CHUNK_R * (1 - left)
       k.m.scale.setScalar(left)
