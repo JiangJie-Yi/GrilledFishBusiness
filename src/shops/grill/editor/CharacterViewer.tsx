@@ -248,7 +248,7 @@ const CLAY = new THREE.MeshStandardMaterial({ color: '#d8d2c8', roughness: 0.85 
 const NORMAL_LOOK = new THREE.MeshNormalMaterial()
 const WIRE_FACE = new THREE.MeshStandardMaterial({ color: '#c4beb4', roughness: 0.9, flatShading: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })
 /** (drawn a hair nearer the eye than the face they're on: level with it, they'd flicker in and out of it; those behind it hidden by it) */
-const WIRE_LINE = new THREE.MeshBasicMaterial({ color: '#16264a', wireframe: true, toneMapped: false })
+const WIRE_LINE = new THREE.MeshBasicMaterial({ color: '#16264a', wireframe: true, toneMapped: false, transparent: true, depthWrite: false })
 WIRE_LINE.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tgl_Position.z -= 3e-5 * gl_Position.w;') }
 WIRE_LINE.customProgramCacheKey = () => 'viewer-wire-line'
 /** (the ink's shell, in the wireframe: not drawn, or its edges would be all there is to see) */
@@ -289,6 +289,11 @@ function LookOver({ root, look, normals }: { root: React.RefObject<THREE.Group |
         l.raycast = () => {}
         m.add(l)
         lines.push(l)
+      }
+      // (a finely made one's lines fainter: a cat's 8,600 triangles were one dark blot at the stage's size)
+      if (found.length && look === 'wire') {
+        const n = lines.reduce((k, l) => k + (l.geometry.index?.count ?? l.geometry.attributes.position.count) / 3, 0)
+        WIRE_LINE.opacity = Math.min(0.95, Math.max(0.35, 3000 / Math.max(1, n)))
       }
     }
     swap.current()
