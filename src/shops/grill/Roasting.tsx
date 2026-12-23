@@ -58,6 +58,7 @@ import { coalAwaited, coalPace, coalStep, coalTakesRound, FIRE_LOW, fireCall, fi
 import { inSight, nextTrip, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kitchen/chefFlow'
 import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
 import { boardColumn, boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
+import { fetchSays } from '@/game/kitchen/kitchenCrew'
 import { entryPull, pickOrders, takesAt } from '@/game/kitchen/orderPick'
 import { pullOf as foodPull } from '@/data/appeal'
 import { CALLED_IN_MS, WALK_SEND_MS, type TicketKind, type TicketLine } from '@/game/kitchen/orderTickets'
@@ -2548,13 +2549,36 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   }
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __selfGrill: selfGrill.current, __selfGrillState: SELF_GRILL })
 
+  /** the second cook's next trip, first come first fetched, while he's at his place: with something on the fire he goes meanwhile; `called` (item
+   * 1844): on his own with the plating and the rest, that it's the orders' turn (GuestBar3D) */
+  const sendCook = (called: boolean) => {
+    const T = CHEF_TRIP
+    // (not while he's off plating or at the charcoal, or out carrying for the floor: the orders wait till he's back at the board; item 1844:
+    // and that they do is told (FETCHER.due), so that he comes back for them)
+    // (item 1393: nor one off today, finishing up to go home, nor one not in at the board yet: they wait for him)
+    // (item 1562: nor while he's at the torch, over at the owner's place at the fire or on his way there or back)
+    const out = PLATER_OUT.id === FETCHER.id, on = T.phase !== 'idle'
+    FETCHER.due = null
+    if (!(seenLately(T.seenAt) || out) || HELPER_OUT.id === FETCHER.id || TORCH.who === 'second' || !ON_DUTY.in.has(FETCHER.id ?? '') || crew.some((m) => m.id === FETCHER.id && m.off)) return
+    // (no more than the board has room for (game/fireSlots): its raw skewers waiting there counted; full, he waits by it. Item 1844: whether
+    // it's run down goes by all that's raw on it, the rice balls and the mochi lying loose along its back too: as much there to be put on)
+    let onBoard = 0, raw = 0
+    for (const p of pieces.current) if (p.staged && !p.fetching && present(p) && !p.eaten && !roast.rawDish?.items.includes(p.id)) { raw++; if (!p.loose) onBoard++ }
+    const mine = (p: Piece) => on && T.keys.includes(p.key)
+    const inStores = pieces.current.filter((p) => p.fetching && present(p) && !mine(p))
+    FETCHER.waiting = inStores.length
+    const trip = nextTrip(inStores.map((p) => ({ key: p.key, id: p.id, at: p.stagedAt })),
+      boardRoom(onBoard, on ? pieces.current.filter((p) => p.fetching && present(p) && mine(p)).length : 0))
+    const says = fetchSays({ trip: !!trip, out, on, lone: seenLately(FETCHER.lone), called, onBoard: raw })
+    if (says !== 'go') { FETCHER.due = says; return }
+    // (busy from now: not sent off for plates in this same frame (GuestBar3D))
+    T.store = trip!.store; T.keys = trip!.keys; T.t = 0; T.phase = 'toStore'; FETCHER.busy = FETCHER.sent = true; FETCHER.trips++
+    T.ids = T.keys.map((k) => pieces.current.find((p) => p.key === k)?.id ?? '')
+  }
   const runChef = () => {
     const say = chefSay
-    // (the head chef's next trip, first come first fetched, while he's at his place: with something on the fire he goes meanwhile)
-    const T = CHEF_TRIP
-    // (the second cook walking the orders to the board, the owner at the fire carrying them on and off it, each at his own; the owner one
+    // (the second cook walking the orders to the board (sendCook), the owner at the fire carrying them on and off it, each at his own; the owner one
     // thing at a time in his hands (with nobody walking (shut, a phone) pieces go across by themselves, as they did))
-    const chefLive = seenLately(T.seenAt)
     const handLive = atHisFire()
     // (item 1843: his fire left for him to come back to, or a job waiting for him to be off on it: nothing new goes on; what's done is taken off first, he not kept
     // by it for good, and waits on the fire for him while he's out. (With him out washing up or at the charcoal the one went onto the fire off the board and the
@@ -2567,19 +2591,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     let queued = 0
     for (const p of pieces.current) if (p.fetching && present(p)) queued++
     HELPER_OUT.queued = queued
-    // (not while he's off plating or at the charcoal, or out carrying for the floor: the orders wait till he's back at the board)
-    // (item 1393: nor one off today, finishing up to go home, nor one not in at the board yet: they wait for him)
-    // (item 1562: nor while he's at the torch, over at the owner's place at the fire or on his way there or back)
-    if (T.phase === 'idle' && chefLive && PLATER_OUT.id !== FETCHER.id && HELPER_OUT.id !== FETCHER.id && TORCH.who !== 'second' && ON_DUTY.in.has(FETCHER.id ?? '') && !crew.some((m) => m.id === FETCHER.id && m.off)) {
-      // (no more than the board has room for (game/fireSlots): its raw skewers waiting there counted; full, he waits by it)
-      const onBoard = pieces.current.filter((p) => p.staged && !p.fetching && !p.loose && present(p) && !p.eaten && !roast.rawDish?.items.includes(p.id)).length
-      const trip = nextTrip(pieces.current.filter((p) => p.fetching && present(p)).map((p) => ({ key: p.key, id: p.id, at: p.stagedAt })), boardRoom(onBoard))
-      // (busy from now: not sent off for plates in this same frame (GuestBar3D))
-      if (trip) {
-        T.store = trip.store; T.keys = trip.keys; T.t = 0; T.phase = 'toStore'; FETCHER.busy = true
-        T.ids = trip.keys.map((k) => pieces.current.find((p) => p.key === k)?.id ?? '')
-      }
-    }
+    sendCook(false)
     // the owner is the head chef and works the grill by hand; a hired chef cooks alongside (takes things off when
     // done, seasons them), the sous chef does the rest (keeps the fire up, puts what's waiting on, clears away)
     // (with the shop open the kitchen cooks by itself: the owner's own cook does all of it, a hired chef or sous chef working alongside)
@@ -5954,6 +5966,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         chefClock.current = 0
         runChef()
       }
+      // (item 1844: the orders' turn come among what the second cook's at on his own: sent now, not as the grill looks round next; and back from them,
+      // how many still wait looked at again, before he takes up the next thing)
+      if (FETCHER.go) { FETCHER.go = false; sendCook(true) }
+      else if (FETCHER.sent && CHEF_TRIP.phase === 'idle') { FETCHER.sent = false; if (seenLately(FETCHER.lone)) sendCook(false) }
       if (aiClock.current > 0.8) {
         aiClock.current = 0
         runGuests()
