@@ -58,12 +58,13 @@ export async function exportShop() {
   await save(T.exportWhole, parts, shop, roomFrame(), false, true)
 }
 
-/** the figure on the character viewer's stand, as it's posed this moment, stood facing the front, as tall as it is in the shop */
-export async function exportFigure(name: string) {
+/** the figure on the character viewer's stand, as it's posed this moment, stood facing the front, as tall as it is in the shop (`size`: how much bigger
+ * its own frame is there; an animal's, the shop's own scale) */
+export async function exportFigure(name: string, size = FIGURE_SIZE) {
   const o = stand?.figure()
   if (!stand || !o) { toast(editWords().exportNoFigure, 'warn'); return }
   o.updateWorldMatrix(true, false)
-  const frame = new THREE.Matrix4().makeScale(FIGURE_SIZE, FIGURE_SIZE, FIGURE_SIZE).multiply(o.matrixWorld.clone().invert())
+  const frame = new THREE.Matrix4().makeScale(size, size, size).multiply(o.matrixWorld.clone().invert())
   await save(name, [{ name, roots: [o] }], stand, frame, true, false)
 }
 

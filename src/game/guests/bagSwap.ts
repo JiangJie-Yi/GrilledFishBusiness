@@ -23,6 +23,12 @@ const BELLY = 0.262, CLEAR = 0.015
 export const BAG_HALF = 0.0608, BAG_ALONG = 0.0955, BAG_AHEAD = 0.023
 /** the briefcase in the other hand: half of it across at its latches, half of it along (its hand's frame, the same at every size) */
 export const CASE_HALF = 0.0217, CASE_ALONG = 0.098
+/** (item 1864) what else hangs from that hand: a shopping bag, wider and longer than the case (blender/folk.py's hand_bag) */
+export type InHand = { half: number; along: number }
+export const TOTE: InHand = { half: 0.045, along: 0.117 }
+const CASE: InHand = { half: CASE_HALF, along: CASE_ALONG }
+/** (`briefcase` below: whether there's something in it: the case, or what it is) */
+const sizeOf = (b: InHand | true) => (b === true ? CASE : b)
 /** how far off their middle each hand is as they meet; and with a briefcase in the other, where that one is then: out to its own side, the
  * bag's round to it, and further out than the case is long before it */
 const MEET_X = 0.03, CASE_X = 0.19
@@ -37,10 +43,10 @@ export const bagOutK = (t: number) => ss(t, BAG_MEET + PAUSE, FOLD_AT)
 export const bagHoldK = (t: number) => ss(t, -BAG_S, -BAG_S + 0.15)
 
 /** beside a briefcase in the same hand, how far across from it the bag hangs: on their own side of it, 1.3 cm between the two */
-export const bagAside = (briefcase: boolean, size: number) => (briefcase ? CASE_HALF + (BAG_HALF + 0.0155) / size : 0)
+export const bagAside = (briefcase: boolean | InHand, size: number) => (briefcase ? sizeOf(briefcase).half + (BAG_HALF + 0.0155) / size : 0)
 /** where the other hand carries it, from where the first does (`at`), into `p`: the same across from it; with a briefcase, a little further out
  * and before them, the bag between it and them */
-export function bagOverAt(p: At, at: At, briefcase: boolean): At {
+export function bagOverAt(p: At, at: At, briefcase: boolean | InHand): At {
   p.x = -at.x + (briefcase ? 0.02 : 0); p.y = at.y; p.z = at.z + (briefcase ? 0.04 : 0)
   return p
 }
@@ -62,9 +68,9 @@ function round(p: At, x: number, y: number, z: number, k: number, out: number) {
  * now. Back: how far across from the hand it's in the bag hangs (the first's till BAG_MEET, then the other's: from under the first as they met
  * to its place there), so it's where it was as it changes over
  */
-export function bagSwapAt(t: number, l: At, r: At, at: At, rest: At, briefcase: boolean, size: number): number {
+export function bagSwapAt(t: number, l: At, r: At, at: At, rest: At, briefcase: boolean | InHand, size: number): number {
   const aside = bagAside(briefcase, size), apart = briefcase ? aside : 2 * MEET_X, x = briefcase ? CASE_X : MEET_X
-  const z = Math.max(BELLY + CLEAR + BAG_ALONG / size - BAG_AHEAD, briefcase ? BELLY + CLEAR + CASE_ALONG : 0)
+  const z = Math.max(BELLY + CLEAR + BAG_ALONG / size - BAG_AHEAD, briefcase ? BELLY + CLEAR + sizeOf(briefcase).along : 0)
   if (t < BAG_MEET) {
     const k = bagInK(t)
     round(l, x - apart, at.y, z, k, ROUND_FULL)

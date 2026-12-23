@@ -158,6 +158,41 @@ function tailGeometry() {
 const MAT = new THREE.MeshToonMaterial({ vertexColors: true })
 MAT.name = 'PestColours'
 
+const NOWHERE = new THREE.Vector3()
+/** (item 1865) one of them on the character viewer's stand, as it's drawn in the shop: stood still, or running on the spot */
+export function PestFigure({ kind, run }: { kind: PestKind; run: boolean }) {
+  return kind === 'roach' ? <RoachAlone run={run} /> : <RatAlone run={run} />
+}
+function RoachAlone({ run }: { run: boolean }) {
+  const gltf = useGLTF(ROACH_URL)
+  const one = useMemo(() => roachSwarm(gltf.scene, 1), [gltf])
+  useEffect(() => () => one.dispose(), [one])
+  const s = useRef({ t: 0, went: 0 })
+  useFrame((_, dt) => {
+    s.current.t += dt
+    if (run) s.current.went += dt * 0.2
+    one.write(0, NOWHERE, 0, (s.current.went / STRIDE) * Math.PI * 2, run ? 1 : 0, s.current.t)
+    one.show(1)
+  })
+  return <primitive object={one.mesh} />
+}
+function RatAlone({ run }: { run: boolean }) {
+  const [body, tail] = useMemo(() => [ratGeometry(), tailGeometry()], [])
+  useEffect(() => () => { body.dispose(); tail.dispose() }, [body, tail])
+  const all = useRef<THREE.Group>(null), swing = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    if (all.current) all.current.position.y = run ? Math.abs(Math.sin(t * 18)) * 0.006 : 0
+    if (swing.current) swing.current.rotation.y = Math.sin(t * (run ? 9 : 2)) * (run ? 0.45 : 0.2)
+  })
+  return (
+    <group ref={all}>
+      <mesh geometry={body} material={MAT} />
+      <group ref={swing} position={[0, 0.03, -0.06]}><mesh geometry={tail} material={MAT} /></group>
+    </group>
+  )
+}
+
 /** a place they run: where they come out from and go back into (`hole`, hidden under something), and the way they run out there and back */
 type Run = { hole: THREE.Vector3; way: THREE.Vector3[] }
 /** one of them: its drawn group (a rat's: the cockroaches are one mesh, roachSwarm), `went`: how far it's run (its legs' stride) */

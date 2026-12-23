@@ -71,7 +71,6 @@ const TILL_PLACES: [string, number, number][] = [['等外帶的人', -0.58, 0.02
 const HANGS: [string, string, number, [number, number][], [number, number][]][] = [
   ['樂團青年的吉他袋', 'guitar', 1, [[-0.135, 0.138], [-0.12, 0.123], [-0.105, 0.108], [-0.09, 0.1], [-0.075, 0.09], [-0.06, 0.081], [-0.045, 0.076], [-0.03, 0.083], [0, 0.078], [0.015, 0.077],
     [0.03, 0.079], [0.045, 0.082], [0.06, 0.086], [0.075, 0.097], [0.09, 0.112], [0.105, 0.144]], [[-0.306, 0], [-0.28, 0], [-0.253, 0], [-0.226, 0], [-0.2, 0]]],
-  ['主婦的購物袋', 'ecobag', 1, [[0.174, 0.123], [0.21, 0.123], [0.246, 0.123]], [[-0.25, 0], [-0.21, 0], [-0.165, 0], [-0.12, 0], [-0.08, 0]]],
   ['小孩的書包', 'randoseru', 0.78, [[-0.105, 0.16], [-0.05, 0.16], [0, 0.16], [0.05, 0.16], [0.105, 0.16]], [[-0.369, 0.04], [-0.34, 0.033], [-0.32, 0.016], [-0.28, 0.008], [-0.24, 0], [-0.22, 0.016]]],
   ['大學生的背包', 'backpack', 1, [[-0.13, 0.2], [-0.08, 0.165], [0, 0.165], [0.08, 0.165], [0.13, 0.2]], [[-0.32, 0.05], [-0.3, 0.03], [-0.28, 0.01], [-0.26, 0], [-0.24, 0.01], [-0.22, 0.03]]],
 ]
@@ -135,8 +134,8 @@ feature('客人與員工走門口的石階、上下玄關，身體都不吃進�
     })
   })
 
-  scenario('背上、肩上掛得低的東西（吉他袋最低），下石階時也不吃進上一級', ({ then, and }) => {
-    // (as far over as the whole of it's still before the door, not its wall: a shopping bag hangs 0.25 out to their left)
+  scenario('背上掛得低的東西（吉他袋最低），下石階時也不吃進上一級', ({ then, and }) => {
+    // (as far over as the whole of it's still before the door, not its wall)
     const WITHIN = [-0.12, DOOR_LANE.x, 0.24]
     /** how high one with it stands, leant at the most so far and at the least so far */
     const high = ([, thing, size]: (typeof HANGS)[number], x: number, z: number, fx: number, fz: number, lx: number, lz: number, sx = LEAN_KEPT * lx, sz = LEAN_KEPT * lz) => {
@@ -168,7 +167,7 @@ feature('客人與員工走門口的石階、上下玄關，身體都不吃進�
         expect(more, `${h[0]} ${dir > 0 ? '出去' : '進來'} x ${x} z ${z.toFixed(2)}`).toBeLessThanOrEqual(dir > 0 ? 0.07 : 1e-9)
       }, WITHIN)
     })
-    and('沒有這些東西的人，什麼都沒有掛著', () => expect(hungOn(['glasses', 'towel', 'obibow'])).toBeNull())
+    and('沒有這些東西的人，什麼都沒有掛著', () => expect(hungOn(['glasses', 'towel', 'obibow', 'ecobag', 'kachibag'])).toBeNull())
   })
 
   scenario('累了的員工在門口轉身道別，彎得再深也站得住', ({ then, and }) => {

@@ -146,6 +146,8 @@ M = {
     "gweb": pbr("FolkGuitarWeb", lin("#1d1f23"), rough=0.8),
     "canvas": pbr("FolkCanvas", lin("#d8cba8"), rough=0.9),
     "leek": pbr("FolkLeek", lin("#4a8a3a"), rough=0.6),
+    # (item 1864: down inside a shopping bag's mouth)
+    "bagIn": pbr("FolkBagIn", lin("#6a5a42"), rough=0.95),
     # (item 1567: the Taiwanese grandmother's set perm, its tight curls a picture over her hair's own colour (scene/people/patterns' curls:
     # FolkFigure paints FolkCurl as it does the knit, tinted as the hair is); her 茄芷袋's woven bands, red, white and blue, all three inked round
     # (FolkRed isn't: it's the small things' red))
@@ -1484,7 +1486,7 @@ def randoseru(name):
     # ---- the straps: made fast to its back near the top and at its foot's corners, round the body between
     # (their broad faces outward, as the body's normals are where they lie: away from the back)
     belts = straps(name + "s", lambda sd: (at(sd * 0.07, Hb - 0.035, -0.004), away), lambda sd: (at(sd * 0.105, 0.035, -0.004), away), M["bagStrap"])
-    return [main, pocket, flap, piping, plate, knob_o] + rings + gl + belts
+    return [main, pocket, flap, piping, plate, knob_o] + rings + gl, belts
 
 
 def backpack(name, mat, w, hgt, d, y0, round_top=0.05):
@@ -1520,11 +1522,17 @@ def backpack(name, mat, w, hgt, d, y0, round_top=0.05):
         k = k * k * (3 - 2 * k)
         snug.append(p_ - n_ * (over - (BELT_GAP + 0.003)) * (1 - k))
     belts.append(band(f"{name}c", snug, [n_ for _, n_ in cw], PACK_CHEST_W, 0.005, mat))
-    return [b] + belts
+    return [b], belts
 
 
-acc("randoseru", randoseru("rs"))
-acc("backpack", backpack("bp", M["pack"], 0.32, 0.3, 0.14, 0.2, 0.08))
+# (item 1864: what's worn on the back in two, the bag and the belts that go round the body: sat, the bag's put down by the stool, its belts,
+# shaped to the body, left out (FolkFigure's `worn` and `belts`))
+_rs, _rb = randoseru("rs")
+acc("randoseru", _rs)
+acc("randoseruBelts", _rb)
+_bk, _bkb = backpack("bp", M["pack"], 0.32, 0.3, 0.14, 0.2, 0.08)
+acc("backpack", _bk)
+acc("backpackBelts", _bkb)
 
 # ---- (item 1743, the owner's 「然後帽子可以再更精緻，橘色也很好」) the schoolchild's cap as a Japanese school cap (通学帽) is: a round crown
 # of six panels sewn together, a button at the top where they meet, a band round its foot, a short brim all round stitched near its edge,
@@ -1878,45 +1886,67 @@ _bpz = gbox("gbpz", (-0.075, 0.36 * GL - 0.012, ZF - 0.0155), (0.075, 0.36 * GL 
 _gs = tube("gts", [gpt(0.02, NK0 + 0.01, -GD / 2 + 0.03) + Vector((0.0, 0.0, 0.03)), Vector((0.15, 0.6, -0.17)), on_body(0.11, 0.55, 0.008),
                    on_body(-0.04, 0.4, 0.008), on_body(-0.19, 0.26, 0.008), Vector((-0.21, 0.2, -0.2)), gpt(0.0, -0.004 - BAG, 0.0)],
            0.012, M["gweb"], most=7)
-acc("guitar", [_bb, _bz, _bn, _bh, _bp, _bpz, _gs])
-# (the mother's shopping bag over her shoulder, at her side behind her hand, a leek out of its top: white, then green, two leaves)
-bpy.ops.mesh.primitive_cube_add(size=1, location=P(0.25, 0.25, -0.2))
-_eb = active()
-_eb.scale = (0.07, 0.2, 0.2)
-bpy.ops.object.transform_apply(scale=True)
-_eb = fin(_eb, "ebb", M["canvas"], smooth=False)
-_eh = tube("ebh", [Vector((0.25, 0.34, -0.29)), Vector((0.2, 0.52, -0.17)), Vector((0.12, 0.6, -0.08)), Vector((0.2, 0.52, -0.06)), Vector((0.25, 0.34, -0.11))], 0.009, M["canvas"])
-_l0, _l1, _l2 = Vector((0.24, 0.28, -0.16)), Vector((0.27, 0.45, -0.13)), Vector((0.3, 0.62, -0.1))
+acc("guitar", [_bb, _bz, _bn, _bh, _bp, _bpz])
+acc("guitarBelts", [_gs])
+# (item 1864, the owner's 「不管是提菜籃還是拎菜籃，都得符合實際與邏輯」: the mother's shopping bag and the Taiwanese grandmother's 茄芷袋 hung
+# in the air behind her arm, its handle a loop up over nothing, her hand on none of it. Now each is carried in the hand: made here where it hangs
+# from it (HAND_AT's +x one, FolkFigure's `carried` moves it with it), its two handles up into the fist, its mouth up, clear of the body's round
+# (0.262 at its widest, 0.246 at the bag's top). `rings` up it: (height, half its thickness, half its length); `mats` a colour for each band between
+# them; its mouth open a little, dark down inside)
+HB = Vector((HAND_AT[1].x + 0.008, HAND_AT[1].y, HAND_AT[1].z + 0.01))
+HB_RINGS = [(0.04, 0.026, 0.09), (0.064, 0.035, 0.103), (0.089, 0.037, 0.107), (0.114, 0.036, 0.107), (0.14, 0.032, 0.105), (0.165, 0.025, 0.102)]
+
+
+def hand_bag(name, mats, strap):
+    bm = bmesh.new()
+
+    def ring(y, hx, hz):
+        # (its corners taken off: eight points round)
+        cx, cz = hx * 0.45, 0.02
+        return [bm.verts.new(P(HB.x + x, y, HB.z + z)) for (x, z) in ((-hx, -hz + cz), (-hx + cx, -hz), (hx - cx, -hz), (hx, -hz + cz),
+                                                                      (hx, hz - cz), (hx - cx, hz), (-hx + cx, hz), (-hx, hz - cz))]
+    rs = [ring(*r) for r in HB_RINGS]
+    y1, hx1, hz1 = HB_RINGS[-1]
+    lip = ring(y1 - 0.012, hx1 - 0.006, hz1 - 0.006)
+    for k, m in enumerate(mats):
+        for i in range(8):
+            j = (i + 1) % 8
+            bm.faces.new((rs[k][i], rs[k][j], rs[k + 1][j], rs[k + 1][i])).material_index = m
+    for i in range(8):
+        j = (i + 1) % 8
+        bm.faces.new((rs[-1][i], rs[-1][j], lip[j], lip[i])).material_index = mats[-1]
+    # (its foot and what's seen down its mouth, each three strips across)
+    for r, m in ((rs[0], mats[0]), (lip, 3)):
+        for q in ((0, 1, 2, 3), (0, 3, 4, 7), (7, 4, 5, 6)):
+            bm.faces.new([r[i] for i in q]).material_index = m
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    for m in (*strap[1], M["bagIn"]):
+        me.materials.append(m)
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    for p in me.polygons:
+        p.use_smooth = True
+    me.set_sharp_from_angle(angle=math.radians(40))
+    parts.append(o)
+    out = [o]
+    for sd in (-1, 1):
+        x = lambda k: HB.x + sd * k
+        out.append(tube(f"{name}h{sd}", [Vector((x(0.027), y1 - 0.02, HB.z - 0.055)), Vector((x(0.02), 0.232, HB.z - 0.036)), Vector((x(0.009), 0.264, HB.z - 0.008)),
+                                         Vector((x(0.02), 0.232, HB.z + 0.024)), Vector((x(0.027), y1 - 0.02, HB.z + 0.055))], 0.0065, strap[0]))
+    return out
+
+
+# (a leek stood in the front of hers, leaning out of its mouth clear of her fist: white, then green, two leaves)
+_l0, _l1, _l2 = HB + Vector((0.004, -0.17, 0.066)), HB + Vector((0.014, 0.0, 0.106)), HB + Vector((0.03, 0.12, 0.14))
 _lk = [tube("lkw", [_l0, _l1], 0.017, M["white"]), tube("lkg", [_l1, _l2], 0.015, M["leek"]),
-       tube("lkl0", [_l2, _l2 + Vector((0.05, 0.07, 0.02))], 0.008, M["leek"]), tube("lkl1", [_l2, _l2 + Vector((-0.02, 0.08, -0.03))], 0.008, M["leek"])]
-acc("ecobag", [_eb, _eh] + _lk)
-# (item 1567: the Taiwanese grandmother's 茄芷袋 over her shoulder at her side, behind her hand, just where the mother's shopping bag hangs and
-# as big (so it hangs as that does: game/world/doorGround's HUNG): the woven nylon tote of every Taiwanese market, in broad bands round it,
-# red at its foot and its top, white, blue across its middle. One box, its sides cut into the five bands (no faces inside it), shut at its top
-# as it's full (open, its inside's faces turned away from the eye and drawn as nothing); its handle over her shoulder, as the bag's, in blue)
-_kb = bmesh.new()
-_kx, _kz, _kw, _kd = 0.25, -0.2, 0.07, 0.2
-_kh = [0.15, 0.19, 0.23, 0.27, 0.31, 0.35]
-_kr = [[_kb.verts.new(P(_kx + sx * _kw / 2, h_, _kz + sz * _kd / 2)) for (sx, sz) in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for h_ in _kh]
-_kband = [0, 1, 2, 1, 0]
-for _i in range(5):
-    for _j in range(4):
-        _kb.faces.new((_kr[_i][_j], _kr[_i][(_j + 1) % 4], _kr[_i + 1][(_j + 1) % 4], _kr[_i + 1][_j])).material_index = _kband[_i]
-_kb.faces.new(tuple(_kr[0][::-1])).material_index = 0
-_kb.faces.new(tuple(_kr[-1])).material_index = 0
-bmesh.ops.recalc_face_normals(_kb, faces=_kb.faces)
-_km = bpy.data.meshes.new("kbag")
-_kb.to_mesh(_km)
-_kb.free()
-for _m in (M["kred"], M["white"], M["kblue"]):
-    _km.materials.append(_m)
-_ko = bpy.data.objects.new("kbag", _km)
-bpy.context.collection.objects.link(_ko)
-for _p in _km.polygons:
-    _p.use_smooth = False
-parts.append(_ko)
-_khd = tube("kbh", [Vector((0.25, 0.34, -0.29)), Vector((0.2, 0.52, -0.17)), Vector((0.12, 0.6, -0.08)), Vector((0.2, 0.52, -0.06)), Vector((0.25, 0.34, -0.11))], 0.009, M["kblue"])
-acc("kachibag", [_ko, _khd])
+       tube("lkl0", [_l2, _l2 + Vector((0.045, 0.07, 0.03))], 0.008, M["leek"]), tube("lkl1", [_l2, _l2 + Vector((-0.02, 0.08, 0.035))], 0.008, M["leek"])]
+acc("ecobag", hand_bag("ebb", [0] * 5, (M["canvas"], (M["canvas"], M["canvas"], M["canvas"]))) + _lk)
+# (item 1567: the 茄芷袋: the woven nylon tote of every Taiwanese market, in broad bands round it, red at its foot and its top, white, blue across
+# its middle, its handles blue)
+acc("kachibag", hand_bag("kbag", [0, 1, 2, 1, 0], (M["kblue"], (M["kred"], M["white"], M["kblue"]))))
 # (the cook's white headband, as the bosozoku's but plain, knotted at the back, its two ends hanging)
 _cb = tube("chb", [head_at(2 * math.pi * k / 11, math.asin(0.11 / R) - 0.1 * max(0.0, -math.cos(2 * math.pi * k / 11)), 0.022) for k in range(11)], 0.02, M["white"], cyclic=True, most=11)
 _kn = head_at(math.pi, math.asin(0.11 / R) - 0.1, 0.05)

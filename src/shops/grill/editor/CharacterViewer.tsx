@@ -6,7 +6,7 @@
 // shadings, thirteen expressions) under a square stage, and the cast a run of names. Now whoever's to be looked at is picked down the left by
 // their face (taken here of the very figures, so it's always theirs), the stage beside it upright as a standing figure is, and under it, each
 // in its own place: who it is and what they cost to draw, their expressions as the faces they really make, how they're drawn, the export)
-import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Fragment, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Canvas, createPortal as inScene, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -19,7 +19,6 @@ import type { Mood } from '@/scene/people/people'
 import { FaceOnly } from '@/scene/people/moodPose'
 import { StaffFigure } from '@/scene/people/StaffFigure'
 import { BossModel } from '@/shops/grill/staff/Boss'
-import { ShadeView, WireView } from './Movable'
 import { isInk } from '@/scene/render/inkHull'
 import { indoorSunPaused } from '@/scene/render/indoorSun'
 import type { CrewFace } from '@/scene/people/faceSheet'
@@ -27,12 +26,15 @@ import { usePanelSound } from '@/ui/kit/uiSound'
 import { FitLine } from '@/ui/kit/FitLine'
 import { Glyph } from '@/ui/art/GameIcons'
 import { getCharHidden, onCharHidden, setCharHidden, toggleEdit } from '@/shops/grill/edit'
+import { CreatureOnStand, type Creature, type CreatureAct } from './creatures'
 import { exportFigure, setExportStand } from './exportModel'
 import { MotionEditor } from './MotionEditor'
 import { MotionClock, playedActing, playedMix, PoseHolds } from './motionPlayer'
 import { CREW_RIG, GUEST_RIG } from './motionRigs'
 
-type Entry = { key: string; zh: string; ja: string; en: string; group: 'boss' | 'staff' | 'guest'; role?: Role; female?: boolean; kind?: GuestKind }
+type Entry = { key: string; zh: string; ja: string; en: string; group: 'boss' | 'staff' | 'guest' | 'cat' | 'pest'; role?: Role; female?: boolean; kind?: GuestKind
+  /** (item 1865) one of the shop's animals */
+  beast?: Creature }
 const ENTRIES: Entry[] = [
   { key: 'boss', zh: '老闆', ja: '店主', en: 'Owner', group: 'boss' },
   { key: 'chef-m', zh: '廚師（男）', ja: '料理人（男）', en: 'Cook (m)', group: 'staff', role: 'chef', female: false },
@@ -41,6 +43,20 @@ const ENTRIES: Entry[] = [
   { key: 'server-f', zh: '外場（女）', ja: 'ホール（女）', en: 'Server (f)', group: 'staff', role: 'server', female: true },
   { key: 'stock', zh: '倉儲', ja: '倉庫番', en: 'Stock keeper', group: 'staff', role: 'stock', female: false },
   ...KINDS.map((k) => ({ key: `guest-${k.kind}`, zh: k.zh, ja: k.ja, en: k.en, group: 'guest' as const, kind: k.kind })),
+  // (item 1865: the shop's animals: the street's cats, one of each coat, and the pests)
+  { key: 'cat-chatora', zh: '茶虎貓', ja: '茶トラ', en: 'Ginger Cat', group: 'cat', beast: { cat: 'chatora' } },
+  { key: 'cat-kijitora', zh: '虎斑貓', ja: 'キジトラ', en: 'Tabby Cat', group: 'cat', beast: { cat: 'kijitora' } },
+  { key: 'cat-mike', zh: '三花貓', ja: '三毛猫', en: 'Calico Cat', group: 'cat', beast: { cat: 'mike' } },
+  { key: 'cat-hachiware', zh: '賓士貓', ja: 'ハチワレ', en: 'Tuxedo Cat', group: 'cat', beast: { cat: 'hachiware' } },
+  { key: 'pest-roach', zh: '蟑螂', ja: 'ゴキブリ', en: 'Cockroach', group: 'pest', beast: { pest: 'roach' } },
+  { key: 'pest-rat', zh: '老鼠', ja: 'ネズミ', en: 'Rat', group: 'pest', beast: { pest: 'rat' } },
+]
+/** the list's sections, in the order they come in: the crew, the customers, the animals */
+const SECTIONS: { id: string; zh: string; ja: string; en: string; of: Entry[] }[] = [
+  { id: 'crew', zh: '店裡', ja: 'お店', en: 'Shop', of: ENTRIES.filter((x) => x.group === 'boss' || x.group === 'staff') },
+  { id: 'guest', zh: '客人', ja: 'お客様', en: 'Guests', of: ENTRIES.filter((x) => x.group === 'guest') },
+  { id: 'cat', zh: '貓', ja: '猫', en: 'Cats', of: ENTRIES.filter((x) => x.group === 'cat') },
+  { id: 'pest', zh: '害蟲', ja: '害虫', en: 'Pests', of: ENTRIES.filter((x) => x.group === 'pest') },
 ]
 /** (item 1839) the names too long, in Japanese or English, for a tile of the cast or for beside the buttons: said shorter there, [ja, en] (the
  * whole name's in the tile's tip, and what an export's called) */
@@ -61,11 +77,18 @@ const IDS = (() => {
 })()
 /** how tall every figure stands on the stand (each scaled to it), and the stand's top */
 const STAND_H = 1.8
+/** (item 1865) an animal, longer than it's tall: made as long as the stand has room for (how far it reaches from the stand's middle), seen from its side
+ * and a little from over it (`turn`, `over`: how far up the camera is for each step back) */
+const BEAST = { reach: 0.9, turn: 0.75, over: 0.42 }
+/** how big an animal's frame is in the shop (its own scale) */
+const SHOP_SCALE = 2
 const KEY_PICK = 'jgs-char-view-1'
 /** the viewer's height, as last dragged (its foot's grip; -2: item 1826's layout, the old one's heights cut its stage to nothing), and the least
  * and the usual it stands */
 const KEY_H = 'jgs-char-view-h-2'
 const LOW_H = 520, USUAL_H = 760
+/** how high each title in the list is (character-viewer.css) */
+const TITLE_H = 25
 
 /** a wooden turntable: a round top with a brass ring, on a dark plinth */
 function Stand() {
@@ -98,7 +121,7 @@ function gather(g: THREE.Object3D): Stats {
   let tris = 0, ink = 0, draws = 0
   g.traverse((q) => {
     const m = q as THREE.Mesh
-    if (!m.isMesh || !m.visible || q.userData.wireDepth) return
+    if (!m.isMesh || !m.visible || q.userData.wireDepth || !q.parent?.visible) return
     draws++
     const geo = m.geometry
     const n = (geo.index ? geo.index.count : geo.attributes.position.count) / 3
@@ -136,9 +159,11 @@ function stance() {
  * off), settled by its height alone (a walk's swing doesn't count) and then left; the camera aimed on the axis, so the disc's in the
  * canvas's middle.)
  */
-function Fitted({ children, onStats, spin, look, normals, home, holds }: { children: React.ReactNode; onStats: (s: Stats) => void; spin: boolean; look: Look; normals: boolean
+function Fitted({ children, onStats, spin, look, normals, home, holds, beast }: { children: React.ReactNode; onStats: (s: Stats) => void; spin: boolean; look: Look; normals: boolean
   /** (item 1828) the points to take hold of it by (the motion editor's) */
   holds: boolean
+  /** (item 1865) an animal, fitted by its length */
+  beast: boolean
   /** (item 1826) set to put the stand and the camera back as they were when the figure was fitted */
   home: React.RefObject<(() => void) | null> }) {
   const inner = useRef<THREE.Group>(null)
@@ -154,6 +179,8 @@ function Fitted({ children, onStats, spin, look, normals, home, holds }: { child
   // (item 1799: what's on the stand, for the export)
   const scene = useThree((t) => t.scene), gl = useThree((t) => t.gl)
   useEffect(() => setExportStand({ scene, gl, figure: () => inner.current }), [scene, gl])
+  // (dev: what's on the stand, for the probes)
+  useEffect(() => { if (import.meta.env.DEV) (window as unknown as { __charStand?: unknown }).__charStand = { scene, camera, outer, inner, still } }, [scene, camera])
   useFrame((_, dt) => {
     const o = outer.current, g = inner.current
     if (!o || !g) return
@@ -179,7 +206,7 @@ function Fitted({ children, onStats, spin, look, normals, home, holds }: { child
     seen.current = n === was.current.n ? seen.current + 1 : 0
     still.current = seen.current > 90 ? 9 : steady ? still.current + 1 : 0
     was.current = { h, n }
-    const k = STAND_H / h
+    const k = beast ? Math.min(STAND_H / h, BEAST.reach / reach) : STAND_H / h, high = h * k
     g.scale.setScalar(k)
     g.position.set(-fx * k, -lo * k, -fz * k)
     onStats(count)
@@ -188,20 +215,22 @@ function Fitted({ children, onStats, spin, look, normals, home, holds }: { child
     // planes by that distance)
     if (still.current > 8) {
       setReady(true)
-      const centre = new THREE.Vector3(0, STAND_H / 2, 0)
-      const radius = Math.hypot(STAND_H / 2, reach * k)
+      const centre = new THREE.Vector3(0, high / 2, 0)
+      const radius = Math.hypot(high / 2, reach * k)
       const fov = camera.fov * (Math.PI / 180)
-      const d = Math.abs(radius / Math.sin(fov / 2)) * 1.25
-      camera.position.set(0, centre.y + STAND_H * 0.1, d)
+      // (an animal's by how wide the stage is too, across which it lies)
+      const d = beast ? (radius * 0.85) / (Math.tan(fov / 2) * Math.min(1, camera.aspect)) : Math.abs(radius / Math.sin(fov / 2)) * 1.25
+      if (beast) camera.position.set(0, BEAST.over, 1).setLength(d).add(centre)
+      else camera.position.set(0, centre.y + STAND_H * 0.1, d)
       camera.near = d / 100
       camera.far = d * 100
       camera.updateProjectionMatrix()
       if (controls) { controls.target.copy(centre); controls.minDistance = d * 0.35; controls.maxDistance = d * 2; controls.update(); controls.saveState() }
       else camera.lookAt(centre)
-      home.current = () => { o.rotation.y = 0; controls?.reset() }
+      home.current = () => { o.rotation.y = beast ? BEAST.turn : 0; controls?.reset() }
     }
   })
-  return <group ref={outer}><group ref={inner}>{children}</group><LookOver root={inner} look={look} normals={normals && ready} />{holds && ready && <HoldsInRoom root={inner} />}</group>
+  return <group ref={outer} rotation-y={beast ? BEAST.turn : 0}><group ref={inner}>{children}</group><LookOver root={inner} look={look} normals={normals && ready} />{holds && ready && <HoldsInRoom root={inner} />}</group>
 }
 
 /** (item 1828) the points of hold, in the scene's own frame: under the turntable they'd be carried round twice */
@@ -212,28 +241,64 @@ function HoldsInRoom({ root }: { root: React.RefObject<THREE.Group | null> }) {
 
 type Stats = { tris: number; ink: number; draws: number }
 
-/** how the figure's drawn, for looking it over (the owner's): as it is, a plain clay, or each point coloured by the way it faces */
-type Look = 'as' | 'clay' | 'normal'
+/** how the figure's drawn, for looking it over (the owner's): as it is, a plain clay, each point coloured by the way it faces, or (item 1865, the
+ * owner's 「佈線」) the clay with every triangle's edges on it */
+type Look = 'as' | 'clay' | 'normal' | 'wire'
 const CLAY = new THREE.MeshStandardMaterial({ color: '#d8d2c8', roughness: 0.85 })
 const NORMAL_LOOK = new THREE.MeshNormalMaterial()
+const WIRE_FACE = new THREE.MeshStandardMaterial({ color: '#c4beb4', roughness: 0.9, flatShading: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })
+/** (drawn a hair nearer the eye than the face they're on: level with it, they'd flicker in and out of it; those behind it hidden by it) */
+const WIRE_LINE = new THREE.MeshBasicMaterial({ color: '#16264a', wireframe: true, toneMapped: false })
+WIRE_LINE.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tgl_Position.z -= 3e-5 * gl_Position.w;') }
+WIRE_LINE.customProgramCacheKey = () => 'viewer-wire-line'
+/** (the ink's shell, in the wireframe: not drawn, or its edges would be all there is to see) */
+const NO_INK = new THREE.MeshBasicMaterial({ visible: false })
+const LOOKS: Record<Exclude<Look, 'as'>, THREE.Material> = { clay: CLAY, normal: NORMAL_LOOK, wire: WIRE_FACE }
+const OURS = new Set<unknown>([CLAY, NORMAL_LOOK, WIRE_FACE, NO_INK])
+const allInk = (m: THREE.Mesh) => ([] as THREE.Material[]).concat(m.material).every((x) => isInk(x) || x.side === THREE.BackSide)
 /**
- * The figure's look-over tools: its materials swapped for a clay or a normals' colouring (each mesh's own kept and put back), and its
+ * The figure's look-over tools: its materials swapped for a clay, a normals' colouring or the wireframe's (each mesh's own kept and put back), and its
  * vertex normals drawn as short lines (a dark patch in its shading is often a normal turned wrong). Only on the viewer's own copy.
  */
 function LookOver({ root, look, normals }: { root: React.RefObject<THREE.Group | null>; look: Look; normals: boolean }) {
   const helpers = useRef<NormalLines | null>(null)
+  // (item 1865: looked over every frame, not once: a part put on it after, or one given a material of its own meanwhile, kept the look before)
+  const swap = useRef<(() => void) | null>(null)
   useEffect(() => {
-    const g = root.current
-    if (!g) return
-    const was = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>()
-    if (look !== 'as') g.traverse((o) => {
-      const m = o as THREE.Mesh
-      if (!m.isMesh || ([] as THREE.Material[]).concat(m.material).every((x) => x.side === THREE.BackSide)) return
-      was.set(m, m.material)
-      m.material = look === 'clay' ? CLAY : NORMAL_LOOK
-    })
-    return () => { for (const [m, mat] of was) m.material = mat }
+    if (look === 'as') return
+    const was = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>(), lines: THREE.Mesh[] = [], found: THREE.Mesh[] = []
+    swap.current = () => {
+      const g = root.current
+      if (!g) return
+      found.length = 0
+      g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !m.userData.wireDepth && !OURS.has(m.material)) found.push(m) })
+      for (const m of found) {
+        const ink = allInk(m)
+        if (ink && look !== 'wire') continue
+        const had = was.has(m)
+        was.set(m, m.material)
+        m.material = ink ? NO_INK : LOOKS[look]
+        if (look !== 'wire' || ink || had) continue
+        // (its triangles' edges: the same shape again, bent by the same bones)
+        const sk = m as THREE.SkinnedMesh
+        let l: THREE.Mesh
+        if (sk.isSkinnedMesh) { const s = new THREE.SkinnedMesh(m.geometry, WIRE_LINE); s.bind(sk.skeleton, sk.bindMatrix); l = s }
+        else l = new THREE.Mesh(m.geometry, WIRE_LINE)
+        l.userData.wireDepth = true
+        l.frustumCulled = m.frustumCulled
+        l.raycast = () => {}
+        m.add(l)
+        lines.push(l)
+      }
+    }
+    swap.current()
+    return () => {
+      swap.current = null
+      for (const [m, mat] of was) if (OURS.has(m.material)) m.material = mat
+      for (const l of lines) l.removeFromParent()
+    }
   }, [root, look])
+  useFrame(() => swap.current?.())
   const scene = useThree((t) => t.scene)
   useEffect(() => {
     const g = root.current
@@ -263,7 +328,7 @@ class NormalLines extends THREE.LineSegments {
     const meshes: THREE.Mesh[] = []
     root.traverse((o) => {
       const m = o as THREE.Mesh
-      if (!m.isMesh || !m.geometry?.attributes?.normal || ([] as THREE.Material[]).concat(m.material).every((x) => x.side === THREE.BackSide)) return
+      if (!m.isMesh || !m.visible || m.userData.wireDepth || !m.geometry?.attributes?.normal || m.material === NO_INK || allInk(m)) return
       meshes.push(m)
     })
     const n = meshes.reduce((k, m) => k + m.geometry.attributes.position.count, 0)
@@ -331,6 +396,26 @@ function Lights() {
   )
 }
 
+/**
+ * (item 1865) The viewer's scenes drawn apart from the shop's: by their own lights (its indoor boxes (item 721, the sun's taken off inside them) off, its
+ * figures stood at the world's middle, in the shop's), and as this panel's asked to, whatever the shop's shown in: the shop's wireframe (4) is a
+ * setting on the very materials the owner and the crew wear, put by while these are drawn; its clay and the rest (1 to 5) turned the stand and
+ * the fan at his waist grey and left the rest of him in colour
+ */
+function drawnApart(scene: THREE.Scene) {
+  const wired: { wireframe: boolean }[] = []
+  scene.onBeforeRender = () => {
+    indoorSunPaused(true)
+    wired.length = 0
+    scene.traverse((o) => {
+      const mat = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined
+      if (!mat || mat === WIRE_LINE) return
+      for (const m of Array.isArray(mat) ? mat : [mat]) { const w = m as unknown as { wireframe?: boolean }; if (w.wireframe) { w.wireframe = false; wired.push(w as { wireframe: boolean }) } }
+    })
+  }
+  scene.onAfterRender = () => { indoorSunPaused(false); for (const w of wired) w.wireframe = true }
+}
+
 /** the pictures a scene's materials draw with (their maps, and a shader's own) */
 function picturesOf(scene: THREE.Object3D) {
   const out = new Set<THREE.Texture>()
@@ -395,8 +480,7 @@ const faceKeyOf = (fit: string, face: string) => `face:${fit}:${face}`
 function PortraitStudio({ sittings }: { sittings: readonly Sitting[] }) {
   const scene = useMemo(() => {
     const s = new THREE.Scene()
-    s.onBeforeRender = () => indoorSunPaused(true)
-    s.onAfterRender = () => indoorSunPaused(false)
+    drawnApart(s)
     return s
   }, [])
   const [open, setOpen] = useState(true)
@@ -441,6 +525,7 @@ function Sitter({ who, scene, done }: { who: Sitting; scene: THREE.Scene; done: 
   // (those of them not taken yet, as they sat down)
   const [shots] = useState(() => who.shots.filter((x) => !PICS.has(x.key)))
   const [i, setI] = useState(0)
+  const { e, gid } = who
   const was = useRef({ h: 0, n: 0, still: 0, at: 'waiting' as 'waiting' | 'warming' | 'ready' | 'done', since: 0, shot: -1 })
   const shot = shots[Math.min(i, shots.length - 1)]
   useFrame(() => {
@@ -456,14 +541,24 @@ function Sitter({ who, scene, done }: { who: Sitting; scene: THREE.Scene; done: 
       const { lo, h, fx, fz } = stance(), n = PTS.length
       w.still = n === w.n && Math.abs(h - w.h) < h * 0.02 ? w.still + 1 : 0
       w.h = h; w.n = n
-      const k = STAND_H / h, turn = shot.near ? 0 : 0.34
+      let reach = 0
+      if (e.beast) for (let i = 0; i < PTS.length; i += 3) reach = Math.max(reach, Math.hypot(PTS[i] - fx, PTS[i + 2] - fz))
+      const k = e.beast ? Math.min(STAND_H / h, BEAST.reach / reach) : STAND_H / h, turn = e.beast ? BEAST.turn : shot.near ? 0 : 0.34
       // (turned about its own feet: their middle put on the axis after the turn)
       g.scale.setScalar(k)
       g.rotation.y = turn
       g.position.set(-(fx * Math.cos(turn) + fz * Math.sin(turn)) * k, -lo * k, (fx * Math.sin(turn) - fz * Math.cos(turn)) * k)
       if (w.still < 4) return
-      cam.position.set(0, STAND_H * 0.76, 3.7)
-      cam.lookAt(0, STAND_H * 0.72, 0)
+      if (e.beast) {
+        // (all of it, from its side)
+        const mid = (h * k) / 2, r = Math.hypot(mid, reach * k)
+        cam.position.set(0, BEAST.over, 1).setLength((r / Math.sin((cam.fov * Math.PI) / 360)) * 0.95)
+        cam.position.y += mid
+        cam.lookAt(0, mid, 0)
+      } else {
+        cam.position.set(0, STAND_H * 0.76, 3.7)
+        cam.lookAt(0, STAND_H * 0.72, 0)
+      }
       w.at = 'warming'
       gl.compileAsync(scene, cam).catch(() => undefined).then(() => { if (w.at === 'warming') w.at = 'ready' })
       return
@@ -497,12 +592,12 @@ function Sitter({ who, scene, done }: { who: Sitting; scene: THREE.Scene; done: 
     else { w.at = 'done'; done() }
     picSubs.forEach((f) => f())
   })
-  const { e, gid } = who
   return (
     <FaceOnly.Provider value><group ref={root}>
       {e.group === 'boss' && <BossModel face={shot.face ?? 'idle'} waistFan />}
       {e.group === 'staff' && <StaffFigure id={`viewer-pic-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={false} face={shot.face ?? 'idle'} />}
       {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={false} mood={shot.mood ?? null} ground />}
+      {e.beast && <CreatureOnStand of={e.beast} act="stand" place="portrait" />}
     </group></FaceOnly.Provider>
   )
 }
@@ -535,7 +630,7 @@ const CastTile = memo(function CastTile({ id, label, full, on, pick, seen }: { i
     return () => io.disconnect()
   }, [id, seen])
   return (
-    <button ref={el} type="button" className={`char-cast-tile${on ? ' is-on' : ''}`} aria-pressed={on} title={full} onClick={() => pick(id)}>
+    <button ref={el} type="button" data-cast={id} className={`char-cast-tile${on ? ' is-on' : ''}`} aria-pressed={on} title={full} onClick={() => pick(id)}>
       <span className="char-cast-face">{shot ? <canvas ref={pic} width={SHOT} height={SHOT} /> : <Glyph id="person" size={22} />}</span>
       <FitLine min={9}>{label}</FitLine>
     </button>
@@ -600,9 +695,12 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
   const [want, setWant] = useState<readonly string[]>([])
   const seen = useCallback((k: string) => setWant((w) => (w.includes(k) ? w : [...w, k])), [])
   const choose = useCallback((k: string) => setPick((p) => (p.key === k ? p : { key: k, n: 0 })), [])
+  // (item 1865: what an animal's doing on the stand)
+  const [act, setAct] = useState<CreatureAct>('stand')
   const home = useRef<(() => void) | null>(null)
   // (item 1828: the motion editor along the foot of the screen; the stage held still for it, front on)
-  const [editing, setEditing] = useState(false)
+  const [editingNow, setEditing] = useState(false)
+  const editing = editingNow && !e.beast
   /** the word at the end of a section's title: what's picked in it, or what the pointer's over */
   const [overFace, setOverFace] = useState<string | null>(null)
   const [overLook, setOverLook] = useState<string | null>(null)
@@ -618,19 +716,29 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
   // (the pictures wanted: the cast in sight in the list first, one a figure and soon done, then this one's expressions)
   const sittings = [
     ...want.map((k): Sitting => { const x = ENTRIES.find((q) => q.key === k)!; return { id: castKey(k), e: x, gid: x.kind ? IDS.get(x.kind)?.[0] ?? 1 : 0, shots: [{ key: castKey(k), near: false }] } }),
-    { id: `faces:${fit}`, e, gid, shots: e.group === 'guest' ? moods.map(([m]) => ({ key: faceKeyOf(fit, m ?? 'calm'), mood: m, near: true })) : faces.map(([f]) => ({ key: faceKeyOf(fit, f), face: f, near: true })) },
+    { id: `faces:${fit}`, e, gid, shots: e.beast ? [] : e.group === 'guest' ? moods.map(([m]) => ({ key: faceKeyOf(fit, m ?? 'calm'), mood: m, near: true })) : faces.map(([f]) => ({ key: faceKeyOf(fit, f), face: f, near: true })) },
   ]
   const minLabel = tl(lang, '縮到左下角', '左下にしまう', 'Minimise to the bottom left')
   const closeLabel = tl(lang, '關閉（離開開發者模式）', '閉じる（開発者モード終了）', 'Close (leave developer mode)')
-  const looks: [Look, string][] = [['as', tl(lang, '原材質', '元の材質', 'As made')], ['clay', tl(lang, '白模', '白モデル', 'Clay')], ['normal', tl(lang, '法線色', '法線色', 'Normals')]]
+  const looks: [Look, string][] = [['as', tl(lang, '原材質', '元の材質', 'As made')], ['clay', tl(lang, '白模', '白モデル', 'Clay')], ['normal', tl(lang, '法線色', '法線色', 'Normals')],
+    ['wire', tl(lang, '線框', 'ワイヤー', 'Wireframe')]]
+  const acts: [CreatureAct, string][] = e.group === 'cat' ? [['stand', tl(lang, '站著', '立つ', 'Stand')], ['walk', tl(lang, '走路', '歩く', 'Walk')],
+    ['sit', tl(lang, '坐著', '座る', 'Sit')], ['groom', tl(lang, '理毛', '毛づくろい', 'Groom')], ['low', tl(lang, '伏低', '伏せる', 'Crouch')]]
+    : [['stand', tl(lang, '停著', '止まる', 'Still')], ['walk', tl(lang, '跑', '走る', 'Run')]]
+  const nowAct = acts.find(([k]) => k === act) ?? acts[0]
   const lines = tl(lang, '法線方向', '法線の向き', 'Normal lines')
   const nowFace = e.group === 'guest' ? moods.find(([m]) => m === mood)![1] : faces.find(([f]) => f === face)![1]
   const nowLook = looks.find(([k]) => k === look)![1] + (normals ? tl(lang, '，', '、', ', ') + lines : '')
-  const cast = (label: string, list: Entry[]) => (
-    <>
-      <h4>{label}</h4>
-      {list.map((x) => <CastTile key={x.key} id={x.key} label={shortOf(x, lang)} full={tl(lang, x.zh, x.ja, x.en)} on={x.key === e.key} pick={choose} seen={seen} />)}
-    </>
+  const nav = useRef<HTMLElement>(null)
+  /** (item 1865) one of the list's sections: its title always in sight (those above it stacked at the top, those below at the foot), pressed to go to it */
+  const cast = ({ id, zh, ja, en, of }: (typeof SECTIONS)[number], i: number) => (
+    <Fragment key={id}>
+      <button type="button" className="char-cast-title" style={{ '--n': i, '--m': SECTIONS.length - 1 - i } as React.CSSProperties} onClick={() => {
+        const first = nav.current?.querySelector<HTMLElement>(`[data-cast="${of[0].key}"]`)
+        if (nav.current && first) nav.current.scrollTo({ top: first.offsetTop - (i + 1) * TITLE_H, behavior: 'smooth' })
+      }}>{tl(lang, zh, ja, en)}<i>{of.length}</i></button>
+      {of.map((x) => <CastTile key={x.key} id={x.key} label={shortOf(x, lang)} full={tl(lang, x.zh, x.ja, x.en)} on={x.key === e.key} pick={choose} seen={seen} />)}
+    </Fragment>
   )
   return createPortal(
     <div className={`char-dock${tucked ? ' is-tucked' : ''}`} style={{ height: height || USUAL_H }}>
@@ -642,16 +750,13 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
         <button type="button" className="char-view-fold char-view-x" onClick={() => toggleEdit()} title={closeLabel} aria-label={closeLabel}><Glyph id="close" /></button>
       </header>
       <div className="char-view-body">
-        <nav className="char-cast" aria-label={tl(lang, '選角色', 'キャラクターを選ぶ', 'Pick a character')}>
-          {cast(tl(lang, '店裡', 'お店', 'Shop'), ENTRIES.filter((x) => x.group !== 'guest'))}
-          {cast(tl(lang, '客人', 'お客様', 'Guests'), ENTRIES.filter((x) => x.group === 'guest'))}
+        <nav ref={nav} className="char-cast" aria-label={tl(lang, '選角色', 'キャラクターを選ぶ', 'Pick a character')}>
+          {SECTIONS.map(cast)}
         </nav>
         <div className="char-view-main">
           <div className="char-view-stage">
             <Canvas dpr={[1, 1.5]} camera={{ fov: 28, position: [0, 1.25, 5.2] }} gl={{ antialias: true, alpha: true }} frameloop={tucked || warmed !== fit ? 'never' : 'always'}
-              // (lit by its own lights: the shop's indoor boxes (item 721, the sun's taken off inside them) off while it draws, its figures stood
-              // at the world's middle, in the shop's)
-              onCreated={({ scene }) => { scene.onBeforeRender = () => indoorSunPaused(true); scene.onAfterRender = () => indoorSunPaused(false) }}>
+              onCreated={({ scene }) => drawnApart(scene)}>
               <Lights />
               <Stand />
               {/* (item 1828: before the figure, which reads what this comes to) */}
@@ -661,10 +766,11 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
                     children of one key, and as the next figure was picked React took out only the old warming (it keeps the old children by key,
                     one to a key): the old figure was left in the scene, drawn, its frames and effects still running, and every figure picked
                     stood on the stand one inside another) */}
-                <Fitted key={`figure:${fit}`} onStats={setStats} spin={spin && !editing} look={look} normals={normals} home={home} holds={editing}>
+                <Fitted key={`figure:${fit}`} onStats={setStats} spin={spin && !editing} look={look} normals={normals} home={home} holds={editing} beast={!!e.beast}>
                   {e.group === 'boss' && <BossModel face={face} waistFan acting={playedActing} />}
                   {e.group === 'staff' && <StaffFigure id={`viewer-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={walk && !editing} face={face} acting={editing ? playedActing : undefined} />}
                   {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={walk && !editing} mood={mood} ground acting={editing ? playedMix : undefined} />}
+                  {e.beast && <CreatureOnStand of={e.beast} act={nowAct[0]} place="stage" />}
                 </Fitted>
                 {/* (item 1512: after the figure, its programs and pictures made ready before it's drawn) */}
                 <WarmFirst key={`warm:${fit}`} fit={fit} warmed={setWarmed} />
@@ -672,9 +778,6 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
               <OrbitControls makeDefault target={[0, 0.9, 0]} enablePan={false} minDistance={2} maxDistance={9} />
               {/* (item 1826: the cast's portraits, once the figure on the stage is drawn) */}
               <PortraitStudio sittings={sittings} />
-              {/* (the wireframe (4) here too, its hidden lines hidden) */}
-              <WireView />
-              <ShadeView />
             </Canvas>
             {([-1, 1] as const).map((d) => (
               <button key={d} type="button" className={`char-view-arrow ${d < 0 ? 'is-prev' : 'is-next'}`} onClick={() => step(d)}
@@ -684,13 +787,13 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
             ))}
             <div className="char-stage-tools">
               {!editing && <button type="button" className={spin ? 'is-on' : ''} aria-pressed={spin} onClick={() => setSpin((v) => !v)}>{tl(lang, '旋轉', '回転', 'Spin')}</button>}
-              {!editing && e.group !== 'boss' && <button type="button" className={walk ? 'is-on' : ''} aria-pressed={walk} onClick={() => setWalk((v) => !v)}>{tl(lang, '走路', '歩く', 'Walk')}</button>}
+              {!editing && e.group !== 'boss' && !e.beast && <button type="button" className={walk ? 'is-on' : ''} aria-pressed={walk} onClick={() => setWalk((v) => !v)}>{tl(lang, '走路', '歩く', 'Walk')}</button>}
               <button type="button" className="is-end" onClick={() => home.current?.()}>{tl(lang, '回正', '正面', 'Reset')}</button>
             </div>
           </div>
           <div className="char-who">
             <FitLine className="char-who-name" min={10}>{shortOf(e, lang)}</FitLine>
-            <button type="button" className={`char-btn${editing ? ' is-on' : ''}`} aria-pressed={editing} onClick={() => { setEditing((v) => !v); if (!editing) { setSpin(false); home.current?.() } }}>{tl(lang, '編輯動作', '動き編集', 'Motion')}</button>
+            {!e.beast && <button type="button" className={`char-btn${editing ? ' is-on' : ''}`} aria-pressed={editing} onClick={() => { setEditing((v) => !v); if (!editing) { setSpin(false); home.current?.() } }}>{tl(lang, '編輯動作', '動き編集', 'Motion')}</button>}
             {e.kind && (
               <button type="button" className="char-btn" title={tl(lang, `編號 ${gid}`, `番号 ${gid}`, `No. ${gid}`)} onClick={() => setPick((p) => ({ ...p, n: p.n + 1 }))}>
                 {tl(lang, '換一位', '別の人', 'Another')}<i>{(pick.n % ids.length) + 1}/{ids.length}</i>
@@ -702,7 +805,15 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
             <div><dt>{tl(lang, '描線', '輪郭線', 'Outline')}</dt><dd>{stats.ink.toLocaleString()}</dd></div>
             <div><dt>{tl(lang, '繪製', '描画回数', 'Draw calls')}</dt><dd>{stats.draws}</dd></div>
           </dl>
-          <section className="char-sec char-sec-face">
+          {e.beast && (
+            <section className="char-sec">
+              <h4>{tl(lang, '動作', '動き', 'Doing')}<span>{nowAct[1]}</span></h4>
+              <div className="char-acts">
+                {acts.map(([k, label]) => <button key={k} type="button" className={`char-btn${nowAct[0] === k ? ' is-on' : ''}`} aria-pressed={nowAct[0] === k} onClick={() => setAct(k)}>{label}</button>)}
+              </div>
+            </section>
+          )}
+          {!e.beast && <section className="char-sec char-sec-face">
             <h4>{tl(lang, '表情', '表情', 'Expression')}<span>{overFace ?? nowFace}</span></h4>
             <div className={`char-faces${e.group === 'guest' ? ' is-few' : ''}`}>
               {e.group !== 'guest' && faces.map(([f, label]) => (
@@ -712,14 +823,15 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
                 <FaceTile key={label} id={faceKeyOf(fit, m ?? 'calm')} label={label} on={mood === m} press={() => setMood(m)} over={setOverFace} />
               ))}
             </div>
-          </section>
-          {/* (looking it over: as it's made, clay, its normals' colours; its normals drawn over any of them) */}
+          </section>}
+          {/* (looking it over: as it's made, clay, its normals' colours, its wiring; its normals drawn over any of them) */}
           <section className="char-sec">
             <h4>{tl(lang, '檢視', '表示', 'View')}<span>{overLook ?? nowLook}</span></h4>
             <div className="char-looks">
               {looks.map(([k, label]) => (
                 <button key={k} type="button" className={`char-ball is-${k}${look === k ? ' is-on' : ''}`} aria-pressed={look === k} aria-label={label} title={label} onClick={() => setLook(k)}
-                  onPointerEnter={() => setOverLook(label)} onPointerLeave={() => setOverLook(null)} onFocus={() => setOverLook(label)} onBlur={() => setOverLook(null)}><i /></button>
+                  onPointerEnter={() => setOverLook(label)} onPointerLeave={() => setOverLook(null)} onFocus={() => setOverLook(label)} onBlur={() => setOverLook(null)}>
+                  {k === 'wire' ? <svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12.4" /><path d="M1.6 14h24.8M3.6 7.4h20.8M3.6 20.6h20.8M14 1.6v24.8M14 1.6C5.6 8 5.6 20 14 26.4M14 1.6c8.4 6.4 8.4 18.4 0 24.8" /></svg> : <i />}</button>
               ))}
               <button type="button" className={`char-ball is-lines${normals ? ' is-on' : ''}`} aria-pressed={normals} aria-label={lines} title={lines} onClick={() => setNormals((v) => !v)}
                 onPointerEnter={() => setOverLook(lines)} onPointerLeave={() => setOverLook(null)} onFocus={() => setOverLook(lines)} onBlur={() => setOverLook(null)}>
@@ -727,7 +839,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
               </button>
               {/* (item 1799: the figure saved as a 3D model, posed as it is now, in its own materials: the look put back to them first) */}
               <button type="button" className="char-btn char-export" title={tl(lang, '把這個角色現在的姿勢存成 .glb，Blender 等 3D 軟體都能開', '今のポーズのまま .glb に保存します（Blender などで開けます）', 'Save this character, posed as it is now, as a .glb for Blender and other 3D programs')}
-                onClick={() => { setLook('as'); window.setTimeout(() => { void exportFigure(`${name}${e.kind ? ` ${gid}` : ''}`) }, look === 'as' ? 0 : 120) }}><Glyph id="box" size={14} />{tl(lang, '匯出 3D', '3D 書き出し', 'Export 3D')}</button>
+                onClick={() => { setLook('as'); window.setTimeout(() => { void exportFigure(`${name}${e.kind ? ` ${gid}` : ''}`, e.beast ? SHOP_SCALE : undefined) }, look === 'as' ? 0 : 120) }}><Glyph id="box" size={14} />{tl(lang, '匯出', '書き出し', 'Export')}</button>
             </div>
           </section>
         </div>
