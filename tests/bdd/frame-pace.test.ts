@@ -140,6 +140,27 @@ feature('畫面變慢時自動降畫質，偶爾的卡頓不算，恢復了就�
     and('中間沒有往下掉過', (w) => { expect(w.more.every((a: string) => a.startsWith('up'))).toBe(true) })
   })
 
+  scenario('鏡頭停著時畫得比較快的電腦：清晰度照拖動時的速度決定，不會一停就升、一拖又降（第 1833 項第二輪）', ({ given, when, then, and }) => {
+    /** four times over: the camera dragged about for ten seconds, then left alone for a minute, on a screen with so many canvas pixels for one of its own. `ever`: how many
+     * frames a second with all of it drawn, at one for one; at rest so many times as quick, but while it tries (drawn whole for that). What it did, and the slowest it went */
+    const about = (dpr: number, ever: number, quicker: number, told = true) => {
+      const p = warmed(), acts: string[] = [], most = (level: number) => (STEPS[level].hold ? 30 : 60)
+      const full = (level: number) => { const d = STEPS[level].dpr ?? dpr; return ever / (0.35 + 0.65 * d * d) }
+      for (let i = 0; i < 4; i++) for (const [secs, rest] of [[10, false], [60, true]] as const) for (let t = 0; t < secs;) {
+        const whole = 1 / Math.min(full(p.level), most(p.level)), dt = rest && !p.trying ? 1 / Math.min(quicker * full(p.level), most(p.level)) : whole, act = paceFrame(p, dt, told ? whole : dt)
+        t += dt; if (act) acts.push(`${act}${p.level}`)
+      }
+      return acts
+    }
+    given('一點對一點時每秒 48 格、停著快四成的電腦，螢幕一點有 1.25 點', (w) => { w.at = (quicker: number, told?: boolean) => about(1.25, 48, quicker, told) })
+    then('跟停著沒有比較快時一樣：降一階就停在那裡', (w) => { expect(w.at(1)).toEqual(['down1']); expect(w.at(1.4)).toEqual(['down1']) })
+    and('要是照停著時的速度決定，就會一停就升、一拖又降', (w) => { expect(w.at(1.4, false).length).toBeGreaterThan(4) })
+    when('別的電腦：快的、慢的，螢幕細的、不細的，停著快一點或快很多', () => {})
+    then('換的次數都不比停著沒有比較快時多', () => {
+      for (const dpr of [1, 1.25, 2]) for (const ever of [18, 26, 32, 36, 42, 48, 58, 70]) for (const quicker of [1.15, 1.4, 1.8]) expect(about(dpr, ever, quicker).length, `${dpr} ${ever} ${quicker}: ${about(dpr, ever, quicker)}`).toBeLessThanOrEqual(about(dpr, ever, 1).length)
+    })
+  })
+
   scenario('降到底還是慢很多：記下來，下次開頁用低一級的畫質（第 1833 項）', ({ given, when, then, and }) => {
     given('畫到最小也只有每秒 15 格', (w) => { w.p = newPace(); w.at = byPixels(15 * (STEPS[4].dpr ?? 1) ** 2) })
     when('開了四十秒', (w) => { on(w.p, 40, w.at) })

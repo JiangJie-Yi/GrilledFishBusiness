@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { HELD } from '@/game/system/framePace'
 import { keep } from '@/game/system/hotKeep'
 import { hookRender } from '@/scene/kit/sceneHook'
 import { BEHIND } from './behindRoom'
@@ -8,7 +9,7 @@ import { MERGE_DRAWN } from './hiddenMatrices'
 import { BLOCK, CASTS, DIM, askPrograms, spotsBy, type Program, type Programs } from './keptSheet'
 import { WINDOW_SWINGS } from './indoorSun'
 import { WHITE_MAP } from './materialNormalize'
-import { asGood, poolPictures, poolTurned } from './picturePool'
+import { asGood, paintingOf, poolPictures, poolTurned, wroteOn } from './picturePool'
 import { QUALITY } from './quality'
 import { MERGE_TURNS, WAIT_MAX, mergeState, takeOut } from './worldMerge'
 
@@ -39,8 +40,15 @@ import { MERGE_TURNS, WAIT_MAX, mergeState, takeOut } from './worldMerge'
  * than a hundredth of the picture): once one's moved, it's kept by itself from then on, in pages of such ones (Small), by a few draws of its own and none
  * of what's round about, and all of those are laid over the room in one sheet, each sample where it's in front. As it goes again there's nothing to be
  * done: the room under it is as it was
+ *
+ * Whether it's any quicker is told by the frames themselves (`time`): no graphics card's asked what it is, and one may lay a sheet over all the picture no
+ * faster than it draws the room. Nor is it used again in a tab whose 3D view was once lost (`LOST`)
  */
-const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('kept') === '0'
+const ASKED_OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('kept') === '0'
+/** the browser took the graphics card's memory back in this tab, and the page came back for it (app/screen/AppCanvas): some 160 MB of it and more are this
+ * one's own, so a machine short of it isn't asked for them again, to come to it over and over */
+const LOST = 'canteen-kept-lost'
+const notHere = () => { if (ASKED_OFF) return true; try { return sessionStorage.getItem(LOST) !== null } catch { return false } }
 
 /** how long the camera's been still before what's drawn is noted, and how long a thing must keep still from then to be kept (ms) */
 const REST_MS = 300, STILL_MS = 400
@@ -49,10 +57,16 @@ const REST_MS = 300, STILL_MS = 400
  * `soon`; ms); how much of the picture a small thing is at the most, and how high the pages of such ones are, of the picture's height; how many draws all
  * this may have cost over what it's spared, before it's left alone for a while (`owed`; of a shop with more in it, what it is to keep it all AT_FIRST times over).
  * (The tests' to change: a machine that can hardly draw any more, a shop where all goes faster, a picture of so few dots that nothing in it is small) */
-export const PACE = { atOnce: 100, look: 3000, wait: 5000, glance: 700, soon: 600, small: 0.012, pages: 0.3, owed: 40000 }
+export const PACE = { atOnce: 100, look: 3000, wait: 5000, glance: 700, soon: 600, small: 0.012, pages: 0.3, owed: 40000, weigh: 2000 }
 /** a frame that takes longer than this (ms) is given that much more to keep things anew by, up to so many times as much: what comes and goes in the shop goes
  * by the clock, and a slow machine that can't keep up with it has nothing of what it's kept */
 const LONG_MS = 40, MORE = 2
+/** whether it's worth it here, by how long frames take (ms): each time the camera's come to rest, what's kept, for so long (PACE.weigh), beside the last there
+ * were as ever. Not counted: the first few after a turn from the one to the other (the graphics card is some behind the page), one held up by something else. As
+ * ever no slower than so much, it keeps up with the screen (or, held to 30, with that): as good then, if it's no slower; else it's to be quicker by so much. Not
+ * so, it stands aside for so long and is set beside that afresh; so many times running, it's not used again till the page is next opened (one more for each time
+ * it was quicker before, up to as many again: a moment's bad luck isn't it) */
+const BEHIND_BY = 3, HITCH_MS = 250, SCREENS_MS = 1000 / 55, HELD_MS = 1000 / 28, AS_GOOD = 1.1, QUICKER = 0.97, TIMES = 3, ASIDE_MS = 1000
 /** how long it's left alone then (ms): a machine with its hands full, slower than what goes on in the shop, or a sky that's never the same, so that what's
  * kept has to be kept anew before it's been of any use. Each time twice as long, up to so much, till it's gone well for as long as that; tried at once from
  * where else the camera comes to rest. How many draws it is to keep a thing anew, and to look one over that's kept, every frame; and how many times over
@@ -216,7 +230,7 @@ const PICTURES = ['map', 'emissiveMap', 'normalMap', 'alphaMap', 'aoMap', 'light
 /** which picture and which painting of it, and how it's laid */
 function pictureOf(t: THREE.Texture | null | undefined, into: Float64Array, n: number): number {
   if (!t) { into[n] = -1; return n + 1 }
-  into[n] = t.id; into[n + 1] = t.version
+  into[n] = t.id; into[n + 1] = paintingOf(t)
   if (!t.matrixAutoUpdate) return n + 2
   const a = t.offset, b = t.repeat
   into[n + 2] = a.x; into[n + 3] = a.y; into[n + 4] = b.x; into[n + 5] = b.y; into[n + 6] = t.rotation
@@ -358,7 +372,7 @@ function cutKind(o: THREE.Object3D, g: Geometry, m: Any): string | null {
  * is never made later, the shop open: what'd want it isn't kept */
 export function keptRoomTemplates(scene: THREE.Object3D): THREE.Mesh[] {
   const made: THREE.Mesh[] = []
-  if (OFF) return made
+  if (notHere()) return made
   scene.traverse((o) => {
     const q = o as THREE.InstancedMesh, m = q.material as unknown as Any
     if (q.isMesh !== true || Array.isArray(m) || !m || !isCut(m) || (m.side !== THREE.FrontSide && m.side !== THREE.DoubleSide)) return
@@ -377,9 +391,11 @@ const instances = (o: THREE.Object3D) => ((o as THREE.InstancedMesh).isInstanced
 /** how many are kept just now, how many draws were left out of the last frame, how many of the kept drawn all the same for being in a hole; the
  * holes, and how much of the picture they take; how many times all of it was let go of, and what for; how many steps were drawn to keep it, and the
  * draws of them; how many sets of small things are kept by themselves, how many times one has been, and the draws of that; what a frame's looking after
- * it takes, and the longest of them (ms). `off`: all drawn as ever, what's kept left as it is; `tell` (dev): told of each hole as it's opened, what for,
- * where and by what */
-export const KEPT = { kept: 0, left: 0, live: 0, holes: 0, open: 0, stops: 0, why: '', passes: 0, draws: 0, small: 0, sets: 0, setDraws: 0, ms: 0, most: 0, whys: {} as Record<string, number>, off: false,
+ * it takes, and the longest of them (ms). How long a frame took as ever and from what's kept, as last set beside each other, and how much longer the last frame
+ * would have taken as ever (`saves`; ms). `off`: all drawn as ever, what's kept left as it is; `aside`: the same, asked for by the frame pacer
+ * (scene/render/FramePacer) while it tries how fast it goes; `tell` (dev): told of each hole as it's opened, what for, where and by what */
+export const KEPT = { kept: 0, left: 0, live: 0, holes: 0, open: 0, stops: 0, why: '', passes: 0, draws: 0, small: 0, sets: 0, setDraws: 0, ms: 0, most: 0, ever: 0, quick: 0, saves: 0,
+  whys: {} as Record<string, number>, off: false, aside: false,
   tell: null as ((why: string, where: Rect | null, by: unknown) => void) | null }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __kept: KEPT })
 const told = (why: string, where: Rect | null = null, by: unknown = null) => { KEPT.whys[why] = (KEPT.whys[why] ?? 0) + 1; KEPT.tell?.(why, where, by) }
@@ -409,15 +425,15 @@ const NO_TURN = new THREE.Matrix4()
 /** installed once, as the renderer's made */
 export function keepRoom(r: THREE.WebGLRenderer) {
   const own = r as unknown as Record<symbol, boolean>
-  if (OFF || own[KEY]) return
+  if (own[KEY] || notHere()) return
   own[KEY] = true
   const gl = r.getContext() as WebGL2RenderingContext, st = r.state as State
   const draw = r.renderBufferDirect.bind(r), render = r.render.bind(r), drawArrays = gl.drawArrays.bind(gl), drawParts = gl.drawArraysInstanced.bind(gl)
-  let programs = askPrograms(gl)
+  const programs = askPrograms(gl)
   /** how many places in a dot the canvas looks at, and how wide it must be for it to be found out where they are (findSpots) */
   const SAMPLES = (gl.getParameter(gl.SAMPLES) as number) || 1, wideEnough = BLOCK * SAMPLES
-  /** not to be had on this machine (a program that won't link, the canvas not to be copied from, a dot's samples not to be got at one by one): all drawn as ever
-   * from then on. Whether the canvas has been copied from yet, and found to have gone well */
+  /** not to be had on this machine (a program that won't link, the canvas not to be copied from, a dot's samples not to be got at one by one; no quicker for it;
+   * the graphics card's memory taken back): all drawn as ever from then on. Whether the canvas has been copied from yet, and found to have gone well */
   let bad = false, tried = 0
   /** where in a dot the canvas looks, each of its samples (null: not found out yet); the same as the programs are told it */
   let spots: [number, number][] | null = null
@@ -503,7 +519,37 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   function stop(why: string) {
     if (list.length) { KEPT.stops++; KEPT.why = why; told('all: ' + why) }
     list.length = 0; of.clear(); noted.clear(); watching = null; holes.length = drawn.length = 0; lately.length = 0; notedAt = orderedAt = -Infinity; stands = new WeakMap(); standing = null; bySlot = null; burning = -1
-    sets.length = coming.length = 0; home.clear(); places?.clear(); few = 0; resettled = true
+    sets.length = coming.length = 0; home.clear(); places?.clear(); few = 0; resettled = true; stood = false
+  }
+
+  // ── whether it's any quicker here ──
+  /** how long frames have taken (ms all told, and how many) with the camera at rest: as ever, the latest of them; and from what's kept, all that's kept anew
+   * meanwhile with it */
+  const asEver = { ms: 0, n: 0 }, asKept = { ms: 0, n: 0 }, forget = () => { asEver.ms = asEver.n = asKept.ms = asKept.n = 0 }
+  /** how the last frame was drawn (0 as ever; 1, all of it being kept the first time; 2, since), and how many running before it; whether what's kept has been laid */
+  let way = 0, ways = 0, stood = false, held = HELD.on
+  /** how much quicker a frame is for it, as last told (ms); how many times running it's been none, how many times it has; till when it stands aside. Since the
+   * camera came to rest: whether it's stood aside, whether it's known to be worth it */
+  let saves = 0, poor = 0, fine = 0, asideTill = -Infinity, asked = false, known = false
+  const afresh = () => { forget(); asked = known = false }
+  /** a frame's begun, so long after the last: whose time that was, and what's to be made of it */
+  function time(ms: number) {
+    if (held !== HELD.on) { held = HELD.on; ways = 0; afresh() }
+    if (ways++ < BEHIND_BY || way === 1 || known || ms > HITCH_MS) return
+    const q = way ? asKept : asEver
+    if (way === 0 && q.ms > ASIDE_MS) { q.ms /= 2; q.n /= 2 }
+    q.ms += ms; q.n++
+    if (way === 0 || q.ms < PACE.weigh) return
+    // (as ever, too few of them to go by, a slow machine or one just held to 30: it stands aside for some. None even then, they were all longer than are counted)
+    const few = asEver.n < BEHIND_BY && !asked, ever = asEver.n ? asEver.ms / asEver.n : HITCH_MS, kept = q.ms / q.n
+    forget()
+    if (!few) {
+      KEPT.ever = ever; KEPT.quick = kept; saves = Math.max(0, ever - kept)
+      known = kept <= ever * (ever < (HELD.on ? HELD_MS : SCREENS_MS) ? AS_GOOD : QUICKER)
+      if (known) { poor = 0; fine++; return }
+      if (++poor >= TIMES + Math.min(TIMES, fine)) { bad = true; stop('no quicker'); return }
+    }
+    asked = true; asideTill = now + ASIDE_MS
   }
 
   // ── the lamps ──
@@ -1340,7 +1386,8 @@ export function keepRoom(r: THREE.WebGLRenderer) {
       const by = of.get(o)
       // (in the picture already as it is, the room's or one of its own: nothing to be done, unless that's being kept anew just now)
       if (is && by && stillThere(by) && o.material === by.m && lookStands(by.look)) { comeHome(by); if (!holes.some((q) => q.work !== null && touching(q.rect, is))) continue }
-      if (was) open(was, 'piece', 0, o)
+      // (not known where it was: somewhere in its stretch of the merge)
+      if (was) open(was, 'piece', 0, o); else if (!is) open(k.cells && cell !== undefined && cell >= 0 ? k.cells[cell] : k.rect, 'piece', 0, o)
       if (is) open(is, 'piece', 0, o)
     }
     t.spans.length = 0; t.many = false
@@ -1413,6 +1460,12 @@ export function keepRoom(r: THREE.WebGLRenderer) {
       list.push(k); of.set(k.o, k); more.push(k)
     }
     if (!more.length) return true
+    // (merged since the room was first kept: what's been put down with the shop open and left there, a batch of its own (WorldBatch's adds). Where each of
+    // its pieces is, too, and in which place of its pool: carried off again, or painted over, its place was left as it was)
+    if (!first && more.some((k) => isMerged(k.o))) {
+      bySlot = null
+      for (const o of MERGE_DRAWN) { const s = mergeState(o); if (s && of.has(s.span.mesh) && !stands.has(o)) stands.set(o, standOf(o as THREE.Mesh)) }
+    }
     byTurn(list)
     nearAgain()
     if (!first) { if (all) { told('a lot'); openAll(0) } else for (const k of more) openAt(k, 'new'); return true }
@@ -1432,16 +1485,17 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     turn++
     KEPT.kept = KEPT.left = KEPT.live = KEPT.holes = KEPT.open = 0
     BEHIND.short = false
-    long += (Math.min(4 * LONG_MS, now - lastAt) - long) * 0.1; lastAt = now
+    const since = now - lastAt
+    long += (Math.min(4 * LONG_MS, since) - long) * 0.1; lastAt = now
     const same = sameView(camera)
-    if (!same) { stop('view'); restAt = now; owed = 0; until = -Infinity }
+    if (!same) { stop('view'); restAt = now; owed = 0; until = -Infinity; afresh() } else time(since)
     takeTurns()
     const many = list.length
     if (owed > Math.max(PACE.owed, AT_FIRST * DRAWS * many * (1 + LOOKED * many / PACE.atOnce))) { owed = 0; until = now + alone; alone = Math.min(ALONE_MOST, 2 * alone) }
     // (not to be had here, or not for a while: the graphics card's memory given back)
     const fit = !bad && now >= until && curve() >= 0 && Math.min(w, h) >= LEAST && w >= wideEnough && w * h <= MOST
     if (!fit && big !== null) { stop(now < until ? 'owed' : 'not here'); free() }
-    ready = fit && same && !KEPT.off && now - restAt >= REST_MS
+    ready = fit && same && !KEPT.off && !KEPT.aside && now >= asideTill && now - restAt >= REST_MS
     if (!ready || !list.length) return
     owed += LOOKED * many
     if (home.size) lookHome()
@@ -1477,6 +1531,9 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     fresh = false
     backInSight()
     if (ready) { dropped = away.length ? [] : null; under(camera) }
+    const is = !ready || !list.length ? 0 : (stood ||= laid) ? 2 : 1
+    if (is !== way) { way = is; ways = 0 }
+    KEPT.saves = is === 2 ? saves : 0
     const l = laid ? dropped : away
     if (l?.length) { within(null); showIn(whole(), l, camera) }
     away.length = 0; dropped = null
@@ -1570,11 +1627,16 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     scene.onBeforeRender = last
     try { render(scene, camera) } finally { backInSight(); if (scene.onBeforeRender === last) scene.onBeforeRender = was; eye = null; laid = noting = ordering = false; away.length = 0 }
   }
-  // (the browser took the graphics card's memory away, and gives it back: all of it made again as it's next wanted)
+  // (a picture written onto on the card itself, not sent whole: nothing on the picture says it's other than it was)
+  const write = r.copyTextureToTexture
+  r.copyTextureToTexture = function (this: THREE.WebGLRenderer, ...a) { write.apply(this, a); wroteOn(a[1]) }
+  // (the browser took the graphics card's memory away: not used again in this tab, the page come back or not. One no longer in the page was let go of on
+  // purpose: AppCanvas)
   const canvas = r.domElement as HTMLCanvasElement
-  canvas.addEventListener?.('webglcontextlost', () => { bad = true; stop('lost') })
-  canvas.addEventListener?.('webglcontextrestored', () => {
-    big = little = a = b = dark = bare = spots = allOver = theirs = some = null; madeW = madeH = 0
-    programs = askPrograms(gl); lists = null; bad = false; tried = 0
+  canvas.addEventListener?.('webglcontextlost', () => {
+    if (canvas.isConnected === false) return
+    try { sessionStorage.setItem(LOST, '1') } catch { /* (storage blocked) */ }
+    bad = true; stop('lost')
+    big = little = a = b = laying = null; madeW = madeH = 0
   })
 }

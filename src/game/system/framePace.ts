@@ -19,6 +19,10 @@
  * Before, it stepped down for good, once a stretch of two and a half seconds had been slow: the shop opening was enough (its figures built,
  * its shaders compiled), and the rest of the session was drawn coarse and held to 30, on a machine that runs it at 60.
  *
+ * (item 1833, its second round) At rest the still room isn't drawn again (scene/render/keptRoom), so a frame's quicker than while the camera moves, and by a
+ * good deal. How fast it goes at rest is no reason to draw it finer, then: it'd be too slow again as soon as it's dragged about, down and up again each time.
+ * It goes up by how fast it'd be with all of it drawn, which it's told of each frame; down by how fast it is.
+ *
  * The state is changed in place: it's run every frame.
  */
 
@@ -59,6 +63,8 @@ export const STEPS = [
   { dpr: 0.65, hold: true },
 ] as const
 export type PaceLevel = 0 | 1 | 2 | 3 | 4
+/** (item 1833) whether they're held to 30 just now (scene/render/FramePacer's to say): a frame then takes that long however quickly it's drawn */
+export const HELD = { on: false }
 /** who draws the view's frames: the browser's own loop; the pacer by hand, held to 30 or the game at another speed; or (item 1833) nobody, the
  * shop out of sight under a phone's card */
 export const drawnBy = (held: boolean, speed: number, covered: boolean): 'loop' | 'hand' | 'none' => (covered ? 'none' : held || speed !== 1 ? 'hand' : 'loop')
@@ -71,8 +77,9 @@ export type Pace = {
   clock: number
   /** not judged till then (its clock): the page just opened, or something big just happened */
   holdTill: number
-  /** this stretch's frames (s) and how long it's been */
+  /** this stretch's frames (s), and as long as each would have been with all of it drawn, and how long it's been */
   frames: number[]
+  evers: number[]
   span: number
   /** stretches in a row that were slow, and (drawn lightly) fast */
   slow: number
@@ -96,35 +103,38 @@ export type Pace = {
 }
 
 /** (`level`: where it settled the last time (item 1833); it tries for better after a while, as if it had come to it now) */
-export const newPace = (level: PaceLevel = 0): Pace => ({ level, clock: 0, holdTill: PACE.WARMUP_S, frames: [], span: 0, slow: 0, fast: 0, ups: 0, fails: 0, tryAt: level >= 2 ? PACE.WARMUP_S + PACE.TRY_S : Infinity, trying: false, fps: 0, before: 0, stuck: false, low: 0, beaten: false })
+export const newPace = (level: PaceLevel = 0): Pace => ({ level, clock: 0, holdTill: PACE.WARMUP_S, frames: [], evers: [], span: 0, slow: 0, fast: 0, ups: 0, fails: 0, tryAt: level >= 2 ? PACE.WARMUP_S + PACE.TRY_S : Infinity, trying: false, fps: 0, before: 0, stuck: false, low: 0, beaten: false })
 
 /** something big has just happened: not judged for a while (`s` seconds), and the stretch so far thrown away */
 export function holdPace(p: Pace, s: number = PACE.HOLD_S) {
   p.holdTill = Math.max(p.holdTill, p.clock + s)
-  p.frames.length = 0
+  p.frames.length = p.evers.length = 0
   p.span = 0
   p.slow = 0
   p.fast = 0
   p.low = 0
 }
 
-/** a frame of `dt` real seconds: 'down' when it's just stepped down, 'up' when it's just stepped up (`level` is where it is now) */
-export function paceFrame(p: Pace, dt: number): 'down' | 'up' | null {
+/** the typical one of a stretch's frames, as frames a second */
+const typical = (l: number[]) => 1 / l.sort((a, b) => a - b)[l.length >> 1]
+/** a frame of `dt` real seconds (`ever`: as long as it would have been with all of it drawn): 'down' when it's just stepped down, 'up' when it's just stepped
+ * up (`level` is where it is now) */
+export function paceFrame(p: Pace, dt: number, ever = dt): 'down' | 'up' | null {
   p.clock += Math.min(dt, 0.5)
   if (p.clock < p.holdTill) return null
-  if (dt > PACE.HITCH_S) { p.frames.length = 0; p.span = 0; return null }
+  if (dt > PACE.HITCH_S) { p.frames.length = p.evers.length = 0; p.span = 0; return null }
   p.frames.push(dt)
+  p.evers.push(ever)
   p.span += dt
   if (p.span < PACE.WINDOW_S) return null
-  p.frames.sort((a, b) => a - b)
-  const fps = 1 / p.frames[p.frames.length >> 1]
+  const fps = typical(p.frames), all = typical(p.evers)
   p.fps = fps
-  p.frames.length = 0
+  p.frames.length = p.evers.length = 0
   p.span = 0
   // (a try without the 30, or a size up: kept if it's keeping up, held again if not, and the next try twice as far off)
   if (p.trying) {
     p.trying = false
-    if (fps >= (STEPS[p.level].hold ? PACE.HOLD_FPS : PACE.LAG_FPS)) { if (STEPS[p.level].hold) p.tryAt = p.clock + PACE.TRY_S * 2 ** p.fails; return null }
+    if (all >= (STEPS[p.level].hold ? PACE.HOLD_FPS : PACE.LAG_FPS)) { if (STEPS[p.level].hold) p.tryAt = p.clock + PACE.TRY_S * 2 ** p.fails; return null }
     p.level = (p.level + 1) as PaceLevel
     p.fails++
     p.tryAt = p.clock + PACE.TRY_S * 2 ** p.fails
@@ -133,7 +143,7 @@ export function paceFrame(p: Pace, dt: number): 'down' | 'up' | null {
   if (p.level >= 2) {
     // (item 1833: just drawn smaller, and no faster for it: put back as it was, and left so)
     if (p.before > 0) {
-      const helped = fps >= PACE.HOLD_FPS || fps >= p.before * PACE.GAIN
+      const helped = fps >= PACE.HOLD_FPS || all >= p.before * PACE.GAIN
       p.before = 0
       if (!helped) { p.level = (p.level - 1) as PaceLevel; p.stuck = true; return 'up' }
     }
@@ -142,7 +152,7 @@ export function paceFrame(p: Pace, dt: number): 'down' | 'up' | null {
       if (!p.stuck && p.level < LAST) {
         if (++p.slow < PACE.SLOW_WINDOWS) return null
         p.slow = 0
-        p.before = fps
+        p.before = all
         p.level = (p.level + 1) as PaceLevel
         p.tryAt = p.clock + PACE.TRY_S * 2 ** p.fails
         return 'down'
@@ -168,7 +178,7 @@ export function paceFrame(p: Pace, dt: number): 'down' | 'up' | null {
     return 'down'
   }
   p.slow = 0
-  if (p.level === 1 && fps >= PACE.GOOD_FPS) {
+  if (p.level === 1 && all >= PACE.GOOD_FPS) {
     if (++p.fast < PACE.FAST_WINDOWS * 2 ** p.ups) return null
     p.fast = 0
     p.ups++

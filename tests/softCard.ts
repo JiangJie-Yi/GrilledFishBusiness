@@ -163,6 +163,15 @@ export function softCard(parts = 1, past = 0) {
     return asides.get(m)!
   }
 
+  /** what a pool of pictures (scene/render/picturePool) tells its program: each of its places' picture, the colour over it, its glow */
+  const pools = new WeakMap<THREE.Material, Any>()
+  const poolOf = (m: Any): Any => {
+    if (m.name !== 'PicturePool') return null
+    let u = pools.get(m)
+    if (!u) { const s = { uniforms: {} as Any, vertexShader: '', fragmentShader: '' }; m.onBeforeCompile(s, r); pools.set(m, (u = s.uniforms)) }
+    return u
+  }
+
   // ── three's drawing of one thing ──
   const LIT = [[0, 0, 0], [0, 0, 0]], corner = new THREE.Vector4(), positions = (g: THREE.BufferGeometry) => { const a = g.attributes.position as THREE.BufferAttribute; return a.array?.length ? (a.array as Float32Array) : new Float32Array(get(a).buffer.data) }
   /** some of the thing being drawn: from its corner `first`, so many */
@@ -185,8 +194,11 @@ export function softCard(parts = 1, past = 0) {
     // (cut out: its picture's holes, a rule of the picture's own, looked up where the dot's middle is for all its samples; or as far from there as the
     // kept room's own plain material for them says)
     const hole = m.alphaTest > 0.01 ? (m.map?.userData.hole as ((at: THREE.Vector3) => boolean) | undefined) : undefined, off = hole ? lookedAside(m) : null
-    // (`own`: what a shader of its own's told: here, how strong its colour is)
-    const colour = m.uniforms?.uColor?.value ?? m.color, see = m.transparent ? m.opacity : 1, own = m.userData.own?.uStrong.value ?? 1
+    // (`own`: what a shader of its own's told: here, how strong its colour is; `face`: what's on its picture as the card has it, one colour all over)
+    const own = m.userData.own?.uStrong.value ?? 1, pool = poolOf(m), place = g.attributes.jgsPic as THREE.BufferAttribute | undefined
+    const over = (c: THREE.Color, t: THREE.Texture | null | undefined) => (t?.userData.face ? (t.userData.face as THREE.Color).clone().multiply(c) : c), plain = over(m.uniforms?.uColor?.value ?? m.color, pool ? null : m.map)
+    const bright = [(m.emissive?.r ?? 0) * (m.emissiveIntensity ?? 1), (m.emissive?.g ?? 0) * (m.emissiveIntensity ?? 1), (m.emissive?.b ?? 0) * (m.emissiveIntensity ?? 1)]
+    const colours: THREE.Color[] = pool ? pool.jgsPics.value.map((t: THREE.Texture, i: number) => over(pool.jgsTint.value[i], t)) : [plain], glows: number[][] = pool ? pool.jgsGlow.value.map((x: THREE.Vector4) => x.toArray()) : [bright], see = m.transparent ? m.opacity : 1
     for (const { to, deep, at: spot } of layers(drawTo)) raster(c, count / 3, M.determinant() > 0, spot, rows(deep!), (x, y, z, t, slope) => {
       const i = y * W + x, u = x - port[0], v_ = y - port[1]
       if (z > deep!.z[i]) return
@@ -194,9 +206,9 @@ export function softCard(parts = 1, past = 0) {
       const at = placeOf(u, v_, z, INV, spot)
       if (m.depthWrite) deep!.z[i] = z
       if (!to) return
-      const l = m.isShaderMaterial ? OUT.set(1, 1, 1) : lightAt(at), k = v[t], e = m.emissive, f = m.emissiveIntensity ?? 1
+      const l = m.isShaderMaterial ? OUT.set(1, 1, 1) : lightAt(at), k = v[t], which = pool ? place!.getX(k) : 0, colour = colours[which], glow = glows[which]
       const lit = LIT[0]
-      lit[0] = colour.r * own * (tints?.[3 * k] ?? 1) * l.x + (e?.r ?? 0) * f; lit[1] = colour.g * own * (tints?.[3 * k + 1] ?? 1) * l.y + (e?.g ?? 0) * f; lit[2] = colour.b * own * (tints?.[3 * k + 2] ?? 1) * l.z + (e?.b ?? 0) * f
+      lit[0] = colour.r * own * (tints?.[3 * k] ?? 1) * l.x + glow[0]; lit[1] = colour.g * own * (tints?.[3 * k + 1] ?? 1) * l.y + glow[1]; lit[2] = colour.b * own * (tints?.[3 * k + 2] ?? 1) * l.z + glow[2]
       // (as three does: through the curve, then as it's shown; the ink lines' colour by itself; what's seen through mixed as it's shown)
       const rgb = m.isShaderMaterial ? lit : shown(lit, r.toneMappingExposure, LIT[1])
       for (let j = 0; j < 3; j++) to.rgb[3 * i + j] = (1 - see) * to.rgb[3 * i + j] + see * Math.min(1, rgb[j])
@@ -360,6 +372,7 @@ export function softCard(parts = 1, past = 0) {
   }
   const info = { render: { calls: 0, triangles: 0, frame: 0 } }
   const r = {
+    copyTextureToTexture: (from: THREE.Texture, to: THREE.Texture) => { to.userData.face = from.userData.face.clone() },
     domElement: { width: W, height: H, addEventListener: (k: string, f: () => void) => { w.on[k] = f } }, info, state, properties: { get }, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1, outputColorSpace: THREE.SRGBColorSpace, shadowMap: { enabled: true, render() {} }, getContext: () => gl, getRenderTarget: () => w.target, getCurrentViewport: (v: THREE.Vector4) => v.set(0, 0, view[0], view[1]),
     renderBufferDirect: (camera: THREE.Camera, _: unknown, g: THREE.BufferGeometry, m: Any, o: THREE.Mesh) => {
       // (its points sent up as it's first drawn, and told so: the room's merge lets go of them then)

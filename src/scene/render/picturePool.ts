@@ -92,6 +92,13 @@ type Pool = { mat: Any; slots: Slot[]; pics: THREE.Texture[]; uv: THREE.Matrix3[
 // (kept through a hot update of this file, as the merge's own are)
 const POOLS = keep(import.meta.hot, 'POOLS', new WeakMap<THREE.Object3D, Pool>())
 const fill = <T>(make: () => T) => Array.from({ length: POOL }, make)
+/** (item 1833) the pictures written onto on the graphics card itself (WebGLRenderer.copyTextureToTexture: the few rows of the till's clock, till/Ipad),
+ * how many times each: their `version` goes by the whole ones sent, and says nothing of it */
+const WRITTEN = keep(import.meta.hot, 'WRITTEN', new WeakMap<THREE.Texture, number>())
+/** a picture's been written onto there (scene/render/keptRoom, which has the renderer) */
+export function wroteOn(t: THREE.Texture) { WRITTEN.set(t, (WRITTEN.get(t) ?? 0) + 1) }
+/** which painting of a picture the card has: another number each time any of it's other than it was */
+export const paintingOf = (t: THREE.Texture) => t.version + (WRITTEN.get(t) ?? 0)
 /** how many numbers a place is told of by: its colour, its glow, its finish; then how its picture's laid, the last LAID of them */
 const TOLD = 15, LAID = 6
 /** how many pools have been made: each begins its turns (follow) a frame after the one before it, so they aren't all due in one */
@@ -166,10 +173,11 @@ export function poolTurned(mesh: THREE.Object3D): Slot[] {
     const t = p.pics[i], c = p.tint[i], g = p.glow[i], f = p.finish[i], u = p.uv[i].elements, was = p.told, at = TOLD * i, x = PLACE
     x[0] = c.r; x[1] = c.g; x[2] = c.b; x[3] = g.x; x[4] = g.y; x[5] = g.z; x[6] = g.w; x[7] = f.x; x[8] = f.y
     x[9] = u[0]; x[10] = u[1]; x[11] = u[3]; x[12] = u[4]; x[13] = u[6]; x[14] = u[7]
-    let same = p.shown[i] === t && p.painted[i] === t.version
+    const painting = paintingOf(t)
+    let same = p.shown[i] === t && p.painted[i] === painting
     for (let j = 0; same && j < TOLD; j++) same = j < TOLD - LAID ? asGood(x[j], was[at + j]) : x[j] === was[at + j]
     if (same) continue
-    was.set(x, at); p.shown[i] = t; p.painted[i] = t.version
+    was.set(x, at); p.shown[i] = t; p.painted[i] = painting
     if (out === NONE) out = []
     out.push(p.slots[i])
   }

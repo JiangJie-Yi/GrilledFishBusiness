@@ -1,7 +1,8 @@
 import { memo, useEffect, useRef, useSyncExternalStore } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { PACE, STEPS, drawnBy, holdPace, newPace, paceFrame, type PaceLevel } from '@/game/system/framePace'
+import { HELD, PACE, STEPS, drawnBy, holdPace, newPace, paceFrame, type PaceLevel } from '@/game/system/framePace'
 import { GAME_SPEED } from '@/scene/kit/speed'
+import { KEPT } from './keptRoom'
 import { FIRST_PACE, QUALITY, stepDown } from './quality'
 
 /** the frame rate it's held to once it's still lagging on a lighter canvas */
@@ -79,6 +80,7 @@ export const FramePacer = memo(function FramePacer() {
   const pace = useRef(newPace(START))
   const capped = useRef<boolean>(STEPS[START].hold)
   const beaten = useRef(false)
+  useEffect(() => { HELD.on = capped.current; return () => { HELD.on = KEPT.aside = false } }, [])
   // (the tab coming back: its first frames come slow)
   useEffect(() => {
     const back = () => { if (!document.hidden) holdPacer(3) }
@@ -109,12 +111,15 @@ export const FramePacer = memo(function FramePacer() {
     if (heldFor) { holdPace(p, heldFor); heldFor = 0 }
     if (OFF || document.hidden || GAME_SPEED.value === 0) return
     // (at ×2 the clock runs faster than the frames come: it's real frames per real second that are counted)
-    const act = paceFrame(p, dt / GAME_SPEED.value)
+    // (item 1833: and as long as the last one would have been with the still room drawn as well, which it isn't at rest)
+    const act = paceFrame(p, dt / GAME_SPEED.value, dt / GAME_SPEED.value + KEPT.saves / 1000)
+    // (all of it drawn while it tries going without the 30, or a size up: as it will be as soon as the camera moves)
+    KEPT.aside = p.trying
     // (item 1833: at the last of its steps and still far too slow: the next visit a level lower, as after a lost view (quality's stepDown))
     if (p.beaten && !beaten.current) { beaten.current = true; if (QUALITY.tier !== 'low') stepDown() }
     if (!act) return
     const { dpr, hold } = STEPS[p.level]
-    capped.current = hold
+    capped.current = HELD.on = hold
     tell(p.level)
     // (the resolution set only when it changes: a needless setDpr asks R3F for a frame of its own, see below)
     setPaced(dpr)
