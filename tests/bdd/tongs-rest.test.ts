@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { LAID, REST_WAY, TAKEN, TONGS_MOVES, restWay, tongsBeat, tongsHome, tongsStart, tongsStep, tongsUp, tongsWanted, type TongsFor, type TongsNow, type TongsState } from '@/game/staff/tongsRest'
+import { LAID, TAKEN, TONGS_MOVES, restWay, tongsBeat, tongsDone, tongsHome, tongsStart, tongsStep, tongsUp, tongsWanted, turnedToRest, type TongsFor, type TongsNow, type TongsState } from '@/game/staff/tongsRest'
 
 /** at his fire through business, their rest within his reach, that hand free */
 const atFire: TongsNow = { want: true, near: true, seen: true, free: true }
@@ -33,8 +33,11 @@ feature('老闆的燒烤夾由手放回夾架、由手拿起來，不自己跑�
       expect(s.move).toBe('down')
       while (s.t < LAID - DT) { expect(held(s)).toBe(true); expect(tongsHome(s)).toBe(false); tongsStep(s, off, DT) }
     })
-    and('放好就可以走，手還在回來的路上', () => { run(s, off, 2 * DT); expect(tongsHome(s)).toBe(true); expect(held(s)).toBe(false); expect(s.move).toBe('down') })
-    and('不用多等半秒以上', () => { expect(LAID).toBeLessThan(0.6) })
+    and('放好了，手先抬過旁邊的調味碟才走，不是手還伸在架上就走', () => { run(s, off, 2 * DT); expect(tongsHome(s)).toBe(true); expect(held(s)).toBe(false); expect(tongsDone(s)).toBe(false) })
+    and('不用等手整個收回來，從開始放算起不到一秒就能走', () => {
+      while (!tongsDone(s)) tongsStep(s, off, DT)
+      expect(s.move).toBe('down'); expect(tongsHome(s)).toBe(true); expect(s.t).toBeLessThan(0.85)
+    })
     and('之後夾子留在架上', () => { run(s, off, 5); expect(s.at).toBe('rest'); expect(s.move).toBe(null) })
   })
 
@@ -140,9 +143,40 @@ feature('老闆的燒烤夾由手放回夾架、由手拿起來，不自己跑�
     and('不用就在架上', () => { tongsStep(s, { ...apart, want: false }, DT); expect(tongsHome(s)).toBe(true) })
   })
 
+  scenario('從夾架收手時：手抬過旁邊的調味碟才轉回去，不會帶著夾子從碟子裡掃過去', ({ given, when, then, and }) => {
+    // (his own units again: as he holds them standing by they're over the pots, at his rest his hand's lower than their tops)
+    const HOLD = { x: 0.21, y: 0.56, z: 0.34 }, REST = { x: -0.6, y: 0.475, z: 0.45 }, p = { x: 0, y: 0, z: 0 }
+    const high = (s: TongsState) => { const b = tongsBeat(s.move!, s.t); return restWay(b.held ? b.over : b.reach, HOLD, REST, p).y }
+    const s = tongsStart()
+    given('夾子在架上，他面向爐子', () => { expect(turnedToRest(s)).toBe(false) })
+    when('伸手去拿', () => { tongsStep(s, atFire, DT); expect(turnedToRest(s)).toBe(true) })
+    then('拿到了還面向夾架，手比平常拿著時還高了才轉回去', () => {
+      while (turnedToRest(s)) tongsStep(s, atFire, DT)
+      expect(s.move).toBe('up'); expect(s.t).toBeGreaterThan(TAKEN)
+      expect(high(s)).toBeGreaterThan(HOLD.y)
+    })
+    and('不用等到整個做完才轉', () => { expect(s.t).toBeLessThan(TONGS_MOVES.up.s - 0.1) })
+    and('放下以後空手收回來也一樣', () => {
+      const d = inHand(), off = { ...atFire, want: false }
+      tongsStep(d, off, DT)
+      while (turnedToRest(d)) tongsStep(d, off, DT)
+      expect(d.move).toBe('down'); expect(d.t).toBeGreaterThan(LAID)
+      expect(high(d)).toBeGreaterThan(HOLD.y)
+    })
+    and('伸到一半不拿了，帶著或空手原路回來都一樣', () => {
+      const up = tongsStart(), down = inHand(), off = { ...atFire, want: false }
+      run(up, atFire, TAKEN * 0.8); run(down, off, LAID * 0.8)
+      tongsStep(up, off, DT); tongsStep(down, atFire, DT)
+      expect(turnedToRest(up)).toBe(true); expect(turnedToRest(down)).toBe(true)
+      while (turnedToRest(up)) tongsStep(up, off, DT)
+      while (turnedToRest(down)) tongsStep(down, atFire, DT)
+      expect(high(up)).toBeGreaterThan(HOLD.y); expect(high(down)).toBeGreaterThan(HOLD.y)
+    })
+  })
+
   scenario('手走的路：兩端剛好在手上與架上，中間抬高、從身體前面繞過去，不穿過身體，也不會一格跳很遠', ({ given, then, and }) => {
-    // (his own model's units, he about 0.95 tall: as he holds them, his hand at his side, and their rest at his right as he faces the fire)
-    const HOLD = { x: 0.21, y: 0.56, z: 0.34 }, SIDE = { x: 0.31, y: 0.3, z: 0.05 }, REST = { x: -0.6, y: 0.4, z: 0.45 }, BODY = 0.345, SCALE = 1.68
+    // (his own model's units, he about 0.95 tall: as he holds them, his hand at his side, and their rest at his right as he faces the fire, and as he's turned to it)
+    const HOLD = { x: 0.21, y: 0.56, z: 0.34 }, SIDE = { x: 0.31, y: 0.3, z: 0.05 }, REST = { x: -0.6, y: 0.4, z: 0.45 }, FACED = { x: -0.17, y: 0.49, z: 0.7 }, BODY = 0.345, SCALE = 1.68
     const p = { x: 0, y: 0, z: 0 }
     given('從手邊與從身側出發', () => {
       for (const a of [HOLD, SIDE]) {
@@ -158,14 +192,21 @@ feature('老闆的燒烤夾由手放回夾架、由手拿起來，不自己跑�
         else expect(out).toBeGreaterThan(Math.min(BODY, Math.hypot(a.x, a.z)) - 1e-6)
       }
     })
-    and('從上面放下去', () => { expect(restWay(0.8, HOLD, REST, p).y).toBeGreaterThan(REST.y + REST_WAY.up * 0.5) })
-    and('最快也不超過每秒 9 公尺（他沒有轉身時；平常轉過去 6 公尺左右）', () => {
+    and('先抬過調味架上的碟子與湯匙才伸出去，到夾架旁邊才放下，不從碟子裡穿過去', () => {
+      // (the rack's edge before him 0.5 from his middle, what's on it up to 0.2 over the table; his mitt 0.066 either way from its middle, 0.075 over the rest)
+      for (const a of [HOLD, SIDE]) for (let i = 1; i < 100; i++) {
+        restWay(i / 100, a, FACED, p)
+        if (Math.hypot(p.x, p.z) > 0.5 - 0.066 && Math.hypot(p.x - FACED.x, p.z - FACED.z) > 0.2) expect(p.y).toBeGreaterThan(FACED.y - 0.075 + 0.2 + 0.066)
+      }
+    })
+    and('從正上方放下去', () => { for (const a of [HOLD, SIDE]) { restWay(0.9, a, FACED, p); expect(p.y).toBeGreaterThan(FACED.y + 0.08); expect(Math.hypot(p.x - FACED.x, p.z - FACED.z)).toBeLessThan(0.05) } })
+    and('最快也不超過每秒 9 公尺（轉過去以後，從身側伸過去、收回來都算）', () => {
       let most = 0
       for (const kind of ['down', 'up'] as const) {
         const was = { x: NaN, y: 0, z: 0 }
         for (let t = 0; t <= TONGS_MOVES[kind].s; t += DT) {
           const b = tongsBeat(kind, t), taken = kind === 'down' ? t < LAID : t >= TAKEN
-          restWay(taken ? b.over : b.reach, taken || kind === 'down' ? HOLD : SIDE, REST, p)
+          restWay(taken ? b.over : b.reach, taken ? HOLD : SIDE, FACED, p)
           if (!Number.isNaN(was.x)) most = Math.max(most, (Math.hypot(p.x - was.x, p.y - was.y, p.z - was.z) * SCALE) / DT)
           was.x = p.x; was.y = p.y; was.z = p.z
         }

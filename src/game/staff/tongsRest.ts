@@ -5,10 +5,12 @@
  * was out, measured 2026-12-23).
  *
  * Down: carried over to the rest, his hand on them there a beat, let go of, and the hand back to what it's doing. Up: the hand out to them, a beat, and
- * them with it to where he holds them. As far as they go (staff/Boss turns him most of the way round to them meanwhile), the hand's about as quick at its
+ * them with it to where he holds them. Up over the pots and spoons on the seasonings' rack before him either way, not through them (REST_WAY). As far as they
+ * go (staff/Boss turns him most of the way round to them meanwhile), the hand's about as quick at its
  * quickest as with a skewer from the fire to its plate. Not wanted any more on the way to them, the hand goes back without; wanted again on the way to the
  * rest, they come back with it: never there and back in a frame. Out of sight (his own figure hidden: out on the floor, upstairs), on their rest at once.
- * Pure: `tongsWanted` whether he's to have them, `tongsStep` a frame on, `tongsBeat` what the hand's at, `restWay` where it is.
+ * Pure: `tongsWanted` whether he's to have them, `tongsStep` a frame on, `tongsBeat` what the hand's at, `restWay` where it is, `turnedToRest` whether he's
+ * turned to them, `tongsDone` whether he's free to be off.
  */
 export type TongsMoveKind = 'up' | 'down'
 export type TongsState = {
@@ -71,8 +73,8 @@ export const tongsStart = (): TongsState => ({ at: 'rest', move: null, t: 0, bac
 
 /** each move: how long it takes (s), and its beats as shares of it (as staff/bossFan's) */
 export const TONGS_MOVES = {
-  down: { s: 0.8, carry: [0, 0.575], hold: [0.575, 0.65], back: [0.65, 1] },
-  up: { s: 0.9, reach: [0, 0.465], hold: [0.465, 0.535], carry: [0.535, 1] },
+  down: { s: 0.96, carry: [0, 0.479], hold: [0.479, 0.542], back: [0.542, 1] },
+  up: { s: 0.94, reach: [0, 0.489], hold: [0.489, 0.556], carry: [0.556, 1] },
 } as const
 /** (s) when into it they're down (let go of there), and when they're taken */
 export const LAID = TONGS_MOVES.down.hold[1] * TONGS_MOVES.down.s, TAKEN = TONGS_MOVES.up.reach[1] * TONGS_MOVES.up.s
@@ -134,18 +136,35 @@ export function tongsBeat(kind: TongsMoveKind, t: number, out: TongsBeat = tongs
 }
 
 type P3 = { x: number; y: number; z: number }
-/** the way over: `up`, so much over the straight line at its middle (off what it's over first, down onto the rest from above); `off`, no nearer his middle
- * than that but at its two ends (his body's 0.345 round) (his own model's units, about his own height) */
-export const REST_WAY = { up: 0.12, off: 0.42 }
-/** where the hand is `k` (0..1) of the way from `a` (as he has it otherwise) to `r` (on the rest), in his own frame, into `out`: up and round before him to
- * it, down onto it from above. By its bearing from his middle and how far out it is, so round him, never through */
+/** the way over: `up`, how far over the rest it's drawn up to between its two ends (it gets three quarters of the way there: over the pots and spoons on the
+ * rack before him, 33 cm over the table, and the fire's rim); `off`, no nearer his middle than that but at its two ends (his body's 0.345 round), nor further till
+ * it's up over them (the rack's edge is 0.5 off) (his own model's units, about his own height); `clear`, coming back from the rest, with no more than so much of
+ * the way behind it still (1 on the rest .. 0 as he has it) it's up over what stands beside it (turnedToRest) */
+export const REST_WAY = { up: 0.36, off: 0.42, clear: 0.4 }
+/** where the hand is `k` (0..1) of the way from `a` (as he has it otherwise) to `r` (on the rest), in his own frame, into `out`: up from the one, over before
+ * him, and down onto the other from right above it. By its bearing from his middle and how far out it is, so round him, never through. (Across as it rose, and
+ * down as it came over: 18 cm into the seasonings' pots on its way out from his side and back, and into the table's edge, measured 2026-12-23) */
 export function restWay<T extends P3>(k: number, a: P3, r: P3, out: T): T {
-  const mid = 4 * k * (1 - k), from = Math.atan2(a.x, a.z), by = Math.atan2(r.x, r.z) - from
-  const at = from + Math.atan2(Math.sin(by), Math.cos(by)) * k
+  const j = 1 - k, over = Math.max(a.y, r.y + REST_WAY.up)
+  // (across by `h`: only once it's off the one, all but there as it comes down onto the other)
+  const h = smooth(k), from = Math.atan2(a.x, a.z), by = Math.atan2(r.x, r.z) - from
+  const at = from + Math.atan2(Math.sin(by), Math.cos(by)) * h
   const da = Math.hypot(a.x, a.z), dr = Math.hypot(r.x, r.z), end = Math.min(da, dr, REST_WAY.off)
-  const o = Math.max(da + (dr - da) * k, end + (REST_WAY.off - end) * Math.min(1, mid * 1.5))
-  out.y = a.y + (r.y - a.y) * k + REST_WAY.up * mid
+  const o = Math.max(da + (dr - da) * h, end + (REST_WAY.off - end) * Math.min(1, 8 * h * (1 - h)))
+  out.y = j * j * j * a.y + 3 * j * k * over + k * k * k * r.y
   out.x = o * Math.sin(at)
   out.z = o * Math.cos(at)
   return out
 }
+
+const TURN_BEAT = tongsBeatOf()
+/** whether he's turned to their rest: on his way there; and coming back from it, with them or without, till his hand's up over what stands beside it. (Turned back in the frame
+ * he took them, they were swung round with him before they were up: in among the seasonings' pots on the rack before him, 20 cm deep) */
+export function turnedToRest(s: TongsState) {
+  if (s.move === null) return false
+  const b = tongsBeat(s.move, s.t, TURN_BEAT)
+  return (!s.back && s.t < (s.move === 'up' ? TAKEN : LAID)) || (b.held ? b.over : b.reach) > REST_WAY.clear
+}
+/** they're down and his hand up and back from them, over what stands between: he can be off. (Off as he let go of them, his hand still out there, it went to his
+ * side through it) */
+export const tongsDone = (s: TongsState) => tongsHome(s) && !turnedToRest(s)

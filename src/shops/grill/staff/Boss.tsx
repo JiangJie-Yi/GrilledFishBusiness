@@ -275,7 +275,7 @@ import { NO_RAY } from '@/scene/interact/pickable'
 import { CLOTH_MAT, foldedCloth } from '@/scene/props/clothShapes'
 import { FAN_FLICK, UCHIWA_URL, fanStroke, uchiwaInHand } from '@/scene/people/uchiwa'
 import { FAN_MOVES, canFan, fanBeat, fanBeatOf, fanHome, fanStart, fanStep, type FanMoveKind, type FanNow } from '@/game/staff/bossFan'
-import { LAID, TAKEN, restWay, tongsBeat, tongsBeatOf, tongsHome, tongsStart, tongsStep, tongsWanted, type TongsFor, type TongsMoveKind, type TongsNow } from '@/game/staff/tongsRest'
+import { restWay, tongsBeat, tongsBeatOf, tongsDone, tongsHome, tongsStart, tongsStep, tongsWanted, turnedToRest, type TongsFor, type TongsMoveKind, type TongsNow } from '@/game/staff/tongsRest'
 import { DUE, isDue } from '@/game/staff/ownerDue'
 import { FAN_LEAN, WAIST_P, WAIST_Q, fanMoving, fanPoseOf, fanRest, holderPose, type FanFrom } from './bossFanPose'
 import { GIVE, backOn2, follow, giveWay, type Floor, type GiveWay } from '@/game/staff/giveWay'
@@ -2575,9 +2575,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   const restSt = useRef(tongsStart())
   const restHand = useRef({ on: false, start: new THREE.Vector3(), q: new THREE.Quaternion(), mv: null as TongsMoveKind | null, mt: 0, turn: null as number | null,
     asked: -1e9, since: -1 })
-  /** asked by one of his ways off, nothing else in its way: his tongs down on their rest (no: he puts them down now, asked again) */
+  /** asked by one of his ways off, nothing else in its way: his tongs down on their rest, his hand back up from it (no: he puts them down now, asked again) */
   const putBy = () => {
-    if (tongsHome(restSt.current)) return true
+    if (tongsDone(restSt.current)) return true
     restHand.current.asked = SEEN.ms
     return false
   }
@@ -3981,7 +3981,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     }
     // (item 1561: worn out as the shop shuts with his fan still on him, his futon kept in mind (TO_BED) till it's back in its holder)
     // (item 1836: or the hood not switched off yet; item 1843: or his tongs in his hand)
-    if ((!offIn || !tongsHome(ts)) && bd.phase === 'off' && !edit && !open && (shutting || hourEnded) && sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true
+    if ((!offIn || !tongsDone(ts)) && bd.phase === 'off' && !edit && !open && (shutting || hourEnded) && sleepsDown(BOSS_BODY.fatigue)) TO_BED.now = true
     if (bd.phase === 'off' && !edit && !open && !away.current && m.parent && BOSS_BED.way && BOSS_BED.frame && !hourDue && !bathWait.current && !nightHer && offIn && !bagUp
       && (((shutting || hourEnded) && sleepsDown(BOSS_BODY.fatigue)) || TO_BED.now) && putBy()) {
       TO_BED.now = false
@@ -5918,15 +5918,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       REST_IS.free = can && Math.abs(Math.atan2(REST_AT.x, REST_AT.z)) < REST_HAND.round
       tongsStep(ts, REST_IS, dt)
       TONGS_HAND.busy = ts.move !== null || ts.at === 'hand'; TONGS_HAND.move = ts.move; TONGS_HAND.t = ts.t
-      // (turned toward it till they're down, or taken)
-      const goesTo = ts.move === null ? can && REST_IS.near && REST_IS.want !== (ts.at === 'hand') : !ts.back && ts.t < (ts.move === 'up' ? TAKEN : LAID)
+      // (turned toward it on his way there, and back again only once his hand's up over the seasonings beside it)
+      const goesTo = ts.move === null ? can && REST_IS.near && REST_IS.want !== (ts.at === 'hand') : turnedToRest(ts)
       rh.turn = null
       if (goesTo && REST_IS.seen && own && m.parent) {
         m.parent.worldToLocal(own.localToWorld(REST_AT))
         rh.turn = Math.atan2(REST_AT.x - s.x, REST_AT.z - s.z) * REST_HAND.turn
       }
       // (what the floor's jobs wait for as they ask for him: his hands empty, or he's not to be seen here)
-      OWNER_DUE.clear = !REST_IS.seen || (tongsHome(ts) && !OWNER_GRILL.toDo && !fs.move && fs.at !== 'hand' && !cordPull.current)
+      OWNER_DUE.clear = !REST_IS.seen || (tongsDone(ts) && !OWNER_GRILL.toDo && !fs.move && fs.at !== 'hand' && !cordPull.current)
     }
 
     // ---- (item 1829, the owner's 「目前的動作太過拘束、死板，尤其是正在燒烤的時候」) what he acts out over it (staff/bossActing): the whole of him first, before
@@ -6034,6 +6034,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           wantR = NaN
         }
       }
+      // (item 1843: them on their way up off their rest or down onto it still: from there to where he has them standing by, over the seasonings' rack before him;
+      // not out to it yet, low among its pots)
+      if (ts.move) { R.set(-0.08, 0, 0.27); wantR = at(0.3) }
     } else if (act === 'dab') {
       // (the right hand out over the fire: the fingers rubbing salt off in quick little flicks, a brush drawn to and fro, a spoon tapped;
       // the left held at his chest)
