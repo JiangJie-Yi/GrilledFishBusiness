@@ -13,6 +13,7 @@ import { bareOf, type SpecsSay } from '@/game/staff/specsAside'
 import { airbrush, gradientMap } from '@/scene/people/Person3D'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, type SkinPiece } from '@/scene/people/rigidSkin'
 import { HeldUmbrella, type Carrier } from '@/scene/people/heldUmbrella'
+import { joinFigures } from '@/scene/people/figureCarry'
 import { OUT_RAIN } from '@/game/staff/rainTrip'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
@@ -2445,6 +2446,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     FIGURES.set(m, 'owner')
     return () => { KITCHEN_FOLK.delete(m); FIGURES.delete(m) }
   }, [])
+  // (item 1843: one of those he's drawn by, the others the floor's (guestbar/ownerWalker): what's drawn goes from one to the next with nothing jumping)
+  useEffect(() => joinFigures('owner', root, () => mover.current), [root])
   const body = useRef<THREE.Group>(null)
   const parts = useMemo(() => ({
     handR: root.getObjectByName('BossHandR'),

@@ -195,7 +195,7 @@ import { BALL_SHEETS, BALLS_UP, BASKET_S, DISH_GRAB, DISH_S, PAIR_GRAB, PAIR_S, 
   pairToTake, placeClear, closeUpHolds } from '@/game/service/closeUp'
 import { BASKET_TOP, TISSUE_R } from './roasting/bins'
 import { MOP_KIT, SWEEP_KIT, STORE_PASS, STORE_STATE } from './bar'
-import { STOOL_STEPPERS, STOOL_WAITS, STOOL_WAIT_MOST, GUESTS_AFOOT, bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_REST, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, fridgePick, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack, TAKEOUT_NIGHT } from './bar'
+import { STOOL_STEPPERS, STOOL_WAITS, STOOL_WAIT_MOST, GUESTS_AFOOT, bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_REST, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, PLATE_STACK_ALONG, PLATE_STACK_ACROSS, readyAlong, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, fridgePick, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, crewAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack, TAKEOUT_NIGHT } from './bar'
 import { CAT_FEED, COAL_ROUND, SEEN, SELF_DRINK, drinkGone, emptyOf, pullOut, seenLately } from './bar'
 import { CALM_ASK, PREP_JOB, RICE_ERRAND, SIDE_EATING, kidTreat, WATER_DISP, UTILITY } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
@@ -2225,10 +2225,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     who?: string
     /** (item 1098) the bowls being filled are for the customer whose food's ready at the plating place (`slot`, claimed): over to it with
      * them after, and out with both on one tray */
-    thenFood?: boolean
-    /** (item 845) the second cook just handed back to his own figure at the board: this one shown a frame or two more, till that one's up
-     * (Roasting's CrewWalk shows it in its own frame step, maybe the next: between them, neither was drawn) */
-    handBack?: number }[]>([])
+    thenFood?: boolean }[]>([])
   const waiterObjs = useRef<(THREE.Group | null)[]>([])
   /** the takeaway boxes in servers' hands, one for each server */
   const waiterBoxes = useRef<(THREE.Group | null)[]>([])
@@ -7982,7 +7979,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             pl.len = pathLength(pl.path)
           }
         }
-        if (plater) PLATER_OUT.id = on ? plater.id : null; else ownerAway('plate', on)
+        if (plater) crewAway(PLATER_OUT, on ? plater.id : null); else ownerAway('plate', on)
       }
       // (worn out, at half pace (the owner's))
       pl.t += step * paceOfStaff(plater?.id)
@@ -8782,6 +8779,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // head's widest, 2 cm off it): the counter's at half his height now (bar.ts's WORK_TOP))
         // (item 1832: the second cook gone to the irons in the third's bay, let into it as he is (roasting/hearthGuard))
         if (plater && plater.role !== 'sous') FIGURES.set(o, pl.fire === 'coal' || pl.fire === 'tidy' ? 'sous' : 'other')
+        // (item 1843: the owner's tray put by on his last steps home, as from the floor's jobs)
+        o.userData.trayDown = !plater && pl.n <= 0 && (pl.phase === 'settle' || (pl.phase === 'home' && pl.len - pl.t * SERVER_SPEED < TRAY_HOME))
         // (never the idle fanning of a cook at his place: his hands are full with the work here; bent forward to it: well down to the
         // sack on the floor, over the bucket on the table and the hearth to splash the water, a little over the crate and the soup)
         o.userData.fetcher = true
@@ -10873,7 +10872,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (HELPER_OUT.id === aide.id) {
           if (board && Math.hypot(w.pos.x - board.x, w.pos.z - board.z) > 0.05) { go(kitchenRoute(homeOf(wi).at, w.pos), 'back'); return }
           w.yaw = boardYaw()
-          if (Math.abs(Math.atan2(Math.sin(w.yaw - (w.look ?? w.yaw)), Math.cos(w.yaw - (w.look ?? w.yaw)))) < 0.12) { HELPER_OUT.id = null; w.handBack = 2 }
+          if (Math.abs(Math.atan2(Math.sin(w.yaw - (w.look ?? w.yaw)), Math.cos(w.yaw - (w.look ?? w.yaw)))) < 0.12) crewAway(HELPER_OUT, null)
         } else if (w.t >= 0.25) {
           w.t = 0
           if (board) { w.pos.copy(board); w.yaw = w.look = boardYaw() }
@@ -10917,7 +10916,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1525: what he'd take were he free, for his round to hold the odd jobs of his spare time for it)
           HELPER_OUT.wanted = open && !SHOP.leaving && helper?.id === aide.id && runnerJobs(serversBusy).length > 0
           if (free) {
-            const out = (path: THREE.Vector3[], phase: WaiterPhase) => { HELPER_OUT.id = aide.id; HELPER_OUT.heldFrom = -1; go(path, phase) }
+            const out = (path: THREE.Vector3[], phase: WaiterPhase) => { crewAway(HELPER_OUT, aide.id); HELPER_OUT.heldFrom = -1; go(path, phase) }
             const ready = readySlot()
             const box = runnerBox()
             const jobs = runnerJobs(serversBusy)
@@ -10938,7 +10937,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
                 return
               }
               // (a customer's bowls filled and waiting at the counter as long)
-              if (job === 'bowls' && takeBowls()) { HELPER_OUT.id = aide.id; HELPER_OUT.heldFrom = -1; return }
+              if (job === 'bowls' && takeBowls()) { crewAway(HELPER_OUT, aide.id); HELPER_OUT.heldFrom = -1; return }
               // (the third cook swamped: a customer's rice and soup filled by him, at the cooker and the pot, and taken straight out)
               if (job === 'fill') {
                 const b = nextBowls()
@@ -13144,8 +13143,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           || w.phase === 'setGo')
           // (item 1406: sooner for clearing: the tray's lifted over the bar's top on the way up to it)
           && w.len - rampedAlong(w.t, w.len) > (w.phase === 'clearGo' ? HUG_CLEAR : HUG_AHEAD)
-        o.userData.trayEmpty = going || w.phase === 'idle' || w.phase === 'toWait' || w.phase === 'askGo' || w.phase === 'askAt'
-          || (w.phase === 'back' && w.run === null && !w.keys.length && !(w.carry ?? []).length && !w.stack)
+        const emptied = w.phase === 'back' && w.run === null && !w.keys.length && !(w.carry ?? []).length && !w.stack
+        o.userData.trayEmpty = going || w.phase === 'idle' || w.phase === 'toWait' || w.phase === 'askGo' || w.phase === 'askAt' || emptied
+        // (item 1843: the owner's put by on his last steps home (guestbar/ownerWalker lets it down): his own figure has none, and it was gone as he went over to it)
+        if (emptied && ownerServes && wi !== H && w.len - rampedAlong(w.t, w.len) < TRAY_HOME) { w.trayDown = true; o.userData.trayDown = true }
       }
       // (item 675: with it put by, what they've in their hands held before them as it would be: a takeaway's bag (drawn where a plate on the
       // tray rides), the skewers' bundle (on the tray's place but at the sink); else their hands at their sides)
@@ -13816,10 +13817,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (the owner's figure here only while he's out serving: at his place, Roasting draws him; out washing up, his washing figure (item 216:
         // this one was shown whenever he was out for anything, a second owner standing by the pass while he washed at the sink))
         // (item 1842: nor one gone home already, the shop just shut, till the redraw takes them off)
-        o.visible = wi === H ? !!aide && !goneHome(aide.id) && (HELPER_OUT.id === aide.id || (w.handBack ?? 0) > 0) : ownerServes ? OWNER_OUT.by === 'serve' : !goneHome(servers[wi]?.id ?? `server${wi}`)
+        o.visible = wi === H ? !!aide && !goneHome(aide.id) && HELPER_OUT.id === aide.id : ownerServes ? OWNER_OUT.by === 'serve' : !goneHome(servers[wi]?.id ?? `server${wi}`)
         // (item 1393: nothing in hand, stood at their post inside the gate: aside for the others on their way by them)
         o.userData.standby = !ownerServes && wi !== H && w.phase === 'idle' && w.run === null
-        if (wi === H && w.handBack) w.handBack--
         o.position.copy(w.pos)
         o.position.y += (standOf(o)?.y ?? 0) + (stoolLifts.current.get(o) ?? stoolLift(o, w.pos, tick(dt)))
         shadeUnder(o, staffStand(o))
@@ -15116,13 +15116,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         <group ref={(o) => {
           const was = platerObj.current
           if (was && was !== o) { KITCHEN_FOLK.delete(was); FIGURES.delete(was) }
-          platerObj.current = o
+          platerObj.current = PLATER_OUT.walker = o
           // (out from his place and back to it: the third cook's is his bay, the second cook's his board; none, the owner)
           // (item 1580: the owner's, out on his own rice of an afternoon (ownerRice), the third cook left at theirs)
           if (o) { KITCHEN_FOLK.add(o); FIGURES.set(o, !plater || ownerRice ? 'owner' : plater.role === 'sous' ? 'sous' : 'other') }
         }} name="plater-walker" scale={STAFF_SCALE} visible={false}>
           <BlobShadow r={0.17} />
-          {plater && !ownerRice ? <StaffFigure id={plater.id} role={plater.role} look={plater.look} /> : <OwnerWalker />}
+          {plater && !ownerRice ? <StaffFigure id={plater.id} role={plater.role} look={plater.look} swaps /> : <OwnerWalker />}
         </group>
       )}
       {carryKit}
@@ -15212,11 +15212,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         <group key={`helper-${aide.id}`} ref={(o) => {
           const was = waiterObjs.current[H]
           if (was && was !== o) { KITCHEN_FOLK.delete(was); FIGURES.delete(was) }
-          waiterObjs.current[H] = o
+          waiterObjs.current[H] = HELPER_OUT.walker = o
           if (o) { KITCHEN_FOLK.add(o); FIGURES.set(o, aide.role === 'sous' ? 'sous' : 'other'); o.userData.staffId = aide.id }
         }} scale={STAFF_SCALE} visible={false}>
           <BlobShadow r={0.17} />
-          <StaffFigure id={aide.id} role={aide.role} look={aide.look} tray />
+          <StaffFigure id={aide.id} role={aide.role} look={aide.look} tray swaps />
         </group>
       )}
       {/* (item 767: each one a component of its own (Customer), given what it shows, drawn again only as that changes) */}
@@ -15584,6 +15584,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffPick: STAFF_PICK, __pickHands: PICK_HANDS })
 /** (item 1386) scratch for bossYaw; how long the owner turns at his place to his own figure's way at most before he's let go to it (s) */
 const BOSS_FACE = new THREE.Vector3(), BOSS_FACE0 = new THREE.Vector3(), HOME_TURN_MOST = 1.2
+/** (item 1843) how far from his place on his way home the owner puts his tray by (the bar's measure): what ownerWalker takes to let it down, and a little */
+const TRAY_HOME = 0.85
 const BACK_DIR = new THREE.Vector3()
 /** where the owner is on an errand of his own in the kitchen (bossWash, bossCoal; the bar's frame): his way and how long he's been on it (s), where
  * he is and faces; back at his place, how long he's been turning there to the way his own figure faces (s), how many times he's gone on from there to it,
