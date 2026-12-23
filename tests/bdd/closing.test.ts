@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { ASK_S, BAG_STEP, CLOSE_PACE, LET_BY_MIN, MOP_LEAST, MOP_SAT, OVER_BEAT_MIN, OVER_BEAT_MS, ROUNDS, ROUND_LEAST, ROUND_WAIT, SEEN_OUT_MIN, SHUT_MOST, SIP_BY_MIN, STUCK_MIN, SWEEP_OFF, UNSEEN_MS, UNSEEN_OUT_MIN, UNSEEN_OUT_MS, askBow, askNext, bagGoesOut, bagWaits, barLeft, clearsOnTheWay, comesUp, cookHelps, cookTakes, foodToCome, furtherOn, keepsSweepOff, loopTurns, mayWindUp, mopsAfter, newBarNows, newPlaceNow, newStuck, nextPlace, nextRound, nightOver, oneWay, readyFor, roundDue, seenNow, sipsBeforeHome, stuckStep, tally, toMop, toServe, windsUp, type BarNow, type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
+import { ASK_S, BAG_STEP, CLOSE_PACE, LET_BY_MIN, MOP_BY_MIN, MOP_LEAST, MOP_SAT, OVER_BEAT_MIN, OVER_BEAT_MS, ROUNDS, ROUND_LEAST, ROUND_WAIT, SEEN_OUT_MIN, SHUT_MOST, SIP_BY_MIN, STUCK_MIN, SWEEP_OFF, UNSEEN_MS, UNSEEN_OUT_MIN, UNSEEN_OUT_MS, askBow, askNext, bagGoesOut, bagWaits, barLeft, clearsOnTheWay, comesUp, cookHelps, cookTakes, foodToCome, furtherOn, keepsSweepOff, loopTurns, mayWindUp, mopsAfter, newBarNows, newPlaceNow, newStuck, nextPlace, nextRound, nightOver, oneWay, readyFor, roundDue, seenNow, sipsBeforeHome, stuckStep, tally, toMop, toServe, windsUp, type BarNow, type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
 import { SEEN_MOST } from '@/game/guests/lastOrders'
 import { CLOSE_ASK } from '@/data/talkLines'
 import { clockIn, clockOut, goneHome, ON_DUTY, SHOP } from '@/game/world/shopState'
@@ -209,11 +209,12 @@ feature('收店分給還在的人同時做，從最後點餐就開始收（第 1
   scenario('掃完接著拖地，拖得完才拖，不為了拖地留人', ({ given, then, and, but }) => {
     const bar = (kept: number[], swept: number[]) => Array.from({ length: 8 }, (_, s): PlaceNow => ({ ...newPlaceNow(), kept: kept.includes(s), eating: kept.includes(s), swept: swept.includes(s) }))
     given('打烊了，還有三位在吃，另一張吧台掃好了', (w) => { w.at = bar([0, 1, 2], [4, 5, 6, 7]) })
-    then('掃的人把掃把放好，順手把拖把拿出來', (w) => { expect(toMop(w.at, [4, 4])).toBe(4); expect(mopsAfter(toMop(w.at, [4, 4]), 3, true)).toBe(true) })
+    then('掃的人把掃把放好，順手把拖把拿出來', (w) => { expect(toMop(w.at, [4, 4])).toBe(4); expect(mopsAfter(toMop(w.at, [4, 4]), 3, true, 40)).toBe(true) })
     and('還沒掃的、旁邊有人在吃的，不拖', () => { expect(toMop(bar([0], [1, 2, 3, 4]), [4, 4])).toBe(3) })
-    but('只掃了兩格，等下一次一起', () => { expect(mopsAfter(MOP_LEAST - 1, 5, true)).toBe(false) })
-    and('最後幾位要走了才掃完的，留到隔天開店前拖', () => { expect(mopsAfter(8, MOP_SAT - 1, true)).toBe(false) })
-    and('還沒打烊就只剩一兩位，有的是時間，照拖', () => { expect(mopsAfter(6, 1, false)).toBe(true) })
+    but('只掃了兩格，等下一次一起', () => { expect(mopsAfter(MOP_LEAST - 1, 5, true, 5)).toBe(false) })
+    and('最後幾位要走了才掃完的，今晚不拖', () => { expect(mopsAfter(8, MOP_SAT - 1, true, 45)).toBe(false) })
+    and('還沒打烊就只剩一兩位，有的是時間，照拖', () => { expect(mopsAfter(6, 1, false, -1)).toBe(true) })
+    and('客人早早走光、打烊沒多久就掃完的晚上，拖完再走', () => { expect(mopsAfter(8, 0, true, MOP_BY_MIN - 1)).toBe(true); expect(mopsAfter(8, 0, true, MOP_BY_MIN)).toBe(false) })
   })
   scenario('一個位子照順序收：盤子、筷子碟子、椅子，才掃那一格、收墊紙', ({ given, when, then, and, but }) => {
     /** both counters' together */

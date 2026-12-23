@@ -250,10 +250,10 @@ export function toMop(at: readonly PlaceNow[], perCounter: readonly number[]) {
   }
   return n
 }
-/** the aisle mopped behind the sweep by whoever swept it, the mop taken out as the broom's put back: with this many stretches of it or more to do, and time for it, before closing or with this
- * many still sat past it. Not with the last of them going, nor the staff: it keeps nobody in */
-export const MOP_LEAST = 4, MOP_SAT = 3
-export const mopsAfter = (ready: number, sat: number, closing: boolean) => ready >= MOP_LEAST && (!closing || sat >= MOP_SAT)
+/** the aisle mopped behind the sweep by whoever swept it, the mop taken out as the broom's put back: with this many stretches of it or more to do, and time for it, before closing, with this
+ * many still sat past it, or on a quiet night swept this soon after it (`late`, the game's minutes past closing). Not with the last of them going, nor the staff: it keeps nobody in */
+export const MOP_LEAST = 4, MOP_SAT = 3, MOP_BY_MIN = 25
+export const mopsAfter = (ready: number, sat: number, closing: boolean, late: number) => ready >= MOP_LEAST && (!closing || sat >= MOP_SAT || late < MOP_BY_MIN)
 /** sweeping as they go along the aisle, how much of their walk they go at (one place to the next took a stop at each, two and a half of the game's minutes of it); and how long they're
  * at it where the way ends (their pace's seconds) */
 export const SWEEP_WALK = 0.36, SWEEP_END_S = 0.9

@@ -11733,7 +11733,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           w.phase = 'kitHold'
           w.t = 0
           // (item 1842: with time for it: it was mopped with everything else done and the rest gone home)
-          if (takesMop(MOP_KIT.out || MOP_KIT.by !== null, mopNextSeat(wi) < 0) && mopsAfter(toMop(lookPlaces(), seatsPer), WINDING.sat, SHOP.closing)) { MOP_KIT.by = wi; w.mopNext = 'tidy' }
+          if (takesMop(MOP_KIT.out || MOP_KIT.by !== null, mopNextSeat(wi) < 0) && mopsAfter(toMop(lookPlaces(), seatsPer), WINDING.sat, SHOP.closing, SHOP.late)) { MOP_KIT.by = wi; w.mopNext = 'tidy' }
         }
         else go([...backPath(wi, from).slice(0, -2), w.pos.clone()], 'back')
       }
