@@ -23,6 +23,10 @@ import { getClock } from '@/ui/kit/clockStore'
 import { businessDay } from '@/game/world/weather'
 import { UP_WITH } from '@/shops/grill/bar'
 import { afterActs } from '@/game/staff/afterWork'
+import { wageOf } from '@/game/staff/hiring'
+import { ROLES } from '@/data/staff'
+import { worksNow } from '@/app/core/worksNow'
+import { ownerCard, staffCard } from './staffCard'
 import { StaffPop } from '@/ui/panels/StaffPop'
 import { personName } from '@/data/people'
 import { urgeWait } from '@/game/staff/urge'
@@ -69,10 +73,10 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
   const { dish } = kitchenCore
   const { editOn } = panelsPart
   const { guide, guideDone, tipLater, tipPut, tipsSeen } = guidePart
-  const { daySum } = dayLogPart
+  const { dayLog, daySum } = dayLogPart
   const { clockDay, closing, dayDone, leaving } = shopDayPart
-  const { closeStaffPop, staffPop } = staffPart
-  const { closeOutfit, closeTill, outfitOpen, tillAll, tillDrawer, tillLedger, tillLocked, tillTake, tillTakings } = ownerTillPart
+  const { bossFatigue, closeStaffPop, payOf, staffPop } = staffPart
+  const { closeOutfit, closeTill, outfitOpen, owner, tillAll, tillDrawer, tillLedger, tillLocked, tillTake, tillTakings } = ownerTillPart
   const { menuByRef } = menuPart
   const { tipGo } = navigationPart
   const { glBroke, glLost } = devicePart
@@ -111,6 +115,8 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
       {(() => {
         // (any of the hired, on today's shift or not: one living upstairs on their day off clicked is after work's too (item 1164))
         const w = staffPop ? hiredOf(dish.id).find((x) => x.id === staffPop.id) : undefined
+        // (item 1860: the owner's own card, from his face on the office's roster)
+        const boss = staffPop?.id === 'owner'
         const r = w ? hired[dish.id]?.[w.id] : undefined
         const h = w ? hoursToday(w.id) : 0, done = r?.praised === dutyDay(ai), ok = !!w && !!r && canPraise(h, done)
         // (off duty (out of the door, up the stair, or not on today): after work's things instead (items 770, 796))
@@ -125,13 +131,18 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
           why: why === 'done' ? (act.dorm ? tl(lang, '今晚已經一起度過了', '今夜はもう一緒に過ごした', 'Already spent the evening together') : tl(lang, '今天已經說過了', '今日はもう声をかけた', 'Already thanked today'))
             : why === 'busy' ? tl(lang, '老闆今晚已經跟別人約好了', '今夜はもう先約がある', 'The owner’s evening is already spoken for')
             : why === 'bond' ? tl(lang, `再熟一點才行（好感 ${act.minBond} 以上）`, `もう少し打ち解けてから（好感度 ${act.minBond} 以上）`, `Once closer (bond ${act.minBond} or more)`) : null })) : null
+        const bossName = owner || tl(lang, '老闆', '店主', 'Owner')
+        const who = boss ? ownerCard(lang, bossName, bossFatigue, dayLog, ai ? dayStart.current : null)
+          : w && r ? staffCard(lang, w, r, ROLES[dish.id]?.find((x) => x.role === w.role), { hour: payOf(dish.id, w), market: wageOf(w.role, w) },
+            ai ? worksNow({ [w.id]: r }, dayStart.current).get(w.id) ?? null : null, ON_DUTY.out.has(w.id)) : null
         return (
-          <StaffPop lang={lang} at={w ? staffPop : null} name={w ? (SPEAKERS.get(w.id) ?? personName(w, lang)) : ''} praiseOk={ok}
+          <StaffPop lang={lang} at={w || boss ? staffPop : null} name={w ? (SPEAKERS.get(w.id) ?? personName(w, lang)) : boss ? bossName : ''} who={who} praiseOk={ok}
             praiseWhy={done ? tl(lang, '今天已經稱讚過了', '今日はもう褒めた', 'Already praised today')
               : ok ? tl(lang, `上了 ${h.toFixed(1)} 小時的班：稱讚（好感 +3）`, `${h.toFixed(1)} 時間勤務：褒める（好感度 +3）`, `On ${h.toFixed(1)} h: praise (bond +3)`)
                 : tl(lang, `上班滿 ${PRAISE_AFTER_H} 小時後才能稱讚`, `${PRAISE_AFTER_H} 時間働いてから褒められる`, `Praise after ${PRAISE_AFTER_H} hours on`)}
             urgeWait={w ? urgeWait(URGED.get(w.id), performance.now()) : 0}
-            after={after}
+            // (from the office, one not at work isn't there to be thanked or asked down)
+            after={boss || (off && staffPop?.sheet) ? 'away' : after}
             onPraise={popEv.onPraise} onUrge={popEv.onUrge} onAfter={popEv.onAfter} onClose={closeStaffPop} />
         )
       })()}

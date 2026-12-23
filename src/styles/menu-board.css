@@ -291,8 +291,6 @@
 }
 .ofc-seat:not(:disabled):hover { transform: translateY(-1px) scale(1.06); }
 .ofc-seat .avatar { border-radius: 50%; box-shadow: 0 1px 4px rgb(59 42 32 / 0.25); }
-.ofc-seat.is-owner { cursor: default; }
-.ofc-seat.is-owner:hover { transform: none; }
 /* (the owner's spirit round his face (item 444); item 1666: everyone's, on the roster and round the face on their card (.ofc-face, the same 40 px
    place): a faint track, the spirit's arc from the top round, green, amber below half, red worn out) */
 .ofc-seat-spirit { position: absolute; inset: -2px; width: 44px; height: 44px; transform: rotate(-90deg); pointer-events: none; }

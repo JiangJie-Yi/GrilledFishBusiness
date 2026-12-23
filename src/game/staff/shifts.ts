@@ -6,6 +6,7 @@
  * quarters, two thirds, then half); a day off and they're fresh again.
  */
 import { FATIGUE } from '@/data/fatigue'
+import type { DayWork, MonthWork } from './attendance'
 
 export type Shift = 'A' | 'B' | 'both'
 /** the crew that works business day `day` (1 the first): A on odd days, B on even */
@@ -44,7 +45,10 @@ export type Rota = { fatigue: number; shift?: Shift; streak?: number; last?: num
   afterDay?: number; thankDay?: number
   /** (item 1694, game/staff/scold) the business days they were told off by the owner (the last SCOLD_KEEP of them), and the day of his last
    * word of thanks to them after a rush */
-  scolds?: number[]; cheered?: number }
+  scolds?: number[]; cheered?: number
+  /** (item 1860, game/staff/attendance) their last days' attendance and pay, the latest last (none: a game kept from before it, or taken on
+   * since the last closing), and the month's so far */
+  att?: DayWork[]; mon?: MonthWork }
 /** a thing that moved someone's bond (item 696): the business day, what (praise, meal, gift, raise, cut, lodgeYes, lodgeNo, stayYes, stayNo,
  * night, day: the day's own ups and downs together), by how much, the gift if it was one */
 export type BondNote = { d: number; k: string; v: number; g?: string }

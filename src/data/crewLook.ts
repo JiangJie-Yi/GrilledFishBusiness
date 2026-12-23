@@ -31,7 +31,7 @@ export const WEAR: Record<CrewVariant, Wear> = {
   chefF: { coat: '#f5f0e6', collar: '#d8cfbd', neck: '#334066', head: 'cap' },
   server: { coat: '#334066', collar: '#2a3350', neck: '#2b3659', head: 'band', grid: true },
   serverF: { coat: '#6b243d', collar: '#f4efe2', neck: '#5c1c33', head: 'bun', flowers: true, obi: '#e8c45a' },
-  stock: { coat: '#6b704d', collar: '#5a5c40', neck: '#33332e', head: 'band', clip: true },
+  stock: { coat: '#6d7a49', collar: '#5a5c40', neck: '#33332e', head: 'band', clip: true },
   manager: { coat: '#4d382b', collar: '#231d19', neck: '#cfc7b8', head: 'hair', stripes: '#9e805c', kaku: '#292b38' },
   managerF: { coat: '#4d382b', collar: '#231d19', neck: '#cfc7b8', head: 'bun', stripes: '#9e805c', kaku: '#a8853d' },
 }

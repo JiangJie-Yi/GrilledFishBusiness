@@ -8,7 +8,7 @@ import { useDrag } from '@/ui/kit/useDrag'
 import type { Lang } from '@/data/i18n'
 import { peopleIn } from '@/data/peopleText'
 import type { Dish } from '@/data/menu'
-import { hireCap, isTired, ROLES, SKILLS, TIERS, type Worker } from '@/data/staff'
+import { hireCap, isTired, ROLE_EN, ROLES, SKILLS, TIERS, type Role, type Worker } from '@/data/staff'
 import { atCounter, counterFits, counterRoom } from '@/game/staff/counterCrew'
 import { CANDIDATES, fillHires, pickHires, replaceOf, ROLLS_PER_DAY } from '@/game/staff/hiring'
 import { DiceIcon, Glyph, SkillIcon, StatusIcon } from '@/ui/art/GameIcons'
@@ -76,6 +76,8 @@ type Props = {
   onStay?: (w: Worker, act: 'yes' | 'no' | 'end') => void
   /** the owner's own tiredness (0..100, item 444): his spirit round his face in the roster */
   bossFatigue?: number
+  /** (item 1860) a face on the roster clicked: their card (ui/panels/StaffPop) opened there, their pay and attendance out; the owner's by 'owner' */
+  onCard: (id: string, x: number, y: number, by: { left: number; right: number; foot: number }) => void
   onClose: () => void
   /** which tab is showing, and the research notebook and the books to show in their own */
   tab: OfficeTab
@@ -125,7 +127,7 @@ const spiritCls = (fatigue: number) => (isTired(fatigue) ? ' is-worn' : spiritOf
  */
 export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onReset, owner, tab, onTab, book, recipes, ledger, shopOpen = false, rollsLeft, onRoll, today, onShift,
   pairs, ties, atmos, mealWait, mealCost, tripWait, tripCost, onPraise, onMeal, onTrip, praiseOk, hoursOf, payOf, marketOf, onPay, lodgers = 0,
-  onLodge, onGift, onStay, bossFatigue = 0 }: Props) {
+  onLodge, onGift, onStay, bossFatigue = 0, onCard }: Props) {
   const roles = ROLES[dish.id] ?? []
   const people = CANDIDATES[dish.id] ?? []
   const ja = lang === 'ja'
@@ -136,9 +138,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
     每個空缺各雇一位最划算的人: 'Fill every opening with the best-value hire', '營業中不能解雇，請先閉店': 'Can’t dismiss while open: close first', 現金: 'Cash',
     男: 'M', 精神: 'Spirit', 經營: 'Office', 帳簿: 'Ledger', 老闆: 'Owner', 解雇: 'Dismiss', 速度: 'Speed', 重新開始遊戲: 'Start over', 雇用: 'Hire', 全: 'All', 班別: 'Shift', 疲勞: 'Tired', 空缺: 'Open', '能力減半・動作變慢': 'Half as able, slower', 替換: 'Swap in', '營業中不能替換，請先閉店': 'Not while open: close the shop first', 體力: 'Stamina', 點我徵人: 'Hiring',
     關閉: 'Close', 大廚: 'Head chef' }
-  // (each job's name in English: the roster's, the cards' headings)
-  const ROLE_EN: Record<string, string> = { chef: 'Sous chef', sous: 'Prep cook', server: 'Floor', cashier: 'Cashier', stock: 'Stockroom', manager: 'Manager' }
-  const roleOf = (r: { role: string; zh: string; ja: string }, short = false) =>
+  const roleOf = (r: { role: Role; zh: string; ja: string }, short = false) =>
     ja ? r.ja : lang === 'en' ? ROLE_EN[r.role] ?? r.zh : short ? r.zh.split('（')[0] : r.zh
   const t = (zh: string, jp: string) => (ja ? jp : lang === 'en' ? EN[zh] ?? zh : zh)
   /** the same with its English given (what's put together, a number in it, isn't in EN's table) */
@@ -185,6 +185,11 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
     const k = window.setTimeout(() => el.classList.remove('is-asked'), ASK_LIT_MS)
     return () => { window.clearTimeout(k); el.classList.remove('is-asked') }
   }, [focusAt, tab])
+  /** (item 1860) a face on the roster clicked: their card, beside this panel */
+  const card = (id: string, e: React.MouseEvent<HTMLElement>) => {
+    const p = e.currentTarget.closest('.office')!.getBoundingClientRect(), r = e.currentTarget.closest('.ofc-roster')!.getBoundingClientRect()
+    onCard(id, e.clientX, e.clientY, { left: p.left, right: p.right, foot: r.bottom })
+  }
   // (put on the page itself, over the menu and everything else)
   return createPortal(
     <>
@@ -210,8 +215,8 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
           cash={cash} lodgers={lodgers} roleName={roleName} onGift={onGift} onStay={onStay} /></div> : (
         <div className="ofc-staff" onScroll={(e) => { e.currentTarget.querySelector('.ofc-roster-bar')?.classList.toggle('is-scrolled', e.currentTarget.scrollTop > 2) }}>
           {/* the team as it stands, a strip of seats by job (the owner's: the big cards took over half the panel): the owner, then each job's
-              places, a small round face with its shift on it, or a dashed ring where one's open; a face takes you down to that person's card,
-              an open ring hires the best value for the job */}
+              places, a small round face with its shift on it, or a dashed ring where one's open; a face opens their card by it (item 1860: their pay and
+              attendance) and brings the list down to them, an open ring hires the best value for the job */}
           <div className="ofc-roster-bar">
           <div className="ofc-roster">
             <div className="ofc-roster-group">
@@ -222,12 +227,12 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                 {(() => {
                   const spirit = spiritOf(bossFatigue), worn = isTired(bossFatigue), asleep = BOSS_BODY.bed === 'asleep' || BOSS_BODY.bed === 'laying'
                   return (
-                    <span className={`ofc-seat is-owner${spiritCls(bossFatigue)}`}
+                    <button type="button" className={`ofc-seat is-owner${spiritCls(bossFatigue)}`} onClick={(e) => card('owner', e)}
                       title={`${owner || t('老闆', '店主')}${dot}${t('大廚（你）', '大将（あなた）')}${dot}${t('精神', '元気')} ${spirit}${worn ? `${dot}${t('疲勞', '疲労')}` : ''}${asleep ? `${dot}${t3('在一樓打地舖睡', '一階で布団を敷いて寝ている', 'asleep on a futon downstairs')}` : ''}`}>
                       <Avatar id="owner" look={{ female: false, age: 'middle' }} role="owner" size={38} />
                       <SpiritRing spirit={spirit} />
                       {asleep && <span className="ofc-seat-zz">{t3('睡', '寝', 'Zz')}</span>}
-                    </span>
+                    </button>
                   )
                 })()}
               </span>
@@ -247,7 +252,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                         return (
                           <button key={i} type="button" className={`ofc-seat${spiritCls(f)}${onToday(w) ? '' : ' is-off'}`}
                             title={`${personName(w, lang)}${dot}${t('精神', '元気')} ${spiritOf(f)}${isTired(f) ? `${dot}${t('疲勞', '疲労')}` : ''}`}
-                            onClick={() => document.getElementById(`ofc-${w.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+                            onClick={(e) => { document.getElementById(`ofc-${w.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); card(w.id, e) }}>
                             <Avatar id={w.id} look={w.look} role={w.role} size={38} />
                             <SpiritRing spirit={spiritOf(f)} />
                             <span className={`ofc-shift-tag is-${k}`}>{k === 'both' ? t('全', '通') : k}</span>

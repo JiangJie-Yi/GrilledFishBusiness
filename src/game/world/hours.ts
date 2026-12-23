@@ -109,13 +109,14 @@ export function crewPay(crew: readonly { wage: number; since?: number; gone?: bo
     const min = Math.min(minutes, now - w.since)
     const p = payFor(w.wage, min, minute, now - w.since)
     pay += p.pay; over += p.over; night += p.night
-    each.push({ pay: p.pay, min })
+    each.push({ pay: p.pay, min, over: p.over, night: p.night, overMin: p.over > 0 ? min : 0, nightMin: p.night > 0 ? min : 0, from: w.since, to: now })
   }
   return { pay, over, night, each }
 }
-/** what one of the staff was paid and for how many of the shop's minutes */
-export type Paid = { pay: number; min: number }
-const UNPAID: Paid = Object.freeze({ pay: 0, min: 0 })
+/** what one of the staff was paid and for how many of the shop's minutes; (item 1860, for their own sheet) of the pay, the two premiums, the
+ * minutes each was for, when they came in to their place and the last minute they were paid for (the game's, from day 0) */
+export type Paid = { pay: number; min: number; over: number; night: number; overMin: number; nightMin: number; from: number; to: number }
+const UNPAID: Paid = Object.freeze({ pay: 0, min: 0, over: 0, night: 0, overMin: 0, nightMin: 0, from: 0, to: 0 })
 /**
  * (item 1468, the owner's 「記得要當天上班才會支薪」, 2026-12-11: item 336's again) The day's pay kept one by one, as it's paid (crewPay's
  * `each`, the crew's `ids` in its order): a new business `day` begun afresh, only those paid anything kept
@@ -126,7 +127,10 @@ export function tallyPay(book: { day: number; each: Map<string, Paid> }, day: nu
     const e = each[i]
     if (!e || e.pay <= 0) continue
     const was = book.each.get(ids[i])
-    if (was) { was.pay += e.pay; was.min += e.min } else book.each.set(ids[i], { pay: e.pay, min: e.min })
+    if (was) {
+      was.pay += e.pay; was.min += e.min; was.over += e.over; was.night += e.night
+      was.overMin += e.overMin; was.nightMin += e.nightMin; was.to = e.to
+    } else book.each.set(ids[i], { ...e })
   }
 }
 /** the day's pay as the closing sheet tells it, of those taken on (`hired`): how many were paid (in that day), their hours together, and how

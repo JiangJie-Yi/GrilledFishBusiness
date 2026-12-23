@@ -66,7 +66,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   const { replayGuide } = guidePart
   const { dayLog } = dayLogPart
   const { clockDay, lateNow } = shopDayPart
-  const { atmosNow, bossFatigue, changePay, gift, giveMeal, giveTrip, hire, lodge, lodgerCount, mealDay, tripDay, pairs, ties, payOf, praise, rollApplicants, rolls, stay } = staffPart
+  const { atmosNow, bossFatigue, changePay, gift, giveMeal, giveTrip, hire, lodge, lodgerCount, mealDay, tripDay, pairs, ties, payOf, praise, rollApplicants, rolls, setStaffPop, stay } = staffPart
   const { closeRating, onBuyReviews, openRating, reviewPop, toggleRating } = guestsPart
   const { ignite, openLedger, opened, owner, setAsking, setSpotOn, tillSum, toggleTill } = ownerTillPart
   const { menuByRef } = menuPart
@@ -239,6 +239,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             onPraise={(w) => praise(dish.id, w)} onMeal={() => giveMeal(dish.id)}
             praiseOk={(w) => canPraise(hoursToday(w.id), hired[dish.id]?.[w.id]?.praised === dutyDay(ai))} hoursOf={(w) => hoursToday(w.id)}
             bossFatigue={bossFatigue}
+            onCard={(id, x, y, by) => setStaffPop({ id, x, y, by, sheet: true })}
             payOf={(w) => payOf(dish.id, w)} marketOf={(w) => wageOf(w.role, w)} onPay={(w, dir) => changePay(dish.id, w, dir)}
             lodgers={lodgerCount(dish.id)} onLodge={(w, act) => lodge(dish.id, w, act)}
             onGift={(w, g) => gift(dish.id, w, g)} onStay={(w, act) => stay(dish.id, w, act)}

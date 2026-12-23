@@ -6,6 +6,7 @@ import { dozePace } from '@/game/staff/doze'
 import { nudgePace } from '@/game/staff/dozeNudge'
 import { SCOLD_NOW, stungPace } from '@/game/staff/scold'
 import { musicBuffs } from '@/game/world/music'
+import type { Paid } from '@/game/world/hours'
 
 /**
  * Where the shop is in closing (App writes it, the scenes read it): `closing` once the owner has shut up for the day, so no
@@ -40,7 +41,7 @@ export const SHOP = keep(import.meta.hot, 'SHOP', { closing: false, leaving: fal
 export const dutyDay = (open: boolean) => (open && SHOP.counted ? SHOP.day : SHOP.day + 1)
 /** (item 1468, the owner's 「記得要當天上班才會支薪」) each one's pay on the business day `day` (SHOP.day's) so far, as App pays it (game/hours'
  * tallyPay): the closing sheet's who was in and for how long */
-export const PAID = keep(import.meta.hot, 'PAID', { day: -1, each: new Map<string, { pay: number; min: number }>() })
+export const PAID = keep(import.meta.hot, 'PAID', { day: -1, each: new Map<string, Paid>() })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __shop?: typeof SHOP }).__shop = SHOP
 /**
  * Who of the staff is clocked in (item 336): each one from when they're in at their place as the shop opens (the game's minutes from day 0;

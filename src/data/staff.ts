@@ -54,6 +54,8 @@ const STAFFING = (chef: string, sous: string, chefJa: string, sousJa: string) =>
   { role: 'cashier' as Role, max: 2, want: 1, zh: '收銀', ja: 'レジ' },
   { role: 'stock' as Role, max: 1, zh: '倉儲（叫貨・補貨）', ja: '仕入れ' },
 ]
+/** each job's name in English (the roster's, the cards') */
+export const ROLE_EN: Record<Role, string> = { chef: 'Sous chef', sous: 'Prep cook', server: 'Floor', cashier: 'Cashier', stock: 'Stockroom', manager: 'Manager' }
 export type Job = { role: Role; max: number; want?: number; hires?: number; zh: string; ja: string }
 export const ROLES: Record<string, Job[]> = {
   grilledfish: STAFFING('二廚（取料・穿串）', '三廚（擺盤・顧火・收拾）', '二番手', '追い回し'),
