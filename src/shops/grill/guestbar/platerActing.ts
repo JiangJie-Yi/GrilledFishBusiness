@@ -8,6 +8,7 @@
 import * as THREE from 'three'
 import { easeOf } from '@/game/staff/acting'
 import type { Said } from '@/game/staff/crewActs'
+import type { BunchPhase } from '@/game/staff/skewerBunch'
 import { boardOut, boardRound, dishApart, DISH_DOWN_S, DISH_NEXT_S, dishUp, downWith, handAt, HANDS, newShift, newSticks, platerBendsAt, PLATES, platerSays, roundShelf, SHIFT_S, sticksAt, sticksSeen, upWith,
   type HandAt, type PlaterNow, type Shift, type Ware } from '@/game/staff/platerActs'
 import { newPrep, planPrep, prepAt, prepCarried, PREP_OF, prepTipped, TIPPED, type PrepKind, type PrepPart } from '@/game/staff/prepWork'
@@ -23,6 +24,7 @@ import { LOW_EDGE, lowPileOf, PER_RACK, pileOf, RACK_PLATES } from '@/shops/gril
 import { BASKET, basketNow, basketPlace, PANS, panPlace, pansNow, RACK_AT, wareOf } from '@/shops/grill/kitchen/stoveMoves'
 import { STAFF_SCALE } from './fixedSizes'
 import { NEST_GAP, ON_TABLE, turnBy } from './service'
+import { LIFT, skewersGo } from './skewersGo'
 import { SERVER_SPEED } from './walking'
 
 /** what he's at, as GuestBar3D has it (its platerRun) */
@@ -30,8 +32,8 @@ export type PlaterRun = { phase: string; t: number; len: number; yaw: number; n:
 /** the dish he's making (its kitchenJob) */
 export type PlaterJob = { guest: number; seat: number; id: string; of: number; more: { guest: number; seat: number }[]; takeout?: boolean }
 /** what of the shop he's at it by: a thing of it by its name; the top of the plating place's stack and a row of the serving counter (the bar's frame), whether that row's
- * free, the way a dish lies there; the stack of plates that goes about with him; whether what's on the board is of the figure that's out (StaffFigure's `board`: the owner's,
- * standing in, has none) */
+ * free, the way a dish lies there; the stack of plates that goes about with him, and the skewers he washes; how high the sink's top is (the bar's frame); whether what's on the
+ * board is of the figure that's out (StaffFigure's `board`: the owner's, standing in, has none) */
 export type PlaterShop = {
   mark: (name: string) => THREE.Object3D | null | undefined
   stackAt: THREE.Vector3
@@ -40,6 +42,8 @@ export type PlaterShop = {
   rows: number
   lies: (seat: number) => number
   stack: THREE.Object3D | null
+  bunch: THREE.InstancedMesh | null
+  sinkTop: () => number
   board: boolean
 }
 /** a dish on its way in his hands (the bar's frame), as the counter's and the trays' are drawn (KitchenDishes) */
@@ -62,7 +66,7 @@ const SAID: Said = { id: 'take', t: 0, amp: 1, free: 0, freeL: 0, side: 1 }, NOW
 const RIGHT = newShift(), LEFT = newShift(), TIPS = newSticks()
 
 /** the start of a frame of him (his walker's userData): let go of whatever he was at */
-export function platerBegins(ud: Record<string, unknown>) { ud.handsKeep = ud.act = ud.look = ud.sticks = ud.knife = ud.board = undefined }
+export function platerBegins(ud: Record<string, unknown>) { ud.handsKeep = ud.act = ud.look = ud.sticks = ud.knife = ud.board = ud.scrub = undefined }
 /** how far he's bent over what he's at, on its way to `to` (radians): put on and taken off in one frame, he snapped to it */
 let bent = 0, bentAt = platerBendsAt('')
 export const platerLeans = (to: number, dt: number) => (bent += (to - bent) * (1 - Math.exp(-9 * dt)))
@@ -244,9 +248,7 @@ function draw(j: PlaterJob, yaw: number, shop: PlaterShop | null = null, only = 
 }
 const seatOf = (j: PlaterJob, guest: number) => { for (let k = 0; k < j.more.length; k++) if (j.more[k].guest === guest) return j.more[k].seat; return j.seat }
 
-/** what's carried by a counter lifted over its top (as GuestBar3D has it by the sink: the bar's units, along the way): over the last `up` of the way there, let down over the
- * first `down` of the way from it, all the way up `end` before he's there and `hold` past it */
-const LIFT = { up: 1.1, end: 0.25, hold: 0.25, down: 1.6 }
+/** what's carried by a counter lifted over its top (skewersGo's LIFT) */
 const gone = (pl: PlaterRun) => Math.min(pl.len, pl.t * SERVER_SPEED)
 const rising = (pl: PlaterRun) => soft((LIFT.up - (pl.len - gone(pl) - LIFT.end)) / LIFT.up)
 const lowering = (pl: PlaterRun) => soft((LIFT.down - (gone(pl) - LIFT.hold)) / LIFT.down)
@@ -562,17 +564,21 @@ function plates(pl: PlaterRun, dt: number, shop: PlaterShop): boolean {
   return hands
 }
 
+/** the skewers he washes, by what he's at */
+const SKEWERS_AT: Readonly<Record<string, BunchPhase>> = { toSkTray: 'toTray', takeSk: 'take', toSkSink: 'toSink', washSk: 'wash', toHolder: 'toHolder', putSk: 'put' }
+
 /**
  * A frame of him at whatever he's at (`o` his walker, stood where he is; `bar` the frame what's in his hands is drawn in): how his body goes over it, where his
  * hands are, the plates and the dishes in them. After the coal's own (coalAct's poseCoal), which has him to itself
  */
 export function platerActs(o: THREE.Object3D, bar: THREE.Object3D, pl: PlaterRun, j: PlaterJob | null, dt: number, shop: PlaterShop) {
-  const ud = o.userData, { phase, t } = pl, walking = phase.startsWith('to') || phase === 'home', lying = shop.mark('prep-knife')
+  const ud = o.userData, { phase, t } = pl, walking = phase.startsWith('to') || phase === 'home', lying = shop.mark('prep-knife'), sk = SKEWERS_AT[phase]
   shown = 0
   NOW.prep = null
   if (lying) lying.visible = true
   if (phase !== 'shape') letGo()
   if (!j) { of1 = made = null; portions = 0 }
+  if (shop.bunch && !sk) shop.bunch.visible = false
   if (phase === 'idle' || phase === 'coal' || ud.pin) { if (shop.stack) shop.stack.visible = false; return }
   o.updateWorldMatrix(true, false)
   TO_WORLD.copy(o.matrixWorld)
@@ -584,6 +590,10 @@ export function platerActs(o: THREE.Object3D, bar: THREE.Object3D, pl: PlaterRun
   NOW.near = walking ? pl.len / SERVER_SPEED - t : 0
   let hands = plates(pl, dt, shop)
   if (hands) ud.carry = pl.n > 0
+  else if (sk && shop.bunch) {
+    hands = skewersGo(o, bar, shop.bunch, sk, t, gone(pl), pl.len, shop.sinkTop(), shop.mark, dt, R, L)
+    ud.carry = shop.bunch.visible
+  }
   else if (j && ware) {
     whose(j)
     if (phase === 'prepCut') hands = preparing(j, t, shop, ud, lying)

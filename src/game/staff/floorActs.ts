@@ -3,7 +3,8 @@
 // with it onto the bar, their eyes up at whoever it's for and a small bow as they step back; a place's plates taken up with their back in it; down over the
 // keys and up at whoever's paying. What each looks like is crewMotions' (`serve`, `clear`, `till`). Pure numbers, one of these a server.
 import { RUNG_K } from '@/game/money/invoice'
-import { timedTo, type Said } from './crewActs'
+import { SET, TAKEN, timedTo, type Said } from './crewActs'
+import { BUNCH } from './skewerBunch'
 
 /** setting something down, by what they're at (GuestBar3D's phases): how long it takes them (s), it's down at the end of it; and those before a customer,
  * who has a bow for it (the takeaway stand has nobody by it) */
@@ -33,6 +34,9 @@ export function floorSays(f: FloorTold, phase: string, t: number, dt: number): S
   if (down !== undefined) { s.id = 'serve'; s.t = DOWN_AT * Math.min(1, Math.max(0, t / down)); return s }
   if (f.bow >= 0 && f.bow < BOWS_S) { s.id = 'serve'; s.t = DOWN_AT + (1 - DOWN_AT) * (f.bow / BOWS_S); return s }
   if (phase === 'clearTake' && t < CLEARS_S) { s.id = 'clear'; s.t = timedTo(HELD_AT, t, CLEARS_AT, CLEARS_S); return s }
+  // (the used skewers out of their bucket, washed, down into the clean ones')
+  if (phase === 'skTake') { s.id = 'take'; s.t = timedTo(TAKEN, t, BUNCH.grip, 0.6); return s }
+  if (phase === 'skPut') { s.id = 'plate'; s.t = timedTo(SET, t, BUNCH.down, 0.5); return s }
   return null
 }
 

@@ -52,6 +52,7 @@ import { WIND_NOW, WIND_W } from './guestbar/windNow'
 import { unit2 } from '@/game/staff/commute'
 import { floorBusy } from '@/game/staff/crewActs'
 import { floorSays, newFloorTold } from '@/game/staff/floorActs'
+import { BUNCH, type BunchPhase } from '@/game/staff/skewerBunch'
 import { QUALITY } from '@/scene/render/quality'
 import type { GuestView } from '@/game/types'
 import { guestLabel, kindOf } from '@/data/guests'
@@ -214,6 +215,8 @@ import { SQUEEZE_ROOM, PassSqueeze, passTurn, passUp, TRAY_PASS_UP } from './gue
 import { FloorGrid } from '@/shops/grill/editor/FloorGrid'
 import { PEOPLE_SCALE, STAFF_SCALE } from './guestbar/fixedSizes'
 import { beginCoal, coalYaw, endCoal, poseCoal, stepCoal } from './guestbar/coalAct'
+import { SkewerBunch } from './guestbar/skewerBunch'
+import { skewersGo } from './guestbar/skewersGo'
 import { platerActs, platerBegins, platerDishes, platerHas, platerLeans, platerLeansAt, platerRow, type PlaterShop } from './guestbar/platerActing'
 import { platerBends, platerBendsAt, PLATES, TURN_EARLY } from '@/game/staff/platerActs'
 import { SOUS_AT, toBar } from './roasting/kitchen'
@@ -402,13 +405,9 @@ const MURMUR_AT = new THREE.Vector3()
  * 693: over 0.9 and 1.2 it still came down in 0.43 s; up over 1.1 now, about half a second, down over 1.6, about three quarters) */
 const LIFT_UP = 1.1, LIFT_DOWN = 1.6, LIFT_END = 0.25, LIFT_HOLD = 0.25, LIFT_CLEAR = 0.03, LIFT_HANDS = 0.13
 const LIFT_BOX = new THREE.Box3(), LIFT_P = new THREE.Vector3()
-/** (item 675) the skewers washed in the basin: in the right hand as it scrubs, held in its grip (the bar's units under the hand's middle) */
-const SK_WASH_DOWN = 0.02, SK_AT = new THREE.Vector3()
-/** (item 1032) the third cook's hands on his bundle of skewers as it's held up over the sink's top on the way to it and from it (the world's);
- * whether they're set this frame; his right, across him; how far apart the hands hold it (his frame's) */
-const SK_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }, SK_HANDS_ON = { v: false }, SK_SIDE = new THREE.Vector3(), SK_GRIP = 0.06
-/** (item 1032) how long into his way from the sink the scrub's held where it last was (his seconds), and where that was */
-const SK_LEAVE_S = 0.4, SK_SCRUB = { t: 0 }
+/** a server washing the skewers, by what they're at (guestbar/skewerBunch; one at a time), and their hands on them (the world's) */
+const SK_OF: Readonly<Record<string, BunchPhase>> = { skTrayGo: 'toTray', skTake: 'take', skSinkGo: 'toSink', skWash: 'wash', skHolderGo: 'toHolder', skPut: 'put' }
+const SK_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }
 /** (item 1035) the third cook's hands under the bowls he carries from the cooker and the pot to the counter (the world's), whether they're set
  * this frame, and how far apart under one bowl (the bar's units); his hands down in the binchotan sack's mouth as he lifts an armful (the
  * world's), till how far into it (his seconds), how much further off it he stands than its reach (the bar's units: his body's foot 10 cm
@@ -3466,9 +3465,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** the bowl of rice in the plater's hands (washing it, carrying it to the pot, and the cooked rice to the tub) */
   const platerBowl = useRef<THREE.Group>(null)
   /** the bundle of iron skewers the plater carries to the sink and back to the holder */
-  const platerSkewers = useRef<THREE.Group>(null)
+  const platerSkewers = useRef<THREE.InstancedMesh>(null)
   /** the same in a server's hands (one at a time washes them) */
-  const serverSkewers = useRef<THREE.Group>(null)
+  const serverSkewers = useRef<THREE.InstancedMesh>(null)
   // (item 1186: the places' used papers crumpled into balls (guestbar/paperBall), one instanced draw, one a place; and the rubbish bin's top,
   // where they're tossed in at the sink)
   const balls = useRef<THREE.InstancedMesh | null>(null)
@@ -5594,10 +5593,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const c0 = counters[0]
     return c0.at.clone().addScaledVector(c0.along, a).addScaledVector(c0.lay, l).setY(0)
   }
-  /** where one stands at the skewer buckets on the cook table's front (the used ones', the clean ones'), measured afresh */
-  const skewerSpot = (name: 'skewer-tray' | 'skewer-holder', or: THREE.Vector3) => { marks.current.delete(name); return reachClear(inBar(name, or)) }
-  /** the skewers being washed: by a server (a floor one with nothing else to do), or by the plater when there's no server */
-  const SK_PHASES = new Set<string>(['skTrayGo', 'skTake', 'skSinkGo', 'skWash', 'skHolderGo', 'skPut'])
+  /** where one stands at the skewer buckets on the cook table's front (the used ones', the clean ones'), measured afresh; the owner (`his`) that much further back from
+   * them, his belly coming that much further out than theirs: his hand on the handles was 8 cm in it (item 1829) */
+  const skewerSpot = (name: 'skewer-tray' | 'skewer-holder', or: THREE.Vector3, his = false) => {
+    marks.current.delete(name)
+    const at = inBar(name, or), to = reachClear(at)
+    return his ? to.add(at.sub(to).setY(0).setLength(-OWNER_OFF_BUCKET)) : to
+  }
   /** (item 1717) a cup of water at a place no one's at and with no plate to clear it with (its customer gone before one was set): taken away
    * (item 1792: a paper one, into the recycling as it's cleared) */
   const seatCupsTidy = () => {
@@ -8426,7 +8428,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             pl.path.push(...tillLaneIn(), tillStaffSpot())
             pl.len = pathLength(pl.path)
             away(true)
-          } else if (open && !SHOP.leaving && washGoes(SKEWERS.s) && !waiters.current.some((x) => SK_PHASES.has(x.phase))
+          } else if (open && !SHOP.leaving && washGoes(SKEWERS.s) && !waiters.current.some((x) => SK_OF[x.phase])
             && (SKEWERS.s.clean <= WASH_LOW || !platerGoes(PLATING.stock, PLATING.coming, PLATE_RACK.n + LOW_RACK.n))) {
             // (the used skewers piling up, or the clean ones' bucket nearly empty, and no server already on it: to the used bucket by the plating
             // place for all of them. The skewers are the third cook's to wash (CLAUDE.md's kitchen crew: 三廚…洗串); it was only with no server
@@ -8715,9 +8717,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (pl.phase === 'toSack') walk(() => { pl.phase = 'scoopRaw'; faceTo(sackSpots().at) })
       // ---- the iron skewers (game/skewers): the used tray's all picked up, washed at the sink, put back in the holder by the board
       else if (pl.phase === 'toSkTray') walk(() => { pl.phase = 'takeSk'; faceTo(inBar('skewer-tray', pl.pos)) })
-      else if (pl.phase === 'takeSk' && pl.t > 0.6) {
-        SKEWERS.s = pickUpDirty(SKEWERS.s)
-        setOff(sinkFront(), 'toSkSink')
+      // (out of the used ones' bucket as his hands close on them, in the clean ones' as they're down in it (item 1829: game/staff/skewerBunch))
+      else if (pl.phase === 'takeSk') {
+        if (pl.t >= BUNCH.grip && SKEWERS.s.dirty && !SKEWERS.s.carrying) SKEWERS.s = pickUpDirty(SKEWERS.s)
+        if (pl.t > 0.6) setOff(sinkFront(), 'toSkSink')
       } else if (pl.phase === 'toSkSink') walk(() => {
         pl.phase = 'washSk'
         SINK.washing = true
@@ -8754,10 +8757,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
         } else tillOff.current.delete(pl)
       }
-      else if (pl.phase === 'putSk' && pl.t > 0.5) {
-        SKEWERS.s = putBackClean(SKEWERS.s)
-        rattleSound()
-        setOff(home(), 'home')
+      else if (pl.phase === 'putSk') {
+        if (pl.t >= BUNCH.down && SKEWERS.s.carrying) { SKEWERS.s = putBackClean(SKEWERS.s); rattleSound() }
+        if (pl.t > 0.5) setOff(home(), 'home')
       }
       else if (pl.phase === 'scoopRaw' && pl.t > SCOOP_S) {
         // (a pot's worth scooped into the bowl; back up onto the kitchen's floor and to the sink with it)
@@ -8840,7 +8842,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           : (pl.phase === 'riceBowl' || pl.phase === 'soupBowl') && BOWL_HANDS_ON.v ? BOWL_HANDS
             : pl.phase === 'stir' && STIR_HANDS_ON.v ? STIR_HANDS : pl.phase === 'grate' && GRATE_ON.v ? GRATE_HANDS
                 : WASH_BOWL_ON.v && RICE_WASH_PHASES.has(pl.phase) ? WASH_BOWL_HANDS
-                  : SK_HANDS_ON.v && (pl.phase === 'toSkSink' || pl.phase === 'toHolder') ? SK_HANDS
                     : SACK_PL_ON.v && pl.phase === 'liftSack' ? SACK_PL_HANDS
                       : BOWL_CARRY_ON.v && (pl.phase === 'toBowlPass' || pl.phase === 'toSoupBowl' || pl.phase === 'bowlPut') ? BOWL_CARRY
                         // (item 1133: ringing a customer up in the cashier's place)
@@ -8936,56 +8937,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         WASH_BOWL_ON.v = holding
       }
-      // (the bundle of skewers in their hands, from the tray to the holder; scrubbed to and fro at the sink)
-      const sk = platerSkewers.current
-      SK_HANDS_ON.v = false
-      if (o) o.userData.scrub = undefined
-      if (sk && o) {
-        const has = pl.phase === 'toSkSink' || pl.phase === 'washSk' || pl.phase === 'toHolder' || pl.phase === 'putSk' || (pl.phase === 'takeSk' && pl.t > 0.3)
-        sk.visible = has
-        if (has) {
-          o.userData.carry = true
-          // (item 1032, the Tester window's 884: washed down in the basin as the servers wash theirs (StaffFigure's scrub, the bundle in the right
-          // hand a little under it, item 675), not held at his waist before him and jiggled: his left hand 7 cm into the sink's cabinet as he
-          // scrubbed, 19 as he came up to it. And carried up to the sink and away from it with the hands just over its top, as the servers'
-          // trays and bundles are (item 693: over the last LIFT_UP of the way there, the first LIFT_HOLD and LIFT_DOWN of the way from it), both
-          // hands on the bundle where it's held up)
-          const leaving = pl.phase === 'toHolder' && pl.t < SK_LEAVE_S
-          const hr = (pl.phase === 'washSk' || leaving) && frame.current ? o.getObjectByName('handR') : undefined
-          if (hr && frame.current && pl.phase === 'washSk') {
-            o.userData.scrub = SK_SCRUB.t = pl.t
-            frame.current.worldToLocal(hr.getWorldPosition(SK_AT))
-            sk.position.copy(SK_AT)
-            sk.position.y -= SK_WASH_DOWN
-          } else {
-            sk.position.copy(heldBase()).add(new THREE.Vector3(0, HELD_AT[1] * STAFF_SCALE + 0.02, HELD_AT[2] * STAFF_SCALE).applyAxisAngle(UP_Y, pl.yaw))
-            const d = Math.min(pl.len, pl.t * SERVER_SPEED), top = sinkTopBar()
-            const k = pl.phase === 'toSkSink' ? (LIFT_UP - (pl.len - d - LIFT_END)) / LIFT_UP : pl.phase === 'toHolder' ? (LIFT_DOWN - (d - LIFT_HOLD)) / LIFT_DOWN : 0
-            if (k > 0 && Number.isFinite(top) && frame.current) {
-              const c = Math.min(1, k), sm = c * c * (3 - 2 * c)
-              const lift = sm * Math.max(0, top + LIFT_CLEAR - o.position.y - (HELD_AT[1] - LIFT_HANDS) * STAFF_SCALE)
-              if (lift > 1e-4) {
-                sk.position.y += lift
-                SK_SIDE.set(Math.cos(pl.yaw), 0, -Math.sin(pl.yaw))
-                frame.current.localToWorld(SK_HANDS.left.copy(sk.position).addScaledVector(SK_SIDE, -SK_GRIP * STAFF_SCALE))
-                frame.current.localToWorld(SK_HANDS.right.copy(sk.position).addScaledVector(SK_SIDE, SK_GRIP * STAFF_SCALE))
-                SK_HANDS_ON.v = true
-              }
-            }
-            // (the first moment from the sink: the hands kept in the basin as they were (the scrub held where it last was) while they come up
-            // to the grip over the counter (StaffFigure eases to handsAt over its REACH_S), the bundle from the right hand to the grip with them;
-            // let go of at once, they dropped to the waist's carry first, the right hand 5 cm into the cabinet as he turned away)
-            if (leaving && hr && frame.current) {
-              o.userData.scrub = SK_SCRUB.t
-              frame.current.worldToLocal(hr.getWorldPosition(SK_AT))
-              SK_AT.y -= SK_WASH_DOWN
-              const e = Math.min(1, pl.t / SK_LEAVE_S)
-              sk.position.lerpVectors(SK_AT, sk.position, e * e * (3 - 2 * e))
-            }
-          }
-          sk.rotation.set(0, pl.yaw, 0)
-        }
-      }
       // (an armful of charcoal in both hands, sack to crate; the dipper of water, bucket to hearth, splashed; the dipper stirring the soup)
       const pc = platerCoal.current, pd = platerDipper.current
       if (o && pc && pd) {
@@ -9036,7 +8987,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1832: the irons and the stick in them where they are now, and his hand on them)
       if (o) poseCoal('plater', o, dt)
       // (item 1829: his hands and his body at the racks, the pans, the board and the serving counter; the plates and the dishes in them)
-      platerShop.stack = platerStack.current
+      platerShop.stack = platerStack.current; platerShop.bunch = platerSkewers.current
       if (o && frame.current) platerActs(o, frame.current, pl, kitchenJob.current, step * paceOfStaff(plater?.id), platerShop)
     }
 
@@ -11180,7 +11131,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (the sink and the dryer one server's at a time)
           const atSink = !sinkFree(wi)
           // (the used skewers due a wash and no one on it already)
-          const skewersDue = washGoes(SKEWERS.s) && !atSink && !waiters.current.some((x) => SK_PHASES.has(x.phase)) && !['toSkTray', 'takeSk', 'toSkSink', 'washSk', 'toHolder', 'putSk'].includes(platerRun.current.phase)
+          const skewersDue = washGoes(SKEWERS.s) && !atSink && !waiters.current.some((x) => SK_OF[x.phase]) && !['toSkTray', 'takeSk', 'toSkSink', 'washSk', 'toHolder', 'putSk'].includes(platerRun.current.phase)
           // (the shop shut and going home: nothing new taken on; what's left is put away overnight with the closing)
           // (the player's washing up handed to the owner while he serves the floor himself (item 166): his next chore, once there's nothing
           // ready to carry out; the counter's stack in with the rest)
@@ -11253,7 +11204,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             go(kitchenRoute(home.at, sinkFront()), chore === 'wash' ? 'washGo' : chore === 'unload' ? 'unloadGo' : chore === 'handwash' ? 'handGo' : 'basketGo')
           } else if (chore === 'skewers') {
             // (across the kitchen to the used skewers' bucket on the cook table's front, all of them out of it, to the sink with them)
-            go(kitchenRoute(home.at, skewerSpot('skewer-tray', home.at)), 'skTrayGo')
+            go(kitchenRoute(home.at, skewerSpot('skewer-tray', home.at, ownerServes)), 'skTrayGo')
           } else if (!chore && duty === 'dish' && !!STATION_OBJ.group && open && !SHOP.leaving && !bowlJob.current && bowlsToServers() && bowlsNow()) {
             // (item 1098: the dishes' server with nothing at the sink fills a customer's rice and soup too, the warmer across the kitchen
             // from it, and takes them out)
@@ -11317,18 +11268,24 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       // ---- the iron skewers (game/skewers): the used bucket emptied into their hands, washed at the sink, put back in the clean ones' bucket
       else if (w.phase === 'skTrayGo') walk(() => { w.phase = 'skTake'; face(inBar('skewer-tray', w.pos)) })
-      else if (w.phase === 'skTake' && w.t > 0.6) { SKEWERS.s = pickUpDirty(SKEWERS.s); go(kitchenRoute(w.pos, sinkFront()), 'skSinkGo') }
+      else if (w.phase === 'skTake') {
+        if (w.t >= BUNCH.grip && SKEWERS.s.dirty && !SKEWERS.s.carrying) SKEWERS.s = pickUpDirty(SKEWERS.s)
+        if (w.t > 0.6) go(kitchenRoute(w.pos, sinkFront()), 'skSinkGo')
+      }
       else if (w.phase === 'skSinkGo') walk(() => {
         w.phase = 'skWash'
         face(inBar('SinkBasinFloor', endOf(1)))
         const id = ownerServes ? 'owner' : crewAt(wi)?.id
         if (id) STAFF_TALK.push(crewWord(performance.now() + 0.7 + wi, id, LINES[lang].skewerWash, 2400))
       })
-      else if (w.phase === 'skWash' && w.t > SKEWER_WASH_S) { soapPlate(); meterWater('dish'); go(kitchenRoute(w.pos, skewerSpot('skewer-holder', w.pos)), 'skHolderGo') }
+      else if (w.phase === 'skWash' && w.t > SKEWER_WASH_S) { soapPlate(); meterWater('dish'); go(kitchenRoute(w.pos, skewerSpot('skewer-holder', w.pos, ownerServes)), 'skHolderGo') }
       else if (w.phase === 'skHolderGo') walk(() => { w.phase = 'skPut'; face(inBar('skewer-holder', w.pos)) })
       // ('back' walks its way from its end to its start, so it's given from their place to where they are, as every other way back is: given the
       // other way round, they were at their place the moment they set off, walked back out to the holder and were at their place again)
-      else if (w.phase === 'skPut' && w.t > 0.5) { SKEWERS.s = putBackClean(SKEWERS.s); rattleSound(); go(kitchenRoute(home.at, w.pos), 'back') }
+      else if (w.phase === 'skPut') {
+        if (w.t >= BUNCH.down && SKEWERS.s.carrying) { SKEWERS.s = putBackClean(SKEWERS.s); rattleSound() }
+        if (w.t > 0.5) go(kitchenRoute(home.at, w.pos), 'back')
+      }
       else if (w.phase === 'sweepGo') walk(() => {
         // (at the broken glass: facing it, a look at it before the broom's down (item 1298, the owner's 「他應該氣撲撲的說，是誰打破的!」: the
         // owner cross, his face set and a huff (ownerWalker)); a word: the staff's to the room as they set to it (mind your step, I'll sweep
@@ -12790,22 +12747,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         tn.yaw = (w.look ?? w.yaw) + (w.trayTurn ?? 0)
         trayNow.current.set(wi, tn)
       }
-      // (the bundle of skewers in their hands, from the used bucket to the clean one; scrubbed to and fro at the sink)
-      const sb = serverSkewers.current
-      if (sb && (SK_PHASES.has(w.phase) || sb.userData.by === wi)) {
-        const has = w.phase === 'skSinkGo' || w.phase === 'skWash' || w.phase === 'skHolderGo' || w.phase === 'skPut' || (w.phase === 'skTake' && w.t > 0.3)
-        sb.visible = has
-        sb.userData.by = has ? wi : undefined
-        const hr = has && w.phase === 'skWash' && frame.current ? waiterObjs.current[wi]?.getObjectByName('handR') : undefined
-        if (hr && frame.current) {
-          // (item 675: in the right hand as it scrubs in the basin (StaffFigure's scrub; the hand itself, up on the step stool with them), not
-          // held at the tray's height before them, in the sink's cabinet with the hands)
-          frame.current.worldToLocal(hr.getWorldPosition(SK_AT))
-          sb.position.copy(SK_AT)
-          sb.position.y -= SK_WASH_DOWN
-          sb.rotation.set(0, w.look ?? w.yaw, 0)
-        } else if (has) { sb.position.copy(tray); sb.position.y += 0.01; sb.rotation.set(0, w.look ?? w.yaw, 0) }
-      }
       if (w.carry?.length) {
         let i = 0, glass = false
         // (item 1420: stacked on the oblong tray's far part (game/service/obon's PLATE_FW), the bowls before them; each turned with the tray as
@@ -13150,7 +13091,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (and out for the takeaway's bag as they take it up (boxTake), so they're out for it as it's shown: let out as it showed, it hung a while
       // 18 cm off their hands, the Tester window's 688)
       if (o) o.userData.holding = w.phase === 'boxTake' || w.phase === 'toTill' || w.phase === 'hand' || w.phase === 'toStand' || w.phase === 'standPut'
-        || w.phase === 'skSinkGo' || w.phase === 'skHolderGo' || w.phase === 'skPut' || (w.phase === 'skTake' && w.t > 0.3)
+        || w.phase === 'skSinkGo' || w.phase === 'skHolderGo' || (w.phase === 'skPut' && w.t < BUNCH.down) || (w.phase === 'skTake' && w.t >= BUNCH.grip)
         || w.phase === 'drop' || w.phase === 'chTip' || (w.phase === 'back' && !!w.fromSink && (w.lift ?? 0) > 0.001)
       // (item 675: lifted over the sink's top, in their own frame (StaffFigure lifts the tray and the hands under it))
       if (o) o.userData.trayLift = (w.lift ?? 0) / STAFF_SCALE
@@ -13167,7 +13108,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // the left hand on its rim all the while (chHands, setHands); put by as the hands went out, what was on it was drawn on nothing)
       // (item 1406: and clearing a place, down on the bar beside it)
       // (item 1829: what the whole of them does with it (game/staff/floorActs): down with what they set before a customer, their eyes up at them and a small bow
-      // as they step back; their back in it as a place's plates are taken up. The owner's own figure has none of it)
+      // as they step back; their back in it as a place's plates are taken up. The owner's own figure has it only at the skewers' buckets, no tray before his belly then)
+      if (o && ownerServes && wi < FLOOR_TOLD.length && (SK_OF[w.phase] || SK_OF[FLOOR_TOLD[wi].phase])) o.userData.act = floorSays(FLOOR_TOLD[wi], w.phase, w.t, adv) ?? undefined
       if (o && !ownerServes && wi < FLOOR_TOLD.length) {
         const told = FLOOR_TOLD[wi]
         const n = w.phase === 'set' ? w.seat : w.phase === 'bowlSet' ? passQ.current.find((b) => b.server === wi)?.seat ?? -1 : w.phase === 'sakeSet' ? sakeJob.current?.seat ?? -1 : -1
@@ -13706,8 +13648,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const lifting = w.phase === 'bowlUp' || w.phase === 'bowlWith', setting = w.phase === 'bowlSet'
         // (item 1133, its eleventh batch: and as they come up to the customer's place with them, and set them down)
         const left = w.phase === 'toBowlPass' || w.phase === 'toBowlWith' || w.phase === 'bowlGo' ? w.len - rampedAlong(w.t, w.len) : Infinity
-        const at = bowlHand.current.get(wi)
-        if ((lifting || setting || left < BOWL_AHEAD) && at && (bowlHandTick.current.get(wi) ?? -9) >= headTick.current - 1) {
+        const at = bowlHand.current.get(wi), yaw = w.look ?? w.yaw
+        // (item 1829: and once they've turned to it: out to it as they came along the counter, the hand went through their face as they turned)
+        const before = !!at && (setting || (at.x - w.pos.x) * Math.sin(yaw) + (at.z - w.pos.z) * Math.cos(yaw) > 0.5 * Math.hypot(at.x - w.pos.x, at.z - w.pos.z))
+        if ((lifting || setting || left < BOWL_AHEAD) && at && before && (bowlHandTick.current.get(wi) ?? -9) >= headTick.current - 1) {
           let up = 1, down = 0
           for (const b of passQ.current) if (b.server === wi) { if (b.row >= 0 && b.up < up) up = b.up; if (b.down > down) down = b.down }
           PICK_TOWARD.copy(w.pos).sub(at).setY(0)
@@ -13844,6 +13788,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (wi < STRAY_HELD.length) STRAY_HELD[wi].set = false
       // (item 1300: a drink of their own in hand, or the hand out to it: sipPose)
       if (o && sipReach) sipPose(wi, w, o)
+      // (item 1829: the used skewers in their hands and their hands on them (guestbar/skewersGo))
+      const sb = serverSkewers.current, sk = SK_OF[w.phase]
+      if (sb && o && frame.current && (sk || sb.userData.by === wi)) {
+        if (!sk) sb.visible = false
+        else if (skewersGo(o, frame.current, sb, sk, w.t, rampedAlong(w.t, w.len), w.len, sinkTopBar(), markOf, adv, SK_HANDS.left, SK_HANDS.right)) {
+          o.localToWorld(SK_HANDS.left)
+          o.localToWorld(SK_HANDS.right)
+          o.userData.handsAt = SK_HANDS
+          o.userData.handsKeep = true
+        }
+        sb.userData.by = sb.visible ? wi : undefined
+      }
       // (item 1407: their cloth just washed carried before them, the left hand under it; up over the sink's top, and further out, clear of their face as they
       // turn from it, over the first of the way)
       if (o && carryWet) {
@@ -14700,7 +14656,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** which way a place's dishes lie: their long side along the counter */
   const dishYawOf = (n: number) => { const a = counters[seats[n].counter].along; return Math.atan2(-a.z, a.x) }
   /** (item 1829) what the third cook's hands go by: the shop's things by name, the plating place's stack, the serving counter's rows, his plates */
-  const platerShop: PlaterShop = { mark: markOf, stackAt: platingStack, free: rowOpen, rows: PASS_MAX, stack: null, board: !!plater && !ownerRice,
+  const platerShop: PlaterShop = { mark: markOf, stackAt: platingStack, free: rowOpen, rows: PASS_MAX, stack: null, bunch: null, sinkTop: sinkTopBar, board: !!plater && !ownerRice,
     pass: (row, out) => stationIn(PASS_V.copy(BOWL_PASS.rice).setZ(PASS_Z[row] ?? BOWL_PASS.rice.z), out), lies: (seat) => (seats[seat] ? dishYawOf(seat) : 0) }
   const [kitchenVer, setKitchenVer] = useState(KITCHEN.ver)
   useFrame(() => { if (KITCHEN.ver !== kitchenVer) setKitchenVer(KITCHEN.ver) })
@@ -14839,16 +14795,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             <mesh position={[0, 0.02, 0.04]} rotation-x={Math.PI / 2 - 0.25} geometry={DIPPER_HANDLE_GEO} material={DIPPER_MAT} />
           </group>
         )}
-        {given && [platerSkewers, serverSkewers].map((ref, k) => (
-          <group key={k} ref={ref} visible={false}>
-            {/* (a bundle of iron skewers held across the hands) */}
-            {Array.from({ length: 7 }, (_, i) => (
-              <mesh key={i} position={[(i - 3) * 0.008, (i % 2) * 0.006, 0]} rotation={[Math.PI / 2, 0, (i - 3) * 0.03]}>
-                <cylinderGeometry args={[0.0022, 0.0022, 0.17, 5]} /><meshStandardMaterial color="#c9ccd1" metalness={0.85} roughness={0.35} />
-              </mesh>
-            ))}
-          </group>
-        ))}
+        {given && <><SkewerBunch of={platerSkewers} /><SkewerBunch of={serverSkewers} /></>}
         {given && (
           <group ref={platerBowl} name="plater-bowl" visible={false}>
             {/* (a wooden rice-washing bowl, the rice in it) */}
@@ -15779,6 +15726,8 @@ const OWN_BIN_R = new THREE.Vector3(0.107, 0.37, 0.285), OWN_BIN_L = new THREE.V
  * GIRTH.body, 0.43), half of it with a centimetre over, the bar's units: what's lower than a counter and has no set-back side (the step stool
  * by the sink) kept off his way by it */
 const OWNER_BELLY = 0.04
+/** (item 1829) how much further back than the crew he stands from the skewers' buckets, the bar's units */
+const OWNER_OFF_BUCKET = 0.066
 /** (item 1380) how much wider his head is (0.62 across) than he is with his hands drawn in (0.43), half of it with a centimetre over, the bar's
  * units: what's as high as his head kept off his way by it */
 const OWNER_HEAD = 0.105

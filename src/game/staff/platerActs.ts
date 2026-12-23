@@ -12,6 +12,7 @@ import { trackAt, type Track } from './acting'
 import type { Said } from './crewActs'
 import type { CrewMotionId } from './crewMotions'
 import type { PrepNow } from './prepWork'
+import { BUNCH } from './skewerBunch'
 
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k))
 const soft = (k: number) => { const x = clamp01(k); return x * x * (3 - 2 * x) }
@@ -285,8 +286,10 @@ export function platerSays(n: PlaterNow, out: Said): Said | null {
     case 'take': case 'takeLow': return taking(out, t, PLATES.hold, PLATES.lead)
     case 'toPass': case 'toLow': return putting(out, -n.near, PLATES.down, PLATES.early)
     case 'put': case 'putLow': return putting(out, t, PLATES.down, PLATES.early)
-    case 'takeSk': return taking(out, t, 0.3, 0.1, 0.8)
-    case 'putSk': return putting(out, t, 0.35, 0.05, 0.8)
+    case 'toSkTray': return taking(out, -n.near, BUNCH.grip, BUNCH.lead, 0.8)
+    case 'takeSk': return taking(out, t, BUNCH.grip, BUNCH.lead, 0.8)
+    case 'toHolder': return putting(out, -n.near, BUNCH.down, BUNCH.lead, 0.8)
+    case 'putSk': return putting(out, t, BUNCH.down, BUNCH.lead, 0.8)
     case 'bowlPut': case 'dishPut': return putting(out, t, 0.42, 0.1, 0.8)
     case 'liftSack': return say(out, 'heave', t / 0.9, 0.8)
     case 'fillCrate': return say(out, 'pour', t / 0.9, 0.9)

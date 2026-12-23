@@ -453,7 +453,8 @@ function OwnerWalkerImpl() {
       }
       if (washHands) {
         h.node.position.copy(parent.worldToLocal(OWNER_HAND.copy(h.upper ? washHands.right : washHands.left))).sub(palm)
-        if (atJob) { atTo.current[h.upper ? 1 : 0].copy(h.node.position); h.node.position.lerpVectors(base, atTo.current[h.upper ? 1 : 0], atK) }
+        // (with acting to come over it, from where that has them (below))
+        if (atJob) { atTo.current[h.upper ? 1 : 0].copy(h.node.position); if (acts) h.node.position.copy(base); else h.node.position.lerpVectors(base, atTo.current[h.upper ? 1 : 0], atK) }
         continue
       }
       if (scrub !== undefined) {
@@ -504,6 +505,20 @@ function OwnerWalkerImpl() {
     // (item 1832: the acting over it all, as on the crew's figures (StaffFigure): made afresh each frame, so it never adds up)
     const acted = acts && body.current?.children[0]
     if (acted) layOwnerActing(acted, actAt(motionOf(acts.id), acts.t, (actS.current ??= stillActing()), acts.amp, acts.free))
+    // (item 1829: his hands where the job has them for all that, the body bent and turned under them: they went with it, up to 17 cm off what they were at)
+    if (acted && atK > 0 && hands.current) {
+      o.updateMatrixWorld(true)
+      for (const h of hands.current) {
+        const parent = h.node.parent, to = atTo.current[h.upper ? 1 : 0]
+        if (!parent) continue
+        // (let go of: from where they were last)
+        if (washHands) {
+          OWNER_BONE.copy(parent.worldToLocal(h.node.localToWorld(OWNER_HAND.copy(drawnCentre(o, h.node))))).sub(h.node.position)
+          to.copy(parent.worldToLocal(OWNER_HAND.copy(h.upper ? washHands.right : washHands.left))).sub(OWNER_BONE)
+        }
+        h.node.position.lerp(to, atK)
+      }
+    }
     // (item 1832: and the hand that's on the fire irons still on them, last of all)
     const pin = o.parent?.userData.pin as Pin | undefined
     if (pin && hands.current) pinHand(hands.current[pin.side > 0 ? 1 : 0].node, pin)

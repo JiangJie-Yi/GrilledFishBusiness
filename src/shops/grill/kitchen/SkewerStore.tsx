@@ -5,18 +5,7 @@ import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { SKEWER_POOL } from '@/game/kitchen/skewers'
 import { tl, type Lang } from '@/data/i18n'
 import { PULLED, SKEWERS } from '@/shops/grill/bar'
-import { ironSkewer } from './skewerShape'
-
-/** a grill skewer (skewerShape: the same one as on the food, a flat bar to a point, a little steel fish at its top for a handle, item 711),
- * as long as shows standing in a holder (they stand point down in it, their upper part and fish out of it); its middle at its origin; its
- * fish a little smaller than the loop's size was (0.012), the bucket's bunch not one crowd of fish */
-const ROD = (() => {
-  const g = ironSkewer(0.176, 0.0045, 0.002, 0.02, 0.0105)
-  g.translate(0, -0.1, 0)
-  return g
-})()
-const STEEL = new THREE.MeshStandardMaterial({ color: '#c9ccd1', metalness: 0.85, roughness: 0.35 })
-const SOOTY = new THREE.MeshStandardMaterial({ color: '#7d7a75', metalness: 0.7, roughness: 0.6 })
+import { ROD, SOOTY, STEEL } from './skewerRods'
 
 /** a little wooden bucket's skin, drawn once a kind (`used`: the used skewers' bucket, darker and sooted from the rim down where the hot ones
  * went in; the owner's, 2026-11-11: both holders wooden buckets): sawara staves side by side round it, a dark seam between each, the grain
