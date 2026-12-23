@@ -239,6 +239,19 @@ export function comeOver(o: THREE.Group, to: number, dt: number) {
   o.userData.handsKeep = true
 }
 
+/** (item 1831) his right hand, where it has hold of what he's bringing (`at`, the world), `k` (0..1) of the way from there to the knife */
+export function toKnife(o: THREE.Object3D, at: THREE.Vector3, k: number) {
+  if (!o.parent) return
+  o.updateWorldMatrix(true, false)
+  HOLDER.copy(holderHand()).applyMatrix4(OWN.copy(o.matrixWorld).invert().multiply(o.parent.matrixWorld))
+  toHolder(o.worldToLocal(FROM.copy(at)), k, 0.02, at).applyMatrix4(o.matrixWorld)
+}
+/** (item 1831) where his hands are as what he's brought is laid down (the world; inArms has them till it lies): he goes on from there */
+export function goesOnFrom(o: THREE.Object3D, right: THREE.Vector3, left: THREE.Vector3) {
+  o.worldToLocal(HAD.R.copy(right))
+  o.worldToLocal(HAD.L.copy(left))
+}
+
 /** whether he has it up over the table's edge, and his hand on the knife if he's to have that: then he sets to it */
 export const heldUp = () => CHEF_TRIP.up > 0.85 && (CHEF_TRIP.lead > 0.9 || !cuts())
 /**

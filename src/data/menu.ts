@@ -277,9 +277,10 @@ export const DISHES: Dish[] = [
       // (the bin on the table's right, beside the hearth's middle, by the knives hung on the frame's side)
       trash: [1.993, 0, -0.584],
       tray: [-0.31, 0.0, 2.16],
-      // the rice balls come out on their own little dish, just past the front end of the tray
-      // (at the table's front right, where the seasonings stood before they were hung on the hearth's front)
-      rawDish: { at: [2.354, 0, 0.083], items: ['Onigiri'] },
+      // the rice balls come out on their own little dish
+      // (item 1831: on the fire's left, between it and the order printer: at the table's front right, past the tray, the plates being plated,
+      // bigger now, stand)
+      rawDish: { at: [-0.894, 0, 0.59], items: ['Onigiri'] },
     },
     layout: {
       mode: 'ring',
@@ -296,8 +297,9 @@ export const DISHES: Dish[] = [
       // table's right end by the tasting bowl, where what's tried is eaten, the first bowl in the front row between the tasting bowl and the
       // rice balls' dish, the second and the sake behind (the model has them on the seasoning ledge's end by the fan, over the raw tray's
       // corner: the owner's, 2026-11-13, "miso soup on the seasoning ledge"). In the table's frame (bar.ts's ALONG, LAY) the bowls at
-      // (2.32, 1.80) and (2.42, 1.30), the sake at (2.78, 1.05); here less FIRE_SHIFT, in the dish's x and z
-      first: { MisoSoup: [2.415, 0.473], Sake: [2.345, -0.406] },
+      // (2.32, 1.80) and (2.42, 1.30), the sake at (2.86, 1.24) (item 1831: clear of the clean plates' stack behind it); here less FIRE_SHIFT, in
+      // the dish's x and z
+      first: { MisoSoup: [2.415, 0.473], Sake: [2.516, -0.299] },
       // potatoes and sweet potatoes sit in the ash at the front: extra ones line up beside the first,
       // potatoes toward the right, sweet potatoes toward the left
       spread: { Potato: 0.3, SweetPotato: -0.3 },

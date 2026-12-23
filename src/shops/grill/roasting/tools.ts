@@ -65,15 +65,10 @@ export const DAB = 0.35
 /** label over a seasoning when pointed at */
 export const TOOL_NAMES: Record<Seasoning, string> = { salt: '鹽', soy: '醬油', milk: '煉乳', peanut: '花生粉', miso: '味噌', wasabi: '山葵',
   shichimi: '七味粉', yuzu: '柚子胡椒', lemon: '檸檬', water: '水' }
-// skewer geometry from blender/grilledfish.py: foot radius, tip radius, tip height
-export const STICK_FOOT_R = 0.76
-// (its top 0.64 out from the fire's middle, not the model's 0.42: stood up by STAND_UP as the pieces are first found)
-export const STICK_TOP_R = 0.64
-/** how far each skewer's turned up from the model's lean in over the fire (radians): from a top 0.42 out to 0.64 at the top's height */
+/** how far each skewer's turned up from the model's lean in over the fire (radians): its foot 0.76 out from the fire's middle, its top, 1.15 up,
+ * from 0.42 out to 0.64 (blender/grilledfish.py) */
 export const STAND_UP = Math.atan2(0.76 - 0.42, 1.15) - Math.atan2(0.76 - 0.64, 1.15)
-export const STICK_TOP_Y = 1.15
 export const LAYER_HEIGHT = 0.1
-export const CHAR_COLOR = new THREE.Color(0.045, 0.035, 0.03)
 
 
 /** the table's ware's shapes, each made once and shared by every one set out (they come and go as something's put on them: one made each

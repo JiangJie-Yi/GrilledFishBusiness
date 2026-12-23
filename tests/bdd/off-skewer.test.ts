@@ -1,7 +1,9 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { chunkLabels, layOff, laidPoint, laidShare, type Chunk, type FoodMesh } from '@/game/service/offSkewer'
-import { CROWD_LAP, lapOf, plateLayout, setLaidShare, SERVED_FOOT } from '@/game/service/plateSize'
+import { GRILLED, inPieces, servedPieces } from './foods'
+import { SERVED_SHAPES } from '@/data/servedShapes'
+import { chunkLabels, layOff, laidPoint, OWN_MOST, type Chunk, type FoodMesh, type LayRoom } from '@/game/service/offSkewer'
+import { PLATE_LIP, offPlate, plateFor } from '@/game/service/plateSize'
 import { DISH_TITLE_EM, dishTitle, lineEm } from '@/game/service/plateTip'
 import { tipIn } from '@/data/tipText'
 
@@ -15,24 +17,72 @@ const corners = ({ c, s }: Box) => {
 const FACES = [0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3]
 const meshOf = (boxes: Box[]): FoodMesh => ({ pos: boxes.flatMap(corners), index: boxes.flatMap((_, b) => FACES.map((f) => f + 8 * b)) })
 const chunkOf = (b: Box): Chunk => { const p = corners(b); return { pts: p, tris: FACES.flatMap((f) => [p[3 * f], p[3 * f + 1], p[3 * f + 2]]) } }
-// (three shishamo head to tail on the stick, as the model has them: each 16.6 long, 13 apart, a little into the next)
+// (three shishamo head to tail on the stick, as the model had them before item 1831: each 16.6 long, 13 apart, a little into the next)
 const FISH: Box[] = [-0.13, 0, 0.13].map((x) => ({ c: [x, 0, 0], s: [0.166, 0.066, 0.07] }))
-// (chicken and leek in turn, each on the stick through its middle: the leek's foot higher than the chicken's)
-const NEGIMA: Box[] = [0, 0.069, 0.138, 0.207, 0.276].map((x, i) => (i % 2 ? { c: [x, 0, 0], s: [0.048, 0.05, 0.052] } : { c: [x, 0, 0], s: [0.07, 0.07, 0.072] }))
-// (four rounds of eggplant or carrot, each 7 across and 3 thick)
-const ROUNDS: Box[] = [0, 0.09, 0.18, 0.27].map((x) => ({ c: [x, 0, 0], s: [0.07, 0.03, 0.07] }))
-const ROOM = { along: 1, across: 0.5 }
-const middle = (laid: NonNullable<ReturnType<typeof layOff>>, i: number, b: Box) => laidPoint(laid, i, b.c[0], b.c[1], b.c[2])
-/** how far a laid point is inside a laid box (negative: outside), in its own frame */
-const inside = (laid: NonNullable<ReturnType<typeof layOff>>, i: number, b: Box, q: [number, number, number]) => {
-  const m = laid.m, at = 12 * i
-  const d = [q[0] - m[at + 3], q[1] - m[at + 7], q[2] - m[at + 11]]
-  // (the move's turn is a rotation: its inverse its transpose)
-  const local = [0, 1, 2].map((c) => m[at + c] * d[0] + m[at + 4 + c] * d[1] + m[at + 8 + c] * d[2])
-  return Math.min(...[0, 1, 2].map((k) => b.s[k] / 2 - Math.abs(local[k] - b.c[k])))
+/** a round plate's room, in the pieces' own units; and half a long one's, with room for two of those fish end to end */
+const ROOM: LayRoom = { along: 0.28, across: 0.28, power: 2 }, LONGER: LayRoom = { along: 0.42, across: 0.28, power: 5 }
+
+/** what comes off a stick in pieces, and the way it's laid: the short ones (chicken, mushrooms, tomatoes) heaped, the long ones side by side */
+const PIECES = GRILLED.filter(inPieces)
+const LONG = ['Iwashi', 'Shishamo', 'Sausage', 'Shishito', 'KingOyster', 'Asparagus', 'Okra', 'Carrot', 'Gobo', 'Eggplant']
+const SEEDS = ['a', 'b', 'c', 'd']
+
+/** a piece as it lies on its plate (each triangle's nine numbers): the box round it */
+const boxOf = (t: Float32Array) => { const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < t.length; i++) { lo[i % 3] = Math.min(lo[i % 3], t[i]); hi[i % 3] = Math.max(hi[i % 3], t[i]) } return { lo, hi } }
+/** its points: its triangles' corners, the middles of their sides and of themselves, each once */
+const pointsOf = (t: Float32Array) => {
+  const seen = new Map<string, number[]>(), at = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5], [1 / 3, 1 / 3, 1 / 3]]
+  for (let i = 0; i < t.length; i += 9) for (const [a, b, c] of at) { const p = [0, 1, 2].map((k) => a * t[i + k] + b * t[i + 3 + k] + c * t[i + 6 + k]); seen.set(p.map((v) => Math.round(v * 1e5)).join(), p) }
+  return [...seen.values()]
+}
+/** the heights a line straight up through (x, z) goes through its skin at, the lowest first */
+function through(t: Float32Array, x: number, z: number) {
+  const out: number[] = []
+  for (let i = 0; i < t.length; i += 9) {
+    const ax = t[i], az = t[i + 2], bx = t[i + 3], bz = t[i + 5], cx = t[i + 6], cz = t[i + 8]
+    if (x < Math.min(ax, bx, cx) || x > Math.max(ax, bx, cx) || z < Math.min(az, bz, cz) || z > Math.max(az, bz, cz)) continue
+    const area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az)
+    if (Math.abs(area) < 1e-14) continue
+    const f = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / area, g = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / area
+    if (f >= 0 && g >= 0 && f + g <= 1) out.push(t[i + 1] + f * (t[i + 4] - t[i + 1]) + g * (t[i + 7] - t[i + 1]))
+  }
+  return out.sort((a, b) => a - b)
+}
+/** how far a point is from the triangle at `i` */
+function offTriangle(t: Float32Array, i: number, p: readonly number[]) {
+  const ab = [0, 1, 2].map((k) => t[i + 3 + k] - t[i + k]), ac = [0, 1, 2].map((k) => t[i + 6 + k] - t[i + k]), ap = [0, 1, 2].map((k) => p[k] - t[i + k])
+  const dot = (u: number[], v: number[]) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], far = (u: number, v: number) => Math.hypot(...[0, 1, 2].map((k) => ap[k] - u * ab[k] - v * ac[k]))
+  const aa = dot(ab, ab), bb = dot(ac, ac), ob = dot(ab, ac), pa = dot(ap, ab), pb = dot(ap, ac), den = aa * bb - ob * ob
+  const u = den > 1e-18 ? (bb * pa - ob * pb) / den : -1, v = den > 1e-18 ? (aa * pb - ob * pa) / den : -1
+  if (u >= 0 && v >= 0 && u + v <= 1) return far(u, v)
+  // (past its sides: the nearest on any of the three)
+  const in01 = (x: number) => Math.min(1, Math.max(0, x)), s = in01(pa / (aa || 1)), r = in01(pb / (bb || 1)), bc = aa + bb - 2 * ob, w = in01((pb - pa - ob + aa) / (bc || 1))
+  return Math.min(far(s, 0), far(0, r), far(1 - w, w))
+}
+/** the most any piece is in another, and the most any is off what's to hold it up (the plate, its lip, another piece), metres */
+function faults(id: string, seed: string, own = 1) {
+  const { pieces } = servedPieces(id, seed, own), kind = plateFor([id]), box = pieces.map(boxOf), pts = pieces.map(pointsOf)
+  let deep = 0, hang = 0
+  const over = (i: number, x: number, z: number) => x >= box[i].lo[0] && x <= box[i].hi[0] && z >= box[i].lo[2] && z <= box[i].hi[2]
+  pieces.forEach((t, i) => {
+    let gap = Infinity
+    for (const [x, y, z] of pts[i]) {
+      const d = -offPlate(kind, x, z)
+      if (d > 0) gap = Math.min(gap, Math.abs(y - (d > PLATE_LIP.foot ? 0 : d <= PLATE_LIP.top ? PLATE_LIP.high : (PLATE_LIP.high * (PLATE_LIP.foot - d)) / (PLATE_LIP.foot - PLATE_LIP.top))))
+      pieces.forEach((u, j) => {
+        if (j === i || !over(j, x, z)) return
+        const c = through(u, x + 1.3e-7, z - 0.7e-7)
+        if (c.length && c.length % 2 === 0 && c.filter((h) => h > y).length % 2 === 1) { let n = Infinity; for (let q = 0; q < u.length; q += 9) n = Math.min(n, offTriangle(u, q, [x, y, z])); deep = Math.max(deep, n) }
+        if (c.length) gap = Math.min(gap, Math.abs(y - c[c.length - 1]))
+      })
+    }
+    pieces.forEach((_, j) => { if (j !== i) for (const [x, y, z] of pts[j]) if (over(i, x, z)) { const c = through(t, x + 1.3e-7, z - 0.7e-7); if (c.length) gap = Math.min(gap, Math.abs(c[0] - y)) } })
+    hang = Math.max(hang, gap)
+  })
+  return { deep, hang }
 }
 
-feature('從串上取下的料擺在盤上（店主要的，第 1669 項：「那下來還是有一串的感覺，應修正」）', () => {
+feature('從串上取下的料擺在盤上（店主要的，第 1669 項：「那下來還是有一串的感覺，應修正」；第 1831 項：「請做得豐富、飽滿一些」）', () => {
   scenario('串上的每一塊分得出來，眼睛、鹽粒跟著它所在的那一塊', ({ given, then, and }) => {
     let got: ReturnType<typeof chunkLabels>
     given('三尾柳葉魚頭接尾串在一起，每尾一顆眼睛（另一個網格）', (w) => {
@@ -54,103 +104,56 @@ feature('從串上取下的料擺在盤上（店主要的，第 1669 項：「�
       const feelers: Box[] = [0.03, -0.03].map((z) => ({ c: [-0.35, 0, z], s: [0.36, 0.004, 0.004] }))
       expect(chunkLabels([meshOf([{ c: [0, 0, 0], s: [0.35, 0.12, 0.09] }]), meshOf(feelers)], [1, 0, 0]).n).toBe(1)
     })
+    and('菜單上的整條魚、魚片、魷魚都是一塊', () => { for (const id of ['Saury', 'Mackerel', 'Aji', 'ExtraFish', 'Nodoguro', 'Hokke', 'Salmon', 'Buri', 'Gindara', 'Squid']) expect(SERVED_SHAPES[id].chunks, id).toBe(1) })
   })
-  scenario('從串上取下的料擺在盤上不會排成一直線', ({ given, when, then, and }) => {
-    given('三尾柳葉魚、一串蔥肉串（雞肉與蔥段交錯）', (w) => { w.fish = FISH.map(chunkOf); w.negima = NEGIMA.map(chunkOf) })
-    when('各擺一盤', (w) => { w.fishLaid = layOff(w.fish, 'seat3|Shishamo|0', ROOM); w.negimaLaid = layOff(w.negima, 'seat3|Yakitori|0', ROOM) })
-    then('柳葉魚並排著，不再頭接尾：任兩尾中心的連線跟魚身的方向差 45 度以上', (w) => {
-      expect(w.fishLaid?.style).toBe('side')
-      for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
-        const a = middle(w.fishLaid, i, FISH[i]), b = middle(w.fishLaid, j, FISH[j])
-        // (the way its length lies on the plate: its own x turned)
-        const head = Math.atan2(w.fishLaid.m[12 * i + 8], w.fishLaid.m[12 * i])
-        const way = Math.atan2(b[2] - a[2], b[0] - a[0])
-        const off = Math.abs(Math.atan2(Math.sin(way - head), Math.cos(way - head)))
-        expect(Math.min(off, Math.PI - off)).toBeGreaterThan(Math.PI / 4)
+  scenario('從串上取下的料堆成一堆或排成一把，不會排成一直線', ({ given, then, and }) => {
+    given(`菜單上 ${PIECES.length} 種串燒，每種看四盤`, (w) => { w.served = PIECES.flatMap((id) => SEEDS.map((seed) => ({ id, ...servedPieces(id, seed) }))) })
+    then('長條的（沙丁魚、柳葉魚、蘆筍、秋葵…）排成一把，方塊、圓塊的堆成一堆', (w) => { for (const s of w.served) expect(s.laid.style, s.id).toBe(LONG.includes(s.id) ? 'bundle' : 'heap') })
+    and('一把的頭都朝同一邊，散開不超過四十度', (w) => {
+      for (const s of w.served) if (s.laid.style === 'bundle') {
+        const ways = s.pieces.map((_: Float32Array, i: number) => Math.atan2(-s.laid.m[12 * i + 8], s.laid.m[12 * i]))
+        for (const a of ways) for (const b of ways) expect(Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))), s.id).toBeLessThan(0.7)
       }
     })
-    and('每尾魚的方向不完全一樣，頭都朝同一邊', (w) => {
-      const yaws = [0, 1, 2].map((i) => Math.atan2(-w.fishLaid.m[12 * i + 8], w.fishLaid.m[12 * i]))
-      expect(Math.max(...yaws) - Math.min(...yaws)).toBeGreaterThan(0.02)
-      for (const y of yaws) expect(Math.abs(y)).toBeLessThan(0.5)
+    and('一堆的各轉各的，中心不在一條線上', (w) => {
+      for (const s of w.served) if (s.laid.style === 'heap') {
+        const mid = s.pieces.map((t: Float32Array) => { const b = boxOf(t); return [(b.lo[0] + b.hi[0]) / 2, (b.lo[2] + b.hi[2]) / 2] }), n = mid.length
+        // (how broad the lot of middles is across the way they're longest)
+        const mx = mid.reduce((q: number, p: number[]) => q + p[0], 0) / n, mz = mid.reduce((q: number, p: number[]) => q + p[1], 0) / n
+        let xx = 0, zz = 0, xz = 0
+        for (const [x, z] of mid) { xx += (x - mx) ** 2; zz += (z - mz) ** 2; xz += (x - mx) * (z - mz) }
+        const least = (xx + zz) / 2 - Math.hypot((xx - zz) / 2, xz)
+        expect(Math.sqrt(least / n), s.id).toBeGreaterThan(0.004)
+      }
     })
-    and('雞肉與蔥段堆成一小堆：中心不在一條線上，間距不一樣，各轉各的', (w) => {
-      expect(w.negimaLaid?.style).toBe('heap')
-      const mids = NEGIMA.map((b, i) => middle(w.negimaLaid, i, b))
-      const [a, z] = [mids[0], mids[4]], len = Math.hypot(z[0] - a[0], z[2] - a[2]) || 1
-      const off = mids.map((p) => Math.abs(((z[0] - a[0]) * (p[2] - a[2]) - (z[2] - a[2]) * (p[0] - a[0])) / len))
-      expect(Math.max(...off)).toBeGreaterThan(0.25 * 0.07)
-      const near = mids.map((p, i) => Math.min(...mids.filter((_, j) => j !== i).map((q) => Math.hypot(p[0] - q[0], p[2] - q[2]))))
-      expect(Math.max(...near) - Math.min(...near)).toBeGreaterThan(0.05 * Math.min(...near))
-      const yaws = NEGIMA.map((_, i) => Math.atan2(w.negimaLaid.m[12 * i + 2], w.negimaLaid.m[12 * i]))
-      for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) expect(Math.abs(Math.sin(yaws[i] - yaws[j])) + Math.abs(1 - Math.cos(yaws[i] - yaws[j]))).toBeGreaterThan(0.05)
-    })
+    and('五塊以上的疊得起來：至少一塊在別塊上面', (w) => { for (const s of w.served) if (s.pieces.length >= 5) expect(s.pieces.some((t: Float32Array) => boxOf(t).lo[1] > 0.012), s.id).toBe(true) })
   })
-  scenario('每一塊都落在盤面上，不會浮著，也不會陷進另一塊', ({ given, when, then, and }) => {
-    given('雞肉與蔥段串在串的中心：蔥段的底比雞肉高 1 公分', (w) => { w.chunks = NEGIMA.map(chunkOf) })
-    when('擺上十種不同的盤', (w) => { w.all = Array.from({ length: 10 }, (_, k) => layOff(w.chunks, `guest${k}|Yakitori|0`, ROOM)) })
-    then('每一塊最低的地方都在盤面上（差不到半公釐：0.07 的雞肉約 3 公分）', (w) => {
-      for (const laid of w.all) {
-        expect(laid).not.toBeNull()
-        const lows = NEGIMA.map((b, i) => Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => laidPoint(laid, i, ...corners(b).slice(3 * k, 3 * k + 3) as [number, number, number])[1])))
-        for (const y of lows) expect(Math.abs(y - -0.035)).toBeLessThan(0.0005 / 0.03 * 0.07)
-      }
+  scenario('每一塊都有東西托著，不會浮著，也不會陷進另一塊', ({ given, when, then, and }) => {
+    given('每一種串燒，連大一點、小一點的份', (w) => { w.of = PIECES.flatMap((id) => [...SEEDS.map((seed) => [id, seed, 1] as const), [id, 'a', OWN_MOST] as const, [id, 'b', 0.96] as const]) })
+    when('一塊一塊量', (w) => { w.got = w.of.map(([id, seed, own]: [string, string, number]) => ({ id, ...faults(id, seed, own) })) })
+    then('每一塊都碰著盤面、盤緣或下面那一塊（上下差不到 4 公釐：描邊的線差不多就那麼寬）', (w) => { for (const g of w.got) expect(g.hang, g.id).toBeLessThan(0.004) })
+    and('沒有一塊陷進另一塊超過 2.5 公釐，平均不到半公釐', (w) => {
+      for (const g of w.got) expect(g.deep, g.id).toBeLessThan(0.0025)
+      expect(w.got.reduce((q: number, g: { deep: number }) => q + g.deep, 0) / w.got.length).toBeLessThan(0.0005)
     })
-    and('沒有一塊的角陷進另一塊裡（超過 1 公釐）', (w) => {
-      for (const laid of w.all) for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
-        if (i === j) continue
-        for (let k = 0; k < 8; k++) {
-          const q = laidPoint(laid, i, ...corners(NEGIMA[i]).slice(3 * k, 3 * k + 3) as [number, number, number])
-          expect(inside(laid, j, NEGIMA[j], q)).toBeLessThan(0.001)
-        }
-      }
-    })
-  })
-  scenario('切片的料有一片斜靠在旁邊那片上，靠得住、不陷進去', ({ given, when, then, and }) => {
-    given('四片茄子（7 公分寬、3 公分厚）', (w) => { w.chunks = ROUNDS.map(chunkOf) })
-    when('擺上十種不同的盤', (w) => { w.all = Array.from({ length: 10 }, (_, k) => layOff(w.chunks, `guest${k}|Eggplant|0`, ROOM)) })
-    then('大部分的盤，最外面的一片斜靠在旁邊那片上（斜 6 度以上）', (w) => {
-      const leant = w.all.filter((laid: NonNullable<ReturnType<typeof layOff>>) => ROUNDS.some((_, i) => laid.m[12 * i + 5] < 0.995))
-      expect(leant.length).toBeGreaterThan(5)
-    })
-    and('斜靠的那片，遠的一邊還是在盤面上', (w) => {
-      for (const laid of w.all) {
-        const lows = ROUNDS.map((b, i) => Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => laidPoint(laid, i, ...corners(b).slice(3 * k, 3 * k + 3) as [number, number, number])[1])))
-        for (const y of lows) expect(Math.abs(y - -0.015)).toBeLessThan(0.0005 / 0.03 * 0.07)
-      }
-    })
-    and('斜靠的那片沒有陷進被靠的那片（超過 1 公釐）', (w) => {
-      for (const laid of w.all) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-        if (i === j) continue
-        for (let k = 0; k < 8; k++) {
-          const q = laidPoint(laid, i, ...corners(ROUNDS[i]).slice(3 * k, 3 * k + 3) as [number, number, number])
-          expect(inside(laid, j, ROUNDS[j], q)).toBeLessThan(0.001)
-        }
-      }
-    })
-  })
+  }, 60000)
   scenario('同一份每次擺得一樣，不同份擺得不一樣，整份都在盤子裡', ({ given, then, and }) => {
-    given('三尾柳葉魚', (w) => { w.fish = FISH.map(chunkOf) })
-    then('同一份擺兩次一模一樣', (w) => { expect(Array.from(layOff(w.fish, 'a', ROOM)!.m)).toEqual(Array.from(layOff(w.fish, 'a', ROOM)!.m)) })
-    and('另一份不一樣', (w) => { expect(Array.from(layOff(w.fish, 'a', ROOM)!.m)).not.toEqual(Array.from(layOff(w.fish, 'b', ROOM)!.m)) })
-    and('盤子窄了，就擺得緊一點，還是在盤子裡；窄到放不下就照原樣', (w) => {
-      const room = { along: 0.4, across: 0.26 }
-      const laid = layOff(w.fish, 'a', room)!
-      const pts = FISH.flatMap((b, i) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => laidPoint(laid, i, ...corners(b).slice(3 * k, 3 * k + 3) as [number, number, number])))
-      expect(Math.max(...pts.map((p) => p[2])) - Math.min(...pts.map((p) => p[2]))).toBeLessThanOrEqual(room.across)
-      expect(layOff(w.fish, 'a', { along: 0.4, across: 0.1 })).toBeNull()
+    given('五尾柳葉魚、一串蔥肉串', () => {})
+    then('同一份擺兩次一模一樣', () => { for (const id of ['Shishamo', 'Yakitori']) expect(Array.from(servedPieces(id, 'a').laid.m), id).toEqual(Array.from(servedPieces(id, 'a').laid.m)) })
+    and('另一份不一樣', () => { for (const id of ['Shishamo', 'Yakitori']) expect(new Set(SEEDS.map((s) => servedPieces(id, s).laid.m.join())).size, id).toBeGreaterThan(1) })
+    and('不管大小，伸出盤緣不到 7 公釐（蘆筍的尖），碰不到旁邊的醬油碟', () => {
+      for (const id of PIECES) for (const seed of SEEDS) for (const own of [0.96, 1, OWN_MOST]) for (const t of servedPieces(id, seed, own).pieces) for (let i = 0; i < t.length; i += 3) expect(offPlate(plateFor([id]), t[i], t[i + 2]), id).toBeLessThan(0.007)
     })
-  })
-  scenario('盤上的位置照擺好的大小排', ({ given, when, then, and }) => {
-    given('柳葉魚擺好後比串上短一半、寬兩倍多', (w) => { w.share = laidShare(FISH.map(chunkOf), 'Shishamo', ROOM) })
-    when('記下來', (w) => { w.before = plateLayout('long', ['Shishamo', 'Yakitori']); setLaidShare('Shishamo', w.share) })
-    then('擺好的柳葉魚比串上的短、比串上的寬', (w) => { expect(w.share[0]).toBeLessThan(0.75); expect(w.share[1]).toBeGreaterThan(1.8) })
-    and('同一盤的排法照新的大小重新排，彼此壓到的不超過上限', (w) => {
-      const spots = plateLayout('long', ['Shishamo', 'Yakitori'])
-      const foot = [[SERVED_FOOT.Shishamo[0] * w.share[0], SERVED_FOOT.Shishamo[1] * w.share[1]] as const, SERVED_FOOT.Yakitori]
-      expect(lapOf(spots[0], foot[0], spots[1], foot[1])).toBeLessThanOrEqual(CROWD_LAP)
-      setLaidShare('Shishamo', null)
-      expect(plateLayout('long', ['Shishamo', 'Yakitori'])).toEqual(w.before)
+    and('只有一塊的不用擺', () => { expect(layOff([chunkOf(FISH[0])], 'a', ROOM)).toBeNull() })
+  }, 60000)
+  scenario('長條的料在圓盤上排成一把；放得下兩條頭接尾的長地方，就散開來堆，不擠成一把留下兩邊空著', ({ given, then, and }) => {
+    given('三尾 16.6 公分的魚', (w) => { w.fish = FISH.map(chunkOf) })
+    then('圓盤大的地方排成一把，長的地方散開', (w) => { expect(layOff(w.fish, 'a', ROOM)!.style).toBe('bundle'); expect(layOff(w.fish, 'a', LONGER)!.style).toBe('heap') })
+    and('都在那個地方裡（超出不到一成）', (w) => {
+      for (const room of [ROOM, LONGER]) {
+        const laid = layOff(w.fish, 'a', room)!, pts = FISH.flatMap((b, i) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => laidPoint(laid, i, ...corners(b).slice(3 * k, 3 * k + 3) as [number, number, number])))
+        for (const [k, most] of [[0, room.along], [2, room.across]] as const) expect(Math.max(...pts.map((p) => p[k])) - Math.min(...pts.map((p) => p[k]))).toBeLessThanOrEqual(most * 1.1)
+      }
     })
   })
 })

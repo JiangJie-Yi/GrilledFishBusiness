@@ -1,5 +1,5 @@
 // (item 1237, the owner's 「這邊需要注意一下，外場在整理的時候是店一結束外場會把桌檯上的餐桌紙都收光，等到要開業時才會擦過一遍再全部鋪上。」)
-// Which place along the bar a floor server sees to next as the shop shuts and in the getting ready. Each server had their own half of the
+// Which place along the bar a floor server sees to next in the getting ready (as the shop shuts: ./closing, item 1842). Each server had their own half of the
 // bar's places, and in the getting ready each place in turn was wiped and a new paper laid on it at once, one after another, as if the papers
 // were being swapped; the one who got in first stood idle with their half done while the other, in late, laid theirs after the doors had
 // opened. Now the floor's servers work off one list together: whoever's free takes the nearest place still to do that no one else is on.
@@ -23,23 +23,18 @@ export interface BarRound {
 /** what's to be done at a place in the getting ready: wiped (its paper taken up first if one's still down), or a new paper laid */
 export interface PrepJob { seat: number; lay: boolean }
 
-/** which places are wanted: their paper still down; not wiped yet; wiped and still bare */
-const DOWN = 0, UNWIPED = 1, TO_LAY = 2
+/** which places are wanted: not wiped yet; wiped and still bare */
+const UNWIPED = 1, TO_LAY = 2
 /** the nearest of the places wanted, no one else on it; -1 none (no function made for it: asked each frame a server stands free) */
-function nearest(r: BarRound, want: typeof DOWN | typeof UNWIPED | typeof TO_LAY) {
+function nearest(r: BarRound, want: typeof UNWIPED | typeof TO_LAY) {
   let best = -1, bd = Infinity
   for (let s = 0; s < r.seats; s++) {
-    const ok = want === DOWN ? !r.away.has(s) : want === UNWIPED ? !r.wiped.has(s) : r.wiped.has(s) && r.away.has(s)
+    const ok = want === UNWIPED ? !r.wiped.has(s) : r.wiped.has(s) && r.away.has(s)
     if (!ok || r.claimed(s)) continue
     const d = r.far(s)
     if (d < bd) { bd = d; best = s }
   }
   return best
-}
-
-/** as the shop shuts: the nearest place whose paper's still down, no one else on it; -1 none left */
-export function closeJob(r: BarRound): number {
-  return nearest(r, DOWN)
 }
 
 /**

@@ -1,11 +1,12 @@
 """
 The rice and the miso soup as they're served (items 205 and 206, the owner's, 2026-11-16: 「我看客人都沒叫白飯跟味噌湯」「打飯的動畫？我要看
-到好的動畫品質」): a rice bowl (茶碗, blue-and-white porcelain) and its heap of rice, a lacquered soup bowl (汁椀, black without, vermilion
-within) and the soup's face in it (miso, tofu, wakame, spring onion), the rice paddle (しゃもじ) and the ladle (お玉) with what each carries,
-and the tray (お盆) a server carries them out on. Each its own node at its own origin, for the game to take up, fill and carry:
-  ChawanBody, ChawanRice (its base at its origin, scaled by the game as it's filled), WanBody, WanSoup (a disc, set at the soup's height),
-  Shamoji (its grip at its origin, its blade out along +z), ShamojiRice (a lump of rice on the blade), Otama (its grip at its origin),
-  OtamaSoup (the soup in its cup), Bon (the tray, its underside's middle at its origin).
+到好的動畫品質」): a rice bowl (茶碗, blue-and-white porcelain), a lacquered soup bowl (汁椀, black without, vermilion within), the rice paddle
+(しゃもじ) and the ladle (お玉), and the tray (お盆) a server carries them out on. Each its own node at its own origin, for the game to take up,
+fill and carry:
+  ChawanBody, WanBody, Shamoji (its grip at its origin, its blade out along +z), Otama (its grip at its origin), Bon (the tray, its
+  underside's middle at its origin).
+What's in them (the heap of rice, the soup's face, the paddle's lump, the ladle's soup) is made with the kitchen's dishes (item 1824:
+stovefood.py), of the food's own kit.
 Low-poly (docs/MODELING.md): round things 16 round, each 50-110 faces, no fan into one point (ladder caps); the detail painted.
 
   blender -b --factory-startup --python blender/sidebowls.py -- <project> [preview.png]
@@ -183,51 +184,13 @@ glaze = np.where((v < edge)[..., None], clay, glaze)
 glaze = np.clip(glaze, 0, 1)
 CHAWAN_GLAZE = pbr("ChawanGlaze", tex=image("T_ChawanGlaze", glaze), rough=0.22)
 
-# (the rice: a heap of grains, each a little oval catching the light, a soft shadow between them; drawn with a height for its normals)
-RN = 256
-ru, rv = grid01(RN)
-grains = np.zeros((RN, RN), np.float32)
-yy, xx = np.mgrid[0:RN, 0:RN].astype(np.float32)
-for _ in range(900):
-    cx_, cy_ = rng.uniform(0, RN, 2)
-    a_ = rng.uniform(0, math.pi)
-    ca, sa = math.cos(a_), math.sin(a_)
-    x0, x1 = int(max(0, cx_ - 7)), int(min(RN, cx_ + 7))
-    y0, y1 = int(max(0, cy_ - 7)), int(min(RN, cy_ + 7))
-    dx, dy = xx[y0:y1, x0:x1] - cx_, yy[y0:y1, x0:x1] - cy_
-    e = ((dx * ca + dy * sa) / 5.2) ** 2 + ((-dx * sa + dy * ca) / 2.6) ** 2
-    grains[y0:y1, x0:x1] = np.maximum(grains[y0:y1, x0:x1], np.clip(1 - e, 0, 1) ** 0.6)
-# (bright: freshly cooked rice reads white even in the evening's warm light; the gaps between grains only a little darker)
-rice_c = np.stack([0.9 + 0.1 * grains, 0.9 + 0.1 * grains, 0.87 + 0.1 * grains], -1)
-RICE = pbr("Rice", tex=image("T_Rice", rice_c), nrm=image("T_RiceN", to_normal(grains, 1.2), data=True), nrm_strength=0.45, rough=0.55)
-
 # (the lacquer: a black bowl, a deep vermilion inside, a soft sheen on both)
 WAN_BLACK = pbr("WanBlack", lin("#1a1210"), rough=0.28, coat=0.6)
 WAN_RED = pbr("WanRed", lin("#8c1e14"), rough=0.3, coat=0.6)
 
-# (the miso soup's face: the miso clouded in the dashi, some cubes of tofu, wakame and rings of spring onion floating in it)
-SN = 256
-su, sv = grid01(SN)
-cloud = fbm(SN, 4, 4)
-soup = mix(np.array([0.54, 0.34, 0.15]), np.array([0.74, 0.55, 0.3]), cloud)
-syy, sxx = np.mgrid[0:SN, 0:SN].astype(np.float32)
-for _ in range(7):    # tofu
-    cx_, cy_ = rng.uniform(60, 196, 2)
-    s_ = rng.uniform(9, 13)
-    m = (np.abs(sxx - cx_) < s_) & (np.abs(syy - cy_) < s_)
-    soup[m] = [0.93, 0.9, 0.8]
-    edge = m & ((np.abs(sxx - cx_) > s_ - 2) | (np.abs(syy - cy_) > s_ - 2))
-    soup[edge] = [0.8, 0.76, 0.64]
-for _ in range(9):    # wakame
-    cx_, cy_ = rng.uniform(50, 206, 2)
-    r_ = rng.uniform(8, 15)
-    d_ = np.sqrt(((sxx - cx_) / 1.6) ** 2 + (syy - cy_) ** 2)
-    soup[d_ < r_ * (0.75 + 0.25 * cloud)] = [0.12, 0.22, 0.08]
-for _ in range(14):   # spring onion rings
-    cx_, cy_ = rng.uniform(50, 206, 2)
-    d_ = np.sqrt((sxx - cx_) ** 2 + (syy - cy_) ** 2)
-    soup[(d_ > 3.0) & (d_ < 5.2)] = [0.3, 0.62, 0.2]
-MISO = pbr("MisoSurface", tex=image("T_MisoSurface", soup), rough=0.18)
+# (the rice's and the soup's pictures were made here, before they went to stovefood.py: what they drew of the random numbers passed over, the
+# paddle's grain the same as before)
+rng.bit_generator.advance(900 * 3 + sum((4 * 2 ** o) ** 2 for o in range(5)) + 7 * 3 + 9 * 3 + 14 * 2)
 
 # (the paddle: pale wood, a fine grain along it; the ladle: brushed steel)
 # (a pale paddle, as a rice paddle is: near white, a faint grain)
@@ -240,25 +203,17 @@ OTAMA = pbr("OtamaSteel", lin("#c8ccd0"), rough=0.3, metal=0.85)
 BON_BLACK = pbr("BonBlack", lin("#16100e"), rough=0.3, coat=0.5)
 BON_FLOOR = pbr("BonFloor", lin("#4a1a12"), rough=0.35, coat=0.5)
 
-# ---------------------------------------------------------------------------------------------------- the rice bowl and its rice
+# ---------------------------------------------------------------------------------------------------- the rice bowl
 # (its foot, the body swelling out to the shoulder, the rim a flat band 6 mm across (the bowl's thickness, seen from above and from the side),
 # down inside to the well; 12 cm across, 6 high)
 # (five bands round, its underside left open (never seen: it stands on the tray or the counter): 174 triangles, 188 before)
 turn("ChawanBody", [(0.0265, 0.0), (0.0495, 0.034), (0.0525, 0.0565), (0.0465, 0.0585), (0.042, 0.032), (0.018, 0.013)],
      [CHAWAN_GLAZE], [0, 0, 0, 0, 0], cap_hi=0)
-# (the rice, heaped up over the rim when full: its base the bowl's inside at the rim's height; the game sets it down and scales it
-# as it's filled, scoop by scoop. Item 1556, the owner's 「食物看起來都太瘦小，我要在3D上看起來很飽滿好吃」: a small mountain of it,
-# 3.3 cm over the rim at its top (1.9 before, a lid of rice), its shoulders full)
-turn("ChawanRice", [(0.047, 0.0), (0.045, 0.012), (0.038, 0.026), (0.026, 0.036), (0.011, 0.041)], [RICE], [0, 0, 0, 0], cap_hi=0, uv_planar=0.05)
-# (a lump of it on the paddle's blade)
-turn("ShamojiRice", [(0.022, 0.0), (0.02, 0.007), (0.013, 0.013), (0.005, 0.016)], [RICE], [0, 0, 0], cap_hi=0, uv_planar=0.025)
 
-# ---------------------------------------------------------------------------------------------------- the soup bowl and its soup
+# ---------------------------------------------------------------------------------------------------- the soup bowl
 # (as the rice bowl: black to the rim's band, red from its inside edge down)
 turn("WanBody", [(0.028, 0.0), (0.0485, 0.03), (0.0505, 0.0505), (0.0445, 0.0525), (0.0395, 0.03), (0.019, 0.012)],
      [WAN_BLACK, WAN_RED], [0, 0, 0, 1, 1], cap_hi=1)
-# (the soup's face: a disc the inside's width at four fifths full (the game sets it at its height, a little narrower as it goes down))
-turn("WanSoup", [(0.043, 0.0)], [MISO], [], cap_hi=0, uv_planar=0.045)
 
 # ---------------------------------------------------------------------------------------------------- the paddle and the ladle
 # (the paddle: a flat oval blade on a short handle, the grip at the origin, out along +z; 3 mm thick)
@@ -276,9 +231,6 @@ parts.append(otama)
 # (the grip, the handle's end, at the origin)
 for vtx in otama.data.vertices:
     vtx.co -= P(0.185, 0.106, 0.0)
-turn("OtamaSoup", [(0.025, 0.0)], [MISO], [], cap_hi=0, uv_planar=0.03)
-for vtx in parts[-1].data.vertices:
-    vtx.co += P(-0.185, 0.018 - 0.106, 0.0)
 
 # ---------------------------------------------------------------------------------------------------- the tray
 # (a rounded oblong, 28 by 20 cm, a low rim: its outer wall, the rim's top, the inside down to its floor)

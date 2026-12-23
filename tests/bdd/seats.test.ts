@@ -60,7 +60,8 @@ feature('吧台的座位：全店 8 個，兩座吧台各 4 個，每個座位�
     and('外場取餐站的地方在廚房地上、桌子前緣外面，就在盤子前面', (w) => {
       const out = w.scene(w.p.out), at = w.scene(w.p.at)
       expect(out.dot(LAY)).toBeGreaterThan(2.1)
-      expect(Math.hypot(out.x - at.x, out.z - at.z)).toBeLessThan(1)
+      // (a step: item 1831 put them 2.5 cm further out, clear of the longer plates)
+      expect(Math.hypot(out.x - at.x, out.z - at.z)).toBeLessThan(1.05)
     })
     and('不在任何一座吧台上', (w) => {
       for (const c of GRILL_COUNTERS) {

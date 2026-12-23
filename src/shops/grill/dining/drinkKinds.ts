@@ -103,6 +103,12 @@ export function breakBottle(id: DrinkId, at: THREE.Vector3, unit: number) {
 }
 /** whether a drink's poured into a cup or a glass to be drunk (sake, umeshu and the like from their slim bottles; bottled beer, item 203) */
 export const cupped = (id: string) => id === 'sake' || id === 'umeshu' || id === 'beer'
+/** (item 1831) how far round an emptied bottle or can is at its widest (what isn't here as the widest of them), and its cup, as they stand at a
+ * place (the bar's metres): what else stands by them on a server's tray keeps clear of them (game/service/clearedTray) */
+const EMPTY_HALF: Partial<Record<DrinkId, number>> = { beer: 0.034, darkBeer: 0.034, sake: 0.028, shochu: 0.028, grapeSoju: 0.028, umeshu: 0.026, ramune: 0.0265, oolong: 0.041,
+  cola: 0.031, greenTea: 0.031, sports: 0.031 }
+export const emptyHalf = (id: DrinkId) => EMPTY_HALF[id] ?? (KIND_OF[id] === 'can' ? 0.0366 : 0.045)
+export const cupHalf = (id: string) => (id === 'beer' ? 0.03 : 0.024)
 /**
  * A drink as it stands on a fridge's shelf among the hundred and sixty (the owner's: the fridges were the heaviest thing in the room): its
  * bottle or can in a few turned rings, opaque, its glass's and its drink's colour in its points; its label, and its cap. Two materials for

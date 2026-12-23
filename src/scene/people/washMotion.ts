@@ -30,8 +30,10 @@ export type WashPoints = {
   fromL: THREE.Vector3
   restL: THREE.Vector3
   restR: THREE.Vector3
-  /** the plate's radius as it's drawn */
+  /** the plate's radius as it's drawn; and one with corners (item 1831: the long plate, the platter), its half length and its half width (`r` its
+   * half width then) */
   r: number
+  half?: readonly [number, number]
 }
 
 export type WashPose = {
@@ -64,21 +66,36 @@ const ease = (k: number) => { const c = Math.min(1, Math.max(0, k)); return c * 
 const span = (k: number, a: number, b: number) => (k - a) / (b - a)
 // (scratch, kept)
 const N = new THREE.Vector3(), U = new THREE.Vector3(), L = new THREE.Vector3(), V = new THREE.Vector3(), W = new THREE.Vector3()
-const Q0 = new THREE.Quaternion(), Q1 = new THREE.Quaternion(), SPIN = new THREE.Quaternion()
+const Q0 = new THREE.Quaternion(), Q1 = new THREE.Quaternion(), QI = new THREE.Quaternion(), SPIN = new THREE.Quaternion()
+const SX = new THREE.Vector3(), SZ = new THREE.Vector3(), SM = new THREE.Matrix4()
 const STREAM_AT = new THREE.Vector3()
 /** how far the plate's face is turned up from flat toward him, as it's worked (rad), and rinsed under the tap (steeper: the water runs off) */
 const WORK_TILT = 0.95
 const RINSE_TILT = 1.15
+/** (item 1831) how far a plate's middle is over its lower edge as it's worked (`r` half as far as it is from there to its upper one, flat) */
+export const workedUp = (r: number) => r * Math.sin(WORK_TILT)
 /** the plate's normal: straight up tilted toward him by `a` */
 const tilted = (p: WashPoints, a: number, out: THREE.Vector3) => out.copy(UP).multiplyScalar(Math.cos(a)).addScaledVector(p.toward, Math.sin(a)).normalize()
 /** the plate turned so its face looks along `n`, spun about it by `s` */
 const turned = (n: THREE.Vector3, s: number, out: THREE.Quaternion) => out.setFromUnitVectors(UP, n).multiply(SPIN.setFromAxisAngle(UP, s))
-/** a point on the plate's rim: the way `dir` lies across its face (`dir` put flat on the face), `r` out from its middle */
-function rim(at: THREE.Vector3, q: THREE.Quaternion, dir: THREE.Vector3, r: number, out: THREE.Vector3) {
+/** (item 1831) a plate stood up in a rack, its face along `along`: a round one whichever way round; one with corners on its end, its length
+ * straight up (on its long side the platter's wider than the basket's rails) */
+export const standing = (cornered: boolean, along: THREE.Vector3, out: THREE.Quaternion) =>
+  cornered ? out.setFromRotationMatrix(SM.makeBasis(SX.copy(UP), along, SZ.crossVectors(UP, along))) : out.setFromUnitVectors(UP, along)
+/** how far round the plate's turned in the hand as it's scrubbed: a round one; one with corners is held as it was taken up */
+const spun = (p: WashPoints) => (p.half ? 0 : 2.4)
+/** a point on the plate's rim: the way `dir` lies across its face (`dir` put flat on the face), a little in from its edge that way */
+function rim(at: THREE.Vector3, q: THREE.Quaternion, dir: THREE.Vector3, p: WashPoints, out: THREE.Vector3) {
   N.copy(UP).applyQuaternion(q)
   V.copy(dir).addScaledVector(N, -N.dot(dir))
   if (V.lengthSq() < 1e-8) V.set(1, 0, 0).addScaledVector(N, -N.x)
-  return out.copy(at).addScaledVector(V.normalize(), r)
+  V.normalize()
+  let r = p.r
+  if (p.half) {
+    const own = SX.copy(V).applyQuaternion(QI.copy(q).invert()), x = Math.abs(own.x), z = Math.abs(own.z)
+    r = Math.min(x > 1e-6 ? p.half[0] / x : Infinity, z > 1e-6 ? p.half[1] / z : Infinity)
+  }
+  return out.copy(at).addScaledVector(V, r * 0.92)
 }
 /** where the right hand waits with the sponge: by the basin's edge on his right, a little in toward him from the work */
 function waiting(p: WashPoints, out: THREE.Vector3) {
@@ -86,19 +103,19 @@ function waiting(p: WashPoints, out: THREE.Vector3) {
 }
 /** the left hand on the plate: on its left rim, the rim coming round to its top as it's stood up in the basket (`up` 0..1) */
 function grip(at: THREE.Vector3, q: THREE.Quaternion, p: WashPoints, up: number, out: THREE.Vector3) {
-  rim(at, q, p.left, p.r * 0.92, W)
+  rim(at, q, p.left, p, W)
   if (up <= 0) return out.copy(W)
-  rim(at, q, UP, p.r * 0.92, out)
+  rim(at, q, UP, p, out)
   return out.lerp(W, 1 - up)
 }
 /** the plate's middle and turn where its rinse leaves it (where the basket's beat starts from) */
 function rinsed(p: WashPoints, at: THREE.Vector3, q: THREE.Quaternion) {
   if (p.spout) {
     at.set(p.spout.x, Math.max(p.work.y, p.waterY + p.r * Math.sin(RINSE_TILT) * 0.95), p.spout.z)
-    turned(tilted(p, RINSE_TILT, N), p.stackSpin + 2.4, q)
+    turned(tilted(p, RINSE_TILT, N), p.stackSpin + spun(p), q)
   } else {
     at.copy(p.work)
-    turned(tilted(p, WORK_TILT * 0.65, N), p.stackSpin + 2.4, q)
+    turned(tilted(p, WORK_TILT * 0.65, N), p.stackSpin + spun(p), q)
   }
 }
 
@@ -147,19 +164,19 @@ export function washPose(beat: WashBeat, k: number, p: WashPoints, out: WashPose
     out.wet = 0
     grip(out.plate, out.plateQ, p, 0, out.left)
   } else if (beat === 'scrub') {
-    // (held over the water, turned round slowly in the left hand; the sponge going round on its face, two and a half times; the smear going,
-    // the suds coming)
+    // (held over the water, turned round slowly in the left hand (a round one); the sponge going round on its face, two and a half times, out
+    // along it as far as it's long; the smear going, the suds coming)
     out.plate.copy(p.work).addScaledVector(UP, 0.006 * Math.sin(Math.PI * 4 * k))
-    turned(tilted(p, WORK_TILT, N), p.stackSpin + 2.4 * ease(k), out.plateQ)
+    turned(tilted(p, WORK_TILT, N), p.stackSpin + spun(p) * ease(k), out.plateQ)
     out.held = true
     grip(out.plate, out.plateQ, p, 0, out.left)
     N.copy(UP).applyQuaternion(out.plateQ)
     // (two ways across its face: up it, and across it)
     U.copy(UP).addScaledVector(N, -N.y).normalize()
     L.crossVectors(N, U)
-    const a = Math.PI * 2 * 2.5 * k, rr = p.r * 0.42
+    const a = Math.PI * 2 * 2.5 * k, rr = p.r * 0.42, across = p.half ? p.half[0] * 0.5 : rr
     // (coming in from where it waited, going round, and back out a little at the end)
-    V.copy(out.plate).addScaledVector(N, p.r * 0.2).addScaledVector(U, Math.cos(a) * rr).addScaledVector(L, Math.sin(a) * rr)
+    V.copy(out.plate).addScaledVector(N, p.r * 0.2).addScaledVector(U, Math.cos(a) * rr).addScaledVector(L, Math.sin(a) * across)
     out.right.lerp(V, ease(span(k, 0, 0.12)) * (1 - ease(span(k, 0.9, 1))))
     out.smear = 1 - ease(span(k, 0.05, 0.85))
     out.foam = ease(span(k, 0, 0.5))
@@ -168,11 +185,11 @@ export function washPose(beat: WashBeat, k: number, p: WashPoints, out: WashPose
     // (under the running tap, its face to the water and rocked as it comes clean, the suds going; with the tap shut, swished in the basin)
     rinsed(p, U, Q1)
     const e = ease(span(k, 0, 0.3))
-    turned(tilted(p, WORK_TILT, N), p.stackSpin + 2.4, Q0)
+    turned(tilted(p, WORK_TILT, N), p.stackSpin + spun(p), Q0)
     out.plate.copy(p.work).lerp(U, e)
     out.plateQ.copy(Q0).slerp(Q1, e)
     const rock = Math.sin(Math.PI * 2 * 1.5 * k) * (1 - ease(span(k, 0.85, 1)))
-    if (p.spout) out.plateQ.multiply(SPIN.setFromAxisAngle(UP, rock * 0.35))
+    if (p.spout) out.plateQ.multiply(SPIN.setFromAxisAngle(UP, rock * (p.half ? 0.06 : 0.35)))
     else out.plate.addScaledVector(p.left, rock * p.r * 0.45).addScaledVector(UP, -p.r * 0.35 * Math.sin(Math.PI * k))
     out.held = true
     grip(out.plate, out.plateQ, p, 0, out.left)
@@ -194,7 +211,7 @@ export function washPose(beat: WashBeat, k: number, p: WashPoints, out: WashPose
     rinsed(p, U, Q0)
     const e = ease(k)
     out.plate.copy(U).lerp(p.slot, e).addScaledVector(UP, p.r * 0.9 * Math.sin(Math.PI * k))
-    Q1.setFromUnitVectors(UP, p.along)
+    standing(!!p.half, p.along, Q1)
     out.plateQ.copy(Q0).slerp(Q1, e)
     out.deep = 1 - ease(span(k, 0.6, 1))
     out.held = true

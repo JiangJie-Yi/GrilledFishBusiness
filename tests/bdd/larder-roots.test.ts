@@ -10,7 +10,7 @@ feature('根菜木箱的冷藏蔬菜對上庫存（第 1196 項）', () => {
   scenario('地上的木箱與提籃只放常溫的菜', ({ given, then, and, but }) => {
     given('木箱與提籃裡每一種菜對到的庫存', (w) => { w.ids = Object.values(VEG_STOCK).filter((x): x is string => !!x) })
     then('每一種都是常溫保存的', (w) => { for (const id of w.ids) expect(storageOf(id), id).toBe('ambient') })
-    and('根菜木箱裡是牛蒡', (w) => { expect(w.ids).toContain('Gobo') })
+    and('牛蒡在裡面', (w) => { expect(w.ids).toContain('Gobo') })
     but('紅蘿蔔、白蘿蔔、大蔥不在常溫的箱子裡', (w) => { for (const id of ['Carrot', 'Daikon', 'Negi']) expect(w.ids).not.toContain(id) })
   })
   scenario('紅蘿蔔、白蘿蔔、大蔥冷藏，廚師去料理台的冷藏格拿', ({ then }) => {

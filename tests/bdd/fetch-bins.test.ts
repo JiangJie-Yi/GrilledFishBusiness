@@ -10,10 +10,10 @@ feature('二廚到菜真正放的地方拿（第 1379 項）', () => {
       expect(binOf('SweetPotato')).toBe('sack1')
       expect(binOf('Onion')).toBe('sack2')
     })
-    and('番茄、甜椒、茄子、青椒、玉米到蔬菜木箱', () => {
-      for (const id of ['Tomato', 'Paprika', 'Eggplant', 'Piman', 'GrilledCorn']) expect(binOf(id), id).toBe('VegCrate')
+    and('番茄、甜椒、茄子、青椒到蔬菜木箱', () => {
+      for (const id of ['Tomato', 'Paprika', 'Eggplant', 'Piman']) expect(binOf(id), id).toBe('VegCrate')
     })
-    and('牛蒡到根菜木箱', () => { expect(binOf('Gobo')).toBe('VegCrate2') })
+    and('玉米、牛蒡到放長條蔬菜的另一個木箱（第 1834 項）', () => { for (const id of ['GrilledCorn', 'Gobo']) expect(binOf(id), id).toBe('VegCrate2') })
     and('小黃瓜到竹籃', () => { expect(binOf('Cucumber')).toBe('VegBasket') })
     and('玉米在木箱裡是帶皮的那種', () => { expect(vegKindOf('GrilledCorn')).toBe('Corn') })
   })

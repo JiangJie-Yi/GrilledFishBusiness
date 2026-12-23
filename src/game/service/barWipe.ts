@@ -142,7 +142,7 @@ export const CLEAR_LEN = CLEAR_STEPS.reduce((a, s) => a + CLEAR_BEAT[s], 0)
  * tray takes) it's only lifted onto the tray, `lift`: the paper, the soy dish, the wipe and the clean pair wait for the last of it (the paper was
  * crumpled up as the first was taken, and the rest stood on the bare bar till the new one came down under them, or till the next trip). The same
  * as the shop's being left (`leaving`): no new paper laid nor pair set then, the rounds for the pairs, rests and soy dishes and for the papers
- * taking them up once the place is clear (closeUp's placeClear). Otherwise the whole of it, `full` (CLEAR_BEAT)
+ * taking them up once the place is clear (closing's readyFor). Otherwise the whole of it, `full` (CLEAR_BEAT)
  */
 export type ClearWay = 'full' | 'lift'
 export const clearWay = (left: number, leaving: boolean): ClearWay => (left > 0 || leaving ? 'lift' : 'full')

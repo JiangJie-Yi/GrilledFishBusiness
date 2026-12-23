@@ -25,11 +25,11 @@ feature('盤子的滑鼠提示（店主要的，第 279 項）', () => {
     given('5 號座吃完，留下魚骨兩副、竹籤一根', () => { says = plateSays({ phase: 'dirty', seat: 4, bones: 2, sticks: 1 }) })
     then('日文', () => { expect(tipIn(says, 'ja')).toBe('5 番席は食べ終えた｜魚の骨 2 尾分・竹串 1 本｜ホールが下げに来るのを待つ') })
     and('英文', () => { expect(tipIn(says, 'en')).toBe('Seat 5 has finished｜2 fish’s bones · 1 skewer｜Waiting for a server to clear it') })
-    and('盤名也翻', () => { expect(tipIn(PLATE_NAME.long, 'en')).toBe('Long plate') })
+    and('盤名也翻', () => { expect(tipIn(PLATE_NAME.long, 'en')).toBe('Long plate'); expect(tipIn(PLATE_NAME.wide, 'ja')).toBe('大皿'); expect(tipIn(PLATE_NAME.wide, 'en')).not.toMatch(/[\u4e00-\u9fff]/) })
   })
-  scenario('三種盤子各有名字', ({ then }) => {
-    then('長角皿、丸皿、豆皿', () => {
-      expect(PLATE_NAME).toEqual({ long: '長角皿', round: '丸皿', mame: '豆皿' })
+  scenario('四種盤子各有名字', ({ then }) => {
+    then('長角皿、丸皿、豆皿、大皿（第 1831 項：一條魚配別的、三串一起上）', () => {
+      expect(PLATE_NAME).toEqual({ long: '長角皿', round: '丸皿', mame: '豆皿', wide: '大皿' })
       expect(leftOn({})).toBe('')
     })
   })
