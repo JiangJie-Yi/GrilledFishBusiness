@@ -64,12 +64,13 @@ const LONG_MS = 40, MORE = 2
 /** whether it's worth it here, by how long frames take (ms): each time the camera's come to rest, what's kept, for so long (PACE.weigh), beside the last there
  * were as ever. Not counted: the first few after a turn from the one to the other (the graphics card is some behind the page), one held up by something else. As
  * ever no slower than so much, it keeps up with the screen (or, held to 30, with that): as good then, if it's no slower; else it's to be quicker by so much. Not
- * so, it stands aside for so long and is set beside that afresh; so many times running, it's not used again till the page is next opened (one more for each time
- * it was quicker before, up to as many again: a moment's bad luck isn't it).
+ * so, it stands aside for so long and is set beside that afresh. So many times running (one more for each time it was quicker before, up to as many again: a moment's
+ * bad luck isn't it), and slower than ever by more than so little (NO_WORSE), it's not used again till the page is next opened; just no quicker, it's left alone for a
+ * while (as below): where the page is what's slow, the shop full, it's of no use, and of the most once that's shut.
  * And from then on all the while the camera rests, by so long at a time (PACE.watch): just kept, all of it's as it was kept; what comes and goes in the shop, some of
- * it kept anew over and over, tells only in the long run, and the shop fills. As good is then within so much (NO_WORSE). Not so, it stands aside, and that same while
- * is set beside as ever as it is now: slower by that too, so many times running, and it's not used again either */
-const BEHIND_BY = 3, HITCH_MS = 250, SCREENS_MS = 1000 / 55, HELD_MS = 1000 / 28, AS_GOOD = 1.1, NO_WORSE = 1.04, QUICKER = 0.97, TIMES = 3, ASIDE_MS = 1000
+ * it kept anew over and over, tells only in the long run, and the shop fills. Slower than ever, it stands aside, and that same while is set beside as ever as it is
+ * now: slower than that too, so many times running, and it's not used again either */
+const BEHIND_BY = 3, HITCH_MS = 250, SCREENS_MS = 1000 / 55, HELD_MS = 1000 / 28, AS_GOOD = 1.1, NO_WORSE = 1.03, QUICKER = 0.97, TIMES = 3, ASIDE_MS = 1000
 /** how long it's left alone then (ms): a machine with its hands full, slower than what goes on in the shop, or a sky that's never the same, so that what's
  * kept has to be kept anew before it's been of any use. Each time twice as long, up to so much, till it's gone well for as long as that; tried at once from
  * where else the camera comes to rest. How many draws it is to keep a thing anew, and to look one over that's kept, every frame; and how many times over
@@ -518,6 +519,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   let allAt = -Infinity
   /** how many draws all this has cost lately over what it's spared; till when it's left alone for that, and how long the next time (ms) */
   let owed = 0, until = -Infinity, alone = ALONE_MS
+  const leaveAlone = () => { owed = 0; until = now + alone; alone = Math.min(ALONE_MOST, 2 * alone) }
   /** how long a frame takes just now, about (ms); when the last one was */
   let long = 16, lastAt = 0
   /** all of it let go of: everything drawn as ever */
@@ -538,8 +540,8 @@ export function keepRoom(r: THREE.WebGLRenderer) {
    * beside as ever as it is now (0: it isn't). And how many such whiles running have been slower */
   let saves = 0, poor = 0, fine = 0, asideTill = -Infinity, asked = false, known = false, doubt = 0, slower = 0
   const afresh = () => { forget(); asked = known = false; doubt = 0 }
-  /** whether it's worth it, a frame taking so long as ever and so long from what's kept (ms) */
-  const worth = (ever: number, kept: number, asGood: number) => { KEPT.ever = ever; KEPT.quick = kept; saves = Math.max(0, ever - kept); return kept <= ever * (ever < (HELD.on ? HELD_MS : SCREENS_MS) ? asGood : QUICKER) }
+  /** whether it's worth it, a frame taking so long as ever and so long from what's kept (ms): no more than so much of that */
+  const worth = (ever: number, kept: number, most: number) => { KEPT.ever = ever; KEPT.quick = kept; saves = Math.max(0, ever - kept); return kept <= ever * most }
   /** a frame's begun, so long after the last: whose time that was, and what's to be made of it */
   function time(ms: number) {
     if (held !== HELD.on) { held = HELD.on; ways = 0; afresh() }
@@ -554,9 +556,9 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     const few = asEver.n < BEHIND_BY && !asked, ever = asEver.n ? asEver.ms / asEver.n : HITCH_MS, kept = q.ms / q.n
     forget()
     if (!few) {
-      known = worth(ever, kept, AS_GOOD)
+      known = worth(ever, kept, ever < (HELD.on ? HELD_MS : SCREENS_MS) ? AS_GOOD : QUICKER)
       if (known) { poor = 0; fine++; return }
-      if (++poor >= TIMES + Math.min(TIMES, fine)) { bad = true; stop('no quicker'); return }
+      if (++poor >= TIMES + Math.min(TIMES, fine)) { if (kept > ever * NO_WORSE) bad = true; else leaveAlone(); stop('no quicker'); return }
     }
     asked = true; asideTill = now + ASIDE_MS
   }
@@ -1525,7 +1527,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     if (!same) { stop('view'); restAt = now; owed = 0; until = -Infinity; afresh() } else time(since)
     takeTurns()
     const many = list.length
-    if (owed > Math.max(PACE.owed, AT_FIRST * DRAWS * many * (1 + LOOKED * many / PACE.atOnce))) { owed = 0; until = now + alone; alone = Math.min(ALONE_MOST, 2 * alone) }
+    if (owed > Math.max(PACE.owed, AT_FIRST * DRAWS * many * (1 + LOOKED * many / PACE.atOnce))) leaveAlone()
     // (not to be had here, or not for a while: the graphics card's memory given back)
     const fit = !bad && now >= until && curve() >= 0 && Math.min(w, h) >= LEAST && w >= wideEnough && w * h <= MOST
     if (!fit && big !== null) { stop(now < until ? 'owed' : 'not here'); free() }

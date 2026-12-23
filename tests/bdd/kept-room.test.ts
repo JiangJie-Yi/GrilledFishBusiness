@@ -668,8 +668,8 @@ feature('鏡頭不動時，不動的房間只畫一次（第 1833 項）', () =>
 
   /** a machine that takes so long (ms) for a picture drawn as ever, and so long for one from what's kept */
   const machine = (w: World, ever: number, kept: number) => { w.ever = ever; w.quick = kept; PACE.weigh = 2000; const { goesOn } = w; w.goesOn = () => { now += (KEPT.left ? w.quick : w.ever) - FRAME; goesOn() } }
-  scenario('留著畫沒有比較快的電腦，量三次就不再用（內顯鋪一張滿版的圖，也可能比重畫還慢）', ({ given, when, then, and }) => {
-    given('照舊畫一格 40 毫秒、留著畫一格 41 毫秒的電腦', (w) => { shop(w); machine(w, 40, 41) })
+  scenario('留著畫比較慢的電腦，量三次就不再用（內顯鋪一張滿版的圖，也可能比重畫還慢）', ({ given, when, then, and }) => {
+    given('照舊畫一格 40 毫秒、留著畫一格 43 毫秒的電腦', (w) => { shop(w); machine(w, 40, 43) })
     when('鏡頭停下來', (w) => { w.got = w.frame(45) })
     then('先留起來試', (w) => { expect(w.got).toEqual(ALWAYS) })
     when('過了十秒', (w) => { w.got = w.frame(250) })
@@ -685,6 +685,17 @@ feature('鏡頭不動時，不動的房間只畫一次（第 1833 項）', () =>
     then('原本留著，後來一樣不再用', (w) => { expect(w.got).toBeGreaterThan(5); expect(KEPT.why).toBe('no quicker'); expect(KEPT.kept).toBe(0); same(w) })
   })
 
+  scenario('留著畫一樣快、沒有比較快的（客人多，慢的是處理器），先照舊畫一陣子，打烊後比較快了再用', ({ given, when, then, and }) => {
+    given('照舊畫、留著畫都是一格 40 毫秒，停了十秒', (w) => { shop(w); machine(w, 40, 40); w.got = w.frame(250) })
+    then('就照舊畫了，記憶體也還回去', (w) => { expect(others(w.got).length).toBeGreaterThan(6); expect(KEPT.why).toBe('no quicker'); expect(w.card.alive.size).toBeLessThan(2); same(w) })
+    when('鏡頭換個地方停下來', (w) => { w.passes = KEPT.passes; w.camera.position.x += 0.3; w.frame(60) })
+    then('再試一次', (w) => { expect(KEPT.passes).toBeGreaterThan(w.passes) })
+    when('還是一樣快，又過了幾秒', (w) => { w.got = w.frame(100) })
+    then('又照舊畫', (w) => { expect(others(w.got).length).toBeGreaterThan(6); expect(KEPT.kept).toBe(0); same(w) })
+    when('打烊了，留著畫一格變成 33 毫秒，過了幾分鐘', (w) => { w.quick = 33; w.frame(5000) })
+    then('自己又留起來了', (w) => { expect(KEPT.left).toBeGreaterThan(5); expect(KEPT.quick).toBeCloseTo(33, 0); same(w) })
+  })
+
   scenario('剛停下來時比較快，看久了反而比較慢的電腦（店裡東西來來去去，一直在重畫），也自己停', ({ given, when, then, and }) => {
     /** (so many seconds of it, the camera where it is) */
     const watched = (w: World, s: number) => { const till = now + s * 1000; while (now < till) w.frame() }
@@ -697,7 +708,7 @@ feature('鏡頭不動時，不動的房間只畫一次（第 1833 項）', () =>
       shop(w); PACE.atOnce = 3; machine(w, 40, 33); watched(w, 6); w.got = KEPT.left
       const { goesOn } = w
       let was = KEPT.passes, n = 0
-      w.goesOn = () => { goesOn(); if (++n % 120 > 59) w.fire.intensity *= 4; now += 100 * (KEPT.passes - was); was = KEPT.passes }
+      w.goesOn = () => { goesOn(); if (++n % 120 > 59) w.fire.intensity *= 4; now += 160 * (KEPT.passes - was); was = KEPT.passes }
       watched(w, 80)
     })
     then('從頭留的那幾格也算進去，一樣停', (w) => { expect(w.got).toBeGreaterThan(5); expect(KEPT.why).toBe('no quicker'); same(w) })
@@ -710,7 +721,9 @@ feature('鏡頭不動時，不動的房間只畫一次（第 1833 項）', () =>
     when('客人多了：照舊畫要 56 毫秒，留著畫 45', (w) => { w.ever = 56; w.quick = 45 })
     then('讓開兩秒比一比，還是比較快，就接著留', (w) => { expect(keeps(w, 60)).toBeGreaterThan(0.9); expect(KEPT.left).toBeGreaterThan(5); same(w) })
     and('調清晰度的也知道照舊畫會慢多少', () => { expect(KEPT.saves).toBeCloseTo(11, 0) })
-    when('別的程式忙了十幾秒，之後又跟原來一樣', (w) => { w.quick = 70; keeps(w, 14); w.quick = 45 })
+    when('客人再多，處理器忙不過來，兩種畫法一樣慢', (w) => { w.ever = w.quick = 60 })
+    then('也接著留：沒有比較慢，打烊後又用得到', (w) => { expect(keeps(w, 60)).toBeGreaterThan(0.9); expect(KEPT.left).toBeGreaterThan(5); same(w) })
+    when('別的程式忙了十幾秒，之後又跟原來一樣', (w) => { w.ever = 56; w.quick = 70; keeps(w, 14); w.quick = 45 })
     then('也接著留', (w) => { expect(keeps(w, 60)).toBeGreaterThan(0.8); expect(KEPT.left).toBeGreaterThan(5); same(w) })
   })
 
