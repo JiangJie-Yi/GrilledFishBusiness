@@ -63,3 +63,33 @@ export function freeRingSlot(taken: ReadonlySet<number>): number | null {
 
 /** how many more raw skewers the board has room for, with `onBoard` on it and `coming` on their way to it */
 export const boardRoom = (onBoard: number, coming = 0) => Math.max(0, BOARD_SLOTS - onBoard - coming)
+
+/** (item 1831) one lying on the board: how wide it is across its stick and how thick (the fire's metres) */
+export type OnBoard = { w: number; t: number }
+/** how far apart two lie on it, and the steepest they lean on one another */
+export const BOARD_AIR = 0.012, BOARD_LEAN = (75 * Math.PI) / 180
+/**
+ * (Item 1831: raw, a fish is up to 33 cm across; they were laid 14 apart whatever they were, each in the next one's side) How one column of the
+ * board's skewers lies on it, from its back to its front over `deep` of it: flat, side by side, while there's room; with more, each leaning
+ * back on the one behind it, all as steep as it takes and no steeper (`lean`, radians; their faces to the cook), as a cook lines them up in a
+ * tray. `at`: how far the middle of each one's outline, leaning so, is from the column's middle, toward the front
+ */
+export function boardColumn(col: readonly OnBoard[], deep: number): { lean: number; at: number[] } {
+  if (!col.length) return { lean: 0, at: [] }
+  const front: number[] = []
+  let a = 0, total = 0
+  for (; ; a = Math.min(BOARD_LEAN, a + Math.PI / 180)) {
+    const s = Math.sin(a), c = Math.cos(a)
+    // (each one's front edge on the board; how far it is to the next one's: past the whole of it, or its underside on this one's face)
+    front[0] = col[0].w * c
+    for (let i = 1; i < col.length; i++) {
+      const t = col[i - 1].t
+      front[i] = front[i - 1] + BOARD_AIR + Math.min(t * s + col[i].w * c, s > 0 ? t / s : Infinity)
+    }
+    total = front[col.length - 1] + col[col.length - 1].t * s
+    if (total <= deep || a >= BOARD_LEAN) break
+  }
+  // (no room even so: closer, a little into one another)
+  const k = Math.min(1, deep / total), s = Math.sin(a), c = Math.cos(a)
+  return { lean: a, at: col.map(({ w, t }, i) => (front[i] + (t * s - w * c) / 2 - total / 2) * k) }
+}

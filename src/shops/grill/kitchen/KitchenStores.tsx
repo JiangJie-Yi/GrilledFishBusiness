@@ -1,12 +1,14 @@
-// The kitchen's stores: what's kept in the cook's table's two cupboards (blender/cubbystock.py: the soy sauce and mirin, the pickle jar, the
-// cloths and the salt box on the right; the binchotan, the skewers, the foil and the lemons on the left; no plates, those are all on the dish
-// racks) and the sacks of raw potatoes and sweet potatoes against the kitchen side of the bar (blender/produce.py).
+// The kitchen's stores: what's kept in the cook's table's two fridges (blender/cubbystock.py: the soy sauce, the miso, the pickle jar, the milk,
+// the wasabi, the yuzu and the lemons on the right; the roots, the greens, the mushrooms, the cut meat, the rice cakes and the rice balls on the
+// left; no plates, those are all on the dish racks) and the sacks, the crates and the basket of raw vegetables against the kitchen side of the
+// bar (blender/produce.py).
 import { useEffect, useMemo, useRef } from 'react'
 import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
-import { countedBatch, homeCopy, mergeByMaterial, pileBatch, plainColours } from '@/scene/render/StaticBatch'
+import { countedBatch, mergeByMaterial, pileBatch, plainColours } from '@/scene/render/StaticBatch'
+import { lumpsOf, type Lump } from '@/game/kitchen/sackTake'
 import { parOf, sackSlump, unitsShown } from '@/game/stock/pantry'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { SACK_STICKS, SEASON_GOODS } from '@/game/stock/supplies'
@@ -18,6 +20,8 @@ import { putInSound } from '@/shops/grill/sounds/restroomSound'
 import { DISHES } from '@/data/menu'
 import { storageOf } from '@/data/storage'
 import { VEG_STOCK } from '@/data/larder'
+import { toToon } from '@/scene/props/Dish'
+import { asPainted } from '@/shops/grill/roasting/foodLook'
 import { CUBBY_PARTS } from './cubbyParts'
 import { getEdit } from '@/shops/grill/edit'
 
@@ -25,12 +29,13 @@ const STOCK_URL = import.meta.env.BASE_URL + 'models/cubbyStock.glb'
 const PRODUCE_URL = import.meta.env.BASE_URL + 'models/produce.glb'
 /** what's metal: real metal, reflecting the studio */
 const METAL = /^Stock(Cap|Iron|Steel|FoilEnd|OilTin)$/
-/** what's seen from inside as well as out: the sacks, open at the mouth */
-const OPEN = /^(ProduceSack|CharcoalSack)/
-/** what's baked (the tubers: blender/produce.py bakes a detailed twin onto each coarse one), its normal map kept, so the room's light shades
- * it as if it were round */
-const BAKED = /^ProduceTuber/
-/** the produce sacks' cloth: its cross-weave pressed in (a normal map, blender/produce.py's WEAVE_N), kept as the tubers' are */
+/** what's seen from inside as well as out: the sacks, open at the mouth; the newspaper up the crates' and the basket's sides */
+const OPEN = /^(ProduceSack|CharcoalSack|CrateNewspaper)/
+/** the raw food, a model's all one picture's: drawn as the grill's food is, its relief and how each spot of it takes the light (a tomato's wax, a
+ * potato's earth) its own, and how much brighter than it's painted. The vegetables by the bar (blender/foodraw.py, item 1834: they stand in the
+ * counter's shade); what's in the fridges, their crates, baskets and plates with it (blender/foodlarder.py, items 1824 and 1831: they've a lamp) */
+const FOOD_LIFT: Record<string, number> = { Produce: 1.15, Larder: 1 }
+/** the produce sacks' cloth: its cross-weave pressed in (a normal map, blender/produce.py's WEAVE_N), kept */
 const WOVEN = /^ProduceSack(Potato|Sweet|Onion|Empty)$/
 /** how much brighter each sack's burlap is drawn than it's woven */
 // (the produce sacks' a little too, to an old sack's light tan (the owner's, 2026-11-11))
@@ -152,8 +157,8 @@ function fromOnce(map: THREE.Texture, key: string, make: (map: THREE.Texture) =>
   if (!t) { t = make(map); made.set(key, t) }
   return t
 }
-/** too small or too fine for an ink line (the skewers, their ties, the labels and the marks on things) */
-const UNINKED = /Skewer|Label|Mark|Spice\d|SpiceCap|FoilRoll|Lemon\d|ProduceSack\dInside|Lattice/
+/** too small or too fine for an ink line (the labels and the marks on things; a sheet of newspaper, an edge all round) */
+const UNINKED = /Label|Mark|Spice\d|SpiceCap|FoilRoll|ProduceSack\dInside|Lattice|_Paper_/
 /** a card whose picture is its shape (the basket's lattice band, item 555): cut by its alpha, both its sides drawn */
 const CUTOUT = /Cutout/
 
@@ -176,6 +181,10 @@ function partOf(scene: THREE.Group, node: string, width: number, keep?: (o: THRE
           const g = new THREE.MeshStandardMaterial({ color: sm.color.clone(), metalness: 0.8, roughness: Math.max(0.25, sm.roughness), envMapIntensity: 0.8 })
           reflectStudio(g)
           t = g
+        } else if (FOOD_LIFT[sm.name]) {
+          const food = asPainted(toToon(sm))
+          food.color.multiplyScalar(FOOD_LIFT[sm.name])
+          t = food
         } else {
           const cut = CUTOUT.test(sm.name)
           const toon = new THREE.MeshToonMaterial({ color: sm.color.clone(), map: sm.map ?? null, side: OPEN.test(sm.name) || cut ? THREE.DoubleSide : THREE.FrontSide, alphaTest: cut ? 0.5 : 0 })
@@ -188,7 +197,7 @@ function partOf(scene: THREE.Group, node: string, width: number, keep?: (o: THRE
           const print = SACK_PRINT[sm.name]
           if (print && toon.map?.image) toon.map = fromOnce(toon.map, `print ${sm.name}`, (m) => printSack(m, print))
           t = toon
-          if ((BAKED.test(sm.name) || WOVEN.test(sm.name)) && sm.normalMap) Object.assign(t, { normalMap: sm.normalMap, normalScale: sm.normalScale.clone() })
+          if (WOVEN.test(sm.name) && sm.normalMap) Object.assign(t, { normalMap: sm.normalMap, normalScale: sm.normalScale.clone() })
         }
         t.name = sm.name
         mats.set(s, t)
@@ -206,56 +215,68 @@ function partOf(scene: THREE.Group, node: string, width: number, keep?: (o: THRE
   return r
 }
 
-/** what's in one of the cook's table's cupboards ('right' or 'left'), standing on its floor, x along the table, +z toward its doors */
+/** how high over the fridge's floor (its own units) the top of what stands there is taken to be, for the second cook's hand to come in over the
+ * leeks at the front of it and under its shelf */
+const HAND_UNDER = 0.165
+const REACH_BOX = new THREE.BoxGeometry(1, 1, 1)
+/** what's in one of the cook's table's fridges ('right' or 'left'), standing on its floor, x along the table, +z toward its doors */
 export function CubbyStock({ which }: { which: 'right' | 'left' }) {
   useStudio()
   const gltf = useGLTF(STOCK_URL) as unknown as { scene: THREE.Group }
   const view = useMemo(() => {
-    // (nothing folded together at first: each part shown or hidden by its stock, then what's shown drawn as one copy by material (homeCopy),
-    // made again only when what's shown changes)
     const r = partOf(gltf.scene, which === 'right' ? 'StockRight' : 'StockLeft', 0.0025, () => true)
+    r.updateMatrixWorld(true)
     // (anything the table doesn't name: by whether there's any of the cupboard's foods, as it all went before)
     const rest = which === 'right' ? CHILLED_SAUCES : CHILLED_FOODS
-    const parts = [...r.children].map((top) => {
+    const parts = r.children.map((top) => {
       const at = CUBBY_PARTS.findIndex((e) => e.re.test(top.name))
       const e = at >= 0 ? CUBBY_PARTS[at] : null
       const m = e?.counted ? e.re.exec(top.name) : null
+      // (its own meshes, their ink lines under them)
       const meshes: THREE.Mesh[] = []
-      top.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh) })
-      return { top, meshes, ids: e?.ids ?? rest, entry: at, unit: m ? +m[1] : null }
+      top.traverse((o) => { if ((o as THREE.Mesh).isMesh && !(o.parent as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh) })
+      return { name: top.name, meshes, ids: e?.ids ?? rest, entry: at, unit: m ? +m[1] : null, box: new THREE.Box3().setFromObject(top) }
     })
     // (how many of each counted one there are)
     const all = new Map<number, number>()
     for (const p of parts) if (p.unit !== null) all.set(p.entry, Math.max(all.get(p.entry) ?? 0, p.unit + 1))
-    return { r, parts, all, key: '', copy: null as THREE.Object3D | null, at: -1 }
+    // (all of it folded together by material and the ink round it into one, each part shown or not in place (pileBatch, item 804): a copy of
+    // what's shown was made afresh every time a portion was taken, and they're twice the food they were (item 1824))
+    const own = new Set(r.children), pile = pileBatch(r, parts.map((p) => p.meshes))
+    const drawn = r.children.filter((c) => !own.has(c)) as THREE.Mesh[]
+    for (const c of own) c.removeFromParent()
+    // (the doors before them are what's pointed at)
+    for (const m of drawn) m.raycast = () => {}
+    // (what the second cook reaches in to for a food (item 1379) is found by its name (roasting/crew's cubbyItem: the middle of its top): a box
+    // round each heap and what holds it, never drawn, there whether there's any of it or not)
+    CUBBY_PARTS.forEach((e, i) => {
+      const first = parts.find((p) => p.entry === i)
+      if (!first) return
+      const box = new THREE.Box3()
+      for (const p of parts) if (p.ids.every((id) => e.ids.includes(id))) box.union(p.box)
+      if (box.min.y < HAND_UNDER) box.max.y = Math.min(box.max.y, HAND_UNDER)
+      const mark = new THREE.Mesh(REACH_BOX, first.meshes[0].material)
+      mark.name = first.name
+      mark.visible = false
+      box.getCenter(mark.position)
+      box.getSize(mark.scale)
+      r.add(mark)
+    })
+    return { r, parts, all, pile, drawn, at: -1 }
   }, [gltf, which])
-  useEffect(() => () => { view.copy?.traverse((o) => (o as THREE.Mesh).geometry?.dispose()) }, [view])
+  useEffect(() => () => { for (const m of view.drawn) m.geometry.dispose() }, [view])
   useFrame(() => {
     const now = performance.now()
     if (now - view.at < 500) return
     view.at = now
     const has = (id: string) => SUPPLIES.has(id)
     const counts = new Map<number, number>()
-    const shows = view.parts.map((p) => {
-      if (p.unit === null) return p.ids.some((id) => has(id) !== 0)
+    view.parts.forEach((p, i) => {
+      if (p.unit === null) { view.pile.show(i, p.ids.some((id) => has(id) !== 0)); return }
       let n = counts.get(p.entry)
       if (n === undefined) { n = unitsShown(has(p.ids[0]), view.all.get(p.entry) ?? 1, parOf(p.ids[0])); counts.set(p.entry, n) }
-      return p.unit < n
+      view.pile.show(i, p.unit < n)
     })
-    const key = shows.map((s) => (s ? 1 : 0)).join('')
-    if (key === view.key) return
-    view.key = key
-    // (the copy as it was let go; each part's meshes shown or not; what's shown folded together by material again, the parts themselves
-    // hidden under it (still pointed at))
-    if (view.copy) {
-      view.copy.removeFromParent()
-      view.copy.traverse((o) => (o as THREE.Mesh).geometry?.dispose())
-      view.copy = null
-    }
-    view.parts.forEach((p, i) => { for (const m of p.meshes) m.visible = shows[i] })
-    const before = new Set(view.r.children)
-    homeCopy(view.r, view.parts.map((p) => p.top)).home(true)
-    view.copy = view.r.children.find((c) => !before.has(c)) ?? null
   })
   return <primitive object={view.r} />
 }
@@ -272,20 +293,16 @@ const CHILLED_SAUCES = SEASON_GOODS.map((g) => g.id).filter((id) => storageOf(id
 const SACKS_RIGHT = 0.2
 const SACK_PARTS = /^Produce(Sack|Potato|Sweet|Onion|Loose)/
 /** what's in each sack, as there's stock of it (item 199, the owner's: 「庫存的東西沒對上」: the sacks drawn full at 0): the potatoes (and the
- * loose one by them), the sweet potatoes, the onions (and their roots, the loose one too) */
-// (each name with or without the glTF's _0, _1 a piece of more than one material is split into (item 355: the onions' heap, two materials,
-// came as ProduceOnionHeap_0 and _1, never counted out: empty, the sack slumped and its heap stayed up in the air over it, against the wall))
+ * loose one by them), the sweet potatoes, the onions (and their loose one) */
 const PILES = [
-  { id: 'Potato', re: /^Produce(Potato(Edge|Top)?\d+|Loose0|PotatoHeap)(_\d+)?$/ },
-  { id: 'SweetPotato', re: /^ProduceSweet((Edge)?\d+|Heap)(_\d+)?$/ },
-  { id: 'Onion', re: /^Produce(Onion(Edge|Top)?\d+|LooseOnion|OnionHeap)(_\d+)?$/ },
+  { id: 'Potato', re: /^Produce(Potato\d+|Loose0)$/ },
+  { id: 'SweetPotato', re: /^ProduceSweet\d+$/ },
+  { id: 'Onion', re: /^Produce(Onion\d+|LooseOnion)$/ },
 ] as const
-/** (the heap that fills a sack's mouth: blender/produce.py's ProducePotatoHeap and the rest, item 261: the mouth was a flat brown disc; it
- * went last, after the loose one on the floor, the top, the rim and the body, till item 1195) */
-/** (item 1195, the owner's 「庫存才+1就滿了，不合邏輯」: with the heap that fills the mouth going last, a sack of one portion showed it, its
- * mouth heaped full) the order a sack's pieces come as it's filled (and go, the other way, as it's used): the tubers one by one first (the
- * body's, the rim's, the top's), the heap filling its mouth only once it's all but full, the loose one rolled out onto the floor last */
-const fillRank = (name: string) => (/Heap(_\d+)?$/.test(name) ? 3 : /Loose/.test(name) ? 4 : /Top/.test(name) ? 2 : /Edge/.test(name) ? 1 : 0)
+/** the order a sack's pieces come as it's filled (and go, the other way, as it's used): by their number, as they fell into it in the model, each
+ * lying on those before it (blender/produce.py's heap, item 1834), the loose one rolled out onto the floor last. (Item 1195, the owner's
+ * 「庫存才+1就滿了，不合邏輯」: a mesh of a whole heap filled the mouth from the first portion on; there's none now, only what's counted) */
+const fillRank = (name: string) => (/Loose/.test(name) ? Infinity : +(/\d+$/.exec(name)?.[0] ?? 0))
 /** how many of a sack's pieces are shown for so much in stock: all of them at the usual stock (PAR) and over, none at none, at least one
  * while there's any; all of them with no shop running */
 const pileShown = (have: number, all: number) => (have < 0 ? all : have <= 0 ? 0 : Math.max(1, Math.min(all, Math.round((all * have) / PAR))))
@@ -324,7 +341,7 @@ const mouthOf = (r: THREE.Object3D, only?: (o: THREE.Object3D) => boolean) => {
 const ROLL_FROM = 1.35, ROLL_RATE = 4
 export function ProduceSacks() {
   const gltf = useGLTF(PRODUCE_URL) as unknown as { scene: THREE.Group }
-  const { obj, piles, heaps, sacks, heights } = useMemo(() => {
+  const { obj, piles, heaps, sacks, heights, tops } = useMemo(() => {
     // (the owner's, 2026-11-12: the sacks over to the right (the stepped stand of baskets they were moved toward is gone, the owner's, 11-15): each part of the model
     // moved as it stands in a copy of it BEFORE partOf draws its ink line (one welded line round all of them: moved after, it stayed where the parts
     // were, black scraps all about the sacks), the sacks (and what's in them) along the row)
@@ -340,26 +357,26 @@ export function ProduceSacks() {
     // (and each emptied one, shown in its place when it's empty (item 417))
     const ownSack = (o: THREE.Object3D) => /^ProduceSack(\d|Empty\d)/.test(o.name)
     // (a finer ink line (item 314): at 4 mm every tuber in the heaps had a thick black ring round it, a cartoon's blobs, the sweet potatoes red
-    // leaves, as the basket's vegetables were before item 153)
-    const r = partOf(holder, 'ProduceSacks', 0.0022, (o) => piled(o) || ownSack(o))
+    // leaves, as the basket's vegetables were before item 153; a little heavier again now they're half as big again and more (item 1834))
+    const r = partOf(holder, 'ProduceSacks', 0.0025, (o) => piled(o) || ownSack(o))
     r.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true })
-    // (the three sacks' heaps one pile, a mesh for each material and one ink line for all of them (pileBatch, item 804: each sack's heap a mesh
-    // and a line, its onions' roots another, some 22 draws stocked), each heap shown to as many as there's stock for, the topmost going
-    // first; an onion's root with it, taken off it as they were before)
+    // (the three sacks' heaps one pile, one mesh and one ink line for all of them (pileBatch, item 804: each sack's heap a mesh and a line, its
+    // onions' roots another, some 22 draws stocked), each heap shown to as many as there's stock for, the topmost going first)
     const items: THREE.Mesh[][] = []
-    // (item 1195: each piece's middle's height (the pile's frame), to settle it with its sack as that empties)
-    const heights: number[] = []
+    // (item 1195: each piece's middle's height (the pile's frame), to settle it with its sack as that empties; and its top's, and how it lies
+    // (item 1834: none for the ones rolled out onto the floor))
+    const heights: number[] = [], tops: number[] = [], lumps: Lump[][] = []
     r.updateMatrixWorld(true)
-    const mid = new THREE.Vector3()
+    const mid = new THREE.Vector3(), whole = new THREE.Box3()
     const piles = PILES.map(({ id, re }) => {
       const pieces: THREE.Mesh[] = []
       r.traverse((o) => { if (re.test(o.name) && (o as THREE.Mesh).isMesh) pieces.push(o as THREE.Mesh) })
-      pieces.sort((a, b) => fillRank(a.name) - fillRank(b.name) || a.name.localeCompare(b.name))
+      pieces.sort((a, b) => fillRank(a.name) - fillRank(b.name))
       const at = pieces.map((q) => {
-        const root = q.children.find((c) => (c as THREE.Mesh).isMesh && /Root$/.test(c.name)) as THREE.Mesh | undefined
-        if (root) r.attach(root)
-        items.push(root ? [q, root] : [q])
-        heights.push(r.worldToLocal(new THREE.Box3().setFromObject(q).getCenter(mid)).y)
+        items.push([q])
+        heights.push(r.worldToLocal(whole.setFromObject(q).getCenter(mid)).y)
+        tops.push(r.worldToLocal(mid.copy(whole.max)).y)
+        lumps.push(/Loose/.test(q.name) ? [] : heaped(r, [q]))
         return items.length - 1
       })
       return { id, all: pieces.length, at, shown: -1 }
@@ -382,14 +399,29 @@ export function ProduceSacks() {
       g.updateMatrixWorld(true)
       for (const o of own) g.attach(o)
       mergeByMaterial(g)
+      // (item 1834: a point never drawn, kept at the top of what's heaped up out of its mouth: the second cook goes by the sack's highest
+      // (roasting/crew's sackSpot: how far he bends, where his hands go in), and that was its cloth's, his hands 0.3 down in the potatoes)
+      const crown = new THREE.Mesh(REACH_BOX, (g.children.find((c) => (c as THREE.Mesh).isMesh) as THREE.Mesh).material)
+      crown.scale.setScalar(1e-3)
+      crown.visible = false
+      crown.raycast = () => {}
+      g.add(crown)
+      // (and what's heaped in it now, down with it as it's settled: which of them his hands go to)
+      g.userData.heap = (): Lump[] => {
+        const p = piles[i]
+        return p.at.flatMap((item, j) => (j < Math.floor(p.shown) ? inWorld(r, lumps[item], (g.scale.y - 1) * (heights[item] - g.position.y)) : []))
+      }
+      // (and how high its cloth's rim is)
+      const cloth = r.worldToLocal(new THREE.Vector3(foot.x, box.max.y, foot.z)).y - g.position.y
+      g.userData.rim = () => r.localToWorld(new THREE.Vector3(0, g.position.y + cloth * g.scale.y, 0)).y
       // (its emptied one: hidden till it's empty)
       const e = r.getObjectByName(`ProduceSackEmpty${i}`) ?? null
       if (e) e.visible = false
       // (its mouth, where a delivery's put in (item 607))
       // (`shown`: whether the emptied one's what's drawn just now, kept here (null till the first frame), not read back off its mesh (item 804))
-      return { g, k: 0, e, ek: 0, shown: null as boolean | null, mouth: r.worldToLocal(box.getCenter(new THREE.Vector3()).setY(box.max.y)) }
+      return { g, crown, k: 0, e, ek: 0, shown: null as boolean | null, mouth: r.worldToLocal(box.getCenter(new THREE.Vector3()).setY(box.max.y)) }
     })
-    return { obj: r, piles, heaps, sacks, heights }
+    return { obj: r, piles, heaps, sacks, heights, tops }
   }, [gltf])
   // (dev: the piles' counts and the sacks' slumps, for the probes (item 607))
   useEffect(() => { if (import.meta.env?.DEV) Object.assign(window, { __produce: { piles, sacks } }) }, [piles, sacks])
@@ -409,7 +441,17 @@ export function ProduceSacks() {
         const m = Math.floor(next)
         p.at.forEach((item, j) => heaps.show(item, j < m))
       }
+      const more = Math.floor(next) !== Math.floor(p.shown)
       p.shown = next
+      /** (item 1834) its crown to the top of what's in it now, settled with it */
+      const crown = () => {
+        if (!sk) return
+        const foot = sk.g.position.y, sy = sk.g.scale.y
+        let top = foot
+        for (let j = 0; j < Math.floor(p.shown); j++) top = Math.max(top, tops[p.at[j]] + (sy - 1) * (heights[p.at[j]] - foot))
+        sk.crown.position.y = (top - foot) / sy
+      }
+      if (more) crown()
       if (went && sk) {
         // (heard from its mouth where it is now, down with the sack)
         MOUTH_NOW.copy(sk.mouth).setY(sk.g.position.y + (sk.mouth.y - sk.g.position.y) * sk.g.scale.y)
@@ -423,6 +465,7 @@ export function ProduceSacks() {
         const sy = 1 - (1 - SLUMP_H) * e
         sk.g.scale.set(1 + (SLUMP_W - 1) * e, sy, 1 + (SLUMP_W - 1) * e)
         for (const item of p.at) heaps.move(item, (sy - 1) * (heights[item] - sk.g.position.y))
+        crown()
       }
       // (item 804, the Origin window's: the first frame (the shop loading) put as it is, not played: an empty sack laid out rolled down, not
       // seen slumping and rolling as the shop comes up)
@@ -464,26 +507,40 @@ export function ProduceSacks() {
     </group>
   )
 }
+/** (item 1834) how one thing heaped lies (its meshes, `r`'s frame), for the second cook's hands (game/kitchen/sackTake) */
+function heaped(r: THREE.Object3D, meshes: THREE.Mesh[]): Lump[] {
+  const pts: number[] = [], v = new THREE.Vector3(), inv = r.matrixWorld.clone().invert(), to = new THREE.Matrix4()
+  for (const m of meshes) {
+    const pos = m.geometry.attributes.position
+    to.multiplyMatrices(inv, m.matrixWorld)
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(to); pts.push(v.x, v.y, v.z) }
+  }
+  return lumpsOf(pts)
+}
+/** ... in the world, `up` moved up in `r`'s frame */
+function inWorld(r: THREE.Object3D, list: readonly Lump[], up: number): Lump[] {
+  const v = new THREE.Vector3(), s = r.getWorldScale(v).y
+  return list.map((l) => { r.localToWorld(v.set(l.x, l.y + up, l.z)); return { x: v.x, y: v.y, z: v.z, wide: l.wide * s, tall: l.tall * s } })
+}
 /** what's in each of the baskets of vegetables in front of the sacks (item 133; item 262: two crates and the basket, each its own vegetables) */
 const VEG_SAYS: Record<VegNode, [string, string]> = {
-  VegCrate: ['蔬菜木箱', '番茄、甜椒、茄子、青椒、玉米｜點一下看常溫區的庫存'],
-  // (item 1196: the carrots, daikon and leeks kept chilled, in the cook table's fridge (CubbyStock); here only the burdock, in its earth)
-  VegCrate2: ['根菜木箱', '帶泥的牛蒡｜點一下看常溫區的庫存'],
+  VegCrate: ['蔬菜木箱', '番茄、甜椒、茄子、青椒｜點一下看常溫區的庫存'],
+  // (item 1196: the carrots, daikon and leeks kept chilled, in the cook table's fridge (CubbyStock); here only the burdock, in its earth, and
+  // beside it, item 1834, the corn)
+  VegCrate2: ['玉米牛蒡木箱', '帶皮的玉米、帶泥的牛蒡｜點一下看常溫區的庫存'],
   VegBasket: ['蔬菜提籃', '小黃瓜、櫛瓜、白菜、高麗菜、青花菜、櫻桃蘿蔔｜點一下看常溫區的庫存'],
 }
 export type VegNode = 'VegCrate' | 'VegCrate2' | 'VegBasket'
 // (the stock each kind of vegetable in them shows: data/larder's VEG_STOCK (item 262: as many as there are, the first so many, bottom up; none
 // at none; item 1196: only what's kept at room temperature); a kind it doesn't name, as one that isn't on the menu, there while the larder
-// has anything at all: so the crates' sheets of newspaper under what's in them (item 1194, their kind Paper: raised with it in a crate drawn
-// deeper))
+// has anything at all: so the sheets of newspaper under what's in them (item 1194, their kind Paper))
 const LARDER = ['Potato', 'SweetPotato', 'Onion', ...Object.values(VEG_STOCK).filter((x): x is string => !!x)]
 /**
  * One of the two baskets of vegetables on the floor in front of the sacks (blender/produce.py's VegCrate, a slatted wooden crate, or
  * VegBasket, a wicker basket with a handle; item 133, the owner's): inked, folded by material; pointed at, what's in it; clicked, the stock
  * opens on the room-temperature tab, as the sacks' does.
  */
-/** `deeper`: the container's sides drawn up that much more than it's drawn across (item 524), what's in it raised with its rim, its own shape */
-export function VegBasket({ node, deeper = 1 }: { node: VegNode; deeper?: number }) {
+export function VegBasket({ node }: { node: VegNode }) {
   const gltf = useGLTF(PRODUCE_URL) as unknown as { scene: THREE.Group }
   const { obj, kinds, pile, mouth } = useMemo(() => {
     // (each vegetable its own piece in the model, <node>_<Kind>_<i>, the first at the bottom (blender/produce.py, item 262): kept out of the
@@ -491,23 +548,10 @@ export function VegBasket({ node, deeper = 1 }: { node: VegNode; deeper?: number
     const vegRe = new RegExp(`^${node}_(?!Frame)([A-Za-z]+)_(\\d+)$`)
     const vegOf = (o: THREE.Object3D) => { for (let q: THREE.Object3D | null = o; q; q = q.parent) { const x = vegRe.exec(q.name); if (x) return { kind: x[1], i: +x[2] } } return null }
     // (a fine ink line: the room's 4 mm round vegetables this small drew a thick black ring round each, a cartoon's blobs (item 153))
-    const r = partOf(gltf.scene, node, 0.0015, (o) => !!vegOf(o))
-    // (a crate drawn deeper than it's modelled (item 524, the owner's: 1.11 across, 1.58 up): its own sides drawn up from its foot, and what's in
-    // it raised as much as its rim is, keeping its shape and its place under the rim (drawn up with the crate, the tomatoes were eggs))
-    if (deeper !== 1) {
-      const holds = (c: THREE.Object3D) => { let v = false; c.traverse((q) => { if (vegRe.test(q.name)) v = true }); return v }
-      r.updateMatrixWorld(true)
-      const box = new THREE.Box3()
-      for (const c of r.children) if (!holds(c)) box.expandByObject(c)
-      const rise = box.isEmpty() ? 0 : box.max.y * (deeper - 1)
-      for (const c of r.children) {
-        if (holds(c)) c.position.y += rise
-        else { c.scale.y *= deeper; c.position.y *= deeper }
-      }
-      r.updateMatrixWorld(true)
-    }
+    const r = partOf(gltf.scene, node, 0.0022, (o) => !!vegOf(o))
     r.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true })
-    // (each kind's pieces by material (a tomato's red and its green calyx), and by their number)
+    const rim = mouthOf(r, (o) => !/Handle/.test(o.name) && (/_Paper_/.test(o.name) || !vegOf(o))).y
+    // (each kind's pieces by material, and by their number)
     const byKind = new Map<string, Map<THREE.Material, { m: THREE.Mesh; i: number }[]>>()
     r.traverse((o) => {
       const m = o as THREE.Mesh
@@ -523,18 +567,24 @@ export function VegBasket({ node, deeper = 1 }: { node: VegNode; deeper?: number
     // (the whole pile at once, every kind's pieces in one: a mesh for each material and one ink line for all of it (pileBatch, item 804: a
     // mesh and a line for each kind and colour, the basket was 24 draws); each kind's pieces in their order, by their number, shown as there's
     // stock for so many of them)
-    const items: THREE.Mesh[][] = []
+    const items: THREE.Mesh[][] = [], lumps: Lump[][] = []
+    r.updateMatrixWorld(true)
     const kinds = [...byKind].map(([kind, mats]) => {
       const byNumber = new Map<number, THREE.Mesh[]>()
       for (const list of mats.values()) for (const { m, i } of list) { const a = byNumber.get(i) ?? []; a.push(m); byNumber.set(i, a) }
       const order = [...byNumber.keys()].sort((a, b) => a - b)
-      const at = order.map((i) => { items.push(byNumber.get(i)!); return { i, item: items.length - 1 } })
+      const at = order.map((i) => { items.push(byNumber.get(i)!); lumps.push(kind === 'Paper' ? [] : heaped(r, byNumber.get(i)!)); return { i, item: items.length - 1 } })
       return { stock: VEG_STOCK[kind] ?? null, all: Math.max(...order) + 1, shown: -1, at }
     })
     const pile = pileBatch(r, items)
+    // (what's heaped in it now, all of it or the ones of one food: which of them the second cook's hands go to (roasting/crew's sackSpot, item 1834))
+    r.userData.heap = (food?: string): Lump[] =>
+      kinds.flatMap((k) => (food && k.stock !== food ? [] : k.at.flatMap(({ i, item }) => (i < Math.floor(k.shown) ? inWorld(r, lumps[item], 0) : []))))
+    // (and how high its sides are, the newspaper in it with them, the basket's handle not)
+    r.userData.rim = () => r.localToWorld(new THREE.Vector3(0, rim, 0)).y
     // (its mouth: the top of what it's made of, where a delivery's put in (item 607))
     return { obj: r, kinds, pile, mouth: mouthOf(r) }
-  }, [gltf, node, deeper])
+  }, [gltf, node])
   useFrame((_, dt) => {
     // (none of anything in the larder: the kinds that aren't on the menu go too; no shop running: all of them there)
     const any = LARDER.some((id) => SUPPLIES.has(id) !== 0)

@@ -31,6 +31,8 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { HearthLamp } from '@/shops/grill/decor/hearthLamp'
 import { HoodCord } from '@/shops/grill/decor/hoodCord'
 import { Fryer, GasStove } from '@/shops/grill/kitchen/Stove'
+import { useStoveFood, type Placed } from '@/shops/grill/kitchen/stoveFood'
+import { rawPile, useRawFood } from '@/shops/grill/kitchen/rawFood'
 import { COOK_S, RICE_FULL, riceGoes, setOn } from '@/game/kitchen/rice'
 import { HEAT_S, heatNow, nextHeat, setSoup, soupGoes, SOUP_BOWLS } from '@/game/kitchen/soup'
 import { LowPlateRack, PlateRack } from '@/shops/grill/kitchen/PlateRack'
@@ -642,11 +644,14 @@ const KNOB_SCALE = (() => {
   return { geo, mat: new THREE.MeshBasicMaterial({ vertexColors: true }) }
 })()
 useGLTF.preload(FREEZER_URL)
+/** where the freezer's model has each piece of food lie (blender/freezer.py): FzAt_Mackerel_0, FzAt_IceBed_0 */
+const FZ_AT = /^FzAt_([A-Za-z]+)_(\d+)$/
 /**
  * The ingredient freezer (blender/freezer.py): a wide chest freezer along the kitchen's back wall by the staff door, pale blue-white on a
  * dark plinth, its compressor housing at the right end (louvres, the temperature display and the red lamp), the lid hinged on its back
- * edge, an ink line round the cabinet and round the lid. Inside, as a fish shop's freezer: whole fish glazed in ice, vacuum-packed fillets, a styrofoam fish box,
- * the saury in a wire basket, blocks of ice, the stock packed below. Its lid's lifted by the second cook's hand as he takes something out
+ * edge, an ink line round the cabinet and round the lid. Inside, as a fish shop's freezer: open styrofoam boxes of crushed ice, a row in them to
+ * each kind (ayu, mackerel; salmon, yellowtail; black cod), the saury in a wire basket, the stock packed below; the fish the grill's own, raw, as
+ * big as they're cooked, as many of each as there's stock for (items 1824 and 1831). Its lid's lifted by the second cook's hand as he takes something out
  * for an order (item 1212: held part way up, let down shut before he turns away), a cool light spilling out over what's in it as it's up,
  * and it can be opened by hand, a click (and shut again with another). Its display shows the temperature inside, and the knob under it sets the thermostat (game/freezer).
  */
@@ -654,34 +659,34 @@ function IngredientFridge() {
   const lid = useRef<THREE.Object3D | null>(null)
   const light = useRef<THREE.PointLight>(null)
   const fz = useGLTF(FREEZER_URL) as unknown as { scene: THREE.Group }
+  const ices = useStoveFood(), raw = useRawFood('#e9f3ff', 1.08)
   const model = useMemo(() => {
     const root = fz.scene.clone(true)
     const made = new Map<THREE.Material, THREE.Material>()
-    /** (item 1830) what its ink lines go round: its enamel and its plinth as one, its lid with the handle; the fish and the boxes in it */
+    /** (item 1830) what its ink lines go round: its enamel and its plinth as one, its lid with the handle; the boxes in it (the fish have their own, rawPile's) */
     const cabinet: THREE.Mesh[] = [], cover: THREE.Mesh[] = [], packed: THREE.Mesh[] = []
     root.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
-      // (in the room's toon light: each part its own colour, the steel and the ice keeping a little gloss; one finish for each of the model's
+      // (in the room's toon light: each part its own colour, the steel and the wire keeping a little gloss; one finish for each of the model's
       // materials, shared, so the parts can be merged)
       const src = m.material as THREE.MeshStandardMaterial
       if (/^Fz(Enamel|Plinth)$/.test(src.name)) cabinet.push(m)
       else if (/^Fz(Lid|Steel)$/.test(src.name) && m.parent?.name === 'FreezerLid') cover.push(m)
-      else if (/^Fz(Styro|Mackerel|Tai|Aji|Iwashi|Ayu|Saury|Salmon|Buri)$/.test(src.name)) packed.push(m)
-      const glossy = /Steel|Ice|Film|Wire|Plate/.test(src.name)
+      else if (src.name === 'FzStyro') packed.push(m)
+      const glossy = /Steel|Wire/.test(src.name)
       const had = made.get(src)
       if (had) { m.material = had; m.castShadow = !/Goods/.test(m.name); return }
       m.material = glossy
-        ? new THREE.MeshPhysicalMaterial({ color: src.color, metalness: src.metalness, roughness: Math.max(0.15, src.roughness), clearcoat: 0.6,
-          transparent: /Ice|Film/.test(src.name), opacity: /Ice/.test(src.name) ? 0.22 : /Film/.test(src.name) ? 0.35 : 1 })
+        ? new THREE.MeshPhysicalMaterial({ color: src.color, metalness: src.metalness, roughness: Math.max(0.15, src.roughness), clearcoat: 0.6 })
         : /Lcd|Lamp/.test(src.name) ? new THREE.MeshBasicMaterial({ color: src.emissive.clone().multiplyScalar(1.4), toneMapped: false })
           : new THREE.MeshToonMaterial({ color: src.color })
       made.set(src, m.material as THREE.Material)
       m.castShadow = !/Goods/.test(m.name)
     })
     // (item 1830, the owner's 「只要是可以互動的物件，均有邊線」: its ink lines, one round the cabinet and one round the lid that swings up; the grille,
-    // the display and the rim keep none: the rest plain and clean, as an appliance looks. What's in it one line too, seen with it as the lid's up;
-    // not the film, the ice (see-through) nor the basket's wire, nor the fish's fins and tails: flat sheets)
+    // the display and the rim keep none: the rest plain and clean, as an appliance looks. The boxes in it one line too, seen with them as the lid's up;
+    // not the ice nor the basket's wire)
     for (const [of, width] of [[cabinet, 0.003], [cover, 0.003], [packed, 0.0016]] as const) {
       const line = inkTogether(of === packed ? of.map((m) => new THREE.Mesh(closedInkShape(m.geometry))) : of, { width, weld: true })
       if (line) of[0].parent!.add(line)
@@ -695,6 +700,20 @@ function IngredientFridge() {
     for (const n of ['FreezerLid', 'FreezerGoods']) { const g = root.getObjectByName(n); if (g) mergeByMaterial(g) }
     return root
   }, [fz])
+  /** the fish and the ice, where the model has them lie: one draw a picture, one of ink, and which of its pieces are each kind's */
+  const food = useMemo(() => {
+    const at: THREE.Object3D[] = [], root = new THREE.Group(), items: THREE.Mesh[][] = [], kinds = new Map<string, number[]>()
+    fz.scene.traverse((o) => { if (FZ_AT.test(o.name)) at.push(o) })
+    for (const o of at) {
+      const [, id, k] = FZ_AT.exec(o.name)!, m = id.startsWith('Ice') ? ices.mesh(id) : raw(id)
+      if (!m) continue
+      m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale)
+      root.add(m)
+      if (!id.startsWith('Ice')) { if (!kinds.has(id)) kinds.set(id, []); kinds.get(id)![+k] = items.length }
+      items.push([m])
+    }
+    return { root, kinds, pile: rawPile(root, items, 0.0032), at: -1e9 }
+  }, [fz, ices, raw])
   // (its lid and what's in it, looked up in the model as drawn)
   lid.current = model.getObjectByName('FreezerLid') ?? null
   const goods = model.getObjectByName('FreezerGoods') ?? null
@@ -741,7 +760,14 @@ function IngredientFridge() {
       else lid.current.rotation.x += ((FREEZER.open ? -1.85 : 0) - lid.current.rotation.x) * 0.1
     }
     // (shut, nothing inside can be seen: not drawn; open, empty with none of its foods in stock (item 182: full under a panel saying 0))
-    if (goods) goods.visible = (!lid.current || lid.current.rotation.x < -0.02) && anyInStock(FROZEN_FOODS)
+    const seen = (!lid.current || lid.current.rotation.x < -0.02) && anyInStock(FROZEN_FOODS)
+    if (goods) goods.visible = seen
+    food.root.visible = seen
+    // (as many of each kind as there's stock for (game/pantry's unitsShown), the first of them down the last to go)
+    if (seen && performance.now() - food.at > 500) {
+      food.at = performance.now()
+      for (const [id, at] of food.kinds) { const n = unitsShown(SUPPLIES.has(id), at.length, parOf(id)); at.forEach((i, k) => food.pile.show(i, k < n)) }
+    }
     // (as much light out as the lid's up: a hand's lift (29 degrees) a little over half of it)
     if (light.current) light.current.intensity += (Math.min(1, (lid.current ? -lid.current.rotation.x : open) / 0.9) * 0.45 - light.current.intensity) * 0.12
   })
@@ -753,6 +779,7 @@ function IngredientFridge() {
         onPointerOver={(e) => { handOver.onPointerOver(e); setTip({ title: '食材冷凍櫃', hint: FREEZER.open ? '點一下關上' : '點一下打開食材櫃' }) }}
         onPointerOut={(e) => { handOver.onPointerOut(e); setTip(null) }}>
         <primitive object={model} />
+        <primitive object={food.root} />
       </group>
       <AnchoredLight light={light} position={[-HOUSE / 2, H - 0.12, 0.15]} color="#cfe9ff" intensity={0} distance={2.4} decay={1.6} />
       {/* the temperature on the housing's display, and the thermostat's two buttons under it (up a degree, down a degree) */}
@@ -895,11 +922,14 @@ function SacksAt() {
 // two crates and the basket, made at their real size (metres: a tomato 7 cm, the basket 0.4 across), side by side along the sacks, 6.5 cm
 // apart, their backs 2 cm clear of the loose potatoes on the floor (measured, blender/produce.py))
 // (item 524, the owner's 「蔬菜木箱、根箱木箱、蔬菜提籃 皆有做變動，然後再Reset，記得內容物也得放大」: the sizes and turns he set them to by hand
-// made theirs (their places edit.ts's BASES): the crates 1.11 across and 1.58 up, their sides drawn up deeper (`deeper`, the rest of the
-// 1.58 over the 1.11) and what's in them 1.11 its own shape, raised with the rim; the root crate turned -9, the basket 1.10 and turned 26)
-const VEG_AT: { id: string, label: string, node: VegNode, x: number, z: number, turn: number, scale?: number, deeper?: number, baseTurn?: [number, number, number] }[] = [
-  { id: 'vegcrate', label: '蔬菜木箱', node: 'VegCrate', x: -0.72, z: 0.7, turn: 0.04, scale: 1.11, deeper: 1.58 / 1.11 },
-  { id: 'vegcrate2', label: '根菜木箱', node: 'VegCrate2', x: -0.1, z: 0.7, turn: -0.04, scale: 1.11, deeper: 1.58 / 1.11, baseTurn: [0, -9, 0] },
+// made theirs (their places edit.ts's BASES): the crates 1.11 across and 1.58 up (since item 1834 made that deep, blender/produce.py's
+// crate_frame, and drawn 1.11 every way; the game drew their sides up 1.58 over 1.11 till then); the second crate turned -9, the basket 1.10
+// and turned 26)
+const VEG_AT: { id: string, label: string, node: VegNode, x: number, z: number, turn: number, scale?: number, baseTurn?: [number, number, number] }[] = [
+  // (item 1834: 0.16 further out than the owner's hand set it: its back and what's in it went 0.15 into the potatoes' sack behind (measured
+  // on their meshes where they stand); its front in line with the crate's beside it now)
+  { id: 'vegcrate', label: '蔬菜木箱', node: 'VegCrate', x: -0.72, z: 0.86, turn: 0.04, scale: 1.11 },
+  { id: 'vegcrate2', label: '玉米牛蒡木箱', node: 'VegCrate2', x: -0.1, z: 0.7, turn: -0.04, scale: 1.11, baseTurn: [0, -9, 0] },
   { id: 'vegbasket', label: '蔬菜提籃', node: 'VegBasket', x: 0.46, z: 0.72, turn: -0.15, scale: 1.1, baseTurn: [0, 26, 0] },
 ]
 function VegAt() {
@@ -910,7 +940,7 @@ function VegAt() {
     // their size now, 1.9 times over they were far too big)), placed in metres
     <Movable key={v.id} id={v.id} label={v.label} baseScale={v.scale ?? 1} baseTurn={v.baseTurn} ground={floor}>
       <group position={[p.x, floor, p.z]} rotation-y={Math.atan2(ALONG.x, ALONG.z)}>
-        <group position={[v.x, 0, v.z]} rotation-y={v.turn}><VegBasket node={v.node} deeper={v.deeper} /></group>
+        <group position={[v.x, 0, v.z]} rotation-y={v.turn}><VegBasket node={v.node} /></group>
       </group>
     </Movable>
   ))}</>
@@ -1000,11 +1030,12 @@ useGLTF.preload(MISOPOT_URL)
 const MISO_AT = { along: 4.28, lay: -0.5 - 0.937 }
 const MISO_SCALE = 1.05
 const MISO_TOP = COUNTER_TOP
-/** the soup's surface in the miso pot's model, brim-full, and the lowest it's drawn (blender/misopot.py's SOUP; its inside straight to 0.03) */
+/** the soup's surface in the miso pot, brim-full, and the lowest it's drawn (blender/misopot.py's SOUP; its inside straight to 0.03) */
 const SOUP_TOP = 0.31, SOUP_LOW = 0.05
 function MisoPot() {
   useStudio()
   const gltf = useGLTF(MISOPOT_URL) as unknown as { scene: THREE.Group }
+  const food = useStoveFood()
   const pot = useMemo(() => {
     const r = gltf.scene.getObjectByName('MisoPot')!.clone(true)
     r.position.set(0, 0, 0)
@@ -1034,15 +1065,18 @@ function MisoPot() {
       m.castShadow = true
       m.receiveShadow = true
     })
-    inkModel(r, (m) => /Soup|Inside/.test(m.name), { width: 0.0016, weld: true })
-    // (it never moves: its parts and their ink lines folded together by material (they were some twenty draws)); the soup's surface kept apart,
-    // drawn only when there's soup in it (game/soup: empty when the day starts)
-    const soup = r.getObjectByName('MisoSoup')!
+    inkModel(r, (m) => /Inside/.test(m.name), { width: 0.0016, weld: true })
+    // (it never moves: its parts and their ink lines folded together by material (they were some twenty draws))
     plainColours(r)
-    // (its lid kept out too, to be lifted off and back on a click (item 260))
-    mergeByMaterial(r, (o) => o === soup || (!!lid && (o === lid || o.parent === lid)))
-    return { root: r, soup, soupY: soup.position.y, lid, lidY: lid?.position.y ?? 0, lidZ: lid?.position.z ?? 0 }
-  }, [gltf])
+    // (its lid kept out, to be lifted off and back on a click (item 260))
+    mergeByMaterial(r, (o) => !!lid && (o === lid || o.parent === lid))
+    // (the soup in it the bowls' own, tofu, wakame and green onion afloat (blender/stovefood.py's PotSoup, items 1824 and 1831): a thing of its
+    // own, drawn only when there's soup in it (game/soup: empty when the day starts); by this name GuestBar3D's potAt finds how high it is)
+    const soup = food.mesh('PotSoup')
+    soup.name = 'MisoSoup'
+    r.add(soup)
+    return { root: r, soup, lid, lidY: lid?.position.y ?? 0, lidZ: lid?.position.z ?? 0 }
+  }, [gltf, food])
   // (item 260, the owner's, 2026-11-17: 「味僧湯鍋不能互動」: as the rice cooker is: pointed at, how it's getting on, kept up to date; clicked,
   // its lid lifted up and back to see the soup (and on again), or, empty with the makings in stock, a pot of it made)
   const open = useRef(false), openK = useRef(0), hov = useRef(false)
@@ -1079,7 +1113,7 @@ function MisoPot() {
     // (its surface as high as the bowls left in it (item 199: drawn brim-full till the last bowl was ladled): the pot's twelve at the brim,
     // from SOUP_TOP down to SOUP_LOW over the inside's straight walls (blender/misopot.py: the soup at 0.31, the walls straight to 0.03))
     const full = st === 'hot' ? SOUP.left : SOUP.batch
-    pot.soup.position.y = pot.soupY - (SOUP_TOP - SOUP_LOW) * (1 - Math.min(1, full / SOUP_BOWLS))
+    pot.soup.position.y = SOUP_TOP - (SOUP_TOP - SOUP_LOW) * (1 - Math.min(1, full / SOUP_BOWLS))
     if (steam.current) {
       steam.current.visible = st !== 'empty'
       const s = st === 'hot' ? 1 : st === 'heating' ? 0.4 + 0.6 * (1 - SOUP.pot.left / HEAT_S) : 0
@@ -1124,38 +1158,11 @@ const DENKI_AT = { along: 4.3, lay: 1.742 - 1.1 - 0.937 - 0.43 }
 const DENKI_SCALE = 1.45
 const DENKI_TOP = COUNTER_TOP
 const LAMP_OFF = new THREE.Color('#3a1a14'), LAMP_COOK = new THREE.Color('#ff3a20'), LAMP_WARM = new THREE.Color('#ffb030')
-/** cooked rice from above: grains packed, each a little oval catching the light, a soft shadow between them; and lit a little from within,
- * so it reads white down in the pot's shadow (item 260, the owner's, 2026-11-17: 「電鍋打開沒飯」: five bowls' worth was there, a plain pale
- * disc on the pot's floor, and read as the empty floor) */
-const COOKER_RICE_TEX = (() => {
-  if (typeof document === 'undefined') return null
-  const S = 256, c = document.createElement('canvas')
-  c.width = c.height = S
-  const g = c.getContext('2d')!
-  g.fillStyle = '#d6d0c0'
-  g.fillRect(0, 0, S, S)
-  let r = 260
-  const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647)
-  for (let k = 0; k < 1400; k++) {
-    g.save()
-    g.translate(rnd() * S, rnd() * S)
-    g.rotate(rnd() * Math.PI)
-    g.fillStyle = 'rgba(120, 108, 86, 0.35)'
-    g.beginPath(); g.ellipse(0.8, 0.9, 4.6, 2.3, 0, 0, Math.PI * 2); g.fill()
-    g.fillStyle = k % 3 ? '#f7f4ec' : '#fffdf8'
-    g.beginPath(); g.ellipse(0, 0, 4.2, 2.0, 0, 0, Math.PI * 2); g.fill()
-    g.fillStyle = 'rgba(255, 255, 255, 0.9)'
-    g.beginPath(); g.ellipse(-1.4, -0.6, 1.6, 0.7, 0, 0, Math.PI * 2); g.fill()
-    g.restore()
-  }
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  return t
-})()
-const COOKER_RICE_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: COOKER_RICE_TEX, emissive: '#fff8ec', emissiveMap: COOKER_RICE_TEX, emissiveIntensity: 0.35 })
+/** where the rice is in the cooker with the last of it left: on its inner pot's floor (blender/denkinabe.py) */
+const COOKER_RICE_Y = 0.038
 function DenkiNabe() {
   const gltf = useGLTF(DENKI_URL) as unknown as { scene: THREE.Group }
+  const food = useStoveFood()
   const model = useMemo(() => {
     const r = gltf.scene.getObjectByName('DenkiNabe')!.clone(true)
     r.position.set(0, 0, 0)
@@ -1178,16 +1185,14 @@ function DenkiNabe() {
       m.receiveShadow = true
     })
     inkModel(r, (m) => m.name.startsWith('DenkiLamp'), { width: 0.0016, weld: true })
-    const lid = r.getObjectByName('DenkiLid')!, lever = r.getObjectByName('DenkiLever')!, rice = r.getObjectByName('DenkiRice')!
+    const lid = r.getObjectByName('DenkiLid')!, lever = r.getObjectByName('DenkiLever')!
     plainColours(r)
-    mergeByMaterial(r, (o) => o === lid || o.parent === lid || o === lever || o.parent === lever || o === rice)
-    // (the rice its grains (item 260): its picture laid flat from above over it, the grains big enough to read down in the pot)
-    if ((rice as THREE.Mesh).isMesh) {
-      const rm = rice as THREE.Mesh, pos = rm.geometry.attributes.position, uv = new Float32Array(pos.count * 2)
-      for (let i = 0; i < pos.count; i++) { uv[i * 2] = pos.getX(i) * 3.6; uv[i * 2 + 1] = pos.getZ(i) * 3.6 }
-      rm.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
-      rm.material = COOKER_RICE_MAT
-    }
+    mergeByMaterial(r, (o) => o === lid || o.parent === lid || o === lever || o.parent === lever)
+    // (the rice the bowls' own (blender/stovefood.py's KamaRice, items 1824 and 1831), its grains as big, painted bright enough to read white
+    // down in the pot (item 260, the owner's, 2026-11-17: 「電鍋打開沒飯」: five bowls' worth was there, a plain pale disc on the pot's floor,
+    // and read as the empty floor))
+    const rice = food.mesh('KamaRice')
+    r.add(rice)
     // (its paddle's place in the holder on its front right (item 618, blender/denkinabe.py's DenkiPaddleTip and DenkiPaddleGrip): its grip
     // there, pointing down through its tip, its face out from the cooker's middle (SideBowls' paddle: its grip at its origin, its blade out
     // along +z, its face +y))
@@ -1199,8 +1204,8 @@ function DenkiNabe() {
       const face = out.addScaledVector(dir, -out.dot(dir)).normalize()
       rest = { grip: gripAt.clone(), q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(face, dir), face, dir)) }
     }
-    return { root: r, lid, lidY: lid.position.y, lidZ: lid.position.z, lever, leverY: lever.position.y, lamp, rice, riceY: rice.position.y, rest }
-  }, [gltf])
+    return { root: r, lid, lidY: lid.position.y, lidZ: lid.position.z, lever, leverY: lever.position.y, lamp, rice, rest }
+  }, [gltf, food])
   /** its paddle (item 618): SideBowls' own, as the hands' is drawn (GuestBar3D hides it the frame it shows theirs, out of the holder) */
   const paddle = usePaddleModel()
   const steam = useRef<THREE.Group>(null)
@@ -1244,7 +1249,7 @@ function DenkiNabe() {
     model.lid.rotation.x = -o * 1.05
     // (the rice in it: as high as what's left, nothing when it's empty (shrunk away: its material drawn from the start); cooking, a full pot)
     const left = k.state === 'cooking' ? 1 : k.state === 'done' ? RICE.rice / RICE_FULL : 0
-    model.rice.position.y = model.riceY + Math.max(0, left) * 0.15
+    model.rice.position.y = COOKER_RICE_Y + Math.max(0, left) * 0.15
     model.rice.scale.setScalar(left > 0 ? 1 : 0.0001)
     if (steam.current) steam.current.visible = k.state !== 'empty'
     const want = cooking ? 0.45 + 0.6 * boil : k.state === 'done' ? 0.25 + 0.6 * o : 0
@@ -1683,7 +1688,8 @@ const LAMP_AT = [new THREE.Color('#3a1a14'), new THREE.Color('#ff7a3a'), new THR
  * The rice-ball counter (blender/warmer.py's prepCounter.glb; the owner's, 2026-11-11: where the warming counter stood, a counter for making
  * the rice balls): made like the sink, its height; on it a hinoki board with rice balls and their nori, a bowl of hand water, a box of nori
  * and a salt pot, and the electric cooker at its sink end (DENKI_AT): the cook takes the rice from the cooker and shapes them here. Never
- * moves: drawn by material.
+ * moves: drawn by material. The food on it is made with the kitchen's dishes (items 1824 and 1831: blender/stovefood.py's PrepFoods; the rice
+ * balls the grill's own, as big as they're served), all of it one draw in the food's material, the half daikon by the grater another.
  */
 const PREP_URL = import.meta.env.BASE_URL + 'models/prepCounter.glb'
 useGLTF.preload(PREP_URL)
@@ -1696,6 +1702,13 @@ const PREP_BOARD_X = 0.47, PREP_BOARD_Z = 0.22, PREP_TOP = WORK_TOP + 0.035
 /** (item 392) the garnishes' grater along the rice-ball counter and across it (blender/warmer.py's GX, GZ): at its right end since item 494
  * (between the cooker and the hand-water bowl it was, where the fryer stands now); in the board's row at the front since item 1132 */
 const PREP_GRATER_X = 1.22, PREP_GRATER_Z = 0.22
+/** the finished rice balls stood in the bamboo tray (blender/warmer.py's TX0 to TX1, ONI_Z): each one's middle, 9.9 over the leaf it's on */
+const PREP_TRAY = { x: 0.835, up: WORK_TOP + 0.017 + 0.099, z: [0.01, 0.16, 0.31], turn: [-0.07, 0.05, -0.03] }
+/** all that's laid out on the counter, then those, in the order they're set down (made lying: stood up, its point up) */
+const PREP_FARE: readonly Placed[] = [['PrepFoods', new THREE.Matrix4()], ...PREP_TRAY.z.map((z, k) =>
+  ['PrepBall', new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(Math.PI / 2, PREP_TRAY.turn[k], 0, 'YXZ')).setPosition(PREP_TRAY.x, PREP_TRAY.up, z)] as const)]
+/** the half daikon lying by the grater, its cut end to the cook: where its top end is (its own +y runs from that to its cut end) */
+const PREP_RADISH = { at: new THREE.Vector3(1.07, WORK_TOP + 0.059, 0.113), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0.05, 0, 'YXZ')) }
 const GRATE_V = new THREE.Vector3(), GRATE_W = new THREE.Vector3(), GRATE_UP = new THREE.Vector3(0, 1, 0)
 const PREP_AT = { along: 4.3, lay: -0.5 + 0.7 + 0.02 + 0.002 + 0.02 + 1.5 - 0.937 }
 function PrepCounter() {
@@ -1721,30 +1734,30 @@ function PrepCounter() {
     })
     // (inked as the room's things are (item 254, the owner's, 2026-11-17: 「這風格明顯不符」: the rice-ball set was plain colour with no line,
     // unlike all round it), the kitchen counters' line; not what lies flat on another (the towel's stripe, the box's label, the water in
-    // the bowl, the fillings in their dishes, the pickles, the nori's bands and sheets, the leaves under the finished ones))
-    // (item 353: each thing its own node now, all of one picture (blender/atlas_kit): the water, the inside of the bowl, the heaps in the dishes,
-    // the pickles, the leaves and the nori still without a line)
-    inkModel(r, (m) => /water|bowlin|fill\d|takuan|sasa|nori/i.test(m.name), { width: 0.0016, weld: true })
+    // the bowl, the nori's sheets, the leaves under the finished ones))
+    // (item 353: each thing its own node now, all of one picture (blender/atlas_kit): the water, the inside of the bowl, the leaves and the nori
+    // still without a line)
+    inkModel(r, (m) => /water|bowlin|sasa|nori/i.test(m.name), { width: 0.0016, weld: true })
     plainColours(r)
-    // (the finished rice balls on the tray left whole, shown as many as it holds (item 129))
-    // (and the daikon by the grater (item 392): taken up in the third cook's hand as he grates)
-    mergeByMaterial(r, (o) => /^PrepDone|^PrepDaikon/.test(o.name))
+    mergeByMaterial(r)
     return r
   }, [gltf])
-  const done = useMemo(() => [0, 1, 2].map((k) => model.getObjectByName(`PrepDone${k}`)).filter((o): o is THREE.Object3D => !!o), [model])
-  const daikon = useMemo(() => {
-    const o = model.getObjectByName('PrepDaikon')
-    return o ? { o, at: o.position.clone(), q: o.quaternion.clone() } : null
-  }, [model])
+  const food = useStoveFood()
+  // (the finished rice balls on the tray are the last of it: drawn up to as many as the tray has (item 129))
+  const fare = useMemo(() => {
+    const shape = food.placed('prep-counter', PREP_FARE), one = food.shape([['PrepBall', 0]]).index?.count ?? 0
+    return { shape, one, laid: (shape.index?.count ?? 0) - PREP_TRAY.z.length * one }
+  }, [food])
+  /** the daikon by the grater (item 392): taken up in the third cook's hand as he grates */
+  const daikon = useRef<THREE.Mesh>(null)
   const shown = useRef(-1)
   /** how far it's up in the hand (0 where it lay, 1 in the hand), and where it was in the hand last (its counter's frame) */
   const lift = useRef({ k: 0, at: new THREE.Vector3(), q: new THREE.Quaternion() })
   useFrame((_, dt) => {
     // (grating: its top in the hand, its cut end down on the grater (its own +y runs from its top to its cut end), taken up from where it
     // lay over a quarter second as the hand comes to it, and put back so as he lets go)
-    const L = lift.current
-    if (daikon && (GRATING.on || L.k > 0)) {
-      const { o } = daikon
+    const L = lift.current, o = daikon.current
+    if (o && (GRATING.on || L.k > 0)) {
       if (GRATING.on && o.parent) {
         const hand = o.parent.worldToLocal(GRATE_V.copy(GRATING.hand)), cut = o.parent.worldToLocal(GRATE_W.copy(GRATING.cut))
         L.at.copy(hand)
@@ -1752,12 +1765,13 @@ function PrepCounter() {
       }
       L.k = THREE.MathUtils.clamp(L.k + (GRATING.on ? 1 : -1) * tick(dt) / 0.25, 0, 1)
       const e = L.k * L.k * (3 - 2 * L.k)
-      o.position.lerpVectors(daikon.at, L.at, e)
-      o.quaternion.slerpQuaternions(daikon.q, L.q, e)
+      // (up a little over the straight way as it's stood up and laid down: its cut end went 5 cm down into the counter's top)
+      o.position.lerpVectors(PREP_RADISH.at, L.at, e).setY(o.position.y + 0.075 * Math.sin(Math.PI * e))
+      o.quaternion.slerpQuaternions(PREP_RADISH.q, L.q, e)
     }
     if (ONIGIRI_TRAY.n === shown.current) return
     shown.current = ONIGIRI_TRAY.n
-    done.forEach((o, k) => { o.visible = k < ONIGIRI_TRAY.n })
+    fare.shape.setDrawRange(0, fare.laid + Math.min(ONIGIRI_TRAY.n, PREP_TRAY.z.length) * fare.one)
   })
   const floor = GRILL_OFFSET.y - KITCHEN_DROP
   const p = new THREE.Vector3().addScaledVector(ALONG, PREP_AT.along).addScaledVector(LAY, PREP_AT.lay)
@@ -1765,6 +1779,9 @@ function PrepCounter() {
     <group position={[p.x, floor, p.z]} rotation-y={WARMER_FACE}
       {...nameOver('料理台', '味噌湯在加熱座上保溫；白飯從電鍋取，三廚在砧板上捏飯糰，捏好的放竹盤')}>
       <primitive object={model} />
+      <mesh name="prep-foods" geometry={fare.shape} material={food.mat} receiveShadow raycast={NO_RAY} userData-inked />
+      <mesh ref={daikon} name="prep-daikon" geometry={food.shape([['PrepRadish', 0]])} material={food.mat} position={PREP_RADISH.at} quaternion={PREP_RADISH.q}
+        receiveShadow raycast={NO_RAY} userData-inked />
       {/* (where the third cook shapes the rice balls: the board's middle, and a step out from the counter's front before it (item 129)) */}
       <group name="prep-board" position={[PREP_BOARD_X, PREP_TOP + 0.06, PREP_BOARD_Z]} />
       <group name="prep-front" position={[PREP_BOARD_X, 0, WARMER_D / 2 + STAND_OFF]} />

@@ -32,3 +32,26 @@ export const LINE_MIN_S = 0.9
 export function lineStep(shown: number, pct: number | null, held: number): number {
   return lineIndex(pct) > shown && held >= LINE_MIN_S ? shown + 1 : shown
 }
+
+/**
+ * (item 1845) What the veil says, the bar and its lines put away, once the 3D view behind it is gone before it ever came in and nothing more is to
+ * come; null while nothing's wrong. `broke`: what the view broke on, in the error's own words (a model that isn't there, a part that threw); `lost`:
+ * the browser took the view away, and the page loads itself again in a few seconds (app/screen/AppCanvas). It waited on for good, the card that tells
+ * of it unseen beneath it.
+ */
+export function loadingTrouble(broke: string | null, lost: boolean): string | null {
+  if (lost) return '3D 畫面中斷了，正在自動重新載入'
+  if (broke === null) return null
+  // (loading the page again is no help with this one: the card's own words for it, ui/screens/Crash)
+  if (/WebGL/i.test(broke)) return '這個瀏覽器現在打不開 3D 畫面，請把瀏覽器整個關掉再打開'
+  // (fiber's useLoader's words for a file that didn't come, or couldn't be read)
+  if (/^Could not load /.test(broke)) return '有檔案沒有載入成功，請重新載入看看'
+  return '3D 畫面出錯了，請重新載入看看'
+}
+
+/**
+ * (item 1845) What it says under the bar once nothing's come in for a while (ui/screens/LoadingScreen's STALL_MS), `failed` of its files told of as missing. What's in the brackets is for whoever's
+ * working on the game (`dev`, the page off the dev server): a player on a slow connection had it too, and it's nothing they can do anything about.
+ */
+export const stuckWords = (failed: number, dev: boolean) =>
+  (failed > 0 ? `有 ${failed} 個檔案沒有載入成功` : '載入好像卡住了') + (dev ? '（可能是模型正在更新，或開發伺服器在重啟）' : failed > 0 ? '，請重新載入看看' : '，網路慢的話可以再等一下')

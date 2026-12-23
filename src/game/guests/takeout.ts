@@ -48,7 +48,7 @@ export type TakeoutOrder = { id: number; rider: boolean; items: number; packed: 
    * of them (from the bottom) */
   pulp?: string; pulpAsked?: boolean; pulpIn?: boolean; ptier?: number
   /** (item 1783) what's grilled of it laid in the compartment bento, a cell for each kind (takeoutPack's setFits: its rice ball and its fish
-   * or meat among it, all of it fitting), not the cedar box; where each of it lies there, planned as it was ordered (setPlan) */
+   * or meat among it, all of it fitting), not the cedar box; where each of it lies in its box, planned as it was ordered (setPlan, cedarPlan) */
   set?: boolean; plan?: SetPlace[]
   /** (item 1837, game/guests/lastOrders) the game's minute it's to be packed by, as reckoned when it was taken; `over`: no order at all, only someone come in to
    * ask for one too late, told so and off again; `sorry`: not done in time after closing, given up by the shop: its customer told so before they go */

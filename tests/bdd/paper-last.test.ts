@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { CLEAR_LEN, clearAt, clearSkip, clearStart, clearWay, paperDown, paperOff, type ClearWay } from '@/game/service/barWipe'
 import { leftOnPlace } from '@/game/service/plates'
-import { placeClear } from '@/game/service/closeUp'
+import { newPlaceNow, readyFor } from '@/game/service/closing'
 
 // (item 1608, the owner's 「這邊有點問題居然先收墊紙，餐具還留在上面」, over a place whose paper was gone, the customer's oblong plate, their bowls
 // and their glass still on the bare bar)
@@ -48,6 +48,12 @@ function clearPlace(left: Run['phase'][], trips: number[], o: { leaving?: boolea
 const bare = (looks: Look[]) => looks.filter((l) => l.off > 0 && l.lay < 1 && l.down > 0)
 /** how many times the place's paper was crumpled up */
 const crumples = (looks: Look[]) => looks.filter((l, i) => l.off > 0 && (i === 0 || looks[i - 1].off === 0)).length
+
+/** (item 1842) whether the closing's rounds take a place's setting up, and its paper, with `left` of the last customer's things on it yet, or a server at them (`clearing`) */
+const takenUp = (left: number, clearing: boolean) => {
+  const at = [{ ...newPlaceNow(), left: left > 0, free: left > 0 && !clearing, clearing, things: true, paper: true }]
+  return { sets: readyFor(at, 0, 0, 1, 'sets'), papers: readyFor(at, 0, 0, 1, 'papers') }
+}
 
 feature('收桌：墊紙最後收（第 1608 項）', () => {
   scenario('客人吃完走了，位子上只有一份（盤子連碗筷、杯子）：全部上托盤以後才揉舊紙', ({ when, then, and }) => {
@@ -115,13 +121,11 @@ feature('收桌：墊紙最後收（第 1608 項）', () => {
       expect(w.c.looks.every((l: Look) => l.off === 0 && l.lay === 0)).toBe(true)
     })
     and('位子上還有盤碗、或有人正在收、托盤還放在旁邊，收紙與收筷子那兩輪都不收這個位子', () => {
-      expect(placeClear(2, false)).toBe(false)
-      expect(placeClear(1, false)).toBe(false)
-      expect(placeClear(0, true)).toBe(false)
+      for (const [left, clearing] of [[2, false], [1, false], [0, true]] as const) expect(takenUp(left, clearing)).toEqual({ sets: false, papers: false })
     })
     and('清空了才收', (w) => {
       expect(leftOnPlace(0, w.c.runs)).toBe(0)
-      expect(placeClear(leftOnPlace(0, w.c.runs), false)).toBe(true)
+      expect(takenUp(leftOnPlace(0, w.c.runs), false)).toEqual({ sets: true, papers: true })
     })
   })
   scenario('兩個外場各收同一個位子的一份：先拿的只上托盤，後拿的那個才換紙，只換一次', ({ when, then, and }) => {

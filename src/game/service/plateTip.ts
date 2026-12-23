@@ -10,7 +10,7 @@ import type { PlateKind } from './plateSize'
 export type PlatePhase = 'ready' | 'serve' | 'carry' | 'set' | 'dirty' | 'taken' | 'clear' | 'home'
 
 /** each of the shop's plates by its name (game/plateSize's kinds) */
-export const PLATE_NAME: Record<PlateKind, string> = { long: '長角皿', round: '丸皿', mame: '豆皿' }
+export const PLATE_NAME: Record<PlateKind, string> = { long: '長角皿', round: '丸皿', mame: '豆皿', wide: '大皿' }
 
 /** what's left on a plate done with: the fish's bones, the skewers, the tissue they wiped their mouth with, their emptied drink beside it */
 export type PlateLeft = { bones?: number; sticks?: number; tissue?: boolean; drink?: boolean }
