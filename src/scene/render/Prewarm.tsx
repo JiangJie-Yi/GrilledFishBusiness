@@ -8,6 +8,7 @@ import { capTexture } from './textureCap'
 import { forgetPools, poolTemplates } from './picturePool'
 import { behindRoomTemplates } from './behindRoom'
 import { forgetTogether, togetherTemplates } from './drawTogether'
+import { forgetKept, keptRoomTemplates } from './keptRoom'
 import { QUALITY } from './quality'
 import type * as THREE from 'three'
 import { hookRender } from '@/scene/kit/sceneHook'
@@ -176,8 +177,9 @@ export async function warmAll(gl: THREE.WebGLRenderer, scene: THREE.Scene, camer
   for (let round = 0; round < ROUNDS; round++) {
     // (one more template for each kind of the pools the room's merge will draw its pieces from (scene/render/picturePool): their programs made
     // here with the rest, never with the shop open; one for each kind of what's drawn by itself, for all of a kind to go out together
-    // (scene/render/drawTogether); and the plain shapes by which what's behind the room is asked about (scene/render/behindRoom))
-    const once = [...poolTemplates(scene), ...togetherTemplates(scene), ...(round ? [] : behindRoomTemplates())]
+    // (scene/render/drawTogether); what's cut out by its picture, its shape alone (scene/render/keptRoom); and the plain shapes by which what's
+    // behind the room is asked about (scene/render/behindRoom))
+    const once = [...poolTemplates(scene), ...togetherTemplates(scene), ...keptRoomTemplates(scene), ...(round ? [] : behindRoomTemplates())]
     if (round && !once.length && !unmade(gl, scene, known)) break
     state.making = true
     const t0 = performance.now(), templates = round ? once : [...later, ...once]
@@ -236,7 +238,7 @@ export const Prewarm = memo(function Prewarm() {
     return () => {
       window.clearInterval(tick); first.stop(); release(); warmNow = null; unkeep(); unidle(); unupload()
       // (the 3D view taken down (the window made as small as a phone's), its programs with it: all of it afresh as it's put up again)
-      WARMED.done = false; shopGone(); forgetPools(); forgetTogether()
+      WARMED.done = false; shopGone(); forgetPools(); forgetTogether(); forgetKept()
       for (const o of standing) later.add(o)
     }
   }, [gl, scene, camera])

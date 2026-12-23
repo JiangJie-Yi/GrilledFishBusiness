@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
-import { behindRoomTemplates, leaveOutHidden } from '@/scene/render/behindRoom'
+import { BEHIND, behindRoomTemplates, leaveOutHidden } from '@/scene/render/behindRoom'
 import { ROOM_TURNS } from '@/scene/render/worldMerge'
 
 let now = 0
@@ -12,7 +12,7 @@ type Query = { any: boolean; at: number }
  * can't be drawn the first time they're asked about; `muddled`: how many questions were begun with another still open
  */
 function fake(shows: (o: THREE.Object3D) => boolean) {
-  const w = { r: null as never as THREE.WebGLRenderer, drawn: [] as THREE.Object3D[], asked: [] as { name: string; as: THREE.Material }[], laid: [] as { name: string; as: THREE.Material; map: unknown }[], frames: 0, target: null as object | null, skip: new Set<string>(), trips: new Set<string>(), muddled: 0 }
+  const w = { r: null as never as THREE.WebGLRenderer, drawn: [] as THREE.Object3D[], asked: [] as { name: string; as: THREE.Material }[], laid: [] as { name: string; as: THREE.Material; map: unknown }[], frames: 0, target: null as object | null, skip: new Set<string>(), unlisted: new Set<string>(), trips: new Set<string>(), muddled: 0 }
   let query: Query | null = null, after = false
   const ctx = {
     ANY_SAMPLES_PASSED: 1, QUERY_RESULT: 2, QUERY_RESULT_AVAILABLE: 3,
@@ -31,7 +31,7 @@ function fake(shows: (o: THREE.Object3D) => boolean) {
     },
     render: (s: THREE.Scene, camera: THREE.Camera) => {
       s.updateMatrixWorld(); camera.updateMatrixWorld()
-      s.traverseVisible((o) => { const m = o as THREE.Mesh; if (m.isMesh) w.r.renderBufferDirect(camera, s, m.geometry, m.material as THREE.Material, m, null as never) })
+      s.traverseVisible((o) => { const m = o as THREE.Mesh; if (m.isMesh && !w.unlisted.has(m.name)) w.r.renderBufferDirect(camera, s, m.geometry, m.material as THREE.Material, m, null as never) })
       after = true
       try { s.onAfterRender(w.r, s, camera, null as never, null as never, null as never) } finally { after = false }
     },
@@ -69,6 +69,14 @@ feature('鏡頭不動時，擋在店面後面、不會動的東西不畫（第 1
     then('沒動的不再問', (w) => { expect(w.names()).toEqual([...EVERY].sort()) })
     when('鏡頭動了一點點', (w) => { w.camera.position.x += 0.01; w.moved = w.frame() })
     then('當格就全部畫回來', (w) => { expect(w.moved).toEqual(EVERY) })
+  })
+
+  scenario('牆是留著的、這一格沒有畫到它（keptRoom），就先請它下一格一起畫，再看後面有什麼', ({ given, when, then, and }) => {
+    given('牆已經留起來了', (w) => { shop(w); BEHIND.short = true; w.f.unlisted.add('wall') })
+    when('停了一秒多', (w) => { w.later = w.frame(40) })
+    then('不急著問，只說要它一起畫', (w) => { expect(w.names()).toEqual([]); expect(BEHIND.wants).toBe(true); expect(w.later).toEqual(['left', 'near', 'right']) })
+    when('下一格它在', (w) => { BEHIND.short = false; w.f.unlisted.clear(); w.frame(); w.wants = BEHIND.wants; w.later = w.frame(80) })
+    then('就看得到後面有什麼不用畫', (w) => { expect(w.wants).toBe(false); expect(w.later).toEqual(['wall', 'near']) })
   })
 
   scenario('用形狀問，不照它當下的樣子問（還沒亮的光暈、還沒寫字的紙，亮起來要馬上看得到）', ({ given, when, then, and }) => {

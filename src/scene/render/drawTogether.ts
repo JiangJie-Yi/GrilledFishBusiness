@@ -202,8 +202,9 @@ export function space(size: number) {
   }
 }
 
-/** how many pieces went out together in the last frame and in how many calls; how many are taken in, and their points */
-export const TOGETHER = { pieces: 0, calls: 0, taken: 0, points: 0, off: false }
+/** how many pieces went out together in the last frame and in how many calls; how many are taken in, and their points; `flush`: what's noted so
+ * far drawn now, before the rest of the picture (scene/render/keptRoom draws a part of it by itself) */
+export const TOGETHER = { pieces: 0, calls: 0, taken: 0, points: 0, off: false, flush: null as ((camera: THREE.Camera, scene: THREE.Scene) => void) | null }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __together: TOGETHER })
 
 const versionOf = (a: Attribute) => (a ? ((a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as THREE.InterleavedBufferAttribute).data.version : (a as THREE.BufferAttribute).version) : 0)
@@ -425,6 +426,7 @@ export function drawTogether(r: THREE.WebGLRenderer) {
       }
     } finally { going = null; for (const b of used) b.n = b.corners = 0; used.length = 0 }
   }
+  TOGETHER.flush = flush
   /** the picture's solid things all drawn: what's noted goes out, nothing more's noted in it */
   const close = (camera: THREE.Camera, scene: Args[1]) => { closed = true; flush(camera, scene) }
 

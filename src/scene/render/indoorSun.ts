@@ -275,6 +275,10 @@ export function setIndoorWindow(i: number, w: { at: THREE.Vector3; out: THREE.Ve
   e[4] = w.out.x; e[5] = w.out.y; e[6] = w.out.z; e[7] = w.gain
   if (w.spill) { e[8] = w.spill.at.x; e[9] = w.spill.at.y; e[10] = w.spill.at.z; e[11] = w.spill.r }
 }
+/** (item 1833) the windows opened and shut all day (the door), by which they are: what they let in and how strong their spill is, shut and wide open; all
+ * between is on the line from the one to the other. The rest of the room's light being as it was, what one gives more or less can so be told by itself
+ * (scene/render/keptRoom) */
+export const WINDOW_SWINGS = new Map<number, { shut: [number, number]; open: [number, number] }>()
 /** (item 1250, 1255) how much window `i` lets in now (its gain, 0..1: how open it is, its blind) and how strong its spill is (0 none): each
  * frame, two numbers in the shared uniforms */
 export function setIndoorWindowOpen(i: number, gain: number, spill: number) {

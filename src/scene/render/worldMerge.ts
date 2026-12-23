@@ -359,11 +359,16 @@ function growTo(s: WorldSpan) {
  * here); whether one was put back */
 export const ROOM_TURNS: { taken: (THREE.Mesh | number)[]; many: boolean; filled: boolean } = keep(import.meta.hot, 'ROOM_TURNS', { taken: [], many: false, filled: false })
 const TAKEN_MAX = 128
+/** (item 1833) for scene/render/keptRoom, which keeps the room's shapes in a list of its own, and empties this as it reads it: the stretches
+ * drawn in to a point or put back since (`many`: more than are kept here) */
+export const MERGE_TURNS: { spans: WorldSpan[]; many: boolean } = keep(import.meta.hot, 'MERGE_TURNS', { spans: [], many: false })
 /** its stretch of the room's mesh drawn in to one point, its first (covering nothing, casting nothing), or put back */
 function collapse(s: WorldSpan, on: boolean) {
   if (!on) ROOM_TURNS.filled = true
   else if (ROOM_TURNS.taken.length < TAKEN_MAX) ROOM_TURNS.taken.push(s.mesh, s.cell ?? -1)
   else ROOM_TURNS.many = true
+  if (MERGE_TURNS.spans.length < TAKEN_MAX) MERGE_TURNS.spans.push(s)
+  else MERGE_TURNS.many = true
   if (s.slot) s.slot.drawn += on ? -1 : 1
   const pos = s.mesh.geometry.attributes.position as THREE.BufferAttribute
   const arr = pos.array as Float32Array | null
@@ -485,7 +490,7 @@ const BACK_SETTLE_MS = 1500
 /** (item 804) how many looks running (WorldBatch's, 1.2 s apart) one taken out must be back where and as it was merged before it's put back,
  * at first, and at most (a minute: one that comes and goes waits twice as long each time, then this) */
 export const HOME_LOOKS = 3
-const WAIT_MAX = 50
+export const WAIT_MAX = 50
 /**
  * (item 804) one taken out drawn by the merge again: its stretch written back from where it is and it hidden, as it was merged. Only for one
  * back where and as it was merged (WorldBatch's bringBack: the same place, material, shape, colour and glow, shown, and all under it merged,
