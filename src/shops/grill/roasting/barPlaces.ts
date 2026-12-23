@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { PlateSpot } from '@/game/service/plateSize'
-import { readyAlong, ALONG, platingOf, GRILL_BAR_TOP, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, LAY, toGrillScene, CUBBY, CUBBY2, COOK_NOTCH, seatTurn } from '@/shops/grill/bar'
+import { READY_AT, ALONG, platingOf, GRILL_BAR_TOP, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, LAY, toGrillScene, CUBBY, CUBBY2, COOK_NOTCH, seatTurn } from '@/shops/grill/bar'
 import { UP_AXIS } from './hearth'
 
 /** the bar the customers sit at, behind the fire (away from the camera): its middle, length, top, and seats */
@@ -12,11 +12,10 @@ export const BAR_SEATS = GRILL_SEATS.length
  * set at a customer's place lay 0.65 along the counter from their plate, and that carried on a server's tray beside the tray) */
 export const BAR_AT_SCENE = toGrillScene(BAR_AT).sub(FIRE_SHIFT)
 const BAR_TOP_SCENE = BAR_TOP * GRILL_SCALE + GRILL_OFFSET.y
-/** how big food is on a plate, next to the fire's: a whole fish no longer than the plate is wide (the owner's: at the fire's size, laid
- * across the plating place, a fish's tail hung off the table's edge, three mushrooms ran off the plate onto the wood) */
-export const BAR_FOOD_SCALE = 0.3 * GRILL_SCALE
-/** how much smaller what's grilled lies in a takeaway's box than on a plate (item 331: a whole saury fits its main cell's length) */
-export const TAKEOUT_FOOD = 0.8
+/** how big food is on a plate, next to the fire's (the scene's units): the same size it is over the fire, on the tray, at the plating place and
+ * before its customer (item 1831, the owner's 「燒烤出來的食物看起來太虛、小小的，比例很不真實」: 0.3, set for the plates of 30 by 11.5 cm, took a
+ * third to a half off it between the fire and the plate; the plates are as big as the food needs now, plateSize's) */
+export const BAR_FOOD_SCALE = 0.5 * GRILL_SCALE
 /** the chef's plating place (bar.ts's platingOf), on the cook table right beside him: what's grilled is plated there, ready (ORDER_READY), and
  * a server comes into the kitchen to him for it (the owner's: no pass on the bar between them any more); the table's top in the scene, and
  * the way across the table */
@@ -42,11 +41,10 @@ const PLATING_TOP = PLATING_FRAME.top * GRILL_SCALE + GRILL_OFFSET.y
 export const PLATING_DIR = PLATING_FRAME.dir.clone()
 /** where a piece goes at the plating place: in its slot (on the plate laid there, or loose on the table, for a plate already out), at its
  * place on the plate (`spot`, game/plateSize's plateSpotFor, item 1333: they were side by side, three to a row, 3.4 cm apart whatever their
- * size), as big as the plate's drawn there (`drawn`: guestbar/service's ON_TABLE); in this one's frame, the fire FIRE_SHIFT along from the
- * bar's (fromBar, below) */
-export const readyFoodAt = (slot: number, spot: PlateSpot, plate: boolean, drawn = 1) => toGrillScene(PLATING_FRAME.at.clone().addScaledVector(PLATING_FRAME.dir, readyAlong(slot))).sub(FIRE_SHIFT)
-  .addScaledVector(PLATING_FRAME.across, spot.across * drawn * GRILL_SCALE)
-  .addScaledVector(PLATING_FRAME.dir, spot.along * drawn * GRILL_SCALE)
+ * size); in this one's frame, the fire FIRE_SHIFT along from the bar's (fromBar, below) */
+export const readyFoodAt = (slot: number, spot: PlateSpot, plate: boolean) => toGrillScene(PLATING_FRAME.at).sub(FIRE_SHIFT)
+  .addScaledVector(PLATING_FRAME.across, (READY_AT[slot].across + spot.across) * GRILL_SCALE)
+  .addScaledVector(PLATING_FRAME.dir, (READY_AT[slot].back + spot.along) * GRILL_SCALE)
   .setY(PLATING_TOP + 0.04 + (plate ? 0.01 * GRILL_SCALE : 0) + spot.layer * 0.06)
 /** a plate's middle (a place on it, PlateSpot's) */
 export const PLATE_MIDDLE: PlateSpot = { across: 0, along: 0, layer: 0 }

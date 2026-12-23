@@ -104,8 +104,8 @@ export function sweepOff(at: readonly PlaceNow[], s: number, from: number, to: n
   for (let i = from; i < to; i++) if (at[i].kept && keepsSweepOff(Math.abs(i - s), at[i].eating)) return true
   return false
 }
-/** which of its rounds a place is ready for (the counters' places `from` to `to` it's one of): the plates first; its pair, rest and dish once those are off it, and a basket's tissues once
- * both its places are done with; the stool once whoever had it is gone; its stretch swept once the crumbs are off the bar and the stool's in; its paper once the dish is off it */
+/** which of its rounds a place is ready for (the counters' places `from` to `to` it's one of): the plates first (item 1608, the owner's 「居然先收墊紙，餐具還留在上面」: taken up round them, the rest
+ * left them stood on the bare bar till the shop shut); its pair, rest and dish once those are off it, and a basket's tissues once both its places are done with; the stool once whoever had it is gone; its stretch swept once the crumbs are off the bar and the stool's in; its paper once the dish is off it */
 export function readyFor(at: readonly PlaceNow[], s: number, from: number, to: number, r: Round): boolean {
   const p = at[s], clear = !p.kept && !p.left && !p.clearing
   if (p.on === r) return false
@@ -250,19 +250,20 @@ export function toMop(at: readonly PlaceNow[], perCounter: readonly number[]) {
   }
   return n
 }
-/** the aisle mopped behind the sweep by whoever swept it, the mop taken out as the broom's put back: with this many stretches of it or more to do, and time for it, before closing or with this
- * many still sat past it. Not with the last of them going, nor the staff: it keeps nobody in */
-export const MOP_LEAST = 4, MOP_SAT = 3
-export const mopsAfter = (ready: number, sat: number, closing: boolean) => ready >= MOP_LEAST && (!closing || sat >= MOP_SAT)
+/** the aisle mopped behind the sweep by whoever swept it, the mop taken out as the broom's put back: with this many stretches of it or more to do, and time for it, before closing, with this
+ * many still sat past it, or on a quiet night swept this soon after it (`late`, the game's minutes past closing). Not with the last of them going, nor the staff: it keeps nobody in */
+export const MOP_LEAST = 4, MOP_SAT = 3, MOP_BY_MIN = 25
+export const mopsAfter = (ready: number, sat: number, closing: boolean, late: number) => ready >= MOP_LEAST && (!closing || sat >= MOP_SAT || late < MOP_BY_MIN)
 /** sweeping as they go along the aisle, how much of their walk they go at (one place to the next took a stop at each, two and a half of the game's minutes of it); and how long they're
  * at it where the way ends (their pace's seconds) */
 export const SWEEP_WALK = 0.36, SWEEP_END_S = 0.9
 /** and the mop along it, slower, its head over all of the boards (3.2 s stood at each place's stretch, before) */
 export const MOP_WALK = 0.18, MOP_END_S = 1.2
 
-/** a drink of their own before they go home (item 1300) only with the shop shut no longer than this (the game's minutes): it's not to keep the rest of them waiting */
+/** a drink of their own before they go home (item 1300) only with the shop shut no longer than this (the game's minutes), or with another of them at something yet that will take them as long
+ * (`othersYet`): it's not to keep the rest of them waiting. (By the clock alone nobody had one any more: the last customer's out of the door an hour and more past closing) */
 export const SIP_BY_MIN = 35
-export const sipsBeforeHome = (late: number) => late >= 0 && late < SIP_BY_MIN
+export const sipsBeforeHome = (late: number, othersYet: boolean) => late >= 0 && (late < SIP_BY_MIN || othersYet)
 
 /** the night's bag out to the dumpster: the stock keeper sets off for it once the shop's shut and the last of them's up from the bar (`sat`, places somebody's at yet), at the latest as the staff
  * go home; a few steps short of the bins he waits for what's still to go in: the last of the plates' scraps (`scraps`, plates not in the sink yet), not with the shop left, and the baskets' tissues

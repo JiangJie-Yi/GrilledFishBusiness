@@ -29,6 +29,9 @@ export const AT_BAR: ReadonlySet<string> = new Set(['go', 'set', 'bowlGo', 'bowl
 /** serving someone, or on the way back from it: free for the next one in a moment, not somewhere along the closing up (closing's mayWindUp keeps one free for that) */
 export const SERVING: ReadonlySet<string> = new Set(['idle', 'toWait', 'fetch', 'pickup', 'go', 'set', 'back', 'toBox', 'boxTake', 'toTill', 'hand', 'toStand', 'standPut', 'toSakePass', 'sakePour', 'sakeUp',
   'sakeGo', 'sakeSet', 'toBowlPass', 'bowlUp', 'toRiceFill', 'bowlRice', 'toSoupFill', 'bowlSoup', 'bowlGo', 'bowlSet', 'toBowlWith', 'bowlWith', 'toAgain', 'againUp', 'againBack'])
+/** at something of it yet that will take them as long as a drink of their own takes one of the others (item 1300, closing's sipsBeforeHome): the settings taken up, or being washed; the broom or
+ * the mop fetched, or out along the aisle; their cloth in the sink */
+export const LONG_YET: ReadonlySet<string> = new Set(['chGo', 'chTake', 'chSinkGo', 'chTip', 'chWash', 'kitGo', 'kitWait', 'kitIn', 'kitTake', 'tidyGo', 'tidy', 'mopTo', 'mopTake', 'mopTidyGo', 'mopTidy', 'clothSinkGo', 'clothWash'])
 /** on their way to the sink with what they've cleared: the one place to stand at it taken, they wait for it this long behind whoever has it (their pace's seconds), not in it on top of them */
 export const TO_SINK: ReadonlySet<string> = new Set(['clearBack', 'chSinkGo', 'clothSinkGo']), SINK_QUEUE = 20
 /** going home with the shop left: how long after they're done they set off (their pace's seconds; the crew who went before them each in their own time), and how briskly: at the walk they've

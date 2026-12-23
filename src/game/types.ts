@@ -12,8 +12,10 @@ export type GuestView = { id: number; state: 'waiting' | 'eating' | 'done' | 'an
   partner?: number
   /** that one a grown-up and their child, not a couple (item 377: the early evening's pairs) */
   family?: boolean
-  /** the plate their order's served on (game/plateSize, item 228): the long one, a round one or a little one */
+  /** the plate their order's served on (game/plateSize, item 228): the wide platter, the long one, a round one or a little one */
   plate?: PlateKind
+  /** (item 1831) what they ordered, in that order: what's on their plate, so its garnish (game/service/garnish) */
+  dishes?: readonly string[]
   /** (item 1560) the face over their head, how their visit's going (game/guests/guestFace); null, none yet */
   face?: Face | null }
 

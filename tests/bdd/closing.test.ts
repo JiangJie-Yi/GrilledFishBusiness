@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { ASK_S, BAG_STEP, CLOSE_PACE, LET_BY_MIN, MOP_LEAST, MOP_SAT, OVER_BEAT_MIN, OVER_BEAT_MS, ROUNDS, ROUND_LEAST, ROUND_WAIT, SEEN_OUT_MIN, SHUT_MOST, SIP_BY_MIN, STUCK_MIN, SWEEP_OFF, UNSEEN_MS, UNSEEN_OUT_MIN, UNSEEN_OUT_MS, askBow, askNext, bagGoesOut, bagWaits, barLeft, clearsOnTheWay, comesUp, cookHelps, cookTakes, foodToCome, furtherOn, keepsSweepOff, loopTurns, mayWindUp, mopsAfter, newBarNows, newPlaceNow, newStuck, nextPlace, nextRound, nightOver, oneWay, readyFor, roundDue, seenNow, sipsBeforeHome, stuckStep, tally, toMop, toServe, windsUp, type BarNow, type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
+import { ASK_S, BAG_STEP, CLOSE_PACE, LET_BY_MIN, MOP_BY_MIN, MOP_LEAST, MOP_SAT, OVER_BEAT_MIN, OVER_BEAT_MS, ROUNDS, ROUND_LEAST, ROUND_WAIT, SEEN_OUT_MIN, SHUT_MOST, SIP_BY_MIN, STUCK_MIN, SWEEP_OFF, UNSEEN_MS, UNSEEN_OUT_MIN, UNSEEN_OUT_MS, askBow, askNext, bagGoesOut, bagWaits, barLeft, clearsOnTheWay, comesUp, cookHelps, cookTakes, foodToCome, furtherOn, keepsSweepOff, loopTurns, mayWindUp, mopsAfter, newBarNows, newPlaceNow, newStuck, nextPlace, nextRound, nightOver, oneWay, readyFor, roundDue, seenNow, sipsBeforeHome, stuckStep, tally, toMop, toServe, windsUp, type BarNow, type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
 import { SEEN_MOST } from '@/game/guests/lastOrders'
 import { CLOSE_ASK } from '@/data/talkLines'
 import { clockIn, clockOut, goneHome, ON_DUTY, SHOP } from '@/game/world/shopState'
@@ -209,11 +209,12 @@ feature('收店分給還在的人同時做，從最後點餐就開始收（第 1
   scenario('掃完接著拖地，拖得完才拖，不為了拖地留人', ({ given, then, and, but }) => {
     const bar = (kept: number[], swept: number[]) => Array.from({ length: 8 }, (_, s): PlaceNow => ({ ...newPlaceNow(), kept: kept.includes(s), eating: kept.includes(s), swept: swept.includes(s) }))
     given('打烊了，還有三位在吃，另一張吧台掃好了', (w) => { w.at = bar([0, 1, 2], [4, 5, 6, 7]) })
-    then('掃的人把掃把放好，順手把拖把拿出來', (w) => { expect(toMop(w.at, [4, 4])).toBe(4); expect(mopsAfter(toMop(w.at, [4, 4]), 3, true)).toBe(true) })
+    then('掃的人把掃把放好，順手把拖把拿出來', (w) => { expect(toMop(w.at, [4, 4])).toBe(4); expect(mopsAfter(toMop(w.at, [4, 4]), 3, true, 40)).toBe(true) })
     and('還沒掃的、旁邊有人在吃的，不拖', () => { expect(toMop(bar([0], [1, 2, 3, 4]), [4, 4])).toBe(3) })
-    but('只掃了兩格，等下一次一起', () => { expect(mopsAfter(MOP_LEAST - 1, 5, true)).toBe(false) })
-    and('最後幾位要走了才掃完的，留到隔天開店前拖', () => { expect(mopsAfter(8, MOP_SAT - 1, true)).toBe(false) })
-    and('還沒打烊就只剩一兩位，有的是時間，照拖', () => { expect(mopsAfter(6, 1, false)).toBe(true) })
+    but('只掃了兩格，等下一次一起', () => { expect(mopsAfter(MOP_LEAST - 1, 5, true, 5)).toBe(false) })
+    and('最後幾位要走了才掃完的，今晚不拖', () => { expect(mopsAfter(8, MOP_SAT - 1, true, 45)).toBe(false) })
+    and('還沒打烊就只剩一兩位，有的是時間，照拖', () => { expect(mopsAfter(6, 1, false, -1)).toBe(true) })
+    and('客人早早走光、打烊沒多久就掃完的晚上，拖完再走', () => { expect(mopsAfter(8, 0, true, MOP_BY_MIN - 1)).toBe(true); expect(mopsAfter(8, 0, true, MOP_BY_MIN)).toBe(false) })
   })
   scenario('一個位子照順序收：盤子、筷子碟子、椅子，才掃那一格、收墊紙', ({ given, when, then, and, but }) => {
     /** both counters' together */
@@ -249,6 +250,49 @@ feature('收店分給還在的人同時做，從最後點餐就開始收（第 1
     and('不會再輪到的，不讓大家一直等', (w) => { w.bar[1].papers = { ready: 0, soon: 0, toCome: 1 }; expect(barLeft(w.bar, anyone)).toBe(false) })
     and('可以收的還在，就沒收完', (w) => { w.bar[1].papers = { ready: 1, soon: 0, toCome: 0 }; expect(barLeft(w.bar, anyone)).toBe(true) })
   })
+  // (the whole bar by the rules alone: two servers and the third cook, a quarter of a minute at a time, each round's places some minutes each; the customers off at theirs at `ups`)
+  const closedUp = (ups: readonly number[], hands: number) => {
+    const counterOf = [0, 0, 0, 0, 1, 1, 1, 1], per = [4, 4], turns = loopTurns(counterOf.map((counter, s) => ({ counter, toGate: counter === 0 ? 4 - s : s - 3 }))), span = (s: number) => counterOf[s] * 4
+    const at = ups.map((_, s): PlaceNow => ({ ...newPlaceNow(), kept: true, eating: true, left: true, things: true, dish: true, basket: s % 2 === 0, paper: true, stool: true }))
+    const since: RoundSince[] = [{}, {}], bars = newBarNows(2), did: { r: Round; s: number; t: number }[] = [], wrong: string[] = []
+    const who = Array.from({ length: hands }, () => ({ r: null as Round | null, s: -1, till: 0 })), TAKES: Record<Round, number> = { plates: 1.5, sets: 3, stools: 1.4, sweep: 1.2, papers: 1.9 }
+    const ready = (r: Round, c: number, from: number) => nextPlace(turns, counterOf, c, from, (s) => at[s].on === null && readyFor(at, s, span(s), span(s) + 4, r))
+    const begin = (w: (typeof who)[number], r: Round, s: number, t: number) => {
+      const p = at[s]
+      if (p.on !== null || p.kept || (r !== 'plates' && r !== 'stools' && p.left) || (r === 'papers' && p.dish) || (r === 'sweep' && p.stool)) wrong.push(`${r} at ${s}, ${t}`)
+      w.r = r; w.s = s; w.till = t + TAKES[r]; p.on = r
+      if (r === 'plates') { p.free = false; p.clearing = true }
+    }
+    let t = 0
+    for (; t < 600; t += 0.25) {
+      ups.forEach((up, s) => { if (at[s].kept && t >= up) Object.assign(at[s], { kept: false, eating: false, free: true }) })
+      for (const w of who) {
+        if (w.r && t < w.till) continue
+        if (w.r) {
+          const p = at[w.s], r = w.r
+          Object.assign(p, r === 'plates' ? { left: false, clearing: false } : r === 'sets' ? { things: false, dish: false, basket: false } : r === 'stools' ? { stool: false } : r === 'sweep' ? { swept: true } : { paper: false })
+          p.on = null; did.push({ r, s: w.s, t }); w.r = null
+          const n = ready(r, counterOf[w.s], w.s)
+          if (n >= 0) { begin(w, r, n, t); continue }
+        }
+        const free = (r: Round, c: number) => !who.some((x) => x !== w && x.r === r && (r === 'sets' || counterOf[x.s] === c)) && ready(r, c, -1) >= 0
+        const next = nextRound(tally(at, per, bars), since, t, 1, free)
+        if (next) begin(w, next.r, ready(next.r, next.c, -1), t)
+      }
+      if (at.every((p) => !p.kept) && who.every((w) => !w.r) && !barLeft(tally(at, per, bars), () => true)) break
+    }
+    return { at, did, wrong, t }
+  }
+  scenario('整條吧台收完：盤子、筷子碟子、椅子、掃地、墊紙一件都不少，先吃完的位子先收', ({ when, then, and, but }) => {
+    when('八位客人一個一個走，兩位外場和三廚一起收', (w) => { w.c = closedUp([0, 5, 12, 3, 30, 8, 22, 40], 3) })
+    then('每個位子都收乾淨、椅子推好、掃過，墊紙也收了', (w) => { for (const p of w.c.at as PlaceNow[]) expect(p).toMatchObject({ left: false, things: false, dish: false, basket: false, stool: false, swept: true, paper: false }) })
+    and('每個位子每一件只做一次，沒有兩個人搶', (w) => { const all = (w.c.did as { r: Round; s: number }[]).map((d) => `${d.r}${d.s}`); expect(new Set(all).size).toBe(all.length); expect(all.length).toBe(8 * ROUNDS.length) })
+    and('沒有人坐著就收、沒有盤子還在就收筷子墊紙、沒有椅子還在外面就掃', (w) => { expect(w.c.wrong).toEqual([]) })
+    and('最後一位起身以前，走了的位子大半都收好了', (w) => { expect((w.c.did as { t: number }[]).filter((d) => d.t <= 40).length).toBeGreaterThan(8 * ROUNDS.length * 0.6) })
+    but('大家一起吃到最後，也一樣收得完，人手少一點也是', () => {
+      for (const hands of [1, 2, 3]) { const c = closedUp([0, 0, 0, 0, 0, 0, 0, 0], hands); expect(c.wrong).toEqual([]); expect(c.did.length).toBe(8 * ROUNDS.length); expect(c.t).toBeLessThan(130) }
+    })
+  })
   scenario('倉儲倒垃圾不等大家要走，下班前那杯飲料不拖到別人', ({ then, but, and }) => {
     then('打烊後最後一位離開吧台去付錢，就往垃圾桶走，走到那裡最後幾盤也差不多收好了', () => { expect(bagGoesOut({ closing: true, leaving: false, sat: 0 })).toBe(true) })
     but('吧台還坐著人、還沒打烊，先不去', () => { expect(bagGoesOut({ closing: true, leaving: false, sat: 1 })).toBe(false); expect(bagGoesOut({ closing: false, leaving: false, sat: 0 })).toBe(false) })
@@ -256,7 +300,9 @@ feature('收店分給還在的人同時做，從最後點餐就開始收（第 1
     and('籃子裡的衛生紙也等，不在倉庫裡等到全部收好才出門', () => { expect(bagWaits({ leaving: false, scraps: 0, tissues: true })).toBe(true); expect(bagWaits({ leaving: true, scraps: 0, tissues: true })).toBe(true) })
     and('最晚跟大家下班一起，那時候不再等盤子', () => { expect(bagGoesOut({ closing: true, leaving: true, sat: 2 })).toBe(true); expect(bagWaits({ leaving: true, scraps: 2, tissues: false })).toBe(false) })
     and('提著垃圾走得跟下班的廚師一樣快，不是平常巡倉庫的慢步', () => { expect(BAG_STEP).toBeGreaterThan(CLOSE_PACE); expect(BAG_STEP).toBeLessThan(2.1) })
-    and('早早收完的晚上才喝一杯再走', () => { expect(sipsBeforeHome(20)).toBe(true); expect(sipsBeforeHome(SIP_BY_MIN)).toBe(false) })
+    and('早早收完的晚上，喝一杯再走', () => { expect(sipsBeforeHome(20, false)).toBe(true) })
+    and('最後一位客人晚走的晚上，自己做完了、別人手上還有事，趁等的時候喝', () => { expect(sipsBeforeHome(SIP_BY_MIN + 60, true)).toBe(true) })
+    but('大家都好了只等他一個，就不喝了', () => { expect(sipsBeforeHome(SIP_BY_MIN, false)).toBe(false); expect(sipsBeforeHome(-1, true)).toBe(false) })
   })
   scenario('收店時手腳快一點，不是用跑的', ({ then }) => {
     then('快四分之一', () => { expect(CLOSE_PACE).toBe(1.25) })

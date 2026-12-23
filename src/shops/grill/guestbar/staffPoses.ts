@@ -7,9 +7,6 @@ import { RICE_BEATS, SOUP_BEATS, beatsLength } from '@/game/kitchen/sides'
 
 // (item 1524: the people's and the staff's scales are in fixedSizes, which imports nothing; handed on from here as they were)
 export { OWNER_IN_STAFF, PEOPLE_SCALE, STAFF_SCALE }
-/** the rice ball in the third cook's hands (item 129): a squashed icosphere (no pole), and a band of nori round its foot */
-export const BALL_GEO = new THREE.IcosahedronGeometry(0.03, 1).scale(1, 0.95, 0.68)
-export const BALL_NORI_GEO = new THREE.BoxGeometry(0.034, 0.022, 0.044)
 export const OWNER_HAND = new THREE.Vector3()
 /** the sake station's pour as it's drawn this frame (item 177): the bottle and the tokkuri's poses, and the pourer's hands in the world (on
  * while the pour's on); where the tokkuri's server holds their tray, and the way they face */
@@ -52,5 +49,5 @@ export const SAKE_TRAY = new THREE.Vector3()
 export const SAKE_TRAY_YAW = { v: 0 }
 export const OWNER_BONE = new THREE.Vector3()
 /** the owner's tray: a server's rimmed lacquered one (scene/trayGeometry, item 249: a flat black disc, it read as "a black plate"); item 1420:
- * the servers' oblong one (game/service/obon, 36 by 26), what's on it laid as on theirs (it was a round one 25 cm across, 30 cm plates on it) */
-export const OWNER_TRAY_GEO = rimmedOblong(OBON_FIG.w, OBON_FIG.d, 0.02, OBON_FIG.t, OBON_FIG.corner)
+ * the servers' oblong one (game/service/obon, 38 by 28), what's on it laid as on theirs (it was a round one 25 cm across, 30 cm plates on it) */
+export const OWNER_TRAY_GEO = rimmedOblong(OBON_FIG.w, OBON_FIG.d, OBON_FIG.h, OBON_FIG.t, OBON_FIG.corner)

@@ -1,4 +1,6 @@
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
+import { useFrame } from '@react-three/fiber'
+import type * as THREE from 'three'
 import { Html } from '@/scene/interact/Html'
 import { BOARD_SLOTS } from '@/game/kitchen/fireSlots'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
@@ -16,6 +18,8 @@ export const LOOSE_CAP = 7
 export const TRAY_COL = 0.78
 /** the rice balls waiting raw on their little dish at once (the rest in the fridge till there's room) */
 export const RAW_DISH_CAP = 3
+/** (item 1831) and how far out from its middle they sit, clear of one another (0.1 it was, the balls 16 across) */
+export const RAW_DISH_R = 0.135
 export const TRAY_W = 1.6
 export const TRAY_D = 0.9
 /** the seasoning box, as a round footprint for bumping into things */
@@ -60,7 +64,12 @@ const PopWord = memo(function PopWord({ x }: { x: Pop | null }) {
  * shop's busiest, the chef seasoning and plating, and everything under it not memoised with it)
  */
 export const POP_FEED: { to: ((p: Pop) => void) | null } = { to: null }
-type WispAt = { key: string; at: [number, number, number] }
+/** `at`: where it rises from; with `on`, how far off the middle of the food it rises off, which it goes along with */
+type WispAt = { key: string; at: [number, number, number]; on?: THREE.Object3D }
+/** (item 1831, the owner's 「看起來就很好吃」) how far over its middle food just off the fire, or just set down before its customer, steams from: near
+ * the top of a fish or of a heap of it (the plate's face, before: with the food as big as it's now, inside it). Everything off the fire does
+ * (a few kinds did, and most of what's served never steamed) */
+export const STEAM_FROM = 0.07
 export const WISP_FEED: { to: ((w: WispAt) => void) | null } = { to: null }
 export const PopWords = memo(function PopWords() {
   const [pops, setPops] = useState<(Pop | null)[]>(() => Array(POP_SLOTS).fill(null))
@@ -85,8 +94,20 @@ export const PopWords = memo(function PopWords() {
 export const Wisps = memo(function Wisps() {
   const [wisps, setWisps] = useState<WispAt[]>([])
   useEffect(() => {
-    WISP_FEED.to = (w) => setWisps((all) => [...all.filter((x) => x.key !== w.key), w])
+    // (one a piece of food: its next in place of the one still off it)
+    WISP_FEED.to = (w) => setWisps((all) => [...all.filter((x) => x.key !== w.key && (!w.on || x.on !== w.on)), w])
     return () => { WISP_FEED.to = null }
   }, [])
-  return <>{wisps.map((w) => <Wisp key={w.key} at={w.at} onDone={() => setWisps((all) => all.filter((x) => x.key !== w.key))} />)}</>
+  return <>{wisps.map((w) => <OneWisp key={w.key} w={w} onDone={() => setWisps((all) => all.filter((x) => x.key !== w.key))} />)}</>
 })
+/** (item 1831) one of them, going along with the food it's off, and only while that's seen: it hung over the table where a plate had been, the
+ * plate on a server's tray by then, and rose through the lid of a takeaway's box */
+function OneWisp({ w, onDone }: { w: WispAt; onDone: () => void }) {
+  const g = useRef<THREE.Group>(null)
+  useFrame(() => {
+    if (!g.current || !w.on) return
+    g.current.position.copy(w.on.position)
+    g.current.visible = w.on.visible && !w.on.userData.lidOn
+  })
+  return <group ref={g} position={w.on?.position}><Wisp at={w.at} onDone={onDone} /></group>
+}

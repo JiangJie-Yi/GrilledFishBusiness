@@ -15,13 +15,16 @@ export const baseName = (name: string) => name.replace(/\d+$/, '')
  * its stick at TURN_AT of its time (TURN_S the turn), the other side then the faster, the two even as it's done. Left unturned it would
  * be charring one side with the other still pale */
 export const SIDE_LEAD = 0.38, TURN_AT = 0.5, TURN_S = FLIP_S.twist
+/** (item 1831) as far on as either side's drawn while the piece as a whole is still done, however far ahead of it: short of burnt (2.2 of its
+ * time, data/menu's ROAST_STAGES), where the shader starts to char it */
+export const SIDE_MOST = 2.1
 export const STICK_AXIS = new THREE.Vector3(1, 0, 0)
 /** (scratch) the way to the fire in a piece's own frame, its turn undone, its turn on its stick */
 export const FIRE_SIDE = new THREE.Vector3(), FIRE_INV = new THREE.Quaternion(), STICK_TURN = new THREE.Quaternion()
 export const DONE_TINT = new THREE.Color(1, 1, 1)
 export const BURNT_TINT = new THREE.Color(0.22, 0.17, 0.14)
-// past done, food keeps darkening slowly, reaching full char at this many cook-times
-export const CHAR_START = 1.15
+// past done (2.2 of its time: data/menu's ROAST_STAGES), food darkens all over, reaching full char at this many cook-times
+export const CHAR_START = 2
 export const CHAR_FULL = 3
 /** where the camera looks from (App CAMERA_POSITION), for food that turns its broad side toward it */
 export const FACE_CAMERA = new THREE.Vector3(2.9, 2.2, 4.0)
@@ -95,11 +98,12 @@ export const BOWL_R = 0.4
 export const FATTY = /^(Saury|saury|Mackerel|mackerel|Salmon|Buri|Gindara|Hokke|Nodoguro|Iwashi|Aji|ayu|Shishamo|ExtraFish|PorkBelly|Sausage|Yakitori)$/
 export const TRAY_REST = 0.03 + 0.023
 export const TRAY_YAW = Math.atan2(0.59, 0.81)
-/** which way along the table the plating place is from the bowl (+1 or -1 along STACK_DIR); the tray stands 10 cm that way from the bowl's
- * middle (longer than the bowl's round, it ran over the little dish beyond its other end), its tongs beyond its end there */
+/** which way along the table the plating place is from the bowl (+1 or -1 along STACK_DIR); the tray stands 13 cm that way from the bowl's
+ * middle (longer than the bowl's round, it ran over the little dish beyond its other end) and 5.5 nearer the table's front (item 1831: made
+ * 1.1 by 0.76 for the bigger food, 0.92 by 0.64 it was), its tongs beyond its end there */
 export const TRAY_SIDE = Math.sign(readyFoodAt(0, PLATE_MIDDLE, true).sub(new THREE.Vector3(...BOWL_TOP)).dot(STACK_DIR)) || 1
-export const TRAY_OFF = STACK_DIR.clone().multiplyScalar(TRAY_SIDE * 0.1)
-export const TONG_LEN = 0.41, TONG_REST_OUT = 0.53
+export const TRAY_OFF = STACK_DIR.clone().multiplyScalar(TRAY_SIDE * 0.13).addScaledVector(LAY_DIR, 0.055)
+export const TONG_LEN = 0.41, TONG_REST_OUT = 0.61
 /** how high their hinge lies over the table, on their side (their lower arm's widest, and its thickness) */
 export const TONG_LIE = 0.028
 export const TONG_LIFT_S = 0.32, TONG_BACK_S = 0.3

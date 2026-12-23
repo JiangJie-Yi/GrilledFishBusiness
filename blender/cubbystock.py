@@ -3,9 +3,15 @@ lining inside, what's kept cold kept there): no plates or bowls (those are all o
 "StockRight" for the right-hand fridge (1.15 across now, as wide as the left-hand one, the owner's; a shelf over its outer, right-hand half,
 its other half by the cook's notch the whole height for the soy sauce and the seasonings): two big 1.8-litre bottles (一升瓶) of soy sauce
 (the second was mirin: the shop has none in stock), a tub of miso under its lid and two tins of condensed milk by the notch; under the shelf the glazed jar of tare for basting; on the
-shelf a box of wasabi, a jar of yuzu kosho and three lemons in a dish. "StockLeft" for the left-hand one (1.15 across, a shelf the whole way): what's grilled that keeps
-cold: on its floor a crate of corn and a box of mushrooms (shiitake, king oyster), bundles of asparagus and a basket of shishito; on the shelf
-trays of skewers ready for the fire (negima, pork belly, sausages) and onigiri on a plate.
+shelf a box of wasabi, a jar of yuzu kosho and a basket of lemons. "StockLeft" for the left-hand one (1.15 across, a shelf the whole way): what's
+grilled that keeps cold, as it is before it's put on its rods (item 1665). On its floor a crate of daikon and carrots, a crate of shiitake and king
+oysters, a basket of shishito and one of okra, leeks and asparagus tied in bundles; on its shelf steel trays of chicken, pork belly, sausages,
+blood cake and rice cakes, and rice balls on a plate.
+
+What's in the left-hand one and the lemons are blender/foodlarder.py's (items 1824 and 1831, the owner's 「燒烤出來的食物看起來太虛、小小的」: they
+were plain-coloured lathes and boxes, a leek three centimetres round and shorter than a real one's hand, five mushrooms standing in a row), as big
+as they are on the fire, one mesh a shape however many of it there are, let fall into what holds them one after another (blender/fall.py): the
+first so many of them, whatever the stock, lie as they would if the rest had never been put in. The low ones stand at the front, the heaps behind.
 
 Each in its cupboard's own frame, in the room's units: y up from the cupboard's floor, x along the table, +z toward the doors, the middle
 of its floor at the origin.
@@ -20,10 +26,12 @@ import sys
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
+import foodlarder  # noqa: E402
+from fall import Fall, any_way, fence, heap, lay  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -90,11 +98,8 @@ M = {
     "coalBox": pbr("StockCoalBox", (1, 1, 1), tex=kraft_tex("StockCoalBoxTex", band="#1c1a18", mark="#f2efe6"), rough=0.9),
     "iron": pbr("StockIron", tuple(lin("#3c3c40")), rough=0.5, metal=0.8),
     "steel": pbr("StockSteel", tuple(lin("#b8bcc2")), rough=0.3, metal=1.0),
-    "twine": pbr("StockTwine", tuple(lin("#b89a62")), rough=0.9),
     "foilBox": pbr("StockFoilBox", tuple(lin("#3a6ab0")), rough=0.6),
     "foilEnd": pbr("StockFoilEnd", tuple(lin("#e8eaee")), rough=0.25, metal=1.0),
-    "lemon": pbr("StockLemon", tuple(lin("#f0cc2a")), rough=0.45),
-    "tray": pbr("StockTrayWood", tuple(lin("#a8784a")), rough=0.6),
     "spiceW": pbr("StockSpiceSesame", tuple(lin("#efe4c8")), rough=0.8),
     "spiceR": pbr("StockSpiceChili", tuple(lin("#b8322a")), rough=0.8),
     "spiceB": pbr("StockSpiceBonito", tuple(lin("#a8784a")), rough=0.8),
@@ -108,29 +113,6 @@ M = {
     "wasabiBox": pbr("StockWasabiBox", tuple(lin("#5f9a3a")), rough=0.6),
     "wasabiBand": pbr("StockWasabiBand", tuple(lin("#f2efe6")), rough=0.6),
     "yuzu": pbr("StockYuzuPaste", tuple(lin("#a8b83a")), rough=0.7),
-    "dish": pbr("StockDishWhite", tuple(lin("#f2f0ea")), rough=0.3),
-    "foam": pbr("StockFoamTray", tuple(lin("#f4f4f2")), rough=0.85),
-    "chicken": pbr("StockChicken", tuple(lin("#f0d6c4")), rough=0.6),
-    "negi": pbr("StockNegi", tuple(lin("#8ab84a")), rough=0.6),
-    # (the whole leeks and the daikon lying at the front of the left-hand fridge's floor: the owner's)
-    "leekWhite": pbr("StockLeekWhite", tuple(lin("#f1f0e2")), rough=0.5),
-    "leekGreen": pbr("StockLeekGreen", tuple(lin("#5f9a3a")), rough=0.6),
-    "daikon": pbr("StockDaikon", tuple(lin("#f4f1e6")), rough=0.45),
-    "daikonTop": pbr("StockDaikonTop", tuple(lin("#cfe0a0")), rough=0.5),
-    "pork": pbr("StockPork", tuple(lin("#e8a0a0")), rough=0.6),
-    "fat": pbr("StockPorkFat", tuple(lin("#f6eee4")), rough=0.6),
-    "sausage": pbr("StockSausage", tuple(lin("#a8402a")), rough=0.45),
-    "rice": pbr("StockOnigiri", tuple(lin("#f6f4ee")), rough=0.8),
-    "nori": pbr("StockNori", tuple(lin("#1e2a1e")), rough=0.6),
-    # (item 1196: the carrots kept chilled with the daikon, on a tray where the corn's crate stood (the corn at room temperature since item 1193))
-    "carrot": pbr("StockCarrot", tuple(lin("#e8782a")), rough=0.55),
-    "carrotTop": pbr("StockCarrotTop", tuple(lin("#5a8f35")), rough=0.6),
-    "crate": pbr("StockCrateWood", tuple(lin("#c49a62")), rough=0.8),
-    "shiitake": pbr("StockShiitake", tuple(lin("#6a4428")), rough=0.7),
-    "stem": pbr("StockMushroomStem", tuple(lin("#efe4cc")), rough=0.7),
-    "aspara": pbr("StockAsparagus", tuple(lin("#6a9a3a")), rough=0.6),
-    "shishito": pbr("StockShishito", tuple(lin("#4a8a2a")), rough=0.45),
-    "basket": pbr("StockBasketBamboo", tuple(lin("#c8a86a")), rough=0.8),
 }
 groups = {"right": [], "left": []}
 cur = "right"
@@ -221,6 +203,151 @@ def rod(name, a, b, r, mat, sides=5):
     return add(o)
 
 
+# ===================== what falls into its place =====================
+FOOD = foodlarder.harvest()
+SH = 0.3                                # (the shelf's top)
+UNDER, OVER = 0.272, SH + 0.228         # (how high what's on the floor and what's on the shelf may come: clear of the rack, of the lining over it)
+
+
+def stand(name, kind, x, y, z, turn=0.0, size=1.0):
+    """one of the larder's things (a crate, a basket, a plate) where it stands"""
+    o = bpy.data.objects.new(name, FOOD[kind])
+    bpy.context.collection.objects.link(o)
+    o.matrix_world = Matrix.Translation(P(x, y, z)) @ Matrix.Rotation(turn, 4, "Z") @ Matrix.Scale(size, 4)
+    return add(o)
+
+
+def tray(name, x0, x1, z0, z1, high=0.045):
+    """a steel tray (バット) on the shelf: its walls drawn out a little to a lip folded over, its corners round, its sides and its floor cut up
+    evenly (no long thin triangles)"""
+    cx, cz, w, d = (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2
+    nx, nz = max(2, round((x1 - x0) / 0.15)), max(2, round((z1 - z0) / 0.15))
+    corners = ((1, 1), (-1, 1), (-1, -1), (1, -1))
+
+    def ring(inset, y, r):
+        a, b, out = w - inset - r, d - inset - r, []
+        arc = lambda k, j: (corners[k % 4][0] * a + r * math.cos(math.pi / 2 * (k + j / 2)), corners[k % 4][1] * b + r * math.sin(math.pi / 2 * (k + j / 2)))    # noqa: E731
+        for k in range(4):
+            (px, pz), (qx, qz), n = arc(k, 2), arc(k + 1, 0), nz if k % 2 else nx
+            out += [arc(k, 0), arc(k, 1), (px, pz)] + [(px + (qx - px) * i / n, pz + (qz - pz) * i / n) for i in range(1, n)]
+        return [bm.verts.new(P(cx + x, SH + y, cz + z)) for x, z in out]
+    bm = bmesh.new()
+    rings = [ring(0.013, 0.001, 0.022), ring(0.0, high - 0.007, 0.035), ring(0.0135, high, 0.0215), ring(0.021, 0.006, 0.014)]
+    for a, b in zip(rings, rings[1:]):
+        for j in range(len(a)):
+            k = (j + 1) % len(a)
+            bm.faces.new((a[j], b[j], b[k], a[k]))
+    # (its floor: a grid, its edge joined to the foot of the walls all round, each corner's three points to the grid's own corner)
+    gx, gz = w - 0.021 - 0.034, d - 0.021 - 0.034
+    grid = [[bm.verts.new(P(cx + gx * (1 - 2 * i / nx), SH + 0.006, cz + gz * (1 - 2 * j / nz))) for j in range(nz + 1)] for i in range(nx + 1)]
+    for i in range(nx):
+        for j in range(nz):
+            bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
+    edge = [grid[i][0] for i in range(nx)] + [grid[nx][j] for j in range(nz)] + [grid[nx - i][nz] for i in range(nx)] + [grid[0][nz - j] for j in range(nz)]
+    foot, at, e = rings[-1], 0, 0
+    for k in range(4):
+        n = nz if k % 2 else nx
+        bm.faces.new((foot[at], edge[e % len(edge)], foot[at + 1]))
+        bm.faces.new((foot[at + 1], edge[e % len(edge)], foot[at + 2]))
+        for i in range(n):
+            bm.faces.new((foot[at + 2 + i], edge[(e + i) % len(edge)], edge[(e + i + 1) % len(edge)], foot[(at + 3 + i) % len(foot)]))
+        at, e = at + 2 + n, e + n
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if grid[1][1].link_faces[0].normal.z < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.shade_smooth()
+    me.set_sharp_from_angle(angle=math.radians(50))
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    me.materials.append(M["steel"])
+    return add(o)
+
+
+def fill(name, kinds, on, x0, x1, z0, z1, spots, turn, top, seed_, off=0.006, tries=30, vary=0.03, beside=(), centre=0.25, first=0):
+    """`kinds` let fall one after another on `on` (what holds them) between x0 and x1, z0 and z1: each about its own of `spots` (x, z; none: anywhere
+    in there), those beyond them anywhere too, none of it over `top`: "<name>0", "<name>1"... the first the lowest (from `first` on)"""
+    bpy.context.view_layer.update()
+    y0, y1 = 0.0 if top < SH else SH, top + 0.25
+    walls = [fence(x0 - 0.02, x0, y0, y1, z0 - 0.02, z1 + 0.02), fence(x1, x1 + 0.02, y0, y1, z0 - 0.02, z1 + 0.02),
+             fence(x0 - 0.02, x1 + 0.02, y0, y1, z0 - 0.02, z0), fence(x0 - 0.02, x1 + 0.02, y0, y1, z1, z1 + 0.02)]
+    fall = Fall([*on, *walls], beside=beside)
+    laid, middle = [], ((x0 + x1) / 2, (z0 + z1) / 2)
+
+    def good(x, y, z, m):
+        k = len(laid)
+        at, near = (spots[k], centre) if k < len(spots or ()) else (middle, 0.04)
+        return None if not (x0 < x < x1 and z0 < z < z1) else y + near * math.hypot(x - at[0], z - at[1])
+
+    def zone(rnd, k):
+        del laid[k:]
+        laid.extend([None] * (k - len(laid)))
+        if k < len(spots or ()):
+            return spots[k][0] + rnd.uniform(-off, off), spots[k][1] + rnd.uniform(-off, off)
+        return rnd.uniform(x0, x1), rnd.uniform(z0, z1)
+    at, backs = heap(fall, [FOOD[k] for k in kinds], 1.0, zone, turn, good, seed_, name, tries, vary, top)
+    fall.done()
+    for o in walls:
+        bpy.data.objects.remove(o, do_unlink=True)
+    out = []
+    for k, (kind, m) in enumerate(zip(kinds, at)):
+        o = bpy.data.objects.new(f"{name}{first + k}", FOOD[kind])
+        bpy.context.collection.objects.link(o)
+        o.matrix_world = m
+        out.append(add(o))
+    bpy.context.view_layer.update()
+    print("HEAP", name, len(out), "taken back", backs, "top", round(max(max((o.matrix_world @ v.co).z for v in o.data.vertices) for o in out), 3), "of", round(top, 3))
+    return out
+
+
+def rows(x0, x1, z0, z1, nx, nz):
+    """nx by nz places in a rectangle, from its back row to its front"""
+    return [(x0 + (x1 - x0) * (i + 0.5) / nx, z0 + (z1 - z0) * (j + 0.5) / nz) for j in range(nz) for i in range(nx)]
+
+
+def tie(name, things, xs, wide, mat, out=0.002):
+    """a tape round a bundle lying along x, at each of `xs`: drawn tight round what of it is there"""
+    bm = bmesh.new()
+    for x in xs:
+        pts = []
+        for o in things:
+            v = [o.matrix_world @ p.co for p in o.data.vertices]
+            for e in o.data.edges:
+                a, b = v[e.vertices[0]], v[e.vertices[1]]
+                for at_ in (x - wide / 2, x + wide / 2):
+                    if (a.x - at_) * (b.x - at_) < 0:
+                        q = a.lerp(b, (at_ - a.x) / (b.x - a.x))
+                        pts.append((q.y, q.z))
+        pts = sorted(set(pts))
+        # (their hull)
+        hull = []
+        for run in (pts, pts[::-1]):
+            part = []
+            for p in run:
+                while len(part) > 1 and (part[-1][0] - part[-2][0]) * (p[1] - part[-2][1]) - (part[-1][1] - part[-2][1]) * (p[0] - part[-2][0]) <= 0:
+                    part.pop()
+                part.append(p)
+            hull += part[:-1]
+        # (corners nearer than a finger's breadth one)
+        keep = [p for i, p in enumerate(hull) if math.dist(p, hull[i - 1]) > 0.012]
+        my, mz = sum(p[0] for p in keep) / len(keep), sum(p[1] for p in keep) / len(keep)
+        ring = [[bm.verts.new((x + s * wide / 2, my + (y - my) * (1 + out / max(math.hypot(y - my, z - mz), 1e-6)), max(0.0012, mz + (z - mz) * (1 + out / max(math.hypot(y - my, z - mz), 1e-6)))))
+                 for y, z in keep] for s in (-1, 1)]
+        for i in range(len(keep)):
+            j = (i + 1) % len(keep)
+            bm.faces.new((ring[0][i], ring[0][j], ring[1][j], ring[1][i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.data.materials.append(M[mat])
+    return add(o)
+
+
 # ===================== the right-hand fridge: the sauces =====================
 cur = "right"
 # (two 一升瓶: a long body, round shoulders, a short neck, a gilt cap; the label round its middle)
@@ -245,121 +372,92 @@ lathe("StockPickleLid", [(0.0, 0.0), (0.082, 0.0), (0.082, 0.018), (0.0, 0.018)]
 for k in range(2):
     lathe(f"StockMilkTin{k}", [(0.0, 0.0), (0.038, 0.0), (0.04, 0.004), (0.04, 0.076), (0.038, 0.08), (0.0, 0.08)],
           lambda b: "tinEnd" if b in (0, 4) else "milkTin", (-0.44, k * 0.08, -0.12), seg=14)
-# (on the shelf: a box of wasabi with its white band, a jar of yuzu kosho, three lemons in a dish)
-SH = 0.3
-box("StockWasabiBox", 0.34, 0.5, SH, SH + 0.05, -0.36, -0.28, "wasabiBox", bev=0.003)
-box("StockWasabiBand", 0.39, 0.42, SH, SH + 0.051, -0.361, -0.279, "wasabiBand")
-lathe("StockYuzuJar", [(0.0, 0.0), (0.036, 0.0), (0.036, 0.09), (0.0, 0.09)], lambda b: "glass", (0.15, SH, -0.3), seg=12)
-lathe("StockYuzuPaste", [(0.0, 0.004), (0.032, 0.004), (0.032, 0.062), (0.0, 0.062)], lambda b: "yuzu", (0.15, SH, -0.3), seg=12)
-lathe("StockYuzuCap", [(0.0, 0.09), (0.038, 0.09), (0.038, 0.11), (0.0, 0.11)], lambda b: "lid", (0.15, SH, -0.3), seg=12)
-flat_ends(lathe("StockLemonDish", [(0.0, 0.0), (0.06, 0.0), (0.1, 0.03), (0.105, 0.034), (0.0, 0.012)], lambda b: "dish", (0.32, SH, -0.12), seg=18))
-for k, (x, z) in enumerate(((0.29, -0.14), (0.36, -0.14), (0.32, -0.08))):
-    blob(f"StockLemon{k}", x, SH + 0.05, z, 0.045, 0.034, 0.034, "lemon")
+# (on the shelf: a box of wasabi with its white band, a jar of yuzu kosho; behind them a basket of lemons)
+box("StockWasabiBox", 0.27, 0.43, SH, SH + 0.05, 0.15, 0.23, "wasabiBox", bev=0.003)
+box("StockWasabiBand", 0.32, 0.35, SH, SH + 0.051, 0.149, 0.231, "wasabiBand")
+lathe("StockYuzuJar", [(0.0, 0.0), (0.036, 0.0), (0.036, 0.09), (0.0, 0.09)], lambda b: "glass", (0.1, SH, 0.14), seg=12)
+lathe("StockYuzuPaste", [(0.0, 0.004), (0.032, 0.004), (0.032, 0.062), (0.0, 0.062)], lambda b: "yuzu", (0.1, SH, 0.14), seg=12)
+lathe("StockYuzuCap", [(0.0, 0.09), (0.038, 0.09), (0.038, 0.11), (0.0, 0.11)], lambda b: "lid", (0.1, SH, 0.14), seg=12)
+LEMONS, R = (0.34, -0.12), foodlarder.ROUND[0] * 1.2
+dish = stand("StockLemonDish", "Basket", LEMONS[0], SH, LEMONS[1], size=1.2)
+fill("StockLemon", ["Lemon0"] * 5, [dish], LEMONS[0] - R, LEMONS[0] + R, LEMONS[1] - R, LEMONS[1] + R,
+     None, lambda rnd, k: lay((rnd.uniform(-1, 1), rnd.uniform(-0.2, 0.3), rnd.uniform(-1, 1)), roll=rnd.uniform(0, 6.3)), OVER, 5, tries=60)
 
 # ===================== the left-hand fridge: what's grilled that keeps cold =====================
 cur = "left"
-# (on its floor where the corn's crate stood (the corn kept at room temperature since item 1193, in the larder's crate): item 1196, the owner's
-# 「根菜木箱的冷藏蔬菜也改成對上庫存」: the roots kept chilled (data/storage) here, not in the larder's crate of roots: a low wooden tray, two
-# daikon lying along its back (the second and third of them: the first's the one at the front of the floor) and six carrots along its front,
-# four on it and two on those; each counted out as there's stock for it (KitchenStores' CUBBY_PARTS))
-TRAY_Y = 0.022
-box("StockRootTray", -0.5, -0.12, 0.0, TRAY_Y, -0.4, -0.1, "crate", bev=0.003)
-DAIKON = [(0.004, 0.0), (0.012, 0.03), (0.03, 0.12), (0.036, 0.24), (0.034, 0.3), (0.016, 0.31)]
-DAIKON_TOP = [(0.018, 0.0), (0.02, 0.01), (0.012, 0.05), (0.006, 0.055)]
+ground = fence(-0.6, 0.6, -0.02, 0.0, -0.6, 0.5)
+# (on its floor, at the left: the roots kept chilled, item 1196, the owner's 「根菜木箱的冷藏蔬菜也改成對上庫存」: three daikon at the back of a low
+# crate, carrots before them, their stalks toward the doors)
+W, D, H, B = foodlarder.ROOTS
+RX, RZ = -0.565 + W / 2, -0.482 + D / 2
+crate = stand("StockRootTray", "RootCrate", RX, 0.0, RZ)
+X0, X1, Z0, Z1 = RX - W / 2 + B, RX + W / 2 - B, RZ - D / 2 + B, RZ + D / 2 - B
+PART = Z0 + 0.283
+daikon = fill("StockDaikon", ["Daikon0"] * 3, [crate], X0, X1, Z0, PART, [(RX - 0.02, Z0 + 0.07), (RX - 0.02, PART - 0.07), (RX - 0.02, (Z0 + PART) / 2)],
+              lambda rnd, k: lay((1, rnd.uniform(-0.02, 0.02), rnd.uniform(-0.02, 0.02)), roll=rnd.uniform(0, 6.3)), UNDER, 11, vary=0.02)
+wide = (X1 - X0) / 5
+fill("StockCarrot", [f"Carrot{(k + k // 2) % 2}" for k in range(9)], [crate], X0, X1, PART + 0.004, Z1,
+     [(X0 + wide * (j + 0.5), (PART + Z1) / 2) for j in range(5)] + [(X0 + wide * (j + 1.0), (PART + Z1) / 2) for j in range(4)],
+     lambda rnd, k: lay((rnd.uniform(-0.1, 0.1), rnd.uniform(0.0, 0.05), 1), roll=rnd.uniform(0, 6.3)), UNDER, 12, beside=daikon)
+# (at the right a crate of mushrooms: shiitake, a few of the top ones their gills up; king oysters, heads and tails)
+W, D, H, B = foodlarder.CAPS
+CX, CZ = 0.567 - W / 2, 0.198 - D / 2
+caps = stand("StockMushroomBox", "CapCrate", CX, 0.0, CZ)
+X0, X1, Z0, Z1 = CX - W / 2 + B, CX + W / 2 - B, CZ - D / 2 + B, CZ + D / 2 - B
+PART = X0 + 0.326
+shiitake = fill("StockShiitake", [f"Shiitake{(k + k // 2) % 2}" for k in range(7)], [caps], X0, PART, Z0, Z1,
+                rows(X0, PART, Z0, Z1, 2, 2) + [((X0 + PART) / 2, CZ)],
+                lambda rnd, k: lay((rnd.uniform(-0.5, 0.5), -1 if k == 5 else 1, rnd.uniform(-0.1, 0.6)), front=(1, 0, rnd.uniform(-1, 1))), UNDER, 13, tries=60)
+fill("StockEringi", ["Eringi0"] * 3, [caps], PART + 0.004, X1, Z0, Z1, [(PART + 0.055, CZ), (X1 - 0.052, CZ), ((PART + X1) / 2, CZ)],
+     lambda rnd, k: lay((rnd.uniform(-0.05, 0.05), rnd.uniform(0, 0.05), -1 if k == 1 else 1), roll=rnd.uniform(0, 6.3)), UNDER, 14, beside=shiitake)
+# (behind it two baskets: shishito, okra)
+R = foodlarder.ROUND[0]
+for name, kinds, x, seed_ in (("Shishito", ["Shishito0", "Shishito1"], 0.156, 15), ("Okra", ["Okra0"], 0.43, 16)):
+    z = CZ - D / 2 - R - 0.005
+    held = stand(f"Stock{name}Basket", "Basket", x, 0.0, z, 0.2 * seed_)
+    fill(f"Stock{name}", [kinds[k % len(kinds)] for k in range(7)], [held, ground], x - R + 0.002, x + R - 0.002, z - R - 0.005, z + R + 0.005,
+         [(x + (j - 1) * 0.075, z) for j in range(3)] + [(x - 0.04, z), (x + 0.04, z), (x - 0.03, z), (x + 0.03, z)],
+         lambda rnd, k: lay((rnd.uniform(-0.3, 0.3), rnd.uniform(0.0, 0.2), rnd.choice((-1, 1))), roll=rnd.uniform(0, 6.3)), UNDER, seed_)
+# (at the front of its floor, lying along it, tied: leeks, their roots' ends to the left, and asparagus)
+leeks = fill("StockLeek", ["Leek0"] * 5, [ground], -0.565, 0.24, 0.205, 0.42, [(-0.17, 0.241), (-0.17, 0.3125), (-0.17, 0.384), (-0.17, 0.277), (-0.17, 0.348)],
+             lambda rnd, k: lay((1, 0, 0), front=(0, 1, 0), roll=rnd.uniform(-0.5, 0.5)), UNDER, 17, off=0.003, vary=0.012)
+spears = fill("StockAsparagus", ["Asparagus0"] * 6, [ground], 0.25, 0.567, 0.205, 0.42, [(0.41, 0.246), (0.41, 0.3125), (0.41, 0.379), (0.41, 0.28), (0.41, 0.346), (0.41, 0.3125)],
+              lambda rnd, k: lay((1, 0, 0), front=(0, 1, 0), roll=rnd.uniform(0, 6.3)), UNDER, 18, off=0.003, vary=0.02)
+# (their tapes shown with the last of what they're tied round (item 1196): a tape wider than what's left hung loose in the air)
+tie("StockLeekTie4", leeks, (-0.36, 0.02), 0.022, "indigo")
+tie("StockAsparaTie5", spears, (0.36, 0.46), 0.018, "indigo")
+
+# (on the shelf, three columns of steel trays, one layer in most (there's only a hand's breadth over it): what's asked for most at the front, the
+# rice balls, chicken and pork belly; sausages, blood cake and rice cakes behind them)
+BACK, FRONT = -0.488, 0.4
+COLS = ((-0.565, -0.05), (-0.043, 0.262), (0.269, 0.567))
+IN = 0.0155                            # (how far in from a tray's rim its walls are)
 
 
-def daikon(k, x0, y, z, turn):
-    """one daikon lying along x, its root's tip at x0, its leafy top cut short at the other end"""
-    o = lathe(f"StockDaikonRoot{k}", DAIKON, lambda b: "daikon", (0.0, 0.0, 0.0), seg=12)
-    o.location = P(x0, y, z)
-    o.rotation_euler = (0, math.pi / 2, turn)
-    t = lathe(f"StockDaikonTop{k}", DAIKON_TOP, lambda b: "daikonTop", (0.0, 0.0, 0.0), seg=8)
-    t.location = P(x0 + 0.31 * math.cos(turn), y, z - 0.31 * math.sin(turn))
-    t.rotation_euler = (0, math.pi / 2, turn)
+def trayful(name, col, z0, z1, kinds, turn, seed_, nx, nz, **k):
+    """a steel tray in column `col` of the shelf, `kinds` heaped in it: nx by nz of them in rows from its back, the rest wherever they lie lowest"""
+    x0, x1 = COLS[col]
+    t = tray("StockTray" + name, x0, x1, z0, z1)
+    a, b, c, d = x0 + IN, x1 - IN, z0 + IN, z1 - IN
+    return fill("Stock" + name, kinds, [t], a, b, c, d, rows(a, b, c, d, nx, nz), turn, OVER, seed_, off=0.003, tries=60, **k)
 
 
-for k, (z, turn) in enumerate(((-0.36, 0.03), (-0.285, -0.04))):
-    daikon(k + 1, -0.485, TRAY_Y + 0.036, z, turn)
-# (a carrot: its tip to its shoulder 0.16, a stub of its leaves on top; lying along x, tip first)
-CARROT = [(0.0, 0.0), (0.004, 0.012), (0.01, 0.06), (0.0145, 0.12), (0.0165, 0.152), (0.012, 0.162), (0.0, 0.164)]
-# (the two on top in the hollows between the four under them: as high as two 1.65 cm round ones 5 cm apart hold a third)
-for k, (x0, y, z, turn) in enumerate(((-0.495, 0.0, -0.205, 0.04), (-0.31, 0.0, -0.2, -0.05), (-0.495, 0.0, -0.155, -0.03), (-0.31, 0.0, -0.15, 0.06),
-                                     (-0.44, 0.024, -0.18, 0.08), (-0.3, 0.024, -0.177, -0.07))):
-    yc = TRAY_Y + 0.0165 + y
-    o = lathe(f"StockCarrot{k}", CARROT, lambda b: "carrot", (0.0, 0.0, 0.0), seg=10)
-    o.location = P(x0, yc, z)
-    o.rotation_euler = (0, math.pi / 2, turn)
-    t = lathe(f"StockCarrotTop{k}", [(0.007, 0.0), (0.0075, 0.012), (0.004, 0.03), (0.0, 0.034)], lambda b: "carrotTop", (0.0, 0.0, 0.0), seg=6)
-    t.location = P(x0 + 0.162 * math.cos(turn), yc, z - 0.162 * math.sin(turn))
-    t.rotation_euler = (0, math.pi / 2, turn)
-# (a box of mushrooms: shiitake caps and king oyster stems)
-box("StockMushroomBox", 0.0, 0.3, 0.0, 0.08, -0.4, -0.16, "crate", bev=0.003)
-for k in range(5):
-    x, z = 0.05 + (k % 3) * 0.1, -0.34 + (k // 3) * 0.1
-    lathe(f"StockShiitakeStem{k}", [(0.0, 0.0), (0.012, 0.0), (0.012, 0.03), (0.0, 0.03)], lambda b: "stem", (x, 0.07, z), seg=8)
-    lathe(f"StockShiitake{k}", [(0.0, 0.03), (0.045, 0.03), (0.04, 0.045), (0.022, 0.058), (0.0, 0.06)], lambda b: "shiitake", (x, 0.07, z), seg=12)
-for k in range(2):
-    o = lathe(f"StockEringi{k}", [(0.0, 0.0), (0.02, 0.0), (0.024, 0.1), (0.032, 0.12), (0.0, 0.14)], lambda b: "stem" if b < 3 else "shiitake", (0.0, 0.0, 0.0), seg=10)
-    o.location = P(0.24 - k * 0.07, 0.11, -0.2)
-    o.rotation_euler = (math.pi / 2 - 0.1, 0, 0.3)
-# (asparagus in a bundle, tied; a basket of shishito)
-for k in range(9):
-    a = 2 * math.pi * k / 9
-    rod(f"StockAsparagus{k}", (0.38 + 0.02 * math.cos(a), 0.0, -0.3 + 0.02 * math.sin(a)), (0.38 + 0.024 * math.cos(a), 0.22, -0.3 + 0.024 * math.sin(a)), 0.006, "aspara", sides=5)
-lathe("StockAsparaTie", [(0.03, 0.06), (0.03, 0.075)], lambda b: "twine", (0.38, 0.0, -0.3), seg=10)
-flat_ends(lathe("StockShishitoBasket", [(0.0, 0.0), (0.07, 0.0), (0.1, 0.06), (0.0, 0.03)], lambda b: "basket", (0.36, 0.0, -0.07), seg=14))
-for k in range(7):
-    a = 2 * math.pi * k / 7
-    o = blob(f"StockShishito{k}", 0.36 + 0.045 * math.cos(a), 0.055, -0.07 + 0.045 * math.sin(a), 0.035, 0.012, 0.012, "shishito", seg=8, rings=5)
-    o.rotation_euler = (0, 0, a)
-# (at the front of its floor, lying along it: three Japanese leeks, white below and green above, tied; and a daikon, its leafy top cut short)
-for k in range(3):
-    o = lathe(f"StockLeek{k}", [(0.006, 0.0), (0.014, 0.004), (0.015, 0.22), (0.013, 0.3), (0.006, 0.31)],
-              lambda b: "leekWhite" if b < 2 else "leekGreen", (0.0, 0.0, 0.0), seg=8)
-    o.location = P(-0.5 + 0.02 * k, 0.016 + 0.024 * (k == 2), -0.035 + 0.03 * (k % 2) - 0.015 * (k == 2))
-    o.rotation_euler = (0, math.pi / 2, 0.04 * (k - 1))
-# (its twine counted with the second leek (item 1196): round one leek alone, a ring three leeks wide hung loose in the air)
-lathe("StockLeekTie1", [(0.033, 0.0), (0.033, 0.014)], lambda b: "twine", (0.0, 0.0, 0.0), seg=8).location = P(-0.4, 0.0, -0.02)
-# (the first of the three daikon, item 1196: counted out with the two on the tray)
-o = lathe("StockDaikonRoot0", DAIKON, lambda b: "daikon", (0.0, 0.0, 0.0), seg=12)
-o.location = P(-0.13, 0.036, -0.03)
-o.rotation_euler = (0, math.pi / 2, 0.05)
-o = lathe("StockDaikonTop0", DAIKON_TOP, lambda b: "daikonTop", (0.0, 0.0, 0.0), seg=8)
-o.location = P(0.18, 0.036, -0.03)
-o.rotation_euler = (0, math.pi / 2, 0.05)
-
-# (on the shelf: trays of skewers ready for the fire, and onigiri on a plate)
-SH = 0.3
-for t, (x0, kind) in enumerate(((-0.52, "negima"), (-0.24, "pork"), (0.04, "sausage"))):
-    box(f"StockSkewerTray{t}", x0, x0 + 0.24, SH, SH + 0.015, -0.4, -0.16, "foam", bev=0.004)
-    for k in range(4):
-        z = -0.37 + k * 0.06
-        rod(f"StockTraySkewer{t}{k}", (x0 + 0.02, SH + 0.03, z), (x0 + 0.23, SH + 0.03, z), 0.0025, "steel", sides=4)
-        for c in range(4):
-            x = x0 + 0.05 + c * 0.04
-            if kind == "negima":
-                mat = "negi" if c % 2 else "chicken"
-                box(f"StockMeat{t}{k}{c}", x - 0.014, x + 0.014, SH + 0.016, SH + 0.044, z - 0.014, z + 0.014, mat, bev=0.004)
-            elif kind == "pork":
-                box(f"StockMeat{t}{k}{c}", x - 0.016, x + 0.016, SH + 0.016, SH + 0.04, z - 0.016, z + 0.016, "pork", bev=0.003)
-                box(f"StockFat{t}{k}{c}", x - 0.004, x + 0.004, SH + 0.016, SH + 0.041, z - 0.0161, z + 0.0161, "fat")
-            elif c < 2:
-                o = lathe(f"StockSausage{t}{k}{c}", [(0.0, 0.0), (0.012, 0.006), (0.013, 0.07), (0.0, 0.078)], lambda b: "sausage", (0.0, 0.0, 0.0), seg=10)
-                o.location = P(x0 + 0.05 + c * 0.085, SH + 0.03, z)
-                o.rotation_euler = (0, math.pi / 2, 0)
-# (clear of the sausages' tray beside it: it lay 4.5 cm over the tray's end)
-flat_ends(lathe("StockOnigiriPlate", [(0.0, 0.0), (0.08, 0.0), (0.12, 0.016), (0.125, 0.02), (0.0, 0.008)], lambda b: "dish", (0.425, SH, -0.24), seg=18))
-for k, (x, z, rot) in enumerate(((0.385, -0.26, 0.3), (0.475, -0.25, -0.4), (0.425, -0.19, 1.2))):
-    bpy.ops.mesh.primitive_cone_add(vertices=3, radius1=0.045, radius2=0.03, depth=0.03, location=P(x, SH + 0.025, z))
-    o = active()
-    o.rotation_euler = (0, 0, rot)
-    b = bevel(o, 0.012, 3)
-    b.limit_method = "NONE"
-    bpy.context.view_layer.objects.active = o
-    bpy.ops.object.modifier_apply(modifier=b.name)
-    finish(o, f"StockOnigiri{k}", M["rice"])
-    add(o)
-    box(f"StockNori{k}", x - 0.016, x + 0.016, SH + 0.008, SH + 0.03, z - 0.032, z - 0.029, "nori")
+pairs = lambda what, n: [f"{what}{(k + k // 2) % 2}" for k in range(n)]    # noqa: E731
+trayful("Sausage", 0, BACK, BACK + 0.334, ["Sausage0"] * 7, lambda rnd, k: lay((rnd.uniform(-0.03, 0.03), rnd.uniform(0, 0.03), 1 if k % 2 else -1), roll=rnd.uniform(0, 6.3)),
+        19, 4, 1, vary=0.012)
+trayful("Chicken", 1, FRONT - 0.467, FRONT, pairs("Chicken", 6), lambda rnd, k: any_way(rnd), 20, 2, 3)
+trayful("Pork", 2, FRONT - 0.38, FRONT, pairs("Pork", 4), lambda rnd, k: lay((rnd.uniform(-0.1, 0.1), 1, rnd.uniform(-0.1, 0.1)), front=(1, 0, rnd.uniform(-0.1, 0.1))), 21, 2, 2)
+# (two rice balls to a plate, the second plate with its first)
+W, D, H = foodlarder.PLATTER
+PX = COLS[0][0] + W / 2 + 0.014
+for j in range(2):
+    PZ = FRONT - D / 2 - (1 - j) * (D + 0.008)
+    plate = stand(f"StockRicePlate{2 * j}", "Platter", PX, SH, PZ)
+    fill("StockRice", ["Rice0"] * 2, [plate], PX - W / 2, PX + W / 2, PZ - D / 2 - 0.01, PZ + D / 2 + 0.01, [(PX - 0.117, PZ), (PX + 0.117, PZ)],
+         lambda rnd, k: lay((0, 1, 0), front=(1, 0, rnd.uniform(-0.06, 0.06))), OVER, 22 + 30 * j, off=0.003, vary=0.01, first=2 * j)
+trayful("Cake", 1, BACK, FRONT - 0.475, ["Cake0"] * 4, lambda rnd, k: lay((rnd.uniform(-0.04, 0.04), 1, rnd.uniform(-0.04, 0.04)), front=(1, 0, rnd.uniform(-0.08, 0.08))), 23, 2, 2, vary=0.02)
+trayful("Mochi", 2, BACK, FRONT - 0.388, ["Mochi0"] * 9, lambda rnd, k: lay((0, 1, 0), front=(rnd.uniform(-0.2, 0.2), 0, 1) if k > 5 else (1, 0, rnd.uniform(-0.06, 0.06))), 24, 2, 3, vary=0.02)
+bpy.data.objects.remove(ground, do_unlink=True)
 
 # ===================== two roots =====================
 roots = {}
