@@ -27,6 +27,7 @@ import { SPEED, onWay } from './walking'
 import { keepShoeWay, legAlong, legFirst, legLast, legSpeed, offCab, shoeWalk, shoeWayOut, shoeWayS, spinOf, turnOf, type ShoeWalk, type ShoeWay, type ShoeWays } from '@/game/guests/shoeWalk'
 import { SHOE_BOW, shoeCabEnds, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
 import { backFace, stepBack } from '@/game/guests/shoeHands'
+import type { Dash } from '@/game/guests/condiments'
 import type { StoolRest } from '@/game/staff/stoolTidy'
 import type { Stuck } from '@/game/service/closing'
 import type { GuestCatRun } from './guestCat'
@@ -94,6 +95,9 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   toast?: boolean; toasted?: boolean; toastSaid?: boolean; stretchAt?: number
   /** (a mouthful of their miso soup under way since (the bar's clock), and when the next is due (item 345)) */
   soupSipAt?: number; soupNext?: number
+  /** (item 1870) what they do with the shared soy or seven spice this meal (undefined not thought of yet, null nothing), whether they have; since when
+   * they've been eating a dish from the stove, for it */
+  dash?: Dash | null; dashed?: boolean; sideAt?: number
   /** how many drinks they've had from the fridge (item 210: another when one's drunk, up to DRINKS_MAX) */
   drinks?: number
   /** (item 1178) the empties of those before the one they have now (brought back to the crate by the fridges): cleared with their plate, and

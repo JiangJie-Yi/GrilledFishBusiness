@@ -1591,7 +1591,11 @@ function FolkWarmImpl() {
  */
 // (item 374: drawn again only when its own props change: what it does frame by frame it reads through its callbacks)
 export const FolkFigure = memo(FolkFigureImpl)
-function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, partner, gassho, toast, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, chops, sip, sipWay, gulpK, drinkAt, heldShown, heldBy = 0, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack, acting }: {
+/** (item 1870) the hand on a thing taken up off a shelf, tipped over their food and put back (the shared soy, the seven spice), as their bar has it this
+ * frame: how far out to it the hand is (0..1), whether it has it, how far it's tipped, where the hand goes and what they look at (the world's) */
+export type DashHand = { out: number; held: boolean; tip: number; at: THREE.Vector3; look: THREE.Vector3 }
+const DASH_AT = new THREE.Vector3(), DASH_FROM = new THREE.Vector3()
+function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, partner, gassho, toast, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, chops, sip, sipWay, gulpK, drinkAt, heldShown, heldBy = 0, cup = false, bite, dash, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack, acting }: {
   id: number; eating: boolean; walking: boolean; still?: () => boolean; /** (item 1853) whether they're up on their seat just now, read each frame: `walking` is told a drawing of the bar late */ sat?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
   /** (item 1565, sat at the bar) where their chopsticks lie on their rest: the world's matrix of their place's pair (BarTableware's
    * `chop-pair-<place>`), for the right hand to take them up off it before they eat and lay them back on it after, or before a sip or their
@@ -1629,6 +1633,8 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
   /** (sat with a bowl of miso soup at their place, item 345) how far into a mouthful of it they are (0 to 1; below 0, not), where the bowl
    * stands on the bar (the world's), and its key there: as the Japanese drink it, the chopsticks put down, both hands to the bowl (the left
    * under it, the right at its side), up to the mouth, tipped and drunk, and down again; the bowl in their hands meanwhile (scene/bowlLift) */
+  /** (item 1870) the shared soy or seven spice in their right hand this frame (null, not): their chopsticks down first, as for a sip */
+  dash?: () => DashHand | null
   soup?: () => number
   soupAt?: () => THREE.Vector3 | null
   soupKey?: string
@@ -2224,11 +2230,13 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     // (or a mouthful of soup (soupK, above): the chopsticks put down, as for a sip; `sipping` covers both, as all that waits on it waits on
     // either)
     const souping = soupK >= 0 && soupK < 1 && !(sipK >= 0 && sipK < 1)
-    const sipping = (sipK >= 0 && sipK < 1) || souping
+    // (item 1870: or at the shared soy or seven spice: the same hand, all that waits on a sip waiting on it too)
+    const dashNow = !walking && !souping && !(sipK >= 0 && sipK < 1) ? dash?.() ?? null : null
+    const sipping = (sipK >= 0 && sipK < 1) || souping || !!dashNow
     // (item 1868: how far through the time it's at their lips they are (below 0 on its way up, past 1 down again), whoever they are and whatever it is
     // (game/guests/gulp: a mouthful at a time); how much of the drinking's in their head and body just now)
     const gulper = GULPS_AS[spec.face], way: SipWay = souping ? 'bowl' : sipWay ?? (cup ? 'cup' : 'bottle')
-    const lips = souping ? (soupK - 0.42) / 0.26 : sipping ? atLips(sipK) : pose === 'Gulp' && gulpK ? (gulpK() - 0.16) / 0.68 : -9
+    const lips = souping ? (soupK - 0.42) / 0.26 : sipping && !dashNow ? atLips(sipK) : pose === 'Gulp' && gulpK ? (gulpK() - 0.16) / 0.68 : -9
     const drinks = lips > -1 && lips < 2 ? THREE.MathUtils.smoothstep(lips, -0.6, 0) * (1 - THREE.MathUtils.smoothstep(lips, 1, 1.5)) : 0
     const gulpNow = gulpAt(lips, gulpsOf(gulper, way), GULP_NOW), gulpBig = GULPER[gulper].big
     // (item 1565: their chopsticks: taken up off the rest while there's food to eat and the right hand's for nothing else; laid back on it when
@@ -2274,7 +2282,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     if (import.meta.env?.DEV && fig.phone) fig.phone.userData.beat = pb ? pb.beat : null
     if (import.meta.env?.DEV) { fig.root.userData.readThing = rb ? reading : null; fig.root.userData.readBeat = rb ? rb.beat : null; fig.root.userData.readK = rb ? rb.k : 0 }
     // (item 1336, dev: how far through a sip they are (-1 none), for the probes to find one under way)
-    if (import.meta.env?.DEV) fig.root.userData.sipK = sipping && !souping ? sipK : -1
+    if (import.meta.env?.DEV) fig.root.userData.sipK = sipping && !souping && !dashNow ? sipK : -1
     // (item 1600: the bar's top in their frame, sat at it (else far under everything), for the phone held over it)
     const barNow = walking || ground || seat !== SEAT ? -9 : (BAR_TOP - (lifted.current ?? seat)) / (fit * spec.size)
     // (item 1600: the cheek on the hand (the chin pastime): sat, with nothing to eat, not talking or drinking, nor looking at someone, the hands
@@ -2291,7 +2299,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     // (leaning in to reach their plate, if it's further than the arm goes (below); item 1565: and in for their chopsticks on the rest as they
     // take them up or lay them down, done eating or not (laid down when they'd done, they'd not leaned at all), and quicker: in over them by
     // the time the hand's there)
-    eatLean.current += (((eating || chopMove) && !walking ? leanWant.current : 0) - eatLean.current) * follow(dt, chopMove ? 9 : 4)
+    eatLean.current += (((eating || chopMove || dashNow) && !walking ? leanWant.current : 0) - eatLean.current) * follow(dt, chopMove ? 9 : 4)
     // (item 1134: and a little bow of thanks, when asked (a takeaway's bag in hand): down, a beat, up)
     const thanks = thanksLean(bow?.() ?? 0)
     b.rotation.x = walk * 0.08 + eatLean.current + phoneLean.current + thanks + (stoop?.() ?? 0) + mx.lean - SIP_LEAN * gulpBig * drinks * (0.4 + 0.6 * gulpNow.tip)
@@ -2384,6 +2392,13 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
         } else if (talk && (saying || hearing)) yaw = talk * 0.3
         // (item 1868: facing what they drink, from as it's taken up; how far back with it, SIP_BACK, below)
         if ((sipping && !souping && sipK > 0.12 && sipK < 0.74) || (souping && soupK > 0.3 && soupK < 0.72)) { yaw = 0; pitch = 0 }
+        // (item 1870: at what the hand's going to, then at what they're pouring it on)
+        if (dashNow) {
+          DASH_AT.copy(dashNow.look)
+          fig.body.worldToLocal(DASH_AT)
+          yaw = Math.min(0.75, Math.max(-0.75, Math.atan2(DASH_AT.x, DASH_AT.z))) * 0.8
+          pitch = -0.3
+        }
         if (pose === 'Wipe' && wipeT >= 0 && wipeT < WIPE_REACH_MS) { yaw *= 0.2; pitch = -0.42 }
         // (item 1565: and down at their plate as they put the tissue down by it)
         else if (poseNow === 'Wipe' && wipeT >= WIPE_REACH_MS + WIPE_MOUTH_F) { yaw *= 0.3; pitch = -0.3 }
@@ -2611,7 +2626,20 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       // (a sip: the right hand out to the drink on the bar, up to the mouth with it, tipped up and drunk, and down to the bar again)
       // (item 1336: the drink let down in the hand by `slip` while it's by the bar; the hand held to its place by `grip` while it's at the drink)
       let slip = 0, grip = pose === 'Gulp' ? drinks : 0
-      if (sipping && !souping) {
+      // (item 1870: the shared soy or seven spice: the hand out to it on its shelf over the bar's front edge, on it outright while it has it (it goes
+      // where the bar has it, the vessel with it), and home; leant in as far as the arm falls short)
+      if (dashNow) {
+        fig.body.updateWorldMatrix(true, false)
+        fig.body.worldToLocal(DASH_AT.copy(dashNow.at))
+        const clear = walking || ground || seat !== SEAT ? -9 : (BAR_TOP - (lifted.current ?? seat)) / (fit * spec.size) + SIP_CLEAR, w = dashNow.out
+        leanWant.current = Math.min(LEAN_CHOP, Math.max(0, (DASH_AT.distanceTo(SHOULDER_R) - ARM) * 0.9)) * w
+        overBar(lp, DASH_FROM.copy(lp), DASH_AT, w, clear)
+        lr = (-0.35 - 0.5 * dashNow.tip) * w
+        grip = dashNow.held ? 1 : THREE.MathUtils.smoothstep(w, 0.97, 1)
+        rp.set(0.17, 0.31, 0.36)
+        rr = -0.3
+      }
+      if (sipping && !souping && !dashNow) {
         const k = sipK
         const at = drinkAt?.()
         // (item 1336: the hand where the drink in it stands just where it stood on the bar (its foot under the hand found once it's held,
@@ -2849,12 +2877,13 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       // are in a gap a hand's width wide), out to its side once it's back from there)
       if (heldBy) {
         const ss = THREE.MathUtils.smoothstep
-        if (sipping && !souping) heldSide.current = sipK < 0.2 ? ss(sipK, 0, 0.2 - SIP_HOLD) : sipK < 0.86 ? 1 : 1 - ss(sipK, 0.86, 1)
+        if (sipping && !souping && !dashNow) heldSide.current = sipK < 0.2 ? ss(sipK, 0, 0.2 - SIP_HOLD) : sipK < 0.86 ? 1 : 1 - ss(sipK, 0.86, 1)
         else heldSide.current = Math.min(1, Math.max(0, heldSide.current + (heldRef.current?.visible && rk <= 0 ? dt : -dt) / HELD_BY_S))
         lp.x -= heldBy * heldSide.current
       }
       // (item 1764: and each on its place outright handing a takeaway's bag over (swapK): easing after them, they weren't there yet as it changed)
-      const kL = Math.max(swapK, grip * (1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.03, 0.06)),
+      // (item 1870: and with the shared soy or seven spice in it, on its way over: at two or three times the game's speed it was 1 to 3 cm behind it)
+      const kL = Math.max(swapK, dashNow?.held ? 1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.12, 0.25) : 0, grip * (1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.03, 0.06)),
         follow(dt, tillHand ? 30 : eating || sipping || chopMove ? 24 : rb && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
       const kR = Math.max(swapK, follow(dt, souping ? 24 : rb && (rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
       // (item 676, the owner's 「客人會穿越」: the hand on a side that's up against something as they walk by it drawn in to their side, as one does

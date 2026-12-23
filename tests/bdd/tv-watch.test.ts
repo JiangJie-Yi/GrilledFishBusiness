@@ -3,17 +3,18 @@ import * as THREE from 'three'
 import { feature, scenario } from './bdd'
 import { GAME_GUIDE } from '@/data/gameGuide'
 import type { GuestKind } from '@/data/guests'
-import { TV_GUEST, TV_STAFF } from '@/data/tvLines'
+import { KINDS } from '@/data/guests'
+import { TV_LINES, TV_VOICE, type TvVoice } from '@/data/tvLines'
 import { tipIn } from '@/data/tipText'
 import { CROSS_FUME } from '@/game/guests/guestFace'
 import { pastimeOf, readingOf } from '@/game/guests/pastime'
 import { unit2 } from '@/game/staff/commute'
-import { TV_TIMES, ballGame, gameAt, tvShowAt } from '@/game/world/doorTv'
+import { TV_TIMES, ballGame, forecastFor, forecastOf, gameAt, headlineOn, tvShowAt } from '@/game/world/doorTv'
 import { MUSIC_PATIENCE } from '@/game/world/music'
 import { PATIENCE_PER_VASE } from '@/game/world/shrineFlowers'
 import {
   HANDS_FULL, MATE_ON, OUT_OF_SIGHT, PAST_CARING, STAFF_PULL, STAFF_TV, TV_PULL, TV_SPELL, TV_TASTE, WATCH_WAIT, easedBy, feltWait, lookNow, newScore, newView, newWatch,
-  runBy, scoreStep, talkOf, tvChance, tvSays, tvView, watchStep, type Screen, type TvView, type Watch,
+  runBy, scoreStep, tvChance, tvLine, tvSays, TV_TITLE, tvTopic, tvView, watchStep, type Screen, type TvView, type Watch,
 } from '@/game/world/tvWatch'
 import { ALONG, BAR_GATES, BENCH_PLACE, FIRE_SHIFT, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, KITCHEN_SLID, doorOf, gateOf, roomEnd } from '@/shops/grill/bar'
 import { BASES } from '@/shops/grill/edit'
@@ -189,16 +190,11 @@ feature('一樓的電視開著：客人與閒下來的店員會抬頭看，看�
 
   scenario('說的話、提示與玩法說明：中日英都有', ({ then, and }) => {
     const CJK = /[぀-ヿ㐀-鿿]/
-    then('每種節目客人都有話說，三種語言一樣多句', () => {
-      for (const s of ['pregame', 'baseball', 'sports', 'news'] as const) expect(TV_GUEST[talkOf(s, 'clear')].zh.length, s).toBeGreaterThan(1)
-      for (const pool of [...Object.values(TV_GUEST), ...Object.values(TV_STAFF)]) {
-        expect(pool.ja.length).toBe(pool.zh.length); expect(pool.en.length).toBe(pool.zh.length)
-        for (const l of pool.en) expect(l).not.toMatch(CJK)
+    then('每一句都有中日英，英文裡沒有中日文字', () => {
+      for (const [key, row] of Object.entries(TV_LINES)) for (const l of Object.values(row).flat()) {
+        for (const t of l) expect(t.length, key).toBeGreaterThan(0)
+        expect(l[2], key).not.toMatch(CJK)
       }
-    })
-    and('天氣照預報說：下雨帶傘、颱風、晴天', () => {
-      expect(talkOf('weather', 'rain')).toBe('wet'); expect(talkOf('weather', 'shower')).toBe('wet'); expect(talkOf('weather', 'thunder')).toBe('wet')
-      expect(talkOf('weather', 'typhoon')).toBe('typhoon'); expect(talkOf('weather', 'clear')).toBe('fair'); expect(talkOf('weather', 'cloudy')).toBe('fair')
     })
     and('電視的提示說得出有幾位在看、耐心怎麼算', () => {
       expect(tvSays(true, 3)).toContain('3 位客人在看')
@@ -208,5 +204,81 @@ feature('一樓的電視開著：客人與閒下來的店員會抬頭看，看�
       }
     })
     and('玩法說明的「客人」一頁有寫', () => { expect(GAME_GUIDE.find((p) => p.id === 'guests')!.lines.some((l) => l.head.zh === '看電視')).toBe(true) })
+  })
+})
+
+// (item 1857, the owner's 「當客人、店員又或者是老闆一個人在看電視時，會根據電視內容做回覆。」)
+feature('看電視的人說的話跟電視上播的對得上', () => {
+  const at = (h: number, m = 0) => h * 60 + m
+  /** (the clock's day of business day `b` at this minute: its small hours the next day's) */
+  const dayAt = (b: number, minute: number) => (minute < 12 * 60 ? b + 1 : b)
+  const NIGHT = Array.from({ length: 73 }, (_, i) => (at(16, 30) + i * 10) % 1440)
+  const VOICES = [...new Set([...Object.values(TV_VOICE), 'staff', 'boss'])] as TvVoice[]
+
+  scenario('天氣說天氣、新聞說那一則、球賽說比分', ({ then, and }) => {
+    then('播天氣預報時，講的是預報的那種天氣', () => {
+      for (let b = 1; b < 120; b++) {
+        const day = dayAt(b, at(20)), sky = forecastOf(forecastFor(day, at(20)).day).sky
+        expect(tvTopic(day, at(20)).keys[0]).toBe(`weather:${sky}`)
+      }
+    })
+    and('播新聞時，講的是主播旁邊那一則標題', () => {
+      for (let m = at(0, 20); m < at(4, 30); m++) {
+        if (m % 60 < 20) continue
+        const pic = headlineOn(9, m, 'zh').pic, k = tvTopic(9, m).keys[0]
+        expect(k).toBe(pic === 'weather' ? `weather:${forecastOf(forecastFor(9, m).day).sky}` : pic === 'ballpark' ? k : `news:${pic}`)
+        if (pic === 'ballpark') expect(['sports:won', 'sports:lost']).toContain(k)
+      }
+    })
+    and('播球賽時，照比分講領先、落後、平手，比數是電視上的比數', () => {
+      let told = 0
+      for (let b = 1; b < 60; b++) for (const m of [at(18, 30), at(19, 40), at(21, 30)]) {
+        const g = gameAt(b, m), home = ballGame(b).home === 'cur', us = home ? g.home : g.away, them = home ? g.away : g.home, t = tvTopic(b, m)
+        if (us + them === 0) { expect(t.keys).toEqual(['baseball']); continue }
+        told++
+        expect(t.keys[0]).toBe(us > them ? 'baseball:lead' : us < them ? 'baseball:behind' : 'baseball:level')
+        expect(t.by).toEqual({ us: `${us}`, them: `${them}` })
+      }
+      expect(told).toBeGreaterThan(20)
+    })
+  })
+
+  scenario('照他是誰，語氣不一樣', ({ then, and }) => {
+    then('每一種客人都有自己的說話方式', () => { for (const k of KINDS) expect(TV_VOICE[k.kind], k.kind).toBeTruthy() })
+    and('一晚上不管播什麼，每種人都有話可說，數字都填進去了', () => {
+      for (const b of [3, 9, 40, 200]) for (const m of NIGHT) for (const v of VOICES) for (const lang of ['zh', 'ja', 'en'] as const) {
+        const line = tvLine(tvTopic(dayAt(b, m), m), v, lang, new Map(), 0, 0.3)
+        expect(line, `${b} ${m} ${v}`).not.toBe('')
+        expect(line).not.toMatch(/[{}]/)
+      }
+    })
+    and('不良少年看晴天的天氣預報，多半用自己的口氣說', () => {
+      const own = TV_LINES['weather:clear'].punk!.map((l) => l[0])
+      let mine = 0
+      for (let i = 0; i < 100; i++) if (own.includes(tvLine({ keys: ['weather:clear', 'weather'], by: { rain: '10' } }, 'punk', 'zh', new Map(), 0, i / 100))) mine++
+      expect(mine).toBeGreaterThan(60)
+    })
+  })
+
+  scenario<{ said: string[]; recent: Map<string, number> }>('同一句不連著出現，節目換了就換話題', ({ given, then, and }) => {
+    given('一群人看著同一則晴天預報，一個接一個說', (w) => {
+      w.recent = new Map(); w.said = []
+      for (let i = 0; i < 12; i++) {
+        const t = tvLine({ keys: ['weather:clear', 'weather'], by: { rain: '10' } }, 'student', 'zh', w.recent, 1000 + i, (i * 0.37) % 1)
+        if (t) { w.said.push(t); w.recent.set(t, 1000 + i) }
+      }
+    })
+    then('沒有一句重複，說完了就不說', (w) => { expect(w.said.length).toBeGreaterThan(2); expect(new Set(w.said).size).toBe(w.said.length) })
+    and('換到球賽就說球賽', (w) => { expect(tvLine({ keys: ['baseball:lead', 'baseball'], by: { us: '3', them: '1' } }, 'uncle', 'zh', w.recent, 1012, 0)).toContain('3 比 1') })
+  })
+
+  scenario('加新節目只要加資料', ({ then, and }) => {
+    then('電視上每一個節目，台詞表裡都有它的話（漏了這裡會擋下來）', () => {
+      for (const b of [3, 9, 40]) for (let m = 0; m < 1440; m += 10) expect(tvTopic(b, m).keys.some((k) => !!TV_LINES[k]), `${b} ${m} ${tvTopic(b, m).keys}`).toBe(true)
+    })
+    and('有分集、分標題的節目，標題沒寫台詞就講整個節目的', () => {
+      expect(tvLine({ keys: ['news:沒有這一則', 'news'], by: {} }, 'staff', 'zh', new Map(), 0, 0)).not.toBe('')
+      expect(Object.keys(TV_TITLE).length).toBeGreaterThan(0)
+    })
   })
 })

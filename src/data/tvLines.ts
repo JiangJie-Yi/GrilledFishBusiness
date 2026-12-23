@@ -1,96 +1,281 @@
-// What's said by those watching the shop's TV over the way in (item 1800, the owner's 「當一樓電視打開時會有機率使客人看及店員閒下來時也會看」): the
-// customers at the bar and on the bench, and the staff with nothing to do, of what's on it (game/world/doorTv's programmes: the ball game with its
-// home town's club, 黑潮, the sports news, the news, the weather to come) and of a run come in. Each in Chinese, Japanese and English.
+// What's said by those watching the shop's TV over the way in (item 1800, the owner's 「當一樓電視打開時會有機率使客人看及店員閒下來時也會看」; item 1857, his
+// 「當客人、店員又或者是老闆一個人在看電視時，會根據電視內容做回覆。」): the customers at the bar and on the bench, the staff with nothing to do and the owner
+// himself, of what's on it that moment, each in their own way of talking.
+//
+// TO ADD A PROGRAMME: a row here by its name in game/world/doorTv's TvShow (`cooking: { any: [...], punk: [...] }`), and one for each of its titles or
+// episodes if it has them (`'cooking:squid'`, told by tvWatch's TV_TITLE); nothing else about the words. A topic with no row of its own is spoken of by its
+// programme's; one with none of a voice's own, by `any`'s. Each line in Chinese, Japanese and English; {hi} {lo} {rain} the forecast's figures, {us}
+// {them} the home town's club's runs and the others'.
+import type { GuestKind } from './guests'
 import type { Lang } from './i18n'
 
-type Pool = Record<Lang, readonly string[]>
-/** what they've a word for: each programme (the weather by what's coming: `wet`, `typhoon`, `fair`), a run for the home town's club or the
- * others, the game over, won or lost */
-export type TvTalk = 'pregame' | 'baseball' | 'sports' | 'news' | 'wet' | 'typhoon' | 'fair' | 'run' | 'rival' | 'won' | 'lost'
+export type TvLine = readonly [zh: string, ja: string, en: string]
+export const TV_LANG: Record<Lang, 0 | 1 | 2> = { zh: 0, ja: 1, en: 2 }
+/** the ways of talking: a small child, a pupil or a student, a rough lad, a fashionable girl, a woman out from work or home, a working man, an old one, a
+ * visitor from abroad; the shop's staff, the owner */
+export type TvVoice = 'kid' | 'student' | 'punk' | 'gal' | 'lady' | 'uncle' | 'elder' | 'tourist' | 'staff' | 'boss'
+export const TV_VOICE: Record<GuestKind, TvVoice> = {
+  kid: 'kid', schoolboy: 'student', schoolgirl: 'student', collegeStudent: 'student', delinquent: 'punk', bosozoku: 'punk', bandman: 'punk',
+  gyaru: 'gal', maidCoser: 'gal', officeLady: 'lady', housewife: 'lady', nurse: 'lady', yukataLady: 'lady',
+  salaryman: 'uncle', civilServant: 'uncle', uncle: 'uncle', constructionWorker: 'uncle', taxiDriver: 'uncle', marketWorker: 'uncle', offShiftChef: 'uncle',
+  grandpa: 'elder', grandma: 'elder', ama: 'elder', foreignTourist: 'tourist',
+}
+/** what anyone might say of it, and what only that sort would */
+export type TvRow = { any: readonly TvLine[] } & Partial<Record<TvVoice, readonly TvLine[]>>
 
-export const TV_GUEST: Record<TvTalk, Pool> = {
+export const TV_LINES: Record<string, TvRow> = {
+  // ------------------------------------------------------------------------------------------------ the weather to come
+  'weather:clear': {
+    any: [['不會下雨，太好了。', '雨は降らないのか、よかった。', 'No rain, good.'], ['降雨機率才 {rain}%，傘不用帶了。', '降水確率 {rain}%か、傘はいらないな。', 'Only {rain}% chance of rain: no umbrella, then.'], ['好天氣，明天早點出門好了。', 'いい天気だ、明日は早めに出よう。', "Nice weather: I'll set out early."]],
+    kid: [['晴天！可以去公園！', '晴れだ！公園行ける！', 'Sunny! We can go to the park!']],
+    student: [['好天氣，體育課應該會去操場。', '晴れか、体育は外だな。', "Nice day: we'll be outside for PE."], ['這種天氣還要上課喔……', 'この天気で授業かよ……', 'Classes, in weather like that...']],
+    punk: [['晴天喔，那剛好騎車去海邊晃晃。', '晴れか。海まで流すか。', "Clear, huh. Good day to ride out to the sea."], ['嘖，太陽那麼大，頭髮會塌。', 'チッ、日差しでリーゼントが崩れんだよ。', 'Tch, that sun will flatten my hair.']],
+    gal: [['晴天！要防曬，但是可以拍照！', '晴れ！日焼け止めマスト、でも映える！', 'Sunny! Sunscreen on, photos out!']],
+    lady: [['出太陽，棉被可以拿出來曬了。', 'お日さまが出るなら、布団を干そう。', 'Sun at last: the bedding can go out.']],
+    uncle: [['晴天啊，那收工再來喝一杯。', '晴れか、仕事のあとの一杯がうまいぞ。', 'Fine tomorrow: a cold one after work, then.'], ['晴天好開工，今天早點睡。', '晴れか、仕事がはかどるぞ。早めに寝よう。', 'A clear day for work. An early night, then.']],
+    elder: [['出太陽，腰就不痠了。', '晴れると腰が楽でねえ。', 'Sunshine: my back will thank me.']],
+    tourist: [['晴天！明天可以去爬象山。', '晴れ！明日は象山に登れるね。', "Sunny! I'll climb Elephant Mountain."]],
+    staff: [['晴天，抹布跟暖簾可以拿去曬。', '晴れだ、布巾とのれんが干せる。', 'Fine: the cloths and the noren can dry outside.'], ['好天氣，門口可以刷一刷了。', 'いい天気だ、店先を洗おう。', 'Nice weather: the front step can have a scrub.']],
+    boss: [['晴天，客人會多，魚要多訂一點。', '晴れか。客が増えるな、魚を多めに頼もう。', "Fair weather brings them in. I'll order more fish."]],
+  },
+  'weather:cloudy': {
+    any: [['多雲，出門剛剛好。', '曇りか、出かけるにはちょうどいい。', 'Cloudy: just right for going out.'], ['看起來不會下，再看看吧。', '降らなそうだけど、どうかな。', "Doesn't look like rain. We'll see."], ['灰灰的天，配烤魚剛好。', 'どんより空には焼き魚だな。', 'A grey sky and grilled fish. Perfect.']],
+    student: [['多雲喔，那球賽應該不會取消。', '曇りなら練習はあるな。', "Cloudy: practice is still on, then."]],
+    punk: [['陰陰的，剛好，不刺眼。', '曇りか。まぶしくなくていい。', "Grey. Suits me, no glare."]],
+    lady: [['衣服晾在裡面好了，比較保險。', '洗濯物は部屋干しにしておこう。', "I'll dry the washing indoors, to be safe."], ['不用撐陽傘，輕鬆多了。', '日傘がいらないのは楽ね。', 'No parasol needed. So much easier.']],
+    uncle: [['多雲最好，做事不會熱死。', '曇りが一番だ、現場が楽でな。', 'Cloudy is best: easier work.'], ['不出大太陽，魚貨也比較好顧。', '日が照らないと、魚も持ちがいい。', 'No strong sun: the fish keeps better.'], ['這種天，開車最舒服。', 'こういう日は運転が楽だ。', 'The best sort of day for driving.']],
+    elder: [['傘還是帶著，天氣說不準。', '傘は持っていくよ、わからんからね。', "I'll take the umbrella. You never know."]],
+    staff: [['多雲，傘架先放門邊備著。', '曇りか、傘立ては一応出しとこう。', 'Cloudy: umbrella stand by the door, just in case.'], ['陰天，燈籠早點點起來好看。', '曇りの日は提灯が映えるな。', 'On a grey day the lanterns look their best.']],
+    boss: [['陰天啊，火旺一點，客人看了就暖。', '曇りか。火を強めにしよう、客も温まる。', "A grey day: a good fire's what they'll want."]],
+  },
+  'weather:rain': {
+    any: [['降雨機率 {rain}%，一定要帶傘。', '降水確率 {rain}%、傘は必須だな。', "{rain}% chance of rain. Umbrella, definitely."], ['又要下雨啊。', 'また雨かあ。', 'Rain again.'], ['下雨就想吃點熱的。', '雨の日は温かいものが食べたい。', 'Rain makes me want something hot.']],
+    kid: [['下雨！我要穿雨鞋踩水！', '雨だ！長靴で水たまり！', 'Rain! Puddles in my wellies!']],
+    student: [['下雨喔，那體育課改自習，讚。', '雨か、体育は自習だな、やった。', 'Rain: PE will be a free period. Yes!']],
+    punk: [['下雨喔……騎車很滑欸。', '雨かよ……バイク滑んだよな。', 'Rain... the roads get slippery on a bike.'], ['淋濕就淋濕，撐什麼傘。', '濡れりゃいいんだよ、傘なんかいらねえ。', "So I get wet. Who needs an umbrella?"]],
+    gal: [['下雨？瀏海會毀掉啦！', '雨？前髪終わるんだけど！', "Rain? My fringe won't survive!"]],
+    lady: [['又下雨，衣服晾不乾了。', 'また雨、洗濯物が乾かないわ。', 'Rain again: the washing will never dry.'], ['鞋子又要濕了……', 'また靴が濡れちゃう……', 'There go my shoes again...']],
+    uncle: [['下雨啊，路上一定塞。', '雨か、道が混むな。', 'Rain: the traffic will be awful.'], ['下雨天，就是要喝一杯再走。', '雨の日こそ一杯やって帰ろう。', 'A wet night: one drink before I go.']],
+    elder: [['難怪膝蓋從早上就在痠。', '道理で朝から膝が痛むわけだ。', 'So that is why my knee has been aching.']],
+    tourist: [['下雨的話，就去逛博物館。', '雨なら博物館にしよう。', 'If it rains, a museum it is.']],
+    staff: [['會下雨，傘架要擺好。', '雨か、傘立てを出しておこう。', "Rain coming: the umbrella stand's needed."], ['玄關等等會濕，拖把先準備。', '玄関が濡れるな、モップを用意しとこう。', "The entrance will get wet. I'll have the mop ready."]],
+    boss: [['下雨天，味噌湯要多煮一鍋。', '雨の日は味噌汁を一鍋多めにな。', 'A wet day: one more pot of miso soup.']],
+  },
+  'weather:shower': {
+    any: [['只是一陣，躲一下就過了。', 'にわか雨か、雨宿りすればすぐだ。', "Only showers: they'll pass."], ['摺疊傘放包包就好。', '折りたたみ傘でよさそうだ。', 'A folding umbrella will do.'], ['說下就下，真難捉摸。', '急に降るから読めないな。', 'It just comes down. No telling when.']],
+    student: [['希望不要剛好放學下。', '下校の時に降るのだけは勘弁。', "Just not when school's out, please."]],
+    punk: [['一陣雨？等它停再騎。', '通り雨か。やむまで待って走るか。', "A shower? I'll ride once it's over."]],
+    lady: [['衣服要記得收。', '洗濯物、取り込まなきゃ。', 'Must get the washing in.']],
+    uncle: [['一陣雨，剛好進來喝一杯躲雨。', 'にわか雨は一杯やる口実だ。', 'A shower: a fine excuse to duck in for one.']],
+    elder: [['出門看看天，比氣象準。', '空を見たほうが当たるよ。', "Look at the sky: it's truer than the forecast."]],
+    staff: [['會有陣雨，客人的傘套補一下。', 'にわか雨か、傘袋を足しとこう。', "Showers: I'll top up the umbrella sleeves."]],
+    boss: [['下雨躲進來的，也是客人。', '雨宿りの客も、大事な客だ。', 'Those who come in out of the rain are customers too.']],
+  },
+  'weather:thunder': {
+    any: [['會打雷啊，早點回家好了。', '雷か、早めに帰ろう。', "Thunder: I'd better get home early."], ['這種天氣最怕停電。', '停電しないといいけど。', "Let's hope the power holds."], ['剛剛那個雷達圖好紅。', 'レーダー、真っ赤だったな。', 'That radar map was all red.']],
+    kid: [['打雷會把肚臍偷走嗎？', '雷さまにおへそ取られる？', 'Will the thunder take my belly button?']],
+    punk: [['打雷？才、才不怕咧。', '雷？べ、別に怖かねえよ。', "Thunder? I'm n-not scared."]],
+    gal: [['打雷好恐怖，不要啦！', '雷とかマジ無理！', "Thunder? No way, nope!"]],
+    uncle: [['雷雨喔，工地要停工了。', '雷雨か、現場は中止だな。', "Thunderstorms: the site will shut."]],
+    elder: [['打雷就把插頭拔一拔。', '雷ならコンセントを抜かないとね。', 'Pull the plugs out when it thunders.']],
+    staff: [['打雷天外帶會變多，盒子先摺。', '雷の日は持ち帰りが増えるぞ、箱を用意。', "Storms mean takeaways: I'll fold some boxes."]],
+    boss: [['打雷啊，爐火顧好就好。', '雷か。火さえ守ってりゃいい。', 'Thunder. We just mind the fire.']],
+  },
+  'weather:typhoon': {
+    any: [['颱風要來了？會不會放假啊。', '台風か、休みになるかな。', "A typhoon? Maybe we'll get the day off."], ['風會很大，早點回去。', '風が強くなるな、早く帰ろう。', "It'll blow hard. Home early."], ['路徑好像又偏了一點。', '進路、またずれたみたいだ。', 'It looks as if the path has shifted.']],
+    kid: [['颱風假！颱風假！', '台風で休み！休み！', 'Typhoon day! Typhoon day!']],
+    student: [['拜託放假，我報告還沒寫。', '頼む休校、レポートまだなんだ。', "Please cancel school. I haven't done my report."]],
+    punk: [['颱風天？車要牽進屋子裡。', '台風か、バイク中に入れねえと。', 'A typhoon? Better get the bike indoors.']],
+    lady: [['得先去買菜，明天會漲價。', '買い出ししなきゃ、野菜が高くなる。', 'Shopping first: vegetables will go up.']],
+    uncle: [['颱風天不要出海啊。', '台風に船は出すなよ。', 'No boats out in that, I hope.']],
+    elder: [['門窗都要釘好，我看多了。', '雨戸を閉めんとな、何度も見てきたよ。', "Board the windows. I've seen a few of these."]],
+    staff: [['颱風要來，燈籠要收進來。', '台風だ、提灯をしまわないと。', 'A typhoon: the lanterns must come in.']],
+    boss: [['颱風啊……招牌再綁緊一點。', '台風か……看板をもう一度縛ろう。', "A typhoon... I'll tie the sign down again."]],
+  },
+  'weather:hot': {
+    any: [['{hi} 度？熱死人了。', '{hi}度？暑すぎる。', "{hi} degrees? That's roasting."]],
+    student: [['{hi} 度，教室冷氣拜託開。', '{hi}度か、教室のクーラー頼む。', '{hi} degrees: the classroom air-con, please.']],
+    punk: [['{hi} 度穿這件外套……帥就要忍。', '{hi}度でもこの上着は脱がねえ。', '{hi} degrees, and the jacket stays on. Style.']],
+    uncle: [['{hi} 度，啤酒要冰的。', '{hi}度か、ビールはキンキンで頼む。', '{hi} degrees: make that beer ice cold.']],
+    elder: [['這麼熱，水要多喝。', 'この暑さ、水分を取らないとね。', 'In this heat, drink plenty of water.']],
+    staff: [['{hi} 度，冰塊多做一點。', '{hi}度か、氷を多めに作ろう。', "{hi} degrees: I'll make more ice."]],
+    boss: [['{hi} 度，我爐子前面更熱。', '{hi}度？火の前はもっと暑いぞ。', "{hi} degrees? Try standing at my fire."]],
+  },
+  'weather:cold': {
+    any: [['只剩 {lo} 度，外套要拿出來了。', '{lo}度まで下がるのか、上着を出そう。', 'Down to {lo}: time for a coat.']],
+    student: [['{lo} 度，早上爬不起來。', '{lo}度、朝起きられない。', "{lo} degrees: I'll never get out of bed."]],
+    punk: [['{lo} 度騎車會凍僵。', '{lo}度でバイクは凍るわ。', '{lo} degrees on a bike: frozen stiff.']],
+    uncle: [['{lo} 度，熱清酒的天氣。', '{lo}度、熱燗日和だ。', '{lo} degrees: hot sake weather.']],
+    elder: [['變冷了，圍巾要圍。', '冷えるねえ、襟巻きをしないと。', 'Turning cold. Wear your scarf.']],
+    staff: [['{lo} 度，熱茶先泡起來。', '{lo}度か、熱いお茶を用意しよう。', "{lo} degrees: I'll get the hot tea on."]],
+    boss: [['天冷，烤地瓜會賣得好。', '冷えると焼き芋が出るんだ。', 'Cold nights sell baked sweet potatoes.']],
+  },
+  // ------------------------------------------------------------------------------------------------ the news, a headline at a time
+  news: {
+    any: [['看看今天有什麼新聞。', '今日のニュースは何かな。', "Let's see what's in the news."], ['看個新聞，時間過得好快。', 'ニュースを見てると、あっという間だね。', 'Time flies with the news on.']],
+    kid: [['新聞好無聊，有沒有卡通？', 'ニュースつまんない、アニメは？', 'The news is boring. Any cartoons?']],
+    punk: [['新聞喔，反正不會播我。', 'ニュースか。俺は出ねえけどな。', "The news. As long as I'm not on it."]],
+    staff: [['這則剛剛報過了。', 'このニュース、さっきも見たな。', 'They just showed this one.']],
+    boss: [['邊烤邊聽，也算跟得上時事。', '焼きながら聞く、これで世間に追いつく。', 'I keep up with the world from the grill.']],
+  },
+  'news:harbour': {
+    any: [['鯖魚豐收，難怪今天的魚這麼肥。', 'サバが豊漁か、道理で脂がのってる。', 'Plenty of mackerel: no wonder the fish is so good.'], ['看到漁港，肚子更餓了。', '港の映像、腹が減るな。', 'All those fish: now I am hungrier.']],
+    student: [['一次卸這麼多魚，好壯觀。', 'あんなに水揚げするんだ、すごい。', "That's a lot of fish. Wow."]],
+    punk: [['漁港那群大叔，超猛的。', '港のおっさんたち、渋いな。', 'Those dock guys are tough.']],
+    lady: [['鯖魚便宜了？明天去市場看看。', 'サバが安い？明日市場に行こう。', "Mackerel's cheap? To the market tomorrow."]],
+    uncle: [['清晨卸的魚，晚上就在這吃到。', '朝の水揚げが夜にはここで食える。', "Landed at dawn, on my plate by night."]],
+    elder: [['以前的漁港更熱鬧呢。', '昔の港はもっと賑やかでね。', 'The harbour used to be busier still.']],
+    staff: [['鯖魚進貨可以多叫一點。', 'サバ、多めに仕入れられそうだ。', 'We could stock up on mackerel.']],
+    boss: [['鯖魚好，明天就推鹽烤鯖魚。', 'サバがいいな、明日は塩焼き推しだ。', 'Good mackerel. Salt-grilled is the special, then.']],
+  },
+  'news:market': {
+    any: [['夜市又熱鬧起來了。', '夜市、また賑わってるな。', 'The night markets are busy again.'], ['吃完這裡，再去夜市走走？', '食べたら夜市も寄る？', 'The night market after this?']],
+    kid: [['我要去夜市撈金魚！', '夜市で金魚すくいしたい！', 'I want to scoop goldfish at the market!']],
+    student: [['夜市延長營業，讚啦。', '夜市が延長？最高じゃん。', 'Open later? Brilliant.']],
+    punk: [['夜市我熟，射氣球沒輸過。', '夜市なら任せろ、射的は負けなしだ。', 'I know the night market. Never lost at the balloon darts.']],
+    gal: [['夜市！手搖飲喝起來！', '夜市！タピ活しよ！', 'Night market! Bubble tea time!']],
+    uncle: [['夜市人多，還是坐這裡喝舒服。', '夜市は混む、ここで飲むのが一番だ。', "Too crowded there. I'll drink here, thanks."]],
+    tourist: [['夜市！導遊書上也有寫。', '夜市！ガイドブックに載ってた。', 'The night market! It is in my guidebook.']],
+    staff: [['夜市人多，我們也不能輸。', '夜市に負けてられないな。', "We can't let the night market beat us."]],
+    boss: [['夜市是夜市，我們靠的是炭火。', '夜市は夜市、うちは炭火で勝負だ。', "Let them. We've got charcoal."]],
+  },
+  'news:rubbish': {
+    any: [['垃圾車改時間了？得記一下。', 'ゴミ収集の時間、変わるのか。', 'Rubbish truck times changing? I must note that.'], ['又要重新追垃圾車了。', 'またゴミ収集車を追いかけるのか。', 'Chasing the truck all over again.']],
+    student: [['我媽一定叫我去倒。', '絶対母さんに行かされる。', 'Mum will send me out with it, I know.']],
+    punk: [['倒垃圾我也是會準時的好嗎。', 'ゴミ出しの時間くらい守るっての。', 'Hey, even I take the rubbish out on time.']],
+    lady: [['改時間？下班趕得上嗎……', '時間変更？仕事帰りに間に合うかな……', 'A new time? Will I make it after work...']],
+    elder: [['聽到那個音樂就要趕快下樓。', 'あの音楽が鳴ったら急いで下りるのよ。', 'When you hear the tune, you run downstairs.']],
+    staff: [['店裡的垃圾也要改時間倒。', '店のゴミ出しも時間を変えないと。', "We'll have to change our bin time too."]],
+    boss: [['垃圾車時間，記到黑板上。', '収集時間、黒板に書いとけ。', 'Write the new truck times on the board.']],
+  },
+  'news:road': {
+    any: [['國道晚上封路，回家要繞一下。', '高速が夜間通行止めか、遠回りだな。', 'The freeway shuts at night: the long way home.'], ['施工的人也辛苦了。', '工事の人もお疲れさまだ。', 'Hard work, those night crews.']],
+    punk: [['封路？那我走山路。', '通行止め？なら峠だな。', "Closed? I'll take the mountain road."]],
+    uncle: [['又封路，今晚一定塞車。', 'また通行止めか、今夜は混むぞ。', 'Closed again: jams tonight.']],
+    lady: [['還好我搭捷運。', '電車でよかった。', 'Good thing I take the metro.']],
+    elder: [['慢慢開，平安最要緊。', 'ゆっくり運転、無事が一番だよ。', 'Drive slowly. Safe home is what matters.']],
+    staff: [['外送會晚一點，先跟客人說。', '配達が遅れるな、先に伝えとこう。', "Deliveries will be late. We'd best tell them."]],
+    boss: [['封路的話，叫貨要提早。', '通行止めなら、仕入れを早めよう。', "If the road's shut, we order earlier."]],
+  },
+  'news:train': {
+    any: [['捷運延長，今天可以多坐一下。', '終電が延びるなら、もう少しいられる。', "Later trains: I can stay a while longer."], ['末班車變晚，太貼心了。', '終電が遅くなるの、助かる。', 'A later last train. How kind.']],
+    student: [['那可以玩到更晚了！', 'もっと遊べるじゃん！', 'We can stay out later!']],
+    punk: [['捷運喔，我騎車啦。', '電車？俺はバイクだ。', 'Metro? I ride.']],
+    lady: [['週末加班也回得去了。', '週末の残業でも帰れるわね。', 'At least I can get home after overtime.']],
+    uncle: [['末班車延後，再來一杯！', '終電が延びた、もう一杯！', 'Later trains? One more, then!']],
+    elder: [['我們那時候都用走的。', 'わしらの頃は歩いたもんだ。', 'In my day we walked.']],
+    tourist: [['週末有晚班車，好方便。', '週末は遅くまで走るんだ、便利だね。', 'Trains run late at weekends. Handy!']],
+    staff: [['太好了，下班有捷運搭。', '助かる、仕事帰りに電車がある。', "Great: there'll be a train after work."]],
+    boss: [['末班車晚，客人就坐得久。', '終電が遅けりゃ、客も長居する。', 'Later trains, longer evenings. Good for us.']],
+  },
+  'news:temple': {
+    any: [['廟口市集，星期天去看看。', '廟前の市か、日曜に行ってみよう。', 'A temple fair: Sunday, then.'], ['古早味，光聽就想吃。', '昔ながらの味、聞くだけで食べたい。', 'Old-time snacks. I want some already.']],
+    kid: [['有棉花糖嗎？有嗎？', '綿あめある？ある？', 'Is there candyfloss? Is there?']],
+    punk: [['廟會？陣頭我有朋友在跳。', '祭り？知り合いが踊ってんだ。', "A temple fair? A mate of mine's in the parade."]],
+    gal: [['古早味好拍，揪一下！', 'レトロで映えるやつ、行こ！', 'So retro. Who is coming?']],
+    uncle: [['小時候都在廟口吃麵。', '子どもの頃は廟の前で麺を食べたなあ。', 'I grew up on noodles by that temple.']],
+    elder: [['去拜個拜，順便吃碗湯圓。', 'お参りして、団子でも食べよう。', 'Say a prayer, then a bowl of sweet dumplings.']],
+    tourist: [['市集！剛好星期天還在台北。', '市？日曜はまだ台北にいる！', "A fair! I'm still in Taipei on Sunday."]],
+    staff: [['星期天市集，附近人會變多。', '日曜は市か、この辺も人が増えるな。', "A fair on Sunday: it'll be busy round here."]],
+    boss: [['我們也去擺一攤怎麼樣？', 'うちも屋台を出してみるか？', 'What if we took a stall ourselves?']],
+  },
+  'news:bento': {
+    any: [['超商的烤魚便當？現烤的比較香啦。', 'コンビニの焼き魚弁当？焼きたてには敵わない。', "Shop-bought grilled fish? Fresh off the fire's better."], ['搶購一空，這麼好吃喔？', '売り切れ？そんなにうまいのか。', 'Sold out? Is it that good?']],
+    student: [['那個便當我吃過，還好而已。', 'あの弁当食べたけど、普通だった。', "I've had that bento. It's all right."]],
+    punk: [['便當？烤魚就是要坐這裡吃。', '弁当？焼き魚はここで食うもんだ。', 'A bento? You eat grilled fish right here.']],
+    lady: [['中午常吃，晚上還是要吃熱的。', '昼はあれだけど、夜は温かいのがいい。', "That's my lunch. Dinner should be hot."]],
+    uncle: [['我中午就吃那個，比不上這裡。', '昼はあれだ、ここには敵わんがな。', "That's my lunch. Not a patch on this."]],
+    staff: [['我們的外帶便當也不會輸！', 'うちの持ち帰り弁当も負けてない！', 'Our takeaway bento is just as good!']],
+    boss: [['哼，炭火的味道，超商學不來。', 'ふん、炭火の味は真似できまい。', "Hmph. They can't bottle charcoal."]],
+  },
+  // ------------------------------------------------------------------------------------------------ the ball
   pregame: {
-    zh: ['等一下就開打了。', '今天先發是誰啊？', '開打前先吃飽。'],
-    ja: ['もうすぐプレイボールだ。', '今日の先発、誰だっけ？', '始まる前に腹ごしらえだ。'],
-    en: ['First pitch soon.', "Who's starting tonight?", 'Food first, then the game.'],
+    any: [['等一下就開打了。', 'もうすぐプレイボールだ。', 'First pitch soon.'], ['今天先發是誰啊？', '今日の先発、誰だっけ？', "Who's starting tonight?"]],
+    kid: [['我也想接球！', 'ぼくもキャッチボールしたい！', 'I want to play catch too!']],
+    student: [['快點開打，我作業帶來寫了。', '早く始まれ、宿題は持ってきた。', "Hurry up and start. I've brought my homework."]],
+    punk: [['今天沒贏我就……算了，看就對了。', '今日負けたら……まあ見るけどよ。', "If they lose tonight I'll... never mind. Just watch."]],
+    lady: [['那個投手，長得還不錯嘛。', 'あのピッチャー、ちょっと素敵ね。', "That pitcher's rather handsome."]],
+    uncle: [['開打前先吃飽。', '始まる前に腹ごしらえだ。', 'Food first, then the game.']],
+    elder: [['先發看起來很有精神。', '先発は元気そうだね。', 'The starter looks lively.']],
+    staff: [['開打以後客人會變多，先準備。', '試合が始まると混むぞ、準備しとこう。', "It gets busy once they start. Let's be ready."]],
+    boss: [['球賽加烤魚，今天好賣。', '野球に焼き魚、今日は売れるぞ。', 'Baseball and grilled fish: a good night for it.']],
   },
   baseball: {
-    zh: ['現在幾比幾？', '這局有機會喔。', '邊看球邊等，剛剛好。', '今天滿場耶。'],
-    ja: ['今、何対何？', 'この回、チャンスだぞ。', '野球を見ながら待つのもいいね。', '今日は満員だな。'],
-    en: ["What's the score?", 'They could score this inning.', 'A game to watch while we wait, perfect.', 'Full house tonight.'],
+    any: [['現在幾局了？', '今、何回？', 'What inning is it?'], ['今天滿場耶。', '今日は満員だな。', 'Full house tonight.']],
+    kid: [['全壘打！打全壘打！', 'ホームラン！打って！', 'A home run! Hit one!']],
+    tourist: [['台灣的應援好熱鬧！', '台湾の応援は賑やかだね！', 'Taiwanese fans are so loud. I love it!']],
+    lady: [['規則我不太懂，但是好緊張。', 'ルールはよく知らないけど、ドキドキする。', "I don't know the rules, but it's tense."]],
+    gal: [['應援團的舞好可愛！', 'チアのダンスかわいすぎ！', 'The cheer squad is so cute!']],
+    staff: [['看一下比分就好。', 'スコアだけ、ちょっとだけ。', 'Just checking the score.']],
+    uncle: [['這個打者最近很穩。', 'このバッター、最近当たってるな。', "This batter's been solid lately."]],
+    elder: [['現在的年輕人，球都好快。', '今の子は球が速いねえ。', 'They throw so fast these days.']],
+    student: [['我們班也有人在打棒球。', 'うちのクラスにも野球部いるよ。', 'A classmate of mine plays too.']],
+    boss: [['打者跟我一樣，都在等時機。', '打者も俺も、待つのは間合いだ。', "He's waiting for his moment. So do I."]],
+  },
+  'baseball:lead': {
+    any: [['{us} 比 {them}，黑潮領先！', '{us}対{them}、黒潮リード！', '{us}-{them}, the Currents lead!'], ['守住就贏了。', '守りきれば勝ちだ。', "Hold on and it's ours."], ['再補一分就更穩了。', 'もう一点欲しいところだ。', 'One more run would settle it.']],
+    student: [['今天黑潮手感超好！', '今日の黒潮、打線つながりすぎ！', 'The Currents are on fire!']],
+    punk: [['就是這樣，給他們好看！', 'いいぞ、見せつけてやれ！', "That's it, show them!"]],
+    uncle: [['{us} 比 {them}，這杯好喝！', '{us}対{them}、酒がうまい！', '{us}-{them}. This drink tastes better already!'], ['這種時候，酒最順口。', 'こういう時の酒は進むねえ。', 'Drinks go down best at times like this.']],
+    elder: [['別高興太早，還沒打完。', 'まだまだ、最後までわからんよ。', "Don't cheer yet. It isn't over."]],
+    staff: [['領先耶，客人心情應該不錯。', 'リードしてる、お客さんも機嫌いいな。', "We're ahead: happy customers tonight."]],
+    boss: [['領先啊，今天手感跟我一樣好。', 'リードか、俺の焼きと同じで絶好調だ。', "Ahead. They're in form, like me."]],
+  },
+  'baseball:behind': {
+    any: [['{us} 比 {them}……還追得回來。', '{us}対{them}……まだ追いつける。', '{us}-{them}... they can still catch up.'], ['加油啊黑潮！', '頑張れ黒潮！', 'Come on, Currents!'], ['下一局再拚回來。', '次の回で取り返そう。', 'Get them back next inning.']],
+    student: [['換投手啦，快！', 'ピッチャー代えて、早く！', 'Change the pitcher, quick!']],
+    punk: [['搞什麼，打起精神來啊！', '何やってんだ、気合入れろ！', "What are you doing? Wake up!"]],
+    uncle: [['唉，借酒澆愁，再來一杯。', 'はあ、やけ酒だ、もう一杯。', 'Sigh. Another drink, then.'], ['教練在想什麼啊……', '監督は何を考えてるんだ……', 'What is the manager thinking...']],
+    elder: [['落後不要緊，慢慢打。', '負けてても慌てなくていい。', 'Behind, are they? No need to rush.']],
+    staff: [['是不是該換投手了……', 'そろそろ投手交代かな……', 'Time to change the pitcher...']],
+    boss: [['球跟火一樣，急不得。', '野球も火も、焦っちゃいかん。', "A ball game's like a fire: don't rush it."]],
+  },
+  'baseball:level': {
+    any: [['平手，好緊張。', '同点か、手に汗握るな。', 'All level. So tense.'], ['這局有機會喔。', 'この回、チャンスだぞ。', 'They could score this inning.'], ['誰先得分誰就贏了。', '先に点を取った方が勝ちだな。', 'Whoever scores next wins it.']],
+    student: [['平手！再來一分就好！', '同点！あと一点でいい！', 'Level! Just one more run!']],
+    punk: [['來啊，一棒決勝負！', '来いよ、一発で決めろ！', 'Come on, finish it with one swing!']],
+    uncle: [['這種球賽最下酒。', 'こういう試合が一番の肴だ。', 'A close game goes best with a drink.']],
+    elder: [['投手很穩，好看。', '投手がしっかりしてる、いい試合だ。', 'Good steady pitching. A fine game.']],
+    staff: [['平手耶，再看一眼就好。', '同点だ、もうちょっとだけ。', 'All square! One more look.']],
+    boss: [['平手啊，看下去，魚我也顧著。', '同点か。見てるが、魚も見てるぞ。', "Level. I'm watching. The fish too."]],
   },
   sports: {
-    zh: ['剛剛那球再播一次！', '重播也好看。', '原來最後是這樣。'],
-    ja: ['今のプレー、もう一回！', 'ハイライトも面白いね。', 'へえ、そういう結果か。'],
-    en: ['Show that play again!', 'Even the highlights are good.', "So that's how it ended."],
+    any: [['剛剛那球再播一次！', '今のプレー、もう一回！', 'Show that play again!'], ['重播也好看。', 'ハイライトも面白いね。', 'Even the highlights are good.']],
+    kid: [['哇，他跳好高！', 'わあ、すごいジャンプ！', 'Wow, he jumped so high!']],
+    staff: [['沒看到的，這裡補一下。', '見逃した分、ここで見よう。', 'Catching up on what I missed.']],
   },
-  news: {
-    zh: ['看看今天有什麼新聞。', '這則好像看過了。', '看個新聞，時間過得好快。'],
-    ja: ['今日のニュースは何かな。', 'これ、もう見たやつだ。', 'ニュースを見てると、あっという間だね。'],
-    en: ["Let's see what's in the news.", "I've seen this one.", 'Time flies with the news on.'],
+  'sports:won': {
+    any: [['黑潮贏了，今天心情好。', '黒潮が勝った、今日はいい日だ。', 'The Currents won. A good day.'], ['贏球的重播，看幾次都可以。', '勝ち試合は何度見てもいい。', "A win's worth watching twice."], ['那一棒真的漂亮。', 'あの一打は見事だった。', 'What a hit that was.']],
+    student: [['贏了！明天去學校可以炫耀。', '勝った！明日学校で自慢しよ。', "We won! I'll be bragging at school."]],
+    punk: [['贏了，就說我押對了吧。', '勝ったろ？俺の言ったとおりだ。', "Won. Told you so."]],
+    uncle: [['贏球夜，再來一杯！', '勝った夜だ、もう一杯！', 'A winning night. One more!']],
+    elder: [['年輕人打得真好。', '若い子がよくやったねえ。', 'Those youngsters did well.']],
+    staff: [['贏了！明天的客人會很多。', '勝った！明日は混むぞ。', "They won! It'll be busy tomorrow."]],
+    boss: [['黑潮贏球，請大家吃個小菜好了。', '黒潮が勝ったか。小鉢でもふるまうか。', "A win. Maybe I'll stand everyone a small plate."]],
   },
-  wet: {
-    zh: ['會下雨啊，要記得帶傘。', '又要下雨，衣服晾不乾了。'],
-    ja: ['雨か、傘を忘れないようにしなきゃ。', 'また雨か、洗濯物が乾かないな。'],
-    en: ["Rain, then. Don't forget the umbrella.", 'Rain again: the washing will never dry.'],
+  'sports:lost': {
+    any: [['輸了啊……明天再來。', '負けたか……また明日だ。', 'They lost... tomorrow, then.'], ['就差那麼一點點。', 'あと一歩だったのに。', 'So close.'], ['明天換我們贏回來。', '明日はこっちが勝つ番だ。', "Tomorrow it's our turn."]],
+    student: [['可惡，明天會被同學笑。', 'くそ、明日いじられる。', "Ugh, they'll tease me tomorrow."]],
+    punk: [['輸了……轉台啦轉台。', '負けかよ……チャンネル変えろ。', 'Lost... change the channel.']],
+    uncle: [['輸球，酒倒是喝得多。', '負けると酒が進むんだよな。', 'They lose, I drink more.']],
+    elder: [['有輸有贏，才叫比賽。', '勝ち負けがあるから試合さ。', 'Win some, lose some.']],
+    staff: [['輸了……客人好像有點悶。', '負けか……お客さん、元気ないな。', 'They lost... the customers look glum.']],
+    boss: [['輸球的晚上，魚要烤得更香。', '負けた夜こそ、うまい魚を出さんとな。', "On a losing night, the fish has to be better."]],
   },
-  typhoon: {
-    zh: ['颱風要來了？會不會放假啊。', '颱風要來，得先去買菜了。'],
-    ja: ['台風か、休みになるかな。', '台風か、買い出ししておかないと。'],
-    en: ["A typhoon? Maybe we'll get the day off.", 'A typhoon: better stock up on groceries.'],
-  },
-  fair: {
-    zh: ['不會下雨，太好了。', '天氣不錯耶，可以出去走走。'],
-    ja: ['雨は降らないのか、よかった。', 'いい天気だ、どこか出かけようかな。'],
-    en: ['No rain, good.', 'Nice weather: maybe a day out.'],
-  },
+  // (something come of it as they watched)
   run: {
-    zh: ['得分了！好耶！', '進來了進來了！', '黑潮！漂亮！'],
-    ja: ['入った！やった！', 'よっしゃー！', '黒潮、ナイス！'],
-    en: ['They scored! Yes!', "He's in! He's in!", 'Come on, Currents!'],
+    any: [['得分了！好耶！', '入った！やった！', 'They scored! Yes!'], ['進來了進來了！', 'よっしゃー！', "He's in! He's in!"], ['黑潮！漂亮！', '黒潮、ナイス！', 'Come on, Currents!']],
+    punk: [['幹得好！就是這樣！', 'やるじゃねえか！', "Now that's how it's done!"]],
+    elder: [['哎呀，進來了，好好好。', 'おお、入った入った。', 'Oh my, a run! Good, good.']],
+    staff: [['喔！進來了！', 'おっ、点が入った！', 'Ooh, a run!'], ['黑潮加油！', '黒潮、いけー！', 'Go Currents!']],
+    boss: [['好！這一分漂亮！', 'よし！いい一点だ！', 'Good! A fine run!']],
   },
   rival: {
-    zh: ['啊……被得分了。', '唉唷，守一下啦。', '沒關係，還追得回來。'],
-    ja: ['あー、取られた……', 'うわ、守ってくれよ。', 'まだまだ、追いつけるさ。'],
-    en: ['Argh, they let one in.', 'Oh, come on, hold them!', "It's fine, plenty of time."],
+    any: [['啊……被得分了。', 'あー、取られた……', 'Argh, they let one in.'], ['沒關係，還追得回來。', 'まだまだ、追いつけるさ。', "It's fine, plenty of time."]],
+    punk: [['喂！守一下啦！', 'おい！ちゃんと守れよ！', 'Oi! Hold them!']],
+    staff: [['啊，被得分了。', 'あ、取られた。', 'Ah, they let one in.']],
+    boss: [['唉，火候沒顧好啊。', 'ああ、火加減を間違えたな。', 'Tch. Took their eye off the fire.']],
   },
-  won: {
-    zh: ['贏了！今天值得多喝一杯。', '贏球了！黑潮萬歲！'],
-    ja: ['勝った！今日はもう一杯だ。', '勝ったぞ！黒潮ばんざい！'],
-    en: ['They won! That calls for another round.', 'We won! Go Currents!'],
-  },
-  lost: {
-    zh: ['輸了啊……明天再來。', '唉，差一點點。'],
-    ja: ['負けたか……また明日だ。', 'あー、あと一歩だった。'],
-    en: ['They lost... tomorrow, then.', 'Ah, so close.'],
-  },
-}
-
-/** the staff's, stood by with nothing to do (only of these: the rest they just watch) */
-export const TV_STAFF: Partial<Record<TvTalk, Pool>> = {
-  baseball: {
-    zh: ['看一下比分就好。', '現在第幾局了？'],
-    ja: ['スコアだけ、ちょっとだけ。', '今、何回だろう？'],
-    en: ['Just checking the score.', 'What inning is it?'],
-  },
-  news: {
-    zh: ['這則剛剛報過了。'],
-    ja: ['このニュース、さっきも見たな。'],
-    en: ['They just showed this one.'],
-  },
-  wet: {
-    zh: ['會下雨，傘架要擺好。'],
-    ja: ['雨か、傘立てを出しておこう。'],
-    en: ["Rain coming: the umbrella stand's needed."],
-  },
-  run: {
-    zh: ['得分了！', '喔！進來了！', '黑潮加油！'],
-    ja: ['入った！', 'おっ、点が入った！', '黒潮、いけー！'],
-    en: ['They scored!', 'Ooh, a run!', 'Go Currents!'],
-  },
-  rival: {
-    zh: ['啊，被得分了。', '是不是該換投手了……'],
-    ja: ['あ、取られた。', 'そろそろ投手交代かな……'],
-    en: ['Ah, they let one in.', 'Time to change the pitcher...'],
-  },
+  won: { any: [['贏了！今天值得多喝一杯。', '勝った！今日はもう一杯だ。', 'They won! That calls for another round.'], ['贏球了！黑潮萬歲！', '勝ったぞ！黒潮ばんざい！', 'We won! Go Currents!']] },
+  lost: { any: [['輸了啊……明天再來。', '負けたか……また明日だ。', 'They lost... tomorrow, then.'], ['唉，差一點點。', 'あー、あと一歩だった。', 'Ah, so close.']] },
 }

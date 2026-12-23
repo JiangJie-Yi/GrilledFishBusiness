@@ -14,11 +14,14 @@
 // - The staff: only with nothing to do for a while and free at their post; let go of the moment there's work. It's a look, no work of theirs
 //   waits on it.
 import type { GuestKind } from '@/data/guests'
+import type { Lang } from '@/data/i18n'
 import type { Role } from '@/data/staff'
-import type { TvTalk } from '@/data/tvLines'
+import { TV_LANG, TV_LINES, type TvLine, type TvVoice } from '@/data/tvLines'
+import { fill, talkMinute } from '@/game/guests/talkPick'
 import { unit2 } from '@/game/staff/commute'
 import { keep } from '@/game/system/hotKeep'
-import { ballGame, gameAt, tvShowAt, type ForecastSky, type GameNow, type TvShow } from './doorTv'
+import { ballGame, forecastFor, forecastOf, gameAt, headlineOn, tvShowAt, type GameNow, type TvShow } from './doorTv'
+import { businessDay } from './weather'
 
 // ---------------------------------------------------------------------------------------------------- seeing it
 /** how far to the screen's side it can still be watched from, how far up a neck goes to it, how far round they turn to it (the head and the body
@@ -144,9 +147,84 @@ export const TV_SCORE = keep(import.meta.hot, 'TV_SCORE', newScore())
 /** (in development, for the checks: off, nobody looks up at it and no one's wait is any shorter, as before it) */
 export const TV_WATCH = keep(import.meta.hot, 'TV_WATCH', { on: true })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __tvWatch: TV_WATCH, __tvScore: TV_SCORE })
-/** what there is to say of what's on (data/tvLines): the weather by the sky that's coming */
-export const talkOf = (show: TvShow, sky: ForecastSky): TvTalk =>
-  show !== 'weather' ? show : sky === 'typhoon' ? 'typhoon' : sky === 'clear' || sky === 'cloudy' ? 'fair' : 'wet'
+
+// ---------------------------------------------------------------------------------------------------- what's said of it (item 1857)
+/** what's on just now to be spoken of: its topics in data/tvLines' table, the nearest first (the forecast's sky, the headline behind the newsreader, how
+ * the game stands; its programme last), and the figures in it */
+export type TvTopic = { keys: readonly string[]; by: Record<string, string> }
+/** hot from this high on, cold from this low down (°C): spoken of beside the sky */
+export const TV_HOT = 33, TV_COLD = 13
+const weatherTopic = (day: number, minute: number): TvTopic => {
+  const f = forecastOf(forecastFor(day, minute).day)
+  return { keys: [`weather:${f.sky}`, ...(f.hi >= TV_HOT ? ['weather:hot'] : f.lo <= TV_COLD ? ['weather:cold'] : []), 'weather'], by: { hi: `${f.hi}`, lo: `${f.lo}`, rain: `${f.rain}` } }
+}
+/** the runs so far, the home town's club's and the others' */
+const scoreOf = (day: number, minute: number) => {
+  const b = businessDay(day, minute), g = gameAt(b, minute), home = ballGame(b).home === OURS
+  return { us: home ? g.home : g.away, them: home ? g.away : g.home }
+}
+const scoredTopic = (keys: readonly string[], s: { us: number; them: number }): TvTopic => ({ keys, by: { us: `${s.us}`, them: `${s.them}` } })
+/** a programme's own topic, where there's more to say of it than its name (a new one with titles or episodes: a row here giving
+ * `[\`cooking:\${which}\`, 'cooking']`, its lines in data/tvLines); none, its name alone */
+export const TV_TITLE: Partial<Record<TvShow, (day: number, minute: number) => TvTopic>> = {
+  weather: weatherTopic,
+  news: (day, minute) => {
+    const pic = headlineOn(day, minute, 'zh').pic
+    if (pic === 'weather') return weatherTopic(day, minute)
+    if (pic !== 'ballpark') return { keys: [`news:${pic}`, 'news'], by: {} }
+    const s = scoreOf(day, minute)
+    return scoredTopic([s.us > s.them ? 'sports:won' : 'sports:lost', 'news'], s)
+  },
+  sports: (day, minute) => {
+    const s = scoreOf(day, minute)
+    return scoredTopic([s.us > s.them ? 'sports:won' : 'sports:lost', 'sports'], s)
+  },
+  baseball: (day, minute) => {
+    const s = scoreOf(day, minute)
+    // (no score yet: nothing said of being level)
+    return scoredTopic([...(s.us + s.them === 0 ? [] : [s.us > s.them ? 'baseball:lead' : s.us < s.them ? 'baseball:behind' : 'baseball:level']), 'baseball'], s)
+  },
+}
+export function tvTopic(day: number, minute: number): TvTopic {
+  const show = tvShowAt(minute)
+  return TV_TITLE[show]?.(day, minute) ?? { keys: [show], by: {} }
+}
+/** a line said of it isn't said again, by anyone, for this many of the clock's minutes (the weather's on every hour, and half a night the same) */
+export const TV_FRESH = 170
+/** what's been said of it lately (line → talkMinute) */
+const TV_SAID = keep(import.meta.hot, 'TV_SAID', new Map<string, number>())
+/** a line in one's own way of talking this much likelier than one anyone might say, and one of the topic itself than one of its programme's */
+export const OWN_WEIGHT = 4, NEAR_WEIGHT = 3
+/**
+ * What `voice` says of `topic`: a line of its own or anyone's, of the nearest topics likelier; never one said lately (`recent`: said by anyone, TV_FRESH
+ * of the clock back). '' if they've all been: nothing's said, sooner than the same again. `r` 0 to 1.
+ */
+export function tvLine(topic: TvTopic, voice: TvVoice, lang: Lang, recent: ReadonlyMap<string, number>, nowMin: number, r: number): string {
+  const pool: { t: string; w: number }[] = [], at = TV_LANG[lang]
+  const add = (lines: readonly TvLine[] | undefined, w: number) => {
+    for (const l of lines ?? []) {
+      const t = fill(l[at], topic.by), said = recent.get(t)
+      if (said === undefined || nowMin < said || nowMin - said >= TV_FRESH) pool.push({ t, w })
+    }
+  }
+  topic.keys.forEach((key, i) => {
+    const row = TV_LINES[key], near = i < topic.keys.length - 1 || topic.keys.length === 1 ? NEAR_WEIGHT : 1
+    if (row) { add(row[voice], near * OWN_WEIGHT); add(row.any, near) }
+  })
+  let k = Math.min(0.999999, Math.max(0, r)) * pool.reduce((n, x) => n + x.w, 0)
+  for (const x of pool) { if (k < x.w) return x.t; k -= x.w }
+  return ''
+}
+/** it said now, and kept as said ('' for nothing to say) */
+export function tvSay(topic: TvTopic, voice: TvVoice, lang: Lang, day: number, minute: number): string {
+  const now = talkMinute(day, minute), t = tvLine(topic, voice, lang, TV_SAID, now, Math.random())
+  if (!t) return t
+  TV_SAID.set(t, now)
+  if (TV_SAID.size > 200) for (const [x, at] of TV_SAID) if (at > now || now - at >= TV_FRESH) TV_SAID.delete(x)
+  return t
+}
+/** what's come of the game as they watched (TvScore's `what`), as a topic */
+export const cameOf = (what: TvScore['what']): TvTopic => ({ keys: [what], by: {} })
 /** something come of the game: the share of those who could see it who look up at it, not at it already; and for how long they do (s) */
 export const RUN_LOOK = { share: 0.6, s: 4 } as const
 

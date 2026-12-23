@@ -22,6 +22,9 @@ import { tissuePull } from '@/shops/grill/sounds/paperSound'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { wareDesign } from '@/shops/grill/kitchen/wareDesigns'
+import { COND_AT, CONDIMENTS, heldKey } from '@/shops/grill/guestbar/condiments'
+import { CondimentsHeld } from '@/shops/grill/guestbar/condimentsHeld'
+import type { Condiment } from '@/game/guests/condiments'
 import { SEATS_SAT, DRAWER_KICK, TISSUE_REACH_MS, seatLabel, CHOPS_UP, CHOPS_OFF, CHOPS_LOOSE, PLACE, sharedAlong, seatAlong, tipOver, sauceSide, BAR_GATES, GRILL_COUNTERS, nameOver, SOY_DISH_AT, BASKETS, type Counter } from '@/shops/grill/bar'
 import { BAR_TOP } from './barPlaces'
 import { BasketBalls, TableBasket } from './bins'
@@ -303,12 +306,15 @@ export const BarTableware = memo(function BarTableware() {
     if (rs !== undefined) return SETTING_OFF.rest.has(rs) ? SETTING_OFF.restAt.get(rs) ?? null : undefined
     const ds = p.userData.soySeat as number | undefined
     if (ds !== undefined) return SETTING_OFF.dish.has(ds) ? SETTING_OFF.dishAt.get(ds) ?? null : DISHES_ASIDE.has(ds) ? SETTING_OFF.dishAt.get(ds) : undefined
+    // (item 1870: a soy pot or a jar of seven spice in a customer's hand: not here, CondimentsHeld draws it)
+    const cd = p.userData.cond as { shelf: number; kind: Condiment } | undefined
+    if (cd) return CONDIMENTS.held.size && CONDIMENTS.held.has(heldKey(cd.shelf, cd.kind)) && CONDIMENTS.held.get(heldKey(cd.shelf, cd.kind))!.beat.held ? null : undefined
     return undefined
   }
   /** (item 1392) a rest's or a dish's own part (under its frame, which stays at its place for edit mode and the soy's pouring) drawn as offAt
    * says; the other pieces' parts left as they are (shown with them, the chopsticks' reach, a hidden box, lay white over every place's pair) */
   const placeAt = (p: THREE.Object3D, at: THREE.Matrix4 | null | undefined) => {
-    if (p.userData.restSeat === undefined && p.userData.soySeat === undefined) return
+    if (p.userData.restSeat === undefined && p.userData.soySeat === undefined && p.userData.cond === undefined) return
     const inner = p.children[0]
     if (!inner) return
     // (not pointed at where it isn't: put away, its place showed it named as the pointer went over the bare bar)
@@ -346,6 +352,9 @@ export const BarTableware = memo(function BarTableware() {
         const m = BASKETS.at.get(b)
         if (!m || !m.equals(p.matrixWorld)) { BASKETS.at.set(b, (m ?? new THREE.Matrix4()).copy(p.matrixWorld)); BASKETS.ver++ }
       }
+      // (item 1870: and each shelf of soy and seven spice, for the hands that take them up)
+      const sh = p.userData.condShelf as number | undefined
+      if (sh !== undefined) { p.updateWorldMatrix(true, false); CONDIMENTS.shelf.set(sh, (CONDIMENTS.shelf.get(sh) ?? new THREE.Matrix4()).copy(p.matrixWorld)) }
     }
     if (editing) {
       // (each piece drawn itself while it may be moved; the copy put away, made again after)
@@ -379,6 +388,8 @@ export const BarTableware = memo(function BarTableware() {
       <ShikiPapers />
       {/* (item 1349: the crumpled tissues in the baskets, dropped in by the customers, emptied as the shop shuts) */}
       <BasketBalls baskets={BASKETS_ALL} />
+      {/* (item 1870: the shared soy pots and seven spice up in the customers' hands, and what's falling from them) */}
+      <CondimentsHeld />
       {GRILL_COUNTERS.map((c, ci) => {
         const yaw = Math.atan2(-c.along.z, c.along.x), gate = BAR_GATES[ci]
         const base = first
@@ -427,16 +438,26 @@ export const BarTableware = memo(function BarTableware() {
                 </group>
               )
             })}
-            {/* the soy pot and the wasabi that each two places share, at the back between them: hung on the lip on a little shelf, their bin
-                under it on the counter (item 334) */}
+            {/* the soy pot and the seven spice that each two places share, at the back between them: hung on the lip on a little shelf, their bin
+                under it on the counter (item 334); item 1870: the shelf made again (blender/barsetting.py's cond_rack), the pot and the jar pieces of
+                their own in its two holes, off it while a customer has one in hand (the wasabi's little green jar now the seven spice's: wasabi's a
+                sashimi's, not a grill's) */}
             {sharedAlong(c).map((x, j) => {
               const a = seatLabel(base + 2 * j), b = 2 * j + 1 < c.seats ? seatLabel(base + 2 * j + 1) : null
               return (
                 <group key={`shared${j}`}>
                 <Movable id={`condiments${base}-${j}`} label={`醬料吊架（座位 ${b === null ? a : `${Math.min(a, b)}・${Math.max(a, b)}`}）`}>
-                  <group ref={keep(k++)} position={[x, BAR_TOP + 0.001, PLACE.rack]} {...nameOver('醬料吊架', '掛在吧台內側木板上的小木架，兩個座位共用的染付醬油壺與青瓷山葵罐')}>
-                    <StaticBatch plain><BarPiece name="BarCondRack" /></StaticBatch>
+                  <group ref={keep(k++)} position={[x, BAR_TOP + 0.001, PLACE.rack]} userData={{ condShelf: base + 2 * j }}
+                    {...nameOver('醬料吊架', '竹節掛鉤掛在吧台內側的小木架，兩個座位共用；底板的圓孔剛好卡住瓶身')}>
+                    <BarPiece name="BarCondRack" />
                   </group>
+                  {(['soy', 'spice'] as const).map((kind) => (
+                    <group key={kind} ref={keep(k++)} position={[x + COND_AT[kind][0], BAR_TOP + 0.001 + COND_AT[kind][1], PLACE.rack + COND_AT[kind][2]]}
+                      userData={{ cond: { shelf: base + 2 * j, kind } }}
+                      {...(kind === 'soy' ? nameOver('醬油壺', '染付青海波的醬油差し，客人拿去倒在醬油碟或淋在烤物上') : nameOver('七味罐', '青瓷的七味唐辛子罐，客人掀開蓋子撒在烤物上'))}>
+                      <group><BarPiece name={kind === 'soy' ? 'BarShoyu' : 'BarShichimi'} /></group>
+                    </group>
+                  ))}
                 </Movable>
                 {/* (the little waste basket the two places share, in front of their soy pot and wasabi: a piece of its own to be moved (the
                     owner's, 2026-11-12: it was in the bar's batch, not to be moved)) */}
@@ -752,7 +773,7 @@ const SETTING_URL = import.meta.env.BASE_URL + 'models/barSetting.glb'
 const settingPieces = new Map<string, THREE.Object3D>()
 /**
  * One of a place's things (blender/barsetting.py): the soy dish (in the plates' design `design`), a chopstick, the rest, the tissues, the
- * drawer and its case (in the walnut's board `grain`, one of four: the places' drawers aren't all cut from one), the shared soy pot and wasabi.
+ * drawer and its case (in the walnut's board `grain`, one of four: the places' drawers aren't all cut from one), the shared soy pot, seven spice and their shelf.
  * `fade`: its own materials, to be faded out (a pulled tissue).
  */
 export function BarPiece({ name, design, grain, fade, flat }: { name: string; design?: number; grain?: number; fade?: boolean; flat?: boolean }) {
@@ -789,7 +810,7 @@ export function BarPiece({ name, design, grain, fade, flat }: { name: string; de
         m.castShadow = /Tissue/.test(name)
         m.receiveShadow = true
       })
-      inkModel(base, (m) => /Slot|Sheet|Spoon/.test(m.name), { width: 0.0008, weld: true })
+      inkModel(base, (m) => /Slot|Sheet|Decal/.test(m.name), { width: 0.0008, weld: true })
       settingPieces.set(key, base)
     }
     // (laid flat on the bar, one sheet with its picture from above (the owner's, 2026-11-15: the soy dishes, the chopsticks and their rests))

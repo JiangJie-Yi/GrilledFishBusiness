@@ -4,6 +4,9 @@
 // the clamshells and the serving counter stacks them by it.
 // (item 1783, the owner's 「free_japanese_bento_box___3d_food_model.glb 外帶便當盒，可以拿來用」: a set with its rice, what's grilled of it
 // with a rice ball and fish or meat, goes out in the compartment bento instead (shops/grill/roasting/setBento), each in a cell of its own)
+// (item 1870's round, the owner's bento hardly ever seen: a set with a rice ball was one takeaway in a hundred. Now two grilled things or more go out in
+// it, whatever they are, if they fit its cells: plain rice with a pickled plum in its rice's where no rice ball's been asked for; one on its own, and
+// what's too big for its cells, two whole fish, still in the cedar box)
 import { KITCHEN_IDS, kitchenDish } from '@/data/kitchenDishes'
 import { FOOD_KINDS } from '@/data/foodKinds'
 import { SERVED_SHAPES } from '@/data/servedShapes'
@@ -33,7 +36,8 @@ export const SET_CELLS: Readonly<Record<SetCell, number>> = { rice: 1, main: 2, 
 /** what's a set's main: the fish and the rest of the sea, the meat (data/foodKinds' kinds; not the rice blood cake, listed with the meat: a
  * rice cake, the vegetables' cell's) */
 const MAINS: ReadonlySet<string> = new Set(FOOD_KINDS.filter((k) => k.zh === '海鮮' || k.zh === '肉').flatMap((k) => k.ids).filter((id) => id !== 'BloodCake'))
-/** the cell a grilled thing is meant for in the compartment bento (setPlan may lay a vegetable past the fish, where its own cell's full) */
+/** the cell a grilled thing is meant for in the compartment bento (setPlan may lay a vegetable past the fish, where its own cell's full, or a second
+ * main among the vegetables) */
 export const setCellOf = (id: string): SetCell => (id === 'Onigiri' ? 'rice' : MAINS.has(id) ? 'main' : 'side')
 
 /** how much smaller what's grilled lies in a takeaway's box than on a plate (item 331: a whole saury fits its main cell's length; item 1831: the
@@ -121,30 +125,37 @@ function fitCell(sizes: readonly LieSize[], r: CellRoom): { k: number; at: Laid[
   }
   return { k: k * Math.min(...own), at }
 }
+/** the fewest grilled things an order's bento has: one on its own is in the cedar box */
+export const SET_LEAST = 2
 /**
- * How an order's grilled things are laid in its bento: each in its own cell, laid out to fit it by its size (boxSize); one of its vegetables
- * laid past the fish in the long one instead where they all come out bigger so (a set's king oysters beside its saury); null if it can't go
- * in a bento (no rice ball, no fish or meat, more of any than its cell takes, or a cell still too crowded)
+ * How an order's grilled things are laid in its bento: its rice ball in the rice's cell, the rest shared out between the long one and the
+ * vegetables', each in its own unless they all come out bigger otherwise (a set's king oysters beside its saury, a second fish on the salad), by
+ * their sizes (boxSize); the long one, in front, never empty. Null if it can't go in a bento (fewer than SET_LEAST, a second rice ball, more of
+ * any than its cell takes, or a cell still too crowded)
  */
 export function setPlan(orders: readonly string[]): SetPlace[] | null {
-  const by: Record<SetCell, string[]> = { rice: [], main: [], side: [] }
-  for (const id of orders) if (boxFor(id) === 'cedar') by[setCellOf(id)].push(id)
-  if (!by.rice.length || !by.main.length || (Object.keys(by) as SetCell[]).some((c) => by[c].length > SET_CELLS[c])) return null
+  const ids = orders.filter((id) => boxFor(id) === 'cedar'), rice = ids.filter((id) => setCellOf(id) === 'rice'), rest = ids.filter((id) => setCellOf(id) !== 'rice')
+  if (ids.length < SET_LEAST || !rest.length || rice.length > SET_CELLS.rice || rest.length > SET_CELLS.main + SET_CELLS.side) return null
   let best: { big: number; plan: SetPlace[] } | null = null
-  for (let past = -1; past < (by.side.length > 1 && by.main.length < SET_CELLS.main ? by.side.length : 0); past++) {
-    const cells: Record<SetCell, string[]> = { rice: by.rice, main: past < 0 ? by.main : [...by.main, by.side[past]], side: by.side.filter((_, i) => i !== past) }
+  // (each way of sharing the rest out: a bit a thing, set for the long cell)
+  for (let way = 1; way < 1 << rest.length; way++) {
+    const cells: Record<SetCell, string[]> = { rice, main: rest.filter((_, i) => way & (1 << i)), side: rest.filter((_, i) => !(way & (1 << i))) }
+    if (cells.main.length > SET_CELLS.main || cells.side.length > SET_CELLS.side) continue
     let k = 1
     const plan = (['rice', 'main', 'side'] as const).flatMap((c) => {
       const f = fitCell(cells[c].map(boxSize), SET_TRAY[c])
       k = Math.min(k, f.k)
       return cells[c].map((id, i): SetPlace => ({ id, cell: c, ...f.at[i] }))
     })
-    // (how big they all come out; each in its own cell unless they'd be a twentieth bigger)
-    const big = plan.reduce((t, p) => t + p.k, 0) * (past < 0 ? 1.05 : 1)
+    // (how big they all come out; a twentieth less for each out of its own cell)
+    const away = plan.reduce((n, p) => n + (p.cell === setCellOf(p.id) ? 0 : 1), 0)
+    const big = plan.reduce((n, p) => n + p.k, 0) * 0.95 ** away
     if (k >= SET_CROWD_MIN && (!best || big > best.big)) best = { big, plan }
   }
   return best?.plan ?? null
 }
+/** whether a bento laid out as `plan` has plain rice in its rice's cell: no rice ball there (roasting/setBento puts it in) */
+export const plainRice = (plan: readonly SetPlace[]) => !plan.some((p) => p.cell === 'rice')
 /** (item 1824) how they're laid in the cedar box: all of them in its main cell, as big as it has room for them (however small that is: there's no
  * other box for them) */
 export function cedarPlan(orders: readonly string[]): SetPlace[] {
@@ -152,8 +163,7 @@ export function cedarPlan(orders: readonly string[]): SetPlace[] {
   const { at } = fitCell(ids.map(boxSize), CEDAR_CELL)
   return ids.map((id, i) => ({ id, cell: 'cedar', ...at[i] }))
 }
-/** whether what's grilled of an order goes in the compartment bento: its rice (a rice ball) and a main (fish or meat) among it, as a set has
- * them (data/menu's sets: a fish, a rice ball, shishito, king oyster and a potato), and all of it fits its cells (setPlan) */
+/** whether what's grilled of an order goes in the compartment bento: two things or more, and all of it fits its cells (setPlan) */
 export const setFits = (orders: readonly string[]) => setPlan(orders) !== null
 
 /** an order's packing: how many of its grilled pieces are laid in from the fire (Roasting's `items`), whether in the compartment bento
@@ -196,6 +206,6 @@ export function settleTiers(tiers: readonly number[]): number[] {
 /** what the clamshells on the serving counter say when pointed at (bar.ts's nameOver; their Japanese and English in data/tipText) */
 export const PULP_SAYS = { title: '外帶紙餐盒', hint: '玉子燒、炸物、手卷、小菜外帶裝在這裡｜三廚裝好蓋上扣好，跟便當一起裝袋給客人' }
 /** what the compartment bentos say (item 1783) */
-export const SET_SAYS = { title: '外帶定食便當', hint: '飯糰、烤魚或肉、烤蔬菜各放一格，蔬菜鋪在生菜絲上｜烤好一格一格放進去，壓上透明蓋，外場裝袋拿去收銀台' }
+export const SET_SAYS = { title: '外帶定食便當', hint: '點兩樣以上烤物裝這盒：飯、烤魚或肉、烤蔬菜各放一格，沒點飯糰就鋪白飯｜烤好一格一格放進去，壓上透明蓋，外場裝袋拿去收銀台' }
 /** what the cedar boxes say now the sets go out in their own (item 1783: 「外帶與外送的菜裝在這裡」 was every takeaway's) */
 export const CEDAR_SAYS = { title: '外帶便當', hint: '烤魚、串燒單點外帶裝在這個杉木折箱｜裝好蓋上蓋子、綁上繩子，外場拿去收銀台交給客人' }

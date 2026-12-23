@@ -6,7 +6,7 @@ import { TV_TEAMS, TV_WORDS, type TvPicture, type TvTeam } from '@/data/doorTvTe
 import type { Lang } from '@/data/i18n'
 import { unit2 } from '@/game/staff/commute'
 import {
-  TV_TIMES, ballGame, clockText, forecastFor, forecastOf, forecastWords, gameAt, headlineIndex, headlinesAt, newsOf, scoreWords, showName, tvShowAt,
+  TV_TIMES, ballGame, clockText, forecastFor, forecastOf, forecastWords, gameAt, headlineOn, headlinesAt, newsOf, scoreWords, showName, tvShowAt,
   type ForecastSky, type GameNow, type Headline, type TvShow,
 } from '@/game/world/doorTv'
 import { businessDay, sessionMinute } from '@/game/world/weather'
@@ -536,10 +536,7 @@ function drawNews(g: G, day: number, minute: number, t: number, lang: Lang, show
   g.drawImage(painted(`studio-${k}`, (c) => paintStudio(c, k)), 0, 0, W, H)
   anchor(g, k, f)
   // (what it's about: the sports news the night's result; the news its headlines one after another, the ball game's and the weather among them)
-  const list = headlinesAt(day, minute, lang)
-  let now: Headline
-  if (k === 'sports') now = list[0].pic === 'ballpark' ? list[0] : list[headlineIndex(minute, list.length)]
-  else now = list[headlineIndex(minute, list.length)]
+  const now = headlineOn(day, minute, lang)
   const fc = forecastFor(day, minute), sky = forecastOf(fc.day).sky
   const b = businessDay(day, minute)
   if (now.pic === 'ballpark' && gameAt(b, minute).phase === 'final') finalCard(g, b, lang)

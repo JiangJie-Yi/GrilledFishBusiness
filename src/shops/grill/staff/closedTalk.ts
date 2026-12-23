@@ -31,7 +31,7 @@ import { coolWithOwner } from '@/game/staff/doorGreet'
 import { SCOLD_NOW, stung } from '@/game/staff/scold'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { OPEN_AT } from '@/game/world/hours'
-import { CREW_BONDS, CREW_ROLES, ON_DUTY, OWNER_AT, OWNER_CHAT, SHOP, STAFF_GAZE, STAFF_IDLE, STAFF_TALK, STAFF_TIRED } from '@/game/world/shopState'
+import { CREW_BONDS, CREW_ROLES, DOOR_TV, ON_DUTY, OWNER_AT, OWNER_CHAT, SHOP, STAFF_GAZE, STAFF_IDLE, STAFF_TALK, STAFF_TIRED } from '@/game/world/shopState'
 import { crewBreath, crewPace, typedMs } from '@/game/world/speechPace'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { replaces } from '@/scene/kit/hot'
@@ -125,6 +125,8 @@ function exchange(a: string, first: string, b: string, answer: string, after = 0
 const FIGS = new Map<string, { list: THREE.Object3D[]; at: number }>()
 const AT_V = new THREE.Vector3()
 function whereIs(id: string): THREE.Vector3 | null {
+  // (item 1857: the TV over the way in, looked at by himself: staff/tvIdle)
+  if (id === 'tv') return DOOR_TV.on ? AT_V.set(DOOR_TV.x, DOOR_TV.y, DOOR_TV.z) : null
   const scene = S.scene
   if (!scene) return null
   let f = FIGS.get(id)

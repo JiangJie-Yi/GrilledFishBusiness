@@ -8,18 +8,20 @@ import { clearInk, clearInkShape, inkTogether } from '@/scene/render/inkHull'
 import { warmLater } from '@/scene/render/Prewarm'
 import { ALONG, nameOver, TAKEOUT } from '@/shops/grill/bar'
 import { pulpBoxSound } from '@/shops/grill/sounds/pulpSound'
-import { SET_SAYS } from '@/game/guests/takeoutPack'
+import { plainRice, SET_SAYS } from '@/game/guests/takeoutPack'
 import type { TakeoutOrder } from '@/game/guests/takeout'
+import { useStoveFood } from '@/shops/grill/kitchen/stoveFood'
+import { setRiceOf } from './setRice'
 import { BOX_INK, BOX_TIER, BOX_TIERS, BOX_Z0, BOX_Z1 } from './takeout'
 
 /**
  * The sets' compartment bentos (item 1783, the owner's 「free_japanese_bento_box___3d_food_model.glb 外帶便當盒，可以拿來用」: his bento box
  * made again low by blender/setbento.py, a grey plastic tray of 210 triangles, his plastic's grey and his salad baked onto it, and a clear
  * lid of 110): a
- * takeaway with a rice ball and fish or meat among what's grilled of it (game/guests/takeoutPack's setFits) is laid in one instead of the
+ * takeaway with two grilled things or more that fit its cells (game/guests/takeoutPack's setFits) is laid in one instead of the
  * cedar box, where that would stand and in the same stack (roasting/takeout's tiers: an order's either). Its pieces fly in from the fire as
  * the cedar box's do (Roasting's serveTo), each to its cell as its order's plan has it (game/guests/takeoutPack's setPlan, sized to what's
- * laid there): the rice ball on its side in the rice's, behind on the left; the fish or meat along the long one in front; the vegetables
+ * laid there): the rice ball on its side in the rice's, behind on the left (none ordered, plain rice with a pickled plum there: roasting/setRice); the fish or meat along the long one in front; the vegetables
  * on the salad, behind on the right (one past the fish, the vegetables' full). With all of it in, its lid's pressed on: brought down
  * over it front edge first, the back edge pushed down after it, a snap, the tray giving a little under it. Gone (into the order's kraft bag)
  * as a server takes the order out. Named when pointed at. Each shown tray one draw, its lid one (see-through: no shadow); round each its
@@ -67,7 +69,7 @@ function raycastShown(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Inters
 }
 const SAYS = nameOver(SET_SAYS.title, SET_SAYS.hint)
 
-type Slot = { g: THREE.Group; tray: THREE.Object3D; lid: THREE.Object3D; id: number; shutAt: number; snapped: boolean }
+type Slot = { g: THREE.Group; tray: THREE.Object3D; lid: THREE.Object3D; rice: THREE.Mesh; id: number; shutAt: number; snapped: boolean }
 /** (each frame, nothing made: no closures) the set waiting at a tier, its box out (from its first piece on its way into it), not taken */
 function setAt(tier: number): TakeoutOrder | undefined {
   for (const o of TAKEOUT.orders) if (o.set && !o.taken && !o.gone && o.tier === tier && (o.packed > 0 || !!o.opened)) return o
@@ -79,6 +81,7 @@ export const SetBoxes = memo(function SetBoxes({ at }: { at: () => THREE.Vector3
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
   const root = useRef<THREE.Group>(null)
   const atRef = useRef(at)
+  const food = useStoveFood()
   atRef.current = at
   const slots = useMemo(() => {
     const tray = gltf.scene.getObjectByName('dynamic_SetTray') as THREE.Mesh | undefined
@@ -86,6 +89,7 @@ export const SetBoxes = memo(function SetBoxes({ at }: { at: () => THREE.Vector3
     const mat = trayToon(tray.material as THREE.MeshStandardMaterial)
     // (their lines, one shape each for every tier's)
     const line = inkTogether([new THREE.Mesh(tray.geometry)], { width: BOX_INK, weld: true })
+    const riceShape = setRiceOf(food.shape([['BentoSides', 0]]))
     const clearLine = clearInkShape((gltf.scene.getObjectByName('dynamic_SetLid') as THREE.Mesh).geometry)
     return Array.from({ length: BOX_TIERS }, (_, k): Slot => {
       const t = tray.clone(true)
@@ -108,13 +112,20 @@ export const SetBoxes = memo(function SetBoxes({ at }: { at: () => THREE.Vector3
       // (after the lid itself, over what's in it)
       rim.renderOrder = 1
       lid.add(rim)
+      const rice = new THREE.Mesh(riceShape, food.mat)
+      rice.name = 'set-rice'
+      rice.receiveShadow = true
+      rice.raycast = raycastShown
+      rice.userData.inked = true
+      rice.visible = false
+      t.add(rice)
       const g = new THREE.Group()
       g.position.set(0, k * BOX_TIER, SET_Z)
       g.visible = false
       g.add(t)
-      return { g, tray: t, lid, id: -1, shutAt: -1, snapped: false }
+      return { g, tray: t, lid, rice, id: -1, shutAt: -1, snapped: false }
     })
-  }, [gltf])
+  }, [gltf, food])
   /** (the game's own clock for the lids: standing still with it paused) */
   const clock = useRef(0)
   // (dev: the slots and their clock, for tests/e2e's probe to stop the game at each beat of a lid pressed on)
@@ -130,6 +141,7 @@ export const SetBoxes = memo(function SetBoxes({ at }: { at: () => THREE.Vector3
       s.g.visible = !!o
       if (!o) { s.id = -1; continue }
       shown = true
+      s.rice.visible = !!o.plan && plainRice(o.plan)
       // (a new one at this tier: its lid off till all its food's in; one found already full (the page put in again) shut as it is)
       if (s.id !== o.id) { s.id = o.id; s.shutAt = o.packed >= o.items ? -99 : -1; s.snapped = s.shutAt < -1 }
       if (s.shutAt === -1 && o.packed >= o.items) s.shutAt = now

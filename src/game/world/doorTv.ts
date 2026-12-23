@@ -186,3 +186,9 @@ export function headlinesAt(day: number, minute: number, lang: TvLang): Headline
 }
 /** which of them is on now */
 export const headlineIndex = (minute: number, n: number) => Math.floor(dayMinute(minute) / HEADLINE_MIN) % Math.max(1, n)
+/** the one behind the newsreader at this moment: the night's result all through the sports news once it's over, else the one it's come round to (what
+ * those watching speak of too: tvWatch's tvTopic) */
+export function headlineOn(day: number, minute: number, lang: TvLang): Headline {
+  const list = headlinesAt(day, minute, lang)
+  return tvShowAt(minute) === 'sports' && list[0].pic === 'ballpark' ? list[0] : list[headlineIndex(minute, list.length)]
+}
