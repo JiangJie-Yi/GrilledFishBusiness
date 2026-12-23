@@ -43,7 +43,7 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { getClock } from '@/ui/kit/clockStore'
 import { BOSS_BED, CAT_FEED, CAT_PET, FIGURES, KITCHEN_FOLK, OWNER_GRILL, OWNER_OUT, SEATS_TAKEN, STORE_PASS, STORE_STATE, SUPPLIES, bossAway, ownerAway,
-  ownerFree } from '@/shops/grill/bar'
+  ownerFree, ownerReady } from '@/shops/grill/bar'
 import { PET_STROKES, petBeat, petCrouch, petLen, petWanted, strokeHand } from '@/game/world/catPet'
 import { CAT_PET_SAY } from '@/data/catPetLines'
 import { getEdit } from '@/shops/grill/edit'
@@ -533,6 +533,8 @@ export const LanternRound = memo(function LanternRound() {
       if (!canGo || !BOSS_BED.cat || !BOSS_BED.frame || (!STONE_CANDLE.force && !due) || handAt) return
       if (!STONE_CANDLE.force && !mayGoOut({ open, closing, free: CAT_FEED.free && !CAT_FEED.coming, atFire: VIEW_NOW.id === 'grill',
         onFire: OWNER_GRILL.over, onBoard: OWNER_GRILL.onBoard, sinceOpen: now - SHOP.openedAt, overdue: late })) return
+      // (item 1843: what's in his hands put down first, his tongs on their rest)
+      if (!ownerReady('lantern')) return
       const boss = scene.getObjectByName('BossFollow')
       if (!boss) return
       // (his way: from where he stands at his place, out the way he goes to a cat at the door, to where he stands at the window)

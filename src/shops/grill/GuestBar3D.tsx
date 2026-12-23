@@ -189,7 +189,7 @@ import { LINES } from '@/data/lines'
 import { looksOf, openRoom, penaltyOf, visitRoom } from '@/game/guests/restroom'
 import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
 import { ownerCoal } from '@/game/kitchen/fireTend'
-import { backAlong, ownerRound, rightTo } from './bar'
+import { backAlong, ownerReady, ownerRound, rightTo } from './bar'
 import { HELP_AFTER, HELP_FILL, RUNNER_AFTER, bowlRunGoes, bowlsBeforeFood, bowlsByServers, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SETTING_OFF, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED, BASKETS } from './bar'
 import { drawCarried } from './guestbar/carried'
@@ -5464,7 +5464,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (HAND_WASH.ask === 'wash' && !SHOP.leaving && !(open && ownerServes)) {
       if (bossWash.current) { bossWash.current.manual = true; HAND_WASH.ask = null }
       // (item 1836: the hood first, the doors just open; asked meanwhile, he goes once it's on)
-      else if (ownerFree('wash') && !bossAway() && !HOOD_DUTY.wait) {
+      // (item 1843: and what's in his hands put down, his tongs on their rest)
+      else if (ownerFree('wash') && !bossAway() && !HOOD_DUTY.wait && ownerReady('wash')) {
         HAND_WASH.ask = null
         const from = bossNow(), path = errandWay(from, washSpot())
         // (item 1836: turned as he stood, as for the floor's jobs (item 1386): on his phone, his back to the fire, he was turned round to it in a frame)
@@ -5476,7 +5477,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     HAND_WASH.boss = (!!bossWash.current?.manual && bossWash.current.phase !== 'back')
       || (open && ownerServes && waiters.current.some((x) => x.phase === 'handGo' || x.phase === 'handwash'))
     if (open && !SHOP.leaving && !bossWash.current && PILE.saidDay !== SHOP.day && bossCleans(SHOP.day, PILE.n)
-      && performance.now() - SHOP.openedAt > 9000 && (ownerServes || (ownerFree('wash') && !bossAway() && !HOOD_DUTY.wait))) {
+      && performance.now() - SHOP.openedAt > 9000 && (ownerServes || (ownerFree('wash') && !bossAway() && !HOOD_DUTY.wait && ownerReady('wash')))) {
       PILE.saidDay = SHOP.day
       STAFF_SAY.say('owner', PILE_LINE)
       if (ownerServes) PILE.n = 0
@@ -5549,7 +5550,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const want = ownerCoal(W)
       job.hold = want !== 'no'
       bossCoalFor.current = want === 'go' ? bossCoalFor.current + step : 0
-      if (bossCoalFor.current < COAL_OFF_S) return
+      // (item 1843: his tongs down on their rest first)
+      if (bossCoalFor.current < COAL_OFF_S || !ownerReady('coal')) return
       bossCoalFor.current = 0
       takeFromCrate()
       const from = bossNow(), path = rightTo(errandWay(from, coalBay), coalBay)
@@ -8285,7 +8287,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (the walker drawn as him by now (ownerRice's render, its figure told as his): off; till then held here, no job of the plater's
           // taken up meanwhile (pl.owner))
           else if (pl.owner) { if (platerObj.current && FIGURES.get(platerObj.current) === 'owner') { ow.on = true; riceRun() } }
-          else if (performance.now() - ow.saidAt > RICE_GO_AFTER_MS && ownerFree('plate') && !bossAway() && CAT_FEED.free) {
+          else if (performance.now() - ow.saidAt > RICE_GO_AFTER_MS && ownerFree('plate') && !bossAway() && CAT_FEED.free && ownerReady('plate')) {
             pl.owner = true
             setOwnerRice(true)
           }

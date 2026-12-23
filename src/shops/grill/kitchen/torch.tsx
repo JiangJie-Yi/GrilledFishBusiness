@@ -32,7 +32,9 @@ import { SOFT_DOT } from '@/scene/effects/softDot'
 import { inkModel } from '@/scene/render/inkHull'
 import { warmLater } from '@/scene/render/Prewarm'
 import { tick } from '@/scene/kit/speed'
-import { ALONG, COOK_NOTCH, FETCHER, FIRE_FLARE, FIRE_SHIFT, HELPER_OUT, LAY, OWNER_GRILL, PLATER_OUT, SEATS_TAKEN, seenLately, tipOver } from '@/shops/grill/bar'
+import { ALONG, COOK_NOTCH, FETCHER, FIRE_FLARE, FIRE_SHIFT, HELPER_OUT, LAY, OWNER_DUE, OWNER_GRILL, PLATER_OUT, SEATS_TAKEN, SEEN, seenLately, tipOver } from '@/shops/grill/bar'
+import { isDue } from '@/game/staff/ownerDue'
+import { TONGS_HAND } from '@/shops/grill/staff/bossTongs'
 import { getEdit } from '@/shops/grill/edit'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { CHEF_CARRY, CHEF_TRIP } from '@/shops/grill/roasting/crew'
@@ -282,7 +284,7 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
         NOW.heat = heat.current ?? 0
         NOW.bed = fire.current ?? 0
         NOW.ownerHere = ownerHere
-        NOW.ownerFree = ownerHere && CHEF_CARRY.key === null && CHEF_TURN.key === null && !OWNER_GRILL.fanning && now > OWNER_GRILL.fanUntil && now > OWNER_GRILL.dabUntil && now > OWNER_GRILL.pierceUntil + 300
+        NOW.ownerFree = ownerHere && CHEF_CARRY.key === null && CHEF_TURN.key === null && !OWNER_GRILL.fanning && now > OWNER_GRILL.fanUntil && now > OWNER_GRILL.dabUntil && now > OWNER_GRILL.pierceUntil + 300 && !isDue(OWNER_DUE, SEEN.ms)
         NOW.secondFree = !!sec && seenLately(CHEF_TRIP.seenAt) && CHEF_TRIP.phase === 'idle' && !FETCHER.busy && PLATER_OUT.id !== sec && HELPER_OUT.id !== sec
           && HELPER_OUT.queued === 0 && ON_DUTY.in.has(sec)
         const who = torchCall(NOW)
@@ -313,7 +315,8 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
     // waiting on him before it's taken up and before it's let go of till his hands are at its place (last frame's: the owner's drawn ones,
     // the second cook's reach the way he's turned; game/kitchen/torch's torchTick)
     let there = true
-    if (TORCH.who === 'owner') there = Math.hypot(OWNER_GRILL.hand.x - TORCH.rest.x, OWNER_GRILL.hand.z - TORCH.rest.z) < THERE_R
+    // (item 1843: his tongs down on their rest first, and his hand back from it)
+    if (TORCH.who === 'owner') there = !TONGS_HAND.busy && Math.hypot(OWNER_GRILL.hand.x - TORCH.rest.x, OWNER_GRILL.hand.z - TORCH.rest.z) < THERE_R
     else if (TORCH.who === 'second' && TORCH.body) {
       const e = TORCH.body.matrixWorld.elements, f = Math.hypot(e[8], e[10]) || 1
       there = Math.hypot(e[12] + (e[8] / f) * SECOND_OUT.reach - TORCH.rest.x, e[14] + (e[10] / f) * SECOND_OUT.reach - TORCH.rest.z) < THERE_R

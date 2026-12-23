@@ -47,6 +47,7 @@ import { CLEANER_SCRUBS, DISH_SOAP, DISH_SOAP_SQUEEZES, TOILET_CLEANER, takeDose
 import { SOAP_PUMP } from '@/game/service/handWash'
 import { bookBath, newBathQueue, settleFor } from '@/game/staff/dormBath'
 import type { StoolRest } from '@/game/staff/stoolTidy'
+import { newDue, readyFor } from '@/game/staff/ownerDue'
 import { minutesNow } from '@/ui/kit/clockStore'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { yen as ofYen } from '@/data/osaka'
@@ -574,6 +575,14 @@ export const ownerFree = (by: OwnerJob) => OWNER_OUT.by === null || OWNER_OUT.by
 /** the day put away (the shop shut): whatever job has him lets him go, its round dropped with it. (Item 1836) but not out at the stone lantern, nor
  * washing up: those rounds go on by themselves and let him go as they end; let go of here as well there were two of him till he was back */
 export const ownerBack = () => { if (OWNER_OUT.by && OWNER_OUT.by !== 'lantern' && OWNER_OUT.by !== 'wash') ownerAway(OWNER_OUT.by, false) }
+/** (item 1843) which of the floor's jobs wants him off his fire just now (game/staff/ownerDue): his hands empty first, his tongs put down on their rest (`clear`,
+ * Boss's each frame). They stayed up in the air where he'd stood */
+export const OWNER_DUE = keep(import.meta.hot, 'OWNER_DUE', newDue<OwnerJob>())
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __ownerDue: OWNER_DUE })
+/** asked each time round by a job that wants him, nothing else keeping him from it: true, he's off on it now */
+export const ownerReady = (by: OwnerJob) => readyFor(OWNER_DUE, by, SEEN.ms)
+/** (item 1843) whether he's at his fire, to take things on and off it: seen there just now, and not off on a job since */
+export const atHisFire = () => seenLately(OWNER_GRILL.seenAt) && !OWNER_OUT.on
 /** (item 1836) asked every frame by a job with a round of its own (washing up; his rice of an afternoon, item 1580, on the plater's way): its round under way,
  * it has him if nobody else does; none under way, it hasn't. Its round gone with the bar it was begun in (put in the scene afresh by a hot update), he'd be put
  * away for good */
@@ -2162,6 +2171,9 @@ export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, sta
    * the fire, taken off it, turned over where it stands), how far on he is with it (0..1, game/staff/fireActs), how free his tongs' hand is (0 as they
    * touch it), which way round he goes with it (±1), and how far round its rod his tongs are (`wind`, radians) */
   beat: { id: null as null | 'lay' | 'lift' | 'turn', t: 0, free: 1, side: 1, wind: 0 },
+  /** (item 1843) something of it still his to see to before he's off on a job of the floor's (OWNER_DUE): in his tongs, being turned over, seasoned, fanned; or done
+   * on the fire and not off it yet (`done`: Roasting's runChef, each time round) */
+  toDo: false, done: false,
   /** (item 1829) what his eyes are on: where (the world), and whether there's anything; and where what he's seasoning stands (the world: the top of it,
    * what his hand goes out over), how long he's at it (`dabUntil` less when he began, ms) */
   look: new THREE.Vector3(), looking: false, dabAt: new THREE.Vector3(), dabFor: 900 })
