@@ -517,10 +517,12 @@ export function putBack(m: THREE.Mesh, moved = false) {
     if (WORLD.outs.length > 200) WORLD.outs.shift()
   }
 }
-/** given back (the room's merge undone): drawn by itself again, its `visible` as its code last set it */
+/** given back (the room's merge undone): drawn by itself again, its `visible` as its code last set it. (item 1833: MERGE_TURNS told that nothing's where it was in it:
+ * merged again somewhere else, it was still where it had been to what keeps the room's picture, and left there once carried off) */
 export function giveBack(m: THREE.Mesh) {
   const st = STATE.get(m)
   if (!st) return
+  MERGE_TURNS.many = true
   unroot(m)
   HIDDEN.delete(m)
   // (one merged away before a hot update of this file: its own accessor and clone let go of, its `visible` a plain property again)

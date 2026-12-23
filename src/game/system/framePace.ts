@@ -115,6 +115,10 @@ export function holdPace(p: Pace, s: number = PACE.HOLD_S) {
   p.low = 0
 }
 
+/** (item 1833) whether this stretch is to tell how fast it is with all of it drawn, nothing of the still room kept (scene/render/keptRoom): a try without the 30, or
+ * a size up; and the first one drawn smaller, to see if that helps: what's kept would be kept anew at its new size just then */
+export const seesWhole = (p: Pace) => p.trying || p.before > 0
+
 /** the typical one of a stretch's frames, as frames a second */
 const typical = (l: number[]) => 1 / l.sort((a, b) => a - b)[l.length >> 1]
 /** a frame of `dt` real seconds (`ever`: as long as it would have been with all of it drawn): 'down' when it's just stepped down, 'up' when it's just stepped

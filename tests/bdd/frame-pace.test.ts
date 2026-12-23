@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { PACE, STEPS, holdPace, newPace, paceFrame, type Pace } from '@/game/system/framePace'
+import { PACE, STEPS, holdPace, newPace, paceFrame, seesWhole, type Pace } from '@/game/system/framePace'
 
 /** `seconds` of frames at `fps` (every `hitchEvery` frames one of `hitch` seconds instead); what it did along the way */
 function run(p: Pace, seconds: number, fps: number, hitch?: { every: number; s: number }) {
@@ -142,12 +142,12 @@ feature('畫面變慢時自動降畫質，偶爾的卡頓不算，恢復了就�
 
   scenario('鏡頭停著時畫得比較快的電腦：清晰度照拖動時的速度決定，不會一停就升、一拖又降（第 1833 項第二輪）', ({ given, when, then, and }) => {
     /** four times over: the camera dragged about for ten seconds, then left alone for a minute, on a screen with so many canvas pixels for one of its own. `ever`: how many
-     * frames a second with all of it drawn, at one for one; at rest so many times as quick, but while it tries (drawn whole for that). What it did, and the slowest it went */
+     * frames a second with all of it drawn, at one for one; at rest so many times as quick, but while it's to see (drawn whole for that). What it did, and the slowest it went */
     const about = (dpr: number, ever: number, quicker: number, told = true) => {
       const p = warmed(), acts: string[] = [], most = (level: number) => (STEPS[level].hold ? 30 : 60)
       const full = (level: number) => { const d = STEPS[level].dpr ?? dpr; return ever / (0.35 + 0.65 * d * d) }
       for (let i = 0; i < 4; i++) for (const [secs, rest] of [[10, false], [60, true]] as const) for (let t = 0; t < secs;) {
-        const whole = 1 / Math.min(full(p.level), most(p.level)), dt = rest && !p.trying ? 1 / Math.min(quicker * full(p.level), most(p.level)) : whole, act = paceFrame(p, dt, told ? whole : dt)
+        const whole = 1 / Math.min(full(p.level), most(p.level)), dt = rest && !seesWhole(p) ? 1 / Math.min(quicker * full(p.level), most(p.level)) : whole, act = paceFrame(p, dt, told ? whole : dt)
         t += dt; if (act) acts.push(`${act}${p.level}`)
       }
       return acts
@@ -159,6 +159,28 @@ feature('畫面變慢時自動降畫質，偶爾的卡頓不算，恢復了就�
     then('換的次數都不比停著沒有比較快時多', () => {
       for (const dpr of [1, 1.25, 2]) for (const ever of [18, 26, 32, 36, 42, 48, 58, 70]) for (const quicker of [1.15, 1.4, 1.8]) expect(about(dpr, ever, quicker).length, `${dpr} ${ever} ${quicker}: ${about(dpr, ever, quicker)}`).toBeLessThanOrEqual(about(dpr, ever, 1).length)
     })
+  })
+
+  scenario('鏡頭停著時畫小一階，看有沒有幫助的那一段也照舊畫：留著的房間正要照新的大小重留，不拿來比（第 1833 項第二輪）', ({ given, when, then, and }) => {
+    /** a minute at rest on a machine held up by its graphics, 22 frames a second with all of it drawn at one for one, a tenth more from what's kept; that's kept anew for three seconds
+     * each time the size changes, at 20 a second (`aside`: not while this says it's drawn whole) */
+    const atRest = (aside: (p: Pace) => boolean) => {
+      const p = newPace(2), acts: string[] = [], seen: boolean[] = []
+      let size = 2, anew = 0
+      for (let t = 0; t < 60;) {
+        if (p.level !== size) { size = p.level; anew = 3 }
+        const whole = aside(p), keeping = !whole && anew > 0, ever = Math.min(byPixels(22)(p.level), 30), fps = keeping ? 20 : whole ? ever : Math.min(1.1 * byPixels(22)(p.level), 30), act = paceFrame(p, 1 / fps, 1 / (keeping ? fps : ever))
+        if (!whole) anew -= 1 / fps
+        t += 1 / fps
+        if (act) { acts.push(`${act}${p.level}`); seen.push(seesWhole(p)) }
+      }
+      return { p, acts, seen }
+    }
+    given('固定每秒 30 格還撐不住的電腦', (w) => { w.now = atRest(seesWhole); w.was = atRest((p) => p.trying) })
+    then('畫小一階，那一段照舊畫', (w) => { expect(w.now.acts[0]).toBe('down3'); expect(w.now.seen[0]).toBe(true) })
+    and('撐住了，就停在那裡', (w) => { expect(w.now.p.stuck).toBe(false); expect(w.now.p.level).toBe(3) })
+    when('要是拿重留的那幾秒來比', () => {})
+    then('就會以為畫小沒有用，畫回原來大小，之後也不再試', (w) => { expect(w.was.acts.slice(0, 2)).toEqual(['down3', 'up2']); expect(w.was.p.stuck).toBe(true) })
   })
 
   scenario('降到底還是慢很多：記下來，下次開頁用低一級的畫質（第 1833 項）', ({ given, when, then, and }) => {

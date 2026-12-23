@@ -4,6 +4,7 @@ import { feature, scenario } from './bdd'
 import { H, W, apart, softCard, type Cloth } from '../softCard'
 import { HELD } from '@/game/system/framePace'
 import { CELLS, cellDrawing } from '@/scene/render/cellRuns'
+import { holdPacer } from '@/scene/render/FramePacer'
 import { inkModel } from '@/scene/render/inkHull'
 import { WINDOW_SWINGS } from '@/scene/render/indoorSun'
 import { KEPT, PACE, dotsOf, farOf, forgetKept, keepRoom, keepable, keptRoomTemplates, placesIn } from '@/scene/render/keptRoom'
@@ -24,10 +25,10 @@ const slats = (hole: (at: THREE.Vector3) => boolean) => { const map = new THREE.
 function shop(w: World, parts = 1, { past = 0, ...can }: { links?: boolean; copies?: boolean; samples?: boolean; rough?: boolean; past?: number } = {}) {
   now = 1000
   vi.spyOn(performance, 'now').mockImplementation(() => now)
-  MERGE_TURNS.spans.length = 0; MERGE_TURNS.many = false
   for (const m of w.pieces ?? []) giveBack(m)
+  MERGE_TURNS.spans.length = 0; MERGE_TURNS.many = false
   // (nothing's small here, but where it's said to be: on a picture of so few dots nothing is)
-  Object.assign(PACE, { atOnce: 100, look: 3000, wait: 5000, glance: 700, soon: 600, small: 0, pages: 0.5, owed: 12000, weigh: Infinity }); WINDOW_SWINGS.clear(); KEPT.aside = HELD.on = false
+  Object.assign(PACE, { atOnce: 100, look: 3000, wait: 5000, glance: 700, soon: 600, small: 0, pages: 0.5, owed: 12000, weigh: Infinity, warm: 0 }); WINDOW_SWINGS.clear(); KEPT.aside = HELD.on = false; KEPT.holdTill = 0
   for (const k of ['jgsWin1', 'jgsIndoorDay', 'jgsIndoor0']) (THREE.ShaderLib.standard.uniforms as Record<string, THREE.IUniform>)[k].value.fill(0)
   w.card = Object.assign(softCard(parts, past), can)
   w.scene = new THREE.Scene(); w.camera = new THREE.PerspectiveCamera(50, W / H, 0.5, 40); w.camera.position.set(0, 4, 9); w.camera.lookAt(0, 0.5, 0)
@@ -251,6 +252,18 @@ feature('鏡頭不動時，不動的房間只畫一次（第 1833 項）', () =>
     then('當格就空了', same)
     when('再把一個推到旁邊', (w) => { w.plates[4].position.z += 0.9; takeOut(w.plates[4], 'moved'); w.frame(3) })
     then('原來的地方也空了', same)
+    and('放著，又都不用畫了', (w) => { expect(others(w.rest(5))).toEqual([]); same(w) })
+  })
+
+  scenario('整間的合併拆掉重做，一件趁這時候挪了位置，後來端走，那裡就空了', ({ given, when, then, and }) => {
+    given('留好了', settled)
+    when('合併全部拆開，一件往旁邊挪，再併起來，放了一陣子', (w) => {
+      w.room.removeFromParent(); for (const m of w.pieces) giveBack(m)
+      w.pieces[5].position.x -= 1.3; w.mergeIn('again', w.pieces, 2); w.got = w.rest(9)
+    })
+    then('又都留著，挪過的在新的地方', (w) => { expect(others(w.got)).toEqual([]); same(w) })
+    when('把那一件端走', (w) => { w.pieces[5].removeFromParent(); takeOut(w.pieces[5], 'hidden'); w.frame(3) })
+    then('當格就空了', same)
     and('放著，又都不用畫了', (w) => { expect(others(w.rest(5))).toEqual([]); same(w) })
   })
 
@@ -668,6 +681,8 @@ feature('鏡頭不動時，不動的房間只畫一次（第 1833 項）', () =>
 
   /** a machine that takes so long (ms) for a picture drawn as ever, and so long for one from what's kept */
   const machine = (w: World, ever: number, kept: number) => { w.ever = ever; w.quick = kept; PACE.weigh = 2000; const { goesOn } = w; w.goesOn = () => { now += (KEPT.left ? w.quick : w.ever) - FRAME; goesOn() } }
+  /** (so many seconds of it, the camera where it is: how much of the frames from what's kept) */
+  const keeps = (w: World, s: number) => { let n = 0, all = 0; for (const till = now + s * 1000; now < till; all++) { w.frame(); if (KEPT.left) n++ } return n / all }
   scenario('留著畫比較慢的電腦，量三次就不再用（內顯鋪一張滿版的圖，也可能比重畫還慢）', ({ given, when, then, and }) => {
     given('照舊畫一格 40 毫秒、留著畫一格 43 毫秒的電腦', (w) => { shop(w); machine(w, 40, 43) })
     when('鏡頭停下來', (w) => { w.got = w.frame(45) })
@@ -697,26 +712,24 @@ feature('鏡頭不動時，不動的房間只畫一次（第 1833 項）', () =>
   })
 
   scenario('剛停下來時比較快，看久了反而比較慢的電腦（店裡東西來來去去，一直在重畫），也自己停', ({ given, when, then, and }) => {
-    /** (so many seconds of it, the camera where it is) */
-    const watched = (w: World, s: number) => { const till = now + s * 1000; while (now < till) w.frame() }
-    given('照舊畫一格 40 毫秒、剛留好時一格 33 毫秒的電腦，停了幾秒', (w) => { shop(w); machine(w, 40, 33); watched(w, 6); expect(KEPT.left).toBeGreaterThan(5) })
-    when('鏡頭沒動，留著畫的變成一格 45 毫秒，看了一分鐘', (w) => { w.quick = 45; watched(w, 60) })
+    given('照舊畫一格 40 毫秒、剛留好時一格 33 毫秒的電腦，停了幾秒', (w) => { shop(w); machine(w, 40, 33); keeps(w, 6); expect(KEPT.left).toBeGreaterThan(5) })
+    when('鏡頭沒動，留著畫的變成一格 45 毫秒，看了一分鐘', (w) => { w.quick = 45; keeps(w, 60) })
     then('就照舊畫了，記憶體也還回去', (w) => { expect(KEPT.why).toBe('no quicker'); expect(others(w.frame()).length).toBeGreaterThan(6); expect(w.card.alive.size).toBeLessThan(2); same(w) })
-    when('換一台每秒固定畫 30 格的，留著畫的每十格有一格趕不上', (w) => { shop(w); HELD.on = true; machine(w, 33.3, 33.4); watched(w, 6); w.got = KEPT.left; w.quick = 36; watched(w, 60) })
+    when('打烊了再試，照舊畫一格 21 毫秒，留著畫還是比較慢：23', (w) => { w.ever = 21; w.quick = 23; w.got = keeps(w, 30) })
+    then('幾秒就又停用，不必再看半分鐘', (w) => { expect(w.got).toBeGreaterThan(0.1); expect(w.got).toBeLessThan(0.4); expect(KEPT.left).toBe(0); same(w) })
+    when('換一台每秒固定畫 30 格的，留著畫的每十格有一格趕不上', (w) => { shop(w); HELD.on = true; machine(w, 33.3, 33.4); keeps(w, 6); w.got = KEPT.left; w.quick = 36; keeps(w, 60) })
     then('也一樣：一格趕不上就看得出頓', (w) => { expect(w.got).toBeGreaterThan(5); expect(KEPT.why).toBe('no quicker'); same(w) })
     when('換一台，火一下大一下小，整間每兩三秒就要從頭再留一次，重畫的那幾格特別久', (w) => {
-      shop(w); PACE.atOnce = 3; machine(w, 40, 33); watched(w, 6); w.got = KEPT.left
+      shop(w); PACE.atOnce = 3; machine(w, 40, 33); keeps(w, 6); w.got = KEPT.left
       const { goesOn } = w
       let was = KEPT.passes, n = 0
       w.goesOn = () => { goesOn(); if (++n % 120 > 59) w.fire.intensity *= 4; now += 160 * (KEPT.passes - was); was = KEPT.passes }
-      watched(w, 80)
+      keeps(w, 80)
     })
     then('從頭留的那幾格也算進去，一樣停', (w) => { expect(w.got).toBeGreaterThan(5); expect(KEPT.why).toBe('no quicker'); same(w) })
   })
 
   scenario('店裡忙起來，兩種畫法都變慢的，或只慢了一陣子的，接著留', ({ given, when, then, and }) => {
-    /** (of the frames of so many seconds, how many from what's kept) */
-    const keeps = (w: World, s: number) => { let n = 0, all = 0; for (const till = now + s * 1000; now < till; all++) { w.frame(); if (KEPT.left) n++ } return n / all }
     given('照舊畫一格 40 毫秒、留著畫一格 33 毫秒的電腦，停了幾秒', (w) => { shop(w); machine(w, 40, 33); keeps(w, 6) })
     when('客人多了：照舊畫要 56 毫秒，留著畫 45', (w) => { w.ever = 56; w.quick = 45 })
     then('讓開兩秒比一比，還是比較快，就接著留', (w) => { expect(keeps(w, 60)).toBeGreaterThan(0.9); expect(KEPT.left).toBeGreaterThan(5); same(w) })
@@ -725,6 +738,43 @@ feature('鏡頭不動時，不動的房間只畫一次（第 1833 項）', () =>
     then('也接著留：沒有比較慢，打烊後又用得到', (w) => { expect(keeps(w, 60)).toBeGreaterThan(0.9); expect(KEPT.left).toBeGreaterThan(5); same(w) })
     when('別的程式忙了十幾秒，之後又跟原來一樣', (w) => { w.ever = 56; w.quick = 70; keeps(w, 14); w.quick = 45 })
     then('也接著留', (w) => { expect(keeps(w, 60)).toBeGreaterThan(0.8); expect(KEPT.left).toBeGreaterThan(5); same(w) })
+  })
+
+  scenario('剛開頁、剛開店關店的那幾秒，快慢不算數', ({ given, when, then, and }) => {
+    given('照舊畫一格 40 毫秒的電腦；剛開頁的十秒裡還有東西在進來，留著畫反而要 60 毫秒', (w) => { shop(w); PACE.warm = 10000; machine(w, 40, 60); w.got = keeps(w, 9.5) })
+    then('照樣留著，不會因此就不用了', (w) => { expect(w.got).toBeGreaterThan(0.85); expect(KEPT.left).toBeGreaterThan(5); same(w) })
+    when('東西都進來了，留著畫一格 33 毫秒', (w) => { w.quick = 33; w.got = keeps(w, 30) })
+    then('那時候才讓開一秒比一比，比較快，接著留', (w) => { expect(w.got).toBeGreaterThan(0.9); expect(KEPT.ever).toBeCloseTo(40, 0); expect(KEPT.quick).toBeCloseTo(33, 0) })
+    when('換個地方看，正要比就開店了：頭幾秒留著畫一格 90 毫秒，之後 42，照舊畫 50', (w) => { w.camera.position.x += 0.3; w.ever = 50; w.quick = 90; keeps(w, 1.2); holdPacer(); keeps(w, 5.9); w.quick = 42; w.got = keeps(w, 30) })
+    then('頭幾秒不算，接著留', (w) => { expect(w.got).toBeGreaterThan(0.9); expect(KEPT.quick).toBeCloseTo(42, 0); same(w) })
+    when('換個地方看，鏡頭飛過去', (w) => { w.camera.position.x += 0.3; holdPacer(undefined, true); w.ever = 40; w.quick = 33; keeps(w, 5) })
+    then('一停下來就比，不必等', () => { expect(KEPT.ever).toBeCloseTo(40, 0); expect(KEPT.quick).toBeCloseTo(33, 0) })
+  })
+
+  scenario('讓開來量照舊畫有多快，剛好切走分頁：不在的那段時間不算', ({ given, when, then, and }) => {
+    /** (the page out of sight for ten seconds, each time it's just stood aside) */
+    const away = (w: World) => { const { goesOn } = w; let was = 0; w.goesOn = () => { goesOn(); if (was && !KEPT.left) now += 10000; was = KEPT.left } }
+    given('照舊畫一格 40 毫秒、留著畫一格 43 毫秒的電腦，每次一讓開就切走分頁十秒', (w) => { shop(w); machine(w, 40, 43); away(w) })
+    when('看了一陣子', (w) => { w.frame(400) })
+    then('照舊畫的還是一格 40 毫秒，一樣停用', (w) => { expect(KEPT.ever).toBeCloseTo(40, 0); expect(KEPT.why).toBe('no quicker'); expect(KEPT.left).toBe(0); same(w) })
+    when('換一台看久了才比較慢的，也一樣', (w) => { shop(w); machine(w, 40, 33); keeps(w, 6); w.got = KEPT.left; away(w); w.quick = 45; w.frame(1500) })
+    then('也停用', (w) => { expect(w.got).toBeGreaterThan(5); expect(KEPT.ever).toBeCloseTo(40, 0); expect(KEPT.why).toBe('no quicker'); expect(KEPT.left).toBe(0); same(w) })
+    and('調清晰度的不會以為照舊畫很慢', () => { expect(KEPT.saves).toBe(0) })
+  })
+
+  scenario('因為比較慢停用以後，照舊畫一格快了三分之一以上（打烊了），就再試', ({ given, when, then, and, but }) => {
+    given('照舊畫一格 42 毫秒、留著畫一格 45 毫秒的電腦，已經停用', (w) => { shop(w); machine(w, 42, 45); keeps(w, 15); expect(KEPT.why).toBe('no quicker'); w.passes = KEPT.passes })
+    when('客人少了些，照舊畫一格 30 毫秒', (w) => { w.ever = 30; w.quick = 24; keeps(w, 40) })
+    then('還不試', (w) => { expect(KEPT.passes).toBe(w.passes); expect(w.card.alive.size).toBeLessThan(2); same(w) })
+    when('打烊了：照舊畫一格 21 毫秒，留著畫 17', (w) => { w.ever = 21; w.quick = 17; w.got = keeps(w, 30) })
+    then('自己又留起來', (w) => { expect(w.got).toBeGreaterThan(0.85); expect(KEPT.quick).toBeCloseTo(17, 0); same(w) })
+    when('隔天開店，又是 42 和 45', (w) => { w.ever = 42; w.quick = 45; keeps(w, 60) })
+    then('又停用', (w) => { expect(KEPT.left).toBe(0); expect(w.card.alive.size).toBeLessThan(2); same(w) })
+    when('鏡頭換到安靜的角落：21 和 17', (w) => { w.camera.position.x += 0.3; w.ever = 21; w.quick = 17; w.got = keeps(w, 20) })
+    then('那裡留著畫', (w) => { expect(w.got).toBeGreaterThan(0.85); same(w) })
+    when('再回到忙的地方', (w) => { w.camera.position.x -= 0.3; w.ever = 42; w.quick = 45; w.passes = KEPT.passes; w.got = keeps(w, 30) })
+    but('這裡比較慢是知道的，不必再試一輪', (w) => { expect(KEPT.passes).toBe(w.passes); expect(w.got).toBe(0) })
+    and('記憶體也還回去', (w) => { expect(w.card.alive.size).toBeLessThan(2); same(w) })
   })
 
   scenario('比較快的，或本來就跟得上螢幕的，一直留著', ({ given, when, then, and }) => {

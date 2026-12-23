@@ -57,20 +57,22 @@ const REST_MS = 300, STILL_MS = 400
  * `soon`; ms); how much of the picture a small thing is at the most, and how high the pages of such ones are, of the picture's height; how many draws all
  * this may have cost over what it's spared, before it's left alone for a while (`owed`; of a shop with more in it, what it is to keep it all AT_FIRST times over).
  * (The tests' to change: a machine that can hardly draw any more, a shop where all goes faster, a picture of so few dots that nothing in it is small) */
-export const PACE = { atOnce: 100, look: 3000, wait: 5000, glance: 700, soon: 600, small: 0.012, pages: 0.3, owed: 40000, weigh: 2000, watch: 10000 }
+export const PACE = { atOnce: 100, look: 3000, wait: 5000, glance: 700, soon: 600, small: 0.012, pages: 0.3, owed: 40000, weigh: 2000, watch: 10000, warm: 10000 }
 /** a frame that takes longer than this (ms) is given that much more to keep things anew by, up to so many times as much: what comes and goes in the shop goes
  * by the clock, and a slow machine that can't keep up with it has nothing of what it's kept */
 const LONG_MS = 40, MORE = 2
 /** whether it's worth it here, by how long frames take (ms): each time the camera's come to rest, what's kept, for so long (PACE.weigh), beside the last there
- * were as ever. Not counted: the first few after a turn from the one to the other (the graphics card is some behind the page), one held up by something else. As
- * ever no slower than so much, it keeps up with the screen (or, held to 30, with that): as good then, if it's no slower; else it's to be quicker by so much. Not
- * so, it stands aside for so long and is set beside that afresh. So many times running (one more for each time it was quicker before, up to as many again: a moment's
- * bad luck isn't it), and slower than ever by more than so little (NO_WORSE), it's not used again till the page is next opened; just no quicker, it's left alone for a
- * while (as below): where the page is what's slow, the shop full, it's of no use, and of the most once that's shut.
- * And from then on all the while the camera rests, by so long at a time (PACE.watch): just kept, all of it's as it was kept; what comes and goes in the shop, some of
- * it kept anew over and over, tells only in the long run, and the shop fills. Slower than ever, it stands aside, and that same while is set beside as ever as it is
- * now: slower than that too, so many times running, and it's not used again either */
-const BEHIND_BY = 3, HITCH_MS = 250, SCREENS_MS = 1000 / 55, HELD_MS = 1000 / 28, AS_GOOD = 1.1, NO_WORSE = 1.03, QUICKER = 0.97, TIMES = 3, ASIDE_MS = 1000
+ * were as ever. Not counted: the first few after a turn from the one to the other (the graphics card is some behind the page), one held up by something else;
+ * nor any for so long after the page has come up (PACE.warm), or something big has happened (KEPT.holdTill: the shop opening or shutting). As ever no slower
+ * than so much, it keeps up with the screen (or, held to 30, with that): as good then, if it's no slower; else it's to be quicker by so much. Not so, it stands
+ * aside for so long and is set beside that afresh. So many times running (one more for each time it was quicker before, up to as many again: a moment's bad luck
+ * isn't it), and slower than ever by more than so little (NO_WORSE), it's given up: tried again only where a frame as ever takes no more than so much of what it
+ * took there (QUIETER), the shop shut again. Just no quicker, it's left alone for a while (as below): where the page is what's slow, the shop full, it's of no
+ * use, and of the most once that's shut.
+ * And from then on all the while the camera rests, by so long at a time (PACE.watch): just kept, all of it's as it was; what comes and goes in the shop, some of
+ * it kept anew over and over, tells only in the long run, and the shop fills. Slower than ever, it stands aside, and that same while is set beside as ever as it
+ * is now: slower than that too, so many times running, and it's given up as well */
+const BEHIND_BY = 3, HITCH_MS = 250, SCREENS_MS = 1000 / 55, HELD_MS = 1000 / 28, AS_GOOD = 1.1, NO_WORSE = 1.03, QUICKER = 0.97, TIMES = 3, ASIDE_MS = 1000, QUIETER = 2 / 3
 /** how long it's left alone then (ms): a machine with its hands full, slower than what goes on in the shop, or a sky that's never the same, so that what's
  * kept has to be kept anew before it's been of any use. Each time twice as long, up to so much, till it's gone well for as long as that; tried at once from
  * where else the camera comes to rest. How many draws it is to keep a thing anew, and to look one over that's kept, every frame; and how many times over
@@ -398,9 +400,10 @@ const instances = (o: THREE.Object3D) => ((o as THREE.InstancedMesh).isInstanced
  * draws of them; how many sets of small things are kept by themselves, how many times one has been, and the draws of that; what a frame's looking after
  * it takes, and the longest of them (ms). How long a frame took as ever and from what's kept, as last set beside each other, and how much longer the last frame
  * would have taken as ever (`saves`; ms). `off`: all drawn as ever, what's kept left as it is; `aside`: the same, asked for by the frame pacer
- * (scene/render/FramePacer) while it tries how fast it goes; `tell` (dev): told of each hole as it's opened, what for, where and by what */
+ * (scene/render/FramePacer) while it tries how fast it goes; `holdTill`: how long frames take till then (performance.now()) says nothing of the machine, by its word too;
+ * `tell` (dev): told of each hole as it's opened, what for, where and by what */
 export const KEPT = { kept: 0, left: 0, live: 0, holes: 0, open: 0, stops: 0, why: '', passes: 0, draws: 0, small: 0, sets: 0, setDraws: 0, ms: 0, most: 0, ever: 0, quick: 0, saves: 0,
-  whys: {} as Record<string, number>, off: false, aside: false,
+  whys: {} as Record<string, number>, off: false, aside: false, holdTill: 0,
   tell: null as ((why: string, where: Rect | null, by: unknown) => void) | null }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __kept: KEPT })
 const told = (why: string, where: Rect | null = null, by: unknown = null) => { KEPT.whys[why] = (KEPT.whys[why] ?? 0) + 1; KEPT.tell?.(why, where, by) }
@@ -438,8 +441,8 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   const programs = askPrograms(gl)
   /** how many places in a dot the canvas looks at, and how wide it must be for it to be found out where they are (findSpots) */
   const SAMPLES = (gl.getParameter(gl.SAMPLES) as number) || 1, wideEnough = BLOCK * SAMPLES
-  /** not to be had on this machine (a program that won't link, the canvas not to be copied from, a dot's samples not to be got at one by one; no quicker for it;
-   * the graphics card's memory taken back): all drawn as ever from then on. Whether the canvas has been copied from yet, and found to have gone well */
+  /** not to be had on this machine (a program that won't link, the canvas not to be copied from, a dot's samples not to be got at one by one; the graphics
+   * card's memory taken back): all drawn as ever from then on. Whether the canvas has been copied from yet, and found to have gone well */
   let bad = false, tried = 0
   /** where in a dot the canvas looks, each of its samples (null: not found out yet); the same as the programs are told it */
   let spots: [number, number][] | null = null
@@ -535,21 +538,30 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   const asEver = { ms: 0, n: 0 }, asKept = { ms: 0, n: 0 }, forget = () => { asEver.ms = asEver.n = asKept.ms = asKept.n = 0 }
   /** how the last frame was drawn (0 as ever; 1, all of it being kept the first time; 2, since), and how many running before it; whether what's kept has been laid */
   let way = 0, ways = 0, stood = false, held = HELD.on
-  /** how much quicker a frame is for it, as last told (ms); how many times running it's been none, how many times it has; till when it stands aside. Since the
-   * camera came to rest: whether it's stood aside, whether it's known to be worth it; how long a frame took over the last long while, if that's to be set
-   * beside as ever as it is now (0: it isn't). And how many such whiles running have been slower */
-  let saves = 0, poor = 0, fine = 0, asideTill = -Infinity, asked = false, known = false, doubt = 0, slower = 0
-  const afresh = () => { forget(); asked = known = false; doubt = 0 }
+  /** how much quicker a frame is for it, as last told (ms); how many times running it's been none, how many times it has; how much longer it stands aside, by how
+   * long the frames drawn as ever meanwhile take (ms). Since the camera came to rest: whether it's stood aside, whether it's known to be worth it; how long a frame
+   * took over the last long while, if that's to be set beside as ever as it is now (0: it isn't). And how many such whiles running have been slower */
+  let saves = 0, poor = 0, fine = 0, asideFor = 0, asked = false, known = false, doubt = 0, slower = 0
+  /** how long a frame took as ever where it was last given up for being slower (ms; 0: it hasn't been); whether it may be used where the camera is now */
+  let slowAt = 0, mayBe = true
+  const again = () => { forget(); asked = false; doubt = asideFor = 0 }
+  const afresh = () => { again(); known = false; mayBe = slowAt === 0 }
+  const giveUp = () => { afresh(); slowAt = KEPT.ever; mayBe = false; poor = fine = slower = 0; stop('no quicker'); free() }
   /** whether it's worth it, a frame taking so long as ever and so long from what's kept (ms): no more than so much of that */
   const worth = (ever: number, kept: number, most: number) => { KEPT.ever = ever; KEPT.quick = kept; saves = Math.max(0, ever - kept); return kept <= ever * most }
   /** a frame's begun, so long after the last: whose time that was, and what's to be made of it */
   function time(ms: number) {
     if (held !== HELD.on) { held = HELD.on; ways = 0; afresh() }
-    if (ways++ < BEHIND_BY || (way === 1 && !known) || ms > HITCH_MS) return
+    if (now < KEPT.holdTill) { again(); return }
+    if (ways++ < BEHIND_BY || (way === 1 && !known)) return
+    // (one held up by something else, the page out of sight for a while, isn't all it stands aside for: there are others to go by as that's over)
+    if (way === 0) asideFor -= Math.min(ms, HITCH_MS)
+    if (ms > HITCH_MS) return
     const q = way ? asKept : asEver
     if (way === 0 && q.ms > ASIDE_MS) { q.ms /= 2; q.n /= 2 }
     q.ms += ms; q.n++
-    if (way === 0) return
+    // (given up once: here too, unless it's so much quieter here, or by now)
+    if (way === 0) { if (!mayBe && q.ms > ASIDE_MS) { mayBe = q.ms < q.n * slowAt * QUIETER; if (!mayBe && big !== null) free() } return }
     if (known) { watchOver(); return }
     if (q.ms < PACE.weigh) return
     // (as ever, too few of them to go by, a slow machine or one just held to 30: it stands aside for some. None even then, they were all longer than are counted)
@@ -558,9 +570,9 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     if (!few) {
       known = worth(ever, kept, ever < (HELD.on ? HELD_MS : SCREENS_MS) ? AS_GOOD : QUICKER)
       if (known) { poor = 0; fine++; return }
-      if (++poor >= TIMES + Math.min(TIMES, fine)) { if (kept > ever * NO_WORSE) bad = true; else leaveAlone(); stop('no quicker'); return }
+      if (++poor >= TIMES + Math.min(TIMES, fine)) { if (kept > ever * NO_WORSE) giveUp(); else { leaveAlone(); stop('no quicker') } return }
     }
-    asked = true; asideTill = now + ASIDE_MS
+    asked = true; asideFor = ASIDE_MS
   }
   /** known to be worth it as it was first kept: whether it still is, one long while after another (all of it kept over again in one, with it) */
   function watchOver() {
@@ -568,7 +580,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     const was = doubt, kept = doubt || asKept.ms / asKept.n, ever = asEver.ms >= ASIDE_MS / 2 ? asEver.ms / asEver.n : doubt ? HITCH_MS : KEPT.ever
     forget(); doubt = 0
     if (worth(ever, kept, NO_WORSE)) slower = 0
-    else if (was === 0) { doubt = kept; asideTill = now + 2 * ASIDE_MS } else if (++slower >= TIMES) { bad = true; stop('no quicker') }
+    else if (was === 0) { doubt = kept; asideFor = 2 * ASIDE_MS } else if (++slower >= TIMES) giveUp()
   }
 
   // ── the lamps ──
@@ -1531,7 +1543,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     // (not to be had here, or not for a while: the graphics card's memory given back)
     const fit = !bad && now >= until && curve() >= 0 && Math.min(w, h) >= LEAST && w >= wideEnough && w * h <= MOST
     if (!fit && big !== null) { stop(now < until ? 'owed' : 'not here'); free() }
-    ready = fit && same && !KEPT.off && !KEPT.aside && now >= asideTill && now - restAt >= REST_MS
+    ready = fit && mayBe && same && !KEPT.off && !KEPT.aside && asideFor <= 0 && now - restAt >= REST_MS
     if (!ready || !list.length) return
     owed += LOOKED * many
     if (home.size) lookHome()
@@ -1653,7 +1665,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   r.render = (scene, camera) => {
     if (eye !== null || r.getRenderTarget() !== null || !(scene as THREE.Scene).isScene) return render(scene, camera)
     // (the picture's done before behindRoom asks what's behind the room, drawing it over again: all of it drawn then. Nothing else drawn in it: laid now)
-    if (scene !== main) { unhook(); main = scene; stop('scene'); lists = null; restless = new WeakMap(); unhook = hookRender(scene, 'onAfterRender', (_, __, c) => { if (c !== eye) return; if (fresh) first(c); laid = noting = ordering = false; if (leaving.length) letOut() }, true) }
+    if (scene !== main) { unhook(); main = scene; stop('scene'); KEPT.holdTill = Math.max(KEPT.holdTill, performance.now() + PACE.warm); lists = null; restless = new WeakMap(); unhook = hookRender(scene, 'onAfterRender', (_, __, c) => { if (c !== eye) return; if (fresh) first(c); laid = noting = ordering = false; if (leaving.length) letOut() }, true) }
     eye = camera; fresh = true; looked = ready = laid = noting = ordering = false; away.length = 0; dropped = null
     // (after all that the scene's own callbacks do, whoever's put in one since: a door's leaves set where a hand has them)
     const was = scene.onBeforeRender, last: typeof was = function (this: THREE.Object3D, ...a) {

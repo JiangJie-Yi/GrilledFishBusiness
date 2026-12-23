@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useSyncExternalStore } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { HELD, PACE, STEPS, drawnBy, holdPace, newPace, paceFrame, type PaceLevel } from '@/game/system/framePace'
+import { HELD, PACE, STEPS, drawnBy, holdPace, newPace, paceFrame, seesWhole, type PaceLevel } from '@/game/system/framePace'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { KEPT } from './keptRoom'
 import { FIRST_PACE, QUALITY, stepDown } from './quality'
@@ -46,9 +46,13 @@ const setPaced = (dpr: number | null) => {
 
 /** something big has just happened (the shop opening or shutting, the speed changed, the developer mode on or off, the view flown
  * elsewhere): a moment of slow frames, its figures built and shaders compiled, and no measure of the machine; the pacer doesn't judge for
- * a while (`s` seconds) */
+ * a while (`s` seconds). (item 1833) Nor does the kept room, whether it's any quicker (keptRoom's `holdTill`), but for a view flown to (`flown`): it sees to
+ * that by itself wherever the camera comes to rest */
 let heldFor = 0
-export function holdPacer(s: number = PACE.HOLD_S) { heldFor = Math.max(heldFor, s) }
+export function holdPacer(s: number = PACE.HOLD_S, flown = false) {
+  heldFor = Math.max(heldFor, s)
+  if (!flown) KEPT.holdTill = Math.max(KEPT.holdTill, performance.now() + 1000 * s)
+}
 // (and after a hot update while the game's being worked on: parts of the scene built again, shaders compiled again)
 if (import.meta.hot) import.meta.hot.on('vite:afterUpdate', () => holdPacer(10))
 /** (item 1833) the shop out of sight, a phone's card over it (the window made that small, game/device's shopView): stood still and not drawn, as
@@ -113,8 +117,8 @@ export const FramePacer = memo(function FramePacer() {
     // (at ×2 the clock runs faster than the frames come: it's real frames per real second that are counted)
     // (item 1833: and as long as the last one would have been with the still room drawn as well, which it isn't at rest)
     const act = paceFrame(p, dt / GAME_SPEED.value, dt / GAME_SPEED.value + KEPT.saves / 1000)
-    // (all of it drawn while it tries going without the 30, or a size up: as it will be as soon as the camera moves)
-    KEPT.aside = p.trying
+    // (all of it drawn while it tries going without the 30, or a size up, or sees whether a size down helps: as it will be as soon as the camera moves)
+    KEPT.aside = seesWhole(p)
     // (item 1833: at the last of its steps and still far too slow: the next visit a level lower, as after a lost view (quality's stepDown))
     if (p.beaten && !beaten.current) { beaten.current = true; if (QUALITY.tier !== 'low') stepDown() }
     if (!act) return
