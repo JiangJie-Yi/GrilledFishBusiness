@@ -2,8 +2,9 @@
  * (item 1833) The programs the kept room (scene/render/keptRoom) is laid with: plain WebGL2, not three's.
  */
 
-/** how many lamps that cast shadows are reckoned with (the fire's, the stock room's, the opening's, the sun or the moon) */
-export const CASTS = 4
+/** how many lamps that cast shadows are reckoned with: those with an end to them (the hearth's, the stock room's, the one over the bins, the opening's),
+ * then the sun or the moon */
+export const CASTS = 5
 /** how strong all the lamps are put as the shares of them are taken: so that a dot too bright for the screen isn't cut short in them */
 export const DIM = 0.5
 
@@ -51,10 +52,11 @@ void main() {
 }`
 const OFF = 'flat in ivec2 off;'
 
-/** how much of its casting lamp's light gets to a dot of the kept room (`p` its place in the pages): where it is in the world by its depth (by the first
+/** how much of the casting lamps' light gets to a dot of the kept room (`p` its place in the pages): where it is in the world by its depth (by the first
  * of its samples there's anything at: at the edge of the yard, or of a small thing kept by itself, there's nothing at some), which way it faces by its
- * neighbours'; then three's own five looks into the lamp's map (shadowmap_pars_fragment's getShadow, turned the same way at each dot). Its
- * lamp is the first it's within the light of: the lamps with an end to them before the sun */
+ * neighbours' (`find`); then three's own five looks into a lamp's map (shadowmap_pars_fragment's getShadow, turned the same way at each dot). Of the lamps
+ * with an end to them (`ofLamps`) that of the first it's within the light of, no two of them lighting one place; the sun's or the moon's by itself
+ * (`ofSun`): before the shop by night both that and the lamp over the bins light the ground, each with shadows of its own */
 const SHADOWS = (parts: number) => /* glsl */ `
 uniform highp sampler2DArray deeps;
 uniform mat4 toWorld;
@@ -62,12 +64,14 @@ uniform mat4 toWorld;
 uniform vec2 size, spots[ ${parts} ];
 uniform highp sampler2DShadow ${Array.from({ length: CASTS }, (_, i) => `cast${i}`).join(', ')};
 uniform mat4 toMap[ ${CASTS} ];
-// (its bias, how far off the face it's looked from, how wide the looks spread in the map; whether there is one)
+// (its bias, how far off the face it's looked from, how wide the looks spread in the map; whether there is one, alight)
 uniform vec4 how[ ${CASTS} ];
-// (where the lamp is and how far it gets; the sun: 0)
-uniform vec4 from[ ${CASTS} ];
-vec3 there( const in vec2 at, const in float d ) {
-	vec4 q = toWorld * vec4( ( at + vec2( off ) ) / size * 2.0 - 1.0, d * 2.0 - 1.0, 1.0 );
+// (where a lamp with an end to it is, how far it gets, 0: on and on)
+uniform vec4 from[ ${CASTS - 1} ];
+// (where the dot is in the world, which way it faces)
+vec3 at, n;
+vec3 there( const in vec2 on, const in float d ) {
+	vec4 q = toWorld * vec4( ( on + vec2( off ) ) / size * 2.0 - 1.0, d * 2.0 - 1.0, 1.0 );
 	return q.xyz / q.w;
 }
 // (where in the dot that sample is, and how deep)
@@ -79,20 +83,19 @@ vec3 first( const in ivec2 p ) {
 	return vec3( spots[ 0 ], 1.0 );
 }
 vec3 place( const in ivec2 p ) { vec3 d = first( p ); return there( vec2( p ) + d.xy, d.z ); }
-bool within( const in int i, const in vec3 at ) {
-	bool cone = from[ i ].w > 0.0;
-	if ( how[ i ].w <= 0.0 || ( cone && distance( at, from[ i ].xyz ) >= from[ i ].w ) ) return false;
+bool within( const in int i ) {
+	if ( how[ i ].w <= 0.0 || ( from[ i ].w > 0.0 && distance( at, from[ i ].xyz ) >= from[ i ].w ) ) return false;
 	vec4 q = toMap[ i ] * vec4( at, 1.0 );
 	if ( q.w <= 0.0 || q.z > q.w ) return false;
-	// (a spot's map is as wide as its cone: the round in it; the sun's, all of it)
-	vec2 c = abs( q.xy / q.w - 0.5 );
-	return cone ? dot( c, c ) < 0.25 : max( c.x, c.y ) <= 0.5;
+	// (its map's as wide as its cone: the round in it)
+	vec2 c = q.xy / q.w - 0.5;
+	return dot( c, c ) < 0.25;
 }
 vec2 around( const in int i, const in float phi ) {
 	float r = sqrt( ( float( i ) + 0.5 ) / 5.0 ), a = float( i ) * 2.399963229728653 + phi;
 	return vec2( cos( a ), sin( a ) ) * r;
 }
-float looks( highp sampler2DShadow map, const in int i, const in vec3 at, const in vec3 n ) {
+float looks( highp sampler2DShadow map, const in int i ) {
 	vec4 q = toMap[ i ] * vec4( at + n * how[ i ].y, 1.0 );
 	vec3 c = q.xyz / q.w;
 	c.z += how[ i ].x;
@@ -101,25 +104,30 @@ float looks( highp sampler2DShadow map, const in int i, const in vec3 at, const 
 	for ( int k = 0; k < 5; k ++ ) s += textureLod( map, vec3( c.xy + around( k, phi ) * how[ i ].z, c.z ), 0.0 );
 	return s * 0.2;
 }
-float lit( const in ivec2 p ) {
-	vec3 e = first( p ), at = there( vec2( p ) + e.xy, e.z );
+void find( const in ivec2 p ) {
+	vec3 e = first( p );
+	at = there( vec2( p ) + e.xy, e.z );
 	// (across it and up it, by whichever neighbour's on the same face)
 	vec3 r = place( p + ivec2( 1, 0 ) ) - at, l = at - place( p - ivec2( 1, 0 ) ), u = place( p + ivec2( 0, 1 ) ) - at, d = at - place( p - ivec2( 0, 1 ) );
-	vec3 x = dot( r, r ) < dot( l, l ) ? r : l, y = dot( u, u ) < dot( d, d ) ? u : d, n = normalize( cross( x, y ) );
+	vec3 x = dot( r, r ) < dot( l, l ) ? r : l, y = dot( u, u ) < dot( d, d ) ? u : d;
+	n = normalize( cross( x, y ) );
 	// (three asks at the dot's middle: as far from there along the face; or, if neither neighbour's on it (a wire a dot wide), as far off as it is itself)
 	vec2 by = 0.5 - e.xy;
 	vec3 m = there( vec2( p ) + 0.5, e.z ) - at;
 	at += max( dot( x, x ), dot( y, y ) ) * dot( by, by ) < 64.0 * dot( m, m ) ? x * by.x + y * by.y : m;
-${Array.from({ length: CASTS }, (_, i) => `	if ( within( ${i}, at ) ) return looks( cast${i}, ${i}, at, n );`).join('\n')}
+}
+float ofLamps() {
+${Array.from({ length: CASTS - 1 }, (_, i) => `	if ( within( ${i} ) ) return looks( cast${i}, ${i} );`).join('\n')}
 	return 1.0;
-}`
+}
+float ofSun() { return how[ ${CASTS - 1} ].w > 0.0 ? looks( cast${CASTS - 1}, ${CASTS - 1} ) : 1.0; }`
 
 /** the kept picture as it is now: with what the lamp that flickers, the one that's turned up and down and the door's daylight give more or less than as it
  * was drawn, and what the shadows on it have come to since */
 const NOW = (parts: number) => /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
-uniform sampler2D kept, share, shade, swing, fade;
+uniform sampler2D kept, share, shade, sunny, swing, fade;
 // (how much stronger the lamp that flickers is than as the room was drawn, of its strength then; how much further open the door, and further up the lamp
 // that's turned up and down, of the way their light was taken by; whether anything casts shadows)
 uniform float flame, ajar, dimmed;
@@ -136,11 +144,14 @@ void main() {
 	if ( ajar != 0.0 ) more += part( texelFetch( swing, p, 0 ).rgb ) * ajar;
 	if ( dimmed != 0.0 ) more += part( texelFetch( fade, p, 0 ).rgb ) * dimmed;
 	if ( shadowed ) {
-		vec4 w = texelFetch( shade, p, 0 );
-		if ( w.rgb != vec3( 0.0 ) ) {
-			float s = lit( p ) - w.a;
+		vec4 w = texelFetch( shade, p, 0 ), d = texelFetch( sunny, p, 0 );
+		bool one = w.rgb != vec3( 0.0 ), other = d.rgb != vec3( 0.0 );
+		if ( one || other ) {
+			find( p );
+			float s = one ? ofLamps() - w.a : 0.0, t = other ? ofSun() - d.a : 0.0;
 			// (the same to within what's kept of it: the same shadow)
 			if ( abs( s ) > 0.0025 ) more += part( w.rgb ) * s;
+			if ( abs( t ) > 0.0025 ) more += part( d.rgb ) * t;
 		}
 	}
 	if ( more == vec3( 0.0 ) ) { colour = k; return; }
@@ -286,14 +297,18 @@ void main() {
 	}
 	colour = vec4( x == y ? vec3( 0.0 ) : sqrt( clamp( ( light( x ) - light( y ) ) / ${FULL.toFixed(1)}, 0.0, 1.0 ) ), 0.0 );
 }`
-/** how much of its casting lamp's light gets to each dot just now */
+/** how much of the casting lamps' light gets to each dot just now: the lamps' with an end to them, or the sun's or the moon's (`sun`) */
 const REACHED = (parts: number) => /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
+uniform bool sun;
 ${OFF}
 out vec4 colour;
 ${SHADOWS(parts)}
-void main() { colour = vec4( 0.0, 0.0, 0.0, lit( ivec2( gl_FragCoord.xy ) ) ); }`
+void main() {
+	find( ivec2( gl_FragCoord.xy ) );
+	colour = vec4( 0.0, 0.0, 0.0, sun ? ofSun() : ofLamps() );
+}`
 
 export type Program = { p: WebGLProgram; at: Record<string, WebGLUniformLocation | null> }
 /** (`wipe`, `dots`, `step`: none where the canvas looks at a dot only once) */

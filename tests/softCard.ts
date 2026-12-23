@@ -26,11 +26,11 @@ type Prog = { i: number; v: Record<string, number | number[] | Float32Array | Cl
 type Any = any
 
 const PROGRAMS = ['now', 'put', 'apart', 'reached', 'split', 'wipe', 'dots', 'step'] as const
-const PART_NAMES = ['size', 'onto'], SHADOW_NAMES = [...PART_NAMES, 'deeps', 'toWorld', 'spots[0]', 'cast0', 'cast1', 'cast2', 'cast3', 'toMap[0]', 'how[0]', 'from[0]']
-const NAMES: Record<(typeof PROGRAMS)[number], string[]> = { now: ['kept', 'share', 'shade', 'swing', 'fade', 'flame', 'ajar', 'dimmed', 'shadowed', 'curve', ...SHADOW_NAMES], put: [...PART_NAMES, 'now', 'kept', 'ones', 'deeps', 'alone'], apart: [...PART_NAMES, 'a', 'b', 'kept', 'alone', 'curve'],
-  reached: SHADOW_NAMES, split: [...PART_NAMES, 'more', 'less', 'deeps', 'last', 'alone'], wipe: [...PART_NAMES, 'which'], dots: ['size'], step: [...PART_NAMES, 'deeps', 'by'] }
+const PART_NAMES = ['size', 'onto'], SHADOW_NAMES = [...PART_NAMES, 'deeps', 'toWorld', 'spots[0]', 'cast0', 'cast1', 'cast2', 'cast3', 'cast4', 'toMap[0]', 'how[0]', 'from[0]']
+const NAMES: Record<(typeof PROGRAMS)[number], string[]> = { now: ['kept', 'share', 'shade', 'sunny', 'swing', 'fade', 'flame', 'ajar', 'dimmed', 'shadowed', 'curve', ...SHADOW_NAMES], put: [...PART_NAMES, 'now', 'kept', 'ones', 'deeps', 'alone'], apart: [...PART_NAMES, 'a', 'b', 'kept', 'alone', 'curve'],
+  reached: [...SHADOW_NAMES, 'sun'], split: [...PART_NAMES, 'more', 'less', 'deeps', 'last', 'alone'], wipe: [...PART_NAMES, 'which'], dots: ['size'], step: [...PART_NAMES, 'deeps', 'by'] }
 /** the numbers a program's told, not pictures */
-const PLAIN = ['shadowed', 'last', 'which', 'onto', 'alone', 'by']
+const PLAIN = ['shadowed', 'last', 'which', 'onto', 'alone', 'by', 'sun']
 /** where in a dot it's looked at: by one, in its middle; by four, as graphics cards do */
 const SPOTS: Record<number, [number, number][]> = { 1: [[0.5, 0.5]], 4: [[0.375, 0.125], [0.875, 0.375], [0.125, 0.625], [0.625, 0.875]] }
 /** WebGL's own steps of a depth */
@@ -133,6 +133,9 @@ export function softCard(parts = 1, past = 0) {
     lists.point.length = np; lists.spot.length = ns; lists.sun.length = nd; lists.sky.length = nh
   }
   const P = new THREE.Vector3(), OUT = new THREE.Vector3(), WIN = (THREE.ShaderLib.standard.uniforms as Any).jgsWin1.value as Float32Array, DAYLIGHT = (THREE.ShaderLib.standard.uniforms as Any).jgsIndoorDay.value as Float32Array
+  const BOXES = Object.entries(THREE.ShaderLib.standard.uniforms as Any).filter(([k]) => /^jgsIndoor\d$/.test(k)).map(([, u]) => (u as Any).value as Float32Array)
+  /** how far indoors a place is, by a box told as scene/render/indoorSun tells it: 1 well inside, 0 out of doors */
+  const inBox = (m: Float32Array, at: THREE.Vector3) => { const [hx, hy, hz, soft] = [m[3], m[7], m[11], m[15]], to = (k: number) => Math.abs(m[k] * at.x + m[4 + k] * at.y + m[8 + k] * at.z + m[12 + k]); return soft > 0 ? cut(-Math.max(to(0) - hx, to(1) - hy, to(2) - hz) / soft) : 0 }
   const near = (at: THREE.Vector3, x: number, y: number, z: number, reach: number) => { if (reach <= 0) return 1; const a = at.x - x, b = at.y - y, c = at.z - z, k = Math.max(0, 1 - Math.sqrt(a * a + b * b + c * c) / reach); return k * k }
   /** what light there is at a place: every lamp by how far it is, the casting ones by how much of theirs gets there */
   function lightAt(at: THREE.Vector3) {
@@ -142,7 +145,9 @@ export function softCard(parts = 1, past = 0) {
     const reached = (s: Any, sh: Any) => { const t = s.lamp.shadow?.map?.depthTexture; return s.lamp.castShadow && t && sh ? 1 + (gets(get(t).__webglTexture ?? null, at) - 1) * sh.shadowIntensity : 1 }
     for (const s of lists.point) { P.copy(s.position).applyMatrix4(lists.back); add(s, near(at, P.x, P.y, P.z, s.distance)) }
     lists.spot.forEach((s, i) => { P.copy(s.position).applyMatrix4(lists.back); add(s, near(at, P.x, P.y, P.z, s.distance) * reached(s, lists.spotShadow[i])) })
-    lists.sun.forEach((s, i) => add(s, reached(s, lists.sunShadow[i])))
+    let inside = 0
+    for (const m of BOXES) inside = Math.max(inside, inBox(m, at))
+    lists.sun.forEach((s, i) => add(s, reached(s, lists.sunShadow[i]) * (1 - inside) * (s.lamp.userData.slant?.(at) ?? 1)))
     // (a door the day comes in by, as scene/render/indoorSun has it: the sun's share given back from all round, more of it by the door, and the patch
     // it throws on the floor)
     if (WIN[3] > 0) {
@@ -233,9 +238,9 @@ export function softCard(parts = 1, past = 0) {
   /** what it's cleared to */
   let ground = background
   const HERE = new THREE.Vector3(), BY = [0, 1, 2, 3].map(() => new THREE.Vector3())
-  /** how much of its lamp's light gets to a dot of a page (`dx`, `dy` from there to where it is on the picture), as the program works it out: at the dot's
-   * middle, by the nearest of its neighbours across and up */
-  function reachedAt(x: number, y: number, dx: number, dy: number, v: Prog['v']) {
+  /** how much of its lamp's light, or of the `sun`'s, gets to a dot of a page (`dx`, `dy` from there to where it is on the picture), as the program works it
+   * out: at the dot's middle, by the nearest of its neighbours across and up */
+  function reachedAt(x: number, y: number, dx: number, dy: number, v: Prog['v'], sun: boolean) {
     back.fromArray(v.toWorld as Float32Array)
     const deeps = (v.deeps as Cloth).layers!, size = v.size as number[], spots = v['spots[0]'] as Float32Array, how = v['how[0]'] as Float32Array, from = v['from[0]'] as Float32Array
     /** the first of a dot's samples there's anything at: where in the dot it is, and how deep */
@@ -247,13 +252,14 @@ export function softCard(parts = 1, past = 0) {
     BY[0].copy(there(x + 1, y)).sub(at); BY[1].copy(at).sub(there(x - 1, y)); BY[2].copy(there(x, y + 1)).sub(at); BY[3].copy(at).sub(there(x, y - 1))
     const across = BY[0].lengthSq() < BY[1].lengthSq() ? BY[0] : BY[1], up = BY[2].lengthSq() < BY[3].lengthSq() ? BY[2] : BY[3], [bx, by] = [0.5 - spot[0], 0.5 - spot[1]], m = placeOf(x + dx, y + dy, spot[2], back, [0.5, 0.5], size).sub(at)
     if (Math.max(across.lengthSq(), up.lengthSq()) * (bx * bx + by * by) < 64 * m.lengthSq()) at.addScaledVector(across, bx).addScaledVector(up, by); else at.add(m)
+    if (sun) return how[19] > 0 ? gets(v.cast4 as Cloth, at) : 1
     for (let i = 0; i < 4; i++) {
       if (how[4 * i + 3] <= 0 || (from[4 * i + 3] > 0 && Math.hypot(at.x - from[4 * i], at.y - from[4 * i + 1], at.z - from[4 * i + 2]) >= from[4 * i + 3])) continue
       return gets(v[`cast${i}`] as Cloth, at)
     }
     return 1
   }
-  const SIX = Array.from({ length: 6 }, () => [0, 0, 0, 0])
+  const SEVEN = Array.from({ length: 7 }, () => [0, 0, 0, 0])
   function sheet(many: number) {
     const kind = PROGRAMS[prog!.i], v = prog!.v, onto = layers(drawTo)
     // (looked up past its edge: nothing, as WebGL has it)
@@ -275,7 +281,7 @@ export function softCard(parts = 1, past = 0) {
     }
     /** one of a part's dots: where it's on the picture, `s`, and in the pages, `p`, the two so far apart */
     function dot(x: number, y: number, dx: number, dy: number) {
-      const sx = v.onto ? x : x + dx, sy = v.onto ? y : y + dy, px = v.onto ? x - dx : x, py = v.onto ? y - dy : y, i = y * W + x, [A, B, C, D, E, out] = SIX
+      const sx = v.onto ? x : x + dx, sy = v.onto ? y : y + dy, px = v.onto ? x - dx : x, py = v.onto ? y - dy : y, i = y * W + x, [A, B, C, D, E, F, out] = SEVEN
       out[0] = out[1] = out[2] = out[3] = 0
       if (kind === 'put') {
         // (each of a dot's samples by itself)
@@ -292,9 +298,10 @@ export function softCard(parts = 1, past = 0) {
       if (kind === 'step') { onto.forEach(({ to, deep }, k) => { const d = deepOf(deeps![k], px, py), by = v.by as number; if (d < 1 && Math.round(d / UNIT) + by === Math.round(deep!.z[i] / UNIT)) to!.a[i] = (by + 4) / 8 }); return }
       if (kind === 'wipe') { const c = onto[v.which as number].to!; c.rgb.fill(0, 3 * i, 3 * i + 3); c.a[i] = 0; return }
       if (kind === 'now') {
-        const k = of(v.kept, px, py, A), f = of(v.share, px, py, B), g = of(v.swing, px, py, C), e = of(v.fade, px, py, D), s = of(v.shade, px, py, E), d = v.shadowed && (s[0] || s[1] || s[2]) ? reachedAt(px, py, sx - px, sy - py, v) - s[3] : 0
+        const k = of(v.kept, px, py, A), f = of(v.share, px, py, B), g = of(v.swing, px, py, C), e = of(v.fade, px, py, D), s = of(v.shade, px, py, E), u = of(v.sunny, px, py, F)
+        const [d, h] = [s, u].map((q, j) => (v.shadowed && (q[0] || q[1] || q[2]) ? reachedAt(px, py, sx - px, sy - py, v, j === 1) - q[3] : 0))
         const more = f, x = v.curve as number
-        for (let j = 0; j < 3; j++) more[j] = 4 * (f[j] * f[j] * (v.flame as number) + g[j] * g[j] * (v.ajar as number) + e[j] * e[j] * (v.dimmed as number) + s[j] * s[j] * d)
+        for (let j = 0; j < 3; j++) more[j] = 4 * (f[j] * f[j] * (v.flame as number) + g[j] * g[j] * (v.ajar as number) + e[j] * e[j] * (v.dimmed as number) + s[j] * s[j] * d + u[j] * u[j] * h)
         if (more[0] !== 0 || more[1] !== 0 || more[2] !== 0) {
           const l = light(k, x, C), t = cut((2 * Math.max(Math.abs(more[0]), Math.abs(more[1]), Math.abs(more[2])) / Math.max(l[0], l[1], l[2], 1e-4) - 0.25) / 0.75), dark = t * t * (3 - 2 * t)
           for (let j = 0; j < 3; j++) l[j] += 2 * more[j]
@@ -312,7 +319,7 @@ export function softCard(parts = 1, past = 0) {
           const x = light(a, v.curve as number, C), y = light(b, v.curve as number, D)
           for (let j = 0; j < 3; j++) out[j] = Math.sqrt(cut((x[j] - y[j]) / 4))
         }
-      } else out[3] = reachedAt(px, py, sx - px, sy - py, v)
+      } else out[3] = reachedAt(px, py, sx - px, sy - py, v, !!v.sun)
       for (const { to } of onto) {
         if (mask.rgb) for (let j = 0; j < 3; j++) to!.rgb[3 * i + j] = out[j]
         if (mask.a) to!.a[i] = out[3]

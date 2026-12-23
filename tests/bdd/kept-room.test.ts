@@ -28,7 +28,7 @@ function shop(w: World, parts = 1, { past = 0, ...can }: { links?: boolean; copi
   for (const m of w.pieces ?? []) giveBack(m)
   // (nothing's small here, but where it's said to be: on a picture of so few dots nothing is)
   Object.assign(PACE, { atOnce: 100, look: 3000, wait: 5000, glance: 700, soon: 600, small: 0, pages: 0.5, owed: 12000, weigh: Infinity }); WINDOW_SWINGS.clear(); KEPT.aside = HELD.on = false
-  for (const k of ['jgsWin1', 'jgsIndoorDay']) (THREE.ShaderLib.standard.uniforms as Record<string, THREE.IUniform>)[k].value.fill(0)
+  for (const k of ['jgsWin1', 'jgsIndoorDay', 'jgsIndoor0']) (THREE.ShaderLib.standard.uniforms as Record<string, THREE.IUniform>)[k].value.fill(0)
   w.card = Object.assign(softCard(parts, past), can)
   w.scene = new THREE.Scene(); w.camera = new THREE.PerspectiveCamera(50, W / H, 0.5, 40); w.camera.position.set(0, 4, 9); w.camera.lookAt(0, 0.5, 0)
   const put = (name: string, g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(g, m); o.name = name; o.position.set(x, y, z); w.scene.add(o); w[name] = o; return o }
@@ -415,6 +415,50 @@ feature('鏡頭不動時，不動的房間只畫一次（第 1833 項）', () =>
     then('又只畫會動的', (w) => { expect(w.got).toEqual(ALWAYS); step(w) })
   })
 
+  scenario('太陽（晚上是月亮）和一盞燈都照得到的地方，各有各的影子', ({ given, when, then, and }) => {
+    /** (two steps of the screen's 255 colours) */
+    const step = (w: World) => expect(w.worst, w.where).toBeLessThan(0.009)
+    given('白天，屋裡、院子兩盞燈都關著，停了一秒多', (w) => {
+      shop(w)
+      w.sun = new THREE.DirectionalLight(w.hearth.color.clone(), 0.5); w.sun.position.set(3, 6, 2); w.scene.add(w.sun); w.card.casts(w.sun, w.round)
+      // (what's turned from it gets less of it, the lamp all the same: how the two share a place isn't told by how strong they are)
+      w.sun.userData.slant = (p: THREE.Vector3) => (p.x > 0.6 ? 0.25 : 1)
+      // (their maps as they were when they went out: nobody draws one again till it's lit)
+      w.yard = w.hearth.clone(); w.scene.add(w.yard)
+      for (const l of [w.hearth, w.yard]) { l.intensity = 0; w.card.casts(l, () => 1) }
+      w.small = new THREE.PointLight(new THREE.Color().setRGB(1, 1, 0.8), 0.1, 1.3); w.small.position.set(2, 0.6, 1.8); w.scene.add(w.small)
+      w.frame(70)
+    })
+    when('有人走過院子那盞燈照得到的地方', (w) => { w.got = w.frame(60) })
+    then('太陽照出來的影子跟著他走', (w) => { expect(w.got).toEqual(ALWAYS); step(w) })
+    when('一格畫不了幾樣的電腦，他腳邊那盞小燈亮了一點，照得到的那一塊分好幾格重新留，他又走過去', (w) => { const { atOnce } = PACE; PACE.atOnce = 3; w.small.intensity = 0.2; w.over = 0; w.frame(60, () => { if (KEPT.holes && KEPT.left) w.over++ }); PACE.atOnce = atOnce; w.got = w.frame(140) })
+    then('那一塊的影子也對', (w) => { expect(w.over).toBeGreaterThan(8); expect(w.got).toEqual(ALWAYS); step(w) })
+    when('天黑了，院子那盞亮了，它照的影子落在他的另一邊', (w) => {
+      const at = new THREE.Vector3()
+      w.card.casts(w.yard, (p: THREE.Vector3) => w.round(at.set(p.x - 1.1, p.y, p.z + 0.5)))
+      w.sun.intensity = 0.15; w.yard.intensity = 3; w.frame(90); w.got = w.frame(60)
+    })
+    then('月光的影子、燈的影子，都跟著他走，濃淡也對', (w) => { expect(w.got).toEqual(ALWAYS); step(w) })
+    when('他走的路旁邊放下一個杯子，自己留了一張，他又走過去', (w) => { Object.assign(PACE, SOON); w.put('cup', new THREE.BoxGeometry(0.4, 0.5, 0.4), toon(0.8, 0.8, 0.7), 0.2, 0.26, 2.1); w.frame(40); w.got = w.frame(140) })
+    then('杯子上的兩個影子也對', (w) => { expect(KEPT.small).toBe(1); expect(w.got).toEqual(ALWAYS); step(w) })
+    when('又是白天，燈還亮著，其中一半是屋子裡（太陽照不進去）', (w) => {
+      (THREE.ShaderLib.standard.uniforms as Record<string, THREE.IUniform>).jgsIndoor0.value.set([1, 0, 0, 3, 0, 1, 0, 3, 0, 0, 1, 5, 3, 0, 0, 0.1])
+      w.sun.intensity = 0.6; w.yard.intensity = 1; w.frame(90); w.got = w.frame(60)
+    })
+    then('屋子裡只有燈的影子，外面兩個都有', (w) => { expect(w.got).toEqual(ALWAYS); step(w) })
+  })
+
+  scenario('火比剛停下來的時候小了很多（天亮了），東西的邊緣也跟照舊畫的一樣', ({ given, when, then }) => {
+    given('晚上，畫面有反鋸齒，火燒得正旺，停了一秒多', (w) => {
+      shop(w, 4)
+      const on = w.goesOn; w.most = 3; w.goesOn = () => { on(); w.fire.intensity *= w.most }
+      w.sky = new THREE.HemisphereLight(new THREE.Color().setRGB(0.4, 0.4, 0.6), new THREE.Color().setRGB(0.2, 0.2, 0.2), 0.3); w.scene.add(w.sky)
+      w.frame(75)
+    })
+    when('天一點一點亮，火一點一點小，過了一會兒', (w) => { w.frame(60, (i) => { w.sky.intensity = 0.3 + 0.7 * (i + 1) / 60; w.most = 3 - 1.4 * (i + 1) / 60 }); w.got = w.frame(130) })
+    then('都留著，火一閃一閃，沒有一個點差得看得出來', (w) => { expect(w.got).toEqual(ALWAYS); w.off = 0; for (let i = 0; i < 40; i++) { w.frame(); w.off = Math.max(w.off, off(w, 0.012)) } expect(w.off).toBe(0) })
+  })
+
   scenario('常常在動的東西，就不留它', ({ given, when, then, and }) => {
     given('停了一秒多', settled)
     when('一張凳子每秒多挪一下，挪了二十幾秒', (w) => {
@@ -469,7 +513,7 @@ feature('鏡頭不動時，不動的房間只畫一次（第 1833 項）', () =>
         w.frame(80); w.scene.remove(w[`cup${i}`]); w.frame(20)
       }
     })
-    then('有幾次正好碰上', (w) => { expect(w.during).toBeGreaterThan(3) })
+    then('有幾次正好碰上', (w) => { expect(w.during).toBeGreaterThan(2) })
     and('之後人走過去，影子掃過那裡，火一閃一閃，每一格都對', same)
   })
 

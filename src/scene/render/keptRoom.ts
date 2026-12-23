@@ -27,14 +27,14 @@ import { MERGE_TURNS, WAIT_MAX, mergeState, takeOut } from './worldMerge'
  *     (at the hearth it's seen on six dots of ten);
  *   - the daylight the door lets in, more or less of it as it's slid open and shut, and the light of a lamp that's turned up and down now and again, the
  *     freezer's as its lid's opened (their shares kept apart the same way);
- *   - the shadows of what moves, falling on it: what the casting lamps give each dot is kept apart, and how much of it gets there is asked of
- *     their maps each frame, three's own way.
+ *   - the shadows of what moves, falling on it: what the casting lamps give each dot is kept apart, the sun's or the moon's by itself, and how much of
+ *     it gets there is asked of their maps each frame, three's own way.
  * What's kept is looked at every frame: anything of it moved, hidden, painted or lit otherwise opens a hole in the kept picture, just its place on
  * the screen: all in it's drawn as ever, and it's kept anew, there and then if there isn't much in it, else a little at a time; if it's something
  * that may go on for a while (a lamp coming on, a door swinging), once it's done. To keep a place anew is some hundreds of draws, as many as a thing
  * takes to be drawn for some seconds: so what's come or has changed is drawn as ever till it's stood still for longer than that. The light of day itself
  * changing, or the camera moved: everything's drawn as ever. Where it's all been more than it spares, a slow machine with a full shop: left alone for a
- * while, its memory (some 77 bytes a dot) given back. `?kept=0`: off, to set the two side by side
+ * while, its memory (some 82 bytes a dot) given back. `?kept=0`: off, to set the two side by side
  *
  * What comes and goes all evening is small, a cup, a plate, what's on the grill (forty of them a second come to rest in the overview, nine in ten less
  * than a hundredth of the picture): once one's moved, it's kept by itself from then on, in pages of such ones (Small), by a few draws of its own and none
@@ -45,7 +45,7 @@ import { MERGE_TURNS, WAIT_MAX, mergeState, takeOut } from './worldMerge'
  * faster than it draws the room. Nor is it used again in a tab whose 3D view was once lost (`LOST`)
  */
 const ASKED_OFF = typeof location !== 'undefined' && new URLSearchParams(location.search).get('kept') === '0'
-/** the browser took the graphics card's memory back in this tab, and the page came back for it (app/screen/AppCanvas): some 160 MB of it and more are this
+/** the browser took the graphics card's memory back in this tab, and the page came back for it (app/screen/AppCanvas): some 170 MB of it and more are this
  * one's own, so a machine short of it isn't asked for them again, to come to it over and over */
 const LOST = 'canteen-kept-lost'
 const notHere = () => { if (ASKED_OFF) return true; try { return sessionStorage.getItem(LOST) !== null } catch { return false } }
@@ -71,7 +71,7 @@ const BEHIND_BY = 3, HITCH_MS = 250, SCREENS_MS = 1000 / 55, HELD_MS = 1000 / 28
  * kept has to be kept anew before it's been of any use. Each time twice as long, up to so much, till it's gone well for as long as that; tried at once from
  * where else the camera comes to rest. How many draws it is to keep a thing anew, and to look one over that's kept, every frame; and how many times over
  * a full shop on a slow machine may have all kept anew till it begins to pay */
-const ALONE_MS = 30000, ALONE_MOST = 240000, DRAWS = 8, LOOKED = 0.15, AT_FIRST = 6
+const ALONE_MS = 30000, ALONE_MOST = 240000, DRAWS = 9, LOOKED = 0.15, AT_FIRST = 6
 /** a piece of the room's merge whose picture or colour has changed so many times within so long (the till's card, once a second) is drawn by itself for a
  * while (ms) */
 const FLIPS = 3, FLIPS_MS = 30000
@@ -102,8 +102,9 @@ const SAME = 0.004, OUT = 1e-4, NEAR = 1e-3, UNSEEN = 1e-3
 const DAY = 0.008
 /** how near what a shader of its own's told must be to what it was; and where a thing is (world units) */
 const A_HAIR = 5e-4, UNMOVED = 1e-6
-/** the lamp that flickers: how many frames running it's changed for it to be known for it; so many, all of the room's kept anew with it as one */
-const FLICKERS = 3, FLICKERS_NOW = 60
+/** the lamp that flickers: how many frames running it's changed for it to be known for it; so many, all of the room's kept anew with it as one; how many
+ * its strength of late is the mean of */
+const FLICKERS = 3, FLICKERS_NOW = 60, LATELY = 60
 const STANDS = 0, OTHERWISE = 1, OTHERS = 2
 
 type Args = Parameters<THREE.WebGLRenderer['renderBufferDirect']>
@@ -410,8 +411,9 @@ type Lists = { point: PointState[]; spot: SpotState[]; sun: SunState[]; sky: Sky
 /** a lamp as it was as the room was kept: its colour (times its strength); where it is, how far it gets (0: all over), how it falls away and which
  * way it looks; its colour as a hole was last opened for it (`seen`: `was` still holds round about the hole till it's closed, or a lamp fading by
  * hairs would leave a ring there, each hair of it none to the eye). Its colour in the last frame, when that last changed and how many frames running; at
- * its strongest */
-type Lamp = { was: number[]; seen: number[]; place: Float64Array; last: number[]; turned: number; turns: number; most: number[] }
+ * its strongest; the one that flickers: how strong it's been of late, of what it `was`, the mean `of` so many frames (what's kept is kept by that: at an
+ * edge, a dot of light and dark at once, the more it's off that the less near the picture's reckoned) */
+type Lamp = { was: number[]; seen: number[]; place: Float64Array; last: number[]; turned: number; turns: number; most: number[]; mean: number; of: number }
 const lampIn = (l: Lists, i: number): PointState | SpotState | SunState => (i < l.point.length ? l.point[i] : (i -= l.point.length) < l.spot.length ? l.spot[i] : l.sun[i - l.spot.length])
 const lampsOf = (l: Lists) => l.point.length + l.spot.length + l.sun.length
 
@@ -645,11 +647,11 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     const l = lists!
     flame = 0
     for (let i = 0, n = (lamps.length = lampsOf(l)); i < n; i++) {
-      const s = lampIn(l, i), c = s.color, k = lamps[i], place = new Float64Array(10), was = i === burning ? k.was : [c.r, c.g, c.b]
+      const s = lampIn(l, i), c = s.color, k = lamps[i], place = new Float64Array(10), was = i === burning ? k.was.map((x) => x * k.mean) : [c.r, c.g, c.b]
       placeIn(s, place)
-      // (the one that flickers by the same strength as before, whichever it's at just now)
+      // (the one that flickers by how strong it's been of late, whichever it's at just now)
       if (i === burning) flame = Math.max(c.r, c.g, c.b) / Math.max(...was) - 1
-      lamps[i] = { was, seen: [...was], place, last: k?.last ?? [c.r, c.g, c.b], turned: k?.turned ?? -Infinity, turns: k?.turns ?? 0, most: k?.most ?? [c.r, c.g, c.b] }
+      lamps[i] = { was, seen: [...was], place, last: k?.last ?? [c.r, c.g, c.b], turned: k?.turned ?? -Infinity, turns: k?.turns ?? 0, most: k?.most ?? [c.r, c.g, c.b], mean: 1, of: 0 }
     }
     const f = fader(l)
     fading = null; dimmed = 0
@@ -722,6 +724,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     for (let i = 0; i < n; i++) {
       const k = lamps[i], s = lampIn(l, i), c = s.color, q = k.last, a = k.seen, w = k.was
       if (c.r !== q[0] || c.g !== q[1] || c.b !== q[2]) { q[0] = c.r; q[1] = c.g; q[2] = c.b; k.turns = now - k.turned > 250 ? 1 : k.turns + 1; k.turned = now; if (Math.max(c.r, c.g, c.b) > Math.max(...k.most)) k.most = [...q] }
+      if (learning ? i < l.point.length : i === burning) k.mean += (Math.max(c.r, c.g, c.b) / (Math.max(w[0], w[1], w[2]) || 1) - k.mean) / Math.min(++k.of, LATELY)
       const most = Math.max(a[0], a[1], a[2], c.r, c.g, c.b)
       if (learning || i >= suns || most <= OUT) continue
       placeIn(s, PL)
@@ -787,9 +790,9 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   /** a picture kept: its texture, in one layer or more; what each of them's drawn to by */
   type Page = { t: WebGLTexture; f: WebGLFramebuffer[] }
   /** as it was shown; the colour and the depth of each of its dots' samples, a layer each (`ones` null: the canvas looks at a dot only once); the
-   * flickering lamp's share of it, the door's daylight's, and that of the lamp that's turned up and down; the shadows' (how much of its lamp's light got
-   * there as it was drawn in its fourth); as it is now */
-  type Pages = { kept: Page; ones: Page | null; deeps: Page; share: Page; swung: Page; faded: Page; shade: Page; now: Page }
+   * flickering lamp's share of it, the door's daylight's, and that of the lamp that's turned up and down; what shadows may take of it: the light of the
+   * casting lamps with an end to them, and that of the sun or the moon (how much of it got there as it was drawn in the fourth of each); as it is now */
+  type Pages = { kept: Page; ones: Page | null; deeps: Page; share: Page; swung: Page; faded: Page; shade: Page; sunny: Page; now: Page }
   /** the room's, as big as the picture; the small ones', as wide; two to work with (the room's as it is now, before that's wanted: `b`) */
   let big: Pages | null = null, little: Pages | null = null, a: Page | null = null, b: Page | null = null
   let dark: WebGLTexture | null = null, bare: WebGLVertexArrayObject | null = null
@@ -822,7 +825,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   function make() {
     if (big && madeW === w && madeH === h) return
     free()
-    const parts = spots!.length, set = (tall: number): Pages => ({ kept: page(tall), share: page(tall), swung: page(tall), faded: page(tall), shade: page(tall), now: page(tall), ones: parts > 1 ? page(tall, parts) : null, deeps: page(tall, parts, true) })
+    const parts = spots!.length, set = (tall: number): Pages => ({ kept: page(tall), share: page(tall), swung: page(tall), faded: page(tall), shade: page(tall), sunny: page(tall), now: page(tall), ones: parts > 1 ? page(tall, parts) : null, deeps: page(tall, parts, true) })
     const tall = Math.ceil(h * PACE.pages)
     big = set(h); little = set(tall); a = page(); b = big.now
     places = placesIn(w, tall)
@@ -883,24 +886,22 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   const BACK = new THREE.Matrix4(), M4 = new Float32Array(16)
   const matrix = (u: WebGLUniformLocation | null | undefined, m: THREE.Matrix4) => { if (!u) return; M4.set(m.elements); gl.uniformMatrix4fv(u, false, M4) }
   const mapOf = (l: THREE.Light) => { const t = (l as THREE.SpotLight).shadow?.map?.depthTexture; return t ? (r.properties.get(t) as { __webglTexture?: WebGLTexture }) : null }
-  const TO = new Float32Array(16 * CASTS), HOW = new Float32Array(4 * CASTS), FROM = new Float32Array(4 * CASTS)
+  const SUN = CASTS - 1, TO = new Float32Array(16 * CASTS), HOW = new Float32Array(4 * CASTS), FROM = new Float32Array(4 * SUN)
   const CAST = Array.from({ length: CASTS }, (_, i) => `cast${i}`), MAPS: (WebGLTexture | null)[] = CAST.map(() => null)
-  /** where the dots are and the casting lamps' maps told a program: the lamps with an end to them first, then the sun */
+  /** where the dots are and the casting lamps' maps told a program: the lamps with an end to them, then the sun, those that are alight (what's out has no
+   * light to be kept from anywhere: the lamp over the bins, by day) */
   function tellShadows(p: Program, camera: THREE.Camera, of: Pages) {
     give(p, 'deeps', of.deeps.t, gl.TEXTURE_2D_ARRAY)
     matrix(p.at.toWorld, BACK.copy(camera.matrixWorld).multiply(camera.projectionMatrixInverse))
     if (p.at.spots) gl.uniform2fv(p.at.spots, SPOTS)
     HOW.fill(0); MAPS.fill(dark)
-    let i = 0
-    for (let turn = shadowed ? 0 : 2; turn < 2; turn++) for (const l of casting) {
-      const s = l as THREE.SpotLight, x = mapOf(l), sh = s.shadow, cone = turn === 0
-      if ((s.isSpotLight === true) !== cone || !x?.__webglTexture || i >= CASTS) continue
-      const e = l.matrixWorld.elements, j = 4 * i
+    for (let k = 0, next = 0; shadowed && k < casting.length; k++) {
+      const s = casting[k] as THREE.SpotLight, x = mapOf(s), sh = s.shadow, cone = s.isSpotLight === true, i = cone ? next : SUN, j = 4 * i
+      if (!x?.__webglTexture || !(s.intensity > 0) || (cone && next === SUN)) continue
       MAPS[i] = x.__webglTexture
       TO.set(sh.matrix.elements, 16 * i)
       HOW[j] = sh.bias; HOW[j + 1] = sh.normalBias; HOW[j + 2] = sh.radius / sh.mapSize.x; HOW[j + 3] = 1
-      FROM[j] = e[12]; FROM[j + 1] = e[13]; FROM[j + 2] = e[14]; FROM[j + 3] = cone ? s.distance : 0
-      i++
+      if (cone) { const e = s.matrixWorld.elements; FROM[j] = e[12]; FROM[j + 1] = e[13]; FROM[j + 2] = e[14]; FROM[j + 3] = s.distance; next++ }
     }
     for (let j = 0; j < CASTS; j++) give(p, CAST[j], MAPS[j])
     if (p.at.toMap) gl.uniformMatrix4fv(p.at.toMap, false, TO)
@@ -954,7 +955,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   let laying: { camera: THREE.Camera; p: Programs; of: Pages; as: Page } | null = null
   const tellNow = () => {
     const { camera, p: { now: p }, of } = laying!
-    give(p, 'kept', of.kept.t); give(p, 'share', of.share.t); give(p, 'swing', of.swung.t); give(p, 'fade', of.faded.t); give(p, 'shade', of.shade.t)
+    give(p, 'kept', of.kept.t); give(p, 'share', of.share.t); give(p, 'swing', of.swung.t); give(p, 'fade', of.faded.t); give(p, 'shade', of.shade.t); give(p, 'sunny', of.sunny.t)
     gl.uniform1f(p.at.flame, seenBy(flame)); gl.uniform1f(p.at.ajar, seenBy(ajar)); gl.uniform1f(p.at.dimmed, seenBy(dimmed)); gl.uniform1i(p.at.shadowed, shadowed ? 1 : 0); gl.uniform1f(p.at.curve, curve())
     tellShadows(p, camera, of)
   }
@@ -1005,8 +1006,13 @@ export function keepRoom(r: THREE.WebGLRenderer) {
       back.push(() => { for (let i = 0; i < 3; i++) l.ambient[i] = was[i] })
       for (let i = 0; i < 3; i++) l.ambient[i] *= dim
     }
-    if (stage === 1 || stage === 2 || stage >= 4) for (const s of [...l.spotShadow, ...l.sunShadow]) { const i = s.shadowIntensity; s.shadowIntensity = 0; back.push(() => { s.shadowIntensity = i }) }
-    if (stage === 3) for (const c of casting) { const x = mapOf(c); if (!x?.__webglTexture) continue; const t = x.__webglTexture; x.__webglTexture = dark!; back.push(() => { x.__webglTexture = t }) }
+    // (nothing shaded; in shadow everywhere: the lamps with an end to them, 6, the sun or the moon too, 3)
+    if (stage !== 0 && stage !== 3) for (const s of stage === 6 ? l.sunShadow : [...l.spotShadow, ...l.sunShadow]) { const i = s.shadowIntensity; s.shadowIntensity = 0; back.push(() => { s.shadowIntensity = i }) }
+    if (stage === 3 || stage === 6) for (const c of casting) {
+      const x = mapOf(c)
+      if (!x?.__webglTexture || (stage === 6 && (c as THREE.SpotLight).isSpotLight !== true)) continue
+      const t = x.__webglTexture; x.__webglTexture = dark!; back.push(() => { x.__webglTexture = t })
+    }
     st.useProgram(null)
     return () => { for (const f of back) f(); st.useProgram(null) }
   }
@@ -1029,8 +1035,8 @@ export function keepRoom(r: THREE.WebGLRenderer) {
    * a share of it after another, 0 as it is, the fire as it was as the room was kept (its picture, each sample's colour, how much of the casting lamps'
    * light gets to it); 1 every lamp, nothing shaded; 2 the same without the one that flickers, only as far as its light gets: the two apart, its
    * share; 4 the same with the door wide open or shut, whichever it's further from, as far as its daylight gets: its share; 5 so with the lamp that's
-   * turned up and down; 3 all in shadow: apart from 1, what the shadows may take. It's all drawn on the canvas, which is wiped after: before the frame's
-   * own picture is, that is */
+   * turned up and down; 6 the casting lamps with an end to them in shadow everywhere: apart from 1, what their shadows may take; 3 the sun or the moon as
+   * well: apart from 6, what its shadows may. It's all drawn on the canvas, which is wiped after: before the frame's own picture is, that is */
   function* keepAnew(q: Hole, camera: THREE.Camera, p: Programs): Generator<number, void, void> {
     if (isWhole(q.rect)) {
       // (by the light as it is now; none of the fire's light anywhere, but as far as it's found to get)
@@ -1060,15 +1066,21 @@ export function keepRoom(r: THREE.WebGLRenderer) {
       yield drawn(rect, there(all), 0, () => {
         copy(rect, big!.kept)
         if (parts > 1) split(p, over(), big!, (into) => copy(rect, into))
-        if (shadowed) onto(big!.shade, () => sheet(p.reached, over(), () => tellShadows(p.reached, camera, big!), { rgb: false }))
+        if (shadowed) reached(p, over(), big!, camera)
       })
       const lamp = burning >= 0 ? both(rect, fireAt) : NOWHERE, door = swing ? both(rect, swing.at) : NOWHERE, up = fading ? both(rect, fading.at) : NOWHERE, bright = shadowed ? rect : [lamp, door, up].filter((q) => !empty(q)).reduce(around, NOWHERE)
       if (!empty(bright)) yield drawn(bright, there(nearIn(bright, all)), 1, () => copy(bright, a!))
       if (!empty(lamp)) yield drawn(lamp, there(nearIn(lamp, all)), 2, () => { copy(lamp, b!); apart(p, over(), big!, 'share') })
       if (!empty(door)) yield drawn(door, there(nearIn(door, all)), 4, () => { copy(door, b!); apart(p, over(), big!, 'swung') })
       if (!empty(up) && fading) yield drawn(up, there(nearIn(up, all)), 5, () => { copy(up, b!); apart(p, over(), big!, 'faded') })
-      if (shadowed) yield drawn(rect, there(all), 3, () => { copy(rect, b!); apart(p, over(), big!, 'shade') })
+      // (the first of the two kept for the second, which may be some frames on: in `a`, as every frame's own picture is drawn to `b`)
+      if (shadowed) yield drawn(rect, there(all), 6, () => { copy(rect, b!); apart(p, over(), big!, 'shade'); copy(rect, a!) })
+      if (shadowed) yield drawn(rect, there(all), 3, () => { copy(rect, b!); apart(p, over(), big!, 'sunny') })
     }
+  }
+  /** how much of the casting lamps' light gets to each dot as it's drawn: those with an end to them, the sun or the moon */
+  function reached({ reached: p }: Programs, at: Parts, into: Pages, camera: THREE.Camera) {
+    for (const x of [into.shade, into.sunny]) onto(x, () => sheet(p, at, () => { tellShadows(p, camera, into); gl.uniform1i(p.at.sun, x === into.sunny ? 1 : 0) }, { rgb: false }))
   }
   /** each sample's colour, of what's just been drawn: what's gone from the picture as it's wiped; in its fourth, how far its own depth is from the one
    * that's kept (keptSheet's STEPS) */
@@ -1083,10 +1095,11 @@ export function keepRoom(r: THREE.WebGLRenderer) {
       more = less
     }
   }
+  type Share = 'share' | 'swung' | 'faded' | 'shade' | 'sunny'
   /** a share of the light: how much more of it there is in `a` than in `b`, one drawn with it and one without */
-  function apart(p: Programs, at: Parts, into: Pages, which: 'share' | 'swung' | 'faded' | 'shade') {
+  function apart(p: Programs, at: Parts, into: Pages, which: Share) {
     const end = which === 'swung' ? swing! : which === 'faded' ? fading! : null, [x, y] = end !== null && end.to > end.from ? [b!, a!] : [a!, b!]
-    onto(into[which], () => sheet(p.apart, at, () => { give(p.apart, 'a', x.t); give(p.apart, 'b', y.t); give(p.apart, 'kept', into.kept.t); gl.uniform1f(p.apart.at.curve, curve()) }, { alpha: which !== 'shade' }))
+    onto(into[which], () => sheet(p.apart, at, () => { give(p.apart, 'a', x.t); give(p.apart, 'b', y.t); give(p.apart, 'kept', into.kept.t); gl.uniform1f(p.apart.at.curve, curve()) }, { alpha: which !== 'shade' && which !== 'sunny' }))
   }
 
   // ── the small ones, each set by itself ──
@@ -1124,7 +1137,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
       if (!s.things.every((k) => noted.get(k.o) === k && asNoted(k))) { if (s.slot) places!.give(s.slot); continue }
       for (const k of s.things) { noted.delete(k.o); k.small = s; list.push(k); of.set(k.o, k); few++ }
       sets.push(s)
-      if (s.slot) { these.push(s); n += s.things.length * (spots!.length + 5) }
+      if (s.slot) { these.push(s); n += s.things.length * (spots!.length + 6) }
     }
     if (!these.length) return 0
     resettled = true
@@ -1165,9 +1178,9 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     tellParts(at, these.map(partOf))
     onto(into.kept, () => sheet(p.split, at, () => { give(p.split, 'more', a!.t); give(p.split, 'less', a!.t); give(p.split, 'deeps', into.deeps.t, gl.TEXTURE_2D_ARRAY); gl.uniform1i(p.split.at.last, 0) }))
     if (parts > 1) split(p, at, into, (to) => copied(these, to))
-    if (shadowed) onto(into.shade, () => sheet(p.reached, at, () => tellShadows(p.reached, camera, into), { rgb: false }))
+    if (shadowed) reached(p, at, into, camera)
     /** a share of the light, of those it's to be had in; the rest have none */
-    const share = (which: 'share' | 'swung' | 'faded' | 'shade', stage: number, l: Small[]) => {
+    const share = (which: Share, stage: number, l: Small[]) => {
       const none = these.filter((q) => !l.includes(q))
       if (none.length) onto(into[which], () => { st.buffers.color.setMask(true); for (const q of none) { within(slotOf(q)); gl.clearBufferfv(gl.COLOR, 0, NOTHING) } within(null) })
       if (!l.length) return
@@ -1178,7 +1191,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     const lit = (at: Rect | undefined) => (at ? these.filter((q) => touching(q.rect, at)) : []), lamp = lit(fireAt), door = lit(swing?.at), up = lit(fading?.at)
     if (shadowed || lamp.length || door.length || up.length) step(these, 1, a!)
     share('share', 2, lamp); share('swung', 4, door); share('faded', 5, up)
-    if (shadowed) share('shade', 3, these)
+    if (shadowed) { share('shade', 6, these); copied(these, a!); share('sunny', 3, these) }
     for (const q of these) { within(q.rect); clear() }
     within(null)
     return n
