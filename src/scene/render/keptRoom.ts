@@ -6,7 +6,7 @@ import { BEHIND } from './behindRoom'
 import { CELLS, CELL_ONLY } from './cellRuns'
 import { TOGETHER } from './drawTogether'
 import { MERGE_DRAWN } from './hiddenMatrices'
-import { BLOCK, CASTS, DIM, askPrograms, spotsBy, type Program, type Programs } from './keptSheet'
+import { BLOCK, CASTS, DIM, STEPS, askPrograms, spotsBy, type Program, type Programs } from './keptSheet'
 import { WINDOW_SWINGS } from './indoorSun'
 import { WHITE_MAP } from './materialNormalize'
 import { asGood, paintingOf, poolPictures, poolTurned, wroteOn } from './picturePool'
@@ -908,13 +908,15 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     if (p.at.from) gl.uniform4fv(p.at.from, FROM)
   }
   /** how a sheet's drawn: its colours, `red` to `blue`, or its fourth, `alpha`, alone (a mask three doesn't know of, put back); its depths too (`deep`: 1,
-   * whatever's there, 2, where it's nearer); on the picture itself, not a page (`onto`); by so many corners of its own (`corners`: not over parts) */
-  type How = { rgb?: boolean; alpha?: boolean; deep?: 0 | 1 | 2; onto?: boolean; corners?: number }
-  const PLAINLY: How = {}, UNDER_ALL: How = { deep: 1, onto: true }, IN_FRONT: How = { deep: 2, onto: true }
+   * whatever's there, 2, where it's nearer; 3, only where it's the very same, none put there); on the picture itself, not a page (`onto`); by so many
+   * corners of its own (`corners`: not over parts) */
+  type How = { rgb?: boolean; alpha?: boolean; deep?: 0 | 1 | 2 | 3; onto?: boolean; corners?: number }
+  const PLAINLY: How = {}, UNDER_ALL: How = { deep: 1, onto: true }, IN_FRONT: How = { deep: 2, onto: true }, JUST_THERE: How = { rgb: false, deep: 3, onto: true }
+  const DEEP = [THREE.AlwaysDepth, THREE.AlwaysDepth, THREE.LessEqualDepth, THREE.EqualDepth] as const
   /** one of the programs over parts of the picture */
   function sheet(p: Program, at: Parts | null, tell: () => void, { rgb = true, alpha = true, deep = 0, onto = false, corners = 0 }: How = PLAINLY) {
     const was = gl.getParameter(gl.VERTEX_ARRAY_BINDING) as WebGLVertexArrayObject | null
-    st.setBlending(THREE.NoBlending); st.buffers.depth.setTest(deep > 0); if (deep) st.buffers.depth.setFunc(deep === 1 ? THREE.AlwaysDepth : THREE.LessEqualDepth); st.buffers.depth.setMask(deep > 0); st.buffers.stencil.setTest(false); st.buffers.color.setMask(true)
+    st.setBlending(THREE.NoBlending); st.buffers.depth.setTest(deep > 0); if (deep) st.buffers.depth.setFunc(DEEP[deep]); st.buffers.depth.setMask(deep === 1 || deep === 2); st.buffers.stencil.setTest(false); st.buffers.color.setMask(true)
     st.setCullFace(THREE.CullFaceNone); st.setPolygonOffset(false)
     if (!rgb || !alpha) gl.colorMask(rgb, rgb, rgb, alpha)
     st.useProgram(p.p)
@@ -1057,7 +1059,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     for (const { rect, near: all } of sharesOf(q.rect, near)) {
       yield drawn(rect, there(all), 0, () => {
         copy(rect, big!.kept)
-        if (parts > 1) split(p, over(), big!, big!.kept, (into) => copy(rect, into))
+        if (parts > 1) split(p, over(), big!, (into) => copy(rect, into))
         if (shadowed) onto(big!.shade, () => sheet(p.reached, over(), () => tellShadows(p.reached, camera, big!), { rgb: false }))
       })
       const lamp = burning >= 0 ? both(rect, fireAt) : NOWHERE, door = swing ? both(rect, swing.at) : NOWHERE, up = fading ? both(rect, fading.at) : NOWHERE, bright = shadowed ? rect : [lamp, door, up].filter((q) => !empty(q)).reduce(around, NOWHERE)
@@ -1068,10 +1070,13 @@ export function keepRoom(r: THREE.WebGLRenderer) {
       if (shadowed) yield drawn(rect, there(all), 3, () => { copy(rect, b!); apart(p, over(), big!, 'shade') })
     }
   }
-  /** each sample's colour, of what's just been drawn: what's gone from the picture (`first` has it) as it's wiped */
-  function split(p: Programs, at: Parts, into: Pages, first: Page, copied: (into: Page) => void) {
-    const parts = spots!.length, one = p.split, gone = p.wipe!
-    for (let i = 0, more = first; i < parts; i++) {
+  /** each sample's colour, of what's just been drawn: what's gone from the picture as it's wiped; in its fourth, how far its own depth is from the one
+   * that's kept (keptSheet's STEPS) */
+  function split(p: Programs, at: Parts, into: Pages, copied: (into: Page) => void) {
+    const parts = spots!.length, one = p.split, gone = p.wipe!, off = p.step!
+    for (let by = -STEPS; by <= STEPS; by++) sheet(off, at, () => { give(off, 'deeps', into.deeps.t, gl.TEXTURE_2D_ARRAY); gl.uniform1i(off.at.by, by) }, JUST_THERE)
+    copied(a!)
+    for (let i = 0, more = a!; i < parts; i++) {
       const last = i === parts - 1, less = i % 2 ? a! : b!
       if (!last) { sheet(gone, at, () => gl.uniform1i(gone.at.which, i), { onto: true }); copied(less) }
       onto(into.ones!, () => sheet(one, at, () => { give(one, 'more', more.t); give(one, 'less', less.t); give(one, 'deeps', into.deeps.t, gl.TEXTURE_2D_ARRAY); gl.uniform1i(one.at.last, last ? 1 : 0); gl.uniform1i(one.at.alone, 0) }), i)
@@ -1108,11 +1113,12 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   }
   /** as many of them kept as a frame may be given draws for, none over another on the picture at once; how many draws it took */
   function keepSets(room: number, camera: THREE.Camera, p: Programs): number {
-    const these: Small[] = []
+    // (nor over a part of the room that's being kept anew, till it's done: what its next steps are to go by lies there, in the page they'd be worked with in)
+    const these: Small[] = [], busy = holes.find((q) => q.work !== null)
     let n = 0
     for (let i = 0; i < coming.length && n < room; i++) {
       const s = coming[i]
-      if (these.some((q) => touching(q.rect, s.rect))) continue
+      if (these.some((q) => touching(q.rect, s.rect)) || (busy && touching(busy.rect, s.rect))) continue
       coming.splice(i--, 1)
       // (one of them changed since: the rest are put together again next time)
       if (!s.things.every((k) => noted.get(k.o) === k && asNoted(k))) { if (s.slot) places!.give(s.slot); continue }
@@ -1158,7 +1164,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     step(these, 0, a!)
     tellParts(at, these.map(partOf))
     onto(into.kept, () => sheet(p.split, at, () => { give(p.split, 'more', a!.t); give(p.split, 'less', a!.t); give(p.split, 'deeps', into.deeps.t, gl.TEXTURE_2D_ARRAY); gl.uniform1i(p.split.at.last, 0) }))
-    if (parts > 1) split(p, at, into, a!, (to) => copied(these, to))
+    if (parts > 1) split(p, at, into, (to) => copied(these, to))
     if (shadowed) onto(into.shade, () => sheet(p.reached, at, () => tellShadows(p.reached, camera, into), { rgb: false }))
     /** a share of the light, of those it's to be had in; the rest have none */
     const share = (which: 'share' | 'swung' | 'faded' | 'shade', stage: number, l: Small[]) => {

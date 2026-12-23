@@ -157,9 +157,16 @@ void main() {
 // which of them it's at (OES_sample_variables; where that's not to be had, nothing's kept, unless the canvas looks at a dot only once).
 const EACH = '#extension GL_OES_sample_variables : require\n'
 
-/** all of a dot's samples put back: each one's colour, with what the dot as a whole has come to since; each one's depth, the least there is further
- * off (one step of the canvas's own depths), so that what's drawn after in the very same place, a sheen or a line on it, isn't behind it by the card's
- * rounding. `alone`: small things by themselves, over what's there already: only the samples they're in */
+/** a step of the canvas's depths, the least there is between two: from the overview, 30 m off, some half a millimetre, more than a bottle's label stands
+ * off its glass. What's kept of them (drawn with the camera a hair aside, one for each of a dot's samples) is rounded otherwise now and then, a step
+ * nearer or further off than the canvas itself had it: how many (`STEPS` at the most each way) is found out as it's kept, and told in the fourth of
+ * each sample's colour, by eighths (nothing else is, but where there's nothing) */
+export const STEPS = 2
+const STEP_OFF = (2 ** -24).toExponential()
+/** all of a dot's samples put back: each one's colour, with what the dot as a whole has come to since; each one's depth, the very one the canvas had, so
+ * that what's drawn after shows or doesn't as it ever would, in the very same place (a sheen, a line on it) or a step behind (the glass a label's on). One
+ * whose depth was further off than was looked for: a step more, so that what's in the same place isn't behind it. `alone`: small things by themselves,
+ * over what's there already: only the samples they're in */
 const PUT = (parts: number) => /* glsl */ `#version 300 es
 ${parts > 1 ? EACH : ''}precision highp float;
 precision highp int;
@@ -174,8 +181,26 @@ void main() {
 	float d = texelFetch( deeps, ivec3( p, ${parts > 1 ? 'gl_SampleID' : '0'} ), 0 ).r;
 	if ( alone && d >= 1.0 ) discard;
 	colour = texelFetch( now, p, 0 );
-${parts > 1 ? '	colour += texelFetch( ones, ivec3( p, gl_SampleID ), 0 ) - texelFetch( kept, p, 0 );\n' : ''}	// (nothing there: as far as can be)
-	gl_FragDepth = min( d + ${(2 ** -24).toExponential()}, 1.0 );
+${parts > 1 ? `	vec4 one = texelFetch( ones, ivec3( p, gl_SampleID ), 0 );
+	colour = vec4( colour.rgb + one.rgb - texelFetch( kept, p, 0 ).rgb, one.a );
+	// (nothing there: as far as can be)
+	if ( d < 1.0 ) { d += ( one.a > 0.9 ? 1.0 : floor( one.a * 8.0 + 0.5 ) - 4.0 ) * ${STEP_OFF}; colour.a = 1.0; }
+` : ''}	gl_FragDepth = min( d, 1.0 );
+}`
+/** how many steps off each of a dot's samples is on the canvas, just as it's been drawn there, from its depth as it's kept: `by` so many, told in its fourth
+ * where that's the very one (nothing's put but where the depths are the same) */
+const STEP = /* glsl */ `#version 300 es
+${EACH}precision highp float;
+precision highp int;
+uniform highp sampler2DArray deeps;
+uniform int by;
+${OFF}
+out vec4 colour;
+void main() {
+	float d = texelFetch( deeps, ivec3( ivec2( gl_FragCoord.xy ) - off, gl_SampleID ), 0 ).r;
+	if ( d >= 1.0 ) discard;
+	colour = vec4( float( by + 4 ) / 8.0 );
+	gl_FragDepth = d + float( by ) * ${STEP_OFF};
 }`
 /** the colour of one of them: the picture with it in it, and with it wiped (`last`: nothing else is left in it). `alone`: small things by themselves, with
  * nothing about them: the colour of those of a dot's samples they're in, the mean of them, and how much of the dot that is */
@@ -271,8 +296,8 @@ ${SHADOWS(parts)}
 void main() { colour = vec4( 0.0, 0.0, 0.0, lit( ivec2( gl_FragCoord.xy ) ) ); }`
 
 export type Program = { p: WebGLProgram; at: Record<string, WebGLUniformLocation | null> }
-/** (`wipe`, `dots`: none where the canvas looks at a dot only once) */
-export type Programs = { now: Program; put: Program; apart: Program; reached: Program; split: Program; wipe?: Program; dots?: Program }
+/** (`wipe`, `dots`, `step`: none where the canvas looks at a dot only once) */
+export type Programs = { now: Program; put: Program; apart: Program; reached: Program; split: Program; wipe?: Program; dots?: Program; step?: Program }
 
 /** all of them asked for (linked by the browser on its own time); given back, a look at how that went, taken once: null, one of them isn't to be
  * had on this machine */
@@ -286,7 +311,7 @@ export function askPrograms(gl: WebGL2RenderingContext): () => Programs | null {
   const parts = (gl.getParameter(gl.SAMPLES) as number) || 1
   if (parts > 1 && !gl.getExtension('OES_sample_variables')) return () => null
   const asked: Partial<Record<keyof Programs, WebGLProgram>> = { now: ask(PARTS, NOW(parts)), put: ask(PARTS, PUT(parts)), apart: ask(PARTS, APART), reached: ask(PARTS, REACHED(parts)), split: ask(PARTS, SPLIT(parts)),
-    ...(parts > 1 ? { wipe: ask(PARTS, WIPE), dots: ask(DOTS, DOT) } : {}) }
+    ...(parts > 1 ? { wipe: ask(PARTS, WIPE), dots: ask(DOTS, DOT), step: ask(PARTS, STEP) } : {}) }
   let made: Programs | null | undefined
   return () => {
     if (made !== undefined) return made

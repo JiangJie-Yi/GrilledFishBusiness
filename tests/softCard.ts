@@ -9,7 +9,8 @@ import { asDrawn } from '@/scene/render/worldMerge'
  * a rule of the test's own in place of a map. What's asked of WebGL is done to it: pictures copied, sheets laid, a dot's samples got at one by one. So the
  * picture with the room kept can be set beside the same instant drawn as ever (`truth`), dot by dot, whatever's been done to the shop. `parts`: how
  * many places in a dot the canvas is looked at (its samples), made one as it's copied or shown. `past`: how many dots further than the canvas three
- * draws to each way (a window whose width by the screen's scale isn't a whole number: the canvas is cut to one below, three's viewport to the nearest)
+ * draws to each way (a window whose width by the screen's scale isn't a whole number: the canvas is cut to one below, three's viewport to the nearest).
+ * `rough`: a depth drawn to a page, the camera a hair aside, comes out a step nearer or further off than the canvas has it at every other dot, as cards do
  */
 export const W = 64, H = 36
 type Rgb = Float64Array
@@ -24,12 +25,12 @@ type Prog = { i: number; v: Record<string, number | number[] | Float32Array | Cl
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any
 
-const PROGRAMS = ['now', 'put', 'apart', 'reached', 'split', 'wipe', 'dots'] as const
+const PROGRAMS = ['now', 'put', 'apart', 'reached', 'split', 'wipe', 'dots', 'step'] as const
 const PART_NAMES = ['size', 'onto'], SHADOW_NAMES = [...PART_NAMES, 'deeps', 'toWorld', 'spots[0]', 'cast0', 'cast1', 'cast2', 'cast3', 'toMap[0]', 'how[0]', 'from[0]']
 const NAMES: Record<(typeof PROGRAMS)[number], string[]> = { now: ['kept', 'share', 'shade', 'swing', 'fade', 'flame', 'ajar', 'dimmed', 'shadowed', 'curve', ...SHADOW_NAMES], put: [...PART_NAMES, 'now', 'kept', 'ones', 'deeps', 'alone'], apart: [...PART_NAMES, 'a', 'b', 'kept', 'alone', 'curve'],
-  reached: SHADOW_NAMES, split: [...PART_NAMES, 'more', 'less', 'deeps', 'last', 'alone'], wipe: [...PART_NAMES, 'which'], dots: ['size'] }
+  reached: SHADOW_NAMES, split: [...PART_NAMES, 'more', 'less', 'deeps', 'last', 'alone'], wipe: [...PART_NAMES, 'which'], dots: ['size'], step: [...PART_NAMES, 'deeps', 'by'] }
 /** the numbers a program's told, not pictures */
-const PLAIN = ['shadowed', 'last', 'which', 'onto', 'alone']
+const PLAIN = ['shadowed', 'last', 'which', 'onto', 'alone', 'by']
 /** where in a dot it's looked at: by one, in its middle; by four, as graphics cards do */
 const SPOTS: Record<number, [number, number][]> = { 1: [[0.5, 0.5]], 4: [[0.375, 0.125], [0.875, 0.375], [0.125, 0.625], [0.625, 0.875]] }
 /** WebGL's own steps of a depth */
@@ -67,7 +68,7 @@ export function softCard(parts = 1, past = 0) {
   let port = [0, 0], corners: { from?: Buf } | null = null
   let now: { camera: THREE.Camera; m: Any; o: THREE.Mesh; g: THREE.BufferGeometry; instance: THREE.Matrix4 | null } | null = null
   /** what's been drawn this frame by name, and what of it three had in its own lists; the sheets laid. `links`, `copies`, `samples`: what this machine can do */
-  const w = { r: null as never as THREE.WebGLRenderer, order: [] as string[], listed: [] as string[], sheets: [] as string[], links: true, copies: true, samples: true, target: null as object | null, screen, error: 0, on: {} as Record<string, () => void>,
+  const w = { r: null as never as THREE.WebGLRenderer, order: [] as string[], listed: [] as string[], sheets: [] as string[], links: true, copies: true, samples: true, rough: false, target: null as object | null, screen, error: 0, on: {} as Record<string, () => void>,
     /** its pictures, and what's drawn to them by, that haven't been given back */
     alive: new Set<object>(), view }
 
@@ -204,7 +205,7 @@ export function softCard(parts = 1, past = 0) {
       if (z > deep!.z[i]) return
       if (hole) { const mid: [number, number] = [0.5 + (off?.x ?? 0), 0.5 + (off?.y ?? 0)]; if (hole(placeOf(u, v_, z + slope[0] * (mid[0] - spot[0]) + slope[1] * (mid[1] - spot[1]), INV, mid))) return }
       const at = placeOf(u, v_, z, INV, spot)
-      if (m.depthWrite) deep!.z[i] = z
+      if (m.depthWrite) deep!.z[i] = !to && w.rough ? z + [0, -1, 0, 1][(x + 3 * y) % 4] * UNIT : z
       if (!to) return
       const l = m.isShaderMaterial ? OUT.set(1, 1, 1) : lightAt(at), k = v[t], which = pool ? place!.getX(k) : 0, colour = colours[which], glow = glows[which]
       const lit = LIT[0]
@@ -262,7 +263,8 @@ export function softCard(parts = 1, past = 0) {
     const solid = (x: number, y: number) => { let n = 0; for (const c of deeps!) if (deepOf(c, x, y) < 1) n++; return n / parts }
     w.sheets.push(kind)
     for (const [k, x] of Object.entries(v)) if (x && typeof x === 'object' && 'rgb' in x && onto.some((l) => [x as Cloth, ...(x as Cloth).layers ?? []].includes(l.to ?? l.deep!))) throw new Error(`${kind} reads what it's drawn to (${k})`)
-    if (test && func !== THREE.AlwaysDepth && !v.alone) throw new Error('a sheet behind something')
+    if (test && func !== THREE.AlwaysDepth && !v.alone && kind !== 'step') throw new Error('a sheet behind something')
+    if (kind === 'step' && (!test || func !== THREE.EqualDepth || mask.z || mask.rgb)) throw new Error('a depth looked for otherwise than where it is')
     if (drawTo === null !== !!v.onto) throw new Error(`${kind} put on the picture as on a page, or the other way round`)
     const told = new Float32Array(corners!.from!.data), size = v.size as number[], high = rows(onto[0].to ?? onto[0].deep!)
     for (let n = 0; n < many; n++) {
@@ -279,14 +281,15 @@ export function softCard(parts = 1, past = 0) {
         // (each of a dot's samples by itself)
         const now = of(v.now, px, py, A), kept = of(v.kept, px, py, B)
         for (let k = 0; k < onto.length; k++) {
-          const { to, deep } = onto[k], one = parts > 1 ? of(ones![k], px, py, C) : kept, d = deepOf(deeps![k], px, py), z = Math.min(d + UNIT, 1)
+          const { to, deep } = onto[k], one = parts > 1 ? of(ones![k], px, py, C) : kept, d = deepOf(deeps![k], px, py), told = parts > 1 && d < 1, z = Math.min(told ? d + (one[3] > 0.9 ? 1 : Math.round(8 * one[3]) - 4) * UNIT : d, 1)
           if ((v.alone && d >= 1) || (test && func !== THREE.AlwaysDepth && z > deep!.z[i])) continue
           for (let j = 0; j < 3; j++) to!.rgb[3 * i + j] = cut(one[j] + now[j] - kept[j])
-          to!.a[i] = cut(one[3] + now[3] - kept[3])
+          to!.a[i] = told ? 1 : parts > 1 ? one[3] : now[3]
           if (mask.z && test) deep!.z[i] = z
         }
         return
       }
+      if (kind === 'step') { onto.forEach(({ to, deep }, k) => { const d = deepOf(deeps![k], px, py), by = v.by as number; if (d < 1 && Math.round(d / UNIT) + by === Math.round(deep!.z[i] / UNIT)) to!.a[i] = (by + 4) / 8 }); return }
       if (kind === 'wipe') { const c = onto[v.which as number].to!; c.rgb.fill(0, 3 * i, 3 * i + 3); c.a[i] = 0; return }
       if (kind === 'now') {
         const k = of(v.kept, px, py, A), f = of(v.share, px, py, B), g = of(v.swing, px, py, C), e = of(v.fade, px, py, D), s = of(v.shade, px, py, E), d = v.shadowed && (s[0] || s[1] || s[2]) ? reachedAt(px, py, sx - px, sy - py, v) - s[3] : 0
@@ -331,7 +334,7 @@ export function softCard(parts = 1, past = 0) {
     getExtension: (k: string) => (k === 'OES_sample_variables' ? (w.samples ? {} : null) : multi), getError: () => { const e = w.error; w.error = 0; return e }, checkFramebufferStatus: () => gl.FRAMEBUFFER_COMPLETE,
     getParameter: (k: number) => (k === gl.ARRAY_BUFFER_BINDING ? bufs.get(gl.ARRAY_BUFFER) ?? null : k === gl.VERTEX_ARRAY_BINDING ? corners : k === gl.SAMPLES ? parts : k === gl.COLOR_CLEAR_VALUE ? [...ground, 1] : null),
     readPixels: (x0: number, y0: number, wide: number, high: number, _: number, __: number, into: Uint8Array) => { const c = cloth(); for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) { const i = (y0 + y) * W + x0 + x; settle(c, canvas, i); for (let j = 0; j < 4; j++) into[4 * (y * wide + x) + j] = Math.round(255 * (j < 3 ? c.rgb[3 * i + j] : c.a[i])) } },
-    createProgram: () => ({ i: made++ % (parts > 1 ? 7 : 5), v: {} }), createShader: () => ({}), createVertexArray: () => ({}), createBuffer: () => ({ data: new ArrayBuffer(0) }), createTexture: () => born(cloth(0)), createFramebuffer: () => born({ colour: null, depth: null }), deleteTexture: (t: object) => { w.alive.delete(t) }, deleteFramebuffer: (f: object) => { w.alive.delete(f) },
+    createProgram: () => ({ i: made++ % (parts > 1 ? 8 : 5), v: {} }), createShader: () => ({}), createVertexArray: () => ({}), createBuffer: () => ({ data: new ArrayBuffer(0) }), createTexture: () => born(cloth(0)), createFramebuffer: () => born({ colour: null, depth: null }), deleteTexture: (t: object) => { w.alive.delete(t) }, deleteFramebuffer: (f: object) => { w.alive.delete(f) },
     getProgramParameter: (p: Prog, k: number) => (k === gl.ACTIVE_UNIFORMS ? NAMES[PROGRAMS[p.i]].length : w.links), getActiveUniform: (p: Prog, i: number) => ({ name: NAMES[PROGRAMS[p.i]][i] }), getUniformLocation: (p: Prog, name: string) => ({ p, name }), getAttachedShaders: () => [],
     uniform1i: (u: Any, x: number) => { u.p.v[u.name] = PLAIN.includes(u.name) ? x : textures[x] ?? null }, uniform1f: (u: Any, x: number) => { u.p.v[u.name] = x }, uniform2f: (u: Any, x: number, y: number) => { u.p.v[u.name] = [x, y] },
     uniform2fv: (u: Any, x: Float32Array) => { u.p.v[u.name] = Float32Array.from(x) }, uniformMatrix4fv: (u: Any, _: boolean, m: Float32Array) => { u.p.v[u.name] = Float32Array.from(m) }, uniform4fv: (u: Any, x: Float32Array) => { u.p.v[u.name] = Float32Array.from(x) },

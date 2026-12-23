@@ -21,7 +21,7 @@ const slats = (hole: (at: THREE.Vector3) => boolean) => { const map = new THREE.
 /** a floor, and on it: six pieces in the room's merge, in two stretches of it; two stools, a lattice cut out by its picture, a pot with an ink
  * line, a row of bowls (instances); a glass before them, seen through; somebody walking about. A fire that flickers, a lamp over the hearth
  * that casts the walker's shadow, a lamp at the back */
-function shop(w: World, parts = 1, { past = 0, ...can }: { links?: boolean; copies?: boolean; samples?: boolean; past?: number } = {}) {
+function shop(w: World, parts = 1, { past = 0, ...can }: { links?: boolean; copies?: boolean; samples?: boolean; rough?: boolean; past?: number } = {}) {
   now = 1000
   vi.spyOn(performance, 'now').mockImplementation(() => now)
   MERGE_TURNS.spans.length = 0; MERGE_TURNS.many = false
@@ -148,6 +148,25 @@ feature('鏡頭不動時，不動的房間只畫一次（第 1833 項）', () =>
       w.rest(3); w.worst = 0; w.got = w.frame(30)
     })
     then('先畫的被地板蓋住，後畫的蓋住地板，都跟照舊畫的一樣（還沒再看過一次大家的先後，就留起來了）', (w) => { expect(KEPT.kept).toBe(10); expect(others(w.got)).toEqual([]); same(w) })
+  })
+
+  scenario('酒瓶的標籤離它的玻璃，從總覽看還不到深度的一格：誰蓋住誰，照舊', ({ given, when, then, and }) => {
+    // (the glass so far behind its label (some half a step, a step, two); a sheen in the very same place as the board it's on)
+    const bottle = (w: World, i: number, z: number, wide = 0.9) => {
+      w.put(`label${i}`, new THREE.PlaneGeometry(wide, 1), toon(0.95, 0.9, 0.8), -2.4 + 1.2 * i, 1.4, z)
+      w.put(`body${i}`, new THREE.PlaneGeometry(wide + 0.2, 1.4), toon(0.1, 0.3, 0.1, { transparent: true, opacity: 0.8, depthWrite: false }), -2.4 + 1.2 * i, 1.4, z - [3e-6, 6e-6, 1.2e-5][i])
+    }
+    const looked = (w: World) => { w.most = 0; for (let i = 0; i < 12; i++) { w.step(9); w.most = Math.max(w.most, off(w, 0.02)) } }
+    given('一點看四個地方的畫面，留的深度跟畫布的差不到一格；架上三支酒，一塊有光澤的板子', (w) => {
+      shop(w, 4, { rough: true })
+      for (let i = 0; i < 3; i++) bottle(w, i, 2.6)
+      w.put('board', new THREE.PlaneGeometry(0.9, 1), toon(0.5, 0.2, 0.1), 1.9, 1.4, 2.6); w.put('sheen', new THREE.PlaneGeometry(0.9, 1), toon(1, 1, 1, { transparent: true, opacity: 0.5, depthWrite: false }), 1.9, 1.4, 2.6)
+    })
+    when('過了一秒多，有人走來走去', (w) => { w.frame(75); w.kept = KEPT.kept; looked(w) })
+    then('標籤、玻璃、光澤，每一點都跟照舊畫的一樣', (w) => { expect(w.kept).toBeGreaterThan(8); expect(w.most).toBe(0) })
+    when('補了一支新的，它自己留一張', (w) => { Object.assign(PACE, SOON); w.scene.remove(w.label1, w.body1); w.frame(10); bottle(w, 1, 2.7, 0.5); w.frame(60); looked(w) })
+    then('它的標籤也一樣', (w) => { expect(KEPT.small).toBe(1); expect(w.most).toBe(0) })
+    and('一點只看一次的畫面也一樣', (w) => { shop(w, 1); for (let i = 0; i < 3; i++) bottle(w, i, 2.6); w.frame(75); looked(w); expect(w.most).toBe(0) })
   })
 
   scenario('影子掃過地板的邊（人不在畫面上），邊緣也跟著暗', ({ given, when, then }) => {
@@ -434,6 +453,24 @@ feature('鏡頭不動時，不動的房間只畫一次（第 1833 項）', () =>
     then('都留著', (w) => { expect(w.frame()).toEqual(ALWAYS) })
     when('那盞燈暗下來，接著小東西一個一個換顏色', (w) => { w.back.intensity = 0.05; w.frame(12); w.open = KEPT.open; w.least = 1; w.frame(56, (i) => { if (i % 7 === 0) w.small[i / 7].material.color.setRGB(0.2, 0.3, 0.7); if (KEPT.left) w.least = Math.min(w.least, KEPT.open) }) })
     then('還在換的時候，那一大塊就已經留好了，每一格都對', (w) => { expect(w.open).toBeGreaterThan(0.1); expect(w.least).toBeLessThan(w.open / 3); same(w) })
+  })
+
+  scenario('一大塊分好幾格重新留，留到一半，小東西正好停在那裡、自己留了一張', ({ given, when, then, and }) => {
+    given('一台一格多畫不了幾樣的電腦，停了一會兒', (w) => { shop(w); w.frame(70); Object.assign(PACE, SOON, { atOnce: 4 }); w.frame(30); w.during = 0 })
+    when('後面那盞燈換了亮度（照得到的那一塊重新留），旁邊先後放下一個杯子，早一點、晚一點都試過', (w) => {
+      for (let i = 0; i < 24; i++) {
+        const cup = new THREE.BoxGeometry(0.4, 0.5, 0.4), at = [3.2 - 0.12 * i, 0.26, -0.4 + 0.02 * i]
+        w.frame(40, (j: number) => {
+          if (j === i) w.put(`cup${i}`, cup, toon(0.8, 0.8, 0.7), at[0], at[1], at[2])
+          if (j === 12) w.back.intensity = i % 2 ? 0.2 : 0.1
+          if (j > 12 && KEPT.holes && KEPT.small > (w.were ?? 0)) w.during++
+          w.were = KEPT.small
+        })
+        w.frame(80); w.scene.remove(w[`cup${i}`]); w.frame(20)
+      }
+    })
+    then('有幾次正好碰上', (w) => { expect(w.during).toBeGreaterThan(3) })
+    and('之後人走過去，影子掃過那裡，火一閃一閃，每一格都對', same)
   })
 
   scenario('剛載入，一大批東西先後才擺好', ({ given, when, then }) => {
