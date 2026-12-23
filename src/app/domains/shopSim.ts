@@ -26,7 +26,7 @@ import { closedArrive, closedTick } from '@/shops/grill/staff/closedTalk'
 import { arrivalsOf, talkersOf } from '@/game/staff/commute'
 import { atCounter, chairFirst, counterOrder } from '@/game/staff/counterCrew'
 import { COUNTER_CREW, PAYING } from '@/shops/grill/till/paying'
-import { comingAfter, comingLater, crewChange, gettingReady, seatCrew, type Where } from '@/game/staff/handover'
+import { comingAfter, comingLater, crewChange, firstDay, gettingReady, seatCrew, type Where } from '@/game/staff/handover'
 import { lastCrew } from '@/game/guests/lastOrders'
 import { businessDay } from '@/game/world/weather'
 import { FEW_OFF, FEW_TIDY, LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, STAND_IN_OFF, owedLines } from '@/data/commuteLines'
@@ -67,7 +67,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   const { opened } = ownerTillPart
   const { tossRef } = chefPart
   const { fire } = stagePart
-  const { aiRef, crewDayRef, lastRound, prepRef, prepSaid, restockRef, roundLeft, setCrewDay, setPrep, wantedRef } = prepPart
+  const { aiRef, crewDayRef, lastRound, prepJoined, prepRef, prepSaid, restockRef, roundLeft, setCrewDay, setPrep, wantedRef } = prepPart
   /** (item 1393) what those off today have still to say as they go, one a second, not all at once; and the clock a second ago (the game's minutes
    * from day 0), to tell the time skipped over from its going by */
   const offWords = useRef<{ id: string; pool: typeof OPEN_HOME }[]>([])
@@ -250,6 +250,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
           ON_DUTY.out.clear()
           ON_DUTY.coming.clear()
           prepSaid.current.clear()
+          prepJoined.current.clear()
         }
         // (item 1393, the owner's 「我發現到了開店時間沒開店，我再突然開店，原本一樓的兩位員工會突然消失在從門口走進。」: the day's crew as they're
         // drawn, place by place (game/staff/handover): nobody in, the list as it stands; anyone in and the list changed (someone hired where the
@@ -277,6 +278,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
             ON_DUTY.out.delete(id)
             ON_DUTY.coming.delete(id)
             prepSaid.current.delete(id)
+            prepJoined.current.add(id)
           }
           // (those still to come wait outside for those going out, in again one after another once they're gone)
           if (wayTaken()) for (const [id, at] of comingAfter(crew.filter((p) => LATE_IN.has(p.m.id) && !PREP_CREW.came.has(p.m.id)).map((p) => p.m), nowM)) { LATE_IN.set(id, at); PREP_CREW.at.set(id, at) }
@@ -309,11 +311,12 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         // (item 1393: one hired since it began says it's their first day, the shop open by then or not; two of them at most)
         if (readying || opened) for (const id of PREP_CREW.came) {
           if (prepSaid.current.has(id)) continue
-          // (their first day: never on a day before this one (the rota's `last`, this one's already if the shop's open))
-          const late = LATE_IN.has(id), last = restockRef.current.hired[aiRef.current.shop]?.[id]?.last
-          const first = late && (last === undefined || (last === SHOP.day && restockRef.current.hired[aiRef.current.shop]?.[id]?.streak === 1))
+          // (item 1843: told by their being put on the list since, not by how they come in (LATE_IN): kept outside a moment, those going out by the same way
+          // or the owner on his way home from the floor, one who'd started the day before said it was their first)
+          const joined = prepJoined.current.has(id), rota = restockRef.current.hired[aiRef.current.shop]?.[id]
+          const first = firstDay(joined, rota, SHOP.day, opened)
           let before = 0
-          for (const x of prepSaid.current) if (LATE_IN.has(x) === late) before++
+          for (const x of prepSaid.current) if (prepJoined.current.has(x) === joined) before++
           prepSaid.current.add(id)
           const said = before < 2 && !id.startsWith('house-')
           // (item 1645, the owner's 「然後薪水發不出來員工還會來嗎?? 會不會影響好感度?」: they still come in, their pay owed or not, and say so)
@@ -394,7 +397,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       if (meterTick.current % 5 === 0) setMeterShown(m.meter)
     }, 1000)
     return () => window.clearInterval(id)
-  }, [guestsRef, aiRef, setBossFatigue, setHired, langRef, pairsNow, newDay, lastOpenDay, crewDayRef, prepRef, prepSaid, restockRef, sayStaff, setCrewDay, setPrep, wantedRef, lastCallSay, crowdWas, crowdSay, hoursOver, meterRef, fire, meterTick, setMeterShown, book])
+  }, [guestsRef, aiRef, setBossFatigue, setHired, langRef, pairsNow, newDay, lastOpenDay, crewDayRef, prepJoined, prepRef, prepSaid, restockRef, sayStaff, setCrewDay, setPrep, wantedRef, lastCallSay, crowdWas, crowdSay, hoursOver, meterRef, fire, meterTick, setMeterShown, book])
   // (a new opening day each time the shop opens: the month's next day (the water meter's basic charge on its first), the floors mopped)
   useEffect(() => {
     if (!ai) return

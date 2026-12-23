@@ -50,3 +50,21 @@ export function spinOf(was: number, now: number, dt: number, most: number) {
   const w = Math.atan2(Math.sin(now - was), Math.cos(now - was)) / dt
   return Math.abs(w) > most * 1.05 ? 0 : Math.max(-most, Math.min(most, w))
 }
+
+/**
+ * (item 1843) Off on a way of theirs by the figure that walks the floor for them (the owner's out to the stone lantern): turned to it first, and on along it as
+ * they come round to it, picking up their pace. They were at their full pace from the first frame whichever way it lay, and it lies behind the owner at his
+ * fire: held to how fast anyone turns (item 242) and no more, he'd have gone off backward for half a second. Over the first `over` of their way (m, the
+ * world's), less and less of it: stood still with their way `far` round from where they face (rad) or more, at their pace with it `near` or less; and from
+ * `slow` of it up to all of it over the first `up`
+ */
+export const TURN_FIRST = { over: 0.5, near: (35 * Math.PI) / 180, far: (100 * Math.PI) / 180, slow: 0.35, up: 0.3 }
+
+/** (item 1843) how much of their pace they go at, `gone` along their way (m, the world's) with it `off` (rad, either way round) from where they face */
+export function setOffPace(off: number, gone: number) {
+  if (gone >= TURN_FIRST.over) return 1
+  const smooth = (x: number) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u) }
+  const a = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)))
+  const round = smooth((TURN_FIRST.far - a) / (TURN_FIRST.far - TURN_FIRST.near)), on = smooth(gone / TURN_FIRST.over)
+  return (round + (1 - round) * on) * (TURN_FIRST.slow + (1 - TURN_FIRST.slow) * Math.min(1, Math.max(0, gone) / TURN_FIRST.up))
+}

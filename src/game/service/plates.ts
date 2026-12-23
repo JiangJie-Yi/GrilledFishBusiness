@@ -65,6 +65,13 @@ const NO_DRAIN: Drain = { n: 0, left: null }
 
 /** whether the kitchen goes for plates now: the plating place's stack (with what's on its way to it) running low, and the racks not bare */
 export const platerGoes = (stock: number, coming: number, rack: number) => stock + coming < STACK_LOW && rack > 0
+/**
+ * whether plates come before a dish made at the stove, the fryer or the board, a good while away from the plating place (item 630): its stack short of
+ * full; with the one cook on his own (`lone`, item 1844) short of what's on the fire. He'd go across the kitchen for the one plate to make eight, ten of a
+ * night's seventeen runs for them, the customer's dish a turn later each time
+ */
+export const platesBeforeDish = (s: { stock: number; coming: number; rack: number; lone: boolean; onFire: number }) =>
+  s.rack > 0 && s.stock + s.coming < (s.lone ? Math.min(STACK_CAP, s.onFire + 1) : STACK_CAP)
 /** how many it brings: up to the plating place's stack full, no more than it carries or the racks have */
 export const platesToBring = (stock: number, rack: number) => Math.max(0, Math.min(STACK_CAP - stock, CARRY, rack))
 

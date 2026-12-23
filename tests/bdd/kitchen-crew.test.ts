@@ -1,8 +1,10 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { platerFree, platerOf } from '@/game/kitchen/kitchenCrew'
+import { fetchSays, fetchTurn, platerFree, platerOf } from '@/game/kitchen/kitchenCrew'
 
 const HOUSE = { id: 'house-chef', role: 'chef' }
+/** (item 1844) an evening's moment for the second cook on his own: orders in their stores, nothing raw on the board, plates enough, food on the fire */
+const LONE = { lone: true, due: 'bare' as null | 'some' | 'bare', trips: 0, waiting: 2, pots: false, plates: 5, racks: 20, onFire: 2 }
 feature('內場分工：老闆掌爐、二廚取料穿串、三廚擺盤顧火', () => {
   scenario('有三廚時由三廚擺盤、顧火', ({ given, then }) => {
     given('雇了二廚與三廚', (w) => { w.crew = [{ id: 'a', role: 'chef' }, { id: 'b', role: 'sous' }] })
@@ -17,5 +19,58 @@ feature('內場分工：老闆掌爐、二廚取料穿串、三廚擺盤顧火',
     then('取料途中不走', () => { expect(platerFree(true, true)).toBe(false) })
     and('手上沒事時才去', () => { expect(platerFree(true, false)).toBe(true) })
     but('三廚不受二廚影響', () => { expect(platerFree(false, true)).toBe(true) })
+  })
+  // (item 1844: with no third cook the orders were never among what he picked from: eight waiting, the board and the fire bare)
+  scenario('廚房只有二廚一個人：料理板上沒有生的、又有單子在等，就先去拿料', ({ then, and, but }) => {
+    then('排在其他有人在等的事前面', () => { expect(fetchTurn(LONE)).toBe('first') })
+    and('料理板上還有生的時，先做別人在等的事，拿料排在雜事前面', () => { expect(fetchTurn({ ...LONE, due: 'some' })).toBe('after') })
+    but('沒有單子在等時，照原本的順序', () => { expect(fetchTurn({ ...LONE, due: null })).toBeNull() })
+    and('有三廚時，照原本的順序', () => { expect(fetchTurn({ ...LONE, lone: false })).toBeNull() })
+  })
+  scenario('拿料與別人在等的事輪流，沒有一邊一直沒人做', ({ given, when, then }) => {
+    given('單子一直來，別人在等的事也一直有', (w) => { w.did = []; w.trips = 0 })
+    when('他連做八件', (w) => {
+      for (let i = 0; i < 8; i++) {
+        const goes = fetchTurn({ ...LONE, trips: w.trips }) === 'first'
+        w.did.push(goes ? '料' : '別'); w.trips = goes ? w.trips + 1 : 0
+      }
+    })
+    then('一趟料、一件別的', (w) => { expect(w.did.join('')).toBe('料別料別料別料別') })
+  })
+  // (measured over the recorded nights: a trip takes 7 of the game's minutes and brings two or three customers theirs, a dish at the stove 16 for one)
+  scenario('一趟拿不完、還有三張以上的單子在等時，連跑兩趟再換別的事', ({ given, when, then, but }) => {
+    given('單子積了很多，別人在等的事也一直有', (w) => { w.did = []; w.trips = 0 })
+    when('他連做九件', (w) => {
+      for (let i = 0; i < 9; i++) {
+        const goes = fetchTurn({ ...LONE, waiting: 5, trips: w.trips }) === 'first'
+        w.did.push(goes ? '料' : '別'); w.trips = goes ? w.trips + 1 : 0
+      }
+    })
+    then('兩趟料、一件別的', (w) => { expect(w.did.join('')).toBe('料料別料料別料料別') })
+    but('只剩兩張時，一趟就換別的事', () => { expect(fetchTurn({ ...LONE, waiting: 2, trips: 1 })).toBe('after') })
+  })
+  // (measured on a busy night with the orders before the pots too: the rice 20 of the game's minutes later than before, the soup 16)
+  scenario('飯鍋、湯鍋空著有人在等，或酒等很久了，先做這些再去拿料', ({ then, but, and }) => {
+    then('鍋子先開', () => { expect(fetchTurn({ ...LONE, pots: true })).toBe('after') })
+    but('鍋子都好了就先去拿料', () => { expect(fetchTurn({ ...LONE, pots: false })).toBe('first') })
+    and('盤子沒了也先開鍋子', () => { expect(fetchTurn({ ...LONE, pots: true, plates: 0 })).toBe('after') })
+  })
+  scenario('火上有東西、裝盤處一個盤子都沒有時，先拿盤子再去拿料', ({ then, but, and }) => {
+    then('先拿盤子', () => { expect(fetchTurn({ ...LONE, plates: 0 })).toBe('plates') })
+    but('還有盤子就先去拿料', () => { expect(fetchTurn({ ...LONE, plates: 1 })).toBe('first') })
+    and('火上沒有東西時，先去拿料', () => { expect(fetchTurn({ ...LONE, plates: 0, onFire: 0 })).toBe('first') })
+    and('架上也沒有盤子時，先去拿料', () => { expect(fetchTurn({ ...LONE, plates: 0, racks: 0 })).toBe('first') })
+  })
+  // (measured on a busy night: between putting the rice on and the soup, the grill looked round and sent him off for three pieces, the soup 8 minutes later for it)
+  scenario('廚房只有二廚一個人：輪到拿料才去，爐台不會在兩件事中間把他叫走', ({ then, and, but }) => {
+    const FREE = { trip: true, out: false, on: false, lone: true, called: false, onBoard: 0 }
+    then('他手上剛好沒事時，爐台只記下有單子在等', () => { expect(fetchSays(FREE)).toBe('bare'); expect(fetchSays({ ...FREE, onBoard: 2 })).toBe('some') })
+    and('料理板上只剩一串時算快沒有了：等他拿回來，那一串已經上火', () => { expect(fetchSays({ ...FREE, onBoard: 1 })).toBe('bare') })
+    and('輪到拿料就馬上去', () => { expect(fetchSays({ ...FREE, called: true })).toBe('go') })
+    but('有三廚時，爐台看到有單子就叫他去', () => { expect(fetchSays({ ...FREE, lone: false })).toBe('go') })
+    and('在忙別的、或正在拿別的單時，也只記下來', () => {
+      expect(fetchSays({ ...FREE, out: true, called: true })).toBe('bare'); expect(fetchSays({ ...FREE, lone: false, on: true })).toBe('some')
+    })
+    and('沒有單子在等就沒有這回事', () => { expect(fetchSays({ ...FREE, trip: false, called: true })).toBeNull() })
   })
 })
