@@ -22,7 +22,6 @@ import type { HeldCloth } from '@/scene/props/clothShapes'
 import { makeEmote, type Emote } from '@/scene/people/crewEmote'
 import { OVERHEAD_MARKS } from '@/scene/people/overheadMarks'
 import { HeldUmbrella, type Carrier } from '@/scene/people/heldUmbrella'
-import { joinFigures } from '@/scene/people/figureCarry'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import { OWNER_HAND, OWNER_BONE, OWNER_TRAY_GEO } from './staffPoses'
 import { OWNER_IN_STAFF } from './fixedSizes'
@@ -201,8 +200,6 @@ function OwnerWalkerImpl() {
   // his place (bar's OWNER_OUT), the boss view goes with this one (scene/kit/viewNow's FOLLOW_STAND_IN, claimed each frame below) and its
   // head's folded away for it as his own is (Boss's eyeFold); let go of as it's gone)
   const standIn = useRef<THREE.Object3D | null>(null)
-  // (item 1843: one of those he's drawn by, his own at his fire (Boss) another: what's drawn goes from one to the next with nothing jumping)
-  useEffect(() => (body.current ? joinFigures('owner', body.current, () => g.current?.parent ?? null) : undefined), [])
   /** (item 1457) how he's leant, rocked and squashed, and how big he's drawn, put on his group's userData each frame (guestbar/doorStand's ownerOverDais) */
   const pose = useRef<OwnerPose>({ lean: 0, rock: 0, wide: 1, tall: 1, size: 1 })
   useEffect(() => {
@@ -537,7 +534,7 @@ function OwnerWalkerImpl() {
   })
   return (
     <group ref={g}>
-      <group ref={body} scale={OWNER_IN_STAFF}><BossModel faceOf={faceOf} /></group>
+      <group ref={body} scale={OWNER_IN_STAFF}><BossModel faceOf={faceOf} joins={g} /></group>
       <Suspense fallback={null}><HeldUmbrella carry={brolly} /></Suspense>
       {/* (the broom, when he sweeps up broken glass in a server's stead) */}
       <SweepBroom />

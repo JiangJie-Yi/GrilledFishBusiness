@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { useThree } from '@react-three/fiber'
+import { useEffect, useMemo } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { CARRY, carryLeft, carryTime, keptBack } from '@/game/staff/carryOver'
 import { keep } from '@/game/system/hotKeep'
@@ -223,7 +223,7 @@ function carryOne(p: Person, who: string, scene: THREE.Object3D, news: boolean, 
   if (import.meta.env.DEV) DEV.drawnBy.set(who, f.mesh)
 }
 
-/** a scene's pictures: `before` one's about to be drawn, the game's clock at `now`, and `after` it's been drawn */
+/** a scene's pictures: `begin`, a frame before any of its; `before` one's about to be drawn, the game's clock at `now`, and `after` it's been drawn */
 export function carrier(scene: THREE.Object3D) {
   // (`within`: how many pictures of the scene are being drawn, one in another)
   let at = -1, step = 0, within = 0, news = false
@@ -235,6 +235,9 @@ export function carrier(scene: THREE.Object3D) {
     if (carried) blobsAgain()
   }
   return {
+    /** a frame begun, nothing of it drawn yet: one broken off half drawn (an error in it), what it wrote is put back, and it's not counted for ever. (Told by the
+     * clock alone, one broken off with the game paused was written over everything after it till it went on again) */
+    begin() { putBack(); within = 0 },
     before(now: number) {
       const t0 = import.meta.env.DEV ? performance.now() : 0
       putBack()
@@ -242,8 +245,6 @@ export function carrier(scene: THREE.Object3D) {
       if (news) {
         step = at < 0 ? 0 : Math.max(0, Math.min(now - at, 0.1 * Math.max(1, GAME_SPEED.value)))
         at = now
-        // (one broken off half drawn, an error in it: not counted for ever)
-        within = 0
       }
       within++
       all()
@@ -258,12 +259,13 @@ export function carrier(scene: THREE.Object3D) {
 
 /** Mounted once, right after what else moves people as a frame's drawn (roasting/cookTable, beside its HearthGuard) */
 export function FigureCarry() {
-  const scene = useThree((s) => s.scene), clock = useThree((s) => s.clock)
+  const scene = useThree((s) => s.scene), clock = useThree((s) => s.clock), pass = useMemo(() => carrier(scene), [scene])
+  useFrame(() => pass.begin())
   useEffect(() => {
-    const pass = carrier(scene), offBefore = hookRender(scene, 'onBeforeRender', () => pass.before(clock.elapsedTime))
+    const offBefore = hookRender(scene, 'onBeforeRender', () => pass.before(clock.elapsedTime))
     // (undone before the others undo theirs (`first`): the owner's head, folded before this for his own eyes, unfolded after it)
     const offAfter = hookRender(scene, 'onAfterRender', () => pass.after(), true)
     return () => { offBefore(); offAfter(); putBack() }
-  }, [scene, clock])
+  }, [scene, clock, pass])
   return null
 }
