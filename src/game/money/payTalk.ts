@@ -30,6 +30,12 @@ export type PayLine = 'ask' | 'answer' | 'total' | 'given' | 'change' | 'thanks'
  * (tests/e2e/_close1842.mjs)
  */
 export const paySaid = (line: PayLine, brief: boolean, asked: boolean) => !brief || line === 'total' || line === 'seeOff' || (line === 'answer' && asked)
+/**
+ * (item 1842, the fourth step) Whether a payment's kept `brief`: with anyone waiting for the till (`waited`), at any hour (from last orders on only, at first: on an ordinary
+ * night at x3 one sat 268 minutes done and waiting to pay, four to six of the eight stools often with such as them from 23:00 on); with nobody after them, every word of it,
+ * but for the shop shut (`closing`: all of the crew wait to go home)
+ */
+export const payBriefly = ({ waited, closing }: { waited: boolean; closing: boolean }) => waited || closing
 /** (item 1842) the last moment a line's said at: `holdAt`, where the paying waits for it; in `brief`, not waited for, the answer and what it comes to are said late
  * over their getting their money out, up till it's taken (`payIn`) */
 export const sayBy = (line: PayLine, holdAt: number, payIn: number, brief: boolean) => (brief && (line === 'answer' || line === 'total') ? Math.max(holdAt, payIn) : holdAt)

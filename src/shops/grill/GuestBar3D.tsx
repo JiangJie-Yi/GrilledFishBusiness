@@ -62,7 +62,7 @@ import { carryHand } from '@/scene/people/cleanTools'
 import { StaffWords, TiredBadges } from '@/shops/grill/staff/StaffWords'
 import { GAZE, HEARING, SPEAKERS, STAFF_GAZE, STAFF_SAY, STAFF_TALK, TILL_TALK, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { crewBreath, crewPace, crewWord, ECHO_BEAT, echoAfter, guestBreath, guestPace, typedMs } from '@/game/world/speechPace'
-import { END_HOLD, WORD_LATE, busyUntil, paySaid, sayBy, talkTurn, type PayLine } from '@/game/money/payTalk'
+import { END_HOLD, WORD_LATE, busyUntil, payBriefly, paySaid, sayBy, talkTurn, type PayLine } from '@/game/money/payTalk'
 /** (item 1526) the person a staff id speaks as (StaffWords' `who`: the till's words go by its role, or the owner's with no cashier) */
 const speakerOf = (id: string) => SPEAKERS.get(id) ?? id
 /** (item 1526) a takeaway customer's thanks waiting for the one with their bag a little past when they're free: the word the bag's handed over
@@ -6036,11 +6036,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const voice = tillVoice()
     if (mine) { TILL_TALK.by = voice; TILL_TALK.until = now + 400 }
     const free = Math.max(q.talkFree ?? 0, busyUntil(STAFF_TALK, voice, speakerOf, now, HEARING))
-    // (item 1842: from last orders on, others waiting for the till: only what it comes to and a word as they go, as at any busy counter, the paying not held for
-    // it (game/money/payTalk's paySaid): all seven lines take 12 s of the wall's clock, so a payment took 10 of the game's minutes at x1, 19 at x2 and 35 at x3,
-    // and those sat done at closing were wiped away as the shop was shut. With the shop shut and nobody after them, the same few words (all of the crew wait to go
-    // home), the last customer's goodbye said after them on their way out)
-    const waited = (LAST_CALL.on || SHOP.closing) && tillWanted(q.id, sat), brief = waited || SHOP.closing
+    // (item 1842: others waiting for the till, at any hour: only what it comes to and a word as they go, as at any busy counter, the paying not held for
+    // it (game/money/payTalk's payBriefly and paySaid): all seven lines take 12 s of the wall's clock, so a payment took 10 of the game's minutes at x1, 19 at x2 and
+    // 35 at x3, and those sat done at closing were wiped away as the shop was shut. With the shop shut and nobody after them, the same few words (all of the crew wait
+    // to go home), the last customer's goodbye said after them on their way out)
+    const waited = tillWanted(q.id, sat), brief = payBriefly({ waited, closing: SHOP.closing })
     /** a line's turn: said now; not said at all ('skip'); or its moment's not come (null) */
     const turn = (line: PayLine, pos: number, at: number, holdAt: number): 'say' | 'skip' | null => {
       if (!paySaid(line, brief, q.talkFree !== undefined)) return 'skip'

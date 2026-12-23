@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { END_HOLD, paySaid, sayBy, talkTurn, busyUntil, WORD_LATE, type PayLine } from '@/game/money/payTalk'
+import { END_HOLD, payBriefly, paySaid, sayBy, talkTurn, busyUntil, WORD_LATE, type PayLine } from '@/game/money/payTalk'
 import { ECHO_BEAT, echoAfter } from '@/game/world/speechPace'
 import { SEE_OFF_SHORT } from '@/data/talkLines'
 import { textOf } from '@/game/guests/talkPick'
@@ -146,4 +146,20 @@ feature('後面有人等著付錢時少說話（第 1842 項）', () => {
   scenario('後面沒有人等，照舊七句', ({ then }) => {
     then('七句都說', () => { expect(pay(2.8).said.map((s) => s.name)).toEqual(NAMES) })
   })
+  // (the whole night: an evening's payment at its own pace (PAY_S), not the brisk one of closing)
+  scenario('不只關店，整晚都一樣：有人在等才少說', ({ then, and, but }) => {
+    then('後面有人等，就少說', () => { expect(payBriefly({ waited: true, closing: false })).toBe(true) })
+    but('沒有人等，營業中七句照說', () => { expect(payBriefly({ waited: false, closing: false })).toBe(false) })
+    and('打烊以後，後面沒有人也少說', () => { expect(payBriefly({ waited: false, closing: true })).toBe(true) })
+  })
+  for (const [speed, perU] of [['平常的速度', 5.6], ['兩倍速', 2.8], ['三倍速', 5.6 / 3]] as const) {
+    scenario(`營業中後面排著人，${speed}`, ({ given, when, then, and }) => {
+      let r: ReturnType<typeof pay>
+      given('一位客人在付錢，後面還有人在等', () => {})
+      when('一格一格付完這筆帳', () => { r = pay(perU, { from: 0 }) })
+      then('總額和謝謝光臨都說了', () => { expect(r.said.map((s) => s.name)).toEqual(['total', 'seeOff']) })
+      and('三種速度付的遊戲時間一樣，沒有停下來等話說完', () => { expect(r.held).toBe(0); expect(r.ms / 1000 / perU).toBeLessThan(END + 0.03) })
+      and('沒有兩句疊在一起', () => { for (let i = 1; i < r.said.length; i++) expect(r.said[i].ms).toBeGreaterThanOrEqual(r.said[i - 1].end - 17) })
+    })
+  }
 })
