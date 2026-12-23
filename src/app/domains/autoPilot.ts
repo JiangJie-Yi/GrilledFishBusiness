@@ -29,6 +29,8 @@ import { AUTO_SHIFT, autoFrom, shutDay, type Shift, arrange, perShift } from '@/
 import { AFTER_NIGHT } from '@/data/afterLines'
 import { tabTotal, paysByCard, tenderOf, takeTakings, autoSweep } from '@/game/money/till'
 import { daySummary, soldBetween, addDay } from '@/game/money/daySummary'
+import { workDone } from '@/game/staff/attendance'
+import { worksNow } from '@/app/core/worksNow'
 import { hhmm } from '@/game/world/clock'
 import { inHours, lateBy, CLOSE_AT, buyingNow, paidSheet } from '@/game/world/hours'
 import { REGISTER } from '@/shops/grill/till/cashRegister'
@@ -260,6 +262,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
               `片付けを終えた店主は、自分の布団は敷かずに、そっと二階へ上がった。${personName(w, lang)}はまだ起きている。`,
               `The shop put to bed, the boss doesn't lay out his own futon tonight; he slips upstairs. ${personName(w, lang)} is still awake.`)), 0)
           }
+          // (item 1860: each one's attendance and pay for the day, as it was paid (game/staff/attendance), for their card in the office)
+          const works = worksNow(Object.assign({}, ...Object.values(hiredNow.current)), dayStart.current)
           // (and living upstairs (game/lodging, item 361): one who wants to and is fond enough asks; one fallen out with him moves out)
           const asks: Hand[] = [], leaves: Hand[] = [], stays: Hand[] = [], ends: Hand[] = [], nights: { w: Hand; id: AfterId }[] = []
           setHired((h) => {
@@ -269,6 +273,9 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
             .filter(([id]) => !quits.some((q) => q.shop === shop && q.w.id === id))
             .map(([id, r]) => {
               let next = { ...shutDay(r, day), ...(res.get(id) ?? {}) }
+              // (item 1860: and their day's attendance and pay, for their card)
+              const done = works.get(id)
+              if (done) next = workDone(next, done)
               // (each one's day, its ups and downs together, in their log (item 696); and the night together's own)
               next = { ...next, bondLog: bondLogged(next.bondLog, { d: day, k: 'day', v: bondOf(next.bond) - bondOf(r.bond) }) }
               if (id === her) next = { ...next, bond: afterTogether(next.bond ?? 0), bondLog: bondLogged(next.bondLog, { d: day, k: 'night', v: TOGETHER_BOND }) }

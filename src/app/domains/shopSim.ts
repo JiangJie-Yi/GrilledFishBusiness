@@ -389,8 +389,9 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       METER_LIVE.taps = { sink: !!SINK.tap, m: !!TOILETS.m.tap, f: !!TOILETS.f.tap }
       METER_LIVE.meter = m.meter
       if (m.cost > 0) st5.utility += m.cost
-      // (booked every fifth second, together: one redraw)
-      if (fifth) {
+      // (booked every fifth second, together: one redraw; item 1860: and every second as the staff go home, so the last ones' last few are on the
+      // day's sheet with the rest: the shop shuts within a third of a second of the last of them gone, and what wasn't booked by then was on none)
+      if (fifth || SHOP.leaving) {
         if (st5.wage > 0) book('wage', st5.wage)
         if (st5.overtime > 0) book('overtime', st5.overtime)
         if (st5.night > 0) book('night', st5.night)

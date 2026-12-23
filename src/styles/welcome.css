@@ -424,7 +424,7 @@
 /* (item 348) one of the staff clicked in the room: the owner's ways with them, by the pointer */
 .staff-pop {
   position: fixed;
-  z-index: 40;
+  z-index: 45;
   display: grid;
   gap: 6px;
   padding: 8px 10px 9px;
@@ -467,6 +467,56 @@
 .staff-pop-after > button:first-child { background: #1d6b34; }
 .staff-pop-after > button:hover:not(:disabled) { filter: brightness(1.12); }
 .staff-pop-after > button:disabled { opacity: 0.45; cursor: default; }
+/* (item 1860) the card with their pay and attendance out: their picture and job over it, the sheet under */
+.staff-pop.is-sheet { box-sizing: border-box; width: 336px; max-height: calc(100vh - 24px); padding: 10px 12px 12px; overflow: hidden auto; }
+.staff-pop-who { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
+.staff-pop-who .avatar { border-radius: 50%; }
+.staff-pop-who > span { display: grid; gap: 3px; min-width: 0; white-space: nowrap; }
+.staff-pop-who b { font-size: 17px; line-height: 1.1; }
+.staff-pop-who small { color: #7a5f48; font-size: 12px; }
+.staff-pop-who .panel-x { align-self: start; }
+.staff-pop-more { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 10px; border: 1px solid rgb(90 61 40 / 0.35); border-radius: 8px;
+  background: transparent; color: #6a4a2a; font: 700 12px/1 var(--brush); white-space: nowrap; cursor: pointer; }
+.staff-pop-more:hover { background: rgb(90 61 40 / 0.1); }
+.sheet { display: grid; gap: 7px; font-size: 13px; white-space: nowrap; }
+.sheet p, .sheet h5, .sheet ul { margin: 0; }
+.sheet h5 { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 1.2; }
+.sheet small, .sheet-none { color: #7a5f48; font-size: 12px; }
+.sheet-none.is-late { color: #b03a28; }
+.sheet-hour, .sheet-month { display: flex; align-items: baseline; gap: 8px; }
+.sheet-hour b { font-size: 16px; }
+.sheet-hour small { flex: 1; min-width: 0; text-align: right; }
+.sheet-month b { margin-left: auto; font-size: 15px; }
+.sheet-day { display: grid; gap: 4px; padding: 7px 9px; border-radius: 8px; background: rgb(90 61 40 / 0.08); }
+.sheet-day h5 span { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; }
+.sheet-day h5 em { padding: 1px 6px; border-radius: 8px; background: #1d6b34; color: #fff; font-size: 11px; font-style: normal; }
+.sheet-day table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sheet-day th { padding: 2px 0; text-align: left; font-weight: 400; }
+.sheet-day td { padding: 2px 0 2px 8px; text-align: right; }
+.sheet-day td:nth-child(2) { color: #7a5f48; font-size: 12px; }
+.sheet-day .is-nil { opacity: 0.45; }
+.sheet-day .is-sum > * { padding-top: 4px; border-top: 1px solid rgb(90 61 40 / 0.3); font-weight: 700; }
+.sheet-att { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 0; list-style: none; }
+.sheet-att button { display: grid; justify-items: center; gap: 2px; width: 100%; padding: 4px 0; border: 1px solid transparent; border-radius: 6px; background: rgb(29 107 52 / 0.14);
+  color: #1d5a2e; font: 12px/1.15 var(--brush); white-space: nowrap; cursor: pointer; }
+.sheet-att :is(small, b) { width: 100%; text-align: center; }
+.sheet-att button small { color: inherit; font-size: 10px; opacity: 0.8; }
+.sheet-att button i { font-size: 10px; font-style: normal; }
+.sheet-att .is-late { background: rgb(212 154 42 / 0.22); color: #7d5206; }
+.sheet-att .is-off { background: rgb(90 61 40 / 0.08); color: #7a5f48; }
+.sheet-att .is-none { background: rgb(196 68 47 / 0.14); color: #a5331f; }
+.sheet-att button:hover { border-color: rgb(90 61 40 / 0.4); }
+.sheet-att button[aria-pressed='true'] { border-color: currentcolor; }
+.sheet-how { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; padding-top: 7px; border-top: 1px dashed rgb(90 61 40 / 0.3); }
+.sheet-bar { display: grid; grid-template-columns: auto 1fr 20px; align-items: center; gap: 6px; font-size: 12px; }
+.sheet-bar i { height: 5px; border-radius: 3px; background: rgb(90 61 40 / 0.16); overflow: hidden; }
+.sheet-bar b { display: block; height: 100%; background: #b08a4e; }
+.sheet-bar.is-spirit b { background: #5fa040; }
+.sheet-bar.is-low b { background: #d49a2a; }
+.sheet-bar.is-worn b { background: #c4442f; }
+.sheet-bar.is-bond b { background: #d0607a; }
+.sheet-bar em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+.sheet-stage { display: inline-flex; align-items: center; gap: 4px; color: #b0405c; font-size: 12px; }
 
 .g3-label .mood-face {
   width: 22px;
