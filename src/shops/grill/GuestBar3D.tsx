@@ -160,6 +160,7 @@ import { platformOf } from '@/data/platforms'
 import { ANSWER_S, hasCome, phoneEnd } from '@/game/guests/phoneOrders'
 import { boxGoes, type TakeoutOrder } from '@/game/guests/takeout'
 import { lateFate } from '@/game/guests/lastOrders'
+import { atMeal } from '@/game/guests/stay'
 import { ASK_LEAN, ASK_S, CLOSE_PACE, STUCK_MIN, MOP_END_S, MOP_WALK, SWEEP_END_S, SWEEP_WALK, askBow, askNext, barLeft, clearsOnTheWay, comesUp, cookHelps, foodToCome, loopTurns, mayWindUp, mopFor, mopsAfter, newBarNows, newPlaceNow, newStuck, nextPlace,
   nextRound, oneWay, furtherOn, cookTakes, readyFor as placeReady, sipsBeforeHome, stuckStep, tally, toMop, toServe, windsUp, type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
 import { AT_BAR, CLOSE_JOBS, FOLLOW_MOST, OFF_AFTER, OFF_LANE, OFF_STEP, SERVING, SINK_QUEUE, TO_SINK, WINDING, roundOf, type OnFloor } from './guestbar/closing'
@@ -1227,7 +1228,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** (item 1608) a server at place `n` clearing it or on their way to, or their tray down by it */
   const clearingAt = (n: number) => waiters.current.some((x) => (x.seat === n && (x.phase === 'clearGo' || x.phase === 'clearTake')) || x.put?.seat === n)
   /** (item 1842) whether someone sat at place `n` is eating, or waiting on their food */
-  const eatsAt = (n: number) => { for (const g of guestsNow.current) if (g.seat === n && (g.state === 'waiting' || g.state === 'eating')) return true; return false }
+  const eatsAt = (n: number) => { for (const g of guestsNow.current) if (g.seat === n && atMeal(g.state)) return true; return false }
   /** (item 1842) whether it's somebody's yet: on their way to it, sat at it, away from it at the toilet or the fridge, not a few steps off it yet (holdsStool) */
   const keptBy = (n: number) => {
     if (SEAT_PULL.has(n)) return true
@@ -2614,7 +2615,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** (item 1842) whether anyone's still waiting on a dish of the third cook's: one of those at the bar it's for still in the shop, or its takeaway still to be fetched */
   const dishWanted = (j: { guest: number; more: readonly { guest: number }[]; takeout?: boolean }) =>
     (j.takeout ? TAKEOUT.orders.some((o) => o.id === j.guest && !o.gone && !o.taken) : guestHere(j.guest) || j.more.some((x) => guestHere(x.guest)))
-  const guestSits = (id: number, seat: number) => shownRef.current.some((x) => x.id === id && x.seat === seat && (x.phase === 'sit' || x.phase.startsWith('wc')))
+  /** whether what's made for a customer's still to be brought to them: at their place, or off it at the toilet, and at their meal yet (item 1842: not one who's given up on the rest of it and sits
+   * on done, till there's room to go and pay: their bowl of rice set down before them then, what they'd left cleared already, stood on the bar all night, and that place was never closed up) */
+  const guestSits = (id: number, seat: number) => eatsAt(seat) && shownRef.current.some((x) => x.id === id && x.seat === seat && (x.phase === 'sit' || x.phase.startsWith('wc')))
   /** (item 1133, the owner's 「角色間行為避免僵硬」) the customer sat at `seat` turning to the server come up beside them with their food (at `at`,
    * the bar's frame) as it's said and set down, and a little nod of thanks (FolkFigure's GAZE): they sat on looking ahead, the plate set down
    * at their elbow by someone they never saw */
@@ -8552,6 +8555,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             riceRun()
           } else if (open && !SHOP.leaving && (soupGoes(SOUP.pot) || topUpGoes(SOUP.pot, SOUP.left)) && anyInStock(['MisoSoup']) && (BOWLS.want.some((x) => x.soup) || topUpGoes(SOUP.pot, SOUP.left) || !platerGoes(PLATING.stock, PLATING.coming, PLATE_RACK.n + LOW_RACK.n))) {
             soupRun()
+          } else if (winding() && !foodToCome(guestsNow.current, TAKEOUT.orders)) {
+            // (item 1842: the bar being closed up and nothing more to come out of the kitchen: the low rack, the rice balls and the rest of his spare time's jobs are the next day's; he lends the
+            // floor a hand with it (its helper's round, that he's free noted for it). The first of the last plates waited on him a quarter of an hour while he filled the low rack)
+            runnerHolds()
           } else if (open && !SHOP.leaving && lowGoes(LOW_RACK.n, LOW_RACK.coming, PLATE_RACK.n)) {
             // (the low rack by the table run low, nothing else wanting: across to the racks for a carry of plates to fill it)
             pl.pos.copy(home())
@@ -9904,8 +9911,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (winds) { WINDING.on = true; WINDING.at = now } else if (WINDING.on && (SHOP.leaving || !open)) WINDING.on = false
       else if (WINDING.on && now - WINDING.at > 3000) { WINDING.on = false; barOpened() }
       if (winds) {
-        WINDING.sat = WINDING.eating = WINDING.scraps = 0
-        for (let s = 0; s < seats.length; s++) if (keptBy(s)) { WINDING.sat++; if (eatsAt(s)) WINDING.eating++ }
+        WINDING.sat = WINDING.scraps = 0
+        for (let s = 0; s < seats.length; s++) if (keptBy(s)) WINDING.sat++
         for (const r of runs.current) if (r.phase === 'dirty' || (r.phase === 'taken' && !r.binned)) WINDING.scraps++
       }
       if (!SHOP.leaving) {

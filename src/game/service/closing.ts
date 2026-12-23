@@ -256,7 +256,7 @@ export const MOP_LEAST = 4, MOP_SAT = 3
 export const mopsAfter = (ready: number, sat: number, closing: boolean) => ready >= MOP_LEAST && (!closing || sat >= MOP_SAT)
 /** sweeping as they go along the aisle, how much of their walk they go at (one place to the next took a stop at each, two and a half of the game's minutes of it); and how long they're
  * at it where the way ends (their pace's seconds) */
-export const SWEEP_WALK = 0.26, SWEEP_END_S = 0.9
+export const SWEEP_WALK = 0.36, SWEEP_END_S = 0.9
 /** and the mop along it, slower, its head over all of the boards (3.2 s stood at each place's stretch, before) */
 export const MOP_WALK = 0.18, MOP_END_S = 1.2
 
@@ -264,8 +264,11 @@ export const MOP_WALK = 0.18, MOP_END_S = 1.2
 export const SIP_BY_MIN = 35
 export const sipsBeforeHome = (late: number) => late >= 0 && late < SIP_BY_MIN
 
-/** the night's bag out to the dumpster: the stock keeper sets off for it once the shop's shut and nobody's eating any more, at the latest as the staff go home; at the bins he waits for the last of
- * their plates to be scraped into it (`sat`, places somebody's at yet; `scraps`, plates not in the sink yet), not with the shop left. It's a quarter of an hour's walk round to them from the stock
- * room, and half of one out to the front with it: with everything else done first, he was an hour and a quarter at it after the last customer */
-export const bagGoesOut = ({ closing, leaving, eating }: { closing: boolean; leaving: boolean; eating: number }) => leaving || (closing && eating === 0)
-export const bagWaits = ({ leaving, sat, scraps }: { leaving: boolean; sat: number; scraps: number }) => !leaving && (sat > 0 || scraps > 0)
+/** the night's bag out to the dumpster: the stock keeper sets off for it once the shop's shut and the last of them's up from the bar (`sat`, places somebody's at yet), at the latest as the staff
+ * go home; a few steps short of the bins he waits for what's still to go in: the last of the plates' scraps (`scraps`, plates not in the sink yet), not with the shop left, and the baskets' tissues
+ * (`tissues`, some on their way yet). It's ten minutes' walk round to them from the stock room, and as long again out to the front with it: with everything else done first, he was an hour and a
+ * quarter at it after the last customer, and with only the tissues waited for in the stock room, half an hour with nothing to do and then the last one home */
+export const bagGoesOut = ({ closing, leaving, sat }: { closing: boolean; leaving: boolean; sat: number }) => leaving || (closing && sat === 0)
+export const bagWaits = ({ leaving, scraps, tissues }: { leaving: boolean; scraps: number; tissues: boolean }) => tissues || (!leaving && scraps > 0)
+/** how briskly he goes about it (his pace on his rounds of the evening is 1): as the kitchen's crew walk home */
+export const BAG_STEP = 1.6

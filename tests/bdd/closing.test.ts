@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { ASK_S, CLOSE_PACE, LET_BY_MIN, MOP_LEAST, MOP_SAT, OVER_BEAT_MIN, OVER_BEAT_MS, ROUNDS, ROUND_LEAST, ROUND_WAIT, SEEN_OUT_MIN, SHUT_MOST, SIP_BY_MIN, STUCK_MIN, SWEEP_OFF, UNSEEN_MS, UNSEEN_OUT_MIN, UNSEEN_OUT_MS, askBow, askNext, bagGoesOut, bagWaits, barLeft, clearsOnTheWay, comesUp, cookHelps, cookTakes, foodToCome, furtherOn, keepsSweepOff, loopTurns, mayWindUp, mopsAfter, newBarNows, newPlaceNow, newStuck, nextPlace, nextRound, nightOver, oneWay, readyFor, roundDue, seenNow, sipsBeforeHome, stuckStep, tally, toMop, toServe, windsUp, type BarNow, type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
+import { ASK_S, BAG_STEP, CLOSE_PACE, LET_BY_MIN, MOP_LEAST, MOP_SAT, OVER_BEAT_MIN, OVER_BEAT_MS, ROUNDS, ROUND_LEAST, ROUND_WAIT, SEEN_OUT_MIN, SHUT_MOST, SIP_BY_MIN, STUCK_MIN, SWEEP_OFF, UNSEEN_MS, UNSEEN_OUT_MIN, UNSEEN_OUT_MS, askBow, askNext, bagGoesOut, bagWaits, barLeft, clearsOnTheWay, comesUp, cookHelps, cookTakes, foodToCome, furtherOn, keepsSweepOff, loopTurns, mayWindUp, mopsAfter, newBarNows, newPlaceNow, newStuck, nextPlace, nextRound, nightOver, oneWay, readyFor, roundDue, seenNow, sipsBeforeHome, stuckStep, tally, toMop, toServe, windsUp, type BarNow, type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
 import { SEEN_MOST } from '@/game/guests/lastOrders'
 import { CLOSE_ASK } from '@/data/talkLines'
 import { clockIn, clockOut, goneHome, ON_DUTY, SHOP } from '@/game/world/shopState'
@@ -250,10 +250,12 @@ feature('收店分給還在的人同時做，從最後點餐就開始收（第 1
     and('可以收的還在，就沒收完', (w) => { w.bar[1].papers = { ready: 1, soon: 0, toCome: 0 }; expect(barLeft(w.bar, anyone)).toBe(true) })
   })
   scenario('倉儲倒垃圾不等大家要走，下班前那杯飲料不拖到別人', ({ then, but, and }) => {
-    then('打烊後沒有人在吃了，就往垃圾桶走', () => { expect(bagGoesOut({ closing: true, leaving: false, eating: 0 })).toBe(true) })
-    but('還有人在吃、還沒打烊，先不去', () => { expect(bagGoesOut({ closing: true, leaving: false, eating: 1 })).toBe(false); expect(bagGoesOut({ closing: false, leaving: false, eating: 0 })).toBe(false) })
-    and('走到桶子邊，等最後那幾盤剩的刮進去再拿，不留過夜', () => { expect(bagWaits({ leaving: false, sat: 1, scraps: 0 })).toBe(true); expect(bagWaits({ leaving: false, sat: 0, scraps: 1 })).toBe(true); expect(bagWaits({ leaving: false, sat: 0, scraps: 0 })).toBe(false) })
-    and('最晚跟大家下班一起，那時候不再等', () => { expect(bagGoesOut({ closing: true, leaving: true, eating: 2 })).toBe(true); expect(bagWaits({ leaving: true, sat: 0, scraps: 2 })).toBe(false) })
+    then('打烊後最後一位離開吧台去付錢，就往垃圾桶走，走到那裡最後幾盤也差不多收好了', () => { expect(bagGoesOut({ closing: true, leaving: false, sat: 0 })).toBe(true) })
+    but('吧台還坐著人、還沒打烊，先不去', () => { expect(bagGoesOut({ closing: true, leaving: false, sat: 1 })).toBe(false); expect(bagGoesOut({ closing: false, leaving: false, sat: 0 })).toBe(false) })
+    and('走到桶子邊，等最後那幾盤剩的刮進去再拿，不留過夜', () => { expect(bagWaits({ leaving: false, scraps: 1, tissues: false })).toBe(true); expect(bagWaits({ leaving: false, scraps: 0, tissues: false })).toBe(false) })
+    and('籃子裡的衛生紙也等，不在倉庫裡等到全部收好才出門', () => { expect(bagWaits({ leaving: false, scraps: 0, tissues: true })).toBe(true); expect(bagWaits({ leaving: true, scraps: 0, tissues: true })).toBe(true) })
+    and('最晚跟大家下班一起，那時候不再等盤子', () => { expect(bagGoesOut({ closing: true, leaving: true, sat: 2 })).toBe(true); expect(bagWaits({ leaving: true, scraps: 2, tissues: false })).toBe(false) })
+    and('提著垃圾走得跟下班的廚師一樣快，不是平常巡倉庫的慢步', () => { expect(BAG_STEP).toBeGreaterThan(CLOSE_PACE); expect(BAG_STEP).toBeLessThan(2.1) })
     and('早早收完的晚上才喝一杯再走', () => { expect(sipsBeforeHome(20)).toBe(true); expect(sipsBeforeHome(SIP_BY_MIN)).toBe(false) })
   })
   scenario('收店時手腳快一點，不是用跑的', ({ then }) => {

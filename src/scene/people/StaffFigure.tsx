@@ -515,7 +515,8 @@ function heldPieces(): { geo: THREE.BufferGeometry; part: Part; inked?: boolean 
  * the variant ever holds in it (a cook's fan, a server's tray, the stock keeper's clipboard: hidden, they'd still be drawn, as nothing) */
 // (a yukata built once for each face it's worn with (their job's: `look`), nothing in its hands)
 function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVariant = v as CrewVariant): Built {
-  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'chef' || v === 'chefF' ? ['fan', 'knife'] : v === 'stock' ? ['clip', 'roll', 'tissue'] : ['tray']
+  // (item 1842: a cook's tray too, the third cook lending the floor a hand: what he carried out, and what he cleared, was drawn on nothing before his hands)
+  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'chef' || v === 'chefF' ? ['fan', 'knife', 'tray'] : v === 'stock' ? ['clip', 'roll', 'tissue'] : ['tray']
   const s = scene.clone(true)
   // (a cook's uchiwa the shop's own (item 511): the fan from its holder by the seasonings (scene/uchiwa), its size there, for the little
   // round of plain paper on a stick boss.py made: that one out of their one mesh, the shop's put on the fan's node once it's made (below);
@@ -1964,7 +1965,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (picked up again once their hands are out for it (item 675: they come out to it eased now); lifted with them over the sink's top)
     // (item 1381: kept in the left hand while the right works at the bins by the sink, both at their places then)
     fig.tray?.scale.setScalar(trays && !offDuty && !job?.broom && !job?.mop && job?.mopping === undefined && job?.mopAt === undefined && job?.floorWipe === undefined && !job?.trayDown && (reachK.current < 0.5 || trayKept.current) && hold > 0.9 ? 1 : 0)
-    if (fig.tray) {
+    if (fig.tray && trays) {
       // (item 1392) held out flat: level and steady in their upright frame whatever the body does (its bob and sway as they walk, its lean
       // into a stride or to their work, its looking round, its breath and its jelly's stretch), where GuestBar3D lays what's carried on it
       // (its trayAt, from where they stand and face). Moved with the body it was 2.7 cm ahead of that and 9 mm under it in a stride, tipped
