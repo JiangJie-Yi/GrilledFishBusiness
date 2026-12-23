@@ -2224,8 +2224,11 @@ export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, sta
    * offFirst): with his hands free, at once (runChef too) */
   late: false,
   /** (item 1829) what his eyes are on: where (the world), and whether there's anything; and where what he's seasoning stands (the world: the top of it,
-   * what his hand goes out over), how long he's at it (`dabUntil` less when he began, ms) */
-  look: new THREE.Vector3(), looking: false, dabAt: new THREE.Vector3(), dabFor: 900 })
+   * what his hand goes out over), how far through putting it on he is (`dabU`, 0..1) */
+  look: new THREE.Vector3(), looking: false, dabAt: new THREE.Vector3(), dabU: 0,
+  /** (item 1866) where his palm's to be as he seasons (the world: out to the pot, over the food, back: roasting/handDabs), whether it's told, and how far he
+   * leans to it; and what puts the brush, the spoon or the wedge in his hand once it's drawn */
+  dabHand: new THREE.Vector3(), dabHandOn: false, dabLean: 0.12, holdTool: null as null | (() => void) })
 /**
  * (item 1360, the owner's 「老闆偶爾也會自己烤魚試吃」) the owner grilling himself a fish to try, the shop shut (Roasting's runSelfGrill, when
  * and which as game/kitchen/selfGrill has it): `on` from the fish taken out of the stock till it's eaten or binned; meanwhile he's at his

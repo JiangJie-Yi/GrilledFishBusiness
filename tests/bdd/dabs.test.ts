@@ -1,15 +1,16 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { askDab, dabS, dabWaits, inAir, letUp, newDabs, stepDabs, type DabAt, type DabHow, type Dabs } from '@/game/staff/dabs'
+import { askDab, dabOn, dabS, dabWaits, inAir, legOf, letUp, mostFirst, newDabs, ROUND, roundOf, ROW, stepDabs, type DabAt, type DabHow, type Dabs } from '@/game/staff/dabs'
 
 type Lot = { on: string; kinds: string; share: number; first: boolean; byHand: boolean; at: number }
 /** a night's seasoning, a frame at a time: `free` his hands, `at` where each thing is; what landed, when */
-function grill() {
+function grill(round = false) {
   const d: Dabs<string, string> = newDabs(), w = { d, lots: [] as Lot[], t: 0, begun: 0, free: true, at: {} as Record<string, DabAt> }
   const run = (s: number, dt = 1 / 60) => {
     for (let k = 0; k < s - 1e-9; k += dt) {
       w.t += dt
-      if (stepDabs(d, dt, w.free, dabS(0), (on) => w.at[on] ?? 'here', (one, share, first, byHand) => w.lots.push({ on: one.on, kinds: one.kinds.join('+'), share, first, byHand, at: w.t }))) w.begun++
+      if (stepDabs(d, dt, w.free, dabS(0), (on) => w.at[on] ?? 'here', (one, share, first, byHand) => w.lots.push({ on: one.on, kinds: one.kinds.join('+'), share, first, byHand, at: w.t }),
+        undefined, round ? roundOf(0) : undefined)) w.begun++
     }
   }
   const ask = (on: string, kind: string, how: DabHow = 'pinch', wait = 5) => askDab(d, on, kind, how, 3, wait)
@@ -60,6 +61,34 @@ feature('用手把料放上去：撒鹽、刷醬、撒粉', () => {
     then('路上的不算等待時間，還在等它到', () => { expect(dabWaits(g.w.d, '路上')).toBe(true); expect(g.all('路上')).toBe(0) })
     and('手伸不到的自己落上去；丟掉的什麼都不落', () => { expect(g.all('盤子上')).toBe(1); expect(g.w.lots.find((l) => l.on === '盤子上')!.byHand).toBe(false); expect(g.all('丟掉')).toBe(0); expect(dabWaits(g.w.d, '丟掉')).toBe(false) })
     and('到了就撒', () => { g.w.at.路上 = 'here'; g.run(1); expect(g.all('路上')).toBeCloseTo(1) })
+  })
+  scenario('刷醬：手先伸到那一碟、沾一下、拿到料上，刷完放回去（第 1866 項）', ({ given, when, then, and }) => {
+    const g = grill(true), legs: string[] = [], before = ROUND.reach + ROUND.dip + ROUND.over
+    given('一條鰻魚該刷醬了，手空著', () => { g.ask('鰻魚', 'soy', 'brush') })
+    when('做完一整輪', () => { for (let k = 0; k < 200; k++) { g.run(1 / 60); if (g.w.d.now) { const l = legOf(g.w.d, roundOf(0)).leg; if (legs[legs.length - 1] !== l) legs.push(l) } } })
+    then('依序是伸手、沾醬、拿過去、刷、放回去', () => { expect(legs).toEqual(['reach', 'dip', 'over', 'on', 'back']) })
+    and('刷子到了料上，醬才落上去，剛好一份', () => { expect(g.w.lots[0].at).toBeGreaterThan(before); expect(g.all('鰻魚')).toBeCloseTo(1); expect(g.w.lots.every((l) => l.byHand)).toBe(true) })
+    and('做完手就空了', () => { expect(g.w.d.now).toBe(null) })
+  })
+  scenario('一排都要刷同一種醬：沾一次連刷三串，第四串再沾', ({ given, when, then, and }) => {
+    const g = grill(true), rows: number[] = []
+    given('四串雞肉都要刷醬，另一串要撒鹽', () => { for (const x of ['一', '二', '三']) g.ask(x, 'soy', 'brush', 20); g.ask('鹽', 'salt', 'pinch', 20); g.ask('四', 'soy', 'brush', 20) })
+    when('一直做到做完', () => { let was: unknown = null; for (let k = 0; k < 900; k++) { g.run(1 / 60); if (g.w.d.now && g.w.d.now !== was) rows.push(g.w.d.row); was = g.w.d.now } })
+    then(`連著的不超過 ${ROW} 串，之後重新伸手去沾`, () => { expect(rows).toEqual([1, 2, 3, 1, 1]) })
+    and('每一串都剛好一份，都是手做的', () => { for (const x of ['一', '二', '三', '四', '鹽']) expect(g.all(x)).toBeCloseTo(1); expect(g.w.lots.every((l) => l.byHand)).toBe(true) })
+  })
+  scenario('幾串都在等調味：烤得最久的先做', ({ given, when, then }) => {
+    const g = grill(true), far: Record<string, number> = { 剛上火: 0.1, 剛好熟: 1.1, 半熟: 0.9 }
+    given('手正忙，三串先後該調味', () => { g.w.free = false; for (const x of Object.keys(far)) g.ask(x, 'salt', 'pinch', 20) })
+    when('手空了，照烤的程度排', () => { mostFirst(g.w.d, (x) => far[x]); g.w.free = true; g.run(8) })
+    then('剛好熟的最先，剛上火的最後', () => { expect(g.w.lots.filter((l) => l.first).map((l) => l.on)).toEqual(['剛好熟', '半熟', '剛上火']) })
+  })
+  scenario('才伸手去拿刷子就有一串快焦了：先去救那一串，回來再刷', ({ given, when, then, and }) => {
+    const g = grill(true)
+    given('手正要去沾醬', () => { g.ask('鮭魚', 'soy', 'brush'); g.run(0.4); expect(dabOn(g.w.d)).toBe(true) })
+    when('被叫去做別的', () => { g.w.free = false; g.run(0.5) })
+    then('醬還沒落上去，還在等他', () => { expect(g.w.lots.length).toBe(0); expect(dabWaits(g.w.d, '鮭魚')).toBe(true) })
+    and('手空了再刷，剛好一份', () => { g.w.free = true; g.run(3); expect(g.all('鮭魚')).toBeCloseTo(1); expect(g.w.lots[0].byHand).toBe(true) })
   })
   scenario('一格的長短不影響落了多少（二倍速、掉幀）', ({ given, when, then }) => {
     const w = { sums: [] as number[] }

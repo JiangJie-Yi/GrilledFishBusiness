@@ -110,7 +110,10 @@ export function bossActs(k: BossActing, act: string, now: FireNow, dt: number): 
   } else if (act === 'hold') {
     if (G.beat.id) { go.id = G.beat.id; go.t = G.beat.t; go.free = G.beat.free; go.side = G.beat.side }
   } else if (act === 'dab') {
-    go.id = DAB_ACT[G.dab]; go.t = 1 - Math.min(1, Math.max(0, (G.dabUntil - ms) / G.dabFor))
+    // (item 1866: a brush on the food is held to it, its strokes the hand's own way)
+    go.id = DAB_ACT[G.dab]; go.t = G.dabU
+    if (G.dab === 'brush') go.free = 0.15
+    else if (G.dabU <= 0 || G.dabU >= 1) go.free = 0
   } else if (act === 'pierce') {
     go.id = 'skewer'; go.t = 1 - Math.min(1, Math.max(0, (G.pierceUntil - ms) / 900))
   } else if (act === 'fan' && now.fanning) {

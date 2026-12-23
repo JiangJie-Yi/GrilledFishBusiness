@@ -1,6 +1,7 @@
 import { memo, useMemo, useRef } from 'react'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
+import { inkModel } from '@/scene/render/inkHull'
 import { BASKET_SHOWN, basketAdd } from '@/game/service/closeUp'
 import { BASKETS } from '@/shops/grill/bar'
 import { useCarriedFrame } from '@/shops/grill/guestbar/carried'
@@ -264,6 +265,8 @@ export const FoodWasteBin = memo(function FoodWasteBin({ position, container }: 
       m.castShadow = src.name !== 'WasteLabel'
       m.receiveShadow = true
     })
+    // (item 1867's look over what answers the pointer: named and lit under it, it had no ink line)
+    inkModel(r, (m) => (m.material as THREE.MeshToonMaterial).map === FOOD_WASTE_LABEL, { width: 0.006, weld: true })
     return r
   }, [gltf])
   // (it stands with its label to the cook's way out, as the basket's strip faced)

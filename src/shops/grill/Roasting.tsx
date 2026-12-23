@@ -131,8 +131,8 @@ import { BOARD_COOK_AT, COOK_TABLE, CHEF_AT, SOUS_STEP_AT, SOUS_STEP_YAW } from 
 import { CHEF_TRIP, CHEF_CARRY, toRingPlace, crewPlaces } from './roasting/crew'
 import { alongOf, carryInTongs, dropIt, homeward, leaveOff, takeUp, teethNow } from './roasting/tongsCarry'
 import { CHEF_TURN, glance, leaveTurn, lookIn, nextTurn, noneDue, turnDue, turning, turnLate, turnsFirst, turnWay } from './roasting/turnOver'
-import { DABBING, dabTop, handDabs, putOn, type Spice } from './roasting/handDabs'
-import { dabWaits, inAir, letUp, type DabLot } from '@/game/staff/dabs'
+import { DABBING, dabFrom, dabTop, handDabs, inHisHand, putOn, type Spice } from './roasting/handDabs'
+import { dabOn, dabWaits, inAir, letUp, type DabLot } from '@/game/staff/dabs'
 import { BOUT, busyOf, flankLead, offFirst } from '@/game/staff/fireActs'
 import { comesOff, dueLong, isDue, leftPace, outOfHeat, takenFrom } from '@/game/staff/ownerDue'
 import { CrewWalk } from './roasting/crewWalk'
@@ -2586,7 +2586,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // other off it by themselves, through the air))
     const gone = space === 'open' && fireLeft(), called = isDue(OWNER_DUE, SEEN.ms), calledLong = dueLong(OWNER_DUE, SEEN.ms)
     // (asked each time: a piece taken up just now makes him busy for what comes after in the same step; item 1829: as one to be turned over first does)
-    const busy = () => handLive && (CHEF_CARRY.key !== null || turnsFirst())
+    // (item 1866: nor in the middle of seasoning one, but for what can't wait; the brush on its way back to its pot's no matter)
+    const busy = () => handLive && (CHEF_CARRY.key !== null || turnsFirst() || (dabOn(DABBING) && !OWNER_GRILL.late))
     // (item 845: how many of the orders wait in their stores for him; item 1525: the floor's helper is the third cook now, so it's only the
     // torch's (item 1562) to call him with none)
     let queued = 0
@@ -2779,16 +2780,6 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (never short of done (item 841): a note's 0.95 was half cooked, and nobody ate it)
       return n?.doneness !== undefined ? Math.min(1.45, Math.max(PULL_LEAST, n.doneness)) : chef.pullAt
     }
-    // (of those done, the one nearest burning first (item 207: the fire kept higher, done ones go over sooner, and in a rush the first found
-    // was taken while one further on burnt waiting its turn))
-    let ready: Piece | undefined
-    if (hasChef) for (const p of live) {
-      if (p.collected || p.staged || p.homeFlight < 1) continue
-      const r = p.progress / roast.times[p.id]
-      if (r >= takenFrom(pullOf(p), !!p.outOfHeat) && comesOff(r, gone, calledLong) && (!ready || r > ready.progress / roast.times[ready.id])) ready = p
-    }
-    OWNER_GRILL.done = !!ready && handLive
-    OWNER_GRILL.late = !!ready && handLive && offFirst(ready.progress / roast.times[ready.id])
     // what the chef means to put on a piece: what it was ordered with, else what the notes say worked best, else
     // what suits it (a less practised hand now and then forgets: decided once per piece)
     const planOf = (p: Piece): Exclude<Seasoning, 'water'>[] => {
@@ -2801,14 +2792,16 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       return k ? [k] : []
     }
     // each seasoning at its own time, as a cook does: salt as it goes on, glazes just before it's done, wasabi,
-    // shichimi, yuzu kosho and lemon once it's off
-    const dueOnFire = (k: string, r: number) => {
+    // shichimi, yuzu kosho and lemon as it comes off. (Item 1866: these the moment it's done, over the fire, with him at it: once it was off, it was
+    // over at the plating place, two metres from his pots, and they went on by themselves with nobody near)
+    // (`lead`: how much further on it is by the time he's been to the pot for it)
+    const dueOnFire = (k: string, r: number, pull: number, lead: number) => {
       const at = bestStage(k)
-      return at === 'before' || at === 'early' ? r < 0.6 : at === 'late' ? r >= 0.85 : false
+      return at === 'before' || at === 'early' ? r < 0.6 : at === 'late' ? r >= 0.85 : handLive && r >= Math.min(pull, 1.05) - lead
     }
     const dab = (p: Piece, k: Spice, quiet = false) => {
       // (none left in stock: it goes without, and the cook says so)
-      const taste = season(p, k, true)
+      const taste = season(p, k, true, bestStage(k) === 'after')
       if (taste === null) { say(L().outOf(k)); return false }
       // (his hand over it as it goes on, the way it goes on (the owner's: it went on with nobody doing it): salt rubbed off his fingers, a glaze
       // brushed, a powder tapped off a spoon. Item 1829: as soon as his hands are free, and each time (it was only when they happened to be))
@@ -2816,6 +2809,28 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (!quiet) say(L().seasoned(nameOfP(p), k))
       return true
     }
+    // (item 1866: whatever's due to go on any of them asked for at once, before anything's taken off: his hands come to each in turn (roasting/handDabs). One a
+    // time round, after all that was done had been taken off, a glaze was asked for when its piece was already in his tongs)
+    // (those due together on one, put on together and said in one breath (item 46): one by one only the first was heard, the chef's words coming
+    // no more than one each 2.5 s, and a miso dish glazed with soy too read as 味噌烤鰤魚 刷上甘醇醬油, the miso never said)
+    if (hasChef) for (const p of live) {
+      if (p.collected || p.staged || p.homeFlight < 1) continue
+      const r = p.progress / roast.times[p.id], pull = pullOf(p)
+      const went = planOf(p).filter((k) => !p.dabs[k] && dueOnFire(k, r, pull, 1.2 / roast.times[p.id])).filter((k) => dab(p, k, true))
+      if (went.length) say(L().seasoned(nameOfP(p), went))
+    }
+    // (of those done, the one nearest burning first (item 207: the fire kept higher, done ones go over sooner, and in a rush the first found
+    // was taken while one further on burnt waiting its turn))
+    let ready: Piece | undefined
+    if (hasChef) for (const p of live) {
+      if (p.collected || p.staged || p.homeFlight < 1) continue
+      const r = p.progress / roast.times[p.id]
+      // (item 1866: what's to go on it seen to first, him at his fire and it not past waiting)
+      if (handLive && !offFirst(r) && dabWaits(DABBING, p)) continue
+      if (r >= takenFrom(pullOf(p), !!p.outOfHeat) && comesOff(r, gone, calledLong) && (!ready || r > ready.progress / roast.times[ready.id])) ready = p
+    }
+    OWNER_GRILL.done = !!ready && handLive
+    OWNER_GRILL.late = !!ready && handLive && offFirst(ready.progress / roast.times[ready.id])
     if (ready && !busy()) {
       collect(ready)
       // (off the fire in his hands to the plating place, or kept warm in the bowl; one waiting by the fire for a place there is taken over when one's free (above))
@@ -2850,16 +2865,6 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         say(L().fanned(nameOfP(toTend)))
         return
       }
-    }
-    const toSeason = hasChef && live.find((p) => !p.collected && !p.staged && p.homeFlight >= 1 &&
-      planOf(p).some((k) => !p.dabs[k] && dueOnFire(k, p.progress / roast.times[p.id])))
-    if (toSeason) {
-      const r = toSeason.progress / roast.times[toSeason.id]
-      // (those due together, put on together and said in one breath (item 46): one by one only the first was heard, the chef's words coming
-      // no more than one each 2.5 s, and a miso dish glazed with soy too read as 味噌烤鰤魚 刷上甘醇醬油, the miso never said)
-      const went = planOf(toSeason).filter((k) => !toSeason.dabs[k] && dueOnFire(k, r)).filter((k) => dab(toSeason, k, true))
-      if (went.length) say(L().seasoned(nameOfP(toSeason), went))
-      return
     }
     const wrapped = live.find((p) => p.collected && inBasket(p) && !p.unwrapped && p.flight >= 1)
     if (wrapped) {
@@ -4034,24 +4039,33 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
    * it), more of it showing; with the first of it its own sound, heard as by hand, over the coals the fire's sizzle, and what it did to its 美味 */
   const lotOn: DabLot<Piece, Spice> = (one, share, first, byHand) => {
     const p = one.on, fr = fireFrame.current
-    if (byHand && fr) { fr.worldToLocal(LOT_AT.copy(OWNER_GRILL.fingers)); LOT_AT.y -= 0.06 } else { dabTop(p, LOT_AT); LOT_AT.y += 0.16 }
+    if (byHand && fr) dabFrom(fr, LOT_AT); else { dabTop(p, LOT_AT); LOT_AT.y += 0.16 }
     for (const k of one.kinds) {
       coat(p, k, DAB * share)
-      emit(k, LOT_AT, Math.round(30 * share), p)
+      emit(k, LOT_AT, Math.round((byHand && (one.how === 'spoon' || k === 'salt') ? 54 : 30) * share), p)
       if (first) seasonSound(k)
+    }
+    // (item 1866: off a brush a drop or two runs down past it onto the coals: they hiss, a wisp of smoke goes up)
+    if (byHand && one.how === 'brush' && !p.collected && !p.staged) {
+      LOT_AT.multiplyScalar(0.86).setY(LOT_AT.y / 0.86)
+      emit(one.kinds[0], LOT_AT, 2)
+      if (first) WISP_FEED.to?.({ key: 'drip', at: [LOT_AT.x, 0.24, LOT_AT.z] })
     }
     if (!first) return
     if (!p.collected && !p.staged) sizzleBurst(p.node.getWorldPosition(SIZZLE_AT), one.kinds.includes('salt') ? 0.7 : 1)
     pop(p.node.position.clone().add(new THREE.Vector3(0, 0.3, 0)), one.taste)
   }
+  /** (item 1866) how far through its grilling a piece is; off the fire, before any on it: its plate waits */
+  const farOn = (p: Piece) => (p.collected ? 9 : p.progress / roast.times[p.id])
   /** (item 1829) one turned over about its own rod: by him, or by itself (roasting/turnOver) */
   const turnNow = (p: Piece) => {
     p.turned = true; p.turnT = 0.0001; p.turnWay = turnWay(p)
     sizzleBurst(p.node.getWorldPosition(SIZZLE_AT), 0.55)
   }
   /** a seasoning lands on a piece: its look changes (more of it with every dab), what that does to its 美味 over it. How much that is; null, there's none
-   * of it left. (`told`, item 1829: only decided on, it goes on by the owner's hand (lotOn), how it looks and the word with it) */
-  const season = (p: Piece, kind: Seasoning, told = false) => {
+   * of it left. (`told`, item 1829: only decided on, it goes on by the owner's hand (lotOn), how it looks and the word with it; `off`, item 1866: put on as it
+   * comes off, it counts as that) */
+  const season = (p: Piece, kind: Seasoning, told = false, off = false) => {
     // (a dose of it from stock, unless it's one the dish was ordered with, the first time: that went with the order. None left, it doesn't
     // go on)
     const paid = !!p.want?.dabs.includes(kind) && !p.dabs[kind]
@@ -4065,7 +4079,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     } else {
       if (!told) coat(p, kind, DAB)
       // (when it went on: before the fire, while cooking, just before it's done, or once it's off)
-      p.steps.push({ k: kind, at: seasonStage(p.collected ? null : p.progress / roast.times[p.id]) })
+      p.steps.push({ k: kind, at: seasonStage(p.collected || off ? null : p.progress / roast.times[p.id]) })
     }
     const delta = tasteOf(p) - before
     if (!told) pop(p.node.position.clone().add(new THREE.Vector3(0, 0.3, 0)), delta)
@@ -4981,6 +4995,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const held = d?.tool === t
       if (held && t.kind === 'salt' && hand.current) hand.current.position.copy(t.node.position).add(HAND_OFFSET)
       const pour = pouring.current?.tool === t ? pouring.current : null
+      // (item 1866: in the owner's hand as he seasons with it: put there by Boss, once his hand's drawn)
+      if (inHisHand(t)) continue
       if (held && t.kind === 'water' && d!.scoop < 1) {
         // (the dipper first goes down into the bucket and comes up full: down to the water, a dip under it, and up out again)
         d!.scoop = Math.min(1, d!.scoop + dt / 0.55)
@@ -5055,7 +5071,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const n = nudge('box')
       const key = `${n.x.toFixed(4)},${n.y.toFixed(4)},${n.z.toFixed(4)}`
       if (key !== L.key) { L.copy?.dispose(); L.copy = null; L.key = key; L.since = 0 }
-      const still = !d && !pouring.current && !hoveredTool.current && !shift.current && tools.every((t) => t.back >= 1)
+      const still = !d && !pouring.current && !hoveredTool.current && !shift.current && tools.every((t) => t.back >= 1 && !inHisHand(t))
       if (!L.copy && still && carriers.box && (L.since += dt) > 1) {
         const members = [...carriers.box.map((b) => b.node), ...tools.filter((t) => carrierOf(t.node.name) === 'box').map((t) => t.node)]
         L.copy = ledgeCopy(root, members)
@@ -5541,7 +5557,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             // (with him away from it (washing up by hand, tasting, a drink), it waits by the fire till he's back (item 203: it went over to the
             // plating place by itself, through the air, nobody at the fire))
             const owner = atHisFire() && !dueLong(OWNER_DUE, SEEN.ms)
-            if (owner && CHEF_CARRY.key === null && !turnsFirst() && !OWNER_GRILL.late && plateReady(p)) takeUp(p, 'toPlate')
+            if (owner && CHEF_CARRY.key === null && !turnsFirst() && !OWNER_GRILL.late && !dabOn(DABBING) && plateReady(p)) takeUp(p, 'toPlate')
           } else if (!SERVICE.claimed.has(p.key) && PLATING.slots[p.readyAt]?.seat !== p.seat) {
             // (its slot taken up, or freed, without it: it goes to a slot of its own again, from where it is)
             p.readyAt = undefined
@@ -5932,7 +5948,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (nothing of that for them to do: what he's to put on one with his hand first, then one that's due to be turned, or that one first if it's waited
       // long; a look at another now and then)
       const free = there && !torch && C.key === null && CHEF_TURN.key === null, fans = now < G.fanUntil, pierces = now < G.pierceUntil
-      const dabs = handDabs(fr, dt, free && !G.fanning && !fans && !pierces && (DABBING.now !== null || !turnLate()), there, lotOn)
+      const dabs = handDabs(fr, dt, free && !G.fanning && !fans && !pierces && (DABBING.now !== null || !turnLate()), there, lotOn, tools, drag.current?.tool ?? null, farOn)
       if (free) {
         if (dabs || fans || pierces) { leaveOff(); if (fans && !dabs) lookIn(fr) }
         // (item 1843: wanted elsewhere, none of them only looked at; and after a while none turned over either)

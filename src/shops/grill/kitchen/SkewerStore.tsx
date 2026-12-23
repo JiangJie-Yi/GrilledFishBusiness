@@ -1,6 +1,8 @@
 import { memo, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { NO_RAY } from '@/scene/interact/pickable'
+import { inkTogether } from '@/scene/render/inkHull'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { SKEWER_POOL } from '@/game/kitchen/skewers'
 import { tl, type Lang } from '@/data/i18n'
@@ -74,6 +76,12 @@ const HOOP_MAT = new THREE.MeshStandardMaterial({ color: '#b87333', metalness: 0
 const SCREW_MAT = new THREE.MeshStandardMaterial({ color: '#6b4a24', metalness: 0.7, roughness: 0.4 })
 const SKIN_MAT = { clean: new THREE.MeshStandardMaterial({ map: SKIN.clean, roughness: 0.6 }), used: new THREE.MeshStandardMaterial({ map: SKIN.used, roughness: 0.7 }) }
 const RIM_MAT = { clean: new THREE.MeshStandardMaterial({ color: '#b08350', roughness: 0.55 }), used: new THREE.MeshStandardMaterial({ color: '#6e4f30', roughness: 0.65 }) }
+/** (item 1867's look over what answers the pointer) a bucket's ink line: round its staves, its lip and its foot, one for both */
+const HOLDER_INK = (() => {
+  const at = (g: THREE.BufferGeometry, y: number, x = 0) => new THREE.Mesh(g.clone().rotateX(x).translate(0, y, 0))
+  return inkTogether([at(CUP, CUP_H / 2), at(CUP_FOOT, 0.005), at(LIP, CUP_H, Math.PI / 2)], { width: 0.0045, weld: true })!
+})()
+
 /** at most this many drawn: a bundle in each */
 const SHOWN_CLEAN = 30
 const SHOWN_DIRTY = 30
@@ -100,6 +108,7 @@ const Holder = memo(function Holder({ kind, rods }: { kind: 'clean' | 'used'; ro
   return (
     <>
       <mesh geometry={CUP} material={SKIN_MAT[kind]} position={[0, CUP_H / 2, 0]} />
+      <mesh geometry={HOLDER_INK.geometry} material={HOLDER_INK.material} raycast={NO_RAY} userData-inked />
       <mesh geometry={CUP_IN} material={INSIDE} position={[0, CUP_H / 2 + 0.002, 0]} />
       <mesh geometry={CUP_FOOT} material={RIM_MAT[kind]} position={[0, 0.005, 0]} />
       <mesh geometry={LIP} material={RIM_MAT[kind]} position={[0, CUP_H, 0]} rotation-x={Math.PI / 2} />

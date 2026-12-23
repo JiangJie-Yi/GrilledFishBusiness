@@ -53,6 +53,17 @@ export function torchClick(p: THREE.Vector3) {
   } catch { /* (no sound to be had) */ }
 }
 
+/** (item 1867) put out by hand: the valve's little clack */
+export function torchOut(p: THREE.Vector3) {
+  const h = ear(p)
+  if (!h || !gate('torch-out', 200)) return
+  try {
+    const ac = sharedAudio(), t = ac.currentTime + 0.005, to = out(ac, h, 0.5)
+    burst(ac, to, 'clack', 0.02, (x) => (1 - x) ** 5, 'bandpass', 2100, 1.4, 0.8, t)
+    burst(ac, to, 'clack', 0.02, (x) => (1 - x) ** 5, 'bandpass', 1300, 1.4, 0.5, t + 0.045)
+  } catch { /* (no sound to be had) */ }
+}
+
 /** how long a take of the roar is before it's played again (looped: two seconds of it, its ends of a piece) */
 const ROAR_S = 2
 /**

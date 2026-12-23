@@ -14,9 +14,7 @@ export const OUTLINE_WIDTH = 0.007
 const NO_OUTLINE = new Set(['FirePit', 'Charcoal', 'GrillNet', 'AshLump', 'CoalChunk', 'CoalStick'])
 /** parts too fine for an ink line (a shrimp's legs and feelers would come out as heavy black wire) */
 // (and the fish's eyes: an outline as thick as on the body would be a black ring as wide as the eye itself)
-// (and what's in the seasoning pots: its edge against the pot's wall would be inked as a black arc across the inside)
-const NO_OUTLINE_MATERIALS = new Set(['ShrimpLeg', 'FishEye', 'FishPupil', 'FillSalt', 'FillSoy', 'FillMilk', 'FillPeanut', 'FillMiso', 'FillWasabi',
-  'FillShichimi', 'FillYuzu'])
+const NO_OUTLINE_MATERIALS = new Set(['ShrimpLeg', 'FishEye', 'FishPupil'])
 // flat ground pieces: they catch shadows but shouldn't throw any
 const NO_CAST = new Set(['FirePit'])
 
@@ -134,6 +132,15 @@ function toMetal(src: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
   metal.userData.made = true
   reflectStudio(metal)
   return metal
+}
+
+/** (item 1866) what lies wet in a pot (the soy, the condensed milk): the room in it, not a flat brown */
+const WET = 'PotInsideWet'
+function toWet(src: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const wet = new THREE.MeshStandardMaterial({ name: src.name, color: src.color, map: src.map, metalness: 0, roughness: 0.16, envMapIntensity: 0.9 })
+  wet.userData.made = true
+  reflectStudio(wet)
+  return wet
 }
 
 const worldScale = new THREE.Vector3()
@@ -410,14 +417,14 @@ export const Dish = memo(function Dish({ url, itemIds, quantities, hidden, layou
       const src = mesh.material as THREE.MeshStandardMaterial
       // (the scene's kept across remounts: what's been made over already isn't made over again)
       if (!(src instanceof THREE.MeshToonMaterial) && !src.userData.made) {
-        if (!toonCache.has(src.uuid)) toonCache.set(src.uuid, REAL_METAL.has(src.name) ? toMetal(src) : toToon(src))
+        if (!toonCache.has(src.uuid)) toonCache.set(src.uuid, REAL_METAL.has(src.name) ? toMetal(src) : src.name === WET ? toWet(src) : toToon(src))
         mesh.material = toonCache.get(src.uuid)!
       }
       // multi-material objects load as a group of meshes; use the group's name for the type
       const owner = mesh.parent && mesh.parent !== scene && !mesh.name ? mesh.parent : mesh
       const type = baseName(owner.name.replace(/_\d+$/, ''))
       const matName = (mesh.material as THREE.Material).name
-      // (nor the inside of a seasoning pot: its line would cross what's in it)
+      // (nor the inside of a seasoning pot and what's in it: its line would cross that, a black arc)
       if (!NO_OUTLINE.has(type) && !NO_OUTLINE_MATERIALS.has(matName) && !matName.startsWith('PotInside') &&
         !mesh.children.some((c) => c.name.endsWith('_outline'))) {
         mesh.add(makeOutline(mesh))

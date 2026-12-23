@@ -16,6 +16,10 @@ and the head's) at y = 0, the can's middle at x = 0's back. Real size in metres 
 are). Two marks go with it, for the game: "TorchGrip", where the hands hold it (the can's front half, on its axis), and "TorchTip", the burner's
 mouth (the flame's start), with "TorchNeck" behind it on the tube's axis (the flame's way: neck to tip).
 
+Item 1867 (the owner's 「噴燈造型再優化…要有黑線」): the can's foot pressed in and its shoulder drawn in to a silver joining ring (接環) before the head; the head rounder,
+its grip ribbed; on its back a ribbed gas knob (火力) with its marks, on its top the red button that sparks it (點火), the trigger under; the wand out of a brass
+nut, its burner a wider sleeve with its air holes, straw, violet and blue from the heat, its mouth open and dark. The marks where they were.
+
 Run:
     blender -b --factory-startup --python blender/torch.py -- <project path> [preview.png]
 """
@@ -51,8 +55,8 @@ HEAD_X0, HEAD_X1, HEAD_Y1, HEAD_Z = -0.016, 0.052, 0.094, 0.037   # the head: ba
 HEAD_SLOPE = 0.016                                 # its front's top this much back of its foot
 TUBE_Y, TUBE_R, TUBE_L, TUBE_UP = 0.066, 0.0095, 0.3, math.radians(2)     # the wand: its height at the head, radius, length, rise
 TUBE_PLAIN = 0.72                                  # how far along it's plain wand; past that the burner
-MOUTH_R = 0.0118                                   # its mouth, flared
-SEG_CAN, SEG_TUBE = 16, 8
+MOUTH_R, BURNER_R = 0.0158, 0.0132                 # its mouth, flared; the burner's sleeve
+SEG_CAN, SEG_TUBE = 16, 10
 
 # =====================================================================
 # The picture: 512 by 256. Left half the can's print round it (u round the can, v along it, its back end at v 0); right half, the head's
@@ -160,6 +164,9 @@ for k in range(5):
     y0 = 60 + k * 30
     line = (np.abs(np.arange(256)[None, :] + 0.5 - 192) < 26) & (np.abs(np.arange(256)[:, None] + 0.5 - y0) < 2.2)
     can[:] = mix(can, (0.55, 0.53, 0.5), line.astype(np.float32) * 0.7)
+# (a can's shine: a long soft light along its upper side, a thinner one beside it, its underside darker)
+can[:] = mix(can, (1.0, 1.0, 1.0), np.exp(-((u - 0.36) / 0.035) ** 2) * 0.42 + np.exp(-((u - 0.13) / 0.014) ** 2) * 0.25)
+can[:] = mix(can, (0.1, 0.05, 0.05), np.exp(-((u - 0.75) / 0.13) ** 2) * 0.3)
 # (scuffs and a little grime toward its ends, a hand's polish in the middle)
 sc = smooth(0.7, 0.92, fbm(256, 12, 12, 3))
 can[:] = mix(can, (0.5, 0.47, 0.44), sc * 0.25)
@@ -177,12 +184,17 @@ red = IMG[64:128, 256:384]
 ru, rv = np.meshgrid((np.arange(128) + 0.5) / 128, (np.arange(64) + 0.5) / 64)
 red[:] = np.asarray((0.8, 0.1, 0.07), np.float32) * (0.9 + 0.12 * np.sin(ru * 50) ** 8)[..., None]
 red[:] = mix(red, (1.0, 0.42, 0.32), smooth(0.75, 1.0, rv) * 0.5)
+# (item 1867: a corner of it the brass of the wand's nut)
+red[:14, :40] = np.asarray((0.86, 0.62, 0.24), np.float32) * (0.75 + 0.35 * np.sin(np.arange(40) / 40 * math.pi * 6) ** 2)[None, :, None]
+# (and one the knob's black and its ribs)
+red[:14, 44:128] = np.asarray((0.15, 0.15, 0.16), np.float32) * (0.7 + 0.9 * (np.sin(np.arange(84) / 84 * math.pi * 24) > 0).astype(np.float32))[None, :, None]
 # ---- a bit of silver (x 384..512, y 64..128): the can's back cap, rings pressed in it
 cap = IMG[64:128, 384:512]
 cu, cv = np.meshgrid((np.arange(128) + 0.5) / 128, (np.arange(64) + 0.5) / 64)
 rr = np.hypot(cu - 0.5, cv - 0.5) * 2
 cap[:] = np.asarray(SILVER, np.float32) * (0.9 + 0.08 * np.sin(rr * 40))[..., None]
 cap[:] = mix(cap, (0.45, 0.46, 0.48), (np.abs(rr - 0.78) < 0.05).astype(np.float32))
+cap[:] = mix(cap, (0.36, 0.37, 0.4), smooth(0.7, 0.45, rr) * 0.45)
 # ---- the wand's steel (x 256..512, y 0..64): u along it, the plain wand in the first 0.08 (stretched over most of its length), then the
 # burner: its air holes just past where it starts, its mouth blued
 # and browned by the heat, its lip dark inside
@@ -191,20 +203,24 @@ tu, tv = np.meshgrid((np.arange(256) + 0.5) / 256, (np.arange(64) + 0.5) / 64)
 tube[:] = np.asarray((0.68, 0.7, 0.72), np.float32) * (0.85 + 0.15 * np.sin(tu * 12) ** 2)[..., None]
 holes = (tu > 0.12) & (tu < 0.22) & (((tv * 8) % 1) < 0.4)
 tube[:] = mix(tube, (0.08, 0.08, 0.09), holes.astype(np.float32))
-heat = smooth(0.62, 0.95, tu)
-tube[:] = mix(tube, (0.55, 0.42, 0.3), heat * 0.6)
-tube[:] = mix(tube, (0.3, 0.34, 0.55), smooth(0.82, 0.97, tu) * 0.5)
-tube[:] = mix(tube, (0.06, 0.06, 0.07), (tu > 0.985).astype(np.float32))
+# (steel heated: straw, brown, violet, blue, and a pale scale at the lip itself; a light along its top)
+wob = tu + 0.02 * np.sin(tv * 4 * math.pi)
+for c_, at_, w_ in (((0.86, 0.68, 0.36), 0.44, 0.09), ((0.62, 0.33, 0.24), 0.56, 0.07), ((0.45, 0.2, 0.56), 0.67, 0.07), ((0.16, 0.3, 0.8), 0.79, 0.08), ((0.4, 0.62, 0.82), 0.92, 0.05)):
+    tube[:] = mix(tube, c_, np.exp(-((wob - at_) / w_) ** 2) * 0.85)
+tube[:] = mix(tube, (1, 1, 1), np.exp(-((tv - 0.12) / 0.06) ** 2) * 0.45)
+tube[:] = mix(tube, (0.04, 0.04, 0.05), (tu > 0.985).astype(np.float32))
 
 pic = image("TorchPicture", np.clip(IMG, 0, 1))
 MAT = pbr("Torch", (1, 1, 1), tex=pic, rough=0.5)
 
 # UV regions (u0, v0, u1, v1) in the picture's 0..1
-R_CAN = (0.0, 0.0, 0.5, 1.0)
+R_CAN = (1 / 512, 0.0, 0.5 - 1 / 512, 1.0)
 R_HEAD = (0.5, 0.5, 1.0, 1.0)
 R_RED = (0.5, 0.25, 0.75, 0.5)
 R_CAP = (0.75, 0.25, 1.0, 0.5)
-R_TUBE = (0.5, 0.0, 1.0, 0.25)
+R_TUBE = (0.5, 1 / 256, 1.0, 0.25 - 1 / 256)
+R_BRASS = (0.5 + 1 / 512, 0.25 + 1 / 256, 0.5 + 39 / 512, 0.25 + 13 / 256)
+R_KNOB = (0.5 + 45 / 512, 0.25 + 1 / 256, 0.75 - 1 / 512, 0.25 + 13 / 256)
 
 
 def in_region(r, a, b):
@@ -261,12 +277,34 @@ def cap(ring, region, flip=False):
 
 # ---- the can: lying along x, its back end chamfered (a rolled rim), closed by a ladder; its front end goes into the head (open, inside it)
 lv = lambda x: (x - CAN_X0) / (CAN_X1 - CAN_X0)
-c_back = ring_x(CAN_X0, CAN_R - 0.0045, CAN_Y, 0, SEG_CAN)
+c_in = ring_x(CAN_X0 + 0.0065, CAN_R * 0.7, CAN_Y, 0, SEG_CAN)
+c_back = ring_x(CAN_X0, CAN_R - 0.004, CAN_Y, 0, SEG_CAN)
 c_rim = ring_x(CAN_X0 + 0.005, CAN_R, CAN_Y, 0, SEG_CAN)
-c_front = ring_x(CAN_X1, CAN_R, CAN_Y, 0, SEG_CAN)
+c_front = ring_x(-0.036, CAN_R, CAN_Y, 0, SEG_CAN)
+c_neck = ring_x(-0.027, CAN_R * 0.76, CAN_Y, 0, SEG_CAN)
+
+
+def disc(rings, region):
+    """rings one inside another laid flat into `region`, by their radius"""
+    for r0, r1 in zip(rings, rings[1:]):
+        for i in range(len(r0)):
+            j = (i + 1) % len(r0)
+            q = [r0[i], r0[j], r1[j], r1[i]]
+            face(q, [in_region(region, 0.5 - v_.co.y / CAN_R * 0.48, 0.5 + (v_.co.z - CAN_Y) / CAN_R * 0.48) for v_ in q])
+
+
+disc([c_in, c_back], R_CAP)
+for f in ladder_fill(bm, list(reversed(c_in))):
+    f.smooth = False
+    for lp in f.loops:
+        lp[uvl].uv = in_region(R_CAP, 0.5 - lp.vert.co.y / CAN_R * 0.48, 0.5 + (lp.vert.co.z - CAN_Y) / CAN_R * 0.48)
 band(c_back, c_rim, R_CAN, 0.0, lv(CAN_X0 + 0.005), SEG_CAN)
-band(c_rim, c_front, R_CAN, lv(CAN_X0 + 0.005), 1.0, SEG_CAN)
-cap(c_back, R_CAP, flip=True)
+band(c_rim, c_front, R_CAN, lv(CAN_X0 + 0.005), 0.9, SEG_CAN)
+band(c_front, c_neck, R_CAN, 0.96, 1.0, SEG_CAN)
+# (the joining ring: silver, two steps, into the head)
+j0, j1, j2 = ring_x(-0.0285, CAN_R * 0.7, CAN_Y, 0, SEG_CAN), ring_x(-0.0265, CAN_R * 0.92, CAN_Y, 0, SEG_CAN), ring_x(-0.012, CAN_R * 0.92, CAN_Y, 0, SEG_CAN)
+band(j0, j1, R_CAN, 0.96, 0.975, SEG_CAN)
+band(j1, j2, R_CAN, 0.975, 1.0, SEG_CAN)
 
 # ---- the head: a box its edges chamfered once (bevelled below), from the table up; the can's front end and the tube's foot inside it
 cube = bmesh.ops.create_cube(bm, size=1.0)["verts"]
@@ -285,22 +323,23 @@ for f in head_faces:
         b = y / HEAD_Y1 if abs(n.z) < 0.7 else (z + HEAD_Z) / (2 * HEAD_Z)
         lp[uvl].uv = in_region(R_HEAD, 0.05 + 0.9 * a, 0.05 + 0.9 * b)
 head_edges = list({e for f in head_faces for e in f.edges})
-bmesh.ops.bevel(bm, geom=head_edges + cube, offset=0.006, segments=1, affect="EDGES", profile=0.5, clamp_overlap=True)
+bmesh.ops.bevel(bm, geom=head_edges + cube, offset=0.011, segments=2, affect="EDGES", profile=0.5, clamp_overlap=True)
 
 # ---- the wand: out of the head's front, a hair up; plain to its burner, the burner flared to its mouth; its mouth closed (dark inside)
 tx0 = HEAD_X1 - 0.026
-t0 = ring_x(tx0, TUBE_R, TUBE_Y, 0, SEG_TUBE, TUBE_UP)
-d1 = TUBE_L * TUBE_PLAIN
-t1 = ring_x(tx0 + d1 * math.cos(TUBE_UP), TUBE_R, TUBE_Y + d1 * math.sin(TUBE_UP), 0, SEG_TUBE, TUBE_UP)
-d2 = TUBE_L
-t2 = ring_x(tx0 + d2 * math.cos(TUBE_UP), MOUTH_R, TUBE_Y + d2 * math.sin(TUBE_UP), 0, SEG_TUBE, TUBE_UP)
+d1, d2 = TUBE_L * TUBE_PLAIN, TUBE_L
+on = lambda d, r_: ring_x(tx0 + d * math.cos(TUBE_UP), r_, TUBE_Y + d * math.sin(TUBE_UP), 0, SEG_TUBE, TUBE_UP)
+t0, t1 = on(0.0, TUBE_R), on(d1, TUBE_R)
+# (the burner's sleeve, wider than the wand; its mouth flared, open a little way in)
+b0, b1, t2, t3 = on(d1 + 0.004, BURNER_R), on(d2 - 0.012, BURNER_R), on(d2, MOUTH_R), on(d2 - 0.006, MOUTH_R * 0.78)
 for i in range(SEG_TUBE):
     j = (i + 1) % SEG_TUBE
     a0, a1 = i / SEG_TUBE, (i + 1) / SEG_TUBE
     # (the tube's picture runs along u (head to mouth) and round it along v)
     face([t0[i], t0[j], t1[j], t1[i]], [in_region(R_TUBE, 0.0, a0), in_region(R_TUBE, 0.0, a1), in_region(R_TUBE, 0.08, a1), in_region(R_TUBE, 0.08, a0)])
-    face([t1[i], t1[j], t2[j], t2[i]], [in_region(R_TUBE, 0.08, a0), in_region(R_TUBE, 0.08, a1), in_region(R_TUBE, 0.97, a1), in_region(R_TUBE, 0.97, a0)])
-for f in ladder_fill(bm, list(reversed(t2))):
+    for A_, B_, ua, ub in ((t1, b0, 0.08, 0.1), (b0, b1, 0.1, 0.88), (b1, t2, 0.88, 0.97), (t2, t3, 0.99, 0.995)):
+        face([A_[i], A_[j], B_[j], B_[i]], [in_region(R_TUBE, ua, a0), in_region(R_TUBE, ua, a1), in_region(R_TUBE, ub, a1), in_region(R_TUBE, ub, a0)])
+for f in ladder_fill(bm, list(reversed(t3))):
     f.smooth = False
     for lp in f.loops:
         lp[uvl].uv = in_region(R_TUBE, 0.995, 0.5)
@@ -319,24 +358,43 @@ def box(x0, x1, y0, y1, z0, z1, region):
 
 
 # (the trigger's back 4 mm inside the head's front face: no face of it in the head's)
-box(HEAD_X1 - 0.012, HEAD_X1 + 0.012, 0.014, 0.042, -0.009, 0.009, R_RED)
-
-# ---- the gas knob: a short red round on the head's top, near its back; its foot 3 mm down in the head
-kr = []
-for yk in (HEAD_Y1 - 0.003, HEAD_Y1 + 0.011):
-    ring = []
-    for i in range(SEG_TUBE):
-        a = 2 * math.pi * i / SEG_TUBE
-        ring.append(bm.verts.new(P(0.006 + 0.012 * math.cos(a), yk, 0.012 * math.sin(a))))
-    kr.append(ring)
-for i in range(SEG_TUBE):
-    j = (i + 1) % SEG_TUBE
-    face([kr[0][i], kr[0][j], kr[1][j], kr[1][i]], [in_region(R_RED, i / SEG_TUBE, 0.2), in_region(R_RED, (i + 1) / SEG_TUBE, 0.2),
-                                                    in_region(R_RED, (i + 1) / SEG_TUBE, 0.8), in_region(R_RED, i / SEG_TUBE, 0.8)])
-for f in ladder_fill(bm, kr[1]):
+box(HEAD_X1 - 0.012, HEAD_X1 + 0.013, 0.014, 0.044, -0.0095, 0.0095, R_RED)
+# ---- (item 1867) the brass nut the wand comes out of: six flats, on its axis
+nut = [ring_x(tx0 + d * math.cos(TUBE_UP), r_, TUBE_Y + d * math.sin(TUBE_UP), 0, 6, TUBE_UP) for d, r_ in ((0.012, 0.0165), (0.034, 0.0165), (0.037, 0.0125))]
+for A_, B_, a, b in ((nut[0], nut[1], 0.05, 0.8), (nut[1], nut[2], 0.8, 1.0)):
+    for i in range(6):
+        j = (i + 1) % 6
+        face([A_[i], A_[j], B_[j], B_[i]], [in_region(R_BRASS, i / 6, a), in_region(R_BRASS, (i + 1) / 6, a), in_region(R_BRASS, (i + 1) / 6, b), in_region(R_BRASS, i / 6, b)], smooth_=False)
+for f in ladder_fill(bm, list(nut[2])):
     f.smooth = False
     for lp in f.loops:
-        lp[uvl].uv = in_region(R_RED, 0.5, 0.9)
+        lp[uvl].uv = in_region(R_BRASS, 0.5, 0.95)
+
+# ---- the button that sparks it: a red round on the head's top, near its front, its edge rounded over; its foot 3 mm down in the head
+kr = []
+for yk, rk in ((HEAD_Y1 - 0.003, 0.0125), (HEAD_Y1 + 0.007, 0.0125), (HEAD_Y1 + 0.0105, 0.009)):
+    kr.append([bm.verts.new(P(0.012 + rk * math.cos(2 * math.pi * i / SEG_TUBE), yk, rk * math.sin(2 * math.pi * i / SEG_TUBE))) for i in range(SEG_TUBE)])
+for A_, B_, a, b in ((kr[0], kr[1], 0.3, 0.7), (kr[1], kr[2], 0.7, 0.9)):
+    for i in range(SEG_TUBE):
+        j = (i + 1) % SEG_TUBE
+        face([A_[i], A_[j], B_[j], B_[i]], [in_region(R_RED, 0.4 + 0.5 * i / SEG_TUBE, a), in_region(R_RED, 0.4 + 0.5 * (i + 1) / SEG_TUBE, a),
+                                            in_region(R_RED, 0.4 + 0.5 * (i + 1) / SEG_TUBE, b), in_region(R_RED, 0.4 + 0.5 * i / SEG_TUBE, b)])
+for f in ladder_fill(bm, kr[2]):
+    f.smooth = False
+    for lp in f.loops:
+        lp[uvl].uv = in_region(R_RED, 0.7, 0.92)
+# ---- the gas knob (火力): black, ribbed, on the head's side toward the cook, its axis across; its foot 3 mm in the head
+kn = []
+for zk, rk in ((HEAD_Z - 0.003, 0.0185), (HEAD_Z + 0.011, 0.0185), (HEAD_Z + 0.0135, 0.0155)):
+    kn.append([bm.verts.new(P(0.018 + rk * math.cos(2 * math.pi * i / 12), 0.056 + rk * math.sin(2 * math.pi * i / 12), zk)) for i in range(12)])
+for A_, B_, a, b in ((kn[0], kn[1], 0.1, 0.8), (kn[1], kn[2], 0.8, 1.0)):
+    for i in range(12):
+        j = (i + 1) % 12
+        face([A_[i], A_[j], B_[j], B_[i]], [in_region(R_KNOB, i / 12, a), in_region(R_KNOB, (i + 1) / 12, a), in_region(R_KNOB, (i + 1) / 12, b), in_region(R_KNOB, i / 12, b)], smooth_=False)
+for f in ladder_fill(bm, kn[2]):
+    f.smooth = False
+    for lp in f.loops:
+        lp[uvl].uv = in_region(R_CAP, 0.5 + (lp.vert.co.x - 0.018) * 22, 0.5 + (lp.vert.co.z - 0.056) * 22)
 
 bm.normal_update()
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
@@ -367,8 +425,8 @@ if PREVIEW:
     cam = bpy.data.cameras.new("cam")
     co = bpy.data.objects.new("cam", cam)
     bpy.context.collection.objects.link(co)
-    co.location = (0.25, -0.42, 0.3)
-    co.rotation_euler = (math.radians(62), 0, math.radians(32))
+    co.location = (0.2, -0.5, 0.36)
+    co.rotation_euler = (math.radians(56), 0, math.radians(18))
     bpy.context.scene.camera = co
     sun = bpy.data.lights.new("sun", "SUN")
     so = bpy.data.objects.new("sun", sun)
