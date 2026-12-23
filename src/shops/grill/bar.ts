@@ -2076,6 +2076,22 @@ export const cookingAt = (st: Station): { id: string; station: Station; t: numbe
   for (const l of KITCHEN.left) if (l.station === st) return l
   return KITCHEN.back?.station === st ? KITCHEN.back : null
 }
+/**
+ * (item 1829) The dish the third cook's at (`job`: GuestBar3D's kitchenJob) let go of, and all that's on at a station or left there to cook: as the shop shuts and
+ * again as it opens. A night that ended with him in the middle of one (the window put away, the closing gone by the clock) left it his the whole of the next: the pan
+ * on the burner, and not another of the kitchen's dishes begun. `shut`: nor's anyone waiting for one any more, or has one before them
+ */
+export function endKitchen(job: { current: unknown }, shut: boolean) {
+  job.current = null
+  KITCHEN.cooking = KITCHEN.back = null
+  KITCHEN.left = []
+  if (!shut) return
+  KITCHEN.want = []
+  KITCHEN.asked.clear()
+  KITCHEN.got.clear()
+  KITCHEN.seats.clear()
+  KITCHEN.ver++
+}
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __kitchen: KITCHEN })
 /**
  * (item 1780) a takeaway's dish being packed into its pulp clamshell at the serving counter by the third cook (GuestBar3D's plater, its

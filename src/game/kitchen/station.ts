@@ -40,6 +40,10 @@ export const leftToCook = (id: string) => {
 /** (item 1006) how long getting it in takes him (the basket let down, the pot set on), and seeing to it at its end (lifted out and drained,
  * the egg stirred in), the game's seconds: he's away from it between */
 export const LOAD_S = 1.5, FINISH_S = 1.5
+/** (item 1842) how far on a dish nobody's waiting for any more goes at once, `t` s into its `of`: to where it's seen to at its end, taken out as it is and put by. (item
+ * 1829) One that's left to cook, not till it's in: what he'd cut for it went out of his hands the frame its customer left, and came up cooked out of the basket it had
+ * never gone into */
+export const putBy = (id: string, t: number, of: number) => (leftToCook(id) && t < LOAD_S ? t : Math.max(t, of - FINISH_S))
 
 /**
  * Whether a customer may order a menu entry of `parts`, given what they've `ordered` already (item 461's evening, the flow's check): one dish

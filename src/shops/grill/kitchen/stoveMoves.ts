@@ -110,5 +110,6 @@ export const basketNow = (ck: Cooking | null): BasketAt => (ck ? basketAt(ck.t, 
 /** ... and hung back with nobody at it, a frame of it */
 export function basketLeft() {
   BASKET.out = 0
-  for (const k of ['down', 'up', 'over'] as const) BASKET[k] = Math.abs(BASKET[k]) < 0.004 ? 0 : BASKET[k] * 0.86
+  BASKET.down = back(BASKET.down); BASKET.up = back(BASKET.up); BASKET.over = back(BASKET.over)
 }
+const back = (k: number) => (Math.abs(k) < 0.004 ? 0 : k * 0.86)

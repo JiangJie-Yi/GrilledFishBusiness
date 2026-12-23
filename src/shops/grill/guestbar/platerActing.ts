@@ -24,7 +24,7 @@ import { STICKS_LONG } from '@/scene/people/cookingSticks'
 import { LOW_EDGE, lowPileOf, PER_RACK, pileOf, RACK_PLATES } from '@/shops/grill/kitchen/PlateRack'
 import { BASKET, basketNow, basketPlace, PANS, panPlace, pansNow, RACK_AT, wareOf } from '@/shops/grill/kitchen/stoveMoves'
 import { STAFF_SCALE } from './fixedSizes'
-import { riceBowlGoes } from './riceBowl'
+import { riceBowlGoes, riceBowlOff } from './riceBowl'
 import { NEST_GAP, turnBy } from './service'
 import { LIFT, skewersGo } from './skewersGo'
 import { SERVER_SPEED } from './walking'
@@ -552,6 +552,23 @@ function plates(pl: PlaterRun, dt: number, shop: PlaterShop): boolean {
     linger = phase === 'putLow' ? 0.06 : 0
   } else if (linger > 0 && s) { linger -= dt; s.visible = true }
   return hands
+}
+
+/** he's off in the middle of whatever he was at (the shop shut on him, his figure taken off): nothing in his hands or put down out of them, the counter's own knife back on it, the
+ * cooker's lid on. All of it was put right by the next frame of him alone, and there was none till the next day's getting ready: the night over with the window put away, a dish
+ * hung where he'd last stood, over a shut kitchen */
+export function platerStops(shop: PlaterShop) {
+  shown = portions = linger = bent = 0
+  bentAt = platerBendsAt('')
+  of1 = made = null
+  NOW.prep = null
+  HELD.nth = -1; HELD.left = 0
+  riceBowlOff(shop.bowl)
+  if (shop.stack) shop.stack.visible = false
+  if (shop.ball) shop.ball.visible = false
+  if (shop.bunch) shop.bunch.visible = false
+  const lying = shop.mark('prep-knife')
+  if (lying) lying.visible = true
 }
 
 /** the skewers he washes, by what he's at */

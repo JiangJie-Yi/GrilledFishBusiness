@@ -1,4 +1,4 @@
-import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S, prepSeconds, stationOf } from '@/game/kitchen/station'
+import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S, prepSeconds, putBy, stationOf } from '@/game/kitchen/station'
 import { ASK_CARRIER, CARRIER_NO, CARRIER_YES, CLOSE_ASK, ITADAKI, KANPAI, PAY_GO, PAY_THANKS, SEE_OFF, SEE_OFF_SHORT, SERVE, SIDE_BOTH, SIDE_RICE, SIDE_SOUP } from '@/data/talkLines'
 import { pickNow, sayNow } from './staff/talkNow'
 import type { Station } from '@/data/kitchenDishes'
@@ -152,7 +152,7 @@ import { Tokkuri } from '@/shops/grill/kitchen/Tokkuri'
 import { SakeStation, STATION, STATION_OBJ, stationPose, STATION_STREAM_TO } from '@/shops/grill/kitchen/SakeStation'
 import { PULP_PACK_S, PULP_STAND, PulpBoxes } from '@/shops/grill/kitchen/PulpBoxes'
 import { pulpTierFor } from '@/game/guests/takeoutPack'
-import { PULP_PACK } from './bar'
+import { endKitchen, PULP_PACK } from './bar'
 import { drawerOpens, paysByCard, tabletActive, tenderOf } from '@/game/money/till'
 import { CARRIER, hasCarrier, invoiceTimes, payK, paySpan, payU, RUNG_K, rungLines, TORN_K, totalAt } from '@/game/money/invoice'
 import { CHAIR_ON, CHAIR_SIDE, chairHop, chairOffYaw, chairOn, payPace, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
@@ -227,7 +227,7 @@ import { beginCoal, coalYaw, endCoal, poseCoal, stepCoal } from './guestbar/coal
 import { SkewerBunch } from './guestbar/skewerBunch'
 import { POT_LID } from './guestbar/riceBowl'
 import { skewersGo } from './guestbar/skewersGo'
-import { platerActs, platerBegins, platerDishes, platerHas, platerLeans, platerLeansAt, platerRow, type PlaterShop } from './guestbar/platerActing'
+import { platerActs, platerBegins, platerDishes, platerHas, platerLeans, platerLeansAt, platerRow, platerStops, type PlaterShop } from './guestbar/platerActing'
 import { platerBends, platerBendsAt, PLATES, TURN_EARLY } from '@/game/staff/platerActs'
 import { SOUS_AT, toBar } from './roasting/kitchen'
 import { CHEF_CARRY } from './roasting/crew'
@@ -5955,9 +5955,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     SAKE.want = []
     SAKE.ready.clear()
     sakeJob.current = null
-    // (item 1006: and nothing left cooking at a station from the night before)
-    KITCHEN.left = []
-    KITCHEN.back = null
+    // (item 1006: and nothing left cooking at a station from the night before; item 1829: nor a dish of it still his)
+    endKitchen(kitchenJob, false)
   }, [open])
   /** each shown guest's name tag, faded with them as they go out of the door */
   const labels = useRef(new Map<number, HTMLElement>())
@@ -6037,7 +6036,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     under.current.length = 0
     for (const o of soakObjs.current) if (o) o.visible = false
     wash.current = null
-    SINK.washing = false
+    // (item 1829: nor the pot's rice at it, whoever had it there)
+    SINK.washing = RICE.washing = false
     // (the plating place bare, the dryer empty and shut, the bin by the sink emptied, the plater at their place)
     PLATING.stock = 0
     PLATING.coming = 0
@@ -6081,6 +6081,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     CHOPS_LOOSE.n = 0
     CHOPS_LOOSE.ver++
     platerRun.current = { phase: 'idle', t: 0, path: [], len: 0, pos: new THREE.Vector3(), yaw: 0, n: 0 }
+    // (item 1829: his hands empty, whatever he was at; the kitchen's dishes with nobody to have them, none his nor on at a station; and the used
+    // skewers out of a server's)
+    endPlater()
+    endKitchen(kitchenJob, true)
+    if (serverSkewers.current) { serverSkewers.current.visible = false; serverSkewers.current.userData.by = undefined }
     // (item 1832: the irons back in their place, whoever had them)
     endCoal()
     bossCoal.current = null
@@ -8929,7 +8934,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (pl.phase === 'cookStation') {
         const j = kitchenJob.current
         if (!j) { KITCHEN.cooking = null; setOff(home(), 'home') }
-        else if (!j.back && leftToCook(j.id) && pl.t >= LOAD_S && pl.t < j.of - FINISH_S) {
+        else if (!j.back && leftToCook(j.id) && pl.t >= LOAD_S && pl.t < j.of - FINISH_S && dishWanted(j)) {
           // (item 1006: in, and left to cook by itself (the basket on its timer, the pot coming to the simmer): back to his other work, and
           // to it again at its end)
           KITCHEN.left.push({ guest: j.guest, seat: j.seat, id: j.id, station: j.station, of: j.of, t: pl.t, row: j.row, more: j.more, takeout: j.takeout })
@@ -8938,7 +8943,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           setOff(home(), 'home')
         } else {
           // (item 1842: those it's for gone, a takeaway given up: taken out as it is and put by. Half an hour of the third cook's at the stove on one, after the last customer had gone)
-          if (!dishWanted(j)) pl.t = Math.max(pl.t, j.of - FINISH_S)
+          if (!dishWanted(j)) pl.t = putBy(j.id, pl.t, j.of)
           KITCHEN.cooking = { id: j.id, station: j.station, t: pl.t, of: j.of }
           // (item 1780: a takeaway's to the serving counter's clamshells, to be packed)
           if (pl.t >= j.of) { KITCHEN.cooking = null; if (j.takeout) setOff(stationIn(PULP_STAND).setY(0), 'toPulp'); else setOff(passSpot(), 'toDishPass') }
@@ -9291,8 +9296,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1832: the irons and the stick in them where they are now, and his hand on them)
       if (o) poseCoal('plater', o, dt)
       // (item 1829: his hands and his body at the racks, the pans, the board and the serving counter; the plates and the dishes in them)
-      platerShop.stack = platerStack.current; platerShop.ball = platerBall.current; platerShop.bunch = platerSkewers.current; platerShop.bowl = platerBowl.current
-      if (o && frame.current) platerActs(o, frame.current, pl, kitchenJob.current, step * paceOfStaff(plater?.id), platerShop)
+      if (o && frame.current) platerActs(o, frame.current, pl, kitchenJob.current, step * paceOfStaff(plater?.id), platerThings())
     }
 
     // the servers, each by their duty (game/plates: one on the floor, one at the dishes; a lone one does both): what's plated at the plating place to
@@ -15270,9 +15274,30 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** which way a place's dishes lie: their long side along the counter */
   const dishYawOf = (n: number) => { const a = counters[seats[n].counter].along; return Math.atan2(-a.z, a.x) }
-  /** (item 1829) what the third cook's hands go by: the shop's things by name, the plating place's stack, the serving counter's rows, his plates */
-  const platerShop: PlaterShop = { mark: markOf, stackAt: platingStack, free: rowOpen, rows: PASS_MAX, stack: null, ball: null, bunch: null, bowl: null, sinkTop: sinkTopBar, board: !!plater && !ownerRice,
-    pass: (row, out) => stationIn(PASS_V.copy(BOWL_PASS.rice).setZ(PASS_Z[row] ?? BOWL_PASS.rice.z), out), lies: (seat) => (seats[seat] ? dishYawOf(seat) : 0) }
+  /** (item 1829) what the third cook's hands go by: the shop's things by name, the plating place's stack, the serving counter's rows, his plates (what looks them up goes by refs alone) */
+  const platerBoard = !!plater && !ownerRice
+  const platerShop = useMemo<PlaterShop>(() => ({ mark: markOf, stackAt: platingStack, free: rowOpen, rows: PASS_MAX, stack: null, ball: null, bunch: null, bowl: null, sinkTop: sinkTopBar, board: platerBoard,
+    pass: (row, out) => stationIn(PASS_V.copy(BOWL_PASS.rice).setZ(PASS_Z[row] ?? BOWL_PASS.rice.z), out), lies: (seat) => (seats[seat] ? dishYawOf(seat) : 0) }),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [platingStack, seats, counters, platerBoard])
+  /** ... with what goes about with him as it's drawn now */
+  const platerThings = () => {
+    platerShop.stack = platerStack.current; platerShop.ball = platerBall.current; platerShop.bunch = platerSkewers.current; platerShop.bowl = platerBowl.current
+    return platerShop
+  }
+  /** (item 1829) whoever plates off in the middle of whatever they were at: out of their hands (platerActing's platerStops); no armful of charcoal nor a dipper left in the air
+   * with them gone, the daikon back off the grater, no clamshell half packed. As the shop shuts (above), and as their figure's taken off: with nobody serving it isn't there
+   * (not by its ref: that's called afresh with every redraw of the bar, and a dish on its way down would be gone from their hands) */
+  const endPlater = () => {
+    platerStops(platerThings())
+    if (platerCoal.current) platerCoal.current.visible = false
+    if (platerDipper.current) platerDipper.current.visible = false
+    GRATING.on = GRATE_ON.v = false
+    PULP_PACK.id = -1
+  }
+  const platerThere = !!given && !ownerServes
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => (platerThere ? endPlater : undefined), [platerThere])
   const [kitchenVer, setKitchenVer] = useState(KITCHEN.ver)
   useFrame(() => { if (KITCHEN.ver !== kitchenVer) setKitchenVer(KITCHEN.ver) })
   const seatDishes = useMemo(() => [...KITCHEN.seats].flatMap(([n, ids]) => (seats[n] ? ids.map((id, i) => ({ key: `dish:${n}:${i}`, id, at: dishSpotOf(n, i), yaw: dishYawOf(n) })) : [])),
@@ -15681,7 +15706,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       {sinkKit}
       {/* (the kitchen's plater, off their place on the way to the racks and back with plates for the plating place; at their place, Roasting draws them;
           the plates in their hands) */}
-      {given && !ownerServes && (
+      {platerThere && (
         <group ref={(o) => {
           const was = platerObj.current
           if (was && was !== o) { KITCHEN_FOLK.delete(was); FIGURES.delete(was) }

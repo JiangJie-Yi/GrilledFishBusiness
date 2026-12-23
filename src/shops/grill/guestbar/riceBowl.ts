@@ -44,6 +44,13 @@ const OWN = new THREE.Matrix4(), AT = new THREE.Matrix4(), F = new THREE.Vector3
 const NOW = newScoop(), TIPPED = newPour(), WET = { out: 0, down: 0 }
 const WAY: ReadonlySet<string> = new Set<RicePhase>(['toSack', 'scoopRaw', 'toSink', 'wash', 'toKama', 'load'])
 type Was = { on: boolean; his: number }
+/** they're off in the middle of it: the bowl put away, the cooker's lid back on */
+export function riceBowlOff(pb: THREE.Object3D | null) {
+  POT_LID.v = 0
+  if (!pb) return
+  pb.visible = false
+  if (pb.userData.was) (pb.userData.was as Was).on = false
+}
 
 /** how high something of the shop's is in their own frame, `up` over its middle (its own units) */
 const heightOf = (m: THREE.Object3D, up: number) => P.set(0, up, 0).applyMatrix4(AT.multiplyMatrices(OWN, m.matrixWorld)).y
