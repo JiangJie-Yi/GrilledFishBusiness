@@ -2191,6 +2191,9 @@ export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, sta
   /** (item 1843) something of it still his to see to before he's off on a job of the floor's (OWNER_DUE): in his tongs, being turned over, seasoned, fanned; or done
    * on the fire and not off it yet (`done`: Roasting's runChef, each time round) */
   toDo: false, done: false,
+  /** (item 1829) one of those so far past done that it's off before he takes any other over to its plate, off the tray or held by the fire (game/staff/fireActs'
+   * offFirst): with his hands free, at once (runChef too) */
+  late: false,
   /** (item 1829) what his eyes are on: where (the world), and whether there's anything; and where what he's seasoning stands (the world: the top of it,
    * what his hand goes out over), how long he's at it (`dabUntil` less when he began, ms) */
   look: new THREE.Vector3(), looking: false, dabAt: new THREE.Vector3(), dabFor: 900 })

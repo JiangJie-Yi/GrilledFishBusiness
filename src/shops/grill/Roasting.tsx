@@ -133,7 +133,7 @@ import { alongOf, carryInTongs, dropIt, homeward, leaveOff, takeUp, teethNow } f
 import { CHEF_TURN, glance, leaveTurn, lookIn, nextTurn, noneDue, turnDue, turning, turnLate, turnsFirst, turnWay } from './roasting/turnOver'
 import { DABBING, dabTop, handDabs, putOn, type Spice } from './roasting/handDabs'
 import { dabWaits, inAir, letUp, type DabLot } from '@/game/staff/dabs'
-import { BOUT, busyOf, flankLead } from '@/game/staff/fireActs'
+import { BOUT, busyOf, flankLead, offFirst } from '@/game/staff/fireActs'
 import { comesOff, dueLong, isDue, leftPace, outOfHeat, takenFrom } from '@/game/staff/ownerDue'
 import { CrewWalk } from './roasting/crewWalk'
 import { TOP_AT } from './roasting/hearthGuard'
@@ -1584,7 +1584,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const ownerHere = atHisFire()
     for (let k = 0; k < READY_SLOTS; k++) { const sl = PLATING.slots[k]; if (sl?.tongs && !TONG_WAITED.has(sl)) TONG_WAITED.set(sl, now) }
     // (item 1843: nor wanted elsewhere all this while (dueLong))
-    if (STAFF_TONGS.on && space === 'open' && ownerHere && CHEF_CARRY.key === null && !turnsFirst() && !DABBING.now && T.phase === 'rest' && !dueLong(OWNER_DUE, SEEN.ms)) {
+    // (item 1829: nor with one on the fire that can't wait)
+    if (STAFF_TONGS.on && space === 'open' && ownerHere && CHEF_CARRY.key === null && !turnsFirst() && !OWNER_GRILL.late && !DABBING.now && T.phase === 'rest' && !dueLong(OWNER_DUE, SEEN.ms)) {
       let pick: { q: Piece; k: number } | null = null, pickWaited = false
       for (let k = 0; k < READY_SLOTS; k++) {
         const sl = PLATING.slots[k]
@@ -2787,6 +2788,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (r >= takenFrom(pullOf(p), !!p.outOfHeat) && comesOff(r, gone, calledLong) && (!ready || r > ready.progress / roast.times[ready.id])) ready = p
     }
     OWNER_GRILL.done = !!ready && handLive
+    OWNER_GRILL.late = !!ready && handLive && offFirst(ready.progress / roast.times[ready.id])
     // what the chef means to put on a piece: what it was ordered with, else what the notes say worked best, else
     // what suits it (a less practised hand now and then forgets: decided once per piece)
     const planOf = (p: Piece): Exclude<Seasoning, 'water'>[] => {
@@ -5540,7 +5542,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             // (with him away from it (washing up by hand, tasting, a drink), it waits by the fire till he's back (item 203: it went over to the
             // plating place by itself, through the air, nobody at the fire))
             const owner = atHisFire() && !dueLong(OWNER_DUE, SEEN.ms)
-            if (owner && CHEF_CARRY.key === null && !turnsFirst() && plateReady(p)) takeUp(p, 'toPlate')
+            if (owner && CHEF_CARRY.key === null && !turnsFirst() && !OWNER_GRILL.late && plateReady(p)) takeUp(p, 'toPlate')
           } else if (!SERVICE.claimed.has(p.key) && PLATING.slots[p.readyAt]?.seat !== p.seat) {
             // (its slot taken up, or freed, without it: it goes to a slot of its own again, from where it is)
             p.readyAt = undefined
@@ -5948,7 +5950,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         G.hold = C.hold
       }
       // (item 1843: whether there's anything of it for him to see to yet, a job waiting for him to be off on it (OWNER_DUE))
-      if (!ai || !active) G.done = false
+      if (!ai || !active) G.done = G.late = false
       G.toDo = there && (C.key !== null || (CHEF_TURN.key !== null && !CHEF_TURN.look) || DABBING.now !== null || now < Math.max(G.dabUntil, G.fanUntil, G.pierceUntil) || G.done)
     }
     // (item 1360: the shop shut, now and then the owner grills himself a fish to try)
@@ -5963,7 +5965,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (told.blessed !== blessed || told.music !== MUSIC.on || told.crew !== CROWD.crewFull || told.menu !== CROWD.menu || told.day !== SHOP.day) tellCrowd()
       aiClock.current += dt
       chefClock.current += dt
-      if (chefClock.current > chef.pace) {
+      // (item 1829: his hands free, at once for one that can't wait)
+      if (chefClock.current > chef.pace || (OWNER_GRILL.late && CHEF_CARRY.key === null && !turnsFirst())) {
         chefClock.current = 0
         runChef()
       }
