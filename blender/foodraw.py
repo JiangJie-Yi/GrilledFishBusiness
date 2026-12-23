@@ -309,11 +309,12 @@ class Tomato(Lump):
         col = mix(col, (1.0, 0.62, 0.3), smooth(0.22, 0.1, d) * (who > 0.62) * 0.4)
         leaf = noise(np.stack([np.cos(a) * 9, np.sin(a) * 9, rad * 3], -1), 1.4, self.seed + 3)
         green = mix((0.2, 0.36, 0.1), (0.45, 0.6, 0.2), smooth(0.25, 0.75, leaf))
-        # (its light and its shade painted on, as it stands, stalk up: a broad bright shoulder, its lower half gone dark. The kitchen's light is
-        # dim and red: all a red skin sends back of it is one flat red, and it was a disc cut out of paper)
+        # (its light and its shade painted on, as it stands, stalk up (produce.py lays them near enough so): a broad bright shoulder, its foot a deep
+        # wine red. The kitchen's light is dim and red: all a red skin sends back of it is one flat red, and it was a disc cut out of paper. The foot
+        # not so dark that one lying over looks burnt: at 0.3, 0.012, 0.016 half of it was black)
         y = q.p[..., 1] / self.high
         side = 0.72 + 0.28 * np.cos(a - self.seed)
-        col = mix(col, (0.3, 0.012, 0.016), smooth(0.32, -0.62, y) * 0.88)
+        col = mix(col, (0.5, 0.02, 0.02), smooth(0.2, -0.75, y) * 0.8)
         col = mix(col, (1.0, 0.5, 0.3), np.exp(-(((y - 0.52) / 0.24) ** 2)) * side * 0.72)
         col = mix(col, (1.0, 0.86, 0.72), smooth(0.86, 0.97, side) * np.exp(-(((y - 0.56) / 0.1) ** 2)) * 0.85)
         col = mix(col, (0.45, 0.05, 0.03), smooth(1.0, 0.0, np.abs(star - 0.4) / 0.4) * 0.35)

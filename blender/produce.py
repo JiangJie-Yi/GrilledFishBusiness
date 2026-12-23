@@ -1287,9 +1287,10 @@ def empty(name, parent=None):
 
 def bins(cont, frame, paper, boxes):
     """a crate's kinds, each let fall into its own part of it: `boxes`: (kind, its vegetables, (x0, x1, z0, z1), where (rnd, k -> x, z; None: anywhere
-    in it), how each is turned, how high in the middle over its edges, its seed). Clear of its neighbours' as it's heaped over the boards between them"""
+    in it), how each is turned, how high in the middle over its edges, its seed, and, for one to lie stalk up, how much lower (m) it must lie stalk
+    down to be taken so). Clear of its neighbours' as it's heaped over the boards between them"""
     laid = []
-    for kind, veg, (x0, x1, z0, z1), zone, turn, dome, seed_ in boxes:
+    for kind, veg, (x0, x1, z0, z1), zone, turn, dome, seed_, *upright in boxes:
         # (its sides go on a little over the rim, for the falling ones alone to find: only to where a heap stands by itself. Not behind and before:
         # there each leans on the crate's own boards)
         walls = [fence(x0 - 0.012, x0, 0.1, CRATE_RIM + 0.05, z0 - 0.05, z1 + 0.02), fence(x1, x1 + 0.012, 0.1, CRATE_RIM + 0.05, z0 - 0.05, z1 + 0.02)]
@@ -1297,7 +1298,8 @@ def bins(cont, frame, paper, boxes):
 
         def good(x, y, z, m):
             u, v = (x - cx) / hx, (z - cz) / hz
-            return None if abs(u) > 1 or abs(v) > 1.3 or y < CRATE_FLOOR else y + dome * (u * u + v * v)
+            tipped = sum(upright) * (1 - m.to_3x3().normalized().col[2].z) / 2
+            return None if abs(u) > 1 or abs(v) > 1.3 or y < CRATE_FLOOR else y + dome * (u * u + v * v) + tipped
         fall = Fall([*frame, paper, *walls], beside=laid)
         laid += heap(fall, veg, f"{cont}_{kind}_", empty(f"{cont}_{kind}", bpy.data.objects[cont]), CRATE_K,
                      zone or (lambda rnd, k: (cx + hx * 0.85 * rnd.uniform(-1, 1), cz + hz * 0.85 * rnd.uniform(-1, 1))), turn, good, seed_)
@@ -1328,7 +1330,9 @@ bins("VegCrate", crate1_frame, crate1_paper, (
     ("Eggplant", [f"Eggplant{k % 2}" for k in range(6)], (SPLIT1 + 0.007, 0.249, *B1), side_by_side(SPLIT1 + 0.007, 0.249, 3, -0.11), leaning, 0.0, 42),
     ("Piman", [f"Piman{k % 2}" for k in range(7)], (-0.249, SPLIT1 - 0.007, *B1), side_by_side(-0.249, SPLIT1 - 0.007, 3, -0.1), leaning, 0.0, 41),
     ("Paprika", [("PaprikaR", "PaprikaY", "PaprikaO")[(k + k // 3) % 3] for k in range(5)], (-0.249, -0.007, *F1), None, lambda rnd, k: stood(rnd, 0.9), 0.05, 43),
-    ("Tomato", [f"Tomato{(k + k // 2) % 2}" for k in range(7)], (0.007, 0.249, *F1), None, lambda rnd, k: stood(rnd, 0.8), 0.05, 44),
+    # (their stars showing (item 1846), as a greengrocer lays them, and their painted light above: any way they fell, two of the seven were red balls;
+    # the seed the one of some forty that hides most of its paper from whoever stands before it)
+    ("Tomato", [f"Tomato{(k + k // 2) % 2}" for k in range(7)], (0.007, 0.249, *F1), None, lambda rnd, k: stood(rnd, 0.5), 0.0, 52, 0.2),
 ))
 
 # ---- the crate of corn, in its husk, and of burdock in its earth (the stock's GrilledCorn, Gobo), long ones all, lying down toward whoever stands
