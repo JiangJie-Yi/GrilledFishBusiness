@@ -19,15 +19,15 @@ const slats = (hole: (at: THREE.Vector3) => boolean) => { const map = new THREE.
 /** a floor, and on it: six pieces in the room's merge, in two stretches of it; two stools, a lattice cut out by its picture, a pot with an ink
  * line, a row of bowls (instances); a glass before them, seen through; somebody walking about. A fire that flickers, a lamp over the hearth
  * that casts the walker's shadow, a lamp at the back */
-function shop(w: World, parts = 1, can: { links?: boolean; copies?: boolean; samples?: boolean } = {}) {
+function shop(w: World, parts = 1, { past = 0, ...can }: { links?: boolean; copies?: boolean; samples?: boolean; past?: number } = {}) {
   now = 1000
   vi.spyOn(performance, 'now').mockImplementation(() => now)
   MERGE_TURNS.spans.length = 0; MERGE_TURNS.many = false
   for (const m of w.pieces ?? []) giveBack(m)
   // (nothing's small here, but where it's said to be: on a picture of so few dots nothing is)
-  Object.assign(PACE, { atOnce: 100, look: 3000, wait: 5000, glance: 700, soon: 600, small: 0, pages: 0.5 }); WINDOW_SWINGS.clear()
+  Object.assign(PACE, { atOnce: 100, look: 3000, wait: 5000, glance: 700, soon: 600, small: 0, pages: 0.5, owed: 12000 }); WINDOW_SWINGS.clear()
   for (const k of ['jgsWin1', 'jgsIndoorDay']) (THREE.ShaderLib.standard.uniforms as Record<string, THREE.IUniform>)[k].value.fill(0)
-  w.card = Object.assign(softCard(parts), can)
+  w.card = Object.assign(softCard(parts, past), can)
   w.scene = new THREE.Scene(); w.camera = new THREE.PerspectiveCamera(50, W / H, 0.5, 40); w.camera.position.set(0, 4, 9); w.camera.lookAt(0, 0.5, 0)
   const put = (name: string, g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(g, m); o.name = name; o.position.set(x, y, z); w.scene.add(o); w[name] = o; return o }
   w.put = put
@@ -183,6 +183,13 @@ feature('鏡頭不動時，不動的房間只畫一次（第 1833 項）', () =>
     then('每一格都跟照舊畫的一樣', same)
     when('過幾秒，那一件放回合併裡，再放著一會兒', (w) => { w.rest(3); w.pieces[1].position.y -= 1.4; w.pieces[1].updateMatrixWorld(); putBack(w.pieces[1]); w.rest(12) })
     then('還是一樣，也又都不用畫了', (w) => { same(w); expect(w.frame()).toEqual(ALWAYS) })
+    when('換上另一份貼圖座標、另一份每個碗的顏色（版本都一樣）', (w) => {
+      const { stool1, bowls } = w, { uv } = stool1.geometry.attributes
+      bowls.visible = true; w.rest(6)
+      stool1.geometry.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(uv.array), 2)); w.a = others(w.frame()); w.rest(6)
+      bowls.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(15).fill(0.5), 3); w.b = others(w.frame())
+    })
+    then('當格都看得出換了，重新畫過', (w) => { expect(w.a).toContain('stool1'); expect(w.b).toContain('bowls'); same(w) })
   })
 
   scenario('有人從櫃台、柱子後面走過，邊緣也跟照舊畫的一樣', ({ given, when, then, and }) => {
@@ -247,6 +254,18 @@ feature('鏡頭不動時，不動的房間只畫一次（第 1833 項）', () =>
     then('每一格都對，一次也沒有重留', (w) => { same(w); expect(KEPT.small).toBe(2); expect(w.live).toBe(0); expect(KEPT.passes).toBe(w.passes) })
     when('照得到它的燈暗了', (w) => { w.fire.position.y += 0.2; w.back.intensity = 0.02; w.hearth.intensity = 0.1; w.frame(60) })
     then('跟著暗，不到一秒又都不用畫了', (w) => { same(w); expect(w.frame(20)).toEqual(ALWAYS) })
+  })
+
+  scenario('視窗的寬乘上縮放帶小數：畫的範圍比畫布多出一點', ({ given, when, then, and }) => {
+    given('畫面有反鋸齒，停了一秒多，靠右、靠上各放下一個', (w) => {
+      shop(w, 4, { past: 1 }); Object.assign(PACE, SOON); w.frame(75)
+      w.put('jar', new THREE.CylinderGeometry(0.3, 0.3, 0.7, 12), toon(0.9, 0.85, 0.7), 4.4, 0.36, 2.2); w.put('box', new THREE.BoxGeometry(0.5, 0.5, 0.5), toon(0.1, 0.3, 0.7), 2.2, 2.9, -1.6)
+      w.frame(40)
+    })
+    when('有人走來走去，影子跟著，火一直閃', (w) => { w.most = w.sum = 0; for (let i = 0; i < 16; i++) { w.step(12); expect(others(w.card.order)).toEqual([]); w.sum += off(w, 0.02); w.most += off(w, 0.06) } })
+    then('沒有一點看得出不一樣', (w) => { expect(KEPT.small).toBe(2); expect(w.most).toBe(0); expect(w.sum / 16).toBeLessThan(5) })
+    when('畫的範圍變得跟畫布一樣大（three 每畫過一次影子就會）', (w) => { w.card.view.splice(0, 2, W, H); w.got = w.frame(); w.a = off(w, 0.06) })
+    then('當格就全部照舊畫，過一秒多又留起來，都沒有不一樣', (w) => { expect(others(w.got).length).toBeGreaterThan(6); expect(w.frame(90)).toEqual(ALWAYS); expect([w.a, off(w, 0.06)]).toEqual([0, 0]) })
   })
 
   scenario('從合併裡拿出來的一件，用完放回去，不用為它重畫旁邊的', ({ given, when, then, and }) => {
@@ -474,6 +493,39 @@ feature('鏡頭不動時，不動的房間只畫一次（第 1833 項）', () =>
       on.webglcontextlost(); expect(others(w.frame(80)).length).toBeGreaterThan(6)
       on.webglcontextrestored(); expect(w.frame(90)).toEqual(ALWAYS); same(w)
     })
+  })
+
+  scenario('留不下，或不能留了，用過的顯示記憶體就還回去', ({ given, when, then, and }) => {
+    /** (what's left of it: the one little map with nothing lit in it) */
+    const given_back = (w: World) => expect(w.card.alive.size).toBeLessThan(2)
+    given('停了一秒多', (w) => { settled(w); expect(w.card.alive.size).toBeGreaterThan(20) })
+    when('視窗放到很大（2,900 乘 2,200 點）', (w) => { Object.assign(w.card.gl, { drawingBufferWidth: 2900, drawingBufferHeight: 2200 }); w.card.r.domElement.width = 2900; w.got = w.frame(90) })
+    then('照舊畫，記憶體還回去了', (w) => { expect(others(w.got).length).toBeGreaterThan(6); expect(KEPT.kept).toBe(0); given_back(w); same(w) })
+    when('縮回來', (w) => { Object.assign(w.card.gl, { drawingBufferWidth: W, drawingBufferHeight: H }); w.card.r.domElement.width = W; w.got = w.frame(90) })
+    then('又留起來', (w) => { expect(w.got).toEqual(ALWAYS); same(w) })
+    when('換成認不得的色調曲線', (w) => { w.card.r.toneMapping = THREE.ReinhardToneMapping; w.got = w.frame(3) })
+    then('照舊畫，也還回去了', (w) => { expect(others(w.got).length).toBeGreaterThan(6); given_back(w) })
+    and('不讓人把畫面複製下來的電腦也是', (w) => { vi.spyOn(console, 'error').mockImplementation(() => {}); shop(w, 1, { copies: false }); w.frame(130); expect(KEPT.kept).toBe(0); given_back(w); same(w); vi.mocked(console.error).mockRestore() })
+  })
+
+  scenario('電腦忙不過來，留了又得整個重來，就先照舊畫一陣子', ({ given, when, then, but }) => {
+    /** (all over the room, now and again: before what's kept has come to anything) */
+    const restless = (w: World) => (i: number) => { if (i % 22 === 0) w.day.intensity = w.day.intensity > 1 ? 1 : 1.1 }
+    given('一格多畫不了幾樣的電腦，停了一會兒', (w) => { shop(w); w.day = w.scene.children.find((o: THREE.Object3D) => (o as THREE.AmbientLight).isAmbientLight); Object.assign(PACE, { atOnce: 2, owed: 120 }); w.frame(120); expect(KEPT.left).toBeGreaterThan(5) })
+    when('天色每三分之一秒變一次，變了十幾秒', (w) => { w.frame(450, restless(w)); w.passes = KEPT.passes + KEPT.sets; w.kept = 0; w.frame(300, (i: number) => { restless(w)(i); w.kept += KEPT.kept }) })
+    then('不再為它多畫，跟沒有這個做法一樣', (w) => { expect(KEPT.passes + KEPT.sets).toBe(w.passes); expect(w.kept).toBe(0); same(w) })
+    when('天色不變了，再過半分鐘', (w) => { w.got = w.rest(35) })
+    then('自己再試，又留起來', (w) => { expect(w.got).toEqual(ALWAYS); same(w) })
+    when('天色又一直變', (w) => { w.frame(450, restless(w)); w.kept = KEPT.kept })
+    but('這時鏡頭換個地方停下來，就馬上再試，不必等', (w) => { expect(w.kept).toBe(0); w.camera.position.x += 0.3; expect(w.frame(90)).toEqual(ALWAYS); same(w) })
+  })
+
+  scenario('畫得越慢的電腦，一格多重畫一點，才跟得上店裡的變化', ({ given, when, then }) => {
+    /** (the room lit otherwise, and how much of it each frame then has drawn anew at the most, a frame taking so long) */
+    const most = (w: World, ms: number) => { let n = 0; for (let i = 0; i < 80; i++) { if (i === 40) w.day.intensity += 0.2; const was = KEPT.passes; now += ms - FRAME; w.frame(); if (i >= 40) n = Math.max(n, KEPT.passes - was) } return n }
+    given('停了一秒多', (w) => { shop(w); w.day = w.scene.children.find((o: THREE.Object3D) => (o as THREE.AmbientLight).isAmbientLight); w.frame(70); PACE.atOnce = 16 })
+    when('天色變了，全部要重新留：一格 16 毫秒的電腦，和一格 80 毫秒的電腦', (w) => { w.a = most(w, 16); w.b = most(w, 80) })
+    then('慢的那台一格重畫兩倍', (w) => { expect(w.b).toBe(2 * w.a); same(w) })
   })
 
   for (const [who, pace] of [['', { look: 250, wait: 500 }], ['（一格多畫不了幾樣的電腦）', { atOnce: 3, look: 600, wait: 1500 }], ['（小東西各自留一張）', { look: 600, wait: 1500, ...SOON }]] as const) scenario(`亂試：開關、搬動、拿走、換色、點燈，每一格都跟照舊畫的一樣${who}`, ({ given, when, then }) => {

@@ -8,13 +8,14 @@ import { asDrawn } from '@/scene/render/worldMerge'
  * canvas of a few thousand dots, each triangle put there dot by dot with its depth, lit by the lamps three would have in its lists, the shadows by
  * a rule of the test's own in place of a map. What's asked of WebGL is done to it: pictures copied, sheets laid, a dot's samples got at one by one. So the
  * picture with the room kept can be set beside the same instant drawn as ever (`truth`), dot by dot, whatever's been done to the shop. `parts`: how
- * many places in a dot the canvas is looked at (its samples), made one as it's copied or shown.
+ * many places in a dot the canvas is looked at (its samples), made one as it's copied or shown. `past`: how many dots further than the canvas three
+ * draws to each way (a window whose width by the screen's scale isn't a whole number: the canvas is cut to one below, three's viewport to the nearest)
  */
 export const W = 64, H = 36
 type Rgb = Float64Array
 /** a picture: its colours, its fourth (how much of the lamp got there), its depths; its layers, if it's in more than one */
 export type Cloth = { rgb: Rgb; a: Float64Array; z: Float64Array; layers?: Cloth[]; shade?: (at: THREE.Vector3) => number }
-const cloth = (n = W * H): Cloth => ({ rgb: new Float64Array(3 * n), a: new Float64Array(n), z: new Float64Array(n).fill(1) })
+const cloth = (n = W * H, z = 1): Cloth => ({ rgb: new Float64Array(3 * n), a: new Float64Array(n), z: new Float64Array(n).fill(z) })
 /** how many rows of dots it has */
 const rows = (c: Cloth) => c.z.length / W
 type Frame = { colour: Cloth | null; depth: Cloth | null }
@@ -34,17 +35,28 @@ const SPOTS: Record<number, [number, number][]> = { 1: [[0.5, 0.5]], 4: [[0.375,
 /** WebGL's own steps of a depth */
 const UNIT = 2 ** -24
 
-/** three's tone curve and sRGB, and back: what's lit goes to the picture through them, `x` how much light's let in (0: no curve) */
-const times = (m: number[], [a, b, c]: number[]) => [m[0] * a + m[3] * b + m[6] * c, m[1] * a + m[4] * b + m[7] * c, m[2] * a + m[5] * b + m[8] * c]
+/** three's tone curve and sRGB, and back: what's lit goes to the picture through them, `x` how much light's let in (0: no curve). Into `to`: a picture's
+ * some thousands of dots, nothing new made for each */
 const INTO = [0.59719, 0.076, 0.0284, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777], OUT_OF = [1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602]
 const BACK_OF = (m: number[]) => new THREE.Matrix3().fromArray(m).invert().elements, OUT_BACK = BACK_OF(OUT_OF), IN_BACK = BACK_OF(INTO)
-export const shown = (c: number[], x: number) => (x > 0 ? times(OUT_OF, times(INTO, c.map((v) => v * x / 0.6)).map((v) => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.432951) + 0.238081))) : c).map((v) => { const l = Math.min(1, Math.max(0, v)); return l <= 0.0031308 ? l * 12.92 : l ** 0.41666 * 1.055 - 0.055 })
-export const light = (c: number[], x: number) => {
-  const l = c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
-  return x > 0 ? times(IN_BACK, times(OUT_BACK, l).map((q) => { const y = Math.min(0.999, Math.max(0, q)), a = 1 - 0.983729 * y, b = 0.432951 * y - 0.0245786; return (b + Math.sqrt(b * b + 4 * a * (0.238081 * y + 0.000090537))) / (2 * a) })).map((v) => v * 0.6 / x) : l
+const times = (m: number[], a: number, b: number, c: number, to: number[]) => { to[0] = m[0] * a + m[3] * b + m[6] * c; to[1] = m[1] * a + m[4] * b + m[7] * c; to[2] = m[2] * a + m[5] * b + m[8] * c }
+const cut = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x)
+const bent = (v: number) => (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.432951) + 0.238081)
+const unbent = (q: number) => { const y = Math.min(0.999, Math.max(0, q)), a = 1 - 0.983729 * y, b = 0.432951 * y - 0.0245786; return (b + Math.sqrt(b * b + 4 * a * (0.238081 * y + 0.000090537))) / (2 * a) }
+export function shown(c: number[], x: number, to = [0, 0, 0]) {
+  if (x > 0) { const k = x / 0.6; times(INTO, k * c[0], k * c[1], k * c[2], to); times(OUT_OF, bent(to[0]), bent(to[1]), bent(to[2]), to) } else { to[0] = c[0]; to[1] = c[1]; to[2] = c[2] }
+  for (let i = 0; i < 3; i++) { const l = cut(to[i]); to[i] = l <= 0.0031308 ? l * 12.92 : l ** 0.41666 * 1.055 - 0.055 }
+  return to
+}
+export function light(c: number[], x: number, to = [0, 0, 0]) {
+  for (let i = 0; i < 3; i++) to[i] = c[i] <= 0.04045 ? c[i] / 12.92 : ((c[i] + 0.055) / 1.055) ** 2.4
+  if (x > 0) { times(OUT_BACK, to[0], to[1], to[2], to); times(IN_BACK, unbent(to[0]), unbent(to[1]), unbent(to[2]), to); const k = 0.6 / x; to[0] *= k; to[1] *= k; to[2] *= k }
+  return to
 }
 
-export function softCard(parts = 1) {
+export function softCard(parts = 1, past = 0) {
+  /** how big a picture three has it draw to */
+  const view = [W + past, H + past]
   const canvas = SPOTS[parts].map(() => cloth()), screen = parts === 1 ? canvas[0] : cloth(), background: [number, number, number] = [0.02, 0.03, 0.04]
   const consts: Record<string, Any> = { TEXTURE0: 1000, NO_ERROR: 0, TRIANGLES: 4 }
   let n = 5000
@@ -55,7 +67,9 @@ export function softCard(parts = 1) {
   let port = [0, 0], corners: { from?: Buf } | null = null
   let now: { camera: THREE.Camera; m: Any; o: THREE.Mesh; g: THREE.BufferGeometry; instance: THREE.Matrix4 | null } | null = null
   /** what's been drawn this frame by name, and what of it three had in its own lists; the sheets laid. `links`, `copies`, `samples`: what this machine can do */
-  const w = { r: null as never as THREE.WebGLRenderer, order: [] as string[], listed: [] as string[], sheets: [] as string[], links: true, copies: true, samples: true, target: null as object | null, screen, error: 0, on: {} as Record<string, () => void> }
+  const w = { r: null as never as THREE.WebGLRenderer, order: [] as string[], listed: [] as string[], sheets: [] as string[], links: true, copies: true, samples: true, target: null as object | null, screen, error: 0, on: {} as Record<string, () => void>,
+    /** its pictures, and what's drawn to them by, that haven't been given back */
+    alive: new Set<object>(), view }
 
   /** a picture drawn to: one of the kept, or each of the canvas's places in a dot; and all of those made one */
   type Layer = { to: Cloth | null; deep: Cloth | null; at: [number, number] }
@@ -67,8 +81,9 @@ export function softCard(parts = 1) {
 
   /** triangles put on the picture: `put` a dot of one (its place, its depth); given their corners in clip space, x y z w, three by three */
   function raster(c: Float64Array, count: number, front: boolean, [dx, dy]: [number, number], high: number, put: (x: number, y: number, z: number, tri: number, slope: [number, number]) => void) {
+    const [VW, VH] = view
     for (let t = 0; t < count; t++) {
-      const p = [0, 1, 2].map((k) => { const i = 12 * t + 4 * k, q = c[i + 3]; return [(c[i] / q + 1) * W / 2 + port[0], (c[i + 1] / q + 1) * H / 2 + port[1], (c[i + 2] / q + 1) / 2, q] })
+      const p = [0, 1, 2].map((k) => { const i = 12 * t + 4 * k, q = c[i + 3]; return [(c[i] / q + 1) * VW / 2 + port[0], (c[i + 1] / q + 1) * VH / 2 + port[1], (c[i + 2] / q + 1) / 2, q] })
       if (p.some((q) => !(q[3] > 1e-6))) continue
       const area = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1])
       if (Math.abs(area) < 1e-9) continue
@@ -77,18 +92,18 @@ export function softCard(parts = 1) {
       const x0 = Math.max(0, Math.floor(Math.min(p[0][0], p[1][0], p[2][0]))), x1 = Math.min(W - 1, Math.ceil(Math.max(p[0][0], p[1][0], p[2][0])))
       const y0 = Math.max(0, Math.floor(Math.min(p[0][1], p[1][1], p[2][1]))), y1 = Math.min(high - 1, Math.ceil(Math.max(p[0][1], p[1][1], p[2][1])))
       const zx = ((p[1][2] - p[0][2]) * (p[2][1] - p[0][1]) - (p[2][2] - p[0][2]) * (p[1][1] - p[0][1])) / area, zy = ((p[2][2] - p[0][2]) * (p[1][0] - p[0][0]) - (p[1][2] - p[0][2]) * (p[2][0] - p[0][0])) / area
-      const push = offset ? offset[0] * Math.max(Math.abs(zx), Math.abs(zy)) + offset[1] * UNIT : 0
+      const push = offset ? offset[0] * Math.max(Math.abs(zx), Math.abs(zy)) + offset[1] * UNIT : 0, slope: [number, number] = [zx, zy]
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
         const X = x + dx, Y = y + dy
         const a = ((p[1][0] - X) * (p[2][1] - Y) - (p[2][0] - X) * (p[1][1] - Y)) / area, b = ((p[2][0] - X) * (p[0][1] - Y) - (p[0][0] - X) * (p[2][1] - Y)) / area, d = 1 - a - b
         if (a < 0 || b < 0 || d < 0 || !inside(x, y)) continue
         const z = Math.round((a * p[0][2] + b * p[1][2] + d * p[2][2] + push) / UNIT) * UNIT
-        if (z >= 0 && z <= 1) put(x, y, z, t, [zx, zy])
+        if (z >= 0 && z <= 1) put(x, y, z, t, slope)
       }
     }
   }
-  /** where a dot of the picture is in the world by its depth */
-  const placeOf = (x: number, y: number, z: number, back: THREE.Matrix4, [dx, dy] = SPOTS[1][0]) => { Q.set((x + dx) / W * 2 - 1, (y + dy) / H * 2 - 1, z * 2 - 1, 1).applyMatrix4(back); return AT.set(Q.x / Q.w, Q.y / Q.w, Q.z / Q.w) }
+  /** where a dot of the picture is in the world by its depth (`size`: how big it's said to be) */
+  const placeOf = (x: number, y: number, z: number, back: THREE.Matrix4, [dx, dy] = SPOTS[1][0], size: ArrayLike<number> = view) => { Q.set((x + dx) / size[0] * 2 - 1, (y + dy) / size[1] * 2 - 1, z * 2 - 1, 1).applyMatrix4(back); return AT.set(Q.x / Q.w, Q.y / Q.w, Q.z / Q.w) }
   /** how much of a lamp's light gets there, by the map it's given: one of the test's own rules; one with nothing in it (cleared to nearest): none */
   const gets = (map: Cloth | null, at: THREE.Vector3) => (map?.shade ? map.shade(at) : map && map.z[0] === 0 ? 0 : 1)
 
@@ -117,7 +132,7 @@ export function softCard(parts = 1) {
     lists.point.length = np; lists.spot.length = ns; lists.sun.length = nd; lists.sky.length = nh
   }
   const P = new THREE.Vector3(), OUT = new THREE.Vector3(), WIN = (THREE.ShaderLib.standard.uniforms as Any).jgsWin1.value as Float32Array, DAYLIGHT = (THREE.ShaderLib.standard.uniforms as Any).jgsIndoorDay.value as Float32Array
-  const near = (at: THREE.Vector3, x: number, y: number, z: number, reach: number) => { const d = Math.hypot(at.x - x, at.y - y, at.z - z); return reach > 0 ? Math.max(0, 1 - d / reach) ** 2 : 1 }
+  const near = (at: THREE.Vector3, x: number, y: number, z: number, reach: number) => { if (reach <= 0) return 1; const a = at.x - x, b = at.y - y, c = at.z - z, k = Math.max(0, 1 - Math.sqrt(a * a + b * b + c * c) / reach); return k * k }
   /** what light there is at a place: every lamp by how far it is, the casting ones by how much of theirs gets there */
   function lightAt(at: THREE.Vector3) {
     OUT.set(lists.ambient[0], lists.ambient[1], lists.ambient[2])
@@ -149,7 +164,7 @@ export function softCard(parts = 1) {
   }
 
   // ── three's drawing of one thing ──
-  const corner = new THREE.Vector4(), positions = (g: THREE.BufferGeometry) => { const a = g.attributes.position as THREE.BufferAttribute; return a.array?.length ? (a.array as Float32Array) : new Float32Array(get(a).buffer.data) }
+  const LIT = [[0, 0, 0], [0, 0, 0]], corner = new THREE.Vector4(), positions = (g: THREE.BufferGeometry) => { const a = g.attributes.position as THREE.BufferAttribute; return a.array?.length ? (a.array as Float32Array) : new Float32Array(get(a).buffer.data) }
   /** some of the thing being drawn: from its corner `first`, so many */
   function some(first: number, count: number) {
     const { camera, m, o, g, instance } = now!, pos = positions(g), idx = g.index, tints = g.userData.tints as Float32Array | undefined, push = m.uniforms?.uWidth?.value ?? 0
@@ -161,7 +176,8 @@ export function softCard(parts = 1) {
       const p = idx ? idx.getX(first + i) : first + i
       corner.set(pos[3 * p], pos[3 * p + 1], pos[3 * p + 2], 1)
       if (push && nor) { corner.x += nor.getX(p) * push; corner.y += nor.getY(p) * push; corner.z += nor.getZ(p) * push }
-      corner.applyMatrix4(MV).toArray(c, 4 * i)
+      corner.applyMatrix4(MV)
+      c[4 * i] = corner.x; c[4 * i + 1] = corner.y; c[4 * i + 2] = corner.z; c[4 * i + 3] = corner.w
       if (i % 3 === 0) v[i / 3] = p
     }
     cull = m.side === THREE.DoubleSide ? THREE.CullFaceNone : m.side === THREE.BackSide ? THREE.CullFaceFront : THREE.CullFaceBack
@@ -179,9 +195,10 @@ export function softCard(parts = 1) {
       if (m.depthWrite) deep!.z[i] = z
       if (!to) return
       const l = m.isShaderMaterial ? OUT.set(1, 1, 1) : lightAt(at), k = v[t], e = m.emissive, f = m.emissiveIntensity ?? 1
-      const lit = [colour.r * own * (tints?.[3 * k] ?? 1) * l.x + (e?.r ?? 0) * f, colour.g * own * (tints?.[3 * k + 1] ?? 1) * l.y + (e?.g ?? 0) * f, colour.b * own * (tints?.[3 * k + 2] ?? 1) * l.z + (e?.b ?? 0) * f]
+      const lit = LIT[0]
+      lit[0] = colour.r * own * (tints?.[3 * k] ?? 1) * l.x + (e?.r ?? 0) * f; lit[1] = colour.g * own * (tints?.[3 * k + 1] ?? 1) * l.y + (e?.g ?? 0) * f; lit[2] = colour.b * own * (tints?.[3 * k + 2] ?? 1) * l.z + (e?.b ?? 0) * f
       // (as three does: through the curve, then as it's shown; the ink lines' colour by itself; what's seen through mixed as it's shown)
-      const rgb = m.isShaderMaterial ? lit : shown(lit, r.toneMappingExposure)
+      const rgb = m.isShaderMaterial ? lit : shown(lit, r.toneMappingExposure, LIT[1])
       for (let j = 0; j < 3; j++) to.rgb[3 * i + j] = (1 - see) * to.rgb[3 * i + j] + see * Math.min(1, rgb[j])
       to.a[i] = 1
     })
@@ -207,15 +224,15 @@ export function softCard(parts = 1) {
    * middle, by the nearest of its neighbours across and up */
   function reachedAt(x: number, y: number, dx: number, dy: number, v: Prog['v']) {
     back.fromArray(v.toWorld as Float32Array)
-    const deeps = (v.deeps as Cloth).layers!, spots = v['spots[0]'] as Float32Array, how = v['how[0]'] as Float32Array, from = v['from[0]'] as Float32Array
+    const deeps = (v.deeps as Cloth).layers!, size = v.size as number[], spots = v['spots[0]'] as Float32Array, how = v['how[0]'] as Float32Array, from = v['from[0]'] as Float32Array
     /** the first of a dot's samples there's anything at: where in the dot it is, and how deep */
     const first = (i: number, j: number): [number, number, number] => {
       const out = i < 0 || i >= W || j < 0 || j >= rows(deeps[0]), k = out ? 0 : Math.max(0, deeps.findIndex((c) => c.z[j * W + i] < 1))
       return [spots[2 * k], spots[2 * k + 1], out ? 0 : deeps[k].z[j * W + i]]
     }
-    const there = (i: number, j: number) => { const [a, b, z] = first(i, j); return placeOf(i + dx, j + dy, z, back, [a, b]) }, at = HERE.copy(there(x, y)), spot = first(x, y)
+    const there = (i: number, j: number) => { const [a, b, z] = first(i, j); return placeOf(i + dx, j + dy, z, back, [a, b], size) }, at = HERE.copy(there(x, y)), spot = first(x, y)
     BY[0].copy(there(x + 1, y)).sub(at); BY[1].copy(at).sub(there(x - 1, y)); BY[2].copy(there(x, y + 1)).sub(at); BY[3].copy(at).sub(there(x, y - 1))
-    const across = BY[0].lengthSq() < BY[1].lengthSq() ? BY[0] : BY[1], up = BY[2].lengthSq() < BY[3].lengthSq() ? BY[2] : BY[3], [bx, by] = [0.5 - spot[0], 0.5 - spot[1]], m = placeOf(x + dx, y + dy, spot[2], back, [0.5, 0.5]).sub(at)
+    const across = BY[0].lengthSq() < BY[1].lengthSq() ? BY[0] : BY[1], up = BY[2].lengthSq() < BY[3].lengthSq() ? BY[2] : BY[3], [bx, by] = [0.5 - spot[0], 0.5 - spot[1]], m = placeOf(x + dx, y + dy, spot[2], back, [0.5, 0.5], size).sub(at)
     if (Math.max(across.lengthSq(), up.lengthSq()) * (bx * bx + by * by) < 64 * m.lengthSq()) at.addScaledVector(across, bx).addScaledVector(up, by); else at.add(m)
     for (let i = 0; i < 4; i++) {
       if (how[4 * i + 3] <= 0 || (from[4 * i + 3] > 0 && Math.hypot(at.x - from[4 * i], at.y - from[4 * i + 1], at.z - from[4 * i + 2]) >= from[4 * i + 3])) continue
@@ -223,44 +240,64 @@ export function softCard(parts = 1) {
     }
     return 1
   }
+  const SIX = Array.from({ length: 6 }, () => [0, 0, 0, 0])
   function sheet(many: number) {
-    const kind = PROGRAMS[prog!.i], v = prog!.v, onto = layers(drawTo), of = (c: unknown, i: number) => [...(c as Cloth).rgb.subarray(3 * i, 3 * i + 3), (c as Cloth).a[i]], cut = (x: number) => Math.min(1, Math.max(0, x))
+    const kind = PROGRAMS[prog!.i], v = prog!.v, onto = layers(drawTo)
+    // (looked up past its edge: nothing, as WebGL has it)
+    const has = (c: Cloth, x: number, y: number) => x >= 0 && x < W && y >= 0 && y < rows(c)
+    const of = (q: unknown, x: number, y: number, to: number[]) => { const c = q as Cloth, i = y * W + x, is = has(c, x, y); to[0] = is ? c.rgb[3 * i] : 0; to[1] = is ? c.rgb[3 * i + 1] : 0; to[2] = is ? c.rgb[3 * i + 2] : 0; to[3] = is ? c.a[i] : 0; return to }
+    const deepOf = (c: Cloth, x: number, y: number) => (has(c, x, y) ? c.z[y * W + x] : 0), deeps = (v.deeps as Cloth | undefined)?.layers, ones = (v.ones as Cloth | undefined)?.layers
+    const solid = (x: number, y: number) => { let n = 0; for (const c of deeps!) if (deepOf(c, x, y) < 1) n++; return n / parts }
     w.sheets.push(kind)
     for (const [k, x] of Object.entries(v)) if (x && typeof x === 'object' && 'rgb' in x && onto.some((l) => [x as Cloth, ...(x as Cloth).layers ?? []].includes(l.to ?? l.deep!))) throw new Error(`${kind} reads what it's drawn to (${k})`)
     if (test && func !== THREE.AlwaysDepth && !v.alone) throw new Error('a sheet behind something')
     if (drawTo === null !== !!v.onto) throw new Error(`${kind} put on the picture as on a page, or the other way round`)
-    const told = new Float32Array(corners!.from!.data)
-    for (let n = 0; n < many; n++) for (let q = 0; q < told[6 * n + 2] * told[6 * n + 3]; q++) {
-      // (each part's dots: where one's on the picture, `s`, and in the pages, `p`)
-      const [x0, y0, wide, , ax, ay] = told.subarray(6 * n), dx = q % wide, dy = Math.floor(q / wide), sx = x0 + dx, sy = y0 + dy, px = ax + dx, py = ay + dy, x = v.onto ? sx : px, y = v.onto ? sy : py
-      if (!inside(x, y) || y >= rows(onto[0].to ?? onto[0].deep!)) continue
-      const i = y * W + x, s = sy * W + sx, p = py * W + px, out = [0, 0, 0, 0]
+    const told = new Float32Array(corners!.from!.data), size = v.size as number[], high = rows(onto[0].to ?? onto[0].deep!)
+    for (let n = 0; n < many; n++) {
+      const [x0, y0, wide, tall, ax, ay] = told.subarray(6 * n), [bx, by] = v.onto ? [x0, y0] : [ax, ay]
+      // (the dots whose middles are between its corners, where those come to be put)
+      const edge = (at: number, k: number) => Math.max(0, Math.ceil(at * view[k] / size[k] - 0.5)), X1 = Math.min(W, edge(bx + wide, 0)), Y1 = Math.min(high, edge(by + tall, 1))
+      for (let y = edge(by, 1); y < Y1; y++) for (let x = edge(bx, 0); x < X1; x++) if (inside(x, y)) dot(x, y, x0 - ax, y0 - ay)
+    }
+    /** one of a part's dots: where it's on the picture, `s`, and in the pages, `p`, the two so far apart */
+    function dot(x: number, y: number, dx: number, dy: number) {
+      const sx = v.onto ? x : x + dx, sy = v.onto ? y : y + dy, px = v.onto ? x - dx : x, py = v.onto ? y - dy : y, i = y * W + x, [A, B, C, D, E, out] = SIX
+      out[0] = out[1] = out[2] = out[3] = 0
       if (kind === 'put') {
         // (each of a dot's samples by itself)
-        const now = of(v.now, p), kept = of(v.kept, p)
-        onto.forEach(({ to, deep }, k) => {
-          const one = parts > 1 ? of((v.ones as Cloth).layers![k], p) : kept, d = (v.deeps as Cloth).layers![k].z[p], z = Math.min(d + UNIT, 1)
-          if ((v.alone && d >= 1) || (test && func !== THREE.AlwaysDepth && z > deep!.z[i])) return
+        const now = of(v.now, px, py, A), kept = of(v.kept, px, py, B)
+        for (let k = 0; k < onto.length; k++) {
+          const { to, deep } = onto[k], one = parts > 1 ? of(ones![k], px, py, C) : kept, d = deepOf(deeps![k], px, py), z = Math.min(d + UNIT, 1)
+          if ((v.alone && d >= 1) || (test && func !== THREE.AlwaysDepth && z > deep!.z[i])) continue
           for (let j = 0; j < 3; j++) to!.rgb[3 * i + j] = cut(one[j] + now[j] - kept[j])
           to!.a[i] = cut(one[3] + now[3] - kept[3])
           if (mask.z && test) deep!.z[i] = z
-        })
-        continue
+        }
+        return
       }
-      if (kind === 'wipe') { const c = onto[v.which as number].to!; c.rgb.fill(0, 3 * i, 3 * i + 3); c.a[i] = 0; continue }
+      if (kind === 'wipe') { const c = onto[v.which as number].to!; c.rgb.fill(0, 3 * i, 3 * i + 3); c.a[i] = 0; return }
       if (kind === 'now') {
-        const k = of(v.kept, p), f = of(v.share, p), g = of(v.swing, p), e = of(v.fade, p), s = of(v.shade, p), d = v.shadowed && (s[0] || s[1] || s[2]) ? reachedAt(px, py, sx - px, sy - py, v) - s[3] : 0, more = [0, 1, 2].map((j) => f[j] ** 2 * 4 * (v.flame as number) + g[j] ** 2 * 4 * (v.ajar as number) + e[j] ** 2 * 4 * (v.dimmed as number) + s[j] ** 2 * 4 * d)
-        const l = light(k.slice(0, 3), v.curve as number), t = Math.min(1, Math.max(0, (2 * Math.max(...more.map(Math.abs)) / Math.max(...l, 1e-4) - 0.25) / 0.75)), dark = t * t * (3 - 2 * t)
-        const c = more.some((x) => x !== 0) ? shown(l.map((x, j) => x + 2 * more[j]), v.curve as number).map((x, j) => (k[j] > 0 ? x : x * dark)) : k
-        for (let j = 0; j < 4; j++) out[j] = j < 3 ? c[j] : k[3]
+        const k = of(v.kept, px, py, A), f = of(v.share, px, py, B), g = of(v.swing, px, py, C), e = of(v.fade, px, py, D), s = of(v.shade, px, py, E), d = v.shadowed && (s[0] || s[1] || s[2]) ? reachedAt(px, py, sx - px, sy - py, v) - s[3] : 0
+        const more = f, x = v.curve as number
+        for (let j = 0; j < 3; j++) more[j] = 4 * (f[j] * f[j] * (v.flame as number) + g[j] * g[j] * (v.ajar as number) + e[j] * e[j] * (v.dimmed as number) + s[j] * s[j] * d)
+        if (more[0] !== 0 || more[1] !== 0 || more[2] !== 0) {
+          const l = light(k, x, C), t = cut((2 * Math.max(Math.abs(more[0]), Math.abs(more[1]), Math.abs(more[2])) / Math.max(l[0], l[1], l[2], 1e-4) - 0.25) / 0.75), dark = t * t * (3 - 2 * t)
+          for (let j = 0; j < 3; j++) l[j] += 2 * more[j]
+          const c = shown(l, x, D)
+          for (let j = 0; j < 3; j++) out[j] = k[j] > 0 ? c[j] : c[j] * dark
+        } else for (let j = 0; j < 3; j++) out[j] = k[j]
+        out[3] = k[3]
       } else if (kind === 'split') {
-        const more = of(v.more, s), less = of(v.less, s), n = v.alone ? (v.deeps as Cloth).layers!.filter((c) => c.z[p] < 1).length / parts : 1
+        const more = of(v.more, sx, sy, A), less = of(v.less, sx, sy, B), n = v.alone ? solid(px, py) : 1
         for (let j = 0; j < 4; j++) out[j] = v.alone ? (n && j < 3 ? cut(more[j] / n) : n) : cut(parts * (more[j] - (v.last ? 0 : less[j])))
       } else if (kind === 'apart') {
-        const n = v.alone ? (v.kept as Cloth).a[p] : 1, [a, b] = [v.a as Cloth, v.b as Cloth].map((c) => [0, 1, 2].map((j) => c.rgb[3 * s + j] / n))
-        if (n > 0 && a.some((x, j) => x !== b[j])) { const x = light(a, v.curve as number), y = light(b, v.curve as number); for (let j = 0; j < 3; j++) out[j] = Math.sqrt(Math.min(1, Math.max(0, (x[j] - y[j]) / 4))) }
-      }
-      else out[3] = reachedAt(px, py, sx - px, sy - py, v)
+        const n = v.alone ? of(v.kept, px, py, A)[3] : 1, a = of(v.a, sx, sy, A), b = of(v.b, sx, sy, B)
+        if (n > 0 && (a[0] !== b[0] || a[1] !== b[1] || a[2] !== b[2])) {
+          for (let j = 0; j < 3; j++) { a[j] /= n; b[j] /= n }
+          const x = light(a, v.curve as number, C), y = light(b, v.curve as number, D)
+          for (let j = 0; j < 3; j++) out[j] = Math.sqrt(cut((x[j] - y[j]) / 4))
+        }
+      } else out[3] = reachedAt(px, py, sx - px, sy - py, v)
       for (const { to } of onto) {
         if (mask.rgb) for (let j = 0; j < 3; j++) to!.rgb[3 * i + j] = out[j]
         if (mask.a) to!.a[i] = out[3]
@@ -275,25 +312,26 @@ export function softCard(parts = 1) {
       if (x * BLOCK === i && y * BLOCK === j) { canvas[k].rgb.fill(1, 3 * at, 3 * at + 3); canvas[k].a[at] = 1 }
     }
   }
+  const born = <T extends object>(x: T) => { w.alive.add(x); return x }
   const multi = { multiDrawArraysWEBGL: (_: number, firsts: Int32Array, __: number, counts: Int32Array, ___: number, k: number) => { for (let i = 0; i < k; i++) some(firsts[i], counts[i]) } }
   const own: Record<string, Any> = {
     drawingBufferWidth: W, drawingBufferHeight: H,
     getExtension: (k: string) => (k === 'OES_sample_variables' ? (w.samples ? {} : null) : multi), getError: () => { const e = w.error; w.error = 0; return e }, checkFramebufferStatus: () => gl.FRAMEBUFFER_COMPLETE,
     getParameter: (k: number) => (k === gl.ARRAY_BUFFER_BINDING ? bufs.get(gl.ARRAY_BUFFER) ?? null : k === gl.VERTEX_ARRAY_BINDING ? corners : k === gl.SAMPLES ? parts : k === gl.COLOR_CLEAR_VALUE ? [...ground, 1] : null),
     readPixels: (x0: number, y0: number, wide: number, high: number, _: number, __: number, into: Uint8Array) => { const c = cloth(); for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) { const i = (y0 + y) * W + x0 + x; settle(c, canvas, i); for (let j = 0; j < 4; j++) into[4 * (y * wide + x) + j] = Math.round(255 * (j < 3 ? c.rgb[3 * i + j] : c.a[i])) } },
-    createProgram: () => ({ i: made++ % (parts > 1 ? 7 : 5), v: {} }), createShader: () => ({}), createVertexArray: () => ({}), createBuffer: () => ({ data: new ArrayBuffer(0) }), createTexture: () => cloth(0), createFramebuffer: () => ({ colour: null, depth: null }),
+    createProgram: () => ({ i: made++ % (parts > 1 ? 7 : 5), v: {} }), createShader: () => ({}), createVertexArray: () => ({}), createBuffer: () => ({ data: new ArrayBuffer(0) }), createTexture: () => born(cloth(0)), createFramebuffer: () => born({ colour: null, depth: null }), deleteTexture: (t: object) => { w.alive.delete(t) }, deleteFramebuffer: (f: object) => { w.alive.delete(f) },
     getProgramParameter: (p: Prog, k: number) => (k === gl.ACTIVE_UNIFORMS ? NAMES[PROGRAMS[p.i]].length : w.links), getActiveUniform: (p: Prog, i: number) => ({ name: NAMES[PROGRAMS[p.i]][i] }), getUniformLocation: (p: Prog, name: string) => ({ p, name }), getAttachedShaders: () => [],
     uniform1i: (u: Any, x: number) => { u.p.v[u.name] = PLAIN.includes(u.name) ? x : textures[x] ?? null }, uniform1f: (u: Any, x: number) => { u.p.v[u.name] = x }, uniform2f: (u: Any, x: number, y: number) => { u.p.v[u.name] = [x, y] },
     uniform2fv: (u: Any, x: Float32Array) => { u.p.v[u.name] = Float32Array.from(x) }, uniformMatrix4fv: (u: Any, _: boolean, m: Float32Array) => { u.p.v[u.name] = Float32Array.from(m) }, uniform4fv: (u: Any, x: Float32Array) => { u.p.v[u.name] = Float32Array.from(x) },
     colorMask: (r: boolean, _: boolean, __: boolean, a: boolean) => { mask.rgb = r; mask.a = a },
-    texStorage2D: (_: number, __: number, ___: number, x: number, y: number) => { const t = textures[active]!; Object.assign(t, cloth(x * y)) },
-    texStorage3D: (_: number, __: number, ___: number, x: number, y: number, n: number) => { textures[active]!.layers = Array.from({ length: n }, () => cloth(x * y)) },
+    texStorage2D: (_: number, __: number, ___: number, x: number, y: number) => { const t = textures[active]!; Object.assign(t, cloth(x * y, 0)) },
+    texStorage3D: (_: number, __: number, ___: number, x: number, y: number, n: number) => { textures[active]!.layers = Array.from({ length: n }, () => cloth(x * y, 0)) },
     framebufferTextureLayer: (_: number, at: number, t: Cloth, __: number, layer: number) => { if (at === gl.COLOR_ATTACHMENT0) drawTo!.colour = t.layers![layer]; else drawTo!.depth = t.layers![layer] },
     framebufferTexture2D: (_: number, at: number, __: number, t: Cloth) => { if (at === gl.COLOR_ATTACHMENT0) drawTo!.colour = t; else drawTo!.depth = t },
     clearBufferfv: (k: number, _: number, x: number[]) => {
       for (const { to, deep } of layers(drawTo)) for (let i = 0; i < (to ?? deep!).z.length; i++) if (inside(i % W, Math.floor(i / W))) { if (k !== gl.COLOR) deep!.z[i] = x[0]; else { to!.rgb.fill(x[0], 3 * i, 3 * i + 3); to!.a[i] = x[3] } }
     },
-    viewport: (x: number, y: number, wide: number, high: number) => { if (wide !== W || high !== H) throw new Error('drawn to another size'); port = [x, y] },
+    viewport: (x: number, y: number, wide: number, high: number) => { if (wide !== view[0] || high !== view[1]) throw new Error('drawn to another size'); port = [x, y] },
     bindVertexArray: (x: { from?: Buf } | null) => { corners = x }, vertexAttribPointer: () => { corners!.from = bufs.get(gl.ARRAY_BUFFER)! },
     drawArraysInstanced: (_: number, __: number, ___: number, n: number) => { if (port[0] || port[1]) throw new Error('a sheet drawn aside'); sheet(n) },
     bindFramebuffer: (k: number, f: Frame | null) => { if (k !== gl.DRAW_FRAMEBUFFER) readFrom = f; if (k !== gl.READ_FRAMEBUFFER) drawTo = f },
@@ -306,7 +344,7 @@ export function softCard(parts = 1) {
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { if (!inside(x, y)) continue; const i = y * W + x; settle(b, canvas, i) }
     },
     clearColor: (...c: number[]) => { ground = c[3] === 0 ? [0, 0, 0] : background },
-    clear: (what = 7) => { for (const { to, deep } of layers(drawTo)) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inside(x, y)) { const i = y * W + x; if (to && what & 1) { to.rgb.set(ground, 3 * i); to.a[i] = 1 } if (deep && what & 2) deep.z[i] = 1 } },
+    clear: (what = 7) => { for (const { to, deep } of layers(drawTo)) if (scissor === null && what & 2 && deep) { deep.z.fill(1); if (to && what & 1) { to.a.fill(1); for (let i = 0; i < to.rgb.length; i++) to.rgb[i] = ground[i % 3] } } else for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inside(x, y)) { const i = y * W + x; if (to && what & 1) { to.rgb.set(ground, 3 * i); to.a[i] = 1 } if (deep && what & 2) deep.z[i] = 1 } },
     bindBuffer: (k: number, b: Buf | null) => { bufs.set(k, b) },
     bufferData: (k: number, x: number | Float32Array) => { bufs.get(k)!.data = typeof x === 'number' ? new ArrayBuffer(x) : (Float32Array.from(x).buffer as ArrayBuffer) },
     bufferSubData: (k: number, to: number, from: Float32Array, start = 0, count = from.length) => { new Float32Array(bufs.get(k)!.data, to, count).set(from.subarray(start, start + count)) },
@@ -322,7 +360,7 @@ export function softCard(parts = 1) {
   }
   const info = { render: { calls: 0, triangles: 0, frame: 0 } }
   const r = {
-    domElement: { width: W, height: H, addEventListener: (k: string, f: () => void) => { w.on[k] = f } }, info, state, properties: { get }, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1, outputColorSpace: THREE.SRGBColorSpace, shadowMap: { enabled: true, render() {} }, getContext: () => gl, getRenderTarget: () => w.target, getCurrentViewport: (v: THREE.Vector4) => v.set(0, 0, W, H),
+    domElement: { width: W, height: H, addEventListener: (k: string, f: () => void) => { w.on[k] = f } }, info, state, properties: { get }, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1, outputColorSpace: THREE.SRGBColorSpace, shadowMap: { enabled: true, render() {} }, getContext: () => gl, getRenderTarget: () => w.target, getCurrentViewport: (v: THREE.Vector4) => v.set(0, 0, view[0], view[1]),
     renderBufferDirect: (camera: THREE.Camera, _: unknown, g: THREE.BufferGeometry, m: Any, o: THREE.Mesh) => {
       // (its points sent up as it's first drawn, and told so: the room's merge lets go of them then)
       const p = g.attributes.position as Any
