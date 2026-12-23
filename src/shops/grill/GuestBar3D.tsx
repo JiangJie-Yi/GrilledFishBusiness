@@ -2450,8 +2450,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     stirAt?: FillAt
     /** (item 1133, its third batch) how long they've waited short of where their way ends for a server stood there (their pace's seconds) */
     queued?: number
-    /** (item 1844) how long the second cook's stood at his place to be sent for the orders in their stores (kitchenCrew's fetchTurn) */
-    held?: number
     /** (item 1580) the owner out on it, not the plater: his own rice of an afternoon, said and gone to (bar's RICE_ERRAND) */
     owner?: boolean }>({ phase: 'idle', t: 0, path: [], len: 0, pos: new THREE.Vector3(), yaw: 0, n: 0 })
   /** (item 1393) who plates: another come to it (a third cook hired with the second at it) once what's under way is done and put down, not in the
@@ -7935,6 +7933,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // or off home); the shop still shut, the owner's own fish wanting some: the third cook's to do too, the crate and the irons in his bay)
       const keeper = fireKeeper(), bayTaken = keeper?.role === 'sous'
       FIRE_TEND.tender = open && !!keeper
+      // (item 1844: with no third cook the second's at all this besides the orders: he goes for them as it's their turn here (FETCHER.go), not
+      // whenever the grill looks round (Roasting's sendCook))
+      const lone = !!plater && FETCHER.id === plater.id
+      if (lone && open && !SHOP.leaving && !ownerRice) FETCHER.lone = SEEN.ms
       CRATE.tended = FIRE_TEND.tender
       if (!open && bayTaken) COAL_ROUND.ableAt = SEEN.ms
       // (item 1836: the owner's to where his own figure stands, as from the floor's jobs (item 1386): home from his rice to his serving place, out on the
@@ -8286,9 +8288,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // from his place while he was still out at the door or on his way, which was where his mark was, and home to it, he went out to the
         // steps and jumped back (item 411))
         // (item 1525: nor while he's out carrying for the floor (GuestBar3D walks him as the helper): what's wanting him waits till he's back)
-        // (item 1844: sent for the orders: he's no longer waiting to be)
-        if (FETCHER.busy) pl.held = 0
-        if (!pl.owner && !ownerRice && pl.t > PICK_S && (!!plater || (ownerFree('plate') && !bossAway())) && platerFree(!!plater && FETCHER.id === plater.id, FETCHER.busy) && !(plater && open && !ON_DUTY.in.has(plater.id)) && !plater?.off
+        if (!pl.owner && !ownerRice && pl.t > PICK_S && (!!plater || (ownerFree('plate') && !bossAway())) && platerFree(lone, FETCHER.busy) && !(plater && open && !ON_DUTY.in.has(plater.id)) && !plater?.off
           && !(plater && HELPER_OUT.id === plater.id)
           // (item 1832: the doors just open, not before the grill's said whether the fire wants anything: off for the rice the moment they opened,
           // the fire out, the first charcoal waited for him to be back from the cooker)
@@ -8317,7 +8317,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const riceWaited = ricePot && BOWLS.want.some((x) => x.rice && guestSeat(x.guest) >= 0)
           const soupWaited = soupPot && (soupGoes(SOUP.pot) || topUpGoes(SOUP.pot, SOUP.left)) && BOWLS.want.some((x) => x.soup && guestSeat(x.guest) >= 0)
           // (item 1844: the second cook plating with no third: the orders waiting in their stores are his to fetch as well, among the rest here)
-          const fetchNow = fetchTurn({ lone: !!plater && FETCHER.id === plater.id, due: cooks ? FETCHER.due : null, fetched: FETCHER.fetched, held: pl.held ?? 0,
+          const fetchNow = fetchTurn({ lone, due: cooks ? FETCHER.due : null, fetched: FETCHER.fetched,
             pots: firstRice || firstSoup || riceWaited || soupWaited || pourFirst, plates: PLATING.stock + PLATING.coming, racks: PLATE_RACK.n + LOW_RACK.n, onFire: OWNER_GRILL.over })
           if (open && !SHOP.leaving && FIRE_TEND.want && !FIRE_TEND.done && !(OWNER_OUT.by === 'coal' && FIRE_TEND.want !== 'water')) {
             // (the fire's asked for, first of all: charcoal out of the crate or the bed raked over, with the irons in the bay (item 1832: not with the
@@ -8347,8 +8347,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             theirs = false
             goPlates()
           } else if (fetchNow === 'first') {
-            // (nothing raw on the board: he stands there, and the grill sends him as it looks round next (Roasting's runChef))
-            pl.held = (pl.held ?? 0) + PICK_S
+            // (nothing raw on the board: for the orders)
+            FETCHER.go = true
           } else if (firstRice) {
             // (item 837, the Tester window's: the day's first pot of rice put on first thing, before the plates: the plates went first, then
             // only with no one waiting, and the day's rice was ready 45 to 77 minutes after the doors opened, the soup 57 to 89, the first to
@@ -8446,7 +8446,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             soupRun()
           } else if (fetchNow === 'after') {
             // (nothing else anybody's waiting on, only the odd jobs below: the orders before those)
-            pl.held = (pl.held ?? 0) + PICK_S
+            FETCHER.go = true
           } else if (open && !SHOP.leaving && lowGoes(LOW_RACK.n, LOW_RACK.coming, PLATE_RACK.n)) {
             // (the low rack by the table run low, nothing else wanting: across to the racks for a carry of plates to fill it)
             pl.pos.copy(home())
@@ -8480,10 +8480,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             setOff(garnishSpot(), 'toGrate')
             away(true)
           }
-          if (pl.phase !== 'idle') {
-            pl.held = 0
-            if (theirs) FETCHER.fetched = false
-          }
+          if (pl.phase !== 'idle' && theirs) FETCHER.fetched = false
         }
       } else if (pl.phase === 'toBay') walk(() => { pl.phase = 'coal' })
       else if (pl.phase === 'coal') atIrons()

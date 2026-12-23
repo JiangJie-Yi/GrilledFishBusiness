@@ -1,10 +1,10 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { FETCH_HOLD, fetchTurn, platerFree, platerOf } from '@/game/kitchen/kitchenCrew'
+import { fetchSays, fetchTurn, platerFree, platerOf } from '@/game/kitchen/kitchenCrew'
 
 const HOUSE = { id: 'house-chef', role: 'chef' }
 /** (item 1844) an evening's moment for the second cook on his own: orders in their stores, nothing raw on the board, plates enough, food on the fire */
-const LONE = { lone: true, due: 'bare' as null | 'some' | 'bare', fetched: false, held: 0, pots: false, plates: 5, racks: 20, onFire: 2 }
+const LONE = { lone: true, due: 'bare' as null | 'some' | 'bare', fetched: false, pots: false, plates: 5, racks: 20, onFire: 2 }
 feature('內場分工：老闆掌爐、二廚取料穿串、三廚擺盤顧火', () => {
   scenario('有三廚時由三廚擺盤、顧火', ({ given, then }) => {
     given('雇了二廚與三廚', (w) => { w.crew = [{ id: 'a', role: 'chef' }, { id: 'b', role: 'sous' }] })
@@ -49,8 +49,15 @@ feature('內場分工：老闆掌爐、二廚取料穿串、三廚擺盤顧火',
     and('火上沒有東西時，先去拿料', () => { expect(fetchTurn({ ...LONE, plates: 0, onFire: 0 })).toBe('first') })
     and('架上也沒有盤子時，先去拿料', () => { expect(fetchTurn({ ...LONE, plates: 0, racks: 0 })).toBe('first') })
   })
-  scenario('一直沒有輪到他去拿料時，不會站著不動', ({ then, but }) => {
-    then('等到時間就去做別的事', () => { expect(fetchTurn({ ...LONE, held: FETCH_HOLD })).toBeNull() })
-    but('還沒到時間先等著', () => { expect(fetchTurn({ ...LONE, held: FETCH_HOLD - 0.5 })).toBe('first') })
+  // (measured on a busy night: between putting the rice on and the soup, the grill looked round and sent him off for three pieces, the soup 8 minutes later for it)
+  scenario('廚房只有二廚一個人：輪到拿料才去，爐台不會在兩件事中間把他叫走', ({ then, and, but }) => {
+    const FREE = { trip: true, out: false, on: false, lone: true, called: false, onBoard: 0 }
+    then('他手上剛好沒事時，爐台只記下有單子在等', () => { expect(fetchSays(FREE)).toBe('bare'); expect(fetchSays({ ...FREE, onBoard: 2 })).toBe('some') })
+    and('輪到拿料就馬上去', () => { expect(fetchSays({ ...FREE, called: true })).toBe('go') })
+    but('有三廚時，爐台看到有單子就叫他去', () => { expect(fetchSays({ ...FREE, lone: false })).toBe('go') })
+    and('在忙別的、或正在拿別的單時，也只記下來', () => {
+      expect(fetchSays({ ...FREE, out: true, called: true })).toBe('bare'); expect(fetchSays({ ...FREE, lone: false, on: true })).toBe('some')
+    })
+    and('沒有單子在等就沒有這回事', () => { expect(fetchSays({ ...FREE, trip: false, called: true })).toBeNull() })
   })
 })
