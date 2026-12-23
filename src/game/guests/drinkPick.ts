@@ -1,3 +1,13 @@
+import { drinksAlcohol } from '@/data/guests'
+import { isStrong } from './leftovers'
+
+/**
+ * (item 1849) Whether customer `id` is sold drink `d`: nothing with alcohol in it to a child, a pupil or whoever's driving, whatever's left (data/guests' drinksAlcohol, as
+ * the shop's own sake goes by). With every one of the children's drinks sold out, a small child had a bottle of beer out of the fridge: "whatever there is", below, was
+ * just that
+ */
+export const soldTo = (id: number, d: string) => drinksAlcohol(id) || !isStrong(d)
+
 /**
  * (item 1725, the owner's 「冰箱是空的，但是客人拿的到?」) what a customer who wants a drink goes to the fridges for, as they stand: the one
  * they'd choose (`prefer`) if there's one there; else another of their own kind's (`own`, from just after it on, round); else whatever there

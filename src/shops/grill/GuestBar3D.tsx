@@ -166,6 +166,7 @@ import { ANSWER_S, hasCome, phoneEnd } from '@/game/guests/phoneOrders'
 import { boxGoes, type TakeoutOrder } from '@/game/guests/takeout'
 import { lateFate } from '@/game/guests/lastOrders'
 import { atMeal } from '@/game/guests/stay'
+import { soldTo } from '@/game/guests/drinkPick'
 import { ASK_LEAN, ASK_S, CLOSE_PACE, STUCK_MIN, MOP_END_S, MOP_WALK, SWEEP_END_S, SWEEP_WALK, askBow, askNext, barLeft, clearsOnTheWay, comesUp, cookHelps, foodToCome, loopTurns, mayWindUp, mopFor, mopsAfter, newBarNows, newPlaceNow, newStuck, nextPlace,
   nextRound, oneWay, furtherOn, cookTakes, readyFor as placeReady, sipsBeforeHome, stuckStep, tally, toMop, toServe, windsUp, type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
 import { AT_BAR, CLOSE_JOBS, FOLLOW_MOST, LONG_YET, OFF_AFTER, OFF_LANE, OFF_STEP, SERVING, SINK_QUEUE, TO_SINK, WINDING, roundOf, type OnFloor } from './guestbar/closing'
@@ -7169,7 +7170,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (s.drink && isStrong(s.drink)) GUEST_DRANK.set(s.id, (GUEST_DRANK.get(s.id) ?? 0) + 1)
             // (item 1725: taken out of the fridge as they get there: what's in it (another kind, if someone had the last of theirs); nothing
             // at all, back with nothing, not on their bill)
-            const took = takeDrink(s.wc.pick ?? drinkFor(kindOf(s.id).kind, s.id))
+            const took = takeDrink(s.wc.pick ?? drinkFor(kindOf(s.id).kind, s.id), (d) => soldTo(s.id, d))
             if (!took) {
               s.drink = undefined
               onSay?.('guest', LINES[lang].fridgeGone(s.id), s.id)

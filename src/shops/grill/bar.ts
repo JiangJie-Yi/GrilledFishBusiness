@@ -27,7 +27,7 @@ import { openingFloat, type DrawerCash, type Tab } from '@/game/money/till'
 import { payWithSpare, spareStart, type Spare } from '@/game/money/spareCash'
 import { newSafeBox, type SafeBox } from '@/game/money/safeBox'
 import { treatOf, type CalmKind } from '@/game/guests/calm'
-import { drinkPick } from '@/game/guests/drinkPick'
+import { drinkPick, soldTo } from '@/game/guests/drinkPick'
 import type { CalmSide } from '@/game/guests/calmSide'
 import { LOW_FULL, RACK_FULL, type Dryer, type Drain } from '@/game/service/plates'
 import { SETTING } from '@/game/service/placeSetting'
@@ -1211,7 +1211,8 @@ export function shutPantry() { pantryShuts.forEach((f) => f()) }
 export const onPantryShut = (f: () => void) => { pantryShuts.add(f); return () => { pantryShuts.delete(f) } }
 /** a customer takes a drink: the front one of the last place holding that kind (any kind at all if it's run out); the fridge it was in and
  * what was taken, or null: none there at all (item 1725: taken by someone before them; they'd had one for nothing, and paid for it) */
-export function takeDrink(id: DrinkId): { unit: number; id: DrinkId } | null {
+// (item 1849: `may`, what they're sold: theirs gone by the time they're at it, they don't come away with just anything (a child with a beer))
+export function takeDrink(id: DrinkId, may: (d: DrinkId) => boolean = () => true): { unit: number; id: DrinkId } | null {
   const home = fridgeUnitOf(id)
   for (const u of [home, ...FRIDGE_STOCK.units.map((_, i) => i).filter((i) => i !== home)]) {
     const rows = FRIDGE_STOCK.units[u]
@@ -1219,7 +1220,7 @@ export function takeDrink(id: DrinkId): { unit: number; id: DrinkId } | null {
       for (let r = rows.length - 1; r >= 0; r--) {
         for (let k = rows[r].length - 1; k >= 0; k--) {
           const got = rows[r][k]
-          if (got && (!want || got === want)) {
+          if (got && (want ? got === want : may(got))) {
             takeFromPlace(placesOf(u), r, k)
             FRIDGE_STOCK.ver++
             return { unit: u, id: got }
@@ -1360,8 +1361,8 @@ export const inItsFridge = (id: DrinkId) => {
  * children's; null, none */
 export const kidTreat = (id: number) => treatOf(drinkFor('kid', id), KID_DRINKS, inItsFridge)
 /** (item 1725, the owner's 「冰箱是空的，但是客人拿的到?」) what customer `id` of `kind` gets up for, as the fridges stand now (game/guests/
- * drinkPick): theirs, else another of their kind's, else whatever there is; null, the fridges empty: they stay sat */
-export const fridgePick = (kind: string, id: number) => drinkPick(drinkFor(kind, id), drinksOf(kind), DRINK_IDS, inItsFridge)
+ * drinkPick): theirs, else another of their kind's, else whatever there is they're sold (item 1849: drinkPick's soldTo); null, nothing for them: they stay sat */
+export const fridgePick = (kind: string, id: number) => drinkPick(drinkFor(kind, id), drinksOf(kind), DRINK_IDS, (d) => (soldTo(id, d) ? inItsFridge(d) : 0))
 const DRINK_IDS: readonly DrinkId[] = DRINKS.map((d) => d.id)
 
 /** each toilet: how many are going through its door just now and whether someone's inside, locked (GuestBar3D); whether the player's
