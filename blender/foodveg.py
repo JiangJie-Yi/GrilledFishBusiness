@@ -151,27 +151,42 @@ def row(name, n, pitch, make):
 
 class Pod:
     """a long thing lying across the stick: its shape along it (0 its stalk's end .. 1 its tip), a bow in it; `look(self, q, t, a)` its
-    colour, roughness, what browns and its skin's height, `a` the angle round it"""
+    colour, roughness, what browns and its skin's height, `a` the angle round it. `marks`: how far along it its shape turns, a row of its
+    quads there. `cut`: cut through on the slant, its tip gone: (how far along, how steep), its open face out of the fire"""
 
     def __init__(self, name, seed, where, long, thick, shape, look, bow=0.0, blunt=(2.4, 2.0), flat=1.0, wrinkle=0.0, n=8, raw=(1, 1, 1), pts=None,
-                 side=SIDE, turn=0.72, slant=0.0):
+                 side=SIDE, turn=0.72, slant=0.0, marks=(), cut=None):
         self.name, self.seed, self.where, self.L, self.r, self.look, self.bow, self.raw = name, seed, where, long, thick / 2, look, bow, raw
         # (its ends cut on the slant: how far up its length each step across it goes)
-        self.slant = slant
+        self.slant, self.cut = slant, cut
         self.flat, self.wrinkle, self.shape = flat, wrinkle, shape
-        self.lathe = Lathe(pts or round_rod(long, thick, shape, blunt), out=self.girth if wrinkle else None, bend=self.bend, n=n, side=side, rims=pts is not None,
-                           slim=turn if pts is None else 0)
+        rims = pts is not None
+        pts = pts or round_rod(long, thick, shape, blunt)
+        on = lambda t: min(pts, key=lambda p: abs(p[1] - (t - 0.5) * long))         # noqa: E731
+        marks = [on(t) for t in marks]
+        if cut:
+            end = on(cut[0])
+            pts = pts[:pts.index(end)] + [end, (end[0] - 0.003, end[1] + 0.0012), (0.0, end[1] + 0.0012)]
+            rims = [on(0.012), *marks, end]
+        self.lathe = Lathe(pts, out=self.girth if wrinkle else None, bend=self.bend, n=n, side=side, rims=rims, slim=0 if rims else turn, marks=marks)
 
     def girth(self, u, y):
         a, t = u * TAU, y / self.L + 0.5
         return 1 + self.wrinkle * (np.sin(2 * a + 9 * t + self.seed) * 0.6 + np.sin(3 * a - 14 * t + 2 * self.seed) * 0.5) * smooth(0.1, 0.25, t)
 
+    def lean(self, y):
+        """how much of the cut's slant there's in it, so far up it: all of it at the cut, none a pod's width from it"""
+        return 0 if self.cut is None else self.cut[1] * smooth(self.cut[0] - 0.42, self.cut[0], y / self.L + 0.5)
+
     def bend(self, p):
         t = 2 * p[..., 1] / self.L
-        return xyz(p[..., 0] + self.bow * (1 - t * t) - self.bow * 0.5, p[..., 1] + self.slant * p[..., 0], p[..., 2] * self.flat)
+        return xyz(p[..., 0] + self.bow * (1 - t * t) - self.bow * 0.5, p[..., 1] + self.slant * p[..., 0] - self.lean(p[..., 1]) * p[..., 2], p[..., 2] * self.flat)
 
     def own(self, q):
-        t = np.clip((q.p[..., 1] - self.slant * q.p[..., 0]) / self.L + 0.5, 0, 1)
+        y = at = q.p[..., 1] - self.slant * q.p[..., 0]
+        for _ in range(6 if self.cut else 0):
+            y = at + self.lean(y) * q.p[..., 2] / self.flat
+        t = np.clip(y / self.L + 0.5, 0, 1)
         x = q.p[..., 0] - self.bow * (1 - (2 * t - 1) ** 2) + self.bow * 0.5
         return t, np.arctan2(q.p[..., 2] / self.flat, x)
 
@@ -188,23 +203,58 @@ class Pod:
 
 def _okra(s, q, t, a):
     n = fbm(q.p, 16, s.seed + 1, 3)
-    ridge = np.abs(np.cos(2.5 * a + 1.1 * t)) ** 2.2
-    body = mix(mix((0.27, 0.45, 0.13), (0.42, 0.6, 0.2), smooth(0.3, 0.7, n)), (0.66, 0.78, 0.4), ridge * 0.8)
-    cap = smooth(0.125, 0.105, t)
-    collar = np.exp(-((t - 0.115) / 0.014) ** 2)
-    col = mix(body, mix((0.6, 0.66, 0.34), (0.8, 0.82, 0.55), smooth(0.02, 0.1, t)), cap)
-    col = mix(col, (0.87, 0.87, 0.62), collar * 0.8)
-    col = mix(col, (0.72, 0.66, 0.42), smooth(0.02, 0.0, t) * 0.7)
-    burn, _ = scorch(q, s.seed + 21, at=0.6)
-    h = 0.0046 * ridge * (1 - cap) + 0.0035 * collar + (n - 0.5) * 0.003
-    return col, 0.4 - 0.1 * ridge, 0.05 + burn, h
+    # (five flat sides, a ridge between each two: 0 on a ridge, 0.5 halfway across a side)
+    m = (2.5 * a + 0.9 * t) / math.pi
+    off = np.abs(m - np.round(m))
+    ridge = np.exp(-(off / 0.055) ** 2)
+    pod = smooth(0.15, 0.19, t)
+    body = mix(mix((0.17, 0.36, 0.09), (0.31, 0.53, 0.15), smooth(0.3, 0.7, n)), (0.38, 0.6, 0.2), smooth(0.2, 0.5, off) * 0.35)
+    body = mix(body, (0.55, 0.73, 0.32), ridge * 0.85)
+    # (its stalk cut short, the cap it swells out of, paler, and the line where the cap ends)
+    col = mix(mix((0.5, 0.64, 0.27), (0.68, 0.77, 0.42), smooth(0.35, 0.65, n)), body, pod)
+    lip = np.exp(-((t - 0.158) / 0.011) ** 2)
+    line = np.exp(-((t - 0.183) / 0.009) ** 2)
+    col = mix(mix(col, (0.84, 0.88, 0.6), lip * 0.8), (0.14, 0.29, 0.07), line * 0.75)
+    end = smooth(0.02, 0.006, t)
+    col = mix(col, (0.62, 0.5, 0.3), end * 0.85)
+    # (green to the last: browned only where the fire's caught it, its ridges first)
+    burn, _ = scorch(q, s.seed + 21, at=0.585)
+    burn = np.maximum(burn, 0.55 * ridge * pod * smooth(0.5, 0.62, fbm(q.p, 12, s.seed + 23, 3)))
+    # (a five-sided bar's own skin, inside the round one it's laid on)
+    side = np.cos(math.pi / 5) / np.cos((0.5 - off) * TAU / 5) - 1
+    h = s.r * s.shape(t).astype(F32) * 0.9 * side * pod * smooth(1.0, 0.9, t) + 0.0012 * ridge * pod + 0.0032 * lip - 0.0024 * line + (n - 0.5) * 0.002
+    rough = 0.44 - 0.1 * ridge
+    if s.cut:
+        # (the cut: a rind, pale flesh, five chambers toward the ridges, a seed in each, the star between them)
+        k = smooth(0.55, 0.8, (q.n[..., 1] + s.cut[1] * q.n[..., 2]) / math.hypot(1, s.cut[1]))
+        x, z = q.p[..., 0] - s.bow * 0.5 + s.bow * (2 * s.cut[0] - 1) ** 2, q.p[..., 2]
+        rad = np.hypot(x, z) / (s.r * float(s.shape(s.cut[0]))) / (1 + 0.9 * side)
+        turn = off * TAU / 5
+        # (a chamber: broad at its foot in the rind, drawn in to the middle)
+        along, over = rad * np.cos(turn), rad * np.sin(turn)
+        room = smooth(1.0, 0.78, over / (0.03 + 0.4 * smooth(0.14, 0.7, along))) * smooth(0.15, 0.22, along) * smooth(0.84, 0.77, rad)
+        seed_ = smooth(1.0, 0.7, np.hypot(over / 0.15, (along - 0.56) / 0.13))
+        star = mix((0.84, 0.92, 0.62), (0.96, 0.98, 0.84), smooth(0.7, 0.3, rad))
+        star = mix(star, (0.3, 0.52, 0.15), smooth(0.86, 0.97, rad))
+        star = mix(star, mix((0.2, 0.36, 0.1), (0.42, 0.56, 0.2), smooth(0.5, 0.8, rad)), room * 0.92)
+        star = mix(star, (0.98, 0.95, 0.8), seed_)
+        col, rough = mix(col, star, k), mix(rough, 0.26, k)
+        burn = mix(burn, 0.015 + 0.3 * smooth(0.86, 1.0, rad) * smooth(0.45, 0.65, n), k)
+        h = mix(h, -0.0042 * room * (1 - seed_) + 0.0012 * seed_, k)
+    return col, rough, 0.016 + burn, h
 
 
 def okra():
-    """okra (秋葵): seven fat pods, ridged, their caps pale"""
-    shape = curve((0, 0.36), (0.09, 0.42), (0.115, 0.72), (0.15, 0.86), (0.26, 1.0), (0.45, 0.95), (0.66, 0.78), (0.85, 0.5), (1, 0.3))
-    return row("Okra", 7, 0.083, lambda i, x, r: Pod("pod%d" % i, 3101 + 31 * i, across(x, i % 2 == 1, 7 * (r.rand() - 0.5), 60 * r.rand(), 0, 0.01 * (r.rand() - 0.5)),
-                                                     0.285 + 0.02 * r.rand(), 0.084 + 0.006 * r.rand(), shape, _okra, bow=0.014 * (r.rand() - 0.3), blunt=(2.6, 2.6), raw=(0.92, 1.05, 0.8), side=0.039, turn=0.5).part())
+    """okra (秋葵): seven pods, green, five-sided, their stalks cut short; the last one on the stick (the last laid on its plate, on top of the
+    others) cut through on the slant, its star showing"""
+    shape = curve((0, 0.27), (0.1, 0.3), (0.125, 0.5), (0.155, 0.84), (0.19, 0.9), (0.3, 1.0), (0.47, 0.96), (0.67, 0.77), (0.85, 0.49), (1, 0.24))
+
+    def make(i, x, r):
+        skew, tilt, side, long, thick, bow = 7 * (r.rand() - 0.5), 60 * r.rand(), 0.01 * (r.rand() - 0.5), 0.285 + 0.02 * r.rand(), 0.084 + 0.006 * r.rand(), 0.014 * (r.rand() - 0.3)
+        cut = (0.62, 1.0) if i == 6 else None
+        return Pod("pod%d" % i, 3101 + 31 * i, across(x, i % 2 == 1, skew, 0 if cut else tilt, 0, side + (0.034 if cut else 0)), long, thick, shape, _okra, bow=bow,
+                   blunt=(5, 2.2), raw=(0.92, 1.05, 0.8), side=0.039, turn=0.5, marks=(0.16,), cut=cut).part()
+    return row("Okra", 7, 0.083, make)
 
 
 def _shishito(s, q, t, a):
@@ -337,16 +387,19 @@ def negi():
 
 class Round:
     """a thick round of something, its cut faces out of the fire: `face(self, q, rad, a)` and `side(self, q, a)` each its colour, roughness, what
-    browns and height"""
+    browns and height. `outline`: its own, and the points of it there's a row of quads on (Lathe's `rims`), for one that's more than a round
+    with soft rims; `flat`: from how level on it's its face, not its side"""
 
-    def __init__(self, name, r, high, seed, where, face, side, edge=0.012, out=None, dome=0.0, raw=(1, 1, 1), n=None):
+    def __init__(self, name, r, high, seed, where, face, side, edge=0.012, out=None, dome=0.0, raw=(1, 1, 1), n=None, outline=None, flat=(0.45, 0.8)):
         self.name, self.r, self.high, self.seed, self.where, self.face, self.side_, self.out, self.raw = name, r, high, seed, where, face, side, out, raw
-        self.lathe = Lathe(slab(r, high, edge, dome), out=None if out is None else lambda u, y: out(u * TAU), n=n)
+        self.flat = flat
+        pts, rims = outline or (slab(r, high, edge, dome), True)
+        self.lathe = Lathe(pts, out=None if out is None else lambda u, y: out(u * TAU), n=n, rims=rims)
 
     def look(self, q):
         a = np.arctan2(-q.p[..., 2], q.p[..., 0])
         rad = np.hypot(q.p[..., 0], q.p[..., 2]) / self.r / (1 if self.out is None else self.out(a))
-        k = smooth(0.45, 0.8, np.abs(q.n[..., 1]))
+        k = smooth(*self.flat, np.abs(q.n[..., 1]))
         f, s = self.face(self, q, rad, a), self.side_(self, q, a)
         return [mix(s[0], f[0], k)] + [mix(s[i], f[i], k) for i in (1, 2, 3)]
 
@@ -370,46 +423,69 @@ def net_marks(q, turn, pitch, wide):
 
 
 def onion():
-    """onion (洋蔥): one thick round, its rings parting, browned sweet"""
+    """onion (洋蔥): one thick round, round-bellied, its layers of skin parting one after another up its side, its rings above; browned sweet"""
+    # (its rings' edges, as shares of its own reach)
+    edges, r = (0.0, 0.12, 0.28, 0.46, 0.64, 0.82, 1.0), 0.104
+    pts = [(0.0, -0.044)] + [(k * r, y) for k, y in ((0.8, -0.0435), (0.9, -0.038), (0.97, -0.024), (1.0, -0.005), (0.985, 0.015), (0.94, 0.032), (0.9, 0.038))] + [(0.0, 0.0465)]
+
     def face(s, q, rad, a):
-        w = rad * 5.3 + 0.2 * np.sin(2 * a + 1) + 0.14 * np.sin(3 * a + rad * 5) + 0.26 * (fbm(q.p, 9, s.seed + 1, 2) - 0.5)
-        k = np.floor(w)
+        # (its two hearts, side by side: rings all about one middle, and it's a sawn log)
+        x, z = rad * np.cos(a - 0.7), rad * np.sin(a - 0.7)
+        two = np.minimum(np.hypot((x - 0.15) * 0.92, z), np.hypot((x + 0.17) * 0.86, z - 0.03))
+        ring = mix(two + 0.02, rad / 0.93, smooth(0.16, 0.62, rad))
+        w = np.interp(ring + 0.016 * np.sin(2 * a + 1) + 0.012 * np.sin(3 * a + rad * 5) + 0.03 * (fbm(q.p, 9, s.seed + 1, 2) - 0.5), edges, range(7))
+        k = np.floor(np.clip(w, 0, 5.999))
         f = w - k
         n = fbm(q.p, 13, s.seed + 13, 4)
-        line = smooth(0.13, 0.02, np.minimum(f, 1 - f))
+        line = smooth(0.13, 0.03, np.minimum(f, 1 - f)) * smooth(1.0, 0.9, rad)
         # (each ring clear and faintly green in its middle, a white skin either side of the parting between it and the next)
-        col = mix((1.0, 0.995, 0.95), (0.93, 0.94, 0.79), np.sin(f * math.pi) ** 1.2 * 0.9)
-        col = mix(col, (0.99, 0.93, 0.74), smooth(0.5, 0.85, n + 0.12 * np.sin(k * 2.3)) * 0.45)
-        col = mix(col, (0.76, 0.72, 0.5), line * 0.55)
-        col = mix(col, (0.86, 0.92, 0.66), smooth(0.35, 0.0, rad) * 0.55)
+        col = mix((1.0, 1.0, 0.97), (0.92, 0.945, 0.8), np.sin(f * math.pi) ** 1.2 * 0.9)
+        col = mix(col, (0.99, 0.95, 0.8), smooth(0.5, 0.85, n + 0.12 * np.sin(k * 2.3)) * 0.35)
+        col = mix(col, (0.6, 0.68, 0.36), line * 0.75)
+        col = mix(col, (0.84, 0.93, 0.64), smooth(0.35, 0.0, ring) * 0.6)
         thread = noise(np.stack([np.cos(a) * 9, np.sin(a) * 9, rad * 2], -1), 1.6, s.seed + 5)
         col = mix(col, col * 0.93, thread * 0.6)
-        lift = np.sin(k * 2.7 + 1.3) * 0.5
+        # (every other ring stands a little out of the ones beside it)
+        lift = np.where(np.mod(k, 2) > 0, 0.6, -0.5) + 0.3 * np.sin(k * 2.7 + 1.3)
         # (the net's own bars and a blush here and there; its rings' own white kept between, or it's a sawn log)
-        burn = 0.06 + 0.42 * smooth(0.54, 0.85, n) + 0.62 * net_marks(q, 0.5, 0.07, 0.0085) * smooth(0.28, 0.5, n) + 0.1 * smooth(0.88, 1.0, rad)
-        return col, 0.2 + 0.2 * (n - 0.4), burn * (1 - 0.6 * line), 0.0084 * lift - 0.0075 * line + 0.001 * thread
+        burn = 0.018 + 0.5 * smooth(0.55, 0.8, n) + 0.62 * net_marks(q, 0.5, 0.07, 0.0085) * smooth(0.28, 0.5, n) + 0.08 * smooth(0.0, 0.6, lift) * smooth(0.45, 0.6, n)
+        return col, 0.2 + 0.2 * (n - 0.4), burn * (1 - 0.85 * line), 0.004 * lift * (1 - line) - 0.007 * line + 0.001 * thread
 
     def side(s, q, a):
-        n = fbm(q.p, (8, 30, 8), s.seed + 7, 3)
-        # (its outermost ring: clear, fine veins down it)
-        vein = noise(np.stack([np.cos(a) * 9, np.sin(a) * 9, q.p[..., 1] * 4], -1), 1.7, s.seed + 9)
-        col = mix((0.94, 0.88, 0.66), (1.0, 0.97, 0.87), smooth(0.25, 0.75, n))
-        col = mix(col, (0.8, 0.8, 0.5), smooth(0.62, 0.85, vein) * 0.4)
-        return col, 0.2, 0.1 + 0.55 * smooth(0.5, 0.8, n), 0.0011 * (vein - 0.5)
+        # (its skins, each ending at an edge of its own part of the way up: the outermost the lowest; wet and clear, fine veins up them)
+        y, n = q.p[..., 1], fbm(q.p, (8, 14, 8), s.seed + 7, 3)
+        ends = (-0.012 + 0.008 * np.sin(2 * a + 0.6) + 0.004 * np.sin(5 * a + 2), 0.0115 + 0.006 * np.sin(2 * a + 3.6) + 0.003 * np.sin(7 * a))
+        col = mix((0.97, 0.965, 0.84), (1.0, 0.99, 0.93), smooth(0.25, 0.75, n))
+        h, burn = np.zeros(y.shape, F32), np.zeros(y.shape, F32)
+        k = np.zeros(y.shape, F32)
+        for i, e in enumerate(ends):
+            d = e - y
+            on, lip, under = smooth(-0.0006, 0.0006, d), np.exp(-((d - 0.0022) / 0.002) ** 2), smooth(-0.009, 0.0, d) * (d < 0)
+            col = mix(col, (0.62, 0.62, 0.36), under * 0.65)
+            col = mix(mix(col, mix((0.86, 0.88, 0.62), (0.95, 0.94, 0.75), smooth(0.3, 0.7, n)), on * (0.75 - 0.2 * i)), (1.0, 0.99, 0.93), lip * 0.9)
+            h = h + 0.0042 * on + 0.0012 * lip
+            burn = np.maximum(burn, 0.4 * lip * smooth(0.45, 0.65, fbm(q.p, 11, s.seed + 17 + i, 3)))
+            k = k + on
+        vein = np.abs(np.sin(a * 13 + 1.3 * k + 0.35 * np.sin(y * 30 + 2 * k))) ** 26
+        col = mix(col, (0.7, 0.76, 0.42), vein * 0.5)
+        return col, 0.16, 0.014 + burn + 0.35 * smooth(0.022, 0.036, y) * smooth(0.4, 0.62, n), h - 0.0008 * vein
 
     def out(a):
         return 1 + 0.02 * np.cos(2 * a + 1) + 0.012 * np.cos(3 * a)
-    return Food("Onion", [Round("round", 0.104, 0.088, 5601, np.eye(4), face, side, 0.016, out, 0.004, raw=(1.0, 1.0, 0.98)).part()])
+    return Food("Onion", [Round("round", r, 0.0905, 5601, np.eye(4), face, side, out=out, raw=(1.0, 1.0, 0.98), n=20, outline=(pts, [pts[2], pts[4], pts[7]])).part()])
 
 
 def daikon():
-    """daikon (白蘿蔔, 大根ステーキ): a deep round stewed clear, scored in a lattice, then seared till each little square's edges catch, its edges
-    pared, its stock's glaze on it"""
+    """daikon (白蘿蔔, 大根ステーキ): a deep round, its edges pared off (面取り), stewed till it's clear, scored in a lattice, then seared till each
+    little square's edges catch; its side smooth and pale, light in it"""
+    r, h, cut = 0.104, 0.052, 0.019
+    pts = [(0.0, -h), (r - cut, -h), (r, cut - h), (r, h - cut), (r - cut, h), (0.0, h + 0.002)]
+
     def face(s, q, rad, a):
         n = fbm(q.p, 12, s.seed + 13, 4)
         thread = noise(np.stack([np.cos(a) * 17, np.sin(a) * 17, rad * 1.2], -1), 1.5, s.seed + 5) * smooth(0.06, 0.3, rad)
         # (its ring of vessels, and its heart a little clearer than the rest of it)
-        ring = np.exp(-((rad - 0.8 - 0.012 * np.cos(5 * a)) / 0.022) ** 2)
+        ring = np.exp(-((rad - 0.7 - 0.012 * np.cos(5 * a)) / 0.022) ** 2)
         col = mix((0.99, 0.955, 0.84), (0.95, 0.87, 0.66), smooth(0.3, 0.75, n))
         col = mix(col, (1.0, 0.99, 0.94), thread * 0.55)
         col = mix(col, (0.9, 0.78, 0.52), 0.5 * ring + 0.35 * smooth(0.72, 0.5, rad) * smooth(0.45, 0.75, n))
@@ -417,22 +493,25 @@ def daikon():
         c, w = math.cos(0.62), math.sin(0.62)
         x, z = q.p[..., 0] * c + q.p[..., 2] * w, -q.p[..., 0] * w + q.p[..., 2] * c
         gap = [np.abs(v - np.round(v)) * 0.05 for v in (x / 0.05 + 0.5 + 0.05 * np.sin(z * 31 + 1), z / 0.05 + 0.5 + 0.05 * np.sin(x * 27))]
-        on = smooth(0.9, 0.84, rad)
+        on = smooth(0.8, 0.77, rad)
         d = np.minimum(gap[0], gap[1])
         cut = smooth(0.0042, 0.0014, d) * on
         lip = np.exp(-((d - 0.0068) / 0.0034) ** 2) * on
         col = mix(col, (0.97, 0.9, 0.7), cut * 0.6)
-        # (seared in patches, deepest round its rim and along the cuts' lips)
-        burn = 0.4 + 1.15 * (n - 0.5) + 0.2 * lip + 0.3 * smooth(0.78, 0.98, rad) + 0.12 * (thread - 0.5)
+        # (seared gold in patches, deepest along the cuts' lips and toward its rim)
+        burn = 0.14 + 0.95 * (n - 0.5) + 0.26 * lip + 0.12 * smooth(0.6, 0.8, rad) + 0.1 * (thread - 0.5)
         return col, 0.22 + 0.2 * (n - 0.4), burn * (1 - 0.75 * cut), 0.0011 * thread - 0.0062 * cut + 0.0016 * lip + 0.0008 * ring
 
     def side(s, q, a):
-        n = fbm(q.p, (10, 22, 10), s.seed + 7, 3)
-        thread = 0.5 + 0.5 * np.cos(a * 44 + 6 * n)
-        col = mix(mix((0.95, 0.86, 0.66), (1.0, 0.97, 0.87), smooth(0.25, 0.75, n)), (0.98, 0.92, 0.76), thread * 0.4)
-        low = smooth(0.2, 0.5, np.abs(q.p[..., 1]) / 0.104)
-        return col, 0.2, 0.06 + 0.55 * (n - 0.42) + 0.3 * low * smooth(0.4, 0.6, n), 0.0013 * thread
-    return Food("Daikon", [Round("round", 0.104, 0.104, 5701, np.eye(4), face, side, 0.021, None, 0.003, raw=(1.0, 1.0, 1.0)).part()])
+        # (stewed: wet, near white, the light gone a little way in: clearer and warmer toward its foot, where the stock's drawn up; the pared
+        # edges the palest of it, their corners just caught)
+        n = fbm(q.p, (6, 9, 6), s.seed + 7, 3)
+        v, bevel = q.p[..., 1] / h, smooth(0.35, 0.6, np.abs(q.n[..., 1]))
+        col = mix((0.965, 0.945, 0.84), (0.995, 0.985, 0.93), smooth(0.3, 0.7, n))
+        col = mix(col, (0.93, 0.89, 0.7), smooth(0.35, -0.9, v) * 0.6)
+        col = mix(mix(col, (0.9, 0.93, 0.74), smooth(0.1, 0.6, v) * 0.35), (1.0, 0.99, 0.95), bevel * 0.75)
+        return col, 0.15, 0.012 + 0.3 * bevel * (v > 0) * smooth(0.52, 0.7, fbm(q.p, 16, s.seed + 11, 3)), 0.0004 * (n - 0.5)
+    return Food("Daikon", [Round("round", r, 2 * h, 5701, np.eye(4), face, side, raw=(1.0, 1.0, 1.0), n=16, outline=(pts, pts[1:-1]), flat=(0.8, 0.93)).part()])
 
 
 def cucumber():
