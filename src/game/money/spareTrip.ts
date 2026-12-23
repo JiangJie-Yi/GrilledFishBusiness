@@ -52,9 +52,12 @@ export type TripNow = {
   keyBusy: boolean
   /** the owner taking the drawer up after closing, or the till being got ready before the doors open */
   counting: boolean
+  /** (item 1842) from the last orders on, a customer up from the bar on their way to pay, or in line for it: they're seen to first. (She set off two seconds after the one before had paid, the next
+   * stood at the step till she was back: 6 to 8 of the game's minutes a trip, the last customer's among them, everyone waited on) */
+  coming?: boolean
 }
-/** whether she can set off for the stand now: sat there, the till quiet a while, nobody else at the drawers */
-export const tripFree = (s: TripNow) => s.seated && !s.counting && !s.keyBusy && s.quiet >= TRIP_QUIET_S
+/** whether she can set off for the stand now: sat there, the till quiet a while, nobody else at the drawers (nor on their way to pay, closing up) */
+export const tripFree = (s: TripNow) => s.seated && !s.counting && !s.keyBusy && !s.coming && s.quiet >= TRIP_QUIET_S
 /** whether she sets off to top the coins up: free, a coin's cup low (item 1414's COIN_LOW), a note to change */
 export const tripWanted = (s: TripNow) => tripFree(s) && coinsLow(s.drawer) && noteToBreak(s.drawer) !== null
 

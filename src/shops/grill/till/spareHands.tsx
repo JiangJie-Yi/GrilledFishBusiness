@@ -12,6 +12,7 @@ import { COINS_IN, COINS_OUT, startTrip, tripFree, tripFromQueue, tripK, tripLef
 import { spareStart, topUpFromSpare } from '@/game/money/spareCash'
 import { KEY_STEP_S } from '@/game/money/spareDrawer'
 import type { DrawerCash } from '@/game/money/till'
+import { LAST_CALL, SHOP } from '@/game/world/shopState'
 import { cashierIn, PAY_HANDS, TILL_CASH, TILL_COUNT, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
 import { jingleSound } from '@/shops/grill/sounds/coinSound'
 import { bagOf } from './bagOver'
@@ -138,7 +139,8 @@ export function spareHands(scene: THREE.Object3D, root: THREE.Object3D, top: num
   // (a payment's trips let go of with nobody of hers in the chair: in the books already)
   if (!seated && TILL_CASH.trips?.length) TILL_CASH.trips.length = 0
   if (!tr) {
-    const now = { drawer: TILL_CASH.drawer, seated, quiet: SPARE.quiet, keyBusy: KEY_RUN.hand || KEY_RUN.want !== null, counting }
+    const now = { drawer: TILL_CASH.drawer, seated, quiet: SPARE.quiet, keyBusy: KEY_RUN.hand || KEY_RUN.want !== null, counting,
+      coming: (LAST_CALL.on || SHOP.closing) && TILL_STATE.queue > 0 }
     if (tripFree(now)) {
       // (a payment's own trips first (in the books already), then her own top-up, the till's cups low; not asked again of the same till
       // when there was nothing to top up from)

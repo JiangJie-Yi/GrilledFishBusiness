@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { COIN_LOW, COINS, drawerTotal, openingFloat, TILL_FLOAT, TOP_UP_MOST, type DrawerCash } from '@/game/money/till'
 import { drawerSum, payWithSpare, spareStart, spareTotal, topUpFromSpare } from '@/game/money/spareCash'
-import { COINS_IN, COINS_OUT, startTrip, TRIP_LEAST, TRIP_MOST, TRIP_NOTES_MOST, TRIP_PHASES, TRIP_QUIET_S, TRIP_S, TRIP_WAIT_MIN, tripFromQueue, tripLeft, tripPast,
+import { COINS_IN, COINS_OUT, startTrip, TRIP_LEAST, TRIP_MOST, TRIP_NOTES_MOST, TRIP_PHASES, TRIP_QUIET_S, TRIP_S, TRIP_WAIT_MIN, tripFree, tripFromQueue, tripLeft, tripPast,
   tripTick, tripWanted, type Trip, type TripNow } from '@/game/money/spareTrip'
 
 /** a drawer some way into a busy night: the hundreds and the tens nearly gone, no five hundreds or fifties left */
@@ -31,6 +31,13 @@ feature('收銀員去備用金抽屜換零錢，畫面上看得到（第 1503 �
     and('玩家正拿著老闆的鑰匙圈：不去搶', (w) => { expect(tripWanted({ ...w.s, keyBusy: true })).toBe(false) })
     and('開店前點零錢、打烊後老闆收錢時：不去', (w) => { expect(tripWanted({ ...w.s, counting: true })).toBe(false) })
     and('抽屜裡已經沒有千圓以上的鈔票：沒得換，不去', (w) => { expect(tripWanted({ ...w.s, drawer: { ...short(), 1000: 0, 5000: 0, 10000: 0 } })).toBe(false) })
+  })
+
+  scenario('最後點餐以後，有客人正走過來付錢：收銀員先等他付完，再去換零錢（第 1842 項）', ({ given, then, and }) => {
+    given('零錢快沒了、櫃台空著；一位客人剛從吧台起身要來結帳', (w) => { w.s = quiet({ coming: true }) })
+    then('先不去', (w) => { expect(tripWanted(w.s)).toBe(false) })
+    and('結帳當下排好的那幾趟也先等著', (w) => { expect(tripFree(w.s)).toBe(false) })
+    and('他付完、沒有別人要來了：去換', (w) => { expect(tripWanted({ ...w.s, coming: false })).toBe(true) })
   })
 
   scenario('一趟就把每種零錢都補回 10 個（去右邊不上鎖的零錢抽屜）', ({ given, when, then, and }) => {

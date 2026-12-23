@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { ASK_S, BAG_STEP, CLOSE_PACE, LET_BY_MIN, MOP_BY_MIN, MOP_LEAST, MOP_SAT, OVER_BEAT_MIN, OVER_BEAT_MS, ROUNDS, ROUND_LEAST, ROUND_WAIT, SEEN_OUT_MIN, SHUT_MOST, SIP_BY_MIN, STUCK_MIN, SWEEP_OFF, UNSEEN_MS, UNSEEN_OUT_MIN, UNSEEN_OUT_MS, askBow, askNext, bagGoesOut, bagWaits, barLeft, clearsOnTheWay, comesUp, cookHelps, cookTakes, foodToCome, furtherOn, keepsSweepOff, loopTurns, mayWindUp, mopsAfter, newBarNows, newPlaceNow, newStuck, nextPlace, nextRound, nightOver, oneWay, readyFor, roundDue, seenNow, sipsBeforeHome, stuckStep, tally, toMop, toServe, windsUp, type BarNow, type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
+import { ASK_S, BAG_STEP, CLOSE_PACE, LET_BY_MIN, MOP_BY_MIN, MOP_LEAST, MOP_SAT, OVER_BEAT_MIN, OVER_BEAT_MS, ROUNDS, ROUND_LEAST, ROUND_WAIT, SEEN_OUT_MIN, SHUT_MOST, SIP_BY_MIN, STUCK_MIN, SWEEP_OFF, UNSEEN_MS, UNSEEN_OUT_MIN, UNSEEN_OUT_MS, askBow, askNext, bagGoesOut, bagWaits, barLeft, clearsOnTheWay, comesUp, cookHelps, cookTakes, foodToCome, furtherOn, keepsSweepOff, loopTurns, mayWindUp, mopsAfter, newBarNows, newPlaceNow, newStuck, nextPlace, nextRound, nightOver, oneWay, readyFor, roundDue, seenNow, sipsBeforeHome, stretchesFirst, stuckStep, tally, toMop, toServe, windsUp, type BarNow, type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
 import { SEEN_MOST } from '@/game/guests/lastOrders'
 import { CLOSE_ASK } from '@/data/talkLines'
 import { clockIn, clockOut, goneHome, ON_DUTY, SHOP } from '@/game/world/shopState'
@@ -48,6 +48,11 @@ feature('打烊後，外場請吃完還坐著的客人結帳（第 1842 項）',
     and('再來是下一位，請過的不再請', () => { expect(askNext(sat, new Set([3]))?.id).toBe(5); expect(askNext(sat, new Set([3, 5]))?.id).toBe(7) })
     and('都請過了，就沒有了', () => { expect(askNext(sat, new Set([3, 5, 7]))).toBeNull(); expect(askNext([], new Set())).toBeNull() })
   })
+  scenario('最後點餐以後，吃完的客人擦完嘴就起身去結帳，不先伸懶腰', ({ then, and }) => {
+    then('平常會伸懶腰的那幾位，營業中照樣先伸', () => { expect(stretchesFirst(true, false)).toBe(true) })
+    and('04:00 起不伸；本來就不伸的一樣不伸', () => { expect(stretchesFirst(true, true)).toBe(false); expect(stretchesFirst(false, false)).toBe(false) })
+  })
+
   scenario('三種語言都有得說，客人也有得回', ({ then, and }) => {
     then('外場問要不要結帳', () => { for (const x of CLOSE_ASK.zh) expect(x.ask).toMatch(/結帳/); for (const x of CLOSE_ASK.ja) expect(x.ask).toMatch(/会計/); for (const x of CLOSE_ASK.en) expect(x.ask).toMatch(/bill/) })
     and('客人每一句都接得上，句數一樣多', () => {

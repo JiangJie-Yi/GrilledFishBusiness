@@ -79,6 +79,10 @@ export function stuckStep(s: Stuck, dt: number, mark: number, moving: boolean) {
  */
 export const windsUp = ({ open, leaving, last, closing }: { open: boolean; leaving: boolean; last: boolean; closing: boolean }) => open && !leaving && (last || closing)
 
+/** whether a customer done, their mouth wiped, has a stretch sat back first (`does`: those who do, game/guests/motionCues): not from the last orders on, up and off to the till. (Three seconds by the
+ * wall's clock: nine of the game's minutes at three times the speed, everyone waited on) */
+export const stretchesFirst = (does: boolean, last: boolean) => does && !last
+
 /** how much quicker they go about it than the rest of the night's work, their steps with it (their own pace yet: a worn-out one's is half); not the serving, the asking or the till */
 export const CLOSE_PACE = 1.25
 

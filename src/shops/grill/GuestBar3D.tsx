@@ -193,7 +193,7 @@ import { lateFate } from '@/game/guests/lastOrders'
 import { atMeal } from '@/game/guests/stay'
 import { soldTo } from '@/game/guests/drinkPick'
 import { ASK_LEAN, ASK_S, CLOSE_PACE, STUCK_MIN, MOP_END_S, MOP_WALK, SWEEP_END_S, SWEEP_WALK, askBow, askNext, barLeft, clearsOnTheWay, comesUp, cookHelps, foodToCome, loopTurns, mayWindUp, mopFor, mopsAfter, newBarNows, newPlaceNow, newStuck, nextPlace,
-  nextRound, oneWay, furtherOn, cookTakes, readyFor as placeReady, sipsBeforeHome, stuckStep, tally, toMop, toServe, windsUp, type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
+  nextRound, oneWay, furtherOn, cookTakes, readyFor as placeReady, sipsBeforeHome, stretchesFirst, stuckStep, tally, toMop, toServe, windsUp, type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
 import { AT_BAR, CLOSE_JOBS, FOLLOW_MOST, LONG_YET, OFF_AFTER, OFF_LANE, OFF_STEP, SERVING, SINK_QUEUE, TO_SINK, WINDING, roundOf, type OnFloor } from './guestbar/closing'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit, offsetOf, setLocked } from './edit'
@@ -7090,7 +7090,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // their wipe's pose let go of as the bar's drawn again, the customer's own drawn again for it by their `phase` (labels' `pose`: it held
           // their hands, the stretch never began)
           if (s.stretchAt === undefined) {
-            s.stretchAt = doesCue(s.id, 'stretch', kindOf(s.id).kind === 'kid') ? performance.now() : -1
+            s.stretchAt = stretchesFirst(doesCue(s.id, 'stretch', kindOf(s.id).kind === 'kid'), LAST_CALL.on || SHOP.closing) ? performance.now() : -1
             if (s.stretchAt >= 0) { askMotion(s.id, 'stretch', s.stretchAt, 600); redraw() }
           }
           const paysThere = paysAtTill(GUEST_BILLS.of(s.id))
