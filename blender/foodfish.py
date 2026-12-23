@@ -593,12 +593,13 @@ def shishamo():
 # =====================================================================
 
 class Fillet:
-    """a thick cut across a fish's side: its broad faces the flesh, its skin along its back edge, fat at one end and thin and curled at the
-    other (the belly)"""
+    """a thick cut across a fish's side: its broad faces the flesh, its skin along its back edge and drawn over onto them, its own colour cooked
+    as raw (what tells one fish from another on a plate); fat at one end and thin and curled at the other (the belly). `sear`: how much its
+    flesh browns, `char` its skin, in patches; `wrap`: how far down its faces the skin comes; `lines`: how deep the lines between its flakes are"""
 
-    def __init__(self, name, flesh, skin, length=0.37, height=0.228, thick=0.122, seed=None, waves=9.7, bend=0.026, raw=(1, 1, 1), taper=(0.36, 0.52), n=5.0, bars=1.0,
-                 sear=0.0):
-        self.raw, self.taper, self.n, self.bars, self.sear = raw, taper, n, bars, sear
+    def __init__(self, name, flesh, skin, length=0.37, height=0.228, thick=0.122, seed=None, waves=9.7, bend=0.026, raw=(1, 1, 1), taper=(0.36, 0.52), n=5.0, bars=0.6,
+                 sear=0.2, char=0.7, wrap=0.52, lines=1.0):
+        self.raw, self.taper, self.n, self.bars, self.sear, self.char, self.wrap, self.lines = raw, taper, n, bars, sear, char, wrap, lines
         self.name, self.flesh, self.skinc, self.L, self.H, self.T = name, flesh, skin, length, height, thick
         self.seed = crc(name) if seed is None else seed
         self.waves, self.bend = waves, bend
@@ -635,21 +636,27 @@ class Fillet:
         return s, np.maximum(np.minimum(f, 1 - f) * 2, smooth(0.4, 0.62, q.n[..., 0]) * smooth(0.3, 0.7, x))
 
     def skin_at(self, q, z):
-        return smooth(0.75, 0.81, z + (fbm(q.p, 16, self.seed + 2, 3) - 0.5) * 0.16) * smooth(-0.1, 0.25, q.n[..., 2])
+        return smooth(self.wrap - 0.02, self.wrap + 0.02, z + (fbm(q.p, 16, self.seed + 2, 3) - 0.5) * 0.12)
+
+    def tint(self, p):
+        """what raw does to its colour: to its flesh, not to its skin"""
+        raw = np.asarray(self.raw, F32)
+        return mix(raw, 1 + 0.7 * (1 - raw), smooth(0.55, 0.95, self.coords(p)[1]))
 
     def relief(self, q):
         x, z = self.coords(q.p)
         s, f = self.flakes(q, x, z)
         flesh = 1 - self.skin_at(q, z)
         h = (fbm(q.p, 8, self.seed + 4, 2) - 0.5) * 0.007
-        h += flesh * (0.0042 * (np.sqrt(np.clip(f, 0, 1)) - 0.62) + 0.0011 * (noise(q.p, (60, 24, 20), self.seed + 6) - 0.5))
+        h += flesh * (0.0042 * self.lines * (np.sqrt(np.clip(f, 0, 1)) - 0.62) + 0.0011 * (noise(q.p, (60, 24, 20), self.seed + 6) - 0.5))
         # (here and there a flake's come away at its edge)
         n = np.floor(s)
         apart = noise(np.stack([n * 0.37, z * 1.6, q.p[..., 1] * 12], -1), 1.0, self.seed + 21)
-        h -= flesh * 0.0055 * smooth(0.22, 0.02, f) * smooth(0.52, 0.72, apart)
+        h -= flesh * 0.0055 * self.lines * smooth(0.22, 0.02, f) * smooth(0.52, 0.72, apart)
+        # (its skin shrunk tight over the edge, blistered, its own edge standing up off the flesh)
         k = 1 - flesh
         d1, _, who = cells(q.p, 58, self.seed + 3)
-        h += k * (0.0018 * smooth(0.5, 0.15, d1) * (who > 0.3) - 0.0006)
+        h += k * (0.0018 * smooth(0.5, 0.15, d1) * (who > 0.3) + 0.0016) + 0.012 * k * (1 - k)
         return h
 
     def paint(self, q):
@@ -660,22 +667,23 @@ class Fillet:
         sk = self.skinc(self, q, x, z)
         col = mix(col, sk, k)
         blot = fbm(q.p, 15, self.seed + 31, 4)
-        rim = smooth(0.55, 1.0, np.maximum(np.abs(x), np.abs(z)))
+        rim = smooth(0.55, 1.0, np.maximum(np.abs(x), -z))
         corner = smooth(0.9, 0.66, np.abs(q.n).max(-1))
-        burn = np.minimum(0.22 + self.sear + 0.7 * (blot - 0.5) + 0.24 * rim + 0.5 * corner * smooth(0.34, 0.6, fbm(q.p, 13, self.seed + 33, 3)) + 0.3 * q.edge + 0.14 * f, 0.84)
+        burn = np.clip(self.sear * (1 + 2.6 * (blot - 0.5) + 0.9 * rim + 0.4 * f) + 0.45 * corner * smooth(0.34, 0.6, fbm(q.p, 13, self.seed + 33, 3)) + 0.2 * q.edge, 0.02, 0.84)
         # (two scorched bars across each broad face, where the hot iron of the rest lay)
         bar = np.exp(-((np.mod((q.p[..., 0] * 0.86 + q.p[..., 2] * 0.5) / 0.105 + 0.5, 1) - 0.5) / 0.085) ** 2)
         burn = np.maximum(burn, self.bars * bar * smooth(0.36, 0.56, blot + 0.1) * smooth(0.5, 0.85, np.abs(q.n[..., 1])) * 0.9 * smooth(0.98, 0.84, np.abs(z)))
-        burn = mix(burn, 0.62 + 0.8 * (blot - 0.5) + 0.4 * q.edge, k)
+        # (its skin its own colour, but where it's blistered up and caught)
+        burn = mix(burn, 0.016 + self.char * (smooth(0.58, 0.72, fbm(q.p, 22, self.seed + 35, 4)) + 0.2 * q.edge), k)
         rough = mix(rough + 0.25 * (blot - 0.45), 0.34, k)
         d2, _, wh2 = cells(q.p, 90, self.seed + 41)
         salt = smooth(0.32, 0.22, d2) * (wh2 > 0.86) * (1 - k * 0.4)
         col = mix(col, (0.99, 0.97, 0.93), salt * 0.85)
-        return finish(q, col, hollow=0.5), np.clip(rough, 0.15, 0.9), np.clip(burn * (1 - salt), 0, 1), np.clip(q.cav + (1 - f) * 0.35, 0, 1)
+        return finish(q, col, hollow=0.5), np.clip(rough, 0.15, 0.9), np.clip(burn * (1 - salt), 0, 1), np.clip(q.cav + (1 - f) * (1 - k) * 0.35 * self.lines, 0, 1)
 
     def food(self):
         n = dict(nx=max(4, round(self.L / 0.043)), ny=max(2, round(self.T / 0.043)), nz=max(3, round(self.H / 0.043)))
-        return Food(self.name, [Part(cushion(self.shape, **n), self.paint, self.relief, where=AWAY, seed=self.seed, name="cut", raw=self.raw)])
+        return Food(self.name, [Part(cushion(self.shape, **n), self.paint, self.relief, where=AWAY, seed=self.seed, name="cut", raw=self.tint)])
 
 
 def salmon_flesh(c, q, x, z, s, f):
@@ -686,7 +694,7 @@ def salmon_flesh(c, q, x, z, s, f):
     fat = smooth(0.26, 0.08, f) * smooth(0.25, 0.6, noise(q.p, (14, 8, 10), c.seed + 13) + 0.28)
     col = mix(deep, (1.0, 0.93, 0.84), fat * 0.92)
     # (the darker flesh under the skin, along the middle of its side)
-    red = np.exp(-(((z - 0.66) / 0.16) ** 2 + ((x + 0.1) / 0.75) ** 4))
+    red = np.exp(-(((z - 0.42) / 0.13) ** 2 + ((x + 0.1) / 0.75) ** 4))
     col = mix(col, (0.63, 0.29, 0.2), red * 0.5)
     # (the milk white that comes out of it as it sets, in its seams)
     milk = smooth(0.62, 0.72, fbm(q.p, 26, c.seed + 15, 3)) * smooth(0.4, 0.15, f)
@@ -695,14 +703,16 @@ def salmon_flesh(c, q, x, z, s, f):
 
 
 def salmon_skin(c, q, x, z):
+    """silver, going to slate over its back, its dark spots on it"""
     n = fbm(q.p, 40, c.seed + 17, 3)
-    col = mix((0.42, 0.47, 0.5), (0.76, 0.78, 0.76), smooth(0.35, 0.7, n))
+    col = mix((0.6, 0.66, 0.69), (0.87, 0.9, 0.91), smooth(0.35, 0.7, n))
+    col = mix(col, (0.36, 0.43, 0.48), smooth(0.78, 1.0, z) * 0.75)
     d1, _, who = cells(q.p, 34, c.seed + 19)
-    return mix(col, (0.16, 0.18, 0.21), smooth(0.3, 0.2, d1) * (who > 0.62) * 0.8)
+    return mix(col, (0.13, 0.15, 0.18), smooth(0.34, 0.24, d1) * (who > 0.55) * 0.85)
 
 
 def salmon():
-    return Fillet("Salmon", salmon_flesh, salmon_skin, raw=(1.04, 0.6, 0.43), sear=0.07).food()
+    return Fillet("Salmon", salmon_flesh, salmon_skin, raw=(1.04, 0.6, 0.43), sear=0.17).food()
 
 
 def buri_flesh(c, q, x, z, s, f):
@@ -712,40 +722,42 @@ def buri_flesh(c, q, x, z, s, f):
     deep = mix(deep, (1.0, 0.94, 0.82), smooth(0.35, 1.0, f) * 0.4)
     fat = smooth(0.24, 0.08, f) * smooth(0.3, 0.6, noise(q.p, (14, 8, 10), c.seed + 13) + 0.2)
     col = mix(deep, (1.0, 0.96, 0.88), fat * 0.7)
-    band = smooth(0.2, 0.42, z + 0.1 * (wob - 0.5)) * smooth(0.95, 0.7, z) * (1 - 0.55 * smooth(0.2, 1.0, np.abs(x + 0.15)))
-    dark = mix((0.42, 0.2, 0.15), (0.64, 0.35, 0.25), smooth(0.2, 0.8, noise(q.p, (60, 24, 24), c.seed + 15)))
-    return mix(col, dark, band * 0.88), 0.36 - 0.08 * f
+    band = smooth(0.14, 0.34, z + 0.1 * (wob - 0.5)) * (1 - 0.55 * smooth(0.2, 1.0, np.abs(x + 0.15)))
+    dark = mix((0.4, 0.13, 0.1), (0.58, 0.24, 0.18), smooth(0.2, 0.8, noise(q.p, (60, 24, 24), c.seed + 15)))
+    return mix(col, dark, band * 0.92), 0.36 - 0.08 * f
 
 
 def buri_skin(c, q, x, z):
+    """wine dark over the dark flesh under it, slate where it's thickest"""
     n = fbm(q.p, 34, c.seed + 17, 3)
-    col = mix((0.17, 0.25, 0.31), (0.44, 0.53, 0.55), smooth(0.35, 0.75, n))
-    return mix(col, (0.83, 0.71, 0.33), smooth(0.62, 0.78, n) * 0.35)
+    col = mix((0.27, 0.12, 0.13), (0.47, 0.25, 0.24), smooth(0.35, 0.75, n))
+    return mix(col, (0.3, 0.35, 0.4), smooth(0.8, 1.0, z) * 0.6)
 
 
 def buri():
-    return Fillet("Buri", buri_flesh, buri_skin, length=0.366, height=0.232, thick=0.124, waves=8.0, bend=0.01, taper=(0.14, 0.24), n=6.0, raw=(0.98, 0.72, 0.66), sear=0.05).food()
+    return Fillet("Buri", buri_flesh, buri_skin, length=0.366, height=0.232, thick=0.124, waves=8.0, bend=0.01, taper=(0.14, 0.24), n=6.0, raw=(0.98, 0.72, 0.66), sear=0.25, char=0.4, wrap=0.6).food()
 
 
 def gindara_flesh(c, q, x, z, s, f):
     """black cod: ivory, in great wet flakes that slide apart, its fat run clear between them"""
     wob = fbm(q.p, 10, c.seed + 11, 3)
-    deep = mix((0.97, 0.9, 0.76), (1.0, 0.97, 0.9), smooth(0.25, 0.7, wob))
-    deep = mix(deep, (1.0, 0.985, 0.94), smooth(0.4, 1.0, f) * 0.6)
-    # (faint: raw, in the freezer, they read as brown bands drawn on white)
-    col = mix(deep, (0.97, 0.87, 0.67), smooth(0.2, 0.03, f) * 0.55)
-    return col, 0.27 - 0.06 * f
+    deep = mix((0.98, 0.95, 0.85), (1.0, 0.985, 0.94), smooth(0.25, 0.7, wob))
+    deep = mix(deep, (1.0, 0.995, 0.965), smooth(0.4, 1.0, f) * 0.6)
+    # (faint: they read as brown bands drawn on white, a pie from above)
+    col = mix(deep, (0.96, 0.89, 0.73), smooth(0.2, 0.03, f) * 0.4)
+    return col, 0.25 - 0.06 * f
 
 
 def gindara_skin(c, q, x, z):
+    """black, its small scales a grey net on it"""
     n = fbm(q.p, 44, c.seed + 17, 3)
-    col = mix((0.09, 0.09, 0.1), (0.3, 0.3, 0.29), smooth(0.4, 0.8, n))
+    col = mix((0.05, 0.05, 0.06), (0.17, 0.17, 0.18), smooth(0.4, 0.8, n))
     d1, _, who = cells(q.p, 70, c.seed + 19)
-    return mix(col, (0.45, 0.45, 0.43), smooth(0.35, 0.15, d1) * (who > 0.6) * 0.5)
+    return mix(col, (0.4, 0.41, 0.42), smooth(0.35, 0.15, d1) * (who > 0.6) * 0.4)
 
 
 def gindara():
-    return Fillet("Gindara", gindara_flesh, gindara_skin, length=0.362, height=0.226, thick=0.126, waves=5.9, bend=0.04, taper=(0.24, 0.4), n=4.4, raw=(1.0, 0.93, 0.9), sear=0.03).food()
+    return Fillet("Gindara", gindara_flesh, gindara_skin, length=0.362, height=0.226, thick=0.126, waves=5.9, bend=0.04, taper=(0.24, 0.4), n=4.4, raw=(1.0, 0.93, 0.9), sear=0.08, char=0.08, wrap=0.5, bars=0.45, lines=0.5).food()
 
 
 # =====================================================================

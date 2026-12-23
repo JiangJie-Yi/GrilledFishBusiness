@@ -258,6 +258,10 @@ export const TRAY_FOOT = TRAY_AT[1] - TRAY_SINK
 export const OBON_AT: [number, number, number] = [0, TRAY_AT[1], CARRY_FRONT + OBON_FIG.d / 2 + HOLD_AIR]
 /** the hands under its two short ends, their middles a little out past them (across the figure) */
 export const OBON_HAND_X = OBON_FIG.w / 2 + 0.02
+/** (item 1846) and how high their middles are: each hand's top (0.063 over it) just under the tray's rim, clear of the underside of a plate longer than
+ * the tray, whose ends hang out over that rim (item 1831's: 39 and 41 cm on 38). 0.04 under the tray, as they were for its high rim, both hands
+ * stood 0.9 cm up through such a plate at either end */
+export const OBON_HAND_Y = TRAY_AT[1] - 0.062
 /** (item 1211, the owner's 「三不五時拿個盤子+杯子也很怪」: a server stood about holding their tray out flat before them, nothing on it but a
  * cup of tea that never went anywhere, read as a plate and a cup held for no reason) an empty tray turned up on its edge against the belly,
  * its face out and both hands on its rim either side, as servers stand and walk with one; out flat again for what's put on it. Its middle
@@ -1790,7 +1794,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       // (item 1420: under the oblong tray's short ends, turned with it as it's put down)
       // (with it put by for something else held before them (a takeaway's bag, the skewers): out for that as they were)
       const out = trays && holder && !job?.trayDown
-        ? HAND_OUT.set(sd * OBON_HAND_X, 0, -0.02).applyAxisAngle(UP_Y, trayTurn).add(STEADY_P.set(offX, TRAY_AT[1] - 0.04 + lift, OBON_AT[2] + offZ))
+        ? HAND_OUT.set(sd * OBON_HAND_X, 0, -0.02).applyAxisAngle(UP_Y, trayTurn).add(STEADY_P.set(offX, OBON_HAND_Y + lift, OBON_AT[2] + offZ))
         : HAND_OUT.set(sd * (holder ? 0.13 : 0.12) + (holder ? offX : 0), holder ? TRAY_AT[1] - 0.04 + lift : 0.22, holder ? TRAY_AT[2] - 0.02 + offZ : 0.26)
       if (steady) out.lerp(STEADY_P.copy(out).applyMatrix4(STEADY_M), 1 - hug)
       hand.position.lerpVectors(rest, out, hold)

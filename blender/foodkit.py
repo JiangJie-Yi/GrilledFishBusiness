@@ -347,10 +347,12 @@ def slab(r, high, edge, dome=0.0, top=None):
 class Lathe:
     """a body turned about its own Y (a thick round, a length of leek, a pod): `pts` its outline from the middle of its bottom, round, to the
     middle of its top; `out(u, y)` its girth round it (1: a true round); `bend(p)` what's done to it after. Its quads as even as they come:
-    as many round it as its girth wants, rows as far apart, one of them on each of its rims, a grid in each end. `slim`: a pod, a root, a
-    spear: its rows right out to its ends, eight round it and four where it's thin (how soon: even_rings' `turn`)"""
+    as many round it as its girth wants, rows as far apart, one of them on each of its rims, a grid in each end (`rims` a list: a row on each
+    of these points of its outline, from its foot up, the first and the last the edges of its ends' grids). `slim`: a pod, a root, a spear:
+    its rows right out to its ends, eight round it and four where it's thin (how soon: even_rings' `turn`), the nearest of them moved onto
+    each of `marks` (points of its outline: where its shape turns)"""
 
-    def __init__(self, pts, out=None, bend=None, n=None, side=SIDE, rims=True, slim=0.0):
+    def __init__(self, pts, out=None, bend=None, n=None, side=SIDE, rims=True, slim=0.0, marks=()):
         self.slim = slim
         p = np.asarray(pts, np.float64)
         d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
@@ -358,9 +360,13 @@ class Lathe:
         self.out, self.bend, self.side = out, bend, side
         r = p[:, 0]
         self.n = n or max(8, 4 * round(TAU * float(r.max()) / side / 4))
+        at = lambda q: float(self.s[int(np.argmin(np.hypot(*(p - q).T)))])       # noqa: E731
+        self.marks = [at(q) for q in marks]
         # (its rims: where its outline turns the sharpest, one on each half)
-        self.rims = []
-        if rims:
+        self.told, self.rims = isinstance(rims, (list, tuple)), []
+        if self.told:
+            self.rims = [at(q) for q in rims]
+        elif rims:
             W = np.linspace(0, 1, 401)
             x, y = np.interp(W, self.s, p[:, 0]), np.interp(W, self.s, p[:, 1])
             ang = np.unwrap(np.arctan2(np.gradient(y), np.gradient(x)))
@@ -389,7 +395,11 @@ class Lathe:
             # (from where each of its ends has turned halfway from flat to its side)
             steep = np.abs(np.gradient(self.Y(W))) >= np.abs(np.gradient(r))
             ok = np.nonzero(steep & (r > 0.25 * side))[0]
-            return even_rings(self.body, float(W[ok[0]]), float(W[ok[-1]]), side, (4, 8), turn=self.slim)
+            rows = even_rings(self.body, float(W[ok[0]]), float(W[ok[-1]]), side, (4, 8), turn=self.slim)
+            for m in self.marks:
+                i = min(range(1, len(rows) - 1), key=lambda i: abs(rows[i][0] - m))
+                rows[i] = (m, rows[i][1])
+            return rows
         # (how far in the grid at each end reaches: as far as its quads are the size of the rest)
         far = math.sqrt((n // 4) ** 2 * side * side / math.pi)
         at = [float(W[np.argmax(r >= far)]) if r.max() > far else 0.5, float(1 - W[np.argmax(r[::-1] >= far)]) if r.max() > far else 0.5]
@@ -402,7 +412,7 @@ class Lathe:
                 at[0] = self.rims[0]
             if at[1] - 0.35 * side / self.long <= self.rims[1]:
                 at[1] = self.rims[1]
-        stops = [at[0], *marks, at[1]]
+        stops = self.rims if self.told else [at[0], *marks, at[1]]
         ws = [stops[0]]
         for a, b in zip(stops, stops[1:]):
             k = max(1, round((b - a) * self.long / side))
