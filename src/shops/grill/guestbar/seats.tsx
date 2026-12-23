@@ -115,6 +115,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   hold?: number; said?: number
   /** (item 1526) when what was last said at the till for them is out and heard (ms): the next line waits for it (game/money/payTalk) */
   talkFree?: number
+  /** (item 1842) the speed the talk at the till goes by for them (game/money/payTalk's talkSpeed) */
+  talkSpeed?: number
   /** (item 1526) their food come, when their hands go together for it (ms, performance.now(): game/guests/pairTalk's saysItadaki); -1 they
    * don't; unset, not yet come */
   gassho?: number
