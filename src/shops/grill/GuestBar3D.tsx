@@ -63,7 +63,7 @@ import { carryHand } from '@/scene/people/cleanTools'
 import { StaffWords, TiredBadges } from '@/shops/grill/staff/StaffWords'
 import { GAZE, HEARING, SPEAKERS, STAFF_GAZE, STAFF_SAY, STAFF_TALK, TILL_TALK, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { crewBreath, crewPace, crewWord, ECHO_BEAT, echoAfter, guestBreath, guestPace, typedMs } from '@/game/world/speechPace'
-import { END_HOLD, WORD_LATE, busyUntil, payBriefly, paySaid, sayBy, talkTurn, type PayLine } from '@/game/money/payTalk'
+import { END_HOLD, WORD_LATE, busyUntil, lineTurn, payBriefly, talkSpeed, type PayLine } from '@/game/money/payTalk'
 /** (item 1526) the person a staff id speaks as (StaffWords' `who`: the till's words go by its role, or the owner's with no cashier) */
 const speakerOf = (id: string) => SPEAKERS.get(id) ?? id
 /** (item 1526) a takeaway customer's thanks waiting for the one with their bag a little past when they're free: the word the bag's handed over
@@ -2433,7 +2433,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** (item 1403) a takeaway's payment as it's fetched, as one sat in's: whose, for how many dishes, by card or cash, onto a carrier or not, settled as they step up
    * (till/paying's stepUp: on paper or not, how long it lasts and at what pace), how far on it is (`u`, its own time; below 0 not begun) and what's been said over it */
   // (item 1526: `talkFree` when what was last said at the till is out and heard; `talkHold`, the payment held for what's still to be said)
-  type VisitorPay = { id: number; items: number; card: boolean; carrier: boolean; paper: boolean; span: number; pace: number; u: number; said?: number; talkFree?: number; talkHold?: boolean; done: boolean }
+  type VisitorPay = { id: number; items: number; card: boolean; carrier: boolean; paper: boolean; span: number; pace: number; u: number; said?: number; talkFree?: number; talkSpeed?: number; talkHold?: boolean; done: boolean }
   const visitors = useRef(new Map<number, Visitor>())
   /** (item 1403) their money in, once */
   const settle = (q: { id: number; items: number; card: boolean }) => {
@@ -6140,7 +6140,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** (item 1409) what's said over a payment at the till as it goes on, each side in turn, and the money up over whoever paid: `q` whose, and how much of it's said; `u` its
    * own time; `sat`, anyone done and sat on till there's room in the line; `g` their figure. `bag` (item 1403): what they owe for a takeaway, paid as it's fetched */
-  const payWords = (q: { id: number; said?: number; talkFree?: number }, u: number, byCard: boolean, carrier: boolean, paper: boolean, sat: boolean, g?: THREE.Object3D, bag = false): boolean => {
+  const payWords = (q: { id: number; said?: number; talkFree?: number; talkSpeed?: number }, u: number, byCard: boolean, carrier: boolean, paper: boolean, sat: boolean, g?: THREE.Object3D, bag = false): boolean => {
     const k = payK(u, carrier), PT = invoiceTimes(byCard, paper), L = LINES[lang]
     // (once the register's on their bill: the frame they step up it's still the last one's)
     // (whoever's ringing them up: the cashier, or whoever's come round to the till for them)
@@ -6167,15 +6167,16 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const voice = tillVoice()
     if (mine) { TILL_TALK.by = voice; TILL_TALK.until = now + 400 }
     const free = Math.max(q.talkFree ?? 0, busyUntil(STAFF_TALK, voice, speakerOf, now, HEARING))
-    // (item 1842: others waiting for the till, at any hour: only what it comes to and a word as they go, as at any busy counter, the paying not held for
-    // it (game/money/payTalk's payBriefly and paySaid): all seven lines take 12 s of the wall's clock, so a payment took 10 of the game's minutes at x1, 19 at x2 and
-    // 35 at x3, and those sat done at closing were wiped away as the shop was shut. With the shop shut and nobody after them, the same few words (all of the crew wait
-    // to go home), the last customer's goodbye said after them on their way out)
-    const waited = tillWanted(q.id, sat), brief = payBriefly({ waited, closing: SHOP.closing })
+    // (item 1842: others waiting for the till, from last orders on or with the game gone faster than x1: only what it comes to and a word as they go, as at any busy
+    // counter, the paying not held for it (game/money/payTalk's payBriefly, with what the words came to at each speed, and paySaid): all seven lines take 12 s of the
+    // wall's clock, and those sat done at closing were wiped away as the shop was shut. The speed changed half way through a payment, the line being said is said out
+    // first (talkSpeed). With the shop shut and nobody after them, the same few words (all of the crew wait to go home), the last customer's goodbye said after them
+    // on their way out)
+    q.talkSpeed = talkSpeed(q.talkSpeed, GAME_SPEED.value, now, q.talkFree)
+    const others = tillWanted(q.id, sat), brief = payBriefly({ waited: others, speed: q.talkSpeed, lastOrders: LAST_CALL.on, closing: SHOP.closing }), waited = brief && others
     /** a line's turn: said now; not said at all ('skip'); or its moment's not come (null) */
     const turn = (line: PayLine, pos: number, at: number, holdAt: number): 'say' | 'skip' | null => {
-      if (!paySaid(line, brief, q.talkFree !== undefined)) return 'skip'
-      const t = talkTurn(pos, at, sayBy(line, holdAt, payU(PT.payIn, carrier), brief), free, now, brief)
+      const t = lineTurn(line, pos, at, holdAt, payU(PT.payIn, carrier), free, now, brief, q.talkFree !== undefined)
       if (t === 'hold') hold = true
       return t === 'say' ? 'say' : t === 'drop' ? 'skip' : null
     }

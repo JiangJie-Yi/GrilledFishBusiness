@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { END_HOLD, payBriefly, paySaid, sayBy, talkTurn, busyUntil, WORD_LATE, type PayLine } from '@/game/money/payTalk'
+import { END_HOLD, lineTurn, payBriefly, talkSpeed, talkTurn, busyUntil, WORD_LATE, type PayLine } from '@/game/money/payTalk'
 import { ECHO_BEAT, echoAfter } from '@/game/world/speechPace'
 import { SEE_OFF_SHORT } from '@/data/talkLines'
 import { textOf } from '@/game/guests/talkPick'
@@ -104,18 +104,21 @@ feature('後面有人等著付錢時少說話（第 1842 項）', () => {
   // (the cashier's word as they go the longest of the short ones)
   const short = SEE_OFF_SHORT.zh.map(textOf).sort((a, b) => echoAfter(b) - echoAfter(a))[0], PAY_IN = CASH[3].at
   const lines = CASH.map((l, i) => ({ ...l, name: NAMES[i] }))
-  /** a payment run through frame by frame, the last customer's lines all heard by `heardBy` (ms); `brief` from `from` of its own time on */
-  function pay(perU: number, { from = -1, heardBy = 0, dt = 1 / 60 }: { from?: number; heardBy?: number; dt?: number } = {}) {
-    let u = 0, t = 0, free = heardBy, i = 0, held = 0, asked = false
+  /** the shop as one's paying: how fast the game's going (by the line said last), others waiting, past last orders, shut */
+  type Shop = { speed: (last?: PayLine) => number; waited?: boolean; lastOrders?: boolean; closing?: boolean }
+  /** a payment run through frame by frame, the last customer's lines all heard by `heardBy` (ms); `brief` from `from` of its own time on, or as the shop is (`shop`) */
+  function pay(perU: number, { from = -1, heardBy = 0, dt = 1 / 60, shop }: { from?: number; heardBy?: number; dt?: number; shop?: Shop } = {}) {
+    let u = 0, t = 0, free = heardBy, i = 0, held = 0, asked = false, talk: number | undefined
     const said: { name: PayLine; ms: number; u: number; end: number }[] = []
     while (u < END && t < 60) {
-      const brief = from >= 0 && u >= from, l = lines[i]
-      if (l && !paySaid(l.name, brief, asked)) { i++; continue }
-      const turn = l ? talkTurn(u, l.at, sayBy(l.name, Math.min(l.holdAt, END - END_HOLD), PAY_IN, brief), free, t * 1000, brief) : 'early'
+      const speed = shop ? shop.speed(said.at(-1)?.name) : 1
+      talk = talkSpeed(talk, speed, t * 1000, said.length ? free : undefined)
+      const brief = shop ? payBriefly({ waited: !!shop.waited, speed: talk, lastOrders: !!shop.lastOrders, closing: !!shop.closing }) : from >= 0 && u >= from, l = lines[i]
+      const turn = l ? lineTurn(l.name, u, l.at, Math.min(l.holdAt, END - END_HOLD), PAY_IN, free, t * 1000, brief, asked) : 'early'
       if (turn === 'say') { free = t * 1000 + echoAfter(brief && l.name === 'seeOff' ? short : l.text, l.pace ?? 1); said.push({ name: l.name, ms: t * 1000, u, end: free }); if (l.name === 'ask') asked = true; i++ }
       else if (turn === 'drop') { i++; continue }
       else if (turn === 'hold') { held++; t += dt; continue }
-      u += dt / perU
+      u += (dt * speed) / perU
       t += dt
     }
     return { said, held, ms: t * 1000 }
@@ -146,20 +149,54 @@ feature('後面有人等著付錢時少說話（第 1842 項）', () => {
   scenario('後面沒有人等，照舊七句', ({ then }) => {
     then('七句都說', () => { expect(pay(2.8).said.map((s) => s.name)).toEqual(NAMES) })
   })
-  // (the whole night: an evening's payment at its own pace (PAY_S), not the brisk one of closing)
-  scenario('不只關店，整晚都一樣：有人在等才少說', ({ then, and, but }) => {
-    then('後面有人等，就少說', () => { expect(payBriefly({ waited: true, closing: false })).toBe(true) })
-    but('沒有人等，營業中七句照說', () => { expect(payBriefly({ waited: false, closing: false })).toBe(false) })
-    and('打烊以後，後面沒有人也少說', () => { expect(payBriefly({ waited: false, closing: true })).toBe(true) })
+  // (the whole night: an evening's payment at its own pace (PAY_S), not the brisk one of closing; how much of it's said goes by the speed the game's at)
+  const PAY_S = 5.6, SPEEDS = [['一倍速', 1], ['兩倍速', 2], ['三倍速', 3]] as const
+  const names = (r: ReturnType<typeof pay>) => r.said.map((s) => s.name)
+  const apart = (r: ReturnType<typeof pay>) => { for (let i = 1; i < r.said.length; i++) expect(r.said[i].ms).toBeGreaterThanOrEqual(r.said[i - 1].end - 17) }
+  scenario('營業中後面排著人，一倍速：照舊七句', ({ given, when, then, and }) => {
+    let r: ReturnType<typeof pay>
+    given('一位客人在付錢，後面還有人在等', () => {})
+    when('一格一格付完這筆帳', () => { r = pay(PAY_S, { shop: { speed: () => 1, waited: true } }) })
+    then('七句都說', () => { expect(names(r)).toEqual(NAMES) })
+    and('遊戲時間不到三倍速說完七句的一半，後面的人等得到', () => { expect(r.ms).toBeLessThan((pay(PAY_S, { shop: { speed: () => 3 } }).ms * 3) / 2) })
   })
-  for (const [speed, perU] of [['平常的速度', 5.6], ['兩倍速', 2.8], ['三倍速', 5.6 / 3]] as const) {
-    scenario(`營業中後面排著人，${speed}`, ({ given, when, then, and }) => {
+  for (const [name, speed] of SPEEDS.slice(1)) {
+    scenario(`營業中後面排著人，${name}：少說`, ({ given, when, then, and }) => {
       let r: ReturnType<typeof pay>
       given('一位客人在付錢，後面還有人在等', () => {})
-      when('一格一格付完這筆帳', () => { r = pay(perU, { from: 0 }) })
-      then('總額和謝謝光臨都說了', () => { expect(r.said.map((s) => s.name)).toEqual(['total', 'seeOff']) })
-      and('三種速度付的遊戲時間一樣，沒有停下來等話說完', () => { expect(r.held).toBe(0); expect(r.ms / 1000 / perU).toBeLessThan(END + 0.03) })
-      and('沒有兩句疊在一起', () => { for (let i = 1; i < r.said.length; i++) expect(r.said[i].ms).toBeGreaterThanOrEqual(r.said[i - 1].end - 17) })
+      when('一格一格付完這筆帳', () => { r = pay(PAY_S, { shop: { speed: () => speed, waited: true } }) })
+      then('只說總額和謝謝光臨', () => { expect(names(r)).toEqual(['total', 'seeOff']) })
+      and('付的遊戲時間跟一倍速一樣，沒有停下來等話說完', () => { expect(r.held).toBe(0); expect((r.ms / 1000) * speed / PAY_S).toBeLessThan(END + 0.03) })
+      and('沒有兩句疊在一起', () => apart(r))
     })
   }
+  scenario('營業中後面沒有人：哪一種速度都是七句', ({ then }) => {
+    then('一倍、兩倍、三倍速都說七句', () => { for (const [, speed] of SPEEDS) expect(names(pay(PAY_S, { shop: { speed: () => speed } }))).toEqual(NAMES) })
+  })
+  scenario('04:00 最後點餐以後，跟速度無關', ({ then, and, but }) => {
+    then('有人在等，三種速度都少說', () => { for (const [, speed] of SPEEDS) expect(payBriefly({ waited: true, speed, lastOrders: true, closing: false })).toBe(true) })
+    but('沒有人在等，還是七句', () => { for (const [, speed] of SPEEDS) expect(payBriefly({ waited: false, speed, lastOrders: true, closing: false })).toBe(false) })
+    and('打烊以後，後面沒有人也少說', () => { for (const [, speed] of SPEEDS) expect(payBriefly({ waited: false, speed, lastOrders: true, closing: true })).toBe(true) })
+  })
+  // (the player's own hand on the speed half way through a payment)
+  const past = (last: PayLine | undefined, line: PayLine) => !!last && NAMES.indexOf(last) >= NAMES.indexOf(line)
+  scenario('付到一半從一倍速換成三倍速：正在說的那一句說完才換', ({ given, when, then, and }) => {
+    let r: ReturnType<typeof pay>
+    given('一倍速、後面有人在等，收銀員正在說找多少錢', () => {})
+    when('這時按了三倍速', () => { r = pay(PAY_S, { shop: { speed: (last) => (past(last, 'change') ? 3 : 1), waited: true } }) })
+    then('那一句說完，客人才走', () => { const change = r.said.find((s) => s.name === 'change')!; expect(r.ms).toBeGreaterThanOrEqual(change.end - 17) })
+    and('後面的就照三倍速，只剩謝謝光臨', () => { expect(names(r)).toEqual(['ask', 'answer', 'total', 'given', 'change', 'seeOff']) })
+    and('沒有兩句疊在一起', () => apart(r))
+  })
+  scenario('付到一半從三倍速換回一倍速：後面的話照說完', ({ given, when, then, and }) => {
+    let r: ReturnType<typeof pay>
+    given('三倍速、後面有人在等，收銀員正在說總額', () => {})
+    when('這時按了一倍速', () => { r = pay(PAY_S, { shop: { speed: (last) => (past(last, 'total') ? 1 : 3), waited: true } }) })
+    then('總額說完，收錢、找錢、兩邊道謝都說', () => { expect(names(r)).toEqual(['total', 'given', 'change', 'thanks', 'seeOff']) })
+    and('沒有兩句疊在一起', () => apart(r))
+  })
+  scenario('暫停不算換速度', ({ then, and }) => {
+    then('三倍速付到一半暫停，還是照三倍速', () => { expect(talkSpeed(3, 0, 5000, 0)).toBe(3) })
+    and('暫停中才開始付的，先照一倍速，繼續以後才照當時的速度', () => { expect(talkSpeed(undefined, 0, 5000)).toBe(1); expect(talkSpeed(1, 3, 6000)).toBe(3) })
+  })
 })
