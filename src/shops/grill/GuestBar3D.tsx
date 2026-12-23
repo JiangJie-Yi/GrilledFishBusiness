@@ -12292,7 +12292,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (down at their place: the plate, and what's on it with it; their bowls brought with it too (item 207)); heard as it's set down (item 320)
         const r = run()
         if (r && frame.current) plateDownSound(frame.current.localToWorld(plateAt(w.seat).clone()))
-        if (r && r.phase === 'carry') r.phase = 'set'
+        if (r && r.phase === 'carry') {
+          r.phase = 'set'
+          // (item 1831: and there this very frame, its matrices with it: what's on it is rested on its face as it's handed over (Roasting's ray), and
+          // found it where it was drawn last, still on its way down: the food stood half a centimetre over its plate from then on, at ×2 one or two,
+          // till it was measured again up to ten seconds later (REST_STALE))
+          const o = runObjs.current.get(r.key)
+          if (o) {
+            o.position.copy(seats[r.seat].plate).setY(top)
+            o.rotation.y = PASS_YAW + seatTurn(r.seat)
+            o.updateWorldMatrix(true, true)
+          }
+        }
         for (const b of passQ.current) if (b.server === wi && b.with && guestSits(b.guest, b.seat)) setBowls(b)
         dropBowls((b) => !(b.server === wi && b.with), (b) => guestSits(b.guest, b.seat))
         for (const k of w.keys) {
