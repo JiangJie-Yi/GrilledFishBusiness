@@ -2,10 +2,13 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { hireWant, ROLES } from '@/data/staff'
 import { makeCandidates, pickHires, seeded } from '@/game/staff/hiring'
-import { CHAIR_ON, CHAIR_SIDE, chairFirst, chairHop, chairOffYaw, chairOn, COUNTER_MAX, COUNTER_SEATS, COUNTER_WANT, manned, payPace, seatFor, sideOver, sideUp, spellOf, STOOL_PULL_S, STOOL_TUCK, stoolPullK, stoolTuck, TABLET, tabletAt, tabletEnd, type CounterJob } from '@/game/staff/counterCrew'
+import { CHAIR_ON, CHAIR_SIDE, chairAt, chairBody, chairFirst, chairHop, chairOffYaw, chairOn, newChairBody, newChairOn, RAIL_ALONG, RAIL_UP, COUNTER_MAX, COUNTER_SEATS, COUNTER_WANT, manned, payPace, seatFor, sideOver, sideUp, spellOf, STOOL_PULL_S, STOOL_TUCK, stoolPullK, stoolTuck, TABLET, tabletAt, tabletEnd, type CounterJob } from '@/game/staff/counterCrew'
 import { crewChange, PLACES, seatCrew, type Where } from '@/game/staff/handover'
 import { arrange, perShift } from '@/game/staff/shifts'
 
+/** the till's back (its frame, x along the counter, z back from it): where the chair's middle is sat at it, the counter's low shelf's back edge, the takeaways' table's
+ * front and the rice tub's on it, and the low stool's right edge, tucked in (item 1859, measured in the shop) */
+const TILL = { x: 0.05, back: 0.735, shelf: 0.37, table: 1.077, stand: 1.21, stool: -0.252 }
 // (item 1409, the owner's 「櫃台總共可以雇用兩位。」「收銀員還有任務就是接電話外帶及外送平台的訂單。」)
 const JOBS: CounterJob[] = ['cash', 'card', 'phone', 'bag']
 const cashier = ROLES.grilledfish.find((r) => r.role === 'cashier')!
@@ -69,51 +72,52 @@ feature('櫃台兩張椅子前後只容一個人走：坐收銀機的先進來�
     then('先抬到凳面高，才移到凳子上面，身體不穿過凳邊', () => { for (let k = 0; k <= 1; k += 0.01) if (sideOver(k) > 0.22) expect(sideUp(k)).toBeGreaterThan(0.93) })
     and('從站著的地方開始，坐好時正好在凳上', () => { expect([sideUp(0), sideOver(0), sideUp(1), sideOver(1)]).toEqual([0, 0, 1, 1]) })
   })
-  scenario('從高腳椅左邊坐上去（第 1546 項）', ({ given, then, and }) => {
-    given('坐上去的每一刻', (w) => { w.at = (k: number) => ({ ...chairOn(k, { up: 0, fwd: 0, side: 0, over: 0, lift: 0, turn: 0 }) }) })
-    then('先站在椅子旁邊往上，高過椅面才往前、往旁邊移，身體不穿過矮凳與椅邊', (w) => {
-      for (let k = 0; k <= 1; k += 0.005) if (w.at(k).fwd > 0.01 || w.at(k).side > 0.01) expect(w.at(k).up).toBeGreaterThan(0.97)
+  scenario('拉開椅子再坐上去（第 1859 項）', ({ given, then, and, but }) => {
+    given('坐上去的每一刻', (w) => { w.at = (k: number) => ({ ...chairOn(k, newChairOn()) }) })
+    then('先轉向椅子、手扶上椅背，椅子才動；椅子拉出來以前人不離地', (w) => {
+      for (let k = 0; k <= 1; k += 0.005) { const c = w.at(k); if (c.chair > 0.001 && c.chair < 0.999) expect(c.hold).toBeGreaterThan(0.99); if (c.up > 0.001) expect(c.chair).toBeGreaterThan(0.999) }
     })
-    and('先往前到椅面的深度，才橫移到椅子上，不從椅背的柱子穿過去', (w) => { for (let k = 0; k <= 1; k += 0.005) if (w.at(k).side > 0.02) expect(w.at(k).fwd).toBeGreaterThan(0.9) })
-    and('從站著的地方開始，坐好時正好在椅面上，沒有抬起', (w) => {
-      expect([w.at(0).up, w.at(0).fwd, w.at(0).side, w.at(0).lift]).toEqual([0, 0, 0, 0])
-      expect([w.at(1).up, w.at(1).fwd, w.at(1).side]).toEqual([1, 1, 1])
-      expect(w.at(1).lift).toBeCloseTo(0, 9)
+    and('手放開椅背才踩上去', (w) => { for (let k = 0; k <= 1; k += 0.005) if (w.at(k).up > 0.02) expect(w.at(k).hold).toBeLessThan(0.02) })
+    and('分兩段上去：先踩上橫檔停一下，再坐到椅面，不是直接飛上去', (w) => {
+      const mid = (CHAIR_ON.rail[1] + CHAIR_ON.over[0]) / 2
+      expect(w.at(mid).up).toBeCloseTo(RAIL_UP, 6)
+      expect(w.at(mid).along).toBeCloseTo(RAIL_ALONG, 6)
+      expect(w.at(CHAIR_ON.land[1]).up).toBeCloseTo(1, 6)
     })
-    and('往上是一開始快、到椅面高時慢下來，下椅子時反過來落地', (w) => {
-      const a = w.at(CHAIR_ON.up[0] + 0.06).up, b = w.at(CHAIR_ON.up[1] - 0.05).up
-      expect(a).toBeGreaterThan(0.3)
-      expect(1 - b).toBeLessThan(0.03)
+    and('坐下去的時候椅子不動', (w) => { for (let k = CHAIR_ON.rail[0]; k <= CHAIR_ON.scoot[0][0]; k += 0.005) expect(w.at(k).chair).toBeCloseTo(1, 6) })
+    and('坐好以後連人帶椅往櫃檯挪兩下，中間停一下', (w) => {
+      const gap = w.at((CHAIR_ON.scoot[0][1] + CHAIR_ON.scoot[1][0]) / 2).chair
+      expect(gap).toBeGreaterThan(1.4); expect(gap).toBeLessThan(1.7)
+      expect(w.at(1)).toMatchObject({ along: 1, chair: 2, face: 1, sat: 1, hold: 0 })
+      expect(w.at(1).up).toBeCloseTo(1, 9)
     })
-    and('每一刻都不跳：相鄰兩刻差得很少', (w) => {
-      for (let k = 0; k < 1; k += 0.01) {
-        const p = w.at(k), q = w.at(k + 0.01)
-        expect(Math.abs(q.up - p.up)).toBeLessThan(0.08)
-        expect(Math.abs(q.fwd - p.fwd)).toBeLessThan(0.07)
-        expect(Math.abs(q.side - p.side)).toBeLessThan(0.05)
+    and('起身是倒過來：從站著的地方開始，椅子收在櫃檯下', (w) => { expect(w.at(0)).toEqual(newChairOn()) })
+    and('每一刻都不跳：相鄰 1/60 秒差得很少', (w) => {
+      const d = 1 / 60 / CHAIR_ON.s
+      for (let k = 0; k < 1; k += d) { const p = w.at(k), q = w.at(k + d); expect(Math.abs(q.up - p.up)).toBeLessThan(0.13); expect(Math.abs(q.along - p.along)).toBeLessThan(0.09); expect(Math.abs(q.chair - p.chair)).toBeLessThan(0.09) }
+    })
+    but('收進去的椅子前腳不碰櫃檯的層板、轉出來的椅子不碰後面的外帶桌與旁邊的矮凳', () => {
+      const at = { inward: 0, aside: 0, turn: 0 }, half = 0.23, front = 0.205, back = 0.27, leg = 0.21
+      expect(TILL.back - chairAt(0, at).inward - front).toBeGreaterThan(TILL.shelf)
+      for (let p = 0; p <= 2; p += 0.05) {
+        const c = chairAt(p, at), s = Math.sin(c.turn), k = Math.cos(c.turn)
+        // (its left back corner: its leg to the table's low top, its crest rail to the rice tub on it; its left front leg to the stool)
+        expect(TILL.back - c.inward + 0.22 * s + leg * k).toBeLessThan(TILL.table)
+        expect(TILL.back - c.inward + half * 0.87 * s + back * k).toBeLessThan(TILL.stand)
+        expect(TILL.x + c.aside - half * 0.95 * k - front * s).toBeGreaterThan(TILL.stool)
       }
     })
-    and('移到椅子上面以前已經轉向椅子朝的方向', (w) => { for (let k = 0; k <= 1; k += 0.01) if (w.at(k).fwd > 0.01) expect(w.at(k).turn).toBe(1) })
-    and('腳離地以後才轉向櫃檯：在地上轉，身體前面會轉進矮凳的凳邊、手會甩進外帶的袋子', (w) => {
-      for (let k = 0; k <= 1; k += 0.005) if (w.at(k).turn > 0.02) expect(w.at(k).up).toBeGreaterThan(0.3)
+    and('坐好時人在座位的記號上、面向櫃檯；每一刻的位置接得起來', () => {
+      const stand = { x: TILL.x + CHAIR_SIDE.x, y: 0, z: TILL.back + CHAIR_SIDE.z }, seat = { x: TILL.x, y: 0.445, z: TILL.back }, b = newChairBody()
+      const end = { ...chairBody(1, stand, seat, Math.PI, 1, b) }
+      expect(end.x).toBeCloseTo(seat.x, 9); expect(end.y).toBeCloseTo(seat.y, 9); expect(end.z).toBeCloseTo(seat.z, 9)
+      expect(Math.cos(end.yaw - Math.PI)).toBeCloseTo(1, 9)
+      const start = { ...chairBody(0, stand, seat, Math.PI, 1, b) }
+      expect([start.x, start.y, start.z, start.yaw]).toEqual([stand.x, 0, stand.z, 1])
     })
-    and('橫移上椅子時身體稍微往前一點，背離開椅背的柱子；坐下時回到椅面中間', (w) => {
-      let most = 0
-      for (let k = CHAIR_ON.side[0]; k <= 1; k += 0.005) most = Math.max(most, w.at(k).fwd)
-      expect(most).toBeGreaterThan(1 + CHAIR_ON.ahead * 0.9)
-      expect(most).toBeLessThanOrEqual(1 + CHAIR_ON.ahead)
-      expect(w.at(1).fwd).toBeCloseTo(1, 9)
-    })
-    and('上去時：起跳前蹲一下、落在椅面上有緩衝；下來時：先撐一下、腳落地有緩衝；其他時候不會', () => {
-      const hops = (from: number, to: number) => { const at: number[] = []; const n = 200; for (let i = 0; i < n; i++) { const a = from + (to - from) * i / n, b = from + (to - from) * (i + 1) / n; if (chairHop(a, b)) at.push(+b.toFixed(3)) } return at }
-      const on = hops(0, 1), off = hops(1, 0)
-      expect(on.length).toBe(2)
-      expect(on[0]).toBeLessThan(CHAIR_ON.up[0])
-      expect(on[1]).toBeGreaterThanOrEqual(CHAIR_ON.side[1] - 0.03)
-      expect(off.length).toBe(2)
-      expect(off[0]).toBeGreaterThan(CHAIR_ON.side[1])
-      expect(off[1]).toBeGreaterThan(CHAIR_ON.up[0])
-      expect(off[1]).toBeLessThan(CHAIR_ON.up[0] + 0.05)
+    and('上去時：踩上去蹲一下、落在椅面上有緩衝；下來時：先撐一下、腳落地有緩衝；其他時候不會', () => {
+      const hops = (from: number, to: number) => { const at: number[] = []; const n = 200; for (let i = 0; i < n; i++) { const a = from + (to - from) * i / n, b = from + (to - from) * (i + 1) / n; if (chairHop(a, b)) at.push(b) } return at }
+      expect(hops(0, 1).length).toBe(2); expect(hops(1, 0).length).toBe(2)
       expect(chairHop(0.5, 0.5)).toBe(false)
     })
   })
@@ -130,13 +134,9 @@ feature('櫃台兩張椅子前後只容一個人走：坐收銀機的先進來�
       expect(turn(cameIn, w.seat)).toBeCloseTo(turn(w.seat, w.off), 9)
       expect(Math.abs(turn(w.seat, w.off))).toBeCloseTo(Math.PI / 2, 9)
     })
-    but('轉身是在下來的途中轉完，腳快落地時已經面向出去的路，不是落地後才在原地轉', () => {
-      const at = { up: 0, fwd: 0, side: 0, over: 0, lift: 0, turn: 0 }
-      for (let k = 0; k <= 1; k += 0.005) {
-        const c = chairOn(k, at)
-        if (c.turn > 0.02 && c.turn < 0.98) expect(c.up).toBeGreaterThan(0.3)
-        if (c.up < 0.3) expect(c.turn).toBe(0)
-      }
+    but('椅子推回去、手放開以後才轉身，不是邊推邊轉', () => {
+      const at = newChairOn()
+      for (let k = 0; k <= 1; k += 0.005) { chairOn(k, at); if (at.aim < 0.98) expect(at.chair).toBe(0) }
     })
   })
   scenario('沒人坐時矮凳收進櫃檯下，要坐的人自己拉出來、起身後推回去（第 1546 項）', ({ given, then, and }) => {

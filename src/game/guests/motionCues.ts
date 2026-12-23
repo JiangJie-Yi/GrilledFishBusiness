@@ -53,7 +53,8 @@ export const CRANE_SALT = 37
 
 /** (乾杯) the first sip of a pair's drinks together: the sip paused as the drink's up off the bar (TOAST_K of it) for TOAST_S of the shop's
  * seconds, the toast played through the pause (data/motions' cheers), then drunk */
-export const TOAST_K = 0.26
+// (item 1868: 0.26 of the sip's time as it was; the same moment of it in its longer one: game/guests/gulp's sipShare has it 0.26 of the way)
+export const TOAST_K = 0.187
 export const TOAST_S = 1.6
 /** a sip's share `raw` seconds into it (`sipS` its own length), held at TOAST_K through a toast */
 export function toastSipK(raw: number, sipS: number, toast: boolean): number {

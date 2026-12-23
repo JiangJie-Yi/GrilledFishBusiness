@@ -484,11 +484,13 @@ export const PAIR_ON_BONES = 0.006
 // (600), their hands their own again after it while they wait to go: FolkFigure's wipe, its parts the same)
 export const WIPE_MOUTH_MS = 900 + 600 + TISSUE_REACH_MS
 /** a sip of their drink: how long (the bar's clock), about how long between sips, how many to a drink */
-export const SIP_S = 2.4
+// (item 1868: 2.4 s of it all, half a second at the lips; drunk a mouthful at a time now (game/guests/gulp), the pause between them shorter by as much:
+// a drink lasts as long as it did)
+export { SIP_S } from '@/game/guests/gulp'
 /** how long a mouthful of miso soup takes, the bowl taken up in both hands and put down again (item 345) */
 export const SOUP_SIP_S = 3.2
 /** (item 210: a drink went down in about fifty minutes, so few had a second; an izakaya's customers have two or three in an evening) */
-export const SIP_GAP = 6
+export const SIP_GAP = 4
 export const SIPS = 4
 // (a done-with plate's bones, and the plater's rice bowl, first shown mid-shift: their shaders made with the rest at load (scene/Prewarm))
 {

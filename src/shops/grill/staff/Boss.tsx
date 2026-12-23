@@ -37,6 +37,9 @@ import { OWN_EYES, firstDt, ownPace, ownTurn, spinOf } from '@/game/staff/setOff
 import { RUN_FROM, bobOf, footLift, gaitStep, newGait, rockOf, squashOf } from '@/game/staff/bossGait'
 import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
+import { gulpAt, GULPER, gulpsDown, SIP_BACK, SIP_TIP } from '@/game/guests/gulp'
+import { sipWayOf } from '@/shops/grill/dining/drinkKinds'
+import { shelfTall } from '@/shops/grill/dining/shelves'
 import { BAR_GATES, BOSS_BED, CAT_FEED, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SEEN, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
   inKitchen, kitchenOf, BOSS_AWAY, OWNER_DUE, seenLately, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, SHOP_PURSE, TAKEOUT_STAND, TOSS_DEV, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, restockSpare, SAFE_TRIP, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/benchMarks'
@@ -46,7 +49,7 @@ import { PIECE_GROUPS } from '@/shops/grill/editor/Movable'
 import { dropGlow, HOVER } from '@/scene/interact/hoverGlow'
 import { dropTip, FIGURE_CURSOR, type Tip } from '@/scene/interact/hoverTip'
 import { TILL_MIND, counterSeat, overTill, seatTaken, tillMindOver, tillSeatFor, type TillSeat } from '@/game/money/ownerTill'
-import { CHAIR_ON, chairHop, chairOffYaw, chairOn, sideOver, sideUp, STOOL_PULL_S, STOOL_TUCK, stoolPullK, type CounterSeat } from '@/game/staff/counterCrew'
+import { chairBody, chairHop, chairOffYaw, newChairBody, sideOver, sideUp, STOOL_PULL_S, STOOL_TUCK, stoolPullK, type CounterSeat } from '@/game/staff/counterCrew'
 import { PEOPLE_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 import { dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
@@ -93,7 +96,7 @@ const heardRush = (now: number, m: THREE.Object3D | null) => {
   return t >= 0 && t < 2500
 }
 import { CREW_BONDS, LODGERS, ON_DUTY, OWNER_AT, OWNER_CHAT, RUSH, SHOP, SPEAKERS, STAFF_TALK } from '@/game/world/shopState'
-import { askedBy, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, PAYING, STOOL_HANDS, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
+import { askedBy, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, PAYING, STOOL_HANDS, holdChair, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
 import { HOOD_DUTY, PULL_CLICK, PULL_D, PULL_LET, hoodHolds, hoodJob, newPullPose, pullPose, type HoodNow } from '@/game/kitchen/hoodDuty'
 import { AIR } from '@/game/world/air'
@@ -1016,8 +1019,8 @@ const TILL_SIT_S = 0.9, TILL_HOP = 0.1, TILL_FWD = -0.025, TILL_LEAN = 0.24, TIL
 /** (item 1546, the owner's 「老闆上椅子的時候有點怪」) up onto the chair from beside it on its left (game/staff/counterCrew's chairOn): how long it takes him (s:
  * a little slower than the cashier, the heavier); his hands on the low stool's seat's edge as he pulls it out or pushes it in (each side of its hold along its
  * edge, the world's), and how much slower he is at it than the cashiers (counterCrew's stoolPullK); the getting on as it is this frame */
-const TILL_CHAIR_S = 1.3, STOOL_HOLD = 0.07, STOOL_SLOW = 1.4
-const TILL_ON = { up: 0, fwd: 0, side: 0, over: 0, lift: 0, turn: 0 }
+const TILL_CHAIR_S = 3.2, STOOL_HOLD = 0.07, STOOL_SLOW = 1.4
+const TILL_ON = newChairBody()
 const GRIP_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }, GRIP_AT = new THREE.Vector3(), GRIP_AX = new THREE.Vector3(), GRIP_FACE = new THREE.Vector3()
 /** (item 1213) his bank bag: a flat zipped pouch of navy canvas, a brass zip along its top toward its far edge, a white label toward him;
  * in the till's own units (its money's: the world's twice), longer than a ten-thousand note. Out of his breast at the till, the night's
@@ -1749,6 +1752,30 @@ function bossNow(open: boolean, tw: TalkWas): BossNow {
 }
 /** the drink in his hand: its foot a little under his fist, a touch forward of it (the body's frame); and a scratch vector for the hand */
 const DRINK_IN_PALM = new THREE.Vector3(0, -0.05, 0.015)
+/** (item 1868, the owner's 「嘴巴應該要怎動、怎喝」) his drink: up to his lips by `up`, at them till `off` (game/guests/gulp's mouthfuls), down by `down`, a breath
+ * out, done at `end` (s); his lips at the foot of his moustache (GuestBar3D's OWN_MOUTH_BOSS) and how high his neck is, his head back about it with the
+ * drink; how far his head nods with a swallow. The bottle was held out by his cheek, 0.26 to the side of his mouth */
+const DRINK_S = { up: 0.65, off: 3.3, down: 3.95, end: 4.9 } as const
+const DRINK_LIPS = new THREE.Vector3(0, 0.683, 0.268), DRINK_NECK = 0.58, DRINK_NOD = 0.08
+const DRINK_AT = new THREE.Vector3(), DRINK_PALM = new THREE.Vector3(), DRINK_X = new THREE.Vector3(1, 0, 0)
+/** (this frame's) how far up to his lips it is, how far tipped, his head how far back, the mouthful */
+const DRINK_NOW = { up: 0, tilt: 0, back: 0, u: -1, g: { tip: 0, puff: 0, down: 0 } }
+function drinkNow(t: number, id: DrinkId | null) {
+  const N = DRINK_NOW, D = DRINK_S, ss = THREE.MathUtils.smoothstep, way = id ? sipWayOf(id) : 'bottle', on = way === 'can' ? 'can' : 'bottle'
+  N.u = (t - D.up) / (D.off - D.up)
+  gulpAt(N.u, GULPER.owner.n, N.g)
+  N.up = ss(t, 0, D.up) * (1 - ss(t, D.off, D.down))
+  N.tilt = (SIP_TIP[on][0] + (SIP_TIP[on][1] - SIP_TIP[on][0]) * N.g.tip) * ss(t, 0.15, D.up) * (1 - ss(t, D.off, D.down - 0.15))
+  N.back = (SIP_BACK[on][0] + (SIP_BACK[on][1] - SIP_BACK[on][0]) * N.g.tip) * ss(t, 0.3, D.up) * (1 - ss(t, D.off, D.down)) - DRINK_NOD * N.g.down
+  // (the drink's foot where its top is on his lips, his head back)
+  DRINK_AT.copy(DRINK_LIPS); DRINK_AT.y -= DRINK_NECK
+  DRINK_AT.applyAxisAngle(DRINK_X, -N.back); DRINK_AT.y += DRINK_NECK
+  const tall = id ? shelfTall(id) : 0.16
+  DRINK_AT.sub(DRINK_PALM.set(0, tall, 0).applyAxisAngle(DRINK_X, -N.tilt))
+  // (held low enough by a short can that his hand's under his lips, not on them)
+  DRINK_PALM.set(0, Math.min(-DRINK_IN_PALM.y, tall - 0.095), 0).applyAxisAngle(DRINK_X, -N.tilt).add(DRINK_AT)
+  return N
+}
 /**
  * His phone (item 475, the owner's 「老闆也會滑手機，有生活感」): in his right hand before his chest, its screen tipped up to his eyes, lit of
  * itself. (Item 1541: the customers' phone, its case red, the app he reads out from on its screen: ./bossPhone.) In the scene from the first,
@@ -2846,8 +2873,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   }
   /** (item 1546) where his hands take hold of the low stool, the world's (GRIP_HANDS: each side of its hold along its seat's edge, his left the counter's
    * side), and its hold (GRIP_AT); false with no stool in the room */
-  const gripHands = () => {
-    const gp = tillMark('till-stool-grip')
+  const gripHands = (what: 'stool' | 'chair' = 'stool') => {
+    const gp = tillMark(`till-${what}-grip`)
     if (!gp) return false
     gp.updateWorldMatrix(true, false)
     gp.getWorldPosition(GRIP_AT)
@@ -2982,7 +3009,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   const [joy, setJoy] = useState(0)
   // (items 1306, 1232: his hearts up as he strokes the cat and says how cute it is)
   const [love, setLove] = useState(0)
-  const gulps = useRef({ next: 0, n: 0 })
+  const puffed = useRef(0)
+  const gulps = useRef({ n: 0 })
   const joySeen = useRef(BOSS_FX.joyAt)
   /** what floats over him (his words, gulps, coins): drei's Html draws them whether he's shown or not, so with him out on the floor his
    * words hung on at his empty place; hidden with him */
@@ -4525,30 +4553,25 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             if (out) { tr.stage = 'sit'; tr.t = 0; tr.yaw0 = s.yaw; tr.lastK = 0 } else tillHome(m.parent, s.x, s.y, s.z, bd)
           }
         } else if (tr.stage === 'sit' || tr.stage === 'rise') {
-          // (item 1546, the owner's 「老闆上椅子的時候有點怪」; item 1413: the chair got onto from beside it on its left, as the stool is (game/staff/counterCrew's
-          // chairOn): turned to the counter where he stands, up to its seat's height, over onto it once up, a little over its edge; down off it the other way
-          // round. From behind it, as he was (bossBed's TILL_BEHIND), he stood in its back and went up through it; a squash and stretch as he springs off the
-          // floor and lands on it, pushes off it and lands on his feet (BOSS_FACE.at: his jelly))
+          // (item 1546, the owner's 「老闆上椅子的時候有點怪」: from beside it on its left, as the stool is; a squash and stretch as he steps up off the floor and lands on
+          // it, pushes off it and lands on his feet (BOSS_FACE.at: his jelly))
           const side = tr.minded === 'stool', k = Math.min(1, tr.t / (side ? TILL_SIT_S : TILL_CHAIR_S)), dir = tr.stage === 'sit' ? k : 1 - k, e = easeIO(dir)
           if (chairHop(tr.lastK ?? (tr.stage === 'sit' ? 0 : 1), dir)) BOSS_FACE.at = performance.now()
           tr.lastK = dir
-          let turn = e
           if (side) {
             // (item 1409: the stool's got off by its side: over first, then down, not through its edge)
             const over = sideOver(dir), up = sideUp(dir)
             s.x = tr.stand.x + (tr.seat.x - tr.stand.x) * over; s.z = tr.stand.z + (tr.seat.z - tr.stand.z) * over
             s.y = tr.stand.y + (tr.seat.y - tr.stand.y) * up + Math.sin(e * Math.PI) * TILL_HOP
+            // (item 1546: turned round to it as he gets on, as he sat getting down)
+            s.yaw = tr.stage === 'sit' ? tr.yaw0 + Math.atan2(Math.sin(tr.yaw - tr.yaw0), Math.cos(tr.yaw - tr.yaw0)) * e : tr.yaw
           } else {
-            // (forward over the stool's corner to the seat's depth first, then across onto it: past the chair's back post before he's in front of it)
-            const c = chairOn(dir, TILL_ON), fx = Math.sin(tr.yaw), fz = Math.cos(tr.yaw), dx = tr.seat.x - tr.stand.x, dz = tr.seat.z - tr.stand.z, f = dx * fx + dz * fz
-            s.x = tr.stand.x + fx * f * c.fwd + (dx - fx * f) * c.side; s.z = tr.stand.z + fz * f * c.fwd + (dz - fz * f) * c.side
-            s.y = tr.stand.y + (tr.seat.y - tr.stand.y) * (c.up + c.lift * CHAIR_ON.lift)
-            turn = c.turn
+            // (item 1859, the owner's 「我希望他能夠拉開椅子然後在坐上椅子」: a hand to its back, it pulled out from under the counter and round to him, up by its rail
+            // onto its seat, and drawn in with him on it (counterCrew's chairBody); down off it, it's pushed back in, and he turns the way out)
+            const c = chairBody(dir, tr.stand, tr.seat, tr.yaw, tr.stage === 'sit' ? tr.yaw0 : chairOffYaw(tr.yaw), TILL_ON)
+            s.x = c.x; s.y = c.y; s.z = c.z; s.yaw = c.yaw
+            holdChair(c.chair)
           }
-          // (item 1546: down off the chair, turned toward the way out as he comes down (counterCrew's chairOffYaw), on his feet facing the way home: down facing
-          // the counter, he turned on the spot with his hands over the low stool's back, 1.9 cm into its legs)
-          const from = tr.stage === 'sit' ? tr.yaw0 : side ? tr.yaw : chairOffYaw(tr.yaw)
-          s.yaw = from + Math.atan2(Math.sin(tr.yaw - from), Math.cos(tr.yaw - from)) * (tr.stage === 'sit' || !side ? turn : 1)
           if (k >= 1 && tr.stage === 'sit' && tr.minded) {
             // (item 1546: put at the till by the player, up on its seat now: sat there a while from now, as let down onto it before (`sit`, below))
             s.x = tr.seat.x; s.z = tr.seat.z; s.y = s.ground = tr.seat.y; s.vy = 0; s.yaw = tr.yaw
@@ -5340,8 +5363,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           if (i >= 0) { FRIDGE_STOCK.out.splice(i, 1); FRIDGE_STOCK.ver++ }
           setDrinkId(BOSS_DRINK.id)
         }
-        if (T - BOSS_DRINK.since > 1.6 && T - BOSS_DRINK.since - dt <= 1.6) setSay({ text: drinkLineText(Math.random(), lang), key: Date.now() })
-        if (T - BOSS_DRINK.since > 4.2) { BOSS_DRINK.at = null; BOSS_DRINK.id = null; BOSS_DRINK.item = null; BOSS_DRINK.arrived = false; setDrinkId(null) }
+        if (T - BOSS_DRINK.since > DRINK_S.down && T - BOSS_DRINK.since - dt <= DRINK_S.down) setSay({ text: drinkLineText(Math.random(), lang), key: Date.now() })
+        if (T - BOSS_DRINK.since > DRINK_S.end) { BOSS_DRINK.at = null; BOSS_DRINK.id = null; BOSS_DRINK.item = null; BOSS_DRINK.arrived = false; setDrinkId(null) }
         act = 'drink'
       } else {
         turnTo(s, Math.atan2(ask.x - s.x, ask.z - s.z), dt, 7)
@@ -5541,6 +5564,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1546: his hands on the low stool's seat's edge, each side of where it's taken hold of (guestbar/register's till-stool-grip), as he pulls it out or
     // pushes it back in: turned to it (above), his left the counter's side of it)
     else if (bedOn && bd.phase === 'till' && (tr?.stage === 'pull' || tr?.stage === 'push') && gripHands()) atCounter = GRIP_HANDS
+    // (item 1859: and both on the chair's back's rail as he pulls it out or pushes it in)
+    else if (bedOn && bd.phase === 'till' && (tr?.stage === 'sit' || tr?.stage === 'rise') && tr.minded !== 'stool' && TILL_ON.hold > 0.5 && gripHands('chair')) atCounter = GRIP_HANDS
     // (up off it and down by it: his hands still over the counter's top as they rested, along with him; at his sides, one went through the marble's end and the
     // other the stool's leg)
     else if (bedOn && bd.phase === 'till' && tr?.minded && tr.stage === 'rise' && COUNTER_REST[tr.minded].on && m.parent) {
@@ -6109,9 +6134,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       L.set(0.05, 0.16, 0.22)
     } else if (act === 'drink') {
       // (the bottle up to his mouth in the right hand, tipped up as he drinks, then down with a sigh; the left on his belly)
-      const u = T - BOSS_DRINK.since
-      const up = Math.min(1, u / 0.4) * (1 - Math.max(0, Math.min(1, (u - 3.4) / 0.6)))
-      R.set(-0.05, 0.12 + up * 0.2, 0.2 - up * 0.04)
+      const N = drinkNow(T - BOSS_DRINK.since, BOSS_DRINK.id)
+      R.set(-0.05, 0.12, 0.2).lerp(HAND_AT.copy(DRINK_PALM).sub(REST.R), N.up)
+      nod -= N.back
       L.set(0.04, 0.02, 0.1)
     } else if (act === 'book') {
       // (item 1238: his order book held up before his chest in his left hand; the right with the pen over its page writing: along a word,
@@ -6446,10 +6471,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (the drink in his hand, tipped up to his mouth as he drinks)
     // (gulping while the bottle's tipped up: a glug every half second or so, and 咕嚕咕嚕～♪ floating up, once a drink)
     if (act === 'drink') {
-      const u = T - BOSS_DRINK.since
-      const gp = gulps.current
-      if (u < 0.1) { gp.next = 0.45; gp.n = 0 }
-      if (u > gp.next && u < 3.4) { gp.next = u + 0.42 + Math.random() * 0.12; gulpSound(); if (gp.n++ === 0) setGulu((v) => v + 1) }
+      // (item 1868: a 咕嚕 as each mouthful goes down)
+      const gp = gulps.current, down = gulpsDown(DRINK_NOW.u, GULPER.owner.n)
+      if (down > gp.n) { gulpSound(); if (!gp.n) setGulu((v) => v + 1) }
+      gp.n = down
     }
     // (the till's money taken: a line of delight, a hop, coins and hearts; item 1614: with the cash in hand still in the red after it, a
     // step out of it, not 「有錢賺囉」 (App's books are drawn again on the click, before this frame: SHOP_PURSE has it as it is now))
@@ -6465,8 +6490,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (drinkRef.current) {
       drinkRef.current.visible = act === 'drink'
       if (act === 'drink') {
-        const u = T - BOSS_DRINK.since
-        const up = Math.min(1, u / 0.4) * (1 - Math.max(0, Math.min(1, (u - 3.4) / 0.6)))
+        const N = DRINK_NOW
         // (in his right hand, where the hand really is (the hand's place in the model's own units was a body's width off it, up in his
         // head: he drank from an empty hand, the owner saw); stood in his palm, tipped back toward his mouth some 55 degrees as he drinks)
         const dr = drinkRef.current
@@ -6475,7 +6499,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           palm.current ??= drawnCentre(root, parts.handR)
           dr.position.copy(dr.parent.worldToLocal(parts.handR.localToWorld(HAND_AT.copy(palm.current)))).add(DRINK_IN_PALM)
         } else dr.position.copy(hand).add(DRINK_IN_PALM)
-        dr.rotation.x = -up * 0.95
+        // (item 1868: its mouth on his, his hand a hair off it or not)
+        dr.position.lerp(DRINK_AT, THREE.MathUtils.smoothstep(N.up, 0.5, 1))
+        dr.rotation.x = -N.tilt
       }
     }
     // (his phone in his right palm, tipped up to his eyes; a flick every second or so, the page on down it, eased (item 475). Item 1541: as he
@@ -6605,7 +6631,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const talking = !!sayNow && now < typed.current.till
     const gape = talking && Math.sin(T * 17) + Math.sin(T * 7.3) * 0.6 > 0.2
     let face: CrewFace = act === 'fan' || act === 'tongs' || act === 'hold' || act === 'dab' || act === 'wipe' ? 'focused' : act === 'taste' ? (Math.sin((T - BOSS_TASTE.since) * 7) > 0.3 ? 'drink' : 'happy')
-      : act === 'drink' ? ((T - BOSS_DRINK.since) % 1.4 < 1 ? 'drink' : 'talk') : heardRush(now, m) ? 'panic' : now - BOSS_FX.joyAt < 2000 ? 'proud'
+      : act === 'drink' ? (T - BOSS_DRINK.since < DRINK_S.off + 0.15 ? 'drink' : 'happy') : heardRush(now, m) ? 'panic' : now - BOSS_FX.joyAt < 2000 ? 'proud'
       : act === 'wave' ? 'happy' : act === 'phone' || act === 'book' ? (T < feed.current.faceTill ? feed.current.face : 'focused')
       // (item 1347: stretched, his eyes half shut at its top, pleased after; looking round the shop, at ease, his eyes ahead of his turn (below))
       : act === 'stretch' ? (stretchUp(s.t) > 0.6 ? 'half' : s.t > STRETCH.down[1] ? 'happy' : 'idle')
@@ -6668,6 +6694,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (sayRef.current && sayRef.current.key !== saidKey.current) { saidKey.current = sayRef.current.key; if (fresh) BOSS_FACE.at = now }
     baseWas.current = base
     setFace(root, face)
+    // (item 1868: his cheeks out with a mouthful)
+    const puff = act === 'drink' ? GULPER.owner.big * DRINK_NOW.g.puff : 0
+    if (parts.head && (puff || puffed.current)) { puffed.current = puff; parts.head.scale.set(1 + 0.045 * puff, 1 - 0.022 * puff, 1 + 0.018 * puff) }
     // (his moustache bobbing: with each breath, and up and down as he talks)
     if (parts.moustache) parts.moustache.position.set(tache.x, tache.y + Math.sin(T * 1.6) * 0.003 + (face === 'talk' ? 0.006 : face === 'talkWide' ? 0.012 : 0), tache.z)
     // (item 1274: his head nodded on his neck as he bows, his moustache with it; upright again otherwise)

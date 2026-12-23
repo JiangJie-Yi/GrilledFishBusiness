@@ -1,6 +1,7 @@
 """The till's own two seats (帳場の椅子), made to go with its walnut partition rather than the customers' round oak stools:
 
-- "TillStoolHigh": the cashier's chair, 44 cm to its seat. A square seat with rounded corners: a frame of walnut round a seat of woven
+- "TillStoolHigh": the cashier's chair, 33 cm to its seat (item 1859, the owner's 「椅子太高記得裁減一下高度」: it was 44, whoever sat
+  on it towering over the counter; its legs cut down and its rails with them, its seat and its back as they were). A square seat with rounded corners: a frame of walnut round a seat of woven
   rush (い草), wrapped the old way, its strands running along each rail and meeting in an X at the corners' diagonals, a little domed;
   four square legs tapering to little blue silicone caps (the owner's: so the floor isn't scratched), splayed a touch; a footrest across the front faced in brass, rails at the sides and the
   back; the back legs run on up as two posts, raked back, a crest rail bent round the sitter between them, and under it a small panel of
@@ -314,9 +315,9 @@ def seat_and_legs(name, M, parts, H, W, D, splay, rails):
     return tops
 
 
-def chair(name, M, H=0.44, W=0.32, D=0.3):
+def chair(name, M, H=0.33, W=0.32, D=0.3):
     parts = []
-    tops = seat_and_legs(name, M, parts, H, W, D, splay=0.022, rails=(0.15, 0.22, 0.22))
+    tops = seat_and_legs(name, M, parts, H, W, D, splay=0.022, rails=(0.11, 0.165, 0.165))
     # (the back: the back legs run on up as posts, raked back; a crest rail bent round the sitter; a panel of kumiko under it)
     rake, top_y = 0.045, H + 0.24
     posts = []

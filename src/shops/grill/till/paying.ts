@@ -103,6 +103,12 @@ export const askedBy = () => performance.now() - COUNTER_BY.askedAt < 300
  * out where it's sat on), and when someone's hand was last on it (performance.now()): whoever's to sit on it pulls it out and pushes it back in once they're off
  * it (roasting/crewWalk, staff/Boss); guestbar/register draws it so. The chair's way off is beside it, so the one in the chair waits while it's being moved */
 export const TILL_STOOL_OUT = keep(import.meta.hot, 'TILL_STOOL_OUT', { k: 0, at: -1e9 })
+/** (item 1859) where the till's chair is (game/staff/counterCrew's chairAt: 0 in under the counter's top, 1 pulled out, 2 sat on at the counter), and when whoever's
+ * getting on it or off it last had it there (performance.now()): theirs to move while they are; else out with someone on it (bar's cashierIn), or, left out
+ * (its sitter taken up off it, gone from the room), in under the counter again. guestbar/register draws it so */
+export const TILL_CHAIR_OUT = keep(import.meta.hot, 'TILL_CHAIR_OUT', { k: 0, at: -1e9 })
+export const holdChair = (k: number) => { TILL_CHAIR_OUT.k = k; TILL_CHAIR_OUT.at = performance.now() }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __tillChair: TILL_CHAIR_OUT })
 export const stoolBusy = () => performance.now() - TILL_STOOL_OUT.at < 300
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __tillStool: TILL_STOOL_OUT })
 /** whether someone's sat who takes a payment by card, or one by cash (game/staff/counterCrew) */

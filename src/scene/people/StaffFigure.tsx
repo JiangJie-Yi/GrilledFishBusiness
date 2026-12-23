@@ -430,6 +430,13 @@ const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip
 /** (item 1827, the owner's 「表情變化不太明顯，請做得活潑一點」) how far up the figure the head turns about: the lower third of its ball, so thrown back
  * or bowed its round foot stays in the collar (it had no neck: their heads went with the whole of them) */
 const HEAD_PIVOT = 0.64
+/** (item 1868) the head `head` back with a drink, its cheeks out with a mouthful (`puff`), and as it was after */
+function sipOn(head: THREE.Object3D, back: number | undefined, puff = 0) {
+  if (back === undefined) { if (head.userData.puffed) { head.userData.puffed = false; head.scale.set(1, 1, 1) } return }
+  head.rotation.x -= back
+  head.scale.set(1 + 0.045 * puff, 1 - 0.022 * puff, 1 + 0.018 * puff)
+  head.userData.puffed = true
+}
 /** (item 1129, the owner's 「再打掃的時候應該要彎喲?」, a shot of one of the staff sweeping, the whole of them tipped forward about their
  * feet like a tumbler going over) where they bend to stoop: STOOP_AT of their body's height up from its foot, its upper part on the waist's
  * bone, blended into the lower over STOOP_BAND of their height either side; how far they bend over a hand broom or a cloth on the floor (no
@@ -1281,6 +1288,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       board?: readonly Lies[]
       /** (item 1832) a hand held to where something the shop moves is (the fire irons), whatever else it's at */
       pin?: Pin
+      /** (item 1868) drinking: how far back their head goes with it (radians), how full their cheeks are (0..1) */
+      sipHead?: number; sipPuff?: number
       /** (item 1300) their face as their errand has it (GuestBar3D's: drinking a drink of their own), over their own as the `face` asked is */
       face?: CrewFace } | undefined
     const going = moving || !!job?.walking
@@ -1606,6 +1615,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       }
       if (fig.head) layHeadActing(act, fig.head, null, HEAD_PIVOT)
     }
+    if (fig.head) sipOn(fig.head, job?.sipHead, job?.sipPuff)
     // (item 675: a server's tray put by for an errand, their hands down at their sides, swinging as they walk (held out before them still,
     // at the tray's height, holding nothing, they went into the sink's cabinet as they stood at it); out to hold it and back eased, a
     // quarter second, not at once)

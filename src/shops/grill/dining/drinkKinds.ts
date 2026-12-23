@@ -1,5 +1,6 @@
 import { glassShatter } from '@/shops/grill/sounds/restroomSound'
 import * as THREE from 'three'
+import type { SipWay } from '@/game/guests/gulp'
 import { DRINKS, FRIDGE_STOCK, FRIDGE_UNITS, SPILLS, type DrinkId } from '@/shops/grill/bar'
 
 /** a fallen drink's turn over onto its side (toward the room), its turning about its own length as it rolls (a bottle's girth, about), and what
@@ -103,6 +104,8 @@ export function breakBottle(id: DrinkId, at: THREE.Vector3, unit: number) {
 }
 /** whether a drink's poured into a cup or a glass to be drunk (sake, umeshu and the like from their slim bottles; bottled beer, item 203) */
 export const cupped = (id: string) => id === 'sake' || id === 'umeshu' || id === 'beer'
+/** (item 1868) what it's drunk from, sat at the bar: how it's held and tipped (game/guests/gulp) */
+export const sipWayOf = (id: DrinkId): SipWay => (id === 'beer' ? 'cup' : cupped(id) ? 'sake' : KIND_OF[id] === 'can' || KIND_OF[id] === 'pack' ? 'can' : 'bottle')
 /** (item 1831) how far round an emptied bottle or can is at its widest (what isn't here as the widest of them), and its cup, as they stand at a
  * place (the bar's metres): what else stands by them on a server's tray keeps clear of them (game/service/clearedTray) */
 const EMPTY_HALF: Partial<Record<DrinkId, number>> = { beer: 0.034, darkBeer: 0.034, sake: 0.028, shochu: 0.028, grapeSoju: 0.028, umeshu: 0.026, ramune: 0.0265, oolong: 0.041,

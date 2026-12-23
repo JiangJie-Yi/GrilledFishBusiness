@@ -24,8 +24,8 @@ import { TAKEN, timedTo, type Said } from '@/game/staff/crewActs'
 import { ringsUp } from '@/game/staff/floorActs'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
 import { cashierIn, TAKEOUT, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
-import { CHAIR_ON, chairHop, chairOffYaw, chairOn, sideOver, sideUp, STOOL_PULL_S, stoolPullK } from '@/game/staff/counterCrew'
-import { askedBy, COUNTER_BY, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, drawerNear, PAYING, QUIET_TILL, STOOL_HANDS, stoolBusy, stoolIn, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
+import { CHAIR_ON, chairBody, chairHop, chairOffYaw, newChairBody, sideOver, sideUp, STOOL_PULL_S, stoolPullK } from '@/game/staff/counterCrew'
+import { askedBy, COUNTER_BY, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, drawerNear, PAYING, QUIET_TILL, STOOL_HANDS, stoolBusy, stoolIn, holdChair, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
 import { onPhone, PHONE } from '@/shops/grill/till/phoneState'
 import { keepsHands, tillReach } from '@/game/staff/tillHands'
@@ -175,8 +175,8 @@ const BY_GAP = 0.4
 const OFF_SEAT_S = 0.15
 /** (item 1409) how much later the counter's second sets off in from the door than anyone else's latest, all of them in at once as it opens (s) */
 const STOOL_AFTER = 3.5
-/** (item 1546) the chair's getting on as it is this frame (counterCrew's chairOn) */
-const CHAIR_NOW = { up: 0, fwd: 0, side: 0, over: 0, lift: 0, turn: 0 }
+/** (item 1859) them on their way onto the chair this frame (counterCrew's chairBody) */
+const CHAIR_NOW = newChairBody()
 
 /** `off` (item 1393): no longer wanted today, someone else on the list in their place (game/staff/handover): what they're at finished, then home */
 export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper, off = false, children }: { id: string; role: Role; at: THREE.Vector3; yaw: number; way: THREE.Vector3[]; seat?: string; round?: boolean
@@ -206,7 +206,10 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
   const mountYaw = useRef<number | null>(null)
   const offYaw = useRef<number | null>(null)
   const lastK = useRef(0)
-  /** how long getting onto their seat takes (the game's seconds): the chair, up beside it and over, a little longer than the stool */
+  /** (item 1859) the chair's back's rail, where their hand takes hold of it (guestbar/register's till-chair-grip), and whether it's in their hand */
+  const chairGrip = useRef<THREE.Object3D | null>(null)
+  const chairHeld = useRef(false)
+  /** how long getting onto their seat takes (the game's seconds): the chair, pulled out first and drawn in after, longer than the stool */
   const sitS = () => (here.current.seat === 'cashier-seat' ? CHAIR_ON.s : SIT_S)
   /** where they are `k` of the way from their place (stood, facing their work) onto their seat (sat, facing as it does): eased, a little up
    * over the step onto it */
@@ -217,17 +220,24 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     // (item 1546: a squash and stretch as they spring up off the floor and come down on the seat, and as they push off it and land on their feet: StaffFigure's
     // hopAt)
     if (chairHop(lastK.current, k)) o.userData.hopAt = performance.now()
-    // (item 1546: down off the chair, turned toward the way out as they come down, landing facing the way they go on (counterCrew's chairOffYaw): turned back
-    // to how they'd come up, they landed facing the chair and walked off backwards turning half round; asked down before they'd turned to the counter, back
-    // round to how they came)
+    // (item 1546: down off the chair and it pushed in, turned toward the way out (counterCrew's chairOffYaw); asked down before they'd turned to it, back round
+    // to how they came)
     if (chair && k < lastK.current && offYaw.current === null) offYaw.current = lastK.current >= CHAIR_ON.turn[1] ? chairOffYaw(s.yaw) : mountYaw.current
     lastK.current = k
     if (chair) {
-      // (item 1546, the owner's 「老闆上椅子的時候有點怪」; item 1413: the chair got onto from beside it on its left, behind the stool's corner: turned to the
-      // counter, up to its seat's height, forward over the stool's corner to the seat's depth and across onto it, a little over its edge (counterCrew's chairOn).
-      // From behind it, as it was, they stood in its back and went up through it)
-      const c = chairOn(k, CHAIR_NOW), fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), dx = s.p.x - p.x, dz = s.p.z - p.z, f = dx * fx + dz * fz
-      o.position.set(p.x + fx * f * c.fwd + (dx - fx * f) * c.side, p.y + (s.p.y - p.y) * (c.up + c.lift * CHAIR_ON.lift), p.z + fz * f * c.fwd + (dz - fz * f) * c.side)
+      // (item 1859, the owner's 「我希望他能夠拉開椅子然後在坐上椅子」: beside it on its left, a hand to its back, it pulled out and round, up by its rail onto its
+      // seat, and drawn in to the counter with them on it (counterCrew's chairBody); the other way round getting off, it pushed back in)
+      const c = chairBody(k, p, s.p, s.yaw, offYaw.current ?? mountYaw.current ?? here.current.yaw, CHAIR_NOW)
+      o.position.set(c.x, c.y, c.z)
+      o.rotation.y = c.yaw
+      o.userData.sat = c.sat
+      holdChair(c.chair)
+      // (their right hand on its back's rail while it's moved)
+      if (c.hold > 0.5) {
+        if (!chairGrip.current?.parent) chairGrip.current = scene.getObjectByName('till-chair-grip') ?? null
+        if (chairGrip.current) { chairGrip.current.updateWorldMatrix(true, false); o.userData.reachR = chairGrip.current.getWorldPosition(gripAt); chairHeld.current = true }
+      } else if (chairHeld.current) { chairHeld.current = false; o.userData.reachR = undefined }
+      return
     } else {
       o.position.lerpVectors(p, s.p, side ? sideOver(k) : e)
       // (item 1409: the stool got onto from beside it: in a line, they went through its edge)
@@ -236,8 +246,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     }
     // (item 1546: turned from how they stood as they started onto it, not from how their place faces: walked in along the counter to it, they were put round a
     // quarter in a frame)
-    const from = (chair ? offYaw.current ?? mountYaw.current : mountYaw.current) ?? here.current.yaw, d = Math.atan2(Math.sin(s.yaw - from), Math.cos(s.yaw - from))
-    o.rotation.y = from + d * (chair ? CHAIR_NOW.turn : e)
+    const from = mountYaw.current ?? here.current.yaw, d = Math.atan2(Math.sin(s.yaw - from), Math.cos(s.yaw - from))
+    o.rotation.y = from + d * e
   }
   /** (item 1546; item 1413) their hand at the low stool (till/paying's TILL_STOOL_OUT), pulling it out to sit on it (`out`) or pushing it back in under the
    * counter's top once they're down off it (counterCrew's stoolPullK, over STOOL_PULL_S): stood at their place by it, turned to their work, their right hand
@@ -887,7 +897,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
             // (items 1356 and 1382: each of her hands kept to its own place while she's at the change tray (StaffFigure's handsKeep): matched to
             // them by where they are across her, her working hand and her other swapped as it went over to the drawer's notes past the other,
             // each 28 cm in a frame, tests/e2e/_tray1382.mjs)
-            if (chair) atTill(o, true, prepHands, tick(dt)); else atStool(o, true, tick(dt))
+            // (item 1859: her hands her own till the chair's drawn in with her on it)
+            if (chair && sat.current < 1) atTill(o, false); else if (chair) atTill(o, true, prepHands, tick(dt)); else atStool(o, true, tick(dt))
             o.userData.tight = chair && drawerNear()
             // (item 1827: and whether the other seat's sat in: what they act out keeps their head off the next one's)
             o.userData.beside = chair ? stoolIn() : cashierIn()

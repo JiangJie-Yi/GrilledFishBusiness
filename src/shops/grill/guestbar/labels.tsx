@@ -16,7 +16,7 @@ import { moodOf } from '@/scene/people/people'
 import type { Lang } from '@/data/i18n'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { DrinkCup } from '@/shops/grill/dining/cups'
-import { cupped } from '@/shops/grill/dining/drinkKinds'
+import { cupped, sipWayOf } from '@/shops/grill/dining/drinkKinds'
 import { CALM_ASK, DRINKS, FUMING, EAT_PHASE, FED, PAY_REACH, WASH_SPOT, WATER_DISP, kidTreat, type DrinkId } from '@/shops/grill/bar'
 import { kindOf } from '@/data/guests'
 import { unitCost } from '@/game/stock/drinkStock'
@@ -32,6 +32,7 @@ import { HELD_CUP_R, HeldCup, PulledCup } from '@/shops/grill/decor/cupTube'
 import { PULL_TUG, TOSS_LET, cupFull, pullTurn, waterBeat } from '@/game/guests/waterErrand'
 import { waterLeft } from '@/game/service/waterCups'
 import { toastK, toastSipK } from '@/game/guests/motionCues'
+import { sipShare } from '@/game/guests/gulp'
 import type { GlyphId } from '@/ui/art/glyphs'
 import { money } from '@/data/currency'
 
@@ -166,7 +167,7 @@ export const SeatDrink = memo(function SeatDrink({ s, id, at, cupAt, clock, leve
   const bottle = useRef<THREE.Group>(null)
   const cup = useRef<THREE.Group>(null)
   useFrame(() => {
-    const k = s.sipAt === undefined ? -1 : toastSipK(clock.current - s.sipAt, SIP_S, !!s.toast)
+    const k = s.sipAt === undefined ? -1 : sipShare(toastSipK(clock.current - s.sipAt, SIP_S, !!s.toast))
     const up = k >= 0.2 && k < 0.86
     const sipped = cupAt ? cup.current : bottle.current
     if (sipped && sipped.visible === up) sipped.visible = !up
@@ -183,7 +184,7 @@ export const SeatDrink = memo(function SeatDrink({ s, id, at, cupAt, clock, leve
  * one sat there, none once they've gone); (item 1792) as much water in it as is left, lower by each sip as it's set down */
 export const SeatCup = memo(function SeatCup({ s, seat, at, clock }: { s?: Shown; seat: number; at: [number, number, number]; clock: { current: number } }) {
   const cup = useRef<THREE.Group>(null)
-  const sipK = () => (!s || s.drink || s.sipAt === undefined ? -1 : toastSipK(clock.current - s.sipAt, SIP_S, !!s.toast))
+  const sipK = () => (!s || s.drink || s.sipAt === undefined ? -1 : sipShare(toastSipK(clock.current - s.sipAt, SIP_S, !!s.toast)))
   useFrame(() => {
     const k = sipK(), up = k >= 0.2 && k < 0.86
     if (cup.current && cup.current.visible === up) cup.current.visible = !up
@@ -232,7 +233,7 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
   // the bar (the hand's frame is the figure's, smaller), held round its middle)
   const cup = (!!s.drink && cupped(s.drink)) || (!s.drink && !!water)
   // (item 1529: a toast's sip held as the drink's up for it (game/guests/motionCues))
-  const sipK = () => (s.sipAt === undefined ? -1 : toastSipK(clock.current - s.sipAt, SIP_S, !!s.toast))
+  const sipK = () => (s.sipAt === undefined ? -1 : sipShare(toastSipK(clock.current - s.sipAt, SIP_S, !!s.toast)))
   const sat = s.phase === 'sit'
   // (and the empty taken along to the fridge for the next one (item 210))
   const refill = s.phase === 'wcGo' && s.wc?.who === 'drink'
@@ -259,7 +260,8 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
     // `walking` is told at its next drawing, a frame or two on, and what they'd left by the stool was taken up into their hand that while;
     // kept where it lay, which is where sitting puts it)
     away={() => s.phase === 'wcGo' || s.phase === 'wcIn' || s.phase === 'wcWash' || s.phase === 'wcBack' || (s.phase === 'sit' && s.t < 1)}
-    held={inHand} heldShown={() => (s.phase === 'wcIn' && s.wc?.who === 'water' && cupInHand(s)) || s.phase === 'wcBack' || (s.phase === 'wcGo' && s.wc?.who === 'drink') || (sipK() >= 0.2 && sipK() < 0.86)} cup={cup}
+    held={inHand} heldShown={() => (s.phase === 'wcIn' && s.wc?.who === 'water' && cupInHand(s)) || s.phase === 'wcBack' || (s.phase === 'wcGo' && s.wc?.who === 'drink') || (sipK() >= 0.2 && sipK() < 0.86)} cup={cup} sipWay={s.drink ? sipWayOf(s.drink as DrinkId) : 'cup'}
+    gulpK={() => { const r = atWater && beat === 'drink' && s.wc?.run ? waterBeat(s.t, s.wc.run) : null; return r?.beat === 'drink' ? r.k : -1 }}
     // (item 1792: a cup of water by its side: open, looked down into, the hand was in the middle of it)
     heldBy={waterHeld ? GRIP_SIDE + HELD_CUP_R / (STAFF_SCALE * folkSpec(s.id).size) : 0}
     // (item 1565: the dish off the grill's bites only while it's that they're eating (FED); their rice or a dish from the stove, their own pace)

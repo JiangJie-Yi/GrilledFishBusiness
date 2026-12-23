@@ -16,13 +16,15 @@ import { FACE_FORMS, far, type FaceForm } from '@/data/moodActs'
 // had no sad face, the customers none in a flurry; after the rest, so every frame stays where it was)
 // (item 1855, the owner's 「有些人物眼睛連眨眼都沒眨」: the customers' cross and sad with the eyes shut, a blink of theirs: cross with the wait they stared
 // for minutes on end. In two of the strip's empty places: no bigger a picture)
+// (item 1868, the owner's 「嘴巴應要怎動、怎喝」: the customers drinking: the lips pursed round it, a mouthful in the cheeks, a breath out after; in the
+// last three. The crew's sheet is full: theirs are 'drink', its lips pursed too, and the head's nod with each swallow)
 export const FACES = ['idle', 'blink', 'happy', 'focused', 'panic', 'proud', 'drink', 'talk', 'half', 'talkWide', 'lookL', 'lookR', 'tired', 'shy', 'mad', 'surprised',
   'sad', 'laugh', 'rage', 'cry'] as const
 /** a face the owner and the staff make (setExpression's states) */
 export type CrewFace = (typeof FACES)[number]
 /** the customers' strip, in its order (blender/folk.py's EXPR, the first eight; the second row item 368's; the third item 1827's) */
 export const GUEST_FACES = ['idle', 'blink', 'happy', 'mad', 'sad', 'chew', 'talk', 'surprised', 'half', 'talkWide', 'lookL', 'lookR', 'tired', 'shy', 'chew2', 'laugh',
-  'panic', 'rage', 'cry', 'madShut', 'sadShut'] as const
+  'panic', 'rage', 'cry', 'madShut', 'sadShut', 'sip', 'gulp', 'ahh'] as const
 export type GuestFace = (typeof GUEST_FACES)[number]
 type Face = CrewFace | GuestFace
 export type FaceKind = 'boss' | 'male' | 'female' | 'elder' | 'kid'
@@ -116,7 +118,7 @@ const GUEST_NOSE_FOOT = -12.4
 
 /** one face painted into `f`, as `look` has it designed; `crew`: a sheet of the owner's or the staff's (their noses big balls of their own);
  * `bare`: the owner with his glasses off (his open eyes a 3 each); `blinking`: a cross or a sad one's eyes shut for a moment, all the rest as it is */
-function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: Face, look: Look, crew: boolean, bare = false, blinking = false) {
+function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: Face, look: Look, crew: boolean, bare = false, blinking = false, sup?: 'sip' | 'gulp' | 'ahh') {
   // (item 1209: the staff's eyes a little bigger, still the beans the owner chose (2026-11-09), not the big glossy ones)
   const big = BIG[kind] * look.size * (crew && kind !== 'boss' ? 1.08 : 1)
   // (bean eyes: a little taller than wide, small in the face)
@@ -154,7 +156,12 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
   // (faint, a soft apricot: solid all the same, the figures being hashed on their alpha (a see-through blush came out a scatter of dots), so
   // a pale tint near the skin's own rather than a see-through one; rosier on a rosy-cheeked design)
   const bw = (kind === 'boss' || kind === 'male' ? 4.6 : 5.4) * (marks.has('rosy') ? 1.22 : 1) * (staff ? 1.12 : 1)
-  if (face === 'shy') {
+  // (item 1868: a mouthful held: the cheeks out round and rosy, a line under each)
+  if (sup === 'gulp') {
+    blush('#f3a48f', bw * 1.5)
+    for (const sd of [-1, 1]) at(sd * 27, -17, () => strokeIt(1.3, () => { g.moveTo(sd * 6.5, -5); g.quadraticCurveTo(sd * 6.8, 5.6, -sd * 4.5, 5.2) }, LINE_C))
+  }
+  else if (face === 'shy') {
     blush('#ee8672', bw * 1.5)
     // (and its hatching: three short strokes over each cheek)
     for (const sd of [-1, 1]) at(sd * 30, -12, () => {
@@ -496,7 +503,16 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
         if (bright) { g.fillStyle = teeth; g.beginPath(); g.moveTo(-w, y0 - 1); g.lineTo(w, y0 - 1); g.lineTo(w, y0 + k * 0.16); g.quadraticCurveTo(0, y0 + k * 0.34, -w, y0 + k * 0.16); g.closePath(); g.fill() }
       })
     }
-    if (face === 'idle' || face === 'blink' || face === 'half' || face === 'lookL' || face === 'lookR') rest()
+    // (item 1868: the lips pushed out round a bottle's mouth or a cup's rim (small and drawn in, a mouthful behind them), a crease each side; and after
+    // it a breath out, 「哈」)
+    const purse = (k: number) => {
+      g.fillStyle = look.lips ?? (kind === 'female' ? '#d0685c' : '#d98a76'); g.beginPath(); g.ellipse(0, 0, 3.1 * k, 2.6 * k, 0, 0, Math.PI * 2); g.fill()
+      g.strokeStyle = lipC; g.lineWidth = 0.9; g.stroke()
+      g.fillStyle = dark; g.beginPath(); g.ellipse(0, 0.1, 1.25 * k, 0.95 * k, 0, 0, Math.PI * 2); g.fill()
+      for (const sd of [-1, 1]) strokeIt(0.9, () => { g.moveTo(sd * 4.5 * k, -1.5); g.quadraticCurveTo(sd * 5.4 * k, 0, sd * 4.5 * k, 1.5) }, LINE_C)
+    }
+    if (sup) { if (sup === 'ahh') mouth(() => g.ellipse(0, 1.6, 4.2 * m, 3.9, 0, 0, Math.PI * 2), () => lick(5, 3, 2)); else purse(sup === 'gulp' ? 0.78 : 1) }
+    else if (face === 'idle' || face === 'blink' || face === 'half' || face === 'lookL' || face === 'lookR') rest()
     // (a word's open syllable: a D taller than the happy one, the tongue low in it)
     else if (face === 'talkWide') glad(mw * m, mh, false)
     // (tired: a flat line, sagging at its ends)
@@ -568,7 +584,7 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
       // (item 1209: the staff's a small content smile at their work; the owner's still his straight line at his fire)
       if (staff) { g.moveTo(-3 * m, -0.4); g.quadraticCurveTo(0, 2, 3 * m, -0.4) } else { g.moveTo(-3 * m, 0.4); g.lineTo(3 * m, 0.2) }
     })
-    else if (face === 'drink') { g.fillStyle = dark; g.beginPath(); g.ellipse(0, 0.4, 1.6, 1.4, 0, 0, Math.PI * 2); g.fill() }
+    else if (face === 'drink') purse(1)
     // (item 1827: sad, pulled well down, its middle trembling)
     else if (face === 'sad') line(2.3, () => { const w = mw * m
       g.moveTo(-w, mh * 0.62); g.bezierCurveTo(-w * 0.7, -mh * 0.5, -w * 0.3, -mh * 0.52, 0, -mh * 0.16); g.bezierCurveTo(w * 0.3, -mh * 0.52, w * 0.7, -mh * 0.5, w, mh * 0.62) })
@@ -652,7 +668,8 @@ export function guestFaceStrip(kind: FaceKind, look = 0) {
   GUEST_FACES.forEach((face, i) => {
     const ox = (i % 8) * 256, oy = Math.floor(i / 8) * 256
     paintFace(g, { place: (az, el) => [ox + ((az + 62) / 124) * 256, oy + ((42 - el) / 94) * 256], sx: 256 / 124, sy: 256 / 94 }, kind,
-      face === 'madShut' ? 'mad' : face === 'sadShut' ? 'sad' : face, lookOf(kind, look), false, false, face === 'madShut' || face === 'sadShut')
+      face === 'madShut' ? 'mad' : face === 'sadShut' ? 'sad' : face === 'sip' ? 'idle' : face === 'gulp' ? 'blink' : face === 'ahh' ? 'chew2' : face, lookOf(kind, look), false, false,
+      face === 'madShut' || face === 'sadShut', face === 'sip' || face === 'gulp' || face === 'ahh' ? face : undefined)
   })
   solidify(c)
   guestStrips.set(key, c)

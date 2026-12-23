@@ -51,7 +51,8 @@ export const sipAfterWork = (plan: SipPlan, staffNight: number) => plan.had < SI
 
 /** the drinking's beats (their pace's seconds): up to the mouth, held there tipped up drinking, down again before the chest, and a rest
  * before the next mouthful; the last a short one before they're off with the empty */
-export const SIP_UP = 0.5, SIP_HOLD = 1.3, SIP_DOWN = 0.5, SIP_LAST_REST = 0.9
+// (item 1868: held up for three mouthfuls one after another, 1.3 before)
+export const SIP_UP = 0.5, SIP_HOLD = 1.6, SIP_DOWN = 0.5, SIP_LAST_REST = 0.9
 export const SIP_REST: readonly number[] = [2.2, 2.6]
 export type SipBeat = { i: number; beat: 'up' | 'hold' | 'down' | 'rest'; k: number; last: boolean }
 const restAfter = (i: number, n: number) => (i === n - 1 ? SIP_LAST_REST : SIP_REST[Math.min(i, SIP_REST.length - 1)])
