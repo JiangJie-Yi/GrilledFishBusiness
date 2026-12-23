@@ -1,4 +1,6 @@
-// (first of all, in development: every texture and shape noted as it's made, to let go of what a hot update leaves behind)
+// (first of all, the page's timers: run on time with the window put away too, item 1872; every module after it takes these)
+import '@/scene/kit/awayTimers'
+// (in development: every texture and shape noted as it's made, to let go of what a hot update leaves behind)
 import '@/scene/render/gpuSweep'
 // (in development: the React roots drei's <Html> makes and takes down unseen under StrictMode, not kept for good by React Refresh: item 1570)
 import '@/app/refreshRoots'

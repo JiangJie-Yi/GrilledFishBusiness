@@ -11,7 +11,7 @@ import { SQUEEZE, nearFirstGate, nookFor, squeezeOf } from '@/game/staff/squeeze
 import { BUMP_OVER, roundBy, roundFit, sideOf } from '@/game/staff/passRound'
 import { PASS_ASKS } from '@/shops/grill/guestbar/passSqueeze'
 import { HEARTH_ZONES } from './kitchen'
-import { hookRender } from '@/scene/kit/sceneHook'
+import { hookStep } from '@/scene/kit/sceneHook'
 
 const GUARD_AT = new THREE.Vector3(), GUARD_LOCAL = new THREE.Vector3(), GUARD_INV = new THREE.Matrix4(), GUARD_SHIFT = new THREE.Vector3(), GUARD_HELD = new THREE.Vector3()
 /** (the shop's floor map's squares asked from a spare: item 659) */
@@ -641,8 +641,8 @@ export function HearthGuard() {
         c.updateMatrixWorld(true)
       }
     }
-    // (item 1768: hooked in beside the others, kept in through a hot update of one hooked in before it)
-    const off = hookRender(scene, 'onBeforeRender', () => {
+    // (item 1768: hooked in beside the others, kept in through a hot update of one hooked in before it; item 1872: run put away too)
+    const off = hookStep(scene, () => {
       frame = mark.current?.parent
       if (!frame) return
       frame.updateWorldMatrix(true, false)

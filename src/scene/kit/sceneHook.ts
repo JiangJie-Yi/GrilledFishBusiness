@@ -28,3 +28,17 @@ export function hookRender(on: THREE.Object3D, key: 'onBeforeRender' | 'onAfterR
     if (on[key] === mine) on[key] = link.was
   }
 }
+
+const UNDRAWN = new WeakMap<THREE.Object3D, Set<() => void>>()
+/**
+ * (item 1872) Before the scene's drawn, for what's the shop's own running and not only its look (where people stand, who wants the door open): put away, the page
+ * draws nothing, and these are run at each step all the same (app/renderer), in the order they were put in.
+ */
+export function hookStep(scene: THREE.Object3D, fn: () => void): () => void {
+  const off = hookRender(scene, 'onBeforeRender', () => fn()), all = UNDRAWN.get(scene) ?? new Set()
+  UNDRAWN.set(scene, all.add(fn))
+  return () => { all.delete(fn); off() }
+}
+/** whether it has any: the shop's own scene, not a picture's */
+export const hasSteps = (scene: THREE.Object3D) => !!UNDRAWN.get(scene)?.size
+export const runSteps = (scene: THREE.Object3D) => { UNDRAWN.get(scene)?.forEach((f) => f()) }
