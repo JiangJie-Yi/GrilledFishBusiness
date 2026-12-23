@@ -58,7 +58,7 @@ import { airbrush, gradientMap, hash, lookOf } from './Person3D'
 import { PHONE, PHONE_APPS, PHONE_CASES, appOffset, phoneApp, phonePieces, phoneScreens } from './phoneLook'
 import { BOOK, CARDS, PAPER, cardHole, cardRing, coverOffset, leafHinge, printAtlas, readPieces, tipHinge, type ReadPart } from './readLook'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
-import { addSleeves, bodyRound, reachArm, sleeveShare } from './sleeves'
+import { addSleeves, bodyRound, reachArm, sleeveCuff, sleeveShare } from './sleeves'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { cloth, curls } from './patterns'
 import type { Mood } from './people'
@@ -534,7 +534,7 @@ const PIC = { none: 0, outfit: 1, face: 2, knit: 3, hair: 8, cap: 9, gloss: 10 }
 // (item 1565: and the tissue from their drawer, in the right hand)
 // (item 1864: what's on their back, and the belts it's on by (none of them on it put down))
 const FOLK_BONES = ['body', 'head', 'handL', 'handR', 'chop', 'bite', 'phone', 'carried', 'parked',
-  'book', 'bookR', 'bookLeaf', 'bookTip', 'cards', 'cardLeaf', 'paper', 'paperR', 'paperLeaf', 'paperTip', 'tissue', 'armL', 'armR', 'worn', 'belts'] as const
+  'book', 'bookR', 'bookLeaf', 'bookTip', 'cards', 'cardLeaf', 'paper', 'paperR', 'paperLeaf', 'paperTip', 'tissue', 'armL', 'armR', 'worn', 'belts', 'armLCuff', 'armRCuff'] as const
 type FolkBone = (typeof FOLK_BONES)[number]
 
 /** in development, ?hair=<style> puts every customer in that hairstyle, to look at it */
@@ -1465,6 +1465,8 @@ function template(scene: THREE.Group, hair: string, acc: string[], inCase: boole
     for (const g of shapes) g.dispose()
     groups.set('armL', arms[0])
     groups.set('armR', arms[1])
+    groups.set('armLCuff', arms[0].children[0] as THREE.Group)
+    groups.set('armRCuff', arms[1].children[0] as THREE.Group)
   }
   // (item 1332: what they read, in the left hand: the book (its right half shutting about the spine, the leaf turning over it at its hinge,
   // the leaf's outer half at its middle), the word cards (the front card at its hole), the newspaper (as the book))
@@ -1501,7 +1503,8 @@ function template(scene: THREE.Group, hair: string, acc: string[], inCase: boole
     // (the head takes no shadows: the shop's one shadow map is too coarse for a face, and the hair's and the hat's fell on it in blotches and
     // streaks; its toon light shades it)
     pieces.push({ geo, bone: FOLK_BONES.indexOf(part), inked: !UNINKED.test(src.name) && !UNINKED.test(named), pic, tint, shadowless: part === 'head',
-      flat: FLAT.test(src.name), sleeve: part === 'armL' || part === 'armR', ...(part === 'armL' || part === 'armR' ? { blend: { bone: FOLK_BONES.indexOf('body'), w: sleeveShare(part === 'armL' ? -1 : 1) } } : {}) })
+      flat: FLAT.test(src.name), sleeve: part === 'armL' || part === 'armR', ...(part === 'armL' || part === 'armR' ? { blend: { bone: FOLK_BONES.indexOf('body'), w: sleeveShare(part === 'armL' ? -1 : 1) },
+        cuff: { bone: FOLK_BONES.indexOf(`${part}Cuff`), w: sleeveCuff(geo.attributes.position, part === 'armL' ? -1 : 1) } } : {}) })
   })
   // (item 1864: a shopping bag by the stool, one more of it, stood on the floor at its part's middle)
   {

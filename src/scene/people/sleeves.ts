@@ -21,7 +21,7 @@ export const SLEEVE_ARM = { T: [0.21, 0.475, 0] as const, W: [0.31, 0.322, 0.05]
 type ArmSpec = { side: number; T: number[]; W: number[]; Wh: number[]; a: number[]; q0: number[]; hand: string; rest: number[]; up: boolean; body: number[] }
 /** what a sleeve's part has found (its hand's part), when it was last turned, the wrist it turned toward then, and whether it had settled
  * there (nothing to do again while the wrist stays put) */
-type ArmState = { hand: THREE.Object3D | null; t: number; w: [number, number, number]; still: boolean; far: number }
+type ArmState = { hand: THREE.Object3D | null; t: number; w: [number, number, number]; still: boolean; far: number; cuff: THREE.Object3D | null }
 
 /**
  * (item 1851, the owner's shot of a cat being stroked by a hand with no arm to it) A hand reached far out to something (a cat on the ground) has its
@@ -29,7 +29,8 @@ type ArmState = { hand: THREE.Object3D | null; t: number; w: [number, number, nu
  * by whoever puts the hand there and back to 0 as it comes back. The sleeve points straight at the wrist and is as long as it takes for its cuff to be on
  * it (CUFF_IN over the wrist, short of it: the mitten's round fills it), and a little slimmer: the same few faces, longer
  */
-const CUFF_IN = -0.06, SLIM = 0.66
+const CUFF_IN = -0.045, SLIM = 0.75
+export const CUFF_PART = (arm: string) => `${arm}Cuff`
 export const reachArm = (hand: THREE.Object3D | null | undefined, k: number) => { if (hand) hand.userData.armOut = k }
 
 const W_AT = new THREE.Vector3(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), A = new THREE.Vector3(), D = new THREE.Vector3()
@@ -57,7 +58,7 @@ export class ArmBone extends THREE.Group {
 function solveArm(o: ArmBone) {
   const spec = o.userData.arm as ArmSpec | undefined, p = o.parent
   if (!spec || !p) return
-  const st = (o.arm ??= { hand: (spec.up ? p.parent : p)?.getObjectByName(spec.hand) ?? null, t: -1, w: [NaN, 0, 0], still: false, far: 0 })
+  const st = (o.arm ??= { hand: (spec.up ? p.parent : p)?.getObjectByName(spec.hand) ?? null, t: -1, w: [NaN, 0, 0], still: false, far: 0, cuff: o.children.find((c) => c.name === CUFF_PART(o.name)) ?? null })
   const hand = st.hand
   if (!hand) return
   // (the wrist: its rest's carried as the hand is carried now, in the sleeve's parent's frame; the hand put away (scaled to nothing): the
@@ -96,6 +97,8 @@ function solveArm(o: ArmBone) {
   st.still = left < 1e-4
   const slim = Math.max(SLIM, 1 - 0.35 * (long - 1))
   o.scale.set(slim, long, slim)
+  // (its cuff put at its end whole: none of its length drawn out)
+  if (st.cuff) { st.cuff.position.set(0, (SLEEVE_ARM.len * (1 - long)) / long, 0); st.cuff.scale.set(1, 1 / long, 1) }
   if (import.meta.env?.DEV) o.userData.reach = [AIM.turn, AIM.pushed, AIM.deep]
 }
 
@@ -135,6 +138,9 @@ export function addSleeves(at: THREE.Object3D, body: number[], o: { name: (s: 'L
     up.position.fromArray(T)
     up.quaternion.fromArray(arm.q0)
     up.userData.arm = { side, T, W, Wh: arm.W, a: arm.a, q0: arm.q0, hand: o.hand(s), rest: [...(o.rest?.(s) ?? [0, 0, 0])], up: !!o.from, body } satisfies ArmSpec
+    const cuff = new THREE.Group()
+    cuff.name = CUFF_PART(up.name)
+    up.add(cuff)
     at.add(up)
     out.push(up)
   }
@@ -144,6 +150,30 @@ export function addSleeves(at: THREE.Object3D, body: number[], o: { name: (s: 'L
 /** (item 1706) how much of a sleeve's point goes with the body rather than the sleeve, for its piece's blend (rigidSkin): the ring its top
  * lies on the body by the body's, so the shoulder's line stays whole as it swings (game/staff/armReach's capShare, by how far down the
  * sleeve the point is). In the figure's frame as made, its side's `side` */
+/**
+ * (item 1851: drawn out to a cat, the cuff's slant and its turned-up band were drawn out with it: a long blue point past the hand) Which of a sleeve's
+ * points are its cuff's (its open ring, slanted, its band, its lip and its inside: blender/common.py's sleeve, all within CUFF of its end once its slant's
+ * taken off): moved by a part of their own at its end, as it's drawn out, not drawn out themselves. `pos` its shape's points, `at` them in the figure's
+ * frame as made; an answer for each place in `pos`'s own
+ */
+const CUFF = 0.0415, SLANT = Math.tan(Math.PI / 6)
+export function sleeveCuff(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, side: number, at?: THREE.Matrix4) {
+  const { T, a } = armOf(side), down = new THREE.Vector3().fromArray(a), v = new THREE.Vector3(), t = new THREE.Vector3().fromArray(T)
+  const e2 = new THREE.Vector3().crossVectors(down, new THREE.Vector3().crossVectors(down, new THREE.Vector3(0, 0, 1)).normalize()).normalize()
+  const key = (x: number, y: number, z: number) => `${Math.round(x * 1e4)},${Math.round(y * 1e4)},${Math.round(z * 1e4)}`
+  const flat: number[] = [], along: number[] = []
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i)
+    if (at) v.applyMatrix4(at)
+    v.sub(t)
+    along.push(v.dot(down)); flat.push(v.dot(down) - SLANT * v.dot(e2))
+  }
+  // (its end: the furthest down with the slant off; the puffed ring above it isn't slanted: all its points at one length down)
+  const end = Math.max(...flat), puffed = along.filter((d) => Math.abs(d - 0.05) < 5e-4).length >= 8, mine = new Set<string>()
+  for (let i = 0; i < pos.count; i++) if (along[i] > 0.045 && flat[i] > end - CUFF && !(puffed && Math.abs(along[i] - 0.05) < 5e-4)) mine.add(key(pos.getX(i), pos.getY(i), pos.getZ(i)))
+  return (x: number, y: number, z: number) => (mine.has(key(x, y, z)) ? 1 : 0)
+}
+
 export function sleeveShare(side: number, unit = 1) {
   const { T, a } = armOf(side)
   return (x: number, y: number, z: number) => capShare(((x - T[0]) * a[0] + (y - T[1]) * a[1] + (z - T[2]) * a[2]) / unit)

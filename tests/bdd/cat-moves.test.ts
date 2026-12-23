@@ -86,6 +86,14 @@ feature('貓的動作（翻肚、被摸、走路）', () => {
     })
     when('平常：袖口離手一大截', (w) => { expect(w.gap()).toBeGreaterThan(0.4) })
     then('摸貓時：袖口就在手腕邊', (w) => { reachArm(w.hand, 1); expect(w.gap()).toBeLessThan(0.07) })
+    and('伸長的是袖身，袖口那一圈照原樣放在末端，不會被拉成尖角', (w) => {
+      reachArm(w.hand, 1); w.gap()
+      const cuff = w.arm.children[0], p = (x: number, y: number) => cuff.localToWorld(new THREE.Vector3(x, y, 0))
+      // (袖口斜的那一圈：高低差照原本的)
+      const L = SLEEVE_ARM.len, across = p(0, -L).distanceTo(p(0, -L - 0.04))
+      expect(across).toBeCloseTo(0.04, 5)
+      expect(p(0, -L).distanceTo(w.arm.localToWorld(new THREE.Vector3(0, -L, 0)))).toBeCloseTo(0, 5)
+    })
     and('摸完收回來，袖子跟原本一樣長', (w) => { reachArm(w.hand, 0); w.gap(); expect(w.arm.scale.y).toBe(1) })
   })
   scenario('伸懶腰從站著開始、回到站著', ({ then }) => {

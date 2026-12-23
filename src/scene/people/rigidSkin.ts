@@ -18,6 +18,8 @@ export type SkinPiece = { geo: THREE.BufferGeometry; bone: number; inked?: boole
   /** (items 1110, 1111) its vertices shared with a second part by where they are (`w`, the figure's frame: 0 all its own part's, 1 all
    * `bone`'s), bending smoothly between the two: the owner's body at his waist, to sit up in his futon with his legs along it */
   blend?: { bone: number; w: (x: number, y: number, z: number) => number }
+  /** (item 1851) and some of them wholly a third part's (a sleeve's cuff: sleeves' sleeveCuff) */
+  cuff?: { bone: number; w: (x: number, y: number, z: number) => number }
   /** (item 1750) a sleeve (blender/common.py's sleeve): its inside left out of the ink (sleeveInside) */
   sleeve?: boolean }
 
@@ -58,6 +60,7 @@ function weigh(p: SkinPiece, si: Uint16Array, sw: Float32Array) {
     si[i * 4] = p.bone
     sw[i * 4] = 1 - w
     if (w > 0) { si[i * 4 + 1] = p.blend!.bone; sw[i * 4 + 1] = w }
+    if (w === 0 && p.cuff && p.cuff.w(pos.getX(i), pos.getY(i), pos.getZ(i)) > 0) si[i * 4] = p.cuff.bone
   }
 }
 

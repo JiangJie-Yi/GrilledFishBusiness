@@ -24,7 +24,7 @@ import type { Look as StaffLook, Role } from '@/data/staff'
 import { atlasModel, FIGURE_SHEET } from '@/scene/render/atlasMerge'
 import { airbrush, gradientMap } from './Person3D'
 import { cloneFigure, growParts, HAND_BIG, moreParts, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
-import { addSleeves, bodyRound, sleeveShare } from './sleeves'
+import { addSleeves, bodyRound, sleeveCuff, sleeveShare } from './sleeves'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
@@ -426,7 +426,7 @@ type Built = { root: THREE.Group }
 // (item 1602: the stock keeper's new toilet roll and box of tissues last, carried to the washroom and the bar: parts of his one mesh as his
 // clipboard is; they were meshes of their own beside him in guestbar/stocker, a draw and a material each)
 // (item 1729: their sleeves, on the waist (scene/people/sleeves), as the owner's; item 1827: and their head, on the waist; item 1829: a cook's knife, his long chopsticks)
-const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist', 'roll', 'tissue', 'armL', 'armR', 'head', 'knife', 'sticks'] as const
+const BONES = ['body', 'eyes', 'glasses', 'handL', 'handR', 'fan', 'tray', 'clip', 'waist', 'roll', 'tissue', 'armL', 'armR', 'head', 'knife', 'sticks', 'armLCuff', 'armRCuff'] as const
 /** (item 1827, the owner's 「表情變化不太明顯，請做得活潑一點」) how far up the figure the head turns about: the lower third of its ball, so thrown back
  * or bowed its round foot stays in the collar (it had no neck: their heads went with the whole of them) */
 const HEAD_PIVOT = 0.64
@@ -602,7 +602,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
   const bones: THREE.Object3D[] = [root]
   for (const name of BONES.slice(1)) {
     // (the sleeves' parts made on the waist once it's placed, below)
-    if (name === 'armL' || name === 'armR' || name === 'head') { bones.push(root); continue }
+    if (name === 'armL' || name === 'armR' || name === 'head' || name === 'armLCuff' || name === 'armRCuff') { bones.push(root); continue }
     const g = new THREE.Group()
     g.name = name
     if (name === 'handL') g.position.copy(REST.L)
@@ -650,9 +650,11 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
       rest: (k) => (k === 'L' ? REST.L : REST.R).toArray(), from: [0, wy, 0] })
     bones[BONES.indexOf('armL')] = arms[0]
     bones[BONES.indexOf('armR')] = arms[1]
-    for (const p of pieces) {
-      if (p.bone === BONES.indexOf('armL')) p.blend = { bone: wb, w: sleeveShare(-1) }
-      if (p.bone === BONES.indexOf('armR')) p.blend = { bone: wb, w: sleeveShare(1) }
+    bones[BONES.indexOf('armLCuff')] = arms[0].children[0]
+    bones[BONES.indexOf('armRCuff')] = arms[1].children[0]
+    for (const p of pieces) for (const [n, s] of [['armL', -1], ['armR', 1]] as const) if (p.bone === BONES.indexOf(n)) {
+      p.blend = { bone: wb, w: sleeveShare(s) }
+      p.cuff = { bone: BONES.indexOf(`${n}Cuff`), w: sleeveCuff(p.geo.attributes.position, s) }
     }
   }
   const { mesh } = rigidFigure(root, pieces, mat, bones, 0.006)
