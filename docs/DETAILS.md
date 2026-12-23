@@ -1155,6 +1155,12 @@
     - **不動的擺設，八張圖一次畫**（`scene/render/picturePool.ts`，`WorldBatch` 用它）：一般不透明的卡通、標準、基本材質會自動進去；自己有 `onBeforeCompile`、有凹凸圖、`alphaTest` 大於 0.002 的照舊單獨畫。兩個面不要放在同一個平面上，疊上去的薄片（畫面、貼紙）給 `polygonOffset`，只差 0.1 mm 從遠處看一樣會穿。`?wpool=0` 關掉來對照。
     - **單獨畫的東西，同一種一次畫完**（`scene/render/drawTogether.ts`）：寫新東西時不用做什麼。不會進去的：自己有 `onBeforeRender`、骨架、實例化、半透明、`renderOrder` 不是 0。`?together=0` 關掉來對照。
     - **鏡頭停著時，被牆和櫃子完全擋住的不畫**（`scene/render/behindRoom.ts`）：自己改過著色程式、但沒有移動頂點的材質，標 `userData.fixedPoints = true` 才會算進去。`?behind=0` 關掉來對照。
+    - **鏡頭停著時，不動的房間只畫一次**（`scene/render/keptRoom.ts`、`keptSheet.ts`，第二輪）：停 0.7 秒後，不動的實心東西畫好留著（顏色、深度，爐火、門口天光、影子各佔多少光），之後每格先貼回去，再畫會動的和看得透的。動了、變了的，當格就照舊畫，靜下來再留。
+      - **照 three 平常的方式改就看得到**：移動、`visible`、換材質、改材質的數字。**直接改寫頂點、實例矩陣、貼圖內容的，一定要標 `needsUpdate = true`**，不然留著的還是舊的那張。
+      - 每格照畫、不留的：半透明、有自己的 `onBeforeRender`、`renderOrder` 不是 0、骨架。大的東西（超過畫面 1.2%）一直微微在動，它那一塊就一直照舊畫，省不到：會動的拆成小件。
+      - 兩個面不要貼在同一個平面上（固定規則 12）：誰蓋住誰，留著的和照舊畫的可能不同。
+      - 主控台的 `__kept`（dev）：留了幾件 `kept`、這一格少畫幾次 `left`、洞裡照舊畫幾件 `live`、上次為什麼整張重來 `why`。`?kept=0` 關掉來對照。鏡頭在動、編輯模式、畫布超過 620 萬點（畫質「中」以下 420 萬）、瀏覽器沒有 `OES_sample_variables`，都自動照舊畫。算過不划算（太忙、一直變天）也會自己停 30 秒以上再試，`why` 是 `owed`。
+      - 測試 `tests/bdd/kept-room.test.ts` 跑在用程式寫的小顯示卡上（`tests/softCard.ts`）：同一個瞬間，留著畫和照舊畫逐點比。
     - **新的一種材質，載入時就要在場景裡，或把樣板交給 `warmLater`**：上面兩種一起畫的著色程式，是照載入時場上有的種類編的；營業中才第一次出現的種類不會現編，照舊單獨畫。
     - **營業中才第一次用到的大張手繪圖**：`paintAhead(() => 那張圖)`（`scene/render/paintAhead.ts`），趁載入畫面還在就畫好（盤子的釉色就是這樣，以前第一位客人點了才畫，停 76 ms）。
     - **把店裡畫進一張圖**（鏡子、門口監視器）：那張圖標 `isXRRenderTarget = true`、`texture.colorSpace = THREE.SRGBColorSpace`，用的就是頁面自己的著色程式（`decor/mirror.ts`、`dining/doorPicture.ts`）。不標的話，裡面每種材質都要多編一支，畫的時候還要每格換過去再換回來。這樣畫出來的顏色已經過了頁面的色調曲線（R3F 的 `<Canvas>` 會把它設成 ACES，`renderer.ts` 裡寫的 `NoToneMapping` 不算數）：讀那張圖的著色程式先 `sRGBTransferEOTF`；自己還會再過一次曲線的，要先把曲線拿掉（`mirror.ts` 的 `uncurved`），不然會變暗。放大來看的（鏡子貼近看），相鄰的點也要先各自還原成光再混（`lightAt`），不要讓顯示卡直接內插：暗的細線會變粗。
