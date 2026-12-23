@@ -167,10 +167,16 @@ export const GRATE_EVERY = 55, GRATE_S = 4.2
  * (the third cook, in his bay) steps toward it in his place till it's DIP_REACH off and dips it from there, his arm and the dipper the rest
  * (the bar's units) */
 export const DIP_NEAR = 0.7, DIP_REACH = 0.21
-export const RICE_BOWL_GEO = new THREE.CylinderGeometry(0.1, 0.07, 0.07, 16, 1, true).translate(0, 0.035, 0)
+/** the rice bowl (the bar's units): its rim's and its foot's radius, its height; its side and its floor one shape, drawn from both sides (it's seen into, tipped
+ * and empty: item 1829) */
+export const RICE_BOWL = { rim: 0.1, foot: 0.07, h: 0.07 }
+export const RICE_BOWL_GEO = (() => {
+  const n = 16, { rim, foot, h } = RICE_BOWL, round = Array.from({ length: n }, (_, i) => new THREE.Vector2(Math.sin((i / n) * Math.PI * 2) * foot, Math.cos((i / n) * Math.PI * 2) * foot))
+  return mergeGeometries([new THREE.CylinderGeometry(rim, foot, h, n, 1, true).translate(0, h / 2, 0), new THREE.ShapeGeometry(new THREE.Shape(round)).rotateX(-Math.PI / 2)])
+})()
 /** the rice bowl's middle held out before the one carrying it (the bar's units): their body's front, a little air, and the bowl's own
  * radius (item 628, the owner's 「避免這種情況」: held at a tray's place, a tray's thin, the back half of the bowl was in the third cook) */
-export const BOWL_HOLD = (CARRY_FRONT + HOLD_AIR) * STAFF_SCALE + RICE_BOWL_GEO.parameters.radiusTop
+export const BOWL_HOLD = (CARRY_FRONT + HOLD_AIR) * STAFF_SCALE + RICE_BOWL.rim
 /**
  * (item 1216, the owner's 「這過程還是不太OK，擦桌子記得要有抹布」) a floor server along the bar taking the papers up as the shop shuts, or laying
  * new ones in the getting ready (game/service/barPaper's beats): what's in their hands and where, in their own frame (StaffFigure's): the

@@ -8,18 +8,18 @@ import { dipAt, KEPT, keptAt, newPour, newScoop, POUR, pourAt, scoopAt, type Ric
 import { TRAY_AT } from '@/scene/people/StaffFigure'
 import { GRILL_SCALE } from '@/shops/grill/bar'
 import { STAFF_SCALE } from './fixedSizes'
-import { BOWL_HOLD, RICE_BOWL_GEO } from './service'
+import { BOWL_HOLD, RICE_BOWL as B } from './service'
 import { LIFT } from './skewersGo'
 import { SERVER_SPEED } from './walking'
 
 /** how far they've the cooker's lid lifted off (0..1: Decor's RICE.lid has it with whoever's filling a bowl) */
 export const POT_LID = { v: 0 }
 
-const OF_THEM = 1 / STAFF_SCALE, B = RICE_BOWL_GEO.parameters
+const OF_THEM = 1 / STAFF_SCALE
 /** the bowl before them as they go with it (their own units: its foot's middle, how high and how far out); its rim's round and height; a palm's thickness off its side */
-const CARRY = { y: TRAY_AT[1] + 0.02 * OF_THEM, z: BOWL_HOLD * OF_THEM }, WIDE = B.radiusTop * OF_THEM, TALL = B.height * OF_THEM
+const CARRY = { y: TRAY_AT[1] + 0.02 * OF_THEM, z: BOWL_HOLD * OF_THEM }, WIDE = B.rim * OF_THEM, TALL = B.h * OF_THEM
 /** a hand on its side, a third of the way up it; and on its rim nearest them, from above, as it's cut into the rice (the bowl's own frame, their units) */
-const SIDE = new THREE.Vector3((B.radiusBottom + (B.radiusTop - B.radiusBottom) / 3 + 0.012) * OF_THEM, TALL / 3, 0), BRIM = new THREE.Vector3(-0.05, TALL + 0.014, -0.86 * WIDE)
+const SIDE = new THREE.Vector3((B.foot + (B.rim - B.foot) / 3 + 0.012) * OF_THEM, TALL / 3, 0), BRIM = new THREE.Vector3(-0.05, TALL + 0.014, -0.86 * WIDE)
 /** in the open sack's own frame (the bar's units): its rim's height; where the bowl's cut in, past the measure, its foot that far down; where the other hand holds the rim, on
  * whichever side's theirs */
 const SACK = { rim: 0.434, spot: new THREE.Vector3(-0.05, 0.4, 0), hold: new THREE.Vector3(0.045, 0.434, 0.14) }
@@ -38,7 +38,7 @@ const COUNTER = { top: -0.3, by: 1.1, off: 1.7 }, UNDER = 0.12
 const HIS = { out: 0.07, over: 0.07, pot: 0.13, side: -0.08, clear: 0.024, palm: 0.02 }
 
 /** how wide the bowl is inside, that high up it (the bar's units) */
-const wideAt = (y: number) => B.radiusBottom + ((B.radiusTop - B.radiusBottom) * y) / B.height
+const wideAt = (y: number) => B.foot + ((B.rim - B.foot) * y) / B.h
 const soft = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x) }
 const OWN = new THREE.Matrix4(), AT = new THREE.Matrix4(), F = new THREE.Vector3(), P = new THREE.Vector3(), W = new THREE.Vector3(), AXIS = new THREE.Vector3(1, 0, 0), Q = new THREE.Quaternion()
 const NOW = newScoop(), TIPPED = newPour(), WET = { out: 0, down: 0 }
