@@ -766,11 +766,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     lieBox(n)
     return { out: [SB[0], SB[1]], up: [SB[2], SB[3]], right: [SB[4], SB[5]] }
   }
-  /** (item 1831) the top of the highest thing on the board where what he brings, `out` deep and `right` long, will be over it (0: nothing's there) */
-  const lyingUnder = (out: number, right: number) => {
+  /** (item 1831) the top of the highest thing on the board where what he brings, `out` deep and `right` long, will be over it, held `further` in to be off his
+   * face (0: nothing's there) */
+  const lyingUnder = (out: number, right: number, further: number) => {
     let top = 0
     HELD_AT.copy(BOARD_COOK_AT).sub(trayAt())
-    const a = HELD_AT.dot(STACK_DIR), o = HELD_AT.dot(LAY_DIR) - 0.48 - out / 2
+    const a = HELD_AT.dot(STACK_DIR), o = HELD_AT.dot(LAY_DIR) - 0.48 - out / 2 - further
     for (const list of [BOARD_LAID.sticks, BOARD_LAID.loose]) for (const p of list) {
       const on = ON_BOARD_AT.get(p)
       if (on && p.staged && !p.carried && on.along[0] < a + right / 2 + 0.03 && on.along[1] > a - right / 2 - 0.03 && on.over[0] < o + out / 2 + 0.03 && on.over[1] > o - out / 2 - 0.03) top = Math.max(top, on.top)

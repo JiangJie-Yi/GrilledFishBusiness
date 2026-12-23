@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { allDown, armful, EDGE_GAP, HELD_NEST, laidBy, OVER_BY, OVER_FROM, overTable, roundEdge, type Edge, type HeldSize } from '@/game/kitchen/armful'
+import { allDown, armful, EDGE_GAP, HEAD, HELD_NEST, keptOff, laidBy, nearSide, offHead, OVER_BY, OVER_FROM, overTable, roundEdge, type Edge, type HeldSize } from '@/game/kitchen/armful'
 
 /** the raw foods as they lie along his hands (the scene's units: a mackerel, an ayu, a salmon fillet, a skewer, a rice ball) */
 const FOOD: Record<string, HeldSize> = {
@@ -63,6 +63,28 @@ feature('二廚把食材拿到砧板（第 1831 項）', () => {
         expect(Math.max(level, before), `高度 ${low.toFixed(2)}`).toBeGreaterThanOrEqual(EDGE_GAP - 1e-9)
       }
     })
+  })
+
+  scenario('抬得比下巴高的時候，手上的食材在臉前面，不會插進自己的臉（第 1834 項）', ({ given, when, then, and }) => {
+    /** 離他的頭多近：1 是剛好碰到（頭的單位） */
+    const near = (p: { x: number; y: number; z: number }) => Math.hypot(p.x / HEAD.wide, (p.y - HEAD.up) / HEAD.tall, p.z / HEAD.wide)
+    const AHEAD = { x: 0, y: 0, z: 1 }, BY = 0.02
+    given('一份食材，靠他的那一面本來在胸前，從腰前到眼睛的每一個高度', (w) => { w.at = Array.from({ length: 61 }, (_, i) => ({ x: 0.05, y: -0.3 + i * 0.01, z: 0.2 })) })
+    when('往前讓開他的臉', (w) => { w.out = (w.at as { x: number; y: number; z: number }[]).map((p) => ({ ...p, z: p.z + offHead(p, AHEAD, BY) })) })
+    then('每個高度都在頭外面', (w) => { for (const p of w.out as { x: number; y: number; z: number }[]) expect(near(p), `高度 ${p.y.toFixed(2)}`).toBeGreaterThan(1) })
+    and('在下巴下面、已經在臉前面、或在旁邊過去的，都不用讓', () => {
+      expect(offHead({ x: 0, y: HEAD.up - HEAD.tall - 0.05, z: 0.2 }, AHEAD, BY)).toBe(0)
+      expect(offHead({ x: 0, y: HEAD.up, z: HEAD.wide + 0.05 }, AHEAD, BY)).toBe(0)
+      expect(offHead({ x: HEAD.wide + 0.05, y: HEAD.up, z: 0 }, AHEAD, BY)).toBe(0)
+    })
+    and('走路時頭一上一下，手上的不會跟著一伸一縮：要讓的時候馬上讓，收回來慢慢收', () => {
+      expect(keptOff(0.05, 0.2, 1 / 60)).toBe(0.2)
+      expect(keptOff(0.2, 0.1, 1 / 60)).toBeGreaterThan(0.19)
+      let k = 0.2
+      for (let i = 0; i < 180; i++) k = keptOff(k, 0, 1 / 60)
+      expect(k).toBeLessThan(0.001)
+    })
+    and('圓的食材，上下兩頭比中間離他遠', () => { expect(nearSide(0.4, 0.5)).toBeCloseTo(0.2, 9); expect(nearSide(0.4, 0)).toBeLessThan(0.15); expect(nearSide(0.4, 1)).toBeLessThan(0.15) })
   })
 
   scenario('一樣一樣放到砧板上，從手上慢慢放下去', ({ given, then, and }) => {

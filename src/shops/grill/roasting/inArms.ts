@@ -4,7 +4,7 @@
 // pieces (it has what they're made of), this says where; CrewWalk walks him and takes things out, and is a frame ahead of nobody: Roasting runs
 // before it, so where he'll be this frame is taken on from how he went the last (what he held trailed 0.3 behind his hands, in his belly).
 import * as THREE from 'three'
-import { armful, overTable, roundEdge, allDown, laidBy, type Armful, type Edge } from '@/game/kitchen/armful'
+import { armful, FACE_GAP, keptOff, nearSide, offHead, overTable, roundEdge, allDown, laidBy, type Armful, type Edge } from '@/game/kitchen/armful'
 import { cubbyReachAt } from '@/game/kitchen/cubbyTake'
 import { clearOf, comingUp, HAND_HALF, READY_APART, READY_OUT } from '@/game/kitchen/sackTake'
 import { TRAY_AT } from '@/scene/people/StaffFigure'
@@ -42,6 +42,8 @@ const A = {
   pos: new THREE.Vector3(), yaw: 0, step: new THREE.Vector3(), turn: 0, dt: 0,
   /** the armful's middle before him and to his right, and its underside (the world's height) */
   ahead: 0, right: 0, low: 0,
+  /** how much further out than that it is, off his face; and his head */
+  face: 0, head: null as THREE.Object3D | null,
   /** his hands: under it (0) .. over it (1), by way of his side of it; at its two ends (1) or under it */
   over: 0, ends: 0,
 }
@@ -107,7 +109,9 @@ const ACROSS = new THREE.Vector3()
 /** (item 1834) how low the underside of what he has may be, `f` of the way from where it is to where he'll hold it (`ahead`, `right`), over the open sacks'
  * and the crates' rims as well or over what's heaped there only (`P`, `faces`, `DIR` as they are this frame) */
 function leastLow(frame: THREE.Object3D, arm: Armful, ahead: number, right: number, f: number, rims: boolean): number {
-  V.copy(P).addScaledVector(FWD, THREE.MathUtils.lerp(A.ahead, ahead, f)).addScaledVector(SIDE, THREE.MathUtils.lerp(A.right, right, f)).setY(0)
+  // (no nearer him than his face lets it)
+  const out = THREE.MathUtils.lerp(A.ahead, ahead, f)
+  V.copy(P).addScaledVector(FWD, A.face > 0 ? Math.max(out, A.ahead + A.face) : out).addScaledVector(SIDE, THREE.MathUtils.lerp(A.right, right, f)).setY(0)
   frame.worldToLocal(V)
   return clearOf(SACK_HEAP, V.x, V.z, DIR, arm.right / 2 + 0.025, arm.up, rims ? SACK_MOUTHS : undefined) - V.y
 }
@@ -130,11 +134,36 @@ function drawIn(frame: THREE.Object3D, arm: Armful, ahead: number, right: number
 /** past this far off the last of them, what's heaped there is no longer in his way */
 const GONE = 1.2
 
+const HEAD_IN = new THREE.Matrix4(), TO_HEAD = new THREE.Matrix3(), AWAY = new THREE.Vector3(), NEAR = new THREE.Vector3()
+/** (item 1834) how much further out before him what he has must be, its middle over the floor at MID and its underside at `low` (he and it as they'll be this
+ * frame), for it and his hands at its ends to be off his face as he leans and nods. Lifted over a heap higher than his chin, or an armful brought up over the
+ * table's edge as he leans in with it, it went up to 11 cm into his face */
+function offFace(fig: THREE.Object3D, arm: Armful, low: number): number {
+  let q = A.head
+  while (q && q !== fig) q = q.parent
+  if (!q) A.head = fig.getObjectByName('head') ?? null
+  if (!A.head) return 0
+  HEAD_IN.copy(A.head.matrixWorld).invert()
+  AWAY.set(Math.sin(A.yaw), 0, Math.cos(A.yaw)).applyMatrix3(TO_HEAD.setFromMatrix4(HEAD_IN))
+  const by = FACE_GAP * AWAY.length()
+  let far = 0
+  for (let k = 0; k <= 1; k += 0.25) for (let s = -0.5; s <= 0.5; s += 0.5) {
+    NEAR.copy(MID).addScaledVector(DIR, s * arm.right).addScaledVector(OUT, -nearSide(arm.out, k)).setY(low + arm.up * k)
+    far = Math.max(far, offHead(asDrawn(NEAR).applyMatrix4(HEAD_IN), AWAY, by))
+  }
+  if (A.ends > 0.5) for (let k = -1; k <= 1; k += 2) for (let s = -1; s <= 1; s += 2) {
+    NEAR.copy(MID).addScaledVector(DIR, s * (arm.right / 2 + 0.025)).addScaledVector(OUT, -HAND_HALF).setY(low + arm.up / 2 + k * HAND_HALF)
+    far = Math.max(far, offHead(asDrawn(NEAR).applyMatrix4(HEAD_IN), AWAY, by))
+  }
+  return far
+}
+
 /**
  * What he has in his hands this frame, if anything: `find` the piece of a key, `boxOf` how one lies (false: not there to be measured yet),
- * `lying` the highest of what's on the board where the armful will be over it. True with it in hand (heldAt has each piece's place).
+ * `lying` the highest of what's on the board where the armful will be over it, `further` in than it would be at his waist. True with it in hand (heldAt has
+ * each piece's place).
  */
-export function bringArms(dt: number, find: (key: string) => Piece | undefined, boxOf: (p: Piece) => HeldBox | null, lying: (out: number, right: number) => number): boolean {
+export function bringArms(dt: number, find: (key: string) => Piece | undefined, boxOf: (p: Piece) => HeldBox | null, lying: (out: number, right: number, further: number) => number): boolean {
   const T = CHEF_TRIP
   // (item 1829: at his place, till he's turned round to the board with it)
   const inHand = T.keys.length > 0 && (T.phase === 'toBoard' || T.phase === 'prepping' || (T.phase === 'taking' && T.t > inHandFrom(T.store, T.lidUp)))
@@ -168,7 +197,7 @@ export function bringArms(dt: number, find: (key: string) => Piece | undefined, 
   if (lift > 0) AT_HAND.copy(T.held).applyMatrix4(fig.matrixWorld); else AT_HAND.copy(T.hand)
   /** CrewWalk has his hands somewhere of its own just now: lifting it out of a sack, holding it in off the freezer, taking it */
   const own = lift > 0 ? T.held.distanceTo(AT_WAIST) > 0.02 : !!fig.userData.handsAt && fig.userData.handsAt !== HANDS
-  const over = Math.max(OVER_TABLE, lying(arm.out, arm.right) + 0.02)
+  const over = Math.max(OVER_TABLE, lying(arm.out, arm.right, A.on ? A.face : 0) + 0.02)
   faces(yaw)
   V.subVectors(AT_HAND, P)
   const handAhead = V.dot(FWD), handRight = V.dot(SIDE)
@@ -194,7 +223,7 @@ export function bringArms(dt: number, find: (key: string) => Piece | undefined, 
   if (!A.on) {
     // (just taken: where his hand has it; out of a sack, from in among the others)
     A.on = true
-    A.ahead = ahead; A.right = right; A.low = low; A.over = over1; A.ends = ends
+    A.ahead = ahead; A.right = right; A.low = low; A.over = over1; A.ends = ends; A.face = 0
     if (sacks && fig.parent) {
       fig.parent.localToWorld(V.copy(SACK_MOUTH)).sub(P)
       A.ahead = V.dot(FWD); A.right = V.dot(SIDE); A.low = P.y + V.y - arm.up / 2
@@ -227,13 +256,22 @@ export function bringArms(dt: number, find: (key: string) => Piece | undefined, 
   if (outOf) {
     const lay = MID.dot(LAY), least = roundEdge(EDGE, arm.out, height, height + arm.up)
     if (cubbyReachAt(T.t) < 1 && lay < least) MID.addScaledVector(LAY, least - lay)
+    // (off his face as it comes up over the table: not while it's level with the edge, before it)
+    A.face = keptOff(A.face, offFace(fig, arm, height) * THREE.MathUtils.clamp(height / OVER_TABLE, 0, 1), dt)
+    MID.addScaledVector(FWD, A.face)
   } else {
+    A.face = keptOff(A.face, offFace(fig, arm, height), dt)
+    MID.addScaledVector(FWD, A.face)
     // (how far its nearest side's out from over the table: before its edge, or past its end; in his hands before the fridge, when he can't
     // get at its doors and has it at his waist there, as well as on the way)
     const front = (arm.out * Math.abs(OUT.dot(LAY)) + arm.right * Math.abs(DIR.dot(LAY))) / 2
     const end = (arm.out * Math.abs(OUT.dot(ALONG)) + arm.right * Math.abs(DIR.dot(ALONG))) / 2
     const out = Math.max(MID.dot(LAY) - front - EDGE.at, MID.dot(ALONG) - KITCHEN_SLID.dot(ALONG) - end - COOK_TABLE.along[1])
     height += (Math.max(over, height) - height) * overTable(out)
+    // (up there it's before his face again)
+    const more = offFace(fig, arm, height)
+    A.face += more
+    MID.addScaledVector(FWD, more)
   }
   MID.y = height
   // ---- his hands with it: at its ends, or under it (where he's drawn now: his figure's moved on after)

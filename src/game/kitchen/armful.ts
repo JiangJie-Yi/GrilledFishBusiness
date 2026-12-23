@@ -48,6 +48,25 @@ export const OVER_BY = 0.06, OVER_FROM = 0.62
 /** how far up over the table he has it (0 at his waist .. 1 clear of it), its leading side `lead` short of the table's edge (less than nothing: over it) */
 export const overTable = (lead: number) => 1 - ease((lead - OVER_BY) / (OVER_FROM - OVER_BY))
 
+/** his head (scene/people/StaffFigure's bone 'head', in its own units): its middle this far up from the bone, half its width each way over the floor, half its height,
+ * his cap and glasses with it; and how far off it what he holds is kept (the scene's units) */
+export const HEAD = { up: 0.19, wide: 0.337, tall: 0.289 }
+export const FACE_GAP = 0.03
+interface P3 { x: number; y: number; z: number }
+/** how many times `to` further on a point at `p` (both by that bone, in its units) is clear of his head by `by`: 0 when it is already, past it, over it or under it */
+export function offHead(p: P3, to: P3, by: number): number {
+  const w = HEAD.wide + by, t = HEAD.tall + by
+  const px = p.x / w, py = (p.y - HEAD.up) / t, pz = p.z / w, dx = to.x / w, dy = to.y / t, dz = to.z / w
+  const a = dx * dx + dy * dy + dz * dz, b = px * dx + py * dy + pz * dz, d = b * b - a * (px * px + py * py + pz * pz - 1)
+  return d <= 0 ? 0 : Math.max(0, (Math.sqrt(d) - b) / a)
+}
+/** how far before its middle his side of what he holds is, `k` of the way up it (0 its underside .. 1 its top): round, or one lying on two, less so there */
+export const nearSide = (deep: number, k: number) => (deep / 2) * (1 - 0.5 * (2 * k - 1) ** 4)
+/** how far out it's held to be off his face, `need` this frame, `was` the last: out at once; in again slowly (his head nods and bobs as he walks: it
+ * would be out and in with every step) */
+const FACE_BACK = 3
+export const keptOff = (was: number, need: number, dt: number) => (need >= was ? need : need + (was - need) * Math.exp(-FACE_BACK * dt))
+
 /** the table's top as what's held goes by its edge: how far out the edge is, the top's upper face and its underside */
 export interface Edge { at: number; top: number; under: number }
 /** what's kept clear of the table's edge, all round it, and how much further in over it (or under it) it may be for each bit it's clear of it */
