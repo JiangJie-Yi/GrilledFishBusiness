@@ -104,7 +104,8 @@ import { onPhone } from '@/shops/grill/till/phoneState'
 import { ownerLook } from './closedTalk'
 import { easeBossPhone, flickBossPhone, makeBossPhone, openBossPhone, paintBossPhone } from './bossPhone'
 import { heardAt } from '@/game/staff/crewMood'
-import { crewPace, holdFor, typedMs } from '@/game/world/speechPace'
+import { crewLoud, crewPace, holdFor, mouthAt, mouthOf, typedMs, type Syllable } from '@/game/world/speechPace'
+import { faceTime } from '@/scene/kit/speed'
 import { Typed } from '@/ui/kit/Typed'
 import { FigureHit, GRABBING } from '@/scene/people/FigureHit'
 import { glyphCursor } from '@/ui/art/glyphs'
@@ -257,7 +258,7 @@ const PROBE_GAP = 0.25
 const STEP_UP = 0.08
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, SQUASH_S, type CrewFace } from '@/scene/people/faceSheet'
 import { act as actOut, BESIDE, dropAct, FaceOnly, headGive, HELD_DIP, heightsOn, layBody, layHand, newActor, newRoom, newWash, plainHead, pressed, sight, tinted, upright, washHead, type Actor, type HeadSkin, type Room } from '@/scene/people/moodPose'
-import { ACT_OF_FACE, bossCue, LIKED, LIKED_NEWS, noCue } from '@/game/staff/moodCues'
+import { ACT_OF_FACE, bossCue, LIKED, LIKED_NEWS, noCue, quietly } from '@/game/staff/moodCues'
 import { crossNow } from '@/game/staff/scold'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
 import { faceNow, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
@@ -1904,7 +1905,7 @@ function bossFeels(asked: CrewFace | null, at: THREE.Object3D, a: Actor) {
   CUE_IN.jolted = jolt >= 0 && jolt < BOSS_JOLT[1]
   CUE_IN.flurry = now / 1000 - (a.s.last.panic ?? -1e9)
   CUE_IN.wept = now / 1000 - (a.s.last.sorrow ?? -1e9)
-  CUE_IN.cheered = now / 1000 - (a.s.last.joy ?? -1e9)
+  CUE_IN.cheered = now / 1000 - Math.max(a.s.last.joy ?? -1e9, a.s.last.smile ?? -1e9)
   return bossCue(CUE_IN, CUE)
 }
 /** (item 1827) a worry of the money's on his lips, till when (performance.now()) */
@@ -2236,6 +2237,7 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting, join
   }, [obj])
   // (the face asked for, a blink every few seconds over it, and a squash and stretch as it changes (the viewer's buttons))
   const t0 = useRef({ face, at: -1e9 })
+  const life = useRef<FaceLife | null>(null), faceT = useRef(0)
   const stood = useRef<({ o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion } | null)[] | null>(null)
   useFrame(({ clock, camera }, dt) => {
     const T = clock.elapsedTime
@@ -2256,13 +2258,22 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting, join
       if (waistFan) { CUE.mood = played ? null : ACT_OF_FACE[want] ?? null; CUE.size = 1; if (!faceOnly) pressed(A, want, performance.now() / 1000) } else if (VIEW_NOW.id === 'boss') CUE.mood = null
       else bossFeels(FELT.has(want) ? want : null, obj, A)
       obj.userData.actor = A
+      if (!waistFan) CUE.mood = quietly(CUE.mood, shown.spin > 0, A.want)
       if (!waistFan && obj.parent) sight(A, obj.parent, camera)
       showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, waistFan ? 'viewer-boss' : 'owner-out', CUE.mood, shown, performance.now() / 1000, dt, CUE.size, waistFan || CUE_IN.jolted ? 0 : undefined, waistFan, waistFan ? null : CUE.weight)
       washHead(skins.current, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0)
     }
     // (no squash and stretch of its own over the act's; nor sat for a picture (FaceOnly), nor a blink then)
     if (t0.current.face !== want) t0.current = { face: want, at: showing || faceOnly ? -1e9 : T }
-    setFace(obj, showing && A.face ? A.face : want === 'idle' && !faceOnly && T % 3.4 < 0.15 ? 'blink' : want)
+    // (item 1855: a blink every 3.4 s on the dot, and only over his idle face: at a job of the floor's, tired or at the till he never blinked at all.
+    // The face's own life now, as his at his fire's (faceLife); and his words out there on his lips, item 1885)
+    const F = (waistFan ? (faceT.current += Math.min(0.1, dt)) : faceTime()), fl = (life.current ??= newFaceLife(4.2, want, F))
+    if (faceOnly) holdFace(fl, F, want)
+    if (showing && A.face) { holdFace(fl, F, A.face); setFace(obj, A.face) } else {
+      const now = performance.now(), word = shown && !waistFan ? STAFF_TALK.find((w) => w.id === 'owner' && now < w.out) : undefined
+      const work = want === 'focused', f = faceNow(fl, F, want, { free: want === 'idle' || work, work, talk: !!word, mouth: word && mouthAt(word.mouth, now - word.at) })
+      setFace(obj, crewFrame(f.face as CrewFace, f))
+    }
     const moustache = obj.getObjectByName('BossMoustache')
     // (from where it sits, not from the figure's feet: set outright, it fell to the stand (the owner saw it there))
     if (moustache) { moustache.userData.rest ??= moustache.position.y; moustache.position.y = moustache.userData.rest + Math.sin(T * 1.6) * 0.003 }
@@ -2441,7 +2452,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   const paceOf = useRef({ key: -1, pace: 1 })
   if (say && paceOf.current.key !== say.key) paceOf.current = { key: say.key, pace: crewPace('owner') }
   const sayPace = paceOf.current.pace
-  const typed = useRef({ key: -1, till: 0 })
+  const typed = useRef<{ key: number; at: number; till: number; mouth: Syllable[] }>({ key: -1, at: 0, till: 0, mouth: [] })
   // (each line of his taken down once it's said and read, if it's still the one up: one put up over it goes on with its own)
   useEffect(() => {
     if (!say) return
@@ -5832,6 +5843,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       ACT_ROOM.up = ACT_ROOM.body < 0.7 || loose < 0.9 ? 0 : ACT_ROOM.body
       ACT_ROOM.r = ACT_ROOM.l = handsFree.current && !sat && loose > 0.9 ? 1 : 0
       ACT_ROOM.spin = ACT_ROOM.body === 1 && ACT_ROOM.r ? TO_SIGHT.stand : 0
+      CUE.mood = quietly(CUE.mood, ACT_ROOM.spin > 0, A.want)
     }
     sight(A, m, camera)
     const showing = actOut(A, 'owner', CUE.mood, ACT_ROOM, performance.now() / 1000, dt, CUE.size, CUE_IN.jolted ? 0 : undefined, false, CUE.weight)
@@ -6566,7 +6578,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const now = performance.now()
     // (item 1088: his mouth going only while his line's coming out, a character at a time, from when it went up, at its pace)
     const sayNow = sayRef.current
-    if (sayNow && sayNow.key !== typed.current.key) typed.current = { key: sayNow.key, till: now + typedMs(sayNow.text, paceOf.current.pace) }
+    if (sayNow && sayNow.key !== typed.current.key) typed.current = { key: sayNow.key, at: now, till: now + typedMs(sayNow.text, paceOf.current.pace), mouth: mouthOf(sayNow.text, paceOf.current.pace, 1, crewLoud('owner')) }
     const talking = !!sayNow && now < typed.current.till
     const gape = talking && Math.sin(T * 17) + Math.sin(T * 7.3) * 0.6 > 0.2
     let face: CrewFace = act === 'fan' || act === 'tongs' || act === 'hold' || act === 'dab' || act === 'wipe' ? 'focused' : act === 'taste' ? (Math.sin((T - BOSS_TASTE.since) * 7) > 0.3 ? 'drink' : 'happy')
@@ -6602,7 +6614,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // a glance aside, idle)
     const spoken = talking ? undefined : STAFF_TALK.find((w) => w.id === 'owner' && now < w.out)
     const word = talking || !!spoken
-    const fl = (bossLife.current ??= newFaceLife(4.2, face, T))
+    const F = faceTime(), fl = (bossLife.current ??= newFaceLife(4.2, face, F))
     // (item 1347: looking round the shop, his eyes ahead of his turn as the crew's go (faceLife's `turn`, his yaw's pace as theirs is taken,
     // StaffFigure): first his face itself set to look the way he turned, each change of it came through a blink, two a turn, and it was
     // seldom seen)
@@ -6612,9 +6624,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     while (dYaw < -Math.PI) dYaw += 2 * Math.PI
     yawWas.current = yawNow
     // (item 1827: what he's acting out has its own face, at once)
-    if (showing && A.face) { holdFace(fl, T, A.face); face = A.face } else {
-      const lifeNow = faceNow(fl, T, face, { free: face === 'idle' && (act === 'idle' || act === 'look'), turn: act === 'look' && dt > 0 ? dYaw / dt : 0, talk: word,
-        rate: talking ? paceOf.current.pace : spoken?.pace })
+    if (showing && A.face) { holdFace(fl, F, A.face); face = A.face } else {
+      // (item 1855: and now and then off his work, at his fire)
+      const atFire = face === 'focused' && (act === 'tongs' || act === 'fan')
+      const lifeNow = faceNow(fl, F, face, { free: atFire || (face === 'idle' && (act === 'idle' || act === 'look')), work: atFire, turn: act === 'look' && dt > 0 ? dYaw / dt : 0, talk: word,
+        mouth: talking ? mouthAt(typed.current.mouth, now - typed.current.at) : spoken && mouthAt(spoken.mouth, now - spoken.at) })
       face = crewFrame(lifeNow.face as CrewFace, lifeNow)
     }
     BOSS_NOW.face = face
@@ -6632,7 +6646,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     baseWas.current = base
     setFace(root, face)
     // (his moustache bobbing: with each breath, and up and down as he talks)
-    if (parts.moustache) parts.moustache.position.set(tache.x, tache.y + Math.sin(T * 1.6) * 0.003 + (face === 'talk' ? 0.006 : 0), tache.z)
+    if (parts.moustache) parts.moustache.position.set(tache.x, tache.y + Math.sin(T * 1.6) * 0.003 + (face === 'talk' ? 0.006 : face === 'talkWide' ? 0.012 : 0), tache.z)
     // (item 1274: his head nodded on his neck as he bows, his moustache with it; upright again otherwise)
     // (item 1827: thrown back, shaken and tipped with what he's acting out)
     // (item 1829: and round and down to what he's at, the most of it left out while he's acting something out; nodded and tipped with his work)

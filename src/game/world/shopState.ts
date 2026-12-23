@@ -183,7 +183,7 @@ export const OWNER_CHAT = keep(import.meta.hot, 'OWNER_CHAT', { who: '', from: 0
  * time (item 1088, game/world/speechPace's crewWord): from `at`, at `pace`, each stop after a mark `breath` as long (item 1099: their own
  * way of speaking), all out at `out` (their mouth moving till then) */
 /** (items 1299, 1303: `soft` said to themselves, low (a mutter): its bubble quieter, StaffWords' is-mutter) */
-export type StaffWord = { key: number; id: string; text: string; until: number; at: number; pace: number; breath: number; out: number; soft?: boolean }
+export type StaffWord = { key: number; id: string; text: string; until: number; at: number; pace: number; breath: number; out: number; mouth: { a: number; b: number; wide: boolean }[]; soft?: boolean }
 export const STAFF_TALK: StaffWord[] = keep(import.meta.hot, 'STAFF_TALK', [])
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffTalk: STAFF_TALK })
 /** a word from one of the staff or the owner from inside the scene, over their head and in the day's log (App sets it to its own sayStaff) */

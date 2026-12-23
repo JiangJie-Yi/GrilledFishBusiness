@@ -31,7 +31,7 @@ import { holdVeil } from '@/scene/render/Later'
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, type CrewFace, type FaceKind } from './faceSheet'
 import { act as actOut, BESIDE, FaceOnly, HELD_DIP, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, pressed, sight, tinted, upright, washHead, type Actor, type Gloom, type HeadSkin } from './moodPose'
 import { ACT_OF_FACE, crewCue, noCue } from '@/game/staff/moodCues'
-import { faceNow, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
+import { faceNow, gladShows, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, LATE, ON_DUTY, OWNER_AT, RUSH, SHOP, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
 import { CALL_MS, crashNear, dozeStep, dozing, freshDoze, nodDroop, STAFF_DOZE, tillCalls, wakeOf, type DozeIn, type DozePhase, type DozeState, type Watch } from '@/game/staff/doze'
 import { BOSS_CATCH, STAFF_NUDGE, STAFF_SORRY, STAFF_WOKE } from '@/data/dozeLines'
@@ -56,7 +56,8 @@ import { FAN_FLICK, FAN_TILT, UCHIWA_URL, fanStroke, uchiwaInHand } from './uchi
 import { WAIST_BEAT } from '@/game/service/barCloth'
 import { OBON_FIG } from '@/game/service/obon'
 import { CLOTH_SHAPE, FLAT_UNDER, WAIST, makeCloth, setCloth, type ClothMesh, type HeldCloth, type WaistPlace } from '@/scene/props/clothShapes'
-import { tick } from '@/scene/kit/speed'
+import { faceTime, tick } from '@/scene/kit/speed'
+import { mouthAt, VOICES } from '@/game/world/speechPace'
 import type { DormDoing } from '@/game/staff/dormTv'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
 
@@ -964,7 +965,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   /** (item 1407) how far their bar cloth's gone over from their waist to their hand as it's drawn (under 0: not drawn), and how long it's waited there for the hand */
   const clothAt = useRef({ k: -1, late: 0 })
   /** their face's life (game/faceLife, item 368), and which way they faced last frame (for the eyes to go first where they're turning) */
-  const life = useRef<FaceLife | null>(null)
+  const life = useRef<FaceLife | null>(null), faceT = useRef(0), gladAt = useRef(-1)
   const yawWas = useRef(0)
   const reachAt = useRef({ L: new THREE.Vector3(), R: new THREE.Vector3() })
   /** (item 1829) the same from where they stand, for the way back from there; how long that takes a cook (REACH_S, or longer from further out) */
@@ -1370,6 +1371,12 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       : job?.carry || job?.stretch || (job?.nod ?? 0) > 0.2 ? 'happy' : 'idle')
     // (item 368: the shop's mood on them a while (praise, a raise, a cut, a word with a colleague: CREW_MOOD) over their idle or their work's
     // face but a fright; worn out, a tired face for their idle one)
+    // (item 1855: a dish carried the length of the shop: the smile comes and goes)
+    if (asked || face !== 'happy') gladAt.current = -1
+    else {
+      if (gladAt.current < 0) gladAt.current = now
+      if (!gladShows(seed, (now - gladAt.current) / 1000)) face = 'idle'
+    }
     const mood = CREW_MOOD.get(id)
     if (!asked && mood && mood.until > now && face !== 'panic') face = mood.face
     else if (!asked && face === 'idle' && STAFF_TIRED.has(id)) face = 'tired'
@@ -1418,15 +1425,20 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, id, CUE.mood, ACT_ROOM, now / 1000, dt, CUE.size, viewer ? 0 : undefined, viewer, viewer ? null : CUE.weight)
     // (and the face's life over it (game/faceLife): a blink at no fixed beat that closes and opens, a new face through a blink, the mouth in
     // syllables while a word's up, a glance aside now and then while they're free, the eyes first where the head's turning)
-    const fl = (life.current ??= newFaceLife(seed * 7.31 + 1, face, t))
+    // (item 1855: by the faces' own clock, not the shop's: at x2 a blink was gone in two frames. The character viewer's own)
+    const ft = viewer ? (faceT.current += Math.min(0.1, delta)) : faceTime(), voice = VOICES.get(id)
+    const fl = (life.current ??= newFaceLife(seed * 7.31 + 1, face, ft, voice?.blink))
     const yawNow = Math.atan2(fig.root.matrixWorld.elements[8], fig.root.matrixWorld.elements[10])
     const turn = dt > 0 ? Math.atan2(Math.sin(yawNow - yawWas.current), Math.cos(yawNow - yawWas.current)) / dt : 0
     yawWas.current = yawNow
     // (the mouth going only while their word's coming out, a character at a time (item 1088), its syllables at their pace (item 1099))
     // (item 1827: what's acted out has its own face, at once; sat for a picture of one (FaceOnly), the eyes open on it, no blink or glance due)
-    if (faceOnly) holdFace(fl, t, face)
-    if (showing && A.face && (!asked || viewer)) { holdFace(fl, t, A.face); face = A.face } else {
-      const lifeNow = faceNow(fl, t, face, { free: !asked && walk < 0.2 && !slack && face === 'idle', turn, talk: !asked && !!word && now < word.out, rate: word?.pace })
+    if (faceOnly) holdFace(fl, ft, face)
+    if (showing && A.face && (!asked || viewer)) { holdFace(fl, ft, A.face); face = A.face } else {
+      const talk = !asked && !!word && now < word.out, work = face === 'focused'
+      // (item 1885: a mutter to themselves, hardly opened)
+      const mouth = talk ? mouthAt(word.mouth, now - word.at) : 0
+      const lifeNow = faceNow(fl, ft, face, { free: !asked && walk < 0.2 && !slack && (work || face === 'idle'), work, turn: work ? 0 : turn, talk, mouth: word?.soft && mouth ? 1 : mouth })
       face = crewFrame(lifeNow.face as CrewFace, lifeNow)
     }
     const fw = faceWas.current

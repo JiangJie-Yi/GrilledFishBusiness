@@ -19,3 +19,7 @@ export function gameWatch() {
     again: () => { gone = 0; last = performance.now() },
   }
 }
+const FACES = gameWatch()
+/** (item 1855) the faces' own clock (s): the wall's, still while the game stands still. By the shop's clock a blink at x2 was over in a twelfth of a
+ * second, its eyes shut for two frames: hardly anyone was ever seen to blink */
+export const faceTime = () => FACES.gone() / 1000

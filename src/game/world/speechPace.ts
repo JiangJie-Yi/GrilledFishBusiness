@@ -3,6 +3,7 @@ import { BOSS_BODY, bossWorn } from '@/game/staff/bossStamina'
 import { keep } from '@/game/system/hotKeep'
 import { kindOf, type GuestKind } from '@/data/guests'
 import type { SkillId, Worker } from '@/data/staff'
+import { saidAt, wideShare } from '@/game/staff/faceLife'
 
 /**
  * How fast a line's said (item 1088, the owner's 「這邊要有對話冒泡的感覺，然後是一個字一個字出來，取決於說話速度。」): the bubble over someone's
@@ -52,6 +53,43 @@ export const echoAfter = (text: string, pace = 1, breath = 1) => typedMs(text, p
 /** how long a line's up: `hold`, as it was asked for, or longer, till it's said and read */
 export const holdFor = (text: string, hold: number, pace = 1, breath = 1) => Math.max(hold, typedMs(text, pace, breath) + READ_MS)
 
+/** (item 1885, the owner's 「人物講話的時候嘴巴要動大些」) a syllable of a line as the mouth has it: from `a` to `b` (ms from the line's going up), a wide one */
+export type Syllable = { a: number; b: number; wide: boolean }
+/** the marks that raise or lower the voice up to them */
+const RAISED: Readonly<Record<string, number>> = { '！': 0.3, '!': 0.3, '？': 0.1, '?': 0.1, '♪': 0.15, '…': -0.3, '～': 0.1, '~': 0.1 }
+/** a letter or a digit run is said this many to the syllable */
+const LETTERS = 3
+/**
+ * The mouth of `text` as it comes out a character at a time (typeTimes, the same `pace` and `breath`): a Chinese or Japanese character a syllable,
+ * letters by threes and by the word; shut at every mark for as long as they stop there, and once it's all said. Oftener wide the louder they are
+ * (`loud`, 0..1), and before a ！, less before a ……
+ */
+export function mouthOf(text: string, pace = 1, breath = 1, loud = 0.5): Syllable[] {
+  const chars = Array.from(text), { at } = typeTimes(text, pace, breath), out: Syllable[] = []
+  // (the voice of each stretch between two marks, by the mark it ends at)
+  const voice: number[] = []
+  for (let i = chars.length - 1, v = 0; i >= 0; i--) { if (PAUSE[chars[i]] !== undefined) v = RAISED[chars[i]] ?? 0; voice[i] = v }
+  let run = 0
+  for (let i = 0; i < chars.length; i++) {
+    const c = chars[i]
+    if (PAUSE[c] !== undefined || /\s/.test(c)) { run = 0; continue }
+    const cjk = CJK.test(c), ms = 1000 / (cjk ? CJK_PER_S : LATIN_PER_S) / pace, last = out[out.length - 1]
+    if (!cjk && run > 0 && run < LETTERS) { last.b = at[i] + ms; run++; continue }
+    run = cjk ? 0 : 1
+    out.push({ a: at[i], b: at[i] + ms, wide: unit((c.codePointAt(0) ?? 0) * 31 + i, 0x5f356495) < wideShare(loud + voice[i]) })
+  }
+  return out
+}
+/** how open that is at `ms` from the line's going up: 0 shut, 1 a little, 2 wide */
+export function mouthAt(line: readonly Syllable[], ms: number): 0 | 1 | 2 {
+  for (let i = 0; i < line.length; i++) {
+    const s = line[i]
+    if (ms < s.a) return 0
+    if (ms < s.b) return saidAt((ms - s.a) / (s.b - s.a), s.wide)
+  }
+  return 0
+}
+
 /**
  * Each one's way of speaking (item 1099, the owner's 「這個 Speech Bubbles 的文字速度取決於每個人性格與年齡會不同，可能年輕人會很快，長輩會比較
  * 慢」): how quick their syllables come (`rate`, their pace) and how long they stop after a mark against one as quick (`breath`). Their age
@@ -61,7 +99,9 @@ export const holdFor = (text: string, hold: number, pace = 1, breath = 1) => Mat
  * clipped, the old gentleman slow with long stops, the tourist feeling for the words); one of the staff's their own years and what's known
  * of them (staffVoice)
  */
-export type Voice = { rate: number; breath: number }
+export type Voice = { rate: number; breath: number
+  /** (item 1885) how loud they are (0 hardly opening their mouth .. 1 at the top of it), and (item 1855) how slow their blinks come (1 the usual) */
+  loud: number; blink: number }
 /** how quick one of these years speaks against the usual (1), and how long they stop after a mark against one as quick: the points
  * between which it runs (years, ×), held at either end */
 const AGE_RATE: readonly (readonly [number, number])[] = [[8, 1.0], [16, 1.2], [25, 1.2], [35, 1.06], [50, 0.95], [60, 0.86], [70, 0.76], [80, 0.68]]
@@ -79,7 +119,7 @@ export const ageBreath = (years: number) => along(AGE_BREATH, years)
 
 /** a temper, and what it makes of the way one of their age speaks (rate ×, breath ×) */
 export type Temper = 'chatty' | 'lively' | 'rough' | 'brisk' | 'easy' | 'steady' | 'gentle' | 'careful'
-export const TEMPERS: Readonly<Record<Temper, Voice>> = {
+export const TEMPERS: Readonly<Record<Temper, Pick<Voice, 'rate' | 'breath'>>> = {
   // (話多: one word on the last one's heels)
   chatty: { rate: 1.15, breath: 0.75 },
   // (活潑)
@@ -96,6 +136,17 @@ export const TEMPERS: Readonly<Record<Temper, Voice>> = {
   gentle: { rate: 0.88, breath: 1.3 },
   // (斟酌: feeling for the words, in a language not their own)
   careful: { rate: 0.85, breath: 1.55 },
+}
+/** (items 1885, 1855) and what it makes of their face: how loud they are, and how slow they blink (the cool ones slowest; all of them do) */
+export const TEMPER_FACE: Readonly<Record<Temper, Pick<Voice, 'loud' | 'blink'>>> = {
+  chatty: { loud: 0.85, blink: 0.92 },
+  lively: { loud: 0.8, blink: 0.9 },
+  rough: { loud: 1, blink: 1.2 },
+  brisk: { loud: 0.6, blink: 1 },
+  easy: { loud: 0.5, blink: 1.08 },
+  steady: { loud: 0.28, blink: 1.3 },
+  gentle: { loud: 0.1, blink: 1.1 },
+  careful: { loud: 0.3, blink: 1 },
 }
 /** each kind of customer (data/guests' KINDS): about how old they are, and their temper */
 export const GUEST_VOICE: Readonly<Record<GuestKind, { years: number; temper: Temper }>> = {
@@ -137,6 +188,7 @@ export function voiceOf(years: number, temper: Temper, seed: number): Voice {
   return {
     rate: ageRate(years) * t.rate * (0.94 + 0.12 * unit(seed, 0x68e31da4)),
     breath: ageBreath(years) * t.breath * (0.9 + 0.2 * unit(seed, 0x1b56c4e9)),
+    ...TEMPER_FACE[temper],
   }
 }
 /** customer number `id`'s way of speaking: their kind's, a little their own */
@@ -151,10 +203,10 @@ export const guestBreath = (id: number) => guestVoice(id).breath
  * its syllables at that pace (scene/people/FolkFigure), as the staff's go with their words (StaffWord's `out`); it was only ever moving as
  * they chatted to the one they came with, still as their own order came out a character at a time (item 1099). ui/kit/speechStore keeps
  * it with the line (guestSays, guestDone) */
-export const GUEST_SAYING = keep(import.meta.hot, 'GUEST_SAYING', new Map<number, { key: number; until: number; pace: number }>())
+export const GUEST_SAYING = keep(import.meta.hot, 'GUEST_SAYING', new Map<number, { key: number; at: number; until: number; pace: number; mouth: Syllable[] }>())
 export function guestSays(id: number, key: number, text: string, now = performance.now()) {
   const v = guestVoice(id)
-  GUEST_SAYING.set(id, { key, until: now + typedMs(text, v.rate, v.breath), pace: v.rate })
+  GUEST_SAYING.set(id, { key, at: now, until: now + typedMs(text, v.rate, v.breath), pace: v.rate, mouth: mouthOf(text, v.rate, v.breath, v.loud) })
 }
 /** that line taken down (a newer one of theirs stays) */
 export function guestDone(id: number, key: number) {
@@ -182,6 +234,8 @@ export const staffVoice = (w: Speaker): Voice =>
 
 /** the owner's pace: a little slower than the crew, his own easy way */
 export const OWNER_PACE = 0.85
+/** and how loud he is (item 1885): heard over his fire and the whole room */
+export const OWNER_LOUD = 0.8
 /** worn out, against their own pace; in a rush (a customer complaining of the wait: RUSH, these 2.5 s) */
 export const WORN_PACE = 0.75
 export const RUSH_PACE = 1.2
@@ -192,7 +246,7 @@ export function setVoices(crew: readonly Speaker[]) {
   VOICES.clear()
   for (const w of crew) VOICES.set(w.id, staffVoice(w))
   const cashier = crew.find((w) => w.role === 'cashier') ?? crew.find((w) => w.role === 'manager')
-  VOICES.set('role:cashier', cashier ? staffVoice(cashier) : { rate: OWNER_PACE, breath: 1 })
+  VOICES.set('role:cashier', cashier ? staffVoice(cashier) : { rate: OWNER_PACE, breath: 1, loud: OWNER_LOUD, blink: 1 })
 }
 /** how fast one of the crew (or the owner, 'owner') says things just now: their own way (VOICES), worn out or in a rush */
 export function crewPace(id: string, now = performance.now()): number {
@@ -202,9 +256,14 @@ export function crewPace(id: string, now = performance.now()): number {
 /** how long one of the crew stops after a mark, against one as quick (the owner as anyone) */
 export const crewBreath = (id: string) => (id === 'owner' ? 1 : VOICES.get(id)?.breath ?? 1)
 
+/** (item 1885) how loud one of the crew (or the owner) is just now: their own way; worn out, hardly heard */
+export function crewLoud(id: string): number {
+  const own = id === 'owner' ? OWNER_LOUD : VOICES.get(id)?.loud ?? 0.5
+  return (id === 'owner' ? bossWorn(BOSS_BODY.fatigue) : STAFF_TIRED.has(id)) ? own * 0.5 : own
+}
 /** a word of the crew's (or the owner's) to put up over their head (STAFF_TALK's entry): said from `now` at their pace and breath, all out
  * at `out`, up for `hold` ms or till it's said and read */
 export function crewWord(key: number, id: string, text: string, hold: number, now = performance.now()): StaffWord {
   const pace = crewPace(id, now), breath = crewBreath(id), out = now + typedMs(text, pace, breath)
-  return { key, id, text, at: now, pace, breath, out, until: Math.max(now + hold, out + READ_MS) }
+  return { key, id, text, at: now, pace, breath, out, mouth: mouthOf(text, pace, breath, crewLoud(id)), until: Math.max(now + hold, out + READ_MS) }
 }

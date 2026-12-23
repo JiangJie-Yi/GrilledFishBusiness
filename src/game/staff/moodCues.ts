@@ -80,6 +80,9 @@ export function bossCue(i: { asked: string | null; fret: boolean; glad: boolean;
   else if (i.fret && (i.wept < WEEP_ON || i.wept > WEEP_GAP)) { out.mood = 'sorrow'; out.size = 0.8 }
   return out
 }
+/** (item 1854, the owner's 「自然就好」) what of that he shows, `free` stood with nothing in hand or not: pleased at his work it's a look round and a smile,
+ * never the whole cheer; the one he's begun on (`on`) he goes through with, his hands free by then or not */
+export const quietly = (mood: ActMood | null, free: boolean, on: ActMood | null): ActMood | null => (mood === 'joy' && (on === 'smile' || (on !== 'joy' && !free)) ? 'smile' : mood)
 /** (s) he's in tears over the money no more often than this (he mutters of it all evening, deep in the red), and one bout of it about so long */
 export const WEEP_GAP = 75
 const WEEP_ON = 4
