@@ -21,6 +21,7 @@ import { TillBoxes } from '@/shops/grill/till/TillBoxes'
 import { TillKeyRing } from '@/shops/grill/till/TillKeys'
 import { RedBook3D } from '@/shops/grill/till/RedBook3D'
 import { TillStoolModel } from '@/shops/grill/decor/BarFurnish'
+import { stoolSound } from '@/shops/grill/sounds/restroomSound'
 import { TillCounter } from '@/shops/grill/till/TillCounter'
 import { CAT_STAND_H, scanWindow, TillBellLive, TillDeskPiece, TillMatLive } from '@/shops/grill/till/TillDesk'
 import { beep, behindBody, chime, DRAWER_FRONT, DRAWER_KEY, showKeyTip, turnKey, liftOn, rattle, RECEIPT_TEX, REGISTER, RegisterBody, RegisterDrawer, RegisterKeys, registerTag, registerText, useRegisterModel } from '@/shops/grill/till/cashRegister'
@@ -30,9 +31,9 @@ import { changeOf, CoinPile, CoinStack, isNote, NoteStack, type CoinKind, type N
 import { CHANGE_SLIP_STEPS, CHANGE_STEPS, newTrayNow, NOTE_STEPS, takeOut, trayAt, trayBeats, type Denom, type TrayNow } from '@/game/money/till'
 import { CARD_DONE, CARD_OK, CARD_TAP, CARRIER, cardAt, FEED_K, fedOut, invoiceOf, lastRung, newScanNow, PAY_TAP, RING_MOST, ringGo, RUNG_K, scanAt, SLIP_STEPS, takesUp, TORN_K } from '@/game/money/invoice'
 import { cashierIn, LATE_GRIPE, TILL_CASH, TILL_STATE, POINTER_HINT, tipOver, PAY_REACH, PAY_HANDS, TILL_COUNT, TILL_PREP } from '@/shops/grill/bar'
-import { BUYING, COUNTER_REST, COUNTER_WHO, PAYING, payingTimes, QUIET_TILL, slipOff, STOOL_HANDS, stoolIn, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
+import { BUYING, COUNTER_REST, COUNTER_WHO, PAYING, payingTimes, QUIET_TILL, slipOff, STOOL_HANDS, stoolIn, TILL_CHAIR_OUT, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { bagOf, TILL_FRAME } from '@/shops/grill/till/bagOver'
-import { COUNTER_SEATS, spellOf, stoolTuck, TABLET, tabletAt, tabletEnd, type TabletNow } from '@/game/staff/counterCrew'
+import { chairAt, COUNTER_SEATS, spellOf, stoolTuck, TABLET, tabletAt, tabletEnd, type TabletNow } from '@/game/staff/counterCrew'
 import { SHOP } from '@/game/world/shopState'
 import { tick } from '@/scene/kit/speed'
 import { bendSlip, drawInvoice, SLIP, SLIP_MAT, slipGeometry } from '@/shops/grill/till/invoiceSlip'
@@ -68,7 +69,12 @@ const KEY_RING_ON_STAND = [-0.238, 0.118, 0.1] as const
  * the takeaway stand behind it still 10 cm clear of its back; item 1410: 3.5 cm more, as the bigger register's drawer comes out that much
  * nearer whoever's sat in it, the stand 6.5 cm clear) */
 const TILL_CHAIR: [number, number, number] = [0.05, 0, 0.735]
-const TILL_SEAT = 0.452
+// (item 1859, the owner's 「椅子太高記得裁減一下高度」: 0.452, 10 cm under the counter's top (0.69), their hands 28 over it; their elbows, 0.27 over the seat, now 2.5 cm over it)
+const TILL_SEAT = 0.342
+/** (item 1859) where a hand takes hold of it to pull it out or push it in: its crest rail by the post on its open side (its own way round, as it stands) */
+const CHAIR_GRIP: [number, number, number] = [-0.15, 0.715, 0.25]
+/** how fast it's pushed in with nobody's hand on it, left out (chairAt's, a second) */
+const CHAIR_IN_S = 2.6
 /** (item 1409) where the carriers' scanner stands, over the counter's top on the walnut stand (its top at 0.15): its front right corner (the
  * cashier's way round: the customers' left), 4 cm from the change tray, 1.4 from the omamori, 1 in from the stand's front edge (here as the
  * pieces' own places are: -0.3, -0.13 in the register's frame, which RegisterLive works in, its piece moved by 0.281, -0.025 from them) */
@@ -102,6 +108,27 @@ function StoolTuck({ children }: { children: ReactNode }) {
   })
   return <group ref={g}>{children}</group>
 }
+/** (item 1859) the chair where whoever's getting on it or off it has it (till/paying's TILL_CHAIR_OUT; game/staff/counterCrew's chairAt): in under the counter's top with
+ * nobody on it, pulled out and round to them, drawn in with them on it; its legs heard on the boards as it's moved */
+const CHAIR_NOW = { inward: 0, aside: 0, turn: 0 }, CHAIR_W = new THREE.Vector3()
+function ChairTuck({ children }: { children: ReactNode }) {
+  const g = useRef<THREE.Group>(null)
+  const was = useRef({ k: NaN, moved: -1e9 })
+  useFrame((_, dt) => {
+    const o = g.current, S = TILL_CHAIR_OUT, now = performance.now()
+    if (!o) return
+    if (now - S.at > 300) S.k = cashierIn() ? 2 : Math.max(0, S.k - Math.min(0.1, dt) * CHAIR_IN_S)
+    const w = was.current
+    if (S.k === w.k) return
+    // (a scrape as it starts to go: each pull, each draw in)
+    if (Math.abs(S.k - w.k) > 1e-3) { if (now - w.moved > 160 && Math.abs(S.k - w.k) < 0.5) stoolSound(o.getWorldPosition(CHAIR_W)); w.moved = now }
+    w.k = S.k
+    const { inward, aside, turn } = chairAt(S.k, CHAIR_NOW), c = Math.cos(turn), sn = Math.sin(turn), [px, , pz] = TILL_CHAIR
+    o.rotation.y = turn
+    o.position.set(px - (c * px + sn * pz) + aside, 0, pz - (c * pz - sn * px) - inward)
+  })
+  return <group ref={g}>{children}</group>
+}
 // (the till and all on and about it, some thirty pieces: likewise drawn again only for its own changes)
 export const Register = memo(RegisterImpl, (a, b) => a.yaw === b.yaw && a.top === b.top && a.lang === b.lang && a.at.equals(b.at))
 function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; top: number; lang: Lang }) {
@@ -110,10 +137,14 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       {/* (two seats of their own behind it (blender/tillstools.py), clear of its back: the cashier's walnut chair squarely behind the
           register, where the cashier sits (the unseen mark on its seat, which Roasting sits them on, the chair's way round), and a helper's
           stool of the same make along from it) */}
-      <Movable id="till-stool-hi" label="收銀高腳凳">
-        <StaticBatch plain>
-          <group position={at} rotation-y={yaw}><group position={TILL_CHAIR} scale={PEOPLE_SCALE}><TillStoolModel which="High" /></group></group>
+      <Movable id="till-stool-hi" label="收銀椅">
+        {/* (item 1859: in under the counter's top while nobody's on it, pulled out by whoever sits on it and pushed back in after (ChairTuck); where a hand takes
+            hold of its back) */}
+        <group position={at} rotation-y={yaw}><ChairTuck><StaticBatch plain>
+          <group position={TILL_CHAIR} scale={PEOPLE_SCALE}><TillStoolModel which="High" /></group>
         </StaticBatch>
+          <group position={TILL_CHAIR}><group name="till-chair-grip" position={CHAIR_GRIP} rotation-y={Math.PI / 2} /></group>
+        </ChairTuck></group>
         <group position={at} rotation-y={yaw}><group name="cashier-seat" position={[TILL_CHAIR[0], TILL_SEAT * PEOPLE_SCALE, TILL_CHAIR[2]]} /></group>
       </Movable>
       <Movable id="till-stool-lo" label="收銀矮凳">

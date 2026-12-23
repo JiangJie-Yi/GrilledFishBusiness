@@ -32,7 +32,7 @@ import { WATER_SERVE, useServed } from './decor/waterServeState'
 import { SIP_IN, SIP_OUT, benchSip, serveFull } from '@/game/service/waterServe'
 import { cupPullSound } from './sounds/paperCupSound'
 import { SETTING_GAP, SETTING_R, drinkSpots, gapBetween, plateShape, riceSpots, sakeSpots as sakePlaces, soupSpot as soupPlace, toPlateFrame } from '@/game/service/placeSetting'
-import { SIP_FIZZ, SIP_HOLD, SIP_MOST, ownerLate, sipAfterWork, sipBeat, sipChoice, sipDue, sipHad, sipPlanAt, sipTip, type SipBeat, type SipLook, type SipPlan, type SipWho } from '@/game/service/selfDrink'
+import { SIP_FIZZ, SIP_MOST, ownerLate, sipAfterWork, sipBeat, sipChoice, sipDue, sipHad, sipPlanAt, sipTip, type SipBeat, type SipLook, type SipPlan, type SipWho } from '@/game/service/selfDrink'
 import { binOf, toss, type BinKind } from '@/game/service/bins'
 import { FigureHit } from '@/scene/people/FigureHit'
 import { PLACE_BUSY } from '@/scene/people/crewActing'
@@ -57,7 +57,7 @@ import { BUNCH, type BunchPhase } from '@/game/staff/skewerBunch'
 import { QUALITY } from '@/scene/render/quality'
 import type { GuestView } from '@/game/types'
 import { guestLabel, kindOf } from '@/data/guests'
-import { folkTop, FolkFigure, FolkWarm, SEAT as FOLK_SEAT, BENCH_SEAT, folkSpec, FOLK_HAND_REST, GRIP_SIDE } from '@/scene/people/FolkFigure'
+import { folkTop, FolkFigure, FolkWarm, SEAT as FOLK_SEAT, BENCH_SEAT, folkSpec, FOLK_HAND_REST, GRIP_SIDE, GULPS_AS } from '@/scene/people/FolkFigure'
 import { delayOf, FADE_S, paceOf } from '@/game/staff/commute'
 import { abandoned, askew, leftAs, nextStool, standBehind, STOOL_TIDY_S, tidyAt, tidyBend, tidyGrip, TIDY_LEAN, type StoolRest } from '@/game/staff/stoolTidy'
 import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnClear, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
@@ -86,6 +86,18 @@ const toastSide = (o: ToastSide, s: Shown, nowMs: number) => {
   o.busy = (HANDS_BUSY.get(s.id) ?? 0) >= 2 || gasshoOn(s.gassho, nowMs) || !!s.wipeAt || s.phase !== 'sit'
   return o
 }
+/** (item 1868) each mouthful one's swallowed heard once, as it goes down, from where they are: `lips` how far through the time it's at them (0..1), `way` what
+ * it's drunk from (game/guests/gulp). How many of this sip's have gone down kept by whose it is */
+const GULPED = new WeakMap<Shown, number>()
+const gulpHeard = (s: Shown, lips: number, way: SipWay, o: THREE.Object3D | undefined) => {
+  const was = GULPED.get(s) ?? 0
+  if (lips <= 0 || lips >= 1.2) { if (was) GULPED.set(s, 0); return }
+  const who = GULPS_AS[folkSpec(s.id).face], n = gulpsDown(lips, gulpsOf(who, way))
+  if (n <= was) return
+  GULPED.set(s, n)
+  if (o) sipGulp(o.getWorldPosition(GULP_AT_W), GULPER[who].low, GULPER[who].big)
+}
+const GULP_AT_W = new THREE.Vector3()
 /** (item 1529) a toast let go of part way, one of them up off their stool: their sip on from where it stands (game/guests/motionCues'
  * toastLetGo), not toasted again this visit */
 const endToast = (s: Shown, now: number) => {
@@ -96,7 +108,8 @@ const endToast = (s: Shown, now: number) => {
 }
 import { GASSHO_LEAD, GASSHO_SAY, GASSHO_WAIT, gasshoOn, saysItadaki, type PairChat } from '@/game/guests/pairTalk'
 import { askMotion } from '@/game/guests/motion'
-import { TOAST_ANSWER, TOAST_SAY, doesCue, sipLength, toastK, toastLetGo, toastsNow, type ToastSide } from '@/game/guests/motionCues'
+import { TOAST_ANSWER, TOAST_SAY, doesCue, sipLength, toastK, toastLetGo, toastSipK, toastsNow, type ToastSide } from '@/game/guests/motionCues'
+import { atLips, gulpAt, GULPER, gulpsDown, gulpsOf, sipShare, type Gulp, type SipWay } from '@/game/guests/gulp'
 import { MOTIONS } from '@/data/motions'
 import { pairChatFrame, pairLines } from './guestbar/pairChat'
 import { PILE_LINE, bossCleans, pileLeft, staffSink } from '@/game/service/sinkPile'
@@ -144,7 +157,7 @@ import { Later } from '@/scene/render/Later'
 import { designOf } from '@/shops/grill/kitchen/wareDesigns'
 import { DiningWall, ShopProps } from './DiningRoom'
 import { SakeCup } from './dining/cups'
-import { cupHalf, cupped, emptyHalf, SHELF_TILT, riseAt, SLIDE_S } from './dining/drinkKinds'
+import { cupHalf, cupped, emptyHalf, SHELF_TILT, riseAt, sipWayOf, SLIDE_S } from './dining/drinkKinds'
 import { rankStep, shelfLayout, shelfTall } from './dining/shelves'
 import { drinksAt } from './dining/drinkChill'
 import { FridgeGlow, FRIDGE_GLOW_OUT } from './dining/fridge'
@@ -155,10 +168,10 @@ import { pulpTierFor } from '@/game/guests/takeoutPack'
 import { endKitchen, PULP_PACK } from './bar'
 import { drawerOpens, paysByCard, tabletActive, tenderOf } from '@/game/money/till'
 import { CARRIER, hasCarrier, invoiceTimes, payK, paySpan, payU, RUNG_K, rungLines, TORN_K, totalAt } from '@/game/money/invoice'
-import { CHAIR_ON, CHAIR_SIDE, chairHop, chairOffYaw, chairOn, payPace, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
+import { CHAIR_ON, CHAIR_SIDE, chairBody, chairHop, chairOffYaw, newChairBody, payPace, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
 import { BAG_GRIP, BAG_S, STAND_PUT_S, TAKE_AT, TAKE_S, alongWay, standPutK, standPutLift, bagFrom, bagPose, bagReady, bagStep, carriedAt, ease as eased, newBagClock, newBagPose, reaches, takeWay, type BagClock, type BagFrom, type Giver, type Pt } from '@/game/guests/bagGive'
 import { BAG_OVER, TILL_FRAME, bagDone, bagSeat, bagsIn, seatIn } from '@/shops/grill/till/bagOver'
-import { COUNTER_WHO, managerSat, payAt as payingAt, PAYING, stepUp, stoolIn, takesPay } from '@/shops/grill/till/paying'
+import { COUNTER_WHO, holdChair, managerSat, payAt as payingAt, PAYING, stepUp, stoolIn, takesPay } from '@/shops/grill/till/paying'
 import { PHONE, phoneFirst, phoneHoldsPay, phoneSeat, phoneStep, phoneStop } from '@/shops/grill/till/phoneState'
 import { spareFirst, spareLeft } from '@/shops/grill/till/spareHands'
 import { platformOf } from '@/data/platforms'
@@ -1002,7 +1015,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * those asked to get down (`tillOff`: gone once they're down) */
   const tillSits = useRef(new Map<object, { k: number; yaw0: number; wait: number; from: number | null; shown: number | null }>())
   const tillOff = useRef(new Set<object>())
-  const TILL_SIT = useMemo(() => ({ seat: new THREE.Vector3(), ahead: new THREE.Vector3(), on: { up: 0, fwd: 0, side: 0, over: 0, lift: 0, turn: 0 } }), [])
+  const TILL_SIT = useMemo(() => ({ seat: new THREE.Vector3(), ahead: new THREE.Vector3(), on: newChairBody(), stand: { x: 0, y: 0, z: 0 }, grip: new THREE.Vector3(), rail: null as THREE.Object3D | null }), [])
   /** `who` drawn (`o`) at `pos` (where they stand by the chair, the bar's frame, `o` there already, at their height) facing `yaw`, `up` onto the chair or not:
    * on their way onto it, up on it or on their way off it (`o`'s place, turn and `sat`); the frame they're down on their feet beside it again, the way they're
    * facing then, for whoever walks them on to go on from (else null: nothing done to `o` off it) */
@@ -1018,23 +1031,28 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (chairHop(was, ts.k)) o.userData.hopAt = performance.now()
     // (their soft shadow on the floor only while they're on it, as the cashier's (roasting/crewWalk))
     const shade = blobOf(o)
-    if (shade) shade.visible = ts.k < 0.12
-    if (ts.k <= 0 && !up) { tillSits.current.delete(who); o.userData.sat = undefined; return ts.shown }
+    if (shade) shade.visible = ts.k < CHAIR_ON.rail[0]
+    if (ts.k <= 0 && !up) { tillSits.current.delete(who); o.userData.sat = o.userData.reachR = undefined; return ts.shown }
     if (!fb || !m) return null
     m.updateWorldMatrix(true, false)
     const T = TILL_SIT, seat = fb.worldToLocal(m.getWorldPosition(T.seat))
     fb.worldToLocal(T.ahead.set(0, 0, -1).applyMatrix4(m.matrixWorld)).sub(seat)
-    const sy = Math.atan2(T.ahead.x, T.ahead.z), c = chairOn(ts.k, T.on), fx = Math.sin(sy), fz = Math.cos(sy), y0 = o.position.y
-    const dx = seat.x - pos.x, dz = seat.z - pos.z, f = dx * fx + dz * fz
-    o.position.set(pos.x + fx * f * c.fwd + (dx - fx * f) * c.side, y0 + (seat.y - y0) * (c.up + c.lift * CHAIR_ON.lift), pos.z + fz * f * c.fwd + (dz - fz * f) * c.side)
-    // (item 1546: getting down, turned toward the way out as they come down (counterCrew's chairOffYaw), landing facing the way they go: turned back to how
-    // they'd come up, they landed facing the chair, and their facing jumped a quarter round in a frame as they were walked on; asked down before they'd
-    // turned to the counter, back round to how they came)
+    const sy = Math.atan2(T.ahead.x, T.ahead.z)
+    // (item 1546: getting down, turned toward the way out once the chair's pushed in (counterCrew's chairOffYaw), facing the way they go: turned back to how
+    // they'd come up, their facing jumped a quarter round in a frame as they were walked on; asked down before they'd turned to it, back round to how they came)
     if (go < 0 && ts.from === null) ts.from = was >= CHAIR_ON.turn[1] ? chairOffYaw(sy) : ts.yaw0
     else if (ts.k >= 1 && go >= 0) ts.from = null
-    const from = ts.from ?? ts.yaw0
-    o.rotation.y = ts.shown = from + Math.atan2(Math.sin(sy - from), Math.cos(sy - from)) * c.turn
-    o.userData.sat = ts.k
+    // (item 1859: the chair pulled out by them, sat on and drawn in, as its cashier does (counterCrew's chairBody))
+    T.stand.x = pos.x; T.stand.y = o.position.y; T.stand.z = pos.z
+    const c = chairBody(ts.k, T.stand, seat, sy, ts.from ?? ts.yaw0, T.on)
+    o.position.set(c.x, c.y, c.z)
+    o.rotation.y = ts.shown = c.yaw
+    o.userData.sat = c.sat
+    holdChair(c.chair)
+    if (c.hold > 0.5 && !T.rail?.parent) T.rail = scene.getObjectByName('till-chair-grip') ?? null
+    const held = c.hold > 0.5 ? T.rail : null
+    if (held) { held.updateWorldMatrix(true, false); o.userData.reachR = held.getWorldPosition(T.grip) }
+    else if (o.userData.reachR === T.grip) o.userData.reachR = undefined
     return null
   }
   /** (item 1546) whether `who`'s up on the chair to ring up, and not asked down off it (tillSit): the customer's held till they are (tillCall's `there`), and their
@@ -1994,6 +2012,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const host = sd ? STRAY.hosts[sd.unit] : to ? STRAY.hosts[to[0]] : undefined
     if (!host || !f || !to) return
     const S = OWN_HELD[wi], Hd = OWN_HANDS[wi], boss = !!w.sipOwner
+    o.userData.sipHead = o.userData.sipPuff = undefined
     o.updateWorldMatrix(true, false)
     host.updateWorldMatrix(true, false)
     const oQ = o.getWorldQuaternion(OWN_Q)
@@ -2042,12 +2061,21 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (!b || b.beat === 'rest') S.at.copy(chest)
       else {
         // (up to the lips tipped a little, tipped on up there as it's drunk, down again upright: its top on the lips (`near` 1))
-        const th = sipTip(b.i, w.sipN ?? 2)
-        let tilt = 0, near = 0
+        // (item 1868: a mouthful at a time, tipped a little further each (game/guests/gulp), the head back with it and a nod as each goes down: told to
+        // their figure (sipHead, sipPuff), and their lips where that has them)
+        const th = sipTip(b.i, w.sipN ?? 2), me = GULPER[boss ? 'owner' : 'woman']
+        let tilt = 0, near = 0, back = 0
         if (b.beat === 'up') { const e = kitEase(b.k); tilt = OWN_TIP0 * e; near = e }
-        else if (b.beat === 'hold') { tilt = OWN_TIP0 + (th - OWN_TIP0) * kitEase(b.k / 0.35); near = 1 }
-        else { const e = kitEase(b.k); tilt = th * (1 - e); near = 1 - e }
-        OWN_A.copy(boss ? OWN_MOUTH_BOSS : OWN_MOUTH).addScaledVector(OWN_AXIS.set(0, Math.cos(tilt), -Math.sin(tilt)), -reach)
+        else if (b.beat === 'hold') {
+          const g = gulpAt(b.k, OWN_GULPS, OWN_GULP)
+          tilt = OWN_TIP0 + (th - OWN_TIP0) * (0.3 * kitEase(b.k / 0.1) + 0.7 * g.tip); near = 1
+          back = OWN_BACK * (0.25 * kitEase(b.k / 0.1) + 0.75 * g.tip) - OWN_NOD * me.big * g.down
+          o.userData.sipPuff = me.big * g.puff
+        }
+        else { const e = kitEase(b.k); tilt = th * (1 - e); near = 1 - e; back = OWN_BACK * (1 - e) }
+        o.userData.sipHead = back
+        const neck = boss ? OWN_NECK_BOSS : OWN_NECK
+        OWN_A.copy(boss ? OWN_MOUTH_BOSS : OWN_MOUTH).setY((boss ? OWN_MOUTH_BOSS : OWN_MOUTH).y - neck).applyAxisAngle(OWN_X, -back).setY(OWN_A.y + neck).addScaledVector(OWN_AXIS.set(0, Math.cos(tilt), -Math.sin(tilt)), -reach)
         S.at.lerpVectors(chest, OWN_A, near)
         S.q.setFromAxisAngle(OWN_X, -tilt).multiply(STRAY_TURN)
       }
@@ -6784,6 +6812,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             else s.soupSipAt = now
           }
         } else if (s.soupSipAt !== undefined && clock.current - s.soupSipAt >= SOUP_SIP_S) s.soupSipAt = undefined
+        // (item 1868: each mouthful heard as it goes down (their figure's swallows, FolkFigure's: game/guests/gulp), the drink's and the soup's)
+        {
+          const lips = s.sipAt !== undefined ? atLips(sipShare(toastSipK(clock.current - s.sipAt, SIP_S, !!s.toast))) : s.soupSipAt !== undefined ? ((clock.current - s.soupSipAt) / SOUP_SIP_S - 0.42) / 0.26 : -1
+          gulpHeard(s, lips, s.sipAt === undefined ? 'bowl' : s.drink ? sipWayOf(s.drink as DrinkId) : 'cup', groups.current.get(s.id))
+        }
         // (now and then, while they wait, off to the toilet: their kind's own)
         const guest = guestsRef.current.find((x) => x.id === s.id)
         if (guest) s.items = guest.items
@@ -7029,6 +7062,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           } else P.copy(b.beat === 'pull' || b.beat === 'grope' || (b.beat === 'done' && !run.cup) ? sp.tube
             : b.beat === 'toss' || (b.beat === 'done' && !run.keep) ? sp.bin : sp.taps)
           if (b.beat === 'drink') back = SIP_BACK * waterEase(Math.min(1, (s.t - b.at) / SIP_BACK_S))
+          // (item 1868: drunk off there, each mouthful heard)
+          gulpHeard(s, b.beat === 'drink' ? (b.k - 0.16) / 0.68 : -1, 'cup', g)
           if (back) {
             const ox = sp.taps.x - sp.face.x, oz = sp.taps.z - sp.face.z, ol = Math.hypot(ox, oz) || 1
             P.x += (ox / ol) * back; P.z += (oz / ol) * back
@@ -12289,9 +12324,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (!sd || w.sipOwner !== ownerServes) sipEnd('off')
         else {
           const b = sipBeat(w.t, n, OWN_BEAT_T), T = OWN_TICK[wi]
-          if (b && b.beat === 'hold' && b.k * SIP_HOLD >= 0.3) {
-            const gi = b.i * 16 + Math.floor((b.k * SIP_HOLD - 0.3) / OWN_GULP)
-            if (gi !== T.gulp) { T.gulp = gi; sipGulp(OWN_HANDS[wi].right) }
+          if (b && b.beat === 'hold') {
+            // (item 1868: as each mouthful goes down)
+            const down = gulpsDown(b.k, OWN_GULPS), gi = b.i * 16 + down
+            if (down > 0 && gi !== T.gulp) { T.gulp = gi; sipGulp(OWN_HANDS[wi].right, w.sipOwner ? GULPER.owner.low : 1.05, w.sipOwner ? 1.1 : 0.8) }
           }
           if (b && b.i === 0 && b.beat === 'rest' && !w.sipSaid) {
             w.sipSaid = true
@@ -14430,6 +14466,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (wi < STRAY_HELD.length) STRAY_HELD[wi].set = false
       // (item 1300: a drink of their own in hand, or the hand out to it: sipPose)
       if (o && sipReach) sipPose(wi, w, o)
+      else if (o && o.userData.sipHead !== undefined) o.userData.sipHead = o.userData.sipPuff = undefined
       // (item 1829: the used skewers in their hands and their hands on them (guestbar/skewersGo))
       const sb = serverSkewers.current, sk = SK_OF[w.phase]
       if (sb && o && frame.current && (sk || sb.userData.by === wi)) {
@@ -16404,9 +16441,10 @@ const OWN_FRONT = 0.75, OWN_GRAB = 1.05, OWN_OUT = 1.45, OWN_TAKEN = 1.85, OWN_S
  * stockerLoad's 1.81; the fridges' top two shelves are over it, their drinks' middles 1.96 to 2.53 up, the second shelf's 1.53) */
 const OWN_REACH = 1.81
 /** (item 1300) opening it: the left hand at its top by OWN_LEFT_IN (OWN_ON_TOP over it, their own frame), the cap turned or the tab pulled
- * (heard) at OWN_CRACK, the hand back at their side by OWN_LEFT_OUT, opened by OWN_OPEN_S; a gulp heard every OWN_GULP of a mouthful held
- * tipped up (after its first 0.3) */
-const OWN_LEFT_IN = 0.3, OWN_CRACK = 0.7, OWN_LEFT_OUT = 0.95, OWN_OPEN_S = 1.25, OWN_GULP = 0.43, OWN_ON_TOP = 0.02
+ * (heard) at OWN_CRACK, the hand back at their side by OWN_LEFT_OUT, opened by OWN_OPEN_S; item 1868: how many go down each time it's held
+ * tipped up; how far the head goes back with it and nods as each does; and how high their necks are, for where that puts their lips */
+const OWN_LEFT_IN = 0.3, OWN_CRACK = 0.7, OWN_LEFT_OUT = 0.95, OWN_OPEN_S = 1.25, OWN_ON_TOP = 0.02
+const OWN_GULPS = 3, OWN_BACK = 0.3, OWN_NOD = 0.08, OWN_NECK = 0.64, OWN_NECK_BOSS = 0.58, OWN_GULP: Gulp = { tip: 0, puff: 0, down: 0 }
 /** (item 1300) their lips and before their chest (their own frame: the staff's figure, the owner's), where a drink's top is put to the lips
  * and where it's held between mouthfuls; how far it's tipped as it comes up to the lips. Their mouths are painted on the face's patch
  * (blender/boss.py: the head a ball 0.27 round about 0.80 up, the patch 8 mm off it from 0.17 under its middle to 0.13 over; scene/

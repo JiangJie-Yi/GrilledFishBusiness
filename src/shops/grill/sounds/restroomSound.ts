@@ -1366,15 +1366,21 @@ export function drinkOpenSound(kind: 'can' | 'pet' | 'glass' | 'pack', at: THREE
 
 /** (item 1300) a mouthful going down, heard at `at` (where the drinker is): a low glug falling in pitch (the boss's gulpSound, heard from
  * where they are) */
-export function sipGulp(at: THREE.Vector3) {
+// (item 1868, the owner's 「且會有咕嚕咕嚕聲」: 咕, falling, then 嚕 after it, a bubble coming up; `low` how high it is (1 a grown man's, a child's higher),
+// `big` how big a mouthful)
+export function sipGulp(at: THREE.Vector3, low = 1, big = 1) {
   const a = ctx()
   const { near, pan } = heard(at)
   if (!a || near < 0.05 || !gate('sipGulp', 180)) return
-  const t = a.currentTime, o = out(a, 0.16 * near, pan)
+  const t = a.currentTime, o = out(a, 0.2 * near * (0.55 + 0.45 * big), pan)
   const s = a.createOscillator(); s.type = 'sine'
-  s.frequency.setValueAtTime(230 + Math.random() * 40, t); s.frequency.exponentialRampToValueAtTime(95, t + 0.13)
-  const g = a.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.8, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16)
-  s.connect(g).connect(o); s.start(t); s.stop(t + 0.18)
+  s.frequency.setValueAtTime((230 + Math.random() * 40) * low, t); s.frequency.exponentialRampToValueAtTime(95 * low, t + 0.11)
+  const g = a.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.8, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13)
+  s.connect(g).connect(o); s.start(t); s.stop(t + 0.15)
+  const r = a.createOscillator(); r.type = 'sine'
+  r.frequency.setValueAtTime(130 * low, t + 0.1); r.frequency.exponentialRampToValueAtTime((285 + Math.random() * 40) * low, t + 0.16); r.frequency.exponentialRampToValueAtTime(150 * low, t + 0.22)
+  const q = a.createGain(); q.gain.setValueAtTime(0, t + 0.1); q.gain.linearRampToValueAtTime(0.5, t + 0.125); q.gain.exponentialRampToValueAtTime(0.0001, t + 0.23)
+  r.connect(q).connect(o); r.start(t + 0.1); r.stop(t + 0.25)
 }
 
 /** (item 1381) a bin bag handled, heard at `at`: its plastic crinkling as it's pulled up out of its bin, its neck twisted and tied, shaken

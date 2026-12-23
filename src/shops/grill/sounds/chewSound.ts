@@ -80,6 +80,14 @@ export function gulpSound() {
   const g = a.createGain(); g.gain.value = 0.06
   n.connect(f).connect(g).connect(a.destination)
   n.start(t + 0.05)
+  // (item 1868: 嚕 after it, a bubble coming up, as the shop's: restroomSound's sipGulp)
+  const r = a.createOscillator()
+  r.type = 'sine'
+  r.frequency.setValueAtTime(115, t + 0.1); r.frequency.exponentialRampToValueAtTime(260, t + 0.16); r.frequency.exponentialRampToValueAtTime(135, t + 0.23)
+  const q = a.createGain()
+  q.gain.setValueAtTime(0, t + 0.1); q.gain.linearRampToValueAtTime(0.08, t + 0.125); q.gain.exponentialRampToValueAtTime(0.0001, t + 0.24)
+  r.connect(q).connect(a.destination)
+  r.start(t + 0.1); r.stop(t + 0.26)
 }
 
 /** (items 461, 469) a sizzle: egg going into a hot pan, or what's let down into the fryer's oil: a hiss of high noise with crackle in it,

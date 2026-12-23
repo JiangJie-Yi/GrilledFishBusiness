@@ -70,19 +70,32 @@ export const sideUp = (k: number) => ease(0, 0.62, k)
 export const sideOver = (k: number) => ease(0.36, 1, k)
 
 /**
- * (item 1546, the owner's 「老闆上椅子的時候有點怪」; item 1413) up onto the till's high chair from beside it on its left, and down off it the other way
- * round; `k` 0 stood beside it .. 1 sat (getting down, 1 .. 0), over CHAIR_ON.s (the game's seconds). Stood behind it, as they were, they were in its
- * kumiko back; and its left's the low stool, 6.5 cm off it tucked in: they stand behind the stool's corner, by the chair's back leg (CHAIR_SIDE), spring up
- * to the seat's height, quick off the floor and slowing at the top (`up`, of the way up), turning to the counter once their feet are off the floor (`turn`,
- * of the way round from how they stood: turned on the floor, their front went round into the stool's seat's back edge and their hand into the takeaways'
- * bags), then, up over the stool's corner, forward to the seat's depth (`fwd`, of the way toward the counter: past the chair's back post before they're
- * in front of it; a little past it as they go across, CHAIR_ON.ahead of it at the most, and back onto its middle as they land: their back off its posts)
- * and across onto it (`side`, of the way along), lifted a little over its edge on the way (`lift`, 1 halfway over, times CHAIR_ON.lift of the seat's
- * height) and down onto it. Their squash and stretch is the caller's at `springAt` (the spring) and `seatAt` (down onto it), and getting down at `pushAt`
- * (off it) and `feetAt` (down on their feet)
+ * (item 1859, the owner's 「老闆上椅子時，是直接飛上去的…我希望他能夠拉開椅子然後在坐上椅子」) onto the till's chair, whoever sits on it, and off it the other way round;
+ * `k` 0 stood beside it, it in under the counter's top .. 1 sat at the counter, over CHAIR_ON.s (the game's seconds), a beat at a time: turned to it, a hand
+ * out to its back (`reach`, `hold`); it pulled out from under the counter and round to them (`pull`: its legs over the boards); the hand off it, round
+ * to the counter as they step up on its rail (`rail`, RAIL_UP of the way up) and over onto its seat (`over`, a hair over it), and down on it (`land`), it
+ * still under them; then drawn in to the counter with them on it, in two goes (`scoot`). They'd sprung up beside it to its seat's height and gone across
+ * through the air. Beside it on its left, behind the low stool's corner (CHAIR_SIDE), there's no room before it to sit down from, a round body as wide as
+ * the way in; turned to them as it's pulled out, its open side's to them, its back post out of the way they go (item 1546's gone round by the front of it).
+ * Their squash and stretch is the caller's at `railAt` (off the floor) and `seatAt` (down onto it), and getting down at `pushAt` (off it) and `feetAt`
  */
-export const CHAIR_ON = { s: 1.15, up: [0.1, 0.42], fwd: [0.36, 0.6], side: [0.56, 0.92], turn: [0.16, 0.36], lift: 0.08, ahead: 0.12, springAt: 0.02,
-  seatAt: 0.9, pushAt: 0.93, feetAt: 0.12 } as const
+export const CHAIR_ON = { s: 2.7, turn: [0, 0.09], reach: [0.05, 0.12], pull: [0.12, 0.33], off: [0.33, 0.4], face: [0.36, 0.56], rail: [0.4, 0.47], over: [0.5, 0.64], land: [0.64, 0.7],
+  scoot: [[0.77, 0.86], [0.89, 0.98]], railAt: 0.405, seatAt: 0.69, pushAt: 0.7, feetAt: 0.41 } as const
+/** how far up (of the way to its seat) its side rail has them, and how far along by then; how far over its seat they come across it (of its height) */
+export const RAIL_UP = 0.42, RAIL_ALONG = 0.1, OVER_SEAT = 0.1
+/** the chair itself (the till's units): in under the counter's top with nobody on it (`in`: its front legs to a centimetre off the counter's low shelf), and
+ * out to be sat on, turned to whoever's beside it (`turn`, radians), a little back of its place (`back`) and off it (`aside`): its corners clear of the low stool
+ * and the takeaways' table */
+export const CHAIR_TUCK = { in: 0.13, back: 0.03, turn: 0.46, aside: 0.02 } as const
+export type ChairAt = { inward: number; aside: number; turn: number }
+/** where it is at `p` (0 in under the counter .. 1 pulled out .. 2 drawn in with someone on it), from where it's sat on at the counter */
+export function chairAt(p: number, out: ChairAt): ChairAt {
+  const o = Math.min(1, Math.max(0, p)), at = Math.min(1, Math.max(0, p - 1))
+  out.inward = CHAIR_TUCK.in * (1 - o) - CHAIR_TUCK.back * o * (1 - at)
+  out.turn = CHAIR_TUCK.turn * ease(0.25, 1, o) * (1 - at)
+  out.aside = CHAIR_TUCK.aside * ease(0.25, 1, o) * (1 - at)
+  return out
+}
 /** (item 1546) where they stand to get onto the chair, from its seat's mark (guestbar/register's cashier-seat: the till's frame, x along the counter, + the
  * stool's other way; z back from it): behind the low stool's back corner, tucked in, and clear of the chair's back leg; on the floor. `lane`: how far along
  * from there toward the kitchen the way in behind the stool begins, at the kitchen's edge level with it (a server called round to ring up comes in by it:
@@ -91,29 +104,54 @@ export const CHAIR_ON = { s: 1.15, up: [0.1, 0.42], fwd: [0.36, 0.6], side: [0.5
  * back post at 4 cm nearer */
 export const CHAIR_SIDE = { x: -0.51, z: 0.21, lane: -0.34 } as const
 /** (item 1546) which way they face once down off the chair (radians about the up axis, as `seatYaw`, the way its seat faces, is): a quarter round from
- * it toward the way out behind the low stool (CHAIR_SIDE.lane's side), the same way round as they turned onto it, turned as they come down (chairOn's
- * `turn`, from this getting down). Turned back to how they'd come in, they landed facing the chair, then walked off backwards turning half round; and a
- * server's facing jumped a quarter round in a frame as they set off */
+ * it toward the way out behind the low stool (CHAIR_SIDE.lane's side), turned to once the chair's pushed back in (chairOn's `aim`, from this getting down).
+ * Turned back to how they'd come in, they walked off backwards turning half round; and a server's facing jumped a quarter round in a frame as they set off */
+/** (item 1859) how far round from the way its seat faces they turn to take hold of its back, stood beside it */
+export const CHAIR_AIM = 1.45
 export const chairOffYaw = (seatYaw: number) => seatYaw - Math.sign(CHAIR_SIDE.lane) * (Math.PI / 2)
-export type ChairOn = { up: number; fwd: number; side: number; over: number; lift: number; turn: number }
+/** `along` how far from where they stood to its seat; `up` to its height; `chair` where the chair is (chairAt); `aim` turned to it, `face` round to the counter; `hold`
+ * a hand on its back; `sat` how far they hold themselves as sat (scene/people/StaffFigure) */
+export type ChairOn = { along: number; up: number; chair: number; aim: number; face: number; hold: number; sat: number }
+export const newChairOn = (): ChairOn => ({ along: 0, up: 0, chair: 0, aim: 0, face: 0, hold: 0, sat: 0 })
 export function chairOn(k: number, out: ChairOn): ChairOn {
-  const x = Math.min(1, Math.max(0, k)), u = Math.min(1, Math.max(0, (x - CHAIR_ON.up[0]) / (CHAIR_ON.up[1] - CHAIR_ON.up[0])))
-  // (as a jump is: quick off the floor, slowing at the top; and down off it, slow off the seat and quicker to the floor)
-  out.up = 1 - (1 - u) * (1 - u)
-  // (and a little past the seat's depth as they go across onto it, back onto its middle as they land: leant on over it, as one scoots onto a high seat)
-  out.fwd = ease(CHAIR_ON.fwd[0], CHAIR_ON.fwd[1], x) + CHAIR_ON.ahead * Math.sin(Math.PI * Math.min(1, Math.max(0, (x - CHAIR_ON.side[0]) / (1 - CHAIR_ON.side[0]))))
-  out.side = ease(CHAIR_ON.side[0], CHAIR_ON.side[1], x)
-  out.over = ease(CHAIR_ON.fwd[0], CHAIR_ON.side[1], x)
-  out.lift = Math.sin(Math.PI * out.over)
-  // (turned to face as the seat does before they're over it: of the way round from how they stood)
-  out.turn = ease(CHAIR_ON.turn[0], CHAIR_ON.turn[1], x)
+  const x = Math.min(1, Math.max(0, k)), C = CHAIR_ON, on = (r: readonly [number, number]) => ease(r[0], r[1], x)
+  out.aim = on(C.turn)
+  out.hold = on(C.reach) * (1 - on(C.off))
+  // (its legs catch on the boards and give: a quick start, then a slow pull)
+  const pull = Math.min(1, Math.max(0, (x - C.pull[0]) / (C.pull[1] - C.pull[0])))
+  out.chair = 1 - (1 - pull) * (1 - pull) * (1 + 0.35 * pull) + 0.55 * on(C.scoot[0]) + 0.45 * on(C.scoot[1])
+  out.face = on(C.face)
+  const rail = on(C.rail), over = on(C.over)
+  out.along = RAIL_ALONG * rail + (1 - RAIL_ALONG) * over
+  // (up on its rail, a moment there, up over its seat's edge as they go across, and down on it)
+  const up = Math.min(1, Math.max(0, (x - C.over[0]) / 0.07))
+  out.up = RAIL_UP * rail + (1 + OVER_SEAT - RAIL_UP) * up * (2 - up) - OVER_SEAT * on(C.land)
+  out.sat = ease(C.over[0] + 0.05, C.land[1], x)
   return out
 }
-/** whether last frame's `a` to this frame's `b` passes a moment their squash and stretch is set off: getting on (`b` more) the spring off the floor
- * and down onto the seat; getting off (`b` less) the push off the seat and down on their feet beside it */
+/** whether last frame's `a` to this frame's `b` passes a moment their squash and stretch is set off: getting on (`b` more) the step up off the floor and
+ * down onto the seat; getting off (`b` less) the push off the seat and down on their feet beside it */
 const past = (a: number, b: number, at: number) => (a < at) !== (b < at)
 export const chairHop = (a: number, b: number) =>
-  b > a ? past(a, b, CHAIR_ON.springAt) || past(a, b, CHAIR_ON.seatAt) : b < a && (past(a, b, CHAIR_ON.pushAt) || past(a, b, CHAIR_ON.feetAt))
+  b > a ? past(a, b, CHAIR_ON.railAt) || past(a, b, CHAIR_ON.seatAt) : b < a && (past(a, b, CHAIR_ON.pushAt) || past(a, b, CHAIR_ON.feetAt))
+type P3 = { x: number; y: number; z: number }
+export type ChairBody = ChairOn & { x: number; y: number; z: number; yaw: number }
+export const newChairBody = (): ChairBody => ({ ...newChairOn(), x: 0, y: 0, z: 0, yaw: 0 })
+const CHAIR_NOW: ChairAt = { inward: 0, aside: 0, turn: 0 }
+const round = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k
+/** (item 1859) one `k` of the way onto the chair from `stand` beside it to its `seat` at the counter (facing `seatYaw`; both in their own frame, y up), turned
+ * `from` as they began: where they are and how they're turned, riding it as it's drawn in */
+export function chairBody(k: number, stand: P3, seat: P3, seatYaw: number, from: number, out: ChairBody): ChairBody {
+  chairOn(k, out)
+  const c = chairAt(out.chair, CHAIR_NOW), dx = seat.x - stand.x, dz = seat.z - stand.z
+  // (its frame's units in theirs: by how far apart the two are)
+  const u = Math.hypot(dx, dz) / Math.hypot(CHAIR_SIDE.x, CHAIR_SIDE.z), fx = Math.sin(seatYaw), fz = Math.cos(seatYaw)
+  out.x = stand.x + (dx + (-fz * c.aside + fx * c.inward) * u * out.sat) * out.along
+  out.z = stand.z + (dz + (fx * c.aside + fz * c.inward) * u * out.sat) * out.along
+  out.y = stand.y + (seat.y - stand.y) * out.up
+  out.yaw = round(round(from, seatYaw - CHAIR_AIM, out.aim), seatYaw + c.turn, out.face)
+  return out
+}
 
 /**
  * (item 1546; item 1413) the low stool in under the counter's top while nobody's on it: the way to the chair is behind it (the takeaways' barrel 16 cm

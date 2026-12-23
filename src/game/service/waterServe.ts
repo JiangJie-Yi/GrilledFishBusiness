@@ -43,7 +43,7 @@ export const tossOwn = (c: PaperCups): PaperCups => tossCup(binRoom(c) ? c : bin
 
 /** the cup's way, beat by beat (s): pulled out of the tube and over under the tap, turned mouth up; filled; brought to them; drunk; to the bin */
 export type ServeBeat = 'pull' | 'pour' | 'bring' | 'drink' | 'toss' | 'done'
-export const SERVE_S: Record<Exclude<ServeBeat, 'done'>, number> = { pull: 0.75, pour: 1.7, bring: 0.85, drink: 1.6, toss: 0.7 }
+export const SERVE_S: Record<Exclude<ServeBeat, 'done'>, number> = { pull: 0.75, pour: 1.7, bring: 0.85, drink: 1.9, toss: 0.7 }
 const ORDER = ['pull', 'pour', 'bring', 'drink', 'toss'] as const
 /** when a beat begins (s) */
 export function serveAt(beat: ServeBeat): number {
@@ -62,7 +62,8 @@ const ease = (x: number) => { const k = Math.max(0, Math.min(1, x)); return k * 
 export const BRING_MPS = 4.4
 export const bringPace = (metres: number) => Math.min(1, (SERVE_S.bring * BRING_MPS) / Math.max(0.01, metres))
 /** how many swallows it goes down in, and how far through the drink each is */
-export const GULPS = [0.3, 0.52, 0.74] as const
+// (item 1868: as each goes down at their lips: benchSip, three mouthfuls (game/guests/gulp's gulpsDown); 1.6 s of it all, and at the lips a third of it)
+export const GULPS = [0.37, 0.55, 0.73] as const
 /** how much is in the cup (0..1): up as the tap runs, down a third with each swallow */
 export function serveFull(t: number): number {
   const { beat, k } = serveBeat(t)
@@ -75,10 +76,14 @@ export function serveFull(t: number): number {
 /** a customer's sip of it on the bench (FolkFigure's: the hand out to the cup by SIP_IN, put back down at SIP_OUT): its whole length, so the cup's in
  * their hand just as long as the drink beat; how far into it they are `t` seconds into the cup's way (-1: not) */
 export const SIP_IN = 0.2, SIP_OUT = 0.86
+const BENCH_LIPS = [0.2, 0.84] as const
 export const BENCH_SIP_S = SERVE_S.drink / (SIP_OUT - SIP_IN)
 export function benchSip(t: number): number {
   const k = (t - (serveAt('drink') - SIP_IN * BENCH_SIP_S)) / BENCH_SIP_S
-  return k < 0 || k >= 1 ? -1 : k
+  if (k < 0 || k >= 1) return -1
+  // (item 1868: at their lips from BENCH_LIPS's first to its last of the drink beat, as the figure has it there from 0.42 to 0.66 of a sip)
+  const x = (k - SIP_IN) / (SIP_OUT - SIP_IN), [a, b] = BENCH_LIPS
+  return x <= 0 || x >= 1 ? k : x < a ? SIP_IN + (0.42 - SIP_IN) * (x / a) : x < b ? 0.42 + 0.24 * ((x - a) / (b - a)) : 0.66 + (SIP_OUT - 0.66) * ((x - b) / (1 - b))
 }
 
 /** the bottle knocked (a press on it): its rocking on its seat (radians, `t` seconds after), dying away; and the water in it, slower to settle */

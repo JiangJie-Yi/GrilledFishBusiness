@@ -57,10 +57,10 @@ feature('飲水機：老闆自己動手裝水', () => {
       expect(serveFull(serveAt('bring') + 0.1)).toBe(1)
     })
     and('喝的時候一口一口降下去，丟的時候是空的', () => {
-      const at = serveAt('drink'), n = Array.from({ length: 17 }, (_, i) => serveFull(at + i * 0.0999))
+      const at = serveAt('drink'), n = Array.from({ length: 20 }, (_, i) => serveFull(at + i * 0.0999))
       for (let i = 1; i < n.length; i++) expect(n[i]).toBeLessThanOrEqual(n[i - 1] + 1e-9)
       expect(n[0]).toBeCloseTo(1, 5)
-      expect(n[16]).toBeLessThan(0.01)
+      expect(n[19]).toBeLessThan(0.01)
       expect(serveFull(serveAt('toss') + 0.1)).toBe(0)
     })
     and('整件事六秒內做完', () => { expect(serveAt('done')).toBeLessThan(6) })

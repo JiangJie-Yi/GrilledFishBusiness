@@ -388,7 +388,8 @@ function OwnerWalkerImpl() {
         hips.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5)
         model.position.set(modelAt.current.x, modelAt.current.y + J.y - (J.y * c - J.z * s) - J.y * sq,
           modelAt.current.z + J.z - (J.y * s + J.z * c) - shape.back * down)
-        bowHead(model, shape.nod * down)
+        // (item 1868: and back with a drink, his cheeks out with a mouthful (GuestBar3D's sipPose))
+        bowHead(model, shape.nod * down - ((o.parent?.userData.sipHead as number | undefined) ?? 0))
       }
     }
     const job = sweep !== undefined || mopping !== undefined || toting || scrub !== undefined || floorWipe !== undefined || !!washHands
