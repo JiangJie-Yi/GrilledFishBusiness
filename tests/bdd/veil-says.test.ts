@@ -7,6 +7,7 @@ import { useGLTF } from '@react-three/drei'
 import { afterEach, expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
 import { framesFail } from '@/game/system/veilWait'
+import { stuckWords } from '@/data/loadingLines'
 import { Crash } from '@/ui/screens/Crash'
 import { LoadingScreen } from '@/ui/screens/LoadingScreen'
 
@@ -76,6 +77,13 @@ feature('店還在載入，3D 就出錯了：載入畫面說明一句，給重�
     then('載入畫面說中斷了，正在自動重新載入', (w) => { expect(veil(w).words).toMatch(/3D 畫面中斷了.*自動重新載入/) })
     and('不想等的人可以自己按', (w) => { expect(veil(w).button).toBe(true) })
     and('這時 3D 裡又跟著出了別的錯，說的還是中斷', (w) => { w.broke = new Error('Cannot read properties of null'); expect(veil(w).words).toContain('3D 畫面中斷了') })
+  })
+
+  scenario('沒有出錯，只是好一陣子沒有東西進來', ({ given, then, but, and }) => {
+    given('玩家開的是上線的網頁，不是開發用的那一頁', (w) => { w.says = (failed: number) => stuckWords(failed, false) })
+    then('說好像卡住了，可以再等一下', (w) => { expect(w.says(0)).toMatch(/載入好像卡住了.*再等一下/) })
+    and('有檔案沒進來，就請他重新載入', (w) => { expect(w.says(2)).toMatch(/有 2 個檔案沒有載入成功.*重新載入/) })
+    but('模型在更新、開發伺服器在重啟，只有開發時才說', (w) => { expect(w.says(0) + w.says(2)).not.toMatch(/模型|開發/); expect(stuckWords(0, true)).toContain('開發伺服器') })
   })
 
   scenario('瀏覽器不肯開 3D 畫面', ({ given, then }) => {

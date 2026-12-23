@@ -4,7 +4,7 @@ import { GrillingFish } from '@/ui/art/GrillingFish'
 import { EMBER_SHEETS } from '@/ui/art/loadingLook'
 import { lastStageIn, laterPending, laterSeen, sceneDrawn } from '@/scene/render/Later'
 import { veilLifting } from '@/scene/render/worldMerge'
-import { LOADING_LINES, lineStep, loadingTrouble } from '@/data/loadingLines'
+import { LOADING_LINES, lineStep, loadingTrouble, stuckWords } from '@/data/loadingLines'
 import { loadingPct, loadingStep } from '@/game/system/loadingCreep'
 import { VEIL_LOOK_MS, framesFail, veilLook, veilUp } from '@/game/system/veilWait'
 import { Glyph } from '@/ui/art/GameIcons'
@@ -148,7 +148,7 @@ export const LoadingScreen = memo(function LoadingScreen({ scene = true, broke, 
         </div>}
         {(trouble || stuck) && (
           <div className="loading-stuck">
-            <p>{trouble ?? `${failed ? `有 ${errors.length} 個檔案沒有載入成功` : '載入好像卡住了'}（可能是模型正在更新，或開發伺服器在重啟）`}</p>
+            <p>{trouble ?? stuckWords(failed ? errors.length : 0, import.meta.env.DEV)}</p>
             <button type="button" onClick={() => window.location.replace(window.location.pathname + '?v=' + Date.now())}><Glyph id="refresh" size={14} className="is-lead" />重新載入</button>
           </div>
         )}

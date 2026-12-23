@@ -48,3 +48,10 @@ export function loadingTrouble(broke: string | null, lost: boolean): string | nu
   if (/^Could not load /.test(broke)) return '有檔案沒有載入成功，請重新載入看看'
   return '3D 畫面出錯了，請重新載入看看'
 }
+
+/**
+ * (item 1845) What it says under the bar once nothing's come in for a while (ui/screens/LoadingScreen's STALL_MS), `failed` of its files told of as missing. What's in the brackets is for whoever's
+ * working on the game (`dev`, the page off the dev server): a player on a slow connection had it too, and it's nothing they can do anything about.
+ */
+export const stuckWords = (failed: number, dev: boolean) =>
+  (failed > 0 ? `有 ${failed} 個檔案沒有載入成功` : '載入好像卡住了') + (dev ? '（可能是模型正在更新，或開發伺服器在重啟）' : failed > 0 ? '，請重新載入看看' : '，網路慢的話可以再等一下')
