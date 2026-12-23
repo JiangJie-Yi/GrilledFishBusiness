@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { COME_GAP, comingAfter, comingLater, crewChange, dutyList, FLOOR_HELD_MOST, floorHeld, floorPlaces, gettingReady, keptOutside, kitchenNow, seatCrew, type Hand, type Placed, type Where } from '@/game/staff/handover'
+import { COME_GAP, comingAfter, comingLater, crewChange, dutyList, firstDay, FLOOR_HELD_MOST, floorHeld, floorPlaces, gettingReady, keptOutside, kitchenNow, seatCrew, type Hand, type Placed, type Where } from '@/game/staff/handover'
 import { helperOf, platerOf } from '@/game/kitchen/kitchenCrew'
 import { ARRIVE_LATE, comeInNow, dutyDay, LATE_IN, ON_WAY, PREP_CREW, SHOP, wayTaken } from '@/game/world/shopState'
 import { ARRIVE_FROM } from '@/game/staff/commute'
@@ -230,8 +230,22 @@ feature('交班：已經在店裡的員工不會憑空消失，新來的從門�
     })
     and('這時候門已經開了，還沒到的也都走進來', (w) => { expect(keptOutside(['a', 'b'], new Set(), w.at, w.t0 - ARRIVE_LATE, w.t0 + 3, true)).toEqual(['a', 'b']) })
     and('時間是用跳的（直接跳到開店前），早就該到的照舊已經在位置上', (w) => { expect(keptOutside(['a', 'b'], new Set(), w.at, w.t0 + 40, w.t0 + 50, false)).toEqual([]) })
+    and('昨天才第一天上班的，今天在門外等了一下，進門照常打招呼，不會說「我今天開始上班」', () => {
+      expect(firstDay(false, { last: 7, streak: 1 }, 7, false)).toBe(false)
+      expect(firstDay(false, { last: 8, streak: 1 }, 8, true)).toBe(false)
+    })
     but('他要是回不來，也不會讓員工一直在外面等', () => { expect(floorHeld(0, 2, true, FLOOR_HELD_MOST)).toBe(false) })
     and('本來就有人在外場的，換人照舊', () => { expect(floorHeld(2, 2, true, 0)).toBe(false); expect(floorHeld(0, 0, true, 0)).toBe(false) })
+  })
+
+  scenario('準備中或營業中才雇的人，第一天進門說自己今天開始上班', ({ then, and }) => {
+    then('沒上過班的會說', () => { expect(firstDay(true, undefined, 7, false)).toBe(true); expect(firstDay(true, {}, 8, true)).toBe(true) })
+    and('開了店，今天算他的第一天，也會說', () => { expect(firstDay(true, { last: 8, streak: 1 }, 8, true)).toBe(true) })
+    and('以前上過班、只是臨時排進來的不說', () => {
+      expect(firstDay(true, { last: 5, streak: 3 }, 7, false)).toBe(false)
+      expect(firstDay(true, { last: 7, streak: 1 }, 7, false)).toBe(false)
+      expect(firstDay(true, { last: 8, streak: 2 }, 8, true)).toBe(false)
+    })
   })
 
   scenario('一直沒開店：員工留到打烊時間才回家，不會午夜一到就不見', ({ then, and }) => {

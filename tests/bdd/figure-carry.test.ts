@@ -54,6 +54,7 @@ function two() {
     /** a frame `dt` long: what it's drawn from, of the one shown; and whether all of it's put back after */
     frame(dt = FRAME) {
       t += dt
+      pass.begin()
       scene.updateMatrixWorld(true)
       const f = b.root.visible ? b : a, own = matrices(f)
       pass.before(t)
@@ -138,5 +139,22 @@ feature('換人形的那一格照上一格的樣子畫，畫完放回去（第 1
       expect(furthest(w.rest, w.outer)).toBeLessThan(1e-9)
     })
     and('都畫完才放回去', (w) => { expect(furthest(w.back, w.own)).toBe(0); w.s.stop() })
+  })
+
+  scenario('暫停的時候，有一格畫到一半出錯', ({ given, when, then, and }) => {
+    given('換人形之後正在變', (w) => { w.s = two(); w.s.frame(); w.s.frame(); w.s.swap(); w.s.frame(); w.s.frame() })
+    when('時間停住，那一格沒有畫完', (w) => {
+      const { pass, b, scene, now } = w.s
+      scene.updateMatrixWorld(true)
+      w.own = matrices(b); w.t = now() + FRAME
+      pass.before(w.t)
+      expect(furthest(matrices(b), w.own)).toBeGreaterThan(0.01)
+    })
+    then('下一格一開始就放回他自己的位置', (w) => { w.s.pass.begin(); expect(furthest(matrices(w.s.b), w.own)).toBe(0) })
+    and('之後每一格照樣畫完就放回去', (w) => {
+      const { pass, b } = w.s
+      for (let i = 0; i < 3; i++) { pass.begin(); pass.before(w.t); pass.after(); expect(furthest(matrices(b), w.own)).toBe(0) }
+      w.s.stop()
+    })
   })
 })

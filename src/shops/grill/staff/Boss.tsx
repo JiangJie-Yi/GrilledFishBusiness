@@ -2172,7 +2172,7 @@ export function eyeFold(root: THREE.Object3D, mine: () => boolean): () => void {
   EYE_FOLDS.push(e)
   return () => { foldEye(e, false); const k = EYE_FOLDS.indexOf(e); if (k >= 0) EYE_FOLDS.splice(k, 1) }
 }
-export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting }: { face?: CrewFace
+export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting, joins }: { face?: CrewFace
   /** (item 1828) the acting over his pose, frame by frame (the motion editor's, on its stage) */
   acting?: () => Acting | null
   /** (item 1298) a face asked for frame by frame over `face` (the floor's copy of him: cross at glass broken) */
@@ -2183,7 +2183,10 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting }: { 
   /** (item 1616) frame by frame whether he's in his futon (lain down in it, or sat up in it as he wakes): none of the squash and stretch
    * of his face changing then, as Boss's own (item 1475's futonIn): squashed about his feet as he lay, his back and his head went 9 cm
    * into the mattress and the pillow upstairs as his eyes opened and shut waking */
-  bedOf?: () => boolean }) {
+  bedOf?: () => boolean
+  /** (item 1843) one of those he's drawn by in the shop, his own at his fire another (out on the floor's jobs: guestbar/ownerWalker): the walker it's in, whose
+   * own group's what the game moves; what's drawn goes from one to the next with nothing jumping */
+  joins?: { readonly current: THREE.Object3D | null } }) {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
   const fan = useGLTF(UCHIWA_URL) as unknown as { scene: THREE.Group }
   const regions = useLoader(THREE.TextureLoader, REGIONS_URL)
@@ -2203,6 +2206,7 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting }: { 
   // (dressed as chosen: his atlas and his shape are the room's own, shared)
   useLayoutEffect(() => wearing(regions.image as Pic), [obj, regions])
   useEffect(() => () => releaseFigure(obj), [obj])
+  useEffect(() => (joins ? joinFigures('owner', obj, () => joins.current?.parent ?? null) : undefined), [obj, joins])
   // (his face his own here (its UVs), so what he shows doesn't change him in the room; item 1827: and his colours, for his head going red with
   // rage or blue with fright, his towel's still dyed with the room's)
   const actor = useRef<Actor | null>(null), wash = useRef(newWash()), skins = useRef<HeadSkin[]>([]), faceOnly = useContext(FaceOnly)
