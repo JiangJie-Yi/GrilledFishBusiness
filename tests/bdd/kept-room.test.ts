@@ -25,7 +25,7 @@ function shop(w: World, parts = 1, can: { links?: boolean; copies?: boolean; sam
   MERGE_TURNS.spans.length = 0; MERGE_TURNS.many = false
   for (const m of w.pieces ?? []) giveBack(m)
   // (nothing's small here, but where it's said to be: on a picture of so few dots nothing is)
-  Object.assign(PACE, { atOnce: 100, look: 3000, wait: 5000, glance: 700, soon: 600, small: 0 }); WINDOW_SWINGS.clear()
+  Object.assign(PACE, { atOnce: 100, look: 3000, wait: 5000, glance: 700, soon: 600, small: 0, pages: 0.5 }); WINDOW_SWINGS.clear()
   for (const k of ['jgsWin1', 'jgsIndoorDay']) (THREE.ShaderLib.standard.uniforms as Record<string, THREE.IUniform>)[k].value.fill(0)
   w.card = Object.assign(softCard(parts), can)
   w.scene = new THREE.Scene(); w.camera = new THREE.PerspectiveCamera(50, W / H, 0.5, 40); w.camera.position.set(0, 4, 9); w.camera.lookAt(0, 0.5, 0)
@@ -119,6 +119,41 @@ const ALWAYS = ['walker', 'glass']
 const others = (l: string[]) => l.filter((n) => !ALWAYS.includes(n))
 
 feature('鏡頭不動時，不動的房間只畫一次（第 1833 項）', () => {
+  scenario('形狀改寫過的東西（菜單的木牌，從橫桿上放下來），照它放好以後的大小留', ({ given, when, then, and }) => {
+    const hang = (w: World, long: number) => { const p = w.tag.geometry.attributes.position as THREE.BufferAttribute; for (const i of [2, 3]) p.setY(i, 0.7 - 1.4 * long); p.needsUpdate = true }
+    const measured = (w: World) => { w.tag.geometry.computeBoundingBox(); w.tag.geometry.computeBoundingSphere() }
+    given('一塊還捲在橫桿上的木牌，那時候量過大小', (w) => { shop(w); w.put('tag', new THREE.PlaneGeometry(1.2, 1.4), toon(0.9, 0.8, 0.5), -1, 1.6, -2.4); hang(w, 0.1); measured(w) })
+    when('放下來，再放著', (w) => { w.frame(10, (i: number) => hang(w, 0.1 * (i + 1))); w.got = w.frame(70) })
+    then('跟房間留在一起，整塊都在', (w) => { expect(others(w.got)).toEqual([]); same(w) })
+    when('捲起來又放下來，這次自己留一張', (w) => { Object.assign(PACE, SOON); w.frame(10, (i: number) => hang(w, 1 - 0.09 * (i + 1))); measured(w); w.frame(10, (i: number) => hang(w, 0.1 * (i + 1))); w.got = w.rest(1) })
+    then('也是整塊都在', (w) => { expect(KEPT.small).toBe(1); expect(others(w.got)).toEqual([]); same(w) })
+    and('一直這樣', (w) => { expect(others(w.frame(60))).toEqual([]); same(w) })
+  })
+
+  scenario('兩樣東西貼在同一個平面上（紙平放在檯面上），哪個蓋住哪個照舊', ({ given, when, then, and }) => {
+    const flat = (w: World, name: string, m: THREE.Material, x: number, z: number, wide = 0.7) => { w.put(name, new THREE.PlaneGeometry(wide, 0.6), m, x, 0, z).rotation.x = -Math.PI / 2 }
+    given('一間店，留好了', (w) => { w.early = toon(0.9, 0.9, 0.8); shop(w); Object.assign(PACE, { look: 2000, glance: 200, wait: 800 }); w.frame(70) })
+    when('後來才在地板上平貼兩張紙，一張輪到比地板先畫，一張後畫，放著', (w) => {
+      flat(w, 'paper1', w.early, -0.6, 3.7); flat(w, 'paper2', toon(0.8, 0.9, 0.9), 3, 3.7)
+      // (as each is just put down it's drawn over the room, whichever it is: till it's kept)
+      w.rest(3); w.worst = 0; w.got = w.frame(30)
+    })
+    then('先畫的被地板蓋住，後畫的蓋住地板，都跟照舊畫的一樣（還沒再看過一次大家的先後，就留起來了）', (w) => { expect(KEPT.kept).toBe(10); expect(others(w.got)).toEqual([]); same(w) })
+  })
+
+  scenario('影子掃過地板的邊（人不在畫面上），邊緣也跟著暗', ({ given, when, then }) => {
+    given('畫面有反鋸齒（一點看四個地方），晚上只有前面一盞燈，停了一秒多', (w) => {
+      shop(w, 4); w.hearth.position.set(0, 2.4, 3.6); w.hearth.intensity = 1.2; w.walker.visible = false
+      w.scene.children.find((o: THREE.Object3D) => (o as THREE.AmbientLight).isAmbientLight).intensity = 0.05
+      w.goesOn = () => { w.n++; w.walker.position.x = 2.6 * Math.sin(w.n / 40); w.walker.position.z = 4.4 }
+      w.frame(75)
+    })
+    when('影子沿著邊上來來去去', (w) => { w.sum = 0; for (let i = 0; i < 16; i++) { w.step(12); expect(others(w.card.order)).toEqual([]); w.sum += off(w, 0.15) } })
+    // (at a dot half on the floor's front, half past it: what's kept of the light is of the two together, 0.11 off at the most, all else dark. The light left
+    // on there would be 0.27)
+    then('邊緣沒有一點還亮著', (w) => { expect(w.sum).toBe(0) })
+  })
+
   scenario('鏡頭停下來一會兒，之後每一格只畫會動的和看得透的', ({ given, when, then, and }) => {
     given('一間店', shop)
     when('剛停下來', (w) => { w.got = w.frame() })

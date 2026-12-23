@@ -9,6 +9,7 @@ import { BLOCK, CASTS, DIM, askPrograms, spotsBy, type Program, type Programs } 
 import { WINDOW_SWINGS } from './indoorSun'
 import { WHITE_MAP } from './materialNormalize'
 import { asGood, poolPictures, poolTurned } from './picturePool'
+import { QUALITY } from './quality'
 import { MERGE_TURNS, WAIT_MAX, mergeState, takeOut } from './worldMerge'
 
 /**
@@ -44,9 +45,9 @@ const OFF = typeof location !== 'undefined' && new URLSearchParams(location.sear
 const REST_MS = 300, STILL_MS = 400
 /** how many draws a frame may be given to keep what's open anew; how often what isn't kept yet is gone over, and how long what's come since, or has
  * changed, must have kept still, to be kept in the room, whatever's near it drawn anew with it (`look`, `wait`), or by itself, being small (`glance`,
- * `soon`; ms); how much of the picture a small thing is at the most. (The tests' to change: a machine that can hardly draw any more, a shop where all goes
- * faster) */
-export const PACE = { atOnce: 100, look: 3000, wait: 5000, glance: 700, soon: 600, small: 0.012 }
+ * `soon`; ms); how much of the picture a small thing is at the most, and how high the pages of such ones are, of the picture's height. (The tests' to
+ * change: a machine that can hardly draw any more, a shop where all goes faster, a picture of so few dots that nothing in it is small) */
+export const PACE = { atOnce: 100, look: 3000, wait: 5000, glance: 700, soon: 600, small: 0.012, pages: 0.3 }
 /** a piece of the room's merge whose picture or colour has changed so many times within so long (the till's card, once a second) is drawn by itself for a
  * while (ms) */
 const FLIPS = 3, FLIPS_MS = 30000
@@ -61,13 +62,13 @@ const EACH = 400, PARTS = 24
  * at a time (a good deal of the picture's waiting to be kept, the page just come up: all of it at once, but not again so soon, nor for a lamp, ms); two
  * holes made one if that's no bigger than so many times the two */
 const TOO_BIG = 0.65, AT_A_TIME = 0.25, A_LOT = 0.75, A_LOT_MS = 15000, AS_ONE = 1.25
-/** how much of the picture the pages of the small things have room for; those kept as one, no more than so many, having come to rest within so long of each
- * other (ms) */
-const ROOM = 0.5, AS_A_SET = 16, SET_MS = 300
+/** small things kept as one, no more than so many, having come to rest within so long of each other (ms) */
+const AS_A_SET = 16, SET_MS = 300
 /** so many draws at a time for the depths; a part of the picture with more in it than so many is taken in shares, no more than so many */
 const FEW = 20, CROWD = 90, SHARES = 16
-/** so much of what's kept in the holes, and it's as good to draw it all as ever; a canvas smaller than this (its dots) isn't worth it */
-const MOSTLY = 0.8, LEAST = 32
+/** so much of what's kept in the holes, and it's as good to draw it all as ever; a canvas smaller than this each way (its dots) isn't worth it, and one
+ * with more dots than so many would take too much of the graphics card's memory (some 70 bytes a dot) */
+const MOSTLY = 0.8, LEAST = 32, MOST = QUALITY.tier === 'high' ? 6.2e6 : 4.2e6
 /** a pool of pictures shown otherwise in so many frames running (each within so long of the last, ms): it runs on, and isn't kept */
 const RUNS_ON = 4, RUNS_MS = 500
 /** how much a lamp may differ from what it was, of its strength, for it to be the same to the eye; how weak it's as good as out; how far it may
@@ -140,7 +141,10 @@ type Above = { o: THREE.Object3D; up: Above | null; turn: number; shown: boolean
 type Kept = {
   o: THREE.Mesh; g: Geometry; m: Any; receive: boolean; layers: number; above: Above
   at: Float64Array; attrs: Attribute[]; version: number; index: THREE.BufferAttribute | null; from: number; many: number; copies: number
-  look: Look; order: number
+  look: Look
+  /** when three draws it, of two in the very same place the later one shows: its program's number (sorted by first, then by its material's), and its turn as
+   * it was last drawn */
+  prog: number; order: number
   /** since when it's been as it is; when what isn't kept was last gone over with it there */
   since: number; met: number
   /** cut out by its picture: how it's drawn for its depth (cutKind) */
@@ -296,6 +300,16 @@ const step = (a: number, b: number, x: number) => { const t = Math.min(1, Math.m
 const versionOf = (a: Attribute | null | undefined) => (a ? ((a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as THREE.InterleavedBufferAttribute).data.version : (a as THREE.BufferAttribute).version) : 0)
 const readable = (a: Attribute | null | undefined) => !!a && !!((a as THREE.InterleavedBufferAttribute).data?.array ?? (a as THREE.BufferAttribute).array)?.length
 const isMerged = (o: THREE.Object3D) => o.userData.worldBatch === true
+const BOUNDS = new WeakMap<Attribute, { version: number; box: THREE.Box3 }>()
+/** a shape's bounds, as its points are now: three works them out once, and for a shape whose points are written over after that (the menu's tags, let down
+ * from their rail) they'd be those of what it was; such a one's gone through again */
+function boundsOf(g: Geometry): THREE.Box3 {
+  const p = g.attributes.position as Attribute, version = versionOf(p)
+  if (version === 0 || !readable(p)) { if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox! }
+  let b = BOUNDS.get(p)
+  if (b?.version !== version) BOUNDS.set(p, (b = { version, box: new THREE.Box3().setFromBufferAttribute(p as THREE.BufferAttribute) }))
+  return b!.box
+}
 /** how far a thing's drawn past its shape: an ink line by its width; what has a shader of its own, whatever that does with its points, a little */
 const PLAIN = THREE.Material.prototype.onBeforeCompile, OWN_WAY = 0.03
 const pastOf = (m: Any) => { const w = m.isShaderMaterial === true ? m.uniforms.uWidth?.value : undefined; return typeof w === 'number' ? w : m.isShaderMaterial === true || (m.onBeforeCompile !== PLAIN && m.userData.fixedPoints !== true) ? OWN_WAY : 0 }
@@ -389,11 +403,14 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   const gl = r.getContext() as WebGL2RenderingContext, st = r.state as State
   const draw = r.renderBufferDirect.bind(r), render = r.render.bind(r), drawArrays = gl.drawArrays.bind(gl), drawParts = gl.drawArraysInstanced.bind(gl)
   let programs = askPrograms(gl)
+  /** how many places in a dot the canvas looks at, and how wide it must be for it to be found out where they are (findSpots) */
+  const SAMPLES = (gl.getParameter(gl.SAMPLES) as number) || 1, wideEnough = BLOCK * SAMPLES
   /** not to be had on this machine (a program that won't link, the canvas not to be copied from, a dot's samples not to be got at one by one): all drawn as ever
    * from then on. Whether the canvas has been copied from yet, and found to have gone well */
   let bad = false, tried = 0
-  /** where in a dot the canvas looks, each of its samples (null: not found out yet) */
+  /** where in a dot the canvas looks, each of its samples (null: not found out yet); the same as the programs are told it */
   let spots: [number, number][] | null = null
+  const SPOTS = new Float32Array(2 * SAMPLES)
 
   /** the camera the picture's being drawn with (null: not in it), its first draw still to come, whether its still things are laid, whether what's
    * drawn is being noted */
@@ -738,7 +755,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     if (big && madeW === w && madeH === h) return
     for (const x of [a, ...Object.values(big ?? {}), ...Object.values(little ?? {})]) if (x) { gl.deleteTexture(x.t); for (const f of x.f) gl.deleteFramebuffer(f) }
     const parts = spots!.length, set = (high: number): Pages => ({ kept: page(high), share: page(high), swung: page(high), faded: page(high), shade: page(high), now: page(high), ones: parts > 1 ? page(high, parts) : null, deeps: page(high, parts, true) })
-    const high = Math.ceil(h * ROOM)
+    const high = Math.ceil(h * PACE.pages)
     big = set(h); little = set(high); a = page(); b = big.now
     places = placesIn(w, high)
     madeW = w; madeH = h
@@ -803,7 +820,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   function tellShadows(p: Program, camera: THREE.Camera, of: Pages) {
     give(p, 'deeps', of.deeps.t, gl.TEXTURE_2D_ARRAY)
     matrix(p.at.toWorld, BACK.copy(camera.matrixWorld).multiply(camera.projectionMatrixInverse))
-    if (p.at.spot) gl.uniform2f(p.at.spot, spots![0][0], spots![0][1])
+    if (p.at.spots) gl.uniform2fv(p.at.spots, SPOTS)
     HOW.fill(0)
     const got: (WebGLTexture | null)[] = Array.from({ length: CASTS }, () => dark)
     let i = 0
@@ -848,8 +865,8 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   /** where in a dot the canvas looks found out: a few small squares drawn on it and looked at, once (the graphics card waited for, as the room's first
    * kept) */
   function findSpots(p: Programs) {
-    const parts = (gl.getParameter(gl.SAMPLES) as number) || 1
-    if (parts === 1) { spots = [[0.5, 0.5]]; return }
+    const parts = SAMPLES
+    if (parts === 1) { spots = [[0.5, 0.5]]; SPOTS.fill(0.5); return }
     const c = gl.getParameter(gl.COLOR_CLEAR_VALUE) as Float32Array, q = p.dots!, wide = BLOCK * parts
     within(null)
     gl.clearColor(0, 0, 0, 0); clear(); gl.clearColor(c[0], c[1], c[2], c[3])
@@ -858,7 +875,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     gl.readPixels(0, 0, wide, BLOCK, gl.RGBA, gl.UNSIGNED_BYTE, px)
     clear()
     spots = spotsBy((x, y) => px[4 * (y * wide + x)], parts)
-    if (spots === null) { bad = true; console.warn("[keptRoom] a dot's samples can't be told apart here") }
+    if (spots === null) { bad = true; console.warn("[keptRoom] a dot's samples can't be told apart here") } else SPOTS.set(spots.flat())
   }
   /** what's kept over the canvas as it is now, each sample's colour and depth: the room, whatever's there; or the small ones, where they're in front */
   function lay(camera: THREE.Camera, p: Programs, of: Pages, at: Parts) {
@@ -993,6 +1010,12 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   // ── the small ones, each set by itself ──
   const PORT = new THREE.Vector4(), FAR = [1]
   const partOf = (s: Small): Part => ({ rect: s.rect, x: s.slot!.x, y: s.slot!.y })
+  /** those put in the turn three draws them in (scene/render/programSort: by their programs, then their materials, then as they were last drawn: near to
+   * far): one that has come since the others may well be drawn before them */
+  const byTurn = (l: Kept[]) => {
+    for (const k of l) k.prog = (r.properties.get(k.m) as { currentProgram?: { id: number } }).currentProgram?.id ?? 0
+    return l.sort((x, y) => x.prog - y.prog || x.m.id - y.m.id || x.order - y.order)
+  }
   const slotOf = ({ rect: q, slot: s }: Small): Rect => ({ x0: s!.x, y0: s!.y, x1: s!.x + q.x1 - q.x0, y1: s!.y + q.y1 - q.y0 })
   const isSmall = (q: Rect) => areaOf(q) <= PACE.small * w * h
   /** those due put together: one over another on the picture and at rest since the same moment, as one; each a place in the pages. Given back, those
@@ -1187,7 +1210,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     if (inst.isInstancedMesh === true) { attrs.push(inst.instanceMatrix); if (inst.instanceColor) attrs.push(inst.instanceColor) }
     if (pool) poolTurned(o)
     return { o, g, m, receive: o.receiveShadow, layers: o.layers.mask, above: aboveOf(o.parent!), at: Float64Array.from(o.matrixWorld.elements), attrs, version: sum(attrs, g.index), index: g.index, from: g.drawRange.start, many: g.drawRange.count, copies: instances(o),
-      look, order: order++, since: now, met: notedAt, cut: isCut(m) ? cutKind(o, g, m) : null, pool, turns: 0, turned: -Infinity, rect: { x0: 0, y0: 0, x1: 0, y1: 0 }, cells: null, small: null }
+      look, prog: 0, order: order++, since: now, met: notedAt, cut: isCut(m) ? cutKind(o, g, m) : null, pool, turns: 0, turned: -Infinity, rect: { x0: 0, y0: 0, x1: 0, y1: 0 }, cells: null, small: null }
   }
   /** what of a thing is no longer as it was ('' nothing) */
   function changed(k: Kept): string {
@@ -1201,13 +1224,15 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   }
   /** (put back where it was to the last of the sums' own rounding: not moved) */
   function stillThere(k: Kept) { const e = k.o.matrixWorld.elements, was = k.at; for (let i = 0; i < 16; i++) if (Math.abs(e[i] - was[i]) > UNMOVED) return false; return true }
-  const ABOX = new THREE.Box3()
+  const ABOX = new THREE.Box3(), ONE = new THREE.Box3()
   /** a thing's place on the picture, and its stretches' */
   function find(k: Kept) {
     const o = k.o, g = k.g, c = CELLS.get(o)
     if (c) { k.cells = Array.from(c.first, (_, i) => cellAt(k, i)); k.rect = k.cells.reduce(around, NOWHERE); return }
     const inst = o as unknown as THREE.InstancedMesh, each = inst.isInstancedMesh === true && k.copies <= EACH
-    if (inst.isInstancedMesh === true && !each) { inst.computeBoundingBox(); ABOX.copy(inst.boundingBox!) } else { if (!g.boundingBox) g.computeBoundingBox(); ABOX.copy(g.boundingBox!) }
+    // (the room's merge keeps its own as its pieces come and go, scene/render/worldMerge)
+    if (isMerged(o) && g.boundingBox) ABOX.copy(g.boundingBox)
+    else if (inst.isInstancedMesh === true && !each) { const b = boundsOf(g); ABOX.makeEmpty(); for (let i = 0; i < k.copies; i++) { inst.getMatrixAt(i, IM); ABOX.union(ONE.copy(b).applyMatrix4(IM)) } } else ABOX.copy(boundsOf(g))
     ABOX.expandByScalar(pastOf(k.m))
     ABOX.min.toArray(box6, 0); ABOX.max.toArray(box6, 3)
     if (!each) { k.rect = dotsOf(box6, 0, o.matrixWorld, VP.elements, w, h); return }
@@ -1251,8 +1276,8 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   let bySlot: Map<object, THREE.Object3D[]> | null = null
   function standOf(o: THREE.Mesh): Rect {
     const g = o.geometry
-    if (!g.boundingBox) { if (!readable(g.attributes.position)) return whole(); g.computeBoundingBox() }
-    ABOX.copy(g.boundingBox!).expandByScalar(mergeState(o)?.span.push ?? 0)
+    if (!g.boundingBox && !readable(g.attributes.position)) return whole()
+    ABOX.copy(boundsOf(g)).expandByScalar(mergeState(o)?.span.push ?? 0)
     ABOX.min.toArray(box6, 0); ABOX.max.toArray(box6, 3)
     return dotsOf(box6, 0, o.matrixWorld, VP.elements, w, h)
   }
@@ -1346,7 +1371,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
       list.push(k); of.set(k.o, k); more.push(k)
     }
     if (!more.length) return true
-    list.sort((x, y) => x.order - y.order)
+    byTurn(list)
     nearAgain()
     if (!first) { if (all) { told('a lot'); openAll(0) } else for (const k of more) openAt(k, 'new'); return true }
     openAll(0)
@@ -1368,7 +1393,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     const same = sameView(camera)
     if (!same) { stop('view'); restAt = now }
     takeTurns()
-    ready = !(KEPT.off || bad || !same || now - restAt < REST_MS || curve() < 0 || Math.min(w, h) < LEAST)
+    ready = !(KEPT.off || bad || !same || now - restAt < REST_MS || curve() < 0 || Math.min(w, h) < LEAST || w < wideEnough || w * h > MOST)
     if (!ready || !list.length) return
     if (home.size) lookHome()
     let gone = 0
@@ -1446,7 +1471,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
     KEPT.left = away.length
     for (const q of drawn) { within(q.rect); clear(); showIn(q.rect, nearOf(q), camera) }
     within(null)
-    if (resettled) { resettled = false; const l = sets.filter((s) => s.slot).map(partOf); if (theirs) tellParts(theirs, l); else theirs = partsOf(l) }
+    if (resettled) { resettled = false; const l = byTurn(sets.flatMap((s) => (s.slot ? [s.things[0]] : []))).map((k) => partOf(k.small!)); if (theirs) tellParts(theirs, l); else theirs = partsOf(l) }
     if (theirs?.n) lay(camera, p, little!, theirs)
   }
 

@@ -24,7 +24,7 @@ type Prog = { i: number; v: Record<string, number | number[] | Float32Array | Cl
 type Any = any
 
 const PROGRAMS = ['now', 'put', 'apart', 'reached', 'split', 'wipe', 'dots'] as const
-const PART_NAMES = ['size', 'onto'], SHADOW_NAMES = [...PART_NAMES, 'deeps', 'toWorld', 'spot', 'cast0', 'cast1', 'cast2', 'cast3', 'toMap[0]', 'how[0]', 'from[0]']
+const PART_NAMES = ['size', 'onto'], SHADOW_NAMES = [...PART_NAMES, 'deeps', 'toWorld', 'spots[0]', 'cast0', 'cast1', 'cast2', 'cast3', 'toMap[0]', 'how[0]', 'from[0]']
 const NAMES: Record<(typeof PROGRAMS)[number], string[]> = { now: ['kept', 'share', 'shade', 'swing', 'fade', 'flame', 'ajar', 'dimmed', 'shadowed', 'curve', ...SHADOW_NAMES], put: [...PART_NAMES, 'now', 'kept', 'ones', 'deeps', 'alone'], apart: [...PART_NAMES, 'a', 'b', 'kept', 'alone', 'curve'],
   reached: SHADOW_NAMES, split: [...PART_NAMES, 'more', 'less', 'deeps', 'last', 'alone'], wipe: [...PART_NAMES, 'which'], dots: ['size'] }
 /** the numbers a program's told, not pictures */
@@ -82,7 +82,7 @@ export function softCard(parts = 1) {
         const X = x + dx, Y = y + dy
         const a = ((p[1][0] - X) * (p[2][1] - Y) - (p[2][0] - X) * (p[1][1] - Y)) / area, b = ((p[2][0] - X) * (p[0][1] - Y) - (p[0][0] - X) * (p[2][1] - Y)) / area, d = 1 - a - b
         if (a < 0 || b < 0 || d < 0 || !inside(x, y)) continue
-        const z = a * p[0][2] + b * p[1][2] + d * p[2][2] + push
+        const z = Math.round((a * p[0][2] + b * p[1][2] + d * p[2][2] + push) / UNIT) * UNIT
         if (z >= 0 && z <= 1) put(x, y, z, t, [zx, zy])
       }
     }
@@ -207,10 +207,15 @@ export function softCard(parts = 1) {
    * middle, by the nearest of its neighbours across and up */
   function reachedAt(x: number, y: number, dx: number, dy: number, v: Prog['v']) {
     back.fromArray(v.toWorld as Float32Array)
-    const deep = (v.deeps as Cloth).layers![0], spot = v.spot as [number, number], how = v['how[0]'] as Float32Array, from = v['from[0]'] as Float32Array
-    const there = (i: number, j: number) => placeOf(i + dx, j + dy, i < 0 || i >= W || j < 0 || j >= rows(deep) ? 0 : deep.z[j * W + i], back, spot), at = HERE.copy(there(x, y))
+    const deeps = (v.deeps as Cloth).layers!, spots = v['spots[0]'] as Float32Array, how = v['how[0]'] as Float32Array, from = v['from[0]'] as Float32Array
+    /** the first of a dot's samples there's anything at: where in the dot it is, and how deep */
+    const first = (i: number, j: number): [number, number, number] => {
+      const out = i < 0 || i >= W || j < 0 || j >= rows(deeps[0]), k = out ? 0 : Math.max(0, deeps.findIndex((c) => c.z[j * W + i] < 1))
+      return [spots[2 * k], spots[2 * k + 1], out ? 0 : deeps[k].z[j * W + i]]
+    }
+    const there = (i: number, j: number) => { const [a, b, z] = first(i, j); return placeOf(i + dx, j + dy, z, back, [a, b]) }, at = HERE.copy(there(x, y)), spot = first(x, y)
     BY[0].copy(there(x + 1, y)).sub(at); BY[1].copy(at).sub(there(x - 1, y)); BY[2].copy(there(x, y + 1)).sub(at); BY[3].copy(at).sub(there(x, y - 1))
-    const across = BY[0].lengthSq() < BY[1].lengthSq() ? BY[0] : BY[1], up = BY[2].lengthSq() < BY[3].lengthSq() ? BY[2] : BY[3], [bx, by] = [0.5 - spot[0], 0.5 - spot[1]], m = placeOf(x + dx, y + dy, deep.z[y * W + x], back, [0.5, 0.5]).sub(at)
+    const across = BY[0].lengthSq() < BY[1].lengthSq() ? BY[0] : BY[1], up = BY[2].lengthSq() < BY[3].lengthSq() ? BY[2] : BY[3], [bx, by] = [0.5 - spot[0], 0.5 - spot[1]], m = placeOf(x + dx, y + dy, spot[2], back, [0.5, 0.5]).sub(at)
     if (Math.max(across.lengthSq(), up.lengthSq()) * (bx * bx + by * by) < 64 * m.lengthSq()) at.addScaledVector(across, bx).addScaledVector(up, by); else at.add(m)
     for (let i = 0; i < 4; i++) {
       if (how[4 * i + 3] <= 0 || (from[4 * i + 3] > 0 && Math.hypot(at.x - from[4 * i], at.y - from[4 * i + 1], at.z - from[4 * i + 2]) >= from[4 * i + 3])) continue
@@ -279,7 +284,7 @@ export function softCard(parts = 1) {
     createProgram: () => ({ i: made++ % (parts > 1 ? 7 : 5), v: {} }), createShader: () => ({}), createVertexArray: () => ({}), createBuffer: () => ({ data: new ArrayBuffer(0) }), createTexture: () => cloth(0), createFramebuffer: () => ({ colour: null, depth: null }),
     getProgramParameter: (p: Prog, k: number) => (k === gl.ACTIVE_UNIFORMS ? NAMES[PROGRAMS[p.i]].length : w.links), getActiveUniform: (p: Prog, i: number) => ({ name: NAMES[PROGRAMS[p.i]][i] }), getUniformLocation: (p: Prog, name: string) => ({ p, name }), getAttachedShaders: () => [],
     uniform1i: (u: Any, x: number) => { u.p.v[u.name] = PLAIN.includes(u.name) ? x : textures[x] ?? null }, uniform1f: (u: Any, x: number) => { u.p.v[u.name] = x }, uniform2f: (u: Any, x: number, y: number) => { u.p.v[u.name] = [x, y] },
-    uniformMatrix4fv: (u: Any, _: boolean, m: Float32Array) => { u.p.v[u.name] = Float32Array.from(m) }, uniform4fv: (u: Any, x: Float32Array) => { u.p.v[u.name] = Float32Array.from(x) },
+    uniform2fv: (u: Any, x: Float32Array) => { u.p.v[u.name] = Float32Array.from(x) }, uniformMatrix4fv: (u: Any, _: boolean, m: Float32Array) => { u.p.v[u.name] = Float32Array.from(m) }, uniform4fv: (u: Any, x: Float32Array) => { u.p.v[u.name] = Float32Array.from(x) },
     colorMask: (r: boolean, _: boolean, __: boolean, a: boolean) => { mask.rgb = r; mask.a = a },
     texStorage2D: (_: number, __: number, ___: number, x: number, y: number) => { const t = textures[active]!; Object.assign(t, cloth(x * y)) },
     texStorage3D: (_: number, __: number, ___: number, x: number, y: number, n: number) => { textures[active]!.layers = Array.from({ length: n }, () => cloth(x * y)) },
@@ -348,7 +353,7 @@ export function softCard(parts = 1) {
   const drawn = (scene: THREE.Scene, camera: THREE.Camera | null) => {
     const l: { o: THREE.Mesh; m: THREE.Material }[] = []
     scene.traverseVisible((o) => { if ((o as THREE.Mesh).isMesh && (camera === null || o.layers.test(camera.layers))) l.push({ o: o as THREE.Mesh, m: (o as THREE.Mesh).material as THREE.Material }) })
-    return l.sort((a, b) => Number(a.m.transparent) - Number(b.m.transparent) || a.o.renderOrder - b.o.renderOrder)
+    return l.sort((a, b) => Number(a.m.transparent) - Number(b.m.transparent) || a.o.renderOrder - b.o.renderOrder || (a.m.transparent ? 0 : a.m.id - b.m.id))
   }
   const plain = r.renderBufferDirect, others = canvas.map(() => cloth()), other = parts === 1 ? others[0] : cloth()
   /** the same instant drawn as ever, on a canvas of its own */
