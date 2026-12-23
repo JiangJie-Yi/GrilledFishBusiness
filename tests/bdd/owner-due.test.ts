@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { DUE, LEFT, comesOff, dueLong, isDue, leftPace, newDue, outOfHeat, readyFor, stillDue, takenFrom } from '@/game/staff/ownerDue'
-import { tongsHome, tongsStart, tongsStep } from '@/game/staff/tongsRest'
+import { tongsDone, tongsStart, tongsStep } from '@/game/staff/tongsRest'
 import { ROAST_STAGES } from '@/data/menu'
 
 const FRAME = 1000 / 60
@@ -67,7 +67,7 @@ feature('老闆被叫去做別的事：手上的先放好再走，爐上的等�
   const toLantern = (speed: number, turns: number) => {
     const d = newDue<string>(), tongs = tongsStart()
     tongs.at = 'hand'
-    d.clear = tongsHome(tongs)
+    d.clear = tongsDone(tongs)
     let wall = 0, now = 0, tried = -1e9, waits = false, turned = 0
     while (wall < 20000) {
       wall += FRAME
@@ -80,13 +80,13 @@ feature('老闆被叫去做別的事：手上的先放好再走，爐上的等�
       const asked = isDue(d, now)
       turned = asked ? turned + (FRAME * speed) / 1000 : 0
       tongsStep(tongs, { want: !asked, near: true, seen: true, free: !asked || turned > turns }, (FRAME * speed) / 1000)
-      d.clear = tongsHome(tongs)
+      d.clear = tongsDone(tongs)
     }
     return Infinity
   }
 
   scenario('石燈籠 0.4 秒才看一次：遊戲開兩倍、三倍速，夾子也是放下就走，不會放下又拿起', ({ then, and }) => {
-    then('一倍速，轉過身、放好就走', () => { for (const turns of [0, 0.3, 0.6]) expect(toLantern(1, turns)).toBeLessThan(turns + 1.1) })
+    then('一倍速，轉過身、放好、手抬回來就走', () => { for (const turns of [0, 0.3, 0.6]) expect(toLantern(1, turns)).toBeLessThan(turns + 1.3) })
     and('兩倍、三倍速更快，不會等到不走', () => { for (const speed of [2, 3]) for (const turns of [0, 0.3, 0.6]) expect(toLantern(speed, turns), `×${speed}, ${turns}`).toBeLessThan(turns + 1.1) })
   })
 

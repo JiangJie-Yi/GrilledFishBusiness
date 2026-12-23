@@ -137,16 +137,16 @@ export function tongsBeat(kind: TongsMoveKind, t: number, out: TongsBeat = tongs
 
 type P3 = { x: number; y: number; z: number }
 /** the way over: `up`, how far over the rest it's drawn up to between its two ends (it gets three quarters of the way there: over the pots and spoons on the
- * rack before him, 33 cm over the table, and the fire's rim); `off`, no nearer his middle than that but at its two ends (his body's 0.345 round), nor further till
- * it's up over them (the rack's edge is 0.5 off) (his own model's units, about his own height); `clear`, coming back from the rest, with no more than so much of
- * the way behind it still (1 on the rest .. 0 as he has it) it's up over what stands beside it (turnedToRest) */
+ * rack before him, 33 cm over the table, and the fire's rim); `off`, no nearer his middle than that but at its two ends (his body's 0.345 round; the rack's edge is
+ * 0.5 off) (his own model's units, about his own height); `clear`, coming back from the rest, with no more than so much of the way behind it still (1 on the
+ * rest .. 0 as he has it) it's up over what stands beside it (turnedToRest) */
 export const REST_WAY = { up: 0.36, off: 0.42, clear: 0.4 }
 /** where the hand is `k` (0..1) of the way from `a` (as he has it otherwise) to `r` (on the rest), in his own frame, into `out`: up from the one, over before
  * him, and down onto the other from right above it. By its bearing from his middle and how far out it is, so round him, never through. (Across as it rose, and
  * down as it came over: 18 cm into the seasonings' pots on its way out from his side and back, and into the table's edge, measured 2026-12-23) */
 export function restWay<T extends P3>(k: number, a: P3, r: P3, out: T): T {
   const j = 1 - k, over = Math.max(a.y, r.y + REST_WAY.up)
-  // (across by `h`: only once it's off the one, all but there as it comes down onto the other)
+  // (across by `h`: only once it's off the one, so not out over the rack till it's up over what's on it, and all but there as it comes down onto the other)
   const h = smooth(k), from = Math.atan2(a.x, a.z), by = Math.atan2(r.x, r.z) - from
   const at = from + Math.atan2(Math.sin(by), Math.cos(by)) * h
   const da = Math.hypot(a.x, a.z), dr = Math.hypot(r.x, r.z), end = Math.min(da, dr, REST_WAY.off)
