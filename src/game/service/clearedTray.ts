@@ -40,6 +40,10 @@ const inTray = (s: number, fw: number, r: number) => {
 }
 const over = (g: number) => (g < 0 ? g * g : 0)
 
+/** (item 1842) whether one more plate (`kind`, its middle at `lies`) put on a tray already begun on leaves what's stood there by now at `at`, `r` round, as it is: clear of the plate, or in a bowl. (The
+ * bottle by the first plate would be through the one put over it) */
+export const clearOf = (kind: PlateKind, lies: OnObon, at: LooseAt, r: number) => at.on === 'rice' || at.on === 'soup' || offPlate(kind, at.s - lies.s, lies.fw - at.fw) >= r
+
 /**
  * Where each of the loose things goes, with the plates `kinds` in the stack (the bottom one first) and the bowls on the tray or not: all of
  * a round's at once, as it's begun, so nothing on the tray is moved over for what comes after. One that has a place already keeps it (`kept`,

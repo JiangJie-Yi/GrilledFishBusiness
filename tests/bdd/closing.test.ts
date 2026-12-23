@@ -165,8 +165,7 @@ feature('收店分給還在的人同時做，從最後點餐就開始收（第 1
     })
     then('等他一下，碟子一拿走就收墊紙', (w) => { expect(comesUp(w.at, 0, 4, 'papers')).toBe(true) })
     but('那個位子的碟子還沒有人去收，就不等了', (w) => { w.at[2].on = null; expect(comesUp(w.at, 0, 4, 'papers')).toBe(false) })
-    and('收筷子碟子的，等正在收盤子的那一位', (w) => { Object.assign(w.at[2], { left: true, clearing: true, on: 'plates' }); expect(comesUp(w.at, 0, 4, 'sets')).toBe(true); expect(comesUp(w.at, 0, 4, 'papers')).toBe(false) })
-    and('客人還坐著，不算馬上', (w) => { w.at[2].kept = true; expect(comesUp(w.at, 0, 4, 'sets')).toBe(false) })
+    and('正在收盤子的那個位子，筷架、碟子、墊紙他一起收走了，都不用等', (w) => { Object.assign(w.at[2], { left: true, clearing: true, on: 'plates' }); expect(comesUp(w.at, 0, 4, 'sets')).toBe(false); expect(comesUp(w.at, 0, 4, 'papers')).toBe(false) })
     and('掃地的也等旁邊那張正在推進去的椅子，不為了一格再去拿一次掃把', (w) => {
       Object.assign(w.at[2], { kept: false, left: false, clearing: false, swept: false, stool: true, on: 'stools' }); expect(comesUp(w.at, 0, 4, 'sweep')).toBe(true)
       w.at[2].on = null; expect(comesUp(w.at, 0, 4, 'sweep')).toBe(false)
@@ -216,7 +215,7 @@ feature('收店分給還在的人同時做，從最後點餐就開始收（第 1
     and('還沒打烊就只剩一兩位，有的是時間，照拖', () => { expect(mopsAfter(6, 1, false, -1)).toBe(true) })
     and('客人早早走光、打烊沒多久就掃完的晚上，拖完再走', () => { expect(mopsAfter(8, 0, true, MOP_BY_MIN - 1)).toBe(true); expect(mopsAfter(8, 0, true, MOP_BY_MIN)).toBe(false) })
   })
-  scenario('一個位子照順序收：盤子、筷子碟子、椅子，才掃那一格、收墊紙', ({ given, when, then, and, but }) => {
+  scenario('坐過的位子一次收完：盤子連筷架、碟子、墊紙，再推椅子、掃那一格；鋪好沒人坐的，先收筷子碟子再收墊紙', ({ given, when, then, and, but }) => {
     /** both counters' together */
     const bar = (w: { at: PlaceNow[] }) => {
       const [a, b] = tally(w.at, [4, 4], newBarNows(2)), sum = {} as BarNow
@@ -227,20 +226,26 @@ feature('收店分給還在的人同時做，從最後點餐就開始收（第 1
       w.at = Array.from({ length: 8 }, () => ({ ...newPlaceNow(), things: true, dish: true, paper: true }))
       Object.assign(w.at[1], { kept: true, eating: true }); Object.assign(w.at[0], { left: true, free: true, stool: true })
     })
-    then('兩張吧台各算各的', (w) => { const [a, b] = tally(w.at, [4, 4], newBarNows(2)); expect(a.sets).toEqual({ ready: 2, soon: 0, toCome: 2 }); expect(b.sets).toEqual({ ready: 4, soon: 0, toCome: 0 }) })
-    and('零號先收盤子，椅子也可以推；筷子碟子、墊紙要等盤子收走', (w) => {
+    then('兩張吧台各算各的', (w) => { const [a, b] = tally(w.at, [4, 4], newBarNows(2)); expect(a.sets).toEqual({ ready: 2, soon: 0, toCome: 0 }); expect(b.sets).toEqual({ ready: 4, soon: 0, toCome: 0 }) })
+    and('零號先收盤子，椅子也可以推；他的筷子碟子、墊紙跟盤子一起收，不另外跑一趟', (w) => {
       expect(bar(w).plates).toEqual({ ready: 1, soon: 0, toCome: 1 }); expect(bar(w).stools).toEqual({ ready: 1, soon: 0, toCome: 1 })
-      expect(bar(w).sets).toEqual({ ready: 6, soon: 0, toCome: 2 }); expect(readyFor(w.at, 0, 0, 4, 'papers')).toBe(false)
+      expect(bar(w).sets).toEqual({ ready: 6, soon: 0, toCome: 0 }); expect(readyFor(w.at, 0, 0, 4, 'sets')).toBe(false); expect(readyFor(w.at, 0, 0, 4, 'papers')).toBe(false)
     })
     and('隔壁還在吃，旁邊兩格先不掃，另一張吧台可以掃', (w) => { expect([0, 1, 2, 3].map((s) => readyFor(w.at, s, 0, 4, 'sweep'))).toEqual([false, false, false, true]); expect(bar(w).sweep.ready).toBe(5) })
     when('有人去收零號的盤子', (w) => { Object.assign(w.at[0], { free: false, clearing: true, on: 'plates' }) })
-    then('別人不再去收盤子；他一收完，零號的筷子碟子馬上就能收', (w) => { expect(bar(w).plates).toEqual({ ready: 0, soon: 0, toCome: 1 }); expect(bar(w).sets).toEqual({ ready: 6, soon: 1, toCome: 1 }) })
-    when('盤子收走，碟子還在', (w) => { Object.assign(w.at[0], { left: false, clearing: false, on: null }) })
-    then('可以收筷子碟子，墊紙還壓在碟子下面', (w) => { expect(readyFor(w.at, 0, 0, 4, 'sets')).toBe(true); expect(readyFor(w.at, 0, 0, 4, 'papers')).toBe(false) })
-    and('有人沿著吧台收碟子，墊紙就跟在他後面', (w) => { expect(bar(w).papers).toEqual({ ready: 0, soon: 0, toCome: 8 }); w.at[7].on = 'sets'; expect(bar(w).papers).toEqual({ ready: 0, soon: 7, toCome: 1 }); w.at[7].on = null })
-    when('碟子也收了', (w) => { Object.assign(w.at[0], { things: false, dish: false }) })
-    then('可以收墊紙', (w) => { expect(readyFor(w.at, 0, 0, 4, 'papers')).toBe(true) })
-    but('兩個位子共用的紙簍，隔壁還有人坐就先不倒', (w) => { Object.assign(w.at[0], { basket: true }); expect(readyFor(w.at, 0, 0, 4, 'sets')).toBe(false); w.at[1].kept = false; expect(readyFor(w.at, 0, 0, 4, 'sets')).toBe(true) })
+    then('別人不再去收盤子，也不用等著收他的筷子碟子', (w) => { expect(bar(w).plates).toEqual({ ready: 0, soon: 0, toCome: 1 }); expect(bar(w).sets).toEqual({ ready: 6, soon: 0, toCome: 0 }) })
+    when('他收完了，位子上只剩光光的檯面', (w) => { Object.assign(w.at[0], { left: false, clearing: false, on: null, things: false, dish: false, paper: false }) })
+    then('零號只剩椅子和掃地', (w) => { expect(ROUNDS.filter((r) => readyFor(w.at, 0, 0, 4, r))).toEqual(['stools']) })
+    and('鋪好沒人坐的位子，墊紙壓在碟子下面，先收碟子；有人沿著吧台收碟子，墊紙就跟在他後面', (w) => {
+      expect(readyFor(w.at, 2, 0, 4, 'papers')).toBe(false); expect(bar(w).papers).toEqual({ ready: 0, soon: 0, toCome: 6 })
+      w.at[7].on = 'sets'; expect(bar(w).papers).toEqual({ ready: 0, soon: 6, toCome: 0 }); w.at[7].on = null
+      Object.assign(w.at[2], { things: false, dish: false }); expect(readyFor(w.at, 2, 0, 4, 'papers')).toBe(true)
+    })
+    but('兩個位子共用的紙簍，隔壁還有人坐、還有盤子沒收，就留給收隔壁的那一位倒；隔壁也收完了還沒倒，才另外去', (w) => {
+      Object.assign(w.at[0], { basket: true }); expect(readyFor(w.at, 0, 0, 4, 'sets')).toBe(false)
+      Object.assign(w.at[1], { kept: false, eating: false, left: true, free: true }); expect(readyFor(w.at, 0, 0, 4, 'sets')).toBe(false)
+      Object.assign(w.at[1], { left: false, free: false }); expect(readyFor(w.at, 0, 0, 4, 'sets')).toBe(true)
+    })
   })
   scenario('一件都不少：還有沒收的不走；前一件還有人在做，後一件也要等著收', ({ given, then, and, but }) => {
     const anyone = () => true
@@ -250,12 +255,13 @@ feature('收店分給還在的人同時做，從最後點餐就開始收（第 1
     and('不會再輪到的，不讓大家一直等', (w) => { w.bar[1].papers = { ready: 0, soon: 0, toCome: 1 }; expect(barLeft(w.bar, anyone)).toBe(false) })
     and('可以收的還在，就沒收完', (w) => { w.bar[1].papers = { ready: 1, soon: 0, toCome: 0 }; expect(barLeft(w.bar, anyone)).toBe(true) })
   })
-  // (the whole bar by the rules alone: two servers and the third cook, a quarter of a minute at a time, each round's places some minutes each; the customers off at theirs at `ups`)
+  // (the whole bar by the rules alone: two servers and the third cook, a quarter of a minute at a time, each round's places some minutes each; the customers off at theirs at `ups`: -1, nobody's been
+  // there since it was laid)
   const closedUp = (ups: readonly number[], hands: number) => {
     const counterOf = [0, 0, 0, 0, 1, 1, 1, 1], per = [4, 4], turns = loopTurns(counterOf.map((counter, s) => ({ counter, toGate: counter === 0 ? 4 - s : s - 3 }))), span = (s: number) => counterOf[s] * 4
-    const at = ups.map((_, s): PlaceNow => ({ ...newPlaceNow(), kept: true, eating: true, left: true, things: true, dish: true, basket: s % 2 === 0, paper: true, stool: true }))
+    const at = ups.map((up, s): PlaceNow => ({ ...newPlaceNow(), kept: up >= 0, eating: up >= 0, left: up >= 0, things: true, dish: true, basket: s % 2 === 0, paper: true, stool: up >= 0 }))
     const since: RoundSince[] = [{}, {}], bars = newBarNows(2), did: { r: Round; s: number; t: number }[] = [], wrong: string[] = []
-    const who = Array.from({ length: hands }, () => ({ r: null as Round | null, s: -1, till: 0 })), TAKES: Record<Round, number> = { plates: 1.5, sets: 3, stools: 1.4, sweep: 1.2, papers: 1.9 }
+    const who = Array.from({ length: hands }, () => ({ r: null as Round | null, s: -1, till: 0 })), TAKES: Record<Round, number> = { plates: 2.7, sets: 3, stools: 1.4, sweep: 1.2, papers: 1.9 }
     const ready = (r: Round, c: number, from: number) => nextPlace(turns, counterOf, c, from, (s) => at[s].on === null && readyFor(at, s, span(s), span(s) + 4, r))
     const begin = (w: (typeof who)[number], r: Round, s: number, t: number) => {
       const p = at[s]
@@ -270,7 +276,10 @@ feature('收店分給還在的人同時做，從最後點餐就開始收（第 1
         if (w.r && t < w.till) continue
         if (w.r) {
           const p = at[w.s], r = w.r
-          Object.assign(p, r === 'plates' ? { left: false, clearing: false } : r === 'sets' ? { things: false, dish: false, basket: false } : r === 'stools' ? { stool: false } : r === 'sweep' ? { swept: true } : { paper: false })
+          Object.assign(p, r === 'plates' ? { left: false, clearing: false, things: false, dish: false, paper: false } : r === 'sets' ? { things: false, dish: false } : r === 'stools' ? { stool: false } : r === 'sweep' ? { swept: true } : { paper: false })
+          // (the basket it shares with the next, once nobody's sat at either)
+          const b = w.s - (w.s % 2)
+          if ((r === 'plates' || r === 'sets') && !at[b].kept && !at[b + 1].kept) at[b].basket = false
           p.on = null; did.push({ r, s: w.s, t }); w.r = null
           const n = ready(r, counterOf[w.s], w.s)
           if (n >= 0) { begin(w, r, n, t); continue }
@@ -284,13 +293,16 @@ feature('收店分給還在的人同時做，從最後點餐就開始收（第 1
     return { at, did, wrong, t }
   }
   scenario('整條吧台收完：盤子、筷子碟子、椅子、掃地、墊紙一件都不少，先吃完的位子先收', ({ when, then, and, but }) => {
-    when('八位客人一個一個走，兩位外場和三廚一起收', (w) => { w.c = closedUp([0, 5, 12, 3, 30, 8, 22, 40], 3) })
+    when('六位客人一個一個走，兩個位子鋪好了沒人坐，兩位外場和三廚一起收', (w) => { w.c = closedUp([0, 5, -1, 3, 30, -1, 22, 40], 3) })
     then('每個位子都收乾淨、椅子推好、掃過，墊紙也收了', (w) => { for (const p of w.c.at as PlaceNow[]) expect(p).toMatchObject({ left: false, things: false, dish: false, basket: false, stool: false, swept: true, paper: false }) })
-    and('每個位子每一件只做一次，沒有兩個人搶', (w) => { const all = (w.c.did as { r: Round; s: number }[]).map((d) => `${d.r}${d.s}`); expect(new Set(all).size).toBe(all.length); expect(all.length).toBe(8 * ROUNDS.length) })
+    and('每個位子每一件只做一次，沒有兩個人搶；坐過的三件（盤子連筷架碟子墊紙、椅子、掃地），沒人坐的也三件（筷子碟子、墊紙、掃地）', (w) => {
+      const all = (w.c.did as { r: Round; s: number }[]).map((d) => `${d.r}${d.s}`); expect(new Set(all).size).toBe(all.length); expect(all.length).toBe(8 * 3)
+      expect((w.c.did as { r: Round; s: number }[]).filter((d) => d.r === 'sets' || d.r === 'papers').map((d) => d.s).sort()).toEqual([2, 2, 5, 5])
+    })
     and('沒有人坐著就收、沒有盤子還在就收筷子墊紙、沒有椅子還在外面就掃', (w) => { expect(w.c.wrong).toEqual([]) })
-    and('最後一位起身以前，走了的位子大半都收好了', (w) => { expect((w.c.did as { t: number }[]).filter((d) => d.t <= 40).length).toBeGreaterThan(8 * ROUNDS.length * 0.6) })
+    and('最後一位起身以前，走了的位子大半都收好了', (w) => { expect((w.c.did as { t: number }[]).filter((d) => d.t <= 40).length).toBeGreaterThan(8 * 3 * 0.6) })
     but('大家一起吃到最後，也一樣收得完，人手少一點也是', () => {
-      for (const hands of [1, 2, 3]) { const c = closedUp([0, 0, 0, 0, 0, 0, 0, 0], hands); expect(c.wrong).toEqual([]); expect(c.did.length).toBe(8 * ROUNDS.length); expect(c.t).toBeLessThan(130) }
+      for (const hands of [1, 2, 3]) { const c = closedUp([0, 0, 0, 0, 0, 0, 0, 0], hands); expect(c.wrong).toEqual([]); expect(c.did.length).toBe(8 * 3); expect(c.t).toBeLessThan(80) }
     })
   })
   scenario('倉儲倒垃圾不等大家要走，下班前那杯飲料不拖到別人', ({ then, but, and }) => {

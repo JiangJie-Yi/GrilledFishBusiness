@@ -92,6 +92,8 @@ export type PlateRun = { key: number; seat: number; guest: number; phase: 'ready
   /** (item 1186) its place's used paper crumpled into a ball as it was taken up (guestbar/paperBall): the ball rides the tray on it to the
    * sink and is tossed into the rubbish bin there; what it adds to the bin is binThrow's (`paper`), as before */
   balled?: boolean
+  /** (item 1842) how many tissues out of the basket on the bar are crumpled up in that ball (the place bared as the bar's closed up: barWipe's STRIP) */
+  sheets?: number
   /** (item 1381) that ball, and what else was left on it, scraped off into the rubbish bin by its server on their way to the sink with it
    * (guestbar/binToss): not on it any more */
   ballIn?: boolean; scraped?: boolean
@@ -128,6 +130,8 @@ export function binThrow(plates: readonly PlateRun[], lids = true) {
     b = toss(b, 'bone', x.bones ?? 0)
     if (x.tissue) b = toss(b, 'tissue')
     if (x.paper) b = toss(b, 'paper')
+    // (item 1842: and what was in the basket on the bar, in the paper's ball)
+    if (x.sheets) b = toss(b, 'tissue', x.sheets)
     // (item 1553: what was left of the food on it and its garnish into the food bin (Taiwan's 廚餘), the rest as before)
     if (x.scraps) b = toss(b, 'scrap', x.scraps)
     if (!x.bare && x.kind !== 'mame') b = toss(b, 'garnish')

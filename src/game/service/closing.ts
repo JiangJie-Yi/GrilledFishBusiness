@@ -82,8 +82,9 @@ export const windsUp = ({ open, leaving, last, closing }: { open: boolean; leavi
 /** how much quicker they go about it than the rest of the night's work, their steps with it (their own pace yet: a worn-out one's is half); not the serving, the asking or the till */
 export const CLOSE_PACE = 1.25
 
-/** the rounds along the bar, in the order they're set off on: what was left at the places (the plates, the bowls); the places' own things (the pairs, the rests, the soy dishes) and the
- * baskets' tissues, to the sink; the stools; the aisle swept behind those that are in; the papers */
+/** the rounds along the bar, in the order they're set off on: what was left at the places (the plates, the bowls), each place's own things and its paper with the last of it (barWipe's STRIP); at
+ * those laid new and not sat at since, their own things (the pairs, the rests, the soy dishes) and the baskets' tissues, to the sink; the stools; the aisle swept behind those that are in; and
+ * those places' papers */
 export const ROUNDS = ['plates', 'sets', 'stools', 'sweep', 'papers'] as const
 export type Round = (typeof ROUNDS)[number]
 /** for each, how many places are ready for it with nobody on them; how many will be once whoever's at what goes before it there is done (`soon`); and how many are still to come: a customer
@@ -104,21 +105,23 @@ export function sweepOff(at: readonly PlaceNow[], s: number, from: number, to: n
   for (let i = from; i < to; i++) if (at[i].kept && keepsSweepOff(Math.abs(i - s), at[i].eating)) return true
   return false
 }
+/** whether there's somebody at it yet, or what they left on it: its own things are taken up with that */
+const full = (p: PlaceNow) => p.kept || p.left || p.clearing
 /** which of its rounds a place is ready for (the counters' places `from` to `to` it's one of): the plates first (item 1608, the owner's 「居然先收墊紙，餐具還留在上面」: taken up round them, the rest
- * left them stood on the bare bar till the shop shut); its pair, rest and dish once those are off it, and a basket's tissues once both its places are done with; the stool once whoever had it is gone; its stretch swept once the crumbs are off the bar and the stool's in; its paper once the dish is off it */
+ * left them stood on the bare bar till the shop shut); its pair, rest and dish with nothing left on it, and a basket's tissues with nothing at either of its places; the stool once whoever had it is gone; its stretch swept once the crumbs are off the bar and the stool's in; its paper once the dish is off it */
 export function readyFor(at: readonly PlaceNow[], s: number, from: number, to: number, r: Round): boolean {
-  const p = at[s], clear = !p.kept && !p.left && !p.clearing
+  const p = at[s], clear = !full(p)
   if (p.on === r) return false
   switch (r) {
     case 'plates': return !p.kept && p.free
-    case 'sets': return clear && (p.things || (p.basket && !(s + 1 < to && at[s + 1].kept)))
+    case 'sets': return clear && (p.things || (p.basket && !(s + 1 < to && full(at[s + 1]))))
     case 'stools': return !p.kept && p.stool
     case 'sweep': return !p.swept && clear && !p.stool && !sweepOff(at, s, from, to)
     case 'papers': return p.paper && clear && !p.dish
   }
 }
-/** whether a round's still wanted at a place, now or later on */
-const wantedAt = (p: PlaceNow, r: Round) => r === 'plates' ? p.kept || (p.left && !p.clearing) : r === 'sets' ? p.things || p.basket : r === 'stools' ? p.kept || p.stool : r === 'sweep' ? !p.swept : p.paper
+/** whether a round's still wanted at a place, now or later on (the settings' and the papers' not where the plates' takes them with it) */
+const wantedAt = (p: PlaceNow, r: Round) => r === 'plates' ? p.kept || (p.left && !p.clearing) : r === 'sets' ? p.things && !full(p) : r === 'stools' ? p.kept || p.stool : r === 'sweep' ? !p.swept : p.paper && !full(p)
 /** how each counter stands for each round, `perCounter` how many places each has (numbered on from one to the next); `out`, one for each, filled in. What another's at a place for isn't counted
  * there; the settings and the stools are gone on with from one place to the next, round the corner too, by whoever's on one of them */
 export function tally(at: readonly PlaceNow[], perCounter: readonly number[], out: readonly BarNow[]): readonly BarNow[] {
@@ -129,11 +132,11 @@ export function tally(at: readonly PlaceNow[], perCounter: readonly number[], ou
     const to = Math.min(at.length, from + perCounter[c]), b = out[c]
     for (const r of ROUNDS) b[r].ready = b[r].soon = b[r].toCome = 0
     for (let s = from; s < to; s++) {
-      const p = at[s], full = p.left || p.clearing, taking = full && (p.clearing || p.on === 'plates')
+      const p = at[s], laden = p.left || p.clearing, taking = laden && (p.clearing || p.on === 'plates')
       for (const r of ROUNDS) {
         if (readyFor(at, s, from, to, r)) { b[r].ready++; continue }
         if (p.on === r || !wantedAt(p, r)) continue
-        const soon = !p.kept && (r === 'sets' ? taking : r === 'sweep' ? (!full || taking) && (!p.stool || pushing) && !sweepOff(at, s, from, to) : r === 'papers' && (!full || taking) && (!p.dish || setting))
+        const soon = !p.kept && (r === 'sweep' ? (!laden || taking) && (!p.stool || pushing) && !sweepOff(at, s, from, to) : r === 'papers' && (!p.dish || setting))
         if (soon) b[r].soon++; else b[r].toCome++
       }
     }
@@ -141,13 +144,13 @@ export function tally(at: readonly PlaceNow[], perCounter: readonly number[], ou
   }
   return out
 }
-/** done at a place with no other of its counter's (`from` to `to`) ready for round `r`: whether one will be in a moment, someone at what goes before it there now (its plates being taken up; its
- * setting, for its paper; either that or its stool pushed in, for its stretch swept: the broom taken back, and fetched again for the one, was a quarter of an hour). Any less near, they're
- * better off at something else meanwhile */
+/** done at a place with no other of its counter's (`from` to `to`) ready for round `r`: whether one will be in a moment, someone at what goes before it there now (its setting, for its paper; its
+ * plates being taken up or its stool pushed in, for its stretch swept: the broom taken back, and fetched again for the one, was a quarter of an hour). Any less near, they're better off at
+ * something else meanwhile */
 export function comesUp(at: readonly PlaceNow[], from: number, to: number, r: Round) {
   for (let s = from; s < to; s++) {
     const p = at[s], clearing = !p.kept && (p.clearing || p.on === 'plates')
-    if (r === 'sets' ? clearing && (p.things || p.basket) : r === 'papers' ? p.paper && (p.on === 'sets' || (clearing && !p.dish))
+    if (r === 'papers' ? p.paper && p.on === 'sets'
       : r === 'sweep' && !p.swept && !p.kept && !sweepOff(at, s, from, to) && (p.on === 'stools' ? !p.left : clearing && !p.stool)) return true
   }
   return false

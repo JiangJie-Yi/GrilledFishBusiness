@@ -119,9 +119,11 @@ export function dishAway(t: number) {
 /** (item 1421) `t` into it all, with its dish's parts gone by at once where there's no dish to move (none at the place): from the hand's going
  * out for it on to the paper's crumpling (that at the time it would have been), and from the new paper's being down on to the pair; and with no
  * `paper` changed (its paper new, not eaten off since it was laid), the crumpling and its ball too, on to the cloth. (Item 1608) Only `lift`ing
- * what they took up onto the tray (clearWay), done once it's down on it: all the rest of it gone by */
-export function clearSkip(t: number, dish: boolean, paper: boolean, lift = false) {
-  if (lift) return t >= DISH_AT ? CLEAR_LEN : t
+ * what they took up onto the tray (clearWay), done once it's down on it: all the rest of it gone by. (Item 1842) Closing up (`strip`: `dish`, anything of the place's own to take up), done once
+ * the paper's ball is on it */
+export function clearSkip(t: number, dish: boolean, paper: boolean, way: ClearWay = 'full') {
+  if (way === 'lift') return t >= DISH_AT ? CLEAR_LEN : t
+  if (way === 'strip' && t >= (paper ? CLOTH_AT : dish ? CRUMPLE_AT : DISH_AT)) return CLEAR_LEN
   if (dish) return t
   if (t >= DISH_AT && t < (paper ? CRUMPLE_AT : CLOTH_AT)) return paper ? CRUMPLE_AT : CLOTH_AT
   if (t >= BACK_AT && t < LAY_AT) return LAY_AT
@@ -140,12 +142,19 @@ export const CLEAR_LEN = CLEAR_STEPS.reduce((a, s) => a + CLEAR_BEAT[s], 0)
  * server takes up one thing of it at a time (a plate and what went with it, or the bowls and the pair left as a thing of their own): with `left`
  * more of it still on the place after this one (their other plate; their bowls, cleared as a thing of their own; what's more than this trip's
  * tray takes) it's only lifted onto the tray, `lift`: the paper, the soy dish, the wipe and the clean pair wait for the last of it (the paper was
- * crumpled up as the first was taken, and the rest stood on the bare bar till the new one came down under them, or till the next trip). The same
- * as the shop's being left (`leaving`): no new paper laid nor pair set then, the rounds for the pairs, rests and soy dishes and for the papers
- * taking them up once the place is clear (closing's readyFor). Otherwise the whole of it, `full` (CLEAR_BEAT)
+ * crumpled up as the first was taken, and the rest stood on the bare bar till the new one came down under them, or till the next trip).
+ * Otherwise the whole of it, `full` (CLEAR_BEAT); or `closing` up, no wipe, no new paper nor pair, but the place's own things with it, `strip`
  */
-export type ClearWay = 'full' | 'lift'
-export const clearWay = (left: number, leaving: boolean): ClearWay => (left > 0 || leaving ? 'lift' : 'full')
+export type ClearWay = 'full' | 'lift' | 'strip'
+export const clearWay = (left: number, closing: boolean): ClearWay => (left > 0 ? 'lift' : closing ? 'strip' : 'full')
+/**
+ * (item 1842) Closing up, a place bared in the one visit, the last of what was left on it on the tray first and its paper last (item 1608's order): as that's set down on the tray the hand away from
+ * it takes the chopstick rest up (`restUp`) and lays it in the soy dish where that stands (`restIn`); the hand on the dish's side lifts the two onto the tray, as it moves the dish off a paper
+ * (DISH_OFF); the other the tissues out of the basket meanwhile (`ballsUp`), onto the used paper (`ballsDown`); and that's crumpled up round them, its ball onto the tray. (Only the plates were
+ * lifted, and the rest of it taken up on two rounds more along the bar: with the tray again for the rests and the dishes, those washed by hand at the sink and put away, and once more for the
+ * papers. Six seconds a place and both walks, two of the floor's at it for half an hour with the last customer gone)
+ */
+export const STRIP = { restUp: 0.8, restIn: 1.1, ballsUp: 1.35, ballsDown: 1.62 }
 /** (items 1186, 1608) how far the place's used paper's crumpled up `t` into clearing it (bar's SHIKI.swap off): not at all when they're only
  * lifting what they took up onto the tray */
 export const paperOff = (t: number, way: ClearWay) => (way === 'lift' ? 0 : clamp01((t - CRUMPLE_AT) / CRUMPLE_S))
