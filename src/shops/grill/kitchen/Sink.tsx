@@ -5,7 +5,7 @@
 // they do (DRYER.open). The player can work it too (the owner's, 2026-11-10): its door clicked down (not while it washes) and its basket slid
 // out; the basket clicked, the sink's dirty plates put in it; the door clicked shut with plates in, it washes (game/plates DRY_S, about eight
 // seconds: its lamp blue, a ring round on its panel, the spray heard), done with a chime, its door eased ajar and a breath of steam out of it.
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -15,17 +15,20 @@ import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { Steam } from '@/scene/effects/Steam'
 import { canOpen, DRY_S, drainSays, dryerPhase, shutStarts, type DryerPhase } from '@/game/service/plates'
 import { EMPTY_AT, type BinKind } from '@/game/service/bins'
-import { DRAIN, DRYER, HAND_WASH, IN_USE, POINTER_HINT, SINK, SINK_BIN, SUPPLIES, WARE, nameOver, squeezeSoap, tipOver } from '@/shops/grill/bar'
+import { DRAIN, DRYER, HAND_WASH, IN_USE, POINTER_HINT, SINK, SINK_BIN, DISH_PUMP, SUPPLIES, WARE, nameOver, squeezeSoap, tipOver } from '@/shops/grill/bar'
 import { sinkWareSays, wareCount } from '@/game/service/ware'
 import { DISH_SOAP } from '@/game/stock/household'
 import { waterTick } from '@/game/service/sinkWater'
+import { BUBBLES, bubbleAt, dollopAt, sudsStep } from '@/game/service/suds'
+import { BASIN } from '@/game/service/sinkBasin'
+import { FOAM_GEO, FOAM_MAT } from '@/shops/grill/guestbar/service'
 import { GUIDE_OF, SOAP_X, WASH_WET, handStep, pumpSoap, soapWith } from '@/game/service/handWash'
 import { basinHintOf, doorSays as doorSaysOf, plugSays as plugSaysOf, rackSays as rackSaysOf, tapSays } from '@/game/service/sinkSays'
 import { glowOff, glowOn } from '@/scene/interact/hoverGlow'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { HOVER } from '@/scene/interact/hoverGlow'
 import { getEdit } from '@/shops/grill/edit'
-import { coolerDoorSound, plipSound, pumpSound, tapRunning, tapTurnSound, washerBeep, washerChime } from '@/shops/grill/sounds/restroomSound'
+import { coolerDoorSound, plipSound, pumpSound, tapRunning, tapTurnSound, washerBeep, washerChime, washerStart } from '@/shops/grill/sounds/restroomSound'
 import { drip } from '@/scene/effects/Drips'
 import { tick } from '@/scene/kit/speed'
 
@@ -175,8 +178,56 @@ function paintRing(ph: DryerPhase, k: number, left: number) {
   if (RING_TEX) RING_TEX.needsUpdate = true
 }
 const SOUND_V = new THREE.Vector3()
-/** how far the washer's basket slides out once its door's right down */
-const RACK_OUT = 0.16
+/** how far the washer's basket slides out once its door's right down (item 1889: 0.16, its plates still under the counter's edge as they went in) */
+const RACK_OUT = 0.26
+
+/**
+ * (item 1889, the owner's 「在洗碗時應該會有泡泡」) The suds in the basin (game/service/suds): a sheet of small bubbles over the water, drawn on one flat
+ * picture (round every bubble a bluish rim, a spot of light on it), as much of it as there is; dollops of foam standing on it, along the walls and
+ * round what's soaking, all of them one draw; and the odd bubble got loose, drifting up and bursting. In the basin's own frame (sinkBasin's BASIN).
+ */
+const bubbleRing = (g: CanvasRenderingContext2D, x: number, y: number, r: number, body: number) => {
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2)
+  g.fillStyle = `rgba(255,255,255,${body})`; g.fill()
+  g.strokeStyle = 'rgba(150,185,206,0.85)'; g.lineWidth = Math.max(1, r * 0.16); g.stroke()
+  g.beginPath(); g.arc(x - r * 0.35, y - r * 0.38, r * 0.2, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,0.95)'; g.fill()
+}
+const sudsPicture = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => {
+  if (typeof document === 'undefined') return null
+  const c = document.createElement('canvas')
+  c.width = w; c.height = h
+  draw(c.getContext('2d')!)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+const SUDS_MAT = new THREE.MeshBasicMaterial({ color: '#dde4e8', transparent: true, depthWrite: false, toneMapped: false, opacity: 0, map: sudsPicture(512, 460, (g) => {
+  // (kept in from the basin's rounded corners; the big ones first, the small ones between them)
+  let s = 7
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
+  for (const [n, a, b] of [[190, 15, 24], [420, 8, 14], [700, 3, 7]] as const) for (let i = 0; i < n; i++) {
+    const x = rnd() * 512, y = rnd() * 460, r = a + rnd() * (b - a), m = 40
+    const cx = Math.max(m - x, x - (512 - m), 0), cy = Math.max(m - y, y - (460 - m), 0)
+    if (Math.hypot(cx, cy) > m - r - 1 || x < r + 1 || y < r + 1 || x > 511 - r || y > 459 - r) continue
+    bubbleRing(g, x, y, r, 0.86)
+  }
+}) })
+const BUBBLE_MAT = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, map: sudsPicture(64, 64, (g) => {
+  const f = g.createRadialGradient(32, 32, 12, 32, 32, 30)
+  f.addColorStop(0, 'rgba(255,255,255,0.08)'); f.addColorStop(0.72, 'rgba(206,232,246,0.28)'); f.addColorStop(0.94, 'rgba(255,255,255,0.95)'); f.addColorStop(1, 'rgba(255,255,255,0)')
+  g.fillStyle = f; g.fillRect(0, 0, 64, 64)
+  g.lineCap = 'round'; g.lineWidth = 3
+  g.strokeStyle = 'rgba(255,170,205,0.75)'; g.beginPath(); g.arc(32, 32, 24, 0.35, 1.5); g.stroke()
+  g.strokeStyle = 'rgba(150,220,255,0.8)'; g.beginPath(); g.arc(32, 32, 24, 3.4, 4.4); g.stroke()
+  g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(22, 20, 5, 3.4, -0.7, 0, Math.PI * 2); g.fill()
+}) })
+const BUBBLE_GEO = new THREE.PlaneGeometry(1, 1)
+/** the dollops on the water: across the basin and out to its front, and how big (metres): the first along the front and by the plates, the last along the back */
+const DOLLOPS: [number, number, number][] = [[-0.13, 0.215, 0.05], [0.06, 0.225, 0.046], [0.22, 0.17, 0.05], [-0.255, 0.12, 0.048], [-0.03, 0.235, 0.036], [0.15, 0.225, 0.038], [-0.21, 0.2, 0.04],
+  [0.262, 0.07, 0.042], [-0.268, 0.02, 0.04], [0.2, 0.225, 0.03], [-0.17, 0.16, 0.034], [0.1, 0.18, 0.032], [0.258, -0.03, 0.036], [-0.25, -0.07, 0.034], [0.005, 0.19, 0.028], [0.17, 0.12, 0.03],
+  [-0.12, -0.08, 0.04], [0.12, -0.09, 0.04], [0.02, -0.105, 0.034], [-0.2, -0.045, 0.03], [0.2, -0.085, 0.032], [-0.05, -0.12, 0.03], [0.266, 0.14, 0.03], [-0.275, 0.17, 0.028]]
+const SUDS_M = new THREE.Matrix4(), SUDS_P = new THREE.Vector3(), SUDS_S3 = new THREE.Vector3(), SUDS_Q = new THREE.Quaternion(), SUDS_Q2 = new THREE.Quaternion()
+type Loose = { t: number; x: number; y: number; z: number; r: number; w: number }
 
 /** the sink itself (what stands on it is SinkPart's), its tap's handle turned to run the water by hand (the owner's); the washer worked by hand
  * too (its door and its basket) */
@@ -217,7 +268,7 @@ const STEP_STOOL_TIP = ['踏台', '站上去洗碗的矮木台，流理台才不
 export function SinkModel() {
   useStudio()
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
-  const { root, tip, floor, handle, faucet, tapBox, door, rack, rackZ, ringAt, steamAt, plug, plugAt, plugOut, ringTop, chain, pool, poolY, base, rise } = useMemo(() => {
+  const { root, tip, floor, handle, faucet, tapBox, door, rack, rackZ, ringAt, steamAt, plug, plugAt, plugOut, ringTop, chain, pool, poolY, base, rise, basinAt, suds, dollops, bubbles } = useMemo(() => {
     const r = gltf.scene.clone(true)
     // (what stands on it taken off: each placed as a piece of its own)
     for (const set of SINK_SETS) r.getObjectByName(set.node)?.removeFromParent()
@@ -266,6 +317,18 @@ export function SinkModel() {
     dressSink(rack)
     r.updateMatrixWorld(true)
     const at = (n: string) => r.worldToLocal(r.getObjectByName(n)!.getWorldPosition(new THREE.Vector3()))
+    // (item 1889: the suds: the sheet of them, the dollops on it, the bubbles loose over it; in the scene from the first, none drawn till there are some)
+    const basinAt = at('SinkBasin').setY(0)
+    const suds = new THREE.Mesh(new THREE.PlaneGeometry(BASIN.x * 2 - 0.016, BASIN.z * 2 - 0.016).rotateX(-Math.PI / 2), SUDS_MAT)
+    suds.name = 'sink-suds'
+    suds.renderOrder = 3
+    const dollops = new THREE.InstancedMesh(FOAM_GEO, FOAM_MAT, DOLLOPS.length)
+    dollops.name = 'sink-foam'
+    const bubbles = new THREE.InstancedMesh(BUBBLE_GEO, BUBBLE_MAT, BUBBLES.most)
+    bubbles.name = 'sink-bubbles'
+    bubbles.renderOrder = 4
+    for (const m of [suds, dollops, bubbles]) { m.raycast = () => {}; m.castShadow = false; m.frustumCulled = m === suds }
+    dollops.count = bubbles.count = 0
     const tip = at('SinkSpoutTip'), floor = at('SinkBasinFloor'), ringAt = at('SinkDryerRing'), steamAt = at('SinkDryerSteam')
     dressSink(plug)
     // (item 1830: a click pulls it out: its line, round its rubber and its ring)
@@ -284,7 +347,7 @@ export function SinkModel() {
     mergeByMaterial(rack)
     door.position.copy(doorAt)
     rack.position.copy(rackAt)
-    return { root: r, tip, floor, handle, faucet, tapBox, door, rack, rackZ: rackAt.z, ringAt, steamAt, plug, plugAt, plugOut, ringTop, chain, pool, poolY, base, rise: top - base }
+    return { root: r, tip, floor, handle, faucet, tapBox, door, rack, rackZ: rackAt.z, ringAt, steamAt, plug, plugAt, plugOut, ringTop, chain, pool, poolY, base, rise: top - base, basinAt, suds, dollops, bubbles }
   }, [gltf])
   // (the plug's way out of the drain and back: 0 in, 1 lying beside it)
   const plugK = useRef(SINK.plug ? 0 : 1)
@@ -297,6 +360,12 @@ export function SinkModel() {
   // (the handle a quarter turn round while the water's on, turned there and back, heard as it's turned)
   const turn = useRef(0)
   const wasOn = useRef(SINK.tap)
+  // (item 1889: how stirred the water is; the bubbles loose, and how long till the next; when the washer's door was let down on what's been washed)
+  const stir = useRef(0)
+  const loose = useRef<Loose[]>([])
+  const nextLoose = useRef(0)
+  const puffAt = useRef(-1e9)
+  const puffed = useRef(false)
   // the tap running while the plates are being washed: a stream from its mouth to the basin's floor, wavering, a splash ring where it lands
   const stream = useRef<THREE.Mesh>(null)
   const ring = useRef<THREE.Mesh>(null)
@@ -321,7 +390,46 @@ export function SinkModel() {
     SINK.water = waterTick(SINK.water, on, SINK.plug, tick(dt))
     // (the washing-up liquid goes with the water: the basin let out, none left in it (squeezed onto the sponge, with none standing, it stays))
     SINK.soap = soapWith(SINK.soap, waterWas, SINK.water)
-    pool.position.y = poolY + rise * SINK.water
+    // (item 1889: stirred as it's washed in: rocking a little, settling after)
+    const rub = SINK.rub, now = clock.elapsedTime
+    SINK.rub = 0
+    stir.current += ((rub > 0 ? 1 : on ? 0.6 : 0) - stir.current) * Math.min(1, tick(dt) * 3)
+    pool.position.y = poolY + rise * SINK.water + 0.0015 * Math.sin(now * 6.3) * stir.current
+    pool.rotation.set(0.007 * Math.sin(now * 5.1) * stir.current, 0, 0.007 * Math.sin(now * 4.3 + 1) * stir.current)
+    // (and the suds on it: more as it's rubbed with the liquid, rinsed off by the tap, gone down the drain with the water)
+    SINK.suds = sudsStep(SINK.suds, tick(dt), { rub, tap: on, draining: !SINK.plug && !on && waterWas > 0.002 })
+    {
+      const k = SINK.suds, y = Math.max(floor.y + 0.006, base + rise * SINK.water) + 0.003
+      suds.visible = k > 0.01
+      SUDS_MAT.opacity = Math.min(0.96, k * 1.5)
+      suds.position.set(basinAt.x, y, basinAt.z)
+      dollops.count = k > 0.01 ? DOLLOPS.length : 0
+      if (dollops.count) {
+        for (let i = 0; i < DOLLOPS.length; i++) {
+          const [x, z, r] = DOLLOPS[i], s = Math.max(1e-4, (r / 0.016) * dollopAt(k, i, DOLLOPS.length) * (1 + 0.05 * Math.sin(now * 3.1 + i * 1.7)))
+          dollops.setMatrixAt(i, SUDS_M.compose(SUDS_P.set(basinAt.x + x, y + 0.004 * s * 0.4 + 0.002 * Math.sin(now * 4 + i) * stir.current, basinAt.z + z), SUDS_Q.setFromAxisAngle(CHAIN_UP, i * 1.3), SUDS_S3.set(s, s * 0.62, s)))
+        }
+        dollops.instanceMatrix.needsUpdate = true
+      }
+      const L = loose.current
+      nextLoose.current -= tick(dt) * rub
+      if (rub > 0 && nextLoose.current <= 0 && k > 0.12 && L.length < BUBBLES.most && root.parent) {
+        nextLoose.current = BUBBLES.every * (0.7 + 0.6 * Math.random())
+        root.parent.worldToLocal(SUDS_P.copy(SINK.rubAt))
+        L.push({ t: 0, x: SUDS_P.x + (Math.random() - 0.5) * 0.12, y: SUDS_P.y + 0.02, z: SUDS_P.z + (Math.random() - 0.5) * 0.08, r: 0.026 + 0.026 * Math.random(), w: Math.random() * 6 })
+      }
+      for (let i = L.length - 1; i >= 0; i--) { L[i].t += tick(dt); if (L[i].t >= BUBBLES.life) L.splice(i, 1) }
+      bubbles.count = L.length
+      if (L.length && root.parent) {
+        // (turned to whoever's looking)
+        SUDS_Q.copy(root.parent.getWorldQuaternion(SUDS_Q2)).invert().multiply(camera.quaternion)
+        L.forEach((b, i) => {
+          const a = bubbleAt(b.t), s = b.r * a.size
+          bubbles.setMatrixAt(i, SUDS_M.compose(SUDS_P.set(b.x + 0.025 * Math.sin(b.t * 2.4 + b.w), b.y + BUBBLES.up * a.up, b.z + 0.02 * Math.cos(b.t * 1.9 + b.w)), SUDS_Q, SUDS_S3.set(s, s, s)))
+        })
+        bubbles.instanceMatrix.needsUpdate = true
+      }
+    }
     POOL.opacity = SINK.water > 0.002 ? 0.38 : 0
     // (the plug lifted out and laid by the drain, or back in: up out of the hole first, then over)
     plugK.current += ((SINK.plug ? 0 : 1) - plugK.current) * Math.min(1, tick(dt) * 6)
@@ -357,23 +465,27 @@ export function SinkModel() {
     // (heard running, as loud as it's near)
     const near = Math.max(0, Math.min(1, 1 - (root.getWorldPosition(SINK_AT_V).distanceTo(camera.position) - 1.5) / 7))
     tapRunning('sink', on ? near : 0)
-    if (SINK.tap !== wasOn.current) { wasOn.current = SINK.tap; tapTurnSound(SINK.tap, Math.max(0.35, near)) }
-    turn.current += ((SINK.tap ? 1 : 0) - turn.current) * Math.min(1, tick(dt) * 8)
+    // (item 1889: its lever turned by whoever's washing too: the water ran with it shut)
+    if (on !== wasOn.current) { wasOn.current = on; if (SINK.tap || near > 0) tapTurnSound(on, SINK.tap ? Math.max(0.35, near) : near * 0.6) }
+    turn.current += ((on ? 1 : 0) - turn.current) * Math.min(1, tick(dt) * 8)
     handle.rotation.y = turn.current * (Math.PI / 2)
     // (the washer: done just now, a chime and a breath of steam; its door down while someone's at it or the player's let it down, ajar
     // once it's done; its basket out once the door's right down; its lamp, its ring, its spray)
     const ph = dryerPhase(DRYER)
     if (ph === 'clean' && was.current === 'washing') { doneAt.current = performance.now(); washerChime(root.localToWorld(SOUND_V.copy(ringAt))) }
+    if (ph === 'washing' && was.current !== 'washing') washerStart(root.localToWorld(SOUND_V.copy(ringAt)))
     was.current = ph
     const want = Math.max(DRYER.open, DRYER.manual ? 1 : 0, ph === 'clean' ? 0.15 : 0)
-    opened.current += (want - opened.current) * Math.min(1, tick(dt) * 5)
+    opened.current += (want - opened.current) * Math.min(1, tick(dt) * 7)
     door.rotation.x = opened.current * (Math.PI / 2)
     rack.position.z = rackZ + RACK_OUT * Math.min(1, Math.max(0, (opened.current - 0.55) / 0.45))
     DRYER_LAMP.color.copy(ph === 'washing' ? LAMP_RUN : ph === 'clean' ? LAMP_DONE : LAMP_OFF)
     const left = DRYER.left ?? 0
     paintRing(ph, ph === 'washing' ? 1 - left / DRY_S : ph === 'clean' ? 1 : 0, left)
     tapRunning('washer', ph === 'washing' ? near * 0.45 : 0)
-    steam.current = Math.max(0, 1 - (performance.now() - doneAt.current) / 7000) * (0.5 + 0.5 * opened.current)
+    // (item 1889: a wisp of it out round the door as it washes; a cloud as the door's let down on what's just been washed)
+    if (opened.current > 0.3 && ph === 'clean') { if (!puffed.current) { puffed.current = true; puffAt.current = performance.now() } } else if (ph !== 'clean' && opened.current < 0.2) puffed.current = false
+    steam.current = Math.max(ph === 'washing' ? 0.3 : 0, Math.max(0, 1 - (performance.now() - doneAt.current) / 7000) * (0.4 + 0.4 * opened.current), Math.max(0, 1 - (performance.now() - puffAt.current) / 4000))
     const t = clock.elapsedTime
     // (the owner rinsing a plate under it (item 174): the stream stops on the plate's face, no ring on the water under it)
     let stop: number | null = null
@@ -427,6 +539,10 @@ export function SinkModel() {
         <primitive object={root} />
       </group>
       <primitive object={pool} />
+      {/* (item 1889: the suds on the water, and the bubbles over it) */}
+      <primitive object={suds} />
+      <primitive object={dollops} />
+      <primitive object={bubbles} />
       {/* (the plug: pointed at it lights and says so; clicked, it's pulled out and laid by the drain, or put back in) */}
       <group ref={(g) => { WASH_GUIDE.plug = g }} onPointerDown={stopPress} onPointerOver={(e) => { if (getEdit().on || HAND_WASH.held) return; tipOver('塞子', plugSays()).onPointerOver(e) }}
         onPointerOut={(e) => { if (getEdit().on) return; tipOver('塞子', '').onPointerOut(e) }}
@@ -450,10 +566,11 @@ export function SinkModel() {
       </group>
       {/* (its progress ring, lit on its panel) */}
       <mesh position={ringAt} material={RING_MAT} raycast={() => {}} renderOrder={2}>
-        <planeGeometry args={[0.034, 0.034]} />
+        {/* (item 1889: 3.4 cm, nobody could read the seconds off it) */}
+        <planeGeometry args={[0.078, 0.078]} />
       </mesh>
       {/* (the breath of steam out of its door as it finishes) */}
-      <Steam position={[steamAt.x, steamAt.y, steamAt.z]} level={steam} width={0.36} height={0.42} opacity={0.42} layers={3} speed={0.1} />
+      <Steam position={[steamAt.x, steamAt.y, steamAt.z]} level={steam} width={0.6} height={0.85} opacity={0.95} layers={3} speed={0.16} />
       {/* (the tap, its handle and the rest of it: pointed at it lights and says so; clicked, the water's turned on, or off) */}
       <group ref={(g) => { WASH_GUIDE.tap = g }} onPointerDown={stopPress} onPointerOver={(e) => { if (getEdit().on || HAND_WASH.held) return; tipOver('水龍頭', says()).onPointerOver(e) }}
         onPointerOut={(e) => { if (getEdit().on) return; tipOver('水龍頭', '').onPointerOut(e) }}
@@ -510,6 +627,9 @@ export const binLidTurn = (k: number) => -BIN_LID_OPEN * k * k * (3 - 2 * k)
 const BIN_OWN = new Set(['SinkBinLid', 'SinkBinRecLid', 'SinkBinLiner', 'SinkBinRecLiner', 'SinkBinHeap', 'SinkBinRecHeap', 'SinkBinBag', 'SinkBinRecBag', 'SinkBinNewBag',
   'SinkFoodLid', 'SinkFoodLiner', 'SinkFoodHeap', 'SinkFoodBag'])
 /** (item 1553) the bags for carrying, hidden in their bins */
+const PUMP_PARTS = /^SinkDetergent(Pump|Head|Spout)$/
+/** (item 1889) how far the bottle's pump goes down, and how long it's down and up again (s) */
+const PUMP_DOWN = 0.018, PUMP_S = 0.34
 const BIN_BAGS = ['SinkBinBag', 'SinkBinRecBag', 'SinkBinNewBag', 'SinkFoodBag']
 /** the bags tied up and carried out of the bins, and the new one brought back folded (item 208): each a copy of the model's own, dressed as
  * the sink is, its knot (its origin) at the hands, for the stock keeper to carry */
@@ -569,6 +689,14 @@ export function SinkPart({ node }: { node: string }) {
       for (const c of [...r.children]) (c.name.startsWith('SinkBinRec') ? sides.recycle : sides.rubbish).add(c)
       for (const g of [sides.rubbish, sides.recycle]) { r.add(g); mergeByMaterial(g, (o) => BIN_OWN.has(o.name)) }
       r.userData.sides = sides
+    } else if (node === 'SinkDetergentSet') {
+      // (item 1889: its pump by itself, to go down as it's pressed)
+      const pump = new THREE.Group()
+      for (const c of [...r.children]) if (PUMP_PARTS.test(c.name)) pump.add(c)
+      mergeByMaterial(r)
+      mergeByMaterial(pump)
+      r.add(pump)
+      r.userData.pump = pump
     } else mergeByMaterial(r, (o) => BIN_OWN.has(o.name))
     for (const nm of BIN_BAGS) { const o = r.getObjectByName(nm); if (o) o.visible = false }
     return r
@@ -620,8 +748,12 @@ export function SinkPart({ node }: { node: string }) {
   const name = SINK_SETS.find((s) => s.node === node)?.label ?? ''
   // (the sponge, taken up to wash with (item 103): lifted off its dish while it's held)
   const lift = useRef<THREE.Group>(null)
+  const pressedAt = useRef(-1e9)
   useFrame(() => {
     if (!lift.current) return
+    // (item 1889: the bottle's pump down as it's pressed, by the pointer or by whoever's washing, and up again)
+    const pump = obj.userData.pump as THREE.Group | undefined
+    if (pump) { const u = (performance.now() - pressedAt.current) / 1000 / PUMP_S; pump.position.y = u < 1 ? -PUMP_DOWN * Math.sin(Math.PI * u) : 0 }
     lift.current.position.y += ((node === 'SinkSpongeSet' && SINK.sponge && !HAND_WASH.spongeAt ? SPONGE_UP : 0) - lift.current.position.y) * 0.25
     // (taken up by the owner to wash with (item 174): his hand has it, drawn there)
     // (and in the player's hand over the water (item 458): GuestBar3D draws it there)
@@ -630,16 +762,18 @@ export function SinkPart({ node }: { node: string }) {
   })
   /** a drop of the washing-up liquid out of its pump's spout (item 289), as the pump's pressed, flung a little way: into the water if the
    * basin's filled, else onto the sponge (where it's lying, or held up); heard as it's pumped and as it lands */
-  const dripSoap = () => {
+  const dripSoap = (onto?: THREE.Vector3) => {
+    pressedAt.current = performance.now()
     obj.updateWorldMatrix(true, true)
     const box = solidBox(obj)
     const wet = SINK.water >= WASH_WET
-    let to: THREE.Vector3 | null = null
+    // (item 1889: or onto the one in the hand of whoever's pressing it)
+    let to: THREE.Vector3 | null = onto?.clone() ?? null
     // (onto the sponge in the player's hand (item 458), brought under the spout to catch it (item 459: where the pointer was, on the bottle,
     // it lay behind it, out of sight, and the liquid went up and back over the bottle's top to it): a hand's width out from the bottle toward
     // the water, a little over the counter)
     const pool = obj.parent?.parent?.getObjectByName('SinkWater') ?? null
-    if (SINK.sponge) {
+    if (!to && SINK.sponge) {
       const c0 = box.getCenter(new THREE.Vector3()), w = pool ? pool.getWorldPosition(new THREE.Vector3()).sub(c0).setY(0) : new THREE.Vector3(0, 0, 1)
       if (w.lengthSq() < 1e-8) w.set(0, 0, 1)
       const at = c0.clone().addScaledVector(w.normalize(), Math.max(box.getSize(new THREE.Vector3()).x, 0.05) * 0.9 + 0.03).setY(box.min.y + 0.05)
@@ -664,6 +798,14 @@ export function SinkPart({ node }: { node: string }) {
     const from = c.clone().add(new THREE.Vector3(way.x * half.x * 0.6, 0, way.z * half.z * 0.6)).setY(box.max.y - 0.012)
     drip({ from, to, kind: 'dishSoap', delay: 0.05, arc: 0.3, onLand: () => plipSound(0.4, wet && !onSponge) })
   }
+  const dripNow = useRef(dripSoap)
+  useEffect(() => { dripNow.current = dripSoap })
+  useEffect(() => {
+    if (node !== 'SinkDetergentSet') return
+    const press = (to?: THREE.Vector3) => dripNow.current(to)
+    DISH_PUMP.press = press
+    return () => { if (DISH_PUMP.press === press) DISH_PUMP.press = null }
+  }, [node])
   // (the washing-up liquid squeezed onto the sponge, clicked (it's pressed); the sponge pressed and carried while it's held (item 606, the
   // owner's 「這邊都用拖曳的」: it was clicked up and clicked down): steps of washing up by hand (item 103))
   const grabSponge = (e: { stopPropagation: () => void; nativeEvent: PointerEvent }) => {

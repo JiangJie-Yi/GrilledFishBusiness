@@ -1,5 +1,6 @@
 import { MINUTES_PER_SECOND } from '@/game/world/clock'
 import type { ClothNeed } from './barCloth'
+import { PLATE_DIMS, type PlateKind } from './plateSize'
 // The plates: all of them kept on the dish racks (碗盤櫃). The kitchen (the third cook; with none, the second; with neither, the owner) brings
 // a few at a time across to the chef's plating place on the cook table, beside him, and he plates what's grilled there; a server comes into
 // the kitchen to him for each plate ready and carries it to its customer (no pass on the bar between: the owner's), clears the plates
@@ -113,6 +114,48 @@ export const washerBusy = (d: Dryer) => (d.left !== null && d.left > 0) || (d.le
  * auto-run's rush kept them at the bowls: two loads all night, the sink at 24 of the staff's) */
 export const washerCalls = (sink: number, rack: number, dryer: Dryer, washer = 0) =>
   (dryer.left === 0 && dryer.n + washer > 0) || (sink >= SINK_HIGH && washNow(sink, rack, dryer))
+/** (item 1889) which plates go in the washer: the round ones. The long plate (39 cm) and the platter (41) are longer than its basket's deep (29), and too tall for it on
+ * end: they're washed by hand (by the staff; what the player puts in it is theirs) */
+export const WASHER_DEEP = 0.29
+export const fitsWasher = (kind: PlateKind) => PLATE_DIMS[kind].l <= WASHER_DEEP
+/** the sink's plates from `pile` up (the counter's stack left out), told over: how many go in the washer, how many are for washing by hand */
+export function sinkSplit(kinds: readonly PlateKind[], dirty: number, pile: number) {
+  let fits = 0, big = 0
+  for (let i = pile; i < dirty; i++) if (fitsWasher(kinds[i] ?? 'round')) fits++; else big++
+  return { fits, big }
+}
+/** as one stacks them in the sink: the big ones at the bottom, the round ones on them (`from` up; each with how dirty it is), the order of each kept */
+export function stackSink(kinds: PlateKind[], dirt: number[], from: number) {
+  const all = kinds.map((k, i) => ({ k, d: dirt[i] ?? DIRT_BASE })).slice(from)
+  const sorted = [...all.filter((x) => !fitsWasher(x.k)), ...all.filter((x) => fitsWasher(x.k))]
+  sorted.forEach((x, i) => { kinds[from + i] = x.k; dirt[from + i] = x.d })
+}
+/** (item 1889) a load for the washer: this many things of its own waiting (round plates and bowls); the sink wants seeing to however few of them there are with this many
+ * things in it; and with this many plates waiting to be carried out to customers, those first, till the sink holds SINK_FULL */
+export const LOAD_AT = 5
+export const SINK_AT = 8
+export const FOOD_FIRST = 2
+export const SINK_FULL = 14
+/** how many of the big ones waiting are washed for their own sake, with nothing else to do */
+export const BIG_AT = 3
+/**
+ * (item 1889, the owner's 「洗碗機我看到都忽略」: a busy night it washed one load or two, the last at closing, the sink 12.5 plates deep on average and 24 at the most: there was
+ * always a plate ready to carry out, the dishes' server carried it, and what washerCalls says was only asked after that) what the dishes' server goes to at the sink before
+ * any food's carried out: another on the floor to carry it (`servers`), no one at the sink, and not with food piling up at the plating place. The washer done: emptied; a
+ * load for it, or the sink filling up: loaded (what's too big for it washed by hand while it runs), or straight to washing by hand
+ */
+export function sinkFirst(o: { duty: Duty; servers: number; sinkFree: boolean; food: number; fits: number; big: number; bowls: number; dryer: Dryer; washer: number; drain: number }): 'unload' | 'wash' | 'handwash' | null {
+  if (o.duty !== 'dish' || o.servers < 2 || !o.sinkFree) return null
+  const all = o.fits + o.big + o.bowls, own = o.fits + o.bowls
+  if (o.food >= FOOD_FIRST && all < SINK_FULL) return null
+  if (o.dryer.left === 0 && o.dryer.n + o.washer > 0) return 'unload'
+  const idle = o.dryer.left === null && o.dryer.n < DRYER_CAP
+  if (idle && own > 0 && (own >= LOAD_AT || all >= SINK_AT)) return 'wash'
+  return all >= SINK_AT && o.big > 0 && o.drain < DRAIN_CAP ? 'handwash' : null
+}
+/** (item 1889) the washer started, how much longer it may run for whoever's done at the sink to wait by it (s): less than the way to their place and back */
+export const WASHER_WAIT = 4
+export const waitsBy = (d: Dryer) => d.left !== null && d.left <= WASHER_WAIT
 /** whether the sink's dirty plates are washed by hand now (the washer first: only while it's busy): a batch of them (or any, the racks bare),
  * with room in the basket */
 export const handNow = (dirty: number, rack: number, dryer: Dryer, drain: Drain) =>
@@ -135,9 +178,12 @@ export const washOne = (dirty: number, dryer: Dryer): { dirty: number; dryer: Dr
 export const dryerStarts = (dirty: number, dryer: Dryer) => dryer.left === null && dryer.n > 0 && (dirty === 0 || dryer.n >= DRYER_CAP)
 /** the dryer, a moment on: counting down while it dries, done at 0 */
 export const dryerTick = (dryer: Dryer, dt: number): Dryer => (dryer.left !== null && dryer.left > 0 ? { n: dryer.n, left: Math.max(0, dryer.left - dt) } : dryer)
-/** a trip's worth of the dried plates out of the dryer (as many as one carries); emptied, it's free for the next load */
+/** (item 1889) how many of the washer's plates one takes back to the racks at a time: its whole basket, a stack on the tray (it was CARRY, two trips
+ * across the kitchen for each load, what kept the dishes' server from ever putting the next one in) */
+export const UNLOAD_CARRY = DRYER_CAP
+/** a trip's worth of the dried plates out of the dryer; emptied, it's free for the next load */
 export const unload = (dryer: Dryer) => {
-  const take = dryer.left === 0 ? Math.min(CARRY, dryer.n) : 0
+  const take = dryer.left === 0 ? Math.min(UNLOAD_CARRY, dryer.n) : 0
   const n = dryer.n - take
   return { take, dryer: { n, left: n > 0 ? dryer.left : null } as Dryer }
 }
@@ -171,8 +217,10 @@ export type Chore = 'serve' | 'clear' | 'cloth' | 'wash' | 'handwash' | 'unload'
  * washUrgent), before anything but a plate to carry or the bare racks (item 47: the floor's server alone took them, and a busy evening never
  * left them idle: none washed all evening, and late at night the cooks stood an hour and a half with none).
  */
-export function nextChore({ duty, serve, dirty, sink, rack, dryer, drain = NO_DRAIN, skewers = false, dirtyAge = 0, wares, seatWait = false, cloth }: { duty: Duty; serve: boolean
+export function nextChore({ duty, serve, dirty, sink: inSink, big = 0, rack, dryer, drain = NO_DRAIN, skewers = false, dirtyAge = 0, wares, seatWait = false, cloth }: { duty: Duty; serve: boolean
   dirty: number; sink: number; rack: number; dryer: Dryer; drain?: Drain; skewers?: boolean | 'urgent'
+  /** (item 1889) how many of the sink's plates are too big for the washer (fitsWasher): washed by hand, BIG_AT of them */
+  big?: number
   /** how long the longest left of the dirty plates at the seats has been there */
   dirtyAge?: number
   /** someone waiting on the bench for a seat: a place left uncleared is a seat they can't have (no one's seated at one till it's cleared:
@@ -186,7 +234,7 @@ export function nextChore({ duty, serve, dirty, sink, rack, dryer, drain = NO_DR
    * `wash`: enough of them to go in by themselves, or a kind run short), how many washed ones are in it, and whether a kind's run short in
    * the cabinets with some of it washed or waiting (`urgent`: as the racks bare, taken out and washed first) */
   wares?: { sink: number; wash: boolean; washer: number; urgent: boolean; out?: boolean } }): Chore {
-  const dish = duty !== 'floor', floor = duty !== 'dish'
+  const dish = duty !== 'floor', floor = duty !== 'dish', sink = Math.max(0, inSink - big)
   // (item 1407: a place is cleared with a cloth of their own, not worn out)
   const places = cloth !== 'wait' && dirty > 0, clear: Chore = cloth === 'none' || cloth === 'must' ? 'cloth' : 'clear'
   const late = places && dirtyAge >= CLEAR_LATE
@@ -227,7 +275,7 @@ export function nextChore({ duty, serve, dirty, sink, rack, dryer, drain = NO_DR
   if (seatWait && places && !(dish && wares?.urgent)) return clear
   // (the washer takes the sink's bowls and cutlery with its plates, or for themselves once there's a batch of them (game/ware's wareWashNow))
   if (dish && (washNow(sink, bare ? 0 : rack, dryer) || (!!wares?.wash && washNow(1, 0, dryer)))) return 'wash'
-  if (dish && handNow(sink, rack, dryer, drain)) return 'handwash'
+  if (dish && (handNow(inSink, rack, dryer, drain) || (big >= BIG_AT && drain.n < DRAIN_CAP))) return 'handwash'
   if (floor && places) return clear
   if (dish && drained) return 'unbasket'
   // (the dishes' server with nothing of their own to do: helps clear one left a while, as they help carry plates out (item 53))
