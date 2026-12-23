@@ -63,6 +63,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** (item 1403) on their last steps up to the till: the phone ringing then waits for them, not they for it */
   goesUp?: boolean
   id: number; seat: number; phase: 'enter' | 'sit' | 'leave' | 'wcGo' | 'wcIn' | 'wcWash' | 'wcBack'; t: number
+  /** (item 1853) what their figure was last told of what they're doing (game/guests/figureTold) */
+  told?: string
   /** (in a toilet) sat on it just now; whether they switched its light on going in (and so put it out after, if they're the last); their
    * way out from it to the washstand once they're up (and how far along it, in seconds walked) */
   wcSit?: boolean; wcLit?: boolean; wcOut?: { path: THREE.Vector3[]; len: number; t: number }
