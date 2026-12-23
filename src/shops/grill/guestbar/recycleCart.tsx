@@ -5,7 +5,9 @@
 // each its own: tinted by what goes in (PET bottles blue, cans yellow, glass grey (item 1169)), named as the pointer's over it (it lights up, its tag
 // says what goes in and what a click does), its lid lifted with a click and let down with another. Item 1191, the owner's 「這邊也得有圖示，畢竟
 // 環境是在日本」: on each front a sticker saying in Japanese what goes in (ペットボトル, かん, びん), the thing's picture and the marks Japan
-// prints on it (the model's WheelieLabel0 to 2, each bin its own), where the chasing arrows and RECYCLE were moulded.
+// prints on it (the model's WheelieLabel0 to 2, each bin its own), where the chasing arrows and RECYCLE were moulded. Item 1863, the owner's
+// 「垃圾桶的材質感、舊化感得出來，輪子得黑色」: each worn its own way, its colour and its wear painted in its own cell of the bins' one picture
+// (ATLAS_CELL), all of a bin but its sticker and what's in it that one material; black tyres on pressed rims; a foot pedal under its front.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
@@ -22,15 +24,14 @@ import { followLang } from './langPrint'
 const URL = import.meta.env.BASE_URL + 'models/wheeledRecyclingBins.glb'
 useGLTF.preload(URL)
 
-/** the bins left to right as one faces them: the bin's name and what its tag says goes in, its tint (the model's body is a grey to be
- * coloured, its moulded word white: navy, mustard and a deep green as item 1114's were, a little lighter than they were in the building's
- * shade, each plain at a glance; the word a lighter shade of it), which of the model's insides is its (what's in it: PET bottles, cans,
- * glass bottles; its sticker the same) */
+/** the bins left to right as one faces them: the bin's name and what its tag says goes in, which of the model's insides is its (what's in it:
+ * PET bottles, cans, glass bottles; its sticker the same). Their colours (navy, mustard, a cool mid grey) are painted in the model's picture
+ * (blender/wheeliebin.py's TINTS: item 1863; the body was a grey tinted here) */
 const KINDS = [
-  { name: '寶特瓶回收桶', what: '空的寶特瓶丟這裡', tint: '#3e5fb4', inside: 0 },
-  { name: '鐵鋁罐回收桶', what: '空的鐵罐、鋁罐丟這裡', tint: '#ebb435', inside: 1 },
+  { name: '寶特瓶回收桶', what: '空的寶特瓶丟這裡', inside: 0 },
+  { name: '鐵鋁罐回收桶', what: '空的鐵罐、鋁罐丟這裡', inside: 1 },
   // (item 1169, the owner's 「玻璃回收桶改成灰色」: a mid grey, a little cool, clear of the lids' black; its moulded word a lighter grey)
-  { name: '玻璃瓶回收桶', what: '空的玻璃瓶丟這裡', tint: '#7f858b', inside: 2 },
+  { name: '玻璃瓶回收桶', what: '空的玻璃瓶丟這裡', inside: 2 },
 ] as const
 /** a bin (the model's, made in metres): across at its lid, how far it reaches back (its wheels) and forward (its lid's lip), and between two
  * of them */
@@ -52,40 +53,42 @@ type LidState = {
   open: boolean; a: number; v: number; moving: boolean; hit: boolean
   hand: { a0: number; a1: number; v0: number; v1: number; t: number; T: number } | null
 }
-type Bin = { group: THREE.Group; pivot: THREE.Group }
+type Bin = { group: THREE.Group; pivot: THREE.Group; pedal: THREE.Mesh | null }
 
-/** the model's materials as the room's toon ones, their pictures kept (`colours`: coloured by its points' colours as well), one for each for
- * as long as the page is open (the model's cached as long). (Item 1279, the owner's 「注意一下，這邊也得是卡通材質」: not their normal maps:
- * the body's moulded word was raised by one, shaded soft across the plastic's grain; it's painted now, its edge's shade drawn in) */
+/** the model's materials as the room's toon ones, their pictures kept, one for each for as long as the page is open (the
+ * model's cached as long). (Item 1279, the owner's 「注意一下，這邊也得是卡通材質」: no normal maps: the body's moulded word was raised by one,
+ * shaded soft across the plastic's grain; it's painted now, its edge's shade drawn in) */
 const TOONS = new Map<string, THREE.MeshToonMaterial>()
-function toon(made: THREE.Material | THREE.Material[], colours = false) {
+function toon(made: THREE.Material | THREE.Material[]) {
   const m = (Array.isArray(made) ? made[0] : made) as THREE.MeshStandardMaterial
-  const key = `${m.uuid}|${colours}`
-  let t = TOONS.get(key)
+  let t = TOONS.get(m.uuid)
   if (!t) {
     // (item 1703: the stickers' picture see-through where the moulded word's letters aren't)
-    t = new THREE.MeshToonMaterial({ map: m.map ?? null, color: colours ? '#ffffff' : m.color, vertexColors: colours, transparent: m.transparent,
-      depthWrite: !m.transparent })
+    t = new THREE.MeshToonMaterial({ map: m.map ?? null, color: m.color, transparent: m.transparent, depthWrite: !m.transparent })
     t.name = m.name
-    TOONS.set(key, t)
+    TOONS.set(m.uuid, t)
   }
   return t
 }
-/** a bin's body: the model's shape with its tint on its points (the three one material: the room's merge draws them as one, where each its
- * own tinted material was a draw of its own, the merge having nothing to put it with), one for each tint for as long as the page is open */
-const BODIES = new Map<string, THREE.BufferGeometry>()
-function tinted(geo: THREE.BufferGeometry, tint: string) {
-  const key = `${geo.uuid}|${tint}`
-  let g = BODIES.get(key)
+/** (item 1863) where each bin's tub and its lid are in their one picture, off the first one's (the picture's own share, across and down:
+ * blender/wheeliebin.py's BODY_CELL and LID_CELL, up there down here), and each shape with its places moved to its bin's, once for as long as
+ * the page is open: the bins one material between them (the room's merge draws them as one), each its own colour and its own wear */
+const TUB_AT = [[0, 0], [0.5, 0], [0, -0.5]] as const, LID_AT = [[0, 0], [0.25, 0], [0, -0.25]] as const
+const PLACED = new Map<string, THREE.BufferGeometry>()
+function placed(geo: THREE.BufferGeometry, [du, dv]: readonly [number, number]) {
+  if (!du && !dv) return geo
+  const key = `${geo.uuid}|${du}|${dv}`
+  let g = PLACED.get(key)
   if (!g) {
     g = geo.clone()
-    const c = new THREE.Color(tint), n = g.attributes.position.count, col = new Float32Array(n * 3)
-    for (let k = 0; k < n; k++) { col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3))
-    BODIES.set(key, g)
+    const uv = g.attributes.uv
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) + du, uv.getY(k) + dv)
+    PLACED.set(key, g)
   }
   return g
 }
+/** (item 1863) its foot pedal trodden down as its lid comes up (radians, its front down): right down by the lid's this far up */
+const TROD = { down: 0.21, by: 1.2 }
 
 /** (item 1178) the bins' lids for the stock keeper's hands, worked as a click works them: one lifted or let down (its index in KINDS' order:
  * PET bottles, cans, glass), and how far up one is (radians up from shut); nothing while the bins aren't there */
@@ -103,8 +106,8 @@ export function RecycleCart() {
     src.updateMatrixWorld(true)
     const node = (name: string) => src.getObjectByName(name) as THREE.Mesh | undefined
     const body = node('WheelieBody'), lidNode = node('WheelieLid')
-    // (the parts each has the same of: its wheels, the steel of its axle and lift bar, the dark plastic of its handle and feet)
-    const shared = ['WheelieWheels', 'WheelieSteel', 'WheelieDark'].map((n) => node(n)).filter((m): m is THREE.Mesh => !!m)
+    // (the parts each has the same of: its wheels, the steel of its axle and lift bar, the dark plastic of its handle and feet; its pedal)
+    const parts = node('WheelieParts'), pedalNode = node('WheeliePedal')
     return KINDS.map((k, i) => {
       const group = new THREE.Group()
       group.name = `RecycleBin${i}`
@@ -117,7 +120,7 @@ export function RecycleCart() {
         group.add(m)
         return m
       }
-      if (body) add(body, toon(body.material, true), tinted(body.geometry, k.tint)).name = `RecycleBinBody${i}`
+      if (body) add(body, toon(body.material), placed(body.geometry, TUB_AT[i])).name = `RecycleBinBody${i}`
       // (what's in it, under its rim: seen only with its lid up, deep in the tub; casting nothing)
       const inside = node(`WheelieInside${k.inside}`)
       if (inside) { const m = add(inside, toon(inside.material)); m.castShadow = false; m.userData.inside = true }
@@ -125,13 +128,14 @@ export function RecycleCart() {
       // for each of the page's languages, shown in the page's; the word moulded into its shoulder in the same mesh)
       const label = node(`WheelieLabel${k.inside}`)
       if (label) { const m = add(label, toon(label.material)); m.castShadow = false; m.userData.label = true; followLang((m.material as THREE.MeshToonMaterial).map) }
-      for (const s of shared) add(s, toon(s.material))
+      if (parts) add(parts, toon(parts.material))
+      const pedal = pedalNode ? add(pedalNode, toon(pedalNode.material)) : null
       // (its lid on a pivot on the hinge's line (the lid's own origin, blender/wheeliebin.py): lifted by turning the pivot about x)
       const pivot = new THREE.Group()
       pivot.name = `RecycleBinLid${i}`
       if (lidNode) {
         lidNode.matrixWorld.decompose(pivot.position, pivot.quaternion, pivot.scale)
-        const lid = new THREE.Mesh(lidNode.geometry, toon(lidNode.material))
+        const lid = new THREE.Mesh(placed(lidNode.geometry, LID_AT[i]), toon(lidNode.material))
         lid.castShadow = true
         lid.receiveShadow = true
         pivot.add(lid)
@@ -140,7 +144,7 @@ export function RecycleCart() {
       // (the ink round each, and round its bags as well (item 1153: what was in it a flat picture, its bags have a shape of their own); not
       // round its sticker, flat on it)
       inkModel(group, (m) => !!m.userData.label, { width: 0.0018, weld: true })
-      return { group, pivot }
+      return { group, pivot, pedal }
     })
   }, [gltf])
   const lids = useRef<LidState[]>(KINDS.map(() => ({ open: false, a: 0, v: 0, moving: false, hit: false, hand: null })))
@@ -212,6 +216,8 @@ export function RecycleCart() {
         if (s.v === 0 && (s.a === 0 || s.a === -LID.stop)) { s.moving = false; s.open = s.a !== 0 }
       }
       bins[i].pivot.rotation.x = s.a
+      const p = bins[i].pedal
+      if (p) p.rotation.x = TROD.down * Math.sin(Math.min(1, -s.a / TROD.by) * Math.PI / 2)
     }
   })
   return (

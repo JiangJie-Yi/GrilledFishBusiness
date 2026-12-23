@@ -28,6 +28,15 @@ Item 1655 (the owner's, 2026-12-13: 「都稍微放大些，抽油煙管放大1.
     mouth (48.7 it was), the duct 19.7 to 22.4 cm across (17.1 to 19.5), the plate's top 1.129 m over the mouth (0.982): the game
     hangs it from the same place under the room's top, its mouth 14.7 cm lower, still 22 cm over the tallest cook's head (hearthLamp's
     MOUTH_AT)
+Item 1881 (the owner's, 2026-12-24: 「抽油煙機材質可以更真實些，要點自然微彎，開機時的抖動感需更真實。」, a shot of the straight, clean steel one):
+    a flexible duct, hung: aluminium, seven sections (the first and the last plain sheet, a lock seam and rivets; the five between ribbed, a
+        rib every 12 mm, in the relief), a ring at each joint, each section a hair askew on the last; built, baked and painted straight, then
+        bowed (BOW: 3.8 cm aside a little under its middle, its ends upright as the hood's collar and the plate hold them, no S), the hood
+        tipped a degree on it
+    the hood on three steel wires, from lugs on its shoulder to the plate; a fatter rolled rim; a baffle filter up in its mouth, painted
+    used: bright where it's bare, a yellow film of smoke and grease and soot the more the nearer the fire, darker in the ribs and at the joints,
+        a few runs, wiped hands round the skirt, a few knocks; how rough and how much metal each place is a picture of its own (its green and
+        blue: bare .24 rough, all metal; the soot .85, hardly any)
 
 Made as the shop's turned things are (docs/MODELING.md): quads, no fan of faces into a point (the ceiling plate's top and the grease filter
 laddered), each piece's faces round its own axis 24 (the hood), 16 (the duct) or 20 (the plate) round; the detail baked into a normal map
@@ -47,7 +56,8 @@ once the game's turned it, hearthLamp's TURN):
         hood's inner face, the grease filter across its throat, the bulb's stem down from it and the opal bulb, its middle 3.4 cm up in the
         mouth (the spot's place); its faces turned so the game draws them from behind (the lamp's inside's program)
 
-Nodes: ExhaustDuct (the root, at the mouth), DuctBody (stainless since item 1643, its pictures), DuctInside.
+Nodes: ExhaustDuct (the root, at the mouth), DuctBody (aluminium, its pictures), DuctInside (the hood's inside, its filter and bulb, the three
+wires: unlit, its colour's picture the body's, its faces the way they're seen).
 
 Run:
     blender -b --factory-startup --python blender/exhaustduct.py -- <project path> [preview.png]
@@ -94,9 +104,9 @@ SEAM = math.atan2(KV.y, KV.x)
 # ---- the hood's profile (radius, height), from the rolled rim's inside foot up (item 1564's, K times)
 HOOD = [(r * K, z * K) for r, z in (
     (0.1940, 0.0040),   # the rolled rim's inside foot (the inside's face goes up from here)
-    (0.1997, 0.0004),   # its foot: the mouth
-    (0.2065, 0.0072),   # its outside
-    (0.1975, 0.0145),   # its top, into the skirt
+    (0.2005, 0.0002),   # its foot: the mouth (item 1881: its bead fatter, 14.5 mm from 12.5)
+    (0.2085, 0.0084),   # its outside
+    (0.1985, 0.0168),   # its top, into the skirt
     (0.1965, 0.0450),   # the skirt, near upright
     (0.1730, 0.0690),   # the shoulder
     (0.0920, 0.1310),   # the cone, up to the neck
@@ -146,8 +156,8 @@ def plain_at(r, z, th, at=(0.0, 0.0)):
 BEND = 0.0      # (item 1643, the owner's 「你還是改直的好了」: straight up; item 1620's elbows leant it 16 degrees a mitre)
 ANG = [0.0, BEND, 2 * BEND, BEND, 0.0]
 FOOT_Z = 0.200
-S_J = [0.130, 0.285, 0.460, 0.617]      # the joints: each the bead of the piece slid over the one under it (uneven: 13, 15.5, 17.5, 15.7 cm)
-S_M = [0.170, 0.250, 0.492, 0.572]      # the elbows' mitres (each elbow's gore 8 cm up its middle)
+S_J = [0.105, 0.212, 0.331, 0.440, 0.556, 0.668]     # the joints: each the ring of the section slid over the one under it (uneven)
+S_M = [0.30, 0.45, 0.60, 0.70]          # (item 1620's elbows' mitres: none since item 1643, points on a straight line)
 LIP, BEAD, BODY = 0.003, 0.0047, 0.011  # a joint: the bead's lip tucked in under it, how proud it is, its wall's start over it
 
 
@@ -162,13 +172,14 @@ S_TOP = S_M[-1] + (TOP - 0.022 - corners[-1].z)
 corners.append(corners[-1] + UP * (S_TOP - S_M[-1]))
 CS = [0.0] + S_M + [S_TOP]
 PLATE_AT = (corners[-1].x, corners[-1].y)
-R = {"a": 0.0855, "e1": 0.0890, "b": 0.0910, "e2": 0.0950, "c": 0.0975}
-KEYS = ["a", "e1", "b", "e2", "c"]
+KEYS = ["a", "b", "c", "d", "e", "f", "g"]
+R = {k: 0.0866 + 0.0017 * i for i, k in enumerate(KEYS)}
+RIBBED = {"b", "c", "d", "e", "f"}      # (item 1881: the flexible ones between: a rib every RIB of their length, RIB_H deep)
+RIB, RIB_H = 0.0125, 0.0010
 # (a piece: from its lip (the lowest from the hood's collar) to its top inside the one over it (the highest inside the plate), its mitres)
-SPAN = {"a": (0.0, S_J[0] + 0.02), "e1": (S_J[0] - LIP, S_J[1] + 0.02), "b": (S_J[1] - LIP, S_J[2] + 0.015),
-        "e2": (S_J[2] - LIP, S_J[3] + 0.02), "c": (S_J[3] - LIP, S_TOP)}
-MITRES = {"a": [], "e1": [], "b": [], "e2": [], "c": []}     # (item 1643: no elbows, e1 and e2 straight pieces too; item 1620's [0, 1], [2, 3])
-PLATE = [(R["c"] - 0.0035, TOP - 0.032), (0.138, TOP - 0.030), (0.1457, TOP - 0.023), (0.1457, TOP - 0.010), (0.1392, TOP)]
+SPAN = {k: (S_J[i - 1] - LIP if i else 0.0, S_J[i] + 0.02 if i < len(S_J) else S_TOP) for i, k in enumerate(KEYS)}
+MITRES = {k: [] for k in KEYS}
+PLATE = [(R["g"] - 0.0035, TOP - 0.032), (0.138, TOP - 0.030), (0.1457, TOP - 0.023), (0.1457, TOP - 0.010), (0.1392, TOP)]
 
 
 def run_of(s):
@@ -223,7 +234,7 @@ def acc_of(prof):
 # ---- where each piece's picture goes (u0, v0, u1, v1 of the square): the hood the whole width, its profile up it; the duct's pieces round
 # them across, up their centre line up; the plate's band and its top. All at D texels a metre (the hood's up its profile; round it, its mouth
 # 1.53 m in the width)
-D = 830
+D = 800
 px = lambda t: t / SIZE  # noqa: E731
 ISL = {}
 y = PAD
@@ -233,17 +244,25 @@ w = {k: 2 * math.pi * R[k] * D for k in KEYS}
 h = {k: (SPAN[k][1] - SPAN[k][0]) * D for k in KEYS}
 plate_w, plate_h, cap_w = 2 * math.pi * PLATE[2][0] * D, length(PLATE) * D, 2 * PLATE[-1][0] * D
 x = PAD
-for row in (("a", "e1"), ("b", "e2")):
+for row in (("a", "b"), ("c", "d"), ("e", "f")):
     x = PAD
     for k in row:
         ISL[k] = (px(x), px(y), px(x + w[k]), px(y + h[k])); x += w[k] + 2 * PAD
     assert x - PAD <= SIZE, "a row of the pictures' places doesn't fit"
     y += max(h[k] for k in row) + 2 * PAD
-ISL["c"] = (px(PAD), px(y), px(PAD + w["c"]), px(y + h["c"]))
-ISL["cap"] = (px(PAD + w["c"] + 2 * PAD), px(y), px(PAD + w["c"] + 2 * PAD + cap_w), px(y + cap_w))
-assert PAD + w["c"] + 4 * PAD + cap_w <= SIZE
-y += max(h["c"], cap_w) + 2 * PAD
-ISL["plate"] = (px(PAD), px(y), px(PAD + plate_w), px(y + plate_h)); y += plate_h + PAD
+ISL["g"] = (px(PAD), px(y), px(PAD + w["g"]), px(y + h["g"]))
+# (the plate's top, hardly seen, half as fine; then the inside's: its wall round and up, its filter, a patch of the bulb's white, the wires')
+cap_w *= 0.42
+x = PAD + w["g"] + 2 * PAD
+ISL["cap"] = (px(x), px(y), px(x + cap_w), px(y + cap_w)); x += cap_w + 2 * PAD
+fil_w = 128
+ISL["filter"] = (px(x), px(y), px(x + fil_w), px(y + fil_w)); x += fil_w + 2 * PAD
+ISL["bulb"] = (px(x), px(y), px(x + 20), px(y + 40)); ISL["wire"] = (px(x), px(y + 56), px(x + 20), px(y + 100))
+assert x + 20 + PAD <= SIZE
+y += max(h["g"], cap_w, fil_w) + 2 * PAD
+ISL["plate"] = (px(PAD), px(y), px(PAD + plate_w * 0.6), px(y + plate_h))
+in_h = 72
+ISL["in"] = (px(2 * PAD + plate_w * 0.6 + PAD), px(y), px(SIZE - PAD), px(y + in_h)); y += max(plate_h, in_h) + PAD
 print("EXHAUST_UV_ROWS_USED", round(y), "of", SIZE)
 assert y <= SIZE, "the pictures' places don't fit"
 
@@ -343,12 +362,43 @@ low["plate"] = mesh_obj("LowPlate", bm)
 
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new("UVMap")
-inner = lathe(bm, uvl, INNER, N_HOOD, hood_at)
-# (the grease filter across the throat: faced up, so drawn from behind it's seen from under the hood)
-cap(bm, uvl, inner[-1])
-bulb = lathe(bm, uvl, BULB, N_BULB, plain_at)
-cap(bm, uvl, bulb[-1])
-lathe(bm, uvl, STEM, N_STEM, plain_at)
+inner = lathe(bm, uvl, INNER, N_HOOD, hood_at, ISL["in"])
+# (the grease filter across the throat)
+cap(bm, uvl, inner[-1], ISL["filter"])
+bulb = lathe(bm, uvl, BULB, N_BULB, plain_at, ISL["bulb"])
+cap(bm, uvl, bulb[-1], ISL["bulb"])
+lathe(bm, uvl, STEM, N_STEM, plain_at, ISL["wire"])
+# (they were made to be drawn from behind: turned round to be seen as they are (item 1881))
+bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+# (item 1881: the three wires it hangs by: from a lug on its shoulder to the plate's under side near its rim, three-sided; a hook's loop at the
+# foot of each, a lug it goes through)
+WIRES = [math.radians(a) for a in (-62, 58, 178)]
+WIRE_R, WIRE_FOOT, WIRE_HEAD = 0.0021, (0.158 * K, 0.0815 * K), (0.133, TOP - 0.029)
+
+
+def rod(bm, a, b, r0, n=3, island=None):
+    """a thin rod from a to b, n-sided, open-ended (its ends inside what it's fixed to), its faces out"""
+    d = (b - a).normalized()
+    e1 = d.cross(Vector((0.3, 0.9, 0.1))).normalized()
+    e2 = d.cross(e1)
+    rs = [[bm.verts.new(q + (e1 * math.cos(2 * math.pi * j / n) + e2 * math.sin(2 * math.pi * j / n)) * r0) for j in range(n)] for q in (a, b)]
+    u0, v0, u1, v1 = island
+    for j in range(n):
+        f = bm.faces.new((rs[0][j], rs[0][(j + 1) % n], rs[1][(j + 1) % n], rs[1][j]))
+        f.smooth = True
+        for lp, (u, v) in zip(f.loops, ((j / n, 0), ((j + 1) / n, 0), ((j + 1) / n, 1), (j / n, 1))):
+            lp[uvl].uv = (u0 + (u1 - u0) * u, v0 + (v1 - v0) * v)
+
+
+for th in WIRES:
+    foot = Vector((WIRE_FOOT[0] * math.cos(th), WIRE_FOOT[0] * math.sin(th), WIRE_FOOT[1]))
+    head = Vector((WIRE_HEAD[0] * math.cos(th), WIRE_HEAD[0] * math.sin(th), WIRE_HEAD[1]))
+    lug = foot + Vector((0, 0, 0.012))
+    rod(bm, foot, lug, 0.0050, 4, ISL["wire"])
+    rod(bm, lug - Vector((0, 0, 0.002)), head, WIRE_R, 3, ISL["wire"])
+    # (the turnbuckle that levels the hood)
+    m0, m1 = lug.lerp(head, 0.13), lug.lerp(head, 0.20)
+    rod(bm, m0, m1, 0.0046, 4, ISL["wire"])
 inside = mesh_obj("DuctInside", bm)
 for p in inside.data.polygons:
     p.use_smooth = True
@@ -442,8 +492,9 @@ def dents_at(co, dents):
 
 # (the knocks it's had: in the hood (degrees round it, how high, how wide, how deep), and in the duct (piece, s, degrees round from KV, ...))
 # (item 1643: none, polished steel: a dent breaks up what it reflects; item 1620's five in the hood, three in the duct)
-HOOD_DENTS = []
-DUCT_DENTS = []
+# (item 1881: used again: four soft ones in the hood, two in the plain sections)
+HOOD_DENTS = [(-70, 0.034, 0.030, 0.0022), (-118, 0.075, 0.034, 0.0020), (20, 0.050, 0.026, 0.0018), (150, 0.095, 0.036, 0.0024)]
+DUCT_DENTS = [("a", 0.075, 200, 0.024, 0.0018), ("g", 0.71, 150, 0.030, 0.0020)]
 SKIRT_Z = [HOOD[i][1] for i in range(3, 8)]
 SKIRT_R = [HOOD[i][0] for i in range(3, 8)]
 
@@ -558,8 +609,14 @@ for key in KEYS:
     else:
         fs, fr = [SPAN[key][0]], [R[key]]
 
-    def rfun(s_, fs=fs, fr=fr, r=R[key]):
-        return float(np.interp(s_, fs, fr)) if s_ <= fs[-1] else r
+    def rfun(s_, fs=fs, fr=fr, r=R[key], key=key):
+        if s_ <= fs[-1]:
+            return float(np.interp(s_, fs, fr))
+        if key not in RIBBED:
+            return r
+        # (its ribs: rounded, a little sharper in than out, from a hand over its ring to its top)
+        q = (s_ - fs[-1]) / RIB
+        return r - RIB_H * (0.5 - 0.5 * math.cos(2 * math.pi * q)) ** 0.8 * min(1.0, q)
 
     cuts = MITRES[key]
     bounds = [SPAN[key][0]] + [S_M[m] for m in cuts] + [SPAN[key][1]]
@@ -571,11 +628,11 @@ for key in KEYS:
         s_a = bounds[i] - (over if lo_m is not None else 0.0)
         s_b = bounds[i + 1] + (over if hi_m is not None else 0.0)
         k = run_of(bounds[i] + 1e-4)
-        hi[key].append(hi_run(f"Hi{key.title()}{i}", key, k, s_a, s_b, rfun, lo_m, hi_m))
+        hi[key].append(hi_run(f"Hi{key.title()}{i}", key, k, s_a, s_b, rfun, lo_m, hi_m, step=0.0012))
     for m in cuts:
         hi[key].append(seam_ridge(f"HiSeam{key.title()}{m}", m, R[key]))
 # (each straight piece's lock seam, a fold 8 mm wide, 1.3 proud, up it somewhere else round it (from KV, degrees); none in the elbows)
-LOCK = {"a": 62, "e1": 171, "b": 128, "e2": 304, "c": 236}    # (item 1643: the elbows straight pieces, so theirs too)
+LOCK = {"a": 128, "g": 236}    # (item 1881: the plain sections only)
 for key, deg in LOCK.items():
     i = KEYS.index(key)
     s_a = (S_J[i - 1] + BODY + 0.004) if i else 0.0218 + 0.004
@@ -588,7 +645,7 @@ for key, deg in LOCK.items():
         pts.append((p, across, out, 0.0040, 0.0013))
     hi[key].append(strap(f"HiLock{key.title()}", pts))
 # (the sheet-metal screws at each joint, on the piece over it a little over its bead: two or three, unevenly round it (degrees from KV))
-SCREWS = {"e1": [118, 205, 312], "b": [40, 171], "e2": [96, 188, 262], "c": [14, 140, 221]}
+SCREWS = {"g": [14, 90, 162, 221, 300]}     # (item 1881: the top one riveted on; the ribbed ones are clamped by their rings)
 for key, degs in SCREWS.items():
     i = KEYS.index(key)
     for q, deg in enumerate(degs):
@@ -684,7 +741,8 @@ def rect(island, grow=PAD // 2):
     return (slice(r0, r1), slice(c0, c1)), FU, FV, rows, fv
 
 
-PIECE = np.full((SIZE, SIZE), -1, np.int8)      # (0 hood, 1..5 the duct's a..c, 6 plate, 7 its top)
+N_P = len(KEYS)
+PIECE = np.full((SIZE, SIZE), -1, np.int8)      # (0 hood, 1..N_P the duct's, then the plate, its top)
 PX, PY, PZ = (np.zeros((SIZE, SIZE), np.float32) for _ in range(3))
 NZ = np.zeros((SIZE, SIZE), np.float32)         # (how much the face there looks up: its normal's z)
 AROUND = np.zeros((SIZE, SIZE), np.float32)     # (metres round it from its seam)
@@ -739,11 +797,11 @@ PACC = acc_of(PLATE)
 S = FV * PACC[-1]
 r_, z_ = np.interp(S, PACC, [p[0] for p in PLATE]), np.interp(S, PACC, [p[1] for p in PLATE])
 th = SEAM + 2 * np.pi * FU
-put(idx, 6, PLATE_AT[0] + r_ * np.cos(th), PLATE_AT[1] + r_ * np.sin(th), z_, 2 * np.pi * FU * r_, S)
+put(idx, N_P + 1, PLATE_AT[0] + r_ * np.cos(th), PLATE_AT[1] + r_ * np.sin(th), z_, 2 * np.pi * FU * r_, S)
 NZ[idx] = up_of(S, PACC, [p[0] for p in PLATE], [p[1] for p in PLATE])
 idx, FU, FV, rows, fv = rect(ISL["cap"])
 RC = PLATE[-1][0]
-put(idx, 7, PLATE_AT[0] + (FU * 2 - 1) * RC, PLATE_AT[1] + (FV * 2 - 1) * RC, np.full_like(FU, TOP), FU * 2 * RC, FV * 2 * RC)
+put(idx, N_P + 2, PLATE_AT[0] + (FU * 2 - 1) * RC, PLATE_AT[1] + (FV * 2 - 1) * RC, np.full_like(FU, TOP), FU * 2 * RC, FV * 2 * RC)
 NZ[idx] = 1.0
 
 
@@ -758,7 +816,7 @@ def hidden_of(key):
     if key == "hood":
         return lambda s: float(np.interp(s, HACC, HR)) < R["a"] * math.cos(math.pi / N_DUCT), lambda s: False
     if key == "plate":
-        return lambda s: float(np.interp(s, PACC, [p[0] for p in PLATE])) < R["c"] + 0.0004, lambda s: False
+        return lambda s: float(np.interp(s, PACC, [p[0] for p in PLATE])) < R["g"] + 0.0004, lambda s: False
     i = KEYS.index(key)
     lo = 0.0218 if i == 0 else S_J[i - 1] - 0.0002
     top = (S_J[i] - LIP + 0.0002) if i < len(S_J) else S_TOP - 0.0102
@@ -843,10 +901,10 @@ def fbm3(X, Y, Z, f, octaves=4, seed=0):
     return out / tot
 
 
-# ---- the colour (item 1643): polished stainless steel (sRGB #dde1e5, a little cool), a faint hairline grain, a thin film of smoke low on
-# it, soot only under the hood's rolled rim, no grease; the shut-in shade multiplied in (to 0.72 at its darkest: docs/BAKING.md). Item
-# 1620's galvanized (#c7ccd1, its spangle, its smoke to 0.19, soot up the skirt to 0.72, grease run down seven joints, the shade to 0.6)
-# read as a dark grey in the game
+# ---- the colour (item 1881): aluminium (sRGB #dfe2e4), its hairline; the smoke's film, warm yellow to brown, the more the nearer the fire and
+# in streaks up the hood; soot round its mouth, up its skirt in tongues; what's settled in the ribs, on the joints' rings, on what looks up;
+# a few greasy runs, hands wiped round the skirt; the shut-in shade multiplied in (to 0.68 at its darkest: docs/BAKING.md). Its upper half
+# kept bright (items 1620, 1643: dirtied all over, it read as a dark grey pipe). How rough and how much metal each place is goes with it
 def lin(hx):
     c = [int(hx[i:i + 2], 16) / 255 for i in (1, 3, 5)]
     return np.array([v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c], np.float32)
@@ -857,47 +915,88 @@ def to_srgb(c):
     return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(c, 1 / 2.4) - 0.055)
 
 
-GALV, SMOKE, SOOT, GREASE, DUST = lin("#dde1e5"), lin("#8a7f72"), lin("#2b2622"), lin("#5e4426"), lin("#8f8268")
+GALV, SMOKE, SOOT, GREASE, DUST = lin("#dfe2e4"), lin("#9c7434"), lin("#241f1b"), lin("#5a3d1b"), lin("#8f8268")
 used = PIECE >= 0
-(c1, c2, c3), edge = cells3(PX[used], PY[used], PZ[used], 0.011, 0)
-grime = fbm3(PX[used], PY[used], PZ[used], 1 / 0.07, 4, 40)
+X_, Y_, Z_ = PX[used], PY[used], PZ[used]
+grime = np.zeros((SIZE, SIZE), np.float32)
+grime[used] = fbm3(X_, Y_, Z_, 1 / 0.07, 4, 40)
+fine = np.zeros((SIZE, SIZE), np.float32)
+fine[used] = fbm3(X_, Y_, Z_, 1 / 0.012, 3, 140)
 col = np.tile(GALV, (SIZE, SIZE, 1))
-tone = np.ones((SIZE, SIZE), np.float32)
-tone[used] = 0.975 + 0.04 * grime
-col *= tone[..., None]
-# (its hairline: fine streaks along each of the duct's pieces, round the hood (spun), each a shade lighter or darker, 2% at most)
-hair = np.zeros((SIZE, SIZE), np.float32)
+col *= (0.95 + 0.08 * grime)[..., None]
+rough = np.full((SIZE, SIZE), 0.20, np.float32) + 0.10 * (grime - 0.5) + 0.05 * (fine - 0.5)
+metal = np.ones((SIZE, SIZE), np.float32) * 0.88
+
+
+def lay(c, m, ro=None, me=None):
+    """a coat over it: its colour, how much of it each place has, how rough it is and how much metal shows through it"""
+    global col, rough, metal
+    m = np.clip(m, 0, 1)
+    col = col * (1 - m[..., None]) + c * m[..., None]
+    if ro is not None:
+        rough = rough * (1 - m) + ro * m
+    if me is not None:
+        metal = metal * (1 - m) + me * m
+
+
+# (its hairline: fine streaks along the plain sections, round the hood (spun), each a shade lighter or darker, 3% at most)
+hair = np.full((SIZE, SIZE), 0.5, np.float32)
 for n_, key in enumerate(KEYS):
     m = PIECE == n_ + 1
-    hair[m] = vnoise3(AROUND[m] / 0.0006, ALONG[m] / 0.09, np.full(int(m.sum()), 7.0 * n_, np.float32), 1.0, 300 + n_)
-hm0 = PIECE == 0
-hair[hm0] = vnoise3(PX[hm0] / 0.05, PY[hm0] / 0.05, ALONG[hm0] / 0.0006, 1.0, 290)     # (round it: slow round, fine up its profile)
-col *= (1 + 0.04 * (hair - 0.5))[..., None]
-# (a warm film of smoke over it all, the more the nearer the fire: the hood's mouth to the duct's top)
-film = np.zeros((SIZE, SIZE), np.float32)
-film[used] = (0.05 * (1 - smooth(0.0, 0.5, PZ[used])) + 0.01) * (0.7 + 0.6 * grime)     # (item 1620's 0.16, 0.75, 0.03)
-col = col * (1 - film[..., None]) + SMOKE * film[..., None]
-# (and greasy dust settled on what looks up: the collar's fold, the beads' tops, the leaning piece's upper side, the hood's cone a little,
-# the plate's top)
-dust = np.zeros((SIZE, SIZE), np.float32)
-dust[used] = 0.08 * np.clip(NZ[used], 0, 1) ** 1.6 * (0.6 + 0.8 * grime)      # (item 1620's 0.26)
-col = col * (1 - dust[..., None]) + DUST * dust[..., None]
-# (soot round the hood's mouth: up its skirt from the rolled rim, in streaks where the smoke curled up round it, the rim's under edge the
-# darkest; and grease gathered at a few of the rim's low places)
-soot = np.zeros((SIZE, SIZE), np.float32)
+    hair[m] = vnoise3(AROUND[m] / 0.0009, ALONG[m] / 0.09, np.full(int(m.sum()), 7.0 * n_, np.float32), 1.0, 300 + n_)
 hm = PIECE == 0
+hair[hm] = vnoise3(PX[hm] / 0.05, PY[hm] / 0.05, ALONG[hm] / 0.0009, 1.0, 290)     # (round it: slow round, fine up its profile)
+col *= (1 + 0.06 * (hair - 0.5))[..., None]
+rough += 0.08 * (hair - 0.5)
+# (each section a tone of its own: put up at different times)
+for n_, t in enumerate((0.985, 1.0, 0.965, 1.01, 0.98, 1.0, 0.975)):
+    col[PIECE == n_ + 1] *= t
+near = np.zeros((SIZE, SIZE), np.float32)            # (how near the fire: 1 at the mouth .. 0 two thirds of the way up)
+near[used] = 1 - smooth(0.02, 0.66, Z_)
+# (the ribs' hollows and the rings' feet: what settles there)
+hollow = np.zeros((SIZE, SIZE), np.float32)
+foot_of = np.zeros((SIZE, SIZE), np.float32)
+for n_, key in enumerate(KEYS):
+    m = PIECE == n_ + 1
+    s0 = SPAN[key][0] + LIP + BODY if n_ else 0.0218
+    if key in RIBBED:
+        q = (ALONG[m] - s0) / RIB
+        hollow[m] = np.where(q > 0, (0.5 - 0.5 * np.cos(2 * np.pi * q)) ** 2, 0)
+    if n_:
+        foot_of[m] = np.exp(-(np.maximum(0, ALONG[m] - S_J[n_ - 1] - 0.004) / 0.012) ** 2)
+    if n_ < len(S_J):
+        foot_of[m] = np.maximum(foot_of[m], np.exp(-(np.maximum(0, S_J[n_] - LIP - ALONG[m]) / 0.007) ** 2))
+# (in streaks up the way the smoke goes, round the hood and up the lower sections)
+drawn = np.zeros((SIZE, SIZE), np.float32)
+ta = np.arctan2(PY[used], PX[used])
+drawn[used] = fbm3(np.cos(ta) * 4, np.sin(ta) * 4, Z_ / 0.16, 1.0, 4, 77)
+lay(SMOKE, (0.05 + 0.62 * near ** 1.3) * np.clip(0.15 + 0.7 * grime + 1.7 * (drawn - 0.42), 0.12, 1.25), 0.42, 0.75)
+lay(GREASE, hollow * (0.14 + 0.46 * near) * (0.6 + 0.8 * grime), 0.5, 0.6)
+lay(GREASE, foot_of * (0.18 + 0.50 * near) * (0.4 + 1.2 * grime), 0.55, 0.5)
+dust = np.zeros((SIZE, SIZE), np.float32)
+dust[used] = 0.24 * np.clip(NZ[used], 0, 1) ** 1.6 * (0.5 + 1.0 * grime[used])
+lay(DUST, dust, 0.7, 0.45)
+# (the heat's tint on the hood's cone: straw, then a breath of blue over it)
+heat = np.zeros((SIZE, SIZE), np.float32)
+heat[hm] = np.exp(-((PZ[hm] - 0.085) / 0.022) ** 2) * (0.5 + fbm3(PX[hm], PY[hm], PZ[hm], 1 / 0.09, 3, 11) * 0.7)
+lay(lin("#a9782f"), 0.20 * heat)
+heat[hm] = np.exp(-((PZ[hm] - 0.052) / 0.012) ** 2) * (0.4 + fbm3(PX[hm], PY[hm], PZ[hm], 1 / 0.07, 3, 12) * 0.7)
+lay(lin("#7d86a0"), 0.18 * heat)
+# (soot round the hood's mouth: up its skirt from the rolled rim, in tongues where the smoke curled up round it, the rim's under edge the
+# darkest)
+soot = np.zeros((SIZE, SIZE), np.float32)
 hx, hy, hz = PX[hm], PY[hm], PZ[hm]
-streak = fbm3(hx * 1 / 0.012, hy * 1 / 0.012, hz * 1 / 0.09, 1.0, 3, 70)
-reach = 0.006 + 0.006 * streak + 0.003 * fbm3(hx, hy, hz, 1 / 0.03, 3, 90)       # (item 1643: under the rolled rim only; 1620's 3 to 8.7 cm)
-soot[hm] = 0.45 * (1 - smooth(0.0, 1.0, hz / reach)) * (0.75 + 0.25 * streak)
 th_h = np.arctan2(hy, hx)
-for deg, wid in ():     # (item 1643: no streaks of it up the skirt; 1620's five)
-    d_around = np.abs((th_h - math.radians(deg) + np.pi) % (2 * np.pi) - np.pi) * np.hypot(hx, hy)
-    soot[hm] = np.maximum(soot[hm], 0.72 * np.exp(-(d_around / wid) ** 2) * (1 - smooth(0.0, 0.016, hz)))
-col = col * (1 - soot[..., None]) + SOOT * soot[..., None]
-# (grease run down from a few of the joints (the duct's, by s; the hood's from its collar, down its profile): thin, a drop at each one's
-# foot, a stain where it seeped out; (piece, from what s, degrees round, half width, how far down, how strong))
-STREAKS, HOOD_STREAKS = [], []      # (item 1643: none, a kept steel hood; item 1620's seven down the duct's joints, four down the hood)
+tongue = fbm3(np.cos(th_h) * 1.5, np.sin(th_h) * 1.5, np.zeros_like(th_h), 1.6, 3, 70)
+streak = fbm3(np.cos(th_h) * 9, np.sin(th_h) * 9, hz / 0.12, 1.0, 3, 71)
+reach = 0.028 + 0.18 * np.clip(tongue - 0.36, 0, 1) + 0.016 * (streak - 0.5)
+soot[hm] = (0.86 * (1 - smooth(0.0, 1.0, hz / reach)) ** 1.3 + 0.20 * (1 - smooth(0.0, 0.10, hz))) * (0.8 + 0.4 * streak)
+lay(SOOT, soot, 0.85, 0.15)
+# (grease run down from a few joints and from the hood's collar: thin, a drop at each one's foot, a stain where it seeped out; (section, from
+# what s, degrees round, half width, how far down, how strong))
+STREAKS = [("a", 0.100, 215, 0.0022, 0.07, 0.62), ("a", 0.100, 168, 0.0016, 0.05, 0.5), ("b", 0.205, 240, 0.0020, 0.08, 0.5),
+           ("c", 0.325, 190, 0.0018, 0.06, 0.4), ("a", 0.100, 262, 0.0018, 0.06, 0.55)]
+HOOD_STREAKS = [(-75, 0.0032, 0.11, 0.75), (-52, 0.0022, 0.07, 0.6), (-112, 0.0028, 0.13, 0.7), (-20, 0.0030, 0.10, 0.65), (75, 0.0026, 0.12, 0.6)]
 grease = np.zeros((SIZE, SIZE), np.float32)
 
 
@@ -917,21 +1016,57 @@ for n_, (key, s_top, deg, wid, L, st) in enumerate(STREAKS):
     grease[m] = np.maximum(grease[m], run_down(d_around, s_top - ALONG[m], wid, L, st, n_ * 1.7))
 s_collar = HACC[7]
 for n_, (deg, wid, L, st) in enumerate(HOOD_STREAKS):
-    d_around = np.abs((th_h - math.radians(deg) + np.pi) % (2 * np.pi) - np.pi) * np.hypot(hx, hy)
+    d_around = ((th_h - math.radians(deg) + np.pi) % (2 * np.pi) - np.pi) * np.hypot(hx, hy)
     grease[hm] = np.maximum(grease[hm], run_down(d_around, s_collar - ALONG[hm], wid, L, st, 5 + n_ * 2.3))
-col = col * (1 - grease[..., None]) + GREASE * grease[..., None]
-col *= (0.72 + 0.28 * np.clip(ao, 0, 1))[..., None]     # (item 1620's 0.6 + 0.4)
+lay(GREASE, grease, 0.2, 0.35)
+# (wiped: a cloth's strokes round the cone, the film off them, bright; and hands on the skirt and the lowest section: four fingers and a heel,
+# the skin's grease dull on the metal)
+wipe = np.zeros((SIZE, SIZE), np.float32)
+for deg, z_, wid, lng in ((-95, 0.108, 0.016, 0.9), (-60, 0.088, 0.013, 0.7), (-25, 0.112, 0.015, 0.8), (110, 0.10, 0.016, 1.0)):
+    da = (th_h - math.radians(deg) + np.pi) % (2 * np.pi) - np.pi
+    wipe[hm] = np.maximum(wipe[hm], np.exp(-((hz - z_ - 0.012 * np.sin(da * 2.2)) / wid) ** 4) * np.exp(-(da / lng * 1.6) ** 4) * (0.35 + 0.8 * streak))
+lay(GALV * 0.98, 0.42 * wipe, 0.22, 0.95)
+hand = np.zeros((SIZE, SIZE), np.float32)
+for deg, z_, turn in ((-84, 0.030, 0.25), (-38, 0.034, -0.2), (62, 0.032, 0.1)):
+    da = ((th_h - math.radians(deg) + np.pi) % (2 * np.pi) - np.pi) * 0.2
+    for f_ in range(4):
+        fx, fz = (f_ - 1.5) * 0.019, z_ + 0.010 * (1 - abs(f_ - 1.4) / 1.6)
+        u_, v_ = da - fx - turn * (hz - fz), hz - fz
+        hand[hm] = np.maximum(hand[hm], np.exp(-(u_ / 0.0072) ** 4 - (v_ / 0.017) ** 4) * (0.55 + 0.45 * np.sin(np.hypot(u_, v_ * 0.6) * 3200)))
+lay(lin("#6e665a"), 0.52 * hand, 0.62, 0.7)
+col *= (0.68 + 0.32 * np.clip(ao, 0, 1))[..., None]
 print("EXHAUST_AO least seen", round(float(ao[SEEN].min()), 3), "5%", round(float(np.percentile(ao[SEEN], 5)), 3), "median",
       round(float(np.median(ao[SEEN])), 3))
+print("EXHAUST_COLOUR mean (linear): hood", [round(float(v), 3) for v in col[hm & SEEN].mean(0)], "duct",
+      [round(float(v), 3) for v in col[(PIECE > 0) & (PIECE <= N_P) & SEEN].mean(0)])
 
-# (the spangle's tilt in the relief: each crystal a degree or so its own way; none since item 1643)
-tilt_x, tilt_y = np.zeros((SIZE, SIZE), np.float32), np.zeros((SIZE, SIZE), np.float32)
-tilt_x[used], tilt_y[used] = 0.0 * (c2 - 0.5), 0.0 * (c3 - 0.5)     # (item 1643: no spangle, so none; item 1620's 0.05)
-nv = nrm[..., :3] * 2 - 1
-nv[..., 0] += tilt_x * SEEN
-nv[..., 1] += tilt_y * SEEN
-nv /= np.linalg.norm(nv, axis=-1, keepdims=True)
-nrm[..., :3] = nv * 0.5 + 0.5
+# ---- the inside's places (unlit: painted as they're lit, by the bulb): its wall, greyer and sootier toward the rim, brown with grease; the
+# baffle filter: slanted blades, dark slots between, brown fat on their edges, its frame; the bulb white, the wires' steel
+(rs, cs), FU, FV, rows, fv = rect(ISL["in"])
+na = fbm3(np.cos(2 * np.pi * FU) * 0.2, np.sin(2 * np.pi * FU) * 0.2, FV * 0.12, 1 / 0.05, 4, 201)
+nb = fbm3(np.cos(2 * np.pi * FU) * 0.2, np.sin(2 * np.pi * FU) * 0.2, FV * 0.02, 1 / 0.012, 3, 202)
+t = (0.42 + 0.30 * smooth(0.0, 0.75, FV) - 0.22 * smooth(0.86, 1.0, FV))[..., None]
+wall = t * lin("#f2ead8")
+k_ = np.clip(0.30 + 0.5 * na + 0.35 * (1 - FV), 0, 0.85)[..., None]
+wall = wall * (1 - k_) + wall * lin("#a8763a") * 1.5 * k_
+k_ = (np.clip(1.05 - FV / (0.16 + 0.35 * nb), 0, 1) * 0.8)[..., None]
+col[rs, cs] = wall * (1 - k_) + SOOT * k_
+(rs, cs), FU, FV, rows, fv = rect(ISL["filter"])
+q = (FU * 11) % 1.0
+blade = np.where(q < 0.62, 0.62 + 0.38 * (1 - q / 0.62), 0.06)
+gr = fbm3(FU, FV, FU * 0, 5.0, 4, 210)
+f_ = blade[..., None] * lin("#e6dcc4") * 0.62
+k_ = np.clip((gr - 0.3) * 1.5, 0, 0.8)[..., None]
+f_ = f_ * (1 - k_) + blade[..., None] * lin("#8a5a24") * 0.75 * k_
+rad = np.hypot(FU - 0.5, FV - 0.5) * 2
+f_ = np.where((rad > 0.9)[..., None], lin("#b9ab92") * 0.5, f_)
+f_ = np.where((np.abs(FV - 0.5) < 0.03)[..., None], lin("#c9bda6") * 0.5, f_)
+col[rs, cs] = f_
+(rs, cs), FU, FV, rows, fv = rect(ISL["bulb"])
+col[rs, cs] = 1.0
+(rs, cs), FU, FV, rows, fv = rect(ISL["wire"])
+col[rs, cs] = lin("#b9bcbf") * (0.55 + 0.45 * np.sin(np.pi * np.clip(FU, 0, 1)))[..., None]
+
 img_n.pixels.foreach_set(nrm.ravel())
 tilt = np.abs(nrm[..., 0] - 0.5) + np.abs(nrm[..., 1] - 0.5)
 print("EXHAUST_NORMALS (seen texels) tilted over 8 deg", round(float((tilt[SEEN] > 0.07).mean()), 4), "over 20",
@@ -940,6 +1075,11 @@ img_c = bpy.data.images.new("DuctColour", SIZE, SIZE)
 img_c.pixels.foreach_set(np.concatenate([to_srgb(col), np.ones((SIZE, SIZE, 1), np.float32)], -1).astype(np.float32).ravel())
 img_c.pack()
 img_n.pack()
+# (how rough, how much metal: glTF's one picture of them, its green and its blue)
+img_r = bpy.data.images.new("DuctFinish", SIZE, SIZE)
+img_r.colorspace_settings.name = "Non-Color"
+img_r.pixels.foreach_set(np.stack([np.ones_like(rough), np.clip(rough, 0.12, 0.95), np.clip(metal, 0, 1), np.ones_like(rough)], -1).astype(np.float32).ravel())
+img_r.pack()
 
 # ---- the material as it's exported (the game makes its own of it: its pictures, the studio in it)
 nt.nodes.remove(tex)
@@ -951,14 +1091,84 @@ tn.image = img_n
 nm_ = nt.nodes.new("ShaderNodeNormalMap")
 nt.links.new(tn.outputs["Color"], nm_.inputs["Color"])
 nt.links.new(nm_.outputs["Normal"], bsdf.inputs["Normal"])
-bsdf.inputs["Metallic"].default_value = 0.85
-bsdf.inputs["Roughness"].default_value = 0.2
+tr = nt.nodes.new("ShaderNodeTexImage")
+tr.image = img_r
+sep = nt.nodes.new("ShaderNodeSeparateColor")
+nt.links.new(tr.outputs["Color"], sep.inputs["Color"])
+nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
 inside_mat = bpy.data.materials.new("DuctInside")
 inside_mat.diffuse_color = (1.0, 0.95, 0.86, 1)
+if PREVIEW:
+    inside_mat.use_nodes = True
+    ti = inside_mat.node_tree.nodes.new("ShaderNodeTexImage")
+    ti.image = img_c
+    ib = inside_mat.node_tree.nodes["Principled BSDF"]
+    inside_mat.node_tree.links.new(ti.outputs["Color"], ib.inputs["Emission Color"])
+    ib.inputs["Emission Strength"].default_value = 0.8
+    ib.inputs["Base Color"].default_value = (0, 0, 0, 1)
 inside.data.materials.append(inside_mat)
 for o in ALL_HI:
     bpy.data.objects.remove(o, do_unlink=True)
 bpy.data.images.remove(img_ao)
+
+# ---- (item 1881) bowed of its own weight: from the collar to the plate its middle line pushed aside, the most a little under its middle, its
+# ends as they're held (upright: the line's lean comes from nothing and goes to nothing), each ring square to the line there; a little
+# across that way too; the sections a hair askew on each other; the hood tipped on its collar toward the bow. The wires, taut, only go with
+# the hood at their feet. The pictures laid on it stay true (each place turned with its ring: a few degrees)
+BOW, BOW_TO, SIDE, TIP = 0.038, math.radians(-14), 0.007, math.radians(1.1)
+Z0, Z1 = HOOD[9][1], TOP - 0.03
+B1, B2 = Vector((math.cos(BOW_TO), math.sin(BOW_TO), 0)), Vector((-math.sin(BOW_TO), math.cos(BOW_TO), 0))
+rs_ = np.random.default_rng(1881)
+ASKEW = [Vector((rs_.uniform(-1, 1), rs_.uniform(-1, 1), 0)) * math.radians(1.3) for _ in range(len(S_J) + 2)]
+
+
+def aside(z):
+    t = max(0.0, min(1.0, (z - Z0) / (Z1 - Z0)))
+    return B1 * (BOW * math.sin(math.pi * t ** 0.88) ** 1.35) + B2 * (SIDE * math.sin(2 * math.pi * t) * math.sin(math.pi * t))
+
+
+def askew(z):
+    s_ = z - FOOT_Z
+    if s_ <= 0 or z >= Z1:
+        return Vector((0, 0, 0))
+    e = [0.0] + S_J + [S_TOP]
+    i = max(0, min(len(e) - 2, sum(1 for x in e[1:-1] if s_ >= x - LIP - 1e-6)))
+    fade = min(1.0, s_ / 0.03, (Z1 - z) / 0.03)
+    return ASKEW[i] * max(0.0, fade)
+
+
+def bowed(co):
+    if co.z <= Z0:
+        # (the hood: tipped about its collar's middle, its mouth let back under it)
+        k = Matrix.Rotation(TIP, 3, B2)
+        p = Vector((0, 0, Z0)) + k @ (co - Vector((0, 0, Z0)))
+        return p + B1 * (Z0 * math.sin(TIP))
+    a, d = aside(co.z), (aside(co.z + 1e-3) - aside(co.z - 1e-3)) / 2e-3 + askew(co.z)
+    # (tipped as the hood's collar is at its foot, eased out over the lowest section)
+    d -= B1 * math.tan(TIP) * (1 - smooth(Z0, Z0 + 0.06, co.z))
+    return co + a - UP * (d.x * co.x + d.y * co.y) + B1 * (Z0 * math.sin(TIP)) * (1 - smooth(Z0, Z0 + 0.12, co.z))
+
+
+for v in body.data.vertices:
+    v.co = bowed(v.co)
+for v in inside.data.vertices:
+    # (the bulb, the filter, the inner wall and the wires' feet and turnbuckles with the hood; their heads on the plate)
+    if v.co.z < Z0:
+        v.co = bowed(v.co)
+print("EXHAUST_BOW", [round(aside(Z0 + (Z1 - Z0) * t).length * GROW * 1000, 1) for t in (0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9)], "mm at 10..90% up")
+bend_steep = max((aside(Z0 + (Z1 - Z0) * (i + 1) / 200) - aside(Z0 + (Z1 - Z0) * i / 200)).length / ((Z1 - Z0) / 200) for i in range(200))
+print("EXHAUST_LEAN most", round(math.degrees(math.atan(bend_steep)), 1), "deg")
+# (the wires clear of the duct's rings wherever it's bowed to)
+for th in WIRES:
+    for i in range(1, 60):
+        t = i / 60
+        z_ = WIRE_FOOT[1] + (WIRE_HEAD[1] - WIRE_FOOT[1]) * t
+        if z_ < Z0:
+            continue
+        r_ = WIRE_FOOT[0] + (WIRE_HEAD[0] - WIRE_FOOT[0]) * t
+        gap = (Vector((r_ * math.cos(th), r_ * math.sin(th), 0)) - aside(z_)).length - R["g"] - BEAD - WIRE_R
+        assert gap > 0.004, ("a wire in the duct", math.degrees(th), z_, gap)
 
 # (item 1655: grown GROW times about its mouth (the origin), the body and its inside alike: made, baked and painted at item 1643's size)
 for o in (body, inside):
@@ -1000,7 +1210,8 @@ if PREVIEW:
     sc.world = pw
     # (as the grill view sees it: from -y, a little under its plate; as the overview does: from (0.77, -0.63), 30 degrees over it)
     shots = [((0.0, -2.9, 0.55), (0.06, 0.0, 0.45), ""), ((2.1, -1.7, 1.95), (0.08, 0.04, 0.45), "-over"),
-             ((0.42, -0.5, -0.28), (0.0, 0.0, 0.06), "-under")]
+             ((0.42, -0.5, -0.28), (0.0, 0.0, 0.06), "-under"),
+             ((0.35, -0.95, 0.42), (0.0, 0.0, 0.22), "-near")]
     cam.location = Vector(shots[0][0])
     cam.rotation_euler = (Vector(shots[0][1]) - cam.location).to_track_quat("-Z", "Y").to_euler()
 GLB = os.path.join(PROJECT, "public", "models", "exhaustDuct.glb")

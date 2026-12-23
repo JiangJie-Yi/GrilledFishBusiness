@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { unlitShade } from '@/game/world/roomLights'
 import { AIR, AIR_KEY, airWord, readAir, stepAir, writeAir, type AirIn, type AirWord } from '@/game/world/air'
 import { MINUTES_PER_SECOND } from '@/game/world/clock'
-import { KICK_DIE_S, shakeOf, shakePhases, spinLook, spinStep } from '@/game/kitchen/hood'
+import { BENDS, hoodBend, hoodStirs, rattleKnock, shakePhases, spinLook, spinStep, type HoodNow } from '@/game/kitchen/hood'
 import { HOOD_DUTY, hoodByHand } from '@/game/kitchen/hoodDuty'
 import { SHOP } from '@/game/world/shopState'
 import { NO_RAY } from '@/scene/interact/pickable'
@@ -22,7 +22,7 @@ import { MOUTH_GLOW } from '@/shops/grill/dining/storeRoom'
 import { GLOW } from '@/shops/grill/dining/shrine'
 import { ROUND_AIR } from '@/shops/grill/dining/roundWindow'
 import { DOOR_OPEN } from '@/shops/grill/guestbar/shopFront'
-import { hoodRunning, hoodSwitchSound } from '@/shops/grill/sounds/hoodSound'
+import { hoodKnock, hoodRunning, hoodSwitchSound } from '@/shops/grill/sounds/hoodSound'
 import { RoomHaze } from './roomHaze'
 
 /**
@@ -48,6 +48,12 @@ import { RoomHaze } from './roomHaze'
  * window's shoji letting it out), and shown in it as a haze (roomHaze).)
  * (Item 1836, the owner's 「每當營業的時候，老闆會自己去開抽油煙機。」: the owner switches it on himself as the shop opens, and off as the night's
  * over (game/kitchen/hoodDuty, staff/Boss), by its pull cord beside him (decor/hoodCord); clicked, it's the player's till the next opening.)
+ * (Item 1881, the owner's, 2026-12-24: 「抽油煙機材質可以更真實些，要點自然微彎，開機時的抖動感需更真實。」, a shot of the straight clean steel one: a
+ * thin flexible aluminium duct, ribbed, seven rings down it, hung a little slack, so it bows of its own weight; the hood on three steel
+ * wires from the ceiling's plate; the fire's yellow film and soot the more the nearer the hood, wiped hands and small knocks in it, its
+ * bright and its dull places a picture of their own; a baffle filter up in its mouth. Switched on, it shakes as a hung duct does: from the
+ * ceiling's joint down to the hood, wide as the fan comes up through the duct's own rate, then a fine tremble, now and then a rattle with its
+ * knock; it swings twice as it stops (game/kitchen/hood's hoodBend: its points moved by a table down it (bendParts), nothing made anew).)
  * On the room's circuit as the lamp was: its light, the hood's lit inside and the glow out of its mouth with the pendants. In the kitchen's
  * frame (its origin over the fire's middle, FIRE_SHIFT; world units).
  */
@@ -72,17 +78,16 @@ const HOOD_R = 0.229 * DUCT_K
  * views; straight since item 1643, the turn only keeps the seam at its back) */
 const TURN = 0.5
 
-/** (item 1643) polished stainless steel, a bright silver: the studio's light in it as the room's lamps are (scene/render/studio), as the
- * copper's was (seen from over it, as the overview sees it, a dull toon metal is a dark disc); smoother than item 1620's galvanized (0.42),
- * so the studio's lights are sharp streaks down it, and a little less metal (0.8), so the room's own light still shows on it where the
- * studio's is low (item 1620's read as a dark grey); its picture the steel's hairline, the soot under its rim and the shut-in shade baked
- * in, its relief the normal map (beads, lock seams, screws, rivets). The copper's program (a standard material with its picture, its
- * relief and the studio): only its numbers changed */
-const STEEL = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.7, roughness: 0.22, envMapIntensity: 1.25 })
+/** (item 1643) a bright silver: the studio's light in it as the room's lamps are (scene/render/studio), as the copper's was (seen from over it,
+ * as the overview sees it, a dull toon metal is a dark disc). (Item 1881) aluminium, used: its picture, its relief, and how rough and how much
+ * metal each place of it is (one picture: bright where it's wiped, dull in the film, the soot no metal at all), all the model's; the same
+ * program (every standard material has a roughness picture: scene/render/materialNormalize) */
+const STEEL = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 1, roughness: 1, envMapIntensity: 1.25 })
 reflectStudio(STEEL)
-/** its inside (the hood's inner face, its grease filter, the bulb's stem and the opal bulb), lit warm by the bulb, the room's unlit grey with
- * it out (its own, set as it's lit); its faces turned so it's drawn from behind, as the lamp's inside was (the same program) */
-const INSIDE = new THREE.MeshBasicMaterial({ color: '#fff3dc', toneMapped: false, side: THREE.BackSide })
+/** its inside (the hood's inner face, its baffle filter, the bulb's stem and the opal bulb) and the three wires it hangs by, lit warm by the
+ * bulb, the room's unlit grey with it out (its own, set as it's lit); (item 1881) its picture the body's (its own places in it), its faces
+ * the way they're seen (they were turned round, drawn from behind) */
+const INSIDE = new THREE.MeshBasicMaterial({ color: '#fff3dc', toneMapped: false })
 const C_INSIDE = new THREE.Color('#fff3dc'), C_OFF = new THREE.Color()
 /** the glow at its mouth: under the hood's rim only, as the stock room's bulb's (dining/storeRoom, item 761: a shade keeps what's over it
  * dark), its light falling toward the hearth; by night more than by day */
@@ -120,16 +125,71 @@ function ductParts(scene: THREE.Group) {
     const src = m.material as THREE.MeshStandardMaterial
     if (m.name === 'DuctBody') {
       // (its pictures from the model, the normal map's scale as the loader set it (its y turned for the glTF's frame))
-      if (!STEEL.map) { STEEL.map = src.map; STEEL.normalMap = src.normalMap; STEEL.normalScale.copy(src.normalScale); STEEL.needsUpdate = true }
+      if (!STEEL.map) {
+        STEEL.map = INSIDE.map = src.map
+        STEEL.normalMap = src.normalMap
+        STEEL.normalScale.copy(src.normalScale)
+        STEEL.roughnessMap = STEEL.metalnessMap = src.roughnessMap
+        STEEL.needsUpdate = INSIDE.needsUpdate = true
+      }
       m.material = STEEL
     } else m.material = INSIDE
+    // (its own points: moved as it shakes)
+    m.geometry = m.geometry.clone()
     m.castShadow = false
     m.receiveShadow = false
   })
   inkModel(root, (m) => m.material === INSIDE, { width: 0.005, weld: true })
-  root.traverse((o) => { o.raycast = NO_RAY })
+  root.traverse((o) => {
+    o.raycast = NO_RAY
+    const g = (o as THREE.Mesh).geometry
+    if (g) bendable(g)
+  })
   return (parts = root)
 }
+
+/** (item 1881) the shapes that shake (the body, its line, its inside with the wires): each one's points as made, and how far down the duct
+ * each is: the place over it in the table (game/kitchen/hood's hoodBend) and how far on to the next */
+type Bending = { at: THREE.BufferAttribute; made: Float32Array; k: Uint8Array; u: Float32Array }
+const BENDING = new Map<THREE.BufferGeometry, Bending>()
+function bendable(g: THREE.BufferGeometry) {
+  if (BENDING.has(g)) return
+  const at = g.attributes.position as THREE.BufferAttribute, n = at.count
+  const made = new Float32Array(n * 3), k = new Uint8Array(n), u = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    made[i * 3] = at.getX(i); made[i * 3 + 1] = at.getY(i); made[i * 3 + 2] = at.getZ(i)
+    const h = Math.max(0, Math.min(1, 1 - made[i * 3 + 1] / PLATE_AT)) * BENDS
+    k[i] = Math.min(BENDS - 1, Math.floor(h))
+    u[i] = h - k[i]
+  }
+  at.setUsage(THREE.DynamicDrawUsage)
+  BENDING.set(g, { at, made, k, u })
+}
+/** the table (the room's x and z down it), the same in the model's own frame (turned TURN), and whether it was off its place last */
+const BEND = new Float32Array((BENDS + 1) * 2), BEND_M = new Float32Array((BENDS + 1) * 2)
+/** every shape's points moved as far as the table has each place of the duct, and tipped as it leans there (so the hood's rim rises on one
+ * side as it falls on the other); `up` the hood plucked up, less the nearer the ceiling */
+function bendParts(up: number) {
+  const c = Math.cos(TURN), s = Math.sin(TURN), dh = PLATE_AT / BENDS
+  for (let k = 0; k <= BENDS; k++) {
+    const x = BEND[k * 2], z = BEND[k * 2 + 1]
+    BEND_M[k * 2] = x * c - z * s
+    BEND_M[k * 2 + 1] = x * s + z * c
+  }
+  for (const { at, made, k, u } of BENDING.values()) {
+    const a = at.array as Float32Array
+    for (let i = 0, j = 0; i < k.length; i++, j += 3) {
+      const q = k[i] * 2, f = u[i]
+      const lx = BEND_M[q + 2] - BEND_M[q], lz = BEND_M[q + 3] - BEND_M[q + 1]
+      const X = made[j], Z = made[j + 2]
+      a[j] = X + BEND_M[q] + lx * f
+      a[j + 1] = made[j + 1] + (lx * X + lz * Z) / dh + (up * (k[i] + f)) / BENDS
+      a[j + 2] = Z + BEND_M[q + 1] + lz * f
+    }
+    at.needsUpdate = true
+  }
+}
+if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __hoodBend: BEND })
 
 function DuctModel() {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
@@ -141,14 +201,15 @@ function DuctModel() {
 const WORLD_S = new THREE.Vector3()
 
 // ---- (item 1655) the hood's switch, its fan, its shake and the room's air
-/** the plate's top over the hood's mouth (its ceiling mount: the duct's shaken about it) */
+/** the plate's top over the hood's mouth (its ceiling mount: the duct hangs from it, and shakes from there down) */
 const PLATE_AT = 0.982 * DUCT_K
 /** what the pointer finds of it (its meshes take no rays: their faces many, and its inside drawn from behind): an unseen drum round the hood
- * and a thinner one up the duct to its plate, each a little larger than what's drawn, in the shaken frame (their middles from the mount) */
+ * and a thinner one up the duct to its plate, each a little larger than what's drawn (item 1881: its bow too), still as it shakes (their
+ * middles from the mount) */
 const HIT_MAT = new THREE.MeshBasicMaterial()
 const HOOD_TOP = 0.188 * 1.18 * DUCT_K
 const HOOD_HIT = new THREE.CylinderGeometry(0.29, 0.29, HOOD_TOP + 0.015, 16)
-const DUCT_HIT = new THREE.CylinderGeometry(0.13, 0.13, PLATE_AT - HOOD_TOP + 0.01, 12)
+const DUCT_HIT = new THREE.CylinderGeometry(0.16, 0.16, PLATE_AT - HOOD_TOP + 0.01, 12)
 /** the switch's word, as it's put on the tag (data/tipText has them in Japanese and English): what it's doing, the room's air in a word, and
  * what a click does */
 const HOOD_TITLE = '抽油煙機'
@@ -157,11 +218,10 @@ const AIR_WORDS: AirWord[] = ['fresh', 'hint', 'smoky', 'thick']
 export const hoodSays = () => `${AIR.hood ? '運轉中' : '停著'}・${AIR_SAYS[airWord(AIR.smoke)]}｜${AIR.hood ? '點一下關閉（開著會計電費）' : '點一下開啟（把燒烤的煙抽走）'}`
 /** what the tag says as a number (switch and the air's word), to tell when it's to be said again without making its words every frame */
 export const saysKey = () => (AIR.hood ? 10 : 0) + AIR_WORDS.indexOf(airWord(AIR.smoke))
-/** how long since it was last switched (s of the scene's clock), and whether that was off: its jolt (game/kitchen/hood's shakeOf) */
-const KICK = { t: 99, cut: false }
-/** the shake's phases, run on each frame (game/kitchen/hood's shakePhases), and its turn this frame */
-const PHASE = { buzz: 0, sway: 0 }
-const SHAKE = { x: 0, z: 0 }
+/** (item 1881) how it's running just now (game/kitchen/hood's HoodNow): its phases, its spin, how long since it was last switched and whether
+ * that was off, how long it's been up to speed, how long since it stopped; and whether its points were off their places at the last frame */
+const NOW: HoodNow = { buzz: 0, sway: 0, spin: 0, kick: 99, cut: false, run: 0, rest: 99 }
+const STIRRED = { on: false }
 /** what the room's air is stepped by each frame: filled in, not made anew */
 const AIR_NOW: AirIn = { pale: 0, black: 0, hood: 0, door: 0, window: 0 }
 /** whether its fan was heard running at the last frame (its sound let fall to nothing once, after it stops); how near it's heard (worked
@@ -173,8 +233,9 @@ const HUM = { on: false, near: 0, at: -1 }
 export function switchHood(on = !AIR.hood) {
   if (on === AIR.hood) return
   AIR.hood = on
-  KICK.t = 0
-  KICK.cut = !on
+  NOW.kick = 0
+  NOW.cut = !on
+  NOW.run = 0
   hoodSwitchSound(on, heard(HEARTH_LAMP.at).near)
   try { localStorage.setItem(AIR_KEY, writeAir({ hood: on, shop: SHOP.open })) } catch { /* (not kept: private browsing) */ }
 }
@@ -191,8 +252,7 @@ function HearthLampImpl() {
   const mark = useRef<THREE.Object3D>(null)
   const mouth = useRef<THREE.Object3D>(null)
   const glow = useRef<THREE.Sprite>(null)
-  /** (item 1655) the duct's ceiling mount, turned by its shake; whether the pointer's over it, and what its tag said last */
-  const mount = useRef<THREE.Group>(null)
+  /** whether the pointer's over it, and what its tag said last */
   const over = useRef(false)
   const said = useRef(-1)
   /** how lit it is (0 out .. 1 lit), eased as the spot's light is; and what its colours were last set for */
@@ -206,22 +266,25 @@ function HearthLampImpl() {
     const h = mouth.current
     if (h) { h.getWorldPosition(HEARTH_HOOD.mouth); HEARTH_HOOD.r = HOOD_R * h.getWorldScale(WORLD_S).x; HEARTH_HOOD.set = true }
     // (item 1655: its fan spun up or run down, the smoke drawn in as hard as it spins; the room's air stepped by the game's clock (a scene
-    // second a game minute's worth), what's open letting it out)
-    AIR.spin = spinStep(AIR.spin, AIR.hood, dt)
+    // second a game minute's worth), what's open letting it out; item 1881: held through its lurch first)
+    const was = AIR.spin, ran = NOW.run
+    NOW.kick += dt
+    AIR.spin = spinStep(was, AIR.hood, dt, NOW.kick)
+    NOW.run = AIR.spin >= 1 ? ran + dt : 0
+    NOW.rest = AIR.spin > 0 || AIR.hood ? 99 : was > 0 ? 0 : NOW.rest + dt
     const pull = spinLook(AIR.spin)
     HEARTH_HOOD.pull = pull
     AIR_NOW.pale = AIR.pale; AIR_NOW.black = AIR.black; AIR_NOW.hood = pull; AIR_NOW.door = DOOR_OPEN.k; AIR_NOW.window = ROUND_AIR.k
     AIR.smoke = stepAir(AIR.smoke, dt * MINUTES_PER_SECOND, AIR_NOW)
-    // (its shake about its mount while it runs, and the jolt as it's switched; still once it's stopped)
-    KICK.t += dt
-    const g = mount.current
-    if (g) {
-      if (AIR.spin > 0 || KICK.t < KICK_DIE_S * 8) {
-        shakePhases(PHASE, AIR.spin, dt)
-        shakeOf(SHAKE, PHASE, AIR.spin, KICK.t, KICK.cut)
-        g.rotation.x = SHAKE.x
-        g.rotation.z = SHAKE.z
-      } else if (g.rotation.x !== 0 || g.rotation.z !== 0) g.rotation.set(0, 0, 0)
+    // (item 1881: its shake, down it from its mount; its points put back as made once it's still. The glow in its mouth goes with the mouth)
+    NOW.spin = AIR.spin
+    const stirs = hoodStirs(NOW)
+    if (stirs || STIRRED.on) {
+      STIRRED.on = stirs
+      shakePhases(NOW, AIR.spin, dt)
+      bendParts(hoodBend(BEND, NOW))
+      if (glow.current) { glow.current.position.x = BEND[BENDS * 2]; glow.current.position.z = BEND[BENDS * 2 + 1] }
+      if (NOW.run > 0 && rattleKnock(ran, NOW.run)) hoodKnock(heard(HEARTH_LAMP.at).near)
     }
     // (its fan heard as it runs, as near as the hood is; let fall to nothing once as it stops)
     if (AIR.spin > 0 || HUM.on) {
@@ -268,9 +331,9 @@ function HearthLampImpl() {
   }
   return (
     <group position-y={MOUTH_AT}>
-      {/* (item 1655: what the pointer finds of it and lights up, all shaken about its mount at the plate's top) */}
+      {/* (item 1655: what the pointer finds of it and lights up) */}
       <group onClick={onClick} onPointerOver={onPointerOver} onPointerOut={onPointerOut}>
-        <group ref={mount} name="hood-mount" position-y={PLATE_AT}>
+        <group name="hood-mount" position-y={PLATE_AT}>
           {/* (out of the camera's way, faded as the pendants are (OccluderFade)) */}
           <group position-y={-PLATE_AT} userData={{ fadeOccluder: 0.5 }}>
             {/* (the model as it comes: the lamp's light, its place and the glow are there from the first) */}

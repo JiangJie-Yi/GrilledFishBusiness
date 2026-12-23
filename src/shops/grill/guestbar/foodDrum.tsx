@@ -63,6 +63,8 @@ export function pourIn(k: number, day: number) {
   FOOD_DRUM_FILL.k = Math.min(1, FOOD_DRUM_FILL.k + Math.max(0, k))
 }
 
+// (Item 1863, the owner's, 2026-12-24: 「廚餘桶造型得加強……材質感、舊化感得出來」: hoops, staves, looped handles, clasps, a seal under a stepped
+// lid, a black dolly on four casters, its wear painted: blender/fooddrum.py. The drum, its lid, the pedal and its rods one picture, one material.)
 /** the model's materials as the room's toon ones (their pictures kept), one for each for as long as the page is open */
 const TOONS = new Map<string, THREE.MeshToonMaterial>()
 function toon(made: THREE.Material) {

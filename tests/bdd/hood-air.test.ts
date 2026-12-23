@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { AIR_AT, airSettles, airWord, readAir, sitInSmoke, smokeOf, smokeSatIn, smokySaysAt, stepAir, writeAir, type AirIn } from '@/game/world/air'
-import { buzzHz, shakeOf, shakePhases, spinLook, spinStep, SPIN_DOWN_S, SPIN_UP_S } from '@/game/kitchen/hood'
+import { BENDS, buzzHz, COLLAR, hoodBend, hoodStirs, LURCH_S, rattle, RATTLE_EVERY, rattleKnock, shakePhases, spinLook, spinStep, SPIN_DOWN_S, SPIN_UP_S, SWING_S, type HoodNow } from '@/game/kitchen/hood'
 import { rateShop, remarkOf, satisfaction, smokeCost, SMOKE_COST, type Visit } from '@/game/guests/reputation'
 import { faceOf, satisfiedNow } from '@/game/guests/guestFace'
 import { drawOf, LOADS, type Conditions } from '@/game/money/utilities'
@@ -78,41 +78,82 @@ feature('抽油煙機與店裡的空氣（第 1655 項）', () => {
   })
 })
 
-feature('抽油煙機打開時一直抖動（第 1655 項）', () => {
-  scenario('點一下打開：約 0.6 秒轉到全速；關掉：約 1 秒停下', ({ given, then, and }) => {
-    given('停著的抽油煙機', (w) => { w.spin = 0 })
-    then('打開 0.3 秒，轉到一半左右', (w) => { const s = spinStep(w.spin, true, 0.3); expect(s).toBeGreaterThan(0.3); expect(s).toBeLessThan(0.7) })
-    and(`打開 ${SPIN_UP_S} 秒，全速`, (w) => { w.spin = spinStep(w.spin, true, SPIN_UP_S); expect(w.spin).toBe(1) })
-    and(`關掉 ${SPIN_DOWN_S} 秒，停了`, (w) => { expect(spinStep(w.spin, false, SPIN_DOWN_S - 0.01)).toBeGreaterThan(0); expect(spinStep(w.spin, false, SPIN_DOWN_S)).toBe(0) })
-    and('慢慢起步、慢慢停（看起來的轉速是緩動的）', () => { expect(spinLook(0.2)).toBeLessThan(0.2); expect(spinLook(0.8)).toBeGreaterThan(0.8) })
+/** the hood run from the moment it's switched (`on`), its spin from `spin`, for `s` seconds at `fps`: every frame, how far each place down it
+ * is off its place (mm), and how it's doing */
+const HZ = 120
+function watch(on: boolean, s: number, spin = on ? 0 : 1) {
+  const n: HoodNow = { buzz: 0, sway: 0, spin, kick: 0, cut: !on, run: 0, rest: 99 }, out = new Float32Array((BENDS + 1) * 2)
+  const got: { t: number; spin: number; off: number[]; now: HoodNow }[] = []
+  for (let k = 1; k <= s * HZ; k++) {
+    const was = n.spin
+    n.kick += 1 / HZ
+    n.spin = spinStep(was, on, 1 / HZ, n.kick)
+    n.run = n.spin >= 1 ? n.run + 1 / HZ : 0
+    n.rest = n.spin > 0 || on ? 99 : was > 0 ? 0 : n.rest + 1 / HZ
+    shakePhases(n, n.spin, 1 / HZ)
+    hoodBend(out, n)
+    got.push({ t: k / HZ, spin: n.spin, off: Array.from({ length: BENDS + 1 }, (_, q) => out[q * 2] * 1000), now: { ...n } })
+  }
+  return got
+}
+type Seen = ReturnType<typeof watch>
+/** the widest a place's off between two moments (mm) */
+const widest = (f: Seen, at: number, a: number, b: number) => Math.max(0, ...f.filter((x) => x.t > a && x.t <= b).map((x) => Math.abs(x.off[at])))
+const MOUTH = BENDS, BELLY = Math.round(BENDS * 0.45), JOINT = 2
+
+feature('抽油煙機開機、運轉、關機的抖動（第 1655、1881 項）', () => {
+  scenario('按下去先頓一下，馬達才慢慢轉起來；關掉慢慢停', ({ given, then, and }) => {
+    given('停著的抽油煙機', (w) => { w.on = watch(true, 4) })
+    then('頓的那一下還沒在轉', (w) => { expect(w.on.find((x: Seen[0]) => x.t > LURCH_S - 0.02).spin).toBe(0) })
+    and(`再過 ${SPIN_UP_S} 秒全速`, (w) => {
+      expect(w.on.find((x: Seen[0]) => x.t > LURCH_S + SPIN_UP_S - 0.1).spin).toBeLessThan(1)
+      expect(w.on.find((x: Seen[0]) => x.t > LURCH_S + SPIN_UP_S + 0.05).spin).toBe(1)
+    })
+    and(`關掉 ${SPIN_DOWN_S} 秒，停了`, () => { expect(spinStep(1, false, SPIN_DOWN_S - 0.01)).toBeGreaterThan(0); expect(spinStep(1, false, SPIN_DOWN_S)).toBe(0) })
+    and('馬達從低頻起來：剛起步一秒不到 8 下，全速 20～30 下', () => {
+      expect(buzzHz(0.1)).toBeLessThan(8); expect(buzzHz(1)).toBeGreaterThanOrEqual(20); expect(buzzHz(1)).toBeLessThanOrEqual(30)
+      expect(spinLook(0.2)).toBeLessThan(0.2); expect(spinLook(0.8)).toBeGreaterThan(0.8)
+    })
   })
-  scenario('全速時抖得很快、只有幾公釐；停著不動', ({ given, when, then, and }) => {
-    given('掛在天花板下 1.13 公尺的抽油煙罩', (w) => { w.arm = 1.13 })
-    when('全速轉 3 秒，每 1/240 秒看一次罩口偏了多少', (w) => {
-      const ph = { buzz: 0, sway: 0 }, o = { x: 0, z: 0 }, xs: number[] = []
-      for (let k = 0; k < 720; k++) { shakePhases(ph, 1, 1 / 240); shakeOf(o, ph, 1, -1); xs.push(o.x) }
-      w.xs = xs
-      w.max = Math.max(...xs.map(Math.abs)) * w.arm
-    })
-    then('最多幾公釐（3～8 公釐：研製視角裡抖一兩個像素，看得出來）', (w) => { expect(w.max).toBeLessThan(0.008); expect(w.max).toBeGreaterThan(0.003) })
-    and('嗡嗡的抖動一秒 20～30 下', () => { expect(buzzHz(1)).toBeGreaterThanOrEqual(20); expect(buzzHz(1)).toBeLessThanOrEqual(30) })
-    and('剛起步時抖得比較慢', () => { expect(buzzHz(0.1)).toBeLessThan(buzzHz(1) / 2) })
-    and('停著、也早就不再晃，完全不動', () => {
-      const o = shakeOf({ x: 1, z: 1 }, { buzz: 1.2, sway: 0.4 }, 0, 5)
-      expect(Math.abs(o.x) + Math.abs(o.z)).toBe(0)
+  scenario('從天花板的接頭開始抖，往下傳到罩子', ({ given, then }) => {
+    given('剛按下開關', (w) => { w.on = watch(true, 2) })
+    then('接頭先動，罩口晚一點才動（頓的那一下不算）', (w) => {
+      const from = (at: number, mm: number) => w.on.find((x: Seen[0]) => x.t > LURCH_S + 0.05 && Math.abs(x.off[at]) > mm)?.t
+      // (each against a tenth of its own widest: the joint hardly moves at all)
+      const j = from(JOINT, widest(w.on, JOINT, 0, 2) * 0.1), b = from(BELLY, widest(w.on, BELLY, 0, 2) * 0.1)
+      expect(j).toBeLessThan(b)
+      expect(b).toBeLessThan(LURCH_S + 1)
     })
   })
-  scenario('一打開馬達一頓，晃一下就停；關掉時也頓一下但比較小', ({ given, then, and }) => {
-    given('剛按下開關', (w) => { w.at = (t: number, cut = false) => Math.abs(shakeOf({ x: 0, z: 0 }, { buzz: 0, sway: 0 }, 0, t, cut).x) })
-    then('那一頓約 6 公釐（不到 9），很快就沒了', (w) => {
-      const peak = Math.max(...Array.from({ length: 40 }, (_, k) => w.at(k / 400))) * 1.13
-      expect(peak).toBeGreaterThan(0.005); expect(peak).toBeLessThan(0.009)
-      expect(w.at(1.2)).toBeLessThan(1e-5)
+  scenario('幅度先大後小，穩定後只剩細微的震動', ({ given, then, and }) => {
+    given('開機後六秒', (w) => { w.on = watch(true, 6) })
+    then('起轉途中罩口最大 8～20 公釐', (w) => { w.big = widest(w.on, MOUTH, 0.5, 2.4); expect(w.big).toBeGreaterThan(8); expect(w.big).toBeLessThan(20) })
+    and('穩定後 2～6 公釐，不到起轉時的一半', (w) => {
+      const calm = widest(w.on, MOUTH, 3.2, 5)
+      expect(calm).toBeGreaterThan(2); expect(calm).toBeLessThan(6); expect(calm).toBeLessThan(w.big / 2)
     })
-    and('關掉時的那一頓比較小', (w) => {
-      const on = Math.max(...Array.from({ length: 40 }, (_, k) => w.at(k / 400))), off = Math.max(...Array.from({ length: 40 }, (_, k) => w.at(k / 400, true)))
-      expect(off).toBeLessThan(on)
+    and('罩子是硬的：接箍以下是一條直線', (w) => {
+      const f = w.on[200].off as number[], a = Math.ceil(COLLAR * BENDS) + 1
+      expect(f[a + 1] - f[a]).toBeCloseTo(f[BENDS] - f[BENDS - 1], 4)
     })
+  })
+  scenario('轉著的時候偶爾共振一下、叩一聲', ({ then, and }) => {
+    then('一分鐘裡叩四到六聲，每次抖不到一秒多', () => {
+      let n = 0, t = 0
+      for (let k = 0; k < 60 * HZ; k++) { if (rattleKnock(k / HZ, (k + 1) / HZ)) n++; if (rattle(k / HZ) > 0.05) t++ }
+      expect(n).toBeGreaterThanOrEqual(4); expect(n).toBeLessThanOrEqual(6); expect(t / HZ).toBeLessThan(n * 1.1)
+    })
+    and('剛到全速時不會馬上叩', () => { expect(rattleKnock(0, 2.5)).toBe(false); expect(RATTLE_EVERY).toBeGreaterThan(8) })
+  })
+  scenario('關機：慢慢停，最後晃兩下就不動了', ({ given, then, and }) => {
+    given('全速轉著時關掉', (w) => { w.off = watch(false, SPIN_DOWN_S + SWING_S + 0.5) })
+    then('停下後來回晃兩下，第二下比第一下小', (w) => {
+      const after = w.off.filter((x: Seen[0]) => x.t > SPIN_DOWN_S + 0.02).map((x: Seen[0]) => x.off[MOUTH]) as number[]
+      const ups: number[] = []
+      for (let k = 1; k < after.length - 1; k++) if (after[k] > after[k - 1] && after[k] >= after[k + 1] && after[k] > 0.4) ups.push(after[k])
+      expect(ups.length).toBe(2); expect(ups[0]).toBeGreaterThan(5); expect(ups[1]).toBeLessThan(ups[0] / 2)
+    })
+    and('之後完全不動，也不再算', (w) => { const e = w.off.at(-1); expect(hoodStirs(e.now)).toBe(false); expect(e.off.every((x: number) => x === 0)).toBe(true) })
   })
 })
 
