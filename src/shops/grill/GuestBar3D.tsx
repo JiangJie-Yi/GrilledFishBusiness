@@ -178,6 +178,7 @@ import { bottleClink, lightSwitchSound, plateClink, plateDownSound, scrubSound, 
 import { binDropSound, binLidSound, drinkOpenSound, sipGulp } from '@/shops/grill/sounds/restroomSound'
 import { ARRIVE_LATE, COMPANION, LAST_CALL, LATE_IN, LODGERS, ON_DUTY, OWNER_AT, PREP_CREW, SHOP, clockIn, comeInNow, goneHome, staffAtDoor } from '@/game/world/shopState'
 import { floorHeld, keptOutside } from '@/game/staff/handover'
+import { setOffPace } from '@/game/staff/setOff'
 import { CAT_ASK, benchBusy, catFrame, catWord, guestCat, othersComing } from './guestbar/guestCat'
 import { boardFrame, boardWait, boardWalks } from './guestbar/menuRead'
 import { BoardThoughts } from './guestbar/boardThought'
@@ -2124,6 +2125,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     /** the way they're drawn facing, turned toward `yaw` a frame at a time (set at once, they spun round at each corner of their way, by as
      * much as 150° in a frame) */
     look?: number
+    /** (item 1843) on the first way out from their place, the owner's or a cook's lent to the floor: turned to it before they're off along it */
+    sets?: boolean
     /** (serving) the plating place's slot they've come for */
     slot?: number
     /** (item 1133) taking their plate up off the plating place: how long into it (their pace's seconds), and where it lay */
@@ -2460,6 +2463,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     stirAt?: FillAt
     /** (item 1133, its third batch) how long they've waited short of where their way ends for a server stood there (their pace's seconds) */
     queued?: number
+    /** (item 1843) on the first way out from their place: turned to it before they're off along it */
+    sets?: boolean
     /** (item 1580) the owner out on it, not the plater: his own rice of an afternoon, said and gone to (bar's RICE_ERRAND) */
     owner?: boolean }>({ phase: 'idle', t: 0, path: [], len: 0, pos: new THREE.Vector3(), yaw: 0, n: 0 })
   /** (item 1393) who plates: another come to it (a third cook hired with the second at it) once what's under way is done and put down, not in the
@@ -4787,8 +4792,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** on along his way; whether he's there: at the end of it, or (`back`) at his place and turned there to the way his own figure faces */
   const errandWalk = (b: BossErrand, step: number, back: boolean) => {
-    const d = Math.min(b.len, b.t * SERVER_SPEED)
-    const { p, dir } = alongPath(b.path, d)
+    let d = Math.min(b.len, b.t * SERVER_SPEED)
+    let { p, dir } = alongPath(b.path, d)
+    // (item 1843: turned to it first, on along it as he comes round to it (game/staff/setOff's setOffPace), that much of his time taken back: his way lies
+    // behind him at his fire and at the sink alike, and at his full pace from the first frame he went the first 60 to 80 cm of it backward)
+    const pace = dir.x || dir.z ? setOffPace(Math.atan2(dir.x, dir.z) - b.yaw, Math.max(0, b.t - step) * SERVER_SPEED * scale) : 1
+    if (pace < 1) { b.t = Math.max(0, b.t - step * (1 - pace)); d = Math.min(b.len, b.t * SERVER_SPEED); ({ p, dir } = alongPath(b.path, d)) }
     b.pos.copy(p)
     // (item 1386: turned to his way as the crew turn to theirs (turnSmooth, item 183): a fifth of what was left of the turn a frame, setting
     // off home from the sink he swung round 35 degrees in a frame, through his own eyes the view with him)
@@ -7964,13 +7973,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         let { p, dir } = alongPath(pl.path, d)
         // (item 1133, its third batch: a body's length behind one of the staff walking just ahead of them the same way; a server stood where
         // their way ends (or on their own way to it and nearer) waited for a body's length short of it, a while at most, as the servers do)
-        const adv = step * paceOfStaff(plater?.id), hold = followHold(p, dir, PLATER_KEY)
-        if (hold > 0) { pl.t = Math.max(0, pl.t - adv * hold); d = Math.min(pl.len, pl.t * SERVER_SPEED); ({ p, dir } = alongPath(pl.path, d)) }
+        const adv = step * paceOfStaff(plater?.id)
+        // (item 1843: off from their place, turned to their way first and on along it as they come round (game/staff/setOff's setOffPace), that much of their
+        // time taken back)
+        const pace = pl.sets && (dir.x || dir.z) ? setOffPace(Math.atan2(dir.x, dir.z) - pl.yaw, Math.max(0, pl.t - adv) * SERVER_SPEED * scale) : 1, mine = adv * pace
+        if (pace < 1) { pl.t = Math.max(0, pl.t - (adv - mine)); d = Math.min(pl.len, pl.t * SERVER_SPEED); ({ p, dir } = alongPath(pl.path, d)) }
+        const hold = followHold(p, dir, PLATER_KEY)
+        if (hold > 0) { pl.t = Math.max(0, pl.t - mine * hold); d = Math.min(pl.len, pl.t * SERVER_SPEED); ({ p, dir } = alongPath(pl.path, d)) }
         else if (STAFF_FOLLOW.on && pl.len > 0 && d > pl.len - STAFF_R && (pl.queued ?? 0) < QUEUE_MOST && placeTaken(PLATER_KEY, pl)) {
           pl.queued = (pl.queued ?? 0) + adv
           const g = staffGoing.current.get(PLATER_KEY)
           if (g) g.waitedAt = performance.now()
-          pl.t = Math.max(0, pl.t - adv); d = Math.min(pl.len, pl.t * SERVER_SPEED); ({ p, dir } = alongPath(pl.path, d))
+          pl.t = Math.max(0, pl.t - mine); d = Math.min(pl.len, pl.t * SERVER_SPEED); ({ p, dir } = alongPath(pl.path, d))
         } else if (d <= pl.len - STAFF_R) pl.queued = 0
         // (item 1133, its seventh batch: one of the staff coming at them on their line, or stood on it: a step aside, as the servers take)
         const ho = headOnStep(p, dir, d, pl.len, PLATER_KEY, step)
@@ -7978,11 +7992,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         pl.pos.copy(p)
         // (turned to the way quickly but not at once: setting off from their place, they snapped round from how they stood there)
         if (dir.x || dir.z) pl.yawTo = Math.atan2(dir.x, dir.z)
-        if (d >= pl.len) { pl.t = 0; then() }
+        if (d >= pl.len) { pl.t = 0; pl.sets = false; then() }
       }
       // (going: stood in for from just how the one at their place stands)
       const away = (on: boolean) => {
         if (on) { const y = yawOfCrew(); if (y !== null) pl.yaw = pl.yawTo = y }
+        // (item 1843: from their place, not on from another of these)
+        pl.sets = on && (plater ? PLATER_OUT.id !== plater.id : OWNER_OUT.by !== 'plate')
         // (item 1057: the owner standing in, setting off now (not on from another of these): from where he's drawn at his fire, not his place)
         if (on && !plater && OWNER_OUT.by !== 'plate' && pl.path.length) {
           const at = bossNow()
@@ -10016,6 +10032,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.side = side; w.offBar = AT_SQUARE.has(w.phase); w.queued = 0
         // (item 1057: the owner serving the floor himself, setting off from his place (hidden there till now))
         const setsOff = ownerServes && w.phase === 'idle'
+        // (item 1843: he and a cook lent to the floor, turned to their way first (walk))
+        w.sets = w.phase === 'idle' && (ownerServes || wi === H)
         const c0 = counters[0], line = -aisleOf(c0)
         const zones = stoolLine && wallKeep.current.boxes.length ? aisleSqueeze(wallKeep.current.boxes, line, stoolLine.back, SERVER_HALF) : []
         const back = phase === 'back'
@@ -10095,6 +10113,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1508: the owner through the narrow way in by the fridges, sidling through it)
         const pace = (w.side ? sidePace(w.len - d) : INTO_SQUARE.has(w.phase) ? slowIn(w.len - d) : 1) * (w.put && w.offBar && !w.side ? slowOut(d) : 1)
           * (ownerServes && wi !== H ? 1 - SQUEEZE_SLOW * ownerSqueeze(p) : 1)
+          // (item 1843: the owner or a cook lent to the floor, off from their place: on along it as they come round to it (game/staff/setOff's setOffPace))
+          * (w.sets && (dir.x || dir.z) ? setOffPace(Math.atan2(dir.x, dir.z) - (w.look ?? w.yaw), rampedAlong(Math.max(0, w.t - adv), w.len) * scale, true) : 1)
         const mine = adv * pace
         if (pace < 1) { w.t = Math.max(0, w.t - (adv - mine)); d = rampedAlong(w.t, w.len); ({ p, dir } = alongPath(w.path, d)) }
         // (item 1406: and not in to a place whose stool's still out, its customer just up off it: on the aisle behind it till it's in)

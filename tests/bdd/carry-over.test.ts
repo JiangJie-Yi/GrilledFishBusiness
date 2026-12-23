@@ -6,7 +6,7 @@ import { feature, scenario } from './bdd'
 import { CARRY, carryLeft, carryTime, keptBack } from '@/game/staff/carryOver'
 import { TURN_FIRST, setOffPace } from '@/game/staff/setOff'
 import { ON_DUTY, SHOP } from '@/game/world/shopState'
-import { SERVER_SPEED } from '@/shops/grill/guestbar/walking'
+import { SERVER_SPEED, rampedAlong } from '@/shops/grill/guestbar/walking'
 import { TURN_RATE, turnEase } from '@/shops/grill/staff/commuteWalk'
 import { CREW_OWN, GRILL_SCALE, HELPER_OUT, PLATER_OUT, crewAway } from '@/shops/grill/bar'
 
@@ -16,18 +16,20 @@ const DEG = Math.PI / 180
 
 /**
  * One setting off along a straight way `off` (rad) round from where they face, a frame at a time, turning as fast as anyone does: `was` at their full pace
- * from the first frame, else as setOffPace has them. How far they went against the way they faced (m), the quickest frame, and how long 3 m took (s)
+ * from the first frame, else as setOffPace has them; `ramped`, their walk picking up its pace by itself, as the floor's does. How far they went against the
+ * way they faced (m), the first frame, how long they stood turning and how long 3 m took (s), a frame of it `frame` s long
  */
-function setOff(off: number, was: boolean) {
-  let yaw = 0, gone = 0, t = 0, back = 0, first = 0, stood = 0
+function setOff(off: number, was: boolean, ramped = false, frame = FRAME) {
+  let yaw = 0, gone = 0, t = 0, on = 0, back = 0, first = 0, stood = 0
   while (gone < 3 && t < 10) {
-    const went = Math.min(3 - gone, CARRY.walk * (was ? 1 : setOffPace(off - yaw, gone)) * FRAME)
+    on += frame * (was ? 1 : setOffPace(off - yaw, gone, ramped))
+    const at = Math.min(3, ramped ? rampedAlong(on, 3) * GRILL_SCALE : on * CARRY.walk), went = at - gone
     if (!t) first = went
-    if (went < CARRY.walk * FRAME * 0.05) stood += FRAME
+    if (went < CARRY.walk * frame * 0.05) stood += frame
     back += Math.max(0, -Math.cos(off - yaw)) * went
-    gone += went
-    yaw = turnEase(yaw, off, FRAME)
-    t += FRAME
+    gone = at
+    yaw = turnEase(yaw, off, frame)
+    t += frame
   }
   return { back, first, stood, t }
 }
@@ -98,16 +100,23 @@ feature('換人形的那一格不會跳（第 1843 項）', () => {
       SHOP.leaving = w.leaving
     })
   })
-  scenario('要走的路在他背後（老闆出門點石燈籠）：先轉身，轉得差不多才走快，不倒著走', ({ when, then, and }) => {
+  scenario('要走的路在他背後（老闆去洗碗、去添炭、出門點石燈籠）：先轉身，轉得差不多才走快，不倒著走', ({ when, then, and }) => {
     when('路在他正後方附近，以前與現在各走 3 公尺', (w) => { w.was = setOff(175 * DEG, true); w.now = setOff(175 * DEG, false) })
-    then('以前倒著走 67 公分，現在不倒著走', (w) => { expect(w.was.back).toBeGreaterThan(0.6); expect(w.now.back).toBeLessThan(0.01) })
+    then('以前倒著走 67 公分，現在不到 2 公分', (w) => { expect(w.was.back).toBeGreaterThan(0.6); expect(w.now.back).toBeLessThan(0.02) })
     and('第一格不會就是全速的一步', (w) => { expect(w.was.first).toBeCloseTo(CARRY.walk * FRAME); expect(w.now.first).toBeLessThan((CARRY.walk * FRAME) / 2) })
-    and('整趟只多不到 0.4 秒，站著轉身不到 0.3 秒，不像在發呆', (w) => { expect(w.now.t - w.was.t).toBeLessThan(0.4); expect(w.now.stood).toBeLessThan(0.3) })
+    and('整趟只多不到 0.3 秒，站著轉身不到 0.25 秒，不像在發呆', (w) => { expect(w.now.t - w.was.t).toBeLessThan(0.3); expect(w.now.stood).toBeLessThan(0.25) })
+    and('三倍速時，站著轉身的時間看起來不到 0.1 秒', () => { expect(setOff(175 * DEG, false, false, FRAME * 3).stood / 3).toBeLessThan(0.1) })
     and('路就在前面的，只有起步那一下慢一點，多不到 0.1 秒', () => { expect(setOff(20 * DEG, false).t - setOff(20 * DEG, true).t).toBeLessThan(0.1) })
     and('走出去半公尺以後照平常的速度，往左往右都一樣', () => {
       for (const off of [0, 1, 2, 3]) expect(setOffPace(off, TURN_FIRST.over)).toBe(1)
       for (const off of [0.5, 1, 1.5, 2.5]) expect(setOffPace(off, 0.2)).toBeCloseTo(setOffPace(-off, 0.2), 9)
     })
+  })
+  scenario('老闆自己端菜、三廚去幫外場：外場走路本來就慢慢加速，只多等他轉過身', ({ when, then, and }) => {
+    when('路在背後', (w) => { w.was = setOff(175 * DEG, true, true); w.now = setOff(175 * DEG, false, true) })
+    then('以前倒著走 30 公分，現在不到 1 公分', (w) => { expect(w.was.back).toBeGreaterThan(0.28); expect(w.now.back).toBeLessThan(0.01) })
+    and('多不到 0.3 秒', (w) => { expect(w.now.t - w.was.t).toBeLessThan(0.3) })
+    and('路就在前面的，一點都不多花', () => { expect(setOff(20 * DEG, false, true).t).toBeCloseTo(setOff(20 * DEG, true, true).t, 9) })
   })
   scenario('這裡記的走多快、轉多快，就是店裡大家走路、轉身的速度', ({ then, and }) => {
     then('走路', () => { expect(CARRY.walk).toBeCloseTo(SERVER_SPEED * GRILL_SCALE) })
