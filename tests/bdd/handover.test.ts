@@ -1,8 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { COME_GAP, comingAfter, comingLater, crewChange, dutyList, floorPlaces, gettingReady, kitchenNow, seatCrew, type Hand, type Placed, type Where } from '@/game/staff/handover'
+import { COME_GAP, comingAfter, comingLater, crewChange, dutyList, FLOOR_HELD_MOST, floorHeld, floorPlaces, gettingReady, keptOutside, kitchenNow, seatCrew, type Hand, type Placed, type Where } from '@/game/staff/handover'
 import { helperOf, platerOf } from '@/game/kitchen/kitchenCrew'
-import { comeInNow, dutyDay, LATE_IN, ON_WAY, PREP_CREW, SHOP, wayTaken } from '@/game/world/shopState'
+import { ARRIVE_LATE, comeInNow, dutyDay, LATE_IN, ON_WAY, PREP_CREW, SHOP, wayTaken } from '@/game/world/shopState'
 import { ARRIVE_FROM } from '@/game/staff/commute'
 import { CLOSE_AT, OPEN_AT } from '@/game/world/hours'
 import { LET_GO, NEW_HERE, NOT_OPENED, ROTA_OFF, STAND_IN_OFF } from '@/data/commuteLines'
@@ -194,6 +194,44 @@ feature('交班：已經在店裡的員工不會憑空消失，新來的從門�
       expect(t[0][1] - 17 * 60).toBeLessThan(1)
       for (let k = 1; k < t.length; k++) expect(t[k][1] - t[k - 1][1]).toBeCloseTo(COME_GAP)
     })
+  })
+
+  // (item 1843: at 15:40 the crew's list came on and the owner, out on the floor sweeping up a bottle with nobody in yet, was gone from there and at his
+  // fire the next frame, 5.2 to 8.4 m off)
+  scenario('員工要來上班的時候，老闆還在外場做自己的事：他先走回爐邊，外場才換人（第 1843 項）', ({ given, when, then, and, but }) => {
+    given('下午 3 點 40 分，老闆一個人在外場掃玻璃，今天的外場 A、B 要來了', (w) => {
+      w.t0 = 15 * 60 + 40
+      w.at = new Map([['a', w.t0], ['b', w.t0 + 5]])
+      w.was = { open: SHOP.open, at: PREP_CREW.at, day: PREP_CREW.day, late: ON_WAY.late }
+      SHOP.open = false
+      PREP_CREW.day = dutyDay(false)
+      PREP_CREW.at = w.at
+      ON_WAY.late = -1e9
+    })
+    then('他還在外面，名單先不換', () => { expect(floorHeld(0, 2, true, 0)).toBe(true); expect(floorHeld(0, 2, true, 20)).toBe(true) })
+    and('他一回到爐邊就換', () => { expect(floorHeld(0, 2, false, 20)).toBe(false) })
+    when('他 12 分鐘後回到爐邊', (w) => {
+      w.now = w.t0 + 12
+      w.kept = keptOutside(['a', 'b'], new Set(), w.at, w.t0 - ARRIVE_LATE, w.now, false)
+      for (const id of w.kept) LATE_IN.set(id, w.now)
+    })
+    then('在外面等的兩位從門口一前一後走進來，不是直接站在位置上', (w) => {
+      expect(w.kept).toEqual(['a', 'b'])
+      expect(comeInNow('a', w.now)).toBe('walk')
+      expect(comeInNow('b', w.now)).toBe('wait')
+      ON_WAY.late = -1e9
+      expect(comeInNow('b', w.now + 1)).toBe('walk')
+      for (const id of ['a', 'b']) { LATE_IN.delete(id); PREP_CREW.came.delete(id) }
+      SHOP.open = w.was.open; PREP_CREW.at = w.was.at; PREP_CREW.day = w.was.day; ON_WAY.late = w.was.late
+    })
+    and('時間還沒到的照自己的時間來，已經來過的不再走一次', (w) => {
+      expect(keptOutside(['a', 'b'], new Set(), w.at, w.t0 - ARRIVE_LATE, w.t0 + 3, false)).toEqual(['a'])
+      expect(keptOutside(['a', 'b'], new Set(['a']), w.at, w.t0 - ARRIVE_LATE, w.now, false)).toEqual(['b'])
+    })
+    and('這時候門已經開了，還沒到的也都走進來', (w) => { expect(keptOutside(['a', 'b'], new Set(), w.at, w.t0 - ARRIVE_LATE, w.t0 + 3, true)).toEqual(['a', 'b']) })
+    and('時間是用跳的（直接跳到開店前），早就該到的照舊已經在位置上', (w) => { expect(keptOutside(['a', 'b'], new Set(), w.at, w.t0 + 40, w.t0 + 50, false)).toEqual([]) })
+    but('他要是回不來，也不會讓員工一直在外面等', () => { expect(floorHeld(0, 2, true, FLOOR_HELD_MOST)).toBe(false) })
+    and('本來就有人在外場的，換人照舊', () => { expect(floorHeld(2, 2, true, 0)).toBe(false); expect(floorHeld(0, 0, true, 0)).toBe(false) })
   })
 
   scenario('一直沒開店：員工留到打烊時間才回家，不會午夜一到就不見', ({ then, and }) => {
