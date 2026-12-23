@@ -110,6 +110,8 @@ function bowHead(model: THREE.Object3D, a: number) {
  * job of the floor's has them */
 const OWNER_HOLD_S = 0.3
 const TRAY_M = new THREE.Matrix4()
+/** (item 1843) how far below where it's held his tray comes up from and goes down to (his walker's units) */
+const TRAY_DROP = 0.2
 /** (item 1420, scratch) the tray turned as it's put down; his hands' spot on it (his walker's parent's frame), and each hand's from where it
  * rests to there (its bone's parent's frame); up */
 const TRAY_TURN_M = new THREE.Matrix4(), HOLD_P = new THREE.Vector3(), HOLD_BASE = [new THREE.Vector3(), new THREE.Vector3()]
@@ -160,6 +162,9 @@ function OwnerWalkerImpl() {
   const atTo = useRef([new THREE.Vector3(), new THREE.Vector3()])
   // (item 1420: his hands on his tray's ends as he carries it, eased there and back as a hold is)
   const carryLin = useRef(0)
+  /** (item 1843) how much of his tray's in his hands (0 to 1): up into them as he sets off with it (`shownFor`, how long he's been shown, s), down out of
+   * them as it's put by with nothing taken up instead. It was there and gone from one frame to the next, as he went over from his own figure and back */
+  const trayIn = useRef(0), shownFor = useRef(0)
   /** (item 1129) how far he's bent at the waist just now, and where his model stands in his figure upright */
   const stoop = useRef(0)
   /** (item 1680) the way he's getting down, or last got down (kept as he gets up again) */
@@ -299,7 +304,11 @@ function OwnerWalkerImpl() {
     // (nor while he's down sweeping or wiping the floor (item 116: the tray showed in his hands as he wiped, a black disc on the floor))
     // (nor on an errand, the till, the skewers, the sink or sweeping up, there and back (trayDown, item 249: back from sweeping up broken glass
     // he had it in his hands again, an empty black disc, "a black plate"))
-    if (tray.current) tray.current.visible = !o.parent?.userData.broom && !o.parent?.userData.mop && o.parent?.userData.mopping === undefined && o.parent?.userData.scrub === undefined && o.parent?.userData.sweep === undefined
+    // (item 1843: nor put away: his hands went to its ends then, and as he was shown next they were out before him on whatever job he'd set off on, and came
+    // down to his sides from there: 66 cm of a second jump, 82 at the most, on every one of his ways out)
+    const seen = !!o.parent?.visible
+    shownFor.current = seen ? shownFor.current + dt : 0
+    const withTray = seen && !o.parent?.userData.broom && !o.parent?.userData.mop && o.parent?.userData.mopping === undefined && o.parent?.userData.scrub === undefined && o.parent?.userData.sweep === undefined
       && o.parent?.userData.floorWipe === undefined && o.parent?.userData.washHands === undefined
       // (item 1381: kept in his left hand while his right works at the bins by the sink)
       && (o.parent?.userData.handsAt === undefined || !!o.parent?.userData.trayHeld)
@@ -326,18 +335,18 @@ function OwnerWalkerImpl() {
     // (or both at a job's places in the world: the open sake bottle as he pours a customer's tokkuri at the sake station (item 177))
     const washHands = (o.parent?.userData.washHands ?? o.parent?.userData.handsAt) as { left: THREE.Vector3; right: THREE.Vector3 } | undefined
     const atJob = !!washHands && !o.parent?.userData.washHands
-    atLin.current = Math.min(1, Math.max(0, atLin.current + (atJob ? 1 : -1) * dt / OWNER_HOLD_S))
+    atLin.current = !seen ? 0 : Math.min(1, Math.max(0, atLin.current + (atJob ? 1 : -1) * dt / OWNER_HOLD_S))
     const atK = atLin.current * atLin.current * (3 - 2 * atLin.current)
     // (items 1299, 1303: a drink in his right hand, the world's point its palm's at (GuestBar3D's holdR: taken up off the floor, carried to
     // its fridge and put back in it), eased out to it and back as a reach is, his other hand let hang; and squatted down to it on the floor
     // (`stoop`), as for the sweep)
     const holdR = o.parent?.userData.holdR as THREE.Vector3 | undefined
-    holdLin.current = Math.min(1, Math.max(0, holdLin.current + (holdR ? 1 : -1) * dt / OWNER_HOLD_S))
+    holdLin.current = !seen ? 0 : Math.min(1, Math.max(0, holdLin.current + (holdR ? 1 : -1) * dt / OWNER_HOLD_S))
     const holdK = holdLin.current * holdLin.current * (3 - 2 * holdLin.current)
     // (item 1300: and his left at the top of a drink of his own in his right as he opens it (GuestBar3D's holdL), eased to it and back as the
     // right is)
     const holdL = o.parent?.userData.holdL as THREE.Vector3 | undefined
-    holdLinL.current = Math.min(1, Math.max(0, holdLinL.current + (holdL ? 1 : -1) * dt / OWNER_HOLD_S))
+    holdLinL.current = !seen ? 0 : Math.min(1, Math.max(0, holdLinL.current + (holdL ? 1 : -1) * dt / OWNER_HOLD_S))
     const holdKL = holdLinL.current * holdLinL.current * (3 - 2 * holdLinL.current)
     // (stooped over the small broom while he sweeps, upright after: bent at the waist, item 1129, his figure upright under it)
     // (leant in a little as he walks, item 1055)
@@ -390,8 +399,10 @@ function OwnerWalkerImpl() {
     // (item 1420: carrying his tray, no job's hands: his hands at its short ends, as a server's are (StaffFigure's OBON_HAND_X), turned with
     // it as it's put down, eased there from his sides as he takes it up and back as he puts it by; at a job's start and end, from and to
     // there. They hung at his sides as he carried it, the tray before him on nothing)
-    const carrying = !!tray.current?.visible && !posing
-    carryLin.current = Math.min(1, Math.max(0, carryLin.current + (carrying ? 1 : -1) * dt / OWNER_HOLD_S))
+    const carrying = withTray && !posing
+    carryLin.current = !seen ? 0 : Math.min(1, Math.max(0, carryLin.current + (carrying ? 1 : -1) * dt / OWNER_HOLD_S))
+    trayIn.current = withTray ? (shownFor.current < OWNER_HOLD_S ? Math.min(1, trayIn.current + dt / OWNER_HOLD_S) : 1) : seen && !posing ? Math.max(0, trayIn.current - dt / OWNER_HOLD_S) : 0
+    if (tray.current) tray.current.visible = trayIn.current > 0
     const carryK = carryLin.current * carryLin.current * (3 - 2 * carryLin.current), holds = carryK > 0
     const trayTurn = (o.parent?.userData.trayTurn as number | undefined) ?? 0, trayLift = (o.parent?.userData.trayLift as number | undefined) ?? 0
     // (each hand's palm, where it's drawn, from its bone's origin, in the bone's parent's frame: worked out afresh each frame he's at a job,
@@ -399,7 +410,7 @@ function OwnerWalkerImpl() {
     // came out a hand's width off, and stayed so: his hands a hand's width off the plate and the sponge, the broom's handle, the cloth))
     if ((posing || holds) && hands.current) { o.updateWorldMatrix(true, false); o.updateMatrixWorld(true) }
     // (his hands free as he walks (no tray shown, no broom, no job): swinging, item 1055)
-    const free = (!posing || oneHand) && !tray.current?.visible
+    const free = (!posing || oneHand) && !withTray
     const sw = free ? Math.sin(ph) * SWING * k : 0
     // (item 1452: and drawn in before his belly through the bar's gates and by what stands at them, as his own figure's; his right hand's side
     // the world's, as he was turned last frame)
@@ -491,7 +502,7 @@ function OwnerWalkerImpl() {
     {
       const model = body.current?.children[0]
       if (model) {
-        const r = (model.userData.actRoom ??= newRoom()) as Room, full = job || !!acts || !!tray.current?.visible || holdK > 0 || holdKL > 0 || atK > 0 || carryK > 0
+        const r = (model.userData.actRoom ??= newRoom()) as Room, full = job || !!acts || withTray || holdK > 0 || holdKL > 0 || atK > 0 || carryK > 0
         r.head = stooped ? 0.5 : 1
         r.dip = full ? HELD_DIP : 1
         r.wide = k > 0.3 ? 0 : 1
@@ -531,12 +542,14 @@ function OwnerWalkerImpl() {
       t.matrixAutoUpdate = false
       t.matrix.copy(o.matrix).invert().multiply(TRAY_M.makeTranslation(OBON_AT[0] + (trayOff?.[0] ?? 0), TRAY_FOOT + trayLift, OBON_AT[2] + (trayOff?.[1] ?? 0)))
       if (trayTurn !== 0) t.matrix.multiply(TRAY_TURN_M.makeRotationY(trayTurn))
+      // (item 1843: up from below as it's come into his hands, and down out of them)
+      if (trayIn.current < 1) { const u = trayIn.current * trayIn.current * (3 - 2 * trayIn.current); t.matrix.multiply(TRAY_TURN_M.makeScale(u, u, u).setPosition(0, -TRAY_DROP * (1 - u), 0)) }
       t.matrixWorldNeedsUpdate = true
     }
   })
   return (
     <group ref={g}>
-      <group ref={body} scale={OWNER_IN_STAFF}><BossModel faceOf={faceOf} /></group>
+      <group ref={body} scale={OWNER_IN_STAFF}><BossModel faceOf={faceOf} joins={g} /></group>
       <Suspense fallback={null}><HeldUmbrella carry={brolly} /></Suspense>
       {/* (the broom, when he sweeps up broken glass in a server's stead) */}
       <SweepBroom />

@@ -23,6 +23,7 @@ import { SIZZLE_AT } from './tuning'
 import { COOK_TABLE_WOOD, COOK_PANEL_WOOD, KICK_H, TABLE_T, TABLE_ROUND, TABLE_OUT, COOK_MARBLE, panelBox, KITCHEN_FLOOR, quadSlab, barBrassOf } from './common'
 import { COOK_TABLE, COOK_TABLE_PARTS, KITCHEN_FLOOR_Y } from './kitchen'
 import { HearthGuard } from './hearthGuard'
+import { FigureCarry } from '@/scene/people/figureCarry'
 import { cubbyRoom } from './crew'
 
 /**
@@ -190,6 +191,8 @@ function CookTableImpl({ floor = true }: { floor?: boolean }) {
       <group name="cook-table-c0" position={new THREE.Vector3().addScaledVector(ALONG, COOK_TABLE.along[0]).addScaledVector(LAY, COOK_TABLE.lay[0])} />
       {/* (no one stood in the table or its hearth: put out of them the last thing before each frame's drawn) */}
       <HearthGuard />
+      {/* (item 1843: and after it, whoever's gone from one of the figures they're drawn by to another: drawn on from how they were) */}
+      <FigureCarry />
       <group name="cook-table-c1" position={new THREE.Vector3().addScaledVector(ALONG, COOK_TABLE.along[1]).addScaledVector(LAY, COOK_TABLE.lay[1])} />
       {/* (the cubbies either side a pair of doors each, opening out to the left and the right; under the hearth, at the back of the notch,
           no cupboard: the table's own face, the cook's knives hung upright on their rack on it (Decor's KnifeSet) */}

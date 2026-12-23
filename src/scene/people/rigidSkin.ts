@@ -241,8 +241,8 @@ export function cloneFigure(src: THREE.Object3D) {
 }
 /**
  * (item 1829) a figure as `src` is, with more to its one mesh and its ink: each of `parts` on a bone of its own, a group of the figure's named `name(i)`, at rest inside
- * it (`inside` up its middle) till it's put anywhere. No picture, material or draw more: they're plain colours, on its picture's white patch. The figure's own vertices come
- * first, as they were (each person's colours over them, their face's)
+ * it (`inside` up its middle) till it's put anywhere. No picture, material or draw more: they're plain colours, on its picture's white patch. The figure's own vertices and
+ * bones come first, as they were (each person's colours over them, their face's); the bones put to them are marked `more` (figureCarry: none of the body's)
  */
 export function moreParts(src: THREE.Object3D, parts: { geo: THREE.BufferGeometry; inked?: boolean }[], name: (i: number) => string, inside: number) {
   const root = cloneFigure(src), skinned: THREE.SkinnedMesh[] = []
@@ -255,7 +255,7 @@ export function moreParts(src: THREE.Object3D, parts: { geo: THREE.BufferGeometr
     geo.translate(0, inside, 0)
     return { geo, bone: bones.length + i, inked }
   })
-  const more = parts.map((_, i) => { const g = new THREE.Group(); g.name = name(i); g.position.y = inside; root.add(g); return g })
+  const more = parts.map((_, i) => { const g = new THREE.Group(); g.name = name(i); g.userData.more = true; g.position.y = inside; root.add(g); return g })
   root.updateMatrixWorld(true)
   const skeleton = new THREE.Skeleton([...bones, ...more] as THREE.Bone[], [...boneInverses, ...more.map((g) => g.matrixWorld.clone().invert())])
   for (const m of skinned) {

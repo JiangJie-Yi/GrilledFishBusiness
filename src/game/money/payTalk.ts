@@ -30,9 +30,24 @@ export type PayLine = 'ask' | 'answer' | 'total' | 'given' | 'change' | 'thanks'
  * (tests/e2e/_close1842.mjs)
  */
 export const paySaid = (line: PayLine, brief: boolean, asked: boolean) => !brief || line === 'total' || line === 'seeOff' || (line === 'answer' && asked)
+/**
+ * (item 1842, the fourth step) Whether a payment's kept `brief`. With nobody after them, every word of it's said, at any speed, but for the shop shut (`closing`: all of the
+ * crew wait to go home). With anyone waiting for the till (`waited`): from last orders on, always; before them, with the game gone faster than x1 (`speed`). The words take
+ * the wall's time: a payment of some 8 of the game's minutes, kept short, was 12 with every word of it at x1, 20 at x2 and 34 to 38 at x3, so over whole nights at x3 (the
+ * auto-run) half as many got to pay, those done sat four hours of the night waiting to, and 13 and 14 of 33 and 35 customers left unfed (tests/e2e/_close1842.mjs). Kept short
+ * there it's 11 to 14, about what it is at x1 with every word
+ */
+export const payBriefly = ({ waited, speed, lastOrders, closing }: { waited: boolean; speed: number; lastOrders: boolean; closing: boolean }) => closing || (waited && (lastOrders || speed > 1))
+/** (item 1842) the speed a payment's talk goes by: the game's own (`speed`), changed half way through one (`was`) only once the line being said is out and heard (`heard`, ms), so
+ * they aren't off in the middle of it; the game stood still (0) changes nothing */
+export const talkSpeed = (was: number | undefined, speed: number, now: number, heard = 0) => (was !== undefined && (speed <= 0 || now < heard) ? was : speed > 0 ? speed : 1)
 /** (item 1842) the last moment a line's said at: `holdAt`, where the paying waits for it; in `brief`, not waited for, the answer and what it comes to are said late
  * over their getting their money out, up till it's taken (`payIn`) */
 export const sayBy = (line: PayLine, holdAt: number, payIn: number, brief: boolean) => (brief && (line === 'answer' || line === 'total') ? Math.max(holdAt, payIn) : holdAt)
+/** (item 1842) `line`'s turn, in a payment kept `brief` or not (`asked`, whether their carrier's been asked for): as talkTurn has it; one that isn't said let go as its moment comes,
+ * not before, so with nobody waiting any more by then, or the game back at x1, it's said */
+export const lineTurn = (line: PayLine, pos: number, at: number, holdAt: number, payIn: number, free: number, now: number, brief: boolean, asked: boolean): TalkTurn =>
+  paySaid(line, brief, asked) ? talkTurn(pos, at, sayBy(line, holdAt, payIn, brief), free, now, brief) : pos < at ? 'early' : 'drop'
 /** how far short of a payment's end the paying waits, with anything still to be said (its own time) */
 export const END_HOLD = 0.02
 

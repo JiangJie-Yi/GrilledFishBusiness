@@ -50,6 +50,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { FigureHit } from './FigureHit'
 import { carryHand } from './cleanTools'
 import { HeldUmbrella, type Carrier } from './heldUmbrella'
+import { joinFigures } from './figureCarry'
 import { TALK_CURSOR } from '@/scene/interact/pointerArt'
 import { FAN_FLICK, FAN_TILT, UCHIWA_URL, fanStroke, uchiwaInHand } from './uchiwa'
 import { WAIST_BEAT } from '@/game/service/barCloth'
@@ -761,11 +762,14 @@ const OFF_HINT: Record<DormDoing | 'off', readonly [string, string, string]> = {
   soak: ['下班了・泡澡中', '退勤後・湯船につかっている', 'Off duty · Soaking in the bath'],
   off: ['下班了', '退勤後', 'Off duty'],
 }
-function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, asleep = false, upstairs = null, yukata = false, acting, board = false }: { id: string; role: Role; look: StaffLook; moving?: boolean
+function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, asleep = false, upstairs = null, yukata = false, acting, board = false, swaps = false }: { id: string; role: Role; look: StaffLook; moving?: boolean
   /** (item 1828) the acting over their pose, frame by frame, in place of their job's (the motion editor's, on its stage) */
   acting?: () => Acting | null
   /** (item 1829) the third cook's out from his place: what he cuts at the board before the fryer is of his own mesh (boardFood; where: their parent's `board`) */
   board?: boolean
+  /** (item 1843) one of several they're drawn by in the shop, one of them shown at a time (a cook's own at his place, the ones he goes out on a round as): what's
+   * drawn goes from one to the next with nothing jumping (figureCarry) */
+  swaps?: boolean
   /** (item 1244) out of the bath upstairs, in a yukata (their own face; the room upstairs loads the models: YUKATA_URLS) */
   yukata?: boolean
   /** a face to make, whatever they're doing (the character viewer's buttons) */
@@ -883,6 +887,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const fanning = useRef(false)
   const clock = useRef(0)
   const outer = useRef<THREE.Group>(null)
+  useEffect(() => (swaps ? joinFigures(id, fig.root, () => outer.current?.parent ?? null) : undefined), [swaps, id, fig])
   /** (item 1764, the owner's 「下雨天人在外面應該要撐傘」) the stock keeper out to the bins at the front in the rain: the shop's umbrella over his
    * shoulder from the door out and back (scene/people/heldUmbrella, by where he is and the rain), on his waist (it goes over with him as he
    * stoops), the waist's own place in his figure as it rests; his hands to see whether one's up over his head; faded with him (his walk home along the front at closing) */
