@@ -502,7 +502,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   /** all of it let go of: everything drawn as ever */
   function stop(why: string) {
     if (list.length) { KEPT.stops++; KEPT.why = why; told('all: ' + why) }
-    list.length = 0; of.clear(); noted.clear(); watching = null; holes.length = 0; lately.length = 0; notedAt = orderedAt = -Infinity; stands = new WeakMap(); standing = null; bySlot = null; burning = -1
+    list.length = 0; of.clear(); noted.clear(); watching = null; holes.length = drawn.length = 0; lately.length = 0; notedAt = orderedAt = -Infinity; stands = new WeakMap(); standing = null; bySlot = null; burning = -1
     sets.length = coming.length = 0; home.clear(); places?.clear(); few = 0; resettled = true
   }
 
@@ -771,7 +771,7 @@ export function keepRoom(r: THREE.WebGLRenderer) {
   /** all of them given back to the graphics card */
   function free() {
     for (const x of [a, ...Object.values(big ?? {}), ...Object.values(little ?? {})]) if (x) { gl.deleteTexture(x.t); for (const f of x.f) gl.deleteFramebuffer(f) }
-    big = little = a = b = null; madeW = madeH = 0
+    big = little = a = b = laying = null; madeW = madeH = 0
   }
   function make() {
     if (big && madeW === w && madeH === h) return
