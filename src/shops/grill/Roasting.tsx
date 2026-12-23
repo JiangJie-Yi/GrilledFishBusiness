@@ -133,7 +133,7 @@ import { CHEF_TURN, glance, leaveTurn, lookIn, nextTurn, noneDue, turnDue, turni
 import { DABBING, dabTop, handDabs, putOn, type Spice } from './roasting/handDabs'
 import { dabWaits, inAir, letUp, type DabLot } from '@/game/staff/dabs'
 import { BOUT, busyOf, flankLead } from '@/game/staff/fireActs'
-import { comesOff, dueLong, isDue, leftPace } from '@/game/staff/ownerDue'
+import { comesOff, dueLong, isDue, leftPace, outOfHeat, takenFrom } from '@/game/staff/ownerDue'
 import { CrewWalk } from './roasting/crewWalk'
 import { TOP_AT } from './roasting/hearthGuard'
 import { ASH_TIDY, IRONS_S, RAKED_AT, TIDY_GAIN, CookTable } from './roasting/cookTable'
@@ -2041,7 +2041,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   // coals (the owner's, 2026-11-10), and what had been skewered by hand on the board had to be skewered again)
   const SCALARS = ['progress', 'collected', 'flight', 'stickOnly', 'netSpot', 'container', 'staged', 'stagedAt', 'wasPresent',
     'homeFlight', 'unwrapped', 'unwrapT', 'chefSeasoned', 'trash', 'landed', 'slot', 'eat', 'eaten', 'guest', 'seat', 'skewerAt', 'pullAt', 'trayAt', 'tonged',
-    'tong', 'lead', 'turned', 'turnT', 'sideSet', 'wasDone', 'stopAt', 'leftWhy', 'quit'] as const
+    'tong', 'lead', 'turned', 'turnT', 'sideSet', 'wasDone', 'outOfHeat', 'stopAt', 'leftWhy', 'quit'] as const
   const VECS = ['fromP', 'fromQ', 'toP', 'toQ', 'local', 'trashFrom'] as const
   const save = (): Snap => {
     const out = new Map<string, Record<string, unknown>>()
@@ -2083,7 +2083,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     for (const k of Object.keys(p.dabs) as Seasoning[]) p.dabs[k] = 0
     p.steps = []
     p.progress = 0
-    p.lead = 0; p.turned = false; p.turnT = 0; p.sideSet = false; p.wasDone = false
+    p.lead = 0; p.turned = false; p.turnT = 0; p.sideSet = false; p.wasDone = p.outOfHeat = false
     p.netSpot = null
     p.ringSlot = undefined
     p.container = null
@@ -2648,7 +2648,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (a handful out of the crate, as many as the bed takes; paid for only those, and none at all when it's full; no more than the sack and the crate
       // have between them (both take from the crate, the crate filled from the sack). Item 1832: whatever comes of it (game/kitchen/fireTend's coalStep),
       // what's on the fire is seen to in the same round, but for a handful thrown in)
-      const step = coalStep(call, { room: roomForCoal(), left: SUPPLIES.coal() + CRATE.left, able: ownerCanCoal(), there: space !== 'open' || seenLately(OWNER_GRILL.seenAt),
+      const step = coalStep(call, { room: roomForCoal(), left: SUPPLIES.coal() + CRATE.left, able: ownerCanCoal(), there: space !== 'open' || atHisFire(),
         fire: fire?.current ?? 1, waited: COAL_ROUND.ask ? (SEEN.ms - COAL_ROUND.ask) / 1000 : 0 })
       if (step === 'cook') {
         // (asked once; the grill gets on with the food while the third cook fetches it)
@@ -2772,7 +2772,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (hasChef) for (const p of live) {
       if (p.collected || p.staged || p.homeFlight < 1) continue
       const r = p.progress / roast.times[p.id]
-      if (r >= pullOf(p) && comesOff(r, gone, calledLong) && (!ready || r > ready.progress / roast.times[ready.id])) ready = p
+      if (r >= takenFrom(pullOf(p), !!p.outOfHeat) && comesOff(r, gone, calledLong) && (!ready || r > ready.progress / roast.times[ready.id])) ready = p
     }
     OWNER_GRILL.done = !!ready && handLive
     // what the chef means to put on a piece: what it was ordered with, else what the notes say worked best, else
@@ -5287,7 +5287,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         for (const k in p.dabs) p.dabs[k as Seasoning] = 0
         if (p.steps.length) p.steps = []
         p.progress = 0
-        p.lead = 0; p.turned = false; p.turnT = 0; p.sideSet = false; p.wasDone = false
+        p.lead = 0; p.turned = false; p.turnT = 0; p.sideSet = false; p.wasDone = p.outOfHeat = false
         p.netSpot = null
         p.ringSlot = undefined
         p.container = null
@@ -5420,8 +5420,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         }
       } else if (!p.collected) {
         if (active && !waiting(p) && !p.carried && p.homeFlight >= 1) {
-          // (item 1843: what's done, left on for him while he's out, only just goes on)
-          const waits = fireWaits && (space === 'open' || !!p.selfGrill), went = dt * roastRate(heatOf()) * leftPace(p.progress / (roast.times[p.id] ?? 1), waits)
+          // (item 1843: what's done, left on for him while he's out, only just goes on, till he's back and has it off; his own fish, the shop shut, till he's back)
+          const waits = fireWaits && (space === 'open' || !!p.selfGrill)
+          p.outOfHeat = outOfHeat(p.progress / (roast.times[p.id] ?? 1), waits, !!p.outOfHeat && space === 'open')
+          const went = dt * roastRate(heatOf()) * leftPace(p.outOfHeat)
           p.progress += went
           // (fat dripping onto the coals as it cooks (item 276): a fatty fish or meat, from a third done on, now and then, a flare of flame
           // under it a moment and the hiss of it; nothing over a bed too low to flame)

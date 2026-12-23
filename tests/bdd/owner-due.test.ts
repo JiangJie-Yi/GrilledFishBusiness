@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { DUE, LEFT, comesOff, dueLong, isDue, leftPace, newDue, readyFor } from '@/game/staff/ownerDue'
+import { DUE, LEFT, comesOff, dueLong, isDue, leftPace, newDue, outOfHeat, readyFor, takenFrom } from '@/game/staff/ownerDue'
 import { ROAST_STAGES } from '@/data/menu'
 
 const FRAME = 1000 / 60
@@ -48,16 +48,50 @@ feature('老闆被叫去做別的事：手上的先放好再走，爐上的等�
       d.clear = true
       expect(readyFor(d, 'coal', 2000 + DUE.kept + 1)).toBe(true)
     })
-    and('每 0.4 秒才問一次的（石燈籠）也接得上', () => { expect(DUE.kept).toBeGreaterThan(400 + 100) })
+    and('每 0.4 秒才問一次的（石燈籠）也接得上：手一放空，下一次問就走', () => {
+      const e = newDue<string>()
+      let asks = 0
+      for (let at = 5000, went = false; !went; at += 416) {
+        e.clear = at >= 5600
+        went = readyFor(e, 'lantern', at)
+        asks++
+        expect(asks).toBeLessThan(4)
+        if (!went) expect(isDue(e, at + 415)).toBe(true)
+      }
+      expect(asks).toBe(3)
+    })
   })
 
+  /** `s` seconds more on the fire for what grills in 11 s, the quickest there is, `r` of the way through and `up` out of the heat or not (`left`: with him out) */
+  const cook = (p: { r: number; up: boolean }, s: number, left: boolean) => {
+    for (let t = 0; t < s; t += 1 / 60) { p.up = outOfHeat(p.r, left, p.up); p.r += (1 / 60 / 11) * leftPace(p.up) }
+    return p
+  }
+
   scenario('他不在的時候：熟的留在爐上等他，快烤焦才自己起來，不會多烤焦', ({ then, and }) => {
-    const wait = (r: number, s: number) => { for (let t = 0; t < s; t += 1 / 60) r += (1 / 60 / 11) * leftPace(r, true); return r }
     then('他在，熟了就拿', () => { expect(comesOff(1.05, false)).toBe(true) })
     and('他不在，熟的等他', () => { expect(comesOff(1.05, true)).toBe(false); expect(comesOff(LEFT.most - 0.01, true)).toBe(false) })
     and('快烤焦的先起來，那時候還沒焦', () => { expect(comesOff(LEFT.most, true)).toBe(true); expect(stageOf(LEFT.most + 0.1)).toBe('done') })
-    and('沒熟的照常烤，熟了的離火慢慢保溫', () => { expect(leftPace(0.5, true)).toBe(1); expect(leftPace(1.2, false)).toBe(1); expect(leftPace(1.2, true)).toBeLessThan(1) })
-    and('烤得最快的那種（11 秒），他出去一分鐘回來還跟剛熟的一樣好吃', () => { expect(wait(1.02, 60)).toBeLessThan(LEFT.late) })
-    and('他走的時候已經烤得有點久的，出去半分鐘也不會自己起來', () => { expect(comesOff(wait(LEFT.late, 30), true)).toBe(false) })
+    and('沒熟的照常烤，熟了才離火慢慢保溫；他在的時候都照常烤', () => {
+      expect(outOfHeat(0.5, true, false)).toBe(false)
+      expect(outOfHeat(1.2, false, false)).toBe(false)
+      expect(outOfHeat(1.2, true, false)).toBe(true)
+      expect(leftPace(true)).toBeLessThan(leftPace(false))
+    })
+    and('烤得最快的那種（11 秒），他出去一分鐘回來還跟剛熟的一樣好吃', () => { expect(cook({ r: 1.02, up: false }, 60, true).r).toBeLessThan(LEFT.late) })
+    and('他走的時候已經烤得有點久的，出去半分鐘也不會自己起來', () => { expect(comesOff(cook({ r: LEFT.late, up: false }, 30, true).r, true)).toBe(false) })
+  })
+
+  scenario('他回來時爐上熟了六串：一串一串拿，最後一串也沒有烤太久', ({ given, when, then, and }) => {
+    const on = [0.95, 0.85, 0.75, 0.65, 0.55, 0.45].map((r) => ({ r, up: false }))
+    given('他走的時候六串都還沒熟，出去半分鐘', () => { for (const p of on) cook(p, 30, true) })
+    then('回來時都熟了，擠在一起', () => { for (const p of on) { expect(p.up).toBe(true); expect(p.r).toBeLessThan(1.35) } })
+    when('他先拿起夾子，再每 2.4 秒拿一串', () => {
+      for (const p of on) cook(p, 1.5, false)
+      for (let n = 0; n < on.length; n++) for (let k = n; k < on.length; k++) cook(on[k], 2.4, false)
+    })
+    then('最後一串離火時沒有烤太久', () => { for (const p of on) expect(p.r).toBeLessThan(LEFT.late) })
+    and('不必等到平常要的熟度才拿：已經熟了', () => { expect(takenFrom(1.3, true)).toBe(1); expect(takenFrom(1.3, false)).toBe(1.3) })
+    and('要是他一回來就全部照常烤，最後一串會焦', () => { let r = 1.2; for (let t = 0; t < 1.5 + 2.4 * 6; t += 1 / 60) r += 1 / 60 / 11; expect(stageOf(r)).toBe('burnt') })
   })
 })

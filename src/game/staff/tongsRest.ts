@@ -7,9 +7,8 @@
  * Down: carried over to the rest, his hand on them there a beat, let go of, and the hand back to what it's doing. Up: the hand out to them, a beat, and
  * them with it to where he holds them. As far as they go (staff/Boss turns him most of the way round to them meanwhile), the hand's about as quick at its
  * quickest as with a skewer from the fire to its plate. Not wanted any more on the way to them, the hand goes back without; wanted again on the way to the
- * rest, they come back with it: never there and back in a frame. Out of sight (his own figure hidden: out on the floor, upstairs; edit mode), on their rest
- * at once.
- * Pure: `tongsStep` a frame on, `tongsBeat` what the hand's at, `restWay` where it is.
+ * rest, they come back with it: never there and back in a frame. Out of sight (his own figure hidden: out on the floor, upstairs), on their rest at once.
+ * Pure: `tongsWanted` whether he's to have them, `tongsStep` a frame on, `tongsBeat` what the hand's at, `restWay` where it is.
  */
 export type TongsMoveKind = 'up' | 'down'
 export type TongsState = {
@@ -33,6 +32,40 @@ export type TongsNow = {
   /** their rest moved (edit mode) to where he can't reach it from his place at the fire: in his hand and back there at once, as it always was */
   apart?: boolean
 }
+/** how it stands with him, for whether he's to have them (staff/Boss's, filled in each frame) */
+export type TongsFor = {
+  /** what he's at, or waits to be at till they're down (staff/Boss's `act`) */
+  at: string
+  /** at his fire through business, or with a fish of his own on it; the shop being shut up for the night */
+  duty: boolean
+  closing: boolean
+  /** them in his hand now; being taken up */
+  has: boolean
+  takes: boolean
+  /** something else in his hands (the torch), or him off on a job of the floor's */
+  other: boolean
+  /** asked to have them down (one of those jobs, or somewhere else he's to be); and nothing at his fire for him to see to first */
+  asked: boolean
+  done: boolean
+  /** their rest within his reach */
+  near: boolean
+}
+/** a lap of the kitchen, and his way back to his place */
+const LAP: ReadonlySet<string> = new Set(['run', 'walk'])
+/** what he does with them in his other hand meanwhile, or held down on the board: salting, fanning, pushing a rod through */
+const WITH: ReadonlySet<string> = new Set(['dab', 'fan', 'pierce'])
+/**
+ * Whether he's to have them in his hand: at something with them; through business at his fire, kept in it through the breath between two things there (item 203),
+ * where he's been taken from it and on his way back; not taken up again as the shop's shut up, for nothing on his fire. Asked to have them down: not once what's
+ * there is seen to; in the middle of a lap, back from it first (they went onto their rest from his hand in a frame, him 80 cm off it), the shop shut meanwhile too
+ */
+export function tongsWanted(f: TongsFor) {
+  if (f.other || (f.asked && f.done && f.at !== 'hold' && (f.near || !LAP.has(f.at)))) return false
+  if (f.at === 'tongs' || f.at === 'hold') return true
+  if (f.has && (WITH.has(f.at) || f.at === 'run')) return true
+  return f.duty && (f.at === 'cord' || (f.at === 'idle' && (f.has || !f.closing)) || (LAP.has(f.at) && (f.has || f.takes)))
+}
+
 /** the day begun: on their rest */
 export const tongsStart = (): TongsState => ({ at: 'rest', move: null, t: 0, back: false })
 

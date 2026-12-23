@@ -3,8 +3,8 @@
  * what he was at, what he'd in his tongs went on by itself through the air, and they hung there where he'd stood. So the job asks for him, and he's off once his
  * hands are empty: what's in them where it goes, what's done off the fire, his tongs down on their rest (tongsRest). No longer than `most` for all of it: the
  * job doesn't wait on a fire that's one after another done; what's done after `off` of it stays on, unless it's late (`LEFT.late`).
- * While he's out nothing goes on the fire, and what's done waits on it for him, drawn up out of the heat as he left it (`leftPace`: a cook's way with what can't
- * come off yet), till it's all but burnt (`LEFT.most`): that one comes off by itself, as they all did, so no more of it's burnt than was.
+ * While he's out nothing goes on the fire, and what's done waits on it for him, drawn up out of the heat (`outOfHeat`: a cook's way with what can't come off yet),
+ * till it's all but burnt (`LEFT.most`): that one comes off by itself, as they all did, so no more of it's burnt than was. It stays drawn up till he's taken it.
  * Pure: shops/grill/bar's OWNER_DUE keeps it, staff/Boss says when his hands are empty.
  */
 export type OwnerDue<J> = {
@@ -44,7 +44,12 @@ export const LEFT = { late: 1.6, most: 2 }
 /** whether what's done, `r` of the way through, comes off the fire now: with him there (or none of his business), at once; him asked for all that while (`long`),
  * what's late; and with him `gone`, by itself before it's burnt */
 export const comesOff = (r: number, gone: boolean, long = false) => r >= (gone ? LEFT.most : long ? LEFT.late : 0)
-/** how much of its pace what's `r` of the way through goes on cooking at: `left` for him, only just, once it's done. (At the whole of it what grills in 11 s was
- * late six seconds after it was done; the washing up has him out for half a minute and more) */
+/** whether what's `r` of the way through is drawn up out of the heat for him (`was`: it has been): with him out (`left`) as soon as it's done, and from then on till
+ * it's off the fire. (Were it only while he's out, all of it would go on at its whole pace the moment he's back, he taking one after another: the last of six burnt) */
+export const outOfHeat = (r: number, left: boolean, was: boolean) => was || (left && r >= 1)
+/** how much of its pace it goes on cooking at so (`up`): only just. (At the whole of it what grills in 11 s was late six seconds after it was done; the washing up
+ * has him out for half a minute and more) */
 export const LEFT_PACE = 0.1
-export const leftPace = (r: number, left: boolean) => (left && r >= 1 ? LEFT_PACE : 1)
+export const leftPace = (up: boolean) => (up ? LEFT_PACE : 1)
+/** how far through it he takes it off: as the cook likes it (`pull`), or drawn up, as it is: done, and hardly getting any further */
+export const takenFrom = (pull: number, up: boolean) => (up ? 1 : pull)

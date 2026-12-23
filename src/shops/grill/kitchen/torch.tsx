@@ -32,7 +32,7 @@ import { SOFT_DOT } from '@/scene/effects/softDot'
 import { inkModel } from '@/scene/render/inkHull'
 import { warmLater } from '@/scene/render/Prewarm'
 import { tick } from '@/scene/kit/speed'
-import { ALONG, COOK_NOTCH, FETCHER, FIRE_FLARE, FIRE_SHIFT, HELPER_OUT, LAY, OWNER_DUE, OWNER_GRILL, PLATER_OUT, SEATS_TAKEN, SEEN, seenLately, tipOver } from '@/shops/grill/bar'
+import { atHisFire, ALONG, COOK_NOTCH, FETCHER, FIRE_FLARE, FIRE_SHIFT, HELPER_OUT, LAY, OWNER_DUE, OWNER_GRILL, PLATER_OUT, SEATS_TAKEN, SEEN, seenLately, tipOver } from '@/shops/grill/bar'
 import { isDue } from '@/game/staff/ownerDue'
 import { TONGS_HAND } from '@/shops/grill/staff/bossTongs'
 import { getEdit } from '@/shops/grill/edit'
@@ -271,7 +271,7 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
     const top = V[0].set(0, 0, 0).applyMatrix4(fr.matrixWorld).y
 
     // ---- who's sent for it (game/kitchen/torch): the shop open and busy, the fire slow to catch, the torch in its place and rested
-    const ownerHere = seenLately(OWNER_GRILL.seenAt)
+    const ownerHere = atHisFire()
     if (TORCH.who === null) {
       if (dt > 0 && Number.isFinite(TORCH.since)) TORCH.since += dt
       if (!edit && fire && heat && SHOP.open && !SHOP.leaving) {
