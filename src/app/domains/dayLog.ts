@@ -34,7 +34,8 @@ export function useDayLog(viewCore: ViewCore, shopCore: ShopCore, panelsPart: Pa
   useEffect(() => { if (import.meta.env.DEV) Object.assign(window, { __dayLog: { get: () => dayLogNow.current, set: (d: DayRecord[]) => setDayLog(d) } }) }, [])
   // (and the frame pacer doesn't judge for a while after any of these, or the view flown elsewhere: a moment of slow frames, figures built
   // and shaders compiled, no measure of the machine; it took the shop opening for a slow machine and drew the rest of the session coarse)
-  useEffect(() => { holdPacer() }, [speed, editOn, ai, view])
+  useEffect(() => { holdPacer() }, [speed, editOn, ai])
+  useEffect(() => { holdPacer(undefined, true) }, [view])
   // (a view changed by a key with the pointer resting on something: its name tag let go, or it stayed over the new view till the pointer moved)
   useEffect(() => { setTip(null) }, [view])
   return { dayLog, dayLogNow, daySum, setDayLog, setDaySum }
