@@ -8,7 +8,7 @@ import { SEEN_MOST } from '@/game/guests/lastOrders'
 import type { TakeoutOrder } from '@/game/guests/takeout'
 import type { GuestView } from '@/game/types'
 
-/** with no frame of the shop drawn for this long (ms), it isn't on the screen: the window's hidden, or the 3D view's lost for the moment (a glance at another
+/** with no frame of the shop drawn for this long (ms), it isn't on the screen: the 3D view's lost for the moment, or the browser's frozen the page (item 1872: a hidden window's shop runs on, its steps count) (a glance at another
  * window's not that: the staff were sent home over the heads of those still in) */
 export const UNSEEN_MS = 20000
 /** whether it's on the screen, its last frame drawn at `drawnAt` (both performance.now()'s) */

@@ -5,6 +5,8 @@ import { cellDrawing } from '@/scene/render/cellRuns'
 import { drawTogether } from '@/scene/render/drawTogether'
 import { leaveOutHidden } from '@/scene/render/behindRoom'
 import { keepRoom } from '@/scene/render/keptRoom'
+import { AWAY } from '@/scene/kit/away'
+import { hasSteps, runSteps } from '@/scene/kit/sceneHook'
 import * as THREE from 'three'
 import { QUALITY, webgl2There } from '@/scene/render/quality'
 
@@ -48,6 +50,16 @@ export const makeRenderer = ({ canvas }: { canvas: any }) => {
       // (item 1833: what stands still behind the room left out while the camera stands still: scene/render/behindRoom; the outermost, so what it
       // leaves out costs nothing)
       leaveOutHidden(r)
+      // (item 1872: put away, nothing drawn, the shop's nor a picture's; only what a frame of the shop's does besides, before it's drawn: where everything is
+      // worked out, and those of the scene's callbacks that are its own running (sceneHook's hookStep))
+      const draw = r.render
+      r.render = function (this: unknown, scene, camera) {
+        if (!AWAY.on) return draw.call(this as THREE.WebGLRenderer, scene, camera)
+        if (r.getRenderTarget() !== null || !hasSteps(scene)) return
+        scene.updateMatrixWorld()
+        if (camera.parent === null) camera.updateMatrixWorld()
+        runSteps(scene)
+      }
       return r
     } catch (e) {
       last = e

@@ -17,6 +17,7 @@ import { anyGone, chainShown, figuresOf, shownOf } from './staffFigures'
 import { DORM_MASK } from '@/scene/props/floors'
 import { PLACED, edgeOf, fitShift, placeBy, type Side } from '@/game/world/speechEdge'
 import { edgeAnchor, offScreen, stayShown } from '@/scene/interact/edgeAnchor'
+import { AWAY } from '@/scene/kit/away'
 
 const STYLE = { pointerEvents: 'none' } as const
 const Z = [21, 11]
@@ -414,6 +415,8 @@ function putBubble(x: Home, kept: boolean) {
  * the log); one whose speaker's off the screen not shown (nor counted among the lines up), but the owner's, brought in to the edge his way
  */
 function spreadBubbles() {
+  // (item 1872: put away, nobody to see them: not laid out, the page's own layout not asked for)
+  if (AWAY.on) return
   // (at most so many lines up at once, the newest: the oldest put away (not the dots of those waiting to order); a shop full of talk
   // was a wall of bubbles. The staff's and the owner's first (item 180): among a full shop's talk theirs were the ones put away)
   // (item 1833: looked for in the canvas's layer, where every label is, not the whole page; nothing up over anyone's head, nothing to do)

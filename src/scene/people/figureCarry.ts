@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { CARRY, carryLeft, carryTime, keptBack } from '@/game/staff/carryOver'
 import { keep } from '@/game/system/hotKeep'
 import { blobsAgain } from '@/scene/effects/BlobShadow'
+import { whileAway } from '@/scene/kit/away'
 import { hookRender } from '@/scene/kit/sceneHook'
 import { GAME_SPEED } from '@/scene/kit/speed'
 
@@ -266,7 +267,9 @@ export function FigureCarry() {
     const offBefore = hookRender(scene, 'onBeforeRender', () => pass.before(clock.elapsedTime))
     // (undone before the others undo theirs (`first`): the owner's head, folded before this for his own eyes, unfolded after it)
     const offAfter = hookRender(scene, 'onAfterRender', () => pass.after(), true)
-    return () => { offBefore(); offAfter(); putBack() }
+    // (item 1872: put away, none of it's drawn: back on the page, whoever draws them then isn't come over to from how they stood as it was left)
+    const offAway = whileAway({ back: () => PEOPLE.forEach((p) => { p.last = null; p.T = 0 }) })
+    return () => { offBefore(); offAfter(); offAway(); putBack() }
   }, [scene, clock, pass])
   return null
 }

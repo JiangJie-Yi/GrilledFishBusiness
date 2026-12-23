@@ -1,8 +1,11 @@
 import { memo, useEffect, useRef, useSyncExternalStore } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { HELD, PACE, STEPS, drawnBy, holdPace, newPace, paceFrame, seesWhole, type PaceLevel } from '@/game/system/framePace'
+import { AWAY_PACE, awaySteps } from '@/game/system/awayPace'
+import { AWAY, awayReady, whileAway } from '@/scene/kit/away'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { KEPT } from './keptRoom'
+import { whenWarm } from './Prewarm'
 import { FIRST_PACE, QUALITY, stepDown } from './quality'
 
 /** the frame rate it's held to once it's still lagging on a lighter canvas */
@@ -55,8 +58,8 @@ export function holdPacer(s: number = PACE.HOLD_S, flown = false) {
 }
 // (and after a hot update while the game's being worked on: parts of the scene built again, shaders compiled again)
 if (import.meta.hot) import.meta.hot.on('vite:afterUpdate', () => holdPacer(10))
-/** (item 1833) the shop out of sight, a phone's card over it (the window made that small, game/device's shopView): stood still and not drawn, as
- * in a tab out of sight; seen again, it goes on from where it was, its first slow frames not counted */
+/** (item 1833) the shop out of sight, a phone's card over it (the window made that small, game/device's shopView): stood still and not drawn;
+ * seen again, it goes on from where it was, its first slow frames not counted */
 let covered = false
 export function coverShop(on: boolean) {
   if (covered && !on) holdPacer(3)
@@ -73,6 +76,8 @@ tell(START)
  *   goes back (game/framePace: when, and why not sooner). (item 1833) One that can't hold 30 either draws it smaller, if that helps.
  * - Game speed (GAME_SPEED, the ×2 button): the loop is run by hand, the game's clock moving on at that many times
  *   the real one, so everything in the scene (cooking, customers, servers) goes that much faster together.
+ * - Put away (item 1872: another tab in front, another window over it): run by hand too, by scene/kit/away's word, in steps of the game's
+ *   time and nothing drawn; back in front, on from there.
  *
  * Either way, once the loop's ours each frame's real time is measured in seconds and clamped, so the clock never
  * jumps.
@@ -140,23 +145,26 @@ export const FramePacer = memo(function FramePacer() {
     let manual = false
     // (the game's time last handed to the scene, run by hand: what its clock should read)
     let shown = 0
+    // (item 1872: of the game's time put away, what's not come to a step yet)
+    let owed = 0
+    // (handed back to R3F's own loop: its clock starts at nought again as it does (setFrameloop), its last tick now, and is put on from where
+    // it was: what looks at the hour of it once in a while (the moon, the small things' shadows, the till's own shade) waited till it had caught up)
+    const giveBack = () => { setFrameloop('always'); clock.elapsedTime = shown }
     const tick = (t: number) => {
       raf = requestAnimationFrame(tick)
       const by = drawnBy(capped.current, GAME_SPEED.value, covered), want = by !== 'loop'
       if (want !== manual) {
         manual = want
         last = t
-        // (carrying on from the scene's own clock; and handing it back with its last tick set to now, so its next
-        // step isn't the whole time since it started)
-        game = clock.elapsedTime
-        shown = game
-        if (!want) clock.oldTime = performance.now()
+        // (carrying on from the scene's own clock; and handing it back from where it's been brought to (giveBack))
+        if (want) game = shown = clock.elapsedTime
         // (going over to the loop run by hand: any frame R3F has still been asked for (a setDpr, a change to its store) is dropped. Left, R3F's
         // own loop drew it at its next tick with its own timestamp, in milliseconds, taken for the game's clock in seconds: every frame
         // callback was handed some fifty thousand seconds, then as many back, and every timer in the shop stood still for hours (the
         // e2e's customers never came, under software GL, where the pacer steps down))
         if (want) get().internal.frames = 0
-        setFrameloop(want ? 'never' : 'always')
+        if (want) setFrameloop('never')
+        else giveBack()
       }
       if (!manual) return
       if (by === 'none') { last = t; return }
@@ -170,12 +178,36 @@ export const FramePacer = memo(function FramePacer() {
       shown = game
     }
     raf = requestAnimationFrame(tick)
+    // (item 1872: put away, the loop taken as above, and its steps by the word; once back, the next frame hands it on (tick), its first step
+    // counted from now)
+    const off = whileAway({
+      go: () => { owed = 0 },
+      word: (gone) => {
+        const go = awaySteps(owed, gone, covered ? 0 : GAME_SPEED.value)
+        owed = go.owed
+        if (!go.n) return
+        if (!manual) {
+          manual = true
+          game = shown = clock.elapsedTime
+          get().internal.frames = 0
+          setFrameloop('never')
+        }
+        for (let i = 0; i < go.n; i++) {
+          game += AWAY_PACE.STEP_S
+          if (clock.elapsedTime !== shown) clock.elapsedTime = shown
+          advance(game)
+          shown = game
+        }
+        AWAY.stats.steps += go.n
+      },
+      back: () => { last = performance.now() },
+    })
+    const ready = whenWarm(() => awayReady())
     return () => {
+      off()
+      ready()
       cancelAnimationFrame(raf)
-      if (manual) {
-        clock.oldTime = performance.now()
-        setFrameloop('always')
-      }
+      if (manual) giveBack()
     }
   }, [setFrameloop, advance, clock, get])
   return null

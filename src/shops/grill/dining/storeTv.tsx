@@ -11,6 +11,7 @@ import * as THREE from 'three'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { setTip } from '@/scene/interact/hoverTip'
 import { inkModel } from '@/scene/render/inkHull'
+import { AWAY } from '@/scene/kit/away'
 import { whenWarm } from '@/scene/render/Prewarm'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { getClock } from '@/ui/kit/clockStore'
@@ -197,7 +198,8 @@ export function StoreTv() {
       seen = w.f.setFromProjectionMatrix(w.m).intersectsSphere(w.sphere)
       tall = cam.isPerspectiveCamera ? (SCREEN_H * w.s.y * size.height) / (2 * far * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2)) * cam.zoom : size.height
     }
-    if (!seen) return
+    // (item 1872: nor put away, where nothing's drawn)
+    if (!seen || AWAY.on) return
     u.uRec.value = recOn(clock.elapsedTime) ? 1 : 0
     if (clock.elapsedTime > w.grain) { w.grain = clock.elapsedTime + GRAIN; u.uSeed.value = (u.uSeed.value + 17.31) % 997 }
     if (!drawsNow({ on: true, seen, tall, about: w.about, since: w.since })) return
