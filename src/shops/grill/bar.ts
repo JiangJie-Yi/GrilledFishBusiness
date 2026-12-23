@@ -1193,7 +1193,10 @@ keepsInSave(DRINKS_KEY, () => writeDrinks({ units: FRIDGE_STOCK.units, counts: F
  */
 export type Spill = { key: number; at: [number, number, number]; unit: number; drink: string; clear: number; glass: string; seed: number; t0: number; by: number | null; left: number
   /** the drink still on the floor, 1 to 0 as it's wiped up after the glass is swept (item 116) */
-  wet: number }
+  wet: number
+  /** (item 1877) no glass in it: a cup of water spilt (`water`: mopped up, or dried by itself), or a paper cup to be swept up with the floor (`cup`, its
+   * number: decor/looseCupState; nothing drawn but the cup) */
+  kind?: 'water' | 'cup'; cup?: number }
 export const SPILLS: { list: Spill[]; next: number } = keep(import.meta.hot, 'SPILLS', { list: [], next: 1 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __spills?: typeof SPILLS }).__spills = SPILLS
 /** the drinks' stock panel (shops/grill/DrinkStockPanel), opened from the back stock by the fridges: open or not, and who's watching */

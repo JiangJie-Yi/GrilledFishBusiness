@@ -21,7 +21,7 @@ useGLTF.preload(MATCH_URL)
 
 /** (the rack's frame) the shelf's top (blender/jugrack.py's SHELF_Y), and how far out everything on it stands flush to, just in from its
  * front edge */
-const SHELF_Y = 0.55, FRONT_Z = 0.248
+const SHELF_Y = 0.591, FRONT_Z = 0.248
 /** (the candles and the matches the lantern's own: `k`, as big as they are in it, in the rack's frame) the open pack: its middle along, by the
  * owner's right hand as he stands at the doorway (bossBed's STORE_IN); three candles along and two deep in it, the back row first (the front
  * right-hand one, nearest his hand, the first taken); its sides' height, its board's thickness; the shut packs, two columns two up beside it;

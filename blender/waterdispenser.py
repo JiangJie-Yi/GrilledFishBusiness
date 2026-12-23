@@ -11,17 +11,25 @@ letters cut out where it has none): louvres low on its sides, a grille in its dr
 on its right side.
 Item 1808 (the owner's 「紙杯架位移、旁邊的箱子移除」, the stand crossed out on their picture): the wooden stand on its right (item 1717's, for
 stainless tumblers; the shop's own since 1792), the tumblers and the tub on it taken away.
+Item 1877 (the owner's 「飲水機再稍微大台一點，飲水機細節要做到，桶裝水也大一些」): drawn a tenth bigger (the game's DISP_SCALE 0.825, 0.75 before: made
+so here, nothing stretched), its body 4 cm of its own shorter under the recess, so the taps and the tray are as high in the room as they were
+(a customer's hands go there) and the bottle's foot stays under the picture over it; and what a real one has: its panels' seams and the
+door's grip, louvres that stand off its sides, each tap a lever on its own hinge with a collar in its colour round its spout, three lamps, a
+drip tray that's a basin with a barred grille over it (the game fills it as the water runs), the service record stuck on its door.
 
 Nodes (three's frame: y up, its front toward +z, its foot's middle at the origin, its back at z = -D/2):
-- "DispBody" (white enamel), "DispPlinth", "DispRecess" (the dark back of the recess), "DispTray" (the drip tray, its grille painted),
+- "DispBody" (white enamel), "DispPlinth", "DispRecess" (the dark back of the recess), "DispTray" (the drip tray: a basin), "DispGrille" (its
+  bars), "DispTrayWater" (what's standing in it, at its floor: the game raises it),
   "DispPanel" (the panel's face: the picture's top 60 %, the game's), "DispTapHot", "DispTapWarm", "DispTapCold" (the paddles: hot, warm,
-  cold, left to right), "DispNozzleHot/Warm/Cold", "DispSeat" (the bottle's seat on its top: a grey collar, the bottle's shoulder on its
+  cold, left to right, each about its own hinge under the hood), "DispNozzleHot/Warm/Cold", "DispCollarHot/Warm/Cold", "DispLamps" (three on
+  the panel, over the words), "DispSeams", "DispGrip" (the door's), "DispSeat" (the bottle's seat on its top: a grey collar, the bottle's shoulder on its
   rim, a funnel in it down to the well), "DispWell" (the dark well under the funnel the bottle's neck goes down into), "DispCord" and
   "DispSocket" (its cord and the double socket on the wall, WALL_GAP behind its back and to its left)
 - "DispJug" (the bottle in its seat, upside down: its foot up, its neck down the well, its shoulder 1 mm over the seat's rim), in it
   "JugShell" and "JugWater" (blender/waterbottle.py's, its water full: the game drops its level for the litres left)
 - (item 1792) "DispLockRing" and "DispLock" (the hot tap's child lock on the hood's face), "DispNeckRing" (the rubber ring round the well's
-  mouth), "DispVentL", "DispVentR", "DispGrille", "DispBadge", "DispEnergy" (the painted details, one material: DispDetail)
+  mouth), "DispVentL", "DispVentR" (the louvres), "DispVentBackL/R" (the dark behind them), "DispBadge", "DispEnergy", "DispRecord" (the painted
+  details, one material: DispDetail)
 The game's picture (waterDispenser.tsx's PIC, 256 x 512): the panel its top 154 rows, 102 spare (the stand's signs, till item 1808), then the cup
 bin's label (blender/cuptube.py) and the cup tube's (its left half) below them.
 
@@ -47,10 +55,11 @@ PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(_
 PREVIEW = argv[1] if len(argv) > 1 else None
 
 # (the body: as wide, deep and tall as the usual ones (30 x 33 x 95 cm), the bottle's collar on top; the recess in its front, the taps in it)
-W, D, H = 0.31, 0.33, 0.95
+# (item 1877: 4 cm shorter, all of it from under the recess, drawn a tenth bigger)
+W, D, H = 0.31, 0.33, 0.91
 PLINTH = 0.05
-REC_Y0, REC_Y1, REC_W, REC_D = 0.40, 0.62, 0.24, 0.07
-PANEL_Y0, PANEL_Y1 = 0.66, 0.78
+REC_Y0, REC_Y1, REC_W, REC_D = 0.36, 0.58, 0.24, 0.07
+PANEL_Y0, PANEL_Y1 = 0.62, 0.74
 TAP_X = 0.07
 
 
@@ -145,6 +154,9 @@ M = {
     "cold": pbr("DispColdBlue", (0.1, 0.36, 0.8), rough=0.4),
     "nozzle": pbr("DispNozzleSteel", (0.75, 0.76, 0.78), rough=0.3, metal=1.0),
     "warm": pbr("DispWarmOrange", (0.95, 0.55, 0.12), rough=0.4),
+    "seam": pbr("DispSeamGrey", (0.5, 0.51, 0.52), rough=0.6),
+    "lamp": pbr("DispLampLight", (1, 1, 1), rough=0.3),
+    "wet": pbr("DispTrayWet", (0.66, 0.85, 0.93), rough=0.2),
 }
 parts = []
 
@@ -163,16 +175,129 @@ parts.append(box("DispHood", -REC_W / 2, REC_W / 2, REC_Y1 - 0.035, REC_Y1, fron
 parts.append(box("DispPanelBox", -0.12, 0.12, PANEL_Y0, PANEL_Y1, front - 0.01, front + 0.004, M["body"]))
 parts.append(quad("DispPanel", [(-0.115, PANEL_Y0 + 0.005, front + 0.0055), (0.115, PANEL_Y0 + 0.005, front + 0.0055),
                                 (0.115, PANEL_Y1 - 0.005, front + 0.0055), (-0.115, PANEL_Y1 - 0.005, front + 0.0055)], M["panel"], (0.7, 1.0)))
-# ---- the drip tray at the recess's foot: a grey slab standing out, its top's grille painted by the game too (on the panel's picture's
-# foot); and the two taps: a steel nozzle down out of the hood each side, a paddle in its colour in front of it
-parts.append(box("DispTray", -REC_W / 2 + 0.01, REC_W / 2 - 0.01, REC_Y0 - 0.012, REC_Y0 + 0.02, front, front + REC_D + 0.02, M["tray"]))
+# (item 1877: a steel edge down each side of the recess, 3 mm proud of it)
+for sd in (-1, 1):
+    parts.append(box(f"DispTrim{'L' if sd < 0 else 'R'}", min(sd * REC_W / 2, sd * (REC_W / 2 - 0.006)), max(sd * REC_W / 2, sd * (REC_W / 2 - 0.006)), REC_Y0 + 0.02,
+                     REC_Y1 - 0.035, front + 0.0005, front + 0.008, M["nozzle"]))
+
+
+def sheet(name, quads, mat, smooth=False):
+    """flat pieces in one mesh: each four corners (three's frame), facing the way they're wound (counterclockwise as they're looked at)"""
+    bm = bmesh.new()
+    for q in quads:
+        bm.faces.new([bm.verts.new(P(*p)) for p in q])
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.data.materials.append(mat)
+    for p in o.data.polygons:
+        p.use_smooth = smooth
+    return o
+
+
+# ---- (item 1877) the drip tray at the recess's foot: a grey basin standing out, its front corners rounded, its floor 24 mm down; what water
+# there is in it (the game's: raised from its floor as it runs in, over the bars when it brims); and over it the grille, bars from front to
+# back on a rail at each end, their tops 1 mm under the rim: the water's seen between them. A cup stands on it
+TRAY_W, TRAY_OUT, TRAY_RC = REC_W / 2 - 0.01, 0.09, 0.018
+TRAY_TOP, TRAY_FLOOR = REC_Y0 + 0.02, REC_Y0 - 0.006
+
+
+def tray_ring(d):
+    """the tray's outline `d` in from its rim (three's x and z), from its back's left round by the front: its back on the body, square"""
+    r, x, z0, z1 = max(0.004, TRAY_RC - d), TRAY_W - d, front + (d if d else 0.0), front + TRAY_OUT - d
+    out = [(-x, z0)]
+    out += [(-x + r - r * math.cos(t), z1 - r + r * math.sin(t)) for t in (0, math.pi / 6, math.pi / 3, math.pi / 2)]
+    out += [(x - r + r * math.sin(t), z1 - r + r * math.cos(t)) for t in (0, math.pi / 6, math.pi / 3, math.pi / 2)]
+    return out + [(x, z0)]
+
+
+def tray_shell(name, levels, mat, cap_last):
+    """rings of the tray's outline (in from its rim, height), one to the next: its foot, its side, its rim, the basin's wall, its floor"""
+    bm = bmesh.new()
+    rings = [[bm.verts.new(P(x, y, z)) for (x, z) in tray_ring(d)] for (d, y) in levels]
+    n = len(rings[0])
+    for a_, b_ in zip(rings, rings[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((a_[i], a_[j], b_[j], b_[i]))
+    for ring, on in ((rings[0], not cap_last), (rings[-1], True)):
+        if on:
+            ladder_fill(bm, ring)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.data.materials.append(mat)
+    return o
+
+
+tray = tray_shell("DispTray", [(0.010, REC_Y0 - 0.014), (0.0, REC_Y0 - 0.004), (0.0, TRAY_TOP - 0.002), (0.002, TRAY_TOP), (0.006, TRAY_TOP), (0.008, TRAY_FLOOR)],
+                  M["tray"], False)
+parts.append(tray)
+# (the water's own face, looked down on: its middle's the tray's; its node's height its own, 0 at the tray's floor)
+bm = bmesh.new()
+wring = [bm.verts.new(P(x, 0.0, z)) for (x, z) in tray_ring(0.0075)]
+ladder_fill(bm, wring)
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+if sum(f.normal.z for f in bm.faces) < 0:
+    bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
+me = bpy.data.meshes.new("DispTrayWater")
+bm.to_mesh(me)
+bm.free()
+wet = bpy.data.objects.new("DispTrayWater", me)
+bpy.context.collection.objects.link(wet)
+wet.data.materials.append(M["wet"])
+wet.location = P(0.0, TRAY_FLOOR, 0.0)
+parts.append(wet)
+BAR_N, BAR_W, BAR_H, BAR_TOP = 13, 0.0062, 0.005, TRAY_TOP - 0.001
+bz0, bz1, bars = front + 0.0085, front + TRAY_OUT - 0.0085, []
+for i in range(BAR_N):
+    x = (i - (BAR_N - 1) / 2) * 0.0158
+    x0, x1, y0, y1 = x - BAR_W / 2, x + BAR_W / 2, BAR_TOP - BAR_H, BAR_TOP
+    bars += [[(x0, y1, bz1), (x1, y1, bz1), (x1, y1, bz0), (x0, y1, bz0)], [(x1, y0, bz1), (x1, y0, bz0), (x1, y1, bz0), (x1, y1, bz1)],
+             [(x0, y0, bz0), (x0, y0, bz1), (x0, y1, bz1), (x0, y1, bz0)]]
+# (the rail each end of them, a hair lower than their tops: no two faces in one plane)
+for z0, z1 in ((bz0 - 0.001, bz0 + 0.005), (bz1 - 0.005, bz1 + 0.001)):
+    y1, xw = BAR_TOP - 0.0006, 0.0975
+    bars += [[(-xw, y1, z1), (xw, y1, z1), (xw, y1, z0), (-xw, y1, z0)], [(-xw, y1 - 0.005, z1), (xw, y1 - 0.005, z1), (xw, y1, z1), (-xw, y1, z1)],
+             [(xw, y1 - 0.005, z0), (-xw, y1 - 0.005, z0), (-xw, y1, z0), (xw, y1, z0)]]
+parts.append(sheet("DispGrille", bars, M["nozzle"]))
+# ---- and the three taps: a steel spout down out of the hood, a collar in its colour round it; before it its lever, on its own hinge up under
+# the hood: a rounded pad with a lip at its foot standing out to a finger (or a cup's rim), pushed back about the hinge
+HINGE_Y, HINGE_Z = REC_Y1 - 0.0375, front + REC_D - 0.004
 for sd, mat, kind in ((-1, "hot", "Hot"), (0, "warm", "Warm"), (1, "cold", "Cold")):
-    x = sd * TAP_X
-    parts.append(lathe(f"DispNozzle{kind}", [(0.01, REC_Y1 - 0.075), (0.01, REC_Y1 - 0.04), (0.014, REC_Y1 - 0.034)], 8,
-                       M["nozzle"], at=(x, 0.0, front + REC_D - 0.032)))
-    # (item 1792: its paddle a rounded slab (it was a plain box), hanging from just under the hood, the cup's rim pushes it back)
-    pad = chunky_box(f"DispTap{kind}", x - 0.018, x + 0.018, -(front + REC_D + 0.002), -(front + REC_D - 0.012), REC_Y1 - 0.082,
-                     REC_Y1 - 0.036, 0.004, 1, M[mat], M[mat], bottom=True)
+    x, nz = sd * TAP_X, front + REC_D - 0.032
+    parts.append(lathe(f"DispNozzle{kind}", [(0.0075, REC_Y1 - 0.075), (0.0098, REC_Y1 - 0.0725), (0.0098, REC_Y1 - 0.034)], 10, M["nozzle"], at=(x, 0.0, nz), cap1=False))
+    # (its mouth: a dark round in its foot, a hair under it)
+    bm = bmesh.new()
+    mring = [bm.verts.new(P(x + 0.0052 * math.cos(2 * math.pi * k / 8), REC_Y1 - 0.0754, nz + 0.0052 * math.sin(2 * math.pi * k / 8))) for k in range(8)]
+    ladder_fill(bm, mring)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if sum(f.normal.z for f in bm.faces) > 0:
+        bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
+    me = bpy.data.meshes.new(f"DispMouth{kind}")
+    bm.to_mesh(me)
+    bm.free()
+    mo = bpy.data.objects.new(f"DispMouth{kind}", me)
+    bpy.context.collection.objects.link(mo)
+    mo.data.materials.append(M["recess"])
+    parts.append(mo)
+    parts.append(lathe(f"DispCollar{kind}", [(0.0099, REC_Y1 - 0.0560), (0.0124, REC_Y1 - 0.0545), (0.0124, REC_Y1 - 0.0485), (0.0099, REC_Y1 - 0.047)], 10, M[mat],
+                       at=(x, 0.0, nz), cap0=False, cap1=False))
+    pad = chunky_box(f"DispTap{kind}", x - 0.0195, x + 0.0195, -(HINGE_Z + 0.008), -(HINGE_Z - 0.005), REC_Y1 - 0.082, REC_Y1 - 0.0365, 0.004, 2, M[mat], M[mat], bottom=True)
+    lip = chunky_box(f"DispLip{kind}", x - 0.0165, x + 0.0165, -(HINGE_Z + 0.017), -(HINGE_Z + 0.004), REC_Y1 - 0.0795, REC_Y1 - 0.0715, 0.0032, 1, M[mat], M[mat], bottom=True)
+    bpy.ops.object.select_all(action="DESELECT")
+    pad.select_set(True)
+    lip.select_set(True)
+    bpy.context.view_layer.objects.active = pad
+    bpy.ops.object.join()
+    h = P(x, HINGE_Y, HINGE_Z)
+    pad.data.transform(Matrix.Translation(-h))
+    pad.location = h
     parts.append(pad)
 # (item 1792: the hot tap's child lock, as on the dispensers here: a red button in a white ring on the hood's face over the hot paddle (press
 # it, then push the paddle); turned about its own axis out of the face, its foot 2 mm in the hood, no face in the hood's plane)
@@ -186,6 +311,52 @@ def lathe_out(name, prof, segs, mat, at, cap1=True):
 LOCK_AT = (-TAP_X, REC_Y1 - 0.0175, front + REC_D)
 parts.append(lathe_out("DispLockRing", [(0.014, -0.002), (0.014, 0.003), (0.0105, 0.0042)], 8, M["body"], LOCK_AT, cap1=False))
 parts.append(lathe_out("DispLock", [(0.0095, 0.0), (0.0095, 0.0065), (0.0055, 0.0088)], 8, M["hot"], LOCK_AT))
+# (item 1877: a lamp over each tap's word, standing out of the panel: the game lights them (its power, heating, cooling))
+lamps = [lathe_out(f"DispLamp{k}", [(0.0048, -0.001), (0.0048, 0.0014), (0.0028, 0.003)], 8, M["lamp"], (k * TAP_X, PANEL_Y1 - 0.005 - 0.11 * 30 / 153.6, front + 0.0055)) for k in (-1, 0, 1)]
+bpy.ops.object.select_all(action="DESELECT")
+for o in lamps:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = lamps[1]
+bpy.ops.object.join()
+lamps[1].name = "DispLamps"
+bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+parts.append(lamps[1])
+# ---- (item 1877) its panels' seams: the door under the recess, and down each side where the front's shell meets the side's; the grip in the
+# door's top edge (a dark slot under a lip); the louvres low on each side, blades standing off a dark back
+SEAM, SF = 0.0009, front + 0.0006
+
+
+def strip(x0, x1, y0, y1):
+    return [(x0, y0, SF), (x1, y0, SF), (x1, y1, SF), (x0, y1, SF)]
+
+
+DX, DY0, DY1 = 0.118, 0.078, REC_Y0 - 0.034
+seams = [strip(-DX - SEAM, -DX + SEAM, DY0, DY1), strip(DX - SEAM, DX + SEAM, DY0, DY1), strip(-DX - SEAM, DX + SEAM, DY0 - SEAM * 2, DY0), strip(-DX - SEAM, DX + SEAM, DY1, DY1 + SEAM * 2)]
+sx = W / 2 + 0.0006
+for sd in (-1, 1):
+    for z in (0.104,):
+        q = [(sd * sx, PLINTH + 0.02, z + SEAM), (sd * sx, PLINTH + 0.02, z - SEAM), (sd * sx, H - 0.036, z - SEAM), (sd * sx, H - 0.036, z + SEAM)]
+        seams.append(q if sd > 0 else q[::-1])
+    q = [(sd * sx, REC_Y0 - 0.005, 0.104), (sd * sx, REC_Y0 - 0.005, -0.13), (sd * sx, REC_Y0 - 0.005 + SEAM * 2, -0.13), (sd * sx, REC_Y0 - 0.005 + SEAM * 2, 0.104)]
+    seams.append(q if sd > 0 else q[::-1])
+parts.append(sheet("DispSeams", seams, M["seam"]))
+parts.append(sheet("DispGripSlot", [[(-0.028, DY1 - 0.024, SF), (0.028, DY1 - 0.024, SF), (0.028, DY1 - 0.010, SF), (-0.028, DY1 - 0.010, SF)]], M["recess"]))
+parts.append(chunky_box("DispGrip", -0.031, 0.031, -(front + 0.0065), -(front - 0.002), DY1 - 0.012, DY1 - 0.0055, 0.0022, 1, M["body"], M["body"], bottom=True))
+VY0, VY1, VZ0, VZ1, VN = 0.10, 0.30, -0.12, 0.06, 8
+for sd, nm in ((-1, "L"), (1, "R")):
+    face = W / 2
+    def side(q):
+        # (`q` wound as looked at from its right; the left's the other way about)
+        pts = [(sd * x, y, z) for (x, y, z) in q]
+        return pts if sd > 0 else pts[::-1]
+    parts.append(sheet(f"DispVentBack{nm}", [side([(face + 0.0006, VY0, VZ1), (face + 0.0006, VY0, VZ0), (face + 0.0006, VY1, VZ0), (face + 0.0006, VY1, VZ1)])], M["recess"]))
+    blades, step = [], (VY1 - VY0) / VN
+    for i in range(VN):
+        yt, yb = VY1 - i * step, VY1 - i * step - step * 0.72
+        a0, a1 = face + 0.001, face + 0.0078
+        blades += [side([(a1, yb, VZ1), (a1, yb, VZ0), (a0, yt, VZ0), (a0, yt, VZ1)]), side([(a0, yb - 0.002, VZ1), (a0, yb - 0.002, VZ0), (a1, yb, VZ0), (a1, yb, VZ1)]),
+                   side([(a0, yb - 0.002, VZ1), (a1, yb, VZ1), (a0, yt, VZ1)]), side([(a0, yb - 0.002, VZ0), (a0, yt, VZ0), (a1, yb, VZ0)])]
+    parts.append(sheet(f"DispVent{nm}", blades, M["body"]))
 
 # ---- its top: the bottle's seat (item 1777). The body's own top let go of and a white plate in its place, its outer edge the body's (where
 # its rounds stop: cut at 16 points round, the same as everything turned here, so no point of the one sits on an edge of the other), a
@@ -337,7 +508,7 @@ neck_gap = min(jug_y_at(NECK_R0 + (NECK_R1 - NECK_R0) * j / 12) - (FUN_AT(NECK_R
                if jug_y_at(NECK_R0 + (NECK_R1 - NECK_R0) * j / 12) is not None)
 parts.append(neck)
 print("NECK_RING room_mm", round(room * 1000, 2), "crest_mm", round(crest * 1000, 2), "gap_to_bottle_mm", round(neck_gap * 1000, 2))
-print("JUG_FOOT_Y", round(JUG_FOOT_Y, 4), "top_in_room_units", round(JUG_FOOT_Y * 0.75, 4), "neck_tip_y", round(JUG_FOOT_Y - prof[-1][1], 4),
+print("JUG_FOOT_Y", round(JUG_FOOT_Y, 4), "top_in_room_units", round(JUG_FOOT_Y * 0.825, 4), "neck_tip_y", round(JUG_FOOT_Y - prof[-1][1], 4),
       "well_floor_y", round(H - WELL_DEEP, 4), "least_gap_to_seat_mm", round(min(gaps) * 1000, 2), "neck_to_well_wall_mm",
       round((WELL_R * math.cos(math.pi / 16) - neck_r) * 1000, 2))
 with bpy.data.libraries.load(os.path.join(PROJECT, "blender", "waterbottle.blend"), link=False) as (src, dst):
@@ -355,11 +526,12 @@ parts.append(jug)
 
 # ---- its cord (item 1878, the owner's 「飲水機再往前移，並移動插座，避免被廁所門撞到」: the men's room's door slides open along the wall behind it,
 # its face 11.2 cm of the room's out; it stood 5 out, its socket straight behind it, the door through them both). The body's back WALL_GAP off
-# the wall now, 20 cm of its own; its socket on the wall in the corner to its left, past the end of the open door, over the cups' bin's back: a
+# the wall now, 18.5 cm of its own; its socket on the wall in the corner to its left, past the end of the open door, over the cups' bin's back: a
 # double one, its plate 2 mm off the wall, the lower in use, the upper's two slots open; the cord out of the body's back at its left, down to
 # the floor, along it outside the door's way and up into the plug from under it; each end of it inside what it goes into, no two faces in one
 # plane
-WALL_GAP = 0.2
+# (item 1877: drawn a tenth bigger, 15 cm of the room's still)
+WALL_GAP = 0.185
 WALL_Z = -D / 2 - WALL_GAP
 SOCK_X, SOCK_Y = -0.30, 0.17
 parts.append(box("DispSocket", SOCK_X - 0.035, SOCK_X + 0.035, SOCK_Y, SOCK_Y + 0.11, WALL_Z + 0.002, WALL_Z + 0.01, M["body"]))
@@ -461,23 +633,29 @@ def text_mask(body, font_path, x0, y0, x1, y1):
     return m.reshape(DS, SS, DS, SS).mean(axis=(1, 3))
 
 
-# (the louvres: columns 8..248, rows 264..504; nine long slots, dark, their lower lip lit (the blade inside), sunk in the relief)
-for i in range(9):
-    y0 = 274 + i * 26
-    slot = rrect(26, y0, 230, y0 + 14, 7)
-    paint(slot, (0.12, 0.13, 0.14))
-    lip = slot * np.clip((y0 + 6 - YY) / 6, 0, 1)
-    dcol[:] = dcol + (np.array([0.16, 0.16, 0.16], np.float32) * lip[..., None])
-    dh[:] = np.minimum(dh, 1 - slot)
-# (the drip tray's grille: columns 264..504, rows 400..504, a lighter grey plate, eleven slots front to back, sunk)
-plate = rrect(264, 400, 504, 504, 10)
-paint(plate, (0.66, 0.68, 0.71))
-for i in range(11):
-    x0 = 282 + i * 20
-    sl = rrect(x0, 414, x0 + 8, 490, 4) * plate
-    paint(sl, (0.1, 0.11, 0.12))
-    dh[:] = np.minimum(dh, 1 - sl * 0.9)
-dh[:] = np.minimum(dh, 1 - (plate - rrect(268, 404, 500, 500, 8)).clip(0, 1) * 0.3)
+# (item 1877: the louvres and the drip tray's grille are made now, not painted; in the louvres' place the service record: columns 8..248, rows
+# 264..504: a white card, a blue head with its words, a table of what was seen to and when, a scrawl by each, a tape over its top corners)
+FONT_ZH, FONT_EN = "C:/Windows/Fonts/msjhbd.ttc", "C:/Windows/Fonts/arialbd.ttf"
+paint(rrect(8, 264, 248, 504, 8), (0.97, 0.97, 0.94))
+paint(rrect(14, 456, 242, 498, 5), (0.12, 0.33, 0.66))
+paint(text_mask("保養紀錄卡", FONT_ZH, 36, 463, 220, 491), (0.97, 0.97, 0.95))
+for y in (446, 410, 374, 338, 302):
+    paint(rrect(16, y - 1.2, 240, y + 1.2, 1), (0.45, 0.5, 0.58))
+for x in (82, 184):
+    paint(rrect(x - 1.2, 302, x + 1.2, 446, 1), (0.45, 0.5, 0.58))
+for i, (when, what) in enumerate((("日期", "項目"), ("11/20", "濾心更換"), ("12/04", "水箱清洗"), ("12/18", "桶座消毒"))):
+    y = 428 - i * 36
+    ink = (0.2, 0.24, 0.3) if i == 0 else (0.1, 0.16, 0.42)
+    paint(text_mask(when, FONT_ZH if i == 0 else FONT_EN, 22, y - 11, 76, y + 11), ink)
+    paint(text_mask(what, FONT_ZH, 90, y - 12, 178, y + 12), ink)
+    if i:
+        # (initialled: a loop and a tail in blue ink)
+        for t in np.linspace(0, 1, 60):
+            px, py = 194 + 38 * t, y + 8 * math.sin(t * 9 + i) * (1 - t * 0.5) + 3 * math.cos(t * 21 + i * 2)
+            paint(np.clip(1.6 - np.hypot(XX - px, YY - py), 0, 1), (0.1, 0.2, 0.62))
+    else:
+        paint(text_mask("簽名", FONT_ZH, 190, y - 11, 234, y + 11), ink)
+paint(text_mask("下次保養：一個月後", FONT_ZH, 24, 274, 232, 294), (0.72, 0.16, 0.12))
 # (the maker's badge: columns 264..504, rows 272..384: a white enamel plate, a blue rim, a blue drop and the name, an invented one
 # (泉澄, "a clear spring": checked, no maker of the name), the Latin under it)
 badge = rrect(266, 274, 502, 382, 22)
@@ -489,7 +667,6 @@ drop = np.clip(0.5 - (dd - 26), 0, 1)
 tip = np.clip(0.5 - (np.abs(XX - drop_c[0]) * 1.25 - (366 - YY) * 0.62), 0, 1) * (YY > drop_c[1]) * (YY < 364)
 paint(np.maximum(drop, tip), (0.14, 0.42, 0.8))
 paint(np.clip(0.5 - (np.hypot(XX - 309, YY - 309) - 7), 0, 1), (0.88, 0.94, 1.0))
-FONT_ZH, FONT_EN = "C:/Windows/Fonts/msjhbd.ttc", "C:/Windows/Fonts/arialbd.ttf"
 paint(text_mask("泉澄", FONT_ZH, 356, 316, 486, 368), (0.12, 0.33, 0.66))
 paint(text_mask("QUANCHENG", FONT_EN, 360, 288, 482, 306), (0.35, 0.37, 0.4))
 # (the energy label: columns 8..120, rows 8..200: white, a green head with its words, five bars green to red, the first marked "1")
@@ -530,21 +707,15 @@ def dquad(name, pts, out, u0, v0, u1, v1):
 
 A = 1 / DS
 LIFT = 0.0015
-# (the louvres low on each side, toward the back: 18 cm by 20)
-for sd, nm in ((-1, "DispVentL"), (1, "DispVentR")):
-    x = sd * (W / 2 + LIFT)
-    zs = (-0.12, 0.06) if sd > 0 else (0.06, -0.12)
-    parts.append(dquad(nm, [(x, 0.10, zs[0]), (x, 0.10, zs[1]), (x, 0.30, zs[1]), (x, 0.30, zs[0])], (sd, 0, 0), 8 * A, 264 * A, 248 * A, 504 * A))
-# (the grille in the drip tray's top)
-TRAY_TOP = REC_Y0 + 0.02 + LIFT
-parts.append(dquad("DispGrille", [(-0.1, TRAY_TOP, front + 0.008), (0.1, TRAY_TOP, front + 0.008), (0.1, TRAY_TOP, front + REC_D + 0.012),
-                                  (-0.1, TRAY_TOP, front + REC_D + 0.012)], (0, 1, 0), 264 * A, 400 * A, 504 * A, 504 * A))
+# (the service record on the door, to its right: 8.4 cm square)
+parts.append(dquad("DispRecord", [(0.022, 0.150, front + LIFT), (0.106, 0.150, front + LIFT), (0.106, 0.234, front + LIFT), (0.022, 0.234, front + LIFT)],
+                   (0, 0, 1), 8 * A, 264 * A, 248 * A, 504 * A))
 # (the badge over the panel: 11 cm by 5.1)
-parts.append(dquad("DispBadge", [(-0.055, 0.83, front + LIFT), (0.055, 0.83, front + LIFT), (0.055, 0.881, front + LIFT), (-0.055, 0.881, front + LIFT)],
+parts.append(dquad("DispBadge", [(-0.055, 0.79, front + LIFT), (0.055, 0.79, front + LIFT), (0.055, 0.841, front + LIFT), (-0.055, 0.841, front + LIFT)],
                    (0, 0, 1), 266 * A, 274 * A, 502 * A, 382 * A))
 # (the energy label high on its right side, toward the front: 5.5 cm by 9.4)
 ex = W / 2 + LIFT
-parts.append(dquad("DispEnergy", [(ex, 0.665, 0.085), (ex, 0.665, 0.03), (ex, 0.759, 0.03), (ex, 0.759, 0.085)], (1, 0, 0), 8 * A, 8 * A, 120 * A, 200 * A))
+parts.append(dquad("DispEnergy", [(ex, 0.625, 0.085), (ex, 0.625, 0.03), (ex, 0.719, 0.03), (ex, 0.719, 0.085)], (1, 0, 0), 8 * A, 8 * A, 120 * A, 200 * A))
 
 root = bpy.data.objects.new("WaterDispenser", None)
 bpy.context.collection.objects.link(root)

@@ -14,10 +14,11 @@ import { JUG } from '@/game/stock/jugStock'
 import { jugGlugSound, jugKnockSound, jugSetSound } from '@/shops/grill/sounds/waterJugSound'
 import { getEdit } from '@/shops/grill/edit'
 import { useModel } from './meters'
+import { LOOSE } from './looseCupState'
 import { WATER_JUG, setJug } from './waterJugState'
 import { BUBBLE_GEO, BUBBLE_MAT, JUG_BACK, JUG_CAP, JUG_FRONT, JUG_GLOSS, JUG_INK, JUG_ORDER, JUG_WET, faceEye, jugShapes, levelWater, type JugShapes } from './waterJugLook'
 import { WATER_PIC_MAT } from './waterPic'
-import { nextUp, onServe, pressTap, tapIn, tapNo, tonight, whyNo } from './waterServeState'
+import { onServe, pressTap, tapIn, tapNo, tonight, whyNo } from './waterServeState'
 
 /**
  * The water dispenser (飲水機, item 1717, the owner's 「這邊放一個飲水機」「要給客人裝水及喝水的地方」): a standing hot, warm and cold one
@@ -38,31 +39,47 @@ import { nextUp, onServe, pressTap, tapIn, tapNo, tonight, whyNo } from './water
  * water in sight), and worked by the player: each tap pressed fills a cup (decor/waterServeState, decor/servedCups) for whoever's waited
  * longest on the bench, or the owner; the bottle pressed rocks on its seat and glugs, or, run dry, is changed. Each of them lights and says
  * what a click does, or why it can't just now.
+ * (Item 1877, the owner's 「飲水機再稍微大台一點，飲水機細節要做到，桶裝水也大一些，且壓水的時候水會直接流，除非我拖曳紙杯架的紙杯，它可以放到水台上」)
+ * A tenth bigger, the bottle with it. A tap held in runs for as long as it's held, into a cup the player's stood under it or into the drip tray
+ * (decor/looseCups runs it, draws the stream and its splashes, and the cups); its lever goes back on its hinge, the tray's water up between
+ * its bars and down again, the lamps over the taps' words: its power, and the heater and the cooler lit while they've something to do.
  */
 const DISP_URL = import.meta.env.BASE_URL + 'models/waterDispenser.glb'
 useGLTF.preload(DISP_URL)
-/** (blender/waterdispenser.py) its body: deep; the recess's taps (hot, warm, cold: x), their nozzles' foot, how far out; the drip tray's top */
+/** (blender/waterdispenser.py) its body: deep; the recess's taps (hot, warm, cold: x), their nozzles' foot, how far out; the drip tray's bars' top, its
+ * floor, how far out its front is */
 const D = 0.33, FRONT = D / 2, TAP_X = 0.07
-export const NOZZLE_Y = 0.545, NOZZLE_Z = FRONT + 0.07 - 0.032, TRAY_Y = 0.42
+export const NOZZLE_Y = 0.505, NOZZLE_Z = FRONT + 0.07 - 0.032, TRAY_Y = 0.379, TRAY_FLOOR = 0.354, TRAY_OUT = FRONT + 0.09
 export const TAPS = { hot: -TAP_X, warm: 0, cold: TAP_X }
-/** the size it's drawn at in the room (its metres to the room's units): the room's doors' and fridges' own (a door 1.39 high for its 2 m,
- * a fridge 1.62 for its 2), it 0.71 high, its top 7 cm over the wainscot's rail and 22 under the picture over it */
-export const DISP_SCALE = 0.75
+/** the size it's drawn at in the room (its metres to the room's units): the room's doors' and fridges' own is 0.75 (a door 1.39 high for its 2 m,
+ * a fridge 1.62 for its 2). Item 1877, the owner's 「飲水機再稍微大台一點…桶裝水也大一些」: a tenth more, it 0.75 high and 0.26 wide (0.71 and
+ * 0.23), its bottle's foot 1.07 up (1.0) */
+export const DISP_SCALE = 0.825
+/** the paper cups', their tube's and their bin's: the room's own (they're as they were: a cup stands under each tap, three abreast) */
+export const CUP_SCALE = 0.75
+/** (item 1877) it's grown to its right, away from the cups' tube and bin and the drinks fridge (its left side where it was): so far along the wall */
+export const DISP_SHIFT = (0.31 / 2) * (DISP_SCALE - CUP_SCALE)
+/** where a cup stands under each tap (its foot; the room's units, the dispenser's place's frame): their rims 1 mm apart, 2.5 off the recess's back */
+export const UNDER: Record<ServeTap, THREE.Vector3> = {
+  hot: new THREE.Vector3(-0.0596, TRAY_Y * DISP_SCALE + 0.001, 0.1702),
+  warm: new THREE.Vector3(0, TRAY_Y * DISP_SCALE + 0.001, 0.1702),
+  cold: new THREE.Vector3(0.0596, TRAY_Y * DISP_SCALE + 0.001, 0.1702),
+}
 /** (item 1777) how high the bottle on it reaches in the room's units: its foot, upturned on its seat (blender/waterdispenser.py's JUG_FOOT_Y,
- * 1.3401 of the model's metres up); the body's own top above is what was 22 under the picture, which is hung higher for the bottle now
+ * 1.3001 of the model's metres up); the body's own top above is what was 22 under the picture, which is hung higher for the bottle now
  * (DiningRoom's KOI_Y) */
-export const DISP_TOP = 1.3401 * DISP_SCALE
+export const DISP_TOP = 1.3001 * DISP_SCALE
 /** its middle this far out from the wall's face in the room's units (blender/waterdispenser.py's WALL_GAP behind its back, its socket on the
  * wall's face): its back 15 cm out (item 1878, the owner's 「飲水機再往前移…避免被廁所門撞到」: it was 5, and the men's room's door, 11.2 out
  * at its face, slides open along the wall behind it) */
-export const DISP_BACK = (D / 2 + 0.2) * DISP_SCALE
+export const DISP_BACK = (D / 2 + 0.185) * DISP_SCALE
 /** what's set under the picture's middle (the model's metres off its own middle, along it): the middle of it and the cups' stand on its right,
  * which stood there till item 1808 (the owner's 「旁邊的箱子移除」); the dispenser stays where the owner has it */
 export const DISP_MID = 0.195
 /** where a customer stands to use it (out in front of its taps, a little to their right, the model's metres) and the way they come to it
  * from (further out: on the aisle's own line, item 1808; in from there they came slanting by the drinks fridge, their heads 6 cm into its
- * door) */
-export const DISP_STAND = 0.42, DISP_FROM = 0.908, DISP_STAND_X = 0.1
+ * door). Item 1877: as far before its spouts, and the aisle's line where it was, with it bigger */
+export const DISP_STAND = 0.386, DISP_FROM = 0.793, DISP_STAND_X = 0.092
 
 /** (item 1792) its details painted on (its vents, the drip tray's grille, its maker's badge, the energy label: blender/waterdispenser.py's
  * DispDetail): their picture and its alpha, the paint's edges cut clean (drawn with the rest, never blended over them); given the model's
@@ -85,14 +102,63 @@ function useDetail() {
     DETAIL_SET = true
   }, [gltf])
 }
-/** the water running from a tap: a thin pale stream, from the nozzle down past the tray's top */
-export const STREAM_LEN = NOZZLE_Y - TRAY_Y + 0.01
-export const STREAM_GEO = new THREE.CylinderGeometry(0.004, 0.005, STREAM_LEN, 6, 1, true)
+/** the water running from a tap: a stream from the nozzle down past the tray's bars, narrowing as it falls (item 1877), its light running down it
+ * (its picture moved along: streamRun) */
+export const STREAM_LEN = NOZZLE_Y - TRAY_Y + 0.006
+export const STREAM_GEO = new THREE.CylinderGeometry(0.0062, 0.0046, STREAM_LEN, 8, 1, true)
 STREAM_GEO.translate(0, -STREAM_LEN / 2, 0)
-export const STREAM_MAT = new THREE.MeshBasicMaterial({ color: '#cfe9ff', transparent: true, opacity: 0.7, depthWrite: false })
-STREAM_MAT.name = 'DispStream'
-/** how far a tap's paddle is pushed back while it pours */
-const PUSH = 0.008
+export const STREAM_MAT = (() => {
+  const m = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false })
+  m.name = 'DispStream'
+  if (typeof document === 'undefined') return m
+  const c = document.createElement('canvas')
+  c.width = 64; c.height = 128
+  const g = c.getContext('2d')!
+  // (across it: a deeper edge either side, clear in its middle; down it, streaks of light)
+  const across = g.createLinearGradient(0, 0, 64, 0)
+  for (let k = 0; k <= 4; k++) { across.addColorStop(k / 4, 'rgba(92,164,205,0.86)'); if (k < 4) across.addColorStop((k + 0.5) / 4, 'rgba(206,236,248,0.62)') }
+  g.fillStyle = across
+  g.fillRect(0, 0, 64, 128)
+  let s = 7
+  const r = () => (s = (s * 73 + 41) % 997) / 997
+  for (let i = 0; i < 22; i++) {
+    const x = r() * 64, y = r() * 128, l = 14 + r() * 34
+    g.fillStyle = `rgba(255,255,255,${0.35 + r() * 0.5})`
+    for (const o of [0, -128]) g.fillRect(x, y + o, 1.5 + r() * 2.5, l)
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  m.map = t
+  return m
+})()
+/** its light moved on down it, once a frame with any of them running */
+export const streamRun = (dt: number) => { const t = STREAM_MAT.map; if (t) t.offset.y = (t.offset.y + dt * 2.6) % 1 }
+/** how far a tap's lever's pushed back about its hinge while it's in (radians), and how quickly it goes there and back */
+const PUSH = 0.2, PUSH_RATE = 26
+/** (item 1877) the water standing in the drip tray, between its bars */
+const TRAY_WET = new THREE.MeshToonMaterial({ color: '#a8dbf0', transparent: true, opacity: 0.72, depthWrite: false })
+TRAY_WET.name = 'DispTrayWet'
+/** (item 1877) the lamps over the taps' words: the power's green (steady), the heater's red and the cooler's blue, each lit while it's something to
+ * do (its tap run, LAMP_S after) and dim else; one mesh, each its own colour in its points */
+const LAMP_MAT = new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true })
+LAMP_MAT.name = 'DispLampLight'
+const LAMP_S = 20, LAMP = { hot: ['#ff3b26', '#5a1d17'], warm: ['#4be06a', '#4be06a'], cold: ['#38a0ff', '#173a5e'] } as const
+const LAMP_C = new THREE.Color()
+/** each lamp's points coloured, `on` as they are now (bits: the hot's 1, the cold's 2) */
+function lampsLit(m: THREE.Mesh, on: number) {
+  const p = m.geometry.attributes.position as THREE.BufferAttribute
+  let c = m.geometry.attributes.color as THREE.BufferAttribute | undefined
+  if (!c) m.geometry.setAttribute('color', (c = new THREE.BufferAttribute(new Float32Array(p.count * 3), 3)))
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), k = x < -0.03 ? 'hot' : x > 0.03 ? 'cold' : 'warm'
+    LAMP_C.set(LAMP[k][k === 'warm' || on & (k === 'hot' ? 1 : 2) ? 0 : 1])
+    // (each a little brighter at its crown)
+    LAMP_C.multiplyScalar(0.82 + 0.5 * Math.min(1, Math.max(0, (p.getZ(i) - FRONT - 0.0055) / 0.003)))
+    c.setXYZ(i, LAMP_C.r, LAMP_C.g, LAMP_C.b)
+  }
+  c.needsUpdate = true
+}
 
 /** (item 1777) its bottle as it is, said under the taps' line: how much is in it and the spares in the stock room; empty, what's left in its
  * tank under the taps and whether a new one's coming or has to be bought; while the stock keeper's changing it, that */
@@ -130,31 +196,39 @@ function jugPressed() {
 }
 const TAP_NAME: Record<ServeTap, string> = { hot: '熱水', warm: '溫水', cold: '冷水' }, TAP_WORD: Record<ServeTap, string> = { hot: '熱', warm: '溫', cold: '冰' }
 type Tag = { title: string; hint: string; warn?: boolean }
-const bodyTag = (): Tag => ({ title: '飲水機', hint: `點出水口裝水，點水桶會咕嚕冒泡｜冷、溫、熱水，客人自己裝水喝｜${jugSays()}｜紙杯在左邊牆上，喝完丟下面的回收桶` })
+const bodyTag = (): Tag => ({ title: '飲水機', hint: `按住出水口出水，點水桶會咕嚕冒泡｜冷、溫、熱水，客人自己裝水喝｜${jugSays()}｜紙杯在左邊牆上，喝完丟下面的回收桶` })
 const jugTag = (): Tag => ({ title: '桶裝水', hint: bottleEmpty(WATER_JUG.jug) || WATER_JUG.busy || WATER_JUG.off ? jugSays() : `點一下：搖一搖，咕嚕咕嚕｜${litresSaid()}` })
-/** (item 1807) a tap's: what a press does just now and whose the cup would be, or why it can't be pressed; what goes down best tonight; the
- * litres left */
-function tapTag(tap: ServeTap): Tag {
+/** (item 1807) a tap's: what a press does just now (item 1877: held in, it runs; a cup stood under it fills), or why nothing would come of it; what
+ * goes down best tonight; the litres left */
+function tapTag(tap: ServeTap): Tag | null {
+  // (held in: put by, it'd stand over the water running and the cup under it)
+  if (LOOSE.taps[tap].held) return null
   const no = tapNo(tap), t = tonight()
-  const does = no ? whyNo(no) : nextUp() !== null ? '點一下：裝一杯，端給長凳上等最久的客人' : '點一下：裝一杯，老闆自己喝'
-  return { title: TAP_NAME[tap], hint: `${does}｜今晚 ${t.temp} 度，最想喝${TAP_WORD[t.best]}的｜${litresSaid()}`, warn: no !== null && no !== 'busy' }
+  return { title: TAP_NAME[tap], hint: `${no ? whyNo(no) : '按住就出水，放開就停｜紙杯放到下面，水就接進杯子'}｜今晚 ${t.temp} 度，最想喝${TAP_WORD[t.best]}的｜${litresSaid()}`, warn: no !== null && no !== 'busy' }
 }
-type Ev = { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }
+type Ev = { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event; button?: number }
 /** the pointer's tag kept up with what it's over as that changes (a cup filled, the litres down): stopped as it leaves */
 let unfollow: (() => void) | null = null
 /** one of its pieces under the pointer: its tag, worked out then and as it changes; `act`: what a press does (none: only told about), the piece
- * lit (`lit`) and the hand over it while it can */
-export function partOver(tag: () => Tag, act?: () => void, can: () => boolean = () => true, lit: () => THREE.Object3D | null = () => null) {
+ * lit (`lit`) and the hand over it while it can; `press`: what holding it in does (item 1877) */
+export function partOver(tag: () => Tag | null, act?: () => void, can: () => boolean = () => true, lit: () => THREE.Object3D | null = () => null, press?: (e: Ev) => void) {
   let glowing: THREE.Object3D | null = null
-  const tell = () => { setTip(tag()); if (act && !getEdit().on) document.body.style.cursor = can() ? 'pointer' : '' }
+  const tell = () => { setTip(tag()); if ((act || press) && !getEdit().on) document.body.style.cursor = can() ? 'pointer' : '' }
   return {
+    // (item 1877: held in, not clicked: the press itself does it)
+    onPointerDown: (e: Ev) => {
+      if (!press || e.button || HOVER.paused || getEdit().on) return
+      e.stopPropagation()
+      press(e)
+      tell()
+    },
     onPointerOver: (e: Ev) => {
       e.stopPropagation()
       if (HOVER.paused) return
       aimTip(e)
       unfollow?.()
       unfollow = onServe(tell)
-      if (act) glowOnly(glowing = lit())
+      if (act || press) glowOnly(glowing = lit())
       tell()
     },
     onPointerOut: () => {
@@ -165,16 +239,17 @@ export function partOver(tag: () => Tag, act?: () => void, can: () => boolean = 
       document.body.style.cursor = ''
     },
     onClick: (e: Ev) => {
-      if (HOVER.paused || getEdit().on || !act) return
+      if (HOVER.paused || getEdit().on || !(act || press)) return
       e.stopPropagation()
-      act()
+      act?.()
       tell()
     },
   }
 }
 const SAYS = partOver(bodyTag)
-/** (item 1807) where each tap's pressed: from its tray up over its paddle to the hood's top, a cup's depth out from the recess, side by side */
-const HIT_Y0 = TRAY_Y, HIT_Y1 = 0.655, HIT_Z0 = FRONT + 0.003, HIT_Z1 = FRONT + 0.1
+/** (item 1807) where each tap's pressed: its lever and the hood over it, a cup's depth out from the recess, side by side (item 1877: not down to the tray
+ * any more: a cup stood there is taken hold of) */
+const HIT_Y0 = 0.492, HIT_Y1 = 0.6, HIT_Z0 = FRONT + 0.003, HIT_Z1 = FRONT + 0.086
 const HIT_GEO = new THREE.BoxGeometry(TAP_X, HIT_Y1 - HIT_Y0, HIT_Z1 - HIT_Z0)
 const HIT_MAT = new THREE.MeshBasicMaterial()
 
@@ -313,7 +388,7 @@ function runJug(j: Seated, cam: THREE.Camera, dt: number, own: number) {
     const fed = Math.max(0, WATER_JUG.glug), to = jugLevel(WATER_JUG.jug)
     j.to = to
     j.from = Math.min(1, to + fed / JUG_LITRES)
-    j.n = Math.max(2, Math.min(j.at.length, Math.round((fed / CUP_LITRES) * 4)))
+    j.n = Math.max(1, Math.min(j.at.length, Math.round((fed / CUP_LITRES) * 4)))
     for (let i = 0; i < j.n; i++) j.at[i] = i * GAP_S + Math.random() * 0.1
     j.t = 0; j.born = 0; j.going = fed > 0
   }
@@ -390,28 +465,43 @@ export function WaterDispenser() {
   // (item 1777: the bottle's materials given their pictures before the model's made the room's (jugShapes); item 1792: the details' too)
   const shapes = useJugShapes()
   useDetail()
-  const { model, apart } = useModel(DISP_URL, 'WaterDispenser', { DispPanelPic: WATER_PIC_MAT, JugShellBlue: JUG_FRONT, JugWaterBlue: JUG_WET, DispDetail: DETAIL_MAT },
-    /^(DispPanel|DispRecess|Jug(Shell|Water))$/, ['DispTapHot', 'DispTapWarm', 'DispTapCold', 'DispJug'])
-  const [hot, warm, cold, jugSrc] = apart
+  const { model, apart } = useModel(DISP_URL, 'WaterDispenser', { DispPanelPic: WATER_PIC_MAT, JugShellBlue: JUG_FRONT, JugWaterBlue: JUG_WET, DispDetail: DETAIL_MAT, DispTrayWet: TRAY_WET, DispLampLight: LAMP_MAT },
+    /^(DispPanel|DispRecess|DispSeams|DispGrille|DispGripSlot|DispMouth\w+|DispVent\w+|Jug(Shell|Water))$/, ['DispTapHot', 'DispTapWarm', 'DispTapCold', 'DispJug', 'DispTrayWater', 'DispLamps'])
+  const [hot, warm, cold, jugSrc, trayWater, lamps] = apart
   // (its bottle on its seat, its water and its bubbles its own: let go of with it; where it is told the stock keeper, for his swap)
   const jug = useMemo(() => seatJug(jugSrc, shapes), [jugSrc, shapes])
   useLayoutEffect(() => (jug ? jugOn(jug) : undefined), [jug])
   const taps = useMemo(() => ({ hot, warm, cold }), [hot, warm, cold])
-  const tapZ = useMemo(() => warm.position.z, [warm])
   // (item 1807: its taps and its bottle worked by the player: each lit and told about as it's pointed at)
-  const tapOver = useMemo(() => SERVE_TAPS.map((t) => partOver(() => tapTag(t), () => { pressTap(t) }, () => tapNo(t) === null, () => taps[t])), [taps])
+  // (item 1877: lit less than most: at the whole of it the blue one was peach)
+  const tapOver = useMemo(() => SERVE_TAPS.map((t) => { taps[t].userData.glowK = 0.14; return partOver(() => tapTag(t), undefined, () => tapNo(t) === null, () => taps[t], () => { pressTap(t) }) }), [taps])
   const jugOver = useMemo(() => partOver(jugTag, jugPressed, () => !WATER_JUG.off, () => jug?.shell ?? null), [jug])
+  // (item 1877: the lamps kept out of the room's merge (scene/render/WorldBatch): it doesn't look at their points' colours, they'd never light)
+  useMemo(() => { lamps.userData.noWorld = true }, [lamps])
   const stream = useRef<THREE.Mesh>(null)
-  const shown = useRef({ on: false, tap: '', dry: false, hot: false, warm: false, cold: false })
+  const shown = useRef({ on: false, tap: '', dry: false, hot: 0, warm: 0, cold: 0, tray: -1, lamps: -1 })
   useFrame((state, dt) => {
     if (jug) runJug(jug, state.camera, tick(dt), paused() ? 0 : Math.min(dt, 0.1))
     const now = performance.now()
     const s = shown.current, on = now < WATER_DISP.pourUntil, tap = WATER_DISP.tap, dry = !!WATER_DISP.dry
     // (each tap's paddle in while someone's at it: a customer, or the owner's cup under it)
     for (const t of SERVE_TAPS) {
-      const pushed = (on && tap === t) || tapIn(t, now)
-      if (pushed !== s[t]) { s[t] = pushed; taps[t].position.z = tapZ - (pushed ? PUSH : 0) }
+      const to = (on && tap === t) || tapIn(t, now) ? 1 : 0
+      if (s[t] !== to) {
+        s[t] += (to - s[t]) * Math.min(1, dt * PUSH_RATE)
+        if (Math.abs(to - s[t]) < 0.01) s[t] = to
+        taps[t].rotation.x = PUSH * s[t]
+      }
     }
+    if (on && !dry) { LOOSE.worked[tap] = now; streamRun(paused() ? 0 : dt) }
+    // (item 1877: what's standing in the drip tray, up between its bars; the lamps)
+    if (LOOSE.tray !== s.tray) {
+      s.tray = LOOSE.tray
+      trayWater.visible = s.tray > 0.004
+      trayWater.position.y = TRAY_FLOOR + 0.0006 + (TRAY_Y - TRAY_FLOOR + 0.0004) * Math.min(1, s.tray)
+    }
+    const lit = (now - Math.max(LOOSE.worked.hot, LOOSE.worked.warm) < LAMP_S * 1000 ? 1 : 0) | (now - LOOSE.worked.cold < LAMP_S * 1000 ? 2 : 0)
+    if (lit !== s.lamps && (lamps as THREE.Mesh).isMesh) { s.lamps = lit; lampsLit(lamps as THREE.Mesh, lit) }
     if (on !== s.on || tap !== s.tap || dry !== s.dry) {
       s.on = on; s.tap = tap; s.dry = dry
       // (item 1777: pushed in with nothing in it, no water runs)
@@ -427,12 +517,14 @@ export function WaterDispenser() {
       <primitive object={hot} />
       <primitive object={warm} />
       <primitive object={cold} />
+      <primitive object={trayWater} />
+      <primitive object={lamps} />
       {SERVE_TAPS.map((t, i) => (
         <mesh key={t} name={`tap-hit-${t}`} visible={false} geometry={HIT_GEO} material={HIT_MAT} position={[TAPS[t], (HIT_Y0 + HIT_Y1) / 2, (HIT_Z0 + HIT_Z1) / 2]} {...tapOver[i]} />
       ))}
       <mesh ref={stream} name="water-stream" geometry={STREAM_GEO} material={STREAM_MAT} position={[TAP_X, NOZZLE_Y, NOZZLE_Z]} visible={false} />
       {/* (a wisp of steam off the hot side, rising past the hood's lip) */}
-      <Steam position={[-TAP_X, 0.6, FRONT + 0.09]} width={0.06} height={0.22} opacity={0.16} layers={1} face />
+      <group position={[-TAP_X, 0.56, FRONT + 0.09]} scale={0.3}><Steam width={0.22} height={0.7} opacity={0.18} layers={1} face /></group>
       <group name="water-front" position={[DISP_STAND_X, 0, FRONT + DISP_STAND]} userData={{ marker: true }} />
       <group name="water-from" position={[DISP_STAND_X, 0, FRONT + DISP_FROM]} userData={{ marker: true }} />
       <group name="water-face" position={[TAP_X / 2, 0, FRONT]} userData={{ marker: true }} />

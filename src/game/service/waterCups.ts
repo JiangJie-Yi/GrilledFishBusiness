@@ -7,7 +7,8 @@
  */
 
 /** what they fill it with: cold the most, warm otherwise (`u` a random 0..1) */
-export type WaterTap = 'cold' | 'warm'
+// (item 1877: or hot, a cup of the player's standing under both of theirs)
+export type WaterTap = 'cold' | 'warm' | 'hot'
 export const COLD_SHARE = 0.65
 export const tapFor = (u: number): WaterTap => (u < COLD_SHARE ? 'cold' : 'warm')
 /** where they drink it: back at their seat, unless their place is full up (`room`: there's room by their plates) or they're nearly done

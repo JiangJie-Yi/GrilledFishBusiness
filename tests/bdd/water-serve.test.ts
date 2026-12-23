@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BufferAttribute, BufferGeometry } from 'three'
 import { expect } from 'vitest'
-import { BIN_MOST, freshPaperCups, pullCup, type PaperCups } from '@/game/service/paperCups'
-import { CUP_LITRES, bottleEmpty, cupsLeft, drawCup, freshJug, litresShown, type Jug } from '@/game/service/waterJug'
+import { BIN_MOST } from '@/game/service/paperCups'
+import { CUP_LITRES, bottleEmpty, freshJug } from '@/game/service/waterJug'
 import {
   BENCH_SIP_S, BRING_MPS, COLD_NIGHT, HOT_NIGHT, SERVE_BACK, SERVE_BEST, SERVE_S, SERVE_TAPS, SIP_IN, SIP_OUT, benchSip, bestTap, bringPace, eveningTemp, rockAt, serveAt, serveBeat,
   serveFull, serveNo, serveTo, servedSince, sloshAt, tossOwn,
@@ -14,7 +14,7 @@ import { tipIn } from '@/data/tipText'
 import { feature, scenario } from './bdd'
 
 // (item 1807, the owner's 「桶裝水的型過於平整，然後我要能夠互動觸發。」)
-const ok = { under: false, swapping: false, cups: freshPaperCups(), jug: freshJug(), owed: 0 }
+const ok = { theirs: false, swapping: false, jug: freshJug() }
 /** a named mesh's points' lowest and highest, out of the model's own file */
 function heights(name: string) {
   const b = readFileSync(join(__dirname, '../../public/models/waterDispenser.glb')), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')) as {
@@ -36,26 +36,11 @@ function shapeOf(name: string) {
 }
 
 feature('飲水機：老闆自己動手裝水', () => {
-  scenario('點一下出水口：抽一個紙杯、裝滿一杯、水桶少一杯', ({ given, when, then, and }) => {
-    given('滿的水桶、杯管裡一條紙杯', (w) => { w.cups = freshPaperCups(); w.jug = freshJug() })
-    when('點一下冷水', (w) => {
-      w.no = serveNo({ ...ok, cups: w.cups as PaperCups, jug: w.jug as Jug })
-      w.after = pullCup(w.cups as PaperCups)
-      w.drawn = drawCup(w.jug as Jug)
-    })
-    then('裝得到', (w) => { expect(w.no).toBeNull() })
-    and('杯管少一個', (w) => { expect((w.after as PaperCups).tube).toBe(freshPaperCups().tube - 1) })
-    and(`水桶少 ${CUP_LITRES} 公升，提示卡寫 19.8`, (w) => { expect(litresShown((w.drawn as { jug: Jug }).jug)).toBe('19.8') })
-  })
-
-  scenario('杯子一路做完：抽杯、接水、送過去、喝掉、丟進回收桶', ({ when, then, and }) => {
+  // (item 1877, the owner's 「壓水的時候水會直接流，除非我拖曳紙杯架的紙杯」: a press only runs the tap (BDD loose-cups); a cup filled is given away or drunk)
+  scenario('裝好的一杯：送過去、喝掉、丟進回收桶', ({ when, then, and }) => {
     when('從頭看到尾', (w) => { w.seen = Array.from({ length: 60 }, (_, i) => serveBeat(i * 0.1).beat).filter((b, i, a) => b !== a[i - 1]) })
-    then('順序是抽、接、送、喝、丟', (w) => { expect(w.seen).toEqual(['pull', 'pour', 'bring', 'drink', 'toss', 'done']) })
-    and('接水時水位一路升到滿，送的路上是滿的', () => {
-      const at = serveAt('pour')
-      for (let i = 1; i < 10; i++) expect(serveFull(at + (SERVE_S.pour * i) / 10)).toBeGreaterThanOrEqual(serveFull(at + (SERVE_S.pour * (i - 1)) / 10))
-      expect(serveFull(serveAt('bring') + 0.1)).toBe(1)
-    })
+    then('順序是送、喝、丟', (w) => { expect(w.seen).toEqual(['bring', 'drink', 'toss', 'done']) })
+    and('送的路上是滿的', () => { expect(serveFull(0)).toBe(1); expect(serveFull(serveAt('drink') - 0.01)).toBe(1) })
     and('喝的時候一口一口降下去，丟的時候是空的', () => {
       const at = serveAt('drink'), n = Array.from({ length: 20 }, (_, i) => serveFull(at + i * 0.0999))
       for (let i = 1; i < n.length; i++) expect(n[i]).toBeLessThanOrEqual(n[i - 1] + 1e-9)
@@ -63,7 +48,7 @@ feature('飲水機：老闆自己動手裝水', () => {
       expect(n[19]).toBeLessThan(0.01)
       expect(serveFull(serveAt('toss') + 0.1)).toBe(0)
     })
-    and('整件事六秒內做完', () => { expect(serveAt('done')).toBeLessThan(6) })
+    and('整件事四秒內做完', () => { expect(serveAt('done')).toBeLessThan(4) })
     and('端得越遠飛得越久：近的照原本的節奏，6 公尺外一秒多才到', () => {
       expect(bringPace(1)).toBe(1)
       expect(SERVE_S.bring / bringPace(6)).toBeCloseTo(6 / BRING_MPS, 5)
@@ -107,21 +92,13 @@ feature('飲水機：老闆自己動手裝水', () => {
     })
   })
 
-  scenario('裝不了水的時候說得出原因，三種語言都有', ({ then, and }) => {
-    then('這個出水口正在出水', () => { expect(serveNo({ ...ok, under: true })).toBe('busy') })
+  scenario('按了沒水的時候說得出原因，三種語言都有', ({ then, and }) => {
+    then('客人正在這個出水口裝水', () => { expect(serveNo({ ...ok, theirs: true })).toBe('busy') })
     and('倉儲正在換桶', () => { expect(serveNo({ ...ok, swapping: true })).toBe('swap') })
-    and('紙杯沒了', () => { expect(serveNo({ ...ok, cups: { tube: 0, bin: 0 } })).toBe('cups') })
     and('水桶跟機內都沒水了', () => { expect(serveNo({ ...ok, jug: { bottle: 0, tank: 0 } })).toBe('dry') })
-    and('水桶空了、機內還有水，照樣裝得到', () => { expect(serveNo({ ...ok, jug: { bottle: 0, tank: CUP_LITRES } })).toBeNull() })
-    and('三個出水口同時按，水只夠兩杯，第三杯就說沒水了', () => {
-      const jug: Jug = { bottle: 0, tank: CUP_LITRES * 2 }
-      expect(cupsLeft(jug)).toBe(2)
-      expect(serveNo({ ...ok, jug, owed: 1 })).toBeNull()
-      expect(serveNo({ ...ok, jug, owed: 2 })).toBe('dry')
-    })
+    and('水桶空了、機內還有水，照樣流得出來', () => { expect(serveNo({ ...ok, jug: { bottle: 0, tank: CUP_LITRES } })).toBeNull() })
     and('每一句原因都有日文、英文', () => {
-      for (const t of [...Object.values(SERVE_WHY).flat(), '桶裝水', '熱水', '溫水', '冷水', '點一下：搖一搖，咕嚕咕嚕', '點一下：裝一杯，端給長凳上等最久的客人',
-        '點一下：裝一杯，老闆自己喝', '點出水口裝水，點水桶會咕嚕冒泡', '今晚 15 度，最想喝熱的', '今晚 22 度，最想喝溫的', '今晚 28 度，最想喝冰的']) {
+      for (const t of [...Object.values(SERVE_WHY).flat(), '桶裝水', '熱水', '溫水', '冷水', '點一下：搖一搖，咕嚕咕嚕', '按住就出水，放開就停', '按住出水口出水，點水桶會咕嚕冒泡', '今晚 15 度，最想喝熱的', '今晚 22 度，最想喝溫的', '今晚 28 度，最想喝冰的']) {
         expect(tipIn(t, 'zh')).toBe(t)
         for (const lang of ['ja', 'en'] as const) { expect(tipIn(t, lang), `${lang} ${t}`).not.toBe(t); expect(tipIn(t, lang)).not.toMatch(lang === 'en' ? /[぀-ヿ一-鿿]/ : /^$/) }
       }

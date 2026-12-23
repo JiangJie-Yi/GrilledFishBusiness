@@ -32,20 +32,21 @@ PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(_
 PREVIEW = argv[1] if len(argv) > 1 else None
 
 # (a bottle as the room has it: blender/waterbottle.py's at the dispenser's size, its widest ribs' radius)
-BOTTLE_R = 0.10755
+# (item 1877: a tenth bigger, the dispenser drawn so)
+BOTTLE_R = 0.1183
 # (where they lie: the axis's x, its height; the low two first, the two over them)
-PLACES = [(-0.13, 0.15), (0.13, 0.15), (-0.13, 0.4), (0.13, 0.4)]
+PLACES = [(-0.13, 0.158), (0.13, 0.158), (-0.13, 0.43), (0.13, 0.43)]
 RAIL_R, RAIL_X, RAIL_Z = 0.008, 0.05, (0.012, 0.258)
 CAP_R, CAP_Z = 0.0105, (0.250, 0.272)
 # (a rail's middle under a bottle's axis: its ribs on the caps, the rails a hair under it)
 DROP = math.sqrt((BOTTLE_R + CAP_R + 0.0003) ** 2 - RAIL_X ** 2)
 TUBE = 0.016
 BACK_Z, FRONT_Z = (0.030, 0.046), (0.222, 0.238)
-# (its posts: square tube, 2.2 cm outside the bottles' sides (4.5 between two of them: his hand down between them); up to the shelf; their rubber feet)
+# (its posts: square tube, 1.1 cm outside the bottles' sides (2.3 between two of them); up to the shelf; their rubber feet)
 POST_X, POST, FOOT_H = 0.262, 0.018, 0.008
 # (the shelf on top: its top's height (dining/spareCandles' SHELF: the same), its sheet's thickness, how far it reaches each way, its
 # turned-up lip's height and thickness)
-SHELF_Y, SHEET, SHELF_X, SHELF_Z, LIP_H, LIP_T = 0.55, 0.008, 0.272, (0.008, 0.252), 0.022, 0.006
+SHELF_Y, SHEET, SHELF_X, SHELF_Z, LIP_H, LIP_T = 0.591, 0.008, 0.272, (0.008, 0.252), 0.022, 0.006
 POST_TOP = SHELF_Y - SHEET
 
 

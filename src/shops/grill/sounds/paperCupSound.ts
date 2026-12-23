@@ -78,3 +78,13 @@ export function binBagSound(at: THREE.Vector3) {
   const t = a.currentTime, o = out(a, 0.15 * near, pan)
   band(a, o, t, 0.45, (x) => (0.35 + 0.65 * Math.abs(Math.sin(x * 23))) * (1 - x), 'cup-bag', 4200, 0.7, 0.8, 'highpass')
 }
+
+/** (item 1877) a paper cup set down, or come down on the boards: a light, hollow tap (`hard` 0..1: how fast it came down) */
+export function cupKnockSound(at: THREE.Vector3, hard: number) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.03 || !inView(at) || !gate('cup-tok', 70)) return
+  const t = a.currentTime, o = out(a, (0.07 + 0.17 * hard) * near, pan), up = 0.9 + Math.random() * 0.25
+  band(a, o, t, 0.03, (x) => (1 - x) ** 2.5, 'cup-tok', 640 * up, 3.2, 1)
+  band(a, o, t + 0.004, 0.05, (x) => (1 - x) ** 2, 'cup-tok-air', 1700 * up, 1.4, 0.35)
+}

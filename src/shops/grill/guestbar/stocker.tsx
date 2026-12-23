@@ -76,7 +76,8 @@ import { binBagSound, sleeveFeedSound } from '@/shops/grill/sounds/paperCupSound
 const STOCK_CARRY = 8
 /** (item 1777) changing the water dispenser's bottle: how far out from its axis he stands to it (his own frame: its bottle's middle straight
  * before him there, game/staff/jugSwap's places round it), and how much further out his way in to it starts, straight on */
-const JUG_STAND = 0.36, JUG_IN = 0.5
+// (item 1877: 2 cm of the room's further, it that much bigger)
+const JUG_STAND = 0.385, JUG_IN = 0.5
 /** (item 1810) the stock room's rack's his to take from within this of his place (his parent's units), its bottle's middle from him */
 const RACK_REACH = 1.1
 /** (item 1820) and by the doorway, turned about where that's clear and straight out through it (jugSwap's RACK_ROUND), stood to it within this of that spot;

@@ -1,16 +1,17 @@
 /**
- * (item 1807, the owner's 「桶裝水的型過於平整，然後我要能夠互動觸發。」) The water dispenser worked by the owner: a tap pressed (hot, warm or
- * cold) pulls a paper cup out of the tube on the wall and fills it under that tap (a cup's out of the tank, the bottle glugging as ever:
- * game/service/waterJug), and it goes straight to whoever's waited longest on the bench and hasn't had one: they drink it, and wait a little
- * longer for it. Nobody there to give it to, the owner drinks it himself. One press, the whole of it: nothing to choose after. The cup's
- * dropped in the bin (its bag taken out first if it's full). The three taps go on their own: a cup at each at once.
+ * (item 1807, the owner's 「桶裝水的型過於平整，然後我要能夠互動觸發。」) A cup of water filled at the dispenser and given away: to someone waiting
+ * on the bench (they drink it, and wait a little longer for it), or drunk by the owner himself; the empty dropped in the bin (its bag taken
+ * out first if it's full). (Item 1877, the owner's 「壓水的時候水會直接流，除非我拖曳紙杯架的紙杯，它可以放到水台上」: a press pulled the cup, filled
+ * it and brought it by itself; the tap only runs now (tapRun) and the cup's the player's to take, place, and give or drink (looseCups), this
+ * what comes of it after.)
  *
  * Which tap matters a little: hot goes down best on a cold night, cold on a hot one, warm in between (the day's weather, as the TV over the
  * way in has it: game/world/doorTv). Any's welcome; the right one buys more of their patience.
  */
 import type { ServeTap } from '@/data/waterLines'
 import { binEmptied, binRoom, tossCup, type PaperCups } from './paperCups'
-import { cupsLeft, type Jug } from './waterJug'
+import { tapRuns } from './tapRun'
+import type { Jug } from './waterJug'
 
 export type { ServeTap }
 export const SERVE_TAPS: readonly ServeTap[] = ['hot', 'warm', 'cold']
@@ -29,22 +30,16 @@ export const servedSince = (since: number, now: number, limit: number, best: boo
 export const serveTo = (ids: readonly number[], had: ReadonlySet<number>, can: (id: number) => boolean): number | null =>
   ids.find((id) => !had.has(id) && can(id)) ?? null
 
-/** why a tap can't be pressed: a cup still under it, the bottle being changed, no paper cups, no water (none left for one more: `owed`, the
- * cups already pulled and not filled yet) */
-export type ServeNo = 'busy' | 'swap' | 'cups' | 'dry'
-export function serveNo(s: { under: boolean; swapping: boolean; cups: PaperCups; jug: Jug; owed: number }): ServeNo | null {
-  if (s.under) return 'busy'
-  if (s.swapping) return 'swap'
-  if (s.cups.tube <= 0) return 'cups'
-  return cupsLeft(s.jug) <= s.owed ? 'dry' : null
-}
+/** why nothing would come of pressing a tap: a customer filling theirs at it, the bottle being changed, no water left */
+export type ServeNo = 'busy' | 'swap' | 'dry'
+export const serveNo = (s: { theirs: boolean; swapping: boolean; jug: Jug }): ServeNo | null => (s.theirs ? 'busy' : s.swapping ? 'swap' : tapRuns(s.jug) ? null : 'dry')
 /** a used one dropped in the bin by the owner: full, its bag's taken out first */
 export const tossOwn = (c: PaperCups): PaperCups => tossCup(binRoom(c) ? c : binEmptied(c))
 
-/** the cup's way, beat by beat (s): pulled out of the tube and over under the tap, turned mouth up; filled; brought to them; drunk; to the bin */
-export type ServeBeat = 'pull' | 'pour' | 'bring' | 'drink' | 'toss' | 'done'
-export const SERVE_S: Record<Exclude<ServeBeat, 'done'>, number> = { pull: 0.75, pour: 1.7, bring: 0.85, drink: 1.9, toss: 0.7 }
-const ORDER = ['pull', 'pour', 'bring', 'drink', 'toss'] as const
+/** the cup's way, beat by beat (s): brought to them from where it was let go of; drunk; to the bin */
+export type ServeBeat = 'bring' | 'drink' | 'toss' | 'done'
+export const SERVE_S: Record<Exclude<ServeBeat, 'done'>, number> = { bring: 0.85, drink: 1.9, toss: 0.7 }
+const ORDER = ['bring', 'drink', 'toss'] as const
 /** when a beat begins (s) */
 export function serveAt(beat: ServeBeat): number {
   let at = 0
@@ -64,11 +59,10 @@ export const bringPace = (metres: number) => Math.min(1, (SERVE_S.bring * BRING_
 /** how many swallows it goes down in, and how far through the drink each is */
 // (item 1868: as each goes down at their lips: benchSip, three mouthfuls (game/guests/gulp's gulpsDown); 1.6 s of it all, and at the lips a third of it)
 export const GULPS = [0.37, 0.55, 0.73] as const
-/** how much is in the cup (0..1): up as the tap runs, down a third with each swallow */
+/** how much of what was in the cup's still in it (0..1): down a third with each swallow */
 export function serveFull(t: number): number {
   const { beat, k } = serveBeat(t)
-  if (beat === 'pull' || beat === 'toss' || beat === 'done') return 0
-  if (beat === 'pour') return Math.max(0, Math.min(1, (k - 0.06) / 0.88))
+  if (beat === 'toss' || beat === 'done') return 0
   if (beat === 'bring') return 1
   return Math.max(0, 1 - GULPS.reduce((n, g) => n + ease((k - g + 0.05) / 0.12), 0) / GULPS.length)
 }

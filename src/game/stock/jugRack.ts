@@ -6,8 +6,8 @@ import { JUG_PACK } from './jugStock'
 
 /** where a bottle lies, in the order the places fill (the last one filled is the first taken): its axis's place along the rack from its middle,
  * and how high (the room's units; blender/jugrack.py's PLACES). Item 1820, the owner's 「不會有人這樣架」 (it was hung over the milk crates): a
- * rack on the floor, two by two, the full ones, the heavy ones, low first */
-export const RACK_PLACES: readonly { x: number; y: number }[] = [{ x: -0.13, y: 0.15 }, { x: 0.13, y: 0.15 }, { x: -0.13, y: 0.4 }, { x: 0.13, y: 0.4 }]
+ * rack on the floor, two by two, the full ones, the heavy ones, low first. (Item 1877: the bottles a tenth bigger, the tiers that much further apart) */
+export const RACK_PLACES: readonly { x: number; y: number }[] = [{ x: -0.13, y: 0.158 }, { x: 0.13, y: 0.158 }, { x: -0.13, y: 0.43 }, { x: 0.13, y: 0.43 }]
 /** how far out from the wall a bottle's foot lies, its neck to the room */
 export const RACK_FOOT = 0.012
 export const RACK_MOST = RACK_PLACES.length
