@@ -1,10 +1,11 @@
 // One of the shop's people drawn by several figures, one shown at a time (item 1843): as one takes over from another they go on from how they were drawn
 // last (game/staff/carryOver), which of them is shown changes for both in the same moment (shops/grill/bar's ownerAway, crewAway), and the one that
-// walks off turns to its way first (game/staff/setOff's setOffPace).
+// walks off turns to its way first (game/staff/setOff's setOffPace); and so do the floor's staff and the stock keeper, off from where they've stood with nothing in
+// their hands (item 1848).
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { CARRY, carryLeft, carryTime, keptBack } from '@/game/staff/carryOver'
-import { TURN_FIRST, setOffPace } from '@/game/staff/setOff'
+import { HALF_STEP, HOME_FREE, STANDS_FREE, TURN_FIRST, setOffPace, stillTurning } from '@/game/staff/setOff'
 import { ON_DUTY, SHOP } from '@/game/world/shopState'
 import { SERVER_SPEED, rampedAlong } from '@/shops/grill/guestbar/walking'
 import { TURN_RATE, turnEase } from '@/shops/grill/staff/commuteWalk'
@@ -16,13 +17,13 @@ const DEG = Math.PI / 180
 
 /**
  * One setting off along a straight way `off` (rad) round from where they face, a frame at a time, turning as fast as anyone does: `was` at their full pace
- * from the first frame, else as setOffPace has them; `ramped`, their walk picking up its pace by itself, as the floor's does. How far they went against the
+ * from the first frame, else as setOffPace has them; `ramped`, their walk picking up its pace by itself, as the floor's does; `stepOff`, a half step off first. How far they went against the
  * way they faced (m), the first frame, how long they stood turning and how long 3 m took (s), a frame of it `frame` s long
  */
-function setOff(off: number, was: boolean, ramped = false, frame = FRAME) {
+function setOff(off: number, was: boolean, ramped = false, frame = FRAME, stepOff = false) {
   let yaw = 0, gone = 0, t = 0, on = 0, back = 0, first = 0, stood = 0
   while (gone < 3 && t < 10) {
-    on += frame * (was ? 1 : setOffPace(off - yaw, gone, ramped))
+    on += frame * (was ? 1 : setOffPace(off - yaw, gone, ramped, stepOff))
     const at = Math.min(3, ramped ? rampedAlong(on, 3) * GRILL_SCALE : on * CARRY.walk), went = at - gone
     if (!t) first = went
     if (went < CARRY.walk * frame * 0.05) stood += frame
@@ -121,5 +122,49 @@ feature('換人形的那一格不會跳（第 1843 項）', () => {
   scenario('這裡記的走多快、轉多快，就是店裡大家走路、轉身的速度', ({ then, and }) => {
     then('走路', () => { expect(CARRY.walk).toBeCloseTo(SERVER_SPEED * GRILL_SCALE) })
     and('轉身', () => { expect(CARRY.spin).toBe(TURN_RATE) })
+  })
+})
+
+feature('外場與倉儲從站著的地方出發，也先轉身再加速（第 1848 項）', () => {
+  scenario('外場空著手站著，要走的路在背後或旁邊：先轉過去，不倒著走，也不會慢吞吞', ({ when, then, and }) => {
+    when('路在背後、在旁邊、在斜前方，以前與現在各走 3 公尺', (w) => { w.at = [170, 90, 40].map((a) => [setOff(a * DEG, true, true), setOff(a * DEG, false, true)]) })
+    then('路在背後的，以前倒著走 25 公分以上，現在不到 1 公分', (w) => { expect(w.at[0][0].back).toBeGreaterThan(0.25); expect(w.at[0][1].back).toBeLessThan(0.01) })
+    and('路在背後的多不到 0.3 秒，在旁邊的多不到 0.1 秒', (w) => { expect(w.at[0][1].t - w.at[0][0].t).toBeLessThan(0.3); expect(w.at[1][1].t - w.at[1][0].t).toBeLessThan(0.1) })
+    and('路在斜前方的跟以前一樣，直接走', (w) => { expect(w.at[2][1].t).toBeCloseTo(w.at[2][0].t, 9) })
+  })
+  scenario('貼著水槽、碗盤架、外帶架站的：邊轉邊退開半步（站在原地轉，抱在胸前的托盤會掃進水槽）', ({ when, then, and, but }) => {
+    when('路在背後，以前、站在原地轉、退開半步各走 3 公尺', (w) => {
+      w.was = setOff(170 * DEG, true, true); w.still = setOff(170 * DEG, false, true); w.half = setOff(170 * DEG, false, true, FRAME, true)
+      let on = 0, yaw = 0
+      for (let t = 0; t < 0.15 - 1e-9; t += FRAME) { on += FRAME * setOffPace(170 * DEG - yaw, rampedAlong(on, 3) * GRILL_SCALE, true, true); yaw = turnEase(yaw, 170 * DEG, FRAME) }
+      w.off = rampedAlong(on, 3) * GRILL_SCALE
+    })
+    then('轉過水槽那一刻（0.15 秒），人已經離開 9 公分以上', (w) => { expect(w.off).toBeGreaterThan(0.09) })
+    and('退的只有半步，不到 20 公分，比以前少', (w) => { expect(w.half.back).toBeLessThan(0.2); expect(w.half.back).toBeLessThan(w.was.back * 0.7) })
+    and('比站在原地轉還快一點，只比以前多不到 0.2 秒', (w) => { expect(w.half.t).toBeLessThan(w.still.t); expect(w.half.t - w.was.t).toBeLessThan(0.2) })
+    but('半步退完，還沒轉過來就不再往後走', () => { expect(setOffPace(170 * DEG, HALF_STEP.by, true, true)).toBeCloseTo(setOffPace(170 * DEG, HALF_STEP.by, true), 9) })
+  })
+  scenario('只有空著手站定的地方才這樣；端著東西的、從吧台退一步的、在倉庫窄道裡的，照原來的走法', ({ then, and, but }) => {
+    then('在自己的位置待命、洗完碗、盤子倒進水槽、放好乾淨的盤子、外帶放上架、交給客人、鐵串插回去，都先轉身', () => {
+      for (const at of ['idle', 'wash', 'handwash', 'drop', 'unloadPut', 'standPut', 'hand', 'skPut']) expect(STANDS_FREE.has(at)).toBe(true)
+    })
+    but('剛端起菜、飯、外帶、酒的，照原來的走', () => { for (const at of ['pickup', 'bowlUp', 'boxTake', 'sakeUp', 'unloadTake', 'basketTake', 'skTake', 'toss']) expect(STANDS_FREE.has(at)).toBe(false) })
+    and('上完菜、收好盤子，從吧台邊退走邊轉，照原來的', () => { for (const at of ['set', 'bowlSet', 'sakeSet', 'clearTake', 'askAt']) expect(STANDS_FREE.has(at)).toBe(false) })
+    and('倉庫窄道裡放掃把、掛抹布的，照原來的', () => { for (const at of ['kitPut', 'mopPut', 'clothHook', 'strayStow']) expect(STANDS_FREE.has(at)).toBe(false) })
+  })
+  scenario('倉儲補完紙杯回倉庫：先轉身；手上還拿著東西的、在廁所隔間裡的照原來的', ({ then, and }) => {
+    then('補紙杯', () => { expect(HOME_FREE.has('cups')).toBe(true) })
+    and('換捲筒紙，邊走邊轉退出隔間（在裡面原地轉，手會掃進馬桶）', () => { expect(HOME_FREE.has('roll')).toBe(false) })
+    and('抱著空水瓶、提著垃圾袋、收杯子的袋子的、從吧台抽屜退出來的，照原來的', () => { for (const c of ['jug', 'bin', 'cupBin', 'tissue', 'drinks']) expect(HOME_FREE.has(c)).toBe(false) })
+  })
+  scenario('萬一被什麼卡住轉不過去：最多等 1 秒就走，不會一直站在那裡', ({ then, and }) => {
+    then('半秒的時候還在轉', () => { expect(stillTurning(0.5, 0)).toBe(true) })
+    and('過了 1 秒就走', () => { expect(stillTurning(1.01, 0)).toBe(false) })
+    and('走出去半公尺就算起步完了', () => { expect(stillTurning(0.3, TURN_FIRST.over)).toBe(false) })
+    and('路就在正後方，正常轉完、走出半公尺也用不到 1 秒', () => {
+      let yaw = 0, on = 0, t = 0
+      while (rampedAlong(on, 3) * GRILL_SCALE < TURN_FIRST.over) { on += FRAME * setOffPace(Math.PI - yaw, rampedAlong(on, 3) * GRILL_SCALE, true); yaw = turnEase(yaw, Math.PI, FRAME); t += FRAME }
+      expect(t).toBeLessThan(TURN_FIRST.most * 0.7)
+    })
   })
 })
