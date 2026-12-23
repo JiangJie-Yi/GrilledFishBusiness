@@ -110,7 +110,7 @@ export const AISLE = 1.15
  */
 // (`rack`: the soy pot and wasabi each two places share hung on the lip's face over the counter (its customer side, the lip 0.28 and 0.06
 // thick), their little basket under it (`basket`) (item 334, the owner's, 2026-11-18: 「醬料用掛的、垃圾桶在它下面」))
-export const PLACE = { plate: SETTING.plate, chop: SETTING.chop, sauce: SETTING.sauce, soup: SETTING.soup[1], shared: 0.17, rack: 0.25, basket: 0.155 }
+export const PLACE = { plate: SETTING.plate, chop: SETTING.chop, sauce: SETTING.sauce, soup: SETTING.soup[1], shared: 0.17, rack: 0.25, basket: 0.135 }
 /** along the counter, from its middle: where each pair of places' soy bottle and wasabi stand (between the two; an odd last place has its
  * own, on its right) */
 export const sharedAlong = (c: Counter) => Array.from({ length: Math.ceil(c.seats / 2) }, (_, k) =>
@@ -749,14 +749,18 @@ export const handOver = {
     glowOnly(e.eventObject)
     aimTip(e)
     POINTER_HINT.hand++
+    // (item 1887: this one's the only one under the pointer: no magnifier left from another)
+    POINTER_HINT.lens = 0
     const el = e.nativeEvent.target as HTMLElement | null
     // (not over a person stood in front of it with their own pointer (item 643))
     if (el?.style && !figureCursorOn(el)) el.style.cursor = 'pointer'
   },
   onPointerOut: (e: { nativeEvent: Event; eventObject?: THREE.Object3D }) => {
+    // (item 1887, the owner's 「hover不該是放大鏡」 over the sink's bins: counted out in edit mode too. The editor opened with the pointer on a book
+    // left the book counted for good: out of the editor again, the magnifier stood over the whole shop)
+    POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand - 1)
     if (HOVER.paused) return
     glowLeave(e.eventObject)
-    POINTER_HINT.hand = Math.max(0, POINTER_HINT.hand - 1)
     const el = e.nativeEvent.target as HTMLElement | null
     if (el?.style && !POINTER_HINT.hand) el.style.cursor = ''
   },
@@ -772,7 +776,7 @@ export const lensOver = {
     if (el?.style && !figureCursorOn(el)) el.style.cursor = LENS_CURSOR
   },
   onPointerOut: (e: Parameters<typeof handOver.onPointerOut>[0]) => {
-    if (!HOVER.paused) POINTER_HINT.lens = Math.max(0, POINTER_HINT.lens - 1)
+    POINTER_HINT.lens = Math.max(0, POINTER_HINT.lens - 1)
     handOver.onPointerOut(e)
   },
 }

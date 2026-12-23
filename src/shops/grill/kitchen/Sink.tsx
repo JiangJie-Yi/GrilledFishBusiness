@@ -36,7 +36,7 @@ const URL = import.meta.env.BASE_URL + 'models/sink.glb'
 /** the brass, the copper and the dryer's stainless: real metal, reflecting the studio (it only reads as metal by what it reflects) */
 const METAL = /^Sink(Brass|Copper|Steel|SteelTap|DryerLiner)$/
 /** too fine for an ink line, or cloth: the tap's arms and knobs, its bag and string, the rods, rims and pegs, the plates' rims, the slats */
-const FINE = /^Sink(Tap(Arm|Knob|String|Bag|Cap|Stem|Screen|Mouth)|Basket(Rim|Foot|Slat|Rail|Post)|Plug|Drain(Bar|Pipe|Ring)|Overflow|Water|NorenRod|Noren\d|Towel|Pull|RackPlateRim|DrainHole|Slat|PailWater|Dryer(Button|Lamp|Rail|Handle|Cavity|Glass)|Bin(Liner|Floor|Rim|Label|Cord|Rec(Liner|Label|Mark|Heap|Cord)|Heap)|RackWire|Detergent(Soap|Collar|Pump|Head|Spout))/
+const FINE = /^Sink(Tap(Arm|Knob|String|Bag|Cap|Stem|Screen|Mouth)|Basket(Rim|Foot|Slat|Rail|Post)|Plug|Drain(Bar|Pipe|Ring)|Overflow|Water|NorenRod|Noren\d|Towel|Pull|RackPlateRim|DrainHole|Slat|PailWater|Dryer(Button|Lamp|Rail|Handle|Cavity|Glass)|Bin(Liner|Floor|Rim|Label|Cord|Rec(Liner|Label|Mark|Heap|Cord)|Heap)|FoodLabel|RackWire|Detergent(Soap|Collar|Pump|Head|Spout))/
 /** cloth, seen from either side (and the bin's liner, seen from inside it) */
 const CLOTH = /^Sink(Noren|Cloth|BinLiner)$/
 
@@ -82,7 +82,13 @@ function sinkMat(src: THREE.MeshStandardMaterial) {
       const g = new THREE.MeshStandardMaterial({ color: src.color.clone(), metalness: 0.85, roughness: Math.max(0.22, src.roughness), envMapIntensity: 0.9 })
       reflectStudio(g)
       t = g
-    } else t = new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null, side: CLOTH.test(src.name) ? THREE.DoubleSide : THREE.FrontSide })
+    } else if (src.name === 'SinkPailSteel' || src.name === 'SinkPailEnamel') {
+      // (item 1887: the galvanised pail and the enamelled one: the studio's light in them, their colours and relief their own)
+      const steel = src.name === 'SinkPailSteel'
+      const g = new THREE.MeshStandardMaterial({ map: src.map, normalMap: src.normalMap, color: steel ? '#b9bdc1' : '#ffffff', metalness: steel ? 0.6 : 0, roughness: steel ? 0.42 : 0.24, envMapIntensity: steel ? 0.5 : 0.3 })
+      reflectStudio(g)
+      t = g
+    } else t = new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null, ...(src.normalMap ? { normalMap: src.normalMap } : {}), side: CLOTH.test(src.name) ? THREE.DoubleSide : THREE.FrontSide })
     if (t !== DRYER_LAMP && t !== DRYER_GLASS && t !== SOAP_BOTTLE) t.name = src.name
     sinkMats.set(src, t)
   }

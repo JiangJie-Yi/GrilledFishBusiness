@@ -6,142 +6,37 @@ import { BASKET_SHOWN, basketAdd } from '@/game/service/closeUp'
 import { BASKETS } from '@/shops/grill/bar'
 import { useCarriedFrame } from '@/shops/grill/guestbar/carried'
 import { brushText, signTexture } from '@/scene/props/signFont'
-import { forPhone } from '@/shops/grill/kitchen/ware'
-import { LAY_DIR, TRASH_R, TRASH_H } from './tuning'
-
-/** split bamboo in a 2-over-2 twill (網代編み), honey-coloured and a little smoked, wrapped round the basket */
-const TRASH_WEAVE = (() => {
-  if (typeof document === 'undefined') return null
-  const W = 512
-  const H = 256
-  const c = document.createElement('canvas')
-  c.width = W
-  c.height = H
-  const g = c.getContext('2d')!
-  let seed = 8
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-  g.fillStyle = '#4a3420'
-  g.fillRect(0, 0, W, H)
-  const cell = 16
-  for (let i = 0; i < W / cell; i++) {
-    for (let j = 0; j < H / cell; j++) {
-      const over = (i + j) % 4 < 2
-      const tone = 0.85 + rnd() * 0.2
-      const r = Math.round((over ? 214 : 186) * tone)
-      const gg = Math.round((over ? 172 : 140) * tone)
-      const b = Math.round((over ? 104 : 80) * tone)
-      g.fillStyle = `rgb(${r}, ${gg}, ${b})`
-      if (over) g.fillRect(i * cell, j * cell + 1.5, cell, cell - 3)
-      else g.fillRect(i * cell + 1.5, j * cell, cell - 3, cell)
-      // the bamboo's sheen and its fibres
-      g.fillStyle = 'rgba(255, 240, 200, 0.25)'
-      if (over) g.fillRect(i * cell, j * cell + 4, cell, 1.5)
-      else g.fillRect(i * cell + 4, j * cell, 1.5, cell)
-      g.fillStyle = 'rgba(80, 50, 20, 0.3)'
-      if (over) g.fillRect(i * cell, j * cell + 10, cell, 1)
-      else g.fillRect(i * cell + 10, j * cell, 1, cell)
-    }
-  }
-  // smoked darker toward the foot
-  const grad = g.createLinearGradient(0, H, 0, 0)
-  grad.addColorStop(0, 'rgba(60, 35, 15, 0.35)')
-  grad.addColorStop(1, 'rgba(60, 35, 15, 0)')
-  g.fillStyle = grad
-  g.fillRect(0, 0, W, H)
-  const t = new THREE.CanvasTexture(forPhone(c))
-  t.colorSpace = THREE.SRGBColorSpace
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.repeat.set(2, 1.4)
-  return t
-})()
-/** rattan wound round and round: diagonal dark-and-light bands */
-const RATTAN = (() => {
-  if (typeof document === 'undefined') return null
-  const c = document.createElement('canvas')
-  c.width = 128
-  c.height = 16
-  const g = c.getContext('2d')!
-  for (let x = -16; x < 128; x += 6) {
-    g.fillStyle = (x / 6) % 2 ? '#7a4e2a' : '#3e2412'
-    g.beginPath()
-    g.moveTo(x, 16)
-    g.lineTo(x + 6, 16)
-    g.lineTo(x + 12, 0)
-    g.lineTo(x + 6, 0)
-    g.fill()
-  }
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  t.wrapS = THREE.RepeatWrapping
-  t.repeat.set(8, 1)
-  return t
-})()
-const TRASH_LABEL = signTexture(96, 180, (g) => {
-  // washi: off-white with fibres
-  g.fillStyle = '#f3ecd9'
-  g.fillRect(0, 0, 96, 180)
-  g.strokeStyle = 'rgba(150, 130, 100, 0.25)'
-  for (let i = 0; i < 40; i++) {
-    g.beginPath()
-    g.moveTo(Math.random() * 96, Math.random() * 180)
-    g.lineTo(Math.random() * 96, Math.random() * 180)
-    g.stroke()
-  }
-  brushText(g, 'ご', 48, 52, 52, { fill: '#1e1a16', shadow: 'rgba(120,90,50,0.25)' })
-  brushText(g, 'み', 48, 112, 52, { fill: '#1e1a16', shadow: 'rgba(120,90,50,0.25)' })
-  g.fillStyle = '#b4302a'
-  g.fillRect(34, 148, 28, 22)
-  brushText(g, '屑', 48, 160, 18, { fill: '#f3ecd9' })
-})
+import { LAY_DIR } from './tuning'
 
 /**
  * The little waste basket on the bar (the owner's, 2026-11-10: the woven basket that stood on the floor by the cook, put out for the customers,
- * one between each two places, in front of their soy and wasabi): the same twill-woven bamboo and rattan rims and its strip of washi with
- * ごみ, a third the size; its shapes and looks shared by them all (the bar's batch draws them all at once). (Item 1349: the crumpled tissue
- * that was part of it, there day and night, is gone: what's in each is BasketBalls', as the customers drop them in and the floor's staff
- * empty them as the shop shuts)
+ * one between each two places, in front of their soy and wasabi): twill-woven bamboo, its mouth and foot bound in rattan, a strip of washi with
+ * ごみ on it. (Item 1869, the owner's 「垃圾桶可以在大一些且應符合比例，材質感更美化些。」: a model of its own now, blender/tablebasket.py, 1.3 times the
+ * size it was, made at the size it's drawn; its shape and pictures shared by them all.) (Item 1349: what's in each is BasketBalls', as the
+ * customers drop them in and the floor's staff empty them as the shop shuts)
  */
-const BASKET_K = 0.34
-/** how much of its height it keeps (item 283, the owner's, 2026-11-17: 「稍微短一節」): a band of its weave lower, its weave cut short with it
- * (the same cells, not squashed) */
-const BASKET_SHORT = 0.78
-const BASKET_GEO = (() => {
-  const R = TRASH_R * BASKET_K, H = TRASH_H * BASKET_K * BASKET_SHORT
-  const cut = (g: THREE.BufferGeometry) => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * BASKET_SHORT); return g }
-  const body = cut(new THREE.CylinderGeometry(R * 1.04, R * 0.86, H, 16, 1, true).translate(0, H / 2, 0))
-  const inner = cut(new THREE.CylinderGeometry(R * 0.99, R * 0.82, H - 0.006, 16, 1, true).translate(0, H / 2 + 0.003, 0))
-  const floor = new THREE.CircleGeometry(R * 0.84, 16).rotateX(-Math.PI / 2).translate(0, 0.006, 0)
-  const rim = new THREE.TorusGeometry(R * 1.04, 0.006, 5, 16).rotateX(Math.PI / 2).translate(0, H, 0)
-  const foot = new THREE.TorusGeometry(R * 0.87, 0.005, 5, 16).rotateX(Math.PI / 2).translate(0, 0.005, 0)
-  // (its strip of washi on the front, toward the customers (-z))
-  const label = new THREE.PlaneGeometry(0.03 * BASKET_SHORT, 0.057 * BASKET_SHORT).rotateY(Math.PI).translate(0, H * 0.48, -(R * 1.04 * 0.95 + 0.002))
-  return { body, inner, floor, rim, foot, label, ink: body }
-})()
-/** (item 1349) how high a basket's rim stands over the bar (its own frame): a hand comes to its mouth there */
-export const BASKET_TOP = TRASH_H * BASKET_K * BASKET_SHORT
-const BASKET_MAT = {
-  body: new THREE.MeshToonMaterial({ color: '#ffffff', map: TRASH_WEAVE }),
-  inner: new THREE.MeshToonMaterial({ color: '#9a8058', map: TRASH_WEAVE, side: THREE.BackSide }),
-  floor: new THREE.MeshToonMaterial({ color: '#6e5634' }),
-  rim: new THREE.MeshToonMaterial({ color: '#4a2e18', map: RATTAN }),
-  label: new THREE.MeshToonMaterial({ map: TRASH_LABEL }),
-  paper: new THREE.MeshToonMaterial({ color: '#f1ece0' }),
-  ink: new THREE.MeshBasicMaterial({ color: '#3b2a20', side: THREE.BackSide }),
+const BASKET_URL = import.meta.env.BASE_URL + 'models/tableBasket.glb'
+/** (item 1349) how high a basket's rim stands over the bar (its own frame; tablebasket.py's TOP): a hand comes to its mouth there */
+export const BASKET_TOP = 0.1045
+const TISSUE_MAT = new THREE.MeshToonMaterial({ color: '#f1ece0' })
+const BASKET_INK = new THREE.MeshBasicMaterial({ color: '#3b2a20' })
+/** the basket's material in the room's light, made once for its picture */
+const basketMats = new WeakMap<THREE.Material, THREE.Material>()
+function basketMat(src: THREE.MeshStandardMaterial) {
+  let t = basketMats.get(src)
+  if (!t) basketMats.set(src, t = new THREE.MeshToonMaterial({ name: src.name, map: src.map, normalMap: src.normalMap }))
+  return t
 }
 export function TableBasket() {
-  const G = BASKET_GEO, M = BASKET_MAT
+  const { nodes } = useGLTF(BASKET_URL) as unknown as { nodes: Record<string, THREE.Mesh> }
   return (
     <group>
-      <mesh geometry={G.body} material={M.body} />
-      <mesh geometry={G.inner} material={M.inner} />
-      <mesh geometry={G.ink} material={M.ink} scale={[1.04, 1.01, 1.04]} />
-      <mesh geometry={G.floor} material={M.floor} />
-      <mesh geometry={G.rim} material={M.rim} />
-      <mesh geometry={G.foot} material={M.rim} />
-      <mesh geometry={G.label} material={M.label} />
+      <mesh geometry={nodes.TableBasket.geometry} material={basketMat(nodes.TableBasket.material as THREE.MeshStandardMaterial)} />
+      <mesh geometry={nodes.TableBasketInk.geometry} material={BASKET_INK} />
     </group>
   )
 }
+useGLTF.preload(BASKET_URL)
 
 /** (item 1349) a crumpled tissue's size (the bar's frame) */
 export const TISSUE_R = 0.016
@@ -162,7 +57,7 @@ export const TISSUE_GEO = (() => {
 })()
 /** where the tissues lie in a basket (its own frame), the first two side by side on its floor, the third on them; all raised a little as it
  * holds more than are drawn (BASKET_SHOWN of BASKET_HOLD) */
-const TISSUE_IN: readonly [number, number, number][] = [[0.009, 0.021, 0.006], [-0.012, 0.022, -0.008], [0, 0.044, 0]]
+const TISSUE_IN: readonly [number, number, number][] = [[0.013, 0.019, 0.008], [-0.015, 0.02, -0.010], [0, 0.043, 0]]
 const TISSUE_LIFT = 0.007
 /** one dropped in from a customer's hand: how long its arc takes (ms), and how high it goes over the straight line (the bar's frame) */
 const TISSUE_TOSS_MS = 450
@@ -231,7 +126,7 @@ export const BasketBalls = memo(function BasketBalls({ baskets }: { baskets: num
     I.instanceMatrix.needsUpdate = true
   })
   return (
-    <instancedMesh args={[TISSUE_GEO, BASKET_MAT.paper, max]} frustumCulled={false} raycast={() => {}} name="basket-tissues"
+    <instancedMesh args={[TISSUE_GEO, TISSUE_MAT, max]} frustumCulled={false} raycast={() => {}} name="basket-tissues"
       ref={(o) => {
         ref.current = o
         if (o && !o.userData.cleared) { for (let i = 0; i < max; i++) o.setMatrixAt(i, TISSUE_GONE); o.instanceMatrix.needsUpdate = true; o.userData.cleared = true }
