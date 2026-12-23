@@ -1,10 +1,14 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { KITCHEN_DISHES } from '@/data/kitchenDishes'
-import { allPacked, BOX_CELL, boxFor, boxSize, CEDAR_SAYS, cedarPlan, packOf, PULP_SAYS, PULP_TIERS, pulpTierFor, SET_CELLS, SET_CROWD_MIN, SET_GAP, SET_SAYS, setCellOf, setFits, type SetPlace, setPlan, settleTiers } from '@/game/guests/takeoutPack'
+import { KITCHEN_DISHES, KITCHEN_IDS } from '@/data/kitchenDishes'
+import { allPacked, BOX_CELL, boxFor, boxSize, CEDAR_SAYS, cedarPlan, packOf, plainRice, PULP_SAYS, PULP_TIERS, pulpTierFor, SET_CELLS, SET_CROWD_MIN, SET_GAP, SET_SAYS, setCellOf, setFits, type SetPlace, setPlan, settleTiers } from '@/game/guests/takeoutPack'
 import { DISHES } from '@/data/menu'
 import { SERVED_SHAPES } from '@/data/servedShapes'
 import { tipIn } from '@/data/tipText'
+import { takeoutSize } from '@/game/guests/takeout'
+import { menuKindOf } from '@/game/kitchen/menuMix'
+import { entryPull, pickOrders } from '@/game/kitchen/orderPick'
+import { sideAllowed } from '@/game/kitchen/station'
 
 // (item 1780, the owner's 「做為不同種類便當的樣式，比方說玉子燒、小菜類..」)
 feature('外帶的菜裝在哪個盒子', () => {
@@ -27,9 +31,9 @@ feature('外帶的菜裝在哪個盒子', () => {
   })
 
   scenario('一張單有烤魚也有玉子燒：杉木盒裝魚、紙餐盒裝玉子燒', ({ given, when, then, and }) => {
-    given('外帶點了秋刀魚、鯖魚、玉子燒、味噌湯', (w) => { w.orders = ['Saury', 'Mackerel', 'Tamagoyaki', 'MisoSoup'] })
+    given('外帶點了秋刀魚、玉子燒、味噌湯', (w) => { w.orders = ['Saury', 'Tamagoyaki', 'MisoSoup'] })
     when('分盒', (w) => { w.pack = packOf(w.orders) })
-    then('杉木盒放兩條魚', (w) => { expect(w.pack.grilled).toBe(2); expect(w.pack.set).toBe(false) })
+    then('杉木盒放一整條魚', (w) => { expect(w.pack.grilled).toBe(1); expect(w.pack.set).toBe(false) })
     and('紙餐盒放玉子燒', (w) => { expect(w.pack.pulp).toBe('Tamagoyaki') })
   })
 
@@ -96,7 +100,7 @@ const laidWell = (plan: readonly SetPlace[]) => {
   }
 }
 
-feature('有飯的套餐外帶裝分格便當', () => {
+feature('點兩樣以上烤物的外帶裝分格便當', () => {
   scenario('菜單上的定食外帶：整份烤物進分格便當，味噌湯照舊進湯杯', ({ given, when, then, and }) => {
     given('外帶點了鹽烤秋刀魚套餐', (w) => {
       const set = DISHES[0].bases.find((b) => b.id === 'saury')!
@@ -121,23 +125,54 @@ feature('有飯的套餐外帶裝分格便當', () => {
     })
   })
 
-  scenario('有飯又有主菜才裝分格便當，其餘照舊杉木折箱', ({ then, and, but }) => {
-    then('飯糰加一條魚：分格便當（蔬菜格空著也行）', () => { expect(setFits(['Onigiri', 'Saury'])).toBe(true) })
-    and('只有魚、只有飯糰、飯糰配蔬菜：杉木折箱', () => {
-      expect(setFits(['Saury'])).toBe(false)
-      expect(setFits(['Onigiri'])).toBe(false)
-      expect(setFits(['Onigiri', 'Shishito', 'Potato'])).toBe(false)
-      expect(packOf(['Saury', 'Shishito']).set).toBe(false)
+  scenario('烤物兩樣以上裝分格便當，單點一樣放杉木折箱', ({ then, and, but }) => {
+    then('一條魚配一樣蔬菜、兩種串、飯糰配蔬菜：分格便當', () => {
+      for (const ids of [['Saury', 'Shishito'], ['Yakitori', 'PorkBelly'], ['Onigiri', 'Saury'], ['Onigiri', 'Potato'], ['Shishito', 'Potato']]) expect(setFits(ids), ids.join()).toBe(true)
     })
-    but(`哪一格放不下（飯糰超過 ${SET_CELLS.rice} 個、主菜超過 ${SET_CELLS.main} 樣、蔬菜超過 ${SET_CELLS.side} 樣）就整份放杉木折箱，不分兩盒`, () => {
+    and('單點一條魚、一串、一個飯糰：杉木折箱', () => { for (const id of KINDS) expect(setFits([id]), id).toBe(false) })
+    and('一串烤的加一份薯條：烤的只有一樣，杉木折箱加紙餐盒', () => {
+      const p = packOf(['Yakitori', 'Fries'])
+      expect(p.set).toBe(false)
+      expect(p.pulp).toBe('Fries')
+    })
+    but(`哪一格放不下（飯糰超過 ${SET_CELLS.rice} 個、其餘超過 ${SET_CELLS.main + SET_CELLS.side} 樣）就整份放杉木折箱，不分兩盒`, () => {
       expect(setFits(['Onigiri', 'Onigiri', 'Saury'])).toBe(false)
-      expect(setFits(['Onigiri', 'Yakitori', 'PorkBelly', 'Salmon'])).toBe(false)
-      expect(setFits(['Onigiri', 'Salmon', 'Potato', 'Eggplant', 'Shishito', 'KingOyster'])).toBe(false)
+      expect(setFits(['Onigiri', 'Salmon', 'Potato', 'Eggplant', 'Shishito', 'KingOyster', 'Okra'])).toBe(false)
     })
-    but('格子夠、但菜太大放不下（兩條整魚擺不進一條長格）也放杉木折箱', () => {
-      expect(setFits(['Onigiri', 'Saury', 'Mackerel'])).toBe(false)
-      expect(setFits(['Onigiri', 'Yakitori', 'PorkBelly'])).toBe(true)
+    but('格子夠、但菜太大放不下（四條整魚）也放杉木折箱', () => { expect(setFits(['Saury', 'Mackerel', 'Hokke', 'Aji'])).toBe(false) })
+  })
+
+  scenario('看起來是一份便當：前面的長格一定有菜，沒點飯糰就鋪白飯', ({ given, then, and }) => {
+    given('任兩樣烤物的每一種搭配', (w) => {
+      w.plans = KINDS.flatMap((a, i) => KINDS.slice(i).map((b) => [a, b])).flatMap((ids) => { const p = setPlan(ids); return p ? [{ ids, p }] : [] })
     })
+    then('長格都有東西', (w) => { for (const { ids, p } of w.plans) expect(p.some((x: SetPlace) => x.cell === 'main'), ids.join()).toBe(true) })
+    and('排得進的都在自己那格、不出格、不互相壓到', (w) => { for (const { p } of w.plans) laidWell(p) })
+    and('有飯糰就放飯糰，沒有就鋪白飯，不會空著', (w) => { for (const { ids, p } of w.plans) expect(plainRice(p), ids.join()).toBe(!ids.includes('Onigiri')) })
+  })
+
+  scenario('一晚的外帶三種盒子都看得到', ({ given, when, then, and }) => {
+    given('四類各七樣的菜單，兩千張外帶與外送單', (w) => {
+      let s = 7
+      const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647 }
+      const by: Record<string, string[]> = {}
+      for (const id of [...KINDS.filter((x) => !KITCHEN_IDS.has(x)), ...KITCHEN_DISHES.map((d) => d.id)]) (by[menuKindOf(id)] ??= []).push(id)
+      const menu = Object.values(by).flatMap((l) => l.slice(0, 7)).map((id) => ({ parts: [{ id }] }))
+      w.orders = Array.from({ length: 2000 }, () => {
+        const got: string[] = []
+        pickOrders(menu, Math.min(2, takeoutSize(r() < 0.5, r())), (e) => sideAllowed(got, [e.parts[0].id], false) && got.push(e.parts[0].id) > 0, r, entryPull)
+        return got
+      })
+    })
+    when('分盒', (w) => {
+      const n = { cedar: 0, set: 0, pulp: 0 }
+      for (const ids of w.orders) { const p = packOf(ids); if (p.set) n.set++; else if (p.grilled) n.cedar++; if (p.pulp) n.pulp++ }
+      const all = n.cedar + n.set + n.pulp
+      w.share = { cedar: n.cedar / all, set: n.set / all, pulp: n.pulp / all }
+    })
+    then('杉木折箱約四成', (w) => { expect(w.share.cedar).toBeGreaterThan(0.35); expect(w.share.cedar).toBeLessThan(0.5) })
+    and('分格便當三到四成', (w) => { expect(w.share.set).toBeGreaterThan(0.28); expect(w.share.set).toBeLessThan(0.42) })
+    and('紙餐盒約兩成到三成', (w) => { expect(w.share.pulp).toBeGreaterThan(0.17); expect(w.share.pulp).toBeLessThan(0.32) })
   })
 
   scenario('菜單上每一種烤物，只要有飯有主菜，都裝得進分格便當', ({ then, and }) => {

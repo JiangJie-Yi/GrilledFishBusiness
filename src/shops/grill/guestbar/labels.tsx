@@ -11,7 +11,7 @@ import type { Face } from '@/game/guests/guestFace'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
 import { joySound, usePanelSound } from '@/ui/kit/uiSound'
 import { useEsc } from '@/ui/kit/useEsc'
-import { FolkFigure, folkSpec, GRIP_SIDE } from '@/scene/people/FolkFigure'
+import { FolkFigure, folkSpec, GRIP_SIDE, type DashHand } from '@/scene/people/FolkFigure'
 import { moodOf } from '@/scene/people/people'
 import type { Lang } from '@/data/i18n'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
@@ -28,10 +28,12 @@ import { FOLK_FIT } from './decorTex'
 // hot updates no longer run this file again)
 import type { Shown } from './seats'
 import { SIP_S, SOUP_SIP_S } from './service'
+import { dashHand } from './condiments'
 import { HELD_CUP_R, HeldCup, PulledCup } from '@/shops/grill/decor/cupTube'
 import { PULL_TUG, TOSS_LET, cupFull, pullTurn, waterBeat } from '@/game/guests/waterErrand'
 import { waterLeft } from '@/game/service/waterCups'
 import { toastK, toastSipK } from '@/game/guests/motionCues'
+import { useTvWatching } from '@/shops/grill/roasting/tvRound'
 import type { GlyphId } from '@/ui/art/glyphs'
 import { money } from '@/data/currency'
 
@@ -54,6 +56,8 @@ export const GuestLabel = memo(function GuestLabel({ id, y, dots, rating, angry,
   onEl: (id: number, el: HTMLElement | null) => void; lang: Lang }) {
   // (what they're saying, read here from ui/speechStore: only this label drawn again as it changes, not the bar, nor the page)
   const say = useSaid(id)
+  // (item 1857: up at the TV, not waiting with nothing to do: no dots)
+  const atTv = useTvWatching(id)
   const at = useMemo(() => [0, y, 0] as [number, number, number], [y])
   // (loved it (item 209): a burst of hearts and stars out of their face as it shows, and a little bell's ding heard)
   const loved = face === 'love'
@@ -65,7 +69,7 @@ export const GuestLabel = memo(function GuestLabel({ id, y, dots, rating, angry,
         {/* (a bubble only while there's something to say (the owner's): a line, or the dots of waiting to order; their kind over it in
             yellow, no number; nothing at all over someone just sitting there, not even their name) */}
         {say ? <Say key={say.key} text={say.text} who={name} heart={partner} ms={say.ms} pace={guestPace(id)} breath={guestBreath(id)} />
-          : dots && <span className="g3-bubble"><b className="say-who">{partner && <i className="say-heart"><Glyph id="heart" size="0.9em" /></i>}{name}</b>…</span>}
+          : dots && !atTv && <span className="g3-bubble"><b className="say-who">{partner && <i className="say-heart"><Glyph id="heart" size="0.9em" /></i>}{name}</b>…</span>}
         {face && <MoodFace key={face} face={face} />}
         {rating === null && !angry && <CalmButton id={id} lang={lang} />}
         {loved && (
@@ -234,6 +238,7 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
   // (item 1529: a toast's sip held as the drink's up for it (game/guests/motionCues))
   const sipK = () => (s.sipAt === undefined ? -1 : toastSipK(clock.current - s.sipAt, SIP_S, !!s.toast))
   const sat = s.phase === 'sit'
+  const dashOut = useMemo<DashHand>(() => ({ out: 0, held: false, tip: 0, at: new THREE.Vector3(), look: new THREE.Vector3() }), [])
   // (and the empty taken along to the fridge for the next one (item 210))
   const refill = s.phase === 'wcGo' && s.wc?.who === 'drink'
   // (item 1717: at the water dispenser, a cup in hand: filled under the tap, drunk there, or taken back to their place; there, sipped as a
@@ -264,6 +269,7 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
     heldBy={waterHeld ? GRIP_SIDE + HELD_CUP_R / (STAFF_SCALE * folkSpec(s.id).size) : 0}
     // (item 1565: the dish off the grill's bites only while it's that they're eating (FED); their rice or a dish from the stove, their own pace)
     sip={() => (s.phase === 'sit' && (s.drink || water) ? sipK() : -1)} drinkAt={() => (s.drink ? drinkOf(s.seat, cup) : water ? drinkOf(s.seat, false) : null)} bite={() => (FED.has(s.id) ? EAT_PHASE.get(s.id) : undefined)}
+    dash={() => (s.phase === 'sit' ? dashHand(s.id, clock.current, dashOut) : null)}
     soup={() => (s.phase === 'sit' && s.soupSipAt !== undefined ? (clock.current - s.soupSipAt) / SOUP_SIP_S : -1)} soupAt={() => soupOf?.(s.seat) ?? null}
     soupKey={s.phase === 'sit' ? `soup:${s.seat}` : undefined} fume={() => FUMING.get(s.id) ?? 0}
     // (item 1565: the chopsticks to what they're eating: the plate off the grill; else their rice or a dish from the stove; and taken up off

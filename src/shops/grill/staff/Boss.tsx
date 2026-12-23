@@ -5603,7 +5603,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1264: where he is (last frame's, as drawn), and whether he's in the shop and his own just now, for a word with his staff with the
     // shop shut (staff/closedTalk's): not at his futon, the bath, the shrine or the till's seat on his way, not out to a cat, not carried, not
     // out on a job (another figure of him walks it), not in the editor)
-    OWNER_AT.x = m.matrixWorld.elements[12]; OWNER_AT.z = m.matrixWorld.elements[14]; OWNER_AT.act = act
+    OWNER_AT.x = m.matrixWorld.elements[12]; OWNER_AT.y = m.matrixWorld.elements[13]; OWNER_AT.z = m.matrixWorld.elements[14]; OWNER_AT.act = act
     // (item 1347, the owner's 「老闆在閒置時一直在擦桌子?」: the board wants wiping once it's been used, something on it or the shop open (his
     // second cook at it); his wiping (what he's doing in the end, at the board: not taken off it to his futon, a carry, a word) sees it clean,
     // three rounds of his cloth, and it's left be till it's used again)

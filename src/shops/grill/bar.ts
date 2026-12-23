@@ -162,6 +162,8 @@ export const CHOPS_UP = keep(import.meta.hot, 'CHOPS_UP', new Set<number>())
 /** the customers with food before them just now, on their own plate at the bar (Roasting keeps it): only they're drawn eating, chopsticks in
  * hand (the owner's: waiting for the next dish, they went on picking at an empty plate) */
 export const FED = keep(import.meta.hot, 'FED', new Set<number>())
+/** (item 1870) the customers with the shared soy or seven spice in hand just now (guestbar/condiments keeps it): their food lies as it is till it's back */
+export const DASHING = keep(import.meta.hot, 'DASHING', new Set<number>())
 /** (item 1565) the customers eating what's been set at their place besides (their rice, their soup, a dish from the stove: Roasting's
  * sideUntil, which keeps them till it's eaten): drawn eating it, the rice or the dish with their chopsticks, and up to wipe their mouth only
  * once it's done (they wiped it and got up the moment their last order was set down, uneaten, as the owner saw: 「筷子也沒拿」) */
