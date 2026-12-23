@@ -86,8 +86,9 @@ export function behindRoomTemplates(): THREE.Mesh[] {
   return [new THREE.Mesh(g, BARE), copies, ...ROOM.map((m) => new THREE.Mesh(g, m)), bareTemplate()]
 }
 
-/** how many draws were left out of the last frame, how many things are behind the room just now; how many times all were put back, and asked */
-export const BEHIND = { left: 0, hidden: 0, resets: 0, asked: 0, off: false }
+/** how many draws were left out of the last frame, how many things are behind the room just now; how many times all were put back, and asked. `short`:
+ * what's kept of the room (scene/render/keptRoom) isn't among what's drawn this frame; `wants`: it's to be in the next one, for the room to be noted */
+export const BEHIND = { left: 0, hidden: 0, resets: 0, asked: 0, off: false, short: false, wants: false }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __behind: BEHIND })
 
 const KEY = Symbol.for('jgs-behind-room')
@@ -199,6 +200,7 @@ export function leaveOutHidden(r: THREE.WebGLRenderer) {
     // (more of the room merged since what shows was asked about (it's made some while after the page loads): that all asked about again)
     if (grown) { grown = false; if (seenAny) { forget(now); due.length = 0; lookAt = now } }
     if (BEHIND.off || due.length || open.length || now < lookAt) return
+    if ((BEHIND.wants = BEHIND.short)) return
     if (filled && now - seenAt > AGAIN_MS) forget(now)
     // (what's gone from the scene meanwhile let go of)
     for (const o of hidden.keys()) if (!shownIn(o, main!)) hidden.delete(o)

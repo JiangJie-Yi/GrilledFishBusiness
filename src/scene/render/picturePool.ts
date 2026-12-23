@@ -86,14 +86,26 @@ type Pool = { mat: Any; slots: Slot[]; pics: THREE.Texture[]; uv: THREE.Matrix3[
   /** each place's picture as it was last laid, and how */
   laidBy: (THREE.Texture | null)[]; laid: Float64Array
   /** which frame it's in its turn (follow), and for how many more each place is brought up every one: its look seen changing */
-  turn: number; busy: Uint8Array }
+  turn: number; busy: Uint8Array
+  /** (item 1833: poolTurned) each place as that last told of it: its picture and which painting of it, its numbers (TOLD of them) */
+  shown: (THREE.Texture | null)[]; painted: Float64Array; told: Float64Array }
 // (kept through a hot update of this file, as the merge's own are)
 const POOLS = keep(import.meta.hot, 'POOLS', new WeakMap<THREE.Object3D, Pool>())
 const fill = <T>(make: () => T) => Array.from({ length: POOL }, make)
+/** (item 1833) the pictures written onto on the graphics card itself (WebGLRenderer.copyTextureToTexture: the few rows of the till's clock, till/Ipad),
+ * how many times each: their `version` goes by the whole ones sent, and says nothing of it */
+const WRITTEN = keep(import.meta.hot, 'WRITTEN', new WeakMap<THREE.Texture, number>())
+/** a picture's been written onto there (scene/render/keptRoom, which has the renderer) */
+export function wroteOn(t: THREE.Texture) { WRITTEN.set(t, (WRITTEN.get(t) ?? 0) + 1) }
+/** which painting of a picture the card has: another number each time any of it's other than it was */
+export const paintingOf = (t: THREE.Texture) => t.version + (WRITTEN.get(t) ?? 0)
+/** how many numbers a place is told of by: its colour, its glow, its finish; then how its picture's laid, the last LAID of them */
+const TOLD = 15, LAID = 6
 /** how many pools have been made: each begins its turns (follow) a frame after the one before it, so they aren't all due in one */
 let made = 0
 const emptyPool = (mat: Any, slots: Slot[]): Pool => ({ mat, slots, pics: fill(() => WHITE_MAP as THREE.Texture), uv: fill(() => new THREE.Matrix3()), tint: fill(() => new THREE.Color(1, 1, 1)),
-  glow: fill(() => new THREE.Vector4()), finish: fill(() => new THREE.Vector2(1, 0)), laidBy: fill(() => null), laid: new Float64Array(7 * POOL), turn: made++, busy: new Uint8Array(POOL) })
+  glow: fill(() => new THREE.Vector4()), finish: fill(() => new THREE.Vector2(1, 0)), laidBy: fill(() => null), laid: new Float64Array(7 * POOL), turn: made++, busy: new Uint8Array(POOL),
+  shown: fill(() => null), painted: new Float64Array(POOL), told: new Float64Array(TOLD * POOL) })
 
 /** a place's picture laid as its own offset, repeat and turn have it (worked out again only as they change) */
 function lay(p: Pool, i: number, t: THREE.Texture): boolean {
@@ -142,6 +154,34 @@ function follow(this: THREE.Object3D) {
     // (its picture put in its place all the same: one let go of isn't drawn, and sent up, again)
     else p.pics[i] = s.live ? (((s.mat as Any).map ?? WHITE_MAP) as THREE.Texture) : s.map
   }
+}
+
+/** (item 1833) a colour, a glow, a finish as good as another to the eye: a step or two of the screen's 255 apart at the most (one easing toward its
+ * end for ever is there) */
+export const asGood = (a: number, b: number) => a === b || Math.abs(a - b) <= Math.max(3e-4, 0.018 * Math.max(Math.abs(a), Math.abs(b)))
+/** (item 1833) for scene/render/keptRoom, which doesn't draw a pool it has kept: its pictures (null: not a pool); and its places brought up as
+ * if it were drawn, those shown otherwise than as this last told of them given back (its colour, its glow, its picture another or painted again) */
+export const poolPictures = (mesh: THREE.Object3D): readonly THREE.Texture[] | null => POOLS.get(mesh)?.pics ?? null
+const NONE: Slot[] = [], PLACE = new Float64Array(TOLD)
+export function poolTurned(mesh: THREE.Object3D): Slot[] {
+  const p = POOLS.get(mesh)
+  if (!p) return NONE
+  follow.call(mesh)
+  let out = NONE
+  for (let i = 0; i < p.slots.length; i++) {
+    if (p.slots[i].drawn <= 0) continue
+    const t = p.pics[i], c = p.tint[i], g = p.glow[i], f = p.finish[i], u = p.uv[i].elements, was = p.told, at = TOLD * i, x = PLACE
+    x[0] = c.r; x[1] = c.g; x[2] = c.b; x[3] = g.x; x[4] = g.y; x[5] = g.z; x[6] = g.w; x[7] = f.x; x[8] = f.y
+    x[9] = u[0]; x[10] = u[1]; x[11] = u[3]; x[12] = u[4]; x[13] = u[6]; x[14] = u[7]
+    const painting = paintingOf(t)
+    let same = p.shown[i] === t && p.painted[i] === painting
+    for (let j = 0; same && j < TOLD; j++) same = j < TOLD - LAID ? asGood(x[j], was[at + j]) : x[j] === was[at + j]
+    if (same) continue
+    was.set(x, at); p.shown[i] = t; p.painted[i] = painting
+    if (out === NONE) out = []
+    out.push(p.slots[i])
+  }
+  return out
 }
 
 /** one of eight read, the seven others not: each by its own branch, told how fast the picture runs over the screen beforehand (read in a branch

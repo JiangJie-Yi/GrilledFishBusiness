@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { POOL, deal, dropPool, forgetPools, poolKind, poolMesh, poolReady, poolTemplates, strayed } from '@/scene/render/picturePool'
+import { POOL, deal, dropPool, forgetPools, poolKind, poolMesh, poolPictures, poolReady, poolTemplates, poolTurned, strayed } from '@/scene/render/picturePool'
 import { WHITE_MAP, normalizeMaterial } from '@/scene/render/materialNormalize'
 
 const steps = new THREE.DataTexture(new Uint8Array(4), 1, 1)
@@ -114,6 +114,25 @@ feature('各有一張圖的靜物合在一起畫', () => {
     })
     when('圖往右移', (w) => { w.wood.offset.x = 0.25; for (let i = 0; i < 3; i++) drawn(w.mesh) })
     then('最多三格就跟上', (w) => { expect((w.sent.jgsUv.value[0] as THREE.Matrix3).elements[6]).toBe(0.25) })
+  })
+
+  scenario('鏡頭停著、整池留著不重畫時，說得出哪一塊變了（第 1833 項第二輪）', ({ given, when, then, and }) => {
+    /** the places told of over the next three frames (one that's not been changing is looked at every third) */
+    const told = (w: Record<string, any>) => [0, 1, 2].flatMap(() => poolTurned(w.mesh)).map((s) => w.slots.indexOf(s))
+    given('一塊招牌、一塊黑板、兩塊用同一張圖的木板，合在一池，都看過一次', (w) => {
+      w.sign = toon({ emissive: '#ffffff', emissiveIntensity: 0.5 }); w.slate = toon(); w.wood = picture()
+      Object.assign(w, poolMesh(geo(), [[w.sign], [w.slate], [toon({ map: w.wood }), toon({ map: w.wood })]]))
+      expect(told(w).sort()).toEqual([0, 1, 2])
+      expect(poolPictures(w.mesh)?.slice(0, 3)).toEqual([w.sign.map, w.slate.map, w.wood]); expect(poolPictures(new THREE.Mesh())).toBeNull()
+    })
+    then('沒人動，就什麼都不說', (w) => { expect(told(w)).toEqual([]); expect(told(w)).toEqual([]) })
+    when('招牌熄燈', (w) => { w.sign.emissiveIntensity = 0 })
+    then('只說招牌，說一次', (w) => { expect(told(w)).toEqual([0]); expect(told(w)).toEqual([]) })
+    when('黑板擦掉重寫：同一張圖重畫', (w) => { w.slate.map.needsUpdate = true })
+    then('只說黑板', (w) => { expect(told(w)).toEqual([1]); expect(told(w)).toEqual([]) })
+    when('黑板換一張圖，木板的圖往右移', (w) => { w.slate.map = picture('菜單'); w.wood.offset.x = 0.25 })
+    then('兩樣都說', (w) => { expect(told(w).sort()).toEqual([1, 2]); expect(told(w)).toEqual([]) })
+    and('拿走了的不說：它留下的位置由合併那邊管', (w) => { w.slots[0].drawn = 0; w.sign.emissiveIntensity = 1; expect(told(w)).toEqual([]) })
   })
 
   scenario('著色程式在載入時就編好，營業中不編新的', ({ given, when, then, and }) => {

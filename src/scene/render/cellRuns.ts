@@ -30,6 +30,8 @@ export const CELLS = new WeakMap<THREE.Object3D, CellRuns>()
 /** on: the stretches out of view left out (dev: `__cellRuns.on = false` draws each look whole, to set one against the other in the same page) */
 export const CELL_DRAW = { on: true }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __cellRuns: CELL_DRAW })
+/** (item 1833) set while only a part of the picture's drawn (scene/render/keptRoom): whether a stretch is in it */
+export const CELL_ONLY: { test: ((mesh: THREE.Object3D, k: number) => boolean) | null } = { test: null }
 
 /** a stretch's box grown to take in a sphere (in the mesh's own frame): a piece moved along and put back where it stands */
 export function growCell(c: CellRuns, k: number, s: THREE.Sphere) {
@@ -84,7 +86,7 @@ export function cellDrawing(r: THREE.WebGLRenderer) {
     runs = 0
     let drawn = 0
     for (let k = 0; k < n; k++) {
-      if (c.count[k] === 0 || !seen(c, k, world) || (shadow && unlit(c, k, world, sun))) continue
+      if (c.count[k] === 0 || (CELL_ONLY.test !== null && !CELL_ONLY.test(object, k)) || !seen(c, k, world) || (shadow && unlit(c, k, world, sun))) continue
       drawn += c.count[k]
       // (one following on from the last run: the same run, longer)
       if (runs > 0 && firsts[runs - 1] + counts[runs - 1] === c.first[k]) counts[runs - 1] += c.count[k]

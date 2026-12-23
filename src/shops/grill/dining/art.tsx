@@ -765,11 +765,13 @@ export function Framed({ art }: { art: ArtKey }) {
         <planeGeometry args={[OW, OH]} />
         <meshToonMaterial color="#e2d5b6" />
       </mesh>
-      <mesh position-x={-0.0165} rotation-y={-Math.PI / 2}>
+      {/* (item 1833: each 3 mm before the last. A millimetre, and less, was nearer than the depths tell apart from across the room: the dark frame showed
+          through the print in blots) */}
+      <mesh position-x={-0.0185} rotation-y={-Math.PI / 2}>
         <planeGeometry args={[W + 0.008, H + 0.008]} />
         <meshToonMaterial color="#5b4330" />
       </mesh>
-      <mesh position-x={-0.0172} rotation-y={-Math.PI / 2}>
+      <mesh position-x={-0.0215} rotation-y={-Math.PI / 2}>
         <planeGeometry args={[W, H]} />
         <meshToonMaterial color="#ffffff" map={ART[art]} />
       </mesh>

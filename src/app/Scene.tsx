@@ -26,6 +26,7 @@ import { cloudNow } from '@/scene/effects/rainGlsl'
 import { WIND_NOW } from '@/shops/grill/guestbar/windNow'
 import { setStudioLight } from '@/scene/render/studio'
 import { setIndoorDaylight, setIndoorFlash, setIndoorTone } from '@/scene/render/indoorSun'
+import { KEPT } from '@/scene/render/keptRoom'
 import { useAtRest } from '@/scene/interact/atRest'
 import { CamFlight, STEP_MAX } from '@/scene/interact/camFlight'
 import { fitAll, leanOf } from '@/scene/interact/frameFit'
@@ -200,6 +201,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   const camera = useThree((s) => s.camera)
   // while the kitchen's being tried out (the shop's closed) the view is held at camera 1; edit mode, and the shop being open, leave it free
   const editing = useEditSel((s) => s.on)
+  // (item 1833: while things are dragged about and dressed otherwise, all of the room drawn every frame, as ever: scene/render/keptRoom)
+  useEffect(() => { KEPT.off = editing; return () => { KEPT.off = false } }, [editing])
   const lockView = holdsCameraOne(modeOf(ai, research), editing) && !!DISHES[active].roast && !(import.meta.env.DEV && (window as unknown as { __freeCam?: boolean }).__freeCam)
   const lockRef = useRef(lockView)
   lockRef.current = lockView

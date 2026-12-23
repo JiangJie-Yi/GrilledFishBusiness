@@ -11,7 +11,7 @@ import { DORM_LAYER, FLOOR, lightsBoth } from '@/scene/props/floors'
 import { VIEW_SPOTS, viewKey, viewName, type ViewId } from '@/data/views'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { OVERVIEW_TARGET } from '@/app/camera'
-import { CASTER_R, SUN_MAP, SUN_ROOM, setIndoorBox, setIndoorOccluder, setIndoorWindow, setIndoorWindowOpen, sunLeavesOutMesh } from '@/scene/render/indoorSun'
+import { CASTER_R, SUN_MAP, SUN_ROOM, WINDOW_SWINGS, setIndoorBox, setIndoorOccluder, setIndoorWindow, setIndoorWindowOpen, sunLeavesOutMesh } from '@/scene/render/indoorSun'
 import { BLIND, ROUND_AIR } from '@/shops/grill/dining/roundWindow'
 import { DOOR_OPEN, FACADE_DROP } from '@/shops/grill/guestbar/shopFront'
 import { OUT_NOW, asDrawn } from '@/scene/render/worldMerge'
@@ -109,6 +109,7 @@ const TILL_BODY = { min: [-0.725, -0.12, 2.365] as THREE.Vector3Tuple, max: [0.1
 const ROUND_SHUT = 0.92, ROUND_OPENED = 1.25, ROUND_FILL = 2.2, ROUND_FILL_SHUT = 0.18, BLIND_HALF = 0.4375
 /** (item 1255) the door's: shut, its frosted glass and lattice let some of the street's light in, and little spill; open, all of it */
 const DOOR_SHUT = 0.7, DOOR_OPENED = 1.05, DOOR_FILL = 1.6, DOOR_FILL_SHUT = 0.1
+WINDOW_SWINGS.set(1, { shut: [DOOR_SHUT, DOOR_FILL * DOOR_FILL_SHUT], open: [DOOR_OPENED, DOOR_FILL] })
 const INV = new THREE.Matrix4(), TO_ROOM = new THREE.Matrix4(), TILL_BOX = new THREE.Box3(), PART_BOX = new THREE.Box3()
 /** sets them, once the room's floor is there (its frame the shop's); taken away as it's gone */
 // (item 1250, 1255: and each frame how open the round window and the door are, for how much of their light comes in)
