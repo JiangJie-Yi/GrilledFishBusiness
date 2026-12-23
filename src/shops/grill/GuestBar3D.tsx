@@ -8293,10 +8293,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1832: the doors just open, not before the grill's said whether the fire wants anything: off for the rice the moment they opened,
           // the fire out, the first charcoal waited for him to be back from the cooker)
           && !(open && FIRE_TEND.at < SHOP.openedAt && performance.now() - SHOP.openedAt < FIRE_LOOK_MS)) {
-          // (item 1844: the second cook plating with no third: the orders waiting in their stores are his to fetch as well, among the rest here;
-          // `theirs`: what he takes up now is something else somebody's waiting on, or an odd job: his turn for the orders next)
-          const fetchNow = fetchTurn({ lone: !!plater && FETCHER.id === plater.id, due: open && !SHOP.leaving ? FETCHER.due : null, fetched: FETCHER.fetched, held: pl.held ?? 0,
-            plates: PLATING.stock + PLATING.coming, racks: PLATE_RACK.n + LOW_RACK.n, onFire: OWNER_GRILL.over })
+          // (`theirs`, item 1844: what he takes up now is something else somebody's waiting on, or an odd job: his turn for the orders next)
           let theirs = true
           pl.t = 0
           // (item 835: how long the oldest of each of his three jobs for those sat at the bar has been waited on (ms), -1 none he can take now)
@@ -8314,6 +8311,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // always older than the sake asked for at the bar, so with him at the stove 30 to 55 minutes at a time, 6 of 19 were never poured)
           const mNow = minutesNow()
           const pourFirst = atBar && !sakeJob.current && sakeOverdue(SAKE.want.map((g) => (guestSeat(g) >= 0 ? mNow - (SAKE_MIN.get(g) ?? mNow) : -1)))
+          // (a pot to be put on: the day's first of each, and one empty (the soup's run low) with someone sat waiting on it)
+          const cooks = open && !SHOP.leaving, ricePot = cooks && riceGoes(RICE.kama) && anyInStock(['Onigiri']), soupPot = cooks && anyInStock(['MisoSoup'])
+          const firstRice = ricePot && !dayPrep.current.rice, firstSoup = soupPot && !dayPrep.current.soup && soupGoes(SOUP.pot)
+          const riceWaited = ricePot && BOWLS.want.some((x) => x.rice && guestSeat(x.guest) >= 0)
+          const soupWaited = soupPot && (soupGoes(SOUP.pot) || topUpGoes(SOUP.pot, SOUP.left)) && BOWLS.want.some((x) => x.soup && guestSeat(x.guest) >= 0)
+          // (item 1844: the second cook plating with no third: the orders waiting in their stores are his to fetch as well, among the rest here)
+          const fetchNow = fetchTurn({ lone: !!plater && FETCHER.id === plater.id, due: cooks ? FETCHER.due : null, fetched: FETCHER.fetched, held: pl.held ?? 0,
+            pots: firstRice || firstSoup || riceWaited || soupWaited || pourFirst, plates: PLATING.stock + PLATING.coming, racks: PLATE_RACK.n + LOW_RACK.n, onFire: OWNER_GRILL.over })
           if (open && !SHOP.leaving && FIRE_TEND.want && !FIRE_TEND.done && !(OWNER_OUT.by === 'coal' && FIRE_TEND.want !== 'water')) {
             // (the fire's asked for, first of all: charcoal out of the crate or the bed raked over, with the irons in the bay (item 1832: not with the
             // owner off to it himself already; waiting only for his fire to be clear, he leaves it to them), or water from the bucket on the table by it)
@@ -8344,25 +8349,25 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           } else if (fetchNow === 'first') {
             // (nothing raw on the board: he stands there, and the grill sends him as it looks round next (Roasting's runChef))
             pl.held = (pl.held ?? 0) + PICK_S
-          } else if (open && !SHOP.leaving && !dayPrep.current.rice && riceGoes(RICE.kama) && anyInStock(['Onigiri'])) {
+          } else if (firstRice) {
             // (item 837, the Tester window's: the day's first pot of rice put on first thing, before the plates: the plates went first, then
             // only with no one waiting, and the day's rice was ready 45 to 77 minutes after the doors opened, the soup 57 to 89, the first to
             // ask for them going without. The rice the longest to come, its cooking going on by itself once it's on; the plates are wanted only
             // once the first fish is off the fire, a good while after the first order)
             riceRun()
-          } else if (open && !SHOP.leaving && !dayPrep.current.soup && soupGoes(SOUP.pot) && anyInStock(['MisoSoup'])) {
+          } else if (firstSoup) {
             soupRun()
           } else if (open && !SHOP.leaving && platerGoes(PLATING.stock, PLATING.coming, PLATE_RACK.n + LOW_RACK.n)) {
             // (the plating place running low: plates before anything else but the fire, nothing done coming off the fire can be served without
             // one (item 207); seen to as it runs low, not once it's bare, and before a late dish or a pour of sake (item 630: bare 45% of a
             // rush, and a third of the time still with it after the sake, the third cook off at a station while the low rack stood full))
             goPlates()
-          } else if (!pourFirst && open && !SHOP.leaving && riceGoes(RICE.kama) && anyInStock(['Onigiri']) && BOWLS.want.some((x) => x.rice && guestSeat(x.guest) >= 0)) {
+          } else if (!pourFirst && riceWaited) {
             // (item 835, the Tester window's: the rice's pot empty with someone sat waiting on a bowl of it: put on next, after the fire and the
             // plates; at the bottom of his list (below the late dishes, the sake, the bowls, the till and the skewers) it stood empty five hours
             // of a rush's evening, its bowls never filled. The longest to come (washed, then cooked), so the first of the two)
             riceRun()
-          } else if (!pourFirst && open && !SHOP.leaving && (soupGoes(SOUP.pot) || topUpGoes(SOUP.pot, SOUP.left)) && anyInStock(['MisoSoup']) && BOWLS.want.some((x) => x.soup && guestSeat(x.guest) >= 0)) {
+          } else if (!pourFirst && soupWaited) {
             soupRun()
           } else if (!pourFirst && jobAges.bowls >= 0 && jobAges.bowls >= jobAges.kitchen && jobAges.bowls >= jobAges.sake) {
             // (item 835: a customer's bowls, a dish off the stove, the fryer or the board, and a tokkuri: whichever's been waited on longest

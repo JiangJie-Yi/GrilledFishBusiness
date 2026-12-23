@@ -4,7 +4,7 @@ import { FETCH_HOLD, fetchTurn, platerFree, platerOf } from '@/game/kitchen/kitc
 
 const HOUSE = { id: 'house-chef', role: 'chef' }
 /** (item 1844) an evening's moment for the second cook on his own: orders in their stores, nothing raw on the board, plates enough, food on the fire */
-const LONE = { lone: true, due: 'bare' as null | 'some' | 'bare', fetched: false, held: 0, plates: 5, racks: 20, onFire: 2 }
+const LONE = { lone: true, due: 'bare' as null | 'some' | 'bare', fetched: false, held: 0, pots: false, plates: 5, racks: 20, onFire: 2 }
 feature('內場分工：老闆掌爐、二廚取料穿串、三廚擺盤顧火', () => {
   scenario('有三廚時由三廚擺盤、顧火', ({ given, then }) => {
     given('雇了二廚與三廚', (w) => { w.crew = [{ id: 'a', role: 'chef' }, { id: 'b', role: 'sous' }] })
@@ -36,6 +36,12 @@ feature('內場分工：老闆掌爐、二廚取料穿串、三廚擺盤顧火',
       }
     })
     then('一趟料、一件別的', (w) => { expect(w.did.join('')).toBe('料別料別料別料別') })
+  })
+  // (measured on a busy night with the orders before the pots too: the rice 20 of the game's minutes later than before, the soup 16)
+  scenario('飯鍋、湯鍋空著有人在等，或酒等很久了，先做這些再去拿料', ({ then, but, and }) => {
+    then('鍋子先開', () => { expect(fetchTurn({ ...LONE, pots: true })).toBe('after') })
+    but('鍋子都好了就先去拿料', () => { expect(fetchTurn({ ...LONE, pots: false })).toBe('first') })
+    and('盤子沒了也先開鍋子', () => { expect(fetchTurn({ ...LONE, pots: true, plates: 0 })).toBe('after') })
   })
   scenario('火上有東西、裝盤處一個盤子都沒有時，先拿盤子再去拿料', ({ then, but, and }) => {
     then('先拿盤子', () => { expect(fetchTurn({ ...LONE, plates: 0 })).toBe('plates') })

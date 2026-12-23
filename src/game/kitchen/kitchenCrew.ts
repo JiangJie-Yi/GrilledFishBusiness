@@ -23,13 +23,16 @@ export const FETCH_HOLD = 2
  * board and the fire bare for as long as 43 s, a stir of the soup and the daikon before them.
  * With nothing raw on the board (`bare`) they come `first`, before what else somebody's waiting on, and turn about with it: just back from them
  * (`fetched`), one of those. Otherwise `after` those, before the odd jobs of a quiet moment. `plates`: the plating place bare with food on the fire,
- * plates for it before he goes. `null`: nothing to fetch, a third cook there, or he's stood waiting too long (`held`): as without them.
+ * plates for it before he goes. A pot to be put on (`pots`: the day's first of rice and of soup, one empty with somebody sat waiting on it, a tokkuri
+ * long asked for) goes before them all the same: soon done, seldom, and the whole bar waits on the one pot (fetched first, a busy night's rice came 20
+ * of the game's minutes later than before and the soup 16). `null`: nothing to fetch, a third cook there, or he's stood waiting too long (`held`): as
+ * without them.
  */
-export function fetchTurn(s: { lone: boolean; due: null | 'some' | 'bare'; fetched: boolean; held: number
+export function fetchTurn(s: { lone: boolean; due: null | 'some' | 'bare'; fetched: boolean; held: number; pots: boolean
   /** clean plates at the plating place or on their way to it, those in the racks, and what's on the fire */
   plates: number; racks: number; onFire: number }): 'plates' | 'first' | 'after' | null {
   if (!s.lone || !s.due || s.held >= FETCH_HOLD) return null
-  if (s.due === 'some' || s.fetched) return 'after'
+  if (s.due === 'some' || s.fetched || s.pots) return 'after'
   return s.plates <= 0 && s.racks > 0 && s.onFire > 0 ? 'plates' : 'first'
 }
 
