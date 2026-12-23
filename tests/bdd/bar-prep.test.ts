@@ -1,18 +1,18 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { barReady, closeJob, papersToLay, prepJob, sweepJob, TIDY_S, type BarRound, type PrepJob } from '@/game/service/barPrep'
+import { barReady, papersToLay, prepJob, sweepJob, TIDY_S, type BarRound, type PrepJob } from '@/game/service/barPrep'
 import { paperLen } from '@/game/service/barPaper'
 
 // (item 1237, the owner's 「這邊需要注意一下，外場在整理的時候是店一結束外場會把桌檯上的餐桌紙都收光，等到要開業時才會擦過一遍再全部鋪上。」)
 // A bar of places in a row, one unit apart; the floor's servers off one list (game/service/barPrep), a step of 0.05 s at a time: walking
 // a unit a second to the place they've taken, then the beats there (game/service/barPaper's)
-type Kind = 'take' | 'wipe' | 'lay'
+type Kind = 'wipe' | 'lay'
 type Done = { t: number; who: number; kind: Kind; seat: number }
 type Who = { at: number; from: number; seat: number; kind: Kind; left: number }
 
-function run(seats: number, who: { at: number; from?: number }[], shut: boolean, down: number[] = []) {
+function run(seats: number, who: { at: number; from?: number }[], down: number[] = []) {
   const away = new Set<number>(), wiped = new Set<number>()
-  for (let s = 0; s < seats; s++) if (shut ? !down.includes(s) : false) away.add(s)
+  for (let s = 0; s < seats; s++) if (!down.includes(s)) away.add(s)
   const ws: Who[] = who.map((w) => ({ at: w.at, from: w.from ?? 0, seat: -1, kind: 'wipe', left: 0 }))
   const done: Done[] = [], chosen: Done[] = [], clash: string[] = []
   const job: PrepJob = { seat: -1, lay: false }
@@ -23,22 +23,15 @@ function run(seats: number, who: { at: number; from?: number }[], shut: boolean,
       me = i
       if (t < w.from) return
       if (w.seat < 0) {
-        if (!shut) {
-          const n = closeJob(r)
-          if (n < 0) return
-          w.seat = n; w.kind = 'take'
-        } else {
-          if (!prepJob(r, job)) return
-          w.seat = job.seat; w.kind = job.lay ? 'lay' : 'wipe'
-        }
+        if (!prepJob(r, job)) return
+        w.seat = job.seat; w.kind = job.lay ? 'lay' : 'wipe'
         chosen.push({ t, who: i, kind: w.kind, seat: w.seat })
-        const beats = w.kind === 'take' ? paperLen(true, false, false) : w.kind === 'lay' ? paperLen(false, true, false) : paperLen(!away.has(w.seat), false, true)
+        const beats = w.kind === 'lay' ? paperLen(false, true, false) : paperLen(!away.has(w.seat), false, true)
         w.left = Math.abs(w.at - w.seat) + beats
         w.at = w.seat
       }
       w.left -= 0.05
       if (w.left > 1e-9) return
-      if (w.kind === 'take') away.add(w.seat)
       if (w.kind === 'wipe') { away.add(w.seat); wiped.add(w.seat) }
       if (w.kind === 'lay') away.delete(w.seat)
       done.push({ t, who: i, kind: w.kind, seat: w.seat })
@@ -50,22 +43,9 @@ function run(seats: number, who: { at: number; from?: number }[], shut: boolean,
   return { away, wiped, done, chosen, clash }
 }
 
-feature('外場收、擦、鋪餐桌紙：打烊收光，開店前先全部擦過再全部鋪上，大家一起做', () => {
-  scenario('打烊：每個座位的紙都收走，檯面整晚是空的', ({ when, then, and }) => {
-    when('兩位外場從吧台兩頭開始收', (w) => { w.r = run(8, [{ at: 0 }, { at: 7 }], false) })
-    then('8 個座位都收了，各收一次', (w) => {
-      expect(w.r.away.size).toBe(8)
-      expect(w.r.done.map((d: Done) => d.seat).sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
-    })
-    and('收店時不擦（擦留到開店前）', (w) => { expect(w.r.done.every((d: Done) => d.kind === 'take')).toBe(true) })
-    and('沒有兩個人同時去收同一個座位', (w) => { expect(w.r.clash).toEqual([]) })
-    and('兩人各收自己那頭的一半', (w) => {
-      expect(w.r.done.filter((d: Done) => d.who === 0).length).toBe(4)
-      expect(w.r.done.filter((d: Done) => d.who === 0).every((d: Done) => d.seat < 4)).toBe(true)
-    })
-  })
+feature('外場擦、鋪餐桌紙：打烊時都收光了（closing），開店前先全部擦過再全部鋪上，大家一起做', () => {
   scenario('開店前：整條吧台先擦過一遍，才開始鋪紙', ({ when, then, and }) => {
-    when('一位外場準備 8 個座位（前一晚都收光了）', (w) => { w.r = run(8, [{ at: 0 }], true) })
+    when('一位外場準備 8 個座位（前一晚都收光了）', (w) => { w.r = run(8, [{ at: 0 }]) })
     then('8 個座位都擦過、都鋪上新的', (w) => {
       expect(barReady({ seats: 8, away: w.r.away, wiped: w.r.wiped })).toBe(true)
       expect(w.r.done.filter((d: Done) => d.kind === 'wipe').length).toBe(8)
@@ -82,7 +62,7 @@ feature('外場收、擦、鋪餐桌紙：打烊收光，開店前先全部擦�
     })
   })
   scenario('開店前兩位外場一起做：不搶同一個座位，每個座位都是擦過才鋪', ({ when, then, and }) => {
-    when('兩位外場從吧台兩頭開始', (w) => { w.r = run(8, [{ at: 0 }, { at: 7 }], true) })
+    when('兩位外場從吧台兩頭開始', (w) => { w.r = run(8, [{ at: 0 }, { at: 7 }]) })
     then('沒有兩個人同時在同一個座位', (w) => { expect(w.r.clash).toEqual([]) })
     and('每個座位擦一次、鋪一次，鋪在擦之後', (w) => {
       for (let s = 0; s < 8; s++) {
@@ -100,8 +80,8 @@ feature('外場收、擦、鋪餐桌紙：打烊收光，開店前先全部擦�
   })
   scenario('先進店的外場不站著等：另一位還沒到，就先做他那一段', ({ when, then, and }) => {
     when('一位 15:50 就到，另一位晚 20 秒（遊戲裡二十分鐘）才到', (w) => {
-      w.r = run(8, [{ at: 0 }, { at: 7, from: 20 }], true)
-      w.halves = run(8, [{ at: 0 }], true)
+      w.r = run(8, [{ at: 0 }, { at: 7, from: 20 }])
+      w.halves = run(8, [{ at: 0 }])
     })
     then('先到的那位做了一大半', (w) => {
       expect(w.r.done.filter((d: Done) => d.who === 0).length).toBeGreaterThan(8)
@@ -116,7 +96,7 @@ feature('外場收、擦、鋪餐桌紙：打烊收光，開店前先全部擦�
     })
   })
   scenario('前一晚沒收到的紙：開店前先收起來再擦，不直接在紙上擦', ({ when, then, and }) => {
-    when('座位 2 和 5 的紙前一晚還鋪著', (w) => { w.r = run(8, [{ at: 0 }], true, [2, 5]) })
+    when('座位 2 和 5 的紙前一晚還鋪著', (w) => { w.r = run(8, [{ at: 0 }], [2, 5]) })
     then('那兩個座位第一件事是擦（擦之前把紙收起來），不是鋪', (w) => {
       for (const s of [2, 5]) expect(w.r.done.find((d: Done) => d.seat === s)?.kind).toBe('wipe')
     })

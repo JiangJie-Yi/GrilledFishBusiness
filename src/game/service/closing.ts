@@ -104,8 +104,8 @@ export function sweepOff(at: readonly PlaceNow[], s: number, from: number, to: n
   for (let i = from; i < to; i++) if (at[i].kept && keepsSweepOff(Math.abs(i - s), at[i].eating)) return true
   return false
 }
-/** which of its rounds a place is ready for (the counters' places `from` to `to` it's one of): the plates first; its pair, rest and dish once those are off it, and a basket's tissues once
- * both its places are done with; the stool once whoever had it is gone; its stretch swept once the crumbs are off the bar and the stool's in; its paper once the dish is off it */
+/** which of its rounds a place is ready for (the counters' places `from` to `to` it's one of): the plates first (item 1608, the owner's 「居然先收墊紙，餐具還留在上面」: taken up round them, the rest
+ * left them stood on the bare bar till the shop shut); its pair, rest and dish once those are off it, and a basket's tissues once both its places are done with; the stool once whoever had it is gone; its stretch swept once the crumbs are off the bar and the stool's in; its paper once the dish is off it */
 export function readyFor(at: readonly PlaceNow[], s: number, from: number, to: number, r: Round): boolean {
   const p = at[s], clear = !p.kept && !p.left && !p.clearing
   if (p.on === r) return false
