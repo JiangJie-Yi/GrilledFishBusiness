@@ -10,7 +10,7 @@ export { ArmBone, armOf, bodyRound } from '@/scene/people/sleeves'
 
 /** his shoulder, the wrist his sleeve hangs toward as made, and its length to its cuff (every figure's: scene/people/sleeves) */
 export const BOSS_ARM = SLEEVE_ARM
-export const ARM_PARTS = ['BossUpperL', 'BossUpperR'] as const
+export const ARM_PARTS = ['BossUpperL', 'BossUpperR', 'BossUpperLCuff', 'BossUpperRCuff'] as const
 
 /**
  * His sleeves' parts put on him (the template, `at` the parent of his hands' parts, at rest; his hands' parts rest at nothing, their

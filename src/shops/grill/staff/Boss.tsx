@@ -80,7 +80,7 @@ import { bagToSafe, intoBag, intoSafe } from '@/game/money/safeBox'
 import { safeWatch } from '@/shops/grill/rooms/safeWatch'
 import { safeClear, safeDropS, safeGo, safeLate, safeNext, safeRewind, safeStartS, safeTripS, safeTurnBack } from '@/game/staff/safeTrip'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { reachArm } from '@/scene/people/sleeves'
+import { CUFF_PART, reachArm, sleeveCuff } from '@/scene/people/sleeves'
 import { strokeHand } from '@/game/world/catPet'
 import { hugAt } from '@/shops/grill/guestbar/catMoves'
 import { FEED_ORDER, FEED_TALK, FETCH_ORDER, LET_GO, FEED_BEAT, RUB, RUB_NEAR, STROKES, TAKE_AT, WATCH_MOST, beatAt, catSeenDue, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, plateUp, rubHand, type FeedBeat } from '@/game/world/catFeed'
@@ -2113,6 +2113,9 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
       const arm = armOf(s === 'L' ? -1 : 1), to = new THREE.Matrix4().multiplyMatrices(inv, bones[up].parent!.matrixWorld)
       const T = new THREE.Vector3().fromArray(arm.T).applyMatrix4(to), W = new THREE.Vector3().fromArray(arm.W).applyMatrix4(to)
       const unit = W.distanceTo(T) / Math.hypot(arm.W[0] - arm.T[0], arm.W[1] - arm.T[1], arm.W[2] - arm.T[2]), a = W.sub(T).normalize()
+      // (item 1851: its cuff's points its own part's, put at its end whole as it's drawn out to a cat)
+      const cuff = bones.findIndex((b) => b.name === CUFF_PART(`BossUpper${s}`))
+      if (cuff > 0) pieces[k].cuff = { bone: cuff, w: sleeveCuff(pieces[k].geo.attributes.position, s === 'L' ? -1 : 1, to.clone().invert()) }
       pieces[k].blend = { bone: 0, w: (x, y, z) => capShare(((x - T.x) * a.x + (y - T.y) * a.y + (z - T.z) * a.z) / unit) }
     })
     // (items 1110, 1111: his body's lower part his hips', below his waist, shared with his body through HIP_BAND (smoothly))
