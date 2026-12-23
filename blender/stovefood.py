@@ -1117,7 +1117,9 @@ FILLINGS, PICKLED, GRATED, CITRUS = ((0.325, -0.1), (0.47, -0.1), (0.615, -0.1))
 
 
 class ShopBall(foodloose.RiceBall):
-    """the grill's own rice ball before it's grilled, white; `bare`: its seaweed not on it yet"""
+    """the grill's own rice ball before it's grilled, a warm white, its seaweed broad, up over its middle: small and dark at its foot, and the
+    rest of it as grey and as speckled as the counter's stone, it was one more stone (item 1846); `bare`: its seaweed not on it yet"""
+    BAND = (0.016, 0.06)
 
     def __init__(self, name, bare=False):
         super().__init__("Onigiri")
@@ -1128,7 +1130,7 @@ class ShopBall(foodloose.RiceBall):
         return on * F32(not self.bare), k
 
     def paint(self, q):
-        return foodlarder.raw_rice(self, q, told_apart())
+        return foodlarder.raw_rice(self, q, told_apart(0.35))
 
 
 def salmon_flakes():
@@ -1323,8 +1325,9 @@ def pieces():
 
 # (no line round these: a face in its bowl, the egg in a pan, soy run out over a plate, paper with its own drawn on it)
 BARE = {"EggDropTop", "PanEgg", "SoyPool", "FriesPaper", "TempuraPaper", "WanSoup", "OtamaSoup", "WashRice", "PotSoup", "KamaRice", "BentoRice", "BentoSoup", "BentoLeaf", *ICE}
-# (down in the cooker the rice has to read white by the room's light alone, which is red there: item 260, the owner's 「電鍋打開沒飯」)
-LIT = {"KamaRice": (0.86, 1.0, 0.95)}
+# (what has to read white by the room's light alone: down in the cooker, where it's red (item 260, the owner's 「電鍋打開沒飯」); on the rice-ball
+# counter, where it's dim and a little violet)
+LIT = {"KamaRice": (0.86, 1.0, 0.95), "PrepBall": (0.82, 0.88, 0.68), "PrepBare": (0.82, 0.88, 0.68)}
 # (how fine each piece's picture is drawn, to the rest)
 FINE = {"Chip": 1.15, "Pod": 1.3, "Prawn": 1.1, "PanEgg": 0.6, "PanRoll": 0.7, "FriesPaper": 0.62, "TempuraPaper": 0.62, "SoupBowl": 0.55, "SoyPool": 0.4, "Leaf": 0.85, "Oroshi": 1.25, "Gari": 1.2, "OmuRice": 1.15,
         "Bonito": 1.0, "ChawanRice": 1.4, "WanSoup": 1.1, "OtamaSoup": 0.8, "ShamojiRice": 1.1, "PotSoup": 0.62, "KamaRice": 1.75, "IceBed": 0.55, "IceSlim": 0.55,
@@ -1359,15 +1362,15 @@ def shaded(me, over, rays=40, reach=0.075):
 
 
 def tinted(me, ao=None, own=0, light=0.5):
-    """its corners' colour, for the game's shader: half all round (its picture as painted; more, brighter), less where it's shut in (its first
-    `own` corners; the rest its ink)"""
+    """its corners' colour, for the game's shader: `light`, half all round (its picture as painted; more, brighter; or one for each of its own
+    corners), less where it's shut in (its first `own` corners; the rest its ink)"""
     while me.color_attributes:
         me.color_attributes.remove(me.color_attributes[0])
     c = np.ones((len(me.vertices), 4), F32)
-    c[:, :3] = light
+    c[:, :3] = light if ao is None else 0.5
     if ao is not None:
         k = np.clip(ao * 1.12, 0, 1) ** 0.9
-        c[:own, :3] = 0.5 * mix(np.asarray((0.52, 0.3, 0.16), F32), (1, 1, 1), k)
+        c[:own, :3] = np.asarray(light, F32) * mix(np.asarray((0.52, 0.3, 0.16), F32), (1, 1, 1), k)
     a = me.color_attributes.new("Raw", "FLOAT_COLOR", "POINT")
     a.data.foreach_set("color", c.ravel())
     me.color_attributes.active_color = a
@@ -1418,7 +1421,7 @@ def joined(name, bits, me, spot, over=(), mat=None, plate=None, reach=0.075):
         p.use_smooth = True
     if mat is not None:
         out.materials.append(mat)
-    tinted(out, ao, own)
+    tinted(out, ao, own, np.concatenate([np.full((len(me[n].vertices), 3), LIT.get(n, 0.5), F32) for n, _ in bits]))
     for m in (bare, *inks.values()):
         bpy.data.meshes.remove(m)
     return out

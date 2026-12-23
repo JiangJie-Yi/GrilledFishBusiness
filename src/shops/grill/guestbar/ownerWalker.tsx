@@ -1,7 +1,7 @@
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { TRAY_AT as HELD_AT, TRAY_FOOT, OBON_AT, OBON_HAND_X, SweepBroom, ownerSweepPose, floorWipePose, LEAN_WAIST, OWNER_BEND } from '@/scene/people/StaffFigure'
+import { TRAY_FOOT, OBON_AT, OBON_HAND_X, OBON_HAND_Y, SweepBroom, ownerSweepPose, floorWipePose, LEAN_WAIST, OWNER_BEND } from '@/scene/people/StaffFigure'
 import { motionOf } from '@/scene/people/crewMotionStore'
 import { pinHand, type Pin } from '@/scene/people/pinnedHand'
 import { carryHand, mopPose } from '@/scene/people/cleanTools'
@@ -436,7 +436,7 @@ function OwnerWalkerImpl() {
       const base = HOLD_BASE[h.upper ? 1 : 0]
       if (holds && o.parent) {
         OWNER_HAND.set((h.upper ? 1 : -1) * OBON_HAND_X, 0, -0.02).applyAxisAngle(UP, trayTurn)
-          .add(HOLD_P.set(OBON_AT[0] + (trayOff?.[0] ?? 0), HELD_AT[1] - 0.04 + trayLift, OBON_AT[2] + (trayOff?.[1] ?? 0)))
+          .add(HOLD_P.set(OBON_AT[0] + (trayOff?.[0] ?? 0), OBON_HAND_Y + trayLift, OBON_AT[2] + (trayOff?.[1] ?? 0)))
         base.copy(parent.worldToLocal(o.parent.localToWorld(OWNER_HAND))).sub(palm)
         base.lerpVectors(h.at, base, carryK)
       } else base.copy(h.at)
