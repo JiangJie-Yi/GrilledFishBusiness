@@ -113,7 +113,7 @@ import { crewWord, echoAfter, guestBreath, guestPace } from '@/game/world/speech
 import { askMotion } from '@/game/guests/motion'
 import { doesCue, nodsToEcho } from '@/game/guests/motionCues'
 import { loadOf } from '@/game/staff/crewMood'
-import { atHisFire, FED, SIDE_EATING, CARRIED_NODES, OWNER_DUE, OWNER_OUT, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel } from './bar'
+import { atHisFire, fireLeft, FED, SIDE_EATING, CARRIED_NODES, OWNER_DUE, OWNER_OUT, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { GAZE_AT, baseName, SIDE_LEAD, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
@@ -133,7 +133,7 @@ import { CHEF_TURN, glance, leaveTurn, lookIn, nextTurn, noneDue, turnDue, turni
 import { DABBING, dabTop, handDabs, putOn, type Spice } from './roasting/handDabs'
 import { dabWaits, inAir, letUp, type DabLot } from '@/game/staff/dabs'
 import { BOUT, busyOf, flankLead } from '@/game/staff/fireActs'
-import { comesOff, dueLong, isDue } from '@/game/staff/ownerDue'
+import { comesOff, dueLong, isDue, leftPace } from '@/game/staff/ownerDue'
 import { CrewWalk } from './roasting/crewWalk'
 import { TOP_AT } from './roasting/hearthGuard'
 import { ASH_TIDY, IRONS_S, RAKED_AT, TIDY_GAIN, CookTable } from './roasting/cookTable'
@@ -2380,8 +2380,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (the shop open meanwhile: whatever's left of it is the kitchen's now)
     if (space === 'open' || ai) { if (S.on) endSelfGrill(); return }
     const mins = minutesNow()
-    // (item 1832: off at the crate for the charcoal it wants: it waits for him, the time not counted)
-    if (S.on && OWNER_OUT.by === 'coal') { G.began = mins; return }
+    // (item 1832: off at the crate for the charcoal it wants: it waits for him, the time not counted; item 1843: or off washing up, or at the stone lantern: it
+    // was taken off the fire by nobody)
+    if (S.on && fireLeft()) { G.began = mins; return }
     if (!S.on) {
       G.plan = grillPlanAt(G.plan, mins, Math.random(), Math.random())
       if (!grillDue(G.plan, mins)) return
@@ -2514,8 +2515,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // thing at a time in his hands (with nobody walking (shut, a phone) pieces go across by themselves, as they did))
     const chefLive = seenLately(T.seenAt)
     const handLive = atHisFire()
-    // (item 1843: a job waiting for him to be off on it: nothing new goes on; what's done is taken off first, he not kept by it for good)
-    const called = isDue(OWNER_DUE, SEEN.ms), calledLong = dueLong(OWNER_DUE, SEEN.ms)
+    // (item 1843: his fire left for him to come back to, or a job waiting for him to be off on it: nothing new goes on; what's done is taken off first, he not kept
+    // by it for good, and waits on the fire for him while he's out. (With him out washing up or at the charcoal the one went onto the fire off the board and the
+    // other off it by themselves, through the air))
+    const gone = space === 'open' && fireLeft(), called = isDue(OWNER_DUE, SEEN.ms), calledLong = dueLong(OWNER_DUE, SEEN.ms)
     // (asked each time: a piece taken up just now makes him busy for what comes after in the same step; item 1829: as one to be turned over first does)
     const busy = () => handLive && (CHEF_CARRY.key !== null || turnsFirst())
     // (item 845: how many of the orders wait in their stores for him; item 1525: the floor's helper is the third cook now, so it's only the
@@ -2599,7 +2602,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       return
     }
     // (item 1832) his fire let clear for him to go for the charcoal himself: nothing new put on it this round (nor till he's back: COAL_ROUND.hold)
-    let letClear = COAL_ROUND.hold || called
+    let letClear = COAL_ROUND.hold || gone || called
     if (call === 'ask-coal' || call === 'drop-coal') {
       // (a handful out of the crate, as many as the bed takes; paid for only those, and none at all when it's full; no more than the sack and the crate
       // have between them (both take from the crate, the crate filled from the sack). Item 1832: whatever comes of it (game/kitchen/fireTend's coalStep),
@@ -2728,7 +2731,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (hasChef) for (const p of live) {
       if (p.collected || p.staged || p.homeFlight < 1) continue
       const r = p.progress / roast.times[p.id]
-      if (r >= pullOf(p) && comesOff(r, calledLong) && (!ready || r > ready.progress / roast.times[ready.id])) ready = p
+      if (r >= pullOf(p) && comesOff(r, gone, calledLong) && (!ready || r > ready.progress / roast.times[ready.id])) ready = p
     }
     OWNER_GRILL.done = !!ready && handLive
     // what the chef means to put on a piece: what it was ordered with, else what the notes say worked best, else
@@ -2780,8 +2783,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (half way through, the chef tends what's on: the salted ones' coals fanned a moment (a little heat banked for the fire), a glaze
     // brushed on at its own time below; item 1829: once those due to be turned over have been, the same half way through, and not as he puts
     // something on one)
-    // (item 1843: nor with him about to be off: once he's back)
-    const toTend = CHEF_TURN.key === null && !CHEF_TURN.due && !DABBING.now && !called
+    // (item 1843: nor with him out, or about to be: once he's back)
+    const toTend = CHEF_TURN.key === null && !CHEF_TURN.due && !DABBING.now && !gone && !called
       ? live.find((p) => !p.collected && !p.staged && p.homeFlight >= 1 && !p.tended && p.progress / roast.times[p.id] >= TEND_AT) : undefined
     if (toTend) {
       toTend.tended = true
@@ -4912,6 +4915,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (what's over the fire, counted by index, not a list made of them every frame (item 804); and of it, what's on the fire itself (item
     // 1233): not still being fetched, nor got ready on the board, for the owner (OWNER_GRILL.over); and what's on the big chopping board, raw
     // waiting its turn or being got ready there (OWNER_GRILL.onBoard: he wipes it down only bare))
+    // (item 1843: whether what's done on it is left on for him to come back to)
+    const fireWaits = fireLeft()
     let over = 0, onTheFire = 0, boardN = 0
     const frameMs = performance.now()
     for (let i = 0; i < pieces.current.length; i++) {
@@ -5439,7 +5444,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (p.fresh) { p.node.position.copy(at); p.fresh = false } else p.node.position.lerp(at, Math.min(1, dt * 10))
       } else if (!p.collected) {
         if (active && !waiting(p) && !p.carried && p.homeFlight >= 1) {
-          p.progress += dt * roastRate(heatOf())
+          // (item 1843: what's done, left on for him while he's out, only just goes on)
+          const waits = fireWaits && (space === 'open' || !!p.selfGrill), went = dt * roastRate(heatOf()) * leftPace(p.progress / (roast.times[p.id] ?? 1), waits)
+          p.progress += went
           // (fat dripping onto the coals as it cooks (item 276): a fatty fish or meat, from a third done on, now and then, a flare of flame
           // under it a moment and the hiss of it; nothing over a bed too low to flame)
           const r = p.progress / (roast.times[p.id] ?? 1)
@@ -5449,9 +5456,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           if (p.netSpot === null && !p.loose && !p.puffs.length) {
             FIRE_SIDE.set(-p.node.position.x, -0.25, -p.node.position.z).normalize().applyQuaternion(FIRE_INV.copy(p.node.quaternion).invert())
             if (!p.sideSet) { p.looks.uSide.value.copy(FIRE_SIDE); p.sideSet = true }
-            p.lead = flankLead(p.lead, r, dt * roastRate(heatOf()) / (roast.times[p.id] ?? 1), SIDE_LEAD, FIRE_SIDE.dot(p.looks.uSide.value) < 0)
-            // (item 1829: by the owner's tongs, as soon as he can; by itself, as it did, with nobody at the fire)
-            if (!p.turned && r >= TURN_AT && turnDue(p, r, atHisFire())) turnNow(p)
+            p.lead = flankLead(p.lead, r, went / (roast.times[p.id] ?? 1), SIDE_LEAD, FIRE_SIDE.dot(p.looks.uSide.value) < 0)
+            // (item 1829: by the owner's tongs, as soon as he can; by itself, as it did, with nobody at the fire; item 1843: with him out a moment, as late as it can be)
+            if (!p.turned && r >= TURN_AT && turnDue(p, r, waits || atHisFire())) turnNow(p)
           }
           // (just right: a hiss, a wisp of its smell off it, a warm glint on it a moment)
           if (!p.wasDone && r >= 1) {

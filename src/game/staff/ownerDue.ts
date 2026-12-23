@@ -3,6 +3,8 @@
  * what he was at, what he'd in his tongs went on by itself through the air, and they hung there where he'd stood. So the job asks for him, and he's off once his
  * hands are empty: what's in them where it goes, what's done off the fire, his tongs down on their rest (tongsRest). No longer than `most` for all of it: the
  * job doesn't wait on a fire that's one after another done; what's done after `off` of it stays on, unless it's late (`LEFT.late`).
+ * While he's out nothing goes on the fire, and what's done waits on it for him, drawn up out of the heat as he left it (`leftPace`: a cook's way with what can't
+ * come off yet), till it's all but burnt (`LEFT.most`): that one comes off by itself, as they all did, so no more of it's burnt than was.
  * Pure: shops/grill/bar's OWNER_DUE keeps it, staff/Boss says when his hands are empty.
  */
 export type OwnerDue<J> = {
@@ -36,7 +38,13 @@ export function readyFor<J>(d: OwnerDue<J>, by: J, now: number) {
 }
 
 /** how far through its grilling (1: done, 2.2: burnt) what's done is taken off yet by him, asked for so long that he's about to be off (`late`: as good till then as one
- * just done, Roasting's tasteOf) */
-export const LEFT = { late: 1.6 }
-/** whether what's done, `r` of the way through, comes off the fire now: at once; him asked for all that while (`long`), what's late */
-export const comesOff = (r: number, long = false) => r >= (long ? LEFT.late : 0)
+ * just done, Roasting's tasteOf); and how far on it's left for him while he's out (`most`: a little dry by then. At the one figure for both, what was just short of
+ * it as he went was off by itself a moment after, through the air) */
+export const LEFT = { late: 1.6, most: 2 }
+/** whether what's done, `r` of the way through, comes off the fire now: with him there (or none of his business), at once; him asked for all that while (`long`),
+ * what's late; and with him `gone`, by itself before it's burnt */
+export const comesOff = (r: number, gone: boolean, long = false) => r >= (gone ? LEFT.most : long ? LEFT.late : 0)
+/** how much of its pace what's `r` of the way through goes on cooking at: `left` for him, only just, once it's done. (At the whole of it what grills in 11 s was
+ * late six seconds after it was done; the washing up has him out for half a minute and more) */
+export const LEFT_PACE = 0.1
+export const leftPace = (r: number, left: boolean) => (left && r >= 1 ? LEFT_PACE : 1)

@@ -1,10 +1,12 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { DUE, LEFT, comesOff, dueLong, isDue, newDue, readyFor } from '@/game/staff/ownerDue'
+import { DUE, LEFT, comesOff, dueLong, isDue, leftPace, newDue, readyFor } from '@/game/staff/ownerDue'
+import { ROAST_STAGES } from '@/data/menu'
 
 const FRAME = 1000 / 60
+const stageOf = (r: number) => ROAST_STAGES.find((s) => r < s.until)!.key
 
-feature('老闆被叫去做別的事：手上的先放好再走（第 1843 項）', () => {
+feature('老闆被叫去做別的事：手上的先放好再走，爐上的等他回來（第 1843 項）', () => {
   scenario('手上空的：一叫就走', ({ given, then }) => {
     const d = newDue<string>()
     given('他站在火邊，夾子在架上', () => { d.clear = true })
@@ -29,9 +31,8 @@ feature('老闆被叫去做別的事：手上的先放好再走（第 1843 項�
     and('八秒後不再拿剛熟的，烤太久的還是拿', () => {
       while (now < 1000 + DUE.off + 200) { now += FRAME; readyFor(d, 'wash', now) }
       expect(dueLong(d, now)).toBe(true)
-      expect(comesOff(1.05, false)).toBe(true)
-      expect(comesOff(1.05, true)).toBe(false)
-      expect(comesOff(LEFT.late, true)).toBe(true)
+      expect(comesOff(1.05, false, true)).toBe(false)
+      expect(comesOff(LEFT.late, false, true)).toBe(true)
     })
     and('十二秒一到就走', () => { let gone = false; while (now < 1000 + DUE.most + 200 && !gone) { now += FRAME; gone = readyFor(d, 'wash', now) } expect(gone).toBe(true) })
   })
@@ -48,5 +49,15 @@ feature('老闆被叫去做別的事：手上的先放好再走（第 1843 項�
       expect(readyFor(d, 'coal', 2000 + DUE.kept + 1)).toBe(true)
     })
     and('每 0.4 秒才問一次的（石燈籠）也接得上', () => { expect(DUE.kept).toBeGreaterThan(400 + 100) })
+  })
+
+  scenario('他不在的時候：熟的留在爐上等他，快烤焦才自己起來，不會多烤焦', ({ then, and }) => {
+    const wait = (r: number, s: number) => { for (let t = 0; t < s; t += 1 / 60) r += (1 / 60 / 11) * leftPace(r, true); return r }
+    then('他在，熟了就拿', () => { expect(comesOff(1.05, false)).toBe(true) })
+    and('他不在，熟的等他', () => { expect(comesOff(1.05, true)).toBe(false); expect(comesOff(LEFT.most - 0.01, true)).toBe(false) })
+    and('快烤焦的先起來，那時候還沒焦', () => { expect(comesOff(LEFT.most, true)).toBe(true); expect(stageOf(LEFT.most + 0.1)).toBe('done') })
+    and('沒熟的照常烤，熟了的離火慢慢保溫', () => { expect(leftPace(0.5, true)).toBe(1); expect(leftPace(1.2, false)).toBe(1); expect(leftPace(1.2, true)).toBeLessThan(1) })
+    and('烤得最快的那種（11 秒），他出去一分鐘回來還跟剛熟的一樣好吃', () => { expect(wait(1.02, 60)).toBeLessThan(LEFT.late) })
+    and('他走的時候已經烤得有點久的，出去半分鐘也不會自己起來', () => { expect(comesOff(wait(LEFT.late, 30), true)).toBe(false) })
   })
 })

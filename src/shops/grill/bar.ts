@@ -583,6 +583,9 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 export const ownerReady = (by: OwnerJob) => readyFor(OWNER_DUE, by, SEEN.ms)
 /** (item 1843) whether he's at his fire, to take things on and off it: seen there just now, and not off on a job since */
 export const atHisFire = () => seenLately(OWNER_GRILL.seenAt) && !OWNER_OUT.on
+/** (item 1843) his fire left for him to come back to: he's off on a job that asked for him first, back in a minute. (Serving or plating by himself, with nobody
+ * there to, he's in and out all the time: what's on it goes on by itself meanwhile, as it did) */
+export const fireLeft = () => OWNER_OUT.on && (OWNER_OUT.by === 'wash' || OWNER_OUT.by === 'coal' || OWNER_OUT.by === 'lantern')
 /** (item 1836) asked every frame by a job with a round of its own (washing up; his rice of an afternoon, item 1580, on the plater's way): its round under way,
  * it has him if nobody else does; none under way, it hasn't. Its round gone with the bar it was begun in (put in the scene afresh by a hot update), he'd be put
  * away for good */
