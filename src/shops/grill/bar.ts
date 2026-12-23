@@ -529,6 +529,8 @@ export const CAT_FEED = keep(import.meta.hot, 'CAT_FEED', {
    * still, or rolling over), on its back), its belly's middle on its fur as it lies there (the world's, each frame: his hand rubs it), and
    * whether he's done rubbing it (it gets up then) */
   roll: 'no' as 'no' | 'coming' | 'belly', belly: new THREE.Vector3(), rubbed: false,
+  /** (item 1851) his hand on its belly just now (it answers it: guestbar/catMoves' overPose) */
+  rubbing: false,
 })
 // (a page kept from before item 1354)
 CAT_FEED.visits ??= 0

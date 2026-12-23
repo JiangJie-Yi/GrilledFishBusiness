@@ -156,8 +156,8 @@ feature('貓咪在門口喵喵叫，老闆拿魚去餵（第 1204 項）', () =>
     given('老闆蹲著看牠吃', (w) => { w.t = beatAt('watch') })
     when('牠還沒吃完，過了 10 秒', (w) => { for (let i = 0; i < 100; i++) w.t = feedOn(w.t, 0.1, false) })
     then('他一直停在看牠吃的最後，不會去收盤子', (w) => {
-      expect(w.t).toBeCloseTo(beatAt('rub'), 6)
-      expect(feedBeat(w.t)).toEqual({ beat: 'rub', k: 0 })
+      expect(w.t).toBeCloseTo(beatAt('take'), 6)
+      expect(feedBeat(w.t)).toEqual({ beat: 'take', k: 0 })
       expect(plateUp(w.t)).toBe(false)
     })
     and('牠吃完了，他才往下：收盤子、站起來', (w) => {
@@ -356,15 +356,15 @@ feature('餵貓的盤子放在空地上，貓一口一口吃（第 1292 項）',
     })
   })
   // (item 1367, the owner's, 2026-12-08: 「玩耍或是在地上打滾給老闆摸」)
-  scenario('吃完翻肚給老闆摸：他等牠翻過來、伸手摸肚子、說牠好可愛，摸完才收盤子（第 1367 項）', ({ given, when, then, and }) => {
-    given('牠吃完了，老闆蹲在看牠吃的最後', (w) => { w.t = beatAt('rub') })
-    when('牠還在翻身（還沒肚子朝上）', (w) => { for (let i = 0; i < 10; i++) w.t = feedOn(w.t, 0.1, true, FEED_ORDER, 'coming') })
-    then('他等著，不先去收盤子', (w) => { expect(w.t).toBeCloseTo(beatAt('rub'), 9) })
-    and('牠肚子朝上了，他伸手摸牠肚子，摸完才收盤子、站起來', (w) => {
+  scenario('吃完翻肚給老闆摸：他等牠翻過來、伸手摸肚子、說牠好可愛（第 1367 項；第 1851 項起先收盤子，靠過去摸）', ({ given, when, then, and }) => {
+    given('牠吃完了，老闆蹲在看牠吃的最後', (w) => { w.t = beatAt('take') })
+    when('牠還在翻身（還沒肚子朝上）', (w) => { for (let i = 0; i < 30; i++) w.t = feedOn(w.t, 0.1, true, FEED_ORDER, 'coming') })
+    then('他先把中間的盤子收起來，再等牠翻好', (w) => { expect(plateUp(w.t)).toBe(true); expect(w.t).toBeCloseTo(beatAt('rub'), 9) })
+    and('牠肚子朝上了，他伸手摸牠肚子，摸完才站起來', (w) => {
       const seen: string[] = []
       let t = w.t
       while (t < feedLen()) { const b = feedBeat(t).beat; if (seen[seen.length - 1] !== b) seen.push(b); t = feedOn(t, 0.05, true, FEED_ORDER, 'belly') }
-      expect(seen).toEqual(['rub', 'take', 'rise'])
+      expect(seen).toEqual(['rub', 'rise'])
     })
     and('手先伸到肚子上、在上面小圈圈地摸，再收回膝蓋', () => {
       expect(rubHand(0).out).toBe(0)
@@ -383,12 +383,17 @@ feature('餵貓的盤子放在空地上，貓一口一口吃（第 1292 項）',
     })
   })
   scenario('不翻肚的貓：他照舊直接收盤子；摸到一半牠起來了，也就收手（第 1367 項）', ({ then, and }) => {
-    then('牠不翻（或已經起身）：他一下就到收盤子', () => {
-      expect(feedOn(beatAt('rub'), 0.05, true, FEED_ORDER, 'no')).toBeCloseTo(beatAt('take'), 9)
-      expect(feedOn(beatAt('rub') + 2, 0.05, true, FEED_ORDER, 'no')).toBeCloseTo(beatAt('take'), 9)
+    then('牠不翻（或已經起身）：他收了盤子就站起來', () => {
+      expect(feedOn(beatAt('rub'), 0.05, true, FEED_ORDER, 'no')).toBeCloseTo(beatAt('rise'), 9)
+      // (手已經伸過去：從伸到的地方收回來，不是一下就不見)
+      const out = (t: number) => rubHand((t - beatAt('rub')) / FEED_BEAT.rub).out
+      expect(feedOn(beatAt('rub') + 2, 0.05, true, FEED_ORDER, 'no')).toBeCloseTo(beatAt('rub') + RUB.reach + RUB.rub, 9)
+      const half = beatAt('rub') + RUB.reach / 2
+      expect(out(feedOn(half, 0.05, true, FEED_ORDER, 'no'))).toBeCloseTo(out(half), 2)
+      expect(feedOn(half, 0.05, true, FEED_ORDER, 'belly', true)).toBeGreaterThan(beatAt('rub') + RUB.reach + RUB.rub)
     })
     and('還沒吃完時不管牠怎樣，他都等', () => {
-      for (const r of ['no', 'coming', 'belly'] as FedRoll[]) expect(feedOn(beatAt('rub'), 0.1, false, FEED_ORDER, r)).toBeCloseTo(beatAt('rub'), 9)
+      for (const r of ['no', 'coming', 'belly'] as FedRoll[]) expect(feedOn(beatAt('take'), 0.1, false, FEED_ORDER, r)).toBeCloseTo(beatAt('take'), 9)
     })
     and('只出去收盤子時沒有這段', () => { expect(FETCH_ORDER).not.toContain('rub') })
     and('大多數吃完會翻肚；翻著等他的時間有上限（他被叫回去了，牠就起來）', () => {

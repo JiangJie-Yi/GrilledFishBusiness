@@ -6,6 +6,7 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { CAT_COATS, type CatCoat } from '@/game/world/strayCats'
 import { CAT_URL, crouch, easePose, faceOn, gait, groom, makeFigure, posed, sit, stand, STRIDE, WALK, zero, type Figure } from '@/shops/grill/guestbar/strayCat'
+import { MANNER } from '@/shops/grill/guestbar/catMoves'
 import { PestFigure, type PestKind } from '@/shops/grill/guestbar/pests'
 
 /** what one's to do on the stand: a cat all of them, a pest stand or go */
@@ -49,7 +50,9 @@ function CatOnStand({ coat, act, place }: { coat: CatCoat; act: CreatureAct; pla
   useFrame((_, dt0) => {
     const s = pose.current, dt = Math.min(dt0, 0.1), p = s.want
     s.t += dt
-    if (act === 'walk') { s.ph = (s.ph + (dt * WALK) / STRIDE) % 1; gait(p, s.ph, false, s.t) }
+    // (item 1851: as its coat walks on the street)
+    const m = MANNER[coat]
+    if (act === 'walk') { s.ph = (s.ph + (dt * WALK * m.pace) / (STRIDE * m.stride)) % 1; gait(p, s.ph, false, s.t, STRIDE * m.stride, m) }
     else if (act === 'sit') sit(p, 0.35 * Math.sin(s.t * 0.7), s.t)
     else if (act === 'groom') groom(p, s.t)
     else if (act === 'low') crouch(p)

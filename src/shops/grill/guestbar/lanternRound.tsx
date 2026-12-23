@@ -449,7 +449,7 @@ export const LanternRound = memo(function LanternRound() {
     CAT_PET.coming = false
     r.petted = true
     const o = g.current
-    if (o) o.userData.stoop = false
+    if (o) { o.userData.stoop = false; o.userData.armOut = false }
     const to = r.after === 'go' ? r.home : r.home.slice().reverse()
     const came = r.phase === 'pet' ? r.pts.slice().reverse() : cameBy(r)
     // (never off the way: failing that, straight to the nearest of it)
@@ -782,6 +782,7 @@ export const LanternRound = memo(function LanternRound() {
       r.yaw = turnEase(r.yaw, r.petYaw, dt, 6)
       o.rotation.set(0, r.yaw, 0)
       ud.stoop = petCrouch(t) > 0.15 ? PET_KNEEL : false
+      ud.armOut = true
       P_HEAD.copy(CAT_PET.head).addScaledVector(UP, PET_UP_HEAD)
       P_BACK.copy(CAT_PET.back).addScaledVector(UP, PET_UP_BACK)
       if (b.beat === 'reach') ud.holdR = R_HAND.copy(P_HEAD)
