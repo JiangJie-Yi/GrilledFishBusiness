@@ -86,6 +86,8 @@ export type Piece = {
   turnWay?: number
   sideSet: boolean
   wasDone: boolean
+  /** (item 1843) done with the owner out: up out of the heat till he takes it off (game/staff/ownerDue) */
+  outOfHeat?: boolean
   collected: boolean
   /** 0..1 along the flight to the plate */
   flight: number

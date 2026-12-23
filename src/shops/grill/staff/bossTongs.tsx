@@ -140,6 +140,20 @@ export function openOn(w: number) {
   return Math.min(1, Math.max(0, (g - SHUT) / (WIDE - SHUT)))
 }
 
+/** (item 1843) how they lie on their rest just now, in `own`'s frame (his model's): where their grip is (`at`) and how they're turned (`q`); false, no rest */
+export function lieAt(own: THREE.Object3D, at: THREE.Vector3, q: THREE.Quaternion) {
+  const rest = NOW.tongs?.parent
+  if (!rest) return false
+  own.updateWorldMatrix(true, false)
+  rest.updateWorldMatrix(true, false)
+  M.copy(own.matrixWorld).invert().multiply(rest.matrixWorld).multiply(NOW.onRest).decompose(at, q, S)
+  return true
+}
+/** (item 1843) his right hand has them, or is out at their rest with them or for them (Boss's, each frame): nothing else for it till they're down. `move`, `t`,
+ * which of the two it's at there and how far into it (game/staff/tongsRest: the probes') */
+export const TONGS_HAND = { busy: false, move: null as 'up' | 'down' | null, t: 0 }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __tongsHand: TONGS_HAND })
+
 /** put down: on their rest, shut */
 export function restTongs() {
   const t = NOW.tongs
