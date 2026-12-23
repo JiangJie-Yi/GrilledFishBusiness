@@ -10368,8 +10368,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const from = w.seat, n = closesUp(wi) ? nextOn(wi, 'stools', from) : open ? -1 : stoolNext(wi)
         w.stoolFrom = undefined
         if (n >= 0) { stoolGoTo(n, from); return }
-        // (as the shop's left, the owner told so, and he looks their way (closedTalk's tidiedUp))
-        if ((SHOP.leaving || offToday(wi)) && (w.stools ?? 0) > 0) tidiedUp({ lang, shop: DISHES[0].id }, servers[wi]?.id ?? '')
+        // (as the shop's left, the owner told so, and he looks their way (closedTalk's tidiedUp); item 1842: or with the last of the customers up from the bar, the stools done by then as a rule)
+        if ((SHOP.leaving || offToday(wi) || (winding() && WINDING.sat === 0)) && (w.stools ?? 0) > 0) tidiedUp({ lang, shop: DISHES[0].id }, servers[wi]?.id ?? '')
         w.stools = 0
         // (item 1842: closing up, nothing in their hands: on to the sweep or the papers from there, or off home; the papers' next only being cleared just now, stood by for it)
         if (given && !ownerServes && closesUp(wi)) {
