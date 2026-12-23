@@ -22,13 +22,14 @@ import { activityOf, type Look as StaffLook } from '@/data/staff'
 import { useBinBags } from '@/shops/grill/kitchen/Sink'
 import { LATE_IN, LODGERS, SHOP, STAFF_SAY, clockIn, comeInNow, goneHome } from '@/game/world/shopState'
 import { newRoll } from '@/game/guests/restroom'
-import { bathAfterWork, FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE, STOCKER_WC, SUPPLIES, setTissues, tissuesAt, KITCHEN_ROUTE, SINK_BIN, AISLE, SEATS_TAKEN, BAR_GATES, TOILETS, DRINK_BACK, FRIDGE, FRIDGE_STATE, FRIDGE_REARS, placesOf, FRIDGE_UNITS, farOf, fridgesOf, storeOf, STORE_STATE, gateOf, toiletsOf, alongPath, doorOf, doorAt, doorOutOf, pathLength, seatsOf, type Counter, genkanY, DRINK_COMING, FRIDGE_GAP } from '@/shops/grill/bar'
+import { GRILL_SCALE, bathAfterWork, FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE, STOCKER_WC, SUPPLIES, setTissues, tissuesAt, KITCHEN_ROUTE, SINK_BIN, AISLE, SEATS_TAKEN, BAR_GATES, TOILETS, DRINK_BACK, FRIDGE, FRIDGE_STATE, FRIDGE_REARS, placesOf, FRIDGE_UNITS, farOf, fridgesOf, storeOf, STORE_STATE, gateOf, toiletsOf, alongPath, doorOf, doorAt, doorOutOf, pathLength, seatsOf, type Counter, genkanY, DRINK_COMING, FRIDGE_GAP } from '@/shops/grill/bar'
 import { caseCost, emptyFillable, emptyGaps, orderCase } from '@/game/stock/drinkStock'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { DOOR_BOUND } from './shopFront'
 import { WINDING } from './closing'
 import { LANE_TAKEN, ownerInLane } from './walking'
 import { laneClearOf, laneWaits } from '@/game/staff/storeLane'
+import { HOME_FREE, SETS_OFF, TURN_FIRST, setOffPace } from '@/game/staff/setOff'
 import { EARTH_Y, STAFF_SCALE } from './fixedSizes'
 import { type WallKeep, measureWall, SERVER_HALF, aisleSqueeze, squeezePath } from './aisle'
 import { DUMPSTER_LIDS } from './dumpster'
@@ -1836,9 +1837,16 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     }
     /** along his way, out or back (back: the same way, walked from its end) */
     const walk = () => {
-      // (item 1842: out with the night's bag at his own pace, as on his way home, not worn into the shift; and as briskly as the others go home (closing's BAG_STEP))
-      s.d = Math.min(s.len, s.d + (s.closing ? dtWalk * BAG_STEP : dt))
       const back = s.phase === 'back'
+      // (item 1848: home from up against a wall with nothing in his hands (HOME_FREE): turned to his way first, on along it as he comes round to it, as the rest are (game/staff/setOff's setOffPace):
+      // off at his full pace with it behind him he went half a metre of it backward)
+      let pace = 1
+      if (back && SETS_OFF.on && s.d * GRILL_SCALE < TURN_FIRST.over && HOME_FREE.has(s.chore?.kind ?? '') && g.current) {
+        const { dir } = alongPath(s.path, s.len - s.d)
+        if (dir.x || dir.z) pace = setOffPace(Math.atan2(-dir.x, -dir.z) - g.current.rotation.y, s.d * GRILL_SCALE)
+      }
+      // (item 1842: out with the night's bag at his own pace, as on his way home, not worn into the shift; and as briskly as the others go home (closing's BAG_STEP))
+      s.d = Math.min(s.len, s.d + (s.closing ? dtWalk * BAG_STEP : dt * pace))
       const { p, dir } = alongPath(s.path, back ? s.len - s.d : s.d)
       // (item 1462: those stepping aside for him see him on round its corners)
       onWay(g.current, s.path, back ? s.len - s.d : s.d, back)
