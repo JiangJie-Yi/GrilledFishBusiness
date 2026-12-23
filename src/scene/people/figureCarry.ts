@@ -38,14 +38,15 @@ type Person = {
   gone: number
   /** where their feet were and how they were turned as drawn last, and each bone's world matrix then */
   x: number; y: number; z: number; yaw: number; was: Float64Array
-  /** carried over: each part's place, turn and size from their feet as drawn before they changed (PART numbers each); what of their feet's place and
+  /** carried over: each part's place, turn and shape from their feet as drawn before they changed (PART numbers each); what of their feet's place and
    * their turn is kept back; how far through it, how long it takes (0: nothing carried) */
   from: Float64Array; dx: number; dy: number; dz: number; dyaw: number; t: number; T: number
 }
-const PART = 10
+/** a part's place (3), its turn (4) and its shape (9: what's left of it turned back straight, its size and however it's stretched) */
+const PART = 16
 /** not one of them shown for this many frames: gone off somewhere, not changing figure (come back, nothing's carried over) */
 const GONE = 3
-/** a part this small is folded away (scaled to nothing: what they don't hold; the owner's head through his own eyes), here or there: as its figure has it */
+/** a part this small is folded away: scaled to nothing, what they don't hold; the owner's head through his own eyes */
 const FOLDED = 1e-3
 
 const PEOPLE: Map<string, Person> = keep(import.meta.hot, 'PEOPLE', new Map())
@@ -108,31 +109,40 @@ function putBack() {
 }
 
 // (scratch: nothing's made as it goes)
-const FEET = new THREE.Matrix4(), FEET_INV = new THREE.Matrix4(), DRAWN = new THREE.Matrix4(), SHIFT = new THREE.Matrix4(), M = new THREE.Matrix4(), TURN = new THREE.Matrix4()
-const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Q_WAS = new THREE.Quaternion(), SIZE = new THREE.Vector3(), HERE = new THREE.Vector3(), THERE = new THREE.Vector3()
-const STILL = new THREE.Quaternion()
+const FEET = new THREE.Matrix4(), FEET_INV = new THREE.Matrix4(), DRAWN = new THREE.Matrix4(), SHIFT = new THREE.Matrix4(), M = new THREE.Matrix4(), TURN = new THREE.Matrix4(), WAS = new THREE.Matrix4()
+const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), Q_WAS = new THREE.Quaternion(), HERE = new THREE.Vector3(), THERE = new THREE.Vector3()
 
-/** `m`, a part from its own feet, brought `k` of the way back to how it was drawn before they changed figure (`from`, its numbers from `j` on): its place,
- * its turn the short way round and its size; stretched as its own figure has it stretched. Folded away on either side: left */
-function partBack(m: THREE.Matrix4, from: Float64Array, j: number, k: number) {
+/** a part's place and turn out of its matrix `m` into P and Q, its shape left in `m`. (A bone within one squashed and turned another way is sheared, not only
+ * sized: as its shape's kept whole, the three put together again are just what `m` was) */
+function apartOf(m: THREE.Matrix4) {
   m.decompose(P, Q, S)
-  if (Math.abs(S.x) < FOLDED || Math.abs(from[j + 7]) < FOLDED) return
-  Q_WAS.set(from[j + 3], from[j + 4], from[j + 5], from[j + 6]).multiply(Q.invert())
-  if (Q_WAS.w < 0) Q_WAS.set(-Q_WAS.x, -Q_WAS.y, -Q_WAS.z, -Q_WAS.w)
-  m.setPosition(0, 0, 0).scale(SIZE.set(1 + (from[j + 7] / S.x - 1) * k, 1 + (from[j + 8] / S.y - 1) * k, 1 + (from[j + 9] / S.z - 1) * k))
-    .premultiply(TURN.makeRotationFromQuaternion(Q.copy(STILL).slerp(Q_WAS, k)))
-    .setPosition(P.x + (from[j] - P.x) * k, P.y + (from[j + 1] - P.y) * k, P.z + (from[j + 2] - P.z) * k)
+  m.setPosition(0, 0, 0).premultiply(TURN.makeRotationFromQuaternion(Q_WAS.copy(Q.normalize()).invert()))
 }
 
-/** everything under `o` of theirs put where it's drawn: their bones `k` of the way back, what hangs from them with them, the rest (their shadow, a tray before
- * them) with their feet. Their skin itself is drawn by its bones, not by where it is, and what their body hangs in moves nothing else: both left */
+/** `m`, a part from its own feet, brought `k` of the way back to how it was drawn before they changed figure (`from`, its numbers from `j` on): its place,
+ * its turn the short way round, its shape */
+function partBack(m: THREE.Matrix4, from: Float64Array, j: number, k: number) {
+  apartOf(m)
+  const e = m.elements
+  for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) { const i = c * 4 + r; e[i] += (from[j + 7 + c * 3 + r] - e[i]) * k }
+  Q_WAS.set(from[j + 3], from[j + 4], from[j + 5], from[j + 6])
+  m.premultiply(TURN.makeRotationFromQuaternion(Q.slerp(Q_WAS, k)))
+    .setPosition(P.x + (from[j] - P.x) * k, P.y + (from[j + 1] - P.y) * k, P.z + (from[j + 2] - P.z) * k)
+}
+/** whether a part's folded away: as it was drawn before (its shape's numbers, from `j` on), or in its own figure now */
+const foldedThen = (from: Float64Array, j: number) => Math.hypot(from[j], from[j + 1], from[j + 2]) < FOLDED
+const foldedNow = (m: THREE.Matrix4) => Math.hypot(m.elements[0], m.elements[1], m.elements[2]) < FOLDED
+
+/** everything under `o` of theirs put where it's drawn: their bones `k` of the way back, what hangs from them with them (what's only now in their hand, folded
+ * away before they changed, too: it's nowhere to come from), the rest (their shadow, a tray before them) with their feet. Their skin itself is drawn by its
+ * bones, not by where it is, and what their body hangs in moves nothing else: both left */
 function lay(o: THREE.Object3D, f: Figure, p: Person, k: number, held: boolean, body: THREE.Object3D) {
   const kids = o.children
   for (let i = 0; i < kids.length; i++) {
     const c = kids[i]
     if ((c as THREE.SkinnedMesh).isSkinnedMesh) continue
     const n = f.nth.get(c)
-    if (n !== undefined) {
+    if (n !== undefined && !foldedThen(p.from, n * PART + 7) && !foldedNow(c.matrixWorld)) {
       M.multiplyMatrices(FEET_INV, c.matrixWorld)
       partBack(M, p.from, n * PART, k)
       write(c, M.premultiply(DRAWN))
@@ -165,8 +175,9 @@ function begin(p: Person, f: Figure, x: number, y: number, z: number, yaw: numbe
     if (mark.hand) hand = Math.max(hand, far); else body = Math.max(body, far)
   }
   for (let i = 0; i < n; i++) {
-    TURN.fromArray(p.was, i * 16).premultiply(M).decompose(P, Q, S)
-    P.toArray(p.from, i * PART); Q.toArray(p.from, i * PART + 3); S.toArray(p.from, i * PART + 7)
+    apartOf(WAS.fromArray(p.was, i * 16).premultiply(M))
+    P.toArray(p.from, i * PART); Q.toArray(p.from, i * PART + 3)
+    for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) p.from[i * PART + 7 + c * 3 + r] = WAS.elements[c * 4 + r]
   }
   p.T = carryTime(body, hand, p.dyaw)
   if (import.meta.env.DEV) DEV.changes++
@@ -212,21 +223,20 @@ function carryOne(p: Person, who: string, scene: THREE.Object3D, news: boolean, 
   if (import.meta.env.DEV) DEV.drawnBy.set(who, f.mesh)
 }
 
-/** Mounted once, right after what else moves people as a frame's drawn (roasting/cookTable, beside its HearthGuard) */
-export function FigureCarry() {
-  const scene = useThree((s) => s.scene), clock = useThree((s) => s.clock)
-  useEffect(() => {
-    // (`within`: how many pictures of the scene are being drawn, one in another)
-    let at = -1, step = 0, within = 0, news = false
-    const one = (p: Person, who: string) => carryOne(p, who, scene, news, within === 1, step)
-    const all = () => {
-      carried = false
-      PEOPLE.forEach(one)
-      // (their shadows on the floor under where they're drawn, wherever in the frame those were laid)
-      if (carried) blobsAgain()
-    }
-    const offBefore = hookRender(scene, 'onBeforeRender', () => {
-      const t0 = import.meta.env.DEV ? performance.now() : 0, now = clock.elapsedTime
+/** a scene's pictures: `before` one's about to be drawn, the game's clock at `now`, and `after` it's been drawn */
+export function carrier(scene: THREE.Object3D) {
+  // (`within`: how many pictures of the scene are being drawn, one in another)
+  let at = -1, step = 0, within = 0, news = false
+  const one = (p: Person, who: string) => carryOne(p, who, scene, news, within === 1, step)
+  const all = () => {
+    carried = false
+    PEOPLE.forEach(one)
+    // (their shadows on the floor under where they're drawn, wherever in the frame those were laid)
+    if (carried) blobsAgain()
+  }
+  return {
+    before(now: number) {
+      const t0 = import.meta.env.DEV ? performance.now() : 0
       putBack()
       news = now !== at
       if (news) {
@@ -238,12 +248,21 @@ export function FigureCarry() {
       within++
       all()
       if (import.meta.env.DEV) { const ms = performance.now() - t0; DEV.frames++; DEV.ms += ms; DEV.worst = Math.max(DEV.worst, ms) }
-    })
-    // (undone before the others undo theirs (`first`): the owner's head, folded before this for his own eyes, unfolded after it)
-    const offAfter = hookRender(scene, 'onAfterRender', () => {
+    },
+    after() {
       putBack()
       if (--within > 0) { news = false; all() }
-    }, true)
+    },
+  }
+}
+
+/** Mounted once, right after what else moves people as a frame's drawn (roasting/cookTable, beside its HearthGuard) */
+export function FigureCarry() {
+  const scene = useThree((s) => s.scene), clock = useThree((s) => s.clock)
+  useEffect(() => {
+    const pass = carrier(scene), offBefore = hookRender(scene, 'onBeforeRender', () => pass.before(clock.elapsedTime))
+    // (undone before the others undo theirs (`first`): the owner's head, folded before this for his own eyes, unfolded after it)
+    const offAfter = hookRender(scene, 'onAfterRender', () => pass.after(), true)
     return () => { offBefore(); offAfter(); putBack() }
   }, [scene, clock])
   return null
