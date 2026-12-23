@@ -4958,7 +4958,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (rise <= 0) fan.pending = 0
     }
     if (fan.extra > 0 && fire) {
-      fire.current = Math.max(0, fire.current - dt * GAME_SPEED.value * FAN_BURN * (fan.extra / FAN_MAX))
+      fire.current = Math.max(0, fire.current - dt * FAN_BURN * (fan.extra / FAN_MAX))
       if (performance.now() - fan.last > 600) {
         const back = Math.min(fan.extra, dt * FAN_FADE)
         fan.extra -= back
@@ -4967,7 +4967,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (fire.current <= 0.02) { fan.extra = 0; fan.pending = 0 }
     }
     // (past 100% the coals are going up fast: the more over, the faster they're used up)
-    if (fire && fire.current > 1) fire.current = Math.max(1, fire.current - dt * GAME_SPEED.value * FAN_OVER_BURN * ((fire.current - 1) / (FIRE_FANNED_MAX - 1)))
+    if (fire && fire.current > 1) fire.current = Math.max(1, fire.current - dt * FAN_OVER_BURN * ((fire.current - 1) / (FIRE_FANNED_MAX - 1)))
     // soup going down as it's drunk: the surface sinks into the bowl and narrows with it; a bowl taken off the
     // order comes back full next time
     LIQ.drinks = roast.drinks; LIQ.sips = sips.current; LIQ.dt = dt
