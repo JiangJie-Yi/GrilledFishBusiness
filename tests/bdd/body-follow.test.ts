@@ -7,12 +7,13 @@ type P = { x: number; y: number; z: number }
 const DT = 1 / 60
 const soft = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x) }
 const mix = (a: P, b: P, k: number): P => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k })
-type Row = { t: number; hand: P } & Pick<BodyFollow, 'turn' | 'twist' | 'sway' | 'squash' | 'nod' | 'ht'>
-const kept = (f: BodyFollow, t: number, hand: P): Row => ({ t, hand, turn: f.turn, twist: f.twist, sway: f.sway, squash: f.squash, nod: f.nod, ht: f.ht })
+/** (`h`: how long the frame was it's after) */
+type Row = { t: number; h: number; hand: P } & Pick<BodyFollow, 'turn' | 'twist' | 'sway' | 'squash' | 'nod' | 'ht'>
+const kept = (f: BodyFollow, t: number, h: number, hand: P): Row => ({ t, h, hand, turn: f.turn, twist: f.twist, sway: f.sway, squash: f.squash, nod: f.nod, ht: f.ht })
 /** both hands' ways by time, `s` seconds of it: null, their own */
 function hands(way: (t: number) => { a: P | null; b: P | null; on?: number }, s: number, { feet = 1, f = newFollow(3), dt = () => DT } = {}): Row[] {
   const out: Row[] = []
-  for (let t = 0, i = 0; t < s; i++) { const h = dt(); const w = way(t); followHands(f, w.a, w.b, w.on ?? 1, 1, feet, h); followFeet(f, 0, 0, 0, 1, h); out.push(kept(f, t, w.b ?? w.a ?? { x: 0, y: 0, z: 0 })); t += h; if (i > 1e5) break }
+  for (let t = 0, i = 0; t < s; i++) { const h = dt(); const w = way(t); followHands(f, w.a, w.b, w.on ?? 1, 1, feet, h); followFeet(f, 0, 0, 0, 1, h); out.push(kept(f, t, h, w.b ?? w.a ?? { x: 0, y: 0, z: 0 })); t += h; if (i > 1e5) break }
   return out
 }
 /** when a number's first got to half of where it ends */
@@ -74,10 +75,10 @@ feature('手在哪裡做事，身體就跟到哪裡', () => {
   })
 })
 
-/** a walk: how fast ahead and how fast round by time */
-function walks(pace: (t: number) => number, round: (t: number) => number, s: number, { room = 1, f = newFollow(3), dt = () => DT } = {}): (Row & { v: number })[] {
+/** a walk: how fast ahead, how fast round and aside by time */
+function walks(pace: (t: number) => number, round: (t: number) => number, s: number, { room = 1, f = newFollow(3), dt = () => DT, aside = (_t: number) => 0 } = {}): (Row & { v: number })[] {
   const out: (Row & { v: number })[] = []
-  for (let t = 0; t < s;) { const h = dt(); followHands(f, null, null, 0, 1, 1, h); followFeet(f, pace(t), 0, round(t), room, h); out.push({ ...kept(f, t, FRONT), v: pace(t) }); t += h }
+  for (let t = 0; t < s;) { const h = dt(); followHands(f, null, null, 0, 1, 1, h); followFeet(f, pace(t), aside(t), round(t), room, h); out.push({ ...kept(f, t, h, FRONT), v: pace(t) }); t += h }
   return out
 }
 const V = 4.2, along = (t: number) => (t < 0.5 || t > 2.5 ? 0 : V)
@@ -96,6 +97,15 @@ feature('走路時身體跟著腳', () => {
     and('頭往那一邊轉得更多，轉完回正', ({ l }: { l: Row[] }) => { expect(Math.max(...l.map((r) => r.ht))).toBeGreaterThan(0.15); expect(Math.abs(l[l.length - 1].ht)).toBeLessThan(0.004); expect(Math.abs(l[l.length - 1].sway)).toBeLessThan(0.004) })
   })
 
+  scenario('傾過去也有重量，不是一格就倒過去', ({ given, then, and }) => {
+    /** the most it's leant over from one frame to the next, for each second of the frame */
+    const most = (l: Row[]) => Math.max(...l.slice(1).map((r, i) => Math.hypot(r.nod - l[i].nod, r.sway - l[i].sway) / r.h))
+    given('一格之內從站著變成在走，或從走變成站著', (w) => { w.l = walks(along, () => 0, 4) })
+    then('一秒六十格時頭一格移不到兩公分', ({ l }: { l: Row[] }) => expect(most(l)).toBeLessThan(1.2))
+    and('走路時被人擠開九公分，也只是晃一下', () => { const l = walks(() => V, () => 0, 2, { aside: (t) => (t > 1 && t < 1 + DT * 1.5 ? 0.09 / DT : 0) }); expect(most(l.filter((r) => r.t > 0.9))).toBeLessThan(1.2) })
+    and('一秒三十格時也一樣', () => expect(most(walks(along, () => 0, 4, { dt: () => 1 / 30 }))).toBeLessThan(1.2))
+  })
+
   scenario('側身擠過窄的地方，不左右傾', ({ then }) => {
     then('沒有空間就不傾，頭照樣轉', () => { const l = walks(along, (t) => (t > 1 && t < 1.4 ? 4 : 0), 3, { room: 0 }); for (const r of l) { expect(Math.abs(r.sway)).toBe(0); expect(Math.abs(r.nod)).toBe(0) } expect(Math.max(...l.map((r) => r.ht))).toBeGreaterThan(0.15) })
   })
@@ -103,7 +113,7 @@ feature('走路時身體跟著腳', () => {
 
 feature('掉格、換位置時身體不會彈一下', () => {
   /** the most any of it moves in a frame, for each second of the frame */
-  const quickest = (l: Row[]) => Math.max(...l.slice(1).flatMap((r, i) => speeds.map((c) => Math.abs(r[c] - l[i][c]) / (r.t - l[i].t))))
+  const quickest = (l: Row[]) => Math.max(...l.slice(1).flatMap((r, i) => speeds.map((c) => Math.abs(r[c] - l[i][c]) / r.h)))
   scenario('有幾格特別長', ({ given, then }) => {
     given('每二十格有一格慢五倍，兩倍速', (w) => { w.dt = () => { let i = 0; return () => (++i % 20 === 0 ? 1 / 6 : 1 / 30) } })
     then('走路和伸手都不會比平常快', (w) => {

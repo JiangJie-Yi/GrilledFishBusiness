@@ -1425,7 +1425,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // at their shoulders, their face went under it (the owner saw a server's face in the bar))
     const wiping = job?.wipe !== undefined
     // (item 1827: nor while they're acting something out: its own squash and stretch; nor sat for a picture (FaceOnly), taken there and then)
-    if (!showing && !faceOnly && ((settled(face) !== settled(fw.face) && wiping === fw.wipe) || (word && word.key !== fw.said) || (!!job?.carry && !fw.carry) || (job?.hopAt !== undefined && job.hopAt !== fw.hop && now - job.hopAt < 250))) fw.at = t
+    if (!showing && !faceOnly && ((settled(face) !== settled(fw.face) && wiping === fw.wipe) || (word && word.key !== fw.said) || (!!job?.carry && !fw.carry) || (job?.hopAt !== undefined && job.hopAt !== fw.hop && now - job.hopAt < 250))
+      // (item 1829: nor twice in the one breath: their face at it and the thing in their hands a frame after, down, straight up again and down)
+      && Math.abs(t - fw.at) > 0.12) fw.at = t
     fw.hop = job?.hopAt
     if (word && word.key !== fw.said) fw.saidAt = t
     if (wiping) fw.at = Math.min(fw.at, t - 1)
@@ -1652,14 +1654,19 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const offX = trays ? job?.trayOff?.[0] ?? 0 : 0, offZ = trays ? job?.trayOff?.[1] ?? 0 : 0, trayTurn = trays ? job?.trayTurn ?? 0 : 0
     // (item 1829: back from their own tray as it's lifted up before their chin (over the sink's top, by the bins): leant into their walk, their head down to what they're at, its
     // near edge was in their face, 5 cm of it)
-    if (lift > 0 && holder && !job?.trayDown && hold > hug && fig.head && fig.waist) {
-      fig.head.updateMatrix(); fig.waist.updateMatrix(); fig.body.updateMatrix()
-      HEAD_AT.set(0, HEAD_MID.up, HEAD_MID.on).applyMatrix4(fig.head.matrix).applyMatrix4(fig.waist.matrix).applyMatrix4(fig.body.matrix)
-      const back = backFrom(HEAD_AT.y, HEAD_AT.z, TRAY_AT[1] + lift + 0.006, OBON_AT[2] - OBON_FIG.d / 2 + Math.max(0, offZ))
-      if (back > 0) {
-        const tip = Math.min(TRAY_BACK, back / HEAD_AT.y) * (hold - hug)
-        fig.body.rotation.x -= tip
-        if (job) job.tilt = (job.tilt ?? 0) - tip
+    {
+      let tip = 0
+      if (lift > 0 && holder && !job?.trayDown && hold > hug && fig.head && fig.waist) {
+        fig.head.updateMatrix(); fig.waist.updateMatrix(); fig.body.updateMatrix()
+        HEAD_AT.set(0, HEAD_MID.up, HEAD_MID.on).applyMatrix4(fig.head.matrix).applyMatrix4(fig.waist.matrix).applyMatrix4(fig.body.matrix)
+        const back = backFrom(HEAD_AT.y, HEAD_AT.z, TRAY_AT[1] + lift + 0.006, OBON_AT[2] - OBON_FIG.d / 2 + Math.max(0, offZ))
+        if (back > 0) tip = Math.min(TRAY_BACK, back / HEAD_AT.y) * (hold - hug)
+      }
+      // (the tray set to the sink's edge, up from it easily: all of it in the one frame, their head came 10 cm forward)
+      K.tray = tip >= K.tray || K.tray < 1e-3 ? tip : K.tray + (tip - K.tray) * Math.min(1, dt * 8)
+      if (K.tray > 0) {
+        fig.body.rotation.x -= K.tray
+        if (job) job.tilt = (job.tilt ?? 0) - K.tray
       }
     }
     // (and their face out of the way of a hand a job has up by it: the weight over onto the other foot, or a little back; sat, back at the waist)

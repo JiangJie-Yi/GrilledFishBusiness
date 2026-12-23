@@ -32,6 +32,8 @@ export type CrewActing = {
   /** how far their head's gone out of the way of a hand by their face, to their +x side and forward (their own units, eased) */
   offX: number
   offZ: number
+  /** how far they're leant back from their own tray, lifted up before their face (radians: eased as they come forward again) */
+  tray: number
   /** how much of it their right and left hands have (0..1): none of it where something else has them */
   r: number
   l: number
@@ -54,7 +56,7 @@ export type CrewActing = {
   laid: Acting
 }
 export const newCrewActing = (who: number): CrewActing => ({
-  now: newCrewNow(), player: newPlayer(who), go: newGo(), rest: newRest(3 + (who % 7)), side: 1, walking: false, busy: 0, yaw: 0, dip: 0, chin: 0, offX: 0, offZ: 0, r: 1, l: 1, kept: 0, bent: 1, low: 0, follow: newFollow(who), px: NaN, pz: NaN, pyaw: NaN, greetAt: -1, greets: false, plain: stillActing(), laid: stillActing(),
+  now: newCrewNow(), player: newPlayer(who), go: newGo(), rest: newRest(3 + (who % 7)), side: 1, walking: false, busy: 0, yaw: 0, dip: 0, chin: 0, offX: 0, offZ: 0, tray: 0, r: 1, l: 1, kept: 0, bent: 1, low: 0, follow: newFollow(who), px: NaN, pz: NaN, pyaw: NaN, greetAt: -1, greets: false, plain: stillActing(), laid: stillActing(),
 })
 
 /** the small things any of them can do where they stand; and with something in their hands */

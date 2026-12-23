@@ -28,20 +28,23 @@ export const FOLLOW = { ahead: 0.2, hips: 0.16, chest: 0.42, over: 0.13, round: 
 /** how it goes with their feet: leant this far into it for each metre a second got in a second (radians), forward and to the side, over into a turn for each radian
  * a second round at a metre a second, the head round ahead of it for each radian a second; no more than so far; and how late (s). Quicker than `fastest` (m a
  * second) they've been put there, not walked; a frame longer than `long` (s) doesn't tell how fast: as they were */
-export const STRIDE = { lean: 0.0075, leanMost: 0.11, over: 0.0055, overMost: 0.07, head: 0.055, headMost: 0.32, fastest: 7, long: 0.12, paceS: 0.14, turnS: 0.12 }
+export const STRIDE = { lean: 0.0075, leanMost: 0.11, over: 0.0055, overMost: 0.07, head: 0.055, headMost: 0.32, fastest: 7, long: 0.12, paceS: 0.14, turnS: 0.12,
+  /** how late the lean itself is (s): off from standing to a walk in a frame, squeezed aside by something for one, it's no jump of the body's (the head was thrown 8 to
+   * 20 cm in a single frame, in one of every twenty on the floor) */
+  leanS: 0.1 }
 
 export type BodyFollow = {
   /** whose, and which of the things their hands go out to this is: each time a little more or less of it (acting's sizeOf) */
   who: number; n: number; size: number
   /** where their hands are, taken as one (the one further out the more), how fast that's going, and whether they were at something */
   x: number; y: number; z: number; vx: number; vy: number; vz: number; at: boolean
-  hips: Sprung; chest: Sprung; over: Sprung; press: Sprung; pace: Sprung; side: Sprung; round: Sprung
+  hips: Sprung; chest: Sprung; over: Sprung; press: Sprung; pace: Sprung; side: Sprung; round: Sprung; lean: Sprung; tip: Sprung
   /** what it comes to this frame: the whole of them turned, the waist up turned and over to that side, pressed down, leant forward, the head turned */
   turn: number; twist: number; sway: number; squash: number; nod: number; ht: number
 }
 export const newFollow = (who: number): BodyFollow => ({
   who, n: 0, size: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, at: false,
-  hips: newSprung(), chest: newSprung(), over: newSprung(), press: newSprung(), pace: newSprung(), side: newSprung(), round: newSprung(),
+  hips: newSprung(), chest: newSprung(), over: newSprung(), press: newSprung(), pace: newSprung(), side: newSprung(), round: newSprung(), lean: newSprung(), tip: newSprung(),
   turn: 0, twist: 0, sway: 0, squash: 0, nod: 0, ht: 0,
 })
 
@@ -75,12 +78,12 @@ export function followHands(f: BodyFollow, a: Place | null, b: Place | null, on:
  * second, to that side), `room` how much there is for it (0..1; none squeezing by something) */
 export function followFeet(f: BodyFollow, ahead: number, aside: number, turning: number, room: number, dt: number) {
   if (dt <= 0) return
-  if (dt > STRIDE.long || Math.hypot(ahead, aside) > STRIDE.fastest) { ahead = f.pace.v; aside = f.side.v; turning = f.round.v }
+  if (dt > STRIDE.long || Math.hypot(ahead, aside) > STRIDE.fastest) { ahead = f.pace.v; aside = f.side.v; turning = f.round.v; f.pace.d = f.side.d = f.round.d = 0 }
   springTo(f.pace, ahead, STRIDE.paceS, dt)
   springTo(f.side, aside, STRIDE.paceS, dt)
   springTo(f.round, turning, STRIDE.turnS, dt)
-  f.nod = within(f.pace.d * STRIDE.lean, STRIDE.leanMost) * room
-  f.sway += within(f.side.d * STRIDE.lean + f.pace.v * f.round.v * STRIDE.over, STRIDE.overMost) * room
+  f.nod = springTo(f.lean, within(f.pace.d * STRIDE.lean, STRIDE.leanMost) * room, STRIDE.leanS, dt)
+  f.sway += springTo(f.tip, within(f.side.d * STRIDE.lean + f.pace.v * f.round.v * STRIDE.over, STRIDE.overMost) * room, STRIDE.leanS, dt)
   f.ht = within(f.round.v * STRIDE.head, STRIDE.headMost)
 }
 
