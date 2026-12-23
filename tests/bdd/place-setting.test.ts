@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { SETTING_GAP, SETTING_R, drinkSpots, fromPlateFrame, gapBetween, placeThings, toPlateFrame } from '@/game/service/placeSetting'
+import { SETTING, SETTING_GAP, SETTING_R, dishShape, drinkSpots, fromPlateFrame, gapBetween, placeThings, plateShape, riceSpots, sakeSpots, soupSpot, toPlateFrame } from '@/game/service/placeSetting'
+import type { PlateKind } from '@/game/service/plateSize'
 
 // (item 1689, the owner's 「注意不穿模型」: a customer's can stood on the long plate's edge, another against the soy dish)
 feature('客人座位上的飲料不壓到別的餐具', () => {
@@ -24,6 +25,28 @@ feature('客人座位上的飲料不壓到別的餐具', () => {
       })
     })
   }
+
+  // (item 1831: the plates half as big again: everything round them set out anew)
+  for (const soySide of [1, -1]) scenario(`換了大盤子，清酒、飯、湯和醬油碟還是各有各的位置（醬油碟在客人${soySide > 0 ? '左' : '右'}手邊）`, ({ given, then, and }) => {
+    given('一位客人點了湯、飲料和清酒，盤子可能是四種裡的任何一種', (w) => {
+      const soy = { at: [soySide * SETTING.sauce[0], SETTING.sauce[1]] as const, r: SETTING_R.soy }, soup = { at: soupSpot(soySide), r: SETTING_R.soup }
+      const { drink, cup } = drinkSpots(soySide), [{ sake, cup: sakeCup }] = sakeSpots(soySide)
+      w.round = { soy, soup, drink: { at: drink, r: SETTING_R.drink }, cup: { at: cup, r: SETTING_R.cup }, sake: { at: sake, r: SETTING_R.sake }, sakeCup: { at: sakeCup, r: SETTING_R.sakeCup } }
+    })
+    then(`醬油碟、湯碗、飲料、杯子、酒壺、酒杯離哪一種盤子都至少 ${SETTING_GAP * 100} 公分`, (w) => {
+      for (const kind of ['long', 'round', 'mame', 'wide'] as const) for (const [name, r] of Object.entries(w.round as Record<string, { at: [number, number]; r: number }>)) expect(gapBetween(r, plateShape(kind)), `${name}、${kind}`).toBeGreaterThanOrEqual(SETTING_GAP - 1e-9)
+    })
+    and('它們彼此也不碰到（飲料和它的杯子是一組，可以靠近一點）', (w) => {
+      const all = Object.entries(w.round as Record<string, { at: [number, number]; r: number }>)
+      all.forEach(([a, p], i) => all.forEach(([b, q], j) => { if (j > i) expect(gapBetween(p, q), `${a}、${b}`).toBeGreaterThan(a === 'drink' && b === 'cup' ? 0 : SETTING_GAP - 1e-9) }))
+    })
+    and('爐子上做的菜放在前面一排，碰不到酒壺和酒杯', (w) => {
+      for (const oval of [false, true]) for (const it of ['sake', 'sakeCup'] as const) expect(gapBetween(w.round[it], dishShape(-soySide, oval)), it).toBeGreaterThanOrEqual(SETTING_GAP - 1e-9)
+    })
+    and('飯碗放在盤子前面，不壓到盤子', () => {
+      for (const kind of ['long', 'round', 'mame', 'wide'] as PlateKind[]) for (const at of riceSpots(kind, soySide).slice(0, 2)) expect(gapBetween({ at, r: SETTING_R.rice }, plateShape(kind)), kind).toBeGreaterThanOrEqual(0.005)
+    })
+  })
 
   scenario('盤子收走前留在旁邊的空罐，畫在客人原本放的位置，不跟著盤子轉', ({ given, when, then }) => {
     given('第一排吧台的盤子轉了 36°、側邊吧台的轉了 126°（擺成順著吧台）', (w) => { w.yaws = [36, 126].map((d) => (d * Math.PI) / 180) })

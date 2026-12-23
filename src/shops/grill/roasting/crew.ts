@@ -6,6 +6,7 @@ import { cubbyPartsOf } from '@/shops/grill/kitchen/cubbyParts'
 import { RING_AZ } from '@/game/kitchen/fireSlots'
 import { SHAPE_S } from '@/game/kitchen/rice'
 import { freezerGrabS, freezerTakeS } from '@/game/kitchen/freezerTake'
+import { takeHold, type Lump, type Mouth } from '@/game/kitchen/sackTake'
 import { atCounter, COUNTER_SEATS, type CounterSeat } from '@/game/staff/counterCrew'
 import type { Role } from '@/data/staff'
 import { KITCHEN_ROUTE, ALONG, staffWayOut, TILL, roomEnd, GRILL_COUNTERS, FIRE_SHIFT, LAY, toGrillScene, CUBBY2, CUBBY_SWING } from '@/shops/grill/bar'
@@ -80,8 +81,10 @@ export const prepOf = (store: Store) => (store === 'ricetub' ? 0.3 : PREP_S)
 export const takeOf = (store: Store, shape = 1, lidUp = false) =>
   (store === 'freezer' ? freezerTakeS(lidUp) : store === 'cubby' ? cubbyTakeS() : store === 'ricetub' && shape > 0 ? TAKE_S + SHAPE_S : TAKE_S)
 /** from when, of the taking, what he's taken is in his hands (item 1212: at the freezer as his hand comes up out of it with it; item 1379: out
- * of the fridge under the cook table as his hand takes hold of it in there) */
-export const inHandFrom = (store: Store, lidUp = false) => (store === 'freezer' ? freezerGrabS(lidUp) : store === 'cubby' ? CUBBY_TAKE.grab : TAKE_S * 0.5)
+ * of the fridge under the cook table as his hand takes hold of it in there; item 1834: out of a sack a little past half way, his hands down on it by
+ * then, both of them) */
+export const inHandFrom = (store: Store, lidUp = false) =>
+  (store === 'freezer' ? freezerGrabS(lidUp) : store === 'cubby' ? CUBBY_TAKE.grab : store === 'sacks' ? TAKE_S * 0.6 : TAKE_S * 0.5)
 /**
  * What the head chef has in his hands (the owner's: nothing flies across the kitchen by itself): a piece taken off the board to the fire,
  * or off the fire to the plating place. Its steps (roasting/tongsCarry, in the owner's tongs): reaching for it where it is, carrying it as he
@@ -645,6 +648,12 @@ const FLOOR_KEPT = { pts: new Float64Array(8192), n: 0, ver: -1, cx: NaN, cz: Na
  * how far apart his hands go in it, and his hands there (the world: StaffFigure's handsAt) */
 export const SACK_MOUTH = new THREE.Vector3()
 export const SACK_ACROSS = new THREE.Vector3()
+/** (item 1834) what's heaped in the open sacks, the crates and the basket as he set off, and their mouths (Roasting's frame); and how high his hands are as he
+ * comes up to the one he takes out of, this much over it and what he reaches over to it */
+export const SACK_HEAP: Lump[] = []
+export const SACK_MOUTHS: Mouth[] = []
+export const SACK_OVER = { y: 0 }
+const SACK_COME_OVER = 0.1
 export const SACK_HAND_GAP = 0.075
 /** how far he bends over it at the deepest (half way through taking them out) */
 export const SACK_LEAN = 0.5
@@ -668,6 +677,9 @@ export const SACK_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3(
 export const SACK_LIFT_AT = 0.45
 const SACK_LIFT_OUT = 0.35
 const SACK_LIFT_UP = 0.12
+/** (item 1831, the owner's 「蔬果區…請做得飽滿一些」) and no higher than this up from his feet, as they are before his chest on the way there: over a sack heaped full, his hands went up into his
+ * chin (their tops 6 cm under it here; they're clear of the heap's top as he's drawn them in toward him by then) */
+export const SACK_LIFT_MOST = 0.94
 export const SACK_CLEAR_WALK = 0.4
 /** how far from the end of his way he turns to what's next there (Roasting's frame) */
 export const ARRIVE_TURN = 0.5
@@ -678,7 +690,7 @@ export function sackLift(o: THREE.Object3D) {
   SACK_FWD.set(Math.sin(o.rotation.y), 0, Math.cos(o.rotation.y))
   SACK_SIDE.set(SACK_FWD.z, 0, -SACK_FWD.x)
   for (const [h, s] of [[SACK_HANDS.left, 1], [SACK_HANDS.right, -1]] as const) {
-    h.copy(o.position).addScaledVector(SACK_FWD, SACK_LIFT_OUT).addScaledVector(SACK_SIDE, s * SACK_HAND_GAP).setY(SACK_MOUTH.y + SACK_LIFT_UP)
+    h.copy(o.position).addScaledVector(SACK_FWD, SACK_LIFT_OUT).addScaledVector(SACK_SIDE, s * SACK_HAND_GAP).setY(Math.min(SACK_MOUTH.y + SACK_LIFT_UP, o.position.y + SACK_LIFT_MOST))
     o.parent.localToWorld(h)
   }
   o.userData.handsAt = SACK_HANDS
@@ -701,6 +713,14 @@ const CRATE_RIM = 0.85
  * crates and the basket before it (the owner's places, item 524) he reaches into over the one before it, stood off that.
  */
 function sackSpot(scene: THREE.Object3D, frame: THREE.Object3D, home: THREE.Vector3, food: string) {
+  /** what's heaped in one of them (kitchen/KitchenStores), all of it or the ones of one food, and how high its rim is (this frame) */
+  const heapOf = (p: THREE.Object3D | null | undefined) => {
+    type Has = { heap?: (food?: string) => Lump[]; rim?: () => number }
+    let has: Has = {}
+    p?.traverse((o) => { if (!has.heap && o.userData.heap) has = o.userData as Has })
+    const here = (l: Lump) => { FP.set(l.x, l.y, l.z).applyMatrix4(inv); return { ...l, x: FP.x, y: FP.y, z: FP.z } }
+    return { of: (food?: string) => (has.heap?.(food) ?? []).map(here), rim: has.rim ? FP.set(0, has.rim(), 0).applyMatrix4(inv).y : -Infinity }
+  }
   frame.updateWorldMatrix(true, false)
   const inv = frame.matrixWorld.clone().invert()
   /** a piece's middle on the floor, its round and its rim's height (this frame), from its points */
@@ -713,14 +733,14 @@ function sackSpot(scene: THREE.Object3D, frame: THREE.Object3D, home: THREE.Vect
   // potatoes' kind came out of the open sack nearest his place and all the rest out of the basket: the corn, the tomatoes, the aubergines,
   // the peppers and the burdock out of the basket, which has none of them, and the potatoes out of the onions' sack)
   const bin = binOf(food), sackAt = bin?.startsWith('sack') ? +bin.slice(4) : -1
-  let best: (OnFloor & { d: number }) | null = null
+  let best: (OnFloor & { d: number; g: THREE.Object3D }) | null = null
   for (let i = 0; i < 3; i++) {
     const g = byName(scene, `produce-sack-${i}`)
     if (!g || !g.visible) continue
     const m = measure(g, g.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv))
     // (its own sack first; that one emptied and put away, the nearest)
     const d = i === sackAt ? -1 : Math.hypot(home.x - m.c.x, home.z - m.c.z)
-    if (m.r > 0 && (!best || d < best.d)) best = { ...m, d }
+    if (m.r > 0 && (!best || d < best.d)) best = { ...m, d, g }
   }
   /** a crate or the basket: its middle (its box's: the basket's handle over it) and round, stood off by; what's in it, its round a little in
    * from its sides and its top `rim` of the way up from its foot (the basket's under its handle's top, a crate's under its sides' tops) */
@@ -732,7 +752,7 @@ function sackSpot(scene: THREE.Object3D, frame: THREE.Object3D, home: THREE.Vect
     const lo = new THREE.Vector3(0, wb.min.y, 0).applyMatrix4(inv).y
     return { from: m, into: { c: m.c, r: m.r * 0.8, top: lo + (m.top - lo) * rim } }
   }
-  let into: OnFloor | null = best, from: OnFloor | null = best, reachOver = false
+  let into: OnFloor | null = best, from: OnFloor | null = best, reachOver: string | null = null
   const crate = bin && sackAt < 0 ? onFloor(FLOOR_OF[bin] ?? 'vegbasket', bin === 'VegBasket' ? 0.62 : CRATE_RIM) : null
   if (crate) { into = crate.into; from = crate.from }
   if (!into || !from) return null
@@ -768,14 +788,14 @@ function sackSpot(scene: THREE.Object3D, frame: THREE.Object3D, home: THREE.Vect
   // before it on his side, bent over that, his hands over it into the sack's mouth)
   if (!stand.clear && sackAt >= 0) {
     const ahead = from.c.clone().add(new THREE.Vector3(home.x - from.c.x, 0, home.z - from.c.z).setLength(from.r + 0.25))
-    let front: OnFloor | null = null, near = Infinity
+    let front: OnFloor | null = null, which = '', near = Infinity
     for (const id of FRONT_PIECES) {
       const p = onFloor(id, 1)
       if (!p) continue
       const d = Math.hypot(p.from.c.x - ahead.x, p.from.c.z - ahead.z) - p.from.r
-      if (d < near) { near = d; front = p.from }
+      if (d < near) { near = d; front = p.from; which = id }
     }
-    if (front) { from = front; stand = standOff(front); reachOver = true }
+    if (front) { from = front; stand = standOff(front); reachOver = which }
   }
   const spot = stand.spot
   // (his hands into its mouth a hand's breadth in from the rim on his side, a little under it, where the top of what's in it is; across it,
@@ -786,7 +806,29 @@ function sackSpot(scene: THREE.Object3D, frame: THREE.Object3D, home: THREE.Vect
   toMe.normalize()
   SACK_MOUTH.copy(into.c).addScaledVector(toMe, into.r * (reachOver ? SACK_OVER_IN : 0.35)).setY(into.top - 0.05)
   SACK_ACROSS.set(-toMe.z, 0, toMe.x)
+  // (item 1834: his two hands on one of what he's after that lies on top there (game/kitchen/sackTake; none of it to be seen: the nearest of the rest).
+  // At a sack's rim they were over a full heap and touched nothing, and went through the cloth of one nearly out)
+  const heap = heapOf(crate ? byEdit(scene, FLOOR_OF[bin!] ?? 'vegbasket') : best!.g), mine = heap.of(food), heaped = heap.of()
+  const hold = takeHold(heaped, mine.length ? mine : heaped, spot, SACK_ACROSS, SACK_HAND_GAP)
+  if (hold) SACK_MOUTH.set(hold.x, hold.y, hold.z)
+  // (and what's in his way there: its rim and the rest in it, and those of the one he reaches over; and, as he turns away with it, those of all the others)
+  SACK_HEAP.length = 0
+  SACK_MOUTHS.length = 0
+  const inWay = (p: THREE.Object3D | null | undefined, of: { c: THREE.Vector3; r: number } | undefined, has = heapOf(p)) => {
+    if (!p || !of || !Number.isFinite(has.rim)) return
+    SACK_HEAP.push(...has.of())
+    SACK_MOUTHS.push({ x: of.c.x, z: of.c.z, r: of.r, top: has.rim })
+  }
+  const its = crate ? byEdit(scene, FLOOR_OF[bin!] ?? 'vegbasket') : best!.g, over = reachOver ? byEdit(scene, reachOver) : null
+  inWay(its, crate ? crate.from : into, heap)
+  if (over) inWay(over, from)
   spot.setY(floorAt(spot))
+  SACK_OVER.y = Math.max(SACK_MOUTH.y, ...SACK_MOUTHS.map((m) => m.top), ...SACK_HEAP.map((l) => l.y + l.tall)) + SACK_COME_OVER
+  for (let i = 0; i < 3; i++) {
+    const g = byName(scene, `produce-sack-${i}`)
+    if (g && g.visible && g !== its) inWay(g, measure(g, g.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv)))
+  }
+  for (const id of FRONT_PIECES) { const p = byEdit(scene, id); if (p !== its && p !== over) inWay(p, onFloor(id, 1)?.from) }
   SACK_BEND.v = bendOver(from.top - spot.y)
   return { spot, face: into.c.clone().setY(spot.y) }
 }

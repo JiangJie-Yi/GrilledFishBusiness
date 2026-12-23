@@ -2,7 +2,7 @@
 盤，用來放剛烤好的料理用的，就是會從那個方形鐵把鐵籤給收回來，然後料理部份再由服務員用夾子(會放在旁邊)夾到碗內給客人」), in the fire's frame (as
 the tasting bowl it stands in for: 0.8 across there):
 
-- "KakubatPan": a stainless 角バット, 0.92 by 0.64 over its rim and 7 cm deep, its walls sloping in a little to its foot, its corners rounded,
+- "KakubatPan": a stainless 角バット, 1.10 by 0.76 over its rim (item 1831: for the bigger food, four side by side; 0.92 by 0.64 it was) and 7 cm deep, its walls sloping in a little to its foot, its corners rounded,
   its rim a flat lip; one closed solid (its floor inside, its foot outside), 12 points round each of its five rings.
 - "KakubatRack": the wire rack (網) that lies in it 3 cm over its floor, for what's grilled to lie on: one square, its wires a picture with
   the gaps cut out (the game tests its alpha, both sides seen).
@@ -70,7 +70,9 @@ def rrect(hx, hz, r, y, n=3):
 # =====================================================================
 # The rack's picture: its wires, the gaps between them clear
 # =====================================================================
-RACK_L, RACK_W, RACK_Y = 0.84, 0.56, 0.03
+# (the tray over its rim, half its length and half its width)
+HALF_L, HALF_W = 0.55, 0.38
+RACK_L, RACK_W, RACK_Y = 2 * HALF_L - 0.084, 2 * HALF_W - 0.084, 0.03
 
 
 def rack_picture(W=512, H=344):
@@ -86,7 +88,7 @@ def rack_picture(W=512, H=344):
         return (d <= half).astype(np.float32), ((d > half) & (d <= half + 0.0009)).astype(np.float32)
 
     # (lengthwise wires every 6 cm across it; cross wires every 8 cm along it; a thicker frame wire round it)
-    for coord, step, start, half in ((Z, RACK_W / 9, 0.0, 0.003), (X, RACK_L / 10, 0.0, 0.0032)):
+    for coord, step, start, half in ((Z, RACK_W / 11, 0.0, 0.003), (X, RACK_L / 12, 0.0, 0.0032)):
         core, rim = wires(coord, step, start, half)
         a = np.maximum(a, core)
         edge = np.maximum(edge, rim)
@@ -109,11 +111,11 @@ def pan(name):
     floor and its foot (never a fan)"""
     bm = bmesh.new()
     rings = [
-        rrect(0.44, 0.30, 0.05, 0.0),        # its foot
-        rrect(0.462, 0.322, 0.062, 0.066),   # up its sloping outside to under the lip
-        rrect(0.46, 0.32, 0.06, 0.07),       # the lip's top, out
-        rrect(0.447, 0.307, 0.054, 0.07),    # the lip's top, in
-        rrect(0.432, 0.292, 0.046, 0.007),   # down its inside to its floor
+        rrect(HALF_L - 0.022, HALF_W - 0.022, 0.05, 0.0),        # its foot
+        rrect(HALF_L, HALF_W, 0.062, 0.066),                     # up its sloping outside to under the lip
+        rrect(HALF_L - 0.002, HALF_W - 0.002, 0.06, 0.07),       # the lip's top, out
+        rrect(HALF_L - 0.015, HALF_W - 0.015, 0.054, 0.07),      # the lip's top, in
+        rrect(HALF_L - 0.03, HALF_W - 0.03, 0.046, 0.007),       # down its inside to its floor
     ]
     vs = [[bm.verts.new(P(*p)) for p in ring] for ring in rings]
     n = len(rings[0])

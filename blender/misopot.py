@@ -1,8 +1,8 @@
 """The miso soup's pot beside the rice tub (misoPot.glb, node "MisoPot"), in the game's units (the rice tub's), standing on its own little
 stand (the game sets it on a small copy of the rice tub's stand).
 
-A hammered aluminium pot with two handles (両手鍋), its rim rolled, the hammer's dimples all over its sides catching the light; full of miso soup
-(its cloudy brown surface, little cubes of tofu, wakame and rings of green onion in it); its wooden lid pushed half off and resting across
+A hammered aluminium pot with two handles (両手鍋), its rim rolled, the hammer's dimples all over its sides catching the light; what's in it is the
+kitchen's own soup (blender/stovefood.py's PotSoup, items 1824 and 1831: set in it by the game, Decor's MisoPot, `SOUP` up); its wooden lid pushed half off and resting across
 the rim, a dark bar of a handle on it; a ladle (お玉) of the same aluminium in it, its long handle resting against the rim. The pot's foot at
 y 0, its middle over the origin.
 
@@ -64,35 +64,6 @@ def hammered(N=512):
     return col, to_normal(h, 3.0)
 
 
-def soup(N=512):
-    """the soup seen from above: cloudy brown miso, darker where it's settled, paler swirls where it's moving; cubes of tofu, bits of wakame
-    and rings of green onion floating in it"""
-    u, v = grid01(N)
-    x, y = (u - 0.5) * 2, (v - 0.5) * 2
-    swirl = fbm(N, 4, 4)
-    col = mix(lin("#8a5a2a"), lin("#c8955a"), smooth(0.3, 0.8, swirl))
-    col = mix(col, lin("#6e4420"), smooth(0.6, 1.0, np.sqrt(x * x + y * y)) * 0.35)
-    rng_ = np.random.default_rng(8)
-    for _ in range(9):
-        cx, cy, s = rng_.uniform(-0.6, 0.6), rng_.uniform(-0.6, 0.6), rng_.uniform(0.07, 0.1)
-        a = rng_.uniform(0, math.pi)
-        rx = (x - cx) * math.cos(a) + (y - cy) * math.sin(a)
-        ry = -(x - cx) * math.sin(a) + (y - cy) * math.cos(a)
-        m = (np.abs(rx) < s) & (np.abs(ry) < s)
-        col[m] = lin("#f4efe2")
-        edge = m & ((np.abs(rx) > s * 0.82) | (np.abs(ry) > s * 0.82))
-        col[edge] = lin("#ded5c0")
-    for _ in range(10):
-        cx, cy = rng_.uniform(-0.7, 0.7), rng_.uniform(-0.7, 0.7)
-        d = np.sqrt((x - cx) ** 2 * 1.8 + (y - cy) ** 2)
-        col = mix(col, lin("#2e4a22"), smooth(0.12, 0.06, d + (fbm(N, 12, 12) - 0.5) * 0.08))
-    for _ in range(14):
-        cx, cy = rng_.uniform(-0.75, 0.75), rng_.uniform(-0.75, 0.75)
-        d = np.sqrt((x - cx) ** 2 + (y - cy) ** 2)
-        col = mix(col, lin("#7fb84a"), smooth(0.012, 0.0, np.abs(d - 0.035)))
-    return col
-
-
 def wood(N=256):
     seed(4)
     u, v = grid01(N)
@@ -105,7 +76,6 @@ AL, AL_N = hammered()
 M = {
     "alu": pbr("MisoPotAlu", (1, 1, 1), tex=image("T_MisoPotAlu", AL), nrm=image("T_MisoPotAluN", AL_N, data=True), rough=0.32, metal=0.85),
     "inside": pbr("MisoPotInside", tuple(lin("#8f9499")), rough=0.4, metal=0.7),
-    "soup": pbr("MisoSoup", (1, 1, 1), tex=image("T_MisoSoup", soup()), rough=0.25),
     "lid": pbr("MisoPotLid", (1, 1, 1), tex=image("T_MisoPotLid", wood()), rough=0.6),
     "grip": pbr("MisoPotGrip", tuple(lin("#3a2414")), rough=0.5),
 }
@@ -158,7 +128,7 @@ def lathe(name, prof, mat, segs=24, top_uv=False):
     return bm
 
 
-# ---- the pot: its sides a little flared, the rim rolled; the inside its own duller grey; the soup's surface ----
+# ---- the pot: its sides a little flared, the rim rolled; the inside its own duller grey ----
 outside = [(0.0, 0.0), (R * 0.92, 0.0), (R * 0.97, 0.01), (R, 0.04), (R * 1.01, H - 0.02), (R * 1.04, H), (R * 1.055, H + 0.012), (R * 1.03, H + 0.02)]
 mesh("MisoPotBody", lathe("MisoPotBody", outside, "alu"), "alu")
 inside = [(R * 1.0, H + 0.018), (R * 0.975, H - 0.01), (R * 0.965, 0.03), (R * 0.9, 0.012), (0.0, 0.012)]
@@ -168,7 +138,6 @@ bm_in = lathe("MisoPotInside", inside, "inside")
 # the warmer's red glow under the pot showed through its floor and the body's ink lines through its walls)
 bmesh.ops.reverse_faces(bm_in, faces=bm_in.faces)
 mesh("MisoPotInside", bm_in, "inside")
-mesh("MisoSoup", lathe("MisoSoup", [(0.0, SOUP), (R * 0.966, SOUP)], "soup", top_uv=True), "soup")
 # ---- its two handles: loops of round bar riveted to its sides ----
 for sd in (-1, 1):
     bm = bmesh.new()
