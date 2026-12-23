@@ -4,9 +4,9 @@ import { GrillingFish } from '@/ui/art/GrillingFish'
 import { EMBER_SHEETS } from '@/ui/art/loadingLook'
 import { lastStageIn, laterPending, laterSeen, sceneDrawn } from '@/scene/render/Later'
 import { veilLifting } from '@/scene/render/worldMerge'
-import { LOADING_LINES, lineStep } from '@/data/loadingLines'
+import { LOADING_LINES, lineStep, loadingTrouble } from '@/data/loadingLines'
 import { loadingPct, loadingStep } from '@/game/system/loadingCreep'
-import { VEIL_LOOK_MS, veilLook, veilUp } from '@/game/system/veilWait'
+import { VEIL_LOOK_MS, framesFail, veilLook, veilUp } from '@/game/system/veilWait'
 import { Glyph } from '@/ui/art/GameIcons'
 
 /** how long the loading may sit without any file coming in before it's called stuck (ms) */
@@ -26,12 +26,13 @@ const Embers = memo(function Embers() {
 /**
  * The loading veil over the 3D shop: how far the models and pictures have come in (never more than 100%, never "Infinity", which drei's own
  * shows when its counts go wrong), and, when nothing has come in for a while or a file failed (a model being rewritten while it's read, the
- * dev server restarting), a word saying so and a button to load the page again.
+ * dev server restarting), a word saying so and a button to load the page again. So too, and at once, when the 3D view itself is gone while it's
+ * still up (item 1845): `broke`, the error it broke on; `lost`, taken away by the browser.
  */
 /** (item 1738) lifted once for the page: the overlays drawn afresh (the currency picked: App's keys) don't put the veil up over the shop again */
 const LIFTED = { once: false }
 // (item 374: drawn again only as its own props change; it was with every redraw of the page, 3.3 a second)
-export const LoadingScreen = memo(function LoadingScreen({ scene = true }: { scene?: boolean }) {
+export const LoadingScreen = memo(function LoadingScreen({ scene = true, broke, lost }: { scene?: boolean; broke: Error | null; lost: boolean }) {
   // (read a few times a second, not on every file: dozens of textures finishing at once fired an update apiece, and that storm of renders
   // tripped React's guard against runaway updates)
   const [prog, setProg] = useState(() => useProgress.getState())
@@ -83,7 +84,8 @@ export const LoadingScreen = memo(function LoadingScreen({ scene = true }: { sce
   // never bringing the veil back over the game; and a count that never started (nothing went through the loaders' tally) isn't waited on)
   // (the shop has come in when nothing's loading and every staged part (scene/Later: the decor, the fixtures, the customers) is in, and has
   // stayed so a moment: it lifted once the first files were in, and the stools, the fridges and the crates came in seconds after it)
-  const [done, setDone] = useState(() => !veilUp(LIFTED.once, scene, lastStageIn()))
+  // (item 1845: not put up again over a shop that broke once it was in: its card's there to be read)
+  const [done, setDone] = useState(() => !veilUp(LIFTED.once, scene && !broke, lastStageIn()))
   // (`scene`: a 3D shop is coming, whose staged parts are waited for once they've begun; without one (a phone's 2D grill) only the files)
   // (and, with a 3D shop, drawn: not lifted on an empty room while the shop's tree is still suspended (files in, a model still parsing))
   const allIn = () => !useProgress.getState().active && laterPending() === 0 && (!scene || (laterSeen() && sceneDrawn()))
@@ -109,6 +111,16 @@ export const LoadingScreen = memo(function LoadingScreen({ scene = true }: { sce
     const t = window.setInterval(() => { if (performance.now() - last.current.at > STALL_MS) setStuck(true) }, 1000)
     return () => window.clearInterval(t)
   }, [active, loaded])
+  // (item 1845: every frame throwing, which no card catches (veilWait's framesFail); an error told of with none in it is the browser's own word
+  // on its laying out, not the game's)
+  const [failing, setFailing] = useState(false)
+  useEffect(() => {
+    if (done) return
+    const run = { from: 0, last: -Infinity }
+    const on = (e: ErrorEvent) => { if (e.error && framesFail(run, performance.now())) setFailing(true) }
+    window.addEventListener('error', on)
+    return () => window.removeEventListener('error', on)
+  }, [done])
   // (some files are only looked for (the HDRIs are tried by several names): a miss isn't a failure unless the loading has stopped too)
   const failed = errors.length > 0 && stuck
   // (once it's all in, lifted (item 798: it was cut away in a frame): the veil faded off the shop (loading.css
@@ -122,20 +134,21 @@ export const LoadingScreen = memo(function LoadingScreen({ scene = true }: { sce
   // (shown until the shop's all in: between one stage's files and the next's nothing's loading, and it went away in that gap)
   if (gone) return null
   const pct = total > 0 && Number.isFinite(progress) ? shown : null
+  const trouble = done ? null : loadingTrouble(broke ? String(broke.message || broke) : failing ? 'every frame throws' : null, lost)
   return (
     <div ref={veil} className={done ? 'loading-screen is-leaving' : 'loading-screen'} role="status" aria-live="polite">
       <Embers />
       <div className="loading-stage">
         <GrillingFish done={(pct ?? 0) / 100} />
         {/* (item 1228, the owner's 「標題可以拿掉」: no 日式烤魚 under the emblem, as the page's first placeholder has it (ui/art/loadingLook)) */}
-        <div className="loading-board">
+        {!trouble && <div className="loading-board">
           <div className="loading-bar"><i style={{ width: `${pct ?? 0}%`, '--done': (pct ?? 0) / 100 } as React.CSSProperties} /></div>
           {/* (what the shop's doing to get ready, by how far it's come (data/loadingLines, item 175): a wait with something happening in it) */}
           <p><span>{pct === null ? `${LOADING_LINES[line][1]}…` : LOADING_LINES[line][1]}</span>{pct !== null && <b>{pct.toFixed(0)}%</b>}</p>
-        </div>
-        {stuck && (
+        </div>}
+        {(trouble || stuck) && (
           <div className="loading-stuck">
-            <p>{failed ? `有 ${errors.length} 個檔案沒有載入成功` : '載入好像卡住了'}（可能是模型正在更新，或開發伺服器在重啟）</p>
+            <p>{trouble ?? `${failed ? `有 ${errors.length} 個檔案沒有載入成功` : '載入好像卡住了'}（可能是模型正在更新，或開發伺服器在重啟）`}</p>
             <button type="button" onClick={() => window.location.replace(window.location.pathname + '?v=' + Date.now())}><Glyph id="refresh" size={14} className="is-lead" />重新載入</button>
           </div>
         )}

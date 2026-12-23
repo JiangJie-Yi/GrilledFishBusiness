@@ -49,6 +49,8 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
   const { tipPut } = guidePart
   // the browser dropped the WebGL context (a phone out of GPU memory)
   const [glLost, setGlLost] = useState(false)
+  // (item 1845) the error the 3D view broke on, as its card has it (ui/screens/Crash): for the loading veil, which lies over the card
+  const [glBroke, setGlBroke] = useState<Error | null>(null)
   const reducedMotion = usePrefersReducedMotion()
   const shown = useShopView(speed, editOn, !!daySum), phone = shown === 'card', covered = shown === 'covered'
   phoneRef.current = phone
@@ -208,6 +210,6 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       }
       return next
     })
-  return { covered, glLost, lostTimer, phone, reducedMotion, resumeRef, setGlLost, toggleLang }
+  return { covered, glBroke, glLost, lostTimer, phone, reducedMotion, resumeRef, setGlBroke, setGlLost, toggleLang }
 }
 export type DevicePart = ReturnType<typeof useDevice>
