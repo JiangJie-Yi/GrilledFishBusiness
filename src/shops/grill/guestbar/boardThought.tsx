@@ -8,9 +8,8 @@ import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { Html } from '@/scene/interact/Html'
 import { useSaid } from '@/ui/kit/speechStore'
-import { FoodArt, hasFoodArt } from '@/ui/art/FoodArt'
+import { DishArt, hasDishArt } from '@/ui/art/DishArt'
 import { Glyph } from '@/ui/art/GameIcons'
-import { storageOf } from '@/data/storage'
 import { LABEL_STYLE, LABEL_Z } from './labelStyle'
 import { BOARD_READ, type Thought } from './menuRead'
 
@@ -33,8 +32,8 @@ function ThoughtOver({ id, th }: { id: number; th: Thought }) {
     o.position.copy(th.obj.position)
     o.position.y += th.h
   })
-  // (the dish's own picture, as the menu and the pantry draw it; a bowl for one there's none of)
-  const art = th.dish?.id && hasFoodArt(th.dish.id) ? th.dish.id : null
+  // (the dish as it's served, as the menu has it (item 1861); a bowl for one there's no picture of)
+  const art = th.dish?.id && hasDishArt(th.dish.id) ? th.dish.id : null
   const style = { '--out': `${Math.max(0, th.until - th.at - 260)}ms` } as CSSProperties
   return (
     <group ref={g}>
@@ -43,7 +42,7 @@ function ThoughtOver({ id, th }: { id: number; th: Thought }) {
           <div className="g3-think" style={style} aria-hidden="true">
             <i className="think-dot is-small" />
             <i className="think-dot is-mid" />
-            <span className="think-cloud">{art ? <FoodArt id={art} store={storageOf(art)} size={28} /> : <Glyph id="bowl" size={18} />}</span>
+            <span className="think-cloud">{art ? <DishArt dish={art} /> : <Glyph id="bowl" size={18} />}</span>
           </div>
         </Html>
       )}

@@ -79,7 +79,7 @@
   vertical-align: 0.06em;
 }
 .chiller-trend.is-up { background: #c4442f; }
-.chiller-trend.is-down { background: #2f8a4c; }
+.chiller-trend.is-down { background: #287a42; }
 /* (item 1737) a buy button that couldn't buy: a small shake left and right */
 .chiller-btn.is-denied, .tally-restock.is-denied { animation: buy-denied 320ms ease; }
 @keyframes buy-denied {

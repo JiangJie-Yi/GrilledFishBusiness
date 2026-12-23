@@ -14,7 +14,7 @@ import { CHARCOAL } from '@/game/stock/supplies'
 import { FIRE_FLARE } from '@/shops/grill/bar'
 import { torchHeatStep } from '@/game/kitchen/torch'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
-import { findItem, type Entry, partEn } from '@/data/recipes'
+import { dishOf, findItem, type Entry, partEn } from '@/data/recipes'
 import { type Dish as DishInfo, DISHES } from '@/data/menu'
 import { CAMERA_POSITION, CAMERA_FOV } from '@/app/camera'
 import type { DevicePart } from './device'
@@ -144,7 +144,7 @@ export function useStage(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   const menuDish = (d: DishInfo): DishInfo => {
     const asItem = (e: Entry) => ({ ...(findItem(d, e.parts[0].id) as object), id: e.key, name: e.name, ja: e.ja,
       en: e.parts.length === 1 ? partEn(findItem(d, e.parts[0].id)?.en, e.parts[0].dabs, d.roast ? 'grill' : 'plain', e.parts[0].id) : undefined,
-      price: e.price, icon: e.parts[0].id, includes: undefined, max: undefined })
+      price: e.price, icon: e.parts[0].id, pic: dishOf(e), includes: undefined, max: undefined })
     const isBase = (e: Entry) => d.bases.some((b) => b.id === e.parts[0].id)
     return { ...d, bases: entriesOf(d.id).filter(isBase).map(asItem) as DishInfo['bases'],
       items: entriesOf(d.id).filter((e) => !isBase(e)).map(asItem) as DishInfo['items'] }

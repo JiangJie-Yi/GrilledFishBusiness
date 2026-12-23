@@ -10,6 +10,7 @@ import { tl } from '@/data/i18n'
 import { freshGrade } from '@/game/stock/freshness'
 import { FitLine } from '@/ui/kit/FitLine'
 import { FoodArt, hasFoodArt } from '@/ui/art/FoodArt'
+import { DishArt, hasDishArt } from '@/ui/art/DishArt'
 import { Glyph } from '@/ui/art/GameIcons'
 import { money, moneyFigure } from '@/data/currency'
 
@@ -61,7 +62,7 @@ function tagFit(name: string, en: string | undefined, price: string, stamp: bool
   const rows = twoCol && name.length > TWO_COL_FROM ? Math.ceil(name.length / 2) : name.length
   const enLen = en ? (twoCol && en.length > 18 ? Math.ceil(en.length / 2) + 2 : en.length) : 0
   const parts = [
-    2.0,                                  // the food's picture (or the 選 stamp in its place)
+    2.3,                                  // the dish's picture (or the 選 stamp in its place)
     rows * 1.3 * 1.12,                    // name: 1.3em glyphs + 0.12em letter-spacing
     enLen * 0.56 * 0.6,                   // English, set sideways: ~0.6em per Latin letter at 0.56em
     price.length * 0.82 * 1.12,           // price in kanji numerals
@@ -86,11 +87,13 @@ let foodsFont: { font: number; rows: number } | null = null
  */
 /** the set meals drawn with their fish */
 const SET_ART: Record<string, string> = { ayu: 'ExtraFish', saury: 'Saury', mackerel: 'Mackerel', 'set-ayu': 'ExtraFish', 'set-saury': 'Saury', 'set-mackerel': 'Mackerel' }
-/** a dish's picture on its strip: the food it's made from, inked and coloured as the pantry's cards have it (ui/FoodArt); the line icon for
- * anything without one */
+/** a dish's picture on its strip: the dish as it's served, with what's put on it (item 1861: ui/art/DishArt, by its parts, `pic`); one there's
+ * none of, the food it's made from as the pantry's cards have it (ui/art/FoodArt); the line icon for anything without either */
 // (drawn again only when its food changes, not with every redraw of the menu: while the shop's open the page above redraws every second or so)
 const StripArt = memo(StripArtImpl)
-function StripArtImpl({ id, icon }: { id: string; icon: string }) {
+function StripArtImpl({ id, icon, pic }: { id: string; icon: string; pic?: string }) {
+  const dish = [pic, id].find((k) => k && hasDishArt(k.split(/[&|]/)[0]))
+  if (dish) return <span className="icon strip-art" aria-hidden="true"><DishArt dish={dish} /></span>
   // (a dish worked out in the notebook goes by the food it's made from: its id is that food's and its seasonings' (data/recipes'
   // `recipeKey`, `Daikon|miso+yuzu`; a dish of several, its first; item 1308: its icon is the shop's, so it had the line icon)
   const art = [SET_ART[id], id, id.split(/[&|]/)[0], SET_ART[icon], icon].find((k) => k && hasFoodArt(k))
@@ -99,6 +102,7 @@ function StripArtImpl({ id, icon }: { id: string; icon: string }) {
 }
 /** (a dish on the menu is drawn with the icon of the food it's made from) */
 const iconOf = (x: object) => (x as { icon?: string }).icon
+const picOf = (x: object) => (x as { pic?: string }).pic
 
 
 export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, feed = [], locked = false, open = false, stock, research = false, unitCost, onBuy, onRestock, restockCost, days, layoutLike,
@@ -230,7 +234,7 @@ export function Menu({ fresh, dish, lang, quantities, onAdd, onRemove, onClear, 
         onPointerLeave={hasSet ? () => setPeek(null) : undefined}
         onFocus={hasSet ? () => setPeek(x.id) : undefined}
         onBlur={hasSet ? () => setPeek(null) : undefined}>
-        <StripArt id={x.id} icon={icon} />
+        <StripArt id={x.id} icon={icon} pic={picOf(x)} />
         <span className="strip-name">{name}</span>
         {/* (the English under the name: not in English, where the name already is) */}
         {x.en && lang !== 'en' && <span className="strip-en" lang="en">{x.en}</span>}

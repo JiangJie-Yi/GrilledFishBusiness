@@ -168,7 +168,7 @@
 }
 
 .ofc-cost {
-  color: #7a6656;
+  color: #6b5645;
   font-size: 12px;
 }
 
@@ -199,7 +199,7 @@
 }
 
 .ofc-role h4 small {
-  color: #7a6656;
+  color: #6b5645;
 }
 
 .ofc-person {
@@ -220,13 +220,13 @@
 
 .ofc-note {
   grid-column: 2 / -1;
-  color: #7a6656;
+  color: #6b5645;
   font-size: 12px;
 }
 
 .ofc-wage {
   font-variant-numeric: tabular-nums;
-  color: #7a6656;
+  color: #6b5645;
   font-size: 12px;
 }
 

@@ -315,7 +315,7 @@ export const Fryer = memo(function Fryer() {
  * beside it (the leaf and grated daikon by an omelette, the paper under what's fried…); the soup's face up in its bowl */
 const FLOOR_UP = 0.008
 const onPlate = (id: string, side = true, plate = 'DishPlate'): Stacked => [[plate, 0], [id, FLOOR_UP], ...(side ? [[`${id}Side`, FLOOR_UP] as const] : [])]
-const DISH_LOOK: Record<string, Stacked> = {
+export const DISH_LOOK: Record<string, Stacked> = {
   Tamagoyaki: onPlate('Tamagoyaki'), Omurice: onPlate('Omurice', true, 'OmuPlate'), HandRoll: onPlate('HandRoll'), Fries: onPlate('Fries'), Tempura: onPlate('Tempura'),
   EggDropSoup: [['SoupBowl', 0], ['EggDropTop', 0.04]],
   Edamame: onPlate('Edamame', false), Hiyayakko: [...onPlate('Hiyayakko'), ['HiyayakkoTop', FLOOR_UP]], Tsukemono: onPlate('Tsukemono', false),

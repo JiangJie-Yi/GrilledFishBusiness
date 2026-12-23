@@ -3,11 +3,13 @@
    applicant a card, their skill, speed and stamina as little bars */
 .office {
   --ofc-ink: #3b2a20;
-  background:
-    radial-gradient(120% 60% at 50% 0%, rgba(255, 255, 255, 0.55), transparent 70%),
-    linear-gradient(#fbf6ea, #f4ecda);
-  border: 1px solid rgba(59, 42, 32, 0.35);
-  border-radius: 14px;
+  --money: #1d6b34;
+  --bond-mid: #75685a;
+  --bond-warm: #25733c;
+  /* (item 1861: the sheet solid, its frame the panels' one; four rules, here and in panels.css, each laid a thinner glass over the last) */
+  background: var(--sheet);
+  border: 3px solid #5a3d28;
+  border-radius: 10px;
   box-shadow: 0 18px 48px rgba(40, 24, 12, 0.28), 0 2px 0 rgba(255, 255, 255, 0.6) inset;
   overflow: hidden;
 }
@@ -195,13 +197,13 @@
 .ofc-person .ofc-lodge { padding: 0 6px; border-radius: 8px; font-size: 11px; font-style: normal; font-weight: 700; white-space: nowrap; }
 .ofc-person .ofc-lodge.is-in { background: #e6efe0; color: #3a6a3a; }
 .ofc-person .ofc-lodge.is-ask { background: #fff1d2; color: #946010; }
-.ofc-person .ofc-bond em { min-width: 18px; color: #7a6656; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ofc-person .ofc-bond em { min-width: 18px; color: #6b5645; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ofc-person .ofc-praise {
   padding: 3px 8px;
   border: 1px solid rgb(224 122 95 / 0.5);
   border-radius: 6px;
   background: rgb(224 122 95 / 0.1);
-  color: #c0503a;
+  color: #a8351f;
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
@@ -222,8 +224,9 @@
 .ofc-person .ofc-fire:not(:disabled):hover { background: rgb(224 82 82 / 0.16); border-color: rgb(224 82 82 / 0.7); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .office {
-    background: linear-gradient(#2b2520, #231d18);
-    border-color: rgba(246, 236, 216, 0.15);
+    --money: #9fe3ae;
+    --bond-mid: #a89c8c;
+    --bond-warm: #5cba78;
     --seat-ring: rgb(246 236 216 / 0.45);
   }
   :root:not([data-theme='light']) .ofc-person,
@@ -237,8 +240,9 @@
   :root:not([data-theme='light']) .ofc-hire b { color: #f6ecd8; }
 }
 :root[data-theme='dark'] .office {
-  background: linear-gradient(#2b2520, #231d18);
-  border-color: rgba(246, 236, 216, 0.15);
+  --money: #9fe3ae;
+  --bond-mid: #a89c8c;
+  --bond-warm: #5cba78;
   /* (item 1063: the open seats' dashed rings, light on the dark (menu-board.css's .ofc-seat-ring)) */
   --seat-ring: rgb(246 236 216 / 0.45);
 }
@@ -253,7 +257,7 @@
 /* night: the boards and the office go dark, and everything written on them light */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .ledger {
-    background: rgb(30 36 50 / 0.88);
+    background: #1e2432;
     color: var(--text);
     box-shadow: 0 6px 16px -10px rgb(0 0 0 / 0.8);
   }
@@ -263,7 +267,7 @@
   :root:not([data-theme='light']) .office {
     color: var(--text);
   }
-  :root:not([data-theme='light']) .office *:not(button):not(input):not(.ofc-cash):not(.money) {
+  :root:not([data-theme='light']) .office *:not(button, input, .ofc-cash, .money, .rcp, .rcp *) {
     color: inherit;
   }
   :root:not([data-theme='light']) .office small,
@@ -311,7 +315,7 @@
 }
 
 :root[data-theme='dark'] .ledger {
-  background: rgb(30 36 50 / 0.88);
+  background: #1e2432;
   color: var(--text);
   box-shadow: 0 6px 16px -10px rgb(0 0 0 / 0.8);
 }
@@ -321,7 +325,8 @@
 :root[data-theme='dark'] .office {
   color: var(--text);
 }
-:root[data-theme='dark'] .office *:not(button):not(input):not(.ofc-cash):not(.money) {
+/* (the recipe book's own colours by night are its own: recipes.css) */
+:root[data-theme='dark'] .office *:not(button, input, .ofc-cash, .money, .rcp, .rcp *) {
   color: inherit;
 }
 :root[data-theme='dark'] .office small,
@@ -416,7 +421,7 @@
   transition: width 0.3s;
 }
 .nb-progress.is-ready b { background: #5fa040; }
-.nb-progress small { color: #7a6656; }
+.nb-progress small { color: #6b5645; }
 .nb-views {
   display: flex;
   gap: 4px;
@@ -538,7 +543,6 @@
 /* (items 1171, 1172, the owner's 「Button 改一下、星星要黃的」「這也看不清楚」: what has a light ground of its own in the office kept
    readable by night: the dark office gives every word light letters, so these get a dark ground of their own, or their own colour) */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .office .rcp-stars { color: #f2b84b !important; }
   :root:not([data-theme='light']) .office .nb-publish button.nb-off { background: rgb(196 68 47 / 0.18); border-color: #d9654f; color: #ffb3a3 !important; }
   :root:not([data-theme='light']) .office .nb-publish button.nb-off:hover { background: rgb(196 68 47 / 0.32); }
   :root:not([data-theme='light']) .office .nb-publish button.nb-off.is-armed { background: #c4442f; border-color: #c4442f; color: #fff !important; }
@@ -571,7 +575,6 @@
   :root:not([data-theme='light']) .office .ofc-shift-tag.is-both { color: #3b2a10 !important; }
   :root:not([data-theme='light']) .office .ofc-meal { color: #3b2a20 !important; }
 }
-:root[data-theme='dark'] .office .rcp-stars { color: #f2b84b !important; }
 :root[data-theme='dark'] .office .nb-publish button.nb-off { background: rgb(196 68 47 / 0.18); border-color: #d9654f; color: #ffb3a3 !important; }
 :root[data-theme='dark'] .office .nb-publish button.nb-off:hover { background: rgb(196 68 47 / 0.32); }
 :root[data-theme='dark'] .office .nb-publish button.nb-off.is-armed { background: #c4442f; border-color: #c4442f; color: #fff !important; }
@@ -657,7 +660,7 @@
 .ofc-intro {
   display: block;
   margin-top: 2px;
-  color: #8a7360;
+  color: #6f5745;
   font-size: 11px;
   line-height: 1.5;
 }
@@ -668,38 +671,21 @@
 .ofc-restart {
   border: 0;
   background: none;
-  color: #9a8470;
+  color: #6f5745;
   font: inherit;
   font-size: 12px;
   text-decoration: underline;
   cursor: pointer;
-}
-/* the office and the boards: half see-through frosted glass over the scene */
-.office {
-  background: rgb(251 246 234 / 0.85) !important;
-  -webkit-backdrop-filter: blur(3px) saturate(1.2);
-  backdrop-filter: blur(3px) saturate(1.2);
-}
-.ledger {
-  background: rgb(251 243 228 / 0.85);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
-}
-.office > header {
-  background: linear-gradient(rgb(74 52 38 / 0.82), rgb(54 37 26 / 0.82));
 }
 .ofc-person,
 .ofc-person.is-hired {
   background: rgb(255 255 255 / 0.55);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .office { background: rgb(30 26 22 / 0.85) !important; }
-  :root:not([data-theme='light']) .ledger { background: rgb(30 36 50 / 0.85) !important; --ledger-rule: rgb(246 236 216 / 0.1); --ledger-sum: rgb(246 236 216 / 0.35); }
+  :root:not([data-theme='light']) .ledger { --ledger-rule: rgb(246 236 216 / 0.1); --ledger-sum: rgb(246 236 216 / 0.35); }
 }
-:root[data-theme='dark'] .office { background: rgb(30 26 22 / 0.85) !important; }
-/* (item 1064, the owner's 「字白白的根本看不清楚」: !important as the office's is: the panels' frosted paper (panels.css) is, and the night's
-   was lost to it, its writing light on light paper; its lines and its profit's rule light as well) */
-:root[data-theme='dark'] .ledger { background: rgb(30 36 50 / 0.85) !important; --ledger-rule: rgb(246 236 216 / 0.1); --ledger-sum: rgb(246 236 216 / 0.35); }
+/* (item 1064, the owner's 「字白白的根本看不清楚」: by night its lines and its profit's rule light as well) */
+:root[data-theme='dark'] .ledger { --ledger-rule: rgb(246 236 216 / 0.1); --ledger-sum: rgb(246 236 216 / 0.35); }
 /* the 經營 button: a little shop front for its icon, frosted like the office it opens */
 .office-toggle {
   background: rgb(251 246 234 / 0.55);

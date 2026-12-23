@@ -11,6 +11,10 @@
   --hanko: #c23b2a;       /* the stamp */
 
   --brush: 'LXGW WenKai TC', 'Noto Serif TC', serif;
+  /* (item 1861, the owner's 「亮面UI看不太清楚內容」: what the panels with writing on them are made of, the office, the books, the rating, the stock,
+     the day's sums: a sheet of washi, its fibres in it, solid: the shop never shows through what's to be read) */
+  --sheet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='220'%3E%3Cpath d='M0 203q-5 6 -4 14M149 72q1 -14 0 -29M192 140q2 -8 6 -14M198 154q13 4 25 9M258 178q4 12 16 16M193 142q-12 -13 -29 -15M104 74q0 -10 9 -15M83 94q-5 16 -9 32M204 193q7 4 15 6M142 93q12 13 11 31M102 76q-8 -14 -17 -28M46 89q-1 9 -4 18M93 117q-2 -9 -11 -10M128 190q-8 -10 -17 -19M141 152q10 -1 18 -7M70 129q-4 8 -10 14M223 193q15 5 23 19M114 34q17 5 31 16M177 32q-10 8 -24 7M258 195q16 -6 25 -20M213 61q8 -5 15 1M0 136q2 14 3 28M193 52q4 -6 11 -10M250 26q-5 -5 -9 1M178 203q17 -2 32 4M271 124q-7 -6 -7 -14' fill='none' stroke='%23a67c42' stroke-opacity='.13' stroke-width='.7' stroke-linecap='round'/%3E%3C/svg%3E"), linear-gradient(180deg, #fbf5e6, #f5ebd5);
+  --sheet-night: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='220'%3E%3Cpath d='M0 203q-5 6 -4 14M149 72q1 -14 0 -29M192 140q2 -8 6 -14M198 154q13 4 25 9M258 178q4 12 16 16M193 142q-12 -13 -29 -15M104 74q0 -10 9 -15M83 94q-5 16 -9 32M204 193q7 4 15 6M142 93q12 13 11 31M102 76q-8 -14 -17 -28M46 89q-1 9 -4 18M93 117q-2 -9 -11 -10M128 190q-8 -10 -17 -19M141 152q10 -1 18 -7M70 129q-4 8 -10 14M223 193q15 5 23 19M114 34q17 5 31 16M177 32q-10 8 -24 7M258 195q16 -6 25 -20M213 61q8 -5 15 1M0 136q2 14 3 28M193 52q4 -6 11 -10M250 26q-5 -5 -9 1M178 203q17 -2 32 4M271 124q-7 -6 -7 -14' fill='none' stroke='%23f6e2b8' stroke-opacity='.05' stroke-width='.7' stroke-linecap='round'/%3E%3C/svg%3E"), linear-gradient(180deg, #2a241e, #221d18);
   /* (a panel's name spaced out as Chinese and Japanese set it; the English one less (item 961: "S t o c k" took the room its numbers needed)) */
   --title-track: 0.3em;
 
@@ -25,6 +29,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --money: #9fe3ae;
+    --sheet: var(--sheet-night);
     --page: #171c27;
     --text: #efe6d6;
     --text-soft: #a99f90;
@@ -38,6 +43,7 @@
 
 :root[data-theme='dark'] {
   --money: #9fe3ae;
+  --sheet: var(--sheet-night);
   --page: #171c27;
   --text: #efe6d6;
   --text-soft: #a99f90;
