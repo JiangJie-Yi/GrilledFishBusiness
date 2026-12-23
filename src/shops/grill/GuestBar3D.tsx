@@ -260,7 +260,7 @@ import { FoodDrumYard } from './guestbar/foodDrum'
 import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_TRAY_EASE, SEAT_MARKS, SEAT_SHIFT, BENCH_AT, STOOL_PULL_S, STOOL_STEP_S, STOOL_SLIDE_S, STOOL_HOME_AT, backOf, type Shown, shoesS, shoesOutS, DOOR_STEP_IN_S, DOOR_SLIDE_S, NO_SHOES, PayFloat, PAY_S, PAY_HURRY, QUEUE_GAP, STEP_TURN, billFor, TRAY_ERRANDS, placedOnce, withPause, UMB_STAND, standGrip, COAT_RACK, hookGrip, hookTurn, freeHook, gearFor, gearAtOf, COAT_POSE, GEAR_P, GEAR_Q, shoeStep, SeatBits, Fridges, Stools, shoeStandFor } from './guestbar/seats'
 import { BENCH_MARKS, BENCH_A, BENCH_B } from './guestbar/benchMarks'
 import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, waterRate, WATER_FILL, WATER_DRY_TRY, WATER_DRY_PUT, WATER_DRY_PRESS, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, PASS_STACK_SHOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_WAIT_MAX, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, NO_LATE_MS, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, PLATE_GEO, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_AT, SPONGE_BACK_S, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL, foamOn, WORK_DIP, HAND_TURN, HAND_STOOD, PILE_SPOTS, SPONGE_PAST, BASKET_END, BASKET_MARK, DRYER_MARK, FLOOR_LONG, PAIR_ON_BONES, cornered, plateFloor } from './guestbar/service'
-import { LONG_GEO, ROUND_GEO, Plate, PlateKinds, showKind, smearsOf, pickupReady, WIDE_GEO, glazeOf } from './guestbar/plates'
+import { LONG_GEO, ROUND_GEO, WIDE_GEO, Plate, PlateKinds, glazeOf, showKind, smearsOf, pickupReady } from './guestbar/plates'
 import { WaitingBench, KraftBag, TakeoutStandModel, STAND_TOP, STAND_SLOTS, WARM_TUB_Z, WarmTub, HeldKraftBag, RiderHelmet, RiderPack, heldBagTurn } from './guestbar/takeoutStand'
 import { GuestLabel, BenchSay, SeatDrink, SeatCup, PersonClock } from './guestbar/labels'
 import { benchLife } from './guestbar/benchLife'
@@ -3623,10 +3623,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   const platerObj = useRef<THREE.Group | null>(null)
   const platerStack = useRef<THREE.Group>(null)
-  /** the rice ball in the plater's hands as they shape it for the tray */
-  const platerBall = useRef<THREE.Group>(null)
   /** the bowl of rice in the plater's hands (washing it, carrying it to the pot, and the cooked rice to the tub) */
   const platerBowl = useRef<THREE.Group>(null)
+  /** the rice ball in the third cook's hands as they shape it (item 129) */
+  const platerBall = useRef<THREE.Group>(null)
   /** the bundle of iron skewers the plater carries to the sink and back to the holder */
   const platerSkewers = useRef<THREE.InstancedMesh>(null)
   /** the same in a server's hands (one at a time washes them) */
@@ -9166,11 +9166,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           : pl.phase === 'pulpPack' && PULP_PACK.hands.on && PULP_PACK.id >= 0 ? PULP_PACK.hands
           : (pl.phase === 'riceBowl' || pl.phase === 'soupBowl') && BOWL_HANDS_ON.v ? BOWL_HANDS
             : pl.phase === 'stir' && STIR_HANDS_ON.v ? STIR_HANDS : pl.phase === 'grate' && GRATE_ON.v ? GRATE_HANDS
-                    : SACK_PL_ON.v && pl.phase === 'liftSack' ? SACK_PL_HANDS
-                      : BOWL_CARRY_ON.v && (pl.phase === 'toBowlPass' || pl.phase === 'toSoupBowl' || pl.phase === 'bowlPut') ? BOWL_CARRY
-                        // (item 1133: ringing a customer up in the cashier's place)
-                        // (item 1546: up on the chair (tillSeated))
-                        : pl.phase === 'atTill' && PAY_HANDS.on && tillSeated(pl) ? PAY_HANDS : undefined
+              : SACK_PL_ON.v && pl.phase === 'liftSack' ? SACK_PL_HANDS
+                : BOWL_CARRY_ON.v && (pl.phase === 'toBowlPass' || pl.phase === 'toSoupBowl' || pl.phase === 'bowlPut') ? BOWL_CARRY
+                  // (item 1133: ringing a customer up in the cashier's place)
+                  // (item 1546: up on the chair (tillSeated))
+                  : pl.phase === 'atTill' && PAY_HANDS.on && tillSeated(pl) ? PAY_HANDS : undefined
         // (item 1035: lifting an armful out of the binchotan sack, both hands down into its mouth a hand's breadth apart, a little in from its
         // rim on his side, till the armful's up in his arms (the carry): bent into it with his hands hanging, they went in through its side)
         SACK_PL_ON.v = false
