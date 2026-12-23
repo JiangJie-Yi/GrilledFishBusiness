@@ -9,6 +9,7 @@ import { Steam } from '@/scene/effects/Steam'
 import { stepOf } from '@/game/kitchen/station'
 import { ALONG, cookingAt, GRILL_OFFSET, KITCHEN_DROP, LAY, nameOver, WORK_TOP } from '@/shops/grill/bar'
 import { sizzleSound } from '@/shops/grill/sounds/chewSound'
+import { useStoveFood, type Stacked } from './stoveFood'
 
 /**
  * The work counter's gas stove (item 461, the owner's, 2026-11-21: 「這邊要細修，電鍋往左移，右邊加一個瓦斯爐灶，用平底鍋來煎料。」;
@@ -21,9 +22,6 @@ import { sizzleSound } from '@/shops/grill/sounds/chewSound'
  */
 const URL = import.meta.env.BASE_URL + 'models/gasStove.glb'
 useGLTF.preload(URL)
-/** what the stove and the fryer make, and what's seen in their pans (blender/stovefood.py) */
-const FOOD_URL = import.meta.env.BASE_URL + 'models/stoveFood.glb'
-useGLTF.preload(FOOD_URL)
 
 /** where it stands on the counter (Decor's frame: along the counter (LAY), across it (ALONG)), how big (its model's metres to the bar's
  * units; a little under the cooker's 1.45: the counter's room between the cooker's rice bowl and the rice-ball things is 0.32); let into
@@ -72,13 +70,6 @@ function toToon(r: THREE.Object3D, lit: (name: string) => THREE.Material | null)
     m.receiveShadow = true
   })
 }
-/** a node of the dishes' model, its own copy, at its own origin */
-const foodOf = (scene: THREE.Group, name: string) => {
-  const o = scene.getObjectByName(name)!.clone(true)
-  o.position.set(0, 0, 0)
-  o.rotation.set(0, 0, 0)
-  return o
-}
 /** a marker the cooks go by (GuestBar3D's inBar, markOf), named, at a point of its parent's */
 const marker = (name: string, x: number, y: number, z: number) => {
   const o = new THREE.Object3D()
@@ -89,7 +80,7 @@ const marker = (name: string, x: number, y: number, z: number) => {
 
 export const GasStove = memo(function GasStove() {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
-  const food = useGLTF(FOOD_URL) as unknown as { scene: THREE.Group }
+  const food = useStoveFood()
   const parts = useMemo(() => {
     const r = (gltf.scene.getObjectByName('GasStoveRoot') ?? gltf.scene).clone(true)
     r.position.set(0, 0, 0)
@@ -117,21 +108,6 @@ export const GasStove = memo(function GasStove() {
     // (its own place in the stove's model let go: placed by its hanging alone)
     egg.position.set(0, 0, 0)
     egg.rotation.set(0, 0, 0)
-    // (what's in the pans while a dish is made: the beaten egg spread over the frying pan's face, the roll in the square pan)
-    const panEgg = foodOf(food.scene, 'PanEgg'), panRoll = foodOf(food.scene, 'PanRoll')
-    toToon(panEgg, () => null)
-    toToon(panRoll, () => null)
-    panEgg.position.copy(fry.position).add(new THREE.Vector3(0, 0.006, 0))
-    panRoll.position.copy(eggOn.position).add(new THREE.Vector3(0, 0.006, 0))
-    panEgg.visible = panRoll.visible = false
-    r.add(panEgg, panRoll)
-    // (the egg-drop soup in the pot on the burner: its face (the bowl's own), as wide as the pot is inside at its level)
-    const potSoup = foodOf(food.scene, 'EggDropTop')
-    toToon(potSoup, () => null)
-    potSoup.position.copy(fry.position).add(new THREE.Vector3(0, 0.046, 0))
-    potSoup.scale.setScalar(1.45)
-    potSoup.visible = false
-    r.add(potSoup)
     // (the marks the third cook goes by: the pan's middle, its handle half way along (the right hand there), where he stands, out in the
     // aisle in front of the counter)
     const dir = new THREE.Vector3(-Math.cos(PAN_TURN), 0, Math.sin(PAN_TURN))
@@ -142,14 +118,22 @@ export const GasStove = memo(function GasStove() {
     // merged as one: the body, the frying pan, the knob, the square pan (on the burner, and hung))
     plainColours(r)
     plainColours(egg)
-    const moves = new Set<THREE.Object3D>([flame, knob, fry, eggOn, panEgg, panRoll, pot, potOn, potSoup])
+    const moves = new Set<THREE.Object3D>([flame, knob, fry, eggOn, pot, potOn])
     mergeByMaterial(r, (o) => moves.has(o) || o.name.startsWith('stove-'))
     for (const part of [fry, knob, eggOn, egg, pot, potOn]) mergeByMaterial(part)
-    // (no line round the soup's face in the pot (item 494): a flat round of one side, its hull was a black round laid over it)
-    const soupFace = new Set<THREE.Object3D>()
-    potSoup.traverse((o) => soupFace.add(o))
-    inkModel(r, (m) => (m.material as THREE.Material).name === 'StoveFlame' || soupFace.has(m), { width: 0.0012, weld: true })
+    inkModel(r, (m) => (m.material as THREE.Material).name === 'StoveFlame', { width: 0.0012, weld: true })
     inkModel(egg, () => false, { width: 0.0012, weld: true })
+    // (what's in the pans while a dish is made (kitchen/stoveFood's): the beaten egg spread over the frying pan's face, the roll in the square
+    // pan, the egg-drop soup's face, the bowl's own, as wide as the pot is inside at its level)
+    const inPan = (node: string, up: number, size = 1) => {
+      const m = food.mesh(node)
+      m.position.copy(fry.position).add(new THREE.Vector3(0, up, 0))
+      m.scale.setScalar(size)
+      m.visible = false
+      r.add(m)
+      return m
+    }
+    const panEgg = inPan('PanEgg', 0.006), panRoll = inPan('PanRoll', 0.006), potSoup = inPan('EggDropTop', 0.046, 1.45)
     flame.visible = false
     return { r, flame, knob, fry, egg, eggOn, panEgg, panRoll, pot, potOn, potSoup, steamAt: fry.position.clone().add(new THREE.Vector3(0, 0.05, 0)) }
   }, [gltf, food])
@@ -238,7 +222,7 @@ const FRYER_SAYS = nameOver('【廚具】油炸台', '炸薯條、天婦羅；�
 
 export const Fryer = memo(function Fryer() {
   const gltf = useGLTF(FRYER_URL) as unknown as { scene: THREE.Group }
-  const food = useGLTF(FOOD_URL) as unknown as { scene: THREE.Group }
+  const food = useStoveFood()
   const parts = useMemo(() => {
     const r = (gltf.scene.getObjectByName('FryerRoot') ?? gltf.scene).clone(true)
     r.position.set(0, 0, 0)
@@ -253,10 +237,8 @@ export const Fryer = memo(function Fryer() {
     mergeByMaterial(basket)
     // (no line round the oil's face or the lamp: the oil known by itself now its colour's on its points)
     inkModel(r, (m) => m === oil || /FryerLamp/.test((m.material as THREE.Material).name), { width: 0.0012, weld: true })
-    // (what's been fried, set on the rack to drain at the end: the chips (out of their cone), the tempura)
-    const fries = foodOf(food.scene, 'Fries'), tempura = foodOf(food.scene, 'Tempura')
-    toToon(fries, () => null)
-    toToon(tempura, () => null)
+    // (what's been fried, set on the rack to drain at the end: the chips, the tempura, without their plate's paper)
+    const fries = food.mesh('Fries'), tempura = food.mesh('Tempura')
     for (const f of [fries, tempura]) { f.position.copy(RACK_AT); f.visible = false; r.add(f) }
     // (the marks the third cook goes by: the oil's middle, the basket's handle (it moves with the basket), where he stands in the aisle)
     r.add(marker('fryer-top', oil.position.x, oil.position.y, oil.position.z),
@@ -292,20 +274,17 @@ export const Fryer = memo(function Fryer() {
   )
 })
 
-/** each dish's look at the customer's place (items 461, 469): its food (a node of blender/stovefood.py), on a plate or in the soup bowl */
-// (`size`: the food drawn smaller than it was made, to lie inside the plate's rim: the rolled omelette and the tempura were as long as the
-// plate is across (0.184); `plate`: a plate of its own instead of the round one: the omurice's long oval (item 1154, the owner's 「這蛋包飯也太
-// 小盤了」), the omelette's foot a millimetre over its floor)
-const DISH_LOOK: Record<string, { node: string; bowl: boolean; lift: number; size?: number; plate?: 'OmuPlate' }> = {
-  Tamagoyaki: { node: 'Tamagoyaki', bowl: false, lift: 0.012, size: 0.78 }, Omurice: { node: 'Omurice', bowl: false, lift: 0.010, plate: 'OmuPlate' },
-  HandRoll: { node: 'HandRoll', bowl: false, lift: 0.012 }, Fries: { node: 'Fries', bowl: false, lift: 0.012 },
-  Tempura: { node: 'Tempura', bowl: false, lift: 0.012, size: 0.82 }, EggDropSoup: { node: 'EggDropTop', bowl: true, lift: 0.042 },
-  // (item 1673: the small plates, on the round plate)
-  Edamame: { node: 'Edamame', bowl: false, lift: 0.012 }, Hiyayakko: { node: 'Hiyayakko', bowl: false, lift: 0.012 },
-  Tsukemono: { node: 'Tsukemono', bowl: false, lift: 0.012 },
+/** each dish as it's served (items 461, 469, 1154, 1673; made anew for 1824 and 1831): what it's on, its food on that's floor and what goes
+ * beside it (the leaf and grated daikon by an omelette, the paper under what's fried…); the soup's face up in its bowl */
+const FLOOR_UP = 0.008
+const onPlate = (id: string, side = true, plate = 'DishPlate'): Stacked => [[plate, 0], [id, FLOOR_UP], ...(side ? [[`${id}Side`, FLOOR_UP] as const] : [])]
+const DISH_LOOK: Record<string, Stacked> = {
+  Tamagoyaki: onPlate('Tamagoyaki'), Omurice: onPlate('Omurice', true, 'OmuPlate'), HandRoll: onPlate('HandRoll'), Fries: onPlate('Fries'), Tempura: onPlate('Tempura'),
+  EggDropSoup: [['SoupBowl', 0], ['EggDropTop', 0.04]],
+  Edamame: onPlate('Edamame', false), Hiyayakko: [...onPlate('Hiyayakko'), ['HiyayakkoTop', FLOOR_UP]], Tsukemono: onPlate('Tsukemono', false),
 }
 /** (item 1420) what a dish lies in on a tray (game/service/obon's DishKind): its own bowl, the omurice's oval, or the round plate */
-export const dishOnTray = (id: string): 'plate' | 'omurice' | 'bowl' => (DISH_LOOK[id]?.bowl ? 'bowl' : DISH_LOOK[id]?.plate === 'OmuPlate' ? 'omurice' : 'plate')
+export const dishOnTray = (id: string): 'plate' | 'omurice' | 'bowl' => { const on = DISH_LOOK[id]?.[0][0]; return on === 'SoupBowl' ? 'bowl' : on === 'OmuPlate' ? 'omurice' : 'plate' }
 /** how many can be drawn at once (at the places, at the counter, on the trays) */
 const SLOTS = 16
 /** their size in the bar's units (their model's metres) */
@@ -316,52 +295,39 @@ const NO_DISHES: DishAt[] = []
 /**
  * The dishes from the stove, the fryer and the board where they are (items 461, 469): at the customers' places (`seat`) and on their way out
  * (`moving`: at the serving counter, on a server's tray, being set down; GuestBar3D lays them out every frame), each on its plate (the
- * egg-drop soup in its bowl): a few slots made once, each the plate, the bowl and every dish's food, shown as one's wanted
+ * egg-drop soup in its bowl): a few slots made once, each one mesh, one draw, given the shape of the dish that's wanted there (its plate, its
+ * food and its ink all one)
  */
 export const KitchenDishes = memo(function KitchenDishes({ seat, moving }: { seat: DishAt[]; moving: RefObject<DishAt[]> }) {
-  const food = useGLTF(FOOD_URL) as unknown as { scene: THREE.Group }
-  const slots = useMemo(() => Array.from({ length: SLOTS }, () => {
-    const g = new THREE.Group()
-    g.visible = false
-    g.scale.setScalar(DISH_SCALE)
-    // (the omurice's plate the round one in a model made before it had its own (a page still holding that model as this is hot-swapped in))
-    const plate = foodOf(food.scene, 'DishPlate'), bowl = foodOf(food.scene, 'SoupBowl')
-    const omuPlate = foodOf(food.scene, food.scene.getObjectByName('OmuPlate') ? 'OmuPlate' : 'DishPlate')
-    const foods: Record<string, THREE.Object3D> = {}
-    for (const [id, look] of Object.entries(DISH_LOOK)) {
-      const f = foodOf(food.scene, look.node)
-      f.position.y = look.lift
-      if (look.size) f.scale.multiplyScalar(look.size)
-      f.visible = false
-      foods[id] = f
-      g.add(f)
-    }
-    g.add(plate, omuPlate, bowl)
-    toToon(g, () => null)
-    // (the ink round the plates, the bowl and the food, as round the rest of the places' things (item 1154, the owner's 「不夠精美，python畫
-    // 得出黑線嗎?」: they had none); not round the soup's face, a flat round in its bowl, nor the omurice's thin line of ketchup (inked, it
-    // stood out as a black-edged sign over the egg))
-    inkModel(g, (m) => m.name.startsWith('EggDropTop') || !!m.parent?.name.startsWith('EggDropTop') || (m.material as THREE.Material).name === 'FoodKetchup',
-      { width: 0.0012, weld: true })
-    return { g, plate, omuPlate, bowl, foods }
-  }), [food])
+  const food = useStoveFood()
+  const { shapes, slots } = useMemo(() => {
+    const shapes: Record<string, THREE.BufferGeometry> = {}
+    for (const id in DISH_LOOK) shapes[id] = food.shape(DISH_LOOK[id])
+    const slots = Array.from({ length: SLOTS }, () => {
+      const m = new THREE.Mesh(shapes.Tamagoyaki, food.mat)
+      m.name = 'kitchen-dish'
+      m.visible = false
+      m.receiveShadow = true
+      m.scale.setScalar(DISH_SCALE)
+      return m
+    })
+    return { shapes, slots }
+  }, [food])
   // (item 1420: drawn as soon as GuestBar3D has laid them out, the same frame as the trays they're on (guestbar/carried): in their own turn,
   // first, those on a tray were drawn where it was a frame before, behind it as its server walked)
   useCarriedFrame(() => {
     // (the places' first, then those on their way; no list made each frame)
     const way = moving.current ?? NO_DISHES
     for (let i = 0; i < slots.length; i++) {
-      const s = slots[i], d = i < seat.length ? seat[i] : way[i - seat.length]
-      s.g.visible = !!d
-      if (!d) continue
-      s.g.position.copy(d.at)
-      s.g.rotation.y = d.yaw
-      const look = DISH_LOOK[d.id], bowl = !!look?.bowl
-      s.plate.visible = !bowl && !look?.plate
-      s.omuPlate.visible = look?.plate === 'OmuPlate'
-      s.bowl.visible = bowl
-      for (const id in s.foods) s.foods[id].visible = id === d.id
+      const s = slots[i], d = i < seat.length ? seat[i] : way[i - seat.length], shape = d && shapes[d.id]
+      s.visible = !!shape
+      if (!d || !shape) continue
+      s.geometry = shape
+      s.position.copy(d.at)
+      // (made with its front, the near side of its plate, at +z: `yaw` has -z that way (GuestBar3D's dishYawOf; till item 1831 they were all set
+      // down back to front, the ketchup and the row's cut faces toward the cook))
+      s.rotation.y = d.yaw + Math.PI
     }
   })
-  return <group>{slots.map((s, i) => <primitive key={i} object={s.g} />)}</group>
+  return <group>{slots.map((s, i) => <primitive key={i} object={s} />)}</group>
 })

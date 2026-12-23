@@ -1,8 +1,9 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { KITCHEN_DISHES } from '@/data/kitchenDishes'
-import { allPacked, boxFor, CEDAR_SAYS, type LieSize, packOf, PULP_SAYS, PULP_TIERS, pulpTierFor, SET_CELLS, SET_CROWD_MIN, SET_GAP, SET_SAYS, SET_TRAY, setCellOf, setFits, setPlan, settleTiers } from '@/game/guests/takeoutPack'
+import { allPacked, BOX_CELL, boxFor, boxSize, CEDAR_SAYS, cedarPlan, packOf, PULP_SAYS, PULP_TIERS, pulpTierFor, SET_CELLS, SET_CROWD_MIN, SET_GAP, SET_SAYS, setCellOf, setFits, type SetPlace, setPlan, settleTiers } from '@/game/guests/takeoutPack'
 import { DISHES } from '@/data/menu'
+import { SERVED_SHAPES } from '@/data/servedShapes'
 import { tipIn } from '@/data/tipText'
 
 // (item 1780, the owner's 「做為不同種類便當的樣式，比方說玉子燒、小菜類..」)
@@ -74,21 +75,26 @@ feature('外帶的菜裝在哪個盒子', () => {
 })
 
 // (item 1783, the owner's 「free_japanese_bento_box___3d_food_model.glb 外帶便當盒，可以拿來用」)
-/** how big each grilled kind lies in the set bento at the takeaway's size, in mm of the box's units: how long along it, how wide across it,
- * how high (laid as Roasting's setLie lays them: a skewer straight along the bento and on its flattest side, a rice ball on its side; worked
- * out from the model, and the same as the game measures) */
-const LIES: Record<string, [number, number, number]> = {
-  Onigiri: [104, 98, 50], Saury: [438, 83, 52], Mackerel: [391, 114, 80], Aji: [321, 103, 63], Iwashi: [233, 71, 47],
-  Shishamo: [222, 40, 31], Salmon: [124, 71, 43], Hokke: [224, 86, 33], Buri: [124, 76, 46], Gindara: [112, 69, 54],
-  Nodoguro: [306, 156, 82], ExtraFish: [356, 128, 80], Squid: [422, 122, 52], Scallop: [163, 52, 38], ShrimpSkewer: [388, 87, 75],
-  Yakitori: [170, 37, 35], PorkBelly: [142, 44, 29], Sausage: [122, 47, 40], Shishito: [223, 151, 50], KingOyster: [193, 128, 25],
-  GrilledShiitake: [315, 97, 56], GrilledCorn: [202, 57, 57], Asparagus: [95, 154, 20], Okra: [217, 163, 44], Negi: [166, 42, 23],
-  Onion: [82, 94, 20], Carrot: [164, 31, 20], Cucumber: [160, 27, 22], Gobo: [126, 77, 24], Daikon: [63, 63, 24],
-  Tomato: [116, 40, 40], Eggplant: [145, 41, 22], Piman: [168, 52, 37], Paprika: [169, 51, 41], Potato: [111, 70, 53],
-  SweetPotato: [189, 60, 65], BloodCake: [79, 43, 36], NetMochi: [60, 43, 21],
+/** every grilled kind on the menu, as big as its model is (takeoutPack's boxSize) */
+const KINDS = Object.keys(SERVED_SHAPES)
+/** every one of a box's things in its own cell, under the lid, none on another */
+const laidWell = (plan: readonly SetPlace[]) => {
+  for (const p of plan) {
+    const r = BOX_CELL[p.cell], s = boxSize(p.id)
+    expect(s.len * p.k, p.id).toBeLessThanOrEqual(p.along + 1e-9)
+    expect(s.wid * p.k, p.id).toBeLessThanOrEqual(p.across + 1e-9)
+    expect(s.hi * p.k, p.id).toBeLessThanOrEqual(r.room + 1e-9)
+    expect(p.x - p.along / 2, p.id).toBeGreaterThanOrEqual(r.x0 - 1e-9)
+    expect(p.x + p.along / 2, p.id).toBeLessThanOrEqual(r.x1 + 1e-9)
+    expect(p.z - p.across / 2, p.id).toBeGreaterThanOrEqual(r.z0 - 1e-9)
+    expect(p.z + p.across / 2, p.id).toBeLessThanOrEqual(r.z1 + 1e-9)
+  }
+  for (const a of plan) for (const b of plan) {
+    if (a === b || a.cell !== b.cell) continue
+    const apart = Math.max(Math.abs(a.x - b.x) - (a.along + b.along) / 2, Math.abs(a.z - b.z) - (a.across + b.across) / 2)
+    expect(apart, `${a.id} ${b.id}`).toBeGreaterThanOrEqual(SET_GAP - 1e-9)
+  }
 }
-const SIZE: Record<string, LieSize> = Object.fromEntries(Object.entries(LIES).map(([id, [len, wid, hi]]) => [id, { len: len / 1000, wid: wid / 1000, hi: hi / 1000 }]))
-const sizeOf = (id: string) => SIZE[id]
 
 feature('有飯的套餐外帶裝分格便當', () => {
   scenario('菜單上的定食外帶：整份烤物進分格便當，味噌湯照舊進湯杯', ({ given, when, then, and }) => {
@@ -124,57 +130,56 @@ feature('有飯的套餐外帶裝分格便當', () => {
       expect(packOf(['Saury', 'Shishito']).set).toBe(false)
     })
     but(`哪一格放不下（飯糰超過 ${SET_CELLS.rice} 個、主菜超過 ${SET_CELLS.main} 樣、蔬菜超過 ${SET_CELLS.side} 樣）就整份放杉木折箱，不分兩盒`, () => {
-      expect(setFits(['Onigiri', 'Onigiri', 'Saury'], sizeOf)).toBe(false)
-      expect(setFits(['Onigiri', 'Yakitori', 'PorkBelly', 'Salmon'], sizeOf)).toBe(false)
-      expect(setFits(['Onigiri', 'Salmon', 'Potato', 'Eggplant', 'Shishito', 'KingOyster'], sizeOf)).toBe(false)
+      expect(setFits(['Onigiri', 'Onigiri', 'Saury'])).toBe(false)
+      expect(setFits(['Onigiri', 'Yakitori', 'PorkBelly', 'Salmon'])).toBe(false)
+      expect(setFits(['Onigiri', 'Salmon', 'Potato', 'Eggplant', 'Shishito', 'KingOyster'])).toBe(false)
     })
     but('格子夠、但菜太大放不下（兩條整魚擺不進一條長格）也放杉木折箱', () => {
-      expect(setFits(['Onigiri', 'Saury', 'Mackerel'], sizeOf)).toBe(false)
-      expect(setFits(['Onigiri', 'Yakitori', 'PorkBelly'], sizeOf)).toBe(true)
+      expect(setFits(['Onigiri', 'Saury', 'Mackerel'])).toBe(false)
+      expect(setFits(['Onigiri', 'Yakitori', 'PorkBelly'])).toBe(true)
     })
   })
 
   scenario('菜單上每一種烤物，只要有飯有主菜，都裝得進分格便當', ({ then, and }) => {
-    const mains = Object.keys(SIZE).filter((id) => setCellOf(id) === 'main'), sides = Object.keys(SIZE).filter((id) => setCellOf(id) === 'side')
-    then('飯糰配任何一種魚或肉都放得下', () => { for (const m of mains) expect(setFits(['Onigiri', m], sizeOf), m).toBe(true) })
-    and('再加任何一樣蔬菜也放得下', () => { for (const m of mains) for (const v of sides) expect(setFits(['Onigiri', m, v], sizeOf), `${m} ${v}`).toBe(true) })
+    const mains = KINDS.filter((id) => setCellOf(id) === 'main'), sides = KINDS.filter((id) => setCellOf(id) === 'side')
+    then('飯糰配任何一種魚或肉都放得下', () => { for (const m of mains) expect(setFits(['Onigiri', m]), m).toBe(true) })
+    and('再加任何一樣蔬菜也放得下', () => { for (const m of mains) for (const v of sides) expect(setFits(['Onigiri', m, v]), `${m} ${v}`).toBe(true) })
     and('配兩樣蔬菜的定食，百份裡有九十五份以上放得下（放不下的整份進杉木折箱）', () => {
       let all = 0, fits = 0
-      for (const m of mains) sides.forEach((a, i) => { for (const b of sides.slice(i + 1)) { all++; if (setFits(['Onigiri', m, a, b], sizeOf)) fits++ } })
+      for (const m of mains) sides.forEach((a, i) => { for (const b of sides.slice(i + 1)) { all++; if (setFits(['Onigiri', m, a, b])) fits++ } })
       expect(fits / all).toBeGreaterThan(0.95)
     })
   })
 
   scenario('照每樣菜的大小排進格子：不出格、不互相壓到、不頂到蓋子', ({ given, when, then, and }) => {
     given('外帶點了鹽烤秋刀魚套餐（飯糰、秋刀魚、獅子唐、杏鮑菇、馬鈴薯）', (w) => { w.orders = ['Onigiri', 'Saury', 'Shishito', 'KingOyster', 'Potato'] })
-    when('照各樣的大小排', (w) => { w.plan = setPlan(w.orders, sizeOf) })
+    when('照各樣的大小排', (w) => { w.plan = setPlan(w.orders) })
     then('排得下，每樣都有位置', (w) => {
       expect(w.plan).not.toBeNull()
       expect(w.plan.map((p: { id: string }) => p.id).sort()).toEqual([...w.orders].sort())
     })
-    and(`縮最多 ${Math.round((1 - SET_CROWD_MIN) * 100)}%，每樣都在自己那格裡，高度在蓋子下面`, (w) => {
-      for (const p of w.plan) {
-        const r = SET_TRAY[p.cell as keyof typeof SET_TRAY], s = SIZE[p.id]
-        expect(p.k, p.id).toBeGreaterThanOrEqual(SET_CROWD_MIN)
-        expect(s.len * p.k, p.id).toBeLessThanOrEqual(p.along + 1e-9)
-        expect(s.wid * p.k, p.id).toBeLessThanOrEqual(p.across + 1e-9)
-        expect(s.hi * p.k, p.id).toBeLessThanOrEqual(r.room + 1e-9)
-        expect(p.x - p.along / 2, p.id).toBeGreaterThanOrEqual(r.x0 - 1e-9)
-        expect(p.x + p.along / 2, p.id).toBeLessThanOrEqual(r.x1 + 1e-9)
-        expect(p.z - p.across / 2, p.id).toBeGreaterThanOrEqual(r.z0 - 1e-9)
-        expect(p.z + p.across / 2, p.id).toBeLessThanOrEqual(r.z1 + 1e-9)
-      }
+    and(`縮最多 ${Math.round((1 - SET_CROWD_MIN) * 100)}%`, (w) => { for (const p of w.plan) expect(p.k, p.id).toBeGreaterThanOrEqual(SET_CROWD_MIN) })
+    and(`每樣都在自己那格裡，高度在蓋子下面；同一格裡的兩樣至少隔 ${SET_GAP * 1000} 公釐，不疊在一起`, (w) => laidWell(w.plan))
+    and('三樣蔬菜擠在一格會縮太小，杏鮑菇放到長格的秋刀魚旁邊，每樣都大一點', (w) => {
+      expect(w.plan.find((p: { id: string }) => p.id === 'KingOyster').cell).toBe('main')
+      expect(w.plan.filter((p: { cell: string }) => p.cell === 'side').map((p: { id: string }) => p.id).sort()).toEqual(['Potato', 'Shishito'])
     })
-    and(`同一格裡的兩樣至少隔 ${SET_GAP * 1000} 公釐，不疊在一起`, (w) => {
-      for (const a of w.plan) for (const b of w.plan) {
-        if (a === b || a.cell !== b.cell) continue
-        const apart = Math.max(Math.abs(a.x - b.x) - (a.along + b.along) / 2, Math.abs(a.z - b.z) - (a.across + b.across) / 2)
-        expect(apart, `${a.id} ${b.id}`).toBeGreaterThanOrEqual(SET_GAP - 1e-9)
-      }
+  })
+
+  // (item 1824: they were laid 57 mm apart whatever their size: once the food was made its full size, a fish lay half in the next, and a
+  // mackerel's back stood out through the lid)
+  scenario('單點的烤物照大小排進杉木折箱：不互相壓到，蓋子蓋得上', ({ given, when, then, and }) => {
+    given('菜單上每一種烤物，單點一樣、兩樣、三樣的每一種搭配', (w) => {
+      const all = KINDS
+      w.orders = all.flatMap((a, i) => [[a], ...all.slice(i).flatMap((b, j) => [[a, b], ...all.slice(i + j).map((c) => [a, b, c])])])
     })
-    and('蔬菜格擺不下三樣，最短的馬鈴薯放到長格的魚旁邊', (w) => {
-      expect(w.plan.find((p: { id: string }) => p.id === 'Potato').cell).toBe('main')
-      expect(w.plan.filter((p: { cell: string }) => p.cell === 'side').map((p: { id: string }) => p.id).sort()).toEqual(['KingOyster', 'Shishito'])
+    when('照各樣的大小排', (w) => { w.plans = w.orders.map((ids: string[]) => cedarPlan(ids)) })
+    then('每一樣都有位置', (w) => { w.plans.forEach((p: SetPlace[], i: number) => expect(p.map((x) => x.id)).toEqual(w.orders[i])) })
+    and('都在主菜格裡、不互相壓到、高度在蓋子下面', (w) => { for (const p of w.plans) laidWell(p) })
+    and('單點一樣：最多縮兩成，看起來還是一整份', (w) => { for (const p of w.plans) if (p.length === 1) expect(p[0].k, p[0].id).toBeGreaterThanOrEqual(0.8) })
+    and('矮的不會因為旁邊那樣太高跟著縮：馬鈴薯配秋刀魚，秋刀魚縮得比馬鈴薯少', () => {
+      const [saury, potato] = cedarPlan(['Saury', 'Potato'])
+      expect(saury.k).toBeGreaterThan(potato.k)
     })
   })
 

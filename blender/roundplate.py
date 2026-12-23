@@ -1,14 +1,16 @@
 """
 The round plates (丸皿, and the little 豆皿 the game draws the same shape smaller; item 228 and the owner's, 2026-11-17: 「盤子造型再精美些有點太簡陋，
-厚度感要出來」「但模型要簡易」「碗盤面數太密」): made in the frame the game's code-made plate (GuestBar3D's PLATE_GEO) has, 0.26 across the rim
-(PLATE_R = 0.13), so the game's KIND_SCALE (0.17 / 0.26 for the round one, 0.11 / 0.26 for the little one) takes it as it takes that. Its
-picture is painted in the game (wareDesigns' wareDesign), laid flat from above: u = x / 0.26 + 0.5, v = y / 0.26 + 0.5 (Blender's y is the
-game's -z), the rim's edge at 0 and 1, as PLATE_GEO's.
+厚度感要出來」「但模型要簡易」「碗盤面數太密」): made 0.26 across the rim (the game's PLATE_R = 0.13), drawn at the size of its kind (service's
+KIND_SCALE: 0.21 / 0.26 the round one, 0.145 / 0.26 the little one). Its picture is painted in the game (wareGlazes' roundGlaze, mameGlaze),
+laid flat from above: u = x / 0.26 + 0.5, v = y / 0.26 + 0.5 (Blender's y is the game's -z), the rim's edge at 0 and 1.
 
-Low-poly (docs/MODELING.md): 20 round it, six bands in its profile from the well's floor, up a sloped well to a lip (a rounded shoulder, an
-outer face 7 mm deep: the plate's thickness), down and in along the outside to a foot ring (高台) with a shallow recess under it; the floor
-and the recess each closed with a ladder of quads straight across (no fan into a point): 140 faces, 276 triangles (PLATE_GEO's lathe
-was 384). 0.0375 high at the rim.
+(Item 1831: its floor was flat to 0.07 of its 0.13 and its well's side rose 3 cm to the lip, a soup plate's: a heap as wide as a real
+portion lay through its sides. Now flat to 0.1176, 1 cm in from its edge at the size it's drawn, with a lip 5.5 mm high there, as the plates
+with corners have (longplate.py): plateSize's PLATE_LIP has the same numbers, for what's laid against it.)
+
+Low-poly (docs/MODELING.md): 24 round it, six bands in its profile from the floor's edge up a low lip (a rounded shoulder, an outer face
+6 mm deep: the plate's thickness), down and in along the outside to a foot ring (高台) with a shallow recess under it; the floor and the
+recess each closed with a ladder of quads straight across (no fan into a point): 168 faces, 332 triangles.
 
   blender -b --factory-startup --python blender/roundplate.py -- <project> [preview.png]
 """
@@ -30,10 +32,10 @@ for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
 
 R = 0.13
-SEG = 20
-# (radius, height): the floor (dished a little: its middle lower than where it meets the well), the lip's top inside (the well one slope up
-# to it), its rounded shoulder, its outer face, the belly drawn in under it, the foot ring's outer edge, the recess's edge under it
-PROFILE = [(0.070, 0.009), (0.1205, 0.0395), (0.1300, 0.0375), (0.1300, 0.0305), (0.1085, 0.0195), (0.062, 0.0), (0.050, 0.003)]
+SEG = 24
+# (radius, height): the floor's edge, the lip's top inside, its rounded shoulder, its outer face, the belly drawn in under it, the foot
+# ring's outer edge, the recess's edge under it; 0.808 of these on the counter
+PROFILE = [(0.1176, 0.0090), (0.1244, 0.0158), (0.1300, 0.0145), (0.1300, 0.0071), (0.1226, 0.0035), (0.0904, 0.0), (0.0817, 0.0025)]
 
 bm = bmesh.new()
 uv = bm.loops.layers.uv.new()

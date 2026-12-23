@@ -1,8 +1,8 @@
 /**
  * (item 1225, the owner's 「超怪，盤子都沒有」 over the sardine put down on the bare earth for the cat at the door: item 1204) The plate the
  * sardine goes out on: one of the shop's round plates (guestbar/plates' roundPlate.glb in the white crackle glaze, its iron painting and its
- * green pour: kitchen/wareGlazes' roundGlaze), drawn wider and flatter than at the counter (a whole sardine lies along it, its ends over the
- * rise of its rim; the cat's chin clears its rim as it eats off it), in the shop's toon light, its ink line round it as the counter's plates
+ * green pour: kitchen/wareGlazes' roundGlaze), drawn wider than at the counter (a whole sardine lies along it, its ends over the rise of its
+ * rim; the cat's chin clears its rim as it eats off it), in the shop's toon light, its ink line round it as the counter's plates
  * have theirs. Its shape the plates' own (shared, never changed); its materials its own, made once and shared by its two copies: his in his
  * hands (staff/Boss) and the one on the street (guestbar/strayCat), handed over as he lets go of it and back as he takes it up; its program
  * made as the shop loads (warmLater).
@@ -10,10 +10,10 @@
  * Its own frame is the model's: its middle on the y axis, its foot on y 0, its top up (+y); drawn PLATE_K across and PLATE_KY up (the
  * world's: its parent's scale taken out).
  *
- * The sardine on it (fishOnPlate): a stiff fish longer than its well's floor is wide, lying across the well with its ends up the well's
- * sides; as the cat eats it it's drawn in to the cat's mouth at the lip (catFish: bitten away from its head end, by as much as is gone), its
- * thicker middle coming up the well's side to the lip, so its front's tipped up over the lip and its tail down on the floor: worked out once
- * from the fish's own shape (lieOf), nothing of what's left of it under the plate's top.
+ * The sardine on it (fishOnPlate): a stiff fish a little longer than its floor is wide, its ends at the rise of the lip; as the cat eats it
+ * it's drawn in to the cat's mouth at the lip (catFish: bitten away from its head end, by as much as is gone), its thicker middle coming up
+ * over the lip, so its front's tipped up over it and its tail down on the floor: worked out once from the fish's own shape (lieOf), nothing of
+ * what's left of it under the plate's top.
  */
 import * as THREE from 'three'
 import { warmLater } from '@/scene/render/Prewarm'
@@ -23,11 +23,10 @@ import { INK } from './part'
 import { ROUND_PLATE_URL, roundGeoOf } from './plates'
 
 export const PLATE_URL = ROUND_PLATE_URL
-/** the model's plate (its units): its middle to its rim's edge, its rim's top over its foot, its floor's top (its well's floor flat out to
- * 0.07 from its middle, its well's side up straight from there to its lip's top at 0.1205, down a little to its rim's edge: blender/
- * roundplate.py's PROFILE; 0.1085, 0.0195 is its underside's, not its top's) */
-const MODEL_R = 0.13, MODEL_RIM = 0.0395, MODEL_FLOOR = 0.009
-const MODEL_TOP: readonly (readonly [number, number])[] = [[0, 0.009], [0.07, 0.009], [0.1205, 0.0395], [0.13, 0.0375]]
+/** the model's plate (its units): its middle to its rim's edge, its lip's top over its foot, its floor's top (item 1831: its floor flat out to
+ * 0.1176 from its middle, a low lip up to 0.1244 and rounded down over it to its edge: blender/roundplate.py's PROFILE) */
+const MODEL_R = 0.13, MODEL_RIM = 0.0158, MODEL_FLOOR = 0.009
+const MODEL_TOP: readonly (readonly [number, number])[] = [[0, 0.009], [0.1176, 0.009], [0.1244, 0.0158], [0.13, 0.0145]]
 /** how big it's drawn (the world's): its middle to its rim's edge (the sardine 0.36 long lies along it, its ends 1 cm in from its edge;
  * the cat's forepaws stand 1 cm short of it as it eats: tests/e2e/_catplate1225.mjs), and its rim's top over the ground (a flat plate's) */
 export const PLATE_R_W = 0.19, PLATE_H_W = 0.02
@@ -36,7 +35,7 @@ export const PLATE_K = PLATE_R_W / MODEL_R, PLATE_KY = PLATE_H_W / MODEL_RIM
 /** its floor's top over its foot (the world's): what's on it lies on that */
 export const PLATE_FLOOR_W = MODEL_FLOOR * PLATE_KY
 /** its foot ring's radius (the world's: what it stands on) */
-export const PLATE_FOOT_W = 0.062 * PLATE_K
+export const PLATE_FOOT_W = 0.0904 * PLATE_K
 /** its top's height over its foot (the world's) `r` out from its middle (the world's); off it, -Infinity */
 const TOP_W = MODEL_TOP.map(([r, h]) => [r * PLATE_K, h * PLATE_KY] as const)
 export function plateTopAt(r: number) {

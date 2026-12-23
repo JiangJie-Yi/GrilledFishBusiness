@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { AVOID, AVOID_BY, BOARD_SLOTS, FAN_AZ, RING_AZ, RING_SLOTS, boardRoom, freeRingSlot, gapDeg } from '@/game/kitchen/fireSlots'
+import { AVOID, AVOID_BY, BOARD_AIR, BOARD_LEAN, BOARD_SLOTS, FAN_AZ, RING_AZ, RING_SLOTS, boardColumn, boardRoom, freeRingSlot, gapDeg, type OnBoard } from '@/game/kitchen/fireSlots'
 import { nextTrip } from '@/game/kitchen/chefFlow'
 
 feature('灶台的固定位置：火邊、砧板（尖峰時段不再疊成一堆）', () => {
@@ -29,5 +29,30 @@ feature('灶台的固定位置：火邊、砧板（尖峰時段不再疊成一�
     then('他不走', (w) => { expect(w.trip).toBeNull() })
     and('砧板上有八份時，只拿得回兩份', (w) => { expect(nextTrip(w.q, boardRoom(BOARD_SLOTS - 2))!.keys).toEqual(['a', 'b']) })
     and('路上已經有一份要放上去時，再少一份', (w) => { expect(nextTrip(w.q, boardRoom(BOARD_SLOTS - 2, 1))!.keys).toEqual(['a']) })
+  })
+
+  scenario('砧板上的生料一列排開：放得下就平放，放不下就一片一片靠著後面那片，不穿過去（第 1831 項）', ({ given, then, and }) => {
+    const DEEP = 0.893, FISH: OnBoard = { w: 0.29, t: 0.15 }, STICK: OnBoard = { w: 0.15, t: 0.13 }, GREENS: OnBoard = { w: 0.3, t: 0.08 }
+    /** what of each lies over the board, from its back to its front, at `lean` */
+    const spans = (col: OnBoard[]) => { const { lean, at } = boardColumn(col, DEEP), s = Math.sin(lean), c = Math.cos(lean); return col.map(({ w, t }, i) => [at[i] - (w * c + t * s) / 2, at[i] + (w * c + t * s) / 2]) }
+    given('一條魚寬 29 公分、一串雞肉 15 公分、一排蘆筍 30 公分；砧板深 89 公分', () => {})
+    then('兩條魚、五串雞肉平放', () => { expect(boardColumn([FISH, FISH], DEEP).lean).toBe(0); expect(boardColumn(Array(5).fill(STICK), DEEP).lean).toBe(0) })
+    and('平放的彼此隔開', () => { const s = spans([FISH, STICK, FISH]); for (let i = 1; i < s.length; i++) expect(s[i][0] - s[i - 1][1]).toBeGreaterThanOrEqual(BOARD_AIR - 1e-9) })
+    and('五條魚靠著放，斜得剛剛好放得下，都在砧板上', () => {
+      const { lean } = boardColumn(Array(5).fill(FISH), DEEP), s = spans(Array(5).fill(FISH))
+      expect(lean).toBeGreaterThan(0); expect(lean).toBeLessThanOrEqual(BOARD_LEAN)
+      expect(s[0][0]).toBeGreaterThanOrEqual(-DEEP / 2 - 1e-6); expect(s[4][1]).toBeLessThanOrEqual(DEEP / 2 + 1e-6)
+    })
+    and('靠著的兩片，後面那片的正面跟前面那片的背面不穿過去', () => {
+      // (two slabs leaning alike: how far apart they are square to their faces, against the thickness of the one behind)
+      for (const col of [Array(5).fill(FISH), [FISH, GREENS, FISH, STICK, FISH], Array(5).fill(GREENS)] as OnBoard[][]) {
+        const { lean, at } = boardColumn(col, DEEP)
+        if (!lean) continue
+        const s = Math.sin(lean), c = Math.cos(lean), foot = col.map(({ w, t }, i) => at[i] + (w * c + t * s) / 2 - t * s)
+        for (let i = 1; i < col.length; i++) expect(Math.max((foot[i] - foot[i - 1]) * s - col[i - 1].t, foot[i] - col[i].w * c - foot[i - 1] - col[i - 1].t * s), `${i}`).toBeGreaterThan(-0.02)
+      }
+    })
+    and('越少東西斜得越少', () => { expect(boardColumn(Array(4).fill(FISH), DEEP).lean).toBeLessThan(boardColumn(Array(5).fill(FISH), DEEP).lean) })
+    and('空的一列沒事', () => { expect(boardColumn([], DEEP)).toEqual({ lean: 0, at: [] }) })
   })
 })

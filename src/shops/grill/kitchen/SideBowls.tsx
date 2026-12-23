@@ -15,6 +15,7 @@ import { beatAt, fillAt, RICE_BEATS, SOUP_BEATS } from '@/game/kitchen/sides'
 import { BOWL_LIFT } from '@/scene/people/bowlLift'
 import { BOWLS } from '@/shops/grill/bar'
 import { heldSince } from '@/game/guests/stay'
+import { useStoveFood } from '@/shops/grill/kitchen/stoveFood'
 
 export const SIDEBOWLS_URL = import.meta.env.BASE_URL + 'models/sideBowls.glb'
 useGLTF.preload(SIDEBOWLS_URL)
@@ -67,8 +68,8 @@ function dress(root: THREE.Object3D) {
       let t = dressed.get(src)
       if (!t) {
         const s = src as THREE.MeshStandardMaterial
-        // (the ladle's cup open, and the soup's face a single disc (its facing as Blender left it): both drawn from either side)
-        t = new THREE.MeshToonMaterial({ color: s.color.clone(), map: s.map ?? null, side: s.name === 'OtamaSteel' || s.name === 'MisoSurface' ? THREE.DoubleSide : THREE.FrontSide })
+        // (the ladle's cup open: drawn from either side)
+        t = new THREE.MeshToonMaterial({ color: s.color.clone(), map: s.map ?? null, side: s.name === 'OtamaSteel' ? THREE.DoubleSide : THREE.FrontSide })
         t.name = s.name
         dressed.set(src, t)
       }
@@ -90,6 +91,7 @@ export type SideProps = {
  * its lump of rice, the ladle and the soup in it, the soup's stream as it's poured; each a group at its origin, inked, made ready to draw */
 export function useSideProps(): SideProps {
   const gltf = useGLTF(SIDEBOWLS_URL) as unknown as { scene: THREE.Group }
+  const food = useStoveFood()
   return useMemo(() => {
     const part = (name: string) => {
       const o = gltf.scene.getObjectByName(name)!.clone(true)
@@ -99,7 +101,8 @@ export function useSideProps(): SideProps {
       return o
     }
     const group = (...os: THREE.Object3D[]) => { const g = new THREE.Group(); for (const o of os) g.add(o); return g }
-    const rice = part('ChawanRice'), soup = part('WanSoup'), lump = part('ShamojiRice'), ladleSoup = part('OtamaSoup')
+    // (what's in them: the food's own (item 1824), its ink in it)
+    const rice = food.mesh('ChawanRice'), soup = food.mesh('WanSoup'), lump = food.mesh('ShamojiRice'), ladleSoup = food.mesh('OtamaSoup')
     const chawan = group(part('ChawanBody'), rice), wan = group(part('WanBody'), soup)
     // (the lump on the blade's middle, a hair over its face)
     lump.position.set(0, 0.003, 0.058)
@@ -117,7 +120,7 @@ export function useSideProps(): SideProps {
     stream.visible = false
     warmLater(stream)
     return { chawan, rice, wan, soup, shamoji, lump, otama, ladleSoup, stream, soakPot }
-  }, [gltf])
+  }, [gltf, food])
 }
 /** the paddle alone, as the hands' is drawn (the same materials, the same line round it), its grip at its origin, its blade out along its +z:
  * the one standing in the rice cooker's holder (item 618: Decor's DenkiNabe draws it there, at the hands' size; GuestBar3D's, in the hands,
@@ -502,7 +505,7 @@ export function fillRice(rice: THREE.Object3D, fill: number) {
   rice.position.y = riceFace(fill, rice.scale)
 }
 /** (item 1556) the soup bowl's inside, from its floor up to the rim's inner edge (blender/sidebowls.py's WanBody: radius, height), and the
- * soup's face as made (WanSoup's radius) */
+ * soup's face as made (blender/stovefood.py's WanSoup: its radius) */
 const WAN_IN: [number, number][] = [[0.019, 0.012], [0.0395, 0.03], [0.0445, 0.0525]]
 const SOUP_R = 0.043
 /** (item 1556, the owner's 「食物看起來都太瘦小，我要在3D上看起來很飽滿好吃」) the soup's face: full, eight tenths and more up its bowl, 6.5 mm
@@ -540,6 +543,7 @@ const GONE = new THREE.Matrix4().makeScale(0, 0, 0)
 export const SeatBowls = memo(SeatBowlsImpl)
 function SeatBowlsImpl({ rice, soup, renge }: { rice: WareAt[]; soup: WareAt[]; renge?: WareAt[] }) {
   const gltf = useGLTF(SIDEBOWLS_URL) as unknown as { scene: THREE.Group }
+  const food = useStoveFood()
   const parts = useMemo(() => {
     const grab = (name: string, kind: Part['kind']) => {
       const found = gltf.scene.getObjectByName(name)
@@ -550,9 +554,10 @@ function SeatBowlsImpl({ rice, soup, renge }: { rice: WareAt[]; soup: WareAt[]; 
       o.traverse((m) => { const me = m as THREE.Mesh; if (me.isMesh) out.push({ geo: me.geometry, mat: forInstances(me.material as THREE.Material), kind }) })
       return out
     }
-    return { rice: [...grab('ChawanBody', 'body'), ...grab('ChawanRice', 'rice')], soup: [...grab('WanBody', 'body'), ...grab('WanSoup', 'soup')],
+    const inIt = (node: string, kind: Part['kind']): Part => ({ geo: food.shape([[node, 0]]), mat: food.many, kind })
+    return { rice: [...grab('ChawanBody', 'body'), inIt('ChawanRice', 'rice')], soup: [...grab('WanBody', 'body'), inIt('WanSoup', 'soup')],
       renge: grab('Renge', 'renge') }
-  }, [gltf])
+  }, [gltf, food])
   const meshes = useRef<Record<'rice' | 'soup' | 'renge', (THREE.InstancedMesh | null)[]>>({ rice: [], soup: [], renge: [] })
   const M = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new THREE.Vector3(), p: new THREE.Vector3(), lp: new THREE.Vector3(), lq: new THREE.Quaternion(), wq: new THREE.Quaternion() }), [])
   useLayoutEffect(() => { for (const k of ['rice', 'soup', 'renge'] as const) for (const m of meshes.current[k]) if (m) warmLater(m) }, [])
