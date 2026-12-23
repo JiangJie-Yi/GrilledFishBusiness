@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { LAID, REST_WAY, TAKEN, TONGS_MOVES, restWay, tongsBeat, tongsHome, tongsStart, tongsStep, tongsUp, type TongsNow, type TongsState } from '@/game/staff/tongsRest'
+import { LAID, REST_WAY, TAKEN, TONGS_MOVES, restWay, tongsBeat, tongsHome, tongsStart, tongsStep, tongsUp, tongsWanted, type TongsFor, type TongsNow, type TongsState } from '@/game/staff/tongsRest'
 
 /** at his fire through business, their rest within his reach, that hand free */
 const atFire: TongsNow = { want: true, near: true, seen: true, free: true }
@@ -65,7 +65,46 @@ feature('老闆的燒烤夾由手放回夾架、由手拿起來，不自己跑�
     })
   })
 
-  scenario('他不在畫面上（在外場、樓上、編輯模式）時夾子在架上，不會留在半空中', ({ given, when, then, and }) => {
+  scenario('什麼時候要夾子：營業中在爐邊一直拿著，叫他去做別的就先放下', ({ given, then, and }) => {
+    const f: TongsFor = { at: 'idle', duty: true, closing: false, has: true, takes: false, other: false, asked: false, done: true, near: true }
+    const wants = (o: Partial<TongsFor>) => tongsWanted({ ...f, ...o })
+    given('營業中他站在爐邊', () => {})
+    then('沒事做也拿著，夾東西、跑一圈都拿著', () => { for (const at of ['idle', 'tongs', 'hold', 'cord', 'run', 'walk']) expect(wants({ at })).toBe(true) })
+    and('換到左手撒鹽、搧風、穿串時不放回去；本來就在架上的不特地去拿', () => { for (const at of ['dab', 'fan', 'pierce']) { expect(wants({ at })).toBe(true); expect(wants({ at, has: false })).toBe(false) } })
+    and('看手機、看書、喝東西時放下', () => { for (const at of ['phone', 'book', 'drink', 'taste', 'wipe', 'stretch', 'wave', 'look']) expect(wants({ at })).toBe(false) })
+    and('有人叫他去洗碗：爐上的先弄完才放，手上正夾著的也先放好', () => {
+      expect(wants({ asked: true, done: false })).toBe(true)
+      expect(wants({ asked: true, at: 'hold' })).toBe(true)
+      expect(wants({ asked: true })).toBe(false)
+    })
+    and('跑一圈跑到一半叫他：先跑回來再放', () => { expect(wants({ asked: true, at: 'run', near: false })).toBe(true); expect(wants({ asked: true, at: 'run', near: true })).toBe(false) })
+    and('跑到一半剛好打烊：也是帶著跑回來，回到爐邊才放', () => {
+      expect(wants({ at: 'run', duty: false, near: false })).toBe(true)
+      expect(wants({ at: 'idle', duty: false })).toBe(false)
+    })
+    and('收店時已經在架上的不再拿起來，手上的還拿著', () => { expect(wants({ closing: true, has: false })).toBe(false); expect(wants({ closing: true })).toBe(true) })
+    and('拿點火槍、人在外場時都不要', () => { expect(wants({ other: true, at: 'tongs' })).toBe(false) })
+  })
+
+  scenario('放到一半、拿到一半時：那隻手忙了照樣做完；他被拎走或看不見了，夾子在架上，不留在半空中', ({ given, then, and }) => {
+    const half = (move: 'up' | 'down') => { const s = move === 'up' ? tongsStart() : inHand(); run(s, { ...atFire, want: move === 'up' }, 0.3); expect(s.move).toBe(move); return s }
+    given('手在半路', () => {})
+    then('手忙了：不會停在半路，做完為止', () => {
+      const up = half('up'), down = half('down')
+      run(up, { ...atFire, free: false }, 1); run(down, { ...atFire, want: false, free: false }, 1)
+      expect(tongsUp(up)).toBe(true); expect(tongsHome(down)).toBe(true)
+    })
+    and('被拎走：當下就在架上', () => { for (const m of ['up', 'down'] as const) { const s = half(m); tongsStep(s, { ...atFire, want: m === 'up', near: false }, DT); expect(s.at).toBe('rest'); expect(s.move).toBe(null) } })
+    and('看不見了一下又回來：夾子在架上，要用再伸手去拿', () => {
+      const s = half('up')
+      tongsStep(s, { ...atFire, seen: false }, DT)
+      expect(tongsHome(s)).toBe(true)
+      tongsStep(s, atFire, DT)
+      expect(s.move).toBe('up'); expect(s.t).toBeLessThan(2 * DT)
+    })
+  })
+
+  scenario('他不在畫面上（在外場、樓上）時夾子在架上，不會留在半空中', ({ given, when, then, and }) => {
     const s = inHand()
     given('夾子在手上', () => {})
     when('他的身影收起來', () => { tongsStep(s, { ...atFire, seen: false }, DT) })

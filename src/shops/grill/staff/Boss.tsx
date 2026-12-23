@@ -275,7 +275,7 @@ import { NO_RAY } from '@/scene/interact/pickable'
 import { CLOTH_MAT, foldedCloth } from '@/scene/props/clothShapes'
 import { FAN_FLICK, UCHIWA_URL, fanStroke, uchiwaInHand } from '@/scene/people/uchiwa'
 import { FAN_MOVES, canFan, fanBeat, fanBeatOf, fanHome, fanStart, fanStep, type FanMoveKind, type FanNow } from '@/game/staff/bossFan'
-import { LAID, TAKEN, restWay, tongsBeat, tongsBeatOf, tongsHome, tongsStart, tongsStep, type TongsMoveKind, type TongsNow } from '@/game/staff/tongsRest'
+import { LAID, TAKEN, restWay, tongsBeat, tongsBeatOf, tongsHome, tongsStart, tongsStep, tongsWanted, type TongsFor, type TongsMoveKind, type TongsNow } from '@/game/staff/tongsRest'
 import { DUE, isDue } from '@/game/staff/ownerDue'
 import { FAN_LEAN, WAIST_P, WAIST_Q, fanMoving, fanPoseOf, fanRest, holderPose, type FanFrom } from './bossFanPose'
 import { GIVE, backOn2, follow, giveWay, type Floor, type GiveWay } from '@/game/staff/giveWay'
@@ -828,13 +828,15 @@ const TONGS_RATE = 14
 /** (item 1843) his tongs put down on their rest and taken up off it (game/staff/tongsRest), his model's units: he turns so much of the way round to it for it
  * (`turn`: it's at his right as he faces his fire); it's within his reach so far out from his middle, a little further once he's at it (`reach`, `on`), and not
  * behind him (`round`, radians from his front); his hand on them there so far over their grip (`over`: its palm down on them, clear of the table); their tips
- * so far up half way (`tip`, radians), clear of what's before him; and asked for elsewhere, he doesn't put it off for longer than this (`most`, ms) */
-const REST_HAND = { turn: 0.75, reach: 1.15, on: 1.4, round: 1.9, over: 0.075, tip: 0.3, most: 4000 }
+ * so far up half way (`tip`, radians), clear of what's before him; and asked for elsewhere, he doesn't put it off for longer than this (`most`, ms), but to put them
+ * down (`last`) */
+const REST_HAND = { turn: 0.75, reach: 1.15, on: 1.4, round: 1.9, over: 0.075, tip: 0.3, most: 4000, last: 1200 }
 /** what else he'd do with that hand, or turned from his fire: once they're down */
 const TONGS_WAIT = new Set<string>(['phone', 'book', 'drink', 'taste', 'wipe', 'stretch', 'wave', 'look'])
 /** scratch for it: what's so, the hand's beat, where they lie in his frame and how they're turned there, his hand on its way and where he has it otherwise, how
  * they hang from it there, the way their tips go up */
 const REST_IS: TongsNow = { want: false, near: false, seen: true, free: true, apart: false }, REST_BEAT = tongsBeatOf()
+const REST_FOR: TongsFor = { at: 'idle', duty: false, closing: false, has: false, takes: false, other: false, asked: false, done: true, near: false }
 const REST_AT = new THREE.Vector3(), REST_Q = new THREE.Quaternion(), REST_WAY_AT = new THREE.Vector3(), REST_OWN = new THREE.Vector3(),
   REST_UNDER = new THREE.Vector3(0, -REST_HAND.over, 0), REST_AXIS = new THREE.Vector3()
 /** (item 1829) how quick his hands are to what he's at next, and his turn round to it (fireActs' sprung: a second) */
@@ -5134,7 +5136,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1843: what's in his tongs put where it goes first, and them on their rest)
     const asked = !edit && !!want && !!m.parent && !(AWAY_RULE.on && !!away.current)
     if (!asked) rh.since = -1; else if (rh.since < 0) rh.since = SEEN.ms
-    const ask = asked && (putBy() || SEEN.ms - rh.since > REST_HAND.most) ? m.parent!.worldToLocal(want!.clone()) : null
+    const ask = asked && (putBy() || SEEN.ms - rh.since > REST_HAND.most + REST_HAND.last) ? m.parent!.worldToLocal(want!.clone()) : null
     // (at his fire through business: there to take things on and off it (Roasting's, while he's seen to be))
     // (item 1360: or shut, grilling himself a fish to try (Roasting's runSelfGrill): his hands take it on and off and salt it as through business)
     const onDuty = (open || SELF_GRILL.on) && !edit && !ask && !OWNER_OUT.on
@@ -5897,18 +5899,19 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // ---- (item 1843) his tongs: on their rest by his place, in his hand, or put down there and taken up off it by his hand (game/staff/tongsRest), by what he's
     // at; that hand drawn with it below
     {
-      const own = parts.tongs?.parent, about = act === 'idle' && waits ? waits : act, has = ts.at === 'hand'
+      const own = parts.tongs?.parent, F = REST_FOR
       const far = own && lieAt(own, REST_AT, REST_Q) ? Math.hypot(REST_AT.x, REST_AT.z) : Infinity
       REST_IS.near = far < (ts.move ? REST_HAND.on : REST_HAND.reach)
-      // (asked for on the floor or somewhere else, and nothing left at his fire for him to see to first; in the middle of a lap, back from it first: they went
-      // onto their rest from his hand in a frame, him 80 cm off it)
-      const off = (isDue(OWNER_DUE, SEEN.ms) || seenLately(rh.asked, DUE.kept)) && !OWNER_GRILL.toDo && act !== 'hold' && (REST_IS.near || (act !== 'run' && act !== 'walk'))
-      // (at something with them, or stood by at his fire with them through business: kept in his hand through the breath between two things there (item 203),
-      // where he's been taken from it, and on his way back to it; in the other, or held down on the board with it, while this one salts, fans or pushes a rod
-      // through. Not the torch's; not taken up again as the shop's shut up, for nothing on his fire)
-      REST_IS.want = !off && TORCH.who !== 'owner' && !OWNER_OUT.on && (about === 'tongs' || about === 'hold'
-        || (onDuty && (about === 'cord' || (about === 'idle' && (has || !closing)) || ((about === 'run' || about === 'walk') && (has || ts.move === 'up'))))
-        || (has && (about === 'dab' || about === 'fan' || about === 'pierce')))
+      F.at = act === 'idle' && waits ? waits : act
+      F.duty = onDuty; F.closing = closing
+      F.has = ts.at === 'hand'; F.takes = ts.move === 'up'
+      F.other = TORCH.who === 'owner' || OWNER_OUT.on
+      // (asked for on the floor or somewhere else, and nothing left at his fire for him to see to first; kept from what he's to taste or drink too long by it, no
+      // more of it)
+      F.asked = isDue(OWNER_DUE, SEEN.ms) || seenLately(rh.asked, DUE.kept)
+      F.done = !OWNER_GRILL.toDo || (rh.since >= 0 && SEEN.ms - rh.since > REST_HAND.most)
+      F.near = REST_IS.near
+      REST_IS.want = tongsWanted(F)
       REST_IS.apart = !REST_IS.near && Number.isFinite(far) && Math.hypot(s.x, s.z) < 0.6
       REST_IS.seen = m.visible && !edit
       const can = !fs.move && fs.at !== 'hand' && goes.current.over <= 0 && !bedOn && !carry.current && !driving && !sat

@@ -533,8 +533,6 @@ export const LanternRound = memo(function LanternRound() {
       if (!canGo || !BOSS_BED.cat || !BOSS_BED.frame || (!STONE_CANDLE.force && !due) || handAt) return
       if (!STONE_CANDLE.force && !mayGoOut({ open, closing, free: CAT_FEED.free && !CAT_FEED.coming, atFire: VIEW_NOW.id === 'grill',
         onFire: OWNER_GRILL.over, onBoard: OWNER_GRILL.onBoard, sinceOpen: now - SHOP.openedAt, overdue: late })) return
-      // (item 1843: what's in his hands put down first, his tongs on their rest)
-      if (!ownerReady('lantern')) return
       const boss = scene.getObjectByName('BossFollow')
       if (!boss) return
       // (his way: from where he stands at his place, out the way he goes to a cat at the door, to where he stands at the window)
@@ -550,6 +548,9 @@ export const LanternRound = memo(function LanternRound() {
       const store = change && BOSS_BED.store ? BOSS_BED.store(fr.worldToLocal(home.clone())) : null
       const way = BOSS_BED.cat(fr.worldToLocal(home.clone()), stand.clone(), CAT_FEED.groundW)
       if (!way || way.length < 2) return
+      // (item 1843: what's in his hands put down first, his tongs on their rest. Asked for once there's a way to go: with none he'd have put them down and taken
+      // them up again and again)
+      if (!ownerReady('lantern')) return
       const mineOf = (p: THREE.Vector3) => par.worldToLocal(fr.localToWorld(p.clone()))
       const pts = way.map(mineOf)
       let first = pts, fetch: Round['fetch'] = null
