@@ -37,6 +37,10 @@ export function readyFor<J>(d: OwnerDue<J>, by: J, now: number) {
   return true
 }
 
+/** a frame on, the job `by` still asking for him between two askings of its own (the lantern's round has its look every 400 ms of the wall's clock, at x2 800 of this
+ * one: past `kept`, he'd have had his tongs down and taken them up again before the next, and never been off) */
+export const stillDue = <J>(d: OwnerDue<J>, by: J, now: number) => { if (d.by === by && isDue(d, now)) d.askedAt = now }
+
 /** how far through its grilling (1: done, 2.2: burnt) what's done is taken off yet by him, asked for so long that he's about to be off (`late`: as good till then as one
  * just done, Roasting's tasteOf); and how far on it's left for him while he's out (`most`: a little dry by then. At the one figure for both, what was just short of
  * it as he went was off by itself a moment after, through the air) */

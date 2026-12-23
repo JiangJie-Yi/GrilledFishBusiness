@@ -47,7 +47,7 @@ import { CLEANER_SCRUBS, DISH_SOAP, DISH_SOAP_SQUEEZES, TOILET_CLEANER, takeDose
 import { SOAP_PUMP } from '@/game/service/handWash'
 import { bookBath, newBathQueue, settleFor } from '@/game/staff/dormBath'
 import type { StoolRest } from '@/game/staff/stoolTidy'
-import { newDue, readyFor } from '@/game/staff/ownerDue'
+import { newDue, readyFor, stillDue } from '@/game/staff/ownerDue'
 import { minutesNow } from '@/ui/kit/clockStore'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { yen as ofYen } from '@/data/osaka'
@@ -581,6 +581,8 @@ export const OWNER_DUE = keep(import.meta.hot, 'OWNER_DUE', newDue<OwnerJob>())
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __ownerDue: OWNER_DUE })
 /** asked each time round by a job that wants him, nothing else keeping him from it: true, he's off on it now */
 export const ownerReady = (by: OwnerJob) => readyFor(OWNER_DUE, by, SEEN.ms)
+/** ... and each frame between two such, by a job that doesn't ask every frame */
+export const ownerWaited = (by: OwnerJob) => stillDue(OWNER_DUE, by, SEEN.ms)
 /** (item 1843) whether he's at his fire, to take things on and off it: seen there just now, and not off on a job since */
 export const atHisFire = () => seenLately(OWNER_GRILL.seenAt) && !OWNER_OUT.on
 /** (item 1843) his fire left for him to come back to: he's off on a job that asked for him first, back in a minute. (Not one serving or seeing to the plates by
