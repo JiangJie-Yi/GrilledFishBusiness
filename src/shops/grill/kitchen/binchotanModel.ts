@@ -30,6 +30,39 @@ export type BinchotanKit = {
   face: THREE.Texture | null
   normal: THREE.Texture | null
   glow: THREE.Texture | null
+  /** (item 1883) its face before the fire's had it: the ash it was smothered in still on it (COLD): the sack's, the crate's, the one in the hand */
+  cold: THREE.Texture | null
+}
+
+/**
+ * (item 1883, the owner's 「炭袋黑黑一坨看不清，要符合真實世界的樣子」) How binchotan looks before it's lit: a pale grey bloom of the ash it was smothered
+ * in (the glow's picture has where it lies, its blue), the hard grey charcoal bare where that's flaked off, dark down its cracks; its broken
+ * ends (the top `ends` of the picture) with little of it on, a metal's grey. Light: linear. `ash` how much of it at most, `bare` how much lighter
+ * the charcoal itself is than the fire's black, `steel` its ends. The fire's own (coalLayer) goes by the same numbers till it catches
+ */
+export const COLD = { bloom: [0.2, 0.21, 0.235], ash: 0.55, bare: 1.15, endAsh: 0.2, steel: 2.6, ends: 136 / 512 } as const
+function coldFace(face: THREE.Texture, glow: THREE.Texture): THREE.Texture {
+  const a = face.image as CanvasImageSource & { width: number; height: number }
+  const read = (img: CanvasImageSource) => {
+    const c = document.createElement('canvas')
+    c.width = a.width; c.height = a.height
+    const g = c.getContext('2d', { willReadFrequently: true })!
+    g.drawImage(img, 0, 0, a.width, a.height)
+    return { c, g, px: g.getImageData(0, 0, a.width, a.height) }
+  }
+  const out = read(a), d = out.px.data, b = read(glow.image as CanvasImageSource).px.data, col = new THREE.Color()
+  const [br, bg, bb] = COLD.bloom, ends = COLD.ends * a.height * a.width * 4
+  for (let i = 0; i < d.length; i += 4) {
+    const end = i < ends, k = THREE.MathUtils.smoothstep(b[i + 2] / 255, 0.15, 0.85) * (end ? COLD.endAsh : COLD.ash), m = (end ? COLD.steel : COLD.bare) * (1 - k)
+    col.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, THREE.SRGBColorSpace)
+    col.setRGB(Math.min(1, col.r * m + br * k), Math.min(1, col.g * m + bg * k), Math.min(1, col.b * m + bb * k)).convertLinearToSRGB()
+    d[i] = col.r * 255; d[i + 1] = col.g * 255; d[i + 2] = col.b * 255
+  }
+  out.g.putImageData(out.px, 0, 0)
+  const t = new THREE.CanvasTexture(out.c)
+  t.flipY = face.flipY; t.colorSpace = face.colorSpace; t.wrapS = face.wrapS; t.wrapT = face.wrapT; t.anisotropy = face.anisotropy
+  t.name = 'BinCold'
+  return t
 }
 
 let kit: BinchotanKit | null = null
@@ -73,6 +106,7 @@ function kitOf(scene: THREE.Group): BinchotanKit {
     face: s?.map ?? null,
     normal: s?.normalMap ?? null,
     glow: s?.emissiveMap ?? null,
+    cold: s?.map?.image && s.emissiveMap?.image && typeof document !== 'undefined' ? coldFace(s.map, s.emissiveMap) : s?.map ?? null,
   }
   return kit
 }

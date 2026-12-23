@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { type Lay, SALT_FULL, SALT_REACH, SALT_TOP, type WayIn } from '@/game/kitchen/coalPile'
-import { charcoalMaterial, type BinchotanKit } from './binchotanModel'
+import { charcoalMaterial, COLD, type BinchotanKit } from './binchotanModel'
 
 /**
  * The fire's charcoal drawn a few at a time: each of the kit's six stick shapes one instanced mesh for every stick of that shape on the fire
@@ -103,6 +103,10 @@ float hot = ramp(-0.10, 0.08, by) * mix(0.55, 1.0, core) * (0.36 + 0.72 * snug +
 float film = ramp(0.06, 0.30, by) * ramp(0.66, 0.30, snug) * ramp(0.34, 0.50, bark.b + 0.12 * spent - 0.16 * core + 0.40 * (own - 0.5));
 film = max(film, old * (0.18 + 0.82 * ramp(0.24, 0.56, bark.b + 0.12 * (own - 0.5))));
 hot *= 1.0 - film;
+// (item 1883: laid on or in the irons, not caught yet: as it is in the crate (binchotanModel's COLD), going black as it's lit)
+float end = step(vEmissiveMapUv.y, ${num(COLD.ends)}), bloom = ramp(0.15, 0.85, bark.b) * mix(${num(COLD.ash)}, ${num(COLD.endAsh)}, end);
+vec3 cold = diffuseColor.rgb * mix(${num(COLD.bare)}, ${num(COLD.steel)}, end) * (1.0 - bloom) + vec3(${COLD.bloom.map(num).join(', ')}) * bloom;
+diffuseColor.rgb = mix(diffuseColor.rgb, cold, ramp(0.22, 0.02, lit) * ramp(0.10, 0.02, spent));
 diffuseColor.rgb = mix(diffuseColor.rgb * 1.05, vec3(0.60, 0.59, 0.58) * (0.70 + 0.38 * bark.b) * (1.0 - 0.22 * old), film);
 diffuseColor.a *= vGlow.a;
 // (its colour: a deep red, orange through its middle, yellow only where it's hottest, down its seams: the ash bed round it is cream by the

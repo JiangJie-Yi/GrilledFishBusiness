@@ -3,12 +3,14 @@ import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { tick } from '@/scene/kit/speed'
+import { NO_RAY } from '@/scene/interact/pickable'
+import { clearInk, clearInkShape, inkTogether } from '@/scene/render/inkHull'
 import { warmLater } from '@/scene/render/Prewarm'
 import { ALONG, nameOver, TAKEOUT } from '@/shops/grill/bar'
 import { pulpBoxSound } from '@/shops/grill/sounds/pulpSound'
 import { SET_SAYS } from '@/game/guests/takeoutPack'
 import type { TakeoutOrder } from '@/game/guests/takeout'
-import { BOX_TIER, BOX_TIERS, BOX_Z0, BOX_Z1 } from './takeout'
+import { BOX_INK, BOX_TIER, BOX_TIERS, BOX_Z0, BOX_Z1 } from './takeout'
 
 /**
  * The sets' compartment bentos (item 1783, the owner's 「free_japanese_bento_box___3d_food_model.glb 外帶便當盒，可以拿來用」: his bento box
@@ -20,8 +22,8 @@ import { BOX_TIER, BOX_TIERS, BOX_Z0, BOX_Z1 } from './takeout'
  * laid there): the rice ball on its side in the rice's, behind on the left; the fish or meat along the long one in front; the vegetables
  * on the salad, behind on the right (one past the fish, the vegetables' full). With all of it in, its lid's pressed on: brought down
  * over it front edge first, the back edge pushed down after it, a snap, the tray giving a little under it. Gone (into the order's kraft bag)
- * as a server takes the order out. Named when pointed at. Each shown tray one draw, its lid one (see-through: no shadow, no line; no line
- * round the tray either, as the cedar boxes it stacks with have none).
+ * as a server takes the order out. Named when pointed at. Each shown tray one draw, its lid one (see-through: no shadow); round each its
+ * ink line (item 1888, the owner's 「外帶便當請加黑線」; the lid's a see-through thing's).
  */
 const URL = import.meta.env.BASE_URL + 'models/setbento.glb'
 useGLTF.preload(URL)
@@ -82,6 +84,9 @@ export const SetBoxes = memo(function SetBoxes({ at }: { at: () => THREE.Vector3
     const tray = gltf.scene.getObjectByName('dynamic_SetTray') as THREE.Mesh | undefined
     if (!tray) return null
     const mat = trayToon(tray.material as THREE.MeshStandardMaterial)
+    // (their lines, one shape each for every tier's)
+    const line = inkTogether([new THREE.Mesh(tray.geometry)], { width: BOX_INK, weld: true })
+    const clearLine = clearInkShape((gltf.scene.getObjectByName('dynamic_SetLid') as THREE.Mesh).geometry)
     return Array.from({ length: BOX_TIERS }, (_, k): Slot => {
       const t = tray.clone(true)
       t.position.set(0, 0, 0)
@@ -96,6 +101,13 @@ export const SetBoxes = memo(function SetBoxes({ at }: { at: () => THREE.Vector3
         m.receiveShadow = !clear
         m.raycast = raycastShown
       })
+      if (line) t.add(line.clone())
+      const rim = new THREE.Mesh(clearLine, clearInk(BOX_INK))
+      rim.raycast = NO_RAY
+      rim.userData.inked = true
+      // (after the lid itself, over what's in it)
+      rim.renderOrder = 1
+      lid.add(rim)
       const g = new THREE.Group()
       g.position.set(0, k * BOX_TIER, SET_Z)
       g.visible = false

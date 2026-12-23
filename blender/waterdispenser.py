@@ -17,7 +17,7 @@ Nodes (three's frame: y up, its front toward +z, its foot's middle at the origin
   "DispPanel" (the panel's face: the picture's top 60 %, the game's), "DispTapHot", "DispTapWarm", "DispTapCold" (the paddles: hot, warm,
   cold, left to right), "DispNozzleHot/Warm/Cold", "DispSeat" (the bottle's seat on its top: a grey collar, the bottle's shoulder on its
   rim, a funnel in it down to the well), "DispWell" (the dark well under the funnel the bottle's neck goes down into), "DispCord" and
-  "DispSocket" (its cord and the socket on the wall, WALL_GAP behind its back)
+  "DispSocket" (its cord and the double socket on the wall, WALL_GAP behind its back and to its left)
 - "DispJug" (the bottle in its seat, upside down: its foot up, its neck down the well, its shoulder 1 mm over the seat's rim), in it
   "JugShell" and "JugWater" (blender/waterbottle.py's, its water full: the game drops its level for the litres left)
 - (item 1792) "DispLockRing" and "DispLock" (the hot tap's child lock on the hood's face), "DispNeckRing" (the rubber ring round the well's
@@ -353,13 +353,51 @@ for o in dst.objects:
     parts.append(o)
 parts.append(jug)
 
-# ---- its cord: out of its back low down, straight back into the plug in a socket low on the wall behind (its plate 2 mm off the wall,
-# the wall's face WALL_GAP behind the body's back); each end of it inside what it goes into, no two faces in one plane
-WALL_GAP = 0.068
+# ---- its cord (item 1878, the owner's 「飲水機再往前移，並移動插座，避免被廁所門撞到」: the men's room's door slides open along the wall behind it,
+# its face 11.2 cm of the room's out; it stood 5 out, its socket straight behind it, the door through them both). The body's back WALL_GAP off
+# the wall now, 20 cm of its own; its socket on the wall in the corner to its left, past the end of the open door, over the cups' bin's back: a
+# double one, its plate 2 mm off the wall, the lower in use, the upper's two slots open; the cord out of the body's back at its left, down to
+# the floor, along it outside the door's way and up into the plug from under it; each end of it inside what it goes into, no two faces in one
+# plane
+WALL_GAP = 0.2
 WALL_Z = -D / 2 - WALL_GAP
-parts.append(box("DispSocket", 0.088 - 0.035, 0.088 + 0.035, 0.10, 0.17, WALL_Z + 0.002, WALL_Z + 0.012, M["body"]))
-parts.append(box("DispPlug", 0.088 - 0.016, 0.088 + 0.016, 0.118, 0.152, WALL_Z + 0.010, WALL_Z + 0.03, M["recess"]))
-parts.append(box("DispCord", 0.0845, 0.0915, 0.1315, 0.1385, WALL_Z + 0.025, -D / 2 + 0.006, M["recess"]))
+SOCK_X, SOCK_Y = -0.30, 0.17
+parts.append(box("DispSocket", SOCK_X - 0.035, SOCK_X + 0.035, SOCK_Y, SOCK_Y + 0.11, WALL_Z + 0.002, WALL_Z + 0.01, M["body"]))
+for k in (-1, 1):
+    x = SOCK_X + 0.0085 * k
+    parts.append(quad(f"DispSlot{k}", [(x - 0.002, SOCK_Y + 0.071, WALL_Z + 0.0115), (x + 0.002, SOCK_Y + 0.071, WALL_Z + 0.0115),
+                                       (x + 0.002, SOCK_Y + 0.089, WALL_Z + 0.0115), (x - 0.002, SOCK_Y + 0.089, WALL_Z + 0.0115)], M["recess"]))
+parts.append(box("DispPlug", SOCK_X - 0.015, SOCK_X + 0.015, SOCK_Y + 0.014, SOCK_Y + 0.048, WALL_Z + 0.008, WALL_Z + 0.036, M["tray"]))
+
+
+def cable(name, pts, r, sides, mat, per=2):
+    """a cord through `pts` (three's frame), `per` lengths between each two, `sides` round, open at its ends (inside what they go into)"""
+    q = [Vector(p) for p in pts]
+    way = []
+    for i in range(len(q) - 1):
+        a, b, c, d = q[max(0, i - 1)], q[i], q[i + 1], q[min(len(q) - 1, i + 2)]
+        for s in range(per):
+            t = s / per
+            way.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    way.append(q[-1])
+    bm = bmesh.new()
+    rings, up = [], Vector((1.0, 0.0, 0.0))
+    for i, p in enumerate(way):
+        along = (way[min(len(way) - 1, i + 1)] - way[max(0, i - 1)]).normalized()
+        up = (up - along * up.dot(along)).normalized()
+        side = along.cross(up)
+        rings.append([bm.verts.new(P(*(p + (up * math.cos(2 * math.pi * k / sides) + side * math.sin(2 * math.pi * k / sides)) * r))) for k in range(sides)])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(sides):
+            bm.faces.new((a[k], a[(k + 1) % sides], b[(k + 1) % sides], b[k]))
+    return mesh_of(name, bm, mat, True)
+
+
+CORD_R = 0.0045
+CORD_Z = WALL_Z + 0.024
+parts.append(cable("DispCord", [(SOCK_X, SOCK_Y + 0.02, CORD_Z), (SOCK_X, 0.09, CORD_Z + 0.004), (SOCK_X + 0.004, 0.02, CORD_Z + 0.02), (SOCK_X + 0.02, CORD_R + 0.001, CORD_Z + 0.05),
+                                (-0.245, CORD_R + 0.001, -0.225), (-0.195, CORD_R + 0.001, -0.192), (-0.15, 0.022, -0.184), (-0.128, 0.075, -0.18), (-0.122, 0.095, -0.158)],
+                   CORD_R, 5, M["tray"]))
 
 # ---- (item 1792) the painted details: one picture (512 square, its colour, its relief, its letters' and marks' alpha: cut out where it has
 # none, the game's alphaTest), a quad 1.5 mm off each face it's on

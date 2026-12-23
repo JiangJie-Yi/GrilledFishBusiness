@@ -120,8 +120,8 @@ export const PulpBoxes = memo(function PulpBoxes() {
       g.scale.setScalar(PULP_SCALE)
       g.visible = false
       g.add(b)
-      // (the kitchen's counters' line (0.0008 in the bar's units), round each part)
-      inkModel(g, () => false, { width: 0.0008, weld: true })
+      // (the bowls' beside it (SideBowls), round each part: item 1888, the owner's 「外帶便當請加黑線」: 0.0008, it was hardly seen)
+      inkModel(g, () => false, { width: 0.0012, weld: true })
       return { g, lid: b.getObjectByName('dynamic_PulpLid')!, id: -1, y: 0, v: 0 }
     })
     // (the dish laid in as it's packed: each one's food, the one being packed shown, in the box's own frame)
