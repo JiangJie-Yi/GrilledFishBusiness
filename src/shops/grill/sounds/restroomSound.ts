@@ -859,6 +859,13 @@ export function washerChime(at: THREE.Vector3) {
     ping(a, t + k * 0.22, f * 2, 0.08, 0.5, o)
   }
 }
+/** (item 1889) its button pressed: a short beep, and it starts */
+export function washerStart(at: THREE.Vector3) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('washer-start', 600)) return
+  ping(a, a.currentTime, 1318.5, 0.4, 0.14, out(a, 0.16 * near, pan))
+}
 /** its door tried while it's washing: a short low double beep, it won't open */
 export function washerBeep(at: THREE.Vector3) {
   const a = ctx()

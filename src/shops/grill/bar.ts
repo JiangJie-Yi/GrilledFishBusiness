@@ -1561,7 +1561,12 @@ export const SINK = keep(import.meta.hot, 'SINK', { washing: false, tap: false, 
    * there, in hand and in the basket */
   kinds: [] as PlateKind[],
   /** washing by hand (game/handWash, item 103): the plates' worth of washing-up liquid in the water, and the sponge taken up */
-  soap: 0, sponge: false })
+  soap: 0, sponge: false,
+  /** (item 1889) the suds in the basin (game/service/suds: 0 none .. 1 all over; Sink keeps them), how hard something's being rubbed with the liquid just
+   * now (whoever's washing says so each frame, GuestBar3D; Sink takes it) and where, in the world: a bubble gets loose there */
+  suds: 0, rub: 0, rubAt: new THREE.Vector3() })
+/** (item 1889) the washing-up liquid's bottle, for a hand to press: its pump pressed down (Sink sets it: dipped, a drop onto the sponge at `to`) */
+export const DISH_PUMP: { press: ((to?: THREE.Vector3) => void) | null } = { press: null }
 /** the stack of dirty plates on the sink's counter as the shop's taken over (game/sinkPile, item 103): how many are left of it (a new game
  * starts with it; it isn't put back each day), and the last day the owner spoke of it */
 export const PILE = keep(import.meta.hot, 'PILE', { n: PILE_START, saidDay: -1 })
@@ -1876,6 +1881,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 /** the washer under the sink (game/plates): its plates and time left; `open`: a server's at it, its door down; `manual`: the player's let its
  * door down (Sink); `ask`: the player's asked for the sink's dirty plates to be put in it (GuestBar3D, which keeps the sink's, does it) */
 export const DRYER: Dryer & { open: number; manual: boolean; ask: number } = keep(import.meta.hot, 'DRYER', { n: 0, left: null, open: 0, manual: false, ask: 0 })
+/** (item 1889) the kind of plate standing in each of the washer's places, as it was put in */
+export const DRYER_KINDS: PlateKind[] = keep(import.meta.hot, 'DRYER_KINDS', [])
 /** the draining basket on the sink's counter (game/plates' Drain: the plates washed by hand while the washer's busy, and how long till
  * they're dry); GuestBar3D runs it, draws its plates */
 export const DRAIN: Drain = keep(import.meta.hot, 'DRAIN', { n: 0, left: null })

@@ -174,13 +174,12 @@ feature('洗碗、烘碗：洗好的放進烘碗機，烘好才搬回碗盤架',
     when(`再過 ${DRY_S} 秒`, (w) => { w.d = dryerTick(w.d, DRY_S) })
     and('烘好了（不會變成負的）', (w) => { expect(w.d.left).toBe(0) })
   })
-  scenario(`烘好的一趟搬 ${CARRY} 個，搬空了烘碗機才能再用`, ({ given, when, then, and }) => {
-    given('烘好 7 個', (w) => { w.d = { n: 7, left: 0 } })
+  // (item 1889: the whole basket in one trip; it was CARRY, two trips a load)
+  scenario('洗好的一趟全部搬走，搬空了洗碗機才能再用', ({ given, when, then, and }) => {
+    given('洗好 7 個', (w) => { w.d = { n: 7, left: 0 } as Dryer })
     when('搬一趟', (w) => { w.r = unload(w.d) })
-    then(`拿 ${CARRY} 個，剩 ${7 - CARRY} 個還是烘好的`, (w) => { expect(w.r.take).toBe(CARRY); expect(w.r.dryer).toEqual({ n: 7 - CARRY, left: 0 }) })
-    when('再搬一趟', (w) => { w.r = unload(w.r.dryer) })
-    and('拿完了，烘碗機空出來', (w) => { expect(w.r.take).toBe(7 - CARRY); expect(w.r.dryer).toEqual(idle) })
-    and('還在烘的拿不出來', () => { expect(unload({ n: 5, left: 9 }).take).toBe(0) })
+    then('7 個都拿走，洗碗機空出來', (w) => { expect(w.r.take).toBe(7); expect(w.r.dryer).toEqual(idle) })
+    and('還在洗的拿不出來', () => { expect(unload({ n: 5, left: 9 }).take).toBe(0) })
   })
 })
 

@@ -26,6 +26,9 @@ export type WashPoints = {
   left: THREE.Vector3
   /** the sponge on its dish */
   spongeHome: THREE.Vector3
+  /** (item 1889) the washing-up liquid's pump, its head's top, and the tap's lever (none found: null) */
+  pump?: THREE.Vector3 | null
+  tap?: THREE.Vector3 | null
   /** his left hand where the last plate left it (in the basket's slot), or where it rests; his hands at rest */
   fromL: THREE.Vector3
   restL: THREE.Vector3
@@ -136,6 +139,46 @@ export function spongePose(k: number, back: boolean, p: WashPoints, out: WashPos
   out.stream = null
 }
 
+/** (item 1889) the washing-up liquid squeezed onto the sponge (`k` 0..1; the pump goes down at SOAP_PRESS of it): the sponge held out under the spout in
+ * the right hand, the left over onto the pump's head, down with it and up, and back */
+export function soapPose(k: number, p: WashPoints, out: WashPose) {
+  const pump = p.pump ?? p.spongeHome, go = ease(span(k, 0, 0.36)) * (1 - ease(span(k, 0.74, 1)))
+  const down = ease(span(k, SOAP_PRESS - 0.1, SOAP_PRESS)) * (1 - ease(span(k, SOAP_PRESS + 0.12, SOAP_PRESS + 0.24)))
+  waiting(p, W)
+  U.copy(pump).addScaledVector(p.toward, 0.06).addScaledVector(UP, -0.055)
+  out.right.copy(W).lerp(U, go)
+  U.copy(pump).addScaledVector(UP, 0.02 + 0.05 * Math.sin(Math.PI * Math.min(1, k / 0.36)) - 0.014 * down)
+  out.left.copy(p.restL).lerp(U, go)
+  out.sponge.copy(out.right)
+  out.spongeQ.identity()
+  out.held = false
+  out.foam = 0
+  out.wet = 0
+  out.stream = null
+}
+/** how far through that the pump's pressed */
+export const SOAP_PRESS = 0.5
+/** (item 1889) all washed: the right hand to the tap's lever to shut it, both drawn back over the basin, a shake of the water off them */
+export function offPose(k: number, p: WashPoints, out: WashPose) {
+  const tap = p.tap ?? p.spongeHome, go = ease(span(k, 0, 0.35)) * (1 - ease(span(k, 0.45, 0.7))), shake = k > 0.68 ? Math.sin((k - 0.68) * 60) * 0.02 * (1 - ease(span(k, 0.85, 1))) : 0
+  out.right.copy(waiting(p, W)).lerp(tap, go).addScaledVector(UP, shake)
+  out.left.copy(p.work).addScaledVector(p.left, p.r * 0.7).addScaledVector(p.toward, p.r * 0.4).addScaledVector(UP, p.r * 0.35 + shake)
+  out.held = false
+  out.foam = 0
+  out.wet = 0
+  out.stream = null
+}
+
+/** where the stream falling straight down from the tap's mouth meets the plate's face (`out`'s), if it's on it */
+function streamOn(p: WashPoints, out: WashPose) {
+  if (!p.spout) return
+  N.copy(UP).applyQuaternion(out.plateQ)
+  if (Math.abs(N.y) <= 0.05) return
+  const y = out.plate.y - (N.x * (p.spout.x - out.plate.x) + N.z * (p.spout.z - out.plate.z)) / N.y
+  STREAM_AT.set(p.spout.x, y, p.spout.z)
+  if (y < p.spout.y && STREAM_AT.distanceTo(out.plate) < p.r * 0.95) out.stream = STREAM_AT
+}
+
 /** a beat of a plate's washing, posed (the sponge in the right hand all along) */
 export function washPose(beat: WashBeat, k: number, p: WashPoints, out: WashPose) {
   out.stream = null
@@ -152,17 +195,21 @@ export function washPose(beat: WashBeat, k: number, p: WashPoints, out: WashPose
     out.foam = 0
     out.wet = 0
   } else if (beat === 'bring') {
-    // (up off the stack and over to the water, its face coming round to him)
-    const e = ease(k)
-    out.plate.copy(p.stack).lerp(p.work, e).addScaledVector(UP, p.r * 0.8 * Math.sin(Math.PI * k))
+    // (up off the stack and over to the water, its face coming round to him; item 1889: under the running tap on the way, the worst of it off
+    // before it's rubbed)
+    const by = p.spout ? 0.42 : 1, e = ease(k / by), on = p.spout ? ease(span(k, 0.68, 1)) : 1
+    if (p.spout) U.set(p.spout.x, Math.max(p.work.y, p.waterY + p.r * Math.sin(RINSE_TILT) * 0.95), p.spout.z).lerp(p.work, on)
+    else U.copy(p.work)
+    out.plate.copy(p.stack).lerp(U, e).addScaledVector(UP, p.r * 0.8 * Math.sin(Math.PI * Math.min(1, k / by)))
     turned(UP, p.stackSpin, Q0)
-    turned(tilted(p, WORK_TILT, N), p.stackSpin, Q1)
+    turned(tilted(p, p.spout ? RINSE_TILT + (WORK_TILT - RINSE_TILT) * on : WORK_TILT, N), p.stackSpin, Q1)
     out.plateQ.copy(Q0).slerp(Q1, e)
     out.held = true
     out.smear = 1
     out.foam = 0
-    out.wet = 0
+    out.wet = p.spout ? ease(span(k, 0.3, 0.5)) : 0
     grip(out.plate, out.plateQ, p, 0, out.left)
+    streamOn(p, out)
   } else if (beat === 'scrub') {
     // (held over the water, turned round slowly in the left hand (a round one); the sponge going round on its face, two and a half times, out
     // along it as far as it's long; the smear going, the suds coming)
@@ -196,15 +243,7 @@ export function washPose(beat: WashBeat, k: number, p: WashPoints, out: WashPose
     out.smear = 0
     out.foam = 1 - ease(span(k, 0.1, 0.8))
     out.wet = ease(span(k, 0.15, 0.35))
-    if (p.spout) {
-      // (where the stream falling straight down from the tap's mouth meets the plate's face, if it's on it)
-      N.copy(UP).applyQuaternion(out.plateQ)
-      if (Math.abs(N.y) > 0.05) {
-        const y = out.plate.y - (N.x * (p.spout.x - out.plate.x) + N.z * (p.spout.z - out.plate.z)) / N.y
-        STREAM_AT.set(p.spout.x, y, p.spout.z)
-        if (y < p.spout.y && STREAM_AT.distanceTo(out.plate) < p.r * 0.95) out.stream = STREAM_AT
-      }
-    }
+    streamOn(p, out)
   } else {
     // (up out of the water and over to the basket's next slot, stood up on its edge with its face along the slots, let go of at the end;
     // drawn as shallow as the basket's are as it goes in)

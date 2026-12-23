@@ -124,7 +124,8 @@ export const HAND_WASH_LINES = {
 /**
  * One plate washed by the owner's hands, in its beats (item 174, the owner's, 2026-11-15: 「別再讓我看到這麼低水平的動畫」: the plates went out
  * of the stack and into the basket by themselves, a plate a second, while his hands circled somewhere inside the counter): his hand to the
- * stack and the top plate taken up (`take`), brought over the water (`bring`), scrubbed with the sponge (`scrub`: the longer the dirtier it
+ * stack and the top plate taken up (`take`), brought over the water, under the running tap on the way
+ * (`bring`), scrubbed with the sponge (`scrub`: the longer the dirtier it
  * is, as it always took), rinsed (`rinse`), stood in the basket's next slot (`rack`). In the game's seconds. Before the first plate the sponge
  * is taken up off its dish, after the last put back (SPONGE_S each).
  */
@@ -132,12 +133,24 @@ export type WashBeat = 'take' | 'bring' | 'scrub' | 'rinse' | 'rack'
 export const WASH_BEATS: readonly WashBeat[] = ['take', 'bring', 'scrub', 'rinse', 'rack']
 /** each beat's length, the scrub's for a plate as dirty as `dirt` (0 clean .. 1), longer with no washing-up liquid (`soapy` false, item 217) */
 export const beatLength = (beat: WashBeat, dirt: number, soapy = true) =>
-  beat === 'take' ? 0.45 : beat === 'bring' ? 0.35 : beat === 'scrub' ? (0.8 + 0.9 * Math.min(1, Math.max(0, dirt))) * (soapy ? 1 : NO_SOAP_SLOW)
+  beat === 'take' ? 0.45 : beat === 'bring' ? 0.6 : beat === 'scrub' ? (0.8 + 0.9 * Math.min(1, Math.max(0, dirt))) * (soapy ? 1 : NO_SOAP_SLOW)
     : beat === 'rinse' ? 0.65 : 0.6
 /** a plate's washing, all its beats */
 export const washPlateS = (dirt: number, soapy = true) => WASH_BEATS.reduce((s, b) => s + beatLength(b, dirt, soapy), 0)
 /** the sponge taken up off its dish, and put back */
 export const SPONGE_S = 0.5
+/** (item 1889) the liquid squeezed onto it, before the first plate; and, the last one in the basket, the tap shut and the hands shaken off */
+export const SOAP_S = 0.95
+export const TAP_OFF_S = 0.75
+/** (item 1889) how many times as quick a server's at it as the owner: at the sink all evening, the washer waiting on them */
+export const STAFF_PACE = 1.7
+/** (item 1889, before it the servers' plates went from the stack into the basket by themselves) why a server washing by hand stops, from the sink as it
+ * is after a plate (null: they go on): the washer done, what's in it clean, to be taken out (`washed`); nothing left of theirs to wash; the basket full */
+export function staffStops(s: { dirty: number; drain: Drain; washed: boolean }): 'washer' | 'done' | 'basketFull' | null {
+  if (s.dirty <= 0) return 'done'
+  if (s.drain.n >= DRAIN_CAP) return 'basketFull'
+  return s.washed ? 'washer' : null
+}
 /** which beat of a plate's washing it is `t` seconds into it, and how far through that beat (0 .. 1); past the end, the rack's end */
 export function washBeat(t: number, dirt: number, soapy = true): { beat: WashBeat; k: number } {
   let at = Math.max(0, t)

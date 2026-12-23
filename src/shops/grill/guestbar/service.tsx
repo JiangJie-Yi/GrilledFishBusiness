@@ -9,6 +9,8 @@ import { wareGeometry } from '@/shops/grill/kitchen/ware'
 import { HAND_MS } from '@/shops/grill/rooms/Restroom'
 import { STACK_CAP } from '@/game/service/plates'
 import { type Wares } from '@/game/service/ware'
+import { dollopAt } from '@/game/service/suds'
+import { TAP_OFF_S } from '@/game/service/handWash'
 import { DOOR_STOPS } from '@/game/world/doorGround'
 import { TISSUE_REACH_MS, SINK_BIN, emptyOf, type DrinkId, platingOf } from '@/shops/grill/bar'
 import { SEAT } from '@/scene/people/FolkFigure'
@@ -394,17 +396,27 @@ export const BONES_ON: Record<PlateKind, readonly (readonly [number, number, num
 export const SMALL_BONES = { of: new Set(['Iwashi', 'Shishamo']) as ReadonlySet<string>, size: 1.05 } as const
 /** the owner washing a plate up by hand (item 174): the suds on its face, a few small white blobs (x, z on it, how big), and the drops
  * running off its edge into the water; low-poly, made once */
-export const FOAM_AT: [number, number, number][] = [[0.01, 0, 1], [-0.035, 0.025, 0.85], [0.04, -0.03, 0.9], [-0.02, -0.045, 0.75], [0.05, 0.035, 0.7],
-  [-0.055, -0.005, 0.8], [0, 0.05, 0.7]]
+// (item 1889, the owner's 「在洗碗時應該會有泡泡」: seven little dots on a plate as big as it is since item 1831, hardly seen: twice as many, bigger, heaped
+// over one another, some at the edge)
+export const FOAM_AT: [number, number, number][] = [[0.008, 0, 1.5], [-0.034, 0.022, 1.25], [0.036, -0.026, 1.3], [-0.016, -0.04, 1.1], [0.042, 0.03, 1.05],
+  [-0.052, -0.008, 1.05], [0.002, 0.046, 1.1], [0.022, 0.018, 0.9], [-0.012, 0.012, 1.15], [0.014, -0.022, 0.95], [-0.036, -0.03, 0.8], [0.054, 0.002, 0.8], [-0.03, 0.046, 0.75], [0.03, -0.05, 0.7]]
 export const FOAM_GEO = new THREE.IcosahedronGeometry(0.016, 1)
-/** (item 1831) the suds' `i`th blob on a plate being washed, `k` of its size: the lot spread over the whole face of the plate's kind (FOAM_AT is
- * laid out on one 13 cm round) */
-export const foamOn = (blob: THREE.Object3D, i: number, kind: PlateKind, k: number) => {
-  blob.position.set((FOAM_AT[i][0] * PLATE_DIMS[kind].l) / 0.13, 0.016, (FOAM_AT[i][1] * PLATE_DIMS[kind].w) / 0.13)
-  blob.scale.set(k, k * 0.6, k)
-  blob.visible = k > 0.03
+/** (item 1831) the suds on a plate being washed, `k` of them: the lot spread over the whole face of the plate's kind (FOAM_AT is laid out on one
+ * 13 cm round); item 1889: drawn at once, one after another as there's more of them, working a little as it's rubbed (`t`, s) */
+export const foamOn = (blobs: THREE.InstancedMesh | null, kind: PlateKind, k: number, t: number) => {
+  if (!blobs) return
+  const n = k > 0.03 ? FOAM_AT.length : 0
+  blobs.count = n
+  if (!n) return
+  for (let i = 0; i < n; i++) {
+    const [x, z, big] = FOAM_AT[i], s = big * dollopAt(k, i, n) * (1 + 0.1 * Math.sin(t * 7 + i * 2.1))
+    blobs.setMatrixAt(i, FOAM_M.makeScale(s, s * 0.7, s).setPosition((x * PLATE_DIMS[kind].l) / 0.13, 0.014 + 0.004 * s, (z * PLATE_DIMS[kind].w) / 0.13))
+  }
+  blobs.instanceMatrix.needsUpdate = true
 }
-export const FOAM_MAT = new THREE.MeshToonMaterial({ color: '#f6f9fc' })
+const FOAM_M = new THREE.Matrix4()
+// (item 1889: lit a little of itself: in the kitchen's shade the dollops were pebbles, grey-brown on the white of the suds)
+export const FOAM_MAT = new THREE.MeshToonMaterial({ color: '#f6f9fc', emissive: '#747b82' })
 export const DRIP_GEO = new THREE.IcosahedronGeometry(0.0045, 0).scale(1, 1.7, 1)
 export const DRIP_MAT = new THREE.MeshBasicMaterial({ color: '#d6ecf7' })
 /** how far along the sink's front the owner stands over toward the basket to wash (the bar's units), and where he works a plate: in from the
@@ -424,6 +436,15 @@ export const WORK_BELOW = 0.06
 export const WASH_FWD = new THREE.Vector3()
 export const SPOUT_AT = new THREE.Vector3()
 export const STREAM_W = new THREE.Vector3()
+/** (item 1889) at the washer: how far along the sink's front toward it one stands from before the basin; how high over the counter's top what goes in is carried over its
+ * edge; its door's bar, up from its hinge and out from its face (blender/sink.py's SinkDryerHandle, the model's metres); the scratch */
+export const WASHER_SHIFT = 0.17
+export const LOAD_OVER = 0.12
+export const DOOR_BAR = [0.441, 0.045] as const
+export const LOAD_V = { a: new THREE.Vector3(), b: new THREE.Vector3(), x: new THREE.Vector3(), along: new THREE.Vector3(), q: new THREE.Quaternion(), q2: new THREE.Quaternion(), m: new THREE.Matrix4() }
+/** (item 1889) whether the tap's running for someone washing by hand: from the first plate till their hand's shut it */
+export const washRuns = (b: { phase: string; sub?: string; t: number } | null | undefined) =>
+  !!b && b.phase === 'wash' && (b.sub === 'plate' || b.sub === 'stow' || (b.sub === 'off' && b.t < TAP_OFF_S * 0.4))
 /** the player's plate in hand (items 224, 234): where it's to be held (the scratch), and how long it takes washed into the basket (s) */
 export const HAND_TO = new THREE.Vector3()
 export const HAND_TO_BASKET_S = 0.35

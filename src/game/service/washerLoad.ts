@@ -1,0 +1,27 @@
+/**
+ * (item 1889, the owner's 「洗碗機我看到都忽略」) A load put in the dish washer under the sink, beat by beat (until then the plates went out of the sink
+ * and into it by themselves, half a second each, while whoever it was circled their hands in the basin, and its door shut by itself): its door
+ * drawn down by its bar and its basket out with it (`open`); each thing taken up, a rinse under the tap, and over into its place in the basket
+ * (`item`); the door swung up (`shut`); the button pressed (`press`), and it washes. And taking them out: its door down, a cloud of steam, and
+ * the plates over onto the tray two at a time. In the seconds of whoever's at it.
+ */
+export type LoadBeat = 'open' | 'item' | 'shut' | 'press'
+export const BEAT_S: Readonly<Record<LoadBeat, number>> = { open: 0.45, item: 0.6, shut: 0.4, press: 0.3 }
+/** a whole load of `n` things: from the door's bar to the button */
+export const loadS = (n: number) => BEAT_S.open + n * BEAT_S.item + BEAT_S.shut + BEAT_S.press
+
+const ease = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
+/** how far through its beat a thing's up off where it lay and under the tap, and is taken away from under it again */
+export const UNDER_BY = 0.3, UNDER_TILL = 0.46
+/** a thing `k` of its beat through (0..1): how far from where it lay to under the tap (`rinse`), how far on from there into its place (`over`, a little
+ * arc up between: `arc` 0..1..0), and whether the tap's stream is on it */
+export function itemAt(k: number): { rinse: number; over: number; arc: number; wet: boolean } {
+  const over = ease((k - UNDER_TILL) / (1 - UNDER_TILL))
+  return { rinse: ease(k / UNDER_BY), over, arc: Math.sin(Math.PI * over), wet: k >= UNDER_BY * 0.8 && k <= UNDER_TILL }
+}
+
+/** taking a load out: the door down first, then two plates at a time, each pair so long, onto the tray */
+export const TAKE_OPEN = 0.45, TAKE_PAIR = 0.3
+export const takeS = (n: number) => TAKE_OPEN + Math.ceil(n / 2) * TAKE_PAIR + 0.1
+/** the `i`th plate of those being taken out `t` seconds in: 0 in its place in the basket .. 1 on the tray */
+export const takenAt = (t: number, i: number) => ease((t - TAKE_OPEN - Math.floor(i / 2) * TAKE_PAIR) / TAKE_PAIR)
