@@ -17,15 +17,8 @@
   border-bottom: 2px solid #8a6a44;
 }
 
-.office {
-  background: rgb(251 246 234 / 0.88) !important;
-  border: 3px solid #5a3d28;
-  border-radius: 10px;
-}
-
 .ledger,
 .notebook {
-  background: rgb(251 243 228 / 0.88);
   border: 3px solid #5a3d28;
   border-radius: 10px;
 }
@@ -42,7 +35,7 @@
   padding-right: 16px;
 }
 
-/* glass, not wood, for what is only pressed: the chiller's tags and buttons, the stocking buttons, the panels themselves half see-through */
+/* glass, not wood, for what is only pressed: the chiller's tags and buttons, the stocking buttons (the panels themselves are paper: item 1861) */
 .tally-buy .tally-buyall {
   background: rgb(59 42 32 / 0.55);
   background-image: none;
@@ -55,14 +48,6 @@
 
 .tally-buy .tally-buyall:hover:not(:disabled) {
   background: rgb(59 42 32 / 0.78);
-}
-
-.office,
-.ledger,
-.notebook {
-  background: rgb(251 246 234 / 0.66) !important;
-  -webkit-backdrop-filter: blur(5px) saturate(1.1);
-  backdrop-filter: blur(5px) saturate(1.1);
 }
 
 .ofc-person,

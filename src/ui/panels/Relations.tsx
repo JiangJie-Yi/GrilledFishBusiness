@@ -29,7 +29,7 @@ import { money } from '@/data/currency'
  * known); the last few things that moved their bond; who of the others they're closest to, and furthest from.
  */
 const SIZE = 300, MID = SIZE / 2, RING = 112, FACE = 40
-const warmth = (b: number) => (b >= 65 ? '#3f9a5a' : b >= 40 ? '#9a8f80' : '#c0503a')
+const warmth = (b: number) => (b >= 65 ? 'var(--bond-warm, #3f9a5a)' : b >= 40 ? 'var(--bond-mid, #9a8f80)' : '#c0503a')
 const width = (b: number) => 1 + (bondOf(b) / 100) * 4
 /** whether two on these shifts are ever on the same day */
 const together = (a: string | undefined, b: string | undefined) => (a ?? 'A') === 'both' || (b ?? 'A') === 'both' || (a ?? 'A') === (b ?? 'A')

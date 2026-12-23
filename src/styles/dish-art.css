@@ -1,0 +1,31 @@
+/* A dish as it's served (item 1861, ui/art/DishArt): its picture off the sheet of them, four wide to three tall, what's put on it laid over; as wide
+   as what it's in. A set's dishes together, the first in front. */
+.dish-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  pointer-events: none;
+}
+.dish-art-one,
+.dish-art-one > i {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+}
+.dish-art.is-in > .dish-art-one { animation: dish-in 0.24s ease-out backwards; }
+@keyframes dish-in { from { opacity: 0; } }
+.dish-art.is-set > .dish-art-one { inset: auto; width: 68%; height: 68%; }
+.dish-art.is-set > .dish-art-one:nth-child(1) { left: 0; bottom: 0; z-index: 2; }
+.dish-art.is-set > .dish-art-one:nth-child(2) { right: 0; top: 0; }
+.dish-art.of-3 > .dish-art-one:nth-child(3) { right: 0; bottom: 0; z-index: 1; }
+/* (a seasoning it has no layer of: its pot, small, at its corner) */
+.dish-art-one > em {
+  position: absolute;
+  right: 2%;
+  top: 0;
+  display: flex;
+  width: 24%;
+}
+.dish-art-one > em svg { width: 100%; height: auto; }
+@media (prefers-reduced-motion: reduce) { .dish-art.is-in > .dish-art-one { animation: none; } }

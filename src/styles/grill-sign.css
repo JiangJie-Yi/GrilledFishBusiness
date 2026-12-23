@@ -283,8 +283,8 @@
   animation: think-in 0.4s cubic-bezier(0.3, 0.7, 0.4, 1) 0.16s both, think-float 1.8s ease-in-out 0.56s infinite alternate,
     think-out 0.26s ease-in var(--out, 600s) forwards;
 }
-.g3-think .think-cloud .food-art {
-  display: block;
+.g3-think .think-cloud .dish-art {
+  width: 38px;
 }
 
 @keyframes think-dot {

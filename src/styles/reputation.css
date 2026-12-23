@@ -1,9 +1,10 @@
 /* ---- the shop's rating (ui/Reputation.tsx, the owner's: from the shop's sign): its stars, its three sides, what the latest said ---- */
 /* ---- the shop's rating (ui/Reputation): a drawer out from the left edge under the sign (the owner's: left to right, back at its ×, a click
-   on nothing in the room or Esc), in the office's finish: the wood title bar and frame, its glass (pale by day, dark by night), the section
+   on nothing in the room or Esc), in the office's finish: the wood title bar and frame, its paper (pale by day, dark by night), the section
    under a rule with its count, a card each ---- */
 .rep-drawer {
   --ofc-ink: #3b2a20;
+  --money: #1d6b34;
   position: fixed;
   z-index: 40;
   left: 14px;
@@ -15,9 +16,7 @@
   overflow: hidden;
   border: 3px solid #5a3d28;
   border-radius: 10px;
-  background: rgb(251 246 234 / 0.66);
-  -webkit-backdrop-filter: blur(5px) saturate(1.1);
-  backdrop-filter: blur(5px) saturate(1.1);
+  background: var(--sheet);
   color: #3b2a20;
   box-shadow: 0 16px 40px -14px rgb(0 0 0 / 0.6);
   font: 14px/1.45 var(--brush);
@@ -31,7 +30,7 @@
   visibility: visible;
   transition: transform 340ms cubic-bezier(0.2, 0.8, 0.3, 1), visibility 0s;
 }
-:root[data-theme='dark'] .rep-drawer { background: rgb(30 26 22 / 0.85); color: var(--text); }
+:root[data-theme='dark'] .rep-drawer { color: var(--text); }
 .rep-drawer > header {
   display: flex;
   align-items: center;

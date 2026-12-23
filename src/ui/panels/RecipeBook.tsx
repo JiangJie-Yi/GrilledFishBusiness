@@ -2,32 +2,30 @@ import type { ReactNode } from 'react'
 import type { Lang } from '@/data/i18n'
 import { nameIn } from '@/data/i18n'
 import type { Dish } from '@/data/menu'
-import { findItem, MENU_MAX, partName, SEASON_NAME, suggestPrice, type Entry, type Part } from '@/data/recipes'
+import { findItem, MENU_MAX, partName, recipeKey, SEASON_NAME, suggestPrice, type Entry, type Part } from '@/data/recipes'
 import { kitchenDish, sectionName, sectionOf, type Section } from '@/data/kitchenDishes'
-import { stockNameOf, storageOf } from '@/data/storage'
+import { stockNameOf } from '@/data/storage'
 import { starsOf } from '@/game/kitchen/taste'
 import { idealSteps, recipeSteps, timingTips } from '@/game/kitchen/research'
 import { menuPrice } from '@/game/money/economy'
 import type { Notes } from '@/game/types'
 import { Glyph, Stars } from '@/ui/art/GameIcons'
-import { FoodArt } from '@/ui/art/FoodArt'
+import { DishArt } from '@/ui/art/DishArt'
 import { FitLine } from '@/ui/kit/FitLine'
 import { donenessWord, MenuProgress, recipesOf, UnlistButton, type Recipe } from './Notebook'
 import { money } from '@/data/currency'
 
 /*
  * The office's recipe book (item 1156, the owner's 「這邊增加一個食譜，然後食譜圖用該SVG的正面照」: a tab beside 廚房): every dish the kitchen
- * has worked out, as a recipe card: its food's own picture whole (the pantry's drawing of it, its round tile, not cropped to a band), its
- * name, how good it came out at best, what goes into it, how it's made step by step, in the menu's sections (recipesOf). And whether it's
+ * has worked out, as a recipe card: the dish itself as the shop serves it, on its plate, with what's put on it (ui/art/DishArt, item 1861, the
+ * owner's 「料理圖要符合實際…真得要有料理圖」; it was the pantry's drawing of the raw food), its name, how good it came out at best, what goes into
+ * it, how it's made step by step, in the menu's sections (recipesOf). And whether it's
  * on the menu (item 1166, the owner's 「食譜跟廚房也不少重疊，看要不要整合一下」: the kitchen's 試菜 list was these dishes again, with 上架
  * the cards lacked; it's gone, its part here): one button, 上架 or 下架, the menu's way to opening over them all (MenuProgress, the
  * kitchen's own). A recipe isn't a dish on the menu (items 1173, 1174, the owner's 「有食譜，但不一定要上架」「info不跟菜單同步」): no
  * price, margin, cost or tries on the card (the menu's, kept on the kitchen's menu); put on, it goes at the menu's own price, changed there.
  */
 
-/** a dish off the fire pictured by what's most of it (there's no drawing of the dish itself): the egg's, the chips' potato, the tempura's
- * prawn, the hand roll's nori */
-const ART_OF: Record<string, string> = { Tamagoyaki: 'Egg', Omurice: 'Egg', EggDropSoup: 'Egg', Fries: 'Potato', Tempura: 'ShrimpSkewer', HandRoll: 'Nori' }
 /** where a dish off the fire is made, and in what */
 const STATION: Record<string, [string, string, string]> = { stove: ['瓦斯爐', 'コンロ', 'Stove'], fryer: ['油炸台', 'フライヤー', 'Fryer'], board: ['砧板', 'まな板', 'Board'] }
 const WARE: Record<string, [string, string, string]> = {
@@ -108,26 +106,26 @@ export function RecipeBook({ dish, lang, notes, entries, partCost, onPublish, on
   const rows: ReactNode[] = []
   for (const r of recipes) {
     const s = sectionOf(r.part.id)
-    if (s !== last) rows.push(<li key={`sec-${s}`} className="rcp-section" aria-hidden="true">{sectionName(s, lang)}</li>)
+    if (s !== last) rows.push(<li key={`sec-${s}`} className="rcp-section" aria-hidden="true"><b>{sectionName(s, lang)}</b></li>)
     last = s
-    const art = ART_OF[r.part.id] ?? r.part.id
     const price = listed.get(r.key)
     const how = steps(r)
     rows.push(
       <li key={r.key} className="rcp-card">
-        <div className="rcp-pic"><FoodArt id={art} store={storageOf(art)} size={92} /></div>
+        <div className="rcp-pic"><DishArt dish={recipeKey(r.part.id, r.part.dabs)} /></div>
         <div className="rcp-body">
           <div className="rcp-head">
             <FitLine className="rcp-name">{nameOf(r.part)}</FitLine>
             <span className="rcp-stars"><Stars value={starsOf(r.best.taste)} size="1em" /></span>
-            {price !== undefined ? <span className="rcp-on">{t(lang, '菜單上', 'お品書き', 'On menu')} {money(price)}</span>
-              : <span className="rcp-off">{t(lang, '未上架', '未掲載', 'Not listed')}</span>}
           </div>
           <p className="rcp-needs"><b>{t(lang, '材料', '材料', 'Needs')}</b>{needs(r)}</p>
           {how.list.length > 0 && <ol className="rcp-steps">{how.list.map((x, i) => <li key={i}>{x}</li>)}</ol>}
           {how.tips.length > 0 && <p className="rcp-tip">{t(lang, '小提醒：', 'ひとこと：', 'Tip: ')}{how.tips.join(lang === 'en' ? '; ' : '；')}</p>}
-          {/* (item 1166) on the menu from here or off it, one button (items 1173, 1174: no price row: the menu's own, on the kitchen's menu) */}
+          {/* (item 1166) on the menu from here or off it, one button (items 1173, 1174: no price row: the menu's own, on the kitchen's menu); by
+              it whether it's on, and at what (item 1861: the card's foot, not squeezed in after its name) */}
           <div className="nb-publish rcp-publish">
+            {price !== undefined ? <span className="rcp-on">{t(lang, '菜單上', 'お品書き', 'On menu')}<b>{money(price)}</b></span>
+              : <span className="rcp-off">{t(lang, '未上架', '未掲載', 'Not listed')}</span>}
             {price !== undefined ? <UnlistButton lang={lang} onConfirm={() => onUnpublish(r.key)} /> : (() => {
               const at = roast ? menuPrice(dish, r.part) : suggestPrice(r.cost)
               return (

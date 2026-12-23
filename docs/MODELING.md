@@ -171,7 +171,7 @@
 ### 份量與擺盤
 
 - **到處同一個大小**：火上、托盤、出餐口、客人面前都是模型原本的大小，不在遊戲裡縮放（只有外帶盒例外）。要變大就在 Blender 做大。
-- 盤子、擺法、盤飾是純函式：`game/service/plateSize.ts` 的 `platePlan`（挑哪一種盤、每一份放哪裡）、`garnish.ts`（每樣菜配什麼）。食物從正上方看的外形在 `data/servedShapes.ts`，**改了烤物的模型要重跑** `node scripts/served-shapes.mjs`。
+- 盤子、擺法、盤飾是純函式：`game/service/plateSize.ts` 的 `platePlan`（挑哪一種盤、每一份放哪裡）、`garnish.ts`（每樣菜配什麼）。食物從正上方看的外形在 `data/servedShapes.ts`，**改了烤物的模型要重跑** `node scripts/served-shapes.mjs`。 食物、盤子、盤飾的模型改完，菜單的料理圖也要重拍：`node scripts/dish-shots.mjs`（第 1861 項）。
 - 規矩（BDD `served-size`、`plate-size`、`plate-spot`）：食物俯視平均佔整個盤子一半以上（盤子中間平的那一塊約三分之二），加盤飾約六成；不超出盤緣 2%；同一盤兩份互相疊到的不超過 6%。
 
 ### 一堆東西：讓它真的掉下去

@@ -1,16 +1,45 @@
-/* The office's recipe book (item 1156, the owner's 「這邊增加一個食譜，然後食譜圖用該SVG的正面照」, ui/panels/RecipeBook): a card a dish, its
-   food's picture whole on its round tile at the left, its name, stars and whether it's on the menu over what goes in and the numbered steps,
-   and (item 1166) its price, margin and 上架 or 下架 under them (the kitchen's .nb-publish row); the menu's sections over them in the
-   notebook's indigo, the kitchen's bar to opening over all (.nb-progress, its own margins: the list's sides here, not the box's). Scrolls as
-   the other tabs do. */
+/* The office's recipe book (item 1156, the owner's 「這邊增加一個食譜」, ui/panels/RecipeBook): a card a dish on the office's sheet of washi. Item
+   1861, the owner's 「料理圖要符合實際，且須美化…亮面UI看不太清楚內容，可以再美化些UI」: the dish as it's served, on its plate, lying on the paper with
+   its own shadow (ui/art/DishArt; no tile round it); then its name, the largest, and its stars; what goes in, the word for it in a small
+   red frame as a seal; the steps down a fine line, each number in ink; at its foot, over a brushed rule, whether it's on the menu and at
+   what, and its one button (上架 or 下架, item 1166). The menu's sections over them on indigo plaques, as the wall menu's (.strip-head).
+   Every colour here at least 4.5 to 1 on the paper, by day and by night (the office's own night rule leaves these be). */
 .rcp {
+  --rcp-ink: #33231a;
+  --rcp-soft: #6b5341;
+  --rcp-red: #a8351f;
+  --rcp-star: #c07f00;
+  --rcp-green: #245c2e;
+  --rcp-rule: rgb(90 61 40 / 0.26);
+  --rcp-indigo: #2b3d5a;
   padding: 0 0 14px;
   overflow-y: auto;
   min-height: 0;
+  color: var(--rcp-ink);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .rcp {
+    --rcp-ink: #f3e9d6;
+    --rcp-soft: #cdbfa9;
+    --rcp-red: #ff9a80;
+    --rcp-star: #f2b84b;
+    --rcp-green: #9adca6;
+    --rcp-rule: rgb(246 226 184 / 0.24);
+    --rcp-indigo: #3d5479;
+  }
+}
+:root[data-theme='dark'] .rcp {
+  --rcp-ink: #f3e9d6;
+  --rcp-soft: #cdbfa9;
+  --rcp-red: #ff9a80;
+  --rcp-star: #f2b84b;
+  --rcp-green: #9adca6;
+  --rcp-rule: rgb(246 226 184 / 0.24);
+  --rcp-indigo: #3d5479;
 }
 .rcp-list {
   margin: 0;
-  padding: 0 14px;
+  padding: 0 16px;
   list-style: none;
 }
 .rcp-empty {
@@ -21,94 +50,145 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-}
-.rcp-section {
-  padding: 12px 0 3px;
-  border-bottom: 2px solid rgb(43 61 90 / 0.35);
-  color: #2b3d5a;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
   white-space: nowrap;
+}
+/* a section's head: its name on an indigo plaque, a double rule on from it */
+.rcp-section {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0 2px;
+  white-space: nowrap;
+}
+.rcp-section b {
+  padding: 3px 14px 4px;
+  border-radius: 2px;
+  background: var(--rcp-indigo);
+  color: #fbf3e4;
+  font-size: 14px;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+}
+.rcp-section::after {
+  content: '';
+  flex: 1;
+  height: 3px;
+  border-block: 1px solid color-mix(in srgb, var(--rcp-indigo) 62%, transparent);
 }
 .rcp-card {
   display: grid;
-  grid-template-columns: 92px minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 14px;
   align-items: start;
-  padding: 10px 0;
-  border-bottom: 1px dashed rgb(59 42 32 / 0.15);
+  padding: 14px 0 12px;
+  border-bottom: 1px solid var(--rcp-rule);
 }
+.rcp-card:last-child { border-bottom: 0; }
 .rcp-pic {
-  width: 92px;
-  height: 92px;
-}
-.rcp-pic .food-art {
-  display: block;
+  width: 156px;
+  margin: -2px 0 0 -8px;
 }
 .rcp-head {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
 }
 .rcp-name {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 15px;
+  font-size: 18px;
+  line-height: 1.3;
   font-weight: 700;
 }
 .rcp-stars {
   flex: none;
-  color: #d39a1c;
-  white-space: nowrap;
-}
-.rcp-on,
-.rcp-off {
-  flex: none;
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  white-space: nowrap;
-}
-.rcp-on {
-  background: rgb(63 134 72 / 0.14);
-  color: #2f6b38;
-}
-.rcp-off {
-  background: rgb(59 42 32 / 0.08);
-  color: #8a7560;
-}
-.rcp-meta {
-  margin: 2px 0 4px;
-  color: #8a7560;
-  font-size: 12px;
+  color: var(--rcp-star);
+  font-size: 13px;
   white-space: nowrap;
 }
 .rcp-needs {
-  margin: 0 0 2px;
-  font-size: 12.5px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 5px 0 0;
+  color: var(--rcp-soft);
+  font-size: 13px;
+  line-height: 1.5;
 }
 .rcp-needs b {
-  margin-right: 6px;
-  color: #c4442f;
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid currentcolor;
+  border-radius: 3px;
+  color: var(--rcp-red);
+  font-size: 11px;
+  line-height: 1.5;
   white-space: nowrap;
 }
-/* the steps written out: numbered, in a soft card */
+/* the steps, down a fine line from one number to the next */
 .rcp-steps {
-  margin: 6px 0 4px;
-  padding: 8px 10px 8px 30px;
-  border-radius: 10px;
-  background: rgb(232 176 74 / 0.1);
-  font-size: 12px;
-  line-height: 1.7;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  font-size: 13.5px;
+  line-height: 20px;
 }
-.rcp-steps li::marker {
-  color: #c4442f;
+.rcp-steps li {
+  position: relative;
+  padding: 0 0 5px 28px;
+  counter-increment: step;
+}
+.rcp-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 1px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--rcp-ink);
+  color: #fbf3e4;
+  font-size: 11px;
   font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+:root[data-theme='dark'] .rcp-steps li::before { color: #241e19; }
+.rcp-steps li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 8.5px;
+  top: 21px;
+  bottom: 1px;
+  width: 1px;
+  background: var(--rcp-rule);
 }
 .rcp-tip {
-  margin: 2px 0 4px;
-  color: #a8352a;
-  font-size: 12px;
+  margin: 3px 0 0;
+  color: var(--rcp-red);
+  font-size: 12.5px;
+  line-height: 1.5;
 }
+/* its foot: on the menu and at what, the one button at the right */
+.rcp .rcp-publish {
+  flex-wrap: nowrap;
+  margin-top: 6px;
+}
+.rcp .rcp-publish button { padding: 4px 14px; }
+.rcp-on,
+.rcp-off {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.rcp-on { color: var(--rcp-green); }
+.rcp-on b {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.rcp-off { color: var(--rcp-soft); }

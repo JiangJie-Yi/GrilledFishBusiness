@@ -92,7 +92,6 @@
   animation: day-sum-in 260ms ease-out both;
 }
 .day-sum {
-  --ds-paper: rgb(251 246 234 / 0.9);
   --ds-ink: #3b2a20;
   --ds-soft: #7a6450;
   --ds-rule: rgb(90 61 40 / 0.18);
@@ -105,14 +104,11 @@
   overflow: hidden;
   border: 3px solid #5a3d28;
   border-radius: 10px;
-  background: var(--ds-paper);
-  -webkit-backdrop-filter: blur(10px) saturate(1.2);
-  backdrop-filter: blur(10px) saturate(1.2);
+  background: var(--sheet);
   box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.6);
   color: var(--ds-ink);
 }
 :root[data-theme='dark'] .day-sum {
-  --ds-paper: rgb(34 26 20 / 0.9);
   --ds-ink: #f3ead8;
   --ds-soft: #c9b597;
   --ds-rule: rgb(246 232 204 / 0.16);
