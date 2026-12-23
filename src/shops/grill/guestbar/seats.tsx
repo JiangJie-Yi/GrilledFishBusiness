@@ -5,6 +5,7 @@ import { Html } from '@/scene/interact/Html'
 import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
+import { useStudio } from '@/scene/render/studio'
 import { COAT_COLOURS, HOOK_SLOTS, STAND_SLOTS as UMB_SLOTS, coatOf, gearOf, newCoatPose, newUmbPose, umbrellaOf } from '@/game/guests/rainGear'
 import { HOOK_AT, KASA_FLOOR, ROD_TIP, TIP_END, canopyScale, coatPictures, gearFadeCopy, rainMats, rainWarmGroup, standCanopyColour, useKasa, useRaincoat, type GearAt } from '@/scene/people/rainGear3D'
 import { businessDay, weatherOf } from '@/game/world/weather'
@@ -357,12 +358,13 @@ export const gearAtOf = (s: Shown) => (s.gearAt ??= { umb: -1, pose: newUmbPose(
 export const COAT_POSE = new Map<number, ReturnType<typeof newCoatPose>>()
 export const GEAR_P = new THREE.Vector3(), GEAR_Q = new THREE.Vector3()
 /**
- * The umbrella stand in the genkan by the shoe cupboard (blender/kasatate.py's KasaStand, a Shigaraki jar in namako blue) and the umbrellas
+ * The umbrella stand in the genkan by the shoe cupboard (blender/kasatate.py's KasaStand, a Shigaraki jar in namako glaze, a sea bream on its front (item 1876)) and the umbrellas
  * stood in it: one set of instances for their furled canopies (each its own colour) and one for their rods, as many as stand there; all of it
  * there from the shop's load (the stand empty on a dry day, as shops leave theirs out), its programs warmed then; nothing of it casts a
  * shadow.
  */
 export const KasaStand = memo(function KasaStand() {
+  useStudio()
   const kasa = useKasa()
   const jar = useRef<THREE.Group>(null)
   const parts = useMemo(() => {
@@ -375,7 +377,7 @@ export const KasaStand = memo(function KasaStand() {
     return { canopies, rods }
   }, [kasa])
   useEffect(() => () => { parts.canopies.dispose(); parts.rods.dispose() }, [parts])
-  // (no ink line round the jar (item 720, the owner's 「不需要黑線」): its flat faces and the glaze's runs are its edge)
+  // (no ink line round the jar (item 720, the owner's 「不需要黑線」): its lip and the glaze's runs are its edge)
   const seen = useRef(-1)
   const col = useMemo(() => new THREE.Color(), [])
   useFrame(() => {
@@ -401,7 +403,7 @@ export const KasaStand = memo(function KasaStand() {
   })
   return (
     <group ref={jar}>
-      <mesh geometry={kasa.stand} material={rainMats().stand} />
+      <mesh geometry={kasa.stand} material={kasa.glaze} />
       <primitive object={parts.canopies} />
       <primitive object={parts.rods} />
     </group>

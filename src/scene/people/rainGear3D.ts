@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { useGLTF } from '@react-three/drei'
 import { COAT_COLOURS, UMB_COLOURS, VINYL, type CoatPose, type HoodAt, type UmbPose } from '@/game/guests/rainGear'
 import type { HoodFit } from '@/game/guests/hoodFit'
+import { reflectStudio } from '@/scene/render/studio'
 
 export const KASA_URL = import.meta.env.BASE_URL + 'models/kasatate.glb'
 /** the canopy's tip from the grip, along the rod (blender/kasatate.py's ROD_TIP), and the ferrule's end past it: the umbrella's whole reach
@@ -99,13 +100,17 @@ function floatColours(g: THREE.BufferGeometry) {
  * and two groups, the new ones hidden till its next frame: a folded raincoat by the stool blinked out as they got up or sat down, and stayed
  * out if the game was held still on that frame (tests/e2e/_umb1138b.mjs HOOK=1, _kasa1138.mjs); and the stand's two instanced meshes made
  * again and the old ones let go */
-const KASA = new WeakMap<object, { stand: THREE.BufferGeometry; canopy: THREE.BufferGeometry; rod: THREE.BufferGeometry; bundle: THREE.BufferGeometry }>()
+const KASA = new WeakMap<object, { stand: THREE.BufferGeometry; glaze: THREE.MeshStandardMaterial; canopy: THREE.BufferGeometry; rod: THREE.BufferGeometry; bundle: THREE.BufferGeometry }>()
 export function useKasa() {
   const gltf = useGLTF(KASA_URL) as unknown as { nodes: Record<string, THREE.Mesh> }
   let k = KASA.get(gltf)
   if (!k) {
     const n = gltf.nodes
-    k = { stand: floatColours(n.KasaStand.geometry), canopy: floatColours(n.KasaCanopy.geometry), rod: floatColours(n.KasaRod.geometry), bundle: floatColours(n.KasaBundle.geometry) }
+    // (item 1876: the stand's own glaze and clay, the studio's light in the glaze (its picture says how rough each part is))
+    const g = n.KasaStand.material as THREE.MeshStandardMaterial
+    const glaze = new THREE.MeshStandardMaterial({ name: g.name, map: g.map, normalMap: g.normalMap, roughnessMap: g.roughnessMap, roughness: 1, metalness: 0, envMapIntensity: 0.8 })
+    reflectStudio(glaze)
+    k = { stand: n.KasaStand.geometry, glaze, canopy: floatColours(n.KasaCanopy.geometry), rod: floatColours(n.KasaRod.geometry), bundle: floatColours(n.KasaBundle.geometry) }
     KASA.set(gltf, k)
   }
   return k

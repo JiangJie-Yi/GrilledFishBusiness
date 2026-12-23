@@ -49,7 +49,9 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import common  # noqa: E402
 from common import *  # noqa: E402,F403
+from textmask import lathe, picture, text_mask  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -884,11 +886,6 @@ BW, BH = 0.26, 0.52
 BX = -W / 2 - BW / 2 - 0.01
 BZ = -D / 2 + 0.016 + BW / 2
 RX = BX - BW - 0.03         # the recycling bin's, out beside the rubbish bin
-M["bin_ink"] = pbr("SinkBinInk", lin("#5a3820"), rough=0.6)        # burnt into the plaques
-M["bin_white"] = pbr("SinkBinMark", lin("#2f6aa8"), rough=0.6)     # the recycling mark, blue
-M["bin_hole"] = pbr("SinkBinHole", lin("#141518"), rough=0.8)
-M["bin_ring"] = pbr("SinkBinRing", lin("#b8913f"), rough=0.4)
-M["bin_ground"] = pbr("SinkBinGround", lin("#2a1c12"), rough=0.75)  # the dark ground behind the lattice
 M["liner_rec"] = pbr("SinkBinLinerRec", lin("#9fc4dd"), rough=0.55)
 POST = 0.024                # the corner posts' side
 PLINTH = 0.04               # the plinth's height
@@ -976,39 +973,166 @@ def join_into(first, rest):
     return first
 
 
-# (made over as a pair of hinoki tubs, 桶 (item 434, the owner's, 2026-11-21: 「垃圾桶有點太隨便」: two square boxes of slats over a dark ground,
-# read as crates): each a round tub of twenty staves, a little wider at its mouth, two copper hoops round it (たが), its foot standing a few
-# centimetres under its floor as a tub's staves do; a round lid of boards with a cleat across it (桟), hinged along its back (its origin there,
-# for the game to lift), the recycling one with its brass-ringed hole; a wooden tag (木札) hung on a red cord from the upper hoop at its front,
-# its name burnt in. The grain and the staves' joints in their picture; inside, the same staves in the shade)
+# (made over as the pails a kitchen really has, each of its own stuff (item 1887, the owner's 「都是木桶? 能否符合真實感一點」, the three of them
+# circled: hinoki tubs all alike, 桶, since item 434): the rubbish in a galvanised one (トタン), two ribs rolled out of its side, a stepped lid with a
+# strap to lift it by; the recycling in a blue polythene one (ポリペール), fluted, a collar round it to hold it by, its lid with a pale-ringed hole;
+# the scraps in a small enamelled one (琺瑯), cream, its foot and its edge navy, chipped to the iron, its bail hung down behind it. Each as big round
+# and as tall as the tub it was, its lid, its bag and what's in it where they were (the game's hands and lids go by them). One picture for all three
+# (PAIL: a strip round each one's outside, a square for each one's lid, plain colours for the rest), their relief in another; on each front its
+# sticker (PAIL_TAG))
 TUB_SEG = 20
 TUB_R0, TUB_R1 = 0.112, 0.124       # its outside's radius at its foot and at its mouth
-TUB_T = 0.012                       # the staves' thickness
+TUB_T = 0.012                       # how much narrower it is inside (its rim rolled over)
 LID_R = TUB_R1 + 0.004
 LID_Y = BH + 0.002                  # the lid's foot, on the bag's fold over the rim
-HOOPS = ((0.06, 0.085), (0.43, 0.455))
-HOOP_OUT = 0.0025
 
 
 def tub_r(y):
     return TUB_R0 + (TUB_R1 - TUB_R0) * y / BH
 
 
+# (the hinoki's two draws of noise that were here still taken: every picture after this one comes out as it was)
 SN = 512
-su, sv = grid01(SN)
-# (twenty staves round, each its own shade of hinoki, the grain up it wavering, a dark joint between each two, a little darker toward the foot
-# where it's wetted)
-stave = np.floor(su * TUB_SEG).astype(int)
-tone = (0.9 + 0.12 * np.sin(stave * 2.399))[..., None]
-grain = np.sin((su * TUB_SEG * 7 + (fbm(SN, 3, 12, 4) - 0.5) * 2.5) * 2 * math.pi) * 0.5 + 0.5
-stv = mix((0.86, 0.7, 0.48), (0.74, 0.57, 0.36), smooth(0.55, 1.0, grain) * 0.6) * tone
-joint = np.abs(((su * TUB_SEG) % 1) - 0.5)
-stv = mix(stv, (0.28, 0.18, 0.1), smooth(0.47, 0.5, joint) * 0.85)
-stv = stv * (0.86 + 0.14 * smooth(0.0, 0.35, sv))[..., None]
-stv = stv * (0.94 + 0.08 * fbm(SN, 16, 16, 3))[..., None]
-M["staves"] = pbr("SinkBinStaves", (1, 1, 1), tex=image("sink_bin_staves", np.clip(stv, 0, 1).astype(np.float32)), rough=0.55)
-M["staves_in"] = pbr("SinkBinStavesIn", (1, 1, 1), tex=image("sink_bin_staves_in", np.clip(stv * 0.62, 0, 1).astype(np.float32)), rough=0.6)
-M["cord"] = pbr("SinkBinCord", lin("#b8261c"), rough=0.7)
+fbm(SN, 3, 12, 4), fbm(SN, 16, 16, 3)
+RNG_KEPT = common.rng
+common.rng = np.random.default_rng(1887)
+PN, STRIP = 1024, 256
+PAIL = {"steel": 0, "blue": 1, "enamel": 2}
+SWATCH = {"steel": (0.60, 0.62, 0.64), "steel_in": (0.27, 0.28, 0.29), "blue": (0.34, 0.57, 0.71), "blue_in": (0.15, 0.27, 0.36), "enamel": (0.90, 0.86, 0.76),
+          "enamel_in": (0.52, 0.49, 0.42), "navy": (0.12, 0.17, 0.28), "pale": (0.88, 0.89, 0.86), "hole": (0.045, 0.05, 0.055), "wood": (0.52, 0.33, 0.18),
+          "wire": (0.42, 0.42, 0.41)}
+
+
+def pail_pictures():
+    """the three pails' colours and relief (the strips from the picture's foot up, each round its pail, its front at the middle; the lids' squares, then
+    the plain colours, along its top)"""
+    pic, rel = np.zeros((PN, PN, 3), np.float32), np.full((PN, PN), 0.5, np.float32)
+    n1, n2, n3 = fbm(PN, 5, 5, 4), fbm(PN, 26, 26, 3), fbm(PN, 120, 120, 2)
+    u, v_ = grid01(PN)
+    rows = np.arange(STRIP)
+    uu, vv = u[:STRIP], np.tile(((rows + 0.5) / STRIP)[:, None], (1, PN))
+    a1, a2, a3 = n1[:STRIP], n2[:STRIP], n3[:STRIP]
+    rnd = np.random.default_rng(5)
+
+    def spangle(w, h, n, sx, sy):
+        """the zinc's flowers: a scatter of crystals, each its own grey, and their edges"""
+        gx, gy = np.meshgrid(np.arange(w) / w * sx, np.arange(h) / h * sy)
+        q, best, next_, who = rnd.random((n, 2)) * (sx, sy), np.full((h, w), 9.0), np.full((h, w), 9.0), np.zeros((h, w), int)
+        for i, (x, y) in enumerate(q):
+            dx = np.abs(gx - x)
+            d = np.hypot(np.minimum(dx, sx - dx), gy - y)
+            near = d < best
+            next_ = np.where(near, best, np.minimum(next_, d))
+            best, who = np.where(near, d, best), np.where(near, i, who)
+        return rnd.random(n)[who], next_ - best
+    # --- galvanised: its flowers, the seam up its back and beside its front, wetted and dulled toward its foot, scuffed on its ribs
+    tone, gap = spangle(PN, STRIP, 1500, 0.74, 0.52)
+    c = mix((0.65, 0.67, 0.69), (0.80, 0.82, 0.83), tone * 0.65 + 0.35 * a2)
+    c = c * (0.93 + 0.12 * a1)[..., None]
+    c = mix(c, (0.50, 0.50, 0.49), smooth(0.30, 0.02, vv + 0.16 * (a1 - 0.5)) * 0.65)
+    c = mix(c, (0.46, 0.33, 0.21), smooth(0.055, 0.0, vv + 0.05 * (a2 - 0.5)) * 0.55)
+    for y in (0.16, 0.40):
+        d = np.abs(vv * BH - y)
+        c = mix(c, (0.90, 0.91, 0.91), smooth(0.006, 0.001, d) * (0.35 + 0.5 * a2))
+        c = c * (1 - 0.34 * smooth(0.006, 0.0, np.abs(vv * BH - (y - 0.0155))))[..., None]
+    drip = smooth(0.62, 0.85, fbm(PN, 60, 2, 3)[:STRIP]) * smooth(0.92, 0.6, vv)
+    c = mix(c, (0.87, 0.88, 0.87), drip * 0.28)
+    seam = np.abs(((uu - 0.17) % 1) * 0.74)
+    c = c * (1 - 0.4 * smooth(0.0022, 0.0, np.abs(seam - 0.004)))[..., None]
+    pic[:STRIP], rel[:STRIP] = c, 0.5 + 0.05 * tone + 0.25 * smooth(0.004, 0.003, seam) + 0.05 * a2
+    # --- polythene: fluted up to its collar, the blue sun-paled on the ridges, knocked and scratched, dust in the grooves at its foot
+    flute = 0.5 + 0.5 * np.cos(uu * 40 * 2 * math.pi)
+    ribbed = smooth(0.12, 0.15, vv) * smooth(0.80, 0.77, vv)
+    c = mix((0.225, 0.445, 0.60), (0.40, 0.63, 0.755), 0.25 + 0.45 * flute * ribbed + 0.3 * a1)
+    c = mix(c, (0.42, 0.44, 0.42), smooth(0.22, 0.0, vv + 0.10 * (a1 - 0.5)) * 0.45)
+    scratch = np.zeros((STRIP, PN), np.float32)
+    for k in range(34):
+        x, y, ln, an = rnd.random() * PN, rnd.random() * STRIP, 10 + 50 * rnd.random(), rnd.normal(0, 0.5)
+        for t in np.linspace(0, 1, int(ln * 2)):
+            scratch[int(y + math.sin(an) * ln * t * 0.4) % STRIP, int(x + math.cos(an) * ln * t) % PN] = 0.12 + 0.3 * rnd.random()
+    c = mix(c, (0.62, 0.76, 0.83), scratch * smooth(0.0, 0.3, vv))
+    c = c * (1 - 0.35 * smooth(0.008, 0.0, np.abs(vv * BH - 0.421)))[..., None]
+    pic[STRIP:2 * STRIP], rel[STRIP:2 * STRIP] = c, 0.5 + 0.8 * flute * ribbed - 0.12 * scratch
+    # --- enamel: cream, a little uneven, navy round its foot and under its rim with a fine line by it; chips gone to the iron, rusted round them
+    c = mix((0.90, 0.86, 0.755), (0.955, 0.925, 0.84), a1) * (0.90 + 0.10 * smooth(0.0, 0.35, vv))[..., None]
+    y = vv * 0.44
+    navy = np.maximum(smooth(0.0225, 0.0215, y + 0.0012 * (a2 - 0.5)), smooth(0.3765, 0.3775, y + 0.0012 * (a2 - 0.5)))
+    navy = np.maximum(navy, smooth(0.0012, 0.0006, np.abs(y - 0.3665)))
+    c = mix(c, (0.115, 0.165, 0.285), navy)
+    chip = np.zeros_like(y)
+    for k in range(26):
+        cx, cy = rnd.random(), (abs(rnd.normal(0, 0.012)) if k % 3 else 0.372 + 0.02 * rnd.random())
+        r = 0.0016 + 0.0050 * rnd.random() ** 2
+        d = np.hypot(((uu - cx + 0.5) % 1 - 0.5) * 0.51, y - cy) + 0.0035 * (a3 - 0.5) + 0.002 * (a2 - 0.5)
+        chip = np.maximum(chip, smooth(r + 0.0018, r, d))
+    c = mix(c, (0.52, 0.30, 0.16), smooth(0.05, 0.45, chip) * 0.8)
+    c = mix(c, (0.085, 0.07, 0.065), smooth(0.55, 0.9, chip))
+    pic[2 * STRIP:3 * STRIP], rel[2 * STRIP:3 * STRIP] = c, 0.62 - 0.4 * smooth(0.4, 0.8, chip) + 0.03 * a1
+    # --- the lids, seen from over them
+    q = STRIP
+    yy, xx = (np.mgrid[0:q, 0:q] + 0.5) / q - 0.5
+    rr, b1, b2 = np.hypot(xx, yy) * 2, n1[:q, 300:300 + q], n2[:q, 300:300 + q]
+    tone, _ = spangle(q, q, 190, 0.26, 0.26)
+    lid = [mix((0.65, 0.67, 0.69), (0.80, 0.82, 0.83), tone * 0.65 + 0.35 * b2) * (0.92 + 0.12 * b1)[..., None],
+           mix((0.265, 0.49, 0.645), (0.40, 0.63, 0.755), 0.2 + 0.6 * b1),
+           mix((0.90, 0.86, 0.755), (0.955, 0.925, 0.84), b1)]
+    ring = smooth(0.03, 0.0, np.abs(rr - 0.80))
+    lid[0] = mix(lid[0], (0.46, 0.47, 0.48), ring * 0.8)
+    lid[1] = mix(lid[1], (0.17, 0.34, 0.46), ring * 0.8)
+    lid[2] = mix(lid[2], (0.115, 0.165, 0.285), smooth(0.90, 0.915, rr + 0.01 * (b2 - 0.5)))
+    lid[2] = mix(lid[2], (0.085, 0.07, 0.065), smooth(0.80, 0.86, b2) * smooth(0.80, 0.9, rr))
+    for k, c in enumerate(lid):
+        pic[3 * q:, k * q:(k + 1) * q] = c
+    # --- the plain colours, four across
+    for k, c in enumerate(SWATCH.values()):
+        i, j = k % 4, k // 4
+        pic[3 * q + j * 64:3 * q + j * 64 + 64, 3 * q + i * 64:3 * q + i * 64 + 64] = c
+    nrm = to_normal(rel, 1.1)
+    for e in (0, STRIP - 1, STRIP, 2 * STRIP - 1, 2 * STRIP, 3 * STRIP - 1):
+        nrm[e] = (0.5, 0.5, 1.0)
+    nrm[3 * q:] = (0.5, 0.5, 1.0)
+    return image("sink_pails", np.clip(pic, 0, 1).astype(np.float32)), image("sink_pails_n", nrm.astype(np.float32), data=True)
+
+
+PAIL_PIC, PAIL_NRM = pail_pictures()
+M["steel_pail"] = pbr("SinkPailSteel", (1, 1, 1), tex=PAIL_PIC, nrm=PAIL_NRM, rough=0.42, metal=0.7)
+M["blue_pail"] = pbr("SinkPailBlue", (1, 1, 1), tex=PAIL_PIC, nrm=PAIL_NRM, rough=0.5)
+M["enamel_pail"] = pbr("SinkPailEnamel", (1, 1, 1), tex=PAIL_PIC, nrm=PAIL_NRM, rough=0.22)
+
+
+def swatch_uv(name):
+    k = list(SWATCH).index(name)
+    return (0.75 + (k % 4 + 0.5) / 16, 0.75 + (k // 4 + 0.5) / 16)
+
+
+def dab(o, name):
+    """a whole object in one of the picture's plain colours"""
+    for d in o.data.uv_layers.active.data:
+        d.uv = swatch_uv(name)
+    return o
+
+
+def rod4(name, pts, r, mat, colour, shut=False):
+    """a four-sided rod along the points (the game's frame), in one plain colour; its ends shut if asked"""
+    bm_ = bmesh.new()
+    uvl = bm_.loops.layers.uv.new("UVMap")
+    q = [P(*p) for p in pts]
+    rings = []
+    for i, c in enumerate(q):
+        d = (q[min(i + 1, len(q) - 1)] - q[max(i - 1, 0)]).normalized()
+        side = d.cross(Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((0, 1, 0))).normalized()
+        up = side.cross(d).normalized()
+        rings.append([bm_.verts.new(c + (side * math.cos(t) + up * math.sin(t)) * r) for t in (math.pi / 4, 0.75 * math.pi, 1.25 * math.pi, 1.75 * math.pi)])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(4):
+            bm_.faces.new((a[k], a[(k + 1) % 4], b[(k + 1) % 4], b[k]))
+    if shut:
+        bm_.faces.new(rings[0][::-1])
+        bm_.faces.new(rings[-1])
+    for f in bm_.faces:
+        for lp in f.loops:
+            lp[uvl].uv = swatch_uv(colour)
+    return mesh_of_bm(name, bm_, [mat], smooth_shade=False)
 
 
 def ring_verts(bm_, cx, cz, r, y, seg=TUB_SEG):
@@ -1034,35 +1158,19 @@ def mesh_of_bm(name, bm_, mats, smooth_shade=True):
     bpy.context.collection.objects.link(o)
     for m in mats:
         o.data.materials.append(M[m])
-    for poly in o.data.polygons:
+    for poly in o.data.polygons if smooth_shade is not None else ():
         poly.use_smooth = smooth_shade
     parts.append(o)
     return o
 
 
-def cord(name, a, b, r=0.0016):
-    """a thin cord, four-sided, from point a to point b (the game's frame)"""
-    a, b = P(*a), P(*b)
-    d = (b - a).normalized()
-    sd = d.cross(Vector((0, 0, 1)))
-    if sd.length < 1e-6:
-        sd = d.cross(Vector((1, 0, 0)))
-    sd.normalize()
-    up = sd.cross(d).normalized()
-    bm_ = bmesh.new()
-    ends = []
-    for c in (a, b):
-        ends.append([bm_.verts.new(c + (sd * math.cos(q) + up * math.sin(q)) * r) for q in (0.0, math.pi / 2, math.pi, 1.5 * math.pi)])
-    for k in range(4):
-        k2 = (k + 1) % 4
-        bm_.faces.new((ends[0][k], ends[0][k2], ends[1][k2], ends[1][k]))
-    bm_.faces.new(ends[0][::-1])
-    bm_.faces.new(ends[1])
-    return mesh_of_bm(name, bm_, ["cord"], smooth_shade=False)
+def lid_uv(col, x, z, r):
+    """a point of a lid (from its middle, x right and z toward the front) in its square of the pails' picture"""
+    return ((col + 0.5 + x / r * 0.49) / 4, 0.75 + (0.5 - z / r * 0.49) / 4)
 
 
 def half_slab(name, cx, cz, r, y, front):
-    """(item 1553) a half of a round lid, a D of boards: the half before its middle line (`front`, toward +z) or behind it, `r` round, LID_T
+    """(item 1553) a half of a round enamelled lid, a D: the half before its middle line (`front`, toward +z) or behind it, `r` round, LID_T
     thick from `y`, its top's rim eased a little in; a hair off the middle line (the two halves never share a face); its top and foot ladders"""
     bm_ = bmesh.new()
     uvl = bm_.loops.layers.uv.new("UVMap")
@@ -1085,53 +1193,72 @@ def half_slab(name, cx, cz, r, y, front):
     for f in bm_.faces:
         for lp in f.loops:
             co = lp.vert.co
-            lp[uvl].uv = ((co.x - cx) / 0.5 + 0.5, (-co.y - cz) / 0.5 + 0.5)
-    return mesh_of_bm(name, bm_, ["hinoki"])
+            lp[uvl].uv = lid_uv(2, co.x - cx, -co.y - cz, r)
+    # (its rim round; its top, its foot and its straight edge flat)
+    for i, f in enumerate(bm_.faces):
+        f.smooth = i < 2 * n
+    return mesh_of_bm(name, bm_, ["enamel_pail"], smooth_shade=None)
 
 
-def wood_bin(pre, cx, liner_mat, cleat_z, cz=None, r0=TUB_R0, r1=TUB_R1, h=BH, hoops=HOOPS, half_lid=False):
-    """one of the pair, its middle at (cx, BZ): its tub and hoops (joined, one piece of the set), its bag, its lid (hinged, its own). (Item
-    1553) or another of the family: its middle at (cx, cz), `r0` round at its foot and `r1` at its mouth, `h` tall, its hoops where `hoops`
-    says; `half_lid` a rice chest's lid (米びつ): its back half fixed on the rim (joined to the tub), its front half hinged to it along the
-    middle (its own, its origin on the hinge along its top), lifted by a knob near its front edge"""
+def pail(pre, kind, cx, liner_mat, side, cz=None, r0=TUB_R0, r1=TUB_R1, h=BH, half_lid=False):
+    """one of the three, its middle at (cx, BZ) or (cx, cz), of `kind` (PAIL): its body (its outside through `side`, the points up it between its foot
+    and its mouth: (how far out of its straight taper, height); its rim, its inside, its floor), its bag, its lid (hinged, its own); `half_lid` its back
+    half fixed on the rim (joined to the body), its front half hinged to it along the middle (its own, its origin on the hinge along its top), lifted by
+    a knob near its front edge"""
     BZ_, TUB_R0_, TUB_R1_, BH_ = (BZ if cz is None else cz), r0, r1, h
+    row, mat = PAIL[kind], kind + "_pail"
 
     def tub_r_(y):
         return TUB_R0_ + (TUB_R1_ - TUB_R0_) * y / BH_
+
+    def v_of(y):
+        return (row + (0.5 + (STRIP - 1) * y / BH_) / STRIP) * STRIP / PN
     LID_R_, LID_Y_ = TUB_R1_ + 0.004, BH_ + 0.002
     bm_ = bmesh.new()
     uvl = bm_.loops.layers.uv.new("UVMap")
-    a_ = ring_verts(bm_, cx, BZ_, TUB_R0_, 0.0)
-    b_ = ring_verts(bm_, cx, BZ_, TUB_R1_, BH_)
-    c_ = ring_verts(bm_, cx, BZ_, TUB_R1_ - TUB_T, BH_)
-    d_ = ring_verts(bm_, cx, BZ_, tub_r_(PLINTH) - TUB_T, PLINTH)
-    band(bm_, a_, b_, 0, uvl, 0.0, 1.0)                 # (its outside, the staves up it)
-    band(bm_, b_, c_, 0, uvl, 1.0, 1.02)                # (the rim: the staves' ends)
-    band(bm_, c_, d_, 1, uvl, 1.0, 0.1)                 # (inside, in the shade)
-    for f in ladder_fill(bm_, d_):                      # (its floor)
-        f.material_index = 1
+    here = lambda x, y, z: P(cx + x, y, BZ_ + z)                                # noqa: E731
+    out = [(tub_r_(y) + o, y, v_of(y)) for o, y in ((0.0, 0.0), *side, (0.0, BH_))]
+    # (a crease where its straight side turns out into a rib or a collar)
+    lean = [math.atan2(b[0] - a[0], b[1] - a[1]) for a, b in zip(out, out[1:])]
+    rings = lathe(bm_, uvl, here, out, TUB_SEG, start=math.pi, hard=[i for i in range(1, len(out) - 1) if abs(lean[i] - lean[i - 1]) > 0.25 and (out[i + 1][1] - out[i][1] > 0.03 or out[i][1] - out[i - 1][1] > 0.03)])
+    inside = swatch_uv(kind + "_in")
+    a_ = [bm_.verts.new(here((TUB_R1_ - TUB_T) * math.sin(math.pi + 2 * math.pi * j / TUB_SEG), BH_, (TUB_R1_ - TUB_T) * math.cos(math.pi + 2 * math.pi * j / TUB_SEG))) for j in range(TUB_SEG)]
+    rd = tub_r_(PLINTH) - TUB_T
+    b_ = [bm_.verts.new(here(rd * math.sin(math.pi + 2 * math.pi * j / TUB_SEG), PLINTH, rd * math.cos(math.pi + 2 * math.pi * j / TUB_SEG))) for j in range(TUB_SEG)]
+    dark = []
+    for e in range(TUB_SEG):
+        bm_.edges.get((rings[-1][e], rings[-1][(e + 1) % TUB_SEG])).smooth = False
+    for lo, hi in ((rings[-1], a_), (a_, b_)):          # (the rim, and its inside)
+        for j in range(TUB_SEG):
+            k = (j + 1) % TUB_SEG
+            dark.append(bm_.faces.new((lo[j], lo[k], hi[k], hi[j])))
+    dark += ladder_fill(bm_, b_)                        # (its floor)
+    dark += ladder_fill(bm_, rings[0][::-1])            # (under its foot)
+    for f in dark:
         for lp in f.loops:
-            co = lp.vert.co
-            lp[uvl].uv = (0.5 + (co.x - cx) * 2, 0.5 + (-co.y - BZ_) * 2)
-    for f in ladder_fill(bm_, a_[::-1]):                # (under its foot)
-        f.material_index = 2
-    tub = mesh_of_bm(pre + "Tub", bm_, ["staves", "staves_in", "kick"])
-    bits = [tub]
-    # (its hoops: copper bands a little proud of the staves, their ledges into them)
-    for i, (y0, y1) in enumerate(hoops):
-        hb = bmesh.new()
-        huv = hb.loops.layers.uv.new("UVMap")
-        i0 = ring_verts(hb, cx, BZ_, tub_r_(y0) - 0.001, y0)
-        o0 = ring_verts(hb, cx, BZ_, tub_r_(y0) + HOOP_OUT, y0)
-        o1 = ring_verts(hb, cx, BZ_, tub_r_(y1) + HOOP_OUT, y1)
-        i1 = ring_verts(hb, cx, BZ_, tub_r_(y1) - 0.001, y1)
-        band(hb, i0, o0, 0, huv, 0.0, 0.1)
-        band(hb, o0, o1, 0, huv, 0.1, 0.9)
-        band(hb, o1, i1, 0, huv, 0.9, 1.0)
-        bits.append(mesh_of_bm(pre + "Hoop%d" % i, hb, ["copper"]))
-    body = join_into(bits[0], bits[1:])
-    body.name = pre + "Body"
-    # (the bag: down inside the tub, over its rim and down its outside a little, a hair off the staves all the way)
+            lp[uvl].uv = inside
+    for f in bm_.faces:
+        f.smooth = f not in dark or len(f.verts) == 4 and any(v in a_ for v in f.verts)
+    body = mesh_of_bm(pre + "Body", bm_, [mat], smooth_shade=None)
+    bits = []
+    if kind != "enamel":
+        # (its two grips, out to either side of its front: a loop of rod on the galvanised one, a lug moulded on the blue one)
+        for k, sx in enumerate((-1, 1)):
+            y, g = (0.45, 0.0032) if kind == "steel" else (0.415, 0.0062)
+            r_, far, wide = tub_r_(y), (0.0135 if kind == "steel" else 0.0085), 0.27
+            pts = [(cx + sx * rr * math.sin(a), y - dy, BZ_ + rr * math.cos(a)) for rr, a, dy in
+                   ((r_ - 0.004, 1.05 - wide, 0.0), (r_ + far, 1.05 - wide * 0.8, 0.006), (r_ + far, 1.05 + wide * 0.8, 0.006), (r_ - 0.004, 1.05 + wide, 0.0))]
+            bits.append(rod4(pre + "Grip%d" % k, pts, g, mat, "steel" if kind == "steel" else "blue"))
+    else:
+        # (its bail: from a lug on either side, hung down round its back)
+        y, R = 0.392, tub_r_(0.392) + 0.0062
+        bits.append(rod4(pre + "Bail", [(cx + R * math.cos(t), y - 0.105 * math.sin(t), BZ_ - R * math.sin(t)) for t in [math.pi * k / 8 for k in range(9)]], 0.0021, mat, "wire"))
+        for k, sx in enumerate((-1, 1)):
+            bits.append(dab(box(pre + "Lug%d" % k, cx + sx * (R - 0.0035) - 0.005, cx + sx * (R - 0.0035) + 0.005, y - 0.009, y + 0.009, BZ_ - 0.009, BZ_ + 0.009, mat), "navy"))
+    if bits:
+        body = join_into(body, bits)
+        body.name = pre + "Body"
+    # (the bag: down inside the tub, over its rim and down its outside a little, a hair off it all the way)
     lb = bmesh.new()
     luv = lb.loops.layers.uv.new("UVMap")
     l0 = ring_verts(lb, cx, BZ_, tub_r_(PLINTH + 0.01) - TUB_T - 0.004, PLINTH + 0.01)
@@ -1145,14 +1272,14 @@ def wood_bin(pre, cx, liner_mat, cleat_z, cz=None, r0=TUB_R0, r1=TUB_R1, h=BH, h
     band(lb, l4, l3, 0, luv, 0.9, 1.0)
     mesh_of_bm(pre + "Liner", lb, [liner_mat])
     if half_lid:
-        # (its back half fixed on the rim, part of the tub; its front half on a hinge along the middle, a sugi knob near its front edge to lift
+        # (its back half fixed on the rim, part of the body; its front half on a hinge along the middle, a wooden knob near its front edge to lift
         # it by; its origin on the hinge, along the halves' tops: lifted, its edge at the hinge swings up clear of the fixed half)
         back = half_slab(pre + "LidBack", cx, BZ_, LID_R_, LID_Y_, False)
         body = join_into(body, [back])
         body.name = pre + "Body"
         lid = half_slab(pre + "Lid", cx, BZ_, LID_R_, LID_Y_, True)
-        knob = box(pre + "LidKnob", cx - 0.03, cx + 0.03, LID_Y_ + LID_T - 0.001, LID_Y_ + LID_T + 0.014, BZ_ + LID_R_ - 0.04, BZ_ + LID_R_ - 0.022,
-                   "sugi", bev=0.004, seg=1)
+        knob = dab(box(pre + "LidKnob", cx - 0.018, cx + 0.018, LID_Y_ + LID_T - 0.001, LID_Y_ + LID_T + 0.014, BZ_ + LID_R_ - 0.04, BZ_ + LID_R_ - 0.022,
+                       mat, bev=0.004, seg=1), "wood")
         lid = join_into(lid, [knob])
         lid.name = pre + "Lid"
         bpy.context.scene.cursor.location = P(cx, LID_Y_ + LID_T, BZ_)
@@ -1162,23 +1289,38 @@ def wood_bin(pre, cx, liner_mat, cleat_z, cz=None, r0=TUB_R0, r1=TUB_R1, h=BH, h
         empty(pre + "Top", cx, BH_ - 0.05, BZ_ + LID_R_ * 0.42)
         empty(pre + "Floor", cx, PLINTH + 0.012, BZ_)
         return body, lid
-    # (the lid: hinoki boards, its top edge eased by a ring a little in, a cleat of sugi across it; its origin on its hinge)
+    # (the lid: turned down over the rim, stepped up to a flat middle; what it's lifted by across it; its origin on its hinge)
     db = bmesh.new()
     duv = db.loops.layers.uv.new("UVMap")
-    t0 = ring_verts(db, cx, BZ_, LID_R_, LID_Y_)
-    t1 = ring_verts(db, cx, BZ_, LID_R_, LID_Y_ + LID_T - 0.004)
-    t2 = ring_verts(db, cx, BZ_, LID_R_ - 0.004, LID_Y_ + LID_T)
-    band(db, t0, t1, 0, duv, 0.0, 0.05)
-    band(db, t1, t2, 0, duv, 0.05, 0.07)
-    for ring_, flip in ((t2, False), (t0, True)):
-        for f in ladder_fill(db, ring_[::-1] if flip else ring_):
+    lid_prof = [(LID_R_, LID_Y_), (LID_R_, LID_Y_ + 0.0105), (LID_R_ * 0.87, LID_Y_ + 0.0130), (LID_R_ * 0.81, LID_Y_ + LID_T)]
+    lr = lathe(db, duv, here, [(r, y, 0.0) for r, y in lid_prof], TUB_SEG, start=math.pi)
+    flat = ladder_fill(db, lr[-1]) + ladder_fill(db, lr[0][::-1])
+    for f in flat:
+        f.smooth = False
+    for f in db.faces:
+        for lp in f.loops:
+            co = lp.vert.co
+            lp[duv].uv = lid_uv(row, co.x - cx, -co.y - BZ_, LID_R_ * 1.02)
+    for f in flat[len(flat) // 2:]:                     # (its underside, seen as it stands open: in its own shade)
+        for lp in f.loops:
+            lp[duv].uv = swatch_uv(kind + "_in")
+    lid = mesh_of_bm(pre + "Lid", db, [mat], smooth_shade=None)
+    t = LID_Y_ + LID_T
+    if kind == "steel":
+        grip = [rod4(pre + "LidStrap", [(cx - 0.046, t - 0.002, BZ_), (cx - 0.038, t + 0.0118, BZ_), (cx + 0.038, t + 0.0118, BZ_), (cx + 0.046, t - 0.002, BZ_)], 0.0036, mat, "steel")]
+    else:
+        # (the hole for a bottle or a can: a pale ring stood up round it, the dark in it a hair over the lid; behind it a ridge to lift it by)
+        hb = bmesh.new()
+        huv = hb.loops.layers.uv.new("UVMap")
+        over = lambda x, y, z: P(cx + x, y, BZ_ + 0.040 + z)                    # noqa: E731
+        hr = lathe(hb, huv, over, [(0.0520, t - 0.0005, 0.0), (0.0490, t + 0.0055, 0.0), (0.0425, t + 0.0055, 0.0), (0.0405, t + 0.0012, 0.0)], 16, start=math.pi)
+        floor_ = ladder_fill(hb, hr[-1])
+        for f in hb.faces:
             for lp in f.loops:
-                co = lp.vert.co
-                lp[duv].uv = ((co.x - cx) / 0.5 + 0.5, (-co.y - BZ_) / 0.5 + 0.5)
-    lid = mesh_of_bm(pre + "Lid", db, ["hinoki"])
-    cleat = box(pre + "LidCleat", cx - 0.07, cx + 0.07, LID_Y_ + LID_T - 0.001, LID_Y_ + LID_T + 0.016, BZ_ + cleat_z - 0.011, BZ_ + cleat_z + 0.011, "sugi",
-                bev=0.004, seg=1)
-    lid = join_into(lid, [cleat])
+                lp[huv].uv = swatch_uv("hole" if f in floor_ else "pale")
+        grip = [mesh_of_bm(pre + "Hole", hb, [mat], smooth_shade=False),
+                dab(box(pre + "LidRidge", cx - 0.05, cx + 0.05, t - 0.001, t + 0.015, BZ_ - 0.070, BZ_ - 0.052, mat, bev=0.004, seg=1), "blue")]
+    lid = join_into(lid, grip)
     lid.name = pre + "Lid"
     bpy.context.scene.cursor.location = P(cx, LID_Y_, BZ_ - LID_R_)
     bpy.ops.object.select_all(action="DESELECT"); lid.select_set(True); bpy.context.view_layer.objects.active = lid
@@ -1188,8 +1330,13 @@ def wood_bin(pre, cx, liner_mat, cleat_z, cz=None, r0=TUB_R0, r1=TUB_R1, h=BH, h
     return body, lid
 
 
-wood_bin("SinkBin", BX, "liner", 0.0)
-wood_bin("SinkBinRec", RX, "liner_rec", -0.062)
+def rib(y, out=0.0034, half=0.0085):
+    """a rib rolled out of a pail's side at `y`"""
+    return ((0.0, y - half), (out, y), (0.0, y + half))
+
+
+pail("SinkBin", "steel", BX, "liner", (*rib(0.16), *rib(0.40)))
+pail("SinkBinRec", "blue", RX, "liner_rec", ((0.0025, 0.012), (0.0, 0.05), (0.0, 0.425), (0.0042, 0.432), (0.0042, 0.455), (0.0, 0.461)))
 # (item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」, where he drew it: before the recycling bin, on the kitchen floor's edge by the
 # tatami. A third of the family, smaller (a kitchen's food bin is a bucket, not a bin): 18 cm across and 44 tall, a rice chest's lid (米びつ)
 # whose front half lifts on a hinge along its middle, so it stands open only half its width over the rim, under a server's tray held over
@@ -1198,9 +1345,9 @@ wood_bin("SinkBinRec", RX, "liner_rec", -0.062)
 FR0, FR1, FH = 0.076, 0.086, 0.44
 FX = RX - 0.085
 FZ = BZ + 0.249
-FOOD_HOOPS = ((0.05, 0.072), (0.36, 0.382))
 M["liner_food"] = pbr("SinkFoodLiner", lin("#bcd3a4"), rough=0.55)
-wood_bin("SinkFood", FX, "liner_food", 0.0, cz=FZ, r0=FR0, r1=FR1, h=FH, hoops=FOOD_HOOPS, half_lid=True)
+pail("SinkFood", "enamel", FX, "liner_food", ((0.0022, 0.004), (0.0022, 0.016), (0.0, 0.0225)), cz=FZ, r0=FR0, r1=FR1, h=FH, half_lid=True)
+common.rng = RNG_KEPT
 
 
 def food_r(y):
@@ -1583,80 +1730,61 @@ def bag_roll(name, x0, y0, z0):
 nb = bag_roll("SinkBinNewBag", BX, PLINTH + 0.02 + ROLL_R + 0.06, BZ)
 assert len(nb.data.polygons) <= 100, ("the roll's over a small piece's faces", len(nb.data.polygons))
 print("NEW_BAG_ROLL", len(nb.data.polygons), "faces")
-# (each one's tag (木札) hung at its front on a red cord from the upper hoop (item 434): pale hinoki, its name burnt in; its back 4 mm off the
-# staves' front where they come furthest out)
-PLQ_W, PLQ_H, PLQ_Y = 0.15, 0.075, 0.3675
-TAG_T = 0.008
-PLQ_Z = BZ + tub_r(PLQ_Y + PLQ_H / 2) + 0.004 + TAG_T   # its face
-for pre, cx in (("SinkBin", BX), ("SinkBinRec", RX)):
-    box(pre + "Plaque", cx - PLQ_W / 2, cx + PLQ_W / 2, PLQ_Y - PLQ_H / 2, PLQ_Y + PLQ_H / 2, PLQ_Z - TAG_T, PLQ_Z, "hinoki", bev=0.003, seg=1, tile=0.4)
-    hy = (HOOPS[1][0] + HOOPS[1][1]) / 2
-    hz = BZ + tub_r(hy) + HOOP_OUT
-    for k, sx in enumerate((-1, 1)):
-        cord(pre + "Cord%d" % k, (cx + sx * (PLQ_W / 2 - 0.02), PLQ_Y + PLQ_H / 2 - 0.004, PLQ_Z - TAG_T / 2), (cx + sx * 0.012, hy, hz + 0.0016))
-
-# ---- their names, burnt into the plaques, a hair proud of them; the recycling lid's hole
-# (at a finer pitch than the plaques' size asks, and in the regular weight, not the bold: drawn smaller than they're made, the bold strokes ran
-# together into blots in the game (item 208))
-BIN_PRINT = DecalAtlas("SinkBinPrint", ppm=4000, size=1024)
-FONT_ZH = "C:/Windows/Fonts/msjh.ttc"
-FONT_JA = "C:/Windows/Fonts/YuGothM.ttc"
-FONT_SYM = "C:/Windows/Fonts/seguisym.ttf"
-ZH = bpy.data.fonts.load(FONT_ZH) if os.path.exists(FONT_ZH) else None
-JA = bpy.data.fonts.load(FONT_JA) if os.path.exists(FONT_JA) else ZH
-SYM = bpy.data.fonts.load(FONT_SYM) if os.path.exists(FONT_SYM) else None
-
-
-def print_on(name, body, size, x, y, font, mat="bin_ink", width=PLQ_W * 0.86, z=None):
-    bpy.ops.object.text_add(location=P(x, y, (PLQ_Z if z is None else z) + 0.0012), rotation=(math.pi / 2, 0, 0))
-    t = active()
-    t.data.body = body
-    t.data.size = size
-    t.data.align_x = "CENTER"
-    t.data.align_y = "CENTER"
-    t.data.extrude = 0.0
-    t.data.resolution_u = 8
-    if font:
-        t.data.font = font
-    bpy.ops.object.convert(target="MESH")
-    t = active()
-    if t.dimensions.x > width:
-        t.scale.x = width / t.dimensions.x
-        apply_scale(t)
-    t.name = name
-    t.data.materials.clear()
-    t.data.materials.append(M[mat])
-    q = BIN_PRINT.add(t)
-    parts.append(q)
-    return q
+# (item 1887) each one's sticker, laid round its front over its faces, a hair off them: its name in the page's two, what goes in it under it; a band
+# of its own colour across its head (the rubbish charcoal, the recycling blue with its arrows, the food green), a corner lifting, wiped and yellowed.
+# One picture for the three, a third of it each (they were hinoki tags on red cords, the words burnt in)
+FONT_ZH, FONT_JA, FONT_SYM = "C:/Windows/Fonts/msjhbd.ttc", "C:/Windows/Fonts/YuGothB.ttc", "C:/Windows/Fonts/seguisym.ttf"
+TAG_PX = (512, 256)
+TAGS = (("SinkBinLabel", "一般垃圾", "燃えるゴミ", None, (0.20, 0.205, 0.215), BX, BZ, tub_r, 0.280, 0.132, 0.066),
+        ("SinkBinRecLabel", "資源回收", "びん・かん", "\u267b", (0.13, 0.36, 0.60), RX, BZ, tub_r, 0.280, 0.132, 0.066),
+        ("SinkFoodLabel", "廚餘", "生ごみ", None, (0.26, 0.46, 0.24), FX, FZ, food_r, 0.235, 0.096, 0.048))
+common.rng = np.random.default_rng(18870)
+tag_pic = np.zeros((768, 512, 3), np.float32)
+for k, (_, zh, ja, mark, hue, *_r) in enumerate(TAGS):
+    w_, h_ = TAG_PX
+    ty_, tx_ = np.mgrid[0:h_, 0:w_].astype(np.float32) + 0.5
+    n_ = fbm(512, 6, 6, 4)[:h_]
+    c = np.array((0.94, 0.93, 0.885)) * (0.93 + 0.09 * n_)[..., None]
+    c = mix(c, hue, (ty_ > 196).astype(np.float32))
+    shift = 42 if mark else 0
+    c = mix(c, (0.12, 0.115, 0.11), text_mask(h_, w_, zh, FONT_ZH, w_ / 2 + shift, 128, 92, 360 if mark else 440))
+    c = mix(c, (0.96, 0.95, 0.91), text_mask(h_, w_, ja, FONT_JA, w_ / 2, 226, 36, 420))
+    c = mix(c, hue, ((np.abs(ty_ - 48) < 2.2) & (np.abs(tx_ - w_ / 2) < 210)).astype(np.float32))
+    if mark:
+        c = mix(c, hue, text_mask(h_, w_, mark, FONT_SYM, 66, 128, 96, 96))
+    edge_ = np.minimum.reduce([tx_, w_ - tx_, ty_, h_ - ty_]) + 14 * (n_ - 0.5)
+    c = mix(c, (0.60, 0.53, 0.42), smooth(13, 2, edge_) * 0.7)
+    c = mix(c, (0.70, 0.64, 0.52), smooth(0.66, 0.85, fbm(512, 4, 5, 4)[:h_]) * 0.35)
+    tag_pic[k * h_:(k + 1) * h_] = c
+common.rng = RNG_KEPT
+M["pail_tag"] = pbr("SinkPailLabel", (1, 1, 1), tex=image("sink_pail_tags", np.clip(tag_pic, 0, 1).astype(np.float32)), rough=0.6)
 
 
-print_on("SinkBinLabelZh", "一般垃圾", 0.03, BX, PLQ_Y + 0.011, ZH)
-print_on("SinkBinLabelJa", "燃えるゴミ", 0.019, BX, PLQ_Y - 0.019, JA)
-print_on("SinkBinRecLabelZh", "資源回收", 0.03, RX + 0.013, PLQ_Y + 0.011, ZH, width=PLQ_W * 0.64)
-print_on("SinkBinRecLabelJa", "びん・かん", 0.019, RX + 0.013, PLQ_Y - 0.019, JA, width=PLQ_W * 0.64)
-print_on("SinkBinRecMark", "\u267b", 0.042, RX - PLQ_W / 2 + 0.026, PLQ_Y - 0.002, SYM, mat="bin_white", width=0.042)
-# (item 1553) the food bin's tag, smaller, hung the same from its upper hoop; 「廚餘」 and 「生ごみ」 burnt in
-FPLQ_W, FPLQ_H, FPLQ_Y = 0.11, 0.06, 0.29
-FPLQ_Z = FZ + food_r(FPLQ_Y + FPLQ_H / 2) + 0.004 + TAG_T
-box("SinkFoodPlaque", FX - FPLQ_W / 2, FX + FPLQ_W / 2, FPLQ_Y - FPLQ_H / 2, FPLQ_Y + FPLQ_H / 2, FPLQ_Z - TAG_T, FPLQ_Z, "hinoki", bev=0.003, seg=1, tile=0.4)
-fhy = (FOOD_HOOPS[1][0] + FOOD_HOOPS[1][1]) / 2
-fhz = FZ + food_r(fhy) + HOOP_OUT
-for k, sx in enumerate((-1, 1)):
-    cord("SinkFoodCord%d" % k, (FX + sx * (FPLQ_W / 2 - 0.016), FPLQ_Y + FPLQ_H / 2 - 0.004, FPLQ_Z - TAG_T / 2), (FX + sx * 0.01, fhy, fhz + 0.0016))
-print_on("SinkFoodLabelZh", "廚餘", 0.026, FX, FPLQ_Y + 0.009, ZH, width=FPLQ_W * 0.8, z=FPLQ_Z)
-print_on("SinkFoodLabelJa", "生ごみ", 0.016, FX, FPLQ_Y - 0.016, JA, width=FPLQ_W * 0.8, z=FPLQ_Z)
-# (the lid's hole: a brass ring and a dark disc in it, a hair over the lid's top toward its front; drawn into the picture with the words)
-for nm, r_, mat in (("SinkBinRecRing", 0.05, "bin_ring"), ("SinkBinRecHole", 0.041, "bin_hole")):
-    bpy.ops.mesh.primitive_circle_add(vertices=24, radius=r_, fill_type="NGON", location=P(RX, LID_Y + LID_T + (0.0012 if mat == "bin_ring" else 0.0018), BZ + 0.045))
-    c_ = active()
-    c_.name = nm
-    c_.data.materials.append(M[mat])
-    q = BIN_PRINT.add(c_, lift=0.0)
-    parts.append(q)
-BIN_PRINT.finish()
-# (the hole's ring and disc go with the lid as it's lifted: joined into it, its origin still on its hinge)
-join_into(bpy.data.objects["SinkBinRecLid"], [bpy.data.objects["SinkBinRecRing"], bpy.data.objects["SinkBinRecHole"]])
+def sticker(k, name, x, z, r_of, y, wide, tall, lift=0.0009):
+    """a sticker round a pail's front: across its faces (a corner of them at its very front) and up them"""
+    step = 2 * math.pi / TUB_SEG
+    chord = 2 * r_of(y) * math.sin(step / 2)
+    n = math.floor(wide / 2 / chord - 1e-6)
+    cols = [-wide / 2] + [j * chord for j in range(-n, n + 1)] + [wide / 2]
+    bm_ = bmesh.new()
+    uvl = bm_.loops.layers.uv.new("UVMap")
+
+    def at(s_, yy):
+        j = math.floor(s_ / chord + 1e-6)
+        f = s_ / chord - j
+        r = r_of(yy) + lift / math.cos(step / 2)
+        a, b = [(r * math.sin(q * step), r * math.cos(q * step)) for q in (j, j + 1)]
+        return P(x + a[0] + (b[0] - a[0]) * f, yy, z + a[1] + (b[1] - a[1]) * f)
+    lo, hi = ([bm_.verts.new(at(s_, yy)) for s_ in cols] for yy in (y - tall / 2, y + tall / 2))
+    for i in range(len(cols) - 1):
+        f = bm_.faces.new((lo[i], lo[i + 1], hi[i + 1], hi[i]))
+        for lp, (c, t) in zip(f.loops, ((i, 0), (i + 1, 0), (i + 1, 1), (i, 1))):
+            lp[uvl].uv = (0.002 + 0.996 * (cols[c] / wide + 0.5), (k + 0.004 + 0.992 * t) / 3)
+    return mesh_of_bm(name, bm_, ["pail_tag"])
+
+
+for k, (nm, _z, _j, _m, _h, x_, z_, r_of, y_, wide_, tall_) in enumerate(TAGS):
+    sticker(k, nm, x_, z_, r_of, y_, wide_, tall_)
 empty("SinkFront", (x0 + x1) / 2, 0.0, D / 2 + 0.45)
 
 # ---------------------------------------------------------------------------------------------------- out

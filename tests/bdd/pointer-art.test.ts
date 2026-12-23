@@ -3,6 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { expect } from 'vitest'
 import { LENS_CURSOR, LENS_SVG, TALK_CURSOR, TALK_SVG } from '@/scene/interact/pointerArt'
+import { HOVER } from '@/scene/interact/hoverGlow'
+import { handOver, hintCursor, lensOver, POINTER_HINT } from '@/shops/grill/bar'
 import { feature, scenario } from './bdd'
 
 const SRC = join(__dirname, '../../src')
@@ -24,6 +26,18 @@ feature('留下來的兩支游標：放大鏡與對話', () => {
     and('招財貓台的拉門跟裡面的寶箱用同一支（拉門數著 POINTER_HINT.lens）', () => {
       expect(usedIn(/POINTER_HINT\.lens/)).toEqual(['shops/grill/bar.ts', 'shops/grill/guestbar/genkan.tsx'])
     })
+  })
+  scenario('放大鏡離開書本就收起來，不會留在別的東西上（第 1887 項：垃圾桶上看到放大鏡）', ({ given, when, then, and }) => {
+    const e = () => ({ stopPropagation: () => {}, nativeEvent: { target: null } as unknown as Event })
+    given('滑鼠指著一本書，是放大鏡', () => {
+      POINTER_HINT.hand = 0; POINTER_HINT.lens = 0
+      lensOver.onPointerOver(e())
+      expect(hintCursor()).toBe(LENS_CURSOR)
+    })
+    when('這時按 G 進編輯模式，滑鼠離開那本書，再回到遊戲', () => { HOVER.paused = true; lensOver.onPointerOut(e()); HOVER.paused = false })
+    then('空的地方是一般箭頭', () => { expect(hintCursor()).toBe('') })
+    and('指到垃圾桶這類點得到的東西是手指', () => { handOver.onPointerOver(e()); expect(hintCursor()).toBe('pointer'); handOver.onPointerOut(e()); expect(hintCursor()).toBe('') })
+    and('就算上一個沒收乾淨，指到下一個能點的也是手指', () => { POINTER_HINT.lens = 1; handOver.onPointerOver(e()); expect(hintCursor()).toBe('pointer'); handOver.onPointerOut(e()) })
   })
   scenario('對話的游標只出現在點了會跟你說話的員工身上', ({ given, then, and }) => {
     given('整個專案的程式', (w) => { w.at = usedIn(/\bTALK_CURSOR\b/) })
