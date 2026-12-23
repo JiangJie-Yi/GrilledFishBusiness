@@ -1506,8 +1506,8 @@ function FolkWarmImpl() {
  */
 // (item 374: drawn again only when its own props change: what it does frame by frame it reads through its callbacks)
 export const FolkFigure = memo(FolkFigureImpl)
-function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, gassho, toast, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, chops, sip, drinkAt, heldShown, heldBy = 0, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack, acting }: {
-  id: number; eating: boolean; walking: boolean; still?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
+function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, partner, gassho, toast, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, chops, sip, drinkAt, heldShown, heldBy = 0, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack, acting }: {
+  id: number; eating: boolean; walking: boolean; still?: () => boolean; /** (item 1853) whether they're up on their seat just now, read each frame: `walking` is told a drawing of the bar late */ sat?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
   /** (item 1565, sat at the bar) where their chopsticks lie on their rest: the world's matrix of their place's pair (BarTableware's
    * `chop-pair-<place>`), for the right hand to take them up off it before they eat and lay them back on it after, or before a sip or their
    * soup (game/guests/chopHold); and their hold on them told to the bar (CHOP_HOLDS) only by a figure given this. None: in the hand while
@@ -1981,7 +1981,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     // the first time, where they are already)
     let sitBob = 0
     {
-      const want = walking || ground ? 0 : seat
+      const want = (sat ? !sat() : walking) || ground ? 0 : seat
       if (lifted.current === null) lifted.current = want
       if ((sitMove.current ? sitMove.current.to : lifted.current) !== want) sitMove.current = { from: lifted.current, to: want, t: 0 }
       const m = sitMove.current

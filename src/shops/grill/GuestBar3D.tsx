@@ -256,6 +256,7 @@ import { LANTERN_WALKER } from './guestbar/candleParts'
 import { SHOE_CUBBIES, BenchShoes } from './guestbar/genkan'
 import { shoeKey } from '@/game/guests/shoes'
 import { holdsStool } from '@/game/guests/stoolHold'
+import { figureKey, figureNews } from '@/game/guests/figureTold'
 import { STOOLS_HELD } from './guestbar/stoolsHeld'
 import { GENKAN_SUNK, DiningFloor, RoomFloor } from './guestbar/floors'
 import { FoodDrumYard } from './guestbar/foodDrum'
@@ -7698,6 +7699,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1431: in the genkan by the till, paying there, drawn off its edge before the others step aside for them; how high they stand, once they
       // have, below)
       if (g && given && !s.wcSit) offTill(counters, g, s.id)
+      // (item 1853, the owner's 「人物每次去拿飲料時，經過這段都會浮空」: whatever they've gone on to this frame told to their figure now (its `walking`, its
+      // pose, what's in its hand): off for the fridge, the toilet or the water nothing had the bar drawn again, and they walked there up at their stool's
+      // seat, 0.47 off the floor, till something else did (game/guests/figureTold); how high they are is read each frame besides (FolkFigure's `sat`))
+      if (figureNews(s)) redraw()
     }
     // (item 623, part three: what stands in the umbrella stand, from those in: each one's whose umbrella's in it, at its place)
     {
@@ -15496,6 +15501,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (!f) benchStoops.current.set(id, (f = () => sitters.current.get(id)?.stoop ?? 0))
     return f
   }
+  // (item 1853: and whether they're sat, their figure down off the bench the frame they're up off it, not once the bar's drawn again)
+  const benchSats = useRef(new Map<number, () => boolean>())
+  const benchSatOf = (id: number) => {
+    let f = benchSats.current.get(id)
+    if (!f) benchSats.current.set(id, (f = () => sitters.current.get(id)?.phase === 'sit'))
+    return f
+  }
   const visitorCalls = useRef(new Map<number, VisitorCalls>())
   const visitorOf = (id: number) => {
     let c = visitorCalls.current.get(id)
@@ -15832,7 +15844,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const g = guests.find((x) => x.id === s.id)
         const walking = s.phase !== 'sit'
         return (
-          <Customer key={s.id} s={s} from={s.from ?? doorLead.start ?? wayIn} phase={s.wcSit ? 'wcSit' : s.phase === 'sit' && s.wipeAt ? ((s.stretchAt ?? -1) >= 0 ? 'stretch' : 'wipe') : s.phase} drink={s.drink}
+          <Customer key={s.id} s={s} from={s.from ?? doorLead.start ?? wayIn} phase={s.phase === 'sit' && s.wipeAt ? ((s.stretchAt ?? -1) >= 0 ? 'stretch' : 'wipe') : figureKey(s)} drink={s.drink}
             water={!s.drink && WATER_DISP.atSeat.has(s.seat)} keepCup={s.wc?.who === 'water' && !!s.wc.run?.cup && !!s.wc.run.keep}
             beat={s.phase === 'wcIn' && s.wc?.who === 'water' ? s.wc.beat : undefined}
             eating={s.phase === 'sit' && (FED.has(s.id) || sideEaters.current.has(s.id))} talk={talkSide(s)} mate={g?.partner} mood={g ? moodOf(g) : null} drunk={s.drunk}
@@ -15848,7 +15860,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       {benchPieces}
       {/* (gone from the bench's list, faded out: drawn so until React takes them away, never back at full (it was ?? 1: a blink of them whole in the
           doorway as they went, the last frame)) */}
-      {people && sitterList.map((v) => <BenchSitter key={`bench${v.id}`} id={v.id} sat={v.sat} clock={clock} fade={benchFadeOf(v.id)} stoop={benchStoopOf(v.id)} objs={sitterObjs} name={guestLabel(v.id, lang)} />)}
+      {people && sitterList.map((v) => <BenchSitter key={`bench${v.id}`} id={v.id} sat={v.sat} satNow={benchSatOf(v.id)} clock={clock} fade={benchFadeOf(v.id)} stoop={benchStoopOf(v.id)} objs={sitterObjs} name={guestLabel(v.id, lang)} />)}
       {/* (the shoes of those waiting on the bench, left on the genkan's stone at the step, toes out (item 203)) */}
       {people && given && <BenchShoes sitters={sitters} />}
       {/* takeaway customers and riders waiting in the genkan, and the boxes the servers carry out to them */}
@@ -15903,7 +15915,7 @@ const Customer = memo(function Customer({ s, from, phase, drink, water, keepCup,
 })
 const NO_DRINK = {}
 /** (item 767) one waiting on the bench in the genkan for a stool */
-const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, stoop, objs, name }: { id: number; sat: boolean; clock: { current: number }; fade: () => number
+const BenchSitter = memo(function BenchSitter({ id, sat, satNow, clock, fade, stoop, objs, name }: { id: number; sat: boolean; satNow: () => boolean; clock: { current: number }; fade: () => number
   stoop: () => number; objs: Held; name: string }) {
   // (item 1494: which of their hands to draw in said on it from the first (FolkFigure finds where once): let up to the shoe cupboard, both)
   const mine = useRef<THREE.Group | null>(null)
@@ -15928,7 +15940,7 @@ const BenchSitter = memo(function BenchSitter({ id, sat, clock, fade, stoop, obj
       <BlobShadow r={0.17 * PEOPLE_SCALE} />
       <group scale={PEOPLE_SCALE}>
         <Suspense fallback={null}>
-          <FolkFigure id={id} eating={false} walking={!sat} clock={clock} fade={fade} fit={FOLK_FIT} seat={BENCH_SEAT} stoop={stoop} {...(drink ?? NO_DRINK)} />
+          <FolkFigure id={id} eating={false} walking={!sat} sat={satNow} clock={clock} fade={fade} fit={FOLK_FIT} seat={BENCH_SEAT} stoop={stoop} {...(drink ?? NO_DRINK)} />
         </Suspense>
       </group>
       {/* (items 1540, 1550: what they say over their head, sat or on their way to sit) */}
