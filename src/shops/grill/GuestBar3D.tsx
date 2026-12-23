@@ -161,7 +161,7 @@ import { ANSWER_S, hasCome, phoneEnd } from '@/game/guests/phoneOrders'
 import { boxGoes, type TakeoutOrder } from '@/game/guests/takeout'
 import { lateFate } from '@/game/guests/lastOrders'
 import { ASK_LEAN, ASK_S, CLOSE_PACE, STUCK_MIN, MOP_END_S, MOP_WALK, SWEEP_END_S, SWEEP_WALK, askBow, askNext, barLeft, clearsOnTheWay, comesUp, cookHelps, foodToCome, loopTurns, mayWindUp, mopFor, mopsAfter, newBarNows, newPlaceNow, newStuck, nextPlace,
-  nextRound, oneWay, readyFor as placeReady, sipsBeforeHome, stuckStep, tally, toMop, toServe, windsUp, type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
+  nextRound, oneWay, furtherOn, cookTakes, readyFor as placeReady, sipsBeforeHome, stuckStep, tally, toMop, toServe, windsUp, type PlaceNow, type Round, type RoundSince, type Stuck } from '@/game/service/closing'
 import { AT_BAR, CLOSE_JOBS, FOLLOW_MOST, OFF_AFTER, OFF_LANE, OFF_STEP, SERVING, SINK_QUEUE, TO_SINK, WINDING, roundOf, type OnFloor } from './guestbar/closing'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit, offsetOf, setLocked } from './edit'
@@ -1131,7 +1131,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** (item 1842) closing up, whether they go by the gate at the counter of the place they're for, whoever's it is: by their own each time, one went the length of the other's aisle and back,
    * the first counter's one body wide; and the way out by `door` (that one), from where they are in the kitchen */
   const byGate = (wi: number) => !!given && !ownerServes && homes.length > 1 && closesUp(wi)
-  const outBy = (wi: number, from: THREE.Vector3, n: number, door = gateFor(n)) => {
+  /** (item 1842) the nearer gate to where they stand in the kitchen; and the one to go by to or from place `n`: its counter's own, at the side counter; for the first counter's the one by the till
+   * or the far one, round the corner, with nobody of the others along its aisle between there and the place (closing's oneWay): `near`, if both are, the till's if neither is */
+  const nearGate = (p: THREE.Vector3) => (homes.length > 1 && Math.hypot(helperDoors[1].at.x - p.x, helperDoors[1].at.z - p.z) < Math.hypot(helperDoors[0].at.x - p.x, helperDoors[0].at.z - p.z) ? 1 : 0)
+  const gateTo = (wi: number, n: number, near = 0) => {
+    if (homes.length < 2 || counterOf[n] !== 0) return gateFor(n)
+    const others = onFirst(wi), clear = (k: number) => oneWay(turns[n], k === 0 ? Infinity : -1, others)
+    return clear(near) ? near : clear(1 - near) ? 1 - near : 0
+  }
+  const outBy = (wi: number, from: THREE.Vector3, n: number, door = gateTo(wi, n, nearGate(from))) => {
     if (wi === H) helperGate.current = door
     const h = helperDoors[door]
     return [...kitchenRoute(from, h.at), ...backPathOf(h, n).slice(1)]
@@ -1139,8 +1147,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** from a server's place to a seat the shortest way (out through their gate): walked backwards, it's their way back */
   const backPath = (wi: number, n: number) => {
     if (!byGate(wi)) return backPathOf(homeOf(wi), n)
-    if (wi !== H) return outBy(wi, homeOf(wi).at, n)
-    helperGate.current = gateFor(n)
+    if (wi !== H) return outBy(wi, homeOf(wi).at, n, gateTo(wi, n))
+    helperGate.current = gateTo(wi, n)
     return backPathOf(homeOf(wi), n)
   }
   /** (item 1406, the owner's 「員工在擦桌子時，不是平移，而是有種先進來再出去的感覺」) where they stand to clear a place, wipe it, take its paper up or lay
@@ -1264,9 +1272,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   const barNow = (me = -1) => tally(lookPlaces(me), seatsPer, barTally)
   /** (item 1842) whether `wi` might take on round `r` of it at counter `c`, with the others at what they're at: one at each at a time; the settings one of them's at the bar for (their tray,
-   * the pairs washed by one pair of hands), and the plates and the settings a server's, not the third cook's */
+   * the pairs washed by one pair of hands), and the third cook's what he can leave for the kitchen while there's anything to come out of it (closing's cookTakes) */
   const mayTake = (wi: number, r: Round, c: number) => {
-    if (wi === H && (r === 'plates' || r === 'sets')) return false
+    if (wi === H && !cookTakes(r, !SHOP.leaving && foodToCome(guestsNow.current, TAKEOUT.orders))) return false
     if (r === 'sweep' && SPILLS.list.length) return false
     const ws = waiters.current
     for (let j = 0; j < ws.length; j++) {
@@ -1286,10 +1294,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     return n
   }
   /** (item 1842) whether the third cook may lend the floor a hand with it (closing's cookHelps), nothing of his own wanting him: the fire calling, a dish of his at its end at its station or to
-   * be made, sake to pour, plates to the plating place for what's still to come off the fire */
-  const cookFree = () => cookHelps({ winds: winding(), leaving: SHOP.leaving, out: !!aide && HELPER_OUT.id === aide.id,
-    owed: (!!FIRE_TEND.want && !FIRE_TEND.done) || KITCHEN.left.some(atItsEnd) || KITCHEN.want.some((x) => (x.takeout ? TAKEOUT.orders.some((o) => o.id === x.guest && !o.gone && !o.taken) : guestSeat(x.guest) >= 0))
-      || SAKE.want.some((g) => guestSeat(g) >= 0) || (platerGoes(PLATING.stock, PLATING.coming, PLATE_RACK.n + LOW_RACK.n) && foodToCome(guestsNow.current, TAKEOUT.orders)) })
+   * be made, sake to pour, plates to the plating place for what's still to come off the fire; none of that with the shop left */
+  const cookFree = () => cookHelps({ winds: winding(), leaving: SHOP.leaving,
+    owed: !SHOP.leaving && ((!!FIRE_TEND.want && !FIRE_TEND.done) || KITCHEN.left.some(atItsEnd) || KITCHEN.want.some((x) => (x.takeout ? TAKEOUT.orders.some((o) => o.id === x.guest && !o.gone && !o.taken) : guestSeat(x.guest) >= 0))
+      || SAKE.want.some((g) => guestSeat(g) >= 0) || (platerGoes(PLATING.stock, PLATING.coming, PLATE_RACK.n + LOW_RACK.n) && foodToCome(guestsNow.current, TAKEOUT.orders))) })
   /** (item 1842) the turns of the first counter's places the others of the floor are at, or on their way to: nobody's gone past there (closing's oneWay). One list, filled in as it's asked */
   const firstTurns = useRef<number[]>([]).current
   const onFirst = (wi: number): readonly number[] => {
@@ -1302,19 +1310,31 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     })
     return firstTurns
   }
-  /** (item 1842) the next place at counter `c` ready for round `r` that `wi` may go to from place `from` (-1: come to it by the far gate, or by the one by the till, `back`), as the places were
-   * last looked at (`at`); -1 none */
+  /** (item 1842) the next place at counter `c` ready for round `r` that `wi` may go to from place `from` (-1: come to it round the corner, or by the gate by the till, `back`), as the places were
+   * last looked at (`at`); -1 none. One with somebody at it for something else only with no other: they'll be done there in a moment (left out, it was a round of its own later, out again and back
+   * to the sink for one place's setting, 12 minutes) */
   const nextAt = (wi: number, r: Round, c: number, from: number, back: boolean, at: readonly PlaceNow[]) => {
-    const others = c === 0 ? onFirst(wi) : NO_TURNS, was = from >= 0 && counterOf[from] === c ? turns[from] : -1
-    return nextPlace(turns, counterOf, c, from, (s) => at[s].on === null && placeReady(at, s, spans[s].from, spans[s].to, r) && oneWay(turns[s], was, others), back)
+    const others = c === 0 ? onFirst(wi) : NO_TURNS, was = from >= 0 && counterOf[from] === c ? turns[from] : back ? Infinity : -1
+    const may = (s: number) => placeReady(at, s, spans[s].from, spans[s].to, r) && oneWay(turns[s], was, others)
+    const n = nextPlace(turns, counterOf, c, from, (s) => at[s].on === null && may(s), back)
+    return n >= 0 ? n : nextPlace(turns, counterOf, c, from, may, back)
   }
-  /** (item 1842) and on from place `from` with the round they're on, round the corner too: from the side counter on to the first, the way round the bar goes; the other way only with none of the
-   * others along that one */
+  /** (item 1842) whether nobody's along the first counter's aisle between place `s` (one of the side counter's, none: they're not on it) and the corner */
+  const cornerFree = (wi: number, s: number) => s < 0 || counterOf[s] !== 0 || oneWay(turns[s], -1, onFirst(wi))
+  /** (item 1842) and on from place `from` with the round they're on, round the corner too: from the side counter on to the first, the way round the bar goes, or back round it with nobody in the
+   * way */
   const nextOn = (wi: number, r: Round, from: number) => {
     if (!closeTime() || (wi === H && !cookFree())) return -1
     const at = lookPlaces(wi), c = counterOf[from], n = nextAt(wi, r, c, from, false, at)
-    if (n >= 0 || c > 1 || !mayTake(wi, r, 1 - c) || (c === 0 && onFirst(wi).length > 0)) return n
+    if (n >= 0 || c > 1 || !mayTake(wi, r, 1 - c) || !cornerFree(wi, from)) return n
     return nextAt(wi, r, 1 - c, -1, c === 0, at)
+  }
+  /** (item 1842) whether there's a place ready for round `r` along the first counter past somebody at one before it, from place `from` (closing's furtherOn; -1, or the side counter's: round the
+   * corner) */
+  const pastThem = (wi: number, r: Round, from: number) => {
+    if (!closeTime() || !mayTake(wi, r, 0) || (wi === H && !cookFree())) return false
+    const at = lookPlaces(wi)
+    return furtherOn(turns, counterOf, 0, from >= 0 && counterOf[from] === 0 ? turns[from] : -1, onFirst(wi), (s) => placeReady(at, s, spans[s].from, spans[s].to, r))
   }
   /** where the clean pair's taken up from as a place is laid again (the stick's end, as pairBetween has it): by the tray's rim on the place's
    * side, clear of the plates on it */
@@ -9897,11 +9917,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (closeFrom.current < 0) closeFrom.current = minutesNow()
         // (item 1407: and their cloths washed and hung up)
         // (item 1608: and what the last customers left at the places taken up before those)
-        const left = !!given && !ownerServes && waiters.current.some((x, j) => j !== H && !!servers[j] && !x.out && (x.phase !== 'idle' || ragLeft(j) || closeLeft(j)))
+        // (item 1842: and what the third cook's out at)
+        const cooks = waiters.current[H], cookOut = !!cooks && !!aide && HELPER_OUT.id === aide.id && cooks.phase !== 'idle'
+        const left = cookOut || (!!given && !ownerServes && waiters.current.some((x, j) => j !== H && !!servers[j] && !x.out && (x.phase !== 'idle' || ragLeft(j) || closeLeft(j))))
         const hold = closeUpHolds(left, closeFrom.current, minutesNow())
         // (item 1842: past that nothing more's begun, but the day's sheet waits yet for whoever's something in hand, till it's put away and they're on their way: one
         // worn out, at half pace, was still at the sink with the pairs two and a half hours after the last customer, gone from it as the sheet came up)
-        if (hold || (left && waiters.current.some((x, j) => j !== H && !!servers[j] && !x.out && x.phase !== 'idle'))) SHOP.sipAt = now
+        if (hold || cookOut || (left && waiters.current.some((x, j) => j !== H && !!servers[j] && !x.out && x.phase !== 'idle'))) SHOP.sipAt = now
         BASKETS.busy = hold && tissuesLeft()
       }
     }
@@ -10301,25 +10323,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         go(from >= 0 ? seatToSeat(w.pos, from, next.seat) : wayBeside(next.seat), 'askGo')
         return true
       }
-      /** (item 1842) closing up, which gate they go out by from the kitchen for something at counter `c`: the far one, by the side counter, for that; for the first counter's, the nearer, but the
-       * far one too with anyone else along it, round behind them (closing's loopTurns) */
-      const doorTo = (c: number) => {
-        if (c > 0 || homes.length < 2) return Math.min(c, homes.length - 1)
-        const far = (k: number) => Math.hypot(helperDoors[k].at.x - w.pos.x, helperDoors[k].at.z - w.pos.z)
-        return onFirst(wi).length > 0 || far(1) < far(0) ? 1 : 0
-      }
-      /** (item 1842) whether they come to counter `c` the other way from how it's gone round: to the first's by the gate by the till, to the side counter's round the corner from the first's */
-      const comesBack = (c: number, from?: OnFloor) => (from ? from.c === 0 && c > 0 && !onFirst(wi).length : c === 0 && doorTo(0) === 0)
-      /** (item 1842) from where they are on the floor (`from`) to the aisle of counter `c`: there already; round the corner where the two meet; or, from the first counter's with the others along
-       * it, on out by the till and round through the kitchen */
+      /** (item 1842) whether they come to counter `c` from the floor the other way from how it's gone round: to the side counter's round the corner from the first's */
+      const comesBack = (c: number, from: OnFloor) => from.c === 0 && c > 0 && cornerFree(wi, from.s)
+      /** (item 1842) from where they are on the floor (`from`) to the aisle of counter `c`: there already; round the corner where the two meet; or, from the first counter's with somebody between
+       * them and that, on out by the till and round through the kitchen */
       const overTo = (from: OnFloor, c: number) => {
         if (from.c === c) return from.lead
-        if (from.c > 0 || homes.length < 2 || !onFirst(wi).length) return [...from.lead, aisleCorner(counters[Math.max(from.c, c)])]
+        if (from.c > 0 || homes.length < 2 || cornerFree(wi, from.s)) return [...from.lead, aisleCorner(counters[Math.max(from.c, c)])]
         const out = helperDoors[0], back = helperDoors[1]
         return [...from.lead, ...out.way.map((v) => v.clone()).reverse(), ...kitchenRoute(out.at, back.at).slice(1), ...back.way.slice(1).map((v) => v.clone())]
       }
       /** (item 1842) the way to beside place `n`: on from the floor, or out from where they are in the kitchen; and up to the bar there, to `to` */
-      const wayBeside = (n: number, from?: OnFloor) => from ? [...overTo(from, seats[n].counter), aisleBeside(n), besideSeat(n)] : byGate(wi) ? outBy(wi, w.pos, n, doorTo(seats[n].counter)) : wi === H ? outWay(wi, w.pos, n) : backPath(wi, n)
+      const wayBeside = (n: number, from?: OnFloor) => from ? [...overTo(from, seats[n].counter), aisleBeside(n), besideSeat(n)] : byGate(wi) ? outBy(wi, w.pos, n) : wi === H ? outWay(wi, w.pos, n) : backPath(wi, n)
       const wayTo = (n: number, to: THREE.Vector3, from?: OnFloor) => upToBar(wayBeside(n, from), n, to)
       /** (item 1842) and to before the stock room's doorway */
       const wayToLane = (from?: OnFloor) => (from ? [...overTo(from, 1), storeLane!.aisle.clone()] : homeToLane(wi, w.pos))
@@ -10334,10 +10349,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (from >= 0) alongBar(from, n, to, 'stoolGo')
         else go(wayTo(n, to, floor), 'stoolGo')
       }
-      /** (item 1842) done at a place with no other ready for the same round, someone near them just now at what goes before it at another (closing's comesUp): stood by a moment for it
-       * (FOLLOW_MOST), not back and out again for the one */
+      /** (item 1842) done at a place with no other ready for the same round, someone near them just now at what goes before it at another (closing's comesUp), or at a place before the next one along
+       * the first counter (pastThem): stood by a moment for it (FOLLOW_MOST), not back and out again for the one */
       const standsBy = (r: Round) => {
-        if (!closesUp(wi) || (w.follow ?? 0) >= FOLLOW_MOST || !comesUp(lookPlaces(wi), spans[w.seat].from, spans[w.seat].to, r)) return false
+        if (!closesUp(wi) || (w.follow ?? 0) >= FOLLOW_MOST || !(comesUp(lookPlaces(wi), spans[w.seat].from, spans[w.seat].to, r) || (counterOf[w.seat] < 2 && pastThem(wi, r, w.seat)))) return false
         w.follow = (w.follow ?? 0) + adv
         return true
       }
@@ -10352,7 +10367,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1842: closing up, nothing in their hands: on to the sweep or the papers from there, or off home; the papers' next only being cleared just now, stood by for it)
         if (given && !ownerServes && closesUp(wi)) {
           const at: OnFloor = { lead: [w.pos.clone(), behind(w.pos, from)], c: seats[from].counter, s: from, tray: false }
-          if (closeBar(at) || standsBy('papers') || homeFrom(at)) return
+          if (closeBar(at) || standsBy('stools') || standsBy('papers') || homeFrom(at)) return
         }
         go(upToBar(backPath(wi, from), from, w.pos), 'back')
       }
@@ -10612,19 +10627,24 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const canRound = (r: Round, c: number, from?: OnFloor) => {
         if (!mayTake(wi, r, c) || (from && (r === 'plates' || r === 'sets') !== from.tray) || (r === 'sweep' && kitWay() && kitFree(wi) < 0)) return -1
         // (the sweep's always come to from the stock room, the broom fetched)
-        return r === 'sweep' ? nextAt(wi, r, c, -1, false, barPlaces) : nextAt(wi, r, c, from?.s ?? -1, comesBack(c, from), barPlaces)
+        if (r === 'sweep') return nextAt(wi, r, c, -1, false, barPlaces)
+        if (from) return nextAt(wi, r, c, from.s, comesBack(c, from), barPlaces)
+        // (from the kitchen: by the nearer gate to the first counter's, else round by the other)
+        const back = c === 0 && nearGate(w.pos) === 0, n = nextAt(wi, r, c, -1, back, barPlaces)
+        return n >= 0 || c !== 0 ? n : nextAt(wi, r, c, -1, !back, barPlaces)
       }
       /** (item 1842) the round to set off on next, and where (closing's nextRound), the counter they're at or by before the other; none, null */
       const roundNext = (from?: OnFloor): { r: Round; n: number } | null => {
         let n = -1
-        const near = from ? from.c : doorTo(0)
+        const near = from ? from.c : nearGate(w.pos)
         const due = nextRound(barNow(wi), roundSince, minutesNow(), near, (r, c) => (n = canRound(r, c, from)) >= 0)
         return due && { r: due.r, n }
       }
       /** (item 1842) the plates left along the counter from place `n` on, the way they go along it, a tray's three, each taken as they come to it */
       const clearAlong = (n: number, from?: OnFloor) => {
-        const c = seats[n].counter, others = c === 0 ? onFirst(wi) : NO_TURNS, was = from && from.s >= 0 && from.c === c ? turns[from.s] : -1
-        const on = comesBack(c, from) ? -1 : 1, way = (r: PlateRun) => (turns[r.seat] - turns[n]) * on
+        const c = seats[n].counter, others = c === 0 ? onFirst(wi) : NO_TURNS, back = from ? comesBack(c, from) : c === 0 && gateTo(wi, n, nearGate(w.pos)) === 0
+        const was = from && from.s >= 0 && from.c === c ? turns[from.s] : back ? Infinity : -1
+        const on = back ? -1 : 1, way = (r: PlateRun) => (turns[r.seat] - turns[n]) * on
         w.carry = leftToClear().filter((r) => seats[r.seat].counter === c && way(r) >= 0 && oneWay(turns[r.seat], was, others)).sort((a, b) => way(a) - way(b)).slice(0, 3).map((r) => r.key)
         w.seat = n
         go(wayTo(n, squareAt(n), from), 'clearGo')
@@ -10676,12 +10696,31 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const tillWants = () => tillCall.current.who >= 0 && tillCall.current.staff < 0 && !cashierIn()
       /** (item 1842) the dishes' server wanted at the sink: the racks bare or a kind of bowl run short, with food to go out on them yet */
       const dishesFirst = () => duty !== 'floor' && foodToCome(guestsNow.current, TAKEOUT.orders) && (PLATE_RACK.n <= 0 || wareUrgent(addWares(WARE.sink, WARE.washer), WARE.cab))
+      /** (item 1842) stood at the sink, done with what they'd brought, the bar not wiped any more by them today and nothing waiting for them: their cloth washed there now if it's wiped anything (in
+       * from the bar for it on its own, and to the hooks with it, was the last thing of all each of them did, five of the game's minutes with the rest gone home) */
+      const clothHere = () => {
+        const n = byGate(wi) && wi !== H && dayDone(wi) ? clothOf(CLOTHS.list, wi, 'table') : -1
+        if (n < 0 || CLOTHS.list[n].used <= 0 || carryWaits() || tillWants() || dishesFirst()) return false
+        w.phase = 'clothWash'
+        w.t = 0
+        const o = waiterObjs.current[wi]
+        if (o) washSplash(o.getWorldPosition(SOUND_AT))
+        return true
+      }
+      /** (item 1842) the broom put back, their cloth washed, or never used, and done with for today: hung up with it, the hooks at hand there */
+      const clothByKit = () => {
+        const n = byGate(wi) && wi !== H && dayDone(wi) && hooksByKit() ? clothOf(CLOTHS.list, wi, 'table') : -1, way = n >= 0 && CLOTHS.list[n].used <= 0 ? clothWay() : null
+        if (!way) return false
+        w.washed = false
+        go([w.pos.clone(), way.spot.clone()], 'clothIn')
+        return true
+      }
       /** (item 1842) done at the sink or the racks, closing up: on from there to ask the next one if they'd like the bill, or with what's next of it, not back to their place first (in to it and out
        * again each time, six steps the wrong way as a rule); with something else wanting them, false: back to it, and seen to from there */
       const onFromHere = () => {
         const was = w.phase
-        if (!given || ownerServes || wi === H || w.out || !closesUp(wi) || carryWaits() || tillWants() || dishesFirst()) return false
-        if (!(SHOP.closing && !SHOP.leaving && !offToday(wi) && !asking() && askOn())) closeBar()
+        if (!given || ownerServes || w.out || !closesUp(wi) || carryWaits() || (wi === H ? !cookFree() : tillWants() || dishesFirst())) return false
+        if (!(wi !== H && SHOP.closing && !SHOP.leaving && !offToday(wi) && !asking() && askOn())) closeBar()
         return w.phase !== was
       }
       /** (item 1842) the shop left and none of the closing up theirs to do any more, stood on the floor with nothing in their hands (`from`): off home from
@@ -10802,6 +10841,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const at = lookPlaces(wi)
             n = -1
             for (let c = counters.length - 1; c >= 0 && n < 0; c--) if (mayTake(wi, 'sweep', c)) n = nextAt(wi, 'sweep', c, -1, false, at)
+            // (somebody at a place before it along the first counter: a moment for them to go on, not the broom put straight back)
+            if (n < 0 && (w.follow ?? 0) < FOLLOW_MOST && pastThem(wi, 'sweep', -1)) { w.follow = (w.follow ?? 0) + adv; w.kitNext = what; return }
           }
           if (seats[n]) { w.seat = n; go([...out, ...turnTo1(seats[n].counter), aisleBeside(n)], 'tidyGo'); return }
         }
@@ -10968,9 +11009,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1842: as the shop's left, one who's got nowhere on their way for STUCK_MIN of the game's minutes let by whoever's holding them; one at the one thing three times as long
       // with nothing come to end it lets it be, back to their place, and home: any of the sweeping things in their hands put back first (kitDrop). Not those at a wait that ends by
       // itself, longer than that at times (WAITS_OUT): sent back from the stock room's doorway, one walked out of the shop with the mop)
-      if (SHOP.leaving && !ownerServes && wi !== H && !w.out && w.phase !== 'idle') {
+      if (SHOP.leaving && !ownerServes && !w.out && w.phase !== 'idle') {
         const was = (w.stuck?.by ?? 0) > 0, long = w.t > 3 * STUCK_MIN && !WAITS_OUT.has(w.phase)
-        if (((stuckStep((w.stuck ??= newStuck()), step, w.t, false) && !was) || long) && import.meta.env?.DEV) stuckTold(`server ${servers[wi]?.id} (${w.phase}, seat ${w.seat})`, w.pos)
+        if (((stuckStep((w.stuck ??= newStuck()), step, w.t, false) && !was) || long) && import.meta.env?.DEV) stuckTold(`server ${crewAt(wi)?.id} (${w.phase}, seat ${w.seat})`, w.pos)
         if (long && (w.kit !== undefined || w.mop || w.mopNext !== undefined)) kitDrop()
         else if (long) go(onDais() ? kitchenRoute(home.at, w.pos) : [...backPath(wi, nearestSeat(w.pos)).slice(0, -1), w.pos.clone()], 'back')
       }
@@ -11111,8 +11152,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (w.phase === 'idle' && wi === H && aide) {
         // (item 845) back at his board from a trip for the floor: turned to it, and handed back to his own figure there (Roasting's)
         const board = boardOf(HELPER_V)
+        // (item 1842: with any of the closing up left that he could take on, not off home with the rest of the kitchen as the shop's left (Roasting's CrewWalk))
+        if (w.t >= 0.25) HELPER_OUT.stays = closesUp(wi) && cookFree() && closeLeft(wi)
         if (HELPER_OUT.id === aide.id) {
           if (board && Math.hypot(w.pos.x - board.x, w.pos.z - board.z) > 0.05) { go(kitchenRoute(homeOf(wi).at, w.pos), 'back'); return }
+          // (item 1842: and on with what's next of it from there, not handed back first)
+          if (w.t >= 0.25 && closesUp(wi)) { w.t = 0; if (closeBar()) return }
           w.yaw = boardYaw()
           if (Math.abs(Math.atan2(Math.sin(w.yaw - (w.look ?? w.yaw)), Math.cos(w.yaw - (w.look ?? w.yaw)))) < 0.12) { HELPER_OUT.id = null; w.handBack = 2 }
         } else if (w.t >= 0.25) {
@@ -11151,9 +11196,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // and none begun)
           // (nor with the fire calling for him or a dish left to cook at its station come to its end since his round last looked: it looks every
           // half second, and the trips he's turned back from (the 'fetch') are only the walk to the plating place)
-          const free = open && !SHOP.leaving && !!board && helper?.id === aide.id && HELPER_OUT.atBoard && platerRun.current.phase === 'idle'
-            && performance.now() - HELPER_OUT.spareAt < SPARE_FRESH_MS && ON_DUTY.in.has(aide.id) && !ON_DUTY.out.has(aide.id)
-            && !(FIRE_TEND.want && !FIRE_TEND.done) && !KITCHEN.left.some(atItsEnd)
+          // (item 1842: the shop left, he's at the closing up with the floor's two yet: nothing of the kitchen's to wait on)
+          const free = open && (!SHOP.leaving || HELPER_OUT.stays) && !!board && helper?.id === aide.id && HELPER_OUT.atBoard && platerRun.current.phase === 'idle'
+            && ON_DUTY.in.has(aide.id) && !ON_DUTY.out.has(aide.id)
+            && (SHOP.leaving || (performance.now() - HELPER_OUT.spareAt < SPARE_FRESH_MS && !(FIRE_TEND.want && !FIRE_TEND.done) && !KITCHEN.left.some(atItsEnd)))
           const serversBusy = waiters.current.every((x, i) => i === H || !servers[i] || offToday(i) || (x.phase !== 'idle' && x.phase !== 'toWait'))
           // (item 1525: what he'd take were he free, for his round to hold the odd jobs of his spare time for it)
           // (item 1842: and the closing up: a round of it due that he could take)
@@ -11162,7 +11208,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             const out = (path: THREE.Vector3[], phase: WaiterPhase) => { HELPER_OUT.id = aide.id; HELPER_OUT.heldFrom = -1; go(path, phase) }
             const ready = readySlot()
             const box = runnerBox()
-            const jobs = runnerJobs(serversBusy)
+            const jobs = SHOP.leaving ? [] : runnerJobs(serversBusy)
             for (const job of jobs) {
               // (a takeaway: out by the gate nearest the till (the first), as a server takes one, and handed over or set on the stand)
               if (job === 'box' && box && SERVE_COUNTER.out) {
@@ -11210,7 +11256,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
                 }
               }
             }
-            // (item 1842: nothing to carry, and none of his own to cook: a hand with the closing up, the stools, the sweep, the papers)
+            // (item 1842: nothing to carry, and none of his own to cook: a hand with the closing up)
             if (closeBar()) { HELPER_OUT.id = aide.id; HELPER_OUT.heldFrom = -1 }
           }
         }
@@ -11672,6 +11718,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           go([w.pos.clone(), ...(ca === cn ? [] : [aisleCorner(counters[ca === 0 ? cn : ca])]), aisleBeside(n)], 'tidyGo')
           w.sweepOn = nextTo(from, n)
         }
+        // (item 1842: or the next one's stool going in, or its plates coming off it, just now: on with the strokes there a moment for it)
+        else if (floorOn() && standsBy('sweep')) { /* (stood by) */ }
         // (item 1304: the broom and the pan taken back to the stock room first)
         // (item 1710: and the aisle mopped after, all its stretches, by the first to have swept theirs while the mop's in its bucket)
         else if (w.kit !== undefined) {
@@ -11762,7 +11810,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             w.hang = fc
             w.phase = 'kitHang'
             w.t = 0
-          } else kitDone()
+          } else if (!clothByKit()) kitDone()
         }
       }
       else if (w.phase === 'kitHang') {
@@ -12524,15 +12572,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         // (another dirty plate at this counter still to take: on along the aisle to it; or back in through their gate, across to the sink)
         // (item 1406: in the order they went for them, each taken at its own place; another at the one they're at, taken from where they stand)
-        const next = nextToTake(w.carry, runs.current)
+        let next = nextToTake(w.carry, runs.current)
+        // (item 1842: closing up, one more left along there since they set off, with room for it on the tray)
+        if (!next && byGate(wi) && (w.carry?.length ?? 0) < 3) {
+          const n = nextOn(wi, 'plates', w.seat), more = n >= 0 ? leftToClear().find((r) => r.seat === n) : undefined
+          if (more) { w.carry = [...(w.carry ?? []), more.key]; next = more }
+        }
         if (next && next.seat === w.seat) { takePlate(next); w.t = 0 }
         else if (next) {
           const from = w.seat
           w.seat = next.seat
           go(barToBar(w.pos, from, next.seat), 'clearGo')
         } else {
-          // (item 1842: closing up, in by the gate at the place's own counter, and across from that)
-          const by = byGate(wi) ? helperDoors[gateFor(w.seat)] : home
+          // (item 1842: closing up, in by the gate at the place's own counter (or round the corner, somebody at it ahead of them), and across from that)
+          const by = byGate(wi) ? helperDoors[gateTo(wi, w.seat)] : home
           const back = upToBar(backPathOf(by, w.seat), w.seat, w.pos).reverse()
           // (item 1381: what's left on the plates and the empties to the bins by the sink first, to the step out before them)
           const tj = tossFor()
@@ -12583,7 +12636,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const n = clothOf(CLOTHS.list, wi, 'table'), now = minutesNow()
           if (n >= 0) clothWashed(CLOTHS.list[n], now)
           meterWater('dish')
-          if (n >= 0 && (dayDone(wi) || clothPick(CLOTHS.list, 'table', now) >= 0) && clothWay()) {
+          // (item 1842: closing up, with something waiting for them, or a round of it due: seen to first, the cloth back at their waist, hung up as they're next in the stock room)
+          if (byGate(wi) && (carryWaits() || tillWants() || dishesFirst())) go(kitchenRoute(home.at, w.pos), 'back')
+          else if (byGate(wi) && roundNext() && onFromHere()) { /* (off to it) */ }
+          else if (n >= 0 && (dayDone(wi) || clothPick(CLOTHS.list, 'table', now) >= 0) && clothWay()) {
             w.washed = true
             go(byGate(wi) ? homeToLane(wi, w.pos) : [...kitchenRoute(w.pos, home.at), ...homeToLane(wi).slice(1)], 'clothGo')
           } else if (!onFromHere()) go(kitchenRoute(home.at, w.pos), 'back')
@@ -12605,6 +12661,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.take = done ? -1 : n >= 0 ? clothPick(l, 'table', now) : clothAny(l, 'table', now)
         w.hang = done || w.take >= 0 ? n : -1
         if (w.hang >= 0 || w.take >= 0) w.phase = 'clothHook'; else clothLeave()
+        // (item 1842: hung up as the broom's put back, a step to it: out of their waist first, then up to its hook)
+        if (w.hang >= 0 && !w.washed && w.rag && (!w.rag.out || w.rag.t < WAIST_BEAT.to)) w.t = -WAIST_S * (w.rag.out ? 0.5 : 0.8)
       })
       else if (w.phase === 'clothHook') {
         const l = CLOTHS.list, hang = w.hang ?? -1, take = w.take ?? -1, h = hookAt(w.t, hang >= 0, take >= 0, HOOK)
@@ -12699,7 +12757,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           else if (!standsBy('sets')) {
             w.seat = -1
             if ((w.chPairs ?? 0) + (w.chBalls ?? 0) + settingsOn(w) > 0) {
-              const by = byGate(wi) ? helperDoors[gateFor(from)] : home, back = backPathOf(by, from).reverse()
+              const by = byGate(wi) ? helperDoors[gateTo(wi, from)] : home, back = backPathOf(by, from).reverse()
               back[0] = w.pos.clone()
               go([...back, ...kitchenRoute(by.at, sinkFront()).slice(1)], 'chSinkGo')
             } else go(backPath(wi, from), 'back')
@@ -12724,7 +12782,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           w.t = 0
           const o = waiterObjs.current[wi]
           if (o) washSplash(o.getWorldPosition(SOUND_AT))
-        } else if (!onFromHere()) go(kitchenRoute(home.at, w.pos), 'back')
+        } else if (!clothHere() && !onFromHere()) go(kitchenRoute(home.at, w.pos), 'back')
       }
       else if (w.phase === 'chWash' && washUpT(w) >= setLoadS(loadKinds(w))) {
         // (washed under the tap: on the tray, across to the cabinets under the racks, into its drawers there (unloadPut); item 1392: the rests
@@ -12834,7 +12892,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         dirty.current += taken.filter((x) => !x.bare).length
         w.carry = []
         w.seat = -1
-        if (!onFromHere()) go(kitchenRoute(home.at, w.pos), 'back')
+        if (!clothHere() && !onFromHere()) go(kitchenRoute(home.at, w.pos), 'back')
         redraw()
       } else if (w.phase === 'washGo' || w.phase === 'unloadGo' || w.phase === 'handGo' || w.phase === 'basketGo') walk(() => {
         face(inBar(w.phase === 'basketGo' ? 'SinkRackSlot0' : 'SinkBasinFloor', endOf(1)))

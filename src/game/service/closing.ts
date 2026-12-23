@@ -142,11 +142,13 @@ export function tally(at: readonly PlaceNow[], perCounter: readonly number[], ou
   return out
 }
 /** done at a place with no other of its counter's (`from` to `to`) ready for round `r`: whether one will be in a moment, someone at what goes before it there now (its plates being taken up; its
- * setting, for its paper). Any less near, they're better off at something else meanwhile */
+ * setting, for its paper; either that or its stool pushed in, for its stretch swept: the broom taken back, and fetched again for the one, was a quarter of an hour). Any less near, they're
+ * better off at something else meanwhile */
 export function comesUp(at: readonly PlaceNow[], from: number, to: number, r: Round) {
   for (let s = from; s < to; s++) {
     const p = at[s], clearing = !p.kept && (p.clearing || p.on === 'plates')
-    if (r === 'sets' ? clearing && (p.things || p.basket) : r === 'papers' && p.paper && (p.on === 'sets' || (clearing && !p.dish))) return true
+    if (r === 'sets' ? clearing && (p.things || p.basket) : r === 'papers' ? p.paper && (p.on === 'sets' || (clearing && !p.dish))
+      : r === 'sweep' && !p.swept && !p.kept && !sweepOff(at, s, from, to) && (p.on === 'stools' ? !p.left : clearing && !p.stool)) return true
   }
   return false
 }
@@ -187,9 +189,14 @@ export function loopTurns(places: readonly { counter: number; toGate: number }[]
   order.forEach((s, k) => { turns[s] = k })
   return turns
 }
-/** whether one at the place of turn `from` along the first counter (-1: still to come in, by the corner) may go to the one of turn `turn`, the `others` at theirs there or on their way to them: on
- * from where they are, behind those ahead of them, nobody gone past; as they like with none there */
-export const oneWay = (turn: number, from: number, others: readonly number[]) => others.length === 0 || (turn > from && others.every((o) => o < from || o > turn))
+/** whether one at the place of turn `from` along the first counter (-1: still to come in, round the corner; Infinity: by the gate by the till) may go to the one of turn `turn`, the `others` at
+ * theirs there or on their way to them: with none of them between, nobody gone past. Whichever way they came to it, they leave it by the till's gate, on ahead of those behind them. (Only ever round
+ * the corner and behind the rest: the last customers' plates by the till lay there 22 and 54 minutes, the settings and the papers of the places before them taken up meanwhile) */
+export const oneWay = (turn: number, from: number, others: readonly number[]) => others.every((o) => (turn > from ? o <= from || o > turn : o < turn || o >= from))
+/** whether there's a place further on along counter `c` that's `ok`, only someone at one before it (`others`) yet: on their way round too, they'll be past it in a moment, and it's waited for behind
+ * them rather than come back for (`was`, their own turn there; -1, still to come to it) */
+export const furtherOn = (turns: readonly number[], counterOf: readonly number[], c: number, was: number, others: readonly number[], ok: (s: number) => boolean) =>
+  others.length > 0 && turns.some((t, s) => counterOf[s] === c && t > was && !oneWay(t, was, others) && ok(s))
 /** the next place at counter `c` that's `ok` for someone at place `from` (-1, or one at another counter: just come to it): the first one on along the way round (`turns`), else the nearest behind
  * them; just come to it the wrong way round (`back`), the last of it first; -1 none */
 export function nextPlace(turns: readonly number[], counterOf: readonly number[], c: number, from: number, ok: (s: number) => boolean, back = false): number {
@@ -206,9 +213,11 @@ export function nextPlace(turns: readonly number[], counterOf: readonly number[]
 /** whether one of the floor's servers may set off on a round of it (`others`, how many of the rest are on one; `hands`, how many servers there are): with anyone still to be served, a diner
  * or a takeaway, one of them's kept for that */
 export const mayWindUp = (toServe: boolean, others: number, hands: number) => !toServe || others + 1 < hands
-/** whether the third cook lends a hand with it: from the last orders on, with nothing of their own to see to (`owed`: a dish of theirs to make or at its station, the fire calling); once the shop's
- * left only one `out` at it already, on to its end */
-export const cookHelps = ({ winds, leaving, out, owed }: { winds: boolean; leaving: boolean; out: boolean; owed: boolean }) => (leaving ? out : winds && !owed)
+/** whether the third cook lends a hand with it: from the last orders on, with nothing of their own to see to (`owed`: a dish of theirs to make or at its station, the fire calling), and to the end
+ * of it with the shop left: off home with the rest of the kitchen, the floor's two had the best part of an hour of it still to do */
+export const cookHelps = ({ winds, leaving, owed }: { winds: boolean; leaving: boolean; owed: boolean }) => (winds || leaving) && !owed
+/** and with what: the plates and the settings, a tray's and the sink's after it, only with nothing to come off the fire or out of the kitchen for anyone (`toCome`); the rest he can leave for it */
+export const cookTakes = (r: Round, toCome: boolean) => !toCome || (r !== 'plates' && r !== 'sets')
 /** whether a server who's just served someone takes up the plates they go by on the way back (item 53): closing up, not with something else done and `waiting` to be carried out. The last customer's
  * dish waited 24 minutes at the plating place, the one server clearing on the way back and the other out with bowls */
 export const clearsOnTheWay = (winds: boolean, waiting: boolean) => !winds || !waiting

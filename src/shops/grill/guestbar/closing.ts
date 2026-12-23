@@ -31,8 +31,9 @@ export const SERVING: ReadonlySet<string> = new Set(['idle', 'toWait', 'fetch', 
   'sakeGo', 'sakeSet', 'toBowlPass', 'bowlUp', 'toRiceFill', 'bowlRice', 'toSoupFill', 'bowlSoup', 'bowlGo', 'bowlSet', 'toBowlWith', 'bowlWith', 'toAgain', 'againUp', 'againBack'])
 /** on their way to the sink with what they've cleared: the one place to stand at it taken, they wait for it this long behind whoever has it (their pace's seconds), not in it on top of them */
 export const TO_SINK: ReadonlySet<string> = new Set(['clearBack', 'chSinkGo', 'clothSinkGo']), SINK_QUEUE = 20
-/** going home with the shop left: how long after they're done they set off (their pace's seconds; the crew who went before them each in their own time), and how briskly */
-export const OFF_AFTER = 0.3, OFF_STEP = 1.6
+/** going home with the shop left: how long after they're done they set off (their pace's seconds; the crew who went before them each in their own time), and how briskly: at the walk they've
+ * served at (GuestBar3D's SERVER_SPEED) */
+export const OFF_AFTER = 0.3, OFF_STEP = 2.1
 /** out of the stock room along its lane to somewhere on the floor: whoever has the lane lets go of it once they're past the aisle before its doorway */
 export const OFF_LANE: ReadonlySet<string> = new Set(['sweepGo', 'tidyGo', 'mopGo', 'mopTidyGo', 'back', 'strayGo', 'prepGo', 'stoolGo', 'closeGo'])
 
