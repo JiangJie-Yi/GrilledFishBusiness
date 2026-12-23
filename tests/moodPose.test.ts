@@ -534,11 +534,11 @@ describe('no more of the shop at theirs at once than may be (item 1827, game/sta
       const figures = [his(4.2, false), his(4.2, true)].map((a) => ({ a, g: new THREE.Group() }))
       camera.position.set(3 * Math.sin(170 * DEG), 0, 3 * Math.cos(170 * DEG)); shop.add(camera, figures[0].g, figures[1].g)
       for (let i = 0, t = 0; t < 1.5; t += dt, i++) {
-        // (turned about where he stands: his head round to the other shoulder; the one of them seen for two frames, the other for the next two)
+        // (a start: laughing, the head goes no further than a neck does, item 1854) (turned about where he stands: his head round to the other shoulder; the one of them seen for two frames, the other for the next two)
         const seen = t >= 0.9 && i % 4 >= 2 ? 1 : 0
         figures.forEach(({ g }, k) => { g.rotation.y = t >= 0.9 ? -120 * DEG : 0; g.visible = k === seen })
         shop.updateMatrixWorld(true)
-        for (const k of first ? [1, 0] : [0, 1]) { const { a, g } = figures[k]; sight(a, g, camera); act(a, `over-${k}`, 'joy', roomy(), at + t, dt, 1, 0, false, 'event') }
+        for (const k of first ? [1, 0] : [0, 1]) { const { a, g } = figures[k]; sight(a, g, camera); act(a, `over-${k}`, 'surprise', roomy(), at + t, dt, 1, 0, false, 'event') }
         if (t > 0.8) turned.push(figures[seen].a.head + figures[seen].a.body)
       }
       expect(turned[0]).toBeGreaterThan(2); expect(turned[turned.length - 1]).toBeLessThan(-0.5)

@@ -14,13 +14,15 @@ import { FACE_FORMS, far, type FaceForm } from '@/data/moodActs'
 // the other (a glance, looking where the head's about to turn), tired, shy, cross, surprised; the customers' chewing's other half, a laugh)
 // (item 1827, the owner's 「表情變化不太明顯，請做得活潑一點」: the feelings at their biggest, and the ones each side hadn't: the owner and the staff
 // had no sad face, the customers none in a flurry; after the rest, so every frame stays where it was)
+// (item 1855, the owner's 「有些人物眼睛連眨眼都沒眨」: the customers' cross and sad with the eyes shut, a blink of theirs: cross with the wait they stared
+// for minutes on end. In two of the strip's empty places: no bigger a picture)
 export const FACES = ['idle', 'blink', 'happy', 'focused', 'panic', 'proud', 'drink', 'talk', 'half', 'talkWide', 'lookL', 'lookR', 'tired', 'shy', 'mad', 'surprised',
   'sad', 'laugh', 'rage', 'cry'] as const
 /** a face the owner and the staff make (setExpression's states) */
 export type CrewFace = (typeof FACES)[number]
 /** the customers' strip, in its order (blender/folk.py's EXPR, the first eight; the second row item 368's; the third item 1827's) */
 export const GUEST_FACES = ['idle', 'blink', 'happy', 'mad', 'sad', 'chew', 'talk', 'surprised', 'half', 'talkWide', 'lookL', 'lookR', 'tired', 'shy', 'chew2', 'laugh',
-  'panic', 'rage', 'cry'] as const
+  'panic', 'rage', 'cry', 'madShut', 'sadShut'] as const
 export type GuestFace = (typeof GUEST_FACES)[number]
 type Face = CrewFace | GuestFace
 export type FaceKind = 'boss' | 'male' | 'female' | 'elder' | 'kid'
@@ -113,8 +115,8 @@ const LINE_C = '#b07a5a'
 const GUEST_NOSE_FOOT = -12.4
 
 /** one face painted into `f`, as `look` has it designed; `crew`: a sheet of the owner's or the staff's (their noses big balls of their own);
- * `bare`: the owner with his glasses off (his open eyes a 3 each) */
-function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: Face, look: Look, crew: boolean, bare = false) {
+ * `bare`: the owner with his glasses off (his open eyes a 3 each); `blinking`: a cross or a sad one's eyes shut for a moment, all the rest as it is */
+function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: Face, look: Look, crew: boolean, bare = false, blinking = false) {
   // (item 1209: the staff's eyes a little bigger, still the beans the owner chose (2026-11-09), not the big glossy ones)
   const big = BIG[kind] * look.size * (crew && kind !== 'boss' ? 1.08 : 1)
   // (bean eyes: a little taller than wide, small in the face)
@@ -248,6 +250,13 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
           g.bezierCurveTo(0.15 * rx, -1.22 * ry, 0.9 * rx, -0.45 * ry, -0.16 * rx, -0.03 * ry)
           g.bezierCurveTo(0.9 * rx, 0.38 * ry, 0.15 * rx, 1.22 * ry, -0.7 * rx, 0.8 * ry)
         })
+        return
+      }
+      if (blinking) {
+        // (as wide as it is open, the lid's line where it comes down to: slanting with a cross one's)
+        const w = (look.eye === 'almond' ? 1.22 : look.eye === 'round' ? 1.08 : 1.1) * rx * ex, tilt = face === 'mad' ? 0.22 * ry : -0.16 * ry
+        wide = w
+        stroke(2.6, () => { g.moveTo(-sd * w, 0.2 * ry + tilt); g.quadraticCurveTo(0, 0.42 * ry, sd * w, 0.2 * ry - tilt) })
         return
       }
       if (face === 'panic' && !bare) {
@@ -642,7 +651,8 @@ export function guestFaceStrip(kind: FaceKind, look = 0) {
   const g = c.getContext('2d')!
   GUEST_FACES.forEach((face, i) => {
     const ox = (i % 8) * 256, oy = Math.floor(i / 8) * 256
-    paintFace(g, { place: (az, el) => [ox + ((az + 62) / 124) * 256, oy + ((42 - el) / 94) * 256], sx: 256 / 124, sy: 256 / 94 }, kind, face, lookOf(kind, look), false)
+    paintFace(g, { place: (az, el) => [ox + ((az + 62) / 124) * 256, oy + ((42 - el) / 94) * 256], sx: 256 / 124, sy: 256 / 94 }, kind,
+      face === 'madShut' ? 'mad' : face === 'sadShut' ? 'sad' : face, lookOf(kind, look), false, false, face === 'madShut' || face === 'sadShut')
   })
   solidify(c)
   guestStrips.set(key, c)
@@ -731,28 +741,37 @@ export function setFace(root: THREE.Object3D, face: CrewFace) {
 /** the faces whose eyes are shut already (a smile's arcs, a gulp's squeeze): no blink, no glance over them */
 const SHUT_EYES = new Set<string>(['blink', 'happy', 'proud', 'drink', 'chew', 'chew2', 'laugh', 'cry'])
 /** (item 1827) and the faces a blink isn't put over either: the blinking frames have their mouths and their brows at rest, and a wide open or a
- * gritted one would be gone for a moment at every blink */
+ * gritted one would be gone for a moment at every blink. (Item 1855: cross and sad, on them for minutes, have a shut frame of their own: BLINKS_AS) */
 const HELD = new Set<string>([...SHUT_EYES, 'mad', 'rage', 'sad', 'surprised', 'panic'])
 /** the faces a word's syllables can be said over (the talking frames have their eyes and brows as these have them, near enough) */
 const SAID_OVER = new Set<string>(['idle', 'focused', 'tired', 'shy'])
 /** (item 1827) and the ones that say them with their own mouths: a word's wide syllable in the bigger face of the two */
-const SAID_AS: Readonly<Record<string, string>> = { happy: 'laugh', mad: 'rage' }
+const SAID_AS: Readonly<Record<string, string>> = { happy: 'laugh', proud: 'laugh', mad: 'rage' }
+/** (item 1855) the held faces that blink all the same, and with what: the crew's cross one screws its eyes up (its sheet's full), the customers' own */
+const CREW_BLINKS_AS: Readonly<Record<string, CrewFace>> = { mad: 'drink', sad: 'blink' }
+const GUEST_BLINKS_AS: Readonly<Record<string, GuestFace>> = { mad: 'madShut', sad: 'sadShut' }
+/** the faces at ease or at work the eyes may leave for a glance aside */
+const GLANCES = new Set<string>(['idle', 'focused'])
 /** a moment of a face's life (game/faceLife's faceNow) */
-type Moment = { blink: 'open' | 'half' | 'shut'; look: -1 | 0 | 1; mouth: 0 | 1 | 2 }
+type Moment = { blink: 'open' | 'half' | 'shut'; look: -1 | 0 | 1; mouth: 0 | 1 | 2; said?: boolean }
 /**
  * The frame for a moment of a face's life (item 368): its eyes half or all shut in a blink (a tired face's heavy lids straight to shut);
  * a word's syllables over a face that can say them, shut, a little open, wide; a glance aside from a face at ease; else the face itself
  */
 export function crewFrame(face: CrewFace, m: Moment): CrewFace {
+  if (m.blink === 'shut' && CREW_BLINKS_AS[face]) return CREW_BLINKS_AS[face]
   if (!HELD.has(face) && m.blink !== 'open') return m.blink === 'shut' || face === 'tired' ? 'blink' : 'half'
   if (m.mouth === 2 && SAID_AS[face]) return SAID_AS[face] as CrewFace
   if (m.mouth && SAID_OVER.has(face)) return m.mouth === 2 ? 'talkWide' : 'talk'
-  if (m.look && face === 'idle') return m.look > 0 ? 'lookR' : 'lookL'
+  if (m.look && GLANCES.has(face)) return m.look > 0 ? 'lookR' : 'lookL'
   return face
 }
-/** the same for a customer's strip: chewing by turns (`jaw`), a laugh between a delighted face's words */
+/** the same for a customer's strip: chewing by turns (`jaw`), a laugh between a delighted face's words, its mouth shut between two syllables (a
+ * mouthful's: the eyes as glad) */
 export function guestFrame(face: GuestFace, m: Moment, jaw = false): GuestFace {
   if (face === 'chew') return jaw ? 'chew' : 'chew2'
+  if (m.blink === 'shut' && GUEST_BLINKS_AS[face]) return GUEST_BLINKS_AS[face]
+  if (m.said && !m.mouth && face === 'happy') return 'chew2'
   if (!HELD.has(face) && m.blink !== 'open') return m.blink === 'shut' || face === 'tired' ? 'blink' : 'half'
   if (m.mouth === 2 && SAID_AS[face]) return SAID_AS[face] as GuestFace
   if (m.mouth && (face === 'idle' || face === 'tired')) return m.mouth === 2 ? 'talkWide' : 'talk'

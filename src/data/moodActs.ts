@@ -53,8 +53,9 @@ export const FACE_FORMS: Readonly<Record<string, FaceForm>> = {
   tired: { tilt: -4, lift: -2.6, mouth: [3.4, 2] },
   drink: { tilt: 4.4, lift: -1 },
   focused: { tilt: 3.6 },
-  talk: { mouth: [3.5, 2.8] },
-  talkWide: { mouth: [5, 6.4] },
+  // (item 1885, the owner's 「人物講話的時候嘴巴要動大些」: they were 3.5 by 2.8 and 5 by 6.4)
+  talk: { mouth: [5.6, 7.6] },
+  talkWide: { mouth: [10, 17] },
 }
 
 // ---- the acting that goes with them ----------------------------------------------------------------------------------------------------
@@ -64,9 +65,10 @@ export const FACE_FORMS: Readonly<Record<string, FaceForm>> = {
 
 /** the feelings acted out: 開心, 生氣, 難過, 驚訝, 慌張 */
 export const ACT_MOODS = ['joy', 'anger', 'sorrow', 'surprise', 'panic'] as const
-export type ActMood = (typeof ACT_MOODS)[number]
-/** the faces an act puts on (both sheets have every one of them: scene/people/faceSheet) */
-export type ActFace = 'blink' | 'happy' | 'laugh' | 'mad' | 'rage' | 'sad' | 'cry' | 'surprised' | 'panic'
+/** and a quiet one (item 1854, the owner's 「老闆轉頭笑的樣子稍微有點詭異」): pleased with something as he's at his fire, a look round and a smile */
+export type ActMood = (typeof ACT_MOODS)[number] | 'smile'
+/** the faces an act puts on (both sheets have every one of them: scene/people/faceSheet; `lookR` to whichever side they're looking round to) */
+export type ActFace = 'blink' | 'half' | 'lookR' | 'lookL' | 'happy' | 'laugh' | 'mad' | 'rage' | 'sad' | 'cry' | 'surprised' | 'panic'
 /**
  * What can be moved: `up` the whole of them off the floor (of their height); `sq` stretched taller (+) or squashed (-), as much narrower or
  * wider (their volume kept); `lean` forward (+) or back, `sway` to their right, `turn` round to their left (radians); the head `nod` down (+) or
@@ -85,7 +87,8 @@ export type Beat = Partial<ActPose> & { t: number; e?: 'snap' | 'fall'; face?: A
  * one acts, their face comes round to whoever's watching (the camera), no further than it takes to be seen: to `open` (radians) off it, three
  * quarters on, and nobody facing it turns at all. The head goes first, as far as `head`; the rest of the way the whole of them, up to `stand` stood
  * with nothing in hand, `seat` on their seat. One at their work, or walking, the head alone, and as far as `back` then: a look right over the
- * shoulder (the owner's at his fire all evening with his back to the player: a head turned `head` showed an ear).
+ * shoulder (the owner's at his fire all evening with his back to the player: a head turned `head` showed an ear). (Item 1854: not smiling or laughing,
+ * MoodAct's `back`: a laugh right over the shoulder, held there, was a doll's head turned round.)
  */
 export const TO_SIGHT = { open: 0.6, head: 1.15, back: 2.25, stand: 1.5, seat: 0.8 } as const
 export type MoodAct = {
@@ -102,7 +105,15 @@ export type MoodAct = {
   /** how much of what the whole of them would turn to whoever's watching they do (TO_SIGHT; 1 all of it): cross with someone their body stays more
    * at them, their head alone coming the rest of the way */
   round: number
+  /** how far their head goes round alone, the whole of them staying at their work, at the most (radians; TO_SIGHT's `back` if it isn't said) */
+  back?: number
+  /** how long the head takes to come round, from when, and to turn back (s; moodAct's ROUND_IN and ROUND_OUT, from the start, if it isn't said) */
+  turns?: { from: number; in: number; out: number }
+  /** the whole of them comes round this much too, at their work or not, a little after the head (radians) */
+  follows?: number
 }
+/** as far as a neck goes round of itself, a little over (radians): 75 degrees */
+const NECK = 1.3
 /** both hands the same (out, up, forward) */
 const both = (x: number, y: number, z: number) => ({ rx: x, ry: y, rz: z, lx: x, ly: y, lz: z })
 export const MOOD_ACTS: Readonly<Record<ActMood, MoodAct>> = {
@@ -123,6 +134,28 @@ export const MOOD_ACTS: Readonly<Record<ActMood, MoodAct>> = {
     out: [{ t: 0.16, sq: 0.05, nod: -0.1, ...both(0.08, 0.2, 0.05), face: 'happy' }, { t: 0.4 }],
     again: 5,
     round: 1,
+    back: NECK,
+  },
+  // (item 1854: the eyes go first, the head after them, his shoulder a little behind; the smile comes up through a blink as he gets there, a chuckle in
+  // it, and it's back to his work the way it came. No laugh, no hop, his hands at what they're at)
+  smile: {
+    in: [
+      { t: 0.34, face: 'lookR' },
+      { t: 0.44, nod: 0.03, face: 'half' },
+      { t: 0.56, nod: 0.02, tip: 0.02, face: 'blink' },
+      { t: 1.05, sq: 0.012, nod: -0.09, tip: 0.07, lean: -0.015, face: 'happy' },
+    ],
+    loop: { s: 0.7, beats: [
+      { t: 0, sq: 0.012, nod: -0.09, tip: 0.07, lean: -0.015, face: 'happy' },
+      { t: 0.5, sq: -0.008, nod: -0.05, tip: 0.055, lean: -0.005 },
+    ] },
+    hold: [1.4, 1.4],
+    out: [{ t: 0.3, nod: -0.02, tip: 0.03, face: 'happy' }, { t: 1.05 }],
+    again: 5,
+    round: 1,
+    back: 1.1,
+    turns: { from: 0.12, in: 0.8, out: 0.95 },
+    follows: 0.3,
   },
   // (drawn back with a breath, the red coming up; out of it shouting, the head thrown back, stamping one foot and the other, a fist shaken by
   // the head (their right one, `l`) and the other at the hip; a huff)

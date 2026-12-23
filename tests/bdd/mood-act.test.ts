@@ -1,7 +1,8 @@
 import { afterEach, expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, EXAGGERATE, FACE_FORMS, HEAD_BACK, MOOD_ACTS, TO_SIGHT, type ActMood, type ActPose } from '@/data/moodActs'
-import { actS, beginAct, betterBy, endAct, faceAt, goesOver, holdOf, inS, missedBy, newAct, offFrom, outS, poseAt, restPose, roundAt, stepAct, toSight } from '@/game/staff/moodAct'
+import { quietly } from '@/game/staff/moodCues'
+import { actS, beginAct, betterBy, endAct, faceAt, goesOver, holdOf, inS, missedBy, newAct, bodyRound, offFrom, outS, poseAt, restPose, roundAt, stepAct, toSight } from '@/game/staff/moodAct'
 
 afterEach(() => { Object.assign(EXAGGERATE, { all: 1, face: 1, body: 1, tint: 1, hold: 1 }) })
 
@@ -147,10 +148,14 @@ feature('表情要活潑、明顯（第 1827 項：「3D 人物，表情變化�
     })
     and('坐著的轉少一點，看得到側臉', () => { expect(left(Math.PI, TO_SIGHT.seat)).toBeLessThan(90) })
     and('正在做事、走路的：身體不動，只轉頭；正背對的（爐前的老闆）回頭看過肩膀，眼睛、嘴巴都看得到', () => {
-      const t = to(Math.PI, 0)
+      const t = to(Math.PI, 0, 'surprise')
       expect(t.body).toBe(0)
-      expect(left(Math.PI, 0)).toBeLessThan(55)
+      expect(left(Math.PI, 0, 'surprise')).toBeLessThan(55)
       expect(t.head).toBeLessThan(2.4)
+    })
+    and('笑著的不回頭看過肩膀：頭轉到脖子轉得到的地方為止（第 1854 項）', () => {
+      expect(to(Math.PI, 0, 'joy').head).toBeLessThan(1.35)
+      expect(to(Math.PI, 0, 'smile').head).toBeLessThan(1.15)
     })
     and('身體能跟上的，頭不用轉那麼多（九十度以內）', () => { expect(to(Math.PI, TO_SIGHT.stand).head).toBeLessThan(Math.PI / 2) })
     and('罵人的時候身體還是朝著對方（轉一半），臉一樣整張轉過來：罵人的老闆只看得到側臉就看不出在罵人', () => {
@@ -233,5 +238,36 @@ feature('表情要活潑、明顯（第 1827 項：「3D 人物，表情變化�
     then('生氣的眉往下壓成 V，難過的往上成八字，差十度以上', () => { expect(f('mad').tilt! - f('sad').tilt!).toBeGreaterThan(10); expect(f('rage').tilt! - f('cry').tilt!).toBeGreaterThan(12) })
     and('驚訝的眉飛起來，比生氣的高十度以上', () => { expect(f('surprised').lift! - f('mad').lift!).toBeGreaterThan(10) })
     and('五種最大的嘴至少有平常笑的嘴一倍半大', () => { const area = (k: string) => f(k).mouth![0] * f(k).mouth![1]; for (const k of ['laugh', 'rage', 'cry', 'surprised', 'panic']) expect(area(k)).toBeGreaterThan(area('happy') * 1.5) })
+  })
+
+  scenario('老闆在爐前開心時，是轉過來微笑，不是轉頭大笑（第 1854 項）', ({ given, then, and }) => {
+    const off = 2.6
+    given('老闆背對鏡頭顧火，客人吃得很滿意', (w) => {
+      const s = newAct()
+      beginAct(s, 'smile', 0)
+      w.f = []
+      for (let t = 0; t < actS(s); t += 1 / 60) {
+        const look = toSight(off, 0, 'smile', { head: 0, body: 0 }), k = roundAt(s, t)
+        w.f.push({ t, head: look.head * k, body: look.body * bodyRound(k, 'smile'), face: faceAt(s, t) })
+      }
+    })
+    type F = { t: number; head: number; body: number; face: string | null }
+    then('頭最多轉 65 度，身體跟著轉一點', (w) => {
+      expect(Math.max(...w.f.map((x: F) => x.head))).toBeLessThan(1.14)
+      expect(Math.max(...w.f.map((x: F) => x.body))).toBeGreaterThan(0.2)
+    })
+    and('眼睛先看過去，頭再轉，笑最後才上來', (w) => {
+      expect(w.f.find((x: F) => x.face === 'lookR').t).toBeLessThan(w.f.find((x: F) => x.head > 0.1).t)
+      expect(w.f.find((x: F) => x.face === 'happy').head).toBeGreaterThan(0.5)
+    })
+    and('全程沒有大笑的臉，頭轉得不快（一秒不到 150 度）', (w) => {
+      expect(w.f.some((x: F) => x.face === 'laugh')).toBe(false)
+      for (let i = 1; i < w.f.length; i++) expect(Math.abs(w.f[i].head - w.f[i - 1].head) * 60).toBeLessThan(2.6)
+    })
+    and('結束時頭和身體都回到原位', (w) => { expect(w.f.at(-1).head).toBeLessThan(0.02) })
+    and('手上沒事站著時照樣可以歡呼；開始了就演完，不中途換', () => {
+      expect([quietly('joy', false, null), quietly('joy', true, null), quietly('joy', false, 'joy'), quietly('joy', true, 'smile'), quietly('anger', false, null)])
+        .toEqual(['smile', 'joy', 'joy', 'smile', 'anger'])
+    })
   })
 })

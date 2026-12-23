@@ -6,8 +6,8 @@
  */
 import { createContext } from 'react'
 import * as THREE from 'three'
-import { ACT_CHANNELS, ACT_MOODS, ACT_TINTS, far, TO_SIGHT, type ActFace, type ActMood, type ActPose } from '@/data/moodActs'
-import { actS, endAct, faceAt, goesOver, holdOf, missedBy, newAct, offFrom, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
+import { ACT_CHANNELS, ACT_TINTS, far, MOOD_ACTS, TO_SIGHT, type ActFace, type ActMood, type ActPose } from '@/data/moodActs'
+import { actS, endAct, faceAt, goesOver, holdOf, missedBy, newAct, offFrom, bodyRound, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
 import { began, goesAlong, mayAct, newStage, together, type Weight } from '@/game/staff/moodStage'
 import { clampReach } from '@/game/guests/motion'
 import { PASS_POSES, passPoseOf, type PassPose } from './passPose'
@@ -95,7 +95,7 @@ const SHOP_STAGE = newStage()
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, {
   __act: (who: string | number, mood?: ActMood | null, t?: number) => {
     if (mood === undefined) FORCED.delete(String(who))
-    else FORCED.set(String(who), { mood: mood && ACT_MOODS.includes(mood) ? mood : null, t: t ?? null, at: performance.now() / 1000 })
+    else FORCED.set(String(who), { mood: mood && mood in MOOD_ACTS ? mood : null, t: t ?? null, at: performance.now() / 1000 })
   },
   __acting: ACTING,
   __stage: SHOP_STAGE,
@@ -227,6 +227,8 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
   }
   a.on = poseAt(a.s, t, a.p)
   a.face = a.on && !a.bare ? faceAt(a.s, t) : null
+  // (item 1854: their eyes to the side their head's about to come round to; nobody to look round to, straight ahead)
+  if (a.face === 'lookR' && a.off < TO_SIGHT.open) a.face = a.off < -TO_SIGHT.open ? 'lookL' : null
   a.round = 0
   const by = a.by
   if (!a.on) { if (by) by.yaw = 0; return false }
@@ -278,7 +280,7 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
     } else if (!along) { a.head = TURNED.head; a.body = TURNED.body }
     a.since = a.s.at
     a.offWas = a.off
-    p.turn += a.body * a.round
+    p.turn += a.body * bodyRound(a.round, a.s.mood)
     p.shake = Math.min(HEAD_TURN, Math.max(-HEAD_TURN, p.shake + a.head * a.round * R.head))
   }
   if (by) by.yaw = p.turn + p.shake

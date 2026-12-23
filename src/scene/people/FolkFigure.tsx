@@ -8,9 +8,10 @@ import { PEST_SEEN } from '@/game/world/pests'
 import { PHONE_OUT_S, phoneBeat, unit2, type PhoneAt, type PhoneBeat } from '@/game/guests/phoneBeats'
 import { FOLK_STANCE, hungOn, thanksLean } from '@/game/world/doorGround'
 import { HANDS_BUSY, coverOf, handsBusy, pastimeOf, readBeat, readingOf, READ_OUT_S, type Pastime, type ReadAt, type Reading } from '@/game/guests/pastime'
-import { faceNow, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
+import { faceNow, gladShows, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { GAZE, LATE } from '@/game/world/shopState'
-import { GUEST_SAYING } from '@/game/world/speechPace'
+import { GUEST_SAYING, guestVoice, mouthAt } from '@/game/world/speechPace'
+import { faceTime } from '@/scene/kit/speed'
 import { GASSHO_MS, gasshoOn } from '@/game/guests/pairTalk'
 import { MOTIONS } from '@/data/motions'
 import { TO_SIGHT } from '@/data/moodActs'
@@ -1880,6 +1881,10 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
    * blink it comes by: the pictures of their expressions all the one face, its eyes half shut, and cross they stayed cross, whatever was pressed next */
   const faceT = useRef(0)
   const headYaw = useRef(0)
+  /** (item 1855) since when they've been glad (ms; -1 they aren't) */
+  const gladAt = useRef(-1)
+  /** (items 1855, 1885) how loud they talk and how slow they blink: their kind's temper */
+  const voice = useRef<ReturnType<typeof guestVoice> | null>(null)
   // (item 1529: the actions going on them, this frame's mix of them, what their doing leaves free (for those asked: begun the next frame), and
   // the last of their idle ones begun (game seconds))
   const motionPlays = useRef<Play[]>([])
@@ -3082,7 +3087,10 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     }
     // (the face: their mood; blinking now and then; delighted when the food's just come; chewing; talking)
     const delighted = since >= 0 && since < 1.2
-    const joy = mood === 'joy' || delighted
+    // (item 1855: a good meal's gladness comes and goes over the minute it's on them, the eyes open between)
+    if (mood !== 'joy' && !delighted) gladAt.current = -1
+    else if (gladAt.current < 0) gladAt.current = nowMs
+    const joy = gladAt.current >= 0 && (!!ground || gladShows(id, (nowMs - gladAt.current) / 1000))
     // (a word of theirs up: said in phrases, a breath between (the mouth's syllables are the face's life's); and (item 1099) their own line
     // over their head as it's said, at their pace, the mouth still once it's out, as the staff's go with their words)
     // (item 1332: going over their word cards, mouthing the word to themselves as they look at it and as they look up from it to recall it)
@@ -3108,7 +3116,9 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     const phoneLaugh = pb?.beat === 'laugh' && pb.k < 0.8 && mood !== 'mad' && f < 0.55
     // (item 1529: an action's face over theirs while it's mostly in: eyes shut over their hands together, a laugh, a yawn's open mouth)
     const want: Expr = mx.face ?? (chewing ? 'chew' : joy ? 'happy' : phoneLaugh ? 'laugh' : mood === 'mad' || (f >= 0.7 && !eating) ? 'mad' : mood === 'sad' ? 'sad' : sleepy ? 'tired' : 'idle')
-    const tf = clock ? t : (faceT.current += Math.min(0.1, delta)), fl = (life.current ??= newFaceLife(id * 1.618 + 0.5, want, tf))
+    // (item 1855: by the faces' own clock, not the shop's: at x2 a blink was gone in two frames)
+    const ways = (voice.current ??= guestVoice(id))
+    const tf = clock ? faceTime() : (faceT.current += Math.min(0.1, delta)), fl = (life.current ??= newFaceLife(id * 1.618 + 0.5, want, tf, ways.blink))
     const yawNow = look.current.yaw
     const headTurn = dt > 0 ? (yawNow - headYaw.current) / dt : 0
     headYaw.current = yawNow
@@ -3116,7 +3126,8 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     if (faceOnly) holdFace(fl, tf, want)
     // (what they're acting out has its own face, at once; and the red, the blue, the pale of it over their head)
     if (showing && A.face) { holdFace(fl, tf, A.face); setExpr(A.face) } else {
-      const lifeNow = faceNow(fl, tf, want, { free: calm && !eating && !talking && want === 'idle', turn: headTurn, talk: talking, rate: saying ? own.pace : murmur ? 0.7 : 1 })
+      const lifeNow = faceNow(fl, tf, want, { free: calm && !eating && !talking && want === 'idle', turn: headTurn, talk: talking,
+        mouth: saying ? mouthAt(own.mouth, performance.now() - own.at) : undefined, rate: murmur ? 0.7 : ways.rate, loud: murmur ? 0 : ways.loud })
       setExpr(guestFrame(lifeNow.face as Expr, lifeNow, jaw))
     }
     washHead(skins.current, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0)

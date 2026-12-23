@@ -132,9 +132,11 @@ const smooth = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k 
 /** how far into it they are at `now` (0..1): round by the pop, back where they were as it's let go; round already, cut into from another */
 export function roundAt(s: ActState, now: number): number {
   if (!s.mood) return 0
-  const t = now - s.at, left = actS(s) - t
-  return t < 0 || left <= 0 ? 0 : (s.cutAt === s.at ? 1 : smooth(t / ROUND_IN)) * smooth(left / ROUND_OUT)
+  const t = now - s.at, left = actS(s) - t, w = MOOD_ACTS[s.mood].turns
+  return t < 0 || left <= 0 ? 0 : (s.cutAt === s.at ? 1 : smooth((t - (w?.from ?? 0)) / (w?.in ?? ROUND_IN))) * smooth(left / (w?.out ?? ROUND_OUT))
 }
+/** (item 1854) how far the whole of them's come round by then, `round` their head: a little behind it, where the act has the body follow */
+export const bodyRound = (round: number, m: ActMood) => (MOOD_ACTS[m].follows ? round * round : round)
 /** how far round from where they face whoever's watching is, as they go about at their act: `to` as it comes out this frame, by the way round nearest
  * the last frame's (`was`), so one with their back square to it keeps to the one shoulder, and past their back too, till too much is missed of their face
  * by it (`missedBy`) */
@@ -146,8 +148,8 @@ export function toSight(off: number, spin: number, m: ActMood, out: { head: numb
   const all = Math.max(0, Math.abs(off) - TO_SIGHT.open), side = Math.sign(off)
   // (cross with someone, the whole of them stays more toward who it's at, their head alone turned the rest: with less of the way round for both the
   // owner telling one of them off from his fire was a red cheek and an ear)
-  const body = Math.min(all - Math.min(all, TO_SIGHT.head), spin) * MOOD_ACTS[m].round
-  out.head = side * Math.min(all - body, TO_SIGHT.back)
+  const a = MOOD_ACTS[m], body = a.follows ? Math.min(all * 0.25, a.follows) : Math.min(all - Math.min(all, TO_SIGHT.head), spin) * a.round
+  out.head = side * Math.min(all - body, spin > 0 && !a.follows ? TO_SIGHT.back : a.back ?? TO_SIGHT.back)
   out.body = side * body
   return out
 }
@@ -155,7 +157,10 @@ const LOOK = { head: 0, body: 0 }
 /** how much of the way round to being seen their face is short of, turned as far as they go (radians) */
 const shortOf = (off: number, spin: number, m: ActMood) => {
   toSight(off, spin, m, LOOK)
-  return Math.max(0, Math.abs(off) - TO_SIGHT.open) - Math.abs(LOOK.head) - Math.abs(LOOK.body)
+  // (item 1854: which shoulder and when is judged as if the neck went all the way, one that stops short (MoodAct's `back`) too: else it was from the one to
+  // the other as soon as they'd their back to whoever's watching)
+  const all = Math.max(0, Math.abs(off) - TO_SIGHT.open), body = Math.abs(LOOK.body)
+  return all - Math.min(all - body, TO_SIGHT.back) - body
 }
 /** how much more of their face would be seen over the other shoulder, whoever's watching gone past their back (radians, 0 none: one stood free, the whole
  * of them following, has it seen by the same one till they're 70 degrees past; one walking, their head alone turned, misses the more of it the further) */
