@@ -260,9 +260,10 @@ export const SWEEP_WALK = 0.36, SWEEP_END_S = 0.9
 /** and the mop along it, slower, its head over all of the boards (3.2 s stood at each place's stretch, before) */
 export const MOP_WALK = 0.18, MOP_END_S = 1.2
 
-/** a drink of their own before they go home (item 1300) only with the shop shut no longer than this (the game's minutes): it's not to keep the rest of them waiting */
+/** a drink of their own before they go home (item 1300) only with the shop shut no longer than this (the game's minutes), or with another of them at something yet that will take them as long
+ * (`othersYet`): it's not to keep the rest of them waiting. (By the clock alone nobody had one any more: the last customer's out of the door an hour and more past closing) */
 export const SIP_BY_MIN = 35
-export const sipsBeforeHome = (late: number) => late >= 0 && late < SIP_BY_MIN
+export const sipsBeforeHome = (late: number, othersYet: boolean) => late >= 0 && (late < SIP_BY_MIN || othersYet)
 
 /** the night's bag out to the dumpster: the stock keeper sets off for it once the shop's shut and the last of them's up from the bar (`sat`, places somebody's at yet), at the latest as the staff
  * go home; a few steps short of the bins he waits for what's still to go in: the last of the plates' scraps (`scraps`, plates not in the sink yet), not with the shop left, and the baskets' tissues

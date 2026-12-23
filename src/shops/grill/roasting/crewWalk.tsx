@@ -958,6 +958,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     if (!commute.current || commute.current.dir !== 'out') {
       const w = wayOf(o.position.clone().setY(way[0].y), o)
       commute.current = SHOP.leaving ? makeTrip(id, 'out', w, stayed.current ? OFF_AFTER : delayOf(id, SHOP.day), paceOf(id), wayStair.current) : offTrip(id, w, wayStair.current)
+      // (item 1842: the third cook, no longer at his board: some of the closing up come to be done as he walked home, he was sent out to it from there as well, two of him)
+      if (helper) HELPER_OUT.atBoard = false
       // (item 1409: down off a seat, straight off: finishing up by it first as the others do (delayOf), the chair's stood in its back for up to 4 s)
       if (seat) commute.current.wait = OFF_SEAT_S
       SHOP.walking.add(id)
