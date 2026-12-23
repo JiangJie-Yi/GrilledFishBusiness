@@ -106,6 +106,32 @@ export const floorPlaces = <M extends { role: Role; place: number }>(crew: reado
 export const kitchenNow = <M extends { role: Role; going: boolean; late: boolean }>(crew: readonly M[]): M[] =>
   crew.filter((m) => !m.going && !(m.late && m.role === 'sous'))
 
+/**
+ * (Item 1843) whether the floor's list waits to be changed over to the crew just come on (`had` places on it till now, `now` on the new one): the owner's
+ * `out` on the floor at a job of his own, nobody else in to do it (glass swept up, a drink of his). It's his till he's home at his fire: changed there
+ * and then, he was gone from where he stood and at his fire the next frame, five to eight metres off. No longer than FLOOR_HELD_MOST (`held`, s), in
+ * case he can't get home: the crew aren't kept outside all evening
+ */
+export const FLOOR_HELD_MOST = 60
+export const floorHeld = (had: number, now: number, out: boolean, held: number) => had === 0 && now > 0 && out && held < FLOOR_HELD_MOST
+/**
+ * (item 1843) who of the floor's list walks in at the door as he lets them have it: those not come yet (`came`) whose time (`at`, the game's minutes) was
+ * while they waited for him (`from` till `now`), or, the doors open by then, all of them. With nothing said of them they'd be stood at their places
+ * at once, as those are whose time was skipped over
+ */
+export const keptOutside = (ids: readonly string[], came: ReadonlySet<string>, at: ReadonlyMap<string, number>, from: number, now: number, open: boolean) =>
+  ids.filter((id) => {
+    const t = at.get(id)
+    return !came.has(id) && (open || (t !== undefined && t >= from && t <= now))
+  })
+
+/**
+ * (item 1393) whether one of them come in says it's their first day: put on the list since the getting ready began, or with the shop open (`joined`), and never
+ * on a day before this one (their `rota`'s last: this one's already with the shop `open`, their first in a row; till it opens `today` is still the day before)
+ */
+export const firstDay = (joined: boolean, rota: { last?: number; streak?: number } | undefined, today: number, open: boolean) =>
+  joined && (rota?.last === undefined || (open && rota.last === today && rota.streak === 1))
+
 /** (the game's minutes) how long after one another those come in who were put on the list with the getting ready under way or the shop open */
 export const COME_GAP = 1.5
 /** when each of them comes in (the game's minutes from day 0), from `now`, after the last of those still to come (`after`, -Infinity none) */

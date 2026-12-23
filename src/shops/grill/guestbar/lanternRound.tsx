@@ -47,7 +47,8 @@ import { BOSS_BED, CAT_FEED, CAT_PET, FIGURES, KITCHEN_FOLK, OWNER_GRILL, OWNER_
 import { PET_STROKES, petBeat, petCrouch, petLen, petWanted, strokeHand } from '@/game/world/catPet'
 import { CAT_PET_SAY } from '@/data/catPetLines'
 import { getEdit } from '@/shops/grill/edit'
-import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
+import { COMMUTERS, turnEase } from '@/shops/grill/staff/commuteWalk'
+import { setOffPace } from '@/game/staff/setOff'
 import { FIRST_LINE, SECOND_LINE, firstLineIn, secondLineIn, waitLag } from '@/shops/grill/staff/ownerHands'
 import { BOSS_TURN, FIRST_GATE, turnPace } from '@/game/staff/firstGate'
 import { GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
@@ -171,6 +172,8 @@ type Round = {
   gen: number
   /** (item 1836) whether the doors were open at its last frame */
   open?: boolean
+  /** (item 1843) home, how long he's been turning to the way his own figure faces (game seconds) */
+  turned?: number
 }
 /** (item 1782) how his round stands, for the lantern (STONE_CANDLE.round): on his way out to it (over to a cat on the way, and out to it
  * after), at its window, on his way back in (over to a cat on the way back in, too) */
@@ -191,7 +194,15 @@ const SWAP_HAND = { out: 0.12, down: 0.06, side: 0.03 }
 const stockOf = (id: string) => { const n = SUPPLIES.has(id); return n < 0 ? Infinity : n }
 const ACROSS = new THREE.Vector3(), RAISED = new THREE.Vector3(), SHAKEN = new THREE.Vector3(), M_DIR = new THREE.Vector3(), Z_AXIS = new THREE.Vector3(0, 0, 1)
 const ease = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x) }
-const turnTo = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, k)
+/** (item 1843) which way `o` faces, in `par`'s frame */
+function facing(o: THREE.Object3D, par: THREE.Object3D) {
+  o.getWorldDirection(V1)
+  L_A.setFromMatrixPosition(o.matrixWorld); L_B.copy(L_A).add(V1)
+  par.worldToLocal(L_A); par.worldToLocal(L_B)
+  return Math.atan2(L_B.x - L_A.x, L_B.z - L_A.z)
+}
+/** (item 1843) the most he's turned for at his place before his own figure's there again (game seconds), should it be turning itself */
+const HOME_TURN = 1.2
 /** which way the match points (the world's): across before him, its head to his right, as it's taken out of the box and struck along it;
  * raised up and out as it flares; turned to point in at the window (POINT) as it's brought up before it, and so as it's put in to the wick
  * and drawn back out; turned up and off to his left once it's out, as it's shaken out */
@@ -550,9 +561,7 @@ export const LanternRound = memo(function LanternRound() {
       }
       const cum = runOf(first)
       // (which way he faces at his place, and toward the window, in this frame)
-      const face = boss.getWorldDirection(V1)
-      L_A.copy(home); L_B.copy(home).add(face); par.worldToLocal(L_A); par.worldToLocal(L_B)
-      const homeYaw = Math.atan2(L_B.x - L_A.x, L_B.z - L_A.z)
+      const homeYaw = facing(boss, par)
       L_A.copy(stand); L_B.copy(win.wick); par.worldToLocal(L_A); par.worldToLocal(L_B)
       const winYaw = Math.atan2(L_B.x - L_A.x, L_B.z - L_A.z)
       // (item 1811: no way to the stock room (none in the shop): a new one in his hand from his place)
@@ -650,6 +659,10 @@ export const LanternRound = memo(function LanternRound() {
         if (!f.inside) hold = Math.min(hold, stop)
       }
       if (f?.inside || onAgain) { LANE_TAKEN.ownerAt = now; STORE_PASS.boss = now + 600 }
+      // (item 1843: turned to his way first, and on along it as he comes round to it: how he's turned held to how fast anyone turns now (commuteWalk's
+      // turnEase), and at full pace from the first frame he'd have set off backward)
+      along(r.pts, r.cum, r.d, W_AT, W_GO)
+      if (W_GO.lengthSq() > 1e-10) pace *= setOffPace(Math.atan2(W_GO.x, W_GO.z) - r.yaw, r.d * wsc)
       const d0 = r.d
       r.d = Math.min(len, r.d + SPEED * dt * pace)
       if (d0 <= hold) r.d = Math.min(r.d, hold)
@@ -664,7 +677,7 @@ export const LanternRound = memo(function LanternRound() {
       // to be done, and stood there his job still 'lantern' (his fire waiting on him) till a frame a tenth of a second long turned him all
       // the way at once: 12 minutes shut, an hour open, tests/e2e/_candleflow1365.mjs)
       const there = r.d >= len - 1e-4
-      if (!there && W_GO.lengthSq() > 1e-10) r.yaw = turnTo(r.yaw, Math.atan2(W_GO.x, W_GO.z), dt * 10)
+      if (!there && W_GO.lengthSq() > 1e-10) r.yaw = turnEase(r.yaw, Math.atan2(W_GO.x, W_GO.z), dt)
       o.rotation.set(0, r.yaw, 0)
       // (item 1457: up onto the kitchen's dais and down off it as his round bottom has him, turned as he is now (onFloor); his soft shadow on the floor under
       // him while his middle's off it, as on the step under him by the door)
@@ -696,9 +709,13 @@ export const LanternRound = memo(function LanternRound() {
         }
         else {
           // (home: turned back the way he faced at his place, and his own figure there again)
-          r.yaw = turnTo(r.yaw, r.homeYaw, dt * 10)
+          // (item 1843: the way that one faces now, as on the floor's jobs (item 1386): it goes on with what it's at while he's out, and he came home facing as
+          // he'd set out and was seen turned right round from it the next frame)
+          const own = OWNER_OUT.own as THREE.Object3D | null | undefined, to = own ? facing(own, par) : r.homeYaw
+          r.turned = (r.turned ?? 0) + dt
+          r.yaw = turnEase(r.yaw, to, dt)
           o.rotation.set(0, r.yaw, 0)
-          if (Math.abs(Math.atan2(Math.sin(r.homeYaw - r.yaw), Math.cos(r.homeYaw - r.yaw))) < 0.05) {
+          if (Math.abs(Math.atan2(Math.sin(to - r.yaw), Math.cos(to - r.yaw))) < 0.05 || r.turned > HOME_TURN) {
             ROUND.current = null
             COMMUTERS.delete(WALKER_ID)
             gatesLeft(GATE_TURNS, WALKER_ID)
@@ -756,7 +773,7 @@ export const LanternRound = memo(function LanternRound() {
       // with his round
       r.t += dt
       const t = r.t, b = petBeat(t)
-      r.yaw = turnTo(r.yaw, r.petYaw, dt * 6)
+      r.yaw = turnEase(r.yaw, r.petYaw, dt, 6)
       o.rotation.set(0, r.yaw, 0)
       ud.stoop = petCrouch(t) > 0.15 ? PET_KNEEL : false
       P_HEAD.copy(CAT_PET.head).addScaledVector(UP, PET_UP_HEAD)
@@ -781,7 +798,7 @@ export const LanternRound = memo(function LanternRound() {
     r.t += dt
     const t = r.t, win = STONE_CANDLE.win, beats = STONE_CANDLE.beats
     STONE_CANDLE.beatT = t
-    r.yaw = turnTo(r.yaw, r.winYaw, dt * 6)
+    r.yaw = turnEase(r.yaw, r.winYaw, dt, 6)
     o.rotation.set(0, r.yaw, 0)
     // (his hands' places, the world's: his own before him, and at the window)
     mine(r, HAND.lower, LOWER)

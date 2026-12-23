@@ -6030,7 +6030,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     <CrewWalk key={m.id} id={m.id} role={m.role} at={at} yaw={yaw} way={way} seat={seat} round={m.role === 'chef' || m.role === 'sous'} off={!!m.off}
       fetcher={m.role === 'chef' && !m.going && all.findIndex((x) => x.m.role === 'chef' && !x.m.going) === i}
       helper={m.role === 'sous' && !m.going && all.findIndex((x) => x.m.role === 'sous' && !x.m.going) === i}>
-      <BlobShadow r={0.17} /><StaffFigure id={m.id} role={m.role} look={m.look} seated={!!seat} />
+      <BlobShadow r={0.17} /><StaffFigure id={m.id} role={m.role} look={m.look} seated={!!seat} swaps={m.role === 'chef' || m.role === 'sous'} />
     </CrewWalk>
   )), [crew])
   return (

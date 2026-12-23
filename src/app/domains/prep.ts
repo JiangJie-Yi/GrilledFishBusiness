@@ -42,6 +42,8 @@ export function usePrep(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   const [prep, setPrep] = useState(false)
   const prepRef = useRef(false)
   const prepSaid = useRef(new Set<string>())
+  /** (item 1843) those put on the day's list since the getting ready began, or with the shop open (hired, or the rota changed) */
+  const prepJoined = useRef(new Set<string>())
   stockRef.current = stock
   shiftStockRef.current = shiftStock
   // (dev: the stock looked at and changed from the console, for checking what runs out)
@@ -91,6 +93,6 @@ export function usePrep(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   const lastRound = useRef<Record<string, number>>({})
   /** each shop's stock as the stock keeper left it at their last round (item 343): what's gone since is what's being used */
   const roundLeft = useRef<Record<string, Record<string, number>>>({})
-  return { aiRef, crewDayRef, crewNow, lastRound, prep, prepRef, prepSaid, restockRef, roundLeft, setCrewDay, setPrep, wantedRef }
+  return { aiRef, crewDayRef, crewNow, lastRound, prep, prepJoined, prepRef, prepSaid, restockRef, roundLeft, setCrewDay, setPrep, wantedRef }
 }
 export type PrepPart = ReturnType<typeof usePrep>

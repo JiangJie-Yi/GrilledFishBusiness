@@ -39,7 +39,7 @@ const SEAT_BEND = 0.15, WAIST_BEND = 0.55, SAT_TIP = 0.07, SEAT_ROUND = 0.57, SE
 /** (item 1382) the cashier's figure's body (StaffFigure's, its tip and its squash as it's drawn this frame), found once */
 const FIG_BODY = new WeakMap<THREE.Object3D, THREE.Object3D>()
 import { LATE_IN, SHOP, STAFF_GAZE, clockIn, comeInNow, goneHome, idleTick, paceOfStaff } from '@/game/world/shopState'
-import { aisleCornerOf, aisleOf, FIGURES, STAFF_DOOR_HOLD, CUBBY_HELD, CUBBY_OPEN, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
+import { aisleCornerOf, aisleOf, CREW_OWN, FIGURES, STAFF_DOOR_HOLD, CUBBY_HELD, CUBBY_OPEN, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
 import { CHEF_AT, CHEF_SCALE, DAIS_LEVELS, NOTCH_STEP, fromBar, toBar, floorAt } from './kitchen'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { wayLevel } from '@/game/world/daisEdge'
@@ -597,7 +597,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     if (!o) return
     KITCHEN_FOLK.add(o)
     FIGURES.set(o, role === 'sous' ? 'sous' : 'other')
-    return () => { KITCHEN_FOLK.delete(o); FIGURES.delete(o); SHOP.walking.delete(id); COMMUTERS.delete(id) }
+    CREW_OWN.set(id, o)
+    return () => { KITCHEN_FOLK.delete(o); FIGURES.delete(o); SHOP.walking.delete(id); COMMUTERS.delete(id); if (CREW_OWN.get(id) === o) CREW_OWN.delete(id) }
   }, [id, role])
   // (item 1409: one of tonight's at the counter, whose seat's whose (till/paying), till they're off the list)
   useEffect(() => {
@@ -725,7 +726,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     if ((!SHOP.leaving || stays) && !(off && offNow())) {
       gone.current = 0
       path.current = null
-      // (off fetching plates for the plating place: GuestBar3D walks them meanwhile; or out carrying for the floor, item 845)
+      // (off fetching plates for the plating place: GuestBar3D walks them meanwhile; or out carrying for the floor, item 845. Item 1843: put away and shown as
+      // that sets off and comes home (bar's crewAway); here, that it stays so)
       o.visible = PLATER_OUT.id !== id && HELPER_OUT.id !== id
       if (helper) HELPER_OUT.atBoard = false
       // (coming in as the shop opens: in at the front door, or down the stair through the staff door, each at their own moment; unseen
