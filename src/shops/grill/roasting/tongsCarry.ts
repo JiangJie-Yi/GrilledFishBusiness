@@ -25,9 +25,9 @@ const TONG_UNDER = [0.028, 0.1] as const, TONG_SLOPE = 0.7, TONG_UP_MIN = 0.045,
  * slid the rest of the way to its place as he straightens (the old long chopsticks' reach) */
 export const TONG_CATCH = 0.012
 const TONG_WAIT_S = 1, TONG_SET_S = 0.25
-/** (s) as long as he's waited for with his tongs not in his hand yet (his fan on its way back to its holder or his waist, 1.1 at the most); then it's left to
- * go by itself, as with nobody there to take it */
-const TONG_COME_S = 1.6
+/** (s) as long as he's waited for with his tongs not in his hand yet (his fan on its way back to its holder or his waist, 1.1 at the most; item 1843: them taken
+ * up off their rest, 0.9, he turned to it first); then it's left to go by itself, as with nobody there to take it */
+const TONG_COME_S = 2.4
 
 /** where on a piece his tongs take it, all in its own frame, so it turns with it */
 export type TongHold = {

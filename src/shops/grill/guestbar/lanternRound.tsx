@@ -43,7 +43,7 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { getClock } from '@/ui/kit/clockStore'
 import { BOSS_BED, CAT_FEED, CAT_PET, FIGURES, KITCHEN_FOLK, OWNER_GRILL, OWNER_OUT, SEATS_TAKEN, STORE_PASS, STORE_STATE, SUPPLIES, bossAway, ownerAway,
-  ownerFree } from '@/shops/grill/bar'
+  ownerFree, ownerReady, ownerWaited } from '@/shops/grill/bar'
 import { PET_STROKES, petBeat, petCrouch, petLen, petWanted, strokeHand } from '@/game/world/catPet'
 import { CAT_PET_SAY } from '@/data/catPetLines'
 import { getEdit } from '@/shops/grill/edit'
@@ -350,6 +350,8 @@ export const LanternRound = memo(function LanternRound() {
   }
   const held = useRef<{ box: THREE.Object3D; match: THREE.Object3D } | null>(null)
   const lastTry = useRef(0)
+  /** (item 1843) he'd be off but for what's in his hands: asked for till the next look */
+  const waits = useRef(false)
   /** (item 1383) since when his fire's been held for him (ms), and till when it's not to be again */
   const holdFrom = useRef(0), holdRest = useRef(0)
   // (what he holds made once, programs made with the rest as the page loads)
@@ -497,8 +499,9 @@ export const LanternRound = memo(function LanternRound() {
     if (!r) {
       o.visible = false
       // (once in a while: whether it wants lighting, and whether he may go now)
-      if (now - lastTry.current < 400) return
+      if (now - lastTry.current < 400) { if (waits.current) ownerWaited('lantern'); return }
       lastTry.current = now
+      waits.current = false
       const c = getClock(), open = SHOP.open, closing = SHOP.leaving || SHOP.closing
       // (item 1652: due, and something to light it with: a match, and a spare if it's burnt down (lightPlan); without, his fire's not held for
       // him and he doesn't go)
@@ -548,6 +551,9 @@ export const LanternRound = memo(function LanternRound() {
       const store = change && BOSS_BED.store ? BOSS_BED.store(fr.worldToLocal(home.clone())) : null
       const way = BOSS_BED.cat(fr.worldToLocal(home.clone()), stand.clone(), CAT_FEED.groundW)
       if (!way || way.length < 2) return
+      // (item 1843: what's in his hands put down first, his tongs on their rest. Asked for once there's a way to go: with none he'd have put them down and taken
+      // them up again and again)
+      if (!ownerReady('lantern')) { waits.current = true; return }
       const mineOf = (p: THREE.Vector3) => par.worldToLocal(fr.localToWorld(p.clone()))
       const pts = way.map(mineOf)
       let first = pts, fetch: Round['fetch'] = null

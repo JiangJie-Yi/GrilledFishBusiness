@@ -52,19 +52,21 @@ export function spinOf(was: number, now: number, dt: number, most: number) {
 }
 
 /**
- * (item 1843) Off on a way of theirs by the figure that walks the floor for them (the owner's out to the stone lantern): turned to it first, and on along it as
- * they come round to it, picking up their pace. They were at their full pace from the first frame whichever way it lay, and it lies behind the owner at his
- * fire: held to how fast anyone turns (item 242) and no more, he'd have gone off backward for half a second. Over the first `over` of their way (m, the
- * world's), less and less of it: stood still with their way `far` round from where they face (rad) or more, at their pace with it `near` or less; and from
- * `slow` of it up to all of it over the first `up`
+ * (item 1843) Off on a way of theirs by the figure that walks the floor for them (the owner's out to the stone lantern, to the sink, to the charcoal and home
+ * from them, out on the floor; a cook's for the plates, lending the floor a hand): turned to it first, and on along it as they come round to it, picking up
+ * their pace. They were at their full pace from the first frame whichever way it lay, and it lies behind the owner at his fire: he went off 60 to 80 cm
+ * backward, a cook after plates as much as 110. Over the first `over` of their way (m, the world's), less and less of it: stood still with their way `far`
+ * round from where they face (rad) or more, at their pace with it `near` or less; and from `slow` of it up to all of it over the first `up`. With their way
+ * right behind them it takes them 0.28 s more, stood turning 0.2 of it
  */
-export const TURN_FIRST = { over: 0.5, near: (35 * Math.PI) / 180, far: (100 * Math.PI) / 180, slow: 0.35, up: 0.3 }
+export const TURN_FIRST = { over: 0.5, near: Math.PI / 4, far: (3 * Math.PI) / 4, slow: 0.5, up: 0.25 }
 
-/** (item 1843) how much of their pace they go at, `gone` along their way (m, the world's) with it `off` (rad, either way round) from where they face */
-export function setOffPace(off: number, gone: number) {
+/** (item 1843) how much of their pace they go at, `gone` along their way (m, the world's) with it `off` (rad, either way round) from where they face;
+ * `ramped`, their walk picks up its pace from still by itself (guestbar/walking's rampedAlong): only their turn to come first */
+export function setOffPace(off: number, gone: number, ramped = false) {
   if (gone >= TURN_FIRST.over) return 1
   const smooth = (x: number) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u) }
   const a = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)))
   const round = smooth((TURN_FIRST.far - a) / (TURN_FIRST.far - TURN_FIRST.near)), on = smooth(gone / TURN_FIRST.over)
-  return (round + (1 - round) * on) * (TURN_FIRST.slow + (1 - TURN_FIRST.slow) * Math.min(1, Math.max(0, gone) / TURN_FIRST.up))
+  return (round + (1 - round) * on) * (ramped ? 1 : TURN_FIRST.slow + (1 - TURN_FIRST.slow) * Math.min(1, Math.max(0, gone) / TURN_FIRST.up))
 }
