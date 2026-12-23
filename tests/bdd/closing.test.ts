@@ -300,7 +300,9 @@ feature('收店分給還在的人同時做，從最後點餐就開始收（第 1
     and('籃子裡的衛生紙也等，不在倉庫裡等到全部收好才出門', () => { expect(bagWaits({ leaving: false, scraps: 0, tissues: true })).toBe(true); expect(bagWaits({ leaving: true, scraps: 0, tissues: true })).toBe(true) })
     and('最晚跟大家下班一起，那時候不再等盤子', () => { expect(bagGoesOut({ closing: true, leaving: true, sat: 2 })).toBe(true); expect(bagWaits({ leaving: true, scraps: 2, tissues: false })).toBe(false) })
     and('提著垃圾走得跟下班的廚師一樣快，不是平常巡倉庫的慢步', () => { expect(BAG_STEP).toBeGreaterThan(CLOSE_PACE); expect(BAG_STEP).toBeLessThan(2.1) })
-    and('早早收完的晚上才喝一杯再走', () => { expect(sipsBeforeHome(20)).toBe(true); expect(sipsBeforeHome(SIP_BY_MIN)).toBe(false) })
+    and('早早收完的晚上，喝一杯再走', () => { expect(sipsBeforeHome(20, false)).toBe(true) })
+    and('最後一位客人晚走的晚上，自己做完了、別人手上還有事，趁等的時候喝', () => { expect(sipsBeforeHome(SIP_BY_MIN + 60, true)).toBe(true) })
+    but('大家都好了只等他一個，就不喝了', () => { expect(sipsBeforeHome(SIP_BY_MIN, false)).toBe(false); expect(sipsBeforeHome(-1, true)).toBe(false) })
   })
   scenario('收店時手腳快一點，不是用跑的', ({ then }) => {
     then('快四分之一', () => { expect(CLOSE_PACE).toBe(1.25) })
