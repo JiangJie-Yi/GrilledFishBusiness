@@ -2153,12 +2153,38 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
     // (what's held starts put away)
     for (const n of ['BossTongs', 'BossFan']) r.getObjectByName(n)?.scale.setScalar(0)
     // (every part as he stands at rest, before the shop's frame moves any of it: a copy of him made later is put back to it (BossModel))
-    const rest: number[][] = []
-    r.traverse((o) => rest.push([...o.position.toArray(), ...o.quaternion.toArray(), ...o.scale.toArray(), o.visible ? 1 : 0]))
-    r.userData.rest = rest
+    // (item 1865: by the part itself, with what it's painted with: they were a list in the order the parts came in, so one thing hung on him since
+    // (the room's figure is `made`; the shop's wireframe, 4, hangs a shape of its own on each) put every part after it where the one before it goes: his
+    // tenugui half off his head, his hair out from under it)
+    AS_MADE.clear()
+    r.traverse((o) => AS_MADE.set(o, { p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), seen: o.visible, mat: (o as THREE.Mesh).isMesh ? (o as THREE.Mesh).material : null }))
     made = r
   }
   return made
+}
+/** (item 1865) each part of him as he was made: where, how turned and how big, whether it's seen, what it's painted with */
+const AS_MADE = new Map<THREE.Object3D, { p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3; seen: boolean; mat: THREE.Material | THREE.Material[] | null }>()
+// (dev: what's been hung on him since he was made, for the probes)
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bossHung: () => { const out: string[] = []; made?.traverse((o) => { if (!AS_MADE.has(o)) out.push(`${o.name || o.type} on ${o.parent?.name}`) }); return out } })
+/**
+ * (item 1865) A copy of him as he was made, whatever the one in the room is at: every part back at rest, in its own paint (developer mode's shadings (1 to
+ * 5) swap it on the room's: copied meanwhile, the fan at his waist was a grey disc for good), what's been hung on him since left out.
+ */
+function copyAsMade(src: THREE.Object3D): THREE.Object3D {
+  // (what a shading keeps on a part, its own material, isn't to be copied as data)
+  const kept: [THREE.Object3D, unknown][] = [], from: THREE.Object3D[] = [], to: THREE.Object3D[] = []
+  src.traverse((q) => { from.push(q); if (q.userData.shadeWas) { kept.push([q, q.userData.shadeWas]); delete q.userData.shadeWas } })
+  const o = cloneFigure(src)
+  for (const [q, was] of kept) q.userData.shadeWas = was
+  o.traverse((q) => to.push(q))
+  to.forEach((q, i) => {
+    const was = AS_MADE.get(from[i])
+    if (!was) { q.removeFromParent(); return }
+    q.position.copy(was.p); q.quaternion.copy(was.q); q.scale.copy(was.s)
+    q.visible = was.seen
+    if (was.mat) (q as THREE.Mesh).material = was.mat
+  })
+  return o
 }
 /** the owner standing still, a copy of him (developer mode's character viewer) */
 /**
@@ -2206,16 +2232,13 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting, join
   const fan = useGLTF(UCHIWA_URL) as unknown as { scene: THREE.Group }
   const regions = useLoader(THREE.TextureLoader, REGIONS_URL)
   const obj = useMemo(() => {
-    const o = cloneFigure(styledBoss(gltf.scene, fan.scene))
+    // (as he stands at rest, not as the one in the shop was the moment he was copied (item 637: upstairs, the fan in his hand and his arm
+    // up through the quilt, copied as he fanned the coals): every part put back as it was made, what he holds put away)
+    const o = copyAsMade(styledBoss(gltf.scene, fan.scene))
     // (item 1568: his tenugui and his hair over his crown, as he's dressed (below))
     o.userData.headWear = { band: o.getObjectByName('BossBand'), hair: o.getObjectByName('BossNightHair') }
     // (item 1561: the node his fan's drawn on, at his waist (below))
     o.userData.fanNode = o.getObjectByName('BossFan')
-    // (as he stands at rest, not as the one in the shop was the moment he was copied (item 637: upstairs, the fan in his hand and his arm
-    // up through the quilt, copied as he fanned the coals): every part put back as it was made, what he holds put away)
-    const rest = o.userData.rest as number[][] | undefined
-    let i = 0
-    if (rest) o.traverse((q) => { const t = rest[i++]; if (!t) return; q.position.fromArray(t, 0); q.quaternion.fromArray(t, 3); q.scale.fromArray(t, 7); q.visible = t[10] === 1 })
     return o
   }, [gltf, fan])
   // (dressed as chosen: his atlas and his shape are the room's own, shared)

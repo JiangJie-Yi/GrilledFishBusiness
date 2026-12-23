@@ -65,7 +65,7 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { crownOf, puffBurst } from './angerPuffs'
 import { OVERHEAD_MARKS } from './overheadMarks'
 import { FOLD_AT, UMB_HAND, VINYL, furledHold, turnOverY } from '@/game/guests/rainGear'
-import { BAG_MEET, bagAside, bagHoldK, bagInK, bagOutK, bagOverAt, bagSwapAt } from '@/game/guests/bagSwap'
+import { BAG_MEET, TOTE, bagAside, bagHoldK, bagInK, bagOutK, bagOverAt, bagSwapAt } from '@/game/guests/bagSwap'
 import { hairUnderHelmet } from '@/game/guests/helmetHair'
 import { boxReach, endOf, keepOut, offFront, sideOf } from '@/game/guests/shoeHands'
 import { hoodFit, type HoodFit } from '@/game/guests/hoodFit'
@@ -116,7 +116,7 @@ const ACC: Partial<Record<GuestKind, string[]>> = {
   // (item 377: the mother's shopping bag and its leek, the taxi driver's cap, the hard hat, the market hand's cap, the guitar, the cook's band)
   housewife: ['ecobag'], taxiDriver: ['drivercap'], constructionWorker: ['hardhat', 'towel'], marketWorker: ['cap', 'towel'], bandman: ['guitar'],
   offShiftChef: ['chefband'],
-  // (item 1567: her 茄芷袋, the market's red, white and blue woven tote, over her shoulder)
+  // (item 1567: her 茄芷袋, the market's red, white and blue woven tote)
   ama: ['kachibag'],
 }
 const FEMALE = new Set<GuestKind>(['officeLady', 'schoolgirl', 'yukataLady', 'maidCoser', 'gyaru', 'housewife', 'nurse'])
@@ -126,6 +126,20 @@ const ON_HEAD = new Set(['glasses', 'moustache', 'phones', 'sunhat', 'schoolhat'
  * delivery box worn there (item 1134), and the student his backpack, his headphones' cups out through the helmet's sides) what a rider's box
  * takes the place of on their back, and what their helmet takes the place of on their head (their glasses, moustache and earrings kept) */
 const ON_BACK = new Set(['randoseru', 'backpack', 'guitar'])
+/** (item 1864, the owner's 「不管是提菜籃還是拎菜籃，都得符合實際與邏輯」) the shopping bags, carried in the hand a briefcase is and as it is: put
+ * down by the stool as they sit, up a little over the door's steps, never across them with a takeaway's bag */
+const IN_HAND = new Set(['ecobag', 'kachibag'])
+/** (item 1864) what's on the back put down by the stool as they sit (it stayed on their back at the bar): how each is made leant on them (radians: about
+ * the x across them, about the z before them), stood up straight again by the stool; how far from their middle (what they're in's frame, on the side
+ * the case goes) and how far before it; a guitar's leant to the counter's edge */
+const PUT_DOWN: Record<string, { rx: number; rz: number; x: number; z: number; lean: number }> = {
+  randoseru: { rx: (-12 * Math.PI) / 180, rz: 0, x: -0.28, z: 0.1, lean: 0 },
+  backpack: { rx: 0, rz: 0, x: -0.28, z: 0.1, lean: 0 },
+  guitar: { rx: 0, rz: (15 * Math.PI) / 180, x: -0.32, z: 0.045, lean: 0.06 },
+}
+/** (item 1864) sat on the waiting bench: what they've put down on the floor before them, not in the bench's legs (what they're in's frame); and how far
+ * what was on their back is leant back to them */
+const BY_BENCH = { x: -0.08, z: 0.3, lean: -0.14 }
 const UNDER_HELMET = new Set([...ON_HEAD].filter((a) => a !== 'glasses' && a !== 'moustache' && a !== 'hoops'))
 /** where the head turns from (the neck), in the model's frame */
 const NECK = new THREE.Vector3(0, 0.56, 0)
@@ -135,6 +149,9 @@ export const FOLK_HAND_REST = REST
 /** (item 1431) how much higher their hands are held over the door's steps, and the hand a briefcase hangs from (their own frame); and the hand with a
  * takeaway's bag for each radian of their bow of thanks */
 const HAND_OVER = 0.03, CASE_OVER = 0.11, BAG_OVER = 0.35
+/** (item 1864) the same for a shopping bag, hanging lower than the case; and how far it swings about its handles as they walk, behind the hand's own
+ * swing (radians) */
+const TOTE_OVER = 0.16, TOTE_SWING = 0.2
 /** (item 1335) where the hands go this frame (the body's frame), worked out in these, not in two new vectors a customer a frame: each
  * customer's frame runs to its end before the next one's, and what's in them is copied out (onto the hands, into SIP_FROM), never kept.
  * Not REST's own: roundFront writes into these while it reads REST */
@@ -486,8 +503,9 @@ const PIC = { none: 0, outfit: 1, face: 2, knit: 3, hair: 8, cap: 9, gloss: 10 }
  * (item 1332) what they read, in the left hand: the book (its right half, its turning leaf and that leaf's outer half), the word cards (the
  * front card), the newspaper (as the book) */
 // (item 1565: and the tissue from their drawer, in the right hand)
+// (item 1864: what's on their back, and the belts it's on by (none of them on it put down))
 const FOLK_BONES = ['body', 'head', 'handL', 'handR', 'chop', 'bite', 'phone', 'carried', 'parked',
-  'book', 'bookR', 'bookLeaf', 'bookTip', 'cards', 'cardLeaf', 'paper', 'paperR', 'paperLeaf', 'paperTip', 'tissue', 'armL', 'armR'] as const
+  'book', 'bookR', 'bookLeaf', 'bookTip', 'cards', 'cardLeaf', 'paper', 'paperR', 'paperLeaf', 'paperTip', 'tissue', 'armL', 'armR', 'worn', 'belts'] as const
 type FolkBone = (typeof FOLK_BONES)[number]
 
 /** in development, ?hair=<style> puts every customer in that hairstyle, to look at it */
@@ -501,7 +519,9 @@ const FORCE_ACC = import.meta.env.DEV && typeof location !== 'undefined' ? new U
 const FORCE_KIND = ((k) => (GUEST_KINDS.some((x) => x.kind === k) ? (k as GuestKind) : null))(import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('kind') : null)
 
 export type FolkSpec = { kind: GuestKind; hair: string; acc: string[]; face: FaceType; outfit: string; size: number; skin: string; hairColor: string
-  top: string; briefcase: boolean
+  top: string
+  /** something in the hand on their +x side: a briefcase, or (item 1864: `tote`) a shopping bag */
+  briefcase: boolean; tote: boolean
   /** which of their face type's designs their face is (scene/faceSheet's LOOKS; item 466, the owner's 「你的臉都豆子臉??」) */
   faceLook: number
   /** (item 1332) what they've brought to read (game/guests/pastime's readingOf), and if it's a book, which cover it's in */
@@ -533,7 +553,7 @@ export function folkSpec(id: number): FolkSpec {
   if (kind === 'maidCoser' && style === 2) acc.splice(acc.indexOf('maidcap'), 1)
   const reading = FORCE_READ === 'book' || FORCE_READ === 'cards' || FORCE_READ === 'paper' ? FORCE_READ : FORCE_READ === 'none' ? null : readingOf(kind, id)
   return { kind, hair, acc, face, outfit: `outfit_${kind}_${style + (id % 2)}`, size: l.size, skin: l.skin, hairColor: l.hair, top: l.top,
-    briefcase: (kind === 'salaryman' && id % 2 === 0) || kind === 'civilServant', faceLook: Math.floor(hash(id, 59) * LOOKS[face].length) % LOOKS[face].length,
+    briefcase: (kind === 'salaryman' && id % 2 === 0) || kind === 'civilServant' || acc.some((a) => IN_HAND.has(a)), tote: acc.some((a) => IN_HAND.has(a)), faceLook: Math.floor(hash(id, 59) * LOOKS[face].length) % LOOKS[face].length,
     reading, cover: coverOf(kind, id), capColor: CAP_COLOURS[Math.floor(hash(id, 67) * CAP_COLOURS.length) % CAP_COLOURS.length] }
 }
 
@@ -599,7 +619,10 @@ function usePictures() {
 /** where in the one mesh the skin or the hair is (its vertices from `start`, `count` of them), coloured for each customer; the head's: how high each
  * of them is on it (moodPose's heightsOn, worked out once) */
 type Tint = { start: number; count: number; tint: 'skin' | 'hair' | 'cap'; h?: Float32Array }
-type Template = { root: THREE.Group; tints: Tint[] }
+type Template = { root: THREE.Group; tints: Tint[]
+  /** (item 1864) what's on their back put down (PUT_DOWN): stood up straight by a stool, and before a bench leant back to them, its foot's middle at the
+   * origin; where by the stool */
+  down: { stool: THREE.Matrix4; bench: THREE.Matrix4; x: number; z: number } | null }
 const templates = new Map<string, Template>()
 const SHEEN_HSL = { h: 0, s: 0, l: 0 }
 const COOL_SHEEN = new THREE.Color()
@@ -818,7 +841,7 @@ function handFace(k: FaceHand, m: readonly number[], tilt: number, was: THREE.Ve
 const faceOff = (h: THREE.Vector3, k: FaceHand, most = faceMost(h.y, k.reach), to?: THREE.Vector3) =>
   offFront(h, FACE.ux, FACE.uz, most, k.lo, k.hi, k.side, k.end, to ? sideOf(to, FACE.ux, FACE.uz) : 0)
 /** (item 1138) what's left lying by the stool, from the world back into the figure's frame */
-const AWAY_M = new THREE.Matrix4()
+const AWAY_M = new THREE.Matrix4(), DOWN_M = new THREE.Matrix4()
 const PH_POCKET = new THREE.Vector3(0.24, 0.2, 0.14)
 /** (item 1332) a camera hung on the chest (the foreign tourist's: blender/folk.py's acc "camera", a box 13 cm across and 8 high at 0.43 to
  * 0.51 up, its front 2.3 cm off the chest, its lens 4.2 cm more): what they hold before them held further out over it and a little to their
@@ -1324,7 +1347,7 @@ const READ_ROOT: Record<ReadPart, FolkBone> = { book: 'book', bookR: 'book', boo
 /** what's held in the hands, at rest in its part's own frame (or `frame`'s, moved by its part): the chopsticks, their bite, the phone (its
  * screen lit), the briefcase, what they read */
 type Held = { part: FolkBone; geo: THREE.BufferGeometry; colour?: string; flat?: boolean; inked?: boolean; pic?: number; frame?: FolkBone }
-function heldShapes(briefcase: boolean): Held[] {
+function heldShapes(inCase: boolean): Held[] {
   const at = (g: THREE.BufferGeometry, m: THREE.Matrix4) => { g.applyMatrix4(m); return g }
   const out: Held[] = [
     { part: 'chop', geo: CHOP_GEO!.clone() },
@@ -1336,7 +1359,7 @@ function heldShapes(briefcase: boolean): Held[] {
     // (item 1565: the tissue from their drawer, wiped over the mouth: scene/people/barHands)
     { part: 'tissue', geo: tissueShape(), colour: '#f7f5ef', inked: true },
   ]
-  if (briefcase) {
+  if (inCase) {
     // (as Person3D's Briefcase: its handle, its body (inked), two latches; in hand as it hangs, by the stool stood on its end)
     const bag = (): { geo: THREE.BufferGeometry; colour: string; inked?: boolean }[] => [
       { geo: at(new THREE.TorusGeometry(0.012, 0.003, 3, 6, Math.PI), new THREE.Matrix4().makeTranslation(0, 0.012, 0).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2))), colour: '#1a1410' },
@@ -1351,17 +1374,27 @@ function heldShapes(briefcase: boolean): Held[] {
   return out
 }
 
+/** the middle of some pieces' foot (turned by `by`): between their sides, as low as they go */
+function middleOf(ps: readonly SkinPiece[], by?: THREE.Matrix4) {
+  const box = new THREE.Box3(), v = new THREE.Vector3()
+  for (const { geo } of ps) {
+    const pos = geo.attributes.position
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos as THREE.BufferAttribute, i); if (by) v.applyMatrix4(by); box.expandByPoint(v) }
+  }
+  return box.getCenter(v).setY(box.min.y)
+}
 /** one combination of hair, things and a briefcase or not, put together and inked once */
-function template(scene: THREE.Group, hair: string, acc: string[], briefcase: boolean): Template {
-  const key = `${hair}|${[...acc].sort().join(',')}|${briefcase}`
+function template(scene: THREE.Group, hair: string, acc: string[], inCase: boolean): Template {
+  const key = `${hair}|${[...acc].sort().join(',')}|${inCase}`
   const hit = templates.get(key)
   if (hit) return hit
   scene.updateWorldMatrix(true, true)
   const inv = new THREE.Matrix4().copy(scene.matrixWorld).invert()
   const keep = (n: string) => n === 'FolkBody' || n === 'FolkHead' || n === 'FolkFace' || n === 'FolkHandL' || n === 'FolkHandR'
-    || n === 'FolkArmL' || n === 'FolkArmR' || n === `Folk_hair_${hair}` || acc.some((a) => n === `Folk_acc_${a}`)
+    || n === 'FolkArmL' || n === 'FolkArmR' || n === `Folk_hair_${hair}` || acc.some((a) => n === `Folk_acc_${a}` || n === `Folk_acc_${a}Belts`)
   const partOf = (n: string) => n === 'FolkHandL' ? 'handL' : n === 'FolkHandR' ? 'handR' : n === 'FolkArmL' ? 'armL' : n === 'FolkArmR' ? 'armR'
-    : n === 'FolkHead' || n === 'FolkFace' || n.startsWith('Folk_hair_') || (n.startsWith('Folk_acc_') && ON_HEAD.has(n.slice(9))) ? 'head' : 'body'
+    : n === 'FolkHead' || n === 'FolkFace' || n.startsWith('Folk_hair_') || (n.startsWith('Folk_acc_') && ON_HEAD.has(n.slice(9))) ? 'head'
+    : n.startsWith('Folk_acc_') && IN_HAND.has(n.slice(9)) ? 'carried' : n.startsWith('Folk_acc_') && ON_BACK.has(n.slice(9)) ? 'worn' : n.endsWith('Belts') ? 'belts' : 'body'
   // ---- the parts' groups, at the places they're moved about
   const root = new THREE.Group()
   const groups = new Map<string, THREE.Group>()
@@ -1386,6 +1419,8 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
   carried.rotation.z = Math.PI
   carried.scale.setScalar(1.4)
   group('parked', root)
+  group('worn', body)
+  group('belts', body)
   group('tissue', handL)
   {
     // (item 1729, the owner's 「其他角色也跟老闆一樣長出肩膀，就照老闆的版型去做」: their sleeves, the owner's (scene/people/sleeves), on the
@@ -1439,9 +1474,26 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
     pieces.push({ geo, bone: FOLK_BONES.indexOf(part), inked: !UNINKED.test(src.name) && !UNINKED.test(named), pic, tint, shadowless: part === 'head',
       flat: FLAT.test(src.name), sleeve: part === 'armL' || part === 'armR', ...(part === 'armL' || part === 'armR' ? { blend: { bone: FOLK_BONES.indexOf('body'), w: sleeveShare(part === 'armL' ? -1 : 1) } } : {}) })
   })
+  // (item 1864: a shopping bag by the stool, one more of it, stood on the floor at its part's middle)
+  {
+    const tote = pieces.filter((p) => p.bone === FOLK_BONES.indexOf('carried'))
+    if (tote.length) {
+      const c = middleOf(tote), put = new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z)
+      for (const p of tote) pieces.push({ ...p, geo: p.geo.clone().applyMatrix4(put), bone: FOLK_BONES.indexOf('parked') })
+    }
+  }
+  // (and what's on their back: how it goes from there to stood at a middle of its own, its broad side to them)
+  const back = acc.find((a) => ON_BACK.has(a)), worn = back ? pieces.filter((p) => p.bone === FOLK_BONES.indexOf('worn')) : []
+  let down: Template['down'] = null
+  if (back && worn.length) {
+    const d = PUT_DOWN[back], up = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(d.rx, 0, d.rz)), c = middleOf(worn, up)
+    const stood = new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z).multiply(up)
+    const turned = (lean: number, turn: number) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean, turn, 0)).multiply(stood)
+    down = { stool: turned(d.lean, Math.PI / 2), bench: turned(BY_BENCH.lean, Math.PI), x: d.x, z: d.z }
+  }
   // (the hands a cartoon's, item 1060)
   growParts(pieces, [FOLK_BONES.indexOf('handL'), FOLK_BONES.indexOf('handR')], HAND_BIG)
-  for (const h of heldShapes(briefcase)) {
+  for (const h of heldShapes(inCase)) {
     const b = groups.get(h.frame ?? h.part)!
     const geo = bakeable(h.geo, b.matrixWorld)
     h.geo.dispose()
@@ -1463,7 +1515,7 @@ function template(scene: THREE.Group, hair: string, acc: string[], briefcase: bo
   mesh.receiveShadow = true
   // (what's held starts put away)
   for (const n of ['chop', 'bite', 'phone', 'carried', 'parked', 'book', 'cards', 'paper', 'tissue']) groups.get(n)!.scale.setScalar(0)
-  const t = { root, tints }
+  const t = { root, tints, down }
   templates.set(key, t)
   return t
 }
@@ -1490,7 +1542,7 @@ function FolkWarmImpl() {
     const screens = phoneScreens()
     if (screens) gl.initTexture(screens)
     const spec = folkSpec(0)
-    const root = cloneFigure(template(gltf.scene, spec.hair, spec.acc, spec.briefcase).root) as THREE.Group
+    const root = cloneFigure(template(gltf.scene, spec.hair, spec.acc, spec.briefcase && !spec.tote).root) as THREE.Group
     const mesh = root.getObjectByName('FolkMesh') as THREE.SkinnedMesh
     mesh.material = folkMaterial(pictures.get(spec.outfit) ?? null, pictures.get(faceKey(spec)) ?? null, null).material
     // (item 1792: one who'll be about the shop: the washrooms' mirrors want this one's program for their own picture too)
@@ -1601,11 +1653,11 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
   // (their figure: the template's, put together for them (its shapes and ink shared); made while drawing, so nothing in it that must be let
   // go: a copy made and thrown away (React's strict checks make two) leaves nothing behind)
   const fig = useMemo(() => {
-    const t = template(gltf.scene, spec.hair, spec.acc, spec.briefcase)
+    const t = template(gltf.scene, spec.hair, spec.acc, spec.briefcase && !spec.tote)
     // (a copy whose one mesh is bound to the copy's own parts)
     const root = cloneFigure(t.root) as THREE.Group
     const get = (n: string) => root.getObjectByName(n) ?? null
-    return { root, tints: t.tints, body: get('body')!, head: get('head'), handL: get('handL'), handR: get('handR'), chop: get('chop'), bite: get('bite'),
+    return { root, tints: t.tints, down: t.down, worn: get('worn'), belts: get('belts'), body: get('body')!, head: get('head'), handL: get('handL'), handR: get('handR'), chop: get('chop'), bite: get('bite'),
       phone: get('phone'), carried: get('carried'), parked: get('parked'), tissue: get('tissue'), mesh: root.getObjectByName('FolkMesh') as THREE.SkinnedMesh,
       face: null as { value: THREE.Vector2 } | null, screen: null as { value: THREE.Vector2 } | null, app: -1,
       // (item 1332: what they read and its moving parts)
@@ -2053,8 +2105,10 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     // (item 1827: and for a cheer, a rage or a cry of theirs; a fright they have with whatever's in their hands)
     const A = (actor.current ??= newActor(id))
     const handsFor = handsWanted(id, motionPlays.current, nowMs) || (A.on && (A.s.mood === 'joy' || A.s.mood === 'anger' || A.s.mood === 'sorrow'))
-    const showPhone = (!walking || (settled && stoodFor.current > STAND_PHONE_S && !held)) && !eating && !talk && !poseNow && !gazing && !soupNow && !praying && !handsFor && idleNow === 'phone'
-    const showRead = !!reading && (!walking || (settled && stoodFor.current > STAND_PHONE_S && !held)) && !eating && !talk && !poseNow && !gazing && !soupNow && !praying && !handsFor && idleNow === 'read'
+    // (item 1864: stood with a briefcase or a shopping bag in that hand, nothing else in it: the phone came out in the hand the case hung from)
+    const handsIdle = (!walking || (settled && stoodFor.current > STAND_PHONE_S && !held)) && !(spec.briefcase && (walking || ground))
+    const showPhone = handsIdle && !eating && !talk && !poseNow && !gazing && !soupNow && !praying && !handsFor && idleNow === 'phone'
+    const showRead = !!reading && handsIdle && !eating && !talk && !poseNow && !gazing && !soupNow && !praying && !handsFor && idleNow === 'read'
     // (how tall they stand, for the dust a running child kicks up (DustPuffs' footDust: a grown-up customer never does, and it's never
     // asked of them): a child's measured once for each shape, its copies sharing it (item 374: every customer's skinned mesh was posed vertex
     // by vertex for it as they came in, three's bone sums for each vertex garbage, the most the shop made after the door's sound)
@@ -2184,7 +2238,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     const barNow = walking || ground || seat !== SEAT ? -9 : (BAR_TOP - (lifted.current ?? seat)) / (fit * spec.size)
     // (item 1600: the cheek on the hand (the chin pastime): sat, with nothing to eat, not talking or drinking, nor looking at someone, the hands
     // not wanted for anything else; let go of meanwhile, taken up again after)
-    const chinNow = !walking && idleNow === 'chin' && !eating && !talk && !poseNow && !handsFor && !sipping && !gazing && !praying
+    const chinNow = !walking && !ground && idleNow === 'chin' && !eating && !talk && !poseNow && !handsFor && !sipping && !gazing && !praying
     phoneLean.current += ((pb ? (pb.beat === 'laugh' || pb.beat === 'up' || pb.beat === 'type' ? 0.04 : 0.06) : rb && reading ? (rb.beat === 'up' ? 0.01 : reading !== 'cards' && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? -0.01 : RD_LEAN[reading]) : chinNow ? CHEEK_LEAN : 0) - phoneLean.current) * follow(dt, 5)
     const b = fig.body
     // (item 1356: up on their toes for a reach over the till's counter (TILL_RISE))
@@ -2363,7 +2417,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       let lr = 0, rr = 0, rollL = 0, rollR = 0, yawR = 0
       if (walking) { lp.z += swing; rp.z -= swing }
       // (item 1431: up a little over the door's steps, the one with a briefcase well up: held at their side as ever, it went 0.07 into the step ahead)
-      if (walking) { lp.y += HAND_OVER * stance.up; rp.y += (spec.briefcase ? CASE_OVER : HAND_OVER) * stance.up }
+      if (walking) { lp.y += HAND_OVER * stance.up; rp.y += (spec.tote ? TOTE_OVER : spec.briefcase ? CASE_OVER : HAND_OVER) * stance.up }
       // (at the food: put out from the shoulder toward it, so the tips come down in it, as far as the arm goes; past that they lean in, while
       // the hand's out there; and resting over it between bites. Item 1565: worked out while there's food before them, for the bites and for
       // the chopsticks' way up to it from their rest)
@@ -2448,7 +2502,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       // wait): two round fists out before their middle, and from the overview a paper lamp over the bar hung just there for those in the till's
       // line behind the stools, a glowing ball held in both hands. Their hands at their sides now, as one stands in a queue)
       // (item 1431: and no lower than that whatever the hand's at: into their pocket for their phone, the briefcase in it went 0.04 into the edge by the till)
-      if (walking && spec.briefcase) rp.y = Math.max(rp.y, REST.R.y + CASE_OVER * stance.up)
+      if (walking && spec.briefcase) rp.y = Math.max(rp.y, REST.R.y + (spec.tote ? TOTE_OVER : CASE_OVER) * stance.up)
       if (pose === 'Fetch') { rp.set(0.16, 0.52, 0.38); rr = -1.2 }
       // (item 1717: at the water dispenser, the paper cup in the hand: held out under its tap ('Pour'), then up at the mouth, tipped, drunk
       // ('Gulp'))
@@ -2616,12 +2670,13 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         const carried = !!ga && !ga.pose.inStand && !!held && !!heldRef.current?.visible, st = carried ? ga!.swap : undefined
         const swapping = st !== undefined && st < FOLD_AT, over = carried && (swapping ? st >= BAG_MEET : ga!.umb >= 0)
         const at = heldAt ?? HELD_AT
-        let across = over ? -bagAside(spec.briefcase, spec.size) : 0
+        const inHand = spec.tote ? TOTE : spec.briefcase
+        let across = over ? -bagAside(inHand, spec.size) : 0
         if (swapping) {
           swapK = bagHoldK(st)
-          across = bagSwapAt(st, lp, rp, at, REST.L, spec.briefcase, spec.size)
+          across = bagSwapAt(st, lp, rp, at, REST.L, inHand, spec.size)
           if (over) { lr = -0.3 * (1 - bagOutK(st)); rr = -0.3 } else rr += (-0.3 - rr) * bagInK(st)
-        } else if (over) { bagOverAt(rp, at, spec.briefcase); rp.y += BAG_OVER * thanks; rr = -0.3 }
+        } else if (over) { bagOverAt(rp, at, inHand); rp.y += BAG_OVER * thanks; rr = -0.3 }
         const h = over ? fig.handR : fig.handL
         if (heldRef.current && h) {
           if (heldRef.current.parent !== h) h.add(heldRef.current)
@@ -2826,7 +2881,7 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
       const fr = motionFree.current
       const both = !sipping && !praying && !pb && !rb && !showPhone && !showRead && !gearOn && !poseNow && !(tk >= 0) && !chopMove
       fr.right = both && rk <= 0 && !(held && (heldShown ? heldShown() : true))
-      fr.left = both && !(walking && spec.briefcase)
+      fr.left = both && !((walking || ground) && spec.briefcase)
       fr.sat = !walking && !ground && seat === SEAT
       fr.eating = eating
       letGo(plays, fr, nowMs)
@@ -3065,7 +3120,14 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
     }
     // (item 1138: not while they're up from their place a while: it's lying by their stool)
     const isAway = away?.() ?? false
-    fig.carried?.scale.setScalar(spec.briefcase && walking && !(isAway && left.hasParked) ? 1.4 : 0)
+    // (item 1864: stood on the ground (`ground`), in the hand too, not by a stool there isn't)
+    const afoot = walking || ground
+    fig.carried?.scale.setScalar(spec.briefcase && afoot && !(isAway && left.hasParked) ? 1.4 : 0)
+    // (item 1864: a shopping bag hanging straight down from the hand however it's turned, its mouth up, swinging behind it as they walk)
+    if (spec.tote && fig.carried && Rh) {
+      fig.carried.rotation.set(-Rh.rotation.x - TOTE_SWING * walk * Math.sin(ph - 0.7), 0, Math.PI)
+      fig.carried.position.set(0, 0, 0.02)
+    }
     // (by the stool while they sit: in the figure's frame, which is scaled to their size and lifted to the seat)
     if (fig.parked) {
       // (on the floor by the stool, however far up onto the seat they've got)
@@ -3075,15 +3137,39 @@ function FolkFigureImpl({ id, eating, walking, still, clock, talk = 0, partner, 
         fig.root.updateWorldMatrix(true, false)
         AWAY_M.copy(fig.root.matrixWorld).invert().multiply(left.parked)
         AWAY_M.decompose(fig.parked.position, fig.parked.quaternion, fig.parked.scale)
-      } else if (spec.briefcase && !walking) {
-        fig.parked.position.set(-0.22 / kk, -lift / kk, 0.12 / kk)
+      } else if (spec.briefcase && !afoot) {
+        fig.parked.position.set((seat === BENCH_SEAT ? BY_BENCH.x : spec.tote ? -0.25 : -0.22) / kk, -lift / kk, (seat === BENCH_SEAT ? BY_BENCH.z : 0.12) / kk)
         fig.parked.rotation.set(0, 0.3, 0)
-        fig.parked.scale.setScalar(1.4 / spec.size)
+        fig.parked.scale.setScalar(spec.tote ? 1 : 1.4 / spec.size)
         // (item 1138: where it lies, kept for while they're up and away from it)
         fig.parked.updateWorldMatrix(true, false)
         left.parked.copy(fig.parked.matrixWorld)
         left.hasParked = true
       } else fig.parked.scale.setScalar(0)
+    }
+    // (item 1864: what's on their back put down there as they sit, its belts with nobody in them away; left there while they're up a while; on
+    // again as they go)
+    if (fig.down && fig.worn && fig.belts) {
+      const put = !afoot || (isAway && left.hasParked)
+      fig.belts.scale.setScalar(put ? 0 : 1)
+      fig.worn.matrixAutoUpdate = !put
+      if (put) {
+        fig.root.updateWorldMatrix(true, false)
+        fig.body.updateMatrix()
+        if (afoot) DOWN_M.copy(fig.root.matrixWorld).invert().multiply(left.parked)
+        else {
+          const kk = fit * spec.size, lift = lifted.current ?? seat, bench = seat === BENCH_SEAT
+          DOWN_M.makeTranslation((bench ? BY_BENCH.x : fig.down.x) / kk, -lift / kk, (bench ? BY_BENCH.z : fig.down.z) / kk).multiply(bench ? fig.down.bench : fig.down.stool)
+          left.parked.multiplyMatrices(fig.root.matrixWorld, DOWN_M)
+          left.hasParked = true
+        }
+        // (its part's in the body's, which breathes and leans: undone)
+        fig.worn.matrix.copy(fig.body.matrix).invert().multiply(DOWN_M)
+        fig.worn.matrixWorldNeedsUpdate = true
+      } else {
+        // (as it's made, on them)
+        fig.worn.position.set(0, 0, 0); fig.worn.quaternion.identity(); fig.worn.scale.setScalar(1)
+      }
     }
     // (the face: their mood; blinking now and then; delighted when the food's just come; chewing; talking)
     const delighted = since >= 0 && since < 1.2
