@@ -2557,14 +2557,16 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const out = PLATER_OUT.id === FETCHER.id, on = T.phase !== 'idle'
     FETCHER.due = null
     if (!(seenLately(T.seenAt) || out) || HELPER_OUT.id === FETCHER.id || TORCH.who === 'second' || !ON_DUTY.in.has(FETCHER.id ?? '') || crew.some((m) => m.id === FETCHER.id && m.off)) return
-    // (no more than the board has room for (game/fireSlots): its raw skewers waiting there counted; full, he waits by it)
-    const onBoard = pieces.current.filter((p) => p.staged && !p.fetching && !p.loose && present(p) && !p.eaten && !roast.rawDish?.items.includes(p.id)).length
+    // (no more than the board has room for (game/fireSlots): its raw skewers waiting there counted; full, he waits by it. Item 1844: whether
+    // it's run down goes by all that's raw on it, the rice balls and the mochi lying loose along its back too: as much there to be put on)
+    let onBoard = 0, raw = 0
+    for (const p of pieces.current) if (p.staged && !p.fetching && present(p) && !p.eaten && !roast.rawDish?.items.includes(p.id)) { raw++; if (!p.loose) onBoard++ }
     const mine = (p: Piece) => on && T.keys.includes(p.key)
     const inStores = pieces.current.filter((p) => p.fetching && present(p) && !mine(p))
     FETCHER.waiting = inStores.length
     const trip = nextTrip(inStores.map((p) => ({ key: p.key, id: p.id, at: p.stagedAt })),
       boardRoom(onBoard, on ? pieces.current.filter((p) => p.fetching && present(p) && mine(p)).length : 0))
-    const says = fetchSays({ trip: !!trip, out, on, lone: seenLately(FETCHER.lone), called, onBoard })
+    const says = fetchSays({ trip: !!trip, out, on, lone: seenLately(FETCHER.lone), called, onBoard: raw })
     if (says !== 'go') { FETCHER.due = says; return }
     // (busy from now: not sent off for plates in this same frame (GuestBar3D))
     T.store = trip!.store; T.keys = trip!.keys; T.t = 0; T.phase = 'toStore'; FETCHER.busy = FETCHER.sent = true; FETCHER.trips++
