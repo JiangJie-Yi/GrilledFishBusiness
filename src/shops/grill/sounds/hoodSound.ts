@@ -53,6 +53,39 @@ export function hoodSwitchSound(on: boolean, near = 1) {
   }
 }
 
+/** (item 1881) the duct's belly singing along with the fan for a moment, and its knock: two rings of thin tin, one close on the other (a
+ * short clank, high and dry), over a buzz of its sheet that swells and is gone */
+export function hoodKnock(near = 1) {
+  const a = ctx()
+  if (!a || near <= 0 || !gate('hoodKnock', 1500)) return
+  const t = a.currentTime, out = a.createGain()
+  out.gain.value = near
+  out.connect(a.destination)
+  const ring = (at: number, hz: number, gain: number, len: number) => {
+    const o = a.createOscillator(), g = a.createGain()
+    o.type = 'triangle'
+    o.frequency.setValueAtTime(hz, at)
+    o.frequency.exponentialRampToValueAtTime(hz * 0.94, at + len)
+    g.gain.setValueAtTime(0.0001, at)
+    g.gain.exponentialRampToValueAtTime(gain, at + 0.003)
+    g.gain.exponentialRampToValueAtTime(0.0001, at + len)
+    o.connect(g).connect(out)
+    o.start(at)
+    o.stop(at + len + 0.02)
+  }
+  for (const [at, k] of [[t, 1], [t + 0.085, 0.45]]) { ring(at, 410, 0.05 * k, 0.13); ring(at, 1130, 0.022 * k, 0.07); ring(at, 2470, 0.01 * k, 0.04) }
+  const o = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter()
+  o.type = 'sawtooth'
+  o.frequency.value = 96
+  f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 2.5
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.linearRampToValueAtTime(0.018, t + 0.12)
+  g.gain.linearRampToValueAtTime(0.0001, t + 0.5)
+  o.connect(f).connect(g).connect(out)
+  o.start(t)
+  o.stop(t + 0.52)
+}
+
 /** its running sound's parts, made the first time it runs and kept (a loop and an oscillator, their loudness set as it runs) */
 let run: { air: GainNode; band: BiquadFilterNode; hum: GainNode; motor: OscillatorNode; loop: AudioBufferSourceNode } | null = null
 const said = { level: -1, spin: -1 }
@@ -96,7 +129,8 @@ export function hoodRunning(spin: number, near: number) {
   run.air.gain.setTargetAtTime(0.07 * level, t, 0.12)
   run.band.frequency.setTargetAtTime(380 + 620 * spin, t, 0.12)
   run.hum.gain.setTargetAtTime(0.03 * level, t, 0.12)
-  run.motor.frequency.setTargetAtTime(38 + 62 * spin, t, 0.12)
+  // (item 1881: from a low growl, the motor taking hold, up to its hum)
+  run.motor.frequency.setTargetAtTime(24 + 76 * spin, t, 0.12)
 }
 
 // (let go of when a hot update swaps this module for a new copy: its loop and its motor, not the context (every sound's))

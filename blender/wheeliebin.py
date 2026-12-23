@@ -5,7 +5,7 @@ no lid could lift): one wheelie bin, its lid its own piece hinged along its back
 Its nodes, in the game's frame (y up, its front toward +z, its foot's middle at the origin; metres, a real 240-litre bin's size: 0.56
 across at its rim, 0.61 deep with its handle, 1.06 tall with its lid shut):
 - "WheelieBody": the moulded tub, narrower at its foot, flared out at its shoulder two thirds up to its rim; a channel down the lower front
-  with the lift bar across it (in WheelieSteel); a lip round its rim; open at the top, its walls folded in over the rim and down to its
+  with the lift bar across it (in WheelieParts); a lip round its rim; open at the top, its walls folded in over the rim and down to its
   floor under it, so what's in it shows with the lid up.
 - "WheelieInside0" to "WheelieInside2": what's in it (the game keeps each bin's own): a clear liner bag, its mouth turned out over the
   rim and hanging a little down outside it (item 1153, the owner's 「貼圖不太像，記得有垃圾袋」: what's put out is bagged, items 208 and
@@ -15,8 +15,8 @@ across at its rim, 0.61 deep with its handle, 1.06 tall with its lid shut):
   of them (that layer a picture, its top a little over the floor), all under the lid shut.
 - "WheelieLid": its lid, its origin on the hinge's line along its back (along x): a slab over the rim and its lip, a raised panel on its
   top, a lip down along its front to lift it by.
-- "WheelieWheels" (rubber, their hubs grey), "WheelieSteel" (the axle, the lift bar), "WheelieDark" (the handle bar behind the top and
-  its two brackets, the axle's two brackets, the front feet).
+- "WheelieParts": the wheels (black tyres on pressed rims), the axle, the lift bar, the handle bar behind the top and its two brackets, the
+  axle's two brackets, the front feet, the pedal's bearings.
 - "WheelieLabel0" to "WheelieLabel2" (item 1191, the owner's 「這邊也得有圖示，畢竟環境是在日本」): the sticker on its front's upper band
   saying in Japanese what goes in, as a Japanese shop's sorted bins have: a band of its colour across its top with the word (ペットボトル,
   かん, びん), under it the thing's picture and the marks Japan prints on them (the PET bottle's triangle of arrows round its 1; the
@@ -30,6 +30,13 @@ pictures are (flat tones, hard edges, ink lines): the plastic one flat grey (no 
 edge's shade drawn down and right of it (no normal map: it was raised by one, shaded soft), the inside's walls darker in steps; what's in
 each lying flat in two tones, a highlight stripe along it, an ink line round it and a hard shadow down and right (they were lit soft, round,
 in soft shadows), the liner's film flat with crisp creases; the stickers clean (no wear, no grime toward their edges).
+Item 1863 (the owner's, 2026-12-24: 「垃圾桶的材質感、舊化感得出來，輪子得黑色，整體須符合實際。」, a red ring round a wheel, grey): the wheels, the
+feet and the handle were grey because their plain colours, written as a screen shows them, were taken for linear light (#202022 drawn as #636366);
+painted now, they come out as written. Used bins, each its own way (binwear.py): the tub's, the lid's and the small parts' pictures one picture
+(WheelieAtlas), a cell of it for each bin's tub in its own colour (the game moves the tub's places in the picture to its bin's cell: BODY_CELL,
+LID_CELL), with the sun's bleach, mud up from the ground, rain down from the rim, white where it's rubbed; the stickers faded, scratched, a
+corner of each come unstuck and curling. The tub: a taller rim, gussets under it, three ribs up each side; the wheels turned (a tyre, its rim let
+in, a hub cap); a foot pedal under its front ("WheeliePedal", its origin on its pivot: the game treads it down as the lid goes up).
 
 Run:
     blender -b --factory-startup --python blender/wheeliebin.py -- <project path> [preview.png]
@@ -45,6 +52,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
+import binwear as bw  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -71,7 +79,7 @@ LEVELS = [  # (y, across, deep)
     (FOOT_Y, 0.462, 0.500),
     (0.620, 0.500, 0.540),
     (0.700, 0.552, 0.582),
-    (0.975, 0.560, 0.590),
+    (0.960, 0.560, 0.590),
 ]
 CORNER_R = 0.05                      # its corners' round seen from above (three points a corner)
 CH_IN, CH_OUT = 0.10, 0.122          # the front channel: its floor's half width, and where its slanted sides meet the front
@@ -86,6 +94,7 @@ LID_OVER = 0.010                     # past the lip each side
 LID_FRONT = 0.030                    # and farther at the front, its lifting lip down it
 HINGE_Y = RIM_Y + 0.012              # the hinge's line: over the rim, along the back
 WHEEL_R, WHEEL_W = 0.095, 0.046
+PEDAL_PIVOT, PEDAL_W = (0.046, 0.236), 0.068       # (item 1863: the pedal's pivot (y, z) under the foot's front, its half width)
 AXLE_R = 0.012
 
 ROWS = []                            # (y, across, deep, front inset)
@@ -196,64 +205,197 @@ def raster(tris, h, w, ss=3):
     return m.reshape(h, ss, w, ss).mean(axis=(1, 3))
 
 
-# (the body's picture: its rows from the bottom as Blender keeps them. Its front on the left half (x -0.30 to 0.30 across, y 0 to 1 up, rows
-# 256 up), its sides and back on the right half (round them, the same height), the rim's top, its inner walls and the floor along the bottom
-# quarter; all of it a grey to be tinted, the moulded word a white over it (item 1125: over a light grey the moulding was but a shade
-# lighter, hardly to be read on the navy one; the grey a shade darker, the game's tints as much lighter, the plastic's the same))
-BODY = np.zeros((AW, AW), np.float32)       # the grey (one channel: the game's tint gives the colour)
-FRONT_U, SIDE_U, TOP_V = (0, 512), (512, 1024), (0, 256)
-FX0, FX1, FY0, FY1 = -0.30, 0.30, 0.0, 1.0  # the front's half: metres it covers
+# (item 1863: the bins' one picture (WheelieAtlas, 1024 square), rows from the bottom as Blender keeps them: a cell of 512 for each bin's tub
+# (BODY_CELL: its corner, px): its front at the cell's left (256 across x -0.30 to 0.30), its sides and back at its right (z, or x, -0.30 to
+# 0.30), both 426 up y 0 to 1; under them the rim's top and what lies level (TOP_ROWS), the inner walls (IN_ROWS). In the fourth cell the
+# three lids, 256 each (LID_CELL), and the small parts (TRIM: name: x, y, w, h))
+BODY_CELL = [(0, 0), (512, 0), (0, 512)]
+LID_CELL = [(512, 512), (768, 512), (512, 768)]
+TRIM = {"tread": (770, 770, 252, 26), "wheel": (770, 802, 96, 96), "dark": (872, 802, 148, 44), "grip": (872, 852, 148, 44),
+        "steel": (770, 904, 252, 32), "pedal": (770, 942, 104, 78)}
+TINTS = ["#3e5fb4", "#ebb435", "#7f858b"]     # (PET bottles navy, cans mustard, glass grey: item 1169)
+IN_ROWS, TOP_ROWS, UP_ROWS = (0, 40), (44, 82), (86, 512)
+HALF = 0.30
+ATLAS = np.zeros((AW, AW, 3), np.float32)
+# (the plastic as the game drew it: the tint over a grey, .70 on the screen; so its darker and paler coats are measured from what it was)
+plastic = lambda k: bw.to_srgb(bw.to_lin(bw.srgb(TINTS[k])) * float(bw.to_lin(np.float32(0.70))))      # noqa: E731
+MUD, GRIT, PALE = bw.srgb("#7b6749"), bw.srgb("#4b4236"), bw.srgb("#e9e7e0")
+# (each bin's own wear: how bleached, how high the mud's thrown and how thick, how many runs of rain, how scored, how rubbed)
+WEAR = [dict(k=11, fade=0.30, high=0.24, mud=0.72, many=0.50, n=9, rub=0.55),
+        dict(k=42, fade=0.62, high=0.40, mud=0.92, many=0.42, n=17, rub=0.95),
+        dict(k=73, fade=0.42, high=0.30, mud=0.80, many=0.68, n=13, rub=0.72)]
+MOULD_Y, MOULD_H = 0.664, 0.034               # (the moulded word's place on the shoulder's flare, its letters' height: its quad below)
 
 
-def front_px(x, y):
-    return ((x - FX0) / (FX1 - FX0) * (FRONT_U[1] - FRONT_U[0]) + FRONT_U[0], (y - FY0) / (FY1 - FY0) * (AW - TOP_V[1]) + TOP_V[1])
+def half_x(Y, i=1):
+    """the tub's half width (i 1) or half depth (2) at each height"""
+    return np.interp(Y, [l[0] for l in LEVELS], [l[i] / 2 for l in LEVELS]).astype(np.float32)
 
 
-# ---- the front: the plastic, its channel a shade darker in its depth; 資源ごみ moulded into its shoulder (item 1191, the owner's
-# 「這邊也得有圖示，畢竟環境是在日本」: the chasing arrows and RECYCLE that were moulded into its upper band gone, the shop's in Japan: what
-# goes in each is on its sticker over the band (WheelieLabel), the bin's own moulding says what it's for, under it)
-fw, fh = FRONT_U[1] - FRONT_U[0], AW - TOP_V[1]
-X = ((np.arange(fw) + 0.5) / fw * (FX1 - FX0) + FX0)[None, :].repeat(fh, 0)
-Y = ((np.arange(fh) + 0.5) / fh * (FY1 - FY0) + FY0)[:, None].repeat(fw, 1)
-front = np.full_like(Y, 0.70)
-chan = (np.abs(X) < CH_OUT) & (Y > CH_Y[0]) & (Y < CH_Y[3])
-front = np.where(chan, front * 0.93, front)
-mark_h = np.zeros_like(front)
-sx_, sy_ = fw / (FX1 - FX0), fh / (FY1 - FY0)
-to_px = lambda t: [((x - FX0) * sx_, (y - FY0) * sy_) for x, y in t]
-# (on the shoulder's flare (0.62 to 0.70), its letters 3.4 cm, clear of the channel's head under it and the sticker over it. Item 1703: in
-# each of the page's languages, so no longer in this picture: a quad of its own over the flare (WheelieMould), its letters in the stickers'
-# picture (MOULD below))
-MOULD_Y, MOULD_H = 0.664, 0.034
-BODY[TOP_V[1]:, FRONT_U[0]:FRONT_U[1]] = front
-# ---- the sides and back: the plastic, upright moulding lines every so often (a line darker)
-sw = SIDE_U[1] - SIDE_U[0]
-U = ((np.arange(sw) + 0.5) / sw)[None, :].repeat(fh, 0)
-side = np.full((fh, sw), 0.70, np.float32)
-rib = (np.abs(((U * 10) % 1.0) - 0.5) < 0.035) & (Y > 0.70)
-side = np.where(rib, side * 0.86, side)
-BODY[TOP_V[1]:, SIDE_U[0]:SIDE_U[1]] = side
-# ---- the rim's top, its inner walls and floor (the bottom quarter): the rim as the body, the walls darker down into it
-tv = TOP_V[1] - TOP_V[0]
-V = ((np.arange(tv) + 0.5) / tv)[:, None].repeat(AW, 1)
-BODY[:TOP_V[1], :] = 0.70
-# (the inner walls: rows 0 to 128, darker down into it: three steps, item 1279; it was a smooth fall)
-BODY[:128, :] *= np.select([V[:128] / 0.5 > 0.66, V[:128] / 0.5 > 0.33], [0.9, 0.64], 0.4)
+def tub_cell(kind):
+    w = WEAR[kind]
+    k = w["k"]
+    base = plastic(kind)
+    cell = np.zeros((512, 512, 3), np.float32) + base
+    h = UP_ROWS[1] - UP_ROWS[0]
+    for side in (0, 1):
+        X, Y = bw.grid(-HALF, HALF, 0.0, 1.0, h, 256)
+        kk = k + side * 5
+        edge = half_x(Y, 1 + side)
+        pic = np.zeros((h, 256, 3), np.float32) + base
+        # (its moulding's grain and where it cooled unevenly: a shade either way)
+        pic *= (0.95 + 0.10 * bw.noise(X, Y, 0.16, kk, 4))[..., None]
+        pic = bw.faded(pic, X, Y, kk + 1, much=w["fade"])
+        dark = np.zeros_like(X)
+        if side == 0:
+            chan = (np.abs(X) < CH_OUT) & (Y > CH_Y[0]) & (Y < CH_Y[3])
+            pic = np.where(chan[..., None], pic * 0.84, pic)
+            dark = np.maximum(dark, chan * 0.38 * bw.shade(CH_OUT - np.abs(X), 0.010))
+            dark = np.maximum(dark, chan * 0.42 * bw.shade(CH_Y[3] - Y, 0.020))
+        else:
+            # (beside each of its ribs, in its shade)
+            for z in RIB_Z:
+                dark = np.maximum(dark, (Y < RIB_Y[1]) * (Y > RIB_Y[0]) * 0.30 * bw.shade(np.abs(X - z) - RIB_W, 0.007))
+        # (under the rim's lip; under the shoulder; toward the ground; round its corners)
+        dark = np.maximum(dark, (Y < 0.96) * 0.52 * bw.shade(0.96 - Y, 0.016))
+        dark = np.maximum(dark, (Y < 0.625) * 0.26 * bw.shade(0.625 - Y, 0.030))
+        dark = np.maximum(dark, 0.42 * bw.shade(Y - FOOT_Y, 0.035))
+        dark = np.maximum(dark, 0.16 * bw.shade(edge - np.abs(X), 0.016))
+        pic *= (1 - dark)[..., None]
+        # (rain: down from the rim, and from the shoulder's edge; grey on the lighter two, the navy one's paler than it: limescale)
+        run = np.maximum(bw.rain(X, Y, 0.957, kk + 2, 0.42, 0.011, w["many"]), 0.8 * bw.rain(X, Y, 0.70, kk + 3, 0.34, 0.013, w["many"]))
+        pic = bw.over(pic, bw.srgb("#aab0b4") if kind == 0 else GRIT, run * (0.30 if kind == 0 else 0.42))
+        # (scored, mostly where it's dragged and stacked: its lower half and its shoulder)
+        s_ = np.maximum(bw.scratches(X, Y, kk + 4, w["n"], (-0.24, 0.24, 0.10, 0.60)), bw.scratches(X, Y, kk + 6, w["n"] // 2, (-0.26, 0.26, 0.64, 0.78), lean=0.2))
+        pic = bw.over(pic, PALE, s_ * 0.55)
+        # (rubbed pale: the rim's edge, the shoulder's, its corners, the channel's edges (the truck's comb))
+        rub = np.maximum(0.7 * bw.rubbed(Y - 0.999, X, Y, kk + 7, 0.005, w["rub"]), 0.8 * bw.rubbed(Y - 0.700, X, Y, kk + 8, 0.006, w["rub"]))
+        rub = np.maximum(rub, 0.75 * bw.rubbed(edge - 0.007 - np.abs(X), X, Y, kk + 9, 0.006, w["rub"]))
+        if side == 0:
+            rub = np.maximum(rub, (Y > 0.12) * (Y < 0.56) * bw.rubbed(CH_OUT - np.abs(X), X, Y, kk + 10, 0.005, w["rub"]))
+        else:
+            for z in RIB_Z:
+                rub = np.maximum(rub, 0.9 * (Y > RIB_Y[0]) * (Y < RIB_Y[1]) * (np.abs(X - z) < RIB_W + 0.001) * (bw.noise(X, Y, 0.05, kk + 12, 4) > 0.62 - 0.12 * w["rub"]))
+        pic = bw.over(pic, base * 0.35 + PALE * 0.65, rub * 0.72)
+        # (each its own marks)
+        if kind == 0:
+            pic = bw.over(pic, PALE, 0.5 * bw.stain(X, Y, -0.12 if side else 0.17, 0.46, 0.05, 0.012, kk) * (bw.noise(X, Y, 0.01, kk, 2) > 0.42))
+        elif kind == 1:
+            if side == 0:
+                for cx, L in ((-0.085, 0.17), (0.07, 0.11), (0.092, 0.20)):       # (the lift bar's rust, washed down)
+                    pic = bw.over(pic, bw.srgb("#8a4a1c"), 0.62 * bw.drip(X, Y, cx, 0.335, L, 0.0045, kk + cx * 100))
+            pic = bw.over(pic, bw.srgb("#6a4a24"), 0.5 * bw.drip(X, Y, 0.19, 0.957, 0.23, 0.004, 3.1))
+        else:
+            for cx, L in ((-0.20, 0.30), (-0.17, 0.16), (0.23, 0.22)):            # (the last of the wine and the soy sauce, run down it)
+                pic = bw.over(pic, bw.srgb("#3a1f1c"), 0.6 * bw.drip(X, Y, cx, 0.957, L, 0.0042, kk + cx * 60))
+            pic = bw.over(pic, bw.srgb("#5d6b3a"), 0.6 * bw.ease(0.50, 0.62, bw.noise(X, Y, 0.06, kk + 20, 4)) * (1 - bw.ease(0.08, 0.20, Y)))
+        pic = bw.over(pic, MUD, bw.mud(X, Y - FOOT_Y, kk + 30, w["high"], w["mud"]))
+        # (the shade under the curled corner of its sticker, below)
+        if side == 0:
+            cx, cy = CURL_AT[kind]
+            pic *= (1 - 0.35 * np.exp(-(np.hypot(X - cx, Y - cy) / 0.022) ** 2))[..., None]
+        cell[UP_ROWS[0]:UP_ROWS[1], side * 256:(side + 1) * 256] = pic
+    X, Y = bw.grid(-0.32, 0.32, -0.32, 0.32, TOP_ROWS[1] - TOP_ROWS[0], 512)
+    top = np.zeros(X.shape + (3,), np.float32) + base
+    top = bw.over(top, base * 0.4 + PALE * 0.6, 0.6 * bw.ease(0.45, 0.62, bw.noise(X, Y, 0.05, k + 50, 4)))
+    cell[TOP_ROWS[0]:TOP_ROWS[1]] = bw.over(top, GRIT, 0.45 * bw.ease(0.5, 0.7, bw.noise(X, Y, 0.09, k + 51, 4)))
+    # (the inner walls: darker down into it, stained)
+    X, Y = bw.grid(0, 2.2, 0, 1, IN_ROWS[1] - IN_ROWS[0] + 4, 512)
+    inn = np.zeros(X.shape + (3,), np.float32) + base * 0.9
+    inn *= np.select([Y > 0.66, Y > 0.33], [0.95, 0.68], 0.42)[..., None].astype(np.float32)
+    cell[:IN_ROWS[1] + 4] = bw.over(inn, GRIT, 0.6 * bw.ease(0.45, 0.65, bw.noise(X, Y * 0.3, 0.12, k + 52, 4)))
+    return cell
 
-# (all of it as a colour picture, the grey in each channel)
-body_rgb = np.repeat(np.clip(BODY, 0, 1)[:, :, None], 3, axis=2)
-BODY_PIC = image("wheelie_body", body_rgb.astype(np.float32))
 
-# ---- the lid's picture (512 square, its top seen from above over x -0.32 to 0.32 and z -0.34 to 0.36): a dark charcoal plastic, the
-# raised panel's edge a line darker (flat, item 1279: no grain)
-LW = 512
-lid = np.full((LW, LW), 0.16, np.float32)
-LX = ((np.arange(LW) + 0.5) / LW * 0.64 - 0.32)[None, :].repeat(LW, 0)
-LZ = ((np.arange(LW) + 0.5) / LW * 0.70 - 0.34)[:, None].repeat(LW, 1)
-edge = (np.abs(np.maximum(np.abs(LX) - 0.20, np.abs(LZ - 0.0) - 0.19)) < 0.006)
-lid = np.where(edge, lid * 0.7, lid)
-lid_rgb = np.stack([lid * 1.0, lid * 1.02, lid * 1.06], axis=2)
-LID_PIC = image("wheelie_lid", np.clip(lid_rgb, 0, 1).astype(np.float32))
+# (the geometry the picture must know: the ribs up each side (their places along z, their height, half width), where each sticker curls)
+RIB_Z, RIB_Y, RIB_W, RIB_OUT = (-0.145, 0.0, 0.145), (0.10, 0.585), 0.012, 0.009
+CURL = [(1, 0), (0, 1), (0, 0)]               # (each kind's: right or left, top or foot)
+CURL_AT = [((0.185 if a else -0.185), (0.925 if b else 0.755)) for a, b in CURL]
+for kind in range(3):
+    x0, y0 = BODY_CELL[kind]
+    ATLAS[y0:y0 + 512, x0:x0 + 512] = tub_cell(kind)
+
+
+# ---- the lids, 256 each (seen from above over x -0.32 to 0.32 and z -0.34 to 0.36): a charcoal plastic, the sun's grey and the dust on it,
+# washed off in rings where the rain stood on the raised panel, clean where a hand takes its lip, scored by what's been put down on it
+def lid_cell(kind):
+    k = WEAR[kind]["k"] + 100
+    X, Z = bw.grid(-0.32, 0.32, -0.34, 0.36, 256, 256)
+    base = bw.srgb("#2b2c2f")
+    pic = np.zeros((256, 256, 3), np.float32) + base
+    pic *= (0.92 + 0.16 * bw.noise(X, Z, 0.2, k, 4))[..., None]
+    box = np.maximum(np.abs(X) - 0.20, np.abs(Z) - 0.19)
+    pic = np.where((np.abs(box) < 0.006)[..., None], pic * 0.62, pic)
+    dust = bw.ease(0.36, 0.66, bw.noise(X, Z, 0.17, k + 1, 5)) * (0.55 + 0.45 * (box < 0))
+    pic = bw.over(pic, bw.srgb("#9a9385"), dust * (0.26, 0.42, 0.33)[kind])
+    # (where the rain stood: a tide line round each pool)
+    for q in range(3):
+        cx, cz, rr = (-0.09, 0.08, 0.02)[q] + 0.03 * kind, (0.05, -0.08, 0.12)[q], (0.075, 0.055, 0.04)[q]
+        d = np.hypot((X - cx) * 0.8, Z - cz) - rr * (0.75 + 0.6 * bw.noise(X, Z, 0.08, k + 5 + q, 3))
+        pic = np.where((d < -0.003)[..., None], pic * 0.86, pic)
+        pic = bw.over(pic, bw.srgb("#a8a295"), 0.42 * (np.abs(d) < 0.0024) * bw.ease(0.34, 0.56, bw.noise(X, Z, 0.06, k + 15 + q, 3)))
+    pic = bw.over(pic, bw.srgb("#8f8f90"), 0.7 * bw.scratches(X, Z, k + 9, 14 + 6 * kind, (-0.27, 0.27, -0.27, 0.3), (0.03, 0.14)))
+    ex = np.minimum(LID_HALF - np.abs(X), np.minimum(Z + 0.31, 0.337 - Z))
+    pic = bw.over(pic, bw.srgb("#84858a"), 0.75 * bw.rubbed(ex, X, Z, k + 10, 0.008, 0.8))
+    # (its front edge, where it's taken hold of: rubbed smooth, dark with hands)
+    pic = bw.over(pic, bw.srgb("#1d1e20"), 0.75 * np.exp(-((X - 0.05) / 0.09) ** 4 - ((Z - 0.318) / 0.030) ** 4))
+    if kind == 1:
+        # (a bird's been)
+        b = bw.stain(X, Z, -0.12, -0.12, 0.022, 0.016, k)
+        pic = bw.over(bw.over(pic, bw.srgb("#e6e4da"), (b > 0.01) * 0.95), bw.srgb("#5b5a4a"), (np.hypot(X + 0.118, Z + 0.121) < 0.006) * 0.9)
+    return pic
+
+
+LID_HALF = 0.302
+for kind in range(3):
+    x0, y0 = LID_CELL[kind]
+    ATLAS[y0:y0 + 256, x0:x0 + 256] = lid_cell(kind)
+
+
+# ---- the small parts: the tyres' tread and faces, the black plastic of the feet and brackets, the handle's grip, the steel of the axle and the
+# lift bar, the pedal's top
+def trim(name, pic):
+    x0, y0, w, h = TRIM[name]
+    ATLAS[y0 - 1:y0 + h + 1, x0 - 1:x0 + w + 1] = np.pad(pic, ((1, 1), (1, 1), (0, 0)), mode="edge")
+
+
+def trim_uv(name, u, v):
+    x0, y0, w, h = TRIM[name]
+    return ((x0 + 0.5 + min(1.0, max(0.0, u)) * (w - 1)) / AW, (y0 + 0.5 + min(1.0, max(0.0, v)) * (h - 1)) / AW)
+
+
+ATLAS[768:, 768:] = bw.srgb("#1e1e20")
+trim("tread", bw.rubber(26, 252, 5))
+X, Y = bw.grid(-0.1, 0.1, -0.1, 0.1, 96, 96)
+R_ = np.hypot(X, Y)
+wp = bw.tyre_side(X, Y, 0.060, WHEEL_R, 9)
+hub = np.zeros_like(wp) + bw.srgb("#a4a7a9")
+for q in range(5):      # (its rim, pressed steel let in: five holes, a hub cap, rust round the edge)
+    a = 2 * math.pi * q / 5
+    hub = bw.over(hub, bw.srgb("#1a1a1b"), (np.hypot(X - 0.036 * math.cos(a), Y - 0.036 * math.sin(a)) < 0.0095).astype(np.float32))
+hub = bw.over(hub, bw.srgb("#7a4a26"), 0.75 * bw.ease(0.045, 0.060, R_) * bw.ease(0.35, 0.6, bw.noise(X, Y, 0.02, 8, 3)))
+hub = np.where((R_ < 0.019)[..., None], bw.srgb("#6f7376"), hub)
+trim("wheel", np.where((R_ < 0.060)[..., None], hub, wp))
+X, Y = bw.grid(0, 0.30, 0, 0.09, 44, 148)
+dk = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#262729")
+trim("dark", bw.over(bw.over(dk, bw.srgb("#7d7468"), 0.35 * bw.ease(0.5, 0.7, bw.noise(X, Y, 0.05, 21, 4))), bw.srgb("#77787a"), 0.6 * bw.scratches(X, Y, 22, 9, (0, 0.3, 0, 0.09))))
+X, Y = bw.grid(-0.21, 0.21, 0, 0.1, 44, 148)
+# (the handle: black, its middle rubbed to a pale grey by the hands that wheel it)
+gp = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#28292b")
+gp = bw.over(gp, bw.srgb("#a5a5a2"), 0.85 * np.exp(-(X / 0.12) ** 4) * bw.ease(0.36, 0.62, bw.noise(X, Y, 0.035, 25, 4)))
+trim("grip", gp)
+X, Y = bw.grid(0, 0.5, 0, 0.06, 32, 252)
+st_ = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#aeb2b4")
+st_ = bw.over(st_, bw.srgb("#7c8184"), (Y < 0.02) * 0.6)
+trim("steel", bw.over(st_, bw.srgb("#87502a"), 0.6 * bw.ease(0.58, 0.68, bw.noise(X, Y, 0.03, 27, 4))))
+X, Y = bw.grid(-0.075, 0.075, 0, 0.1, 78, 104)
+# (the pedal: black, its ribs across it, worn grey where the foot goes, mud in the grooves)
+pd = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#232426")
+rib = np.abs(((Y / 0.0145) % 1.0) - 0.5) < 0.24
+pd = bw.over(pd, MUD, (~rib) * 0.5 * bw.ease(0.4, 0.6, bw.noise(X, Y, 0.03, 31, 3)))
+pd = bw.over(pd, bw.srgb("#3d3e41"), rib * 1.0)
+trim("pedal", bw.over(pd, bw.srgb("#b4b3ae"), rib * 0.8 * np.exp(-((X + 0.01) / 0.042) ** 4 - ((Y - 0.066) / 0.030) ** 4) * bw.ease(0.3, 0.55, bw.noise(X, Y, 0.02, 32, 3))))
+BODY_PIC = image("wheelie_atlas", np.clip(ATLAS, 0, 1).astype(np.float32))
 
 # ---- what's in each (item 1177): one picture 1024 x 512. Its top half: the layer of things under the solid ones, a 256 square cell for each
 # bin (seen from above, the floor's inside to its walls), and the liner's film over each bin's colour (its last quarter, a strip each);
@@ -360,7 +502,6 @@ for kind in range(3):
 # (the liner's film over each bin's colour, as the bin's own plastic shows through it (recycleCart.tsx's tints: PET navy, cans mustard,
 # glass grey): a strip each in the top half's last quarter, its crinkles' sheen and creases, darker toward its hanging edge (v up the strip
 # from the bag's inside to its hanging edge))
-TINTS = ["#3e5fb4", "#ebb435", "#7f858b"]
 FW = 256 // 3
 cr = crinkle(6, 9)
 # (item 1279: the crinkles' sheen and the creases hard lines, the fall toward its edge one step; they were soft)
@@ -630,12 +771,37 @@ MOULD_BOX = (0.25, 0.052)                         # (its quad: across, up)
 MOULD_CELL = (SW + (SW - MOULD_BOX[0] * MOULD_PPM) / 2, SH + (SH - MOULD_BOX[1] * MOULD_PPM) / 2)   # (its quad's corner in the band, px)
 
 
+def worn(st, kind):
+    """(item 1863) a sticker that's been out in the weather, each kind its own: bleached (its red and blue paler, the paper yellowed), water
+    drawn in at its foot, scored through to the paper, grime along its edges, its corners rounded and a nick or two out of its edge"""
+    k = 300 + 17 * kind
+    X, Y = bw.grid(0, LBL_W, 0, LBL_H, SH, SW)
+    grey = st.mean(-1, keepdims=True)
+    f = np.array((0.16, 0.36, 0.25))[kind] * (0.6 + 0.8 * bw.noise(X, Y, 0.16, k, 3))[..., None]
+    st = st * (1 - f) + (grey * 0.45 + bw.srgb("#efe9d8") * 0.55) * f
+    st = bw.over(st, bw.srgb("#d8c79c"), 0.30 * bw.ease(0.4, 0.75, bw.noise(X, Y, 0.09, k + 1, 4)))
+    d = np.minimum(np.minimum(X, LBL_W - X), np.minimum(Y, LBL_H - Y))
+    st = bw.over(st, bw.srgb("#6d614c"), 0.55 * np.exp(-d / 0.006) * bw.ease(0.3, 0.6, bw.noise(X, Y, 0.03, k + 2, 4)))
+    st = bw.over(st, bw.srgb("#7d6f55"), 0.40 * bw.rain(X, Y, LBL_H, k + 3, 0.16, 0.012, 0.30 + 0.12 * kind))
+    st = bw.over(st, bw.srgb("#f3f0e6"), 0.85 * bw.scratches(X, Y, k + 4, 7 + 4 * kind, (0.02, 0.38, 0.02, 0.19), (0.02, 0.10), 0.0009))
+    rub = (bw.noise(X, Y, 0.028, k + 5, 4) > 0.735 - 0.02 * kind) * (d < 0.05)
+    st = bw.over(st, bw.srgb("#efeadc"), rub * 0.9)
+    r_ = LBL_R
+    qx, qy = np.maximum(np.abs(X - LBL_W / 2) - (LBL_W / 2 - r_), 0), np.maximum(np.abs(Y - LBL_H / 2) - (LBL_H / 2 - r_), 0)
+    a = np.clip((r_ - np.hypot(qx, qy)) / 0.0012 + 0.5, 0, 1)
+    for q in range(2 + kind):      # (nicks torn out of its edge)
+        rng_ = np.random.default_rng(k + 60 + q)
+        nx, ny = rng_.uniform(0.05, 0.35), (0.0, LBL_H)[int(rng_.random() < 0.4)]
+        a = a * np.clip((np.hypot((X - nx) / 1.7, Y - ny) - rng_.uniform(0.003, 0.008) * (0.7 + 0.9 * bw.noise(X, Y, 0.008, k + q, 2))) / 0.0012 + 0.5, 0, 1)
+    return st.astype(np.float32), a.astype(np.float32)
+
+
 def labels_band(lang):
     rgb = np.zeros((AT_H, ATLAS_W, 3), np.float32) + np.array(PAPER, np.float32)
     alpha = np.ones((AT_H, ATLAS_W), np.float32)
     for kind in range(3):
         r0, c0 = (kind // 2) * SH, (kind % 2) * SW
-        rgb[r0:r0 + SH, c0:c0 + SW] = sticker(kind, lang)
+        rgb[r0:r0 + SH, c0:c0 + SW], alpha[r0:r0 + SH, c0:c0 + SW] = worn(sticker(kind, lang), kind)
     # (the moulding's cell: its letters MOULD_H tall, no wider than 0.20, in the middle of its quad's place)
     rgb[SH:, SW:] = 1.0
     alpha[SH:, SW:] = 0.0
@@ -672,12 +838,8 @@ if PREVIEW:
 
 M = {
     "body": pbr("WheelieBody", (1, 1, 1), tex=BODY_PIC, rough=0.6),
-    "lid": pbr("WheelieLid", (1, 1, 1), tex=LID_PIC, rough=0.5),
     "bags": pbr("WheelieInsides", (1, 1, 1), tex=BAGS_PIC, rough=0.4),
     "labels": pbr("WheelieLabels", (1, 1, 1), tex=LABELS_PIC, rough=0.5, blend=True),
-    "rubber": pbr("WheelieRubber", hx("#202022"), rough=0.85),
-    "steel": pbr("WheelieSteel", hx("#8d949a"), rough=0.35, metal=0.8),
-    "dark": pbr("WheelieDark", hx("#2b2c30"), rough=0.6),
 }
 parts = []
 
@@ -701,21 +863,18 @@ def body_uv(co, n, inner):
     x, y, z = co.x, co.z, -co.y
     ang = math.atan2(x, z)
     u = (ang % (2 * math.pi)) / (2 * math.pi)
+    up = (UP_ROWS[0] + min(1.0, max(0.0, y)) * (UP_ROWS[1] - UP_ROWS[0])) / AW
     if inner:
-        # (its inner walls: rows 0 to 128, round them, from the floor (dark, deep in) up to the rim)
-        return (u, (y - FLOOR_Y) / (RIM_Y - FLOOR_Y) * 128 / AW)
+        # (its inner walls: round them, from the floor (dark, deep in) up to the rim)
+        return (u * 512 / AW, (1 + (y - FLOOR_Y) / (RIM_Y - FLOOR_Y) * (IN_ROWS[1] - 1)) / AW)
     if abs(n.z) > 0.7:
-        # (what lies level: the rim's top, the lip's underside, the foot: rows 128 to 256, from above)
-        return ((x + 0.32) / 0.64, (128 + (z + 0.32) / 0.64 * 128) / AW)
+        # (what lies level: the rim's top, the lip's underside, the foot: from above)
+        return ((x + 0.32) / 0.64 * 512 / AW, (TOP_ROWS[0] + 1 + (z + 0.32) / 0.64 * (TOP_ROWS[1] - TOP_ROWS[0] - 2)) / AW)
     if -n.y > 0.55:
-        return front_uv(x, y)
-    # (round the sides and back, by the angle round the middle)
-    return ((SIDE_U[0] + u * (SIDE_U[1] - SIDE_U[0])) / AW, (TOP_V[1] + y / FY1 * (AW - TOP_V[1])) / AW)
-
-
-def front_uv(x, y):
-    px, py = front_px(x, y)
-    return (px / AW, py / AW)
+        return ((x + HALF) / (2 * HALF) * 255.0 / AW + 0.5 / AW, up)
+    # (its sides from beside them, its back (its own way round) as a side)
+    a = z if abs(n.x) > 0.5 else x
+    return ((256.5 + (a + HALF) / (2 * HALF) * 255.0) / AW, up)
 
 
 # ---------------------------------------------------------------- the body
@@ -737,6 +896,28 @@ for a, b in zip(rings, rings[1:]):
         bm.faces.new((a[i], a[i2], b[i2], b[i]))
 tub_fill(bm, rings[0], flip=True)
 tub_fill(bm, rings[-1])
+
+
+def wedge(pts):
+    """a solid of eight points (the game's frame; its outer face last: four round, then the four behind them), its back (in the wall) left out"""
+    vs_ = [bm.verts.new(P(*q)) for q in pts]
+    for f in ((0, 1, 2, 3), (4, 5, 1, 0), (5, 6, 2, 1), (6, 7, 3, 2), (7, 4, 0, 3)):
+        bm.faces.new([vs_[i] for i in f])
+
+
+# (item 1863: three ribs up each side, their foot and head sloped in; a row of gussets under the rim's lip, sides and back)
+for sx in (-1, 1):
+    for z in RIB_Z:
+        (ya, yb), i_ = RIB_Y, 0.004
+        xa, xb = size_at(ya)[0] / 2, size_at(yb)[0] / 2
+        out = [(sx * (xa + RIB_OUT), ya + 0.012, z - RIB_W * 0.7), (sx * (xa + RIB_OUT), ya + 0.012, z + RIB_W * 0.7),
+               (sx * (xb + RIB_OUT), yb - 0.012, z + RIB_W * 0.7), (sx * (xb + RIB_OUT), yb - 0.012, z - RIB_W * 0.7)]
+        wedge(out + [(sx * (xa - i_), ya, z - RIB_W), (sx * (xa - i_), ya, z + RIB_W), (sx * (xb - i_), yb, z + RIB_W), (sx * (xb - i_), yb, z - RIB_W)])
+    for z in (-0.20, -0.07, 0.07, 0.20):
+        yt_, yb_ = LEVELS[-1][0] - 0.0006, LEVELS[-1][0] - 0.05
+        xt, xf = size_at(yt_)[0] / 2, size_at(yb_)[0] / 2
+        wedge([(sx * (xf + 0.001), yb_, z - 0.004), (sx * (xf + 0.001), yb_, z + 0.004), (sx * (xt + LIP - 0.003), yt_, z + 0.004), (sx * (xt + LIP - 0.003), yt_, z - 0.004),
+               (sx * (xf - 0.004), yb_ - 0.003, z - 0.004), (sx * (xf - 0.004), yb_ - 0.003, z + 0.004), (sx * (xt - 0.004), yt_, z + 0.004), (sx * (xt - 0.004), yt_, z - 0.004)])
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 # (its inner walls facing in to the middle and its floor up: the tub's a closed shell, so recalc_face_normals has them so already; made
 # sure of)
@@ -953,29 +1134,37 @@ for kind in range(3):
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new()
     x0, x1, yb, yt, r = -LBL_W / 2, LBL_W / 2, LBL_Y - LBL_H / 2, LBL_Y + LBL_H / 2, LBL_R
-    assert yb > LEVELS[2][0] and yt < LEVELS[3][0] - 0.02 and x1 < LEVELS[2][1] / 2 - CORNER_R, "the sticker off the front's flat"
-    pts = []
-    for cx, cy, a0 in ((x1 - r, yt - r, math.pi / 2), (x1 - r, yb + r, 0.0), (x0 + r, yb + r, -math.pi / 2), (x0 + r, yt - r, math.pi)):
-        for k in range(3):
-            a = a0 - k * math.pi / 4
-            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
-    ring = [bm.verts.new(P(x, y, size_at(y)[1] / 2 + LBL_OUT)) for x, y in pts]
-    faces = mirror_fill(bm, ring, 3)
+    assert yb > LEVELS[2][0] and yt < LEVELS[3][0] - 0.015 and x1 < LEVELS[2][1] / 2 - CORNER_R, "the sticker off the front's flat"
+    # (item 1863: its corners rounded in its picture, not its shape; one corner come unstuck, folded up off the bin over a line across it)
+    a, b = CURL[kind]
+    xc, yc = (x1 if a else x0), (yt if b else yb)
+    sx, sy = (-1 if a else 1), (-1 if b else 1)
+    fx, fy = xc + sx * 0.062, yc + sy * 0.050
+    xo, yo = (x0 if a else x1), (yb if b else yt)
+    at = lambda x, y, out=0.0: P(x, y, size_at(y)[1] / 2 + LBL_OUT + out)      # noqa: E731
+    v = {k: bm.verts.new(at(*q)) for k, q in dict(o=(xo, yo), oy=(xo, yc), f=(fx, yc), fo=(fx, yo), s=(xc, fy), so=(xc, yo)).items()}
+    # (the curl: lifted along its middle a little, its tip well up and back in over the sticker)
+    mid = bm.verts.new(at(xc + sx * 0.031, yc, 0.004)), bm.verts.new(at(xc, yc + sy * 0.025, 0.004))
+    tip = bm.verts.new(at(xc + sx * 0.008, yc + sy * 0.007, 0.017))
+    flat = {v["o"]: (xo, yo), v["oy"]: (xo, yc), v["f"]: (fx, yc), v["fo"]: (fx, yo), v["s"]: (xc, fy), v["so"]: (xc, yo),
+            mid[0]: (xc + sx * 0.031, yc), mid[1]: (xc, yc + sy * 0.025), tip: (xc, yc)}
+    faces = [bm.faces.new(q) for q in ((v["o"], v["oy"], v["f"], v["fo"]), (v["fo"], v["f"], v["s"], v["so"]), (v["f"], mid[0], mid[1], v["s"]), (mid[0], tip, mid[1]))]
     c0, r0 = (kind % 2) * SW, (kind // 2) * SH
     for f in faces:
         f.normal_update()
         if f.normal.dot(P(0, 0, 1)) < 0:
             f.normal_flip()
         for lp in f.loops:
-            uu, vv = (lp.vert.co.x - x0) / (x1 - x0), (lp.vert.co.z - yb) / (yt - yb)
+            fx_, fy_ = flat[lp.vert]
+            uu, vv = (fx_ - x0) / (x1 - x0), (fy_ - yb) / (yt - yb)
             lp[uvl].uv = ((c0 + 2 + uu * (SW - 4)) / ATLAS_W, band_v((r0 + 2 + vv * (SH - 4)) / AT_H))
     add_mould(bm, uvl)
     link(f"WheelieLabel{kind}", bm, M["labels"], smooth=False)
 
 # ---------------------------------------------------------------- the lid
 LID_W = w_r + 2 * (LIP + LID_OVER)
-LID_BACK = -(d_r / 2 + LIP + 0.004)        # its back edge, along the hinge
-LID_FRONT_Z = d_r / 2 + LIP + LID_FRONT
+LID_BACK = -(d_r / 2 + 0.016)              # its back edge, along the hinge
+LID_FRONT_Z = d_r / 2 + 0.012 + LID_FRONT
 HINGE_Z = LID_BACK
 y0, y1 = RIM_Y + 0.004, RIM_Y + 0.004 + LID_T
 
@@ -1005,10 +1194,14 @@ slab(bm, -0.20, 0.20, y1 - 0.002, y1 + 0.014, -0.19, 0.19, 0.04)
 slab(bm, -LID_W / 2 + 0.03, LID_W / 2 - 0.03, RIM_Y - 0.03, y1 - 0.004, LID_FRONT_Z - 0.026, LID_FRONT_Z, 0.008)
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 for f in bm.faces:
+    f.normal_update()
     for lp in f.loops:
         x, z = lp.vert.co.x, -lp.vert.co.y
-        lp[uvl].uv = ((x + 0.32) / 0.64, (z + 0.34) / 0.70)
-lid_o = link("WheelieLid", bm, M["lid"])
+        if abs(f.normal.z) < 0.5:
+            # (its edges and its lip from beside, not run out of the top's edge in stripes: a strip of the plain top, along them and up them)
+            x, z = (x if abs(f.normal.y) > 0.5 else z) * 0.8, 0.225 + (lp.vert.co.z - RIM_Y) * 0.8
+        lp[uvl].uv = ((LID_CELL[0][0] + (x + 0.32) / 0.64 * 256) / AW, (LID_CELL[0][1] + (z + 0.34) / 0.70 * 256) / AW)
+lid_o = link("WheelieLid", bm, M["body"])
 lid_o.data.set_sharp_from_angle(angle=math.radians(50))
 # (its origin on the hinge's line: the game lifts it there)
 hinge = P(0.0, HINGE_Y, HINGE_Z)
@@ -1043,35 +1236,121 @@ def cyl(bmx, c, r, length, sides=16):
 
 AXLE_Z = -(LEVELS[0][2] / 2) - 0.022              # behind the foot's back, clear of it
 WHEEL_X = LEVELS[0][1] / 2 + 0.008 + WHEEL_W / 2 + 0.006
+
+
+def mapped(bm, uvl, n0, fn):
+    """the faces made since the n0-th given their places in the picture by fn(x, y, z, the face's facing)"""
+    bm.faces.ensure_lookup_table()
+    for f in bm.faces[n0:]:
+        f.normal_update()
+        for lp in f.loops:
+            co = lp.vert.co
+            lp[uvl].uv = fn(co.x, co.z, -co.y, f)
+
+
+def wheel(bm, uvl, cx, out):
+    """(item 1863) a wheel: its tyre round (its shoulders cut back), its outer face's wall down to the pressed rim let in 7 mm, the hub cap on
+    it; its inner face flat; `out` which way its outer face looks along x"""
+    n, h = 16, WHEEL_W / 2
+    prof = [(-h, WHEEL_R - 0.008), (-h + 0.007, WHEEL_R), (h - 0.007, WHEEL_R), (h, WHEEL_R - 0.008), (h, 0.062), (h - 0.007, 0.057)]
+    ring = lambda x, r_, m=n: [bm.verts.new(P(cx + out * x, WHEEL_R + r_ * math.cos(2 * math.pi * j / m), AXLE_Z + r_ * math.sin(2 * math.pi * j / m))) for j in range(m)]   # noqa: E731
+    rs = [ring(x, r_) for x, r_ in prof]
+    n0 = len(bm.faces)
+    for i, (ra, rb) in enumerate(zip(rs, rs[1:])):
+        for j in range(n):
+            f = bm.faces.new((ra[j], ra[(j + 1) % n], rb[(j + 1) % n], rb[j]))
+            if i < 3:
+                for lp, (jj, q) in zip(f.loops, ((j, i), (j + 1, i), (j + 1, i + 1), (j, i + 1))):
+                    lp[uvl].uv = trim_uv("tread", jj / n, (0.0, 0.16, 0.84, 1.0)[q])
+    face_uv = lambda x, y, z, f: trim_uv("wheel", (z - AXLE_Z) / 0.2 + 0.5, (y - WHEEL_R) / 0.2 + 0.5)      # noqa: E731
+    made = [f for i, f in enumerate(list(bm.faces)[n0:]) if i >= 3 * n]
+    made += ladder_fill(bm, rs[-1]) + ladder_fill(bm, list(reversed(rs[0])))
+    c0, c1 = ring(h - 0.0075, 0.0165, 8), ring(h + 0.002, 0.014, 8)
+    made += [bm.faces.new((c0[j], c0[(j + 1) % 8], c1[(j + 1) % 8], c1[j])) for j in range(8)] + ladder_fill(bm, c1)
+    for f in made:
+        for lp in f.loops:
+            co = lp.vert.co
+            lp[uvl].uv = face_uv(co.x, co.z, -co.y, f)
+
+
 bm = bmesh.new()
+uvl = bm.loops.layers.uv.new()
 for sx in (-1, 1):
-    cyl(bm, (sx * WHEEL_X, WHEEL_R, AXLE_Z), WHEEL_R, WHEEL_W, 16)
+    wheel(bm, uvl, sx * WHEEL_X, sx)
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-wheels = link("WheelieWheels", bm, M["rubber"])
-wheels.data.set_sharp_from_angle(angle=math.radians(50))
+wheels = link("WheelieWheels", bm, M["body"])
+wheels.data.set_sharp_from_angle(angle=math.radians(40))
 bm = bmesh.new()
-cyl(bm, (0.0, WHEEL_R, AXLE_Z), AXLE_R, 2 * WHEEL_X + WHEEL_W * 0.6, 8)
+uvl = bm.loops.layers.uv.new()
+round_v = lambda y, z, cy, cz: (math.atan2(z - cz, y - cy) / (2 * math.pi)) % 1.0      # noqa: E731
+cyl(bm, (0.0, WHEEL_R, AXLE_Z), AXLE_R, 2 * WHEEL_X - WHEEL_W, 8)
+mapped(bm, uvl, 0, lambda x, y, z, f: trim_uv("steel", x / 0.6 + 0.5, abs(2 * round_v(y, z, WHEEL_R, AXLE_Z) - 1)))
 # (the lift bar across the channel, a finger's room off its floor)
 bar_y = 0.34
 bar_z = size_at(bar_y)[1] / 2 - CH_DEPTH + 0.014
-cyl(bm, (0.0, bar_y, bar_z), 0.009, 2 * CH_IN + 0.008, 8)
+n0 = len(bm.faces)
+cyl(bm, (0.0, bar_y, bar_z), 0.010, 2 * CH_IN + 0.008, 8)
+mapped(bm, uvl, n0, lambda x, y, z, f: trim_uv("steel", x / 0.3 + 0.5, abs(2 * round_v(y, z, bar_y, bar_z) - 1)))
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-steel = link("WheelieSteel", bm, M["steel"])
+steel = link("WheelieSteel", bm, M["body"])
 steel.data.set_sharp_from_angle(angle=math.radians(50))
 bm = bmesh.new()
+uvl = bm.loops.layers.uv.new()
 # (the handle bar behind the top, under the hinge, on two brackets out from the back)
 back_z = -(size_at(0.95)[1] / 2)
-cyl(bm, (0.0, 0.952, back_z - 0.048), 0.016, 0.42, 10)
+cyl(bm, (0.0, 0.946, back_z - 0.048), 0.016, 0.42, 10)
+mapped(bm, uvl, 0, lambda x, y, z, f: trim_uv("grip", x / 0.42 + 0.5, abs(2 * round_v(y, z, 0.946, back_z - 0.048) - 1)))
+n0 = len(bm.faces)
 for sx in (-1, 1):
-    box(None, (sx * 0.17, 0.952, back_z - 0.022), (0.03, 0.05, 0.052), None, bm)
+    box(None, (sx * 0.17, 0.946, back_z - 0.022), (0.03, 0.05, 0.052), None, bm)
     # (the axle's brackets: from the foot's back corners down round the axle)
     box(None, (sx * (LEVELS[0][1] / 2 - 0.05), WHEEL_R + 0.012, AXLE_Z + 0.012), (0.034, 0.07, 0.05), None, bm)
     # (the front feet under the foot's front corners)
-    box(None, (sx * 0.16, FOOT_Y / 2, LEVELS[0][2] / 2 - 0.05), (0.06, FOOT_Y, 0.05), None, bm)
+    box(None, (sx * 0.175, FOOT_Y / 2, LEVELS[0][2] / 2 - 0.05), (0.05, FOOT_Y, 0.05), None, bm)
+    # (the pedal's bearings under the foot's front)
+    box(None, (sx * (PEDAL_W + 0.012), PEDAL_PIVOT[0], PEDAL_PIVOT[1] - 0.004), (0.016, 0.030, 0.034), None, bm)
+mapped(bm, uvl, n0, lambda x, y, z, f: trim_uv("dark", (x * 3.7 + z * 2.1) % 1.0 * 0.5 + 0.25, (y * 9.0 + z * 4.0) % 1.0 * 0.6 + 0.2))
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-dark = link("WheelieDark", bm, M["dark"])
+dark = link("WheelieDark", bm, M["body"])
 dark.data.set_sharp_from_angle(angle=math.radians(50))
+# (item 1863: the foot pedal: a plate out before the foot, bent up a little at its front, its arm back to its pivot under the tub; its origin
+# on the pivot)
+bm = bmesh.new()
+uvl = bm.loops.layers.uv.new()
+py_, pz_ = PEDAL_PIVOT
+T_ = 0.009
+sec = [(0.0, 0.0), (0.028, -0.004), (0.082, -0.004), (0.095, 0.003)]           # (out from the pivot, up: its underside)
+lo = [[bm.verts.new(P(sx * PEDAL_W, y, z)) for sx in (-1, 1)] for z, y in sec]
+hi_ = [[bm.verts.new(P(sx * PEDAL_W, y + T_, z)) for sx in (-1, 1)] for z, y in sec]
+for i in range(len(sec) - 1):
+    for a_, b_ in ((lo, 0), (hi_, 1)):
+        q = (a_[i][0], a_[i][1], a_[i + 1][1], a_[i + 1][0])
+        bm.faces.new(q)
+    for s_ in (0, 1):
+        bm.faces.new((lo[i][s_], lo[i + 1][s_], hi_[i + 1][s_], hi_[i][s_]))
+bm.faces.new((lo[0][0], lo[0][1], hi_[0][1], hi_[0][0]))
+bm.faces.new((lo[-1][0], lo[-1][1], hi_[-1][1], hi_[-1][0]))
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+mapped(bm, uvl, 0, lambda x, y, z, f: trim_uv("pedal", x / 0.15 + 0.5, z / 0.1) if abs(f.normal.z) > 0.6 else trim_uv("dark", x / 0.2 + 0.5, y / 0.02 + 0.4))
+pedal = link("WheeliePedal", bm, M["body"], smooth=False)
+pedal.location = P(0.0, py_, pz_)
+assert py_ - 0.095 * math.sin(math.radians(13)) - 0.004 > 0.012, "the pedal on the ground"
+assert pz_ + 0.095 < LID_FRONT_Z, "the pedal past the lid's lip"
 
+def joined(objs, name):
+    """(item 1863) those objects one mesh (they're one material): one draw and one ink line, not one each"""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o_ in objs:
+        o_.select_set(True)
+        if o_ is not objs[0]:
+            parts.remove(o_)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.join()
+    objs[0].name = objs[0].data.name = name
+    return objs[0]
+
+
+joined([wheels, steel, dark], "WheelieParts")
 root = bpy.data.objects.new("WheelieBin", None)
 bpy.context.collection.objects.link(root)
 for o in parts:
@@ -1090,11 +1369,14 @@ if PREVIEW:
     lt.data.energy = 4
     bpy.context.collection.objects.link(lt)
     lt.rotation_euler = (0.6, 0.2, 0.5)
+    for turn_ in ((0.9, 0.0, -1.0), (1.0, 0.0, 3.4)):      # (item 1863: its shaded sides seen too)
+        fl = bpy.data.objects.new("Fill", bpy.data.lights.new("Fill", "SUN"))
+        fl.data.energy = 1.4
+        bpy.context.collection.objects.link(fl)
+        fl.rotation_euler = turn_
     world = bpy.data.worlds.new("PreviewWorld")
     world.color = (0.45, 0.43, 0.4)
     bpy.context.scene.world = world
-    # (the body tinted navy for the preview, as the game has it)
-    M["body"].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.18, 0.25, 0.45, 1)
 export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "wheeledRecyclingBins.glb"),
             os.path.join(PROJECT, "blender", "wheeliebin.blend"), PREVIEW)
 if PREVIEW:
@@ -1118,4 +1400,19 @@ if PREVIEW:
                 o.hide_render = o.name != f"WheelieLabel{kind}"
         bpy.context.scene.render.filepath = PREVIEW.replace(".png", f"-front{kind}.png")
         bpy.ops.render.render(write_still=True)
+# (item 1863: the three as the game stands them, each its own cell of the picture)
+if PREVIEW:
+    lid_o.rotation_euler.x = 0.0
+    for kind in range(3):
+        for o in parts:
+            if o.name.startswith("WheelieLabel"):
+                o.hide_render = o.name != f"WheelieLabel{kind}"
+        for o, cell, was in ((body, BODY_CELL[kind], BODY_CELL[max(0, kind - 1)]), (lid_o, LID_CELL[kind], LID_CELL[max(0, kind - 1)])):
+            for q in o.data.uv_layers[0].data:
+                q.uv = (q.uv[0] + (cell[0] - was[0]) / AW, q.uv[1] + (cell[1] - was[1]) / AW)
+        for tag, at_, to_ in (("a", (1.0, 1.15, 1.9), (0, 0.52, 0)), ("b", (-1.7, 0.9, -1.0), (0, 0.5, 0))):
+            cam.location = P(*at_)
+            cam.rotation_euler = (P(*to_) - cam.location).to_track_quat("-Z", "Y").to_euler()
+            bpy.context.scene.render.filepath = PREVIEW.replace(".png", f"-worn{kind}{tag}.png")
+            bpy.ops.render.render(write_still=True)
 print("WHEELIEBIN_DONE")

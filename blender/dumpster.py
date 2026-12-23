@@ -31,6 +31,13 @@ Nodes, in the game's frame (y up, its front toward +z, the middle of its foot on
 
 Run:
     blender -b --factory-startup --python blender/dumpster.py -- <project path> [preview.png]
+
+Item 1863 (the owner's, 2026-12-24: 「垃圾桶的材質感、舊化感得出來，輪子得黑色，整體須符合實際。」): a steel container that's worked: its paint
+bleached toward its top and chalky, rust where the paint's gone (the bands' and the lip's edges, the seams at its foot, round the pins' plates,
+the lids' front edges), washed down from there in runs; mud from the ground, scores where the truck's arms take it; its bar and its lids'
+handles rubbed to the steel; its stickers faded, one's corner folded over. binwear.py's coats, over the places the picture had. The bar, the
+casters' forks and the tyres have places in it too (their plain colours were taken for linear light, so the black came out grey): one
+material, one draw less each; the casters a tyre with its pressed rim and axle's cap.
 """
 import math
 import os
@@ -43,6 +50,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
+import binwear as bw  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -121,6 +129,124 @@ pic[m] = GREEN * 1.04
 HANDLE_UV = (0.69, 0.482)
 m = (U >= 0.681) & (U < 0.699) & (V >= 0.466) & (V < 0.498)
 pic[m] = np.array(hx("#a3a9ad"), np.float32) * 0.97
+
+# ---- (item 1863) worn: each part's place worked over in metres (X across it, Y up from the ground)
+RUST, RUST_RUN, PRIMER, MUD = bw.srgb("#69391f"), bw.srgb("#5f3f24"), bw.srgb("#8b8371"), bw.srgb("#7b6749")
+
+
+def rusted(d, X, Y, k, wide=0.010, much=0.5):
+    """rust through the paint along an edge (`d` m from it): a pale rim of primer round it, then the rust"""
+    n = bw.noise(X, Y, 0.09, k, 5)
+    a = np.clip((n - 0.63 + 0.16 * much) / 0.14, 0, 1)
+    edge = wide * 1.7 * a - np.abs(d) + 0.9 * wide * (bw.noise(X, Y, 0.022, k + 3, 3) - 0.55)
+    return np.clip((edge + 0.0035) / 0.002 + 0.3, 0, 1) * (a > 0), np.clip(edge / 0.002 + 0.3, 0, 1) * (a > 0)
+
+
+def work_over(reg, x0, x1, y0, y1, k, kind):
+    """a part's place (pixels: r0, r1, c0, c1; `x0..y1` what it covers, m) worn: `kind` front, back or side"""
+    r0, r1, c0, c1 = reg
+    X, Y = bw.grid(x0, x1, y0, y1, r1 - r0, c1 - c0)
+    G = pic[r0:r1, c0:c1].copy()
+    G = G * (0.95 + 0.10 * bw.noise(X, Y, 0.30, k, 4))[..., None]
+    G = bw.faded(G, X, Y - 0.1, k + 1, 1.1, 0.42)
+    # (the shade under the bands and the lip, toward the ground)
+    dark = 0.36 * bw.shade(Y - FOOT_Y, 0.05)
+    for yb in BAND_Y:
+        dark = np.maximum(dark, 0.42 * bw.shade(yb - BAND_H / 2 - Y, 0.018))
+    dark = np.maximum(dark, 0.45 * bw.shade(LIP_Y[0] - Y, 0.022))
+    G = G * (1 - dark)[..., None]
+    # (rain, from under the lip and each band; brown where it's come off rust)
+    run = np.maximum(bw.rain(X, Y, LIP_Y[0], k + 2, 0.55, 0.016, 0.42), bw.rain(X, Y, BAND_Y[1] - BAND_H / 2, k + 3, 0.40, 0.014, 0.40))
+    run = np.maximum(run, bw.rain(X, Y, BAND_Y[0] - BAND_H / 2, k + 4, 0.20, 0.014, 0.42))
+    G = bw.over(G, bw.srgb("#24402a"), run * 0.42)
+    red = np.maximum(bw.rain(X, Y, BAND_Y[1] - BAND_H / 2, k + 5, 0.30, 0.010, 0.16), bw.rain(X, Y, BAND_Y[0] - BAND_H / 2, k + 6, 0.18, 0.010, 0.22))
+    G = bw.over(G, RUST_RUN, red * 0.75)
+    G = bw.over(G, bw.srgb("#b9c4ae"), 0.60 * bw.scratches(X, Y, k + 7, 26, (x0 + 0.05, x1 - 0.05, 0.2, 1.1), (0.04, 0.22), 0.0014))
+    # (rust: along the bands' edges, the foot, the lip, its corners)
+    pr, ru = np.zeros_like(X), np.zeros_like(X)
+    edges = [(Y - (yb + s_ * BAND_H / 2), 0.008, 0.45) for yb in BAND_Y for s_ in (-1, 1)] + [(Y - FOOT_Y, 0.030, 0.95), (Y - LIP_Y[1], 0.012, 0.75)]
+    edges += [(X - x0, 0.013, 0.65), (X - x1, 0.013, 0.65)]
+    for q, (d, wide, much) in enumerate(edges):
+        a, b = rusted(d, X, Y, k + 10 + q * 7, wide, much)
+        pr, ru = np.maximum(pr, a), np.maximum(ru, b)
+    if kind == "front":
+        # (where the bar's brackets are welded on, and a dent's cracked paint)
+        for bx in (-0.80, 0.80):
+            q = bw.stain(X, Y, bx, 1.06, 0.045, 0.05, k + 60)
+            pr, ru = np.maximum(pr, (q > 0) * 0.9), np.maximum(ru, q)
+            G = bw.over(G, RUST_RUN, 0.7 * bw.drip(X, Y, bx + 0.012, 1.03, 0.22, 0.006, 4.0))
+        q = bw.stain(X, Y, 0.31, 0.44, 0.05, 0.028, k + 61)
+        pr, ru = np.maximum(pr, (q > 0) * 0.8), np.maximum(ru, (q > 0.55) * q)
+    if kind == "side":
+        for zz, yy in ((PIN_Z - 0.09, PIN_Y - 0.09), (PIN_Z + 0.09, PIN_Y - 0.08)):
+            G = bw.over(G, RUST_RUN, 0.7 * bw.drip(X, Y, zz, yy, 0.25, 0.007, 7 * zz))
+        G = bw.over(G, bw.srgb("#aab3a4"), 0.7 * bw.scratches(X, Y, k + 70, 16, (PIN_Z - 0.2, PIN_Z + 0.2, PIN_Y - 0.22, PIN_Y + 0.15), (0.05, 0.16), 0.0018, 0.25))
+    G = bw.over(G, PRIMER, pr * 0.55)
+    G = bw.over(G, RUST * (0.8 + 0.5 * bw.noise(X, Y, 0.02, k + 80, 3))[..., None], ru)
+    G = bw.over(G, MUD, bw.mud(X, Y - FOOT_Y, k + 90, 0.34, 0.85))
+    pic[r0:r1, c0:c1] = G
+
+
+R = lambda v: int(round(v * S))      # noqa: E731
+work_over((0, 497, 0, R(0.68)), -HALF_TOP, HALF_TOP, FOOT_Y, FOOT_Y + (TOP_Y - FOOT_Y) * 497 / S / 0.48, 1863, "front")
+work_over((R(0.5), R(0.985), 0, R(0.68)), -HALF_TOP, HALF_TOP, FOOT_Y, FOOT_Y + (TOP_Y - FOOT_Y) * 0.485 / 0.48, 1901, "back")
+work_over((0, 511, R(0.7), S), BACK_TOP, BACK_TOP + (FRONT_TOP - BACK_TOP) * 0.3 / 0.29, FOOT_Y, FOOT_Y + (TOP_Y - FOOT_Y) * 511 / S / 0.48, 1947, "side")
+# (the lids, from above: bleached and dusty, the puddles' tide lines, rust at their front edges and round the handles, scored along)
+r0, r1, c0, c1 = R(0.5), S, R(0.7), S
+X, Z = bw.grid(-(HALF_TOP + LIP), HALF_TOP + LIP + 2 * (HALF_TOP + LIP) * 0.01 / 0.29, BACK_TOP, BACK_TOP + (FRONT_TOP + 0.05 - BACK_TOP) * 0.5 / 0.48, r1 - r0, c1 - c0)
+L = pic[r0:r1, c0:c1] * (0.92 + 0.16 * bw.noise(X, Z, 0.35, 5, 4))[..., None]
+L = bw.over(L, bw.srgb("#c3cbb2"), 0.30 * bw.ease(0.3, 0.7, bw.noise(X, Z, 0.4, 6, 4)))
+L = bw.over(L, bw.srgb("#8f8770"), 0.42 * bw.ease(0.46, 0.66, bw.noise(X, Z, 0.22, 7, 5)))
+for q, (cx, cz, rr) in enumerate(((-0.55, 0.02, 0.16), (-0.25, 0.28, 0.10), (0.40, -0.02, 0.14), (0.66, 0.24, 0.12), (-0.42, -0.34, 0.09))):
+    d = np.hypot((X - cx) * 0.7, Z - cz) - rr * (0.7 + 0.65 * bw.noise(X, Z, 0.14, 20 + q, 3))
+    L = np.where((d < -0.004)[..., None], L * 0.88, L)
+    L = bw.over(L, bw.srgb("#c9c3b0"), 0.45 * (np.abs(d) < 0.005))
+L = bw.over(L, bw.srgb("#bcc4ae"), 0.6 * bw.scratches(X, Z, 9, 34, (-0.85, 0.85, -0.45, 0.55), (0.06, 0.30), 0.0022))
+pr, ru = np.zeros_like(X), np.zeros_like(X)
+for q, (d, wide, much) in enumerate(((Z - (FRONT_TOP + LIP + 0.012), 0.016, 0.55), (np.abs(X) - 0.004, 0.012, 0.5), (np.abs(X) - (HALF_TOP + LIP), 0.014, 0.5), (Z - BACK_TOP, 0.02, 0.6))):
+    a, b = rusted(d, X, Z, 40 + q * 9, wide, much)
+    pr, ru = np.maximum(pr, a), np.maximum(ru, b)
+for sx in (-1, 1):      # (the paint gone where the hands take the handle, rust round its feet)
+    L = bw.over(L, bw.srgb("#a9b0a0"), 0.65 * (bw.stain(X, Z, sx * 0.4695, 0.565, 0.15, 0.035, 50) > 0) * bw.ease(0.4, 0.55, bw.noise(X, Z, 0.05, 51, 4)))
+    for px in (-0.09, 0.09):
+        q = bw.stain(X, Z, sx * 0.4695 + px, 0.545, 0.030, 0.028, 52 + px)
+        ru = np.maximum(ru, q)
+L = bw.over(bw.over(L, PRIMER, pr * 0.5), RUST * (0.8 + 0.5 * bw.noise(X, Z, 0.02, 53, 3))[..., None], ru)
+pic[r0:r1, c0:c1] = L
+# (the inside's strip, streaked and stained; the handles' steel, rubbed)
+r0, r1, c0, c1 = R(INSIDE_V[0]), R(INSIDE_V[1]), R(INSIDE_U[0]), R(INSIDE_U[1])
+X, Y = bw.grid(0, 0.4, 0, 1, r1 - r0, c1 - c0)
+pic[r0:r1, c0:c1] = bw.over(pic[r0:r1, c0:c1], RUST * 0.45, 0.7 * bw.ease(0.45, 0.62, bw.noise(X, Y, 0.16, 60, 4)))
+# (the small parts' places: a strip between the front's and the back's (rows 499 to 510): name: x, y, w, h; a wheel's face in the back's lower
+# corner (it stands to the wall))
+TRIM = {"bar": (4, 500, 250, 9), "fork": (260, 500, 120, 9), "tread": (386, 500, 250, 9), "wheel": (4, 516, 56, 56)}
+
+def trim(name, p_):
+    x0, y0, w, h = TRIM[name]
+    pic[y0 - 1:y0 + h + 1, x0 - 1:x0 + w + 1] = np.pad(p_, ((1, 1), (1, 1), (0, 0)), mode="edge")
+
+
+def trim_uv(name, u, v):
+    x0, y0, w, h = TRIM[name]
+    return ((x0 + 0.5 + min(1.0, max(0.0, u)) * (w - 1)) / S, (y0 + 0.5 + min(1.0, max(0.0, v)) * (h - 1)) / S)
+
+
+X, Y = bw.grid(-0.86, 0.86, 0, 0.06, 9, 250)
+b_ = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#a9aeb0")
+b_ = bw.over(b_, bw.srgb("#5c6163"), (Y < 0.015) * 0.6)
+b_ = bw.over(b_, RUST, 0.85 * bw.ease(0.55, 0.64, bw.noise(X, Y, 0.09, 70, 4)))
+trim("bar", bw.over(b_, bw.srgb("#d5d8d8"), 0.7 * (np.abs(np.abs(X) - 0.45) < 0.13) * (Y > 0.03)))
+X, Y = bw.grid(0, 0.4, 0, 0.05, 9, 120)
+f_ = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#6d7173")
+trim("fork", bw.over(bw.over(f_, RUST, 0.8 * bw.ease(0.48, 0.6, bw.noise(X, Y, 0.05, 71, 4))), MUD, 0.5 * bw.ease(0.5, 0.65, bw.noise(X, Y, 0.04, 72, 3))))
+trim("tread", bw.rubber(9, 250, 73, 18))
+X, Y = bw.grid(-WHEEL_R * 1.05, WHEEL_R * 1.05, -WHEEL_R * 1.05, WHEEL_R * 1.05, 56, 56)
+R_ = np.hypot(X, Y)
+w_ = bw.tyre_side(X, Y, WHEEL_R * 0.6, WHEEL_R, 74)
+h_ = np.zeros_like(w_) + bw.srgb("#8f9496")
+h_ = bw.over(h_, RUST, 0.8 * bw.ease(0.45, 0.6, bw.noise(X, Y, 0.02, 75, 3)))
+h_ = np.where((R_ < 0.012)[..., None], bw.srgb("#4d5153"), h_)
+trim("wheel", np.where((R_ < WHEEL_R * 0.6)[..., None], h_, w_))
 
 # (the stickers on the front: a yellow 注意 sticker at its upper right, a white label at its upper left; their letters from the font. Item
 # 1182: the shop's in Japan, its words Japanese: Yu Gothic Bold, Windows' own Japanese gothic)
@@ -218,6 +344,30 @@ def stencil(text, cx, cy, h, max_w, col):
 # printed over the front in each of the page's languages (DUMPSTER_WORDS below, a picture of their own); they were painted here in Japanese)
 sticker(pic, int(fx(-0.68)), int(fy(0.79)), int(fx(-0.30)), int(fy(0.97)), hx("#f4f3ee"), hx("#2c6e3a"))
 sticker(pic, int(fx(0.30)), int(fy(0.79)), int(fx(0.70)), int(fy(0.97)), hx("#f6f5f0"), hx("#c62a22"))
+# (item 1863: out in the weather: bleached and yellowed, water drawn in at their edges, scored; the red one's lower corner folded over on
+# itself, its white back out, the paint under it paler (the sun's not got at the glue) and its shade; the green one's corner torn off)
+for q, (x0, y0, x1, y1) in enumerate(((-0.68, 0.79, -0.30, 0.97), (0.30, 0.79, 0.70, 0.97))):
+    c0, c1, r0, r1 = int(fx(x0)), int(fx(x1)), int(fy(y0)), int(fy(y1))
+    X, Y = bw.grid(x0, x1, y0, y1, r1 - r0, c1 - c0)
+    st = pic[r0:r1, c0:c1]
+    st = bw.over(st, bw.srgb("#e6dcc0"), 0.42 * (0.4 + bw.noise(X, Y, 0.12, 80 + q, 4)))
+    d_ = np.minimum(np.minimum(X - x0, x1 - X), np.minimum(Y - y0, y1 - Y))
+    st = bw.over(st, bw.srgb("#6d5b40"), 0.55 * np.exp(-d_ / 0.007) * bw.ease(0.35, 0.6, bw.noise(X, Y, 0.03, 82 + q, 4)))
+    st = bw.over(st, bw.srgb("#8a6a48"), 0.45 * bw.rain(X, Y, y1, 84 + q, 0.15, 0.012, 0.4))
+    st = bw.over(st, bw.srgb("#fbfaf4"), 0.8 * bw.scratches(X, Y, 86 + q, 9, (x0, x1, y0, y1), (0.03, 0.12), 0.0014))
+    under = GREEN * 0.80 * (0.95 + 0.1 * bw.noise(X, Y, 0.03, 88, 3))[..., None]
+    if q:
+        # (over a line across its lower left corner: past it nothing, this side of it the flap)
+        u_ = (X - x0) + (Y - y0) - 0.052
+        flap = (u_ > 0) & ((X - x0) < 0.052) & ((Y - y0) < 0.052)
+        st = np.where((u_ < 0)[..., None], under, st)
+        st = np.where(((u_ > 0) & (u_ < 0.062) & ((X - x0) < 0.062) & ((Y - y0) < 0.062))[..., None], st * 0.66, st)
+        st = np.where(flap[..., None], bw.srgb("#d9d4c4") * (0.86 + 0.14 * np.clip(u_ / 0.05, 0, 1))[..., None], st)
+    else:
+        torn = (x1 - X) + (y1 - Y) * 0.8 - 0.045 + 0.030 * (bw.noise(X, Y, 0.02, 90, 4) - 0.5)
+        st = np.where((torn < 0.004)[..., None], bw.srgb("#efece2") * 0.95, st)
+        st = np.where((torn < 0)[..., None], under, st)
+    pic[r0:r1, c0:c1] = st
 PIC = image("dumpster", np.clip(pic, 0, 1).astype(np.float32))
 
 # (item 1168) the bags' plastic: a picture 256 by 128, the black bags' at its left half, the white one's at its right; each a sheen pulled
@@ -246,8 +396,6 @@ BAG_PIC = image("DumpsterBags", np.clip(bagpic, 0, 1).astype(np.float32))
 M = {
     "body": pbr("Dumpster", (1, 1, 1), tex=PIC, rough=0.55),
     "bags": pbr("DumpsterBags", (1, 1, 1), tex=BAG_PIC, rough=0.35),
-    "metal": pbr("DumpsterMetal", hx("#9aa1a6"), rough=0.35, metal=0.8),
-    "rubber": pbr("DumpsterRubber", hx("#1c1c1e"), rough=0.85),
 }
 parts = []
 
@@ -295,7 +443,7 @@ def box(bm, uvl, c, size, fn, skip=()):
 
 # the places in the picture: the front's (across and up it), the back's, the sides' and the bits' (the lower right), the lids' (upper right)
 def uv_front(x, y, z):
-    return ((x + HALF_TOP) / (2 * HALF_TOP) * 0.68, (y - FOOT_Y) / (TOP_Y - FOOT_Y) * 0.48)
+    return (min(0.679, max(0.001, (x + HALF_TOP) / (2 * HALF_TOP) * 0.68)), (y - FOOT_Y) / (TOP_Y - FOOT_Y) * 0.48)
 
 
 def uv_back(x, y, z):
@@ -375,8 +523,8 @@ for corners in ([(-1, 1, 1), (1, 1, 1)], [(1, 1, 0), (-1, 1, 0)], [(-1, 1, 0), (
 # (the lip round its top: four strips standing out past the body, from 1.12 up to 1.19)
 ly0, ly1 = LIP_Y
 mid = (ly0 + ly1) / 2
-box(bm, uvl, (0, mid, front_z(mid) + LIP / 2), (2 * (HALF_TOP + LIP), ly1 - ly0, LIP), uv_side)
-box(bm, uvl, (0, mid, BACK_TOP - LIP / 2), (2 * (HALF_TOP + LIP), ly1 - ly0, LIP), uv_side)
+box(bm, uvl, (0, mid, front_z(mid) + LIP / 2), (2 * (HALF_TOP + LIP), ly1 - ly0, LIP), uv_front)
+box(bm, uvl, (0, mid, BACK_TOP - LIP / 2), (2 * (HALF_TOP + LIP), ly1 - ly0, LIP), uv_back)
 for sx in (-1, 1):
     box(bm, uvl, (sx * (HALF_TOP + LIP / 2), mid, (BACK_TOP + FRONT_TOP) / 2), (LIP, ly1 - ly0, FRONT_TOP - BACK_TOP), uv_side)
 # (item 1182: no fork pockets (a US front-loader's sleeves): a 子車's, its lifting pins' plates welded on its sides (the pins themselves
@@ -444,6 +592,12 @@ for sx in (-1, 1):
     for px in (-0.09, 0.09):
         on_top(hm + px - 0.01, hm + px + 0.01, hz - 0.012, hz + 0.012, -0.002, 0.04, lambda *_: HANDLE_UV)
     on_top(hm - 0.11, hm + 0.11, hz - 0.01, hz + 0.01, 0.028, 0.046, lambda *_: HANDLE_UV)
+    # (item 1863: the slab's edges a strip of its plain top along them, not the top's rusty edge run down them in stripes)
+    lb.faces.ensure_lookup_table()
+    for f in lb.faces[:6]:
+        f.normal_update()
+        if abs(f.normal.z) < 0.5:
+            quad_uv(f, luv, (lambda x, y, z: lid_uv(x, y, z - 0.10 + y * 0.5)) if abs(f.normal.y) > 0.5 else (lambda x, y, z: lid_uv(x - sx * (0.10 + y * 0.5), y, z)))
     o = link("DumpsterLid" + ("L" if sx < 0 else "R"), lb, M["body"])
     o.location = P(hx_, hy_, hz_)
     lid_objs.append(o)
@@ -524,29 +678,77 @@ def cylinder(bm, a, b, r, sides):
     ladder_fill(bm, list(reversed(rings[0])))
 
 
+def mapped(bm, uvl, n0, fn):
+    """the faces made since the n0-th given their places in the picture by fn(x, y, z, the face's facing)"""
+    bm.faces.ensure_lookup_table()
+    for f in bm.faces[n0:]:
+        f.normal_update()
+        for lp in f.loops:
+            co = lp.vert.co
+            lp[uvl].uv = fn(co.x, co.z, -co.y, f)
+
+
 bm = bmesh.new()
+uvl = bm.loops.layers.uv.new()
 bar_y = 1.07
 bar_z = front_z(bar_y) + 0.05
 cylinder(bm, (-HALF_TOP + 0.04, bar_y, bar_z), (HALF_TOP - 0.04, bar_y, bar_z), 0.018, 8)
+mapped(bm, uvl, 0, lambda x, y, z, f: trim_uv("bar", x / 1.72 + 0.5, (y - bar_y) / 0.036 + 0.5))
+n0 = len(bm.faces)
 for sx in (-1, 1):
     box(bm, None, (sx * (HALF_TOP - 0.10), bar_y, front_z(bar_y) + 0.025), (0.03, 0.04, 0.05), None)
 WHEELS = [(sx * 0.72, sz) for sx in (-1, 1) for sz in (BACK_FOOT + 0.12, FRONT_FOOT - 0.12)]
 for wx, wz in WHEELS:
-    # (the fork: two cheeks either side of the wheel, up to a plate under the body)
+    # (the fork: two cheeks either side of the wheel, up to a plate under the body, swivelled a little its own way as it was last left; the
+    # axle's bolt through them)
     for side in (-1, 1):
-        box(bm, None, (wx + side * (WHEEL_W / 2 + 0.008), WHEEL_R + 0.02, wz), (0.008, 0.08, 0.05), None)
-    box(bm, None, (wx, FOOT_Y - 0.008, wz), (WHEEL_W + 0.04, 0.016, 0.08), None)
+        box(bm, None, (wx + side * (WHEEL_W / 2 + 0.008), WHEEL_R + 0.028, wz), (0.008, 0.076, 0.044), None)
+        cylinder(bm, (wx + side * (WHEEL_W / 2 + 0.011), WHEEL_R, wz), (wx + side * (WHEEL_W / 2 + 0.018), WHEEL_R, wz), 0.013, 6)
+    box(bm, None, (wx, FOOT_Y - 0.008, wz), (WHEEL_W + 0.05, 0.016, 0.10), None)
+mapped(bm, uvl, n0, lambda x, y, z, f: trim_uv("fork", (x * 3.1 + z * 2.3) % 1.0 * 0.8 + 0.1, (y * 6.0 + z * 3.0) % 1.0 * 0.7 + 0.15))
 # (item 1182: the lifting pins out of their plates (the body's), one each side: a round pin, a flange at its end; the truck's arms take
 # them and turn it over into its hopper)
+n0 = len(bm.faces)
 for sx in (-1, 1):
     hp = half_at(PIN_Y) + PLATE_T
     cylinder(bm, (sx * (hp - 0.003), PIN_Y, PIN_Z), (sx * (hp + PIN_OUT), PIN_Y, PIN_Z), PIN_R, 10)
     cylinder(bm, (sx * (hp + PIN_OUT - 0.002), PIN_Y, PIN_Z), (sx * (hp + PIN_OUT + FLANGE_T), PIN_Y, PIN_Z), FLANGE_R, 12)
-link("DumpsterMetal", bm, M["metal"])
+mapped(bm, uvl, n0, lambda x, y, z, f: trim_uv("bar", 0.5 + (z - PIN_Z) * 2.6, 0.75 + (y - PIN_Y) * 3.0))
+metal = link("DumpsterMetal", bm, M["body"])
 bm = bmesh.new()
+uvl = bm.loops.layers.uv.new()
 for wx, wz in WHEELS:
-    cylinder(bm, (wx - WHEEL_W / 2, WHEEL_R, wz), (wx + WHEEL_W / 2, WHEEL_R, wz), WHEEL_R, 10)
-link("DumpsterRubber", bm, M["rubber"])
+    # (a tyre, 14 round, its shoulders cut back, its faces flat)
+    n, h_ = 14, WHEEL_W / 2
+    rs = [[bm.verts.new(P(wx + x_, WHEEL_R + r_ * math.cos(2 * math.pi * j / n), wz + r_ * math.sin(2 * math.pi * j / n))) for j in range(n)]
+          for x_, r_ in ((-h_, WHEEL_R - 0.006), (-h_ + 0.006, WHEEL_R), (h_ - 0.006, WHEEL_R), (h_, WHEEL_R - 0.006))]
+    for i in range(3):
+        for j in range(n):
+            f = bm.faces.new((rs[i][j], rs[i][(j + 1) % n], rs[i + 1][(j + 1) % n], rs[i + 1][j]))
+            for lp, (jj, q) in zip(f.loops, ((j, i), (j + 1, i), (j + 1, i + 1), (j, i + 1))):
+                lp[uvl].uv = trim_uv("tread", jj / n, (0.0, 0.18, 0.82, 1.0)[q])
+    for ring_ in (rs[-1], list(reversed(rs[0]))):
+        for f in ladder_fill(bm, ring_):
+            for lp in f.loops:
+                co = lp.vert.co
+                lp[uvl].uv = trim_uv("wheel", (-co.y - wz) / (2.1 * WHEEL_R) + 0.5, (co.z - WHEEL_R) / (2.1 * WHEEL_R) + 0.5)
+tyres = link("DumpsterRubber", bm, M["body"])
+
+
+def joined(objs, name):
+    """(item 1863) those objects one mesh (they're one material): one draw and one ink line, not one each"""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o_ in objs:
+        o_.select_set(True)
+        if o_ is not objs[0]:
+            parts.remove(o_)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.join()
+    objs[0].name = objs[0].data.name = name
+    return objs[0]
+
+
+joined([body, metal, tyres], "DumpsterBody")
 
 # ---------------------------------------------------------------- its words (item 1703): in each of the page's languages, one picture with a
 # band for each (common.py's LangDecalAtlas; the game shows the page's band, game/world/printLang); each a quad on the front, leaning out as
@@ -607,9 +809,20 @@ if PREVIEW:
     lt.data.energy = 4
     bpy.context.collection.objects.link(lt)
     lt.rotation_euler = (0.6, 0.2, 0.5)
+    for turn_ in ((0.9, 0.0, -1.0), (1.0, 0.0, 3.4)):      # (item 1863: its shaded sides seen too)
+        fl = bpy.data.objects.new("Fill", bpy.data.lights.new("Fill", "SUN"))
+        fl.data.energy = 1.4
+        bpy.context.collection.objects.link(fl)
+        fl.rotation_euler = turn_
     world = bpy.data.worlds.new("PreviewWorld")
     world.color = (0.45, 0.43, 0.4)
     bpy.context.scene.world = world
 export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "commercialDumpster.glb"),
             os.path.join(PROJECT, "blender", "dumpster.blend"), PREVIEW)
+if PREVIEW:
+    for tag, at_ in (("-side", (3.0, 1.2, 1.3)), ("-low", (1.7, 0.7, 2.4))):
+        cam.location = P(*at_)
+        cam.rotation_euler = (P(0, 0.6, 0) - cam.location).to_track_quat("-Z", "Y").to_euler()
+        bpy.context.scene.render.filepath = PREVIEW.replace(".png", tag + ".png")
+        bpy.ops.render.render(write_still=True)
 print("DUMPSTER_DONE")
