@@ -1110,9 +1110,11 @@ def bento_walls():
 # On the rice-ball counter (warmer.py's prepCounter: its own frame and units, X along it, Z toward its cook)
 # =====================================================================
 
-# (the counter's top, and what the food stands on there: the board, the leaves in the tray (Decor.tsx's PrepCounter puts the finished ones there),
-# the dishes' floors; the dishes' middles along it and across, the fillings' and the garnishes' in its middle row, the pickles' behind)
-WORK_TOP, BOARD_UP, DISH_UP = 0.992, 0.035, 0.0105
+# (the counter's top, and what the food stands on there: the leaves in the tray (Decor.tsx's PrepCounter puts the finished ones there), the dishes'
+# floors; the two just shaped along the back (along it, across, their turn); the dishes' middles along it and across, the fillings' and
+# the garnishes' in its middle row, the pickles' behind)
+WORK_TOP, DISH_UP = 0.992, 0.0105
+TWO = ((1.069, -0.268, 3), (1.312, -0.268, -4))
 FILLINGS, PICKLED, GRATED, CITRUS = ((0.325, -0.1), (0.47, -0.1), (0.615, -0.1)), (0.6, -0.32), (1.13, -0.1, 0.034), (1.31, -0.1, 0.0115)
 
 
@@ -1212,8 +1214,9 @@ def prep_pieces():
 def prep_bits():
     """where each of them is on the counter: [(its name, where)]"""
     on = lambda x, z, up, *turns, k=1.0: turned(list(turns) or "y", 0, (x, WORK_TOP + up, z), k)        # noqa: E731
-    # (two just shaped, stood on the board one behind the other, clear of the knife along its back and of the bowl of water)
-    out = [("PrepBall", on(x, z, BOARD_UP + 0.0995, ("x", 90), ("y", yaw))) for x, z, yaw in ((0.394, 0.143, 6), (0.555, 0.305, 11))]
+    # (two just shaped, stood along the back on the right, behind the grated daikon and the lemon: they were on the board, where the third cook
+    # cuts for the fryer (item 1829))
+    out = [("PrepBall", on(x, z, 0.0995, ("x", 90), ("y", yaw))) for x, z, yaw in TWO]
     (ux, uz), (sx, sz), (kx, kz) = FILLINGS
     # (the plums: three and one up on them)
     plum = 1.3

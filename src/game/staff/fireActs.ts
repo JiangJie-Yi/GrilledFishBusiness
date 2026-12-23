@@ -52,6 +52,11 @@ export function sprung(x: number, v: number, to: number, dt: number, w: number) 
  * he'd nothing else for his hands to do, and no longer than 0.64: 22 of 37 turned by themselves in a rush, his tongs carrying the next one) */
 export const TURN_FIRST = 0.55, TURN_LATE = 0.8
 export const turnsItself = (r: number, byHand: boolean) => !byHand || r >= TURN_LATE
+/** what's done on the fire, `r` of the way through its grilling (1: done, 2.2: burnt), so far on that it comes off before he takes over to its plate what's off the
+ * fire already, waiting by it or on the tray, where it cooks no further. (As his hands happened to come free, his round of the fire a moment later than the
+ * tray's: in a rush they were at those for nine seconds on end, and a sardine and a sweet potato burnt behind him) */
+export const OFF_FIRST = 1.3
+export const offFirst = (r: number) => r >= OFF_FIRST
 /** how much further on than the whole of it the flank it showed the coals first is (`lead`), `dr` of its time on from `r`: gaining `by` on it while that
  * one's to them; turned, as much slower, or as much as has the two of them even by the time it's done, turned late (no more than the whole of it goes on:
  * what's browned stays so) */

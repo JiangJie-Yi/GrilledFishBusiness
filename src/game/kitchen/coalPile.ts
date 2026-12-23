@@ -175,6 +175,12 @@ export function keepBurning(on: Burning[], keep: number, at: number) {
     next!.held = false
   }
 }
+/**
+ * How far a stick of `age` has burnt `dt` seconds on: kept burning (`held`, up to `at`), as far as that and no further, or back to it twice as fast (fanned up,
+ * the level up again); else on to its ash. (Item 1847) `dt` as the scene's clock gives it: that goes at the game's speed already. Times the speed once more,
+ * a stick was ash in half its time at x2, a third at x3.
+ */
+export const burntOn = (age: number, held: boolean, dt: number, at: number) => (!held ? age + dt : age < at ? Math.min(at, age + dt) : Math.max(at, age - 2 * dt))
 export const COAL_PER_ADD = { min: 6, max: 7 }
 
 /** a broken-off piece of a stick that has burnt through: about this round (it's thinner than the stick it came from) */

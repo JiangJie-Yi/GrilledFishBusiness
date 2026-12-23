@@ -1,6 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { CLACKS, TONGS_BEATS, TONGS_REST, TONGS_WIDE, tongsClack, tongsOpen, tongsTurning } from '@/game/staff/tongsBeat'
+import { CLACKS, SWAP_OVER, TONGS_BEATS, TONGS_REST, TONGS_WIDE, tongsClack, tongsOpen, tongsOver, tongsTurning } from '@/game/staff/tongsBeat'
+import { CREW_MOTIONS } from '@/game/staff/crewMotions'
+import { trackAt, type Channel } from '@/game/staff/acting'
 import { FLIP_S, flipAt } from '@/game/staff/fireActs'
 
 // (item 1732, the owner's 「老闆要給一個燒烤夾做使用，高級的那種」)
@@ -43,5 +45,26 @@ feature('老闆的燒烤夾：翻串時先張開、夾緊、翻完放開（第 1
     then('敲的那幾下夾子是合的', () => { for (const u of CLACKS) expect(tongsClack(u)).toBeLessThan(1e-6) })
     and('兩下之間又張開了', () => { for (let i = 1; i < CLACKS.length; i++) expect(tongsClack((CLACKS[i - 1] + CLACKS[i]) / 2)).toBeGreaterThan(TONGS_REST) })
     and('開始和結束都是平常那樣半開', () => { expect(tongsClack(0)).toBeCloseTo(TONGS_REST, 5); expect(tongsClack(1)).toBeCloseTo(TONGS_REST, 5) })
+  })
+
+  scenario('沒事的時候換一下手：夾子交給左手，右手甩一甩、擦一擦，再拿回來（第 1829 項）', ({ given, then, and }) => {
+    const M = CREW_MOTIONS.swap, at = (c: Channel, u: number) => (M.tracks[c] ? trackAt(M.tracks[c]!, u) : 0)
+    /** his two hands from his sides, as the motion has them (his own units) */
+    const right = (u: number) => [0.31 + at('rx', u), 0.26 + at('ry', u), 0.05 + at('rz', u)], left = (u: number) => [-0.31 - at('lx', u), 0.26 + at('ly', u), 0.05 + at('lz', u)]
+    const apart = (u: number) => Math.hypot(...right(u).map((v, i) => v - left(u)[i]))
+    /** how long the tongs take from the one hand to the other (s; staff/bossTongs) */
+    const GOES = 0.17
+    given('站在爐前沒事的老闆', () => {})
+    then('夾子過去、回來的那段時間，兩隻手都在胸前碰在一起', () => {
+      for (const u of SWAP_OVER) for (let k = 0; k <= 1; k += 0.25) expect(apart(u + (k * GOES) / M.s)).toBeLessThan(0.19)
+    })
+    and('中間右手是空的，離開左手去甩、去擦', () => {
+      const mid = (SWAP_OVER[0] + SWAP_OVER[1]) / 2
+      expect(tongsOver(mid)).toBe(true); expect(apart(mid)).toBeGreaterThan(0.25)
+      let went = 0
+      for (let u = SWAP_OVER[0] + 0.1; u < SWAP_OVER[1] - 0.1; u += 0.01) went += Math.hypot(...right(u + 0.01).map((v, i) => v - right(u)[i]))
+      expect(went).toBeGreaterThan(0.5)
+    })
+    and('開始之前、做完之後，夾子都在右手', () => { expect(tongsOver(0)).toBe(false); expect(tongsOver(0.9)).toBe(false); expect(tongsOver(1)).toBe(false) })
   })
 })

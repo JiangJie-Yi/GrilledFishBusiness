@@ -44,5 +44,10 @@ export function tongsClack(u: number): number {
   return k
 }
 
+/** when in the `swap` motion they go over into his other hand, and when back into his right: his hands together before him by then and for as long as it
+ * takes (its keys are timed to them) */
+export const SWAP_OVER: readonly [over: number, back: number] = [0.174, 0.767]
+export const tongsOver = (u: number) => u >= SWAP_OVER[0] && u < SWAP_OVER[1]
+
 /** how open they are in his hand: putting on or taking off (`carrying`: something in them), or standing by */
 export const tongsOpen = (holding: boolean, carrying: boolean): number => (holding ? (carrying ? 0 : 0.85) : TONGS_REST * 0.85)

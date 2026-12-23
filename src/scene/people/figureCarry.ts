@@ -68,7 +68,8 @@ export function joinFigures(who: string, fig: THREE.Object3D, root: () => THREE.
   let mesh: THREE.SkinnedMesh | null = null
   fig.traverse((o) => { if (!mesh && (o as THREE.SkinnedMesh).isSkinnedMesh) mesh = o as THREE.SkinnedMesh })
   if (!mesh) return () => {}
-  const m = mesh as THREE.SkinnedMesh, bones = m.skeleton.bones as THREE.Object3D[], marks: Figure['marks'] = []
+  // (item 1829: the parts only one of them has, put after the rest (rigidSkin's moreParts: what the third cook cuts at the board), are no part of his: they stay with his feet)
+  const m = mesh as THREE.SkinnedMesh, bones = m.skeleton.bones.filter((b) => !b.userData.more) as THREE.Object3D[], marks: Figure['marks'] = []
   for (const [name, hand] of [['head', false], ['BossHeadBone', false], ['handL', true], ['handR', true], ['BossHandL', true], ['BossHandR', true]] as const) {
     const bone = bones.findIndex((b) => b.name === name)
     if (bone >= 0) marks.push({ bone, at: middleOf(m, bone), hand })

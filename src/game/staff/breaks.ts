@@ -1,9 +1,9 @@
 // The small things someone at their post does with nothing to do for a moment (item 1829, the owner's 「目前的動作太過拘束、死板」): wipes their brow, rolls
-// their neck, clacks the tongs, bends to look at the coals, gives whoever's beside them a nod. One every ten seconds or so of standing by, none with
+// their neck, clacks the tongs or has them over into the other hand a moment, bends to look at the coals, gives whoever's beside them a nod. One every ten seconds or so of standing by, none with
 // the place busy, never the same one twice running, let go of at once when there's work. What each looks like is crewMotions'. Pure.
 
 /** each one's motion in the table (crewMotions) */
-export type BreakId = 'sweat' | 'neck' | 'clack' | 'peer' | 'nodTo' | 'reachUp'
+export type BreakId = 'sweat' | 'neck' | 'clack' | 'swap' | 'peer' | 'nodTo' | 'reachUp'
 /** one figure's: the one they're at (null: none), how long at it, how long till the next (s, of standing by), and the last */
 export type Rest = { id: BreakId | null; t: number; wait: number; last: BreakId | null }
 export const newRest = (wait = 5): Rest => ({ id: null, t: 0, wait, last: null })

@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { type Lay, SALT_FULL, SALT_REACH, SALT_TOP, type WayIn } from '@/game/kitchen/coalPile'
-import { GAME_SPEED } from '@/scene/kit/speed'
 import { charcoalMaterial, type BinchotanKit } from './binchotanModel'
 
 /**
@@ -186,7 +185,7 @@ export function coalLayer(kit: BinchotanKit) {
      * fan's on it */
     draw(coals: Iterable<CoalDrawn | undefined>, bits: Iterable<CrumbDrawn>, delta: number, fanned = false) {
       for (const b of all) b.n = 0
-      const takes = 1 - Math.exp((-delta * GAME_SPEED.value) / TAKES_S)
+      const takes = 1 - Math.exp(-delta / TAKES_S)
       let w = 0, x = 0, z = 0
       for (const c of coals) {
         if (!c) continue

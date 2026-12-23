@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { afterCharcoal, canAddCharcoal } from '@/game/money/economy'
-import { alongWay, bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, FEET, gapBetween, gatherIn, glowingFor, heightOver, holdsOf, keepBurning, lastsFor, type Lay, MAX_LAYERS, NET_Y, OVER, pieceOf, placeStick, roomFor, settleBed, settlePieces, STICK_HALF, STICK_R, sunkOf, surfaceY, throwForce, topOf, trivetGap, wayOver } from '@/game/kitchen/coalPile'
+import { alongWay, bedStick, burntOn, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, FEET, gapBetween, gatherIn, glowingFor, heightOver, holdsOf, keepBurning, lastsFor, type Lay, MAX_LAYERS, NET_Y, OVER, pieceOf, placeStick, roomFor, settleBed, settlePieces, STICK_HALF, STICK_R, sunkOf, surfaceY, throwForce, topOf, trivetGap, wayOver } from '@/game/kitchen/coalPile'
 
 const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
 const lay = (s: NonNullable<ReturnType<typeof placeStick>>): Lay => ({ x: s.x, z: s.z, yaw: s.yaw, y: s.rest.y, slope: s.rest.slope })
@@ -692,5 +692,31 @@ feature('炭火量表多少，爐上就有幾根燒紅的炭（第 199 項）', 
     given('火在一半', (w) => { w.f = 0.5 })
     when('加一把炭', (w) => { w.g = glowingFor(afterCharcoal(w.f)) - glowingFor(w.f) })
     then('多出約一把的根數（6～7 根）', (w) => { expect(w.g).toBeGreaterThanOrEqual(COAL_PER_ADD.min); expect(w.g).toBeLessThanOrEqual(COAL_PER_ADD.max) })
+  })
+})
+
+// (item 1847: ash in half its time at x2, in a third at x3; how the fire hands out its frames' time: tests/architecture)
+feature('快轉的時候，炭照遊戲的時間燒（第 1847 項）', () => {
+  // (as the fire has them, seconds: a stick's life, and how far one the fire needs burns)
+  const LAST = 300, HELD = 180
+  /** a stick `age` old burning till it's `done`, 60 frames a second at `speed`: how old it is by then, and how much of the game's time that took */
+  const burn = (speed: number, age: number, held: boolean, done: (age: number, game: number) => boolean) => {
+    let game = 0
+    while (!done(age, game)) { const delta = speed / 60; game += delta; age = burntOn(age, held, delta, HELD) }
+    return { age, game }
+  }
+  const SPEEDS = [1, 2, 3]
+  scenario('一根炭從放下到全灰，一倍、二倍、三倍速在遊戲裡一樣久', ({ given, when, then }) => {
+    given('火已經夠旺，用不到這一根', (w) => { w.held = false })
+    when('三種速度各放一根，燒到全灰', (w) => { w.took = SPEEDS.map((v) => burn(v, 0, w.held, (age) => age >= LAST).game) })
+    then('都是遊戲裡的 300 秒', (w) => { for (const s of w.took) expect(Math.abs(s - LAST)).toBeLessThan(0.1) })
+  })
+  scenario('火還用得到的炭燒到一半就留著，幾倍速都一樣', ({ given, when, then, and }) => {
+    given('火還用得到這一根', (w) => { w.held = true })
+    when('三種速度各燒遊戲裡的 600 秒', (w) => { w.left = SPEEDS.map((v) => burn(v, 0, w.held, (_, game) => game >= 600).age) })
+    then('都停在紅著的時候，沒有成灰', (w) => { expect(w.left).toEqual(SPEEDS.map(() => HELD)) })
+    and('已經開始成灰的，火又旺起來時退回去，也一樣快', (w) => {
+      for (const v of SPEEDS) expect(Math.abs(burn(v, HELD + 20, w.held, (age) => age <= HELD).game - 10)).toBeLessThan(0.1)
+    })
   })
 })

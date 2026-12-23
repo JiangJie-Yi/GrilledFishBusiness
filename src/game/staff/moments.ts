@@ -7,14 +7,16 @@ import { CHANNELS, readMotion, tidyTrack, type Channel, type Key, type Motion, t
 import { SET, TAKEN } from './crewActs'
 import { CREW_MOTIONS, type CrewMotionId } from './crewMotions'
 import { carryAt, DAB_ACT, DAB_BEATS, flipAt } from './fireActs'
+import { DOWN_AT, HELD_AT } from './floorActs'
+import { SWAP_OVER } from './tongsBeat'
 
 /** the moments of a motion, in order (0..1 of it) */
 export type Moments = readonly number[]
 /** what of a motion's keys tells them: the hand down at something (a height, or a rod's end, back at nothing); leant furthest back and furthest in, once each a round */
 type By = 'down' | 'lean'
 /** for each motion that has any: its joint that tells them and how (none: they're where the one it was changed from had them), when the job has them, and when the
- * shop's own did before they were timed over (one changed then was kept with no word of it) */
-const TOLD: Partial<Record<CrewMotionId, { c: Channel; by: By | null; job: Moments; was: Moments }>> = {
+ * shop's own did before they were timed over (one changed then was kept with no word of it); null, it was made over since and what's in it isn't what was */
+const TOLD: Partial<Record<CrewMotionId, { c: Channel; by: By | null; job: Moments; was: Moments | null }>> = {
   // (the tongs on it, let go of)
   lay: { c: 'ry', by: 'down', job: [carryAt('carry', 0), carryAt('back', 0)], was: [0, 0.58] },
   lift: { c: 'ry', by: 'down', job: [carryAt('carry', 0), carryAt('back', 0)], was: [0.25, 1] },
@@ -27,6 +29,14 @@ const TOLD: Partial<Record<CrewMotionId, { c: Channel; by: By | null; job: Momen
   skewer: { c: 'rx', by: 'down', job: [0.46, 0.94], was: [0.6] },
   // (a stick of charcoal taken and let go of: by the one motion before, from the last one let go of to this one since (coalAct))
   coal: { c: 'ry', by: null, job: [0, 0.455, 1], was: [0.2, 0.7] },
+  // (about the floor: what they've brought down on the bar; a hold of the plates they clear)
+  serve: { c: 'ry', by: 'down', job: [DOWN_AT], was: [0.55] },
+  clear: { c: 'ry', by: 'down', job: [HELD_AT], was: [0.4] },
+  // (a nod to one of their own: it was a bow from the waist and a hand waved, into whoever's beside them; the bill rung up sat at the till: stood, the whole of them over
+  // by the feet; the tongs over into the other hand and back: with the hands a forearm apart)
+  greet: { c: 'hn', by: null, job: [0.4], was: null },
+  till: { c: 'ry', by: null, job: [0.22, 0.5, 0.79], was: null },
+  swap: { c: 'ry', by: null, job: SWAP_OVER, was: null },
 }
 
 /** a hand no further than this off what it touches is at it */
@@ -107,7 +117,7 @@ export function readKept(x: unknown): Kept {
     const before = readMotion(o.old)
     if (before) k.old.set(id, before)
     const at = isMoments(o.at) ? o.at : TOLD[id]?.was, one = at ? { ...m, at } : m
-    if (playedAs(id, one)) k.changed.set(id, one)
+    if (at !== null && playedAs(id, one)) k.changed.set(id, one)
     else k.old.set(id, m)
   }
   return k

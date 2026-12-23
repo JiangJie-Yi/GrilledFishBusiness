@@ -79,4 +79,12 @@ describe('architecture', () => {
       if (args) expect(args[1], `${f.path}: ${tag.slice(0, 90)}`).toMatch(/^(?:\s*(?:'[^']*'|[\d.]+)\s*(?:,|$))*$/)
     }
   })
+  // (item 1847: scene/render/FramePacer runs the scene's clock at the game's speed, so what a useFrame's handed is the game's time as it is. Times
+  // GAME_SPEED again, the charcoal was ash in half its time at x2 and in a third at x3, and fanning it burned twice and three times as much away)
+  it("doesn't multiply a frame's delta by the game's speed: the scene's clock goes at it already", () => {
+    const twice = /\b(?:delta|cdt|dt)\s*\*\s*GAME_SPEED\b|\bGAME_SPEED\.value\s*\*\s*(?:delta|cdt|dt)\b/
+    // (a gate pushed open, the quicker the faster the game: out of the way in time either way)
+    const KNOWN = ['shops/grill/roasting/barGate.tsx']
+    for (const f of all) if (!KNOWN.includes(f.path)) for (const line of f.text.split('\n')) if (twice.test(line)) expect(line.trim(), f.path).toBe('')
+  })
 })

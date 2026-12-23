@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { actAt, CHANNELS, ofHand, REACH, stillActing, type Acting, type Channel, type Motion } from '@/game/staff/acting'
 import { CREW_MOTIONS, type CrewMotionId } from '@/game/staff/crewMotions'
-import { FREE_S, MIX_S, newGo, newPlayer, play } from '@/game/staff/player'
+import { CALLED_S, FREE_S, MIX_S, newGo, newPlayer, play } from '@/game/staff/player'
 
 const DT = 1 / 30
 const copy = (a: Acting) => ({ ...a })
@@ -55,6 +55,14 @@ feature('一個人的動作播放器', () => {
       for (let i = 0; i < 8; i++) { const a = play(w.p, w.go, chop, DT); w.after.push(a.ry - was); was = a.ry }
       expect(Math.max(...w.after)).toBeLessThanOrEqual(0.2 * 1.2 * (DT / FREE_S) + 1e-9); expect(was).toBeGreaterThan(0.15)
     })
+  })
+  scenario('手正抬在空中就被叫去拿東西：抬的那一份很快收掉，但不是一格就不見', ({ given, when, then, and }) => {
+    const w = { p: newPlayer(8), go: newGo(), up: 0, was: [] as number[] }
+    given('動作做到一半，兩隻手都抬在空中', () => { w.go.id = 'chop'; for (let i = 0; i <= 15; i++) { w.go.t = i / 30; play(w.p, w.go, chop, DT / 4) } w.up = w.p.out.ry; expect(w.up).toBeGreaterThan(0.1) })
+    when('工作要用右手', () => { w.go.free = 0; for (let i = 0; i < 16; i++) w.was.push(play(w.p, w.go, chop, DT / 4).ry) })
+    then('第一格還留著大半', () => { expect(w.was[0]).toBeGreaterThan(w.up * (1 - (DT / 4 / CALLED_S) * 1.3)) })
+    and('十分之一秒內全部收掉，手才會剛好在要拿的東西上', () => { expect(w.was[Math.ceil(CALLED_S / (DT / 4))]).toBe(0) })
+    and('另一隻手照舊', () => { expect(w.p.out.ly).toBeGreaterThan(0.1) })
   })
   scenario('一直重複的動作，一輪比一輪大一點或小一點，接得起來', ({ given, when, then, and }) => {
     const w = { rounds: [] as number[], jump: 0 }

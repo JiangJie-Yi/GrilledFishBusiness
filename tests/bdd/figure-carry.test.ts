@@ -10,13 +10,15 @@ import { carrier, joinFigures } from '@/scene/people/figureCarry'
 const FRAME = 1 / 60
 type Fig = ReturnType<typeof figure>
 
-/** one of the figures: its bones as the game has them this frame, set by `pose` */
-function figure(scene: THREE.Scene) {
+/** one of the figures: its bones as the game has them this frame, set by `pose`; `board`: a part more than the others have, by its feet (what the third cook cuts, item 1829) */
+function figure(scene: THREE.Scene, board = false) {
   const bone = (name: string, on?: THREE.Object3D) => { const b = new THREE.Bone(); b.name = name; on?.add(b); return b }
   const body = bone('body'), head = bone('head', body), hand = bone('handR', body), fan = bone('fan', hand), left = bone('handL', body)
   const ring = new THREE.Object3D(), shadow = new THREE.Object3D(), root = new THREE.Group(), model = new THREE.Group()
   hand.add(ring); ring.position.set(0, -0.05, 0)
-  const all = [body, head, hand, fan, left], g = new THREE.BufferGeometry(), at: number[] = [], skin: number[] = [], weight: number[] = []
+  const all = [body, head, hand, fan, left], more = new THREE.Bone()
+  if (board) { more.name = 'board0'; more.userData.more = true; more.position.set(0.3, 0.4, 0.5); root.add(more); all.push(more) }
+  const g = new THREE.BufferGeometry(), at: number[] = [], skin: number[] = [], weight: number[] = []
   all.forEach((_, i) => { at.push(0.01 * i, 0.05, 0); skin.push(i, 0, 0, 0); weight.push(1, 0, 0, 0) })
   g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skin, 4))
@@ -25,7 +27,7 @@ function figure(scene: THREE.Scene) {
   model.add(body, mesh); model.scale.setScalar(1.7)
   root.add(model, shadow); scene.add(root)
   mesh.bind(new THREE.Skeleton(all))
-  return { root, body, head, hand, fan, left, ring, shadow, mesh, all }
+  return { root, body, head, hand, fan, left, ring, shadow, more, mesh, all: [body, head, hand, fan, left] }
 }
 /** how it holds itself: `lean`, `squash` of the body, `tilt` of the head, where the hand is, the fan out or folded away */
 function pose(f: Fig, lean: number, squash: number, tilt: number, hand: [number, number, number], fan: number) {
@@ -41,9 +43,9 @@ const furthest = (a: number[][], b: number[][]) => Math.max(...a.map((m, i) => M
 /** how far the one of them that went furthest went (m) */
 const went = (a: number[][], b: number[][]) => Math.max(...a.map((m, i) => Math.hypot(m[12] - b[i][12], m[13] - b[i][13], m[14] - b[i][14])))
 
-/** two of them in a scene, the first shown: he holds a hand out, bent over and squashed; the other stands straight, a fan in his hand */
-function two() {
-  const scene = new THREE.Scene(), a = figure(scene), b = figure(scene), who = `t${Math.random()}`
+/** two of them in a scene, the first shown: he holds a hand out, bent over and squashed; the other stands straight, a fan in his hand (`board`: and a part more) */
+function two(board = false) {
+  const scene = new THREE.Scene(), a = figure(scene), b = figure(scene, board), who = `t${Math.random()}`
   pose(a, 0.5, 0.86, 0.5, [0.25, 0.2, 0.4], 0)
   pose(b, 0, 1.04, -0.1, [0.2, -0.1, 0.05], 1)
   b.root.visible = false
@@ -87,6 +89,28 @@ feature('換人形的那一格照上一格的樣子畫，畫完放回去（第 1
       expect(most).toBeLessThan(CARRY.hand * FRAME)
     })
     and('最多 0.7 秒就完全是第二個自己的樣子', (w) => { expect(w.n * FRAME).toBeLessThanOrEqual(CARRY.most + 2 * FRAME); w.s.stop() })
+  })
+
+  scenario('去切薯條的那一個比站在位置上的多了砧板上的東西（第 1829 項）', ({ given, when, then, and }) => {
+    given('兩個人形，第二個多一樣放在砧板上的', (w) => { w.s = two(true); w.s.frame(); w.last = w.s.frame().drawn })
+    when('換成第二個', (w) => { w.s.swap(); w.f = w.s.frame() })
+    then('身體、頭、手還是照上一格的樣子接過去', (w) => { expect(furthest(pick(w.f.drawn), pick(w.last))).toBeLessThan(1e-6) })
+    and('砧板上的那一樣留在原地，畫完也放回去', (w) => {
+      const { b, pass, now, scene } = w.s
+      scene.updateMatrixWorld(true)
+      const at = b.more.matrixWorld.toArray()
+      pass.begin(); pass.before(now() + FRAME)
+      expect(furthest([b.more.matrixWorld.toArray()], [at])).toBeLessThan(1e-9)
+      pass.after()
+      expect(furthest([b.more.matrixWorld.toArray()], [at])).toBe(0)
+    })
+    and('換回第一個也一樣接過去', (w) => {
+      for (let i = 0; i < 60; i++) w.s.frame()
+      const last = w.s.frame().drawn
+      w.s.swap()
+      expect(furthest(pick(w.s.frame().drawn), pick(last))).toBeLessThan(1e-6)
+      w.s.stop()
+    })
   })
 
   scenario('新的那一個手上才有的扇子，跟在畫出來的那隻手上', ({ given, when, then, and }) => {
