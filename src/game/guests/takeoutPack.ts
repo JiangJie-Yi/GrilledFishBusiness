@@ -6,6 +6,7 @@
 // with a rice ball and fish or meat, goes out in the compartment bento instead (shops/grill/roasting/setBento), each in a cell of its own)
 import { KITCHEN_IDS, kitchenDish } from '@/data/kitchenDishes'
 import { FOOD_KINDS } from '@/data/foodKinds'
+import { SERVED_SHAPES } from '@/data/servedShapes'
 
 /** the containers: the cedar box, the pulp clamshell, the soup's cup */
 export type Pack = 'cedar' | 'pulp' | 'cup'
@@ -35,97 +36,138 @@ const MAINS: ReadonlySet<string> = new Set(FOOD_KINDS.filter((k) => k.zh === 'æµ
 /** the cell a grilled thing is meant for in the compartment bento (setPlan may lay a vegetable past the fish, where its own cell's full) */
 export const setCellOf = (id: string): SetCell => (id === 'Onigiri' ? 'rice' : MAINS.has(id) ? 'main' : 'side')
 
-/** a grilled thing's food as it lies in the set bento (Roasting measures each kind's at the takeaway's size, its iron skewer drawn out):
- * how long along the bento, how wide across it, how high; in the box's own units (the fire's) */
+/** how much smaller what's grilled lies in a takeaway's box than on a plate (item 331: a whole saury fits its main cell's length; item 1831: the
+ * plates' food bigger, that in the boxes the size it was) */
+export const TAKEOUT_FOOD = 0.48
+/** a grilled thing's food as it lies in a takeaway's box: how long along the box, how wide across it, how high; in the box's own units (the
+ * fire's: two to the bar's metre) */
 export type LieSize = { len: number; wid: number; hi: number }
+/** (item 1824) how big a kind lies in a box at the takeaway's size: as on its plate (its model's own size, data/servedShapes: the bar's mm), a
+ * portion's own size (Dish's jitter) aside. (It was measured from the first of its kind drawn, a guess until one was: the day's first orders
+ * were planned by guesses, a set that fits put in the cedar box) */
+export function boxSize(id: string): LieSize {
+  const [len, wid, hi] = (SERVED_SHAPES[id] ?? SERVED_SHAPES.Salmon).size, k = 0.002 * TAKEOUT_FOOD
+  return { len: len * k, wid: wid * k, hi: hi * k }
+}
 /**
  * Where food can lie in the set bento's cells, in its tray's own frame (x along it, z across it toward its front, y up: blender/setbento.py
  * builds them so, its Y_SPLIT and X_SPLIT): each 5 mm in from its walls and its ridges' feet, the long ones' ends a centimetre more (clear of
  * the tray's rounded corners); the floor it's laid on (the fish's on its bamboo leaf, the vegetables' on the salad's bed) and the room over
  * that under the lid, pressed on (its dome 97 mm up, 3% down as it's pressed, 3 mm to spare). The long one 14 cm across, for a fish lying on
- * its side (a mackerel 11.4, a saury 8.3); the two behind 16.4, for a skewer of shishito lying across (15.1); the rice ball's 11 cm long, for
- * one lying on its side (10.4)
+ * its side; the two behind 16.4, for a skewer of shishito lying across; the rice ball's 11 cm long, for one lying on its side (item 1824: as
+ * their food was when it was built: a mackerel 11.4 across, 14.1 now, a rice ball 10.4 long, 11 now)
  */
 export const SET_TRAY: Readonly<Record<SetCell, { x0: number; x1: number; z0: number; z1: number; floor: number; room: number }>> = {
   main: { x0: -0.255, x1: 0.255, z0: 0.023, z1: 0.153, floor: 0.0105, room: 0.0805 },
   rice: { x0: -0.255, x1: -0.146, z0: -0.153, z1: 0.001, floor: 0.008, room: 0.083 },
   side: { x0: -0.124, x1: 0.255, z0: -0.153, z1: 0.001, floor: 0.021, room: 0.07 },
 }
-/** the smallest a set's food is planned in its bento to fit its cell, as a crowded plate's is (game/service/plateSize's crowdFor: a fifth at
- * most); an order that would need it smaller in its cedar box, as before */
-export const SET_CROWD_MIN = 0.8
-/** the smallest a portion's drawn in its bento, its kind planned to fit: Roasting sizes each to the room its place has (a portion can be a
- * fifth bigger than its kind is, Dish's jitter), no smaller than this */
+/**
+ * (item 1824) Where food can lie in the cedar box: its main cell, in the same frame (the two stand in the same place, BOX_Z0 to BOX_Z1's middle
+ * their middle; roasting/takeout builds the cell round this), a centimetre in from its walls; laid on its leaf, under its lid's top board (a cap
+ * with a rim of its own over the box's: 84 mm up, 2 to spare)
+ */
+export const CEDAR_CELL = { x0: -0.272, x1: 0.158, z0: -0.01, z1: 0.162, floor: 0.0095, room: 0.0725 } as const
+/** a cell of either box, as food's laid in it */
+export type BoxCell = SetCell | 'cedar'
+type CellRoom = { x0: number; x1: number; z0: number; z1: number; floor: number; room: number }
+export const BOX_CELL: Readonly<Record<BoxCell, CellRoom>> = { ...SET_TRAY, cedar: CEDAR_CELL }
+/** the smallest a set's food is planned in its bento to fit its cell (item 1824: a quarter smaller at most, it was a fifth: what's grilled is a
+ * good deal bigger than it was, and so still is there); an order that would need it smaller in its cedar box */
+export const SET_CROWD_MIN = 0.75
+/** the smallest a portion's drawn in its box, its kind planned to fit: Roasting sizes each to the room its place has (a portion can be a
+ * little bigger than its kind is, Dish's jitter), no smaller than this, or than it's planned */
 export const SET_CROWD_LEAST = 0.6
-/** a kind not measured yet, as the most of its cell are (a rice ball on its side, a mackerel, a skewer of shishito) */
-const SET_GUESS: Readonly<Record<SetCell, LieSize>> = { rice: { len: 0.105, wid: 0.1, hi: 0.05 }, main: { len: 0.39, wid: 0.115, hi: 0.08 }, side: { len: 0.22, wid: 0.152, hi: 0.052 } }
 /** between two things in one cell, at least */
 export const SET_GAP = 0.006
-/** where one of an order's grilled things lies in its bento: the cell it's in (a vegetable may be in the long one), its food's middle (the
+/** where one of an order's grilled things lies in its box: the cell it's in (a vegetable may be in the long one), its food's middle (the
  * tray's frame, x and z), the room it has there each way (along the bento and across it: its own and its share of what's free about it) and
- * how much smaller than the takeaway's size its cell's crowding plans it (`k`: 1 down to SET_CROWD_MIN; Roasting sizes each to its room) */
-export type SetPlace = { id: string; cell: SetCell; x: number; z: number; along: number; across: number; k: number }
+ * how much smaller than the takeaway's size it's planned (`k`: 1, or less where its cell's crowded or shallow; Roasting sizes each to its room) */
+export type SetPlace = { id: string; cell: BoxCell; x: number; z: number; along: number; across: number; k: number }
 type Laid = Omit<SetPlace, 'id' | 'cell'>
-/** what's to lie in one cell laid out in it: end to end along it (fish, skewers) or side by side across it, whichever crowds them less (k:
- * as much smaller as the cell needs, no more); spread over it, what's free shared out between them and its ends, SET_GAP between them */
-function fitCell(sizes: readonly LieSize[], r: (typeof SET_TRAY)[SetCell]): { k: number; at: Laid[] } {
-  const n = sizes.length
-  if (!n) return { k: 1, at: [] }
-  const L = r.x1 - r.x0, W = r.z1 - r.z0, gaps = SET_GAP * (n - 1)
-  let lens = 0, wids = 0, longest = 0, widest = 0, highest = 0
-  for (const s of sizes) { lens += s.len; wids += s.wid; longest = Math.max(longest, s.len); widest = Math.max(widest, s.wid); highest = Math.max(highest, s.hi) }
-  const up = r.room / highest
-  const ends = Math.min(1, (L - gaps) / lens, W / widest, up), rows = Math.min(1, (W - gaps) / wids, L / longest, up)
-  const along = ends >= rows, k = along ? ends : rows
-  const span = along ? L : W, free = Math.max(0, span - (along ? lens : wids) * k - gaps) / (n + 1)
-  let at = (along ? r.x0 : r.z0) + free
-  return { k, at: sizes.map((s) => {
-    const d = (along ? s.len : s.wid) * k, mid = at + d / 2
-    at += d + SET_GAP + free
-    // (its room that way its own and half of what's free either side of it; the other way, all the cell's)
-    return along ? { x: mid, z: (r.z0 + r.z1) / 2, along: d + free, across: W, k } : { x: (r.x0 + r.x1) / 2, z: mid, along: L, across: d + free, k }
-  }) }
+/** every way of sharing `n` things out in rows, three rows at most (no cell's deep enough for more), those in a row in the order they were asked for */
+function rowings(n: number): number[][][] {
+  let ways: number[][][] = [[]]
+  for (let i = 0; i < n; i++) ways = ways.flatMap((rows) => [...rows.map((_, j) => rows.map((r, q) => (q === j ? [...r, i] : r))), ...(rows.length < 3 ? [[...rows, [i]]] : [])])
+  return ways
 }
 /**
- * How an order's grilled things are laid in its bento (pure: Roasting measures each kind's size, `sizeOf`; a kind not seen yet as the most of
- * its cell are): each in its own cell, laid out to fit it; a vegetable that would crowd the vegetables' cell past SET_CROWD_MIN laid past the
- * fish in the long one instead, where there's room (the shortest first: a set's potato beside its saury); null if it can't go in a bento
- * (no rice ball, no fish or meat, more of any than its cell takes, or a cell still too crowded)
+ * What's to lie in one cell laid out in it: in rows along it, the rows side by side across it, shared out whichever way leaves them biggest. (Item
+ * 1824: it was all end to end or all side by side; a fish with two skewers beside it in the cedar box, laid 57 mm apart whatever their size, lay
+ * half in one another.) Each no higher than the room under the lid on its own account (a potato taller than the cell is that much smaller; what
+ * lies beside it isn't), all of them as much smaller again as the cell needs, no more; what's free shared out between them. `k`: the smallest
+ * any of them is planned
  */
-export function setPlan(orders: readonly string[], sizeOf: (id: string) => LieSize | undefined = () => undefined): SetPlace[] | null {
+function fitCell(sizes: readonly LieSize[], r: CellRoom): { k: number; at: Laid[] } {
+  if (!sizes.length) return { k: 1, at: [] }
+  const L = r.x1 - r.x0, W = r.z1 - r.z0, own = sizes.map((s) => Math.min(1, r.room / s.hi))
+  const long = (row: readonly number[]) => row.reduce((t, i) => t + sizes[i].len * own[i], 0), wide = (row: readonly number[]) => Math.max(...row.map((i) => sizes[i].wid * own[i]))
+  let k = 0, rows: number[][] = []
+  for (const way of rowings(sizes.length)) {
+    const c = Math.min(1, (W - SET_GAP * (way.length - 1)) / way.reduce((t, row) => t + wide(row), 0), ...way.map((row) => (L - SET_GAP * (row.length - 1)) / long(row)))
+    if (c > k + 1e-9) { k = c; rows = way }
+  }
+  const at: Laid[] = [], freeZ = (W - SET_GAP * (rows.length - 1) - k * rows.reduce((t, row) => t + wide(row), 0)) / rows.length
+  let z = r.z0
+  for (const row of rows) {
+    const across = wide(row) * k + freeZ, freeX = (L - SET_GAP * (row.length - 1) - k * long(row)) / row.length
+    let x = r.x0
+    for (const i of row) {
+      const along = sizes[i].len * own[i] * k + freeX
+      at[i] = { x: x + along / 2, z: z + across / 2, along, across, k: own[i] * k }
+      x += along + SET_GAP
+    }
+    z += across + SET_GAP
+  }
+  return { k: k * Math.min(...own), at }
+}
+/**
+ * How an order's grilled things are laid in its bento: each in its own cell, laid out to fit it by its size (boxSize); one of its vegetables
+ * laid past the fish in the long one instead where they all come out bigger so (a set's king oysters beside its saury); null if it can't go
+ * in a bento (no rice ball, no fish or meat, more of any than its cell takes, or a cell still too crowded)
+ */
+export function setPlan(orders: readonly string[]): SetPlace[] | null {
   const by: Record<SetCell, string[]> = { rice: [], main: [], side: [] }
   for (const id of orders) if (boxFor(id) === 'cedar') by[setCellOf(id)].push(id)
   if (!by.rice.length || !by.main.length || (Object.keys(by) as SetCell[]).some((c) => by[c].length > SET_CELLS[c])) return null
-  const size = (id: string) => sizeOf(id) ?? SET_GUESS[setCellOf(id)]
-  const fit = (c: SetCell, ids = by[c]) => fitCell(ids.map(size), SET_TRAY[c])
-  let side = fit('side')
-  while (side.k < SET_CROWD_MIN && by.side.length > 1 && by.main.length < SET_CELLS.main) {
-    const shortest = by.side.reduce((a, b) => (size(b).len < size(a).len ? b : a))
-    if (fit('main', [...by.main, shortest]).k < SET_CROWD_MIN) break
-    by.side.splice(by.side.indexOf(shortest), 1)
-    by.main.push(shortest)
-    side = fit('side')
+  let best: { big: number; plan: SetPlace[] } | null = null
+  for (let past = -1; past < (by.side.length > 1 && by.main.length < SET_CELLS.main ? by.side.length : 0); past++) {
+    const cells: Record<SetCell, string[]> = { rice: by.rice, main: past < 0 ? by.main : [...by.main, by.side[past]], side: by.side.filter((_, i) => i !== past) }
+    let k = 1
+    const plan = (['rice', 'main', 'side'] as const).flatMap((c) => {
+      const f = fitCell(cells[c].map(boxSize), SET_TRAY[c])
+      k = Math.min(k, f.k)
+      return cells[c].map((id, i): SetPlace => ({ id, cell: c, ...f.at[i] }))
+    })
+    // (how big they all come out; each in its own cell unless they'd be a twentieth bigger)
+    const big = plan.reduce((t, p) => t + p.k, 0) * (past < 0 ? 1.05 : 1)
+    if (k >= SET_CROWD_MIN && (!best || big > best.big)) best = { big, plan }
   }
-  const cells: Record<SetCell, ReturnType<typeof fitCell>> = { rice: fit('rice'), main: fit('main'), side }
-  if ((Object.keys(cells) as SetCell[]).some((c) => cells[c].k < SET_CROWD_MIN)) return null
-  return (['rice', 'main', 'side'] as const).flatMap((c) => by[c].map((id, i) => ({ id, cell: c, ...cells[c].at[i] })))
+  return best?.plan ?? null
+}
+/** (item 1824) how they're laid in the cedar box: all of them in its main cell, as big as it has room for them (however small that is: there's no
+ * other box for them) */
+export function cedarPlan(orders: readonly string[]): SetPlace[] {
+  const ids = orders.filter((id) => boxFor(id) === 'cedar')
+  const { at } = fitCell(ids.map(boxSize), CEDAR_CELL)
+  return ids.map((id, i) => ({ id, cell: 'cedar', ...at[i] }))
 }
 /** whether what's grilled of an order goes in the compartment bento: its rice (a rice ball) and a main (fish or meat) among it, as a set has
  * them (data/menu's sets: a fish, a rice ball, shishito, king oyster and a potato), and all of it fits its cells (setPlan) */
-export const setFits = (orders: readonly string[], sizeOf?: (id: string) => LieSize | undefined) => setPlan(orders, sizeOf) !== null
+export const setFits = (orders: readonly string[]) => setPlan(orders) !== null
 
 /** an order's packing: how many of its grilled pieces are laid in from the fire (Roasting's `items`), whether in the compartment bento
- * (`set`, item 1783: where each lies in it, `plan`) or the cedar box, and the dish its clamshell holds (one at most: sideAllowed lets a
+ * (`set`, item 1783) or the cedar box, where each lies in it (`plan`), and the dish its clamshell holds (one at most: sideAllowed lets a
  * takeaway have one dish from the stations) */
-export function packOf(orders: readonly string[], sizeOf?: (id: string) => LieSize | undefined): { grilled: number; set: boolean; plan: SetPlace[] | null; pulp: string | null } {
+export function packOf(orders: readonly string[]): { grilled: number; set: boolean; plan: SetPlace[]; pulp: string | null } {
   let grilled = 0, pulp: string | null = null
   for (const id of orders) {
     const b = boxFor(id)
     if (b === 'cedar') grilled++
     else if (b === 'pulp' && pulp === null) pulp = id
   }
-  const plan = grilled > 0 ? setPlan(orders, sizeOf) : null
-  return { grilled, set: plan !== null, plan, pulp }
+  const plan = setPlan(orders)
+  return { grilled, set: plan !== null, plan: plan ?? cedarPlan(orders), pulp }
 }
 
 /** whether a takeaway's all packed and can be taken out: every grilled piece laid in its cedar box, and its clamshell (if it has one) shut

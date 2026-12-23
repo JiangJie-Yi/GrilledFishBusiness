@@ -56,8 +56,9 @@ html:has(.loading-screen) { background: #24140b; }
 .loading-stage { display: grid; justify-items: center; align-content: center; padding-bottom: max(8vh, calc(100vh - 860px)); }
 /* (its own box for laying out, its size set here (the emblem's, 300 by 220 less the 10 it sits down into the name's space), and a plain
    block (not a grid): the fire, the sparks and the steam in it move every frame, and an SVG's parts moved are laid out again, the boxes
-   round them with them) */
-.fish-emblem-wrap { position: relative; width: min(300px, 64vw); aspect-ratio: 300 / 210; contain: size layout; }
+   round them with them. Only to be looked at: its glow, half again as wide as it, reaches down over the button of the word that takes the bar's
+   place (.loading-stuck), and it was the glow that was clicked, item 1845) */
+.fish-emblem-wrap { position: relative; width: min(300px, 64vw); aspect-ratio: 300 / 210; contain: size layout; pointer-events: none; }
 .fish-emblem-wrap::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: 150%; aspect-ratio: 1; translate: -50% -50%;
   background: radial-gradient(circle, rgb(255 150 60 / 0.17), rgb(255 120 40 / 0.05) 40%, transparent 66%); }
 /* (item 1228: no title over the bar any more (日式烤魚 between two fine gold lines, the owner's 「標題可以拿掉」): the bar that much further down

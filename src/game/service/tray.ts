@@ -9,18 +9,49 @@
 export type BesideFire = 'bowl' | 'tray'
 export const besideFire = (open: boolean): BesideFire => (open ? 'tray' : 'bowl')
 
-/** how many pieces lie on the tray side by side (one row, as many as the bowl held; each a place of its own, never one on another) */
+/** how many pieces lie on the tray side by side at the most (one row, as many as the bowl holds; never one on another) */
 export const TRAY_PLACES = 4
+/** (item 1831) how wide its rack is, and the tasting bowl inside, for the row on it; and the air left between two lying side by side (the
+ * fire's metres) */
+export const TRAY_WIDE = 1.0, BOWL_WIDE = 0.74, ROW_AIR = 0.012
+
+/** (item 1831) what lies in a row: how far its middle is across it from the row's, and how wide it is */
+export type InRow = { x: number; w: number }
 
 /**
- * Where a piece just done goes on the tray: the first place free (`taken`: the places in use, by what waits there for its plate and by
- * what's kept warm). The tray full, the oldest of what's kept warm is eaten by the staff to make room for a customer's (`warmOldest`: its
- * place; the customer's comes first), and with none kept warm, -1: it waits by the fire till a place is free.
+ * (Item 1831: the food is up to 33 cm across now, a yakitori 15; they lay 19 cm apart whatever they were, a fish on the next one's side) Where
+ * the next one, `w` wide, goes in a row `wide` across with `there` lying in it: the first gap it fits in, against what's beside it; with room
+ * for it in all but in no one gap, what's there is moved along to close up (`there`: where each is to be), it at the end; null, no room
  */
-export function trayPlace(taken: Iterable<number>, warmOldest: number | null = null): { place: number; eat: number | null } {
-  const used = new Set(taken)
-  for (let i = 0; i < TRAY_PLACES; i++) if (!used.has(i)) return { place: i, eat: null }
-  return warmOldest !== null ? { place: warmOldest, eat: warmOldest } : { place: -1, eat: null }
+export function rowPlace(there: readonly InRow[], w: number, wide: number): { x: number; there: number[] } | null {
+  const start = -wide / 2, stay = there.map((o) => o.x)
+  if (!there.length) return { x: start + Math.min(w, wide) / 2, there: stay }
+  if (there.reduce((s, o) => s + o.w + ROW_AIR, w) > wide + 1e-6) return null
+  const order = there.map((_, i) => i).sort((a, b) => there[a].x - there[b].x)
+  let at = start
+  for (const i of order) {
+    const { x, w: o } = there[i]
+    if (x - o / 2 - at >= w + ROW_AIR - 1e-6) return { x: at + w / 2, there: stay }
+    at = Math.max(at, x + o / 2 + ROW_AIR)
+  }
+  if (start + wide - at >= w - 1e-6) return { x: at + w / 2, there: stay }
+  at = start
+  for (const i of order) { stay[i] = at + there[i].w / 2; at += there[i].w + ROW_AIR }
+  return { x: at + w / 2, there: stay }
+}
+
+/**
+ * Where a piece just done goes on the tray (or in the tasting bowl: `wide`), `w` wide, with `there` on it: rowPlace's, no more than
+ * TRAY_PLACES of them. No room, the oldest of what's kept warm (`warm`: which of `there`, the oldest first) are eaten by the staff to make
+ * some for a customer's (`eat`), no more of them than need be; and with none of those left, null: it waits by the fire till there's room
+ */
+export function trayPlace(there: readonly InRow[], w: number, warm: readonly number[] = [], wide = TRAY_WIDE): { x: number; there: number[]; eat: number[] } | null {
+  for (let e = 0; e <= warm.length; e++) {
+    const eat = warm.slice(0, e), left = there.map((_, i) => i).filter((i) => !eat.includes(i))
+    const r = left.length < TRAY_PLACES ? rowPlace(left.map((i) => there[i]), w, wide) : null
+    if (r) return { x: r.x, there: there.map((o, i) => (left.includes(i) ? r.there[left.indexOf(i)] : o.x)), eat }
+  }
+  return null
 }
 
 /** the tongs: how long the server takes to lift a piece off the tray onto the plate (s), and to take them up first (quick, as a server

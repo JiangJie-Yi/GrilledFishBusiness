@@ -178,21 +178,22 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     // below only for a window that's put away, from when it was (game/service/closing's nightOver). By the clock alone the day's sheet came up over one of the
     // floor still sweeping every night, and on a busy one at x3 over three customers in the till's line)
     const bare = gameWatch(), away = gameWatch()
-    let setOff = gameMinutes(), awayFrom = setOff
+    let setOff = gameMinutes(), awayFrom = setOff, bareFrom = setOff
     const poll = window.setInterval(() => {
       const nowM = gameMinutes(), seen = seenNow(performance.now(), SHOP.drawnAt)
-      if (SHOP.walking.size > 0 || (seen && SHOP.inRoom > 0)) bare.again()
+      if (SHOP.walking.size > 0 || (seen && SHOP.inRoom > 0)) { bare.again(); bareFrom = nowM }
       // (item 1300: one of them at a drink of their own before they go (GuestBar3D's sipStart, half a minute and more): the cut-offs below
       // counted from when they're done, the walk home after it not cut short (they vanished on the way, the shop shut behind them))
       const busy = performance.now() - (SHOP.sipAt ?? -1e9) < 1000
       if (busy || SHOP.inRoom > 0) setOff = nowM
+      if (busy) bareFrom = nowM
       if (busy || seen) { away.again(); awayFrom = nowM }
       // (the latest by the wall's clock, 40 s from when they set off, or 45 of the game's minutes after it (item 339: it was the hour
       // customers are seen out at, so when the last were seen out at it the shop shut a moment later, whoever was still on their way out:
       // those going up the stair gone mid-walk, never reaching it). Item 838: from when they set off, not from that hour: those still
       // paying are waited for now (CLOSE_LAST), so they can set off 20 minutes after it, and tired (walking at half) they took 22 of the
       // 25 left, the shop shutting at 05:40 against a cut-off of 05:45)
-      if (nightOver({ bare: bare.gone(), seen, since: nowM - setOff, away: away.gone(), awayMin: nowM - awayFrom, late: nowM - closingAt.current })) {
+      if (nightOver({ bare: bare.gone(), bareMin: nowM - bareFrom, seen, since: nowM - setOff, away: away.gone(), awayMin: nowM - awayFrom, late: nowM - closingAt.current })) {
         window.clearInterval(poll)
         // (item 1842: with the shop on the screen there's never anyone left by then: who, if there is)
         if (import.meta.env.DEV && seen && (SHOP.walking.size > 0 || SHOP.inRoom > 0)) console.warn(`[closing] shut with ${SHOP.inRoom} customers in, and of the staff: ${[...SHOP.walking].join(', ') || 'none'}`)

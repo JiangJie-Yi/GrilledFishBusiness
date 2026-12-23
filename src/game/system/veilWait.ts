@@ -30,3 +30,16 @@ export function veilLook(w: VeilWait, now: VeilNow): 'wait' | 'ready' | 'lift' {
   if (w.held >= (now.shop ? HELD_SHOP_MS : HELD_PAGE_MS) || w.idle >= IDLE_MS) return 'lift'
   return w.held > 0 ? 'ready' : 'wait'
 }
+
+/** errors nothing caught, one after another for so long, never this long between two */
+const FAILS_MS = 5000, GAP_MS = 1000
+/**
+ * (item 1845) Whether the shop's never going to be drawn: asked at each error nothing caught while the veil's up. What throws as the shop's made is
+ * caught (ui/screens/Crash); what throws in a frame isn't, and it throws again in the next, and the next: nothing's drawn, and the veil stayed for
+ * good. A moment of them (a part not ready yet) isn't it, nor one now and then.
+ */
+export function framesFail(run: { from: number; last: number }, now: number): boolean {
+  if (now - run.last > GAP_MS) run.from = now
+  run.last = now
+  return now - run.from >= FAILS_MS
+}

@@ -37,6 +37,8 @@ export const ateAll = (s: { biting: boolean; sideUntil?: number }, now: number) 
  * were up 2 to 6 minutes after it came: an omurice left there untouched, a fish going on being bitten with no one at it
  */
 export const seenState = (state: GuestView['state'], ate: boolean): GuestView['state'] => state === 'done' && !ate ? 'eating' : state
+/** (item 1842) whether they're at their meal yet, waiting on it or eating: what comes for them after that isn't brought to them any more */
+export const atMeal = (state: GuestView['state']) => state === 'waiting' || state === 'eating'
 /**
  * (item 1530, the owner's 「這邊有Bug，剛剛客人去拿飲料，食物卻正在被吃」) A customer eats only while they're sat on their stool: off it (gone to the
  * fridge for a drink, to the toilet) what's before them waits as it is till they're back. How far into a piece they are (`eat`, 0..1) after

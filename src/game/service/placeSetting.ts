@@ -2,37 +2,47 @@
  * What stands at a customer's place on the counter, and how much room each takes (item 1689, the owner's 「注意不穿模型」: a customer's can
  * stood on the long plate's edge, another against the soy dish; the can 1.1 cm off the long plate's end and, with a bowl of miso soup set,
  * 2.8 cm into it). From the place's middle on the counter's line: `along` + toward the customer's left as they sit, `lay` + toward the cook
- * (bar.ts's PLACE). Each thing's room measured off its model: the long plate 0.30 by 0.115 (longPlate.glb; its ink outline 1.2% longer), the
- * soup bowl 0.112 across (stoveFood.glb's SoupBowl), the soy dish 0.0904 (barSetting.glb's BarSoyDishBody), a can 0.0732 (its lid,
- * dining/bottles), the widest drink stood at a place 0.09 (as the sake's spot keeps clear of it), its cup 0.064; the dishes from the stove in
- * a row in front (guestbar/service's DISH_*: a round plate 0.138 across, the omurice's oval 0.2025 by 0.1425).
+ * (bar.ts's PLACE). Each thing's room measured off its model: the plates plateSize's PLATE_DIMS and their ink round them (PLATE_INK), their
+ * corners rounded; the soup bowl 0.112 across (stoveFood.glb's SoupBowl), the soy dish 0.0904 (barSetting.glb's BarSoyDishBody), a can 0.0732
+ * (its lid, dining/bottles), the widest drink stood at a place 0.09 (as the sake's spot keeps clear of it), its cup 0.064, a bowl of rice
+ * 0.105, a tokkuri 0.08 and its cup 0.06; the dishes from the stove in a row in front (guestbar/service's DISH_*: a round plate 0.138 across,
+ * the omurice's oval 0.2025 by 0.1425).
+ * (item 1831: laid out again round the bigger plates, the wide platter 0.41 by 0.245 the biggest: the soup and the soy dish out past its rounded
+ * far corners, the drink past its end, the dishes' row and the sake further out)
  */
-import { PLATE_DIMS } from './plateSize'
+import { PLATE_DIMS, PLATE_ROUND, type PlateKind } from './plateSize'
 
 /** how far apart any two things at a place stand at the least (m) */
 export const SETTING_GAP = 0.01
 /** each round thing's half width (m) */
-export const SETTING_R = { soup: 0.056, soy: 0.0452, drink: 0.045, cup: 0.032 } as const
+export const SETTING_R = { soup: 0.056, soy: 0.0452, drink: 0.045, cup: 0.032, rice: 0.0525, sake: 0.04, sakeCup: 0.03 } as const
+/** how far a plate's ink outline is out from its edge (m; guestbar/plates) */
+export const PLATE_INK = 0.002
 /**
- * Where each stands: the soy dish behind on the customer's left (`soy`: its offset along is sauceSide's, ±0.21); the soup bowl behind on the
- * other side, out past the plate's end and back toward the lip (its face at lay 0.25), clear of the drink; the drink beside the long plate's
- * end on the soup's side, in front of the soup and behind the dishes' row; a sake's or beer's cup beside it, further out (`cup`: from the
- * drink, toward the outside along). Before item 1689 the soup stood at lay 0.13 and the drink at (-0.2, 0.08), 6.5 cm apart (their rounds
- * 9.3), and the cup 7 cm in front of the drink, in the dishes' row.
+ * Where each stands: the soy dish behind on the customer's left (`sauce`: its offset along is sauceSide's, one side or the other); the soup
+ * bowl behind on the other side, both out past the plate's far corners; the drink beside the plate's end on the soup's side, in front of the
+ * soup and behind the dishes' row; a sake's or beer's cup beside it, further out (`cup`: from the drink, toward the outside along); a tokkuri
+ * of sake where the drink is on the other side, before the soy dish, its cup before it, nearer the customer (item 1831: past the soup, its cup
+ * behind it, there was no room left by the shared basket). Before item 1689 the soup stood at lay 0.13 and the drink at (-0.2, 0.08), 6.5 cm
+ * apart (their rounds 9.3), and the cup 7 cm in front of the drink, in the dishes' row.
  */
 export const SETTING = {
-  plate: 0.04,
+  plate: 0.0375,
   chop: -0.135,
-  sauce: [0.21, 0.13] as const,
-  /** along: this many times the soy's offset, on the other side; lay */
-  soup: [-1.15, 0.18] as const,
-  /** along (on the soup's side: its sign the soup's), lay */
-  drink: [0.215, 0.07] as const,
+  /** along (on its own side: sauceSide), lay */
+  sauce: [0.235, 0.185] as const,
+  /** along (on the other side), lay */
+  soup: [0.245, 0.189] as const,
+  /** along (on the soup's side), lay */
+  drink: [0.262, 0.07] as const,
   /** from the drink: further out along, lay */
   cup: [0.08, -0.01] as const,
+  /** along (on the soy's side), lay; and its cup from it */
+  sake: [0.262, 0.07] as const,
+  sakeCup: [0, -0.085] as const,
 }
 /** the dishes from the stove: the first this far out either side of the place's middle, their row this far in front (guestbar/service) */
-export const DISH_ROW = { along: 0.24, lay: -0.06, halfRound: 0.069, halfOval: (0.27 * 0.75) / 2, halfOvalWide: (0.19 * 0.75) / 2 } as const
+export const DISH_ROW = { along: 0.286, lay: -0.06, halfRound: 0.069, halfOval: (0.27 * 0.75) / 2, halfOvalWide: (0.19 * 0.75) / 2 } as const
 
 /** where the drink and its cup stand (along, lay), the soy dish `soySide` (+1: on the customer's left, as at most places; -1 by a gate) */
 export function drinkSpots(soySide: number) {
@@ -41,34 +51,55 @@ export function drinkSpots(soySide: number) {
   const cup = [drink[0] + s * SETTING.cup[0], drink[1] + SETTING.cup[1]] as const
   return { drink, cup }
 }
-/** where the soup bowl stands (along, lay), the soy dish's offset along given (sauceSide's ±0.21) */
-export const soupSpot = (soyAlong: number) => [SETTING.soup[0] * soyAlong, SETTING.soup[1]] as const
+/** where the soup bowl stands (along, lay), the soy dish's side given (sauceSide's offset, or its sign) */
+export const soupSpot = (soySide: number) => [(soySide < 0 ? 1 : -1) * SETTING.soup[0], SETTING.soup[1]] as const
+/** where a tokkuri of sake and its cup stand (along, lay): where the drink does, on the soy's side; or, that taken, before the dishes'
+ * row on either side */
+export function sakeSpots(soySide: number) {
+  const s = soySide < 0 ? -1 : 1, { sake, sakeCup } = SETTING
+  const at = (a: number, l: number, ca: number, cl: number) => ({ sake: [a, l] as const, cup: [a + ca, l + cl] as const })
+  return [at(s * sake[0], sake[1], s * sakeCup[0], sakeCup[1]), at(s * 0.26, -0.185, -s * 0.085, 0), at(-s * 0.26, -0.185, s * 0.085, 0)]
+}
+/**
+ * Where a bowl of rice is set (along, lay), the first that's clear: in front of the plate, on the customer's left (the soy's side, as rice is
+ * laid), nearer them the deeper their plate is (`kind`), or on their right
+ */
+const RICE_AT: Record<PlateKind, readonly [number, number]> = { mame: [0.13, -0.05], round: [0.15, -0.06], long: [0.13, -0.105], wide: [0.13, -0.155] }
+export function riceSpots(kind: PlateKind, soySide: number): (readonly [number, number])[] {
+  const s = soySide < 0 ? -1 : 1, [a, l] = RICE_AT[kind]
+  return [[s * a, l], [-s * a, l], [s * a, l - 0.02], [0, l - 0.03], [s * 0.2, l - 0.02], [-s * 0.2, l - 0.02]]
+}
 
 type Round = { at: readonly [number, number]; r: number }
-type Rect = { at: readonly [number, number]; half: readonly [number, number] }
+/** `round`: its corners' radius */
+type Rect = { at: readonly [number, number]; half: readonly [number, number]; round?: number }
 /** how far apart a round thing and another round or a rectangle lying along the counter are at their nearest (negative: into each other) */
 export function gapBetween(a: Round, b: Round | Rect): number {
   if ('r' in b) return Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) - a.r - b.r
-  const da = Math.max(0, Math.abs(a.at[0] - b.at[0]) - b.half[0]), dl = Math.max(0, Math.abs(a.at[1] - b.at[1]) - b.half[1])
-  if (da === 0 && dl === 0) return -a.r - Math.min(b.half[0] - Math.abs(a.at[0] - b.at[0]), b.half[1] - Math.abs(a.at[1] - b.at[1]))
-  return Math.hypot(da, dl) - a.r
+  // (a rectangle's, its corners rounded, by how far the round's middle is from it: below 0 within it)
+  const c = b.round ?? 0, qa = Math.abs(a.at[0] - b.at[0]) - (b.half[0] - c), ql = Math.abs(a.at[1] - b.at[1]) - (b.half[1] - c)
+  return Math.hypot(Math.max(qa, 0), Math.max(ql, 0)) + Math.min(Math.max(qa, ql), 0) - c - a.r
+}
+/** a plate as it lies at a place (along the counter), its ink round it */
+export const plateShape = (kind: PlateKind): Rect => ({ at: [0, SETTING.plate], half: [PLATE_DIMS[kind].l / 2 + PLATE_INK, PLATE_DIMS[kind].w / 2 + PLATE_INK], round: PLATE_ROUND[kind] + PLATE_INK })
+/** the first dish from the stove `side` of the place (+1 the customer's left) as it stands: a round plate, or the omurice's oval */
+export const dishShape = (side: number, oval = false): Rect => {
+  const { along, lay, halfRound, halfOval, halfOvalWide } = DISH_ROW
+  return oval ? { at: [side * (along - halfRound + halfOval), lay], half: [halfOval, halfOvalWide], round: halfOvalWide } : { at: [side * along, lay], half: [halfRound, halfRound], round: halfRound }
 }
 /**
- * The rest of a place's things the drink and its cup have to keep clear of, `soySide` as drinkSpots': the long plate (the biggest, its ink
- * outline round it), the soy dish, the soup bowl, and the first dish from the stove on the drink's side (a round plate, or the omurice's
- * longer oval) and the next on the soy's side.
+ * The rest of a place's things the drink and its cup have to keep clear of, `soySide` as drinkSpots': the plate (each kind), the soy dish, the
+ * soup bowl, and the first dish from the stove, on the drink's side (a round plate, or the omurice's longer oval; one a customer: kitchen/
+ * station's sideAllowed).
  */
 export function placeThings(soySide: number): { name: string; shape: Round | Rect }[] {
-  const soyAlong = (soySide < 0 ? -1 : 1) * SETTING.sauce[0], out = soySide < 0 ? 1 : -1
-  const L = PLATE_DIMS.long, ink = 1.012
-  const firstRound = DISH_ROW.along, firstOval = DISH_ROW.along - DISH_ROW.halfRound + DISH_ROW.halfOval
+  const s = soySide < 0 ? -1 : 1
   return [
-    { name: 'long plate', shape: { at: [0, SETTING.plate], half: [(L.l * ink) / 2, (L.w * 1.03) / 2] } },
-    { name: 'soy dish', shape: { at: [soyAlong, SETTING.sauce[1]], r: SETTING_R.soy } },
-    { name: 'soup bowl', shape: { at: soupSpot(soyAlong), r: SETTING_R.soup } },
-    { name: 'dish (round)', shape: { at: [out * firstRound, DISH_ROW.lay], half: [DISH_ROW.halfRound, DISH_ROW.halfRound] } },
-    { name: 'dish (omurice)', shape: { at: [out * firstOval, DISH_ROW.lay], half: [DISH_ROW.halfOval, DISH_ROW.halfOvalWide] } },
-    { name: 'dish on the soy side', shape: { at: [-out * firstRound, DISH_ROW.lay], half: [DISH_ROW.halfRound, DISH_ROW.halfRound] } },
+    ...(['long', 'round', 'mame', 'wide'] as const).map((k) => ({ name: `${k} plate`, shape: plateShape(k) })),
+    { name: 'soy dish', shape: { at: [s * SETTING.sauce[0], SETTING.sauce[1]], r: SETTING_R.soy } },
+    { name: 'soup bowl', shape: { at: soupSpot(soySide), r: SETTING_R.soup } },
+    { name: 'dish (round)', shape: dishShape(-s) },
+    { name: 'dish (omurice)', shape: dishShape(-s, true) },
   ]
 }
 
