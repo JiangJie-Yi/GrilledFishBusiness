@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { PREP_S, PUSH_S } from '@/game/kitchen/chefFlow'
+import { LAY_DOWN } from '@/game/kitchen/armful'
 import { atItFor, boardBeat, BRING_NEXT, bringBy, broughtOf, HAND_STROKE_S, marksOf, pushesOf, readyFor, shoved, SHOVES, skewerAt, STROKE_S, strokesOf, WAY_OF, wayIn, type BoardBeat, type BoardStep, type Pushes, type Way } from '@/game/staff/boardWork'
 
 const plan = (rate: number, rods: number, began = 0) => pushesOf(PREP_S, rate, rods, began, { from: 0, each: 0 })
@@ -72,6 +73,23 @@ feature('二廚在砧板前備料、穿串', () => {
         }
       }
     })
+  })
+  scenario('只有一份要切的菜：左手放下去，右手已經握著刀，一放好就切', ({ given, when, then, and, but }) => {
+    const w = { rows: [] as { rods: number; began: number; s: number; m: [BoardStep, number][] }[] }
+    given('從冷凍櫃、桌下冰箱、布袋拿來的一份蔬菜，要穿籤的和直接上網子的', () => {})
+    when('一倍速，從他開始放下的那一刻算起', () => {
+      for (const rods of [0, 1]) for (const began of [0, 0.36, 0.42]) { const s = ready(1, rods, began); w.rows.push({ rods, began, s, m: marksOf('chop', rods, s, true).map(([a, b]) => [a, b]) }) }
+    })
+    then('每一種都來得及拿刀切', () => { for (const r of w.rows) expect(wayIn('chop', r.rods, r.s, true), `${r.rods} ${r.began}`).toBe('chop') })
+    but('等全部放好才去拿刀的話，從布袋拿來要穿籤的就來不及了（以前就是這樣，手伸去握了刀又空手回來）', () => { expect(wayIn('chop', 1, ready(1, 1, 0.36 + LAY_DOWN.s))).toBe('press') })
+    and('刀到的時候菜差不多躺好了，不會切在半空中', () => { for (const r of w.rows) { expect(r.m[0][0]).toBe('over'); expect(r.m[0][1] * r.s, `${r.rods} ${r.began}`).toBeGreaterThan(LAY_DOWN.s * 0.9) } })
+    and('至少切得完一刀，要穿籤的切完放回刀、抽籤，每一趟至少八分之一秒', () => {
+      for (const r of w.rows) for (const [i, [step, until]] of r.m.entries()) {
+        const s = (until - (i ? r.m[i - 1][1] : 0)) * r.s + (step === 'bring' ? bringBy(r.rods) * plan(1, r.rods, r.began).each : 0)
+        expect(s, `${r.rods} ${r.began} ${step}`).toBeGreaterThan(step === 'cut' ? STROKE_S - 1e-9 : 0.125)
+      }
+    })
+    and('要穿籤的照樣是切、放回刀、抽籤；不用穿的放回刀就好', () => { for (const r of w.rows) expect(r.m.map(([step]) => step)).toEqual(r.rods ? ['over', 'cut', 'holder', 'bring'] : ['over', 'cut', 'down']) })
   })
   scenario('籤是用力推進去的，不是自己長出來的', ({ given, when, then, and }) => {
     const at = (rods: number, n = 0) => Array.from({ length: 201 }, (_, i) => shoved(i / 200, n, rods))

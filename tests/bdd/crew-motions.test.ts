@@ -2,6 +2,8 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { actAt, CHANNELS, ofHand, REACH, stillActing, type Channel, type Motion } from '@/game/staff/acting'
 import { CREW_MOTION_NAMES, CREW_MOTIONS, type CrewMotionId } from '@/game/staff/crewMotions'
+import { carryAt, CARRY_S, FLIP_S, flipAt, paced } from '@/game/staff/fireActs'
+import { newGo, newPlayer, play } from '@/game/staff/player'
 
 const IDS = Object.keys(CREW_MOTIONS) as CrewMotionId[]
 /** the most a channel may go in a sixtieth of a second: past it it's a jump, not a move */
@@ -27,6 +29,26 @@ feature('動作表裡每一個動作的數值', () => {
     })
     then('手、手腕、身體、頭都在一格能動的範圍裡', () => { expect(w.bad).toEqual([]) })
     and('沒有一個關節頂到底', () => { expect([...new Set(w.over)]).toEqual([]) })
+  })
+  scenario('二倍速、最忙的時候也看得順：上火、取下、翻面，老闆的頭一格走不遠', ({ given, when, then }) => {
+    // (his head's middle 0.8 up him, him 1.586 m to one of his own units; a job's own time for each step of it, seven goes of each)
+    const HEAD = 0.8 * 158.6, far = {} as Record<string, number>
+    given('最忙，二倍速，一秒六十格', () => {})
+    when('照灶台的時間把每一種各做七次，量頭每一格走多遠', () => {
+      const jobs = { lift: [CARRY_S, carryAt], lay: [CARRY_S, carryAt], turn: [FLIP_S, flipAt] } as unknown as Record<'lift' | 'lay' | 'turn', [Record<string, number>, (step: string, t: number) => number]>
+      for (const id of ['lift', 'lay', 'turn'] as const) for (let who = 1; who < 8; who++) {
+        const [steps, at] = jobs[id], p = newPlayer(who + 0.2), go = newGo(), h = 2 / 60
+        let was: [number, number] | null = null
+        go.id = id
+        for (const step of Object.keys(steps)) for (let t = 0; t < steps[step]; t += h) {
+          paced(go, 1, 2); go.t = at(step, t)
+          const a = play(p, go, CREW_MOTIONS[id], h), up = HEAD * (1 - a.squash), now: [number, number] = [Math.sin(a.nod) * up, Math.cos(a.nod) * up]
+          if (was) far[id] = Math.max(far[id] ?? 0, Math.hypot(now[0] - was[0], now[1] - was[1]))
+          was = now
+        }
+      }
+    })
+    then('都不超過 12 公分（頭寬 86 公分）', () => { for (const id of ['lift', 'lay', 'turn']) { expect(far[id], id).toBeGreaterThan(2); expect(far[id], id).toBeLessThan(12) } })
   })
   scenario('做完會回到原來的樣子', ({ given, when, then }) => {
     given('只做一次的動作', () => {})

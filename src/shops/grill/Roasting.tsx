@@ -9,7 +9,7 @@ import { BOWL_WIDE, TONG_S, TONG_TAKE_S, TRAY_WIDE, trayPlace } from '@/game/ser
 import { CALM_ASK, CAT_FEED, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SEEN, SELF_GRILL, PLATE_DISHES, seenLately } from './bar'
 import { clearLay, eatLaid, laidPositions, planLay, stepLay } from './roasting/plateLay'
 import { asModel, drawRod, fitRod, holdRod, rodClear, rodIn, toPierce, turnOnRod } from './roasting/rod'
-import { pushInTurn, readyByThemselves, toTheBoard } from './roasting/boardHands'
+import { atHolder, pushInTurn, readyByThemselves, toTheBoard } from './roasting/boardHands'
 import { standAtFire, type Stand } from './roasting/standing'
 import { dishTitle, type DishName } from '@/game/service/plateTip'
 import { GRILL_MOST, grillDue, grillFish, grillHad, grillOffAt, grillPlanAt, type GrillPlan } from '@/game/kitchen/selfGrill'
@@ -46,7 +46,7 @@ import { businessDay, flowFor, rainAt, showerGap, stormTakeaway, typhoonPhone, w
 import { CROWD_ALL, crowdCap, crowdMask, mayComeIn, type CrowdIn } from '@/game/guests/crowdCap'
 import { setCrowdNow } from '@/ui/kit/crowdStore'
 import { stampBuffs } from '@/ui/kit/stampStore'
-import { alongWay, bedStick, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, gatherIn, glowingFor, keepBurning, lastsFor, type Lay, pieceOf, roomFor, settleBed, settlePieces, throwForce, type WayIn, wayOver } from '@/game/kitchen/coalPile'
+import { alongWay, bedStick, burntOn, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, gatherIn, glowingFor, keepBurning, lastsFor, type Lay, pieceOf, roomFor, settleBed, settlePieces, throwForce, type WayIn, wayOver } from '@/game/kitchen/coalPile'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { CHEFS } from '@/data/chefs'
@@ -133,7 +133,7 @@ import { alongOf, carryInTongs, dropIt, homeward, leaveOff, takeUp, teethNow } f
 import { CHEF_TURN, glance, leaveTurn, lookIn, nextTurn, noneDue, turnDue, turning, turnLate, turnsFirst, turnWay } from './roasting/turnOver'
 import { DABBING, dabTop, handDabs, putOn, type Spice } from './roasting/handDabs'
 import { dabWaits, inAir, letUp, type DabLot } from '@/game/staff/dabs'
-import { BOUT, busyOf, flankLead } from '@/game/staff/fireActs'
+import { BOUT, busyOf, flankLead, offFirst } from '@/game/staff/fireActs'
 import { comesOff, dueLong, isDue, leftPace, outOfHeat, takenFrom } from '@/game/staff/ownerDue'
 import { CrewWalk } from './roasting/crewWalk'
 import { TOP_AT } from './roasting/hearthGuard'
@@ -1584,7 +1584,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const ownerHere = atHisFire()
     for (let k = 0; k < READY_SLOTS; k++) { const sl = PLATING.slots[k]; if (sl?.tongs && !TONG_WAITED.has(sl)) TONG_WAITED.set(sl, now) }
     // (item 1843: nor wanted elsewhere all this while (dueLong))
-    if (STAFF_TONGS.on && space === 'open' && ownerHere && CHEF_CARRY.key === null && !turnsFirst() && !DABBING.now && T.phase === 'rest' && !dueLong(OWNER_DUE, SEEN.ms)) {
+    // (item 1829: nor with one on the fire that can't wait)
+    if (STAFF_TONGS.on && space === 'open' && ownerHere && CHEF_CARRY.key === null && !turnsFirst() && !OWNER_GRILL.late && !DABBING.now && T.phase === 'rest' && !dueLong(OWNER_DUE, SEEN.ms)) {
       let pick: { q: Piece; k: number } | null = null, pickWaited = false
       for (let k = 0; k < READY_SLOTS; k++) {
         const sl = PLATING.slots[k]
@@ -2787,6 +2788,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (r >= takenFrom(pullOf(p), !!p.outOfHeat) && comesOff(r, gone, calledLong) && (!ready || r > ready.progress / roast.times[ready.id])) ready = p
     }
     OWNER_GRILL.done = !!ready && handLive
+    OWNER_GRILL.late = !!ready && handLive && offFirst(ready.progress / roast.times[ready.id])
     // what the chef means to put on a piece: what it was ordered with, else what the notes say worked best, else
     // what suits it (a less practised hand now and then forgets: decided once per piece)
     const planOf = (p: Piece): Exclude<Seasoning, 'water'>[] => {
@@ -4731,8 +4733,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (c.tongs) continue
       if (c.bounced) {
         // (held by the fire's level: burning on short of its ash, or kindled back to it (fanned up, the level up again); else burning down)
-        const d = delta * GAME_SPEED.value
-        c.age = c.held && !c.dying ? (c.age < COAL_HOLD_S ? Math.min(COAL_HOLD_S, c.age + d) : Math.max(COAL_HOLD_S, c.age - 2 * d)) : c.age + d
+        c.age = burntOn(c.age, !!c.held && !c.dying, delta, COAL_HOLD_S)
         // (burning down: a stick of binchotan keeps its length and shape as it goes, only a little slimmer, its glow dying back at the end as it
         // greys over with ash and lies there pale until it's pushed out; pushed out by new ones, it crumbles to a puff of ash, fading away in a second and a half)
         const burnt = c.dying ? (c.dyT += delta) / 1.5 : Math.min(1, c.age / COAL_LAST_S)
@@ -4750,7 +4751,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // (burnt through near the end of its life, it gives way and breaks, the pieces falling)
         if (!c.dying && c.age / COAL_LAST_S >= 0.95) { breakStick(c); continue }
         // (item 1562: faster under the kitchen's torch's flame, by where it lies on the bed (this frame's: the coals' own))
-        c.heat = Math.min(1, c.heat + (delta * GAME_SPEED.value / COAL_KINDLE_S) * torchKindle(c.x, c.z))
+        c.heat = Math.min(1, c.heat + (delta / COAL_KINDLE_S) * torchKindle(c.x, c.z))
         // (item 1835: how that looks, each bit of it by where it lies in the fire, is coalLayer's: black, catching from its head in, red-hot under
         // a film of ash, the last third of its life the ash taking over as the glow dies back)
         c.look.lit = c.heat
@@ -4778,7 +4779,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
       // (item 1832: let go of by the irons, on its way to its place (layOn); by the game's clock, as the hand that let it go is)
       if (c.laid) {
-        const l = c.laid, u = Math.min(1, (l.t += cdt * GAME_SPEED.value) / l.s)
+        const l = c.laid, u = Math.min(1, (l.t += tick(delta)) / l.s)
         layOn(c, u)
         if (u >= 1) { c.laid = undefined; c.bounced = c.settled = true; burst(c.x, c.y, c.z); coalClink(0.25); slipTo(c, 0.3) }
         continue
@@ -4811,7 +4812,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     let crumbOld = false
     for (let ki = 0; ki < crumbList.length; ki++) {
       const k = crumbList[ki], l = k.lay
-      k.age += delta * GAME_SPEED.value
+      k.age += delta
       // (burning away where it lies: smaller, its underside where it was)
       const left = 1 - 0.28 * Math.min(1, k.age / CRUMB_FADES), at = l.y - CHUNK_R * (1 - left)
       k.m.scale.setScalar(left)
@@ -5144,7 +5145,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       toTheBoard(pieces.current, trayAt())
       for (const p of T.work) BROUGHT.add(p)
       layFrom(T.work)
-      if (fetchLive) T.began += allDown(T.work.length) * paceOfStaff(FETCHER.id)
+      // (item 1829: but what's to be cut, his right hand at the knife already: he's over it with that as it lies)
+      if (fetchLive && !atHolder()) T.began += allDown(T.work.length) * paceOfStaff(FETCHER.id)
     }
     if (fetchLive && T.phase === 'prepping') pushInTurn(performance.now())
     // (item 1831: what he has in his hands lies over them, no two in one place, kept clear of the table (inArms))
@@ -5539,7 +5541,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             // (with him away from it (washing up by hand, tasting, a drink), it waits by the fire till he's back (item 203: it went over to the
             // plating place by itself, through the air, nobody at the fire))
             const owner = atHisFire() && !dueLong(OWNER_DUE, SEEN.ms)
-            if (owner && CHEF_CARRY.key === null && !turnsFirst() && plateReady(p)) takeUp(p, 'toPlate')
+            if (owner && CHEF_CARRY.key === null && !turnsFirst() && !OWNER_GRILL.late && plateReady(p)) takeUp(p, 'toPlate')
           } else if (!SERVICE.claimed.has(p.key) && PLATING.slots[p.readyAt]?.seat !== p.seat) {
             // (its slot taken up, or freed, without it: it goes to a slot of its own again, from where it is)
             p.readyAt = undefined
@@ -5947,7 +5949,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         G.hold = C.hold
       }
       // (item 1843: whether there's anything of it for him to see to yet, a job waiting for him to be off on it (OWNER_DUE))
-      if (!ai || !active) G.done = false
+      if (!ai || !active) G.done = G.late = false
       G.toDo = there && (C.key !== null || (CHEF_TURN.key !== null && !CHEF_TURN.look) || DABBING.now !== null || now < Math.max(G.dabUntil, G.fanUntil, G.pierceUntil) || G.done)
     }
     // (item 1360: the shop shut, now and then the owner grills himself a fish to try)
@@ -5962,7 +5964,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (told.blessed !== blessed || told.music !== MUSIC.on || told.crew !== CROWD.crewFull || told.menu !== CROWD.menu || told.day !== SHOP.day) tellCrowd()
       aiClock.current += dt
       chefClock.current += dt
-      if (chefClock.current > chef.pace) {
+      // (item 1829: his hands free, at once for one that can't wait)
+      if (chefClock.current > chef.pace || (OWNER_GRILL.late && CHEF_CARRY.key === null && !turnsFirst())) {
         chefClock.current = 0
         runChef()
       }

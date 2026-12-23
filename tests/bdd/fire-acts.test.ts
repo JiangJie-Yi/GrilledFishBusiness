@@ -1,9 +1,11 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { beatsIn, BOUT, busyOf, CARRY_S, carryAt, carryFree, DAB_BEATS, flankLead, FLIP_S, flipAt, flipFree, paced, sprung, strokeSize, TURN_FIRST, TURN_LATE, turnsItself, type CarryPhase, type FlipPhase } from '@/game/staff/fireActs'
+import { beatsIn, BOUT, busyOf, CARRY_S, carryAt, carryFree, DAB_BEATS, flankLead, FLIP_S, flipAt, flipFree, OFF_FIRST, offFirst, paced, sprung, strokeSize, TURN_FIRST, TURN_LATE, turnsItself, type CarryPhase, type FlipPhase } from '@/game/staff/fireActs'
 import { CREW_MOTIONS } from '@/game/staff/crewMotions'
 import { trackAt } from '@/game/staff/acting'
 import { newGo } from '@/game/staff/player'
+import { DISHES } from '@/data/menu'
+import { roastRate } from '@/game/kitchen/fireTend'
 
 const CARRY: CarryPhase[] = ['reach', 'carry', 'place', 'back'], FLIP: FlipPhase[] = ['reach', 'twist', 'back']
 
@@ -58,6 +60,16 @@ feature('爐台前的動作怎麼疊在工作上', () => {
     and('一過五成五還沒翻，他先翻這支，再去夾下一支', () => { expect(TURN_FIRST).toBeGreaterThan(0.5); expect(TURN_FIRST).toBeLessThan(0.6) })
     but('烤到八成他還沒空，就自己翻，不讓一面烤焦', () => { expect(turnsItself(TURN_LATE, true)).toBe(true); expect(TURN_LATE).toBeLessThan(0.85) })
     and('沒有人在爐台前，一到一半就自己翻', () => { expect(turnsItself(0.5, false)).toBe(true) })
+  })
+  scenario('火上好了一陣子的先取下，托盤上等盤子的讓它先：那邊不會再熟', ({ given, when, then, and }) => {
+    const w = { left: 0, trip: 0 }
+    given('火最旺的時候，菜單上最快熟的一串', () => {
+      w.left = ((2.2 - OFF_FIRST) * Math.min(...DISHES.flatMap((d) => Object.values(d.roast?.times ?? {})))) / roastRate(1)
+      w.trip = CARRY_S.reach + CARRY_S.carry + CARRY_S.place + CARRY_S.back + FLIP_S.reach + FLIP_S.twist + FLIP_S.back
+    })
+    when('老闆的手空下來，火上有好了的，托盤上也有要上盤的', () => {})
+    then('剛好的時候照平常的順序，過了一點就先取下它', () => { expect(offFirst(1)).toBe(false); expect(offFirst(1.29)).toBe(false); expect(offFirst(1.3)).toBe(true); expect(offFirst(2)).toBe(true) })
+    and('從那時候到烤焦，還夠他做完手上這一趟、再翻完一支', () => { expect(w.left).toBeGreaterThan(w.trip) })
   })
   scenario('早翻、晚翻，烤好的時候兩面都差不多熟，烤上色的那一面不會變淡', ({ given, when, then, and }) => {
     const w = { ends: [] as number[], worst: 0 }

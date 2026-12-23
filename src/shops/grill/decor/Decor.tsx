@@ -22,7 +22,7 @@ import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
 import { brushText, signTexture } from '@/scene/props/signFont'
 import { DISHES } from '@/data/menu'
 import { storageOf } from '@/data/storage'
-import { GRATING, ONIGIRI_TRAY, OWNER_GRILL, RICE, SOUP, SAKE, SAKE_TASTED, tasteSake, ALONG, askPantry, shutPantry, COOK_NOTCH, FIRE_SHIFT, GRILL_OFFSET, KITCHEN_DROP, LAY, WORK_TOP, handOver, nameOver, SUPPLIES, anyInStock, batchOf, DRINK_BACK, GRILL_SCALE } from '@/shops/grill/bar'
+import { GRATING, ONIGIRI_TRAY, PREP_TRAY, OWNER_GRILL, RICE, SOUP, SAKE, SAKE_TASTED, tasteSake, ALONG, askPantry, shutPantry, COOK_NOTCH, FIRE_SHIFT, GRILL_OFFSET, KITCHEN_DROP, LAY, WORK_TOP, handOver, nameOver, SUPPLIES, anyInStock, batchOf, DRINK_BACK, GRILL_SCALE } from '@/shops/grill/bar'
 import { PADDLE_SCALE, usePaddleModel } from '@/shops/grill/kitchen/SideBowls'
 import { ironSkewer } from '@/shops/grill/kitchen/skewerShape'
 import { FREEZER_DEFAULT, FREEZER_MAX, FREEZER_MIN, driftTemp, stepTemp } from '@/game/stock/freezer'
@@ -1702,9 +1702,7 @@ const PREP_BOARD_X = 0.47, PREP_BOARD_Z = 0.22, PREP_TOP = WORK_TOP + 0.035
 /** (item 392) the garnishes' grater along the rice-ball counter and across it (blender/warmer.py's GX, GZ): at its right end since item 494
  * (between the cooker and the hand-water bowl it was, where the fryer stands now); in the board's row at the front since item 1132 */
 const PREP_GRATER_X = 1.22, PREP_GRATER_Z = 0.22
-/** the finished rice balls stood in the bamboo tray (blender/warmer.py's TX0 to TX1, ONI_Z): each one's middle, 9.9 over the leaf it's on */
-const PREP_TRAY = { x: 0.835, up: WORK_TOP + 0.017 + 0.099, z: [0.01, 0.16, 0.31], turn: [-0.07, 0.05, -0.03] }
-/** all that's laid out on the counter, then those, in the order they're set down (made lying: stood up, its point up) */
+/** all that's laid out on the counter, then the finished rice balls in the bamboo tray, in the order they're set down (made lying: stood up, its point up) */
 const PREP_FARE: readonly Placed[] = [['PrepFoods', new THREE.Matrix4()], ...PREP_TRAY.z.map((z, k) =>
   ['PrepBall', new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(Math.PI / 2, PREP_TRAY.turn[k], 0, 'YXZ')).setPosition(PREP_TRAY.x, PREP_TRAY.up, z)] as const)]
 /** the half daikon lying by the grater, its cut end to the cook: where its top end is (its own +y runs from that to its cut end) */
@@ -1739,7 +1737,12 @@ function PrepCounter() {
     // still without a line)
     inkModel(r, (m) => /water|bowlin|sasa|nori/i.test(m.name), { width: 0.0016, weld: true })
     plainColours(r)
-    mergeByMaterial(r)
+    // (the knife along the board's back left whole (item 1829): in the third cook's hand while he cuts there (guestbar/platerActing))
+    const knife = new THREE.Group()
+    knife.name = 'prep-knife'
+    for (const n of ['knifeblade', 'knifehandle']) { const o = r.getObjectByName(n); if (o) knife.add(o) }
+    r.add(mergeByMaterial(knife))
+    mergeByMaterial(r, (o) => /^prep-knife/.test(o.name))
     return r
   }, [gltf])
   const food = useStoveFood()
@@ -1785,6 +1788,8 @@ function PrepCounter() {
       {/* (where the third cook shapes the rice balls: the board's middle, and a step out from the counter's front before it (item 129)) */}
       <group name="prep-board" position={[PREP_BOARD_X, PREP_TOP + 0.06, PREP_BOARD_Z]} />
       <group name="prep-front" position={[PREP_BOARD_X, 0, WARMER_D / 2 + STAND_OFF]} />
+      {/* (item 1829: each place on the tray, how one stands there: where they set down the one in their hands (guestbar/platerActing)) */}
+      {PREP_TRAY.z.map((z, k) => <group key={k} name={`prep-tray${k}`} position={[PREP_TRAY.x, PREP_TRAY.up, z]} rotation={[Math.PI / 2, PREP_TRAY.turn[k], 0, 'YXZ']} />)}
       {/* (the garnishes' grater (item 392: blender/warmer.py's GX), its top's middle; and where the third cook stands to grate the daikon on it) */}
       <group name="prep-grater" position={[PREP_GRATER_X, PREP_TOP - 0.035 + 0.012, PREP_GRATER_Z]} />
       <group name="prep-garnish-front" position={[PREP_GRATER_X, 0, WARMER_D / 2 + STAND_OFF]} />

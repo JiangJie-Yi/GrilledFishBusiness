@@ -7,13 +7,15 @@ import type { Acting } from '@/game/staff/acting'
 import { newRest, restStep, type BreakId, type Rest } from '@/game/staff/breaks'
 import { BOUT, busyOf, DAB_ACT, paced, strokeSize } from '@/game/staff/fireActs'
 import { newGo, newPlayer, play, type Go, type Player } from '@/game/staff/player'
-import { tongsClack, tongsOpen, tongsTurning } from '@/game/staff/tongsBeat'
+import { tongsClack, tongsOpen, tongsOver, tongsTurning } from '@/game/staff/tongsBeat'
 import type { CrewMotionId } from '@/game/staff/crewMotions'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { motionOf } from '@/scene/people/crewMotionStore'
 import { FAN_HZ } from '@/scene/people/uchiwa'
 import { KITCHEN_FOLK, OWNER_GRILL } from '@/shops/grill/bar'
 
+/** both his hands out before him, as he stands at his fire */
+const BOTH_UP: readonly [boolean, boolean] = [true, true]
 export type BossActing = {
   player: Player
   go: Go
@@ -27,23 +29,29 @@ export type BossActing = {
   /** how long he's been fanning (s), and how big his strokes are just now */
   fan: number
   stroke: number
-  /** how open his tongs are (0..1) */
+  /** how open his tongs are (0..1); in his other hand for a moment */
   open: number
+  over: boolean
+  /** his hands out before him, his right with the tongs and his left, or down at his sides (what he does with them's laid over that) */
+  out: readonly [right: boolean, left: boolean]
   /** his head round and down to what he looks at (radians) */
   yaw: number
   dip: number
 }
 export const newBossActing = (): BossActing => ({
-  player: newPlayer(4.2), go: newGo(), rest: newRest(4), can: [], side: 1, busy: 0, rushed: false, fan: 0, stroke: 0, open: 0.3, yaw: 0, dip: 0,
+  player: newPlayer(4.2), go: newGo(), rest: newRest(4), can: [], side: 1, busy: 0, rushed: false, fan: 0, stroke: 0, open: 0.3, over: false, out: BOTH_UP, yaw: 0, dip: 0,
 })
 
 /** what each of the small things has his hands start from: his right out before him with the tongs or down at his side, his left the same */
-export const BREAK_HANDS: Record<BreakId, readonly [right: boolean, left: boolean]> = {
-  sweat: [true, false], neck: [false, false], clack: [true, false], peer: [true, true], nodTo: [false, false], reachUp: [false, false],
+const BREAK_HANDS: Record<BreakId, readonly [right: boolean, left: boolean]> = {
+  sweat: [true, false], neck: [false, false], clack: [true, false], swap: [false, false], peer: BOTH_UP, nodTo: [false, false], reachUp: [false, false],
 }
-/** the ones he can do: with the coals lit or not, with someone beside him or not */
-const CAN = [false, true].map((near) => [false, true].map((lit) =>
-  (['sweat', 'neck', 'clack', 'peer', 'nodTo', 'reachUp'] as BreakId[]).filter((b) => (near || b !== 'nodTo') && (lit || (b !== 'peer' && b !== 'sweat')))))
+/** a change of hands: from the one of these on (0..1 of it) the motion has them up before him from his sides, till the other: with the tongs there the whole
+ * way, not dipped to his side with them and up again */
+const SWAP_HAS = [0.04, 0.88] as const
+/** the ones he can do: with someone beside him or not, with the coals lit or not, with his tongs in his hand or not */
+const CAN = [false, true].map((near) => [false, true].map((lit) => [false, true].map((tongs) =>
+  (['sweat', 'neck', 'clack', 'swap', 'peer', 'nodTo', 'reachUp'] as BreakId[]).filter((b) => (near || b !== 'nodTo') && (lit || (b !== 'peer' && b !== 'sweat')) && (tongs || (b !== 'clack' && b !== 'swap'))))))
 /** the ones done to either side of him (the others by the hand that does them) */
 const EITHER: ReadonlySet<BreakId> = new Set(['neck', 'peer', 'reachUp'])
 /** how near someone's to be for a nod to them (the world's units), and how far round from where he faces, at the least and the most (radians) */
@@ -70,9 +78,10 @@ function beside(m: THREE.Object3D): number {
 }
 
 export type FireNow = {
-  /** him as he's drawn (Boss's mover); stood at his fire with nothing else he's at; his fan in his hand; the scene's clock (s) */
+  /** him as he's drawn (Boss's mover); stood at his fire with nothing else he's at, his tongs in his hand or on their rest; his fan in his hand; the scene's clock (s) */
   him: THREE.Object3D
   duty: boolean
+  tongs: boolean
   /** a feeling of his being acted out just now (item 1827): no small things meanwhile */
   feels: boolean
   fanning: boolean
@@ -87,14 +96,17 @@ export function bossActs(k: BossActing, act: string, now: FireNow, dt: number): 
   paced(go, k.busy, GAME_SPEED.value)
   const standing = now.duty && (act === 'tongs' || act === 'idle')
   let side = 0
-  if (standing && !k.rest.id && k.rest.wait <= dt) { side = beside(now.him); k.can = CAN[side ? 1 : 0][G.lit ? 1 : 0] }
+  if (standing && !k.rest.id && k.rest.wait <= dt) { side = beside(now.him); k.can = CAN[side ? 1 : 0][G.lit ? 1 : 0][now.tongs ? 1 : 0] }
   const was = k.rest.id, rest = restStep(k.rest, dt, standing && !now.feels, k.busy, k.can, longOf)
   if (rest && !was) k.side = rest === 'nodTo' ? side : EITHER.has(rest) && Math.random() < 0.5 ? -1 : 1
+  const u = rest ? k.rest.t / longOf(rest) : 0
+  k.over = rest === 'swap' && tongsOver(u)
+  k.out = !rest || (rest === 'swap' && (u < SWAP_HAS[0] || u >= SWAP_HAS[1])) ? BOTH_UP : BREAK_HANDS[rest]
   k.stroke = 0
   if (act !== 'fan' || !now.fanning) k.fan = 0
   if (rest) {
     // (what he does with a moment to himself is no quicker nor bigger for the fire's being busy)
-    go.id = rest; go.t = k.rest.t / longOf(rest); go.side = k.side; go.amp = 1; go.crisp = 0
+    go.id = rest; go.t = u; go.side = k.side; go.amp = 1; go.crisp = 0
   } else if (act === 'hold') {
     if (G.beat.id) { go.id = G.beat.id; go.t = G.beat.t; go.free = G.beat.free; go.side = G.beat.side }
   } else if (act === 'dab') {

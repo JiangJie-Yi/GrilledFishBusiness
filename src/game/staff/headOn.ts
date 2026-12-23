@@ -54,6 +54,8 @@ export interface HeadTune { r: number; barApart: number; ahead: number; back: nu
 
 /** (item 1538) a step out from where they are, looking for room in the kitchen */
 const ROOM_STEP = 0.05
+/** (item 1829) how fast they're back on their way by its end at the most (metres a second) */
+const BACK_V = 3.4
 /**
  * (item 1538) How far one at (px, pz) in the kitchen can step that way (sx, sz, a unit direction), `need` at the most: out from where they
  * are a ROOM_STEP at a time to the first spot without room (not across what stands in the way), then twice halfway back toward the last
@@ -153,7 +155,10 @@ export function headOnStep(st: HeadState, room: HeadRoom, t: HeadTune, on: boole
       want = k2; wx = side.x * k2; wz = side.z * k2
     }
   }
-  const most = t.pastV * step, tx = wx - off.x, tz = wz - off.z, tt = Math.hypot(tx, tz), f = tt > most ? most / tt : 1
+  // (item 1829: over the last of their way no further out than there's way left to come back in, sooner than `pastV` if need be: what was left of it went
+  // in their last frame, 15 cm across)
+  const over = waiting ? 0 : Math.hypot(off.x, off.z) - (Math.max(0, len - d - 0.05) / t.pastEnd) * t.r
+  const tx = wx - off.x, tz = wz - off.z, tt = Math.hypot(tx, tz), most = Math.max(t.pastV * step, Math.min(over, BACK_V * step)), f = tt > most ? most / tt : 1
   off.x += tx * f; off.z += tz * f
   return off
 }

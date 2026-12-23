@@ -99,9 +99,6 @@ export type Piece = {
   readyAt?: number
   /** drawn at the bar's size: it's been out at the plating place, so it doesn't grow back on the last hop */
   small?: boolean
-  /** (item 1333) how big it's drawn against its size at its customer's place, as the plate under it is: smaller at the plating place
-   * (guestbar/service's ON_TABLE), growing with its plate as it's taken up; eased there (from the tray by the fire, by the tongs) */
-  under?: number
   /** (item 1333) where it lies on its customer's plate (game/plateSize's plateSpotFor), and which of its kind in their order it's there for */
   spot?: PlateSpot
   spotK?: number
@@ -215,8 +212,6 @@ function PlateImpl({ position, container }: { position: [number, number, number]
   )
 }
 
-/** pieces that steam for a moment when they're served (hot fish, potatoes out of the foil) */
-export const STEAMS = /^(Fish|ExtraFish|Saury|Mackerel|Potato|SweetPotato|NetMochi)$/
 const WISP_SECONDS = 4.5
 
 /** A little steam rising off food that's just been served, fading out after a few seconds. */

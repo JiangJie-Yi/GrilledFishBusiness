@@ -19,9 +19,6 @@ export const BOWL_HANDS_ON = { v: false }
 /** (item 387) the plater's hands stirring the soup (the world's): the right on the dipper over the pot's near half, the left on its rim */
 export const STIR_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }
 export const STIR_HANDS_ON = { v: false }
-/** (items 461, 469) the third cook's hands at the stove or the fryer, in the world: on the pan's handle and by the pan */
-export const COOK_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }
-export const COOK_HANDS_ON = { v: false }
 /** (item 392) the plater's hands grating daikon at the rice-ball counter's grater (the world's): the right on the daikon, up and down the
  * grater, the left holding the grater's near end */
 export const GRATE_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }

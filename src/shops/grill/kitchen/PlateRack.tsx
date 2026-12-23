@@ -229,6 +229,25 @@ function platesOf(part: number) {
   return out
 }
 
+/** (item 1829) how wide a plate on the racks is (its radius), and how far each of a pile stands over the one under it (their metres) */
+export const RACK_PLATES = { r: PLATE_R, nest: NEST } as const
+/** (item 1829) where the lowest of the top `take` plates lies of the `n` there are on the two racks, rack `part`'s pile they come off, in its own frame, into `out`: they lie
+ * in the third cook's hands just as they did there as he takes hold of them; and the shelf it stands on (the rack's metres). (They came out of the empty gap between
+ * its two piles) */
+export function pileOf(part: number, n: number, take: number, out: THREE.Vector3): number {
+  const k = Math.max(0, Math.min(SLOTS + PILE_N * PILE_X.length, PER_RACK, n - part * PER_RACK) - 1), up = CAB + 0.0175
+  if (k < SLOTS) { out.set(slotX(k), up + SHELVES[0], 0); return out.y }
+  const pile = Math.floor((k - SLOTS) / PILE_N), j = Math.max(0, k - SLOTS - pile * PILE_N - take + 1)
+  out.set(PILE_X[pile], up + SHELVES[1] + j * NEST, 0)
+  return up + SHELVES[1]
+}
+/** ... and of the `n` on the low rack, in its own frame */
+export function lowPileOf(n: number, take: number, out: THREE.Vector3): number {
+  const k = Math.max(0, Math.min(n, LOW_FULL) - 1), pile = Math.min(1, Math.floor(k / LOW_PILE))
+  out.set(0, LOW_SHELVES[pile] + 0.002 + Math.max(0, k - pile * LOW_PILE - take + 1) * NEST, 0.01)
+  return LOW_SHELVES[pile]
+}
+
 function Plates({ design, list, geo = GEO, ink: inked = true, map }: { design: number; list: Matrix4List; geo?: THREE.BufferGeometry; ink?: boolean; map?: THREE.Texture | null }) {
   const ref = useRef<THREE.InstancedMesh>(null)
   const ink = useRef<THREE.InstancedMesh>(null)
@@ -437,6 +456,8 @@ const LOWRACK_URL = import.meta.env.BASE_URL + 'models/lowRack.glb'
 useGLTF.preload(LOWRACK_URL)
 /** its shelves' tops (blender/lowrack.py's SHELF), its depth, and how many plates a pile on each */
 const LOW_SHELVES = [0.1, 0.34], LOW_D = 0.38, LOW_PILE = LOW_FULL / 2
+/** (item 1829) the front edge of its top shelf, over the pile on the bottom one */
+export const LOW_EDGE = { y: LOW_SHELVES[1], z: LOW_D / 2 }
 const LOW_SPOTS: Spot[] = (() => {
   const out: Spot[] = []
   const q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1)
@@ -478,7 +499,8 @@ export function LowPlateRack() {
         onPointerOut={() => { if (!HOVER.paused) setTip(null) }}>
         <boxGeometry args={[0.66, 0.46, 0.42]} />
       </mesh>
-      <group name="lowrack-front" position={[0, 0, LOW_D / 2 + 0.45]} />
+      {/* (item 1829: far enough off for a stack to come out from under the top shelf and up before him: 20 cm nearer, it went up through his belly) */}
+      <group name="lowrack-front" position={[0, 0, LOW_D / 2 + 0.63]} />
       <group name="lowrack-top" position={[0, LOW_SHELVES[1] + 0.08, 0.02]} />
       <primitive object={body} />
       {whole.map((list, i) => <Plates key={`${i}-${list.length}`} design={i} list={list} ink={false} />)}

@@ -3,8 +3,8 @@
 import { NO_RAY } from '@/scene/interact/pickable'
 import { useStoveFood } from '@/shops/grill/kitchen/stoveFood'
 
-/** the rice ball between their hands (item 129), the grill's own, as big as it's served, lying flat: bare, and with its seaweed on (GuestBar3D shows
- * the one or the other) */
+/** the rice ball between their hands (item 129), the grill's own, as big as it's served, lying flat: bare, and with its seaweed on (platerActing shows
+ * the one or the other, and stands it up and rolls it over by the group they're in) */
 export function HeldRiceBall() {
   const food = useStoveFood()
   return (

@@ -50,8 +50,9 @@ export const newPlayer = (who: number): Player => ({
 /** whether there's nothing on them at all: none of the motions, and the last one's gone */
 export const atEase = (p: Player) => p.id === null && p.mix >= 1
 
-/** (s) how long it takes to go over from one motion to the next; and a hand to be free again, let go of what it touched */
-export const MIX_S = 0.24, FREE_S = 0.15
+/** (s) how long it takes to go over from one motion to the next; a hand to be free again, let go of what it touched; and to be its job's, as that calls for it (at once, one
+ * swinging by their side as they walked up to a thing was 13 cm further on in a frame as it set out for it) */
+export const MIX_S = 0.24, FREE_S = 0.15, CALLED_S = 0.1
 /** a job's gone back this far: it's at it again, another go */
 const AGAIN = 0.25
 /** how far each go's leant its own way, and its head tipped and turned (radians) */
@@ -63,6 +64,8 @@ function draw(p: Player) {
   const z = sizeOf(p.who, ++p.n)
   p.next = z.amp; p.slow = z.slow; p.nextLean = z.lean; p.nextTip = z.tip
 }
+/** those whose hands go to themselves, to their own brow, or to one another: there every time, however big they go through it (a small go put the palm into their nose, a big one up into their hair) */
+const TO_SELF: ReadonlySet<string> = new Set(['sweat', 'swap'])
 /** and begun */
 function begin(p: Player) { p.amp = p.next; p.lean = p.nextLean; p.tip = p.nextTip }
 
@@ -83,8 +86,8 @@ export function play(p: Player, go: Go, m: Motion | null, dt: number): Acting {
   }
   p.said = go.t
   p.mix = Math.min(1, p.mix + dt / MIX_S)
-  p.free = go.free < p.free ? go.free : Math.min(go.free, p.free + dt / FREE_S)
-  p.freeL = go.freeL < p.freeL ? go.freeL : Math.min(go.freeL, p.freeL + dt / FREE_S)
+  p.free = go.free < p.free ? Math.max(go.free, p.free - dt / CALLED_S) : Math.min(go.free, p.free + dt / FREE_S)
+  p.freeL = go.freeL < p.freeL ? Math.max(go.freeL, p.freeL - dt / CALLED_S) : Math.min(go.freeL, p.freeL + dt / FREE_S)
   if (m) {
     if (Number.isNaN(go.t)) p.t = m.loop ? p.t + dt / (m.s * p.slow) : Math.min(1, p.t + dt / (m.s * p.slow))
     else p.t = go.t
@@ -99,7 +102,8 @@ export function play(p: Player, go: Go, m: Motion | null, dt: number): Acting {
       tip = p.tip + (p.nextTip - p.tip) * k
       own = 1
     } else own = Math.sin(Math.PI * Math.min(1, Math.max(0, p.t)))
-    actAt(m, p.t, p.raw, amp * go.amp, 1, go.crisp, go.side)
+    const size = amp * go.amp
+    actAt(m, p.t, p.raw, size, TO_SELF.has(go.id ?? '') ? 1 / size : 1, go.crisp, go.side)
     p.raw.sway += OWN_LEAN * lean * own
     p.raw.hs += OWN_TIP * tip * own
     p.raw.ht += OWN_TIP * lean * own

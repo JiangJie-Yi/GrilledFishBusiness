@@ -32,9 +32,13 @@ export type Way = 'chop' | 'straighten' | 'gather' | 'press'
 export const WAY_OF: Record<'fish' | 'skewer' | 'veg' | 'kitchen', Way> = { fish: 'straighten', skewer: 'gather', veg: 'chop', kitchen: 'press' }
 /** how long the knife wants (s, as seen): out of the holder and over, a cut, back into it and out with the rods, till the first goes in; and with none to do */
 export const KNIFE_S = 0.75, KNIFE_LOOSE_S = 0.9
+/** ... with his right hand at the knife already as his left lays the one thing down (item 1831: laid down from his hand, it left no time for the knife, home from
+ * the sacks): over it as it's about to lie, `over` of its own s after he's begun with it; the least a cut takes, and each of the two ways between the holder and the food */
+export const HELD = { over: 0.29, cut: 0.14, way: 0.15 } as const
+const HELD_S = HELD.over + HELD.cut + 2 * HELD.way
 /** the way there's time for, `s` of it: vegetables cut only with time for the knife; pressed together by hand in a rush, or with more than one to do. (All of
  * it done quicker his hands went at 20 m/s at double speed, and there was nothing to be made out of it) */
-export const wayIn = (way: Way, rods: number, s: number): Way => (way === 'chop' && s < (rods > 0 ? KNIFE_S : KNIFE_LOOSE_S) ? 'press' : way)
+export const wayIn = (way: Way, rods: number, s: number, held = false): Way => (way === 'chop' && s < (held ? HELD_S : rods > 0 ? KNIFE_S : KNIFE_LOOSE_S) ? 'press' : way)
 
 /**
  * What he does before the first rod goes in, up to what part of that time. With the knife: reaching for it as the other hand puts the food down, over
@@ -50,13 +54,23 @@ const BY_HAND_LOOSE: Marks = [['set', 0.1], ['work', 0.96]]
 /** with no time for anything else (less than HAND_S, as seen): put down with the one hand as the other's off for the rods */
 const STRAIGHT_ON: Marks = [['holder', 0.5], ['bring', 1]]
 export const HAND_S = 0.5
-export const marksOf = (way: Way, rods: number, s: number): Marks =>
-  way === 'chop' ? (rods > 0 ? KNIFE : KNIFE_LOOSE) : rods === 0 ? BY_HAND_LOOSE : s < HAND_S ? STRAIGHT_ON : BY_HAND
+/** the knife in his hand as it's laid down (HELD); the hand at the holder and no time for the knife after all: on with a rod from there */
+const WITH_KNIFE: [BoardStep, number][] = [['over', 0], ['cut', 0], ['holder', 0], ['bring', 1]], WITH_KNIFE_LOOSE: [BoardStep, number][] = [['over', 0], ['cut', 0], ['down', 0.98]]
+const FROM_HOLDER: Marks = [['holder', 0.4], ['bring', 1]]
+/** the steps there's time for, `s` of it, `held` with his right hand at the holder already (the marks are changed in place: used at once) */
+export function marksOf(way: Way, rods: number, s: number, held = false): Marks {
+  if (way !== 'chop') return rods === 0 ? BY_HAND_LOOSE : held ? FROM_HOLDER : s < HAND_S ? STRAIGHT_ON : BY_HAND
+  if (!held) return rods > 0 ? KNIFE : KNIFE_LOOSE
+  const m = rods > 0 ? WITH_KNIFE : WITH_KNIFE_LOOSE, go = Math.max(0.2, HELD.way / s)
+  m[0][1] = Math.max(0.2, HELD.over / s)
+  if (rods > 0) { m[1][1] = 1 - 2 * go; m[2][1] = 1 - go } else m[1][1] = 0.98 - go
+  return m
+}
 /** which of them he's at, and how far through it (0..1) */
 export type BoardBeat = { step: BoardStep; k: number }
 /** ... `t` s (as seen) into it, `s` of them till the first rod's to go in, `rods` of them */
-export function boardBeat(t: number, s: number, rods: number, way: Way, out: BoardBeat): BoardBeat {
-  const at = s > 0 ? t / s : 1, marks = marksOf(way, rods, s)
+export function boardBeat(t: number, s: number, rods: number, way: Way, out: BoardBeat, held = false): BoardBeat {
+  const at = s > 0 ? t / s : 1, marks = marksOf(way, rods, s, held)
   let was = 0
   for (const [step, until] of marks) {
     if (at < until) { out.step = step; out.k = clamp((at - was) / (until - was)); return out }
@@ -70,8 +84,8 @@ export function boardBeat(t: number, s: number, rods: number, way: Way, out: Boa
 /** the least a stroke takes (s, as seen), the knife's and a bare hand's; the most of them there are to one go, of each */
 export const STROKE_S = 0.13, HAND_STROKE_S = 0.15, STROKES = 6, HAND_STROKES = 4
 /** how long he's at the food itself (s, as seen), with `s` till the first rod's to go in; none of it with no time for it */
-export function atItFor(way: Way, s: number, rods: number) {
-  const m = marksOf(way, rods, s), i = m.findIndex(([step]) => step === 'cut' || step === 'work')
+export function atItFor(way: Way, s: number, rods: number, held = false) {
+  const m = marksOf(way, rods, s, held), i = m.findIndex(([step]) => step === 'cut' || step === 'work')
   return i < 0 ? 0 : (m[i][1] - (i ? m[i - 1][1] : 0)) * s
 }
 /** and how many strokes that is: fewer with less time to it, none of them any quicker; by hand no more than wanted, each the easier for it */
@@ -85,8 +99,8 @@ export const BRING_NEXT = 0.4
 export const bringBy = (rods: number) => (rods > 1 ? BRING_NEXT : 0.2)
 /** the first one's brought from the holder, over the last of his time before it and on into that: how much of its way it's come as it starts going in
  * (`s` till then, `each` for its going in, as seen) */
-export function broughtOf(way: Way, s: number, rods: number, each: number) {
-  const m = marksOf(way, rods, s), before = (1 - (m[m.length - 2]?.[1] ?? 0)) * s
+export function broughtOf(way: Way, s: number, rods: number, each: number, held = false) {
+  const m = marksOf(way, rods, s, held), before = (1 - (m[m.length - 2]?.[1] ?? 0)) * s
   return before > 0 ? before / (before + bringBy(rods) * each) : 0
 }
 /** how far in the `n`th of `rods` rods is, `u` (0..1) of its going in: in two shoves with one to do; in one, with more */

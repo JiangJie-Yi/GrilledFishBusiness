@@ -1659,14 +1659,15 @@ export const LIP_H = 0.3
 /**
  * The chef's plating place (盛り付け), on the cook table right beside him (the owner's: no pass on the bar any more; the chef plates what's
  * grilled where he stands, sets it down ready (ORDER_READY) on the table's front edge, and a server comes into the kitchen to him for it).
- * In the scene's frame (ALONG and LAY, the table's top at y 0): where a ready plate is set down (`along`, `lay`), its clean plates' stack just
- * behind it (`stackLay`), where a server stands in front of it to take it up (`serverLay`) and where the plater sets down what they bring
- * (`platerAlong`): to the right of the tasting bowl, clear of it and of the bin behind (measured from above, 2026-11-04)
+ * In the scene's frame (ALONG and LAY, the table's top at y 0): where a ready plate is set down (`along`, `lay`), where a server stands in
+ * front of it to take it up (`serverLay`), and where the plater stands to set down the clean ones they bring, on their stack behind it
+ * (PLATE_STACK_AT; `platerAlong`, `platerLay`): out in the aisle off the table's corner (item 1829: at the table's end before the stack the low
+ * rack came up to their chest, a third of them in it)
  */
 // (item 1831: laid out again for the bigger plates, a wide platter 0.41 by 0.245 (0.82 by 0.49 here), each lying its length back across the table:
 // the first on the front edge at the table's end, clear of the iron tray by the fire (to along 2.28, its tongs' ends to 2.35))
 // (and a server 5 cm of the scene's further off its front: their empty tray held up against them clear of its edge)
-export const PLATING_SPOT = { along: 2.8, lay: 1.64, stackLay: 0.78, serverLay: 2.65, platerAlong: 3.4 }
+export const PLATING_SPOT = { along: 2.8, lay: 1.64, serverLay: 2.65, platerAlong: 3.55, platerLay: 1.41 }
 /** a place in the scene's frame (ALONG, LAY, height) into the bar's (what toGrillScene undoes) */
 const sceneToBar = (along: number, lay: number, y = 0) => new THREE.Vector3().addScaledVector(ALONG, along).addScaledVector(LAY, lay).setY(y)
   .sub(ROAST_OFFSET).divideScalar(GRILL_SCALE)
@@ -1688,15 +1689,14 @@ export const PLATE_STACK_AT: PlatingAt = { back: -0.43, across: 0 }
  * The plating place, in the bar's frame (the frame GuestBar3D walks its servers in): the ready plate's place on the table (`at`, its `top`
  * the table's top), the way its places run (`dir`, unit: back across the table from the front edge) and across it (`across`); where a
  * server stands on the kitchen's floor in front of it to take a plate up (`out`) and where the plater stands to set the clean ones down
- * (`in`), both beside the chef at his notch.
+ * (`in`), off the table's corner.
  */
 export function platingOf() {
   const top = sceneToBar(0, 0, 0).y
   const at = sceneToBar(PLATING_SPOT.along, PLATING_SPOT.lay).setY(top)
   const dir = LAY.clone().normalize(), across = ALONG.clone().normalize()
-  // (the plater sets the clean ones down standing at the table's end beside their stack, now it's behind the three places)
   return { at, top, dir, across, out: sceneToBar(PLATING_SPOT.along, PLATING_SPOT.serverLay).setY(0),
-    in: sceneToBar(PLATING_SPOT.platerAlong, PLATING_SPOT.stackLay).setY(0) }
+    in: sceneToBar(PLATING_SPOT.platerAlong, PLATING_SPOT.platerLay).setY(0) }
 }
 /** what's ready at the plating place just now: one of its slots, the seat it's for, whether a plate's laid there (the seat's plate isn't out
  * yet), and how many of its pieces are flying to it and are down on it (Roasting counts them every frame) */
@@ -2064,6 +2064,9 @@ export const KITCHEN = keep(import.meta.hot, 'KITCHEN', {
   /** (item 1006) what's left at its station to cook by itself (the fryer's basket, the soup's pot: game/station's leftToCook), the third
    * cook back to it at its end: whose, how far along (`t` of `of`), and where it's to go on the serving counter */
   left: [] as { guest: number; seat: number; id: string; station: Station; of: number; t: number; row: number; more: { guest: number; seat: number }[]; takeout?: boolean }[],
+  /** (item 1829) one of those he's on his way back to, no longer in `left`: cooking on till he's there (its basket came up out of the oil by itself as he
+   * set off for it) */
+  back: null as null | { id: string; station: Station; t: number; of: number },
   seats: new Map<number, string[]>(),
   ver: 0,
 })
@@ -2071,7 +2074,7 @@ export const KITCHEN = keep(import.meta.hot, 'KITCHEN', {
 export const cookingAt = (st: Station): { id: string; station: Station; t: number; of: number } | null => {
   if (KITCHEN.cooking?.station === st) return KITCHEN.cooking
   for (const l of KITCHEN.left) if (l.station === st) return l
-  return null
+  return KITCHEN.back?.station === st ? KITCHEN.back : null
 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __kitchen: KITCHEN })
 /**
@@ -2090,6 +2093,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * (GuestBar3D's plater), the head chef's fetcher takes an order's off it first (Roasting; with none on it, he shapes them); Decor shows as
  * many. Empty as the shop's first set out (item 229: three stood on it with no rice in stock or cooked; they're shaped from the cooker's) */
 export const ONIGIRI_TRAY = keep(import.meta.hot, 'ONIGIRI_TRAY', { n: 0 })
+/** where they stand in it, in the counter's own frame (blender/warmer.py's TX0 to TX1, ONI_Z): each one's middle, 9.9 over the leaf it's on, and its turn */
+export const PREP_TRAY = { x: 0.835, up: WORK_TOP + 0.017 + 0.099, z: [0.01, 0.16, 0.31], turn: [-0.07, 0.05, -0.03] }
 /** (item 392) the third cook grating daikon at the rice-ball counter's grater (GuestBar3D): whether now, and in the world, where the hand holds
  * the daikon's top and where its cut end is on the grater; the counter (Decor's PrepCounter) takes the daikon up into the hand by them */
 export const GRATING = keep(import.meta.hot, 'GRATING', { on: false, hand: new THREE.Vector3(), cut: new THREE.Vector3() })
@@ -2186,6 +2191,9 @@ export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, sta
   /** (item 1843) something of it still his to see to before he's off on a job of the floor's (OWNER_DUE): in his tongs, being turned over, seasoned, fanned; or done
    * on the fire and not off it yet (`done`: Roasting's runChef, each time round) */
   toDo: false, done: false,
+  /** (item 1829) one of those so far past done that it's off before he takes any other over to its plate, off the tray or held by the fire (game/staff/fireActs'
+   * offFirst): with his hands free, at once (runChef too) */
+  late: false,
   /** (item 1829) what his eyes are on: where (the world), and whether there's anything; and where what he's seasoning stands (the world: the top of it,
    * what his hand goes out over), how long he's at it (`dabUntil` less when he began, ms) */
   look: new THREE.Vector3(), looking: false, dabAt: new THREE.Vector3(), dabFor: 900 })

@@ -9,7 +9,7 @@ import { cubbyReachAt } from '@/game/kitchen/cubbyTake'
 import { clearOf, comingUp, HAND_HALF, READY_APART, READY_OUT } from '@/game/kitchen/sackTake'
 import { TRAY_AT } from '@/scene/people/StaffFigure'
 import { ALONG, FIGURES, KITCHEN_SLID, LAY } from '@/shops/grill/bar'
-import { goesOnFrom, toKnife } from './boardHands'
+import { atHolder, goesOnFrom, toItsEnd, toKnife } from './boardHands'
 import { CHEF_TRIP, CUBBY_REACH, inHandFrom, SACK_ACROSS, SACK_HAND_GAP, SACK_HEAP, SACK_LIFT_MOST, SACK_MOUTH, SACK_MOUTHS, SACK_OVER } from './crew'
 import { BOARD_COOK_AT, COOK_TABLE } from './kitchen'
 import { TABLE_T } from './common'
@@ -318,20 +318,25 @@ export function heldAt(p: Piece, frame: THREE.Object3D, out: THREE.Vector3): boo
 
 // ---- laying them down on the board, his place at it reached
 
-/** each piece being laid: from where and how it was in his hands, how long since he began, which one in turn it is */
-interface Laid { from: THREE.Vector3; q: THREE.Quaternion; t: number; n: number; box: HeldBox }
+/** each piece being laid: from where and how it was in his hands, to where, how long since he began, which one in turn it is */
+interface Laid { from: THREE.Vector3; to: THREE.Vector3; q: THREE.Quaternion; t: number; n: number; box: HeldBox }
 const LAID = new WeakMap<Piece, Laid>()
-const DOWN = { fig: null as THREE.Object3D | null, pieces: [] as Piece[], t: 0 }
+const DOWN = { fig: null as THREE.Object3D | null, pieces: [] as Piece[], a: null as Piece | null, b: null as Piece | null, t: 0, left: new THREE.Vector3(), right: new THREE.Vector3() }
+/** (item 1829) from where he had hold of it to where he lays it from (s): in one frame his hands went from the two ends of a burdock to its middle */
+const REGRIP_S = 0.14
 /** he's there with them: each laid from his hands, the one on top first */
 export function layFrom(pieces: Piece[]) {
   const order = [...pieces].sort((a, b) => (A.arm.at[A.held.indexOf(b)]?.up ?? 0) - (A.arm.at[A.held.indexOf(a)]?.up ?? 0))
   order.forEach((p, n) => {
     const box = A.boxes[A.held.indexOf(p)]
-    if (box) LAID.set(p, { from: p.node.position.clone(), q: p.node.quaternion.clone(), t: 0, n, box })
+    if (box) LAID.set(p, { from: p.node.position.clone(), to: p.node.position.clone(), q: p.node.quaternion.clone(), t: 0, n, box })
   })
   DOWN.fig = hisFigure()
   DOWN.pieces = order.filter((p) => LAID.has(p))
+  DOWN.a = DOWN.b = null
   DOWN.t = 0
+  DOWN.left.copy(HANDS.left)
+  DOWN.right.copy(HANDS.right)
 }
 /** how far down a piece is this frame (0 in his hands .. 1 lying), its place in between put on its node given where it's to lie (`at`, `q`, its
  * node's frame's; `arc` higher on the way); 1 when it isn't being laid */
@@ -339,6 +344,7 @@ export function layDown(p: Piece, dt: number, at: THREE.Vector3, q: THREE.Quater
   const L = LAID.get(p)
   if (!L) return 1
   L.t += dt
+  L.to.copy(at)
   const k = laidBy(L.t, L.n)
   p.node.position.lerpVectors(L.from, at, k)
   p.node.position.y += arc(k)
@@ -350,6 +356,14 @@ export function layDown(p: Piece, dt: number, at: THREE.Vector3, q: THREE.Quater
 const C0 = new THREE.Vector3()
 /** how low his hands go over the board: its wood, and the hand's own half */
 const OVER_WOOD = 0.047 + HAND_HALF + 0.003
+/** (item 1829) which of them each of his hands goes with: of those going furthest to its side the one laid last (picked afresh every frame by where they were
+ * just then, a hand went from one to another as they came to lie side by side, 21 cm in a frame) */
+function whichTwo() {
+  let lo = Infinity, hi = -Infinity
+  for (const p of DOWN.pieces) { const at = goesTo(p); lo = Math.min(lo, at); hi = Math.max(hi, at) }
+  for (const p of DOWN.pieces) { const at = goesTo(p); if (at < lo + 0.05) DOWN.a = p; if (at > hi - 0.05) DOWN.b = p }
+}
+const goesTo = (p: Piece) => { const L = LAID.get(p); return L ? L.to.dot(ALONG) + (L.box.right[0] + L.box.right[1]) / 2 : p.node.position.dot(ALONG) }
 /** his hands with what he's laying (the pieces moved for this frame already): under it to begin with, out from under it on his side as it comes down;
  * on one piece's two ends, or each on one of two going to either side; let go once they all lie */
 export function layHands(dt: number) {
@@ -358,8 +372,8 @@ export function layHands(dt: number) {
   DOWN.t += dt
   if (!fig.parent || DOWN.t > allDown(DOWN.pieces.length) || CHEF_TRIP.phase !== 'prepping') { DOWN.fig = null; DOWN.pieces = []; return }
   fig.getWorldPosition(P)
-  let lo = Infinity, hi = -Infinity, far = 0
-  let a: Piece | null = null, b: Piece | null = null
+  if (!DOWN.a) whichTwo()
+  let far = 0
   const middle = (p: Piece, out: THREE.Vector3) => {
     // (its box's middle, laid flat along the table: turned as it's turned now)
     const L = LAID.get(p), box = L?.box ?? A.boxes[A.held.indexOf(p)]
@@ -372,13 +386,9 @@ export function layHands(dt: number) {
     p.node.parent?.localToWorld(out)
     return out
   }
-  for (const p of DOWN.pieces) {
-    const at = middle(p, C0).dot(ALONG)
-    if (at < lo) { lo = at; a = p }
-    if (at > hi) { hi = at; b = p }
-  }
+  const { a, b } = DOWN
   if (!a || !b) return
-  const spread = Math.min(1, (hi - lo) / 0.4)
+  const spread = THREE.MathUtils.clamp((middle(b, C0).dot(ALONG) - middle(a, C0).dot(ALONG)) / 0.4, 0, 1)
   for (const [h, p, s] of [[HANDS.left, a, -1], [HANDS.right, b, 1]] as const) {
     const L = LAID.get(p), k = L ? laidBy(L.t, L.n) : 1, box = L?.box ?? A.boxes[A.held.indexOf(p)]
     const deep = box ? box.out[1] - box.out[0] : 0.1, tall = box ? box.up[1] - box.up[0] : 0.1, long = box ? box.right[1] - box.right[0] : 0.2
@@ -387,9 +397,13 @@ export function layHands(dt: number) {
     if (h.y < OVER_WOOD) h.y = OVER_WOOD
     far = Math.max(far, P.dot(LAY) - h.dot(LAY))
   }
-  his(fig)
-  // (item 1829: what he does with it goes on from there)
+  if (DOWN.t < REGRIP_S) { const k = 1 - ease(DOWN.t / REGRIP_S); HANDS.left.lerp(DOWN.left, k); HANDS.right.lerp(DOWN.right, k) }
+  // (item 1829: what he does with it goes on from there; with the knife in his right by then, that's boardHands' already, his left on its way to the thing's
+  // end as it all but lies)
+  const board = fig.userData.handsAt as typeof HANDS | undefined, withKnife = atHolder() && !!board && board !== HANDS
+  if (!withKnife) his(fig)
   goesOnFrom(fig, HANDS.right, HANDS.left)
+  if (withKnife) { HANDS.right.copy(board.left); HANDS.left.lerp(board.right, toItsEnd(DOWN.t)); fig.userData.handsAt = HANDS; fig.userData.handsKeep = false }
   // (leaning in to what's further over the board, no less than he's bent to it already)
   fig.userData.lean = Math.max((fig.userData.lean as number | undefined) ?? 0, 0.24 * Math.min(1, Math.max(0, (far - 0.7) / 0.7)) * Math.sin(Math.PI * Math.min(1, DOWN.t / allDown(DOWN.pieces.length))))
 }
