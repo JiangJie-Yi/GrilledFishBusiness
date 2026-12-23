@@ -646,9 +646,6 @@ export const SERVICE = keep(import.meta.hot, 'SERVICE', {
   /** how far the plate under each piece being carried has been turned from the way it stood at the plating place (radians about up), as the
    * server sets it down before its customer (item 228: seatTurn); what's on it turns with it (Roasting) */
   turn: new Map<string, number>(),
-  /** (item 1333) how big the plate under each piece being carried is drawn just now against its size at its customer's place: taken up off the
-   * plating place, from that place's size (guestbar/service's ON_TABLE) to its own; what's on it grows with it (Roasting) */
-  size: new Map<string, number>(),
   /** (item 1333) where each piece served through the plating place lies on its plate (game/plateSize's plateSpotFor, Roasting's): the server's
    * tray lays it there on the plate it carries, as the plating place did and its customer's place will */
   spot: new Map<string, PlateSpot>(),
@@ -1648,38 +1645,44 @@ export const LIP_H = 0.3
 /**
  * The chef's plating place (盛り付け), on the cook table right beside him (the owner's: no pass on the bar any more; the chef plates what's
  * grilled where he stands, sets it down ready (ORDER_READY) on the table's front edge, and a server comes into the kitchen to him for it).
- * In the scene's frame (ALONG and LAY, the table's top at y 0): where a ready plate is set down (`along`, `lay`), its clean plates' stack just
- * behind it (`stackLay`), where a server stands in front of it to take it up (`serverLay`) and where the plater sets down what they bring
- * (`platerAlong`): to the right of the tasting bowl, clear of it and of the bin behind (measured from above, 2026-11-04)
+ * In the scene's frame (ALONG and LAY, the table's top at y 0): where a ready plate is set down (`along`, `lay`), where a server stands in
+ * front of it to take it up (`serverLay`), and where the plater stands to set down the clean ones they bring, on their stack behind it
+ * (PLATE_STACK_AT; `platerAlong`, `platerLay`): out in the aisle off the table's corner (item 1829: at the table's end before the stack the low
+ * rack came up to their chest, a third of them in it)
  */
-export const PLATING_SPOT = { along: 2.86, lay: 1.8, stackLay: 0.75, serverLay: 2.6, platerAlong: 3.4 }
+// (item 1831: laid out again for the bigger plates, a wide platter 0.41 by 0.245 (0.82 by 0.49 here), each lying its length back across the table:
+// the first on the front edge at the table's end, clear of the iron tray by the fire (to along 2.28, its tongs' ends to 2.35))
+// (and a server 5 cm of the scene's further off its front: their empty tray held up against them clear of its edge)
+export const PLATING_SPOT = { along: 2.8, lay: 1.64, serverLay: 2.65, platerAlong: 3.55, platerLay: 1.41 }
 /** a place in the scene's frame (ALONG, LAY, height) into the bar's (what toGrillScene undoes) */
 const sceneToBar = (along: number, lay: number, y = 0) => new THREE.Vector3().addScaledVector(ALONG, along).addScaledVector(LAY, lay).setY(y)
   .sub(ROAST_OFFSET).divideScalar(GRILL_SCALE)
 /** how many plates can stand ready at the plating place at once (one seat's each: the owner's, 2026-11-10, three places, A B C, and no
- * more: what's done for a fourth waits by the fire); and where each stands (from the ready place back across the table, the bar's units:
- * a row down the table's end, the plates and what's on them clear of each other), their stack of clean plates behind them */
+ * more: what's done for a fourth waits by the fire) */
 export const READY_SLOTS = 3
-// (a plate's width and a little apart (the owner's, 2026-11-11: two plates stood in each other there, 0.32 apart and 0.46 across); the clean
-// stack beside the last of them, toward the chef (there's no room behind it for a fourth plate before the third cook's bay). A long plate
-// lies along the row, 0.255 of it on the table (0.3 at ON_TABLE's 0.85): 0.235 apart, two of them ran into each other end to end, "the
-// plates strung together" (item 250); 0.275, two centimetres between them)
-export const readyAlong = (k: number) => -0.275 * k
-export const PLATE_STACK_ALONG = readyAlong(READY_SLOTS - 1)
-export const PLATE_STACK_ACROSS = -0.24
+/** a place at the plating place from the ready plate's, the bar's units: back across the table (along `dir`: below 0, away from its front edge)
+ * and along it (`across`) */
+export type PlatingAt = { readonly back: number; readonly across: number }
+/** where each of them stands, and their stack of clean plates */
+// (a plate's width and a little apart (the owner's, 2026-11-11: two plates stood in each other there, 0.32 apart and 0.46 across). Item 1831: one
+// behind another down the table's end, 0.275 apart, they'd have run into each other half their length (a long plate's 0.39, a wide platter's
+// 0.41, each lying back across the table): the first on the front edge, the other two side by side behind it toward the chef, 1 to 2 cm
+// between any two wide ones and 2 to the iron tray in front of them; the clean stack behind the first, at the table's end, where whoever
+// brings the clean ones reaches it from)
+export const READY_AT: readonly PlatingAt[] = [{ back: 0, across: 0 }, { back: -0.43, across: -0.255 }, { back: -0.43, across: -0.515 }]
+export const PLATE_STACK_AT: PlatingAt = { back: -0.43, across: 0 }
 /**
  * The plating place, in the bar's frame (the frame GuestBar3D walks its servers in): the ready plate's place on the table (`at`, its `top`
  * the table's top), the way its places run (`dir`, unit: back across the table from the front edge) and across it (`across`); where a
  * server stands on the kitchen's floor in front of it to take a plate up (`out`) and where the plater stands to set the clean ones down
- * (`in`), both beside the chef at his notch.
+ * (`in`), off the table's corner.
  */
 export function platingOf() {
   const top = sceneToBar(0, 0, 0).y
   const at = sceneToBar(PLATING_SPOT.along, PLATING_SPOT.lay).setY(top)
   const dir = LAY.clone().normalize(), across = ALONG.clone().normalize()
-  // (the plater sets the clean ones down standing at the table's end beside their stack, now it's behind the three places)
   return { at, top, dir, across, out: sceneToBar(PLATING_SPOT.along, PLATING_SPOT.serverLay).setY(0),
-    in: sceneToBar(PLATING_SPOT.platerAlong, PLATING_SPOT.stackLay).setY(0) }
+    in: sceneToBar(PLATING_SPOT.platerAlong, PLATING_SPOT.platerLay).setY(0) }
 }
 /** what's ready at the plating place just now: one of its slots, the seat it's for, whether a plate's laid there (the seat's plate isn't out
  * yet), and how many of its pieces are flying to it and are down on it (Roasting counts them every frame) */
@@ -1693,8 +1696,11 @@ export type ReadyPlate = { seat: number; plate: boolean; flying: number; landed:
  * seat's food on it; GuestBar3D draws the plate and has a server come for it, the slot freed as it's taken up)
  */
 export const PLATING = keep(import.meta.hot, 'PLATING', { stock: 0, coming: 0, slots: Array.from({ length: READY_SLOTS }, () => null as ReadyPlate | null) })
-/** which end of a plated piece its head is at (Roasting's flatQ lays its stick's top end toward the way it's laid, 1, or its foot, -1) */
-const HEAD_END = 1
+/** which way a plate's turned as it's set down before its customer: what lay toward the table's front at the plating place (`dir`, the stick's
+ * top end: Roasting's flatQ) toward their left (1) or their right (-1) */
+// (item 1831: -1, so a plate is drawn and planned as its customer sees it, its +x their right and its +z toward them (game/service/plateSize), and
+// a whole fish, its head at the stick's foot, has it on their left; with 1 it lay with its head on their right)
+const HEAD_END = -1
 /**
  * A plate set down before its customer (item 228): turned from the way it stood at the plating place (what's on it lying back across the
  * cook table, the plating place's `dir`) to lie along their counter, a fish's head on their left (the place's +along: PLACE), as a long
@@ -1821,9 +1827,10 @@ export const PLATER_OUT: { id: string | null } = keep(import.meta.hot, 'PLATER_O
  * `heldFrom`, since when they've waited for it (-1: not), not for ever (GuestBar3D's RUNNER_HOLD_MS: what's wanted may be none he can take);
  * `queued`, how many of the orders wait in their stores for the second cook (Roasting): the torch (kitchen/torch, item 1562) calls him only
  * with none
+ * (item 1842) `stays`: there's some of the closing up left for him with the shop left: not off home yet (CrewWalk), back out to it from his board
  */
 export const HELPER_OUT = keep(import.meta.hot, 'HELPER_OUT', { id: null as string | null, home: new THREE.Vector3(), face: new THREE.Vector3(0, 0, 1),
-  homeSet: false, atBoard: false, spareAt: -Infinity, wanted: false, heldFrom: -1, queued: 0 })
+  homeSet: false, atBoard: false, spareAt: -Infinity, wanted: false, heldFrom: -1, queued: 0, stays: false })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __helperOut: HELPER_OUT })
 /** the dish dryer in the sink's cabinet (game/plates' Dryer: what's in it, its time left); `open`, its door down (0..1) to load or unload it
  * (Sink.tsx draws it, GuestBar3D runs it) */
@@ -2053,6 +2060,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * (GuestBar3D's plater), the head chef's fetcher takes an order's off it first (Roasting; with none on it, he shapes them); Decor shows as
  * many. Empty as the shop's first set out (item 229: three stood on it with no rice in stock or cooked; they're shaped from the cooker's) */
 export const ONIGIRI_TRAY = keep(import.meta.hot, 'ONIGIRI_TRAY', { n: 0 })
+/** where they stand in it, in the counter's own frame (blender/warmer.py's TX0 to TX1, ONI_Z): each one's middle, 9.9 over the leaf it's on, and its turn */
+export const PREP_TRAY = { x: 0.835, up: WORK_TOP + 0.017 + 0.099, z: [0.01, 0.16, 0.31], turn: [-0.07, 0.05, -0.03] }
 /** (item 392) the third cook grating daikon at the rice-ball counter's grater (GuestBar3D): whether now, and in the world, where the hand holds
  * the daikon's top and where its cut end is on the grater; the counter (Decor's PrepCounter) takes the daikon up into the hand by them */
 export const GRATING = keep(import.meta.hot, 'GRATING', { on: false, hand: new THREE.Vector3(), cut: new THREE.Vector3() })
@@ -2159,8 +2168,13 @@ export const OWNER_GRILL = keep(import.meta.hot, 'OWNER_GRILL', { on: false, sta
 export const SELF_GRILL = keep(import.meta.hot, 'SELF_GRILL', { on: false, phone: false, say: null as null | 'go' | 'again' | 'slip' | 'burnt',
   fish: { zh: '', ja: '', en: '' } })
 /** the second cook (二廚), fetching the orders out of the stores and skewering them at the board (Roasting's CrewWalk): who he is, and
- * whether he's on a round now (with no third cook he plates and keeps the fire too: GuestBar3D sends him only between rounds) */
-export const FETCHER: { id: string | null; busy: boolean } = keep(import.meta.hot, 'FETCHER', { id: null, busy: false })
+ * whether he's on a round now (with no third cook he plates and keeps the fire too: GuestBar3D sends him only between rounds).
+ * (item 1844) `due`: orders wait in their stores for him with room for them on the board, and he's not sent for them (`bare`: the board run down), as
+ * the grill last looked, and how many were `waiting`; `trips`: how many times running he's gone for them since he last did something else for somebody;
+ * `lone`: when (SEEN's) he was last at the plating and the rest of it as well, going for them only as it's their turn; `go`: it is (game/kitchen/kitchenCrew's
+ * fetchSays and fetchTurn); `sent`: off for them, and not seen back yet */
+export const FETCHER: { id: string | null; busy: boolean; due: null | 'some' | 'bare'; waiting: number; trips: number; lone: number; go: boolean; sent: boolean } =
+  keep(import.meta.hot, 'FETCHER', { id: null, busy: false, due: null, waiting: 0, trips: 0, lone: -1e9, go: false, sent: false })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __ownerGrill: OWNER_GRILL, __fetcher: FETCHER })
 /**
  * The fire kept by the third cook (三廚, the plater: the owner's, a robata's kitchen split three ways): the grill (Roasting) asks for charcoal

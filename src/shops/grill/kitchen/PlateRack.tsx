@@ -499,7 +499,8 @@ export function LowPlateRack() {
         onPointerOut={() => { if (!HOVER.paused) setTip(null) }}>
         <boxGeometry args={[0.66, 0.46, 0.42]} />
       </mesh>
-      <group name="lowrack-front" position={[0, 0, LOW_D / 2 + 0.45]} />
+      {/* (item 1829: far enough off for a stack to come out from under the top shelf and up before him: 20 cm nearer, it went up through his belly) */}
+      <group name="lowrack-front" position={[0, 0, LOW_D / 2 + 0.63]} />
       <group name="lowrack-top" position={[0, LOW_SHELVES[1] + 0.08, 0.02]} />
       <primitive object={body} />
       {whole.map((list, i) => <Plates key={`${i}-${list.length}`} design={i} list={list} ink={false} />)}

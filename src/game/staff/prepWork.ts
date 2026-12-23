@@ -131,7 +131,7 @@ const SLICED = { x: -0.04, each: -0.0115, z: -0.012, back: -0.0065, lean: 0.7 } 
 export const IN_HANDS: Record<PrepKind, Place> = { chips: { x: 0, y: 0.742, z: 0.41 }, tempura: { x: 0, y: 0.7, z: 0.405 } }
 /** his right hand and his left at that, off its foot: either side of it on the board; and with it up in them (under the chips, round the bowl) */
 const GRASP: Record<PrepKind, { by: readonly Place[]; up: readonly Place[] }> = {
-  chips: { by: [{ x: -0.043, y: 0.073, z: -0.048 }, { x: 0.075, y: 0.069, z: 0.01 }], up: [{ x: -0.066, y: -0.045, z: -0.005 }, { x: 0.066, y: -0.045, z: 0 }] },
+  chips: { by: [{ x: 0.01, y: 0.073, z: -0.082 }, { x: 0.075, y: 0.069, z: 0.01 }], up: [{ x: -0.066, y: -0.045, z: -0.005 }, { x: 0.066, y: -0.045, z: 0 }] },
   tempura: { by: [{ x: -0.088, y: 0.067, z: -0.02 }, { x: 0.075, y: 0.068, z: -0.06 }], up: [{ x: -0.078, y: 0.012, z: -0.005 }, { x: 0.078, y: 0.012, z: 0 }] },
 }
 function grasp(p: Place, foot: Place, kind: PrepKind, hand: 0 | 1, up: number) {
@@ -162,7 +162,7 @@ function go(p: Place, a: Place, b: Place, k: number, up: number, out = 0) {
 }
 const side = (p: Place, s: 1 | -1) => put(p, s * SIDE.x, SIDE.y, SIDE.z)
 /** over the lying knife's handle, his palm down on it; by the board, his hand empty */
-const overKnife = (p: Place) => put(p, LYING.x, BOARD_Y + PALM + 0.004, LYING.z), idle = (p: Place) => put(p, -0.2, 0.75, 0.35)
+const overKnife = (p: Place) => put(p, LYING.x, BOARD_Y + PALM + 0.004, LYING.z), idle = (p: Place) => put(p, -0.15, 0.825, 0.36)
 /** his right hand with the blade down across the food at `x`; `up` off it */
 const blade = (p: Place, x: number, up: number) => at(p, x, KNIFE.up + up, -KNIFE.back)
 
@@ -174,10 +174,10 @@ function bare(o: PrepNow) {
 }
 /** the knife in his hand over the food, as it cuts */
 function inHand(o: PrepNow) { const kn = o.knife; kn.k = 1; kn.yaw = BLADE_YAW; kn.tip = KNIFE.tip; kn.roll = kn.low = 0; o.lies = false }
-/** ... held off, up over `x`; `off` of the way out to his right, clear of his other hand */
+/** ... held off, up over `x`; `off` of the way up and out to his right, clear of his other hand and over the rice balls on the tray there */
 function held(o: PrepNow, x: number, up: number, off: number) {
   const p = blade(o.right, x, up)
-  p.x -= 0.17 * off; p.y += 0.012 * off; p.z -= 0.006 * off
+  p.x -= 0.095 * off * off; p.y += 0.1 * off * (2 - off); p.z -= 0.006 * off
   inHand(o)
 }
 /** out of where it lies to over the food at `x`, `up` off the board there (0..1), or back */
@@ -206,9 +206,9 @@ function back(o: PrepNow, k: number, x: number, up: number, to: Place) {
   o.act = 'plate'; o.t = k < LAID ? (0.5 * k) / LAID : 0.5 + (0.5 * (k - LAID)) / (1 - LAID); o.amp = 0.6
   if (k < LAID) knifeFrom(o, 1 - k / LAID, x, up); else go(o.right, overKnife(S1), to, (k - LAID) / (1 - LAID), 0.07)
 }
-/** how much over a straight way his left hand goes between the board and his side: over the rim of the bowl of hand water on his left, what's in his hand with it; and how much
- * out of it, round his bowed face */
-const OVER_RIM = 0.09, ROUND_FACE = 0.07
+/** how much over a straight way his left hand goes between the board and his side: over the rim of the bowl of hand water on his left, what's in his hand with it; how much
+ * out of it, round his bowed face; and his right, over the rice ball at the tray's near end */
+const OVER_RIM = 0.09, ROUND_FACE = 0.07, OVER_TRAY = 0.13
 /** his left hand down to his side for something and up with it to `to`: down there by `down` of the way (from `from`; there already, if none). Whether it has it by now */
 function fetch(o: PrepNow, k: number, from: Place | null, to: Place, down: number): boolean {
   side(S1, 1)
@@ -382,9 +382,9 @@ function pressing(o: PrepNow, u: number, z: number) {
 }
 /** his right hand over the bowl, letting go what's in it */
 const overBowl = (p: Place) => put(p, BOWL_AT.x - 0.014, BOARD_Y + PREP_BOWL.high + PALM + 0.012, BOWL_AT.z)
-/** a round of the batter (s); how far out he goes round it; the way the chopsticks come up out of it to his hand, how long they are (people/cookingSticks); out from under the
- * counter with them by GOT s, off back there with them the last of it (s) */
-const STIR = { s: 0.42, r: 0.021, x: -0.158, y: 0.114, z: -0.044, got: 0.62, off: 0.45 } as const
+/** a round of the batter (s); how far out he goes round it; the way the chopsticks come up out of it to his hand, how long they are (people/cookingSticks: up past the rice balls
+ * on the tray); out from under the counter with them by GOT s, off back there with them the last of it (s) */
+const STIR = { s: 0.42, r: 0.021, x: -0.11, y: 0.15, z: 0.07, got: 0.62, off: 0.45 } as const
 
 function tempura(o: PrepNow, n: number, plan: readonly PrepPart[], i: number, t: number) {
   const p = plan[i], was = plan[Math.max(0, i - 1)], { step, nth, strokes } = p, s = t - p.from, k = clamp01(s / (p.to - p.from)), u = k * strokes, j = Math.min(strokes - 1, Math.floor(u)), f = u - j, all = SLICES_EACH * n
@@ -463,11 +463,11 @@ function tempura(o: PrepNow, n: number, plan: readonly PrepPart[], i: number, t:
       grasp(o.left, BOWL_AT, 'tempura', 1, 0)
       put(tip, BOWL_AT.x + STIR.r * Math.sin(a), BOARD_Y + 0.014, BOWL_AT.z + STIR.r * Math.cos(a))
       put(B, tip.x + STIR.x, tip.y + STIR.y, tip.z + STIR.z); side(D, -1)
-      if (s < 0.3) go(o.right, overBowl(A), D, s / 0.3, 0.03)
-      else if (s < STIR.got) go(o.right, D, B, (s - 0.3) / (STIR.got - 0.3), 0.03)
+      if (s < 0.3) go(o.right, overBowl(A), D, s / 0.3, OVER_TRAY)
+      else if (s < STIR.got) go(o.right, D, B, (s - 0.3) / (STIR.got - 0.3), OVER_TRAY)
       else if (left > STIR.off) put(o.right, B.x, B.y, B.z)
-      else if (left > 0.18) go(o.right, B, D, (STIR.off - left) / (STIR.off - 0.18), 0.03)
-      else go(o.right, D, grasp(A, BOWL_AT, 'tempura', 0, 0), (0.18 - left) / 0.18, 0.04)
+      else if (left > 0.18) go(o.right, B, D, (STIR.off - left) / (STIR.off - 0.18), OVER_TRAY)
+      else go(o.right, D, grasp(A, BOWL_AT, 'tempura', 0, 0), (0.18 - left) / 0.18, OVER_TRAY)
       o.sticks.k = soft((s - 0.3) / 0.08) * soft((left - 0.18) / 0.08)
       // (from standing up out of his hand to the way he has them over the bowl)
       const e = s < STIR.got ? soft((s - 0.4) / 0.2) : soft((left - 0.24) / 0.18)
@@ -491,8 +491,9 @@ function carried(o: PrepNow, kind: PrepKind, n: number, h: Place, under: number)
 }
 /** up off the board with it, `k` of the way */
 function takeUp(o: PrepNow, kind: PrepKind, n: number, k: number) {
-  const from = kind === 'chips' ? HEAP_AT : BOWL_AT
-  carried(o, kind, n, go(D, from, IN_HANDS[kind], soft((k - 0.25) / 0.75), 0.01), soft((k - 0.35) / 0.5))
+  const from = kind === 'chips' ? HEAP_AT : BOWL_AT, to = IN_HANDS[kind], u = soft((k - 0.25) / 0.75)
+  // (drawn over before him along the board, then up: off to the side the tray's rice balls are in his hand's way)
+  carried(o, kind, n, put(D, mix(from.x, to.x, soft(u / 0.6)), mix(from.y, to.y, soft((u - 0.25) / 0.75)) + 0.04 * u * (1 - u), mix(from.z, to.z, soft((u - 0.1) / 0.66))), soft((k - 0.45) / 0.45))
   // (his right in to it over the first of it: off the knife)
   if (kind === 'chips' && k < 0.3) go(o.right, idle(A), put(B, o.right.x, o.right.y, o.right.z), k / 0.3, 0.035)
   o.act = 'take'; o.t = 0.45 + 0.55 * k; o.amp = 0.6

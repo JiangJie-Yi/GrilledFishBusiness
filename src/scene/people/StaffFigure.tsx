@@ -245,17 +245,15 @@ const TRAY_R = 0.1
  * back rim clear of it (item 628: at 0.36 the back of a server's tray was 2 cm into the samue) */
 export const TRAY_AT: [number, number, number] = [0, 0.4, CARRY_FRONT + TRAY_R + HOLD_AIR]
 /** (item 1392) the tray as it's made (rimmedTray): its underside TRAY_SINK under TRAY_AT, its rim TRAY_H tall and its floor TRAY_T thick;
- * so, in the figure's frame, the top of its floor inside the rim (what's carried on it stands there: GuestBar3D's trayAt), the top of its
- * rim */
-const TRAY_SINK = 0.007, TRAY_H = 0.02, TRAY_T = 0.006
+ * so, in the figure's frame, the top of its floor inside the rim (what's carried on it stands there: GuestBar3D's trayAt) */
+// (item 1831: its rim lower, OBON_FIG's `h`: the ends of the plates longer than it hang over it)
+const TRAY_SINK = 0.007, TRAY_H = OBON_FIG.h, TRAY_T = OBON_FIG.t
 export const TRAY_FLOOR = TRAY_AT[1] - TRAY_SINK + TRAY_T
 /** (item 1406) and its underside: put down on the bar beside a place as it's cleared */
 export const TRAY_FOOT = TRAY_AT[1] - TRAY_SINK
-export const TRAY_RIM = TRAY_AT[1] - TRAY_SINK + TRAY_H
-/** (item 1420) a server's tray now: an oblong lacquered お盆 (game/service/obon's OBON_FIG, 36 by 26 cm at the shop's scale; the round one, 16.5
+/** (item 1420) a server's tray now: an oblong lacquered お盆 (game/service/obon's OBON_FIG, 38 by 28 cm at the shop's scale; the round one, 16.5
  * across, had a meal's bowls 11 cm either side of its middle in the air and a 30 cm plate over it), its long side across them, held the same
- * way at the same height, its back rim as clear of the belly as the round one's was; its floor and rim at the same heights (TRAY_FLOOR,
- * TRAY_RIM) */
+ * way at the same height, its back rim as clear of the belly as the round one's was; its floor at the same height (TRAY_FLOOR) */
 export const OBON_AT: [number, number, number] = [0, TRAY_AT[1], CARRY_FRONT + OBON_FIG.d / 2 + HOLD_AIR]
 /** the hands under its two short ends, their middles a little out past them (across the figure) */
 export const OBON_HAND_X = OBON_FIG.w / 2 + 0.02
@@ -264,9 +262,9 @@ export const OBON_HAND_X = OBON_FIG.w / 2 + 0.02
  * its face out and both hands on its rim either side, as servers stand and walk with one; out flat again for what's put on it. Its middle
  * (the figure's frame): its underside 7 mm behind that, as clear of the samue as the flat tray's back rim (the server's front is 0.26 at
  * most from 0.3 up to 0.5) */
-// (item 1420: the oblong tray's 32 tall turned up, its middle 2 cm higher than the round one's, 20 tall: its foot no lower than 0.24, its top
-// under the chin)
-const HUG_AT = new THREE.Vector3(0, 0.4, CARRY_FRONT + HOLD_AIR + 0.007)
+// (item 1420: the oblong tray turned up, its middle higher than the round one's: its foot no lower than 0.22, its top under the chin (item 1831:
+// 34 tall, 32 it was, its middle 1 lower))
+const HUG_AT = new THREE.Vector3(0, 0.39, CARRY_FRONT + HOLD_AIR + 0.007)
 const HUG_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2)
 const FLAT_TURN = new THREE.Quaternion()
 /** the hands on its rim either side, a little out from its middle (across the figure) */
@@ -534,7 +532,8 @@ function heldPieces(): { geo: THREE.BufferGeometry; part: Part; inked?: boolean 
  * the variant ever holds in it (a cook's fan, a server's tray, the stock keeper's clipboard: hidden, they'd still be drawn, as nothing) */
 // (a yukata built once for each face it's worn with (their job's: `look`), nothing in its hands)
 function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVariant = v as CrewVariant): Built {
-  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'chef' || v === 'chefF' ? ['fan', 'knife', 'sticks'] : v === 'stock' ? ['clip', 'roll', 'tissue'] : ['tray']
+  // (item 1842: a cook's tray too, the third cook lending the floor a hand: what he carried out, and what he cleared, was drawn on nothing before his hands)
+  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'chef' || v === 'chefF' ? ['fan', 'knife', 'tray', 'sticks'] : v === 'stock' ? ['clip', 'roll', 'tissue'] : ['tray']
   const s = scene.clone(true)
   // (a cook's uchiwa the shop's own (item 511): the fan from its holder by the seasonings (scene/uchiwa), its size there, for the little
   // round of plain paper on a stick boss.py made: that one out of their one mesh, the shop's put on the fan's node once it's made (below);
@@ -1238,6 +1237,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       trayHeld?: boolean
       /** (item 1211) nothing on their tray, nothing about to go on it: hugged upright against them (HUG_AT), not held out flat */
       trayEmpty?: boolean
+      /** (item 1831) how far it's hugged just now (1) or out flat (0), as whoever moves them has it, raised with `trayLift` either way: slipped in under a
+       * plate they've lifted off the plating place; else eased there by itself */
+      trayHug?: number
       /** (item 675) their tray lifted (their own frame) over the sink's top as they come up to it and go from it, the hands under it */
       trayLift?: number
       /** (item 1406) and out from where it's held (their own frame: across to their +x, on out before them): put down on the bar beside a place
@@ -1600,12 +1602,15 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const hold = holdK.current
     // (item 1211: their tray empty, turned up against them, eased there and back; with the hold, so put by it's nothing)
     const hugWant = trays && holder && !job?.trayDown && job?.trayEmpty ? 1 : 0
-    hugK.current += (hugWant - hugK.current) * Math.min(1, dt * HUG_RATE)
+    const hugTo = trays && holder && !job?.trayDown ? job?.trayHug : undefined
+    if (hugTo !== undefined) hugK.current = hugTo
+    else hugK.current += (hugWant - hugK.current) * Math.min(1, dt * HUG_RATE)
     if (Math.abs(hugK.current - hugWant) < 0.002) hugK.current = hugWant
     const hug = hugK.current * hold
     // (item 675: the tray lifted over the sink's top as they come up to it and go from it (GuestBar3D's trayLift, their own frame), the
     // hands under it with it)
     const lift = trays ? job?.trayLift ?? 0 : 0
+    const hugY = HUG_AT.y + (hugTo !== undefined ? lift : 0)
     // (item 1555: squeezing past someone where it's tight (scene/people/passPose): side on, leant off them, the hands in before them. Sat, none of it;
     // at a job with their hands (the board, the fan, a cloth, the broom, a reach, their game, asleep on their feet), held in only; with something
     // held before them (a tray, what they carry), not turned nor leant by the figure: what's laid on a tray is the shop's to place, off it as the
@@ -1789,7 +1794,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       hand.rotation.x = holder ? -1.1 * hold : 0
       // (item 1211: the tray empty, hugged upright: the hands either side of it on its rim)
       if (holder && hug > 0.001) {
-        hand.position.lerp(HUG_HAND.set(sd * HUG_HAND_X, HUG_AT.y, HUG_AT.z + 0.004), hug)
+        hand.position.lerp(HUG_HAND.set(sd * HUG_HAND_X, hugY, HUG_AT.z + 0.004), hug)
         hand.rotation.x += (-0.25 - hand.rotation.x) * hug
       }
       // (item 676: the hand on a side that's up against something as they go by it drawn in to their side, as one does squeezing past: a server
@@ -1835,11 +1840,12 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         hand.rotation.x = -0.9
       }
       if (job?.shape !== undefined) {
-        // (shaping a rice ball by the rice tub (item 129; the third cook's at the counter are guestbar/platerActing's): the hands cupped before them, the right on top
-        // pressing down and the left under it, coming together and easing apart three times over)
+        // (shaping a rice ball by the rice tub (item 129; the third cook's at the counter are guestbar/platerActing's): the hands cupped round it before
+        // them, the right on top pressing down on it and the left under it, coming together and easing apart three times over; as far apart as the ball
+        // between them's thick, 6 cm since items 1824 and 1831)
         const k = job.shape * Math.PI * 2 * 3, press = 0.5 - 0.5 * Math.cos(k), y = job.shapeAt ?? TRAY_AT[1], z = TRAY_AT[2]
-        if (sd > 0) hand.position.set(0.02 + 0.015 * Math.sin(k * 0.5), y + 0.075 - 0.03 * press, z)
-        else hand.position.set(-0.03, y - 0.01, z + 0.01)
+        if (sd > 0) hand.position.set(0.02 + 0.015 * Math.sin(k * 0.5), y + 0.114 - 0.024 * press, z)
+        else hand.position.set(-0.03, y - 0.076, z + 0.01)
         hand.rotation.x = sd > 0 ? -1.5 : -0.3
       }
       if (job?.scrub !== undefined) {
@@ -2077,7 +2083,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (picked up again once their hands are out for it (item 675: they come out to it eased now); lifted with them over the sink's top)
     // (item 1381: kept in the left hand while the right works at the bins by the sink, both at their places then)
     fig.tray?.scale.setScalar(trays && !offDuty && !job?.broom && !job?.mop && job?.mopping === undefined && job?.mopAt === undefined && job?.floorWipe === undefined && !job?.trayDown && (reachK.current < 0.5 || trayKept.current) && hold > 0.9 ? 1 : 0)
-    if (fig.tray) {
+    if (fig.tray && trays) {
       // (item 1392) held out flat: level and steady in their upright frame whatever the body does (its bob and sway as they walk, its lean
       // into a stride or to their work, its looking round, its breath and its jelly's stretch), where GuestBar3D lays what's carried on it
       // (its trayAt, from where they stand and face). Moved with the body it was 2.7 cm ahead of that and 9 mm under it in a stride, tipped
@@ -2095,7 +2101,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         STEADY_M.decompose(fig.tray.position, fig.tray.quaternion, STEADY_S)
         // (item 1211: its middle eased from where it's held out flat to against them, turned up about it; with them as they go, from steady)
         HUG_Q.slerpQuaternions(FLAT_TURN, HUG_TURN, hug)
-        HUG_C.set(OBON_AT[0] + offX, OBON_AT[1] + lift, OBON_AT[2] + offZ).lerp(HUG_AT, hug)
+        HUG_C.set(OBON_AT[0] + offX, OBON_AT[1] + lift, OBON_AT[2] + offZ).lerp(HUG_P.copy(HUG_AT).setY(hugY), hug)
         fig.tray.position.lerp(HUG_C.sub(HUG_P.set(OBON_AT[0], OBON_AT[1], OBON_AT[2]).applyQuaternion(HUG_Q)), hug)
         fig.tray.quaternion.slerp(HUG_Q, hug)
         fig.tray.matrix.compose(fig.tray.position, fig.tray.quaternion, STEADY_S.lerp(HUG_ONE, hug).multiplyScalar(shown))

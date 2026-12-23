@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { easeOf } from '@/game/staff/acting'
 import { atItFor, boardBeat, BRING_NEXT, bringBy, broughtOf, HAND_S, pushesOf, readyFor, shoved, skewerAt, strokesOf, WAY_OF, wayIn, type BoardBeat, type Pushes, type Way } from '@/game/staff/boardWork'
 import type { Said } from '@/game/staff/crewActs'
+import { LAY_DOWN } from '@/game/kitchen/armful'
 import { PUSH_S, rodDue } from '@/game/kitchen/chefFlow'
 import { menuKindOf } from '@/game/kitchen/menuMix'
 import { DISHES } from '@/data/menu'
@@ -24,8 +25,10 @@ const PALM = 0.07
 /** what he's carrying as it's brought up over the table's edge (his own units: over the sacks' rims too, turning round from them with it), and his hands either
  * side under it; how long that takes him at the least (s: from the fridge under the table and the sacks he's only to turn round to it) */
 const OVER_BOARD = new THREE.Vector3(0.1, 0.7, 0.46), HELD = { x: 0.13, y: 0.04, z: 0.02 }, UP_S = 0.22
-/** how long he's putting it down off his hands, over the first of his time at it (s, as seen) */
-const SET_DOWN = 0.16
+/** how long he's putting it down off his hands, over the first of his time at it (s, as seen); and with it in his left alone, when that begins (done as it lies) */
+const SET_DOWN = 0.16, HELD_ON = LAY_DOWN.s - SET_DOWN
+/** ... how much of the way his left's gone from under it to its end by then, `t` s since he began to lay it */
+export const toItsEnd = (t: number) => soft((t - HELD_ON) / SET_DOWN)
 /** what's to be cut is on his left hand alone as he gets there, his right off to the knife: how long it takes to it (s), and how near the holder has to be (his own units) */
 const LEAD_S = 0.2, LEAD_IN = 0.55
 /** how far ahead of the hand the middle of the blade is (his own units; the knife's shape is StaffFigure's) */
@@ -54,6 +57,8 @@ const holderHand = () => (holderAt ??= skewerHolderAt().setY(BOARD_TOP - 0.008))
 const IN_FOIL = new Set(DISHES.flatMap((d) => d.roast?.basketItems ?? []))
 /** whether what he's bringing is likely to be cut: one of the vegetables by itself, with time for it (not a potato in its foil: into the basket with that) */
 const cuts = () => CHEF_TRIP.ids.length === 1 && CHEF_TRIP.rate < 1.5 && WAY_OF[menuKindOf(CHEF_TRIP.ids[0])] === 'chop' && !IN_FOIL.has(CHEF_TRIP.ids[0])
+/** (item 1831's laying down, by his left hand alone) his right's at the holder by then: he's at it from the moment he begins to lay it down, not from when it lies */
+export const atHolder = () => CHEF_TRIP.lead > 0.9 && cuts()
 /** the knife in his right hand (StaffFigure draws it there): how much of it's to be seen (0: down in the holder among the rods, his fist round what stands
  * out of it), and how far it points straight down (1: as it stands in there; 0: as it cuts) */
 export const BOARD_KNIFE = { k: 0, down: 1 }
@@ -133,7 +138,7 @@ const over = (a: THREE.Vector3, b: THREE.Vector3, k: number, up: number, out: TH
 /** ... to the holder: over to its side first, then back to it past the table's edge and down (straight over, his hand went in by his cheek and through the edge);
  * from it the same way back: up, out over the table, and across. `up` over the higher of the two on its way */
 const toHolder = (a: THREE.Vector3, k: number, up: number, out: THREE.Vector3) =>
-  out.set(a.x + (HOLDER.x - a.x) * soft(k / 0.8), a.y + (HOLDER.y - a.y) * soft((k - 0.5) / 0.5) + up * Math.sin(Math.PI * soft(k / 0.85)), a.z + (HOLDER.z - a.z) * soft((k - 0.06) / 0.86))
+  out.set(a.x + (HOLDER.x - a.x) * soft(k / 0.8), a.y + (HOLDER.y - a.y) * soft((k - 0.5) / 0.5) + up * Math.sin(Math.PI * soft(k / 0.85)), a.z + (HOLDER.z - a.z) * soft((k - 0.16) / 0.8))
 const fromHolder = (b: THREE.Vector3, k: number, up: number, out: THREE.Vector3) => toHolder(b, 1 - k, up, out)
 
 /** what lies on the board before him, side by side (his own frame): how many, its end to his right and the one to his left, how far off its middle, how high
@@ -239,6 +244,19 @@ export function comeOver(o: THREE.Group, to: number, dt: number) {
   o.userData.handsKeep = true
 }
 
+/** (item 1831) his right hand, where it has hold of what he's bringing (`at`, the world), `k` (0..1) of the way from there to the knife */
+export function toKnife(o: THREE.Object3D, at: THREE.Vector3, k: number) {
+  if (!o.parent) return
+  o.updateWorldMatrix(true, false)
+  HOLDER.copy(holderHand()).applyMatrix4(OWN.copy(o.matrixWorld).invert().multiply(o.parent.matrixWorld))
+  toHolder(o.worldToLocal(FROM.copy(at)), k, 0.02, at).applyMatrix4(o.matrixWorld)
+}
+/** (item 1831) where his hands are as what he's brought is laid down (the world; inArms has them till it lies): he goes on from there */
+export function goesOnFrom(o: THREE.Object3D, right: THREE.Vector3, left: THREE.Vector3) {
+  o.worldToLocal(HAD.R.copy(right))
+  o.worldToLocal(HAD.L.copy(left))
+}
+
 /** whether he has it up over the table's edge, and his hand on the knife if he's to have that: then he sets to it */
 export const heldUp = () => CHEF_TRIP.up > 0.85 && (CHEF_TRIP.lead > 0.9 || !cuts())
 /**
@@ -260,9 +278,9 @@ export function boardHands(o: THREE.Group, now: number): boolean {
   NOW.top = V.copy(T.board).setY(T.board.y + BOARD_TOP).applyMatrix4(OWN).y
   HOLDER.copy(holderHand()).applyMatrix4(OWN)
   // (what they're got ready as: the first's; no two kinds that differ are fetched from one place in one go but by chance)
-  const began = Math.max(0, T.began), at0 = (T.t - began) / T.rate, plan = pushesOf(prepOf(T.store), T.rate, T.rods, began, PLAN), ready = readyFor(plan, T.rate, began)
-  const way = (NOW.way = wayIn(WAY_OF[menuKindOf(first.id)], T.rods, ready)), { step, k } = boardBeat(at0, ready, T.rods, way, BEAT)
-  const strokes = (NOW.strokes = strokesOf(way, atItFor(way, ready, T.rods)))
+  const began = Math.max(0, T.began), at0 = (T.t - began) / T.rate, plan = pushesOf(prepOf(T.store), T.rate, T.rods, began, PLAN), ready = readyFor(plan, T.rate, began), held = atHolder()
+  const way = (NOW.way = wayIn(WAY_OF[menuKindOf(first.id)], T.rods, ready, held)), { step, k } = boardBeat(at0, ready, T.rods, way, BEAT, held)
+  const strokes = (NOW.strokes = strokesOf(way, atItFor(way, ready, T.rods, held)))
 
   let at = first
   SAID.side = 1; SAID.free = 0; SAID.freeL = 0
@@ -280,11 +298,11 @@ export function boardHands(o: THREE.Group, now: number): boolean {
     pushed(spanOf(at), room, 0, IN)
     SAID.id = 'skewer'; SAID.side = -1; SAID.t = 0
     // (the first one's on its way from the holder still as it starts going in, till the first shove of it)
-    const brought = broughtOf(way, ready, T.rods, plan.each), first1 = step === 'push' && !!p && !last && u < bringBy(T.rods)
+    const brought = broughtOf(way, ready, T.rods, plan.each, held), first1 = step === 'push' && !!p && !last && u < bringBy(T.rods)
     if (step === 'holder') {
       // (the knife back into it; or straight from what they were at, or had it in)
       if (way === 'chop') { toHolder(cutAt(strokes - 1, FROM), k, KNIFE_UP, R); drawn(1 - k); holdAt(at, L) }
-      else if (ready < HAND_S) { toHolder(FROM.copy(HAD.R), k, 0.03, R); holdAt(at, L) }
+      else if (held || ready < HAND_S) { toHolder(FROM.copy(HAD.R), held ? 1 : k, 0.03, R); holdAt(at, L) }
       else { byHand(strokes - 1e-6); toHolder(FROM.copy(R), k, 0.03, R); over(FROM.copy(L), holdAt(at, TO), k, 0.02, L) }
     } else if (step === 'bring' || first1) {
       // (on by the clock, not by how far in it is: that's a frame behind)
@@ -321,8 +339,9 @@ export function boardHands(o: THREE.Group, now: number): boolean {
     byHand(n)
   }
   // (let down off his hands over the first of it, from where he had it; his right off to the knife or the rods from there by itself)
-  if (at0 < SET_DOWN) {
-    const e = 1 - soft(at0 / SET_DOWN)
+  // (one thing laid down by his left alone: with it till it all but lies, then by its end)
+  const e = 1 - (held ? toItsEnd(at0) : soft(at0 / SET_DOWN))
+  if (e > 0) {
     if (way !== 'chop' && step !== 'holder') R.lerp(HAD.R, e)
     L.lerp(HAD.L, e)
   }

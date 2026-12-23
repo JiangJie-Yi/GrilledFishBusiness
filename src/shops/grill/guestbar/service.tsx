@@ -3,7 +3,7 @@ import { DISH_ROW } from '@/game/service/placeSetting'
 import * as THREE from 'three'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { warmLater } from '@/scene/render/Prewarm'
-import { PLATE_DIMS, type PlateKind } from '@/game/service/plateSize'
+import { PLATE_DIMS, plateStep, type PlateKind } from '@/game/service/plateSize'
 import { CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
 import { wareGeometry } from '@/shops/grill/kitchen/ware'
 import { HAND_MS } from '@/shops/grill/rooms/Restroom'
@@ -57,6 +57,8 @@ export const waterRate = () => (import.meta.env.DEV ? (window as unknown as { __
 export type PlateRun = { key: number; seat: number; guest: number; phase: 'ready' | 'serve' | 'carry' | 'set' | 'dirty' | 'taken' | 'clear' | 'home'; t: number; from: THREE.Vector3
   /** which plate it is (game/plateSize, item 228: by what its seat ordered), for all its run, to the seat and back */
   kind?: PlateKind
+  /** (item 1831) and what they ordered: what's set beside the food on it, and where, goes by it (game/plateSize's platePlan) */
+  dishes?: readonly string[]
   /** (clearing) its place on the dirty stack in the sink, taken when it sets off, so two cleared at once don't aim for the same one; (going
    * home) where on the racks it goes */
   to?: THREE.Vector3
@@ -70,10 +72,12 @@ export type PlateRun = { key: number; seat: number; guest: number; phase: 'ready
    * into the food bin by the sink with its garnish */
   scraps?: number
   /** (done with, item 1717) a cup of water from the dispenser left at its place (bar.ts's WATER_DISP.atSeat): cleared with it, on it on the
-   * tray (WATER_ON), to the sink; (item 1792) a paper cup, as much left in it as they left (`wet`, 0..1), squashed into the recycling there
+   * tray, to the sink; (item 1792) a paper cup, as much left in it as they left (`wet`, 0..1), squashed into the recycling there
    * (binThrow) */
   water?: boolean
   wet?: number
+  /** (item 1831) where that cup stood, from the plate's middle, in the plate's frame as `glass` */
+  waterAt?: [number, number, number]
   /** (done with) the whole fish eaten off it, their bones left on it; and the customer's emptied glass beside it, cleared with it */
   bones?: number; glass?: [number, number, number]
   /** (item 1689) its cup's (a sake's, a beer's) from the glass, in the plate's frame as `glass` */
@@ -97,11 +101,13 @@ export type PlateRun = { key: number; seat: number; guest: number; phase: 'ready
   /** (done with) the bowls, the renge and the chopsticks left at its place (item 600), cleared with it to the sink; `bare`: no plate, only
    * those (a customer who'd had no plate, or whose plate was taken before they went) */
   ware?: Wares; bare?: boolean }
+/** how far one cleared plate stands over the one under it on a server's tray: what's left on that one lies between them (the food's left, a
+ * lemon squeezed, the sticks) */
 export const STACK_GAP = 0.026
-/** the step between two round plates nested in a stack (item 358, the owner's 「漂浮?」: at STACK_GAP each stood a plate's whole depth and
- * more over the one under it, a gap of air between every two, a stack of plates floating over one another): a real stack's, about a third
- * of a plate's depth (the round one 0.0198 deep, its outline 0.0207: clear of the one under's outline and its smear) */
-export const NEST_GAP = 0.0055
+/** the step between two round plates nested in a stack with nothing on them (item 358, the owner's 「漂浮?」: at STACK_GAP each stood a plate's
+ * whole depth and more over the one under it, a gap of air between every two, a stack of plates floating over one another): a real
+ * stack's, each stood on the one under's lip (game/plateSize's plateStep, off the models) */
+export const NEST_GAP = plateStep('round', 'round')
 /** (a ray down onto one surface, made once: the counter's top under the sink's stack) */
 export const SURFACE_RAY = new THREE.Raycaster(), SURFACE_HITS: THREE.Intersection[] = [], TOP_FROM = new THREE.Vector3(), DOWN_Y = new THREE.Vector3(0, -1, 0)
 export const UP_Y = new THREE.Vector3(0, 1, 0)
@@ -143,9 +149,6 @@ export const FLY_PER = 0.3
 export const HOME_S = 0.8
 /** what's set out on the plating place goes once it's been all there this long (a moment for anything more for the seat to come off the fire) */
 export const READY_S = 1.2
-/** a plate's size on the cook table at the plating place (a little smaller: the room there's between the tasting bowl and the bin), and how many of its stack are drawn at most (a few over what the kitchen
- * keeps there: those put back from a slot whose customer left) */
-export const ON_TABLE = 0.85
 /** the plater's rice bowl (a wooden rice-washing bowl, open), and the rice in it */
 /** the plater's hand props for the fire and the soup: binchotan sticks, a wooden dipper (made once) */
 export const X_AXIS = new THREE.Vector3(1, 0, 0)
@@ -168,7 +171,6 @@ export const RICE_BOWL_GEO = new THREE.CylinderGeometry(0.1, 0.07, 0.07, 16, 1, 
 /** the rice bowl's middle held out before the one carrying it (the bar's units): their body's front, a little air, and the bowl's own
  * radius (item 628, the owner's 「避免這種情況」: held at a tray's place, a tray's thin, the back half of the bowl was in the third cook) */
 export const BOWL_HOLD = (CARRY_FRONT + HOLD_AIR) * STAFF_SCALE + RICE_BOWL_GEO.parameters.radiusTop
-export const RICE_IN_GEO = new THREE.CylinderGeometry(0.092, 0.08, 0.025, 16)
 /**
  * (item 1216, the owner's 「這過程還是不太OK，擦桌子記得要有抹布」) a floor server along the bar taking the papers up as the shop shuts, or laying
  * new ones in the getting ready (game/service/barPaper's beats): what's in their hands and where, in their own frame (StaffFigure's): the
@@ -338,14 +340,29 @@ export const PLATE_R = 0.13
 export const PLATE_GEO = wareGeometry(([[0, 0], [0.32, 0], [0.4, 0.012], [0.47, 0.03], [0.5, 0.038], [0.49, 0.042], [0.44, 0.026],
   [0.3, 0.01], [0, 0.01]] as [number, number][]).map(([x, y]) => [x * PLATE_R * 2, y] as [number, number]), PLATE_R)
 export const SMEAR_GEO = new THREE.CircleGeometry(0.058, 18)
-/** how high a plate's floor is in its own units (where what's left on it lies): the long one's and the round one's (item 251's) */
-export const FLOOR_LONG = 0.008, FLOOR_ROUND = 0.009
-/** each kind of plate's size against the shop's round plate as it's drawn (PLATE_GEO, 2 x PLATE_R across its rim): the long one's own */
-export const KIND_SCALE: Record<PlateKind, number> = { round: PLATE_DIMS.round.w / (2 * PLATE_R), mame: PLATE_DIMS.mame.w / (2 * PLATE_R), long: 1 }
+/** (item 1831) how far under the draining basket's marks its slats are, and under the washer's its rack's wires (blender/sink.py: SinkRackSlot0 and
+ * SinkDryerRack0, made for a plate 19.7 cm across as the sink's drawn; the plates since were 13 and stood in the air at the same height, 7.5
+ * and 6 cm over them): a round plate's middle stands its half width over those; one with corners stands on its end, long side up, its lip's
+ * end this much over the slats */
+export const BASKET_MARK = 0.1416, DRYER_MARK = 0.13, BASKET_END = 0.0129
+/** how high a plate's floor is in its own units (where what's left on it lies): the long one's and the platter's, and the round one's (item
+ * 251's, 1831's) */
+export const FLOOR_LONG = 0.0105, FLOOR_ROUND = 0.009
+/** the plates with corners, made at the size they're drawn */
+export const cornered = (kind: PlateKind) => kind === 'long' || kind === 'wide'
+/** each kind of plate's size against the shop's round plate as it's drawn (PLATE_GEO, 2 x PLATE_R across its rim): the cornered ones their own */
+export const KIND_SCALE: Record<PlateKind, number> = { round: PLATE_DIMS.round.w / (2 * PLATE_R), mame: PLATE_DIMS.mame.w / (2 * PLATE_R), long: 1, wide: 1 }
+/** and how high its floor is as it's drawn (the bar's metres): where what's set beside the food stands (guestbar/garnish) */
+export const plateFloor = (kind: PlateKind) => (cornered(kind) ? FLOOR_LONG : FLOOR_ROUND) * KIND_SCALE[kind]
+/** (item 1831) the smear left on each kind: its middle (to its customer's right, and toward them) and SMEAR_GEO drawn out along it and across it
+ * at the most of it, in the plate's own units: over its floor's middle, a finger in from its lip */
+const SMEAR_ROUND = { at: [-0.01, 0.008], size: [1.45, 1.05] } as const
+export const SMEAR_ON: Record<PlateKind, { at: readonly [number, number]; size: readonly [number, number] }> = {
+  long: { at: [-0.012, 0], size: [2.5, 0.85] }, wide: { at: [-0.012, 0.006], size: [2.5, 1.33] }, round: SMEAR_ROUND, mame: SMEAR_ROUND }
 /** a place's dishes from the stove and the fryer (items 461, 469; their plates 0.138 across, Stove's DISH_SCALE): the first this far either
- * side of the place's middle (the long plate's end at 0.15, 2 cm clear), each next pair this much further out, all this far in front of the
- * counter's line (the plate's back at 0.04, the chopsticks' front row at -0.135 and only 0.11 to either side; the drink, the soup and the soy
- * dish behind at 0.07 to 0.18, item 1689). Its numbers game/service/placeSetting's DISH_ROW, where the drink's kept clear of them */
+ * side of the place's middle, a centimetre clear of the biggest plate's end (item 1831: 20.5 cm out), each next pair this much further out, all
+ * this far in front of the counter's line (the chopsticks' front row at -0.135; the drink, the soup and the soy dish behind at 0.07 to 0.19,
+ * item 1689). Its numbers game/service/placeSetting's DISH_ROW, where the rest is kept clear of them */
 export const DISH_ALONG = DISH_ROW.along, DISH_STEP = 0.155, DISH_LAY = DISH_ROW.lay
 /** (item 1154, the owner's 「這蛋包飯也太小盤了」) each dish's plate's half length along the counter where it's set: the round plate's, and
  * past it the omurice's own long oval (0.27 by 0.19 at the dishes' 0.75): each side's dishes laid out from the long plate's end in turn by
@@ -362,13 +379,25 @@ export const turnBy = (from: number, to: number, k: number) => from + Math.atan2
 /** the way the plates at the plating place lie (their length back across the cook table, as what's on them does), as a turn about up in
  * the bar's frame: the long plate's length (its x) that way */
 export const PASS_YAW = (() => { const d = platingOf().dir; return Math.atan2(-d.z, d.x) })()
-/** where a fish's bones are left on the long plate, along it, the head the way the fish's was (x, z, its turn) */
-export const BONES_ON_LONG = [[0.0, -0.014, Math.PI + 0.05], [0.012, 0.024, Math.PI - 0.08]] as const
+/** where a fish's bones are left on each kind of plate (as many fish as were eaten off it, up to two drawn), along it: x, z, its turn, its size;
+ * the head (BONES_GEO's at -x) to its customer's left, as the fish's was. (Item 1831: a fish's own length again, now it's 36 cm; `SMALL_BONES`
+ * the little fish's, sardines or smelt) */
+const BONES_ROUND = [[0, -0.03, 0.12, 1.15], [0.006, 0.03, -0.16, 1.15]] as const
+export const BONES_ON: Record<PlateKind, readonly (readonly [number, number, number, number])[]> = {
+  long: [[-0.006, -0.006, 0.05, 1.95], [0.012, 0.02, -0.06, 1.8]], wide: [[-0.006, -0.05, 0.05, 1.95], [0.004, 0.036, -0.07, 1.95]], round: BONES_ROUND, mame: BONES_ROUND }
+export const SMALL_BONES = { of: new Set(['Iwashi', 'Shishamo']) as ReadonlySet<string>, size: 1.05 } as const
 /** the owner washing a plate up by hand (item 174): the suds on its face, a few small white blobs (x, z on it, how big), and the drops
  * running off its edge into the water; low-poly, made once */
 export const FOAM_AT: [number, number, number][] = [[0.01, 0, 1], [-0.035, 0.025, 0.85], [0.04, -0.03, 0.9], [-0.02, -0.045, 0.75], [0.05, 0.035, 0.7],
   [-0.055, -0.005, 0.8], [0, 0.05, 0.7]]
 export const FOAM_GEO = new THREE.IcosahedronGeometry(0.016, 1)
+/** (item 1831) the suds' `i`th blob on a plate being washed, `k` of its size: the lot spread over the whole face of the plate's kind (FOAM_AT is
+ * laid out on one 13 cm round) */
+export const foamOn = (blob: THREE.Object3D, i: number, kind: PlateKind, k: number) => {
+  blob.position.set((FOAM_AT[i][0] * PLATE_DIMS[kind].l) / 0.13, 0.016, (FOAM_AT[i][1] * PLATE_DIMS[kind].w) / 0.13)
+  blob.scale.set(k, k * 0.6, k)
+  blob.visible = k > 0.03
+}
 export const FOAM_MAT = new THREE.MeshToonMaterial({ color: '#f6f9fc' })
 export const DRIP_GEO = new THREE.IcosahedronGeometry(0.0045, 0).scale(1, 1.7, 1)
 export const DRIP_MAT = new THREE.MeshBasicMaterial({ color: '#d6ecf7' })
@@ -379,7 +408,9 @@ export const WASH_SHIFT = 0.22
 // deeper (0.85, 0.62 it was), his hands were out in the basin's middle 0.45 past his belly, at its counter's edge: two hands on their own in
 // the sink. 0.12: the plate's near edge 4 cm in from the wall)
 export const WORK_IN = 0.12
-export const WORK_UP = 0.035
+/** (item 1831) how far down in the water a plate's lower edge is as he works it, whichever plate it is (its middle was a fixed 3.5 cm over the water:
+ * the big ones' lower edges at the basin's floor) */
+export const WORK_DIP = 0.018
 /** (item 1115) how far under the basin's water line (its overflow) he works a plate at the lowest, its water lower than that or none: with the
  * basin empty, at its floor his hands were down in it 0.4 to 0.65 under its top, out of sight under the counter's edge, far off his body */
 export const WORK_BELOW = 0.06
@@ -390,18 +421,22 @@ export const STREAM_W = new THREE.Vector3()
 /** the player's plate in hand (items 224, 234): where it's to be held (the scratch), and how long it takes washed into the basket (s) */
 export const HAND_TO = new THREE.Vector3()
 export const HAND_TO_BASKET_S = 0.35
+/** (item 1831) scratch: how it was turned as it left the water, and how it stands in the basket */
+export const HAND_TURN = new THREE.Quaternion(), HAND_STOOD = new THREE.Quaternion()
 /** scratch: where the sake station's pour is heard from (item 633) */
 export const STATION_POUR_AT = new THREE.Vector3()
 export const HAND_STREAM = new THREE.Vector3()
 /** (item 458) scratch for the pointer's ray: where it's on the screen, the level it meets, where; a point in the world */
 export const HAND_NDC = new THREE.Vector2(), HAND_PLANE = new THREE.Plane(), HAND_HIT = new THREE.Vector3(), HAND_TOP = new THREE.Vector3(), HAND_W = new THREE.Vector3(), HAND_BOX = new THREE.Box3()
-/** (item 638) how many plates soak in the basin under the top one, how far up each lies on the one under it, and scratch for where */
-export const UNDER_MAX = 3, PILE_STEP = 0.014
-export const PILE_AT = new THREE.Vector3()
+/** (item 638) how many plates soak in the basin under the top one, and scratch for where */
+export const UNDER_MAX = 3
+export const PILE_AT = new THREE.Vector3(), PILE_SPOTS = Array.from({ length: UNDER_MAX + 1 }, () => new THREE.Vector3())
 /** the sponge let go of, on its way back onto its dish (s, item 606: it's in hand only while it's dragged); scratch for whether it's over
  * the plate in the water */
 export const SPONGE_BACK_S = 0.22
-export const RUB_BOX = new THREE.Box3(), RUB_C = new THREE.Vector3()
+export const RUB_C = new THREE.Vector3()
+/** (item 681) how far past the edge of the plate being rubbed the sponge still rubs it: half the sponge's length (the bar's metres) */
+export const SPONGE_PAST = 0.045
 /** a plate carried over the counter: how far over the water's top over the basin; how far over the counter's top, or the draining basket's
  * rim, past it (item 642) */
 // (its middle that far over: tipped as it's carried, its low edge comes 4.5 cm nearer)
@@ -414,12 +449,6 @@ export const smearOpacity = (dirt: number) => 0.62 * Math.min(1, dirt * 1.6)
 export const USED_STICK_GEO = new THREE.CylinderGeometry(0.004, 0.003, 0.18, 5)
 /** where on a done-with plate its used sticks lie, criss-cross (as many as were eaten off it, up to four drawn) */
 export const STICKS_ON = [[-0.02, 0.6], [0.015, -0.4], [-0.035, 1.3], [0.03, 0.15]] as const
-/** where the bones lie on a done-with plate (as many fish as were eaten off it, up to two drawn) */
-export const BONES_ON = [[0.0, -0.025, 0.25], [0.01, 0.03, -0.35]] as const
-/** where it rides once the plate's up on the tray: on the plate, at its middle */
-export const GLASS_ON: [number, number, number] = [0.02, 0, 0.02]
-/** (item 1717) and a cup of water from the dispenser, beside it on the plate */
-export const WATER_ON: [number, number, number] = [-0.045, 0, -0.03]
 /** a used tissue crumpled into a ball (a lumpy little ball, its points pushed in and out); on the plate once it's taken up with it. (Item 1670,
  * the owner's 「衛生紙球要有黑邊」: inked as the plates round it are (plates' inkTissue). Each corner pushed by where it is, not by its place in
  * the list: three's polyhedra come with every face's own corners, so a corner three faces share was pushed three ways and the ball came apart
@@ -442,7 +471,8 @@ export const CRUMPLE_GEO = (() => {
 export const CRUMPLE_MAT = new THREE.MeshToonMaterial({ color: '#f7f5ef' })
 /** (item 1670) the tissue's ink line's width (its plate's frame, the bar's: the plate's own line, its back faces 3% out, is about 3 mm of it) */
 export const CRUMPLE_INK = 0.0022
-export const TISSUE_ON: [number, number, number] = [-0.035, 0.006, 0.025]
+/** how much higher a used pair lies on a plate with a fish's bones on it: on the ends of its ribs */
+export const PAIR_ON_BONES = 0.006
 /** how long a customer wipes their mouth with a tissue before getting up */
 // (the reach down to their drawer for the tissue first (item 269), then the wipe; item 1565: then it crumpled and put down by their plate
 // (600), their hands their own again after it while they wait to go: FolkFigure's wipe, its parts the same)
@@ -462,13 +492,8 @@ export const SIPS = 4
   warmLater(g)
 }
 
-/**
- * What's set on a plate with the food (item 272, the owner's, 2026-11-17: 「擺盤跟比例也是，會讓人覺得遊戲有點隨便做的感覺」): at the front
- * and to the right of the one it's set before (前盛り, as a Japanese grill plates it), on a long plate a shiso leaf, a little mound of grated
- * daikon on it and a stick of pickled ginger shoot (はじかみ) leaning on that, pink at its foot; on a round one a half-moon of lemon and a
- * pinch of daikon; nothing on a little one. Left when the food's eaten: the leaf and the ginger (the daikon's eaten with the fish). Each set
- * one mesh in its colours (one draw a plate), in the plate's own units, the customer's side its -z and their right its -x (measured)
- */
+/** what's left of the food on a done-with plate (SCRAPS), and the food bin's as it's poured out: in its points' own colours, one material (what's
+ * set beside the food as it's served: guestbar/garnish) */
 export const GARNISH_MAT = new THREE.MeshToonMaterial({ vertexColors: true, side: THREE.DoubleSide })
 const tint = (g: THREE.BufferGeometry, hex: string) => {
   const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3)
@@ -479,58 +504,6 @@ const tint = (g: THREE.BufferGeometry, hex: string) => {
   g.deleteAttribute('uv')
   return g
 }
-/** a shiso leaf lying flat, its edge toothed, cupped a little along its midrib; `len` long, its tip toward +x */
-function shisoLeaf(len: number) {
-  const s = new THREE.Shape(), N = 12, pts: [number, number][] = []
-  for (let k = 0; k <= N; k++) {
-    const t = k / N, w = len * 0.36 * Math.sin(Math.PI * t) ** 0.8 * (k % 2 && k < N ? 1.08 : 1)
-    pts.push([len * (t - 0.5), w])
-  }
-  for (let k = N - 1; k >= 1; k--) { const [x, w] = pts[k]; pts.push([x, -w]) }
-  s.moveTo(pts[0][0], pts[0][1])
-  for (const [x, y] of pts.slice(1)) s.lineTo(x, y)
-  const g = new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2)
-  const p = g.attributes.position
-  for (let i = 0; i < p.count; i++) p.setY(i, Math.abs(p.getZ(i)) / (len * 0.36) * len * 0.07)
-  g.computeVertexNormals()
-  return g
-}
-/** a little lumpy mound (grated daikon), `r` across */
-function mound(r: number, seed: number) {
-  const g = new THREE.IcosahedronGeometry(r, 1)
-  const p = g.attributes.position
-  let k = seed
-  for (let i = 0; i < p.count; i++) {
-    k = (k * 16807) % 2147483647
-    const j = 0.85 + 0.3 * (k / 2147483647)
-    p.setXYZ(i, p.getX(i) * j, Math.max(0, p.getY(i)) * 0.6 * j, p.getZ(i) * j)
-  }
-  g.computeVertexNormals()
-  return g
-}
-export const GARNISHES = (() => {
-  if (typeof document === 'undefined') return null
-  // (the long plate's: the leaf front right, its tip out toward the plate's end, the daikon on its middle, the ginger leaning on it)
-  const leaf = tint(shisoLeaf(0.06), '#3d7a35').rotateY(0.5).translate(-0.085, FLOOR_LONG + 0.0015, -0.03)
-  const dai = tint(mound(0.012, 7), '#f3f0e6').translate(-0.085, FLOOR_LONG + 0.004, -0.03)
-  const stem = (from: number, to: number, hex: string) => tint(new THREE.CylinderGeometry(0.0016, 0.0019, to - from, 6).translate(0, (from + to) / 2, 0), hex)
-  const ginger = mergeGeometries([stem(0, 0.016, '#e5839c'), stem(0.016, 0.05, '#e9ecd2')])!.rotateZ(-1.15).rotateY(0.35).translate(-0.066, FLOOR_LONG + 0.003, -0.022)
-  const leftLong = mergeGeometries([leaf.clone(), ginger.clone()])!
-  const fullLong = mergeGeometries([leaf, dai, ginger])!
-  // (the round plate's: a half-moon of lemon lying on its side front right, its rind yellow, its flesh paler; a pinch of daikon by it)
-  const half = new THREE.Shape()
-  half.absarc(0, 0, 0.017, 0, Math.PI, false)
-  half.lineTo(0.017, 0)
-  const lemon = new THREE.ExtrudeGeometry(half, { depth: 0.008, bevelEnabled: false, curveSegments: 8 })
-  const lemonC = tint(lemon, '#efd65a')
-  lemonC.rotateX(-Math.PI / 2).rotateY(-0.6).translate(-0.04, FLOOR_ROUND + 0.0015, -0.032)
-  const pinch = tint(mound(0.008, 11), '#f3f0e6').translate(-0.018, FLOOR_ROUND + 0.003, -0.045)
-  const fullRound = mergeGeometries([lemonC, pinch])!
-  const leftRound = lemonC.clone()
-  return { long: { full: fullLong, left: leftLong }, round: { full: fullRound, left: leftRound } }
-})()
-// (made with the rest at load: shown only once there's food out)
-if (GARNISHES) { const g = new THREE.Group(); g.add(new THREE.Mesh(GARNISHES.long.full, GARNISH_MAT)); warmLater(g) }
 /** (item 1553) a lump of food left on a plate: twenty faces, flat under, squashed and drawn out along x by `sx`, a little uneven, one colour */
 function lump(r: number, sx: number, seed: number, hex: string) {
   const g = new THREE.IcosahedronGeometry(r, 0)
@@ -547,18 +520,23 @@ function lump(r: number, sx: number, seed: number, hex: string) {
 /**
  * (item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」) what a customer left of their food on a plate cleared from them, by how much (a
  * quarter of a dish to three: SCRAPS[kind][quarters]): grilled pieces broken off, their browned skin and their pale flesh, a flake or two
- * by them; in the plate's own units on its floor, at the customer's left front (the garnish is at their right: game/guests/leftovers), clear
- * of the sticks and the bones. One mesh a plate in the garnish's own material (vertex colours: no shader of its own), 40 to 120 faces
+ * by them; in the plate's own units on its floor, at the customer's left front (-x, +z; the garnish is at their right: game/guests/leftovers),
+ * clear of the sticks and the bones. One mesh a plate in one material (vertex colours: no shader of its own), 40 to 120 faces. (Item 1831: as
+ * much bigger as the food's pieces are, the biggest 4.8 cm, and out over the bigger plates' left; SCRAP_ROUND: the round one's drawn smaller
+ * than its own units, KIND_SCALE)
  */
+export const SCRAP_ROUND = 1.6
 export const SCRAPS = (() => {
   if (typeof document === 'undefined') return null
-  const of = (x0: number, z0: number, floor: number, q: number) => {
-    const y = floor + 0.0015
-    const bits = [lump(0.011, 1.5, 3, '#b8834f').rotateY(0.4).translate(x0, y, z0), lump(0.006, 1.2, 5, '#efe2c6').rotateY(-0.7).translate(x0 + 0.012, y, z0 + 0.008)]
-    if (q >= 2) bits.push(lump(0.01, 1.4, 7, '#a8713f').rotateY(-0.9).translate(x0 - 0.011, y, z0 - 0.011), lump(0.005, 1, 9, '#f4f0e6').translate(x0 + 0.006, y, z0 - 0.016))
-    if (q >= 3) bits.push(lump(0.012, 1.6, 11, '#9c6a3c').rotateY(1.2).translate(x0 + 0.004, y, z0 + 0.017), lump(0.006, 1, 13, '#e9dcc0').translate(x0 - 0.017, y, z0 + 0.008))
-    return mergeGeometries(bits)!
+  const of = (x0: number, z0: number, floor: number, k: number, q: number) => {
+    const bits = [lump(0.011, 1.5, 3, '#b8834f').rotateY(0.4), lump(0.006, 1.2, 5, '#efe2c6').rotateY(-0.7).translate(0.012, 0, 0.008)]
+    if (q >= 2) bits.push(lump(0.01, 1.4, 7, '#a8713f').rotateY(-0.9).translate(-0.011, 0, -0.011), lump(0.005, 1, 9, '#f4f0e6').translate(0.006, 0, -0.016))
+    if (q >= 3) bits.push(lump(0.012, 1.6, 11, '#9c6a3c').rotateY(1.2).translate(0.004, 0, 0.017), lump(0.006, 1, 13, '#e9dcc0').translate(-0.017, 0, 0.008))
+    return mergeGeometries(bits)!.scale(k, k, k).translate(x0, floor + 0.0015, z0)
   }
-  const levels = (x0: number, z0: number, floor: number) => [null, of(x0, z0, floor, 1), of(x0, z0, floor, 2), of(x0, z0, floor, 3)] as const
-  return { long: levels(0.06, -0.004, FLOOR_LONG), round: levels(0.032, -0.03, FLOOR_ROUND) }
+  const levels = (x0: number, z0: number, floor: number, k: number) => [null, of(x0, z0, floor, k, 1), of(x0, z0, floor, k, 2), of(x0, z0, floor, k, 3)] as const
+  const round = levels(-0.045, 0.038, FLOOR_ROUND, SCRAP_ROUND)
+  return { long: levels(-0.125, 0.012, FLOOR_LONG, 1.45), wide: levels(-0.13, 0.052, FLOOR_LONG, 1.45), round, mame: round }
 })()
+// (made with the rest at load: shown only once someone's left something)
+if (SCRAPS) warmLater(new THREE.Mesh(SCRAPS.long[3]!, GARNISH_MAT))

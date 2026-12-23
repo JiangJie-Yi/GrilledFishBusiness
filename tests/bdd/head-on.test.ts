@@ -141,3 +141,22 @@ feature('廚房裡旁邊的空間不夠整個讓開時：讓到空間允許的�
     then('二廚往右讓了約 0.4', () => { expect(r.most[1]).toBeGreaterThan(0.38); expect(r.st.side.get(sideKey(1, 0))?.z).toBeLessThan(0) })
   })
 })
+
+feature('讓路的人走到要去的地方時，已經回到自己的路上（第 1829 項：三廚走到爐子前的最後一格會橫著跳一下）', () => {
+  scenario('要去的地方旁邊站著人，邊走邊讓開他：最後一段就慢慢走回來，沒有哪一格忽然跳過去', ({ given, when, then, and }) => {
+    /** (the shop's own pace: walking's SERVER_SPEED) */
+    const PACE2 = 2.1, across: [number, number][] = []
+    let r = go([], KITCHEN, 0), ends: number[] = []
+    given('別人站在終點前 0.05～0.6 公尺、偏一點點的地方', () => {})
+    when('照店裡走路的速度走過去', () => {
+      for (const short of [0.05, 0.2, 0.35, 0.6]) {
+        let was = 0
+        r = go([walker(0, [{ x: -short, z: 0.03 }, { x: -short, z: 0.03 }], { pace: 0 }), walker(1, [{ x: -3, z: 0 }, { x: 0, z: 0 }], { pace: PACE2 })], KITCHEN, 2, (ws) => { across.push([short, Math.abs(ws[1].at.z - was)]); was = ws[1].at.z })
+        ends = [...ends, was]
+      }
+    })
+    then('橫著移動最快跟走路差不多，每秒 2.7 公尺以內（以前最後一格一次移 14 公分，等於每秒 8.6 公尺）', () => { for (const [short, v] of across) expect(v / DT, `${short}`).toBeLessThan(2.7) })
+    and('到的時候正好站在終點', () => { for (const z of ends) expect(Math.abs(z)).toBeLessThan(1e-6) })
+    and('路上讓開他的寬度跟以前一樣，約 0.47', () => expect(r.most[1]).toBeGreaterThan(0.45))
+  })
+})

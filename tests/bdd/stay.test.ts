@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { HOLD_MAX, NEXT_WAIT, STAY_MAX, ateAll, gaveUpOnNext, holdsOn, overstayed, seenState } from '@/game/guests/stay'
+import { HOLD_MAX, NEXT_WAIT, STAY_MAX, atMeal, ateAll, gaveUpOnNext, holdsOn, overstayed, seenState } from '@/game/guests/stay'
 
 // (item 207, the owner's: 「是否有客人站位置太久，需制定用餐時間」: a customer sat on two hours and more, waiting on a dish that was long in
 // coming, and their stool was nobody else's)
@@ -53,5 +53,18 @@ feature('最後一道吃完才擦嘴起身（第 1454 項）', () => {
   scenario('其他客人照舊', ({ then, and }) => {
     then('等太久生氣走的，不會因為桌上有一碗湯就坐回去', () => { expect(seenState('angry', ateAll({ biting: false, sideUntil: 112 }, 100))).toBe('angry') })
     and('還在等、還在吃的不變', () => { expect(seenState('waiting', true)).toBe('waiting'); expect(seenState('eating', true)).toBe('eating') })
+  })
+})
+
+// (item 1842: closing up, a bowl of rice came nine minutes after its customer had given up on the rest of their order, still sat there till there was room to go
+// and pay: set down before them, it stood on the bar all night, the place never cleared, its paper and its setting never taken up)
+feature('不吃了的客人，後到的飯和湯不再端給他（第 1842 項）', () => {
+  scenario('打烊前等太久，沒上的退錢了，還坐著等付錢', ({ given, then, but }) => {
+    given('他的飯還在盛', (w) => { w.state = 'done' })
+    then('盛好了也不端過去，不會留一碗沒人收的飯在吧台上', (w) => { expect(atMeal(w.state)).toBe(false) })
+    but('還在等、還在吃的，照樣端給他', () => { expect(atMeal('waiting')).toBe(true); expect(atMeal('eating')).toBe(true) })
+  })
+  scenario('等到生氣走的', ({ then }) => {
+    then('也不端', () => { expect(atMeal('angry')).toBe(false) })
   })
 })

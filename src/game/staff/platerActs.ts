@@ -265,7 +265,7 @@ const SAKE: readonly Beat[] = [[0, POUR_S.jug, 'plate', 0.6], [POUR_S.jug, POUR_
 /** (a takeaway's clamshell set down open and the dish laid in, its lid swung over, its tab pressed in (kitchen/PulpBoxes' beats)) */
 const PULP: readonly Beat[] = [[0, 1.1, 'plate', 0.7], [1.1, 1.62, 'take', 0.4], [1.62, 2.06, 'press', 0.8]]
 /** (a rice ball, of the time it takes: his hand in the water, the motion's three presses as riceBall has them, the nori clapped on, down on the tray) */
-const BALL: readonly Beat[] = [[0, 0.18, 'take', 0.5], [0.255, 0.645, 'shape', 1], [0.645, 0.77, 'press', 0.6], [0.77, 1.1, 'plate', 0.6]]
+const BALL: readonly Beat[] = [[0, 0.18, 'take', 0.5], [0.265, 0.595, 'shape', 1], [0.666, 0.796, 'press', 0.6], [0.796, 1.074, 'plate', 0.6]]
 
 const say = (o: Said, id: CrewMotionId, t: number, amp = 1): Said => { o.id = id; o.t = t; o.amp = amp; o.free = 0; o.freeL = 0; o.side = 1; return o }
 const sayBeat = (o: Said, l: readonly Beat[], t: number): Said | null => {

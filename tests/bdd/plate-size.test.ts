@@ -1,46 +1,68 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { PLATE_DIMS, PLATE_EDGE, SERVED_FOOT, plateFor, plateSide } from '@/game/service/plateSize'
+import { SERVED_SHAPES } from '@/data/servedShapes'
+import { PLATE_DIMS, PLATE_LIP, PLATE_ROUND, offPlate, plateFor, plateReach, platesMeet, plateSide, plateStep, type PlateKind } from '@/game/service/plateSize'
 
-feature('盤子照份量配（店主 2026-11-16：「盤子種類自己設計吧，這麼大一個盤子就裝那點東西」）', () => {
-  scenario('整條魚、魷魚、串物放長角皿', ({ then, and }) => {
-    then('秋刀魚、竹筴魚、柳葉魚、紅喉是長角皿', () => {
-      for (const id of ['Saury', 'Aji', 'Shishamo', 'Nodoguro']) expect(plateFor([id])).toBe('long')
+const KINDS: PlateKind[] = ['long', 'round', 'mame', 'wide']
+/** what's off a stick in pieces: a heap or a bundle, whatever it is */
+const HEAPS = Object.keys(SERVED_SHAPES).filter((id) => SERVED_SHAPES[id].chunks > 1)
+
+feature('盤子照份量配（店主 2026-11-16：「盤子種類自己設計吧，這麼大一個盤子就裝那點東西」；第 1831 項：食物放大、盤子跟著食物做）', () => {
+  scenario('整條魚、魷魚、對開的花魚放長角皿', ({ then, and }) => {
+    then('秋刀魚、竹筴魚、鯖魚、香魚、喉黑、花魚、魷魚是長角皿', () => {
+      for (const id of ['Saury', 'Aji', 'Mackerel', 'ExtraFish', 'Nodoguro', 'Hokke', 'Squid']) expect(plateFor([id]), id).toBe('long')
     })
-    and('魷魚、雞肉蔥串、蝦串、茄子也是長角皿', () => {
-      for (const id of ['Squid', 'Yakitori', 'ShrimpSkewer', 'Eggplant']) expect(plateFor([id])).toBe('long')
-    })
-    and('套餐有魚，配著飯糰、味噌湯、白飯也是長角皿', () => { expect(plateFor(['Saury', 'Onigiri', 'MisoSoup', 'Rice'])).toBe('long') })
+    and('配著另外裝碗的味噌湯、白飯、清酒也一樣', () => { expect(plateFor(['Saury', 'MisoSoup', 'Rice', 'Sake'])).toBe('long') })
   })
-  scenario('一片魚片或兩個小件放丸皿', ({ then, and }) => {
-    then('一片鮭魚、一片鰤魚是丸皿', () => { expect(plateFor(['Salmon'])).toBe('round'); expect(plateFor(['Buri'])).toBe('round') })
-    and('兩個年糕、年糕配飯糰是丸皿', () => { expect(plateFor(['NetMochi', 'NetMochi'])).toBe('round'); expect(plateFor(['NetMochi', 'Onigiri'])).toBe('round') })
-  })
-  // (item 272: the round plate is a hand across now; item 1333: a fillet brought to its served size, 10 to 11 cm by 6 to 7.5, takes it all,
-  // two lay one on the other 2.1 cm over its rim)
-  scenario('丸皿放不下的就用長角皿', ({ then, and }) => {
-    then('兩片魚片、三片魚片是長角皿', () => { expect(plateFor(['Buri', 'Buri'])).toBe('long'); expect(plateFor(['Salmon', 'Buri', 'Gindara'])).toBe('long') })
-    and('一片魚片配小件、三個小件也是長角皿', () => {
-      expect(plateFor(['Salmon', 'NetMochi'])).toBe('long'); expect(plateFor(['Salmon', 'NetMochi', 'Onigiri'])).toBe('long'); expect(plateFor(['NetMochi', 'Onigiri', 'Onion'])).toBe('long')
+  scenario('一片魚片、一串下來的料、一條地瓜放丸皿', ({ then, and }) => {
+    then('鮭魚、鰤魚、銀鱈一片是丸皿', () => { for (const id of ['Salmon', 'Buri', 'Gindara', 'SweetPotato']) expect(plateFor([id]), id).toBe('round') })
+    and('串上取下來的料，堆成一堆或一把，都是丸皿', () => { for (const id of HEAPS) expect(plateFor([id]), id).toBe('round') })
+    and('兩個小件（兩個飯糰、飯糰配年糕、洋蔥配白蘿蔔）也是丸皿', () => {
+      expect(plateFor(['Onigiri', 'Onigiri'])).toBe('round'); expect(plateFor(['Onigiri', 'NetMochi'])).toBe('round'); expect(plateFor(['Onion', 'Daikon'])).toBe('round')
     })
   })
   scenario('單一小件放豆皿', ({ then, and }) => {
-    then('一個年糕、一個飯糰、一顆馬鈴薯是豆皿', () => {
-      for (const id of ['NetMochi', 'Onigiri', 'Potato']) expect(plateFor([id])).toBe('mame')
-    })
+    then('一個年糕、一個飯糰、一顆馬鈴薯、一片洋蔥、一塊白蘿蔔是豆皿', () => { for (const id of ['NetMochi', 'Onigiri', 'Potato', 'Onion', 'Daikon']) expect(plateFor([id]), id).toBe('mame') })
     and('另外裝碗的味噌湯、白飯、清酒不算', () => { expect(plateFor(['NetMochi', 'MisoSoup', 'Rice', 'Sake'])).toBe('mame') })
   })
-  scenario('盤子比裝的東西大一點，不會大很多', ({ then, and }) => {
-    then('長角皿放得下一條秋刀魚（0.27），兩端各留不到 2 公分', () => { expect(PLATE_DIMS.long.l).toBeGreaterThan(0.27); expect(PLATE_DIMS.long.l).toBeLessThan(0.32) })
-    and('丸皿放得下一片上桌的魚片，最大的鰤魚四周也留得出 4 公釐（第 1333 項）', () => {
-      for (const id of ['Salmon', 'Buri', 'Gindara']) expect(Math.max(...SERVED_FOOT[id]), id).toBeLessThanOrEqual(PLATE_DIMS.round.w - 2 * PLATE_EDGE)
+  scenario('丸皿放不下的用長角皿，長角皿放不下的用大皿', ({ then, and }) => {
+    then('兩片魚片、一片魚片配一串、兩串，是長角皿', () => { for (const o of [['Salmon', 'Buri'], ['Salmon', 'Yakitori'], ['Yakitori', 'Negi']]) expect(plateFor(o), o.join('+')).toBe('long') })
+    and('一條魚配別的、三串，是大皿', () => { for (const o of [['Mackerel', 'Yakitori'], ['Mackerel', 'Onigiri'], ['Saury', 'Mackerel'], ['Yakitori', 'Negi', 'GrilledShiitake']]) expect(plateFor(o), o.join('+')).toBe('wide') })
+    and('先點哪一樣都一樣', () => { expect(plateFor(['Yakitori', 'Mackerel'])).toBe(plateFor(['Mackerel', 'Yakitori'])) })
+  })
+  scenario('盤子放得進一位客人的位子', ({ then, and }) => {
+    // (the side counter's places 83 cm apart, the long one's 98; a place's paper 60 by 34)
+    then('最大的大皿不到側吧台一個位子（83 公分）的一半', () => { expect(PLATE_DIMS.wide.l).toBeLessThan(0.8317 / 2) })
+    and('都在餐墊紙的寬度裡', () => { for (const k of KINDS) { expect(PLATE_DIMS[k].l, k).toBeLessThan(0.6); expect(PLATE_DIMS[k].w, k).toBeLessThan(0.34) } })
+    and('豆皿、丸皿、長角皿、大皿一個比一個長', () => { expect(KINDS.map((k) => PLATE_DIMS[k].l).sort()).toEqual([PLATE_DIMS.mame.l, PLATE_DIMS.round.l, PLATE_DIMS.long.l, PLATE_DIMS.wide.l].sort()); expect(PLATE_DIMS.mame.l).toBeLessThan(PLATE_DIMS.round.l); expect(PLATE_DIMS.long.l).toBeLessThan(PLATE_DIMS.wide.l) })
+  })
+  scenario('盤緣算得準：圓的是圓、有角的四角是圓角', ({ then, and }) => {
+    then('盤子正中間在盤裡，盤緣上剛好是 0', () => {
+      for (const k of KINDS) {
+        const { l, w } = PLATE_DIMS[k]
+        expect(offPlate(k, 0, 0), k).toBeLessThan(0); expect(offPlate(k, l / 2, 0), k).toBeCloseTo(0, 9); expect(offPlate(k, 0, -w / 2), k).toBeCloseTo(0, 9)
+      }
     })
-    and('豆皿比丸皿小、丸皿比長角皿短', () => { expect(PLATE_DIMS.mame.l).toBeLessThan(PLATE_DIMS.round.l); expect(PLATE_DIMS.round.l).toBeLessThan(PLATE_DIMS.long.l) })
-    and('丸皿不到一片魚片（約 0.08）的兩倍，豆皿不到一個年糕（約 0.04）的 2.2 倍（第 272 項：盤子比食物大太多）', () => {
-      expect(PLATE_DIMS.round.w).toBeLessThan(2 * 0.08); expect(PLATE_DIMS.mame.w).toBeLessThan(2.2 * 0.04)
+    and('長角皿的角是圓的：尖角的位置已經在盤外', () => {
+      const r = PLATE_ROUND.long
+      expect(offPlate('long', PLATE_DIMS.long.l / 2, PLATE_DIMS.long.w / 2)).toBeCloseTo(r * (Math.SQRT2 - 1), 9)
+    })
+    and('手扶著盤子哪一邊，就在那一邊的盤緣', () => {
+      expect(plateReach('long', 1, 0)).toBeCloseTo(PLATE_DIMS.long.l / 2, 9); expect(plateReach('long', 0, 1)).toBeCloseTo(PLATE_DIMS.long.w / 2, 9)
+      expect(plateReach('round', 1, 1)).toBeCloseTo(PLATE_DIMS.round.l / 2, 9)
+    })
+    and('兩個盤子靠到多近會碰在一起', () => {
+      expect(platesMeet('round', 'round', PLATE_DIMS.round.l - 0.001, 0)).toBe(true); expect(platesMeet('round', 'round', PLATE_DIMS.round.l + 0.001, 0)).toBe(false)
+      expect(platesMeet('long', 'wide', 0, (PLATE_DIMS.long.w + PLATE_DIMS.wide.w) / 2 + 0.001)).toBe(false); expect(platesMeet('long', 'wide', 0.1, 0.1)).toBe(true)
     })
   })
-  scenario('盤上的東西並排：第一個在中間，接著兩邊，第四個疊上去', ({ then }) => {
+  scenario('疊起來的盤子一個比一個高一點，不會高過盤緣兩倍', ({ then }) => {
+    then('同一種的疊得緊，疊在別種上面的站在盤緣上', () => {
+      for (const a of KINDS) for (const b of KINDS) { expect(plateStep(a, b), `${b} on ${a}`).toBeGreaterThan(PLATE_LIP.high); expect(plateStep(a, b), `${b} on ${a}`).toBeLessThan(0.017) }
+      for (const k of KINDS) expect(plateStep(k, k), k).toBeLessThanOrEqual(0.011)
+    })
+  })
+  scenario('點單以外多出來的並排：第一個在中間，接著兩邊，第四個疊上去', ({ then }) => {
     then('順序是中、左、右，第四個在第二層中間', () => {
       expect([0, 1, 2, 3].map(plateSide)).toEqual([{ across: 0, layer: 0 }, { across: -1, layer: 0 }, { across: 1, layer: 0 }, { across: 0, layer: 1 }])
     })

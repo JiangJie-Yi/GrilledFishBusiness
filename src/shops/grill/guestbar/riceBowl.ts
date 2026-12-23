@@ -8,7 +8,7 @@ import { dipAt, KEPT, keptAt, newPour, newScoop, POUR, pourAt, scoopAt, type Ric
 import { TRAY_AT } from '@/scene/people/StaffFigure'
 import { GRILL_SCALE } from '@/shops/grill/bar'
 import { STAFF_SCALE } from './fixedSizes'
-import { BOWL_HOLD, RICE_BOWL_GEO, RICE_IN_GEO } from './service'
+import { BOWL_HOLD, RICE_BOWL_GEO } from './service'
 import { LIFT } from './skewersGo'
 import { SERVER_SPEED } from './walking'
 
@@ -37,6 +37,8 @@ const COUNTER = { top: -0.3, by: 1.1, off: 1.7 }, UNDER = 0.12
  * his chin; at the cooker, and further to its side; that much higher over what it goes over; his palm over the sack's rim and the knob */
 const HIS = { out: 0.07, over: 0.07, pot: 0.13, side: -0.08, clear: 0.024, palm: 0.02 }
 
+/** how wide the bowl is inside, that high up it (the bar's units) */
+const wideAt = (y: number) => B.radiusBottom + ((B.radiusTop - B.radiusBottom) * y) / B.height
 const soft = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x) }
 const OWN = new THREE.Matrix4(), AT = new THREE.Matrix4(), F = new THREE.Vector3(), P = new THREE.Vector3(), W = new THREE.Vector3(), AXIS = new THREE.Vector3(1, 0, 0), Q = new THREE.Quaternion()
 const NOW = newScoop(), TIPPED = newPour(), WET = { out: 0, down: 0 }
@@ -128,9 +130,10 @@ export function riceBowlGoes(o: THREE.Object3D, bar: THREE.Object3D, pb: THREE.O
   pb.quaternion.copy(o.quaternion).multiply(Q)
   const rice = (pb.userData.rice ??= pb.getObjectByName('bowl-rice')) as THREE.Object3D | undefined
   if (rice) {
-    const y = 0.02 + 0.025 * full, r = B.radiusBottom + ((B.radiusTop - B.radiusBottom) * (y + 0.0125)) / B.height
+    // (made to fill the bowl across, as high up it as it's drawn in it (heldRice): lower down, less of it, as wide as the bowl is there)
+    const high = (rice.userData.high ??= rice.position.y) as number, y = high * (0.45 + 0.55 * full)
     rice.position.y = y
-    rice.scale.setScalar(full > 0.02 ? (r / RICE_IN_GEO.parameters.radiusTop) * 0.98 : 0.0001)
+    rice.scale.setScalar(full > 0.02 ? wideAt(y) / wideAt(high) : 0.0001)
   }
   // ---- their hands: on its sides; the right one over onto its rim to cut into the rice with, the left off it to the sack's rim, or the lid's knob
   right.set(-SIDE.x, SIDE.y, SIDE.z)

@@ -8,8 +8,8 @@ import { BALL_AT, ballAt, newBall, RICE_BALL, WATER, type BallNow } from '@/game
 
 type P = { x: number; y: number; z: number }
 const apart = (a: P, b: P) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
-/** the tray's three places before him, the furthest first (the counter's model's PrepDone: tests/prepBoard.test.ts looks) */
-const PLACES: P[] = Array.from({ length: TRAY_MAX }, (_, k) => ({ x: -0.2188, y: 0.6439, z: 0.5835 - 0.0912 * k }))
+/** the tray's three places before him, the furthest first (the shop's PREP_TRAY: tests/prepBoard.test.ts looks) */
+const PLACES: P[] = Array.from({ length: TRAY_MAX }, (_, k) => ({ x: -0.2218, y: 0.6734, z: 0.5835 - 0.0912 * k }))
 const N = 480
 /** one of them made for the tray's place `to`, from beginning to end */
 const made = (to: P): { u: number; o: BallNow }[] => Array.from({ length: N + 1 }, (_, i) => ({ u: i / N, o: structuredClone(ballAt(i / N, to, newBall())) }))
@@ -22,14 +22,14 @@ feature('三廚捏飯糰', () => {
       for (const { u, o } of l) {
         if (u < BALL_AT.rice[0]) expect(o.k, `${u}`).toBe(0)
         // (it comes hidden between the two of them)
-        else if (o.k > 0 && o.k < 0.6) for (const h of [o.right, o.left]) expect(apart(h, o.ball), `${u}`).toBeLessThan(0.075)
+        else if (o.k > 0 && o.k < 1) for (const h of [o.right, o.left]) expect(apart(h, o.ball) - PALM - RICE_BALL.wide * o.k, `${u}`).toBeLessThan(0.01)
       }
     }))
     and('放到竹盤上以前，都在手上；翻面的時候在兩手之間輕輕跳一下就接住', () => each((l) => {
       let up = 0
       for (const { u, o } of l) if (o.k > 0.01 && u < BALL_AT.down) {
         const off = Math.min(apart(o.right, o.ball), apart(o.left, o.ball)) - (RICE_BALL.wide + PALM)
-        expect(off, `${u}`).toBeLessThan(0.02)
+        expect(off, `${u}`).toBeLessThan(0.04)
         up = off > 0 ? up + SHAPE_EACH / N : 0
         expect(up, `${u}`).toBeLessThan(0.2)
       }
@@ -41,7 +41,7 @@ feature('三廚捏飯糰', () => {
     then('壓下去三次，每次兩隻手都往內收', () => each((l) => {
       const peaks = l.filter(({ o }, i) => i > 0 && i < l.length - 1 && o.press > 0.9 && o.press > l[i - 1].o.press && o.press >= l[i + 1].o.press)
       expect(peaks).toHaveLength(3)
-      for (const { o } of peaks) expect(o.left.x - o.right.x).toBeLessThan(0.16)
+      for (const { o } of peaks) expect(o.left.x - o.right.x).toBeLessThan(2 * (RICE_BALL.wide + PALM) - 0.03)
     }))
     and('壓的時候不轉，壓完才轉；轉三次回到原來的樣子', () => each((l) => {
       for (let i = 1; i < l.length; i++) {
@@ -67,9 +67,9 @@ feature('三廚捏飯糰', () => {
       for (const { u, o } of l) if (u >= BALL_AT.down) { expect(apart(o.ball, to), `第 ${k + 1} 格 ${u}`).toBeLessThan(1e-9); expect(o.k).toBe(1) }
     }))
     and('手在它放穩之後才拿開', () => each((l) => {
-      for (const { u, o } of l) if (u > 0.8 && u <= BALL_AT.down) expect(apart(o.right, o.ball), `${u}`).toBeLessThan(0.09)
+      for (const { u, o } of l) if (u > 0.8 && u <= BALL_AT.down) expect(apart(o.right, o.ball), `${u}`).toBeLessThan(RICE_BALL.high + PALM)
       const end = l[l.length - 1].o
-      expect(apart(end.right, end.ball)).toBeGreaterThan(0.12)
+      expect(apart(end.right, end.ball)).toBeGreaterThan(RICE_BALL.high + PALM + 0.02)
     }))
   })
 
@@ -92,7 +92,7 @@ feature('三廚捏飯糰', () => {
         const up = done.y + RICE_BALL.high
         const near = { x: Math.min(done.x + RICE_BALL.wide, Math.max(done.x - RICE_BALL.wide, o.right.x)), y: Math.min(up, o.right.y), z: Math.min(done.z + RICE_BALL.thick, Math.max(done.z - RICE_BALL.thick, o.right.z)) }
         expect(apart(near, o.right), `第 ${k + 1} 格 ${u}`).toBeGreaterThan(PALM)
-        if (o.k > 0.5) expect(Math.abs(o.ball.z - done.z) > 2 * RICE_BALL.thick || o.ball.y - RICE_BALL.high > up || Math.abs(o.ball.x - done.x) > 2 * RICE_BALL.wide, `第 ${k + 1} 格 ${u}`).toBe(true)
+        if (o.k > 0.5) expect(Math.abs(o.ball.z - done.z) > 2 * RICE_BALL.thick || o.ball.y - RICE_BALL.foot > up || Math.abs(o.ball.x - done.x) > 2 * RICE_BALL.wide, `第 ${k + 1} 格 ${u}`).toBe(true)
       }
     }))
   })

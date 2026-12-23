@@ -58,7 +58,7 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
   const { opened, spotOn } = ownerTillPart
   const { menuFolded, sky, theme } = skyPart
   const { onDormDrawn } = navigationPart
-  const { glLost, lostTimer, phone, reducedMotion, resumeRef, setGlLost } = devicePart
+  const { glLost, lostTimer, phone, reducedMotion, resumeRef, setGlBroke, setGlLost } = devicePart
   const { addCharcoal, fire, flatGrill, frame, heat, onBattery, pacedDpr, sceneNotice, sceneOffFire, sceneOrder } = stagePart
   const { crewNow, prep } = prepPart
   const { onDrink, onOrderEntry, refund } = ordersPart
@@ -91,7 +91,7 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
         {!!dish.roast && !editOn && !phone && view !== 'free' && !VIEW_SPOTS.find((v) => v.id === view)?.follow && (
           <div className={`grill-focus${hand ? '' : ' is-centered'}`} aria-hidden="true"><i /><b /></div>
         )}
-        <Crash inline>
+        <Crash inline onCaught={setGlBroke}>
         {/* (a phone: no 3D view at all, a card in its place (PhoneClosed)) */}
         {!NO_WEBGL && !flatGrill && <StillWhileMade><Canvas
           shadows={QUALITY.shadows ? 'percentage' : false}

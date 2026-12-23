@@ -17,6 +17,7 @@ import type { Cookware } from '@/data/kitchenDishes'
 import { SHAPE_EACH } from '@/game/kitchen/rice'
 import { prepSeconds } from '@/game/kitchen/station'
 import { lowToBring, platesToBring } from '@/game/service/plates'
+import { PLATE_DIMS } from '@/game/service/plateSize'
 import { cookingAt, LOW_RACK, ONIGIRI_TRAY, PLATE_RACK, PLATING } from '@/shops/grill/bar'
 import { KNIFE_PITCH } from '@/scene/people/cooksKnife'
 import { STICKS_LONG } from '@/scene/people/cookingSticks'
@@ -24,7 +25,7 @@ import { LOW_EDGE, lowPileOf, PER_RACK, pileOf, RACK_PLATES } from '@/shops/gril
 import { BASKET, basketNow, basketPlace, PANS, panPlace, pansNow, RACK_AT, wareOf } from '@/shops/grill/kitchen/stoveMoves'
 import { STAFF_SCALE } from './fixedSizes'
 import { riceBowlGoes } from './riceBowl'
-import { NEST_GAP, ON_TABLE, turnBy } from './service'
+import { NEST_GAP, turnBy } from './service'
 import { LIFT, skewersGo } from './skewersGo'
 import { SERVER_SPEED } from './walking'
 
@@ -33,7 +34,7 @@ export type PlaterRun = { phase: string; t: number; len: number; yaw: number; n:
 /** the dish he's making (its kitchenJob) */
 export type PlaterJob = { guest: number; seat: number; id: string; of: number; more: { guest: number; seat: number }[]; takeout?: boolean }
 /** what of the shop he's at it by: a thing of it by its name; the top of the plating place's stack and a row of the serving counter (the bar's frame), whether that row's
- * free, the way a dish lies there; the stack of plates that goes about with him, the skewers and the bowl of rice he washes; how high the sink's top is (the bar's frame); whether what's on the
+ * free, the way a dish lies there; the stack of plates that goes about with him, the rice ball he shapes, the skewers and the bowl of rice he washes; how high the sink's top is (the bar's frame); whether what's on the
  * board is of the figure that's out (StaffFigure's `board`: the owner's, standing in, has none) */
 export type PlaterShop = {
   mark: (name: string) => THREE.Object3D | null | undefined
@@ -43,6 +44,7 @@ export type PlaterShop = {
   rows: number
   lies: (seat: number) => number
   stack: THREE.Object3D | null
+  ball: THREE.Object3D | null
   bunch: THREE.InstancedMesh | null
   bowl: THREE.Object3D | null
   sinkTop: () => number
@@ -312,8 +314,6 @@ const PREP = newPrep(), KNIFE = { k: 0, down: 0, yaw: 0, roll: 0, low: 0 }
 let made: { job: PlaterJob; kind: PrepKind; n: number; plan: PrepPart[] } | null = null
 /** the frame he stands in square to the board (prepWork's), in the frame of the place he stands at (Decor's prep-front: +z out from the counter) */
 const SQUARE = new THREE.Matrix4().makeRotationY(Math.PI).scale(V.setScalar(2 * STAFF_SCALE))
-/** out of it into the frame of a thing on the counter, and back; a thing's own way toward the back of the counter */
-const FROM_SQUARE = new THREE.Matrix4(), TO_SQUARE = new THREE.Matrix4(), BACKWARD = new THREE.Vector3(0, 0, -1)
 /** a place of PREP's out of that frame (AT) into his own */
 const turned = (p: { x: number; y: number; z: number }) => { V.set(p.x, p.y, p.z).applyMatrix4(AT); p.x = V.x; p.y = V.y; p.z = V.z }
 /** his hands where PREP has them, and what's in them and on the board */
@@ -366,53 +366,41 @@ function tipping(t: number, there: boolean, ud: Record<string, unknown>) {
 
 // ---- a rice ball for the counter's tray (game/staff/riceBall)
 
-/** the tray's three, the counter's own (Decor's PrepCounter shows as many as there are on it); the one in his hands: which, where it stands on the tray, its middle in its own
- * frame, with its nori on */
-const DONE = ['PrepDone0', 'PrepDone1', 'PrepDone2'] as const
-const BALL = newBall(), HELD = { o: null as THREE.Mesh | null, nth: -1, at: new THREE.Vector3(), mid: new THREE.Vector3(), nori: true }
-/** the last of its shape, and of its line's, is the nori: ten triangles' corners (blender/warmer.py joins it on after the rice) */
-const NORI = 30
-const dressed = (o: THREE.Object3D, nori: boolean) => {
-  const g = (o as THREE.Mesh).geometry
-  g?.setDrawRange(0, nori ? Infinity : (g.index ?? g.attributes.position).count - NORI)
-  for (let i = 0; i < o.children.length; i++) dressed(o.children[i], nori)
+/** the tray's three places, how one stands there (Decor's PrepCounter: it draws as many as there are on it); a thing's way toward the back of the counter; the counter's frame
+ * in the bar's */
+const TRAY = ['prep-tray0', 'prep-tray1', 'prep-tray2'] as const, BACKWARD = new THREE.Vector3(0, 0, -1), COUNTER = new THREE.Matrix4(), TURN = new THREE.Matrix4()
+/** the one in his hands (heldRice's): which of the tray's it's to be; for how many frames yet it's left there once it's down (the tray draws its own a frame after its count's up) */
+const BALL = newBall(), HELD = { nth: -1, left: 0 }, LEFT_THERE = 2
+/** whether the one he's just set down is still to be left where it is */
+const lingers = () => HELD.nth >= 0 && HELD.nth < ONIGIRI_TRAY.n && HELD.left-- > 0
+/** none in his hands */
+function letGo(b: THREE.Object3D | null) {
+  if (HELD.nth < 0 || lingers()) return
+  HELD.nth = -1
+  if (b) b.visible = false
 }
-/** none in his hands: back where it stands on the tray, seen if it's one of those there */
-function letGo() {
-  const { o } = HELD
-  if (!o) return
-  o.position.copy(HELD.at)
-  o.quaternion.identity()
-  o.scale.setScalar(1)
-  o.visible = HELD.nth < ONIGIRI_TRAY.n
-  if (!HELD.nori) dressed(o, true)
-  HELD.o = null
-}
-/** shaping one at the board, `t` s in: the tray's next one is what's in his hands. False with none to be had, or not turned to the counter yet */
+/** shaping one at the board, `t` s in. False with no place for it, or not turned to the counter yet */
 function shaping(t: number, shop: PlaterShop, ud: Record<string, unknown>): boolean {
-  const m = shop.mark('prep-front'), u = t / SHAPE_EACH
+  const b = shop.ball, m = shop.mark('prep-front'), u = t / SHAPE_EACH
   // (which: the next there's a place for, the count gone down since he began (the second cook's been at them); the one he has once he's off to the tray with it)
-  const nth = HELD.o && u > BALL_AT.off ? HELD.nth : ONIGIRI_TRAY.n, o = nth < DONE.length ? shop.mark(DONE[nth]) as THREE.Mesh | null | undefined : null
-  if (!m || !o?.parent) return false
+  const nth = HELD.nth >= 0 && u > BALL_AT.off ? HELD.nth : ONIGIRI_TRAY.n, to = nth < TRAY.length ? shop.mark(TRAY[nth]) : null
+  if (!b || !m || !to) return false
   AT.multiplyMatrices(OWN, m.matrixWorld).multiply(SQUARE)
   if (!before(V.set(0, 0, 0.4).applyMatrix4(AT))) return false
-  if (HELD.o !== o) {
-    letGo()
-    const b = o.geometry.boundingBox ?? (o.geometry.computeBoundingBox(), o.geometry.boundingBox!)
-    HELD.o = o; HELD.nth = nth; HELD.nori = true
-    HELD.at.copy(o.position)
-    b.getCenter(HELD.mid)
+  ballAt(u, V.setFromMatrixPosition(to.matrixWorld).applyMatrix4(TURN.copy(m.matrixWorld).multiply(SQUARE).invert()), BALL)
+  if (HELD.nth === nth || !lingers()) {
+    HELD.nth = nth; HELD.left = LEFT_THERE
+    // (square to the counter, given a little between his palms; within that rolled over before him, his front to the counter's back, and turned as it's to stand)
+    COUNTER.multiplyMatrices(TO_BAR, OWN).multiply(m.matrixWorld)
+    b.quaternion.setFromRotationMatrix(TURN.extractRotation(COUNTER))
+    b.position.copy(BALL.ball).applyMatrix4(AT).applyMatrix4(TO_BAR)
+    b.scale.set(1 - 0.1 * BALL.press, 1 + 0.05 * BALL.press, 1 + 0.05 * BALL.press).multiplyScalar(Math.max(BALL.k, 1e-3))
+    b.visible = BALL.k > 0.01
+    const ball = b.children[0]
+    ball.quaternion.setFromAxisAngle(BACKWARD, BALL.roll).multiply(to.quaternion)
+    ball.children[0].visible = !BALL.nori
+    ball.children[1].visible = BALL.nori
   }
-  // (its place on the tray, and its middle in his hands, between the counter's frame and his square to it)
-  FROM_SQUARE.copy(o.parent.matrixWorld).invert().multiply(m.matrixWorld).multiply(SQUARE)
-  ballAt(u, V.copy(HELD.at).add(HELD.mid).applyMatrix4(TO_SQUARE.copy(FROM_SQUARE).invert()), BALL)
-  P.copy(BALL.ball).applyMatrix4(FROM_SQUARE)
-  // (rolled over before him: his back is the counter's front)
-  o.quaternion.setFromAxisAngle(BACKWARD, BALL.roll)
-  o.scale.setScalar(Math.max(BALL.k, 1e-3))
-  o.position.copy(P).sub(W.copy(HELD.mid).multiplyScalar(o.scale.x).applyQuaternion(o.quaternion))
-  o.visible = BALL.k > 0.01
-  if (HELD.nori !== BALL.nori) dressed(o, HELD.nori = BALL.nori)
   R.copy(BALL.right).applyMatrix4(AT)
   L.copy(BALL.left).applyMatrix4(AT)
   ud.look = SEEN.copy(BALL.ball).applyMatrix4(AT).applyMatrix4(TO_WORLD)
@@ -459,8 +447,8 @@ function atBoard(j: PlaterJob, t: number, shop: PlaterShop): boolean {
 /** his hands by a stack's foot in his arms (under it), and round it by its rims on a pile (up from its foot, back toward him), his own units */
 const UNDER = { x: 0.13, y: -0.064, z: -0.02 }, RIM = { x: 0.03, y: 0.02, z: -0.09 }
 const IN_ARMS = new THREE.Vector3(0, 0.4243, 0.4)
-/** a plate he carries, its radius (his own units: guestbar/plates' round one, half of 0.13 across the bar's frame) */
-const HELD_R = 0.065 / STAFF_SCALE
+/** a plate he carries, its radius (his own units: guestbar/plates' round one) */
+const HELD_R = PLATE_DIMS.round.w / 2 / STAFF_SCALE
 /** a pile on a rack: where the lowest of those he takes off it, or puts on it, lies (the bar's frame), how high over its shelf (his own units); how large its plates are beside
  * those he carries and how far apart (as they'd be in that stack, its own units); under another shelf, and that one's front edge (the bar's frame) */
 type Pile = { at: THREE.Vector3; over: number; size: number; gap: number; roofed: boolean; edge: THREE.Vector3 }
@@ -532,7 +520,7 @@ function plates(pl: PlaterRun, dt: number, shop: PlaterShop): boolean {
       if (low) F.copy(IN_ARMS); else F.set(0, V.y + Math.max(0.012, 0.03 - PILE.over), 0.42)
       if (low && PILE.roofed) {
         // (the rest of the way as he's off with them)
-        F.y -= 0.06; F.z -= 0.1
+        F.y -= 0.06
         by = roundEdge(PILE, V, F, size, u)
       } else {
         const y = V.y + (F.y - V.y) * soft(u / (low ? 0.85 : 0.35)), in1 = soft((u - 0.12) / 0.88)
@@ -544,10 +532,10 @@ function plates(pl: PlaterRun, dt: number, shop: PlaterShop): boolean {
       // (let down into his arms as he goes; up again over what they go down on, his hands under them clear of it, and onto it)
       const low = phase === 'toLow' || phase === 'putLow', w = down || NOW.near < PLATES.early ? downWith(on ? -NOW.near : t) : 0, k = soft(w), c = on ? lowering(pl) : 0
       let v = 0
-      if (!low) { TO.copy(shop.stackAt); TO.y += PLATING.stock * NEST_GAP * ON_TABLE; TO.applyMatrix4(OF_BAR); v = k } else if (k > 0 && pile(true, LOW_RACK.n + pl.n, pl.n, shop, ONTO)) { TO.copy(ONTO.at).applyMatrix4(OF_BAR); v = k }
+      if (!low) { TO.copy(shop.stackAt); TO.y += PLATING.stock * NEST_GAP; TO.applyMatrix4(OF_BAR); v = k } else if (k > 0 && pile(true, LOW_RACK.n + pl.n, pl.n, shop, ONTO)) { TO.copy(ONTO.at).applyMatrix4(OF_BAR); v = k }
       F.set(OFF.x * c, IN_ARMS.y + (OFF.y - IN_ARMS.y) * c, IN_ARMS.z + (OFF.z - IN_ARMS.z) * c)
       if (!low) F.y = Math.max(F.y, IN_ARMS.y + (Math.max(IN_ARMS.y, TO.y + CLEAR) - IN_ARMS.y) * (on ? rising(pl) : 1))
-      size += ((low ? ONTO.size : ON_TABLE) - size) * v
+      size += ((low ? ONTO.size : 1) - size) * v
       if (low) gap += (ONTO.gap - gap) * v
       const under = low && v > 0 && ONTO.roofed, off = down ? t - PLATES.down - 0.04 : 0
       if (under) by = roundEdge(ONTO, TO, F, size, 1 - w); else if (v > 0) F.lerp(TO, v)
@@ -578,7 +566,7 @@ export function platerActs(o: THREE.Object3D, bar: THREE.Object3D, pl: PlaterRun
   shown = 0
   NOW.prep = null
   if (lying) lying.visible = true
-  if (phase !== 'shape') letGo()
+  if (phase !== 'shape') letGo(shop.ball)
   if (!j) { of1 = made = null; portions = 0 }
   if (shop.bunch && !sk) shop.bunch.visible = false
   const rice = !!shop.bowl && riceBowlGoes(o, bar, shop.bowl, phase, t, gone(pl), pl.len, shop.sinkTop, shop.mark, R, L)
@@ -614,7 +602,7 @@ export function platerActs(o: THREE.Object3D, bar: THREE.Object3D, pl: PlaterRun
     } else if (phase === 'dishPut') hands = setting(pl, j, ware, dt, shop)
   } else if (phase === 'shape') hands = shaping(t, shop, ud)
   // (his hands out as he comes up to it, one to the water)
-  else if (phase === 'toShape' && NOW.near < PLATES.lead && shaping(0, shop, ud)) { hands = true; letGo() }
+  else if (phase === 'toShape' && NOW.near < PLATES.lead && shaping(0, shop, ud)) { hands = true; letGo(shop.ball) }
   if (hands) {
     HANDS_AT.left.copy(R).applyMatrix4(TO_WORLD)
     HANDS_AT.right.copy(L).applyMatrix4(TO_WORLD)

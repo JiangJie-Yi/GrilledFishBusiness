@@ -5,9 +5,13 @@
     end (its top the enamel, no plate; a louvred grille, the temperature display reading -20 and a red power lamp), a chrome rim round the opening; the cavity inside lined pale.
   - "FreezerLid": the lid, its origin on the hinge along the back edge, made shut (the game swings it up): a thick slab, a chrome handle,
     the grey gasket round its underside, two hinges.
-  - "FreezerGoods": what's in it, as a fish shop's freezer holds: a wire basket hung on the rim with saury frozen in a bundle; whole fish
-    glazed in ice laid side by side (mackerel, horse mackerel, ayu); vacuum-packed salmon and yellowtail fillets, flat under their film;
-    a white styrofoam fish box with its lid ajar and a label; blocks of ice; the stock packed in below, so it looks half full.
+  - "FreezerGoods": what holds what's in it, as a fish shop's freezer does: white styrofoam boxes, open, and a wire basket at the front; the
+    stock packed in below in shut ones, so it looks half full.
+  - "FzAt_<food>_<n>" (items 1824 and 1831; painted fish of the freezer's own before, that came out plain white, and small): where each piece
+    lies, for the game to put the grill's own raw food there (models/grilledFish.glb's node of that name, its size in the room the size it is
+    on the fire; Decor's IngredientFridge) and the crushed ice under it (stoveFood.glb's IceBed, IceSlim: blender/stovefood.py). Each kind has
+    a row of its own, its pieces let fall one after another (blender/fall.py) and lying on the ice and on their own kind alone, so any kind
+    can be out of stock and nothing hangs in the air. Made from grilledFish.glb as it is in public/models: run again when those foods change.
 
 Run:
     blender -b --factory-startup --python blender/freezer.py -- <project path>
@@ -19,13 +23,16 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
+import stovefood as SF  # noqa: E402
+from fall import Fall, fence  # noqa: E402
 
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROJECT = argv[0] if argv else HERE
 bpy.ops.wm.read_factory_settings(use_empty=True)
 random.seed(8)
 
@@ -77,73 +84,6 @@ def mx(c1, c2, m):
     return c1 * (1 - m) + c2 * m
 
 
-def fish_skin(kind, W=256, H=64):
-    """a fish's skin laid out for its body: u from the tail (0) to the nose (1), v round it from its back (0), down one side to its belly (0.5),
-    up the other to its back again (1); the eye and the gill's line on each side"""
-    u = np.tile((np.arange(W) + 0.5) / W, (H, 1))
-    v = np.tile(((np.arange(H) + 0.5) / H)[:, None], (1, W))
-    dorsal = np.abs(v - 0.5) * 2            # 1 along the back, 0 along the belly
-    side = 1 - np.abs(dorsal - 0.5) * 2     # 1 along the middle of each flank
-    c = lambda h: np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)], np.float32)
-    P_ = {
-        "mackerel": ("#2c5a68", "#e6edee", "#14313c"),
-        "aji": ("#5f7f7c", "#eef0ea", "#2c403c"),
-        "ayu": ("#7d8c3c", "#efe9c4", "#3e4a1c"),
-        "tai": ("#d65c5a", "#f6e4e2", "#a82f35"),
-        "iwashi": ("#34527a", "#e8eef0", "#16243c"),
-        "saury": ("#1e3560", "#dfe7ee", "#0e1a34"),
-    }
-    back, belly, ink = (c(h) for h in P_[kind])
-    t = smooth(0.2, 0.8, dorsal)[..., None]
-    col = mx(np.broadcast_to(belly, (H, W, 3)).copy(), np.broadcast_to(back, (H, W, 3)).copy(), t)
-    if kind == "mackerel":
-        # (the wavy dark bars over the back)
-        bars = np.sin(u * 70 + np.sin(v * 25) * 1.6 + dorsal * 9) * 0.5 + 0.5
-        m = smooth(0.55, 0.9, bars) * smooth(0.45, 0.8, dorsal)
-        col = mx(col, np.broadcast_to(ink, (H, W, 3)), (m * 0.7)[..., None])
-    elif kind == "aji":
-        # (the gold lateral line, and the dark spot on the gill cover)
-        ll = smooth(0.05, 0.0, np.abs(dorsal - 0.52))
-        col = mx(col, np.broadcast_to(c("#d8b04a"), (H, W, 3)), (ll * smooth(0.1, 0.3, u) * 0.9)[..., None])
-    elif kind == "ayu":
-        yy = smooth(1.0, 0.0, np.sqrt(((u - 0.8) / 0.05) ** 2 + ((dorsal - 0.5) / 0.22) ** 2))
-        col = mx(col, np.broadcast_to(c("#f4c63a"), (H, W, 3)), yy[..., None])
-    elif kind == "tai":
-        dots = smooth(0.7, 1.0, np.sin(u * 90) * np.sin(v * 50 * math.pi)) * smooth(0.5, 0.8, dorsal)
-        col = mx(col, np.broadcast_to(c("#4a9ad8"), (H, W, 3)), (dots * 0.7)[..., None])
-    elif kind == "iwashi":
-        sp = smooth(0.8, 1.0, np.sin(u * 55) * np.sin(v * 12 * math.pi)) * smooth(0.3, 0.6, side)
-        col = mx(col, np.broadcast_to(ink, (H, W, 3)), (sp * 0.8)[..., None])
-    elif kind == "saury":
-        stripe = smooth(0.12, 0.0, np.abs(dorsal - 0.45))
-        col = mx(col, np.broadcast_to(c("#b9cde0"), (H, W, 3)), (stripe * 0.7)[..., None])
-        col = mx(col, np.broadcast_to(c("#d8a23a"), (H, W, 3)), smooth(0.95, 0.99, u)[..., None])
-    # (the eye on each flank, ringed in silver, and the gill cover's line)
-    for vv in (0.27, 0.73):
-        d = np.sqrt(((u - 0.9) / 0.03) ** 2 + ((v - vv) / 0.05) ** 2)
-        col = mx(col, np.broadcast_to(c("#e9eef0"), (H, W, 3)), smooth(1.4, 1.0, d)[..., None])
-        col = mx(col, np.broadcast_to(c("#0c0c10"), (H, W, 3)), smooth(0.75, 0.55, d)[..., None])
-    gill = smooth(0.012, 0.0, np.abs(u - 0.84)) * smooth(0.1, 0.4, side)
-    return mx(col, np.broadcast_to(ink, (H, W, 3)), (gill * 0.5)[..., None])
-
-
-def fillet_skin(kind, N=128):
-    """a fillet's top as its picture: salmon orange with its white fat in lines, yellowtail pink with a red band and its white fat"""
-    u, v = grid01(N)
-    if kind == "salmon":
-        base, fat = np.array((0.94, 0.42, 0.26), np.float32), np.array((0.99, 0.86, 0.78), np.float32)
-        lines = np.sin((u * 1.0 + v * 0.35) * 46) * 0.5 + 0.5
-        m = smooth(0.78, 0.95, lines)
-    else:
-        base, fat = np.array((0.95, 0.72, 0.68), np.float32), np.array((0.99, 0.95, 0.92), np.float32)
-        lines = np.sin((u * 0.5 + v) * 30) * 0.5 + 0.5
-        m = smooth(0.7, 0.95, lines)
-        red = smooth(0.12, 0.0, np.abs(v - 0.72))
-        base = mx(np.broadcast_to(base, (N, N, 3)).copy(), np.broadcast_to(np.array((0.78, 0.22, 0.2), np.float32), (N, N, 3)), (red * 0.8)[..., None])
-    col = np.broadcast_to(base, (N, N, 3)).copy() if base.ndim == 1 else base
-    return mx(col, np.broadcast_to(fat, (N, N, 3)), (m * 0.8)[..., None])
-
-
 W, D, H, HOUSE, PLINTH, WALL, LID = 1.5, 0.74, 0.86, 0.34, 0.1, 0.05, 0.09
 LW = W - HOUSE
 CX = -HOUSE / 2          # (the cavity's middle along x)
@@ -160,19 +100,6 @@ M = {
     "lamp": pbr("FzLamp", lin("#ff4a3a"), rough=0.3, emit=lin("#ff4a3a"), emit_strength=2.0),
     "plate": pbr("FzPlate", lin("#c8a24a"), rough=0.3, metal=0.8),
     "wire": pbr("FzWire", lin("#d8dee4"), rough=0.25, metal=0.8),
-    "ice": pbr("FzIce", lin("#cfe8f6"), rough=0.08, coat=0.9),
-    "film": pbr("FzFilm", lin("#f4f8fb"), rough=0.1, coat=1.0),
-    # (each fish kind its own painted skin (the owner's, 2026-11-12: the freezer should be fine, the kinds of fish told apart, by a picture on a
-    # low-poly body, not by faces))
-    "salmon": pbr("FzSalmon", (1, 1, 1), tex=image("fzsalmon", fillet_skin("salmon")), rough=0.4),
-    "buri": pbr("FzBuri", (1, 1, 1), tex=image("fzburi", fillet_skin("buri")), rough=0.4),
-    "mackerel": pbr("FzMackerel", (1, 1, 1), tex=image("fzmackerel", fish_skin("mackerel")), rough=0.3, coat=0.5),
-    "aji": pbr("FzAji", (1, 1, 1), tex=image("fzaji", fish_skin("aji")), rough=0.3, coat=0.5),
-    "ayu": pbr("FzAyu", (1, 1, 1), tex=image("fzayu", fish_skin("ayu")), rough=0.3, coat=0.5),
-    "tai": pbr("FzTai", (1, 1, 1), tex=image("fztai", fish_skin("tai")), rough=0.3, coat=0.5),
-    "iwashi": pbr("FzIwashi", (1, 1, 1), tex=image("fziwashi", fish_skin("iwashi")), rough=0.3, coat=0.5),
-    "belly": pbr("FzBelly", lin("#eceee6"), rough=0.3, coat=0.5),
-    "saury": pbr("FzSaury", (1, 1, 1), tex=image("fzsaury", fish_skin("saury")), rough=0.3, coat=0.5),
     "styro": pbr("FzStyro", lin("#f6f6f2"), rough=0.9),
     "label": pbr("FzLabel", lin("#f2e6c8"), rough=0.7),
     "labelInk": pbr("FzLabelInk", lin("#c8302a"), rough=0.7),
@@ -256,101 +183,170 @@ for i in range(4):
         box(f"FzStockInk{i}{j}", (0.08, 0.004, 0.018), (bx + 0.03, FL0 + 0.333, bz - 0.01), M["labelInk"], 0, 1, goods)
 
 
-def fish(name, at, length, depth, mat, turn=0.0, tall=1.0):
-    """a whole fish frozen stiff, laid on its side: a body lofted through eight sections of eight points (about 130 faces), its skin a painted
-    picture (fish_skin: the eye, the gill, the bars or the lateral line), a fin on its back and a forked tail, flat; no glaze copy (the material's
-    own gloss is the ice's)"""
-    ts = (0.0, 0.1, 0.24, 0.42, 0.6, 0.76, 0.9, 1.0)
-    hs = (0.10, 0.30, 0.64, 0.92, 1.0, 0.86, 0.52, 0.08)
-    ws = (0.08, 0.22, 0.52, 0.82, 0.92, 0.80, 0.50, 0.10)
-    SEG = 8
+def open_box(name, x0, x1, z0, z1, y0, y1, wall=0.02, r=0.022, seg=3):
+    """an open styrofoam box: thick walls, its corners round, its rim eased; no floor to it (it stands on the boxes below, ice over that)"""
+    cx, cz, hx, hz, e = (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, 0.005
+
+    def ring(inset, y):
+        rr, out = max(r - inset, 0.004), []
+        for k, (sx, sz) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+            for j in range(seg):
+                a = math.pi / 2 * (k + j / (seg - 1))
+                out.append((cx + sx * (hx - inset - rr) + rr * math.cos(a), y, cz + sz * (hz - inset - rr) + rr * math.sin(a)))
+        return out
     bm = bmesh.new()
-    uvl = bm.loops.layers.uv.new("UVMap")
-    hh, ww = depth / 2 * tall, depth * 0.32
-    rings = []
-    for t, hf, wf in zip(ts, hs, ws):
-        x = (t - 0.5) * length
-        ring = []
-        for j in range(SEG):
-            a_ = 2 * math.pi * j / SEG
-            y = math.cos(a_) * hh * hf * (1.0 if math.cos(a_) > 0 else 0.85)
-            ring.append(bm.verts.new((x, math.sin(a_) * ww * wf, y)))
-        rings.append(ring)
-    for k in range(len(ts) - 1):
-        for j in range(SEG):
-            j2 = (j + 1) % SEG
-            f = bm.faces.new((rings[k][j], rings[k][j2], rings[k + 1][j2], rings[k + 1][j]))
-            for lp, (kk, jj) in zip(f.loops, ((k, j), (k, j + 1), (k + 1, j + 1), (k + 1, j))):
-                lp[uvl].uv = (ts[kk], jj / SEG)
-    for ring, kk, rev in ((rings[0], 0, True), (rings[-1], len(ts) - 1, False)):
-        f = bm.faces.new(list(reversed(ring)) if rev else ring)
-        for lp in f.loops:
-            lp[uvl].uv = (ts[kk], 0.0)
-    # (the dorsal fin, a flat sail on its back; the forked tail, two flat blades; each drawn double-sided by the game's material)
-    def flat(pts):
-        vs = [bm.verts.new(q) for q in pts]
-        f = bm.faces.new(vs)
-        for lp in f.loops:
-            lp[uvl].uv = (0.5, 0.0)
-    xt = lambda t: (t - 0.5) * length
-    top = lambda t: hh * hs[min(range(len(ts)), key=lambda i: abs(ts[i] - t))]
-    flat([(xt(0.42), 0.0, top(0.42) * 0.95), (xt(0.52), 0.0, top(0.5) + depth * 0.22), (xt(0.66), 0.0, top(0.66) * 0.9)])
-    flat([(xt(0.0) + 0.004, 0.0, 0.0), (xt(0.0) - length * 0.14, 0.0, depth * 0.42), (xt(0.0) - length * 0.09, 0.0, 0.0)])
-    flat([(xt(0.0) + 0.004, 0.0, 0.0), (xt(0.0) - length * 0.09, 0.0, 0.0), (xt(0.0) - length * 0.14, 0.0, -depth * 0.42)])
+    rings = [[bm.verts.new(P(*p)) for p in ring(i, y)] for i, y in ((0, y0), (0, y1 - e), (e, y1), (wall - e, y1), (wall, y1 - e), (wall + 0.006, y0 + 0.03))]
+    for a, b in zip(rings, rings[1:]):
+        for j in range(len(a)):
+            k = (j + 1) % len(a)
+            bm.faces.new((a[j], b[j], b[k], a[k]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o)
-    o.data.materials.append(mat)
+    o.data.materials.append(M["styro"])
+    for p in me.polygons:
+        p.use_smooth = True
+    goods.append(o)
+    return o
+
+
+def rod(a, b, r=0.003):
+    """a wire from `a` to `b`"""
+    pa, pb = Vector(P(*a)), Vector(P(*b))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=r, depth=(pb - pa).length, location=(pa + pb) / 2, end_fill_type="NOTHING")
+    o = act()
+    o.name = "FzWire"
+    o.rotation_mode = "QUATERNION"
+    o.rotation_quaternion = (pb - pa).to_track_quat("Z", "Y")
+    o.data.materials.append(M["wire"])
     for p in o.data.polygons:
         p.use_smooth = True
-    o.rotation_euler = (math.pi / 2, 0, turn)
-    o.location = P(at[0], at[1] + depth * 0.32, at[2])
     goods.append(o)
 
 
-# (whole fish side by side on the floor at the left: mackerel, horse mackerel, ayu)
-x0 = CX - LW / 2 + WALL + 0.19
-for k, (mat, ln, dp) in enumerate(((M["mackerel"], 0.3, 0.08), (M["tai"], 0.28, 0.12), (M["aji"], 0.24, 0.07), (M["mackerel"], 0.29, 0.08), (M["iwashi"], 0.19, 0.05),
-                                   (M["aji"], 0.25, 0.07), (M["ayu"], 0.22, 0.06), (M["iwashi"], 0.18, 0.05), (M["ayu"], 0.21, 0.06))):
-    fish(f"FzFish{k}", (x0 + 0.02 * (k % 2), FL + 0.002 + (k // 3) * 0.05, -D / 2 + WALL + 0.09 + (k % 3) * 0.1), ln, dp, mat, random.uniform(-0.08, 0.08))
-# (vacuum-packed fillets, flat under their film, in the middle)
-for k, mat in enumerate((M["salmon"], M["salmon"], M["buri"], M["buri"])):
-    at = (CX + 0.02 + (k % 2) * 0.17, FL + 0.012 + (k // 2) * 0.026, 0.02 + (k % 2) * 0.03)
-    box(f"FzFillet{k}", (0.15, 0.02, 0.09), at, mat, 0.008, 2, goods).rotation_euler.z = random.uniform(-0.2, 0.2)
-    box(f"FzFilm{k}", (0.18, 0.024, 0.12), at, M["film"], 0.006, 2, goods).rotation_euler.z = goods[-2].rotation_euler.z
-# (a styrofoam fish box at the right of the cavity, its lid set ajar, a red-lettered label)
-SBX = W / 2 - HOUSE - WALL - 0.17
-box("FzStyroBox", (0.3, 0.16, 0.4), (SBX, FL + 0.08, 0.03), M["styro"], 0.01, 2, goods)
-lidb = box("FzStyroLid", (0.31, 0.03, 0.41), (SBX - 0.02, FL + 0.175, 0.05), M["styro"], 0.008, 2, goods)
-lidb.rotation_euler = (0.06, 0, 0.12)
-box("FzStyroLabel", (0.14, 0.003, 0.08), (SBX - 0.02, FL + 0.192, 0.06), M["label"], 0, 1, goods).rotation_euler = (0.06, 0, 0.12)
-box("FzStyroLabelInk", (0.1, 0.004, 0.02), (SBX - 0.02, FL + 0.193, 0.05), M["labelInk"], 0, 1, goods).rotation_euler = (0.06, 0, 0.12)
-# (a wire basket hung on the front rim, the saury frozen in a bundle in it)
-BX, BZ, BY = CX - 0.12, D / 2 - WALL - 0.13, H - LID - 0.2
-for (a, b) in (((-0.18, 0, -0.1), (0.18, 0, -0.1)), ((-0.18, 0, 0.1), (0.18, 0, 0.1)), ((-0.18, 0, -0.1), (-0.18, 0, 0.1)), ((0.18, 0, -0.1), (0.18, 0, 0.1))):
-    for yy in (0.0, 0.16):
-        pa, pb = Vector((BX + a[0], BY + yy, BZ + a[2])), Vector((BX + b[0], BY + yy, BZ + b[2]))
-        mid = (pa + pb) / 2
-        dd = pb - pa
-        bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.003, depth=dd.length, location=P(*mid))
-        o = act(); o.name = "FzWire"; o.data.materials.append(M["wire"])
-        o.rotation_euler = (0, math.pi / 2, 0) if abs(dd.x) > abs(dd.z) else (math.pi / 2, 0, 0)
-        goods.append(o)
-for k in range(9):
-    x = BX - 0.16 + k * 0.04
-    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.0025, depth=0.2, location=P(x, BY, BZ), rotation=(math.pi / 2, 0, 0))
-    o = act(); o.name = "FzWire"; o.data.materials.append(M["wire"]); goods.append(o)
-for (sx, sz) in ((-0.18, -0.1), (0.18, -0.1), (-0.18, 0.1), (0.18, 0.1)):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.003, depth=0.16, location=P(BX + sx, BY + 0.08, BZ + sz))
-    o = act(); o.name = "FzWire"; o.data.materials.append(M["wire"]); goods.append(o)
-for k in range(5):
-    fish(f"FzSaury{k}", (BX - 0.02 + k * 0.012, BY + 0.01 + k * 0.012, BZ - 0.06 + k * 0.03), 0.34, 0.045, M["saury"], random.uniform(-0.04, 0.04))
-# (blocks of ice and a scatter of frost over it all)
-for k in range(10):
-    at = (CX - LW / 2 + WALL + 0.08 + random.random() * (LW - 2 * WALL - 0.16), FL + 0.02, random.uniform(-D / 2 + WALL + 0.09, D / 2 - WALL - 0.09))
-    s = random.uniform(0.02, 0.035)
-    box("FzIceCube", (s, s, s), at, M["ice"], 0.004, 1, goods).rotation_euler = (random.random(), random.random(), random.random())
+# (two boxes at the back, a slim one and the basket before them: x0, x1, z0, z1, and how high their rims stand)
+IN0, IN1 = CX - LW / 2 + WALL + 0.006, W / 2 - HOUSE - 0.008
+MID, ROW = (IN0 + IN1) / 2, 0.096
+TOP = H - LID - 0.006                  # (nothing higher than this, or the lid won't shut)
+BOXES = {"A": (IN0, MID - 0.004, -D / 2 + WALL + 0.006, ROW, FL + 0.135), "B": (MID + 0.004, IN1, -D / 2 + WALL + 0.006, ROW, FL + 0.135),
+         "C": (MID + 0.004, IN1, ROW + 0.008, D / 2 - WALL - 0.006, FL + 0.1)}
+ICE_UP = 0.026                         # (how deep the ice is in them)
+held = {k: open_box("FzBox" + k, a, b, c, d, FL - 0.004, top) for k, (a, b, c, d, top) in BOXES.items()}
+# (the basket hung inside the front rim)
+BX0, BX1, BZ0, BZ1, BY, BH = IN0 + 0.012, MID - 0.014, ROW + 0.012, D / 2 - WALL - 0.008, FL + 0.02, 0.22
+for y in (BY, BY + BH):
+    for a, b in (((BX0, BZ0), (BX1, BZ0)), ((BX1, BZ0), (BX1, BZ1)), ((BX1, BZ1), (BX0, BZ1)), ((BX0, BZ1), (BX0, BZ0))):
+        rod((a[0], y, a[1]), (b[0], y, b[1]))
+for x, z in ((BX0, BZ0), (BX1, BZ0), (BX0, BZ1), (BX1, BZ1)):
+    rod((x, BY, z), (x, BY + BH, z))
+for k in range(1, 10):
+    x = BX0 + (BX1 - BX0) * k / 10
+    rod((x, BY, BZ0), (x, BY, BZ1), 0.0024)
+    rod((x, BY, BZ0), (x, BY + BH, BZ0), 0.0024)
+for k in range(1, 4):
+    z = BZ0 + (BZ1 - BZ0) * k / 4
+    rod((BX0, BY, z), (BX1, BY, z), 0.0024)
 
+# ---------------------------------------------------------------- where the grill's own food lies in them (FzAt_<food>_<n>)
+KINDS = {"ExtraFish", "Mackerel", "Salmon", "Buri", "Gindara", "Saury"}
+FOOD = {}                              # (each food's body as the model has it, without its rod)
+was = set(bpy.data.objects)
+bpy.ops.import_scene.gltf(filepath=os.path.join(HERE, "public", "models", "grilledFish.glb"))
+for o in set(bpy.data.objects) - was:
+    if o.type == "MESH" and o.name in KINDS:
+        iron = {i for i, m in enumerate(o.data.materials) if m and m.name.startswith("BambooSkewer")}
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in iron], context="FACES")
+        me = bpy.data.meshes.new("Raw" + o.name)
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.clear()
+        FOOD[o.name] = me
+for o in set(bpy.data.objects) - was:
+    bpy.data.objects.remove(o, do_unlink=True)
+SCALE = 1 / 1.6                        # (Decor draws the freezer 1.6 times its own size, the food life size)
+# (as it lies on a plate: its length along x, its head to the left, its upper side up, its foot toward the front)
+FLAT = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0))).to_quaternion()
+
+
+def ice_in(k):
+    """the ice in box `k`: where the game puts it, and a copy to let the fish fall on"""
+    a, b, c, d, _ = BOXES[k]
+    name = "IceSlim" if k == "C" else "IceBed"
+    f = SF.ice_bed(name)
+    f.mesh()
+    me = f.me.copy()
+    me.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+    m = Matrix.Translation(P((a + b) / 2, FL + ICE_UP, (c + d) / 2)) @ Matrix.Rotation(math.pi if k == "B" else 0, 4, "Z")
+    w, l = SF.ICE[name]
+    # (from inside one wall to inside the other: neither a gap round it nor out through them)
+    assert b - a - 0.05 <= w <= b - a - 0.02 and d - c - 0.05 <= l <= d - c - 0.02, (name, b - a, d - c)
+    mark(f"FzAt_{name}_{len([x for x in marks if x.name.startswith('FzAt_' + name)])}", m)
+    o = bpy.data.objects.new("Ice" + k, me)
+    bpy.context.collection.objects.link(o)
+    o.matrix_world = m
+    return o
+
+
+marks = []
+
+
+def mark(name, m):
+    o = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(o)
+    o.matrix_world = m
+    marks.append(o)
+
+
+def row(food, on, x0, x1, z0, z1, xs, seed_):
+    """a row of `food` in x0..x1, z0..z1, let fall on `on` one after another, each about its own place of `xs` (from the row's middle)"""
+    rnd, me = random.Random(seed_), FOOD[food]
+    # (what room the row has over the food's own width, for it to lie about in, its middle in the row's; a long fish's ends go out with its turn)
+    size = SCALE * rnd.uniform(0.95, 0.99)
+    (x_, long_), (z_, wide) = (((max(s) + min(s)) / 2 * size, (max(s) - min(s)) * size) for s in ([v.co[a] for v in me.vertices] for a in (0, 2)))
+    free = max(z1 - z0 - wide, 0.002)
+    walls = [fence(x0 - 0.02, x0, FL, TOP + 0.3, z0 - 0.02, z1 + 0.02), fence(x1, x1 + 0.02, FL, TOP + 0.3, z0 - 0.02, z1 + 0.02),
+             fence(x0 - 0.02, x1 + 0.02, FL, TOP + 0.3, z0 - 0.02, z0), fence(x0 - 0.02, x1 + 0.02, FL, TOP + 0.3, z1, z1 + 0.02)]
+    bpy.context.view_layer.update()
+    fall = Fall([*on, *walls])
+
+    def lies(m, k):
+        pts = [m @ v.co for v in me.vertices]
+        if max(p.z for p in pts) > TOP:
+            return None
+        return abs(m.translation.x + x_ - (x0 + x1) / 2 - xs[k]) + max(p.z for p in pts) + 0.3 * (1 - (m.to_quaternion() @ Vector((0, 1, 0))).z)
+    for k, off in enumerate(xs):
+        tries = [((x0 + x1) / 2 + off - x_ + rnd.uniform(-0.012, 0.012), z_ - (z0 + z1) / 2 + rnd.uniform(-0.35, 0.35) * free,
+                  Quaternion((0, 0, 1), rnd.uniform(-0.6, 0.6) * free / long_) @ FLAT) for _ in range(40)]
+        m = fall.put(me, size, tries, lambda m, k=k: lies(m, k), 8)
+        if m is None:
+            raise RuntimeError(f"FREEZER: no room for {food} {k}")
+        mark(f"FzAt_{food}_{k}", m)
+        print("FREEZER_LIES", food, k, "top", round(max((m @ v.co).z for v in me.vertices), 3), "of", round(TOP, 3), "x", round(m.translation.x, 3))
+    fall.done()
+    for o in walls:
+        bpy.data.objects.remove(o, do_unlink=True)
+
+
+# (a whole fish on another, a little along it; two fillets end to end and two on those, over their join)
+WHOLE, CUT = (-0.012, 0.012), (-0.122, 0.122, -0.1, 0.118)
+ice = {k: ice_in(k) for k in BOXES}
+a, b, c, d, _ = BOXES["A"]
+half_ = (c + d) / 2 - 0.004               # (the mackerel's the wider)
+row("ExtraFish", [held["A"], ice["A"]], a + 0.022, b - 0.022, c + 0.022, half_, WHOLE, 11)
+row("Mackerel", [held["A"], ice["A"]], a + 0.022, b - 0.022, half_, d - 0.022, WHOLE, 12)
+a, b, c, d, _ = BOXES["B"]
+row("Salmon", [held["B"], ice["B"]], a + 0.022, b - 0.022, c + 0.022, (c + d) / 2, CUT, 13)
+row("Buri", [held["B"], ice["B"]], a + 0.022, b - 0.022, (c + d) / 2, d - 0.022, CUT, 14)
+a, b, c, d, _ = BOXES["C"]
+row("Gindara", [held["C"], ice["C"]], a + 0.022, b - 0.022, c + 0.022, d - 0.022, CUT, 15)
+row("Saury", [o for o in goods if o.name.startswith("FzWire")], BX0 + 0.004, BX1 - 0.004, BZ0 + 0.004, BZ1 - 0.004, (0, 0, 0), 16)
+for o in ice.values():
+    bpy.data.objects.remove(o, do_unlink=True)
+bpy.data.orphans_purge(do_recursive=True)   # (the food was here to be laid out only: it's no part of this model)
+
+# ---------------------------------------------------------------- joined into its three nodes and exported
 # ---------------------------------------------------------------- joined into its three nodes and exported
 def join(objs, name, origin=None):
     for o in objs:
@@ -379,7 +375,7 @@ l = join(lid, "FreezerLid", P(CX, HY, HZ))
 g = join(goods, "FreezerGoods")
 root = bpy.data.objects.new("Freezer", None)
 bpy.context.collection.objects.link(root)
-for o in (b, l, g):
+for o in (b, l, g, *marks):
     o.parent = root
-export_dish(root, [root, b, l, g], os.path.join(PROJECT, "public", "models", "freezer.glb"), os.path.join(PROJECT, "blender", "freezer.blend"), None)
+export_dish(root, [root, b, l, g, *marks], os.path.join(PROJECT, "public", "models", "freezer.glb"), os.path.join(PROJECT, "blender", "freezer.blend"), None)
 print("FREEZER_DONE", sum(len(o.data.polygons) for o in (b, l, g)))
