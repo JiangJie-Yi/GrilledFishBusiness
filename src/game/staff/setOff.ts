@@ -57,16 +57,37 @@ export function spinOf(was: number, now: number, dt: number, most: number) {
  * their pace. They were at their full pace from the first frame whichever way it lay, and it lies behind the owner at his fire: he went off 60 to 80 cm
  * backward, a cook after plates as much as 110. Over the first `over` of their way (m, the world's), less and less of it: stood still with their way `far`
  * round from where they face (rad) or more, at their pace with it `near` or less; and from `slow` of it up to all of it over the first `up`. With their way
- * right behind them it takes them 0.28 s more, stood turning 0.2 of it
+ * right behind them it takes them 0.28 s more, stood turning 0.2 of it. (Item 1848: a second of it (`most`) and they're off all the same, should anything keep them from coming round)
  */
-export const TURN_FIRST = { over: 0.5, near: Math.PI / 4, far: (3 * Math.PI) / 4, slow: 0.5, up: 0.25 }
+export const TURN_FIRST = { over: 0.5, near: Math.PI / 4, far: (3 * Math.PI) / 4, slow: 0.5, up: 0.25, most: 1 }
+
+/**
+ * (item 1848) What the floor's staff are stood at as they set off with nothing in their hands but their tray, empty (GuestBar3D's phases): their own place, the sink, the racks, the takeaway stand.
+ * From these they turn to their way first as well. Not off the bar (a step back from it, turning as they go: pivotDir), nor in the stock room's lane (one body wide: turnClear), nor with anything to
+ * carry, nor on from one way to the next: those are as they were. They'd been off at their full pace whichever way it lay, some 120 times a night: 20 cm backward each time on average, from the
+ * takeaway stand 93 and as much as 120
+ */
+export const STANDS_FREE: ReadonlySet<string> = new Set(['idle', 'drop', 'wash', 'handwash', 'unloadPut', 'standPut', 'hand', 'skPut'])
+/**
+ * (item 1848) and off from right up to something (the sink, a rack, the takeaway stand, the till: all of those but their own place), a half step off along their way as they turn, `pace` of theirs at
+ * the least to begin with, eased out by `by` (m, the world's): turned on the spot, the tray hugged to them came round through the sink's cabinet, 8 cm in for 0.13 s
+ */
+export const HALF_STEP = { by: 0.15, pace: 0.8 }
+/** (item 1848) and the stock keeper's chore he comes home from empty-handed, from up against a wall: the water's paper cups (guestbar/stocker). Not from a toilet's new roll: turned on the spot in its stall
+ * his hand went through the bowl beside him, 23 cm; out of there backward, turning as he goes, as he was */
+export const HOME_FREE: ReadonlySet<string> = new Set(['cups'])
+/** (item 1848) still turning to it first, `s` seconds after setting off and `gone` along their way (m, the world's) */
+export const stillTurning = (s: number, gone: number) => gone < TURN_FIRST.over && s <= TURN_FIRST.most
+/** (item 1848) dev, window.__setsOff.on = false: the floor's staff and the stock keeper as they were, only the owner and a cook lent to the floor turning first (to measure one beside the other) */
+export const SETS_OFF = { on: true }
 
 /** (item 1843) how much of their pace they go at, `gone` along their way (m, the world's) with it `off` (rad, either way round) from where they face;
- * `ramped`, their walk picks up its pace from still by itself (guestbar/walking's rampedAlong): only their turn to come first */
-export function setOffPace(off: number, gone: number, ramped = false) {
+ * `ramped`, their walk picks up its pace from still by itself (guestbar/walking's rampedAlong): only their turn to come first; `stepOff` (item 1848), a half step off first (HALF_STEP) */
+export function setOffPace(off: number, gone: number, ramped = false, stepOff = false) {
   if (gone >= TURN_FIRST.over) return 1
   const smooth = (x: number) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u) }
   const a = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)))
   const round = smooth((TURN_FIRST.far - a) / (TURN_FIRST.far - TURN_FIRST.near)), on = smooth(gone / TURN_FIRST.over)
-  return (round + (1 - round) * on) * (ramped ? 1 : TURN_FIRST.slow + (1 - TURN_FIRST.slow) * Math.min(1, Math.max(0, gone) / TURN_FIRST.up))
+  const pace = (round + (1 - round) * on) * (ramped ? 1 : TURN_FIRST.slow + (1 - TURN_FIRST.slow) * Math.min(1, Math.max(0, gone) / TURN_FIRST.up))
+  return stepOff ? Math.max(pace, HALF_STEP.pace * (1 - smooth(gone / HALF_STEP.by))) : pace
 }

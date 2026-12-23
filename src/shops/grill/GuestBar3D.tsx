@@ -187,7 +187,7 @@ import { bottleClink, lightSwitchSound, plateClink, plateDownSound, scrubSound, 
 import { binDropSound, binLidSound, drinkOpenSound, sipGulp } from '@/shops/grill/sounds/restroomSound'
 import { ARRIVE_LATE, COMPANION, LAST_CALL, LATE_IN, LODGERS, ON_DUTY, OWNER_AT, PREP_CREW, SHOP, clockIn, comeInNow, goneHome, staffAtDoor } from '@/game/world/shopState'
 import { floorHeld, keptOutside } from '@/game/staff/handover'
-import { setOffPace } from '@/game/staff/setOff'
+import { HALF_STEP, SETS_OFF, STANDS_FREE, setOffPace, stillTurning } from '@/game/staff/setOff'
 import { CAT_ASK, benchBusy, catFrame, catWord, guestCat, othersComing } from './guestbar/guestCat'
 import { boardFrame, boardWait, boardWalks } from './guestbar/menuRead'
 import { BoardThoughts } from './guestbar/boardThought'
@@ -2267,8 +2267,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     /** the way they're drawn facing, turned toward `yaw` a frame at a time (set at once, they spun round at each corner of their way, by as
      * much as 150° in a frame) */
     look?: number
-    /** (item 1843) on the first way out from their place, the owner's or a cook's lent to the floor: turned to it before they're off along it */
-    sets?: boolean
+    /** (item 1843) on the first way out from their place, the owner's or a cook's lent to the floor: turned to it before they're off along it; (item 1848) and anyone's on the floor from where
+     * they've stood with nothing in hand (setOff's STANDS_FREE): how long they've been at it (their seconds), none once they're well on along it (setsOffAt); `stepOff`, from right up to
+     * something, not their own place: a half step off it as they turn (HALF_STEP) */
+    sets?: number; stepOff?: boolean
     /** (serving) the plating place's slot they've come for */
     slot?: number
     /** (item 1133) taking their plate up off the plating place: how long into it (their pace's seconds), and where it lay */
@@ -10272,8 +10274,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.side = side; w.offBar = AT_SQUARE.has(w.phase); w.queued = 0; w.sweepOn = false; w.follow = 0
         // (item 1057: the owner serving the floor himself, setting off from his place (hidden there till now))
         const setsOff = ownerServes && w.phase === 'idle'
-        // (item 1843: he and a cook lent to the floor, turned to their way first (walk))
-        w.sets = w.phase === 'idle' && (ownerServes || wi === H)
+        // (item 1843: he and a cook lent to the floor, turned to their way first (walk); item 1848: and the floor's own, from their place and from what they've stood at with nothing in hand)
+        w.sets = (SETS_OFF.on ? STANDS_FREE.has(w.phase) : w.phase === 'idle' && (ownerServes || wi === H)) ? 0 : undefined
+        w.stepOff = w.phase !== 'idle'
         const c0 = counters[0], line = -aisleOf(c0)
         const zones = stoolLine && wallKeep.current.boxes.length ? aisleSqueeze(wallKeep.current.boxes, line, stoolLine.back, SERVER_HALF) : []
         const back = phase === 'back'
@@ -10354,8 +10357,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1508: the owner through the narrow way in by the fridges, sidling through it)
         const pace = (w.side ? sidePace(w.len - d) : INTO_SQUARE.has(w.phase) ? slowIn(w.len - d) : 1) * (w.put && w.offBar && !w.side ? slowOut(d) : 1)
           * (ownerServes && wi !== H ? 1 - SQUEEZE_SLOW * ownerSqueeze(p) : 1)
-          // (item 1843: the owner or a cook lent to the floor, off from their place: on along it as they come round to it (game/staff/setOff's setOffPace))
-          * (w.sets && (dir.x || dir.z) ? setOffPace(Math.atan2(dir.x, dir.z) - (w.look ?? w.yaw), rampedAlong(Math.max(0, w.t - adv), w.len) * scale, true) : 1)
+          // (item 1843: the owner or a cook lent to the floor, off from their place: on along it as they come round to it (game/staff/setOff's setOffPace); item 1848: the floor's own too)
+          * (w.sets !== undefined ? setsOffAt(w, dir, d, false, adv, scale) : 1)
           // (item 1842: sweeping as they go, a stroke to a step)
           * (w.sweepOn ? w.mop ? MOP_WALK : SWEEP_WALK : 1)
         const mine = adv * pace
@@ -12679,7 +12682,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const narrowWait = narrowHold(wi, w.path, rampedAlong(w.t, w.len), step, true)
         // (item 1842: nor by anyone, let by after getting nowhere for long as the shop's left, as on their other ways)
         const held = (w.stuck?.by ?? 0) > 0 ? 0 : Math.max(holdAtBar(-1 - wi, w.pos, w.yaw, adv, true), gateWait, narrowWait)
-        if (held > 0) w.t = Math.max(0, w.t - adv * held)
+        // (item 1848: from the sink, the rack, the takeaway stand: turned to it first, as on a way out (walk))
+        let mine = adv
+        if (w.sets !== undefined) {
+          const at = rampedAlong(w.t, w.len)
+          mine *= setsOffAt(w, alongPath(w.path, w.len - at).dir, at, true, adv, scale)
+          w.t = Math.max(0, w.t - (adv - mine))
+        }
+        if (held > 0) w.t = Math.max(0, w.t - mine * held)
         // (picking up their pace on the way back too (item 183))
         const d = rampedAlong(w.t, w.len)
         const { p, dir } = alongPath(w.path, w.len - d)
@@ -13682,7 +13692,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (and put by from the first moment of tipping what's cleared into the sink (item 591): held before them as they came up, it was in the
       // sink's cabinet below its top, 13 cm, for the frames their hands took to reach in (StaffFigure puts it by once they're half way); stood
       // back no further, the step stool under them)
+      // (item 1848: and till they're a half step off from it, their hands up over its top: taken up as they turned right before it, it came down to them through the top's edge, 10 cm into the cabinet)
       if (o) o.userData.trayDown = !!w.trayDown || w.phase === 'drop' || w.phase === 'chTip'
+        || (SETS_OFF.on && w.sets !== undefined && w.fromSink === w.phase && rampedAlong(w.t, w.len) * scale < HALF_STEP.by)
       // (item 1211, the owner's 「三不五時拿個盤子+杯子也很怪」: nothing on their tray and nothing about to go on it (stood at their place or
       // waiting by the takeaway stand, on their way back with it emptied, on their way to fetch or to clear with nothing on it yet): hugged
       // upright against them (StaffFigure's HUG_AT), as servers carry an empty one; out flat again HUG_AHEAD before they're there to put
@@ -16153,6 +16165,19 @@ function pivotDir(path: THREE.Vector3[], d: number, back: boolean, out: THREE.Ve
   if (l0 < 1e-4 || l0 > most || d > l0 || l1 < 1e-4) return null
   if (((b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z)) / (l0 * l1) > STEP_OUT_TURN) return null
   return out.set((c.x - b.x) / l1, 0, (c.z - b.z) / l1)
+}
+const SETS_DIR = new THREE.Vector3()
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __setsOff: SETS_OFF })
+/** (items 1843, 1848) how much of their pace one on the floor goes at `d` along a way they've set off on from where they stood (`sets`), turning to it first (game/staff/setOff's setOffPace): `sets` done
+ * with once they're TURN_FIRST.over along it, or a second at it. By the way they're to face there, as they're turned to it: along a short first leg that's the next one's (pivotDir), and by the leg's own they'd
+ * never come round to it. `dir`, the path's way there; `back`, walked from its end */
+function setsOffAt(w: { path: THREE.Vector3[]; len: number; t: number; yaw: number; look?: number; sets?: number; stepOff?: boolean; offBar?: boolean }, dir: THREE.Vector3, d: number, back: boolean, adv: number, scale: number) {
+  const gone = rampedAlong(Math.max(0, w.t - adv), w.len) * scale
+  w.sets = (w.sets ?? 0) + adv
+  if (!stillTurning(w.sets, gone)) { w.sets = undefined; return 1 }
+  const pv = STAFF_PIVOT.on ? pivotDir(w.path, d, back, SETS_DIR, w.offBar ? OFF_BAR : STEP_OUT) : null
+  const x = pv ? pv.x : back ? -dir.x : dir.x, z = pv ? pv.z : back ? -dir.z : dir.z
+  return x || z ? setOffPace(Math.atan2(x, z) - (w.look ?? w.yaw), gone, true, w.stepOff) : 1
 }
 /** (item 1133, its eleventh batch) a plate set down before its customer: how far over they lean as it goes down (and up again) */
 const SET_LEAN = 0.08
