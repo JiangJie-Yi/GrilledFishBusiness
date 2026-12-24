@@ -31,6 +31,7 @@ const vertexShader = /* glsl */ `
 uniform float uTime;
 uniform vec4 uHood;
 uniform float uPull;
+uniform vec2 uWind;
 attribute float aSeed;
 attribute vec2 aTurn;
 varying vec2 vUv;
@@ -58,6 +59,8 @@ void main() {
   vec2 drift = vec2(snoise(vec2(h * 0.8 - uTime * 0.12, aSeed + 10.0)), snoise(vec2(h * 0.8 - uTime * 0.12, aSeed + 20.0))) * 0.3 * h * h * (1.0 - 0.5 * vDraw);
   p.xz += mat2(aTurn.x, -aTurn.y, aTurn.y, aTurn.x) * drift;
   if (uHood.w > 0.0) p.xz = p.xz * vNarrow + uHood.xz * vDraw;
+  // (item 1884: leant over by a wind across it, the more the higher it's got, less of it as the hood takes it)
+  p.xz += uWind * h * (1.0 - 0.7 * vDraw);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }
 `
@@ -116,12 +119,16 @@ type SteamProps = ThreeElements['group'] & {
   hood?: { mouth: THREE.Vector3; r: number; set: boolean
     /** (item 1655) how hard it's drawing just now: 0 its fan off (the steam spreads out under it into the room) .. 1 full on (drawn in);
      * none said, full on */
-    pull?: number }
+    pull?: number
+    /** (item 1884) a wind across it: which way (level) and how far it leans it over at its top (the world's units); none said, still air */
+    wind?: THREE.Vector3 }
 }
 const FACE_AT = new THREE.Vector3()
 /** scratch: a hood's mouth in the steam's own frame */
 const HOOD_AT = new THREE.Vector3()
 const FACE_Q = new THREE.Quaternion()
+/** scratch: the wind across it in its own frame */
+const WIND_AT = new THREE.Vector3(), WIND_K = new THREE.Vector3()
 const FACE_E = new THREE.Euler()
 
 /** the turn of a steam's sheet `i` of `layers` about the upright: fanned a little either side of facing (face), or crossed all round */
@@ -161,6 +168,7 @@ function steamMaterial() {
       uSpeed: { value: 0 },
       uHood: { value: new THREE.Vector4() },
       uPull: { value: 1 },
+      uWind: { value: new THREE.Vector2() },
       uFade: { value: new THREE.Vector2(0.4, 1) },
       uStretch: { value: 1 },
     },
@@ -171,6 +179,7 @@ function steamMaterial() {
   m.uniforms.uOpacity.value = 0
   m.uniforms.uHood.value.set(0, 0, 0, 0)
   m.uniforms.uPull.value = 1
+  m.uniforms.uWind.value.set(0, 0)
   m.uniforms.uFade.value.set(0.4, 1)
   m.uniforms.uStretch.value = 1
   return m
@@ -235,6 +244,10 @@ function SteamImpl({ layers = 4, width = 1.1, height = 1.6, opacity = 0.55, colo
         const y = Math.max(0.05, HOOD_AT.y)
         u.uHood.value.set(HOOD_AT.x, y, HOOD_AT.z, Math.min(1, (hood.r * 0.9) / (width / 2)))
         u.uPull.value = pull
+        if (hood.wind) {
+          WIND_AT.copy(hood.wind).applyQuaternion(g.getWorldQuaternion(FACE_Q).invert()).divide(g.getWorldScale(WIND_K))
+          u.uWind.value.set(WIND_AT.x, WIND_AT.z)
+        }
         // (item 1605: thinning from a little under the mouth, as it's taken, not a bright column right up to it; item 1655: not taken, from
         // lower, as it spreads out under the hood into the room)
         const top = y + HOOD_IN * pull

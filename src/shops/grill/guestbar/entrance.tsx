@@ -12,6 +12,7 @@ import { FLOOR } from '@/scene/props/floors'
 import { FIGURES, nameOver, GENKAN, ROOM_K } from '@/shops/grill/bar'
 import { ALONG } from './walking'
 import { crestNorenTexture } from './decorTex'
+import { fanBlow } from '@/shops/grill/decor/wallFan'
 import { ShopFront, DOOR_SPILL, SPILL_IN, SPILL_OUT, DOOR_OPEN, RAIN_NOW, doorLight, DOOR_RUN, DOOR_INV, GenkanDoor, FACADE_DROP } from './shopFront'
 import { NorenModel, NOREN_REACH, NOREN_PUSH, NOREN_FOLD, NOREN_UNDER, NOREN_GOING, DOOR_GAP, norenBreeze, type ClothUniforms, NOREN_BIG, NOREN_WIDE, NOREN_CORD, LANTERN_AT, FISH_K, FishLantern } from './lanterns'
 import { ShoeVases, CAT_STAND_Z, SHOE_CAB_Z, SHOE_CAB_X, ShoeCupboard, CAT_TOP, FELT_TOP, DOOR_CATS, CatStand, CatStandDoors } from './genkan'
@@ -200,13 +201,15 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
       // (the air at it: the door shut, the shop's own, a breath; slid open, the street's in through it, leaning it in (the way in's inside:
       // its hem swung back, a +), in gusts)
       const open = DOOR_OPEN.k
-      const air = norenBreeze(t, i) * (0.25 + 0.75 * open)
+      // (item 1884: and the wall fan's wind, as it swings round to it: its hem pushed out from the room, fluttering)
+      const blown = fanBlow(at3.set((bb.min.x + bb.max.x) / 2, (bb.min.y + bb.max.y) / 2, 0).applyMatrix4(m.matrixWorld))
+      const air = norenBreeze(t, i) * (0.25 + 0.75 * open) + (blown > 0.01 ? blown * (6 * Math.sin(t * 5.3 - i * 0.9) + 4 * Math.sin(t * 8.1 + i * 1.7)) : 0)
       // (pushed the way they're going, the hem swung away from them: while their body has it (the hem on their side of where they hold it),
       // brought there quickly; let go, it swings free, a pendulum its own length (about 1.6 s a swing), back past where it hangs and back
       // again, settling in a few swings)
       const push = side.current[i] * NOREN_PUSH * near
       const held = push > 0 ? c.a < push : push < 0 ? c.a > push : false
-      c.av += (held ? 70 * (push - c.a) - 9 * c.av : 16 * (0.045 * open + 0.022 * air - c.a) - 2.2 * c.av) * dt
+      c.av += (held ? 70 * (push - c.a) - 9 * c.av : 16 * (0.045 * open + 0.022 * air - 0.12 * blown - c.a) - 2.2 * c.av) * dt
       c.a += c.av * dt
       // (its hem kept in from the sliding door's leaves, 8 cm out past it (item 410): swung out no more than 0.07)
       if (c.a < -0.07) { c.a = -0.07; if (c.av < 0) c.av = 0 }

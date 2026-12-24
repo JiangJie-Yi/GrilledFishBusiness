@@ -13,6 +13,7 @@ import { WP, NORMAL, WALL_H, WALL_T, BASE_DEPTH, WAINSCOT, SEIGAIHA_TILE, SEIGAI
 import { type ArtKey, ART_ZH, PRINTS, SCROLLS, Framed, KOI_SAYS, BIJIN_SAYS, BAMBOO_SAYS, Scroll } from './dining/art'
 import { Sudare, RoundShoji, ROUND_AT, WindowDust, RoundWindow } from './dining/roundWindow'
 import { MenuTags } from './dining/menuTags'
+import { WallFan } from './decor/wallFan'
 import { WallSigns } from './dining/wallSigns'
 import { ToiletPanel, ToiletHit, ToiletDoor, WC_T, WC_PLAQUE_W, WING_PLASTER } from './dining/wc'
 import { ElecMeter, METER_K } from '@/shops/grill/decor/meters'
@@ -36,6 +37,10 @@ import { DoorTv } from './dining/doorTv'
 /** (item 1126) the dark rail's foot under the frieze, in ROOM_K's measure (the wall's 2.3 less the beam's 0.1, the frieze, and the rail's
  * 0.01 down from its foot and half its 2.5 cm): what the round window, the cat clock and the scrolls hang under */
 const RAIL_FOOT = 2.3 - 0.11 - 0.0125 - FRIEZE_H
+/** (item 1884) the wall fan's hub, how high (the wall's units), and where along the wall: the middle of the owner's red ring, half over the frieze. Its
+ * plate's on the plaster under the rail; its cage stands out before the frieze, clear of it, of the rail (2.5 cm out) and the beam (7), its foot at 1.35: the
+ * heads of those sat on the bench under it come to 1.26 to 1.34 (hung wholly under the frieze, its foot at 1.10, it was in the first one's head) */
+const FAN_Y = 1.515, FAN_Z = 1.33
 /** (item 1120, the owner's 「牆上的海浪紋高度可以再往下推一些…黑貓時鐘比例稍微大一點點」) the frieze down to 1.40 over the floor (FRIEZE_H): the round
  * window (its blind's top 1.445) and the cat clock (its ears' 1.42) hung lower to stay under it (in ROOM_K's measure: 1.4 and 1.62 they
  * were), their tops 1 cm under the rail's foot (1.383; 2 cm in the room's own measure, the bar's being half of it); the clock a little
@@ -388,6 +393,9 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
         {altar && <group position-z={to} scale={ROOM_K}><WallSigns end={0} /></group>}
         {/* (the menu's wooden tags on the plaster between the round window and the shrine's shelf (item 293)) */}
         {altar && tagSpan && <Movable id="menutags" label="菜單木札"><MenuTags z0={tagSpan[0]} z1={tagSpan[1]} /></Movable>}
+        {/* (item 1884, the owner's 「紅圈部份增加一台吊扇」, a red ring between the tags and the outing's photograph, under the frieze: the wall fan there, its
+            pull switch by the tags' end, over the gap between the two waiting benches) */}
+        {altar && <Movable id="wallfan" label="壁扇"><group name="look-wallfan" position={[-0.001, FAN_Y, FAN_Z + (c.slid ?? 0)]} rotation-y={-Math.PI / 2}><WallFan /></group></Movable>}
         {/* (the omiki poured, the motes rising over the shrine: not merged) */}
         {altar && <Movable id="altarfittings" label="供桌上的供品"><group name="look-altar" position={[(-ALTAR_D / 2) * ALTAR_SCALE, ALTAR_Y, shelfZ]} scale={ALTAR_SCALE}><Altar omiki={altar === true ? undefined : altar} /></group></Movable>}
         </EditBlock>

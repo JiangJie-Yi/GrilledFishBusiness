@@ -24,6 +24,7 @@ import { ROUND_AIR } from '@/shops/grill/dining/roundWindow'
 import { DOOR_OPEN } from '@/shops/grill/guestbar/shopFront'
 import { hoodKnock, hoodRunning, hoodSwitchSound } from '@/shops/grill/sounds/hoodSound'
 import { RoomHaze } from './roomHaze'
+import { FAN_CORD, fanBlow } from './wallFan'
 
 /**
  * (item 1564, the owner's 「改成抽油煙管」, a red box round the copper lamp hung over the hearth on its thin rod) The exhaust duct over the
@@ -100,7 +101,9 @@ export const HEARTH_LAMP = { at: new THREE.Vector3(), set: false }
 /** (item 1564) the hood's mouth in the world (its middle, at its rim's foot) and its radius there: the smoke over the fire narrows into it and
  * is gone inside it (scene/effects/Steam's `hood`), wherever the duct's moved to; (item 1655) as much as its fan draws (`pull`, 0 off .. 1
  * full on, eased as it spins up and down): off, the smoke spreads out under it into the room */
-export const HEARTH_HOOD = { mouth: new THREE.Vector3(), r: HOOD_R, set: false, pull: 0 }
+export const HEARTH_HOOD = { mouth: new THREE.Vector3(), r: HOOD_R, set: false, pull: 0,
+  /** (item 1884) the wall fan's wind across it (scene/effects/Steam's `hood.wind`) */
+  wind: new THREE.Vector3() }
 /** its strength, of the room's warm light by the hour (app/lighting's `spot`, 30 by night: 6.2 here, the hearth's paper as bright under it
  * in the grill's view as under the spot from afar, measured: 131.9 then, 112.6 at half this, 132.8 at 0.21, tests/e2e/_light1338k2.mjs;
  * the counter beside it a little darker, 87 from 95, out of its cone and lit by the room's lamps), its cone's half angle (the lamp's shade's
@@ -197,6 +200,8 @@ function DuctModel() {
   return <primitive object={body} />
 }
 
+/** (item 1884) how far the wall fan's wind leans the fire's smoke over at its top (the world's units), all of it on it */
+const FAN_LEAN = 0.5
 /** scratch: the mouth's scale in the world (a duct sized in the edit mode: its mouth with it) */
 const WORLD_S = new THREE.Vector3()
 
@@ -260,7 +265,7 @@ function HearthLampImpl() {
   const shown = useRef(-1)
   // (item 1712: its glow and star to the eye, seen up into the hood's mouth)
   useFlare(glow, FLARE.hood, () => lit.current)
-  useFrame((_, dt) => {
+  useFrame(({ clock }, dt) => {
     const m = mark.current
     if (m) { m.getWorldPosition(HEARTH_LAMP.at); HEARTH_LAMP.set = true }
     const h = mouth.current
@@ -274,6 +279,8 @@ function HearthLampImpl() {
     NOW.rest = AIR.spin > 0 || AIR.hood ? 99 : was > 0 ? 0 : NOW.rest + dt
     const pull = spinLook(AIR.spin)
     HEARTH_HOOD.pull = pull
+    // (item 1884: the wall fan's wind, as it faces the fire: the smoke leant over away from it, wavering)
+    HEARTH_HOOD.wind.copy(FAN_CORD.dir).multiplyScalar(fanBlow(HEARTH_HOOD.mouth) * FAN_LEAN * (0.8 + 0.2 * Math.sin(clock.elapsedTime * 3.1)))
     AIR_NOW.pale = AIR.pale; AIR_NOW.black = AIR.black; AIR_NOW.hood = pull; AIR_NOW.door = DOOR_OPEN.k; AIR_NOW.window = ROUND_AIR.k
     AIR.smoke = stepAir(AIR.smoke, dt * MINUTES_PER_SECOND, AIR_NOW)
     // (item 1881: its shake, down it from its mount; its points put back as made once it's still. The glow in its mouth goes with the mouth)

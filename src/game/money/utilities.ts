@@ -9,11 +9,13 @@
 // (water ¥2,112 and sewerage ¥1,276, tax in, 2025-10-01) over its 20 m³; the tiers of the city's own table not taken in.
 
 import { yen } from '@/data/osaka'
+import { FAN_WATTS } from '@/game/world/wallFan'
 
 /** when something draws power: all day and night (the fridges), while the shop's open, while the room's lights are on, while the fire's
  * lit, while the music's playing, while the door's lanterns or a toilet's lights are on (their own switches), while the hood over the
- * hearth's switched on (item 1655: its own switch, a click on it; it ran whenever the fire was lit) */
-export type When = 'always' | 'open' | 'lights' | 'fire' | 'music' | 'door' | 'wcM' | 'wcF' | 'hood'
+ * hearth's switched on (item 1655: its own switch, a click on it; it ran whenever the fire was lit), while the wall fan's on (item 1884: by its
+ * speed, not `watts`) */
+export type When = 'always' | 'open' | 'lights' | 'fire' | 'music' | 'door' | 'wcM' | 'wcF' | 'hood' | 'fan'
 export type Load = { id: string; zh: string; ja: string; en: string; watts: number; when: When }
 /** what draws power, its average draw (a compressor's cycling averaged in) */
 export const LOADS: Load[] = [
@@ -28,6 +30,8 @@ export const LOADS: Load[] = [
   { id: 'wcF', zh: '女廁電燈', ja: '女性トイレの照明', en: "Women's toilet lights", watts: 14, when: 'wcF' },
   // (item 1655: on its own switch (the hood's click); a yakiniku hood's blower, 0.42 kW)
   { id: 'hood', zh: '排煙機', ja: '排煙機', en: 'Smoke extractor', watts: 420, when: 'hood' },
+  // (item 1884: the fan on the wall over the waiting benches; its middle speed's here, drawn by the one it's at)
+  { id: 'wallfan', zh: '壁扇', ja: '壁掛け扇風機', en: 'Wall fan', watts: FAN_WATTS[2], when: 'fan' },
   // (a shop's packaged air conditioner, cooling against the fire and the room's people, its compressor's cycling averaged in (item 210))
   { id: 'aircon', zh: '冷暖氣（業務用）', ja: '業務用エアコン', en: 'Air conditioner', watts: 650, when: 'open' },
   { id: 'warmer', zh: '味噌湯與飯的保溫', ja: '味噌汁・ご飯の保温', en: 'Soup and rice warmers', watts: 260, when: 'open' },
@@ -35,17 +39,19 @@ export const LOADS: Load[] = [
   { id: 'music', zh: '音箱', ja: 'スピーカー', en: 'Speaker', watts: 20, when: 'music' },
 ]
 /** what's going on that changes the draw: the shop open, the lights, the fire, the music; the freezer's setting and its lid; the cook
- * table's fridges' doors; the door's lanterns, each toilet's lights and the hood over the hearth, on their own switches (off, if not said) */
+ * table's fridges' doors; the door's lanterns, each toilet's lights and the hood over the hearth, on their own switches (off, if not said); the
+ * wall fan's speed (0 off .. 3) */
 export type Conditions = { open: boolean; lights: boolean; fire: boolean; music: boolean; freezerSet: number; freezerOpen: boolean; fridgeOpen: boolean
-  door?: boolean; wcM?: boolean; wcF?: boolean; hood?: boolean }
+  door?: boolean; wcM?: boolean; wcF?: boolean; hood?: boolean; fan?: 0 | 1 | 2 | 3 }
 /** a load's draw right now (W): nothing when it's not its time; the freezer harder the colder it's set (4% a degree under -20℃) and twice as
  * hard with its lid up; the fridges half as hard again with their doors open */
 export function drawOf(l: Load, c: Conditions) {
   const on = l.when === 'always' || (l.when === 'open' && c.open) || (l.when === 'lights' && c.lights) || (l.when === 'fire' && c.fire) || (l.when === 'music' && c.music)
-    || (l.when === 'door' && !!c.door) || (l.when === 'wcM' && !!c.wcM) || (l.when === 'wcF' && !!c.wcF) || (l.when === 'hood' && !!c.hood)
+    || (l.when === 'door' && !!c.door) || (l.when === 'wcM' && !!c.wcM) || (l.when === 'wcF' && !!c.wcF) || (l.when === 'hood' && !!c.hood) || (l.when === 'fan' && !!c.fan)
   if (!on) return 0
   if (l.id === 'freezer') return l.watts * Math.max(0.5, 1 + 0.04 * (-20 - c.freezerSet)) * (c.freezerOpen ? 2 : 1)
   if (l.id === 'fridges') return l.watts * (c.fridgeOpen ? 1.5 : 1)
+  if (l.id === 'wallfan') return FAN_WATTS[c.fan ?? 0]
   return l.watts
 }
 /** kWh drawn over `seconds` by each load, as they are */
@@ -200,9 +206,9 @@ export function wheelAt(reading: number, unit: number, last = false): number {
   return (whole % 10) + (last ? part : Math.max(0, part * 10 - 9))
 }
 /** what's running for nothing, that a switch or a hand would stop: how many watts, or litres a minute, it would save. The hood over a fire
- * that's out; the room's lights with the shop shut and no fire to cook by; the door's lanterns, the toilets' lights, the music, with it shut;
+ * that's out; the room's lights with the shop shut and no fire to cook by; the wall fan, the door's lanterns, the toilets' lights, the music, with it shut;
  * the freezer's lid up, or it set colder than the -20℃ food keeps at; the cook table's fridges open; a tap left running */
-export type WasteId = 'hood' | 'lights' | 'lanterns' | 'wcM' | 'wcF' | 'music' | 'lid' | 'cold' | 'doors' | 'tap' | 'wcTapM' | 'wcTapF'
+export type WasteId = 'hood' | 'wallfan' | 'lights' | 'lanterns' | 'wcM' | 'wcF' | 'music' | 'lid' | 'cold' | 'doors' | 'tap' | 'wcTapM' | 'wcTapF'
 export type Waste = { id: WasteId; watts: number; lpm: number }
 export const FREEZER_OK = -20
 export function wasteNow(c: Conditions, taps: { sink: boolean; m: boolean; f: boolean }): Waste[] {
@@ -210,7 +216,7 @@ export function wasteNow(c: Conditions, taps: { sink: boolean; m: boolean; f: bo
   const w = (id: WasteId, watts: number) => { if (watts > 0.5) out.push({ id, watts, lpm: 0 }) }
   if (!c.fire) w('hood', drawOf(load('hood'), c))
   if (!c.open && !c.fire) w('lights', drawOf(load('lights'), c))
-  if (!c.open) for (const id of ['lanterns', 'wcM', 'wcF', 'music'] as const) w(id, drawOf(load(id), c))
+  if (!c.open) for (const id of ['wallfan', 'lanterns', 'wcM', 'wcF', 'music'] as const) w(id, drawOf(load(id), c))
   const freezer = load('freezer')
   if (c.freezerOpen) w('lid', drawOf(freezer, c) - drawOf(freezer, { ...c, freezerOpen: false }))
   if (c.freezerSet < FREEZER_OK) w('cold', drawOf(freezer, { ...c, freezerOpen: false }) - drawOf(freezer, { ...c, freezerOpen: false, freezerSet: FREEZER_OK }))

@@ -30,7 +30,9 @@ import { PEOPLE_SCALE } from './fixedSizes'
  * made each frame: the pairs and the marks kept, the marks' sprites the staff's shared materials (no new program).
  */
 /** one sat on the bench as GuestBar3D has them */
-export type BenchSitterView = { id: number; phase: 'in' | 'sit' | 'out'; spot: number; handed?: boolean }
+export type BenchSitterView = { id: number; phase: 'in' | 'sit' | 'out'; spot: number; handed?: boolean
+  /** (item 1884) up off it for a moment, at the wall fan's cord (guestbar/guestFan): their place kept, none of the bench's doings meanwhile */
+  fan?: object }
 
 type Life = {
   /** how long they've sat (s, the bench's clock), when they nod off (dozesAfter: Infinity never), how long since they last woke (s) */
@@ -70,7 +72,7 @@ const other = (p: BenchPair, id: number) => (p.a === id ? p.b : p.a)
 
 /** the sitters as this frame has them (benchLife's), for the little questions below */
 let SIT: ReadonlyMap<number, BenchSitterView> = new Map()
-const sat = (id: number) => { const v = SIT.get(id); return !!v && v.phase === 'sit' && !v.handed }
+const sat = (id: number) => { const v = SIT.get(id); return !!v && v.phase === 'sit' && !v.handed && !v.fan }
 const asleep = (id: number) => !!S.lives.get(id)?.doze
 const busy = (id: number) => { const l = S.lives.get(id); return !!l && (!!l.doze || !!l.waking) }
 /** whether `id` is talking with a friend beside them (none of them nods off) */
@@ -194,7 +196,7 @@ export function benchLife(sitters: ReadonlyMap<number, BenchSitterView>, objs: M
   }
 
   for (const v of sitters.values()) {
-    if (v.phase !== 'sit' || v.handed) continue
+    if (v.phase !== 'sit' || v.handed || v.fan) continue
     let life = S.lives.get(v.id)
     if (!life) {
       life = { sat: 0, after: dozesAfter(v.id, LATE.on), awake: AWAKE_AGAIN, doze: null, naps: 0, waking: null, alarmAt: 0, alarm: 0 }
