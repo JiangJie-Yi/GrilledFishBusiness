@@ -61,6 +61,12 @@ export type CounterJob = 'cash' | 'card' | 'phone' | 'bag'
 export const seatFor = (job: CounterJob, stool: boolean): CounterSeat => (stool && job !== 'cash' ? 'stool' : 'chair')
 /** whether whose it is is sat there: if not, it waits for someone called round to stand in at the register */
 export const manned = (job: CounterJob, chair: boolean, stool: boolean) => (seatFor(job, stool) === 'stool' ? stool : chair)
+/** (item 1902) the counter changing over, the one in the chair off home and their relief off the stool into it: last seen at it `at`, since `from` (ms). Done with the
+ * payment they were at they take no more (held there by the next to pay, and the next, she went home four hours late one night, six another); the next to pay
+ * waits the moment it takes, nobody else called round to the till for it, unless it's taking too long (their relief on the phone) */
+export const CHANGE_MS = 2500, CHANGE_MOST_MS = 25000
+export const changing = (c: { at: number; from: number }, now: number) => now - c.at < CHANGE_MS && now - c.from < CHANGE_MOST_MS
+export function changeSeen(c: { at: number; from: number }, now: number) { if (now - c.at >= CHANGE_MS) c.from = now; c.at = now }
 /** how long a payment takes with so many at the counter (×): with two, one's ringing up while the other does the rest of it */
 export const PAY_TWO = 0.8
 export const payPace = (crew: number) => (crew >= COUNTER_MAX ? PAY_TWO : 1)

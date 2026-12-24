@@ -91,16 +91,16 @@ feature('交班：已經在店裡的員工不會憑空消失，新來的從門�
 
   scenario('營業中才雇三廚：他走到位置以前，擺盤還是二廚做', ({ given, when, then, and }) => {
     given('二廚一個人在廚房，剛雇了三廚', (w) => { w.crew = crewChange(seatCrew([D, A]), [D, E, A], at({ d: 'in', a: 'in' })).crew })
-    then('三廚還沒到：擺盤是二廚，沒有人去外場幫忙', (w) => {
+    then('三廚還沒到：擺盤是二廚，收店時去外場幫忙的也是他', (w) => {
       expect(platerOf(kitchenNow(drawn(w.crew)), { ...houseChef, place: 0, off: false, going: false, late: false }).id).toBe('d')
-      expect(helperOf(kitchenNow(drawn(w.crew)), { ...houseChef, place: 0, off: false, going: false, late: false })).toBeNull()
+      expect(helperOf(kitchenNow(drawn(w.crew)))?.id).toBe('d')
     })
     when('三廚正從門口走過來', (w) => { w.mid = crewChange(w.crew, [D, E, A], at({ d: 'in', a: 'in', e: 'coming' })).crew })
     then('還是二廚', (w) => { expect(platerOf(kitchenNow(drawn(w.mid)), { ...houseChef, place: 0, off: false, going: false, late: false }).id).toBe('d') })
     when('三廚到了', (w) => { w.end = crewChange(w.mid, [D, E, A], at({ d: 'in', a: 'in', e: 'in' })).crew })
-    then('換三廚擺盤，他手上沒事時也是他去外場幫忙（第 1525 項），二廚留在砧板', (w) => {
+    then('換三廚擺盤，二廚沒有單要取時去外場幫忙（第 1902 項）', (w) => {
       expect(platerOf(kitchenNow(drawn(w.end)), { ...houseChef, place: 0, off: false, going: false, late: false }).id).toBe('e')
-      expect(helperOf(kitchenNow(drawn(w.end)), { ...houseChef, place: 0, off: false, going: false, late: false })!.id).toBe('e')
+      expect(helperOf(kitchenNow(drawn(w.end)))!.id).toBe('d')
     })
     and('照時間上班的日子不受影響：還沒開店前名單上的三廚就是擺盤的人', () => {
       expect(platerOf(kitchenNow(drawn(seatCrew([D, E, A]))), { ...houseChef, place: 0, off: false, going: false, late: false }).id).toBe('e')

@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { keep } from '@/game/system/hotKeep'
 import { invoiceTimes, payK, type InvoiceTimes } from '@/game/money/invoice'
 import { payTimes } from '@/game/money/till'
-import { manned, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
+import { changeSeen, changing, manned, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
 import { newQuiet, type QuietState } from '@/game/staff/quietTill'
 import { printSlip, RECEIPT } from '@/game/money/receipts'
 import { cashierIn, PRINTER, setPrinter, SUPPLIES, TILL_STATE } from '@/shops/grill/bar'
@@ -99,6 +99,10 @@ export const managerSat = () => (stoolIn() && CREW_ROLES.get(COUNTER_WHO.stool) 
  * no wider than one): whoever's on the stool gets down off it, done with what they're at (roasting/crewWalk, staff/Boss) */
 export const COUNTER_BY = { askedAt: -1e9 }
 export const askedBy = () => performance.now() - COUNTER_BY.askedAt < 300
+/** (item 1902) the counter changing over (game/staff/counterCrew's changing; roasting/crewWalk, each frame of it) */
+export const CHANGE_OVER = { at: -1e9, from: -1e9 }
+export const overNow = () => changeSeen(CHANGE_OVER, performance.now())
+export const changingOver = () => changing(CHANGE_OVER, performance.now())
 /** (item 1546; item 1413) how far out the low stool is (game/staff/counterCrew's stoolTuck: 0 in under the counter's top, as it's left with nobody on it .. 1
  * out where it's sat on), and when someone's hand was last on it (performance.now()): whoever's to sit on it pulls it out and pushes it back in once they're off
  * it (roasting/crewWalk, staff/Boss); guestbar/register draws it so. The chair's way off is beside it, so the one in the chair waits while it's being moved */

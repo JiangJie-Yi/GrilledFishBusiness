@@ -79,28 +79,36 @@ export function shutDay(r: Rota, day: number): Rota {
 export const SHIFT_LEN = 8 * 60
 /** (item 1469) the minute of the day each such job comes in from under the auto-run; the manager's (掌櫃, item 1549) with no cashier on that day: the counter
  * his alone */
-export const AUTO_SHIFT: Readonly<Record<string, number>> = { cashier: 17 * 60 + 30, stock: 19 * 60 + 30, manager: 17 * 60 + 30 }
+export const AUTO_SHIFT: Readonly<Record<string, number>> = { cashier: 18 * 60, stock: 19 * 60 + 30, manager: 18 * 60 }
 /** (item 1842) the manager's, with a cashier on that day too: from 21:00, so to 05:00. The counter's the cashier's alone till then; from then he's on the stool
  * beside her, as the owner has him (item 1549, 「上班時會在在收銀檯副位幫忙」), and up into the chair as she goes home at 01:30 (game/staff/handover), the owner's
  * deputy the one to shut the shop. The two were in and off home together at 17:30 and 01:30, and with the shop closing the till had nobody at it: whoever closes
  * up was called round to it for each of the last customers (tests/e2e/_close1842.mjs). Not the cashier late instead: he'd have the chair from 17:30, and she'd
  * come to the stool, the two of them the wrong way round for half the night */
-export const MANAGER_LATE = 21 * 60
-/** the minute of the day one in `role` comes in from under the auto-run, `both` a cashier and a manager on that day; none: there the whole night */
+/* (item 1902, the owner's 「把每位員工的效益最大化，盡可能不有閒置狀況」: a whole night of it, tests/e2e/_crew1902.mjs: the two of the counter idle 54 and 66%, four hours and more
+ * of the night both in for some thirty bills; the manager in once the cashier's gone home now, from 23:30, one at the till at a time. Should she
+ * be at a long payment as he comes, him on the stool in her way out, she goes as it's done, the next to pay waiting for him (game/staff/counterCrew's changing); a server
+ * rings up between the two of them) */
+export const MANAGER_LATE = 23 * 60 + 30
+/** (item 1902) how long each such job's in for under the auto-run: the cashier with a manager on (alone, either of them SHIFT_LEN), the manager to 05:00, the stock keeper to
+ * about 02:00 (fewer come after, and he was till past 05:00 finishing up), the third cook from the getting ready to past midnight (the second plates after him). None: the
+ * whole night, the second cook and the two servers (the second in from 19:30 it was, tried: 2,700 less taken by 20:00, half of it refunds) */
+export const AUTO_LEN: Readonly<Record<string, number>> = { cashier: 5 * 60, manager: 5 * 60 + 30, stock: 6 * 60 + 30, sous: 8 * 60 + 30 }
+const autoLen = (role: string, both: boolean) => ((role === 'cashier' || role === 'manager') && !both ? SHIFT_LEN : AUTO_LEN[role] ?? Infinity)
+/** the minute of the day one in `role` comes in from under the auto-run, `both` a cashier and a manager on that day; none: from the start */
 export const autoFrom = (role: string, both = false): number | undefined => (role === 'manager' && both ? MANAGER_LATE : AUTO_SHIFT[role])
 /** (item 1842) whose the till is as the shop shuts, `both` as above: the manager's; the cashier's with no manager on */
 const lastAtTill = (role: string, both: boolean) => role === 'manager' || (role === 'cashier' && !both)
 /** a minute of the clock (0..1439) as the business night's: from midnight to noon, on past 24:00 */
 export const nightMinute = (m: number) => (m < 12 * 60 ? m + 1440 : m)
 /** (item 1469) whether one in `role` is wanted just now under the auto-run: `minute` the clock's, `since` the game's minute they came in at
- * today (none: not yet), `now` the game's minutes. The whole night, or from their job's AUTO_SHIFT for SHIFT_LEN; (item 1842) `both` as autoFrom's,
+ * today (none: not yet), `now` the game's minutes. The whole night, or from their job's time (autoFrom) for as long as it's in (AUTO_LEN); (item 1842) `both` as autoFrom's,
  * and `closing`, the shop shut to anyone more with customers still in: whoever the till is then (lastAtTill) stays till the last of them has paid and gone, however
  * long they've been in */
 export function autoWants(role: string, minute: number, since: number | undefined, now: number, both = false, closing = false) {
+  if (since !== undefined) return now - since < autoLen(role, both) || (closing && lastAtTill(role, both))
   const from = autoFrom(role, both)
-  if (from === undefined) return true
-  if (since !== undefined) return now - since < SHIFT_LEN || (closing && lastAtTill(role, both))
-  return nightMinute(minute) >= from
+  return from === undefined || nightMinute(minute) >= from
 }
 
 /** (item 1409) how many a shift a job's rota is made out for, `n` taken on for it: all its places (`max`), or, where fewer are wanted (data/staff's

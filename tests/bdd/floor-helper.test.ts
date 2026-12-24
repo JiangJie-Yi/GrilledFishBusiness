@@ -4,12 +4,13 @@ import { BOWL_RUN, HELP_AFTER, HELP_FILL, HELPER_AFTER, RUNNER_AFTER, SAKE_FIRST
 
 const HOUSE = { id: 'house-chef', role: 'chef' }
 const calm = { free: true, serversBusy: true, foodWait: -1, bowlsWait: -1, swampedBowls: false, swampedSake: false, pouredWait: -1 }
-feature('廚房有人在空檔幫外場端菜（第 845 項是二廚；第 1525 項起是三廚，他手上沒事才去）', () => {
-  scenario('有三廚時，幫忙的是三廚，二廚留在砧板；沒有三廚時二廚自己擺盤，不另外幫忙', ({ given, then, and }) => {
+feature('廚房有人在空檔幫外場端菜、收盤子（第 845 項是二廚；第 1525 項是三廚；第 1902 項起又是二廚，沒有單等他取料才去）', () => {
+  scenario('幫忙的是二廚：有三廚擺盤時隨時出去，自己擺盤時（沒有三廚）收店才出去', ({ given, then, and }) => {
     given('雇了二廚與三廚', (w) => { w.crew = [{ id: 'a', role: 'chef' }, { id: 'b', role: 'sous' }, { id: 'c', role: 'server' }] })
-    then('幫忙的是三廚', (w) => { expect(helperOf(w.crew, HOUSE)?.id).toBe('b') })
-    and('只雇了三廚時也是三廚（店裡自己的二廚留在砧板）', () => { expect(helperOf([{ id: 'b', role: 'sous' }], HOUSE)?.id).toBe('b') })
-    and('沒有三廚時沒有人另外幫忙', () => { expect(helperOf([{ id: 'a', role: 'chef' }], HOUSE)).toBeNull() })
+    then('幫忙的是二廚', (w) => { expect(helperOf(w.crew)?.id).toBe('a') })
+    and('只雇了三廚時是店裡自己的二廚', () => { expect(helperOf([{ id: 'b', role: 'sous' }, HOUSE])?.id).toBe(HOUSE.id) })
+    and('沒有三廚時也是他', () => { expect(helperOf([{ id: 'a', role: 'chef' }])?.id).toBe('a') })
+    and('沒有二廚在砧板時沒有人幫忙', () => { expect(helperOf([{ id: 'c', role: 'server' }])).toBeNull() })
   })
   scenario('菜在出餐口等太久、兩位外場都在忙時，幫忙的人把菜端出去', ({ given, when, then, but }) => {
     given('兩位外場都在忙', (w) => { w.s = { ...calm } })
@@ -95,11 +96,24 @@ feature('幫忙的人先顧自己的事，飯湯等久了才出去盛（第 1037
     but(`等滿 ${HELP_FILL} 分就去`, (w) => { expect(helperJobs({ ...w.s, fillWait: HELP_FILL })).toContain('fill') })
   })
 })
-feature('三廚手上沒事時，自己把擺好的菜端出去（第 1525 項：尖峰時外場九成七在忙，三廚卻閒一半，客人起身到盤子收走平均 38 分）', () => {
+feature('外場都在忙時，二廚出來收髒盤（第 1902 項：兩位外場忙九成，八個位子常有三到五個擺著髒盤、長凳上三到五人在等，二廚卻閒六成）', () => {
+  scenario('吧台有髒盤沒人去收', ({ given, then, and, but }) => {
+    given('兩位外場都在忙，兩個位子擺著髒盤，二廚沒有單要取', (w) => { w.s = { ...calm, dirty: 2, seatWait: false } })
+    then('他去收', (w) => { expect(helperJobs(w.s)).toEqual(['clear']) })
+    and('長凳上有人等位子時，收盤子排在端飯湯前面', (w) => { expect(helperJobs({ ...w.s, seatWait: true, bowlsWait: HELPER_AFTER })).toEqual(['clear', 'bowls']) })
+    and('沒有人等位子時，先端飯湯再收', (w) => { expect(helperJobs({ ...w.s, bowlsWait: HELPER_AFTER })).toEqual(['bowls', 'clear']) })
+    but('等人拿的外帶、放太久的菜還是最先', (w) => { expect(helperJobs({ ...w.s, seatWait: true, boxWait: HELPER_AFTER, foodWait: HELP_AFTER })).toEqual(['box', 'food', 'clear']) })
+    and('有外場閒著，或有單等他取料時，他不去', (w) => {
+      expect(helperJobs({ ...w.s, serversBusy: false })).toEqual([])
+      expect(helperJobs({ ...w.s, free: false })).toEqual([])
+    })
+  })
+})
+feature('廚房手上沒事的人，自己把擺好的菜端出去（第 1525 項：尖峰時外場九成七在忙，三廚卻閒一半，客人起身到盤子收走平均 38 分）', () => {
   scenario(`三廚手上沒事、兩位外場都在忙：菜在出餐口等 ${RUNNER_AFTER} 分就自己端出去`, ({ given, when, then, but }) => {
     given('三廚手上沒事，兩位外場都在忙', (w) => { w.s = { ...calm, after: RUNNER_AFTER } })
     when(`一盤菜在出餐口等了 ${RUNNER_AFTER} 分`, (w) => { w.s.foodWait = RUNNER_AFTER })
-    then('三廚端出去', (w) => { expect(helperJobs(w.s)).toEqual(['food']) })
+    then('他端出去', (w) => { expect(helperJobs(w.s)).toEqual(['food']) })
     but('剛擺好的菜先留給外場', (w) => { expect(helperJobs({ ...w.s, foodWait: RUNNER_AFTER - 1 })).toEqual([]) })
   })
   scenario('出菜口上的飯湯、做好的外帶，外場都在忙時也一樣', ({ given, then, and }) => {

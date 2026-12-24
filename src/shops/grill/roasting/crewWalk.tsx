@@ -25,7 +25,7 @@ import { ringsUp } from '@/game/staff/floorActs'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
 import { cashierIn, TAKEOUT, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
 import { CHAIR_ON, chairBody, chairHop, chairOffYaw, newChairBody, sideOver, sideUp, STOOL_PULL_S, stoolPullK } from '@/game/staff/counterCrew'
-import { askedBy, COUNTER_BY, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, drawerNear, PAYING, QUIET_TILL, STOOL_HANDS, stoolBusy, stoolIn, holdChair, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
+import { askedBy, overNow, COUNTER_BY, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, drawerNear, PAYING, QUIET_TILL, STOOL_HANDS, stoolBusy, stoolIn, holdChair, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
 import { onPhone, PHONE } from '@/shops/grill/till/phoneState'
 import { keepsHands, tillReach } from '@/game/staff/tillHands'
@@ -180,7 +180,7 @@ const CHAIR_NOW = newChairBody()
 
 /** `off` (item 1393): no longer wanted today, someone else on the list in their place (game/staff/handover): what they're at finished, then home */
 export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper, off = false, children }: { id: string; role: Role; at: THREE.Vector3; yaw: number; way: THREE.Vector3[]; seat?: string; round?: boolean
-  /** (item 1525) the one who lends the floor a hand (kitchenCrew's helperOf: the third cook): his place kept in HELPER_OUT */
+  /** (items 845, 1902) the one who lends the floor a hand (kitchenCrew's helperOf: the second cook): his place kept in HELPER_OUT */
   fetcher?: boolean; helper?: boolean; off?: boolean; children: React.ReactNode }) {
   const g = useRef<THREE.Group>(null)
   const trip = useRef<{ way: THREE.Vector3[]; len: number; gone: number } | null>(null)
@@ -309,6 +309,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
   const goOver = (o: THREE.Group, dt: number) => {
     const h = here.current
     if (h.seat === seat) { h.at = at; h.yaw = yaw; return false }
+    if (seat === 'cashier-seat') overNow()
     if (h.seat === 'helper-seat') atStool(o, false); else if (h.seat === 'cashier-seat') atTill(o, false)
     if (sat.current > 0 && seatAt.current) {
       sat.current = Math.max(0, sat.current - tick(dt) / sitS())
@@ -726,7 +727,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     // (and the chair's, off with the shop open: asking to be let by from when they first did till they're by behind the stool)
     if (!off || SHOP.leaving) asking.current = false
     const by = commute.current
-    if (asking.current && (!by || by.d < pathLength(way.slice(0, 2)) + BY_GAP)) COUNTER_BY.askedAt = performance.now()
+    if (asking.current && (!by || by.d < pathLength(way.slice(0, 2)) + BY_GAP)) { COUNTER_BY.askedAt = performance.now(); overNow() }
     // (item 1393: the second cook changing over with the shop open, one on his way out, the next on his way in: the orders wait in their stores
     // for him (they came out onto the board by themselves with no one there to fetch them))
     if (fetcher && SHOP.open && !SHOP.leaving && (off || !arrived.current)) { CHEF_TRIP.seenAt = SEEN.ms; FETCHER.id = id }
@@ -944,7 +945,9 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     // (item 1546: and while the stool's being pushed back in: the chair's way down is beside it)
     if (!SHOP.leaving && here.current.seat === 'cashier-seat' && !commute.current && sat.current >= 1 && (stoolIn() || stoolBusy())) {
       asking.current = true
-      TAKEOUT_STAND.cashierAt = performance.now()
+      // (item 1902: and no more taken on: the next to pay waits for their relief, the till's not theirs any more (bar's cashierIn), only the chair under them)
+      TAKEOUT_STAND.cashierAt = -1e9
+      holdChair(2)
       atTill(o, true, false, tick(dt))
       return
     }
@@ -956,6 +959,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       return
     }
     // (item 1396: up off the till's seat and away: her hands her own again, with her, not left at the till's things)
+    if (!SHOP.leaving && seat === 'cashier-seat' && !commute.current) TAKEOUT_STAND.cashierAt = -1e9
     if (seat === 'cashier-seat') atTill(o, false); else if (seat === 'helper-seat') atStool(o, false)
     // (sat (the cashier): up off the seat and down onto the floor by their place first, over a moment, as they sat down: they dropped from
     // the seat to the floor in a frame and set off)
