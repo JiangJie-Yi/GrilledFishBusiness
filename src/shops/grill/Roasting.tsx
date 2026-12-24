@@ -2662,7 +2662,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // served: counting by that, the kitchen was never busy))
     const load = space === 'open' ? pieces.current.filter((p) => present(p) && !p.loose && !p.eaten && p.trash < 0 && !p.collected).length : 0
     // (item 1832: with someone hired to keep it they come, whatever they're at first, and whoever's at it already is let get on with it)
-    coalMark.current = fireLow(load)
+    // (item 1858: the evening's fire, begun before the doors opened (lightUp), laid on up to its own mark while nothing's been ordered: he's only free for it from four, and stopping at
+    // what an empty kitchen wants left the cook called to it with the first four skewers)
+    coalMark.current = COAL_ROUND.by === 'owner' && !load && litDay.current !== Math.floor(minutesNow() / 1440) ? LIT : fireLow(load)
     tellCoal()
     // (item 1858: with no third cook in, the owner's own to lay while there's nothing for him at the fire (game/kitchen/fireTend's ownersCoal): the one second cook is at the orders)
     const own = tend && !!fire && fire.current < coalMark.current && ownersCoal({ lone: seenLately(FETCHER.lone), out: OWNER_OUT.by === 'coal', able: ownerCanCoal(),
