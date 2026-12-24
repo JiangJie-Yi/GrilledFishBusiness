@@ -69,6 +69,7 @@ import { OVERHEAD_MARKS } from './overheadMarks'
 import { FOLD_AT, UMB_HAND, VINYL, furledHold, turnOverY } from '@/game/guests/rainGear'
 import { BAG_MEET, TOTE, bagAside, bagHoldK, bagInK, bagOutK, bagOverAt, bagSwapAt } from '@/game/guests/bagSwap'
 import { hairUnderHelmet } from '@/game/guests/helmetHair'
+import { COTTON, feelOf, type ClothFeel } from './clothFeel'
 import { boxReach, endOf, keepOut, offFront, sideOf } from '@/game/guests/shoeHands'
 import { hoodFit, type HoodFit } from '@/game/guests/hoodFit'
 import { COAT_SHOULDER, GEAR_SHOWN, ROD_TIP, TIP_END, canopyScale, coatPictures, gearFader, hoodShapes, kasaUp, poseHood, rainMats, useKasa, useRaincoat, type GearAt } from './rainGear3D'
@@ -677,7 +678,7 @@ function sheenOf(hair: THREE.Color) {
  * the clothes' (`map`), the face's strip (slid along by `faceOffset`, laid over the skin's colour by its own alpha: no see-through sheet,
  * so its soft edges stay soft), the knit's (tiled as it says). Made fresh for each, its uniforms its own.
  */
-function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, knit: THREE.Texture | null) {
+function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, knit: THREE.Texture | null, feel: ClothFeel = COTTON) {
   const u = { faceMap: { value: face }, faceOffset: { value: new THREE.Vector2() }, knitMap: { value: knit }, knitRepeat: { value: knit?.repeat ?? new THREE.Vector2(1, 1) },
     // (item 1251, the owner's 「手機要像一點」: their phone's screen (scene/people/phoneLook's apps, slid to the one they're in) and its case's
     // colour, theirs)
@@ -685,19 +686,21 @@ function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, 
     // (item 1332: what they read: its print (scene/people/readLook's picture), a book's cover slid to theirs)
     printMap: { value: printAtlas() }, coverOffset: { value: new THREE.Vector2() }, hairMap: { value: HAIR_PIC.t }, capMap: { value: CAP_PIC.t },
     // (item 1803: the colour of the light on a pompadour's roll, theirs: sheenOf)
-    glossTint: { value: new THREE.Color('#ffffff') } }
+    glossTint: { value: new THREE.Color('#ffffff') },
+    // (item 1856: what their clothes are made of (clothFeel): the light on them, their down, and where on them)
+    clothFeel: { value: new THREE.Vector3(feel.gloss, feel.from, feel.fuzz) }, clothOn: { value: new THREE.Vector3(...(feel.on ?? [1, 0, 1])) } }
   // (hashed from the start, so a fade (theirs as they come in and go) only moves its opacity: switched on and off for each, the last fade
   // over let the hashed program go and the next one linked it again, a hitch at every customer's coming and going; at full opacity nothing's
   // cut)
   const m = paintable(airbrush(new THREE.MeshToonMaterial({ color: '#ffffff', map: outfit, vertexColors: true, gradientMap, alphaHash: true,
     // (the clothes' folds and weave in the light (item 375): on the clothes alone, below)
-    ...(FOLD_N.t ? { normalMap: FOLD_N.t, normalScale: new THREE.Vector2(1, 1) } : {}) })))
+    ...(FOLD_N.t ? { normalMap: FOLD_N.t, normalScale: new THREE.Vector2(feel.folds, feel.folds) } : {}) })))
   m.userData.hashed = true
   const before = m.onBeforeCompile
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r)
     Object.assign(sh.uniforms, u)
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D faceMap;\nuniform vec3 glossTint;\nuniform vec2 faceOffset;\nuniform sampler2D knitMap;\nuniform vec2 knitRepeat;\nuniform sampler2D screenMap;\nuniform vec2 screenOffset;\nuniform vec3 caseTint;\nuniform sampler2D printMap;\nuniform vec2 coverOffset;\nuniform sampler2D hairMap;\nuniform sampler2D capMap;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D faceMap;\nuniform vec3 glossTint;\nuniform vec3 clothFeel;\nuniform vec3 clothOn;\nuniform vec2 faceOffset;\nuniform sampler2D knitMap;\nuniform vec2 knitRepeat;\nuniform sampler2D screenMap;\nuniform vec2 screenOffset;\nuniform vec3 caseTint;\nuniform sampler2D printMap;\nuniform vec2 coverOffset;\nuniform sampler2D hairMap;\nuniform sampler2D capMap;')
       // (item 1251: the phone's screen (its paint 4) from the apps' picture; its case (5) their colour)
       // (item 1332: what they read (6) from its print, a book's cover (7) slid to theirs; the word cards' backs their colour, as the case)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
@@ -744,6 +747,19 @@ if (vPaint.z > 4.5 && vPaint.z < 5.5) diffuseColor.rgb *= caseTint;`)
   }
 #endif
 #include <alphamap_fragment>`)
+      // (item 1856, the lamps' light on their clothes: as much as lights them there (what the cloth sends back over its own colour), where a fold
+      // of them faces half way between the view and up over its shoulder, a clean edge to it as the rest of them is shaded; a knit's down, at its
+      // edges)
+      .replace('#include <opaque_fragment>', `#ifdef USE_MAP
+  if (vPaint.z > 0.5 && vPaint.z < 1.5 && clothFeel.x + clothFeel.z > 0.0) {
+    vec3 toEye = normalize(vViewPosition), lamps = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.025));
+    float shine = max(dot(normal, normalize(normalize(vec3(0.3, 0.86, 0.42)) + toEye)), 0.0);
+    float up = 1.0 - vMapUv.y, there = step(abs(vMapUv.x - 0.5), clothOn.x) * step(clothOn.y, up) * step(up, clothOn.z);
+    outgoingLight += lamps * (clothFeel.x * there * smoothstep(clothFeel.y, clothFeel.y + 0.07, shine));
+    outgoingLight += lamps * mix(diffuseColor.rgb, vec3(1.0), 0.2) * (clothFeel.z * pow(1.0 - clamp(dot(normal, toEye), 0.0, 1.0), 2.5));
+  }
+#endif
+#include <opaque_fragment>`)
   }
   const key = m.customProgramCacheKey.bind(m)
   m.customProgramCacheKey = () => `${key()}|folk`
@@ -1581,7 +1597,7 @@ function FolkWarmImpl() {
     const spec = folkSpec(0)
     const root = cloneFigure(template(gltf.scene, spec.hair, spec.acc, spec.briefcase && !spec.tote).root) as THREE.Group
     const mesh = root.getObjectByName('FolkMesh') as THREE.SkinnedMesh
-    mesh.material = folkMaterial(pictures.get(spec.outfit) ?? null, pictures.get(faceKey(spec)) ?? null, null).material
+    mesh.material = folkMaterial(pictures.get(spec.outfit) ?? null, pictures.get(faceKey(spec)) ?? null, null, feelOf(spec.outfit)).material
     // (item 1792: one who'll be about the shop: the washrooms' mirrors want this one's program for their own picture too)
     root.userData.person = true
     warmLater(root)
@@ -1734,7 +1750,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     const m = fig.mesh
     const was = m.material
     const { material, face, screen, caseTint, cover, gloss } = folkMaterial(pictures.get(spec.outfit) ?? null, pictures.get(faceKey(spec)) ?? null,
-      spec.hair === 'amaPerm' ? curls() : spec.acc.includes('shawl') ? cloth('knit', '#8a6a9a', [6, 2]) : null)
+      spec.hair === 'amaPerm' ? curls() : spec.acc.includes('shawl') ? cloth('knit', '#8a6a9a', [6, 2]) : null, feelOf(spec.outfit))
     m.material = material
     clothes.current = { mat: material, outfit: pictures.get(spec.outfit) ?? null }
     fig.face = face
