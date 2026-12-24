@@ -30,6 +30,7 @@ import { backFace, stepBack } from '@/game/guests/shoeHands'
 import type { StoolRest } from '@/game/staff/stoolTidy'
 import type { Stuck } from '@/game/service/closing'
 import type { GuestCatRun } from './guestCat'
+import type { GuestFanRun } from './guestFan'
 import type { WaterTap } from '@/game/service/waterCups'
 import type { WaterRun } from '@/game/guests/waterErrand'
 
@@ -202,7 +203,10 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** (item 1744) over to a cat out on the street on their way in or out (guestbar/guestCat): walking off their way to beside it, crouched
    * stroking it, back to where they left their way (their walk's time held meanwhile); which way they've had their draw for it on (once
    * each way); their right hand's reach to it (0..1) and where it is (the world's) */
-  cat?: GuestCatRun; catRolled?: 'enter' | 'leave'; petK?: number; petHand?: THREE.Vector3 }
+  cat?: GuestCatRun; catRolled?: 'enter' | 'leave'; petK?: number; petHand?: THREE.Vector3
+  /** (item 1884) over to the wall fan's pull switch on their way in (guestbar/guestFan), their walk's time held meanwhile as for a cat (petK, petHand their
+   * hand's reach to its cord) */
+  fan?: GuestFanRun }
 /** (item 1792) where a customer up for water stands to the paper cups' tube, the dispenser's taps and the cups' bin, and what they face: the
  * tube's foot (`lip`), the taps (`face`), the bin's mouth (the bar's frame) */
 export type WaterSpots = { tube: THREE.Vector3; taps: THREE.Vector3; bin: THREE.Vector3; face: THREE.Vector3; tubeTurn: THREE.Vector3; binTurn: THREE.Vector3 }

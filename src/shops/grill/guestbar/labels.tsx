@@ -276,6 +276,7 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
     // paper cups' tube on the wall, or out over the bin's mouth)
     reach={() => (PAY_REACH.id === s.id ? PAY_REACH.k : s.petK || s.cupK || 0)}
     reachAt={() => (PAY_REACH.id === s.id ? PAY_REACH.at : s.petK ? s.petHand ?? null : s.cupK ? s.cupAt ?? null : null)}
+    reachLong={() => !!s.fan && PAY_REACH.id !== s.id}
     reachHand={(v) => { if (PAY_REACH.id === s.id) { PAY_REACH.hand.copy(v); PAY_REACH.handAt = performance.now(); PAY_REACH.follow?.(v) } }}
     // (item 1356: a nod with their thanks, their change taken up off the tray: the head alone, the till's top as high as their heads)
     nod={() => (PAY_REACH.nodId === s.id ? PAY_REACH.nod : 0)}

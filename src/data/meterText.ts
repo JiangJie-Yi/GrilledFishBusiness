@@ -1,7 +1,8 @@
 // (item 1874) What the meters' panels say of each thing running for nothing (game/money/utilities' wasteNow): what's on, and what stops it.
 type Say = readonly [zh: string, ja: string, en: string]
-export const WASTE_TEXT: Record<'hood' | 'lights' | 'lanterns' | 'wcM' | 'wcF' | 'music' | 'lid' | 'cold' | 'doors' | 'tap' | 'wcTapM' | 'wcTapF', { on: Say; stop: Say }> = {
+export const WASTE_TEXT: Record<'hood' | 'wallfan' | 'lights' | 'lanterns' | 'wcM' | 'wcF' | 'music' | 'lid' | 'cold' | 'doors' | 'tap' | 'wcTapM' | 'wcTapF', { on: Say; stop: Say }> = {
   hood: { on: ['火熄了，排煙機還開著', '火は消えたのに排煙機が回っている', 'The fire’s out, the hood’s still on'], stop: ['點一下爐上的排煙機', '炉の上の排煙機をクリック', 'Click the hood over the hearth'] },
+  wallfan: { on: ['店關著，壁扇還在轉', '閉店中なのに扇風機が回っている', 'Shut, with the wall fan running'], stop: ['點一下壁扇，或拉它的繩子', '扇風機をクリック、またはひもを引く', 'Click the wall fan, or pull its cord'] },
   lights: { on: ['店關著，店內電燈還亮著', '閉店中なのに店内の照明がついている', 'Shut, with the room’s lights on'], stop: ['關玄關的「店內電燈」開關', '玄関の「店内の照明」スイッチを切る', 'Room lights’ switch, by the entrance'] },
   lanterns: { on: ['店關著，門口的燈還亮著', '閉店中なのに入口の灯りがついている', 'Shut, with the door’s lanterns lit'], stop: ['關玄關的「門口燈籠」開關', '玄関の「入口の提灯」スイッチを切る', 'Lanterns’ switch, by the entrance'] },
   wcM: { on: ['店關著，男廁燈還亮著', '閉店中なのに男性トイレの照明がついている', 'Shut, with the men’s light on'], stop: ['關廁所旁的雙聯開關', 'トイレ脇の2連スイッチを切る', 'The double switch by the toilets'] },

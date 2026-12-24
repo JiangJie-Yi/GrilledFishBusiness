@@ -36,7 +36,6 @@ import { OWNER_AT, SHOP, STAFF_SAY } from '@/game/world/shopState'
 import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
 import { CANDLE_CHANGED, CANDLE_FETCH, CANDLE_FETCH_SHORT, CANDLE_GO, CANDLE_GO_OPEN, CANDLE_LIT, CANDLE_NO_CANDLE, CANDLE_NO_MATCH } from '@/data/candleLines'
 import { overTread, shadeSize } from '@/game/staff/doorSteps'
-import { type Dais, daisOut } from '@/game/world/daisEdge'
 import { VIEW_NOW } from '@/scene/kit/viewNow'
 import { tick } from '@/scene/kit/speed'
 import { warmLater } from '@/scene/render/Prewarm'
@@ -53,10 +52,12 @@ import { FIRST_LINE, SECOND_LINE, firstLineIn, secondLineIn, waitLag } from '@/s
 import { BOSS_TURN, FIRST_GATE, turnPace } from '@/game/staff/firstGate'
 import { GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { BOSS_DRINK, BOSS_TASTE, drawnCentre } from '@/shops/grill/staff/Boss'
-import { DAIS_BOARDS, DAIS_FLOOR, DAIS_PTS, DAIS_STAND, daisIn, floorWay } from '@/shops/grill/staff/daisFrame'
+import { floorWay } from '@/shops/grill/staff/daisFrame'
 import { boxSetSound, lanternDoorSound, matchStrikeSound } from '@/shops/grill/sounds/candleSound'
 import { FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, HEAD_GEO, HEAD_MAT, MATCH_LEN, STICK_GEO, STICK_MAT, STONE_CANDLE, flicker, setCandle } from './candleParts'
-import { type OwnerPose, ownerOverDais } from './doorStand'
+import type { OwnerPose } from './doorStand'
+import { along, facing, onFloor, runOf } from './ownerTrip'
+import { dropFanRound, fanRound } from './fanRound'
 import { OwnerWalker, type StoopShape } from './ownerWalker'
 import { STAFF_SCALE } from './fixedSizes'
 import { LANE_TAKEN, SPEED } from './walking'
@@ -194,13 +195,6 @@ const SWAP_HAND = { out: 0.12, down: 0.06, side: 0.03 }
 const stockOf = (id: string) => { const n = SUPPLIES.has(id); return n < 0 ? Infinity : n }
 const ACROSS = new THREE.Vector3(), RAISED = new THREE.Vector3(), SHAKEN = new THREE.Vector3(), M_DIR = new THREE.Vector3(), Z_AXIS = new THREE.Vector3(0, 0, 1)
 const ease = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x) }
-/** (item 1843) which way `o` faces, in `par`'s frame */
-function facing(o: THREE.Object3D, par: THREE.Object3D) {
-  o.getWorldDirection(V1)
-  L_A.setFromMatrixPosition(o.matrixWorld); L_B.copy(L_A).add(V1)
-  par.worldToLocal(L_A); par.worldToLocal(L_B)
-  return Math.atan2(L_B.x - L_A.x, L_B.z - L_A.z)
-}
 /** (item 1843) the most he's turned for at his place before his own figure's there again (game seconds), should it be turning itself */
 const HOME_TURN = 1.2
 /** which way the match points (the world's): across before him, its head to his right, as it's taken out of the box and struck along it;
@@ -290,44 +284,6 @@ const storeFree = (now: number) => (now - STORE_PASS.at > 400 || STORE_PASS.stay
 const BOX_GEO = new THREE.BoxGeometry(0.3, 0.028, 0.075).translate(MATCH.boxIn, 0, 0)
 const BOX_MAT = new THREE.MeshToonMaterial({ color: '#b2402f' })
 
-/** a way's points' running lengths, up and down with it (item 1430: over the steps he's as much slower along as he goes up or down them, not
- * down a step in the time the flat of it takes) */
-function runOf(pts: THREE.Vector3[]) {
-  const cum = [0]
-  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]))
-  return cum
-}
-/** where along a way `d` is: its point and the way it goes there */
-function along(pts: THREE.Vector3[], cum: number[], d: number, at: THREE.Vector3, go: THREE.Vector3) {
-  let i = 1
-  while (i < pts.length - 1 && cum[i] < d) i++
-  const a = pts[i - 1], b = pts[i], seg = cum[i] - cum[i - 1]
-  const k = seg > 1e-6 ? Math.min(1, Math.max(0, (d - cum[i - 1]) / seg)) : 1
-  at.copy(a).lerp(b, k)
-  go.copy(b).sub(a).setY(0)
-}
-
-/** (item 1457) the kitchen's dais in his frame where his way has him on it: its block's top, or its boards' at his place (staff/daisFrame's) */
-const ON_DAIS: Dais = { pts: DAIS_PTS, top: 0 }
-/**
- * (item 1457) His feet's height (`at`'s y, the way in's frame) on the floor's level, the customers' or the kitchen's dais's: up onto the dais and down off it
- * as his round bottom has him, none of it in its edge, leant, rocked and squashed as his figure is (guestbar/doorStand's ownerOverDais). His way's height it
- * was, straight from a point on the one to the next on the other, and his front went into the dais's edge as he came up to it (5.6 cm on the way out,
- * tests/e2e/_hands1452.mjs outside git), his back as he stepped down off it. How far over the customers' floor that has him while his middle's off the dais
- * (his soft shadow's there); -1 off the floor's level (the door's steps and the street: his way's own heights). His place's on its boards: as far as he's
- * come off them or gone onto them (floorWay's), the dais's top that much higher, not the customers' floor
- */
-function onFloor(par: THREE.Object3D, r: Round, at: THREE.Vector3, dt: number, pose: OwnerPose | undefined) {
-  const f = BOSS_BED.frame
-  if (!f) return -1
-  daisIn(f, par)
-  const lv = floorWay(r.pts, r.d)
-  if (lv < 0) return -1
-  ON_DAIS.top = DAIS_STAND.top + lv
-  at.y = Math.max(DAIS_FLOOR.y, ownerOverDais(ON_DAIS, Math.max(0, DAIS_BOARDS.y - ON_DAIS.top), at.x, at.z, r.yaw, dt, pose))
-  return daisOut(DAIS_STAND, at.x, at.z) > 0 ? at.y - DAIS_FLOOR.y : 0
-}
-
 export const LanternRound = memo(function LanternRound() {
   const scene = useThree((s) => s.scene)
   const g = useRef<THREE.Group>(null)
@@ -379,6 +335,7 @@ export const LanternRound = memo(function LanternRound() {
     return () => queueMicrotask(() => { if (ROUND.mounts === mine) letGoAll() })
   }, [])
   const letGoAll = () => {
+    dropFanRound()
     if (ROUND.current) { ownerAway('lantern', false); STONE_CANDLE.beatT = -1; STONE_CANDLE.fresh = false; STONE_CANDLE.beats = LIGHT_BEATS; CAT_PET.coming = false }
     COMMUTERS.delete(WALKER_ID)
     gatesLeft(GATE_TURNS, WALKER_ID)
@@ -469,6 +426,8 @@ export const LanternRound = memo(function LanternRound() {
     if (ROUND.current) STONE_CANDLE.roundFrame = STONE_CANDLE.frames
     if (getEdit().on) return
     let r = ROUND.current
+    // (item 1884: his round to the wall fan, this figure of him out for it: none to the lantern meanwhile)
+    if (!r && fanRound(o, par, dt, now, scene, shade.current)) return
     // (item 1782: let go of from outside it (the lantern found nothing of it going): dropped where it is)
     if (r && r.gen !== STONE_CANDLE.letGo) { dropRound(o); r = null }
     if (r) {

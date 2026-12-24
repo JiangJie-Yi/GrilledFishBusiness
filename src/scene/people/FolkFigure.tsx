@@ -1591,7 +1591,7 @@ function FolkWarmImpl() {
  */
 // (item 374: drawn again only when its own props change: what it does frame by frame it reads through its callbacks)
 export const FolkFigure = memo(FolkFigureImpl)
-function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, partner, gassho, toast, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, chops, sip, sipWay, gulpK, drinkAt, heldShown, heldBy = 0, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack, acting }: {
+function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, partner, gassho, toast, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, chops, sip, sipWay, gulpK, drinkAt, heldShown, heldBy = 0, cup = false, bite, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachLong, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack, acting }: {
   id: number; eating: boolean; walking: boolean; still?: () => boolean; /** (item 1853) whether they're up on their seat just now, read each frame: `walking` is told a drawing of the bar late */ sat?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
   /** (item 1565, sat at the bar) where their chopsticks lie on their rest: the world's matrix of their place's pair (BarTableware's
    * `chop-pair-<place>`), for the right hand to take them up off it before they eat and lay them back on it after, or before a sip or their
@@ -1652,6 +1652,8 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
   reach?: () => number
   /** (item 1133) where that hand goes in the world instead of before them (null: before them): their money at the till */
   reachAt?: () => THREE.Vector3 | null
+  /** (item 1884) whether that reach is so far off that their arm's drawn out to their hand (item 1851's), as it is down to a cat: up to a cord on the wall */
+  reachLong?: () => boolean
   /** (item 1133) told where that hand is (the world) every frame it's out: what's held in it drawn there */
   reachHand?: (at: THREE.Vector3) => void
   /** (item 1409) where that hand is as they go about with what they hold, their own measure (a takeaway's bag, hung clear of their robe); none: a drink's,
@@ -2702,7 +2704,8 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
           // first and then in over the counter's edge, coming back out first and then down)
           const d = REACH_AT.distanceTo(SHOULDER_R)
           // (item 1851: down to a cat on the street, their arm all the way out to their hand)
-          if (REACH_AT.y < LOW_REACH) reachArm(fig.handL, rk)
+          // (item 1884: and up to the wall fan's cord, over the benches' ends)
+          if (REACH_AT.y < LOW_REACH || reachLong?.()) reachArm(fig.handL, rk)
           // (item 1744: not for a reach down below their middle (a cat on the street, bent down to it): up on their toes for that, they rose off it)
           tillRiseWant.current = REACH_AT.y < LOW_REACH ? 0 : Math.min(1, Math.max(0, (d - ARM) / TILL_PAST)) * rk
           // (past ARM_TILL, short of it across the counter at its height: drawn in along the line from the shoulder, a child's hand (the

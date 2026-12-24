@@ -21,6 +21,7 @@ import { QUALITY } from '@/scene/render/quality'
 import { tick } from '@/scene/kit/speed'
 import { lightSwitchSound, slideDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { norenBreeze } from '@/shops/grill/guestbar/lanterns'
+import { fanBlow } from '@/shops/grill/decor/wallFan'
 import { getClock } from '@/ui/kit/clockStore'
 import { skyAt } from '@/game/world/clock'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
@@ -287,7 +288,7 @@ const DUST_DOT = (() => {
   return t
 })()
 type Speck = { x: number; y: number; z: number; age: number; seed: number; size: number; px: number; tw: number }
-const DUST_V = new THREE.Vector3()
+const DUST_V = new THREE.Vector3(), BLOWN_AT = new THREE.Vector3()
 const dustRnd = (() => { let s = 7761; return () => ((s = (s * 16807) % 2147483647) / 2147483647) })()
 /** a speck put somewhere in the light (more of them nearer the bulb), fresh */
 function speckAt(p: Speck) {
@@ -662,10 +663,11 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
     st.dv = (st.dv ?? 0) + ((st.winK - (st.draft ?? 0)) * DRAFT_W * DRAFT_W - (st.dv ?? 0) * 2 * DRAFT_W) * dt
     st.draft = (st.draft ?? 0) + st.dv * dt
     const air = (st.air ??= [0, 0]), av = (st.av ??= [0, 0])
-    const now = performance.now() / 1000
+    const now = performance.now() / 1000, blown = noren.current ? fanBlow(noren.current.getWorldPosition(BLOWN_AT)) : 0
     for (let k = 0; k < 2; k++) {
       const gust = Math.min(1, Math.max(0, norenBreeze(now - k * AIR_LAG, 3)))
-      const to = st.draft > 1e-3 ? -st.draft * WIN_AIR * (AIR_STEADY + (1 - AIR_STEADY) * gust * gust) : 0
+      // (item 1884: and the wall fan's wind as it swings round to it: in, away from the shop, fluttering)
+      const to = (st.draft > 1e-3 ? -st.draft * WIN_AIR * (AIR_STEADY + (1 - AIR_STEADY) * gust * gust) : 0) + blown * WIN_AIR * (0.8 + 0.4 * Math.sin(now * 5.1 - k))
       av[k] += ((to - air[k]) * AIR_K - av[k] * AIR_C) * dt
       air[k] += av[k] * dt
     }
