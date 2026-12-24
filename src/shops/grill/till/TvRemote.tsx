@@ -12,7 +12,7 @@ import { getClock } from '@/ui/kit/clockStore'
 
 /**
  * The TV's remote on the till (the owner's, 12-24: 「一樓的電視要有聲音，然後有TV遙控器在收銀台上。」): lying on its back, its buttons up; a click on it
- * switches the TV over the way in on or off, as a click on the set does. 92 faces: its body's edge cut all round, a red power button, the volume's and the
+ * switches the TV over the way in on or off, as a click on the set does. 86 faces: its body's top edge cut all round, its underside left out, a red power button, the volume's and the
  * channel's keys, nine number keys. In the frame its piece has it: its back's middle at the origin, its power button toward -z.
  */
 /** its size: a slim remote's (17 cm) at the size the shop's people are (1.3) */
@@ -24,6 +24,16 @@ function key(w: number, h: number, l: number, x: number, z: number) {
   g.clearGroups()
   return g.translate(x, H + (h - 0.001) / 2, z)
 }
+/** a shape with nothing of it under the counter's top kept: its underside, never seen, isn't made */
+function topOnly(g: THREE.BufferGeometry) {
+  const y = g.getAttribute('position'), keep: number[] = []
+  for (let i = 0; i < y.count; i += 3) if (Math.max(y.getY(i), y.getY(i + 1), y.getY(i + 2)) > 1e-5) keep.push(i, i + 1, i + 2)
+  g.setIndex(keep)
+  g.clearGroups()
+  const out = g.toNonIndexed()
+  g.dispose()
+  return out
+}
 let model: THREE.Object3D | null = null
 function remote() {
   if (model) return model
@@ -34,7 +44,7 @@ function remote() {
   const w = W / 2 - CUT, l = L / 2 - CUT, c = CORNER - CUT, s = new THREE.Shape()
   s.moveTo(-w + c, -l); s.lineTo(w - c, -l); s.lineTo(w, -l + c); s.lineTo(w, l - c); s.lineTo(w - c, l); s.lineTo(-w + c, l); s.lineTo(-w, l - c); s.lineTo(-w, -l + c)
   s.closePath()
-  add('RemoteBody', new THREE.ExtrudeGeometry(s, { depth: H - 2 * CUT, bevelEnabled: true, bevelThickness: CUT, bevelSize: CUT, bevelSegments: 1, steps: 1 }).rotateX(-Math.PI / 2).translate(0, CUT, 0), dark)
+  add('RemoteBody', topOnly(new THREE.ExtrudeGeometry(s, { depth: H - CUT, bevelEnabled: true, bevelThickness: CUT, bevelSize: CUT, bevelSegments: 1, steps: 1 }).rotateX(-Math.PI / 2)), dark)
   add('RemotePower', key(0.013, 0.003, 0.011, 0.0135, -0.078), red)
   add('RemoteVolume', key(0.012, 0.003, 0.034, -0.0135, -0.04), pale)
   add('RemoteChannel', key(0.012, 0.003, 0.034, 0.0135, -0.04), pale)
