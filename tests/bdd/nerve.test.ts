@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { CANDIDATES } from '@/game/staff/hiring'
-import { careGot, careOf, nerveOf, newStrain, RATTLED_PACE, restNerves, servedBy, STRAIN, strainPace, strainStep, type Strain, type Weighs } from '@/game/staff/nerve'
+import { careGot, careOf, FACED_S, facedBy, facing, nerveOf, newStrain, RATTLED_PACE, restNerves, rushOn, servedBy, STRAIN, strainPace, strainStep, type Strain, type Weighs } from '@/game/staff/nerve'
 import { rateShop, remarkOf, satisfaction, visitStars, type Visit } from '@/game/guests/reputation'
 
 const QUIET: Weighs = { load: 0, tired: false, urged: false, heard: false, told: false, mate: false }
@@ -53,6 +53,18 @@ feature('員工的 EQ：抗壓與情緒價值（第 1914 項）', () => {
     and('客人一個覺得被兇，一個覺得貼心', () => { expect(curt).toBeLessThan(-0.4); expect(kind).toBeGreaterThan(0.7) })
     and('越忙的時候，那份貼心越值錢', () => { expect(careOf(92, undefined, 0.7)).toBeGreaterThan(careOf(92, undefined, 0)) })
     and('沒有員工端過菜的客人，沒有這一項', () => { expect(careGot(3)).toBeUndefined(); restNerves() })
+  })
+
+  scenario('客人要求退錢，站櫃台的人要面對他：EQ 低的會急躁，EQ 高的能安撫', ({ given, when, then, and }) => {
+    let low: number | undefined, high: number | undefined
+    const faced = (nerve: number) => go(newStrain(), { ...QUIET, load: rushOn('cashier', false, 0.5), faced: true }, nerve, FACED_S)
+    given('一位 EQ 39 的收銀、一位 EQ 88 的收銀', () => { restNerves(); STRAIN.nerve.set('c', 39).set('d', 88) })
+    when('各有一位客人來要求退錢', () => { facedBy(11, 'c', 0.5, 0); low = careGot(11); facedBy(12, 'd', 0.5, 0); high = careGot(12) })
+    then('EQ 39 的急躁起來，EQ 88 的還是穩', () => { expect(faced(39)).toBe(1); expect(faced(88)).toBe(0) })
+    and('遇到 EQ 高的，那位客人比較消氣', () => { expect(high).toBeGreaterThan(low! + 0.5) })
+    and('只有面對的那個人有壓力，過一陣子就過去了', () => { expect(facing('c', 1000)).toBe(false); expect(facing('d', 1000)).toBe(true); expect(facing('d', FACED_S * 1000 + 1)).toBe(false) })
+    and('店裡忙，櫃台和倉儲也感覺得到，但比廚房和外場輕', () => { expect(rushOn('server', false, 0.8)).toBe(0.8); expect(rushOn('cashier', false, 0.8)).toBeGreaterThan(0); expect(rushOn('stock', false, 0.8)).toBeLessThan(0.5) })
+    and('沒有人在櫃台，就沒有人要面對', () => { restNerves(); facedBy(13, '', 0.5, 0); expect(careGot(13)).toBeUndefined() })
   })
 
   scenario('情緒價值讓店的評價更高', ({ given, then, and }) => {

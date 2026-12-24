@@ -1,5 +1,6 @@
 import { keep } from '@/game/system/hotKeep'
-import type { Worker } from '@/data/staff'
+import { LOADED_ROLES, loadFor } from './crewMood'
+import type { Role, Worker } from '@/data/staff'
 /**
  * EQ, as it's named on the cards (the owner's, 12-24: 「把抗壓性那一段改成 EQ」): how well each of the staff stands up to pressure (item 1914, the owner's 「想要再增加一項數值，那這個數值叫做抗壓性。它會影響到員工的情緒管理程度。」, and
  * 「這點會影響到員工的情緒控管問題，精神抗壓性好的還會提供情緒價值，使客人對店內的評價更高。」): their sixth value beside 手藝, 速度, 體力, their spirit and
@@ -32,7 +33,8 @@ export const NERVE_PLAIN = 60
 export type Strain = { p: number; rattled: boolean; for: number }
 export const newStrain = (): Strain => ({ p: 0, rattled: false, for: 0 })
 /** what weighs on them: the shop's load (0..1, crewMood's loadFor); and whether there's a steady colleague by them */
-export type Weighs = { load: number; tired: boolean; urged: boolean; heard: boolean; told: boolean; mate: boolean }
+/** (`faced`: a customer wanting their money back, just now, to their face: the counter's) */
+export type Weighs = { load: number; tired: boolean; urged: boolean; heard: boolean; told: boolean; mate: boolean; faced?: boolean }
 
 export const RATTLE_AT = 0.7
 export const SETTLE_AT = 0.42
@@ -50,7 +52,7 @@ export const RATTLED_PACE = 0.85
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 /** where it's heading with that on them */
 export const strainTo = (w: Weighs, nerve: number) =>
-  clamp((0.85 * w.load + (w.tired ? 0.22 : 0) + (w.urged ? 0.25 : 0) + (w.heard ? 0.35 : 0) + (w.told ? 0.3 : 0)) * (1.35 - 0.0095 * nerve) - (w.mate ? 0.12 : 0), 0, 1)
+  clamp((0.85 * w.load + (w.tired ? 0.22 : 0) + (w.urged ? 0.25 : 0) + (w.heard ? 0.35 : 0) + (w.told ? 0.3 : 0) + (w.faced ? 0.9 : 0)) * (1.35 - 0.0095 * nerve) - (w.mate ? 0.12 : 0), 0, 1)
 /** `dt` (s, the game's) on: whether they've just been rattled, are at it still (every AGAIN_S), or have come round */
 export function strainStep(s: Strain, w: Weighs, nerve: number, dt: number): 'rattled' | 'again' | 'settled' | null {
   const n = nerve / 100, to = strainTo(w, nerve)
@@ -66,6 +68,9 @@ export function strainStep(s: Strain, w: Weighs, nerve: number, dt: number): 'ra
   s.for += dt
   return Math.floor(s.for / AGAIN_S) > was ? 'again' : null
 }
+/** how much of the rush is on one of them (0..1): all of it on those the waiting customers wait on, at their work (crewMood's loadFor); a part of it on the rest, who hear it */
+export const RUSH_HEARD = 0.4
+export const rushOn = (role: Role, idle: boolean, load: number) => (LOADED_ROLES.has(role) ? loadFor(role, idle, load) : RUSH_HEARD * load)
 export const steadyNow = (nerve: number, s?: Strain) => nerve >= STEADY && !s?.rattled && (s?.p ?? 0) < STEADY_P
 /** what being served by them is worth to a customer (-1..1): short with them, rattled; else by their nerve, the most in the thick of it */
 export const careOf = (nerve: number, s?: Strain, load = 0) =>
@@ -93,6 +98,17 @@ export const careGot = (guest: number) => {
   CARED.delete(guest)
   return c ? Math.round((c[0] / c[1]) * 100) / 100 : undefined
 }
+/** (the counter's) a customer wanting their money back, had to their face by whoever's at the till (`who`), when (ms), and on them so long (s, the game's): one short of
+ * nerve is rattled by it, the next to pay kept the longer; one with the nerve for it smooths it over, that customer's visit the better for it. (All night a cashier
+ * and a manager had nothing on them: the rush was on the cooks and the servers only) */
+const FACED = keep(import.meta.hot, 'FACED_1914', { at: -1e9, who: '' })
+export const FACED_S = 25
+export const facedBy = (guest: number | undefined, who: string, load: number, now: number) => {
+  if (!who) return
+  FACED.at = now; FACED.who = who
+  if (guest !== undefined) servedBy(guest, who, load)
+}
+export const facing = (id: string, now: number, speed = 1) => FACED.who === id && now - FACED.at < (FACED_S * 1000) / Math.max(1, speed)
 /** the shop shut: nothing on anyone */
-export const restNerves = () => { STRAIN.of.clear(); CARED.clear() }
+export const restNerves = () => { STRAIN.of.clear(); CARED.clear(); FACED.who = '' }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __nerve: { STRAIN, CARED } })

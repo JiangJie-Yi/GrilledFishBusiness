@@ -1,5 +1,7 @@
 // (item 1140: out of App.tsx) orders: starting over, refunds, the menu's entries ordered, drinks and sides sold
-import { SPEAKERS } from '@/game/world/shopState'
+import { CREW_LOAD, SPEAKERS } from '@/game/world/shopState'
+import { facedBy } from '@/game/staff/nerve'
+import { hearsCross } from '@/shops/grill/till/paying'
 import { SAVE_KEY, RESUME_KEY, GAME_KEY, SAVING } from '@/app/saved'
 import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RIDERS, SELF_DRINK, SUPPLIES, type DrinkId, DRINKS } from '@/shops/grill/bar'
 import { CANDIDATES } from '@/game/staff/hiring'
@@ -170,7 +172,8 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       : ids.reduce((n, id) => n + ((ALL_ITEMS.get(id) ?? d.bases.find((b) => b.id === id))?.price ?? 0), 0)
     // (and off what they pay at the till: it rang up the whole bill all the same, into the drawer (item 195))
     if (bill && back) Object.assign(bill, back.tab)
-    if (total) { book('revenue', -total, `refund-${why ?? 'other'}`); book('refunds', total) }
+    // (item 1914: asked of whoever's at the counter, to their face: on them by their EQ, the customer the less cross with one who takes it well)
+    if (total) { book('revenue', -total, `refund-${why ?? 'other'}`); book('refunds', total); facedBy(guest, hearsCross(), CREW_LOAD.value, performance.now()) }
     // (item 1403: a delivery's nobody took off: the platform keeps nothing of what it gave back)
     if (total && bill && bill.atTill === false) book('platform', -platformCut(total))
   }
