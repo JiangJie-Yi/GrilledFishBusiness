@@ -57,6 +57,14 @@ export function fireCall(s: { fire: number; tender: boolean; want: FireAsk; hotF
   return s.want ? 'wait' : 'ask-coal'
 }
 
+/**
+ * (item 1858, the owner's 「把每位員工的效益最大化」) whether the charcoal's the owner's own to lay though there's someone to keep his fire: with no third cook in, the
+ * second on his own (`lone`) has the orders to fetch and skewer as well, and the owner nothing to do till they come: with nothing on his fire nor waiting by it (`food`) and
+ * free to go (`able`), nobody at it already (`taken`); once he's off for it (`out`) it stays his. Measured, whole nights: four parts in ten of the lone cook's first hour went
+ * on the first charcoal, and the first orders lay 36 to 78 of the game's minutes in their stores
+ */
+export const ownersCoal = (s: { lone: boolean; out: boolean; able: boolean; food: number; taken: boolean }) => s.lone && (s.out || (s.able && s.food === 0 && !s.taken))
+
 /** (item 1832) how long (seconds) the owner, wanted for the charcoal himself, lets his fire clear to go for it: what's on it's done in that; still not clear
  * (the fire all but out, cooking a quarter as fast; a potato in the ash), he throws a handful in from where he stands */
 export const clearWait = (fire: number) => (fire < FIRE_OUT ? COAL_WAIT_S : COAL_COMES_S)

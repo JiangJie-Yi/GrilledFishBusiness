@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BUSY_AT, BUSY_LOW, BUSY_WAIT_S, clearWait, COAL_COMES_S, COAL_WAIT_S, coalStep, coalTakesRound, FIRE_LOW, coalAwaited, coalPace, fireCall, fireLow, HOT_S, ownerCoal, roastRate } from '@/game/kitchen/fireTend'
+import { BUSY_AT, BUSY_LOW, BUSY_WAIT_S, clearWait, COAL_COMES_S, COAL_WAIT_S, coalStep, coalTakesRound, FIRE_LOW, coalAwaited, coalPace, fireCall, fireLow, HOT_S, ownerCoal, roastRate, ownersCoal } from '@/game/kitchen/fireTend'
 import { seenStep } from '@/game/kitchen/chefFlow'
 import { PULL_LEAST, ROAST_STAGES } from '@/data/menu'
 import { CHARCOAL_BOOST } from '@/game/money/economy'
@@ -137,5 +137,14 @@ feature('三廚顧火', () => {
     given('沒有三廚', (w) => { w.s = { fire: 0.3, tender: false, want: null, hotFor: 0, askedFor: 0 } })
     then('火弱時自己加', (w) => { expect(fireCall(w.s)).toBe('drop-coal') })
     and('火旺時不灑水', (w) => { expect(fireCall({ ...w.s, fire: 0.98, hotFor: 30 })).toBe('none') })
+  })
+  scenario('只有一位廚師時，老闆手上沒事就自己加炭', ({ given, then, and, but }) => {
+    const s = { lone: true, out: false, able: true, food: 0, taken: false }
+    given('沒有三廚，廚師要備料、穿串、擺盤', () => undefined)
+    then('剛開店，火上和旁邊都沒有東西：炭由老闆自己加，廚師去備料', () => expect(ownersCoal(s)).toBe(true))
+    and('老闆已經去拿炭了，廚師把串送來也讓老闆做完', () => expect(ownersCoal({ ...s, out: true, able: false, food: 3 })).toBe(true))
+    but('火上或旁邊有東西等著烤，老闆走不開，還是廚師來', () => expect(ownersCoal({ ...s, food: 1 })).toBe(false))
+    and('老闆不在火旁、或已經有人在加，也不找老闆', () => { expect(ownersCoal({ ...s, able: false })).toBe(false); expect(ownersCoal({ ...s, taken: true })).toBe(false) })
+    and('有三廚在，炭一直是三廚的事', () => expect(ownersCoal({ ...s, lone: false })).toBe(false))
   })
 })
