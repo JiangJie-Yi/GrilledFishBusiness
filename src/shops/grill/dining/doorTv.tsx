@@ -19,21 +19,22 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { inkModel } from '@/scene/render/inkHull'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { getClock } from '@/ui/kit/clockStore'
-import { DOOR_TV, SHOP } from '@/game/world/shopState'
-import { showName, tvClicked, tvRedraws, tvSet, tvShowAt, tvTick, tvWish, type TvHold } from '@/game/world/doorTv'
+import { DOOR_TV } from '@/game/world/shopState'
+import { tvRedraws, tvSet, tvShowAt, tvTick, type TvHold } from '@/game/world/doorTv'
 import { tvSays } from '@/game/world/tvWatch'
 import { handOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
-import { tvSwitchSound } from '@/shops/grill/sounds/restroomSound'
+import { heard } from '@/scene/interact/sfx'
+import { GAME_SPEED } from '@/scene/kit/speed'
+import { tvHeard } from '@/shops/grill/sounds/tvSound'
 import { tvWatching } from '@/shops/grill/roasting/tvRound'
 import { tvIdle } from '@/shops/grill/staff/tvIdle'
+import { onNow, toggleTv, TV, wishNow } from './doorTvSet'
 import { PIC_H, PIC_W, PIX, TICK_LABEL, TICK_SPEED, TICK_W, drawDoorTv, drawOff, makeTicker, tickerOn, tickerSay } from './doorTvShows'
 
 const TV_URL = import.meta.env.BASE_URL + 'models/doorTv.glb'
 useGLTF.preload(TV_URL)
 
-/** the set: on or off, and the player's switch holding against the shop's wish (game/staff/dormTv's hold) */
-const TV = { on: false, hold: { manual: null, wish: false } as TvHold }
 /** (in development: how many times its picture's been drawn, and how long the last took (ms)) */
 const DRAWN = { n: 0, ms: 0 }
 /** how fast its picture comes up as it's switched on (the light behind it first), and goes to black (a second's worth) */
@@ -55,18 +56,9 @@ const LED_MAT = new THREE.MeshBasicMaterial({ color: '#8affb4' })
 /** the pointer's box round it: not drawn */
 const HIT_MAT = new THREE.MeshBasicMaterial({ visible: false })
 const langNow = (): Lang => { const l = document.documentElement.lang; return l.startsWith('ja') ? 'ja' : l.startsWith('en') ? 'en' : 'zh' }
-const wishNow = () => tvWish(SHOP.open, SHOP.leaving)
 const says = () => {
   const m = getClock().minute
-  return { title: '電視', hint: TV.on ? `${showName(tvShowAt(m), m, 'zh')}｜${tvSays(true, tvWatching())}｜營業時自己開著，整點插播明天的天氣｜左鍵關掉` : `關著｜${tvSays(false, 0)}｜營業時自己會打開｜左鍵打開` }
-}
-/** the player's switch: the other way from how it is, held against the shop's wish as it stands */
-function toggle() {
-  const wish = wishNow()
-  const set = tvSet(tvClicked(TV.on, wish), wish)
-  TV.hold = set.hold
-  TV.on = set.on
-  tvSwitchSound(TV.on)
+  return { title: '電視', hint: TV.on ? `${onNow(m)}｜${tvSays(true, tvWatching())}｜營業時自己開著，整點插播明天的天氣｜左鍵關掉` : `關著｜${tvSays(false, 0)}｜營業時自己會打開｜左鍵打開` }
 }
 
 /** hung by its bracket's back (on the board's face at the origin), looking out along -z */
@@ -128,8 +120,8 @@ export const DoorTv = memo(function DoorTv() {
     return { g, tex, mat, tk, tickTex, tickMat }
   }, [])
   useEffect(() => {
-    if (import.meta.env.DEV) Object.assign(window, { __doorTv: { TV, DRAWN, pic, toggle } })
-    return () => { pic.tex.dispose(); pic.mat.dispose(); pic.tickTex.dispose(); pic.tickMat.dispose(); DOOR_TV.on = false }
+    if (import.meta.env.DEV) Object.assign(window, { __doorTv: { TV, DRAWN, pic, toggle: toggleTv } })
+    return () => { pic.tex.dispose(); pic.mat.dispose(); pic.tickTex.dispose(); pic.tickMat.dispose(); DOOR_TV.on = false; tvHeard(false, 'news', 0, 0) }
   }, [pic])
   const glass = useRef<THREE.Mesh>(null), tape = useRef<THREE.Mesh>(null), hover = useRef(false), panel = useRef<THREE.Group>(null)
   // (the pointer over any of it, its bracket too, is over the set; what lights up is the set's own parts (item 1633's rule))
@@ -138,7 +130,7 @@ export const DoorTv = memo(function DoorTv() {
     if (!screen.boundingSphere) screen.computeBoundingSphere()
     const nrm = screen.getAttribute('normal')
     return {
-      was: false, k: 0, tick: -1, ticking: false, wish: false, held: null as TvHold | null, tall: dims.tall, round: dims.round,
+      was: false, k: 0, tick: -1, ticking: false, hear: 0, near: 0, pan: 0, wish: false, held: null as TvHold | null, tall: dims.tall, round: dims.round,
       // (what's asked of tvRedraws each frame, kept: nothing made a frame)
       ask: { on: false, seen: false, tall: 0, tick: 0, last: -1 },
       at: screen.boundingSphere!.center.clone(), up: new THREE.Vector3(nrm.getX(0), nrm.getY(0), nrm.getZ(0)),
@@ -169,6 +161,13 @@ export const DoorTv = memo(function DoorTv() {
       w.k = want > w.k ? Math.min(1, w.k + dt * UP) : Math.max(0, w.k - dt * DOWN)
       if (!TV.on && w.k === 0) { drawOff(pic.g); pic.tex.needsUpdate = true; pic.mat.color.setScalar(1) }
       else pic.mat.color.setScalar(TV.on ? w.k * w.k * (3 - 2 * w.k) : w.k)
+    }
+    // ---- heard while it's on (the owner's 「一樓的電視要有聲音」), as near as it is to the view; quiet with the game stopped
+    if (!TV.on || GAME_SPEED.value <= 0) tvHeard(false, 'news', 0, 0)
+    else {
+      w.hear -= dt
+      if (w.hear <= 0) { w.hear = 0.25; const h = heard(w.p.copy(w.at).applyMatrix4(o.matrixWorld)); w.near = h.near; w.pan = h.pan }
+      tvHeard(true, tvShowAt(getClock().minute), w.near, w.pan)
     }
     // ---- (item 1800) the staff with nothing to do, up at it or, it's off, back down; and it as those who watch it know it
     if (!TV.on) {
@@ -213,7 +212,7 @@ export const DoorTv = memo(function DoorTv() {
     if (air.ticker !== w.ticking) { w.ticking = air.ticker; st.visible = air.ticker }
     if (import.meta.env.DEV) { DRAWN.n++; DRAWN.ms = performance.now() - t0 }
   })
-  const click = (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); if (getEdit().on) return; toggle(); if (hover.current) setTip(says()) }
+  const click = (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); if (getEdit().on) return; toggleTv(); if (hover.current) setTip(says()) }
   const mid = useMemo(() => hit.getCenter(new THREE.Vector3()), [hit]), span = useMemo(() => hit.getSize(new THREE.Vector3()), [hit])
   return (
     <group rotation-y={Math.PI}>
