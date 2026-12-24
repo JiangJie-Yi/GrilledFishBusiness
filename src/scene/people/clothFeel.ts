@@ -6,16 +6,17 @@ import type { GuestKind } from '@/data/guests'
 
 /** `gloss`: how bright the light on it is (times what lights it); `from`: how straight at the lamp it has to face for it (0 to 1: the nearer 1,
  * the smaller the light, the harder the cloth); `fuzz`: its edges' down; `folds`: how deep its folds are, times the picture's; `on`: only where
- * it's that on them (half its width round from the front, how low, how high: 0 at their feet, 1 at the neck, as blender/folk.py's V) */
-export type ClothFeel = { gloss: number; from: number; fuzz: number; folds: number; on?: readonly [half: number, low: number, high: number] }
+ * it's that on them (half its width round from the front, how low, how high: 0 at their feet, 1 at the neck, as blender/folk.py's V), and
+ * not on a strip down the front, half as wide as `open` (what's worn under it, open) */
+export type ClothFeel = { gloss: number; from: number; fuzz: number; folds: number; on?: readonly [half: number, low: number, high: number, open?: number] }
 
 export const COTTON: ClothFeel = { gloss: 0, from: 1, fuzz: 0, folds: 1 }
 const WOOL: ClothFeel = { gloss: 0, from: 1, fuzz: 0.1, folds: 0.85 }, KNIT: ClothFeel = { gloss: 0, from: 1, fuzz: 0.26, folds: 0.6 }
 const NYLON: ClothFeel = { gloss: 0.12, from: 0.86, fuzz: 0, folds: 1.25 }, SILK: ClothFeel = { gloss: 0.1, from: 0.82, fuzz: 0, folds: 1.2 }
 const SATIN: ClothFeel = { gloss: 0.2, from: 0.84, fuzz: 0, folds: 1.6 }
-/** the band man's jacket, down to its hem (his jeans below); the market hand's apron, its bib (0.21 and 0.15 either side of the middle), or below
+/** the band man's jacket, down to its hem (his jeans below), not his tee; the market hand's apron, its bib (0.21 and 0.15 either side of the middle), or below
  * the waist under his quilted vest */
-const LEATHER: ClothFeel = { gloss: 0.26, from: 0.9, fuzz: 0, folds: 1.8, on: [0.5, 0.4, 1] }
+const LEATHER: ClothFeel = { gloss: 0.26, from: 0.9, fuzz: 0, folds: 1.8, on: [0.5, 0.4, 1, 0.075] }
 const RUBBER: ClothFeel = { gloss: 0.24, from: 0.92, fuzz: 0, folds: 0.8 }
 
 /** each kind's two ways of dressing (blender/folk.py's `outfit`: its pictures 0 and 1, 2 and 3); those not here are in cotton both ways */
