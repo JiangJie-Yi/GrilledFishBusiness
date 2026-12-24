@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { beatsIn, BOUT, busyOf, CARRY_S, carryAt, carryFree, DAB_BEATS, flankLead, FLIP_S, flipAt, flipFree, OFF_FIRST, offFirst, paced, sprung, strokeSize, TURN_FIRST, TURN_LATE, turnsItself, type CarryPhase, type FlipPhase } from '@/game/staff/fireActs'
+import { beatsIn, BOUT, busyOf, CARRY_S, carryAt, carryFree, DAB_BEATS, flankLead, FLIP_S, flipAt, flipFree, handPace, OFF_FIRST, offFirst, paced, sprung, strokeSize, TURN_FIRST, TURN_LATE, turnsItself, type CarryPhase, type FlipPhase } from '@/game/staff/fireActs'
 import { CREW_MOTIONS } from '@/game/staff/crewMotions'
 import { trackAt } from '@/game/staff/acting'
 import { newGo } from '@/game/staff/player'
@@ -70,6 +70,13 @@ feature('爐台前的動作怎麼疊在工作上', () => {
     when('老闆的手空下來，火上有好了的，托盤上也有要上盤的', () => {})
     then('剛好的時候照平常的順序，過了一點就先取下它', () => { expect(offFirst(1)).toBe(false); expect(offFirst(1.29)).toBe(false); expect(offFirst(1.3)).toBe(true); expect(offFirst(2)).toBe(true) })
     and('從那時候到烤焦，還夠他做完手上這一趟、再翻完一支', () => { expect(w.left).toBeGreaterThan(w.trip) })
+  })
+  scenario('單子多的時候老闆手腳變快，清閒的時候照平常（第 1858 項）', ({ given, when, then, and }) => {
+    const w = { calm: 0, rush: 0, all: [] as number[] }
+    given('火上和砧板上一共兩份，與一共八份', () => { w.calm = handPace(busyOf(2)); w.rush = handPace(busyOf(8)) })
+    when('從兩份一份一份加到十份', () => { for (let n = 2; n <= 10; n++) w.all.push(handPace(busyOf(n))) })
+    then('兩份照平常的手腳，八份一趟快四成', () => { expect(w.calm).toBe(1); expect(w.rush).toBeCloseTo(0.6, 5) })
+    and('越多越快，沒有一下子跳快，也不會再更快', () => { for (let i = 1; i < w.all.length; i++) { expect(w.all[i]).toBeLessThanOrEqual(w.all[i - 1]); expect(w.all[i - 1] - w.all[i]).toBeLessThan(0.11) } expect(Math.min(...w.all)).toBeCloseTo(0.6, 5) })
   })
   scenario('早翻、晚翻，烤好的時候兩面都差不多熟，烤上色的那一面不會變淡', ({ given, when, then, and }) => {
     const w = { ends: [] as number[], worst: 0 }

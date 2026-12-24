@@ -4,7 +4,7 @@
 // (OWNER_GRILL). What's in the teeth goes where they are as they're drawn (staff/bossTongs' holdTongs), never ahead of them nor after them; and
 // they're aimed all the way: put at the end of it in the first frame of the setting down, the whole skewer went a metre and more with them.
 import * as THREE from 'three'
-import { CARRY_S, carryAt, carryFree, FLIP_S, flipAt, flipFree, type CarryPhase } from '@/game/staff/fireActs'
+import { busyOf, CARRY_S, carryAt, carryFree, FLIP_S, flipAt, flipFree, handPace, type CarryPhase } from '@/game/staff/fireActs'
 import { carryWay, coast, handOver, lineWay, newSweep, overAll, paceOver, RACK, reachS, reachUp, reachWay, rolled, setSweep, shoulderTo, sideways, sweepK, turnTo, type Standing } from '@/game/staff/tongsWay'
 import { ALONG, COOK_NOTCH, FIRE_SHIFT, LAY, OWNER_GRILL } from '@/shops/grill/bar'
 import { TONGS_AIM, TONGS_TIP } from '@/shops/grill/staff/bossTongs'
@@ -14,6 +14,8 @@ import type { Piece } from './piece'
 
 const soft = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x) }
 const UP = new THREE.Vector3(0, 1, 0)
+/** (item 1858) how long he's about each reach and each way over, of what it takes him at his ease, by what's on the fire and waiting on the board */
+export const hurry = () => handPace(busyOf(OWNER_GRILL.over + OWNER_GRILL.onBoard))
 
 /** (item 1732) a skewer taken just under what's on it along its rod, at the least TONG_UP_MIN (the world's) up the rod from its end in the salt, at the
  * most TONG_UP_MOST of its length. Item 1829: so far under it (TONG_UNDER, the least and the most) that the tongs, coming at it from over it
@@ -315,7 +317,7 @@ function setOver(p: Piece, h: TongHold, dest: THREE.Vector3, destQ: THREE.Quater
   NOW.round1 = h.u ? sideways(shoulderTo(him, to, G), to, L1) : 0
   setSweep(OVER, him, from, to, L0, L1)
   overAll(OVER, standing(all, p, at('box')), h.up * p.node.scale.x, h.wide * p.node.scale.x)
-  NOW.pace = paceOver(OVER)
+  NOW.pace = paceOver(OVER) * hurry()
   if (h.u) {
     // (what turn round its own rod its line's going over leaves)
     turnedOver(1, Q2).multiply(C.fromQ)
@@ -333,9 +335,10 @@ export function setOff(p: Piece, h: TongHold, pos: THREE.Vector3, q: THREE.Quate
   NOW.step = 'reach'; NOW.side = side
   NOW.from.copy(TEETH.at); NOW.v.copy(TEETH.v); NOW.him.copy(CHEF_CARRY.stand)
   gripTo(p, h, q, G).add(pos)
-  NOW.s = reachS(NOW.him, NOW.from, G); NOW.up = reachUp(NOW.him, NOW.from, G, standing(all, p, rack))
+  const quick = hurry()
+  NOW.s = reachS(NOW.him, NOW.from, G) * quick; NOW.up = reachUp(NOW.him, NOW.from, G, standing(all, p, rack))
   NOW.round0 = h.u ? sideways(shoulderTo(NOW.him, G, M), G, lineOf(p, h, q, UP, L)) : 0
-  TONGS_AIM.by = Math.max(0.24, NOW.s * 0.85)
+  TONGS_AIM.by = Math.max(0.24 * quick, NOW.s * 0.85)
   return NOW.s
 }
 /** on out to it, `t` s since he set off, turned to it and leaning in, further the further it is: how far he's come (0..1) */

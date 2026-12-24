@@ -65,6 +65,11 @@ export const flankLead = (lead: number, r: number, dr: number, by: number, turne
 
 /** how busy the fire is (0..1), by what's on it and waiting on the board: two or three an easy evening, eight or more all he can do */
 export const busyOf = (pieces: number) => soft((pieces - 2) / 6)
+/** (item 1858, the owner's 「營運很容易虧錢超難賺」) so much of the time off each reach and each way over with a lot waiting, `busy` (0..1): as long about them as
+ * ever on an easy evening. In a rush he was nine seconds of each skewer at it, one after another, all evening long: four to eight lay on the board waiting for him,
+ * two of the fire's eight places in use, and every dish of the shop behind them */
+export const RUSH_OFF = 0.4
+export const handPace = (busy: number) => 1 - RUSH_OFF * clamp(busy)
 /** `go`'s size and how brisk it is by that: easy and loose with little on, bigger and crisper with a lot (not only quicker: the work's as long). At
  * double speed (`rate`) a good deal of the crispness is in the speed already */
 export function paced(go: Go, busy: number, rate = 1) {

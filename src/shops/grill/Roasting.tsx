@@ -131,7 +131,7 @@ import { PIT_SCALE, PIT_TALL, SALT_BOOST, SALT_UP, PIT_GROUND, scorchEarth, Embe
 import { Bar } from './roasting/bar'
 import { BOARD_COOK_AT, COOK_TABLE, CHEF_AT, SOUS_STEP_AT, SOUS_STEP_YAW } from './roasting/kitchen'
 import { CHEF_TRIP, CHEF_CARRY, toRingPlace, crewPlaces } from './roasting/crew'
-import { alongOf, carryInTongs, dropIt, homeward, leaveOff, takeUp, teethNow } from './roasting/tongsCarry'
+import { alongOf, carryInTongs, dropIt, homeward, hurry, leaveOff, takeUp, teethNow } from './roasting/tongsCarry'
 import { CHEF_TURN, glance, leaveTurn, lookIn, nextTurn, noneDue, turnDue, turning, turnLate, turnsFirst, turnWay } from './roasting/turnOver'
 import { DABBING, dabFrom, dabTop, handDabs, inHisHand, putOn, type Spice } from './roasting/handDabs'
 import { dabOn, dabWaits, inAir, letUp, type DabLot } from '@/game/staff/dabs'
@@ -5985,7 +5985,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       aiClock.current += dt
       chefClock.current += dt
       // (item 1829: his hands free, at once for one that can't wait)
-      if (chefClock.current > chef.pace || (OWNER_GRILL.late && CHEF_CARRY.key === null && !turnsFirst())) {
+      // (item 1858: his next thing sooner with a lot waiting, as his hands are)
+      if (chefClock.current > chef.pace * hurry() || (OWNER_GRILL.late && CHEF_CARRY.key === null && !turnsFirst())) {
         chefClock.current = 0
         runChef()
       }
