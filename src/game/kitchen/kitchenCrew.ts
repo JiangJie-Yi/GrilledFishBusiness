@@ -167,7 +167,7 @@ export const FILL_LATE = 6
 /** (item 1858) how long a customer's rice and soup wait for their own first dish off the fire, to go out on the one tray with it (the game's minutes), before a server
  * makes a trip of them alone. They're asked for as the customer sits down and always fillable at once, so they went ahead of every plate that stood ready: one
  * trip out for the bowls, 12 m and 12 back, another for the fish, both servers walking all evening. A set meal's brought all together anyway */
-export const WITH_FOOD = 40
+export const WITH_FOOD = 90
 /** whether a customer's bowls are a trip of their own: asked for `waited` minutes ago (-1: not asked), their first dish off the fire yet to come (`foodToCome`) */
 export const bowlsAlone = (waited: number, foodToCome: boolean) => waited >= 0 && (!foodToCome || waited >= WITH_FOOD)
 export const bowlsBeforeFood = (bowlsWait: number, foodWait: number) => bowlsWait >= 0 && (foodWait < 0 || bowlsWait - FILL_LATE >= foodWait)

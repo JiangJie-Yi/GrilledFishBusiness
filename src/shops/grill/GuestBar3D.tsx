@@ -5,7 +5,7 @@ import { ASK_CARRIER, CARRIER_NO, CARRIER_YES, CLOSE_ASK, ITADAKI, KANPAI, PAY_G
 import { pickNow, sayNow } from './staff/talkNow'
 import { KITCHEN_IDS, type Station } from '@/data/kitchenDishes'
 import { isDish } from '@/game/kitchen/sides'
-import { easeBusy, shopBusy } from '@/game/staff/rushPace'
+import { easeBusy, handsPace, shopBusy } from '@/game/staff/rushPace'
 import { KitchenDishes, dishOnTray } from '@/shops/grill/kitchen/Stove'
 import { ServedSteam } from './guestbar/servedSteam'
 import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -8768,7 +8768,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (plater) crewAway(PLATER_OUT, on ? plater.id : null); else ownerAway('plate', on)
       }
       // (worn out, at half pace (the owner's))
-      pl.t += step * paceOfStaff(plater?.id)
+      pl.t += step * paceOfStaff(plater?.id) * handsPace(SHOP_BUSY.value, pl.phase)
       // (item 1133, its third batch: keeping back behind no one yet this frame (followHold, as they walk))
       const plGoing = staffGoing.current.get(PLATER_KEY)
       if (plGoing) plGoing.behind = -1
@@ -9203,7 +9203,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             goPlates()
           } else if (open && !SHOP.leaving && !kitchenJob.current && STATION_OBJ.group && KITCHEN.want.some(kitchenOpen)) {
             takeKitchen()
-          } else if (tillNeeds(false) && given) {
+          } else if (tillNeeds(kitchenCalls()) && given) {
             // (someone waiting at the till with no cashier sat at it, no server free for it: round to the back of it to ring them up (item 203);
             // the till's back reached from the kitchen as the takeaway stand behind it is (standSpots))
             tillCall.current.staff = TILL_BY_PLATER
@@ -11701,7 +11701,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
       }
       // (item 1842: brisker closing up (closing's CLOSE_PACE))
-      const adv = step * paceOfStaff(crewAt(wi)?.id) * (CLOSE_JOBS.has(w.phase) && !w.out && closesUp(wi) ? CLOSE_PACE : 1)
+      const adv = step * paceOfStaff(crewAt(wi)?.id) * (CLOSE_JOBS.has(w.phase) && !w.out && closesUp(wi) ? CLOSE_PACE : handsPace(SHOP_BUSY.value, w.phase))
       // (item 1843: the crew come on with him out here (due). On his way out to something, his hands empty: that let go of, theirs once they're in, and
       // back the way he's come; off to broken glass with the broom and the pan: those taken back first; the glass swept and the wet left: theirs; a
       // drink of his own not begun yet: one mouthful of it. Whatever else he's at he sees to the end of)

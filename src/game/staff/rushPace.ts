@@ -10,6 +10,15 @@ export const RUSH_PACE = 1.25
  * all an easy evening, seven and more a rush */
 export const shopBusy = (waiting: number, ready: number, dirty: number) => soft((waiting + ready + dirty - 2) / 5)
 export const rushPace = (busy: number) => 1 + (RUSH_PACE - 1) * clamp(busy)
+/** and stood at a job with their hands (a plate taken up, a bowl filled, a place cleared, what's left scraped off), quicker than that: practised hands in a rush, their
+ * feet no faster. Past nine both servers and the third cook were never idle: a third of a server's night was their hands at such jobs */
+export const RUSH_HANDS = 1.55
+/** those jobs, by what one's about (the shop's names for them: GuestBar3D's servers and the third cook). Not a dish on the stove, a wait, or what goes with somebody else's own time */
+const BY_HAND: ReadonlySet<string> = new Set(['pickup', 'set', 'setPut', 'clearTake', 'toss', 'tossIn', 'drop', 'bowlRice', 'bowlSoup', 'bowlUp', 'bowlSet', 'bowlWith', 'againUp',
+  'unloadTake', 'unloadPut', 'basketTake', 'wash', 'handwash', 'skTake', 'skWash', 'skPut', 'sakePour', 'sakeUp', 'sakeSet', 'boxTake', 'standPut', 'clothIn', 'clothWash', 'clothHook',
+  'take', 'put', 'takeLow', 'putLow', 'scoopRaw', 'load', 'takeSk', 'washSk', 'putSk', 'stir', 'shape', 'riceBowl', 'soupBowl', 'bowlPut', 'grate', 'dishPut', 'prepCut', 'pulpPack', 'pourSake'])
+/** how much quicker than the shop's pace (rushPace) one goes at what they're about */
+export const handsPace = (busy: number, at: string) => (BY_HAND.has(at) ? (1 + (RUSH_HANDS - 1) * clamp(busy)) / rushPace(busy) : 1)
 /** (s) into it and out of it by degrees, no one quicker from one step to the next */
 export const BUSY_EASE_S = 1.5
 export const easeBusy = (now: number, to: number, dt: number) => now + (to - now) * (1 - Math.exp(-dt / BUSY_EASE_S))
