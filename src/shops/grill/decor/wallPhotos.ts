@@ -1,10 +1,7 @@
-// The wall by the way in where the shop's visitors have left their mark (item 295): where every piece of it stands, and the one canvas they're all drawn
-// on: the cork board and its notes painted here, the photographs and the signed boards drawn onto it from their files (item 1880: wallPics). Everyone
-// and every name in them made up.
-import { drawWallPic, OPENING_WORDS, VISITOR_EDGES, VISITORS } from './wallPics'
-
-const INK = '#2e2018'
-type Ctx = CanvasRenderingContext2D
+// The wall by the way in where the shop's visitors have left their mark (item 295): where every piece of it stands, and the one canvas its boards are drawn
+// on: the cork, the tapes and the pins painted here, the photographs and the signed boards drawn onto it from their files (item 1880: wallPics; what's come
+// since, and the cork board's notes, have pictures of their own, item 1925). Everyone and every name in them made up.
+import { drawWallPic, NOTE_PX, NOTES, OPENING_WORDS, VISITOR_EDGES, VISITORS } from './wallPics'
 
 /** a soft colour a little lighter (k > 0) or darker (k < 0) */
 const shade = (hex: string, k: number) => {
@@ -12,36 +9,6 @@ const shade = (hex: string, k: number) => {
   const ch = (v: number) => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))
   return `rgb(${ch(n >> 16)},${ch((n >> 8) & 255)},${ch(n & 255)})`
 }
-
-/** a point of a smooth outline; a third value of 1 makes it a corner */
-type SP = [number, number] | [number, number, number]
-/** a smooth outline through the points (Catmull-Rom, as Béziers), closed unless said */
-function spline(g: Ctx, pts: SP[], closed = true) {
-  const n = pts.length
-  const at = (i: number) => (closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))])
-  g.moveTo(pts[0][0], pts[0][1])
-  for (let i = 0; i < (closed ? n : n - 1); i++) {
-    const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2)
-    const a = p1[2] ? 0 : 1 / 6, b = p2[2] ? 0 : 1 / 6
-    g.bezierCurveTo(p1[0] + (p2[0] - p0[0]) * a, p1[1] + (p2[1] - p0[1]) * a, p2[0] - (p3[0] - p1[0]) * b, p2[1] - (p3[1] - p1[1]) * b, p2[0], p2[1])
-  }
-  if (closed) g.closePath()
-}
-/** a part: filled in its shade, then lit where the light from the upper left falls (the part again, moved (ox, oy), over its shade); what's
- * on its cloth (`deco`, kept inside it); its ink line round it (`lw`; none if 0) */
-function toon(g: Ctx, path: () => void, lit: string, dark: string, ox: number, oy: number, lw: number, deco?: () => void) {
-  g.save()
-  g.beginPath(); path(); g.clip()
-  g.fillStyle = dark; g.fill()
-  g.save(); g.translate(ox, oy); g.beginPath(); path(); g.fillStyle = lit; g.fill(); g.restore()
-  deco?.()
-  g.restore()
-  if (lw > 0) { g.beginPath(); path(); g.lineWidth = lw; g.strokeStyle = INK; g.stroke() }
-}
-
-
-/** a seeded run of numbers 0..1 */
-const seeded = (seed: number) => { let r = seed; return () => ((r = (r * 16807) % 2147483647) / 2147483647) }
 
 /**
  * The corner by the way in where the shop's visitors have left their mark (item 295, the owner's, 2026-11-17: 「靠近玄關的門處牆壁會有些美食家
@@ -60,29 +27,24 @@ type Rect = [number, number, number, number]
 export const SIGNS_PX = 2
 export const WALL_SIGNS = {
   /** the cork board: its frame and its cork (its notes are pieces of their own); 60 by 33 (item 413, the owner's 「這有點看不懂，可以豐富一點」:
-   * 42 by 30 held seven), in the canvas's free corner by the tanzaku */
-  board: [64, 690, 600, 330] as Rect,
-  photos: [[430, 0, 200, 150], [640, 0, 200, 150]] as Rect[],
-  /** the notes on the cork board (CORK_NOTES' order), each its own picture, upright in its place (as cut: torn and curled edges see-through):
-   * the yellow note and the pink one where they were, the rest where the board was */
-  notes: [[0, 310, 100, 86], [105, 310, 90, 80], [276, 0, 96, 116], [0, 0, 132, 104], [140, 0, 128, 96], [0, 120, 128, 96], [136, 120, 112, 72],
-    [252, 120, 92, 92], [346, 120, 72, 86], [0, 224, 100, 60], [108, 224, 230, 44],
-    // (item 1206: five more, under the photographs: the cat on the doorstep, lost and found, the boss's motto, a fortune slip, wanted: a taster)
-    [430, 160, 84, 100], [520, 160, 96, 70], [622, 160, 104, 64], [732, 160, 40, 110], [778, 160, 92, 72]] as Rect[],
+   * 42 by 30 held seven) */
+  board: [0, 0, 600, 330] as Rect,
+  photos: [[0, 332, 200, 150], [204, 332, 200, 150]] as Rect[],
   /** the seven signed pieces, SIGN_PICS' order: the shikishi, the round one, the black card, the polaroid, the wooden board, the little
    * gold shikishi, the tanzaku */
-  signs: [[0, 430, 220, 245], [225, 430, 180, 180], [410, 430, 170, 120], [585, 430, 92, 110], [682, 430, 190, 120], [877, 430, 136, 150],
-    [0, 680, 56, 320]] as Rect[],
+  signs: [[664, 0, 220, 245], [408, 332, 180, 180], [592, 332, 170, 120], [888, 154, 92, 110], [766, 332, 190, 120], [888, 0, 136, 150],
+    [604, 0, 56, 320]] as Rect[],
   /** swatches: the frames' and the ledge's dark wood, the cards' white edge, the shikishi's gold, the black card's edge, the wooden board's
    * hinoki; the pins' heads (red, blue, green, yellow), each with its shine; washi tapes (pink with dots, mint with stripes, yellow, blue
    * checks) */
-  wood: [850, 0, 20, 20] as Rect, card: [875, 0, 20, 20] as Rect, gold: [900, 0, 20, 20] as Rect, black: [925, 0, 20, 20] as Rect,
-  hinoki: [950, 0, 20, 20] as Rect,
+  wood: [664, 276, 20, 20] as Rect, card: [688, 276, 20, 20] as Rect, gold: [712, 276, 20, 20] as Rect, black: [736, 276, 20, 20] as Rect,
+  hinoki: [760, 276, 20, 20] as Rect,
   /** (item 1880) the nails' and the card's pins' brass (a pin's head, its shine), the cord's hemp */
-  brass: [975, 0, 20, 20] as Rect, cord: [1000, 0, 20, 20] as Rect,
-  pins: [[850, 50, 36, 36], [890, 50, 36, 36], [930, 50, 36, 36], [970, 50, 36, 36]] as Rect[],
-  tapes: [[850, 100, 60, 20], [915, 100, 60, 20], [850, 125, 60, 20], [915, 125, 60, 20]] as Rect[],
-  size: [1024, 1024] as [number, number],
+  brass: [784, 276, 20, 20] as Rect, cord: [808, 276, 20, 20] as Rect,
+  pins: [[986, 154, 36, 36], [986, 194, 36, 36], [986, 234, 36, 36], [986, 274, 36, 36]] as Rect[],
+  tapes: [[664, 250, 60, 20], [728, 250, 60, 20], [792, 250, 60, 20], [888, 270, 60, 20]] as Rect[],
+  /** (item 1925: half as tall as it was: the notes were on it) */
+  size: [1024, 512] as [number, number],
 }
 /** (item 1880) the signed boards' pictures (wallPics' WALL_PICS), WALL_SIGNS.signs' order: 黒川, who writes about grilled fish (a heavy brush); さくら, at her
  * hundredth grill (a slim one, an ink fish); 健 and 結衣, a couple who eat their way round (gold paint pen); 小雨's polaroid; 阿翔, a regular (a fat
@@ -130,7 +92,7 @@ export const WALL_PIECES: WallPiece[] = [
   // ledge, 0.88 back, 1.1 up)
   // (item 1206, the owner's 「留言板要大張一些，內容要豐富、趣味點」: 69 by 38, as big as it goes where he hung it (between the outing photo and the
   // signed board's ledge, over the light switches, under the exit sign: a couple of centimetres clear of each), its picture drawn over it)
-  { id: 'sign-cork', label: '軟木留言板', back: 1.984, up: 1.2, t: 0.02, tilt: 0, layer: 0, rect: WALL_SIGNS.board, edge: WALL_SIGNS.wood, wall: true, size: [690, 380] },
+  { id: 'sign-cork', label: '軟木留言板', tip: ['【留言板】', '來過的客人都能貼一張'], back: 1.984, up: 1.2, t: 0.02, tilt: 0, layer: 0, rect: WALL_SIGNS.board, edge: WALL_SIGNS.wood, wall: true, size: [690, 380] },
   // (item 1314, the owner's 「這些都移動後，然後 Reset」 with his panel's numbers (object space: X along the wall, + toward the door; Y up):
   // the two photographs off the ledge to beyond its far end, one over the other (the opening's 1.9 cm under the celebrity's), the polaroid
   // beside them, the black card and the wooden board in the column by the door changed round (the board over, 2 cm between); they were the
@@ -179,8 +141,9 @@ const SIGNED = WALL_PIECES.filter((p) => !p.wall)
 export const SIGNS_PIVOT = { back: 0.305, up: 1.4575 }
 export const SIGNS_REACH = SIGNS_PIVOT.back + (Math.max(WALL_LEDGE.back1, ...SIGNED.map((p) => p.back + p.rect[2] / 2000)) - SIGNS_PIVOT.back) * SIGNS_GROW
 /** the notes pinned on the cork board (item 402: each a piece of its own): about the board's middle (along it, + toward the door; up) (its
- * size its picture's place's, WALL_SIGNS.notes), its slant (radians, as the picture turns: + clockwise to the eye), its pins about its middle (along, up, which colour), the
- * yellow one's corner curling up off the board; `layer` how many papers' thickness over the cork (one lying a little over another).
+ * size its picture's, `noteSize`), its slant (radians, as the picture turns: + clockwise to the eye), its pins about its middle (along, up, which colour), the
+ * yellow one's corner curling up off the board; `layer` how many papers' thickness over the cork (one lying a little over another); `tip` what the pointer
+ * says over it (item 1925). What's written on each and by whose hand: blender/wallnotes.py.
  * Item 413 (the owner's 「這有點看不懂，可以豐富一點」, over the seven: a crude fish, a cake a box, a night photo a dark blur, the till slip cut
  * off at the frame, nothing saying what the board was): the board 60 by 33, its heading at the top (客人的話), eleven cards none over another's
  * words: three photographs plain to read (the grilled fish on its plate, a table of colleagues raising their beers, the shop at night, its
@@ -192,25 +155,57 @@ export const SIGNS_REACH = SIGNS_PIVOT.back + (Math.max(WALL_LEDGE.back1, ...SIG
 // board; the heading 留言板 now, the shop's notices on it too)
 // (item 1215, the owner's 「不疊再一起」: laid again with none over another, each clear of its neighbours by half a centimetre or more and of
 // the cork's edge, so the board's notes are each read whole)
+type CorkNote = { id: string; pic: keyof typeof NOTES; label: string; tip: [title: string, hint: string]; dz: number; dy: number; rot: number; pins: [number, number, number][]
+  curl?: boolean; layer?: number }
 export const CORK_NOTES = [
-  { id: 'cork-thanks', label: '便利貼（黃）', dz: -0.132, dy: 0.068, rot: -0.05, pins: [[-0.039, 0.035, 0]], curl: true },
-  { id: 'cork-boss', label: '便利貼（粉紅）', dz: -0.135, dy: -0.027, rot: 0.05, pins: [[0.035, 0.031, 1]] },
-  { id: 'cork-fish', label: '烤魚的照片', dz: 0.027, dy: 0.048, rot: -0.035, pins: [[0, 0.05, 2]] },
-  { id: 'cork-toast', label: '合照（乾杯）', dz: -0.258, dy: 0.116, rot: -0.04, pins: [[0, 0.044, 3]] },
-  { id: 'cork-night', label: '店面夜景的照片', dz: 0.262, dy: 0.119, rot: 0.03, pins: [[-0.054, 0.04, 2], [0.054, 0.04, 0]] },
-  { id: 'cork-crayon', label: '小朋友的畫', dz: -0.262, dy: -0.11, rot: 0.03, pins: [[-0.055, 0.04, 1], [0.055, 0.04, 3]] },
-  { id: 'cork-english', label: '英文留言卡', dz: -0.02, dy: -0.06, rot: 0.03, pins: [[-0.047, 0.029, 1]], layer: 1 },
-  { id: 'cork-bday', label: '牛皮紙卡片', dz: -0.13, dy: -0.125, rot: -0.04, pins: [[0.038, 0.04, 0]] },
-  { id: 'cork-saba', label: '收銀小票', dz: 0.27, dy: -0.115, rot: 0.06, pins: [[-0.027, 0.036, 1]], layer: 1 },
-  { id: 'cork-stamps', label: '集點卡', dz: -0.025, dy: -0.14, rot: -0.03, pins: [[-0.043, 0.023, 2]] },
-  { id: 'cork-title', label: '留言板標題', dz: -0.04, dy: 0.143, rot: -0.015, pins: [] },
-  { id: 'cork-cat', label: '門口野貓的照片', dz: 0.13, dy: 0.1, rot: 0.04, pins: [[0, 0.046, 3]] },
-  { id: 'cork-lost', label: '失物招領', dz: 0.13, dy: 0.003, rot: -0.03, pins: [[-0.04, 0.03, 0], [0.04, 0.03, 2]] },
-  { id: 'cork-motto', label: '老闆語錄', dz: -0.264, dy: 0.02, rot: 0.025, pins: [[0, 0.028, 1]] },
-  { id: 'cork-omikuji', label: '大吉籤', dz: -0.053, dy: 0.04, rot: 0.07, pins: [[0, 0.048, 0]], layer: 1 },
-  { id: 'cork-wanted', label: '徵人啟事（限貓）', dz: 0.255, dy: 0.015, rot: 0.035, pins: [[0.038, 0.03, 3]], layer: 2 },
-] as { id: string; label: string; dz: number; dy: number; rot: number; pins: [number, number, number][]; curl?: boolean; layer?: number }[]
-const BRUSH = '"LXGW WenKai TC", "Noto Serif TC", serif'
+  { id: 'cork-thanks', pic: 'thanks', tip: ['【便利貼】謝謝招待', '每個星期五都來的上班族'], label: '便利貼（黃）', dz: -0.132, dy: 0.068, rot: -0.05, pins: [[-0.039, 0.035, 0]], curl: true },
+  { id: 'cork-boss', pic: 'boss', tip: ['【便利貼】老闆好帥', '後面兩桌也跟著加一'], label: '便利貼（粉紅）', dz: -0.135, dy: -0.027, rot: 0.05, pins: [[0.035, 0.031, 1]] },
+  { id: 'cork-fish', pic: 'fish', tip: ['【拍立得】烤魚', '上桌先拍，再動筷子'], label: '烤魚的照片', dz: 0.027, dy: 0.048, rot: -0.035, pins: [[0, 0.05, 2]] },
+  { id: 'cork-toast', pic: 'toast', tip: ['【拍立得】同事聚餐', '加班後的第一杯'], label: '合照（乾杯）', dz: -0.258, dy: 0.116, rot: -0.04, pins: [[0, 0.044, 3]] },
+  { id: 'cork-night', pic: 'night', tip: ['【照片】秋夜', '住對面的鄰居拍的'], label: '店面夜景的照片', dz: 0.262, dy: 0.119, rot: 0.03, pins: [[-0.054, 0.04, 2], [0.054, 0.04, 0]] },
+  { id: 'cork-crayon', pic: 'crayon', tip: ['【蠟筆畫】老闆與魚', '小晴畫的，五歲'], label: '小朋友的畫', dz: -0.262, dy: -0.11, rot: 0.03, pins: [[-0.055, 0.04, 1], [0.055, 0.04, 3]] },
+  { id: 'cork-english', pic: 'english', tip: ['【留言卡】Tom', '沒趕上末班車，他說值得'], label: '英文留言卡', dz: -0.02, dy: -0.06, rot: 0.03, pins: [[-0.047, 0.029, 1]], layer: 1 },
+  { id: 'cork-bday', pic: 'bday', tip: ['【卡片】生日快樂', '小翔在這裡過六歲生日'], label: '牛皮紙卡片', dz: -0.13, dy: -0.125, rot: -0.04, pins: [[0.038, 0.04, 0]] },
+  { id: 'cork-saba', pic: 'saba', tip: ['【小票】鹽烤鯖魚套餐', '客人自己圈起來：必點'], label: '收銀小票', dz: 0.27, dy: -0.115, rot: 0.06, pins: [[-0.027, 0.036, 1]], layer: 1 },
+  { id: 'cork-stamps', pic: 'stamps', tip: ['【集點卡】阿翔', '再三點就換烤飯糰'], label: '集點卡', dz: -0.025, dy: -0.14, rot: -0.03, pins: [[-0.043, 0.023, 2]] },
+  { id: 'cork-title', pic: 'title', tip: ['【留言板】', '來過的客人都能貼一張'], label: '留言板標題', dz: -0.04, dy: 0.143, rot: -0.015, pins: [] },
+  { id: 'cork-cat', pic: 'cat', tip: ['【拍立得】門口的貓', '每晚打烊前來坐一下'], label: '門口野貓的照片', dz: 0.13, dy: 0.1, rot: 0.04, pins: [[0, 0.046, 3]] },
+  { id: 'cork-lost', pic: 'lost', tip: ['【失物招領】', '雨傘領回了，手套還在等'], label: '失物招領', dz: 0.13, dy: 0.003, rot: -0.03, pins: [[-0.04, 0.03, 0], [0.04, 0.03, 2]] },
+  { id: 'cork-motto', pic: 'motto', tip: ['【老闆語錄】', '員工在數他今天說了幾次'], label: '老闆語錄', dz: -0.264, dy: 0.02, rot: 0.025, pins: [[0, 0.028, 1]] },
+  { id: 'cork-omikuji', pic: 'omikuji', tip: ['【御神籤】大吉', '客人抽到，釘在這裡分福氣'], label: '大吉籤', dz: -0.053, dy: 0.04, rot: 0.07, pins: [[0, 0.048, 0]], layer: 1 },
+  { id: 'cork-wanted', pic: 'wanted', tip: ['【徵人】試吃員', '限貓，已經有一隻蓋了掌印'], label: '徵人啟事（限貓）', dz: 0.255, dy: 0.015, rot: 0.035, pins: [[0.038, 0.03, 3]], layer: 2 },
+] as CorkNote[]
+/** a note's size (millimetres): its picture's */
+export const noteSize = (n: CorkNote): [number, number] => { const [, , w, h] = NOTES[n.pic]; return [w / NOTE_PX, h / NOTE_PX] }
+/** (item 1925) a granule of cork: a chip of it, five to seven corners, no two alike */
+function granule(g: CanvasRenderingContext2D, x: number, y: number, r: number, rnd: () => number) {
+  const n = 5 + Math.floor(rnd() * 3), a0 = rnd() * 7, flat = 0.6 + rnd() * 0.4, t = rnd() * 7, c = Math.cos(t), s = Math.sin(t)
+  g.beginPath()
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i / n) * Math.PI * 2, q = r * (0.75 + rnd() * 0.45), u = Math.cos(a) * q, v = Math.sin(a) * q * flat
+    g.lineTo(x + u * c - v * s, y + u * s + v * c)
+  }
+  g.closePath(); g.fill()
+}
+/** (item 1925) cork as a board's is, granules pressed together, each its own shape and shade (it was a ground scattered with little squares, which showed close
+ * to): a tile that meets itself, made once */
+let CORK: HTMLCanvasElement | null = null
+function corkTile() {
+  if (CORK) return CORK
+  const N = 256, n = 56, c = document.createElement('canvas')
+  c.width = c.height = N
+  const g = c.getContext('2d')!, tones = ['#bf915c', '#b88a54', '#c69a66', '#b0824e', '#cda271', '#a87945', '#d4ad7e']
+  let r = 11
+  const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647), over = (v: number) => (v < 6 ? [0, N] : v > N - 6 ? [0, -N] : [0])
+  g.fillStyle = '#a2723f'; g.fillRect(0, 0, N, N)
+  for (let k = 0; k < n * n; k++) {
+    const x = ((k % n) + rnd()) * (N / n), y = (Math.floor(k / n) + rnd()) * (N / n), R = 1.8 + rnd() * 2, was = r
+    g.fillStyle = tones[Math.floor(rnd() ** 1.4 * tones.length)]
+    for (const dx of over(x)) for (const dy of over(y)) { r = was; granule(g, x + dx, y + dy, R, rnd) }
+  }
+  return (CORK = c)
+}
+/** the canvas painted: the swatches, the tapes, the pins' heads, the cork, and the pictures off their file (the opening's print in the page's language) */
 export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
   const [W, H] = WALL_SIGNS.size
   // (painted at twice its places' pixels (item 356: close to, it blurred): the canvas is WALL_SIGNS.size times SIGNS_PX)
@@ -259,421 +254,37 @@ export function paintWallSigns(g: CanvasRenderingContext2D, zh: boolean) {
     const [x, y, w, h] = WALL_SIGNS.board
     let r = 5
     const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647)
-    // (the frame: dark wood, a lighter bevel inside, its grain)
-    g.fillStyle = '#3e2615'; g.fillRect(x, y, w, h)
-    g.strokeStyle = 'rgba(160,110,70,0.35)'; g.lineWidth = 1
-    for (let k = 0; k < 24; k++) { const yy = y + 2 + k * 12.3; g.beginPath(); g.moveTo(x, yy); g.bezierCurveTo(x + w * 0.3, yy - 2, x + w * 0.6, yy + 3, x + w, yy); g.stroke() }
+    // (the frame: four rails of dark wood mitred at the corners, each with its grain along it, the top one catching the light; a lighter bevel inside)
+    const B = 12, X = x + w, Y = y + h
+    for (const [tone, level, P] of [['#472c19', true, [[x, y], [X, y], [X - B, y + B], [x + B, y + B]]], ['#36200f', true, [[x, Y], [X, Y], [X - B, Y - B], [x + B, Y - B]]],
+      ['#3e2615', false, [[x, y], [x + B, y + B], [x + B, Y - B], [x, Y]]], ['#3a2313', false, [[X, y], [X - B, y + B], [X - B, Y - B], [X, Y]]]] as [string, boolean, number[][]][]) {
+      g.save(); g.beginPath(); P.forEach(([a, b]) => g.lineTo(a, b)); g.closePath(); g.clip()
+      g.fillStyle = tone; g.fillRect(x, y, w, h)
+      g.strokeStyle = 'rgba(160,110,70,0.3)'; g.lineWidth = 0.6
+      const [a0, b0] = P[0], from = level ? (b0 === y ? y : Y - B) : a0 === x ? x : X - B, long = level ? w : h, start = level ? x : y
+      for (let k = 0; k < 5; k++) {
+        const at = from + 1.2 + k * 2.1 + rnd() * 0.9, d = () => at + (rnd() - 0.5) * 1.6
+        g.beginPath()
+        if (level) { g.moveTo(start, at); g.bezierCurveTo(start + long * 0.3, d(), start + long * 0.6, d(), start + long, at) } else { g.moveTo(at, start); g.bezierCurveTo(d(), start + long * 0.3, d(), start + long * 0.6, at, start + long) }
+        g.stroke()
+      }
+      g.restore()
+    }
     g.fillStyle = '#7a5232'; g.fillRect(x + 9, y + 9, w - 18, h - 18)
     g.fillStyle = '#2a180c'; g.fillRect(x + 11, y + 11, w - 22, h - 22)
-    // (the cork: a warm ground, darker toward the frame, its grains, a few darker crumbs and pale chips; the holes of pins long gone)
-    const cx0 = x + 12, cy0 = y + 12, cw = w - 24, ch = h - 24
-    const cg = g.createRadialGradient(cx0 + cw / 2, cy0 + ch / 2, 20, cx0 + cw / 2, cy0 + ch / 2, cw * 0.7)
-    cg.addColorStop(0, '#c99c66'); cg.addColorStop(1, '#a97c4a')
+    // (the cork: its granules (corkTile), a few dark and pale ones of no tile's, darker toward the frame; the holes of pins long gone)
+    const cx0 = x + 12, cy0 = y + 12, cw = w - 24, ch = h - 24, cork = g.createPattern(corkTile(), 'repeat')!
+    g.save(); g.beginPath(); g.rect(cx0, cy0, cw, ch); g.clip()
+    g.setTransform(1, 0, 0, 1, cx0 * SIGNS_PX, cy0 * SIGNS_PX)
+    g.fillStyle = cork; g.fillRect(0, 0, cw * SIGNS_PX, ch * SIGNS_PX)
+    for (let k = 0; k < 220; k++) { g.fillStyle = k % 5 < 3 ? '#84592f' : '#dfbd8c'; granule(g, rnd() * cw * SIGNS_PX, rnd() * ch * SIGNS_PX, 1.6 + rnd() * 2.6, rnd) }
+    g.restore()
+    const cg = g.createRadialGradient(cx0 + cw / 2, cy0 + ch / 2, 40, cx0 + cw / 2, cy0 + ch / 2, cw * 0.62)
+    cg.addColorStop(0, 'rgba(255,226,170,0.1)'); cg.addColorStop(0.5, 'rgba(90,52,20,0)'); cg.addColorStop(1, 'rgba(70,38,12,0.22)')
     g.fillStyle = cg; g.fillRect(cx0, cy0, cw, ch)
-    const cols = ['138,90,48', '216,176,124', '168,116,66', '232,200,148', '110,70,38']
-    for (let k = 0, n = Math.round((5200 * cw * ch) / (396 * 276)); k < n; k++) {
-      const sz = rnd() < 0.82 ? 1 : rnd() < 0.8 ? 2 : 3
-      g.fillStyle = `rgba(${cols[Math.floor(rnd() * cols.length)]},${0.35 + rnd() * 0.45})`
-      g.fillRect(cx0 + rnd() * cw, cy0 + rnd() * ch, sz, sz * (0.7 + rnd() * 0.6))
-    }
     g.fillStyle = 'rgba(60,36,16,0.55)'
     for (let k = 0; k < 22; k++) { g.beginPath(); g.arc(cx0 + 8 + rnd() * (cw - 16), cy0 + 8 + rnd() * (ch - 16), 0.9, 0, Math.PI * 2); g.fill() }
   }
-  // (handwriting: a line of it, as big as fits, a touch uneven)
-  const hand = (text: string, cx: number, cy: number, size: number, maxW: number, col = '#23284a') => {
-    g.fillStyle = col
-    g.font = `700 ${size}px ${BRUSH}`
-    const fit = Math.min(1, maxW / Math.max(1, g.measureText(text).width))
-    g.font = `700 ${Math.floor(size * fit)}px ${BRUSH}`
-    g.textAlign = 'center'; g.textBaseline = 'middle'
-    g.fillText(text, cx, cy)
-  }
-  // (each note in the middle of its own place, upright: the piece carrying it is turned and pinned on the board in the room)
-  const note = (k: number, draw: () => void) => {
-    const [x, y, w, h] = WALL_SIGNS.notes[k]
-    g.save(); g.translate(x + w / 2, y + h / 2); draw(); g.restore()
-  }
-  g.textAlign = 'center'; g.textBaseline = 'middle'
-  // (pen and crayon: a five-pointed star, a heart, a fish drawn in pen, a polaroid's white frame (its foot wider))
-  const star = (cx: number, cy: number, r: number, col: string) => {
-    g.fillStyle = col; g.beginPath()
-    for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5, rr = k % 2 ? r * 0.45 : r; g.lineTo(cx + rr * Math.cos(a), cy + rr * Math.sin(a)) }
-    g.closePath(); g.fill()
-  }
-  const heart = (cx: number, cy: number, r: number, col: string) => {
-    g.fillStyle = col; g.beginPath(); g.moveTo(cx, cy + r * 0.9)
-    g.bezierCurveTo(cx - r * 1.6, cy - r * 0.2, cx - r * 0.7, cy - r * 1.4, cx, cy - r * 0.45)
-    g.bezierCurveTo(cx + r * 0.7, cy - r * 1.4, cx + r * 1.6, cy - r * 0.2, cx, cy + r * 0.9)
-    g.fill()
-  }
-  /** a fish in pen, its head to the left: `L` long; its body filled `fill`, grill marks on it if `grilled` */
-  const penFish = (cx: number, cy: number, L: number, fill: string, grilled: boolean, ink = INK) => {
-    const x0 = cx - L / 2, x1 = cx + L * 0.3, hh = L * 0.2
-    g.lineWidth = Math.max(1.1, L * 0.045); g.lineJoin = 'round'; g.lineCap = 'round'
-    g.beginPath(); g.moveTo(x0, cy)
-    g.bezierCurveTo(x0 + L * 0.18, cy - hh * 1.25, x1 - L * 0.2, cy - hh * 1.1, x1, cy - hh * 0.25)
-    g.lineTo(cx + L / 2, cy - hh * 0.95); g.lineTo(cx + L * 0.43, cy); g.lineTo(cx + L / 2, cy + hh * 0.95); g.lineTo(x1, cy + hh * 0.25)
-    g.bezierCurveTo(x1 - L * 0.2, cy + hh * 1.1, x0 + L * 0.18, cy + hh * 1.2, x0, cy)
-    g.closePath(); g.fillStyle = fill; g.fill(); g.strokeStyle = ink; g.stroke()
-    // (its dorsal fin, its gill, its eye)
-    g.beginPath(); g.moveTo(cx - L * 0.08, cy - hh * 1.02); g.quadraticCurveTo(cx + L * 0.02, cy - hh * 1.6, cx + L * 0.14, cy - hh * 0.9); g.stroke()
-    g.beginPath(); g.arc(x0 + L * 0.2, cy, hh * 0.75, -Math.PI * 0.4, Math.PI * 0.4); g.stroke()
-    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x0 + L * 0.1, cy - hh * 0.25, L * 0.05, 0, Math.PI * 2); g.fill(); g.stroke()
-    g.fillStyle = ink; g.beginPath(); g.arc(x0 + L * 0.1, cy - hh * 0.25, L * 0.022, 0, Math.PI * 2); g.fill()
-    if (grilled) {
-      g.strokeStyle = 'rgba(70,30,10,0.75)'
-      for (const k of [0, 1, 2]) { const x = cx - L * 0.05 + k * L * 0.12; g.beginPath(); g.moveTo(x - L * 0.04, cy - hh * 0.75); g.lineTo(x + L * 0.04, cy + hh * 0.75); g.stroke() }
-    }
-  }
-  // (item 1252: paper as paper is: its colour lit a touch from the upper left and a touch darker toward its lower right, its fibres (fine
-  // hairs of it, lighter and darker), its edge a little darker where it's been handled. `o.edge`: its outline when it isn't the rect (it's
-  // cut out of its picture there); `o.under`: what's printed on it, the fibres over that too; `o.flecks`: a kraft paper's darker flecks)
-  const paper = (x: number, y: number, w: number, h: number, base: string, seed: number, o: { edge?: () => void; under?: () => void; flecks?: number } = {}) => {
-    const outline = () => { g.beginPath(); if (o.edge) o.edge(); else g.rect(x, y, w, h) }
-    g.save()
-    outline(); g.fillStyle = base; g.fill(); g.clip()
-    o.under?.()
-    const lg = g.createLinearGradient(x, y, x + w * 0.5, y + h)
-    lg.addColorStop(0, 'rgba(255,255,255,0.3)'); lg.addColorStop(0.5, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(70,46,20,0.1)')
-    g.fillStyle = lg; g.fillRect(x, y, w, h)
-    const rnd = seeded(seed), n = Math.round((w * h) / 90)
-    g.lineWidth = 0.3; g.lineCap = 'round'
-    for (const col of ['rgba(255,255,255,0.45)', 'rgba(96,70,38,0.14)']) {
-      g.strokeStyle = col; g.beginPath()
-      for (let i = 0; i < n; i++) {
-        const fx = x + rnd() * w, fy = y + rnd() * h, a = rnd() * Math.PI, l = 0.8 + rnd() * 2.6
-        g.moveTo(fx, fy); g.lineTo(fx + Math.cos(a) * l, fy + Math.sin(a) * l)
-      }
-      g.stroke()
-    }
-    if (o.flecks) {
-      g.fillStyle = 'rgba(92,60,28,0.35)'
-      for (let i = 0; i < o.flecks; i++) g.fillRect(x + rnd() * w, y + rnd() * h, 0.4 + rnd() * 0.8, 0.3 + rnd() * 0.5)
-    }
-    outline(); g.strokeStyle = 'rgba(96,64,30,0.18)'; g.lineWidth = 1.8; g.stroke()
-    g.restore()
-  }
-  /** a polaroid's paper, its foot wider; returns its print's rect (its edge sunk a hair into the paper: a fine shade along its top and left) */
-  const polaroid = (w: number, h: number, foot: number, seed = 5) => {
-    paper(-w / 2, -h / 2, w, h, '#fbfaf6', seed)
-    const f = { x: -w / 2 + 5, y: -h / 2 + 5, w: w - 10, h: h - 10 - foot }
-    g.fillStyle = 'rgba(60,50,40,0.3)'; g.fillRect(f.x - 0.5, f.y - 0.5, f.w + 0.5, 0.5); g.fillRect(f.x - 0.5, f.y, 0.5, f.h)
-    return f
-  }
-  /** a photograph in its place on a print (its paper's grey till its file's in), its edge a hair darker where the paper's coating stops */
-  const print = (name: Parameters<typeof drawWallPic>[1], f: { x: number; y: number; w: number; h: number }) => {
-    if (!drawWallPic(g, name, f.x, f.y, f.w, f.h)) { g.fillStyle = '#8a8274'; g.fillRect(f.x, f.y, f.w, f.h) }
-    g.strokeStyle = 'rgba(30,24,18,0.35)'; g.lineWidth = 0.4; g.strokeRect(f.x, f.y, f.w, f.h)
-  }
-  // 1 (a yellow sticky note, its lower right corner curling up off the cork (the piece's corner itself turns up)): thanks, the fish drawn
-  // properly in pen, five stars
-  note(0, () => {
-    // (item 1252: its paper, the glue's band along its top a touch deeper; the corner curled up: its back paler and duller, lit along the fold)
-    paper(-48, -41, 96, 82, '#fbee94', 31, {
-      edge: () => { g.moveTo(-48, -41); g.lineTo(48, -41); g.lineTo(48, 25); g.lineTo(32, 41); g.lineTo(-48, 41); g.closePath() },
-      under: () => { g.fillStyle = 'rgba(214,180,40,0.12)'; g.fillRect(-48, -41, 96, 13) },
-    })
-    const cf = g.createLinearGradient(40, 33, 35, 28); cf.addColorStop(0, '#f6e9a0'); cf.addColorStop(1, '#d9c463')
-    g.fillStyle = cf; g.beginPath(); g.moveTo(48, 25); g.lineTo(32, 41); g.lineTo(36, 27); g.closePath(); g.fill()
-    g.strokeStyle = 'rgba(120,96,20,0.35)'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(48, 25); g.lineTo(36, 27); g.lineTo(32, 41); g.stroke()
-    hand(zh ? '謝謝招待！' : 'ごちそうさま！', 0, -25, 19, 86)
-    penFish(-4, 5, 46, '#f4b46c', true, '#23284a')
-    for (let k = 0; k < 5; k++) star(-26 + k * 11, 29, 4.3, '#e0951a')
-  })
-  // 2 (a pink sticky note): the boss is handsome, from the next table, two hearts
-  note(1, () => {
-    paper(-43, -38, 86, 76, '#fcceda', 32, { under: () => { g.fillStyle = 'rgba(230,120,150,0.12)'; g.fillRect(-43, -38, 86, 12) } })
-    hand(zh ? '老闆好帥！' : '大将かっこいい！', 0, -14, 20, 80)
-    hand(zh ? '— 隔壁桌' : '— となりの席', 12, 12, 12, 58, '#7a3a50')
-    heart(-26, 22, 6.5, '#e0506e'); heart(-14, 27, 4, '#ea7a92')
-  })
-  // 3 (a polaroid of the grilled mackerel as it was set down. Item 1880: a photograph)
-  note(2, () => {
-    const f = polaroid(96, 116, 22, 33)
-    print('fish', f)
-    hand(zh ? '烤魚超讚！' : '焼き魚最高！', 0, 45, 15, 82)
-  })
-  // 4 (a polaroid of a table of colleagues, a warm night in the shop, their mugs up. Item 1880: a photograph)
-  note(3, () => {
-    const f = polaroid(132, 104, 22)
-    print('toast', f)
-    hand(zh ? '同事聚餐 11/03' : '会社の飲み会 11/03', 0, 40, 13, 118)
-  })
-  // 5 (a print of the shop at night, from across the lane; written under it, the season. Item 1880: a photograph, the date burnt into its corner)
-  note(4, () => {
-    paper(-64, -48, 128, 96, '#fbfaf6', 34)
-    print('night', { x: -59, y: -43, w: 118, h: 70 })
-    hand(zh ? '秋夜' : '秋の夜', 0, 38, 13, 60)
-  })
-  // 6 (a child's crayon drawing: the sun, the boss in his headband holding up a big fish, the grass; written in crayon, wobbly)
-  note(5, () => {
-    paper(-64, -48, 128, 96, '#fffdf4', 35)
-    let r = 23
-    const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647)
-    // (a crayon's stroke: the same line laid down three times a little apart, half there each time)
-    const crayon = (col: string, w: number, path: () => void, fill = false) => {
-      g.save(); g.strokeStyle = col; g.fillStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'
-      for (let k = 0; k < 3; k++) {
-        g.globalAlpha = fill ? 0.35 : 0.55
-        g.translate((rnd() - 0.5) * 1.2, (rnd() - 0.5) * 1.2)
-        g.beginPath(); path(); if (fill) g.fill(); else g.stroke()
-      }
-      g.restore()
-    }
-    // (the sun and its rays)
-    crayon('#f2b51a', 2.4, () => g.arc(-46, -30, 9, 0, Math.PI * 2), true)
-    crayon('#f29a1a', 1.6, () => { for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; g.moveTo(-46 + 12 * Math.cos(a), -30 + 12 * Math.sin(a)); g.lineTo(-46 + 17 * Math.cos(a), -30 + 17 * Math.sin(a)) } })
-    // (the grass)
-    crayon('#4aa040', 2.4, () => { g.moveTo(-60, 40); for (let x = -60; x <= 60; x += 6) g.lineTo(x, 38 + (Math.round(x / 6) % 2 ? -3 : 1)) })
-    // (the boss: his round face, his white headband, his white coat, his arms up holding the fish)
-    crayon('#f1c79a', 1.5, () => g.arc(22, -10, 11, 0, Math.PI * 2), true)
-    crayon('#3a2a20', 1.4, () => g.arc(22, -10, 11, 0, Math.PI * 2))
-    crayon('#d83a2a', 2.6, () => { g.moveTo(11.5, -15); g.lineTo(32.5, -15) })
-    crayon('#3a2a20', 1.5, () => { g.moveTo(18, -9); g.lineTo(18.5, -8); g.moveTo(26, -9); g.lineTo(26.5, -8); g.moveTo(18, -4); g.quadraticCurveTo(22, 0, 26, -4) })
-    crayon('#9ab4d8', 1.5, () => { g.moveTo(12, 2); g.lineTo(32, 2); g.lineTo(36, 34); g.lineTo(8, 34); g.closePath() }, true)
-    crayon('#3a2a20', 1.4, () => { g.moveTo(12, 2); g.lineTo(32, 2); g.lineTo(36, 34); g.lineTo(8, 34); g.closePath() })
-    crayon('#3a2a20', 1.6, () => { g.moveTo(10, 8); g.lineTo(-4, -4); g.moveTo(34, 8); g.lineTo(44, -6) })
-    // (the big fish he holds up, smiling)
-    crayon('#f07a2a', 1.8, () => { g.ellipse(-16, -8, 15, 8, -0.15, 0, Math.PI * 2); g.moveTo(-30, -6); g.lineTo(-38, -13); g.lineTo(-38, 1); g.closePath() }, true)
-    crayon('#b84a10', 1.4, () => { g.ellipse(-16, -8, 15, 8, -0.15, 0, Math.PI * 2) })
-    crayon('#3a2a20', 1.6, () => { g.moveTo(-6, -11); g.lineTo(-5.5, -10.5); g.moveTo(-9, -5); g.quadraticCurveTo(-6, -2, -3, -5) })
-    // (written in red crayon, wobbly; her name and age)
-    g.save(); g.rotate(-0.06); hand(zh ? '老闆加油！' : 'たいしょう がんばって！', -12, 24, 15, 76, '#d23a2a'); g.restore()
-    hand(zh ? '小晴 5歲' : 'はるな 5さい', 44, 42, 9, 34, '#3a5ac8')
-  })
-  // 7 (a pale blue card in English)
-  note(6, () => {
-    paper(-56, -36, 112, 72, '#dde9f6', 36)
-    g.strokeStyle = '#8aa6cc'; g.lineWidth = 1; g.strokeRect(-52, -32, 104, 64)
-    hand('Best grilled fish', 0, -15, 15, 98, '#1e3a6a')
-    hand('in town!', 0, 3, 15, 98, '#1e3a6a')
-    hand('— Tom, London', 16, 22, 10.5, 70, '#3a4a6a')
-    // (a fish's bones drawn by it)
-    g.strokeStyle = '#3a4a6a'; g.lineWidth = 1.1; g.lineCap = 'round'
-    g.beginPath(); g.moveTo(-46, 22); g.lineTo(-24, 22); g.stroke()
-    for (let k = 0; k < 4; k++) { const x = -42 + k * 5; g.beginPath(); g.moveTo(x, 18); g.lineTo(x + 2, 22); g.lineTo(x, 26); g.stroke() }
-    g.beginPath(); g.moveTo(-24, 22); g.lineTo(-19, 18); g.lineTo(-19, 26); g.closePath(); g.stroke()
-    g.beginPath(); g.arc(-48, 22, 2.6, 0, Math.PI * 2); g.stroke()
-  })
-  // 8 (a kraft card for a birthday: the cake in two tiers, cream dripping, strawberries, three candles lit; who and when. Item 1252: the
-  // kraft's flecks; the cake round, in its light and shade: each tier's top an ellipse, its side shaded round, its cream run down the side in
-  // drips, a ribbon round the lower one tied in a bow, cream piped round its rim, the strawberries glossy with their seeds, the candles
-  // striped, their flames lit and glowing; confetti either side)
-  note(7, () => {
-    paper(-46, -46, 92, 92, '#d6b88a', 37, { flecks: 170 })
-    const rnd = seeded(771)
-    const conf = ['#e0506e', '#f2b51a', '#4a9ad8', '#5ab06a', '#b070d0']
-    for (let k = 0; k < 60; k++) {
-      const a = rnd() * Math.PI * 2, d = 32 + rnd() * 10, x = Math.cos(a) * d * 1.08, y = Math.sin(a) * d * 0.62 - 2, turn = rnd() * Math.PI
-      if (Math.abs(x) < 33 || Math.abs(x) > 43 || y < -25 || y > 26) continue
-      g.save(); g.translate(x, y); g.rotate(turn); g.fillStyle = conf[k % conf.length]
-      if (k % 3) g.fillRect(-1.4, -0.6, 2.8, 1.2); else { g.beginPath(); g.arc(0, 0, 0.9, 0, Math.PI * 2); g.fill() }
-      g.restore()
-    }
-    hand(zh ? '生日快樂' : 'お誕生日おめでとう', 0, -33, 17, 84, '#5a2a18')
-    // (a tier: its side from its top's ellipse (at cy, rx by ry) down h, shaded round; its cream over its top, run down the front in drips)
-    const tier = (cy: number, rx: number, ry: number, h: number, drips: number) => {
-      const side = () => { g.moveTo(-rx, cy); g.lineTo(-rx, cy + h); g.ellipse(0, cy + h, rx, ry, 0, Math.PI, 0, true); g.lineTo(rx, cy); g.ellipse(0, cy, rx, ry, 0, 0, Math.PI, false); g.closePath() }
-      toon(g, side, '#fbf1e2', '#dcc8ac', -rx * 0.22, 0, 0.6, () => {
-        const sh = g.createLinearGradient(-rx, 0, rx, 0); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.22, 'rgba(255,255,255,0.55)'); sh.addColorStop(0.4, 'rgba(255,255,255,0)')
-        g.fillStyle = sh; g.fillRect(-rx, cy, rx * 2, h + ry)
-      })
-      const pts: SP[] = []
-      for (let i = 0; i <= drips * 2; i++) {
-        const a = (i / (drips * 2)) * Math.PI
-        pts.push([rx * 1.02 * Math.cos(a), cy + ry * 1.02 * Math.sin(a) + (i % 2 ? 1.6 + rnd() * h * 0.28 : 0.6)])
-      }
-      toon(g, () => { spline(g, pts, false); g.ellipse(0, cy, rx * 1.02, ry * 1.02, 0, Math.PI, Math.PI * 2, false); g.closePath() }, '#fffbf4', '#e8dcca', -0.8, -1, 0.55)
-    }
-    // (the plate under it, its gold line, its shadow on the card)
-    g.fillStyle = 'rgba(80,46,18,0.3)'; g.beginPath(); g.ellipse(1.4, 21, 32, 4.2, 0, 0, Math.PI * 2); g.fill()
-    toon(g, () => g.ellipse(0, 19.6, 32, 4.6, 0, 0, Math.PI * 2), '#fbf8f0', '#d4ccbc', -1.4, -1, 0.6)
-    g.strokeStyle = 'rgba(200,170,90,0.8)'; g.lineWidth = 0.5; g.beginPath(); g.ellipse(0, 19.6, 29.5, 3.9, 0, 0, Math.PI * 2); g.stroke()
-    // (the lower tier, its ribbon and bow; the upper tier; cream piped round the lower one's rim)
-    tier(3.6, 24, 4.4, 15, 7)
-    toon(g, () => { g.moveTo(-24, 13.6); g.ellipse(0, 13.6, 24, 4.4, 0, Math.PI, 0, true); g.lineTo(24, 16.6); g.ellipse(0, 16.6, 24, 4.4, 0, 0, Math.PI, false); g.closePath() },
-      '#f08aa4', '#c05a74', -5, 0, 0.45)
-    for (const s of [-1, 1]) toon(g, () => g.ellipse(s * 2.6, 19.4, 2.6, 1.6, s * 0.35, 0, Math.PI * 2), '#f08aa4', '#c05a74', -0.4, -0.5, 0.45)
-    toon(g, () => g.ellipse(0, 19.7, 1.1, 1.3, 0, 0, Math.PI * 2), '#f6a0b8', '#c05a74', -0.3, -0.3, 0.45)
-    tier(-9.4, 15, 2.8, 13, 5)
-    for (let i = 0; i < 7; i++) {
-      const a = Math.PI * (0.08 + (0.84 * i) / 6), x = 24 * 0.9 * Math.cos(a), y = 3.6 + 4.4 * 0.9 * Math.sin(a) - 0.7
-      toon(g, () => g.arc(x, y, 1.7, 0, Math.PI * 2), '#fffdf8', '#e6d8c4', -0.5, -0.6, 0.4)
-      g.strokeStyle = 'rgba(190,170,140,0.7)'; g.lineWidth = 0.3; g.beginPath(); g.arc(x, y, 0.95, 0.4, 4.6); g.stroke()
-    }
-    // (three candles at the back of the top, striped, their wicks, their flames and their glow)
-    const candles = [[-5.5, '#6a9ae0'], [0.5, '#e87a9a'], [6.5, '#e8b830']] as const, base = -10.8, top = base - 7.5
-    for (const [x] of candles) {
-      const gl = g.createRadialGradient(x, top - 3, 0.5, x, top - 3, 7); gl.addColorStop(0, 'rgba(255,214,120,0.6)'); gl.addColorStop(1, 'rgba(255,214,120,0)')
-      g.fillStyle = gl; g.beginPath(); g.arc(x, top - 3, 7, 0, Math.PI * 2); g.fill()
-    }
-    for (const [x, col] of candles) {
-      toon(g, () => g.rect(x - 0.9, top, 1.8, 7.5), '#f6f8fc', '#c8d0e0', -0.5, 0, 0.4, () => {
-        g.strokeStyle = col; g.lineWidth = 0.7; g.beginPath()
-        for (let k = -1; k < 5; k++) { g.moveTo(x - 1, top + k * 1.8); g.lineTo(x + 1, top + k * 1.8 - 1.2) }
-        g.stroke()
-      })
-      g.strokeStyle = '#2a1a10'; g.lineWidth = 0.35; g.beginPath(); g.moveTo(x, top); g.lineTo(x, top - 1); g.stroke()
-      g.fillStyle = '#ffa828'; g.beginPath(); spline(g, [[x, top - 5.2], [x + 1.2, top - 2.2], [x, top - 0.6], [x - 1.2, top - 2.2]]); g.fill()
-      g.fillStyle = '#fff4b0'; g.beginPath(); spline(g, [[x, top - 3.6], [x + 0.6, top - 1.8], [x, top - 1], [x - 0.6, top - 1.8]]); g.fill()
-    }
-    // (strawberries at the front of the top: glossy, their seeds)
-    for (const [x, y] of [[-9, -8], [0.2, -7.4], [9.4, -8]] as const) {
-      const p = () => spline(g, [[x, y - 5.1], [x + 2.3, y - 3.2], [x + 2.75, y - 0.95], [x + 1.9, y + 0.66], [x, y + 1.05], [x - 1.9, y + 0.66], [x - 2.75, y - 0.95], [x - 2.3, y - 3.2]])
-      toon(g, p, '#e8343e', '#a01822', -0.7, -0.8, 0.5, () => {
-        g.fillStyle = '#f8d860'
-        for (const [dx, dy] of [[-1.1, -2.5], [0.6, -3.2], [1.3, -1.3], [-0.4, -0.8], [-1.7, -0.6], [0.4, 0.2], [1.5, 0.2], [-0.6, -1.9]] as const) { g.beginPath(); g.ellipse(x + dx, y + dy, 0.21, 0.3, 0, 0, Math.PI * 2); g.fill() }
-        g.fillStyle = 'rgba(255,255,255,0.75)'; g.beginPath(); g.ellipse(x - 1, y - 2.7, 0.48, 0.95, -0.4, 0, Math.PI * 2); g.fill()
-      })
-    }
-    hand(zh ? '小翔 6歲' : 'しょう 6さい', 0, 31, 11, 60, '#5a2a18')
-    hand('2026.10', 0, 41, 8.5, 40, '#7a4a28')
-  })
-  // 9 (a till slip, its foot torn zigzag: the saba circled, a must)
-  note(8, () => {
-    paper(-34, -41, 68, 81, '#fbf9f2', 38, { edge: () => {
-      g.moveTo(-34, -41); g.lineTo(34, -41); g.lineTo(34, 35)
-      for (let i = 0; i <= 8; i++) g.lineTo(34 - i * 8.5, 35 + (i % 2 ? 5 : 0))
-      g.closePath()
-    } })
-    hand(zh ? '收據' : 'レシート', 0, -32, 9, 40, '#555555')
-    g.strokeStyle = 'rgba(60,60,60,0.35)'; g.setLineDash([3, 3]); g.lineWidth = 1
-    g.beginPath(); g.moveTo(-28, -24); g.lineTo(28, -24); g.stroke(); g.setLineDash([])
-    hand(zh ? '鹽烤鯖魚' : '鯖の塩焼き', 0, -10, 14, 58, '#2a2a2a')
-    hand('NT$ 280', 0, 4, 10, 50, '#444444')
-    g.strokeStyle = '#c0281c'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(0, -4, 31, 16, 0.04, 0, Math.PI * 2); g.stroke()
-    hand(zh ? '必點！' : '必食！', 0, 24, 17, 56, '#c0281c')
-  })
-  // 10 (a stamp card: ten places, seven stamped with a red fish; ten get a grilled rice ball)
-  note(9, () => {
-    paper(-50, -30, 100, 60, '#fffaf0', 39)
-    g.strokeStyle = '#c0382a'; g.lineWidth = 1.4; g.strokeRect(-47, -27, 94, 54)
-    hand(zh ? '集點卡' : 'スタンプカード', 0, -19, 11, 70, '#c0382a')
-    for (let k = 0; k < 10; k++) {
-      const x = -32 + (k % 5) * 16, y = -4 + Math.floor(k / 5) * 14
-      g.strokeStyle = 'rgba(192,56,42,0.55)'; g.lineWidth = 1; g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.stroke()
-      if (k < 7) {
-        g.fillStyle = 'rgba(200,40,30,0.85)'; g.beginPath(); g.arc(x, y, 5.2, 0, Math.PI * 2); g.fill()
-        g.fillStyle = '#fff6ee'; g.beginPath(); g.ellipse(x - 0.8, y, 3, 1.6, 0, 0, Math.PI * 2); g.fill()
-        g.beginPath(); g.moveTo(x + 1.8, y); g.lineTo(x + 3.6, y - 1.6); g.lineTo(x + 3.6, y + 1.6); g.closePath(); g.fill()
-      }
-    }
-    hand(zh ? '集滿 10 點送烤飯糰' : '10個で焼きおにぎり', 0, 22, 8.5, 90, '#8a2a20')
-  })
-  // 11 (the board's heading: a strip of cream paper taped up across its top, written large; two hearts)
-  note(10, () => {
-    paper(-113, -20, 226, 40, '#fbf3df', 40)
-    // (washi tape over its two ends)
-    g.save(); g.translate(-104, -14); g.rotate(-0.5); g.fillStyle = 'rgba(244,191,205,0.92)'; g.fillRect(-12, -5, 24, 10)
-    g.fillStyle = '#fff2f6'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(-9 + i * 6, 0, 1.4, 0, Math.PI * 2); g.fill() }
-    g.restore()
-    g.save(); g.translate(104, -14); g.rotate(0.5); g.fillStyle = 'rgba(184,226,208,0.92)'; g.fillRect(-12, -5, 24, 10); g.restore()
-    hand(zh ? '留言板' : '伝言板', 0, 1, 26, 150, '#5a2a18')
-    heart(-88, 2, 7, '#e0506e'); heart(88, 2, 7, '#e0506e')
-  })
-  // 12 (item 1206: a polaroid of the stray cat sat on the doorstep by night: a regular, the guests say; item 1880: a photograph)
-  note(11, () => {
-    const f = polaroid(84, 100, 20, 41)
-    print('cat', f)
-    hand(zh ? '常客（貓）' : '常連さん（猫）', 0, 40, 13, 74)
-  })
-  // 13 (item 1206: lost and found: a white sheet, its heading in red, what's been left: a black folding umbrella (drawn), a left glove. Item
-  // 1252: each thing drawn by its line, in its light and shade: the umbrella furled, its folds, its strap and snap, the ferrule, its hooked
-  // handle of wood; the glove knitted red, its cuff ribbed cream; a dotted rule over the counter's note)
-  note(12, () => {
-    paper(-48, -35, 96, 70, '#fbfbf7', 42, { under: () => {
-      const rb = g.createLinearGradient(0, -35, 0, -19); rb.addColorStop(0, '#d63c32'); rb.addColorStop(1, '#b42820')
-      g.fillStyle = rb; g.fillRect(-48, -35, 96, 16)
-      g.strokeStyle = 'rgba(150,140,130,0.45)'; g.lineWidth = 0.4; g.setLineDash([1.6, 1.4])
-      g.beginPath(); g.moveTo(-44, 19.5); g.lineTo(44, 19.5); g.stroke(); g.setLineDash([])
-    } })
-    hand(zh ? '失物招領' : '落とし物', 0, -27, 12, 84, '#fff6ee')
-    // (the umbrella, furled, lying across)
-    g.save(); g.translate(-27, -7)
-    g.lineCap = 'round'
-    g.strokeStyle = '#6a4024'; g.lineWidth = 2.2
-    g.beginPath(); g.moveTo(-11, 0); g.lineTo(-15.5, 0); g.arc(-15.5, 3, 3, -Math.PI / 2, Math.PI / 2, true); g.lineTo(-14, 6); g.stroke()
-    g.strokeStyle = 'rgba(214,166,116,0.6)'; g.lineWidth = 0.6
-    g.beginPath(); g.moveTo(-11, -0.6); g.lineTo(-15.5, -0.6); g.arc(-15.5, 3, 3.6, -Math.PI / 2, -Math.PI * 0.9, true); g.stroke()
-    g.fillStyle = '#9aa0a8'; g.fillRect(-11.4, -1.3, 1.4, 2.6)
-    toon(g, () => spline(g, [[-10, -1.6, 1], [-4, -3.4], [4, -3.6], [11, -2], [15, -0.4, 1], [11, 1.6], [4, 3], [-4, 3], [-10, 1.6, 1]]), '#40404a', '#1c1c22', -0.6, -0.8, 0.5, () => {
-      g.lineWidth = 0.5
-      g.strokeStyle = 'rgba(255,255,255,0.14)'; g.beginPath()
-      for (const [y0, y1] of [[-2.4, -0.8], [-0.6, 0.2], [1.4, 0.8]] as const) { g.moveTo(-10, y0); g.quadraticCurveTo(2, y0 - 0.4, 14, y1) }
-      g.stroke()
-      g.strokeStyle = 'rgba(0,0,0,0.45)'; g.beginPath()
-      for (const [y0, y1] of [[-1.4, -0.4], [0.6, 0.4]] as const) { g.moveTo(-10, y0); g.quadraticCurveTo(2, y0 + 0.3, 14, y1) }
-      g.stroke()
-    })
-    toon(g, () => g.roundRect(-1.4, -4, 2.8, 8, 0.8), '#2a2a32', '#16161a', -0.4, 0, 0.4)
-    g.fillStyle = '#c8ccd4'; g.beginPath(); g.arc(0, 0.4, 0.8, 0, Math.PI * 2); g.fill()
-    g.strokeStyle = '#8a9098'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(15, -0.4); g.lineTo(18.5, -0.4); g.stroke()
-    g.restore()
-    // (its two lines alike in size: as big as the longer one fits)
-    const items = zh ? ['黑色折疊傘', '左手手套一隻'] : ['黒い折りたたみ傘', '左手の手袋 片方']
-    g.font = `700 10px ${BRUSH}`
-    const itemSize = Math.min(10, (10 * 50) / Math.max(...items.map((t) => g.measureText(t).width)))
-    hand(items[0], 22, -7, itemSize, 60, '#2a2a2a')
-    // (the glove: a left one, knitted red, its thumb out to the right, its cuff ribbed cream)
-    g.save(); g.translate(-27, 10.5); g.rotate(-0.12)
-    toon(g, () => spline(g, [[-4.6, 4.2, 1], [-5, -1], [-4.8, -5.6], [-4, -6.8], [-3.1, -6], [-2.9, -2.6, 1], [-2.6, -7.8], [-1.7, -8.8], [-0.8, -7.9],
-      [-0.6, -2.8, 1], [-0.2, -8.4], [0.8, -9.2], [1.7, -8.2], [1.6, -2.6, 1], [2.1, -7.2], [3, -7.8], [3.8, -6.8], [3.9, -1.8], [4.6, -0.8, 1],
-      [6.8, -3.4], [8, -3.2], [7.6, -1.6], [5.4, 1.4], [4.6, 4.2, 1]]), '#d0343c', '#8c1c24', -0.6, -0.7, 0.5, () => {
-      g.strokeStyle = 'rgba(80,10,16,0.35)'; g.lineWidth = 0.3; g.beginPath()
-      for (let y = -8.4; y < 4; y += 1.2) for (let x = -4.6; x < 8; x += 1.2) { g.moveTo(x, y); g.lineTo(x + 0.4, y + 0.6); g.lineTo(x + 0.8, y) }
-      g.stroke()
-    })
-    toon(g, () => g.roundRect(-5, 3.6, 10, 4, 0.6), '#f2ece0', '#cfc6b4', -0.4, -0.4, 0.5, () => {
-      g.strokeStyle = 'rgba(150,130,110,0.6)'; g.lineWidth = 0.3; g.beginPath()
-      for (let x = -4.2; x < 5; x += 1) { g.moveTo(x, 3.6); g.lineTo(x, 7.6) }
-      g.stroke()
-    })
-    g.restore()
-    hand(items[1], 22, 10, itemSize, 60, '#2a2a2a')
-    hand(zh ? '請洽櫃檯' : 'レジまでどうぞ', 0, 27, 9, 80, '#8a2a20')
-  })
-  // 14 (item 1206: the boss's motto, written up by the staff on a lined memo, the shop's red seal under it)
-  note(13, () => {
-    paper(-52, -32, 104, 64, '#eef6e4', 43)
-    g.strokeStyle = 'rgba(90,140,90,0.35)'; g.lineWidth = 0.8
-    for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(-50, -18 + k * 9); g.lineTo(50, -18 + k * 9); g.stroke() }
-    hand(zh ? '老闆語錄' : '大将の名言', -10, -23, 10, 60, '#2a5a3a')
-    hand(zh ? '「魚只翻一次！」' : '「魚は一度しか返すな！」', 0, -2, 13, 96, '#1e2a4a')
-    hand(zh ? '— 員工一同' : '— スタッフ一同', 12, 18, 9, 56, '#3a4a6a')
-    // (the shop's seal: 火 in a red square, pressed a little crooked)
-    g.save(); g.translate(-38, 18); g.rotate(-0.12)
-    g.strokeStyle = 'rgba(200,40,30,0.85)'; g.lineWidth = 1.4; g.strokeRect(-7, -7, 14, 14)
-    hand('火', 0, 0.5, 11, 12, 'rgba(200,40,30,0.9)')
-    g.restore()
-  })
-  // 15 (item 1206: a guest's fortune slip (御神籤), 大吉, pinned up for luck: long and thin, red-bordered, its folds still in it)
-  note(14, () => {
-    paper(-20, -55, 40, 110, '#fbf8f0', 44)
-    g.strokeStyle = '#c8322a'; g.lineWidth = 1.2; g.strokeRect(-17, -52, 34, 104)
-    g.strokeStyle = 'rgba(120,100,80,0.25)'; g.lineWidth = 1
-    for (const y of [-22, 12, 34]) { g.beginPath(); g.moveTo(-20, y); g.lineTo(20, y); g.stroke() }
-    hand(zh ? '御神籤' : 'おみくじ', 0, -43, 7.5, 30, '#c8322a')
-    g.save(); g.font = `700 22px ${BRUSH}`; g.fillStyle = '#c8322a'; g.textAlign = 'center'; g.textBaseline = 'middle'
-    g.fillText('大', 0, -24); g.fillText('吉', 0, -2); g.restore()
-    g.fillStyle = '#3a3030'; g.font = `400 5.5px ${BRUSH}`
-    const lines = zh ? ['願望 必成', '待人 會來', '商賣 大興'] : ['願望 叶う', '待人 来る', '商売 繁盛']
-    lines.forEach((t, k) => g.fillText(t, 0, 18 + k * 9))
-  })
-  // 16 (item 1206: a joke the staff put up: wanted, a taster, cats only; a cat's face drawn by it, eyeing a fish)
-  note(15, () => {
-    paper(-46, -36, 92, 72, '#fbec92', 45, { under: () => { g.fillStyle = 'rgba(214,180,40,0.12)'; g.fillRect(-46, -36, 92, 12) } })
-    hand(zh ? '誠徵 試吃員' : '試食係 募集中', 0, -24, 14, 84, '#7a2a18')
-    hand(zh ? '※限貓' : '※ネコに限る', 18, -6, 11, 46, '#c8322a')
-    // (a cat's face, round, looking at a fish)
-    g.strokeStyle = '#3a2a20'; g.lineWidth = 1.3; g.lineCap = 'round'; g.lineJoin = 'round'
-    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(-24, 12, 11, 0, Math.PI * 2); g.fill(); g.stroke()
-    g.beginPath(); g.moveTo(-33, 6); g.lineTo(-31, -4); g.lineTo(-26, 2); g.moveTo(-15, 6); g.lineTo(-17, -4); g.lineTo(-22, 2); g.stroke()
-    g.beginPath(); g.arc(-28, 11, 1.4, 0, Math.PI * 2); g.arc(-20, 11, 1.4, 0, Math.PI * 2); g.fillStyle = '#3a2a20'; g.fill()
-    g.beginPath(); g.moveTo(-26, 16); g.quadraticCurveTo(-24, 18, -22, 16); g.stroke()
-    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(-24 + s * 6, 15); g.lineTo(-24 + s * 15, 13); g.stroke() }
-    penFish(14, 18, 30, '#9ac8e8', false, '#3a2a20')
-    hand(zh ? '待遇：魚' : '報酬：魚', 16, 30, 8.5, 40, '#7a2a18')
-  })
   // (item 1880: the two framed photographs and the seven signed boards, off their file: decor/wallPics)
   const put = (name: Parameters<typeof drawWallPic>[1], [x, y, w, h]: Rect) => { if (!drawWallPic(g, name, x, y, w, h)) { g.fillStyle = '#b9ad97'; g.fillRect(x, y, w, h) } }
   g.imageSmoothingQuality = 'high'

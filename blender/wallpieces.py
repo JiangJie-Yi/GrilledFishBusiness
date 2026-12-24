@@ -568,9 +568,9 @@ def small(work, name, w, h, date=None, **k):
 
 
 # where each goes on the sheet (pixels): decor/wallPics.ts's WALL_PICS says the same
-SHEET = (1024, 1282)
-AT = {'shikishi': (0, 0), 'round': (444, 0), 'polaroid': (808, 0), 'cat': (808, 224), 'tanzaku': (0, 494), 'opening': (116, 494), 'celebrity': (520, 494), 'gold': (116, 798), 'black': (392, 798), 'night': (736, 798),
-      'fish': (776, 942), 'wood': (392, 1042), 'toast': (116, 1102), 'openingJa': (776, 1114), 'outingJa': (776, 1160)}
+SHEET = (1024, 1072)
+AT = {'round': (0, 0), 'wood': (364, 0), 'gold': (748, 0), 'polaroid': (364, 244), 'outingJa': (552, 244), 'shikishi': (552, 337), 'tanzaku': (0, 364), 'openingJa': (116, 364), 'opening': (116, 468),
+      'celebrity': (116, 772), 'black': (520, 831)}
 # the opening's words, on its picture (x, y, w, h)
 OPENING_WORDS = (28, 28, 204, 42)
 
@@ -604,10 +604,7 @@ def main(project, work, fresh):
     pics['openingJa'] = opening_picture(work, '開店記念')[y:y + h, x:x + w]
     pics['celebrity'] = celebrity_picture(work)
     pics['polaroid'] = instant(work)
-    pics['toast'] = small(work, 'toast', 244, 144, fade=0.07, warm=0.4, sat=0.92, vig=0.22, grain=0.03, light=1.35)
-    pics['night'] = small(work, 'night', 236, 140, "'26 09 28", fade=0.05, warm=0.2, sat=1.0, vig=0.18, grain=0.03, light=1.7)
-    pics['fish'] = small(work, 'fish', 172, 168, fade=0.05, warm=0.3, sat=1.02, vig=0.22, grain=0.026, light=1.1)
-    pics['cat'] = small(work, 'cat', 148, 140, fade=0.07, warm=0.3, sat=0.95, vig=0.2, grain=0.028, light=1.6)
+    # (the four photographs on the cork board: blender/wallnotes.py prints them, on their own cards)
     full, ja, at = outing_picture(work)
     pics['outingJa'] = ja
     sheet = np.full((SHEET[1], SHEET[0], 3), 0.5, np.float32)

@@ -165,6 +165,11 @@ class Nib:
 
 
 # ---- a person's writing, character by character (wallhand's STROKES), each stroke thrown as a signature's are
+def breadth(ch):
+    """how much of a square a character's given along its line"""
+    return (0.36 if ch in '.,、·il' else 0.44 if ch in 'trf' else 0.5 if ch in '！/（）「」：' else 0.58 if ch in '0123456789#abcehnopsgdx' else 0.7 if ch in 'BNwL+ˇˋ' else 0.92 if ch in 'ㄅㄢㄙㄟ' else 0.82 if ch in 'Mmㄨ' else 1)
+
+
 class Scribe:
     """somebody's writing: `slant` how far it leans (+ to the right), `rise` how much its level strokes climb, `kana` how big their kana are beside their kanji, `loose` how
     far a stroke misses its place (of the character's size), `haste` as `swing`'s, `join` how often a stroke runs on into the next with the pen still down, `wide` how broad"""
@@ -186,7 +191,7 @@ class Scribe:
             if not strokes:
                 raise KeyError(ch)
             small = ch in KANA
-            narrow = 0.36 if ch in '.,、·il' else 0.44 if ch in 'tr' else 0.5 if ch in '！/' else 0.58 if ch in '0123456789#abcehnops' else 0.7 if ch in 'BNw' else 0.82 if ch == 'M' else 1
+            narrow = breadth(ch)
             k = size * (self.kana if small else 1) * (1 + 0.1 * (rnd.random() - 0.5))
             off += (rnd.random() - 0.5) * drift
             off *= 0.8

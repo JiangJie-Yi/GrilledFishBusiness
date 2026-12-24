@@ -3,7 +3,8 @@
 //   node scripts/wall-photos.mjs <work folder> [http://localhost:5173/GrilledFishBusiness/]
 // 1. out of the page: every face's sheet (scene/people/faceSheet.ts paints them on canvases) and the whole shop as a .glb (developer mode's own export)
 // 2. Blender: blender/wallphotos.py takes the photographs (about eight minutes; ONLY=toast,cat takes just those)
-// 3. blender/wallpieces.py prints them, writes the signed boards and packs both into public/textures/wall/*.webp
+// 3. blender/wallpieces.py prints them and writes the signed boards; blender/wallvisitors.py what hangs round them; blender/wallnotes.py the cork board's
+//    notes (scripts/wall-print.ps1 sets what's in type for both): public/textures/wall/*.webp
 // DUMP=1 stops after the first; MAKE=1 leaves the first out (its files there already). BLENDER=<folder of blender.exe>.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -40,4 +41,8 @@ if (!process.env.MAKE) {
 if (process.env.DUMP) process.exit(0)
 const run = (exe, args) => { const r = spawnSync(exe, args, { stdio: 'inherit' }); if (r.status) process.exit(r.status) }
 run(`${blender}/blender.exe`, ['-b', '--factory-startup', '--python', `${project}/blender/wallphotos.py`, '--', project, work, process.env.ONLY ?? 'all'])
-run(`${blender}/${path.basename(blender).split(' ').pop()}/python/bin/python.exe`, [`${project}/blender/wallpieces.py`, project, work, 'all'])
+const python = `${blender}/${path.basename(blender).split(' ').pop()}/python/bin/python.exe`
+run(python, ['-X', 'utf8', `${project}/blender/wallpieces.py`, project, work, 'all'])
+run('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', `${project}/scripts/wall-print.ps1`, work])
+run(python, ['-X', 'utf8', `${project}/blender/wallvisitors.py`, project, work, work, 'all'])
+run(python, ['-X', 'utf8', `${project}/blender/wallnotes.py`, project, work, work, 'all'])

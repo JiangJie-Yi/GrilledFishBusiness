@@ -4,21 +4,22 @@
 // faded blacks, the camera's date) and framed; the signed boards written stroke by stroke by a hand of each signer's own (blender/wallhand.py,
 // blender/wallpieces.py, which makes both files). Their clothes or their faces changed: run those again.
 // Item 1925, the owner's 「簽名牆還有不少AI感，再調整一下，再豐富一些無訪」: the pen's movement a hand's now (blender/wallflow.py), each board laid out
-// its own way and aged its own much; eight more things that aren't boards signed alike, on a sheet of their own (blender/wallvisitors.py).
+// its own way and aged its own much; eight more things that aren't boards signed alike, on a sheet of their own (blender/wallvisitors.py). Then the cork
+// board's sixteen notes, each in its writer's own hand and pen (blender/wallnotes.py), a sheet for a page in Chinese and one for Japanese and English.
 import * as THREE from 'three'
 import { whenDrawn } from '@/scene/render/flatGate'
 
 type Rect = readonly [number, number, number, number]
-/** each file (public/textures/wall): the outing's picture, frame and mount and all; the rest of them on one sheet; what's come to hang by them (item 1925) */
-type WallFile = 'outing' | 'pieces' | 'visitors'
+/** each file (public/textures/wall): the outing's picture, frame and mount and all; the rest of them on one sheet; what's come to hang by them (item 1925);
+ * the cork board's notes, in Chinese, in Japanese */
+type WallFile = 'outing' | 'pieces' | 'visitors' | 'notes' | 'notesJa'
 /** where each is on pieces.webp (pixels; blender/wallpieces.py's AT, and it prints them): two a millimetre, those of the signed board's as they go on
  * its canvas (WALL_SIGNS at SIGNS_PX) */
 export const WALL_PICS = {
-  shikishi: [0, 0, 440, 490], round: [444, 0, 360, 360], black: [392, 798, 340, 240], wood: [392, 1042, 380, 240], gold: [116, 798, 272, 300], tanzaku: [0, 494, 112, 640],
-  polaroid: [808, 0, 184, 220], opening: [116, 494, 400, 300], celebrity: [520, 494, 400, 300],
-  toast: [116, 1102, 244, 144], night: [736, 798, 236, 140], fish: [776, 942, 172, 168], cat: [808, 224, 148, 140],
+  shikishi: [552, 337, 440, 490], round: [0, 0, 360, 360], black: [520, 831, 340, 240], wood: [364, 0, 380, 240], gold: [748, 0, 272, 300], tanzaku: [0, 364, 112, 640],
+  polaroid: [364, 244, 184, 220], opening: [116, 468, 400, 300], celebrity: [116, 772, 400, 300],
   // (for a page in Japanese or English: the words on the opening's print, the board the owner holds up in the outing's)
-  openingJa: [776, 1114, 204, 42], outingJa: [776, 1160, 192, 89],
+  openingJa: [116, 364, 204, 42], outingJa: [552, 244, 192, 89],
 } satisfies Record<string, Rect>
 /** where those last two go: on the opening's picture, on the outing's */
 export const OPENING_WORDS: Rect = [28, 28, 204, 42], OUTING_BOARD: Rect = [273, 570, 192, 89]
@@ -34,6 +35,16 @@ export const VISITORS = {
 export const VISITOR_EDGES = { gold: [950, 432, 20, 20], white: [950, 456, 20, 20], red: [950, 480, 20, 20], film: [950, 504, 20, 20], board: [950, 528, 20, 20] } satisfies Record<string, Rect>
 /** visitors.webp's size (it's drawn straight from its file, on no canvas of the game's) */
 export const VISITORS_PX: [number, number] = [1024, 1024]
+/** (item 1925) where each of the cork board's notes is on notes.webp, and on notesJa.webp (pixels, NOTE_PX a millimetre; blender/wallnotes.py's NOTES), by its
+ * piece's id (wallPhotos' CORK_NOTES) without its `cork-`: as cut, see-through round its torn edge and its tape */
+export const NOTES = {
+  thanks: [243, 426, 250, 215], boss: [0, 604, 225, 200], fish: [496, 506, 240, 290], toast: [556, 0, 330, 260], night: [233, 0, 320, 240], crayon: [516, 263, 320, 240],
+  english: [233, 243, 280, 180], bday: [0, 0, 230, 230], saba: [839, 278, 180, 215], stamps: [739, 759, 250, 150], title: [0, 807, 575, 110], cat: [739, 506, 210, 250],
+  lost: [0, 426, 240, 175], motto: [228, 644, 260, 160], omikuji: [889, 0, 100, 275], wanted: [0, 233, 230, 180],
+} satisfies Record<string, Rect>
+export const NOTE_PX = 2.5
+/** each notes' sheet's size (drawn straight from the file, as visitors.webp is) */
+export const NOTES_PX: [number, number] = [1024, 920]
 
 const got: Partial<Record<WallFile, HTMLImageElement>> = {}
 type Then = (img: HTMLImageElement) => void

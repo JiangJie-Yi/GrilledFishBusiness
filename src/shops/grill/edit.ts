@@ -934,12 +934,13 @@ export const positionOf = (id: string): V3 => {
 export const pivotOf = (id: string): V3 => state.pivots[id] ?? [0, 0, 0]
 /**
  * What hangs or is fixed to a wall, whose pivot stays at its middle: the lamps and lanterns, the noren, the switches and signs and pictures, the
- * speaker, the shrine's shelf on its brackets, the knives on the table's front, what's on the toilets' walls, the views' cameras. Everything
+ * speaker, the shrine's shelf on its brackets, the knives on the table's front, the cork board's notes (item 1925: left out of here, each had a floor's
+ * contact shade at its foot, a dark line out to both sides of it), what's on the toilets' walls, the views' cameras. Everything
  * else stands on something (the floor, a table, a shelf) and has its pivot at the middle of its foot (the owner's, 2026-11-10: the handles
  * sat half way up each piece; a chair's, a counter's, a fridge's, a vase's, a sack's at the middle of its base, as Maya's are set): turned
  * about it, it turns where it stands; sized about it, it grows up from where it stands and doesn't sink into it. A new piece that hangs goes on here.
  */
-export const HANGS = /^(barlamp|sidelamp|hearthlamp$|hoodcord$|fishlantern|roundlantern$|noren$|storenoren$|facade$|menutags$|outingphoto$|wallfan$|wallsigns$|catclock$|digiclock$|speaker$|exitsign$|lightswitch|wcswitch$|art-|knives$|altar$|viewcam-|sign-|poster-|doorcam$|binflood$|storetv$|doortv$|clothhooks$|till-keyring$|elecmeter$|cuptube$|jugrack$)|^wc2-[mf]-(lamp|noren|doornoren|dryer|towelbox|remote|paper|oto|pads)/
+export const HANGS = /^(barlamp|sidelamp|hearthlamp$|hoodcord$|fishlantern|roundlantern$|noren$|storenoren$|facade$|menutags$|outingphoto$|wallfan$|wallsigns$|catclock$|digiclock$|speaker$|exitsign$|lightswitch|wcswitch$|art-|knives$|altar$|viewcam-|sign-|cork-|poster-|doorcam$|binflood$|storetv$|doortv$|clothhooks$|till-keyring$|elecmeter$|cuptube$|jugrack$)|^wc2-[mf]-(lamp|noren|doornoren|dryer|towelbox|remote|paper|oto|pads)/
 // (each piece and each group whose pivot has been brought down to its foot, once: what was saved for it made up for then, so nothing moved)
 const KEY_FOOT = 'jgs-edit-foot-1'
 const KEY_GFOOT = 'jgs-edit-group-foot-2'
