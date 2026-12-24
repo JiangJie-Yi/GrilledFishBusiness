@@ -4,7 +4,7 @@ import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { personName } from '@/data/people'
 import { canDismiss } from '@/game/staff/hiring'
 import { createPortal } from 'react-dom'
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
 import { OFFICE_FOCUS, officeFocusAt, onOfficeFocus } from '@/ui/kit/officeFocus'
 import { useDrag } from '@/ui/kit/useDrag'
 import type { Lang } from '@/data/i18n'
@@ -21,6 +21,7 @@ import { crewOf, type Rota, type Shift, worksOn } from '@/game/staff/shifts'
 import { dayPay } from '@/game/world/hours'
 import { Avatar } from '@/ui/art/Avatar'
 import { Relations } from './Relations'
+import { WeekRota } from './WeekRota'
 import type { Ties } from '@/game/staff/romance'
 import { bondOf, CUT_MAX, moodWord, PRAISE_AFTER_H, RAISE_MAX, RAISE_STEP, stageOf } from '@/game/staff/affinity'
 import { DORM_CAP, lodgeWhy, wantsLodging } from '@/game/staff/lodging'
@@ -32,7 +33,7 @@ import { money } from '@/data/currency'
 const ASK_LIT_MS = 2600, ASK_FRESH_MS = 8000
 /** the office's tabs: the kitchen's notebook, the staff, the books; the staff's relations chart (item 323). (Item 1900: the recipe book's
  * dishes are in the kitchen's own list) */
-export type OfficeTab = 'book' | 'staff' | 'ledger' | 'bonds'
+export type OfficeTab = 'book' | 'staff' | 'rota' | 'ledger' | 'bonds'
 
 type Props = {
   dish: Dish
@@ -87,6 +88,8 @@ type Props = {
   onTab: (t: OfficeTab) => void
   book: ReactNode
   ledger: ReactNode
+  /** (item 1858) the week's rota, its own page: the nights gone by, and what's done on it */
+  rota: Pick<ComponentProps<typeof WeekRota>, 'days' | 'auto' | 'onDuty' | 'onPlan' | 'onCopy'>
   /** start the business over (wipes the save) */
   onReset: () => void
   owner: string
@@ -126,7 +129,7 @@ const spiritCls = (fatigue: number) => (isTired(fatigue) ? ' is-worn' : spiritOf
  * two cooks, someone on the floor and at the till — each filled with a face, or open, with the people who could
  * fill it. (Buying in is done on the 試做 board itself, tag by tag.)
  */
-export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onReset, owner, tab, onTab, book, ledger, shopOpen = false, rollsLeft, onRoll, today, onShift,
+export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onReset, owner, tab, onTab, book, ledger, rota, shopOpen = false, rollsLeft, onRoll, today, onShift,
   pairs, ties, atmos, mealWait, mealCost, tripWait, tripCost, onPraise, onMeal, onTrip, praiseOk, hoursOf, payOf, marketOf, onPay, lodgers = 0,
   onLodge, onGift, onStay, bossFatigue = 0, onCard }: Props) {
   const roles = ROLES[dish.id] ?? []
@@ -203,13 +206,15 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
           {/* (the books first: the cash button top right opens them; the cash itself shows there, not again here) */}
           <button type="button" role="tab" data-tab="ledger" aria-selected={tab === 'ledger'} onClick={() => onTab('ledger')}><Glyph id="ledger" size={14} />{t('帳簿', '帳簿')}</button>
           <button type="button" role="tab" data-tab="staff" aria-selected={tab === 'staff'} onClick={() => onTab('staff')}><Glyph id="staff" size={14} />{t('人事', '人事')}</button>
+          {/* (item 1858: who's in on which night, ui/panels/Rota) */}
+          <button type="button" role="tab" data-tab="rota" aria-selected={tab === 'rota'} onClick={() => onTab('rota')}><Glyph id="calendar" size={14} />{t3('班表', 'シフト', 'Rota')}</button>
           {/* (beside 人事, the staff's relations (item 323)) */}
           <button type="button" role="tab" data-tab="bonds" aria-selected={tab === 'bonds'} onClick={() => onTab('bonds')}><Glyph id="bonds" size={14} />{t3('關係', '関係', 'Relations')}</button>
           <button type="button" role="tab" data-tab="book" aria-selected={tab === 'book'} onClick={() => onTab('book')}><Glyph id="pot" size={14} />{t('廚房', '厨房')}</button>
         </div>
         <button type="button" className="panel-x" onClick={onClose} aria-label={t('關閉', '閉じる')}>×</button>
       </header>
-      {tab === 'book' ? book : tab === 'ledger' ? <div className="ofc-ledger ledger">{ledger}</div>
+      {tab === 'book' ? book : tab === 'rota' ? <div className="ofc-staff"><WeekRota people={people} roles={roles} hired={hired} lang={lang} today={today} shopOpen={shopOpen} payOf={(w) => (payOf ? payOf(w) : w.wage)} {...rota} /></div> : tab === 'ledger' ? <div className="ofc-ledger ledger">{ledger}</div>
         : tab === 'bonds' ? <div className="ofc-bonds"><Relations people={people} hired={hired} pairs={pairs} ties={ties} atmos={atmos} today={today} lang={lang}
           cash={cash} lodgers={lodgers} roleName={roleName} onGift={onGift} onStay={onStay} /></div> : (
         <div className="ofc-staff" onScroll={(e) => { e.currentTarget.querySelector('.ofc-roster-bar')?.classList.toggle('is-scrolled', e.currentTarget.scrollTop > 2) }}>

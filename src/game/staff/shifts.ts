@@ -48,9 +48,18 @@ export function dutyWants(duty: Duty, minute: number, came = false) {
 /** their week with `duty` put down for business day `day`, the rest as they were (`from`, the first day of the week shown: one with no week of their own
  * yet has it made out of their old shift from then) */
 export function withDuty<R extends Planned>(r: R, day: number, duty: Duty, from = day): R {
-  const week = Array.from({ length: WEEK_DAYS }, (_, i) => dutyOf(r, from + ((i - weekSlot(from) + WEEK_DAYS) % WEEK_DAYS)))
+  const week = weekFrom(r, from)
   week[weekSlot(day)] = duty
   return { ...r, week }
+}
+/** a week of theirs, by weekSlot, from business day `from` on */
+export const weekFrom = (r: Planned | undefined, from: number): Duty[] =>
+  Array.from({ length: WEEK_DAYS }, (_, i) => dutyOf(r, from + ((i - weekSlot(from) + WEEK_DAYS) % WEEK_DAYS)))
+/** the same, put down by the player's own hand (`own`) */
+export function ownDuty(r: Rota, day: number, duty: Duty, from = day): Rota {
+  const own = Array.from({ length: WEEK_DAYS }, (_, i) => !!r.own?.[i])
+  own[weekSlot(day)] = true
+  return { ...withDuty(r, day, duty, from), own }
 }
 /** the next of the four, as a cell of the rota's clicked round them */
 export const nextDuty = (d: Duty): Duty => DUTIES[(DUTIES.indexOf(d) + 1) % DUTIES.length]
@@ -71,8 +80,9 @@ export const recoverShare = (streak: number) => RECOVER[Math.min(Math.max(0, str
  * a night's rest can't take below (`floor`) */
 /** (`bond`: their feeling for the owner, `low` how many days running it's been low, `praised` the business day they were last praised
  * (game/affinity, item 323)) */
-/** (`week`, item 1858: what they're down for each day of the week (Duty), by weekSlot; none, by `shift`) */
-export type Rota = { fatigue: number; shift?: Shift; week?: Duty[]; streak?: number; last?: number; floor?: number; bond?: number; low?: number; praised?: number
+/** (`week`, item 1858: what they're down for each day of the week (Duty), by weekSlot; none, by `shift`; `own` which of those the player put down by hand: the auto-run
+ * leaves them) */
+export type Rota = { fatigue: number; shift?: Shift; week?: Duty[]; own?: boolean[]; streak?: number; last?: number; floor?: number; bond?: number; low?: number; praised?: number
   /** (item 1645, game/affinity's owedDays) how many days running their day's ended with the shop unable to pay its way */
   unpaid?: number
   /** (game/affinity, item 370) NT$ an hour over (or under) what they were hired at; (game/lodging, item 361) living upstairs, the day they

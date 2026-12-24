@@ -23,7 +23,10 @@ import { stampSound, tabSound } from '@/ui/kit/uiSound'
 import { entriesBySection } from '@/data/kitchenDishes'
 import { dutyDay, SHOP } from '@/game/world/shopState'
 import { MEAL_COST, MEAL_EVERY, TRIP_COST, TRIP_EVERY, canPraise, outingWait } from '@/game/staff/affinity'
-import { wageOf } from '@/game/staff/hiring'
+import { valueOf, wageOf } from '@/game/staff/hiring'
+import { nightCopied, weekPlanned } from '@/game/staff/rotaPlan'
+import { ownDuty } from '@/game/staff/shifts'
+import { weatherOf } from '@/game/world/weather'
 import { ChatLog } from '@/app/chatLog'
 import { DishSwitcher } from '@/ui/hud/DishSwitcher'
 import { DISHES } from '@/data/menu'
@@ -66,6 +69,8 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   const { replayGuide } = guidePart
   const { dayLog } = dayLogPart
   const { clockDay, lateNow } = shopDayPart
+  // (item 1858: those hired as the week's rota is made out for them, each job's best first)
+  const handsOf = (shop: string) => hiredOf(shop).sort((a, b) => valueOf(b) - valueOf(a)).map((w) => ({ id: w.id, role: w.role, wage: payOf(shop, w) }))
   const { atmosNow, bossFatigue, changePay, gift, giveMeal, giveTrip, hire, lodge, lodgerCount, mealDay, tripDay, pairs, ties, payOf, praise, rollApplicants, rolls, setStaffPop, stay } = staffPart
   const { closeRating, onBuyReviews, openRating, reviewPop, toggleRating } = guestsPart
   const { ignite, openLedger, opened, owner, setAsking, setSpotOn, tillSum, toggleTill } = ownerTillPart
@@ -228,6 +233,9 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
                 chef={(() => { const c = staffOf(dish.id, 'chef')[0]; return c ? personName(c, lang) : null })()}
                 talk={talkBy[dish.id] ?? []} onTalk={(text) => chefChat(dish, text)} {...menuOps} />
             )}
+            rota={{ days: dayLog, auto, onDuty: (id, day, duty) => setHired((h) => ({ ...h, [dish.id]: { ...(h[dish.id] ?? {}), [id]: ownDuty(h[dish.id][id], day, duty, dutyDay(ai)) } })),
+              onPlan: () => setHired((h) => ({ ...h, [dish.id]: weekPlanned(h[dish.id] ?? {}, handsOf(dish.id), dayLog, dutyDay(ai), (d) => weatherOf(d).sky, { open: !!ai }) })),
+              onCopy: () => setHired((h) => ({ ...h, [dish.id]: nightCopied(h[dish.id] ?? {}, dutyDay(ai)) })) }}
             onReset={askStartOver}
             hired={hired[dish.id] ?? {}}
             rollsLeft={rolls.left} onRoll={rollApplicants}

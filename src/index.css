@@ -45,6 +45,7 @@
 @import './styles/autosave.css';         /* the save point's tag under the sign, over the closing sheet's veil (item 1671) */
 @import './styles/staff-badges.css';     /* what's over the staff's heads; the office's staff list */
 @import './styles/office-books.css';     /* the books' day by day, special skills, the rota */
+@import './styles/rota.css';             /* the week's rota, the office's page */
 @import './styles/dish-art.css';         /* a dish as it's served, its picture (item 1861) */
 @import './styles/recipes.css';          /* the office's recipe book (item 1156) */
 @import './styles/icons-toasts.css';     /* the game's drawn icons, the view's name, 人事's 替換 */
