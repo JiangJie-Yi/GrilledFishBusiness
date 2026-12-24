@@ -18,7 +18,7 @@ export const BACK = 7, FADE = 0.8
  * part of any night) */
 export const SKY_TRADE: Readonly<Record<Sky, number>> = { clear: 1, cloudy: 1, thunder: 0.9, rain: 0.78, typhoon: 0.5 }
 /** a shop with no night behind it yet: how many come, what one of them leaves once their food's paid for (NT$), how long past closing it shuts (minutes) */
-export const FIRST = { guests: 30, leaves: 370, late: 90 } as const
+export const FIRST = { guests: 38, leaves: 370, late: 120 } as const
 /** what a night costs beside the wages and the food: the rent, and about the power and water */
 export const FIXED = RENT_PER_DAY + 260
 
@@ -102,7 +102,9 @@ export type Need = { role: Role; duty: Exclude<Duty, 'off'> }
 /** the crew a night of so many customers is worth (measured, whole nights of each: docs/DETAILS.md's item 1858) */
 export function crewFor(guests: number): Need[] {
   const out: Need[] = [{ role: 'chef', duty: 'all' }, { role: 'server', duty: 'all' }]
-  if (guests >= 16) out.push({ role: 'server', duty: guests >= 26 ? 'all' : 'late' })
+  // (measured, a whole night of each: a second on the floor from the opening brought in no more than one from 20:30, 23,445 against 23,425; the whole night only when it's
+  // fuller than eight places usually turn over)
+  if (guests >= 16) out.push({ role: 'server', duty: guests >= 46 ? 'all' : 'late' })
   if (guests >= 20) out.push({ role: 'sous', duty: 'late' })
   out.push({ role: 'stock', duty: 'late' })
   // (one at the till: the manager on the busiest of his nights (item 1666, the owner's: he's to be in under the auto-run too), a cashier on the rest)
