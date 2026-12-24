@@ -87,7 +87,7 @@ export function StaffSheet({ lang, of }: { lang: Lang; of: SheetOf }) {
         {of.bond !== undefined && <Bar label={t('好感', '好感度', 'Bond')} v={of.bond} cls="is-bond" />}
         {of.stats && <><Bar label={t('手藝', '腕', 'Skill')} v={of.stats.skill} /><Bar label={t('速度', '速さ', 'Speed')} v={of.stats.speed} /><Bar label={t('體力', '体力', 'Stamina')} v={of.stats.stamina} />
           {/* (item 1914: how they stand up to a busy night) */}
-          <Bar label={'EQ'} v={of.stats.nerve} /></>}
+          <Bar label="EQ" v={of.stats.nerve} /></>}
         {of.stage && <span className="sheet-stage"><Glyph id="heart" size={11} className="is-lead" />{of.stage}</span>}
       </div>
     </div>

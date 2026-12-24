@@ -296,7 +296,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                         <Stat label={t('手藝', '腕')} v={w.skill} />
                         <Stat label={t('速度', '速さ')} v={w.speed} />
                         <Stat label={t('體力', '体力')} v={w.stamina} />
-                        <Stat label={'EQ'} v={nerveOf(w)} />
+                        <Stat label="EQ" v={nerveOf(w)} />
                       </span>
                       <b className="money">{money(w.wage)}<small>/h</small></b>
                       <button type="button" disabled={full} onClick={() => { onHire(w); setPicking(null) }}><Glyph id="hire" size={12} className="is-lead" />{t('雇用', '雇う')}</button>
@@ -468,7 +468,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                         <Stat label={t('手藝', '腕')} v={w.skill} />
                         <Stat label={t('速度', '速さ')} v={w.speed} />
                         <Stat label={t('體力', '体力')} v={w.stamina} />
-                        <Stat label={'EQ'} v={nerveOf(w)} />
+                        <Stat label="EQ" v={nerveOf(w)} />
                       </span>
                       <small className="ofc-note">{peopleIn(w.note, lang)}</small>
                       <small className="ofc-intro">{lang === 'en' ? `“${peopleIn(w.intro, lang, true)}”` : `「${peopleIn(w.intro, lang, true)}」`}</small>
