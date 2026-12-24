@@ -74,6 +74,20 @@ feature('瀏覽器存著的舊「留言板」群組也帶著後來加的便條',
       for (const [k, g] of Object.entries(w.groups as Record<string, { members: string[] }>)) if (k !== 'grp-corkboard') for (const m of LATER) expect(g.members).not.toContain(m)
     })
   })
+  scenario('存著的舊「簽名板」群組，也帶著後來掛上牆的八件（第 1925 項）', ({ given, when, then, and }) => {
+    const LATER_SIGNS = ['tegata', 'player', 'gyotaku', 'page', 'sticker', 'mat', 'cartoon', 'pouch'].map((k) => `sign-${k}`)
+    const WAS = [...WALL_PIECES.filter((p) => !p.wall && !LATER_SIGNS.includes(p.id)).map((p) => p.id), 'sign-ledge']
+    const kept = (members: string[]) => ({ 'jgs-edit-groups-2': JSON.stringify({ 'grp-signboard': { name: '簽名板', members, pivot: [0, 0, 0], t: [0.3, 0.1, 0], yaw: 0, s: 1 } }) })
+    given('店主的瀏覽器存著「簽名板」群組，成員是掛八件以前的十件', (w) => { expect(WAS).toHaveLength(10); w.kept = kept(WAS) })
+    when('載入遊戲', async (w) => { w.groups = await groupsAfterLoad(w.kept) })
+    then('八件都在群組裡，跟著整面牆移動，群組的位置不變', async (w) => {
+      expect([...w.groups['grp-signboard'].members].sort()).toEqual([...WAS, ...LATER_SIGNS].sort())
+      expect(w.groups['grp-signboard'].t).toEqual((await groupsAfterLoad(kept([...WAS, ...LATER_SIGNS])))['grp-signboard'].t)
+    })
+    and('沒有別的群組握著它們', (w) => {
+      for (const [k, g] of Object.entries(w.groups as Record<string, { members: string[] }>)) if (k !== 'grp-signboard') for (const m of LATER_SIGNS) expect(g.members).not.toContain(m)
+    })
+  })
   scenario('店主自己拆掉了「留言板」群組：不硬組回去', ({ given, when, then }) => {
     given('存著的群組裡沒有「留言板」，拆掉的清單裡有它', (w) => { w.kept = { 'jgs-edit-groups-2': '{}', 'jgs-edit-groups-dropped': JSON.stringify(['grp-corkboard']) } })
     when('載入遊戲', async (w) => { w.groups = await groupsAfterLoad(w.kept) })

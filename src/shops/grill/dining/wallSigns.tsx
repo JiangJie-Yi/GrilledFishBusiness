@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { inkTogether } from '@/scene/render/inkHull'
 import { CORK_NOTES, paintWallSigns, SIGNS_GROW, SIGNS_PIVOT, SIGNS_PX, WALL_LEDGE, WALL_PIECES, WALL_SIGNS, type WallPiece } from '@/shops/grill/decor/wallPhotos'
-import { whenWallPic } from '@/shops/grill/decor/wallPics'
+import { VISITORS_PX, whenWallPic } from '@/shops/grill/decor/wallPics'
 import { signTexture } from '@/scene/props/signFont'
 import { nameOver, ROOM_K } from '@/shops/grill/bar'
 import { Movable } from '@/shops/grill/editor/Movable'
@@ -34,14 +34,36 @@ function repaintSigns() {
 }
 whenWallPic('pieces', repaintSigns)
 const SIGNS_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: SIGNS_TEX, alphaTest: 0.5 })
-const signUV = ([x, y, w, h]: number[]) => { const [W, H] = WALL_SIGNS.size; return [x / W, 1 - (y + h) / H, (x + w) / W, 1 - y / H] }
+/** (item 1925) what's come to hang round them (wallPhotos' `sheet`), drawn straight from its file (never painted on again, no words in it that go with the
+ * page's language): nothing of it seen till that's in (an empty picture is see-through, and what's see-through is cut) */
+const VISITORS_TEX = new THREE.Texture()
+VISITORS_TEX.colorSpace = THREE.SRGBColorSpace
+whenWallPic('visitors', (img) => { VISITORS_TEX.image = img; VISITORS_TEX.needsUpdate = true })
+const VISITORS_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: VISITORS_TEX, alphaTest: 0.5 })
+/** each sheet's size in its places' millimetres */
+const SHEETS = { signs: WALL_SIGNS.size, visitors: [VISITORS_PX[0] / 2, VISITORS_PX[1] / 2] }
+type Sheet = keyof typeof SHEETS
+const signUV = ([x, y, w, h]: number[], sheet: Sheet = 'signs') => { const [W, H] = SHEETS[sheet]; return [x / W, 1 - (y + h) / H, (x + w) / W, 1 - y / H] }
 /** a board off the wall about its middle: its back at the wall's face, its front `t` out into the room (-x), its picture's size (a millimetre
  * a unit) along the wall (z: its left toward the wall's far end) and up; its face its picture, its edges their swatch */
-function plaqueGeometry(rect: number[], edge: number[], t: number, size?: [number, number]) {
+function plaqueGeometry(rect: number[], edge: number[], t: number, size?: [number, number], sheet?: Sheet, curl = 0) {
   const w = (size?.[0] ?? rect[2]) / 1000, h = (size?.[1] ?? rect[3]) / 1000
-  const [u0, v0, u1, v1] = signUV(rect), [e0, f0, e1, f1] = signUV(edge)
+  const [u0, v0, u1, v1] = signUV(rect, sheet), [e0, f0, e1, f1] = signUV(edge, sheet)
   const xb = 0, xf = -t, za = -w / 2, zb = w / 2, ya = -h / 2, yb = h / 2
   const E = [[e0, f0], [e1, f0], [e1, f1], [e0, f1]]
+  if (curl) {
+    // (item 1925: a thin paper held at its top, its foot come off the wall in a curve, five rows down it; lit as if it hung flat: the light's few steps
+    // broke across it in a hard line)
+    const n = 5, X = (k: number) => (curl / 1000) * (k / n) ** 2, Y = (k: number) => yb - (h * k) / n, row = Array.from({ length: n }, (_, k) => k)
+    const g = facesGeometry([
+      ...row.map((k) => ({ p: [[xf - X(k + 1), Y(k + 1), za], [xf - X(k + 1), Y(k + 1), zb], [xf - X(k), Y(k), zb], [xf - X(k), Y(k), za]], uv: [[u0, v1 - ((v1 - v0) * (k + 1)) / n], [u1, v1 - ((v1 - v0) * (k + 1)) / n], [u1, v1 - ((v1 - v0) * k) / n], [u0, v1 - ((v1 - v0) * k) / n]] })),
+      ...row.map((k) => ({ p: [[-X(k + 1), Y(k + 1), za], [xf - X(k + 1), Y(k + 1), za], [xf - X(k), Y(k), za], [-X(k), Y(k), za]], uv: E })),
+      ...row.map((k) => ({ p: [[xf - X(k + 1), Y(k + 1), zb], [-X(k + 1), Y(k + 1), zb], [-X(k), Y(k), zb], [xf - X(k), Y(k), zb]], uv: E })),
+    ])
+    const N = g.getAttribute('normal')
+    for (let i = 0; i < n * 4; i++) N.setXYZ(i, -1, 0, 0)
+    return g
+  }
   return facesGeometry([
     { p: [[xf, ya, za], [xf, ya, zb], [xf, yb, zb], [xf, yb, za]], uv: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]] },
     { p: [[xb, ya, za], [xf, ya, za], [xf, yb, za], [xb, yb, za]], uv: E },
@@ -101,9 +123,9 @@ function tapeGeometry(k: number, len: number) {
 }
 /** a round board (丸色紙, item 409) about its middle: its back at the wall's face, its front `t` out; its face its picture's square's circle
  * (24 round, closed across in a ladder: no fan into a middle), its rim its swatch */
-function roundGeometry(rect: number[], edge: number[], t: number) {
+function roundGeometry(rect: number[], edge: number[], t: number, sheet?: Sheet) {
   const R = rect[2] / 2000, n = 24
-  const [u0, v0, u1, v1] = signUV(rect), [e0, f0, e1, f1] = signUV(edge)
+  const [u0, v0, u1, v1] = signUV(rect, sheet), [e0, f0, e1, f1] = signUV(edge, sheet)
   // (round it from the picture's right (z +, toward the door), up first: z = R cos a, y = R sin a)
   const ring = Array.from({ length: n }, (_, i) => [Math.cos((i / n) * Math.PI * 2), Math.sin((i / n) * Math.PI * 2)])
   const at = (k: number, x: number) => [x, ring[k][1] * R, ring[k][0] * R]
@@ -173,7 +195,7 @@ function signMesh(geo: THREE.BufferGeometry, mat: THREE.Material = SIGNS_MAT, in
 function WallPieceView({ p, end }: { p: WallPiece; end: number }) {
   const obj = useMemo(() => {
     const g = new THREE.Group()
-    g.add(signMesh(p.round ? roundGeometry(p.rect, p.edge, p.t) : p.frame ? frameGeometry(p) : plaqueGeometry(p.rect, p.edge, p.t, p.size), SIGNS_MAT, true))
+    g.add(signMesh(p.round ? roundGeometry(p.rect, p.edge, p.t, p.sheet) : p.frame ? frameGeometry(p) : plaqueGeometry(p.rect, p.edge, p.t, p.size, p.sheet, p.curl), p.sheet ? VISITORS_MAT : SIGNS_MAT, true))
     // (its tape: over its two top corners, at a slant across each, or one strip across its top's middle)
     const w = p.rect[2] / 1000, h = p.rect[3] / 1000, x = -p.t - 0.0004
     if (p.hold === 'tape') {
@@ -191,6 +213,9 @@ function WallPieceView({ p, end }: { p: WallPiece; end: number }) {
     } else if (p.hold === 'pins') {
       // (item 1880: the card held by a brass pin in each top corner)
       for (const sd of [-1, 1]) { const n = signMesh(pinGeometry(BRASS)); n.position.set(-p.t, h / 2 - 0.007, sd * (w / 2 - 0.007)); g.add(n) }
+    } else if (p.hold === 'pin') {
+      // (item 1925: one pushpin through its top)
+      const n = signMesh(pinGeometry(p.tape ?? 0)); n.position.set(-p.t, h / 2 - 0.009, 0); g.add(n)
     } else if (p.hold === 'nail' || p.hold === 'cord') {
       // (its nail over its middle, its ring's two legs or its cord down from it to its top edge)
       const [half, up, thick] = p.hold === 'nail' ? [0.012, 0.0105, 0.0016] : [w * 0.3, 0.034, 0.0026], [c0, d0, c1, d1] = signUV(p.hold === 'nail' ? WALL_SIGNS.brass : WALL_SIGNS.cord)
@@ -207,14 +232,19 @@ function WallPieceView({ p, end }: { p: WallPiece; end: number }) {
   const at = p.lean ? leanOn(p) : null
   // (item 1880: its shade on the wall: a frame's and a board's deeper than a card's; one leant on the ledge, up the wall behind it; the glass over a photograph)
   const w = (p.size?.[0] ?? p.rect[2]) / 1000, h = (p.size?.[1] ?? p.rect[3]) / 1000, thin = p.t < 0.004 && !at
+  // (item 1925: how far off the wall its back is; a sticker on the plaster itself)
+  const off = p.stuck ? 0.0014 : 0.004 + p.layer * 0.003, [title, hint] = p.tip ?? SIGN_TIP
   return (
     <Movable id={p.id} label={p.label}>
       <group position={at ? [-0.0012, WALL_LEDGE.up + h / 2 + 0.004, end - alongOf(p)] : [-0.001, p.up, end - alongOf(p)]} rotation-x={at ? 0 : p.tilt * DEG2}>
-        <WallShade w={p.round ? w * 0.86 : w} h={p.round ? h * 0.86 : h} soft={p.round ? 0.034 : thin ? 0.006 : at ? 0.016 : 0.012} drop={thin ? 0.0025 : 0.006} side={at ? 0.004 : 0.002} faint={thin || !!at} />
+        {/* (item 1925: a little round mat's as close under it as a card's, in from its corners so the disc covers them) */}
+        {!p.stuck && <WallShade w={p.round ? w * (thin ? 0.72 : 0.86) : w} h={p.round ? h * (thin ? 0.72 : 0.86) : h} soft={p.round ? thin ? 0.014 : 0.034 : thin ? 0.006 : at ? 0.016 : 0.012} drop={p.curl ? 0.006 : thin ? 0.0025 : 0.006} side={at ? 0.004 : 0.002} faint={thin || !!at} />}
         {p.frame && <WallGlass x={-0.003 - p.layer * 0.003 - p.t * 0.6} w={w - 0.002 * p.frame[0]} h={h - 0.002 * p.frame[0]} />}
+        {/* (item 1925: a laminated page's own shine) */}
+        {p.gloss && <WallGlass x={0.001 - off - p.t - 0.0008} w={w - 0.004} h={h - 0.004} />}
       </group>
-      <primitive object={obj} position={at ? [at.x, at.y, end - alongOf(p)] : [-0.004 - p.layer * 0.003, p.up, end - alongOf(p)]}
-        rotation={at ? [0, 0, -at.th] : [p.tilt * DEG2, 0, 0]} {...nameOver(...SIGN_TIP)} />
+      <primitive object={obj} position={at ? [at.x, at.y, end - alongOf(p)] : [-off, p.up, end - alongOf(p)]}
+        rotation={at ? [0, 0, -at.th] : [p.tilt * DEG2, 0, 0]} {...nameOver(title, hint)} />
     </Movable>
   )
 }

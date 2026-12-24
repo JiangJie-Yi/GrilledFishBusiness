@@ -131,7 +131,9 @@ const DEFAULT_GROUPS: Record<string, { zh: string; ja: string; members: string[]
     // 「然後 Reset」 over his panel's 留言板: X 2.250, Y -0.054, Z 0, made its place)
     t: [2.25 * WALL_X[0], -0.054, 2.25 * WALL_X[2]] },
   'grp-signboard': { zh: '簽名板', ja: 'サイン色紙', members: ['sign-photo0', 'sign-photo1', 'sign-card1', 'sign-card2', 'sign-card3', 'sign-card4', 'sign-card5',
-    'sign-card6', 'sign-card7', 'sign-ledge'], t: [...SIGN_SHIFT] as V3 },
+    'sign-card6', 'sign-card7', 'sign-ledge',
+    // (item 1925: the eight things of other kinds come to hang round them)
+    'sign-tegata', 'sign-player', 'sign-gyotaku', 'sign-page', 'sign-sticker', 'sign-mat', 'sign-cartoon', 'sign-pouch'], t: [...SIGN_SHIFT] as V3 },
   // (the sink and all that's on it and by it)
   'grp-sink': { zh: '流理台組', ja: '流し一式', members: ['sink', 'sink-basket', 'sink-scrub', 'sink-soap', 'sink-towel', 'sink-bin', 'sink-food-bin', 'sink-detergent', 'sink-sponge', 'stepstool'] },
   'grp-racks': { zh: '碗盤架組', ja: '食器棚', members: ['platerack', 'platerack2'] },
@@ -231,13 +233,13 @@ const loadGroups = (): Record<string, Group> => {
   // (item 1215, the owner's 「不疊再一起」 over the outing photo with notes peeking out round its frame: the corkboard's notes put up after a
   // browser kept its group (item 1206: the cat, the lost-and-found, the motto, the omikuji, the wanted poster) into the board's group it kept;
   // left out of it, they stayed where the board was made as it moved along the wall with the rest, four of them behind the photo. On every
-  // load, as the cat's above; an area or a group of the owner's holding one gives it up to the board)
-  {
-    const k = g['grp-corkboard']
-    const missing = k ? DEFAULT_GROUPS['grp-corkboard'].members.filter((m) => !k.members.includes(m)) : []
+  // load, as the cat's above; an area or a group of the owner's holding one gives it up to the board. Item 1925: the signed board's as well)
+  for (const id of ['grp-corkboard', 'grp-signboard']) {
+    const k = g[id]
+    const missing = k ? DEFAULT_GROUPS[id].members.filter((m) => !k.members.includes(m)) : []
     if (k && missing.length) {
-      for (const [n, x] of Object.entries(g)) if (n !== 'grp-corkboard' && x.members.some((m) => missing.includes(m))) g[n] = { ...x, members: x.members.filter((m) => !missing.includes(m)) }
-      g['grp-corkboard'] = { ...g['grp-corkboard'], members: [...k.members, ...missing] }
+      for (const [n, x] of Object.entries(g)) if (n !== id && x.members.some((m) => missing.includes(m))) g[n] = { ...x, members: x.members.filter((m) => !missing.includes(m)) }
+      g[id] = { ...g[id], members: [...k.members, ...missing] }
     }
   }
   // (item 1553: the food bin by the sink, made after a browser kept the sink's group: into it on every load, as the corkboard's notes above;

@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { WALL_PIECES, WALL_SIGNS } from '@/shops/grill/decor/wallPhotos'
-import { OPENING_WORDS, OUTING_BOARD, OUTING_PX, WALL_PICS } from '@/shops/grill/decor/wallPics'
+import { WALL_LEDGE, WALL_PIECES, WALL_SIGNS } from '@/shops/grill/decor/wallPhotos'
+import { OPENING_WORDS, OUTING_BOARD, OUTING_PX, VISITOR_EDGES, VISITORS, VISITORS_PX, WALL_PICS } from '@/shops/grill/decor/wallPics'
+import { pieceName } from '@/data/editText'
+import { TIP_TEXT } from '@/data/tipText'
 
 // (item 1880, the owner's 「員工合照以及美食家簽名可以更細緻、自然、真實些」: the photographs and the signed boards in two files, hung a little off true)
 /** a lossy webp's size, out of its first frame's head */
@@ -30,6 +32,15 @@ feature('牆上的合照與簽名板', () => {
         expect(ax + aw <= bx || bx + bw <= ax || ay + ah <= by || by + bh <= ay, `${all[i][0]} × ${all[j][0]}`).toBe(true)
       }
     })
+    and('後來掛上去的那張圖也一樣：每一格與每種邊的色票都在圖裡，彼此不疊', () => {
+      expect(sizeOf('visitors.webp')).toEqual(VISITORS_PX)
+      const all = Object.entries({ ...VISITORS, ...VISITOR_EDGES })
+      for (const [name, [x, y, w, h]] of all) expect(x >= 0 && y >= 0 && x + w <= VISITORS_PX[0] && y + h <= VISITORS_PX[1], name).toBe(true)
+      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+        const [, [ax, ay, aw, ah]] = all[i], [, [bx, by, bw, bh]] = all[j]
+        expect(ax + aw <= bx || bx + bw <= ax || ay + ah <= by || by + bh <= ay, `${all[i][0]} × ${all[j][0]}`).toBe(true)
+      }
+    })
     and('員工旅遊合照的檔案就是畫布的大小，日文的牌子落在照片裡，大小一樣', () => {
       expect(sizeOf('outing.webp')).toEqual(OUTING_PX)
       const [x, y, w, h] = OUTING_BOARD
@@ -45,7 +56,25 @@ feature('牆上的合照與簽名板', () => {
       for (const [name, k] of [['celebrity', 0], ['opening', 1]] as const) expect(WALL_PICS[name][2] / WALL_PICS[name][3], name).toBeCloseTo(WALL_SIGNS.photos[k][2] / WALL_SIGNS.photos[k][3], 2)
     })
   })
-  scenario('掛得一點點歪，但彼此不碰', ({ then }) => {
+  scenario('牆上不只簽名板：不同的客人留下不同的東西（第 1925 項）', ({ then, and }) => {
+    const hung = WALL_PIECES.filter((p) => !p.wall)
+    then('手形、魚拓、雜誌、貼紙、杯墊、漫畫像、大入袋都在牆上', () => {
+      for (const id of ['tegata', 'gyotaku', 'page', 'sticker', 'mat', 'cartoon', 'pouch', 'player']) expect(hung.some((p) => p.id === `sign-${id}`), id).toBe(true)
+    })
+    and('沒有兩件用同一張圖、同一種歪法', () => {
+      expect(new Set(hung.map((p) => `${p.sheet ?? ''}${p.rect}`)).size).toBe(hung.length)
+      const slants = hung.filter((p) => !p.lean).map((p) => p.tilt)
+      expect(new Set(slants).size).toBe(slants.length)
+    })
+    and('指著每一件，都說得出它是誰留的，三種語言都有；編輯器裡的名字也是', () => {
+      for (const p of hung) {
+        expect(p.tip, p.id).toBeTruthy()
+        for (const words of p.tip!) expect(TIP_TEXT[words]?.every(Boolean), words).toBe(true)
+        expect(/[\u4e00-\u9fff]/.test(pieceName(p.label, 'en')), p.label).toBe(false)
+      }
+    })
+  })
+  scenario('掛得一點點歪，但彼此不碰', ({ then, and }) => {
     then('掛在牆上的（不在層架上的）任兩件至少隔 5 公釐，歪不超過 3 度', () => {
       const hung = WALL_PIECES.filter((p) => !p.lean && !p.wall)
       for (const p of hung) expect(Math.abs(p.tilt), p.id).toBeLessThan(3)
@@ -53,6 +82,15 @@ feature('牆上的合照與簽名板', () => {
         const A = corners(hung[i]), B = corners(hung[j]), span = (P: number[][], k: number) => [Math.min(...P.map((q) => q[k])), Math.max(...P.map((q) => q[k]))]
         const g = Math.max(...[0, 1].map((k) => { const a = span(A, k), b = span(B, k); return Math.max(b[0] - a[1], a[0] - b[1]) }))
         expect(g, `${hung[i].id} × ${hung[j].id}`).toBeGreaterThan(5)
+      }
+    })
+    and('也不碰到站在層架上的那幾塊與層架', () => {
+      const span = (P: number[][], k: number) => [Math.min(...P.map((q) => q[k])), Math.max(...P.map((q) => q[k]))]
+      const stood = WALL_PIECES.filter((p) => p.lean).map((p) => ({ id: p.id, a: [-p.back * 1000 - p.rect[2] / 2, -p.back * 1000 + p.rect[2] / 2], u: [WALL_LEDGE.up * 1000, WALL_LEDGE.up * 1000 + p.rect[3]] }))
+      stood.push({ id: WALL_LEDGE.id, a: [-WALL_LEDGE.back1 * 1000, -WALL_LEDGE.back0 * 1000], u: [(WALL_LEDGE.up - WALL_LEDGE.thick) * 1000, (WALL_LEDGE.up + WALL_LEDGE.lipUp) * 1000] })
+      for (const p of WALL_PIECES.filter((q) => !q.lean && !q.wall)) for (const s of stood) {
+        const P = corners(p), a = span(P, 0), u = span(P, 1)
+        expect(Math.max(s.a[0] - a[1], a[0] - s.a[1], s.u[0] - u[1], u[0] - s.u[1]), `${p.id} × ${s.id}`).toBeGreaterThan(5)
       }
     })
   })

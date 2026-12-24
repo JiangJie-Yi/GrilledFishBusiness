@@ -1,7 +1,8 @@
 """The signed pieces on the wall by the way in (item 1880, the owner's 「美食家簽名可以更細緻、自然、真實些」), and the sheet they're all served in
 with the photographs: public/textures/wall/pieces.webp (decor/wallPics.ts's WALL_PICS says where each is on it) and, by blender/wallphotos.py,
-outing.webp. Each signer has a hand and a pen of their own (blender/wallhand.py: strokes, not a font), the autograph itself one quick run of
-the pen; the names are made up. Two pixels a millimetre, painted at six and brought down.
+outing.webp. Each signer has a hand and a pen of their own (item 1925, the owner's 「還有不少AI感」: blender/wallflow.py, a hand's own movement, its strokes
+from blender/wallhand.py's table, not a font), each card laid out its own way; the names are made up. Two pixels a millimetre, painted at six and brought
+down. What else is on that wall: blender/wallvisitors.py.
 
 Run after blender/wallphotos.py (its renders are in <work folder>), with Blender's own python (numpy and OpenImageIO):
     "<Blender>/5.2/python/bin/python.exe" blender/wallpieces.py <project> <work folder> [signed pieces to write again, or all]
@@ -13,7 +14,8 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from wallhand import Hand, Sheet, fbm, noise, ss  # noqa: E402
+from wallflow import BALL, Nib, Scribe, brush, gilt, heart, marker, sign, swing  # noqa: E402
+from wallhand import Sheet, fbm, noise, ss  # noqa: E402
 
 SS = 3
 PX = 2
@@ -65,6 +67,23 @@ def paper(w, h, seed, base='#f5efdf', old=1.0):
     return img
 
 
+
+def smoked(img, w, h, seed, much=1.0, spots=6):
+    """years over a grill: browned from the top and in from its edges, a stain or two where a wet hand had it, a few rust-brown specks"""
+    X, Y = grid(w, h)
+    e = np.minimum(np.minimum(X, w - X), np.minimum(Y, h - Y))
+    a = much * (0.10 + 0.15 * ss(h, 0, Y) * (0.4 + 1.2 * fbm(X * 0.02, Y * 0.02, seed)) + 0.12 * np.exp(-e / 5) * (0.2 + 1.4 * fbm(X * 0.06, Y * 0.06, seed + 1)))
+    img[:] = img * (1 - a[..., None] * np.array([0.32, 0.5, 0.86], np.float32))
+    rnd = np.random.default_rng(seed)
+    for _ in range(spots):
+        cx, cy, r = rnd.random() * w, rnd.random() * h, 0.3 + rnd.random() ** 2 * 1.1
+        d = np.hypot(X - cx, Y - cy) + 0.5 * noise(X * 1.5, Y * 1.5, seed + 7)
+        img[:] = img * (1 - (0.3 * ss(r + 0.5, r * 0.3, d))[..., None] * np.array([0.35, 0.6, 0.9], np.float32))
+    cx, cy, r = w * (0.2 + 0.6 * rnd.random()), h * (0.75 + 0.2 * rnd.random()), 9 + 8 * rnd.random()
+    d = np.hypot(X - cx, (Y - cy) * 1.2) + 5 * (fbm(X * 0.08, Y * 0.08, seed + 9) - 0.5)
+    img[:] = img * (1 - much * (0.035 * ss(r + 1, r - 1, d) + 0.05 * np.exp(-((d - r) / 0.8) ** 2))[..., None] * np.array([0.5, 0.8, 1.0], np.float32))
+
+
 GOLD = [hexc(c) for c in ('#8a5f1e', '#c8983f', '#f0d48a')]
 
 
@@ -102,10 +121,10 @@ def seal(img, chars, x, y, s, seed, white=True):
     S = Sheet(a)
     n = len(chars)
     k = s * (0.8 if n == 1 else 0.46)
-    H = Hand(seed, uneven=0.03, kana=1.0)
+    H = Scribe(seed, haste=0.8, rise=0.0, slant=0.0, kana=1.0, loose=0.01)
     for i, ch in enumerate(chars):
         cx, cy = (x, y) if n == 1 else (x, y + (i - (n - 1) / 2) * s * 0.47)
-        H.write(S, ch, cx * K, cy * K, k * K, 'marker', w=1.7 if n > 1 else 1.9, col=(1, 1, 1))
+        H.write(S, ch, cx * K, cy * K, k * K, Nib(k * K * (0.085 if n > 1 else 0.095), (1, 1, 1), 'ink', thin=0, dry=0, soft=1.0, pool=0), alpha=1.1)
     cut = a[..., 0]
     e = np.maximum(np.abs(X - x), np.abs(Y - y)) - s / 2 + 0.5 * (noise(X * 0.9, Y * 0.9, seed) - 0.5)
     face = ss(0.12, -0.12, e)
@@ -115,54 +134,29 @@ def seal(img, chars, x, y, s, seed, white=True):
     mix(img, hexc('#b8261c'), np.clip(ink, 0, 1))
 
 
-def sign(sheet, paths, x, y, k, pen, w, seed=50, tilt=0.0, **kw):
-    """an autograph: `paths` in its own units from (x, y) mm, `k` mm a unit, the pen `w` mm"""
-    ca, sa = math.cos(tilt), math.sin(tilt)
-    for i, (pts, end) in enumerate(paths):
-        sheet.stroke([((x + (p[0] * ca - p[1] * sa) * k) * K, (y + (p[0] * sa + p[1] * ca) * k) * K) + tuple(p[2:]) for p in pts], w * K, pen, end, seed=seed + i, **kw)
-
-
-# the autographs, each one hand's run of the pen (about a hundred units tall)
-KUROKAWA = [
-    ([(26, 20, .7), (58, 10), (84, 12), (74, 36), (38, 46), (24, 34), (34, 20), (56, 26), (58, 58), (54, 78, .9)], 'm'),
-    ([(6, 72, .8), (50, 60), (108, 50, .7), (92, 66, .5), (30, 92, .9), (22, 98), (40, 84), (48, 98), (60, 80), (70, 94), (84, 74), (98, 90, .8)], 't'),
-    ([(36, 106, .9), (34, 130), (12, 160, .8)], 'r'), ([(62, 104, .9), (62, 138, 1)], 't'),
-    ([(94, 92, .9), (98, 130, 1.1), (86, 176), (40, 190, .8), (24, 172, .6), (60, 158, .6), (136, 150, .9)], 'r')]
-SAKURA = [
-    ([(18, 24, .8), (50, 20), (74, 12, .7)], 't'),
-    ([(42, 4, .8), (50, 24), (58, 44, .8), (34, 48, .5), (24, 60), (44, 70), (60, 66, .6), (54, 80, .4), (34, 98, 1), (48, 112), (58, 124, .7), (44, 134, .4), (54, 130, .6), (62, 136, .8), (46, 142, .4),
-      (38, 166, 1), (54, 156, .9), (74, 164), (66, 186), (30, 200, .7)], 'r')]
-KEN = [([(24, 6), (20, 40), (12, 74)], 't'),
-       ([(58, 4), (24, 40), (34, 42), (62, 74), (76, 62), (92, 48), (84, 40), (74, 54), (86, 70), (102, 58), (106, 46), (108, 68), (116, 50), (126, 50), (126, 70), (150, 58)], 'r')]
-YUI = [([(6, 4), (18, 26), (40, 0), (20, 44), (-8, 60), (-16, 46), (22, 28), (44, 16), (46, 32), (58, 30), (62, 12), (62, 32), (74, 20), (76, 34), (112, 4)], 'r'), ([(80, 0), (82, 2)], 'd')]
-SHO = [([(40, 6), (48, 16)], 'd'), ([(72, 2), (60, 18)], 'd'), ([(22, 28), (82, 20), (46, 40), (74, 38), (36, 56), (92, 50), (58, 60), (48, 96), (18, 128)], 'r'),
-       ([(96, 24), (128, 18), (124, 84), (108, 74)], 'm'),
-       ([(100, 42), (110, 52), (96, 72), (118, 58), (134, 20), (164, 14), (168, 60), (150, 110), (90, 132), (40, 126), (70, 112), (200, 92)], 'r'), ([(140, 36), (150, 46)], 'd')]
-MISAKI = [([(10, 22), (36, 14), (28, 40), (10, 58), (6, 46), (30, 38), (62, 52)], 't'), ([(52, 26), (50, 48), (36, 72)], 'r'), ([(66, 30), (94, 22)], 't'), ([(64, 44), (100, 34)], 't'),
-          ([(78, 10), (90, 40), (98, 54), (80, 58), (76, 70), (92, 80), (110, 72), (128, 40), (124, 26), (120, 46), (126, 74), (146, 66), (150, 58)], 'm'),
-          ([(18, 96), (80, 86), (160, 82), (174, 92), (156, 100), (150, 88), (168, 72)], 'r')]
-SEIRAN = [([(20, 16), (60, 10), (38, 26), (56, 24), (14, 42), (78, 34), (48, 44), (36, 66), (40, 48), (62, 46), (60, 76), (48, 72)], 'h'), ([(42, 56), (56, 54), (40, 66), (56, 64)], 't'),
-          ([(46, 86), (46, 98), (26, 98), (28, 92), (30, 102), (70, 98), (70, 90)], 't'), ([(24, 112), (18, 140), (4, 160)], 'r'), ([(26, 112), (66, 106), (66, 140), (88, 158), (90, 144)], 'h'),
-          ([(44, 122), (38, 136), (56, 132), (46, 122), (46, 152), (30, 154), (62, 148), (68, 158)], 't')]
-HEART = [([(50, 36), (34, 14), (12, 30), (26, 62), (50, 90), (78, 56), (84, 26), (64, 14), (49, 38)], 'm')]
-STAR = [([(20, 84), (48, 8), (76, 86), (8, 38), (92, 36), (18, 86)], 'm')]
+# the autographs, each one hand's runs of the pen, where it's thrown at and how each swing bows (wallflow's `swing`)
+KEN = [([(24, 8), (16, 50, .1), (8, 92, .1)], .7), ([(66, 6), (18, 52, .15), (38, 58, -.3), (74, 92, .1), (94, 58, -.7), (80, 44, -.9), (74, 74, -.9), (98, 84, -.5), (110, 52, -.4), (108, 84, .2), (126, 50, -.6), (132, 84, .3), (172, 44, -.3)], .55)]
+YUI = [([(6, 6), (22, 46, .25), (54, 2, -.15), (18, 100, .1), (-8, 104, .7), (34, 70, .4), (56, 46, -.3), (54, 78, .7), (76, 74, .6), (80, 44, -.3), (84, 80, .5), (104, 46, -.3), (108, 80, .5), (156, 40, -.3)], .5), ([(110, 22), (112, 26)], .7)]
+UNDER = [([(4, 12), (84, 2, .08), (188, -10, .05), (120, 8, .25), (40, 22, .05)], .6)]
 # a fish drawn without lifting the pen, its eye and its gill after; a rice ball with a face
-FISH = [([(92, 20), (74, 40), (40, 22), (8, 42), (40, 64), (74, 44), (94, 66), (88, 42), (93, 21)], 'm'), ([(22, 38), (24, 40)], 'd'), ([(34, 28), (38, 42), (33, 56)], 't'), ([(46, 34), (50, 42), (46, 52)], 't'), ([(56, 36), (60, 42), (57, 50)], 't')]
-ONIGIRI = [([(50, 10), (24, 40), (10, 74), (24, 86), (76, 86), (90, 74), (76, 40), (51, 10)], 'm'), ([(34, 86), (34, 62), (66, 61), (66, 86)], 't'), ([(38, 46), (39, 49)], 'd'), ([(60, 46), (61, 49)], 'd'), ([(45, 53), (50, 56), (55, 52)], 't')]
+FISH = [([(92, 20), (74, 40, .1), (40, 22, .3), (8, 42, .3), (40, 64, .3), (74, 44, .3), (94, 66, .1), (87, 42, .1), (93, 21, .1)], .6), ([(22, 38), (24, 40)], .8), ([(34, 28), (37, 42, -.3), (33, 56, -.3)], .7),
+        ([(47, 32), (50, 42, -.3), (46, 52, -.3)], .7), ([(58, 35), (60, 42, -.3), (57, 50, -.3)], .7)]
+ONIGIRI = [([(50, 10), (18, 58, .12), (16, 84, .8), (80, 86, .15), (84, 60, .7), (52, 11, .12)], .7), ([(34, 86), (35, 62, 0), (65, 61, .02), (66, 86, 0)], .8), ([(38, 44), (39, 48)], .8), ([(60, 44), (61, 48)], .8), ([(43, 51), (50, 56, .5), (57, 51, .5)], .7)]
 
 
 def shikishi():
-    """黒川, who writes about grilled fish: a brush, fast and heavy, everything by the wrist"""
+    """黒川, who writes about grilled fish: four characters with a full brush, 炭火一途 (nothing but the charcoal), his name small beside them"""
     w, h = 220, 245
-    img = paper(w, h, 11)
-    S, H = Sheet(img), Hand(5, slant=0.05, uneven=0.07, join=0.4, fast=1.05)
-    H.write(S, '火鉢さん江', 199 * K, 24 * K, 17 * K, 'brush', vertical=True)
-    H.write(S, '魚が主役の店！', 24 * K, 24 * K, 17.5 * K, 'brush', vertical=True, load=0.95)
-    sign(S, KUROKAWA, 50, 38, 0.92, 'brush', 6.4, seed=50, tilt=0.04, fast=1.15)
-    H2 = Hand(6, slant=0.05, uneven=0.08, join=0.45)
-    H2.write(S, '焼き魚評論家', 49 * K, 26 * K, 8.6 * K, 'brush', vertical=True)
-    H2.write(S, '令和七年師走', 25 * K, 164 * K, 9.6 * K, 'brush', vertical=True)
-    seal(img, '黒川', 193, 214, 17, 3)
+    img = paper(w, h, 11, base='#f3ead5', old=0.5)
+    S = Sheet(img)
+    B = Scribe(5, slant=0.05, rise=0.10, loose=0.028, haste=0.46, join=0.22)
+    B.write(S, '炭火', 146 * K, 68 * K, 90 * K, brush(12.5, dry=0.62, hairs=17), vertical=True, gap=1.03, load=1.0)
+    B.write(S, '一途', 73 * K, 74 * K, 78 * K, brush(12.0, dry=0.72, hairs=17), vertical=True, gap=1.0, load=0.86)
+    Scribe(6, slant=0.05, haste=0.55, join=0.4).write(S, '火鉢さん江', 203 * K, 25 * K, 13.5 * K, brush(1.9), vertical=True, drift=0.05)
+    Scribe(7, slant=0.06, haste=0.5, join=0.75).write(S, '黒川', 19 * K, 168 * K, 19 * K, brush(2.6), vertical=True, drift=0.05)
+    Scribe(8, haste=0.55, join=0.4).write(S, '令和七年師走', 202 * K, 176 * K, 8.6 * K, brush(1.15), vertical=True, drift=0.05)
+    seal(img, '黒川', 20, 218, 15, 3)
+    smoked(img, w, h, 11, 1.0)
     curled(img, w, h, {'tr': 0.8, 'bl': 1})
     edged(img, w, h, 2, 3.0)
     return img
@@ -222,12 +216,10 @@ def round_board():
     an = np.arctan2(Y - sy, X - sx)
     mix(img, hexc('#4c8a34'), 0.82 * ss(r + 0.3, r - 0.3, d) * ss(r - 3.2, r - 1.4, d) * (0.75 + 0.4 * fbm(X * 0.2, Y * 0.2, 7)))
     mix(img, hexc('#a9cc58'), 0.62 * ss(r - 2.6, r - 3.6, d) * (0.45 + 0.75 * np.abs(np.sin(an * 4.5)) ** 0.5) * (0.7 + 0.5 * fbm(X * 0.3, Y * 0.3, 8)))
-    H = Hand(21, uneven=0.08, slant=-0.03, join=0.5, kana=0.9, fast=0.95)
-    H.write(S, '炭火の香り', 150 * K, 60 * K, 13.5 * K, 'brush', vertical=True, w=0.85)
-    H.write(S, '百軒目！', 58 * K, 44 * K, 11 * K, 'brush', w=0.8)
-    H.write(S, '火鉢さん江', 96 * K, 24 * K, 8.5 * K, 'brush', w=0.85)
-    sign(S, SAKURA, 102, 112, 0.27, 'brush', 1.9, seed=70)
-    seal(img, '桜', 126, 154, 9, 8, white=False)
+    Scribe(21, slant=0.06, rise=0.12, haste=0.55, join=0.3, kana=0.9).write(S, '百軒目！', 40 * K, 45 * K, 15.5 * K, brush(2.0, dry=0.3), drift=0.06)
+    Scribe(22, haste=0.6, join=0.3, kana=0.9).write(S, '火鉢さん江', 158 * K, 62 * K, 9 * K, brush(1.15, dry=0.2), vertical=True, drift=0.05)
+    Scribe(23, slant=0.10, haste=0.48, join=0.95, kana=1.0, loose=0.03).write(S, 'さくら', 116 * K, 108 * K, 25 * K, brush(3.1, dry=0.45), vertical=True, gap=0.74, drift=0.08)
+    seal(img, '桜', 136, 146, 9, 8, white=False)
     # the round's gold edge
     e = 90 - np.hypot(X - 90, Y - 90) + 0.12 * (noise(X * 0.5, Y * 0.5, 3) - 0.5)
     k = ss(3.1, 2.9, e)
@@ -252,14 +244,13 @@ def black_card():
     a = ss(0.42, 0.2, f)
     img[:] = img * (1 - a[..., None]) + gold(X, Y, 9) * 0.8 * a[..., None]
     S = Sheet(img)
-    sign(S, KEN, 20, 24, 0.56, 'gold', 2.5, seed=80, tilt=-0.05)
-    sign(S, YUI, 100, 52, 0.52, 'gold', 1.7, seed=90, tilt=-0.09)
-    Hand(33, uneven=0.05).write(S, '&', 97 * K, 32 * K, 10 * K, 'gold', w=0.8)
-    H = Hand(31, uneven=0.09, slant=0.1, kana=0.9)
-    H.write(S, '火鉢さん江', 17 * K, 16 * K, 8 * K, 'gold', w=0.8)
-    H.write(S, '一周年おめでとう！', 22 * K, 93 * K, 11 * K, 'gold', w=0.86)
-    Hand(35, uneven=0.08, slant=0.12).write(S, '2026.11.8', 112 * K, 107 * K, 7 * K, 'gold', w=0.8)
-    sign(S, HEART, 146, 84, 0.12, 'gold', 1.1, seed=99, tilt=0.2)
+    sign(S, KEN, 12, 24, 0.52, gilt(2.7), seed=80, tilt=-0.08)
+    sign(S, YUI, 96, 43, 0.40, gilt(2.0, col=(0.90, 0.74, 0.44)), seed=90, tilt=-0.10)
+    Scribe(33, haste=0.6).write(S, '&', 87 * K, 33 * K, 13 * K, gilt(1.2))
+    H = Scribe(31, slant=0.10, rise=0.05, haste=0.6, join=0.2, kana=0.9)
+    H.write(S, '一周年おめでとう！', 18 * K, 97 * K, 12 * K, gilt(1.5), drift=0.06)
+    H.write(S, '2026.11.8', 122 * K, 17 * K, 7.4 * K, gilt(1.0), drift=0.05)
+    heart(S, 150, 94, 11, gilt(1.4), 9, 0.2)
     return img
 
 
@@ -279,13 +270,12 @@ def wood_board():
     mix(img, hexc('#8a6234'), 0.35 * ss(3.5, 0, e))
     base = img.copy()
     S = Sheet(img)
-    H = Hand(41, uneven=0.1, slant=0.08, wide=1.02)
-    H.write(S, '給老闆', 17 * K, 17 * K, 11 * K, 'marker')
-    H.write(S, '老闆加油！', 22 * K, 44 * K, 22 * K, 'marker', w=1.25)
-    sign(S, SHO, 88, 60, 0.36, 'marker', 1.9, seed=110, tilt=-0.03)
-    H.write(S, '阿翔', 22 * K, 105 * K, 9.5 * K, 'marker')
-    H.write(S, '2026.11.15', 126 * K, 110 * K, 7 * K, 'marker')
-    sign(S, FISH, 26, 62, 0.34, 'marker', 1.3, seed=130, tilt=-0.08, col=(0.16, 0.3, 0.5))
+    H = Scribe(41, slant=0.08, rise=0.09, haste=0.6, join=0.12, loose=0.03, wide=1.02)
+    H.write(S, '老闆加油！', 25 * K, 42 * K, 33 * K, marker(4.0), drift=0.05)
+    Scribe(42, slant=0.14, rise=0.10, haste=0.5, join=0.6).write(S, '阿翔', 104 * K, 86 * K, 24 * K, marker(2.5), drift=0.05)
+    sign(S, UNDER, 92, 106, 0.36, marker(1.9), seed=112)
+    H.write(S, '2026.11.15', 14 * K, 108 * K, 8 * K, marker(1.2), drift=0.05)
+    sign(S, FISH, 18, 62, 0.42, marker(1.7, col=(0.16, 0.3, 0.5)), seed=130, tilt=-0.08)
     # (bled along the grain)
     bleed = S.ink.copy()
     for s in (2, 4, 7):
@@ -316,15 +306,15 @@ def gold_shikishi():
         dust[j0:j1, i0:i1] = np.maximum(dust[j0:j1, i0:i1], ss(s / 2 + 0.1, s / 2 - 0.1, q))
     img[:] = img * (1 - 0.9 * dust[..., None]) + g * 0.9 * dust[..., None]
     S = Sheet(img)
-    H = Hand(53, uneven=0.09, slant=0.04, kana=0.94, wide=1.04)
-    H.write(S, '店長さんへ', 18 * K, 21 * K, 10.5 * K, 'pink', w=0.95)
-    sign(S, MISAKI, 24, 40, 0.5, 'pink', 2.5, seed=140, tilt=-0.07)
-    H.write(S, 'また来ます！', 28 * K, 107 * K, 14 * K, 'pink', w=0.95)
-    H.write(S, '大阪より 美咲', 19 * K, 127 * K, 8.6 * K, 'pink', w=0.95)
-    H.write(S, '2026.10.21', 74 * K, 139 * K, 7.4 * K, 'pink', w=0.95)
-    sign(S, HEART, 108, 24, 0.13, 'pink', 1.1, seed=150, tilt=0.15)
-    sign(S, HEART, 100, 17, 0.075, 'pink', 0.9, seed=152, tilt=-0.2)
-    sign(S, ONIGIRI, 104, 82, 0.19, 'fine', 0.9, seed=160, col=(0.2, 0.16, 0.16))
+    pink = (0.83, 0.17, 0.42)
+    H = Scribe(53, slant=0.06, rise=0.12, haste=0.62, join=0.2, kana=0.98, wide=1.02)
+    H.write(S, 'また来ます！', 21 * K, 44 * K, 20.5 * K, marker(2.4, col=pink, thin=0.25), drift=0.07)
+    H.write(S, '大阪より', 17 * K, 68 * K, 9.6 * K, marker(1.2, col=pink), drift=0.05)
+    Scribe(54, slant=0.12, rise=0.12, haste=0.48, join=0.95, kana=1.0, loose=0.03).write(S, 'みさき', 38 * K, 101 * K, 29 * K, marker(2.8, col=pink, thin=0.3), gap=0.86, drift=0.06)
+    sign(S, UNDER, 26, 121, 0.40, marker(2.0, col=pink), seed=141)
+    H.write(S, '2026.10.21', 66 * K, 137 * K, 7.4 * K, marker(1.0, col=pink), drift=0.05)
+    heart(S, 119, 92, 11, marker(1.5, col=pink), 15, 0.15)
+    sign(S, ONIGIRI, 90, 56, 0.21, marker(1.0, col=(0.2, 0.16, 0.16)), seed=160)
     curled(img, w, h, {'tl': 0.7, 'br': 0.9}, 18)
     edged(img, w, h, 7, 2.4)
     return img
@@ -348,11 +338,11 @@ def tanzaku():
         a = ss(s / 2 + 0.1, s / 2 - 0.1, np.maximum(np.abs(X - cx), np.abs(Y - cy)) + 0.6 * (noise(X * 1.3, Y * 1.3, 4) - 0.5))
         img[:] = img * (1 - 0.85 * a[..., None]) + g * 0.85 * a[..., None]
     S = Sheet(img)
-    H = Hand(29, uneven=0.12, slant=0.1, kana=0.92, join=0.72, fast=1.12)
-    H.write(S, '串焼きの煙', 38 * K, 60 * K, 23 * K, 'brush', vertical=True, w=0.84, gap=1.02)
-    H.write(S, 'やさしき夜長かな', 17 * K, 88 * K, 18.5 * K, 'brush', vertical=True, w=0.86, gap=1.0, load=0.92)
-    sign(S, SEIRAN, 29, 226, 0.215, 'brush', 1.7, seed=170)
-    seal(img, '青嵐', 39, 275, 11, 5)
+    H = Scribe(29, slant=0.10, rise=0.09, haste=0.48, join=0.72, loose=0.03, kana=0.9)
+    H.write(S, '串焼きの煙', 39 * K, 52 * K, 23.5 * K, brush(2.9, dry=0.5), vertical=True, drift=0.10)
+    H.write(S, 'やさしき夜長かな', 15.5 * K, 86 * K, 18.6 * K, brush(2.3, dry=0.5), vertical=True, load=0.9, drift=0.10)
+    Scribe(30, slant=0.10, haste=0.48, join=0.85).write(S, '青嵐', 38 * K, 214 * K, 17 * K, brush(1.9), vertical=True, drift=0.06)
+    seal(img, '青嵐', 39, 256, 11, 5)
     edged(img, w, h, 11, 1.6)
     return img
 
@@ -502,8 +492,8 @@ def written(img, k, draw):
 
 
 SILVER = (0.93, 0.93, 0.96)
-STAR_NAME = [([(6, 58), (30, 18), (44, 4), (40, 40), (28, 66), (58, 30), (66, 44), (80, 34), (84, 50), (100, 36), (112, 46), (128, 30), (190, 14)], 'r'),
-             ([(12, 84), (70, 66), (176, 50), (196, 40), (150, 62), (96, 84)], 'r'), ([(150, 6), (152, 9)], 'd')]
+STAR_NAME = [([(8, 62), (34, 4, -.4), (38, 62, .2), (22, 30, -.5), (72, 22, -.3), (60, 52, .5), (84, 34, -.5), (88, 54, .4), (106, 34, -.5), (112, 52, .4), (200, 6, -.2)], .5),
+             ([(12, 86), (110, 66, .05), (192, 56, .05), (150, 74, .2), (92, 92, .05)], .6), ([(150, 2), (153, 6)], .7)]
 
 
 def outing_picture(work, k=1024 / 650):
@@ -528,9 +518,9 @@ def opening_picture(work, first):
     def f(w, h):
         def words(S, s):
             # (on the wall at the picture's left, in white paint pen: what, and when)
-            H = Hand(61, uneven=0.07, slant=0.08)
-            H.write(S, first, 20 * s, 22 * s, 20 * s, 'marker', col=(0.99, 0.98, 0.94), w=1.35)
-            H.write(S, '2024', 24 * s, 46 * s, 17 * s, 'marker', col=(0.99, 0.98, 0.94), w=1.35)
+            H, pen = Scribe(61, slant=0.08, rise=0.08, haste=0.6), Nib(1.5 * s, (0.99, 0.98, 0.94), 'ink', thin=0.1, dry=0.1, pool=0)
+            H.write(S, first, 20 * s, 22 * s, 20 * s, pen)
+            H.write(S, '2024', 24 * s, 46 * s, 17 * s, pen)
         a = film(read(os.path.join(work, 'raw_opening.png'), w, h), 11, fade=0.1, warm=0.6, sat=0.82, vig=0.24, grain=0.028, yellow=0.14, light=1.3)
         return written(a, 1, words)
     return framed(f, 200, 150, 6, 5, PX, wood='#2e1c10', seed=9, edge=1.4)
@@ -542,8 +532,9 @@ def celebrity_picture(work):
         date_back(a, "'25 12 03", w * 0.965, h * 0.95, h * 0.055)
 
         def draw(S, s):
-            for i, (pts, end) in enumerate(STAR_NAME):
-                S.stroke([((14 + q[0] * 0.82) * s, (h - 92 + q[1] * 0.72) * s) for q in pts], 3.4 * s, 'marker', end, seed=300 + i, col=SILVER, fast=1.1)
+            for i, (aims, haste) in enumerate(STAR_NAME):
+                C, v, _ = swing([((14 + q[0] * 0.82) * s, (h - 92 + q[1] * 0.72) * s) + tuple(q[2:]) for q in aims], haste, seed=300 + i)
+                Nib(3.6 * s, SILVER, 'ink', thin=0.14, dry=0.3, hairs=9, pool=0).lay(S, C, v, seed=300 + i)
         return written(a, 1, draw)
     return framed(f, 200, 150, 6, 5, PX, wood='#2e1c10', seed=17, edge=1.4)
 
@@ -563,10 +554,9 @@ def instant(work, w=92, h=110, pw=80, ph=74):
     a[y0:y0 + ph * PX, x0 - 1:x0] *= 0.86
 
     def draw(S, s):
-        H = Hand(23, uneven=0.1, slant=0.1, wide=1.0, rise=0.03)
-        H.write(S, '好吃到想哭！', 13 * s, 92 * s, 10.6 * s, 'fine', w=1.5)
-        H.write(S, 'To 火鉢', 9 * s, 104 * s, 6.4 * s, 'fine', w=1.5)
-        H.write(S, '小雨 2026.6.12', 42 * s, 103.5 * s, 6 * s, 'fine', w=1.5)
+        H, pen = Scribe(23, slant=0.10, rise=0.07, haste=0.6, join=0.2), Nib(0.75 * s, BALL, 'dye', thin=0.2, dry=0.1, hairs=5, soft=0.9)
+        H.write(S, '好吃到想哭！', 13 * s, 92 * s, 11.5 * s, pen, drift=0.05)
+        H.write(S, '小雨 2026.6.12', 38 * s, 104 * s, 6.4 * s, pen, drift=0.05)
     return written(a, PX, draw)
 
 
