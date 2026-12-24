@@ -30,6 +30,8 @@ export const TV_WORDS: Record<Lang, {
   /** each programme's name, as its corner tag and the pointer's tip have it */
   shows: { pregame: string; baseball: string; sports: string; late: string; morning: string; midday: string; weather: string }
   live: string
+  /** (item 1921) its sound off */
+  muted: string
   /** the ticker's label (the news' running words) */
   flash: string
   /** the half inning, the game before its first pitch and after its last out */
@@ -56,6 +58,7 @@ export const TV_WORDS: Record<Lang, {
   zh: {
     shows: { pregame: '賽前直擊', baseball: '職棒轉播', sports: '體育新聞', late: '深夜新聞', morning: '晨間新聞', midday: '午間新聞', weather: '天氣預報' },
     live: '現場直播',
+    muted: '靜音',
     flash: '快訊',
     inning: (n, top) => `${n}局${top ? '上' : '下'}`,
     pre: '賽前',
@@ -76,6 +79,7 @@ export const TV_WORDS: Record<Lang, {
   ja: {
     shows: { pregame: '試合前中継', baseball: 'プロ野球中継', sports: 'スポーツニュース', late: '深夜ニュース', morning: '朝のニュース', midday: '昼のニュース', weather: '天気予報' },
     live: '生中継',
+    muted: '消音',
     flash: '速報',
     inning: (n, top) => `${n}回${top ? '表' : '裏'}`,
     pre: '試合前',
@@ -96,6 +100,7 @@ export const TV_WORDS: Record<Lang, {
   en: {
     shows: { pregame: 'PRE-GAME', baseball: 'BASEBALL', sports: 'SPORTS NEWS', late: 'LATE NEWS', morning: 'MORNING NEWS', midday: 'MIDDAY NEWS', weather: 'WEATHER' },
     live: 'LIVE',
+    muted: 'MUTE',
     flash: 'NEWS',
     inning: (n, top) => `${top ? 'TOP' : 'BOT'} ${n}`,
     pre: 'PRE-GAME',

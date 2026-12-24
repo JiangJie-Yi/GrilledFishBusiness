@@ -566,6 +566,8 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   電視: ['テレビ', 'TV'],
   關著: ['消えている', 'Off'],
   '左鍵打開、右鍵換台': ['左クリックでつける、右クリックで次のチャンネル', 'Left-click on, right-click next channel'],
+  '左鍵關掉、右鍵靜音': ['左クリックで消す、右クリックで消音', 'Left-click off, right-click mute'],
+  '左鍵關掉、右鍵開聲音': ['左クリックで消す、右クリックで音を出す', 'Left-click off, right-click sound on'],
   '左鍵關掉、右鍵換台': ['左クリックで消す、右クリックで次のチャンネル', 'Left-click off, right-click next channel'],
   新聞: ['ニュース', 'News'],
   天氣預報: ['天気予報', 'Weather'],

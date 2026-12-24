@@ -20,7 +20,8 @@ import { inkModel } from '@/scene/render/inkHull'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { getClock } from '@/ui/kit/clockStore'
 import { DOOR_TV } from '@/game/world/shopState'
-import { tvRedraws, tvSet, tvShowAt, tvTick, type TvHold } from '@/game/world/doorTv'
+import { atBat, tvRedraws, tvSet, tvShowAt, tvTick, type TvHold } from '@/game/world/doorTv'
+import { businessDay } from '@/game/world/weather'
 import { tvSays } from '@/game/world/tvWatch'
 import { handOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
@@ -30,8 +31,8 @@ import { TV_REACH } from '@/game/world/tvSound'
 import { tvHeard } from '@/shops/grill/sounds/tvSound'
 import { tvWatching } from '@/shops/grill/roasting/tvRound'
 import { tvIdle } from '@/shops/grill/staff/tvIdle'
-import { onNow, toggleTv, TV, wishNow } from './doorTvSet'
-import { PIC_H, PIC_W, PIX, TICK_LABEL, TICK_SPEED, TICK_W, drawDoorTv, drawOff, makeTicker, tickerOn, tickerSay } from './doorTvShows'
+import { muteTv, onNow, toggleTv, tvButtons, TV, wishNow } from './doorTvSet'
+import { PIC_H, PIC_W, PIX, TICK_LABEL, TICK_SPEED, TICK_W, drawDoorTv, drawOff, makeTicker, mutedMark, tickerOn, tickerSay } from './doorTvShows'
 
 const TV_URL = import.meta.env.BASE_URL + 'models/doorTv.glb'
 useGLTF.preload(TV_URL)
@@ -59,7 +60,7 @@ const HIT_MAT = new THREE.MeshBasicMaterial({ visible: false })
 const langNow = (): Lang => { const l = document.documentElement.lang; return l.startsWith('ja') ? 'ja' : l.startsWith('en') ? 'en' : 'zh' }
 const says = () => {
   const m = getClock().minute
-  return { title: '電視', hint: TV.on ? `${onNow(m)}｜${tvSays(true, tvWatching())}｜營業時自己開著，整點插播明天的天氣｜左鍵關掉` : `關著｜${tvSays(false, 0)}｜營業時自己會打開｜左鍵打開` }
+  return { title: '電視', hint: TV.on ? `${onNow(m)}｜${tvSays(true, tvWatching())}｜營業時自己開著，整點插播明天的天氣｜${tvButtons()}` : `關著｜${tvSays(false, 0)}｜營業時自己會打開｜${tvButtons()}` }
 }
 
 /** hung by its bracket's back (on the board's face at the origin), looking out along -z */
@@ -122,7 +123,7 @@ export const DoorTv = memo(function DoorTv() {
   }, [])
   useEffect(() => {
     if (import.meta.env.DEV) Object.assign(window, { __doorTv: { TV, DRAWN, pic, toggle: toggleTv } })
-    return () => { pic.tex.dispose(); pic.mat.dispose(); pic.tickTex.dispose(); pic.tickMat.dispose(); DOOR_TV.on = false; tvHeard(false, 'news', 0, 0) }
+    return () => { pic.tex.dispose(); pic.mat.dispose(); pic.tickTex.dispose(); pic.tickMat.dispose(); DOOR_TV.on = false; tvHeard(false, false, 'news', 0, 0, 0, false) }
   }, [pic])
   const glass = useRef<THREE.Mesh>(null), tape = useRef<THREE.Mesh>(null), hover = useRef(false), panel = useRef<THREE.Group>(null)
   // (the pointer over any of it, its bracket too, is over the set; what lights up is the set's own parts (item 1633's rule))
@@ -164,11 +165,12 @@ export const DoorTv = memo(function DoorTv() {
       else pic.mat.color.setScalar(TV.on ? w.k * w.k * (3 - 2 * w.k) : w.k)
     }
     // ---- heard while it's on (the owner's 「一樓的電視要有聲音」), as near as it is to the view; quiet with the game stopped
-    if (!TV.on || GAME_SPEED.value <= 0) tvHeard(false, 'news', 0, 0)
+    if (!TV.on || GAME_SPEED.value <= 0) tvHeard(false, false, 'news', 0, 0, 0, false)
     else {
       w.hear -= dt
       if (w.hear <= 0) { w.hear = 0.25; const h = heard(w.p.copy(w.at).applyMatrix4(o.matrixWorld), TV_REACH); w.near = h.near; w.pan = h.pan }
-      tvHeard(true, tvShowAt(getClock().minute), w.near, w.pan)
+      const c = getClock()
+      tvHeard(true, TV.muted, tvShowAt(c.minute), w.near, w.pan, clock.elapsedTime, atBat(businessDay(c.day, c.minute), c.minute))
     }
     // ---- (item 1800) the staff with nothing to do, up at it or, it's off, back down; and it as those who watch it know it
     if (!TV.on) {
@@ -208,16 +210,18 @@ export const DoorTv = memo(function DoorTv() {
     const c = getClock(), lang = langNow()
     const t0 = import.meta.env.DEV ? performance.now() : 0
     const air = drawDoorTv(pic.g, c.day, c.minute, clock.elapsedTime, lang)
+    if (TV.muted) mutedMark(pic.g, lang)
     pic.tex.needsUpdate = true
     if (air.ticker && air.list && tickerSay(pic.tk, air.list, lang)) { pic.tickTex.offset.x = 0; pic.tickTex.needsUpdate = true }
     if (air.ticker !== w.ticking) { w.ticking = air.ticker; st.visible = air.ticker }
     if (import.meta.env.DEV) { DRAWN.n++; DRAWN.ms = performance.now() - t0 }
   })
   const click = (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); if (getEdit().on) return; toggleTv(); if (hover.current) setTip(says()) }
+  const mute = (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); e.nativeEvent.preventDefault(); if (getEdit().on) return; muteTv(); if (hover.current) setTip(says()) }
   const mid = useMemo(() => hit.getCenter(new THREE.Vector3()), [hit]), span = useMemo(() => hit.getSize(new THREE.Vector3()), [hit])
   return (
     <group rotation-y={Math.PI}>
-      <group onClick={click}
+      <group onClick={click} onContextMenu={mute}
         onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); if (getEdit().on) return; hover.current = true; handOver.onPointerOver(onPanel(e) as never); setTip(says()) }}
         onPointerOut={(e: ThreeEvent<PointerEvent>) => { hover.current = false; handOver.onPointerOut(onPanel(e) as never); setTip(null) }}>
         <group ref={panel}><StaticBatch plain><primitive object={body} /></StaticBatch></group>

@@ -7,13 +7,13 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { inkModel } from '@/scene/render/inkHull'
 import { mergeByMaterial } from '@/scene/render/StaticBatch'
 import { handOver } from '@/shops/grill/bar'
-import { onNow, toggleTv, TV } from '@/shops/grill/dining/doorTvSet'
+import { muteTv, onNow, toggleTv, TV } from '@/shops/grill/dining/doorTvSet'
 import { getEdit } from '@/shops/grill/edit'
 import { getClock } from '@/ui/kit/clockStore'
 
 /**
  * The TV's remote on the till (item 1920, the owner's 「一樓的電視要有聲音，然後有TV遙控器在收銀台上。」), from blender/tvremote.py: lying on its back, its
- * buttons up; a click on it switches the TV over the way in on or off, as a click on the set does. In the frame its piece has it: its back's middle at
+ * buttons up; a click on it switches the TV over the way in on or off, as a click on the set does, the right button its sound (item 1921). In the frame its piece has it: its back's middle at
  * the origin, its power button toward -z.
  */
 const URL = import.meta.env.BASE_URL + 'models/tvRemote.glb'
@@ -43,12 +43,14 @@ export function TvRemote({ lang }: { lang: Lang }) {
   const obj = useMemo(() => remoteOf(gltf), [gltf]), over = useRef(false)
   const says = () => setTip({
     title: tl(lang, '電視遙控器', 'テレビのリモコン', 'The TV remote'),
-    hint: TV.on ? tl(lang, `一樓的電視開著：${onNow(getClock().minute)}｜左鍵關掉`, '1階のテレビは点いている｜クリックで消す', 'The TV downstairs is on | Click to switch it off')
+    hint: TV.on ? TV.muted ? tl(lang, `一樓的電視靜音中：${onNow(getClock().minute)}｜左鍵關掉、右鍵開聲音`, '1階のテレビは消音中｜左クリックで消す、右クリックで音を出す', 'The TV downstairs is muted | Left-click off, right-click sound on')
+      : tl(lang, `一樓的電視開著：${onNow(getClock().minute)}｜左鍵關掉、右鍵靜音`, '1階のテレビは点いている｜左クリックで消す、右クリックで消音', 'The TV downstairs is on | Left-click off, right-click mute')
       : tl(lang, '一樓的電視關著｜左鍵打開', '1階のテレビは消えている｜クリックで点ける', 'The TV downstairs is off | Click to switch it on'),
   })
   return (
     <group name="tv-remote"
       onClick={(e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); if (getEdit().on) return; toggleTv(); if (over.current) says() }}
+      onContextMenu={(e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); e.nativeEvent.preventDefault(); if (getEdit().on) return; muteTv(); if (over.current) says() }}
       onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); if (getEdit().on) return; over.current = true; handOver.onPointerOver(e as never); says() }}
       onPointerOut={(e: ThreeEvent<PointerEvent>) => { over.current = false; handOver.onPointerOut(e as never); setTip(null) }}>
       <primitive object={obj} />

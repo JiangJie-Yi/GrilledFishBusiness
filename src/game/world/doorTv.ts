@@ -89,6 +89,20 @@ export function gameAt(day: number, minute: number): GameNow {
   return { phase: 'live', inning: Math.floor(h / 2) + 1, top, outs, away: sum(g.runs, 0, h) + (top ? scored : 0), home: sum(g.runs, 1, h) + (top ? 0 : scored), bases }
 }
 
+/** a pitch as it's shown (dining/doorTvShows) and heard (world/tvSound): how long each takes, all told (s), when into it the ball's at the plate, and its outcome, the same
+ * each time it's asked */
+export type Pitch = 'ball' | 'strike' | 'swing' | 'foul' | 'play'
+export const PITCH_S = 6, AT_PLATE = 2.75
+export const pitchOf = (n: number): Pitch => { const r = unit2(n, 41); return r < 0.34 ? 'ball' : r < 0.5 ? 'strike' : r < 0.63 ? 'swing' : r < 0.83 ? 'foul' : 'play' }
+/** each half inning's first moments the line score, no pitch: this far into it (0..1) */
+export const LINE_SCORE = 0.13
+/** whether pitches are being thrown on it at this minute (item 1921: what's heard with them) */
+export function atBat(day: number, minute: number) {
+  if (tvShowAt(minute) !== 'baseball' || gameAt(day, minute).phase !== 'live') return false
+  const u = (sessionMinute(minute) - TV_TIMES.firstPitch) / (TV_TIMES.inning / 2)
+  return u - Math.floor(u) >= LINE_SCORE
+}
+
 // ---------------------------------------------------------------------------------------------------- the weather
 export type ForecastSky = 'clear' | 'cloudy' | 'shower' | 'rain' | 'typhoon' | 'thunder'
 /** a business day's forecast: its sky (a cloudy day with a passing shower its own), the chance of rain (in tens, as the weather bureau gives
