@@ -18,6 +18,8 @@ const SATIN: ClothFeel = { gloss: 0.2, from: 0.84, fuzz: 0, folds: 1.6 }
  * the waist under his quilted vest */
 const LEATHER: ClothFeel = { gloss: 0.26, from: 0.9, fuzz: 0, folds: 1.8, on: [0.5, 0.4, 1, 0.075] }
 const RUBBER: ClothFeel = { gloss: 0.24, from: 0.92, fuzz: 0, folds: 0.8 }
+/** the raincoat over them, thin vinyl: all of it, whatever's under it */
+const VINYL: ClothFeel = { gloss: 0.16, from: 0.85, fuzz: 0, folds: 0.9 }
 
 /** each kind's two ways of dressing (blender/folk.py's `outfit`: its pictures 0 and 1, 2 and 3); those not here are in cotton both ways */
 const WEARS: Partial<Record<GuestKind, readonly [ClothFeel, ClothFeel]>> = {
@@ -31,3 +33,5 @@ export function feelOf(outfit: string): ClothFeel {
   const [, kind, n] = outfit.split('_')
   return WEARS[kind as GuestKind]?.[Number(n) < 2 ? 0 : 1] ?? COTTON
 }
+/** what's seen on them: their raincoat while it's on (`coat`), or else their clothes */
+export const wornFeel = (outfit: string, coat: boolean) => coat ? VINYL : feelOf(outfit)

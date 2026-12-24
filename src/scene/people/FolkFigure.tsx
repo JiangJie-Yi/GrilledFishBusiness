@@ -69,7 +69,7 @@ import { OVERHEAD_MARKS } from './overheadMarks'
 import { FOLD_AT, UMB_HAND, VINYL, furledHold, turnOverY } from '@/game/guests/rainGear'
 import { BAG_MEET, TOTE, bagAside, bagHoldK, bagInK, bagOutK, bagOverAt, bagSwapAt } from '@/game/guests/bagSwap'
 import { hairUnderHelmet } from '@/game/guests/helmetHair'
-import { COTTON, feelOf, type ClothFeel } from './clothFeel'
+import { COTTON, feelOf, wornFeel, type ClothFeel } from './clothFeel'
 import { boxReach, endOf, keepOut, offFront, sideOf } from '@/game/guests/shoeHands'
 import { hoodFit, type HoodFit } from '@/game/guests/hoodFit'
 import { COAT_SHOULDER, GEAR_SHOWN, ROD_TIP, TIP_END, canopyScale, coatPictures, gearFader, hoodShapes, kasaUp, poseHood, rainMats, useKasa, useRaincoat, type GearAt } from './rainGear3D'
@@ -688,13 +688,19 @@ function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, 
     // (item 1803: the colour of the light on a pompadour's roll, theirs: sheenOf)
     glossTint: { value: new THREE.Color('#ffffff') },
     // (item 1856: what their clothes are made of (clothFeel): the light on them, their down, and where on them)
-    clothFeel: { value: new THREE.Vector3(feel.gloss, feel.from, feel.fuzz) }, clothOn: { value: new THREE.Vector4(feel.on?.[0] ?? 1, feel.on?.[1] ?? 0, feel.on?.[2] ?? 1, feel.on?.[3] ?? 0) } }
+    clothFeel: { value: new THREE.Vector3() }, clothOn: { value: new THREE.Vector4() } }
   // (hashed from the start, so a fade (theirs as they come in and go) only moves its opacity: switched on and off for each, the last fade
   // over let the hashed program go and the next one linked it again, a hitch at every customer's coming and going; at full opacity nothing's
   // cut)
   const m = paintable(airbrush(new THREE.MeshToonMaterial({ color: '#ffffff', map: outfit, vertexColors: true, gradientMap, alphaHash: true,
     // (the clothes' folds and weave in the light (item 375): on the clothes alone, below)
-    ...(FOLD_N.t ? { normalMap: FOLD_N.t, normalScale: new THREE.Vector2(feel.folds, feel.folds) } : {}) })))
+    ...(FOLD_N.t ? { normalMap: FOLD_N.t } : {}) })))
+  const wear = ({ gloss, from, fuzz, folds, on: [half, low, high, open = 0] = [1, 0, 1] }: ClothFeel) => {
+    u.clothFeel.value.set(gloss, from, fuzz)
+    u.clothOn.value.set(half, low, high, open)
+    m.normalScale.setScalar(folds)
+  }
+  wear(feel)
   m.userData.hashed = true
   const before = m.onBeforeCompile
   m.onBeforeCompile = (sh, r) => {
@@ -763,7 +769,7 @@ if (vPaint.z > 4.5 && vPaint.z < 5.5) diffuseColor.rgb *= caseTint;`)
   }
   const key = m.customProgramCacheKey.bind(m)
   m.customProgramCacheKey = () => `${key()}|folk`
-  return { material: m, face: u.faceOffset, screen: u.screenOffset, caseTint: u.caseTint, cover: u.coverOffset, gloss: u.glossTint }
+  return { material: m, face: u.faceOffset, screen: u.screenOffset, caseTint: u.caseTint, cover: u.coverOffset, gloss: u.glossTint, wear }
 }
 
 // ---- (item 625, the owner's 「客人玩手機的樣子不太像，動畫品質要提升」) a customer on their phone (game/phoneBeats' beats), in the body's
@@ -1749,10 +1755,10 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
   useLayoutEffect(() => {
     const m = fig.mesh
     const was = m.material
-    const { material, face, screen, caseTint, cover, gloss } = folkMaterial(pictures.get(spec.outfit) ?? null, pictures.get(faceKey(spec)) ?? null,
+    const { material, face, screen, caseTint, cover, gloss, wear } = folkMaterial(pictures.get(spec.outfit) ?? null, pictures.get(faceKey(spec)) ?? null,
       spec.hair === 'amaPerm' ? curls() : spec.acc.includes('shawl') ? cloth('knit', '#8a6a9a', [6, 2]) : null, feelOf(spec.outfit))
     m.material = material
-    clothes.current = { mat: material, outfit: pictures.get(spec.outfit) ?? null }
+    clothes.current = { mat: material, outfit: pictures.get(spec.outfit) ?? null, wear }
     fig.face = face
     // (item 1251: their phone's case, theirs; the app on its screen set as they're at it)
     caseTint.value.set(PHONE_CASES[Math.floor(hash(id, 53) * PHONE_CASES.length)])
@@ -1805,7 +1811,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
   const hatRef = useRef<THREE.Group>(null)
   const packRef = useRef<THREE.Group>(null)
   /** (item 623, part three) their material and their clothes' picture (the raincoat's put in its place while they wear one) */
-  const clothes = useRef<{ mat: THREE.MeshToonMaterial; outfit: THREE.Texture | null } | null>(null)
+  const clothes = useRef<{ mat: THREE.MeshToonMaterial; outfit: THREE.Texture | null; wear: (feel: ClothFeel) => void } | null>(null)
   const kasa = useKasa()
   /** (item 1431) how they carry an umbrella furled, tip down (game/guests/rainGear's furledHold): how long it is, where the hand is, how far back it's leant */
   const umbHeld = useMemo(() => {
@@ -3149,11 +3155,11 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
           rain.hood.bindMatrix.multiplyMatrices(HOOD_TO, rain.hood.matrix).multiply(HOOD_FROM)
         }
       }
-      // (the raincoat on: its picture over their clothes' while they wear it)
+      // (the raincoat on: its picture over their clothes' while they wear it, and its vinyl's light (item 1856))
       const cl = clothes.current
       if (cl) {
         const want = ga && ga.coat >= 0 && ga.worn ? coatPictures()?.[ga.coat] ?? cl.outfit : cl.outfit
-        if (want && cl.mat.map !== want) cl.mat.map = want
+        if (want && cl.mat.map !== want) { cl.mat.map = want; cl.wear(wornFeel(spec.outfit, want !== cl.outfit)) }
       }
     }
     // (what's in their hands, shown by its part of the one mesh being its size, hidden by its being nothing)
