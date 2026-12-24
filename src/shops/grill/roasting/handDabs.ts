@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import type { Seasoning } from '@/data/menu'
 import { askDab, dabS, legOf, mostFirst, newDabs, roundOf, stepDabs, type DabAt, type DabHow, type DabLot, type DabRound } from '@/game/staff/dabs'
-import { busyOf } from '@/game/staff/fireActs'
+import { fireRush } from './rush'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { DAB_AT } from '@/scene/people/crewMotionStore'
 import { OWNER_GRILL } from '@/shops/grill/bar'
@@ -194,7 +194,7 @@ function whereIs(p: Piece): DabAt {
  * of it; `tools`, the seasonings' row's (`held`, the one the player has); `far`, how far on each piece is. True while he's at one */
 export function handDabs(f: THREE.Object3D, dt: number, free: boolean, here: boolean, lot: DabLot<Piece, Spice>, tools: readonly RowTool[], held: RowTool | null,
   far: (p: Piece) => number) {
-  const D = DABBING, G = OWNER_GRILL, was = D.now !== null, busy = busyOf(G.over + G.onBoard)
+  const D = DABBING, G = OWNER_GRILL, was = D.now !== null, busy = fireRush()
   there = here
   if (!D.now || D.t === 0) roundOf(busy, ROUND_NOW)
   mostFirst(D, far)

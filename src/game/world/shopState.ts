@@ -4,6 +4,7 @@ import { keep } from '@/game/system/hotKeep'
 import { urgePace } from '@/game/staff/urge'
 import { dozePace } from '@/game/staff/doze'
 import { strainPace } from '@/game/staff/nerve'
+import { rushPace } from '@/game/staff/rushPace'
 import { nudgePace } from '@/game/staff/dozeNudge'
 import { SCOLD_NOW, stungPace } from '@/game/staff/scold'
 import { musicBuffs } from '@/game/world/music'
@@ -140,6 +141,8 @@ export const ATMOS = keep(import.meta.hot, 'ATMOS', { value: 50, pace: 1 })
 export const MUSIC = keep(import.meta.hot, 'MUSIC', { on: false })
 /** when each of the staff was last urged on (performance.now(); game/urge, item 348): quicker a while after */
 export const URGED = keep(import.meta.hot, 'URGED', new Map<string, number>())
+/** (item 1858) how much is waiting on the staff just now (0..1, game/staff/rushPace's shopBusy, eased; GuestBar3D keeps it) */
+export const SHOP_BUSY = keep(import.meta.hot, 'SHOP_BUSY', { value: 0 })
 export const paceOfStaff = (id: string | null | undefined) =>
   !id ? 1 : paceOf(STAFF_TIRED.has(id) ? TIRED_AT : 0, paceBoost({ skills: STAFF_SKILLS.get(id) }, LATE.on)) * (STAFF_BOND.get(id) ?? 1) * ATMOS.pace
     * musicBuffs(MUSIC.on).pace
@@ -148,6 +151,8 @@ export const paceOfStaff = (id: string | null | undefined) =>
     * dozePace(id)
     // (item 1914: the pressure got to them, everything takes them longer)
     * strainPace(id)
+    // (item 1858: brisker the more there's waiting on them)
+    * rushPace(SHOP_BUSY.value)
     // (item 1613: over waking a colleague asleep at theirs, and on the way back, theirs waits too)
     * nudgePace(id)
     // (item 1694: just told off by the owner, they mind their work a while)

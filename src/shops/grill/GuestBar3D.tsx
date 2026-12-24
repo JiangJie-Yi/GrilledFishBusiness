@@ -2,7 +2,9 @@ import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S, prepSeconds, 
 import { nerveBy, servedBy, steadyNow, STRAIN } from '@/game/staff/nerve'
 import { ASK_CARRIER, CARRIER_NO, CARRIER_YES, CLOSE_ASK, ITADAKI, KANPAI, PAY_GO, PAY_THANKS, SEE_OFF, SEE_OFF_SHORT, SERVE, SERVE_CURT, SERVE_WARM, SIDE_BOTH, SIDE_RICE, SIDE_SOUP } from '@/data/talkLines'
 import { pickNow, sayNow } from './staff/talkNow'
-import type { Station } from '@/data/kitchenDishes'
+import { KITCHEN_IDS, type Station } from '@/data/kitchenDishes'
+import { isDish } from '@/game/kitchen/sides'
+import { easeBusy, shopBusy } from '@/game/staff/rushPace'
 import { KitchenDishes, dishOnTray } from '@/shops/grill/kitchen/Stove'
 import { ServedSteam } from './guestbar/servedSteam'
 import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -68,7 +70,7 @@ import { abandoned, askew, leftAs, nextStool, standBehind, STOOL_TIDY_S, tidyAt,
 import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnClear, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { carryHand } from '@/scene/people/cleanTools'
 import { StaffWords, TiredBadges } from '@/shops/grill/staff/StaffWords'
-import { CREW_LOAD, GAZE, HEARING, SPEAKERS, STAFF_GAZE, STAFF_SAY, STAFF_TALK, TILL_TALK, idleTick, paceOfStaff } from '@/game/world/shopState'
+import { CREW_LOAD, GAZE, HEARING, SHOP_BUSY, SPEAKERS, STAFF_GAZE, STAFF_SAY, STAFF_TALK, TILL_TALK, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { crewBreath, crewPace, crewWord, ECHO_BEAT, echoAfter, guestBreath, guestPace, typedMs } from '@/game/world/speechPace'
 import { END_HOLD, WORD_LATE, busyUntil, lineTurn, payBriefly, talkSpeed, type PayLine } from '@/game/money/payTalk'
 /** (item 1526) the person a staff id speaks as (StaffWords' `who`: the till's words go by its role, or the owner's with no cashier) */
@@ -224,7 +226,7 @@ import { looksOf, openRoom, penaltyOf, visitRoom } from '@/game/guests/restroom'
 import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
 import { ownerCoal } from '@/game/kitchen/fireTend'
 import { backAlong, ownerReady, ownerRound, rightTo } from './bar'
-import { HELP_AFTER, HELP_FILL, RUNNER_AFTER, bowlRunGoes, bowlsBeforeFood, bowlsByServers, fetchTurn, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
+import { HELP_AFTER, HELP_FILL, RUNNER_AFTER, bowlRunGoes, bowlsAlone, bowlsBeforeFood, bowlsByServers, fetchTurn, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SETTING_OFF, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED, BASKETS } from './bar'
 import { drawCarried } from './guestbar/carried'
 import { BALL_SHEETS, BALLS_UP, BASKET_S, DISH_GRAB, DISH_S, PAIR_GRAB, PAIR_S, REST_GRAB, REST_S, ballsFor, basketOf, cabinetOvernight, chopsPlace, chopsWashS, onPlace,
@@ -2373,6 +2375,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     mop?: boolean; mopNext?: 'spill' | 'tidy'
     /** (item 1842) sweeping on along the aisle to the next place's stretch without a stop; how long they've been at it (the broom's strokes, all along) and how long they stop at the place
      * they're at for it; how long they've stood by at the bar for whoever's ahead of them at the next place (guestbar/closing's FOLLOW_MOST) */
+    /** (item 1858) on their way back from a customer with nothing in hand: a plate that's ready taken straight from there (foodNext) */
+    onward?: boolean
     sweepOn?: boolean; sweepT?: number; sweepFor?: number; follow?: number
     /** (items 1299, 1303) a drink lying on the floor they've gone to take up and put back (FRIDGE_STOCK.out's), where it goes back (its
      * fridge, shelf and place); how many they've taken up on this round (a mutter over the first, and every third after); once it's in,
@@ -3064,6 +3068,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** how many rows at the serving counter are free now */
   const freeRowsNow = () => { let n = 0; for (let r = 0; r < PASS_MAX; r++) if (rowOpen(r) && !platerHas(r)) n++; return n }
   const passSpot = () => stationIn(BOWL_PASS.front).setY(0)
+  /** (item 1858) whether a customer's first dish off the fire is still to come: a grilled dish among what they've ordered, no plate of theirs on its way to them or before them */
+  const grillToCome = (guest: number) => {
+    const g = guestsRef.current.find((x) => x.id === guest)
+    return !!g && (g.seat ?? -1) >= 0 && !PLATES_OUT.has(g.seat!) && !!g.dishes?.some((id) => (isDish(id) || id === 'NetMochi') && !KITCHEN_IDS.has(id))
+  }
+  /** (item 1858) and whether the bowls asked for are a trip of their own yet (kitchenCrew's bowlsAlone): those the servers fill, kept for that dish to go out with it */
+  const bowlsDue = (x: { guest: number; min?: number }) => !bowlsToServers() || bowlsAlone(minutesNow() - (x.min ?? minutesNow()), grillToCome(x.guest))
   /** the job's next customer: the first whose bowls can be filled now (the rice cooked and some in the pot; the soup hot), sat at the bar;
    * (item 1098) or only the one sat at `at` (their food's ready at the plating place: their bowls filled on the way to it) */
   const nextBowls = (at?: number) => {
@@ -3073,7 +3084,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (what can be had of it now taken out first, the rest left asked for: the soup while the rice is still cooking, or the other way; one
     // not at the bar just now (in the toilet) passed over for the next, not keeping everyone after them waiting)
     // (item 1604: not one's own bowl to be filled again: a server's to go for (againStart), no clean one out of the cabinets for it)
-    const k = BOWLS.want.findIndex((x) => !x.again && ((x.rice && riceOk) || (x.soup && soupOk)) && guestSeat(x.guest) >= 0 && (at === undefined || guestSeat(x.guest) === at))
+    const k = BOWLS.want.findIndex((x) => !x.again && ((x.rice && riceOk) || (x.soup && soupOk)) && guestSeat(x.guest) >= 0 && (at === undefined ? bowlsDue(x) : guestSeat(x.guest) === at))
     if (k < 0) return null
     const w = BOWLS.want[k], seat = guestSeat(w.guest)
     const rice = w.rice && riceOk, soup = w.soup && soupOk
@@ -3087,14 +3098,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const bowlsNow = () => {
     const fill = canFill(WARE.cab)
     const riceOk = RICE.kama.state === 'done' && RICE.rice > 0 && fill.rice, soupOk = soupReady(SOUP.pot, SOUP.left) && fill.soup && !SOUP_HAND.busy
-    return BOWLS.want.some((x) => !x.again && ((x.rice && riceOk) || (x.soup && soupOk)) && guestSeat(x.guest) >= 0)
+    return BOWLS.want.some((x) => !x.again && ((x.rice && riceOk) || (x.soup && soupOk)) && guestSeat(x.guest) >= 0 && bowlsDue(x))
   }
   /** (item 1098) how long (the game's minutes) the customer who's waited longest for bowls that can be filled now has waited since asking
    * for them (-1 none) */
   const fillableWait = () => {
     const fill = canFill(WARE.cab), now = minutesNow()
     const riceOk = RICE.kama.state === 'done' && RICE.rice > 0 && fill.rice, soupOk = soupReady(SOUP.pot, SOUP.left) && fill.soup && !SOUP_HAND.busy
-    return BOWLS.want.reduce((m, x) => (!x.again && ((x.rice && riceOk) || (x.soup && soupOk)) && guestSeat(x.guest) >= 0 ? Math.max(m, now - (x.min ?? now)) : m), -1)
+    return BOWLS.want.reduce((m, x) => (!x.again && ((x.rice && riceOk) || (x.soup && soupOk)) && guestSeat(x.guest) >= 0 && bowlsDue(x) ? Math.max(m, now - (x.min ?? now)) : m), -1)
   }
   /** (item 1098, the owner's 「我覺得打飯 + 味僧湯，可以交給服務員就好，動線規劃好即可。」) whether a customer's rice and soup are the servers'
    * to fill now (kitchenCrew's bowlsByServers): one of them in at their place and not gone home, the owner serving it all, or no crew; with
@@ -6114,6 +6125,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** whether a guest's plate is the small one (item 169): what they ordered all small things, as Roasting says; unknown, the big one */
   const guestsNow = useRef(guests)
+  /** (item 1858) how busy it is as last looked at, SHOP_BUSY on its way to it */
+  const busyTo = useRef(0)
   guestsNow.current = guests
   const kindFor = (id: number | undefined): PlateKind => guestsNow.current.find((x) => x.id === id)?.plate ?? 'round'
   /** (item 1890) the plates the orders on their way want, whoever's waited longest first: those sat at the bar with something to come on a plate and none out to them or
@@ -8345,8 +8358,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // the plates on the move: lifted off the stack in an arc to the seat, and cleared away to the dirty stack
     const step = tick(dt)
     sweep.current += step
+    SHOP_BUSY.value = easeBusy(SHOP_BUSY.value, busyTo.current, step)
     if (sweep.current > 1) {
       sweep.current = 0
+      // (item 1858: how much there is waiting on the staff (rushPace's shopBusy), looked at once a second)
+      busyTo.current = !open || SHOP.leaving ? 0 : shopBusy(guestsRef.current.reduce((n, g) => n + (g.state === 'waiting' && (g.seat ?? -1) >= 0 ? 1 : 0), 0),
+        PLATING.slots.reduce((n, sl) => n + (sl && sl.landed > 0 ? 1 : 0), 0), runs.current.reduce((n, r) => n + (r.phase === 'dirty' ? 1 : 0), 0))
       for (const r of runs.current) {
         if (r.phase !== 'set') continue
         if (!shownRef.current.some((x) => x.seat === r.seat && x.phase !== 'leave')) leftDirty(r)
@@ -10552,6 +10569,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1406: `side`: sideways along the bar, facing it)
       const go = (path: THREE.Vector3[], phase: WaiterPhase, side = false) => {
         w.side = side; w.offBar = AT_SQUARE.has(w.phase); w.queued = 0; w.sweepOn = false; w.follow = 0
+        w.onward = phase === 'back' && (w.phase === 'set' || w.phase === 'bowlSet')
         // (item 1057: the owner serving the floor himself, setting off from his place (hidden there till now))
         const setsOff = ownerServes && w.phase === 'idle'
         // (item 1843: he and a cook lent to the floor, turned to their way first (walk); item 1848: and the floor's own, from their place and from what they've stood at with nothing in hand)
@@ -11560,6 +11578,30 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (!path.length || path[path.length - 1].distanceTo(to) > 0.02) path.push(to.clone())
         go(path, b.rice ? 'toRiceFill' : 'toSoupFill')
       }
+      /** (item 1889) the dishes' server's call to the sink before the food, if there's one (game/service/plates' sinkFirst) */
+      const sinkCall = () => {
+        if (!open || SHOP.leaving || wi === H) return null
+        const food = runs.current.filter((r) => r.phase === 'ready').length - waiters.current.filter((x) => x.phase === 'fetch' || x.phase === 'pickup').length
+        return sinkFirst({ duty, servers: nServers, sinkFree: sinkFree(wi), food, ...sinkSplit(SINK.kinds, dirty.current, pileLeft(PILE.n, dirty.current)), bowls: bowlCount(WARE.sink), dryer: DRYER, washer: wareCount(WARE.washer), drain: DRAIN.n })
+      }
+      /** whether a customer's rice and soup are this one's to fill now */
+      const fillsNow = () => !!STATION_OBJ.group && !SHOP.leaving && open && (duty !== 'dish' || nServers < 2) && !bowlJob.current && BOWLS.want.some((x) => !x.again) && bowlsToServers()
+      /** for what's ready at the plating place's slot `k`: its customer's bowls filled on the way to it, if they've any to fill (item 1098), else straight to it */
+      const toFood = (k: number) => {
+        const b = fillsNow() ? nextBowls(PLATING.slots[k]!.seat) : null
+        if (b) { fillFor(b, k); return }
+        w.slot = k
+        w.seat = PLATING.slots[k]!.seat
+        go(kitchenRoute(w.pos, pickupSpot), 'fetch')
+      }
+      /** (item 1858) in through their gate on the way back, nothing in hand: what's ready to carry gone straight to from there, unless something goes before it (glass on the
+       * floor, a takeaway's customer waiting, the sink). It was home first, and out again from there */
+      const foodNext = () => {
+        const k = readySlot()
+        if (k < 0 || SPILLS.list.some((x) => x.by === null) || TAKEOUT.orders.some(boxDue) || sinkCall()) return false
+        toFood(k)
+        return true
+      }
       /** (item 1604, おかわり) a customer at the bar who's asked for their bowl filled again (BOWLS.want's `again`, Roasting), the first asked
        * whose bowl's at their place: claimed, and out to their place for it (the rice cooked and some in the pot). Whether they went */
       const againStart = () => {
@@ -11829,11 +11871,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1889, the owner's 「洗碗機我看到都忽略」: the dishes' server to the sink first, when there's a load for the washer or it's done (game/service/plates'
           // sinkFirst): it was asked after the food (nextChore's), and all evening there was food)
           const split = sinkSplit(SINK.kinds, dirty.current, pileLeft(PILE.n, dirty.current))
-          if (open && !SHOP.leaving && wi !== H) {
-            const food = runs.current.filter((r) => r.phase === 'ready').length - waiters.current.filter((x) => x.phase === 'fetch' || x.phase === 'pickup').length
-            const at = sinkFirst({ duty, servers: nServers, sinkFree: sinkFree(wi), food, ...split, bowls: bowlCount(WARE.sink), dryer: DRYER, washer: wareCount(WARE.washer), drain: DRAIN.n })
-            if (at) { go(kitchenRoute(home.at, at === 'handwash' ? washSpot() : washerSpot()), at === 'unload' ? 'unloadGo' : at === 'wash' ? 'washGo' : 'handGo'); return }
-          }
+          const at = sinkCall()
+          if (at) { go(kitchenRoute(home.at, at === 'handwash' ? washSpot() : washerSpot()), at === 'unload' ? 'unloadGo' : at === 'wash' ? 'washGo' : 'handGo'); return }
           const ready = SHOP.leaving ? -1 : readySlot()
           const bowlsWait = SHOP.leaving || !STATION_OBJ.group ? -1
             : passQ.current.reduce((m, b) => (b.server === undefined && guestSits(b.guest, b.seat) ? Math.max(m, b.wait) : m), -1)
@@ -11847,21 +11886,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // carry out apart from the food: the customer whose food's ready with their bowls to fill has them filled on the way to it and goes
           // out with both on one tray; others' as soon as there's nothing ready to carry, or ahead of what's plated that's waited less
           // (kitchenCrew's bowlsBeforeFood))
-          const fills = !!STATION_OBJ.group && !SHOP.leaving && open && (duty !== 'dish' || nServers < 2) && !bowlJob.current && BOWLS.want.some((x) => !x.again) && bowlsToServers()
-          if (fills && ready >= 0) {
-            const b = nextBowls(PLATING.slots[ready]!.seat)
-            if (b) { fillFor(b, ready); return }
-          }
-          if (fills && bowlsBeforeFood(fillableWait(), ready >= 0 ? firstFor.current[ready] : -1)) {
+          // (item 1858: theirs go out with their first dish off the fire, on the one tray; a trip of their own only once it's come without them, or it's long in coming (bowlsDue):
+          // asked for as they sit down, they'd always waited the longer, and went ahead of whatever stood ready)
+          if (ready >= 0 && fillsNow() && BOWLS.want.some((x) => !x.again && guestSeat(x.guest) === PLATING.slots[ready]!.seat)) { toFood(ready); return }
+          if (fillsNow() && bowlsBeforeFood(fillableWait(), ready >= 0 ? firstFor.current[ready] : -1)) {
             const b = nextBowls()
             if (b) { fillFor(b); return }
           }
-          if (ready >= 0) {
-            w.slot = ready
-            w.seat = PLATING.slots[ready]!.seat
-            go(fetchPath(wi), 'fetch')
-            return
-          }
+          if (ready >= 0) { toFood(ready); return }
           // (items 1299, 1303, the owner's 「若他發現地上有其他飲品他會放回去」「服務員看到也會把飲料放回去，並低咕唸」: a drink lying on the
           // floor before the fridges (taken out and dropped or thrown there, not broken; one on a table is left): a server with no food ready
           // to carry out (either of them, the one at the dishes too), or the owner serving the floor himself, goes to it empty-handed, takes
@@ -13092,6 +13124,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         // (back the shortest way to their place, in through their gate)
         else if (!winds || !onFromSeat(hereN)) go(backPath(wi, w.seat).slice(0, -1).concat(w.pos.clone()), 'back')
+      } else if (w.phase === 'back' && w.onward && open && !SHOP.leaving && !due && !w.out && wi !== H && !offToday(wi) && !ownerServes && inKitchenAt(w.pos) && foodNext()) {
+        // (item 1858: off to it already)
       } else if (w.phase === 'back') {
         // (item 1406: and waiting on it for another at the bar, as on any way of theirs)
         // (item 1459: and a step outside their gate while someone's coming out through it, or just ahead going in; walked from its end (12-11:

@@ -4,18 +4,19 @@
 // (OWNER_GRILL). What's in the teeth goes where they are as they're drawn (staff/bossTongs' holdTongs), never ahead of them nor after them; and
 // they're aimed all the way: put at the end of it in the first frame of the setting down, the whole skewer went a metre and more with them.
 import * as THREE from 'three'
-import { busyOf, CARRY_S, carryAt, carryFree, FLIP_S, flipAt, flipFree, handPace, type CarryPhase } from '@/game/staff/fireActs'
+import { CARRY_S, carryAt, carryFree, FLIP_S, flipAt, flipFree, type CarryPhase } from '@/game/staff/fireActs'
 import { carryWay, coast, handOver, lineWay, newSweep, overAll, paceOver, RACK, reachS, reachUp, reachWay, rolled, setSweep, shoulderTo, sideways, sweepK, turnTo, type Standing } from '@/game/staff/tongsWay'
 import { ALONG, COOK_NOTCH, FIRE_SHIFT, LAY, OWNER_GRILL } from '@/shops/grill/bar'
 import { TONGS_AIM, TONGS_TIP } from '@/shops/grill/staff/bossTongs'
 import { CARRY_LEAN, CARRY_STEP, CHEF_CARRY } from './crew'
 import { CHEF_AT, NOTCH_STEP } from './kitchen'
 import type { Piece } from './piece'
+import { hurry } from './rush'
 
 const soft = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x) }
 const UP = new THREE.Vector3(0, 1, 0)
-/** (item 1858) how long he's about each reach and each way over, of what it takes him at his ease, by what's on the fire and waiting on the board */
-export const hurry = () => handPace(busyOf(OWNER_GRILL.over + OWNER_GRILL.onBoard))
+/** (s, item 1858) as quick as a reach gets, however much he hurries: any less and his hand's there in a frame or two */
+const REACH_LEAST = 0.2
 
 /** (item 1732) a skewer taken just under what's on it along its rod, at the least TONG_UP_MIN (the world's) up the rod from its end in the salt, at the
  * most TONG_UP_MOST of its length. Item 1829: so far under it (TONG_UNDER, the least and the most) that the tongs, coming at it from over it
@@ -336,7 +337,7 @@ export function setOff(p: Piece, h: TongHold, pos: THREE.Vector3, q: THREE.Quate
   NOW.from.copy(TEETH.at); NOW.v.copy(TEETH.v); NOW.him.copy(CHEF_CARRY.stand)
   gripTo(p, h, q, G).add(pos)
   const quick = hurry()
-  NOW.s = reachS(NOW.him, NOW.from, G) * quick; NOW.up = reachUp(NOW.him, NOW.from, G, standing(all, p, rack))
+  NOW.s = Math.max(REACH_LEAST, reachS(NOW.him, NOW.from, G) * quick); NOW.up = reachUp(NOW.him, NOW.from, G, standing(all, p, rack))
   NOW.round0 = h.u ? sideways(shoulderTo(NOW.him, G, M), G, lineOf(p, h, q, UP, L)) : 0
   TONGS_AIM.by = Math.max(0.24 * quick, NOW.s * 0.85)
   return NOW.s
