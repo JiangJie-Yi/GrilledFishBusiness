@@ -2,7 +2,8 @@
 // deep front to back, and how far back on the head it sits, so that nothing under it comes out through its cloth. Measured off
 // public/models/folk.glb's Folk_hair_* and Folk_acc_* against raincoat.glb's CoatHood (tests/e2e/_hoodfit1823.mjs, outside git): each half a
 // centimetre in from it at the least; two tails and a gyaru's curls are let hang out by the cheeks (a hood that took them in would be half the
-// size again of the head). Those not named here go under it as it's made (a crop, a bun, a tail)
+// size again of the head). Those not named here go under it as it's made (a crop, a low bun). (Item 1856: the plain hairstyles made again lock by
+// lock, measured again: long hair comes out from under it over their back)
 
 /** the hood's size (`k`: times as made, about the neck), its depth (`deep`: times that, front to back) and how far back it sits (`back`: radians
  * about the nape); pushed back off the head, whether it's seen lying on their shoulders (`lies`: not with something worn on the back there,
@@ -10,7 +11,7 @@
 export type HoodFit = { k: number; deep: number; back: number; lies: boolean }
 
 /** the hairstyles it's bigger for; the bōsōzoku's pompadour stands up out of it in front, the hood pushed back behind it */
-const HAIR_K: Readonly<Record<string, number>> = { bob: 1.03, perm: 1.1, amaPerm: 1.21, spiky: 1.05, long: 1.04, gyaru: 1.2, twin: 1.2, pomp: 1.16, pompBig: 1.14 }
+const HAIR_K: Readonly<Record<string, number>> = { bob: 1.1, bunHigh: 1.03, pony: 1.08, perm: 1.1, amaPerm: 1.21, spiky: 1.05, long: 1.06, gyaru: 1.2, twin: 1.2, pomp: 1.16, pompBig: 1.14 }
 const HAIR_BACK: Readonly<Record<string, number>> = { pompBig: 0.35 }
 /** and what's worn on the head, the hood up over it: the hard hat, the market's and the taxi driver's caps (their peaks out in front of it), a child's
  * school hat, the sun hat, headphones */

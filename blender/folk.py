@@ -32,6 +32,7 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import folkhair  # noqa: E402
 from common import pbr, export_dish, ladder_fill, edo_pattern, sleeve, sleeve_band, hair_picture, normals_of, scallop  # noqa: E402
 import wardrobe  # noqa: E402
 
@@ -144,6 +145,9 @@ M = {
     "gbag": pbr("FolkGuitarBag", lin("#363b45"), rough=0.85),
     "gzip": pbr("FolkGuitarZip", lin("#a3a8ae"), rough=0.45),
     "gweb": pbr("FolkGuitarWeb", lin("#1d1f23"), rough=0.8),
+    # (item 1856: the bag's leather, and a badge)
+    "gtan": pbr("FolkGuitarTan", lin("#9a6a3c"), rough=0.6),
+    "gpin": pbr("FolkGuitarPin", lin("#7fc6c0"), rough=0.4),
     "canvas": pbr("FolkCanvas", lin("#d8cba8"), rough=0.9),
     "leek": pbr("FolkLeek", lin("#4a8a3a"), rough=0.6),
     # (item 1864: down inside a shopping bag's mouth)
@@ -482,10 +486,6 @@ def crown(name="crown", fringe=False):
     return cut_sphere(name, R + HT * 1.4, M["hair"], [(co, no)], seg=10, rings=7, whorl=True)
 
 
-def side_locks(length=0.13, at_e=0.3):
-    return [tuft(f"side{sd}", head_at(sd * 1.22, at_e, 0.006), Vector((sd * 0.08, -1, 0.12)), 0.03, length, M["hair"], 0.5) for sd in (-1, 1)]
-
-
 from mathutils.bvhtree import BVHTree  # noqa: E402
 
 
@@ -532,18 +532,10 @@ def style(name, objs):
     return join(objs, f"Folk_hair_{name}")
 
 
-style("crop", [back_shell(), crown()])
-style("part", [back_shell(), crown(), tuft("partlock", head_at(0.55, 0.62, -0.004), head_at(-0.2, 0.46, 0.014) - head_at(0.55, 0.62, -0.004), 0.05, 0.2, M["hair"], 0.35)])
-# (long: down the back past the shoulders, a lock before each ear down to the chest)
-long_back = lathe("longback", [(C.y + 0.05, R + 0.016), (C.y - 0.08, R + 0.018), (C.y - 0.2, 0.25), (C.y - 0.4, 0.22)],
-                  M["hair"], seg=7, a0=math.pi * 0.58, a1=math.pi * 1.42, solid=0.018)
-style("long", [back_shell(nape=-0.25), crown(fringe=True), long_back] + side_locks(0.3, 0.2))
-# (bob: cut level with the chin all round but the face)
-bob = lathe("bobshell", [(C.y + 0.12, R + 0.02), (C.y, R + 0.026), (C.y - 0.12, R + 0.02), (C.y - 0.16, R - 0.01)],
-            M["hair"], seg=10, a0=math.pi * 0.32, a1=math.pi * 1.68, solid=0.016)
-style("bob", [back_shell(), crown(fringe=True), bob])
-style("bunLow", [back_shell(nape=-0.2), crown(fringe=True), sphere("bunlo", head_at(math.pi, -0.05, 0.03), 0.075, M["hair"], seg=8, rings=4)] + side_locks())
-style("bunHigh", [back_shell(nape=-0.2), crown(fringe=True), sphere("bunhi", head_at(math.pi, 0.62, 0.05), 0.085, M["hair"], seg=8, rings=4, scale=(1.1, 0.9, 0.85))] + side_locks())
+# (item 1856) the plain styles, lock by lock (folkhair.py): a head's hair one shut shell of broad locks, its ends the fringe, what hangs a lock at a time (they were two balls cut by planes
+# and a few cones)
+for _st in ("crop", "part", "long", "bob", "bunLow", "bunHigh", "pony", "kid"):
+    style(_st, folkhair.make(_st, C, R, P, M["hair"], M["red"], lambda o: None))
 # (twin tails, tied high either side)
 # ---- (item 1760, the owner's 「這幾個地方看起來很怪」「且髮絲不順」, seen from above and in front: each tail was a short cone stuck straight out
 # of the side of the head over the ear, a red ball on its root, so from above they were two pale spikes poking out through the hair) each tail
@@ -634,8 +626,6 @@ def scrunchie(sd):
 twin = [twin_tail(sd) for sd in (-1, 1)]
 ties = [scrunchie(sd) for sd in (-1, 1)]
 style("twin", [back_shell(), crown(fringe=True)] + twin + ties)
-pony = tuft("pony", head_at(math.pi, 0.45, 0.02), Vector((0, -1, -0.35)), 0.06, 0.32, M["hair"], 0.75)
-style("pony", [back_shell(), crown(fringe=True), pony, sphere("ponytie", head_at(math.pi, 0.45, 0.03), 0.024, M["red"], seg=6, rings=3)])
 def perm_shell(name="perm"):
     """a grandmother's perm (the owner: seventeen balls stuck on, each inked round, looked odd): one soft, full shell over the crown, the
     sides and the back, as a set perm sits, cut by one tilted plane, so its edge is a smooth line from over the brows in front, past the
@@ -799,7 +789,8 @@ POMP_N = POMP_A.cross(Vector((1.0, 0.0, 0.0)))
 POMP_LINE = [(0, 23.0), (16, 24.0), (28, 33.0), (36, 33.0), (46, 21.0), (54, 8.0), (60, -2.0), (66, -60.0), (125, -60.0), (140, -27.0),
              (158, -31.0), (172, -37.0), (180, -40.0)]
 # (hairs whose edges aren't cut into lock tips (scallop, at the end): the pompadours', combed back clean, their tail a point)
-HAIR_UNCUT = set()
+# (the locks of folkhair.py have ends of their own)
+HAIR_UNCUT = {f"Folk_hair_{n}" for n in folkhair.STYLES}
 
 
 def pomp_line(b):
@@ -1008,8 +999,6 @@ SPIKY = (
 )
 spikes = [clump(f"spike{k}", frm, to, r) for k, (frm, to, r) in enumerate(SPIKY)]
 style("spiky", [back_shell(), crown()] + spikes)
-# (no tuft standing up off the crown: every schoolchild wears the yellow cap, and it stood up through it (the owner saw))
-style("kid", [back_shell(), crown(fringe=True)])
 def hair_cap(name, hairline, seg=14, rings=4, full=0.02):
     """a cap of hair in clean quads: every column from the crown down to the hairline (`hairline(bearing)` its elevation there, bearing 0 the
     front), a little off the head and fuller over the top, drawn in to the scalp along its edge so it sits on the head there; a ring of
@@ -1829,14 +1818,16 @@ def gbox(name, lo, hi, mat):
     return from_bm(name, bm, mat, smooth=False)
 
 
-def gslab(name, ring2d, z0, z1, mat):
+def gslab(name, ring2d, z0, z1, mat, back=True):
     """a slab in the guitar's frame between depths z0 and z1 on an outline (x, y) given round it, its faces laddered across (each point to
-    the one opposite: the outline's first point and the one half way round at its two ends), never fanned into a point"""
+    the one opposite: the outline's first point and the one half way round at its two ends), never fanned into a point; `back`: the far face too (none where it
+    lies on something)"""
     bm = bmesh.new()
     fr = [bm.verts.new(P(*gpt(x, y, z0))) for x, y in ring2d]
     bk = [bm.verts.new(P(*gpt(x, y, z1))) for x, y in ring2d]
     ladder_fill(bm, fr)
-    ladder_fill(bm, [bk[0]] + bk[:0:-1])   # (turned the other way round, its foot still first: the same rungs)
+    if back:
+        ladder_fill(bm, [bk[0]] + bk[:0:-1])   # (turned the other way round, its foot still first: the same rungs)
     n = len(ring2d)
     for k in range(n):
         bm.faces.new((fr[k], fr[(k + 1) % n], bk[(k + 1) % n], bk[k]))
@@ -1865,28 +1856,69 @@ HOLE_Y = 0.62 * GL
 NK0, NK1 = GL - 0.02, GL + 0.4
 HD1 = NK1 + 0.14
 # (item 1121, the owner's 「應該要背吉他袋」: the guitar in its gig bag, as it's carried (item 464 had it out of its bag: that bag was two black
-# balls and a bar, 「吉他也太簡陋了」): a padded bag on the guitar's own outline, BAG out round it and as much thicker each side; its neck in
-# the bag's sleeve, its head in a wider pocket; a zip round its edge at its middle, 2 mm proud of its side; a zipped pocket on its front over
-# the lower bout; slung as the guitar was, on black webbing)
-BAG = 0.012
+# balls and a bar, 「吉他也太簡陋了」); item 1856, the owner's 「Level 再提升些(吉他造型…)」: it was two flat boards and two boxes. A padded bag on the
+# guitar's own outline, BAG out round it and as much thicker each side, its faces' edges eased (PAD in from the side, as much through); its neck's
+# sleeve widening into the shoulders and out again over the head; one zip round all of it, 2 mm proud of its side; a tan leather foot and collar;
+# a pocket over the lower bout with its own zip, and his band's badges on it; slung as the guitar was, on black webbing)
+BAG, PAD = 0.012, 0.015
 ZF = -GD / 2 - BAG                                    # (the bag's front face, out from his back)
-_bb = gslab("gbb", gring(-BAG), ZF, GD / 2 + BAG, M["gbag"])
-_bz = gslab("gbz", gring(-BAG - 0.002), -0.002, 0.002, M["gzip"])
-# (padded: round its sides smooth, its two faces flat, the edge between them sharp (its sides turn 20 degrees at most from one face to the
-# next, the faces 90 from the sides))
-for _o in (_bb, _bz):
+
+
+def gpad(name, ring2d, inner, zf, zm, zb, mat, back=True):
+    """a padded slab in the guitar's frame: its front face `inner` at depth zf, eased out to `ring2d` at zm, straight back to zb"""
+    bm = bmesh.new()
+    rows = [[bm.verts.new(P(*gpt(x, y, z))) for x, y in ring] for ring, z in ((inner, zf), (ring2d, zm), (ring2d, zb))]
+    ladder_fill(bm, rows[0])
+    if back:
+        ladder_fill(bm, [rows[2][0]] + rows[2][:0:-1])
+    n = len(ring2d)
+    for a, b in zip(rows, rows[1:]):
+        for k in range(n):
+            bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]))
+    o = from_bm(name, bm, mat, smooth=True)
+    o.data.set_sharp_from_angle(angle=math.radians(50))
+    return o
+
+
+def gsym(side):
+    """an outline from its foot up its one side (`side`: half its width, how high), over its top and down the other"""
+    return [(0.0, side[0][1])] + [(-w, y) for w, y in side] + [(0.0, side[-1][1])] + [(w, y) for w, y in side[::-1]]
+
+
+def gin(ring, d):
+    """an outline drawn in by `d` toward its middle line and its ends"""
+    lo, hi = min(y for _, y in ring), max(y for _, y in ring)
+    return [(math.copysign(max(0.003, abs(x) - d), x) if x else 0.0, min(hi - d, max(lo + d, y))) for x, y in ring]
+
+
+_nr = gsym([(0.056, NK0 - 0.03), (0.045, NK0 + 0.05), (0.036, NK0 + 0.13), (0.034, NK1 - 0.02), (0.053, NK1 + 0.025), (0.051, HD1 - 0.012), (0.03, HD1 + 0.02)])
+_bb = gpad("gbb", gring(-BAG), gring(-BAG + PAD), ZF, ZF + PAD * 0.8, GD / 2 + BAG, M["gbag"])
+_bn = gpad("gbn", _nr, gin(_nr, 0.01), ZF + 0.004, ZF + 0.013, -GD / 2 + 0.042, M["gbag"])
+_bz = gslab("gbz", gring(-BAG - 0.002), -0.002, 0.002, M["gzip"], False)
+_nz = gslab("gnz", [(x * 1.03 + math.copysign(0.0015, x) if x else 0.0, y + (0.002 if y > HD1 else 0.0)) for x, y in _nr], -0.002, 0.002, M["gzip"], False)
+for _o in (_bz, _nz):
     for _f in _o.data.polygons:
         _f.use_smooth = True
     _o.data.set_sharp_from_angle(angle=math.radians(50))
-_bn = gbox("gbn", (-0.036, NK0 - 0.02, ZF + 0.002), (0.036, NK1, -GD / 2 + 0.042), M["gbag"])
-_bh = gbox("gbh", (-0.052, NK1 - 0.004, ZF + 0.004), (0.052, HD1 + 0.02, -GD / 2 + 0.034), M["gbag"])
-_bp = gbox("gbp", (-0.085, 0.07 * GL, ZF - 0.014), (0.085, 0.36 * GL, ZF), M["gbag"])
-_bpz = gbox("gbpz", (-0.075, 0.36 * GL - 0.012, ZF - 0.0155), (0.075, 0.36 * GL - 0.006, ZF - 0.0138), M["gzip"])
+# (its foot, what it's stood down on, and where the neck goes in: leather, over the nylon by 2.5 mm)
+_lo = [(x, y) for x, y in gring(-BAG - 0.0025)]
+_fy = 0.085 * GL
+_fr = gsym([(-x, y) for x, y in _lo if x < 0 and y < _fy] + [(max(-x for x, y in _lo if y < 0.16 * GL) - 0.004, _fy)])
+_bf = gpad("gbf", _fr, [(x * 0.93, y + 0.012 if y < _fy - 0.001 else y) for x, y in _fr], ZF - 0.0025, ZF + 0.011, GD / 2 + BAG + 0.0025, M["gtan"])
+_cr = gsym([(0.05, NK0 + 0.034), (0.0465, NK0 + 0.062)])
+_bc = gslab("gbc", _cr, ZF + 0.0015, -GD / 2 + 0.0445, M["gtan"])
+# (its pocket: rounded at its corners, eased as the bag is, the zip along its top)
+_pr = gsym([(0.06, 0.11 * GL), (0.08, 0.15 * GL), (0.084, 0.33 * GL), (0.07, 0.385 * GL)])
+_bp = gpad("gbp", _pr, gin(_pr, 0.008), ZF - 0.015, ZF - 0.009, ZF + 0.001, M["gbag"], False)
+_bpz = gbox("gbpz", (-0.066, 0.345 * GL, ZF - 0.0165), (0.066, 0.345 * GL + 0.005, ZF - 0.0145), M["gzip"])
+# (three badges pinned to it, no two alike)
+_pins = [gslab(f"gpin{_k}", [(_x + a, _y + b) for a, b in gdisc(_r, 0.0, 8)], ZF - 0.0185, ZF - 0.0145, M[_m], False)
+         for _k, (_x, _y, _r, _m) in enumerate(((-0.05, 0.265 * GL, 0.0145, "red"), (-0.018, 0.225 * GL, 0.0105, "gold"), (0.048, 0.18 * GL, 0.0125, "gpin")))]
 # (its strap: from the neck's foot up over his shoulder, across his chest, round his far hip to the bag's foot)
 _gs = tube("gts", [gpt(0.02, NK0 + 0.01, -GD / 2 + 0.03) + Vector((0.0, 0.0, 0.03)), Vector((0.15, 0.6, -0.17)), on_body(0.11, 0.55, 0.008),
                    on_body(-0.04, 0.4, 0.008), on_body(-0.19, 0.26, 0.008), Vector((-0.21, 0.2, -0.2)), gpt(0.0, -0.004 - BAG, 0.0)],
            0.012, M["gweb"], most=7)
-acc("guitar", [_bb, _bz, _bn, _bh, _bp, _bpz])
+acc("guitar", [_bb, _bn, _bz, _nz, _bf, _bc, _bp, _bpz] + _pins)
 acc("guitarBelts", [_gs])
 # (item 1864, the owner's 「不管是提菜籃還是拎菜籃，都得符合實際與邏輯」: the mother's shopping bag and the Taiwanese grandmother's 茄芷袋 hung
 # in the air behind her arm, its handle a loop up over nothing, her hand on none of it. Now each is carried in the hand: made here where it hangs
@@ -2373,8 +2405,8 @@ def more_outfits(kind, n):
         dim(img, np.abs(V - WAIST) < 0.012, 0.25)
     elif kind == "bosozoku":
         # (a sukajan: the satin jacket, its ribbed hem and collar in stripes, an embroidered tiger's head on his back, a small one on his chest)
+        # (item 1856: the light on satin, rubber and leather no longer painted on in slanting stripes: the game's own, scene/people/clothFeel)
         img = fill(["#1c2a4a", "#7a1e2a"][c])
-        lift(img, np.abs(((U + V * 0.5) % 0.25) - 0.12) < 0.03, 0.1)
         for v0, v1 in ((0.0, 0.07), (NECK - 0.03, 1.0)):
             m = (V >= v0) & (V < v1)
             put(img, m, "#1a1a1e")
@@ -2535,7 +2567,6 @@ def more_outfits(kind, n):
             img = fill(["#2a3550", "#5a5a5e"][c])
             ap = apron_mask(0.21, 0.74, 0.15)
             put(img, ap, ["#2a4a3a", "#1c1c20"][c])
-            lift(img, ap & (np.abs(((U * 3 + V) % 0.4) - 0.2) < 0.02), 0.18)
             dim(img, ap & (np.abs(np.abs(DU) - 0.21) < 0.004) & (V < WAIST + 0.04), 0.3)
             for sd in (-1, 1):
                 put(img, (np.abs(DU - sd * 0.03) < 0.004) & (V > 0.74) & (V < NECK - 0.02), "#d8d8d0")
@@ -2548,7 +2579,6 @@ def more_outfits(kind, n):
             dim(img, vest & (((V / 0.05) % 1.0) < 0.12), 0.3)
             zipper(img, 0.06, NECK - 0.02, WAIST)
             put(img, V < WAIST + 0.02, "#1c1c20")
-            lift(img, (V < WAIST + 0.02) & (np.abs(((U * 3 + V) % 0.4) - 0.2) < 0.02), 0.15)
     elif kind == "bandman":
         if n < 2:
             # (the rider's jacket: black leather, its zip slanting across, silver studs at its collar; a white band tee under it; black jeans)
@@ -2558,7 +2588,6 @@ def more_outfits(kind, n):
             put(img, bolt, ["#1a1a1e", "#f2f0ea"][c])
             zline = np.abs(DU - (0.03 + (V - 0.4) * 0.12)) < 0.004
             put(img, zline & (V > WAIST - 0.02) & (V < NECK - 0.02), "#c8ccd0")
-            lift(img, (np.abs(((U + V * 0.3) % 0.18) - 0.09) < 0.01) & (V > WAIST), 0.12)
             for k_ in range(5):
                 put(img, np.hypot(DU - (-0.1 + k_ * 0.05), (V - (NECK - 0.03)) * 0.42) < 0.006, "#d8dce0")
             put(img, V < WAIST - 0.02, "#22242a")

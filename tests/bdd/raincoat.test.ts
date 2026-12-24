@@ -108,9 +108,9 @@ feature('穿雨衣的客人，在玄關脫下、抖一抖、掛起來（第 1688
   })
 
   scenario('每一種髮型、每一頂帽子上都戴得了雨衣的帽子', ({ then, and }) => {
-    then('短髮、包頭、馬尾：帽子照原本的大小', () => { for (const h of ['crop', 'part', 'kid', 'bald', 'bunLow', 'bunHigh', 'pony']) expect(hoodFit(h, [])).toEqual({ k: 1, deep: 1, back: 0, lies: true }) })
-    and('鮑伯頭、捲髮、雙馬尾、飛機頭的帽子做大一些，但不超過四分之一', () => {
-      for (const h of ['bob', 'perm', 'amaPerm', 'twin', 'gyaru', 'pomp', 'spiky', 'long']) { expect(hoodFit(h, []).k, h).toBeGreaterThan(1); expect(hoodFit(h, []).k, h).toBeLessThanOrEqual(1.25) }
+    then('短髮、低包頭：帽子照原本的大小', () => { for (const h of ['crop', 'part', 'kid', 'bald', 'bunLow']) expect(hoodFit(h, [])).toEqual({ k: 1, deep: 1, back: 0, lies: true }) })
+    and('鮑伯頭、馬尾、高包頭、捲髮、雙馬尾、飛機頭的帽子做大一些，但不超過四分之一', () => {
+      for (const h of ['bob', 'pony', 'bunHigh', 'perm', 'amaPerm', 'twin', 'gyaru', 'pomp', 'spiky', 'long']) { expect(hoodFit(h, []).k, h).toBeGreaterThan(1); expect(hoodFit(h, []).k, h).toBeLessThanOrEqual(1.25) }
     })
     and('暴走族的大飛機頭壓不下去：帽子推到飛機頭後面', () => { expect(hoodFit('pompBig', ['hachimaki']).back).toBeGreaterThan(0.2) })
     and('戴工地帽、鴨舌帽、小學生帽的，雨衣帽子套在外面，跟頭髮比取大的那一個', () => {
