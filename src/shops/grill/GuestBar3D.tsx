@@ -7948,7 +7948,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           A.angry = A.out && !s.cat && guestsRef.current.find((x) => x.id === s.id)?.state === 'angry'
           // (item 1764's review: none over to it in the rain, nor under a folding one; one at it as it came on has theirs up as they're up from it
           // (below), stood by it till it's open, their walk back to their way held (A.dt))
-          A.hurry = SHOP.hurry || !!s.gear || !!s.foldOut || wetNow(RAIN_NOW.k); A.queue = false
+          A.hurry = SHOP.hurry || !!s.gear || !!s.foldOut || wetNow(RAIN_NOW.k)
+          // (item 1744b: by the door, not while others are on their way in)
+          A.queue = A.out && !s.cat && othersComing(shown, s, doorLead.waitD)
           A.v = v; A.dt = s.cat?.stage === 'back' && lateUp(s) ? 0 : tick(dt); A.now = clock.current
           if (guestCat(s, g, 'leave', A)) onSay?.('guest', catWord(lang), s.id)
         }

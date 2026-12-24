@@ -119,6 +119,8 @@ export const GALLOP = 2.0 * CAT_SCALE, GALLOP_STRIDE = 0.6 * CAT_SCALE, CREEP_ST
 export const RAIN_TROT = 1.0 * CAT_SCALE
 /** how far along its way it fades in from where it comes in, and out to where it goes */
 export const FADE_LEN = 0.35
+// (item 1744b: the front's straight, reused each frame)
+const PET_ENDS: [number, number] = [0, 0]
 /** the longest it waits for someone in its way before it turns back (s) */
 const WAIT_MOST = 9
 /** what it's called, by its coat */
@@ -2075,7 +2077,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       at.y = catGround(at.x, at.z)
       return par.localToWorld(at).y
     }
-    return () => { CAT_FEED.groundW = null; CAT_FEED.call = false; CAT_PET.ok = false }
+    return () => { CAT_FEED.groundW = null; CAT_FEED.call = false; CAT_PET.ok = CAT_PET.guestOk = false }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fig])
 
@@ -2645,7 +2647,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     if (run.current?.beg) begOver(run.current)
     // (item 1680: none out to be stroked; one he was coming to gone)
     if (run.current?.pet || CAT_PET.coming) CAT_PET.gone = true
-    CAT_PET.ok = false
+    CAT_PET.ok = CAT_PET.guestOk = false
     run.current = null
     CATS_OUT.visit = false
     CAT_FEED.sat = 0
@@ -3004,7 +3006,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     if (took.current && !run.current) { took.current = false; hand.current.off?.() }
     if (nextAt.current === null) nextAt.current = now + FIRST_CAT[0] + Math.random() * (FIRST_CAT[1] - FIRST_CAT[0])
     if (!run.current) {
-      CAT_PET.ok = false
+      CAT_PET.ok = CAT_PET.guestOk = false
       if (CAT_PET.coming) CAT_PET.gone = true
       // (item 1208: none while two are fighting out there, nor for a while after; item 1225: none while the plate's left out there for him
       // to fetch)
@@ -3034,7 +3036,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     if (took.current && !r.lift) { took.current = false; if (hand.current.on) takeUp(r, three.camera) }
     if (r.lift) {
       // (item 1680: taken up while he was coming to stroke it: he goes on with his round)
-      CAT_PET.ok = false
+      CAT_PET.ok = CAT_PET.guestOk = false
       if (r.pet) { r.pet = null; CAT_PET.gone = true }
       liftOn(r, r.lift, Math.min(dt0, 0.05), dt, three.camera, three.gl.domElement); return
     }
@@ -3323,18 +3325,24 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       const front = Math.abs(tmp.a.y - street.laneZ) < 0.02 && tmp.a.x >= street.sideX[0] + street.round && tmp.a.x <= street.sideX[1] - street.round
       let ok = front && stopOk && r.doing !== 'trot' && r.doing !== 'shelter' && !r.beg && !r.perch && !r.play && !r.shelter && !r.hurry && !wt.on && !r.fright
         && Math.abs(r.off) < 1e-5 && r.s > FADE_LEN && r.total - r.s > FADE_LEN && !CAT_FEED.call && !CAT_FEED.down
+      let guestOk = false
       if (ok && root.parent) {
         root.parent.updateWorldMatrix(true, false)
         // (he comes out onto the strip over the stepping stone before the door: its middle (floors' CatStone), the door's lane)
-        const k = petSide(tmp.a.x, stone.x, street.door, [street.sideX[0] + street.round, street.sideX[1] - street.round], !SHOP.open)
-        if (k === null) ok = false
-        else {
+        PET_ENDS[0] = street.sideX[0] + street.round; PET_ENDS[1] = street.sideX[1] - street.round
+        const k0 = petSide(tmp.a.x, stone.x, street.door, PET_ENDS, !SHOP.open)
+        // (item 1744b: a customer may stand in the door's way, so long as no one's coming in (game/guests/catPet's inWay))
+        const k = k0 ?? petSide(tmp.a.x, stone.x, street.door, PET_ENDS, true)
+        guestOk = k !== null
+        if (k0 === null) ok = false
+        if (k !== null) {
           const sx = tmp.a.x + k * PET_STAND
           root.parent.localToWorld(CAT_PET.at.set(tmp.a.x, groundAt(tmp.a.x, tmp.a.y), tmp.a.y))
           root.parent.localToWorld(CAT_PET.stand.set(sx, groundAt(sx, tmp.a.y), tmp.a.y))
         }
       }
       CAT_PET.ok = ok
+      CAT_PET.guestOk = guestOk
       CAT_PET.visit = CAT_FEED.visits
     }
     // (its heading: along its way (the way it's going), or at a stop: sat by the door facing the shop, sniffing facing what it sniffs)

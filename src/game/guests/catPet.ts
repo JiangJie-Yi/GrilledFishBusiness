@@ -34,6 +34,9 @@ export type GuestPetAsk = {
   queue: boolean
   /** a cat out there that may be stroked just now (strayCat's CAT_PET.ok) */
   catOk: boolean
+  /** it may be stroked only by someone stood in the door's way (strayCat's CAT_PET.guestOk without CAT_PET.ok: sat or stopped by the door,
+   * item 1744b): then not while anyone's waiting to come in or on their way to the door */
+  inWay: boolean
   /** someone's on their way to it or at it already (the owner, another customer) */
   taken: boolean
   /** how far it is from them (the world's, flat) */
@@ -50,7 +53,7 @@ export type GuestPetAsk = {
 /** whether they may go over to it now, the draw aside (everything that rules it out) */
 export function guestMayPet(a: Omit<GuestPetAsk, 'roll'>) {
   if (a.angry || a.hurry || !a.catOk || a.taken) return false
-  if (a.way === 'enter' && a.queue) return false
+  if ((a.way === 'enter' || a.inWay) && a.queue) return false
   if (a.night >= GUEST_PET_NIGHT_MOST || a.visit >= GUEST_PET_VISIT_MOST || a.since < GUEST_PET_GAP_S) return false
   return a.dist <= GUEST_PET_NEAR[a.way]
 }

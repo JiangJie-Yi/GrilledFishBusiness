@@ -565,6 +565,8 @@ export const CAT_PET = keep(import.meta.hot, 'CAT_PET', {
    * wiser; how many customers have stroked one tonight (back to none while the shop's shut), on which visit the last was and how many on it,
    * and when the last was done (the bar's clock, s) */
   guest: -1, guests: 0, guestVisit: 0, visitGuests: 0, guestDone: -1e9,
+  // (item 1744b: may be stroked by a customer stood in the door's way, while no one's coming in: the door's clearance aside)
+  guestOk: false,
 })
 // (a page kept from before item 1744)
 CAT_PET.guest ??= -1
@@ -572,6 +574,7 @@ CAT_PET.guests ??= 0
 CAT_PET.guestVisit ??= 0
 CAT_PET.visitGuests ??= 0
 CAT_PET.guestDone ??= -1e9
+CAT_PET.guestOk ??= false
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __catPet?: typeof CAT_PET }).__catPet = CAT_PET
 /** (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats fighting on the street (guestbar/catFight) heard in the shop: when they last
  * squared up and started yowling (performance.now()'s ms; staff/Boss says something about it, once a fight), and whether they're at it now
