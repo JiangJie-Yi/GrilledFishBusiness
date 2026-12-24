@@ -35,7 +35,7 @@ import { faceNow, gladShows, holdFace, newFaceLife, type FaceLife } from '@/game
 import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, LATE, ON_DUTY, OWNER_AT, RUSH, SHOP, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
 import { CALL_MS, crashNear, dozeStep, dozing, freshDoze, nodDroop, STAFF_DOZE, tillCalls, wakeOf, type DozeIn, type DozePhase, type DozeState, type Watch } from '@/game/staff/doze'
 import { BOSS_CATCH, STAFF_NUDGE, STAFF_SORRY, STAFF_WOKE } from '@/data/dozeLines'
-import { NEAR, nerveBy, NERVE_TELL, STRAIN, steadyNow, strainOf, strainStep } from '@/game/staff/nerve'
+import { facing, NEAR, nerveBy, NERVE_TELL, rushOn, STRAIN, steadyNow, strainOf, strainStep } from '@/game/staff/nerve'
 import { DOZE_SEEN, NUDGE_CLOCK, NUDGES, SHAKE_S, nodBack, nudgeBy, shakeAt, sorryBow } from '@/game/staff/dozeNudge'
 import { crewMood, heardAt, loadFor, newCrewMood, URGE_MS, type CrewEmote, type CrewMoodState } from '@/game/staff/crewMood'
 import { CREW_BUSY, CREW_TIRED } from '@/data/crewMoodLines'
@@ -1162,7 +1162,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       const me = DOZE_SEEN.get(id), scolded = SCOLD_NOW.size ? SCOLD_NOW.get(id) : undefined
       let by: string | null = null
       if (me) for (const [k, o] of DOZE_SEEN) if (k !== id && nowMs - o.seen < 500 && Math.hypot(o.x - me.x, o.z - me.z) < NEAR && steadyNow(nerveBy(k), STRAIN.of.get(k))) { by = k; break }
-      const turned = strainStep(strainOf(id), { load: loadFor(role, STAFF_IDLE.has(id), CREW_LOAD.value), tired: STAFF_TIRED.has(id), urged: nowMs - (URGED.get(id) ?? -1e9) < URGE_MS,
+      const turned = strainStep(strainOf(id), { load: rushOn(role, STAFF_IDLE.has(id), CREW_LOAD.value), faced: facing(id, nowMs, GAME_SPEED.value), tired: STAFF_TIRED.has(id), urged: nowMs - (URGED.get(id) ?? -1e9) < URGE_MS,
         heard: nowMs - heard.current.t < NERVE_HEARD_MS && nowMs >= heard.current.t, told: !!scolded && nowMs - scolded.at < NERVE_HEARD_MS, mate: !!by }, nerveBy(id), Math.min(dt, 0.1) * GAME_SPEED.value)
       if (turned) NERVE_TELL.tell({ id, kind: turned, by })
     }

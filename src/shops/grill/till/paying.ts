@@ -5,7 +5,8 @@ import * as THREE from 'three'
 import { keep } from '@/game/system/hotKeep'
 import { invoiceTimes, payK, type InvoiceTimes } from '@/game/money/invoice'
 import { payTimes } from '@/game/money/till'
-import { changeSeen, changing, manned, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
+import { changeSeen, changing, manned, payPace, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
+import { strainPace } from '@/game/staff/nerve'
 import { newQuiet, type QuietState } from '@/game/staff/quietTill'
 import { printSlip, RECEIPT } from '@/game/money/receipts'
 import { cashierIn, PRINTER, setPrinter, SUPPLIES, TILL_STATE } from '@/shops/grill/bar'
@@ -93,7 +94,7 @@ export const BUYING = keep(import.meta.hot, 'BUYING', { who: '', at: -1e9 })
 export const COUNTER_WHO = keep(import.meta.hot, 'COUNTER_WHO', { chair: '', stool: '', stoolAt: -1e9 })
 export const stoolIn = () => performance.now() - COUNTER_WHO.stoolAt < 800
 /** (item 1549) the manager sat at the counter just now (his id; '' he isn't): what comes in is looked over by him there */
-export const managerSat = () => (stoolIn() && CREW_ROLES.get(COUNTER_WHO.stool) === 'manager' ? COUNTER_WHO.stool
+export const managerSat = (): string => (stoolIn() && CREW_ROLES.get(COUNTER_WHO.stool) === 'manager' ? COUNTER_WHO.stool
   : cashierIn() && CREW_ROLES.get(COUNTER_WHO.chair) === 'manager' ? COUNTER_WHO.chair : '')
 /** when whoever's in the chair last asked to be let by (performance.now(): off with the shop open, sat till the stool's free, then on their way behind it,
  * no wider than one): whoever's on the stool gets down off it, done with what they're at (roasting/crewWalk, staff/Boss) */
@@ -115,5 +116,9 @@ export const holdChair = (k: number) => { TILL_CHAIR_OUT.k = k; TILL_CHAIR_OUT.a
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __tillChair: TILL_CHAIR_OUT })
 export const stoolBusy = () => performance.now() - TILL_STOOL_OUT.at < 300
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __tillStool: TILL_STOOL_OUT })
+/** (item 1914) who has it of a customer wanting their money back: the manager, sat there; else whoever's in the chair ('' nobody) */
+export const hearsCross = () => managerSat() || (cashierIn() ? COUNTER_WHO.chair : '')
+/** how long a payment takes them: by how many are at the counter, the longer with whoever's taking it rattled (game/staff/nerve) */
+export const paceAtTill = () => payPace(PAYING.crew) / strainPace(PAYING.seat === 'stool' ? COUNTER_WHO.stool : COUNTER_WHO.chair)
 /** whether someone's sat who takes a payment by card, or one by cash (game/staff/counterCrew) */
 export const takesPay = (card: boolean) => manned(card ? 'card' : 'cash', cashierIn(), stoolIn())

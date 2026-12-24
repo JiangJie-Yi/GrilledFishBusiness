@@ -178,10 +178,10 @@ import { pulpTierFor } from '@/game/guests/takeoutPack'
 import { endKitchen, PULP_PACK } from './bar'
 import { drawerOpens, paysByCard, tabletActive, tenderOf } from '@/game/money/till'
 import { CARRIER, hasCarrier, invoiceTimes, payK, paySpan, payU, RUNG_K, rungLines, TORN_K, totalAt } from '@/game/money/invoice'
-import { CHAIR_ON, CHAIR_SIDE, chairBody, chairHop, chairOffYaw, newChairBody, payPace, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
+import { CHAIR_ON, CHAIR_SIDE, chairBody, chairHop, chairOffYaw, newChairBody, seatFor, type CounterSeat } from '@/game/staff/counterCrew'
 import { BAG_GRIP, BAG_S, STAND_PUT_S, TAKE_AT, TAKE_S, alongWay, standPutK, standPutLift, bagFrom, bagPose, bagReady, bagStep, carriedAt, ease as eased, newBagClock, newBagPose, reaches, takeWay, type BagClock, type BagFrom, type Giver, type Pt } from '@/game/guests/bagGive'
 import { BAG_OVER, TILL_FRAME, bagDone, bagSeat, bagsIn, seatIn } from '@/shops/grill/till/bagOver'
-import { changingOver, COUNTER_WHO, holdChair, managerSat, payAt as payingAt, PAYING, stepUp, stoolIn, takesPay } from '@/shops/grill/till/paying'
+import { changingOver, COUNTER_WHO, holdChair, managerSat, paceAtTill, payAt as payingAt, PAYING, stepUp, stoolIn, takesPay } from '@/shops/grill/till/paying'
 import { PHONE, phoneFirst, phoneHoldsPay, phoneSeat, phoneStep, phoneStop } from '@/shops/grill/till/phoneState'
 import { spareFirst, spareLeft } from '@/shops/grill/till/spareHands'
 import { platformOf } from '@/data/platforms'
@@ -7550,7 +7550,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           s.payOn = true
           s.payPaper = PAYING.paper
           s.paySpan = paySpan(byCard, carrier, PAYING.paper)
-          s.payK *= payPace(PAYING.crew)
+          s.payK *= paceAtTill()
         }
         const payHold = payD ? PAY_S * s.paySpan * s.payK * v : 0, shoeRaw = shoeAt + (payFirst ? payHold : 0)
         // (how far on their payment is, in its own time, below 0 not begun; when things happen in it, in the paying's (`k`))
@@ -8001,7 +8001,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (v.phase !== 'atTill' || !q || q.done) continue
       if (q.u < 0) {
         stepUp(q.carrier, q.card)
-        Object.assign(q, { u: 0, paper: PAYING.paper, span: paySpan(q.card, q.carrier, PAYING.paper), pace: (SHOP.hurry || SHOP.closing ? PAY_HURRY : 1) * payPace(PAYING.crew) })
+        Object.assign(q, { u: 0, paper: PAYING.paper, span: paySpan(q.card, q.carrier, PAYING.paper), pace: (SHOP.hurry || SHOP.closing ? PAY_HURRY : 1) * paceAtTill() })
       } else if (!q.talkHold && !phoneHoldsPay()) q.u += tick(dt) / (PAY_S * q.pace)
       if (q.u >= q.span) { q.done = true; settle(q); continue }
       if (q.u >= payU(invoiceTimes(q.card, q.paper).payIn, q.carrier)) settle(q)
