@@ -251,7 +251,7 @@ function manta(g: G, x: number, y: number, s: number, t: number) {
     const lit = clamp(((0.8 - 0.6 * -slope) / Math.hypot(1, slope) - 0.3) / 0.85 + 0.05 * Math.sin(t * 2.1 + i * 0.9 * side))
     shape([at(mantaFront(a), side * a), at(mantaFront(b), side * b), at(mantaBack(b), side * b), at(mantaBack(a), side * a)], mix('#0f2740', '#4b86a8', lit))
   }
-  for (const side of [-1, 1]) shape([at(36, side * 0.15), at(23, side * 0.13), at(15, side * 0.28), at(18, side * 0.46), at(27, side * 0.36)], 'rgba(222,236,243,0.82)')
+  for (const side of [-1, 1]) shape([at(36, side * 0.15), at(23, side * 0.13), at(15, side * 0.28), at(18, side * 0.46), at(27, side * 0.36)], '#c6d8e2')
   g.globalAlpha = 0.4; g.drawImage(puff('150,205,232'), -42, -17, 84, 30); g.globalAlpha = 1
   const eye = at(41, 0.17); dot(g, eye[0], eye[1], 2.6, '#081320'); dot(g, eye[0] + 0.8, eye[1] - 0.8, 0.8, '#ffffff')
   g.restore()

@@ -648,6 +648,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   深夜新聞: ['深夜ニュース', 'Late news'],
   晨間新聞: ['朝のニュース', 'Morning news'],
   午間新聞: ['昼のニュース', 'Midday news'],
+  晚間新聞: ['夜のニュース', 'Evening news'],
   '營業時自己開著，整點插播明天的天氣': ['営業中はつけたまま、毎正時に明日の天気', 'On while open; weather on the hour'],
   營業時自己會打開: ['営業中は自動でつく', "Comes on by itself while the shop's open"],
   // (item 1800: what it does for those who watch it: game/world/tvWatch's tvSays)

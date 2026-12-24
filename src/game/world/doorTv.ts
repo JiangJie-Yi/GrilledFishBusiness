@@ -35,7 +35,6 @@ export function tvShowAt(minute: number): TvShow {
   if (m >= TV_TIMES.sports) return 'sports'
   return 'news'
 }
-/** which news it is: past midnight the late news, from five the morning's, from eleven the midday's */
 /** what's on a channel (its place in data/tvChannels' TV_LIST) at this minute: the first by the clock (tvShowAt), the ball's its game with the talk before and after
  * it, the rest their own all day (item 1886) */
 export function showOn(ch: number, minute: number): TvShow {
@@ -51,10 +50,11 @@ export function channelWords(ch: number, minute: number, lang: Lang) {
   return { no: ch + 1, name: c.name[lang], now: c.id === 'general' || c.id === 'sports' || c.id === 'news' ? showName(show, minute, lang) : null }
 }
 
-export type TvNews = 'late' | 'morning' | 'midday'
+/** which news it is: from eleven at night the late news, from five the morning's, from eleven the midday's, from five in the afternoon the evening's (item 1886: the news channel's on at any hour) */
+export type TvNews = 'late' | 'morning' | 'midday' | 'evening'
 export const newsOf = (minute: number): TvNews => {
   const m = dayMinute(minute)
-  return m < 5 * 60 ? 'late' : m < 11 * 60 ? 'morning' : 'midday'
+  return m < 5 * 60 || m >= 23 * 60 ? 'late' : m < 11 * 60 ? 'morning' : m < 17 * 60 ? 'midday' : 'evening'
 }
 
 // ---------------------------------------------------------------------------------------------------- the ball game

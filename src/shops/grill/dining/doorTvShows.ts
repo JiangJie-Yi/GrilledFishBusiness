@@ -337,11 +337,12 @@ function drawPregame(g: G, day: number, t: number, lang: Lang) {
 }
 
 // ------------------------------------------------------------------------------------------------ the news
-type Studio = 'late' | 'morning' | 'midday' | 'sports'
+type Studio = 'late' | 'morning' | 'midday' | 'evening' | 'sports'
 const STUDIO: Record<Studio, { top: string; foot: string; panel: string; bar: string; suit: string; hair: string; long: boolean }> = {
   late: { top: '#0a1430', foot: '#1a3768', panel: 'rgba(90,140,230,0.16)', bar: '#b3202a', suit: '#1d2433', hair: '#1a1410', long: false },
   morning: { top: '#2f6aa6', foot: '#a9cdea', panel: 'rgba(255,255,255,0.2)', bar: '#1d5fae', suit: '#e8e2d6', hair: '#2a1c14', long: true },
   midday: { top: '#4b2a22', foot: '#b8743f', panel: 'rgba(255,220,180,0.16)', bar: '#1d5fae', suit: '#a8282e', hair: '#1e1612', long: true },
+  evening: { top: '#1d2f52', foot: '#5b7fae', panel: 'rgba(190,215,255,0.16)', bar: '#b3202a', suit: '#2c4a72', hair: '#20160f', long: true },
   sports: { top: '#0c2622', foot: '#1e5e4e', panel: 'rgba(120,220,180,0.14)', bar: '#18805a', suit: '#24493f', hair: '#14100c', long: false },
 }
 function paintStudio(g: G, k: Studio) {
