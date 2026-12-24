@@ -1,7 +1,7 @@
 // The wall by the way in where the shop's visitors have left their mark (item 295): where every piece of it stands, and the one canvas they're all drawn
 // on: the cork board and its notes painted here, the photographs and the signed boards drawn onto it from their files (item 1880: wallPics). Everyone
 // and every name in them made up.
-import { drawWallPic, OPENING_WORDS } from './wallPics'
+import { drawWallPic, OPENING_WORDS, VISITOR_EDGES, VISITORS } from './wallPics'
 
 const INK = '#2e2018'
 type Ctx = CanvasRenderingContext2D
@@ -89,8 +89,9 @@ export const WALL_SIGNS = {
  * marker, a fish); 美咲 up from Osaka (a pink pen); 青嵐, who writes haiku. All made up */
 const SIGN_PICS = ['shikishi', 'round', 'black', 'polaroid', 'wood', 'gold', 'tanzaku'] as const
 /** how a piece is held up: washi tape over its two top corners (`tape`), one strip over its top (`tape1`), or nothing seen (it hangs); (item 1880) a brass pin in each top
- * corner (`pins`), a nail over its middle its ring hangs on (`nail`), or a nail its cord goes over (`cord`) */
-export type Hold = 'tape' | 'tape1' | 'pins' | 'nail' | 'cord'
+ * corner (`pins`), a nail over its middle its ring hangs on (`nail`), or a nail its cord goes over (`cord`); (item 1925) one coloured pushpin through its top
+ * (`pin`: `tape` which colour, WALL_SIGNS.pins) */
+export type Hold = 'tape' | 'tape1' | 'pins' | 'nail' | 'cord' | 'pin'
 /** a piece on the wall: where its middle is (back from the wall's end at the door, up from the floor; metres), how thick, its slant (degrees,
  * + turning its top toward the door), how far over what's under it (layer: 3 mm each), its picture (its size: a millimetre a unit), its edges'
  * picture, how it's held and which tape; `lean`: it stands on the ledge (WALL_LEDGE) leaning back on the wall, its foot against the ledge's
@@ -102,7 +103,15 @@ export type WallPiece = { id: string; label: string; back: number; up: number; t
   /** (item 1206) its size on the wall (millimetres) where it's not its picture's: the picture drawn over it */
   size?: [number, number]
   /** (item 1880) a framed photograph: its frame's rail and the mount inside it (millimetres), stood off the picture's own flat */
-  frame?: [number, number] }
+  frame?: [number, number]
+  /** (item 1925) its picture and its edges on visitors.webp, not the signs' canvas (`rect` and `edge` in that sheet's millimetres then: VISITOR_MM); `curl` how
+   * far (mm) its foot has come off the wall, a thin paper held by its top corners; `gloss` laminated, a sheen over it as the photographs' glass; `stuck` on
+   * the plaster itself: no gap behind it, no shade; `tip` what the pointer says over it, its name and a line on it */
+  sheet?: 'visitors'; curl?: number; gloss?: boolean; stuck?: boolean; tip?: [title: string, hint: string] }
+/** (item 1925) a place on visitors.webp in millimetres (it's two pixels a millimetre), its edge's too */
+const VISITOR_MM = 2
+const visitor = (name: keyof typeof VISITORS, edge: keyof typeof VISITOR_EDGES): Pick<WallPiece, 'rect' | 'edge' | 'sheet'> =>
+  ({ rect: VISITORS[name].map((v) => v / VISITOR_MM) as Rect, edge: VISITOR_EDGES[edge].map((v) => v / VISITOR_MM) as Rect, sheet: 'visitors' })
 /** the display ledge (item 409): a slim shelf of the frames' dark wood, `deep` out from the wall, `thick`, its lip along its front `lip`
  * thick and `lipUp` over its top; from `back0` to `back1` back, its top `up` */
 // (item 792, the owner's 「薄一點」: its front 3 cm tall (the shelf 18 mm, the lip 12 mm over it) read as a heavy dark beam under the boards;
@@ -126,15 +135,26 @@ export const WALL_PIECES: WallPiece[] = [
   // the two photographs off the ledge to beyond its far end, one over the other (the opening's 1.9 cm under the celebrity's), the polaroid
   // beside them, the black card and the wooden board in the column by the door changed round (the board over, 2 cm between); they were the
   // photographs over the shikishi and the round one at 1.66, the column the black card 1.645, the polaroid 1.435, the board 1.24)
-  { id: 'sign-photo0', label: '合照（名人來店）', back: 1.584, up: 1.233, t: 0.012, tilt: 0.7, layer: 0, rect: WALL_SIGNS.photos[0], edge: WALL_SIGNS.wood, frame: [6, 5], hold: 'nail' },
-  { id: 'sign-photo1', label: '合照（開店紀念）', back: 1.584, up: 1.402, t: 0.012, tilt: -0.9, layer: 0, rect: WALL_SIGNS.photos[1], edge: WALL_SIGNS.wood, frame: [6, 5], hold: 'nail' },
-  { id: 'sign-card1', label: '簽名色紙（黒川）', back: 1.027, up: 0, t: 0.004, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[0], edge: WALL_SIGNS.gold, lean: true },
-  { id: 'sign-card2', label: '圓色紙（さくら）', back: 0.792, up: 0, t: 0.005, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[1], edge: WALL_SIGNS.gold, lean: true, round: true },
-  { id: 'sign-card3', label: '黑卡金字（健與結衣）', back: 0.4, up: 1.37, t: 0.002, tilt: -0.8, layer: 0, rect: WALL_SIGNS.signs[2], edge: WALL_SIGNS.black, hold: 'pins' },
-  { id: 'sign-card4', label: '拍立得（林小雨）', back: 1.412, up: 1.387, t: 0.002, tilt: 2.6, layer: 0, rect: WALL_SIGNS.signs[3], edge: WALL_SIGNS.card, hold: 'tape1', tape: 1 },
-  { id: 'sign-card5', label: '木牌（阿翔）', back: 0.393, up: 1.51, t: 0.008, tilt: 1.1, layer: 0, rect: WALL_SIGNS.signs[4], edge: WALL_SIGNS.hinoki, hold: 'cord' },
-  { id: 'sign-card6', label: '金箔小色紙（美咲）', back: 0.599, up: 0, t: 0.003, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[5], edge: WALL_SIGNS.gold, lean: true },
-  { id: 'sign-card7', label: '短冊（青嵐）', back: 1.2, up: 0, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[6], edge: WALL_SIGNS.gold, lean: true },
+  { id: 'sign-photo0', label: '合照（名人來店）', tip: ['【合照】名人來店', '歌手唱完來吃宵夜，簽在照片上'], back: 1.584, up: 1.233, t: 0.012, tilt: 0.7, layer: 0, rect: WALL_SIGNS.photos[0], edge: WALL_SIGNS.wood, frame: [6, 5], hold: 'nail' },
+  { id: 'sign-photo1', label: '合照（開店紀念）', tip: ['【合照】開店紀念', '開店那天，第一張全員合照'], back: 1.584, up: 1.402, t: 0.012, tilt: -0.9, layer: 0, rect: WALL_SIGNS.photos[1], edge: WALL_SIGNS.wood, frame: [6, 5], hold: 'nail' },
+  { id: 'sign-card1', label: '簽名色紙（黒川）', tip: ['【色紙】黒川', '專寫烤魚的作家，只寫了四個字'], back: 1.027, up: 0, t: 0.004, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[0], edge: WALL_SIGNS.gold, lean: true },
+  { id: 'sign-card2', label: '圓色紙（さくら）', tip: ['【圓色紙】さくら', '吃遍烤魚店，這裡是第一百家'], back: 0.792, up: 0, t: 0.005, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[1], edge: WALL_SIGNS.gold, lean: true, round: true },
+  { id: 'sign-card3', label: '黑卡金字（健與結衣）', tip: ['【黑卡】健與結衣', '開店一周年那天送來的'], back: 0.4, up: 1.37, t: 0.002, tilt: -0.8, layer: 0, rect: WALL_SIGNS.signs[2], edge: WALL_SIGNS.black, hold: 'pins' },
+  { id: 'sign-card4', label: '拍立得（林小雨）', tip: ['【拍立得】林小雨', '好吃到想哭的那一晚'], back: 1.412, up: 1.387, t: 0.002, tilt: 2.6, layer: 0, rect: WALL_SIGNS.signs[3], edge: WALL_SIGNS.card, hold: 'tape1', tape: 1 },
+  { id: 'sign-card5', label: '木牌（阿翔）', tip: ['【木牌】阿翔', '常客，木板也是自己刨的'], back: 0.393, up: 1.51, t: 0.008, tilt: 1.1, layer: 0, rect: WALL_SIGNS.signs[4], edge: WALL_SIGNS.hinoki, hold: 'cord' },
+  { id: 'sign-card6', label: '金箔小色紙（美咲）', tip: ['【金箔色紙】美咲', '從大阪來，說會再來'], back: 0.599, up: 0, t: 0.003, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[5], edge: WALL_SIGNS.gold, lean: true },
+  { id: 'sign-card7', label: '短冊（青嵐）', tip: ['【短冊】青嵐', '等烤串時寫下的一句'], back: 1.2, up: 0, t: 0.002, tilt: 0, layer: 0, rect: WALL_SIGNS.signs[6], edge: WALL_SIGNS.gold, lean: true },
+  // (item 1925, the owner's 「簽名牆還有不少AI感，再調整一下，再豐富一些無訪」: seven boards signed alike read as made in one go. Eight things of other kinds
+  // round them, what a grill's wall really gathers: hung in a loose row over the boards and the photographs, 3 cm and more between any two, the
+  // cartoon under the black card, the full-house envelope between the haiku slip and the instant photo; those the owner placed left where he put them)
+  { id: 'sign-tegata', label: '手形色紙（鯖ノ海）', tip: ['【手形】鯖ノ海', '力士的手，比菜單還大'], back: 1.585, up: 1.637, t: 0.004, tilt: -0.6, layer: 0, ...visitor('tegata', 'gold'), hold: 'nail' },
+  { id: 'sign-player', label: '簽名色紙（17 號）', tip: ['【色紙】17 號', '投手，贏球那晚來的'], back: 1.375, up: 1.6, t: 0.004, tilt: 1.3, layer: 0, ...visitor('player', 'gold'), hold: 'tape', tape: 2 },
+  { id: 'sign-sticker', label: '節目貼紙（飢情大探索）', tip: ['【貼紙】飢情大探索', '電視節目來拍過'], back: 1.1, up: 1.66, t: 0.0006, tilt: -2.4, layer: 0, ...visitor('sticker', 'film'), round: true, stuck: true },
+  { id: 'sign-gyotaku', label: '魚拓（真鯛）', tip: ['【魚拓】真鯛', '老闆在基隆釣的，一尺七寸'], back: 0.835, up: 1.665, t: 0.001, tilt: 0.5, layer: 0, ...visitor('gyotaku', 'white'), hold: 'pins', curl: 7 },
+  { id: 'sign-page', label: '雜誌剪報（巷食）', tip: ['【雜誌】巷食', '九月號，介紹這間店的一頁'], back: 0.585, up: 1.625, t: 0.0012, tilt: -1.2, layer: 0, ...visitor('page', 'film'), hold: 'pins', gloss: true },
+  { id: 'sign-mat', label: '杯墊（Marco）', tip: ['【杯墊】Marco', '拿坡里來的客人，原子筆寫的'], back: 0.36, up: 1.69, t: 0.0016, tilt: -2.8, layer: 0, ...visitor('mat', 'board'), round: true, hold: 'pin', tape: 1 },
+  { id: 'sign-cartoon', label: '漫畫像（老闆）', tip: ['【漫畫像】老闆', '漫畫家墨魚，喝到一半畫的'], back: 0.4, up: 1.195, t: 0.004, tilt: 1.6, layer: 0, ...visitor('cartoon', 'gold'), hold: 'tape1', tape: 3 },
+  { id: 'sign-pouch', label: '大入袋', tip: ['【大入袋】', '客滿那天，老闆發給大家的'], back: 1.297, up: 1.4, t: 0.0014, tilt: -1.7, layer: 0, ...visitor('pouch', 'red'), hold: 'pin', tape: 3 },
 ]
 /**
  * (item 1112, the owner's 「玄關的簽名刊版調整一下」) How far along the wall from its end at the door the signed pieces reach, in their own

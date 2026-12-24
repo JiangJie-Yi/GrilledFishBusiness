@@ -5,6 +5,7 @@
 import { isMac } from '@/game/system/navInput'
 import { useSyncExternalStore } from 'react'
 import { clearAllRenderPrefs, clearRenderPref, onRenderPrefs, renderPrefOf, setRenderPref } from '@/shops/grill/editor/renderPrefs'
+import { AREA_OF, inOrder, moves } from '@/shops/grill/editor/areas'
 import { RENDER_DEFAULT, type RenderPref } from '@/game/system/renderPrefs'
 import { EDIT_TEXT, NAMED_PIECES, pieceName } from '@/data/editText'
 import type { Lang } from '@/data/i18n'
@@ -130,7 +131,9 @@ const DEFAULT_GROUPS: Record<string, { zh: string; ja: string; members: string[]
     // 「然後 Reset」 over his panel's 留言板: X 2.250, Y -0.054, Z 0, made its place)
     t: [2.25 * WALL_X[0], -0.054, 2.25 * WALL_X[2]] },
   'grp-signboard': { zh: '簽名板', ja: 'サイン色紙', members: ['sign-photo0', 'sign-photo1', 'sign-card1', 'sign-card2', 'sign-card3', 'sign-card4', 'sign-card5',
-    'sign-card6', 'sign-card7', 'sign-ledge'], t: [...SIGN_SHIFT] as V3 },
+    'sign-card6', 'sign-card7', 'sign-ledge',
+    // (item 1925: the eight things of other kinds come to hang round them)
+    'sign-tegata', 'sign-player', 'sign-gyotaku', 'sign-page', 'sign-sticker', 'sign-mat', 'sign-cartoon', 'sign-pouch'], t: [...SIGN_SHIFT] as V3 },
   // (the sink and all that's on it and by it)
   'grp-sink': { zh: '流理台組', ja: '流し一式', members: ['sink', 'sink-basket', 'sink-scrub', 'sink-soap', 'sink-towel', 'sink-bin', 'sink-food-bin', 'sink-detergent', 'sink-sponge', 'stepstool'] },
   'grp-racks': { zh: '碗盤架組', ja: '食器棚', members: ['platerack', 'platerack2'] },
@@ -230,13 +233,13 @@ const loadGroups = (): Record<string, Group> => {
   // (item 1215, the owner's 「不疊再一起」 over the outing photo with notes peeking out round its frame: the corkboard's notes put up after a
   // browser kept its group (item 1206: the cat, the lost-and-found, the motto, the omikuji, the wanted poster) into the board's group it kept;
   // left out of it, they stayed where the board was made as it moved along the wall with the rest, four of them behind the photo. On every
-  // load, as the cat's above; an area or a group of the owner's holding one gives it up to the board)
-  {
-    const k = g['grp-corkboard']
-    const missing = k ? DEFAULT_GROUPS['grp-corkboard'].members.filter((m) => !k.members.includes(m)) : []
+  // load, as the cat's above; an area or a group of the owner's holding one gives it up to the board. Item 1925: the signed board's as well)
+  for (const id of ['grp-corkboard', 'grp-signboard']) {
+    const k = g[id]
+    const missing = k ? DEFAULT_GROUPS[id].members.filter((m) => !k.members.includes(m)) : []
     if (k && missing.length) {
-      for (const [n, x] of Object.entries(g)) if (n !== 'grp-corkboard' && x.members.some((m) => missing.includes(m))) g[n] = { ...x, members: x.members.filter((m) => !missing.includes(m)) }
-      g['grp-corkboard'] = { ...g['grp-corkboard'], members: [...k.members, ...missing] }
+      for (const [n, x] of Object.entries(g)) if (n !== id && x.members.some((m) => missing.includes(m))) g[n] = { ...x, members: x.members.filter((m) => !missing.includes(m)) }
+      g[id] = { ...g[id], members: [...k.members, ...missing] }
     }
   }
   // (item 1553: the food bin by the sink, made after a browser kept the sink's group: into it on every load, as the corkboard's notes above;
@@ -664,6 +667,8 @@ const RELAIDS: [string, string[]][] = [
   // (item 1878, the owner's 「飲水機再往前移，並移動插座，避免被廁所門撞到」: the water dispenser 10 cm further out from the wall, the cups' bin with
   // it: what was kept for the two, counted from where they stood, dropped once)
   ['jgs-edit-relaid-1878', ['waterdisp', 'cupbin']],
+  // (item 1922, the owner's 「電風扇x調成0.35後，再Reset一次」: the wall's fan 0.35 on along the wall (DiningRoom's FAN_Z): what was kept for it dropped once)
+  ['jgs-edit-relaid-1922', ['wallfan']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
@@ -1634,27 +1639,6 @@ export function setViewCams(fn: (() => ViewCam[] | null) | null) { viewCams = fn
 const KEY_AK = 'jgs-edit-area-known-1'
 const knownNow = new Set<string>()
 const known = (): Set<string> => { try { return new Set([...JSON.parse(localStorage.getItem(KEY_AK) ?? '[]'), ...knownNow]) } catch { return new Set(knownNow) } }
-/** what the views' own words (views.ts's about) say they're of, where their cameras alone don't settle it: the entrance is framed a little into
- * the room, so its lanterns, its noren, the shoe rack (and the helmet on it) and the lucky cats' stand by the door are at the edge of its frame or
- * out of it, and nearer what the till's or the shrine's camera looks at */
-const AREA_OF: Record<string, string> = { noren: 'genkan', fishlantern: 'genkan', roundlantern: 'genkan', shoecab: 'genkan',
-  facade: 'genkan', doorcam: 'genkan', binflood: 'genkan', doortv: 'genkan',
-  // (the door's cat stand by the round window since it was moved along the wall (item 218, the owner's 「招財貓台應該在圓窗?」))
-  'grp-doorcats': 'window', koban: 'window', catclock: 'window', digiclock: 'window', bench: 'genkan', bench2: 'genkan', takeoutstand: 'till', lowrack: 'back', produce: 'back', vegcrate: 'back', vegcrate2: 'back', vegbasket: 'back', coalsack: 'back',
-  // (the kitchen's back: the rice station between the cook table and the till was nearer the till's camera; the rice corner and the sake
-  // barrel by it in no view's sight at all)
-  'grp-ricestation': 'back', 'grp-sink': 'back', 'grp-racks': 'back', 'grp-ricecorner': 'back', sake: 'back', freezer: 'back',
-  'grp-wc-m': 'toilet', 'grp-wc-f': 'toilet',
-  // (item 156, the owner's: every place's chopsticks and the long bar's third lamp with the rest of the bar's, in the cook table's area (a view
-  // that happened to see one took it); the staff's door with the back, not the shrine's)
-  ...Object.fromEntries(Array.from({ length: 8 }, (_, n) => [`chopstickpair${n}`, 'grill'])), barlamp2: 'grill', staffdoor: 'back',
-  // (and all the rest of the bar's places' things with them, each kind together (item 225, the owner's 「刷子同一屬性的放一起就好」): the
-  // chopstick rests, the soy pots, the table bins, and every lamp over the bars (half of them were in the drinks' or the window's area, by
-  // which camera happened to see them))
-  ...Object.fromEntries(Array.from({ length: 8 }, (_, n) => [`chopsticks${n}`, 'grill'])),
-  'condiments0-0': 'grill', 'condiments0-1': 'grill', 'condiments4-0': 'grill', 'condiments4-1': 'grill',
-  'tablebasket0-0': 'grill', 'tablebasket0-1': 'grill', 'tablebasket4-0': 'grill', 'tablebasket4-1': 'grill',
-  barlamp0: 'grill', barlamp1: 'grill', sidelamp0: 'grill', sidelamp1: 'grill', sidelamp2: 'grill' }
 /** (dev, item 218: 「有一些分類還是很奇怪」) every area's top-level things: the area each is in, the one the views' cameras alone would put it
  * in (no AREA_OF), the one AREA_OF names, and where it is */
 function areaCheck() {
@@ -1677,22 +1661,44 @@ function areaCheck() {
 }
 /** an area's name: its view's, as an area */
 const areaName = (view: string) => { const n = VIEW_SPOTS.find((v) => v.id === view)?.zh ?? view; return n.endsWith('區') ? n : `${n}區` }
-/** an editor already laid out in areas (item 218): each thing AREA_OF names that's in another area moved into its own, once (its areas still
- * as made: moved, turned or sized, an area's left as it is) */
-const KEY_REAREA = 'jgs-edit-rearea-218'
-function reArea() {
-  try { if (localStorage.getItem(KEY_REAREA)) return } catch { return }
-  let moved = false
-  for (const [id, view] of Object.entries(AREA_OF)) {
-    const to = AREA + view, into = state.groups[to]
-    const from = Object.keys(state.groups).find((g) => isArea(g) && g !== to && state.groups[g].members.includes(id))
-    if (!into || !from || !isStill(state.groups[from]) || !isStill(into)) continue
-    state.groups = { ...state.groups, [from]: { ...state.groups[from], members: state.groups[from].members.filter((m) => m !== id) }, [to]: { ...into, members: [...into.members, id] } }
-    moved = true
+/** (item 1923) the areas a browser's kept in step with the table (editor/areas): whatever that has somewhere else than when they were last laid out goes where it says,
+ * out of the area it was in or from loose at the top; what the owner's put elsewhere themselves since stays, and an area moved, turned or sized is left as it is */
+const KEY_AT = 'jgs-edit-area-table-1'
+function followAreas(): boolean {
+  let was: Record<string, string>
+  try { was = asRecord(JSON.parse(localStorage.getItem(KEY_AT) ?? '{}')) as Record<string, string> } catch { return false }
+  const gone = dropped(), held: Record<string, string | undefined> = {}, things: string[] = []
+  for (const id of Object.keys(AREA_OF)) {
+    if (!registry.has(id) && !state.groups[id]) continue
+    const g = groupOf(id)
+    // (in a group of its own: it goes where that goes)
+    if (g && !isArea(g)) continue
+    held[id] = g?.slice(AREA.length)
+    things.push(id)
   }
-  // (only once the areas are there to move between: kept for the time they are)
-  if (Object.keys(state.groups).some(isArea)) try { localStorage.setItem(KEY_REAREA, '1') } catch { /* storage blocked */ }
-  if (moved) { save(); emit() }
+  const touched = new Set<string>()
+  for (const { id, from, to } of moves(things, held, was)) {
+    const a = from ? state.groups[AREA + from] : null, b = state.groups[AREA + to]
+    if (gone.includes(AREA + to) || (a && !isStill(a)) || (b && !isStill(b))) continue
+    const gs = { ...state.groups }
+    if (a) gs[AREA + from] = { ...a, members: a.members.filter((m) => m !== id) }
+    gs[AREA + to] = b ? { ...b, members: [...b.members, id] } : { name: areaName(to), members: [id], pivot: [0, 0, 0], t: [0, 0, 0], yaw: 0, s: 1 }
+    state.groups = gs
+    if (from) touched.add(from)
+    touched.add(to)
+  }
+  for (const id of things) was[id] = AREA_OF[id]
+  try { localStorage.setItem(KEY_AT, JSON.stringify(was)) } catch { /* storage blocked */ }
+  for (const v of touched) settleArea(AREA + v)
+  return touched.size > 0
+}
+const middleOf = (ids: string[]) => { const pts = ids.map((m) => registry.get(m)?.center?.() ?? null).filter((v): v is V3 => !!v); return pts.length ? middle(pts) : null }
+/** an area that's been given or has lost things: in the table's order, its pivot at its pieces' middle again (brought down to their feet once more) */
+function settleArea(gid: string) {
+  const g = state.groups[gid]
+  if (!g) return
+  state.groups = { ...state.groups, [gid]: { ...g, members: inOrder(g.members), pivot: middleOf(g.members.flatMap((m) => leavesOf(state.groups, m))) ?? [0, 0, 0] } }
+  groupFootDone.delete(gid)
 }
 /** each view's area made a group, of the pieces (and the shop's groups, whole) loose at the top that are new to it */
 export function groupByViews() {
@@ -1700,7 +1706,6 @@ export function groupByViews() {
   if (!cams?.length) return
   const seen = known(), gone = dropped()
   const things: { id: string; at: V3 }[] = []
-  const middleOf = (ids: string[]) => { const pts = ids.map((m) => registry.get(m)?.center?.() ?? null).filter((v): v is V3 => !!v); return pts.length ? middle(pts) : null }
   for (const [id, r] of registry) {
     if (id.startsWith('viewcam-') || id === 'boss' || (r.parent && registry.has(r.parent)) || groupOf(id) || seen.has(id)) continue
     const at = middleOf([id])
@@ -1719,16 +1724,13 @@ export function groupByViews() {
     // (a piece new to the shop joins its area, unless the area's been moved, turned or sized: it'd be carried off with it)
     if (g && !isStill(g)) continue
     const all = [...(g?.members ?? []), ...ids]
-    const pivot = middleOf(all.flatMap((m) => leavesOf(state.groups, m))) ?? [0, 0, 0]
-    state.groups = { ...state.groups, [gid]: g ? { ...g, members: all, pivot } : { name: areaName(view), members: all, pivot, t: [0, 0, 0], yaw: 0, s: 1 } }
-    // (its pivot at its pieces' middle again: brought down to their feet once more)
-    groupFootDone.delete(gid)
+    state.groups = { ...state.groups, [gid]: g ? { ...g, members: all } : { name: areaName(view), members: all, pivot: [0, 0, 0], t: [0, 0, 0], yaw: 0, s: 1 } }
+    settleArea(gid)
     made = true
   }
   for (const id of registry.keys()) knownNow.add(id)
   try { localStorage.setItem(KEY_AK, JSON.stringify([...known()])) } catch { /* storage blocked */ }
-  if (made) { save(); emit() }
-  reArea()
+  if (followAreas() || made) { save(); emit() }
 }
 
 /** the shop opening (locked) or shut: opening switches the mode off */

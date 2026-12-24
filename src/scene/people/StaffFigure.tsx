@@ -66,7 +66,7 @@ import { THUNDER_JOLT } from '@/scene/effects/lightning'
  * The staff, made as the boss is (blender/boss.py with CREW=<variant>): an Overcooked cook's big round head on a short plump body rounding
  * off underneath, floating mitten hands, the boss's height. Dressed for the job: the cooks in the white kappōgi and cap, the men out front
  * in an indigo samue under a white hachimaki, the women in a plum kimono and gold obi with their hair up, the stock keeper in khaki work
- * clothes. Skin and hair as their pictures in the office have them (ui/Avatar.tsx, the same hash of their id), glasses on the same ones.
+ * clothes (a woman too, item 1924: she was drawn as a man). Skin and hair as their pictures in the office have them (ui/Avatar.tsx, the same hash of their id), glasses on the same ones.
  *
  * Each figure is drawn in two draws (the owner's: a person in one or two; they were 17 to 22, then 9 to 11): all of it one material per
  * variant (scene/atlasMerge: the pictures on the clothes packed into one atlas, every plain colour carried by the vertices; the eyes flat,
@@ -82,14 +82,14 @@ import { THUNDER_JOLT } from '@/scene/effects/lightning'
 // upstairs, not with the shop)
 type Variant = CrewVariant | 'yukata' | 'yukataF'
 const url = (v: Variant) => import.meta.env.BASE_URL + `models/crew${v[0].toUpperCase()}${v.slice(1)}.glb`
-const VARIANTS: CrewVariant[] = ['chef', 'chefF', 'server', 'serverF', 'stock', 'manager', 'managerF']
+const VARIANTS: CrewVariant[] = ['chef', 'chefF', 'server', 'serverF', 'stock', 'stockF', 'manager', 'managerF']
 /** the yukatas' models (a man's, a woman's), for the room upstairs to load with itself */
 export const YUKATA_URLS = [url('yukata'), url('yukataF')] as const
 /** which face each place wears (item 466): its kind and its design's number on scene/faceSheet's LOOKS (in a yukata, their own job's) */
 // (item 1549: the manager the steady face (the male cook's: the customers' kinds have three designs each, a fourth would change theirs), a
 // woman manager the third of theirs, the one the staff hadn't)
 const CREW_LOOK: Record<CrewVariant, [FaceKind, number]> = { chef: ['male', 0], server: ['male', 1], stock: ['male', 2], chefF: ['female', 0], serverF: ['female', 1],
-  manager: ['male', 0], managerF: ['female', 2] }
+  stockF: ['female', 2], manager: ['male', 0], managerF: ['female', 2] }
 
 /** the small parts: no ink line round them */
 /** the head and what's on it, which take no shadow (as the customers' don't): the face's and the glasses' patches are see-through
@@ -443,8 +443,29 @@ function sipOn(head: THREE.Object3D, back: number | undefined, puff = 0) {
  * bone, blended into the lower over STOOP_BAND of their height either side; how far they bend over a hand broom or a cloth on the floor (no
  * further forward than their head went tipped OWNER_BEND about their feet: their sweeping's places by the bar, GuestBar3D's STOOP_CLEAR, hold) */
 const STOOP_AT = 0.32, STOOP_BAND = 0.07
+/** (item 1924) how high up the figure hair hanging from the head starts to lie on the shoulders, and how far under that it's all theirs */
+const HAIR_LIES = 0.62, HAIR_LONG = 0.2
+/** (item 1924) the light on their hair, as on their picture's: down the middle of each lock (their picture has HAIR_LOCKS of them side by side,
+ * a groove between each two: blender/crewhair.py), in a band round the crown and a fainter one at the cheek, each by its height up that
+ * picture and how far it reaches; SHEEN: how far toward white at its brightest (a dark one's shows it most: dark hair was one black shape in the
+ * evening's light, none of its locks to be seen) */
+const HAIR_LOCKS = 11, SHEEN_CROWN = [0.77, 0.11], SHEEN_CHEEK = [0.42, 0.13], SHEEN = 0.16
 export const STAFF_STOOP = 0.7
 const smooth01 = (u: number) => { const c = Math.min(1, Math.max(0, u)); return c * c * (3 - 2 * c) }
+/** how much of that light each point of a piece of hair has, kept in its colours till they're made each person's own (ownShape's, below) */
+function hairSheen(m: THREE.Mesh) {
+  const uv = m.geometry.attributes.uv, w = new Float32Array(uv.count * 3)
+  const band = (v: number, [at, reach]: number[]) => Math.max(0, 1 - Math.abs(v - at) / reach)
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i) * HAIR_LOCKS, v = 1 - uv.getY(i)
+    w.fill((1 - Math.abs(2 * (u - Math.floor(u)) - 1)) * Math.max(band(v, SHEEN_CROWN), 0.7 * band(v, SHEEN_CHEEK)), i * 3, i * 3 + 3)
+  }
+  m.geometry = m.geometry.clone()
+  m.geometry.setAttribute('color', new THREE.BufferAttribute(w, 3))
+}
+/** a hair colour's light: that far toward white, by eye (its sRGB), as their picture mixes it */
+const lit = (hex: string, k: number) => { const c = new THREE.Color(hex), s = c.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace)
+  return c.setRGB(s.r + (1 - s.r) * k, s.g + (1 - s.g) * k, s.b + (1 - s.b) * k, THREE.SRGBColorSpace) }
 type Part = (typeof BONES)[number]
 /** where in a part's mesh the skin or the hair is (its vertices from `start`, `count` of them), coloured for each person; `head`: the head's
  * (its skin, face and nose shaded as they're worn out, item 1087) */
@@ -547,7 +568,7 @@ function heldPieces(): { geo: THREE.BufferGeometry; part: Part; inked?: boolean 
 // (a yukata built once for each face it's worn with (their job's: `look`), nothing in its hands)
 function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVariant = v as CrewVariant): Built {
   // (item 1842: a cook's tray too, the third cook lending the floor a hand: what he carried out, and what he cleared, was drawn on nothing before his hands)
-  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'chef' || v === 'chefF' ? ['fan', 'knife', 'tray', 'sticks'] : v === 'stock' ? ['clip', 'roll', 'tissue'] : ['tray']
+  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'chef' || v === 'chefF' ? ['fan', 'knife', 'tray', 'sticks'] : v === 'stock' || v === 'stockF' ? ['clip', 'roll', 'tissue'] : ['tray']
   const s = scene.clone(true)
   // (a cook's uchiwa the shop's own (item 511): the fan from its holder by the seasonings (scene/uchiwa), its size there, for the little
   // round of plain paper on a stick boss.py made: that one out of their one mesh, the shop's put on the fan's node once it's made (below);
@@ -562,6 +583,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
     const n = (m.material as THREE.Material).name
     m.userData.flat = /White|Dark/.test(n)
     m.userData.tint = /CrewSkin|CrewFace/.test(n) ? 'skin' : /CrewHair/.test(n) ? 'hair' : /CrewNose/.test(n) ? 'nose' : undefined
+    if (m.userData.tint === 'hair') hairSheen(m)
     // (the face's sheet of expressions and the glasses' frames painted, for the atlas to take in)
     // (the face is the head's own front: its sheet over each person's skin (their tint), where nothing's drawn the skin)
     // (each place's face its own design (item 466, the owner's 「你的臉都豆子臉??」): scene/faceSheet's LOOKS)
@@ -574,7 +596,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
   const sheet = crewFaceSheet(...CREW_LOOK[look]).image as HTMLCanvasElement
   usesSheet(sheet, () => { repaintPatch(mat, sheet, sheet) })
   // (every piece of it in the figure's frame, its part, inked or not, flat or not, skin or hair)
-  const pieces: (SkinPiece & { tint?: Tint['tint']; head?: boolean })[] = []
+  const pieces: (SkinPiece & { tint?: Tint['tint']; head?: boolean; hair?: boolean })[] = []
   let face = -1
   // (item 1729: their body's and head's shapes, for their sleeves to keep out of)
   const shapes: THREE.BufferGeometry[] = []
@@ -585,7 +607,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
     if (part === 'drop' || (part === 'fan' && !holds.includes('fan'))) return
     if (m.name === 'BossFace') face = pieces.length
     pieces.push({ geo: bakeable(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)), bone: BONES.indexOf(part),
-      inked: !UNINKED.test(m.name), flat: !!m.userData.flat, shadowless: HEAD.test(m.name), decal: m.name === 'BossFace', tint: m.userData.tint, head: HEAD.test(m.name), sleeve: /^BossArm[LR]$/.test(m.name) })
+      inked: !UNINKED.test(m.name), flat: !!m.userData.flat, shadowless: HEAD.test(m.name), decal: m.name === 'BossFace', tint: m.userData.tint, head: HEAD.test(m.name), hair: /^BossHair/.test(m.name), sleeve: /^BossArm[LR]$/.test(m.name) })
     if (m.name === 'BossBody' || m.name === 'BossHead') shapes.push(pieces[pieces.length - 1].geo)
   })
   // (the hands a cartoon's, item 1060)
@@ -647,6 +669,9 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
     bones[hb] = head
     for (const n of ['eyes', 'glasses'] as const) { const g = bones[BONES.indexOf(n)]; g.position.y -= HEAD_PIVOT; head.add(g) }
     for (const p of pieces) if (p.bone === 0) { if (p.head) p.bone = hb; else p.blend = { bone: wb, w: (_x, y) => smooth01((y - (wy - band)) / (2 * band)) } }
+    // (item 1924: a woman's long hair, from her chin down, more and more her chest's: her head turned or nodded, it's drawn over her shoulder, not
+    // swung round through it)
+    for (const p of pieces) if (p.hair && p.bone === hb) p.blend = { bone: wb, w: (_x, y) => smooth01((HAIR_LIES - y) / HAIR_LONG) }
     // (item 1729, the owner's 「其他角色也跟老闆一樣長出肩膀」: their sleeves, the owner's (scene/people/sleeves), on the waist (stooping, they
     // go over with it), turned toward their hands (on the body, resting where they hang); each one's top ring the waist's, as the body's
     // there, so the shoulder's line stays whole)
@@ -854,7 +879,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   useLayoutEffect(() => {
     // (their own, as their picture has them: data/crewLook (a hash past 2^31 once picked no hair colour, the model's own brown kept))
     const skin = new THREE.Color(own.skin)
-    const hair = new THREE.Color(own.hair)
+    const hair = new THREE.Color(own.hair), light = lit(own.hair, SHEEN), lock = new THREE.Color()
     // (the nose their skin, a little rosy)
     const nose = skin.clone().multiply(new THREE.Color('#ffd2c4'))
     // (their face their own too: its UVs, slid from one expression to the next (scene/faceSheet))
@@ -864,7 +889,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       const tints = m.userData.tints as Tint[] | undefined
       if (!tints) return false
       for (const t of tints) {
-        const c = t.tint === 'skin' ? skin : t.tint === 'nose' ? nose : hair
+        // (their hair's by how much of its light is there: hairSheen's share, what the shape's own colours are)
+        if (t.tint === 'hair') for (let i = t.start; i < t.start + t.count; i++) { lock.lerpColors(hair, light, col.getX(i)); col.setXYZ(i, lock.r, lock.g, lock.b) }
+        const c = t.tint === 'skin' ? skin : t.tint === 'nose' ? nose : null
         if (c) for (let i = t.start; i < t.start + t.count; i++) col.setXYZ(i, c.r, c.g, c.b)
       }
       // (the head's skin and nose kept with their colours, to shade as they're worn out (item 1087): all of it, the face patch being the
@@ -2196,9 +2223,9 @@ export const StaffWarm = memo(function StaffWarm() {
   // (each outfit its own call, as each was preloaded (item 800): all five in one call is another entry in the loader's cache, the list its
   // key, and the five were fetched and read all over again as the shop loaded (0.6 MB, 6 s in); five calls written out, fixed in number and
   // order as hooks must be (item 193: one call per outfit in a loop broke their rules), in VARIANTS' order)
-  const gltfs = [useGLTF(url('chef')), useGLTF(url('chefF')), useGLTF(url('server')), useGLTF(url('serverF')), useGLTF(url('stock')), useGLTF(url('manager')),
-    useGLTF(url('managerF'))] as unknown as { scene: THREE.Group }[]
-  if (import.meta.env.DEV && VARIANTS.join() !== 'chef,chefF,server,serverF,stock,manager,managerF') console.error('[StaffWarm] VARIANTS changed: write its calls out again')
+  const gltfs = [useGLTF(url('chef')), useGLTF(url('chefF')), useGLTF(url('server')), useGLTF(url('serverF')), useGLTF(url('stock')), useGLTF(url('stockF')),
+    useGLTF(url('manager')), useGLTF(url('managerF'))] as unknown as { scene: THREE.Group }[]
+  if (import.meta.env.DEV && VARIANTS.join() !== 'chef,chefF,server,serverF,stock,stockF,manager,managerF') console.error('[StaffWarm] VARIANTS changed: write its calls out again')
   const fan = useGLTF(UCHIWA_URL) as unknown as { scene: THREE.Group }
   const roots = useMemo(() => VARIANTS.map((v, i) => {
     if (!made.has(v)) made.set(v, build(gltfs[i].scene, v, fan.scene))

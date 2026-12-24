@@ -3,12 +3,14 @@
 // photographs are taken of the game's own figures and its own room (blender/wallphotos.py: the sun, a lens and its focus), then printed (film's grain,
 // faded blacks, the camera's date) and framed; the signed boards written stroke by stroke by a hand of each signer's own (blender/wallhand.py,
 // blender/wallpieces.py, which makes both files). Their clothes or their faces changed: run those again.
+// Item 1925, the owner's 「簽名牆還有不少AI感，再調整一下，再豐富一些無訪」: the pen's movement a hand's now (blender/wallflow.py), each board laid out
+// its own way and aged its own much; eight more things that aren't boards signed alike, on a sheet of their own (blender/wallvisitors.py).
 import * as THREE from 'three'
 import { whenDrawn } from '@/scene/render/flatGate'
 
 type Rect = readonly [number, number, number, number]
-/** each file (public/textures/wall): the outing's picture, frame and mount and all; and the rest of them on one sheet */
-type WallFile = 'outing' | 'pieces'
+/** each file (public/textures/wall): the outing's picture, frame and mount and all; the rest of them on one sheet; what's come to hang by them (item 1925) */
+type WallFile = 'outing' | 'pieces' | 'visitors'
 /** where each is on pieces.webp (pixels; blender/wallpieces.py's AT, and it prints them): two a millimetre, those of the signed board's as they go on
  * its canvas (WALL_SIGNS at SIGNS_PX) */
 export const WALL_PICS = {
@@ -22,17 +24,28 @@ export const WALL_PICS = {
 export const OPENING_WORDS: Rect = [28, 28, 204, 42], OUTING_BOARD: Rect = [273, 570, 192, 89]
 /** the outing's picture's size */
 export const OUTING_PX: [number, number] = [1024, 803]
+/** (item 1925) where each is on visitors.webp (pixels, two a millimetre; blender/wallvisitors.py's AT, and it prints them): a wrestler's handprint, a bream
+ * printed off itself in ink, a pitcher's board, the owner drawn by a cartoonist, a magazine's page, a TV programme's sticker, a beer mat, a full-house envelope;
+ * and their edges' swatches */
+export const VISITORS = {
+  tegata: [604, 0, 380, 428], gyotaku: [0, 0, 600, 260], player: [0, 264, 340, 380], cartoon: [0, 648, 300, 336], page: [480, 448, 272, 352],
+  sticker: [344, 264, 180, 180], mat: [756, 432, 190, 190], pouch: [344, 448, 132, 224],
+} satisfies Record<string, Rect>
+export const VISITOR_EDGES = { gold: [950, 432, 20, 20], white: [950, 456, 20, 20], red: [950, 480, 20, 20], film: [950, 504, 20, 20], board: [950, 528, 20, 20] } satisfies Record<string, Rect>
+/** visitors.webp's size (it's drawn straight from its file, on no canvas of the game's) */
+export const VISITORS_PX: [number, number] = [1024, 1024]
 
 const got: Partial<Record<WallFile, HTMLImageElement>> = {}
-const wanted: Partial<Record<WallFile, (() => void)[]>> = {}
-/** `then` called once a file's in (each canvas it's drawn on painted again); asked for the first time it's wanted, with the shop's own files */
-export function whenWallPic(file: WallFile, then: () => void) {
-  const list = wanted[file]
-  if (list) { list.push(then); if (got[file]) then(); return }
+type Then = (img: HTMLImageElement) => void
+const wanted: Partial<Record<WallFile, Then[]>> = {}
+/** `then` called once a file's in, with it (each canvas it's drawn on painted again); asked for the first time it's wanted, with the shop's own files */
+export function whenWallPic(file: WallFile, then: Then) {
+  const list = wanted[file], img = got[file]
+  if (list) { list.push(then); if (img) then(img); return }
   wanted[file] = [then]
   whenDrawn(() => new THREE.ImageLoader().load(`${import.meta.env.BASE_URL}textures/wall/${file}.webp`, (img) => {
     got[file] = img
-    for (const f of wanted[file] ?? []) f()
+    for (const f of wanted[file] ?? []) f(img)
   }))
 }
 /** one of the sheet's drawn over a place on a canvas; false: its file isn't in yet */

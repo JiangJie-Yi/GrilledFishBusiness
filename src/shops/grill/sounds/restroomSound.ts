@@ -6,8 +6,10 @@
 import * as THREE from 'three'
 import { replaces } from '@/scene/kit/hot'
 import { gate, heard, inView, sharedAudio } from '@/scene/interact/sfx'
+import type { Talker } from '@/game/world/murmur'
 import { rainBright, rainLoud, rainTick } from '@/game/world/rainLook'
 import { noiseBuffer } from './noiseBank'
+import { looped, roomEcho, talk } from './tvTalk'
 
 let ac: AudioContext | null = null
 function ctx() {
@@ -896,9 +898,18 @@ export function tvSwitchSound(on: boolean) {
   if (!a) return
   lightSwitchSound(on)
   const s = noise(a, on ? 0.18 : 0.1, (x) => (1 - x) ** 2, 0)
-  const f = a.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = on ? 3200 : 1800; f.Q.value = 0.6
-  s.connect(f).connect(out(a, on ? 0.05 : 0.03))
+  const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.5
+  s.connect(f).connect(out(a, on ? 0.035 : 0.025))
   s.start(a.currentTime + 0.02)
+}
+/** (item 1921) a rubber key of the remote's pressed: a small dull tick */
+export function remoteSound() {
+  const a = ctx()
+  if (!a) return
+  const s = noise(a, 0.03, (x) => (1 - x) ** 3, 0), f = a.createBiquadFilter()
+  f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.8
+  s.connect(f).connect(out(a, 0.12))
+  s.start(a.currentTime)
 }
 /** its channel changed: a small click and the hiss of static between the one and the next */
 export function tvChannelSound() {
@@ -907,120 +918,81 @@ export function tvChannelSound() {
   const t = a.currentTime
   lightSwitchSound(true)
   const s = noise(a, 0.3, (x) => Math.min(1, x / 0.08) * (1 - x) ** 1.5, 0)
-  const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.5
-  s.connect(f).connect(out(a, 0.06))
+  const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.5
+  s.connect(f).connect(out(a, 0.04))
   s.start(t + 0.01)
 }
 /**
- * What each channel sounds like across the room (item 677, the owner's 「二樓電視聲也很怪」: it was a hiss through one filter, swung louder and
- * softer by two steady tones, a wobble at four and a half a second that was no voice anyone talks in): a voice (a buzz at its pitch, a breath
- * over it, through two vowel bands moved syllable by syllable among the vowels) speaking in syllables, words and phrases of uneven length,
- * each phrase falling in pitch, with pauses; under it what the show has: the weather's soft chord, the ball game's crowd and its cheers, the
- * cooking's sizzle and its spits, the sea's wash and a low drone under the documentary's narrator. `f0` the voice's pitch, the syllables'
- * lengths (seconds), words' syllables, phrases' words, the gaps between words and phrases; the bed's kind and how loud; how loud in all
+ * What each channel sounds like across the room (item 677, the owner's 「二樓電視聲也很怪」): someone talking (item 1921, with the set downstairs: 「聽起來感覺很不舒服」: worked
+ * out as a voice is, game/world/murmur, no longer a buzz through two vowel bands), each channel's in its own voice and at its own pace; under it what the show has: the
+ * weather's soft chord, the ball game's crowd and its cheers, the cooking's sizzle and its spits, the sea's wash and a low drone under the documentary's narrator.
+ * `voice`: how loud the talk; the bed's kind and how loud; how loud in all
  */
-type TvShow = { f0: number; syl: [number, number]; word: [number, number]; phrase: [number, number]; gap: [number, number]; pause: [number, number]
-  voice: number; bed: 'none' | 'crowd' | 'sizzle' | 'sea'; bedGain: number; pad: number[]; padGain: number; gain: number }
+type TvShow = { who: Talker; voice: number; bed: 'none' | 'crowd' | 'sizzle' | 'sea'; bedGain: number; pad: number[]; padGain: number; gain: number }
 const TV_SOUND: readonly TvShow[] = [
-  // (item 1016: each as loud as it was rendered before (about -32 dBFS): its syllables run together and the room's echo had them 2 to 8
-  // dB louder)
   // (the news: a man's even reading, nothing under it)
-  { f0: 122, syl: [0.1, 0.17], word: [1, 3], phrase: [5, 10], gap: [0.04, 0.09], pause: [0.35, 0.7], voice: 1, bed: 'none', bedGain: 0, pad: [], padGain: 0, gain: 0.245 },
+  { who: { hz: 122, syllable: 0.19, phrase: [8, 14], rest: [0.35, 0.7], seed: 21 }, voice: 1, bed: 'none', bedGain: 0, pad: [], padGain: 0, gain: 0.19 },
   // (the weather: a woman's brighter voice over a soft chord)
-  { f0: 205, syl: [0.09, 0.15], word: [1, 3], phrase: [4, 8], gap: [0.04, 0.08], pause: [0.4, 0.8], voice: 1, bed: 'none', bedGain: 0, pad: [262, 330, 392], padGain: 0.05, gain: 0.194 },
-  // (the ball game: the announcer quick and rising over the crowd's swell, a cheer now and then)
-  { f0: 138, syl: [0.08, 0.13], word: [1, 3], phrase: [6, 12], gap: [0.03, 0.07], pause: [0.3, 0.9], voice: 0.8, bed: 'crowd', bedGain: 0.32, pad: [], padGain: 0, gain: 0.234 },
+  { who: { hz: 205, syllable: 0.18, phrase: [6, 12], rest: [0.4, 0.8], seed: 22 }, voice: 1, bed: 'none', bedGain: 0, pad: [262, 330, 392], padGain: 0.03, gain: 0.16 },
+  // (the ball game: the announcer quicker, over the crowd's swell, a cheer now and then)
+  { who: { hz: 134, syllable: 0.175, phrase: [8, 15], rest: [0.4, 1.1], seed: 23 }, voice: 0.8, bed: 'crowd', bedGain: 0.16, pad: [], padGain: 0, gain: 0.21 },
   // (the cooking: the cook talking over what's sizzling, a spit now and then)
-  { f0: 176, syl: [0.1, 0.16], word: [1, 3], phrase: [4, 9], gap: [0.04, 0.1], pause: [0.5, 1.1], voice: 0.85, bed: 'sizzle', bedGain: 0.14, pad: [], padGain: 0, gain: 0.278 },
+  { who: { hz: 176, syllable: 0.2, phrase: [5, 11], rest: [0.6, 1.3], seed: 24 }, voice: 0.9, bed: 'sizzle', bedGain: 0.08, pad: [], padGain: 0, gain: 0.19 },
   // (the sea: the narrator slow and low, long pauses, the waves' wash and a drone under him)
-  { f0: 104, syl: [0.14, 0.24], word: [1, 3], phrase: [3, 7], gap: [0.06, 0.12], pause: [0.8, 1.6], voice: 0.8, bed: 'sea', bedGain: 0.36, pad: [110, 165], padGain: 0.04, gain: 0.276 },
+  { who: { hz: 100, syllable: 0.25, phrase: [5, 10], rest: [1, 2], seed: 25 }, voice: 0.8, bed: 'sea', bedGain: 0.24, pad: [110, 165], padGain: 0.026, gain: 0.25 },
 ]
-/** the vowels' two bands (Hz): a, i, u, e, o */
-const VOWELS: readonly [number, number][] = [[730, 1090], [300, 2200], [330, 900], [530, 1800], [560, 860]]
 const rnd = (a: number, b: number) => a + Math.random() * (b - a)
-const rndInt = (a: number, b: number) => Math.floor(rnd(a, b + 1))
+/** the bed's beats (a cheer, a spit) thrown for this often (s) */
+const BEAT = 0.15
 /**
- * While the television's on, what's on it heard low across the room (TV_SOUND): made the first time it's tuned on, its syllables written onto
- * the context's clock a little ahead as it plays (all at once in a context of a probe's own, `at`, offline, to measure how loud it comes out,
- * over `seconds`), its loudness eased to each channel's (or to nothing, off), all let go by `stop` (the room gone down from).
+ * While the television's on, what's on it heard low across the room (TV_SOUND): made the first time it's tuned on, the bed's cheers and spits written onto the context's
+ * clock a little ahead as it plays (all at once in a context of a probe's own, `at`, offline, to measure how loud it comes out, over `seconds`), each channel's talk
+ * worked out a little at a time the first time it's tuned to; its loudness eased to each channel's (or to nothing, off), all let go by `stop` (the room gone down from).
  */
 export function tvMurmur(at?: BaseAudioContext, seconds = 0) {
-  type Made = { a: BaseAudioContext; osc: OscillatorNode; f1: BiquadFilterNode; f2: BiquadFilterNode; env: GainNode; breath: GainNode; bed: BiquadFilterNode
-    bedGain: GainNode; swell: OscillatorNode; pads: OscillatorNode[]; padGain: GainNode; vol: GainNode; srcs: AudioScheduledSourceNode[]
-    all: AudioNode[]; next: number; phraseLeft: number; wordLeft: number; base: number; timer: number }
+  type Made = { a: BaseAudioContext; voice: GainNode; line: AudioBufferSourceNode | null; bed: BiquadFilterNode; bedGain: GainNode; swell: OscillatorNode; pads: OscillatorNode[]; padGain: GainNode
+    vol: GainNode; srcs: AudioScheduledSourceNode[]; all: AudioNode[]; next: number; timer: number }
   let made: Made | null = null
   /** the channel it's sounding (null: quiet, or not made: no context running yet, or let go) */
   let cur: number | null = null
   const show = () => TV_SOUND[(((cur ?? 0) % TV_SOUND.length) + TV_SOUND.length) % TV_SOUND.length]
-  /** the voice's and the bed's beats written onto the clock up to `until` (the context's seconds) */
+  /** whoever's on begun, once their talk's worked out */
+  const speak = (m: Made) => {
+    if (m.line) return
+    const p = show(), b = talk(m.a, p.who, !!at)
+    if (!b) return
+    m.line = looped(m.a, b, 1, at ? 0 : Math.random() * b.duration)
+    m.line.connect(m.voice)
+    m.voice.gain.setTargetAtTime(p.voice, m.a.currentTime, 0.12)
+  }
+  const hush = (m: Made) => {
+    const l = m.line, t = m.a.currentTime
+    m.line = null
+    m.voice.gain.cancelScheduledValues(t); m.voice.gain.setTargetAtTime(0, t, 0.03)
+    if (l) { l.onended = () => l.disconnect(); l.stop(t + 0.15) }
+  }
+  /** the bed's beats written onto the clock up to `until` (the context's seconds) */
   const plan = (m: Made, until: number) => {
     const p = show()
-    while (m.next < until) {
-      const t = m.next
-      if (m.phraseLeft <= 0) {
-        // (a phrase: its words, its pitch starting a little high; after its last word, a pause)
-        m.phraseLeft = rndInt(p.phrase[0], p.phrase[1])
-        m.base = p.f0 * rnd(1.04, 1.12)
-      }
-      if (m.wordLeft <= 0) m.wordLeft = rndInt(p.word[0], p.word[1])
-      const dur = rnd(p.syl[0], p.syl[1]), v = VOWELS[rndInt(0, VOWELS.length - 1)]
-      // (the pitch falling through the phrase, a little up or down each syllable)
-      const f0 = m.base * rnd(0.95, 1.05)
-      m.base *= rnd(0.975, 0.995)
-      // (item 1016: the pitch and the vowels glide from one syllable to the next, as a voice's do, not jumped)
-      m.osc.frequency.setTargetAtTime(f0, t, 0.04)
-      m.f1.frequency.setTargetAtTime(v[0], t, 0.03)
-      m.f2.frequency.setTargetAtTime(v[1], t, 0.03)
-      // (the syllable: up, held, and down: to a dip only within a word, its syllables run together (item 1016: each gated to nothing, it
-      // beeped), to silence at its end; a consonant's breath at its start, some of the time)
-      const last = m.wordLeft <= 1
-      m.env.gain.setTargetAtTime(p.voice * rnd(0.75, 1), t, 0.022)
-      m.env.gain.setTargetAtTime(last ? 0 : p.voice * rnd(0.3, 0.5), t + dur * 0.78, last ? 0.045 : 0.03)
-      if (Math.random() < 0.45) { m.breath.gain.setTargetAtTime(0.4, t, 0.006); m.breath.gain.setTargetAtTime(0.05, t + 0.04, 0.012) }
-      m.wordLeft -= 1
-      let after = dur
-      if (m.wordLeft <= 0) { m.phraseLeft -= 1; after += m.phraseLeft <= 0 ? rnd(p.pause[0], p.pause[1]) : rnd(p.gap[0], p.gap[1]) }
+    for (; m.next < until; m.next += BEAT) {
+      const t = m.next + rnd(0, BEAT)
       // (the crowd's cheer, the sizzle's spit, now and then)
-      if (p.bed === 'crowd' && Math.random() < 0.035) { m.bedGain.gain.setTargetAtTime(p.bedGain * 2.4, t, 0.25); m.bedGain.gain.setTargetAtTime(p.bedGain, t + rnd(1.2, 2.4), 0.6) }
-      if (p.bed === 'sizzle' && Math.random() < 0.3) { m.bedGain.gain.setTargetAtTime(p.bedGain * 3, t + dur * 0.5, 0.003); m.bedGain.gain.setTargetAtTime(p.bedGain, t + dur * 0.5 + 0.03, 0.02) }
-      m.next = t + after
+      if (p.bed === 'crowd' && Math.random() < 0.02) { m.bedGain.gain.setTargetAtTime(p.bedGain * 2.2, t, 0.35); m.bedGain.gain.setTargetAtTime(p.bedGain, t + rnd(1.4, 2.6), 0.8) }
+      if (p.bed === 'sizzle' && Math.random() < 0.2) { m.bedGain.gain.setTargetAtTime(p.bedGain * 2.4, t, 0.005); m.bedGain.gain.setTargetAtTime(p.bedGain, t + 0.03, 0.03) }
     }
   }
   const make = (): Made | null => {
     const a = at ?? ctx()
     if (!a) return null
     const hiss = loopBuffer(a, 'tvHiss', 2, (d) => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1 })
-    // (the voice: a buzz at its pitch and a breath, through the two vowel bands, the syllables' envelope over them)
-    const osc = a.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = 130
-    // (item 1016: the buzz rolled off over its first harmonics, as a throat's pulses are, not a sawtooth's every harmonic as loud)
-    const glottal = a.createBiquadFilter(); glottal.type = 'lowpass'; glottal.frequency.value = 900; glottal.Q.value = 0.6
-    const buzz = a.createGain(); buzz.gain.value = 0.8
-    const air = a.createBufferSource(); air.buffer = hiss; air.loop = true
-    const airBand = a.createBiquadFilter(); airBand.type = 'bandpass'; airBand.frequency.value = 2500; airBand.Q.value = 1.1
-    const breath = a.createGain(); breath.gain.value = 0.04
-    // (item 1016: the vowels' bands broad, as a voice's are (sharp, they whistled), the second softer)
-    const f1 = a.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 600; f1.Q.value = 2.4
-    const f2 = a.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 1400; f2.Q.value = 3
-    const f2Gain = a.createGain(); f2Gain.gain.value = 0.42
-    const env = a.createGain(); env.gain.value = 0
-    // (heard across the room: the television's small speaker's thin bottom, the highs dulled by the room (item 1016: 2.6 kHz let the buzz
-    // through), and the room's own echo, a short reverb under it)
+    // (heard across the room: the television's small speaker's thin bottom, the highs dulled by the room (item 1016), and the room's own echo, a short reverb under it)
     const speaker = a.createBiquadFilter(); speaker.type = 'highpass'; speaker.frequency.value = 95; speaker.Q.value = 0.7
     const room = a.createBiquadFilter(); room.type = 'lowpass'; room.frequency.value = 1300; room.Q.value = 0.5
-    const echo = a.createConvolver()
-    {
-      // (a small room's: 0.45 s of noise dying away, its highs dying first)
-      const n = Math.floor(a.sampleRate * 0.45), ir = a.createBuffer(1, n, a.sampleRate), d = ir.getChannelData(0)
-      let lp = 0
-      for (let i = 0; i < n; i++) { const k = i / n; lp += (Math.random() * 2 - 1 - lp) * (0.5 - 0.42 * k); d[i] = lp * Math.exp(-6.5 * k) }
-      echo.buffer = ir
-    }
-    const wet = a.createGain(); wet.gain.value = 0.22
+    const echo = roomEcho(a)
+    const wet = a.createGain(); wet.gain.value = 0.3
     const vol = a.createGain(); vol.gain.value = 0
-    osc.connect(glottal).connect(buzz); air.connect(airBand).connect(breath)
-    buzz.connect(f1); buzz.connect(f2); breath.connect(f1); breath.connect(f2)
-    f1.connect(env); f2.connect(f2Gain).connect(env)
-    env.connect(room)
+    const voice = a.createGain(); voice.gain.value = 0
+    voice.connect(room)
     // (the bed: a hiss through its own filter, swelling slowly)
     const bedSrc = a.createBufferSource(); bedSrc.buffer = hiss; bedSrc.loop = true
     const bed = a.createBiquadFilter()
@@ -1038,21 +1010,22 @@ export function tvMurmur(at?: BaseAudioContext, seconds = 0) {
     speaker.connect(vol)
     speaker.connect(echo).connect(wet).connect(vol)
     vol.connect(a.destination)
-    const srcs: AudioScheduledSourceNode[] = [osc, air, bedSrc, swell, ...pads]
+    const srcs: AudioScheduledSourceNode[] = [bedSrc, swell, ...pads]
     for (const n of srcs) n.start()
-    return { a, osc, f1, f2, env, breath, bed, bedGain, swell, pads, padGain, vol, srcs, next: a.currentTime + 0.05, phraseLeft: 0, wordLeft: 0, base: 130, timer: 0,
-      all: [osc, glottal, buzz, air, airBand, breath, f1, f2, f2Gain, env, room, speaker, echo, wet, vol, bedSrc, bed, bedSwell, swell, swellAmt, bedGain, padGain, ...pads] }
+    return { a, voice, line: null, bed, bedGain, swell, pads, padGain, vol, srcs, next: a.currentTime + 0.05, timer: 0,
+      all: [voice, room, speaker, echo, wet, vol, bedSrc, bed, bedSwell, swell, swellAmt, bedGain, padGain, ...pads] }
   }
   /** the show's bed and music set for the channel just tuned to, and its voice begun afresh */
   const dress = (m: Made) => {
     const p = show(), t = m.a.currentTime
-    if (p.bed === 'crowd') { m.bed.type = 'bandpass'; m.bed.frequency.setValueAtTime(700, t); m.bed.Q.setValueAtTime(0.6, t); m.swell.frequency.setValueAtTime(0.13, t) }
+    if (p.bed === 'crowd') { m.bed.type = 'bandpass'; m.bed.frequency.setValueAtTime(600, t); m.bed.Q.setValueAtTime(0.5, t); m.swell.frequency.setValueAtTime(0.13, t) }
     else if (p.bed === 'sizzle') { m.bed.type = 'highpass'; m.bed.frequency.setValueAtTime(1500, t); m.bed.Q.setValueAtTime(0.7, t); m.swell.frequency.setValueAtTime(0.4, t) }
     else { m.bed.type = 'lowpass'; m.bed.frequency.setValueAtTime(380, t); m.bed.Q.setValueAtTime(0.6, t); m.swell.frequency.setValueAtTime(0.08, t) }
     m.bedGain.gain.setTargetAtTime(p.bed === 'none' ? 0 : p.bedGain, t, 0.2)
     m.pads.forEach((o, i) => o.frequency.setValueAtTime(p.pad[i] ?? p.pad[0] ?? 220, t))
     m.padGain.gain.setTargetAtTime(p.pad.length ? p.padGain : 0, t, 0.3)
-    m.phraseLeft = 0; m.wordLeft = 0; m.next = Math.max(m.next, t + 0.25)
+    hush(m)
+    m.next = Math.max(m.next, t + 0.25)
   }
   return {
     /** the channel it's sounding just now (null: quiet, not made, or let go): its owner tunes it again whenever this isn't what it wants
@@ -1072,9 +1045,9 @@ export function tvMurmur(at?: BaseAudioContext, seconds = 0) {
       dress(m)
       m.vol.gain.setTargetAtTime(show().gain, m.a.currentTime, 0.15)
       // (its beats written ahead as it plays; offline, all of them at once)
-      if (at && seconds > 0) plan(m, seconds)
+      if (at && seconds > 0) { speak(m); plan(m, seconds) }
       else {
-        if (!m.timer) m.timer = window.setInterval(() => { if (made === m && cur !== null) plan(m, m.a.currentTime + 0.6) }, 120)
+        if (!m.timer) m.timer = window.setInterval(() => { if (made === m && cur !== null) { speak(m); plan(m, m.a.currentTime + 0.6) } }, 60)
         plan(m, m.a.currentTime + 0.6)
       }
     },
@@ -1087,7 +1060,8 @@ export function tvMurmur(at?: BaseAudioContext, seconds = 0) {
       const t = m.a.currentTime
       m.vol.gain.setTargetAtTime(0, t, 0.05)
       // (once it's quiet and stopped, every node of it let go of the others: nothing of it left in the context)
-      m.osc.onended = () => { for (const n of m.all) n.disconnect() }
+      if (m.line) { const l = m.line; l.onended = () => l.disconnect(); l.stop(t + 0.3) }
+      m.swell.onended = () => { for (const n of m.all) n.disconnect() }
       for (const n of m.srcs) n.stop(t + 0.3)
     },
   }

@@ -6,7 +6,7 @@ import { TV_TEAMS, TV_WORDS, type TvPicture, type TvTeam } from '@/data/doorTvTe
 import type { Lang } from '@/data/i18n'
 import { unit2 } from '@/game/staff/commute'
 import {
-  TV_TIMES, ballGame, clockText, forecastFor, forecastOf, forecastWords, gameAt, headlineOn, headlinesAt, newsOf, scoreWords, showName, tvShowAt,
+  LINE_SCORE, PITCH_S, TV_TIMES, pitchOf, type Pitch, ballGame, clockText, forecastFor, forecastOf, forecastWords, gameAt, headlineOn, headlinesAt, newsOf, scoreWords, showName, tvShowAt,
   type ForecastSky, type GameNow, type Headline, type TvShow,
 } from '@/game/world/doorTv'
 import { businessDay, sessionMinute } from '@/game/world/weather'
@@ -104,6 +104,16 @@ function mark(g: G) {
   g.fillText('28', 482, 23)
   g.restore()
 }
+/** (item 1921) its sound off: a speaker struck through and the word for it, under the channel's mark, as a set says it over whatever's on */
+export function mutedMark(g: G, lang: Lang) {
+  box(g, 404, 42, 98, 26, 5, 'rgba(10,14,24,0.82)')
+  g.save()
+  g.fillStyle = '#8df0a0'; g.strokeStyle = '#8df0a0'; g.lineWidth = 2.4; g.lineCap = 'round'
+  g.beginPath(); g.moveTo(413, 51.5); g.lineTo(417, 51.5); g.lineTo(422.5, 47); g.lineTo(422.5, 63); g.lineTo(417, 58.5); g.lineTo(413, 58.5); g.closePath(); g.fill()
+  g.beginPath(); g.moveTo(427, 51); g.lineTo(434, 59); g.moveTo(434, 51); g.lineTo(427, 59); g.stroke()
+  g.restore()
+  say(g, TV_WORDS[lang].muted, 469, 55.5, { lang, px: 15, max: 58, align: 'center', color: '#8df0a0' })
+}
 /** the red tag of a programme going out as it happens */
 function liveTag(g: G, lang: Lang) {
   box(g, 372, 12, 78, 22, 4, '#c8262c')
@@ -147,12 +157,10 @@ function paintField(g: G) {
   g.fillStyle = '#f2f2ee'; g.fillRect(214, 257, 24, 3)
 }
 
-/** a pitch's outcome, and its speed (km/h): the same each time it's asked */
-type Pitch = 'ball' | 'strike' | 'swing' | 'foul' | 'play'
-const pitchOf = (n: number): Pitch => { const r = unit2(n, 41); return r < 0.34 ? 'ball' : r < 0.5 ? 'strike' : r < 0.63 ? 'swing' : r < 0.83 ? 'foul' : 'play' }
+/** a pitch's speed (km/h): the same each time it's asked */
 const speedOf = (n: number) => (unit2(n, 42) < 0.68 ? 138 + Math.floor(unit2(n, 43) * 15) : 112 + Math.floor(unit2(n, 43) * 18))
-/** how long a pitch takes, all told (s), in frames of the picture (4 a second) */
-const PITCH_S = 6, PITCH_F = PITCH_S * 4
+/** a pitch in frames of the picture (4 a second) */
+const PITCH_F = PITCH_S * 4
 /** the count (balls, strikes) as pitch `n` comes, counted from the last of every 64 (a batter's turn ends on a ball put in play, the fourth
  * ball or the third strike) */
 const COUNT = { b: 0, s: 0, ended: false }
@@ -305,7 +313,7 @@ function drawGame(g: G, day: number, minute: number, t: number, lang: Lang) {
   for (let i = 0; i < 10; i++) { g.fillStyle = i % 3 ? 'rgba(255,255,255,0.75)' : '#f2c230'; g.fillRect(Math.floor(unit2(f, i) * W), 4 + Math.floor(unit2(f, i + 40) * 58), 3, 3) }
   const fielding = now.top ? game.home : game.away, batting = now.top ? game.away : game.home
   const fc = TV_TEAMS[fielding].colour, ft = TV_TEAMS[fielding].trim, bc = TV_TEAMS[batting].colour
-  if (now.phase === 'final' || u < 0.13) {
+  if (now.phase === 'final' || u < LINE_SCORE) {
     // (between halves, and once it's over: the line score over the field)
     const title = now.phase === 'final' ? TV_WORDS[lang].final : scoreWords(now, game, lang).inning
     lineScore(g, day, now.phase === 'final' ? game.halves : h, title, lang)

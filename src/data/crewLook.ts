@@ -8,14 +8,15 @@ import type { Look, Role } from './staff'
  * 三廚, a woman too) a white kappōgi under a white tenugui cap; the floor and the till a navy samue with a pale grid in its weave under a
  * white tenugui band, the women a plum kimono with little pale pink flowers, a gold obi and their hair up in a bun; the stock keeper khaki
  * work clothes under the band, his clipboard in hand; the manager (item 1549) a merchant's striped kimono to his ankles, a narrow obi and the
- * navy apron with the shop's name, his own hair (a woman's up in a bun). What's their own, by a hash of their id (always the same person): their skin, their
+ * navy apron with the shop's name, his own hair (a woman's up in a bun). Their hair's their picture's, lock for lock (item 1924,
+ * blender/crewhair.py): a woman's to her jaw, a fringe, a long lock either side, a tail tied red over her shoulder under a cap or a band. What's their own, by a hash of their id (always the same person): their skin, their
  * hair's colour (an older one's grey) and glasses on some. Nothing the one draws that the other hasn't: no moustaches, earrings or
  * thinning hair in the pictures, none of which the figures have.
  */
-export type CrewVariant = 'chef' | 'chefF' | 'server' | 'serverF' | 'stock' | 'manager' | 'managerF'
+export type CrewVariant = 'chef' | 'chefF' | 'server' | 'serverF' | 'stock' | 'stockF' | 'manager' | 'managerF'
 /** which of the figures' models a job and a sex is dressed as (the till's the floor's: the same samue or kimono; the manager his own) */
 export const variantOf = (role: Role, female: boolean): CrewVariant =>
-  role === 'chef' || role === 'sous' ? (female ? 'chefF' : 'chef') : role === 'stock' ? 'stock' : role === 'manager' ? (female ? 'managerF' : 'manager')
+  role === 'chef' || role === 'sous' ? (female ? 'chefF' : 'chef') : role === 'stock' ? (female ? 'stockF' : 'stock') : role === 'manager' ? (female ? 'managerF' : 'manager')
     : female ? 'serverF' : 'server'
 
 /**
@@ -32,6 +33,7 @@ export const WEAR: Record<CrewVariant, Wear> = {
   server: { coat: '#334066', collar: '#2a3350', neck: '#2b3659', head: 'band', grid: true },
   serverF: { coat: '#6b243d', collar: '#f4efe2', neck: '#5c1c33', head: 'bun', flowers: true, obi: '#e8c45a' },
   stock: { coat: '#6d7a49', collar: '#5a5c40', neck: '#33332e', head: 'band', clip: true },
+  stockF: { coat: '#6d7a49', collar: '#5a5c40', neck: '#33332e', head: 'band', clip: true },
   manager: { coat: '#4d382b', collar: '#231d19', neck: '#cfc7b8', head: 'hair', stripes: '#9e805c', kaku: '#292b38' },
   managerF: { coat: '#4d382b', collar: '#231d19', neck: '#cfc7b8', head: 'bun', stripes: '#9e805c', kaku: '#a8853d' },
 }

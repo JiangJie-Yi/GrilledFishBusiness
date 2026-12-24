@@ -44,7 +44,11 @@ const ENTRIES: Entry[] = [
   { key: 'chef-f', zh: '廚師（女）', ja: '料理人（女）', en: 'Cook (f)', group: 'staff', role: 'chef', female: true },
   { key: 'server-m', zh: '外場（男）', ja: 'ホール（男）', en: 'Server (m)', group: 'staff', role: 'server', female: false },
   { key: 'server-f', zh: '外場（女）', ja: 'ホール（女）', en: 'Server (f)', group: 'staff', role: 'server', female: true },
-  { key: 'stock', zh: '倉儲', ja: '倉庫番', en: 'Stock keeper', group: 'staff', role: 'stock', female: false },
+  { key: 'stock', zh: '倉儲（男）', ja: '倉庫番（男）', en: 'Stock (m)', group: 'staff', role: 'stock', female: false },
+  // (item 1924: every figure the shop has, a woman at the stores and the managers too)
+  { key: 'stock-f', zh: '倉儲（女）', ja: '倉庫番（女）', en: 'Stock (f)', group: 'staff', role: 'stock', female: true },
+  { key: 'manager-m', zh: '掌櫃（男）', ja: '番頭（男）', en: 'Manager (m)', group: 'staff', role: 'manager', female: false },
+  { key: 'manager-f', zh: '掌櫃（女）', ja: '番頭（女）', en: 'Manager (f)', group: 'staff', role: 'manager', female: true },
   ...KINDS.map((k) => ({ key: `guest-${k.kind}`, zh: k.zh, ja: k.ja, en: k.en, group: 'guest' as const, kind: k.kind })),
   // (item 1865: the shop's animals: the street's cats, one of each coat, and the pests)
   { key: 'cat-chatora', zh: '茶虎貓', ja: '茶トラ', en: 'Ginger Cat', group: 'cat', beast: { cat: 'chatora' } },

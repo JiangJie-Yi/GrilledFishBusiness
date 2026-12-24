@@ -1,5 +1,5 @@
 // The owner's round to the wall fan (item 1884, 「老闆或客人都會主動觸發」): from his place at the fire out by the bar's gate and along the aisle to its pull
-// switch, between the two waiting benches; turned to the wall, his hand up to the ivory bead, a tug for each speed on, and back the way he came. His fire
+// switch, over the waiting benches; turned to the wall, his hand up to the ivory bead, a tug for each speed on, and back the way he came. His fire
 // quiet (nothing on it, nothing waiting on his board; what comes meanwhile waits for him, as while he's at the stone lantern), or the shop shut and
 // everyone off home, his last job before he goes up. When: game/world/wallFan's duty. The figure of him is lanternRound's, his own hidden at his place
 // (OWNER_OUT, his job 'fan'); one round at a time, that component asks this one first each frame.

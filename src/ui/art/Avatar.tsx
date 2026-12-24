@@ -100,8 +100,8 @@ function Clothes({ v, uid }: { v: CrewVariant | 'owner'; uid: string }) {
       {/* the belt: an obi, or the apron's top and its cord */}
       {wear?.obi ? (
         <g clipPath={`url(#${uid}w)`}><path d="M10 42.800h28V49H10z" fill={wear.obi} {...fine} /><path d="M11 45.600h26" stroke="#c4442f" strokeWidth="1" /></g>
-      ) : v === 'stock' ? (
-        // (his towel round his neck, its ends down his front, and his clipboard held up between them)
+      ) : wear?.clip ? (
+        // (the stock keeper's towel round the neck, its ends down the front, and the clipboard held up between them)
         <><path d="M17.200 30.800l3.200-.3 1 10.300-3.400.2zM30.800 30.800l-3.200-.3-1 10.300 3.400.2z" fill={TENUGUI} {...fine} />
           <path d="M20.300 40.800h7.400V48h-7.400z" fill="#c9a066" {...fine} /><path d="M22.600 40.200h2.800v1.500h-2.800z" fill="#8f8f8f" stroke={INK} strokeWidth=".6" /></>
       ) : (
