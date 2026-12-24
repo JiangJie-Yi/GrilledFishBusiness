@@ -420,6 +420,20 @@
 }
 .nb-progress.is-ready b { background: #5fa040; }
 .nb-progress small { color: #6b5645; }
+/* (item 1917) the shop open: the menu's only looked at */
+.nb-lock {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 8px 0 0;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: rgb(196 68 47 / 0.12);
+  color: #8f3320;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .nb-views {
   display: flex;
   gap: 4px;
@@ -481,6 +495,7 @@
   :root:not([data-theme='light']) .nb-views button[aria-selected='true'] { background: rgb(255 255 255 / 0.14); color: #fff; }
   :root:not([data-theme='light']) .nb-views em, :root:not([data-theme='light']) .nb-progress i { background: rgb(255 255 255 / 0.12); }
   :root:not([data-theme='light']) .nb-progress small { color: #c9bfae; }
+  :root:not([data-theme='light']) .nb-lock { background: rgb(196 68 47 / 0.26); color: #ffc2b4; }
   :root:not([data-theme='light']) .nb-embedded .notebook-empty { border-color: rgb(246 236 216 / 0.2); }
   :root:not([data-theme='light']) .nb-embedded .nb-chat { background: rgb(255 255 255 / 0.03); }
 }
@@ -488,6 +503,7 @@
 :root[data-theme='dark'] .nb-views button[aria-selected='true'] { background: rgb(255 255 255 / 0.14); color: #fff; }
 :root[data-theme='dark'] .nb-views em, :root[data-theme='dark'] .nb-progress i { background: rgb(255 255 255 / 0.12); }
 :root[data-theme='dark'] .nb-progress small { color: #c9bfae; }
+:root[data-theme='dark'] .nb-lock { background: rgb(196 68 47 / 0.26); color: #ffc2b4; }
 :root[data-theme='dark'] .nb-embedded .notebook-empty { border-color: rgb(246 236 216 / 0.2); }
 :root[data-theme='dark'] .nb-embedded .nb-chat { background: rgb(255 255 255 / 0.03); }
 

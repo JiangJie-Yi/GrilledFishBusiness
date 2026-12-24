@@ -13,15 +13,17 @@ import { DishList } from './DishList'
 import { SYMBOL, currencyNow, inCurrency, money, PLACES, RATE } from '@/data/currency'
 import { onYenGrid } from '@/data/osaka'
 /** (item 1738) a price in the books (NT$) as typed in the currency shown, and back (to the books' cent) */
-const shown = (ntd: number) => { const p = PLACES[currencyNow()]; return Math.round(inCurrency(ntd) * 10 ** p) / 10 ** p }
-const fromShown = (v: number) => (currencyNow() === 'NTD' ? Math.round(v) : Math.round(v * RATE[currencyNow()] * 100) / 100)
+export const shown = (ntd: number) => { const p = PLACES[currencyNow()]; return Math.round(inCurrency(ntd) * 10 ** p) / 10 ** p }
+export const fromShown = (v: number) => (currencyNow() === 'NTD' ? Math.round(v) : Math.round(v * RATE[currencyNow()] * 100) / 100)
 
-/** a dish's price, typed over (item 1738: in the currency shown) */
-export function PriceBox({ price, onChange }: { price: number; onChange: (v: number) => void }) {
+/** a dish's price on the menu, typed over in the currency shown: what's typed (`text`; null, nothing) stays in the box till it's confirmed, beside it or by Enter (item 1917, the owner's
+ * 「我直接改價位沒改成功，或許要加個確認鍵會比較好」: each key was put on the menu as it was typed, and the box couldn't be emptied). `set`: just put to its new price */
+export function PriceBox({ price, text, set, label, onType, onEnter }: { price: number; text: string | null; set: boolean; label: string; onType: (text: string) => void; onEnter: () => void }) {
   const cents = currencyNow() === 'USD' ? 0.01 : 1
   return (
-    <label>{SYMBOL[currencyNow()]}<input type="number" min={cents} step={cents} inputMode="decimal" value={shown(price)}
-      onChange={(ev) => { const v = Number(ev.target.value); if (v > 0) onChange(fromShown(v)) }} /></label>
+    <label className={set ? 'is-set' : undefined}>{SYMBOL[currencyNow()]}<input type="number" min={cents} step={cents} inputMode="decimal" aria-label={label} value={text ?? shown(price)}
+      onFocus={(ev) => { const el = ev.target; requestAnimationFrame(() => el.select()) }} onChange={(ev) => onType(ev.target.value)}
+      onKeyDown={(ev) => { if (ev.key === 'Enter') { ev.preventDefault(); onEnter() } }} /></label>
   )
 }
 
@@ -74,6 +76,8 @@ type Props = {
   onPublish: (e: Entry) => void
   onUnpublish: (key: string) => void
   onReprice: (key: string, price: number) => void
+  /** (item 1917) the shop open: the menu's looked at only, changed once it's shut */
+  open: boolean
   /** what a part costs to make (the food and what goes on it) */
   partCost: (p: Part) => number
   /** the hired chef who can be asked (null: nobody to ask yet) */
@@ -107,7 +111,7 @@ export function MenuProgress({ dish, lang, entries }: { dish: Dish; lang: Lang; 
  * aren't on it, to put on, and the second cook to ask what's worth trying (料理研製). The first two one list between them (panels/DishList; item 1900: the
  * recipe book was a tab of its own beside this one, item 1156, the same dishes over again)
  */
-export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, onReprice, partCost, chef, talk, onTalk }: Props) {
+export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, onReprice, open, partCost, chef, talk, onTalk }: Props) {
   const [prices, setPrices] = useState<Record<string, string>>({})
   const [picked, setPicked] = useState<string[]>([])
   const [setName, setSetName] = useState('')
@@ -160,15 +164,17 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
             ))}
           </nav>
 
+          {open && view !== 'chef' && <p className="nb-lock"><Glyph id="lock" size={14} />{t(lang, '營業中不能上架、下架、改價，打烊後再改', '営業中は掲載・価格を変えられません。閉店後にどうぞ', 'The menu can only be changed once the shop’s shut')}</p>}
+
           {view === 'menu' && (
             <>
               {entries.length === 0 ? (
                 <p className="notebook-empty">{t(lang, '菜單還是空的：到「未上架」把做過的菜上架。上架兩樣以上，就能在這裡組套餐。', 'メニューはまだ空です。「未掲載」から作った料理を載せてください。二品以上でセットも組めます。', 'The menu’s empty: put on what you’ve made from “Off menu”. With two or more on, you can make up sets here.')}</p>
               ) : (
-                <DishList shelf="on" dish={dish} lang={lang} recipes={recipes} entries={entries} partCost={partCost} onPublish={onPublish} onUnpublish={onUnpublish} onReprice={onReprice} />
+                <DishList shelf="on" dish={dish} lang={lang} recipes={recipes} entries={entries} partCost={partCost} onPublish={onPublish} onUnpublish={onUnpublish} onReprice={onReprice} open={open} />
               )}
               {/* make up a set from what's on the menu */}
-              {singles.length >= 2 && (
+              {!open && singles.length >= 2 && (
                 <div className="nb-set">
                   <b>{t(lang, '組套餐', 'セットを作る', 'Make a set')}</b>
                   <div className="nb-set-picks">
@@ -203,7 +209,7 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
           )}
 
           {view === 'off' && (off
-            ? <DishList shelf="off" dish={dish} lang={lang} recipes={recipes} entries={entries} partCost={partCost} onPublish={onPublish} onUnpublish={onUnpublish} onReprice={onReprice} />
+            ? <DishList shelf="off" dish={dish} lang={lang} recipes={recipes} entries={entries} partCost={partCost} onPublish={onPublish} onUnpublish={onUnpublish} onReprice={onReprice} open={open} />
             : <p className="notebook-empty">{recipes.length
               ? t(lang, '會做的菜都在菜單上了。想要新菜，到「料理研製」請二廚試做。', '作れる料理は全部メニューに載っています。新しい料理は「料理研究」で。', 'Everything you can make is on the menu. For something new, ask in the test kitchen.')
               : t(lang, '還沒有做過的菜。關店時在右邊的牌子點菜試做、調味、吃一口，做過的就會列在這裡；也可以請二廚試做。', 'まだ作った料理がありません。閉店中に右の札から試作して味見すると、ここに載ります。', 'Nothing made yet. While closed, take a dish from the board on the right, season it and taste it: it’s listed here. Or ask the sous chef.')}</p>)}

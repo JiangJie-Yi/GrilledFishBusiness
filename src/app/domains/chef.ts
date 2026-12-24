@@ -7,7 +7,7 @@ import { nameIn, tl } from '@/data/i18n'
 import { ingredientName } from '@/data/storage'
 import { idealSteps, trialIdeas } from '@/game/kitchen/research'
 import { effective } from '@/data/staff'
-import { LATE } from '@/game/world/shopState'
+import { LATE, SHOP } from '@/game/world/shopState'
 import { KITCHEN_IDS, entriesBySection } from '@/data/kitchenDishes'
 import { mixFirst, standardsFirst } from '@/game/kitchen/menuMix'
 import { CHEF_TALK } from '@/data/chefTalk'
@@ -102,6 +102,8 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
    * price. Returns what went up, and who made it.
    */
   const makeMenu = (d: DishInfo, n: number) => {
+    // (item 1917: the menu's changed with the shop shut only)
+    if (SHOP.open) return { up: [], who: '' }
     const cooks = cooksNow(d)
     const listed = new Set(entriesOf(d.id).map((e) => e.key))
     const pool = trialIdeas(d).filter((x) => !listed.has(recipeKey(x.id, x.dabs)) && hasFood(d, stock, x.id))
@@ -190,6 +192,7 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
       case 'menu': {
         // a whole menu at once (see makeMenu), no more than the menu has room for (item 1155: 「我菜單要滿」 asks for as many as fit;
         // none cooked past them), and he says so when it's full already
+        if (SHOP.open) { reply = T.menuShut(); break }
         const room = MENU_MAX - entriesOf(d.id).length
         if (room <= 0) { reply = T.menuFull(MENU_MAX); break }
         const { up, who } = makeMenu(d, Math.min(intent.n, room))

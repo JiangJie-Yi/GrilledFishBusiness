@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react'
+import { priceAsk } from '@/game/kitchen/menuEdit'
+import { useState, type ReactNode, useEffect } from 'react'
 import type { Lang } from '@/data/i18n'
 import { nameIn } from '@/data/i18n'
 import type { Dish } from '@/data/menu'
@@ -13,15 +14,15 @@ import { menuPrice } from '@/game/money/economy'
 import { Glyph, Stars } from '@/ui/art/GameIcons'
 import { DishArt } from '@/ui/art/DishArt'
 import { FitLine } from '@/ui/kit/FitLine'
-import { panelSound } from '@/ui/kit/uiSound'
-import { donenessWord, PriceBox, UnlistButton, type Recipe } from './Notebook'
+import { panelSound, stampSound } from '@/ui/kit/uiSound'
+import { donenessWord, fromShown, PriceBox, shown, UnlistButton, type Recipe } from './Notebook'
 import { money } from '@/data/currency'
 
 /*
  * The kitchen's dishes, one list (item 1900, the owner's 「菜單與食譜顯然有重疊，看要不要整合一下，然後食物旁可以有些說明，我有附上台式真實菜單給你作參考，字數不用太多，清晰即可」; asked before as
  * item 1166, when the kitchen's 試菜 list went but the menu and the recipe book, a tab each, still listed the same dishes twice): a dish a row, as a delivery
  * menu has it: its picture (ui/art/DishArt, item 1861), its name and a line on it (data/dishBlurb), its price at the right. Pressed, it opens to how it's made:
- * how good it came out at best, what goes in, step by step, what it costs. What's on the menu (`shelf` 'on') has its price to change and its 下架; a dish the
+ * how good it came out at best, what goes in, step by step, what it costs. What's on the menu (`shelf` 'on') has its price to change (typed, then confirmed: item 1917) and its 下架; a dish the
  * kitchen has worked out that isn't (items 1173, 1174, the owner's 「有食譜，但不一定要上架」: 'off', a view of its own beside the menu's) its 上架, at the menu's
  * own price. No dish is in both.
  */
@@ -45,6 +46,8 @@ type Props = {
   onPublish: (e: Entry) => void
   onUnpublish: (key: string) => void
   onReprice: (key: string, price: number) => void
+  /** (item 1917) the shop open: prices to look at, nothing to press */
+  open: boolean
 }
 
 const t = (lang: Lang, zh: string, ja: string, en: string) => (lang === 'ja' ? ja : lang === 'en' ? en : zh)
@@ -61,9 +64,17 @@ const PREP: Record<string, [string, string, string]> = {
 }
 const pick = (lang: Lang, x: [string, string, string]) => x[lang === 'ja' ? 1 : lang === 'en' ? 2 : 0]
 
-export function DishList({ dish, lang, shelf, recipes, entries, partCost, onPublish, onUnpublish, onReprice }: Props) {
+export function DishList({ dish, lang, shelf, recipes, entries, partCost, onPublish, onUnpublish, onReprice, open: shopOpen }: Props) {
   // (the row open to how it's made: one at a time)
   const [openKey, setOpenKey] = useState('')
+  // (item 1917) the price being typed over, one dish's at a time, the menu's only once it's confirmed; and the dish just put to its new one, its box lit a moment
+  const [typed, setTyped] = useState<{ key: string; text: string } | null>(null)
+  const [justSet, setJustSet] = useState('')
+  useEffect(() => {
+    if (!justSet) return
+    const k = window.setTimeout(() => setJustSet(''), 1400)
+    return () => window.clearTimeout(k)
+  }, [justSet])
   const roast = dish.roast
   const full = entries.length >= MENU_MAX
   const nameOf = (p: Part) => {
@@ -116,7 +127,7 @@ export function DishList({ dish, lang, shelf, recipes, entries, partCost, onPubl
       </div>
     )
   }
-  const row = (key: string, art: string, name: string, say: string, side: ReactNode, more: () => ReactNode) => {
+  const row = (key: string, art: string, name: string, say: string, side: ReactNode, more: () => ReactNode, note?: string | null) => {
     const open = openKey === key
     return (
       <li key={key} className={`rcp-row${open ? ' is-open' : ''}`}>
@@ -129,6 +140,7 @@ export function DishList({ dish, lang, shelf, recipes, entries, partCost, onPubl
           </span>
         </button>
         <div className="nb-publish rcp-side">{side}</div>
+        {note && <p className="rcp-note">{note}</p>}
         {open && more()}
       </li>
     )
@@ -147,8 +159,29 @@ export function DishList({ dish, lang, shelf, recipes, entries, partCost, onPubl
       if (!p) continue
       under(p.id, e.key)
       const set = e.parts.length > 1, r = set ? undefined : recipes.find((x) => x.key === e.key)
+      // (what's typed over its price, and what confirming it would do: game/kitchen/menuEdit)
+      const text = !shopOpen && typed?.key === e.key && typed.text !== String(shown(e.price)) ? typed.text : null
+      const cost = e.parts.reduce((n, q) => n + partCost(q), 0), v = Number(text), ask = text === null ? null : priceAsk(entries, e.key, v > 0 ? fromShown(v) : null, cost)
+      const put = () => {
+        if (!ask) return
+        onReprice(e.key, ask.price)
+        stampSound()
+        setTyped(null)
+        setJustSet(e.key)
+      }
+      const note = ask?.say === 'cap' ? t(lang, `小菜不能比主菜貴，最多 ${money(ask.price)}`, `小鉢は主菜より高くできません（上限 ${money(ask.price)}）`, `No dearer than the cheapest main: ${money(ask.price)} at most`)
+        : ask?.say === 'sides' ? t(lang, `比 ${ask.n} 樣小菜便宜，小菜會一起降價`, `小鉢 ${ask.n} 品も一緒に下がります`, `${ask.n} small plates come down with it`)
+        : ask?.say === 'loss' ? t(lang, `低於成本 ${money(cost)}，賣一份虧一份`, `原価 ${money(cost)} を下回ります`, `Under what it costs to make: ${money(cost)}`) : null
       rows.push(row(e.key, recipeKey(p.id, p.dabs), set ? (lang === 'zh' ? e.name : lang === 'ja' ? e.ja : e.parts.map(nameOf).join(' & ')) : nameOf(p), set ? e.parts.map(nameOf).join('＋') : dishBlurb(p, lang),
-        <><PriceBox price={e.price} onChange={(v) => onReprice(e.key, v)} /><UnlistButton lang={lang} onConfirm={() => onUnpublish(e.key)} /></>, () => made(r, e.parts, e.price)))
+        shopOpen ? <b className="rcp-price">{money(e.price)}</b> : <>
+          <PriceBox price={e.price} text={text} set={justSet === e.key} label={t(lang, '價格', '価格', 'Price')} onType={(x) => setTyped({ key: e.key, text: x })} onEnter={put} />
+          {text === null ? <UnlistButton lang={lang} onConfirm={() => onUnpublish(e.key)} /> : (
+            <span className="nb-ask">
+              <button type="button" className="nb-ok" disabled={!ask} onClick={put}><Glyph id="check" size="12px" />{t(lang, '改價', '決定', 'Set')}</button>
+              <button type="button" className="nb-no" aria-label={t(lang, '不改了', 'やめる', 'Keep the old price')} title={t(lang, '不改了', 'やめる', 'Keep the old price')} onClick={() => setTyped(null)}><Glyph id="close" size="12px" /></button>
+            </span>
+          )}
+        </>, () => made(r, e.parts, e.price), note))
     }
   } else {
     for (const r of byKind(offMenu(recipes, entries), (x) => x.part.id)) {
@@ -156,9 +189,9 @@ export function DishList({ dish, lang, shelf, recipes, entries, partCost, onPubl
       const at = roast ? menuPrice(dish, r.part) : suggestPrice(r.cost)
       rows.push(row(r.key, recipeKey(r.part.id, r.part.dabs), nameOf(r.part), dishBlurb(r.part, lang),
         <><b className="rcp-price">{money(at)}</b>
-          <button type="button" className="rcp-put" disabled={full} title={full ? t(lang, `菜單滿了（${MENU_MAX} 樣）`, `メニューがいっぱい（${MENU_MAX} 品）`, `The menu’s full (${MENU_MAX})`) : undefined}
+          {!shopOpen && <button type="button" className="rcp-put" disabled={full} title={full ? t(lang, `菜單滿了（${MENU_MAX} 樣）`, `メニューがいっぱい（${MENU_MAX} 品）`, `The menu’s full (${MENU_MAX})`) : undefined}
             onClick={() => onPublish({ key: r.key, shop: dish.id, name: r.part.name, ja: r.part.ja, price: at, parts: [r.part] })}>
-            <Glyph id="plus" size="12px" />{t(lang, '上架', '掲載', 'List')}</button></>, () => made(r, [r.part], at)))
+            <Glyph id="plus" size="12px" />{t(lang, '上架', '掲載', 'List')}</button>}</>, () => made(r, [r.part], at)))
     }
   }
   return <ul className="rcp rcp-list">{rows}</ul>

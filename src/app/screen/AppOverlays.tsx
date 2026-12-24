@@ -1,5 +1,6 @@
 // (item 1140: out of App.tsx) over the page: the music, closed down, the day's summary, the hover tip, the guides, the register's manual,
 // the staff's card, the till, the outfit, the loading veil
+import { ownerName } from '@/data/owner'
 import { Bgm } from '@/ui/hud/Bgm'
 import { ClosedDown } from '@/ui/screens/ClosedDown'
 import { CAPITAL } from '@/game/money/economy'
@@ -131,7 +132,7 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
           why: why === 'done' ? (act.dorm ? tl(lang, '今晚已經一起度過了', '今夜はもう一緒に過ごした', 'Already spent the evening together') : tl(lang, '今天已經說過了', '今日はもう声をかけた', 'Already thanked today'))
             : why === 'busy' ? tl(lang, '老闆今晚已經跟別人約好了', '今夜はもう先約がある', 'The owner’s evening is already spoken for')
             : why === 'bond' ? tl(lang, `再熟一點才行（好感 ${act.minBond} 以上）`, `もう少し打ち解けてから（好感度 ${act.minBond} 以上）`, `Once closer (bond ${act.minBond} or more)`) : null })) : null
-        const bossName = owner || tl(lang, '老闆', '店主', 'Owner')
+        const bossName = ownerName(owner, lang)
         const who = boss ? ownerCard(lang, bossName, bossFatigue, dayLog, ai ? dayStart.current : null)
           : w && r ? staffCard(lang, w, r, ROLES[dish.id]?.find((x) => x.role === w.role), { hour: payOf(dish.id, w), market: wageOf(w.role, w) },
             ai ? worksNow({ [w.id]: r }, dayStart.current).get(w.id) ?? null : null, ON_DUTY.out.has(w.id)) : null

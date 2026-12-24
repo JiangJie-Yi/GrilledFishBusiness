@@ -1,4 +1,5 @@
 // (item 1140: out of App.tsx) orders: starting over, refunds, the menu's entries ordered, drinks and sides sold
+import { SPEAKERS } from '@/game/world/shopState'
 import { SAVE_KEY, RESUME_KEY, GAME_KEY, SAVING } from '@/app/saved'
 import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RIDERS, SELF_DRINK, SUPPLIES, type DrinkId, DRINKS } from '@/shops/grill/bar'
 import { CANDIDATES } from '@/game/staff/hiring'
@@ -149,7 +150,7 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       book('selfNight', cost)
       if (!d) return
       const w = who ? Object.values(CANDIDATES).flat().find((x) => x.id === who) : undefined
-      const name = !who ? tl(lang, '老闆', '店主', 'The owner') : w ? personName(w, lang) : tl(lang, '外場', 'ホール係', 'The server')
+      const name = !who ? SPEAKERS.get('owner') ?? tl(lang, '老闆', '店主', 'The owner') : w ? personName(w, lang) : tl(lang, '外場', 'ホール係', 'The server')
       const zhUnit = d.shape === 'can' ? '罐' : d.shape === 'pack' ? '盒' : '瓶', jaUnit = d.shape === 'pack' ? 'パック' : '本'
       // (「一罐啤酒」, not 「一罐罐裝啤酒」)
       const zhName = zhUnit === '罐' ? d.zh.replace(/^罐裝/, '') : d.zh

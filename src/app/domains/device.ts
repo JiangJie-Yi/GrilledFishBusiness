@@ -1,4 +1,5 @@
 // (item 1140: out of App.tsx) the device: a lost 3D view, reduced motion, the phone, the admin's snapshot, the language toggle
+import { ownerName } from '@/data/owner'
 import { useState, useEffect, useRef } from 'react'
 import { usePrefersReducedMotion, useShopView } from '@/app/hooks'
 import { fetchPanels } from '@/app/lazyPanels'
@@ -91,8 +92,8 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     const tag = (r: Role, name: string) => `${roleName[r]?.[lang === 'ja' ? 1 : lang === 'en' ? 2 : 0] ?? ''} ${name}`.trim()
     // (none taken off it: one let go says goodbye and walks out by their name still (item 1393))
     const bossRole = lang === 'ja' ? '店主' : lang === 'en' ? 'Owner' : '老闆'
-    // (the owner's own name after it, unless they've kept the default (老闆 老闆))
-    const boss = owner && owner !== '老闆' ? `${bossRole} ${owner}` : bossRole
+    // (and their name after it, as the staff's: 老闆 聞野 (item 1919))
+    const boss = `${bossRole} ${ownerName(owner, lang)}`
     SPEAKERS.set('owner', boss)
     for (const w of all) SPEAKERS.set(w.id, tag(w.role, personName(w, lang)))
     // (the shop's own second cook and server, there when none's hired of them, by their names as well (item 1245: the cook upstairs was 二廚
@@ -121,7 +122,7 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
   // till's drawer, the auto-run, the customers counted, the shop open or not, the day the day's tip was put off (not asked again that day for a
   // reload), and the business days counted (item 1671: whose shift is on))
   const resumeRef = useRef<() => Omit<Saved, 'v'>>(() => saveRef.current)
-  resumeRef.current = () => ({ ...saveRef.current, menuBy, clock: getClock(), lang, candidates: CANDIDATES, rolls, till: { drawer: TILL_CASH.drawer, safe: TILL_CASH.box.safe + TILL_CASH.box.bag },
+  resumeRef.current = () => ({ ...saveRef.current, menuBy, menuMended: true, clock: getClock(), lang, candidates: CANDIDATES, rolls, till: { drawer: TILL_CASH.drawer, safe: TILL_CASH.box.safe + TILL_CASH.box.bag },
     auto, served: days, open: ai, tipPut, shopDay: SHOP.day })
   // (item 1671, the owner's 「遊戲進度的依照會一照前一天的結束來做存儲，也就是實際打烊盈餘結算後會做存儲」: the progress written at the save points
   // only (game/system/savePoint, ui/kit/saveStore): the game's own with the parts held here, the day sheets, the reviews, the meter, the

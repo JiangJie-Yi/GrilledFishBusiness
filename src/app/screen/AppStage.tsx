@@ -1,5 +1,6 @@
 // (item 1140: out of App.tsx) the stage: the brand, the reputation and its pop-up, the fire, the fullness, the dishes, the cash, the
 // notebook, the office, the talk log, the guide
+import { menuChanged } from '@/game/kitchen/menuEdit'
 import { Brand } from '@/ui/art/Brand'
 import { Suspense, useCallback } from 'react'
 import { askOpen, askTab, focusOffice, type AskLink } from '@/ui/kit/officeFocus'
@@ -20,7 +21,7 @@ import { personName } from '@/data/people'
 import { MENU_MAX, type Entry } from '@/data/recipes'
 import { stampSound, tabSound } from '@/ui/kit/uiSound'
 import { entriesBySection } from '@/data/kitchenDishes'
-import { dutyDay } from '@/game/world/shopState'
+import { dutyDay, SHOP } from '@/game/world/shopState'
 import { MEAL_COST, MEAL_EVERY, TRIP_COST, TRIP_EVERY, canPraise, outingWait } from '@/game/staff/affinity'
 import { wageOf } from '@/game/staff/hiring'
 import { ChatLog } from '@/app/chatLog'
@@ -78,20 +79,22 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   const mine = hired[dish.id]
   const askLinked = useCallback((l: AskLink) => { if (office) tabSound(); setOffice(askTab(l.ask)); focusOffice(l) }, [office, setOffice])
   const askWaiting = useCallback((l: AskLink) => askOpen(l, mine?.[l.staff]), [mine])
-  // (the menu's own changes, from the kitchen's list of its dishes: its sets, a price, 上架, 下架)
+  // (the menu's own changes, from the kitchen's list of its dishes: its sets, a price, 上架, 下架; item 1917, the owner's 「營業期間，上架與下架及改價位是不允的」: with the shop shut only,
+  // game/kitchen/menuEdit)
+  const menuPut = (shop: string, change: (menu: Entry[]) => Entry[]) => setMenuBy((m) => {
+    const cur = m[shop] ?? [], next = menuChanged(cur, SHOP.open, change)
+    return next === cur ? m : { ...m, [shop]: next }
+  })
   const menuOps = {
+    open: ai,
     onPublish: (e: Entry) => {
+      const takes = (cur: Entry[]) => cur.length < MENU_MAX && !cur.some((x) => x.key === e.key)
       // (put on the menu: stamped on, heard (item 320))
-      const cur = menuBy[e.shop] ?? []
-      if (cur.length < MENU_MAX && !cur.some((x) => x.key === e.key)) stampSound()
-      setMenuBy((m) => {
-        const cur = m[e.shop] ?? []
-        if (cur.length >= MENU_MAX || cur.some((x) => x.key === e.key)) return m
-        return { ...m, [e.shop]: entriesBySection([...cur, e]) }
-      })
+      if (!ai && takes(menuBy[e.shop] ?? [])) stampSound()
+      menuPut(e.shop, (cur) => (takes(cur) ? entriesBySection([...cur, e]) : cur))
     },
-    onUnpublish: (key: string) => setMenuBy((m) => ({ ...m, [dish.id]: (m[dish.id] ?? []).filter((x) => x.key !== key) })),
-    onReprice: (key: string, price: number) => setMenuBy((m) => ({ ...m, [dish.id]: (m[dish.id] ?? []).map((x) => (x.key === key ? { ...x, price } : x)) })),
+    onUnpublish: (key: string) => menuPut(dish.id, (cur) => cur.filter((x) => x.key !== key)),
+    onReprice: (key: string, price: number) => menuPut(dish.id, (cur) => cur.map((x) => (x.key === key ? { ...x, price } : x))),
   }
   return (
     <>

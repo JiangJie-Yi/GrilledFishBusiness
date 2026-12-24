@@ -151,6 +151,32 @@
   font-size: 16px;
   font-variant-numeric: tabular-nums;
 }
+/* (item 1917) a price typed over, not the menu's yet: its 改價 where 下架 is, a cross beside it to leave it as it was; put to it, the box lit a moment; and what it would do, said under the row */
+.rcp .nb-ask {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.rcp .nb-ask button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  white-space: nowrap;
+}
+.rcp .nb-ask .nb-ok { background: #3c7a48; border-color: #3c7a48; }
+.rcp .nb-ask .nb-no { padding: 6px 7px; border-color: var(--rcp-rule); background: transparent; color: var(--rcp-soft); }
+.rcp .rcp-side .is-set input { animation: rcp-set 1.4s ease-out; }
+@keyframes rcp-set { 0%, 60% { border-color: #3c7a48; box-shadow: 0 0 0 3px rgb(60 122 72 / 0.4); } }
+.rcp .rcp-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 4px 0 0;
+  color: var(--rcp-red);
+  font-size: 13px;
+  text-align: right;
+  white-space: nowrap;
+}
 /* how it's made, under its name */
 .rcp-more {
   grid-column: 1 / -1;

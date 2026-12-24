@@ -30,7 +30,7 @@ export function ownerCard(lang: Lang, name: string, fatigue: number, days: reado
     return { d, s: 'in', from: a, to: end, min: end - a }
   }
   const c = getClock()
-  return { id: 'owner', name, look: { female: false, age: 'middle' }, role: 'owner', about: tl(lang, '大廚', '大将', 'Head chef'),
+  return { id: 'owner', name, look: { female: false, age: 'middle' }, role: 'owner', about: tl(lang, '老闆・大廚', '店主・大将', 'Owner and head chef'),
     sheet: { live: open ? { ...worked(open.day, open.from, 0), min: Math.max(0, Math.round(c.day * 1440 + c.minute) - open.day * 1440 - (minutesOf(open.from) ?? 0)) } : null,
       att: days.filter((x) => x.open && x.close).slice(-7).map((x) => worked(x.day, x.open!, minutesOf(x.close!))), spirit: spiritOf(fatigue), worn: isTired(fatigue) } }
 }

@@ -1,4 +1,5 @@
 // (item 1140: out of App.tsx) the owner, the office, the till and the outfit
+import { OWNER_NAME } from '@/data/owner'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { SAVED, type Saved } from '@/app/saved'
 import { DISHES } from '@/data/menu'
@@ -28,7 +29,7 @@ export function useOwnerTill(viewCore: ViewCore, moneyCore: MoneyCore, shopCore:
   const { mealDay, pairs, tripDay, ties } = staffPart
   // the owner's name ('' while they aren't asked it: they're 老闆); null until they've founded the business, while the
   // welcome is up and the sign is dark
-  const [owner, setOwner] = useState<string | null>(() => SAVED?.owner ?? '老闆')
+  const [owner, setOwner] = useState<string | null>(() => SAVED?.owner ?? OWNER_NAME.zh)
   const [ignite, setIgnite] = useState(0)
   // which shops have been opened (each costs SHOP_COST to set up); an unopened shop is greyed out until its sign is
   // clicked and the opening paid for

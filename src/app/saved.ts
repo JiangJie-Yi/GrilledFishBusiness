@@ -3,7 +3,10 @@ import type { Rota } from '@/game/staff/shifts'
 import type { Ties } from '@/game/staff/romance'
 import type { Notes } from '@/game/types'
 import type { Lot } from '@/game/stock/lots'
+import { DISHES } from '@/data/menu'
 import type { Entry } from '@/data/recipes'
+import { mendSides } from '@/game/kitchen/menuEdit'
+import { menuPrice } from '@/game/money/economy'
 import type { Clock } from '@/game/world/clock'
 import type { Lang } from '@/data/i18n'
 import { CANDIDATES, withRoles } from '@/game/staff/hiring'
@@ -47,7 +50,10 @@ export type Saved = { v: number; ledger: { revenue: number; food: number; fuel: 
   lots?: Record<string, Lot[]>
   /** (kept across a lost 3D view and between visits) the menus put out, the game's clock (the day and the time of day), the language, and the people who'd
    * applied for the jobs (made at random each visit: the staff taken on are some of them) */
-  menuBy?: Record<string, Entry[]>; clock?: Clock; lang?: Lang; candidates?: typeof CANDIDATES; rolls?: { day: number; left: number }
+  menuBy?: Record<string, Entry[]>
+  /** (item 1917) kept since a price is confirmed: its small plates are at the prices they were put to (mendSides) */
+  menuMended?: boolean
+  clock?: Clock; lang?: Lang; candidates?: typeof CANDIDATES; rolls?: { day: number; left: number }
   /** (kept across a lost 3D view and between visits) the till's drawer, as it was (an older one's coin rolls let go: item 204, there are none
    * now); (item 1639) what's in the safe upstairs (game/money/safeBox: where the cash is, nothing booked by it; a game kept from before it
    * has none: empty) */
@@ -84,6 +90,8 @@ export const SAVED: Saved | null = (() => {
   // (the same applicants as before, so the staff taken on are still among them; item 1549: a game kept from before the manager's job was made, his
   // applicants come in with them, the rest as they were)
   if (back?.candidates) for (const [shop, ws] of Object.entries(back.candidates)) CANDIDATES[shop] = withRoles(shop, ws, 'm1549')
+  // (item 1917: small plates taken down to next to nothing as a main's price was typed, back to their usual one)
+  if (back?.menuBy && !back.menuMended) for (const d of DISHES) if (back.menuBy[d.id]) back.menuBy[d.id] = mendSides(back.menuBy[d.id], (e) => menuPrice(d, e.parts[0]))
   // (and the clock as it was: the same day, the same time of day)
   if (back?.clock && typeof back.clock.day === 'number' && typeof back.clock.minute === 'number') setClock(back.clock)
   // (item 1671: and the business days counted, so the same shift comes in and each one's run of days goes on; an older save has none: from

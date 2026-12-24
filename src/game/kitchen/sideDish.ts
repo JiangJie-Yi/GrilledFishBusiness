@@ -9,7 +9,7 @@ import { SIDE_IDS, sectionOf } from '@/data/kitchenDishes'
 import { YEN, yen } from '@/data/osaka'
 import { MENU_BASICS } from '@/game/kitchen/menuMix'
 
-type Priced = { price: number; parts: readonly { id: string }[] }
+export type Priced = { price: number; parts: readonly { id: string }[] }
 
 /** whether an entry is a small plate (a single one: its first part's) */
 export const isSide = (e: Priced) => e.parts.length === 1 && SIDE_IDS.has(e.parts[0].id)
