@@ -103,8 +103,9 @@ type Expr = GuestFace
 const HAIR: Record<GuestKind, string[]> = {
   salaryman: ['part', 'crop'], officeLady: ['bob', 'bunLow'], schoolgirl: ['twin', 'long', 'pony'], schoolboy: ['crop', 'spiky'],
   grandma: ['perm'], grandpa: ['bald'], kid: ['kid'], uncle: ['crop', 'bald'], collegeStudent: ['crop', 'spiky'], yukataLady: ['bunHigh'],
-  // (item 1778: the bōsōzoku's pompadour the big one, standing up over his hachimaki)
-  delinquent: ['pomp'], bosozoku: ['pompBig', 'spiky'], foreignTourist: ['crop', 'pony'], civilServant: ['part'], maidCoser: ['twin', 'long'], gyaru: ['gyaru'],
+  // (item 1778: the bōsōzoku's pompadour the big one, standing up over his hachimaki; item 1856: a woman on her travels with her hair down, a
+  // ponytail went through her straw hat's brim)
+  delinquent: ['pomp'], bosozoku: ['pompBig', 'spiky'], foreignTourist: ['crop', 'long'], civilServant: ['part'], maidCoser: ['twin', 'long'], gyaru: ['gyaru'],
   // (item 377: those in a hat with their hair cropped under it)
   housewife: ['bob', 'bunLow', 'pony'], taxiDriver: ['crop'], nurse: ['bunLow', 'bob', 'pony'], constructionWorker: ['crop'], marketWorker: ['crop', 'bald'],
   bandman: ['long', 'spiky'], offShiftChef: ['crop'],
@@ -576,7 +577,7 @@ export function folkSpec(id: number): FolkSpec {
     || (kind === 'ama' && id % 3 === 0)) acc.push('glasses')
   if (kind === 'collegeStudent' && hash(id, 23) < 0.34) acc.push('phones')
   const face: FaceType = kind === 'kid' ? 'kid' : kind === 'grandma' || kind === 'grandpa' || kind === 'ama' ? 'elder'
-    : FEMALE.has(kind) || (kind === 'foreignTourist' && hair === 'pony') ? 'female' : 'male'
+    : FEMALE.has(kind) || (kind === 'foreignTourist' && hair === 'long') ? 'female' : 'male'
   // (item 377, the owner's 「服裝樣式也多變些」: each kind two ways of dressing (its pictures 0 and 1, 2 and 3), each in two colours)
   const style = hash(id, 41) < 0.5 ? 0 : 2
   // (dressed as a shrine maiden, no maid's frilled cap)

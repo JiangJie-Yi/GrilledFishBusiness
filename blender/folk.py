@@ -32,6 +32,7 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import folkhair  # noqa: E402
 from common import pbr, export_dish, ladder_fill, edo_pattern, sleeve, sleeve_band, hair_picture, normals_of, scallop  # noqa: E402
 import wardrobe  # noqa: E402
 
@@ -482,10 +483,6 @@ def crown(name="crown", fringe=False):
     return cut_sphere(name, R + HT * 1.4, M["hair"], [(co, no)], seg=10, rings=7, whorl=True)
 
 
-def side_locks(length=0.13, at_e=0.3):
-    return [tuft(f"side{sd}", head_at(sd * 1.22, at_e, 0.006), Vector((sd * 0.08, -1, 0.12)), 0.03, length, M["hair"], 0.5) for sd in (-1, 1)]
-
-
 from mathutils.bvhtree import BVHTree  # noqa: E402
 
 
@@ -532,18 +529,10 @@ def style(name, objs):
     return join(objs, f"Folk_hair_{name}")
 
 
-style("crop", [back_shell(), crown()])
-style("part", [back_shell(), crown(), tuft("partlock", head_at(0.55, 0.62, -0.004), head_at(-0.2, 0.46, 0.014) - head_at(0.55, 0.62, -0.004), 0.05, 0.2, M["hair"], 0.35)])
-# (long: down the back past the shoulders, a lock before each ear down to the chest)
-long_back = lathe("longback", [(C.y + 0.05, R + 0.016), (C.y - 0.08, R + 0.018), (C.y - 0.2, 0.25), (C.y - 0.4, 0.22)],
-                  M["hair"], seg=7, a0=math.pi * 0.58, a1=math.pi * 1.42, solid=0.018)
-style("long", [back_shell(nape=-0.25), crown(fringe=True), long_back] + side_locks(0.3, 0.2))
-# (bob: cut level with the chin all round but the face)
-bob = lathe("bobshell", [(C.y + 0.12, R + 0.02), (C.y, R + 0.026), (C.y - 0.12, R + 0.02), (C.y - 0.16, R - 0.01)],
-            M["hair"], seg=10, a0=math.pi * 0.32, a1=math.pi * 1.68, solid=0.016)
-style("bob", [back_shell(), crown(fringe=True), bob])
-style("bunLow", [back_shell(nape=-0.2), crown(fringe=True), sphere("bunlo", head_at(math.pi, -0.05, 0.03), 0.075, M["hair"], seg=8, rings=4)] + side_locks())
-style("bunHigh", [back_shell(nape=-0.2), crown(fringe=True), sphere("bunhi", head_at(math.pi, 0.62, 0.05), 0.085, M["hair"], seg=8, rings=4, scale=(1.1, 0.9, 0.85))] + side_locks())
+# (item 1856) the plain styles, lock by lock (folkhair.py): a head's hair one shut shell of broad locks, its ends the fringe, what hangs a lock at a time (they were two balls cut by planes
+# and a few cones)
+for _st in ("crop", "part", "long", "bob", "bunLow", "bunHigh", "pony", "kid"):
+    style(_st, folkhair.make(_st, C, R, P, M["hair"], M["red"], lambda o: None))
 # (twin tails, tied high either side)
 # ---- (item 1760, the owner's 「這幾個地方看起來很怪」「且髮絲不順」, seen from above and in front: each tail was a short cone stuck straight out
 # of the side of the head over the ear, a red ball on its root, so from above they were two pale spikes poking out through the hair) each tail
@@ -634,8 +623,6 @@ def scrunchie(sd):
 twin = [twin_tail(sd) for sd in (-1, 1)]
 ties = [scrunchie(sd) for sd in (-1, 1)]
 style("twin", [back_shell(), crown(fringe=True)] + twin + ties)
-pony = tuft("pony", head_at(math.pi, 0.45, 0.02), Vector((0, -1, -0.35)), 0.06, 0.32, M["hair"], 0.75)
-style("pony", [back_shell(), crown(fringe=True), pony, sphere("ponytie", head_at(math.pi, 0.45, 0.03), 0.024, M["red"], seg=6, rings=3)])
 def perm_shell(name="perm"):
     """a grandmother's perm (the owner: seventeen balls stuck on, each inked round, looked odd): one soft, full shell over the crown, the
     sides and the back, as a set perm sits, cut by one tilted plane, so its edge is a smooth line from over the brows in front, past the
@@ -799,7 +786,8 @@ POMP_N = POMP_A.cross(Vector((1.0, 0.0, 0.0)))
 POMP_LINE = [(0, 23.0), (16, 24.0), (28, 33.0), (36, 33.0), (46, 21.0), (54, 8.0), (60, -2.0), (66, -60.0), (125, -60.0), (140, -27.0),
              (158, -31.0), (172, -37.0), (180, -40.0)]
 # (hairs whose edges aren't cut into lock tips (scallop, at the end): the pompadours', combed back clean, their tail a point)
-HAIR_UNCUT = set()
+# (the locks of folkhair.py have ends of their own)
+HAIR_UNCUT = {f"Folk_hair_{n}" for n in folkhair.STYLES}
 
 
 def pomp_line(b):
@@ -1008,8 +996,6 @@ SPIKY = (
 )
 spikes = [clump(f"spike{k}", frm, to, r) for k, (frm, to, r) in enumerate(SPIKY)]
 style("spiky", [back_shell(), crown()] + spikes)
-# (no tuft standing up off the crown: every schoolchild wears the yellow cap, and it stood up through it (the owner saw))
-style("kid", [back_shell(), crown(fringe=True)])
 def hair_cap(name, hairline, seg=14, rings=4, full=0.02):
     """a cap of hair in clean quads: every column from the crown down to the hairline (`hairline(bearing)` its elevation there, bearing 0 the
     front), a little off the head and fuller over the top, drawn in to the scalp along its edge so it sits on the head there; a ring of
