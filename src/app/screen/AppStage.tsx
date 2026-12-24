@@ -97,7 +97,8 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
       menuPut(e.shop, (cur) => (takes(cur) ? entriesBySection([...cur, e]) : cur))
     },
     onUnpublish: (key: string) => menuPut(dish.id, (cur) => cur.filter((x) => x.key !== key)),
-    onReprice: (key: string, price: number) => menuPut(dish.id, (cur) => cur.map((x) => (x.key === key ? { ...x, price } : x))),
+    // (item 1858: the player's own from then on, the auto-run leaves it be)
+    onReprice: (key: string, price: number) => menuPut(dish.id, (cur) => cur.map((x) => (x.key === key ? { ...x, price, own: true, auto: undefined } : x))),
   }
   return (
     <>

@@ -15,7 +15,11 @@ export const SEASONINGS: Seasoning[] = ['salt', 'soy', 'milk', 'peanut', 'miso',
 /** one dish as it's cooked: a food and what goes on it */
 export type Part = { id: string; dabs: Seasoning[]; name: string; ja: string }
 /** a dish on the menu, or a set of them */
-export type Entry = { key: string; shop: string; name: string; ja: string; price: number; parts: Part[] }
+export type Entry = { key: string; shop: string; name: string; ja: string; price: number; parts: Part[]
+  /** (item 1858) priced by the player themselves: the auto-run leaves it be */
+  own?: true
+  /** (item 1858) moved by the auto-run (game/money/autoPrice): to how much of the going price, and on which day */
+  auto?: { at: number; day: number } }
 
 /** most dishes (and sets) a menu holds */
 export const MENU_MAX = 40

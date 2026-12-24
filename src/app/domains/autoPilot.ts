@@ -1,6 +1,6 @@
 // (item 1140: out of App.tsx) running the shop on its own, and going bust
 import { useState, useRef, useEffect } from 'react'
-import { BANKRUPT_AT, warningsDue, bankrupt, restockOrder, autoOpeningOrder, hasFood, stockBudget } from '@/game/money/economy'
+import { BANKRUPT_AT, warningsDue, bankrupt, restockOrder, autoOpeningOrder, fairPrice, hasFood, stockBudget } from '@/game/money/economy'
 import { marketDay, pricesOn } from '@/game/money/market'
 import { tl, UI, type Lang } from '@/data/i18n'
 import { dutyDay, SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW } from '@/game/world/shopState'
@@ -18,6 +18,7 @@ import { callsNightOff, creditGone } from '@/game/staff/nightOff'
 import { businessDay, weatherOf } from '@/game/world/weather'
 import { CANDIDATES, wageOf, fillHires, handsOf } from '@/game/staff/hiring'
 import { weekPlanned } from '@/game/staff/rotaPlan'
+import { priceLevel, priceTurn, repriced } from '@/game/money/autoPrice'
 import { lodgeDayBond, movesOut, asksToday, hasRoom, lodgeWhy } from '@/game/staff/lodging'
 import { companionDayBond, staysCompanion, type Mate, asksToStay } from '@/game/staff/companion'
 import { dayTies, partnerOf, type Mate as Housemate } from '@/game/staff/romance'
@@ -71,7 +72,7 @@ const warnText = (w: Hand, lang: Lang, owed: boolean) => (owed
 
 export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: KitchenCore, dayLogPart: DayLogPart, shopDayPart: ShopDayPart, staffPart: StaffPart, guestsPart: GuestsPart, stockPart: StockPart, ownerTillPart: OwnerTillPart, chefPart: ChefPart, stagePart: StagePart) {
   const { lang, say, talk } = chatCore
-  const { bills, book, cash, dayStart, entriesOf, entryCountNow, ledgerNow, owing, savings } = moneyCore
+  const { bills, book, cash, dayStart, entriesOf, entryCountNow, ledgerNow, owing, savings, setMenuBy } = moneyCore
   const { ai, auto, hired, lastOpenDay, setAi, setAuto, setHired, staffOf, visitsNow } = shopCore
   const { active, openFresh, sellable, setStock, stock } = kitchenCore
   const { dayLogNow, setDayLog, setDaySum } = dayLogPart
@@ -380,6 +381,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
   const autoSaid = useRef({ k: 0, bought: 0 })
   /** (item 1858) which day, people and cells of the player's the week's been made out for */
   const rotaMade = useRef('')
+  /** (item 1858) the day the prices were last looked at */
+  const pricedOn = useRef(-1)
   const autoK = () => (autoSaid.current.k += 1 + Math.floor(Math.random() * 2))
   /** (item 1645) how many of its steps running have found no way to open, in the hours of business day `day` */
   const offTries = useRef({ day: -1, n: 0 })
@@ -476,6 +479,20 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
         setHired((h) => ({ ...h, [d.id]: Object.fromEntries(Object.entries(h[d.id] ?? {}).map(([id, r]) => [id, plan[id]?.week ? { ...r, week: plan[id].week } : r])) }))
         say(T.autoRota(autoK(), who))
         return
+      }
+    }
+    // (item 1858, the owner's 「必要時調整價格」: once a day with the shop shut, by how the last nights went (game/money/autoPrice); the player's own prices left as they are)
+    const today = dutyDay(false)
+    if (pricedOn.current !== today) {
+      pricedOn.current = today
+      const menu = entriesOf(d.id), { at, day } = priceLevel(menu), turn = day === today ? null : priceTurn(dayLogNow.current, at)
+      if (turn?.why && !SHOP.open) {
+        const next = repriced(menu, fairPrice, turn.to, today)
+        if (next.moved) {
+          setMenuBy((m) => ({ ...m, [d.id]: next.menu }))
+          say(T.autoPriced(turn.why, Math.round((turn.to - 1) * 100), next.kept, who))
+          return
+        }
       }
     }
     // (item 1645) the night called off: nothing more bought or made for it, nor opened
