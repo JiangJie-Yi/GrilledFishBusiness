@@ -1215,6 +1215,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * second cook (item 845) across to the gate straight from wherever he is, not round by his board, and back the same way (helperGate) */
   const outWay = (wi: number, from: THREE.Vector3, n: number) => {
     if (byGate(wi)) return outBy(wi, from, n)
+    if (bySeat(wi)) return outBy(wi, from, n, gateFor(n))
     if (wi === H) helperGate.current = gateFor(n)
     const h = wi === H ? helperDoors[helperGate.current] ?? homeOf(wi) : homeOf(wi)
     const out = h.way.length < 2 ? [aisleBeside(n), besideSeat(n)] : backPathOf(h, n).slice(1)
@@ -1223,6 +1224,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** (item 1842) closing up, whether they go by the gate at the counter of the place they're for, whoever's it is: by their own each time, one went the length of the other's aisle and back,
    * the first counter's one body wide; and the way out by `door` (that one), from where they are in the kitchen */
   const byGate = (wi: number) => !!given && !ownerServes && homes.length > 1 && closesUp(wi)
+  /** (item 1858) and with customers in, by the gate at that place's counter too, out to it and back in: by their own, from the plating place to the other counter was 12 to 15 along the aisle and round
+   * the corner, by the counter's own 6 to 9 (two thirds of the servers' time goes on walking) */
+  const bySeat = (wi: number) => !!given && !ownerServes && homes.length > 1 && wi !== H && open
   /** (item 1842) the nearer gate to where they stand in the kitchen; and the one to go by to or from place `n`: its counter's own, at the side counter; for the first counter's the one by the till
    * or the far one, round the corner, with nobody of the others along its aisle between there and the place (closing's oneWay): `near`, if both are, the till's if neither is */
   const nearGate = (p: THREE.Vector3) => (homes.length > 1 && Math.hypot(helperDoors[1].at.x - p.x, helperDoors[1].at.z - p.z) < Math.hypot(helperDoors[0].at.x - p.x, helperDoors[0].at.z - p.z) ? 1 : 0)
@@ -1239,7 +1243,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** from a server's place to a seat the shortest way (out through their gate): walked backwards, it's their way back */
   const backPath = (wi: number, n: number) => {
     // (item 1902: the second cook out to clear by the gate of that place's counter, as he goes with what he carries out)
-    if (!byGate(wi)) { if (wi === H) helperGate.current = gateFor(n); return backPathOf(homeOf(wi), n) }
+    if (!byGate(wi)) {
+      if (bySeat(wi)) return outBy(wi, homeOf(wi).at, n, gateFor(n))
+      if (wi === H) helperGate.current = gateFor(n)
+      return backPathOf(homeOf(wi), n)
+    }
     if (wi !== H) return outBy(wi, homeOf(wi).at, n, gateTo(wi, n))
     helperGate.current = gateTo(wi, n)
     return backPathOf(homeOf(wi), n)
@@ -13224,7 +13232,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           go(barToBar(w.pos, from, next.seat), 'clearGo')
         } else {
           // (item 1842: closing up, in by the gate at the place's own counter (or round the corner, somebody at it ahead of them), and across from that)
-          const by = byGate(wi) ? helperDoors[gateTo(wi, w.seat)] : home
+          const by = byGate(wi) ? helperDoors[gateTo(wi, w.seat)] : bySeat(wi) ? helperDoors[gateFor(w.seat)] : home
           const back = upToBar(backPathOf(by, w.seat), w.seat, w.pos).reverse()
           // (item 1381: what's left on the plates and the empties to the bins by the sink first, to the step out before them)
           const tj = tossFor()
