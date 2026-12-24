@@ -1253,8 +1253,10 @@ def ware(name, outline, marks, n, look, long=1.0, texels=0.7, keep=1):
     return f
 
 
-def porcelain(r1, shade_, long=1.0):
-    """white glaze, thinner over the rim, an iron-brown lip, two indigo lines inside it; darker where the food stands on it"""
+def porcelain(r1, shade_, long=1.0, lines=33):
+    """white glaze, thinner over the rim, an iron-brown lip; round it inside, brushed lines from the floor to the lip, two of cobalt to one of rust (麦藁手: one of
+    the shop's own little plates' patterns, blender/tableware.py's MamePlate2, so what's cooked at the stove comes out on the same set: item 1890); darker
+    where the food stands"""
     def look(q):
         x, y, z = at(q, 0) / long, at(q, 1), at(q, 2)
         r = np.hypot(x, z) / r1
@@ -1262,11 +1264,17 @@ def porcelain(r1, shade_, long=1.0):
         brush = noise(np.stack([np.cos(a) * 3, np.sin(a) * 3, 0 * a], -1), 2.0, 11)
         inside = q.n[..., 1] > 0.15
         col = mix((0.9, 0.885, 0.85), (0.98, 0.97, 0.94), smooth(0.25, 0.7, n))
-        for at_, w in ((0.912, 0.021), (0.855, 0.0105)):
-            d = np.abs(r - at_ + 0.004 * (brush - 0.5)) / (w * (0.85 + 0.35 * brush))
-            col = mix(col, mix((0.1, 0.19, 0.4), (0.22, 0.36, 0.6), brush), smooth(1.25, 0.7, d) * inside * 0.92)
+        ink = mix((0.075, 0.14, 0.36), (0.2, 0.33, 0.58), brush)
+        turn = (a / (2 * math.pi) + 0.5) * lines + 0.12 * (noise(np.stack([a, 0 * a, 0 * a], -1), 5.0, 23) - 0.5)
+        k = np.floor(turn)
+        off = np.abs(turn - k - 0.5) / (0.17 + 0.10 * smooth(0.80, 0.95, r))
+        bar = smooth(1.2, 0.75, off) * smooth(0.775, 0.80, r) * smooth(0.962, 0.945, r)
+        col = mix(col, mix(ink, (0.62, 0.27, 0.13), (k % 3 == 0).astype(F32)), bar * inside * 0.9)
+        for at_, w in ((0.782, 0.0095),):
+            d = np.abs(r - at_ + 0.003 * (brush - 0.5)) / (w * (0.85 + 0.35 * brush))
+            col = mix(col, ink, smooth(1.25, 0.6, d) * inside * 0.92)
         col = mix(col, (0.5, 0.34, 0.2), smooth(0.982, 0.996, r) * smooth(shade_ * 0.9, shade_, y) * 0.75)
-        dim = smooth(0.25, 0.8, r) if q.tag.endswith("end1") else 0.8 + 0.2 * smooth(0.7, 0.85, r)
+        dim = smooth(0.25, 0.8, r) if q.tag.endswith("end1") else 1.06
         col = col * mix((0.8, 0.71, 0.6), (1, 1, 1), dim)
         return col, 0.26 + 0.1 * (n - 0.5), 0.0008 * (n - 0.5)
     return look
@@ -1281,7 +1289,7 @@ def dish_plate():
 def omu_plate():
     """the omurice's long oval, made as the round one"""
     pts = [(0.0, 0.0), (0.08, 0.0), (0.112, 0.008), (0.1415, 0.0222), (0.1425, 0.0248), (0.1359, 0.0267), (0.121, 0.0174), (0.108, FLOOR), (0.0, FLOOR)]
-    return ware("OmuPlate", pts, (1, 4, 5, 7), 24, porcelain(0.1425, 0.0254, OVAL), long=OVAL)
+    return ware("OmuPlate", pts, (1, 4, 5, 7), 24, porcelain(0.1425, 0.0254, OVAL, 42), long=OVAL)
 
 
 def lacquer(line, wide):

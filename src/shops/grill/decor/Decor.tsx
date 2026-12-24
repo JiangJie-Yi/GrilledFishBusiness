@@ -22,7 +22,7 @@ import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
 import { brushText, signTexture } from '@/scene/props/signFont'
 import { DISHES } from '@/data/menu'
 import { storageOf } from '@/data/storage'
-import { GRATING, ONIGIRI_TRAY, PREP_TRAY, OWNER_GRILL, RICE, SOUP, SAKE, SAKE_TASTED, tasteSake, ALONG, askPantry, shutPantry, COOK_NOTCH, FIRE_SHIFT, GRILL_OFFSET, KITCHEN_DROP, LAY, WORK_TOP, handOver, nameOver, SUPPLIES, anyInStock, batchOf, DRINK_BACK, GRILL_SCALE } from '@/shops/grill/bar'
+import { GRATING, ONIGIRI_TRAY, PREP_TRAY, OWNER_GRILL, RICE, SOUP, SOUP_HAND, SOUP_LID, SAKE, SAKE_TASTED, tasteSake, ALONG, askPantry, shutPantry, COOK_NOTCH, FIRE_SHIFT, GRILL_OFFSET, KITCHEN_DROP, LAY, WORK_TOP, handOver, nameOver, SUPPLIES, anyInStock, batchOf, DRINK_BACK, GRILL_SCALE } from '@/shops/grill/bar'
 import { PADDLE_SCALE, usePaddleModel } from '@/shops/grill/kitchen/SideBowls'
 import { ironSkewer } from '@/shops/grill/kitchen/skewerShape'
 import { FREEZER_DEFAULT, FREEZER_MAX, FREEZER_MIN, driftTemp, stepTemp } from '@/game/stock/freezer'
@@ -34,8 +34,10 @@ import { Fryer, GasStove } from '@/shops/grill/kitchen/Stove'
 import { useStoveFood, type Placed } from '@/shops/grill/kitchen/stoveFood'
 import { rawPile, useRawFood } from '@/shops/grill/kitchen/rawFood'
 import { COOK_S, RICE_FULL, riceGoes, setOn } from '@/game/kitchen/rice'
-import { HEAT_S, heatNow, nextHeat, setSoup, soupGoes, SOUP_BOWLS } from '@/game/kitchen/soup'
-import { LowPlateRack, PlateRack } from '@/shops/grill/kitchen/PlateRack'
+import { HEAT_S, heatNow, nextHeat, setSoup, soupGoes, SOUP_BOWLS, topUpGoes } from '@/game/kitchen/soup'
+import { bowlsSaid } from '@/game/kitchen/soupSelf'
+import { soupSurface } from '@/shops/grill/kitchen/soupSurface'
+import { LOW_SCALE, LowPlateRack, PlateRack, RACK_SCALE } from '@/shops/grill/kitchen/PlateRack'
 import { SINK_SETS, STEP_STOOL_AT, SinkModel, SinkPart, StepStoolModel } from '@/shops/grill/kitchen/Sink'
 import { CharcoalSack, ProduceSacks, VegBasket, type VegNode } from '@/shops/grill/kitchen/KitchenStores'
 import { coolerDoorSound, lightSwitchSound } from '@/shops/grill/sounds/restroomSound'
@@ -855,7 +857,6 @@ function FridgeAt() {
 // (both a size up, 1.12 -> 1.22, taller and wider (item 93, the owner's, 2026-11-14: "the dish racks a little taller, a little bigger"): their
 // middles as much further apart, the gap between them as it was; the pair moved along away from the ingredients' fridge by the second's
 // growth toward it, clear of it as they were)
-const RACK_SCALE = 1.22
 // (both 8.6 cm in off the kitchen's back edge (item 1313): their backs stood 7.6 cm out past it, over the plinth; now 1 cm in from it)
 const RACK_AT = { along: 1.12 - 0.11, lay: 5.05 - 0.086, apart: 0.62 * RACK_SCALE / 1.12 }
 // (its size is taken about its middle: grown, its foot went 8 cm down into the floor; set back up on it, its foot where it was, measured)
@@ -875,7 +876,7 @@ function RackAt() {
       <Movable id="platerack2" label="碗盤架 2" baseScale={RACK_SCALE} ground={floor}><group position={[q.x, floor + RACK_RISE, q.z]} rotation-y={Math.atan2(-LAY.x, -LAY.z)}><PlateRack part={1} /></group></Movable>
       {/* (the low rack by the cook table: against the table's end beside the third cook's bay, toward the plating place, its front out to the
           kitchen's floor (the owner's, 2026-11-11)) */}
-      <Movable id="lowrack" label="矮碗盤架" baseScale={1.12} ground={floor}><group position={[lo.x, floor, lo.z]} rotation-y={Math.atan2(ALONG.x, ALONG.z)}><LowPlateRack /></group></Movable>
+      <Movable id="lowrack" label="矮碗盤架" baseScale={LOW_SCALE} ground={floor}><group position={[lo.x, floor, lo.z]} rotation-y={Math.atan2(ALONG.x, ALONG.z)}><LowPlateRack /></group></Movable>
     </>
   )
 }
@@ -1032,16 +1033,18 @@ const MISO_SCALE = 1.05
 const MISO_TOP = COUNTER_TOP
 /** the soup's surface in the miso pot, brim-full, and the lowest it's drawn (blender/misopot.py's SOUP; its inside straight to 0.03) */
 const SOUP_TOP = 0.31, SOUP_LOW = 0.05
+/** the soup's face, how wide from its middle (blender/misopot.py's SOUP_R); the ladle's cup down in it, how wide what floats keeps clear of it */
+const SOUP_R = 0.2885, CUP_ROOM = 0.055
 function MisoPot() {
   useStudio()
   const gltf = useGLTF(MISOPOT_URL) as unknown as { scene: THREE.Group }
-  const food = useStoveFood()
   const pot = useMemo(() => {
     const r = gltf.scene.getObjectByName('MisoPot')!.clone(true)
     r.position.set(0, 0, 0)
-    // (one ladle in it: the one taken up to fill the bowls and put back (SideBowls' Otama), lying on its floor with its handle over the rim;
-    // the one made standing in the model (blender/misopot.py's MisoLadleBowl and its handle) was a second ladle beside it (item 253))
-    r.getObjectByName('MisoLadleBowl')?.removeFromParent()
+    // (one ladle in it: the one taken up to fill the bowls and put back (SideBowls' Otama), lying on its floor with its handle over the rim)
+    // (item 1882: the soup in it its own two pictures and what floats on them, made below; not part of the pot's merge, its ink)
+    const own = (n: string) => { const o = r.getObjectByName(n) as THREE.Mesh; o.removeFromParent(); return o }
+    const broth = own('MisoBroth'), clouds = own('MisoClouds'), bits = [own('MisoTofu'), own('MisoWakame'), own('MisoNegi')]
     // (its lid a little further back over its far side: the open half wide enough for the ladle's cup to go in and out past its edge
     // (it was 0.42 of the pot's radius back; 0.56 now) (item 253))
     const lid = r.getObjectByName('MisoPotLid')
@@ -1055,7 +1058,7 @@ function MisoPot() {
       if (!t) {
         // (the hammered aluminium real metal, the studio in it; the rest in the room's toon light)
         if (/Alu|Inside/.test(src.name)) {
-          const g = new THREE.MeshStandardMaterial({ color: src.color.clone(), map: src.map ?? null, normalMap: src.normalMap ?? null, metalness: 0.8, roughness: 0.34, envMapIntensity: 0.9 })
+          const g = new THREE.MeshStandardMaterial({ color: src.color.clone(), map: src.map ?? null, normalMap: src.normalMap ?? null, metalness: 0.8, roughness: 0.32, envMapIntensity: 0.95 })
           reflectStudio(g)
           t = g
         } else t = new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null })
@@ -1070,37 +1073,52 @@ function MisoPot() {
     plainColours(r)
     // (its lid kept out, to be lifted off and back on a click (item 260))
     mergeByMaterial(r, (o) => !!lid && (o === lid || o.parent === lid))
-    // (the soup in it the bowls' own, tofu, wakame and green onion afloat (blender/stovefood.py's PotSoup, items 1824 and 1831): a thing of its
-    // own, drawn only when there's soup in it (game/soup: empty when the day starts); by this name GuestBar3D's potAt finds how high it is)
-    const soup = food.mesh('PotSoup')
+    // (the soup in it: a thing of its own, drawn only when there's soup in it (game/soup: empty when the day starts); by this name GuestBar3D's potAt finds how high it is.
+    // Item 1882: the broth, wet enough to shine, the miso's clouds over it, what floats: kitchen/soupSurface)
+    const wet = (m: THREE.Mesh, rough: number, over = false) => {
+      const src = m.material as THREE.MeshStandardMaterial
+      const g = new THREE.MeshStandardMaterial({ map: src.map, roughness: rough, metalness: 0, envMapIntensity: 0.5, ...(over ? { transparent: true, depthWrite: false } : {}) })
+      reflectStudio(g)
+      return g
+    }
+    const soup = new THREE.Group()
     soup.name = 'MisoSoup'
+    broth.material = wet(broth, 0.2)
+    clouds.material = wet(clouds, 0.3, true)
+    clouds.position.y = 0.0012
+    clouds.renderOrder = 1
+    broth.receiveShadow = clouds.receiveShadow = true
+    const afloat = soupSurface([bits[0].geometry, bits[1].geometry, bits[2].geometry], wet(bits[0], 0.35), SOUP_R)
+    soup.add(broth, clouds, afloat.mesh)
     r.add(soup)
-    return { root: r, soup, lid, lidY: lid?.position.y ?? 0, lidZ: lid?.position.z ?? 0 }
-  }, [gltf, food])
+    return { root: r, soup, broth, clouds, afloat, lid, lidY: lid?.position.y ?? 0, lidZ: lid?.position.z ?? 0 }
+  }, [gltf])
   // (item 260, the owner's, 2026-11-17: 「味僧湯鍋不能互動」: as the rice cooker is: pointed at, how it's getting on, kept up to date; clicked,
   // its lid lifted up and back to see the soup (and on again), or, empty with the makings in stock, a pot of it made)
-  const open = useRef(false), openK = useRef(0), hov = useRef(false)
+  // (item 1882: its lid's open or not shared: the player's hand on the ladle has it off (guestbar/soupHand))
+  const openK = useRef(0), hov = useRef(false)
   const say = () => {
-    const st = SOUP.pot.state, lidSays = `點一下${open.current ? '蓋上' : '掀開鍋蓋'}`
+    const st = SOUP.pot.state, lidSays = `點一下${SOUP_LID.open ? '蓋上' : '掀開鍋蓋'}`
     if (st === 'heating') return `加熱中⋯⋯還要 ${Math.ceil(SOUP.pot.left)} 秒｜${lidSays}`
-    if (st === 'hot') return `熱騰騰的，還有 ${SOUP.left}/${SOUP_BOWLS} 碗｜${lidSays}`
-    return open.current ? '空的｜點一下蓋上' : anyInStock(['MisoSoup']) ? '空的｜點一下煮一鍋味噌湯' : '空的｜味噌湯的料沒了，到庫存訂貨'
+    if (st === 'hot') return `${topUpGoes(SOUP.pot, SOUP.left) ? '快沒了' : '熱騰騰的'}，還有 ${bowlsSaid(SOUP.left)}/${SOUP_BOWLS} 碗｜${lidSays}，拖湯杓自己裝`
+    return SOUP_LID.open ? '空的｜點一下蓋上' : anyInStock(['MisoSoup']) ? '空的｜點一下煮一鍋味噌湯' : '空的｜味噌湯的料沒了，到庫存訂貨'
   }
   const click = () => {
-    if (soupGoes(SOUP.pot) && !open.current) {
+    if (soupGoes(SOUP.pot) && !SOUP_LID.open) {
       if (anyInStock(['MisoSoup'])) { SOUP.pot = setSoup(); SOUP.batch = batchOf('MisoSoup', SOUP_BOWLS); lightSwitchSound(false) }
-    } else open.current = !open.current
+    } else SOUP_LID.open = !SOUP_LID.open
     setTip({ title: '味噌湯鍋', hint: say() })
   }
+  const push = useMemo(() => ({ x: 0, z: 0, r: CUP_ROOM, p: new THREE.Vector3() }), [])
   const steam = useRef<THREE.Group>(null)
   /** how much steam (item 242): a thread through the lid's slot with it on, the soup's own with it off, eased between */
   const steamLv = useRef(0.4)
   // (empty: no soup in it (shrunk to nothing, not hidden: its material drawn from the start), no steam; made, it fills and steams faintly as
   // it heats, fully once hot)
   useFrame((_, dt) => {
-    if (hov.current) setTip({ title: '味噌湯鍋', hint: say() })
+    if (hov.current && !SOUP_HAND.busy) setTip({ title: '味噌湯鍋', hint: say() })
     // (the lid: lifted up off the rim and back over the far side, tipped back, eased; on again as eased)
-    openK.current += ((open.current ? 1 : 0) - openK.current) * Math.min(1, dt * 7)
+    openK.current += ((SOUP_LID.open ? 1 : 0) - openK.current) * Math.min(1, dt * 7)
     if (pot.lid) {
       const o = openK.current * openK.current * (3 - 2 * openK.current)
       pot.lid.position.y = pot.lidY + o * 0.1
@@ -1114,6 +1132,15 @@ function MisoPot() {
     // from SOUP_TOP down to SOUP_LOW over the inside's straight walls (blender/misopot.py: the soup at 0.31, the walls straight to 0.03))
     const full = st === 'hot' ? SOUP.left : SOUP.batch
     pot.soup.position.y = SOUP_TOP - (SOUP_TOP - SOUP_LOW) * (1 - Math.min(1, full / SOUP_BOWLS))
+    // (item 1882: the clouds rolling over the broth, what floats going round, out of the ladle's way while its cup's down in the soup)
+    if (st !== 'empty') {
+      const d = Math.min(dt, 0.05) * (st === 'hot' ? 1 : 0.4)
+      pot.broth.rotation.y += d * 0.014
+      pot.clouds.rotation.y -= d * 0.034
+      const cup = pot.soup.worldToLocal(push.p.copy(SOUP_HAND.cup)), down = SOUP_HAND.obj?.visible && cup.y < 0.012 && Math.hypot(cup.x, cup.z) < SOUP_R
+      push.x = cup.x; push.z = cup.z
+      pot.afloat.step(d, down ? push : null)
+    }
     if (steam.current) {
       steam.current.visible = st !== 'empty'
       const s = st === 'hot' ? 1 : st === 'heating' ? 0.4 + 0.6 * (1 - SOUP.pot.left / HEAT_S) : 0
@@ -1128,7 +1155,7 @@ function MisoPot() {
       {/* (pointed at, how it's getting on; clicked, its lid off or on, or a pot made (item 260)) */}
       <group position-y={MISO_TOP} scale={MISO_SCALE}
         onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; click() }}
-        onPointerOver={(e) => { e.stopPropagation(); hov.current = true; setTip({ title: '味噌湯鍋', hint: say() }) }}
+        onPointerOver={(e) => { e.stopPropagation(); hov.current = true; if (!SOUP_HAND.busy) setTip({ title: '味噌湯鍋', hint: say() }) }}
         onPointerOut={() => { hov.current = false; setTip(null) }}>
         <primitive object={pot.root} />
         <group ref={steam} position={[0, 0.4, 0]} visible={false}>

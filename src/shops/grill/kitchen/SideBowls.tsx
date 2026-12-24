@@ -10,6 +10,8 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
 import { warmLater } from '@/scene/render/Prewarm'
+import { reflectStudio, useStudio } from '@/scene/render/studio'
+import { pileBatch } from '@/scene/render/StaticBatch'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { beatAt, fillAt, RICE_BEATS, SOUP_BEATS } from '@/game/kitchen/sides'
 import { BOWL_LIFT } from '@/scene/people/bowlLift'
@@ -26,7 +28,8 @@ const UP = new THREE.Vector3(0, 1, 0)
  * the ladle's cup from its grip (in its own frame), at that size */
 export const PADDLE_SCALE = 1.8, LADLE_SCALE = 1.6
 const BLADE = 0.058 * PADDLE_SCALE
-const CUP = new THREE.Vector3(-0.185, -0.106, 0).multiplyScalar(LADLE_SCALE)
+export const LADLE_CUP: Readonly<THREE.Vector3> = new THREE.Vector3(-0.185, -0.106, 0)
+const CUP = new THREE.Vector3().copy(LADLE_CUP).multiplyScalar(LADLE_SCALE)
 /** the ladle's handle as made (blender/sidebowls.py's OtamaHandle: from its cup's rim up and out to the grip), in the ladle's own frame
  * with its cup's bottom's middle at the origin (x out along the handle, y up), at the size it's drawn; the cup's radius and height; half
  * the handle's thickness; how steeply the line from its cup to its grip rises as made (rad) (item 253: where it lies on the pot's rim is
@@ -68,8 +71,14 @@ function dress(root: THREE.Object3D) {
       let t = dressed.get(src)
       if (!t) {
         const s = src as THREE.MeshStandardMaterial
+        // (item 1882: the ladle's steel real metal, the studio in it, as the pot's is: a flat grey, it was hardly told from the pot)
+        if (s.metalness > 0.5) {
+          const g = new THREE.MeshStandardMaterial({ color: s.color.clone(), map: s.map ?? null, metalness: 0.85, roughness: 0.28, envMapIntensity: 0.9, side: THREE.DoubleSide })
+          reflectStudio(g)
+          t = g
+        }
         // (the ladle's cup open: drawn from either side)
-        t = new THREE.MeshToonMaterial({ color: s.color.clone(), map: s.map ?? null, side: s.name === 'OtamaSteel' ? THREE.DoubleSide : THREE.FrontSide })
+        else t = new THREE.MeshToonMaterial({ color: s.color.clone(), map: s.map ?? null, side: s.name === 'OtamaSteel' ? THREE.DoubleSide : THREE.FrontSide })
         t.name = s.name
         dressed.set(src, t)
       }
@@ -90,6 +99,7 @@ export type SideProps = {
 /** one set of the props for the one filling bowls and carrying them out: a rice bowl and its rice, a soup bowl and its soup, the paddle and
  * its lump of rice, the ladle and the soup in it, the soup's stream as it's poured; each a group at its origin, inked, made ready to draw */
 export function useSideProps(): SideProps {
+  useStudio()
   const gltf = useGLTF(SIDEBOWLS_URL) as unknown as { scene: THREE.Group }
   const food = useStoveFood()
   return useMemo(() => {
@@ -121,6 +131,51 @@ export function useSideProps(): SideProps {
     warmLater(stream)
     return { chawan, rice, wan, soup, shamoji, lump, otama, ladleSoup, stream, soakPot }
   }, [gltf, food])
+}
+/** (item 1882) a part of the bowls' model on its own, at its origin, in the room's light */
+function partOf(scene: THREE.Object3D, name: string) {
+  const o = scene.getObjectByName(name)!.clone(true)
+  o.position.set(0, 0, 0)
+  o.rotation.set(0, 0, 0)
+  dress(o)
+  return o
+}
+/** (item 1882) the player's own soup bowl: its foot at the origin, the soup in it (fillSoup), its ink line round it */
+export function useSoupWan() {
+  const gltf = useGLTF(SIDEBOWLS_URL) as unknown as { scene: THREE.Group }
+  const food = useStoveFood()
+  return useMemo(() => {
+    const root = new THREE.Group(), soup = food.mesh('WanSoup')
+    root.add(partOf(gltf.scene, 'WanBody'), soup)
+    inkModel(root, () => false, { width: 0.0012, weld: true })
+    return { root, soup }
+  }, [gltf, food])
+}
+/** how much each of a stack of them stands over the one under it */
+const WAN_NEST = 0.0205
+/** (item 1882) the clean ones by the pot: `most` of them turned over on one another on a little cedar board, `show(n)` of them there; the bowls one draw, their line another */
+export function useSoupStack(most: number) {
+  const gltf = useGLTF(SIDEBOWLS_URL) as unknown as { scene: THREE.Group }
+  return useMemo(() => {
+    const root = new THREE.Group()
+    const board = new THREE.Group()
+    board.add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.057, 0.009, 16).translate(0, 0.0055, 0), new THREE.MeshToonMaterial({ color: '#b98d5c' })))
+    const items = Array.from({ length: most }, (_, i) => {
+      const g = new THREE.Group(), body = partOf(gltf.scene, 'WanBody')
+      g.add(body)
+      g.rotation.set(Math.PI, i * 0.9, 0)
+      g.position.y = 0.0105 + 0.0525 + i * WAN_NEST
+      root.add(g)
+      return g
+    })
+    root.add(board)
+    // (each bowl's own parts, told before its line's put on it)
+    const parts = items.map((g) => { const l: THREE.Mesh[] = []; g.traverse((o) => { if ((o as THREE.Mesh).isMesh) l.push(o as THREE.Mesh) }); return l })
+    inkModel(root, () => false, { width: 0.0012, weld: true })
+    const batch = pileBatch(root, parts)
+    for (const g of items) g.removeFromParent()
+    return { root, show: (n: number) => { for (let i = 0; i < most; i++) batch.show(i, i < n) } }
+  }, [gltf, most])
 }
 /** the paddle alone, as the hands' is drawn (the same materials, the same line round it), its grip at its origin, its blade out along its +z:
  * the one standing in the rice cooker's holder (item 618: Decor's DenkiNabe draws it there, at the hands' size; GuestBar3D's, in the hands,
@@ -270,6 +325,20 @@ function ladleAt(W: FillAt, cup: THREE.Vector3, lift: number, tip: number, back 
     .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), tip))
   const grip = cup.clone().sub(CUP.clone().applyQuaternion(q))
   return { grip, q }
+}
+
+/** (item 1882) the ladle in the player's hand, as the staff's is held: its cup's middle at `cup`, its handle back toward the front of the counter and as steep as it must be to
+ * clear the pot's rim, tipped over by `tip` (rad); `rest` of the way (0..1) turned to how it lies in the pot */
+export function heldLadle(W: FillAt, cup: THREE.Vector3, tip: number, rest = 0) {
+  const back = ladleBack(W)
+  let lift = 0.35
+  if (rest > 0) { const r = ladleRest(W); back.lerp(r.back, rest).normalize(); lift += (r.lift - lift) * rest }
+  return ladleAt(W, cup, clearLift(W, cup, back, lift), tip, back)
+}
+/** ... and where it's dipped: over the pot's mouth, and down in the soup till it's over its cup (on the floor when there's little) */
+export function ladleDip(W: FillAt) {
+  const above = mouthOf(W).setY(W.top.y + 0.09)
+  return { above, inSoup: above.clone().setY(Math.max((W.floor ?? W.top.y - 0.15) + 0.016, (W.surface ?? W.top.y - 0.04) - CUP_H * 0.9)) }
 }
 
 /** a bowl of rice filled at the cooker, at a time `t` through RICE_BEATS (item 206): the lid lifted off by its knob and held back, a bowl

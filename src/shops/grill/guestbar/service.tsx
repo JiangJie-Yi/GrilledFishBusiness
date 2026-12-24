@@ -5,7 +5,7 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 import { warmLater } from '@/scene/render/Prewarm'
 import { PLATE_DIMS, plateStep, type PlateKind } from '@/game/service/plateSize'
 import { CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
-import { wareGeometry } from '@/shops/grill/kitchen/ware'
+import { KIND_SCALE, PLATE_R } from '@/shops/grill/kitchen/plateWare'
 import { HAND_MS } from '@/shops/grill/rooms/Restroom'
 import { STACK_CAP } from '@/game/service/plates'
 import { type Wares } from '@/game/service/ware'
@@ -343,10 +343,8 @@ export const STOOL_STEP = 0.045
 /** how fast one goes up onto it or down off it (the bar's units a second: its 0.2 in a fifth of a second. Item 1180: it's 0.2 high now, 0.16
  * it was, and at 0.6 a second one stepping on was over its top a moment with their feet 8.5 cm under it (tests/e2e/_stoolstand1180.mjs)) */
 export const STOOL_CLIMB = 1.0
-// (the same shape as the big plate by the fire, smaller: a foot, a shallow well, a lifted rim)
-export const PLATE_R = 0.13
-export const PLATE_GEO = wareGeometry(([[0, 0], [0.32, 0], [0.4, 0.012], [0.47, 0.03], [0.5, 0.038], [0.49, 0.042], [0.44, 0.026],
-  [0.3, 0.01], [0, 0.01]] as [number, number][]).map(([x, y]) => [x * PLATE_R * 2, y] as [number, number]), PLATE_R)
+// (item 1890: the plates' shapes and sizes, one set wherever they are: kitchen/plateWare)
+export { KIND_SCALE, PLATE_R }
 export const SMEAR_GEO = new THREE.CircleGeometry(0.058, 18)
 /** (item 1831) how far under the draining basket's marks its slats are, and under the washer's its rack's wires (blender/sink.py: SinkRackSlot0 and
  * SinkDryerRack0, made for a plate 19.7 cm across as the sink's drawn; the plates since were 13 and stood in the air at the same height, 7.5
@@ -358,8 +356,6 @@ export const BASKET_MARK = 0.1416, DRYER_MARK = 0.13, BASKET_END = 0.0129
 export const FLOOR_LONG = 0.0105, FLOOR_ROUND = 0.009
 /** the plates with corners, made at the size they're drawn */
 export const cornered = (kind: PlateKind) => kind === 'long' || kind === 'wide'
-/** each kind of plate's size against the shop's round plate as it's drawn (PLATE_GEO, 2 x PLATE_R across its rim): the cornered ones their own */
-export const KIND_SCALE: Record<PlateKind, number> = { round: PLATE_DIMS.round.w / (2 * PLATE_R), mame: PLATE_DIMS.mame.w / (2 * PLATE_R), long: 1, wide: 1 }
 /** and how high its floor is as it's drawn (the bar's metres): where what's set beside the food stands (guestbar/garnish) */
 export const plateFloor = (kind: PlateKind) => (cornered(kind) ? FLOOR_LONG : FLOOR_ROUND) * KIND_SCALE[kind]
 /** (item 1831) the smear left on each kind: its middle (to its customer's right, and toward them) and SMEAR_GEO drawn out along it and across it

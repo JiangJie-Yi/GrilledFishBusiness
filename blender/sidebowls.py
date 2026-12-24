@@ -197,7 +197,8 @@ rng.bit_generator.advance(900 * 3 + sum((4 * 2 ** o) ** 2 for o in range(5)) + 7
 pw = np.stack([np.full_like(u, 0.95), np.full_like(u, 0.92), np.full_like(u, 0.84)], -1)
 pw = pw * (0.96 + 0.04 * np.sin(u * 160 + fbm(N, 2, 12) * 6))[..., None]
 SHAMOJI = pbr("ShamojiWood", tex=image("T_ShamojiWood", np.clip(pw, 0, 1)), rough=0.6)
-OTAMA = pbr("OtamaSteel", lin("#c8ccd0"), rough=0.3, metal=0.85)
+OTAMA = pbr("OtamaSteel", lin("#d4d7d8"), rough=0.3, metal=0.85)
+OTAMA_WOOD = pbr("OtamaWood", lin("#b98650"), rough=0.6)
 
 # (the tray: black lacquer, its floor a dark red-brown)
 BON_BLACK = pbr("BonBlack", lin("#16100e"), rough=0.3, coat=0.5)
@@ -222,11 +223,18 @@ outline = [(0.0075, 0.0)] + list(reversed([(x, z) for x, z in blade if x > 0])) 
 outline = [(0.0075, 0.0), (0.0085, 0.024)] + sorted([q for q in blade], key=lambda q: math.atan2(q[1] - 0.058, q[0]))[::-1] + [(-0.0085, 0.024), (-0.0075, 0.0)]
 flat("Shamoji", outline, 0.003, SHAMOJI, 0.1)
 # (the ladle: a round cup 5.6 cm across, its handle up and back from its rim to the grip, the origin; open, drawn both sides by the game)
-cup = turn("OtamaCup", [(0.006, 0.0), (0.016, 0.003), (0.025, 0.011), (0.028, 0.022)], [OTAMA], [0, 0, 0], cap_lo=0)
-handle = bar("OtamaHandle", [(0.028, 0.02, 0.0), (0.06, 0.06, 0.0), (0.17, 0.11, 0.0), (0.185, 0.106, 0.0)], 0.006, OTAMA)
-parts.remove(cup)
-parts.remove(handle)
-otama = join([cup, handle], "Otama")
+# (item 1882: its cup was four straight steps, a tin's; now as round as a real one's, its lip turned out a hair. Its handle steel out of the pot, then a
+# grip of wood with a waist, a steel ferrule before it and the loop it hangs by after; its line and its ends where they were: SideBowls' HANDLE)
+cup = turn("OtamaCup", [(0.009, 0.0), (0.0172, 0.0027), (0.0234, 0.0078), (0.0266, 0.0144), (0.0272, 0.0205), (0.0284, 0.022)], [OTAMA], [0, 0, 0, 0, 0], cap_lo=0)
+on = lambda t: (0.06 + 0.11 * t, 0.06 + 0.05 * t, 0.0)        # noqa: E731
+handle = bar("OtamaHandle", [(0.028, 0.019, 0.0), (0.036, 0.034, 0.0), (0.060, 0.060, 0.0), on(0.36)], 0.0056, OTAMA)
+ferrule = bar("OtamaFerrule", [on(0.32), on(0.40)], 0.0088, OTAMA)
+grip = [bar(f"OtamaGrip{i}", [on(a), on(b)], w, OTAMA_WOOD) for i, (a, b, w) in enumerate(((0.39, 0.62, 0.0108), (0.60, 0.84, 0.0094), (0.82, 1.0, 0.0112)))]
+loop = bar("OtamaLoop", [on(0.98), (0.180, 0.1125, 0.0), (0.185, 0.106, 0.0), (0.178, 0.101, 0.0)], 0.0036, OTAMA)
+bits = [cup, handle, ferrule, *grip, loop]
+for o in bits:
+    parts.remove(o)
+otama = join(bits, "Otama")
 parts.append(otama)
 # (the grip, the handle's end, at the origin)
 for vtx in otama.data.vertices:

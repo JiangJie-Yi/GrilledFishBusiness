@@ -1,55 +1,20 @@
-import { memo } from 'react'
-import { useGLTF } from '@react-three/drei'
+import { memo, useMemo } from 'react'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { type PlateKind } from '@/game/service/plateSize'
-import { mameGlaze, oribeLong, roundGlaze, slipWide } from '@/shops/grill/kitchen/wareGlazes'
+import { PLATE_MAT, platePiles, plateShape, tellPlates, usePlateWare } from '@/shops/grill/kitchen/plateWare'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { DrinkCup } from '@/shops/grill/dining/cups'
 import { cupped } from '@/shops/grill/dining/drinkKinds'
-import { CLEAN_AT } from '@/game/service/plates'
+import { CLEAN_AT, STACK_CAP } from '@/game/service/plates'
+import { PLATE_KINDS } from '@/game/service/plateKinds'
 import { plateGoes } from '@/game/service/tray'
 import { PLATING, WHOLE_FISH, type DrinkId } from '@/shops/grill/bar'
 import { BONES_GEO, HEAD_GEO } from '@/shops/grill/kitchen/fishBones'
-import { INK } from './part'
 import { inkModel } from '@/scene/render/inkHull'
 import { HeldCup } from '@/shops/grill/decor/cupTube'
 import { PlateGarnish, useGarnish } from './garnish'
-import { PLATE_R, PLATE_GEO, SMEAR_GEO, SMEAR_ON, FLOOR_LONG, FLOOR_ROUND, KIND_SCALE, cornered, smearOpacity, USED_STICK_GEO, STICKS_ON, BONES_ON, SMALL_BONES, CRUMPLE_GEO, CRUMPLE_MAT, CRUMPLE_INK, GARNISH_MAT, SCRAPS } from './service'
-
-/** the long plate (長角皿, blender/longplate.py, item 228): made in the bar's units at the size it's drawn, its length along x; its lip a band
- * of thickness, a foot ring under it (item 251, the owner's: 「盤子造型再精美些有點太簡陋，厚度感要出來」「但模型要簡易」) */
-const LONG_PLATE_URL = import.meta.env.BASE_URL + 'models/longPlate.glb'
-useGLTF.preload(LONG_PLATE_URL)
-export let LONG_GEO: THREE.BufferGeometry | null = null
-/** (item 1831) and the platter (大皿), for the orders that take one: two whole fish, three dishes; in the same model */
-export let WIDE_GEO: THREE.BufferGeometry | null = null
-/** the round plate (blender/roundplate.py, item 251): the shop's round plate as PLATE_GEO was, 2 x PLATE_R across its rim, now with a lip of
- * some thickness and a foot ring, 20 round (it was a lathe in code, 384 triangles); its picture's UVs straight down, as wareGeometry's */
-export const ROUND_PLATE_URL = import.meta.env.BASE_URL + 'models/roundPlate.glb'
-useGLTF.preload(ROUND_PLATE_URL)
-export let ROUND_GEO: THREE.BufferGeometry | null = null
-/** the round plate's geometry as loaded, its picture's v the way wareGeometry has it (0.5 - z / 2R: through glTF it may come the other way;
- * once only: turned, it's left as it is); (item 1225) the cat's plate too (guestbar/catPlate) */
-export const roundGeoOf = (scene: THREE.Object3D) => {
-  const g = (scene.getObjectByName('RoundPlate') as THREE.Mesh | undefined)?.geometry
-  if (!g) return null
-  const pos = g.attributes.position, uv = g.attributes.uv
-  if (uv) {
-    let i = 0
-    while (i < pos.count && Math.abs(pos.getZ(i)) < PLATE_R * 0.5) i++
-    if (i < pos.count && Math.sign(uv.getY(i) - 0.5) === Math.sign(pos.getZ(i))) {
-      for (let k = 0; k < uv.count; k++) uv.setY(k, 1 - uv.getY(k))
-      uv.needsUpdate = true
-    }
-  }
-  return g
-}
-
-/** each kind's picture (item 278: each its own glaze: the long ones Oribe, the round ones white crackle with iron and green, the little ones
- * Kiseto; item 1831's platters brushed slip, 刷毛目) */
-export const glazeOf = (kind: PlateKind, design: number) => (kind === 'long' ? oribeLong(design) : kind === 'wide' ? slipWide(design) : kind === 'mame' ? mameGlaze(design) : roundGlaze(design))
-/** each kind's ink: its own shape this much bigger, 1.8 mm out all round */
-const INK_OUT: Record<PlateKind, [number, number, number]> = { long: [1.009, 1.05, 1.024], wide: [1.009, 1.05, 1.015], round: [1.0175, 1.05, 1.0175], mame: [1.025, 1.05, 1.025] }
+import { PASS_YAW, SMEAR_GEO, SMEAR_ON, FLOOR_LONG, FLOOR_ROUND, KIND_SCALE, cornered, smearOpacity, USED_STICK_GEO, STICKS_ON, BONES_ON, SMALL_BONES, CRUMPLE_GEO, CRUMPLE_MAT, CRUMPLE_INK, GARNISH_MAT, SCRAPS } from './service'
 
 /** a customer's plate, of the shop's one set of painted ware (dirty: a smear of sauce and the sticks left on it, of what was eaten off it,
  * thrown away with it at the sink (the owner's)); drawn again only when it gets dirty */
@@ -79,25 +44,17 @@ function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks
   level?: number
   /** the crumpled tissue left by it, from its middle (on the bar, or on the plate being cleared) */
   tissue?: readonly [number, number, number] }) {
-  const gltf = useGLTF(LONG_PLATE_URL) as unknown as { scene: THREE.Group }
-  const roundGltf = useGLTF(ROUND_PLATE_URL) as unknown as { scene: THREE.Group }
+  usePlateWare()
   const garnishes = useGarnish()
-  if (!LONG_GEO) LONG_GEO = (gltf.scene.getObjectByName('LongPlate') as THREE.Mesh | undefined)?.geometry ?? null
-  if (!WIDE_GEO) WIDE_GEO = (gltf.scene.getObjectByName('WidePlate') as THREE.Mesh | undefined)?.geometry ?? null
-  if (!ROUND_GEO) ROUND_GEO = roundGeoOf(roundGltf.scene)
-  const corners = cornered(kind), geo = (kind === 'long' ? LONG_GEO : kind === 'wide' ? WIDE_GEO : ROUND_GEO) ?? PLATE_GEO
+  const corners = cornered(kind)
   // (what's left on it lies on its floor, not over it: the smear, the sticks and the bones were set for the plates before item 251's)
   const floor = corners ? FLOOR_LONG : FLOOR_ROUND, smear = SMEAR_ON[kind], most = Math.min(1.1, 0.7 + 0.4 * dirt)
   const little = !!dishes?.some((d) => SMALL_BONES.of.has(d)) && dishes.every((d) => SMALL_BONES.of.has(d) || !WHOLE_FISH.has(d))
   return (
     <group>
       <group scale={KIND_SCALE[kind]}>
-      <mesh geometry={geo} castShadow receiveShadow>
-        <meshToonMaterial color="#ffffff" map={glazeOf(kind, design)} />
-      </mesh>
-      <mesh geometry={geo} scale={INK_OUT[kind]}>
-        <meshBasicMaterial color={INK} side={THREE.BackSide} />
-      </mesh>
+      {/* (its ink line in its shape: kitchen/plateWare) */}
+      <mesh name="plate-body" userData={{ kind }} geometry={plateShape(kind, design)} material={PLATE_MAT} castShadow receiveShadow />
       {dirty && scraps > 0 && SCRAPS && (
         <mesh name="plate-scraps" geometry={SCRAPS[kind][Math.min(3, Math.max(1, Math.round(scraps)))]!} material={GARNISH_MAT} raycast={() => {}} />
       )}
@@ -152,19 +109,22 @@ export const PlateKinds = memo(function PlateKinds({ design = 0, dirty = false }
       <group name="kind-round"><Plate kind="round" design={design} dirty={dirty} sticks={0} /></group>
       <group name="kind-long" visible={false}><Plate kind="long" design={design} dirty={dirty} sticks={0} /></group>
       <group name="kind-wide" visible={false}><Plate kind="wide" design={design} dirty={dirty} sticks={0} /></group>
+      <group name="kind-mame" visible={false}><Plate kind="mame" design={design} dirty={dirty} sticks={0} /></group>
     </>
   )
 })
-const MAME_OF_ROUND = KIND_SCALE.mame / KIND_SCALE.round
-/** show the kind of plate it is, of a PlateKinds' three (its parts found once, kept on it) */
-export const showKind = (g: THREE.Object3D | null | undefined, kind: PlateKind) => {
-  if (!g) return
-  const k = (g.userData.kinds ??= [g.getObjectByName('kind-round'), g.getObjectByName('kind-long'), g.getObjectByName('kind-wide')]) as (THREE.Object3D | undefined)[]
-  if (k[1]) k[1].visible = kind === 'long'
-  if (k[2]) k[2].visible = kind === 'wide'
-  if (k[0]) { k[0].visible = !cornered(kind); k[0].scale.setScalar(kind === 'mame' ? MAME_OF_ROUND : 1) }
-}
-/** every smear drawn on a plate (or a PlateKinds' three), found once, kept on it */
+/** the plating place's stack of clean plates (item 1890): what's in it, the big ones under, lying as the plates there do; one draw, told as it changes */
+export const PlatingStack = memo(function PlatingStack() {
+  usePlateWare()
+  const made = useMemo(() => {
+    const root = new THREE.Group()
+    root.name = 'plating-stack-plates'
+    return { root, told: '', ...platePiles(root, 1, [{ at: [0, 0, 0], yaw: PASS_YAW, of: PLATE_KINDS.map((kind, i) => ({ kind, most: cornered(kind) ? STACK_CAP : STACK_CAP / 2, design: i })) }]) }
+  }, [])
+  useFrame(() => tellPlates(made, PLATING.clean.kinds))
+  return <primitive object={made.root} />
+})
+/** every smear drawn on a plate (or a PlateKinds' four), found once, kept on it */
 export const smearsOf = (g: THREE.Object3D | null | undefined): THREE.Mesh[] => {
   if (!g) return []
   if (!g.userData.smears) { const out: THREE.Mesh[] = []; g.traverse((q) => { if (q.name === 'plate-smear') out.push(q as THREE.Mesh) }); g.userData.smears = out }

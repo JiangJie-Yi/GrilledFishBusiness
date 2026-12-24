@@ -32,7 +32,8 @@ feature('滑鼠指著東西時的標籤（日文、英文）', () => {
   })
   scenario('碗盤架與瀝水籃的盤子數量也照語言顯示', ({ then }) => {
     then('碗盤架', () => {
-      expect(tipIn('這一組 20/25・全店 38/50｜使用中 6・水槽 3・洗碗機 0・瀝水籃 3', 'en')).toBe('This rack 20/25 · All racks 38/50｜In use 6 · Sink 3 · Washer 0 · Drainer 3')
+      expect(tipIn('大皿 70・長角皿 64・丸皿 30・豆皿 24｜全店 188/200・矮架 20｜使用中 6・水槽 3・洗碗機 0・瀝水籃 3', 'en'))
+        .toBe('Platters 70 · Long plates 64 · Round plates 30 · Small plates 24｜All racks 188/200 · Low rack 20｜In use 6 · Sink 3 · Washer 0 · Drainer 3')
       expect(tipIn('3/6 個盤子・還要 12 秒瀝乾', 'ja')).toBe('皿 3/6・あと 12 秒で乾く')
     })
   })
