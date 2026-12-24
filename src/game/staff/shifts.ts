@@ -149,6 +149,13 @@ export const AUTO_LEN: Readonly<Record<string, number>> = { cashier: 5 * 60, man
 const autoLen = (role: string, both: boolean) => ((role === 'cashier' || role === 'manager') && !both ? SHIFT_LEN : AUTO_LEN[role] ?? Infinity)
 /** the minute of the day one in `role` comes in from under the auto-run, `both` a cashier and a manager on that day; none: from the start */
 export const autoFrom = (role: string, both = false): number | undefined => (role === 'manager' && both ? MANAGER_LATE : AUTO_SHIFT[role])
+/** (item 1858) the hours one in `role` down for `duty` is in for, in the business night's minutes: the duty's own; under the auto-run (`auto`) no earlier and no longer than their
+ * job's there (autoFrom, AUTO_LEN), `both` as autoFrom's; null, none of it */
+export function hoursFor(duty: Duty, role: string, auto = false, both = false): readonly [from: number, to: number] | null {
+  if (duty === 'off') return null
+  const [a, b] = DUTY_HOURS[duty], from = auto ? Math.max(a, autoFrom(role, both) ?? a) : a
+  return from < b ? [from, auto ? Math.min(b, from + autoLen(role, both)) : b] : null
+}
 /** (item 1842) whose the till is as the shop shuts, `both` as above: the manager's; the cashier's with no manager on */
 const lastAtTill = (role: string, both: boolean) => role === 'manager' || (role === 'cashier' && !both)
 /** a minute of the clock (0..1439) as the business night's: from midnight to noon, on past 24:00 */

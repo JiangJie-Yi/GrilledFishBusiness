@@ -9,7 +9,7 @@ import type { DayRecord } from '@/game/money/daySummary'
 import { CLOSE_AT, OPEN_AT, payRate } from '@/game/world/hours'
 import type { Sky } from '@/game/world/weather'
 import { PLACES, tempPay } from './handover'
-import { DUTY_HOURS, dutyOf, WEEK_DAYS, weekFrom, weekSlot, type Duty, type Rota } from './shifts'
+import { DUTY_HOURS, dutyOf, hoursFor, WEEK_DAYS, weekFrom, weekSlot, type Duty, type Rota } from './shifts'
 
 const SHUT = CLOSE_AT + 1440
 /** how many nights back a guess goes by, and how much each counts against the one after it */
@@ -47,10 +47,10 @@ export function lateBy(days: readonly DayRecord[]): number {
   return n ? Math.round(m / n) : FIRST.late
 }
 
-/** the pay at `wage` an hour for a duty, the night's and the overtime's premiums in; the late part and the whole night on `late` minutes past closing */
-export function dutyPay(wage: number, duty: Duty, late: number): number {
-  if (duty === 'off') return 0
-  const [from, to] = DUTY_HOURS[duty], end = to === SHUT ? to + late : to
+/** the pay at `wage` an hour for the hours in (game/staff/shifts' hoursFor; none, nothing), the night's and the overtime's premiums in; in to closing, on `late` minutes past it */
+export function hoursPay(wage: number, hours: readonly [from: number, to: number] | null, late: number): number {
+  if (!hours) return 0
+  const [from, to] = hours, end = to === SHUT ? to + late : to
   let pay = 0
   for (let m = from; m < end; m += 15) pay += ((wage * Math.min(15, end - m)) / 60) * payRate((m + 7) % 1440, m + 7 - from)
   return pay
@@ -73,13 +73,13 @@ export type Night = {
   temps: { role: Role; min: number }[]
   /** the jobs with more down at once than there are places for (game/staff/handover's PLACES): the ones over don't come, and aren't paid */
   over: Role[] }
-/** a night of the rota: `hands` those hired, `rota` theirs, `late` how long past closing it's likely to shut */
-export function nightOf(hands: readonly Hand[], rota: Readonly<Record<string, Pick<Rota, 'shift' | 'week'>>>, day: number, late: number): Night {
+/** a night of the rota: `hands` those hired, `rota` theirs, `late` how long past closing it's likely to shut, `auto` the auto-run's on (its jobs' own hours, hoursFor) */
+export function nightOf(hands: readonly Hand[], rota: Readonly<Record<string, Pick<Rota, 'shift' | 'week'>>>, day: number, late: number, auto = false): Night {
   const temps: Night['temps'] = [], over: Role[] = [], n: Partial<Record<Role, number>> = {}
   let pay = 0
   const on = hands.map((h) => ({ ...h, duty: dutyOf(rota[h.id], day) })).filter((h) => h.duty !== 'off')
   // (the counter's two places its cashiers' and the manager's together)
-  const place = (r: Role): Role => (r === 'manager' ? 'cashier' : r)
+  const place = (r: Role): Role => (r === 'manager' ? 'cashier' : r), both = on.some((h) => h.role === 'cashier') && on.some((h) => h.role === 'manager')
   for (const h of on) {
     const r = place(h.role)
     if ((n[r] = (n[r] ?? 0) + 1) > PLACES[r]) {
@@ -87,7 +87,7 @@ export function nightOf(hands: readonly Hand[], rota: Readonly<Record<string, Pi
       const [a, b] = [on.filter((x) => place(x.role) === r && x.duty !== 'late').length, on.filter((x) => place(x.role) === r && x.duty !== 'early').length]
       if (Math.max(a, b) > PLACES[r]) { if (!over.includes(r)) over.push(r); continue }
     }
-    pay += dutyPay(h.wage, h.duty, late)
+    pay += hoursPay(h.wage, hoursFor(h.duty, h.role, auto, both), late)
   }
   for (const role of ['server', 'chef'] as const) {
     const gaps = gapsIn(on.filter((h) => h.role === role).map((h) => h.duty)), min = gaps.reduce((s, [a, b]) => s + b - a, 0)

@@ -1,12 +1,13 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import type { DayRecord } from '@/game/money/daySummary'
-import { breakEven, crewFor, dutyPay, expectGuests, FIRST, gapsIn, leavesEach, lateBy, NIGHTS_MOST, nightCopied, nightOf, planWeek, weekPlanned, type Hand } from '@/game/staff/rotaPlan'
-import { DUTY_HOURS, dutyOf, ownDuty, WEEK_DAYS, weekSlot, type Duty, type Rota } from '@/game/staff/shifts'
+import { breakEven, crewFor, hoursPay, expectGuests, FIRST, gapsIn, leavesEach, lateBy, NIGHTS_MOST, nightCopied, nightOf, planWeek, weekPlanned, type Hand } from '@/game/staff/rotaPlan'
+import { AUTO_LEN, DUTY_HOURS, dutyOf, hoursFor, ownDuty, WEEK_DAYS, weekSlot, type Duty, type Rota } from '@/game/staff/shifts'
 import type { Sky } from '@/game/world/weather'
 
 const day = (d: number, guests: number, more: Partial<DayRecord> = {}): DayRecord => ({ day: d, revenue: guests * 600, profit: -5000, guests, stars: 4, best: null, wage: 20000, late: 60, ...more }) as DayRecord
 const fine = (): Sky => 'clear'
+const dutyPay = (wage: number, duty: Duty, late: number) => hoursPay(wage, hoursFor(duty, 'server'), late)
 const hands: Hand[] = [
   { id: 'c1', role: 'chef', wage: 400 }, { id: 'c2', role: 'chef', wage: 380 }, { id: 'u1', role: 'sous', wage: 290 }, { id: 'u2', role: 'sous', wage: 290 },
   { id: 's1', role: 'server', wage: 300 }, { id: 's2', role: 'server', wage: 300 }, { id: 's3', role: 'server', wage: 290 }, { id: 's4', role: 'server', wage: 290 },
@@ -38,6 +39,13 @@ feature('班表怎麼算：來客、薪水、打平要幾位', () => {
     and('晚段八小時，其中六個半小時是夜間', () => expect(late).toBeCloseTo(300 * (8 + 6.5 * 0.25), 0))
     and('整晚十二小時，後四小時再加加班的', () => expect(all).toBeCloseTo(300 * (12 + 6.5 * 0.25 + 4 * 0.25), 0))
     and('晚收一小時，晚段和整晚多付，早段不變', () => { expect(dutyPay(300, 'late', 60)).toBeGreaterThan(late); expect(dutyPay(300, 'early', 60)).toBe(early) })
+  })
+  scenario('自動經營時，三廚、倉儲、櫃台只來他那幾個小時，薪水也只算那幾個小時', ({ when, then, and }) => {
+    let by: readonly [number, number] | null = null, own = by
+    when('倉儲排整晚，自己經營與自動經營各算一次', () => { own = hoursFor('all', 'stock'); by = hoursFor('all', 'stock', true) })
+    then('自己經營是整晚', () => expect(own).toEqual(DUTY_HOURS.all))
+    and('自動經營從 19:30 起，待他那一份工作的長度', () => expect(by).toEqual([19 * 60 + 30, 19 * 60 + 30 + AUTO_LEN.stock]))
+    and('薪水比較少', () => expect(hoursPay(290, by, 0)).toBeLessThan(hoursPay(290, own, 0)))
   })
   scenario('外場或二廚有一段沒人排，那一段算臨時工的錢', ({ given, when, then, and }) => {
     let gaps: [number, number][] = [], full = nightOf([], {}, 9, 0), half = full
