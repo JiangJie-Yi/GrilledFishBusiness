@@ -103,10 +103,14 @@ export type Need = { role: Role; duty: Exclude<Duty, 'off'> }
 export function crewFor(guests: number): Need[] {
   const out: Need[] = [{ role: 'chef', duty: 'all' }, { role: 'server', duty: 'all' }]
   if (guests >= 16) out.push({ role: 'server', duty: guests >= 26 ? 'all' : 'late' })
-  if (guests >= 20) out.push({ role: 'sous', duty: 'early' })
+  if (guests >= 20) out.push({ role: 'sous', duty: 'late' })
   out.push({ role: 'stock', duty: 'late' })
+  // (one at the till: the manager on the busiest of his nights (item 1666, the owner's: he's to be in under the auto-run too), a cashier on the rest)
+  if (guests >= 20) out.push({ role: 'manager', duty: 'late' })
   return out
 }
+/** who can take a place: its own job's; the till's, the manager first, then a cashier */
+const jobsFor = (role: Role): readonly Role[] => (role === 'manager' ? ['manager', 'cashier'] : [role])
 /** the most nights a week one's put down for (a sixth or a seventh wears them out, and is paid no better) */
 export const NIGHTS_MOST = 5
 /**
@@ -126,10 +130,10 @@ export function planWeek(hands: readonly Hand[], from: number, come: readonly nu
     const slot = weekSlot(day)
     const has = hands.filter((h) => kept(h.id, slot) !== undefined && kept(h.id, slot) !== 'off').map((h) => h.role)
     for (const need of crewFor(n)) {
-      const at = has.indexOf(need.role)
+      const jobs = jobsFor(need.role), at = has.findIndex((r) => jobs.includes(r))
       if (at >= 0) { has.splice(at, 1); continue }
-      const who = hands.filter((h) => h.role === need.role && kept(h.id, slot) === undefined && week[h.id][slot] === 'off' && nights[h.id] < NIGHTS_MOST)
-        .sort((a, b) => nights[a.id] - nights[b.id])[0]
+      const who = hands.filter((h) => jobs.includes(h.role) && kept(h.id, slot) === undefined && week[h.id][slot] === 'off' && nights[h.id] < NIGHTS_MOST)
+        .sort((a, b) => jobs.indexOf(a.role) - jobs.indexOf(b.role) || nights[a.id] - nights[b.id])[0]
       if (!who) continue
       week[who.id][slot] = need.duty
       nights[who.id]++
@@ -137,8 +141,8 @@ export function planWeek(hands: readonly Hand[], from: number, come: readonly nu
   }
   return week
 }
-/** a night's crew as a word to compare: each place's job and part of the night, in order */
-const crewWord = (on: readonly { role: Role; duty: Duty }[]) => on.filter((x) => x.duty !== 'off').map((x) => `${x.role}:${x.duty}`).sort().join()
+/** a night's crew as a word to compare: each place's job and part of the night, in order (the till's one place, whoever has it) */
+const crewWord = (on: readonly { role: Role; duty: Duty }[]) => on.filter((x) => x.duty !== 'off').map((x) => `${x.role === 'manager' ? 'cashier' : x.role}:${x.duty}`).sort().join()
 /**
  * Those hired (`mine`) with the week made out anew for `hands` from business day `from`, by how many are expected each night. `open`: the shop's open, tonight's cells as they
  * are. `hold`: the auto-run's making it: the cells the player put down by hand left as they are, and the nights whose crew's already what they're worth (so it's the same week
@@ -152,6 +156,9 @@ export function weekPlanned(mine: Readonly<Record<string, Rota>>, hands: readonl
   for (const h of hands) keep[h.id] = weekFrom(mine[h.id], from).map((d, s) =>
     (only ? !only.includes(h.id) : (hold && mine[h.id]?.own?.[s]) || (open && s === weekSlot(from)) || right.has(s)) ? d : undefined)
   const week = planWeek(hands, from, come, keep)
+  // (every night the same crew as it has: who's in is left as it was too, a place there's nobody for left open and no one moved about over it)
+  const words = (dutyAt: (id: string) => readonly Duty[]) => Array.from({ length: WEEK_DAYS }, (_, s) => crewWord(hands.map((h) => ({ role: h.role, duty: dutyAt(h.id)[s] })))).join('|')
+  if (made && words((id) => weekFrom(mine[id], from)) === words((id) => week[id])) return { ...mine }
   // (one taken on with the shop open's wanted now: in tonight, if there's a place)
   if (only && open) for (const id of only) {
     const role = hands.find((h) => h.id === id)?.role, slot = weekSlot(from)

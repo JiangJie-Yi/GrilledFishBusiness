@@ -378,6 +378,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
   /** which of its ways the manager says the next thing (item 268: never the same line twice running), and when it last said it bought in
    * while open (once a minute at most: it tops up every few seconds) */
   const autoSaid = useRef({ k: 0, bought: 0 })
+  /** (item 1858) which day, people and cells of the player's the week's been made out for */
+  const rotaMade = useRef('')
   const autoK = () => (autoSaid.current.k += 1 + Math.floor(Math.random() * 2))
   /** (item 1645) how many of its steps running have found no way to open, in the hours of business day `day` */
   const offTries = useRef({ day: -1, n: 0 })
@@ -466,8 +468,11 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     if (!ON_DUTY.coming.size && ![...ON_DUTY.in.keys()].some((id) => !ON_DUTY.out.has(id))) {
       // (item 1858, the owner's 「精打細算一些」: by how many customers each of the next seven nights is likely to bring (game/staff/rotaPlan), as the rota's page has it, the
       // cells the player's put down there by hand left as they are; before it, everyone in on their shift's days, whatever the night)
-      const from = dutyDay(false), of = handsOf(CANDIDATES[d.id] ?? [], mine), plan = weekPlanned(mine, of, dayLogNow.current, from, (day) => weatherOf(day).sky, { hold: true })
-      if (of.some((w) => !mine[w.id].week || weekFrom(mine[w.id], from).some((x, s) => x !== plan[w.id].week?.[s]))) {
+      // (once a day for the same people and the same cells of the player's: a place nobody's left for would have it made out over and over, nothing else ever come to)
+      const from = dutyDay(false), of = handsOf(CANDIDATES[d.id] ?? [], mine), key = [from, ...of.map((w) => w.id + (mine[w.id].own ?? []).map(Number).join(''))].join()
+      const plan = rotaMade.current === key ? null : weekPlanned(mine, of, dayLogNow.current, from, (day) => weatherOf(day).sky, { hold: true })
+      rotaMade.current = key
+      if (plan && of.some((w) => !mine[w.id].week || weekFrom(mine[w.id], from).some((x, s) => x !== plan[w.id].week?.[s]))) {
         setHired((h) => ({ ...h, [d.id]: Object.fromEntries(Object.entries(h[d.id] ?? {}).map(([id, r]) => [id, plan[id]?.week ? { ...r, week: plan[id].week } : r])) }))
         say(T.autoRota(autoK(), who))
         return

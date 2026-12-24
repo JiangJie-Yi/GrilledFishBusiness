@@ -11,7 +11,7 @@ const dutyPay = (wage: number, duty: Duty, late: number) => hoursPay(wage, hours
 const hands: Hand[] = [
   { id: 'c1', role: 'chef', wage: 400 }, { id: 'c2', role: 'chef', wage: 380 }, { id: 'u1', role: 'sous', wage: 290 }, { id: 'u2', role: 'sous', wage: 290 },
   { id: 's1', role: 'server', wage: 300 }, { id: 's2', role: 'server', wage: 300 }, { id: 's3', role: 'server', wage: 290 }, { id: 's4', role: 'server', wage: 290 },
-  { id: 'k1', role: 'stock', wage: 290 }, { id: 'k2', role: 'stock', wage: 290 },
+  { id: 'k1', role: 'stock', wage: 290 }, { id: 'k2', role: 'stock', wage: 290 }, { id: 'm1', role: 'manager', wage: 310 }, { id: 'r1', role: 'cashier', wage: 275 },
 ]
 const none = Object.fromEntries(hands.map((h) => [h.id, { fatigue: 0 }])) as Record<string, Rota>
 
@@ -88,6 +88,35 @@ feature('照人潮排七天', () => {
     and('每晚都有一個二廚、一個外場整晚在', () => {
       for (let i = 0; i < WEEK_DAYS; i++) for (const role of ['chef', 'server'] as const) expect(hands.some((h) => h.role === role && week[h.id][weekSlot(20 + i)] === 'all')).toBe(true)
     })
+  })
+  scenario('櫃台一次一個人：掌櫃排來客最多的五晚，另外兩晚收銀顧', ({ when, then, and }) => {
+    let week: Record<string, Duty[]> = {}
+    const come = [44, 34, 44, 30, 45, 46, 34], on = (id: string, i: number) => week[id][weekSlot(20 + i)] !== 'off'
+    when('有一位掌櫃、一位收銀，照七天的來客排', () => { week = planWeek(hands, 20, come) })
+    then('每晚櫃台剛好一個人', () => { for (let i = 0; i < WEEK_DAYS; i++) expect(Number(on('m1', i)) + Number(on('r1', i))).toBe(1) })
+    and('掌櫃五晚，最忙的那幾晚都是他', () => { for (const i of [0, 2, 4, 5]) expect(on('m1', i)).toBe(true); expect(come.filter((_, i) => on('m1', i)).length).toBe(NIGHTS_MOST) })
+    and('只有收銀時，忙的五晚都由收銀顧', () => { week = planWeek(hands.filter((h) => h.id !== 'm1'), 20, come); expect(come.filter((_, i) => on('r1', i)).length).toBe(NIGHTS_MOST) })
+  })
+  scenario('自動經營同一天再排一次，什麼都不改', ({ then, and }) => {
+    const again = (some: Hand[]) => {
+      const mine = Object.fromEntries(some.map((h) => [h.id, { fatigue: 0 }])) as Record<string, Rota>, sky = (d: number) => skies[d - 20] ?? 'clear'
+      const once = weekPlanned(mine, some, [], 20, sky, { hold: true })
+      return [once, weekPlanned(once, some, [], 20, sky, { hold: true })]
+    }
+    then('人都夠的時候', () => { const [a, b] = again(hands); expect(b).toEqual(a) })
+    and('沒有掌櫃也沒有收銀的時候', () => { const [a, b] = again(hands.filter((h) => h.role !== 'manager' && h.role !== 'cashier')); expect(b).toEqual(a) })
+    and('只有一個二廚、一個外場的時候', () => { const [a, b] = again(hands.filter((h) => h.id === 'c1' || h.id === 's1')); expect(b).toEqual(a) })
+  })
+  scenario('新雇的人補進缺人的晚上，別人的班不動', ({ given, when, then, and }) => {
+    let mine: Record<string, Rota> = none, after = mine
+    const one = hands.filter((h) => h.id !== 'c2')
+    given('只有一個二廚，排好七天，有兩晚沒二廚', () => {
+      mine = weekPlanned(Object.fromEntries(one.map((h) => [h.id, { fatigue: 0 }])) as Record<string, Rota>, one, [], 20, fine)
+      expect(mine.c1.week?.filter((d) => d === 'off').length).toBe(2)
+    })
+    when('再雇一個二廚', () => { after = weekPlanned({ ...mine, c2: { fatigue: 0 } }, hands, [], 20, fine, { only: ['c2'] }) })
+    then('缺的兩晚都是新來的', () => { for (let s = 0; s < WEEK_DAYS; s++) if (mine.c1.week?.[s] === 'off') expect(after.c2.week?.[s]).toBe('all') })
+    and('原本那些人的班一格都沒動', () => { for (const h of one) expect(after[h.id].week).toEqual(mine[h.id].week) })
   })
   scenario('自動經營排班時，玩家自己排的格子不動；玩家自己按「照人潮排七天」就全部重排', ({ given, when, then, and }) => {
     let mine: Record<string, Rota> = none, held = mine, fresh = mine
