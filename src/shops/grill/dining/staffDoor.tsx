@@ -5,7 +5,9 @@ import * as THREE from 'three'
 import { mergeByMaterial } from '@/scene/render/StaticBatch'
 import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
 import { inkBoxes, inkModel, inkTogether } from '@/scene/render/inkHull'
-import { OUTING_PX, paintOuting } from '@/shops/grill/decor/wallPhotos'
+import { OUTING_PX, paintOuting, whenWallPic } from '@/shops/grill/decor/wallPics'
+import { cordFaces, facesGeometry, framedFaces } from './framedPicture'
+import { WallGlass, WallShade } from './wallShade'
 import { useGLTF } from '@react-three/drei'
 import { brushText, signTexture } from '@/scene/props/signFont'
 import { STAFF_DOOR_HOLD, tipOver, WC_W, nameOver } from '@/shops/grill/bar'
@@ -369,7 +371,8 @@ export const KSTAND_H = 0.7, KSTAND_OFF = 0.215, KSTAND_ALONG = 0.68
 /**
  * The photograph of the owner and the staff out together (item 296, the owner's, 2026-11-17: 「員工專用與美人圖這邊加一張老闆與員工出遊的
  * 合照」), in the middle of the plaster between the staff's door's frame and the beauty scroll: a thin board, its face the photograph in its
- * frame and mat (wallPhotos' paintOuting: the shop's people as they're drawn, by a lake under Fuji), its edges the frame's wood, hung a
+ * frame and mount (wallPics' paintOuting; item 1880, the owner's 「員工合照…可以更細緻、自然、真實些」: a photograph of the game's own figures by a lake
+ * under Fuji, blender/wallphotos.py, its frame in its own round and its print set back in it behind glass, on a cord from a nail), hung a
  * little off the wall (clear of the light that spills from the stair by it, behind where the door's panel slides open past it). As big as
  * the koi print on the other wall (item 1170, the owner's 「員工旅遊照大小要跟版畫差不多大」: it was 0.46 by 0.36, the print 0.65 by 0.51
  * with its frame), the photograph's own shape kept (its picture 640 by 500); slid open, the panel still hides it all (along and up)
@@ -378,27 +381,36 @@ export const OUTING_W = 0.65, OUTING_H = 0.51, OUTING_T = 0.02
 /** its middle along the wall from the staff door's (the door's frame ends 0.47 along, the scroll starts 1.38 along: the middle of between) */
 export const OUTING_ALONG = 0.93
 let OUTING_ZH = true
-// (item 1252: its picture painted at 1.5 times the 640 by 500 it was, to be read close)
 const OUTING_TEX = signTexture(OUTING_PX[0], OUTING_PX[1], (g, w, h) => paintOuting(g, w, h, OUTING_ZH))
+/** its canvas painted again: its file in, or the page's language another (the board the owner holds up in it) */
+function repaintOuting() {
+  if (!OUTING_TEX) return
+  const c = OUTING_TEX.image as HTMLCanvasElement
+  paintOuting(c.getContext('2d')!, c.width, c.height, OUTING_ZH)
+  OUTING_TEX.needsUpdate = true
+}
+whenWallPic('outing', repaintOuting)
+whenWallPic('pieces', repaintOuting)
 const OUTING_FACE = new THREE.MeshToonMaterial({ color: '#ffffff', map: OUTING_TEX })
-const OUTING_EDGE = new THREE.MeshToonMaterial({ color: '#3a2416' })
+const OUTING_EDGE = new THREE.MeshToonMaterial({ color: '#3a2416' }), OUTING_CORD = new THREE.MeshToonMaterial({ color: '#a98a5c' }), OUTING_NAIL = new THREE.MeshToonMaterial({ color: '#c89a48' })
+/** its frame's rail; its cord's nail this far over its top edge */
+const OUTING_RAIL = 0.026, OUTING_NAIL_UP = 0.052
+/** where its shade lies behind it: its back's 1.35 cm off the wall (DiningRoom hangs it) */
+const OUTING_BACK = 0.0115
 export function OutingPhoto() {
   const obj = useMemo(() => {
     const g = new THREE.Group()
-    // (its face to the room (-x): the box's -x side the photograph, the rest the frame's wood: two meshes, one a material (item 804: one box
-    // with a material for each side was a draw a side, six, and kept out of the room's merge, which takes one material a mesh; the frame's
-    // five sides in one now, drawn with the room's plain colours)
-    const box = new THREE.BoxGeometry(OUTING_T, OUTING_H, OUTING_W)
-    const part = (face: boolean) => {
-      const idx = box.index!.array, keep: number[] = []
-      for (const gr of box.groups) if ((gr.materialIndex === 1) === face) for (let i = gr.start; i < gr.start + gr.count; i++) keep.push(idx[i])
-      const p = box.clone()
-      p.clearGroups()
-      p.setIndex(keep)
-      return p
-    }
-    const frame = new THREE.Mesh(part(false), OUTING_EDGE), photo = new THREE.Mesh(part(true), OUTING_FACE)
-    box.dispose()
+    // (its face to the room (-x): the photograph with its frame's face, and the frame's four sides the wood's: two meshes, one a material (item
+    // 804), drawn with the room's plain colours)
+    const f = framedFaces(OUTING_W, OUTING_H, OUTING_T, OUTING_RAIL, [0, 0, 1, 1])
+    const frame = new THREE.Mesh(facesGeometry(f.sides), OUTING_EDGE), photo = new THREE.Mesh(facesGeometry(f.face), OUTING_FACE)
+    // (its cord up either side to a brass nail's head)
+    const cord = new THREE.Mesh(facesGeometry(cordFaces(OUTING_W * 0.27, OUTING_NAIL_UP, 0.004, 0.006, [[0, 0], [1, 0], [1, 1], [0, 1]])), OUTING_CORD)
+    cord.position.y = OUTING_H / 2
+    const nail = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.0045, 0.012, 10), OUTING_NAIL)
+    nail.rotation.z = Math.PI / 2
+    nail.position.set(-0.005, OUTING_H / 2 + OUTING_NAIL_UP, 0)
+    g.add(cord, nail)
     frame.name = 'outing-photo'
     photo.name = 'outing-photo-face'
     g.add(frame, photo)
@@ -407,19 +419,22 @@ export function OutingPhoto() {
     return g
   }, [])
   useEffect(() => () => { obj.traverse((o) => (o as THREE.Mesh).geometry?.dispose()) }, [obj])
-  // (its sign in the page's language, painted again as that changes; once more as the brush hand's letters are in)
+  // (its board in the page's language, painted again as that changes)
   const lang = useRef('')
   useFrame(() => {
     const l = document.documentElement.lang
     if (l === lang.current || !OUTING_TEX) return
     lang.current = l
     OUTING_ZH = l !== 'ja' && l !== 'en'
-    const c = OUTING_TEX.image as HTMLCanvasElement
-    const repaint = () => { paintOuting(c.getContext('2d')!, c.width, c.height, OUTING_ZH); OUTING_TEX.needsUpdate = true }
-    repaint()
-    void document.fonts?.load('700 40px "LXGW WenKai TC"', '員工旅遊社員旅行').then(repaint).catch(() => {})
+    repaintOuting()
   })
-  return <primitive object={obj} {...nameOver('【照片】員工旅遊合照', '老闆與店裡的大家一起出遊，在湖邊與富士山合影')} />
+  return (
+    <group position-x={OUTING_T / 2}>
+      <primitive object={obj} {...nameOver('【照片】員工旅遊合照', '老闆與店裡的大家一起出遊，在湖邊與富士山合影')} />
+      <WallShade x={OUTING_BACK} w={OUTING_W} h={OUTING_H} soft={0.02} drop={0.011} side={0.004} />
+      <WallGlass x={-OUTING_T * 0.6} w={OUTING_W - 2 * OUTING_RAIL} h={OUTING_H - 2 * OUTING_RAIL} />
+    </group>
+  )
 }
 /** how far each sliding door goes to open (the inside's half, less where they overlap) */
 const KSTAND_SLIDE = 0.126

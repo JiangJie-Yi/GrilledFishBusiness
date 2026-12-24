@@ -2,10 +2,13 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { inkTogether } from '@/scene/render/inkHull'
-import { CARD_CHARS, CORK_NOTES, paintWallSigns, SIGNS_GROW, SIGNS_PIVOT, SIGNS_PX, WALL_LEDGE, WALL_PIECES, WALL_SIGNS, type WallPiece } from '@/shops/grill/decor/wallPhotos'
+import { CORK_NOTES, paintWallSigns, SIGNS_GROW, SIGNS_PIVOT, SIGNS_PX, WALL_LEDGE, WALL_PIECES, WALL_SIGNS, type WallPiece } from '@/shops/grill/decor/wallPhotos'
+import { whenWallPic } from '@/shops/grill/decor/wallPics'
 import { signTexture } from '@/scene/props/signFont'
 import { nameOver, ROOM_K } from '@/shops/grill/bar'
 import { Movable } from '@/shops/grill/editor/Movable'
+import { cordFaces, facesGeometry, framedFaces } from './framedPicture'
+import { WallGlass, WallMarks, WallShade } from './wallShade'
 
 /**
  * The corner by the way in where the visitors have left their mark (item 295, the owner's, 2026-11-17: 「靠近玄關的門處牆壁會有些美食家的簽名及
@@ -23,21 +26,15 @@ let SIGNS_ZH = true
 const SIGNS_TEX = signTexture(WALL_SIGNS.size[0] * SIGNS_PX, WALL_SIGNS.size[1] * SIGNS_PX, (g) => paintWallSigns(g, SIGNS_ZH))
 // (fine handwriting: kept at up to twice the machine's cap (scene/textureCap))
 if (SIGNS_TEX) SIGNS_TEX.userData.capScale = 2
+/** (item 1880) the canvas painted again: the photographs' and the signed boards' file in, the page's language another, the hand's letters in */
+function repaintSigns() {
+  if (!SIGNS_TEX) return
+  paintWallSigns((SIGNS_TEX.image as HTMLCanvasElement).getContext('2d')!, SIGNS_ZH)
+  SIGNS_TEX.needsUpdate = true
+}
+whenWallPic('pieces', repaintSigns)
 const SIGNS_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: SIGNS_TEX, alphaTest: 0.5 })
 const signUV = ([x, y, w, h]: number[]) => { const [W, H] = WALL_SIGNS.size; return [x / W, 1 - (y + h) / H, (x + w) / W, 1 - y / H] }
-/** a geometry of the given faces (four corners each, counter-clockwise seen from the side it faces, with their picture's corners) and
- * triangles (three) */
-function facesGeometry(quads: { p: number[][]; uv: number[][] }[], tris: { p: number[][]; uv: number[][] }[] = []) {
-  const pos: number[] = [], uv: number[] = [], idx: number[] = []
-  for (const f of quads) { const b = pos.length / 3; f.p.forEach((q) => pos.push(...q)); f.uv.forEach((q) => uv.push(...q)); idx.push(b, b + 1, b + 2, b, b + 2, b + 3) }
-  for (const f of tris) { const b = pos.length / 3; f.p.forEach((q) => pos.push(...q)); f.uv.forEach((q) => uv.push(...q)); idx.push(b, b + 1, b + 2) }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-  g.setIndex(idx)
-  g.computeVertexNormals()
-  return g
-}
 /** a board off the wall about its middle: its back at the wall's face, its front `t` out into the room (-x), its picture's size (a millimetre
  * a unit) along the wall (z: its left toward the wall's far end) and up; its face its picture, its edges their swatch */
 function plaqueGeometry(rect: number[], edge: number[], t: number, size?: [number, number]) {
@@ -52,6 +49,12 @@ function plaqueGeometry(rect: number[], edge: number[], t: number, size?: [numbe
     { p: [[xf, yb, za], [xf, yb, zb], [xb, yb, zb], [xb, yb, za]], uv: E },
     { p: [[xb, ya, za], [xb, ya, zb], [xf, ya, zb], [xf, ya, za]], uv: E },
   ])
+}
+/** (item 1880) a framed photograph (framedPicture's framedFaces), its sides the wood's swatch */
+function frameGeometry(p: WallPiece) {
+  const [rail] = p.frame!, [e0, f0, e1, f1] = signUV(p.edge), E = [[e0, f0], [e1, f0], [e1, f1], [e0, f1]]
+  const f = framedFaces(p.rect[2] / 1000, p.rect[3] / 1000, p.t, rail / 1000, signUV(p.rect))
+  return facesGeometry([...f.face, ...f.sides.map((q) => ({ p: q.p, uv: E }))])
 }
 /** a paper about its middle, flat on what it's pinned to (its picture as cut: see-through round it); the yellow note's corner (its picture's
  * (48, 25)-(32, 41) fold, from its middle in millimetres) turned up off the board, its tip 6 mm out */
@@ -76,11 +79,12 @@ function paperGeometry(rect: number[], curl = false) {
 }
 /** a pushpin's head: an octagon 11 mm across standing 6 mm out, its top the shine of its colour (WALL_SIGNS.pins[k]), its sides its rim;
  * its top closed across in a ladder (no fan into a middle) */
-const PIN_GEOS: THREE.BufferGeometry[] = []
+const PIN_GEOS: THREE.BufferGeometry[] = [], BRASS = 4
 function pinGeometry(k: number) {
   if (PIN_GEOS[k]) return PIN_GEOS[k]
-  const [x, y, w, h] = WALL_SIGNS.pins[k], [W, H] = WALL_SIGNS.size
-  const R = 0.0056, out = 0.006
+  // (item 1880: k 4 a brass one, a drawing pin's or a nail's: smaller)
+  const [x, y, w, h] = WALL_SIGNS.pins[k] ?? WALL_SIGNS.brass, [W, H] = WALL_SIGNS.size
+  const R = k === BRASS ? 0.0036 : 0.0056, out = k === BRASS ? 0.0046 : 0.006
   const ring = (xx: number) => Array.from({ length: 8 }, (_, i) => [xx, Math.sin((i * Math.PI) / 4) * R, Math.cos((i * Math.PI) / 4) * R])
   const top = ring(-out), foot = ring(0)
   const tuv = Array.from({ length: 8 }, (_, i) => [(x + w / 2 + Math.cos((i * Math.PI) / 4) * w * 0.48) / W, 1 - (y + h / 2 - Math.sin((i * Math.PI) / 4) * h * 0.48) / H])
@@ -169,7 +173,7 @@ function signMesh(geo: THREE.BufferGeometry, mat: THREE.Material = SIGNS_MAT, in
 function WallPieceView({ p, end }: { p: WallPiece; end: number }) {
   const obj = useMemo(() => {
     const g = new THREE.Group()
-    g.add(signMesh(p.round ? roundGeometry(p.rect, p.edge, p.t) : plaqueGeometry(p.rect, p.edge, p.t, p.size), SIGNS_MAT, true))
+    g.add(signMesh(p.round ? roundGeometry(p.rect, p.edge, p.t) : p.frame ? frameGeometry(p) : plaqueGeometry(p.rect, p.edge, p.t, p.size), SIGNS_MAT, true))
     // (its tape: over its two top corners, at a slant across each, or one strip across its top's middle)
     const w = p.rect[2] / 1000, h = p.rect[3] / 1000, x = -p.t - 0.0004
     if (p.hold === 'tape') {
@@ -184,14 +188,31 @@ function WallPieceView({ p, end }: { p: WallPiece; end: number }) {
       t.position.set(x, h / 2, 0)
       t.rotation.x = 4 * DEG2
       g.add(t)
+    } else if (p.hold === 'pins') {
+      // (item 1880: the card held by a brass pin in each top corner)
+      for (const sd of [-1, 1]) { const n = signMesh(pinGeometry(BRASS)); n.position.set(-p.t, h / 2 - 0.007, sd * (w / 2 - 0.007)); g.add(n) }
+    } else if (p.hold === 'nail' || p.hold === 'cord') {
+      // (its nail over its middle, its ring's two legs or its cord down from it to its top edge)
+      const [half, up, thick] = p.hold === 'nail' ? [0.012, 0.0105, 0.0016] : [w * 0.3, 0.034, 0.0026], [c0, d0, c1, d1] = signUV(p.hold === 'nail' ? WALL_SIGNS.brass : WALL_SIGNS.cord)
+      const cord = signMesh(facesGeometry(cordFaces(half, up, thick, 0.0025, [[c0, d0], [c1, d0], [c1, d1], [c0, d1]])))
+      cord.position.y = h / 2
+      const n = signMesh(pinGeometry(BRASS))
+      n.position.set(0.001, h / 2 + up, 0)
+      g.add(cord, n)
     }
     return g
   }, [p])
   useEffect(() => () => obj.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !PIN_GEOS.includes(m.geometry)) m.geometry.dispose() }), [obj])
   // (standing on the ledge, leaning back on the wall (item 409); or flat on the wall at its slant)
   const at = p.lean ? leanOn(p) : null
+  // (item 1880: its shade on the wall: a frame's and a board's deeper than a card's; one leant on the ledge, up the wall behind it; the glass over a photograph)
+  const w = (p.size?.[0] ?? p.rect[2]) / 1000, h = (p.size?.[1] ?? p.rect[3]) / 1000, thin = p.t < 0.004 && !at
   return (
     <Movable id={p.id} label={p.label}>
+      <group position={at ? [-0.0012, WALL_LEDGE.up + h / 2 + 0.004, end - alongOf(p)] : [-0.001, p.up, end - alongOf(p)]} rotation-x={at ? 0 : p.tilt * DEG2}>
+        <WallShade w={p.round ? w * 0.86 : w} h={p.round ? h * 0.86 : h} soft={p.round ? 0.034 : thin ? 0.006 : at ? 0.016 : 0.012} drop={thin ? 0.0025 : 0.006} side={at ? 0.004 : 0.002} faint={thin || !!at} />
+        {p.frame && <WallGlass x={-0.003 - p.layer * 0.003 - p.t * 0.6} w={w - 0.002 * p.frame[0]} h={h - 0.002 * p.frame[0]} />}
+      </group>
       <primitive object={obj} position={at ? [at.x, at.y, end - alongOf(p)] : [-0.004 - p.layer * 0.003, p.up, end - alongOf(p)]}
         rotation={at ? [0, 0, -at.th] : [p.tilt * DEG2, 0, 0]} {...nameOver(...SIGN_TIP)} />
     </Movable>
@@ -208,15 +229,17 @@ function LedgeView({ end }: { end: number }) {
   useEffect(() => () => obj.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose() }), [obj])
   return (
     <Movable id={L.id} label={L.label}>
+      <group position={[-0.0012, L.up - L.thick / 2, end - (L.back0 + L.back1) / 2]}><WallShade w={L.back1 - L.back0} h={L.thick + 0.012} soft={0.016} drop={0.014} side={0.002} faint /></group>
       <primitive object={obj} position={[-0.0008, L.up, end - (L.back0 + L.back1) / 2]} {...nameOver(...SIGN_TIP)} />
     </Movable>
   )
 }
 /** the cork board (the piece whose place is the wall's own) */
 const CORK = WALL_PIECES.find((p) => p.id === 'sign-cork')!
-/** one note pinned on the cork board: the paper a hair off the cork, its pins through it */
+/** one note pinned on the cork board: the paper a couple of millimetres off the cork (item 1880: its shade between the two), its pins through it */
 function CorkNoteView({ n, k, end }: { n: (typeof CORK_NOTES)[number]; k: number; end: number }) {
   const cork = CORK
+  const at: [number, number, number] = [-0.004 - cork.t - 0.002 - (n.layer ?? 0) * 0.0012, cork.up + n.dy, end - alongOf(cork) + n.dz]
   const obj = useMemo(() => {
     const g = new THREE.Group()
     g.add(signMesh(paperGeometry(WALL_SIGNS.notes[k], !!n.curl)))
@@ -230,7 +253,12 @@ function CorkNoteView({ n, k, end }: { n: (typeof CORK_NOTES)[number]; k: number
   useEffect(() => () => obj.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !PIN_GEOS.includes(m.geometry)) m.geometry.dispose() }), [obj])
   return (
     <Movable id={n.id} label={n.label}>
-      <primitive object={obj} position={[-0.004 - cork.t - 0.0006 - (n.layer ?? 0) * 0.0012, cork.up + n.dy, end - alongOf(cork) + n.dz]} rotation-x={n.rot} {...nameOver(...SIGN_TIP)} />
+      <primitive object={obj} position={at} rotation-x={n.rot} {...nameOver(...SIGN_TIP)} />
+      {/* (item 1880: its shade on the cork; each pin's on it, a little below it) */}
+      <group position={at} rotation-x={n.rot}>
+        <WallShade x={0.0012} w={WALL_SIGNS.notes[k][2] / 1000 - 0.004} h={WALL_SIGNS.notes[k][3] / 1000 - 0.004} soft={0.0045} drop={0.0028} faint />
+        {n.pins.map(([dz, dy], i) => <group key={i} position={[-0.0008, dy, dz]}><WallShade w={0.009} h={0.009} soft={0.0042} drop={0.0036} side={0.0022} faint /></group>)}
+      </group>
     </Movable>
   )
 }
@@ -252,12 +280,10 @@ export function WallSigns({ end }: { end: number }) {
     if (l === lang.current || !SIGNS_TEX) return
     lang.current = l
     SIGNS_ZH = l !== 'ja' && l !== 'en'
-    const c = SIGNS_TEX.image as HTMLCanvasElement
-    const repaint = () => { paintWallSigns(c.getContext('2d')!, SIGNS_ZH); SIGNS_TEX.needsUpdate = true }
-    repaint()
+    repaintSigns()
     void Promise.all(['700', '400'].map((w) => document.fonts?.load(`${w} 40px "LXGW WenKai TC"`,
       '謝謝招待下次再來烤魚超讚老闆好帥生日快樂鹽烤鯖魚ごちそうさままた来ます焼き魚最高大将お誕生日鯖の塩焼き開店紀念記念秋夜の隔壁桌となりの席小美みき必點食'
-      + '客人的話お様声同事聚餐会社飲み加油晴歲翔收據集滿送飯糰燒焼スタンプカードレシートかっこいいたいしょうがんばってはるなさいおめでとうしょう個おにぎりBestgrilledfishintown!TomLondonNT$0123456789' + CARD_CHARS))).then(repaint).catch(() => {})
+      + '客人的話お様声同事聚餐会社飲み加油晴歲翔收據集滿送飯糰燒焼スタンプカードレシートかっこいいたいしょうがんばってはるなさいおめでとうしょう個おにぎりBestgrilledfishintown!TomLondonNT$0123456789'))).then(repaintSigns).catch(() => {})
   })
   return (
     <group name="wall-signs" userData={{ end }}>
@@ -271,6 +297,7 @@ export function WallSigns({ end }: { end: number }) {
         {WALL_PIECES.filter((p) => p.wall).map((p) => <WallPieceView key={p.id} p={p} end={end} />)}
         {CORK_NOTES.map((n, k) => <CorkNoteView key={n.id} n={n} k={k} end={end} />)}
       </Grown>
+      <WallMarks />
     </group>
   )
 }
