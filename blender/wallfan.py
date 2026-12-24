@@ -6,13 +6,13 @@ a round metal plate in its middle, broad curved blades, a bent pipe for its stan
 生活中的logo並取諧音梗做修改，比較有趣味性。配線及拉線開關的部份可以再調整一下，好看點、整體有設計感。」) Seen from its side the cage was a quarter as deep as it's wide,
 his picture's near a half: a deep drum of a cage now, a big motor's shell behind it, its rim, yoke and pipe stouter. Each stuff of it with its own
 metal and roughness (a second picture): satin gunmetal, burnished steel, brushed aluminium, black enamel; its gleams the room's own, none painted.
-Its maker: HIBACHI, the shop's own name (火鉢), in a certain maker's hand; "Ignite the Next" under it. Round all through: a cast flange on the wall,
-brown twisted cloth cord on white porcelain knobs (碍子), its pull switch a porcelain dome in the frieze's indigo on a walnut round, brass ball chains and
-two little gourds: ivory for the speeds, vermilion for the swing. No rust.
+Its maker: HIBACHI, the shop's own name (火鉢), in a certain maker's hand; "Ignite the Next" under it. Round all through: one cast plate on the wall, the pipe
+out of its upper round and its pull switch in its lower one: an ivory face with the wind on it, 風, drawn as a maker's mark (item 1916); brass ball chains
+straight down out of its foot and two little gourds: ivory for the speeds, vermilion for the swing. No rust.
 
 three's frame (y up, the wall at z = 0, its front toward +z, x along the wall); the hub's height at y = 0. In the room's wall's units.
-- "FanBase": the flange (under the cage, PLATE_Y), the pipe up out of it to the neck, the neck, the pull switch on the wall beside it (SWITCH), the cord
-  and its knobs. Still
+- "FanBase": the plate on the wall (under the cage: the pipe's round PLATE_Y, its switch's LOW_Y), its pull switch in it, the pipe up out of it to the neck,
+  the neck. Still
 - "FanHead": the yoke, the cage's rim, the motor, the front's round plate; its origin on the neck's axis (PIVOT out from the wall): the game
   turns it about y (its swing from side to side). "FanWires": the cage's wires, the same origin, turned with it (apart: no ink round them)
 - "FanCordSpeed", "FanCordSwing": the pull cords, each about its guide's foot (FAN_CORD long to its gourd): the game draws them down
@@ -22,7 +22,7 @@ The cage tilts TILT down in its yoke (about the two bolts at its sides), to thos
 The wires are three-sided and stop at the front's plate and the motor: none runs into a middle point (docs/MODELING.md). Two pictures, 1024 by 512
 (RECT below): the colours, and half that size how rough and how much metal each place is.
 
-(Items' sizes set from the room: FAN_CABLE_TOP, the rail over it from the hub's height; FAN_CORD, how long the cords hang.)
+(FAN_CORD: how long the cords hang, set from the room.)
 
 Run:
     blender -b --factory-startup --python blender/wallfan.py -- <project path> [preview.png]
@@ -76,12 +76,9 @@ RECT = {
     "pipe": (372, 244, 780, 292),     # the yoke's and the bracket's steel pipe: along it across, round it up (0 its underside, a half its top)
     "rim": (372, 188, 780, 236),      # the cage's rim, black enamel: the same way
     "wire": (372, 160, 780, 180),     # its wires
-    "twist": (372, 120, 628, 152),    # the cloth cord, four turns of its two strands along it
     "chain": (636, 120, 780, 152),    # the pull cords' brass ball chain
-    "flange": (788, 140, 924, 276),   # the flange on the wall, square on
-    "dome": (932, 188, 1020, 276),    # the pull switch's porcelain, square on
-    "china": (932, 140, 1020, 180),   # a knob's: round it across, from the wall out
-    "wood": (4, 4, 140, 140),         # the walnut round under the switch, square on
+    "plate": (788, 140, 1020, 276),   # the plate on the wall, its switch in it: square on, lying on its side (its foot at the left)
+    "face": (4, 4, 140, 140),         # the switch's face, square on
     "steel": (148, 84, 252, 140),     # turned steel, brass, the gourds' ivory and vermilion: round them across, from the foot up
     "brass": (260, 84, 364, 140),
     "ivory": (148, 20, 252, 76),
@@ -232,66 +229,68 @@ soft_ = 0.80 + 0.34 * np.exp(-((v - 0.60 + 0.16 * u) / 0.20) ** 2) + 0.10 * np.e
 c = c * (soft_ * (1 - 0.34 * np.exp(-((edge - 9.5) / 1.8) ** 2) + 0.12 * smooth(7.5, 5.5, edge)) * (0.42 + 0.58 * smooth(0.0, 0.26, u)))[..., None]
 put("blade", c, 0.80, 0.50 + 0.14 * (line_ - 0.5) + 0.10 * (cloud - 0.5) - 0.06 * smooth(7.5, 5.5, edge))
 
-# (the cloth cord: two strands of brown cloth laid round each other, each woven: their grooves dark; four turns along the picture)
-u, v, w, h = cells(RECT["twist"])
-lay = np.cos(2 * math.pi * (v - 4 * u))
-weave = 0.5 + 0.5 * np.sin(2 * math.pi * (52 * u + 5 * v)) * np.sin(2 * math.pi * (52 * u - 5 * v))
-c = mixc(flat((142, 92, 54), h, w), flat((206, 156, 98), h, w), (weave * 0.8).astype(np.float32))
-c = c * (0.26 + 0.84 * np.sqrt(np.abs(lay)))[..., None]
-put("twist", c, 0.0, 0.92)
-
 # (the pull cords' ball chain, brass)
 u, v, w, h = cells(RECT["chain"])
 ball = np.clip(np.sin(u * math.pi * 13) ** 2 * 1.7 - 0.3, 0, 1) * (0.72 + 0.28 * np.sin(v * math.pi))
 put("chain", mixc(flat((84, 66, 40), h, w), flat(BRASS, h, w), ball), 0.9 * ball, mixf(0.7, 0.36, ball))
 
-# (the flange: cast, painted black; a step round it, four steel screws; its rim worn a little)
-u, v, w, h = cells(RECT["flange"])
-dx, dy = (u - 0.5) * w, (v - 0.5) * h
-d, ang = np.hypot(dx, dy) / (w / 2), np.arctan2(dy, dx)
-grain = noise(w, h, 34, 34)
+# (item 1916, the owner's 「擺頭與機身做結合(兩個圈的)」: the fan's foot and its pull switch one plate, two rounds run together: cast, painted black, its rim worn a little; a fine line of
+# steel round within its edge; two steel screws at its waist; the switch's ring and the pipe's collar shading it)
+FLANGE, PLATE_Y, LOW_Y = 0.047, -0.232, -0.298
+TALL = PLATE_Y - LOW_Y + 2 * FLANGE
+u, v, w, h = cells(RECT["plate"])
+px_, py_ = (v - 0.5) * 2 * FLANGE, LOW_Y - FLANGE + u * TALL
+d = np.hypot(px_, py_ - np.clip(py_, LOW_Y, PLATE_Y)) / FLANGE
+grain = noise(w, h, 40, 24)
 c = flat(ENAMEL, h, w) * (0.86 + 0.30 * grain)[..., None]
-m_, r_ = np.full((h, w), 0.35, np.float32), 0.54 + 0.16 * (grain - 0.5)
-k = 0.55 * np.exp(-((d - 0.90) / 0.035) ** 2) * smooth(0.44, 0.60, noise(w, h, 8, 8))
+m_, r_ = np.full((h, w), 0.35, np.float32), 0.52 + 0.16 * (grain - 0.5)
+k = 0.50 * np.exp(-((d - 0.93) / 0.03) ** 2) * smooth(0.46, 0.62, noise(w, h, 14, 8))
 c, m_, r_ = mixc(c, flat(WORN, h, w), k), mixf(m_, 0.9, k), mixf(r_, 0.42, k)
-c = c * (1 - 0.45 * np.exp(-((d - 0.47) / 0.03) ** 2))[..., None]
-for q in range(4):
-    a = math.pi / 4 + q * math.pi / 2
-    sx, sy = dx - math.cos(a) * 0.70 * w / 2, dy - math.sin(a) * 0.70 * h / 2
+k = 0.85 * np.exp(-((d - 0.80) / 0.014) ** 2)
+c, m_, r_ = mixc(c, flat(BRIGHT, h, w), k), mixf(m_, 0.92, k), mixf(r_, 0.38, k)
+for y_, r0, soft in ((LOW_Y, 0.0385, 0.006), (PLATE_Y, 0.0152, 0.007)):
+    c = c * (1 - 0.55 * np.exp(-(np.maximum(0, np.hypot(px_, py_ - y_) - r0) / soft) ** 2))[..., None]
+UNIT = h / (2 * FLANGE)      # (pixels to the model's unit)
+for q, sx_ in enumerate((-0.0330, 0.0330)):
+    sx, sy = (px_ - sx_) * UNIT, (py_ - (PLATE_Y - 0.020)) * UNIT
     e = np.hypot(sx, sy)
-    c = mixc(c, flat((14, 14, 16), h, w), smooth(7.6, 6.4, e))
-    head_ = smooth(6.2, 5.4, e)
+    c = mixc(c, flat((14, 14, 16), h, w), smooth(7.0, 5.8, e))
+    head_ = smooth(5.6, 4.8, e)
     c, m_, r_ = mixc(c, flat(BRIGHT, h, w), head_), mixf(m_, 0.95, head_), mixf(r_, 0.34, head_)
-    t = 0.5 + 1.3 * q
-    c = mixc(c, flat((24, 24, 26), h, w), smooth(1.1, 0.6, np.abs(sx * math.sin(t) - sy * math.cos(t))) * smooth(5.4, 4.6, e))
-put("flange", c, m_, r_)
+    a = 0.6 + 1.7 * q
+    c = mixc(c, flat((24, 24, 26), h, w), smooth(1.0, 0.5, np.abs(sx * math.sin(a) - sy * math.cos(a))) * smooth(4.8, 4.0, e))
+put("plate", c, m_, r_)
 
-# (the walnut round under the switch: its grain across it, its edge turned; the porcelain's shade on it)
-u, v, w, h = cells(RECT["wood"])
-d = np.hypot(u - 0.5, v - 0.5) * 2
-warp = noise(w, h, 3, 4)
-rings_ = 0.5 + 0.5 * np.sin(2 * math.pi * (v * 7 + 1.6 * warp + 0.35 * np.sin(u * 5)))
-pore = noise(w, h, 6, 70)
-c = mixc(flat((112, 70, 42), h, w), flat((174, 118, 72), h, w), (0.62 * rings_ + 0.38 * pore).astype(np.float32))
-c = c * (1 - 0.5 * np.exp(-((d - 0.70) / 0.07) ** 2) * (d > 0.66) + 0.16 * np.exp(-((d - 0.93) / 0.03) ** 2))[..., None]
-put("wood", c, 0.0, 0.50 + 0.14 * (pore - 0.5))
+# (the switch's face: ivory enamel in a steel ring; the wind on it, 風, no brush hand's now (the owner's 「"風"字太過陽春，有點現代感」): one even line, its ends round, its corners
+# turned, as a maker draws its mark; its last dot the maker's red)
+u, v, w, h = cells(RECT["face"])
+fx, fy = (u - 0.5) * 2, (v - 0.5) * 2
+d = np.hypot(fx, fy)
+c = flat((243, 238, 226), h, w) * (0.98 + 0.03 * noise(w, h, 5, 5) - 0.16 * smooth(0.90, 1.0, d))[..., None]
 
-# (the switch's porcelain: glazed white, in the frieze's indigo two lines round it and 風, the wind, in a brush hand: blue and white, as the wall's waves are;
-# written on it further down, where there's type)
-u, v, w, h = cells(RECT["dome"])
-dx, dy = (u - 0.5) * 2, (v - 0.5) * 2
-d, ang = np.hypot(dx, dy), np.arctan2(dy, dx)
-c = flat(CHINA, h, w) * (0.97 + 0.05 * noise(w, h, 5, 5))[..., None]
-wash = 0.80 + 0.35 * noise(w, h, 9, 9)
-blue = np.exp(-((d - 0.80) / 0.035) ** 2) + 0.7 * np.exp(-((d - 0.70) / 0.018) ** 2)
-DOME_PIC = (c, blue, wash)
-# (a knob: white, a line of the indigo round its head, dark in its waist, a brass screw's head at its end)
-u, v, w, h = cells(RECT["china"])
-c = flat(CHINA, h, w) * (1 - 0.38 * np.exp(-((v - 0.36) / 0.08) ** 2))[..., None]
-c = mixc(c, flat(INDIGO, h, w), 0.85 * np.exp(-((v - 0.66) / 0.028) ** 2))
-screw = smooth(0.90, 0.93, v)
-c = mixc(c, flat(BRASS, h, w), screw)
-put("china", c, 0.85 * screw, mixf(0.24, 0.4, screw))
+
+def line(pts, wide, size=0.60, at=(-0.035, 0.03)):
+    """a line's coverage in the cell: through `pts` (the mark's own -1..1), `wide` across, its ends round"""
+    far = np.full((h, w), 9.0, np.float32)
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        ax, ay, bx, by = ax * size + at[0], ay * size + at[1], bx * size + at[0], by * size + at[1]
+        ll = max((bx - ax) ** 2 + (by - ay) ** 2, 1e-9)
+        s_ = np.clip(((fx - ax) * (bx - ax) + (fy - ay) * (by - ay)) / ll, 0, 1)
+        far = np.minimum(far, np.hypot(fx - ax - s_ * (bx - ax), fy - ay - s_ * (by - ay)))
+    return np.clip((wide * size / 2 - far) * w / 2 + 0.5, 0, 1).astype(np.float32)
+
+
+def turn(cx, cy, r_t, a0, a1, n=6):
+    return [(cx + r_t * math.cos(math.radians(a0 + (a1 - a0) * q / n)), cy + r_t * math.sin(math.radians(a0 + (a1 - a0) * q / n))) for q in range(n + 1)]
+
+
+BAR = 0.165
+FRAME = [(-0.88, -0.92), (-0.74, -0.62), (-0.66, -0.20)] + turn(-0.42, 0.62, 0.24, 180, 90) + turn(0.42, 0.62, 0.24, 90, 0) + [(0.66, -0.20), (0.72, -0.58)] + turn(0.94, -0.62, 0.20, 190, 330, 8)
+ink = np.maximum.reduce([line(FRAME, BAR), line([(-0.27, 0.42), (0.27, 0.52)], BAR), line([(0.0, 0.46), (0.0, -0.56)], BAR),
+                         line([(-0.32, 0.17), (0.32, 0.17), (0.32, -0.17), (-0.32, -0.17), (-0.32, 0.17)], BAR), line([(-0.36, -0.58), (0.16, -0.54)], BAR)])
+c = mixc(c, flat((26, 27, 31), h, w), ink)
+c = mixc(c, flat((206, 44, 30), h, w), line([(0.36, -0.56), (0.361, -0.56)], 0.27))
+put("face", c, 0.0, 0.26)
 
 # (turned steel and brass, fine lines round them; the two gourds, ivory and vermilion lacquer, a shade darker at the waist)
 for key, col, metal, rough in (("steel", BRIGHT, 0.92, 0.40), ("brass", BRASS, 0.90, 0.40), ("ivory", (240, 230, 206), 0.0, 0.36), ("red", (208, 46, 30), 0.0, 0.28)):
@@ -351,11 +350,6 @@ def type_(text, font, cx, cy, wide, w, h, slant=0.0):
     fill_tris(mask, [[(x + slant * y, y) for x, y in t] for t in glyph(text, font)], cx, cy, wide)
     return mask.reshape(h, SS, w, SS).mean(axis=(1, 3)).astype(np.float32)
 
-
-c, blue, wash = DOME_PIC
-h, w = blue.shape
-blue = np.clip(np.maximum(blue, type_("風", os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "YujiBoku-Regular.ttf"), w / 2, h / 2, w * 0.50, w, h)) * wash, 0, 1)
-put("dome", mixc(c, flat(INDIGO, h, w), blue.astype(np.float32)), 0.0, 0.24)
 
 u, v, w, h = cells(RECT["name"])
 half = w / 2
@@ -481,22 +475,6 @@ class Shape:
                 for f in ladder_fill(self.bm, row):
                     for lp in f.loops:
                         lp[self.uv].uv = uv_in("dark", 0.5, 0.5)
-        return rings
-
-    def cord(self, pts, r, n, key, step, up):
-        """a cord along `pts`, cut to lengths of whole half turns (`step`, eight of them along its picture): its lay runs on from one to the next"""
-        pts = [Vector(p) for p in pts]
-        out = [pts[0]]
-        for a, b in zip(pts, pts[1:]):
-            k = max(1, math.ceil((b - a).length / (8 * step)))
-            out += [a.lerp(b, (i + 1) / k) for i in range(k)]
-        rings = self.tube(out, r, n, key, up=up, caps=False)
-        for i in range(len(out) - 1):
-            u1 = max(1, round((out[i + 1] - out[i]).length / step)) / 8
-            mine = set(rings[i]) | set(rings[i + 1])
-            for f in {f for q in rings[i] for f in q.link_faces if set(f.verts) <= mine}:
-                for lp in f.loops:
-                    lp[self.uv].uv.x = uv_in(key, 0.0 if lp.vert in rings[i] else min(1.0, u1), 0)[0]
         return rings
 
     def lathe(self, prof, n, key, at=(0, 0, 0), axis="z", caps=(True, True), v_of=None, flat_cap=None, start=0.0, face_on=None):
@@ -687,50 +665,48 @@ for f in list(B.bm.faces)[N_HUB:]:
         f.normal_flip()
 BLADES = B.done("FanBlades", recalc=False)
 
-# ---- the base: the flange, the pipe out from it and up to the neck; the pull switch; the cloth cord on its knobs
+# ---- the base: the plate with the pull switch in it, the pipe out from it and up to the neck
 A = Shape()
-PLATE_Y = -0.232       # (the flange under the cage, seen; its pipe up out of it to the neck: a swan's neck)
-FLANGE = 0.047
-A.lathe([(FLANGE, 0.0), (FLANGE, 0.007), (FLANGE * 0.90, 0.0115), (0.0225, 0.0125), (0.0205, 0.021)], 16, "flange", at=(0, PLATE_Y, 0), caps=(False, True), face_on=FLANGE)
-A.tube([(0, PLATE_Y, 0.018), (0, PLATE_Y, 0.038), (0, PLATE_Y + 0.009, 0.057), (0, PLATE_Y + 0.028, 0.0685), (0, PLATE_Y + 0.05, PIVOT), (0, -0.036, PIVOT)], 0.0122, 8, "pipe", up=lambda p: (1, 0, 0), caps=False)
-A.lathe([(0.0140, 0.0195), (0.0152, 0.0225), (0.0152, 0.0265), (0.0135, 0.0290)], 10, "brass", at=(0, PLATE_Y, 0), caps=(False, False), v_of=(0.1, 0.4, 0.7, 1.0))
+
+
+def pill(r_, z):
+    """the plate's outline that far in, that far out from the wall: a half round over the pipe, one under the switch"""
+    a = [math.pi * q / 11 for q in range(12)]
+    return [P((r_ * math.cos(q), PLATE_Y + r_ * math.sin(q), z)) for q in a] + [P((-r_ * math.cos(q), LOW_Y - r_ * math.sin(q), z)) for q in a]
+
+
+on_plate = lambda co: uv_in("plate", (co.z - (LOW_Y - FLANGE)) / TALL, 0.5 + co.x / (2 * FLANGE))
+rings = [[A.bm.verts.new(q) for q in pill(r_, z)] for r_, z in ((FLANGE, 0.0), (FLANGE, 0.0175), (FLANGE * 0.965, 0.0220), (FLANGE * 0.89, 0.0245))]
+for low_, high_ in zip(rings, rings[1:]):
+    for q in range(len(low_)):
+        vs = [low_[q], low_[(q + 1) % len(low_)], high_[(q + 1) % len(low_)], high_[q]]
+        A.face(vs, [on_plate(q_.co) for q_ in vs])
+for f in ladder_fill(A.bm, rings[-1]):
+    f.smooth = False
+    for lp in f.loops:
+        lp[A.uv].uv = on_plate(lp.vert.co)
+A.tube([(0, PLATE_Y, 0.022), (0, PLATE_Y, 0.040), (0, PLATE_Y + 0.009, 0.057), (0, PLATE_Y + 0.028, 0.0685), (0, PLATE_Y + 0.05, PIVOT), (0, -0.036, PIVOT)], 0.0122, 8, "pipe", up=lambda p: (1, 0, 0), caps=False)
+A.lathe([(0.0140, 0.0235), (0.0152, 0.0262), (0.0152, 0.0300), (0.0135, 0.0324)], 10, "brass", at=(0, PLATE_Y, 0), caps=(False, False), v_of=(0.1, 0.4, 0.7, 1.0))
 A.lathe([(0.0150, -0.046), (0.0165, -0.042), (0.0165, 0.013), (0.0130, 0.0185)], 10, "steel", at=(0, 0, PIVOT), axis="y", caps=(True, True), v_of=(0.0, 0.1, 0.9, 1.0), flat_cap=lambda co: uv_in("steel", 0.5, 0.95))
 A.lathe([(0.0088, 0.0180), (0.0100, 0.0215), (0.0066, 0.0255)], 8, "brass", at=(0, 0, PIVOT), axis="y", caps=(False, True), v_of=(0.2, 0.6, 1.0),
         flat_cap=lambda co: uv_in("brass", 0.5, 0.95))
-# (its pull switch on the wall, by itself: SWITCH from the hub, over the gap between the two benches, clear of the heads of those sat on them (its cords
-# hung by its neck went down onto the first bench's first one's): a walnut round, a porcelain dome on it, two brass guides out of its foot)
-SW_X, SW_Y = float(os.environ.get("FAN_SWITCH_X", "-0.248")), float(os.environ.get("FAN_SWITCH_Y", "-0.365"))
-WOOD, DOME = 0.041, 0.0285
-A.lathe([(WOOD, 0.0), (WOOD, 0.0065), (WOOD * 0.92, 0.0105)], 16, "wood", at=(SW_X, SW_Y, 0), caps=(False, True), face_on=WOOD)
-A.lathe([(DOME, 0.0095), (DOME, 0.0215), (DOME * 0.90, 0.0290), (DOME * 0.62, 0.0335)], 14, "dome", at=(SW_X, SW_Y, 0), caps=(False, True), face_on=DOME)
-CORD_X, CORD_Y, CORD_Z = 0.0125, SW_Y - 0.0355, 0.0185
+# (its pull switch, in the plate under the pipe: a steel ring, the face a shallow dome in it; two brass guides out of the plate's foot, its cords straight down from them (item 1916, the
+# owner's 「拉繩直直滑落即可，不需要另外牽到旁邊」: it was a switch of its own, 0.25 along the wall, on a cloth cord over porcelain knobs))
+RING, FACE = 0.0385, 0.0340
+A.lathe([(RING, 0.0235), (RING, 0.0276), (RING * 0.955, 0.0294), (FACE * 0.985, 0.0284)], 20, "steel", at=(0, LOW_Y, 0), caps=(False, False), v_of=(0.1, 0.45, 0.7, 0.95))
+A.lathe([(FACE, 0.0276), (FACE * 0.86, 0.0304), (FACE * 0.62, 0.0322)], 20, "face", at=(0, LOW_Y, 0), caps=(False, True), face_on=FACE)
+CORD_X, CORD_Y, CORD_Z = 0.0125, LOW_Y - 0.0545, 0.0115
 for sx in (-1, 1):
-    A.lathe([(0.0046, CORD_Y), (0.0056, CORD_Y + 0.004), (0.0050, CORD_Y + 0.0125)], 6, "brass", at=(SW_X + sx * CORD_X, 0, CORD_Z), axis="y", caps=(False, False), v_of=(0.1, 0.5, 0.9))
-# (the cord: down from behind the rail to the flange; from the flange over two knobs to the switch, hanging a little between them)
-CABLE_TOP = float(os.environ.get("FAN_CABLE_TOP", "-0.030"))
-CR, LAY = 0.0043, 0.0056
-KNOB_R, WAIST_Z = 0.0112, 0.0110
-KY = PLATE_Y - 0.012
-off_ = 0.0078 + CR
-K1, K2, K3 = (-0.094, KY), (SW_X + off_, KY), (0.016 + off_, -0.106)
-on_wall = lambda p: (0, 0, 1)
-A.cord([(0.016, CABLE_TOP, 0.0046), (0.016, -0.075, 0.0085), (0.016, -0.106, WAIST_Z), (0.016, -0.140, 0.0085), (0.014, PLATE_Y + FLANGE - 0.004, 0.0052)], CR, 5, "twist", LAY, on_wall)
-top = KY + off_
-mid = [(K1[0] + (K2[0] - K1[0]) * t, top - 0.0135 * 4 * t * (1 - t), WAIST_Z - 0.004 * 4 * t * (1 - t)) for t in (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)]
-A.cord([(-FLANGE + 0.004, PLATE_Y, 0.0052), (-0.066, PLATE_Y - 0.0035, 0.0080)] + mid
-       + [(K2[0] - off_ * 0.71, KY + off_ * 0.71, WAIST_Z), (SW_X, KY, WAIST_Z), (SW_X, KY - 0.030, 0.0085), (SW_X, SW_Y + WOOD - 0.003, 0.0056)], CR, 5, "twist", LAY, on_wall)
-for kx, ky in (K1, K2, K3):
-    prof = [(KNOB_R * 0.94, 0.0), (KNOB_R, 0.0055), (0.0076, 0.0085), (0.0076, 0.0135), (KNOB_R * 1.04, 0.0170), (KNOB_R * 0.94, 0.0215), (0.0052, 0.0240)]
-    A.lathe(prof, 8, "china", at=(kx, ky, 0), caps=(False, True), v_of=(0.0, 0.2, 0.32, 0.46, 0.60, 0.80, 0.90), flat_cap=lambda co: uv_in("brass", 0.5, 0.5))
+    A.lathe([(0.0046, CORD_Y), (0.0056, CORD_Y + 0.004), (0.0050, CORD_Y + 0.0135)], 6, "brass", at=(sx * CORD_X, 0, CORD_Z), axis="y", caps=(False, False), v_of=(0.1, 0.5, 0.9))
 BASE = A.done("FanBase")
 
 # ---- the two pull cords, each about its guide's foot: a ball chain (CORD_IN more of it up in the switch, drawn down out of it), a brass cap and a little gourd
-CORD_L = float(os.environ.get("FAN_CORD", "0.229"))
+CORD_L = float(os.environ.get("FAN_CORD", "0.277"))
 CORD_IN = 0.04
 CORDS = []
 for name, bead in (("FanCordSpeed", "ivory"), ("FanCordSwing", "red")):
     C_ = Shape()
-    C_.tube([(0, CORD_IN - (CORD_IN + CORD_L) * q / 4, 0) for q in range(5)], 0.0027, 4, "chain", up=on_wall, caps=False, turns=4)
+    C_.tube([(0, CORD_IN - (CORD_IN + CORD_L) * q / 4, 0) for q in range(5)], 0.0027, 4, "chain", up=lambda p: (0, 0, 1), caps=False, turns=4)
     C_.lathe([(0.0052, -CORD_L - 0.0075), (0.0050, -CORD_L - 0.002), (0.0028, -CORD_L + 0.0015)], 6, "brass", axis="y", caps=(False, True), v_of=(0.0, 0.7, 1.0))
     gourd = [(0.0050, -0.0430), (0.0108, -0.0395), (0.0128, -0.0320), (0.0098, -0.0238), (0.0058, -0.0192), (0.0080, -0.0142), (0.0076, -0.0098), (0.0046, -0.0062)]
     C_.lathe([(r_, -CORD_L + a_) for r_, a_ in gourd], 8, bead, axis="y", caps=(True, False), v_of=(0.0, 0.1, 0.28, 0.48, 0.60, 0.74, 0.88, 1.0))
@@ -743,7 +719,7 @@ for o in (BASE, HEAD, WIRES, BLADES, *CORDS):
 for o in (HEAD, WIRES):
     o.location = P((0, 0, PIVOT))
 for o, sx in zip(CORDS, (-1, 1)):
-    o.location = P((SW_X + sx * CORD_X, CORD_Y, CORD_Z))
+    o.location = P((sx * CORD_X, CORD_Y, CORD_Z))
 if PREVIEW:
     to_b = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
     BLADES.matrix_world = Matrix.Translation(P((0, 0, PIVOT))) @ to_b @ TILTED @ Matrix.Translation((0, 0, BLADES_Z)) @ to_b.inverted()
@@ -767,7 +743,7 @@ if PREVIEW:
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     bpy.context.collection.objects.link(cam)
     cam.data.lens = 60
-    eye, to = {"side": ((-0.80, 0.02, 0.30), (0, -0.14, -0.03)), "low": ((-0.95, -0.55, -0.62), (0, -0.14, -0.05)), "wire": ((-0.30, -0.62, -0.34), (-0.15, 0, -0.33)),
+    eye, to = {"side": ((-0.80, 0.02, 0.30), (0, -0.14, -0.03)), "low": ((-0.95, -0.55, -0.62), (0, -0.14, -0.05)), "wire": ((-0.12, -0.52, -0.30), (0, 0, -0.33)),
                "badge": ((0.05, -0.62, -0.02), (0, -0.2, 0.0))}.get(next((k for k in ("side", "low", "wire", "badge") if k in os.path.basename(PREVIEW)), ""), ((0.34, -0.95, 0.16), (-0.05, -0.12, -0.07)))
     eye = Vector(eye)
     cam.location = eye

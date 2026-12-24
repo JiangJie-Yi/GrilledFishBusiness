@@ -26,16 +26,19 @@ import { getClock } from '@/ui/kit/clockStore'
  * The fan on the wall over the waiting benches (item 1884, the owner's, 2026-12-24: 「紅圈部份增加一台吊扇，可以切換與旋轉，它沒有鐵鏽，老闆或客人都會主動
  * 觸發。」, between the menu's tags and the outing's photograph; blender/wallfan.py, wallFan.glb): black enamel and satin steel, no rust, its maker's name on its
  * front's plate. Its rules are game/world/wallFan's.
- * - The fan itself, its switch or its ivory gourd clicked: low, middle, high, off, a clack each. Its blades run up and coast down; turning, they're a blur
+ * - The fan itself or its ivory gourd's cord clicked: low, middle, high, off, a clack each. Its blades run up and coast down; turning, they're a blur
  *   (two discs over where they were: a soft one, and one with the four blades' streaks in it, turned slowly: the blades' own mesh at that speed
  *   stands still or runs backward from frame to frame)
- * - Its bracket or its vermilion gourd clicked: its swing from side to side stopped where it is, or let on again
+ * - Its vermilion gourd's cord clicked: its swing from side to side stopped where it is, or let on again; its plate and pipe aren't clicked (item 1916, the owner's
+ *   「只有拉繩與風扇可以點」)
  * - Its wind: whatever asks fanBlow how much of it is on it (the way in's noren, the stock room's, the smoke over the fire)
  * - A customer on the bench or on their way in (guestbar/guestFan), or the owner (guestbar/fanRound), pulls its cord too: FAN_CORD, their hand on it
  * One material for the lot, its two pictures (item 1910: how rough and how much metal each stuff of it is, beside its colours: satin gunmetal, burnished steel,
- * brushed aluminium, black enamel, porcelain, walnut, cloth cord); the wires have no ink round them (thin black lines as they are), the rest has.
+ * brushed aluminium, black enamel, ivory, brass); the wires have no ink round them (thin black lines as they are), the rest has.
  * (item 1910, the owner's 「電扇的深度可以在深一些，可以有點厚實感…」: its cage near twice as deep, its motor's shell a big one, HIBACHI (the shop's own name, in a
- * certain maker's hand) on its plate, its cord on porcelain knobs, its switch a porcelain dome with two gourds under it)
+ * certain maker's hand) on its plate)
+ * (item 1916, the owner's 「拉繩直直滑落即可，不需要另外牽到旁邊」「擺頭與機身做結合」「"風"字太過陽春，有點現代感」: its foot and its switch one plate, its cords straight down
+ * out of it, no cloth cord along the wall to a switch by itself; the 風 on its face a maker's mark now)
  * In the wall's frame turned to face the room: +z out from the wall, +x along it toward the door, y 0 the hub's height.
  */
 const URL = import.meta.env.BASE_URL + 'models/wallFan.glb'
@@ -82,13 +85,11 @@ const softOf = (spin: number) => 0.2 + 0.55 * spin, streaksOf = (spin: number) =
 /** how fast the streaks go round, drawn (turns a second) */
 const STREAK_HZ = 1.1
 
-/** what's found of it by the pointer: the cage and the motor behind it; its bracket and flange; its switch; each gourd and the foot of its chain */
+/** what's found of it by the pointer: the cage and the motor behind it; each cord, all of it down to its gourd */
 const HIT_MAT = new THREE.MeshBasicMaterial()
 const CAGE_HIT = new THREE.CylinderGeometry(0.165, 0.175, 0.14, 12).rotateX(Math.PI / 2)
 const MOTOR_HIT = new THREE.CylinderGeometry(0.066, 0.066, 0.08, 8).rotateX(Math.PI / 2)
-const ARM_HIT = new THREE.BoxGeometry(0.1, 0.22, 0.1)
-const BOX_HIT = new THREE.CylinderGeometry(0.042, 0.042, 0.035, 10).rotateX(Math.PI / 2)
-const BEAD_HIT = new THREE.BoxGeometry(0.034, 0.11, 0.05)
+const CORD_HIT = new THREE.BoxGeometry(0.034, 1, 0.05)
 
 /** a pull by the player: how far down (of TUG_D), how long down and held there (s) */
 const TUG_DOWN = 0.09, TUG_HOLD = 0.05
@@ -169,6 +170,8 @@ function partsOf(scene: THREE.Group): Parts {
 }
 /** a cord as it hangs: its guide's foot, and its gourd's waist (blender/wallfan.py's: that far up from its foot), where it's held */
 const hangOf = (m: THREE.Mesh) => { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const at = m.position.clone(); return { at, bead: at.clone().setY(at.y + m.geometry.boundingBox!.min.y + 0.024) } }
+/** a cord's own length, a little past its gourd's foot (0.024 under its waist), and the middle of it */
+const longOf = (h: { at: THREE.Vector3; bead: THREE.Vector3 }) => h.at.y - h.bead.y + 0.034, midOf = (h: { at: THREE.Vector3; bead: THREE.Vector3 }) => h.at.y - longOf(h) / 2
 
 /** how often the room's warmth is looked at again (s) */
 const LOOK_S = 0.5
@@ -284,11 +287,7 @@ function FanModel() {
   return (
     <group ref={root}>
       <mesh name="wallfan-shade" geometry={SHADE_GEO} material={SHADE} position={[0.012, -0.12, 0.0015]} raycast={NO_RAY} renderOrder={-1} />
-      {/* its bracket: its swing's */}
-      <group {...swing}>
-        <primitive object={p.base} />
-        <mesh visible={false} geometry={ARM_HIT} material={HIT_MAT} position={[0, -0.185, 0.045]} />
-      </group>
+      <primitive object={p.base} />
       {/* the head, about its neck */}
       <group ref={head} name="wallfan-head" position-z={PIVOT} {...speed}>
         <group position-z={-PIVOT}><primitive object={p.head} /></group>
@@ -302,12 +301,11 @@ function FanModel() {
       </group>
       <group {...speed}>
         <primitive object={p.speed} />
-        <mesh visible={false} geometry={BEAD_HIT} material={HIT_MAT} position={[hang.speed.bead.x - 0.005, hang.speed.bead.y + 0.02, hang.speed.bead.z]} />
-        <mesh visible={false} geometry={BOX_HIT} material={HIT_MAT} position={[(hang.speed.at.x + hang.swing.at.x) / 2, hang.speed.at.y + 0.0355, 0.017]} />
+        <mesh visible={false} geometry={CORD_HIT} material={HIT_MAT} position={[hang.speed.bead.x - 0.005, midOf(hang.speed), hang.speed.bead.z]} scale-y={longOf(hang.speed)} />
       </group>
       <group {...swing}>
         <primitive object={p.swing} />
-        <mesh visible={false} geometry={BEAD_HIT} material={HIT_MAT} position={[hang.swing.bead.x + 0.005, hang.swing.bead.y + 0.02, hang.swing.bead.z]} />
+        <mesh visible={false} geometry={CORD_HIT} material={HIT_MAT} position={[hang.swing.bead.x + 0.005, midOf(hang.swing), hang.swing.bead.z]} scale-y={longOf(hang.swing)} />
       </group>
       {/* (where a hand goes for its bead, as it hangs) */}
       <object3D ref={mark} position={hang.speed.bead} />

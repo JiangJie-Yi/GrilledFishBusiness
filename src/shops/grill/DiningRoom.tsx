@@ -42,7 +42,7 @@ const RAIL_FOOT = 2.3 - 0.11 - 0.0125 - FRIEZE_H
 /** (item 1884) the wall fan's hub, how high (the wall's units), and where along the wall: the middle of the owner's red ring, half over the frieze. Its
  * plate's on the plaster under the rail; its cage stands out before the frieze, clear of it, of the rail (2.5 cm out) and the beam (7), its foot at 1.35: the
  * heads of those sat on the bench under it come to 1.26 to 1.34 (hung wholly under the frieze, its foot at 1.10, it was in the first one's head) */
-const FAN_Y = 1.515, FAN_Z = 1.33
+const FAN_Y = 1.515, FAN_Z = 1.082
 /** (item 1120, the owner's 「牆上的海浪紋高度可以再往下推一些…黑貓時鐘比例稍微大一點點」) the frieze down to 1.40 over the floor (FRIEZE_H): the round
  * window (its blind's top 1.445) and the cat clock (its ears' 1.42) hung lower to stay under it (in ROOM_K's measure: 1.4 and 1.62 they
  * were), their tops 1 cm under the rail's foot (1.383; 2 cm in the room's own measure, the bar's being half of it); the clock a little
@@ -404,7 +404,7 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
         {/* (the menu's wooden tags on the plaster between the round window and the shrine's shelf (item 293)) */}
         {altar && tagSpan && <Movable id="menutags" label="菜單木札"><MenuTags z0={tagSpan[0]} z1={tagSpan[1]} /></Movable>}
         {/* (item 1884, the owner's 「紅圈部份增加一台吊扇」, a red ring between the tags and the outing's photograph, under the frieze: the wall fan there, its
-            pull switch by the tags' end, over the gap between the two waiting benches) */}
+            foot and its cords over the gap between the two waiting benches, clear of the heads of those sat there (item 1916: it was 0.25 on, its switch by itself here)) */}
         {altar && <Movable id="wallfan" label="壁扇"><group name="look-wallfan" position={[-0.001, FAN_Y, FAN_Z + (c.slid ?? 0)]} rotation-y={-Math.PI / 2}><WallFan /></group></Movable>}
         {/* (the omiki poured, the motes rising over the shrine: not merged) */}
         {altar && <Movable id="altarfittings" label="供桌上的供品"><group name="look-altar" position={[(-ALTAR_D / 2) * ALTAR_SCALE, ALTAR_Y, shelfZ]} scale={ALTAR_SCALE}><Altar omiki={altar === true ? undefined : altar} /></group></Movable>}
