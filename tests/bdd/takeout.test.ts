@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { lastCall, seatsOpen } from '@/game/world/hours'
+import { AUTO_CALL_MIN, lastCall, seatsOpen } from '@/game/world/hours'
 import { canRide, kindOf, RIDER_KINDS } from '@/data/guests'
 import { boxGoes, LAST_CALL_GAP, PACK_MIN, TAKEOUT_GAP, TAKEOUT_MAX, takeoutGap, takeoutSize } from '@/game/guests/takeout'
 import { takesOrder } from '@/game/guests/lastOrders'
@@ -15,6 +15,11 @@ feature('外帶與外送', () => {
     and('那時不再讓客人入座', () => { expect(seatsOpen(at(4, 10))).toBe(false) })
     but('03:59 還可以入座', () => { expect(lastCall(at(3, 59))).toBe(false); expect(seatsOpen(at(3, 59))).toBe(true) })
     and('打烊後與開店前都不算', () => { expect(lastCall(at(4, 30))).toBe(false); expect(lastCall(at(12))).toBe(false) })
+  })
+  scenario('自動經營提早到 03:15 停收內用，全組人不用為了最後兩桌留到早上七點', ({ then, and, but }) => {
+    then('03:15 起只收外帶', () => { expect(lastCall(at(3, 15), AUTO_CALL_MIN)).toBe(true); expect(lastCall(at(4), AUTO_CALL_MIN)).toBe(true) })
+    and('03:14 還收', () => expect(lastCall(at(3, 14), AUTO_CALL_MIN)).toBe(false))
+    but('自己經營時照舊，04:00 才停', () => expect(lastCall(at(3, 15))).toBe(false))
   })
   scenario('最後半小時外帶來得比較勤', ({ then }) => {
     then('間隔縮成四分之一：最後半小時（30 秒）會來兩三位', () => {

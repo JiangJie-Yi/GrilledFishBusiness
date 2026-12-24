@@ -46,9 +46,12 @@ export const isLate = (minute: number) => {
 }
 /** the last half hour before closing (the owner's): no one more sat down to eat in, only takeaways and deliveries */
 export const LAST_CALL_MIN = 30
-export const lastCall = (minute: number) => {
+/** (item 1858) the same under the auto-run, sooner: those sat down in the last hour before it waited over an hour for their first dish, five of the crew kept two hours and a half past closing for
+ * them at a quarter more for the night and a quarter for the overtime: more than what they left */
+export const AUTO_CALL_MIN = 75
+export const lastCall = (minute: number, lead = LAST_CALL_MIN) => {
   const m = ((Math.floor(minute) % 1440) + 1440) % 1440
-  return inHours(m) && ((CLOSE_AT - m + 1440) % 1440) <= LAST_CALL_MIN
+  return inHours(m) && ((CLOSE_AT - m + 1440) % 1440) <= lead
 }
 /** whether a customer's let in to sit down and eat at this minute: in the hours, before the last half hour */
 export const seatsOpen = (minute: number) => inHours(minute) && !lastCall(minute)

@@ -16,7 +16,7 @@ import { UI } from '@/data/i18n'
 import { ingredientName } from '@/data/storage'
 import { personName } from '@/data/people'
 import { ALL_ITEMS } from '@/app/dishes'
-import { buyingNow, isLate, lastCall, hoursEndBy, crewPay, tallyPay } from '@/game/world/hours'
+import { buyingNow, isLate, AUTO_CALL_MIN, LAST_CALL_MIN, lastCall, hoursEndBy, crewPay, tallyPay } from '@/game/world/hours'
 import { getClock, advanceClock } from '@/ui/kit/clockStore'
 import { effective, workFatigue, tireNow, activityOf, restPerHour, isTired } from '@/data/staff'
 import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
@@ -343,7 +343,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       // owls at their best)
       LATE.on = isLate(getClock().minute)
       // (the last half hour: takeaways only (game/hours' lastCall); said once as it starts)
-      const lastNow = lastCall(getClock().minute)
+      const lastNow = lastCall(getClock().minute, autoOn.current ? AUTO_CALL_MIN : LAST_CALL_MIN)
       if (lastNow && !LAST_CALL.on && aiRef.current.ai) lastCallSay.current()
       LAST_CALL.on = lastNow
       // (a new part of the night, and so another crowd (item 377): said as it begins, while the shop's open (not at its opening: its first
