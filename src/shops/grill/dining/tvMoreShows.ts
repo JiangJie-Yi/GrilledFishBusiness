@@ -232,32 +232,58 @@ function bubbles(g: G, t: number, x: number, n: number) {
   g.strokeStyle = 'rgba(230,250,255,0.75)'; g.lineWidth = 1.3
   for (let i = 0; i < n; i++) { const u = (t * 0.17 + i / n) % 1; g.beginPath(); g.arc(x + Math.sin(t * 2 + i * 1.9) * 7 + (unit2(i, 81) - 0.5) * 26, H - u * 300, 1.5 + unit2(i, 82) * 3.4, 0, Math.PI * 2); g.stroke() }
 }
-/** a manta from a little under it, going left to right: its wings beating, their tips curling, its pale belly and its long tail */
+/** a manta seen from above and off to one side, going away to the right: its back lit strip by strip along each wing as they beat, the beat running out to their tips; the
+ * pale marks on its shoulders, its two horns, its thin tail */
+const MANTA = { half: 92, strips: 18, yaw: 0.36, up: 0.62, over: 0.785, beat: 1.7 }
+const mantaFront = (a: number) => 47 - 8 * a - 75 * Math.pow(a, 1.8), mantaBack = (a: number) => -56 + 78 * a - 60 * a * a
 function manta(g: G, x: number, y: number, s: number, t: number) {
-  const beat = Math.sin(t * 1.5), tip = beat * 46, curl = Math.sin(t * 1.5 - 0.9) * 20
-  g.save(); g.translate(x, y + beat * 6); g.scale(s, s); g.rotate(-0.06 + beat * 0.02)
-  limb(g, -56, 6, -170, 16 - beat * 10, 3, '#14283f')
-  const wing = (sgn: number, c: string) => {
-    g.fillStyle = c; g.beginPath(); g.moveTo(58, 0); g.bezierCurveTo(44, sgn * 26, 22, sgn * 52 + tip * 0.35, -6, sgn * 92 + tip)
-    g.quadraticCurveTo(-30, sgn * 100 + tip + curl, -34, sgn * 88 + tip + curl); g.bezierCurveTo(-26, sgn * 48 + tip * 0.3, -40, sgn * 24, -62, 0); g.closePath(); g.fill()
+  const { half, strips, yaw, up, over, beat } = MANTA, c = Math.cos(yaw), n = Math.sin(yaw)
+  const lift = (a: number) => 46 * Math.sin(t * beat - 1.3 * a) * Math.pow(a, 1.6) + 7 * a
+  // (a point of it, `f` ahead of its middle, `u` of the way out along its span, -1 the far wing's tip: where it's seen)
+  const at = (f: number, u: number): [number, number] => { const z = u * half; return [f * c + z * n, (z * c - f * n) * up - lift(Math.abs(u)) * over] }
+  const shape = (pts: readonly [number, number][], colour: string) => { g.fillStyle = g.strokeStyle = colour; g.beginPath(); pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py))); g.closePath(); g.fill(); g.stroke() }
+  g.save(); g.translate(x, y - Math.sin(t * beat) * 5); g.scale(s, s); g.lineJoin = 'round'; g.lineWidth = 0.9
+  const [tx, ty] = at(-54, 0); g.strokeStyle = '#14304a'; g.lineWidth = 2.6; g.lineCap = 'round'
+  g.beginPath(); g.moveTo(tx, ty); g.quadraticCurveTo(tx - 44, ty + 14, tx - 104, ty + 24 + Math.sin(t * beat - 1) * 9); g.stroke(); g.lineWidth = 0.9
+  for (const side of [-1, 1]) for (const [f0, f1] of [[45, 57], [56, 66]]) { const p = at(f0, side * 0.1), q = at(f1, side * (f1 > 60 ? 0.075 : 0.115)); limb(g, p[0], p[1], q[0], q[1], f1 > 60 ? 5 : 7, side < 0 ? '#17354f' : '#214a69') }
+  for (const side of [-1, 1]) for (let i = strips - 1; i >= 0; i--) {
+    const a = i / strips, b = (i + 1) / strips, slope = (side * (lift(b) - lift(a))) / (half / strips)
+    const lit = clamp(((0.8 - 0.6 * -slope) / Math.hypot(1, slope) - 0.3) / 0.85 + 0.05 * Math.sin(t * 2.1 + i * 0.9 * side))
+    shape([at(mantaFront(a), side * a), at(mantaFront(b), side * b), at(mantaBack(b), side * b), at(mantaBack(a), side * a)], mix('#0f2740', '#4b86a8', lit))
   }
-  wing(-1, '#1b3a59'); wing(1, '#234a6e')
-  g.fillStyle = '#20415f'; g.beginPath(); g.ellipse(2, 0, 62, 21, 0, 0, Math.PI * 2); g.fill()
-  oval(g, 6, 7, 46, 11, '#dfeaf0'); g.fillStyle = '#8aa3b5'; for (let i = 0; i < 5; i++) { g.save(); g.translate(18 - i * 9, 8); g.rotate(0.25); g.fillRect(0, -5, 2.2, 9); g.restore() }
-  limb(g, 58, -8, 80, -14, 7, '#1b3a59'); limb(g, 58, 8, 80, 13, 7, '#1b3a59'); dot(g, 50, -12, 3, '#0a1522'); dot(g, 51, -13, 1, '#ffffff')
+  for (const side of [-1, 1]) shape([at(36, side * 0.15), at(23, side * 0.13), at(15, side * 0.28), at(18, side * 0.46), at(27, side * 0.36)], 'rgba(222,236,243,0.82)')
+  g.globalAlpha = 0.4; g.drawImage(puff('150,205,232'), -42, -17, 84, 30); g.globalAlpha = 1
+  const eye = at(41, 0.17); dot(g, eye[0], eye[1], 2.6, '#081320'); dot(g, eye[0] + 0.8, eye[1] - 0.8, 0.8, '#ffffff')
   g.restore()
 }
-/** a shoal turning together: each a short bright stroke, a band of light going through them as they turn */
-function shoal(g: G, t: number, x: number, y: number) {
-  const turn = Math.sin(t * 0.55)
-  for (let i = 0; i < 90; i++) {
-    const a = unit2(i, 91) * Math.PI * 2, r = Math.sqrt(unit2(i, 92)), wave = Math.sin(t * 1.3 + r * 3 + a)
-    const px = x + Math.cos(a + turn * 0.4) * r * 128 + wave * 8, py = y + Math.sin(a) * r * 56 + Math.cos(t + i) * 3, lit = 0.5 + 0.5 * Math.sin(px * 0.045 - t * 2.6)
-    g.strokeStyle = lit > 0.72 ? '#f2fbff' : lit > 0.4 ? '#a9cfe2' : '#4d87ab'; g.lineWidth = 3.4; g.lineCap = 'round'
-    const l = 7 + unit2(i, 93) * 3, d = turn * 0.35 + wave * 0.15
-    g.beginPath(); g.moveTo(px - Math.cos(d) * l, py - Math.sin(d) * l); g.lineTo(px + Math.cos(d) * l * 0.4, py + Math.sin(d) * l * 0.4); g.stroke()
-    g.lineWidth = 1.6; g.beginPath(); g.moveTo(px - Math.cos(d) * l, py - Math.sin(d) * l); g.lineTo(px - Math.cos(d) * l - 4, py - Math.sin(d) * l - 3); g.stroke()
+/** a shoal going round in a ball, three deep, a band of light going through them as they turn; a hunter through the middle of it, those by it giving way (`u`, its seconds) */
+const SHOAL = Array.from({ length: 260 }, (_, i) => ({ a: unit2(i, 91) * Math.PI * 2, r: 0.35 + 0.65 * Math.sqrt(unit2(i, 92)), h: unit2(i, 93) * 2 - 1, size: 0.85 + unit2(i, 94) * 0.35 }))
+function shoal(g: G, t: number, x: number, y: number, u: number) {
+  const hx = -110 + u * 76, hy = y + 6 + Math.sin(u * 0.9) * 10
+  const fish = (depth: number) => {
+    for (const bright of [false, true]) {
+      g.beginPath()
+      for (let i = 0; i < SHOAL.length; i++) {
+        const f = SHOAL[i], round = Math.sqrt(Math.max(0, 1 - f.h * f.h * 0.8)), a = f.a + t * 0.42, c = Math.cos(a), n = Math.sin(a), near = n * f.r
+        if ((near < -0.2 ? 0 : near < 0.35 ? 1 : 2) !== depth) continue
+        let px = x + c * f.r * round * 168 + Math.sin(t * 1.1 + i) * 3, py = y + f.h * 70 + n * f.r * round * 30
+        if ((Math.sin(px * 0.035 + py * 0.02 - t * 2.4) > 0.35) !== bright) continue
+        const dx = px - hx, dy = py - hy, off = Math.hypot(dx / 1.7, dy)
+        if (off < 46) { const push = (46 - off) / 46; py += (dy < 0 ? -1 : 1) * push * 34; px += dx * 0.25 * push }
+        const vx = -n * 168, vy = c * 30 + (off < 46 ? (dy < 0 ? -60 : 60) : 0), v = Math.hypot(vx, vy) || 1, l = (4.4 + depth * 1.9) * f.size, ex = (vx / v) * l, ey = (vy / v) * l, w = 0.3
+        g.moveTo(px + ex, py + ey); g.quadraticCurveTo(px + ey * w * 1.5, py - ex * w * 1.5, px - ex, py - ey)
+        g.lineTo(px - ex * 1.55 + ey * 0.42, py - ey * 1.55 - ex * 0.42); g.lineTo(px - ex * 1.3, py - ey * 1.3); g.lineTo(px - ex * 1.55 - ey * 0.42, py - ey * 1.55 + ex * 0.42)
+        g.lineTo(px - ex, py - ey); g.quadraticCurveTo(px - ey * w * 1.5, py + ex * w * 1.5, px + ex, py + ey)
+      }
+      g.fillStyle = (bright ? ['#7fb6cf', '#cfe8f2', '#ffffff'] : ['#2f6f98', '#5c97b8', '#8fbcd2'])[depth]; g.fill()
+    }
   }
+  fish(0); fish(1)
+  const wag = Math.sin(t * 7) * 5
+  g.fillStyle = '#0b2c49'; g.beginPath(); g.moveTo(hx + 52, hy + 1); g.bezierCurveTo(hx + 26, hy - 17, hx - 18, hy - 15, hx - 50, hy - 2); g.lineTo(hx - 68, hy - 19 + wag); g.lineTo(hx - 60, hy + wag * 0.5); g.lineTo(hx - 67, hy + 19 + wag)
+  g.lineTo(hx - 50, hy + 3); g.bezierCurveTo(hx - 18, hy + 15, hx + 26, hy + 16, hx + 52, hy + 1); g.fill()
+  poly(g, [hx + 6, hy - 11, hx - 12, hy - 27, hx - 9, hy - 11], '#0b2c49'); poly(g, [hx + 14, hy + 8, hx - 8, hy + 22, hx, hy + 9], '#123c5e'); oval(g, hx + 6, hy + 6, 34, 4.5, 'rgba(160,200,220,0.35)'); dot(g, hx + 40, hy - 2, 1.8, '#dff1f8')
+  fish(2)
 }
 function paintReef(g: G) {
   paintSea(g)
@@ -295,11 +321,12 @@ export function drawOcean(g: G, t: number, lang: Lang) {
   const w = TV_CAPTIONS[lang], u = t % SEA_S
   if (u < 14) {
     g.drawImage(painted('sea', paintSea), 0, 0, W, H); shafts(g, t)
-    manta(g, -120 + u * 54, 132 + Math.sin(u * 0.5) * 18, 1.25, t); bubbles(g, t, 420, 7)
+    // (away up to the right: along the way it faces)
+    const gone = u * 58; manta(g, -140 + gone, 214 - gone * Math.tan(MANTA.yaw) * MANTA.up, 1.22, t); bubbles(g, t, 420, 7)
     caption(g, w.sea[0], lang, u - 1.2, '#55d0e8')
   } else if (u < 24) {
     g.drawImage(painted('sea', paintSea), 0, 0, W, H); shafts(g, t)
-    shoal(g, t, 268 + Math.sin(t * 0.4) * 40, 128 + Math.cos(t * 0.31) * 16); bubbles(g, t, 90, 6)
+    shoal(g, t, 262 + Math.sin(t * 0.4) * 16, 126 + Math.cos(t * 0.31) * 8, u - 14); bubbles(g, t, 60, 6)
     caption(g, w.sea[1], lang, u - 14.8, '#55d0e8')
   } else {
     g.drawImage(painted('reef', paintReef), 0, 0, W, H); shafts(g, t)
