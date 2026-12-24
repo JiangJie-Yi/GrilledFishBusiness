@@ -649,6 +649,8 @@ const CastTile = memo(function CastTile({ id, label, full, on, pick, seen }: { i
 const MOOD_FELT: Readonly<Record<Mood, readonly Felt[]>> = { joy: ['laugh', 'happy'], cross: ['mad'], mad: ['rage'], glum: ['sad'], sad: ['cry'] }
 /** and one of the crew's: itself; the calm one and the glance none */
 const FACE_FELT = (f: CrewFace): readonly Felt[] | null => (f === 'idle' || f === 'lookR' ? null : [f as Felt])
+/** a customer's mood with any of it to be shown: at 0% they stand there as they are any day, no brow drawn down, no mark by their head */
+const feltAtAll = (m: Mood | null) => (m && tensionOf(MOOD_FELT[m]) > 0 ? m : null)
 /** a picture's key with how strongly it's shown in it, away from as it's drawn: taken again as that's changed */
 const atTension = (felts: readonly Felt[] | null) => { const p = felts ? tensionOf(felts) : PLAIN; return p === PLAIN ? '' : `@${p}` }
 
@@ -807,7 +809,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
                 <Fitted key={`figure:${fit}`} onStats={setStats} spin={spin && !editing} look={look} normals={normals} home={home} holds={editing} beast={!!e.beast}>
                   {e.group === 'boss' && <BossModel face={face} waistFan acting={playedActing} />}
                   {e.group === 'staff' && <StaffFigure id={`viewer-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={walk && !editing} face={face} acting={editing ? playedActing : undefined} />}
-                  {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={walk && !editing} mood={mood} ground acting={editing ? playedMix : undefined} />}
+                  {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={walk && !editing} mood={feltAtAll(mood)} ground acting={editing ? playedMix : undefined} />}
                   {e.beast && <CreatureOnStand of={e.beast} act={nowAct[0]} place="stage" />}
                 </Fitted>
                 {/* (item 1512: after the figure, its programs and pictures made ready before it's drawn) */}
