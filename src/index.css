@@ -37,6 +37,7 @@
 @import './styles/character-viewer.css'; /* developer mode's character viewer */
 @import './styles/motion-editor.css'; /* and its motion editor */
 @import './styles/meter-chip.css';       /* the month's water and power */
+@import './styles/fps.css';              /* the FPS line, and where each frame's time goes under it (item 1913) */
 @import './styles/reputation.css';       /* the shop's rating */
 @import './styles/stock-office.css';     /* the stock panel in the office's finish */
 @import './styles/boss-floats.css';      /* the owner's answers, hearts, Zz, coins, the full house, a review's card */

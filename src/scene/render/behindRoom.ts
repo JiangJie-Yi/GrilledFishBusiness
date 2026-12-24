@@ -1,6 +1,8 @@
 import * as THREE from 'three'
+import { PART } from '@/game/system/frameCost'
 import { hookRender } from '@/scene/kit/sceneHook'
 import { CELLS } from './cellRuns'
+import { partIs } from './frameWatch'
 import { WHITE_MAP } from './materialNormalize'
 import { bareOf, bareTemplate } from './picturePool'
 import { ROOM_TURNS } from './worldMerge'
@@ -277,7 +279,7 @@ export function leaveOutHidden(r: THREE.WebGLRenderer) {
   let unhook = () => {}
   r.render = (scene, camera) => {
     if (eye !== null || r.getRenderTarget() !== null || !(scene as THREE.Scene).isScene) return render(scene, camera)
-    if (scene !== main) { unhook(); main = scene; unhook = hookRender(scene, 'onAfterRender', (_, __, c) => { if (c === eye) ask(c) }); all(performance.now()) }
+    if (scene !== main) { unhook(); main = scene; unhook = hookRender(scene, 'onAfterRender', (_, __, c) => { if (c === eye) { partIs(PART.pick); ask(c) } }); all(performance.now()) }
     eye = camera; fresh = true
     try { render(scene, camera) } finally { eye = null; noting = false }
   }

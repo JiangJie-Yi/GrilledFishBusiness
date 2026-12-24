@@ -4,6 +4,7 @@ import { sortByProgram } from '@/scene/render/programSort'
 import { cellDrawing } from '@/scene/render/cellRuns'
 import { drawTogether } from '@/scene/render/drawTogether'
 import { leaveOutHidden } from '@/scene/render/behindRoom'
+import { watchFrames } from '@/scene/render/frameWatch'
 import { keepRoom } from '@/scene/render/keptRoom'
 import { AWAY } from '@/scene/kit/away'
 import { hasSteps, runSteps } from '@/scene/kit/sceneHook'
@@ -50,6 +51,8 @@ export const makeRenderer = ({ canvas }: { canvas: any }) => {
       // (item 1833: what stands still behind the room left out while the camera stands still: scene/render/behindRoom; the outermost, so what it
       // leaves out costs nothing)
       leaveOutHidden(r)
+      // (item 1913: over them all, where each frame's time goes, for the FPS panel, while it's shown: scene/render/frameWatch)
+      watchFrames(r)
       // (item 1872: put away, nothing drawn, the shop's nor a picture's; only what a frame of the shop's does besides, before it's drawn: where everything is
       // worked out, and those of the scene's callbacks that are its own running (sceneHook's hookStep))
       const draw = r.render

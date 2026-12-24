@@ -1,8 +1,10 @@
 import * as THREE from 'three'
+import { PART } from '@/game/system/frameCost'
 import { hookRender } from '@/scene/kit/sceneHook'
 import { keep } from '@/game/system/hotKeep'
 import { CELLS } from './cellRuns'
-import { isHullProgram } from './inkHull'
+import { partIs } from './frameWatch'
+import { isHullProgram, isInk } from './inkHull'
 import { WHITE_MAP, normalizeMaterial, scaledAway } from './materialNormalize'
 import { POOL, fits, kindLike, poolKind, pooledFragment, pooledVaryings, programOf } from './picturePool'
 
@@ -406,9 +408,12 @@ export function drawTogether(r: THREE.WebGLRenderer) {
   /** all that's noted drawn, call by call */
   function flush(camera: THREE.Camera, scene: Args[1]) {
     if (used.length === 0) return
+    // (item 1913: what these take told as theirs, not as that of whatever's to be drawn next)
+    const was = partIs(PART.things)
     sendRows()
     try {
       for (const b of used) {
+        partIs(isInk(b.mat) ? PART.thingInk : PART.things)
         for (let i = 0; i < POOL; i++) { const q = b.places[i]; b.pics[i] = q !== null && q.turn === turn ? q.pic : WHITE_MAP }
         stand.drawRange.count = b.corners
         going = b
@@ -424,7 +429,7 @@ export function drawTogether(r: THREE.WebGLRenderer) {
         TOGETHER.pieces += b.n
         TOGETHER.calls++
       }
-    } finally { going = null; for (const b of used) b.n = b.corners = 0; used.length = 0 }
+    } finally { going = null; for (const b of used) b.n = b.corners = 0; used.length = 0; partIs(was) }
   }
   TOGETHER.flush = flush
   /** the picture's solid things all drawn: what's noted goes out, nothing more's noted in it */
