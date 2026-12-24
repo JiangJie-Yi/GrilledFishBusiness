@@ -6,7 +6,7 @@ its other half by the cook's notch the whole height for the soy sauce and the se
 shelf a box of wasabi, a jar of yuzu kosho and a basket of lemons. "StockLeft" for the left-hand one (1.15 across, a shelf the whole way): what's
 grilled that keeps cold, as it is before it's put on its rods (item 1665). On its floor a crate of daikon and carrots, a crate of shiitake and king
 oysters, a basket of shishito and one of okra, leeks and asparagus tied in bundles; on its shelf steel trays of chicken, pork belly, sausages,
-blood cake and rice cakes, and rice balls on a plate.
+blood cake, rice cakes, tofu and pickled radishes (item 1896: two plates of rice balls stood where the last two are: nobody keeps those cold).
 
 What's in the left-hand one and the lemons are blender/foodlarder.py's (items 1824 and 1831, the owner's 「燒烤出來的食物看起來太虛、小小的」: they
 were plain-coloured lathes and boxes, a leek three centimetres round and shorter than a real one's hand, five mushrooms standing in a row), as big
@@ -428,7 +428,7 @@ tie("StockLeekTie4", leeks, (-0.36, 0.02), 0.022, "indigo")
 tie("StockAsparaTie5", spears, (0.36, 0.46), 0.018, "indigo")
 
 # (on the shelf, three columns of steel trays, one layer in most (there's only a hand's breadth over it): what's asked for most at the front, the
-# rice balls, chicken and pork belly; sausages, blood cake and rice cakes behind them)
+# tofu, chicken and pork belly; the pickled radishes, sausages, blood cake and rice cakes behind them)
 BACK, FRONT = -0.488, 0.4
 COLS = ((-0.565, -0.05), (-0.043, 0.262), (0.269, 0.567))
 IN = 0.0155                            # (how far in from a tray's rim its walls are)
@@ -447,14 +447,9 @@ trayful("Sausage", 0, BACK, BACK + 0.334, ["Sausage0"] * 7, lambda rnd, k: lay((
         19, 4, 1, vary=0.012)
 trayful("Chicken", 1, FRONT - 0.467, FRONT, pairs("Chicken", 6), lambda rnd, k: any_way(rnd), 20, 2, 3)
 trayful("Pork", 2, FRONT - 0.38, FRONT, pairs("Pork", 4), lambda rnd, k: lay((rnd.uniform(-0.1, 0.1), 1, rnd.uniform(-0.1, 0.1)), front=(1, 0, rnd.uniform(-0.1, 0.1))), 21, 2, 2)
-# (two rice balls to a plate, the second plate with its first)
-W, D, H = foodlarder.PLATTER
-PX = COLS[0][0] + W / 2 + 0.014
-for j in range(2):
-    PZ = FRONT - D / 2 - (1 - j) * (D + 0.008)
-    plate = stand(f"StockRicePlate{2 * j}", "Platter", PX, SH, PZ)
-    fill("StockRice", ["Rice0"] * 2, [plate], PX - W / 2, PX + W / 2, PZ - D / 2 - 0.01, PZ + D / 2 + 0.01, [(PX - 0.117, PZ), (PX + 0.117, PZ)],
-         lambda rnd, k: lay((0, 1, 0), front=(1, 0, rnd.uniform(-0.06, 0.06))), OVER, 22 + 30 * j, off=0.003, vary=0.01, first=2 * j)
+# (whole pickled radishes, lying across it; blocks of silken tofu before them, a block to a portion)
+trayful("Takuan", 0, BACK + 0.341, FRONT - 0.222, ["Takuan0"] * 3, lambda rnd, k: lay((1 if k % 2 else -1, rnd.uniform(0, 0.02), rnd.uniform(-0.02, 0.02)), roll=rnd.uniform(0, 6.3)), 22, 1, 3, vary=0.03)
+trayful("Tofu", 0, FRONT - 0.215, FRONT, ["Tofu0"] * 3, lambda rnd, k: lay((0, 1, 0), front=(rnd.uniform(-0.05, 0.05), 0, 1)), 52, 3, 1, vary=0.01)
 trayful("Cake", 1, BACK, FRONT - 0.475, ["Cake0"] * 4, lambda rnd, k: lay((rnd.uniform(-0.04, 0.04), 1, rnd.uniform(-0.04, 0.04)), front=(1, 0, rnd.uniform(-0.08, 0.08))), 23, 2, 2, vary=0.02)
 trayful("Mochi", 2, BACK, FRONT - 0.388, ["Mochi0"] * 9, lambda rnd, k: lay((0, 1, 0), front=(rnd.uniform(-0.2, 0.2), 0, 1) if k > 5 else (1, 0, rnd.uniform(-0.06, 0.06))), 24, 2, 3, vary=0.02)
 bpy.data.objects.remove(ground, do_unlink=True)

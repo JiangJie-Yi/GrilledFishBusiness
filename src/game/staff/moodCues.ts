@@ -2,8 +2,14 @@
  * What has someone act their feelings out (item 1827), and how big: a thing that's happened to them, not how they've felt all evening (at
  * their work they're quiet: the owner's 「整間店一直在演」 is what it mustn't be). The staff's, the owner's and the customers'. Pure: the figures
  * ask each frame and hand it on to game/staff/moodAct, which begins it once.
+ *
+ * Item 1901 (the owner's 「情緒掌握應該拿捏好，除非很嚴重才有大怒或是大哭」): cross and sad come by degrees. HELD, held in (data/moodActs: a frown and a huff;
+ * the eyes brimming, looked up to keep it there), is what most things are worth: the wait, a dish that's let them down, a word from the owner, a pay
+ * cut, a refusal, the shop in the red. The whole of it, the shouting and the wailing, only the worst: patience all but gone or walked out over, a visit
+ * under two stars, told off again and again the same day, pay cut as low as it goes, left by the owner, the debt past all bearing.
  */
-import { STAGE, type ActMood } from '@/data/moodActs'
+import { HELD, STAGE, type ActMood } from '@/data/moodActs'
+import { CROSS_FUME, RAGE_FUME } from '@/game/guests/guestFace'
 import type { CrewEmote, CrewFeel } from './crewMood'
 import type { Weight } from './moodStage'
 import { HANG_AT, HANG_S, SORE_S, type ScoldKind } from './scold'
@@ -43,13 +49,13 @@ export function crewCue(i: { emote: CrewEmote; feel?: { face: CrewFeel; act?: Ac
   if (i.told >= 0 && i.told < TOLD_OVER) {
     out.weight = 'sure'
     // (a word in kindness to one worn out isn't wept over)
-    if (i.told < HANG_AT) { out.mood = 'surprise'; out.size = SMALL } else if (i.told >= TOLD_CRY[0] && i.told < TOLD_CRY[1] && i.kind !== 'chide') out.mood = 'sorrow'
+    if (i.told < HANG_AT) { out.mood = 'surprise'; out.size = SMALL } else if (i.told >= TOLD_CRY[0] && i.told < TOLD_CRY[1] && i.kind !== 'chide') { out.mood = 'sorrow'; out.size = i.kind === 'nag' ? 1 : HELD }
     return out
   }
   const f = i.feel
-  const say = f ? (f.act !== undefined ? f.act : ACT_OF[f.face]) : null, size = f?.size ?? 1
+  const say = f ? (f.act !== undefined ? f.act : ACT_OF[f.face]) : null, size = f?.size ?? (f?.face === 'mad' ? HELD : 1)
   // (cross with no one, cold with the owner and run off their feet: once, and the mark over their head has the rest of it, as with a flurry)
-  if (i.emote === 'alarm') { out.mood = 'surprise'; if (f?.face === 'surprised') out.size = size } else if (i.emote === 'anger') { out.mood = f?.face === 'mad' ? say : once(i.raged) ? 'anger' : null; if (f) out.size = size } else if (f && (i.emote === 'sparkle' || i.emote === 'shy')) { out.mood = say; out.size = size } else if (i.emote === 'sweat' && once(i.flurry)) out.mood = 'panic'
+  if (i.emote === 'alarm') { out.mood = 'surprise'; if (f?.face === 'surprised') out.size = size } else if (i.emote === 'anger') { out.mood = f?.face === 'mad' ? say : once(i.raged) ? 'anger' : null; out.size = f ? size : HELD } else if (f && (i.emote === 'sparkle' || i.emote === 'shy')) { out.mood = say; out.size = size } else if (i.emote === 'sweat' && once(i.flurry)) out.mood = 'panic'
   if (out.size <= 0) out.mood = null
   if (out.size <= SMALL) out.weight = 'small'
   return out
@@ -57,27 +63,30 @@ export function crewCue(i: { emote: CrewEmote; feel?: { face: CrewFeel; act?: Ac
 
 /** (a face asked for, the character viewer's buttons) what's acted out with it */
 export const ACT_OF_FACE: Readonly<Partial<Record<string, ActMood>>> = { laugh: 'joy', happy: 'joy', proud: 'joy', mad: 'anger', rage: 'anger', sad: 'sorrow', cry: 'sorrow', surprised: 'surprise', panic: 'panic' }
+/** and how much of it: the cross and the sad one held in, the raging and the crying one the whole */
+export const sizeOfFace = (face: string | null | undefined) => (face === 'mad' || face === 'sad' ? HELD : 1)
 
 /**
  * The owner's: `face` the one he has on for what's going on round him (staff/Boss's own, before his words' and his blinks'), `asked` one put on
  * him for a while (his worries, a glass broken, one of them told off: BOSS_FACE); `glad` the till's money taken out, or the day's target made; `rushed` a customer near
- * him has just complained; `liked` a customer's just shown how well they've eaten; `fret` he's muttering of the money, in the red; `flurry`,
+ * him has just complained; `liked` a customer's just shown how well they've eaten; `fret` he's muttering of the money, in the red, `deep` as deep as
+ * worries him wholly (game/staff/bossWorry); `flurry`,
  * `wept`, `cheered` how long since he was last in a flurry, in tears, all pleased (s)
  */
-export function bossCue(i: { asked: string | null; fret: boolean; glad: boolean; rushed: boolean; jolted: boolean; liked: boolean; flurry: number; wept: number; cheered: number }, out: Cue): Cue {
+export function bossCue(i: { asked: string | null; fret: boolean; deep?: boolean; glad: boolean; rushed: boolean; jolted: boolean; liked: boolean; flurry: number; wept: number; cheered: number }, out: Cue): Cue {
   out.size = 1
   out.mood = null
   // (he's whom the player watches: jumping at the thunder, telling one off, glad of the money, always)
   out.weight = 'sure'
   if (i.jolted) { out.mood = 'surprise'; return out }
   const felt = i.asked ? ACT_OF_FACE[i.asked] : undefined
-  if (felt) { out.mood = felt; return out }
+  if (felt) { out.mood = felt; out.size = sizeOfFace(i.asked); return out }
   const rush = i.rushed && (i.flurry < FLURRY_ON || i.flurry > FLURRY_GAP / 2)
   if (rush || !i.glad) out.weight = 'event'
   if (rush) out.mood = 'panic'
   else if (i.glad) out.mood = 'joy'
   else if (i.liked && (i.cheered < CHEER_ON || i.cheered > CHEER_GAP)) { out.mood = 'joy'; out.size = 0.9 }
-  else if (i.fret && (i.wept < WEEP_ON || i.wept > WEEP_GAP)) { out.mood = 'sorrow'; out.size = 0.8 }
+  else if (i.fret && (i.wept < WEEP_ON || i.wept > WEEP_GAP)) { out.mood = 'sorrow'; out.size = i.deep ? 1 : HELD }
   return out
 }
 /** (item 1854, the owner's 「自然就好」) what of that he shows, `free` stood with nothing in hand or not: pleased at his work it's a look round and a smile,
@@ -97,8 +106,8 @@ export const WEPT_FED = 10
 
 /** a customer cross with the wait: from this much of their patience gone (game's FUMING, 0..1) they let it out, a while of it every so often
  * (s, each their own: FUME_ON long, the first within FUME_FIRST, begun again FUME_EVERY and up to FUME_MORE more after, up to FUME_LESS sooner the
- * nearer the end of their patience), smaller at first */
-export const FUME_FROM = 0.62
+ * nearer the end of their patience), held in till that's all but gone (item 1901). With the frown on their face and over their head */
+export const FUME_FROM = CROSS_FUME
 export const FUME_ON = 3
 export const FUME_FIRST = 5
 export const FUME_EVERY = 12
@@ -122,12 +131,13 @@ export function fuming(f: Fumes, seed: number, now: number, fume: number, runnin
 }
 
 /**
- * A customer's: `fed` their food's just been put before them; `mood` how they've taken it all, as it first shows on them (people.ts's Mood);
+ * A customer's: `fed` their food's just been put before them; `mood` how they've taken it all, as it first shows on them (people.ts's Mood: cross and glum held
+ * in, mad and sad the whole);
  * `leaving` up and walking out over the wait; `fuming` letting out how cross the wait has them (above), `fume` how cross that is (0..1);
  * `jolted` a clap of thunder overhead; `crash` something's smashed near them; `vermin` they've seen something run across the floor; `wept` how long
  * since they were last in tears, `cheered` since they last cheered (s)
  */
-export function guestCue(i: { fed: boolean; mood: 'joy' | 'mad' | 'sad' | null; leaving: boolean; fuming: boolean; fume: number; jolted: boolean; crash: boolean; vermin: boolean; wept: number; cheered: number }, out: Cue): Cue {
+export function guestCue(i: { fed: boolean; mood: 'joy' | 'cross' | 'mad' | 'glum' | 'sad' | null; leaving: boolean; fuming: boolean; fume: number; jolted: boolean; crash: boolean; vermin: boolean; wept: number; cheered: number }, out: Cue): Cue {
   out.size = 1
   out.mood = null
   out.news = false
@@ -136,9 +146,10 @@ export function guestCue(i: { fed: boolean; mood: 'joy' | 'mad' | 'sad' | null; 
   else if (i.vermin) out.mood = 'panic'
   else if (i.leaving || i.mood === 'mad') { out.mood = 'anger'; out.news = true; out.weight = 'lost' }
   else if (i.fed && i.wept > WEPT_FED && (i.cheered < CHEER_ON || i.cheered > STAGE.plate)) { out.mood = 'joy'; out.size = FED_SIZE; out.weight = 'small' }
-  else if (i.fuming) { out.mood = 'anger'; out.size = 0.6 + 0.4 * Math.min(1, Math.max(0, (i.fume - FUME_FROM) / (0.9 - FUME_FROM))); out.weight = 'small' }
+  else if (i.fuming || i.mood === 'cross') { out.mood = 'anger'; out.size = i.fume >= RAGE_FUME ? 1 : HELD; out.weight = 'small' }
   else if (i.mood === 'joy') { out.mood = 'joy'; out.weight = 'small' }
   else if (i.mood === 'sad') out.mood = 'sorrow'
+  else if (i.mood === 'glum') { out.mood = 'sorrow'; out.size = HELD }
   return out
 }
 /** a cheer at a plate that's put down before one: a small one (the whole of it's for how they liked it) */

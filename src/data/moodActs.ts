@@ -37,7 +37,7 @@ export const FACE_FORMS: Readonly<Record<string, FaceForm>> = {
   // (glad: the eyes shut in high arcs, the mouth wide open, its top row of teeth and its tongue)
   laugh: { lift: 4.5, thick: 1.2, eye: [1.36, 1.36], mouth: [17, 23] },
   // (cross: the brows driven down onto the eyes in a V, the eyes cut slantwise under them; the teeth gritted, and (rage) shouting)
-  mad: { tilt: 6.2, lift: -3.4, close: 1.6, thick: 1.5, eye: [1.1, 1.08], mouth: [13.5, 10.5] },
+  mad: { tilt: 6.2, lift: -3.4, close: 1.6, thick: 1.5, eye: [1.1, 1.08], mouth: [10, 5] },
   rage: { tilt: 7.4, lift: -3.8, close: 2.2, thick: 1.75, eye: [1.2, 1.16], mouth: [16, 22] },
   // (sad: the brows in an 八, the eyes brimming, the mouth pulled down; and (cry) shut, the tears running, wailing)
   sad: { tilt: -6.4, lift: -1.2, close: 0.6, thick: 1.35, eye: [1.14, 1.12], mouth: [8.6, 6] },
@@ -112,6 +112,13 @@ export type MoodAct = {
   /** the whole of them comes round this much too, at their work or not, a little after the head (radians) */
   follows?: number
 }
+/**
+ * (Item 1901, the owner's 「情緒掌握應該拿捏好，除非很嚴重才有大怒或是大哭」) an act's as much of itself as its size says: at HELD, held in; under WHOLE, the
+ * face it comes to is the one short of it: a frown for the shouting one, brimming eyes for the wailing one, less of the wash over their head
+ */
+export const HELD = 0.6
+export const WHOLE = 0.75
+export const HELD_FACE: Readonly<Partial<Record<ActFace, ActFace>>> = { rage: 'mad', cry: 'sad' }
 /** as far as a neck goes round of itself, a little over (radians): 75 degrees */
 const NECK = 1.3
 /** both hands the same (out, up, forward) */

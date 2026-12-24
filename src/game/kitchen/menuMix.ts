@@ -27,6 +27,8 @@ const WITH_RICE: ReadonlySet<string> = new Set(['NetMochi'])
 export const menuKindOf = (id: string): MenuKind =>
   FISH.has(id) ? 'fish' : SKEWER.has(id) ? 'skewer' : WITH_RICE.has(id) || sectionOf(id) !== 'grill' ? 'kitchen' : 'veg'
 export const menuKindName = (k: MenuKind, lang: 'zh' | 'ja' | 'en') => MENU_KINDS.find((x) => x.id === k)![lang]
+/** (item 1900) a list under the kinds, in the kinds' order, each kind's as they came: how the kitchen's list reads */
+export const byKind = <T,>(list: readonly T[], idOf: (x: T) => string): T[] => MENU_KINDS.flatMap((k) => list.filter((x) => menuKindOf(idOf(x)) === k.id))
 
 type HasParts = { parts: readonly { id: string }[] }
 /** whether an entry counts toward opening (not one of the basics) */
@@ -65,6 +67,9 @@ export function mixFirst<T extends { id: string }>(pool: readonly T[], entries: 
   }
   return [...first, ...rest, ...basics]
 }
+
+/** (item 1900) of the dishes the kitchen can make, those not on the menu, in their order: the office's one list of them shows each once, there or here */
+export const offMenu = <T extends { key: string }>(known: readonly T[], menu: readonly { key: string }[]): T[] => known.filter((r) => !menu.some((e) => e.key === r.key))
 
 /** (item 1594) the standards (data/appeal's STANDARDS) a menu hasn't a dish of, in their order */
 export const standardsDue = (entries: readonly HasParts[], standards: readonly string[] = STANDARDS): string[] =>

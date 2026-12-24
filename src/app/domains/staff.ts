@@ -230,8 +230,9 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     const bond = Math.max(0, Math.min(100, bondOf(r.bond) + (dir > 0 ? raiseBond(Math.max(0, was)) : CUT_BOND)))
     setHired((h) => ({ ...h, [dishId]: { ...h[dishId], [w.id]: { ...h[dishId][w.id], raise: now, bond,
       bondLog: bondLogged(h[dishId][w.id].bondLog, { d: dutyDay(ai), k: dir > 0 ? 'raise' : 'cut', v: bond - bondOf(r.bond) }) } } }))
-    // (glad of a raise, cross at a cut, on their face in the room (item 368); item 1827: up in the air at a raise, in tears at a cut)
-    moodFor(w.id, dir > 0 ? 'happy' : 'mad', 3600, dir > 0 ? undefined : { act: 'sorrow' })
+    // (glad of a raise, cross at a cut, on their face in the room (item 368); item 1827: up in the air at a raise; item 1901: their eyes brimming at a cut,
+    // in tears only as it's cut as low as it goes)
+    moodFor(w.id, dir > 0 ? 'happy' : 'mad', 3600, dir > 0 ? undefined : { act: 'sorrow', size: now <= -CUT_MAX ? 1 : undefined })
     const name = personName(w, lang), pay = money(w.wage + now)
     talk('staff', dir > 0
       ? tl(lang, `幫${name}加薪到 ${pay}/時。${name}：「真的嗎？謝謝老闆，我會更努力！」`, `${name}の時給を${pay}に上げた。${name}「本当ですか？ありがとうございます、頑張ります！」`,
@@ -257,7 +258,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     } else if (act === 'no') {
       set({ lodgeAsk: undefined, lodgeNo: today, bond: Math.max(0, bondOf(r.bond) + NO_BOND),
         bondLog: bondLogged(r.bondLog, { d: today, k: 'lodgeNo', v: Math.max(0, bondOf(r.bond) + NO_BOND) - bondOf(r.bond) }) })
-      moodFor(w.id, 'mad', 3000, { act: 'sorrow', size: 0.8 })
+      moodFor(w.id, 'mad', 3000, { act: 'sorrow' })
       talk('staff', tl(lang, `沒答應${name}住宿的事。${name}：「……我知道了。」（一星期內不會再提）`, `${name}の住み込みを断った。${name}「……わかりました。」（1週間は言わない）`,
         `Turned down ${name}'s asking to live in. ${name}: "...I see." (Won't ask again for a week)`))
     } else if (act === 'offer') {
@@ -329,7 +330,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     if (act === 'end') {
       const bond = Math.max(0, was - 6)
       set({ companion: false, bond, bondLog: bondLogged(r.bondLog, { d: today, k: 'stayEnd', v: bond - was }) })
-      moodFor(w.id, 'mad', 3600, { act: 'sorrow' })
+      moodFor(w.id, 'mad', 3600, { act: 'sorrow', size: 1 })
       talk('staff', tl(lang, `跟${name}說，以後還是當同事就好。${name}：「……嗯，我知道了。」`, `${name}に、これからは同僚として、と伝えた。${name}「……はい、わかりました。」`,
         `Told ${name} it's best they stay colleagues. ${name}: "...All right. I understand."`))
       return
@@ -338,7 +339,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     const m = answerStay({ id: w.id, female: w.look.female, years: w.years, bond: was, lives: r.lives, companion: r.companion, compAsk: r.compAsk, compNo: r.compNo }, act === 'yes', today)
     set({ bond: m.bond, lives: m.lives, companion: m.companion, compAsk: undefined, compNo: m.compNo,
       bondLog: bondLogged(r.bondLog, { d: today, k: act === 'yes' ? 'stayYes' : 'stayNo', v: m.bond - was }) })
-    moodFor(w.id, act === 'yes' ? 'shy' : 'mad', 4000, { act: act === 'yes' ? 'joy' : 'sorrow', size: 0.8 })
+    moodFor(w.id, act === 'yes' ? 'shy' : 'mad', 4000, act === 'yes' ? { act: 'joy', size: 0.8 } : { act: 'sorrow' })
     talk('staff', act === 'yes'
       ? tl(lang, `答應讓${name}住下來。${name}：「真的可以嗎……謝謝你。那，收店以後我就在樓下陪你。」`, `${name}が住むのを承諾した。${name}「本当に……ありがとう。じゃあ、閉店後は下で一緒にいますね。」`,
         `Said yes to ${name} staying. ${name}: "Really...? Thank you. Then after closing, I'll keep you company downstairs."`)

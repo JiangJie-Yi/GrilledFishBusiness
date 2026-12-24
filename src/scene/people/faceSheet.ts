@@ -538,22 +538,12 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
         for (let i = 30; i >= 0; i--) { const u = i / 30; g.lineTo(-w + 2 * w * u, edge(u, 1)) }
       }, () => lick(y1 + 0.2, w * 0.46, half * 0.7))
     }
-    // (item 1827: cross, the teeth gritted: the mouth pulled square, its corners down)
+    // (item 1901, the owner's 「除非很嚴重才有大怒」: cross, held in: the lips pressed to a へ, its corners well down, the lower one pushed out under it. The
+    // teeth are the rage's)
     else if (face === 'mad') {
-      const [y0, y1] = span(0.5), h = y1 - y0, w = mw * m
-      const shape = () => {
-        g.moveTo(-w * 0.78, y0 + h * 0.06); g.quadraticCurveTo(0, y0 - h * 0.16, w * 0.78, y0 + h * 0.06)
-        g.quadraticCurveTo(w * 1.06, y0 + h * 0.3, w, y1 - h * 0.08); g.quadraticCurveTo(w * 0.94, y1 + h * 0.12, w * 0.72, y1)
-        g.quadraticCurveTo(0, y1 - h * 0.26, -w * 0.72, y1); g.quadraticCurveTo(-w * 0.94, y1 + h * 0.12, -w, y1 - h * 0.08)
-        g.quadraticCurveTo(-w * 1.06, y0 + h * 0.3, -w * 0.78, y0 + h * 0.06); g.closePath()
-      }
-      g.beginPath(); shape(); g.fillStyle = teeth; g.fill()
-      g.save(); g.clip()
-      g.strokeStyle = dark
-      g.lineWidth = 1.5; g.beginPath(); g.moveTo(-w * 1.1, y0 + h * 0.62); g.quadraticCurveTo(0, y0 + h * 0.26, w * 1.1, y0 + h * 0.62); g.stroke()
-      g.lineWidth = 0.9; for (const x of [-0.62, -0.21, 0.21, 0.62]) { g.beginPath(); g.moveTo(x * w, y0 - 1); g.lineTo(x * w * 1.06, y1 + 1); g.stroke() }
-      g.restore()
-      g.strokeStyle = dark; g.lineWidth = 1.7; g.beginPath(); shape(); g.stroke()
+      const w = mw * m
+      line(2.7, () => { g.moveTo(-w * 0.8, mh * 0.6); g.quadraticCurveTo(-w * 0.42, -mh * 0.42, 0, -mh * 0.4); g.quadraticCurveTo(w * 0.42, -mh * 0.42, w * 0.8, mh * 0.6) })
+      line(1.2, () => { g.moveTo(-w * 0.26, mh * 0.72); g.quadraticCurveTo(0, mh * 0.5, w * 0.26, mh * 0.72) })
     }
     // (item 1827: shouting: wide at its foot, the teeth above and a line of them below)
     else if (face === 'rage') {

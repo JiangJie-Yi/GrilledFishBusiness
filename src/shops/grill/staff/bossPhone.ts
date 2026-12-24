@@ -12,6 +12,7 @@ import type { Lang } from '@/data/i18n'
 import { type BossPhoneFace, type Catch, bossPhoneFace, phoneDrawn, phonePainted, phoneRepaint } from '@/game/staff/bossPhone'
 import { type Clock, dateAt, hhmm } from '@/game/world/clock'
 import type { Sky } from '@/game/world/weather'
+import { outDamp } from '@/game/world/roomGauge'
 import { PHONE, phonePieces } from '@/scene/people/phoneLook'
 import {
   type C, beerPhoto, bell, bookmark, box, chevronLeft, clipText, dot, dots, downArrow, fillPoly, fishPhoto, fishShape, fontOf, heart, homeBar, house,
@@ -564,7 +565,7 @@ const APPS: Record<BossPhoneApp, App> = {
       })
       // (how damp it is, the wind)
       // (item 1686: a typhoon's, damp through and a gale)
-      const wet = d0.sky === 'typhoon' ? 96 : d0.sky === 'rain' ? 88 : d0.sky === 'thunder' ? 82 : d0.sky === 'cloudy' ? 71 : 56, wind = (d0.sky === 'typhoon' ? 17 : 2) + Math.floor(seq(ck.day)() * 4)
+      const wet = outDamp(d0.sky), wind = (d0.sky === 'typhoon' ? 17 : 2) + Math.floor(seq(ck.day)() * 4)
       box(c, 12, 552, 112, 84, 14, 'rgba(255,255,255,0.16)'); box(c, 132, 552, 112, 84, 14, 'rgba(255,255,255,0.16)')
       text(c, t.humid, 24, 570, 9, 'rgba(255,255,255,0.8)', { weight: 700 }); text(c, `${wet}%`, 24, 600, 22, '#ffffff', { weight: 700 })
       text(c, t.wind, 144, 570, 9, 'rgba(255,255,255,0.8)', { weight: 700 }); text(c, `${wind} m/s`, 144, 600, 20, '#ffffff', { weight: 700 })

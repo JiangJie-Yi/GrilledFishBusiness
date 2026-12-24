@@ -473,6 +473,13 @@ const FRIDGE_READOUT = (() => {
   t.colorSpace = THREE.SRGBColorSpace
   return t
 })()
+/** the display it's on: a small dark case on the door's top rail, the picture on its face, its sides the picture's dark corner */
+const READOUT = { w: 0.084, h: 0.042, deep: 0.007 }
+const READOUT_GEO = (() => {
+  const g = new THREE.BoxGeometry(READOUT.w, READOUT.h, READOUT.deep), uv = g.attributes.uv, n = g.attributes.normal
+  for (let i = 0; i < uv.count; i++) if (n.getZ(i) < 0.5) uv.setXY(i, 0.02, 0.03)
+  return g
+})()
 /** how bright a cupboard's lamp is, its doors open */
 const CUBBY_LAMP = 3.2
 /** (item 1128) the lamp this far in behind its glass, aimed at the kitchen's floor this far out before it */
@@ -631,13 +638,6 @@ function CubbyDoors({ along: [a0, a1], hinge, front = COOK_TABLE.lay[1] - 0.11, 
               <meshToonMaterial color="#eef2f5" />
             </mesh>
           })()}
-          {/* (its display, on the header above its doors: what it's keeping at) */}
-          {FRIDGE_READOUT && (
-            <mesh position={[span / 2 - 0.16, -0.19, 0.0515]}>
-              <planeGeometry args={[0.1, 0.05]} />
-              <meshBasicMaterial map={FRIDGE_READOUT} toneMapped={false} />
-            </mesh>
-          )}
           {/* (and the cold that spills out over its sill as its doors open, falling to the floor and rolling out across it) */}
           <group position={[0, floor, 0.03]}>
             <ColdMist width={span * 0.8} drop={bottom - floor + 0.16} reach={0.7} level={cold} opacity={0.28} />
@@ -680,6 +680,14 @@ function CubbyDoors({ along: [a0, a1], hinge, front = COOK_TABLE.lay[1] - 0.11, 
             ))}
             </StaticBatch>
           </group>
+          {/* (what the fridge is keeping at, on the right-hand door's top rail: it swings with the door. Item 1896, the owner's 「這數字怎浮空」: it was on
+              the header over the doors, and stayed where it was when the table was lowered and the header cut down (item 1085), in the air before
+              the doors, and in the middle of the opening once they were open) */}
+          {lit && sd > 0 && FRIDGE_READOUT && (
+            <mesh name={`CubbyReadout-${side}`} position={[-0.16, top - 0.034, 0.016 + READOUT.deep / 2]} geometry={READOUT_GEO}>
+              <meshBasicMaterial map={FRIDGE_READOUT} toneMapped={false} />
+            </mesh>
+          )}
           {/* (the pull: a small oval let into the stile near the free edge, dark inside) */}
           {/* (item 1379: named, where the second cook's hand takes hold of it: roasting/crew's cubbyPull) */}
           <mesh name="cubby-pull" position={[-sd * (W - 0.032), bottom + H * 0.55, 0.0172]} scale={[0.6, 1, 1]}>

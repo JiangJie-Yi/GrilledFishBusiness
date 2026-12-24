@@ -85,9 +85,9 @@ body.be-tool .char-dock { right: calc(var(--bt-right) + 12px); top: calc(var(--b
 .char-sec { flex: none; padding: 9px 12px 12px; border-top: 1px solid var(--line); }
 .char-sec h4 { display: flex; justify-content: space-between; gap: 10px; margin: 0 0 8px; color: #cfcfcf; font-size: 12px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
 .char-sec h4 span { color: var(--mark); font-weight: 500; }
-/* (the crew's thirteen five to a row; a customer's four across) */
+/* (the crew's fifteen five to a row; a customer's six, three to a row (item 1901)) */
 .char-faces { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
-.char-faces.is-few { grid-template-columns: repeat(4, 1fr); }
+.char-faces.is-few { grid-template-columns: repeat(3, 1fr); }
 .char-face { display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 9px; overflow: hidden; background: radial-gradient(ellipse at 50% 30%, #645c55, #3a3532 82%); transition: background 0.12s; }
 .char-face canvas { display: block; width: 100%; height: 100%; }
 .char-face:hover { background: radial-gradient(ellipse at 50% 30%, #83786e, #4e4743 82%); }

@@ -30,7 +30,7 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, type CrewFace, type FaceKind } from './faceSheet'
 import { act as actOut, BESIDE, FaceOnly, HELD_DIP, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, pressed, sight, tinted, upright, washHead, type Actor, type Gloom, type HeadSkin } from './moodPose'
-import { ACT_OF_FACE, crewCue, noCue } from '@/game/staff/moodCues'
+import { ACT_OF_FACE, crewCue, noCue, sizeOfFace } from '@/game/staff/moodCues'
 import { faceNow, gladShows, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, LATE, ON_DUTY, OWNER_AT, RUSH, SHOP, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
 import { CALL_MS, crashNear, dozeStep, dozing, freshDoze, nodDroop, STAFF_DOZE, tillCalls, wakeOf, type DozeIn, type DozePhase, type DozeState, type Watch } from '@/game/staff/doze'
@@ -1407,7 +1407,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // till's keys, their hands stay at it; bent to the floor, on the stair, only the head. How they're drawn alone: their work goes on)
     // (a cook who helps out on the floor has a figure there too, one of the two hidden: that one at whatever the one that's seen is at (moodPose's `as`))
     const A = (actor.current ??= newActor(seed, viewer ? null : id))
-    if (viewer) { CUE.mood = faceAsked && !acting ? ACT_OF_FACE[faceAsked] ?? null : null; CUE.size = 1; if (!faceOnly) pressed(A, faceAsked ?? null, now / 1000) }
+    if (viewer) { CUE.mood = faceAsked && !acting ? ACT_OF_FACE[faceAsked] ?? null : null; CUE.size = sizeOfFace(faceAsked); if (!faceOnly) pressed(A, faceAsked ?? null, now / 1000) }
     else if (asked || !inRoom || asleep || nap === 'doze') CUE.mood = null
     else {
       const told = SCOLD_NOW.size ? SCOLD_NOW.get(id) : undefined

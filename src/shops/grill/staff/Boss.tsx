@@ -85,6 +85,7 @@ import { safeClear, safeDropS, safeGo, safeLate, safeNext, safeRewind, safeStart
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { CUFF_PART, reachArm, sleeveCuff } from '@/scene/people/sleeves'
 import { strokeHand } from '@/game/world/catPet'
+import { LAY_TIP, layTurn } from '@/scene/people/layHand'
 import { hugAt } from '@/shops/grill/guestbar/catMoves'
 import { FEED_ORDER, FEED_TALK, FETCH_ORDER, LET_GO, FEED_BEAT, RUB, RUB_NEAR, STROKES, TAKE_AT, WATCH_MOST, beatAt, catSeenDue, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, plateUp, rubHand, type FeedBeat } from '@/game/world/catFeed'
 import { FISH_K, FISH_URL, makeCatFish } from '@/shops/grill/guestbar/catFish'
@@ -109,6 +110,7 @@ import { HOOD_CORD } from '@/shops/grill/decor/hoodCord'
 import { switchHood } from '@/shops/grill/decor/hearthLamp'
 import { onPhone } from '@/shops/grill/till/phoneState'
 import { ownerLook } from './closedTalk'
+import { LEDGER, LEDGER_FACE, PEN_LEN } from './bossLedger'
 import { easeBossPhone, flickBossPhone, makeBossPhone, openBossPhone, paintBossPhone } from './bossPhone'
 import { heardAt } from '@/game/staff/crewMood'
 import { crewLoud, crewPace, holdFor, mouthAt, mouthOf, typedMs, type Syllable } from '@/game/world/speechPace'
@@ -265,8 +267,8 @@ const PROBE_GAP = 0.25
 const STEP_UP = 0.08
 import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, SQUASH_S, type CrewFace } from '@/scene/people/faceSheet'
 import { act as actOut, BESIDE, dropAct, FaceOnly, headGive, HELD_DIP, heightsOn, layBody, layHand, newActor, newRoom, newWash, plainHead, pressed, sight, tinted, upright, washHead, type Actor, type HeadSkin, type Room } from '@/scene/people/moodPose'
-import { ACT_OF_FACE, bossCue, LIKED, LIKED_NEWS, noCue, quietly } from '@/game/staff/moodCues'
-import { crossNow } from '@/game/staff/scold'
+import { ACT_OF_FACE, bossCue, LIKED, LIKED_NEWS, noCue, quietly, sizeOfFace } from '@/game/staff/moodCues'
+import { crossNow, ragingNow } from '@/game/staff/scold'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
 import { faceNow, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import type { Acting } from '@/game/staff/acting'
@@ -1136,7 +1138,9 @@ type CatTrip = { since: number; stand: THREE.Vector3; yaw: number; t: number; gr
    * past them), and one of its units out to the street */
   door: { at: THREE.Vector3; out: THREE.Vector3 }
   /** (item 1733) the shop's way in on his way, slid open and shut behind him by his free hand, the plate in his other (staff/frontDoorHand) */
-  gate?: FrontGate }
+  gate?: FrontGate
+  /** (item 1893) how far he's come up to the cat to stroke it as it eats (0..1: PET_NEAR, PET_LEAN, PET_TURN) */
+  near?: number }
 /** (item 1204) not off to a cat again (called back, or it went) for this long (ms); how long after its first call he goes (ms: he's heard a
  * call or two first); how long he takes over the plate off his table (s), his hands on it GRAB_AT into it; (item 1225) how long he takes
  * over putting it back down there, home (s: off his hands 1 - GRAB_AT into it); half of either his hands' way out to it or back from it
@@ -1307,15 +1311,33 @@ function keptThrough(p: THREE.Vector3, par: THREE.Object3D | null) {
 }
 /** (item 1321) how his hands are on the plate as catPalms has them this frame: `w` of the way from over its near half (as they hang) to
  * either side of it, turned in to its rim; `sR`, `sL` out from its middle to each, flat (the world's) */
-const GRIP_POSE = { w: 0, sR: new THREE.Vector3(1, 0, 0), sL: new THREE.Vector3(-1, 0, 0) }
+/** (item 1893) and each (R BossHandR, L BossHandL) `k` of the way to lying flat on what it's on: its fingers the way his arm comes to it (`d`, flat, the
+ * world's) tipped down `tip`, its palm down (`up`: up, under his plate) */
+type HandLie = { k: number; d: THREE.Vector3; tip: number; up: boolean }
+const newLie = (): HandLie => ({ k: 0, d: new THREE.Vector3(0, 0, 1), tip: 0, up: false })
+const GRIP_POSE = { w: 0, sR: new THREE.Vector3(1, 0, 0), sL: new THREE.Vector3(-1, 0, 0), R: newLie(), L: newLie() }
 /** (item 1204) his hands on his knees crouched (forward of his middle, out either side, over the ground); stroking the cat, how far over the
- * tops of its head and its back his palm's middle goes (his mitten's lower edge 0.136 under it: on its fur, pressed in a little; over its
- * head a little higher, its ears' tips 0.03 over its crown under his mitten; measured, tests/e2e/_catfeed1204.mjs), how much of each stroke's
- * along it (the rest lifted back over it to its head) and how high it's lifted back */
-const KNEE_F = 0.55, KNEE_X = 0.26, KNEE_UP = 0.6, PET_UP_HEAD = 0.15, PET_UP_BACK = 0.13, PET_ALONG = 0.6, PET_LIFT = 0.07
+ * tops of its head and its back his palm's middle goes (item 1893: his hand flat on it, half as thick as it is long: 0.074 from its middle to its
+ * palm's face, pressed in a little; over its head a little higher, its ears' tips 0.03 over its crown), how much of each stroke's along it (the
+ * rest lifted back over it to its head) and how high it's lifted back. Item 1893: his hands down on his knees (0.6 up, they were at his chest, their
+ * wrists bent double), KNEE_TIP down along them as his arms come down to them */
+const KNEE_F = 0.55, KNEE_X = 0.28, KNEE_UP = 0.4, KNEE_TIP = 0.75, PET_UP_HEAD = 0.09, PET_UP_BACK = 0.07, PET_ALONG = 0.6, PET_LIFT = 0.05
+/**
+ * (item 1893, the owner's 「老闆在摸貓的時候，手怪怪的」, a picture of him stroking it as it eats: his arm out level like a pipe, his hand hung square
+ * off its end) The plate between them, his shoulder was 0.8 to 1 m from its neck: item 1851 drew his sleeve out to 2.7 to 4.3 times its length to
+ * reach it, his mitten still hung straight down. Now he comes as near as the plate lets him (PET_NEAR, the world's: his belly to its rim), bends
+ * over it (PET_LEAN more, radians) and turns with that shoulder leading (PET_TURN, radians), the hand on the shop's side, so his face is to the
+ * street; strokes it from its head to its nape, no further back (PET_FAR of the way to between its shoulders); his hand flat on it (scene/people/layHand).
+ * How long he's coming to it and going back (PET_IN, s); how much of his body's turn his head keeps from (HEAD_TO)
+ */
+const PET_NEAR = 0.1, PET_LEAN = 0.18, PET_TURN = 0.7, PET_FAR = 0.45, PET_IN = 0.55, HEAD_TO = 0.85
+/** where his shoulder is, crouched so: forward of his middle, out to its side (the world's) */
+const PET_SHOULDER = [0.25, 0.33] as const
+/** (item 1893) which of his hands strokes the cat being fed, the one on the shop's side: 1 BossHandL (he turns to his BossHandR's side), -1 BossHandR */
+const catLead = () => (CAT_FEED.toCat.z * CAT_FEED.street.x - CAT_FEED.toCat.x * CAT_FEED.street.z > 0 ? 1 : -1)
 /** (item 1367) rubbing its belly as it lies on its back for him: how far over its belly's middle his palm's middle goes (his mitten on its
  * fur, as on its back) and how wide his hand's rounds are (the world's) */
-const PET_UP_BELLY = 0.12
+const PET_UP_BELLY = 0.07
 /** (item 1851) how far his hand goes down its belly in a stroke, from its chest (the world's), how high it's lifted back, how much further forward he
  * bends over it (radians); the plate meanwhile in his left hand out by his knee: to its side, forward, up off the street, and how far of the way out his
  * hand is as he starts nearer (the plate out of his way first) */
@@ -1328,8 +1350,8 @@ const RUB_NOW = { k: 1, t: 0 }
 const CAT_F = new THREE.Vector3(), CAT_SIDE = new THREE.Vector3(), CAT_FEET = new THREE.Vector3(), CAT_REST_R = new THREE.Vector3(), CAT_REST_L = new THREE.Vector3()
 const CAT_CARRY = new THREE.Vector3(), CAT_KNEE_R = new THREE.Vector3(), CAT_KNEE_L = new THREE.Vector3()
 /** (item 1733) the plate in his left hand at the door: drawn over to that side and in toward him (the world's), his palm under its middle
- * (UNDER_D under its foot's middle, his mitten's own half) */
-const ONE_SIDE = 0.1, ONE_IN = 0.05, UNDER_D = 0.035
+ * (UNDER_D under its foot's middle; item 1893: his palm up under it, its middle so far under its face; it hung square off his arm there, up through the plate) */
+const ONE_SIDE = 0.1, ONE_IN = 0.05, UNDER_D = 0.068
 const CAT_ONE = new THREE.Vector3(), CAT_UNDER = new THREE.Vector3(), GATE_HAND = new THREE.Vector3()
 const CAT_HERE = new THREE.Vector3(), CAT_F0 = new THREE.Vector3(), CAT_R0 = new THREE.Vector3(), CAT_STAND = new THREE.Vector3()
 const CAT_A = new THREE.Vector3(), CAT_B = new THREE.Vector3(), CAT_C = new THREE.Vector3(), CAT_GR = new THREE.Vector3(), CAT_GL = new THREE.Vector3()
@@ -1806,43 +1828,19 @@ const PHONE_TIP = 0.55
 /** (item 1541) how long he looks at the top of the page before he flicks on down it, seconds: past the moment he reads it out (3.2 s in) */
 const PHONE_READ = 3.6
 /**
- * (item 1238, the owner's 「閉店時，有人物在店內時，應該要找事做。」) his order book: the shop shut, the day's buying and the night's takings gone
- * over in it (game/staff/bossChores' shutAct), held open in his left hand before his chest, its page tipped up to his eyes, a pen in his right
- * writing down it. A ledger's indigo cloth cover a little larger than its page, the page ruled, a red margin, a column of figures down it;
- * the pen black. In the scene from the first, hidden: its programs made with the rest at loading (warmLater), as his phone's
+ * (item 1238, the owner's 「閉店時，有人物在店內時，應該要找事做。」) his account book (staff/bossLedger): the shop shut, the day's buying and the night's
+ * takings gone over in it (game/staff/bossChores' shutAct), a pen in his right hand writing down it. (Item 1898, the owner's 「老闆手上用的是甚麼?」: a
+ * slab stood on his hand, his hand through its page) open on his left palm, laid up under its spine, its fingers up along its back (BOOK_LIE), its
+ * pages tipped up to his eyes. In his own frame: where its middle's held (BOOK_AT), its way up (away from him), the way out of its pages (up to him), across
+ * them to his right; the pen's way from its nib up into his hand, and how far along it his palm's middle is; his palm's middle so far under the book's
+ * back and so far toward its foot
  */
-const BOOK_W = 0.15, BOOK_H = 0.2, BOOK_D = 0.012
-const BOOK_COVER_GEO = new THREE.BoxGeometry(BOOK_W, BOOK_H, BOOK_D)
-const BOOK_PAGE_GEO = new THREE.PlaneGeometry(BOOK_W * 0.9, BOOK_H * 0.92)
-const BOOK_COVER_MAT = new THREE.MeshToonMaterial({ color: '#2f3a5a' })
-const BOOK_PAGE = (() => {
-  if (typeof document === 'undefined') return null
-  const W = 48, H = 64, c = document.createElement('canvas')
-  c.width = W; c.height = H
-  const g = c.getContext('2d')!
-  g.fillStyle = '#f3ecd9'; g.fillRect(0, 0, W, H)
-  g.fillStyle = '#cfc5ad'
-  for (let y = 8; y < H - 2; y += 6) g.fillRect(3, y, W - 6, 1)
-  g.fillStyle = '#b4503c'; g.fillRect(11, 3, 1, H - 6)
-  // (a word and its figures to each line, in his hand: the lengths varied)
-  g.fillStyle = '#3a3a46'
-  for (let y = 5, k = 0; y < H - 6; y += 6, k++) { g.fillRect(14, y, 9 + ((k * 7) % 10), 2); g.fillRect(W - 15, y, 7 + ((k * 5) % 6), 2) }
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
-})()
-const BOOK_PAGE_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: BOOK_PAGE })
-const PEN_LEN = 0.1
-const PEN_GEO = new THREE.BoxGeometry(0.008, PEN_LEN, 0.008)
-const PEN_MAT = new THREE.MeshToonMaterial({ color: '#1f2128' })
-if (typeof document !== 'undefined') { const g = new THREE.Group(); g.add(new THREE.Mesh(BOOK_COVER_GEO, BOOK_COVER_MAT), new THREE.Mesh(BOOK_PAGE_GEO, BOOK_PAGE_MAT), new THREE.Mesh(PEN_GEO, PEN_MAT)); warmLater(g) }
-/** where the book sits on his left palm (its foot in it, lifted along the page toward its middle) and how far it's tipped back to his eyes;
- * the pen in his right palm, its tip down at the page, leaning back over his knuckles */
-const BOOK_IN_PALM = new THREE.Vector3(0.02, 0.085, -0.02)
-const BOOK_TIP = -0.7
-/** the page's way up (its own y, tipped back BOOK_TIP and turned to him), in his frame: up and away from him */
-const BOOK_UP_Y = Math.cos(BOOK_TIP), BOOK_UP_Z = -Math.sin(BOOK_TIP)
-const PEN_IN_PALM = new THREE.Vector3(0, 0.035, 0)
+const BOOK_TIP = -0.7, BOOK_AT = new THREE.Vector3(0.02, 0.6, 0.36), BOOK_X = new THREE.Vector3(-1, 0, 0)
+const BOOK_UP = new THREE.Vector3(0, Math.cos(BOOK_TIP), -Math.sin(BOOK_TIP)), BOOK_N = new THREE.Vector3(0, -Math.sin(BOOK_TIP), -Math.cos(BOOK_TIP))
+const BOOK_UNDER = 0.042, BOOK_LOW = 0.035
+const PEN_WAY = BOOK_N.clone().multiplyScalar(0.72).addScaledVector(BOOK_UP, -0.42).addScaledVector(BOOK_X, 0.5).normalize(), PEN_HELD = 0.085
+const PEN_TURN = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), PEN_WAY)
+const BOOK_LIE: HandLie = { k: 1, d: new THREE.Vector3(0, 0, 1), tip: BOOK_TIP - 0.17, up: true }, BOOK_W = new THREE.Vector3()
 /** (item 1238) whether any of his staff are in the shop just now: come in (or on their way in) and not yet gone home (game/world/shopState's
  * ON_DUTY: begun afresh as the day's getting ready begins, each out as they go) */
 function crewInShop() {
@@ -1889,30 +1887,36 @@ function palmAtRest(bone: THREE.Object3D, palm: THREE.Vector3, out: THREE.Vector
 }
 /** (item 1321) scratch for gripTurn */
 const TURN_Q = new THREE.Quaternion(), TURN_P = new THREE.Quaternion(), TURN_M = new THREE.Matrix4(), TURN_N = new THREE.Vector3(), TURN_T = new THREE.Vector3()
-const TURN_X = new THREE.Vector3(), TURN_Y = new THREE.Vector3(), TURN_A = new THREE.Vector3()
+const TURN_X = new THREE.Vector3(), TURN_Y = new THREE.Vector3(), TURN_A = new THREE.Vector3(), TURN_G = new THREE.Quaternion()
 /**
  * (item 1321) a hand's bone turned toward `w` of the way to holding the cat's plate's rim beside it (`s`: out from the plate's middle to it,
  * flat, the world's; `thumb`, which way along its own x its thumb is as it hangs): its palm in to the rim tipped up GRIP_SIDE_TIP, its thumb
  * up (a little out), its fingers down beside and under the rim; eased there (`rate` a second), about its palm's middle (the bone's at his
  * middle, the mitten well out from it: the bone moved by what the turn would move the palm by). Not holding it, back to as it hangs
+ * (item 1893) `lie`: from there, its `k` of the way to lying flat on the cat, his knee or under the plate, its fingers along his arm's way (layTurn)
  */
-function gripTurn(bone: THREE.Object3D, palm: THREE.Vector3, w: number, s: THREE.Vector3, thumb: number, rate: number) {
-  const p = bone.parent
+function gripTurn(bone: THREE.Object3D, palm: THREE.Vector3, w: number, s: THREE.Vector3, thumb: number, rate: number, lie?: HandLie) {
+  const p = bone.parent, lay = lie?.k ?? 0
   if (!p) return
-  if (w > 1e-4) {
-    const ct = Math.cos(GRIP_SIDE_TIP), st = Math.sin(GRIP_SIDE_TIP)
-    // (its palm (its own z) in and a little up; its thumb's side of its own x up and a little out; its own y (to its wrist) z × x)
-    const n = TURN_N.copy(s).multiplyScalar(-ct).addScaledVector(UP, st)
-    const x = TURN_T.copy(UP).multiplyScalar(ct).addScaledVector(s, st).multiplyScalar(thumb)
-    TURN_Q.setFromRotationMatrix(TURN_M.makeBasis(x, TURN_Y.crossVectors(n, x), n))
+  if (w > 1e-4 || lay > 1e-4) {
     p.updateWorldMatrix(true, false)
-    TURN_Q.premultiply(p.getWorldQuaternion(TURN_P).invert())
-    TURN_Q.copy(TURN_P.identity().slerp(TURN_Q, w))
+    p.getWorldQuaternion(TURN_P).invert()
+    TURN_Q.identity()
+    if (w > 1e-4) {
+      const ct = Math.cos(GRIP_SIDE_TIP), st = Math.sin(GRIP_SIDE_TIP)
+      // (its palm (its own z) in and a little up; its thumb's side of its own x up and a little out; its own y (to its wrist) z × x)
+      const n = TURN_N.copy(s).multiplyScalar(-ct).addScaledVector(UP, st)
+      const x = TURN_T.copy(UP).multiplyScalar(ct).addScaledVector(s, st).multiplyScalar(thumb)
+      TURN_Q.slerp(TURN_G.setFromRotationMatrix(TURN_M.makeBasis(x, TURN_Y.crossVectors(n, x), n)).premultiply(TURN_P), w)
+    }
+    if (lay > 1e-4) {
+      TURN_Q.slerp(layTurn(lie!.d, TURN_G, lie!.tip, lie!.up).premultiply(TURN_P), lay)
+    }
   } else if (bone.quaternion.w > 1 - 1e-7) return
   else TURN_Q.identity()
   const a = TURN_A.copy(palm).multiply(bone.scale).applyQuaternion(bone.quaternion)
   bone.quaternion.slerp(TURN_Q, Math.min(1, rate))
-  if (w <= 1e-4 && bone.quaternion.angleTo(TURN_Q) < 1e-3) bone.quaternion.identity()
+  if (w <= 1e-4 && lay <= 1e-4 && bone.quaternion.angleTo(TURN_Q) < 1e-3) bone.quaternion.identity()
   bone.position.add(a).sub(TURN_X.copy(palm).multiply(bone.scale).applyQuaternion(bone.quaternion))
 }
 export const BOSS_DRINK = { at: null as THREE.Vector3 | null, id: null as DrinkId | null, item: null as unknown, arrived: false, since: 0 }
@@ -1938,8 +1942,9 @@ const ACT_ROOM = newRoom(), ACT_WHOLE = newRoom(1), BOSS_TALL = 0.97, BOSS_JOLT 
 /** what he's feeling just now (moodCues' bossCue): `asked` a face put on him, `at` where he is, `a` what he's acted out so far */
 function bossFeels(asked: CrewFace | null, at: THREE.Object3D, a: Actor) {
   const now = performance.now(), jolt = (now - THUNDER_JOLT.at) / 1000 - BOSS_JOLT[0]
-  CUE_IN.asked = asked ?? (crossNow(now) ? 'mad' : null)
+  CUE_IN.asked = asked ?? (ragingNow(now) ? 'rage' : crossNow(now) ? 'mad' : null)
   CUE_IN.fret = now < FRET.until
+  CUE_IN.deep = FRET.deep
   CUE_IN.glad = now - BOSS_FX.joyAt < 2000
   CUE_IN.rushed = heardRush(now, at)
   CUE_IN.liked = now - LIKED.at > LIKED_NEWS[0] * 1000 && now - LIKED.at < LIKED_NEWS[1] * 1000
@@ -1949,8 +1954,8 @@ function bossFeels(asked: CrewFace | null, at: THREE.Object3D, a: Actor) {
   CUE_IN.cheered = now / 1000 - Math.max(a.s.last.joy ?? -1e9, a.s.last.smile ?? -1e9)
   return bossCue(CUE_IN, CUE)
 }
-/** (item 1827) a worry of the money's on his lips, till when (performance.now()) */
-const FRET = { until: 0 }
+/** (item 1827) a worry of the money's on his lips, till when (performance.now()); `deep` (item 1901) with the shop as far in the red as worries him wholly */
+const FRET = { until: 0, deep: false }
 /** the parts of a copy of him that act it out, found once (his moustache's place as it's found: before anything's turned it) */
 type ActParts = { head?: THREE.Object3D; tache?: THREE.Object3D; both: THREE.Object3D[]; handL?: THREE.Object3D; handR?: THREE.Object3D; tacheX: number; tacheZ: number }
 const actParts = (model: THREE.Object3D) => (model.userData.actParts ??= ((): ActParts => {
@@ -2322,7 +2327,7 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting, join
     if (shown) {
       // (none of it under a motion in the editor, item 1828)
       if (played) dropAct(A)
-      if (waistFan) { CUE.mood = played ? null : ACT_OF_FACE[want] ?? null; CUE.size = 1; if (!faceOnly) pressed(A, want, performance.now() / 1000) } else if (VIEW_NOW.id === 'boss') CUE.mood = null
+      if (waistFan) { CUE.mood = played ? null : ACT_OF_FACE[want] ?? null; CUE.size = sizeOfFace(want); if (!faceOnly) pressed(A, want, performance.now() / 1000) } else if (VIEW_NOW.id === 'boss') CUE.mood = null
       else bossFeels(FELT.has(want) ? want : null, obj, A)
       obj.userData.actor = A
       if (!waistFan) CUE.mood = quietly(CUE.mood, shown.spin > 0, A.want)
@@ -2421,7 +2426,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   // (his order book (item 1238): it and his pen; whether it's out, when he last said something off it; whether his staff are in, looked at
   // twice a second)
   const bookRef = useRef<THREE.Group>(null)
-  const penRef = useRef<THREE.Mesh>(null)
+  const penRef = useRef<THREE.Group>(null)
   const bookNow = useRef({ on: false, saidAt: -1e9 })
   // (what he said last off his phone and over his book: not the same again next time (item 1516))
   const saidLast = useRef({ phone: '', book: '' })
@@ -2500,6 +2505,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         setBossExpression(WORRY_LINES[wi].face ?? 'tired', typedMs(text, crewPace('owner')) / 1000 + WORRY_FACE_AFTER)
         // (item 1827: and in tears over it now and then)
         FRET.until = performance.now() + 1500
+        FRET.deep = w >= 1
       } else text = nervousLine(bossLineText(s, i, lang), lang, w, Math.random(), Math.random())
       setSayAsIs({ text, key: ++n })
       OWNER_CHAT.selfAt = performance.now()
@@ -3252,7 +3258,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
    */
   const catPalms = (ct: CatTrip, phase: BedTrip['phase'], swing: number, r: THREE.Vector3, l: THREE.Vector3) => {
     PLATE_HELD.on = false
-    GRIP_POSE.w = 0
+    GRIP_POSE.w = GRIP_POSE.R.k = GRIP_POSE.L.k = 0
     const m = mover.current, hr = parts.handR, hl = parts.handL
     if (!m || !hr || !hl || !palm.current || !palmL.current) return false
     const restR = palmAtRest(hr, palm.current, CAT_REST_R), restL = palmAtRest(hl, palmL.current, CAT_REST_L)
@@ -3266,6 +3272,13 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     carry.y = (restR.y + restL.y) / 2 + PLATE_UP + PLATE_BOB * Math.abs(swing)
     if (hi > 0) carry.y += (Math.max(carry.y, OWNER_GRILL.top + TABLE_HIGH) - carry.y) * hi
     const ease = (k: number) => easeIO(THREE.MathUtils.clamp(k, 0, 1))
+    // (item 1893: that hand where it is now `k` of the way to lying flat there, its fingers the way his arm comes to it from his shoulder on its side)
+    const lies = (left: boolean, k: number, tip: number, up = false) => {
+      const p = left ? GRIP_POSE.L : GRIP_POSE.R
+      p.k = k; p.tip = tip; p.up = up
+      p.d.copy(left ? l : r).sub(feet).addScaledVector(f, -PET_SHOULDER[0]).addScaledVector(side, left ? PET_SHOULDER[1] : -PET_SHOULDER[1]).setY(0)
+      if (p.d.lengthSq() < 1e-6) p.d.copy(f); else p.d.normalize()
+    }
     // (his palms on the plate either side, its foot's middle at `c`: CAT_GR, CAT_GL; out from its middle to them, CAT_DR, CAT_DL. Item 1321:
     // `gw` of the way from over its near half to either side of it, turned in to its rim (GRIP_POSE); hung down beside it as far as `street`
     // lets them (the street's height, out with the cat; null: nothing under it near)
@@ -3346,6 +3359,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           const c1 = CAT_ONE.copy(carry).addScaledVector(side, -ONE_SIDE * e1).addScaledVector(f, -ONE_IN * e1)
           hold(c1, yaw)
           l.lerp(CAT_UNDER.copy(c1).addScaledVector(UP, -UNDER_D), e1)
+          lies(true, e1, 0, true)
           r.lerp(restR, e1)
           GRIP_POSE.w = gw * (1 - e1)
           if (g.hand > 0) r.lerp(GATE_HAND.copy(g.at), ease(g.hand))
@@ -3367,50 +3381,59 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const spot = CAT_FEED.plateAt
     const { beat, k } = feedBeat(ct.t, ct.order)
     const e = ease(k)
+    // (item 1893: both on his knees, `w` of the way to lying there; and the one that strokes it (catLead) out `w` of the way to `to` from his knee, or from
+    // the plate he's holding (`knee` false), lying flat on it as it comes)
+    const onKnees = (w: number) => { lies(false, w, KNEE_TIP); lies(true, w, KNEE_TIP) }
+    const far = catLead() > 0, toFur = (to: THREE.Vector3, w: number, knee: boolean) => {
+      (far ? l : r).lerp(to, w)
+      lies(far, knee ? 1 : w, knee ? KNEE_TIP + (LAY_TIP - KNEE_TIP) * w : LAY_TIP)
+    }
     if (beat === 'kneel') {
       if (ct.has) hold(CAT_A.copy(carry).lerp(CAT_B.copy(spot).addScaledVector(UP, PRESENT_H), e), yaw)
-      else { r.copy(restR).lerp(kneeR, e); l.copy(restL).lerp(kneeL, e) }
+      else { r.copy(restR).lerp(kneeR, e); l.copy(restL).lerp(kneeL, e); onKnees(e) }
     } else if (beat === 'put') {
       if (k < LET_GO && ct.has) { const u = ease(k / LET_GO); hold(CAT_A.copy(spot).addScaledVector(UP, PRESENT_H * (1 - u)), CAT_Q.copy(yaw).slerp(CAT_FEED.plateQ, u)) }
       else off(spot, ease((k - LET_GO) / (1 - LET_GO)))
-    } else if (beat === 'wait') { off(spot, 1); r.lerp(kneeR, e); l.lerp(kneeL, e) }
+    } else if (beat === 'wait') { off(spot, 1); r.lerp(kneeR, e); l.lerp(kneeL, e); onKnees(e) }
     else if (beat === 'pet') {
-      // (STROKES strokes: from over its head along its back to between its shoulders, lifted back over it to its head; in from his knee to the
-      // first and back to it after the last)
+      // (STROKES strokes: from over its head to its nape (item 1893: it was on to between its shoulders, further than his arm goes), lifted back over
+      // it to its head; in from his knee to the first and back to it after the last)
       const n = k * STROKES, q = n - Math.floor(n)
-      const head = CAT_B.copy(CAT_FEED.head).addScaledVector(UP, PET_UP_HEAD), back = CAT_C.copy(CAT_FEED.back).addScaledVector(UP, PET_UP_BACK)
-      if (q < PET_ALONG) r.copy(head).lerp(back, easeIO(q / PET_ALONG))
-      else { const w = (q - PET_ALONG) / (1 - PET_ALONG); r.copy(back).lerp(head, easeIO(w)).addScaledVector(UP, PET_LIFT * Math.sin(Math.PI * w)) }
-      r.lerp(kneeR, 1 - easeIO(Math.min(1, n / 0.35, (STROKES - n) / 0.35)))
-      l.copy(kneeL)
-    } else if (beat === 'watch') { r.copy(kneeR); l.copy(kneeL) }
+      const head = CAT_B.copy(CAT_FEED.head).addScaledVector(UP, PET_UP_HEAD), nape = CAT_C.copy(CAT_FEED.head).lerp(CAT_FEED.back, PET_FAR).addScaledVector(UP, PET_UP_BACK)
+      const to = CAT_A
+      if (q < PET_ALONG) to.copy(head).lerp(nape, easeIO(q / PET_ALONG))
+      else { const w = (q - PET_ALONG) / (1 - PET_ALONG); to.copy(nape).lerp(head, easeIO(w)).addScaledVector(UP, PET_LIFT * Math.sin(Math.PI * w)) }
+      r.copy(kneeR); l.copy(kneeL); onKnees(1)
+      toFur(to, easeIO(Math.min(1, n / 0.35, (STROKES - n) / 0.35)), true)
+    } else if (beat === 'watch') { r.copy(kneeR); l.copy(kneeL); onKnees(1) }
     else if (beat === 'rub') {
       // (item 1367: rolled over for him, its belly up: his right hand out from his knee to it, rubbing it in small rounds, and back to his knee
       // (catFeed's rubHand); his left on its knee)
       // (item 1851: the way its fur lies: down from its chest, lifted back up, not round in rings; held nearly still while it has his hand between
-      // its paws. The plate, taken up, in his left hand by his knee, his palm under it)
+      // its paws. The plate, taken up, in his left hand by his knee, his palm under it; item 1893: whichever hand isn't the one that strokes it)
       const h = rubHand(k), q = h.round / (2 * Math.PI), s = strokeHand(q - Math.floor(q))
       RUB_NOW.t = k * FEED_BEAT.rub - RUB.reach * 0.85
       const free = 1 - 0.8 * hugAt(RUB_NOW)
       const belly = CAT_B.copy(CAT_FEED.belly).addScaledVector(UP, PET_UP_BELLY + RUB_LIFT * s.lift * free)
       belly.addScaledVector(f, RUB_ALONG * (s.along - 0.35) * free)
-      r.copy(kneeR); l.copy(kneeL)
+      r.copy(kneeR); l.copy(kneeL); onKnees(1)
       if (ct.has) {
         const lift = CAT_A.copy(spot).addScaledVector(UP, TAKE_LIFT), e1 = ease(h.out / 0.45)
-        CAT_ONE.copy(feet).addScaledVector(side, -SIDE_PLATE[0]).addScaledVector(f, SIDE_PLATE[1]); CAT_ONE.y = spot.y + SIDE_PLATE[2]
+        CAT_ONE.copy(feet).addScaledVector(side, far ? SIDE_PLATE[0] : -SIDE_PLATE[0]).addScaledVector(f, SIDE_PLATE[1]); CAT_ONE.y = spot.y + SIDE_PLATE[2]
         const at = lift.lerp(CAT_ONE, e1)
         hold(at, CAT_Q.copy(CAT_FEED.plateQ).slerp(yaw, e1))
-        l.lerp(CAT_UNDER.copy(at).addScaledVector(UP, -UNDER_D), e1)
+        ;(far ? r : l).lerp(CAT_UNDER.copy(at).addScaledVector(UP, -UNDER_D), e1)
+        lies(!far, e1, 0, true)
         GRIP_POSE.w = gw * (1 - e1)
       }
-      r.lerp(belly, h.out)
+      toFur(belly, h.out, !ct.has)
     }
     else if (beat === 'take') {
       // (out to it from his knees, a palm either side of it; up off the street with it)
-      if (k < TAKE_AT || !ct.has) toGrip(spot, kneeR, kneeL, ease(k / TAKE_AT))
+      if (k < TAKE_AT || !ct.has) { const w = ease(k / TAKE_AT); toGrip(spot, kneeR, kneeL, w); onKnees(1 - w) }
       else hold(CAT_A.copy(spot).addScaledVector(UP, TAKE_LIFT * ease((k - TAKE_AT) / (1 - TAKE_AT))), CAT_FEED.plateQ)
     } else if (ct.has) hold(CAT_A.copy(spot).addScaledVector(UP, TAKE_LIFT).lerp(carry, e), CAT_Q.copy(CAT_FEED.plateQ).slerp(yaw, e))
-    else { r.copy(kneeR).lerp(restR, e); l.copy(kneeL).lerp(restL, e) }
+    else { r.copy(kneeR).lerp(restR, e); l.copy(kneeL).lerp(restL, e); onKnees(1 - e) }
     return true
   }
   /**
@@ -4615,6 +4638,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           else if (k >= 1) tillHome(m.parent, s.x, s.y, s.z, bd)
         } else {
           s.x = tr.seat.x; s.z = tr.seat.z; s.y = tr.seat.y; s.yaw = tr.yaw
+          // (item 1899, the owner's 「老闆坐上椅子時會爆模型」: his chair where he drew it in, all the while he's at the drawer: with nobody's hand on it and
+          // no cashier in it, it went back in under the counter by itself 0.3 s after he sat down, 13 cm, its back into his)
+          holdChair(2)
           if (tr.stage === 'pre') {
             // (the drawer out for him (guestbar/register: TILL_COUNT.on), to the first compartment)
             tr.drawer = true
@@ -4683,12 +4709,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         if (ct.rubbed && ct.t >= beatAt('rub', order) + RUB.reach + RUB.rub) CAT_FEED.rubbed = true
         s.x = ct.stand.x; s.z = ct.stand.z; s.y = ct.stand.y
         // (item 1851: up to it as he reaches out to its belly, and back)
+        // (item 1893: and a little nearer as it eats, once it's stepping up to the plate, till he's stroked it; the shoulder of that hand leading)
         const nearer = hand ? rubNear(hand.out) : 0
-        if (nearer > 0 && m.parent) {
-          const to = m.parent.worldToLocal(CAT_B.copy(CAT_FEED.at)), w = (nearer * RUB_NEAR) / Math.max(RUB_NEAR, CAT_FEED.at.distanceTo(CAT_FEED.stand))
+        ct.near = THREE.MathUtils.clamp((ct.near ?? 0) + (feeding && !called && (at.beat === 'pet' || (at.beat === 'wait' && at.k > 0.4)) ? dt : -dt) / PET_IN, 0, 1)
+        const come = easeIO(ct.near), by = Math.max(nearer * RUB_NEAR, come * PET_NEAR)
+        if (by > 0 && m.parent) {
+          const to = m.parent.worldToLocal(CAT_B.copy(CAT_FEED.at)), w = by / Math.max(RUB_NEAR, CAT_FEED.at.distanceTo(CAT_FEED.stand))
           s.x += (to.x - s.x) * w; s.z += (to.z - s.z) * w
         }
-        toward(ct.yaw, 6)
+        toward(ct.yaw + catLead() * PET_TURN * Math.max(nearer, come), 6)
         if (feeding) {
           if (!CAT_FEED.call && !fishDown(ct.t) && ct.t < rise) ct.t = rise
           if (!CAT_FEED.call && fishDown(ct.t) && ct.t < take) ct.t = take
@@ -5904,11 +5933,13 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // legs bent), the joint between held where it comes down to: nothing of him goes forward into the street, his feet stay on it)
       else if (bd.phase === 'cat' && ct) {
         const c = easeIO(crouchOf(ct.t, ct.order)), near = feedBeat(ct.t, ct.order), over = near.beat === 'rub' ? rubNear(rubHand(near.k).out) : 0
-        const th = Math.max(CAT_LEAN * c + RUB_LEAN * over, b.rotation.x), sq = 1 - CAT_SQUAT * c, cs = Math.cos(th), sn = Math.sin(th)
+        const th = Math.max(CAT_LEAN * c + RUB_LEAN * over + PET_LEAN * easeIO(ct.near ?? 0), b.rotation.x), sq = 1 - CAT_SQUAT * c, cs = Math.cos(th), sn = Math.sin(th)
         b.rotation.x = th
         if (parts.hips) { parts.hips.rotation.x = -th; parts.hips.scale.set(1 + CAT_SQUAT * 0.5 * c, sq, 1 + CAT_SQUAT * 0.5 * c) }
         b.position.y += hipJ.y * (1 - cs) + hipJ.z * sn - hipJ.y * (1 - sq)
         b.position.z = hipJ.z * (1 - cs) - hipJ.y * sn
+        // (item 1893: turned from it, that shoulder leading, his face still to it)
+        turn = -HEAD_TO * Math.atan2(Math.sin(s.yaw - ct.yaw), Math.cos(s.yaw - ct.yaw)) * c
       }
     }
     // (item 1827, the owner's 「3D 人物，表情變化不太明顯，請做得活潑一點」: what's come over him acted out (game/staff/moodCues' bossCue,
@@ -6187,15 +6218,20 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       nod -= N.back
       L.set(0.04, 0.02, 0.1)
     } else if (act === 'book') {
-      // (item 1238: his order book held up before his chest in his left hand; the right with the pen over its page writing: along a word,
-      // lifted a little off the page between words, a line further down the page every few seconds, and up to the top again. Worked out
-      // from where his palms are drawn against his bones' places (book1238's measure): the book's middle a little left of his own, the pen's
-      // tip on the page's right half. The page's way up and its face, his frame's (BOOK_TIP))
-      // (back up to the top of the page off it, not drawn up across it)
-      const line = (T * 0.25) % 1, down = line * 0.1
-      const along = Math.sin(T * 6.5) * 0.012, lift = Math.max(0, Math.sin(T * 1.9)) * 0.008 + Math.max(0, 1 - line / 0.07) * 0.02
-      R.set(-0.255 + along, 0.359 - down * BOOK_UP_Y + lift * BOOK_UP_Z, 0.27 - down * BOOK_UP_Z - lift * BOOK_UP_Y)
-      L.set(0.272, 0.227, 0.241)
+      // (item 1238: his account book held up before his chest on his left palm; the right with the pen over its page writing: along a word, lifted a
+      // little off the page between words, a line further down the page every few seconds, and up to the top again off it, not drawn up across it.
+      // Item 1898: each palm put where it's held (BOOK_AT, PEN_WAY), however it's turned)
+      const f = bookRef.current?.parent
+      if (f && parts.handL && parts.handR) {
+        palmL.current ??= drawnCentre(root, parts.handL)
+        palm.current ??= drawnCentre(root, parts.handR)
+        const line = (T * 0.25) % 1, along = Math.sin(T * 6.5) * 0.012, lift = Math.max(0, Math.sin(T * 1.9)) * 0.008 + Math.max(0, 1 - line / 0.07) * 0.02
+        f.updateWorldMatrix(true, false)
+        palmAt(parts.handL, palmL.current, f.localToWorld(BOOK_W.copy(BOOK_AT).addScaledVector(BOOK_N, -BOOK_UNDER).addScaledVector(BOOK_UP, -BOOK_LOW)), L)
+        palmAt(parts.handR, palm.current, f.localToWorld(BOOK_W.copy(BOOK_AT).addScaledVector(BOOK_X, 0.052 + along).addScaledVector(BOOK_UP, 0.05 - line * 0.1)
+          .addScaledVector(BOOK_N, LEDGER_FACE + lift).addScaledVector(PEN_WAY, PEN_HELD)), R)
+        BOOK_LIE.d.set(0, 0, 1).transformDirection(f.matrixWorld)
+      }
     } else if (act === 'phone') {
       // (item 475: the phone up before his chest in his right hand, his thumb flicking it up now and then (the hand nudged up as it goes),
       // the left hand low under it)
@@ -6298,9 +6334,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (parts.handR && parts.handL && palm.current && palmL.current) {
       // (holding the plate, turned as it's held this frame (their turns there eased by catPalms' own beats); let go of, eased back)
       const gw = catHands ? GRIP_POSE.w : 0, rate = catHands ? 1 : dt * 14
-      gripTurn(parts.handR, palm.current, gw, GRIP_POSE.sR, -1, rate)
+      gripTurn(parts.handR, palm.current, gw, GRIP_POSE.sR, -1, rate, catHands ? GRIP_POSE.R : undefined)
       // (item 1836: turned over as it's at the hood's cord (above))
-      if (act !== 'cord') gripTurn(parts.handL, palmL.current, gw, GRIP_POSE.sL, 1, rate)
+      if (act !== 'cord') gripTurn(parts.handL, palmL.current, gw, GRIP_POSE.sL, 1, rate, catHands ? GRIP_POSE.L : act === 'book' ? BOOK_LIE : undefined)
       if (catHands) { palmAt(parts.handR, palm.current, CW_R, R); palmAt(parts.handL, palmL.current, CW_L, L) }
       // (item 1364: his futon taken up and carried: his palms on its far end low down either side, on their way out to it round its side as
       // he takes it up (futonHeld), the bones put for them; nothing of his walk's swing, his hands are full)
@@ -6581,7 +6617,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         ph.rotation.set(PHONE_TIP, 0, 0)
       }
     }
-    // (item 1238: his order book on his left palm, its page tipped up to his eyes; the pen in his right, its tip down at the page)
+    // (item 1238: his account book on his left palm, its pages tipped up to his eyes; the pen in his right, its nib down at the page)
     if (bookRef.current && penRef.current) {
       const bk = bookRef.current, pen = penRef.current, on = act === 'book' && !!parts.handL && !!parts.handR
       bk.visible = pen.visible = bookNow.current.on = on
@@ -6589,10 +6625,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         parts.handL!.updateWorldMatrix(true, false); parts.handR!.updateWorldMatrix(true, false)
         palmL.current ??= drawnCentre(root, parts.handL!)
         palm.current ??= drawnCentre(root, parts.handR!)
-        bk.position.copy(bk.parent.worldToLocal(parts.handL!.localToWorld(HAND_AT.copy(palmL.current)))).add(BOOK_IN_PALM)
+        bk.position.copy(bk.parent.worldToLocal(parts.handL!.localToWorld(HAND_AT.copy(palmL.current)))).addScaledVector(BOOK_N, BOOK_UNDER).addScaledVector(BOOK_UP, BOOK_LOW)
         bk.rotation.set(BOOK_TIP, Math.PI, 0, 'YXZ')
-        pen.position.copy(pen.parent.worldToLocal(parts.handR!.localToWorld(HAND_AT.copy(palm.current)))).add(PEN_IN_PALM)
-        pen.rotation.set(0.55, 0, -0.45)
+        pen.position.copy(pen.parent.worldToLocal(parts.handR!.localToWorld(HAND_AT.copy(palm.current)))).addScaledVector(PEN_WAY, PEN_LEN / 2 - PEN_HELD)
+        pen.quaternion.copy(PEN_TURN)
       }
     }
     // (tasting: the bowl in his left palm, the chopsticks in his right, their tips up toward his mouth; where the tips are, for what's held)
@@ -7038,10 +7074,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           <primitive object={bossPhone()} />
         </group>
         <group ref={bookRef} name="boss-book" visible={false}>
-          <mesh geometry={BOOK_COVER_GEO} material={BOOK_COVER_MAT} raycast={NO_RAY} />
-          <mesh geometry={BOOK_PAGE_GEO} material={BOOK_PAGE_MAT} position-z={BOOK_D / 2 + 0.0008} raycast={NO_RAY} />
+          <primitive object={LEDGER.book} />
         </group>
-        <mesh ref={penRef} name="boss-pen" geometry={PEN_GEO} material={PEN_MAT} visible={false} raycast={NO_RAY} />
+        <group ref={penRef} name="boss-pen" visible={false}>
+          <primitive object={LEDGER.pen} />
+        </group>
         <group ref={bowlRef} name="boss-taste-bowl" scale={SHRUNK}>
           <mesh geometry={TASTE_BOWL_GEO} material={TASTE_BOWL_MAT} /><mesh geometry={TASTE_BAND_GEO} material={TASTE_BAND_MAT} />
         </group>

@@ -534,6 +534,8 @@ export const CAT_FEED = keep(import.meta.hot, 'CAT_FEED', {
   roll: 'no' as 'no' | 'coming' | 'belly', belly: new THREE.Vector3(), rubbed: false,
   /** (item 1851) his hand on its belly just now (it answers it: guestbar/catMoves' overPose) */
   rubbing: false,
+  /** (item 1893) the way out to the street from the shop's front there, level: he turns to it as he strokes it */
+  street: new THREE.Vector3(0, 0, 1),
 })
 // (a page kept from before item 1354)
 CAT_FEED.visits ??= 0
@@ -543,6 +545,8 @@ CAT_FEED.satFrom ??= 0
 CAT_FEED.roll ??= 'no'
 CAT_FEED.belly ??= new THREE.Vector3()
 CAT_FEED.rubbed ??= false
+// (and from before item 1893)
+CAT_FEED.street ??= new THREE.Vector3(0, 0, 1)
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __catFeed?: typeof CAT_FEED }).__catFeed = CAT_FEED
 /**
  * (item 1680, the owner's 「如果老闆出門有看到貓，記得摸一下貓。」) a stray cat out on the street (guestbar/strayCat's) and the owner out on his

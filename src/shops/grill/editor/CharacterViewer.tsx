@@ -709,7 +709,9 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
   /** the word at the end of a section's title: what's picked in it, or what the pointer's over */
   const [overFace, setOverFace] = useState<string | null>(null)
   const [overLook, setOverLook] = useState<string | null>(null)
-  const moods: [Mood | null, string][] = [[null, tl(lang, '平常', 'ふつう', 'Calm')], ['joy', tl(lang, '開心', 'うれしい', 'Happy')], ['mad', tl(lang, '生氣', '怒り', 'Cross')], ['sad', tl(lang, '難過', 'かなしい', 'Sad')]]
+  const moods: [Mood | null, string][] = [[null, tl(lang, '平常', 'ふつう', 'Calm')], ['joy', tl(lang, '開心', 'うれしい', 'Happy')], 
+    // (item 1901: by degrees, as in the shop: held in, and the whole of it)
+    ['cross', tl(lang, '皺眉', 'むっ', 'Cross')], ['mad', tl(lang, '大怒', '激怒', 'Raging')], ['glum', tl(lang, '含淚', '涙目', 'Teary')], ['sad', tl(lang, '大哭', '号泣', 'Crying')]]
   // (three rows of five: glad, put out, and the rest; item 1827's laugh and tears among them, item 368's moods, and a glance and a wide-open word
   // to check their frames by)
   const faces: [CrewFace, string][] = [['idle', tl(lang, '平常', 'ふつう', 'Calm')], ['happy', tl(lang, '開心', 'うれしい', 'Happy')],

@@ -318,8 +318,10 @@ def seat_and_legs(name, M, parts, H, W, D, splay, rails):
 def chair(name, M, H=0.33, W=0.32, D=0.3):
     parts = []
     tops = seat_and_legs(name, M, parts, H, W, D, splay=0.022, rails=(0.11, 0.165, 0.165))
-    # (the back: the back legs run on up as posts, raked back; a crest rail bent round the sitter; a panel of kumiko under it)
-    rake, top_y = 0.045, H + 0.24
+    # (the back: the back legs run on up as posts, raked back; a crest rail bent round the sitter; a panel of kumiko under it, bent with it. Item 1899,
+    # the owner's 「老闆坐上椅子時會爆模型…或許可以把椅背調整的有弧度」: `bow` behind the posts at the middle (0.028, and the panel flat between them, his
+    # round back was 1.5 cm in the rail and up to 5 in the panel sat back on it); its ends come on round past the posts, toward the sitter)
+    rake, top_y, bow = 0.055, H + 0.24, 0.05
     posts = []
     for k, side in ((3, -1), (2, 1)):
         tx, ty, tz = tops[k]
@@ -328,15 +330,16 @@ def chair(name, M, H=0.33, W=0.32, D=0.3):
         posts.append((a, b))
         fin(beam(f"{name}Post{k}", a, b, 0.03, 0.03, up=(0, 0, 1), wb=0.026, db=0.026), M["walnut"], parts)
     (l0, l1), (r0, r1) = posts
-    # (the crest rail: across the posts' tops, bowed back away from the sitter, a little past each post)
-    n = 6
+
+    def bent(x):
+        return bow * (1 - (x / r1[0]) ** 2)
+    # (the crest rail: across the posts' tops, bowed back away from the sitter, a little past each post; its top a hair over theirs)
+    n = 8
     pts = []
     for i in range(n + 1):
-        t = i / n
-        x = l1[0] - 0.018 + (r1[0] - l1[0] + 0.036) * t
-        z = l1[2] + 0.028 * math.sin(math.pi * t)
-        pts.append((x, top_y - 0.03, z))
-    fin(sweep(f"{name}Crest", pts, 0.026, 0.06, bevel=0.008, segs=1), M["walnutf"], parts)
+        x = l1[0] - 0.018 + (r1[0] - l1[0] + 0.036) * i / n
+        pts.append((x, top_y - 0.027, l1[2] + bent(x)))
+    fin(sweep(f"{name}Crest", pts, 0.03, 0.06, bevel=0.008, segs=1), M["walnutf"], parts)
     # (the kumiko panel between the posts, under the crest rail: a walnut frame, and in it a grid of squares in pale hinoki, each crossed)
     def post_at(p, y):
         (ax, ay, az), (bx, by, bz) = p
@@ -347,14 +350,17 @@ def chair(name, M, H=0.33, W=0.32, D=0.3):
 
     def zat(y):
         return post_at(posts[0], y)[2]
+    xs = [xl + (xr - xl) * i / n for i in range(n + 1)]
     for nm, y in (("Bottom", py0 - 0.008), ("Top", py1 + 0.008)):
-        fin(beam(f"{name}Panel{nm}", (xl, y, zat(y)), (xr, y, zat(y)), 0.018, 0.016, up=(0, 1, 0)), M["walnut"], parts)
+        fin(sweep(f"{name}Panel{nm}", [(x, y, zat(y) + bent(x)) for x in xs], 0.018, 0.016), M["walnut"], parts)
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new()
-    vs = [bm.verts.new(P(*c)) for c in ((xl, py0, zat(py0)), (xr, py0, zat(py0)), (xr, py1, zat(py1)), (xl, py1, zat(py1)))]
-    f = bm.faces.new(vs)
-    for lp, uv in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
-        lp[uvl].uv = uv
+    rows = [[bm.verts.new(P(x, y, zat(y) + bent(x))) for x in xs] for y in (py0, py1)]
+    for i in range(n):
+        f = bm.faces.new((rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]))
+        f.smooth = True
+        for lp, uv in zip(f.loops, ((i / n, 0), ((i + 1) / n, 0), ((i + 1) / n, 1), (i / n, 1))):
+            lp[uvl].uv = uv
     fin(mesh_obj(f"{name}Kumiko", bm), M["kumiko"], parts)
     root = bpy.data.objects.new(name, None)
     bpy.context.collection.objects.link(root)

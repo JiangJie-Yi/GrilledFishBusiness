@@ -157,8 +157,11 @@ export const BOSS_AISLE = { ...bossAisle(CHEF_AT),
 // (his walk on his round: out of the notch (straight back) and along the aisle)
 export const BOSS_WALK = bossFrame(ALONG.clone().multiplyScalar(1.7).addScaledVector(LAY, WALK_LAY - CHEF_AT.dot(LAY)))
 /** (item 1606) where he stands out of the research view's way (Boss's `aside`): out of the notch (straight back) onto his walk's line and
- * ASIDE_ALONG along it, as his walk goes; stood at his place he's on that view's camera's line to the hearth, his head over its net */
-const ASIDE_ALONG = 1.5
+ * ASIDE_ALONG along it, as his walk goes; stood at his place he's on that view's camera's line to the hearth, his head over its net.
+ * Item 1898: past the serving counter's far end. At 1.5 he stood at its middle, 9 cm off its front: his belly in it, and his account book
+ * 18 cm down into its top as he turned to whoever came in (tests/e2e/_aside1898.mjs, outside git). Here the counter's corner and the
+ * warming counter's are 0.41 off his middle each, as far as his book reaches whichever way he's turned */
+const ASIDE_ALONG = 3.33
 export const BOSS_ASIDE = bossFrame(ALONG.clone().multiplyScalar(ASIDE_ALONG).addScaledVector(LAY, WALK_LAY - CHEF_AT.dot(LAY)))
 /**
  * The cook table and its hearth on the floor plan, in the table's own frame (its corners' markers' frame: along it, across it, the hearth's

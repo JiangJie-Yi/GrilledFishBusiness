@@ -3,7 +3,7 @@
 /**
  * What each thing in the two fridges is in the stock (item 275, the owner's, 2026-11-17: 「這個遊戲是模擬真實世界，不是亂塞些模型的」; with 274's
  * 「調料...跟庫存的對不上」): each shown by its own stock, where they all went at once by whether there was any of anything (items 182, 199). Its
- * stock (or either of two: the crate both roots are in), and where there are several of one (bottles, tins, lemons, sausages, rice balls...)
+ * stock (or either of two: the crate both roots are in), and where there are several of one (bottles, tins, lemons, sausages, tofu...)
  * which of them it is, its name's number: as many shown as there's stock for (game/pantry's unitsShown), what holds them there while any of
  * them is. Each heap's pieces are numbered as they fell into it (blender/cubbystock.py, items 1824 and 1831): the last on top, the first gone.
  */
@@ -43,8 +43,12 @@ export const CUBBY_PARTS: { re: RegExp; ids: string[]; counted?: true }[] = [
   { re: /^StockTrayCake$/, ids: ['BloodCake'] },
   { re: /^StockMochi(\d)$/, ids: ['NetMochi'], counted: true },
   { re: /^StockTrayMochi$/, ids: ['NetMochi'] },
-  // (the rice balls made ready for the grill, from the rice, each in its sheet of nori: two to a plate, a plate there with its first)
-  { re: /^StockRice(?:Plate)?(\d)$/, ids: ['Onigiri'], counted: true },
+  // (the cold tofu's and the pickles' own, kept chilled and shown nowhere before. Item 1896, the owner's 「我發現飯糰冰冰箱?」: two plates of rice
+  // balls stood here; their rice is kept at room temperature, in its sacks, and they're shaped as they're wanted, warm from the pot)
+  { re: /^StockTofu(\d)$/, ids: ['Hiyayakko'], counted: true },
+  { re: /^StockTrayTofu$/, ids: ['Hiyayakko'] },
+  { re: /^StockTakuan(\d)$/, ids: ['Tsukemono'], counted: true },
+  { re: /^StockTrayTakuan$/, ids: ['Tsukemono'] },
 ]
 /** (item 1379) the parts of the cupboards' stock that show a food (their names' patterns), the dish or tray they're on first: what the second
  * cook reaches in to for it (roasting/crew's cubbySpot) */

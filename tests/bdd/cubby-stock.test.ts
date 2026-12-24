@@ -40,6 +40,17 @@ feature('料理台下兩座冰箱裡擺的東西跟庫存一樣（第 275、1824
     })
     and('二廚伸手進去拿得到', () => { for (const id of chilled) expect(cubbyPartsOf(id).some((re) => LEFT.some((x) => re.test(x.name))), id).toBe(true) })
   })
+  // (item 1896, the owner's 「我發現飯糰冰冰箱?」)
+  scenario('冰箱裡只擺要冷藏的東西：米放常溫，飯糰是現捏的，不冰', ({ then, and }) => {
+    then('擺著的每一樣，庫存都寫著冷藏', () => { for (const id of new Set(CUBBY_PARTS.flatMap((e) => e.ids))) expect(storageOf(id), id).toBe('chilled') })
+    and('沒有飯糰', () => { expect(cubbyPartsOf('Onigiri')).toEqual([]) })
+    and('涼拌豆腐和漬物的料也在裡面，各好幾份', () => {
+      for (const id of ['Hiyayakko', 'Tsukemono']) {
+        const mine = CUBBY_PARTS.filter((e) => e.counted && e.ids.includes(id))
+        expect(LEFT.filter((x) => mine.some((e) => e.re.test(x.name))).length, id).toBeGreaterThanOrEqual(3)
+      }
+    })
+  })
   scenario('擺著的每一件都知道是哪一樣庫存', ({ then }) => {
     then('一件對到一樣，不會跟著別的東西出現', () => {
       for (const { name } of [...LEFT, ...RIGHT]) expect(CUBBY_PARTS.filter((e) => e.re.test(name)).length, name).toBe(1)

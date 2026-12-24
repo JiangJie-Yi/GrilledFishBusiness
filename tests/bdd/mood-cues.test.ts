@@ -114,7 +114,7 @@ feature('有事發生才演，正常工作時安靜（第 1827 項）', () => {
         expect(c.share).toBeLessThan(0.4)
       }
     })
-    and('快走人時更密', (w) => { for (let s = 1; s < 9; s++) expect(w.watch(() => 1, s).at.length).toBeGreaterThan(w.watch(() => 0.65, s).at.length) })
+    and('快走人時更密', (w) => { for (let s = 1; s < 9; s++) expect(w.watch(() => 1, s).at.length).toBeGreaterThan(w.watch(() => FUME_FROM + 0.01, s).at.length) })
   })
   scenario('耐心一路往下掉（約一分鐘），節奏照樣是一陣一陣，不管遊戲已經開了多久', ({ given, then, and }) => {
     given('從開始不耐煩到走人，每一位都看', (w) => {

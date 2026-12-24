@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { MENU_BASICS, MENU_KINDS, menuKindOf, menuMix, mixFirst } from '@/game/kitchen/menuMix'
+import { byKind, MENU_BASICS, MENU_KINDS, menuKindOf, menuMix, mixFirst } from '@/game/kitchen/menuMix'
 import { MENU_MIN } from '@/data/recipes'
 import { DISHES } from '@/data/menu'
 import { trialIdeas } from '@/game/kitchen/research'
@@ -61,5 +61,11 @@ feature('開業的菜單：至少 20 樣，四類平均，白飯味噌湯不算'
       expect(order.slice(0, 5).sort()).toEqual(['Carrot', 'Negi', 'Omurice', 'Onigiri', 'Onion'])
     })
     and('原本的順序在同一類裡照舊', () => { expect(mixFirst(w.pool, w.menu, 20).slice(5).map((x) => x.id)).toEqual(['Hokke', 'Nodoguro', 'Iwashi', 'Shishamo', 'Mackerel', 'Aji', 'Saury', 'Buri']) })
+  })
+
+  scenario('廚房的菜單照四類排，像店裡的菜單（第 1900 項）', ({ given, then, and }) => {
+    given('上架的順序是亂的', (w) => { w.menu = ['SweetPotato', 'Buri', 'Onigiri', 'Yakitori', 'Aji', 'MisoSoup', 'Squid', 'Onion'].map((id) => entry(id)) })
+    then('同一類排在一起：魚、串燒海鮮、蔬菜、飯物小菜', (w) => { expect(byKind(w.menu as ReturnType<typeof entry>[], (x) => x.parts[0].id).map((x) => x.parts[0].id)).toEqual(['Buri', 'Aji', 'Yakitori', 'Squid', 'SweetPotato', 'Onion', 'Onigiri', 'MisoSoup']) })
+    and('一道都沒有少', (w) => { expect(byKind(w.menu as ReturnType<typeof entry>[], (x) => x.parts[0].id)).toHaveLength(8) })
   })
 })

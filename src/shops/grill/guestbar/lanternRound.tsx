@@ -244,7 +244,7 @@ function aheadOf(r: Round) {
 }
 /** (item 1680, the world's) where his palm's middle goes over the cat's head and its back as he strokes it (his mitten on its fur: staff/Boss's
  * PET_UP_HEAD, PET_UP_BACK), how high it's lifted back over it; his hand's rest by his knee, crouched (his own: forward, left, up) */
-const PET_UP_HEAD = 0.15, PET_UP_BACK = 0.13, PET_LIFT = 0.07, PET_KNEE = [0.5, -0.24, 0.42]
+const PET_UP_HEAD = 0.09, PET_UP_BACK = 0.07, PET_LIFT = 0.05, PET_KNEE = [0.5, -0.24, 0.42]
 /** (item 1680) crouched to it (ownerWalker's StoopShape): down on his heels, his body near upright, his head bowed to it (bent at the waist as
  * he sweeps (0.7), his big head went right down onto its head: tests/e2e/_pet1680.mjs's shots) */
 const PET_KNEEL: StoopShape = { bend: 0.2, squat: 0.45, back: 0.08, nod: 0.4 }
@@ -406,7 +406,7 @@ export const LanternRound = memo(function LanternRound() {
     CAT_PET.coming = false
     r.petted = true
     const o = g.current
-    if (o) { o.userData.stoop = false; o.userData.armOut = false }
+    if (o) { o.userData.stoop = false; o.userData.armOut = false; o.userData.lay = 0 }
     const to = r.after === 'go' ? r.home : r.home.slice().reverse()
     const came = r.phase === 'pet' ? r.pts.slice().reverse() : cameBy(r)
     // (never off the way: failing that, straight to the nearest of it)
@@ -742,6 +742,8 @@ export const LanternRound = memo(function LanternRound() {
       o.rotation.set(0, r.yaw, 0)
       ud.stoop = petCrouch(t) > 0.15 ? PET_KNEEL : false
       ud.armOut = true
+      // (item 1893: and his hand flat on its fur, not hung square off his arm's end)
+      ud.lay = b.beat === 'reach' ? b.k : b.beat === 'stroke' ? 1 : b.beat === 'back' ? 1 - b.k : 0
       P_HEAD.copy(CAT_PET.head).addScaledVector(UP, PET_UP_HEAD)
       P_BACK.copy(CAT_PET.back).addScaledVector(UP, PET_UP_BACK)
       if (b.beat === 'reach') ud.holdR = R_HAND.copy(P_HEAD)

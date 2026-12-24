@@ -62,6 +62,7 @@ import { addSleeves, bodyRound, reachArm, sleeveCuff, sleeveShare } from './slee
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { cloth, curls } from './patterns'
 import type { Mood } from './people'
+import { CROSS_FUME, RAGE_FUME } from '@/game/guests/guestFace'
 import { warmLater } from '@/scene/render/Prewarm'
 import { crownOf, puffBurst } from './angerPuffs'
 import { OVERHEAD_MARKS } from './overheadMarks'
@@ -2219,7 +2220,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     if (!ground) sight(A, fig.root, camera)
     // (by the frame's own step, not the shop's clock (`dt`): the character viewer gives them none, and they'd stand there unmoved by what's pressed; none
     // of it while the shop stands still)
-    const showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, id, CUE.mood, ACT_ROOM, nowMs / 1000, ground || dt > 0 ? delta : 0, CUE.size, CUE_IN.fed || ground ? 0 : undefined, CUE.news || ground, ground ? null : CUE.weight)
+    const showing = faceOnly ? tinted(A, CUE.mood, CUE.size) : actOut(A, id, CUE.mood, ACT_ROOM, nowMs / 1000, ground || dt > 0 ? delta : 0, CUE.size, CUE_IN.fed || ground ? 0 : undefined, CUE.news || ground, ground ? null : CUE.weight)
     if (gk >= 0 && A.s.mood === 'joy') endAct(A.s, nowMs / 1000)
     // (as many of the shop as may be at theirs already (game/staff/moodStage): the thunder's the small jump it was (item 1707), and a plate put down
     // before them a small hop: a crouch, up stretched tall, and down again squashed, half a second)
@@ -3276,24 +3277,26 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     const talking = !eating && (saying || murmur || (!!talk && !hearing && turnTalk))
     // (the deep night: some, sat with nothing to do, sleepy (item 368))
     const sleepy = calm && !eating && LATE.on && hash(id, 31) < 0.45
-    // (getting cross, sat waiting: the mark by the head, the face, the steam (item 347); walked out angry, all of it)
-    const f = Math.max(fume?.() ?? 0, mood === 'mad' ? 1 : 0)
+    // (getting cross, sat waiting: the mark by the head and the frown together, the steam with the rage (item 347; item 1901: at the same marks as the face
+    // over their head turns, game/guests/guestFace); walked out angry, all of it)
+    const f = Math.max(fume?.() ?? 0, mood === 'mad' ? 1 : mood === 'cross' ? CROSS_FUME : 0)
     if (fig.head && fx.g.parent !== fig.head) fig.head.add(fx.g)
-    fx.g.visible = f > 0.55
+    fx.g.visible = f >= CROSS_FUME
     if (fx.g.visible) {
-      // (the steam, past eight tenths (item 534, scene/angerPuffs): bursts of puffs out of the crown, more and oftener as they get crosser;
+      // (the steam, past nine tenths (item 534, scene/angerPuffs): bursts of puffs out of the crown, more and oftener as they get crosser;
       // the mark beside the head swells just before each burst (the wind-up) and gives as it goes)
-      fx.steam.update(t, f > 0.8, Math.min(1, Math.max(0, (f - 0.8) / 0.2)))
-      const beat = Math.max(0, Math.sin(t * (f > 0.8 ? 9 : 6)))
-      fx.vein.scale.setScalar((0.1 + 0.08 * Math.min(1, (f - 0.55) / 0.3)) * (1 + 0.12 * beat + 0.22 * fx.steam.windUp(t) - 0.1 * fx.steam.give(t)))
+      fx.steam.update(t, f >= RAGE_FUME, Math.min(1, Math.max(0, (f - RAGE_FUME) / (1 - RAGE_FUME))))
+      const beat = Math.max(0, Math.sin(t * (f >= RAGE_FUME ? 9 : 6)))
+      fx.vein.scale.setScalar((0.1 + 0.08 * Math.min(1, (f - CROSS_FUME) / (1 - CROSS_FUME))) * (1 + 0.12 * beat + 0.22 * fx.steam.windUp(t) - 0.1 * fx.steam.give(t)))
     } else fx.steam.update(t, false, 0)
     // (their mood's face (the food just come, cross, sad, sleepy, chewing), through the face's life (game/faceLife, item 368): a blink at no
     // fixed beat that closes and opens, now and then twice; a new face through a blink; the mouth in syllables while a word's up, a laugh
     // between a delighted one's words; a glance aside now and then while they sit at ease, the eyes first where the head's turning)
     // (item 625: laughing at something on their phone, unless they're cross)
-    const phoneLaugh = pb?.beat === 'laugh' && pb.k < 0.8 && mood !== 'mad' && f < 0.55
+    const phoneLaugh = pb?.beat === 'laugh' && pb.k < 0.8 && (!mood || mood === 'joy') && f < 0.55
     // (item 1529: an action's face over theirs while it's mostly in: eyes shut over their hands together, a laugh, a yawn's open mouth)
-    const want: Expr = mx.face ?? (chewing ? 'chew' : joy ? 'happy' : phoneLaugh ? 'laugh' : mood === 'mad' || (f >= 0.7 && !eating) ? 'mad' : mood === 'sad' ? 'sad' : sleepy ? 'tired' : 'idle')
+    const want: Expr = mx.face ?? (chewing ? 'chew' : joy ? 'happy' : phoneLaugh ? 'laugh' : mood === 'mad' || mood === 'cross' || (f >= CROSS_FUME && !eating) ? (faceOnly && mood === 'mad' ? 'rage' : 'mad')
+      : mood === 'sad' || mood === 'glum' ? (faceOnly && mood === 'sad' ? 'cry' : 'sad') : sleepy ? 'tired' : 'idle')
     // (item 1855: by the faces' own clock, not the shop's: at x2 a blink was gone in two frames)
     const ways = (voice.current ??= guestVoice(id))
     const tf = clock ? faceTime() : (faceT.current += Math.min(0.1, delta)), fl = (life.current ??= newFaceLife(id * 1.618 + 0.5, want, tf, ways.blink))

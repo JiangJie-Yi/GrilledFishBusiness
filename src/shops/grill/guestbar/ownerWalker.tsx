@@ -2,6 +2,7 @@ import { memo, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { reachArm } from '@/scene/people/sleeves'
+import { layTurn } from '@/scene/people/layHand'
 import { TRAY_FOOT, OBON_AT, OBON_HAND_X, OBON_HAND_Y, SweepBroom, ownerSweepPose, floorWipePose, LEAN_WAIST, OWNER_BEND } from '@/scene/people/StaffFigure'
 import { motionOf } from '@/scene/people/crewMotionStore'
 import { pinHand, type Pin } from '@/scene/people/pinnedHand'
@@ -116,6 +117,7 @@ const TRAY_DROP = 0.2
 /** (item 1420, scratch) the tray turned as it's put down; his hands' spot on it (his walker's parent's frame), and each hand's from where it
  * rests to there (its bone's parent's frame); up */
 const TRAY_TURN_M = new THREE.Matrix4(), HOLD_P = new THREE.Vector3(), HOLD_BASE = [new THREE.Vector3(), new THREE.Vector3()]
+const LAY_D = new THREE.Vector3(), LAY_MID = new THREE.Vector3(), LAY_Q = new THREE.Quaternion(), LAY_G = new THREE.Quaternion(), LAY_P = new THREE.Quaternion()
 const UP = new THREE.Vector3(0, 1, 0)
 const WAS_AT = new THREE.Vector3(), TALL_BOX = new THREE.Box3(), TALL_SIZE = new THREE.Vector3(), FIRST_AT = new THREE.Vector3(), DOOR_AT = new THREE.Vector3()
 /** (item 1298) his head's top in his own frame, for the mark over it: his drawn body's own box as he stands, its skin's bones put on it (the
@@ -458,6 +460,20 @@ function OwnerWalkerImpl() {
         } else if (h.upper) {
           if (holdR) holdTo.current.copy(parent.worldToLocal(OWNER_HAND.copy(holdR))).sub(palm)
           h.node.position.lerpVectors(base, holdTo.current, holdK)
+          // (item 1893: laid flat on what's under it (`lay` of the way: a cat he strokes), its fingers the way his arm comes to it, about its palm's middle)
+          const lay = ((o.parent?.userData.lay as number | undefined) ?? 0) * holdK
+          if (lay > 0 && holdR) {
+            // (from his shoulder, his sleeve's own bone, to it)
+            const arm = o.getObjectByName(h.node.name.replace('Hand', 'Upper')) ?? parent
+            LAY_D.copy(holdR).sub(arm.getWorldPosition(OWNER_BONE)).setY(0)
+            if (LAY_D.lengthSq() > 1e-6) {
+              const mid = LAY_MID.copy(drawnCentre(o, h.node)).multiply(h.node.scale)
+              LAY_Q.copy(h.q).slerp(layTurn(LAY_D.normalize(), LAY_G).premultiply(parent.getWorldQuaternion(LAY_P).invert()), lay)
+              h.node.position.add(LAY_D.copy(mid).applyQuaternion(h.node.quaternion)).sub(mid.applyQuaternion(LAY_Q))
+              h.node.quaternion.copy(LAY_Q)
+              continue
+            }
+          }
         } else {
           if (holdL) holdToL.current.copy(parent.worldToLocal(OWNER_HAND.copy(holdL))).sub(palm)
           if (holdKL > 0) h.node.position.lerpVectors(base, holdToL.current, holdKL)

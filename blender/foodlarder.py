@@ -1,6 +1,6 @@
 """What's kept cold under the cook's table (items 1824 and 1831: it was plain-coloured lathes and boxes, a carrot three centimetres round beside the
 fat ones on the fire): whole daikon, carrots, leeks and mushrooms, the peppers, okra and asparagus before they're put on their rods, the meats cut
-for them, rice balls, rice cakes; and the lemons. Made with the kit the grill's food is made with (foodkit.py), what's put on the fire as it is
+for them, rice cakes, tofu, pickled radishes; and the lemons. Made with the kit the grill's food is made with (foodkit.py), what's put on the fire as it is
 taken from the grill's own (one piece of each, as big, the colour it is raw), and the crates, basket and plate it's kept in; one picture for all of
 it ("Larder"). blender/cubbystock.py lets it fall into them (harvest()).
 
@@ -195,6 +195,52 @@ class Lemon(Lump):
         return col, 0.24 + 0.1 * pit, -0.0012 * pit + 0.003 * (n - 0.5), 0
 
 
+class Takuan(Grown):
+    """a whole pickled radish (沢庵): hung up to dry before it was pickled, so wrinkled along its length, yellow, its leaves cut off"""
+    side, blunt, far = 0.044, (2.6, 3.6), (0.45, 0.7)
+    warm = (0.8, 0.5, 0.09)
+
+    def stout(self, t):
+        return curve((0, 0.4), (0.04, 0.56), (0.12, 0.74), (0.3, 0.9), (0.6, 1.0), (0.88, 0.97), (0.97, 0.86), (1, 0.7))(t)
+
+    def girth(self, a, t):
+        return 1 + 0.035 * np.cos(2 * a + 4 * t + self.seed) + 0.02 * np.cos(5 * a + 3 * np.sin(5 * t))
+
+    def way(self, t):
+        return 0.014 * (2 * t - 1) ** 2, 0.005 * np.sin(4 * t)
+
+    def look(self, q):
+        t, a = self.own(q)
+        n = fbm(q.p, (15, 9, 15), self.seed + 13, 4)
+        fold = 0.55 * ring(a + 0.08 * np.sin(5 * t), 11.0, t, 2.2, self.seed + 5) + 0.45 * ring(a, 23.0, t, 3.5, self.seed + 6)
+        col = ramp(0.6 * n + 0.4 * fold, (0.25, (0.93, 0.7, 0.1)), (0.5, (0.975, 0.8, 0.17)), (0.75, (1.0, 0.89, 0.36)))
+        line = dashes(a, t * self.L, 34, 0.9, self.seed + 2, 0.22, 0.66) * smooth(0.96, 0.85, t)
+        col = mix(col, (0.74, 0.5, 0.06), 0.45 * line)
+        cut = smooth(0.7, 0.92, q.n[..., 1]) * smooth(0.97, 0.99, t)
+        col = mix(col, (1.0, 0.93, 0.56), cut * 0.8)
+        return wet(col, 0.2 + 0.14 * n, (1 - cut) * 0.0042 * (fold - 0.5) - 0.0018 * line + 0.0014 * (n - 0.5), drops(q, self.seed, 0.24, 15.0))
+
+
+class Tofu(Lump):
+    """a block of silken tofu out of its water, as big as it's served (stovefood's TOFU), its cut edges a little soft"""
+    grid, warm, hollow = (3, 1, 2), (0.72, 0.62, 0.48), 0.3
+    size = (0.082, 0.033, 0.063)
+
+    def __init__(self, name, seed):
+        self.name, self.seed = name, seed
+
+    def shape(self, c):
+        s = squircle(c, 11.0)
+        return xyz(s[..., 0] * self.size[0], s[..., 1] * self.size[1], s[..., 2] * self.size[2])
+
+    def look(self, q):
+        n = fbm(q.p, 17, self.seed + 1, 3)
+        d, _, who = cells(q.p, 88, self.seed + 3)
+        pore = smooth(0.2, 0.08, d) * (who > 0.6)
+        col = mix(mix((0.95, 0.925, 0.86), (1.0, 0.99, 0.955), smooth(0.25, 0.7, n)), (0.86, 0.82, 0.73), pore * 0.6)
+        return wet(col, 0.3, 0.0016 * (n - 0.5) - 0.0012 * pore, drops(q, self.seed, 0.2, 17.0))
+
+
 def plain(look):
     """(a look of these takes a fourth thing it doesn't say)"""
     return lambda self, q: look(self, q)[:3]
@@ -350,42 +396,10 @@ def basket(name, r, h):
     return Food(name, [Part([side, floor], paint, lambda q: 0.0032 * weave(q)[0], seed=seed, name=name)], look={"texels": 0.62})
 
 
-def platter(name, w, d, h):
-    """the rice balls' long plate: white, its corners round, its low rim up all round, a brushed line of indigo inside its lip"""
-    pts = [(0.0, 0.0), (0.8, 0.0), (0.985, h - 0.003), (1.0, h - 0.0005), (0.985, h), (0.965, h - 0.0015), (0.87, 0.0085), (0.0, 0.0085)]
-    size = np.asarray((w / 2, 1, d / 2), F32)
-    pts = [(r, y) for r, y in pts]
-    k = min(w, d) / 2
-
-    def bend(p):
-        x, y, z = p[..., 0], p[..., 1], p[..., 2]
-        r = np.maximum(np.hypot(x, z), 1e-6)
-        # (a square's round corners the farther out the squarer)
-        c, s = np.abs(x) / r, np.abs(z) / r
-        f = 1 / np.maximum((c ** 5 + s ** 5) ** 0.2, 1e-6)
-        return np.stack([x * f * size[0], y, z * f * size[2]], -1).astype(F32)
-    seed = foodkit.crc(name)
-    lathe = Lathe(pts, bend=bend)
-    ws = [float(lathe.s[i]) for i in (1, 3, 5, 6)]
-    side, _, floor = loft(lathe.body, 20, ws)
-
-    def paint(q):
-        x, y, z = q.p[..., 0] / size[0], q.p[..., 1], q.p[..., 2] / size[2]
-        r = (np.abs(x) ** 5 + np.abs(z) ** 5) ** 0.2
-        n, brush = fbm(q.p, 9, seed, 3), noise(q.p, (16, 1, 16), seed + 11)
-        col = mix((0.91, 0.895, 0.86), (0.985, 0.975, 0.945), smooth(0.25, 0.7, n))
-        for at_, wide in ((0.94, 0.02), (0.895, 0.009)):
-            line = np.abs(r - at_ + 0.008 * (brush - 0.5)) / (wide * (0.75 + 0.5 * brush))
-            col = mix(col, mix((0.1, 0.19, 0.4), (0.24, 0.38, 0.62), brush), smooth(1.2, 0.7, line) * (q.n[..., 1] > 0.1) * 0.9)
-        return finish(q, col, (0.62, 0.6, 0.6), 0.2, 0.15), 0.24 + 0.08 * (n - 0.5), 0 * q.u, 0 * q.u
-    return Food(name, [Part([side, floor], paint, lambda q: 0.0006 * k * (fbm(q.p, 9, seed, 2) - 0.5), seed=seed, name=name)], look={"texels": 0.42})
-
-
 # (the size of each: along x, along z, how high; its boards' thickness)
 ROOTS = (0.565, 0.68, 0.085, 0.016)
 CAPS = (0.56, 0.385, 0.08, 0.014)
 ROUND = (0.1375, 0.075)
-PLATTER = (0.48, 0.27, 0.02)
 
 FOODS = {
     "Daikon0": lambda: Daikon("Daikon0", 0.46, 0.132, 15).food(),
@@ -406,13 +420,13 @@ FOODS = {
     "Pork1": lambda: one(foodmeat.pork_belly(), 4, "Pork1"),
     "Sausage0": lambda: one(foodmeat.sausage(), 1, "Sausage0"),
     "Cake0": lambda: one(foodmeat.blood_cake(), 2, "Cake0"),
-    "Rice0": lambda: one(foodloose.RiceBall("Rice0").food(), 0, "Rice0", raw_rice, turned("y", 90)),
+    "Tofu0": lambda: whole(Tofu("Tofu0", 23)),
+    "Takuan0": lambda: whole(Takuan("Takuan0", 0.44, 0.094, 8)),
     "Mochi0": lambda: one(foodloose.net_mochi(), 0, "Mochi0"),
     "Lemon0": lambda: whole(Lemon("Lemon0", 0.17, 0.118, 5)),
     "RootCrate": lambda: crate("RootCrate", *ROOTS),
     "CapCrate": lambda: crate("CapCrate", *CAPS),
     "Basket": lambda: basket("Basket", *ROUND),
-    "Platter": lambda: platter("Platter", *PLATTER),
 }
 PAGES = {"Larder": list(FOODS)}
 

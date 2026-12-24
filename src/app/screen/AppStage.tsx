@@ -15,7 +15,6 @@ import { TILL_FLOAT, drawerTotal } from '@/game/money/till'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
 import { askStartOver } from '@/ui/panels/StartOver'
 import { Notebook } from '@/ui/panels/Notebook'
-import { RecipeBook } from '@/ui/panels/RecipeBook'
 import { partCost, SHOP_COST } from '@/game/money/economy'
 import { personName } from '@/data/people'
 import { MENU_MAX, type Entry } from '@/data/recipes'
@@ -79,7 +78,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   const mine = hired[dish.id]
   const askLinked = useCallback((l: AskLink) => { if (office) tabSound(); setOffice(askTab(l.ask)); focusOffice(l) }, [office, setOffice])
   const askWaiting = useCallback((l: AskLink) => askOpen(l, mine?.[l.staff]), [mine])
-  // (the menu's own changes, from the kitchen's menu (its sets, a price, 下架) and the recipe book's cards (上架, a price, 下架: item 1166))
+  // (the menu's own changes, from the kitchen's list of its dishes: its sets, a price, 上架, 下架)
   const menuOps = {
     onPublish: (e: Entry) => {
       // (put on the menu: stamped on, heard (item 320))
@@ -220,7 +219,6 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
                 })()}
               </>
             )}
-            recipes={<RecipeBook dish={dish} lang={lang} notes={notes} entries={entriesOf(dish.id)} partCost={(p) => partCost(dish, p)} {...menuOps} />}
             book={(
               <Notebook dish={dish} lang={lang} notes={notes} entries={entriesOf(dish.id)}
                 partCost={(p) => partCost(dish, p)}

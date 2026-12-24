@@ -72,7 +72,7 @@ const TILL_CHAIR: [number, number, number] = [0.05, 0, 0.735]
 // (item 1859, the owner's 「椅子太高記得裁減一下高度」: 0.452, 10 cm under the counter's top (0.69), their hands 28 over it; their elbows, 0.27 over the seat, now 2.5 cm over it)
 const TILL_SEAT = 0.342
 /** (item 1859) where a hand takes hold of it to pull it out or push it in: its crest rail by the post on its open side (its own way round, as it stands) */
-const CHAIR_GRIP: [number, number, number] = [-0.15, 0.715, 0.25]
+const CHAIR_GRIP: [number, number, number] = [-0.15, 0.718, 0.277]
 /** how fast it's pushed in with nobody's hand on it, left out (chairAt's, a second) */
 const CHAIR_IN_S = 2.6
 /** (item 1409) where the carriers' scanner stands, over the counter's top on the walnut stand (its top at 0.15): its front right corner (the

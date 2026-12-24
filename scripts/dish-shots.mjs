@@ -20,7 +20,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), PORT
 const ONLY = process.env.ONLY?.split(','), PREVIEW = process.env.PREVIEW
 /** how many across each sheet; a seasoning that suits a food more than this (PAIRING; the kitchen's own ideas: game/kitchen/research) has its layer;
  * how hard each sheet's pressed */
-const COLS = 8, DAB_COLS = 18, SUITS = 5, QUALITY = 72, DAB_QUALITY = 50
+const COLS = 8, DAB_COLS = 18, SUITS = 5, QUALITY = 68, DAB_QUALITY = 50
 
 let server
 if (!process.env.BASE) {

@@ -15882,7 +15882,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         {/* (a carrier dish under a later dish at the plating place, its seat's plate out already: never the bare table (the owner's); not one
             of the shop's plates, it goes with the food) */}
         {given && Array.from({ length: READY_SLOTS }, (_, k) => (
-          <group key={`carrier${k}`} name={`plating-carrier-${k}`} position={platingPlace(READY_AT[k])} visible={false}
+          // (item 1895, the owner's two pictures of it, a corner of it in the stack beside it and the food over its edge: turned as every plate there
+          // is, along with the food on it. It had no turn of its own: a round one shows none, the long and the wide ones it's been since item 1831
+          // lay 54 degrees off)
+          <group key={`carrier${k}`} name={`plating-carrier-${k}`} position={platingPlace(READY_AT[k])} rotation-y={PASS_YAW} visible={false}
             // (item 1831: the food on it rested on its face, as on any other plate (PLATE_FACES: only what's drawn counts))
             ref={(o) => { const was = carriers.current[k]; if (was) PLATE_FACES.delete(was); carriers.current[k] = o; if (o) PLATE_FACES.add(o) }}
             {...shownOver(() => PLATE_DISHES.title(null, k) ?? '盤子', '裝盤處｜下一道菜放在這裡等')}><PlateKinds design={k + 3} /></group>

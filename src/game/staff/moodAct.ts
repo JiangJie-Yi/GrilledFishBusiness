@@ -3,7 +3,7 @@
  * what the figure's doing at any moment of it (data/moodActs has the acts themselves and how big they are). Everyone's: the owner, the staff,
  * the customers. Pure numbers; the figures lay them over what they're doing (scene/people/moodPose), nobody's work waits for them.
  */
-import { ACT_CHANNELS, far, HEAD_BACK, MOOD_ACTS, TO_SIGHT, type ActChannel, type ActFace, type ActMood, type ActPose, type Beat } from '@/data/moodActs'
+import { ACT_CHANNELS, far, HEAD_BACK, HELD_FACE, MOOD_ACTS, TO_SIGHT, WHOLE, type ActChannel, type ActFace, type ActMood, type ActPose, type Beat } from '@/data/moodActs'
 
 /** one's acting, kept from frame to frame: what (none: nothing), since when (s), how long it's held (s), how big theirs is; what they feel as
  * last heard; when each was last acted out */
@@ -116,8 +116,8 @@ export function poseAt(s: ActState, now: number, out: ActPose): boolean {
     const p = i ? a.out[i - 1] : null
     mix(p ?? HELD, a.out[i], Math.min(1, (u - (p?.t ?? 0)) / Math.max(1e-6, a.out[i].t - (p?.t ?? 0))), out)
   }
-  // (as big as the shop's have it, and theirs; the wash and the rest its own)
-  const k = far('body') * s.size, w = far('tint')
+  // (as big as the shop's have it, and theirs; the wash and the rest its own, less of it held in (item 1901))
+  const k = far('body') * s.size, w = far('tint') * (s.size < WHOLE ? s.size : 1)
   for (const c of ACT_CHANNELS) out[c] = c === 'tint' ? Math.min(1, out[c] * w) : out[c] * k
   out.nod = thrown(out.nod)
   // (cut into: over from what they were doing)
@@ -181,8 +181,13 @@ const AT_ONCE = 0.1, IN_TIME = 0.9, LEAST = 1.2
 export function goesOver(missed: number, off: number, spin: number, m: ActMood, left: number): boolean {
   return 2 * Math.PI - Math.abs(off) < TO_SIGHT.open + shortOf(off, spin, m) ? missed > AT_ONCE : missed > IN_TIME && left > LEAST
 }
-/** the face at `now` (s): the last one said by then; null when nothing's acted out, or as it's all but over (their own again) */
+/** the face at `now` (s): the last one said by then; null when nothing's acted out, or as it's all but over (their own again). Held in (item 1901), the one short
+ * of the shouting, the wailing */
 export function faceAt(s: ActState, now: number): ActFace | null {
+  const f = wholeFaceAt(s, now)
+  return f && s.size < WHOLE ? HELD_FACE[f] ?? f : f
+}
+function wholeFaceAt(s: ActState, now: number): ActFace | null {
   const m = s.mood, t = now - s.at
   if (!m || t >= actS(s)) return null
   const a = MOOD_ACTS[m], tin = inS(m)

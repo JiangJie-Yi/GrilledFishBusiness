@@ -48,7 +48,7 @@ await page.waitForTimeout(200)
 await page.locator('.nb-views [data-view=chef]').click()
 await page.locator('.nb-chef-acts button').nth(0).click()
 await page.waitForTimeout(900)
-await page.locator('.ofc-tabs [data-tab=recipes]').click()
+await page.locator('.ofc-tabs [data-tab=book]').click(); await page.locator('.nb-views [data-view=off]').click()
 const publish = page.locator('.rcp .rcp-put:not([disabled])')
 for (let guard = 0; guard < 60 && (await publish.count()); guard++) { await publish.first().click(); await page.waitForTimeout(50) }
 await page.locator('.office .panel-x').click()

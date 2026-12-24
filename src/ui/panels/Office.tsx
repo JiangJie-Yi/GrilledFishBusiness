@@ -28,8 +28,9 @@ import { money } from '@/data/currency'
 /** (item 1224) a request's card asked for from the log: lit this long (its glow's two pulses, styles' ofc-asked); asked for longer ago than
  * ASK_FRESH_MS (the panel's first loading, its tab turned), not lit again */
 const ASK_LIT_MS = 2600, ASK_FRESH_MS = 8000
-/** the office's tabs: the kitchen's notebook, the staff, the books; the staff's relations chart (item 323); the recipe book (item 1156) */
-export type OfficeTab = 'book' | 'staff' | 'ledger' | 'bonds' | 'recipes'
+/** the office's tabs: the kitchen's notebook, the staff, the books; the staff's relations chart (item 323). (Item 1900: the recipe book's
+ * dishes are in the kitchen's own list) */
+export type OfficeTab = 'book' | 'staff' | 'ledger' | 'bonds'
 
 type Props = {
   dish: Dish
@@ -83,8 +84,6 @@ type Props = {
   tab: OfficeTab
   onTab: (t: OfficeTab) => void
   book: ReactNode
-  /** (item 1156) the recipe book, beside the kitchen */
-  recipes: ReactNode
   ledger: ReactNode
   /** start the business over (wipes the save) */
   onReset: () => void
@@ -125,7 +124,7 @@ const spiritCls = (fatigue: number) => (isTired(fatigue) ? ' is-worn' : spiritOf
  * two cooks, someone on the floor and at the till — each filled with a face, or open, with the people who could
  * fill it. (Buying in is done on the 試做 board itself, tag by tag.)
  */
-export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onReset, owner, tab, onTab, book, recipes, ledger, shopOpen = false, rollsLeft, onRoll, today, onShift,
+export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onReset, owner, tab, onTab, book, ledger, shopOpen = false, rollsLeft, onRoll, today, onShift,
   pairs, ties, atmos, mealWait, mealCost, tripWait, tripCost, onPraise, onMeal, onTrip, praiseOk, hoursOf, payOf, marketOf, onPay, lodgers = 0,
   onLodge, onGift, onStay, bossFatigue = 0, onCard }: Props) {
   const roles = ROLES[dish.id] ?? []
@@ -197,7 +196,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
     <section className="office" aria-label={t('經營', '事務所')} style={drag.move}>
       <header {...drag.handle}>
         {/* (item 1610, the owner's 「Button 都要加入 icon」: each tab its picture before its word: the books a ledger, the staff two of them, their
-            relations two hearts, the kitchen a pot, the recipes a book open) */}
+            relations two hearts, the kitchen a pot) */}
         <div className="ofc-tabs" role="tablist">
           {/* (the books first: the cash button top right opens them; the cash itself shows there, not again here) */}
           <button type="button" role="tab" data-tab="ledger" aria-selected={tab === 'ledger'} onClick={() => onTab('ledger')}><Glyph id="ledger" size={14} />{t('帳簿', '帳簿')}</button>
@@ -205,12 +204,10 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
           {/* (beside 人事, the staff's relations (item 323)) */}
           <button type="button" role="tab" data-tab="bonds" aria-selected={tab === 'bonds'} onClick={() => onTab('bonds')}><Glyph id="bonds" size={14} />{t3('關係', '関係', 'Relations')}</button>
           <button type="button" role="tab" data-tab="book" aria-selected={tab === 'book'} onClick={() => onTab('book')}><Glyph id="pot" size={14} />{t('廚房', '厨房')}</button>
-          {/* (beside 廚房, the recipe book (item 1156, the owner's 「這邊增加一個食譜」)) */}
-          <button type="button" role="tab" data-tab="recipes" aria-selected={tab === 'recipes'} onClick={() => onTab('recipes')}><Glyph id="book" size={14} />{t3('食譜', 'レシピ', 'Recipes')}</button>
         </div>
         <button type="button" className="panel-x" onClick={onClose} aria-label={t('關閉', '閉じる')}>×</button>
       </header>
-      {tab === 'book' ? book : tab === 'recipes' ? recipes : tab === 'ledger' ? <div className="ofc-ledger ledger">{ledger}</div>
+      {tab === 'book' ? book : tab === 'ledger' ? <div className="ofc-ledger ledger">{ledger}</div>
         : tab === 'bonds' ? <div className="ofc-bonds"><Relations people={people} hired={hired} pairs={pairs} ties={ties} atmos={atmos} today={today} lang={lang}
           cash={cash} lodgers={lodgers} roleName={roleName} onGift={onGift} onStay={onStay} /></div> : (
         <div className="ofc-staff" onScroll={(e) => { e.currentTarget.querySelector('.ofc-roster-bar')?.classList.toggle('is-scrolled', e.currentTarget.scrollTop > 2) }}>

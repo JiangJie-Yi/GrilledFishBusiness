@@ -2694,6 +2694,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     const W = (px: number, pz: number, out: THREE.Vector3) => par.localToWorld(out.set(px, groundAt(px, pz), pz))
     W(x, street.laneZ, CAT_FEED.at); W(stand.x, stand.z, CAT_FEED.stand); W(f.x, f.z, CAT_FEED.fish)
     CAT_FEED.toCat.copy(CAT_FEED.at).sub(CAT_FEED.stand).setY(0).normalize()
+    // (item 1893: and the way out to the street, for which of his hands strokes it)
+    par.localToWorld(CAT_FEED.street.set(x, 0, street.laneZ + 1)).sub(par.localToWorld(tmp.lw.set(x, 0, street.laneZ))).setY(0).normalize()
     // (the plate level on the ground (on the highest of it under its foot ring), its +z toward the cat; the fish on it as it lies whole (its
     // head toward the cat, on its side: catPlate's fishOnPlate), at the street's scale)
     const fs = FISH_K / (par.getWorldScale(tmp.s).x || 1)

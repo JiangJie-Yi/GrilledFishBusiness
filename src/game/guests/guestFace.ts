@@ -13,19 +13,26 @@ import { EAT_MINUTES, NEXT_WAIT } from './stay'
  * dish, flat from a third of their patience gone (when the owner can see to them, game/guests/calm's CALM_FROM) and cross from seven tenths
  * (their own face turns then); sat with nothing before them waiting for the next (game/guests/stay's NEXT_WAIT), the same. Before they've
  * eaten there's nothing to smile about yet: no face, unless something's put them out (the wait, the lights off, a rat).
+ *
+ * Item 1901 (the owner's, of a customer in tears under a red, angry one: 「表情icon應有個哭臉來對應，然後情緒掌握應該拿捏好，除非很嚴重才有大怒或是大哭」): it's one
+ * face, over their head and on it (scene/people/people's moodOf takes theirs from it), and by degrees. The wait makes them cross: a frown from seven
+ * tenths, in a rage only with their patience all but gone, or walking out. What they've been given lets them down: their eyes brim (under three
+ * stars), and it's only a wretched visit (under two) they weep over. Before they've eaten, what's put them out makes them cross.
  */
-export type Face = 'love' | 'smile' | 'flat' | 'cross'
+export type Face = 'love' | 'smile' | 'flat' | 'sad' | 'cry' | 'cross' | 'rage'
 
 /** satisfaction (0..100) at or over which: they loved it (item 209's), they're pleased (3.6 stars and up, game/guests/reputation's
- * starsOf); under FLAT_AT, cross (they'd give it under three stars: a stomach upset is enough on its own, a rat or the lights off a flat face
- * on good food) */
+ * starsOf); under FLAT_AT, let down (they'd give it under three stars: a stomach upset is enough on its own, a rat or the lights off a flat face
+ * on good food); under CRY_AT, in tears (under two) */
 export const LOVE_AT = 80
 export const SMILE_AT = 65
 export const FLAT_AT = 50
+export const CRY_AT = 25
 /** waiting (for their first dish, or with nothing before them for the next): the share of their patience gone at which they look a bit put
- * out, and cross */
+ * out, and cross; and, their first dish not come yet, beside themselves */
 export const FLAT_FUME = CALM_FROM
 export const CROSS_FUME = 0.7
+export const RAGE_FUME = 0.9
 /** before they've eaten, what they look forward to: a good meal. Something that puts them out before it takes them down from there (the
  * lights off, 18: a flat face; a rat, 30: a cross one) */
 export const HOPE = 70
@@ -75,13 +82,14 @@ export function satisfiedNow(m: FaceIn) {
   return clamp(s, 0, 100)
 }
 
-/** a satisfaction's face */
-export const faceAt = (s: number): Face => (s >= LOVE_AT ? 'love' : s >= SMILE_AT ? 'smile' : s >= FLAT_AT ? 'flat' : 'cross')
+/** a satisfaction's face, once they've eaten */
+export const faceAt = (s: number): Face => (s >= LOVE_AT ? 'love' : s >= SMILE_AT ? 'smile' : s >= FLAT_AT ? 'flat' : s >= CRY_AT ? 'sad' : 'cry')
 
 /** the face over their head just now; null, none (sat down, nothing eaten yet, nothing the matter) */
 export function faceOf(m: FaceIn): Face | null {
-  if (m.walkedOut) return 'cross'
+  if (m.walkedOut || m.fuming >= RAGE_FUME) return 'rage'
   let f = faceAt(satisfiedNow(m))
+  if (m.taste === null && (f === 'sad' || f === 'cry')) f = 'cross'
   const fume = Math.max(m.fuming, m.nextWait)
   if (fume >= CROSS_FUME) f = 'cross'
   else if (fume >= FLAT_FUME && (f === 'love' || f === 'smile')) f = 'flat'

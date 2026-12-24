@@ -11,6 +11,10 @@ import { featuresOf, TENUGUI, variantOf, WEAR, type CrewVariant } from '@/data/c
  *
  * Measured off the figures: a head 145 of their picture's units across to 25 here; its middle at 24, 20.6; the eyes ±4.6 at 21.2, the nose at
  * 23.8, the mouth at 26.4, the chin at 32. Flat colours in two tones, light from the upper right, an ink line round each shape.
+ *
+ * A woman's is drawn apart (Woman, item 1908, the owner's: 「我需要強化女性的特徵及美感…這樣比較好區分，男生不用動」): the first ones off the
+ * figures had a man's brows, a red ball of a nose and a bowl-cut fringe, two thin locks all that told them. Shapes first, as they're seen at
+ * 38 px and greyed when she's off; a man's isn't touched by any of it.
  */
 
 // (item 1549: the manager's wisteria, a deputy's colour)
@@ -35,26 +39,22 @@ const HEAD = 'M24 9.4c7.4 0 12.4 5 12.4 11.4 0 6.6-5 11.4-12.4 11.4s-12.4-4.8-12
 const HEAD_SHADE = 'M14.6 13.2c-2 2-3 4.6-3 7.6 0 6.6 5 11.4 12.4 11.4 1.8 0 3.4-.3 4.9-.8-7.600.4-13.300-3.400-14.600-9.200-.7-3.200-.6-6.300.3-9z'
 
 /** each place's face (scene/people/faceSheet's LOOKS, as StaffFigure's CREW_LOOK gives them out) */
-type Face = { eye: 'bean' | 'almond'; brow: 'thick' | 'short' | 'stern' | 'thin'; mouth: number; lips?: string; freckles?: boolean; mole?: boolean; stubble?: boolean; rosy?: boolean }
-const FACES: Record<CrewVariant, Face> = {
+type Face = { eye: 'bean' | 'almond'; brow: 'thick' | 'short' | 'stern'; mouth: number; freckles?: boolean; stubble?: boolean }
+type ManVariant = 'chef' | 'manager' | 'server' | 'stock'
+const FACES: Record<ManVariant, Face> = {
   chef: { eye: 'almond', brow: 'thick', mouth: 1.9 },
   manager: { eye: 'almond', brow: 'thick', mouth: 1.9 },
   server: { eye: 'bean', brow: 'short', mouth: 2.2, freckles: true },
   stock: { eye: 'almond', brow: 'stern', mouth: 1.7, stubble: true },
-  chefF: { eye: 'almond', brow: 'thin', mouth: 1.7, lips: '#c4524a', mole: true },
-  serverF: { eye: 'bean', brow: 'short', mouth: 1.6, lips: '#b8483e', freckles: true },
-  managerF: { eye: 'bean', brow: 'thin', mouth: 1.6, lips: '#b8483e', rosy: true },
 }
-const BROWS: Record<Face['brow'], string> = { thick: 'M-1.8 .1Q-.2-.8 1.9 .3', short: 'M-1.3 .2Q0-.7 1.4 .3', stern: 'M-1.9-.3Q0-.5 1.9 .7', thin: 'M-1.9 .6Q0-1.1 2 .2' }
+const BROWS: Record<Face['brow'], string> = { thick: 'M-1.8 .1Q-.2-.8 1.9 .3', short: 'M-1.3 .2Q0-.7 1.4 .3', stern: 'M-1.9-.3Q0-.5 1.9 .7' }
 
-/** the crown's hair down to the brow, its fringe in shallow locks, up over the middle of the brow and down to the temples: a man's, a woman's (lower) */
+/** the crown's hair down to the brow, its fringe in shallow locks, up over the middle of the brow and down to the temples */
 const CROWN = 'M11.7 20.2C10.7 12.6 15.8 8 24 8S37.3 12.6 36.3 20.2L35.2 18.8L34.2 19.4L32.5 17.6L31.1 18.2L29 16.9L27.4 17.5L25.5 16.4L24 17.1L22.5 16.4L20.6 17.5L19 16.9L16.9 18.2L15.5 17.6L13.8 19.4L12.8 18.8z'
-const CROWN_F = 'M11.5 23C10.5 13 15.8 8 24 8S37.5 13 36.5 23L35.1 21L34 21.6L32.4 19.2L30.8 19.7L28.8 18.1L27.1 18.7L25.4 17.6L24 18.3L22.6 17.6L20.9 18.7L19.2 18.1L17.2 19.7L15.6 19.2L14 21.6L12.9 21z'
 /** the locks' partings over the crown, from the parting's top down to between the fringe's points */
 const STRANDS = 'M24 9.200v6.600M21.600 9.400c-1.300 1.700-1.800 4-1.700 6.400M26.400 9.400c1.300 1.700 1.800 4 1.700 6.400M19 10.200c-2 2-2.800 4.200-2.800 6.800M29 10.200c2 2 2.800 4.200 2.800 6.800M16.400 11.800c-1.900 2-2.700 4.200-2.800 6.600M31.600 11.800c1.900 2 2.700 4.200 2.800 6.600'
-/** short hair at the sides, down in front of the ears in two points; a woman's long lock down in front of each */
+/** short hair at the sides, down in front of the ears in two points */
 const SIDES = 'M11.600 16.400c-.7 2.400-.7 4.600-.2 6.800l1.300-1.100.7 2 1-7.700zM36.400 16.400c.7 2.400.7 4.600.2 6.800l-1.300-1.100-.7 2-1-7.700z'
-const LOCKS = 'M12.200 16c-1.900 3.400-2.100 7.600-.6 11.900.5 1.200 1.500 1.300 1.900.2l.4-1.400c-.5-3.400-.2-6.700 1.200-10.700zM35.800 16c1.900 3.400 2.100 7.600.6 11.900-.5 1.200-1.500 1.300-1.900.2l-.4-1.400c.5-3.400.2-6.700-1.200-10.700z'
 /** the pale fish pressed on the owner's tenugui, its nose to the picture's right */
 const FISH = 'M18.800 12.600c2-2.100 5.400-2.700 8-1.700 1.200.4 2.200 1 2.900 1.700-.8.9-1.900 1.600-3.200 1.900-2.600.7-5.700.1-7.700-1.500l-2.700 1.600c.5-1.300.4-2.700-.2-4z'
 
@@ -130,7 +130,7 @@ const Glasses = () => (
 )
 
 /** an eye at `x`: a dark bean with a tiny light, or an almond with its white under a thick lid */
-function Eye({ x, kind, lash }: { x: number; kind: 'bean' | 'almond'; lash: boolean }) {
+function Eye({ x, kind }: { x: number; kind: 'bean' | 'almond' }) {
   const o = x < 24 ? -1 : 1 // (the outer corner's side)
   return (
     <g transform={`translate(${x} 21.200) scale(${o} 1)`}>
@@ -143,8 +143,128 @@ function Eye({ x, kind, lash }: { x: number; kind: 'bean' | 'almond'; lash: bool
         <circle cx=".45" cy="-.4" r=".42" fill="#fff" />
         <path d="M-2 .1C-1-1.900 1-1.900 2 .2" fill="none" stroke={INK} strokeWidth=".95" strokeLinecap="round" />
       </>}
-      {lash && <path d="M1.300-1.200l1.400-1.100M1.800-.2l1.500-.7" stroke={INK} strokeWidth=".85" strokeLinecap="round" />}
     </g>
+  )
+}
+
+/*
+ * ---- a woman's (item 1908)
+ * What tells her, from the furthest off: her hair round her face, wider than a man's and down past her jaw (a long lock curving in to the chin
+ * at each side; the cooks' and the stock keeper's gathered low, its tail laid forward over a shoulder; the floor's, the till's and the
+ * manager's up in a full bun under the red comb), narrow sloping shoulders; then the eyes, large, the lid's line thick and drawn out to a
+ * wing, thin arched brows clear of them; full red lips with their bow; her chin drawn in, a hint of a nose, colour in her cheeks.
+ */
+const FACE_F = 'M24 9.600c7.300 0 12 4.800 12 11.100 0 4.200-2.300 7.300-5.700 9.500-2 1.300-4.300 2.200-6.300 2.200s-4.300-.9-6.300-2.200c-3.400-2.200-5.700-5.300-5.700-9.500 0-6.300 4.700-11.100 12-11.100z'
+/** her hair behind her face, down to the nape at each side of it, none of it under her chin (it read as a beard, an older one's grey most); its
+ * tail over the shoulder at the picture's right, and the cord round it */
+const BACK_F = 'M11.600 17c-2.600 5.200-2.900 11-.7 15.800 1.900.9 3.900.8 5.500-.2 1.400-1.100 3.900-4 7.600-4s6.200 2.900 7.600 4c1.600 1 3.600 1.100 5.500.2 2.200-4.800 1.900-10.600-.7-15.800z'
+const TAIL = 'M33.400 30.800c3.600-.4 6.300 2 6.800 5.700.5 3.600-.7 7.300-3.200 9.700-.2-1.200-.6-2-1.200-2.700-.4 1.300-1.200 2.400-2.300 3.200.5-3.600.1-6.300-1.100-9-1.100-2.500-1.200-5.300 1-6.900z'
+/** the locks down each side of her face, curving in to the chin */
+const LOCK_F = 'M13.400 15.200c-3.300 4.300-4.300 10.200-2.700 15.500.6 2 1.900 3.200 3.800 3.500-.9-1.400-1.200-2.800-1-4.300.4.900 1 1.500 1.900 1.800-1.300-4.900-.900-10.300 1.200-14.900z'
+/** the crown: full, its fringe soft and swept to the picture's right, clear of the brows' outer ends */
+const CROWN_W = 'M11.300 22.400C9.600 12.800 15 7.400 24 7.400S38.400 12.800 36.700 22.400C36 20.200 35 18.700 33.600 17.700 33.100 18.300 32.400 18.700 31.600 18.900 31.300 18 30.700 17.200 29.900 16.500 27.800 18 24.900 18.700 21.900 18.400 22.300 17.900 22.500 17.400 22.500 16.800 20.200 18.200 17.500 18.800 14.900 18.500 13.200 19.500 12 20.800 11.300 22.400z'
+const STRANDS_W = 'M22.500 16.800c1.600-1.900 2.500-4.300 2.600-7.200M29.900 16.500c-.6-2.700-1.900-4.900-3.900-6.700M14.900 18.500c2.300-2.200 3.900-5 4.700-8.400M33.600 17.700c-.4-2.500-1.500-4.700-3.300-6.500'
+/** her eye, its outer corner to the right: the white, the iris, the lid's line out to its wing */
+const EYE_WHITE = 'M-2.350 .35C-1.700-2 1.200-2.450 2.350-.35 2.150 1.700 1.100 2.350-.05 2.350-1.250 2.350-2.050 1.600-2.350 .35z'
+const LID = 'M-2.650 .5C-2-2.300 1-3.250 2.500-1.250 3.100-1.350 3.700-1.750 4.150-2.450 4.300-1 3.500 .15 2.450 .1 1.300-1.950-1.300-1.750-2.650 .5z'
+
+function EyeF({ x, iris, calm }: { x: number; iris: string; calm: boolean }) {
+  return (
+    <g transform={`translate(${x} 22.200) scale(${x < 24 ? -1 : 1} 1)`}>
+      <path d={EYE_WHITE} fill="#fff" />
+      <ellipse cx="0" cy=".2" rx="1.650" ry="2" fill="#24140e" />
+      <path d="M-1.250 1.100Q0 2.700 1.250 1.100 .9 2.200 0 2.200-.9 2.200-1.250 1.100z" fill={iris} />
+      <circle cx={x < 24 ? -0.55 : 0.55} cy="-.55" r=".62" fill="#fff" />
+      <circle cx={x < 24 ? 0.6 : -0.6} cy="1" r=".28" fill="#fff" opacity=".85" />
+      {/* (a calm one's lid lower over it) */}
+      <path d={LID} fill={INK} stroke={INK} strokeWidth=".3" strokeLinejoin="round" transform={calm ? 'translate(0 .45)' : undefined} />
+      <path d="M1.900 1.750l.9.450" stroke={INK} strokeWidth=".5" strokeLinecap="round" />
+    </g>
+  )
+}
+
+function Woman({ v, own, old, uid }: { v: CrewVariant; own: ReturnType<typeof featuresOf>; old: boolean; uid: string }) {
+  const { skin, hair, h } = own
+  const head = WEAR[v].head, up = head === 'bun', calm = v === 'managerF'
+  const dark = shade(hair, -0.42), sheen = shade(hair, 0.4), deep = shade(hair, -0.16)
+  // (the red of her lips, by who she is; an older one's softer)
+  const lips = old ? '#b8525a' : ['#d2404c', '#c8434a', '#d9525a'][h % 3]
+  return (
+    <>
+      {/* (her shoulders narrower than a man's, sloping) */}
+      <g transform="translate(2.900 1.200) scale(.88 .98)">
+        <Clothes v={v} uid={uid} />
+        <path d="M14 33c5 2.600 15 2.600 20 0l-1-3H15z" fill={INK} opacity=".16" clipPath={`url(#${uid}b)`} />
+      </g>
+      {!up && <>
+        <path d={BACK_F} fill={deep} {...line} />
+        <path d={TAIL} fill={hair} {...line} />
+        <path d="M35.400 33.600c1.900 2.900 2.200 6.200 1.200 9.700M34 34.800c1.100 2.500 1.500 5 1.100 7.700" stroke={dark} strokeWidth=".6" fill="none" strokeLinecap="round" />
+        <path d="M37.600 34.600c.8 1.300 1.100 2.700 1 4.200" stroke={sheen} strokeWidth=".9" fill="none" strokeLinecap="round" />
+        <path d="M33.900 33.800l4-1.400 .9 2-4.100 1.500z" fill="#d23a2c" {...fine} />
+      </>}
+      {/* (up: a full bun behind the crown, a coil turned in it, the hair full at the nape) */}
+      {up && <>
+        <path d="M12 18c-1.900 4-2 8.400-.3 12.400h24.600c1.700-4 1.600-8.400-.3-12.400z" fill={deep} {...line} />
+        <ellipse cx="24" cy="6.900" rx="7" ry="4.900" fill={hair} {...line} />
+        <path d="M19.300 7.400c.6-2.300 3-3.500 5.500-3 2.200.4 3.500 1.900 3.100 3.500" stroke={dark} strokeWidth=".7" fill="none" strokeLinecap="round" />
+        <path d="M19.200 4.700q1.400-1.200 3.200-1.500" stroke={sheen} strokeWidth=".9" fill="none" strokeLinecap="round" />
+      </>}
+      {/* (small ears, half under her hair) */}
+      {[-1, 1].map((sd) => <path key={sd} d="M-1.200-2.200C.4-2.900 1.900-1.900 1.800-.2 1.700 1.200.9 2.500 0 2.500c-.7 0-1.100-.4-1.200-1z" transform={`translate(${24 + sd * 12.500} 23.200) scale(${sd} 1)`} fill={skin} {...line} strokeWidth=".9" />)}
+
+      <path d={FACE_F} fill={skin} {...line} strokeWidth="1.150" />
+      <g clipPath={`url(#${uid}h)`}>
+        <path d="M14.600 13.200c-1.800 2-2.600 4.600-2.600 7.500 0 4.200 2.300 7.300 5.700 9.500 2 1.300 4.300 2.200 6.300 2.200.9 0 1.800-.2 2.700-.5-5.600-.4-10.200-3.800-11.700-9.400-.9-3.300-.8-6.400-.4-9.300z" fill={INK} opacity=".08" />
+        <path d="M10 12h28v7.400c-8-2-20-2-28 0z" fill={INK} opacity=".12" />
+      </g>
+      {/* (the colour in her cheeks, soft-edged by a paler one round it) */}
+      {[17, 31].map((x) => <g key={x} fill="#f0716e"><ellipse cx={x} cy="26" rx="2.700" ry="1.700" opacity=".22" /><ellipse cx={x} cy="26" rx="1.900" ry="1.150" opacity=".38" /></g>)}
+
+      {/* her hair: the crown, then the locks over it at the sides, then what's on it */}
+      {head === 'cap' ? <>
+        <path d={LOCK_F} fill={hair} {...line} strokeWidth=".95" />
+        <path d={LOCK_F} transform="matrix(-1 0 0 1 48 0)" fill={hair} {...line} strokeWidth=".95" />
+        {/* (a little of her fringe from under the cap, swept aside) */}
+        <path d="M14.600 17.200c3.200 1.900 7.300 2.100 10.600.6 2.400 1.400 5.500 1.500 8.200.1l-.3-2.300H14.900z" fill={hair} {...line} strokeWidth=".85" />
+        <path d="M12 16.400C11.400 10.600 16.400 7.400 24 7.400s12.600 3.200 12 9c-7.600-1.900-16.400-1.900-24 0z" fill={TENUGUI} {...line} />
+        <path d="M13.200 13.600c.8-2.400 2.700-3.900 5.300-4.800M27 9c2.500.5 4.700 1.700 6 3.500" stroke="#c9c0ac" strokeWidth=".7" strokeLinecap="round" fill="none" />
+        <path d="M11.700 15c7.700-2 16.900-2 24.600 0 .4.700.4 1.400 0 2.100-7.700-2-16.900-2-24.600 0-.4-.7-.4-1.400 0-2.100z" fill="#fbf9f1" {...line} strokeWidth=".95" />
+      </> : <>
+        <path d={CROWN_W} fill={hair} {...line} />
+        <path d={STRANDS_W} stroke={dark} strokeWidth=".6" fill="none" strokeLinecap="round" />
+        <path d="M14.300 14.200q1.300-2.200 3.500-3.500M27.800 10.200q3.500.9 5.400 3.700" stroke={sheen} strokeWidth="1.100" strokeLinecap="round" fill="none" />
+        <path d={LOCK_F} fill={hair} {...line} strokeWidth=".95" />
+        <path d={LOCK_F} transform="matrix(-1 0 0 1 48 0)" fill={hair} {...line} strokeWidth=".95" />
+        {up ? <>
+          <path d="M16.900 10q7.100-3.900 14.200 0l-.9 2.300q-6.200-3.200-12.400 0z" fill="#c4281e" {...fine} />
+          <path d="M18.800 9.900q5.200-2.500 10.400 0" stroke="#f0917e" strokeWidth=".6" fill="none" strokeLinecap="round" />
+        </> : <>
+          <path d="M10.800 13.700c8.600-2.200 17.800-2.200 26.400 0 .6.900.6 1.700.1 2.500-8.600-2.200-18-2.200-26.600 0-.5-.800-.5-1.600.1-2.500z" fill={TENUGUI} {...line} />
+          <path d="M14.500 13.600l1.200 1.800M19 12.700l1.100 1.900M24 12.400l1 2M29 12.700l.9 1.900M33.500 13.500l.8 1.800" stroke={INK} strokeWidth=".5" opacity=".45" />
+        </>}
+      </>}
+      <path d="M12.300 19.200c-1.100 3.600-1.200 7.300-.3 10.900M35.700 19.200c1.100 3.600 1.200 7.300.3 10.900" stroke={dark} strokeWidth=".6" fill="none" strokeLinecap="round" />
+      <path d="M13.800 17.800c-.6 1.500-1 3.100-1.200 4.700M34.200 17.800c.6 1.500 1 3.100 1.200 4.700" stroke={sheen} strokeWidth=".7" fill="none" strokeLinecap="round" />
+
+      {[19.100, 28.900].map((x) => <path key={x} d="M-1.900 .5Q.2-1.200 2.500 .3" transform={`translate(${x} 19) scale(${x < 24 ? -1 : 1} 1)`} stroke={old ? shade(hair, -0.4) : deep} strokeWidth=".8" strokeLinecap="round" fill="none" />)}
+      <EyeF x={19.100} iris="#a5663c" calm={calm} />
+      <EyeF x={28.900} iris="#a5663c" calm={calm} />
+      {old && <path d="M14.700 24.300l-.9.500M33.300 24.300l.9.500M20.300 30.300l-.500-.6M27.700 30.300l.500-.6" stroke={INK} strokeWidth=".5" strokeLinecap="round" opacity=".55" />}
+      {own.glasses && (
+        // (hers rounder and finer than a man's, the lashes past the rim)
+        <g fill="none" stroke="#5a2a26" strokeWidth=".8">
+          <circle cx="19.100" cy="22.500" r="3.700" fill="#fff" fillOpacity=".12" /><circle cx="28.900" cy="22.500" r="3.700" fill="#fff" fillOpacity=".12" />
+          <path d="M22.800 22q1.200-.7 2.400 0M15.400 21.900l-2-.4M32.600 21.900l2-.4" />
+        </g>
+      )}
+      <path d="M23.500 25.700q.55.45 1.100 0" stroke={shade(skin, -0.38)} strokeWidth=".75" strokeLinecap="round" fill="none" />
+      {/* (her lips: the bow over, the fuller one under and its light) */}
+      <path d="M21.900 28.300C22.600 27.650 23.300 27.350 24 27.800 24.700 27.350 25.400 27.650 26.100 28.300 25.500 29.500 24.800 29.950 24 29.950 23.200 29.950 22.500 29.500 21.900 28.300z" fill={lips} stroke={shade(lips, -0.45)} strokeWidth=".5" strokeLinejoin="round" />
+      <path d="M22 28.350q1.050.35 2 .1.950.25 2-.1" stroke={shade(lips, -0.5)} strokeWidth=".45" fill="none" strokeLinecap="round" />
+      <path d="M23.350 29.200q.65.3 1.300 0" stroke="#ffd0c8" strokeWidth=".5" fill="none" strokeLinecap="round" />
+      {v === 'chefF' && <circle cx="27.700" cy="29.400" r=".42" fill={INK} />}
+    </>
   )
 }
 
@@ -154,9 +274,8 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
   const owner = role === 'owner'
   const v: CrewVariant | 'owner' = owner ? 'owner' : variantOf(role, look.female)
   const head = v === 'owner' ? 'owner' : WEAR[v].head
-  const face = v === 'owner' ? null : FACES[v]
-  // (a woman's figure: the stock keeper's is one for both)
-  const female = !!face?.lips
+  const woman = !owner && look.female
+  const face = v === 'owner' || woman ? null : FACES[v as ManVariant]
   const skin = owner ? '#dc9f6c' : own.skin, hair = owner ? '#5a3a2a' : own.hair
   const ground = GROUND[role], old = look.age === 'old'
   const browC = owner ? '#3a2418' : old ? shade(hair, -0.35) : shade(hair, -0.2)
@@ -170,19 +289,14 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
         <clipPath id={`${uid}c`}><circle cx="24" cy="24" r="22.200" /></clipPath>
         <clipPath id={`${uid}b`}><path d={`${BODY}${SLEEVES}`} /></clipPath>
         <clipPath id={`${uid}w`}><path d={BODY} /></clipPath>
-        <clipPath id={`${uid}h`}><path d={HEAD} /></clipPath>
+        <clipPath id={`${uid}h`}><path d={woman ? FACE_F : HEAD} /></clipPath>
       </defs>
       <circle cx="24" cy="24" r="23" fill={`url(#${uid}g)`} stroke={INK} strokeWidth="1.500" />
       <g clipPath={`url(#${uid}c)`}>
+        {woman ? <Woman v={v as CrewVariant} own={own} old={old} uid={uid} /> : <>
         <Clothes v={v} uid={uid} />
         {/* (the head's shade on the chest) */}
         <path d="M14 33c5 2.600 15 2.600 20 0l-1-3H15z" fill={INK} opacity=".16" clipPath={`url(#${uid}b)`} />
-
-        {/* her bun, up behind the crown, the lacquered comb across it */}
-        {head === 'bun' && <>
-          <ellipse cx="24" cy="7.200" rx="5.800" ry="4.200" fill={hair} {...line} />
-          <path d="M20.600 6.400q3.400-2.700 6.800 0M21.400 8.200q2.600-1.700 5.200 0" stroke={shade(hair, -0.42)} strokeWidth=".6" fill="none" strokeLinecap="round" />
-        </>}
 
         {/* ears, their bowls rosier */}
         {[-1, 1].map((sd) => (
@@ -200,16 +314,15 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
         </g>
 
         {/* cheeks */}
-        <ellipse cx="17.200" cy="25" rx={face?.rosy ? 2.100 : 1.800} ry="1.200" fill="#ea7f6c" opacity={owner ? 0.35 : 0.42} />
-        <ellipse cx="30.800" cy="25" rx={face?.rosy ? 2.100 : 1.800} ry="1.200" fill="#ea7f6c" opacity={owner ? 0.35 : 0.42} />
+        <ellipse cx="17.200" cy="25" rx={1.800} ry="1.200" fill="#ea7f6c" opacity={owner ? 0.35 : 0.42} />
+        <ellipse cx="30.800" cy="25" rx={1.800} ry="1.200" fill="#ea7f6c" opacity={owner ? 0.35 : 0.42} />
         {face?.freckles && <g fill={shade(skin, -0.34)}>{[[16, 24.700], [17.300, 24.200], [18.500, 24.900], [29.500, 24.900], [30.700, 24.200], [32, 24.700]].map(([x, y]) => <circle key={x} cx={x} cy={y} r=".38" />)}</g>}
-        {face?.stubble && !look.female && (
+        {face?.stubble && (
           <path d="M19.300 27.200l.4.400M20.400 28.600l.4.400M22 29.600l.4.400M24 30l.3.500M26 29.500l.3.500M27.600 28.500l.3.500M28.600 27.200l.3.400M23 28.500l.3.400M25 28.500l.3.400" stroke="#5f5048" strokeWidth=".6" strokeLinecap="round" opacity=".75" />
         )}
 
         {/* the sides' hair, then what's on the head over it */}
-        {female ? <><path d={LOCKS} fill={hair} {...line} strokeWidth=".95" /><path d="M12.400 19.400c-.7 2.400-.6 5 .1 7.400M35.600 19.400c.7 2.400.6 5-.1 7.400" stroke={shade(hair, -0.42)} strokeWidth=".6" fill="none" strokeLinecap="round" /></>
-          : <path d={SIDES} fill={hair} {...line} strokeWidth=".9" />}
+        <path d={SIDES} fill={hair} {...line} strokeWidth=".9" />
         {head === 'owner' ? <>
           {/* the owner's: an indigo tenugui over his crown, the white fish pressed on its front, its edge a band folded round his brow, wider
               than his head */}
@@ -231,19 +344,15 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
           <Hair d={CROWN} hair={hair} />
           <path d="M10.600 15.300c8.700-2.200 18.100-2.200 26.800 0 .6.900.6 1.800.1 2.700-8.700-2.200-18.300-2.200-27 0-.5-.9-.5-1.800.1-2.700z" fill={TENUGUI} {...line} />
           <path d="M14.500 15.200l1.200 1.900M19 14.300l1.100 2M24 14l1 2.100M29 14.300l.9 2M33.500 15.100l.8 1.900" stroke={INK} strokeWidth=".5" opacity=".45" />
-        </> : head === 'bun' ? <>
-          <Hair d={CROWN_F} hair={hair} />
-          <path d="M18.200 9.700q5.800-3 11.600 0l-.6 1.800q-5.200-2.500-10.400 0z" fill="#b8261c" {...fine} />
-          <path d="M19.700 9.400q4.300-1.900 8.600 0" stroke="#e4806e" strokeWidth=".5" fill="none" />
         </> : <Hair d={CROWN} hair={hair} />}
 
         {/* brows, eyes, glasses */}
         {[19.300, 28.700].map((x) => (
           <path key={x} d={owner ? 'M-2.100 .6Q-.2-1 2.100 .1' : BROWS[face!.brow]} transform={`translate(${x} ${owner ? 18.900 : 18.700}) scale(${x < 24 ? -1 : 1} 1)`}
-            stroke={browC} strokeWidth={owner ? 1.500 : face!.brow === 'thin' ? 0.75 : female ? 0.95 : 1.200} strokeLinecap="round" fill="none" />
+            stroke={browC} strokeWidth={owner ? 1.500 : 1.200} strokeLinecap="round" fill="none" />
         ))}
-        <Eye x={19.400} kind={face?.eye ?? 'almond'} lash={female} />
-        <Eye x={28.600} kind={face?.eye ?? 'almond'} lash={female} />
+        <Eye x={19.400} kind={face?.eye ?? 'almond'} />
+        <Eye x={28.600} kind={face?.eye ?? 'almond'} />
         {(owner || own.glasses) && <Glasses />}
 
         {owner ? <>
@@ -253,11 +362,10 @@ export function Avatar({ id, look, role, size = 44 }: { id: string; look: Look; 
           <circle cx="24" cy="24.200" r="2.100" fill="#e0865a" {...line} strokeWidth=".95" />
           <circle cx="24.700" cy="23.500" r=".55" fill="#f6b993" />
         </> : <>
-          {/* (a small round nose, a little rosy; at rest a light smile, a woman's lips red) */}
+          {/* (a small round nose, a little rosy; at rest a light smile) */}
           <circle cx="24" cy="23.900" r="1.250" fill="#eda088" stroke="#c07a60" strokeWidth=".5" />
-          {face!.lips ? <path d={`M${24 - face!.mouth} 27q${face!.mouth * 0.6}-.9 ${face!.mouth}-.3 ${face!.mouth * 0.4}-.6 ${face!.mouth} .3-${face!.mouth} 2.100-${face!.mouth * 2} 0z`} fill={face!.lips} stroke={INK} strokeWidth=".6" strokeLinejoin="round" />
-            : <path d={`M${24 - face!.mouth} 27q${face!.mouth} 1.900 ${face!.mouth * 2} 0`} stroke={INK} strokeWidth="1.100" fill="none" strokeLinecap="round" />}
-          {face!.mole && <circle cx="27.600" cy="28.300" r=".5" fill={INK} />}
+          <path d={`M${24 - face!.mouth} 27q${face!.mouth} 1.900 ${face!.mouth * 2} 0`} stroke={INK} strokeWidth="1.100" fill="none" strokeLinecap="round" />
+        </>}
         </>}
       </g>
     </svg>

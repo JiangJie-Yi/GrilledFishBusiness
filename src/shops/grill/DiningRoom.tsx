@@ -7,6 +7,7 @@ import { RegionAtlas } from '@/scene/render/RegionAtlas'
 import { ALONG, GENKAN, roomEnd, doorOf, fridgesOf, farOf, storeOf, STORE, FRIDGE, WC_W, WC_ROOM, WALL_OUT, lampsAlong, RICE_MAT, type Counter } from './bar'
 import { EditBlock, Movable } from '@/shops/grill/editor/Movable'
 import { CatClock } from '@/shops/grill/decor/CatClock'
+import { DigiClock } from '@/shops/grill/decor/DigiClock'
 import { SIGNS_REACH } from '@/shops/grill/decor/wallPhotos'
 import { Kabuto } from '@/shops/grill/decor/Kabuto'
 import { WP, NORMAL, WALL_H, WALL_T, BASE_DEPTH, WAINSCOT, SEIGAIHA_TILE, SEIGAIHA, FRIEZE_H, Box, WC_H, WallPiece, ROOM_K } from './dining/base'
@@ -50,6 +51,8 @@ const FAN_Y = 1.515, FAN_Z = 1.33
  * rows again, the rail's foot back where it was before 1120; they hang where they did then, 1.4 and 1.62, the blind's top 3.8 cm under the
  * rail and the clock's ears 4.3 cm, the clock still the tenth bigger the owner asked for: the round window 1.4 cm over where 1126 had it) */
 const ROUND_Y = RAIL_FOOT - 0.5775, CLOCK_Y = RAIL_FOOT - 0.3575, CLOCK_GROW = 1.1
+/** (item 1909) the digital clock right of the cat: its middle, down from the rail's foot and along from the round window's, in ROOM_K's measure */
+const DIGI_Y = RAIL_FOOT - 0.165, DIGI_ALONG = 1.11
 /** (item 1120) the scrolls hung from the rail as they were (their cord's top 3 mm up behind its foot: 1.42 in ROOM_K's measure they hung,
  * their foot 6 cm over the wainscot's rail), and a little smaller to go between it and that rail (2 cm over it). (Item 1126: up with the
  * rail, 1.332 in 1120; as big, with more room under them now.) (Item 1130: the rail back where it was before 1120, their foot 6 cm over the
@@ -348,6 +351,12 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
         {art.filter((a) => a.round).slice(0, 1).map((a) => (
           <Movable key="catclock" id="catclock" label="貓咪掛鐘">
             <group position={[-0.003, CLOCK_Y * ROOM_K, a.z + nudgeArt(a.z) + 0.68 * ROOM_K]} rotation-y={-Math.PI / 2} scale={ROOM_K * CLOCK_GROW}><Suspense fallback={null}><CatClock /></Suspense></group>
+          </Movable>
+        ))}
+        {/* (item 1909, the owner's red box: the digital clock beside the cat, under the frieze: the hour where the player is, the shop's warmth and damp) */}
+        {art.filter((a) => a.round).slice(0, 1).map((a) => (
+          <Movable key="digiclock" id="digiclock" label="電子鐘">
+            <group position={[-0.003, DIGI_Y * ROOM_K, a.z + nudgeArt(a.z) + DIGI_ALONG * ROOM_K]} rotation-y={-Math.PI / 2} scale={ROOM_K}><Suspense fallback={null}><DigiClock /></Suspense></group>
           </Movable>
         ))}
         {/* (the staff's door, where asked: up the stairs behind it, 員工專用) */}

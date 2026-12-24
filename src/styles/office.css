@@ -299,7 +299,6 @@
     color: var(--text);
     border-color: rgb(246 236 216 / 0.3);
   }
-  :root:not([data-theme='light']) .office .nb-embedded > ul > li,
   :root:not([data-theme='light']) .office .nb-set {
     background: rgb(255 255 255 / 0.04);
     border-color: rgb(246 236 216 / 0.14);
@@ -358,7 +357,6 @@
   color: var(--text);
   border-color: rgb(246 236 216 / 0.3);
 }
-:root[data-theme='dark'] .office .nb-embedded > ul > li,
 :root[data-theme='dark'] .office .nb-set {
   background: rgb(255 255 255 / 0.04);
   border-color: rgb(246 236 216 / 0.14);

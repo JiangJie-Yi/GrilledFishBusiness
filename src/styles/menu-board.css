@@ -488,28 +488,6 @@
   min-height: 0;
 }
 
-.nb-embedded ul {
-  margin: 0;
-  padding: 0 14px 10px;
-  list-style: none;
-}
-
-.nb-embedded li {
-  padding: 8px 0;
-  border-bottom: 1px dashed rgb(59 42 32 / 0.15);
-}
-
-/* the notebook's lists in the menu's sections (item 470): the section's name over its dishes, in the menu plaques' indigo */
-.nb-embedded .nb-section {
-  padding: 12px 0 3px;
-  border-bottom: 2px solid rgb(43 61 90 / 0.35);
-  color: #2b3d5a;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  white-space: nowrap;
-}
-
 .nb-embedded p {
   margin: 2px 0;
   font-size: 13px;

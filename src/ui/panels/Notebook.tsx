@@ -1,21 +1,29 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CHEF_TALK } from '@/data/chefTalk'
 import type { Lang } from '@/data/i18n'
 import type { Dish } from '@/data/menu'
 import { findItem, MENU_MAX, MENU_MIN, partName, recipeKey, signature,
   type Entry, type Part, type Seasoning } from '@/data/recipes'
-import { menuKindName, menuMix } from '@/game/kitchen/menuMix'
+import { menuKindName, menuMix, offMenu } from '@/game/kitchen/menuMix'
 import { Glyph } from '@/ui/art/GameIcons'
 import { panelSound } from '@/ui/kit/uiSound'
-import { sectionName, sectionOf, sectionRank, type Section } from '@/data/kitchenDishes'
+import { sectionRank } from '@/data/kitchenDishes'
 import type { Notes, Talk, Try } from '@/game/types'
+import { DishList } from './DishList'
 import { SYMBOL, currencyNow, inCurrency, money, PLACES, RATE } from '@/data/currency'
 import { onYenGrid } from '@/data/osaka'
 /** (item 1738) a price in the books (NT$) as typed in the currency shown, and back (to the books' cent) */
 const shown = (ntd: number) => { const p = PLACES[currencyNow()]; return Math.round(inCurrency(ntd) * 10 ** p) / 10 ** p }
 const fromShown = (v: number) => (currencyNow() === 'NTD' ? Math.round(v) : Math.round(v * RATE[currencyNow()] * 100) / 100)
 
-
+/** a dish's price, typed over (item 1738: in the currency shown) */
+export function PriceBox({ price, onChange }: { price: number; onChange: (v: number) => void }) {
+  const cents = currencyNow() === 'USD' ? 0.01 : 1
+  return (
+    <label>{SYMBOL[currencyNow()]}<input type="number" min={cents} step={cents} inputMode="decimal" value={shown(price)}
+      onChange={(ev) => { const v = Number(ev.target.value); if (v > 0) onChange(fromShown(v)) }} /></label>
+  )
+}
 
 const DONE: Record<Lang, string[]> = {
   zh: ['生', '半熟', '剛好', '偏老', '焦了'],
@@ -32,7 +40,7 @@ export const bestOf = (n: Notes[string]) => n.tries.reduce((a, b) => (b.taste > 
 export type Recipe = { key: string; part: Part; best: Try; tries: number; cost: number }
 
 /** every way each food of a shop has been tried, by recipe, each with its best try: in the menu's sections (item 470), the tastiest first
- * in each (the office's recipe book, item 1156; the kitchen's 試菜 list was the same till item 1166 put the two together) */
+ * in each (panels/DishList: those on the menu, and those that aren't) */
 export function recipesOf(dish: Dish, notes: Notes, partCost: (p: Part) => number): Recipe[] {
   const roast = dish.roast
   const kind = roast ? 'grill' : 'plain'
@@ -78,7 +86,7 @@ type Props = {
 const t = (lang: Lang, zh: string, ja: string, en?: string) => (lang === 'ja' ? ja : lang === 'en' ? en ?? zh : zh)
 
 /** how far the menu is from opening (item 617: twenty counted, white rice and miso soup not among them, each of the four kinds its share): a
- * bar to the minimum, and what's left to do; over the kitchen's menu and the recipe book's cards both (item 1166: dishes are listed there) */
+ * bar to the minimum, and what's left to do */
 export function MenuProgress({ dish, lang, entries }: { dish: Dish; lang: Lang; entries: Entry[] }) {
   const min = MENU_MIN[dish.id] ?? 1
   const mix = menuMix(entries, min)
@@ -95,17 +103,19 @@ export function MenuProgress({ dish, lang, entries }: { dish: Dish; lang: Lang; 
 }
 
 /**
- * 廚房 (a tab of the office window, beside 人事): the menu (what's on it: re-price, take off, make up sets) and the second cook to ask what's
- * worth trying (料理研製). What's been tried, each dish with its best try and listed at a price, is the recipe book's (食譜, the next tab: item
- * 1166, the owner's 「食譜跟廚房也不少重疊，看要不要整合一下」: the kitchen's 試菜 list was the same dishes again, and was taken out).
+ * 廚房 (a tab of the office window, beside 人事): the menu (what's on it: re-price, take off, how it's made, make up sets), the dishes the kitchen can make that
+ * aren't on it, to put on, and the second cook to ask what's worth trying (料理研製). The first two one list between them (panels/DishList; item 1900: the
+ * recipe book was a tab of its own beside this one, item 1156, the same dishes over again)
  */
 export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, onReprice, partCost, chef, talk, onTalk }: Props) {
   const [prices, setPrices] = useState<Record<string, string>>({})
   const [picked, setPicked] = useState<string[]>([])
   const [setName, setSetName] = useState('')
   const [draft, setDraft] = useState('')
-  // one thing at a time: the menu, or the second chef (to begin with, him, once there's one and nothing's been tried)
-  const [view, setView] = useState<'menu' | 'chef'>(() => (chef && !Object.keys(notes).length ? 'chef' : 'menu'))
+  const recipes = recipesOf(dish, notes, partCost), off = offMenu(recipes, entries).length
+  // one thing at a time: the menu, what's not on it, or the second chef (to begin with, him, once there's one and nothing's been tried; nothing on the menu
+  // yet, the dishes there are to put on it)
+  const [view, setView] = useState<'menu' | 'off' | 'chef'>(() => (chef && !Object.keys(notes).length ? 'chef' : !entries.length && off ? 'off' : 'menu'))
   const T = CHEF_TALK[lang]
   const [hello] = useState(() => T.hello())
   const log = useRef<HTMLOListElement>(null)
@@ -133,19 +143,6 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
     return Number.isFinite(v) && v > 0 ? fromShown(v) : fallback
   }
 
-
-  /** a list in the menu's sections (item 470): each section's name over its first, where there's more than one */
-  const bySections = <X,>(list: X[], idOf: (x: X) => string, row: (x: X) => ReactNode) => {
-    const heads = new Set(list.map((x) => sectionOf(idOf(x)))).size > 1
-    let last: Section | null = null
-    return list.flatMap((x) => {
-      const s = sectionOf(idOf(x))
-      const head = heads && s !== last
-      last = s
-      return head ? [<li key={`sec-${s}-${idOf(x)}`} className="nb-section" aria-hidden="true">{sectionName(s, lang)}</li>, row(x)] : [row(x)]
-    })
-  }
-
   const singles = entries.filter((e) => e.parts.length === 1)
   const setParts = picked.map((k) => entries.find((e) => e.key === k)).filter((e): e is Entry => !!e)
   const setSum = setParts.reduce((n, e) => n + e.price, 0)
@@ -156,9 +153,9 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
           {/* how far the menu is from opening */}
           <MenuProgress dish={dish} lang={lang} entries={entries} />
           <nav className="nb-views" role="tablist">
-            {([['menu', t(lang, '菜單', 'メニュー', 'Menu'), entries.length], ['chef', t(lang, '料理研製', '料理研究', 'Test kitchen'), null]] as const).map(([k, label, n]) => (
+            {([['menu', t(lang, '菜單', 'メニュー', 'Menu'), entries.length], ['off', t(lang, '未上架', '未掲載', 'Off menu'), off], ['chef', t(lang, '料理研製', '料理研究', 'Test kitchen'), null]] as const).map(([k, label, n]) => (
               <button key={k} type="button" role="tab" data-view={k} aria-selected={view === k} onClick={() => setView(k)}>
-                <Glyph id={k === 'menu' ? 'list' : 'chef'} size={13} className="is-lead" />{label}{n !== null && <em>{n}</em>}
+                <Glyph id={k === 'menu' ? 'list' : k === 'off' ? 'book' : 'chef'} size={13} className="is-lead" />{label}{n !== null && <em>{n}</em>}
               </button>
             ))}
           </nav>
@@ -166,27 +163,9 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
           {view === 'menu' && (
             <>
               {entries.length === 0 ? (
-                <p className="notebook-empty">{t(lang, '菜單還是空的：到「食譜」把做過的菜上架。上架兩樣以上，就能在這裡組套餐。', 'メニューはまだ空です。「レシピ」で試作した料理を掲載できます。', 'The menu’s empty: list dishes you’ve tried under “Recipes”. With two or more, you can make sets here.')}</p>
+                <p className="notebook-empty">{t(lang, '菜單還是空的：到「未上架」把做過的菜上架。上架兩樣以上，就能在這裡組套餐。', 'メニューはまだ空です。「未掲載」から作った料理を載せてください。二品以上でセットも組めます。', 'The menu’s empty: put on what you’ve made from “Off menu”. With two or more on, you can make up sets here.')}</p>
               ) : (
-                <ul>
-                  {bySections(entries, (e) => e.parts[0]?.id ?? '', (e) => {
-                    const cost = e.parts.reduce((n, p) => n + partCost(p), 0)
-                    return (
-                      <li key={e.key} className="nb-entry">
-                        <div className="nb-head">
-                          <b>{nameOf(e)}</b>
-                          {e.parts.length > 1 && <small>{e.parts.map((p) => nameOf(p)).join('＋')}</small>}
-                        </div>
-                        <div className="nb-publish">
-                          <label>{SYMBOL[currencyNow()]}<input type="number" min={currencyNow() === 'USD' ? 0.01 : 1} step={currencyNow() === 'USD' ? 0.01 : 1} inputMode="decimal" value={shown(e.price)}
-                            onChange={(ev) => { const v = Number(ev.target.value); if (v > 0) onReprice(e.key, fromShown(v)) }} /></label>
-                          <small>{t(lang, '成本', '原価', 'Cost')} {money(cost)}・{t(lang, '毛利', '粗利', 'Margin')} {Math.round((1 - cost / e.price) * 100)}%</small>
-                          <UnlistButton lang={lang} onConfirm={() => onUnpublish(e.key)} />
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
+                <DishList shelf="on" dish={dish} lang={lang} recipes={recipes} entries={entries} partCost={partCost} onPublish={onPublish} onUnpublish={onUnpublish} onReprice={onReprice} />
               )}
               {/* make up a set from what's on the menu */}
               {singles.length >= 2 && (
@@ -222,6 +201,12 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
               )}
             </>
           )}
+
+          {view === 'off' && (off
+            ? <DishList shelf="off" dish={dish} lang={lang} recipes={recipes} entries={entries} partCost={partCost} onPublish={onPublish} onUnpublish={onUnpublish} onReprice={onReprice} />
+            : <p className="notebook-empty">{recipes.length
+              ? t(lang, '會做的菜都在菜單上了。想要新菜，到「料理研製」請二廚試做。', '作れる料理は全部メニューに載っています。新しい料理は「料理研究」で。', 'Everything you can make is on the menu. For something new, ask in the test kitchen.')
+              : t(lang, '還沒有做過的菜。關店時在右邊的牌子點菜試做、調味、吃一口，做過的就會列在這裡；也可以請二廚試做。', 'まだ作った料理がありません。閉店中に右の札から試作して味見すると、ここに載ります。', 'Nothing made yet. While closed, take a dish from the board on the right, season it and taste it: it’s listed here. Or ask the sous chef.')}</p>)}
 
           {view === 'chef' && (
             <div className="nb-chef">

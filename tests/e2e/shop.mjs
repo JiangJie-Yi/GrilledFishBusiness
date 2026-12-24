@@ -74,8 +74,8 @@ export async function openShop(page, { hire = true, x2 = false, at = 17 * 60 } =
   await page.locator('.nb-views [data-view=chef]').click()
   if (await page.locator('.nb-chef-acts button').count()) await page.locator('.nb-chef-acts button').nth(0).click()
   await page.waitForTimeout(900)
-  // (the dishes go on the menu from the recipe book's cards (item 1166))
-  await page.locator('.ofc-tabs [data-tab=recipes]').click()
+  // (the dishes go on the menu from the kitchen's 未上架 (item 1900))
+  await page.locator('.ofc-tabs [data-tab=book]').click(); await page.locator('.nb-views [data-view=off]').click()
   const publish = page.locator('.rcp .rcp-put:not([disabled])')
   for (let guard = 0; guard < 60 && (await publish.count()); guard++) { await publish.first().click(); await page.waitForTimeout(50) }
   await page.locator('.office .panel-x').click()

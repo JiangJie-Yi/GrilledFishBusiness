@@ -129,4 +129,10 @@ export function crossNow(now: number): boolean {
   for (const s of SCOLD_NOW.values()) if (now - s.at < CROSS_MS && s.kind !== 'chide') return true
   return false
 }
+/** (item 1901) and it's the same one over and over today: he's lost his temper with them */
+export function ragingNow(now: number): boolean {
+  if (now - BOSS_TELL.last >= CROSS_MS) return false
+  for (const s of SCOLD_NOW.values()) if (now - s.at < CROSS_MS && s.kind === 'nag') return true
+  return false
+}
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __scoldNow: SCOLD_NOW, __bossTell: BOSS_TELL })

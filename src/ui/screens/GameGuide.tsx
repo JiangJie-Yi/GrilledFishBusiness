@@ -25,7 +25,7 @@ const EMOTES = new Set<GuideIcon>(['alarm', 'anger', 'shy', 'sparkle', 'gloom', 
 const GLYPH_OF: Partial<Record<GuideIcon, GlyphId>> = { steam: 'steam', cross: 'crossFace', hop: 'gladFace' }
 
 /** (item 1560) the faces over the customers' heads, as they're drawn there */
-const FACE_OF: Partial<Record<GuideIcon, Face>> = { faceSmile: 'smile', faceFlat: 'flat', faceCross: 'cross' }
+const FACE_OF: Partial<Record<GuideIcon, Face>> = { faceSmile: 'smile', faceFlat: 'flat', faceCross: 'cross', faceRage: 'rage', faceSad: 'sad', faceCry: 'cry' }
 /** (item 1610) each page's tab its picture before its name: the start a flag, the shop its lantern, grilling a fish, the staff two of them,
  * the customers a glad face, the controls a pad, the developer's tools */
 const TAB_ICON: Record<(typeof GAME_GUIDE)[number]['id'], GlyphId> = { start: 'flag', shop: 'lantern', grill: 'fish', staff: 'staff', guests: 'gladFace', keys: 'gamepad', dev: 'tools' }

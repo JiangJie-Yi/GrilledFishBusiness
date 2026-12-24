@@ -2,8 +2,8 @@
 // scripts/dish-shots.mjs: run it again rather than change this.
 import type { Seasoning } from '@/data/recipes'
 
-export const DISH_SHEET = { file: 'food/dishes.webp?v=e6895b82', cols: 8, rows: 9 }
-export const DAB_SHEET = { file: 'food/dabs.webp?v=48ef3e08', cols: 18, rows: 7 }
+export const DISH_SHEET = { file: 'food/dishes.webp?v=50788a01', cols: 8, rows: 9 }
+export const DAB_SHEET = { file: 'food/dabs.webp?v=7eaaddc8', cols: 18, rows: 7 }
 /** the dishes in the order they are on it, row by row */
 export const DISH_ORDER: readonly string[] = [
   'ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shishamo', 'Salmon', 'Hokke', 'Buri', 'Gindara', 'Nodoguro',

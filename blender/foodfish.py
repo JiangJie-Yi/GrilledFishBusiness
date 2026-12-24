@@ -595,11 +595,12 @@ def shishamo():
 class Fillet:
     """a thick cut across a fish's side: its broad faces the flesh, its skin along its back edge and drawn over onto them, its own colour cooked
     as raw (what tells one fish from another on a plate); fat at one end and thin and curled at the other (the belly). `sear`: how much its
-    flesh browns, `char` its skin, in patches; `wrap`: how far down its faces the skin comes; `lines`: how deep the lines between its flakes are"""
+    flesh browns, `char` its skin, in patches; `wrap`: how far down its faces the skin comes; `lines`: how deep the lines between its flakes are;
+    `scorch`: how much of it the fire's caught (scorched)"""
 
     def __init__(self, name, flesh, skin, length=0.37, height=0.228, thick=0.122, seed=None, waves=9.7, bend=0.026, raw=(1, 1, 1), taper=(0.36, 0.52), n=5.0, bars=0.6,
-                 sear=0.2, char=0.7, wrap=0.52, lines=1.0):
-        self.raw, self.taper, self.n, self.bars, self.sear, self.char, self.wrap, self.lines = raw, taper, n, bars, sear, char, wrap, lines
+                 sear=0.2, char=0.7, wrap=0.52, lines=1.0, scorch=0.0):
+        self.raw, self.taper, self.n, self.bars, self.sear, self.char, self.wrap, self.lines, self.scorch = raw, taper, n, bars, sear, char, wrap, lines, scorch
         self.name, self.flesh, self.skinc, self.L, self.H, self.T = name, flesh, skin, length, height, thick
         self.seed = crc(name) if seed is None else seed
         self.waves, self.bend = waves, bend
@@ -638,6 +639,27 @@ class Fillet:
     def skin_at(self, q, z):
         return smooth(self.wrap - 0.02, self.wrap + 0.02, z + (fbm(q.p, 16, self.seed + 2, 3) - 0.5) * 0.12)
 
+    def scorched(self, q, x, z, s, f):
+        """(item 1897, the owner's 「菜單大塊魚肉要有炙燒感」: it came off the fire a pale orange or cream all over) where the flame's caught its flesh, 0
+        its own gold .. 1 black: in soft blotches, gold at their edge, brown further in, black only at their heart; in the little blisters round about
+        them; along the lips of its flakes, where they stand up; and in bars straight across its broad faces, where the hot iron lay, broken where it
+        stood off it"""
+        big = fbm(q.p, 8, self.seed + 31, 4) + self.scorch
+        fine = fbm(q.p, 34, self.seed + 37, 3) - 0.5
+        rim = smooth(0.45, 1.0, np.maximum(np.abs(x), -z))
+        flat = smooth(0.5, 0.85, np.abs(q.n[..., 1]))
+        at = big + 0.07 * rim + 0.26 * fine
+        burn = 0.24 * smooth(0.38, 0.5, at) + 0.3 * smooth(0.47, 0.6, at) + 0.3 * smooth(0.6, 0.74, at)
+        d, _, who = cells(q.p, 46, self.seed + 43)
+        burn = np.maximum(burn, 0.78 * smooth(0.42, 0.14, d) * (who > 0.45) * smooth(0.42, 0.56, at))
+        lip = smooth(0.1, 0.34, f) * smooth(0.86, 0.5, f) * smooth(0.42, 0.6, fbm(q.p, 13, self.seed + 39, 3) + 0.06 * rim + self.scorch)
+        burn = np.maximum(burn, (0.52 + 0.8 * fine) * lip)
+        m = np.abs(np.mod((q.p[..., 0] * 0.86 + q.p[..., 2] * 0.5) / 0.098 + 0.62, 1) - 0.5 + 0.08 * fine) * 0.098
+        bar = smooth(0.0145, 0.006, m) * smooth(0.27, 0.4, big + 0.5 * fine) * flat * smooth(1.0, 0.88, np.abs(z))
+        burn = np.maximum(burn, self.bars * bar * (0.74 + 0.7 * fine))
+        corner = smooth(0.9, 0.66, np.abs(q.n).max(-1))
+        return np.maximum(burn, 0.7 * corner * smooth(0.4, 0.6, fbm(q.p, 12, self.seed + 33, 3) + self.scorch + 0.3 * fine))
+
     def tint(self, p):
         """what raw does to its colour: to its flesh, not to its skin"""
         raw = np.asarray(self.raw, F32)
@@ -668,13 +690,10 @@ class Fillet:
         col = mix(col, sk, k)
         blot = fbm(q.p, 15, self.seed + 31, 4)
         rim = smooth(0.55, 1.0, np.maximum(np.abs(x), -z))
-        corner = smooth(0.9, 0.66, np.abs(q.n).max(-1))
-        burn = np.clip(self.sear * (1 + 2.6 * (blot - 0.5) + 0.9 * rim + 0.4 * f) + 0.45 * corner * smooth(0.34, 0.6, fbm(q.p, 13, self.seed + 33, 3)) + 0.2 * q.edge, 0.02, 0.84)
-        # (two scorched bars across each broad face, where the hot iron of the rest lay)
-        bar = np.exp(-((np.mod((q.p[..., 0] * 0.86 + q.p[..., 2] * 0.5) / 0.105 + 0.5, 1) - 0.5) / 0.085) ** 2)
-        burn = np.maximum(burn, self.bars * bar * smooth(0.36, 0.56, blot + 0.1) * smooth(0.5, 0.85, np.abs(q.n[..., 1])) * 0.9 * smooth(0.98, 0.84, np.abs(z)))
-        # (its skin its own colour, but where it's blistered up and caught)
-        burn = mix(burn, 0.016 + self.char * (smooth(0.58, 0.72, fbm(q.p, 22, self.seed + 35, 4)) + 0.2 * q.edge), k)
+        burn = self.sear * (1 + 2.0 * (blot - 0.5) + 0.7 * rim + 0.4 * f) + 0.16 * q.edge
+        burn = np.clip(np.maximum(burn, self.scorched(q, x, z, s, f)), 0.02, 0.95)
+        # (its skin its own colour, but where it's blistered up and caught, the more the nearer its edge)
+        burn = mix(burn, 0.016 + self.char * (smooth(0.5, 0.64, fbm(q.p, 20, self.seed + 35, 4) + 0.1 * rim) + 0.25 * q.edge), k)
         rough = mix(rough + 0.25 * (blot - 0.45), 0.34, k)
         d2, _, wh2 = cells(q.p, 90, self.seed + 41)
         salt = smooth(0.32, 0.22, d2) * (wh2 > 0.86) * (1 - k * 0.4)
@@ -712,7 +731,7 @@ def salmon_skin(c, q, x, z):
 
 
 def salmon():
-    return Fillet("Salmon", salmon_flesh, salmon_skin, raw=(1.04, 0.6, 0.43), sear=0.17).food()
+    return Fillet("Salmon", salmon_flesh, salmon_skin, raw=(1.04, 0.6, 0.43), sear=0.17, bars=0.95, char=0.85, scorch=0.0).food()
 
 
 def buri_flesh(c, q, x, z, s, f):
@@ -735,7 +754,7 @@ def buri_skin(c, q, x, z):
 
 
 def buri():
-    return Fillet("Buri", buri_flesh, buri_skin, length=0.366, height=0.232, thick=0.124, waves=8.0, bend=0.01, taper=(0.14, 0.24), n=6.0, raw=(0.98, 0.72, 0.66), sear=0.25, char=0.4, wrap=0.6).food()
+    return Fillet("Buri", buri_flesh, buri_skin, length=0.366, height=0.232, thick=0.124, waves=8.0, bend=0.01, taper=(0.14, 0.24), n=6.0, raw=(0.98, 0.72, 0.66), sear=0.25, char=0.6, wrap=0.6, bars=0.95, scorch=0.02).food()
 
 
 def gindara_flesh(c, q, x, z, s, f):
@@ -757,7 +776,7 @@ def gindara_skin(c, q, x, z):
 
 
 def gindara():
-    return Fillet("Gindara", gindara_flesh, gindara_skin, length=0.362, height=0.226, thick=0.126, waves=5.9, bend=0.04, taper=(0.24, 0.4), n=4.4, raw=(1.0, 0.93, 0.9), sear=0.08, char=0.08, wrap=0.5, bars=0.45, lines=0.5).food()
+    return Fillet("Gindara", gindara_flesh, gindara_skin, length=0.362, height=0.226, thick=0.126, waves=5.9, bend=0.04, taper=(0.24, 0.4), n=4.4, raw=(1.0, 0.93, 0.9), sear=0.13, char=0.12, wrap=0.5, bars=0.92, lines=0.5, scorch=0.03).food()
 
 
 # =====================================================================
