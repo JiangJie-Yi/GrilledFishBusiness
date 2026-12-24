@@ -17,6 +17,9 @@ const line = (w: Record<string, any>) => {
 }
 const turn = () => new Promise((r) => setTimeout(r, 0))
 const settle = async () => { for (let i = 0; i < 12; i++) await turn() }
+/** till something of the shop's up. React shows what was waited for no sooner than 0.3 s after the wait began to show (so that nothing flickers), and `settle`'s turns
+ * add up to that on Windows (16 ms each) but not on GitHub's Linux (1 ms each): the site's deployments stopped at these scenarios for two days (item 1906) */
+const up = (w: Record<string, any>) => vi.waitFor(() => { if (!w.there().length) throw new Error('not up yet') }, { timeout: 5000, interval: 20 })
 
 feature('店裡的東西等檔案到齊，一次做好（第 1833 項，店主：「希望在各個平台的 PC 或筆電上都可以跑得很流暢」）', () => {
   const SHOP = ['地面', '石燈籠', '備料台', '水槽', '招財貓']
@@ -48,7 +51,7 @@ feature('店裡的東西等檔案到齊，一次做好（第 1833 項，店主�
     })
     when('先到了四個', async (w) => { for (const n of SHOP.slice(0, 4)) { w.come(`models/${n}.glb`); await settle() } })
     then('還沒開始做，不做白工', (w) => { expect(Object.values(w.made)).toEqual([0, 0, 0, 0, 0]); expect(w.there()).toEqual([]) })
-    when('最後一個也到了', async (w) => { w.come(`models/${SHOP[4]}.glb`); await settle() })
+    when('最後一個也到了', async (w) => { w.come(`models/${SHOP[4]}.glb`); await up(w) })
     then('整間店一起出現', (w) => { expect(w.there()).toEqual(SHOP.map((n) => `models/${n}.glb`)) })
     and('每件只做了一次', (w) => { expect(w.made).toEqual(Object.fromEntries(SHOP.map((n) => [n, 1]))) })
   })
@@ -64,14 +67,14 @@ feature('店裡的東西等檔案到齊，一次做好（第 1833 項，店主�
       w.last = () => w.come(`models/${SHOP[4]}.glb`)
       await w.show()
     })
-    when('輪到店；它開始等十毫秒後，最後一個模型到了', async (w) => { w.otherCame(); await vi.waitFor(() => { if (!w.there().length) throw new Error('not up yet') }, { timeout: 5000, interval: 20 }) })
+    when('輪到店；它開始等十毫秒後，最後一個模型到了', async (w) => { w.otherCame(); await up(w) })
     then('整間店一起出現，每件只做一次', (w) => { expect(w.there()).toEqual(SHOP.map((n) => `models/${n}.glb`)); expect(w.made).toEqual(Object.fromEntries(SHOP.map((n) => [n, 1]))) })
     and('React 沒有警告：等過的那一塊，接著做的時候也再叫了一次 use()', (w) => { expect(w.said.mock.calls.map((c: unknown[]) => String((c[0] as Error)?.message ?? c[0]).slice(0, 100))).toEqual([]) })
   })
 
   scenario('沒有這道等待的話（原本的樣子）', ({ given, when, then }) => {
     given('同一間店，直接做', async (w) => { line(w); shop(w, (children) => children); await w.show() })
-    when('五個模型一個一個到', async (w) => { for (const n of SHOP) { w.come(`models/${n}.glb`); await settle() } })
+    when('五個模型一個一個到', async (w) => { for (const n of SHOP) { w.come(`models/${n}.glb`); await settle() } await up(w) })
     then('先到的東西每來一個新模型就重做一遍', (w) => { expect(w.there()).toHaveLength(5); expect(w.made[SHOP[0]]).toBeGreaterThan(3) })
   })
 })
@@ -103,7 +106,7 @@ feature('店做到一半，頁面重畫不會讓它從頭來（第 1833 項）',
     THREE.DefaultLoadingManager.itemStart('models/last.glb')
     pageRoot.render(createElement(Page))
     await settle()
-    w.come = async () => { THREE.DefaultLoadingManager.itemEnd('models/last.glb'); await new Promise((r) => setTimeout(r, 300)) }
+    w.come = async () => { THREE.DefaultLoadingManager.itemEnd('models/last.glb'); await up(w) }
     w.there = () => w.store.getState().scene.children.map((o: THREE.Object3D) => o.name)
   }
   const ALL = (minute: number) => Array.from({ length: N }, (_, n) => `${n} ${minute}`)
@@ -112,7 +115,7 @@ feature('店做到一半，頁面重畫不會讓它從頭來（第 1833 項）',
     given('一間要分好幾口氣做的店，等最後一個檔案', async (w) => { const { StillWhileMade } = await import('@/scene/render/FilesIn'); await page(w, (view) => createElement(StillWhileMade, null, view)); expect(w.there()).toEqual([]) })
     when('檔案到了，開始做', async (w) => { await w.come() })
     then('每件只做一次', (w) => { expect(w.made).toBe(N) })
-    and('做好就換成最新的時間', (w) => { expect(w.there()).toEqual(ALL(1)) })
+    and('做好就換成最新的時間', async (w) => { await vi.waitFor(() => expect(w.there()).toEqual(ALL(1)), { timeout: 5000, interval: 20 }) })
     when('之後時鐘再跳', async (w) => { w.tick(); await settle() })
     then('馬上跟著換', (w) => { expect(w.there()).toEqual(ALL(2)); expect(w.made).toBe(N) })
   })
