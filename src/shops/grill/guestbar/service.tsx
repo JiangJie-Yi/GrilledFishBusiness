@@ -292,10 +292,6 @@ export const NARROW_SOLIDS = ['till-counter']
 export const TRAY_REACH = 0.3
 /** how far back off the sink's front mark a server stands at it (the bar's units: 16 cm in the world) */
 export const SINK_BACK = 0.08
-/** with no cashier at the till (item 203: the register rang them up by itself): how long (the bar's clock, s) one waits there for a server to
- * come round to it before paying as before (no one stuck at the door all night: the shop closing, every server tied up). At 30, on an
- * ordinary evening x2 a server came for 12 of 20 (4 to 27 s); 45, a busy shop's wait */
-export const TILL_WAIT_MAX = 45
 /** (item 1403: tillCall's `who` with nobody at the counter and the shop's phone ringing: someone called round to it, no customer's) */
 export const PHONE_CALL = 1e9
 /** (the till's call taken by the third cook, not a server: tillCall's `staff`) */

@@ -176,6 +176,7 @@ feature('後面有人等著付錢時少說話（第 1842 項）', () => {
   scenario('04:00 最後點餐以後，跟速度無關', ({ then, and, but }) => {
     then('有人在等，三種速度都少說', () => { for (const [, speed] of SPEEDS) expect(payBriefly({ waited: true, speed, lastOrders: true, closing: false })).toBe(true) })
     but('沒有人在等，還是七句', () => { for (const [, speed] of SPEEDS) expect(payBriefly({ waited: false, speed, lastOrders: true, closing: false })).toBe(false) })
+    and('外場或廚師過來幫忙結的，後面沒有人也少說（他們自己的工作在等）', () => { for (const [, speed] of SPEEDS) expect(payBriefly({ waited: false, speed, lastOrders: false, closing: false, helper: true })).toBe(true) })
     and('打烊以後，後面沒有人也少說', () => { for (const [, speed] of SPEEDS) expect(payBriefly({ waited: false, speed, lastOrders: true, closing: true })).toBe(true) })
   })
   // (the player's own hand on the speed half way through a payment)
