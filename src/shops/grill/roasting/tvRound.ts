@@ -25,7 +25,7 @@ import { askMotion } from '@/game/guests/motion'
 import { HANDS_BUSY } from '@/game/guests/pastime'
 import { keep } from '@/game/system/hotKeep'
 import { FOLK_STANCE } from '@/game/world/doorGround'
-import { tvShowAt } from '@/game/world/doorTv'
+import { tvOn } from '@/shops/grill/dining/doorTvSet'
 import { DOOR_TV, GAZE, type Gaze } from '@/game/world/shopState'
 import { GUEST_SAYING } from '@/game/world/speechPace'
 import {
@@ -75,7 +75,7 @@ export function tvRound(now: number, dt: number, seated: readonly Guest[], lang:
   if (!on && !S.who.size) return
   R.now = now; R.dt = dt; R.ms = performance.now(); R.on = on; R.minute = getClock().minute; R.cheers = 0; R.lang = lang; R.say = say; S.turned = false
   const ck = getClock()
-  R.topic = tvTopic(ck.day, ck.minute)
+  R.topic = tvTopic(ck.day, ck.minute, tvOn(ck.minute))
   for (let i = 0; i < seated.length; i++) {
     const g = seated[i]
     if (g.seat < 0) continue
@@ -116,7 +116,7 @@ function one(id: number, wait: number, waited: number, free: boolean, mate: numb
   const news = R.on && x.seq !== TV_SCORE.seq
   if (news && can && !was && Math.random() < RUN_LOOK.share) lookNow(x.w, R.now, RUN_LOOK.s)
   const mateOn = mate !== undefined && !!S.who.get(mate)?.w.on
-  const chance = tvChance(tvShowAt(R.minute), kindOf(id).kind, id, (HANDS_BUSY.get(id) ?? 0) > 0, mateOn)
+  const chance = tvChance(tvOn(R.minute), kindOf(id).kind, id, (HANDS_BUSY.get(id) ?? 0) > 0, mateOn)
   if (watchStep(x.w, R.now, can, chance, Math.random)) {
     if (!was) S.turned = true
     // (each a little after the round, not all of them at once)

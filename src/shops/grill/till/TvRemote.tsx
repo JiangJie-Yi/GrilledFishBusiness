@@ -7,9 +7,9 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { inkModel } from '@/scene/render/inkHull'
 import { mergeByMaterial } from '@/scene/render/StaticBatch'
 import { handOver } from '@/shops/grill/bar'
-import { muteTv, onNow, toggleTv, TV } from '@/shops/grill/dining/doorTvSet'
+import { TV_LIST } from '@/data/tvChannels'
+import { muteTv, toggleTv, TV } from '@/shops/grill/dining/doorTvSet'
 import { getEdit } from '@/shops/grill/edit'
-import { getClock } from '@/ui/kit/clockStore'
 
 /**
  * The TV's remote on the till (item 1920, the owner's 「一樓的電視要有聲音，然後有TV遙控器在收銀台上。」), from blender/tvremote.py: lying on its back, its
@@ -43,8 +43,10 @@ export function TvRemote({ lang }: { lang: Lang }) {
   const obj = useMemo(() => remoteOf(gltf), [gltf]), over = useRef(false)
   const says = () => setTip({
     title: tl(lang, '電視遙控器', 'テレビのリモコン', 'The TV remote'),
-    hint: TV.on ? TV.muted ? tl(lang, `一樓的電視靜音中：${onNow(getClock().minute)}｜左鍵關掉、右鍵開聲音`, '1階のテレビは消音中｜左クリックで消す、右クリックで音を出す', 'The TV downstairs is muted | Left-click off, right-click sound on')
-      : tl(lang, `一樓的電視開著：${onNow(getClock().minute)}｜左鍵關掉、右鍵靜音`, '1階のテレビは点いている｜左クリックで消す、右クリックで消音', 'The TV downstairs is on | Left-click off, right-click mute')
+    // (item 1886: which channel it's on: turned at the set itself, by its right button)
+    hint: TV.on ? `${tl(lang, '一樓的電視', '1階のテレビ', 'The TV downstairs')}：${TV_LIST[TV.ch].name[lang]}`.replace('：', lang === 'en' ? ': ' : '：') + (TV.muted
+      ? tl(lang, '（靜音中）｜左鍵關掉、右鍵開聲音', '（消音中）｜左クリックで消す、右クリックで音を出す', ' (muted) | Left-click off, right-click sound on')
+      : tl(lang, '｜左鍵關掉、右鍵靜音', '｜左クリックで消す、右クリックで消音', ' | Left-click off, right-click mute'))
       : tl(lang, '一樓的電視關著｜左鍵打開', '1階のテレビは消えている｜クリックで点ける', 'The TV downstairs is off | Click to switch it on'),
   })
   return (

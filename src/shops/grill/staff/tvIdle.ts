@@ -18,7 +18,7 @@ import type { TvVoice } from '@/data/tvLines'
 import { DOZE_SEEN, NUDGES } from '@/game/staff/dozeNudge'
 import { SMALL } from '@/game/staff/moodCues'
 import { keep } from '@/game/system/hotKeep'
-import { tvShowAt } from '@/game/world/doorTv'
+import { tvOn } from '@/shops/grill/dining/doorTvSet'
 import { CREW_ROLES, DOOR_TV, moodFor, OWNER_AT, OWNER_CHAT, SHOP, STAFF_GAZE, STAFF_IDLE, STAFF_TALK, type StaffGaze } from '@/game/world/shopState'
 import { cameOf, newView, newWatch, OUT_OF_SIGHT, scoreStep, STAFF_PULL, STAFF_TV, tvSay, tvTopic, TV_SCORE, TV_WATCH, tvView, watchStep, type TvTopic, type TvView, type Watch } from '@/game/world/tvWatch'
 import { businessDay } from '@/game/world/weather'
@@ -56,8 +56,8 @@ export function tvIdle(t: number, lang: Lang) {
     heLooks(false, 0)
     return
   }
-  const ms = performance.now(), c = getClock(), show = tvShowAt(c.minute), day = businessDay(c.day, c.minute), topic = tvTopic(c.day, c.minute)
-  scoreStep(TV_SCORE, day, c.minute)
+  const ms = performance.now(), c = getClock(), show = tvOn(c.minute), day = businessDay(c.day, c.minute), topic = tvTopic(c.day, c.minute, show)
+  scoreStep(TV_SCORE, day, c.minute, show)
   let watching = 0
   for (const [id, s] of DOZE_SEEN) {
     let x = S.who.get(id)

@@ -8,6 +8,7 @@
 // - The player can switch it on or off and change its channel; their switch holds until the room's own wish for it turns the other way
 //   (someone sits down to watch, the last of them goes to bed): then the room has its way again.
 // - With it on, those at the table watch too; with it off (the player's doing), whoever wanted to watch has their handheld out instead.
+import { TV_LIST } from '@/data/tvChannels'
 import { unit } from './commute'
 
 export type Pastime = 'tv' | 'handheld' | 'table'
@@ -19,7 +20,7 @@ export type DormDoing = Upstairs | 'up' | 'down' | 'bed' | 'woke' | 'bath' | 'so
 /** a spell's length, in the clock's minutes */
 export const PASTIME_MIN = 40
 /** the channels the set gets */
-export const TV_CHANNELS = 5
+export const TV_CHANNELS = TV_LIST.length
 /** how their spells fall, by and large: the television most, the handheld next, the table least */
 const SHARE: readonly (readonly [Pastime, number])[] = [['tv', 0.45], ['handheld', 0.35], ['table', 0.2]]
 

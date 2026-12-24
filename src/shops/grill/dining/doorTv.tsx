@@ -20,7 +20,7 @@ import { inkModel } from '@/scene/render/inkHull'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { getClock } from '@/ui/kit/clockStore'
 import { DOOR_TV } from '@/game/world/shopState'
-import { atBat, tvRedraws, tvSet, tvShowAt, tvTick, type TvHold } from '@/game/world/doorTv'
+import { atBat, channelWords, tvRedraws, tvSet, tvTick, type TvHold } from '@/game/world/doorTv'
 import { businessDay } from '@/game/world/weather'
 import { tvSays } from '@/game/world/tvWatch'
 import { handOver } from '@/shops/grill/bar'
@@ -31,8 +31,9 @@ import { TV_REACH } from '@/game/world/tvSound'
 import { tvHeard } from '@/shops/grill/sounds/tvSound'
 import { tvWatching } from '@/shops/grill/roasting/tvRound'
 import { tvIdle } from '@/shops/grill/staff/tvIdle'
-import { muteTv, onNow, toggleTv, tvButtons, TV, wishNow } from './doorTvSet'
-import { PIC_H, PIC_W, PIX, TICK_LABEL, TICK_SPEED, TICK_W, drawDoorTv, drawOff, makeTicker, mutedMark, tickerOn, tickerSay } from './doorTvShows'
+import { nextTv, nowOn, onNow, toggleTv, tvButtons, tvOn, TV, wishNow } from './doorTvSet'
+import { PIC_H, PIC_W, PIX, TV_STATIC_S, TV_TAG_S, channelTag, staticSnow } from './tvBrush'
+import { TICK_LABEL, TICK_SPEED, TICK_W, drawOff, drawShow, makeTicker, mutedMark, tickerOn, tickerSay } from './doorTvShows'
 
 const TV_URL = import.meta.env.BASE_URL + 'models/doorTv.glb'
 useGLTF.preload(TV_URL)
@@ -60,7 +61,7 @@ const HIT_MAT = new THREE.MeshBasicMaterial({ visible: false })
 const langNow = (): Lang => { const l = document.documentElement.lang; return l.startsWith('ja') ? 'ja' : l.startsWith('en') ? 'en' : 'zh' }
 const says = () => {
   const m = getClock().minute
-  return { title: '電視', hint: TV.on ? `${onNow(m)}｜${tvSays(true, tvWatching())}｜營業時自己開著，整點插播明天的天氣｜${tvButtons()}` : `關著｜${tvSays(false, 0)}｜營業時自己會打開｜${tvButtons()}` }
+  return { title: '電視', hint: TV.on ? `${[onNow(), nowOn(m), tvSays(true, tvWatching())].filter(Boolean).join('｜')}｜${tvButtons()}` : `關著｜${tvSays(false, 0)}｜營業時自己會打開｜${tvButtons()}` }
 }
 
 /** hung by its bracket's back (on the board's face at the origin), looking out along -z */
@@ -170,7 +171,8 @@ export const DoorTv = memo(function DoorTv() {
       w.hear -= dt
       if (w.hear <= 0) { w.hear = 0.25; const h = heard(w.p.copy(w.at).applyMatrix4(o.matrixWorld), TV_REACH); w.near = h.near; w.pan = h.pan }
       const c = getClock()
-      tvHeard(true, TV.muted, tvShowAt(c.minute), w.near, w.pan, clock.elapsedTime, atBat(businessDay(c.day, c.minute), c.minute))
+      const on = tvOn(c.minute)
+      tvHeard(true, TV.muted, on, w.near, w.pan, clock.elapsedTime, on === 'baseball' && atBat(businessDay(c.day, c.minute), c.minute))
     }
     // ---- (item 1800) the staff with nothing to do, up at it or, it's off, back down; and it as those who watch it know it
     if (!TV.on) {
@@ -196,6 +198,13 @@ export const DoorTv = memo(function DoorTv() {
       tall = cam.isPerspectiveCamera ? ((w.tall * w.s.y * size.height) / (2 * far * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2))) * cam.zoom : size.height
     }
     if (!seen) return
+    // ---- another channel (item 1886): a moment's static, then its picture at once, which channel it is in the corner a while
+    const since = performance.now() / 1000 - TV.chAt
+    if (since < TV_STATIC_S) {
+      staticSnow(pic.g, clock.elapsedTime); pic.tex.needsUpdate = true
+      st.visible = false; w.ticking = false; w.tick = -1
+      return
+    }
     // ---- the ticker's words going by: its picture slid along, a screen's worth written in behind as one goes
     if (w.ticking) {
       const t = pic.tickTex
@@ -209,7 +218,8 @@ export const DoorTv = memo(function DoorTv() {
     w.tick = ask.tick
     const c = getClock(), lang = langNow()
     const t0 = import.meta.env.DEV ? performance.now() : 0
-    const air = drawDoorTv(pic.g, c.day, c.minute, clock.elapsedTime, lang)
+    const air = drawShow(pic.g, tvOn(c.minute), c.day, c.minute, clock.elapsedTime, lang)
+    if (since < TV_TAG_S) channelTag(pic.g, channelWords(TV.ch, c.minute, lang), lang)
     if (TV.muted) mutedMark(pic.g, lang)
     pic.tex.needsUpdate = true
     if (air.ticker && air.list && tickerSay(pic.tk, air.list, lang)) { pic.tickTex.offset.x = 0; pic.tickTex.needsUpdate = true }
@@ -217,11 +227,11 @@ export const DoorTv = memo(function DoorTv() {
     if (import.meta.env.DEV) { DRAWN.n++; DRAWN.ms = performance.now() - t0 }
   })
   const click = (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); if (getEdit().on) return; toggleTv(); if (hover.current) setTip(says()) }
-  const mute = (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); e.nativeEvent.preventDefault(); if (getEdit().on) return; muteTv(); if (hover.current) setTip(says()) }
+  const turn = (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); e.nativeEvent.preventDefault(); if (getEdit().on) return; nextTv(); if (hover.current) setTip(says()) }
   const mid = useMemo(() => hit.getCenter(new THREE.Vector3()), [hit]), span = useMemo(() => hit.getSize(new THREE.Vector3()), [hit])
   return (
     <group rotation-y={Math.PI}>
-      <group onClick={click} onContextMenu={mute}
+      <group onClick={click} onContextMenu={turn}
         onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); if (getEdit().on) return; hover.current = true; handOver.onPointerOver(onPanel(e) as never); setTip(says()) }}
         onPointerOut={(e: ThreeEvent<PointerEvent>) => { hover.current = false; handOver.onPointerOut(onPanel(e) as never); setTip(null) }}>
         <group ref={panel}><StaticBatch plain><primitive object={body} /></StaticBatch></group>

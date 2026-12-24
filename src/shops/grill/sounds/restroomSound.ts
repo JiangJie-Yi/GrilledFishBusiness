@@ -10,6 +10,7 @@ import type { Talker } from '@/game/world/murmur'
 import { rainBright, rainLoud, rainTick } from '@/game/world/rainLook'
 import { noiseBuffer } from './noiseBank'
 import { looped, roomEcho, talk } from './tvTalk'
+import type { TvShow } from '@/game/world/doorTv'
 
 let ac: AudioContext | null = null
 function ctx() {
@@ -928,19 +929,24 @@ export function tvChannelSound() {
  * weather's soft chord, the ball game's crowd and its cheers, the cooking's sizzle and its spits, the sea's wash and a low drone under the documentary's narrator.
  * `voice`: how loud the talk; the bed's kind and how loud; how loud in all
  */
-type TvShow = { who: Talker; voice: number; bed: 'none' | 'crowd' | 'sizzle' | 'sea'; bedGain: number; pad: number[]; padGain: number; gain: number }
-const TV_SOUND: readonly TvShow[] = [
+type TvSound = { who: Talker; voice: number; bed: 'none' | 'crowd' | 'sizzle' | 'sea'; bedGain: number; pad: number[]; padGain: number; gain: number }
+/** (a ball game: the announcer quicker, over the crowd's swell, a cheer now and then) */
+const BALL: TvSound = { who: { hz: 134, syllable: 0.175, phrase: [8, 15], rest: [0.4, 1.1], seed: 23 }, voice: 0.8, bed: 'crowd', bedGain: 0.16, pad: [], padGain: 0, gain: 0.21 }
+const TV_SOUND: Record<TvShow, TvSound> = {
+  baseball: BALL,
+  pregame: { ...BALL, bedGain: 0.08 },
+  sports: { ...BALL, bed: 'none', bedGain: 0, gain: 0.19 },
   // (the news: a man's even reading, nothing under it)
-  { who: { hz: 122, syllable: 0.19, phrase: [8, 14], rest: [0.35, 0.7], seed: 21 }, voice: 1, bed: 'none', bedGain: 0, pad: [], padGain: 0, gain: 0.19 },
+  news: { who: { hz: 122, syllable: 0.19, phrase: [8, 14], rest: [0.35, 0.7], seed: 21 }, voice: 1, bed: 'none', bedGain: 0, pad: [], padGain: 0, gain: 0.19 },
   // (the weather: a woman's brighter voice over a soft chord)
-  { who: { hz: 205, syllable: 0.18, phrase: [6, 12], rest: [0.4, 0.8], seed: 22 }, voice: 1, bed: 'none', bedGain: 0, pad: [262, 330, 392], padGain: 0.03, gain: 0.16 },
-  // (the ball game: the announcer quicker, over the crowd's swell, a cheer now and then)
-  { who: { hz: 134, syllable: 0.175, phrase: [8, 15], rest: [0.4, 1.1], seed: 23 }, voice: 0.8, bed: 'crowd', bedGain: 0.16, pad: [], padGain: 0, gain: 0.21 },
-  // (the cooking: the cook talking over what's sizzling, a spit now and then)
-  { who: { hz: 176, syllable: 0.2, phrase: [5, 11], rest: [0.6, 1.3], seed: 24 }, voice: 0.9, bed: 'sizzle', bedGain: 0.08, pad: [], padGain: 0, gain: 0.19 },
+  weather: { who: { hz: 205, syllable: 0.18, phrase: [6, 12], rest: [0.4, 0.8], seed: 22 }, voice: 1, bed: 'none', bedGain: 0, pad: [262, 330, 392], padGain: 0.03, gain: 0.16 },
+  // (the food: the cook talking over what's sizzling, a spit now and then)
+  cooking: { who: { hz: 176, syllable: 0.2, phrase: [5, 11], rest: [0.6, 1.3], seed: 24 }, voice: 0.9, bed: 'sizzle', bedGain: 0.08, pad: [], padGain: 0, gain: 0.19 },
   // (the sea: the narrator slow and low, long pauses, the waves' wash and a drone under him)
-  { who: { hz: 100, syllable: 0.25, phrase: [5, 10], rest: [1, 2], seed: 25 }, voice: 0.8, bed: 'sea', bedGain: 0.24, pad: [110, 165], padGain: 0.026, gain: 0.25 },
-]
+  ocean: { who: { hz: 100, syllable: 0.25, phrase: [5, 10], rest: [1, 2], seed: 25 }, voice: 0.8, bed: 'sea', bedGain: 0.24, pad: [110, 165], padGain: 0.026, gain: 0.25 },
+  // (coded: no one to be made out, what's on the coals under it and a low late-night chord)
+  coded: { who: { hz: 100, syllable: 0.25, phrase: [5, 10], rest: [1, 2], seed: 25 }, voice: 0, bed: 'sizzle', bedGain: 0.05, pad: [131, 165, 196], padGain: 0.03, gain: 0.17 },
+}
 const rnd = (a: number, b: number) => a + Math.random() * (b - a)
 /** the bed's beats (a cheer, a spit) thrown for this often (s) */
 const BEAT = 0.15
@@ -953,9 +959,9 @@ export function tvMurmur(at?: BaseAudioContext, seconds = 0) {
   type Made = { a: BaseAudioContext; voice: GainNode; line: AudioBufferSourceNode | null; bed: BiquadFilterNode; bedGain: GainNode; swell: OscillatorNode; pads: OscillatorNode[]; padGain: GainNode
     vol: GainNode; srcs: AudioScheduledSourceNode[]; all: AudioNode[]; next: number; timer: number }
   let made: Made | null = null
-  /** the channel it's sounding (null: quiet, or not made: no context running yet, or let go) */
-  let cur: number | null = null
-  const show = () => TV_SOUND[(((cur ?? 0) % TV_SOUND.length) + TV_SOUND.length) % TV_SOUND.length]
+  /** what it's sounding (null: quiet, or not made: no context running yet, or let go) */
+  let cur: TvShow | null = null
+  const show = () => TV_SOUND[cur ?? 'news']
   /** whoever's on begun, once their talk's worked out */
   const speak = (m: Made) => {
     if (m.line) return
@@ -1028,11 +1034,11 @@ export function tvMurmur(at?: BaseAudioContext, seconds = 0) {
     m.next = Math.max(m.next, t + 0.25)
   }
   return {
-    /** the channel it's sounding just now (null: quiet, not made, or let go): its owner tunes it again whenever this isn't what it wants
+    /** what it's sounding just now (null: quiet, not made, or let go): its owner tunes it again whenever this isn't what it wants
      * (a context not running yet, or it let go by a remount's cleanup, are made good the next frame, not missed) */
-    get channel() { return made ? cur : null },
-    /** to a channel (its number), or off (null) */
-    tune(ch: number | null) {
+    get show() { return made ? cur : null },
+    /** to what's on, or off (null) */
+    tune(ch: TvShow | null) {
       if (ch === null) {
         if (made) made.vol.gain.setTargetAtTime(0, made.a.currentTime, 0.06)
         cur = null

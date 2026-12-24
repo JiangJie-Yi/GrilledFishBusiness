@@ -23,6 +23,10 @@ const MIX: Record<TvShow, TvMix> = {
   sports: { crowd: 0.2, talk: 0.8, tune: 0 },
   news: { crowd: 0, talk: 0.8, tune: 0 },
   weather: { crowd: 0, talk: 0.6, tune: 0.6 },
+  cooking: { crowd: 0, talk: 0.7, tune: 0.45 },
+  ocean: { crowd: 0, talk: 0.6, tune: 0 },
+  // (locked in the shop: a card, nothing said)
+  coded: { crowd: 0, talk: 0, tune: 0 },
 }
 const NO_TUNE = Object.fromEntries(Object.entries(MIX).map(([k, m]) => [k, { ...m, tune: 0 }])) as Record<TvShow, TvMix>
 /** (`music`: the shop's own is playing: no tune of the set's against it) */
@@ -50,7 +54,7 @@ export const TALKERS: Record<Voice, Talker> = {
   man: { hz: 116, syllable: 0.2, phrase: [6, 13], rest: [0.35, 0.85], seed: 7 },
   woman: { hz: 192, syllable: 0.195, phrase: [6, 12], rest: [0.35, 0.8], seed: 11 },
 }
-export const talker = (show: TvShow): Voice => (show === 'news' || show === 'weather' ? 'woman' : 'man')
+export const talker = (show: TvShow): Voice => (show === 'news' || show === 'weather' || show === 'cooking' ? 'woman' : 'man')
 /** the ballpark's people: the same two talking all at once, each so much faster or slower, from so far in (s) */
 export const WALLA: readonly (readonly [Voice, number, number])[] = [['man', 0.84, 3.1], ['woman', 0.9, 11.4], ['man', 1.09, 17.2], ['woman', 1.13, 5.7], ['man', 1.21, 22.9], ['woman', 0.79, 19.3]]
 

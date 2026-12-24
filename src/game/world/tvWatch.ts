@@ -49,7 +49,7 @@ export function tvView(x: number, y: number, z: number, facing: number, tv: Scre
 
 // ---------------------------------------------------------------------------------------------------- wanting to
 /** what's on: the chance someone with nothing else to do looks up at it, each time they might */
-export const TV_PULL: Record<TvShow, number> = { baseball: 0.55, sports: 0.42, pregame: 0.38, weather: 0.4, news: 0.3 }
+export const TV_PULL: Record<TvShow, number> = { baseball: 0.55, sports: 0.42, pregame: 0.38, weather: 0.4, news: 0.3, cooking: 0.46, ocean: 0.36, coded: 0.12 }
 /** who goes for what (1 anyone): `ball` the game, its warm-up and the sports news; `news` the news and the weather */
 export const TV_TASTE: Record<GuestKind, { ball: number; news: number }> = {
   salaryman: { ball: 1.3, news: 1.1 }, officeLady: { ball: 0.8, news: 1 }, civilServant: { ball: 1, news: 1.3 },
@@ -74,7 +74,7 @@ export function tvChance(show: TvShow, kind: GuestKind, id: number, busy = false
   return Math.min(SUREST, TV_PULL[show] * (aboutBall(show) ? t.ball : t.news) * ownTaste(id) * (mate ? MATE_ON : 1)) * (busy ? HANDS_FULL : 1)
 }
 /** the staff's, stood by with nothing to do */
-export const STAFF_PULL: Record<TvShow, number> = { baseball: 0.6, sports: 0.42, pregame: 0.36, weather: 0.42, news: 0.32 }
+export const STAFF_PULL: Record<TvShow, number> = { baseball: 0.6, sports: 0.42, pregame: 0.36, weather: 0.42, news: 0.32, cooking: 0.44, ocean: 0.34, coded: 0.12 }
 
 // ---------------------------------------------------------------------------------------------------- a look at a time
 /** how long a look goes on, and how long till they might look again (the shop's seconds: a minute of its clock each) */
@@ -129,12 +129,12 @@ export function runBy(day: number, before: Pick<GameNow, 'home' | 'away'>, now: 
 }
 /** the game as it was last seen on the screen (`day` -1: it wasn't on: the weather, the news), what last came of it, and how many such so far
  * (up one at each: whoever watches goes by it) */
-export type TvScore = { day: number; home: number; away: number; live: boolean; what: 'run' | 'rival' | 'won' | 'lost'; seq: number }
+export type TvScore = { day: number; home: number; away: number; live: boolean; what: 'run' | 'rival' | 'won' | 'lost' | 'switched'; seq: number }
 export const newScore = (): TvScore => ({ day: -1, home: 0, away: 0, live: false, what: 'run', seq: 0 })
 /** another look at the screen, business day `day`'s game at this minute: whether something's come of it since the last (a run for the home
  * town's club, `run`, or the others, `rival`; it over, won or lost), only as it's seen: what came in while the weather was on, no one saw */
-export function scoreStep(s: TvScore, day: number, minute: number): boolean {
-  if (tvShowAt(minute) !== 'baseball') { s.day = -1; return false }
+export function scoreStep(s: TvScore, day: number, minute: number, show: TvShow = tvShowAt(minute)): boolean {
+  if (show !== 'baseball') { s.day = -1; return false }
   const g = gameAt(day, minute), run = s.day === day ? runBy(day, s, g) : null, over = s.day === day && s.live && g.phase === 'final'
   s.day = day; s.home = g.home; s.away = g.away; s.live = g.phase === 'live'
   if (!run && !over) return false
@@ -185,8 +185,7 @@ export const TV_TITLE: Partial<Record<TvShow, (day: number, minute: number) => T
     return scoredTopic([...(s.us + s.them === 0 ? [] : [s.us > s.them ? 'baseball:lead' : s.us < s.them ? 'baseball:behind' : 'baseball:level']), 'baseball'], s)
   },
 }
-export function tvTopic(day: number, minute: number): TvTopic {
-  const show = tvShowAt(minute)
+export function tvTopic(day: number, minute: number, show: TvShow = tvShowAt(minute)): TvTopic {
   return TV_TITLE[show]?.(day, minute) ?? { keys: [show], by: {} }
 }
 /** a line said of it isn't said again, by anyone, for this many of the clock's minutes (the weather's on every hour, and half a night the same) */
