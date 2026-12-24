@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { inkTogether } from '@/scene/render/inkHull'
-import { CORK_NOTES, paintWallSigns, SIGNS_GROW, SIGNS_PIVOT, SIGNS_PX, WALL_LEDGE, WALL_PIECES, WALL_SIGNS, type WallPiece } from '@/shops/grill/decor/wallPhotos'
-import { VISITORS_PX, whenWallPic } from '@/shops/grill/decor/wallPics'
+import { CORK_NOTES, noteSize, paintWallSigns, SIGNS_GROW, SIGNS_PIVOT, SIGNS_PX, WALL_LEDGE, WALL_PIECES, WALL_SIGNS, type WallPiece } from '@/shops/grill/decor/wallPhotos'
+import { NOTE_PX, NOTES, NOTES_PX, VISITORS_PX, whenWallPic } from '@/shops/grill/decor/wallPics'
 import { signTexture } from '@/scene/props/signFont'
 import { nameOver, ROOM_K } from '@/shops/grill/bar'
 import { Movable } from '@/shops/grill/editor/Movable'
@@ -26,7 +26,7 @@ let SIGNS_ZH = true
 const SIGNS_TEX = signTexture(WALL_SIGNS.size[0] * SIGNS_PX, WALL_SIGNS.size[1] * SIGNS_PX, (g) => paintWallSigns(g, SIGNS_ZH))
 // (fine handwriting: kept at up to twice the machine's cap (scene/textureCap))
 if (SIGNS_TEX) SIGNS_TEX.userData.capScale = 2
-/** (item 1880) the canvas painted again: the photographs' and the signed boards' file in, the page's language another, the hand's letters in */
+/** (item 1880) the canvas painted again: the photographs' and the signed boards' file in, the page's language another */
 function repaintSigns() {
   if (!SIGNS_TEX) return
   paintWallSigns((SIGNS_TEX.image as HTMLCanvasElement).getContext('2d')!, SIGNS_ZH)
@@ -40,10 +40,20 @@ const VISITORS_TEX = new THREE.Texture()
 VISITORS_TEX.colorSpace = THREE.SRGBColorSpace
 whenWallPic('visitors', (img) => { VISITORS_TEX.image = img; VISITORS_TEX.needsUpdate = true })
 const VISITORS_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: VISITORS_TEX, alphaTest: 0.5 })
-/** each sheet's size in its places' millimetres */
-const SHEETS = { signs: WALL_SIGNS.size, visitors: [VISITORS_PX[0] / 2, VISITORS_PX[1] / 2] }
+/** (item 1925's second step) the cork board's notes, straight from their file too: the one in the page's language, the other never asked for unless the page
+ * turns to it (they were painted on the canvas above, all sixteen in one typeface) */
+const NOTES_TEX = new THREE.Texture()
+NOTES_TEX.colorSpace = THREE.SRGBColorSpace
+const NOTES_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: NOTES_TEX, alphaTest: 0.5 })
+const noteFile = () => (SIGNS_ZH ? 'notes' : 'notesJa')
+function notesIn() {
+  const file = noteFile()
+  whenWallPic(file, (img) => { if (file === noteFile() && NOTES_TEX.image !== img) { NOTES_TEX.image = img; NOTES_TEX.needsUpdate = true } })
+}
+/** each sheet's size in its places' millimetres (the notes': their own pixels) */
+const SHEETS = { signs: WALL_SIGNS.size, visitors: [VISITORS_PX[0] / 2, VISITORS_PX[1] / 2], notes: NOTES_PX }
 type Sheet = keyof typeof SHEETS
-const signUV = ([x, y, w, h]: number[], sheet: Sheet = 'signs') => { const [W, H] = SHEETS[sheet]; return [x / W, 1 - (y + h) / H, (x + w) / W, 1 - y / H] }
+const signUV = ([x, y, w, h]: readonly number[], sheet: Sheet = 'signs') => { const [W, H] = SHEETS[sheet]; return [x / W, 1 - (y + h) / H, (x + w) / W, 1 - y / H] }
 /** a board off the wall about its middle: its back at the wall's face, its front `t` out into the room (-x), its picture's size (a millimetre
  * a unit) along the wall (z: its left toward the wall's far end) and up; its face its picture, its edges their swatch */
 function plaqueGeometry(rect: number[], edge: number[], t: number, size?: [number, number], sheet?: Sheet, curl = 0) {
@@ -80,13 +90,13 @@ function frameGeometry(p: WallPiece) {
 }
 /** a paper about its middle, flat on what it's pinned to (its picture as cut: see-through round it); the yellow note's corner (its picture's
  * (48, 25)-(32, 41) fold, from its middle in millimetres) turned up off the board, its tip 6 mm out */
-function paperGeometry(rect: number[], curl = false) {
-  const w = rect[2] / 1000, h = rect[3] / 1000
-  const [u0, v0, u1, v1] = signUV(rect)
+function paperGeometry(rect: readonly number[], curl = false) {
+  const wide = rect[2] / NOTE_PX, tall = rect[3] / NOTE_PX, w = wide / 1000, h = tall / 1000
+  const [u0, v0, u1, v1] = signUV(rect, 'notes')
   // (a point on the paper from its middle in its picture's millimetres (y down) to its place and its picture's)
   const P = (mx: number, my: number, out = 0) => [-out, -my / 1000, mx / 1000]
   const U = (mx: number, my: number) => [u0 + (mx / 1000 / w + 0.5) * (u1 - u0), v1 - (my / 1000 / h + 0.5) * (v1 - v0)]
-  const hw = rect[2] / 2, hh = rect[3] / 2
+  const hw = wide / 2, hh = tall / 2
   if (!curl) return facesGeometry([{ p: [P(-hw, hh), P(hw, hh), P(hw, -hh), P(-hw, -hh)], uv: [U(-hw, hh), U(hw, hh), U(hw, -hh), U(-hw, -hh)] }])
   // (the note with its lower right corner cut along the fold, and the flap folded back over it, its tip lifted)
   const outline = [[-hw, -hh], [hw, -hh], [hw, 25], [32, hh], [-hw, hh]]
@@ -267,26 +277,26 @@ function LedgeView({ end }: { end: number }) {
 /** the cork board (the piece whose place is the wall's own) */
 const CORK = WALL_PIECES.find((p) => p.id === 'sign-cork')!
 /** one note pinned on the cork board: the paper a couple of millimetres off the cork (item 1880: its shade between the two), its pins through it */
-function CorkNoteView({ n, k, end }: { n: (typeof CORK_NOTES)[number]; k: number; end: number }) {
-  const cork = CORK
+function CorkNoteView({ n, end }: { n: (typeof CORK_NOTES)[number]; end: number }) {
+  const cork = CORK, [w, h] = noteSize(n)
   const at: [number, number, number] = [-0.004 - cork.t - 0.002 - (n.layer ?? 0) * 0.0012, cork.up + n.dy, end - alongOf(cork) + n.dz]
   const obj = useMemo(() => {
     const g = new THREE.Group()
-    g.add(signMesh(paperGeometry(WALL_SIGNS.notes[k], !!n.curl)))
+    g.add(signMesh(paperGeometry(NOTES[n.pic], !!n.curl), NOTES_MAT))
     for (const [dz, dy, c] of n.pins) {
       const pin = signMesh(pinGeometry(c))
       pin.position.set(-0.0004, dy, dz)
       g.add(pin)
     }
     return g
-  }, [n, k])
+  }, [n])
   useEffect(() => () => obj.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !PIN_GEOS.includes(m.geometry)) m.geometry.dispose() }), [obj])
   return (
     <Movable id={n.id} label={n.label}>
-      <primitive object={obj} position={at} rotation-x={n.rot} {...nameOver(...SIGN_TIP)} />
+      <primitive object={obj} position={at} rotation-x={n.rot} {...nameOver(...n.tip)} />
       {/* (item 1880: its shade on the cork; each pin's on it, a little below it) */}
       <group position={at} rotation-x={n.rot}>
-        <WallShade x={0.0012} w={WALL_SIGNS.notes[k][2] / 1000 - 0.004} h={WALL_SIGNS.notes[k][3] / 1000 - 0.004} soft={0.0045} drop={0.0028} faint />
+        <WallShade x={0.0012} w={w / 1000 - 0.004} h={h / 1000 - 0.004} soft={0.0045} drop={0.0028} faint />
         {n.pins.map(([dz, dy], i) => <group key={i} position={[-0.0008, dy, dz]}><WallShade w={0.009} h={0.009} soft={0.0042} drop={0.0036} side={0.0022} faint /></group>)}
       </group>
     </Movable>
@@ -302,8 +312,7 @@ function Grown({ at, children }: { at: [number, number, number]; children: React
   )
 }
 export function WallSigns({ end }: { end: number }) {
-  // (their words in the page's language, painted again as that changes; once more as the hand's letters are in, both its weights (item 390:
-  // painted before they were, they were in the system's plain letters))
+  // (their words in the page's language: the opening's print painted again, the notes' other sheet put on, as that changes)
   const lang = useRef('')
   useFrame(() => {
     const l = document.documentElement.lang
@@ -311,9 +320,7 @@ export function WallSigns({ end }: { end: number }) {
     lang.current = l
     SIGNS_ZH = l !== 'ja' && l !== 'en'
     repaintSigns()
-    void Promise.all(['700', '400'].map((w) => document.fonts?.load(`${w} 40px "LXGW WenKai TC"`,
-      '謝謝招待下次再來烤魚超讚老闆好帥生日快樂鹽烤鯖魚ごちそうさままた来ます焼き魚最高大将お誕生日鯖の塩焼き開店紀念記念秋夜の隔壁桌となりの席小美みき必點食'
-      + '客人的話お様声同事聚餐会社飲み加油晴歲翔收據集滿送飯糰燒焼スタンプカードレシートかっこいいたいしょうがんばってはるなさいおめでとうしょう個おにぎりBestgrilledfishintown!TomLondonNT$0123456789'))).then(repaintSigns).catch(() => {})
+    notesIn()
   })
   return (
     <group name="wall-signs" userData={{ end }}>
@@ -325,7 +332,7 @@ export function WallSigns({ end }: { end: number }) {
       </Grown>
       <Grown at={[0, CORK.up, end - alongOf(CORK)]}>
         {WALL_PIECES.filter((p) => p.wall).map((p) => <WallPieceView key={p.id} p={p} end={end} />)}
-        {CORK_NOTES.map((n, k) => <CorkNoteView key={n.id} n={n} k={k} end={end} />)}
+        {CORK_NOTES.map((n) => <CorkNoteView key={n.id} n={n} end={end} />)}
       </Grown>
       <WallMarks />
     </group>

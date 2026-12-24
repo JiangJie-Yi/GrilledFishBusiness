@@ -1,12 +1,17 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
-import { CORK_NOTES, WALL_PIECES, WALL_SIGNS } from '@/shops/grill/decor/wallPhotos'
+import { CORK_NOTES, noteSize, WALL_LEDGE, WALL_PIECES, WALL_SIGNS } from '@/shops/grill/decor/wallPhotos'
+import { NOTES, NOTES_PX } from '@/shops/grill/decor/wallPics'
+import { HANGS } from '@/shops/grill/edit'
+import { pieceName } from '@/data/editText'
+import { TIP_TEXT } from '@/data/tipText'
 
 // (item 1215, the owner's 「不疊再一起」 over the outing photo with the board's notes peeking out round its frame)
 type P = [number, number]
-/** a note as it's pinned: its picture's size (a pixel a millimetre), about its place on the board (mm, along the wall and up), turned `rot` */
+/** a note as it's pinned: its size about its place on the board (mm, along the wall and up), turned `rot` */
 const corners = (i: number): P[] => {
-  const n = CORK_NOTES[i], [, , w, h] = WALL_SIGNS.notes[i], c = Math.cos(n.rot), s = Math.sin(n.rot)
+  const n = CORK_NOTES[i], [w, h] = noteSize(n), c = Math.cos(n.rot), s = Math.sin(n.rot)
   const z = n.dz * 1000, y = n.dy * 1000
   return ([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]] as P[]).map(([a, b]) => [z + b * s + a * c, y + b * c - a * s])
 }
@@ -40,6 +45,54 @@ feature('留言板上的便條不疊在一起', () => {
         expect(CORK[0] - Math.abs(z), CORK_NOTES[i].id).toBeGreaterThan(2)
         expect(CORK[1] - Math.abs(y), CORK_NOTES[i].id).toBeGreaterThan(2)
       }
+    })
+  })
+})
+
+// (item 1925's second step, the owner's 「簽名牆還有不少AI感，再調整一下，再豐富一些無訪」: the notes were all in one typeface; each its writer's own hand now, off two
+// files of their own: blender/wallnotes.py)
+/** a see-through webp's size, out of its header */
+const sizeOf = (file: string) => { const b = readFileSync(`public/textures/wall/${file}`); return b.toString('latin1', 12, 16) === 'VP8X' ? [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1] : [0, 0] }
+feature('留言板上每一張紙條都有自己的圖，各是不同人寫的', () => {
+  scenario('中文一張圖、日文與英文共用一張圖，十六張紙條在兩張圖上的位置一樣', ({ then, and }) => {
+    then('兩張圖一樣大，都是程式記的那個大小，也不超過貼圖的上限 1024', () => {
+      expect(sizeOf('notes.webp')).toEqual(NOTES_PX)
+      expect(sizeOf('notesJa.webp')).toEqual(NOTES_PX)
+      expect(Math.max(...NOTES_PX)).toBeLessThanOrEqual(1024)
+    })
+    and('每張紙條各用一格，沒有多的、沒有共用的', () => {
+      expect(CORK_NOTES.map((n) => n.pic).sort()).toEqual(Object.keys(NOTES).sort())
+      for (const n of CORK_NOTES) expect(n.id).toBe(`cork-${n.pic}`)
+    })
+    and('每一格都在圖裡，任兩格不重疊', () => {
+      const all = Object.entries(NOTES)
+      for (const [name, [x, y, w, h]] of all) expect(x >= 0 && y >= 0 && x + w <= NOTES_PX[0] && y + h <= NOTES_PX[1], name).toBe(true)
+      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+        const [, [ax, ay, aw, ah]] = all[i], [, [bx, by, bw, bh]] = all[j]
+        expect(ax + aw <= bx || bx + bw <= ax || ay + ah <= by || by + bh <= ay, `${all[i][0]} × ${all[j][0]}`).toBe(true)
+      }
+    })
+  })
+  scenario('指著哪一張，就說那一張是誰留的', ({ then, and }) => {
+    then('十六張的說明都不一樣，三種語言都有；編輯器裡的名字也是', () => {
+      expect(new Set(CORK_NOTES.map((n) => n.tip.join())).size).toBe(CORK_NOTES.length)
+      for (const n of CORK_NOTES) {
+        for (const words of n.tip) expect(TIP_TEXT[words]?.every(Boolean), words).toBe(true)
+        expect(/[\u4e00-\u9fff]/.test(pieceName(n.label, 'en')), n.label).toBe(false)
+      }
+    })
+    and('指著軟木板本身也有自己的說明', () => { for (const words of WALL_PIECES.find((p) => p.id === 'sign-cork')!.tip!) expect(TIP_TEXT[words]?.every(Boolean), words).toBe(true) })
+  })
+  scenario('圖釘釘在紙上，紙條是掛著的，不是站著的', ({ then, and }) => {
+    then('每支圖釘的針都穿過紙，離紙邊至少 3 公釐', () => {
+      for (const n of CORK_NOTES) for (const [z, y] of n.pins) {
+        const [w, h] = noteSize(n)
+        expect(w / 2 - Math.abs(z * 1000), n.id).toBeGreaterThan(3)
+        expect(h / 2 - Math.abs(y * 1000), n.id).toBeGreaterThan(3)
+      }
+    })
+    and('牆上每一件都算掛著的：腳下沒有地板那種接觸陰影（以前紙條漏掉了，兩邊各一條黑線）', () => {
+      for (const id of [...CORK_NOTES.map((n) => n.id), ...WALL_PIECES.map((p) => p.id), WALL_LEDGE.id]) expect(HANGS.test(id), id).toBe(true)
     })
   })
 })
