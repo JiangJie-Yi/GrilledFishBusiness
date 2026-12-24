@@ -2399,6 +2399,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
      * they're at for it; how long they've stood by at the bar for whoever's ahead of them at the next place (guestbar/closing's FOLLOW_MOST) */
     /** (item 1858) on their way back from a customer with nothing in hand: a plate that's ready taken straight from there (foodNext) */
     onward?: boolean
+    /** (item 1858) at the till for somebody else's job: whoever they're ringing up (doneAtTill) */
+    tillFor?: number
     sweepOn?: boolean; sweepT?: number; sweepFor?: number; follow?: number
     /** (items 1299, 1303) a drink lying on the floor they've gone to take up and put back (FRIDGE_STOCK.out's), where it goes back (its
      * fridge, shelf and place); how many they've taken up on this round (a mutter over the first, and every third after); once it's in,
@@ -2719,6 +2721,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     | 'toStation' | 'cookStation' | 'toDishPass' | 'dishPut' | 'toPrep' | 'prepCut'
     // (item 1780: a takeaway's dish to the serving counter, packed into its pulp clamshell there)
     | 'toPulp' | 'pulpPack'
+    tillFor?: number
     t: number; path: THREE.Vector3[]; len: number
     pos: THREE.Vector3; yaw: number; n: number
     /** (item 1890) the plates in hand, which kind each is, the bottom one first */
@@ -6723,6 +6726,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     for (const x of shown) if (x.phase === 'sit' && x.wipeAt && x.wipeAt < sitFirst && performance.now() - x.wipeAt > WIPE_MOUTH_MS && paysAtTill(GUEST_BILLS.of(x.id))) sitFirst = x.wipeAt
     /** (item 1858) more to pay after whoever's at the till: in its line, on their way up to it, or (item 1842) past closing, done and sat on for it */
     const tillMore = () => tillLine.current.length > 0 || !!stepping.current || (SHOP.closing && sitFirst < Infinity)
+    /** (item 1858) whether one stood at the till goes back (backFromTill): done with whoever they rang up (`tillFor`). One paying came right after another, never a moment with nobody at it: with
+     * work of their own waiting (`due`) the next isn't taken on, and rings themselves up */
+    const doneAtTill = (x: { tillFor?: number }, due: boolean) => {
+      const who = tillCall.current.who
+      if (x.tillFor === undefined || (who !== x.tillFor && !due)) x.tillFor = who
+      const back = backFromTill({ serving: who >= 0 && who === x.tillFor, line: tillMore(), due })
+      if (back && !tillSits.current.has(x)) x.tillFor = undefined
+      return back
+    }
     // (item 1842: whether anything's got anywhere at the till since the frame before (someone's payment on a little, a bag being handed over, whoever's at it on the phone), or anyone
     // let by is on their way: nobody waiting on that's stuck (unstick))
     let getsOn = false
@@ -8675,8 +8687,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // whenever the grill looks round (Roasting's sendCook))
       const lone = !!plater && FETCHER.id === plater.id
       /** (item 1858) food to be seen to by whoever plates, off at the till: orders in their stores for one who fetches them as well (`lone`), a dish for a station or one done at it, food
-       * on the fire and no plate for it, the fire itself */
-      const kitchenCalls = () => (lone && !!FETCHER.due) || KITCHEN.want.some(kitchenOpen) || KITCHEN.left.some(atItsEnd) || (OWNER_GRILL.over > 0 && PLATING.stock + PLATING.coming <= 0) || (!!FIRE_TEND.want && !FIRE_TEND.done)
+       * and no plate for it at the plating place, the fire itself */
+      const kitchenCalls = () => (lone && !!FETCHER.due) || KITCHEN.want.some(kitchenOpen) || KITCHEN.left.some(atItsEnd) || (PLATING.stock + PLATING.coming <= 0 && PLATE_RACK.n + LOW_RACK.n > 0) || (!!FIRE_TEND.want && !FIRE_TEND.done)
       if (lone && open && !SHOP.leaving && !ownerRice) FETCHER.lone = SEEN.ms
       CRATE.tended = FIRE_TEND.tender
       if (!open && bayTaken) COAL_ROUND.ableAt = SEEN.ms
@@ -9509,7 +9521,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1546: down off the chair first)
         // (item 1842: nor, past closing, with anyone done and sat on for the line: called round again for each of them)
         // (item 1858: and with food to be seen to in the kitchen, once whoever's there is done, however many are in the line)
-        if (pl.t > 0.6 && backFromTill({ serving: tc.who >= 0, line: tillMore(), due: kitchenCalls() })) {
+        if (pl.t > 0.6 && doneAtTill(pl, kitchenCalls())) {
           tillOff.current.add(pl)
           if (!tillSits.current.has(pl)) {
             tillOff.current.delete(pl); tc.staff = -1; tc.there = false
@@ -12319,7 +12331,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (paid and gone, or no one waiting any more: back the way they came; item 1546: down off the chair first; item 1842: nor, past closing, with
         // anyone done and sat on for the line)
         // (item 1858: or food waiting to be carried out)
-        if (w.t > 0.6 && backFromTill({ serving: tc.who >= 0, line: tillMore(), due: carryWaits() })) {
+        if (w.t > 0.6 && doneAtTill(w, carryWaits())) {
           tillOff.current.add(w)
           if (!tillSits.current.has(w)) {
             tillOff.current.delete(w)
