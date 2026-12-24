@@ -116,7 +116,8 @@ export function crewFor(guests: number, till = false): Need[] {
   // (measured, a whole night of each: a second on the floor from the opening brought in no more than one from 20:30, 23,445 against 23,425; the whole night only when it's
   // fuller than eight places usually turn over)
   if (guests >= 16) out.push({ role: 'server', duty: guests >= 46 ? 'all' : 'late' })
-  if (guests >= 20) out.push({ role: 'sous', duty: 'late' })
+  // (a third cook pays for himself on a full night and not on a thin one: 22,288 taken and 34 served with him, 18,379 and 31 without, his pay 3,450 of the 3,909 more)
+  if (guests >= 28) out.push({ role: 'sous', duty: 'late' })
   out.push({ role: 'stock', duty: 'late' })
   if (till) out.push({ role: 'manager', duty: 'late' })
   return out
