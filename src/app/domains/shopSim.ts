@@ -4,6 +4,7 @@ import { paused, GAME_SPEED } from '@/scene/kit/speed'
 import { DISHES } from '@/data/menu'
 import { buyerIn, keeperIn } from '@/game/stock/stocker'
 import { CANDIDATES } from '@/game/staff/hiring'
+import { nerveOf, STRAIN } from '@/game/staff/nerve'
 import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID, STAFF_TALK, NIGHT_OFF } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
 import { LINES } from '@/data/lines'
@@ -186,6 +187,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
               : Math.max(Math.min(st.fatigue, st.floor ?? 0), st.fatigue - restPerHour / 60 * GAME_SPEED.value * 5)
             if (w.skills?.length) STAFF_SKILLS.set(wid, w.skills)
             else STAFF_SKILLS.delete(wid)
+            STRAIN.nerve.set(wid, nerveOf(w))
             if (fatigue !== st.fatigue) changed = true
             next[shop][wid] = fatigue === st.fatigue ? st : { ...st, fatigue }
             // (worn out: at half, and it shows beside them (StaffWords' TiredBadges, the 3D's own paces))

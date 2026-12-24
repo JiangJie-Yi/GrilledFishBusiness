@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { FACE_FORMS, far, type FaceForm } from '@/data/moodActs'
+import { FACE_FORMS, far, tense, type FaceForm } from '@/data/moodActs'
+import { PAINTER } from './tension'
 
 /**
  * Every face in the shop, painted (the owner's, 2026-11-09: Overcooked's simple cartoon way, not the big glossy anime eyes there were):
@@ -134,7 +135,9 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
   const staff = crew && kind !== 'boss'
   const restLid = staff ? look.lid * 0.5 : look.lid
   // (item 1827: how far each part of this face goes from rest: data/moodActs, one table and one number over it for the whole shop)
-  const form = FACE_FORMS[face] ?? NO_FORM, G = far('face')
+  // (item 1918: and as strongly as this expression's set; `mark` what's drawn beside its shape, the tears, the sweat, the red in the cheeks, half of it
+  // whatever it's set to)
+  const form = FACE_FORMS[face] ?? NO_FORM, T = tense(face), G = far('face') * T, mark = 0.5 + 0.5 * T
   const ex = 1 + ((form.eye?.[0] ?? 1) - 1) * G, ey = 1 + ((form.eye?.[1] ?? 1) - 1) * G, thick = 1 + ((form.thick ?? 1) - 1) * G
   const [roomUp, roomDown] = MOUTH_ROOM[kind === 'boss' ? 'boss' : crew ? 'staff' : 'guest']
   const mw = 3.4 + ((form.mouth?.[0] ?? 3.4) - 3.4) * G, mh = Math.min(roomUp + roomDown, 1.6 + ((form.mouth?.[1] ?? 1.6) - 1.6) * G)
@@ -162,7 +165,7 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
     for (const sd of [-1, 1]) at(sd * 27, -17, () => strokeIt(1.3, () => { g.moveTo(sd * 6.5, -5); g.quadraticCurveTo(sd * 6.8, 5.6, -sd * 4.5, 5.2) }, LINE_C))
   }
   else if (face === 'shy') {
-    blush('#ee8672', bw * 1.5)
+    blush('#ee8672', bw * 1.5 * mark)
     // (and its hatching: three short strokes over each cheek)
     for (const sd of [-1, 1]) at(sd * 30, -12, () => {
       g.strokeStyle = '#c94f3c'; g.lineWidth = 1.2
@@ -170,8 +173,8 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
     })
   }
   // (item 1827: glad, the cheeks up and rosy; cross, red; in a flurry, gone pale: none)
-  else if (face === 'laugh') blush('#f0917c', bw * 1.3)
-  else if (face === 'mad' || face === 'rage') blush('#ea7a62', bw * 1.15)
+  else if (face === 'laugh') blush('#f0917c', bw * 1.3 * mark)
+  else if (face === 'mad' || face === 'rage') blush('#ea7a62', bw * 1.15 * mark)
   else if (face !== 'panic') blush(face === 'proud' || face === 'happy' ? '#f3a48f' : marks.has('rosy') ? '#f3b3a1' : staff ? '#f4b6a6' : '#f6c3b2', face === 'happy' || face === 'proud' ? bw * 1.15 : bw)
   // ---- the marks under the features: freckles over the cheeks, the forehead's lines, the folds from the nose to the mouth, stubble
   if (marks.has('freckles')) for (const sd of [-1, 1]) at(sd * 27, -10.5, () => {
@@ -405,7 +408,7 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
     // (the inner end down when at work or cross, up and the whole brow sagging when sad, lifted high in a fright; a stern brow's inner end
     // down a little at rest too)
     // (item 1827: how far, FACE_FORMS'; a feeling's own tilt over a stern brow's: worried, its sternness goes)
-    const lean = face === 'focused' && staff ? 1.2 : (form.tilt ?? 0) * G
+    const lean = face === 'focused' && staff ? 1.2 * G : (form.tilt ?? 0) * G
     const tilt = lean + (look.brow === 'stern' && lean > -1 ? 2 : 0)
     const lift = (form.lift ?? 0) * G
     at(cx - sd * (form.close ?? 0) * G, BROW_EL - 3 + lift, () => {
@@ -449,9 +452,9 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
     g.strokeStyle = '#3a7bb0'; g.lineWidth = 0.7 * Math.sqrt(k); g.stroke()
     g.fillStyle = '#ffffff'; g.beginPath(); g.arc(-0.7 * k, 0.6 * k, 0.7 * k, 0, Math.PI * 2); g.fill()
   }
-  if (face === 'sad') for (const sd of [-1, 1]) at(sd * (EYE_AZ + rx * 0.9), EYE_EL - ry * 1.5, () => drop(1.25))
+  if (face === 'sad') for (const sd of [-1, 1]) at(sd * (EYE_AZ + rx * 0.9), EYE_EL - ry * 1.5, () => drop(1.25 * mark))
   if (face === 'cry') for (const sd of [-1, 1]) at(sd * EYE_AZ, EYE_EL, () => {
-    const y0 = 0.4 * ry, y1 = (crew ? 41 : 45) + EYE_EL, w = rx * 0.62, lean = sd * 1.6
+    const y0 = 0.4 * ry, y1 = (crew ? 41 : 45) + EYE_EL, w = rx * 0.62 * mark, lean = sd * 1.6
     const side = (k: number, back: boolean) => {
       // (its edges running a little in and out as it falls)
       for (let i = 1; i <= 6; i++) { const u = (back ? 6 - i : i) / 6; g.lineTo(lean * u + k * w * (1 + 0.34 * u + 0.12 * Math.sin(u * 9 + k)), y0 + (y1 - y0) * u) }
@@ -463,7 +466,7 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
     g.beginPath(); g.moveTo(-w * 0.2, y0 + 2.4); g.quadraticCurveTo(lean * 0.4 - w * 0.4, (y0 + y1) / 2, lean - w * 0.3, y1 - 3); g.stroke()
   })
   // (gone pale: the shadow's lines down over the brow, a manga's 縦線)
-  if (face === 'panic') for (let i = -4; i <= 4; i++) at(i * 6.2, 37 - Math.abs(i) * 0.4, () => strokeIt(1.15, () => { g.moveTo(0, 0); g.lineTo(0, 7.5 + ((i * 5) % 3) * 1.6) }, '#6277a6'))
+  if (face === 'panic') for (let i = -4; i <= 4; i++) at(i * 6.2, 37 - Math.abs(i) * 0.4, () => strokeIt(1.15, () => { g.moveTo(0, 0); g.lineTo(0, (7.5 + ((i * 5) % 3) * 1.6) * mark) }, '#6277a6'))
   // (cross: the two lines between the brows)
   if (face === 'mad' || face === 'rage') for (const sd of [-1, 1]) at(sd * 2.2, BROW_EL - 6.5, () => strokeIt(1.2, () => { g.moveTo(0, -2.6); g.lineTo(-sd * 0.7, 2.2) }, '#a4553e'))
   // ---- the mouth
@@ -587,15 +590,15 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
   // brow of all focused at their work, the owner at his fire all evening)
   // (item 1827: bigger, and one more running down a cheek)
   if (face === 'panic') {
-    for (const sd of [-1, 1]) at(sd * 32, 17, () => drop(1.7))
-    at(34, -15, () => drop(1.45))
+    for (const sd of [-1, 1]) at(sd * 32, 17, () => drop(1.7 * mark))
+    at(34, -15, () => drop(1.45 * mark))
   }
 }
 
 /** every pixel of a painted sheet either there or not (its edges' soft alpha, under the figures' hashed alpha, was a scatter of dots) */
-function solidify(c: HTMLCanvasElement) {
+function solidify(c: HTMLCanvasElement, x = 0, y = 0, w = c.width, h = c.height) {
   const g = c.getContext('2d')!
-  const img = g.getImageData(0, 0, c.width, c.height)
+  const img = g.getImageData(x, y, w, h)
   const d = img.data
   // (and where nothing's drawn, white under the clear: a material that missed the face's own mode multiplies it by the skin and gets the
   // skin, never black (a page hot-swapped mid-play showed a black face))
@@ -603,7 +606,51 @@ function solidify(c: HTMLCanvasElement) {
     d[i] = d[i] >= 110 ? 255 : 0
     if (!d[i]) d[i - 3] = d[i - 2] = d[i - 1] = 255
   }
-  g.putImageData(img, 0, 0)
+  g.putImageData(img, x, y)
+}
+
+/**
+ * (Item 1918) the sheets there are, painted again as an expression's shown more or less strongly: `again` its frames of them (nothing else of the sheet
+ * touched), `use` what's done with it then (the texture sent again, its patch in a figure's atlas drawn over). One sheet a frame, the one on the character
+ * panel's stand first: all of them at once was some forty pictures sent to the card in the one frame.
+ */
+type Sheet = { again: (felts: ReadonlySet<string>) => void; use: Set<() => void> }
+const SHEETS = new Map<HTMLCanvasElement, Sheet>()
+/** the sheet of the one on the character panel's stand */
+export const ON_STAND: { c: HTMLCanvasElement | null } = { c: null }
+/** `use` done each time the sheet's painted again (the same one told twice: once) */
+export function usesSheet(c: HTMLCanvasElement, use: () => void) { SHEETS.get(c)?.use.add(use) }
+const dueAgain = new Map<HTMLCanvasElement, Set<string>>()
+let painting = 0
+function paintNext() {
+  painting = 0
+  const c = ON_STAND.c && dueAgain.has(ON_STAND.c) ? ON_STAND.c : dueAgain.keys().next().value
+  if (!c) return
+  const felts = dueAgain.get(c)!, s = SHEETS.get(c)
+  dueAgain.delete(c)
+  s?.again(felts)
+  s?.use.forEach((f) => f())
+  if (dueAgain.size) painting = requestAnimationFrame(paintNext)
+}
+PAINTER.again = (felts) => {
+  for (const c of SHEETS.keys()) { const d = dueAgain.get(c) ?? new Set<string>(); felts.forEach((f) => d.add(f)); dueAgain.set(c, d) }
+  if (!painting && dueAgain.size) painting = requestAnimationFrame(paintNext)
+}
+/** a sheet of frames `w` by `h`, `across` to a row, each painted by `paint` at its corner, which says what expression it is by `as` */
+function paintSheet<F extends string>(c: HTMLCanvasElement, frames: readonly F[], w: number, h: number, across: number, as: (f: F) => string, paint: (g: CanvasRenderingContext2D, f: F, x: number, y: number) => void) {
+  const g = c.getContext('2d')!
+  frames.forEach((f, i) => paint(g, f, (i % across) * w, Math.floor(i / across) * h))
+  solidify(c)
+  SHEETS.set(c, { use: new Set(), again: (felts) => frames.forEach((f, i) => {
+    if (!felts.has(as(f))) return
+    const x = (i % across) * w, y = Math.floor(i / across) * h
+    g.save()
+    g.beginPath(); g.rect(x, y, w, h); g.clip()
+    g.clearRect(x, y, w, h)
+    paint(g, f, x, y)
+    g.restore()
+    solidify(c, x, y, w, h)
+  }) })
 }
 
 /** a canvas whose see-through parts stay see-through when it's packed into an atlas (scene/atlasMerge) */
@@ -628,13 +675,9 @@ export function crewFaceSheet(kind: FaceKind, look = 0, bare = false) {
   c.width = CELL * 4
   c.height = CELL * ROWS
   c.seeThrough = true
-  const g = c.getContext('2d')!
   const k = CELL / (2 * SPAN)
-  FACES.forEach((face, i) => {
-    const ox = (i % 4) * CELL, oy = Math.floor(i / 4) * CELL
-    paintFace(g, { place: (az, el) => [ox + (az + SPAN) * k, oy + (SPAN - el) * k], sx: k, sy: k }, kind, face, lookOf(kind, look), true, bare)
-  })
-  solidify(c)
+  paintSheet(c, FACES, CELL, CELL, 4, (face) => face, (g, face, ox, oy) =>
+    paintFace(g, { place: (az, el) => [ox + (az + SPAN) * k, oy + (SPAN - el) * k], sx: k, sy: k }, kind, face, lookOf(kind, look), true, bare))
   t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
   t.flipY = false
@@ -654,14 +697,10 @@ export function guestFaceStrip(kind: FaceKind, look = 0) {
   c = document.createElement('canvas')
   c.width = 2048
   c.height = 256 * GUEST_ROWS
-  const g = c.getContext('2d')!
-  GUEST_FACES.forEach((face, i) => {
-    const ox = (i % 8) * 256, oy = Math.floor(i / 8) * 256
-    paintFace(g, { place: (az, el) => [ox + ((az + 62) / 124) * 256, oy + ((42 - el) / 94) * 256], sx: 256 / 124, sy: 256 / 94 }, kind,
-      face === 'madShut' ? 'mad' : face === 'sadShut' ? 'sad' : face === 'sip' ? 'idle' : face === 'gulp' ? 'blink' : face === 'ahh' ? 'chew2' : face, lookOf(kind, look), false, false,
-      face === 'madShut' || face === 'sadShut', face === 'sip' || face === 'gulp' || face === 'ahh' ? face : undefined)
-  })
-  solidify(c)
+  const as = (face: GuestFace) => (face === 'madShut' ? 'mad' : face === 'sadShut' ? 'sad' : face === 'sip' ? 'idle' : face === 'gulp' ? 'blink' : face === 'ahh' ? 'chew2' : face)
+  paintSheet(c, GUEST_FACES, 256, 256, 8, as, (g, face, ox, oy) =>
+    paintFace(g, { place: (az, el) => [ox + ((az + 62) / 124) * 256, oy + ((42 - el) / 94) * 256], sx: 256 / 124, sy: 256 / 94 }, kind, as(face), lookOf(kind, look), false, false,
+      face === 'madShut' || face === 'sadShut', face === 'sip' || face === 'gulp' || face === 'ahh' ? face : undefined))
   guestStrips.set(key, c)
   return c
 }
@@ -761,15 +800,18 @@ const GUEST_BLINKS_AS: Readonly<Record<string, GuestFace>> = { mad: 'madShut', s
 const GLANCES = new Set<string>(['idle', 'focused'])
 /** a moment of a face's life (game/faceLife's faceNow) */
 type Moment = { blink: 'open' | 'half' | 'shut'; look: -1 | 0 | 1; mouth: 0 | 1 | 2; said?: boolean }
+/** (item 1918) an expression set to none of it isn't made: `or` instead */
+const shown = <F extends string>(face: F, or: F): F => (tense(face) > 0 ? face : or)
 /**
  * The frame for a moment of a face's life (item 368): its eyes half or all shut in a blink (a tired face's heavy lids straight to shut);
  * a word's syllables over a face that can say them, shut, a little open, wide; a glance aside from a face at ease; else the face itself
  */
 export function crewFrame(face: CrewFace, m: Moment): CrewFace {
+  face = shown(face, 'idle')
   if (m.blink === 'shut' && CREW_BLINKS_AS[face]) return CREW_BLINKS_AS[face]
   if (!HELD.has(face) && m.blink !== 'open') return m.blink === 'shut' || face === 'tired' ? 'blink' : 'half'
-  if (m.mouth === 2 && SAID_AS[face]) return SAID_AS[face] as CrewFace
-  if (m.mouth && SAID_OVER.has(face)) return m.mouth === 2 ? 'talkWide' : 'talk'
+  if (m.mouth === 2 && SAID_AS[face]) return shown(SAID_AS[face] as CrewFace, face)
+  if (m.mouth && SAID_OVER.has(face)) return shown(m.mouth === 2 ? 'talkWide' : 'talk', face)
   if (m.look && GLANCES.has(face)) return m.look > 0 ? 'lookR' : 'lookL'
   return face
 }
@@ -777,11 +819,12 @@ export function crewFrame(face: CrewFace, m: Moment): CrewFace {
  * mouthful's: the eyes as glad) */
 export function guestFrame(face: GuestFace, m: Moment, jaw = false): GuestFace {
   if (face === 'chew') return jaw ? 'chew' : 'chew2'
+  face = shown(face, 'idle')
   if (m.blink === 'shut' && GUEST_BLINKS_AS[face]) return GUEST_BLINKS_AS[face]
   if (m.said && !m.mouth && face === 'happy') return 'chew2'
   if (!HELD.has(face) && m.blink !== 'open') return m.blink === 'shut' || face === 'tired' ? 'blink' : 'half'
-  if (m.mouth === 2 && SAID_AS[face]) return SAID_AS[face] as GuestFace
-  if (m.mouth && (face === 'idle' || face === 'tired')) return m.mouth === 2 ? 'talkWide' : 'talk'
+  if (m.mouth === 2 && SAID_AS[face]) return shown(SAID_AS[face] as GuestFace, face)
+  if (m.mouth && (face === 'idle' || face === 'tired')) return shown(m.mouth === 2 ? 'talkWide' : 'talk', face)
   if (m.look && face === 'idle') return m.look > 0 ? 'lookR' : 'lookL'
   return face
 }

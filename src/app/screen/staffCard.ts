@@ -8,6 +8,7 @@ import type { Rota } from '@/game/staff/shifts'
 import type { DayRecord } from '@/game/money/daySummary'
 import { minutesOf } from '@/game/world/hours'
 import { getClock } from '@/ui/kit/clockStore'
+import { nerveOf } from '@/game/staff/nerve'
 import type { StaffPopWho } from '@/ui/panels/StaffPop'
 
 const spiritOf = (fatigue: number) => Math.round(100 - fatigue)
@@ -18,7 +19,7 @@ export function staffCard(lang: Lang, w: Worker, r: Rota, job: Job | undefined, 
   const about = [role, k === 'both' ? tl(lang, '全勤', '通し', 'Both shifts') : tl(lang, `${k} 班`, `${k} 番`, `Shift ${k}`), w.look.female ? tl(lang, '女', '女性', 'F') : tl(lang, '男', '男性', 'M'),
     tl(lang, `${w.years} 歲`, `${w.years} 歳`, `${w.years} yrs`)].join(dot)
   return { id: w.id, name: personName(w, lang), look: w.look, role: w.role, about, sheet: { live, gone, att: r.att ?? [], mon: r.mon, pay: { ...pay, raise: pay.hour - w.wage }, spirit: spiritOf(r.fatigue), worn: isTired(r.fatigue),
-    bond: Math.round(bondOf(r.bond)), stage: tl(lang, stage.zh, stage.ja, stage.en), stats: { skill: w.skill, speed: w.speed, stamina: w.stamina } } }
+    bond: Math.round(bondOf(r.bond)), stage: tl(lang, stage.zh, stage.ja, stage.en), stats: { skill: w.skill, speed: w.speed, stamina: w.stamina, nerve: nerveOf(w) } } }
 }
 
 /** the owner's own: in every day the shop was open, by the books' days (their hours), and no pay */

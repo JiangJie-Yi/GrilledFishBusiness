@@ -1,5 +1,6 @@
 import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S, prepSeconds, putBy, stationOf } from '@/game/kitchen/station'
-import { ASK_CARRIER, CARRIER_NO, CARRIER_YES, CLOSE_ASK, ITADAKI, KANPAI, PAY_GO, PAY_THANKS, SEE_OFF, SEE_OFF_SHORT, SERVE, SIDE_BOTH, SIDE_RICE, SIDE_SOUP } from '@/data/talkLines'
+import { nerveBy, servedBy, steadyNow, STRAIN } from '@/game/staff/nerve'
+import { ASK_CARRIER, CARRIER_NO, CARRIER_YES, CLOSE_ASK, ITADAKI, KANPAI, PAY_GO, PAY_THANKS, SEE_OFF, SEE_OFF_SHORT, SERVE, SERVE_CURT, SERVE_WARM, SIDE_BOTH, SIDE_RICE, SIDE_SOUP } from '@/data/talkLines'
 import { pickNow, sayNow } from './staff/talkNow'
 import type { Station } from '@/data/kitchenDishes'
 import { KitchenDishes, dishOnTray } from '@/shops/grill/kitchen/Stove'
@@ -67,7 +68,7 @@ import { abandoned, askew, leftAs, nextStool, standBehind, STOOL_TIDY_S, tidyAt,
 import { COMMUTERS, makeTrip, mayTurnBack, offTrip, tripStep, turnBack, turnClear, turnSmooth, turnToward, type Trip } from '@/shops/grill/staff/commuteWalk'
 import { carryHand } from '@/scene/people/cleanTools'
 import { StaffWords, TiredBadges } from '@/shops/grill/staff/StaffWords'
-import { GAZE, HEARING, SPEAKERS, STAFF_GAZE, STAFF_SAY, STAFF_TALK, TILL_TALK, idleTick, paceOfStaff } from '@/game/world/shopState'
+import { CREW_LOAD, GAZE, HEARING, SPEAKERS, STAFF_GAZE, STAFF_SAY, STAFF_TALK, TILL_TALK, idleTick, paceOfStaff } from '@/game/world/shopState'
 import { crewBreath, crewPace, crewWord, ECHO_BEAT, echoAfter, guestBreath, guestPace, typedMs } from '@/game/world/speechPace'
 import { END_HOLD, WORD_LATE, busyUntil, lineTurn, payBriefly, talkSpeed, type PayLine } from '@/game/money/payTalk'
 /** (item 1526) the person a staff id speaks as (StaffWords' `who`: the till's words go by its role, or the owner's with no cashier) */
@@ -13039,13 +13040,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       } else if (w.phase === 'go') walk(() => {
         w.phase = 'set'; faceBar(w, w.seat)
         const id = crewAt(wi)?.id
-        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, sayNow(SERVE[lang]), 2600))
+        // (item 1914: short with them, rattled; a kind word with the shop busy, one with the nerve for it)
+        const strained = id ? STRAIN.of.get(id) : undefined
+        const words = strained?.rattled ? SERVE_CURT : id && CREW_LOAD.value > 0.35 && steadyNow(nerveBy(id), strained) ? SERVE_WARM : SERVE
+        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, sayNow(words[lang]), 2600))
         lookUpAt(w.seat, w.pos)
       })
       else if (w.phase === 'set' && w.t > 0.4) {
         // (down at their place: the plate, and what's on it with it; their bowls brought with it too (item 207)); heard as it's set down (item 320)
         const r = run()
         if (r && frame.current) plateDownSound(frame.current.localToWorld(plateAt(w.seat).clone()))
+        if (r) servedBy(r.guest, crewAt(wi)?.id, CREW_LOAD.value)
         if (r && r.phase === 'carry') {
           r.phase = 'set'
           // (item 1831: and there this very frame, its matrices with it: what's on it is rested on its face as it's handed over (Roasting's ray), and

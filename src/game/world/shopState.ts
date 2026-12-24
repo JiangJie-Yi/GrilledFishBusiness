@@ -3,6 +3,7 @@ import type { ActMood } from '@/data/moodActs'
 import { keep } from '@/game/system/hotKeep'
 import { urgePace } from '@/game/staff/urge'
 import { dozePace } from '@/game/staff/doze'
+import { strainPace } from '@/game/staff/nerve'
 import { nudgePace } from '@/game/staff/dozeNudge'
 import { SCOLD_NOW, stungPace } from '@/game/staff/scold'
 import { musicBuffs } from '@/game/world/music'
@@ -145,6 +146,8 @@ export const paceOfStaff = (id: string | null | undefined) =>
     * urgePace(URGED.get(id), typeof performance === 'undefined' ? 0 : performance.now())
     // (item 1551: asleep at their post, their work waits; coming to, slow; caught at it, a little quick)
     * dozePace(id)
+    // (item 1914: the pressure got to them, everything takes them longer)
+    * strainPace(id)
     // (item 1613: over waking a colleague asleep at theirs, and on the way back, theirs waits too)
     * nudgePace(id)
     // (item 1694: just told off by the owner, they mind their work a while)

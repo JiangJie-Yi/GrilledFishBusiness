@@ -6,11 +6,12 @@
  */
 import { createContext } from 'react'
 import * as THREE from 'three'
-import { ACT_CHANNELS, ACT_TINTS, far, MOOD_ACTS, TO_SIGHT, type ActFace, type ActMood, type ActPose, WHOLE } from '@/data/moodActs'
-import { actS, endAct, faceAt, goesOver, holdOf, missedBy, newAct, offFrom, bodyRound, poseAt, restPose, roundAt, stepAct, toSight, type ActState } from '@/game/staff/moodAct'
+import { ACT_CHANNELS, ACT_TINTS, actFelt, far, MOOD_ACTS, tense, TO_SIGHT, type ActFace, type ActMood, type ActPose, WHOLE } from '@/data/moodActs'
+import { actS, endAct, faceAt, goesOver, holdOf, missedBy, newAct, offFrom, bodyRound, poseAt, restPose, roundAt, stepAct, tenseOf, toSight, type ActState } from '@/game/staff/moodAct'
 import { began, goesAlong, mayAct, newStage, together, type Weight } from '@/game/staff/moodStage'
 import { clampReach } from '@/game/guests/motion'
 import { PASS_POSES, passPoseOf, type PassPose } from './passPose'
+import { MOVES } from './tension'
 
 /** how much of it they've room for (0..1): the body's lean and squash, its hops off the floor, the head's, each hand's (`r` the +x one), and how
  * far out to their sides the arms may go (`wide`: the next one along sat close by them); how far down and forward the head and the body may go
@@ -31,7 +32,7 @@ export type Actor = {
   p: ActPose
   /** whether they're at it now, and the face it has them make (null: their own) */
   on: boolean
-  face: ActFace | null
+  face: ActFace | 'proud' | null
   room: Room
   /** the other way about: the one-armed ones with the other hand */
   flip: boolean
@@ -70,6 +71,8 @@ export type Actor = {
   /** the expression last pressed in the character viewer (`pressed`), and whether what they were at has been let go of for it, its face off them */
   asked?: string | null
   bare: boolean
+  /** how far the tension had been moved as it was last acted out there (item 1918: tension's MOVES) */
+  moved?: number
 }
 /** (s) what comes over several of them at once isn't begun by all in the one frame: up to this long after, each their own; a fright sooner */
 export const LAG = 0.34
@@ -261,7 +264,7 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
   }
   // (their face round to whoever's watching, as they come up out of getting ready; a small one's done where they stand)
   if (a.off && a.s.mood) {
-    a.round = roundAt(a.s, now) * Math.min(1, Math.max(0, (a.s.size - ROUND_FROM) / (ROUND_ALL - ROUND_FROM)))
+    a.round = roundAt(a.s, now) * Math.min(1, Math.max(0, (a.s.size * Math.min(1, tenseOf(a.s)) - ROUND_FROM) / (ROUND_ALL - ROUND_FROM)))
     t = along || dt <= 0 || ran > 0.5 ? 0 : Math.min(0.1, ran)
     // (how far their feet have turned them since the last frame, or whoever's watching gone round them)
     const feet = a.offWas - a.off
@@ -288,10 +291,13 @@ export function act(a: Actor, who: string | number, want: ActMood | null, room: 
 }
 /** (the character viewer, before a frame's `act`) `face` the expression pressed just now: another one than the last, what they're at is let go of there and
  * then, its face off them at once, and the new one's acted out from its beginning, though it be the same act as the last one's (their glad face and their
- * proud one). Pressed half way through a cheer, a face with nothing to act out had waited the three seconds till the cheer was over */
+ * proud one). Pressed half way through a cheer, a face with nothing to act out had waited the three seconds till the cheer was over. (Item 1918: and its
+ * tension moved, it's acted out again, as soon as what they're at is over: that goes by it meanwhile) */
 export function pressed(a: Actor, face: string | null, now: number) {
-  if (a.asked === face) return
+  if (a.asked === face && (a.moved === MOVES.now || a.on)) return
   a.asked = face
+  a.moved = MOVES.now
+  a.s.as = face === 'happy' || face === 'proud' ? face : null
   a.want = a.s.want = null
   a.s.news = false
   a.bare = true
@@ -315,7 +321,7 @@ export function tinted(a: Actor, mood: ActMood | null, size = 1): boolean {
   dropAct(a)
   a.on = !!mood
   a.s.mood = mood
-  a.p.tint = mood ? Math.min(1, far('tint') * (size < WHOLE ? size : 1)) : 0
+  a.p.tint = mood ? Math.min(1, far('tint') * (size < WHOLE ? size : 1) * tense(actFelt(mood, size))) : 0
   return a.on
 }
 /** how far through it they are (s from its start), and how long it all is: for whatever's timed by it */

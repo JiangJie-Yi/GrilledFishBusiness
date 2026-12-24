@@ -21,22 +21,23 @@ import { cooksKnife, KNIFE_PITCH } from './cooksKnife'
 import { pinHand, type Pin } from './pinnedHand'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
 import type { Look as StaffLook, Role } from '@/data/staff'
-import { atlasModel, FIGURE_SHEET } from '@/scene/render/atlasMerge'
+import { atlasModel, FIGURE_SHEET, repaintPatch } from '@/scene/render/atlasMerge'
 import { airbrush, gradientMap } from './Person3D'
 import { cloneFigure, growParts, HAND_BIG, moreParts, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { addSleeves, bodyRound, sleeveCuff, sleeveShare } from './sleeves'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
-import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, type CrewFace, type FaceKind } from './faceSheet'
+import { crewFaceSheet, crewFrame, faceRange, markFace, ON_STAND, ownShape, setFace, squash as jelly, usesSheet, type CrewFace, type FaceKind } from './faceSheet'
 import { act as actOut, BESIDE, FaceOnly, HELD_DIP, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, pressed, sight, tinted, upright, washHead, type Actor, type Gloom, type HeadSkin } from './moodPose'
 import { ACT_OF_FACE, crewCue, noCue, sizeOfFace } from '@/game/staff/moodCues'
 import { faceNow, gladShows, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, LATE, ON_DUTY, OWNER_AT, RUSH, SHOP, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
 import { CALL_MS, crashNear, dozeStep, dozing, freshDoze, nodDroop, STAFF_DOZE, tillCalls, wakeOf, type DozeIn, type DozePhase, type DozeState, type Watch } from '@/game/staff/doze'
 import { BOSS_CATCH, STAFF_NUDGE, STAFF_SORRY, STAFF_WOKE } from '@/data/dozeLines'
+import { NEAR, nerveBy, NERVE_TELL, STRAIN, steadyNow, strainOf, strainStep } from '@/game/staff/nerve'
 import { DOZE_SEEN, NUDGE_CLOCK, NUDGES, SHAKE_S, nodBack, nudgeBy, shakeAt, sorryBow } from '@/game/staff/dozeNudge'
-import { crewMood, heardAt, loadFor, newCrewMood, type CrewEmote, type CrewMoodState } from '@/game/staff/crewMood'
+import { crewMood, heardAt, loadFor, newCrewMood, URGE_MS, type CrewEmote, type CrewMoodState } from '@/game/staff/crewMood'
 import { CREW_BUSY, CREW_TIRED } from '@/data/crewMoodLines'
 import { EMOTE_VIEW, makeEmote, type Emote } from './crewEmote'
 import { OVERHEAD_MARKS } from './overheadMarks'
@@ -56,7 +57,7 @@ import { FAN_FLICK, FAN_TILT, UCHIWA_URL, fanStroke, uchiwaInHand } from './uchi
 import { WAIST_BEAT } from '@/game/service/barCloth'
 import { OBON_FIG } from '@/game/service/obon'
 import { CLOTH_SHAPE, FLAT_UNDER, WAIST, makeCloth, setCloth, type ClothMesh, type HeldCloth, type WaistPlace } from '@/scene/props/clothShapes'
-import { faceTime, tick } from '@/scene/kit/speed'
+import { GAME_SPEED, faceTime, tick } from '@/scene/kit/speed'
 import { mouthAt, VOICES } from '@/game/world/speechPace'
 import type { DormDoing } from '@/game/staff/dormTv'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
@@ -569,6 +570,9 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
   // (their clothes' folds and weave in the light (item 375), as the owner's: blender/boss.py's _body_normals, packed beside their picture)
   const mat = atlasModel(s, (m) => partOf(m) !== 'drop', (atlas, normals) => paintable(airbrush(new THREE.MeshToonMaterial({ color: '#ffffff', map: atlas, vertexColors: true, gradientMap,
     alphaHash: true, ...(normals ? { normalMap: normals } : {}) })), { decal: true }), 16, FIGURE_SHEET)!
+  // (item 1918: their faces painted again as an expression's shown more or less strongly: that patch of the atlas drawn over)
+  const sheet = crewFaceSheet(...CREW_LOOK[look]).image as HTMLCanvasElement
+  usesSheet(sheet, () => { repaintPatch(mat, sheet, sheet) })
   // (every piece of it in the figure's frame, its part, inked or not, flat or not, skin or hair)
   const pieces: (SkinPiece & { tint?: Tint['tint']; head?: boolean })[] = []
   let face = -1
@@ -726,6 +730,8 @@ function shownInRoom(o: THREE.Object3D) {
   for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false
   return true
 }
+/** (item 1914) how long a complaint heard, or a telling-off, weighs on them (ms) */
+const NERVE_HEARD_MS = 9000
 /** (in development, `__crewFeel`: each one's mood as last reckoned, for the checks) */
 const CREW_FEEL = new Map<string, unknown>()
 /** (item 1087, the owner's 「臉要有點黑」) what a worn-out head's skin is mixed toward, and how far at most (over the brow, about a third of
@@ -1151,6 +1157,15 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         if (o.parent && SHOWN_WALKERS.get(id) !== o.parent) SHOWN_WALKERS.set(id, o.parent)
       }
     }
+    // (item 1914: what's on them just now, by their nerve; rattled by it, or come round, the app told, with who's steady by them)
+    if (!viewer && SHOP.open && !offDuty && ON_DUTY.in.has(id)) {
+      const me = DOZE_SEEN.get(id), scolded = SCOLD_NOW.size ? SCOLD_NOW.get(id) : undefined
+      let by: string | null = null
+      if (me) for (const [k, o] of DOZE_SEEN) if (k !== id && nowMs - o.seen < 500 && Math.hypot(o.x - me.x, o.z - me.z) < NEAR && steadyNow(nerveBy(k), STRAIN.of.get(k))) { by = k; break }
+      const turned = strainStep(strainOf(id), { load: loadFor(role, STAFF_IDLE.has(id), CREW_LOAD.value), tired: STAFF_TIRED.has(id), urged: nowMs - (URGED.get(id) ?? -1e9) < URGE_MS,
+        heard: nowMs - heard.current.t < NERVE_HEARD_MS && nowMs >= heard.current.t, told: !!scolded && nowMs - scolded.at < NERVE_HEARD_MS, mate: !!by }, nerveBy(id), Math.min(dt, 0.1) * GAME_SPEED.value)
+      if (turned) NERVE_TELL.tell({ id, kind: turned, by })
+    }
     const feeling = viewer ? null : crewMood((moodS.current ??= newCrewMood(nowMs, seed)), { now: nowMs, tired: STAFF_TIRED.has(id),
       load: loadFor(role, offDuty || STAFF_IDLE.has(id), CREW_LOAD.value), bond: CREW_BONDS.get(id) ?? 50, atmos: ATMOS.value,
       rushAt: heard.current.t, urgedAt: URGED.get(id), feel: CREW_MOOD.get(id), crowd,
@@ -1407,7 +1422,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // till's keys, their hands stay at it; bent to the floor, on the stair, only the head. How they're drawn alone: their work goes on)
     // (a cook who helps out on the floor has a figure there too, one of the two hidden: that one at whatever the one that's seen is at (moodPose's `as`))
     const A = (actor.current ??= newActor(seed, viewer ? null : id))
-    if (viewer) { CUE.mood = faceAsked && !acting ? ACT_OF_FACE[faceAsked] ?? null : null; CUE.size = sizeOfFace(faceAsked); if (!faceOnly) pressed(A, faceAsked ?? null, now / 1000) }
+    if (viewer) { CUE.mood = faceAsked && !acting ? ACT_OF_FACE[faceAsked] ?? null : null; CUE.size = sizeOfFace(faceAsked); if (!faceOnly) { pressed(A, faceAsked ?? null, now / 1000); ON_STAND.c = crewFaceSheet(...CREW_LOOK[work]).image as HTMLCanvasElement } }
     else if (asked || !inRoom || asleep || nap === 'doze') CUE.mood = null
     else {
       const told = SCOLD_NOW.size ? SCOLD_NOW.get(id) : undefined
@@ -1433,7 +1448,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     if (!viewer && fig.body.parent) sight(A, fig.body.parent, st.camera)
     // (in the viewer each expression as it's pressed, every time)
-    const showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, id, CUE.mood, ACT_ROOM, now / 1000, dt, CUE.size, viewer ? 0 : undefined, viewer, viewer ? null : CUE.weight)
+    const showing = faceOnly ? tinted(A, CUE.mood, CUE.size) : actOut(A, id, CUE.mood, ACT_ROOM, now / 1000, dt, CUE.size, viewer ? 0 : undefined, viewer, viewer ? null : CUE.weight)
     // (and the face's life over it (game/faceLife): a blink at no fixed beat that closes and opens, a new face through a blink, the mouth in
     // syllables while a word's up, a glance aside now and then while they're free, the eyes first where the head's turning)
     // (item 1855: by the faces' own clock, not the shop's: at x2 a blink was gone in two frames. The character viewer's own)

@@ -20,6 +20,7 @@ import { servedSince } from '@/game/service/waterServe'
 import { WATER_SERVE } from './decor/waterServeState'
 import { musicBuffs } from '@/game/world/music'
 import { feltWait } from '@/game/world/tvWatch'
+import { careGot } from '@/game/staff/nerve'
 import { AIR, sitInSmoke, smokeOf, smokeSatIn, smokySaysAt } from '@/game/world/air'
 import { CALM_GUEST, CALM_OWNER, PROP_TALK, calmSideLines } from '@/data/calmLines'
 import { SkewerStore } from '@/shops/grill/kitchen/SkewerStore'
@@ -3561,7 +3562,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (item 1655: and the smoke they sat in, its mean over their stay)
       const smoke = smokeSatIn(g.id, true)
       if (smoke >= SMOKE_GRIPE) gr.add('smoke')
-      onVisit?.({ id: g.id, taste: g.eaten.length ? g.eaten.reduce((a, b) => a + b, 0) / g.eaten.length : null, waited, walkedOut: g.state === 'angry', gripes: [...gr], smoke })
+      onVisit?.({ id: g.id, taste: g.eaten.length ? g.eaten.reduce((a, b) => a + b, 0) / g.eaten.length : null, waited, walkedOut: g.state === 'angry', gripes: [...gr], smoke, care: careGot(g.id) })
       GRIPES.delete(g.id)
       GUEST_DRANK.delete(g.id)
       // (item 1553) what they left of what they put down, counted for their place in quarters of a dish as they get up from it: their bitten

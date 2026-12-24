@@ -146,6 +146,17 @@ export const CARRIER_NO: SaidPool = {
 }
 
 /** the server setting a customer's dish down (data/lines' serveSay) */
+/** (item 1914) by one the pressure's got to, short with them; and by one with the nerve for a busy night, a kind word with it */
+export const SERVE_CURT: SaidPool = {
+  zh: ['您的。', '放這邊了。', '來了來了。'],
+  ja: ['どうぞ。', 'ここ置きますね。', 'はいはい、お待ち。'],
+  en: ['Here.', "I'll leave it here.", 'Yes, yes, here it is.'],
+}
+export const SERVE_WARM: SaidPool = {
+  zh: ['讓您久等了，幫您挑了最漂亮的一份。', '今天人多，謝謝您等我們，趁熱吃喔。', '慢慢吃，需要什麼叫我就好。', '辛苦了一天，先吃點熱的吧。'],
+  ja: ['お待たせしました、一番きれいに焼けたのをどうぞ。', '混んでいるのに待っていただいて、ありがとうございます。', 'ごゆっくり、何かあれば呼んでくださいね。', '一日お疲れさまでした、温かいうちにどうぞ。'],
+  en: ['Thank you for waiting. I picked the best one for you.', 'Busy tonight, thank you for bearing with us. Eat it hot!', 'Take your time, just call me if you need anything.', "Long day? Here's something warm."],
+}
 export const SERVE: SaidPool = {
   zh: ['久等了，請慢用。', '小心燙，請慢用。', '烤魚來了，趁熱吃喔。', '剛烤好的，請慢用～', '幫您放這邊喔。', '熱騰騰的來了！',
     w('魚皮最脆的時候，趁熱！', { dish: 'fish' }), w('魚刺小心一點喔。', { dish: 'fish' }), w('肉剛起鍋，小心燙。', { dish: 'meat' }), w('烤蔬菜來了，甜甜的喔。', { dish: 'veg' }),

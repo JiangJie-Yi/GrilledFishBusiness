@@ -18,6 +18,22 @@ export const HEAD_BACK = 0.6
 export const far = (k: Exaggerated) => (k === 'hold' ? 1 : EXAGGERATE.all) * EXAGGERATE[k]
 
 /**
+ * (Item 1918, the owner's 「可以增加 0-100%的情緒張力表現，也就是每個情緒的細節調整，會讓整體呈現更有真實感」) how strongly each expression's shown, one by one, in
+ * percent, the painted face and the acting that goes with it both: at 0 none of it (the face at ease, nothing acted out), at PLAIN as it's drawn and
+ * acted here, at 100 the most (MOST times that: a head thrown back and a sleeve have little more to give). The whole shop's, over EXAGGERATE. Only those
+ * moved from PLAIN are in TENSION (the character panel sets them, the browser keeps them: scene/people/tension)
+ */
+export const FELT = ['happy', 'laugh', 'proud', 'focused', 'mad', 'rage', 'sad', 'cry', 'panic', 'surprised', 'shy', 'tired', 'drink', 'talk', 'talkWide'] as const
+export type Felt = (typeof FELT)[number]
+export const PLAIN = 70
+const MOST = 1.3
+export const TENSION: Partial<Record<Felt, number>> = {}
+/** a percentage as so many times what's drawn and acted here: 0 at 0, 1 at PLAIN, MOST at 100 */
+export const strengthOf = (p: number) => (p <= PLAIN ? Math.max(0, p) / PLAIN : 1 + ((Math.min(100, p) - PLAIN) / (100 - PLAIN)) * (MOST - 1))
+/** that, for a face (one that isn't an expression, the face at rest, a blink, a glance: 1) */
+export const tense = (face: string) => { const p = TENSION[face as Felt]; return p === undefined ? 1 : strengthOf(p) }
+
+/**
  * How many at once, and how often (「同一時間全店最多兩三個人在演，不要此起彼落」): `most` of them at it at once in the whole shop, the customers, the staff
  * and the owner together. The small things (a plate put down before one, how well they liked it, a grumble at the wait) only while fewer than `small` are
  * at it, and a while after the last of anyone's began (`gap` s, at least and at most, another each time: at five every time, a busy evening had one of them
@@ -69,6 +85,8 @@ export const ACT_MOODS = ['joy', 'anger', 'sorrow', 'surprise', 'panic'] as cons
 export type ActMood = (typeof ACT_MOODS)[number] | 'smile'
 /** the faces an act puts on (both sheets have every one of them: scene/people/faceSheet; `lookR` to whichever side they're looking round to) */
 export type ActFace = 'blink' | 'half' | 'lookR' | 'lookL' | 'happy' | 'laugh' | 'mad' | 'rage' | 'sad' | 'cry' | 'surprised' | 'panic'
+/** (item 1918) the expression an act of a size comes to, the one whose tension it goes by */
+export const actFelt = (m: ActMood, size: number): Felt => (m === 'joy' ? 'laugh' : m === 'anger' ? (size < WHOLE ? 'mad' : 'rage') : m === 'sorrow' ? (size < WHOLE ? 'sad' : 'cry') : m === 'surprise' ? 'surprised' : m === 'panic' ? 'panic' : 'happy')
 /**
  * What can be moved: `up` the whole of them off the floor (of their height); `sq` stretched taller (+) or squashed (-), as much narrower or
  * wider (their volume kept); `lean` forward (+) or back, `sway` to their right, `turn` round to their left (radians); the head `nod` down (+) or
