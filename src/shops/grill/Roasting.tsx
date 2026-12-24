@@ -5,6 +5,7 @@ import { cookSeconds, sideAllowed } from '@/game/kitchen/station'
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SKEWER_POOL, skewerTotal, takeSkewer, usedSkewer, washAll } from '@/game/kitchen/skewers'
 import { warmToEat } from '@/game/service/plates'
+import { layPlate, putKinds } from '@/game/service/plateKinds'
 import { BOWL_WIDE, TONG_S, TONG_TAKE_S, TRAY_WIDE, trayPlace } from '@/game/service/tray'
 import { CALM_ASK, CAT_FEED, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SEEN, SELF_GRILL, PLATE_DISHES, seenLately } from './bar'
 import { clearLay, eatLaid, laidPositions, planLay, stepLay } from './roasting/plateLay'
@@ -114,7 +115,7 @@ import { crewWord, echoAfter, guestBreath, guestPace } from '@/game/world/speech
 import { askMotion } from '@/game/guests/motion'
 import { doesCue, nodsToEcho } from '@/game/guests/motionCues'
 import { loadOf } from '@/game/staff/crewMood'
-import { atHisFire, fireLeft, KITCHEN_SLID, DASHING, FED, SIDE_EATING, OWNER_DUE, CARRIED_NODES, OWNER_OUT, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel } from './bar'
+import { atHisFire, fireLeft, KITCHEN_SLID, DASHING, FED, SIDE_EATING, OWNER_DUE, CARRIED_NODES, OWNER_OUT, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel, LOW_RACK, PLATE_RACK } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { GAZE_AT, baseName, SIDE_LEAD, SIDE_MOST, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
@@ -1493,7 +1494,6 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
    * if the seat's plate isn't out yet (else the piece goes loose, to be added to the plate at the seat). None to be had (no slot free, or no
    * plate stacked there yet: the kitchen's gone for some), false: it stays held where it is, and is asked for again
    */
-  /** the kind of plate a seat's order is served on (game/plateSize): its customer's order, sat there just now */
   const plateReady = (p: Piece) => {
     let k = PLATING.slots.findIndex((sl) => sl?.seat === p.seat)
     const plated = PLATES_OUT.has(p.seat)
@@ -1508,8 +1508,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (!eat) return false
     if (k < 0) {
       k = free
-      PLATING.slots[k] = { seat: p.seat, plate: !plated, flying: 1, landed: 0, onTray: 0, tongs: false }
-      if (!plated) PLATING.stock -= 1
+      // (item 1890: a plate of the kind their order's served on, off the stack)
+      const order = plated ? undefined : guests.current.find((g) => !g.takeout && g.seat === p.seat && g.id === p.guest) ?? guests.current.find((g) => !g.takeout && g.seat === p.seat)
+      const kind = order ? plateFor(order.orders) : 'round'
+      PLATING.slots[k] = { seat: p.seat, plate: !plated, flying: 1, landed: 0, onTray: 0, tongs: false, kind }
+      if (!plated) layPlate(PLATING.clean, kind, [LOW_RACK, PLATE_RACK])
     }
     for (const q of eat) { q.eaten = true; q.keepWarm = false; q.slot = null }
     p.readyAt = k
@@ -5875,7 +5878,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       sl.landed = landed
       sl.onTray = onTray
       if (!flying && !landed) {
-        if (sl.plate) PLATING.stock += 1
+        if (sl.plate) putKinds(PLATING.clean, [sl.kind ?? 'round'])
         PLATING.slots[k] = null
       }
     }

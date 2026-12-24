@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { afterEach, expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
+import { readGlb } from '../../scripts/served-shapes.mjs'
 import { laterPending } from '@/scene/render/Later'
 import { makeStudio, type Maker } from '@/scene/render/studio'
 import { paintAhead, paintNow } from '@/scene/render/paintAhead'
@@ -80,12 +81,14 @@ feature('開頁不做白工（第 1833 項）', () => {
     then('不會重畫', (w) => { expect(w.painted).toEqual([]) })
   })
 
-  scenario('盤子的每一種釉色都在載入時先畫好，不等第一位用到它的客人', ({ given, then }) => {
-    given('店裡所有的釉色', async (w) => { w.kinds = Object.keys(await import('@/shops/grill/kitchen/wareGlazes')).filter((k) => k.endsWith('_GLAZES')) })
-    then('每一種都在名單上（新加一種，就在 kitchen/glazesAhead.ts 多加一行）', (w) => {
-      const list = readFileSync('src/shops/grill/kitchen/glazesAhead.ts', 'utf8')
-      expect(w.kinds.length).toBeGreaterThan(2)
-      expect(w.kinds.filter((k: string) => !list.includes(`i < ${k};`))).toEqual([])
+  // (item 1890: they were painted on canvases, on a list of what to paint while the shop loads; now they're in the plates' model, one picture for them all)
+  scenario('盤子的每一種釉色都跟著模型一起載入，不等第一位用到它的客人', ({ given, then, and }) => {
+    given('程式裡每一種盤子有幾款', async (w) => { w.designs = (await import('@/shops/grill/kitchen/plateWare')).DESIGNS; w.doc = readGlb('public/models/plateWare.glb').doc })
+    then('模型裡每一款都有', (w) => {
+      const names = w.doc.nodes.map((n: { name: string }) => n.name)
+      for (const [kind, n] of Object.entries(w.designs as Record<string, number>)) for (let i = 0; i < n; i++) expect(names).toContain(`${kind[0].toUpperCase()}${kind.slice(1)}Plate${i}`)
     })
+    and('全部共用一個材質：一架子的盤子只畫一次', (w) => { expect(w.doc.materials).toHaveLength(1) })
+    and('一開頁就先要這個檔', () => { expect(readFileSync('src/shops/grill/kitchen/plateWare.ts', 'utf8')).toContain('useGLTF.preload(PLATEWARE_URL)') })
   })
 })

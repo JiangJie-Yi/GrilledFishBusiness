@@ -63,7 +63,7 @@ export const GAME_GUIDE: GuidePage[] = [
       { icon: 'notes', head: t('研發新菜', '新しい料理', 'New dishes'),
         text: t('試出好吃的搭配，就能加進菜單。', 'うまい組み合わせが見つかれば献立に加えられる。', 'Find a pairing that works and it can go on the menu.') },
       { icon: 'eye', head: t('營業中', '営業中', 'While open'),
-        text: t('廚房自己烤，你看著、稱讚或催促員工就好。', '厨房が自分で焼く。見守って、褒めたり急かしたり。', 'The kitchen grills on its own: watch, and praise or hurry your staff.') },
+        text: t('廚房自己烤，你看著、稱讚或催促員工就好。想動手，拖湯杓裝一碗味噌湯，端給點了的客人。', '厨房が自分で焼く。見守って、褒めたり急かしたり。手伝うなら、お玉で味噌汁をよそい、注文したお客さんへ。', 'The kitchen grills on its own: watch, and praise or hurry your staff. To lend a hand, drag the ladle to fill a bowl of miso soup and take it to whoever ordered one.') },
     ],
   },
   {

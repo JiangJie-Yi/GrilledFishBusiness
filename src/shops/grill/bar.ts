@@ -29,7 +29,8 @@ import { newSafeBox, type SafeBox } from '@/game/money/safeBox'
 import { treatOf, type CalmKind } from '@/game/guests/calm'
 import { drinkPick, soldTo } from '@/game/guests/drinkPick'
 import type { CalmSide } from '@/game/guests/calmSide'
-import { LOW_FULL, RACK_FULL, type Dryer, type Drain } from '@/game/service/plates'
+import type { Dryer, Drain } from '@/game/service/plates'
+import { LOW_SET, noPlates, plateStore, RACK_SET } from '@/game/service/plateKinds'
 import { SETTING } from '@/game/service/placeSetting'
 import { cabinetAtStart, noWares, type Wares } from '@/game/service/ware'
 import { PILE_START } from '@/game/service/sinkPile'
@@ -1555,10 +1556,12 @@ export function payIn(guest: number, amount: number, card: boolean, tender = amo
   TILL_CASH.onPaid?.(guest, amount, card)
 }
 /** the dish racks' plates (game/plates): how many are on them (all the shop's but those out at the seats, in the sink, or being carried) */
-export const PLATE_RACK = keep(import.meta.hot, 'PLATE_RACK', { n: RACK_FULL })
+// (item 1890: how many of each kind, `n` in all of them: game/service/plateKinds)
+// (`day`: how many of each were on them as the day began, some still to be washed up from the night before: what's seen on them is short by what's gone since)
+export const PLATE_RACK = keep(import.meta.hot, 'PLATE_RACK_KINDS', Object.assign(plateStore(RACK_SET), { day: { ...RACK_SET } }))
 /** the low rack by the cook table (game/plates' LOW_FULL; the owner's, 2026-11-11): how many clean plates are on it, and how many are on their
  * way to it from the dish racks */
-export const LOW_RACK = keep(import.meta.hot, 'LOW_RACK', { n: LOW_FULL, coming: 0 })
+export const LOW_RACK = keep(import.meta.hot, 'LOW_RACK_KINDS', Object.assign(plateStore(LOW_SET), { coming: 0 }))
 /** the sink (Sink.tsx): its plates being washed (the tap runs); and its tap turned on by hand (the owner's: its handle's to be turned) */
 /** the sink: someone's washing at it, its tap's on, how many dirty plates are in it (GuestBar3D keeps them; told here for the washer's
  * label) */
@@ -1723,13 +1726,18 @@ export function platingOf() {
 export type ReadyPlate = { seat: number; plate: boolean; flying: number; landed: number
   /** (item 317) how many of its pieces still lie on the tray by the fire, to be lifted onto it with the tongs; and whether its server's
    * there at the plating place for it (Roasting's tongs lift them over one at a time; the plate goes only once they're all on it) */
-  onTray: number; tongs: boolean }
+  onTray: number; tongs: boolean
+  /** (item 1890) which kind of plate's laid there, off the stack */
+  kind?: PlateKind }
 /**
  * The plating place: the clean plates stacked there for plating on (the kitchen's plater brings them from the racks: `coming`, on their
  * way), and its slots, each a plate ready for a server (Roasting lays a plate in one for a seat whose first food is done and puts that
  * seat's food on it; GuestBar3D draws the plate and has a server come for it, the slot freed as it's taken up)
  */
-export const PLATING = keep(import.meta.hot, 'PLATING', { stock: 0, coming: 0, slots: Array.from({ length: READY_SLOTS }, () => null as ReadyPlate | null) })
+// (item 1890: `clean`, the stack kind by kind; `stock`, how many plates are in it)
+export const PLATING = keep(import.meta.hot, 'PLATING_KINDS', { clean: plateStore(noPlates(), { wide: 3, long: 3, round: 1, mame: 1 }),
+  get stock() { return this.clean.n }, set stock(n: number) { this.clean.n = n },
+  coming: 0, slots: Array.from({ length: READY_SLOTS }, () => null as ReadyPlate | null) })
 /** which way a plate's turned as it's set down before its customer: what lay toward the table's front at the plating place (`dir`, the stick's
  * top end: Roasting's flatQ) toward their left (1) or their right (-1) */
 // (item 1831: -1, so a plate is drawn and planned as its customer sees it, its +x their right and its +z toward them (game/service/plateSize), and
@@ -2145,6 +2153,18 @@ export const SOUP: { pot: SoupPot; left: number; served: number; heat: Heat; bat
  * each change, for the drawing to see) */
 export const SOUP_SEATS = keep(import.meta.hot, 'SOUP_SEATS', new Set<number>())
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __soup: SOUP })
+/** (item 1882) its lid off (Decor's MisoPot draws it): a click on the pot, or the player's hand on the ladle */
+export const SOUP_LID = keep(import.meta.hot, 'SOUP_LID', { open: false })
+/**
+ * (item 1882) the ladle in the player's hand (guestbar/soupHand): where it is and how it's turned (the bar's frame), what's in it, the soup running out of it;
+ * null, it lies in the pot or one of the staff has it (GuestBar3D draws it by this). `busy`: the player has it, so none of the staff fills a bowl from it just
+ * now; `clear` counts the times the counter's cleared (a day over or begun): the bowl out on it goes with the rest of the ware; `obj`, the ladle as it's drawn
+ */
+export const SOUP_HAND: { ladle: { grip: THREE.Vector3; q: THREE.Quaternion; load: number; stream: [THREE.Vector3, THREE.Vector3] | null } | null; busy: boolean; clear: number; obj: THREE.Object3D | null
+  /** its cup's middle, in the world, whoever has it: what floats in the pot keeps out of its way */
+  cup: THREE.Vector3 } =
+  keep(import.meta.hot, 'SOUP_HAND', { ladle: null, busy: false, clear: 0, obj: null, cup: new THREE.Vector3(0, 99, 0) })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __soupHand: SOUP_HAND })
 /**
  * The sake stand's bottles (game/sakeStand, item 89): how full each is; a bottle dragged by the player over the stand's tokkuri or a glass pours
  * one (Decor draws it). A customer's tokkuri (the owner's, 2026-11-14: someone to go and pour it; 2026-11-15, item 177: "the way it goes looks

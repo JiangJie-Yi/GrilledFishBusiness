@@ -186,6 +186,7 @@ const ZH = {
   sipStaff: (k: number) => ['今天也辛苦了。', '呼，活過來了。', '冰冰涼涼的，真舒服。', '喝完這瓶就回家。'][Math.abs(k) % 4],
   riceDone: '[內場] 呼～新潟越光米剛炊熟！粒粒分明、米香撲鼻！',
   soupDone: '[內場] 味噌湯煮好了，豆腐、海帶芽都下鍋，保溫中！',
+  soupLow: '[內場] 味噌湯剩沒幾碗了，等一下再加一鍋！',
   fullHouse: '大入！今晚滿座，謝謝大家捧場！',
   // (item 1775) the owner's word as a buff's card comes down over the room (ui/hud/StampCard): each buff's own; those on as the shop opened,
   // their names together
@@ -398,6 +399,7 @@ const JA: typeof ZH = {
   sipStaff: (k: number) => ['今日もお疲れさまでした。', 'ふう、生き返った。', '冷たくて気持ちいい。', 'これ飲んだら帰ろう。'][Math.abs(k) % 4],
   riceDone: '[厨房] 新潟産コシヒカリがふっくら艶やかに炊き上がりました！',
   soupDone: '[厨房] 味噌汁ができました！豆腐とわかめ入り、保温中です！',
+  soupLow: '[厨房] 味噌汁が残りわずかです、すぐ足します！',
   fullHouse: '大入り！満席です、ありがとうございます！',
   buffOn: {
     stars: '評判が広まって、お客さんが増えるぞ！',
@@ -596,6 +598,7 @@ const EN: typeof ZH = {
   sipStaff: (k: number) => ['Good work today, everyone.', 'Phew, that brings me back.', 'Nice and cold.', 'One drink, then home.'][Math.abs(k) % 4],
   riceDone: '[Kitchen] Freshly steamed Koshihikari rice is ready! Fluffy and fragrant!',
   soupDone: '[Kitchen] The miso soup is hot, tofu and wakame in, kept warm!',
+  soupLow: '[Kitchen] Only a few bowls of miso soup left: more going on soon!',
   fullHouse: 'Full house! Every seat taken, thank you all!',
   buffOn: {
     stars: "Word's got round: more are coming in!",

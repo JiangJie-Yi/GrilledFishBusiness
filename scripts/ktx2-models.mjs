@@ -34,6 +34,8 @@ export const KTX2_MODELS = [
   { file: 'produce.glb', skip: /^(ProduceSack|CharcoalSack)|_M$/ },
   // (what's beside it on the plates (guestbar/garnish), and the stove's, the fryer's and the board's dishes (kitchen/stoveFood): as the grill food)
   { file: 'garnish.glb', skip: /_M$/ },
+  // (the plates, item 1890: kitchen/plateWare takes its pictures into its own one material as they are; its roughness is numbers, not colours)
+  { file: 'plateWare.glb', skip: /R$/ },
   { file: 'stoveFood.glb', skip: /_M$/ },
   // (and what's in the cook table's fridges (kitchen/KitchenStores), all but its two little labels)
   { file: 'cubbyStock.glb', only: /^T_Larder(_N)?$/ },

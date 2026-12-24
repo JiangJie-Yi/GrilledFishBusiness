@@ -31,13 +31,13 @@ export const PLATE_DIMS: Record<PlateKind, { l: number; w: number }> = {
 /** how near what's on a plate comes to its edge at the most, and how far apart things lie on it where there's room (the bar's metres) */
 export const PLATE_EDGE = 0.002, PLATE_GAP = 0.006
 /** each plate's corners' round, and its low lip: its floor flat to `foot` in from its edge, then up to `high` over it, `top` in (as
- * blender/longplate.py and blender/roundplate.py make them) */
+ * blender/tableware.py makes them) */
 export const PLATE_ROUND: Record<PlateKind, number> = { long: 0.03, wide: 0.05, round: 0.105, mame: 0.0725 }
 export const PLATE_LIP = { foot: 0.01, top: 0.0045, high: 0.0055 }
 /** the foot under a plate with corners: how far in from its edge all round, and how high the edge is over what it stands on (blender/
- * longplate.py; the tray's rim is under it: game/service/obon) */
+ * tableware.py; the tray's rim is under it: game/service/obon) */
 export const PLATE_FOOT = { in: 0.0235, up: 0.0086 }
-/** how far up one plate stands on another in a stack with nothing between them, off the models (blender/longplate.py, roundplate.py; half a
+/** how far up one plate stands on another in a stack with nothing between them, off the models (blender/tableware.py; half a
  * millimetre over touching): nested in one its own shape, stood on its lip where it's another's. The cornered ones laid the same way round,
  * within 5 degrees (turned further they stand on each other's lips, as on a longer one's: 1.6 cm) */
 const STEP: Record<PlateKind, Record<PlateKind, number>> = {

@@ -315,7 +315,7 @@ export function wareDesign(n: number): THREE.CanvasTexture | null {
   return (made[i] = t)
 }
 
-// (the long plates' 染付 pictures (item 228) gave way to Oribe (item 278): wareGlazes' oribeLong)
+// (the plates' own pictures are in their model: kitchen/plateWare)
 
 /** a plate's design from anything that names it: a number or a string */
 export function designOf(key: number | string) {

@@ -1,9 +1,8 @@
 /**
  * (item 1225, the owner's 「超怪，盤子都沒有」 over the sardine put down on the bare earth for the cat at the door: item 1204) The plate the
- * sardine goes out on: one of the shop's round plates (guestbar/plates' roundPlate.glb in the white crackle glaze, its iron painting and its
- * green pour: kitchen/wareGlazes' roundGlaze), drawn wider than at the counter (a whole sardine lies along it, its ends over the rise of its
- * rim; the cat's chin clears its rim as it eats off it), in the shop's toon light, its ink line round it as the counter's plates
- * have theirs. Its shape the plates' own (shared, never changed); its materials its own, made once and shared by its two copies: his in his
+ * sardine goes out on: one of the shop's round plates (kitchen/plateWare: the white slip one, the shop's own material and picture), drawn wider than at the counter (a whole sardine lies along it, its ends over the rise of its
+ * rim; the cat's chin clears its rim as it eats off it), its ink line in it as the counter's plates have theirs. Its shape and its material the
+ * plates' own (shared, never changed), so its two copies are too: his in his
  * hands (staff/Boss) and the one on the street (guestbar/strayCat), handed over as he lets go of it and back as he takes it up; its program
  * made as the shop loads (warmLater).
  *
@@ -17,14 +16,12 @@
  */
 import * as THREE from 'three'
 import { warmLater } from '@/scene/render/Prewarm'
-import { roundGlaze } from '@/shops/grill/kitchen/wareGlazes'
+import { PLATE_MAT, PLATEWARE_URL, plateShape, readyPlateWare } from '@/shops/grill/kitchen/plateWare'
 import { FISH_K, FISH_WORLD, fishBody, fishLeft } from './catFish'
-import { INK } from './part'
-import { ROUND_PLATE_URL, roundGeoOf } from './plates'
 
-export const PLATE_URL = ROUND_PLATE_URL
+export const PLATE_URL = PLATEWARE_URL
 /** the model's plate (its units): its middle to its rim's edge, its lip's top over its foot, its floor's top (item 1831: its floor flat out to
- * 0.1176 from its middle, a low lip up to 0.1244 and rounded down over it to its edge: blender/roundplate.py's PROFILE) */
+ * 0.1176 from its middle, a low lip up to 0.1244 and rounded down over it to its edge: blender/tableware.py's ROUND_PROFILE) */
 const MODEL_R = 0.13, MODEL_RIM = 0.0158, MODEL_FLOOR = 0.009
 const MODEL_TOP: readonly (readonly [number, number])[] = [[0, 0.009], [0.1176, 0.009], [0.1244, 0.0158], [0.13, 0.0145]]
 /** how big it's drawn (the world's): its middle to its rim's edge (the sardine 0.36 long lies along it, its ends 1 cm in from its edge;
@@ -44,19 +41,17 @@ export function plateTopAt(r: number) {
   }
   return -Infinity
 }
-/** which of the shop's round plates' designs (an old one of theirs, kept for the cat) */
-const DESIGN = 5
+/** which of the shop's round plates' designs (the one its slip never took a corner of, kept for the cat) */
+const DESIGN = 1
 
-type PlateParts = { geo: THREE.BufferGeometry; mat: THREE.MeshToonMaterial; ink: THREE.MeshBasicMaterial }
+type PlateParts = { geo: THREE.BufferGeometry }
 let made: { from: THREE.Object3D; parts: PlateParts } | null = null
 
-/** the plate's parts from the round plate's model (its scene as loaded: its picture's way round set as the counter's plates have it), made once */
+/** the plate's shape from the plates' model (its scene as loaded), found once */
 function partsOf(scene: THREE.Object3D): PlateParts | null {
   if (made?.from === scene) return made.parts
-  const geo = roundGeoOf(scene)
-  if (!geo) return null
-  const parts: PlateParts = { geo, mat: new THREE.MeshToonMaterial({ color: '#ffffff', map: roundGlaze(DESIGN) }),
-    ink: new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }) }
+  readyPlateWare(scene)
+  const parts: PlateParts = { geo: plateShape('round', DESIGN) }
   made = { from: scene, parts }
   // (its programs made now, as the shop loads: one copy never drawn)
   if (typeof document !== 'undefined') warmLater(build(parts))
@@ -67,16 +62,11 @@ function partsOf(scene: THREE.Object3D): PlateParts | null {
 function build(p: PlateParts) {
   const g = new THREE.Group()
   g.name = 'cat-plate'
-  const body = new THREE.Mesh(p.geo, p.mat)
+  const body = new THREE.Mesh(p.geo, PLATE_MAT)
   body.castShadow = true
   body.receiveShadow = true
   body.raycast = () => {}
   g.add(body)
-  // (its ink line: its back faces a little bigger, as the counter's plates have it)
-  const ink = new THREE.Mesh(p.geo, p.ink)
-  ink.scale.set(1.03, 1.05, 1.03)
-  ink.raycast = () => {}
-  g.add(ink)
   g.visible = false
   return g
 }

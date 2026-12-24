@@ -17,20 +17,24 @@ import type { Cookware } from '@/data/kitchenDishes'
 import { SHAPE_EACH } from '@/game/kitchen/rice'
 import { prepSeconds } from '@/game/kitchen/station'
 import { lowToBring, platesToBring } from '@/game/service/plates'
-import { PLATE_DIMS } from '@/game/service/plateSize'
+import { PLATE_DIMS, type PlateKind } from '@/game/service/plateSize'
+import { stackHeights, stackOf } from '@/game/service/plateKinds'
 import { cookingAt, LOW_RACK, ONIGIRI_TRAY, PLATE_RACK, PLATING } from '@/shops/grill/bar'
 import { KNIFE_PITCH } from '@/scene/people/cooksKnife'
 import { STICKS_LONG } from '@/scene/people/cookingSticks'
-import { LOW_EDGE, lowPileOf, PER_RACK, pileOf, RACK_PLATES } from '@/shops/grill/kitchen/PlateRack'
+import { LOW_EDGE, lowPileOf, PER_RACK, pileOf } from '@/shops/grill/kitchen/PlateRack'
 import { BASKET, basketNow, basketPlace, PANS, panPlace, pansNow, RACK_AT, wareOf } from '@/shops/grill/kitchen/stoveMoves'
 import { STAFF_SCALE } from './fixedSizes'
 import { riceBowlGoes, riceBowlOff } from './riceBowl'
-import { NEST_GAP, turnBy } from './service'
+import { cornered, turnBy } from './service'
+import { showKind } from '@/shops/grill/kitchen/plateWare'
 import { LIFT, skewersGo } from './skewersGo'
 import { SERVER_SPEED } from './walking'
 
 /** what he's at, as GuestBar3D has it (its platerRun) */
-export type PlaterRun = { phase: string; t: number; len: number; yaw: number; n: number; src?: 'low' | 'rack' }
+export type PlaterRun = { phase: string; t: number; len: number; yaw: number; n: number; src?: 'low' | 'rack'
+  /** (item 1890) the plates in his hands, which kind each is, the bottom one first */
+  kinds?: PlateKind[] }
 /** the dish he's making (its kitchenJob) */
 export type PlaterJob = { guest: number; seat: number; id: string; of: number; more: { guest: number; seat: number }[]; takeout?: boolean }
 /** what of the shop he's at it by: a thing of it by its name; the top of the plating place's stack and a row of the serving counter (the bar's frame), whether that row's
@@ -447,43 +451,55 @@ function atBoard(j: PlaterJob, t: number, shop: PlaterShop): boolean {
 /** his hands by a stack's foot in his arms (under it), and round it by its rims on a pile (up from its foot, back toward him), his own units */
 const UNDER = { x: 0.13, y: -0.064, z: -0.02 }, RIM = { x: 0.03, y: 0.02, z: -0.09 }
 const IN_ARMS = new THREE.Vector3(0, 0.4243, 0.4)
-/** a plate he carries, its radius (his own units: guestbar/plates' round one) */
+/** a round plate he carries, its radius (his own units) */
 const HELD_R = PLATE_DIMS.round.w / 2 / STAFF_SCALE
-/** a pile on a rack: where the lowest of those he takes off it, or puts on it, lies (the bar's frame), how high over its shelf (his own units); how large its plates are beside
- * those he carries and how far apart (as they'd be in that stack, its own units); under another shelf, and that one's front edge (the bar's frame) */
-type Pile = { at: THREE.Vector3; over: number; size: number; gap: number; roofed: boolean; edge: THREE.Vector3 }
-const newPile = (): Pile => ({ at: new THREE.Vector3(), over: 0, size: 1, gap: NEST_GAP, roofed: false, edge: new THREE.Vector3() })
+/** (item 1890) where his hands are on a pile he takes up or puts down, across and toward him from its middle, and how far its edge is from its middle that way (his own
+ * units): round a round one's sides; at the near edge of one with corners, which lies its length across before him, and that much further from him in his arms */
+const GRIP = { x: HELD_R + RIM.x, z: RIM.z, deep: HELD_R }
+function gripOn(kind: PlateKind) {
+  const flat = cornered(kind)
+  GRIP.deep = flat ? PLATE_DIMS[kind].w / 2 / STAFF_SCALE : HELD_R
+  GRIP.x = flat ? UNDER.x : HELD_R + RIM.x
+  GRIP.z = flat ? -GRIP.deep - 0.012 : RIM.z
+  IN_ARMS.z = 0.4 + GRIP.deep - HELD_R
+}
+/** a pile on a rack: where the lowest of those he takes off it, or puts on it, lies (the bar's frame), how high over its shelf (his own units); under another shelf, and that
+ * one's front edge (the bar's frame). (Item 1890: its plates the size of those he carries: they were half as large again) */
+type Pile = { at: THREE.Vector3; over: number; roofed: boolean; edge: THREE.Vector3 }
+const newPile = (): Pile => ({ at: new THREE.Vector3(), over: 0, roofed: false, edge: new THREE.Vector3() })
+/** how high each plate in his hands stands over the bottom one, and the top of the plating place's stack (the bar's metres) */
+const HEIGHTS: number[] = [], STACKED: number[] = [], NO_KINDS: PlateKind[] = []
 const PILE = newPile(), ONTO = newPile()
 /** where the stack was in his arms as he was off with it (his own frame); how long it's still drawn once it's down on the low rack (s: the rack's own count of them comes
  * a frame or two after) */
 const OFF = new THREE.Vector3().copy(IN_ARMS), ROUND = { out: 0, up: 0, on: 0 }
 let linger = 0
 
-/** the pile of `take` of them on a rack (the low one by the table, or the two against the wall), `n` there with them, into `p`; whether there's one */
-function pile(low: boolean, n: number, take: number, shop: PlaterShop, p: Pile): boolean {
-  const part = !low && n > PER_RACK ? 1 : 0, m = shop.mark(low ? 'lowrack-top' : part ? 'rack-top-1' : 'rack-top-0')?.parent
+/** the pile of `take` of them on a rack (the low one by the table, or the two against the wall), `with_` those in his hands on it too, into `p`; whether there's one */
+function pile(low: boolean, take: number, shop: PlaterShop, p: Pile, with_: readonly PlateKind[] = NO_KINDS): boolean {
+  const there = { ...(low ? LOW_RACK : PLATE_RACK).kinds }
+  for (const k of with_) there[k]++
+  const part = !low && PLATE_RACK.n > PER_RACK ? 1 : 0, m = shop.mark(low ? 'lowrack-top' : part ? 'rack-top-1' : 'rack-top-0')?.parent
   if (!m) return false
   AT.multiplyMatrices(TO_BAR, OWN).multiply(m.matrixWorld)
-  const shelf = low ? lowPileOf(n, Math.max(1, take), p.at) : pileOf(part, n, Math.max(1, take), p.at), size = AT.getMaxScaleOnAxis() / STAFF_SCALE
+  const shelf = low ? lowPileOf(there, Math.max(1, take), p.at) : pileOf(part, there, Math.max(1, take), p.at), size = AT.getMaxScaleOnAxis() / STAFF_SCALE
   p.over = (p.at.y - shelf) * size
-  p.size = (RACK_PLATES.r * size) / HELD_R
-  p.gap = (RACK_PLATES.nest * size * STAFF_SCALE) / p.size
   p.roofed = low && shelf < LOW_EDGE.y
   if (p.roofed) p.edge.set(p.at.x, LOW_EDGE.y, LOW_EDGE.z).applyMatrix4(AT)
   p.at.applyMatrix4(AT)
   return true
 }
-/** his hands round a stack whose foot's at `f`, `size` as large as he carries them, `rim` of the way from under it to its sides, over whatever's `floor` under it, `by` further on
+/** his hands round a stack whose foot's at `f`, `rim` of the way from under it to its sides, over whatever's `floor` under it, `by` further on
  * along its sides from him */
-function roundIt(f: THREE.Vector3, size: number, rim: number, floor: number, by = 0) {
-  const x = UNDER.x + (HELD_R * size + RIM.x - UNDER.x) * rim, y = Math.max(floor + PALM, f.y + UNDER.y + (RIM.y - UNDER.y) * rim), z = f.z + UNDER.z + (RIM.z + by - UNDER.z) * rim
+function roundIt(f: THREE.Vector3, rim: number, floor: number, by = 0) {
+  const x = UNDER.x + (GRIP.x - UNDER.x) * rim, y = Math.max(floor + PALM, f.y + UNDER.y + (RIM.y - UNDER.y) * rim), z = f.z + UNDER.z + (GRIP.z + by - UNDER.z) * rim
   R.set(f.x - x, y, z); L.set(f.x + x, y, z)
 }
 /** a stack `k` of the way from where it lies on a shelf under another to `f`, or back (his own frame, `f` changed to where it is): round that one's edge. How much further on by its
  * sides his hands are, as it's drawn in against him */
-function roundEdge(p: Pile, lies: THREE.Vector3, f: THREE.Vector3, size: number, k: number): number {
+function roundEdge(p: Pile, lies: THREE.Vector3, f: THREE.Vector3, k: number): number {
   roundShelf(k, ROUND)
-  const out = H.copy(p.edge).applyMatrix4(OF_BAR).z - HELD_R * size - 0.005
+  const out = H.copy(p.edge).applyMatrix4(OF_BAR).z - GRIP.deep - 0.005
   f.set(lies.x + (f.x - lies.x) * ROUND.out, lies.y + (f.y - lies.y) * ROUND.up, lies.z + (out - lies.z) * ROUND.out + (f.z - out) * ROUND.on)
   return 0.07 * (ROUND.out - ROUND.on)
 }
@@ -491,6 +507,12 @@ function roundEdge(p: Pile, lies: THREE.Vector3, f: THREE.Vector3, size: number,
 function inUnder(p: Pile, k: number) {
   const out = H.copy(p.edge).applyMatrix4(OF_BAR).z - PALM - 0.01
   R.z += Math.min(0, out - R.z) * (1 - k); L.z += Math.min(0, out - L.z) * (1 - k)
+}
+/** one of a stack of clean plates in the hands or on a tray, the `i`th: its kind, how high, those with corners all the same way round, the round ones any way */
+export function layPlateAt(c: THREE.Object3D, kind: PlateKind, up: number, i: number) {
+  showKind(c, kind)
+  c.position.y = up
+  c.rotation.y = cornered(kind) ? 0 : i * 1.1
 }
 /** his hands at the plates this frame; the stack in them drawn (`shop.stack`, the bar's frame). False with his hands not at any */
 function plates(pl: PlaterRun, dt: number, shop: PlaterShop): boolean {
@@ -501,53 +523,53 @@ function plates(pl: PlaterRun, dt: number, shop: PlaterShop): boolean {
   if ((to && NOW.near < PLATES.lead) || (from && !pl.n)) {
     // (his hands out round it, the pile as it is)
     const low = (phase === 'toRack' || phase === 'take') && pl.src === 'low', n = low ? LOW_RACK.n : PLATE_RACK.n
-    if (pile(low, n, phase === 'toRackLow' || phase === 'takeLow' ? lowToBring(LOW_RACK.n, n) : platesToBring(PLATING.stock, n), shop, PILE)) {
+    // (off the platters' pile, or the low rack's top one)
+    gripOn(low && !LOW_RACK.kinds.wide ? (LOW_RACK.kinds.long ? 'long' : 'round') : 'wide')
+    if (pile(low, phase === 'toRackLow' || phase === 'takeLow' ? lowToBring(LOW_RACK.n, n) : platesToBring(PLATING.stock, n), shop, PILE)) {
       F.copy(PILE.at).applyMatrix4(OF_BAR)
       // (the other rack's, its count gone over since he set off: out of his reach)
       hands = Math.hypot(F.x, F.z) < 0.9 && before(F)
-      if (hands) roundIt(F, PILE.size, 1, F.y - PILE.over); else PILE.at.copy(IN_ARMS).applyMatrix4(TO_BAR)
+      if (hands) roundIt(F, 1, F.y - PILE.over); else PILE.at.copy(IN_ARMS).applyMatrix4(TO_BAR)
       if (hands && PILE.roofed) inUnder(PILE, from ? soft((t - 0.08) / (PLATES.hold - 0.08)) : 0)
     }
   } else if (pl.n > 0) {
     hands = true
-    // (the racks' plates half as large again as those he carries: they come to his arms' size as they come into them)
-    const since = from ? t - PLATES.hold : on ? PLATES.up - PLATES.hold + t : Infinity, e = 1 - soft(since / 0.55)
-    let size = 1 + (PILE.size - 1) * e, gap = NEST_GAP + (PILE.gap - NEST_GAP) * e, by = 0
+    const kinds = pl.kinds ?? NO_KINDS
+    gripOn(kinds[0] ?? 'round')
+    let by = 0
     if (from) {
       // (up off the pile, over the shelf's lip, and in to him)
       const u = upWith(t), low = pl.src === 'low' && phase === 'take'
       V.copy(PILE.at).applyMatrix4(OF_BAR)
-      if (low) F.copy(IN_ARMS); else F.set(0, V.y + Math.max(0.012, 0.03 - PILE.over), 0.42)
+      if (low) F.copy(IN_ARMS); else F.set(0, V.y + Math.max(0.012, 0.03 - PILE.over), IN_ARMS.z + 0.02)
       if (low && PILE.roofed) {
         // (the rest of the way as he's off with them)
         F.y -= 0.06
-        by = roundEdge(PILE, V, F, size, u)
+        by = roundEdge(PILE, V, F, u)
       } else {
         const y = V.y + (F.y - V.y) * soft(u / (low ? 0.85 : 0.35)), in1 = soft((u - 0.12) / 0.88)
         F.set(V.x + (F.x - V.x) * in1, y, V.z + (F.z - V.z) * in1)
       }
-      roundIt(F, size, 1, V.y - PILE.over, by)
+      roundIt(F, 1, V.y - PILE.over, by)
       OFF.copy(F)
     } else if (on || down) {
       // (let down into his arms as he goes; up again over what they go down on, his hands under them clear of it, and onto it)
       const low = phase === 'toLow' || phase === 'putLow', w = down || NOW.near < PLATES.early ? downWith(on ? -NOW.near : t) : 0, k = soft(w), c = on ? lowering(pl) : 0
       let v = 0
-      if (!low) { TO.copy(shop.stackAt); TO.y += PLATING.stock * NEST_GAP; TO.applyMatrix4(OF_BAR); v = k } else if (k > 0 && pile(true, LOW_RACK.n + pl.n, pl.n, shop, ONTO)) { TO.copy(ONTO.at).applyMatrix4(OF_BAR); v = k }
+      if (!low) { TO.copy(shop.stackAt); TO.y += stackHeights(stackOf(PLATING.clean.kinds), STACKED).at(-1) ?? 0; TO.applyMatrix4(OF_BAR); v = k } else if (k > 0 && pile(true, pl.n, shop, ONTO, kinds)) { TO.copy(ONTO.at).applyMatrix4(OF_BAR); v = k }
       F.set(OFF.x * c, IN_ARMS.y + (OFF.y - IN_ARMS.y) * c, IN_ARMS.z + (OFF.z - IN_ARMS.z) * c)
       if (!low) F.y = Math.max(F.y, IN_ARMS.y + (Math.max(IN_ARMS.y, TO.y + CLEAR) - IN_ARMS.y) * (on ? rising(pl) : 1))
-      size += ((low ? ONTO.size : 1) - size) * v
-      if (low) gap += (ONTO.gap - gap) * v
       const under = low && v > 0 && ONTO.roofed, off = down ? t - PLATES.down - 0.04 : 0
-      if (under) by = roundEdge(ONTO, TO, F, size, 1 - w); else if (v > 0) F.lerp(TO, v)
-      roundIt(F, size, Math.max(on ? 1 - soft(t / 0.25) : 0, v), v > 0 ? TO.y - (low ? ONTO.over : 0) : -1, by)
+      if (under) by = roundEdge(ONTO, TO, F, 1 - w); else if (v > 0) F.lerp(TO, v)
+      roundIt(F, Math.max(on ? 1 - soft(t / 0.25) : 0, v), v > 0 ? TO.y - (low ? ONTO.over : 0) : -1, by)
       if (off > 0) { hands = under && off < 0.1; if (hands) inUnder(ONTO, 1 - soft(off / 0.1)) }
-    } else { F.copy(IN_ARMS); roundIt(F, size, 0, -1) }
+    } else { F.copy(IN_ARMS); roundIt(F, 0, -1) }
     if (s) {
       s.visible = true
       s.position.copy(F).applyMatrix4(TO_BAR)
       s.rotation.y = pl.yaw
-      s.scale.setScalar(size)
-      for (let i = 0; i < s.children.length; i++) { const c = s.children[i]; c.visible = i < pl.n; c.position.y = i * gap }
+      stackHeights(kinds, HEIGHTS)
+      for (let i = 0; i < s.children.length; i++) { const c = s.children[i]; c.visible = i < pl.n; if (c.visible) layPlateAt(c, kinds[i] ?? 'round', HEIGHTS[i] ?? 0, i) }
     }
     linger = phase === 'putLow' ? 0.06 : 0
   } else if (linger > 0 && s) { linger -= dt; s.visible = true }
