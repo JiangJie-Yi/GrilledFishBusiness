@@ -5,7 +5,7 @@ import { ASK_CARRIER, CARRIER_NO, CARRIER_YES, CLOSE_ASK, ITADAKI, KANPAI, PAY_G
 import { pickNow, sayNow } from './staff/talkNow'
 import { KITCHEN_IDS, type Station } from '@/data/kitchenDishes'
 import { isDish } from '@/game/kitchen/sides'
-import { easeBusy, handsPace, shopBusy } from '@/game/staff/rushPace'
+import { easeBusy, handsPace, rushPace, shopBusy } from '@/game/staff/rushPace'
 import { KitchenDishes, dishOnTray } from '@/shops/grill/kitchen/Stove'
 import { ServedSteam } from './guestbar/servedSteam'
 import { memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -13985,8 +13985,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1555: turned side on squeezing past someone with their tray held, the tray and all (guestbar/passSqueeze's passTurn))
       // (item 1820: along the stock room's lane right round by the fridges' side, not past the stock with what's in their hands: turnClear)
       if (!w.out) {
-        const cur = w.look ?? w.yaw, want = w.yaw + passTurn(waiterObjs.current[wi])
-        w.look = storeLane && inStore(w.pos) >= 0 ? turnClear(cur, want, storeLane.stock, step) : turnSmooth(cur, want, step)
+        // (item 1850: in a rush turned as much quicker as they walk (rushPace): their feet a quarter faster and their turning not, they went round every corner that much further side on)
+        const cur = w.look ?? w.yaw, want = w.yaw + passTurn(waiterObjs.current[wi]), turned = step * rushPace(SHOP_BUSY.value)
+        w.look = storeLane && inStore(w.pos) >= 0 ? turnClear(cur, want, storeLane.stock, turned) : turnSmooth(cur, want, turned)
       }
       // (item 1406: clearing a place, their tray put down on the bar beside it as they come up to it and taken up again as they leave: lifted over
       // its top before it's near its edge, out to its spot over the last of the way (barWipe's PUT, by how far they are from where they stand).
