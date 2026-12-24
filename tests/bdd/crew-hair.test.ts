@@ -1,8 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { expect } from 'vitest'
 import { variantOf, WEAR, type CrewVariant } from '@/data/crewLook'
-import type { Role } from '@/data/staff'
+import type { Look, Role } from '@/data/staff'
+import { Avatar } from '@/ui/art/Avatar'
 import { feature, scenario } from './bdd'
 
 const file = (v: CrewVariant) => join(process.cwd(), 'public', 'models', `crew${v[0].toUpperCase()}${v.slice(1)}.glb`)
@@ -21,6 +24,11 @@ feature('員工的 3D 模型有一片一片的髮片，跟頭像同一個人（�
     then('穿的是不同的模型，倉儲也是', (w) => { for (const [f, m] of w.pairs as [CrewVariant, CrewVariant][]) expect(f).not.toBe(m) })
     and('每一種都有自己的模型檔', () => { for (const v of [...WOMEN, ...MEN]) expect(existsSync(file(v)), v).toBe(true) })
     and('同一種工作，男女的衣服顏色一樣，或各有各的（外場的作務衣和和服）', () => { expect(WEAR.stockF).toEqual(WEAR.stock); expect(WEAR.chefF).toEqual(WEAR.chef) })
+    and('倉儲的女員工，頭像一樣有脖子上的毛巾和手上的夾板，不是圍裙', () => {
+      const svg = renderToStaticMarkup(createElement(Avatar, { id: 'a', role: 'stock', look: { female: true } as Look }))
+      expect(svg).toContain('#c9a066')
+      expect(svg).not.toContain('#1e3069')
+    })
   })
   scenario('女員工：長髮、兩側的長髮片；戴帽子、綁頭巾的有紅繩束起的馬尾，盤髮的有髮髻和紅梳子', ({ given, then, and }) => {
     given('四種女員工的模型', (w) => { w.of = Object.fromEntries(WOMEN.map((v) => [v, pieces(v)])) })
