@@ -22,6 +22,7 @@ import { bossSituation } from '@/game/staff/talkTime'
 import { BOSS_MOVED } from '@/data/bossMoved'
 import { TO_SIGHT } from '@/data/moodActs'
 import { MOVED_QUIET_S, movedKey, movedLine, movedRun, type MovedFrom } from '@/game/staff/bossMoved'
+import { CARRY_HOLD, carriedTo, heldUp, mayGoOver } from '@/game/staff/bossCarry'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { OWNER_BATH, bathOf, bathedTonight, bookBath, rebookBath } from '@/game/staff/dormBath'
 import { dateAt, skyAt } from '@/game/world/clock'
@@ -204,9 +205,11 @@ const EL_POSE = { up: 0, gather: 0, land: 0 }
 const PRAYED: Record<'morning' | 'night' | 'quiet' | 'lean', number> = { morning: -1, night: -1, quiet: -1, lean: -1 }
 /** the hands over him (item 624, the owner's 「hover 會變成手的符號，需另外設計 cursor」): shaking him awake, taking hold, holding him up */
 const CURSOR_SHAKE = glyphCursor('handShake', [8, 8]), CURSOR_GRAB = glyphCursor('handOpen', [8, 8]), CURSOR_HOLD = glyphCursor('handFist', [8, 8])
-/** (item 624) how long he stirs, woken with nothing to get up for, before he's off again (ms); (item 635) how high he's held off the floor
- * as he's carried (his parent's units); how near his round's line he must be let down to stand there (else he's put back where he was) */
-const STIR_MS = 2600, CARRY_UP = 0.16
+/** (item 624) how long he stirs, woken with nothing to get up for, before he's off again (ms); (item 635; how high he's held as he's
+ * carried: game/staff/bossCarry's CARRY_HOLD) how near his round's line he must be let down to stand there (else he's put back where he was) */
+const STIR_MS = 2600
+/** (item 1915) the pointer's ray met no nearer the camera's own height than this (the world's): over it he'd be off to the horizon */
+const HOLD_UNDER_EYE = 0.5
 /** (item 748) walked by the keys: how long he stands where he's been walked to once they're let go, before he goes back to his place; how
  * near his round's line counts as on it (he may walk it, in the cook table's notch, where the shop's walk map has no room for him) */
 const DRIVE_STAY = 14, DRIVE_ROUND = 0.12
@@ -861,7 +864,7 @@ const DAB_REACH = 0.95, DAB_OVER = { pinch: 0.14, brush: -0.16, spoon: 0.1 } as 
  * staff/bossActing's to know of him this frame */
 const DAB_V = new THREE.Vector3(), HEAD_SUM = restPose(), ACTS_NOW: FireNow = { him: null!, duty: false, tongs: false, feels: false, fanning: false, clock: 0 }
 /** scratch for carrying him (item 635): the pointer on the screen, its ray, the floor's plane, where it meets */
-const RAY_NDC = new THREE.Vector2(), CARRY_RAY = new THREE.Raycaster(), CARRY_PLANE = new THREE.Plane(), CARRY_AT = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
+const RAY_NDC = new THREE.Vector2(), CARRY_RAY = new THREE.Raycaster(), CARRY_PLANE = new THREE.Plane(), CARRY_AT = new THREE.Vector3(), CARRY_OVER = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 /** how far in from the futon's foot his feet go as he lies down, so his head comes to the pillow (the bar's units) */
 const FEET_IN = 0.29
 /** lain on his back, how far up off the floor his pivot (his feet's middle) comes: the mattress and his back's depth (the bar's units) */
@@ -2436,6 +2439,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   // (item 1233: the cloth he wipes the board down with, and whether it's left lying on it, where on his rounds)
   const clothRef = useRef<THREE.Mesh>(null)
   const wipeCloth = useRef({ left: false, a: 0 })
+  // (item 1915: put away as the shop opens, wherever he is then)
+  useEffect(() => { if (open) { wipeCloth.current.left = false; if (clothRef.current) clothRef.current.visible = false } }, [open])
   // (item 1347: how much wiping the board still wants (bossChores' boardDirt): clean when the game's loaded (it was wiped the night before))
   const boardDirty = useRef(0)
   /** (item 1347) the night's leaving seen while the shop's still open: held till `open` goes false (see `closing`) */
@@ -2862,7 +2867,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   const hourWasDue = useRef(false)
   /** (item 635, the owner's 「老闆可以用滑鼠左鍵拖曳」) him carried by the pointer: where it is, where he was taken from (his parent's frame);
    * let go, where he's settling to and till when */
-  const carry = useRef<{ on: boolean; px: number; py: number; from: [number, number]; to: [number, number]; until: number } | null>(null)
+  /** (item 1915: `y`, how high the point he was taken hold of by is (the world's); `off`, how far his middle is from it; `at`, where the pointer has him, `goal`, where he's held and
+   * would be put down (game/staff/bossCarry's carriedTo), `spot`, the nearest place to stand by `at`, looked for as it was at `sought`; `up`, how high he's held, the world's) */
+  const carry = useRef<{ on: boolean; px: number; py: number; from: [number, number]; to: [number, number]; until: number; y: number; off: [number, number] | null
+    at: [number, number]; goal: [number, number]; spot: [number, number] | null; sought: [number, number, number]; up: number } | null>(null)
   /** (item 652) put down off his round's line by the player: since when (performance.now()), how long he stays there before going back of
    * his own accord (sooner if he's wanted: the shop open, a taste or a drink for him, bed) */
   // (`keys`: left there by the keys (item 802), not put down; `round`: let go on his round's line, on with his round from there once it's up)
@@ -5212,7 +5220,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (bossChores' shutAct): his fire as it is (let die down as the shop's shut up), the board wiped, his order book out; never stood easy or
     // waving at no one; his phone only with the shop to himself, every other round)
     if (!edit && (!open || closing) && (act === 'tongs' || act === 'fan' || act === 'wave' || act === 'idle' || act === 'phone')) {
-      wipeBoard = (act === 'tongs' || act === 'fan') && m.parent && Math.hypot(s.x, s.z) < 0.05 ? boardNear(sceneNow, m.parent) : null
+      // (item 1915: and there to wipe it: out on a round, his place empty, his acts went on without him, the board wiped by no one)
+      wipeBoard = (act === 'tongs' || act === 'fan') && m.visible && m.parent && Math.hypot(s.x, s.z) < 0.05 ? boardNear(sceneNow, m.parent) : null
       if (T - crewSeen.current.at > 0.5) { crewSeen.current.at = T; crewSeen.current.in = crewInShop() }
       act = shutAct(act, { alone: !crewSeen.current.in, closing, lit: OWNER_GRILL.lit, onFire: OWNER_GRILL.over, canWipe: !!wipeBoard && OWNER_GRILL.onBoard === 0,
         dirty: boardDirty.current > 0, round: s.rounds, need: boardDirty.current * BOARD_CLEAN_S, left: ph.len > 0 ? ph.len - s.t : Infinity,
@@ -5308,20 +5317,38 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         const rect = gl.domElement.getBoundingClientRect()
         RAY_NDC.set(((cr.px - rect.left) / rect.width) * 2 - 1, -((cr.py - rect.top) / rect.height) * 2 + 1)
         CARRY_RAY.setFromCamera(RAY_NDC, camera)
-        const floorY = m.parent.localToWorld(CARRY_AT.set(0, s.ground, 0)).y
-        if (CARRY_RAY.ray.intersectPlane(CARRY_PLANE.set(UP, -floorY), CARRY_AT)) {
-          m.parent.worldToLocal(CARRY_AT)
-          const k = Math.min(1, dt * 16), vx = (CARRY_AT.x - s.x) * k
-          s.x += vx; s.z += (CARRY_AT.z - s.z) * k
-          b.rotation.z = Math.max(-0.5, Math.min(0.5, -vx * 18))
+        // (item 1915: where he was taken hold of kept under the pointer, him as far from it as he was: his feet were put where it met the floor, most of a metre behind him)
+        const par = m.parent, sc = par.getWorldScale(CARRY_OVER).y || 1
+        CARRY_PLANE.set(UP, -Math.min(camera.getWorldPosition(CARRY_AT).y - HOLD_UNDER_EYE, cr.y))
+        if (CARRY_RAY.ray.intersectPlane(CARRY_PLANE, CARRY_AT)) {
+          par.worldToLocal(CARRY_AT)
+          cr.off ??= [s.x - CARRY_AT.x, s.z - CARRY_AT.z]
+          cr.at = [CARRY_AT.x + cr.off[0], CARRY_AT.z + cr.off[1]]
         }
         // (items 1103, 1104, the owner's 「老闆也可以拖至收銀台，且會發亮。」「候位長椅也要可以發亮。」: where he'd be put down if he were let
         // go now, lit as what the pointer's over is and named by the pointer: a waiting bench with a place free near him (he'd sit on it),
         // the till's counter and the seat he'd take at it; nothing else lights while he's carried (hoverGlow's HOVER.carry). Looked at as
         // his letting go is, so what's lit is where he goes)
-        const at = m.parent.localToWorld(DROP_W.set(s.x, 0, s.z))
-        const bench = benchSeat(at, m.parent)
-        const till = bench ? null : tillSeat(at, m.parent)
+        const at = par.localToWorld(DROP_W.set(cr.at[0], 0, cr.at[1]))
+        const bench = benchSeat(at, par)
+        const till = bench ? null : tillSeat(at, par)
+        // (and held where he'd be put down: the nearest place he'd stand clear to where the pointer has him (BOSS_BED.drop's, as he's let go), not in a counter or the wall)
+        const off = Math.hypot(cr.at[0] - cr.from[0], cr.at[1] - cr.from[1]) * sc, fr = BOSS_BED.frame, now = performance.now()
+        if (off >= CARRY_HOLD.still && !bench && !till?.till && fr && BOSS_BED.drop && (Math.hypot(cr.at[0] - cr.sought[0], cr.at[1] - cr.sought[1]) * sc > 0.03 || now - cr.sought[2] > 200)) {
+          cr.sought = [cr.at[0], cr.at[1], now]
+          BOSS_BED.drop(fr.worldToLocal(at.clone()), (spot) => { if (spot) { par.worldToLocal(fr.localToWorld(CARRY_OVER.copy(spot))); cr.spot = [CARRY_OVER.x, CARRY_OVER.z] } })
+        }
+        cr.goal = carriedTo({ off, from: cr.from, seat: bench ? [bench.x, bench.z] : till?.till ? [till.x, till.z] : null, spot: cr.spot, last: cr.goal })
+        // (over what stands between, lifted over it: not on over it till he's high enough)
+        const far = Math.hypot(cr.goal[0] - s.x, cr.goal[1] - s.z) * sc, wide = far > 0.05 ? CARRY_HOLD.round : CARRY_HOLD.feet
+        const stands = (x: number, z: number) => !!BOSS_BED.clear && !BOSS_BED.clear(par.localToWorld(CARRY_OVER.set(x, s.ground, z)), wide)
+        const k = Math.min(1, dt * 16), nx = s.x + (cr.goal[0] - s.x) * k, nz = s.z + (cr.goal[1] - s.z) * k
+        const there = !(off < CARRY_HOLD.still && far < 0.05) && stands(nx, nz)
+        cr.up = heldUp(cr.up, there || (far > 0.05 && stands(s.x, s.z)), dt)
+        if (mayGoOver(cr.up, there)) {
+          b.rotation.z = Math.max(-0.5, Math.min(0.5, -(nx - s.x) * 18))
+          s.x = nx; s.z = nz
+        }
         const key = bench ? `bench${bench.k < BENCH_EACH ? 0 : 1}` : till?.till ? `till-${till.till}` : ''
         if (key !== dropKey.current) {
           dropKey.current = key
@@ -5664,7 +5691,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     } else { s.y = s.ground; s.vy = 0 }
     if (bedOn) { s.y = bedY; s.vy = 0 }
     // (held up off the floor as he's carried (item 635); let go, his fall's the one above, a bounce as he lands)
-    if (carry.current?.on) { s.y = s.ground + CARRY_UP; s.vy = 0 }
+    if (carry.current?.on) { s.y = s.ground + carry.current.up / scale; s.vy = 0 }
+    // (item 1915: over the counters, not in them: the table's guard (HearthGuard) leaves him where he is)
+    m.userData.heldOver = !!carry.current && (s.y - s.ground) * scale > CARRY_HOLD.clear * 0.8
     m.position.set(s.x, s.y, s.z)
     m.rotation.y = s.yaw
     // (item 1456: how fast he turned this frame, whatever at, for the turns on his way through his own eyes next frame: a turn he's in carried on
@@ -5731,6 +5760,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         daisIn(BOSS_BED.frame, m.parent)
         if (DAIS_ON.on && !overDais(DAIS_STAND, s.x, s.z)) over = Math.max(0, s.y - DAIS_FLOOR.y - (DAIS_ON.keys ? DAIS_BOARDS.y - DAIS_STAND.top : 0))
       }
+      // (item 1915: on the floor under him as he's held up, not in the air at his feet)
+      if (carry.current && s.y - s.ground > over) over = s.y - s.ground
       shade.current.position.y = -over * u; shade.current.scale.setScalar(shadeSize(over))
     }
     const bob = bobOf(gait) * (1 - (1 - STEPS_BOB) * onSteps)
@@ -6452,13 +6483,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (cl) {
       cl.visible = !!clothOn
       if (clothOn) {
+        // (item 1915, the owner's 「嗯?怎移動會?」: the board's, not his: in his own group it lit up with him under the pointer, and went along with him through the air as he was carried)
+        const lies = cl.parent!
         clothOn.updateWorldMatrix(true, false)
-        m.updateWorldMatrix(true, false)
+        lies.updateWorldMatrix(true, false)
         clothOn.localToWorld(wipeOn(clothOn, wc.a, WIPE_CLOTH[1] / 2, WIPE_CLOTH_W))
-        cl.position.copy(m.worldToLocal(WIPE_CLOTH_W))
+        cl.position.copy(lies.worldToLocal(WIPE_CLOTH_W))
         clothOn.getWorldQuaternion(WIPE_Q).multiply(WIPE_Q2.setFromAxisAngle(UP, Math.sin(wc.a * 2) * 0.12))
-        cl.quaternion.copy(m.getWorldQuaternion(WIPE_Q2).invert().multiply(WIPE_Q))
-        cl.scale.setScalar(1 / (m.getWorldScale(WIPE_S).x || 1))
+        cl.quaternion.copy(lies.getWorldQuaternion(WIPE_Q2).invert().multiply(WIPE_Q))
+        cl.scale.setScalar(1 / (lies.getWorldScale(WIPE_S).x || 1))
         if (act === 'wipe') { const k = Math.sin(wc.a * 2) * WIPE_WORK; cl.scale.x *= 1 + k; cl.scale.z *= 1 - k * 0.6 }
       }
     }
@@ -6842,7 +6875,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   /** (item 635) taken up by the pointer: carried after it, held off the floor, swinging; let go, down on his round's line near there and on
    * with his round from it; (item 652) let go anywhere else in the shop, down there (or as near it as he'd stand clear), where he stays a
    * while before he finds his way back */
-  const takeUp = (x: number, y: number, el: HTMLElement | null) => {
+  const takeUp = (x: number, y: number, el: HTMLElement | null, held: number) => {
     const s = st.current
     // (item 1619) what he was at, for his word on it as he's let go: at his fire (his place) with something on it, with nothing on it, sat
     const atFire = Math.hypot(s.x, s.z) < 0.05
@@ -6857,7 +6890,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     tillDown.current = null
     dropStop.current?.()
     dropStop.current = null
-    carry.current = { on: true, px: x, py: y, from: [s.x, s.z], to: [s.x, s.z], until: 0 }
+    const feet = Math.max(0, s.y - s.ground) * (mover.current?.parent?.getWorldScale(CARRY_OVER).y ?? 1)
+    carry.current = { on: true, px: x, py: y, from: [s.x, s.z], to: [s.x, s.z], until: 0, y: held, off: null, at: [s.x, s.z], goal: [s.x, s.z], spot: null, sought: [1e9, 1e9, 0], up: feet }
     // (items 1103, 1104: while he's carried, only where he'd be put down lights up and is named (hoverGlow's HOVER.carry, the frame's look at
     // it): his own tag down, and the closed hand kept over whatever he's carried across (bar's handOver leaves a person's own pointer be))
     HOVER.carry = true
@@ -6896,12 +6930,20 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       const mv = mover.current, fr = BOSS_BED.frame
       if (mv) { st.current.x = mv.position.x; st.current.z = mv.position.z }
       c.to = [st.current.x, st.current.z]
+      // (item 1915: let go by where he was taken up: there still, as he was)
+      if (c.goal[0] === c.from[0] && c.goal[1] === c.from[1]) {
+        c.to = c.from
+        if (Math.hypot(c.from[0], c.from[1]) >= 0.05) away.current = { since: performance.now(), stay: 60 }
+        return
+      }
+      // (put down where he's held for, not where he'd got to on his way over to it)
+      const goalAt = (v: THREE.Vector3) => mv!.parent!.localToWorld(v.set(c.goal[0], 0, c.goal[1]))
       // (stood there meanwhile, not off on his round's walk from it)
       away.current = { since: performance.now(), stay: 60 }
       // (item 1056, the owner's 「拖曳過去老闆也可以坐」: let go over a free place on the waiting bench, he sits down on it: onto its seat (the
       // fall's, a little bounce), turned to face into the room as those waiting do, a word; there a while (a short sit with the shop open),
       // then off it and back to his fire as from anywhere he's put)
-      const seatAt = mv?.parent ? benchSeat(mv.getWorldPosition(SIT_A), mv.parent) : null
+      const seatAt = mv?.parent ? benchSeat(goalAt(SIT_A), mv.parent) : null
       if (seatAt) {
         dropStop.current?.()
         dropStop.current = null
@@ -6921,7 +6963,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // cashier on tonight, those paying rung up by him and the takeaways' bags handed over it; with one on, on the stool by the tablet beside her
       // chair, taking the cards (item 1409: he only kept her company). A while, longer while anyone's still to pay (game/money/ownerTill), then
       // back to his fire as from anywhere)
-      const tillAt = mv?.parent ? tillSeat(mv.getWorldPosition(DROP_W), mv.parent) : null
+      const tillAt = mv?.parent ? tillSeat(goalAt(DROP_W), mv.parent) : null
       if (tillAt?.till) {
         dropStop.current?.()
         dropStop.current = null
@@ -6945,7 +6987,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             pick3('嗯，從這裡看得到整間店。', 'うん、ここから店がよく見える。', 'Hm, you see the whole shop from here.')][r], key: Date.now() })
         return
       }
-      const ask = mv?.parent && fr ? fr.worldToLocal(mv.getWorldPosition(new THREE.Vector3())) : null
+      const ask = mv?.parent && fr ? fr.worldToLocal(goalAt(new THREE.Vector3())) : null
       const token = ++dropToken.current
       const settle = (spot: THREE.Vector3 | null) => {
         // (taken up again meanwhile: this let-go's done with)
@@ -6969,7 +7011,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         // (down beside where he was let go over something, in the landing's quarter second, as he comes down (walked out of it, he was in the
         // serving counter a while); nowhere to stand near, back where he was as quickly, as a thing put where it can't go springs back)
         const over = Math.hypot(to[0] - s2.x, to[1] - s2.z)
-        if (over > 0.005) carry.current = { on: false, px: c.px, py: c.py, from: c.from, to, until: performance.now() + 260 }
+        if (over > 0.005) carry.current = { ...c, on: false, to, until: performance.now() + 260 }
         // (on his round's line where he's come down (his place to the aisle's mouth, and along the aisle), he's on his round from there; off
         // it, he's been put somewhere: he stays a while, then finds his way back)
         const segs: [number, number, number, number][] = []
@@ -7000,6 +7042,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     window.addEventListener('pointercancel', up)
   }
   return (
+    <>
     <group ref={mover} name="BossFollow">
       <group ref={shade}>{children}</group>
       {/* (item 1213: his bank bag and the money in his hand at the till after closing: hidden till then, made with him (their programs with
@@ -7013,9 +7056,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         {NOTE_KS.map((k) => <group key={k} userData={{ k }} visible={false}><NoteStack kind={k} n={1} /></group>)}
         {COIN_KS.map((k) => <group key={k} userData={{ k }} visible={false}><CoinStack kind={k} n={2} /></group>)}
       </group>
-      {/* (item 1233: the folded cloth he wipes the big chopping board down with, the shop shut and his fire cold: hidden till then (its
-          program the chopsticks' own, made with him; warmLater too)) */}
-      <mesh ref={clothRef} name="boss-wipe-cloth" geometry={WIPE_CLOTH_GEO} material={CLOTH_MAT} visible={false} raycast={NO_RAY} />
       {/* (item 1204: the sardine he takes out to a cat at the door, hanging from his hand: hidden till he takes it off his table) */}
       {catFish && <primitive object={catFish} />}
       {/* (item 1225: the plate it's on, in both his hands: hidden till he takes it up) */}
@@ -7029,7 +7069,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         e.stopPropagation()
         if (bed.current.phase === 'sleep') { if (BOSS_RESTLESS.now) heardUp(); else poke(); return }
         if (bed.current.phase === 'awake') { callUp(); return }
-        if (canCarry()) takeUp(e.nativeEvent.clientX, e.nativeEvent.clientY, e.nativeEvent.target as HTMLElement | null)
+        if (canCarry()) takeUp(e.nativeEvent.clientX, e.nativeEvent.clientY, e.nativeEvent.target as HTMLElement | null, e.point.y)
       }} />
       {/* (what he's muttering, over his head; item 1797: off the screen, on its edge his way (scene/interact/edgeAnchor), behind the camera
           too (drei hid it there), brought in from it (StaffWords' spreadBubbles)) */}
@@ -7087,6 +7127,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         </group>
       </group>
     </group>
+      {/* (item 1233: the folded cloth he wipes the big chopping board down with, the shop shut and his fire cold: hidden till then (its
+          program the chopsticks' own, made with him; warmLater too)) */}
+      <mesh ref={clothRef} name="boss-wipe-cloth" geometry={WIPE_CLOTH_GEO} material={CLOTH_MAT} visible={false} raycast={NO_RAY} />
+    </>
   )
 }
 

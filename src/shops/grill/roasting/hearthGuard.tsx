@@ -613,7 +613,8 @@ export function HearthGuard() {
       if (!o.parent) { FIGURES.delete(o); return }
       // (one not drawn this frame left where it is: the plater's walker waits hidden at the bar's middle, the hearth's, till his first
       // errand, and was pushed out of it, his whole figure posed afresh, every frame of the opening (item 411: 340 times a day))
-      if (!o.visible || !frame) return
+      // (item 1915: held up over it by the pointer, not in it)
+      if (!o.visible || !frame || o.userData.heldOver) return
       o.getWorldPosition(GUARD_AT)
       GUARD_LOCAL.copy(GUARD_AT).applyMatrix4(GUARD_INV)
       const al = GUARD_LOCAL.dot(ALONG), la = GUARD_LOCAL.dot(LAY)
