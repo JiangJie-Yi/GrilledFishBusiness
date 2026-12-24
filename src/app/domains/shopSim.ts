@@ -20,14 +20,15 @@ import { buyingNow, isLate, lastCall, hoursEndBy, crewPay, tallyPay } from '@/ga
 import { getClock, advanceClock } from '@/ui/kit/clockStore'
 import { effective, workFatigue, tireNow, activityOf, restPerHour, isTired } from '@/data/staff'
 import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
-import { autoWants, onShift } from '@/game/staff/shifts'
+import { autoWants, dutyOf, dutyWants, worksOn } from '@/game/staff/shifts'
 import { TILL_STATE, UTILITY, METER_LIVE, SINK, DRAIN_FLOW, TOILETS, CUBBY_OPEN, GRILL_SEATS, tissuesAt, setTissues } from '@/shops/grill/bar'
 import { crewChatTick } from '@/shops/grill/staff/crewTalk'
 import { closedArrive, closedTick } from '@/shops/grill/staff/closedTalk'
 import { arrivalsOf, talkersOf } from '@/game/staff/commute'
 import { atCounter, chairFirst, counterOrder } from '@/game/staff/counterCrew'
 import { COUNTER_CREW, PAYING } from '@/shops/grill/till/paying'
-import { comingAfter, comingLater, crewChange, firstDay, gettingReady, seatCrew, type Where } from '@/game/staff/handover'
+import { comingAfter, comingLater, crewChange, dutyList, firstDay, gettingReady, seatCrew, type Where } from '@/game/staff/handover'
+import { HOUSE_CHEF, HOUSE_SERVER } from '@/shops/grill/roasting/kitchen'
 import { lastCrew } from '@/game/guests/lastOrders'
 import { businessDay } from '@/game/world/weather'
 import { FEW_OFF, FEW_TIDY, LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, STAND_IN_OFF, owedLines } from '@/data/commuteLines'
@@ -175,8 +176,9 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
           next[shop] = {}
           for (const [wid, st] of Object.entries(ws)) {
             const w = CANDIDATES[shop].find((x) => x.id === wid)!
-            // (at work: the shop open and their shift on (game/shifts))
-            const working = aiRef.current.ai && aiRef.current.shop === shop && onShift(st.shift, dutyDay(true))
+            // (at work: the shop open and their shift on (game/shifts); item 1858: and in, not on their way or gone home: one down for the late part tired from the
+            // opening on, one for the early part till the shutting)
+            const working = aiRef.current.ai && aiRef.current.shop === shop && worksOn(st, dutyDay(true)) && ON_DUTY.in.has(wid) && !ON_DUTY.out.has(wid)
             // (by the game's clock: a minute of it a second, sped up with the game)
             // (faster in the deep night, and as their special skills make it (the owner's); resting, not below what a run of days leaves)
             // (at work, as they're about (the owner's): busy, tiring; standing by, hardly; slacking, getting a little back (data/staff's
@@ -227,9 +229,14 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         // to pay: not called back once he's gone, or on his way)
         const both = ['cashier', 'manager'].every((r) => wantedRef.current.some((w) => w.role === r))
         const toPay = (id: string) => opened && SHOP.closing && SHOP.inRoom > 0 && !ON_DUTY.out.has(id) && !!crewDayRef.current?.some((p) => p.m.id === id && !p.off)
-        const wanted = few ? wantedRef.current.filter((w) => few.includes(w.id))
-          : autoOn.current ? wantedRef.current.filter((w) => autoWants(w.role, c.minute, ON_DUTY.in.get(w.id), nowM, both, toPay(w.id))) : wantedRef.current
-        const shiftDone = (id: string) => autoOn.current && ON_DUTY.in.has(id) && wantedRef.current.some((w) => w.id === id) && !wanted.some((w) => w.id === id)
+        // (item 1858: each by what they're down for on the rota (game/staff/shifts' dutyWants), the shop run by hand or by itself: the early part's off home at 00:30,
+        // the late part's in from 20:30; the shop's own standing in, the whole night. Under the auto-run their job's own hours within it, as above)
+        const rota = restockRef.current.hired[aiRef.current.shop] ?? {}, night = dutyDay(opened)
+        // (a part of it with nobody down for the floor or the board: the shop's own standing in for that long, dutyList)
+        const inRota = (id: string) => dutyWants(dutyOf(rota[id], night), c.minute, ON_DUTY.in.has(id))
+        const wanted = few ? (crewDayRef.current ?? []).map((p) => p.m).filter((w) => few.includes(w.id))
+          : dutyList(wantedRef.current.filter((w) => rota[w.id] && inRota(w.id) && (!autoOn.current || autoWants(w.role, c.minute, ON_DUTY.in.get(w.id), nowM, both, toPay(w.id)))), HOUSE_SERVER, HOUSE_CHEF)
+        const shiftDone = (id: string) => ON_DUTY.in.has(id) && wantedRef.current.some((w) => w.id === id) && !wanted.some((w) => w.id === id)
         const coming = !opened && businessDay(c.day, c.minute) > lastOpenDay.current
         // (item 1409: the counter's two, the one in the chair first; item 1549: its cashiers and the manager, as their places are given them)
         const times = () => chairFirst(new Map([...arrivalsOf(wanted.map((w) => w.id), dutyDay(false), new Set(wanted.filter((w) => w.role === 'server').map((w) => w.id)))].map(([id, m]) => [id, c.day * 1440 + m])),

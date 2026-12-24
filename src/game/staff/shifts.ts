@@ -6,6 +6,7 @@
  * quarters, two thirds, then half); a day off and they're fresh again.
  */
 import { FATIGUE } from '@/data/fatigue'
+import { CLOSE_AT, OPEN_AT } from '@/game/world/hours'
 import type { DayWork, MonthWork } from './attendance'
 
 export type Shift = 'A' | 'B' | 'both'
@@ -13,14 +14,54 @@ export type Shift = 'A' | 'B' | 'both'
 export const crewOf = (day: number): 'A' | 'B' => (day % 2 === 1 ? 'A' : 'B')
 /** whether someone on `shift` works business day `day` */
 export const onShift = (shift: Shift | undefined, day: number) => (shift ?? 'A') === 'both' || (shift ?? 'A') === crewOf(day)
+
+/**
+ * (item 1858, the owner's 「這樣要有個排班表，對吧?!」) What one of the staff is down for on a night: off; the early part of it (早段, 16:30 to 00:30); the late
+ * part (晚段, 20:30 to the shutting); the whole night. Either part is eight hours, so no overtime's paid for it, and the two are over each other from 20:30
+ * to 00:30, the night's busiest. A week of them is each one's own (`week`, by the day of it: weekSlot), round again week by week; one with none (a game
+ * kept from before it, one just taken on) goes by their old shift, A, B or both, the whole night on its days
+ */
+export type Duty = 'off' | 'early' | 'late' | 'all'
+export const DUTIES: readonly Duty[] = ['off', 'early', 'late', 'all']
+export const WEEK_DAYS = 7
+/** the hours of each, in the business night's minutes (on past 24:00) */
+export const DUTY_HOURS: Readonly<Record<Exclude<Duty, 'off'>, readonly [from: number, to: number]>> = {
+  early: [OPEN_AT, 24 * 60 + 30], late: [20 * 60 + 30, CLOSE_AT + 1440], all: [OPEN_AT, CLOSE_AT + 1440],
+}
+type Planned = { shift?: Shift; week?: readonly Duty[] }
+/** which of a week's days business day `day` is */
+export const weekSlot = (day: number) => ((day % WEEK_DAYS) + WEEK_DAYS) % WEEK_DAYS
+/** what they're down for on business day `day` */
+export const dutyOf = (r: Planned | undefined, day: number): Duty => r?.week?.[weekSlot(day)] ?? (onShift(r?.shift, day) ? 'all' : 'off')
+/** whether they work business day `day` at all */
+export const worksOn = (r: Planned | undefined, day: number) => dutyOf(r, day) !== 'off'
+/** whether two of them are ever in on the same day, from business day `day` on (a fortnight of it: the week's round again, the old shifts' turn about) */
+export const everTogether = (a: Planned | undefined, b: Planned | undefined, day: number) =>
+  Array.from({ length: 2 * WEEK_DAYS }, (_, i) => day + i).some((d) => worksOn(a, d) && worksOn(b, d))
+/** whether one down for `duty` is wanted in the shop at `minute` of the clock: the late part's from 20:30, `came` in by then or not; the early part's till
+ * 00:30; none on a day off */
+export function dutyWants(duty: Duty, minute: number, came = false) {
+  if (duty === 'off') return false
+  const m = nightMinute(minute), [from, to] = DUTY_HOURS[duty]
+  return duty === 'early' ? m < to : duty === 'late' ? came || m >= from : true
+}
+/** their week with `duty` put down for business day `day`, the rest as they were (`from`, the first day of the week shown: one with no week of their own
+ * yet has it made out of their old shift from then) */
+export function withDuty<R extends Planned>(r: R, day: number, duty: Duty, from = day): R {
+  const week = Array.from({ length: WEEK_DAYS }, (_, i) => dutyOf(r, from + ((i - weekSlot(from) + WEEK_DAYS) % WEEK_DAYS)))
+  week[weekSlot(day)] = duty
+  return { ...r, week }
+}
+/** the next of the four, as a cell of the rota's clicked round them */
+export const nextDuty = (d: Duty): Duty => DUTIES[(DUTIES.indexOf(d) + 1) % DUTIES.length]
 /** (item 1164, the owner's 「沒得選，有BUG」) a shop's hired, each of them, on the day's shift or not: the people the owner knows by name and
  * can treat after work. One living upstairs on their day off was left out with the day's shift: sat up there under their job alone (外場,
  * no name), and a click on them, promised 「慰勞或陪伴」, opened nothing */
 export const hiredAmong = <W extends { id: string }>(people: readonly W[], hired: Readonly<Record<string, unknown>> | undefined): W[] =>
   people.filter((w) => !!hired?.[w.id])
 /** those of them on the shift that works business day `day` */
-export const onDutyAmong = <W extends { id: string }>(people: readonly W[], hired: Readonly<Record<string, { shift?: Shift }>> | undefined, day: number): W[] =>
-  hiredAmong(people, hired).filter((w) => onShift(hired?.[w.id]?.shift, day))
+export const onDutyAmong = <W extends { id: string }>(people: readonly W[], hired: Readonly<Record<string, Planned>> | undefined, day: number): W[] =>
+  hiredAmong(people, hired).filter((w) => worksOn(hired?.[w.id], day))
 /** how much of a day's tiredness a night's rest takes away, by how many days running they've worked (1: the first, all of it) (item 1624:
  * data/fatigue's runRecover, gentler than the 4/5, 3/4, 2/3, 1/2 it was) */
 export const RECOVER = FATIGUE.runRecover
@@ -30,7 +71,8 @@ export const recoverShare = (streak: number) => RECOVER[Math.min(Math.max(0, str
  * a night's rest can't take below (`floor`) */
 /** (`bond`: their feeling for the owner, `low` how many days running it's been low, `praised` the business day they were last praised
  * (game/affinity, item 323)) */
-export type Rota = { fatigue: number; shift?: Shift; streak?: number; last?: number; floor?: number; bond?: number; low?: number; praised?: number
+/** (`week`, item 1858: what they're down for each day of the week (Duty), by weekSlot; none, by `shift`) */
+export type Rota = { fatigue: number; shift?: Shift; week?: Duty[]; streak?: number; last?: number; floor?: number; bond?: number; low?: number; praised?: number
   /** (item 1645, game/affinity's owedDays) how many days running their day's ended with the shop unable to pay its way */
   unpaid?: number
   /** (game/affinity, item 370) NT$ an hour over (or under) what they were hired at; (game/lodging, item 361) living upstairs, the day they
@@ -55,7 +97,7 @@ export type BondNote = { d: number; k: string; v: number; g?: string }
 
 /** at opening on business day `day`: those working it count it to their run (a day missed, a run of one again), those off rest it all */
 export function openDay(r: Rota, day: number): Rota {
-  if (!onShift(r.shift, day)) return { ...r, streak: 0, floor: 0 }
+  if (!worksOn(r, day)) return { ...r, streak: 0, floor: 0 }
   const streak = r.last === day - 1 ? (r.streak ?? 0) + 1 : 1
   return { ...r, streak, last: day }
 }

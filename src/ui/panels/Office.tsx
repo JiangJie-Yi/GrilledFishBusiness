@@ -17,7 +17,7 @@ import { DiceIcon, Glyph, SkillIcon, StatusIcon } from '@/ui/art/GameIcons'
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { useEsc } from '@/ui/kit/useEsc'
 import { setTip } from '@/scene/interact/hoverTip'
-import { crewOf, onShift as worksOn, type Rota, type Shift } from '@/game/staff/shifts'
+import { crewOf, type Rota, type Shift, worksOn } from '@/game/staff/shifts'
 import { dayPay } from '@/game/world/hours'
 import { Avatar } from '@/ui/art/Avatar'
 import { Relations } from './Relations'
@@ -156,7 +156,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
   const counterHands = people.filter((x) => atCounter(x.role) && hired[x.id]).map((x) => ({ id: x.id, role: x.role, shift: hired[x.id].shift }))
   const roomFor = (role: string) => !atCounter(role) || counterRoom(role, counterHands)
   const counterFull = t3('櫃台兩班都滿了（收銀與掌櫃合計，一班最多兩位）', 'カウンターは両番とも満員（レジと番頭で 1 番 2 人まで）', 'The counter is full on both shifts (cashiers and manager, two a shift)')
-  const onToday = (w: Worker) => !!hired[w.id] && worksOn(hired[w.id].shift, today)
+  const onToday = (w: Worker) => !!hired[w.id] && worksOn(hired[w.id], today)
   // (what they're paid now, raises and cuts in (item 370))
   const wages = people.filter(onToday).reduce((s, w) => s + (payOf ? payOf(w) : w.wage), 0)
   const shiftLabel = (k: Shift) => (k === 'both' ? t3('全勤', '通し', 'Both') : t3(`${k} 班`, `${k} 番`, `Shift ${k}`))

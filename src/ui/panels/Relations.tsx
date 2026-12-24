@@ -9,7 +9,7 @@ import { SCOLD_KEEP, SCOLD_PER_DAY, scoldedOften, scoldsWithin } from '@/game/st
 import { canGiftToday, GIFTS, giftOk, type GiftId, type Taste } from '@/game/staff/gifts'
 import { hasRoom } from '@/game/staff/lodging'
 import type { BondNote, Rota } from '@/game/staff/shifts'
-import { onShift } from '@/game/staff/shifts'
+import { everTogether, worksOn } from '@/game/staff/shifts'
 import { Avatar } from '@/ui/art/Avatar'
 import { Glyph } from '@/ui/art/GameIcons'
 import { GLYPHS } from '@/ui/art/glyphs'
@@ -31,8 +31,6 @@ import { money } from '@/data/currency'
 const SIZE = 300, MID = SIZE / 2, RING = 112, FACE = 40
 const warmth = (b: number) => (b >= 65 ? 'var(--bond-warm, #3f9a5a)' : b >= 40 ? 'var(--bond-mid, #9a8f80)' : '#c0503a')
 const width = (b: number) => 1 + (bondOf(b) / 100) * 4
-/** whether two on these shifts are ever on the same day */
-const together = (a: string | undefined, b: string | undefined) => (a ?? 'A') === 'both' || (b ?? 'A') === 'both' || (a ?? 'A') === (b ?? 'A')
 /** what moved a bond, in a few words each (a gift's name its own) */
 const NOTE_WORDS: Record<string, [string, string, string]> = {
   praise: ['稱讚', '褒めた', 'Praised'], meal: ['員工聚餐', '食事会', 'Staff dinner'], trip: ['員工旅遊', '社員旅行', 'Staff trip'], raise: ['加薪', '昇給', 'A raise'], cut: ['減薪', '減給', 'A pay cut'],
@@ -108,7 +106,7 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
     const a = -Math.PI / 2 + (2 * Math.PI * k) / Math.max(1, staff.length)
     return { x: MID + Math.cos(a) * RING, y: MID + Math.sin(a) * RING }
   }
-  const spots = staff.map((w, k) => ({ w, ...at(k), on: onShift(hired[w.id].shift, today), bond: bondOf(hired[w.id].bond) }))
+  const spots = staff.map((w, k) => ({ w, ...at(k), on: worksOn(hired[w.id], today), bond: bondOf(hired[w.id].bond) }))
   const words = [t3('冷淡', 'ぎすぎす', 'Cold'), t3('生硬', 'ぎこちない', 'Stiff'), t3('普通', 'ふつう', 'As usual'), t3('融洽', 'なごやか', 'Good'), t3('熱絡', 'にぎやか', 'Warm')]
   const nm = (x: { zh: string; ja: string; en: string }) => t3(x.zh, x.ja, x.en)
   const colon = lang === 'en' ? ': ' : '：'
@@ -124,7 +122,7 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
           <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
             {/* (between each two of them, fine; only those who can be on the same day: a pair on different shifts never works together) */}
             {/* (item 1684: and two living upstairs, under one roof whatever their shifts; a couple's a solid rose, broken at odds) */}
-            {spots.flatMap((a, i) => spots.slice(i + 1).filter((b) => together(hired[a.w.id].shift, hired[b.w.id].shift) || (hired[a.w.id].lives && hired[b.w.id].lives)
+            {spots.flatMap((a, i) => spots.slice(i + 1).filter((b) => everTogether(hired[a.w.id], hired[b.w.id], today) || (hired[a.w.id].lives && hired[b.w.id].lives)
               || !!ties[pairKey(a.w.id, b.w.id)]?.s).map((b) => {
               const k = pairKey(a.w.id, b.w.id), v = pairs[k] ?? BOND_START, s = ties[k]?.s
               if (s) return <line key={k} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={LOVE} strokeWidth={s === 'dating' ? 2.6 : 1.6}
@@ -180,7 +178,7 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
                 <small>{roleName(sel.role)}・{sel.look.female ? t3('女', '女性', 'F') : t3('男', '男性', 'M')}・{sel.years}{t3('歲', '歳', ' yrs')}</small>
               </span>
               <span className="rel-chips">
-                <em className={onShift(r.shift, today) ? 'is-on' : ''}>{onShift(r.shift, today) ? t3('今天上班', '今日は出勤', 'On today') : t3('今天休息', '今日は休み', 'Off today')}</em>
+                <em className={worksOn(r, today) ? 'is-on' : ''}>{worksOn(r, today) ? t3('今天上班', '今日は出勤', 'On today') : t3('今天休息', '今日は休み', 'Off today')}</em>
                 {r.lives && <em className="is-dorm">{t3('住二樓', '二階住まい', 'Lives in')}</em>}
                 {r.companion && <em className="is-mate">{t3('陪伴', '付き添い', 'Companion')}</em>}
                 {/* (item 1684: going out with one of the others, or at odds with them) */}

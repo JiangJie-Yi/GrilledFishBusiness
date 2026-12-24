@@ -5,7 +5,7 @@
  * their rota (game/staff/shifts), so saved with it; a game from before it has none, and begins with its next closing.
  */
 import { OPEN_AT, type Paid } from '@/game/world/hours'
-import { onShift, type Rota, type Shift } from './shifts'
+import { worksOn, type Rota } from './shifts'
 
 /** how many days their card shows */
 export const ATT_DAYS = 7
@@ -39,14 +39,14 @@ export function shareOut(parts: readonly number[], total: number): number[] {
  * The day `d` of each of those taken on (`hired`), business day `day`'s shift on: `paid` the day's pay as it stands, `opened` when the shop
  * opened and `due` when each was to come in (the game's minutes from day 0). Nobody's due before the hours begin, nor before it was open
  */
-export function dayWorks(hired: Readonly<Record<string, { shift?: Shift }>>, paid: ReadonlyMap<string, Paid>, day: number, d: number, opened: number, due: ReadonlyMap<string, number>): Map<string, DayWork> {
+export function dayWorks(hired: Readonly<Record<string, Pick<Rota, 'shift' | 'week'>>>, paid: ReadonlyMap<string, Paid>, day: number, d: number, opened: number, due: ReadonlyMap<string, number>): Map<string, DayWork> {
   const ids = [...paid.keys()], pays = ids.map((id) => paid.get(id)!.pay)
   const whole = shareOut(pays, Math.round(pays.reduce((s, v) => s + v, 0)))
   const hours = (((opened % 1440) + 1440) % 1440) >= 12 * 60 ? opened - (opened % 1440) + OPEN_AT : opened
   const out = new Map<string, DayWork>()
   for (const [id, r] of Object.entries(hired)) {
     const p = paid.get(id)
-    if (!p || p.pay <= 0) { out.set(id, { d, s: onShift(r.shift, day) ? 'none' : 'off' }); continue }
+    if (!p || p.pay <= 0) { out.set(id, { d, s: worksOn(r, day) ? 'none' : 'off' }); continue }
     const [base, over, night] = shareOut([p.pay - p.over - p.night, p.over, p.night], whole[ids.indexOf(id)])
     const late = Math.round(p.from - Math.max(opened, hours, due.get(id) ?? -Infinity))
     out.set(id, { d, s: 'in', from: Math.round(p.from), to: Math.round(p.to), min: Math.round(p.min), overMin: Math.round(p.overMin), nightMin: Math.round(p.nightMin),

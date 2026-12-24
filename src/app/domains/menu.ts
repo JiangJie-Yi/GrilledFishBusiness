@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { DISHES } from '@/data/menu'
 import { dutyDay, CROWD } from '@/game/world/shopState'
 import { CANDIDATES } from '@/game/staff/hiring'
-import { onShift } from '@/game/staff/shifts'
+import { worksOn } from '@/game/staff/shifts'
 import { crewFull } from '@/game/guests/crowdCap'
 import { SHOP_MENU, GUEST_BILLS } from '@/shops/grill/bar'
 import type { ShopCore } from '@/app/core/shop'
@@ -21,7 +21,7 @@ export function useMenuEntries(moneyCore: MoneyCore, shopCore: ShopCore, kitchen
   useEffect(() => {
     const id = DISHES[0]?.id
     if (!id) return
-    const day = dutyDay(ai), on = (CANDIDATES[id] ?? []).filter((w) => hired[id]?.[w.id] && onShift(hired[id][w.id].shift, day))
+    const day = dutyDay(ai), on = (CANDIDATES[id] ?? []).filter((w) => hired[id]?.[w.id] && worksOn(hired[id][w.id], day))
     CROWD.crewFull = crewFull(on)
     CROWD.menu = menuBy[id]?.length ?? 0
   }, [hired, ai, menuBy])

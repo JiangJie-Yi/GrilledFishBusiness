@@ -4,7 +4,7 @@
 // gone where they stood, and the new ones, with no time of their own to come in, walked in at the door once it opened. Now whoever's in and no
 // longer wanted today finishes what they're at and walks out, and whoever's new walks in as there's a place for them. Pure rules: App keeps the
 // list (app/domains/prep), the walks are the shop's (Roasting's crew, GuestBar3D's servers and stock keeper).
-import type { Role } from '@/data/staff'
+import { fair, type Role } from '@/data/staff'
 import { ARRIVE_FROM } from '@/game/staff/commute'
 import { atCounter, COUNTER_MAX, counterPlaceFor, counterPlaces } from '@/game/staff/counterCrew'
 import { CLOSE_AT } from '@/game/world/hours'
@@ -32,6 +32,14 @@ const COME_ORDER: readonly Role[] = ['server', 'chef', 'sous', 'cashier', 'manag
 export function dutyList<M extends Hand>(hired: readonly M[], server: M, chef: M): M[] {
   return [...hired, ...(hired.some((m) => m.role === 'server') ? [] : [server]), ...(hired.some((m) => m.role === 'chef') ? [] : [chef])]
 }
+/** (item 1858) whether one's a stand-in, the shop's own server or second cook: in wherever nobody hired for the job is down for that part of the night (dutyList) */
+export const standsIn = (id: string) => id.startsWith('house-')
+/**
+ * (item 1858) a stand-in's pay, NT$ an hour, on business day `day`: come to help out the shop's first three nights, for nothing; from the fourth a temp (臨時工), a fifth over
+ * what one middling at the job is paid: sent for the night, he's dearer than one's own. For nothing every night, a rota with everybody off was the cheapest there was
+ */
+export const TEMP_FREE = 3, TEMP_OVER = 1.2
+export const tempPay = (role: Role, day: number) => (day <= TEMP_FREE ? 0 : Math.round((fair(role, 50) * TEMP_OVER) / 5) * 5)
 
 /** everyone at a place from the start (nobody in the shop yet), each job's in their order, (item 1549) the counter's as counterPlaces has them (the
  * manager on the stool beside a cashier, in the chair alone); those with no place left out */

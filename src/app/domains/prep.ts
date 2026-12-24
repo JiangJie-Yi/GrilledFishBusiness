@@ -5,7 +5,8 @@ import { SUPPLIES } from '@/shops/grill/bar'
 import { CHARCOAL, crateRefill, dabFrom, supplyName, seasonId } from '@/game/stock/supplies'
 import { tl } from '@/data/i18n'
 import { stockBudget } from '@/game/money/economy'
-import { dutyList, seatCrew, type Placed } from '@/game/staff/handover'
+import { dutyList, seatCrew, tempPay, type Placed } from '@/game/staff/handover'
+import { dutyDay } from '@/game/world/shopState'
 import { HOUSE_CHEF, HOUSE_SERVER, type CrewAt, type CrewMember } from '@/shops/grill/roasting/kitchen'
 import type { Seasoning } from '@/data/recipes'
 import type { ShopCore } from '@/app/core/shop'
@@ -22,7 +23,8 @@ export function usePrep(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   const { payOf } = staffPart
   // running costs: the chef's wages while the AI chef is working
   // (the day's shift, each one's hourly wage: paid as they're clocked in (item 336))
-  const shiftNow = staffOf(DISHES[active].id).map((w) => ({ id: w.id, wage: payOf(DISHES[active].id, w) }))
+  // (item 1858: and those standing in where nobody's down for the job, a temp's from the fourth day (game/staff/handover's tempPay); paid as they're in, as the rest are)
+  const shiftNow = [...staffOf(DISHES[active].id).map((w) => ({ id: w.id, wage: payOf(DISHES[active].id, w) })), ...[HOUSE_CHEF, HOUSE_SERVER].map((w) => ({ id: w.id, wage: tempPay(w.role, dutyDay(ai)) }))]
   const aiRef = useRef({ ai, crew: shiftNow, shop: DISHES[active].id })
   aiRef.current = { ai, crew: shiftNow, shop: DISHES[active].id }
   // (item 1117: who comes in before the shop opens: the shift coming (as it's shut), and the shop's own server and cook where none's hired of

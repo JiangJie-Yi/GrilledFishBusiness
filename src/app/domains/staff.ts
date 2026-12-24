@@ -4,7 +4,7 @@ import { BOSS_FATIGUE_KEY } from '@/app/keys'
 import { keptText } from '@/ui/kit/saveStore'
 import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { SAVED } from '@/app/saved'
-import { type Rota, onShift, type Shift } from '@/game/staff/shifts'
+import { type Rota, type Shift, worksOn } from '@/game/staff/shifts'
 import { CANDIDATES, ROLLS_PER_DAY, refreshApplicants } from '@/game/staff/hiring'
 import { atCounter, counterShift } from '@/game/staff/counterCrew'
 import { dutyDay, STAFF_BOND, CREW_BONDS, ATMOS, moodFor, URGED, SHOP, LODGERS, COMPANION, LATE } from '@/game/world/shopState'
@@ -115,7 +115,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   const atmosNow = useMemo(() => {
     const on: number[] = [], ids: string[] = []
     for (const [shop, ws] of Object.entries(hired)) for (const [id, r] of Object.entries(ws)) {
-      if (!onShift(r.shift, dutyDay(ai)) || !CANDIDATES[shop]?.some((x) => x.id === id)) continue
+      if (!worksOn(r, dutyDay(ai)) || !CANDIDATES[shop]?.some((x) => x.id === id)) continue
       on.push(bondOf(r.bond)); ids.push(id)
     }
     const pairBonds: number[] = []
@@ -126,7 +126,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     STAFF_BOND.clear()
     CREW_BONDS.clear()
     // (item 1684: and a couple on the same day a little quicker, a little slower at odds (game/staff/romance's tiePace))
-    const today = dutyDay(ai), on = (id: string) => Object.values(hired).some((ws) => !!ws[id] && onShift(ws[id].shift, today))
+    const today = dutyDay(ai), on = (id: string) => Object.values(hired).some((ws) => !!ws[id] && worksOn(ws[id], today))
     for (const ws of Object.values(hired)) for (const [id, r] of Object.entries(ws)) { STAFF_BOND.set(id, bondPace(r.bond) * tiePace(id, ties, on)); CREW_BONDS.set(id, bondOf(r.bond)) }
     ATMOS.value = atmosNow
     ATMOS.pace = moodPace(atmosNow)
