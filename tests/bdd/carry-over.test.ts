@@ -148,7 +148,8 @@ feature('外場與倉儲從站著的地方出發，也先轉身再加速（第 1
     then('在自己的位置待命、洗完碗、盤子倒進水槽、放好乾淨的盤子、外帶放上架、交給客人、鐵串插回去，都先轉身', () => {
       for (const at of ['idle', 'wash', 'handwash', 'drop', 'unloadPut', 'standPut', 'hand', 'skPut']) expect(STANDS_FREE.has(at)).toBe(true)
     })
-    but('剛端起菜、飯、外帶、酒的，照原來的走', () => { for (const at of ['pickup', 'bowlUp', 'boxTake', 'sakeUp', 'unloadTake', 'basketTake', 'skTake', 'toss']) expect(STANDS_FREE.has(at)).toBe(false) })
+    but('剛端起菜、飯、外帶、酒的，照原來的走', () => { for (const at of ['pickup', 'bowlUp', 'boxTake', 'sakeUp', 'unloadTake', 'basketTake', 'skTake']) expect(STANDS_FREE.has(at)).toBe(false) })
+    and('在垃圾桶邊刮完盤子要去水槽的，托盤上有盤子也先轉身（那一段有兩個急轉彎）', () => { expect(STANDS_FREE.has('toss')).toBe(true) })
     and('上完菜、收好盤子，從吧台邊退走邊轉，照原來的', () => { for (const at of ['set', 'bowlSet', 'sakeSet', 'clearTake', 'askAt']) expect(STANDS_FREE.has(at)).toBe(false) })
     and('倉庫窄道裡放掃把、掛抹布的，照原來的', () => { for (const at of ['kitPut', 'mopPut', 'clothHook', 'strayStow']) expect(STANDS_FREE.has(at)).toBe(false) })
   })

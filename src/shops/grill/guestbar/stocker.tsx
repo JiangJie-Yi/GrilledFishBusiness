@@ -408,6 +408,8 @@ const wcLow = (w: 'm' | 'f') => {
   const t = TOILETS[w]
   return (t.towels < TOWEL_REFILL_AT && SUPPLIES.has(TOWEL) > 0) || (t.soap < SOAP_REFILL_AT && SUPPLIES.has(SOAP) > 0)
 }
+/** (item 1850) how much of the way from the toilet back to the turn he stands to change its roll (25 cm of the 61) */
+const ROLL_SHORT = 0.42
 /** whether it's a roll he's going to change there (else he's topping up the towels or the soap) */
 const rolling = (w: 'm' | 'f') => TOILETS[w].room.paper < ROLL_LOW && SUPPLIES.has(ROLL) > 0
 export const Stocker = memo(StockerImpl, (a, b) => a.counters === b.counters && a.fridges === b.fridges && a.who.id === b.who.id && a.who.look === b.who.look && a.who.off === b.who.off)
@@ -1990,8 +1992,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           else if (next.kind === 'roll') {
             const w = wcs![next.who]
             STOCKER_WC.who = next.who
-            // (in at the door, past the washstand, round the corner to the toilet's paper)
-            set([home.clone(), ...outOfStore(), homeAisle.clone(), w.aisle.clone(), w.front.clone(), w.inside.clone(), w.turn.clone(), w.stall.clone()])
+            // (in at the door, past the washstand, round the corner to the toilet's paper: short of where a customer stands before it (item 1850: there his body was 17 cm into it))
+            set([home.clone(), ...outOfStore(), homeAisle.clone(), w.aisle.clone(), w.front.clone(), w.inside.clone(), w.turn.clone(), w.stall.clone().lerp(w.turn, ROLL_SHORT)])
           } else if (next.kind === 'jug') {
             // (item 1777: up out of the stock room with it, along the side counter's aisle to the water dispenser, the last of the way in to it
             // straight on; no customer comes for water meanwhile)

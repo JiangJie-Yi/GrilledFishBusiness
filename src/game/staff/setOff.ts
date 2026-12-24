@@ -65,9 +65,9 @@ export const TURN_FIRST = { over: 0.5, near: Math.PI / 4, far: (3 * Math.PI) / 4
  * (item 1848) What the floor's staff are stood at as they set off with nothing in their hands but their tray, empty (GuestBar3D's phases): their own place, the sink, the racks, the takeaway stand.
  * From these they turn to their way first as well. Not off the bar (a step back from it, turning as they go: pivotDir), nor in the stock room's lane (one body wide: turnClear), nor with anything to
  * carry, nor on from one way to the next: those are as they were. They'd been off at their full pace whichever way it lay, some 120 times a night: 20 cm backward each time on average, from the
- * takeaway stand 93 and as much as 120
+ * takeaway stand 93 and as much as 120. (Item 1850: and from the bins with what they've cleared, scraped off, on their tray: two sharp turns to the sink, 60 to 80 cm of it backward, some 20 times a night)
  */
-export const STANDS_FREE: ReadonlySet<string> = new Set(['idle', 'drop', 'wash', 'handwash', 'unloadPut', 'standPut', 'hand', 'skPut'])
+export const STANDS_FREE: ReadonlySet<string> = new Set(['idle', 'drop', 'wash', 'handwash', 'unloadPut', 'standPut', 'hand', 'skPut', 'toss'])
 /**
  * (item 1848) and off from right up to something (the sink, a rack, the takeaway stand, the till: all of those but their own place), a half step off along their way as they turn, `pace` of theirs at
  * the least to begin with, eased out by `by` (m, the world's): turned on the spot, the tray hugged to them came round through the sink's cabinet, 8 cm in for 0.13 s
