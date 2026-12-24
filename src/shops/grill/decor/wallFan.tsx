@@ -2,6 +2,7 @@ import { memo, Suspense, useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { AIR } from '@/game/world/air'
 import { SHOP } from '@/game/world/shopState'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
@@ -23,31 +24,35 @@ import { getClock } from '@/ui/kit/clockStore'
 
 /**
  * The fan on the wall over the waiting benches (item 1884, the owner's, 2026-12-24: 「紅圈部份增加一台吊扇，可以切換與旋轉，它沒有鐵鏽，老闆或客人都會主動
- * 觸發。」, between the menu's tags and the outing's photograph; blender/wallfan.py, wallFan.glb): black enamel and satin steel, no rust, 火鉢 on its
+ * 觸發。」, between the menu's tags and the outing's photograph; blender/wallfan.py, wallFan.glb): black enamel and satin steel, no rust, its maker's name on its
  * front's plate. Its rules are game/world/wallFan's.
- * - The fan itself, its switch's box or its ivory bead clicked: low, middle, high, off, a clack each. Its blades run up and coast down; turning, they're a blur
+ * - The fan itself, its switch or its ivory gourd clicked: low, middle, high, off, a clack each. Its blades run up and coast down; turning, they're a blur
  *   (two discs over where they were: a soft one, and one with the four blades' streaks in it, turned slowly: the blades' own mesh at that speed
  *   stands still or runs backward from frame to frame)
- * - Its bracket or its vermilion bead clicked: its swing from side to side stopped where it is, or let on again
+ * - Its bracket or its vermilion gourd clicked: its swing from side to side stopped where it is, or let on again
  * - Its wind: whatever asks fanBlow how much of it is on it (the way in's noren, the stock room's, the smoke over the fire)
  * - A customer on the bench or on their way in (guestbar/guestFan), or the owner (guestbar/fanRound), pulls its cord too: FAN_CORD, their hand on it
- * One material for the lot, its one picture; the wires have no ink round them (thin black lines as they are), the rest has.
+ * One material for the lot, its two pictures (item 1910: how rough and how much metal each stuff of it is, beside its colours: satin gunmetal, burnished steel,
+ * brushed aluminium, black enamel, porcelain, walnut, cloth cord); the wires have no ink round them (thin black lines as they are), the rest has.
+ * (item 1910, the owner's 「電扇的深度可以在深一些，可以有點厚實感…」: its cage near twice as deep, its motor's shell a big one, HIBACHI (the shop's own name, in a
+ * certain maker's hand) on its plate, its cord on porcelain knobs, its switch a porcelain dome with two gourds under it)
  * In the wall's frame turned to face the room: +z out from the wall, +x along it toward the door, y 0 the hub's height.
  */
 const URL = import.meta.env.BASE_URL + 'models/wallFan.glb'
 useGLTF.preload(URL)
-/** blender/wallfan.py's: the neck's axis out from the wall, the blades' plane out from that, the cage's tilt down, the blades' reach */
-const PIVOT = 0.085, HUB = 0.085, TILT = (10 * Math.PI) / 180, REACH = 0.146
+/** blender/wallfan.py's: the neck's axis out from the wall, the cage's rim out from that and the blades' plane before it, the cage's tilt down, the blades' reach */
+const PIVOT = 0.07, HUB = 0.146, BLADES_Z = 0.01, TILT = (10 * Math.PI) / 180, REACH = 0.146
 const TITLE = '壁扇', SWING_TITLE = '壁扇的擺頭'
 const SPEED_SAYS = ['停著', '弱風', '中風', '強風'] as const
 const speedHint = () => `${SPEED_SAYS[FAN.speed]}｜${['點一下：弱風', '點一下：中風', '點一下：強風', '點一下：關掉'][FAN.speed]}`
 const swingHint = () => (FAN.swing ? '左右擺頭｜點一下：停住' : '固定一個方向｜點一下：左右擺頭')
 
-const METAL = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.32, roughness: 0.4, envMapIntensity: 0.85 })
+/** (how rough and how much metal: its second picture's; the room in it soft and low, the owner's 「反射可以稍微不用太強烈」) */
+const METAL = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 1, roughness: 1, envMapIntensity: 0.62 })
 reflectStudio(METAL)
 /** its soft shade on the plaster behind it */
-const SHADE = new THREE.MeshBasicMaterial({ color: '#000000', map: GLOW, transparent: true, opacity: 0.3, depthWrite: false })
-const SHADE_GEO = new THREE.PlaneGeometry(0.62, 0.6)
+const SHADE = new THREE.MeshBasicMaterial({ color: '#000000', map: GLOW, transparent: true, opacity: 0.28, depthWrite: false })
+const SHADE_GEO = new THREE.PlaneGeometry(0.7, 0.68)
 
 /** the blades gone by: `lobes`, their four streaks, or a soft round of grey; its rim a little lighter where their edges catch the light */
 function blurPicture(lobes: boolean) {
@@ -77,11 +82,12 @@ const softOf = (spin: number) => 0.2 + 0.55 * spin, streaksOf = (spin: number) =
 /** how fast the streaks go round, drawn (turns a second) */
 const STREAK_HZ = 1.1
 
-/** what's found of it by the pointer: the cage; its bracket and housing; each bead and the foot of its chain */
+/** what's found of it by the pointer: the cage and the motor behind it; its bracket and flange; its switch; each gourd and the foot of its chain */
 const HIT_MAT = new THREE.MeshBasicMaterial()
-const CAGE_HIT = new THREE.CylinderGeometry(0.175, 0.155, 0.09, 12).rotateX(Math.PI / 2)
-const ARM_HIT = new THREE.BoxGeometry(0.09, 0.2, 0.11)
-const BOX_HIT = new THREE.BoxGeometry(0.06, 0.065, 0.034)
+const CAGE_HIT = new THREE.CylinderGeometry(0.165, 0.175, 0.14, 12).rotateX(Math.PI / 2)
+const MOTOR_HIT = new THREE.CylinderGeometry(0.066, 0.066, 0.08, 8).rotateX(Math.PI / 2)
+const ARM_HIT = new THREE.BoxGeometry(0.1, 0.22, 0.1)
+const BOX_HIT = new THREE.CylinderGeometry(0.042, 0.042, 0.035, 10).rotateX(Math.PI / 2)
 const BEAD_HIT = new THREE.BoxGeometry(0.034, 0.11, 0.05)
 
 /** a pull by the player: how far down (of TUG_D), how long down and held there (s) */
@@ -136,29 +142,33 @@ if (typeof localStorage !== 'undefined' && !FAN.read) {
 }
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __fan: FAN, __fanDuty: FAN_DUTY, __fanCord: FAN_CORD, __switchFan: (s: FanSpeed) => { switchFan(s); fanByHand(FAN_DUTY) } })
 
-/** its parts off the model, their material the game's, their ink: made once */
-type Parts = Record<'base' | 'head' | 'wires' | 'blades' | 'speed' | 'swing', THREE.Mesh>
+/** its parts off the model, their material the game's, their ink: made once. The cage's wires drawn with the head they turn with, its ink the head's alone */
+type Parts = Record<'base' | 'head' | 'blades' | 'speed' | 'swing', THREE.Mesh>
 let parts: Parts | null = null
 function partsOf(scene: THREE.Group): Parts {
   if (parts) return parts
-  const of = (name: string, ink = 0) => {
-    const src = scene.getObjectByName(name) as THREE.Mesh, m = new THREE.Mesh(src.geometry, METAL)
+  const of = (name: string, ink: number, bare?: string) => {
+    const src = scene.getObjectByName(name) as THREE.Mesh, more = bare && (scene.getObjectByName(bare) as THREE.Mesh)
+    const m = new THREE.Mesh(more ? mergeGeometries([src.geometry, more.geometry]) : src.geometry, METAL)
     m.name = `wallfan-${name}`
     m.position.copy(src.position)
     m.castShadow = false
     m.receiveShadow = false
     m.raycast = NO_RAY
-    if (!METAL.map) { METAL.map = (src.material as THREE.MeshStandardMaterial).map; METAL.needsUpdate = true }
-    if (ink) {
-      const line = inkTogether([new THREE.Mesh(src.geometry)], { width: ink, weld: true })
-      if (line) { line.raycast = NO_RAY; m.add(line); m.userData.inked = true }
+    if (!METAL.map) {
+      const has = src.material as THREE.MeshStandardMaterial
+      METAL.map = has.map
+      METAL.roughnessMap = METAL.metalnessMap = has.roughnessMap
+      METAL.needsUpdate = true
     }
+    const line = inkTogether([new THREE.Mesh(src.geometry)], { width: ink, weld: true })
+    if (line) { line.raycast = NO_RAY; m.add(line); m.userData.inked = true }
     return m
   }
-  return (parts = { base: of('FanBase', 0.0022), head: of('FanHead', 0.0026), wires: of('FanWires'), blades: of('FanBlades', 0.0018), speed: of('FanCordSpeed', 0.0016), swing: of('FanCordSwing', 0.0016) })
+  return (parts = { base: of('FanBase', 0.0022), head: of('FanHead', 0.0026, 'FanWires'), blades: of('FanBlades', 0.0018), speed: of('FanCordSpeed', 0.0016), swing: of('FanCordSwing', 0.0016) })
 }
-/** a cord as it hangs: its guide's foot, and its bead's middle (blender/wallfan.py's CORD_L down it, and half the bead) */
-const hangOf = (m: THREE.Mesh) => { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const at = m.position.clone(); return { at, bead: at.clone().setY(at.y + m.geometry.boundingBox!.min.y + 0.016) } }
+/** a cord as it hangs: its guide's foot, and its gourd's waist (blender/wallfan.py's: that far up from its foot), where it's held */
+const hangOf = (m: THREE.Mesh) => { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const at = m.position.clone(); return { at, bead: at.clone().setY(at.y + m.geometry.boundingBox!.min.y + 0.024) } }
 
 /** how often the room's warmth is looked at again (s) */
 const LOOK_S = 0.5
@@ -277,22 +287,23 @@ function FanModel() {
       {/* its bracket: its swing's */}
       <group {...swing}>
         <primitive object={p.base} />
-        <mesh visible={false} geometry={ARM_HIT} material={HIT_MAT} position={[0, -0.19, 0.05]} />
+        <mesh visible={false} geometry={ARM_HIT} material={HIT_MAT} position={[0, -0.185, 0.045]} />
       </group>
       {/* the head, about its neck */}
       <group ref={head} name="wallfan-head" position-z={PIVOT} {...speed}>
-        <group position-z={-PIVOT}><primitive object={p.head} /><primitive object={p.wires} /></group>
+        <group position-z={-PIVOT}><primitive object={p.head} /></group>
         <group ref={hub} position-z={HUB} rotation-x={TILT}>
-          <primitive object={p.blades} />
-          <mesh ref={soft} name="wallfan-blur" visible={false} geometry={DISC} material={SOFT} position-z={0.004} raycast={NO_RAY} renderOrder={1} />
-          <mesh ref={streaks} name="wallfan-streaks" visible={false} geometry={DISC} material={STREAKS} position-z={0.007} raycast={NO_RAY} renderOrder={2} />
-          <mesh visible={false} geometry={CAGE_HIT} material={HIT_MAT} position-z={0.01} />
+          <group position-z={BLADES_Z}><primitive object={p.blades} /></group>
+          <mesh ref={soft} name="wallfan-blur" visible={false} geometry={DISC} material={SOFT} position-z={BLADES_Z + 0.004} raycast={NO_RAY} renderOrder={1} />
+          <mesh ref={streaks} name="wallfan-streaks" visible={false} geometry={DISC} material={STREAKS} position-z={BLADES_Z + 0.008} raycast={NO_RAY} renderOrder={2} />
+          <mesh visible={false} geometry={CAGE_HIT} material={HIT_MAT} position-z={0.016} />
+          <mesh visible={false} geometry={MOTOR_HIT} material={HIT_MAT} position-z={-0.09} />
         </group>
       </group>
       <group {...speed}>
         <primitive object={p.speed} />
         <mesh visible={false} geometry={BEAD_HIT} material={HIT_MAT} position={[hang.speed.bead.x - 0.005, hang.speed.bead.y + 0.02, hang.speed.bead.z]} />
-        <mesh visible={false} geometry={BOX_HIT} material={HIT_MAT} position={[(hang.speed.at.x + hang.swing.at.x) / 2, hang.speed.at.y + 0.0345, 0.016]} />
+        <mesh visible={false} geometry={BOX_HIT} material={HIT_MAT} position={[(hang.speed.at.x + hang.swing.at.x) / 2, hang.speed.at.y + 0.0355, 0.017]} />
       </group>
       <group {...swing}>
         <primitive object={p.swing} />
