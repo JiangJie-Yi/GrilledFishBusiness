@@ -17,6 +17,9 @@ import type { Role } from '@/data/staff'
 import { FolkFigure } from '@/scene/people/FolkFigure'
 import type { Mood } from '@/scene/people/people'
 import { FaceOnly } from '@/scene/people/moodPose'
+import { movesKept, movesNow, onTension, setTension } from '@/scene/people/tension'
+import { PLAIN, type Felt } from '@/data/moodActs'
+import { tensionOf } from '@/game/staff/tension'
 import { StaffFigure } from '@/scene/people/StaffFigure'
 import { BossModel } from '@/shops/grill/staff/Boss'
 import { isInk } from '@/scene/render/inkHull'
@@ -642,14 +645,40 @@ const CastTile = memo(function CastTile({ id, label, full, on, pick, seen }: { i
   )
 })
 
-/** an expression to try: the figure on the stage making it, close to (nothing in the tile till it's taken, its name read out all the same) */
-const FaceTile = memo(function FaceTile({ id, label, on, press, over }: { id: string; label: string; on: boolean; press: () => void; over: (label: string | null) => void }) {
+/** (item 1918) the expressions a customer's mood is made with: the one its act comes to first (moodActs' actFelt), with the quieter one about it */
+const MOOD_FELT: Readonly<Record<Mood, readonly Felt[]>> = { joy: ['laugh', 'happy'], cross: ['mad'], mad: ['rage'], glum: ['sad'], sad: ['cry'] }
+/** and one of the crew's: itself; the calm one and the glance none */
+const FACE_FELT = (f: CrewFace): readonly Felt[] | null => (f === 'idle' || f === 'lookR' ? null : [f as Felt])
+/** a picture's key with how strongly it's shown in it, away from as it's drawn: taken again as that's changed */
+const atTension = (felts: readonly Felt[] | null) => { const p = felts ? tensionOf(felts) : PLAIN; return p === PLAIN ? '' : `@${p}` }
+
+/** (item 1918, the owner's 「可以增加 0-100%的情緒張力表現，也就是每個情緒的細節調整」) how strongly the expression picked is shown, the whole shop's: the figure on the
+ * stand goes by it as it's moved; a notch where it's as it's drawn, to come back to */
+function Tension({ lang, felts, name }: { lang: Lang; felts: readonly Felt[] | null; name: string }) {
+  useSyncExternalStore(onTension, movesNow)
+  const p = felts ? tensionOf(felts) : PLAIN, title = tl(lang, '情緒張力', '感情の強さ', 'Intensity')
+  return (
+    <section className="char-sec" title={tl(lang, '0% 跟平常一樣，100% 最誇張。店裡每個人都照這個演', '0% はふつうの顔、100% がいちばん大げさ。店のみんなに反映されます', '0% is their plain face, 100% the most. Everyone in the shop follows it')}>
+      <h4>{title}<span>{felts ? `${name} ${p}%` : tl(lang, '先選一個表情', '表情を選んでください', 'Pick an expression')}</span></h4>
+      <div className="char-tense">
+        <input type="range" min={0} max={100} step={1} list="char-tense-plain" value={p} disabled={!felts} aria-label={title} aria-valuetext={`${p}%`} onChange={(e) => { if (felts) setTension(felts, Number(e.target.value)) }} />
+        <datalist id="char-tense-plain"><option value={PLAIN} /></datalist>
+        <button type="button" className="char-btn" disabled={!felts || p === PLAIN} onClick={() => { if (felts) setTension(felts, PLAIN) }}>{tl(lang, '還原', '戻す', 'Reset')}</button>
+      </div>
+    </section>
+  )
+}
+
+/** an expression to try: the figure on the stage making it, close to (nothing in the tile till it's taken, its name read out all the same); `at` how
+ * strongly it's shown, where that's been moved */
+const FaceTile = memo(function FaceTile({ id, label, at, on, press, over }: { id: string; label: string; at: string; on: boolean; press: () => void; over: (label: string | null) => void }) {
   const pic = useRef<HTMLCanvasElement>(null)
   const shot = usePic(id, pic)
   return (
     <button type="button" className={`char-face${on ? ' is-on' : ''}`} aria-pressed={on} aria-label={label} title={label} onClick={press}
       onPointerEnter={() => over(label)} onPointerLeave={() => over(null)} onFocus={() => over(label)} onBlur={() => over(null)}>
       {shot && <canvas ref={pic} width={SHOT} height={SHOT} />}
+      {at && <i>{at.slice(1)}%</i>}
     </button>
   )
 })
@@ -686,6 +715,8 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
   const [normals, setNormals] = useState(false)
   const [stats, setStats] = useState<Stats>({ tris: 0, ink: 0, draws: 0 })
   const e = ENTRIES.find((x) => x.key === pick.key) ?? ENTRIES[0]
+  // (item 1918: the tiles' pictures as strongly made as they're set, taken again once it's let stand)
+  useSyncExternalStore(onTension, movesKept)
   // (the one before or after in the list, round from the last to the first: the arrows either side of the stage (the owner's))
   const step = (d: number) => setPick((p) => {
     const i = Math.max(0, ENTRIES.findIndex((x) => x.key === p.key))
@@ -723,7 +754,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
   // (the pictures wanted: the cast in sight in the list first, one a figure and soon done, then this one's expressions)
   const sittings = [
     ...want.map((k): Sitting => { const x = ENTRIES.find((q) => q.key === k)!; return { id: castKey(k), e: x, gid: x.kind ? IDS.get(x.kind)?.[0] ?? 1 : 0, shots: [{ key: castKey(k), near: false }] } }),
-    { id: `faces:${fit}`, e, gid, shots: e.beast ? [] : e.group === 'guest' ? moods.map(([m]) => ({ key: faceKeyOf(fit, m ?? 'calm'), mood: m, near: true })) : faces.map(([f]) => ({ key: faceKeyOf(fit, f), face: f, near: true })) },
+    { id: `faces:${fit}`, e, gid, shots: e.beast ? [] : e.group === 'guest' ? moods.map(([m]) => ({ key: faceKeyOf(fit, m ?? 'calm') + atTension(m && MOOD_FELT[m]), mood: m, near: true })) : faces.map(([f]) => ({ key: faceKeyOf(fit, f) + atTension(FACE_FELT(f)), face: f, near: true })) },
   ]
   const minLabel = tl(lang, '縮到左下角', '左下にしまう', 'Minimise to the bottom left')
   const closeLabel = tl(lang, '關閉（離開開發者模式）', '閉じる（開発者モード終了）', 'Close (leave developer mode)')
@@ -820,14 +851,15 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
               </div>
             </section>
           )}
+          {!e.beast && <Tension lang={lang} felts={e.group === 'guest' ? mood && MOOD_FELT[mood] : FACE_FELT(face)} name={nowFace} />}
           {!e.beast && <section className="char-sec char-sec-face">
             <h4>{tl(lang, '表情', '表情', 'Expression')}<span>{overFace ?? nowFace}</span></h4>
             <div className={`char-faces${e.group === 'guest' ? ' is-few' : ''}`}>
               {e.group !== 'guest' && faces.map(([f, label]) => (
-                <FaceTile key={f} id={faceKeyOf(fit, f)} label={label} on={face === f} press={() => setFace(f)} over={setOverFace} />
+                <FaceTile key={f} id={faceKeyOf(fit, f) + atTension(FACE_FELT(f))} at={atTension(FACE_FELT(f))} label={label} on={face === f} press={() => setFace(f)} over={setOverFace} />
               ))}
               {e.group === 'guest' && moods.map(([m, label]) => (
-                <FaceTile key={label} id={faceKeyOf(fit, m ?? 'calm')} label={label} on={mood === m} press={() => setMood(m)} over={setOverFace} />
+                <FaceTile key={label} id={faceKeyOf(fit, m ?? 'calm') + atTension(m && MOOD_FELT[m])} at={atTension(m && MOOD_FELT[m])} label={label} on={mood === m} press={() => setMood(m)} over={setOverFace} />
               ))}
             </div>
           </section>}

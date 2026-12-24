@@ -268,7 +268,7 @@ const PROBE_GAP = 0.25
  * a little over the notch's duckboard): at the one frame he reaches a corner of his walk he's stopped, the ray under his feet's middle met a
  * stool's seat or a counter's edge there, and he stood up on it for that frame (0.58 up), and walked on down off it the next */
 const STEP_UP = 0.08
-import { crewFaceSheet, crewFrame, faceRange, markFace, ownShape, setFace, squash as jelly, SQUASH_S, type CrewFace } from '@/scene/people/faceSheet'
+import { crewFaceSheet, crewFrame, faceRange, markFace, ON_STAND, ownShape, setFace, squash as jelly, SQUASH_S, usesSheet, type CrewFace } from '@/scene/people/faceSheet'
 import { act as actOut, BESIDE, dropAct, FaceOnly, headGive, HELD_DIP, heightsOn, layBody, layHand, newActor, newRoom, newWash, plainHead, pressed, sight, tinted, upright, washHead, type Actor, type HeadSkin, type Room } from '@/scene/people/moodPose'
 import { ACT_OF_FACE, bossCue, LIKED, LIKED_NEWS, noCue, quietly, sizeOfFace } from '@/game/staff/moodCues'
 import { crossNow, ragingNow } from '@/game/staff/scold'
@@ -371,6 +371,11 @@ function setBossBare(on: boolean) {
   if (BARE.on === on || !DRESS.mat) return
   const face = crewFaceSheet('boss').image as HTMLCanvasElement
   if (repaintPatch(DRESS.mat, face, on ? (crewFaceSheet('boss', 0, true).image as HTMLCanvasElement) : face)) BARE.on = on
+}
+/** (item 1918) his face painted again, an expression shown more or less strongly: the one he has on, his glasses on or off, drawn over in his atlas */
+function bossFaceAgain() {
+  const face = crewFaceSheet('boss').image as HTMLCanvasElement
+  if (DRESS.mat) repaintPatch(DRESS.mat, face, BARE.on ? (crewFaceSheet('boss', 0, true).image as HTMLCanvasElement) : face)
 }
 /** (item 1773) what one of his figures doing his glasses (`who`) says of them as it's drawn this frame, or null as it's not drawn now (let go
  * of, or not on show): his face drawn bare by all that's said (game/staff/specsAside's bareOf), each frame, not set as they came off and
@@ -2115,6 +2120,7 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
       // (the face is the head's own front: its sheet over the skin's colour, where nothing's drawn the skin)
       if (mm?.name === 'BossFace') { mm.map = crewFaceSheet('boss'); mm.color.copy(skinOf(r)) }
     })
+    for (const bare of [false, true]) usesSheet(crewFaceSheet('boss', 0, bare).image as HTMLCanvasElement, bossFaceAgain)
     // ---- all of him one material, his face's sheet in it too
     // (his clothes' folds and weave in the light (item 375): their normal map packed beside his picture (blender/boss.py's _body_normals))
     atlasModel(r, () => true, (atlas, normals) => paintable(airbrush(new THREE.MeshToonMaterial({ color: '#ffffff', map: atlas, vertexColors: true, gradientMap,
@@ -2330,12 +2336,12 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting, join
     if (shown) {
       // (none of it under a motion in the editor, item 1828)
       if (played) dropAct(A)
-      if (waistFan) { CUE.mood = played ? null : ACT_OF_FACE[want] ?? null; CUE.size = sizeOfFace(want); if (!faceOnly) pressed(A, want, performance.now() / 1000) } else if (VIEW_NOW.id === 'boss') CUE.mood = null
+      if (waistFan) { CUE.mood = played ? null : ACT_OF_FACE[want] ?? null; CUE.size = sizeOfFace(want); if (!faceOnly) { pressed(A, want, performance.now() / 1000); ON_STAND.c = crewFaceSheet('boss').image as HTMLCanvasElement } } else if (VIEW_NOW.id === 'boss') CUE.mood = null
       else bossFeels(FELT.has(want) ? want : null, obj, A)
       obj.userData.actor = A
       if (!waistFan) CUE.mood = quietly(CUE.mood, shown.spin > 0, A.want)
       if (!waistFan && obj.parent) sight(A, obj.parent, camera)
-      showing = faceOnly ? tinted(A, CUE.mood) : actOut(A, waistFan ? 'viewer-boss' : 'owner-out', CUE.mood, shown, performance.now() / 1000, dt, CUE.size, waistFan || CUE_IN.jolted ? 0 : undefined, waistFan, waistFan ? null : CUE.weight)
+      showing = faceOnly ? tinted(A, CUE.mood, CUE.size) : actOut(A, waistFan ? 'viewer-boss' : 'owner-out', CUE.mood, shown, performance.now() / 1000, dt, CUE.size, waistFan || CUE_IN.jolted ? 0 : undefined, waistFan, waistFan ? null : CUE.weight)
       washHead(skins.current, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0)
     }
     // (no squash and stretch of its own over the act's; nor sat for a picture (FaceOnly), nor a blink then)

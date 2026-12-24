@@ -3,7 +3,7 @@
  * what the figure's doing at any moment of it (data/moodActs has the acts themselves and how big they are). Everyone's: the owner, the staff,
  * the customers. Pure numbers; the figures lay them over what they're doing (scene/people/moodPose), nobody's work waits for them.
  */
-import { ACT_CHANNELS, far, HEAD_BACK, HELD_FACE, MOOD_ACTS, TO_SIGHT, WHOLE, type ActChannel, type ActFace, type ActMood, type ActPose, type Beat } from '@/data/moodActs'
+import { ACT_CHANNELS, actFelt, far, HEAD_BACK, HELD_FACE, MOOD_ACTS, tense, TO_SIGHT, WHOLE, type ActChannel, type ActFace, type ActMood, type ActPose, type Beat } from '@/data/moodActs'
 
 /** one's acting, kept from frame to frame: what (none: nothing), since when (s), how long it's held (s), how big theirs is; what they feel as
  * last heard; when each was last acted out */
@@ -13,9 +13,14 @@ export type ActState = { mood: ActMood | null; at: number; hold: number; size: n
   /** whether what they feel was a thing of its own as last heard (stepAct's `news`) */
   news: boolean
   /** let go of (endAct): not held on any longer, though they feel it still */
-  left: boolean }
+  left: boolean
+  /** (item 1918: the character panel's) the glad face that's picked, where it's not the laugh the act comes to: made instead of it, its own tension on
+   * the act */
+  as?: 'happy' | 'proud' | null }
 export const restPose = (): ActPose => Object.fromEntries(ACT_CHANNELS.map((c) => [c, 0])) as ActPose
 export const newAct = (): ActState => ({ mood: null, at: 0, hold: 0, size: 1, want: null, last: {}, from: restPose(), cutAt: -1e9, news: false, left: false })
+/** (item 1918) how strongly it's acted, as the expression it comes to is set (moodActs' TENSION): 1 as it is */
+export const tenseOf = (s: ActState) => (s.mood ? tense(s.as ?? actFelt(s.mood, s.size)) : 1)
 
 /** how long one act takes to go over into another that cuts in (s) */
 export const CUT_S = 0.09
@@ -39,6 +44,8 @@ export const actS = (s: ActState) => (s.mood ? inS(s.mood) + s.hold + outS(s.moo
  */
 export function stepAct(s: ActState, want: ActMood | null, now: number, size = 1, news = false) {
   if (s.mood && now - s.at >= actS(s)) s.mood = null
+  // (item 1918: set to none of it: nothing to act out)
+  if (want && tense(s.as ?? actFelt(want, size)) <= 0) want = null
   const was = s.want, fresh = !!want && news && (!s.news || want !== was)
   s.want = want
   // (heard only as it's come over them: `act` keeps it from them a moment)
@@ -116,8 +123,8 @@ export function poseAt(s: ActState, now: number, out: ActPose): boolean {
     const p = i ? a.out[i - 1] : null
     mix(p ?? HELD, a.out[i], Math.min(1, (u - (p?.t ?? 0)) / Math.max(1e-6, a.out[i].t - (p?.t ?? 0))), out)
   }
-  // (as big as the shop's have it, and theirs; the wash and the rest its own, less of it held in (item 1901))
-  const k = far('body') * s.size, w = far('tint') * (s.size < WHOLE ? s.size : 1)
+  // (as big as the shop's have it, and theirs; the wash and the rest its own, less of it held in (item 1901); as strongly as it's set (item 1918))
+  const T = tenseOf(s), k = far('body') * s.size * T, w = far('tint') * (s.size < WHOLE ? s.size : 1) * T
   for (const c of ACT_CHANNELS) out[c] = c === 'tint' ? Math.min(1, out[c] * w) : out[c] * k
   out.nod = thrown(out.nod)
   // (cut into: over from what they were doing)
@@ -183,8 +190,9 @@ export function goesOver(missed: number, off: number, spin: number, m: ActMood, 
 }
 /** the face at `now` (s): the last one said by then; null when nothing's acted out, or as it's all but over (their own again). Held in (item 1901), the one short
  * of the shouting, the wailing */
-export function faceAt(s: ActState, now: number): ActFace | null {
+export function faceAt(s: ActState, now: number): ActFace | 'proud' | null {
   const f = wholeFaceAt(s, now)
+  if (f === 'laugh' && s.as) return s.as
   return f && s.size < WHOLE ? HELD_FACE[f] ?? f : f
 }
 function wholeFaceAt(s: ActState, now: number): ActFace | null {

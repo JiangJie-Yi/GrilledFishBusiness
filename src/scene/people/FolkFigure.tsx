@@ -1,5 +1,5 @@
 import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { GUEST_FACES, GUEST_ROWS, LOOKS, guestFaceStrip, guestFrame, type FaceKind, type GuestFace } from './faceSheet'
+import { GUEST_FACES, GUEST_ROWS, LOOKS, guestFaceStrip, guestFrame, ON_STAND, usesSheet, type FaceKind, type GuestFace } from './faceSheet'
 import { act as actOut, FaceOnly, forgetActor, HELD_DIP, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, pressed, sight, tinted, upright, washHead, type Actor, type HeadSkin } from './moodPose'
 import { fuming, guestCue, LIKED, newFumes, noCue } from '@/game/staff/moodCues'
 import { endAct } from '@/game/staff/moodAct'
@@ -608,7 +608,10 @@ function otherFace(kind: FaceKind, n: number) {
   const key = `${kind}_${n}`
   let t = otherFaces.get(key)
   if (!t) {
-    t = new THREE.CanvasTexture(guestFaceStrip(kind, n))
+    const strip = guestFaceStrip(kind, n), pic = new THREE.CanvasTexture(strip)
+    t = pic
+    // (item 1918: painted again as an expression's shown more or less strongly)
+    usesSheet(strip, () => { pic.needsUpdate = true })
     t.colorSpace = THREE.SRGBColorSpace
     t.flipY = false
     t.anisotropy = 4
@@ -2204,7 +2207,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       guestCue(CUE_IN, CUE)
       // (item 1828: the motion editor's own acting on its stage)
       if (acting) CUE.mood = null
-      if (ground && !faceOnly) pressed(A, mood, nowMs / 1000)
+      if (ground && !faceOnly) { pressed(A, mood, nowMs / 1000); ON_STAND.c = guestFaceStrip(spec.face, spec.faceLook) }
       const fr = motionFree.current, busyNow = (soupK >= 0 && soupK < 1) || !!poseNow || (reachOut?.() ?? 0) > 0 || hold.beat !== 'rest', at = !walking && !ground
       ACT_ROOM.head = poseNow ? 0.4 : 1
       ACT_ROOM.dip = busyNow ? HELD_DIP : 1
@@ -3308,7 +3311,8 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     // (what they're acting out has its own face, at once; and the red, the blue, the pale of it over their head)
     // (item 1868: and their mouth with what they drink, at once, no blink between: pursed to it, full, a breath out after)
     const sf = drinks > 0 || (sipping && !souping) ? sipFace(souping ? 0.42 + 0.24 * lips : pose === 'Gulp' ? 0.42 + 0.24 * lips : sipK, gulper, gulpNow) : null
-    if (showing && A.face) { holdFace(fl, tf, A.face); setExpr(A.face) } else if (sf && !mx.face) { const f = sf === 'press' ? 'chew2' : sf; holdFace(fl, tf, f); setExpr(f) } else {
+    // (their sheet has no proud face: the crew's alone, in the character panel)
+    if (showing && A.face && A.face !== 'proud') { holdFace(fl, tf, A.face); setExpr(A.face) } else if (sf && !mx.face) { const f = sf === 'press' ? 'chew2' : sf; holdFace(fl, tf, f); setExpr(f) } else {
       const lifeNow = faceNow(fl, tf, want, { free: calm && !eating && !talking && want === 'idle', turn: headTurn, talk: talking,
         mouth: saying ? mouthAt(own.mouth, performance.now() - own.at) : undefined, rate: murmur ? 0.7 : ways.rate, loud: murmur ? 0 : ways.loud })
       setExpr(guestFrame(lifeNow.face as Expr, lifeNow, jaw))
