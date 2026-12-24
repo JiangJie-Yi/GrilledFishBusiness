@@ -23,8 +23,9 @@ its foot, four staves up it between them; a moulded handle each side, looped; a 
 worked by the pedal), the catch it goes over on the lid; the lid stepped, a raised ring round its top, a black seal under its edge; it stands on a
 black round dolly on four casters, its rim where it was (the drum's so much shorter: the pedal, its rods, the lid's hinge and swing as they
 were, game/service/drumPedal's numbers). Its picture (FoodDrumPaint: the drum round and up at the foot, the lid from above, the small parts):
-soup dried down from the lid, water marks, its hoops and rim scraped white, mud at its foot (binwear.py); all of it one material (the drum, its
-lid, the pedal, the rods, the dolly).
+a shade paler toward its rim, faint water marks, a few fine scores, its rim rubbed where it's taken hold of, a little dust at its foot
+(binwear.py; item 1892, the owner's 「舊化感太強了，看起來就像廢墟」: soup had dried down it in brown runs, its hoops, rim and staves were scraped
+white, its clasps rusted); all of it one material (the drum, its lid, the pedal, the rods, the dolly).
 
 Run:
     blender -b --factory-startup --python blender/fooddrum.py -- <project path> [preview.png]
@@ -105,7 +106,7 @@ TRIM = {"inner": (392, 384, 380, 60), "black": (392, 452, 240, 60), "steel": (64
         "pedal": (464, 544, 200, 64), "grip": (560, 516, 200, 22), "rod": (392, 616, 240, 20), "skirt": (392, 644, 616, 24)}
 PAINT = np.zeros((PH, PW, 3), np.float32) + bw.srgb("#1d1e20")
 BLUE, PALE, MUD = bw.srgb("#2f63ad"), bw.srgb("#dfe6ea"), bw.srgb("#7b6749")
-SOUP, SOUP2 = bw.srgb("#8a5a2a"), bw.srgb("#5d3a1e")
+SOUP2 = bw.srgb("#5d3a1e")
 RAD = 0.232                              # (its middle radius: metres round it in the picture)
 
 
@@ -122,10 +123,10 @@ def trim_uv(name, u, v):
 # (the drum: X metres round it from its front, - to its left as one faces it)
 X, Y = bw.grid(-math.pi * RAD, math.pi * RAD, BAND_Y0, BAND_Y1, BAND[3], BAND[2])
 dr = np.zeros(X.shape + (3,), np.float32) + BLUE
-dr = dr * (0.93 + 0.14 * bw.noise(X, Y, 0.14, 1, 4))[..., None]
-dr = bw.faded(dr, X, Y, 2, 0.62, 0.34)
+dr = dr * (0.97 + 0.06 * bw.noise(X, Y, 0.14, 1, 4))[..., None]
+dr = bw.faded(dr, X, Y, 2, 0.62, 0.20)
 # (scoured by its brush, round it: pale fine lines on its lower half)
-dr = bw.over(dr, PALE, 0.10 * bw.ease(0.5, 0.7, bw.noise(X * 0.12, Y, 0.006, 3, 2)) * bw.ease(0.4, 0.6, bw.noise(X, Y, 0.12, 4, 3)))
+dr = bw.over(dr, PALE, 0.07 * bw.ease(0.5, 0.7, bw.noise(X * 0.12, Y, 0.006, 3, 2)) * bw.ease(0.4, 0.6, bw.noise(X, Y, 0.12, 4, 3)))
 ys = {n_: PROF[i][1] for n_, i in dict(h0=2, h1=5, b0=6, b2=9, lip=10).items()}
 ys["b1"] = 0.467
 dark = np.maximum(0.45 * bw.shade(ys["h0"] + 0.004 - Y, 0.012), 0.45 * bw.shade(ys["b0"] + 0.002 - Y, 0.016))
@@ -137,83 +138,65 @@ arc = lambda a: (np.abs(((X / RAD - a) + math.pi) % (2 * math.pi) - math.pi)) * 
 for a in STAVES:
     dark = np.maximum(dark, (Y > 0.15) * (Y < 0.442) * 0.28 * bw.shade(arc(a) - 0.0155, 0.007))
 dr *= (1 - dark)[..., None]
-# (washed down: limescale's pale runs and rings where the water stood)
-run = np.maximum(bw.rain(X, Y, ys["lip"], 6, 0.24, 0.012, 0.55), 0.9 * bw.rain(X, Y, ys["b0"], 7, 0.28, 0.012, 0.5))
-dr = bw.over(dr, bw.srgb("#a9bccb"), run * 0.36)
-for cx, cy, rr in ((-0.33, 0.27, 0.035), (0.36, 0.33, 0.028), (0.52, 0.22, 0.04)):
-    d = np.hypot(X - cx, Y - cy) - rr * (0.7 + 0.6 * bw.noise(X, Y, 0.05, 8, 3))
-    dr = bw.over(dr, bw.srgb("#b9c8d2"), 0.30 * (np.abs(d) < 0.0022))
-# (the soup: down from the lid's edge where it's poured, thick and thin, dried brown, a blot under the rim; clear of the word)
-for cx, L, w_, top in ((0.205, 0.31, 0.0048, 0.60), (0.226, 0.17, 0.0032, 0.60), (0.188, 0.11, 0.0030, 0.60), (-0.235, 0.22, 0.0042, 0.60), (-0.60, 0.30, 0.005, 0.60),
-                       (0.44, 0.14, 0.0036, 0.60), (-0.09, 0.055, 0.0032, 0.60)):
-    m = bw.drip(X, Y, cx, top, L, w_, 40 + cx * 30)
-    dr = bw.over(dr, SOUP, 0.62 * m)
-    dr = bw.over(dr, SOUP2, 0.7 * m * np.exp(-((top - Y - L * 0.96) / 0.010) ** 2))
-sm = bw.stain(X, Y, 0.21, 0.565, 0.055, 0.030, 9)
-dr = bw.over(dr, SOUP, 0.42 * sm)
-# (scraped white: the hoops, the rim, the staves, where it's rolled and stacked; scored)
+# (washed down: limescale's pale runs, faint)
+run = np.maximum(bw.rain(X, Y, ys["lip"], 6, 0.20, 0.012, 0.46), 0.9 * bw.rain(X, Y, ys["b0"], 7, 0.20, 0.012, 0.42))
+dr = bw.over(dr, bw.srgb("#a9bccb"), run * 0.20)
+# (rubbed paler: the hoops and the rim, here and there, where it's rolled and taken hold of; scored)
 rub = np.zeros_like(X)
-for q, (yy, wide, much) in enumerate(((0.137, 0.007, 0.45), (0.453, 0.005, 0.35), (0.483, 0.006, 0.5), (0.632, 0.008, 0.8), (0.606, 0.003, 0.3))):
+for q, (yy, wide, much) in enumerate(((0.137, 0.006, 0.34), (0.483, 0.005, 0.34), (0.632, 0.007, 0.50))):
     rub = np.maximum(rub, bw.rubbed(Y - yy, X, Y, 20 + q, wide, much))
-for q, a in enumerate(STAVES):
-    rub = np.maximum(rub, (Y > 0.16) * (Y < 0.435) * bw.rubbed(arc(a) * 0.8, X, Y, 26 + q, 0.007, 0.15))
-rub = np.maximum(rub, 0.8 * bw.scratches(X, Y, 30, 46, (-0.7, 0.7, 0.10, 0.62), (0.015, 0.09), 0.0010))
-dr = bw.over(dr, BLUE * 0.3 + PALE * 0.7, 0.62 * rub)
-dr = bw.over(dr, MUD, bw.mud(X, Y - 0.074, 31, 0.17, 0.75))
+rub = np.maximum(rub, 0.8 * bw.scratches(X, Y, 30, 22, (-0.7, 0.7, 0.10, 0.62), (0.015, 0.07), 0.0010))
+dr = bw.over(dr, BLUE * 0.45 + PALE * 0.55, 0.52 * rub)
+dr = bw.over(dr, MUD, bw.mud(X, Y - 0.074, 31, 0.09, 0.46))
 lay_in(BAND, dr)
 
-# (the lid from above: bleached, the ring round its top scraped, soup spilt over toward its front, a pot's ring, hands at its lip)
+# (the lid from above: a little dust, the ring round its top and its edge rubbed here and there, darker where hands take its lip)
 X, Z = bw.grid(-LID_REACH, LID_REACH, -LID_REACH, LID_REACH, LID_AT[3], LID_AT[2])      # (up the picture: toward its back)
 F, R_ = -Z, np.hypot(X, Z)
 ld = np.zeros(X.shape + (3,), np.float32) + BLUE * 1.03
-ld = ld * (0.93 + 0.14 * bw.noise(X, Z, 0.16, 50, 4))[..., None]
-ld = bw.over(ld, bw.srgb("#cfd9df"), 0.24 * bw.ease(0.38, 0.68, bw.noise(X, Z, 0.2, 51, 4)))
+ld = ld * (0.98 + 0.04 * bw.noise(X, Z, 0.16, 50, 4))[..., None]
+ld = bw.over(ld, bw.srgb("#cfd9df"), 0.13 * bw.ease(0.38, 0.68, bw.noise(X, Z, 0.2, 51, 4)))
 ld *= (1 - np.maximum(0.38 * bw.shade(0.231 - R_, 0.010), 0.32 * np.exp(-((R_ - 0.2505) / 0.004) ** 2)))[..., None]
-ld = bw.over(ld, BLUE * 0.3 + PALE * 0.7, 0.62 * np.maximum(bw.rubbed(R_ - 0.240, X, Z, 52, 0.004, 0.5), bw.rubbed(R_ - 0.266, X, Z, 53, 0.005, 0.75)))
-ld = bw.over(ld, bw.srgb("#b9c8d2"), 0.34 * (np.abs(np.hypot(X + 0.05, Z - 0.06) - 0.115 - 0.004 * bw.noise(X, Z, 0.05, 54, 2)) < 0.0028) * bw.ease(0.35, 0.5, bw.noise(X, Z, 0.07, 55, 3)))
-for cx, cf, a, b_ in ((0.17, 0.17, 0.045, 0.030), (0.12, 0.205, 0.020, 0.013), (-0.19, -0.02, 0.018, 0.022)):
-    m = bw.stain(X, F, cx, cf, a, b_, 56 + int(cx * 100))
-    ld = bw.over(ld, SOUP, 0.62 * m)
-ld = bw.over(ld, PALE, 0.55 * bw.scratches(X, Z, 57, 26, (-0.2, 0.2, -0.2, 0.2), (0.02, 0.12), 0.0010))
-ld = bw.over(ld, BLUE * 0.45, 0.6 * np.exp(-((X + 0.01) / 0.05) ** 4 - ((F - 0.270) / 0.022) ** 4))
+ld = bw.over(ld, BLUE * 0.45 + PALE * 0.55, 0.52 * np.maximum(bw.rubbed(R_ - 0.240, X, Z, 52, 0.004, 0.30), bw.rubbed(R_ - 0.266, X, Z, 53, 0.005, 0.48)))
+ld = bw.over(ld, PALE, 0.40 * bw.scratches(X, Z, 57, 14, (-0.2, 0.2, -0.2, 0.2), (0.02, 0.10), 0.0010))
+ld = bw.over(ld, BLUE * 0.45, 0.35 * np.exp(-((X + 0.01) / 0.05) ** 4 - ((F - 0.270) / 0.022) ** 4))
 lay_in(LID_AT, ld)
-# (the lid's skirt and lip from beside: the blue, its foot scraped, soup over it here and there)
+# (the lid's skirt and lip from beside: the blue, its foot rubbed here and there)
 X, Y = bw.grid(-0.8, 0.8, 0, 0.05, TRIM["skirt"][3], TRIM["skirt"][2])
 sk = np.zeros(X.shape + (3,), np.float32) + BLUE * 0.98
-sk = sk * (0.92 + 0.16 * bw.noise(X, Y, 0.12, 60, 3))[..., None]
-sk = bw.over(sk, BLUE * 0.3 + PALE * 0.7, 0.7 * bw.rubbed(Y - 0.012, X, Y, 61, 0.006, 0.5))
-lay_in(TRIM["skirt"], bw.over(sk, SOUP, 0.6 * bw.rain(X, Y, 0.05, 62, 0.045, 0.012, 0.30)))
+sk = sk * (0.98 + 0.04 * bw.noise(X, Y, 0.12, 60, 3))[..., None]
+lay_in(TRIM["skirt"], bw.over(sk, BLUE * 0.45 + PALE * 0.55, 0.50 * bw.rubbed(Y - 0.012, X, Y, 61, 0.005, 0.34)))
 
 X, Y = bw.grid(0, 1.4, 0, 1, 60, 380)
 inn = (np.zeros(X.shape + (3,), np.float32) + bw.srgb("#1f4275")) * np.select([Y > 0.7, Y > 0.35], [1.0, 0.78], 0.58)[..., None].astype(np.float32)
-lay_in(TRIM["inner"], bw.over(inn, SOUP2, 0.55 * bw.ease(0.42, 0.6, bw.noise(X, Y * 0.25, 0.1, 63, 4)) * (1.1 - 0.6 * Y)))
+lay_in(TRIM["inner"], bw.over(inn, SOUP2, 0.35 * bw.ease(0.42, 0.6, bw.noise(X, Y * 0.25, 0.1, 63, 4)) * (1.1 - 0.6 * Y)))
 X, Y = bw.grid(0, 0.8, 0, 0.2, 60, 240)
 bk = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#242527")
-bk = bw.over(bk, bw.srgb("#7d7264"), 0.34 * bw.ease(0.48, 0.66, bw.noise(X, Y, 0.07, 64, 4)))
-lay_in(TRIM["black"], bw.over(bk, bw.srgb("#6d6e70"), 0.6 * bw.scratches(X, Y, 65, 22, (0, 0.8, 0, 0.2), (0.02, 0.09))))
+bk = bw.over(bk, bw.srgb("#7d7264"), 0.13 * bw.ease(0.48, 0.66, bw.noise(X, Y, 0.07, 64, 4)))
+lay_in(TRIM["black"], bw.over(bk, bw.srgb("#6d6e70"), 0.35 * bw.scratches(X, Y, 65, 8, (0, 0.8, 0, 0.2), (0.02, 0.09))))
 X, Y = bw.grid(0, 0.3, 0, 0.14, 60, 132)
 stl = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#b4b8ba")
-stl = bw.over(stl, bw.srgb("#6f4526"), 0.75 * bw.ease(0.56, 0.68, bw.noise(X, Y, 0.035, 66, 4)))
-lay_in(TRIM["steel"], bw.over(stl, bw.srgb("#e2e5e6"), 0.6 * bw.scratches(X, Y, 67, 14, (0, 0.3, 0, 0.14), (0.02, 0.06))))
+stl = bw.over(stl, bw.srgb("#8b9092"), 0.25 * bw.ease(0.56, 0.68, bw.noise(X, Y, 0.035, 66, 4)))
+lay_in(TRIM["steel"], bw.over(stl, bw.srgb("#e2e5e6"), 0.40 * bw.scratches(X, Y, 67, 6, (0, 0.3, 0, 0.14), (0.02, 0.06))))
 lay_in(TRIM["tread"], bw.rubber(16, 160, 68, 14))
 X, Y = bw.grid(-CASTER_R * 1.05, CASTER_R * 1.05, -CASTER_R * 1.05, CASTER_R * 1.05, 64, 64)
 q = np.hypot(X, Y)
 wp = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#1e1e20")
-wp = bw.over(wp, bw.srgb("#6d5c46"), 0.4 * bw.ease(0.5, 0.65, bw.noise(X, Y, 0.012, 69, 3)))
+wp = bw.over(wp, bw.srgb("#6d5c46"), 0.18 * bw.ease(0.5, 0.65, bw.noise(X, Y, 0.012, 69, 3)))
 wp = np.where((q < CASTER_R * 0.52)[..., None], bw.srgb("#8d9092"), wp)
 lay_in(TRIM["wheel"], np.where((q < CASTER_R * 0.2)[..., None], bw.srgb("#4a4d4f"), wp))
 X, Y = bw.grid(-0.25, 0.25, 0, 0.16, 64, 200)
 pd = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#2a2b2e")
 rib = np.abs(((Y / 0.018) % 1.0) - 0.5) < 0.2
 pd = bw.over(pd, bw.srgb("#45474b"), rib * 1.0)
-pd = bw.over(pd, MUD, (~rib) * 0.4 * bw.ease(0.4, 0.6, bw.noise(X, Y, 0.05, 70, 3)))
-lay_in(TRIM["pedal"], bw.over(pd, bw.srgb("#b9bbbc"), 0.8 * rib * np.exp(-((X - 0.03) / 0.09) ** 4 - ((Y - 0.10) / 0.05) ** 4) * bw.ease(0.3, 0.52, bw.noise(X, Y, 0.03, 71, 3))))
+pd = bw.over(pd, MUD, (~rib) * 0.18 * bw.ease(0.4, 0.6, bw.noise(X, Y, 0.05, 70, 3)))
+lay_in(TRIM["pedal"], bw.over(pd, bw.srgb("#b9bbbc"), 0.45 * rib * np.exp(-((X - 0.03) / 0.09) ** 4 - ((Y - 0.10) / 0.05) ** 4) * bw.ease(0.3, 0.52, bw.noise(X, Y, 0.03, 71, 3))))
 X, Y = bw.grid(-0.09, 0.09, 0, 0.05, 22, 200)
 gp = np.zeros(X.shape + (3,), np.float32) + BLUE * 0.95
-lay_in(TRIM["grip"], bw.over(gp, BLUE * 0.25 + PALE * 0.75, 0.8 * np.exp(-(X / 0.055) ** 4) * bw.ease(0.36, 0.6, bw.noise(X, Y, 0.02, 72, 4))))
+lay_in(TRIM["grip"], bw.over(gp, BLUE * 0.40 + PALE * 0.60, 0.50 * np.exp(-(X / 0.055) ** 4) * bw.ease(0.36, 0.6, bw.noise(X, Y, 0.02, 72, 4))))
 X, Y = bw.grid(0, 0.6, 0, 0.04, 20, 240)
 rd = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#45484b")
-lay_in(TRIM["rod"], bw.over(rd, bw.srgb("#6f4526"), 0.7 * bw.ease(0.52, 0.64, bw.noise(X, Y, 0.05, 73, 4))))
+lay_in(TRIM["rod"], bw.over(rd, bw.srgb("#6d6e70"), 0.25 * bw.ease(0.52, 0.64, bw.noise(X, Y, 0.05, 73, 4))))
 PAINT_PIC = image("FoodDrumPaint", np.clip(PAINT, 0, 1).astype(np.float32))
 
 M = {

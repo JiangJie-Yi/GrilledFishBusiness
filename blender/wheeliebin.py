@@ -34,8 +34,9 @@ Item 1863 (the owner's, 2026-12-24: 「垃圾桶的材質感、舊化感得出�
 feet and the handle were grey because their plain colours, written as a screen shows them, were taken for linear light (#202022 drawn as #636366);
 painted now, they come out as written. Used bins, each its own way (binwear.py): the tub's, the lid's and the small parts' pictures one picture
 (WheelieAtlas), a cell of it for each bin's tub in its own colour (the game moves the tub's places in the picture to its bin's cell: BODY_CELL,
-LID_CELL), with the sun's bleach, mud up from the ground, rain down from the rim, white where it's rubbed; the stickers faded, scratched, a
-corner of each come unstuck and curling. The tub: a taller rim, gussets under it, three ribs up each side; the wheels turned (a tyre, its rim let
+LID_CELL), a shade bleached toward the rim, dust at the foot, a few fine scores (item 1892, the owner's 「舊化感太強了，看起來就像廢墟」: it was
+muddy a third of the way up, rubbed white at every edge, rust and sauce run down it, its stickers nicked and one corner curling: now they lie
+flat and whole). The tub: a taller rim, gussets under it, three ribs up each side; the wheels turned (a tyre, its rim let
 in, a hub cap); a foot pedal under its front ("WheeliePedal", its origin on its pivot: the game treads it down as the lid goes up).
 
 Run:
@@ -220,10 +221,11 @@ ATLAS = np.zeros((AW, AW, 3), np.float32)
 # (the plastic as the game drew it: the tint over a grey, .70 on the screen; so its darker and paler coats are measured from what it was)
 plastic = lambda k: bw.to_srgb(bw.to_lin(bw.srgb(TINTS[k])) * float(bw.to_lin(np.float32(0.70))))      # noqa: E731
 MUD, GRIT, PALE = bw.srgb("#7b6749"), bw.srgb("#4b4236"), bw.srgb("#e9e7e0")
-# (each bin's own wear: how bleached, how high the mud's thrown and how thick, how many runs of rain, how scored, how rubbed)
-WEAR = [dict(k=11, fade=0.30, high=0.24, mud=0.72, many=0.50, n=9, rub=0.55),
-        dict(k=42, fade=0.62, high=0.40, mud=0.92, many=0.42, n=17, rub=0.95),
-        dict(k=73, fade=0.42, high=0.30, mud=0.80, many=0.68, n=13, rub=0.72)]
+# (each bin's own wear: how bleached, how high the dust's thrown and how thick, how many runs of rain, how scored, how rubbed; item 1892: in
+# daily use, not left out for years: about half of what they were, the dust a third as high)
+WEAR = [dict(k=11, fade=0.17, high=0.11, mud=0.42, many=0.42, n=6, rub=0.30),
+        dict(k=42, fade=0.28, high=0.15, mud=0.50, many=0.40, n=10, rub=0.46),
+        dict(k=73, fade=0.21, high=0.13, mud=0.46, many=0.46, n=8, rub=0.38)]
 MOULD_Y, MOULD_H = 0.664, 0.034               # (the moulded word's place on the shoulder's flare, its letters' height: its quad below)
 
 
@@ -244,7 +246,7 @@ def tub_cell(kind):
         edge = half_x(Y, 1 + side)
         pic = np.zeros((h, 256, 3), np.float32) + base
         # (its moulding's grain and where it cooled unevenly: a shade either way)
-        pic *= (0.95 + 0.10 * bw.noise(X, Y, 0.16, kk, 4))[..., None]
+        pic *= (0.97 + 0.06 * bw.noise(X, Y, 0.16, kk, 4))[..., None]
         pic = bw.faded(pic, X, Y, kk + 1, much=w["fade"])
         dark = np.zeros_like(X)
         if side == 0:
@@ -264,10 +266,10 @@ def tub_cell(kind):
         pic *= (1 - dark)[..., None]
         # (rain: down from the rim, and from the shoulder's edge; grey on the lighter two, the navy one's paler than it: limescale)
         run = np.maximum(bw.rain(X, Y, 0.957, kk + 2, 0.42, 0.011, w["many"]), 0.8 * bw.rain(X, Y, 0.70, kk + 3, 0.34, 0.013, w["many"]))
-        pic = bw.over(pic, bw.srgb("#aab0b4") if kind == 0 else GRIT, run * (0.30 if kind == 0 else 0.42))
+        pic = bw.over(pic, bw.srgb("#aab0b4") if kind == 0 else GRIT, run * (0.16 if kind == 0 else 0.20))
         # (scored, mostly where it's dragged and stacked: its lower half and its shoulder)
         s_ = np.maximum(bw.scratches(X, Y, kk + 4, w["n"], (-0.24, 0.24, 0.10, 0.60)), bw.scratches(X, Y, kk + 6, w["n"] // 2, (-0.26, 0.26, 0.64, 0.78), lean=0.2))
-        pic = bw.over(pic, PALE, s_ * 0.55)
+        pic = bw.over(pic, PALE, s_ * 0.42)
         # (rubbed pale: the rim's edge, the shoulder's, its corners, the channel's edges (the truck's comb))
         rub = np.maximum(0.7 * bw.rubbed(Y - 0.999, X, Y, kk + 7, 0.005, w["rub"]), 0.8 * bw.rubbed(Y - 0.700, X, Y, kk + 8, 0.006, w["rub"]))
         rub = np.maximum(rub, 0.75 * bw.rubbed(edge - 0.007 - np.abs(X), X, Y, kk + 9, 0.006, w["rub"]))
@@ -275,74 +277,49 @@ def tub_cell(kind):
             rub = np.maximum(rub, (Y > 0.12) * (Y < 0.56) * bw.rubbed(CH_OUT - np.abs(X), X, Y, kk + 10, 0.005, w["rub"]))
         else:
             for z in RIB_Z:
-                rub = np.maximum(rub, 0.9 * (Y > RIB_Y[0]) * (Y < RIB_Y[1]) * (np.abs(X - z) < RIB_W + 0.001) * (bw.noise(X, Y, 0.05, kk + 12, 4) > 0.62 - 0.12 * w["rub"]))
-        pic = bw.over(pic, base * 0.35 + PALE * 0.65, rub * 0.72)
-        # (each its own marks)
-        if kind == 0:
-            pic = bw.over(pic, PALE, 0.5 * bw.stain(X, Y, -0.12 if side else 0.17, 0.46, 0.05, 0.012, kk) * (bw.noise(X, Y, 0.01, kk, 2) > 0.42))
-        elif kind == 1:
-            if side == 0:
-                for cx, L in ((-0.085, 0.17), (0.07, 0.11), (0.092, 0.20)):       # (the lift bar's rust, washed down)
-                    pic = bw.over(pic, bw.srgb("#8a4a1c"), 0.62 * bw.drip(X, Y, cx, 0.335, L, 0.0045, kk + cx * 100))
-            pic = bw.over(pic, bw.srgb("#6a4a24"), 0.5 * bw.drip(X, Y, 0.19, 0.957, 0.23, 0.004, 3.1))
-        else:
-            for cx, L in ((-0.20, 0.30), (-0.17, 0.16), (0.23, 0.22)):            # (the last of the wine and the soy sauce, run down it)
-                pic = bw.over(pic, bw.srgb("#3a1f1c"), 0.6 * bw.drip(X, Y, cx, 0.957, L, 0.0042, kk + cx * 60))
-            pic = bw.over(pic, bw.srgb("#5d6b3a"), 0.6 * bw.ease(0.50, 0.62, bw.noise(X, Y, 0.06, kk + 20, 4)) * (1 - bw.ease(0.08, 0.20, Y)))
+                rub = np.maximum(rub, 0.6 * (Y > RIB_Y[0]) * (Y < RIB_Y[1]) * bw.rubbed((np.abs(X - z) - RIB_W) * 0.5, X, Y, kk + 12, 0.004, w["rub"]))
+        pic = bw.over(pic, base * 0.45 + PALE * 0.55, rub * 0.55)
+        # (each its own mark: a scuff where it's been bumped)
+        cx, cy = ((0.17, 0.46), (-0.15, 0.31), (0.13, 0.53))[kind]
+        pic = bw.over(pic, PALE, 0.30 * bw.stain(X, Y, -0.7 * cx if side else cx, cy, 0.05, 0.012, kk) * (bw.noise(X, Y, 0.01, kk, 2) > 0.42))
         pic = bw.over(pic, MUD, bw.mud(X, Y - FOOT_Y, kk + 30, w["high"], w["mud"]))
-        # (the shade under the curled corner of its sticker, below)
-        if side == 0:
-            cx, cy = CURL_AT[kind]
-            pic *= (1 - 0.35 * np.exp(-(np.hypot(X - cx, Y - cy) / 0.022) ** 2))[..., None]
         cell[UP_ROWS[0]:UP_ROWS[1], side * 256:(side + 1) * 256] = pic
     X, Y = bw.grid(-0.32, 0.32, -0.32, 0.32, TOP_ROWS[1] - TOP_ROWS[0], 512)
     top = np.zeros(X.shape + (3,), np.float32) + base
-    top = bw.over(top, base * 0.4 + PALE * 0.6, 0.6 * bw.ease(0.45, 0.62, bw.noise(X, Y, 0.05, k + 50, 4)))
-    cell[TOP_ROWS[0]:TOP_ROWS[1]] = bw.over(top, GRIT, 0.45 * bw.ease(0.5, 0.7, bw.noise(X, Y, 0.09, k + 51, 4)))
-    # (the inner walls: darker down into it, stained)
+    top = bw.over(top, base * 0.4 + PALE * 0.6, 0.20 * bw.ease(0.45, 0.62, bw.noise(X, Y, 0.05, k + 50, 4)))
+    cell[TOP_ROWS[0]:TOP_ROWS[1]] = bw.over(top, GRIT, 0.12 * bw.ease(0.5, 0.7, bw.noise(X, Y, 0.09, k + 51, 4)))
+    # (the inner walls: darker down into it, a little stained)
     X, Y = bw.grid(0, 2.2, 0, 1, IN_ROWS[1] - IN_ROWS[0] + 4, 512)
     inn = np.zeros(X.shape + (3,), np.float32) + base * 0.9
     inn *= np.select([Y > 0.66, Y > 0.33], [0.95, 0.68], 0.42)[..., None].astype(np.float32)
-    cell[:IN_ROWS[1] + 4] = bw.over(inn, GRIT, 0.6 * bw.ease(0.45, 0.65, bw.noise(X, Y * 0.3, 0.12, k + 52, 4)))
+    cell[:IN_ROWS[1] + 4] = bw.over(inn, GRIT, 0.3 * bw.ease(0.45, 0.65, bw.noise(X, Y * 0.3, 0.12, k + 52, 4)))
     return cell
 
 
-# (the geometry the picture must know: the ribs up each side (their places along z, their height, half width), where each sticker curls)
+# (the geometry the picture must know: the ribs up each side (their places along z, their height, half width))
 RIB_Z, RIB_Y, RIB_W, RIB_OUT = (-0.145, 0.0, 0.145), (0.10, 0.585), 0.012, 0.009
-CURL = [(1, 0), (0, 1), (0, 0)]               # (each kind's: right or left, top or foot)
-CURL_AT = [((0.185 if a else -0.185), (0.925 if b else 0.755)) for a, b in CURL]
 for kind in range(3):
     x0, y0 = BODY_CELL[kind]
     ATLAS[y0:y0 + 512, x0:x0 + 512] = tub_cell(kind)
 
 
-# ---- the lids, 256 each (seen from above over x -0.32 to 0.32 and z -0.34 to 0.36): a charcoal plastic, the sun's grey and the dust on it,
-# washed off in rings where the rain stood on the raised panel, clean where a hand takes its lip, scored by what's been put down on it
+# ---- the lids, 256 each (seen from above over x -0.32 to 0.32 and z -0.34 to 0.36): a charcoal plastic, a little dust on it, clean where a hand
+# takes its lip, scored a time or two by what's been put down on it (item 1892: no rings of standing rain, nothing a bird's left)
 def lid_cell(kind):
     k = WEAR[kind]["k"] + 100
     X, Z = bw.grid(-0.32, 0.32, -0.34, 0.36, 256, 256)
     base = bw.srgb("#2b2c2f")
     pic = np.zeros((256, 256, 3), np.float32) + base
-    pic *= (0.92 + 0.16 * bw.noise(X, Z, 0.2, k, 4))[..., None]
+    pic *= (0.97 + 0.06 * bw.noise(X, Z, 0.2, k, 4))[..., None]
     box = np.maximum(np.abs(X) - 0.20, np.abs(Z) - 0.19)
     pic = np.where((np.abs(box) < 0.006)[..., None], pic * 0.62, pic)
     dust = bw.ease(0.36, 0.66, bw.noise(X, Z, 0.17, k + 1, 5)) * (0.55 + 0.45 * (box < 0))
-    pic = bw.over(pic, bw.srgb("#9a9385"), dust * (0.26, 0.42, 0.33)[kind])
-    # (where the rain stood: a tide line round each pool)
-    for q in range(3):
-        cx, cz, rr = (-0.09, 0.08, 0.02)[q] + 0.03 * kind, (0.05, -0.08, 0.12)[q], (0.075, 0.055, 0.04)[q]
-        d = np.hypot((X - cx) * 0.8, Z - cz) - rr * (0.75 + 0.6 * bw.noise(X, Z, 0.08, k + 5 + q, 3))
-        pic = np.where((d < -0.003)[..., None], pic * 0.86, pic)
-        pic = bw.over(pic, bw.srgb("#a8a295"), 0.42 * (np.abs(d) < 0.0024) * bw.ease(0.34, 0.56, bw.noise(X, Z, 0.06, k + 15 + q, 3)))
-    pic = bw.over(pic, bw.srgb("#8f8f90"), 0.7 * bw.scratches(X, Z, k + 9, 14 + 6 * kind, (-0.27, 0.27, -0.27, 0.3), (0.03, 0.14)))
+    pic = bw.over(pic, bw.srgb("#9a9385"), dust * (0.13, 0.20, 0.16)[kind])
+    pic = bw.over(pic, bw.srgb("#8f8f90"), 0.42 * bw.scratches(X, Z, k + 9, 7 + 2 * kind, (-0.27, 0.27, -0.27, 0.3), (0.03, 0.14)))
     ex = np.minimum(LID_HALF - np.abs(X), np.minimum(Z + 0.31, 0.337 - Z))
-    pic = bw.over(pic, bw.srgb("#84858a"), 0.75 * bw.rubbed(ex, X, Z, k + 10, 0.008, 0.8))
+    pic = bw.over(pic, bw.srgb("#84858a"), 0.50 * bw.rubbed(ex, X, Z, k + 10, 0.007, 0.45))
     # (its front edge, where it's taken hold of: rubbed smooth, dark with hands)
-    pic = bw.over(pic, bw.srgb("#1d1e20"), 0.75 * np.exp(-((X - 0.05) / 0.09) ** 4 - ((Z - 0.318) / 0.030) ** 4))
-    if kind == 1:
-        # (a bird's been)
-        b = bw.stain(X, Z, -0.12, -0.12, 0.022, 0.016, k)
-        pic = bw.over(bw.over(pic, bw.srgb("#e6e4da"), (b > 0.01) * 0.95), bw.srgb("#5b5a4a"), (np.hypot(X + 0.118, Z + 0.121) < 0.006) * 0.9)
+    pic = bw.over(pic, bw.srgb("#1d1e20"), 0.45 * np.exp(-((X - 0.05) / 0.09) ** 4 - ((Z - 0.318) / 0.030) ** 4))
     return pic
 
 
@@ -370,31 +347,31 @@ X, Y = bw.grid(-0.1, 0.1, -0.1, 0.1, 96, 96)
 R_ = np.hypot(X, Y)
 wp = bw.tyre_side(X, Y, 0.060, WHEEL_R, 9)
 hub = np.zeros_like(wp) + bw.srgb("#a4a7a9")
-for q in range(5):      # (its rim, pressed steel let in: five holes, a hub cap, rust round the edge)
+for q in range(5):      # (its rim, pressed steel let in: five holes, a hub cap, a little road dust round the edge)
     a = 2 * math.pi * q / 5
     hub = bw.over(hub, bw.srgb("#1a1a1b"), (np.hypot(X - 0.036 * math.cos(a), Y - 0.036 * math.sin(a)) < 0.0095).astype(np.float32))
-hub = bw.over(hub, bw.srgb("#7a4a26"), 0.75 * bw.ease(0.045, 0.060, R_) * bw.ease(0.35, 0.6, bw.noise(X, Y, 0.02, 8, 3)))
+hub = bw.over(hub, bw.srgb("#75654e"), 0.22 * bw.ease(0.045, 0.060, R_) * bw.ease(0.35, 0.6, bw.noise(X, Y, 0.02, 8, 3)))
 hub = np.where((R_ < 0.019)[..., None], bw.srgb("#6f7376"), hub)
 trim("wheel", np.where((R_ < 0.060)[..., None], hub, wp))
 X, Y = bw.grid(0, 0.30, 0, 0.09, 44, 148)
 dk = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#262729")
-trim("dark", bw.over(bw.over(dk, bw.srgb("#7d7468"), 0.35 * bw.ease(0.5, 0.7, bw.noise(X, Y, 0.05, 21, 4))), bw.srgb("#77787a"), 0.6 * bw.scratches(X, Y, 22, 9, (0, 0.3, 0, 0.09))))
+trim("dark", bw.over(bw.over(dk, bw.srgb("#7d7468"), 0.14 * bw.ease(0.5, 0.7, bw.noise(X, Y, 0.05, 21, 4))), bw.srgb("#77787a"), 0.35 * bw.scratches(X, Y, 22, 4, (0, 0.3, 0, 0.09))))
 X, Y = bw.grid(-0.21, 0.21, 0, 0.1, 44, 148)
 # (the handle: black, its middle rubbed to a pale grey by the hands that wheel it)
 gp = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#28292b")
-gp = bw.over(gp, bw.srgb("#a5a5a2"), 0.85 * np.exp(-(X / 0.12) ** 4) * bw.ease(0.36, 0.62, bw.noise(X, Y, 0.035, 25, 4)))
+gp = bw.over(gp, bw.srgb("#a5a5a2"), 0.48 * np.exp(-(X / 0.12) ** 4) * bw.ease(0.36, 0.62, bw.noise(X, Y, 0.035, 25, 4)))
 trim("grip", gp)
 X, Y = bw.grid(0, 0.5, 0, 0.06, 32, 252)
 st_ = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#aeb2b4")
 st_ = bw.over(st_, bw.srgb("#7c8184"), (Y < 0.02) * 0.6)
-trim("steel", bw.over(st_, bw.srgb("#87502a"), 0.6 * bw.ease(0.58, 0.68, bw.noise(X, Y, 0.03, 27, 4))))
+trim("steel", bw.over(st_, bw.srgb("#7c8184"), 0.25 * bw.ease(0.58, 0.68, bw.noise(X, Y, 0.03, 27, 4))))
 X, Y = bw.grid(-0.075, 0.075, 0, 0.1, 78, 104)
 # (the pedal: black, its ribs across it, worn grey where the foot goes, mud in the grooves)
 pd = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#232426")
 rib = np.abs(((Y / 0.0145) % 1.0) - 0.5) < 0.24
-pd = bw.over(pd, MUD, (~rib) * 0.5 * bw.ease(0.4, 0.6, bw.noise(X, Y, 0.03, 31, 3)))
+pd = bw.over(pd, MUD, (~rib) * 0.18 * bw.ease(0.4, 0.6, bw.noise(X, Y, 0.03, 31, 3)))
 pd = bw.over(pd, bw.srgb("#3d3e41"), rib * 1.0)
-trim("pedal", bw.over(pd, bw.srgb("#b4b3ae"), rib * 0.8 * np.exp(-((X + 0.01) / 0.042) ** 4 - ((Y - 0.066) / 0.030) ** 4) * bw.ease(0.3, 0.55, bw.noise(X, Y, 0.02, 32, 3))))
+trim("pedal", bw.over(pd, bw.srgb("#b4b3ae"), rib * 0.55 * np.exp(-((X + 0.01) / 0.042) ** 4 - ((Y - 0.066) / 0.030) ** 4) * bw.ease(0.3, 0.55, bw.noise(X, Y, 0.02, 32, 3))))
 BODY_PIC = image("wheelie_atlas", np.clip(ATLAS, 0, 1).astype(np.float32))
 
 # ---- what's in each (item 1177): one picture 1024 x 512. Its top half: the layer of things under the solid ones, a 256 square cell for each
@@ -772,27 +749,20 @@ MOULD_CELL = (SW + (SW - MOULD_BOX[0] * MOULD_PPM) / 2, SH + (SH - MOULD_BOX[1] 
 
 
 def worn(st, kind):
-    """(item 1863) a sticker that's been out in the weather, each kind its own: bleached (its red and blue paler, the paper yellowed), water
-    drawn in at its foot, scored through to the paper, grime along its edges, its corners rounded and a nick or two out of its edge"""
+    """(item 1863) a sticker that's been out in the weather, each kind its own: a shade bleached, the paper a little yellowed, a touch of dust
+    along its edges, a fine score or two, its corners rounded (item 1892: no water drawn in, no nicks, none of its print rubbed off)"""
     k = 300 + 17 * kind
     X, Y = bw.grid(0, LBL_W, 0, LBL_H, SH, SW)
     grey = st.mean(-1, keepdims=True)
-    f = np.array((0.16, 0.36, 0.25))[kind] * (0.6 + 0.8 * bw.noise(X, Y, 0.16, k, 3))[..., None]
+    f = np.array((0.07, 0.15, 0.11))[kind] * (0.6 + 0.8 * bw.noise(X, Y, 0.16, k, 3))[..., None]
     st = st * (1 - f) + (grey * 0.45 + bw.srgb("#efe9d8") * 0.55) * f
-    st = bw.over(st, bw.srgb("#d8c79c"), 0.30 * bw.ease(0.4, 0.75, bw.noise(X, Y, 0.09, k + 1, 4)))
+    st = bw.over(st, bw.srgb("#d8c79c"), 0.14 * bw.ease(0.4, 0.75, bw.noise(X, Y, 0.09, k + 1, 4)))
     d = np.minimum(np.minimum(X, LBL_W - X), np.minimum(Y, LBL_H - Y))
-    st = bw.over(st, bw.srgb("#6d614c"), 0.55 * np.exp(-d / 0.006) * bw.ease(0.3, 0.6, bw.noise(X, Y, 0.03, k + 2, 4)))
-    st = bw.over(st, bw.srgb("#7d6f55"), 0.40 * bw.rain(X, Y, LBL_H, k + 3, 0.16, 0.012, 0.30 + 0.12 * kind))
-    st = bw.over(st, bw.srgb("#f3f0e6"), 0.85 * bw.scratches(X, Y, k + 4, 7 + 4 * kind, (0.02, 0.38, 0.02, 0.19), (0.02, 0.10), 0.0009))
-    rub = (bw.noise(X, Y, 0.028, k + 5, 4) > 0.735 - 0.02 * kind) * (d < 0.05)
-    st = bw.over(st, bw.srgb("#efeadc"), rub * 0.9)
+    st = bw.over(st, bw.srgb("#6d614c"), 0.26 * np.exp(-d / 0.005) * bw.ease(0.3, 0.6, bw.noise(X, Y, 0.03, k + 2, 4)))
+    st = bw.over(st, bw.srgb("#f3f0e6"), 0.50 * bw.scratches(X, Y, k + 4, 3 + kind, (0.02, 0.38, 0.02, 0.19), (0.02, 0.08), 0.0009))
     r_ = LBL_R
     qx, qy = np.maximum(np.abs(X - LBL_W / 2) - (LBL_W / 2 - r_), 0), np.maximum(np.abs(Y - LBL_H / 2) - (LBL_H / 2 - r_), 0)
     a = np.clip((r_ - np.hypot(qx, qy)) / 0.0012 + 0.5, 0, 1)
-    for q in range(2 + kind):      # (nicks torn out of its edge)
-        rng_ = np.random.default_rng(k + 60 + q)
-        nx, ny = rng_.uniform(0.05, 0.35), (0.0, LBL_H)[int(rng_.random() < 0.4)]
-        a = a * np.clip((np.hypot((X - nx) / 1.7, Y - ny) - rng_.uniform(0.003, 0.008) * (0.7 + 0.9 * bw.noise(X, Y, 0.008, k + q, 2))) / 0.0012 + 0.5, 0, 1)
     return st.astype(np.float32), a.astype(np.float32)
 
 
@@ -1135,29 +1105,18 @@ for kind in range(3):
     uvl = bm.loops.layers.uv.new()
     x0, x1, yb, yt, r = -LBL_W / 2, LBL_W / 2, LBL_Y - LBL_H / 2, LBL_Y + LBL_H / 2, LBL_R
     assert yb > LEVELS[2][0] and yt < LEVELS[3][0] - 0.015 and x1 < LEVELS[2][1] / 2 - CORNER_R, "the sticker off the front's flat"
-    # (item 1863: its corners rounded in its picture, not its shape; one corner come unstuck, folded up off the bin over a line across it)
-    a, b = CURL[kind]
-    xc, yc = (x1 if a else x0), (yt if b else yb)
-    sx, sy = (-1 if a else 1), (-1 if b else 1)
-    fx, fy = xc + sx * 0.062, yc + sy * 0.050
-    xo, yo = (x0 if a else x1), (yb if b else yt)
-    at = lambda x, y, out=0.0: P(x, y, size_at(y)[1] / 2 + LBL_OUT + out)      # noqa: E731
-    v = {k: bm.verts.new(at(*q)) for k, q in dict(o=(xo, yo), oy=(xo, yc), f=(fx, yc), fo=(fx, yo), s=(xc, fy), so=(xc, yo)).items()}
-    # (the curl: lifted along its middle a little, its tip well up and back in over the sticker)
-    mid = bm.verts.new(at(xc + sx * 0.031, yc, 0.004)), bm.verts.new(at(xc, yc + sy * 0.025, 0.004))
-    tip = bm.verts.new(at(xc + sx * 0.008, yc + sy * 0.007, 0.017))
-    flat = {v["o"]: (xo, yo), v["oy"]: (xo, yc), v["f"]: (fx, yc), v["fo"]: (fx, yo), v["s"]: (xc, fy), v["so"]: (xc, yo),
-            mid[0]: (xc + sx * 0.031, yc), mid[1]: (xc, yc + sy * 0.025), tip: (xc, yc)}
-    faces = [bm.faces.new(q) for q in ((v["o"], v["oy"], v["f"], v["fo"]), (v["fo"], v["f"], v["s"], v["so"]), (v["f"], mid[0], mid[1], v["s"]), (mid[0], tip, mid[1]))]
+    # (item 1863: its corners rounded in its picture, not its shape; item 1892: flat and whole, one face)
+    at = lambda x, y: P(x, y, size_at(y)[1] / 2 + LBL_OUT)      # noqa: E731
+    flat = {bm.verts.new(at(*q)): q for q in ((x0, yb), (x1, yb), (x1, yt), (x0, yt))}
     c0, r0 = (kind % 2) * SW, (kind // 2) * SH
-    for f in faces:
-        f.normal_update()
-        if f.normal.dot(P(0, 0, 1)) < 0:
-            f.normal_flip()
-        for lp in f.loops:
-            fx_, fy_ = flat[lp.vert]
-            uu, vv = (fx_ - x0) / (x1 - x0), (fy_ - yb) / (yt - yb)
-            lp[uvl].uv = ((c0 + 2 + uu * (SW - 4)) / ATLAS_W, band_v((r0 + 2 + vv * (SH - 4)) / AT_H))
+    f = bm.faces.new(list(flat))
+    f.normal_update()
+    if f.normal.dot(P(0, 0, 1)) < 0:
+        f.normal_flip()
+    for lp in f.loops:
+        fx_, fy_ = flat[lp.vert]
+        uu, vv = (fx_ - x0) / (x1 - x0), (fy_ - yb) / (yt - yb)
+        lp[uvl].uv = ((c0 + 2 + uu * (SW - 4)) / ATLAS_W, band_v((r0 + 2 + vv * (SH - 4)) / AT_H))
     add_mould(bm, uvl)
     link(f"WheelieLabel{kind}", bm, M["labels"], smooth=False)
 

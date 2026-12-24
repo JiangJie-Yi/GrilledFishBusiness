@@ -3,6 +3,9 @@
 worn alike. Every coat is a mask 0..1 worked out from where each texel is on the thing in metres (`X` across, `Y` up from the ground), its
 edges firm (the shop's pictures are flat tones, not airbrushed), and only where that wear comes from: mud from the ground up, rain down from the
 rim, bare white where hands, lids and the truck's comb rub, a shadow in the corners. No normal maps: the room's toon light shows none of it.
+Item 1892 (the owner's, the same day: 「他的舊化感太強了，看起來就像廢墟那種感覺……就是以一般正常使用的程度就好」): bins in daily use, hosed down when the
+shop shuts: their colour whole and a shade paler high up, a little dust at the foot, a few fine scores, pale only where they're taken hold of.
+No rust runs, no dried spills, nothing torn: each coat thin enough that the colour under it's never lost.
 """
 import numpy as np
 
@@ -107,9 +110,9 @@ def scratches(X, Y, k, n, box, long=(0.02, 0.09), wide=0.0011, lean=0.5):
 
 
 def rubbed(d, X, Y, k, wide=0.006, much=0.6):
-    """worn pale along an edge: `d` how far each place is from it (m), broken up along it"""
+    """worn pale along an edge: `d` how far each place is from it (m), broken up along it (`much` 0 next to none of its length, 1 most of it)"""
     n = noise(X, Y, 0.045, k, 4)
-    a = np.clip((n - 0.56 + 0.13 * much) / 0.16, 0, 1)          # (here and there along it: nothing between, widest where it's worst)
+    a = np.clip((n - 0.72 + 0.30 * much) / 0.16, 0, 1)          # (here and there along it: nothing between, widest where it's worst)
     return np.clip((wide * 1.5 * a - np.abs(d)) / 0.0018 + 0.3, 0, 1) * (a > 0)
 
 
@@ -146,7 +149,7 @@ def rubber(h, w, k, blocks=26):
     side = np.where(Y > 0.5, X + 0.5, X) % 1.0
     block = (np.abs(side - 0.5) < 0.36) & (np.abs(Y - 0.5) > 0.05)
     pic = over(pic, srgb("#2a2a2d"), block.astype(np.float32))
-    return over(pic, srgb("#6d5c46"), (~block) * ease(0.45, 0.6, noise(X, Y, 1.5, k, 3)) * 0.6)
+    return over(pic, srgb("#6d5c46"), (~block) * ease(0.45, 0.6, noise(X, Y, 1.5, k, 3)) * 0.3)
 
 
 def tyre_side(X, Y, r0, r1, k):
@@ -154,4 +157,4 @@ def tyre_side(X, Y, r0, r1, k):
     r = np.hypot(X, Y)
     pic = np.zeros(X.shape + (3,), np.float32) + srgb("#1e1e20")
     pic = over(pic, srgb("#303033"), ((np.abs(r - (r0 + 0.62 * (r1 - r0))) < 0.0022)).astype(np.float32))
-    return over(pic, srgb("#75654e"), ease(0.5, 0.72, noise(X, Y, 0.03, k, 3)) * 0.35)
+    return over(pic, srgb("#75654e"), ease(0.5, 0.72, noise(X, Y, 0.03, k, 3)) * 0.16)
