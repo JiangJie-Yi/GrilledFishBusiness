@@ -17,7 +17,8 @@ import { WallFan } from './decor/wallFan'
 import { WallSigns } from './dining/wallSigns'
 import { ToiletPanel, ToiletHit, ToiletDoor, WC_T, WC_PLAQUE_W, WING_PLASTER } from './dining/wc'
 import { ElecMeter, METER_K } from '@/shops/grill/decor/meters'
-import { WaterDispenser, DISP_BACK, DISP_MID, DISP_SCALE, DISP_TOP } from '@/shops/grill/decor/waterDispenser'
+import { LooseCups } from '@/shops/grill/decor/looseCups'
+import { WaterDispenser, CUP_SCALE, DISP_BACK, DISP_MID, DISP_SHIFT, DISP_TOP } from '@/shops/grill/decor/waterDispenser'
 import { ServedCups } from '@/shops/grill/decor/servedCups'
 import { CupBin, CupTube } from '@/shops/grill/decor/cupTube'
 import { STORE_POST, STORE_OPEN_TOP, STORE_ROD_TOP, StoreRoom } from './dining/storeRoom'
@@ -205,7 +206,7 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
   // there, against the wall between the drinks fridges and the men's room's doorway; it and what was its cups' stand together under the print's
   // middle (the stand on its right, DISP_MID of its metres off its middle), its top 22 under the print)
   const koiZ = hang.find((h) => h.print === 'koi')?.z
-  const dispZ = koiZ === undefined ? undefined : koiZ + nudgeArt(koiZ) - DISP_MID * DISP_SCALE
+  const dispZ = koiZ === undefined ? undefined : koiZ + nudgeArt(koiZ) - DISP_MID * CUP_SCALE
   // (item 1777: a 20 L bottle on the dispenser now, upturned, its foot DISP_TOP up, 7 above where the print's frame came down to: that print
   // alone hung higher, its middle halfway between the bottle's top and the frieze's foot (5 clear of each), as a shop re-hangs the picture
   // over a water dispenser; the dispenser stays where the owner put it, the other pictures along the wall as they were)
@@ -425,7 +426,7 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
         {elecAt && <Movable id="elecmeter" label="電表"><group position={elecAt} scale={METER_K}><Suspense fallback={null}><ElecMeter /></Suspense></group></Movable>}
         {dispZ !== undefined && (
           <Movable id="waterdisp" label="飲水機" ground={0}>
-            <group position={[-DISP_BACK, 0, dispZ]} rotation-y={-Math.PI / 2}><Suspense fallback={null}><WaterDispenser /></Suspense><Suspense fallback={null}><ServedCups /></Suspense></group>
+            <group position={[-DISP_BACK, 0, dispZ + DISP_SHIFT]} rotation-y={-Math.PI / 2}><Suspense fallback={null}><WaterDispenser /></Suspense><Suspense fallback={null}><ServedCups /><LooseCups /></Suspense></group>
           </Movable>
         )}
         {/* (item 1792, the owner's 「杯子要像台灣小吃那樣，從牆壁上取」: the paper cups' tube on the wall to the dispenser's left (item 1808: CUP_TUBE_X
@@ -434,12 +435,12 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
             out from the wall) */}
         {dispZ !== undefined && (
           <Movable id="cuptube" label="紙杯架">
-            <group position={[-0.001, CUP_TUBE_Y, dispZ + CUP_TUBE_X * DISP_SCALE]} rotation-y={-Math.PI / 2}><Suspense fallback={null}><CupTube /></Suspense></group>
+            <group position={[-0.001, CUP_TUBE_Y, dispZ + CUP_TUBE_X * CUP_SCALE]} rotation-y={-Math.PI / 2}><Suspense fallback={null}><CupTube /></Suspense></group>
           </Movable>
         )}
         {dispZ !== undefined && (
           <Movable id="cupbin" label="紙杯回收桶" ground={0}>
-            <group position={[-CUP_BIN_Z * DISP_SCALE, 0, dispZ + CUP_BIN_X * DISP_SCALE]} rotation-y={-Math.PI / 2}><Suspense fallback={null}><CupBin /></Suspense></group>
+            <group position={[-CUP_BIN_Z * CUP_SCALE, 0, dispZ + CUP_BIN_X * CUP_SCALE]} rotation-y={-Math.PI / 2}><Suspense fallback={null}><CupBin /></Suspense></group>
           </Movable>
         )}
       </group>

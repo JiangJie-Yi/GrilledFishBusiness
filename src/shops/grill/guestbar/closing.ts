@@ -38,7 +38,7 @@ export const TO_SINK: ReadonlySet<string> = new Set(['clearBack', 'chSinkGo', 'c
  * served at (GuestBar3D's SERVER_SPEED) */
 export const OFF_AFTER = 0.3, OFF_STEP = 2.1
 /** out of the stock room along its lane to somewhere on the floor: whoever has the lane lets go of it once they're past the aisle before its doorway */
-export const OFF_LANE: ReadonlySet<string> = new Set(['sweepGo', 'tidyGo', 'mopGo', 'mopTidyGo', 'back', 'strayGo', 'prepGo', 'stoolGo', 'closeGo'])
+export const OFF_LANE: ReadonlySet<string> = new Set(['sweepGo', 'tidyGo', 'mopGo', 'mopTidyGo', 'back', 'strayGo', 'cupGo', 'prepGo', 'stoolGo', 'closeGo'])
 
 /** the floor winding the bar up, each frame: whether it is; how many places somebody's at yet; how many plates left there aren't in the bins and the sink yet */
 export const WINDING = keep(import.meta.hot, 'WINDING', { on: false, at: 0, sat: 0, scraps: 0 })

@@ -10,7 +10,7 @@ import { feature, scenario } from './bdd'
 
 // (item 1810, the owner's 「倉庫若有飲水機水桶，要實際畫上，然後記得，只要是可以互動的物件，均有邊線。」)
 // (the staff's size in the room, a bottle's height and radius in the room: guestbar/fixedSizes, waterDispenser.glb at DISP_SCALE)
-const STAFF = 0.8227, H = 0.33, R = 0.1076
+const STAFF = 0.8227, H = 0.363, R = 0.1184
 type P = [number, number]
 type Box = { name: string; out: P; up: P }
 /** a bottle at a moment of being taken off place `k`: its section's corners out from the wall and up (the room's), and him: how far out he stands */
@@ -37,9 +37,9 @@ function gap(q: ReturnType<typeof at>, b: Box) {
 /** what's by each place's way out (item 1820's rack on the floor, two by two: blender/jugrack.py): its own bars, the other tier's, the bottle in
  * that tier in its column (its body, its neck), the shelf on top with the spare candles, the floor */
 const LOW = RACK_PLACES[0].y, HIGH = RACK_PLACES[2].y
-const bars = (y: number, name: string): Box => ({ name, out: [0.03, 0.272], up: [y - 0.1303, y - 0.1143] })
-const lying = (y: number, name: string): Box[] => [{ name, out: [0.012, 0.28], up: [y - R, y + R] }, { name: name + '的瓶口', out: [0.28, 0.342], up: [y - 0.03, y + 0.03] }]
-const SHELF: Box = { name: '頂板', out: [0.008, 0.252], up: [0.542, 0.572] }, FLOOR: Box = { name: '地板', out: [-1, 2], up: [-0.1, 0] }
+const bars = (y: number, name: string): Box => ({ name, out: [0.03, 0.272], up: [y - 0.142, y - 0.126] })
+const lying = (y: number, name: string): Box[] => [{ name, out: [0.012, 0.307], up: [y - R, y + R] }, { name: name + '的瓶口', out: [0.307, 0.375], up: [y - 0.033, y + 0.033] }]
+const SHELF: Box = { name: '頂板', out: [0.008, 0.252], up: [0.583, 0.613] }, FLOOR: Box = { name: '地板', out: [-1, 2], up: [-0.1, 0] }
 const LOW_WAY = [bars(LOW, '下層的橫桿'), bars(HIGH, '上層的橫桿'), ...lying(HIGH, '上層的水桶'), SHELF, FLOOR]
 const HIGH_WAY = [bars(HIGH, '上層的橫桿'), bars(LOW, '下層的橫桿'), ...lying(LOW, '下層的水桶'), SHELF, FLOOR]
 const BY: Box[][] = [LOW_WAY, LOW_WAY, HIGH_WAY, HIGH_WAY]
@@ -53,7 +53,7 @@ const BY_DOOR: Plan[] = [
   { name: '門柱', along: [ROOM.door[0] - STORE.post, ROOM.door[0]], deep: [0, WALL_OUT + 0.006] },
   { name: '冰箱的側面和木檻', along: [ROOM.door[1] + STORE.post, 0.4], deep: [0, WALL_OUT + 0.004] },
   { name: '啤酒籃', along: [-1.503, -1.203], deep: [0.77, 1.14] },
-  { name: '架上的瓶口', along: [RACK_ALONG - 0.16, RACK_ALONG + 0.16], deep: [RACK_WALL - 0.342, RACK_WALL] },
+  { name: '架上的瓶口', along: [RACK_ALONG - 0.16, RACK_ALONG + 0.16], deep: [RACK_WALL - 0.375, RACK_WALL] },
 ]
 /** how far a round thing is from the nearest of them (under 0: into it by that) */
 const clearBy = (p: P, r: number, of = BY_DOOR) => Math.min(...of.map((b) => {

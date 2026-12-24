@@ -14,11 +14,12 @@ import { BIN_MOST, SLEEVE, TUBE_LOW, TUBE_MOST, binDue, binEmptied, binLevel, bi
 import { CUPS } from '@/game/stock/cupStock'
 import { stackDrop } from '@/game/guests/waterErrand'
 import { binBagSound, cupTossSound, sleeveFeedSound, stackDropSound } from '@/shops/grill/sounds/paperCupSound'
+import { LOOSE } from './looseCupState'
 import { useModel } from './meters'
 import { PAPER_CUPS, setPaperCups } from './paperCupState'
 import { JUG_BACK, JUG_FRONT, JUG_INK } from './waterJugLook'
 import { WATER_PIC_MAT } from './waterPic'
-import { DISP_SCALE, useJugShapes } from './waterDispenser'
+import { CUP_SCALE, useJugShapes } from './waterDispenser'
 
 /**
  * (item 1792, the owner's 「飲水機細節再多一些，然後杯子要像台灣小吃那樣，從牆壁上取。」) The water dispenser's paper cups, as a Taiwanese
@@ -28,7 +29,7 @@ import { DISP_SCALE, useJugShapes } from './waterDispenser'
  * the rest drop onto the lip a step and settle (stackDrop); fills it at the taps; drinks it there and drops it in the bin beside the
  * dispenser, or takes it back to their place. The stock keeper (guestbar/stocker) lifts the tube's cap and feeds a new sleeve in at its top
  * once there's room for a whole one, and takes the bin's bag back to the stock room's recycling once it's full enough; with nobody hired, a
- * click does either. blender/cuptube.py makes them (cupTube.glb, metres; drawn at the dispenser's size, DISP_SCALE).
+ * click does either. blender/cuptube.py makes them (cupTube.glb, metres; drawn at the room's own, CUP_SCALE).
  */
 const TUBE_URL = import.meta.env.BASE_URL + 'models/cupTube.glb'
 useGLTF.preload(TUBE_URL)
@@ -78,6 +79,8 @@ const TUBE_STACK_MAT = toon('PaperCupStackTube')
 const IN_Y0 = 0.007, IN_Y1 = 0.0832, IN_R0 = 0.0251, IN_R1 = 0.0366
 /** how far up the inside the water stands: in one only just begun, in a full one (a finger's breadth under the lip) */
 const WET_LOW = 0.08, WET_FULL = 0.8
+/** (item 1877) how high the water stands in a cup `full` of it (its own metres over its foot; past 1, on up to its brim), and its radius there */
+export const wetAt = (full: number) => IN_Y0 + (IN_Y1 - IN_Y0) * (WET_LOW + (WET_FULL - WET_LOW) * Math.min(1.2, full))
 /** the water's surface in a cup: as many-sided as the cup (twelve, its corners in line with the cup's), a unit across its radius, filled in
  * rungs across it (no fan from its middle); looked down on */
 const WET_GEO = (() => {
@@ -159,6 +162,7 @@ function tubeSays() {
   const lines = [`杯管裡 ${c.tube} / ${TUBE_MOST} 個${spares >= 0 ? `・備用 ${spares} 條` : ''}`]
   if (PAPER_CUPS.doing === 'feed') lines.push('倉儲正在補紙杯')
   else if (c.tube <= TUBE_LOW) lines.push(`${c.tube === 0 ? '沒杯子了' : '快用完了'}・${spares === 0 ? '沒有備用紙杯：到庫存補貨' : '點一下補一條'}`)
+  else if (c.tube > 0) lines.push('按住往下拖：抽一個紙杯')
   lines.push('客人從下面抽一個，喝完丟下面的回收桶')
   return lines.join('｜')
 }
@@ -191,8 +195,8 @@ function emptyNow() {
   if (PAPER_CUPS.bin) binBagSound(PAPER_CUPS.bin.getWorldPosition(AT))
   return true
 }
-type Ev = { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }
-const saysOf = (title: string, says: () => string, can: () => boolean, act: () => boolean) => {
+type Ev = { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event; button?: number }
+const saysOf = (title: string, says: () => string, can: () => boolean, act: () => boolean, press?: (e: Ev & { clientX?: number; clientY?: number }) => void) => {
   const tip = () => setTip({ title, hint: says() })
   return {
     onPointerOver: (e: Ev) => {
@@ -200,7 +204,14 @@ const saysOf = (title: string, says: () => string, can: () => boolean, act: () =
       if (HOVER.paused) return
       aimTip(e)
       tip()
-      if (can() && !getEdit().on) document.body.style.cursor = 'pointer'
+      if (getEdit().on) return
+      if (can()) document.body.style.cursor = 'pointer'
+      else if (press && PAPER_CUPS.cups.tube > 0) document.body.style.cursor = 'grab'
+    },
+    onPointerDown: (e: Ev & { clientX?: number; clientY?: number }) => {
+      if (!press || e.button || HOVER.paused || getEdit().on) return
+      e.stopPropagation()
+      press(e)
     },
     onPointerOut: () => { if (HOVER.paused) return; setTip(null); document.body.style.cursor = '' },
     onClick: (e: Ev) => {
@@ -212,7 +223,8 @@ const saysOf = (title: string, says: () => string, can: () => boolean, act: () =
     },
   }
 }
-const TUBE_SAYS = saysOf('紙杯架', tubeSays, canFeed, feedNow)
+// (item 1877, the owner's 「我拖曳紙杯架的紙杯」: pressed and drawn on, one out of it into the hand (decor/looseCups))
+const TUBE_SAYS = saysOf('紙杯架', tubeSays, canFeed, feedNow, (e) => { LOOSE.pull?.({ clientX: e.clientX ?? 0, clientY: e.clientY ?? 0 }) })
 const BIN_SAYS = saysOf('紙杯回收桶', binSays, canEmpty, emptyNow)
 
 /** a cup drawn mouth down with its rim at `rim` (its frame's y), on the tube's axis */
@@ -316,7 +328,7 @@ export function CupTube() {
     }
   })
   return (
-    <group ref={group} name="look-cuptube" scale={DISP_SCALE}>
+    <group ref={group} name="look-cuptube" scale={CUP_SCALE}>
       <StaticBatch plain><group {...TUBE_SAYS}><primitive object={model} /></group></StaticBatch>
       <primitive object={shell} {...TUBE_SAYS} />
       {clear && <primitive object={clear.back} />}
@@ -380,7 +392,7 @@ export function CupBin() {
     }
     const t = (performance.now() - L.at) / 1000
     const land = HEAP_Y + 0.03 + HEAP_RISE * level
-    const y = L.from.y - 4.9 * (t * t) / DISP_SCALE
+    const y = L.from.y - 4.9 * (t * t) / CUP_SCALE
     if (t < 0 || t > FALL_S || y < land) {
       if (o.visible) { o.visible = false; if (t <= FALL_S + 0.1) cupTossSound(g.getWorldPosition(AT), level < 0.1) }
       return
@@ -391,7 +403,7 @@ export function CupBin() {
     o.rotation.set(L.spin * t * 2, 0, 0.6 * t)
   })
   return (
-    <group ref={group} name="look-cupbin" scale={DISP_SCALE}>
+    <group ref={group} name="look-cupbin" scale={CUP_SCALE}>
       <StaticBatch plain><group {...BIN_SAYS}><primitive object={model} /></group></StaticBatch>
       <primitive object={heap} />
       {looks && <mesh ref={fall} name="cup-falling" geometry={looks.cup} material={PAPER_MAT} raycast={noHit} visible={false} />}
@@ -415,14 +427,14 @@ function CupWater({ full }: { full: () => number }) {
     was.current = v
     m.visible = v > 0.01
     if (!m.visible) return
-    const k = WET_LOW + (WET_FULL - WET_LOW) * Math.min(1, v), r = (IN_R0 + (IN_R1 - IN_R0) * k) * 0.996
+    const k = WET_LOW + (WET_FULL - WET_LOW) * Math.min(1.2, v), r = (IN_R0 + (IN_R1 - IN_R0) * k) * 0.996
     m.position.y = IN_Y0 + (IN_Y1 - IN_Y0) * k
     m.scale.set(r, 1, r)
   })
   return <mesh ref={o} name="cup-water" geometry={WET_GEO} material={WET_MAT} raycast={noHit} visible={false} />
 }
 /** a held cup's radius half way up it (the world's metres): how far its middle is from the side of the hand that holds it (FolkFigure's `heldBy`) */
-export const HELD_CUP_R = 0.032 * DISP_SCALE
+export const HELD_CUP_R = 0.032 * CUP_SCALE
 /** the shop's ink round a cup out of the tube (its own metres, about the dispenser's own line's): white paper on the place's cream paper, by a
  * plate and chopsticks that have theirs, its rim and sides were lost in it */
 const CUP_INK = 0.0016
@@ -432,7 +444,7 @@ const inkCup = (m: THREE.Mesh | null) => { if (m) inkModel(m, undefined, { width
 export const HeldCup = memo(function HeldCup({ full }: { full: () => number }) {
   const looks = useCupLooks()
   if (!looks) return null
-  return <group scale={DISP_SCALE}><mesh ref={inkCup} geometry={looks.cup} material={PAPER_MAT} raycast={noHit} /><CupWater full={full} /></group>
+  return <group scale={CUP_SCALE}><mesh ref={inkCup} geometry={looks.cup} material={PAPER_MAT} raycast={noHit} /><CupWater full={full} /></group>
 })
 /** the cup just pulled out of the tube, in the hand: turned over from mouth down (as it came out) to mouth up, about its middle, as `turn`
  * says (0 down .. 1 up); then as much water in it as `full` says */
@@ -447,7 +459,7 @@ export const PulledCup = memo(function PulledCup({ turn, full }: { turn: () => n
   })
   if (!looks) return null
   return (
-    <group scale={DISP_SCALE}>
+    <group scale={CUP_SCALE}>
       <group position-y={CUP_H / 2}><group ref={o}><group position-y={-CUP_H / 2}><mesh ref={inkCup} geometry={looks.cup} material={PAPER_MAT} raycast={noHit} /><CupWater full={full} /></group></group></group>
     </group>
   )

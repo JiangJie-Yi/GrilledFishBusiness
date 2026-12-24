@@ -25,7 +25,7 @@ export const TAKE_S = 0.9, STOW_S = 0.8
  * it; how far he bends (game's lean) to the floor, and leans back heaving it up. `__jugTune` in the console in development.
  */
 export const SWAP = {
-  carry: [0, 0.36, 0.42] as [number, number, number],
+  carry: [0, 0.36, 0.415] as [number, number, number],
   chest: [0, 0.47, 0.43] as [number, number, number],
   right: [0.36, 0, 0.42] as [number, number, number],
   left: [-0.36, 0, 0.42] as [number, number, number],
@@ -184,7 +184,7 @@ export const RACK_STEP = 0.6, RACK_HELD = 0.95, RACK_DRAWN = 1.6, RACK_STOOD = 2
  * middle, in from the wall's face), turning about to the doorway the way he's come from the wall, by the lane's mouth (from RACK_ABOUT[0] s on; off at
  * RACK_ABOUT[1]), then out by the doorway's middle; and with the empty he comes in the same way straight to the rack, faced to it from the doorway on.
  */
-export const RACK_ROUND = { along: -0.055, in: 0.38 }, RACK_OVER = 0.35, RACK_ABOUT = [0.1, 0.62] as const
+export const RACK_ROUND = { along: -0.06, in: 0.376 }, RACK_OVER = 0.35, RACK_ABOUT = [0.1, 0.62] as const
 /** (s) and the empty let go of, he stands till his hands are back at his sides (StaffFigure's REACH_S): off at once, they went 5 cm into the beer
  * crates beside it and the necks on it, still out before him */
 export const RACK_LET = 0.3
@@ -212,7 +212,7 @@ const RACK_ASIDE = { first: 0.25, till: 1.45 }
  * from taking hold of it till it comes up into his arms. Item 1820's rack on the floor: the low tier, bent right down to as to a bottle on
  * the floor (SWAP.stoop) and drawn well out from under the one over it before it's tipped up; the upper one, at his chest (held off his face,
  * its foot lifted over its rails' ends as it tips, under the shelf on top) */
-const RACK_LOW = { near: 0.71, clear: 0.5, pull: 0.37, lift: 0.008, heave: 0.06, by: 0.35, bend: SWAP.stoop }
+const RACK_LOW = { near: 0.726, clear: 0.5, pull: 0.358, lift: 0.008, heave: 0.072, by: 0.35, bend: SWAP.stoop }
 const RACK_HIGH = { near: 0.6, clear: 0.58, pull: 0.2525, lift: 0.022, heave: 0.06, by: 0.35, bend: 0.16 }
 /** a place this high and over is the upper tier's (the two are 0.18 and 0.49 up, his frame) */
 const UPPER = 0.4

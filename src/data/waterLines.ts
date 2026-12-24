@@ -61,10 +61,8 @@ export const CUP_BIN_GO: Lines = {
 // now (the pointer's tag: Chinese here, data/tipText has it in the others), the one on the bench it's brought to, and the owner drinking it
 export type ServeTap = 'hot' | 'warm' | 'cold'
 export const SERVE_WHY = {
-  busy: '這一杯還沒好，等一下',
+  busy: '正在幫客人裝水',
   swap: '倉儲正在換桶',
-  cups: '紙杯沒了：先點牆上的杯管補一條',
-  cupsNone: '紙杯沒了，也沒有備用：到庫存補貨',
   dry: '沒水了：先點上面的水桶換一桶',
   dryNone: '沒水了，也沒有備用桶：到庫存補貨',
 } as const
@@ -91,6 +89,25 @@ export const SERVE_THANKS: { best: Record<ServeTap, Lines>; any: Lines } = {
     zh: ['謝謝老闆，那我再等一下。', '還有水喝，真周到。', '謝謝，剛好口渴。'],
     ja: ['大将、ありがとう。もう少し待つよ。', '水まで出してくれるとは。気が利くね。', 'ありがとう。ちょうど喉が渇いてた。'],
     en: ["Thanks, boss. I'll wait a bit longer.", 'Even a cup of water. How thoughtful.', 'Thank you, I was just getting thirsty.'],
+  },
+}
+/** (item 1877) a customer at the bar given a cup of water at their place */
+export const CUP_SEAT_THANKS: Lines = {
+  zh: ['謝謝老闆，剛好想喝水。', '還幫我倒水，太貼心了。', '謝謝，解解膩。'],
+  ja: ['大将、ありがとう。ちょうど水が欲しかった。', 'お水まで。うれしいな。', 'ありがとう。口がさっぱりするよ。'],
+  en: ['Thanks, boss. Just what I wanted.', 'You poured me water? How kind.', 'Thank you, that clears the palate.'],
+}
+/** (item 1877) a paper cup lying on the floor, taken up: the owner's grumble, the staff's mutter to themselves */
+export const CUP_MUTTERS: { owner: Lines; staff: Lines } = {
+  owner: {
+    zh: ['誰把紙杯丟地上的……', '回收桶就在旁邊啊……', '一個杯子也是錢。'],
+    ja: ['誰だ、紙コップを床に捨てたのは……', '回収箱はすぐそこだろ……', 'コップ一つだってタダじゃないぞ。'],
+    en: ['Who dropped a cup on my floor...', 'The bin is right there...', "Cups aren't free, you know."],
+  },
+  staff: {
+    zh: ['紙杯怎麼在地上……', '撿起來、撿起來……', '踩到會滑倒的。'],
+    ja: ['なんで紙コップが床に……', 'はいはい、拾いますよ……', '踏んだら滑るって。'],
+    en: ["What's a cup doing down here...", 'Up you come...', 'Someone could slip on that.'],
   },
 }
 /** the owner, nobody waiting: his own cup */

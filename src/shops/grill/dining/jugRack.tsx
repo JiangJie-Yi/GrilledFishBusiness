@@ -68,7 +68,7 @@ function says() {
 /** where it's pointed at: the two tiers, under its shelf (unseen; its own frame); in the editor its stand-in (`proxy`): a click on a bottle
  * chooses the rack (the bottles themselves answer no ray, and its frame's thin) */
 const HIT_MAT = new THREE.MeshBasicMaterial(), PROXY = { proxy: true }
-const HIT = new THREE.BoxGeometry(0.56, 0.54, 0.34).translate(0, 0.27, 0.17)
+const HIT = new THREE.BoxGeometry(0.56, 0.58, 0.38).translate(0, 0.29, 0.19)
 
 /** the rack (its back on the wall at its z 0, the floor at its y 0, the room toward +z) and the bottles in it */
 export function JugRack() {

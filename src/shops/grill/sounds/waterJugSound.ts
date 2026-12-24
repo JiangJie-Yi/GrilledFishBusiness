@@ -135,3 +135,58 @@ export function jugKnockSound(at: THREE.Vector3, level: number) {
     s.connect(b).connect(g).connect(o); s.start(t + at0)
   }
 }
+
+/** (item 1877) a tap held in: its water running for as long as it's held, into a cup (`into`: how full, its note climbing as the air left in it gets
+ * shorter; brimming over, a patter with it) or onto the drip tray's bars (null: a broad patter on thin metal); `stop` as it's let go of */
+export type TapRun = { into: (full: number | null) => void; stop: () => void }
+export function tapRunSound(at: THREE.Vector3, tap: keyof typeof POUR): TapRun | null {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.03 || !inView(at)) return null
+  const t = a.currentTime, o = out(a, 0.2 * near, pan), v = POUR[tap], all = a.createGain()
+  all.gain.setValueAtTime(0.0001, t)
+  all.gain.exponentialRampToValueAtTime(1, t + 0.06)
+  all.connect(o)
+  const loop = (key: string, shape: (x: number) => number, smooth: number, hz: number, q: number, gain: number) => {
+    const s = burst(a, 2, shape, smooth, key), f = a.createBiquadFilter(), g = a.createGain()
+    s.loop = true
+    f.type = 'bandpass'; f.frequency.value = hz; f.Q.value = q
+    g.gain.value = gain
+    s.connect(f).connect(g).connect(all)
+    s.start(t, Math.random())
+    return { s, f, g }
+  }
+  const patter = (x: number) => 0.35 + 0.65 * Math.abs(Math.sin(x * 41) * Math.sin(x * 17))
+  const run = loop('pour-run', () => 0.8, tap === 'hot' ? 0.45 : 0.2, v.from, v.q, v.gain), tray = loop('pour-patter', patter, 0.1, 2900, 0.7, 0.5)
+  let was: number | null | undefined
+  return {
+    into(full) {
+      const k = full === null ? null : Math.min(1.2, Math.round(full * 24) / 24)
+      if (k === was) return
+      was = k
+      const n = a.currentTime
+      run.f.frequency.setTargetAtTime(k === null ? v.from * 1.5 : v.from * (v.to / v.from) ** Math.min(1, k), n, 0.05)
+      run.g.gain.setTargetAtTime(k === null ? v.gain * 0.45 : v.gain, n, 0.04)
+      tray.g.gain.setTargetAtTime(k === null ? 0.5 : k >= 1.2 ? 0.38 : 0.05, n, 0.05)
+    },
+    stop() {
+      const n = a.currentTime
+      all.gain.cancelScheduledValues(n)
+      all.gain.setTargetAtTime(0.0001, n, 0.035)
+      for (const x of [run, tray]) x.s.stop(n + 0.25)
+    },
+  }
+}
+/** (item 1877) a cup's water out over the boards: a slap and a patter after (`k` how much of it) */
+export function waterSplatSound(at: THREE.Vector3, k: number) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.03 || !inView(at) || !gate('cup-splat', 160)) return
+  const t = a.currentTime, o = out(a, (0.08 + 0.16 * k) * near, pan)
+  const s = burst(a, 0.09, (x) => (1 - x) ** 2, 0.5, 'cup-slap'), lp = a.createBiquadFilter()
+  lp.type = 'lowpass'; lp.frequency.value = 950
+  s.connect(lp).connect(o); s.start(t)
+  const p = burst(a, 0.4, (x) => (1 - x) ** 2 * Math.abs(Math.sin(x * 37)), 0.1, 'cup-drops'), bp = a.createBiquadFilter(), g = a.createGain()
+  bp.type = 'bandpass'; bp.frequency.value = 2300; bp.Q.value = 0.8; g.gain.value = 0.5
+  p.connect(bp).connect(g).connect(o); p.start(t + 0.02)
+}

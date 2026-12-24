@@ -1,38 +1,36 @@
-// (item 1807, the owner's 「我要能夠互動觸發」) The cups the owner has filled at the water dispenser, as they are just now: a tap pressed
-// (pressTap: decor/waterDispenser's taps) sets one on its way (game/service/waterServe has its beats and its rules), decor/servedCups moves
+// (item 1807, the owner's 「我要能夠互動觸發」) The cups the owner has filled at the water dispenser and given away, as they are just now: one let go
+// of over somebody, or clicked to be drunk (item 1877: serveCup, decor/looseCups), is on its way (game/service/waterServe has its beats and its rules), decor/servedCups moves
 // and draws them, a customer waiting on the bench (GuestBar3D's BenchSitter) takes one in hand and drinks it, their wait put off by it
 // (Roasting's bench, `credit`). A module of its own that imports little: read by all of them as they load.
 import { useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import { SERVE_WHY, type SayLines } from '@/data/waterLines'
 import { BENCH_DOZE } from '@/game/guests/benchDoze'
-import { pullCup } from '@/game/service/paperCups'
-import { bestTap, eveningTemp, serveBeat, serveNo, serveTo, type ServeNo, type ServeTap } from '@/game/service/waterServe'
-import { CUPS } from '@/game/stock/cupStock'
+import { bestTap, eveningTemp, serveNo, serveTo, type ServeNo, type ServeTap } from '@/game/service/waterServe'
 import { JUG } from '@/game/stock/jugStock'
 import { keep } from '@/game/system/hotKeep'
 import { forecastOf } from '@/game/world/doorTv'
 import { businessDay } from '@/game/world/weather'
-import { cupPullSound } from '@/shops/grill/sounds/paperCupSound'
 import { getClock } from '@/ui/kit/clockStore'
 import { BENCH, SUPPLIES, WATER_DISP } from '@/shops/grill/bar'
-import { PAPER_CUPS, setPaperCups } from './paperCupState'
+import { LOOSE } from './looseCupState'
 import { WATER_JUG } from './waterJugState'
 
 export type Serve = {
   tap: ServeTap
   /** how long it's been on its way (s: the player's own time, not sped up with the game's; stood still with it) */
   t: number
-  /** the one on the bench it's brought to (told as it's full), or null: the owner's own */
+  /** the one on the bench it's brought to, or null: the owner's own */
   who: number | null
   /** it's what goes down best tonight */
   best: boolean
-  /** nothing came of the tap after all (a customer had the last of it): to the bin, empty */
-  dry: boolean
+  /** (item 1877) where it's brought from (its foot, the dispenser's place's frame), and how full it was */
+  from: THREE.Vector3
+  full: number
   /** where their hand takes it from the air and lets go of it (the cup's foot, the world) */
   hand: THREE.Vector3
 }
-/** the most on their way at once: a tap's free again as its cup's off to someone, the next one pressed while that's drunk */
+/** the most on their way at once */
 export const SERVES_MOST = 6
 
 export const WATER_SERVE = keep(import.meta.hot, 'WATER_SERVE', {
@@ -67,41 +65,48 @@ export function nextUp(): number | null {
   for (const id of WATER_SERVE.had) if (!BENCH.ids.includes(id)) WATER_SERVE.had.delete(id)
   return serveTo(BENCH.ids, WATER_SERVE.had, (id) => WATER_SERVE.sitters.has(id) && !BENCH_DOZE.asleep.has(id))
 }
-const early = (r: Serve | null) => { const b = r && !r.dry ? serveBeat(r.t).beat : null; return b === 'pull' || b === 'pour' }
-/** why this tap can't be pressed just now (null: it can) */
-export function tapNo(tap: ServeTap): ServeNo | null {
-  const runs = WATER_SERVE.runs
-  return serveNo({
-    under: runs.every((r) => r) || runs.some((r) => r?.tap === tap && early(r)) || (performance.now() < WATER_DISP.pourUntil && WATER_DISP.tap === tap),
-    swapping: WATER_JUG.off, cups: PAPER_CUPS.cups, jug: WATER_JUG.jug,
-    owed: runs.reduce((n, r) => n + (r && serveBeat(r.t).beat === 'pull' ? 1 : 0), 0),
-  })
-}
+/** why nothing would come of pressing this tap just now (null: it runs) */
+export const tapNo = (tap: ServeTap): ServeNo | null =>
+  serveNo({ theirs: performance.now() < WATER_DISP.pourUntil && WATER_DISP.tap === tap, swapping: WATER_JUG.off, jug: WATER_JUG.jug })
 /** (in words: what to do about it, or that there's none to do it with) */
-export const whyNo = (no: ServeNo) => no === 'cups' ? (SUPPLIES.has(CUPS) === 0 ? SERVE_WHY.cupsNone : SERVE_WHY.cups)
-  : no === 'dry' ? (SUPPLIES.has(JUG) === 0 ? SERVE_WHY.dryNone : SERVE_WHY.dry) : SERVE_WHY[no]
-const LIP = new THREE.Vector3()
-/** a tap pressed: a cup pulled out of the tube and set going, or why not (dry: the paddle clicks in for nothing) */
+export const whyNo = (no: ServeNo) => (no === 'dry' ? (SUPPLIES.has(JUG) === 0 ? SERVE_WHY.dryNone : SERVE_WHY.dry) : SERVE_WHY[no])
+/** (item 1877) a tap pressed: held in, running till it's let go of (decor/looseCups runs it), or why not (dry: the paddle clicks in for nothing) */
 export function pressTap(tap: ServeTap): ServeNo | null {
   const no = tapNo(tap)
   if (no) {
     if (no === 'dry') WATER_SERVE.dry = { tap, at: performance.now() }
     return no
   }
-  const pulled = pullCup(PAPER_CUPS.cups), i = WATER_SERVE.runs.indexOf(null)
-  if (!pulled || i < 0) return 'busy'
-  setPaperCups(pulled)
-  PAPER_CUPS.drops++
-  if (PAPER_CUPS.tube) cupPullSound(PAPER_CUPS.tube.getWorldPosition(LIP))
-  WATER_SERVE.runs[i] = { tap, t: 0, who: null, best: false, dry: false, hand: new THREE.Vector3() }
+  const h = LOOSE.taps[tap]
+  h.held = true
+  LOOSE.steady(true)
+  const up = () => {
+    window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); window.removeEventListener('blur', up)
+    h.held = false
+    LOOSE.steady(false)
+    tellServe()
+  }
+  window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); window.addEventListener('blur', up)
   tellServe()
   return null
 }
+/** (item 1877) a cup of water `full` from `tap` off to `who` on the bench (null: the owner drinks it), from where it is (its foot, the dispenser's
+ * place's frame); false: too many on their way */
+export function serveCup(tap: ServeTap, full: number, from: THREE.Vector3, who: number | null): boolean {
+  const i = WATER_SERVE.runs.indexOf(null)
+  if (i < 0) return false
+  WATER_SERVE.runs[i] = { tap, t: 0, who, best: who !== null && tonight().best === tap, from: from.clone(), full: Math.min(1, full), hand: new THREE.Vector3() }
+  if (who !== null) WATER_SERVE.had.add(who)
+  tellServe()
+  return true
+}
+/** (item 1877) whether one on the bench can be given a cup: sat there, awake, not had one yet */
+export const mayHave = (id: number) => BENCH.ids.includes(id) && WATER_SERVE.sitters.has(id) && !WATER_SERVE.had.has(id) && !BENCH_DOZE.asleep.has(id)
 /** how long a dry tap's paddle is in and how long between its two clicks (ms) */
 export const DRY_IN = 150, DRY_EVERY = 270
-/** the taps pushed in just now, by the owner's cups or a dry press (`now`: performance.now()) */
+/** the taps pushed in just now, by the player's press, a wet or a dry one (`now`: performance.now()) */
 export function tapIn(tap: ServeTap, now: number): boolean {
   const d = now - WATER_SERVE.dry.at
   if (WATER_SERVE.dry.tap === tap && d >= 0 && d < DRY_EVERY * 2 && d % DRY_EVERY < DRY_IN) return true
-  return WATER_SERVE.runs.some((r) => !!r && r.tap === tap && !r.dry && serveBeat(r.t).beat === 'pour')
+  return LOOSE.taps[tap].held
 }

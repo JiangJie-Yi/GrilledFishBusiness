@@ -137,6 +137,8 @@ export const Spills = memo(function Spills() {
     const now = performance.now()
     const live = new Set<number>()
     for (const s of SPILLS.list) {
+      // (item 1877: a paper cup to be swept up: drawn as itself)
+      if (s.kind === 'cup') continue
       live.add(s.key)
       let m = made.current.get(s.key)
       if (!m) {
@@ -175,6 +177,8 @@ export const Spills = memo(function Spills() {
         for (const o of [shards, dust]) { o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false }
         puddle.receiveShadow = true
         group.add(puddle, shards, dust, neck, base, crumbs)
+        // (item 1877: water spilt out of a paper cup: no glass in it, nor its dust)
+        if (s.kind === 'water') { for (const o of [shards, neck, base, crumbs]) o.visible = false; group.remove(dust) }
         g.add(group)
         // (swept up a piece at a time, in an order all their own (item 63): not all drawn in and shrunk together)
         const order = sweepOrder(n + 2 + CRUMB_N, rnd)
