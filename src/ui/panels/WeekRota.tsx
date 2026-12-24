@@ -76,7 +76,7 @@ export function WeekRota({ people, roles, hired, lang, today, shopOpen, auto, pa
       <div className="rota-bar">
         <button type="button" onClick={onPlan} title={t3('照每天預估的來客排：人少的晚上少排人，每人一週最多五天', '毎日の見込み客数で組む：少ない夜は人数も少なく、一人週 5 日まで', 'By how many are expected each night: fewer in on the quiet ones, five nights a week each at most')}>
           <Glyph id="calendar" size={13} className="is-lead" />{t3('照人潮排七天', '客足で 7 日分組む', 'Plan the week')}</button>
-        <button type="button" onClick={onCopy}><Glyph id="notes" size={13} className="is-lead" />{t3('今晚的班抄到整週', '今夜のシフトを一週間に', 'Copy tonight to all')}</button>
+        <button type="button" onClick={onCopy}><Glyph id="list" size={13} className="is-lead" />{t3('今晚的班抄到整週', '今夜のシフトを一週間に', 'Copy tonight to all')}</button>
         <span className="rota-legend">
           {DUTIES.filter((d): d is Exclude<Duty, 'off'> => d !== 'off').map((d) => <span key={d}><i className={`rota-cell is-${d}`}><i /><b>{t(DUTY_WORD[d])}</b></i>{hoursOf(DUTY_HOURS[d])}</span>)}
         </span>
