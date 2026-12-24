@@ -61,7 +61,7 @@ import { inSight, nextTrip, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kit
 import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
 import { boardColumn, boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { fetchSays } from '@/game/kitchen/kitchenCrew'
-import { entryPull, pickOrders, takesAt } from '@/game/kitchen/orderPick'
+import { entryPull, pickOrders, takesAt, tooDear } from '@/game/kitchen/orderPick'
 import { pullOf as foodPull } from '@/data/appeal'
 import { CALLED_IN_MS, WALK_SEND_MS, type TicketKind, type TicketLine } from '@/game/kitchen/orderTickets'
 import { addWares, leftBehind, noWares, wareCount } from '@/game/service/ware'
@@ -3040,7 +3040,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // through tonight: taken at 02:15, one was packed at 04:19)), each part's time on the fire as it burns now; the soup's ladled)
         if (by && !takesOrder([...mins, ...cookMin(e.parts)], toClosing(), fire || onTheFire(e.parts) ? ahead : 0, each)) { late++; return false }
         // (a probe's never passed over for its price)
-        if (!devNext && Math.random() > takesAt(e.price, fairPrice(e))) { dear++; return false }
+        if (!devNext && Math.random() > takesAt(e.price, fairPrice(e))) { dear++; return tooDear(orders.length, Math.random()) }
         wants.current.push(...e.parts)
         // (its parts: one kept warm in the bowl, where there is; else made from portions already used and cleared, where there are any)
         const again: Piece[] = [], warm: Piece[] = []

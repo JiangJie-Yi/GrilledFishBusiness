@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from 'react'
 import { BANKRUPT_AT, warningsDue, bankrupt, restockOrder, autoOpeningOrder, fairPrice, hasFood, stockBudget } from '@/game/money/economy'
 import { marketDay, pricesOn } from '@/game/money/market'
 import { tl, UI, type Lang } from '@/data/i18n'
-import { dutyDay, SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW } from '@/game/world/shopState'
+import { dutyDay, SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW, SENT_HOME } from '@/game/world/shopState'
 import { usePanelSound, boxesSound } from '@/ui/kit/uiSound'
 import { LAST_ORDER, CLOSE_HOME, CLOSE_DORM, NIGHT_OFF_CALL } from '@/data/commuteLines'
 import { gameMinutes, CLOSE_HURRY } from '@/app/timing'
@@ -19,12 +19,13 @@ import { businessDay, weatherOf } from '@/game/world/weather'
 import { CANDIDATES, wageOf, fillHires, handsOf } from '@/game/staff/hiring'
 import { weekPlanned } from '@/game/staff/rotaPlan'
 import { priceLevel, priceTurn, repriced } from '@/game/money/autoPrice'
+import { EARLY_FEW, earlyOff } from '@/game/staff/earlyOff'
 import { lodgeDayBond, movesOut, asksToday, hasRoom, lodgeWhy } from '@/game/staff/lodging'
 import { companionDayBond, staysCompanion, type Mate, asksToStay } from '@/game/staff/companion'
 import { dayTies, partnerOf, type Mate as Housemate } from '@/game/staff/romance'
 import { TIE_NEWS } from '@/data/dormTalk'
 import { type Lodger, tonightWith, afterTogether, TOGETHER_BOND } from '@/game/staff/nightTogether'
-import { NIGHT_WITH, payIn, TILL_CASH } from '@/shops/grill/bar'
+import { BENCH, NIGHT_WITH, payIn, TILL_CASH } from '@/shops/grill/bar'
 import { personName } from '@/data/people'
 import { type AfterId, nightBond } from '@/game/staff/afterWork'
 import { AUTO_SHIFT, autoFrom, shutDay, weekFrom } from '@/game/staff/shifts'
@@ -381,6 +382,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
   const autoSaid = useRef({ k: 0, bought: 0 })
   /** (item 1858) which day, people and cells of the player's the week's been made out for */
   const rotaMade = useRef('')
+  /** (item 1858) since when it's been quiet tonight (the clock's minutes from its first day; null: it isn't) */
+  const quietFrom = useRef<number | null>(null)
   /** (item 1858) the day the prices were last looked at */
   const pricedOn = useRef(-1)
   const autoK = () => (autoSaid.current.k += 1 + Math.floor(Math.random() * 2))
@@ -435,6 +438,18 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       if (autoSweep(ai, cash, r.amount)) { fromTill(r); return }
     }
     if (ai) {
+      // (item 1858, the owner's 「精打細算一些」: hardly anyone to see to for a good while, one of the crew off home early (game/staff/earlyOff), paid for the hours they've worked)
+      const c = getClock(), nowM = c.day * 1440 + c.minute
+      if (!SHOP.counted || SHOP.inRoom + BENCH.ids.length > EARLY_FEW) quietFrom.current = null
+      else quietFrom.current ??= nowM
+      const goes = quietFrom.current === null ? null : earlyOff({ minute: c.minute, quiet: nowM - quietFrom.current,
+        crew: handsOf(CANDIDATES[d.id] ?? [], mine).filter((w) => ON_DUTY.in.has(w.id) && !ON_DUTY.out.has(w.id) && !SHOP.walking.has(w.id)) })
+      if (goes) {
+        quietFrom.current = nowM
+        SENT_HOME.set(goes, businessDay(c.day, c.minute))
+        const w = (CANDIDATES[d.id] ?? []).find((x) => x.id === goes)
+        if (w) say(T.autoEarly(personName(w, lang), autoK(), who))
+      }
       // no stock keeper in the shop (one hired but not in yet, or on the other shift: item 1100's keeperIn), (item 1549) nor the manager (the buying
       // his while he's in: stocker's buyerIn): order in what the menu's running low on, as one would
       const buyer = buyerIn(CANDIDATES[d.id] ?? [], mine, ON_DUTY, ai)

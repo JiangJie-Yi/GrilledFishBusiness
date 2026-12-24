@@ -5,7 +5,7 @@ import { DISHES } from '@/data/menu'
 import { buyerIn, keeperIn } from '@/game/stock/stocker'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { nerveOf, STRAIN } from '@/game/staff/nerve'
-import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID, STAFF_TALK, NIGHT_OFF } from '@/game/world/shopState'
+import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID, STAFF_TALK, NIGHT_OFF, SENT_HOME } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
 import { LINES } from '@/data/lines'
 import { BUYING } from '@/shops/grill/till/paying'
@@ -233,7 +233,9 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         // the late part's in from 20:30; the shop's own standing in, the whole night. Under the auto-run their job's own hours within it, as above)
         const rota = restockRef.current.hired[aiRef.current.shop] ?? {}, night = dutyDay(opened)
         // (a part of it with nobody down for the floor or the board: the shop's own standing in for that long, dutyList)
-        const inRota = (id: string) => dutyWants(dutyOf(rota[id], night), c.minute, ON_DUTY.in.has(id))
+        // (and those sent home early on a quiet night, off for the rest of it)
+        const tonight = businessDay(c.day, c.minute)
+        const inRota = (id: string) => dutyWants(dutyOf(rota[id], night), c.minute, ON_DUTY.in.has(id)) && SENT_HOME.get(id) !== tonight
         const wanted = few ? (crewDayRef.current ?? []).map((p) => p.m).filter((w) => few.includes(w.id))
           : dutyList(wantedRef.current.filter((w) => rota[w.id] && inRota(w.id) && (!autoOn.current || autoWants(w.role, c.minute, ON_DUTY.in.get(w.id), nowM, both, toPay(w.id)))), HOUSE_SERVER, HOUSE_CHEF)
         const shiftDone = (id: string) => ON_DUTY.in.has(id) && wantedRef.current.some((w) => w.id === id) && !wanted.some((w) => w.id === id)

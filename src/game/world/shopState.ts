@@ -143,6 +143,8 @@ export const MUSIC = keep(import.meta.hot, 'MUSIC', { on: false })
 export const URGED = keep(import.meta.hot, 'URGED', new Map<string, number>())
 /** (item 1858) how much is waiting on the staff just now (0..1, game/staff/rushPace's shopBusy, eased; GuestBar3D keeps it) */
 export const SHOP_BUSY = keep(import.meta.hot, 'SHOP_BUSY', { value: 0 })
+/** (item 1858) those the auto-run's sent home early tonight (game/staff/earlyOff), and which business day it was: off the list till the next */
+export const SENT_HOME = keep(import.meta.hot, 'SENT_HOME', new Map<string, number>())
 export const paceOfStaff = (id: string | null | undefined) =>
   !id ? 1 : paceOf(STAFF_TIRED.has(id) ? TIRED_AT : 0, paceBoost({ skills: STAFF_SKILLS.get(id) }, LATE.on)) * (STAFF_BOND.get(id) ?? 1) * ATMOS.pace
     * musicBuffs(MUSIC.on).pace

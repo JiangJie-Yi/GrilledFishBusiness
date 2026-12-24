@@ -7,8 +7,9 @@ import { pullOf } from '@/data/appeal'
  * unavailable isn't tried again for them. The same dish can be had twice.
  * (item 1594) Each drawn by its `pull` (data/appeal: the fish more than an ordinary dish, the potatoes in between); all alike, as before,
  * without one.
+ * (item 1858) `less`: passed over, and they'd do with one dish fewer rather than look for another.
  */
-export const pickOrders = <T>(menu: readonly T[], n: number, tryOne: (t: T) => boolean, rand: () => number = Math.random,
+export const pickOrders = <T>(menu: readonly T[], n: number, tryOne: (t: T) => boolean | 'less', rand: () => number = Math.random,
   pull: (t: T) => number = () => 1): T[] => {
   const got: T[] = []
   const off = new Set<T>()
@@ -17,8 +18,10 @@ export const pickOrders = <T>(menu: readonly T[], n: number, tryOne: (t: T) => b
       const open = menu.filter((t) => !off.has(t))
       if (!open.length) return got
       const t = drawn(open, pull, rand())
-      if (tryOne(t)) { got.push(t); break }
+      const took = tryOne(t)
+      if (took === true) { got.push(t); break }
       off.add(t)
+      if (took === 'less') break
     }
   }
   return got
@@ -45,3 +48,9 @@ export const entryPull = (e: { parts: readonly { id: string }[] }) => e.parts.re
  */
 export const PRICE_SHY = 1.5
 export const takesAt = (price: number, fair: number) => (fair <= 0 ? 1 : Math.max(0, Math.min(1, 1 - PRICE_SHY * (price / fair - 1))))
+/**
+ * (item 1858) What passing one over for its price does: with a dish ordered already, half of them do without instead of looking for another (`has`: how many they've ordered; `roll` 0..1). They
+ * always found another among the forty, so a whole menu dearer than it's worth cost the shop nothing
+ */
+export const DEAR_LESS = 0.5
+export const tooDear = (has: number, roll: number): 'less' | false => (has > 0 && roll < DEAR_LESS ? 'less' : false)
