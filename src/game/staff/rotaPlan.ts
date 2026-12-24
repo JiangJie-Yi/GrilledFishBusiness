@@ -6,6 +6,7 @@
 import { RENT_PER_DAY } from '@/data/osaka'
 import type { Role } from '@/data/staff'
 import type { DayRecord } from '@/game/money/daySummary'
+import { dateAt } from '@/game/world/clock'
 import { CLOSE_AT, OPEN_AT, payRate } from '@/game/world/hours'
 import type { Sky } from '@/game/world/weather'
 import { PLACES, tempPay } from './handover'
@@ -99,16 +100,25 @@ export function nightOf(hands: readonly Hand[], rota: Readonly<Record<string, Pi
 }
 /** a place to fill on a night: whose job, and which part of it */
 export type Need = { role: Role; duty: Exclude<Duty, 'off'> }
-/** the crew a night of so many customers is worth (measured, whole nights of each: docs/DETAILS.md's item 1858) */
-export function crewFor(guests: number): Need[] {
+/** how many nights a week the till has someone of its own. Measured (whole nights, docs/DETAILS.md's item 1858): with one the takings were no higher (21,109 a night
+ * against 22,288) and the wages 3,000 more; the customers pay at the machine by themselves, the floor at the till as it's wanted. The manager's kept on for the two
+ * fullest (item 1666, the owner's: he's to be in under the auto-run too), a Saturday and a Friday where they're all alike */
+export const TILL_NIGHTS = 2, TILL_GUESTS = 20
+/** which business days those are, of the seven from `from` on, `come` the customers expected on each */
+export function tillNights(from: number, come: readonly number[]): ReadonlySet<number> {
+  const weekday = (day: number) => dateAt({ day, minute: 0 }).getDay()
+  return new Set(come.map((n, i) => ({ n, day: from + i })).filter((x) => x.n >= TILL_GUESTS).sort((a, b) => b.n - a.n || weekday(b.day) - weekday(a.day))
+    .slice(0, TILL_NIGHTS).map((x) => x.day))
+}
+/** the crew a night of so many customers is worth (measured, whole nights of each: docs/DETAILS.md's item 1858); `till`: one of the nights with someone at the till */
+export function crewFor(guests: number, till = false): Need[] {
   const out: Need[] = [{ role: 'chef', duty: 'all' }, { role: 'server', duty: 'all' }]
   // (measured, a whole night of each: a second on the floor from the opening brought in no more than one from 20:30, 23,445 against 23,425; the whole night only when it's
   // fuller than eight places usually turn over)
   if (guests >= 16) out.push({ role: 'server', duty: guests >= 46 ? 'all' : 'late' })
   if (guests >= 20) out.push({ role: 'sous', duty: 'late' })
   out.push({ role: 'stock', duty: 'late' })
-  // (one at the till: the manager on the busiest of his nights (item 1666, the owner's: he's to be in under the auto-run too), a cashier on the rest)
-  if (guests >= 20) out.push({ role: 'manager', duty: 'late' })
+  if (till) out.push({ role: 'manager', duty: 'late' })
   return out
 }
 /** who can take a place: its own job's; the till's, the manager first, then a cashier */
@@ -127,11 +137,11 @@ export function planWeek(hands: readonly Hand[], from: number, come: readonly nu
     week[h.id] = Array.from({ length: WEEK_DAYS }, (_, s) => kept(h.id, s) ?? 'off')
     nights[h.id] = week[h.id].filter((d) => d !== 'off').length
   }
-  const order = come.map((n, i) => ({ n, day: from + i })).sort((a, b) => b.n - a.n || a.day - b.day)
+  const order = come.map((n, i) => ({ n, day: from + i })).sort((a, b) => b.n - a.n || a.day - b.day), till = tillNights(from, come)
   for (const { n, day } of order) {
     const slot = weekSlot(day)
     const has = hands.filter((h) => kept(h.id, slot) !== undefined && kept(h.id, slot) !== 'off').map((h) => h.role)
-    for (const need of crewFor(n)) {
+    for (const need of crewFor(n, till.has(day))) {
       const jobs = jobsFor(need.role), at = has.findIndex((r) => jobs.includes(r))
       if (at >= 0) { has.splice(at, 1); continue }
       const who = hands.filter((h) => jobs.includes(h.role) && kept(h.id, slot) === undefined && week[h.id][slot] === 'off' && nights[h.id] < NIGHTS_MOST)
@@ -153,8 +163,8 @@ const crewWord = (on: readonly { role: Role; duty: Duty }[]) => on.filter((x) =>
 export function weekPlanned(mine: Readonly<Record<string, Rota>>, hands: readonly Hand[], days: readonly DayRecord[], from: number, skyOf: (day: number) => Sky,
   { hold = false, open = false, only }: { hold?: boolean; open?: boolean; only?: readonly string[] } = {}): Record<string, Rota> {
   const come = Array.from({ length: WEEK_DAYS }, (_, i) => expectGuests(days, skyOf(from + i), skyOf)), keep: Record<string, (Duty | undefined)[]> = {}
-  const made = hold && hands.every((h) => mine[h.id]?.week)
-  const right = new Set(come.flatMap((n, i) => (made && crewWord(hands.map((h) => ({ role: h.role, duty: dutyOf(mine[h.id], from + i) }))) === crewWord(crewFor(n)) ? [weekSlot(from + i)] : [])))
+  const made = hold && hands.every((h) => mine[h.id]?.week), till = tillNights(from, come)
+  const right = new Set(come.flatMap((n, i) => (made && crewWord(hands.map((h) => ({ role: h.role, duty: dutyOf(mine[h.id], from + i) }))) === crewWord(crewFor(n, till.has(from + i))) ? [weekSlot(from + i)] : [])))
   for (const h of hands) keep[h.id] = weekFrom(mine[h.id], from).map((d, s) =>
     (only ? !only.includes(h.id) : (hold && mine[h.id]?.own?.[s]) || (open && s === weekSlot(from)) || right.has(s)) ? d : undefined)
   const week = planWeek(hands, from, come, keep)

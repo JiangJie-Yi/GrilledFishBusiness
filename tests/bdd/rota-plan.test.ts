@@ -1,8 +1,9 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import type { DayRecord } from '@/game/money/daySummary'
-import { breakEven, crewFor, hoursPay, expectGuests, FIRST, gapsIn, leavesEach, lateBy, NIGHTS_MOST, nightCopied, nightOf, planWeek, weekPlanned, type Hand } from '@/game/staff/rotaPlan'
+import { breakEven, crewFor, hoursPay, expectGuests, FIRST, gapsIn, leavesEach, lateBy, NIGHTS_MOST, nightCopied, nightOf, planWeek, tillNights, weekPlanned, type Hand } from '@/game/staff/rotaPlan'
 import { AUTO_LEN, DUTY_HOURS, dutyOf, hoursFor, ownDuty, WEEK_DAYS, weekSlot, type Duty, type Rota } from '@/game/staff/shifts'
+import { dateAt } from '@/game/world/clock'
 import type { Sky } from '@/game/world/weather'
 
 const day = (d: number, guests: number, more: Partial<DayRecord> = {}): DayRecord => ({ day: d, revenue: guests * 600, profit: -5000, guests, stars: 4, best: null, wage: 20000, late: 60, ...more }) as DayRecord
@@ -89,13 +90,17 @@ feature('照人潮排七天', () => {
       for (let i = 0; i < WEEK_DAYS; i++) for (const role of ['chef', 'server'] as const) expect(hands.some((h) => h.role === role && week[h.id][weekSlot(20 + i)] === 'all')).toBe(true)
     })
   })
-  scenario('櫃台一次一個人：掌櫃排來客最多的五晚，另外兩晚收銀顧', ({ when, then, and }) => {
+  scenario('櫃台只排一週裡來客最多的兩晚，由掌櫃顧；其他晚上客人自己按收銀機，外場幫忙', ({ when, then, and }) => {
     let week: Record<string, Duty[]> = {}
     const come = [44, 34, 44, 30, 45, 46, 34], on = (id: string, i: number) => week[id][weekSlot(20 + i)] !== 'off'
     when('有一位掌櫃、一位收銀，照七天的來客排', () => { week = planWeek(hands, 20, come) })
-    then('每晚櫃台剛好一個人', () => { for (let i = 0; i < WEEK_DAYS; i++) expect(Number(on('m1', i)) + Number(on('r1', i))).toBe(1) })
-    and('掌櫃五晚，最忙的那幾晚都是他', () => { for (const i of [0, 2, 4, 5]) expect(on('m1', i)).toBe(true); expect(come.filter((_, i) => on('m1', i)).length).toBe(NIGHTS_MOST) })
-    and('只有收銀時，忙的五晚都由收銀顧', () => { week = planWeek(hands.filter((h) => h.id !== 'm1'), 20, come); expect(come.filter((_, i) => on('r1', i)).length).toBe(NIGHTS_MOST) })
+    then('掌櫃兩晚，都是最忙的', () => { expect(come.map((_, i) => i).filter((i) => on('m1', i))).toEqual([4, 5]) })
+    and('其他晚上櫃台不排人', () => { for (let i = 0; i < WEEK_DAYS; i++) expect(Number(on('m1', i)) + Number(on('r1', i))).toBe(i === 4 || i === 5 ? 1 : 0) })
+    and('只有收銀時，那兩晚由收銀顧', () => { week = planWeek(hands.filter((h) => h.id !== 'm1'), 20, come); expect(come.map((_, i) => i).filter((i) => on('r1', i))).toEqual([4, 5]) })
+    and('每晚估的來客都一樣時，固定是週五、週六，不會隨著日子往後挪', () => {
+      const days = new Set([20, 21, 22, 23].flatMap((from) => [...tillNights(from, Array(WEEK_DAYS).fill(38))].map((d) => dateAt({ day: d, minute: 0 }).getDay())))
+      expect([...days].sort()).toEqual([5, 6])
+    })
   })
   scenario('自動經營同一天再排一次，什麼都不改', ({ then, and }) => {
     const again = (some: Hand[]) => {
