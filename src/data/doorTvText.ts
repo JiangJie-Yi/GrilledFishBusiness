@@ -28,7 +28,7 @@ export const TV_HEADLINES: { pic: TvPicture; text: Record<Lang, string> }[] = [
 /** the screen's own labels */
 export const TV_WORDS: Record<Lang, {
   /** each programme's name, as its corner tag and the pointer's tip have it */
-  shows: { pregame: string; baseball: string; sports: string; late: string; morning: string; midday: string; weather: string }
+  shows: { pregame: string; baseball: string; sports: string; late: string; morning: string; midday: string; evening: string; weather: string }
   live: string
   /** (item 1921) its sound off */
   muted: string
@@ -56,7 +56,7 @@ export const TV_WORDS: Record<Lang, {
   forecast: (tomorrow: boolean, sky: string, rain: number) => string
 }> = {
   zh: {
-    shows: { pregame: '賽前直擊', baseball: '職棒轉播', sports: '體育新聞', late: '深夜新聞', morning: '晨間新聞', midday: '午間新聞', weather: '天氣預報' },
+    shows: { pregame: '賽前直擊', baseball: '職棒轉播', sports: '體育新聞', late: '深夜新聞', morning: '晨間新聞', midday: '午間新聞', evening: '晚間新聞', weather: '天氣預報' },
     live: '現場直播',
     muted: '靜音',
     flash: '快訊',
@@ -77,7 +77,7 @@ export const TV_WORDS: Record<Lang, {
     forecast: (t, s, r) => `${t ? '明天' : '今天'}台北 ${s} 降雨機率 ${r}%`,
   },
   ja: {
-    shows: { pregame: '試合前中継', baseball: 'プロ野球中継', sports: 'スポーツニュース', late: '深夜ニュース', morning: '朝のニュース', midday: '昼のニュース', weather: '天気予報' },
+    shows: { pregame: '試合前中継', baseball: 'プロ野球中継', sports: 'スポーツニュース', late: '深夜ニュース', morning: '朝のニュース', midday: '昼のニュース', evening: '夜のニュース', weather: '天気予報' },
     live: '生中継',
     muted: '消音',
     flash: '速報',
@@ -98,7 +98,7 @@ export const TV_WORDS: Record<Lang, {
     forecast: (t, s, r) => `${t ? '明日' : '今日'}の台北 ${s} 降水確率 ${r}%`,
   },
   en: {
-    shows: { pregame: 'PRE-GAME', baseball: 'BASEBALL', sports: 'SPORTS NEWS', late: 'LATE NEWS', morning: 'MORNING NEWS', midday: 'MIDDAY NEWS', weather: 'WEATHER' },
+    shows: { pregame: 'PRE-GAME', baseball: 'BASEBALL', sports: 'SPORTS NEWS', late: 'LATE NEWS', morning: 'MORNING NEWS', midday: 'MIDDAY NEWS', evening: 'EVENING NEWS', weather: 'WEATHER' },
     live: 'LIVE',
     muted: 'MUTE',
     flash: 'NEWS',

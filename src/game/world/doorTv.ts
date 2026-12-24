@@ -11,13 +11,14 @@
 //   way, and that holds till the shop's own wish for it turns (game/staff/dormTv's hold, as the set upstairs has it).
 import { TV_HEADLINES, TV_TEAMS, TV_WORDS, type TvPicture, type TvTeam } from '@/data/doorTvText'
 import type { Lang } from '@/data/i18n'
+import { TV_LIST } from '@/data/tvChannels'
 import { unit2 } from '@/game/staff/commute'
 import { tvNow, tvSwitched, type TvHold } from '@/game/staff/dormTv'
 import { FIRST_DAY } from './clock'
 import { OPEN_AT } from './hours'
 import { businessDay, sessionMinute, weatherOf } from './weather'
 
-export type TvShow = 'pregame' | 'baseball' | 'sports' | 'news' | 'weather'
+export type TvShow = 'pregame' | 'baseball' | 'sports' | 'news' | 'weather' | 'cooking' | 'ocean' | 'coded'
 /** the day's programmes (minutes from midnight): the warm-up from the shop's opening, the first pitch, each inning's length, the sports news
  * from the game's end to midnight; and how many minutes at the top of each hour are the weather's (20: an hour's a minute of ours, so a third
  * of it, about 20 seconds at the game's own speed) */
@@ -34,11 +35,26 @@ export function tvShowAt(minute: number): TvShow {
   if (m >= TV_TIMES.sports) return 'sports'
   return 'news'
 }
-/** which news it is: past midnight the late news, from five the morning's, from eleven the midday's */
-export type TvNews = 'late' | 'morning' | 'midday'
+/** what's on a channel (its place in data/tvChannels' TV_LIST) at this minute: the first by the clock (tvShowAt), the ball's its game with the talk before and after
+ * it, the rest their own all day (item 1886) */
+export function showOn(ch: number, minute: number): TvShow {
+  const id = TV_LIST[((Math.round(ch) % TV_LIST.length) + TV_LIST.length) % TV_LIST.length].id
+  if (id === 'general') return tvShowAt(minute)
+  if (id !== 'sports') return id
+  const m = dayMinute(minute)
+  return m >= TV_TIMES.pregame && m < TV_TIMES.firstPitch ? 'pregame' : m >= TV_TIMES.firstPitch && m < TV_TIMES.sports ? 'baseball' : 'sports'
+}
+/** what there is to say of it by the pointer and in the picture's corner: its number, its name, and on the first what's on it now */
+export function channelWords(ch: number, minute: number, lang: Lang) {
+  const c = TV_LIST[ch], show = showOn(ch, minute)
+  return { no: ch + 1, name: c.name[lang], now: c.id === 'general' || c.id === 'sports' || c.id === 'news' ? showName(show, minute, lang) : null }
+}
+
+/** which news it is: from eleven at night the late news, from five the morning's, from eleven the midday's, from five in the afternoon the evening's (item 1886: the news channel's on at any hour) */
+export type TvNews = 'late' | 'morning' | 'midday' | 'evening'
 export const newsOf = (minute: number): TvNews => {
   const m = dayMinute(minute)
-  return m < 5 * 60 ? 'late' : m < 11 * 60 ? 'morning' : 'midday'
+  return m < 5 * 60 || m >= 23 * 60 ? 'late' : m < 11 * 60 ? 'morning' : m < 17 * 60 ? 'midday' : 'evening'
 }
 
 // ---------------------------------------------------------------------------------------------------- the ball game
@@ -162,6 +178,7 @@ export const clockText = (minute: number) => { const m = dayMinute(minute); retu
 /** the programme's name (the corner's tag, the pointer's tip) */
 export function showName(show: TvShow, minute: number, lang: TvLang) {
   const w = TV_WORDS[lang].shows
+  if (show === 'cooking' || show === 'ocean' || show === 'coded') return TV_LIST.find((c) => c.id === show)!.name[lang]
   return show === 'news' ? w[newsOf(minute)] : w[show]
 }
 /** the score's box: each side's short name and runs, the inning */

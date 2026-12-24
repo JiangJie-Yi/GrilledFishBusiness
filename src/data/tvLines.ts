@@ -24,6 +24,41 @@ export const TV_VOICE: Record<GuestKind, TvVoice> = {
 export type TvRow = { any: readonly TvLine[] } & Partial<Record<TvVoice, readonly TvLine[]>>
 
 export const TV_LINES: Record<string, TvRow> = {
+  // ------------------------------------------------------------------------------------------------ its channel turned (item 1886), and the new ones
+  switched: {
+    any: [['欸，怎麼轉台了？', 'あれ、チャンネル変えた？', 'Hey, who changed the channel?'], ['剛剛那個還沒看完耶。', 'さっきの、まだ途中だったのに。', 'I was watching that.']],
+    kid: [['換這台！換這台！', 'これがいい！これ！', 'This one! This one!']],
+    uncle: [['喂喂，正精彩耶！', 'おいおい、いいところだったのに！', 'Oi, it was just getting good!']],
+    elder: [['遙控器在誰那裡啊？', 'リモコンは誰が持っとる？', "Who's got the remote?"]],
+    staff: [['咦，誰轉台了？', 'あれ、誰が変えたの？', 'Huh, who turned it over?']],
+    boss: [['這台也不錯啦。', 'まあ、これも悪くないな。', "This one's fine too."]],
+  },
+  cooking: {
+    any: [['看了更餓了。', '見てたら余計お腹すいた。', "Now I'm even hungrier."], ['那個醬汁看起來好下飯。', 'あのたれ、ご飯が進みそう。', 'That sauce wants a bowl of rice.'], ['老闆，這道你會做嗎？', '大将、これ作れる？', 'Boss, can you make that?']],
+    kid: [['我也要吃那個！', 'ぼくもあれ食べる！', 'I want that too!']],
+    student: [['這個我回家做得出來嗎……', 'これ、家で作れるかな……', 'Could I make that at home...']],
+    punk: [['火開大一點啦，慢吞吞的。', 'もっと強火でいけよ。', 'Turn the heat up, will you.']],
+    lady: [['奶油要分兩次下，學到了。', 'バターは二回に分けるのね。', 'Butter in two goes. Noted.']],
+    elder: [['魚還是用炭烤的香。', '魚はやっぱり炭火じゃよ。', 'Fish is best over charcoal.']],
+    staff: [['這道可以跟二廚說說看。', 'これ、うちでも出せないかな。', 'We could put that on the menu.']],
+    boss: [['煎魚啊……還是炭火好。', 'フライパンか。やっぱり炭火だな。', "A pan... No, it's charcoal for me."], ['皮先下，這個人懂。', '皮目からか。わかってるな。', 'Skin first. They know what they are doing.']],
+  },
+  ocean: {
+    any: [['好大隻喔。', 'でっかいなあ。', "It's enormous."], ['看海底會想睡覺耶。', '海の中って眠くなるね。', 'The sea makes me sleepy.'], ['好想去潛水。', 'ダイビング行きたいな。', "I'd love to go diving."]],
+    kid: [['是小丑魚！', 'クマノミだ！', 'A clownfish!']],
+    uncle: [['這尾要是上鉤……', 'こいつが釣れたらなあ……', "Imagine that one on the line..."]],
+    elder: [['海裡頭也是熱鬧。', '海の中もにぎやかなもんじゃ。', "It's lively down there, too."]],
+    staff: [['沙丁魚……晚點要補貨。', 'イワシか……あとで仕入れないと。', 'Sardines... I should restock.']],
+    boss: [['在海裡看，跟在網子上看不一樣。', '海で見るのと網の上で見るのは違うな。', 'They look different down there than on my grill.']],
+  },
+  coded: {
+    any: [['這台鎖起來了喔。', 'この局、映らないんだ。', "This one's locked."]],
+    kid: [['為什麼這台不能看？', 'なんでこれ見れないの？', "Why can't we watch this one?"]],
+    uncle: [['咳……轉走轉走。', 'ゴホン……替えて替えて。', 'Ahem... next channel, please.']],
+    lady: [['誰轉到這台的啦。', '誰よ、これにしたの。', 'Who put this on?']],
+    staff: [['老闆說這台店裡不能看。', '大将が店ではダメだって。', 'Boss says not in the shop.']],
+    boss: [['這台不行，店裡有小孩。', 'これはだめだ、子供もいるんだから。', 'Not this one. There are kids here.']],
+  },
   // ------------------------------------------------------------------------------------------------ the weather to come
   'weather:clear': {
     any: [['不會下雨，太好了。', '雨は降らないのか、よかった。', 'No rain, good.'], ['降雨機率才 {rain}%，傘不用帶了。', '降水確率 {rain}%か、傘はいらないな。', 'Only {rain}% chance of rain: no umbrella, then.'], ['好天氣，明天早點出門好了。', 'いい天気だ、明日は早めに出よう。', "Nice weather: I'll set out early."]],

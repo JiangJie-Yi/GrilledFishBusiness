@@ -27,7 +27,8 @@ import { heard } from '@/scene/interact/sfx'
 import { SIGN_FONT, signTexture } from '@/scene/props/signFont'
 import { StaffFigure, YUKATA_URLS } from '@/scene/people/StaffFigure'
 import { isFigureHit } from '@/scene/people/FigureHit'
-import { headlinesAt } from '@/game/world/doorTv'
+import { TV_LIST } from '@/data/tvChannels'
+import { showOn } from '@/game/world/doorTv'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { BATH_NIGHT, BOSS_BATH, DORM_FUTONS, DORM_LIFE, GRILL_OFFSET, NIGHT_WITH, SAFE_EYES, SAFE_TRIP, SHOP_PURSE, TILL_CASH, TOSS_DEV, UP_WITH, nameOver } from '@/shops/grill/bar'
 import { SAFE_DROP, crouchOf, dialOf, doorOf, reachOf, safeBeat, type SafeNow } from '@/game/staff/safeTrip'
@@ -46,7 +47,7 @@ import { SLEEP_TALK, TOSS, faceTurn, heaveAt, rollAt, talkOn, tossOn, tossStart,
 import { BOSS_RESTLESS, RESTLESS_TOSS, SIGH, WORRY, elbowsPose, restlessFace, sighBreath } from '@/game/staff/bossWorry'
 import { typeTimes } from '@/game/world/speechPace'
 import { coolerDoorSound, knockSound, latchSound, plipSound, slideDoorSound, tvChannelSound, tvMurmur, tvSwitchSound, washSplash } from '@/shops/grill/sounds/restroomSound'
-import { TV_H, TV_PIX, TV_SHOWS, TV_W, drawTv, tvNews, tvBusy, type TvPicture } from './dormTvShows'
+import { TV_FPS, TV_GLOWS, TV_H, TV_PIX, TV_W, drawTv, tvBusy, type TvPicture } from './dormTvShows'
 import { doorAlong } from '@/shops/grill/kitchen/ServeCounter'
 import { getEdit } from '@/shops/grill/edit'
 import { makeAlleyView, type AlleySky } from '@/scene/props/alleyView'
@@ -453,7 +454,7 @@ function tvNext() {
   DORM_TV.chAt = performance.now() / 1000
   tvChannelSound()
 }
-const TV_TIP = () => (DORM_TV.on ? { title: '電視', hint: `第 ${DORM_TV.ch + 1} 台：${TV_SHOWS[DORM_TV.ch].zh}｜左鍵關掉、右鍵換台` } : { title: '電視', hint: '關著｜左鍵打開、右鍵換台' })
+const TV_TIP = () => (DORM_TV.on ? { title: '電視', hint: `第 ${DORM_TV.ch + 1} 台：${TV_LIST[DORM_TV.ch].name.zh}｜左鍵關掉、右鍵換台` } : { title: '電視', hint: '關著｜左鍵打開、右鍵換台' })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __dormTv: DORM_TV, __dormTvToggle: tvToggle, __dormTvNext: tvNext })
 /** a box's UVs laid flat along its x and y (the screen's face: 0 to 1 across, 0 to 1 up) */
 function planar(geo: THREE.BufferGeometry) {
@@ -1774,7 +1775,7 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
     }
     if (pieces.DormTable) pieces.DormTable.visible = !anyone
     if (pieces.DormTableAway) pieces.DormTableAway.visible = anyone
-    // (the television (items 612, 613): on while one of them wants to watch it, unless the player's switch holds; what's on drawn a dozen
+    // (the television (items 612, 613): on while one of them wants to watch it, unless the player's switch holds; what's on drawn eight
     // times a second (every frame as it comes on, goes off, or is static; off, once), its glow about it, what's on heard low)
     const wish = TV_WISH.some((w, k) => w && k < living.length)
     const set = tvNow(DORM_TV.hold, wish)
@@ -1782,24 +1783,23 @@ export function DormRoom({ crew = [], open = false, fallback, working }: { crew?
     DORM_TV.wish = wish
     tvSet(set.on)
     const t = performance.now() / 1000, busy = tvBusy(DORM_TV, t)
-    if (DORM_TV.on ? busy || t - tv.last >= 1 / 12 : busy || !tv.dark) {
-      // (item 1736: the news reads the evening's headlines, the set downstairs' (the same list while it's the same, asked every frame))
-      if (DORM_TV.ch === 0) { const ck = getClock(), lang = langNow(); tvNews(headlinesAt(ck.day, ck.minute, lang), lang) }
-      drawTv(tv.g, DORM_TV, t)
+    if (DORM_TV.on ? busy || t - tv.last >= 1 / TV_FPS : busy || !tv.dark) {
+      const ck = getClock()
+      drawTv(tv.g, DORM_TV, t, { day: ck.day, minute: ck.minute, lang: langNow() })
       tv.tex.needsUpdate = true
       tv.last = t
       tv.dark = !DORM_TV.on && !busy
     }
     // (what it's sounding checked against what it should every frame, not remembered as asked once: a context not running yet, or the sound
     // let go by a remount's cleanup (React's second mount in development), made good the next frame)
-    const want = DORM_TV.on ? DORM_TV.ch : null
-    if (want !== hum.channel) hum.tune(want)
+    const show = showOn(DORM_TV.ch, getClock().minute), want = DORM_TV.on ? show : null
+    if (want !== hum.show) hum.tune(want)
     // (the glow: the picture's colour (white a moment in the static), wavering a little as what's on does; eased up and away)
     const lit = DORM_TV.on && t - DORM_TV.onAt > 0.1
     const sky = SKY_GLOW[document.documentElement.dataset.sky ?? 'day'] ?? 1
     const aim = lit ? (t - DORM_TV.chAt < 0.32 ? 0.5 : 0.34 + 0.06 * Math.sin(t * 7.3) * Math.sin(t * 3.1)) * sky : 0
     tv.halo.opacity += (aim - tv.halo.opacity) * Math.min(1, dt * 8)
-    TV_GLOW.set(TV_SHOWS[DORM_TV.ch].glow)
+    TV_GLOW.set(TV_GLOWS[show])
     if (t - DORM_TV.chAt < 0.32) TV_GLOW.lerp(TV_WHITE, 0.7)
     tv.halo.color.lerp(TV_GLOW, Math.min(1, dt * 6))
     if (haloMesh.current) haloMesh.current.visible = tv.halo.opacity > 0.004

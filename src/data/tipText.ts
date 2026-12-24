@@ -2,6 +2,7 @@
 // their Japanese and English, looked up as the label's drawn (ui/HoverTip), each line of a hint on its own ('｜' between them, '・' too); a
 // few with a number in them matched by their shape. What isn't here is shown as it was written.
 import type { Lang } from './i18n'
+import { TV_LIST } from './tvChannels'
 
 export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   // ---- names
@@ -647,6 +648,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   深夜新聞: ['深夜ニュース', 'Late news'],
   晨間新聞: ['朝のニュース', 'Morning news'],
   午間新聞: ['昼のニュース', 'Midday news'],
+  晚間新聞: ['夜のニュース', 'Evening news'],
   '營業時自己開著，整點插播明天的天氣': ['営業中はつけたまま、毎正時に明日の天気', 'On while open; weather on the hour'],
   營業時自己會打開: ['営業中は自動でつく', "Comes on by itself while the shop's open"],
   // (item 1800: what it does for those who watch it: game/world/tvWatch's tvSays)
@@ -748,7 +750,8 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   // (item 1800: how many of the customers are watching the TV over the way in, and what it does for them: tvSays)
   [/^(\d+) 位客人在看，耐心只掉一半$/, (m) => `${m[1]}人が見ている（我慢の減りが半分）`, (m) => `${m[1]} watching: patience lost half as fast`],
   // (the television's channel (item 660): its number, and what's on, looked up as a name is)
-  [/^第 (\d+) 台：(.+)$/, (m) => `${m[1]}チャンネル：${TIP_TEXT[m[2]]?.[0] ?? m[2]}`, (m) => `Channel ${m[1]}: ${TIP_TEXT[m[2]]?.[1] ?? m[2]}`],
+  // (the televisions' channels: data/tvChannels)
+  [/^第 (\d+) 台：(.+)$/, (m) => `${m[1]}：${TV_LIST[Number(m[1]) - 1]?.name.ja ?? m[2]}`, (m) => `Channel ${m[1]}: ${TV_LIST[Number(m[1]) - 1]?.name.en ?? m[2]}`],
   [/^點一下抽一張$/, () => 'クリックで1枚取る', () => 'Click to take one'],
   // (item 1388: the stone lantern's candle; item 1811: how much of it's burnt, after 點著・ or 熄著・; item 1652: the matches left in its box)
   [/^已燒 (\d+)%$/, (m) => `${m[1]}% 燃えた`, (m) => `${m[1]}% burnt`],

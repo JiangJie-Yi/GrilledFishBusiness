@@ -24,10 +24,12 @@ feature('門口上方的電視：營業時自己開著，傍晚轉播職棒、�
       expect(w.shows['23:45']).toBe('sports')
       expect(w.shows['01:30']).toBe('news')
     })
-    and('新聞分深夜、早上、中午', () => {
+    and('新聞分深夜、早上、中午、晚上（新聞台整天都播，傍晚不會還寫午間新聞）', () => {
       expect(newsOf(at(1, 30))).toBe('late')
       expect(newsOf(at(7, 30))).toBe('morning')
       expect(newsOf(at(13, 30))).toBe('midday')
+      expect(newsOf(at(18, 30))).toBe('evening')
+      expect(newsOf(at(23, 30))).toBe('late')
     })
   })
 

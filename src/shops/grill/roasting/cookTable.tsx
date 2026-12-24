@@ -1,3 +1,4 @@
+import { STORAGES } from '@/data/storage'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { coolerDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { heard } from '@/scene/interact/sfx'
@@ -459,7 +460,7 @@ function wireRack(w: number, d: number) {
 }
 /** a fridge's white lining, its walls, ceiling, floor and shelf */
 const FRIDGE_LINING = '#e3e9ee'
-/** what a fridge's display says: its temperature */
+/** what a fridge's display says: what the stock's panel has the chilled food kept at (data/storage) */
 const FRIDGE_READOUT = (() => {
   if (typeof document === 'undefined') return null
   const c = document.createElement('canvas')
@@ -468,7 +469,7 @@ const FRIDGE_READOUT = (() => {
   g.fillStyle = '#0d1418'; g.fillRect(0, 0, 128, 64)
   g.fillStyle = '#7fe8ff'; g.shadowColor = '#4ad0ff'; g.shadowBlur = 10
   g.font = 'bold 40px "Segoe UI", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'
-  g.fillText('3.0℃', 64, 34)
+  g.fillText(`${parseFloat(STORAGES.find((x) => x.id === 'chilled')!.temp).toFixed(1)}℃`, 64, 34)
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
   return t

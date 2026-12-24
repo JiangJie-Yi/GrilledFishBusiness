@@ -6,92 +6,17 @@ import { TV_TEAMS, TV_WORDS, type TvPicture, type TvTeam } from '@/data/doorTvTe
 import type { Lang } from '@/data/i18n'
 import { unit2 } from '@/game/staff/commute'
 import {
-  LINE_SCORE, PITCH_S, TV_TIMES, pitchOf, type Pitch, ballGame, clockText, forecastFor, forecastOf, forecastWords, gameAt, headlineOn, headlinesAt, newsOf, scoreWords, showName, tvShowAt,
+  LINE_SCORE, PITCH_S, TV_TIMES, pitchOf, type Pitch, ballGame, clockText, forecastFor, forecastOf, forecastWords, gameAt, headlineOn, headlinesAt, newsOf, scoreWords, showName,
   type ForecastSky, type GameNow, type Headline, type TvShow,
 } from '@/game/world/doorTv'
 import { businessDay, sessionMinute } from '@/game/world/weather'
+import { FACE, NUM, PIC_H, PIC_W, PIX, box, diamond, dot, limb, oval, painted, poly, rr, say, type G } from './tvBrush'
+import { drawCoded, drawCooking, drawOcean } from './tvMoreShows'
 
-export const PIC_W = 512, PIC_H = 288
-/** (item 1736, the owner's 「電視品質提升」: its words, score and ticker blurred, drawn at 512 across) every picture of it drawn at twice as many
- * dots each way, its drawing as it was (in the dots above: each canvas scaled by this as it's made) */
-export const PIX = 2
-const W = PIC_W, H = PIC_H
 /** the ticker: its strip's rows at the picture's foot, its own picture's width (two screens' worth, a screen's shown at a time), how much of
  * the strip at its left is its label's (drawn on the picture, still), and how fast its words go by (the picture's dots a second) */
 export const TICK_ROWS = 36, TICK_W = 1024, TICK_LABEL = 0.15, TICK_SPEED = 64
-type G = CanvasRenderingContext2D
-
-// ------------------------------------------------------------------------------------------------ words and shapes
-export const FACE: Record<Lang, string> = {
-  zh: '"Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif',
-  ja: '"Yu Gothic UI", "Meiryo", "Hiragino Sans", "Noto Sans JP", sans-serif',
-  en: '"Segoe UI", "Helvetica Neue", Arial, sans-serif',
-}
-const NUM = '"Segoe UI", "Helvetica Neue", Arial, sans-serif'
-type Say = { lang: Lang; px: number; max: number; w?: number; align?: CanvasTextAlign; color?: string; edge?: string; num?: boolean }
-/** a line of words, never broken: made smaller to fit its room (to 72%), then drawn narrower if it still doesn't */
-function say(g: G, s: string, x: number, y: number, o: Say) {
-  const face = (px: number) => `${o.w ?? 700} ${px}px ${o.num ? NUM : FACE[o.lang]}`
-  g.textAlign = o.align ?? 'left'
-  g.textBaseline = 'middle'
-  let px = o.px
-  g.font = face(px)
-  let wide = g.measureText(s).width
-  if (wide > o.max) {
-    px = Math.max(Math.round(o.px * 0.72), Math.floor((o.px * o.max) / wide))
-    g.font = face(px)
-    wide = g.measureText(s).width
-  }
-  g.save()
-  g.translate(x, y)
-  if (wide > o.max) g.scale(o.max / wide, 1)
-  if (o.edge) { g.lineWidth = Math.max(2, px / 5); g.lineJoin = 'round'; g.strokeStyle = o.edge; g.strokeText(s, 0, 0) }
-  g.fillStyle = o.color ?? '#ffffff'
-  g.fillText(s, 0, 0)
-  g.restore()
-  return Math.min(wide, o.max)
-}
-function rr(g: G, x: number, y: number, w: number, h: number, r: number) {
-  g.beginPath()
-  g.moveTo(x + r, y)
-  g.arcTo(x + w, y, x + w, y + h, r)
-  g.arcTo(x + w, y + h, x, y + h, r)
-  g.arcTo(x, y + h, x, y, r)
-  g.arcTo(x, y, x + w, y, r)
-  g.closePath()
-}
-function box(g: G, x: number, y: number, w: number, h: number, r: number, c: string) { g.fillStyle = c; rr(g, x, y, w, h, r); g.fill() }
-function oval(g: G, x: number, y: number, rx: number, ry: number, c: string) { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill() }
-function dot(g: G, x: number, y: number, r: number, c: string) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill() }
-function diamond(g: G, x: number, y: number, r: number) { g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath() }
-/** a limb: a thick stroke, its ends round */
-function limb(g: G, x0: number, y0: number, x1: number, y1: number, w: number, c: string) {
-  g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'
-  g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke()
-}
-function poly(g: G, pts: readonly number[], c: string) {
-  g.fillStyle = c
-  g.beginPath()
-  g.moveTo(pts[0], pts[1])
-  for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1])
-  g.closePath()
-  g.fill()
-}
-
-/** pictures painted once (backgrounds, the news' pictures): kept for as long as the page is open */
-const PAINTED = new Map<string, HTMLCanvasElement>()
-function painted(key: string, paint: (g: G) => void, w = W, h = H) {
-  let c = PAINTED.get(key)
-  if (!c) {
-    c = document.createElement('canvas')
-    c.width = w * PIX; c.height = h * PIX
-    const g = c.getContext('2d')!
-    g.scale(PIX, PIX)
-    paint(g)
-    PAINTED.set(key, c)
-  }
-  return c
-}
+const W = PIC_W, H = PIC_H
 
 /** the channel's own mark, top right: a ring with a wave in it and its number (a made-up channel) */
 function mark(g: G) {
@@ -412,11 +337,12 @@ function drawPregame(g: G, day: number, t: number, lang: Lang) {
 }
 
 // ------------------------------------------------------------------------------------------------ the news
-type Studio = 'late' | 'morning' | 'midday' | 'sports'
+type Studio = 'late' | 'morning' | 'midday' | 'evening' | 'sports'
 const STUDIO: Record<Studio, { top: string; foot: string; panel: string; bar: string; suit: string; hair: string; long: boolean }> = {
   late: { top: '#0a1430', foot: '#1a3768', panel: 'rgba(90,140,230,0.16)', bar: '#b3202a', suit: '#1d2433', hair: '#1a1410', long: false },
   morning: { top: '#2f6aa6', foot: '#a9cdea', panel: 'rgba(255,255,255,0.2)', bar: '#1d5fae', suit: '#e8e2d6', hair: '#2a1c14', long: true },
   midday: { top: '#4b2a22', foot: '#b8743f', panel: 'rgba(255,220,180,0.16)', bar: '#1d5fae', suit: '#a8282e', hair: '#1e1612', long: true },
+  evening: { top: '#1d2f52', foot: '#5b7fae', panel: 'rgba(190,215,255,0.16)', bar: '#b3202a', suit: '#2c4a72', hair: '#20160f', long: true },
   sports: { top: '#0c2622', foot: '#1e5e4e', panel: 'rgba(120,220,180,0.14)', bar: '#18805a', suit: '#24493f', hair: '#14100c', long: false },
 }
 function paintStudio(g: G, k: Studio) {
@@ -687,13 +613,16 @@ export function drawOff(g: G) {
 }
 /** what it's drawing just now: the programme, whether its ticker's running, and the headlines the ticker's reading */
 export const ON_AIR = { show: 'news' as TvShow, ticker: false, list: null as Headline[] | null }
-/** the picture at a moment: the business day's (its small hours the day before's), the clock's minute, the page's time (s, for the poses) */
-export function drawDoorTv(g: G, day: number, minute: number, t: number, lang: Lang) {
-  const show = tvShowAt(minute), b = businessDay(day, minute)
+/** (item 1886: any channel's, on either set; `upstairs` the one up there) the picture at a moment: the business day's (its small hours the day before's), the clock's minute, the page's time (s, for the poses) */
+export function drawShow(g: G, show: TvShow, day: number, minute: number, t: number, lang: Lang, upstairs = false) {
+  const b = businessDay(day, minute)
   ON_AIR.show = show
   ON_AIR.ticker = show === 'news' || show === 'sports'
   ON_AIR.list = ON_AIR.ticker ? headlinesAt(day, minute, lang) : null
   if (show === 'weather') drawWeather(g, day, minute, t, lang)
+  else if (show === 'cooking') drawCooking(g, minute, t, lang)
+  else if (show === 'ocean') drawOcean(g, t, lang)
+  else if (show === 'coded') drawCoded(g, t, lang, upstairs)
   else if (show === 'pregame') drawPregame(g, b, t, lang)
   else if (show === 'baseball') drawGame(g, b, minute, t, lang)
   else drawNews(g, day, minute, t, lang, show)
