@@ -69,10 +69,17 @@ export function fireCall(s: { fire: number; tender: boolean; want: FireAsk; hotF
 /**
  * (item 1858, the owner's 「把每位員工的效益最大化」) whether the charcoal's the owner's own to lay though there's someone to keep his fire: with no third cook in, the
  * second on his own (`lone`) has the orders to fetch and skewer as well, and the owner nothing to do till they come: with nothing on his fire nor waiting by it (`food`) and
- * free to go (`able`), nobody at it already (`taken`); once he's off for it (`out`) it stays his. Measured, whole nights: four parts in ten of the lone cook's first hour went
+ * free to go (`able`), nobody at it already (`taken`); once he's off for it (`out`) it stays his, but not with food waiting on a fire it can cook on (`low` not). Measured, whole nights: four parts in ten of the lone cook's first hour went
  * on the first charcoal, and the first orders lay 36 to 78 of the game's minutes in their stores
  */
-export const ownersCoal = (s: { lone: boolean; out: boolean; able: boolean; food: number; taken: boolean }) => s.lone && (s.out || (s.able && s.food === 0 && !s.taken))
+export const ownersCoal = (s: { lone: boolean; out: boolean; able: boolean; food: number; taken: boolean; low: boolean }) =>
+  s.lone && (s.food > 0 ? s.out && s.low : s.out || (s.able && !s.taken))
+/**
+ * (item 1858) how high the charcoal's wanted just now: being lit for the evening (`lighting`), LIT; the second cook on his own (`lone`) and it not the owner's to lay (`own`), only
+ * a fire too low to cook on: kept up to a busy kitchen's, it had him at the irons half the first hour, with orders waiting on him in their stores (a fire of 0.45 takes a
+ * skewer five of the game's minutes longer than one of 0.62; the orders waited fifty). Else fireLow's, by the skewers there are (`load`)
+ */
+export const coalMarkOf = (s: { lighting: boolean; lone: boolean; own: boolean; load: number }) => (s.lighting ? LIT : s.lone && !s.own ? FIRE_LOW : fireLow(s.load))
 
 /** (item 1832) how long (seconds) the owner, wanted for the charcoal himself, lets his fire clear to go for it: what's on it's done in that; still not clear
  * (the fire all but out, cooking a quarter as fast; a potato in the ash), he throws a handful in from where he stands */

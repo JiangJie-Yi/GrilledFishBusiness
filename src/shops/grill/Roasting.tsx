@@ -56,7 +56,7 @@ import { LINES, leftLine } from '@/data/lines'
 import { steady } from '@/scene/kit/steadyProps'
 import { PLACE_BUSY } from '@/scene/people/crewActing'
 import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
-import { coalAwaited, coalPace, coalStep, coalTakesRound, FIRE_LOW, fireCall, ownersCoal, lightTo, LIT, fireLow, HOT_AT, keptRate, roastRate } from '@/game/kitchen/fireTend'
+import { coalAwaited, coalPace, coalStep, coalTakesRound, FIRE_LOW, fireCall, ownersCoal, coalMarkOf, lightTo, LIT, HOT_AT, keptRate, roastRate } from '@/game/kitchen/fireTend'
 import { inSight, nextTrip, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kitchen/chefFlow'
 import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
 import { boardColumn, boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
@@ -2662,13 +2662,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // served: counting by that, the kitchen was never busy))
     const load = space === 'open' ? pieces.current.filter((p) => present(p) && !p.loose && !p.eaten && p.trash < 0 && !p.collected).length : 0
     // (item 1832: with someone hired to keep it they come, whatever they're at first, and whoever's at it already is let get on with it)
-    // (item 1858: the evening's fire, begun before the doors opened (lightUp), laid on up to its own mark while nothing's been ordered: he's only free for it from four, and stopping at
-    // what an empty kitchen wants left the cook called to it with the first four skewers)
-    coalMark.current = COAL_ROUND.by === 'owner' && !load && litDay.current !== Math.floor(minutesNow() / 1440) ? LIT : fireLow(load)
+    // (item 1858: the evening's fire, begun before the doors opened (lightUp), laid on up to its own mark while nothing's been ordered: he's only free for it from four.
+    // With no third cook in, the owner's own to lay while there's nothing for him at the fire (game/kitchen/fireTend's ownersCoal): the one second cook is at the orders)
+    const lone = tend && seenLately(FETCHER.lone), lighting = COAL_ROUND.by === 'owner' && !load && litDay.current !== Math.floor(minutesNow() / 1440)
+    const own = !!fire && fire.current < coalMarkOf({ lighting, lone, own: true, load }) && ownersCoal({ lone, out: OWNER_OUT.by === 'coal', able: ownerCanCoal(),
+      food: OWNER_GRILL.over + OWNER_GRILL.onBoard, taken: COAL_ROUND.by !== null || COAL_ROUND.sent, low: fire.current < FIRE_LOW }), kept = tend && !own
+    coalMark.current = coalMarkOf({ lighting, lone, own, load })
     tellCoal()
-    // (item 1858: with no third cook in, the owner's own to lay while there's nothing for him at the fire (game/kitchen/fireTend's ownersCoal): the one second cook is at the orders)
-    const own = tend && !!fire && fire.current < coalMark.current && ownersCoal({ lone: seenLately(FETCHER.lone), out: OWNER_OUT.by === 'coal', able: ownerCanCoal(),
-      food: OWNER_GRILL.over + OWNER_GRILL.onBoard, taken: COAL_ROUND.by !== null || COAL_ROUND.sent }), kept = tend && !own
     if (own && FIRE_TEND.want === 'coal') FIRE_TEND.want = null
     const coalFor = FIRE_TEND.want === 'coal' ? nowS - coalAsked.current : 0
     const call = fire ? fireCall({ fire: fire.current, tender: kept, want: FIRE_TEND.want === 'tidy' ? null : FIRE_TEND.want, hotFor: hotSince.current === null ? 0 : nowS - hotSince.current,
