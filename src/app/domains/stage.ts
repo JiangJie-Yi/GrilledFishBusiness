@@ -1,5 +1,5 @@
 // (item 1140: out of App.tsx) the stage, its frame and the fire: charcoal, the scene's callbacks, the menu's dishes
-import { useRef, useState, useEffect, useLayoutEffect, useMemo } from 'react'
+import { useRef, useState, useEffect, useMemo } from 'react'
 import { usePacedDpr } from '@/scene/render/FramePacer'
 import { useLowPower } from '@/scene/render/power'
 import { type Frame, FIRE_CAPACITY, orderedBase, ITEM_IDS, servings } from '@/app/dishes'
@@ -8,7 +8,8 @@ import { FIRE_BURN_PER_TICK } from '@/app/timing'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { canAddCharcoal, STICKS_PER_PORTION, coalCharge, afterCharcoal, portionsLeft, averageOrder, eachOrder, topUpOrder } from '@/game/money/economy'
 import { marketDay, pricesOn } from '@/game/money/market'
-import { useClock } from '@/ui/kit/clockStore'
+import { getClock, useClock } from '@/ui/kit/clockStore'
+import { CLOSE_AT } from '@/game/world/hours'
 import { UI, tl, nameIn } from '@/data/i18n'
 import { CHARCOAL } from '@/game/stock/supplies'
 import { FIRE_FLARE } from '@/shops/grill/bar'
@@ -66,31 +67,22 @@ export function useStage(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   // heat, rising toward it as fresh charcoal catches (game/economy's heatStep), what the food's cooked by, the gauge shows, the coals glow by)
   const fire = useRef(0)
   const heat = useRef(0)
-  // each table has its own fire: the player's test fire and the shop's
-  const fireBy = useRef<Record<string, number>>({})
-  const heatBy = useRef<Record<string, number>>({})
-  const lastSpace = useRef(space)
-  useLayoutEffect(() => {
-    if (lastSpace.current === space) return
-    fireBy.current[lastSpace.current] = fire.current
-    heatBy.current[lastSpace.current] = heat.current
-    fire.current = fireBy.current[space] ?? 0
-    heat.current = heatBy.current[space] ?? 0
-    setFireGauge(heat.current, fire.current)
-    lastSpace.current = space
-  }, [space])
+  // (item 1858: one hearth, one fire: lit before the doors open, it's the evening's; it was kept apart, the shop's own cold at every opening with the same sticks lying on it)
   /** the fire put out once the shop's shut up for the night (item 270, the owner's: 「這有點誇張都關店了」: it burned on, red, all night): down to
    * nothing in about 40 s, the sticks left to go to ash; charcoal put on again (to cook something to try out) or the shop opened, and not */
   const dousing = useRef(false)
   useEffect(() => {
     const id = window.setInterval(() => {
+      // (item 1858: lit for an evening the shop never opened, it's put out as that night ends)
+      const m = getClock().minute
+      if (space === 'closed' && fire.current > 0 && m >= CLOSE_AT && m < CLOSE_AT + 5) dousing.current = true
       fire.current = Math.max(0, fire.current - FIRE_BURN_PER_TICK * GAME_SPEED.value - (dousing.current ? 0.005 : 0))
       // (item 1562: under the kitchen's cassette torch's flame, what's on the bed catches faster: game/kitchen/torch's torchHeatStep)
       heat.current = torchHeatStep(heat.current, fire.current, 0.2 * GAME_SPEED.value, TORCH.heating)
       setFireGauge(heat.current, fire.current)
     }, 200)
     return () => window.clearInterval(id)
-  }, [])
+  }, [space])
   /** puts charcoal on (and pays for it), unless the fire is already at 100%: then nothing is added; returns whether it went on */
   /** a load of charcoal on the fire (the button, the chef), or `one` stick dragged on by hand */
   // (`sticks`: how many went on the bed (the 3D grill places them first; none when it's full, and then nothing is paid); left out (the 2D
