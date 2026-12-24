@@ -688,7 +688,7 @@ function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, 
     // (item 1803: the colour of the light on a pompadour's roll, theirs: sheenOf)
     glossTint: { value: new THREE.Color('#ffffff') },
     // (item 1856: what their clothes are made of (clothFeel): the light on them, their down, and where on them)
-    clothFeel: { value: new THREE.Vector3(feel.gloss, feel.from, feel.fuzz) }, clothOn: { value: new THREE.Vector3(...(feel.on ?? [1, 0, 1])) } }
+    clothFeel: { value: new THREE.Vector3(feel.gloss, feel.from, feel.fuzz) }, clothOn: { value: new THREE.Vector4(feel.on?.[0] ?? 1, feel.on?.[1] ?? 0, feel.on?.[2] ?? 1, feel.on?.[3] ?? 0) } }
   // (hashed from the start, so a fade (theirs as they come in and go) only moves its opacity: switched on and off for each, the last fade
   // over let the hashed program go and the next one linked it again, a hitch at every customer's coming and going; at full opacity nothing's
   // cut)
@@ -700,7 +700,7 @@ function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, 
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r)
     Object.assign(sh.uniforms, u)
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D faceMap;\nuniform vec3 glossTint;\nuniform vec3 clothFeel;\nuniform vec3 clothOn;\nuniform vec2 faceOffset;\nuniform sampler2D knitMap;\nuniform vec2 knitRepeat;\nuniform sampler2D screenMap;\nuniform vec2 screenOffset;\nuniform vec3 caseTint;\nuniform sampler2D printMap;\nuniform vec2 coverOffset;\nuniform sampler2D hairMap;\nuniform sampler2D capMap;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D faceMap;\nuniform vec3 glossTint;\nuniform vec3 clothFeel;\nuniform vec4 clothOn;\nuniform vec2 faceOffset;\nuniform sampler2D knitMap;\nuniform vec2 knitRepeat;\nuniform sampler2D screenMap;\nuniform vec2 screenOffset;\nuniform vec3 caseTint;\nuniform sampler2D printMap;\nuniform vec2 coverOffset;\nuniform sampler2D hairMap;\nuniform sampler2D capMap;')
       // (item 1251: the phone's screen (its paint 4) from the apps' picture; its case (5) their colour)
       // (item 1332: what they read (6) from its print, a book's cover (7) slid to theirs; the word cards' backs their colour, as the case)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
@@ -754,7 +754,7 @@ if (vPaint.z > 4.5 && vPaint.z < 5.5) diffuseColor.rgb *= caseTint;`)
   if (vPaint.z > 0.5 && vPaint.z < 1.5 && clothFeel.x + clothFeel.z > 0.0) {
     vec3 toEye = normalize(vViewPosition), lamps = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.025));
     float shine = max(dot(normal, normalize(normalize(vec3(0.3, 0.86, 0.42)) + toEye)), 0.0);
-    float up = 1.0 - vMapUv.y, there = step(abs(vMapUv.x - 0.5), clothOn.x) * step(clothOn.y, up) * step(up, clothOn.z);
+    float up = 1.0 - vMapUv.y, side = abs(vMapUv.x - 0.5), there = step(side, clothOn.x) * step(clothOn.w, side) * step(clothOn.y, up) * step(up, clothOn.z);
     outgoingLight += lamps * (clothFeel.x * there * smoothstep(clothFeel.y, clothFeel.y + 0.07, shine));
     outgoingLight += lamps * mix(diffuseColor.rgb, vec3(1.0), 0.2) * (clothFeel.z * pow(1.0 - clamp(dot(normal, toEye), 0.0, 1.0), 2.5));
   }
