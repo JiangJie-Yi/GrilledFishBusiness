@@ -3,11 +3,14 @@
 import { unit2 } from '@/game/staff/commute'
 import type { TvShow } from './doorTv'
 
-/** as loud as it gets, right by it: under the shop's music all over the shop (measured, RMS: the music 0.048 as it's first set; the TV 0.019 to 0.029 from the
- * till, 0.005 to 0.008 from the whole shop's view; the wall fan 0.004 to 0.008 from the till, not heard from the whole shop's) */
-export const TV_LOUDEST = 0.3
+/** as loud as it gets, right by it: under the shop's music all over the shop (measured, RMS: the music 0.048 as it's first set; the TV at 0.3 of it 0.019 to 0.029
+ * from the till, 0.005 to 0.008 from the whole shop's view; the wall fan 0.004 to 0.008 from the till, not heard from the whole shop's) */
+export const TV_LOUDEST = 0.32
+/** how far it carries (the room's units): on past the other sounds' reach (scene/interact/sfx's 34), which the whole shop's view goes out of with the shop open and
+ * the menu unfolded beside it: there it wasn't heard at all */
+export const TV_REACH = 60
 /** how loud it's heard: nothing off, nor out of earshot; `near` 0..1 (scene/interact/sfx's heard) */
-export const tvLoud = (on: boolean, near: number) => (on && near > 0 ? TV_LOUDEST * Math.min(1, near) ** 0.6 : 0)
+export const tvLoud = (on: boolean, near: number) => (on && near > 0 ? TV_LOUDEST * Math.min(1, near) ** 2 : 0)
 
 /** a programme's parts: the ballpark's crowd, whoever's talking, a tune under them (0..1 each) */
 export type TvMix = { readonly crowd: number; readonly voice: number; readonly tune: number }

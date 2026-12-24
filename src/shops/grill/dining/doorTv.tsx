@@ -26,6 +26,7 @@ import { handOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { heard } from '@/scene/interact/sfx'
 import { GAME_SPEED } from '@/scene/kit/speed'
+import { TV_REACH } from '@/game/world/tvSound'
 import { tvHeard } from '@/shops/grill/sounds/tvSound'
 import { tvWatching } from '@/shops/grill/roasting/tvRound'
 import { tvIdle } from '@/shops/grill/staff/tvIdle'
@@ -166,7 +167,7 @@ export const DoorTv = memo(function DoorTv() {
     if (!TV.on || GAME_SPEED.value <= 0) tvHeard(false, 'news', 0, 0)
     else {
       w.hear -= dt
-      if (w.hear <= 0) { w.hear = 0.25; const h = heard(w.p.copy(w.at).applyMatrix4(o.matrixWorld)); w.near = h.near; w.pan = h.pan }
+      if (w.hear <= 0) { w.hear = 0.25; const h = heard(w.p.copy(w.at).applyMatrix4(o.matrixWorld), TV_REACH); w.near = h.near; w.pan = h.pan }
       tvHeard(true, tvShowAt(getClock().minute), w.near, w.pan)
     }
     // ---- (item 1800) the staff with nothing to do, up at it or, it's off, back down; and it as those who watch it know it

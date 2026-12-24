@@ -254,6 +254,10 @@
   bottom: 120px;
   width: max-content;
   max-width: min(720px, calc(100% - 32px));
+  /* (a long one on two lines of a length, broken after a comma or a stop: 「下班」 was cut in two, its last word alone on the second) */
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   box-sizing: border-box;
   margin: 0;
   padding: 8px 18px;

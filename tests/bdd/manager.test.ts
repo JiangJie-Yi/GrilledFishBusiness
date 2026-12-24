@@ -175,13 +175,13 @@ feature('進貨歸掌櫃：缺貨時他叫貨，貨到了他點貨，倉儲搬�
       expect(w.at(28 * 60 + 50)).toEqual({ m: 'chair' })
     })
     and('開店時說清楚誰幾點來', () => {
-      expect(UI.zh.autoShifts('17:30', '19:30', '王大明', true, '21:00')).toBe('王大明：今天收銀 17:30、倉儲 19:30、掌櫃 21:00 起，只上忙的時段；半夜人少，先讓幾位下班')
-      expect(UI.ja.autoShifts('17:30', '19:30', undefined, true, '21:00')).toBe('番頭：今日はレジ 17:30、仕入れ 19:30、番頭 21:00 から、忙しい時間だけ。夜中は何人か早めに上がります')
-      expect(UI.en.autoShifts('17:30', '19:30', undefined, true, '21:00')).toContain('the till from 17:30, stock from 19:30, the manager from 21:00')
+      expect(UI.zh.autoShifts('17:30', '19:30', '王大明', true, '21:00')).toBe('王大明：今天收銀 17:30、倉儲 19:30、掌櫃 21:00 上班，半夜人少再讓幾位先走')
+      expect(UI.ja.autoShifts('17:30', '19:30', undefined, true, '21:00')).toBe('番頭：今日はレジ 17:30、仕入れ 19:30、番頭 21:00 から。夜中は何人か早上がりです')
+      expect(UI.en.autoShifts('17:30', '19:30', undefined, true, '21:00')).toContain('till 17:30, stock 19:30, manager 21:00')
     })
     and('只有一位的時候，照舊只說那一位', () => {
-      expect(UI.zh.autoShifts('17:30', '19:30', '王大明', true)).toContain('今天櫃台 17:30、倉儲 19:30 起')
-      expect(UI.zh.autoShifts('17:30', '19:30')).toContain('今天收銀 17:30、倉儲 19:30 起')
+      expect(UI.zh.autoShifts('17:30', '19:30', '王大明', true)).toContain('今天櫃台 17:30、倉儲 19:30 上班')
+      expect(UI.zh.autoShifts('17:30', '19:30')).toContain('今天收銀 17:30、倉儲 19:30 上班')
     })
     and('只有掌櫃一位時，進來前不在，進來後八小時才走', () => {
       expect(autoWants('manager', 17 * 60, undefined, 0)).toBe(false)

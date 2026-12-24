@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import type { TvShow } from '@/game/world/doorTv'
-import { TV_LOUDEST, TV_TUNE, tvLoud, tvMix, tvSyllable, tvTuneNote, type TvMix } from '@/game/world/tvSound'
+import { TV_LOUDEST, TV_REACH, TV_TUNE, tvLoud, tvMix, tvSyllable, tvTuneNote, type TvMix } from '@/game/world/tvSound'
 
 const SHOWS: TvShow[] = ['pregame', 'baseball', 'sports', 'news', 'weather']
 
@@ -14,6 +14,9 @@ feature('一樓電視的聲音（店主 12-24：「一樓的電視要有聲音�
       expect(w.far).toBeGreaterThan(0)
       expect(w.far).toBeLessThan(w.on)
       expect(tvLoud(true, 0)).toBe(0)
+    })
+    and('營業時菜單攤開、鏡頭拉遠（離電視 31～42），整間店的視角還是聽得到，但很小聲', () => {
+      for (const d of [31, 36, 42]) { const l = tvLoud(true, 1 - d / TV_REACH); expect(l).toBeGreaterThan(0.025); expect(l).toBeLessThan(TV_LOUDEST / 3) }
     })
     and('再近也不超過上限，不蓋過店裡的音樂與提示音', () => { expect(tvLoud(true, 5)).toBe(TV_LOUDEST) })
     and('距離算不出來時當作聽不到', () => { expect(tvLoud(true, NaN)).toBe(0) })
