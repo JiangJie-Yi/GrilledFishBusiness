@@ -5,8 +5,8 @@ import { DUTY_NAME, DUTY_WORD } from '@/data/dutyText'
 import { personName } from '@/data/people'
 import { ROLE_EN, type Job, type Worker } from '@/data/staff'
 import type { DayRecord } from '@/game/money/daySummary'
-import { breakEven, dutyPay, expectGuests, lateBy, leavesEach, nightOf } from '@/game/staff/rotaPlan'
-import { DUTIES, DUTY_HOURS, dutyOf, nextDuty, WEEK_DAYS, weekSlot, type Duty, type Rota } from '@/game/staff/shifts'
+import { breakEven, expectGuests, hoursPay, lateBy, leavesEach, nightOf } from '@/game/staff/rotaPlan'
+import { DUTIES, DUTY_HOURS, dutyOf, hoursFor, nextDuty, WEEK_DAYS, weekSlot, type Duty, type Rota } from '@/game/staff/shifts'
 import { dateAt } from '@/game/world/clock'
 import { weatherOf, type Sky } from '@/game/world/weather'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -35,7 +35,7 @@ type Props = {
 const WEEKDAY: [string, string, string][] = [['日', '日', 'Sun'], ['一', '月', 'Mon'], ['二', '火', 'Tue'], ['三', '水', 'Wed'], ['四', '木', 'Thu'], ['五', '金', 'Fri'], ['六', '土', 'Sat']]
 const SKY: Record<Sky, [string, string, string]> = { clear: ['晴', '晴れ', 'Clear'], cloudy: ['陰', '曇り', 'Cloudy'], rain: ['雨', '雨', 'Rain'], thunder: ['雷雨', '雷雨', 'Thunderstorm'], typhoon: ['颱風', '台風', 'Typhoon'] }
 const clock = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
-const hoursOf = (d: Exclude<Duty, 'off'>) => `${clock(DUTY_HOURS[d][0])}–${clock(DUTY_HOURS[d][1])}`
+const hoursOf = ([from, to]: readonly [number, number]) => `${clock(from)}–${clock(to)}`
 
 /** a night's weather, small: the sun; a cloud, its rain, its bolt; the typhoon's rain blown over */
 function SkyMark({ sky }: { sky: Sky }) {
@@ -55,7 +55,7 @@ export function WeekRota({ people, roles, hired, lang, today, shopOpen, auto, pa
   const nights = Array.from({ length: WEEK_DAYS }, (_, i) => today + i), skyOf = (d: number) => weatherOf(d).sky
   const late = lateBy(days), each = leavesEach(days)
   const hands = people.filter((w) => hired[w.id]).map((w) => ({ id: w.id, role: w.role, wage: payOf(w) }))
-  const sums = nights.map((d) => { const n = nightOf(hands, hired, d, late); return { ...n, come: expectGuests(days, skyOf(d), skyOf), need: breakEven(n.pay, each) } })
+  const sums = nights.map((d) => { const n = nightOf(hands, hired, d, late, auto); return { ...n, come: expectGuests(days, skyOf(d), skyOf), need: breakEven(n.pay, each) } })
   const temps = sums.some((n) => n.temps.length)
   // (painting: pressed on a cell, what it's put down for goes on every cell the pointer passes over till it's let go)
   const brush = useRef<Duty | null>(null)
@@ -76,9 +76,9 @@ export function WeekRota({ people, roles, hired, lang, today, shopOpen, auto, pa
       <div className="rota-bar">
         <button type="button" onClick={onPlan} title={t3('照每天預估的來客排：人少的晚上少排人，每人一週最多五天', '毎日の見込み客数で組む：少ない夜は人数も少なく、一人週 5 日まで', 'By how many are expected each night: fewer in on the quiet ones, five nights a week each at most')}>
           <Glyph id="calendar" size={13} className="is-lead" />{t3('照人潮排七天', '客足で 7 日分組む', 'Plan the week')}</button>
-        <button type="button" onClick={onCopy}><Glyph id="notes" size={13} className="is-lead" />{t3('今晚的班抄到整週', '今夜のシフトを一週間に', 'Copy tonight to all')}</button>
+        <button type="button" onClick={onCopy}><Glyph id="list" size={13} className="is-lead" />{t3('今晚的班抄到整週', '今夜のシフトを一週間に', 'Copy tonight to all')}</button>
         <span className="rota-legend">
-          {DUTIES.filter((d): d is Exclude<Duty, 'off'> => d !== 'off').map((d) => <span key={d}><i className={`rota-cell is-${d}`}><i /><b>{t(DUTY_WORD[d])}</b></i>{hoursOf(d)}</span>)}
+          {DUTIES.filter((d): d is Exclude<Duty, 'off'> => d !== 'off').map((d) => <span key={d}><i className={`rota-cell is-${d}`}><i /><b>{t(DUTY_WORD[d])}</b></i>{hoursOf(DUTY_HOURS[d])}</span>)}
         </span>
       </div>
       {hands.length > 0 && (
@@ -115,11 +115,12 @@ export function WeekRota({ people, roles, hired, lang, today, shopOpen, auto, pa
             <Row key={w.id} first={i === 0} who={<><Avatar id={w.id} look={w.look} role={w.role} size={26} /><span className="rota-name">{personName(w, lang)}<small>{roleName(r)}</small></span></>}>
               {nights.map((d, k) => {
                 const duty = dutyOf(hired[w.id], d), off = locked(d), over = duty !== 'off' && sums[k].over.includes(r.role === 'manager' ? 'cashier' : r.role)
+                const both = ['cashier', 'manager'].every((j) => hands.some((h) => h.role === j && dutyOf(hired[h.id], d) !== 'off')), hours = hoursFor(duty, r.role, auto, both)
                 const tip = () => setTip({ title: `${personName(w, lang)}｜${dayName(d)}｜${t(DUTY_NAME[dutyOf(hired[w.id], d)])}`,
                   hint: off ? t3('營業中，今晚的班打烊後才能改', '営業中、今夜のシフトは閉店後に', 'Open: tonight’s can be changed after closing')
                     : over ? t3('同時段的人比位置多，多的人不會來、也不支薪', '同じ時間の人数が持ち場より多く、余った人は出勤せず給料もなし', 'More down at once than there are places: the ones over don’t come and aren’t paid')
-                      : duty === 'off' ? t3('點一下排班，按住拖過去可以連續排', 'クリックで割り当て、押したままなぞると続けて', 'Click to put them down; hold and drag to paint along')
-                        : `${hoursOf(duty)}｜${t3('約', '約', 'about')} ${money(Math.round(dutyPay(payOf(w), duty, late)))}` })
+                      : !hours ? t3('點一下排班，按住拖過去可以連續排', 'クリックで割り当て、押したままなぞると続けて', 'Click to put them down; hold and drag to paint along')
+                        : `${hoursOf(hours)}｜${t3('約', '約', 'about')} ${money(Math.round(hoursPay(payOf(w), hours, late)))}` })
                 return (
                   <button key={d} type="button" role="gridcell" className={`rota-cell is-${duty}${over ? ' is-over' : ''}${auto && hired[w.id].own?.[weekSlot(d)] ? ' is-own' : ''}`} disabled={off}
                     aria-label={`${personName(w, lang)}, ${dayName(d)}: ${t(DUTY_NAME[duty])}`}

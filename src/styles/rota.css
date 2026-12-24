@@ -23,7 +23,7 @@
 .rota-legend .rota-cell { width: 34px; height: 17px; font-size: 11px; font-style: normal; cursor: default; }
 .rota-none { margin: 18px 0; text-align: center; }
 
-.rota-grid { display: grid; grid-template-columns: minmax(112px, 1.3fr) repeat(7, minmax(44px, 1fr)); gap: 4px; align-items: center; touch-action: pan-y; user-select: none; }
+.rota-grid { display: grid; grid-template-columns: minmax(112px, max-content) repeat(7, minmax(44px, 1fr)); gap: 4px; align-items: center; touch-action: pan-y; user-select: none; }
 /* (the days and what each comes to, held at the top of the page as the people scroll by under them) */
 .rota-head { position: sticky; top: -6px; z-index: 2; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: 4px; align-items: center; padding: 6px 0; border-bottom: 1px solid rgb(59 42 32 / 0.25); background: var(--sheet); }
 .rota-day { display: grid; justify-items: center; gap: 1px; font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
