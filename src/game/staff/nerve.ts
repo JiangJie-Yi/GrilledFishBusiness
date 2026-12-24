@@ -1,7 +1,7 @@
 import { keep } from '@/game/system/hotKeep'
 import type { Worker } from '@/data/staff'
 /**
- * How well each of the staff stands up to pressure (item 1914, the owner's 「想要再增加一項數值，那這個數值叫做抗壓性。它會影響到員工的情緒管理程度。」, and
+ * EQ, as it's named on the cards (the owner's, 12-24: 「把抗壓性那一段改成 EQ」): how well each of the staff stands up to pressure (item 1914, the owner's 「想要再增加一項數值，那這個數值叫做抗壓性。它會影響到員工的情緒管理程度。」, and
  * 「這點會影響到員工的情緒控管問題，精神抗壓性好的還會提供情緒價值，使客人對店內的評價更高。」): their sixth value beside 手藝, 速度, 體力, their spirit and
  * their bond. 0..100, by who they are (nothing more kept of them: the same each time they're looked at), the young sooner rattled, the old hands
  * steadier; it isn't in what they ask an hour, so it's for the player to look out for.
