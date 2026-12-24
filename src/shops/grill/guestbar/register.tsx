@@ -20,6 +20,7 @@ import { onPhone } from '@/shops/grill/till/phoneState'
 import { TillBoxes } from '@/shops/grill/till/TillBoxes'
 import { TillKeyRing } from '@/shops/grill/till/TillKeys'
 import { RedBook3D } from '@/shops/grill/till/RedBook3D'
+import { TvRemote } from '@/shops/grill/till/TvRemote'
 import { TillStoolModel } from '@/shops/grill/decor/BarFurnish'
 import { stoolSound } from '@/shops/grill/sounds/restroomSound'
 import { TillCounter } from '@/shops/grill/till/TillCounter'
@@ -85,6 +86,9 @@ const TILL_STOOL: [number, number, number] = [-0.44, 0, 0.68]
 /** (item 1403) where the shop's phone lies on the counter (its middle, as the pieces' own places are: -0.49, 0.345 in RegisterLive's frame), turned a little from
  * square */
 const PHONE_AT = [-0.209, 0.32] as const, PHONE_YAW = 0.12
+/** the TV's remote on the marble left of the walnut stand (its middle, as the pieces' own places are), turned a little from square: 3 cm clear of the key ring on
+ * the stand's side, 15 of the bell, 3 in from the marble's edge; the hands and the takeaways' bags go by 5 cm and more over it */
+const REMOTE_AT = [-0.555, -0.1] as const, REMOTE_YAW = 0.06
 const TILL_STOOL_YAW = -0.28
 const STOOL_SEAT = 0.352
 /** (item 1409) how far back on the stool its mark is (its own way round): sat on its middle, the second's belly was 1.2 cm in the marble's edge */
@@ -305,6 +309,12 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
             the hands of whoever's on the stool; the drawers go over it as they come out (2 cm clear)) */}
         <group position={[PHONE_AT[0], top, PHONE_AT[1]]} rotation-y={PHONE_YAW}><OrderPhone lang={lang} /></group>
       </group>
+      </Movable>
+      {/* (the owner's, 12-24, 「然後有TV遙控器在收銀台上」: the TV's remote (till/TvRemote); clicked, it switches the TV over the way in) */}
+      <Movable id="till-tvremote" label="電視遙控器">
+        <group position={at} rotation-y={yaw}>
+          <group position={[REMOTE_AT[0], top, REMOTE_AT[1]]} rotation-y={REMOTE_YAW}><TvRemote lang={lang} /></group>
+        </group>
       </Movable>
       {/* (item 574's till region, step 3: the toon pictures of every till piece's still batch above packed on one atlas (scene/render/
           slotAtlas: the models' own pictures too), so the room's merge draws them a few at a time, not one a picture; only the till's pieces
