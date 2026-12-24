@@ -35,8 +35,9 @@ import { faceNow, gladShows, holdFace, newFaceLife, type FaceLife } from '@/game
 import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, LATE, ON_DUTY, OWNER_AT, RUSH, SHOP, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
 import { CALL_MS, crashNear, dozeStep, dozing, freshDoze, nodDroop, STAFF_DOZE, tillCalls, wakeOf, type DozeIn, type DozePhase, type DozeState, type Watch } from '@/game/staff/doze'
 import { BOSS_CATCH, STAFF_NUDGE, STAFF_SORRY, STAFF_WOKE } from '@/data/dozeLines'
+import { NEAR, nerveBy, NERVE_TELL, STRAIN, steadyNow, strainOf, strainStep } from '@/game/staff/nerve'
 import { DOZE_SEEN, NUDGE_CLOCK, NUDGES, SHAKE_S, nodBack, nudgeBy, shakeAt, sorryBow } from '@/game/staff/dozeNudge'
-import { crewMood, heardAt, loadFor, newCrewMood, type CrewEmote, type CrewMoodState } from '@/game/staff/crewMood'
+import { crewMood, heardAt, loadFor, newCrewMood, URGE_MS, type CrewEmote, type CrewMoodState } from '@/game/staff/crewMood'
 import { CREW_BUSY, CREW_TIRED } from '@/data/crewMoodLines'
 import { EMOTE_VIEW, makeEmote, type Emote } from './crewEmote'
 import { OVERHEAD_MARKS } from './overheadMarks'
@@ -56,7 +57,7 @@ import { FAN_FLICK, FAN_TILT, UCHIWA_URL, fanStroke, uchiwaInHand } from './uchi
 import { WAIST_BEAT } from '@/game/service/barCloth'
 import { OBON_FIG } from '@/game/service/obon'
 import { CLOTH_SHAPE, FLAT_UNDER, WAIST, makeCloth, setCloth, type ClothMesh, type HeldCloth, type WaistPlace } from '@/scene/props/clothShapes'
-import { faceTime, tick } from '@/scene/kit/speed'
+import { GAME_SPEED, faceTime, tick } from '@/scene/kit/speed'
 import { mouthAt, VOICES } from '@/game/world/speechPace'
 import type { DormDoing } from '@/game/staff/dormTv'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
@@ -729,6 +730,8 @@ function shownInRoom(o: THREE.Object3D) {
   for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false
   return true
 }
+/** (item 1914) how long a complaint heard, or a telling-off, weighs on them (ms) */
+const NERVE_HEARD_MS = 9000
 /** (in development, `__crewFeel`: each one's mood as last reckoned, for the checks) */
 const CREW_FEEL = new Map<string, unknown>()
 /** (item 1087, the owner's 「臉要有點黑」) what a worn-out head's skin is mixed toward, and how far at most (over the brow, about a third of
@@ -1153,6 +1156,15 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         DOZE_SEEN.get(id)!.facing = Math.atan2(oe[8], oe[10])
         if (o.parent && SHOWN_WALKERS.get(id) !== o.parent) SHOWN_WALKERS.set(id, o.parent)
       }
+    }
+    // (item 1914: what's on them just now, by their nerve; rattled by it, or come round, the app told, with who's steady by them)
+    if (!viewer && SHOP.open && !offDuty && ON_DUTY.in.has(id)) {
+      const me = DOZE_SEEN.get(id), scolded = SCOLD_NOW.size ? SCOLD_NOW.get(id) : undefined
+      let by: string | null = null
+      if (me) for (const [k, o] of DOZE_SEEN) if (k !== id && nowMs - o.seen < 500 && Math.hypot(o.x - me.x, o.z - me.z) < NEAR && steadyNow(nerveBy(k), STRAIN.of.get(k))) { by = k; break }
+      const turned = strainStep(strainOf(id), { load: loadFor(role, STAFF_IDLE.has(id), CREW_LOAD.value), tired: STAFF_TIRED.has(id), urged: nowMs - (URGED.get(id) ?? -1e9) < URGE_MS,
+        heard: nowMs - heard.current.t < NERVE_HEARD_MS && nowMs >= heard.current.t, told: !!scolded && nowMs - scolded.at < NERVE_HEARD_MS, mate: !!by }, nerveBy(id), Math.min(dt, 0.1) * GAME_SPEED.value)
+      if (turned) NERVE_TELL.tell({ id, kind: turned, by })
     }
     const feeling = viewer ? null : crewMood((moodS.current ??= newCrewMood(nowMs, seed)), { now: nowMs, tired: STAFF_TIRED.has(id),
       load: loadFor(role, offDuty || STAFF_IDLE.has(id), CREW_LOAD.value), bond: CREW_BONDS.get(id) ?? 50, atmos: ATMOS.value,

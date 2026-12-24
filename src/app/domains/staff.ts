@@ -13,6 +13,7 @@ import { getClock } from '@/ui/kit/clockStore'
 import { tiePace, type Tie, type Ties } from '@/game/staff/romance'
 import { TIES_NOW } from '@/game/world/dormNow'
 import { useDormTalk } from './dormTalk'
+import { useNerveTell } from '@/app/domains/nerveTell'
 import { useBossTell } from './bossTell'
 import { type SkillId, type Worker as Hand, type Role, effective } from '@/data/staff'
 import { personName } from '@/data/people'
@@ -100,6 +101,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   useDormTalk(chatCore, hiredNow, pairsNow, tiesNow, shopCore.visitsNow)
   // (item 1694: the owner tells one off as he sees them let the shop down, and thanks them after a rush got through)
   useBossTell(chatCore, shopCore, hiredNow, sayStaff)
+  useNerveTell(shopCore.ai, sayStaff)
   // (in development, each hand's feeling for the owner set by hand, to try what follows from it: __setBond(id, 90))
   if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, {
     __setBond: (id: string, v: number) => setHired((h) => Object.fromEntries(Object.entries(h).map(([shop, ws]) => [shop, ws[id] ? { ...ws, [id]: { ...ws[id], bond: v } } : ws]))),

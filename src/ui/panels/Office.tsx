@@ -1,4 +1,5 @@
 import { ownerName } from '@/data/owner'
+import { nerveOf } from '@/game/staff/nerve'
 import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { personName } from '@/data/people'
 import { canDismiss } from '@/game/staff/hiring'
@@ -136,7 +137,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
   // (English for what has it; the rest falls back to the Chinese)
   const EN: Record<string, string> = { 一鍵徵人: 'Hire all', 人事: 'Staff', '大廚（你）': 'Head chef (you)', 女: 'F', 廚房: 'Kitchen', 手藝: 'Skill', 歲: ' yrs',
     每個空缺各雇一位最划算的人: 'Fill every opening with the best-value hire', '營業中不能解雇，請先閉店': 'Can’t dismiss while open: close first', 現金: 'Cash',
-    男: 'M', 精神: 'Spirit', 經營: 'Office', 帳簿: 'Ledger', 老闆: 'Owner', 解雇: 'Dismiss', 速度: 'Speed', 重新開始遊戲: 'Start over', 雇用: 'Hire', 全: 'All', 班別: 'Shift', 疲勞: 'Tired', 空缺: 'Open', '能力減半・動作變慢': 'Half as able, slower', 替換: 'Swap in', '營業中不能替換，請先閉店': 'Not while open: close the shop first', 體力: 'Stamina', 點我徵人: 'Hiring',
+    男: 'M', 精神: 'Spirit', 經營: 'Office', 帳簿: 'Ledger', 老闆: 'Owner', 解雇: 'Dismiss', 速度: 'Speed', 重新開始遊戲: 'Start over', 雇用: 'Hire', 全: 'All', 班別: 'Shift', 疲勞: 'Tired', 空缺: 'Open', '能力減半・動作變慢': 'Half as able, slower', 替換: 'Swap in', '營業中不能替換，請先閉店': 'Not while open: close the shop first', 體力: 'Stamina', 抗壓: 'Nerve', 點我徵人: 'Hiring',
     關閉: 'Close', 大廚: 'Head chef' }
   const roleOf = (r: { role: Role; zh: string; ja: string }, short = false) =>
     ja ? r.ja : lang === 'en' ? ROLE_EN[r.role] ?? r.zh : short ? r.zh.split('（')[0] : r.zh
@@ -290,11 +291,12 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                       <Avatar id={w.id} look={w.look} role={w.role} size={30} />
                       <span className="ofc-pick-who">{personName(w, lang)}<small>{w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</small>
                         {w.skills?.length ? <span className="ofc-pick-traits"><Traits w={w} lang={lang} /></span> : null}</span>
-                      {/* (their three as bars, as on their card below (the owner's: a glance shows the strong and the weak)) */}
+                      {/* (their three, and their nerve (item 1914), as bars, as on their card below (the owner's: a glance shows the strong and the weak)) */}
                       <span className="ofc-pick-stats ofc-stars">
                         <Stat label={t('手藝', '腕')} v={w.skill} />
                         <Stat label={t('速度', '速さ')} v={w.speed} />
                         <Stat label={t('體力', '体力')} v={w.stamina} />
+                        <Stat label={t('抗壓', '胆力')} v={nerveOf(w)} />
                       </span>
                       <b className="money">{money(w.wage)}<small>/h</small></b>
                       <button type="button" disabled={full} onClick={() => { onHire(w); setPicking(null) }}><Glyph id="hire" size={12} className="is-lead" />{t('雇用', '雇う')}</button>
@@ -466,6 +468,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                         <Stat label={t('手藝', '腕')} v={w.skill} />
                         <Stat label={t('速度', '速さ')} v={w.speed} />
                         <Stat label={t('體力', '体力')} v={w.stamina} />
+                        <Stat label={t('抗壓', '胆力')} v={nerveOf(w)} />
                       </span>
                       <small className="ofc-note">{peopleIn(w.note, lang)}</small>
                       <small className="ofc-intro">{lang === 'en' ? `“${peopleIn(w.intro, lang, true)}”` : `「${peopleIn(w.intro, lang, true)}」`}</small>
@@ -502,6 +505,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
       if (!o) return null
       const rows: [string, number, number, boolean][] = [
         [t('手藝', '腕'), o.skill, w.skill, false], [t('速度', '速さ'), o.speed, w.speed, false], [t('體力', '体力'), o.stamina, w.stamina, false],
+        [t('抗壓', '胆力'), nerveOf(o), nerveOf(w), false],
         [t3('時薪', '時給', 'Wage'), o.wage, w.wage, true],
       ]
       const confirm = () => {

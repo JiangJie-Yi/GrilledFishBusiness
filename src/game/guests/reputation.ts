@@ -15,7 +15,15 @@ export type Visit = { id: number; taste: number | null; waited: number; walkedOu
   /** whether they wrote a review of it (item 210: only some do; one kept before it was asked, as if they had) */
   wrote?: boolean
   /** (item 1655) how smoky the room was while they sat in it, on the average (0 clean .. 1 thick, game/world/air; none: as clean) */
-  smoke?: number }
+  smoke?: number
+  /** (item 1914) how they were looked after by the staff who brought them their dishes (-1 short with them .. 1 a kind word in the thick of it,
+   * game/staff/nerve; none, nobody brought them a thing) */
+  care?: number }
+/** (item 1914, the owner's 「精神抗壓性好的還會提供情緒價值，使客人對店內的評價更高」) what being looked after is worth, at the most: to how satisfied they
+ * leave, and to the service's side of their review (as much as twenty-eight seconds more of a wait, forgiven or held against it) */
+export const CARE_WORTH = 8, CARE_SERVICE = 14
+/** from these they've a word to say of it */
+export const KIND = 0.5, CURT = -0.4
 /** how much each kind of upset takes off a visit's satisfaction (the smoke's by how smoky: smokeCost) */
 export const GRIPE_COST: Record<Gripe, number> = { wait: 12, tissue: 8, toilet: 10, dark: 18, sick: 35, nothing: 25, receipt: 6, dear: 20, warm: 7, pest: 30, smoke: 0 }
 /** (item 1655, the owner's 「室內空氣乾淨…評價也比較不會受影響」) a smoky room minded: nothing in clean air or a hint of smoke (under SMOKE_OK,
@@ -36,6 +44,7 @@ export function satisfaction(v: Visit) {
   s -= Math.min(20, Math.max(0, v.waited - WAIT_OK) / 6)
   for (const g of new Set(v.gripes)) s -= GRIPE_COST[g]
   s -= smokeCost(v.smoke)
+  s += CARE_WORTH * (v.care ?? 0)
   if (v.walkedOut) s = Math.min(s, 25)
   return clamp(s, 0, 100)
 }
@@ -78,7 +87,7 @@ const has = (v: Visit, g: Gripe) => v.gripes.includes(g)
 /** a visit's three sides (0..100): the food (what was eaten; none, nothing), the service (the wait, walking out (nothing at all), nothing to
  * be had, no receipt), the place (tissues, the toilet, the light, stomachs, the smoke in the air) */
 const foodScore = (v: Visit) => v.taste
-const serviceScore = (v: Visit) => (v.walkedOut ? 0 : clamp(100 - Math.min(60, Math.max(0, v.waited - 60) / 2) - (has(v, 'nothing') ? 30 : 0) - (has(v, 'receipt') ? 20 : 0) - (has(v, 'warm') ? 15 : 0), 0, 100))
+const serviceScore = (v: Visit) => (v.walkedOut ? 0 : clamp(100 - Math.min(60, Math.max(0, v.waited - 60) / 2) - (has(v, 'nothing') ? 30 : 0) - (has(v, 'receipt') ? 20 : 0) - (has(v, 'warm') ? 15 : 0) + CARE_SERVICE * (v.care ?? 0), 0, 100))
 const placeScore = (v: Visit) => clamp(100 - (has(v, 'tissue') ? 25 : 0) - (has(v, 'toilet') ? 30 : 0) - (has(v, 'dark') ? 35 : 0) - (has(v, 'sick') ? 40 : 0)
   - (has(v, 'pest') ? 45 : 0) - SMOKE_PLACE * smokeCost(v.smoke), 0, 100)
 /** one visit's own stars, by the same weighing as the shop's; walked out without eating, one */
@@ -102,7 +111,7 @@ export function flowOf(stars: number | null): { more: number; patience: number }
   return { more: 0.32, patience: 0.85 }
 }
 /** what a customer says of their visit: walking out, the worst thing that put them out, or what they thought of the food */
-export type Remark = 'walkedOut' | Gripe | 'great' | 'good' | 'fine' | 'poor'
+export type Remark = 'walkedOut' | Gripe | 'kind' | 'curt' | 'great' | 'good' | 'fine' | 'poor'
 export function remarkOf(v: Visit): Remark {
   if (v.walkedOut) return 'walkedOut'
   // (the smoke as much as it cost them (item 1655): over a set gripe that cost them less)
@@ -110,6 +119,9 @@ export function remarkOf(v: Visit): Remark {
   const worst = [...v.gripes].sort((a, b) => cost(b) - cost(a))[0]
   if (worst) return worst
   const t = v.taste ?? 0
+  // (item 1914: short with them; or, the food good too, one in three with a word for whoever looked after them)
+  if ((v.care ?? 0) <= CURT) return 'curt'
+  if ((v.care ?? 0) >= KIND && t >= 60 && Math.abs(v.id) % 3 === 0) return 'kind'
   return t >= 80 ? 'great' : t >= 60 ? 'good' : t >= 40 ? 'fine' : 'poor'
 }
 /** how many visits are kept (the rating needs only the latest; a few more for the list) */
@@ -186,6 +198,9 @@ export function reviewChance(v: Visit) {
   if (v.bought) return 1
   if (v.walkedOut || v.gripes.some((g) => GRIPE_COST[g] >= 18)) return REVIEW_ODDS.cross
   const t = v.taste ?? 0
+  // (item 1914: short with them, they're put out; well looked after over a meal they liked, as the delighted)
+  if ((v.care ?? 0) <= CURT) return REVIEW_ODDS.cross
+  if ((v.care ?? 0) >= KIND && t >= 60) return REVIEW_ODDS.delighted
   return t >= 80 ? REVIEW_ODDS.delighted : t < 40 ? REVIEW_ODDS.cross : REVIEW_ODDS.middling
 }
 /** whether this visit's written up, by a roll `r` (0..1) */

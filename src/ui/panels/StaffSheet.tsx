@@ -19,7 +19,7 @@ export type SheetOf = {
   spirit: number; worn: boolean
   /** (the staff's) their feeling for the owner, its band's name, and the three they were taken on for */
   bond?: number; stage?: string
-  stats?: { skill: number; speed: number; stamina: number }
+  stats?: { skill: number; speed: number; stamina: number; nerve: number }
 }
 
 const two = (n: number) => String(n).padStart(2, '0')
@@ -85,7 +85,9 @@ export function StaffSheet({ lang, of }: { lang: Lang; of: SheetOf }) {
       <div className="sheet-how">
         <Bar label={t('精神', '元気', 'Spirit')} v={of.spirit} cls={of.worn ? 'is-worn' : of.spirit < 50 ? 'is-low' : 'is-spirit'} />
         {of.bond !== undefined && <Bar label={t('好感', '好感度', 'Bond')} v={of.bond} cls="is-bond" />}
-        {of.stats && <><Bar label={t('手藝', '腕', 'Skill')} v={of.stats.skill} /><Bar label={t('速度', '速さ', 'Speed')} v={of.stats.speed} /><Bar label={t('體力', '体力', 'Stamina')} v={of.stats.stamina} /></>}
+        {of.stats && <><Bar label={t('手藝', '腕', 'Skill')} v={of.stats.skill} /><Bar label={t('速度', '速さ', 'Speed')} v={of.stats.speed} /><Bar label={t('體力', '体力', 'Stamina')} v={of.stats.stamina} />
+          {/* (item 1914: how they stand up to a busy night) */}
+          <Bar label={t('抗壓', '胆力', 'Nerve')} v={of.stats.nerve} /></>}
         {of.stage && <span className="sheet-stage"><Glyph id="heart" size={11} className="is-lead" />{of.stage}</span>}
       </div>
     </div>

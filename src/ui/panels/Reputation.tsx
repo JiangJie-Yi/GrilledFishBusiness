@@ -43,6 +43,15 @@ const REMARK: Record<Remark, [string, string, string][]> = {
     ['烤魚皮脆多汁！出餐俐落', '焼き魚は皮パリでジューシー！出てくるのも早い', 'Crisp skin, juicy fish! Out quick, too'],
     ['氣氛超棒，大廚手藝一流！', '雰囲気最高、大将の腕も一流！', 'Lovely atmosphere, and the chef’s first rate!'],
   ],
+  kind: [
+    ['忙成那樣還笑咪咪的，吃得好舒服', 'あんなに忙しいのに笑顔で、気持ちよく食べられた', 'Rushed off their feet and still smiling. Lovely'],
+    ['店員好貼心，心情都變好了', '店員さんの気づかいで元気が出た', 'Such thoughtful staff, it made my day'],
+    ['等了一下，但店員一句話就暖了', '少し待ったけど、ひと言で温まった', 'A bit of a wait, but a kind word made up for it'],
+  ],
+  curt: [
+    ['好吃，但店員有點不耐煩', 'おいしいけど、店員さんがちょっとイライラ', 'Good food, but the staff were a bit short with me'],
+    ['店員臉好臭…', '店員さんの顔がこわい…', 'The staff looked fed up...'],
+  ],
   good: [
     ['好吃，會再來', 'おいしかった、また来たい', 'Good. I’ll be back'],
     ['不錯吃，價格也實在', 'なかなか、値段も手頃', 'Pretty good, fair price too'],
