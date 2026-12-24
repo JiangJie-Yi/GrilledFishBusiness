@@ -111,20 +111,22 @@
 .ofc-person .avatar {
   filter: drop-shadow(0 2px 3px rgba(59, 42, 32, 0.18));
 }
+/* (item 1914: four of them since the nerve, two and two: three and one left it alone on a line; the names, the bars, the numbers each in a line of their own) */
 .ofc-stars {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px 12px;
+  grid-template-columns: repeat(2, auto minmax(28px, 1fr) auto);
+  gap: 4px 5px;
   margin: 3px 0 2px;
 }
 .ofc-stat {
   display: grid;
-  grid-template-columns: auto minmax(28px, 1fr) auto;
+  grid-column: span 3;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 5px;
   font-size: 11px;
   color: #6b5442;
 }
+.ofc-stat:nth-child(even) { padding-left: 12px; }
 .ofc-stat i {
   height: 6px;
   border-radius: 3px;
