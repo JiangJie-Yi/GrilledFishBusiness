@@ -48,7 +48,9 @@ export type ViewSpot = {
 export const VIEW_SPOTS: ViewSpot[] = [
   { id: 'free', zh: '自由視角', ja: '全体', en: 'Overview', fov: 35, about: { zh: '從高處斜看整間店', ja: '店全体を高いところから', en: 'The whole shop from up high' } },
   { id: 'grill', zh: '火烤灶台', ja: '炉端', en: 'Grill', fov: 40, about: { zh: '圍爐燒烤的灶台：炭火、烤魚、調味', ja: '囲炉裏の炉端：炭火、焼き魚、味付け', en: 'The hearth grill: charcoal, fish, seasoning' } },
-  { id: 'till', zh: '櫃檯', ja: 'レジ', en: 'Till', anchor: 'TillMarble', back: 4.8, up: 2.6, from: [0.99, -0.14], shift: [0, 0.7], fov: 40,
+  // (item 1859: 4° further round: whoever sits there is 14 cm lower since their chair's legs were cut, and the back of their head stood before the lock of the drawer under
+  // the tablet, the owner's key ring in it: 26 dots of a hundred of it to be seen, 79 from here, 66 as it was)
+  { id: 'till', zh: '櫃檯', ja: 'レジ', en: 'Till', anchor: 'TillMarble', back: 4.8, up: 2.6, from: [0.978, -0.209], shift: [0, 0.7], fov: 40,
     about: { zh: '收銀櫃檯：收銀機、平板、刷卡機、服務鈴', ja: 'レジカウンター：レジ、タブレット、カード端末、呼び鈴', en: 'The till counter: register, tablet, card reader, bell' } },
   { id: 'genkan', zh: '玄關', ja: '玄関', en: 'Entrance', anchor: 'look-door', back: 4.4, up: 3.2, shift: [-1.5, 0], from: [0.4, 0.92], fov: 45,
     about: { zh: '入口：門簾、魚燈、鞋櫃、招財貓台', ja: '入口：暖簾、魚の提灯、下駄箱、招き猫の台', en: 'The entrance: noren, fish lantern, shoe rack, lucky cats' } },
