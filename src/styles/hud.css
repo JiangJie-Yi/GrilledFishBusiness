@@ -137,7 +137,9 @@
   .money-chip:active,
   .till-chip:active { transform: none; filter: brightness(0.88); transition-duration: 0s; }
   .app.is-hushed .cash-pair { display: none; }
-  .app:not(.is-hushed) .cash-pair { animation: ui-pop-top 520ms cubic-bezier(0.2, 1.5, 0.4, 1) 300ms both; }
+  /* (`backwards`, not held at its end (`both`, item 1912): held there it counts as fading still, and what's in it can't blur the room behind it:
+     the chips' glass was clear, not ground) */
+  .app:not(.is-hushed) .cash-pair { animation: ui-pop-top 520ms cubic-bezier(0.2, 1.5, 0.4, 1) 300ms backwards; }
   /* (money in (item 209, ui/CashChip): the figure bobs and shines a moment as it counts up; what came in rises out of the chip and fades) */
   .money-chip .money.is-up { display: inline-block; animation: cash-bump 520ms cubic-bezier(0.2, 1.6, 0.4, 1); }
   .cash-pair .cash-up {

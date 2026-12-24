@@ -648,8 +648,13 @@ body:has(.view-menu) > .be { opacity: 0.15; pointer-events: none; }
   backdrop-filter: none !important;
 }
 @media (min-width: 600px) {
-  :root:is([data-pace='2'], [data-pace='3'], [data-pace='4']) :is(.autosave-tag, .money-chip, .till-chip, .menu-fold, .game-clock, .day-goal, .crowd-chip-pill):not(:hover) {
+  :root:is([data-pace='2'], [data-pace='3'], [data-pace='4']) :is(.autosave-tag, .menu-fold, .game-clock, .day-goal, .crowd-chip-pill):not(:hover) {
     background: linear-gradient(180deg, rgb(46 38 30 / 0.66), rgb(22 18 14 / 0.56));
+  }
+  /* (item 1912: the stock's worth and the cash still ground glass there, not a window: the smoke in it near solid, about what the room comes to
+     blurred, under the same grain and light (docked-panels' --frost); nothing copied or blurred for it) */
+  :root:is([data-pace='2'], [data-pace='3'], [data-pace='4']) :is(.money-chip, .till-chip) {
+    --glass: linear-gradient(180deg, rgb(96 80 62 / 0.9), rgb(58 47 37 / 0.88));
   }
   :root:is([data-pace='2'], [data-pace='3'], [data-pace='4']) :is(.view-reset, .guide-fish, .fridge-toggle, .switcher-arrow):not(:hover, .is-on) {
     background: color-mix(in srgb, var(--washi) 66%, transparent);
