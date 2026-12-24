@@ -1,6 +1,7 @@
 import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react'
 import { tl, type Lang } from '@/data/i18n'
 import { money, moneyFigure, SYMBOL, currencyNow } from '@/data/currency'
+import { DUTY_NAME, DUTY_WORD } from '@/data/dutyText'
 import { personName } from '@/data/people'
 import { ROLE_EN, type Job, type Worker } from '@/data/staff'
 import type { DayRecord } from '@/game/money/daySummary'
@@ -17,7 +18,7 @@ import { tabSound } from '@/ui/kit/uiSound'
  * (Item 1858, the owner's 「這樣要有個排班表，對吧?!」) The week's rota, a page of the office's: who's in on each of the next seven nights, and for which part of it (off, the
  * early part, the late part, the whole night), a cell a click goes round, or painted along by dragging; and under each night how many customers it's likely to bring,
  * what those down for it are paid, and how many it takes to pay for them, green when enough are expected and red when not (game/staff/rotaPlan: the auto-run's own
- * reckoning). A cell's the night from 16:30 to 04:30, filled for as long as they're in, its colours the sky's, dusk to deep night
+ * reckoning), held at the top as the people go by. A cell's the night from 16:30 to 04:30, filled for as long as they're in, its colours the sky's, dusk to deep night
  */
 type Props = {
   people: Worker[]; roles: Job[]; hired: Record<string, Rota>; lang: Lang
@@ -30,10 +31,6 @@ type Props = {
   onDuty: (id: string, day: number, duty: Duty) => void
   onPlan: () => void
   onCopy: () => void
-}
-const WORD: Record<Duty, [string, string, string]> = { off: ['休', '休', 'Off'], early: ['早', '早', 'Early'], late: ['晚', '遅', 'Late'], all: ['整', '通', 'All'] }
-const NAME: Record<Duty, [string, string, string]> = {
-  off: ['休假', '休み', 'Off'], early: ['早段', '早番', 'Early part'], late: ['晚段', '遅番', 'Late part'], all: ['整晚', '通し', 'The whole night'],
 }
 const WEEKDAY: [string, string, string][] = [['日', '日', 'Sun'], ['一', '月', 'Mon'], ['二', '火', 'Tue'], ['三', '水', 'Wed'], ['四', '木', 'Thu'], ['五', '金', 'Fri'], ['六', '土', 'Sat']]
 const SKY: Record<Sky, [string, string, string]> = { clear: ['晴', '晴れ', 'Clear'], cloudy: ['陰', '曇り', 'Cloudy'], rain: ['雨', '雨', 'Rain'], thunder: ['雷雨', '雷雨', 'Thunderstorm'], typhoon: ['颱風', '台風', 'Typhoon'] }
@@ -54,7 +51,7 @@ function SkyMark({ sky }: { sky: Sky }) {
 }
 
 export function WeekRota({ people, roles, hired, lang, today, shopOpen, auto, payOf, days, onDuty, onPlan, onCopy }: Props) {
-  const t = (w: [string, string, string]) => tl(lang, ...w), t3 = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
+  const t = (w: readonly [string, string, string]) => tl(lang, ...w), t3 = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
   const nights = Array.from({ length: WEEK_DAYS }, (_, i) => today + i), skyOf = (d: number) => weatherOf(d).sky
   const late = lateBy(days), each = leavesEach(days)
   const hands = people.filter((w) => hired[w.id]).map((w) => ({ id: w.id, role: w.role, wage: payOf(w) }))
@@ -81,33 +78,55 @@ export function WeekRota({ people, roles, hired, lang, today, shopOpen, auto, pa
           <Glyph id="calendar" size={13} className="is-lead" />{t3('照人潮排七天', '客足で 7 日分組む', 'Plan the week')}</button>
         <button type="button" onClick={onCopy}><Glyph id="notes" size={13} className="is-lead" />{t3('今晚的班抄到整週', '今夜のシフトを一週間に', 'Copy tonight to all')}</button>
         <span className="rota-legend">
-          {DUTIES.filter((d): d is Exclude<Duty, 'off'> => d !== 'off').map((d) => <span key={d}><i className={`rota-cell is-${d}`}><i /><b>{t(WORD[d])}</b></i>{hoursOf(d)}</span>)}
+          {DUTIES.filter((d): d is Exclude<Duty, 'off'> => d !== 'off').map((d) => <span key={d}><i className={`rota-cell is-${d}`}><i /><b>{t(DUTY_WORD[d])}</b></i>{hoursOf(d)}</span>)}
         </span>
       </div>
+      {hands.length > 0 && (
+        <p className="rota-word">{total.short === 0
+          ? t3(`這七天估 ${total.come} 位客人、薪水 ${money(total.pay)}，每晚都打得平。`, `7 日間で見込み ${total.come} 名、人件費 ${money(total.pay)}。どの夜も黒字。`, `Seven nights: about ${total.come} customers, ${money(total.pay)} in wages, every one of them paying its way.`)
+          : t3(`這七天估 ${total.come} 位客人、薪水 ${money(total.pay)}，有 ${total.short} 晚來客不夠付薪水。`, `7 日間で見込み ${total.come} 名、人件費 ${money(total.pay)}。${total.short} 晩は客数が足りない。`, `Seven nights: about ${total.come} customers, ${money(total.pay)} in wages, ${total.short} of them short of paying for themselves.`)}</p>
+      )}
       {!hands.length ? <p className="rota-none">{t3('還沒有員工，先到人事雇人', 'まだスタッフがいません。「人事」で雇ってください', 'No staff yet: take someone on under Staff')}</p> : (
         <div className="rota-grid" role="grid" aria-label={t3('七天班表', '7 日分のシフト', 'The week’s rota')}>
-          <span className="rota-corner" />
-          {nights.map((d) => (
-            <span key={d} className={`rota-day${d === today ? ' is-today' : ''}`} role="columnheader"
-              onPointerEnter={() => setTip({ title: t3(`第 ${d} 天`, `${d} 日目`, `Day ${d}`), hint: t(SKY[skyOf(d)]) })} onPointerLeave={() => setTip(null)}>
-              <SkyMark sky={skyOf(d)} />{dayName(d)}</span>
-          ))}
+          <div className="rota-head">
+            <span className="rota-corner" />
+            {nights.map((d) => (
+              <span key={d} className={`rota-day${d === today ? ' is-today' : ''}`} role="columnheader"
+                onPointerEnter={() => setTip({ title: t3(`第 ${d} 天`, `${d} 日目`, `Day ${d}`), hint: t(SKY[skyOf(d)]) })} onPointerLeave={() => setTip(null)}>
+                <SkyMark sky={skyOf(d)} />{dayName(d)}</span>
+            ))}
+            {/* (under each night: how many are likely, what they'd be paid, how many it takes; held at the top with the days as the people go by under them) */}
+            <Row foot who={<span className="rota-name">{t3('預估來客', '見込み客数', 'Expected')}<small>{t3('位', '名', 'customers')}</small></span>}>
+              {sums.map((n, k) => <span key={k} className="rota-sum">{n.come}</span>)}
+            </Row>
+            <Row foot who={<span className="rota-name">{t3('薪水', '人件費', 'Wages')}<small>{SYMBOL[currencyNow()]}</small></span>}>
+              {sums.map((n, k) => <span key={k} className="rota-sum">{moneyFigure(n.pay)}</span>)}
+            </Row>
+            <Row foot who={<span className="rota-name">{t3('打平要', '採算ライン', 'To break even')}<small>{t3('位', '名', 'customers')}</small></span>}>
+              {sums.map((n, k) => (
+                <span key={k} className={`rota-sum rota-even ${n.come >= n.need ? 'is-gain' : 'is-loss'}`}
+                  onPointerEnter={() => setTip({ title: n.come >= n.need ? t3(`多 ${n.come - n.need} 位，賺錢`, `${n.come - n.need} 名多い、黒字`, `${n.come - n.need} over: it pays`) : t3(`差 ${n.need - n.come} 位，會賠`, `${n.need - n.come} 名足りない、赤字`, `${n.need - n.come} short: a loss`),
+                    hint: t3(`每位客人扣掉食材約留下 ${money(Math.round(each))}`, `客一人あたり材料費を引いて約 ${money(Math.round(each))}`, `Each customer leaves about ${money(Math.round(each))} once their food’s paid for`) })}
+                  onPointerLeave={() => setTip(null)}>{n.need}</span>
+              ))}
+            </Row>
+          </div>
           {roles.map((r) => people.filter((w) => w.role === r.role && hired[w.id]).map((w, i) => (
             <Row key={w.id} first={i === 0} who={<><Avatar id={w.id} look={w.look} role={w.role} size={26} /><span className="rota-name">{personName(w, lang)}<small>{roleName(r)}</small></span></>}>
               {nights.map((d, k) => {
                 const duty = dutyOf(hired[w.id], d), off = locked(d), over = duty !== 'off' && sums[k].over.includes(r.role === 'manager' ? 'cashier' : r.role)
-                const tip = () => setTip({ title: `${personName(w, lang)}｜${dayName(d)}｜${t(NAME[dutyOf(hired[w.id], d)])}`,
+                const tip = () => setTip({ title: `${personName(w, lang)}｜${dayName(d)}｜${t(DUTY_NAME[dutyOf(hired[w.id], d)])}`,
                   hint: off ? t3('營業中，今晚的班打烊後才能改', '営業中、今夜のシフトは閉店後に', 'Open: tonight’s can be changed after closing')
                     : over ? t3('同時段的人比位置多，多的人不會來、也不支薪', '同じ時間の人数が持ち場より多く、余った人は出勤せず給料もなし', 'More down at once than there are places: the ones over don’t come and aren’t paid')
                       : duty === 'off' ? t3('點一下排班，按住拖過去可以連續排', 'クリックで割り当て、押したままなぞると続けて', 'Click to put them down; hold and drag to paint along')
                         : `${hoursOf(duty)}｜${t3('約', '約', 'about')} ${money(Math.round(dutyPay(payOf(w), duty, late)))}` })
                 return (
                   <button key={d} type="button" role="gridcell" className={`rota-cell is-${duty}${over ? ' is-over' : ''}${auto && hired[w.id].own?.[weekSlot(d)] ? ' is-own' : ''}`} disabled={off}
-                    aria-label={`${personName(w, lang)}, ${dayName(d)}: ${t(NAME[duty])}`}
+                    aria-label={`${personName(w, lang)}, ${dayName(d)}: ${t(DUTY_NAME[duty])}`}
                     onPointerDown={(e: PointerEvent) => { if (e.button !== 0) return; brush.current = nextDuty(duty); put(w.id, d, brush.current) }}
                     onPointerEnter={() => { if (brush.current && !off) put(w.id, d, brush.current); tip() }} onPointerLeave={() => setTip(null)}
                     onClick={(e) => { if (e.detail === 0) put(w.id, d, nextDuty(duty)) }}>
-                    <i /><b>{t(WORD[duty])}</b></button>
+                    <i /><b>{t(DUTY_WORD[duty])}</b></button>
                 )
               })}
             </Row>
@@ -117,26 +136,7 @@ export function WeekRota({ people, roles, hired, lang, today, shopOpen, auto, pa
               {sums.map((n, k) => <span key={k} className="rota-temp">{n.temps.map((x) => <span key={x.role}>{x.role === 'chef' ? t3('廚', '厨', 'Cook') : t3('場', '場', 'Floor')} {Math.round(x.min / 60)}h</span>)}</span>)}
             </Row>
           )}
-          <Row first foot who={<span className="rota-name">{t3('預估來客', '見込み客数', 'Expected')}<small>{t3('位', '名', 'customers')}</small></span>}>
-            {sums.map((n, k) => <span key={k} className="rota-sum">{n.come}</span>)}
-          </Row>
-          <Row foot who={<span className="rota-name">{t3('薪水', '人件費', 'Wages')}<small>{SYMBOL[currencyNow()]}</small></span>}>
-            {sums.map((n, k) => <span key={k} className="rota-sum">{moneyFigure(n.pay)}</span>)}
-          </Row>
-          <Row foot who={<span className="rota-name">{t3('打平要', '採算ライン', 'To break even')}<small>{t3('位', '名', 'customers')}</small></span>}>
-            {sums.map((n, k) => (
-              <span key={k} className={`rota-sum rota-even ${n.come >= n.need ? 'is-gain' : 'is-loss'}`}
-                onPointerEnter={() => setTip({ title: n.come >= n.need ? t3(`多 ${n.come - n.need} 位，賺錢`, `${n.come - n.need} 名多い、黒字`, `${n.come - n.need} over: it pays`) : t3(`差 ${n.need - n.come} 位，會賠`, `${n.need - n.come} 名足りない、赤字`, `${n.need - n.come} short: a loss`),
-                  hint: t3(`每位客人扣掉食材約留下 ${money(Math.round(each))}`, `客一人あたり材料費を引いて約 ${money(Math.round(each))}`, `Each customer leaves about ${money(Math.round(each))} once their food’s paid for`) })}
-                onPointerLeave={() => setTip(null)}>{n.need}</span>
-            ))}
-          </Row>
         </div>
-      )}
-      {hands.length > 0 && (
-        <p className="rota-word">{total.short === 0
-          ? t3(`這七天估 ${total.come} 位客人、薪水 ${money(total.pay)}，每晚都打得平。`, `7 日間で見込み ${total.come} 名、人件費 ${money(total.pay)}。どの夜も黒字。`, `Seven nights: about ${total.come} customers, ${money(total.pay)} in wages, every one of them paying its way.`)
-          : t3(`這七天估 ${total.come} 位客人、薪水 ${money(total.pay)}，有 ${total.short} 晚來客不夠付薪水。`, `7 日間で見込み ${total.come} 名、人件費 ${money(total.pay)}。${total.short} 晩は客数が足りない。`, `Seven nights: about ${total.come} customers, ${money(total.pay)} in wages, ${total.short} of them short of paying for themselves.`)}</p>
       )}
     </div>
   )

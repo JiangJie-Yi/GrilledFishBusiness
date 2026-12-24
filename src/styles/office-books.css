@@ -68,8 +68,8 @@
 :is(.ofc-trait, .staff-badge).is-rare { --tier-a: #7e3fb8; --tier-b: #4f2280; --tier-ink: #f3e6ff; --tier-glow: rgb(170 100 255 / 0.5); }
 :is(.ofc-trait, .staff-badge).is-legend { --tier-a: #8f6d22; --tier-b: #574013; --tier-ink: #ffe9a8; --tier-glow: rgb(230 180 60 / 0.6); }
 
-/* the rota in the office (game/shifts; the owner's): the shift on duty today; on each place, its person's shift (A teal, B amber, both
-   purple; dimmed with their face for one off today); in each one's row, A / B / both to pick */
+/* the rota in the office (game/staff/shifts; item 1858, each one's week): how many are on duty today; on each place, which part of the night its person's in for (the early
+   part dusk's orange, the late deep blue, the whole night gold; none for one off, their face dimmed); in each one's row, their next seven nights (styles/rota.css) */
 .ofc-today {
   margin: 6px 0 0;
   color: #7a6450;
@@ -85,7 +85,7 @@
   /* (item 1761: inked, as the faces and the dark page's are: a cream rim here read as a white edge cut round the face's corner) */
   border: 1.5px solid #3b2a20;
   border-radius: 9px;
-  background: #2f7d3f;
+  background: #b8641c;
   color: #fff;
   font-size: 10px;
   font-weight: 800;
@@ -93,30 +93,6 @@
   text-align: center;
   white-space: nowrap;
 }
-.ofc-shift-tag.is-B { background: #a85a0c; }
-.ofc-shift-tag.is-both { background: #c9a227; color: #3b2a10; }
-.ofc-shift {
-  display: inline-flex;
-  flex: none;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid rgb(59 42 32 / 0.18);
-  border-radius: 9px;
-  background: rgb(59 42 32 / 0.07);
-}
-.ofc-shift button {
-  padding: 3px 9px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: #7a6450;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.ofc-shift button:not(:disabled):not([aria-pressed='true']):hover { background: rgb(255 255 255 / 0.6); }
-.ofc-shift button[aria-pressed='true'] { background: linear-gradient(#b0702e, #7a4a1f); color: #fff6e2; box-shadow: 0 1px 3px rgb(59 42 32 / 0.35); }
-.ofc-shift button:disabled { cursor: default; opacity: 0.6; }
+.ofc-shift-tag.is-late { background: #34407a; }
+.ofc-shift-tag.is-all { background: #c9a227; color: #3b2a10; }
 

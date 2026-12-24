@@ -1,10 +1,11 @@
-// (item 1860) what one's card (ui/panels/StaffPop) shows of them: their job and shift in a line, their pay, their days and how they are
+// (item 1860) what one's card (ui/panels/StaffPop) shows of them: their job and how many nights a week in a line, their pay, their days and how they are
 import { tl, type Lang } from '@/data/i18n'
 import { isTired, ROLE_EN, type Job, type Worker } from '@/data/staff'
 import { personName } from '@/data/people'
 import { bondOf, stageOf } from '@/game/staff/affinity'
 import type { DayWork } from '@/game/staff/attendance'
-import type { Rota } from '@/game/staff/shifts'
+import { weekFrom, type Rota } from '@/game/staff/shifts'
+import { dutyDay } from '@/game/world/shopState'
 import type { DayRecord } from '@/game/money/daySummary'
 import { minutesOf } from '@/game/world/hours'
 import { getClock } from '@/ui/kit/clockStore'
@@ -14,9 +15,9 @@ import type { StaffPopWho } from '@/ui/panels/StaffPop'
 const spiritOf = (fatigue: number) => Math.round(100 - fatigue)
 
 export function staffCard(lang: Lang, w: Worker, r: Rota, job: Job | undefined, pay: { hour: number; market: number }, live: DayWork | null, gone: boolean): StaffPopWho {
-  const dot = lang === 'en' ? ', ' : '・', k = r.shift ?? 'A', { stage } = stageOf(r.bond)
+  const dot = lang === 'en' ? ', ' : '・', nights = weekFrom(r, dutyDay(false)).filter((d) => d !== 'off').length, { stage } = stageOf(r.bond)
   const role = job ? tl(lang, job.zh.split('（')[0], job.ja, ROLE_EN[job.role] ?? job.zh) : ''
-  const about = [role, k === 'both' ? tl(lang, '全勤', '通し', 'Both shifts') : tl(lang, `${k} 班`, `${k} 番`, `Shift ${k}`), w.look.female ? tl(lang, '女', '女性', 'F') : tl(lang, '男', '男性', 'M'),
+  const about = [role, tl(lang, `一週 ${nights} 天`, `週 ${nights} 日`, `${nights} nights a week`), w.look.female ? tl(lang, '女', '女性', 'F') : tl(lang, '男', '男性', 'M'),
     tl(lang, `${w.years} 歲`, `${w.years} 歳`, `${w.years} yrs`)].join(dot)
   return { id: w.id, name: personName(w, lang), look: w.look, role: w.role, about, sheet: { live, gone, att: r.att ?? [], mon: r.mon, pay: { ...pay, raise: pay.hour - w.wage }, spirit: spiritOf(r.fatigue), worn: isTired(r.fatigue),
     bond: Math.round(bondOf(r.bond)), stage: tl(lang, stage.zh, stage.ja, stage.en), stats: { skill: w.skill, speed: w.speed, stamina: w.stamina, nerve: nerveOf(w) } } }

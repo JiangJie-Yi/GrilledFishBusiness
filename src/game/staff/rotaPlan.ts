@@ -137,13 +137,27 @@ export function planWeek(hands: readonly Hand[], from: number, come: readonly nu
   }
   return week
 }
-/** those hired (`mine`) with the week made out anew for `hands` from business day `from`, by how many are expected each night. `hold`: the auto-run's making it, the cells the
- * player put down by hand left as they are (else all of it anew, none of it theirs any more); `open`: the shop's open, tonight's cells as they are */
-export function weekPlanned(mine: Readonly<Record<string, Rota>>, hands: readonly Hand[], days: readonly DayRecord[], from: number, skyOf: (day: number) => Sky, { hold = false, open = false } = {}): Record<string, Rota> {
+/** a night's crew as a word to compare: each place's job and part of the night, in order */
+const crewWord = (on: readonly { role: Role; duty: Duty }[]) => on.filter((x) => x.duty !== 'off').map((x) => `${x.role}:${x.duty}`).sort().join()
+/**
+ * Those hired (`mine`) with the week made out anew for `hands` from business day `from`, by how many are expected each night. `open`: the shop's open, tonight's cells as they
+ * are. `hold`: the auto-run's making it: the cells the player put down by hand left as they are, and the nights whose crew's already what they're worth (so it's the same week
+ * round again, but for a night that changes); else all of it anew, none of it theirs any more. `only`: these just taken on, everyone else's cells as they are
+ */
+export function weekPlanned(mine: Readonly<Record<string, Rota>>, hands: readonly Hand[], days: readonly DayRecord[], from: number, skyOf: (day: number) => Sky,
+  { hold = false, open = false, only }: { hold?: boolean; open?: boolean; only?: readonly string[] } = {}): Record<string, Rota> {
   const come = Array.from({ length: WEEK_DAYS }, (_, i) => expectGuests(days, skyOf(from + i), skyOf)), keep: Record<string, (Duty | undefined)[]> = {}
-  for (const h of hands) keep[h.id] = weekFrom(mine[h.id], from).map((d, s) => ((hold && mine[h.id]?.own?.[s]) || (open && s === weekSlot(from)) ? d : undefined))
+  const made = hold && hands.every((h) => mine[h.id]?.week)
+  const right = new Set(come.flatMap((n, i) => (made && crewWord(hands.map((h) => ({ role: h.role, duty: dutyOf(mine[h.id], from + i) }))) === crewWord(crewFor(n)) ? [weekSlot(from + i)] : [])))
+  for (const h of hands) keep[h.id] = weekFrom(mine[h.id], from).map((d, s) =>
+    (only ? !only.includes(h.id) : (hold && mine[h.id]?.own?.[s]) || (open && s === weekSlot(from)) || right.has(s)) ? d : undefined)
   const week = planWeek(hands, from, come, keep)
-  return Object.fromEntries(Object.entries(mine).map(([id, r]) => [id, week[id] ? { ...r, week: week[id], own: hold ? r.own : undefined } : r]))
+  // (one taken on with the shop open's wanted now: in tonight, if there's a place)
+  if (only && open) for (const id of only) {
+    const role = hands.find((h) => h.id === id)?.role, slot = weekSlot(from)
+    if (role && hands.filter((h) => h.role === role && h.id !== id && week[h.id][slot] !== 'off').length < PLACES[role]) week[id][slot] = 'all'
+  }
+  return Object.fromEntries(Object.entries(mine).map(([id, r]) => [id, week[id] && (!only || only.includes(id)) ? { ...r, week: week[id], own: hold ? r.own : undefined } : r]))
 }
 /** those hired with what each is down for on business day `day` put down for the whole week, by the player's hand */
 export const nightCopied = (mine: Readonly<Record<string, Rota>>, day: number): Record<string, Rota> => Object.fromEntries(Object.entries(mine).map(([id, r]) => {

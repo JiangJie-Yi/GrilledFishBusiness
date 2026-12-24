@@ -587,8 +587,8 @@
   :root:not([data-theme='light']) .office .rel-log li em.is-down { color: #ff8f78 !important; }
   :root:not([data-theme='light']) .office .rel-face small { background: rgb(30 26 22 / 0.92); }
   :root:not([data-theme='light']) .office .ofc-shift-tag { color: #fff !important; border-color: #2a241e; }
-  :root:not([data-theme='light']) .office .ofc-shift-tag.is-B { background: #b86a14; }
-  :root:not([data-theme='light']) .office .ofc-shift-tag.is-both { color: #3b2a10 !important; }
+  :root:not([data-theme='light']) .office .ofc-shift-tag.is-late { background: #4a5aa6; }
+  :root:not([data-theme='light']) .office .ofc-shift-tag.is-all { color: #3b2a10 !important; }
   :root:not([data-theme='light']) .office .ofc-meal { color: #3b2a20 !important; }
 }
 :root[data-theme='dark'] .office .nb-publish button.nb-off { background: rgb(196 68 47 / 0.18); border-color: #d9654f; color: #ffb3a3 !important; }
@@ -619,8 +619,8 @@
 :root[data-theme='dark'] .office .rel-log li em.is-down { color: #ff8f78 !important; }
 :root[data-theme='dark'] .office .rel-face small { background: rgb(30 26 22 / 0.92); }
 :root[data-theme='dark'] .office .ofc-shift-tag { color: #fff !important; border-color: #2a241e; }
-:root[data-theme='dark'] .office .ofc-shift-tag.is-B { background: #b86a14; }
-:root[data-theme='dark'] .office .ofc-shift-tag.is-both { color: #3b2a10 !important; }
+:root[data-theme='dark'] .office .ofc-shift-tag.is-late { background: #4a5aa6; }
+:root[data-theme='dark'] .office .ofc-shift-tag.is-all { color: #3b2a10 !important; }
 :root[data-theme='dark'] .office .ofc-meal { color: #3b2a20 !important; }
 /* nothing on a tag runs past its edges: the cost and stock as label-over-number, the 缺 tab inside the corner */
 .menu .strip-stock {

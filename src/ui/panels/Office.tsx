@@ -11,13 +11,14 @@ import type { Lang } from '@/data/i18n'
 import { peopleIn } from '@/data/peopleText'
 import type { Dish } from '@/data/menu'
 import { hireCap, isTired, ROLE_EN, ROLES, SKILLS, TIERS, type Role, type Worker } from '@/data/staff'
-import { atCounter, counterFits, counterRoom } from '@/game/staff/counterCrew'
+import { atCounter, counterRoom } from '@/game/staff/counterCrew'
 import { CANDIDATES, fillHires, pickHires, replaceOf, ROLLS_PER_DAY } from '@/game/staff/hiring'
 import { DiceIcon, Glyph, SkillIcon, StatusIcon } from '@/ui/art/GameIcons'
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { useEsc } from '@/ui/kit/useEsc'
 import { setTip } from '@/scene/interact/hoverTip'
-import { crewOf, type Rota, type Shift, worksOn } from '@/game/staff/shifts'
+import { dutyOf, type Rota, WEEK_DAYS, worksOn } from '@/game/staff/shifts'
+import { DUTY_NAME, DUTY_WORD } from '@/data/dutyText'
 import { dayPay } from '@/game/world/hours'
 import { Avatar } from '@/ui/art/Avatar'
 import { Relations } from './Relations'
@@ -42,7 +43,8 @@ type Props = {
   hired: Record<string, Rota>
   /** the business day whose shift is on (game/shifts' dutyDay), and putting someone on a shift (the owner's: A, B or both) */
   today: number
-  onShift: (w: Worker, k: Shift) => void
+  /** `w` taken on in `out`'s place, their week theirs */
+  onSwap: (w: Worker, out: Worker) => void
   onHire: (w: Worker) => void
   /** the dice: how many draws of the applicants again by hand are left today, and drawing one (the owner's) */
   rollsLeft: number
@@ -129,7 +131,7 @@ const spiritCls = (fatigue: number) => (isTired(fatigue) ? ' is-worn' : spiritOf
  * two cooks, someone on the floor and at the till — each filled with a face, or open, with the people who could
  * fill it. (Buying in is done on the 試做 board itself, tag by tag.)
  */
-export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onReset, owner, tab, onTab, book, ledger, rota, shopOpen = false, rollsLeft, onRoll, today, onShift,
+export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onReset, owner, tab, onTab, book, ledger, rota, shopOpen = false, rollsLeft, onRoll, today, onSwap,
   pairs, ties, atmos, mealWait, mealCost, tripWait, tripCost, onPraise, onMeal, onTrip, praiseOk, hoursOf, payOf, marketOf, onPay, lodgers = 0,
   onLodge, onGift, onStay, bossFatigue = 0, onCard }: Props) {
   const roles = ROLES[dish.id] ?? []
@@ -162,7 +164,6 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
   const onToday = (w: Worker) => !!hired[w.id] && worksOn(hired[w.id], today)
   // (what they're paid now, raises and cuts in (item 370))
   const wages = people.filter(onToday).reduce((s, w) => s + (payOf ? payOf(w) : w.wage), 0)
-  const shiftLabel = (k: Shift) => (k === 'both' ? t3('全勤', '通し', 'Both') : t3(`${k} 班`, `${k} 番`, `Shift ${k}`))
   // (taking someone on in a full job (替換): who they'd replace, chosen from those in it, the two compared side by side first (the owner's));
   // and a word as it's done
   const [swap, setSwap] = useState<{ w: Worker; out: string } | null>(null)
@@ -252,14 +253,14 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                       const w = mine[i]
                       if (w) {
                         // (item 1666: their spirit round their face, as the owner's)
-                        const k = hired[w.id].shift ?? 'A', f = hired[w.id].fatigue
+                        const duty = dutyOf(hired[w.id], today), f = hired[w.id].fatigue
                         return (
                           <button key={i} type="button" className={`ofc-seat${spiritCls(f)}${onToday(w) ? '' : ' is-off'}`}
                             title={`${personName(w, lang)}${dot}${t('精神', '元気')} ${spiritOf(f)}${isTired(f) ? `${dot}${t('疲勞', '疲労')}` : ''}`}
                             onClick={(e) => { document.getElementById(`ofc-${w.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); card(w.id, e) }}>
                             <Avatar id={w.id} look={w.look} role={w.role} size={38} />
                             <SpiritRing spirit={spiritOf(f)} />
-                            <span className={`ofc-shift-tag is-${k}`}>{k === 'both' ? t('全', '通') : k}</span>
+                            {duty !== 'off' && <span className={`ofc-shift-tag is-${duty}`}>{t3(...DUTY_WORD[duty])}</span>}
                           </button>
                         )
                       }
@@ -312,7 +313,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
             )
           })()}
           </div>
-          <p className="ofc-today">{t3(`第 ${today} 營業日上班：${shiftLabel(crewOf(today))}（與全勤的人）`, `${today} 日目の出勤：${shiftLabel(crewOf(today))}（通しの人も）`, `Day ${today} on duty: ${shiftLabel(crewOf(today))} (and those on both)`)}</p>
+          <p className="ofc-today">{t3(`第 ${today} 營業日：${people.filter(onToday).length} 人上班`, `${today} 日目：${people.filter(onToday).length} 人出勤`, `Day ${today}: ${people.filter(onToday).length} on duty`)}</p>
           {/* (the staff meal (まかない) for those on today, once a day, paid from the cash; and the shop's air as it is (item 323)): a row of
               their own under the day's note (in the wages' row they ran over its words). Item 1247, the owner's 「這邊改成員工聚餐」: named a
               dinner together (員工聚餐, 食事会), what it does the same */}
@@ -444,18 +445,11 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                         })()}
                       </span>
                     </div>
-                    {/* (their shift: A, B, or both (the owner's); not while the shop's open: they'd vanish from their place) */}
-                    <span className="ofc-shift" role="group" aria-label={t('班別', '班')}>
-                      {(['A', 'B', 'both'] as Shift[]).map((k) => {
-                        // (item 1549: at the counter, a shift it has room on beside the others there)
-                        const fitsK = !atCounter(w.role) || counterFits(counterHands.filter((x) => x.id !== w.id), k)
-                        return (
-                          <button key={k} type="button" aria-pressed={(hired[w.id].shift ?? 'A') === k} disabled={shopOpen || !fitsK} onClick={() => onShift(w, k)}
-                            title={shopOpen ? t3('營業中不能換班', '営業中は変更できません', 'Not while open') : !fitsK ? t3('櫃台這班已經兩位（收銀與掌櫃合計）', 'カウンターのこの番はもう 2 人（レジと番頭で）', 'The counter already has two on this shift (cashiers and manager)')
-                              : k === 'both' ? t3('兩班都上（連續上班，休息恢復會打折）', '両方出勤（連勤は回復が減る）', 'On both shifts (days back to back rest you less)') : undefined}>{shiftLabel(k)}</button>
-                        )
-                      })}
-                    </span>
+                    {/* (item 1858: their next seven nights off the week's rota, tonight's first, instead of a shift of A or B; to the rota to change them) */}
+                    <button type="button" className="ofc-week" onClick={() => onTab('rota')} title={t3('這七天的班，點一下去班表改', '7 日分のシフト。クリックで変更', 'Their next seven nights: click to change them')}
+                      aria-label={t3('改班表', 'シフトを変更', 'Change their nights')}>
+                      {Array.from({ length: WEEK_DAYS }, (_, i) => <span key={i} className={`rota-cell is-${dutyOf(hired[w.id], today + i)}`}><i /></span>)}
+                    </button>
                     <button type="button" className="ofc-fire" disabled={!canDismiss(shopOpen)} onClick={() => { if (canDismiss(shopOpen)) onFire(w) }}
                       title={canDismiss(shopOpen) ? undefined : t('營業中不能解雇，請先閉店', '営業中は解雇できません。先に閉店してください')}><Glyph id="dismiss" size={12} className="is-lead" />{t('解雇', '解雇')}</button>
                   </div>
@@ -515,10 +509,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
       ]
       const confirm = () => {
         if (!canDismiss(shopOpen)) return
-        const shift = hired[o.id]?.shift ?? 'A'
-        onFire(o)
-        onHire(w)
-        onShift(w, shift)
+        onSwap(w, o)
         setSwap(null)
         setDone(t3(`${personName(w, lang)} 正式上任【${roleName(w.role)}】！`, `${personName(w, lang)} が【${roleName(w.role)}】に就任！`, `${personName(w, lang)} is now on as ${roleName(w.role)}!`))
       }
@@ -536,7 +527,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                   <button type="button" aria-pressed={x.id === o.id} onClick={() => setSwap({ w, out: x.id })}>
                     <Avatar id={x.id} look={x.look} role={x.role} />
                     <span><small>{roleName(x.role)}</small>{personName(x, lang)}</span>
-                    <em>{shiftLabel(hired[x.id]?.shift ?? 'A')}</em>
+                    <em>{t3(...DUTY_NAME[dutyOf(hired[x.id], today)])}</em>
                   </button>
                 </li>
               ))}

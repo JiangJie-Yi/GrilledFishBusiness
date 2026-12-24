@@ -5,7 +5,8 @@ import { keptText } from '@/ui/kit/saveStore'
 import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { SAVED } from '@/app/saved'
 import { type Rota, type Shift, worksOn } from '@/game/staff/shifts'
-import { CANDIDATES, ROLLS_PER_DAY, refreshApplicants } from '@/game/staff/hiring'
+import { CANDIDATES, handsOf, ROLLS_PER_DAY, refreshApplicants } from '@/game/staff/hiring'
+import { weekPlanned } from '@/game/staff/rotaPlan'
 import { atCounter, counterShift } from '@/game/staff/counterCrew'
 import { dutyDay, STAFF_BOND, CREW_BONDS, ATMOS, moodFor, URGED, SHOP, LODGERS, COMPANION, LATE } from '@/game/world/shopState'
 import { bondOf, pairKey, atmosphere, bondPace, moodPace, canPraise, bondAfter, bondLogged, CUT_MAX, RAISE_MAX, RAISE_STEP, raiseBond, CUT_BOND, MEAL_COST, MEAL_EVERY, TRIP_COST, TRIP_EVERY, outingPairs, outingWait } from '@/game/staff/affinity'
@@ -20,7 +21,8 @@ import { personName } from '@/data/people'
 import { urgeOk, URGE_BOND } from '@/game/staff/urge'
 import { URGE_OWNER, URGE_STAFF } from '@/data/calmLines'
 import { type AfterId, afterActs, afterDone } from '@/game/staff/afterWork'
-import { businessDay } from '@/game/world/weather'
+import { businessDay, weatherOf } from '@/game/world/weather'
+import { BOOK_DAYS } from '@/game/money/moneyWord'
 import { UP_WITH } from '@/shops/grill/bar'
 import { AFTER_OWNER, AFTER_REPLY } from '@/data/afterLines'
 import type { StaffPopAt } from '@/ui/panels/StaffPop'
@@ -404,6 +406,8 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   const hire = (dishId: string, ws: Hand[]) => setHired((h) => {
     const next = { ...h, [dishId]: { ...(h[dishId] ?? {}) } }
     for (const w of ws) next[dishId][w.id] = { fatigue: 0, shift: shiftFor(dishId, w.role, next) }
+    // (item 1858: their week made out among the rest of the crew's, where their job's short)
+    next[dishId] = weekPlanned(next[dishId], handsOf(CANDIDATES[dishId] ?? [], next[dishId]), BOOK_DAYS.days, dutyDay(!!ai), (d) => weatherOf(d).sky, { open: !!ai, only: ws.map((w) => w.id) })
     return next
   })
   /** the kitchen's cooking as the simulation needs it: the owner is the head chef; a hired chef (or, failing that,

@@ -189,6 +189,10 @@ export function fillHires(people: Worker[], roles: readonly Pick<Job, 'role' | '
   return picks.filter((w) => !atCounter(w.role) || fits.has(w.id))
 }
 
+/** (item 1858) those hired as the week's rota is made out for them (rotaPlan): each job's best value first, their hour's pay */
+export const handsOf = (people: readonly Worker[], mine: Readonly<Record<string, { raise?: number }>>) =>
+  people.filter((w) => mine[w.id]).sort((a, b) => valueOf(b) - valueOf(a)).map((w) => ({ id: w.id, role: w.role, wage: w.wage + (mine[w.id].raise ?? 0) }))
+
 /** who's let go to take on someone new in a job that's full (the owner's: 雇用並替換): the weakest there by skill, speed and stamina */
 export const replaceOf = <W extends { skill: number; speed: number; stamina: number }>(mine: W[]): W | null =>
   mine.reduce<W | null>((low, w) => (!low || statScore(w) < statScore(low) ? w : low), null)

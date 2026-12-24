@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from 'react'
 import { BANKRUPT_AT, warningsDue, bankrupt, restockOrder, autoOpeningOrder, hasFood, stockBudget } from '@/game/money/economy'
 import { marketDay, pricesOn } from '@/game/money/market'
 import { tl, UI, type Lang } from '@/data/i18n'
-import { SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW } from '@/game/world/shopState'
+import { dutyDay, SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW } from '@/game/world/shopState'
 import { usePanelSound, boxesSound } from '@/ui/kit/uiSound'
 import { LAST_ORDER, CLOSE_HOME, CLOSE_DORM, NIGHT_OFF_CALL } from '@/data/commuteLines'
 import { gameMinutes, CLOSE_HURRY } from '@/app/timing'
@@ -15,8 +15,9 @@ import { minutesNow, getClock } from '@/ui/kit/clockStore'
 import { type Worker as Hand, ROLES } from '@/data/staff'
 import { dayBond, payBond, WORN_AT, givesNotice, QUIT_AFTER, bondLogged, bondOf, dayPairs, LOW_BOND, owedDays } from '@/game/staff/affinity'
 import { callsNightOff, creditGone } from '@/game/staff/nightOff'
-import { businessDay } from '@/game/world/weather'
-import { CANDIDATES, wageOf, fillHires, valueOf } from '@/game/staff/hiring'
+import { businessDay, weatherOf } from '@/game/world/weather'
+import { CANDIDATES, wageOf, fillHires, handsOf } from '@/game/staff/hiring'
+import { weekPlanned } from '@/game/staff/rotaPlan'
 import { lodgeDayBond, movesOut, asksToday, hasRoom, lodgeWhy } from '@/game/staff/lodging'
 import { companionDayBond, staysCompanion, type Mate, asksToStay } from '@/game/staff/companion'
 import { dayTies, partnerOf, type Mate as Housemate } from '@/game/staff/romance'
@@ -25,7 +26,7 @@ import { type Lodger, tonightWith, afterTogether, TOGETHER_BOND } from '@/game/s
 import { NIGHT_WITH, payIn, TILL_CASH } from '@/shops/grill/bar'
 import { personName } from '@/data/people'
 import { type AfterId, nightBond } from '@/game/staff/afterWork'
-import { AUTO_SHIFT, autoFrom, shutDay, type Shift, arrange, perShift } from '@/game/staff/shifts'
+import { AUTO_SHIFT, autoFrom, shutDay, weekFrom } from '@/game/staff/shifts'
 import { AFTER_NIGHT } from '@/data/afterLines'
 import { tabTotal, paysByCard, tenderOf, takeTakings, autoSweep } from '@/game/money/till'
 import { daySummary, soldBetween, addDay } from '@/game/money/daySummary'
@@ -35,7 +36,6 @@ import { hhmm } from '@/game/world/clock'
 import { inHours, lateBy, CLOSE_AT, buyingNow, paidSheet } from '@/game/world/hours'
 import { REGISTER } from '@/shops/grill/till/cashRegister'
 import { buyerIn } from '@/game/stock/stocker'
-import { shiftRoom } from '@/game/staff/counterCrew'
 import { menuMix, standardsDue } from '@/game/kitchen/menuMix'
 import { MENU_MIN, MENU_MAX, MENU_MAKE } from '@/data/recipes'
 import { CHEF_TALK } from '@/data/chefTalk'
@@ -74,7 +74,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
   const { bills, book, cash, dayStart, entriesOf, entryCountNow, ledgerNow, owing, savings } = moneyCore
   const { ai, auto, hired, lastOpenDay, setAi, setAuto, setHired, staffOf, visitsNow } = shopCore
   const { active, openFresh, sellable, setStock, stock } = kitchenCore
-  const { setDayLog, setDaySum } = dayLogPart
+  const { dayLogNow, setDayLog, setDaySum } = dayLogPart
   const { closing, closingAt, commuters, leaving, sayStaff, setClosing, setLeaving } = shopDayPart
   const { hire, hiredNow, pairsNow, setPairs, setTies, tiesNow } = staffPart
   const { guestsRef } = guestsPart
@@ -460,21 +460,15 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       say(T.autoHired(hires.length, autoK(), who))
       return
     }
-    // (and the rota made out by itself (game/shifts' arrange): A, then B, the best on both where a shift's short of hands. Item 1393: not with
+    // (and the rota made out by itself. Item 1393: not with
     // the day's crew in: a moment after the hiring, some of those just in at the door were off again and others on in their place; each new one
     // is on the shift that's short already (staff's shiftFor), and it's made out once the day's over)
     if (!ON_DUTY.coming.size && ![...ON_DUTY.in.keys()].some((id) => !ON_DUTY.out.has(id))) {
-      const want: Record<string, Shift> = {}
-      // (item 1549: the manager on both (he's one, and arrange puts the one of a job short of hands on both), the counter's cashiers one a shift
-      // beside him: its two places theirs together)
-      const mgrs = (CANDIDATES[d.id] ?? []).filter((w) => w.role === 'manager' && mine[w.id]).length
-      for (const r of ROLES[d.id] ?? []) {
-        const of = (CANDIDATES[d.id] ?? []).filter((w) => w.role === r.role && mine[w.id]).sort((a, b) => valueOf(b) - valueOf(a))
-        const max = shiftRoom(r.role, r.max, mgrs)
-        Object.assign(want, arrange(of, perShift(of.length, max, Math.min(max, r.want ?? max))))
-      }
-      if (Object.entries(want).some(([id, k]) => (mine[id]?.shift ?? 'A') !== k)) {
-        setHired((h) => ({ ...h, [d.id]: Object.fromEntries(Object.entries(h[d.id] ?? {}).map(([id, r]) => [id, want[id] ? { ...r, shift: want[id] } : r])) }))
+      // (item 1858, the owner's 「精打細算一些」: by how many customers each of the next seven nights is likely to bring (game/staff/rotaPlan), as the rota's page has it, the
+      // cells the player's put down there by hand left as they are; before it, everyone in on their shift's days, whatever the night)
+      const from = dutyDay(false), of = handsOf(CANDIDATES[d.id] ?? [], mine), plan = weekPlanned(mine, of, dayLogNow.current, from, (day) => weatherOf(day).sky, { hold: true })
+      if (of.some((w) => !mine[w.id].week || weekFrom(mine[w.id], from).some((x, s) => x !== plan[w.id].week?.[s]))) {
+        setHired((h) => ({ ...h, [d.id]: Object.fromEntries(Object.entries(h[d.id] ?? {}).map(([id, r]) => [id, plan[id]?.week ? { ...r, week: plan[id].week } : r])) }))
         say(T.autoRota(autoK(), who))
         return
       }
