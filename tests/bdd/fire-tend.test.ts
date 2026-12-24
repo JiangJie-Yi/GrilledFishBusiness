@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BUSY_AT, BUSY_LOW, BUSY_WAIT_S, clearWait, COAL_COMES_S, COAL_WAIT_S, coalStep, coalTakesRound, FIRE_LOW, coalAwaited, coalPace, fireCall, fireLow, HOT_S, ownerCoal, roastRate, ownersCoal } from '@/game/kitchen/fireTend'
+import { BUSY_AT, BUSY_LOW, BUSY_WAIT_S, clearWait, COAL_COMES_S, COAL_WAIT_S, coalStep, coalTakesRound, FIRE_LOW, coalAwaited, coalPace, fireCall, fireLow, HOT_S, ownerCoal, roastRate, ownersCoal, lightTo, LIT, LIGHT_AT } from '@/game/kitchen/fireTend'
 import { seenStep } from '@/game/kitchen/chefFlow'
 import { PULL_LEAST, ROAST_STAGES } from '@/data/menu'
 import { CHARCOAL_BOOST } from '@/game/money/economy'
@@ -146,5 +146,14 @@ feature('三廚顧火', () => {
     but('火上或旁邊有東西等著烤，老闆走不開，還是廚師來', () => expect(ownersCoal({ ...s, food: 1 })).toBe(false))
     and('老闆不在火旁、或已經有人在加，也不找老闆', () => { expect(ownersCoal({ ...s, able: false })).toBe(false); expect(ownersCoal({ ...s, taken: true })).toBe(false) })
     and('有三廚在，炭一直是三廚的事', () => expect(ownersCoal({ ...s, lone: false })).toBe(false))
+  })
+  scenario('開店前老闆先把火生好', ({ given, then, and, but }) => {
+    const s = { minute: LIGHT_AT, crew: true, fire: 0, done: false }
+    given('今晚有人上班，離開店還有四十五分鐘，炭還是冷的', () => undefined)
+    then('老闆開始生火，加到比忙的時候要的還多一點', () => { expect(lightTo(s)).toBe(LIT); expect(LIT).toBeGreaterThan(BUSY_LOW) })
+    and('快轉到開店前半小時才開始也一樣', () => expect(lightTo({ ...s, minute: 16 * 60 })).toBe(LIT))
+    but('下午還早，或炭已經夠了，就不加', () => { expect(lightTo({ ...s, minute: LIGHT_AT - 1 })).toBe(0); expect(lightTo({ ...s, fire: LIT })).toBe(0) })
+    and('一天只生一次火，之後燒掉一點也不再補', () => expect(lightTo({ ...s, fire: LIT - 0.1, done: true })).toBe(0))
+    and('還沒請人的新店，火留給玩家自己生', () => expect(lightTo({ ...s, crew: false })).toBe(0))
   })
 })

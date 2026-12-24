@@ -56,7 +56,7 @@ import { LINES, leftLine } from '@/data/lines'
 import { steady } from '@/scene/kit/steadyProps'
 import { PLACE_BUSY } from '@/scene/people/crewActing'
 import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
-import { coalAwaited, coalPace, coalStep, coalTakesRound, FIRE_LOW, fireCall, ownersCoal, fireLow, HOT_AT, keptRate, roastRate } from '@/game/kitchen/fireTend'
+import { coalAwaited, coalPace, coalStep, coalTakesRound, FIRE_LOW, fireCall, ownersCoal, lightTo, LIT, fireLow, HOT_AT, keptRate, roastRate } from '@/game/kitchen/fireTend'
 import { inSight, nextTrip, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kitchen/chefFlow'
 import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
 import { boardColumn, boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
@@ -2422,6 +2422,22 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     CRATE.left = Math.max(0, CRATE.left - placed)
     onAddCharcoal?.(placed, false, true)
     return true
+  }
+  /** (item 1858) the evening's fire laid by the owner before the doors open (game/kitchen/fireTend's lightTo), once a day; whether he's at it (no fish of his own put on meanwhile) */
+  const litDay = useRef(-1)
+  const lightUp = () => {
+    if (space === 'open' || ai || !fire) return false
+    const mins = minutesNow(), day = Math.floor(mins / 1440), to = lightTo({ minute: mins % 1440, crew: crew.length > 0, fire: fire.current, done: litDay.current === day })
+    if (!to) {
+      if (fire.current >= LIT && litDay.current !== day) { litDay.current = day; if (COAL_ROUND.by === null) COAL_ROUND.ask = 0 }
+      return false
+    }
+    // (not among what the player's trying out on it, nor his own fish; nor with no charcoal left to lay)
+    if (SELF_GRILL.on || !roomForCoal() || SUPPLIES.coal() + CRATE.left < 1 || pieces.current.some((p) => present(p) && !p.eaten && p.trash < 0 && !p.collected)) return false
+    coalMark.current = to
+    tellCoal()
+    COAL_ROUND.pace = 'busy'
+    return COAL_ROUND.by !== null || askOwnerCoal()
   }
   const runSelfGrill = () => {
     const G = selfGrill.current, S = SELF_GRILL, now = performance.now()
@@ -5980,7 +5996,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (item 1360: the shop shut, now and then the owner grills himself a fish to try)
     if (active) {
       selfClock.current += dt
-      if (selfClock.current > 0.3) { selfClock.current = 0; runSelfGrill() }
+      if (selfClock.current > 0.3) { selfClock.current = 0; if (!lightUp()) runSelfGrill() }
     }
     if (ai && active) {
       // (item 1775, the owner's 「好比放說，供完神桌的酒後」: a buff the player brings on told the frame it changes, its card up at once, not at

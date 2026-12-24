@@ -3,6 +3,7 @@
  * one of these: asks the third cook for charcoal (the fire's low) or water (it's run too hot a while), waits for what it asked for, drops a
  * handful of charcoal in itself (no one to send, or the one sent away too long with the fire nearly out), or nothing.
  */
+import { OPEN_AT } from '@/game/world/hours'
 export type FireAsk = null | 'coal' | 'water'
 export type FireCall = 'ask-coal' | 'ask-water' | 'drop-coal' | 'wait' | 'none'
 
@@ -14,6 +15,14 @@ export const BUSY_AT = 4
 export const BUSY_LOW = 0.62
 /** how low the fire's let go before charcoal goes on, as busy as the kitchen is (`load`: the skewers on it or waiting for it) */
 export const fireLow = (load: number) => (load >= BUSY_AT ? BUSY_LOW : FIRE_LOW)
+/**
+ * (item 1858) the evening's fire lit before the doors open, as a grill shop's is: from LIGHT_AT the owner lays it himself, a stick at a time, up to LIT (over what a busy
+ * kitchen keeps it at, so nobody's called to it as the first orders come). Lit only as the doors opened, its first charcoal took the only cook four parts in ten of the
+ * first hour, and those sat down by seven waited two of the game's hours for a bite. `minute`: of the day; `crew`: people coming in tonight (a new shop's fire is the
+ * player's own to light); `done`: it's been up to LIT today already. How high to lay it now, 0 for nothing to do
+ */
+export const LIGHT_AT = OPEN_AT - 45, LIT = BUSY_LOW + 0.04
+export const lightTo = (s: { minute: number; crew: boolean; fire: number; done: boolean }) => (s.crew && !s.done && s.minute >= LIGHT_AT && s.fire < LIT ? LIT : 0)
 /** busy, how long the grill waits for the third cook's charcoal before it tosses a handful in itself (he's away on the rice, the bowls, the
  * plates: in a rush the fire sat at half strength waiting for him) */
 export const BUSY_WAIT_S = 8
