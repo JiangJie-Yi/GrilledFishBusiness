@@ -138,7 +138,7 @@ import { PathMap } from '@/shops/grill/editor/PathMap'
 import { Drips, drip } from '@/scene/effects/Drips'
 import { ServeCounter } from '@/shops/grill/kitchen/ServeCounter'
 import { PathVias, PathZones } from '@/shops/grill/editor/PathZone'
-import { StaffFigure, TRAY_AT as HELD_AT, OBON_AT, TRAY_FLOOR, TRAY_FOOT, SWEEP_TIP, ownerSweepPose, CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
+import { StaffFigure, TRAY_AT as HELD_AT, OBON_AT, HUG_SIDE, TRAY_FLOOR, TRAY_FOOT, SWEEP_TIP, ownerSweepPose, CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
 import { BAR_DEPTH } from './roasting/common'
 import { COOK_TABLE } from './roasting/kitchen'
 import { SHIKI_MAT, SHIKI_QUARTERS, SHIKI_STACK_GEO, SHIKI_W, SHIKI_D, SHIKI_Z, SHIKI_ALONG, heldShikiSide } from './roasting/barTableware'
@@ -4331,6 +4331,23 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const blocksMade = useRef<Rect[] | null>(null)
   /** (items 1031, 1034) what stands on the kitchen's floor as it really is (each block less its room), with that room: made with the blocks */
   const solidsMade = useRef<{ solids: Rect[]; rooms: number[] }>({ solids: [], rooms: [] })
+  /** (item 1858) how far across them a server's hugged tray is carried (StaffFigure's trayAside): away from the side where it would go into what stands on the kitchen's
+   * floor, here or in the next step ahead; both sides clear, or neither, before them as ever */
+  const asideBy = (at: THREE.Vector3, yaw: number) => {
+    const c0 = counters[0], sn = Math.sin(yaw), cs = Math.cos(yaw)
+    let near = 0
+    for (let s = -1; s <= 1; s += 2) {
+      let into = false
+      for (let ahead = 0; ahead <= 0.24 && !into; ahead += 0.08) {
+        const x = s * HUG_SIDE.x * STAFF_SCALE, z = HUG_SIDE.z * STAFF_SCALE + ahead
+        FLAT_D.set(at.x + x * cs + z * sn, 0, at.z - x * sn + z * cs).sub(c0.at)
+        const a = FLAT_D.dot(c0.along), l = FLAT_D.dot(c0.lay)
+        for (const r of solidsMade.current.solids) if (a > r.x0 && a < r.x1 && l > r.z0 && l < r.z1) { into = true; break }
+      }
+      if (into) near += s
+    }
+    return -near * HUG_SIDE.by
+  }
   /** which piece each of them is (the cook's table 'cooktable'), for the paths' map (item 168) */
   const blockIds = useRef<string[]>([])
   const kitchenBlocks = (): Rect[] => {
@@ -14393,6 +14410,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const emptied = w.phase === 'back' && w.run === null && !w.keys.length && !(w.carry ?? []).length && !w.stack
         o.userData.trayEmpty = going || w.phase === 'idle' || w.phase === 'toWait' || w.phase === 'askGo' || w.phase === 'askAt'
           || (w.phase === 'pickup' && w.pick === undefined) || emptied
+        // (item 1858: carried over to the other side as they go by something that stands nearer than it reaches)
+        o.userData.trayAside = (going || emptied) && w.phase !== 'idle' ? asideBy(w.pos, w.look ?? w.yaw) : 0
         // (item 1843: the owner's put by on his last steps home (guestbar/ownerWalker lets it down): his own figure has none, and it was gone as he went over to it)
         if (emptied && ownerServes && wi !== H && w.len - rampedAlong(w.t, w.len) < TRAY_HOME) { w.trayDown = true; o.userData.trayDown = true }
       }

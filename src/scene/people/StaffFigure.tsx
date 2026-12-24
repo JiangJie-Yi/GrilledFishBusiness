@@ -276,6 +276,9 @@ const HUG_TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0,
 const FLAT_TURN = new THREE.Quaternion()
 /** the hands on its rim either side, a little out from its middle (across the figure) */
 const HUG_HAND_X = OBON_FIG.w / 2 + 0.008
+/** (item 1858) how far a hugged tray's side reaches from their middle, across and ahead (their hand on its rim with it), and how far it's carried over to the other side
+ * (`trayAside`) going by something that stands nearer than that: the freezer's corner on the way in from the gate, their hand 13.6 cm into it */
+export const HUG_SIDE = { x: HUG_HAND_X + 0.03, z: HUG_AT.z + 0.03, by: 0.14 }
 /** how quickly it's turned up or down: of what's left, this much a second (eased, as the hold is) */
 const HUG_RATE = 9
 /** (item 1829, scratch) how a cook's knife's tipped; which way the long chopsticks point as they're made, and from the hand to where their tips are */
@@ -998,6 +1001,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const holdK = useRef(-1)
   /** (item 1211) how far their empty tray's turned up against them (0 flat, 1 hugged) */
   const hugK = useRef(0)
+  const asideK = useRef(0)
   /** whether what they last held out was carried (a tray, the clipboard, what the chef brings back) or their hands just together (the cashier) */
   const heldAs = useRef(false)
   /** (item 689) where each hand was drawn last frame (their own frame), for how far it may go in this one */
@@ -1301,6 +1305,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       /** (item 1831) how far it's hugged just now (1) or out flat (0), as whoever moves them has it, raised with `trayLift` either way: slipped in under a
        * plate they've lifted off the plating place; else eased there by itself */
       trayHug?: number
+      /** (item 1858) how far across them it's carried, hugged, off its middle (their own frame): clear of what's by them on the other side */
+      trayAside?: number
       /** (item 675) their tray lifted (their own frame) over the sink's top as they come up to it and go from it, the hands under it */
       trayLift?: number
       /** (item 1406) and out from where it's held (their own frame: across to their +x, on out before them): put down on the bar beside a place
@@ -1682,6 +1688,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     else hugK.current += (hugWant - hugK.current) * Math.min(1, dt * HUG_RATE)
     if (Math.abs(hugK.current - hugWant) < 0.002) hugK.current = hugWant
     const hug = hugK.current * hold
+    asideK.current += ((job?.trayAside ?? 0) - asideK.current) * Math.min(1, dt * HUG_RATE)
     // (item 675: the tray lifted over the sink's top as they come up to it and go from it (GuestBar3D's trayLift, their own frame), the
     // hands under it with it)
     const lift = trays ? job?.trayLift ?? 0 : 0
@@ -1869,7 +1876,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       hand.rotation.x = holder ? -1.1 * hold : 0
       // (item 1211: the tray empty, hugged upright: the hands either side of it on its rim)
       if (holder && hug > 0.001) {
-        hand.position.lerp(HUG_HAND.set(sd * HUG_HAND_X, hugY, HUG_AT.z + 0.004), hug)
+        hand.position.lerp(HUG_HAND.set(sd * HUG_HAND_X + asideK.current, hugY, HUG_AT.z + 0.004), hug)
         hand.rotation.x += (-0.25 - hand.rotation.x) * hug
       }
       // (item 676: the hand on a side that's up against something as they go by it drawn in to their side, as one does squeezing past: a server
@@ -2176,7 +2183,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         STEADY_M.decompose(fig.tray.position, fig.tray.quaternion, STEADY_S)
         // (item 1211: its middle eased from where it's held out flat to against them, turned up about it; with them as they go, from steady)
         HUG_Q.slerpQuaternions(FLAT_TURN, HUG_TURN, hug)
-        HUG_C.set(OBON_AT[0] + offX, OBON_AT[1] + lift, OBON_AT[2] + offZ).lerp(HUG_P.copy(HUG_AT).setY(hugY), hug)
+        HUG_C.set(OBON_AT[0] + offX, OBON_AT[1] + lift, OBON_AT[2] + offZ).lerp(HUG_P.copy(HUG_AT).setY(hugY).setX(asideK.current), hug)
         fig.tray.position.lerp(HUG_C.sub(HUG_P.set(OBON_AT[0], OBON_AT[1], OBON_AT[2]).applyQuaternion(HUG_Q)), hug)
         fig.tray.quaternion.slerp(HUG_Q, hug)
         fig.tray.matrix.compose(fig.tray.position, fig.tray.quaternion, STEADY_S.lerp(HUG_ONE, hug).multiplyScalar(shown))
