@@ -38,7 +38,7 @@ function drawn(root: THREE.Object3D) {
     if (!m.isMesh) continue
     const list: string[] = []
     const pos = m.geometry.attributes.position as THREE.BufferAttribute, idx = m.geometry.index
-    const n = idx ? idx.count : pos.count
+    const n = Math.min(idx ? idx.count : pos.count, m.geometry.drawRange.count)
     if (m.visible) for (let t = 0; t < n; t += 3) {
       const [i, j, k] = idx ? [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)] : [t, t + 1, t + 2]
       a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, j); c.fromBufferAttribute(pos, k)
@@ -121,6 +121,19 @@ describe('a pile drawn as one', () => {
     pile.show(0, false)
     pile.show(0, true)
     expect(drawn(root)).toEqual(expected(per, [true, true, true, true], [-0.015625]))
+  })
+
+  it('has the GPU draw no more triangles than the pieces shown have (item 1927)', () => {
+    const { root, pile } = crate()
+    const sent = () => root.children.map((o) => (o.visible ? (o as THREE.Mesh).geometry.drawRange.count / 3 : 0))
+    expect(sent()).toEqual([48, 48])
+    for (const i of [2, 0, 3]) pile.show(i, false)
+    expect(sent()).toEqual([12, 12])
+    pile.show(3, true)
+    expect(sent()).toEqual([24, 24])
+    pile.show(1, false)
+    pile.show(3, false)
+    expect(sent()).toEqual([0, 0])
   })
 
   it('sends the GPU only the changed piece\'s stretch', () => {
