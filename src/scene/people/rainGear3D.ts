@@ -42,17 +42,36 @@ export function canopyScale(open: number, out: THREE.Vector3, bloom = 0, flutter
 /** (item 1821) the umbrellas up this moment, for the rain before the shop to end on and run off their rims (guestbar/doorRain): where each one's
  * tip is, how far its rim's out and down from it, all the world's, told each frame it's drawn up (`at`, ms); how wet it is (doorRain's); by
  * what its canopy hangs from (`on`) */
-export type KasaUp = { on: THREE.Object3D; x: number; y: number; z: number; r: number; drop: number; at: number; wet: number }
+export type KasaUp = { on: THREE.Object3D; x: number; y: number; z: number; r: number; drop: number; at: number; wet: number; look: number; fade: number }
 export const KASAS_UP: KasaUp[] = []
-/** one of them, by what its canopy hangs from (its tip, the canopy's own scale on it), as it was drawn the frame before */
-export function kasaUp(on: THREE.Object3D) {
+/** one of them, by what its canopy hangs from (its tip, the canopy's own scale on it), as it was drawn the frame before; (item 1929) how much of it
+ * shows as whoever's under it fades in or out at the street's end, and how wet its cloth looks (`look`, doorRain's) */
+export function kasaUp(on: THREE.Object3D, fade = 1) {
   const e = on.matrixWorld.elements
   let k: KasaUp | undefined
   for (let i = 0; i < KASAS_UP.length && !k; i++) if (KASAS_UP[i].on === on) k = KASAS_UP[i]
-  if (!k) KASAS_UP.push((k = { on, x: 0, y: 0, z: 0, r: 0, drop: 0, at: 0, wet: 0 }))
+  if (!k) KASAS_UP.push((k = { on, x: 0, y: 0, z: 0, r: 0, drop: 0, at: 0, wet: 0, look: 0, fade: 1 }))
+  k.fade = fade
   k.x = e[12]; k.y = e[13]; k.z = e[14]
   k.r = OPEN_R * Math.hypot(e[0], e[1], e[2]); k.drop = OPEN_DROP * Math.hypot(e[4], e[5], e[6])
   k.at = performance.now()
+}
+
+/** (item 1929) those out in it with a raincoat on (`vinyl`), or with nothing over them, for the rain to come down on as well: the top of their head or
+ * its hood, a dome `r` out and `drop` down to their shoulders, all the world's, told each frame they're drawn (`at`, ms); how wet the coat is, to
+ * drip (doorRain's); by their head's group (`on`). It fell through them */
+export type HeadOut = { on: THREE.Object3D; x: number; y: number; z: number; r: number; drop: number; vinyl: boolean; at: number; wet: number }
+export const HEADS_OUT: HeadOut[] = []
+/** one of them: their head's middle and how big round it is, in their head's group's own units */
+export function headOut(on: THREE.Object3D, mid: number, round: number, vinyl: boolean) {
+  const e = on.matrixWorld.elements, size = Math.hypot(e[4], e[5], e[6])
+  let h: HeadOut | undefined
+  for (let i = 0; i < HEADS_OUT.length && !h; i++) if (HEADS_OUT[i].on === on) h = HEADS_OUT[i]
+  if (!h) HEADS_OUT.push((h = { on, x: 0, y: 0, z: 0, r: 0, drop: 0, vinyl, at: 0, wet: 0 }))
+  h.x = e[4] * mid + e[12]; h.y = e[5] * mid + e[13] + round * size; h.z = e[6] * mid + e[14]
+  h.r = 1.08 * round * size; h.drop = 1.5 * round * size
+  h.vinyl = vinyl
+  h.at = performance.now()
 }
 
 /** a customer's rain things this frame, for their figure: the umbrella (its colour, -1 none in hand), its pose (game/rainGear), where its

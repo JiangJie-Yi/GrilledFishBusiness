@@ -232,7 +232,7 @@ export const HeldUmbrella = memo(function HeldUmbrella({ carry }: { carry: Carri
       if (u.canopy.material !== cm) u.canopy.material = cm
     }
     pivot.scale.setScalar(FURLED + (1 - FURLED) * b.open)
-    if (follow.visible && b.open > 0.5) kasaUp(pivot)
+    if (follow.visible && b.open > 0.5) kasaUp(pivot, fade)
   })
   return null
 })

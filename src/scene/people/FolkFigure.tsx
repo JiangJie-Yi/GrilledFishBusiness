@@ -3067,7 +3067,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
         }
         canopyScale(p.open, rain.pivot.scale, p.bloom, p.flutter, t)
         // (item 1821: the rain ends on it and runs off its rim, open and not blown inside out)
-        if (p.open > 0.5 && p.bloom < 0.3) kasaUp(rain.pivot)
+        if (p.open > 0.5 && p.bloom < 0.3) kasaUp(rain.pivot, faded.current)
         const mat = gearMat(ga.umb === VINYL && p.open > 0.3 ? m.vinylOpen : m.canopy[ga.umb]), rod = gearMat(m.rod)
         if (rain.canopy.material !== mat) rain.canopy.material = mat
         if (rain.rod.material !== rod) rain.rod.material = rod
