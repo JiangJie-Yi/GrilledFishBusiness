@@ -1,6 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { tipIn } from '@/data/tipText'
+import { KEY_HELP, keyHelp } from '@/data/registerKeys'
+import { manualKeys, REGISTER_MANUAL } from '@/data/registerManual'
 
 feature('滑鼠指著東西時的標籤（日文、英文）', () => {
   scenario('寫成中文的名稱與說明照網頁語言顯示', ({ then, and }) => {
@@ -18,6 +20,29 @@ feature('滑鼠指著東西時的標籤（日文、英文）', () => {
     })
     and('｜ 後面的操作提示各自翻', () => {
       expect(tipIn('使用中：裡面有人｜點一下開關（有人時會敲門）', 'en')).toBe('Occupied｜Click to open or shut (knocks if occupied)')
+    })
+  })
+  scenario('英文介面不留中文：店裡擺設、廚房、碗盤的標籤都翻得到（第 1938 項）', ({ then, and }) => {
+    then('玄關、神龕、儲藏室、吧台上的東西', () => {
+      for (const l of ['玄關拉門｜點一下拉開，一直開著', '供花・榊與小菊｜平安：客人更有耐心，等比較久才走｜點一下換一組花', '儲藏室｜只有倉儲員工進出｜點裡面的貨看飲料庫存', '筷架｜靛藍釉的筷架，黑漆塗箸擱在上面']) expect(tipIn(l, 'en'), l).not.toMatch(/[\u3400-\u9fff]/)
+    })
+    and('帶數字的：飲料櫃的溫度、砧板、碗櫃、保溫的外帶', () => {
+      expect(tipIn('現在 6℃（設定 4℃）', 'en')).toBe('Now 6℃ (set to 4℃)')
+      expect(tipIn('食材 3/10｜點一下打開冷凍區', 'en')).toBe('3/10 on the board｜Click for the freezer')
+      expect(tipIn('筷子 24/30 雙（10 雙一束，3 束）｜點一下關上', 'ja')).toBe('箸 24/30 膳（10 膳ずつ 3 束）｜クリックで閉める')
+      expect(tipIn('外型像盛白飯的木飯桶（おひつ），裡面保溫著打包好的外帶（2 份）｜點一下打開', 'en')).toBe('Shaped like a rice tub, keeping packed takeaways warm (2)｜Click to open')
+    })
+  })
+  scenario('收銀機每個鍵的說明、說明書每一頁都有三種語言（第 1938 項）', ({ then, and }) => {
+    then('按鍵：英文裡沒有中文，部門的名稱也翻', () => {
+      for (const id of Object.keys(KEY_HELP)) expect(keyHelp(id, 'en', { name: '燒烤', price: 380 }), id).not.toMatch(/[\u3400-\u9fff]/)
+      expect(keyHelp('D1', 'en', { name: '燒烤', price: 380 })).toBe('Department Grill: rings up the amount keyed in, or ¥380 if none')
+      expect(keyHelp('D1', 'ja', { name: '燒烤', price: 380 })).toContain('焼き物')
+    })
+    and('說明書：標題、步驟、按鍵的名字', () => {
+      for (const p of REGISTER_MANUAL) for (const t of [p.title.en, ...p.steps.flatMap((s) => [s.text.en, manualKeys(s.keys, 'en')])]) expect(t, t).not.toMatch(/[\u3400-\u9fff]/)
+      expect(manualKeys('數字 → 部門 1–4', 'ja')).toBe('数字 → 部門 1–4')
+      expect(manualKeys('數字 → 部門 1–4', 'zh')).toBe('數字 → 部門 1–4')
     })
   })
   scenario('洗手間的擦手紙、洗手乳、衛生紙還剩多少，也照語言顯示', ({ then, and }) => {

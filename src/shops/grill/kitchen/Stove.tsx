@@ -54,7 +54,7 @@ export const STOVE = { on: false, flame: 0 }
 /** (his hand on what's placed: guestbar/platerActing's own to reckon) */
 const HAND = new THREE.Vector3()
 
-const SAYS = nameOver('【廚具】卡式瓦斯爐', '煎玉子燒、蛋包飯的蛋皮，雪平鍋煮蛋花湯；平底鍋在爐上，玉子燒鍋掛在旁邊架子上，後面筷筒插著湯勺、鍋鏟、長筷，左後方一碗打好的蛋，雪平鍋放在它後面')
+const SAYS = nameOver('【廚具】卡式瓦斯爐', '煎玉子燒與蛋包飯的蛋皮、煮蛋花湯')
 
 /** a model's materials made the shop's toon (those lit from within kept so), each once */
 function toToon(r: THREE.Object3D, lit: (name: string) => THREE.Material | null) {

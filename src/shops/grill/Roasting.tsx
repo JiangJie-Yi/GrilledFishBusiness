@@ -102,6 +102,7 @@ import type { Step } from '@/game/types'
 import { CRATE, DECOR, Decor, backToCrate, liftFromCrate, takeFromCrate, type Held } from '@/shops/grill/decor/Decor'
 import { BOARD, COAL_BRIDGE, COAL_ROUND, COAL_STICKS, IRONS, SAKE, SAKE_AT, SAKE_MIN, SAKE_SEATS, SAKE_TASTED, SOUP, SOUP_SEATS, SHRINE_FLOWERS, WC_GRUMBLE, TAKEOUT, TAKEOUT_NIGHT, RIDERS, GUEST_BILLS, TAKEOUT_SPOT, SERVE_COUNTER, barToFire, BENCH, BENCH_SEATS, BENCH_WAIT, PULLED } from './bar'
 import { fireAmbience } from '@/shops/grill/sounds/fireAmbience'
+import { tl } from '@/data/i18n'
 import { fireSound } from '@/game/kitchen/fireSound'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
 import { BOSS_TASTE } from '@/shops/grill/staff/Boss'
@@ -6154,7 +6155,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       {active && decorTip && (
         <Html position={decorTip === 'fan' ? (fanAt().add(new THREE.Vector3(0, 0.3, 0)).toArray() as [number, number, number]) : [DECOR.crate.at[0], 0.5, DECOR.crate.at[1]]}
           center zIndexRange={zr(30, 10)} style={NO_POINTER}>
-          <span className="tool-tag">{decorTip === 'fan' ? '團扇' : '備長炭'}<small>{decorTip === 'fan' ? '拿到火上來回搧' : '拖到火上添炭'}</small></span>
+          <span className="tool-tag">{decorTip === 'fan' ? tl(lang, '團扇', 'うちわ', 'Fan') : tl(lang, '備長炭', '備長炭', 'Charcoal')}<small>{decorTip === 'fan' ? tl(lang, '拿到火上來回搧', '火の上であおぐ', 'Fan it over the fire') : tl(lang, '拖到火上添炭', '火へドラッグして足す', 'Drag it onto the fire')}</small></span>
         </Html>
       )}
       {roast.tray && <Tray container="tray" position={trayAt().toArray() as [number, number, number]} />}
@@ -6243,7 +6244,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           <Html center zIndexRange={zr(30, 10)}>
             <button type="button"
               className={`roast-tag roast-${state.stage}${hoveredKey === key ? ' roast-tag-lit' : ''}`}
-              aria-label={`${roast.names[id]}，${state.label}，點一下放到盤子上`}
+              aria-label={`${roast.names[id]}${tl(lang, '，', '、', ', ')}${state.label}${tl(lang, '，點一下放到盤子上', '、クリックで皿へ', '. Click to plate it')}`}
               onClick={() => { const p = byKey(key); if (p) collect(p) }}>
               <svg className="roast-ring" viewBox="0 0 20 20" aria-hidden="true">
                 <circle cx="10" cy="10" r="8" className="roast-ring-track" />

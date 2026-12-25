@@ -448,7 +448,7 @@ export const BarTableware = memo(function BarTableware() {
                 <group key={`shared${j}`}>
                 <Movable id={`condiments${base}-${j}`} label={`醬料吊架（座位 ${b === null ? a : `${Math.min(a, b)}・${Math.max(a, b)}`}）`}>
                   <group ref={keep(k++)} position={[x, BAR_TOP + 0.001, PLACE.rack]} userData={{ condShelf: base + 2 * j }}
-                    {...nameOver('醬料吊架', '竹節掛鉤掛在吧台內側的小木架，兩個座位共用；底板的圓孔剛好卡住瓶身')}>
+                    {...nameOver('醬料吊架', '竹節掛鉤掛在吧台內側的小木架，兩個座位共用')}>
                     <BarPiece name="BarCondRack" />
                   </group>
                   {(['soy', 'spice'] as const).map((kind) => (
