@@ -18,6 +18,30 @@ export const CREW_WELCOME: Pool = {
   ja: ['いらっしゃいませー！', 'いらっしゃいませ！', 'らっしゃいませー！', 'いらっしゃいませ、どうぞー！', 'いらっしゃいませ、何名様ですか？', 'こんばんは、いらっしゃいませ！', w('いらっしゃいませ、雨すごいですね！', { pour: true }), w('いらっしゃいませ、雨、小降りですか？', { light: true }), w('いらっしゃいませ、雷すごいですね、どうぞ中へ！', { storm: true }), w('遅くまでようこそ、いらっしゃいませ！', { late: true }), w('いらっしゃいませ！ただいま混み合ってます！', { busy: true }), w('あ、おかえりなさい！', { regular: true })],
   en: ['Welcome!', 'Irasshaimase!', 'Welcome in!', 'Evening, welcome!', 'Evening, welcome!', 'Welcome, how many?', w('Welcome! Pouring out there, isn\'t it?', { pour: true }), w('Welcome! Has the rain eased off?', { light: true }), w('Welcome, quick, out of the thunder!', { storm: true }), w('Welcome, night owls!', { late: true }), w('Welcome! It is a bit full right now!', { busy: true }), w('Oh, welcome back!', { regular: true })],
 }
+/** (item 1929, the owner's 「人沒撐傘會淋濕」) one run in out of the rain with nothing over them: what they say shaking it off at the door, and what they're called in
+ * with; going, it raining still, the shop's clear umbrella lent them, and their thanks for it */
+export const SOAKED_SAY: Record<'in' | 'lent', Pool> = {
+  in: {
+    zh: ['雨怎麼說下就下啊！', '淋成落湯雞了……', '哇，全身都濕了。', '忘了帶傘，好慘。', '先讓我躲一下雨！', '頭髮都在滴水了。'],
+    ja: ['急に降ってきた！', 'びしょ濡れだ……', 'うわ、ずぶ濡れ。', '傘、忘れちゃって。', 'ちょっと雨宿りさせて！', '髪から水が垂れてる。'],
+    en: ['It just came down!', "I'm soaked...", 'Ugh, wet through.', 'Forgot my umbrella.', 'Let me in out of this!', 'My hair is dripping.'],
+  },
+  lent: {
+    zh: ['謝謝，下次拿來還！', '太好了，借一下喔！', '得救了，謝謝！'],
+    ja: ['ありがとう、今度返しに来ます！', '助かります、お借りします！', '助かった、ありがとう！'],
+    en: ["Thanks, I'll bring it back!", 'Great, just borrowing it!', 'You saved me, thanks!'],
+  },
+}
+export const CREW_SOAKED: Pool = {
+  zh: ['快進來！毛巾給您擦一下。', '淋濕了吧？先喝點熱的。', '辛苦了，快進來暖一暖！', '哎呀，快擦一擦，別感冒了！'],
+  ja: ['早く中へ！タオルどうぞ。', '濡れましたね、温かいものでも。', '大変でしたね、どうぞ中へ！', 'あらら、拭いてください、風邪ひきますよ！'],
+  en: ['Come in, quick! Here, a towel.', 'You got wet! Something warm first?', 'Come in and warm up!', "Oh dear, dry off, don't catch cold!"],
+}
+export const CREW_LENT: Pool = {
+  zh: ['傘借您用，下次再還就好！', '外面還在下，拿把傘走吧！', '店裡的傘先撐回去！'],
+  ja: ['傘、お貸しします。返すのは次でいいですよ！', 'まだ降ってますから、傘どうぞ！', '店の傘、使ってください！'],
+  en: ['Take an umbrella, bring it back next time!', 'Still raining, take one of ours!', 'Use the shop umbrella!'],
+}
 /** a customer gone out of the door: thanks together */
 export const CREW_THANKS: Pool = {
   zh: ['謝謝光臨！', '謝謝～再來喔！', '謝謝您，路上小心！', '謝謝光臨，慢走！', '謝謝光臨，下次見！', '謝謝～慢走喔！', w('謝謝光臨，雨天小心路滑！', { wet: true }), w('謝謝光臨，打雷了，路上小心！', { storm: true }), w('謝謝光臨，早點回家休息！', { late: true }), w('謝謝，下次再來報到！', { regular: true })],

@@ -9,6 +9,7 @@ import { useStudio } from '@/scene/render/studio'
 import { COAT_COLOURS, HOOK_SLOTS, STAND_SLOTS as UMB_SLOTS, coatOf, gearOf, newCoatPose, newUmbPose, umbrellaOf } from '@/game/guests/rainGear'
 import { HOOK_AT, KASA_FLOOR, ROD_TIP, TIP_END, canopyScale, coatPictures, gearFadeCopy, rainMats, rainWarmGroup, standCanopyColour, useKasa, useRaincoat, type GearAt } from '@/scene/people/rainGear3D'
 import { businessDay, weatherOf } from '@/game/world/weather'
+import { LOAN_BACK_S, comesBare, wetOnTheWay } from '@/game/guests/soak'
 import { getClock } from '@/ui/kit/clockStore'
 import { kindOf } from '@/data/guests'
 import { FOLK_HAND_SWEEP, folkSpec } from '@/scene/people/FolkFigure'
@@ -193,6 +194,9 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** (item 1764) coming in: set out dry, rained on on the way up, a folding one out of their bag as they walk: how long since (s), and its
    * opening heard */
   foldIn?: number; foldSaid?: boolean
+  /** (item 1929) come through the rain with nothing over them (game/guests/soak's comesBare); how wet they are (0 dry .. 1 wet through); whether they've said
+   * so at the door; going, whether the shop's umbrella's been offered them */
+  bare?: boolean; soak?: number; soakSaid?: boolean; lentSaid?: boolean
   /** (item 623) going out, whether they'll put their raincoat on at the step: fixed as they set off */
   coatLeave?: boolean
   /** (item 623) the last of their door moment's sounds played (closed, shaken; taken out, opened), so each plays once */
@@ -357,12 +361,18 @@ export const UMB_STAND = { colours: new Int8Array(UMB_SLOTS).fill(-1), now: new 
 /** a place's grip in the world (the stand drawn: its frame known) */
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __umbStand: UMB_STAND })
 export const standGrip = (slot: number, out: THREE.Vector3) => out.copy(SLOT.grip[Math.max(0, Math.min(UMB_SLOTS - 1, slot))]).applyMatrix4(UMB_STAND.frame)
+/** (item 1929) the shop's own clear umbrella, lent to whoever came with none: stood in the stand's last place while it rains (`gone`: when the last one went, on
+ * the bar's clock (s); another's back in its place LOAN_BACK_S after) */
+export const LOAN = { slot: UMB_SLOTS - 1, gone: -Infinity }
+export const loanIn = (now: number) => now - LOAN.gone > LOAN_BACK_S
 /** what a customer brings in against the rain, as they're put in (none for one called off the bench: they came in before) */
-export function gearFor(id: number): Pick<Shown, 'gear' | 'umbC' | 'coatC' | 'umbSlot'> {
+export function gearFor(id: number): Pick<Shown, 'gear' | 'umbC' | 'coatC' | 'umbSlot' | 'bare' | 'soak'> {
   // (item 1688: by their kind, the scooter's riders and those working out in it in raincoats; more of them on a typhoon's day)
   // (item 1707: and in a thunderstorm's downpour, as on a typhoon's)
   const c = getClock(), sky = weatherOf(businessDay(c.day, c.minute)).sky, typhoon = sky === 'typhoon' || sky === 'thunder'
   const g = gearOf(id, RAIN_NOW.k, folkSpec(id).briefcase, kindOf(id).kind, typhoon)
+  // (item 1929, the owner's 「人沒撐傘會淋濕」: a few of those who'd have an umbrella have none, more of them as the rain's just come on: run in, wet)
+  if (g === 'umbrella' && comesBare(id, kindOf(id).kind, weatherOf(businessDay(c.day, c.minute)), c.minute)) return { bare: true, soak: wetOnTheWay(RAIN_NOW.k) }
   return g ? { gear: g, umbC: umbrellaOf(id), coatC: coatOf(id, kindOf(id).kind === 'kid'), umbSlot: -1 } : {}
 }
 /** a customer's rain things for their figure this frame, written over (made once each) */

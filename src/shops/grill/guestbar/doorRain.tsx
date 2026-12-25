@@ -15,7 +15,7 @@ import { DOOR_ZONE } from '@/game/world/slideDoor'
 import { SHELTER } from '@/game/staff/rainTrip'
 import { RAIN_NOW, FACADE_DROP } from './shopFront'
 import { GROUND_WET, STREET_PLAN, WATER_GROUND } from './ground'
-import { FILM, ThingFilm, canopyFilm, type FilmKind } from './rainFilm'
+import { FILM, ThingFilm, canopyFilm, filmOver, type FilmKind } from './rainFilm'
 import { BAMBOO_X, FLASHING_Z, frontDrips, roofTopAt } from './roofShape'
 import { WIND_NOW } from './windNow'
 import { EAVE_Z } from '@/game/guests/eaveRain'
@@ -90,7 +90,7 @@ const FILM_S = 0.25, FILM_STILL = 0.3
 /** (item 1929) how many umbrellas' films there's room for: all there ever are out there at once, and some */
 const FILM_KASAS = 14
 /** the light on the water, by the part of the day (the page's data-sky) */
-const GLINT: Record<string, string> = { day: '#c3d2e0', dawn: '#b3bfcc', dusk: '#a9b3c4', night: '#7f93b4' }
+const GLINT: Record<string, string> = { day: '#c3d2e0', dawn: '#b3bfcc', dusk: '#a9b3c4', night: '#5a6a86' }
 /** (item 1821) the drops off the umbrellas' rims and off the walkers' heels, the most of them in the air at once (in the drips' mesh); how far out from
  * the door a rim's are let fall (nearer, it's the steps under them: no ring there); how long after an umbrella was last drawn up it's gone (ms) */
 // (item 1929: and the beads that hop off what it comes down on, and what runs off that: 64 before)
@@ -268,10 +268,10 @@ function measureThing(i: number, g: THREE.Object3D, film: ThingFilm) {
       for (let t = from; t + 2 < to; t += 3) {
         const a = 3 * (index ? index.getX(t) : t), b = 3 * (index ? index.getX(t + 1) : t + 1), d = 3 * (index ? index.getX(t + 2) : t + 2)
         layFace(OVER, i + 1, c[a], c[a + 1], c[a + 2], c[b], c[b + 1], c[b + 2], c[d], c[d + 1], c[d + 2])
-        // (and under the film: what faces the sky or out, out from under the eave)
+        // (and under the film: what faces the sky or out)
         const ux = c[b] - c[a], uy = c[b + 1] - c[a + 1], uz = c[b + 2] - c[a + 2], vx = c[d] - c[a], vy = c[d + 1] - c[a + 1], vz = c[d + 2] - c[a + 2]
         const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, n = Math.hypot(nx, ny, nz)
-        if (n < 1e-9 || ny < -0.35 * n || !rainedOn((c[a] + c[b] + c[d]) / 3, (c[a + 2] + c[b + 2] + c[d + 2]) / 3)) continue
+        if (n < 1e-9 || ny < -0.35 * n) continue
         top = Math.max(top, c[a + 1], c[b + 1], c[d + 1])
         for (const q of [a, b, d]) { at.push(c[q], c[q + 1], c[q + 2]); ways.push(Math.round((127 * nx) / n), Math.round((127 * ny) / n), Math.round((127 * nz) / n)) }
       }
@@ -279,7 +279,10 @@ function measureThing(i: number, g: THREE.Object3D, film: ThingFilm) {
   }
   const off = eavesOf(OVER, i + 1, GROUND_Y, rainedOn)
   run.eaves = off.eaves; run.area = off.area
+  // (one all of it under the shop's eave, none)
+  if (!off.area) at.length = ways.length = 0
   film.set(i, new Float32Array(at), new Int8Array(ways), top, THINGS[i].round)
+  filmOver(OVER, [EAVE.x[0] - 0.04, EAVE.x[1] + 0.04, EAVE.z + 0.06])
 }
 /** (item 1929) how wet each of them looks this frame, it raining `k` hard on them (0: not): soaked in some seconds, dry again in a couple of minutes; its
  * film put away while its lid's up or it's being moved, and laid afresh where it's come to stand */
@@ -569,7 +572,8 @@ export const DoorRain = memo(function DoorRain() {
     if (on && g) {
       made.overAgain -= dt
       if (made.overAgain <= 0 && made.laying >= THINGS.length) { if (!made.looked || FOUND.some((o) => o && !o.parent)) { made.looked = true; findThings(g) } made.overAgain = LAND_AGAIN; made.laying = 0 }
-      if (made.laying < THINGS.length) measureThing(made.laying++, g, made.film)
+      // (only what's not as it was)
+      if (made.laying < THINGS.length) { const i = made.laying++; if (!STOOD[i].length || !stillThere(i)) measureThing(i, g, made.film) }
     } else { made.overAgain = 0; made.looked = false }
     wetLook(made.film, on ? k : 0, dt, g)
     const sky = typeof document === 'undefined' ? 'day' : document.documentElement.dataset.sky ?? 'day'
@@ -751,7 +755,8 @@ export const DoorRain = memo(function DoorRain() {
         else if (d.ring > 0 && g && inArea(d.x, d.z) && !inPuddle(g, made.at, pools, d.x, d.z)) plop(made, d.x, GROUND_Y + 0.0155, d.z, d.ring)
         continue
       }
-      const sy = Math.min(1.2, 0.36 + 0.09 * Math.abs(d.v))
+      // (item 1929: a bead hopping up off something, rounder)
+      const sy = d.ring > 0 ? Math.min(1.2, 0.36 + 0.09 * Math.abs(d.v)) : 0.2 + 0.05 * Math.abs(d.v)
       m4.makeScale(d.wide, sy, d.wide).setPosition(d.x, d.y, d.z)
       drops.setMatrixAt(dn++, m4)
     }

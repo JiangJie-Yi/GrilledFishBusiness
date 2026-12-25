@@ -45,11 +45,15 @@ export function comesBare(id: number, kind: GuestKind, w: Weather, minute: numbe
 export const wetOnTheWay = (rain: number) => 0.4 + 0.6 * clamp(rain) ** 0.7
 /** how much quicker than a walk they run in */
 export const DASH = 1.5
+/** how far along their way in one of them is, `raw` on at a walk: DASH times that as far as the eave (`far` on), at a walk from there */
+export const dashed = (raw: number, far: number) => (raw * DASH < far ? raw * DASH : raw + far * (1 - 1 / DASH))
+/** (s) the shop's own clear umbrella lent to one of them going out into it, till it's brought back and stands in the stand again */
+export const LOAN_BACK_S = 90
 
 /** (s) shaking it off, under the eave before the door: they stop, shiver it off them from the shoulders, the head after, then brush their front down */
 export const SHAKE_OFF_S = 1.35
 /** that beat at `t` s: `twist` how far they're turned (-1 .. 1 of the most, to and fro, dying away), `fling` how hard the drops fly off them (0..1),
- * `brush` their hands down their front (0..1 of the way, twice over), `cover` how much of the hand's still over the head it came in under */
+ * `brush` their hands down their front (0..1 of the way, twice over; -1 not at it), `cover` how much of the hand's still over the head it came in under */
 export type ShakeOff = { twist: number; fling: number; brush: number; cover: number }
 const ss = (x: number, a: number, b: number) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u) }
 export function shakeOff(t: number, p: ShakeOff): ShakeOff {
@@ -59,7 +63,7 @@ export function shakeOff(t: number, p: ShakeOff): ShakeOff {
   p.fling = on
   // (down their front, and once more)
   const b = t - 0.78
-  p.brush = b <= 0 ? 0 : b < 0.27 ? ss(b, 0, 0.24) : b < 0.5 ? ss(b, 0.27, 0.5) : 1 - ss(b, 0.5, 0.57)
+  p.brush = b <= 0 || b >= 0.57 ? -1 : b < 0.27 ? ss(b, 0, 0.24) : ss(b, 0.3, 0.54)
   return p
 }
-export const newShakeOff = (): ShakeOff => ({ twist: 0, fling: 0, brush: 0, cover: 0 })
+export const newShakeOff = (): ShakeOff => ({ twist: 0, fling: 0, brush: -1, cover: 0 })

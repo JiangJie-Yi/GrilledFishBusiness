@@ -72,6 +72,7 @@ export function headOut(on: THREE.Object3D, mid: number, round: number, vinyl: b
   h.r = 1.08 * round * size; h.drop = 1.5 * round * size
   h.vinyl = vinyl
   h.at = performance.now()
+  return h
 }
 
 /** a customer's rain things this frame, for their figure: the umbrella (its colour, -1 none in hand), its pose (game/rainGear), where its
@@ -98,7 +99,11 @@ export type GearAt = { umb: number; pose: UmbPose; standAt: THREE.Vector3 | null
    * at it (CoatPose's reach) */
   hookAt?: THREE.Vector3 | null
   /** (item 1688) the rack's turn in the world, for the coat in their hands to hang as the rack's do as it goes onto its hook */
-  hookQ?: THREE.Quaternion | null }
+  hookQ?: THREE.Quaternion | null
+  /** (item 1929) out in the rain with nothing over them: how wet they are (0 dry .. 1 wet through, drying in the shop: game/guests/soak); a hand held over
+   * their head as they run in (0..1); shaking it off at the door, how far they're turned to and fro (-1..1), and how far down their front their hands
+   * are brushing it off (0..1; -1 not) */
+  soak?: number; cover?: number; twist?: number; brush?: number }
 
 /** the shapes, shared (the model's own, never let go); their colours three plain floats a point, as the shop's other pieces have theirs (the
  * glTF's come as four shorts a point: the room's merging of like pieces (WorldBatch) failed on the jar's, again and again) */
@@ -162,6 +167,8 @@ if (typeof window !== 'undefined') useGLTF.preload(RAINCOAT_URL)
 const HOODS = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry[]>()
 /** its ink as it comes out of their material: the figures' line's (rigidSkin's skinHull writes its colour as it is, not encoded for the screen) */
 const HOOD_INK = new THREE.Color(0.0034, 0.0018, 0.0011)
+/** (item 1929) the middle of the head inside the hood, up from the neck; and how much of the coat's picture a radian round it is */
+const HEADS_OUT_MID = 0.24, HOOD_BEADS = 0.19
 export function hoodShapes(hood: THREE.BufferGeometry, neck: THREE.Vector3, head: number): THREE.BufferGeometry[] {
   const had = HOODS.get(hood)
   if (had) return had
@@ -170,13 +177,22 @@ export function hoodShapes(hood: THREE.BufferGeometry, neck: THREE.Vector3, head
   // outside 0.6 and up. Its inside is drawn in its own shade, unlit, as its ink is: lit, its edge turned from the eye took the people's pale rim light, a
   // light grey inside to a navy coat)
   const line = (i: number) => shade.getX(i) < 0.1, inside = (i: number) => shade.getX(i) < 0.3
-  for (let i = 0; i < n; i++) { bone[i * 4] = head; weight[i * 4] = 1; paint[i * 3] = inside(i) ? 1 : 0 }
+  // (item 1929: its outside marked (-1) for the rain's beads on it, as on the coat (FolkFigure's folkMaterial), and laid flat for them: round the middle of the
+  // head from the nape forward, as wide as the coat's picture lies on the coat)
+  const uv = new Float32Array(n * 2), at = hood.attributes.position
+  for (let i = 0; i < n; i++) {
+    bone[i * 4] = head; weight[i * 4] = 1; paint[i * 3] = inside(i) ? 1 : 0
+    if (inside(i)) continue
+    paint[i * 3 + 2] = -1
+    const x = at.getX(i), y = at.getY(i) - HEADS_OUT_MID, z = at.getZ(i), out = Math.hypot(x, y) || 1, far = (Math.atan2(out, -z) * HOOD_BEADS) / out
+    uv[i * 2] = x * far; uv[i * 2 + 1] = y * far
+  }
   const c = new THREE.Color(), s = new THREE.Color()
   const shapes = COAT_COLOURS.map((coat) => {
     const g = hood.clone().translate(neck.x, neck.y, neck.z), col = new Float32Array(n * 3)
     for (let i = 0; i < n; i++) (line(i) ? c.copy(HOOD_INK) : c.set(coat.hex).multiply(s.fromBufferAttribute(shade as THREE.BufferAttribute, i))).toArray(col, i * 3)
     g.setAttribute('color', new THREE.BufferAttribute(col, 3))
-    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2))
+    g.setAttribute('uv', new THREE.BufferAttribute(uv.slice(), 2))
     g.setAttribute('skinIndex', new THREE.BufferAttribute(bone.slice(), 4))
     g.setAttribute('skinWeight', new THREE.BufferAttribute(weight.slice(), 4))
     g.setAttribute('paint', new THREE.BufferAttribute(paint.slice(), 3))
