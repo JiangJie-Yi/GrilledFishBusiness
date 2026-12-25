@@ -403,7 +403,9 @@ def crown(H, parts, edge, out, full, rows=(12, 33, 55), lip=0.014, turn=38):
     sheet.append([H.on(b, e[i], out - 0.002 + (full if m else -full) * 0.6) for i, (b, m) in enumerate(a)])
     if lip:
         sheet.append([H.on(b, e[i] + 0.004, out - lip) for i, (b, m) in enumerate(a)])
-    return H.shell('BossHairTop', sheet, (0.98, 0.86, 0.74, 0.55, 0.32, 0.26), ring=True, lid=True)
+    # (how far down its picture each row lies; a row more than the usual three, as the spiky head's: spread between)
+    down = [0.98 - 0.24 * i / (len(rows) - 1) for i in range(len(rows))]
+    return H.shell('BossHairTop', sheet, (*down, 0.55, 0.32, 0.26), ring=True, lid=True)
 
 
 def edge_m(b, m):

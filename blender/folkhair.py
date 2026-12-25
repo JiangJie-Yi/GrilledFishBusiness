@@ -11,7 +11,7 @@ import bmesh
 from mathutils import Vector
 
 import crewhair
-from crewhair import Head, crown, ladder_fill
+from crewhair import LOCKS, Head, crown, ladder_fill
 
 #: where the locks meet round a head (bearings from the front toward her left): a woman's fringe swept two ways from a parting, a man's points along his brow, a child's fringe cut across
 PART_W = (-62, -38, -12, 14, 38, 62, 96, 134, 170, 206, 244)
@@ -190,6 +190,34 @@ def bob(H):
     H._mesh('strays', bm, 'hair')
 
 
+def _lining(H, off):
+    """what's seen of long hair from in front, past her neck: its inside, the hair's own colour in its shade (it was open to the back of its ink line: black)"""
+    bm = bmesh.new()
+    L = bm.loops.layers.uv.verify()
+    at = {}
+    q = lambda v: Vector((v.co.x, v.co.z, -v.co.y)) - H.C
+    back = [q(v) for v in H.made[0].data.vertices]
+    back = [(math.degrees(math.atan2(c.x, c.z)), c.y, math.hypot(c.x, c.z)) for c in back]
+    bearings = (98, 126, 153, 180, 207, 234, 262)
+    for i, a in enumerate(bearings):
+        near = [(y, r) for b, y, r in back if abs((b - a + 180) % 360 - 180) < 16 and y < -0.05]
+        low = min(y for y, _ in near) + 0.05
+        for k, y in enumerate((-0.10, (low - 0.10) / 2, low)):
+            r = min([r for yy, r in near if abs(yy - y) < 0.07] or [r for _, r in near])
+            at[(i, k)] = bm.verts.new(H.P(*(H.C + H.at(a, y, r - off))))
+    for i in range(len(bearings) - 1):
+        for k in range(2):
+            f = bm.faces.new((at[(i, k)], at[(i, k + 1)], at[(i + 1, k + 1)], at[(i + 1, k)]))
+            for lp, (u, v) in zip(f.loops, ((0.1, 0.16), (0.1, 0.1), (0.9, 0.1), (0.9, 0.16))):
+                lp[L].uv = ((i % LOCKS + u) / LOCKS, v)
+    bm.normal_update()
+    f = next(iter(bm.faces))
+    c = f.calc_center_median() - Vector(H.P(*H.C))
+    if f.normal.x * c.x + f.normal.y * c.y > 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    H._mesh('lining', bm, 'hair')
+
+
 def long(H):
     """down her back past her shoulders and in front of each, over the shoulder no longer than her jaw: the bob's own sheet of locks, its ends let down"""
     crewhair.mane(H, False, 0.022)
@@ -202,6 +230,7 @@ def long(H):
             return None
         return (b, y - 0.10, r + 0.008) if abs(b) < 66 else None if abs(b) < 92 else (b, y - 0.225, r - 0.026)
     _let(H, down)
+    _lining(H, 0.02)
 
 
 def _up(H, turn=40):
@@ -232,7 +261,82 @@ def pony(H):
     _tie(H, b(0, 0.176, 0.268), (0, 0.18, -1), 0.04)
 
 
-STYLES = {'crop': crop, 'part': part, 'kid': kid, 'bob': bob, 'long': long, 'bunHigh': bun_high, 'bunLow': bun_low, 'pony': pony}
+def _wave(H, top, tall, cuts, how):
+    """what hangs below `top` of what was just made, cut across `cuts` times wherever it's in pieces taller than `tall`, and moved: `how` as _let's"""
+    me = H.made[-1].data
+    q = lambda v: Vector((v.co.x, v.co.z, -v.co.y)) - H.C
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    tallest = [e for e in bm.edges if min(q(v).y for v in e.verts) < top - tall * 0.6 and abs(q(e.verts[0]).y - q(e.verts[1]).y) > tall]
+    bmesh.ops.subdivide_edges(bm, edges=tallest, cuts=cuts, use_grid_fill=True)
+    bm.to_mesh(me)
+    bm.free()
+    _let(H, how)
+
+
+def gyaru(H):
+    """the Shibuya girl's (item 1926, the owner's 「涉谷辣妹的頭髮這樣不行，要再美化一下」: a chain of cones hung behind each ear, a carved tooth from the side): full at the crown, her fringe swept
+    to one side, and all of it long and in big loose waves: in front over each shoulder, behind down her back, each lock in and out and its end turned out"""
+    crewhair.mane(H, False, 0.032)
+    _let(H, _EAR)
+
+    def swept(b, y, r):
+        # (from a parting on her right, up off her brow there and lower and lower to her left, every tip swung that way)
+        if abs(b) > (49 if b > 0 and r > 0.285 else 46) or not 0.035 < y < 0.15:
+            return None
+        k, tip = min(1.0, max(0.0, (b + 40) / 80)), min(1.0, max(0.0, (0.135 - y) / 0.05))
+        return (b + 9 * tip * (1 - 0.8 * max(0.0, (b - 30) / 18)), y + tip * (0.034 - (0.074 if b < 44 else 0.092) * k), r + 0.012 * tip)
+    _let(H, swept)
+    # (parted at each ear, her hoops hung in the opening)
+    _let(H, lambda b, y, r: (b, 0.10 + (y - 0.10) * 0.36, r) if 78 < abs(b) < 91 and y < 0.09 else None)
+
+    def down(b, y, r):
+        if y > -0.17 or abs(b) < 40:
+            return None
+        return (b, y - 0.15, r + 0.012) if abs(b) < 66 else None if abs(b) < 92 else (b, y - 0.26, r + 0.004)
+    _let(H, down)
+
+    def wave(b, y, r):
+        if y > -0.075 or abs(b) < 40:
+            return None
+        t = (-0.075 - y) / 0.155
+        w = math.sin(t * math.pi)
+        end = max(0.0, (-0.36 - y) / 0.12) if abs(b) >= 92 else max(0.0, (-0.29 - y) / 0.1)
+        return (b + 8 * math.sin(t * math.pi + 0.9) * (1 if b > 0 else -1), y, r + 0.029 * w * min(1.0, t * 2) + 0.038 * min(1.0, end))
+    _wave(H, -0.075, 0.13, 3, wave)
+    _lining(H, 0.022)
+
+
+def twin(H):
+    """a tail high behind each ear, tied in red (the schoolgirl's, the maid's): out from the head and down past her jaw in three locks, their ends curving out (item 1926: they were a cone
+    each, like a pair of horns)"""
+    _up(H)
+    for s in (-1, 1):
+        at = lambda a, y, r: H.at(s * a, y, r)
+        H.locks(([at(108, 0.128, 0.225), at(107, 0.158, 0.308), at(104, 0.112, 0.376), at(102, -0.005, 0.392), at(103, -0.125, 0.366), at(104, -0.232, 0.392)], [0.05, 0.088, 0.124, 0.124, 0.084], [0.05, 0.066, 0.07, 0.062, 0.044], 4),
+                ([at(103, 0.142, 0.302), at(94, 0.078, 0.358), at(91, -0.045, 0.364), at(95, -0.172, 0.356)], [0.058, 0.086, 0.07], [0.036, 0.044, 0.034], 7),
+                ([at(113, 0.142, 0.300), at(117, 0.070, 0.352), at(116, -0.070, 0.356), at(111, -0.198, 0.362)], [0.058, 0.084, 0.068], [0.036, 0.042, 0.032], 1))
+        _tie(H, at(107.5, 0.148, 0.276), at(107, 0.158, 0.308) - at(108, 0.128, 0.225), 0.04)
+
+
+#: a spiky head's points: which lock of PART_M's, which row of the crown's, how far out of it and how many degrees up from there, and round
+POINTS = ((0, 2, 0.080, 10, -12), (1, 1, 0.105, 4, -14), (2, 2, 0.095, 20, -13), (3, 0, 0.115, 2, 0), (4, 1, 0.105, 2, -12), (5, 2, 0.085, 10, -8), (6, 1, 0.100, 2, -4), (7, 2, 0.085, 10, -4), (7, 4, 0.034, -3, -6), (8, 0, 0.100, 0, 0), (9, 1, 0.100, 2, -6), (9, 4, 0.034, -3, -4), (10, 2, 0.080, 10, -8))
+
+
+def spiky(H):
+    """a boy's hair stood out in points (the schoolboy's, the student's, the band's): a crop, every lock of it drawn up off his head to a point, turn about nearer the crown and further down
+    (item 1926: thorns stuck on a ball)"""
+    crown(H, PART_M, lambda b, m: _fall(b, m, MEN), 0.019, 0.010, rows=(14, 32, 52, 67), turn=30)
+    n, at = 2 * len(PART_M), H.made[-1].data.vertices
+    for lock, row, out, up, turn in POINTS:
+        v = at[row * n + 2 * lock + 1]
+        q = Vector((v.co.x, v.co.z, -v.co.y)) - H.C
+        r, b, t = q.length + out, math.degrees(math.atan2(q.x, q.z)) + turn, math.radians(max(4, math.degrees(math.acos(q.y / q.length)) - up))
+        v.co = Vector(H.P(*(H.C + H.at(b, r * math.cos(t), r * math.sin(t)))))
+    _ears(H)
+
+
+STYLES = {'twin': twin, 'spiky': spiky, 'crop': crop, 'part': part, 'kid': kid, 'bob': bob, 'long': long, 'bunHigh': bun_high, 'bunLow': bun_low, 'pony': pony, 'gyaru': gyaru}
 
 
 def make(name, C, R, P, hair, red, keep):

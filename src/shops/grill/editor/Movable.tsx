@@ -1260,9 +1260,13 @@ export function Movable({ id, label, children, baseScale = 1, baseTurn = [0, 0, 
         const m = o as THREE.Mesh
         if (!m.isMesh) return
         for (let q: THREE.Object3D | null = m; q && q !== inner.current; q = q.parent) if (!q.visible) return
-        const geo = m.geometry, n = (m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1
-        tris += ((geo.index ? geo.index.count : geo.attributes.position.count) / 3) * n
-        verts += geo.attributes.position.count * n
+        const geo = m.geometry, at = geo.attributes.position, n = (m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1
+        // (item 1926: one with no shape yet, G pressed as the page was still coming in: the whole picture went black)
+        if (!at) return
+        // (item 1927: as many as it draws: a pile that could hold more has room in it for them (StaticBatch's pileBatch))
+        const all = geo.index ? geo.index.count : at.count, dr = geo.drawRange
+        tris += (Math.max(0, Math.min(all - dr.start, dr.count)) / 3) * n
+        verts += at.count * n
         meshes++
       })
       setStats(id, { tris: Math.round(tris), verts, meshes })
