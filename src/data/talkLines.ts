@@ -106,6 +106,18 @@ export const PAY_GO: SaidPool = {
   en: ['Bursting at the seams! Check please, Chef!', 'What a feast! Let’s head to the register and settle up!', 'Last bite done! Time to pay up.', 'I can’t eat another thing… check, please!', 'Right, let us pay.', 'Fed and watered, bill time!',
     w('Let us go while the rain is light. Bill!', { light: true }), w('Getting late, let us pay.', { late: true }), w('You are busy, we will go to the till.', { busy: true })],
 }
+/** (item 1936) stood at the till, nobody at it: a word for someone to come */
+export const TILL_CALL: SaidPool = {
+  zh: ['不好意思，結帳！', '請問櫃檯有人嗎？', '老闆，這邊要結帳喔！', '不好意思～這邊買單！', '哈囉，麻煩結一下帳～', w('不好意思，有空再幫我結就好！', { busy: true }), w('不好意思，想趕快回家了，結帳！', { late: true })],
+  ja: ['すみませーん、お会計！', 'レジ、どなたかいますか？', '大将、こっちお会計お願い！', 'すみません、お勘定お願いします！', 'あのー、お会計いいですか？', w('手が空いたらお会計お願いします！', { busy: true }), w('もう遅いので、お会計お願いします！', { late: true })],
+  en: ['Excuse me, the bill, please!', 'Anyone at the till?', 'Chef, ready to pay over here!', 'Hello, could we pay, please?', 'Hi, may I pay?', w('Whenever you have a hand free, the bill!', { busy: true }), w('It is late, may I pay, please?', { late: true })],
+}
+/** (item 1936) and nobody come at all: the money put down for them */
+export const TILL_MONEY: SaidPool = {
+  zh: ['不好意思趕時間，錢我放櫃檯上喔！', '沒人在耶……錢先放這裡囉！'],
+  ja: ['すみません、急ぐのでお代ここに置いときますね！', '誰もいないな……お代、ここに置いておきます！'],
+  en: ['Sorry, in a hurry, I will leave the money here!', 'Nobody about… I will put the money down here!'],
+}
 /** their thanks as they pay */
 export const PAY_THANKS: SaidPool = {
   zh: ['謝謝招待，很好吃！', '老闆，今天也很好吃！', '吃得好飽，謝謝老闆！', '下次再來！', '謝啦，很讚！', '好吃，會再來！',

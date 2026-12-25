@@ -36,7 +36,7 @@ export const paySaid = (line: PayLine, brief: boolean, asked: boolean) => !brief
  * the wall's time: a payment of some 8 of the game's minutes, kept short, was 12 with every word of it at x1, 20 at x2 and 34 to 38 at x3, so over whole nights at x3 (the
  * auto-run) half as many got to pay, those done sat four hours of the night waiting to, and 13 and 14 of 33 and 35 customers left unfed (tests/e2e/_close1842.mjs). Kept short
  * there it's 11 to 14, about what it is at x1 with every word.
- * (item 1858) And whenever it isn't a cashier's or a manager's taken it (`helper`: a server or a cook come round to it, or the register by itself): their own work waits
+ * (item 1858) And whenever it isn't a cashier's or a manager's taken it (`helper`: a server or a cook come round to it): their own work waits
  */
 export const payBriefly = ({ waited, speed, lastOrders, closing, helper = false }: { waited: boolean; speed: number; lastOrders: boolean; closing: boolean; helper?: boolean }) => closing || helper || (waited && (lastOrders || speed > 1))
 /** (item 1842) the speed a payment's talk goes by: the game's own (`speed`), changed half way through one (`was`) only once the line being said is out and heard (`heard`, ms), so

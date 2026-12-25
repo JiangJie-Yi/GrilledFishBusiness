@@ -1,7 +1,7 @@
-import { backFromTill, payerWaits, toTheTill } from '@/game/staff/tillHelp'
+import { backFromTill, TILL_CALLS, TILL_COOK, TILL_FLOOR, TILL_LEFT, toTheTill } from '@/game/staff/tillHelp'
 import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S, prepSeconds, putBy, stationOf } from '@/game/kitchen/station'
 import { nerveBy, servedBy, steadyNow, STRAIN } from '@/game/staff/nerve'
-import { ASK_CARRIER, CARRIER_NO, CARRIER_YES, CLOSE_ASK, ITADAKI, KANPAI, PAY_GO, PAY_THANKS, SEE_OFF, SEE_OFF_SHORT, SERVE, SERVE_CURT, SERVE_WARM, SIDE_BOTH, SIDE_RICE, SIDE_SOUP } from '@/data/talkLines'
+import { ASK_CARRIER, CARRIER_NO, CARRIER_YES, CLOSE_ASK, ITADAKI, KANPAI, PAY_GO, PAY_THANKS, SEE_OFF, SEE_OFF_SHORT, SERVE, SERVE_CURT, SERVE_WARM, SIDE_BOTH, SIDE_RICE, SIDE_SOUP, TILL_CALL, TILL_MONEY } from '@/data/talkLines'
 import { pickNow, sayNow } from './staff/talkNow'
 import { KITCHEN_IDS, type Station } from '@/data/kitchenDishes'
 import { isDish } from '@/game/kitchen/sides'
@@ -18,7 +18,7 @@ import { type Folk, type Going, WALK_MOST, addFolk, crowdFrame, newCrowd, stepAs
 import { rattleSound } from '@/shops/grill/sounds/skewerSound'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { ticketSend } from '@/ui/kit/ticketStore'
-import { crewBehind, crewCall, crewHandOff, crewPayGo, crewThanks, crewWelcome, sayOver as crewSay } from '@/shops/grill/staff/crewTalk'
+import { crewBehind, crewCall, crewHandOff, crewPayGo, crewThanks, crewToTill, crewWelcome, sayOver as crewSay } from '@/shops/grill/staff/crewTalk'
 import { joinAt, leaveAt } from '@/game/staff/aisleCut'
 import { CROSS_S, LOOK_S, nextClean, sweeps, sweepStand, SWEEP_S, WIPE_S as FLOOR_WIPE_S, type FloorPt, type StoolAt, type SweepPart } from '@/game/service/spills'
 import { MOP_S, MOP_STRETCH_S, takesMop, wringAt, WRING_S } from '@/game/service/floorCare'
@@ -1034,8 +1034,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     return mark.current
   }
   /** a customer waiting at the till with no cashier sat at it (item 203): who, since when (the bar's clock), the server on their way to ring
-   * them up (their place in the line) and whether they're there behind it */
-  const tillCall = useRef<{ who: number; since: number; staff: number; there: boolean }>({ who: -1, since: 0, staff: -1, there: false })
+   * them up (their place in the line) and whether they're there behind it; (item 1936) and which of them has called out for someone */
+  const tillCall = useRef<{ who: number; since: number; staff: number; there: boolean; called?: number }>({ who: -1, since: 0, staff: -1, there: false })
   /** when the liquor shop's deliveries were last looked for (the bar's clock) */
   const deliveryLook = useRef(0)
   /** where a server comes to behind the till to ring someone up: beside the cashier's chair on its left, on the floor, to get up onto it from as its cashier
@@ -1395,11 +1395,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     waiters.current.forEach((x, j) => { if (j !== wi && j !== H && !!servers[j] && !offToday(j) && !x.out && !SERVING.has(x.phase)) n++ })
     return n
   }
-  /** (item 1858) somebody up at the till with no cashier or manager at it, for one who's free to go to them, `due` their own work waiting (game/staff/tillHelp) */
-  const tillNeeds = (due: boolean) => {
+  /** (item 1858) somebody up at the till with no cashier or manager at it, for one who's free to go to them, `due` their own work waiting, `cook` one of the kitchen's (game/staff/tillHelp) */
+  const tillNeeds = (due: boolean, cook = false) => {
     const tc = tillCall.current
-    return !cashierIn() && !changingOver() && toTheTill({ up: tc.who >= 0, waited: clock.current - tc.since, phone: tc.who === PHONE_CALL, coming: tc.staff >= 0, due })
+    return !cashierIn() && !changingOver() && toTheTill({ up: tc.who >= 0, waited: clock.current - tc.since, phone: tc.who === PHONE_CALL, coming: tc.staff >= 0, due, cook })
   }
+  /** (item 1936) `who` (staff) sets off to whoever's at the till: a word to them, stood there a while */
+  const tillAnswers = (id?: string) => { const tc = tillCall.current; if (id && tc.who >= 0 && tc.who !== PHONE_CALL && clock.current - tc.since >= TILL_FLOOR) crewToTill(lang, id) }
   /** (item 1902) whether the second cook's wanted at his own work: an order in its store for him, his round of them, the torch (FETCHER.busy) */
   const aideWanted = () => FETCHER.busy || HELPER_OUT.queued > 0
   /** (item 1902) the places left dirty that no one's on their way to, their customer up from them */
@@ -6741,14 +6743,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // came to them, the bar's order, one done well after another got up first and that one sat on through two or three turns, 36 s)
     let sitFirst = Infinity
     for (const x of shown) if (x.phase === 'sit' && x.wipeAt && x.wipeAt < sitFirst && performance.now() - x.wipeAt > WIPE_MOUTH_MS && paysAtTill(GUEST_BILLS.of(x.id))) sitFirst = x.wipeAt
-    /** (item 1858) more to pay after whoever's at the till: in its line, on their way up to it, or (item 1842) past closing, done and sat on for it */
-    const tillMore = () => tillLine.current.length > 0 || !!stepping.current || (SHOP.closing && sitFirst < Infinity)
-    /** (item 1858) whether one stood at the till goes back (backFromTill): done with whoever they rang up (`tillFor`). One paying came right after another, never a moment with nobody at it: with
-     * work of their own waiting (`due`) the next isn't taken on, and rings themselves up */
-    const doneAtTill = (x: { tillFor?: number }, due: boolean) => {
+    /** (item 1858) whether one stood at the till goes back (backFromTill): done with whoever they rang up (`tillFor`). One paying came right after another, never a moment with nobody at it: a
+     * cook (`cook`) with work of his own waiting (`due`) doesn't take the next on (item 1936: they're the floor's; they rang themselves up). More to pay after them: in the line, on their
+     * way up to it, or (item 1842) past closing, done and sat on for it */
+    const doneAtTill = (x: { tillFor?: number }, due: boolean, cook = false) => {
       const who = tillCall.current.who
-      if (x.tillFor === undefined || (who !== x.tillFor && !due)) x.tillFor = who
-      const back = backFromTill({ serving: who >= 0 && who === x.tillFor, line: tillMore(), due })
+      if (x.tillFor === undefined || (who !== x.tillFor && !(due && cook))) x.tillFor = who
+      const back = backFromTill({ serving: who >= 0 && who === x.tillFor, next: tillLine.current.length > 0 || !!stepping.current, more: SHOP.closing && sitFirst < Infinity, due, cook })
       if (back && !tillSits.current.has(x)) x.tillFor = undefined
       return back
     }
@@ -6758,6 +6759,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (SHOP.closing) {
       const tw = tillWas.current
       getsOn = TILL_STATE.k !== tw.k || TILL_STATE.payer !== tw.who || !!bagGo.current || !!PHONE.at
+      // (item 1936: nor anyone while one's stood at the till for somebody to come to it: let by, they paid with nobody there)
+      if (tillCall.current.who >= 0 && !tillCall.current.there) getsOn = true
       tw.k = TILL_STATE.k; tw.who = TILL_STATE.payer
       for (const x of shown) if ((x.stuck?.by ?? 0) > 0) getsOn = true
     }
@@ -7739,14 +7742,21 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (how far on their payment is, in its own time, below 0 not begun; when things happen in it, in the paying's (`k`))
         const pu = payHold ? ((raw - payRaw) / payHold) * s.paySpan : -1, PT = invoiceTimes(byCard, s.payPaper ?? !carrier)
         // (no cashier sat at the till: they wait at it, a server called round to ring them up (item 203: the register took their money by itself),
-        // and pay once one's behind it; nobody setting off to them, or none come in payerWaits' time, they ring themselves up (item 1858))
+        // and pay once one's behind it, however long that is (item 1936, the owner's 「沒人在櫃檯，客人竟然會自動買單」: they'd rung themselves up after six
+        // seconds); a word for someone, nobody having set off to them)
         // (item 1409: nobody sat who'd take it: a card's the one's on the stool with someone on it, whether or not there's anyone in the chair)
         {
           const tc = tillCall.current
           if (payD && raw >= payRaw && raw < payRaw + payHold && !takesPay(byCard)) {
             // (item 1403: whoever's been called round to the phone theirs, once they're off it)
             if (tc.who < 0 || tc.who === PHONE_CALL) { tc.there = tc.who === PHONE_CALL && tc.there; tc.who = s.id; tc.since = clock.current }
-            if (tc.who === s.id && !tc.there && clock.current - tc.since < payerWaits(tc.staff >= 0)) s.held = true
+            if (tc.who === s.id && !tc.there) {
+              const waited = clock.current - tc.since
+              if (tc.staff >= 0 || waited < TILL_LEFT) {
+                s.held = true
+                if (tc.staff < 0 && tc.called !== s.id && waited >= TILL_CALLS) { tc.called = s.id; onSay?.('guest', sayNow(TILL_CALL[lang]), s.id) }
+              } else { s.t += (payRaw + payHold - raw) / v + 0.01; onSay?.('guest', sayNow(TILL_MONEY[lang]), s.id) }
+            }
           } else if (tc.who === s.id) { tc.who = -1; tc.there = false }
         }
         // (item 1545: the cashier taking up a call that's rung on, at a still moment in their payment: it's held while her hand's at the phone)
@@ -8056,7 +8066,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (payD && raw >= payRaw && raw < payRaw + payHold) {
           paying = { s, u: pu }
           // (item 1495: how long till they're done there; with no cashier at it yet, as long as one may take to come round to it as well)
-          const tcw = tillCall.current, calling = tcw.who === s.id && !tcw.there ? Math.max(0, payerWaits(tcw.staff >= 0) - (clock.current - tcw.since)) : 0
+          const tcw = tillCall.current, calling = tcw.who === s.id && !tcw.there ? Math.max(2, TILL_COOK - (clock.current - tcw.since)) : 0
           tillNext = Math.max(tillNext, calling + (payRaw + payHold - raw) / v)
           // (item 1133: their eyes on whoever's ringing them up as they pay (stood there, they'd look about the room, their phone out))
           if (frame.current) { const at = frame.current.localToWorld(cashierHands(PAYING.seat)); GAZE.set(s.id, { x: at.x, z: at.z, until: performance.now() + 400 }) }
@@ -8246,6 +8256,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const call = !!PHONE.ring && !phoneSeat()
       if (call && tc.who < 0) { tc.who = PHONE_CALL; tc.since = clock.current; tc.there = false }
       else if (!call && tc.who === PHONE_CALL) tc.who = -1
+      // (item 1936: whoever'd set off to it taken off it on their way (sent home, something else): somebody else goes)
+      const at = tc.staff < 0 ? '' : tc.staff === TILL_BY_PLATER ? platerRun.current.phase : waiters.current[tc.staff]?.phase ?? ''
+      if (tc.staff >= 0 && at !== 'tillGo' && at !== 'tillAt' && at !== 'toTillBack' && at !== 'atTill') { tc.staff = -1; tc.there = false }
     }
     // (the liquor shop's deliveries come in (item 243): each case due paid for and put in the back; no cash for it, sent back; a word as they
     // come, from the stocker if there's one)
@@ -9205,9 +9218,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             goPlates()
           } else if (open && !SHOP.leaving && !kitchenJob.current && STATION_OBJ.group && KITCHEN.want.some(kitchenOpen)) {
             takeKitchen()
-          } else if (tillNeeds(kitchenCalls()) && given) {
+          } else if (tillNeeds(kitchenCalls(), true) && given) {
             // (someone waiting at the till with no cashier sat at it, no server free for it: round to the back of it to ring them up (item 203);
             // the till's back reached from the kitchen as the takeaway stand behind it is (standSpots))
+            tillAnswers(plater?.id)
             tillCall.current.staff = TILL_BY_PLATER
             pl.pos.copy(home())
             setOff(standSpots().edge, 'toTillBack')
@@ -9540,7 +9554,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1546: down off the chair first)
         // (item 1842: nor, past closing, with anyone done and sat on for the line: called round again for each of them)
         // (item 1858: and with food to be seen to in the kitchen, once whoever's there is done, however many are in the line)
-        if (pl.t > 0.6 && doneAtTill(pl, kitchenCalls())) {
+        if (pl.t > 0.6 && doneAtTill(pl, kitchenCalls(), true)) {
           tillOff.current.add(pl)
           if (!tillSits.current.has(pl)) {
             tillOff.current.delete(pl); tc.staff = -1; tc.there = false
@@ -11368,6 +11382,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const asking = () => waiters.current.some((x) => x.phase === 'askGo' || x.phase === 'askAt')
       /** (item 1842) someone up at the till with nobody at it */
       const tillWants = () => tillNeeds(false)
+      /** someone waiting at the till with no cashier: from their place round to the back of it to ring them up (item 203); with food to be carried out, once they've stood there a little (items
+       * 1858, 1936) */
+      const toTill = () => {
+        if (!given || wi === H || !tillNeeds(carryWaits())) return false
+        tillAnswers(ownerServes ? 'owner' : crewAt(wi)?.id)
+        tillCall.current.staff = wi
+        const st = standSpots(), to = tillStaffSpot()
+        // (from waiting by the stand (item 722): up to the kitchen's edge the way they came down, and on round to the till, as from their place; item 1546: in
+        // along behind the low stool to beside the chair)
+        const path = w.waitAt ? [w.pos.clone(), st.edge.clone(), ...tillLaneIn(), to] : [...kitchenRoute(home.at, st.edge), ...tillLaneIn(), to]
+        path[0] = w.pos.clone()
+        go(path, 'tillGo')
+        return true
+      }
       /** (item 1842) the dishes' server wanted at the sink: the racks bare or a kind of bowl run short, with food to go out on them yet */
       const dishesFirst = () => duty !== 'floor' && foodToCome(guestsNow.current, TAKEOUT.orders) && (PLATE_RACK.n <= 0 || wareUrgent(addWares(WARE.sink, WARE.washer), WARE.cab))
       /** (item 1842) stood at the sink, done with what they'd brought, the bar not wiped any more by them today and nothing waiting for them: their cloth washed there now if it's wiped anything (in
@@ -12057,6 +12085,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               return
             }
           }
+          // (item 1936: one stood at the till, nobody at it: before the food, the bowls and the sake. After them all, with a plate always ready, nobody came to them)
+          if (toTill()) return
           // (a takeaway's box packed and its customer waiting for it in the genkan: out to them with it before anything else, no one
           // else's on the way with it)
           const box = takeoutWay && !SHOP.leaving ? TAKEOUT.orders.find(boxDue) : undefined
@@ -12226,18 +12256,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // ready to carry out; the counter's stack in with the rest)
           const asked = open && ownerServes && HAND_WASH.ask === 'wash' && slot < 0 && dirty.current > 0 && !SHOP.leaving
           if (asked) { HAND_WASH.ask = null; PILE.n = 0 }
-          // (someone waiting at the till with no cashier: round to the back of it to ring them up (item 203), but for food to be carried out (item 1858))
-          const tc = tillCall.current
-          if (tillNeeds(carryWaits()) && given) {
-            tc.staff = wi
-            const st = standSpots(), to = tillStaffSpot()
-            // (from waiting by the stand (item 722): up to the kitchen's edge the way they came down, and on round to the till, as from their place; item 1546: in
-            // along behind the low stool to beside the chair)
-            const path = w.waitAt ? [w.pos.clone(), st.edge.clone(), ...tillLaneIn(), to] : [...kitchenRoute(home.at, st.edge), ...tillLaneIn(), to]
-            path[0] = w.pos.clone()
-            go(path, 'tillGo')
-            return
-          }
+          if (toTill()) return
           // (item 1842, the Commander's 「還坐著的由外場請他結帳」: past closing, those done and sat on till there's room in the till's line asked
           // in turn if they'd like the bill, by one of the floor at a time: a small bow and a word, and they answer. Nobody's asked over their food)
           if (SHOP.closing && !SHOP.leaving && given && !ownerServes && wi !== H && !asking() && askOn()) return

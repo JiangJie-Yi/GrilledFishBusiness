@@ -11,7 +11,7 @@
  * of them call to each other at their work (CREW_BUSY) every 8 to 14 s; and each of those in has a word to themselves now and then, of
  * their own job or the part of the night it is (CREW_SELF, CREW_SELF_TIME).)
  */
-import { CREW_ANSWER, CREW_BEHIND, CREW_BEHIND_OK, CREW_BUSY, CREW_CHAT, CREW_CHAT_MOMENT, CREW_COAL, CREW_ECHO, CREW_HANDOFF, CREW_PAYGO, CREW_PLATES, CREW_PRAISED, CREW_SELF, CREW_SELF_TIME, CREW_SORRY, CREW_TAKE, CREW_THANKS, CREW_WELCOME, OWNER_LIFT, CHAT_NEEDS, SELF_NEEDS, SELF_TIME_NEEDS, type MomentChat } from '@/data/crewLines'
+import { CREW_ANSWER, CREW_BEHIND, CREW_BEHIND_OK, CREW_BUSY, CREW_CHAT, CREW_CHAT_MOMENT, CREW_COAL, CREW_ECHO, CREW_HANDOFF, CREW_PAYGO, CREW_PLATES, CREW_PRAISED, CREW_SELF, CREW_SELF_TIME, CREW_SORRY, CREW_TAKE, CREW_THANKS, CREW_TOTILL, CREW_WELCOME, OWNER_LIFT, CHAT_NEEDS, SELF_NEEDS, SELF_TIME_NEEDS, type MomentChat } from '@/data/crewLines'
 import type { Lang } from '@/data/i18n'
 import type { Said } from '@/data/talkLines'
 import { fits, freshIndex, sayFresh, talkCtx } from '@/game/guests/talkPick'
@@ -157,6 +157,10 @@ export function crewPayGo(lang: Lang, after: number) {
   const busy = TILL_TALK.until > performance.now() ? speaker(TILL_TALK.by) : null, free = (id: string) => speaker(id) !== busy
   const all = inShop(), by = all.find((id) => roleOf(id) === 'cashier' && free(id)) ?? all.find((id) => roleOf(id) === 'manager' && free(id)) ?? shuffled(all.filter((id) => onFloor(id) && free(id)))[0] ?? 'owner'
   sayOver(by, line(CREW_PAYGO[lang]), after, 2200)
+}
+/** (item 1936) `id` setting off to the till, someone stood at it a while with nobody there: a word to them */
+export function crewToTill(lang: Lang, id: string) {
+  if (due('totill', 2500)) sayOver(id, line(CREW_TOTILL[lang]), 0, 2000)
 }
 /** a dish called ready at the grill (the owner's call: Roasting): one on the floor answers it, half the time, not oftener than every 3 s */
 export function crewAnswer(lang: Lang) {
