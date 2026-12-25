@@ -292,7 +292,7 @@
 .speed-toggle {
   position: fixed;
   z-index: 10;
-  top: 20px;
+  top: var(--hud-top);
   right: 124px;
   width: 44px;
   height: 44px;
@@ -332,7 +332,7 @@
 .lang-toggle {
   position: fixed;
   z-index: 10;
-  top: 20px;
+  top: var(--hud-top);
   right: 20px;
   width: 44px;
   height: 44px;

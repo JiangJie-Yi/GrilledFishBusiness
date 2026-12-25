@@ -6,9 +6,9 @@
   .drink-stock {
     left: auto;
     right: 89px;
-    top: 110px;
+    top: calc(var(--hud-top) + 90px);
     transform: none;
-    max-height: calc(100vh - 200px);
+    max-height: calc(100vh - var(--hud-top) - 180px);
   }
   .drink-stock { width: 460px; }
   .drink-stock.stock-panel.is-tucked { transform: translateX(calc(100% + 89px)); pointer-events: none; }
@@ -29,7 +29,7 @@
     gap: 10px;
     position: fixed;
     z-index: 30;
-    top: 72px;
+    top: calc(var(--hud-top) + 52px);
     right: 14px;
     margin: 0;
     writing-mode: vertical-rl;

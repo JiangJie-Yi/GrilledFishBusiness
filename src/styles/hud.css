@@ -80,7 +80,7 @@
   .app .auto-toggle {
     position: fixed;
     z-index: 10;
-    top: 20px;
+    top: var(--hud-top);
     left: auto;
     width: 44px;
     height: 44px;
@@ -103,7 +103,7 @@
   .cash-pair {
     display: flex;
     position: fixed;
-    top: 20px;
+    top: var(--hud-top);
     left: auto;
     z-index: 10;
     gap: 3px;

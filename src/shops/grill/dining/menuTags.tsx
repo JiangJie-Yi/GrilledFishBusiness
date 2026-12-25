@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { inkTogether } from '@/scene/render/inkHull'
 import { boardPrice } from '@/data/menu'
 import { currencyNow } from '@/data/currency'
-import { sectionName, sectionOf, type Section } from '@/data/kitchenDishes'
+import { boardRows, type BoardRow } from '@/game/kitchen/menuBoard'
 import { tapSound } from '@/scene/interact/tapSound'
 import { signTexture } from '@/scene/props/signFont'
 import { tipOver, SHOP_MENU } from '@/shops/grill/bar'
@@ -40,10 +40,23 @@ export function tagTops(rows: number): [number, number] {
 let TAG_TOPS_NOW = tagTops(2)
 const TAG_PX: [number, number] = [56, 256]
 const TAG_FONT = '"LXGW WenKai TC", "Noto Serif TC", serif'
-/** a tag: a dish, or (`head`) the plaque before a section's dishes */
-type TagRow = { name: string; price: number; head?: boolean }
+/** a tag: a dish, or (`head`) the plaque before a section's dishes; `en`: in English, written along it from the top down, what goes on it (`note`) smaller beside its name (item 1938) */
+type TagRow = BoardRow & { en?: boolean }
 /** how many go on the first row (item 716, game/kitchen/menuTags: the two rows even, broken where a section begins near the middle) */
 const splitOf = (rows: TagRow[]) => tagSplit(rows.map((r) => !!r.head), TAG_COLS)
+/** words along a tag, from the top down (turned a quarter round to the right, as a book's back reads), their line's middle at `x`, as big as `size` at most and `most` long */
+function alongTag(g: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, most: number, align: 'left' | 'center') {
+  g.save()
+  g.translate(x, y)
+  g.rotate(Math.PI / 2)
+  g.textAlign = align
+  g.textBaseline = 'middle'
+  g.font = `700 ${size}px ${TAG_FONT}`
+  const wide = g.measureText(text).width
+  if (wide > most) g.font = `700 ${Math.max(9, Math.floor((size * most) / wide))}px ${TAG_FONT}`
+  g.fillText(text, 0, 0)
+  g.restore()
+}
 function paintTags(g: CanvasRenderingContext2D, rows: TagRow[]) {
   const [w, h] = TAG_PX
   g.setTransform(1, 0, 0, 1, 0, 0)
@@ -63,6 +76,13 @@ function paintTags(g: CanvasRenderingContext2D, rows: TagRow[]) {
       g.beginPath(); g.arc(x0 + w / 2, y0 + 9, 2.6, 0, Math.PI * 2); g.fill()
       const chars = [...r.name].filter((ch) => ch !== '・')
       const size = Math.min(34, Math.floor(190 / Math.max(1, chars.length)))
+      if (r.en) {
+        g.fillStyle = 'rgba(244,234,214,0.55)'
+        g.fillRect(x0 + 12, y0 + 22, w - 24, 2); g.fillRect(x0 + 12, y0 + h - 24, w - 24, 2)
+        g.fillStyle = '#f4ead6'
+        alongTag(g, r.name, x0 + w / 2, y0 + h / 2, 34, 190, 'center')
+        return
+      }
       g.fillStyle = 'rgba(244,234,214,0.55)'
       g.fillRect(x0 + 12, y0 + 22, w - 24, 2); g.fillRect(x0 + 12, y0 + h - 24, w - 24, 2)
       g.fillStyle = '#f4ead6'
@@ -85,6 +105,21 @@ function paintTags(g: CanvasRenderingContext2D, rows: TagRow[]) {
     // (the nail it hangs from, near its top)
     g.fillStyle = '#3a2a1c'
     g.beginPath(); g.arc(x0 + w / 2, y0 + 9, 2.6, 0, Math.PI * 2); g.fill()
+    // (item 1938: in English along it, turned a quarter round, its name and beside it what goes on it; its price upright in figures at its foot)
+    if (r.en) {
+      const price = boardPrice(r.price, false), noted = !!r.note
+      g.fillStyle = '#1b120a'
+      alongTag(g, r.name, x0 + w * (noted ? 0.64 : 0.5), y0 + 24, 28, 182, 'left')
+      if (r.note) { g.fillStyle = 'rgba(40,26,14,0.82)'; alongTag(g, r.note, x0 + w * 0.27, y0 + 24, 19, 182, 'left') }
+      g.fillStyle = '#7a2417'
+      g.textAlign = 'center'
+      g.textBaseline = 'middle'
+      let ps = 24
+      g.font = `700 ${ps}px ${TAG_FONT}`
+      while (ps > 12 && g.measureText(price).width > w - 10) { ps--; g.font = `700 ${ps}px ${TAG_FONT}` }
+      g.fillText(price, x0 + w / 2, y0 + h - 24)
+      return
+    }
     // (the dish down it, as big as fits, a long one in two columns read right then left, split where its seasoning starts (佐…, …焼き);
     // its price in kanji under it, smaller)
     const chars = [...r.name], price = [...boardPrice(r.price, true)]
@@ -155,21 +190,10 @@ function tagsGeometry(n: number, split: number, z0: number, z1: number, tops: [n
   g.computeVertexNormals()
   return g
 }
-/** what the tags say: the menu's dishes in its order, each name once, in the page's language (the shop's Japanese in English); before each
+/** what the tags say: the menu's dishes in its order, each once, in the page's language (item 1938: in English the shop's Japanese had been on them); before each
  * section's, where there's more than one, its plaque (item 471: 烤物, 炸物… as the menu board has them, item 470) */
 function tagRows(lang: string): TagRow[] {
-  const ja = lang === 'ja' || lang === 'en'
-  const rows: TagRow[] = []
-  const heads = new Set(SHOP_MENU.dishes.map((d) => sectionOf(d.id ?? ''))).size > 1
-  let last: Section | null = null
-  for (const d of SHOP_MENU.dishes) {
-    const name = ja ? d.ja || d.name : d.name
-    if (rows.some((r) => !r.head && r.name === name)) continue
-    const s = sectionOf(d.id ?? '')
-    if (heads && s !== last) rows.push({ name: sectionName(s, ja ? 'ja' : 'zh'), price: 0, head: true })
-    last = s
-    rows.push({ name, price: d.price })
-  }
+  const en = lang === 'en', rows: TagRow[] = boardRows(SHOP_MENU.dishes, en ? 'en' : lang === 'ja' ? 'ja' : 'zh').map((r) => (en ? { ...r, en } : r))
   // (a section's plaque never left last on the wall without a dish after it)
   const kept = rows.slice(0, TAG_COLS * 2)
   return kept.length && kept[kept.length - 1].head ? kept.slice(0, -1) : kept
@@ -305,7 +329,7 @@ export function MenuTags({ z0, z1 }: { z0: number; z1: number }) {
     const g = c.getContext('2d')!
     paintTags(g, rows)
     TAG_TEX.needsUpdate = true
-    const text = rows.map((r) => r.name + boardPrice(r.price, true)).join('')
+    const text = rows.map((r) => r.name + (r.note ?? '') + boardPrice(r.price, !r.en)).join('')
     void document.fonts?.load(`700 40px "LXGW WenKai TC"`, text).then(() => {
       if (TAG_ROWS_NOW !== rows) return
       paintTags(g, rows)

@@ -816,9 +816,10 @@ export function crewFrame(face: CrewFace, m: Moment): CrewFace {
   return face
 }
 /** the same for a customer's strip: chewing by turns (`jaw`), a laugh between a delighted face's words, its mouth shut between two syllables (a
- * mouthful's: the eyes as glad) */
-export function guestFrame(face: GuestFace, m: Moment, jaw = false): GuestFace {
+ * mouthful's: the eyes as glad); (item 1933) `munch`, chewing on with their eyes open: the lips out a little between two chews */
+export function guestFrame(face: GuestFace, m: Moment, jaw = false, munch = false): GuestFace {
   if (face === 'chew') return jaw ? 'chew' : 'chew2'
+  if (munch && !jaw && face === 'idle' && m.blink === 'open' && !m.mouth) return 'sip'
   face = shown(face, 'idle')
   if (m.blink === 'shut' && GUEST_BLINKS_AS[face]) return GUEST_BLINKS_AS[face]
   if (m.said && !m.mouth && face === 'happy') return 'chew2'

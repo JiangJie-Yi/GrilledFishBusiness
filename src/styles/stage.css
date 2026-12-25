@@ -239,7 +239,7 @@
 .game-clock {
   position: fixed;
   z-index: 11;
-  top: 72px;
+  top: calc(var(--hud-top) + 52px);
   right: 20px;
   display: flex;
   align-items: center;
@@ -361,7 +361,7 @@
 .game-clock-next {
   position: fixed;
   z-index: 10;
-  top: 106px;
+  top: calc(var(--hud-top) + 86px);
   right: 20px;
   display: flex;
   align-items: center;
@@ -394,7 +394,7 @@
 .day-goal {
   position: fixed;
   z-index: 10;
-  top: 72px;
+  top: calc(var(--hud-top) + 52px);
   right: calc(28px + var(--clock-w, 163px));
   display: flex;
   align-items: center;
@@ -443,7 +443,7 @@
 .crowd-chip {
   position: fixed;
   z-index: 10;
-  top: 104px;
+  top: calc(var(--hud-top) + 84px);
   right: calc(28px + var(--clock-w, 163px));
 }
 .crowd-chip-pill {

@@ -72,6 +72,12 @@ export const CREW_PAYGO: Pool = {
   ja: ['はーい、お会計こちらへどうぞ！', 'お会計ですね、こちらへ！', 'はい、ただいま！', 'はい、こちらでお会計です！', 'はいはい、レジこちらです！', w('少々お待ちください、ただいま混んでます！', { busy: true })],
   en: ['Sure, over here please!', 'Right this way to pay!', "Coming, I'll ring you up!", 'Sure, I will ring you up here!', 'Coming, the till is this way!', w('One moment, it is busy right now!', { busy: true })],
 }
+/** (item 1936) setting off to the till, someone stood at it a while with nobody there */
+export const CREW_TOTILL: Pool = {
+  zh: ['來了來了，馬上幫您結！', '不好意思，讓您久等了！', '馬上來！', '好的，我來結帳！', '來了～這就過去！', w('不好意思，太忙了，馬上來！', { busy: true })],
+  ja: ['はーい、ただいま！', 'お待たせしました、今行きます！', 'すぐ参ります！', 'はい、お会計いたします！', '今行きまーす！', w('すみません、立て込んでまして、すぐ参ります！', { busy: true })],
+  en: ['Coming, one second!', 'Sorry to keep you, coming!', 'Right there!', 'I will ring you up!', 'On my way to the till!', w('Sorry, full house, right with you!', { busy: true })],
+}
 /** a dish called ready at the grill, answered from the floor (item 372) */
 export const CREW_ANSWER: Pool = {
   zh: ['來了！', '好，我來端！', '收到！', '馬上去！', '我來！', w('來了，等我一下！', { busy: true })],

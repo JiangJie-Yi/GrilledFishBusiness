@@ -1,19 +1,27 @@
 // The fire's own sound, made on the spot with WebAudio (no recordings), its loudness set each frame by game/fireSound: the charcoal's
-// crackle (now and then a sharp pop, between them a soft hiss of embers) and, with food over it, the sizzle of fat dripping onto the coals
-// (a bed of bright, busy noise, little spits flaring out of it). It starts with the first sound the player allows (a click), and quietens
-// while the view is somewhere else in the shop (`near` 0..1).
+// crackle (now and then a sharp pop, between them a soft hiss of embers) and, with food over it, the fat: (item 1934, the owner's 「烤東西滋滋作響的
+// 聲音也是」) its bubbles bursting on the food's skin, coming and going in gusts (foodWave's crackling), a drop of it falling on the coals now and then
+// and hissing away (滋——), a spit of it. That was a bed of bright noise, as steady as a radio between stations, little bursts of the same on it. It
+// starts with the first sound the player allows (a click), comes from where the fire is, and quietens while the view is somewhere else in the shop
+// (`near` 0..1).
 
 import { replaces } from '@/scene/kit/hot'
 import { sharedAudio } from '@/scene/interact/sfx'
+import { crackling, dropOf, FOOD_RATE, startTakes, takeOf } from './foodTakes'
+import { spitWave } from './foodWave'
 
 let ac: AudioContext | null = null
 let out: GainNode | null = null
+let side: StereoPannerNode | null = null
 let hiss: GainNode | null = null
 let sizzle: GainNode | null = null
+/** the crackling's heads going (heads()) */
+let going = false
 /** its loops (the fire's two, the room's murmur's six), stopped when a hot update swaps this module for a new copy */
 const loops: AudioBufferSourceNode[] = []
 let popAt = 0
 let spitAt = 0
+let dropAt = 1
 const level = { crackle: 0, sizzle: 0, near: 1 }
 
 function noiseLoop(a: AudioContext, seconds: number, shape: (i: number, n: number) => number) {
@@ -35,7 +43,8 @@ function start() {
     ac = sharedAudio()
     out = ac.createGain()
     out.gain.value = 0
-    out.connect(ac.destination)
+    side = ac.createStereoPanner()
+    out.connect(side).connect(ac.destination)
     // (the embers' hiss: soft, low)
     const h = noiseLoop(ac, 2.3, () => 1)
     const hf = ac.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 1400
@@ -43,14 +52,10 @@ function start() {
     h.connect(hf).connect(hiss).connect(out)
     h.start()
     loops.push(h)
-    // (the sizzle: bright, busy, swelling and falling a little as fat drips)
-    const z = noiseLoop(ac, 3.1, (i, n) => 0.75 + 0.25 * Math.sin((i / n) * Math.PI * 2 * 7) * Math.sin((i / n) * Math.PI * 2 * 3.3))
-    const zf = ac.createBiquadFilter(); zf.type = 'highpass'; zf.frequency.value = 3200
-    const zp = ac.createBiquadFilter(); zp.type = 'peaking'; zp.frequency.value = 6500; zp.gain.value = 6
+    // (the fat: worked out from now on, a little at a time; its heads go once it's ready)
     sizzle = ac.createGain(); sizzle.gain.value = 0
-    z.connect(zf).connect(zp).connect(sizzle).connect(out)
-    z.start()
-    loops.push(z)
+    sizzle.connect(out)
+    startTakes(ac)
   } catch {
     ac = null
   }
@@ -66,7 +71,7 @@ if (typeof window !== 'undefined') {
   replaces(import.meta.hot, () => {
     window.removeEventListener('pointerdown', go); window.removeEventListener('keydown', go)
     for (const s of loops) { try { s.stop() } catch { /* (already stopped) */ } }
-    out?.disconnect()
+    side?.disconnect()
     crowd?.disconnect()
   })
 }
@@ -102,8 +107,33 @@ function burst(freq: number, q: number, len: number, gain: number) {
   s.start()
 }
 
-/** set the fire's sound this frame (crackle and sizzle 0..1 from game/fireSound; `near`: how much of it carries to where the view is) */
-export function fireAmbience(crackle: number, sizz: number, near: number, dt: number) {
+/** (item 1934) the one stretch of crackling, two heads going round it at paces of their own, half of it apart: it's never heard coming round */
+const HEADS = [[1, 0], [0.84, 3.4]] as const
+function heads() {
+  const b = going ? null : crackling()
+  if (!ac || !sizzle || !b) return
+  going = true
+  for (const [pace, from] of HEADS) {
+    const s = ac.createBufferSource()
+    s.buffer = b; s.loop = true; s.playbackRate.value = pace
+    s.connect(sizzle)
+    s.start(0, from)
+    loops.push(s)
+  }
+}
+/** one take of a thing on the fire: a drop hissing on the coals, a spit of fat */
+function once(b: AudioBuffer | null, gain: number, pace: number) {
+  if (!ac || !out || !b) return
+  const s = ac.createBufferSource(), g = ac.createGain()
+  s.buffer = b; s.playbackRate.value = pace
+  g.gain.value = gain
+  s.connect(g).connect(out)
+  s.start()
+}
+
+/** set the fire's sound this frame (crackle and sizzle 0..1 from game/fireSound; `near`: how much of it carries to where the view is; `pan`: which side
+ * the fire is, -1..1) */
+export function fireAmbience(crackle: number, sizz: number, near: number, dt: number, pan = 0) {
   level.crackle = crackle
   level.sizzle = sizz
   level.near = near
@@ -111,18 +141,26 @@ export function fireAmbience(crackle: number, sizz: number, near: number, dt: nu
   const t = ac.currentTime
   out.gain.setTargetAtTime(0.5 * near, t, 0.3)
   hiss.gain.setTargetAtTime(0.06 * crackle, t, 0.4)
-  sizzle.gain.setTargetAtTime(0.05 * sizz, t, 0.25)
+  sizzle.gain.setTargetAtTime(0.44 * sizz, t, 0.25)
+  side?.pan.setTargetAtTime(Math.max(-0.8, Math.min(0.8, pan)), t, 0.15)
+  if (sizz > 0.02) heads()
   // (pops: more often the hotter it burns)
   popAt -= dt
   if (crackle > 0 && popAt <= 0) {
     burst(700 + Math.random() * 1600, 2.5, 0.025 + Math.random() * 0.03, 0.25 + Math.random() * 0.35 * crackle)
     popAt = (0.25 + Math.random() * 1.6) / (0.3 + crackle)
   }
-  // (spits of fat, with food on)
+  // (spits of fat, with food on; and a drop of it on the coals, more of them the more there is)
   spitAt -= dt
+  dropAt -= dt
   if (sizz > 0.02 && spitAt <= 0) {
-    burst(4000 + Math.random() * 4000, 3, 0.012 + Math.random() * 0.02, 0.08 + 0.12 * sizz)
-    spitAt = (0.05 + Math.random() * 0.4) / (0.2 + sizz)
+    const big = Math.random()
+    once(takeOf(ac, 'spit', 6, () => spitWave(FOOD_RATE, Math.random)), 0.06 + 0.2 * big * big * (0.4 + 0.6 * sizz), 0.8 + 0.5 * Math.random())
+    spitAt = (0.15 + Math.random() * 1.1) / (0.3 + sizz)
+  }
+  if (sizz > 0.02 && dropAt <= 0) {
+    once(dropOf(Math.random() < 0.3 ? 'big' : 'small'), (0.3 + 0.4 * Math.random()) * (0.5 + 0.5 * sizz), 0.82 + 0.4 * Math.random())
+    dropAt = (0.5 + Math.random() * 2) / (0.3 + sizz)
   }
 }
 

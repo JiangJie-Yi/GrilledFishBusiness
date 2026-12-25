@@ -8,6 +8,8 @@ import { replaces } from '@/scene/kit/hot'
 import { gate, heard, inView, sharedAudio } from '@/scene/interact/sfx'
 import type { Talker } from '@/game/world/murmur'
 import { rainBright, rainLoud, rainTick } from '@/game/world/rainLook'
+import { dropOf, FOOD_RATE, startTakes, takeOf } from './foodTakes'
+import { spitWave } from './foodWave'
 import { noiseBuffer } from './noiseBank'
 import { looped, roomEcho, talk } from './tvTalk'
 import type { TvShow } from '@/game/world/doorTv'
@@ -761,15 +763,22 @@ export function clapSound(at: THREE.Vector3) {
   body.connect(lp).connect(bg).connect(o); body.start(t)
 }
 
-/** a glaze brushed or salt thrown on what's over the coals: a burst of sizzle (white noise, high, crackling), swelling and dying away */
+/** a glaze brushed or salt thrown on what's over the coals (`level` 1 a wet glaze, less for salt): (item 1934) drops of it on the coals, two or three close
+ * together, each hissing away, and a spit or two of the salt; it was a burst of high noise swelling and dying away */
 export function sizzleBurst(at: THREE.Vector3, level = 1) {
   const a = ctx()
   const { near, pan } = heard(at)
   if (!a || near < 0.02 || !gate('sizzle', 250)) return
-  const t = a.currentTime, o = out(a, 0.16 * near * level, pan)
-  const s = noise(a, 0.7, (x) => Math.min(1, x * 12) * (1 - x) ** 1.6 * (0.55 + 0.45 * Math.random() ** 6), 0.05, { key: 'sizzle', ways: 6 })
-  const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2600
-  s.connect(hp).connect(o); s.start(t)
+  const t = a.currentTime, o = out(a, 0.7 * near * level, pan), wet = level > 0.75
+  startTakes(a)
+  const lay = (b: AudioBuffer | null, gain: number, pace: number, wait: number) => {
+    if (!b) return
+    const s = a.createBufferSource(), g = a.createGain()
+    s.buffer = b; s.playbackRate.value = pace; g.gain.value = gain
+    s.connect(g).connect(o); s.start(t + wait)
+  }
+  for (let i = 0, n = wet ? 2 + Math.floor(Math.random() * 2) : 1, wait = 0; i < n; i++, wait += 0.05 + Math.random() * 0.1) lay(dropOf(wet && !i ? 'big' : 'small'), 0.75 + Math.random() * 0.25, 0.86 + Math.random() * 0.36, wait)
+  for (let i = 0, n = wet ? 1 : 3, wait = 0.02; i < n; i++, wait += 0.02 + Math.random() * 0.09) lay(takeOf(a, 'spit', 6, () => spitWave(FOOD_RATE, Math.random)), 0.2 + Math.random() * 0.35, 1 + Math.random() * 0.5, wait)
 }
 
 /** a plate scrubbed in the sink: a splash and a scrub of the brush in soapy water, a bubble or two */

@@ -101,7 +101,7 @@ export function nightOf(hands: readonly Hand[], rota: Readonly<Record<string, Pi
 /** a place to fill on a night: whose job, and which part of it */
 export type Need = { role: Role; duty: Exclude<Duty, 'off'> }
 /** how many nights a week the till has someone of its own. Measured (whole nights, docs/DETAILS.md's item 1858): with one the takings were no higher (21,109 a night
- * against 22,288) and the wages 3,000 more; the customers pay at the machine by themselves, the floor at the till as it's wanted. The manager's kept on for the two
+ * against 22,288) and the wages 3,000 more; the other nights one of the floor, or a cook, comes round to it for each who pays (tillHelp; item 1936). The manager's kept on for the two
  * fullest (item 1666, the owner's: he's to be in under the auto-run too), a Saturday and a Friday where they're all alike */
 export const TILL_NIGHTS = 2, TILL_GUESTS = 20
 /** which business days those are, of the seven from `from` on, `come` the customers expected on each */

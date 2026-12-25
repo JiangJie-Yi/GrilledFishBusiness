@@ -1536,17 +1536,49 @@ for _k, (_sx, _sy) in enumerate(((0.06, 0.018), (0.018, 0.06))):
     bpy.ops.object.transform_apply(scale=True)
     _hx.append(fin(_c, f"hhx{_k}", M["leek"], smooth=False))
 acc("hardhat", [_hd, _hb, _hr] + _hx)
+
+
+def peak(name, mat, crown, back, reach, half, up, front, thick=0.011, seg=8):
+    """(item 1935, the owner's 「帽子應該是切平的」) a cap's peak, as one's cut out of a sheet: flat, `up` over the head's middle at its ends and `front` in the
+    middle of its front edge, its outline running out of the crown (`crown` its radius there) `half` radians either side of the front, straight forward
+    and round, `reach` out before it, its inner edge in under the crown at `back`. (It was a segment of a ring: as wide at its two ends as in the middle, each
+    cut off square, two corners stood out past the crown)"""
+    a, zc = crown * math.sin(half), crown * math.cos(half)
+    b = crown + reach - zc
+    rows = []
+    for i in range(seg + 1):
+        t = -math.pi / 2 + math.pi * i / seg
+        ox, oz = a * math.sin(t), zc + b * math.cos(t) ** 0.8
+        n = back / math.hypot(ox, oz)
+        rows.append(((ox * n, oz * n), (ox, oz)))
+    high = lambda z: C.y + up + (front - up) * (z - zc) / b      # noqa: E731
+    bm = bmesh.new()
+    bm.loops.layers.uv.new()
+    at = lambda q, lower: bm.verts.new(P(q[0], high(q[1]) - (thick if lower else 0.0), q[1]))      # noqa: E731
+    top, low = [[at(q, False) for q in r] for r in rows], [[at(q, True) for q in r] for r in rows]
+    for i in range(seg):
+        bm.faces.new((top[i][0], top[i][1], top[i + 1][1], top[i + 1][0]))
+        bm.faces.new((low[i][0], low[i + 1][0], low[i + 1][1], low[i][1]))
+        bm.faces.new((top[i][1], low[i][1], low[i + 1][1], top[i + 1][1]))
+    for i in (0, seg):
+        bm.faces.new((top[i][0], low[i][0], low[i][1], top[i][1]))
+    o = from_bm(name, bm, mat)
+    o.data.set_sharp_from_angle(angle=math.radians(40))
+    return o
+
+
 # (the taxi driver's peaked cap: a navy band and its stiff crown wider over it, a black peak, a gold cord over the peak and the badge)
 _dc = lathe("dcb", [(C.y + 0.075, R + 0.038), (C.y + 0.2, R + 0.034), (C.y + 0.262, R + 0.062), (C.y + 0.3, R + 0.066), (C.y + 0.33, R + 0.02),
                     (C.y + 0.342, 0.12)], M["navy"], seg=12, shut=(False, True))
-_dv = lathe("dcv", [(C.y + 0.085, R + 0.036), (C.y + 0.055, R + 0.13)], M["dark"], seg=6, a0=-0.85, a1=0.85, solid=0.012)
+_dv = peak("dcv", M["dark"], R + 0.04, R + 0.02, 0.095, 1.0, 0.102, 0.062)
 _ds = lathe("dcs", [(C.y + 0.1, R + 0.043), (C.y + 0.118, R + 0.043)], M["gold"], seg=6, a0=-0.8, a1=0.8)
 _dk = sphere("dck", Vector((0.0, C.y + 0.19, R + 0.048)), 0.024, M["gold"], seg=6, rings=3, scale=(1, 1, 0.35))
 acc("drivercap", [_dc, _dv, _ds, _dk])
-# (the fish market hand's cap: a dome, a peak, a button on its top)
-_cp = lathe("cpd", [(C.y + 0.07, R + 0.048), (C.y + 0.2, R + 0.013), (C.y + 0.28, 0.19), (C.y + 0.325, 0.075)], M["capblue"], seg=10, shut=(False, True))
-_cv = lathe("cpv", [(C.y + 0.088, R + 0.044), (C.y + 0.072, R + 0.16)], M["capblue"], seg=6, a0=-0.75, a1=0.75, solid=0.012)
-_ct = sphere("cpt", Vector((0.0, C.y + 0.327, 0.0)), 0.02, M["capblue"], seg=6, rings=3, scale=(1, 0.6, 1))
+# (the fish market hand's cap: its foot cut level all round (item 1935), its crown straight up from it, round over and flattened on top; a flat peak, a button
+# on its top)
+_cp = lathe("cpd", [(C.y + 0.066, R + 0.044), (C.y + 0.09, R + 0.047), (C.y + 0.19, R + 0.026), (C.y + 0.272, 0.222), (C.y + 0.318, 0.118)], M["capblue"], seg=12, shut=(False, True))
+_cv = peak("cpv", M["capblue"], R + 0.045, R + 0.02, 0.135, 1.02, 0.074, 0.067)
+_ct = sphere("cpt", Vector((0.0, C.y + 0.319, 0.0)), 0.02, M["capblue"], seg=6, rings=3, scale=(1, 0.6, 1))
 acc("cap", [_cp, _cv, _ct])
 # (the band man's guitar on his back (item 464, the owner's 「吉他也太簡陋了」: it was its black bag, two black balls and a bar): an acoustic
 # guitar as a real one's made, slung across his back by its strap, its neck up past his head a little to the side (behind it: the head's back

@@ -39,6 +39,8 @@ export const FpsMeter = memo(function FpsMeter() {
     const show = (to: string) => {
       mode = to
       d.style.display = to === '0' ? 'none' : ''
+      // (item 1932: the rows under it up against the top while it's put away: styles/fps.css's --hud-top)
+      document.documentElement.toggleAttribute('data-fps-line', to !== '0')
       const open = to === '2'
       if (open === !!box.current) return
       if (open) {

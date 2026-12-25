@@ -146,7 +146,7 @@ export const CHEF_TALK = {
     adviseAny: (dish: string) => pick([`How about ${dish}? Customers would like it. Make one?`, `Haven’t tried ${dish} yet, have we? I’ll make one?`]),
     adviseNone: () => 'We’ve tried all there is; put some sets together, boss.',
     byKind: (kind: string, dish: string) => pick([`Fancy ${kind}? Then ${dish}. Make one?`, `${kind}... ${dish} is best today, one?`]),
-    byKindNone: (kind: string) => pick([`No ${kind} in right now, stock up first.`, `Nothing ${kind} to make here, something else?`]),
+    byKindNone: (kind: string) => pick([`No ${kind} in right now, stock up first.`, `We have no ${kind} to cook, something else?`]),
     stock: (low: string[]) => (low.length ? pick([`${low.join(', ')} running low, the rest is fine.`]) : pick(['Plenty of everything, don’t worry.', 'Fridge is full, relax.'])),
     stockEmpty: () => pick(['The fridge is empty, nothing at all. Stock up first.']),
     chat: {

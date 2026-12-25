@@ -1,6 +1,6 @@
 import { memo, useEffect, useState, useSyncExternalStore } from 'react'
 import type { Lang } from '@/data/i18n'
-import { REGISTER_MANUAL } from '@/data/registerManual'
+import { manualKeys, REGISTER_MANUAL } from '@/data/registerManual'
 import { tl } from '@/data/i18n'
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { useEsc } from '@/ui/kit/useEsc'
@@ -82,12 +82,12 @@ export const RegisterManual = memo(function RegisterManual({ lang }: { lang: Lan
           <span>{tl(lang, '收銀機操作說明書', 'レジスター 取扱説明書', 'Register manual')}</span>
           <button type="button" className="panel-x" onClick={() => set(false)} aria-label={tl(lang, '關閉', '閉じる', 'Close')}>×</button>
         </header>
-        <h3>{p.title[lang] ?? p.title.zh}</h3>
+        <h3>{p.title[lang]}</h3>
         <dl>
           {p.steps.map((s, i) => (
             <div key={i}>
-              <dt><kbd>{withArrows(s.keys)}</kbd></dt>
-              <dd>{withArrows(s.text[lang] ?? s.text.zh)}</dd>
+              <dt><kbd>{withArrows(manualKeys(s.keys, lang))}</kbd></dt>
+              <dd>{withArrows(s.text[lang])}</dd>
             </div>
           ))}
         </dl>

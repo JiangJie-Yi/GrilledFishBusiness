@@ -93,8 +93,6 @@ export type Piece = {
   flight: number
   /** (served by a server) set out ready at the chef's plating place, or on its way: it goes on to the customer's plate when it's set down */
   via?: 'plated'
-  /** (the owner tasting it: time since his last munch) */
-  chewAt?: number
   /** which of the plating place's slots it's put out in */
   readyAt?: number
   /** drawn at the bar's size: it's been out at the plating place, so it doesn't grow back on the last hop */

@@ -90,7 +90,7 @@ feature('照人潮排七天', () => {
       for (let i = 0; i < WEEK_DAYS; i++) for (const role of ['chef', 'server'] as const) expect(hands.some((h) => h.role === role && week[h.id][weekSlot(20 + i)] === 'all')).toBe(true)
     })
   })
-  scenario('櫃台只排一週裡來客最多的兩晚，由掌櫃顧；其他晚上客人自己按收銀機，外場幫忙', ({ when, then, and }) => {
+  scenario('櫃台只排一週裡來客最多的兩晚，由掌櫃顧；其他晚上有人結帳時，外場或內場過來收', ({ when, then, and }) => {
     let week: Record<string, Duty[]> = {}
     const come = [44, 34, 44, 30, 45, 46, 34], on = (id: string, i: number) => week[id][weekSlot(20 + i)] !== 'off'
     when('有一位掌櫃、一位收銀，照七天的來客排', () => { week = planWeek(hands, 20, come) })

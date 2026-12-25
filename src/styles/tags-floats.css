@@ -94,7 +94,7 @@
 .ai-toggle {
   position: fixed;
   z-index: 10;
-  top: 20px;
+  top: var(--hud-top);
   right: 72px;
   width: 44px;
   height: 44px;

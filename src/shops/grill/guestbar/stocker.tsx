@@ -376,8 +376,8 @@ const binFacing = (w: BinWays, which: BinKind): [number, number] => {
  * his round body a few centimetres off its lip, its mouth (0.16 in behind the lip) within his arms' reach before him; the food bin's bag a
  * smaller one than the rubbish's (blender/sink.py's FOOD_BAG_K) */
 const FOOD_OFF = 0.24, FOOD_BAG_K = 0.72
-/** (item 1704) the food waste drum's pedal and its rods (blender/fooddrum.py) */
-const PEDAL_PART = /^FoodDrum(Pedal|Rod)/
+/** (item 1704) the food waste drum's pedal (blender/fooddrum.py) */
+const PEDAL_PART = /^FoodDrumPedal/
 /** (item 1553) where the food bin's empty bag's folded up after the pour (his own measure), and the pocket it goes into: before his right
  * side and into his right pocket, the hand it's been in. Folded where the recycling's bags are (FOLD_AT, before him at his middle's
  * height) it was over the drum's front, under its lid's lip as the lid came down shut (tests/e2e/_foodlid1553.mjs: 4 frames, 19.5 cm into

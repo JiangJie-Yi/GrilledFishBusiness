@@ -16,6 +16,7 @@ import { GASSHO_MS, gasshoOn } from '@/game/guests/pairTalk'
 import { MOTIONS } from '@/data/motions'
 import { TO_SIGHT } from '@/data/moodActs'
 import { CUT_MS, addClip, askMotion, clampReach, clearMix, type Free, handOf, handsWanted, letGo, type Mix, mixPlays, newMix, type Play, prune, rollOf, takeAsks, turnOf, weightAt } from '@/game/guests/motion'
+import { chewFace, emptyMouth, bitesIn, jawAt, lipsAt, munch, ownBite, OWN_MOUTH, type Beat, type Bite, type Jaw } from '@/game/guests/chew'
 import { atLips, gulpAt, GULPER, gulpsOf, SIP_BACK, SIP_TIP, sipFace, type Gulp, type Gulper, type SipWay } from '@/game/guests/gulp'
 import { CRANE_EVERY, CRANE_FUME, CRANE_SALT, YAWN_EVERY, YAWN_SALT, idleAt, toastMeet } from '@/game/guests/motionCues'
 /** (where one's looking at a thing in the room, worked out) */
@@ -391,6 +392,11 @@ const SIP_UNDER = 0.095
 const SIP_ASIDE = 0.16
 /** (the same) how far the head nods with a swallow, how much the cheeks fill out, how far back they lean with it (a grown man's; each drinker's `big`) */
 const SIP_NOD = 0.085, SIP_PUFF = 0.045, SIP_LEAN = 0.05
+/** (item 1933) a mouthful being chewed: how far the cheeks go out as the teeth meet, and in as they part (a share of the head's width), how far the head
+ * goes down with it (radians); with nothing told of what it is, meat or fish */
+const CHEW_CHEEK = 0.035, CHEW_NOD = 0.05
+const TENDER = (): Bite => 'tender'
+const JAW_NOW: Jaw = { shut: 1, dip: 0, chewing: false }, OWN_BITE = { n: 0, q: 0 }
 export const GULPS_AS: Record<FaceKind, Gulper> = { boss: 'owner', male: 'man', female: 'woman', elder: 'old', kid: 'kid' }
 /** where what's held is in the hand, as found (heldFootOf): whether it is yet, its foot, its brim */
 type HeldFoot = { ok: boolean; v: THREE.Vector3; brim: THREE.Vector3 }
@@ -1674,7 +1680,7 @@ export const FolkFigure = memo(FolkFigureImpl)
  * frame: how far out to it the hand is (0..1), whether it has it, how far it's tipped, where the hand goes and what they look at (the world's) */
 export type DashHand = { out: number; held: boolean; tip: number; at: THREE.Vector3; look: THREE.Vector3 }
 const DASH_AT = new THREE.Vector3(), DASH_FROM = new THREE.Vector3()
-function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, partner, gassho, toast, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, chops, sip, sipWay, gulpK, drinkAt, heldShown, heldBy = 0, cup = false, bite, dash, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack, acting, reachLong }: {
+function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, partner, gassho, toast, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, chops, sip, sipWay, gulpK, drinkAt, heldShown, heldBy = 0, cup = false, bite, feel, chew, dash, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack, acting, reachLong }: {
   id: number; eating: boolean; walking: boolean; still?: () => boolean; /** (item 1853) whether they're up on their seat just now, read each frame: `walking` is told a drawing of the bar late */ sat?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
   /** (item 1565, sat at the bar) where their chopsticks lie on their rest: the world's matrix of their place's pair (BarTableware's
    * `chop-pair-<place>`), for the right hand to take them up off it before they eat and lay them back on it after, or before a sip or their
@@ -1722,6 +1728,10 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
   fume?: () => number
   /** (eating) how far into their dish they are, in bites, a bite taken out of it as each passes x.65 (none known: their own pace) */
   bite?: () => number | undefined
+  /** (item 1933) what they're eating is like between the teeth; and each beat of a mouthful as it comes (the bite, a chew, the swallow: game/guests/chew), to be
+   * heard, with their head */
+  feel?: () => Bite
+  chew?: (beat: Beat, feel: Bite, head: THREE.Object3D) => void
   /** stood on the floor, not sat on a stool's seat, when not walking (the character viewer's turntable: there's no stool there, and sat
    * at the seat's height over it they floated, the briefcase set down by them on the floor) */
   ground?: boolean
@@ -2055,6 +2065,8 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
   }
   /** their face's life (game/faceLife, item 368), and their head's turn last frame (the eyes go first where it's turning) */
   const life = useRef<FaceLife | null>(null)
+  /** (item 1933) what's in their mouth, and their clock as it was last told on */
+  const mouthful = useRef(emptyMouth()), mouthT = useRef(0)
   /** (item 1827) its time with no shop's clock to go by (the character viewer): stood still, a face asked for there never got past half way through the
    * blink it comes by: the pictures of their expressions all the one face, its eyes half shut, and cross they stayed cross, whatever was pressed next */
   const faceT = useRef(0)
@@ -2420,15 +2432,21 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     // the first, the hand resting over the plate; with none known, their own pace, 2 to 2.8 s a bite, every third or fourth a longer chew)
     // (item 1565: only with their chopsticks in hand)
     const dish = eatNow ? bite?.() : undefined
-    const biteS = 2 + 0.8 * hash(id, 21)
-    const biteN = Math.floor((t + id * 1.7) / biteS)
-    const biteK = ((t + id * 1.7) / biteS) % 1
-    const bq = !eatNow ? 0
-      : dish !== undefined ? (dish < 0.38 ? 0.72 + (dish / 0.38) * 0.28 : (dish + 0.62) % 1)
-      : hash(id * 5 + biteN, 9) > 0.72 ? Math.min(1, biteK / 0.6) : biteK
-    const chewing = eatNow && bq >= 0.52 && !(dish !== undefined && dish < 0.38)
-    // (the jaw going while they chew: the chewing face's two halves by turns (item 368: it was the chewing face and their idle one))
-    const jaw = ((t * 5.5 + id) % 1) < 0.5
+    const alone = ownBite(id, t, hash, OWN_BITE)
+    const bq = !eatNow ? 0 : dish !== undefined ? (dish < 0.38 ? 0.72 + (dish / 0.38) * 0.28 : (dish + 0.62) % 1) : alone.q
+    // (item 1933: what's in their mouth (game/guests/chew): bitten off as it comes to their lips, chewed three or four times and swallowed, on by itself
+    // after their chopsticks are down; heard as their teeth meet. The jaw went five and a half times a second, by itself, from when the hand was up
+    // till the next bite was reached for)
+    const mouth = mouthful.current
+    lipsAt(mouth, !eatNow ? '' : dish !== undefined ? 'dish' : 'own', dish !== undefined ? bitesIn(dish) : alone.n + (alone.q >= OWN_MOUTH ? 1 : 0), feel ?? TENDER)
+    const beat = munch(mouth, Math.min(0.5, Math.max(0, t - mouthT.current)))
+    mouthT.current = t
+    if (beat && fig.head) chew?.(beat, mouth.feel, fig.head)
+    const jawNow = jawAt(mouth, JAW_NOW), chewing = jawNow.chewing
+    // (their eyes shut over the bite, open again as they chew on; one in four (or the food just come) all the way through it: shut the whole while, they ate asleep)
+    const savour = chewing && (chewFace(mouth, false) === 'good' || mood === 'joy' || hash(id * 3 + mouth.n, 31) > 0.75)
+    // (the chewing face's two halves by turns (item 368: it was the chewing face and their idle one): pressed shut, and between)
+    const jaw = jawNow.shut > 0.5
     // (the head: looking about by beats while they sit, down at the phone or the plate, nodding as they talk)
     if (fig.head) {
       let yaw = 0, pitch = 0, roll = 0
@@ -2469,7 +2487,6 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
         // (eating: down at the food as they pick it up, up a little to meet it as it comes, level while they chew, a look about now and then)
         if (eatNow) {
           pitch = bq < 0.3 ? -0.3 : bq < 0.6 ? -0.16 : -0.08 + (hash(id * 7 + n, 3) > 0.7 ? 0.2 : 0)
-          if (chewing) pitch += Math.sin(t * 11 + id) * 0.012
         }
         // (item 1565: down at their place as they take their chopsticks up off the rest or lay them back on it)
         else if (chopMove) { pitch = -0.34; yaw *= 0.25 }
@@ -2525,9 +2542,10 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       // (item 1529: and the actions' (their head down over their hands together, a nod, a yawn's head back), over the look as it's eased:
       // eased with it, a nod's quick down and up was smoothed away)
       // (item 1868: back with what they drink, further each mouthful, a little nod as each goes down; the cheeks out with it)
-      const tipped = drinks * (SIP_BACK[way][0] + (SIP_BACK[way][1] - SIP_BACK[way][0]) * gulpNow.tip - SIP_NOD * gulpBig * gulpNow.down), puff = SIP_PUFF * gulpBig * gulpNow.puff
+      const tipped = drinks * (SIP_BACK[way][0] + (SIP_BACK[way][1] - SIP_BACK[way][0]) * gulpNow.tip - SIP_NOD * gulpBig * gulpNow.down), puff = SIP_PUFF * gulpBig * gulpNow.puff + (chewing ? CHEW_CHEEK * (jawNow.shut - 0.5) : 0)
       fig.head.scale.set(1 + puff, 1 - puff * 0.5, 1 + puff * 0.4)
-      fig.head.rotation.set(-look.current.pitch - mx.pitch - tipped + (nk > 0 && nk < 1 ? Math.sin(Math.PI * nk) * NOD_PITCH : 0), look.current.yaw + mx.yaw - SHAKE_HEAD * shook.current, look.current.roll + 0.3 * shook.current, 'YXZ')
+      // (item 1933: a little down with each chew, and as it's swallowed: over the look as it's eased, or it was smoothed away)
+      fig.head.rotation.set(-look.current.pitch - mx.pitch - tipped + CHEW_NOD * jawNow.dip + (nk > 0 && nk < 1 ? Math.sin(Math.PI * nk) * NOD_PITCH : 0), look.current.yaw + mx.yaw - SHAKE_HEAD * shook.current, look.current.roll + 0.3 * shook.current, 'YXZ')
       // (item 1800: looking up at it on the bench, their heads as near as their shoulders: tipped back about the head's own middle, not over the
       // neck onto the one beside them)
       const tuckTo = lookMs >= 0 && seat !== SEAT ? 1 : 0, tucked = tuckTo || tuck.current > 0
@@ -3404,7 +3422,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     // (item 625: laughing at something on their phone, unless they're cross)
     const phoneLaugh = pb?.beat === 'laugh' && pb.k < 0.8 && (!mood || mood === 'joy') && f < 0.55
     // (item 1529: an action's face over theirs while it's mostly in: eyes shut over their hands together, a laugh, a yawn's open mouth)
-    const want: Expr = mx.face ?? (chewing ? 'chew' : joy ? 'happy' : phoneLaugh ? 'laugh' : mood === 'mad' || mood === 'cross' || (f >= CROSS_FUME && !eating) ? (faceOnly && mood === 'mad' ? 'rage' : 'mad')
+    const want: Expr = mx.face ?? (savour ? 'chew' : joy && !chewing ? 'happy' : phoneLaugh ? 'laugh' : mood === 'mad' || mood === 'cross' || (f >= CROSS_FUME && !eating) ? (faceOnly && mood === 'mad' ? 'rage' : 'mad')
       : mood === 'sad' || mood === 'glum' ? (faceOnly && mood === 'sad' ? 'cry' : 'sad') : sleepy ? 'tired' : 'idle')
     // (item 1855: by the faces' own clock, not the shop's: at x2 a blink was gone in two frames)
     const ways = (voice.current ??= guestVoice(id))
@@ -3421,7 +3439,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     if (showing && A.face && A.face !== 'proud') { holdFace(fl, tf, A.face); setExpr(A.face) } else if (sf && !mx.face) { const f = sf === 'press' ? 'chew2' : sf; holdFace(fl, tf, f); setExpr(f) } else {
       const lifeNow = faceNow(fl, tf, want, { free: calm && !eating && !talking && want === 'idle', turn: headTurn, talk: talking,
         mouth: saying ? mouthAt(own.mouth, performance.now() - own.at) : undefined, rate: murmur ? 0.7 : ways.rate, loud: murmur ? 0 : ways.loud })
-      setExpr(guestFrame(lifeNow.face as Expr, lifeNow, jaw))
+      setExpr(guestFrame(lifeNow.face as Expr, lifeNow, jaw, chewing))
     }
     washHead(skins.current, wash.current, showing ? A.s.mood : null, showing ? A.p.tint : 0)
   })

@@ -573,6 +573,6 @@ export function turnKey() {
 export function showKeyTip(id: string | null, lang: Lang) {
   if (!id) { setTip(null); return }
   const text = keyHelp(id, lang, /^D\d$/.test(id) ? DEPTS[Number(id[1]) - 1] : undefined)
-  const cut = text.indexOf('：')
-  setTip(cut > 0 ? { title: text.slice(0, cut), hint: text.slice(cut + 1) } : { title: text, hint: '' })
+  const m = /^(.+?)(?:：|: )(.+)$/.exec(text)
+  setTip(m ? { title: m[1], hint: m[2] } : { title: text, hint: '' })
 }
