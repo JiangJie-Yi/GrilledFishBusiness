@@ -17,7 +17,7 @@ import type { Cookware } from '@/data/kitchenDishes'
 import { SHAPE_EACH } from '@/game/kitchen/rice'
 import { prepSeconds } from '@/game/kitchen/station'
 import { lowToBring, platesToBring } from '@/game/service/plates'
-import { PLATE_DIMS, type PlateKind } from '@/game/service/plateSize'
+import { PLATE_DIMS, plateHides, type PlateKind } from '@/game/service/plateSize'
 import { stackHeights, stackOf } from '@/game/service/plateKinds'
 import { cookingAt, LOW_RACK, ONIGIRI_TRAY, PLATE_RACK, PLATING } from '@/shops/grill/bar'
 import { KNIFE_PITCH } from '@/scene/people/cooksKnife'
@@ -27,7 +27,7 @@ import { BASKET, basketNow, basketPlace, PANS, panPlace, pansNow, RACK_AT, wareO
 import { STAFF_SCALE } from './fixedSizes'
 import { riceBowlGoes, riceBowlOff } from './riceBowl'
 import { cornered, turnBy } from './service'
-import { showKind } from '@/shops/grill/kitchen/plateWare'
+import { coverPlate, showKind } from '@/shops/grill/kitchen/plateWare'
 import { LIFT, skewersGo } from './skewersGo'
 import { SERVER_SPEED } from './walking'
 
@@ -508,9 +508,10 @@ function inUnder(p: Pile, k: number) {
   const out = H.copy(p.edge).applyMatrix4(OF_BAR).z - PALM - 0.01
   R.z += Math.min(0, out - R.z) * (1 - k); L.z += Math.min(0, out - L.z) * (1 - k)
 }
-/** one of a stack of clean plates in the hands or on a tray, the `i`th: its kind, how high, those with corners all the same way round, the round ones any way */
-export function layPlateAt(c: THREE.Object3D, kind: PlateKind, up: number, i: number) {
+/** one of a stack of clean plates in the hands or on a tray, the `i`th: its kind, how high, those with corners all the same way round, the round ones any way; `on`: the kind of the one on it, if any */
+export function layPlateAt(c: THREE.Object3D, kind: PlateKind, up: number, i: number, on?: PlateKind) {
   showKind(c, kind)
+  coverPlate(c, !!on && plateHides(kind, on), i)
   c.position.y = up
   c.rotation.y = cornered(kind) ? 0 : i * 1.1
 }
@@ -569,7 +570,7 @@ function plates(pl: PlaterRun, dt: number, shop: PlaterShop): boolean {
       s.position.copy(F).applyMatrix4(TO_BAR)
       s.rotation.y = pl.yaw
       stackHeights(kinds, HEIGHTS)
-      for (let i = 0; i < s.children.length; i++) { const c = s.children[i]; c.visible = i < pl.n; if (c.visible) layPlateAt(c, kinds[i] ?? 'round', HEIGHTS[i] ?? 0, i) }
+      for (let i = 0; i < s.children.length; i++) { const c = s.children[i]; c.visible = i < pl.n; if (c.visible) layPlateAt(c, kinds[i] ?? 'round', HEIGHTS[i] ?? 0, i, i + 1 < pl.n ? kinds[i + 1] ?? 'round' : undefined) }
     }
     linger = phase === 'putLow' ? 0.06 : 0
   } else if (linger > 0 && s) { linger -= dt; s.visible = true }

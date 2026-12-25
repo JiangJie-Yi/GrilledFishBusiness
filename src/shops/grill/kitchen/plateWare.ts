@@ -8,7 +8,7 @@
  */
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { plateStep, PLATE_DIMS, PLATE_ROUND, type PlateKind } from '@/game/service/plateSize'
+import { plateStep, PLATE_DIMS, type PlateKind } from '@/game/service/plateSize'
 import type { Tally } from '@/game/service/plateKinds'
 import { reflectStudio } from '@/scene/render/studio'
 import { pileBatch } from '@/scene/render/StaticBatch'
@@ -65,41 +65,42 @@ export const showKind = (g: THREE.Object3D | null | undefined, kind: PlateKind) 
 /** the design of every plate drawn there (a PlateKinds has one of each kind): the plate in hand takes the stack's top one's, the basket's slot the one let go of in it,
  * so neither changes as it moves from one to the other */
 export const setDesign = (g: THREE.Object3D | null | undefined, design: number) => {
-  g?.traverse((o) => { if (o.name === 'plate-body') (o as THREE.Mesh).geometry = plateShape((o.userData as { kind: PlateKind }).kind, design) })
+  g?.traverse((o) => { if (o.name === 'plate-body') { const { kind } = o.userData as { kind: PlateKind }; (o as THREE.Mesh).geometry = g.userData.covered ? rimOf(kind, design) : plateShape(kind, design) } })
 }
 
-/** whether a point of a plate's is its ink line's: all of that's on one dark patch of the picture (blender/tableware.py's INK) */
-const isInk = (uv: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, i: number) => uv.getX(i) > 0.9375 && uv.getY(i) > 0.825 && uv.getY(i) < 0.9375
-/** a plate as it's seen in the middle of a pile: its lip, its outer face and the ink line round that; and the foot under it, or the underside a round one draws in by: with
- * the lip of the plate below they close the gap between the two, seen into from above or straight on; the rest, never seen there, left out */
-const RIMS = new Map<THREE.BufferGeometry, THREE.BufferGeometry>()
-function rimOf(kind: PlateKind, design: number): THREE.BufferGeometry {
-  const g = plateShape(kind, design), was = RIMS.get(g)
-  if (was) return was
-  const pos = g.attributes.position, uv = g.attributes.uv, idx = g.index!, keep: number[] = []
-  const round = kind === 'round' || kind === 'mame'
-  // (how far in from its edge: a cornered one's long sides bow out by `BOW`)
-  const a = PLATE_DIMS[kind].l / 2, b = PLATE_DIMS[kind].w / 2, r = PLATE_ROUND[kind], bow = kind === 'long' ? 0.003 : 0.004
-  const inset = (i: number) => {
-    const x = Math.abs(pos.getX(i)), z = Math.abs(pos.getZ(i))
-    if (round) return PLATE_R - Math.hypot(x, z)
-    const dx = x - a + r, dz = z - (b - bow * Math.min(1, x / (a - r))) + r
-    return r - Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) - Math.min(Math.max(dx, dz), 0)
-  }
+/** a plate as it's seen in the middle of a pile: all but its underside (item 1927; its floor seen into the gap under the next one, past its lip) */
+const RIMS = new Map<THREE.BufferGeometry, THREE.BufferGeometry>(), WHOLES = new Map<THREE.BufferGeometry, THREE.BufferGeometry>()
+const rimOf = (kind: PlateKind, design: number) => rimFrom(plateShape(kind, design))
+function rimFrom(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const was = RIMS.get(g)
+  if (was || !g.index) return was ?? g
+  const pos = g.attributes.position, idx = g.index, keep: number[] = []
   for (let t = 0; t < idx.count; t += 3) {
-    const v = [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)]
-    // (its lip and its outer face, not its floor)
-    const far = Math.max(...v.map(inset)), near = Math.min(...v.map(inset)), high = Math.max(...v.map((i) => pos.getY(i))), low = Math.min(...v.map((i) => pos.getY(i)))
-    const foot = !isInk(uv, v[0]) && high < 0.0092 && (round ? far < 0.0405 && high > 0.001 && low < 0.0072 : near > 0.0205 && far < 0.0245 && high - low > 0.005)
-    const lip = far < (round ? 0.0126 : 0.0102) && near < (round ? 0.0085 : 0.007)
-    if (!lip && !foot) continue
-    keep.push(...v)
+    const v = [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)], [a, b, c] = v.map((i) => new THREE.Vector3().fromBufferAttribute(pos, i))
+    // (level, and looking down)
+    if (Math.max(a.y, b.y, c.y) - Math.min(a.y, b.y, c.y) > 1e-4 || b.sub(a).cross(c.sub(a)).y > 0) keep.push(...v)
   }
   const rim = new THREE.BufferGeometry()
   for (const n of ['position', 'normal', 'uv']) rim.setAttribute(n, g.getAttribute(n))
   rim.setIndex(keep)
   RIMS.set(g, rim)
+  WHOLES.set(rim, g)
   return rim
+}
+/**
+ * (item 1927, the owner's 「它是一個物件可以從中取得新物件，但放進去合併的時候它就消失不會渲染」) a plate in a stack (a PlateKinds) with another on it that hides its
+ * face: only what shows of it drawn, and nothing of what's left on it; whole again as soon as it's the top one. Of those covered every third
+ * throws a shadow: the stack's is the same
+ */
+export const coverPlate = (g: THREE.Object3D | null | undefined, covered: boolean, i = 0) => {
+  if (!g || !!g.userData.covered === covered) return
+  g.userData.covered = covered
+  g.traverse((o) => {
+    if (o.name !== 'plate-body') return
+    const m = o as THREE.Mesh
+    m.geometry = covered ? rimFrom(m.geometry) : WHOLES.get(m.geometry) ?? m.geometry
+    m.castShadow = !covered || i % 3 === 0
+  })
 }
 
 /** a rack's plates (platePiles) told how many of each there are now, if that's changed */

@@ -18,8 +18,9 @@ One picture for them all (2048 square: `CELLS`), its normals and its roughness a
 draw. Their ink line is in the model too (a shell 1.8 mm out of the outer face, turned inside out, its colour one dark patch of the picture,
 rough all over so it doesn't shine): not a second draw.
 
-Low-poly (docs/MODELING.md): 22, 26 or 24 points round, six bands from the floor's edge over the lip to the foot ring, the floor and the
-recess under it each a ladder of quads.
+Low-poly (docs/MODELING.md; item 1927, the owner's 「而且盤子這樣面數太高了」: 436 to 516 each): 12 to 16 points round, a lip and an outer face, the floor and
+the underside each a ladder of quads: 68 to 92, and two bands of ink round it. What's painted goes by that same outline. The foot it stands on, far
+in under it and never seen, is only its ink's lower edge.
 
   blender -b --factory-startup --python blender/tableware.py -- <project>
 """
@@ -72,12 +73,15 @@ ROUGH = np.full((S, S), 0.6, F32)
 # The shapes: their outlines
 # =====================================================================
 # (half its length, half its width, its corners' round, how far its long sides bow out)
-CORNERED = {"Long": (0.195, 0.075, 0.030, 0.003, 4), "Wide": (0.205, 0.1225, 0.050, 0.004, 5)}
+CORNERED = {"Long": (0.195, 0.075, 0.030, 0.003, 3), "Wide": (0.205, 0.1225, 0.050, 0.0, 4)}
+BOWED = ("Long",)                       # (a point in the middle of each long side)
+ROUND_POINTS = {"Round": 16, "Mame": 12}
 R = 0.13
-# (each ring in from the outline at a height: the floor's edge, the lip's top inside, its shoulder, its outer face, the flat under it, the foot
-# ring's outer edge, the recess's edge: the numbers of plateSize's PLATE_LIP and PLATE_FOOT)
-PROFILE = [(0.0100, 0.0105), (0.0045, 0.0160), (0.0, 0.0149), (0.0, 0.0088), (0.0225, 0.0086), (0.0235, 0.0), (0.0285, 0.0026)]
-ROUND_PROFILE = [(0.0124, 0.0090), (0.0056, 0.0158), (0.0, 0.0145), (0.0, 0.0071), (0.0074, 0.0035), (0.0396, 0.0), (0.0483, 0.0025)]
+# (each ring in from the outline at a height: the floor's edge, the lip, its outer face's foot, which the underside is level with; and how far in the
+# foot ring is: the numbers of plateSize's PLATE_LIP and PLATE_FOOT)
+PROFILE = [(0.0100, 0.0105), (0.0, 0.0158), (0.0008, 0.0087)]
+ROUND_PROFILE = [(0.0124, 0.0090), (0.0, 0.0155), (0.0010, 0.0071)]
+FOOT, ROUND_FOOT = 0.0235, 0.0396
 
 
 def half_of(kind):
@@ -88,8 +92,9 @@ def points(kind):
     """the outline's points and the way in from each (unit), anticlockwise from above"""
     out = []
     if kind not in CORNERED:
-        for i in range(24):
-            t = TAU * i / 24
+        m = ROUND_POINTS[kind]
+        for i in range(m):
+            t = TAU * i / m
             out.append(((R * math.cos(t), R * math.sin(t)), (-math.cos(t), -math.sin(t))))
         return out
     a, b, r, bow, per = CORNERED[kind]
@@ -98,20 +103,24 @@ def points(kind):
         for i in range(per):
             t = (k + i / (per - 1)) * math.pi / 2
             out.append(((cx + r * math.cos(t), cy + r * math.sin(t)), (-math.cos(t), -math.sin(t))))
-        if k % 2 == 0:
-            for f in (0.5, 0.0, -0.5):
-                out.append(((f * (a - r) * sx, sy * (b - bow * abs(f))), (0.0, -sy)))
+        if k % 2 == 0 and kind in BOWED:
+            out.append(((0.0, sy * b), (0.0, -sy)))
     return out
 
 
 def inset(kind, x, y):
-    """how far in from its outline a point is (metres; under 0 outside)"""
+    """how far in from its outline a point is (metres; under 0 outside): from the nearest of its straight edges, as it's made; on a round one, from 1.2
+    cm in to 2.4 less and less so, a true round from there on (its bare middle and its rings had corners)"""
+    p = [q for q, _ in points(kind)]
+    e = None
+    for (ax, ay), (bx, by) in zip(p, p[1:] + p[:1]):
+        long_ = math.hypot(bx - ax, by - ay)
+        d = ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / long_
+        e = d if e is None else np.minimum(e, d)
     if kind not in CORNERED:
-        return R - np.hypot(x, y)
-    a, b, r, bow, _ = CORNERED[kind]
-    hb = b - bow * np.minimum(np.abs(x) / (a - r), 1)
-    dx, dy = np.abs(x) - a + r, np.abs(y) - hb + r
-    return -(np.hypot(np.maximum(dx, 0), np.maximum(dy, 0)) + np.minimum(np.maximum(dx, dy), 0) - r)
+        t = np.clip((e - 0.012) / 0.012, 0.0, 1.0)
+        e = e + (min(math.hypot(ax, ay) for ax, ay in p) * math.cos(math.pi / len(p)) - np.hypot(x, y) - e) * t * t * (3 - 2 * t)
+    return e
 
 
 # =====================================================================
@@ -573,9 +582,11 @@ for name in NAMES:
     p = np.stack([np.cos(t / (len(pts) - 1) * TAU), np.sin(t / (len(pts) - 1) * TAU), np.full(sw, f.seed * 0.1)], -1).astype(F32)
     end = 7.4 + 3.2 * (fbm(p, 9, 5, 3) - 0.5) + 1.8 * (noise(p, 34, 7) - 0.5)
     for row in range(sh):
+        # (darker toward what it stands on, the light kept from it there)
+        shade = 1 - 0.22 * smooth(6.5, 11.5, row)
         c = mix(glaze, glaze * 0.62, np.exp(-((row - end + 1.0) / 1.0) ** 2) * 0.8)
         q3 = np.stack([np.arange(sw) * 0.0004, np.full(sw, row * 0.0006), np.full(sw, f.seed * 0.01)], -1).astype(F32)
-        COL[sy + row, sx:sx + sw] = mix(c, clay_of(q3, 9), smooth(end - 0.5, end + 0.5, row))
+        COL[sy + row, sx:sx + sw] = mix(c, clay_of(q3, 9), smooth(end - 0.5, end + 0.5, row)) * shade
         ROUGH[sy + row, sx:sx + sw] = mix(0.3, 0.88, smooth(end - 0.5, end + 0.5, row))
         HIGH[sy + row, sx:sx + sw] = 0
     print("PAINTED", name)
@@ -671,11 +682,11 @@ def plate(name):
 
     def ring(d, h, k):
         # (the wavering all in its edge and its lip, none in its floor or its foot; the corners' own round drawn in by the way in from each)
-        edge = (0.0, 0.7, 1.0, 1.0, 0.4, 0.0, 0.0)[k]
+        edge = (0.0, 1.0, 1.0, 0.0)[k]
         out = []
         for j, ((x, y), (dx, dy)) in enumerate(pts):
             q = d + 0.002 * grow * inn[j] * edge
-            drop = 0.001 * grow * low[j] * (0.0, 1.0, 0.8, 0.0, 0.0, 0.0, 0.0)[k]
+            drop = 0.001 * grow * low[j] * (0.0, 1.0, 0.0, 0.0)[k]
             out.append((x + dx * q, y + dy * q, h - drop))
         return out
     rings = [[bm.verts.new(p) for p in ring(d, h, k)] for k, (d, h) in enumerate(prof)]
@@ -692,10 +703,10 @@ def plate(name):
         for j in range(n):
             f = bm.faces.new((ra[j], ra[(j + 1) % n], rb[(j + 1) % n], rb[j]))
             for lp, (u, v) in zip(f.loops, ((j, 0), (j + 1, 0), (j + 1, 1), (j, 1))):
-                if k == 2:
+                if k == 1:
                     lp[uv].uv = ((sx + 0.5 + u / n * (sw - 1)) / S, 1 - (sy + 0.6 + v * (sh - 1.4)) / S)
                 else:
-                    lp[uv].uv = top(lp.vert.co) if k < 2 else bare(lp.vert.co)
+                    lp[uv].uv = top(lp.vert.co)
     # (the floor and the recess, each a ladder of quads straight across its length)
     for r_, how in ((rings[0], top), (rings[-1], bare)):
         for j in range(n // 2 - 1):
@@ -706,14 +717,14 @@ def plate(name):
     for f in bm.faces:
         f.smooth = abs(f.normal.z) < 0.98
     tris = sum(len(f.verts) - 2 for f in bm.faces)
-    # ---- the ink's shell: out from the lip's top, the shoulder, the outer face's foot and the foot ring, inside out
+    # ---- the ink's shell: out from the lip and from its outer face's foot, then in to the foot ring, inside out
     w = INK_WIDE * grow
     ix, iy, iw, ih = INK
     spot = ((ix + iw / 2) / S, 1 - (iy + ih / 2) / S)
     shell = []
-    for k, (out, up) in ((1, (0.0, 0.9)), (2, (0.85, 0.55)), (3, (0.85, -0.55)), (5, (0.7, -0.35))):
-        d, h = prof[k]
-        shell.append([bm.verts.new((x - dx * w * out, y - dy * w * out, max(z + w * up, -0.0004 if k == 5 else -1))) for (x, y, z), (_, (dx, dy)) in zip(ring(d, h, k), pts)])
+    for k, (out, up) in ((1, (0.85, 0.6)), (2, (0.85, -0.55)), (3, (0.0, 0.0))):
+        d, h = [*prof, (FOOT if kind in CORNERED else ROUND_FOOT, 0.0)][k]
+        shell.append([bm.verts.new((x - dx * w * out, y - dy * w * out, max(z + w * up, -0.0004 if k == 3 else -1))) for (x, y, z), (_, (dx, dy)) in zip(ring(d, h, k), pts)])
     made = []
     for ra, rb in zip(shell, shell[1:]):
         for j in range(n):
@@ -721,7 +732,7 @@ def plate(name):
     bmesh.ops.recalc_face_normals(bm, faces=made)
     bm.normal_update()
     # (inside out: facing in, toward the plate)
-    f = made[n + 1]
+    f = made[1]
     c = f.calc_center_median()
     if f.normal.x * c.x + f.normal.y * c.y > 0:
         bmesh.ops.reverse_faces(bm, faces=made)

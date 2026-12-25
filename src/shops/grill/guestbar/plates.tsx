@@ -22,7 +22,7 @@ export const Plate = memo(PlateImpl)
 /** (item 1670, the owner's 「衛生紙球要有黑邊」) the crumpled tissue's ink line: given once as it's put down (its hull shares its shape) */
 const inkTissue = (m: THREE.Mesh | null) => { if (m) inkModel(m, undefined, { width: CRUMPLE_INK }) }
 
-function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks = 1, bones = 0, glass, glassCup, tissue, drink, level = 0, dishes, garnish, scraps = 0, water, wet = 0 }: { dirty?: boolean; dirt?: number; design?: number; sticks?: number; bones?: number
+function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks = 1, bones = 0, glass, glassCup, tissue, drink, level = 0, dishes, garnish, scraps = 0, water, wet = 0, cast = true }: { cast?: boolean; dirty?: boolean; dirt?: number; design?: number; sticks?: number; bones?: number
   /** (item 1717) a cup of water from the dispenser riding on it to the sink, from its middle; (item 1792) as much left in it (0..1) */
   water?: readonly [number, number, number]
   wet?: number
@@ -54,7 +54,7 @@ function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks
     <group>
       <group scale={KIND_SCALE[kind]}>
       {/* (its ink line in its shape: kitchen/plateWare) */}
-      <mesh name="plate-body" userData={{ kind }} geometry={plateShape(kind, design)} material={PLATE_MAT} castShadow receiveShadow />
+      <mesh name="plate-body" userData={{ kind }} geometry={plateShape(kind, design)} material={PLATE_MAT} castShadow={cast} receiveShadow />
       {dirty && scraps > 0 && SCRAPS && (
         <mesh name="plate-scraps" geometry={SCRAPS[kind][Math.min(3, Math.max(1, Math.round(scraps)))]!} material={GARNISH_MAT} raycast={() => {}} />
       )}
@@ -103,13 +103,13 @@ function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks
 /** a plate of each kind drawn at one place (item 228), the one it is shown by showKind: for the plates whose kind changes as they're used
  * (the sink's stack, the basket's slots, the plates being washed in hand), so a change is a flag, not a redraw */
 // (memo: its two numbers the same, it isn't drawn again with whatever holds it (item 374: 167 times a second while the shop was open))
-export const PlateKinds = memo(function PlateKinds({ design = 0, dirty = false }: { design?: number; dirty?: boolean }) {
+export const PlateKinds = memo(function PlateKinds({ design = 0, dirty = false, cast = true }: { design?: number; dirty?: boolean; cast?: boolean }) {
   return (
     <>
-      <group name="kind-round"><Plate kind="round" design={design} dirty={dirty} sticks={0} /></group>
-      <group name="kind-long" visible={false}><Plate kind="long" design={design} dirty={dirty} sticks={0} /></group>
-      <group name="kind-wide" visible={false}><Plate kind="wide" design={design} dirty={dirty} sticks={0} /></group>
-      <group name="kind-mame" visible={false}><Plate kind="mame" design={design} dirty={dirty} sticks={0} /></group>
+      <group name="kind-round"><Plate kind="round" design={design} dirty={dirty} sticks={0} cast={cast} /></group>
+      <group name="kind-long" visible={false}><Plate kind="long" design={design} dirty={dirty} sticks={0} cast={cast} /></group>
+      <group name="kind-wide" visible={false}><Plate kind="wide" design={design} dirty={dirty} sticks={0} cast={cast} /></group>
+      <group name="kind-mame" visible={false}><Plate kind="mame" design={design} dirty={dirty} sticks={0} cast={cast} /></group>
     </>
   )
 })

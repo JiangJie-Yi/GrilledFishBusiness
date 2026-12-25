@@ -33,7 +33,7 @@ export const PLATE_EDGE = 0.002, PLATE_GAP = 0.006
 /** each plate's corners' round, and its low lip: its floor flat to `foot` in from its edge, then up to `high` over it, `top` in (as
  * blender/tableware.py makes them) */
 export const PLATE_ROUND: Record<PlateKind, number> = { long: 0.03, wide: 0.05, round: 0.105, mame: 0.0725 }
-export const PLATE_LIP = { foot: 0.01, top: 0.0045, high: 0.0055 }
+export const PLATE_LIP = { foot: 0.01, top: 0, high: 0.0053 }
 /** the foot under a plate with corners: how far in from its edge all round, and how high the edge is over what it stands on (blender/
  * tableware.py; the tray's rim is under it: game/service/obon) */
 export const PLATE_FOOT = { in: 0.0235, up: 0.0086 }
@@ -42,11 +42,14 @@ export const PLATE_FOOT = { in: 0.0235, up: 0.0086 }
  * within 5 degrees (turned further they stand on each other's lips, as on a longer one's: 1.6 cm) */
 const STEP: Record<PlateKind, Record<PlateKind, number>> = {
   wide: { wide: 0.011, long: 0.011, round: 0.011, mame: 0.011 },
-  long: { wide: 0.0163, long: 0.011, round: 0.0164, mame: 0.0135 },
-  round: { wide: 0.0128, long: 0.0128, round: 0.0097, mame: 0.0078 },
-  mame: { wide: 0.0067, long: 0.0086, round: 0.0084, mame: 0.0069 },
+  long: { wide: 0.0161, long: 0.011, round: 0.0157, mame: 0.011 },
+  round: { wide: 0.0129, long: 0.0129, round: 0.0078, mame: 0.0078 },
+  mame: { wide: 0.0091, long: 0.0091, round: 0.0091, mame: 0.0056 },
 }
 export const plateStep = (below: PlateKind, above: PlateKind) => STEP[below][above]
+/** whether a plate with another stacked on it has all of its face under it (the cornered ones laid the same way round): only its edge
+ * shows, and only that's drawn of it (item 1927) */
+export const plateHides = (below: PlateKind, above: PlateKind) => PLATE_DIMS[above].l >= PLATE_DIMS[below].l && PLATE_DIMS[above].w >= PLATE_DIMS[below].w
 /** how far outside a rectangle with rounded corners a point is (0 on its edge, under 0 within it): `half` its half sizes, `round` its corners' */
 const outside = (x: number, z: number, half: readonly [number, number], round: number) => {
   const dx = Math.abs(x) - half[0] + round, dz = Math.abs(z) - half[1] + round

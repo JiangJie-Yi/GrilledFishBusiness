@@ -131,7 +131,7 @@ import { SAKE_BOTTLE_ML, STATION_GO, TOKKURI_ML, stationGo } from '@/game/kitche
 import { PLATE_NAME, plateSays } from '@/game/service/plateTip'
 import { SOAP_PRESS, newWashPose, offPose, soapPose, spongePose, standing, washPose, workedUp, type WashPoints } from '@/scene/people/washMotion'
 import { bigFirst, LOW_SET, layPlate, noPlates, pickKinds, putKinds, racksAtStart, stackHeights, takeKinds } from '@/game/service/plateKinds'
-import { PLATE_DIMS, PLATE_SPREAD, offPlate, platePlan, plateReach, plateSide, plateStep, platesMeet, type PlateKind } from '@/game/service/plateSize'
+import { PLATE_DIMS, PLATE_SPREAD, offPlate, plateHides, platePlan, plateReach, plateSide, plateStep, platesMeet, type PlateKind } from '@/game/service/plateSize'
 import { BASIN, BASIN_AT, BASIN_REST, plateInBasin } from '@/game/service/sinkBasin'
 import { PAIR_ON, TISSUE_ON, clearOf, looseOn, type Loose, type LooseAt } from '@/game/service/clearedTray'
 import { PathMap } from '@/shops/grill/editor/PathMap'
@@ -293,7 +293,7 @@ import { STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_
 import { BENCH_MARKS, BENCH_A, BENCH_B } from './guestbar/benchMarks'
 import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_STAY, waterRate, WATER_FILL, WATER_DRY_TRY, WATER_DRY_PUT, WATER_DRY_PRESS, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, NO_LATE_MS, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_AT, SPONGE_BACK_S, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL, foamOn, WORK_DIP, HAND_TURN, HAND_STOOD, PILE_SPOTS, SPONGE_PAST, BASKET_END, BASKET_MARK, DRYER_MARK, FLOOR_LONG, PAIR_ON_BONES, cornered, plateFloor } from './guestbar/service'
 import { Plate, PlateKinds, PlatingStack, smearsOf, pickupReady } from './guestbar/plates'
-import { setDesign, showKind } from '@/shops/grill/kitchen/plateWare'
+import { coverPlate, setDesign, showKind } from '@/shops/grill/kitchen/plateWare'
 import { WaitingBench, KraftBag, TakeoutStandModel, STAND_TOP, STAND_SLOTS, WARM_TUB_Z, WarmTub, HeldKraftBag, RiderHelmet, RiderPack, heldBagTurn } from './guestbar/takeoutStand'
 import { GuestLabel, BenchSay, SeatDrink, SeatCup, PersonClock } from './guestbar/labels'
 import { benchLife } from './guestbar/benchLife'
@@ -14169,7 +14169,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           so.position.lerpVectors(rackTop(rackNow(PLATE_RACK.n + 1)), tray.clone().setY(tray.y + 0.006), k * k * (3 - 2 * k))
           // (item 1889: each of its own kind: a tray of long plates out of the basket went over as round ones)
           stackHeights(w.stackKinds ?? [], UNLOAD_UP)
-          so.children.forEach((c, i) => { c.visible = i < n; if (c.visible) layPlateAt(c, w.stackKinds?.[i] ?? 'round', UNLOAD_UP[i] ?? 0, i) })
+          so.children.forEach((c, i) => { c.visible = i < n; if (c.visible) layPlateAt(c, w.stackKinds?.[i] ?? 'round', UNLOAD_UP[i] ?? 0, i, i + 1 < n ? w.stackKinds?.[i + 1] ?? 'round' : undefined) })
         }
       }
       const k = w.phase === 'set' ? Math.min(1, w.t / 0.4) : 0
@@ -15783,13 +15783,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       while (K.length < dirty.current) K.push('round')
       if (K.length > dirty.current) K.length = dirty.current
       const standing = SINK.water > 0.12, running = SINK.tap || SINK.washing
+      // (item 1927: those with another on them, in the one stack or the other, that isn't on its way into the washer: only what shows of them drawn)
+      const going = waiters.current.find((x) => x.phase === 'wash' && x.wl?.item?.k !== undefined)?.wl?.item?.k ?? -1, shows = Math.min(D.length, SINK_SHOWN)
       for (let i = 0; i < D.length; i++) {
         const top = i === D.length - 1
         // (those waiting on the counter (item 82) out of the water: they don't soak)
         if (i >= onCounter.current) D[i] = soakStep(D[i], step, standing || (top && running), top && running)
-        for (const smear of smearsOf(sinkPlates.current[i])) { (smear.material as THREE.MeshBasicMaterial).opacity = smearOpacity(D[i]); smear.visible = D[i] > CLEAN_AT }
+        const under = i + 1 < shows && i + 1 !== onCounter.current && Math.min(going, SINK_SHOWN - 1) !== i + 1 && plateHides(K[i], K[i + 1])
+        for (const smear of smearsOf(sinkPlates.current[i])) { (smear.material as THREE.MeshBasicMaterial).opacity = smearOpacity(D[i]); smear.visible = D[i] > CLEAN_AT && !under }
         const q = sinkPlates.current[i]
         showKind(q, K[i])
+        coverPlate(q, under, i)
         if (q) q.rotation.set(0, sinkTurn(i, K[i]), 0)
       }
       // (item 1889: the one on its way into the washer, where it's got to; back on the stack, or gone, once it isn't)
@@ -16214,7 +16218,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           <group ref={drainPlates} name="drain-plates" {...shownOver('洗好的盤子', '手洗的，立在瀝水籃裡瀝乾')}>
             {/* (drawn shallower than they are, so thirty stood in their notches show a gap between each (the owner's, 2026-11-12): the shop's
                 plates are deep, and at the notches' pitch they lay nested into one another) */}
-            {Array.from({ length: DRAIN_CAP }, (_, i) => <group key={i} scale={IN_DRAIN} visible={false}><PlateKinds design={i + 2} /></group>)}
+            {Array.from({ length: DRAIN_CAP }, (_, i) => <group key={i} scale={IN_DRAIN} visible={false}><PlateKinds design={i + 2} cast={i % 2 === 0} /></group>)}
           </group>
         )}
         {/* (the owner washing up by hand (item 174): the plate in his hand, the suds on it; the drops off its edge) */}
