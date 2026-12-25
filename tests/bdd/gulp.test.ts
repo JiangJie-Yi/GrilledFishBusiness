@@ -4,12 +4,13 @@ import { atLips, gulpAt, GULPER, gulpsDown, gulpsOf, SIP_BEATS, SIP_PARTS, SIP_S
 
 feature('喝飲料：含住瓶口、一口一口吞、放下喘一口氣（第 1868 項）', () => {
   const G = () => ({ tip: 0, puff: 0, down: 0 }), all = Object.keys(GULPER) as Gulper[], ways = Object.keys(SIP_TIP) as SipWay[]
-  scenario('一次喝兩到四口，每一口腮幫子鼓一下、吞一下', ({ given, then, and, but }) => {
+  scenario('一次喝兩到四口（熱湯吸一口），每一口腮幫子鼓一下、吞一下', ({ given, then, and, but }) => {
     given('一口氣喝完的時間從 0 走到 1', () => {})
-    then('不管是誰、用什麼喝，都是兩到四口', () => { for (const w of all) for (const v of ways) { expect(gulpsOf(w, v)).toBeGreaterThanOrEqual(2); expect(gulpsOf(w, v)).toBeLessThanOrEqual(4) } })
+    then('不管是誰、用什麼喝，都是兩到四口', () => { for (const w of all) for (const v of ways) if (v !== 'bowl') { expect(gulpsOf(w, v)).toBeGreaterThanOrEqual(2); expect(gulpsOf(w, v)).toBeLessThanOrEqual(4) } })
+    and('熱湯沿著碗邊吸進來（ズズッ），一口吞下去（第 1933 項）', () => { for (const w of all) expect(gulpsOf(w, 'bowl')).toBe(1) })
     and('小孩小口、大叔大口：口數少、鼓得小、聲音高', () => { expect(GULPER.kid.n).toBeLessThan(GULPER.man.n); expect(GULPER.kid.big).toBeLessThan(GULPER.man.big); expect(GULPER.kid.low).toBeGreaterThan(GULPER.man.low) })
     and('鼓起來的次數就是咕嚕的次數，聲音在鼓起來之後', () => {
-      for (const n of [2, 3, 4]) {
+      for (const n of [1, 2, 3, 4]) {
         let puffs = 0, was = 0, heard = 0
         for (let u = 0; u <= 1; u += 0.001) {
           const p = gulpAt(u, n, G()).puff

@@ -298,8 +298,8 @@ export const Fryer = memo(function Fryer() {
     FRYER.on = FRYER.down > 0.5
     parts.oil.position.y = parts.oilY + (FRYER.down > 0.05 ? 0.0015 * Math.sin(t * 31) * Math.sin(t * 13.7) * FRYER.down : 0)
     const h = heard.current
-    if (FRYER.on && !h.was) { sizzleSound(1.6, 1); h.at = t }
-    else if (FRYER.on && t - h.at > 1.8) { sizzleSound(1.4, 0.35); h.at = t }
+    if (FRYER.on && !h.was) { sizzleSound(2.2, 1, true); h.at = t }
+    else if (FRYER.on && t - h.at > 1.8) { sizzleSound(2.6, 0.5, true); h.at = t }
     h.was = FRYER.on
   })
   return (

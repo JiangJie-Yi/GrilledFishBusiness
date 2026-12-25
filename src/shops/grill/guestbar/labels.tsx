@@ -11,13 +11,15 @@ import type { Face } from '@/game/guests/guestFace'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
 import { joySound, usePanelSound } from '@/ui/kit/uiSound'
 import { useEsc } from '@/ui/kit/useEsc'
-import { FolkFigure, folkSpec, GRIP_SIDE, type DashHand } from '@/scene/people/FolkFigure'
+import { FolkFigure, folkSpec, GRIP_SIDE, GULPS_AS, type DashHand } from '@/scene/people/FolkFigure'
+import { chewHeard } from '@/shops/grill/sounds/chewSound'
+import { feelOf } from '@/game/guests/chew'
 import { moodOf } from '@/scene/people/people'
 import type { Lang } from '@/data/i18n'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { DrinkCup } from '@/shops/grill/dining/cups'
 import { cupped, sipWayOf } from '@/shops/grill/dining/drinkKinds'
-import { CALM_ASK, DRINKS, FUMING, EAT_PHASE, FED, PAY_REACH, WASH_SPOT, WATER_DISP, kidTreat, type DrinkId } from '@/shops/grill/bar'
+import { CALM_ASK, DRINKS, FUMING, EAT_FEEL, EAT_PHASE, FED, KITCHEN, RICE_SEATS, PAY_REACH, WASH_SPOT, WATER_DISP, kidTreat, type DrinkId } from '@/shops/grill/bar'
 import { kindOf } from '@/data/guests'
 import { unitCost } from '@/game/stock/drinkStock'
 import { tl } from '@/data/i18n'
@@ -33,10 +35,13 @@ import { HELD_CUP_R, HeldCup, PulledCup } from '@/shops/grill/decor/cupTube'
 import { PULL_TUG, TOSS_LET, cupFull, pullTurn, waterBeat } from '@/game/guests/waterErrand'
 import { waterLeft } from '@/game/service/waterCups'
 import { toastK, toastSipK } from '@/game/guests/motionCues'
-import { sipShare } from '@/game/guests/gulp'
+import { GULPER, sipShare } from '@/game/guests/gulp'
 import { useTvWatching } from '@/shops/grill/roasting/tvRound'
 import type { GlyphId } from '@/ui/art/glyphs'
 import { money } from '@/data/currency'
+
+/** (item 1933) where the one chewing's mouth is, worked out as each beat's heard */
+const MOUTH_AT = new THREE.Vector3()
 
 /** the whole line (the owner's: said a piece at a time, each piece ended in …, it looked cut short), wrapping inside the bubble, laid out
  * whole and said a character at a time at their `pace`, stopping `breath` as long after a mark (item 1088, ui/kit/Typed; item 1099: their
@@ -271,6 +276,9 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
     heldBy={waterHeld ? GRIP_SIDE + HELD_CUP_R / (STAFF_SCALE * folkSpec(s.id).size) : 0}
     // (item 1565: the dish off the grill's bites only while it's that they're eating (FED); their rice or a dish from the stove, their own pace)
     sip={() => (s.phase === 'sit' && (s.drink || water) ? sipK() : -1)} drinkAt={() => (s.drink ? drinkOf(s.seat, cup) : water ? drinkOf(s.seat, false) : null)} bite={() => (FED.has(s.id) ? EAT_PHASE.get(s.id) : undefined)}
+    // (item 1933: what their mouthful's like, the dish off the grill's as Roasting has it, else their rice's or the stove's dish's; and each beat of it heard)
+    feel={() => (FED.has(s.id) ? EAT_FEEL.get(s.id) ?? 'tender' : RICE_SEATS.has(s.seat) ? 'soft' : feelOf(KITCHEN.seats.get(s.seat)?.[0] ?? ''))}
+    chew={(beat, feel, head) => chewHeard(s.id, beat, feel, head.getWorldPosition(MOUTH_AT), GULPER[GULPS_AS[folkSpec(s.id).face]].low)}
     dash={() => (s.phase === 'sit' ? dashHand(s.id, clock.current, dashOut) : null)}
     soup={() => (s.phase === 'sit' && s.soupSipAt !== undefined ? (clock.current - s.soupSipAt) / SOUP_SIP_S : -1)} soupAt={() => soupOf?.(s.seat) ?? null}
     soupKey={s.phase === 'sit' ? `soup:${s.seat}` : undefined} fume={() => FUMING.get(s.id) ?? 0}

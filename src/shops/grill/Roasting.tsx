@@ -79,7 +79,8 @@ import { SOUP_SERVE_S, SOUP_SIDE, soupReady, takeBowl } from '@/game/kitchen/sou
 import { SAKE_SERVE_S, SAKE_SIDE, SAKE_WAIT_S } from '@/game/kitchen/sakeStand'
 import { sideChance as sakeChance } from '@/game/kitchen/sakeTasting'
 import { seasonSound, sprinkleTick } from '@/shops/grill/sounds/seasonSound'
-import { biteSound, chewSound } from '@/shops/grill/sounds/chewSound'
+import { tasteHeard } from '@/shops/grill/sounds/chewSound'
+import { bitten, feelOf, munch, TASTE_S, tasteBites, tasteLift } from '@/game/guests/chew'
 import { comesIn, patienceIn, roomMood } from '@/game/world/roomLights'
 import { getLights } from '@/scene/render/lightsStore'
 import { canRide, comesAlone, comesAt, drinksAlcohol, familyShare, kindOf, LATE_MORE, pastHour, WITH_CHILD } from '@/data/guests'
@@ -102,6 +103,7 @@ import type { Step } from '@/game/types'
 import { CRATE, DECOR, Decor, backToCrate, liftFromCrate, takeFromCrate, type Held } from '@/shops/grill/decor/Decor'
 import { BOARD, COAL_BRIDGE, COAL_ROUND, COAL_STICKS, IRONS, SAKE, SAKE_AT, SAKE_MIN, SAKE_SEATS, SAKE_TASTED, SOUP, SOUP_SEATS, SHRINE_FLOWERS, WC_GRUMBLE, TAKEOUT, TAKEOUT_NIGHT, RIDERS, GUEST_BILLS, TAKEOUT_SPOT, SERVE_COUNTER, barToFire, BENCH, BENCH_SEATS, BENCH_WAIT, PULLED } from './bar'
 import { fireAmbience } from '@/shops/grill/sounds/fireAmbience'
+import { panOf } from '@/scene/interact/sfx'
 import { fireSound } from '@/game/kitchen/fireSound'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
 import { BOSS_TASTE } from '@/shops/grill/staff/Boss'
@@ -116,7 +118,7 @@ import { crewWord, echoAfter, guestBreath, guestPace } from '@/game/world/speech
 import { askMotion } from '@/game/guests/motion'
 import { doesCue, nodsToEcho } from '@/game/guests/motionCues'
 import { loadOf } from '@/game/staff/crewMood'
-import { atHisFire, fireLeft, KITCHEN_SLID, DASHING, FED, SIDE_EATING, OWNER_DUE, CARRIED_NODES, OWNER_OUT, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel, LOW_RACK, PLATE_RACK } from './bar'
+import { atHisFire, fireLeft, KITCHEN_SLID, DASHING, FED, SIDE_EATING, OWNER_DUE, CARRIED_NODES, OWNER_OUT, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, EAT_FEEL, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel, LOW_RACK, PLATE_RACK } from './bar'
 import { freshFactor, sickChance } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { GAZE_AT, baseName, SIDE_LEAD, SIDE_MOST, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH } from './roasting/tuning'
@@ -4954,7 +4956,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (active) {
       const snd = fireSound(Math.min(1, target), over)
       const camD = frameCam.position.distanceTo(root.getWorldPosition(FIRE_ROOT_AT))
-      fireAmbience(snd.crackle, snd.sizzle, THREE.MathUtils.clamp(1.4 - camD / 12, 0.15, 1), tick(delta))
+      fireAmbience(snd.crackle, snd.sizzle, THREE.MathUtils.clamp(1.4 - camD / 12, 0.15, 1), tick(delta), panOf(FIRE_ROOT_AT, frameCam))
     }
     // (the coals' own state eases toward the fire: charcoal added swells up and kindles over a moment, the pile shrinks back slowly as it burns)
     // (item 1562: under the torch's flame they glow up as fast as they catch, red-hot where it's played)
@@ -5277,6 +5279,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     // (how far into their dish each customer is, kept afresh each frame below (bar.ts's EAT_PHASE))
     EAT_PHASE.clear()
+    EAT_FEEL.clear()
     const layNow = performance.now()
     noneDue()
     pieces.current.forEach((p, n) => {
@@ -5786,23 +5789,26 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         const atBar = p.container === 'bar' && !p.byBoss
         // (item 1565: nor while they're taking their chopsticks up off the rest or laying them down (game/guests/chopHold): a moment, the bite
         // taken once they're in the hand; item 1870: nor with the shared soy or seven spice in it)
-        p.eat = eatenAfter(p.eat, dt, atBar ? GUEST_EAT_SECONDS / (SHOP.hurry ? 4 : 1) : EAT_SECONDS, atBar && p.guest >= 0 && (SAY_SEATED.away(p.guest) || chopsMoving(CHOP_HOLDS.get(p.guest)) || DASHING.has(p.guest)))
+        p.eat = eatenAfter(p.eat, dt, atBar ? GUEST_EAT_SECONDS / (SHOP.hurry ? 4 : 1) : p.byBoss ? TASTE_S : EAT_SECONDS, atBar && p.guest >= 0 && (SAY_SEATED.away(p.guest) || chopsMoving(CHOP_HOLDS.get(p.guest)) || DASHING.has(p.guest)))
         // (item 1553) a customer who won't finish it: put down at the bite they stop at, what's left of it lying on the plate (game/guests/
         // leftovers) till they're up from their place (counted for it then, below)
         const quits = atBar && p.stopAt !== undefined && p.eat >= p.stopAt
         if (quits) p.eat = p.stopAt!
         const phase = p.eat * BITES_PER_PIECE
-        if (p.container === 'bar' && p.guest >= 0 && !p.byBoss) EAT_PHASE.set(p.guest, Math.max(EAT_PHASE.get(p.guest) ?? 0, phase))
-        const wanted = Math.min(BITES_PER_PIECE, Math.floor(phase + 0.35))
+        const feel = feelOf(p.id, r > CHAR_START + 0.2)
+        if (p.container === 'bar' && p.guest >= 0 && !p.byBoss && phase >= (EAT_PHASE.get(p.guest) ?? 0)) { EAT_PHASE.set(p.guest, phase); EAT_FEEL.set(p.guest, feel) }
+        const wanted = p.byBoss ? tasteBites(p.eat, BITES_PER_PIECE) : Math.min(BITES_PER_PIECE, Math.floor(phase + 0.35))
         while (p.bites.uBiteCount.value < wanted) {
           takeBite(p)
-          // (the owner's own taste: each bite crunches, and he's chewing)
-          if (p.byBoss) { biteSound(); BOSS_TASTE.chewing = true }
+          // (the owner's own taste: bitten off at his mouth, and he's chewing)
+          if (p.byBoss) { bitten(BOSS_TASTE.mouth, feel); BOSS_TASTE.chewing = true }
         }
-        // (and between bites the soft munching)
+        // (item 1933: each mouthful of his chewed and swallowed (game/guests/chew), heard as his teeth meet; his chopsticks up to his mouth for each bite.
+        // It was a crunch a bite and a munch every quarter second, whatever it was, his jaw and his hand on beats of their own)
         if (p.byBoss) {
-          p.chewAt = (p.chewAt ?? 0) + dt
-          if (p.chewAt > 0.24 + Math.random() * 0.08) { p.chewAt = 0; chewSound() }
+          BOSS_TASTE.lift = tasteLift(p.eat, BITES_PER_PIECE)
+          const beat = munch(BOSS_TASTE.mouth, dt)
+          if (beat) tasteHeard(beat, BOSS_TASTE.mouth.feel, p.node.getWorldPosition(SIZZLE_AT))
         }
         // (only what's eaten off your own plate hops up to be bitten: at the bar it's the customer you see eating, so
         // the piece just lies there getting smaller)
@@ -5825,7 +5831,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           if (p.guest >= 0 && !SAY_SEATED.away(p.guest) && saysLeft(why, Math.random())) onSay?.('guest', leftLine(lang, p.guest, why), p.guest)
         } else if (p.eat >= 1) {
           // (he's had it: what he thinks of it, then off back to his round)
-          if (p.byBoss) { BOSS_TASTE.verdict = tasteOf(p); BOSS_TASTE.chewing = false }
+          if (p.byBoss) { BOSS_TASTE.verdict = tasteOf(p); BOSS_TASTE.chewing = false; BOSS_TASTE.lift = 0 }
           // (a whole fish eaten off its bones: they're left in the bowl, a few lying about it one over another)
           if (p.byBoss && WHOLE_FISH.has(p.id)) {
             const k = ++bonesSeq.current
