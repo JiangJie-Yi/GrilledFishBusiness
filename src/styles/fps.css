@@ -1,3 +1,10 @@
+/* (item 1932, the owner's 「沒有禎數監控(F) UI的時候，會自動貼合至Top」) how far down the rows at the top right start (`--hud-top`): just under the line
+   while it's shown (FpsMeter's data-fps-line on the page), up against the top with it put away. The rows under the first and the panels hung
+   from them reckon from it, and all of them slide there together as F's pressed */
+@property --hud-top { syntax: '<length>'; inherits: true; initial-value: 4px; }
+:root { --hud-top: 4px; transition: --hud-top 200ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+:root[data-fps-line] { --hud-top: 20px; }
+@media (prefers-reduced-motion: reduce) { :root { transition: none; } }
 /* The FPS line along the top right, and what F unfolds under it: where each frame's time goes (item 1913: scene/render/FpsMeter, fpsPanel).
    Over everything, and in nobody's way: no click stops at it. */
 .fps-line {
