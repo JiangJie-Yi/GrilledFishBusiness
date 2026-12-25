@@ -1,6 +1,7 @@
 // (item 1140: out of App.tsx) the menu's entries and the day's bills
 import { useEffect, useRef } from 'react'
 import { DISHES } from '@/data/menu'
+import { entryEn } from '@/data/recipes'
 import { dutyDay, CROWD } from '@/game/world/shopState'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { worksOn } from '@/game/staff/shifts'
@@ -29,7 +30,7 @@ export function useMenuEntries(moneyCore: MoneyCore, shopCore: ShopCore, kitchen
   menuByRef.current = menuBy
   // (the boards over the way in say what's on the menu as it stands (item 300))
   useEffect(() => {
-    SHOP_MENU.dishes = (menuBy.grilledfish ?? []).map((e) => ({ name: e.name, ja: e.ja, price: e.price, id: e.parts[0]?.id }))
+    SHOP_MENU.dishes = (menuBy.grilledfish ?? []).map((e) => ({ name: e.name, ja: e.ja, price: e.price, id: e.parts[0]?.id, ...entryEn(DISHES[0], e) }))
     SHOP_MENU.v++
   }, [menuBy])
   // (dev: the menus put out, for checking what's ordered off them)

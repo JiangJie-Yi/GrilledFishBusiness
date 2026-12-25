@@ -166,7 +166,7 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     offered.current[d.id] = null
     if (intent.kind === 'yes') intent = offer ? { kind: 'make', ...offer } : { kind: 'makeWhat' }
     const nameOf = (id: string, dabs: Seasoning[]) => dishName(d, id, dabs, lang)
-    const foodOf = (id: string) => (d.roast?.names[id] && lang !== 'ja' ? d.roast.names[id] : nameIn(lang, findItem(d, id)!))
+    const foodOf = (id: string) => (d.roast?.names[id] && lang === 'zh' ? d.roast.names[id] : nameIn(lang, findItem(d, id)!))
     // how he'd say what goes on (撒點鹽, 刷醬油…)
     const how = (k: Seasoning) => lang === 'ja' ? SEASON_NAME.ja[k]
       : ({ salt: '撒點鹽', soy: '刷醬油', milk: '淋煉乳', peanut: '撒花生粉', miso: '抹味噌', wasabi: '配山葵', shichimi: '撒七味粉',
@@ -223,7 +223,7 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
       case 'byKind': {
         // a kind of food: the best of it there's food for (one not tried yet, if any); asked about, he offers it,
         // otherwise he just makes it
-        const label = lang === 'ja' ? intent.food.ja : intent.food.zh
+        const label = intent.food[lang]
         const have = intent.ids.filter((id) => hasFood(d, stock, id))
         const idea = untriedIdeas(d, skill).find((x) => have.includes(x.id))
           ?? have.map((id) => ({ id, dabs: bestDabs(d, id).slice(0, 1) }))

@@ -4,6 +4,8 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { boardRows, boardSplit, boardWidths, HEAD_ROOM, LEAD_ROOM, type BoardLang } from '@/game/kitchen/menuBoard'
 import { hoursText } from '@/game/world/hours'
+import { boardPrice } from '@/data/menu'
+import { currencyNow } from '@/data/currency'
 import { inkModel } from '@/scene/render/inkHull'
 import { mergeByMaterial } from '@/scene/render/StaticBatch'
 import { signTexture } from '@/scene/props/signFont'
@@ -116,6 +118,31 @@ function writeFit(c: CanvasRenderingContext2D, text: string, x: number, y: numbe
   return { wide: wide * sx, size }
 }
 
+/** (item 1938) an English dish's: its name, and what goes on it after it, smaller and softer, both together as wide as `most` at most, narrowed and then cut down as writeFit does */
+const NOTE_K = 0.8, NOTE_GAP = 0.42
+const noteWide = (c: CanvasRenderingContext2D, note: string, size: number) => {
+  c.font = `700 ${Math.round(size * NOTE_K)}px ${CHALK_FONT}`
+  return size * NOTE_GAP + c.measureText(note).width
+}
+function writeNoted(c: CanvasRenderingContext2D, text: string, note: string, x: number, y: number, size: number, most: number) {
+  c.font = `700 ${size}px ${CHALK_FONT}`
+  const a = c.measureText(text).width, k = Math.min(1, most / (a + noteWide(c, note, size)))
+  const sz = k >= NARROW_MOST ? size : Math.max(8, Math.floor((size * k) / NARROW_MOST))
+  c.font = `700 ${sz}px ${CHALK_FONT}`
+  const an = c.measureText(text).width, n = noteWide(c, note, sz), sx = Math.min(1, most / (an + n))
+  c.save()
+  c.translate(x, y)
+  c.scale(sx, 1)
+  c.textAlign = 'left'
+  c.font = `700 ${sz}px ${CHALK_FONT}`
+  c.fillText(text, 0, 0)
+  c.fillStyle = 'rgba(244,241,230,0.68)'
+  c.font = `700 ${Math.round(sz * NOTE_K)}px ${CHALK_FONT}`
+  c.fillText(note, an + sz * NOTE_GAP, sz * 0.06)
+  c.restore()
+  return { wide: (an + n) * sx, size: sz }
+}
+
 /** text as wide as `most` at most: its size cut down to fit (never wrapped) */
 function fitFont(c: CanvasRenderingContext2D, text: string, size: number, most: number) {
   c.font = `700 ${size}px ${CHALK_FONT}`
@@ -189,14 +216,17 @@ function fishDoodle(c: CanvasRenderingContext2D, x: number, y: number, s: number
 
 /** the chalk's own layer (written on it, its grain rubbed out of it, then laid on the slate) */
 let LAYER: HTMLCanvasElement | null = null
-/** what was last written on it (its letters, the font's asked for them; and the menu's turn it was written at) */
-const SAYS = { text: '', v: -1 }
+/** what was last written on it (its letters, the font's asked for them; the menu's turn it was written at, and the currency its prices were in) */
+const SAYS = { text: '', v: -1, cur: '' }
 
 /** the slate written out: its head, the menu, the hours and the fish under it, in chalk */
 function paintBoard(g: CanvasRenderingContext2D, w: number, h: number) {
   const lang = langNow(), words = WORDS[lang], rows = boardRows(SHOP_MENU.dishes, lang)
   SAYS.v = SHOP_MENU.v
-  SAYS.text = words.head + words.none + words.open + rows.map((r) => r.name).join('') + '0123456789:–'
+  SAYS.cur = currencyNow()
+  SAYS.text = words.head + words.none + words.open + rows.map((r) => r.name + (r.note ?? '')).join('') + '0123456789:.–'
+  // (item 1938: in the currency shown, whole, as the wall's tags are: 117.6, 220.5 stood on it, the book's own NT$)
+  const priced = rows.map((r) => (r.head ? '' : boardPrice(r.price, false)))
   const rnd = seeded(1498)
   g.setTransform(1, 0, 0, 1, 0, 0)
   g.globalCompositeOperation = 'source-over'
@@ -232,10 +262,12 @@ function paintBoard(g: CanvasRenderingContext2D, w: number, h: number) {
     const gap = 18, sizeDish = Math.min(29, Math.round(rowH * 0.6)), sizeHead = Math.min(31, Math.round(rowH * 0.66))
     // (each line's widths written in full: two columns as wide as their lines want (game/kitchen/menuBoard's boardWidths), the one with the
     // long names the wider)
-    const wides = rows.map((r) => {
-      c.font = `700 ${r.head ? sizeHead : sizeDish}px ${CHALK_FONT}`
-      const name = c.measureText(r.name).width
-      return r.head ? { name, price: 0, head: true } : { name, price: c.measureText(String(r.price)).width }
+    const wides = rows.map((r, i) => {
+      const font = `700 ${r.head ? sizeHead : sizeDish}px ${CHALK_FONT}`
+      c.font = font
+      const name = c.measureText(r.name).width, note = r.note ? noteWide(c, r.note, sizeDish) : 0
+      c.font = font
+      return r.head ? { name, price: 0, head: true } : { name: name + note, price: c.measureText(priced[i]).width }
     })
     const inner = x1 - x0 - (cols - 1) * gap
     const [wide0, wide1] = cols === 2 ? boardWidths(wides.slice(0, split), wides.slice(split), inner) : [inner, 0]
@@ -252,11 +284,11 @@ function paintBoard(g: CanvasRenderingContext2D, w: number, h: number) {
         if (end < cx1 - 10) wavy(c, end, cx1, y + 2, 1.2, 30)
         return
       }
-      const price = String(r.price)
+      const price = priced[i]
       c.fillStyle = CHALK.white
       c.font = `700 ${sizeDish}px ${CHALK_FONT}`
       const pw = c.measureText(price).width
-      const said = writeFit(c, r.name, cx0 + 6, y, sizeDish, colW - pw - LEAD_ROOM), size = said.size
+      const room = colW - pw - LEAD_ROOM, said = r.note ? writeNoted(c, r.name, r.note, cx0 + 6, y, sizeDish, room) : writeFit(c, r.name, cx0 + 6, y, sizeDish, room), size = said.size
       const nameEnd = cx0 + 6 + said.wide
       c.font = `700 ${sizeDish}px ${CHALK_FONT}`
       c.textAlign = 'right'
@@ -353,7 +385,7 @@ export const MenuBoard = memo(function MenuBoard() {
   }, [gltf])
   // (the menu's changed: written out again; the page's language changed, too; and as the page's letters come in (the hand's sheet loads
   // after the page: drawn before it's there, the board was in whatever stood in for it))
-  useFrame(() => { if (SAYS.v !== SHOP_MENU.v) rewrite() })
+  useFrame(() => { if (SAYS.v !== SHOP_MENU.v || SAYS.cur !== currencyNow()) rewrite() })
   useEffect(() => {
     const f = () => rewrite()
     ON_LANG.add(f)

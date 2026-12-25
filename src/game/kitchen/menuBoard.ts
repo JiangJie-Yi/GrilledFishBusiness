@@ -4,25 +4,25 @@ import { sectionName, sectionOf, type Section } from '@/data/kitchenDishes'
 import { tagSplit } from './menuTags'
 
 /** a dish as the board reads it (the shop's menu as it stands: bar's SHOP_MENU) */
-export type BoardDish = { name: string; ja?: string; price: number; id?: string }
-/** a line of it: a dish and its price, or a section's name over its dishes */
-export type BoardRow = { name: string; price: number; head?: boolean }
+export type BoardDish = { name: string; ja?: string; en?: string; note?: string; price: number; id?: string }
+/** a line of it: a dish and its price (`note`: what goes on it, in English, in smaller words after its name), or a section's name over its dishes */
+export type BoardRow = { name: string; price: number; head?: boolean; note?: string }
 export type BoardLang = 'zh' | 'ja' | 'en'
 
-/** its lines: the menu's dishes in its order, each name once (the shop's Japanese names in Japanese and in English, as the wall's tags have
- * them), each section's name, in the page's language, before its dishes where the menu has more than one section */
+/** a dish's name in the page's language (item 1938, the owner's 「菜單沒英語系」: in English it was the shop's Japanese one); with none of its own in it, as it's called in the shop */
+export const boardName = (d: BoardDish, lang: BoardLang) => (lang === 'ja' ? d.ja : lang === 'en' ? d.en : d.name) || d.name
+/** its lines, the wall's tags' too: the menu's dishes in its order, each once, in the page's language, each section's name before its dishes where the menu has more than one section */
 export function boardRows(dishes: readonly BoardDish[], lang: BoardLang): BoardRow[] {
-  const ja = lang !== 'zh'
   const rows: BoardRow[] = []
   const heads = new Set(dishes.map((d) => sectionOf(d.id ?? ''))).size > 1
   let last: Section | null = null
   for (const d of dishes) {
-    const name = ja ? d.ja || d.name : d.name
-    if (rows.some((r) => !r.head && r.name === name)) continue
+    const name = boardName(d, lang), note = lang === 'en' && d.en ? d.note : undefined
+    if (rows.some((r) => !r.head && r.name === name && r.note === (note || undefined))) continue
     const s = sectionOf(d.id ?? '')
     if (heads && s !== last) rows.push({ name: sectionName(s, lang), price: 0, head: true })
     last = s
-    rows.push({ name, price: d.price })
+    rows.push(note ? { name, price: d.price, note } : { name, price: d.price })
   }
   return rows
 }

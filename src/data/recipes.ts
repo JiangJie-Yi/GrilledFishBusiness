@@ -140,6 +140,20 @@ export function partEn(en: string | undefined, dabs: Seasoning[], kind: 'grill' 
   return `${head.length ? head.join(' & ') + ' ' : ''}Grilled ${en}${withs.length ? ' with ' + withs.join(' & ') : ''}`
 }
 
+/** (item 1938, the owner's 「菜單沒英語系」) a dish's English name as a menu writes it under its section's name: the food, and what goes on it for the smaller words after it (Salmon, "salt & lemon");
+ * a dish made off the fire as it is */
+const NOTE_EN: Record<Seasoning, string> = { ...SEASON_NAME.en, milk: 'milk', peanut: 'peanut', yuzu: 'yuzu' }
+export function menuEn(en: string, dabs: Seasoning[], id?: string): { en: string; note: string } {
+  if (id !== undefined && KITCHEN_IDS.has(id)) return { en, note: '' }
+  // (a rice ball's a rice ball whatever's brushed on it (Soy Onigiri, with miso))
+  return { en: bareEn(en, ['soy', ...dabs]), note: signature(dabs).map((k) => NOTE_EN[k]).join(' & ') }
+}
+/** a menu entry's: a set's foods one after another, nothing said of what's on each */
+export function entryEn(d: Dish, e: { parts: readonly Part[] }): { en: string; note: string } {
+  const each = e.parts.map((p) => menuEn(findItem(d, p.id)?.en ?? p.name, p.dabs, p.id))
+  return each.length === 1 ? each[0] : { en: each.map((x) => x.en).join(' + '), note: '' }
+}
+
 /** the food or bowl a part is cooked from, wherever it's listed */
 export const findItem = (d: Dish, id: string): (MenuItem | Dish['bases'][number]) | undefined =>
   d.items.find((x) => x.id === id) ?? d.bases.find((b) => b.id === id)

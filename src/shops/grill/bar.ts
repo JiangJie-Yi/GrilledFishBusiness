@@ -651,7 +651,9 @@ export const FIRE_FLARE = keep(import.meta.hot, 'FIRE_FLARE', { fat: 0, catch: 0
  */
 export type FrontDish = { name: string; ja: string; price: number
   /** the food it's made of (its first part's): which section of the menu it's in (item 471: the wall's tags in their sections) */
-  id?: string }
+  id?: string
+  /** (item 1938) its English name, and what goes on it, written smaller after it (data/recipes' menuEn) */
+  en?: string; note?: string }
 export const SHOP_MENU = keep(import.meta.hot, 'SHOP_MENU', { dishes: [] as FrontDish[], v: 0 })
 /** (item 1516) the kitchen's stock as it is (app/core/kitchen's, by the portion; the charcoal by the stick): what the owner counts over his
  * order book (staff/Boss, game/staff/bossBook) */

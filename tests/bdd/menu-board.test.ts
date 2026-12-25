@@ -1,5 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
+import { DISHES } from '@/data/menu'
+import { entryEn, menuEn, type Seasoning } from '@/data/recipes'
 import { boardRows, boardSplit, type BoardDish, type BoardRow, boardWidths, rowScale, type RowWide } from '@/game/kitchen/menuBoard'
 
 const dish = (name: string, ja: string, price: number, id?: string): BoardDish => ({ name, ja, price, id })
@@ -23,9 +25,23 @@ feature('門口的菜單看板：照店裡現在的菜單寫，分類寫在它�
     })
     and('只有烤物：不寫類名', () => { expect(boardRows([SABA, AYU], 'zh').some((r) => r.head)).toBe(false) })
   })
-  scenario('日文、英文頁面寫店裡的日文菜名，類名照頁面的語言', ({ then, and }) => {
+  scenario('菜名與類名都照頁面的語言（店主第 1938 項：「菜單沒英語系」，英文頁面的菜名原本是日文）', ({ then, and }) => {
     then('日文', () => { expect(names(boardRows([SABA, TEMPURA], 'ja'))).toEqual(['[焼き物]', '鯖の塩焼き 220', '[揚げ物]', '天ぷら 180']) })
-    and('英文：菜名一樣是日文，類名是英文', () => { expect(names(boardRows([SABA, TEMPURA], 'en'))).toEqual(['[Grilled]', '鯖の塩焼き 220', '[Fried]', '天ぷら 180']) })
+    and('英文：菜名、類名都是英文，調味寫在後面的小字', () => {
+      const en = boardRows([{ ...SABA, en: 'Mackerel', note: 'salt' }, { ...SABA, en: 'Mackerel', note: 'miso' }, { ...TEMPURA, en: 'Tempura', note: '' }], 'en')
+      expect(names(en)).toEqual(['[Grilled]', 'Mackerel 220', 'Mackerel 220', '[Fried]', 'Tempura 180'])
+      expect(en.map((r) => r.note)).toEqual([undefined, 'salt', 'miso', undefined, undefined])
+    })
+    and('整本菜單做得出來的每一道，英文都沒有中文或日文字', () => {
+      const d = DISHES[0]
+      for (const it of d.items) for (const dabs of [[], ['salt'], ['soy', 'milk'], ['miso', 'yuzu']] as Seasoning[][]) {
+        const x = entryEn(d, { parts: [{ id: it.id, dabs, name: it.name, ja: it.ja ?? it.name }] })
+        expect(x.en + x.note).toMatch(/^[\x20-\x7e]+$/)
+        expect(x.en).not.toMatch(/grilled/i)
+      }
+      expect(menuEn('Soy Onigiri', ['miso'], 'Onigiri')).toEqual({ en: 'Onigiri', note: 'miso' })
+      expect(menuEn('Salmon', ['lemon', 'salt'], 'Salmon')).toEqual({ en: 'Salmon', note: 'salt & lemon' })
+    })
     and('沒有日文名的菜寫原本的名字', () => { expect(boardRows([dish('烤飯糰', '', 60, 'Onigiri')], 'ja')[0].name).toBe('烤飯糰') })
   })
   scenario('還沒有菜單時什麼都不寫（看板寫「準備中」）', ({ then }) => {
