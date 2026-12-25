@@ -299,8 +299,9 @@ const HOLD = { base: 2.4, top: 0.5 }
 /** how many places a chunk's tried in, how many of the best are gone on from, and in how many ever finer steps */
 const TRIES = 20, BEST = 2, FINER = 4
 /** how many ways of laying the lot are tried, and what one's height is worth against what it covers of its room: the lot broad and full, not a
- * tower with its plate bare round it */
-const LAYS = 7, HIGH = 0.09
+ * tower with its plate bare round it. (Item 1927: 7 before; on the new plates' lip one of the shishamo's ways stood three high and left more of
+ * its plate bare (0.40 of it covered, 0.44 before): one more tried, each kind's worst way covers as much as on the old ones, within 0.004) */
+const LAYS = 8, HIGH = 0.09
 
 /** what lying in a row as they were on the stick takes off a heap's worth (the owner's 「那下來還是有一串的感覺」, item 1669) */
 const IN_LINE = 0.5
