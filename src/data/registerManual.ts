@@ -1,72 +1,80 @@
+import type { Lang } from './i18n'
 
 /**
- * The till register's operating manual (the booklet on the boxes under the till), page by page: Chinese and Japanese. Each page a heading
+ * The till register's operating manual (the booklet on the boxes under the till), page by page: Chinese, Japanese and English. Each page a heading
  * and its steps; a step is a key (or keys) and what it does.
  */
-/** (English where it's been written; the rest falls back to the Chinese) */
-type Text = { zh: string; ja: string; en?: string }
+type Text = { zh: string; ja: string; en: string }
 export interface ManualPage { title: Text; steps: { keys: string; text: Text }[] }
 
 export const REGISTER_MANUAL: ManualPage[] = [
   {
-    title: { zh: '1　開機與模式鎖', ja: '1　電源とモードキー' },
+    title: { zh: '1　開機與模式鎖', ja: '1　電源とモードキー', en: '1  Switching on, and the mode key' },
     steps: [
-      { keys: 'OFF', text: { zh: '關機：顯示幕全暗，按什麼都沒反應。', ja: '電源オフ：表示が消え、キーは効きません。' } },
-      { keys: 'REG', text: { zh: '營業：平常收銀就轉到這一格。', ja: '登録：ふだんの会計はこの位置。' } },
-      { keys: 'X', text: { zh: '點檢：顯示今天的營業額；按「CASH/TEND」印出 X 報表，數字不歸零。', ja: '点検：本日の売上を表示。現計キーで X レポート（リセットなし）。' } },
-      { keys: 'Z', text: { zh: '精算：打烊時用。按「CASH/TEND」印出 Z 報表，營業額歸零。', ja: '精算：閉店時に。現計キーで Z レポートを印字し、売上をゼロに。' } },
-      { keys: '模式鎖', text: { zh: '點一下鑰匙就轉到下一格（OFF → REG → X → Z）。', ja: 'キーをクリックするたびに次の位置へ。' } },
+      { keys: 'OFF', text: { zh: '關機：顯示幕全暗，按什麼都沒反應。', ja: '電源オフ：表示が消え、キーは効きません。', en: 'Off: the display goes dark and no key does anything.' } },
+      { keys: 'REG', text: { zh: '營業：平常收銀就轉到這一格。', ja: '登録：ふだんの会計はこの位置。', en: 'Selling: where it stays for everyday payments.' } },
+      { keys: 'X', text: { zh: '點檢：顯示今天的營業額；按「CASH/TEND」印出 X 報表，數字不歸零。', ja: '点検：本日の売上を表示。現計キーで X レポート（リセットなし）。', en: 'Check: today’s takings. CASH/TEND prints an X report; nothing goes back to zero.' } },
+      { keys: 'Z', text: { zh: '精算：打烊時用。按「CASH/TEND」印出 Z 報表，營業額歸零。', ja: '精算：閉店時に。現計キーで Z レポートを印字し、売上をゼロに。', en: 'Close the day: CASH/TEND prints a Z report and the takings go back to zero.' } },
+      { keys: '模式鎖', text: { zh: '點一下鑰匙就轉到下一格（OFF → REG → X → Z）。', ja: 'キーをクリックするたびに次の位置へ。', en: 'Click the key to turn it to the next one (OFF → REG → X → Z).' } },
     ],
   },
   {
-    title: { zh: '2　登錄品項', ja: '2　商品の登録' },
+    title: { zh: '2　登錄品項', ja: '2　商品の登録', en: '2  Ringing items up' },
     steps: [
-      { keys: '數字 → 部門 1–4', text: { zh: '先輸入金額，再按部門鍵，就登錄一筆。部門 1 燒烤、2 飲料、3 定食、4 小菜。', ja: '金額を入れて部門キー。1 焼き物・2 飲み物・3 定食・4 小鉢。' } },
-      { keys: '部門 1–4', text: { zh: '不輸入金額直接按，用該部門的預設價格（¥380 / 320 / 500 / 100）。', ja: '金額なしで押すと部門の設定価格。' } },
-      { keys: '數字 → PLU', text: { zh: '輸入商品代碼再按 PLU：1 鹽烤香魚、2 烤秋刀魚、3 烤飯糰、4 生啤酒、5 烏龍茶。', ja: 'コードを入れて PLU。1 鮎・2 秋刀魚・3 焼きおにぎり・4 生ビール・5 烏龍茶。' } },
-      { keys: '數字 → X/TIME', text: { zh: '先輸入數量按 X/TIME，下一筆就乘上數量（例：3 X/TIME 380 部門1 = 1,140）。', ja: '数量を入れて ×、次の登録に掛けます。' } },
-      { keys: 'X/TIME', text: { zh: '沒輸入數字時按，顯示現在時間。', ja: '数字なしで押すと時刻を表示。' } },
+      { keys: '數字 → 部門 1–4', text: { zh: '先輸入金額，再按部門鍵，就登錄一筆。部門 1 燒烤、2 飲料、3 定食、4 小菜。', ja: '金額を入れて部門キー。1 焼き物・2 飲み物・3 定食・4 小鉢。', en: 'Key in the amount, then a department: 1 grill, 2 drinks, 3 set meals, 4 small plates.' } },
+      { keys: '部門 1–4', text: { zh: '不輸入金額直接按，用該部門的預設價格（¥380 / 320 / 500 / 100）。', ja: '金額なしで押すと部門の設定価格。', en: 'With nothing keyed in, the department’s own price (¥380 / 320 / 500 / 100).' } },
+      { keys: '數字 → PLU', text: { zh: '輸入商品代碼再按 PLU：1 鹽烤香魚、2 烤秋刀魚、3 烤飯糰、4 生啤酒、5 烏龍茶。', ja: 'コードを入れて PLU。1 鮎・2 秋刀魚・3 焼きおにぎり・4 生ビール・5 烏龍茶。', en: 'Key in a code, then PLU: 1 salted ayu, 2 saury, 3 grilled rice ball, 4 draught beer, 5 oolong tea.' } },
+      { keys: '數字 → X/TIME', text: { zh: '先輸入數量按 X/TIME，下一筆就乘上數量（例：3 X/TIME 380 部門1 = 1,140）。', ja: '数量を入れて ×、次の登録に掛けます。', en: 'Key in how many, then X/TIME: the next item is multiplied (3 X/TIME 380 Dept 1 = 1,140).' } },
+      { keys: 'X/TIME', text: { zh: '沒輸入數字時按，顯示現在時間。', ja: '数字なしで押すと時刻を表示。', en: 'With nothing keyed in, it shows the time.' } },
     ],
   },
   {
-    title: { zh: '3　更正、折扣、退貨', ja: '3　訂正・割引・返品' },
+    title: { zh: '3　更正、折扣、退貨', ja: '3　訂正・割引・返品', en: '3  Corrections, discounts, returns' },
     steps: [
-      { keys: 'CLEAR', text: { zh: '清掉剛輸入、還沒登錄的數字。', ja: '入力中の数字を消す。' } },
-      { keys: 'VOID', text: { zh: '刪掉最後一筆。', ja: '直前の登録を取り消す。' } },
-      { keys: 'CANCEL', text: { zh: '整筆交易作廢。', ja: '取引全体を取り消す。' } },
-      { keys: '− % / + %', text: { zh: '最後一筆打折或加成；先輸入百分比，不輸入就是 10%。', ja: '直前の品を割引・割増（未入力は 10%）。' } },
-      { keys: 'RETURN', text: { zh: '退貨：下一筆會變成負的金額。', ja: '返品：次の登録がマイナスに。' } },
+      { keys: 'CLEAR', text: { zh: '清掉剛輸入、還沒登錄的數字。', ja: '入力中の数字を消す。', en: 'Wipes the digits keyed in and not rung up yet.' } },
+      { keys: 'VOID', text: { zh: '刪掉最後一筆。', ja: '直前の登録を取り消す。', en: 'Takes off the last item.' } },
+      { keys: 'CANCEL', text: { zh: '整筆交易作廢。', ja: '取引全体を取り消す。', en: 'Clears the whole sale.' } },
+      { keys: '− % / + %', text: { zh: '最後一筆打折或加成；先輸入百分比，不輸入就是 10%。', ja: '直前の品を割引・割増（未入力は 10%）。', en: 'A discount or a surcharge on the last item: key in the percentage first, or it’s 10%.' } },
+      { keys: 'RETURN', text: { zh: '退貨：下一筆會變成負的金額。', ja: '返品：次の登録がマイナスに。', en: 'Return: the next item is taken off the total.' } },
     ],
   },
   {
-    title: { zh: '4　結帳', ja: '4　会計' },
+    title: { zh: '4　結帳', ja: '4　会計', en: '4  Taking payment' },
     steps: [
-      { keys: 'SUBTOTAL', text: { zh: '顯示目前總額（顯示幕左上亮「小計」）。', ja: '小計を表示。' } },
-      { keys: 'TAX', text: { zh: '顯示總額裡含的 10% 消費稅。', ja: '内税（10%）を表示。' } },
-      { keys: '數字 → CASH/TEND', text: { zh: '輸入客人給的錢再按：顯示找零、抽屜彈出、印收據。錢不夠會嗶一聲顯示 E。', ja: '預り金を入れて現計：お釣り表示・ドロアが開き・レシート。不足なら E。' } },
-      { keys: 'CASH/TEND', text: { zh: '不輸入直接按，就是剛好付清。', ja: 'そのまま押すとちょうど払い。' } },
-      { keys: 'CHECK / CHARGE', text: { zh: '支票結帳（開抽屜）／簽帳結帳（不開抽屜），都不找零。', ja: '小切手（ドロア開）／掛売り（ドロア閉）。' } },
-      { keys: 'RCPT ON-OFF', text: { zh: '切換結帳時要不要印收據（顯示幕亮「收據」與 ON / OFF）。', ja: 'レシート発行の切替。' } },
-      { keys: 'FEED', text: { zh: '走紙：送出一段空白的紙。', ja: '紙送り。' } },
-      { keys: '收據', text: { zh: '印好的收據掛在出紙口，點一下撕掉。', ja: 'レシートはクリックで切り取り。' } },
+      { keys: 'SUBTOTAL', text: { zh: '顯示目前總額（顯示幕左上亮「小計」）。', ja: '小計を表示。', en: 'The total so far.' } },
+      { keys: 'TAX', text: { zh: '顯示總額裡含的 10% 消費稅。', ja: '内税（10%）を表示。', en: 'The 10% tax included in the total.' } },
+      { keys: '數字 → CASH/TEND', text: { zh: '輸入客人給的錢再按：顯示找零、抽屜彈出、印收據。錢不夠會嗶一聲顯示 E。', ja: '預り金を入れて現計：お釣り表示・ドロアが開き・レシート。不足なら E。', en: 'Key in what they gave: the change shows, the drawer opens, a receipt prints. Too little, and it beeps and shows E.' } },
+      { keys: 'CASH/TEND', text: { zh: '不輸入直接按，就是剛好付清。', ja: 'そのまま押すとちょうど払い。', en: 'With nothing keyed in, paid exactly.' } },
+      { keys: 'CHECK / CHARGE', text: { zh: '支票結帳（開抽屜）／簽帳結帳（不開抽屜），都不找零。', ja: '小切手（ドロア開）／掛売り（ドロア閉）。', en: 'By check (the drawer opens) or on account (it stays shut); no change either way.' } },
+      { keys: 'RCPT ON-OFF', text: { zh: '切換結帳時要不要印收據（顯示幕亮「收據」與 ON / OFF）。', ja: 'レシート発行の切替。', en: 'Whether a receipt prints with each payment (the display shows ON or OFF).' } },
+      { keys: 'FEED', text: { zh: '走紙：送出一段空白的紙。', ja: '紙送り。', en: 'Rolls out some blank paper.' } },
+      { keys: '收據', text: { zh: '印好的收據掛在出紙口，點一下撕掉。', ja: 'レシートはクリックで切り取り。', en: 'A printed receipt hangs from its slot: click it to tear it off.' } },
     ],
   },
   {
-    title: { zh: '5　抽屜與鑰匙', ja: '5　ドロアと鍵' },
+    title: { zh: '5　抽屜與鑰匙', ja: '5　ドロアと鍵', en: '5  The drawer and its key' },
     steps: [
-      { keys: '抽屜', text: { zh: '點抽屜正面拉開，再點一下推回去。', ja: 'ドロアの前面をクリックで開閉。' } },
-      { keys: '抽屜鑰匙', text: { zh: '鑰匙直的是開鎖、橫的是上鎖。上鎖時抽屜打不開，只會卡一下（顯示幕亮「鎖」），交易仍照常記帳。', ja: '鍵が横で施錠。施錠中は開かず「鎖」を表示（会計は記録されます）。' } },
-      { keys: 'NO SALE', text: { zh: '沒有交易時打開抽屜（換零錢用）。交易進行中不能按。', ja: '取引なしでドロアを開ける（両替など）。' } },
-      { keys: '數字 → RA+ / PO−', text: { zh: '入金：把零用金放進抽屜；出金：從抽屜拿錢付款。都會開抽屜、印單子。', ja: '入金・出金。ドロアが開き伝票を印字。' } },
-      { keys: '數字 → CLERK', text: { zh: '換當班店員，之後的收據印上店員號碼。', ja: '担当者番号の切替。' } },
+      { keys: '抽屜', text: { zh: '點抽屜正面拉開，再點一下推回去。', ja: 'ドロアの前面をクリックで開閉。', en: 'Click its front to pull it open, again to push it shut.' } },
+      { keys: '抽屜鑰匙', text: { zh: '鑰匙直的是開鎖、橫的是上鎖。上鎖時抽屜打不開，只會卡一下（顯示幕亮「鎖」），交易仍照常記帳。', ja: '鍵が横で施錠。施錠中は開かず「鎖」を表示（会計は記録されます）。', en: 'Upright is unlocked, sideways is locked. Locked, the drawer only catches; sales are still counted.' } },
+      { keys: 'NO SALE', text: { zh: '沒有交易時打開抽屜（換零錢用）。交易進行中不能按。', ja: '取引なしでドロアを開ける（両替など）。', en: 'Opens the drawer with nothing rung up (for change). Not in the middle of a sale.' } },
+      { keys: '數字 → RA+ / PO−', text: { zh: '入金：把零用金放進抽屜；出金：從抽屜拿錢付款。都會開抽屜、印單子。', ja: '入金・出金。ドロアが開き伝票を印字。', en: 'Cash put in the drawer, or paid out of it. Either opens it and prints a slip.' } },
+      { keys: '數字 → CLERK', text: { zh: '換當班店員，之後的收據印上店員號碼。', ja: '担当者番号の切替。', en: 'Changes the clerk on duty; receipts carry the number from then on.' } },
     ],
   },
   {
-    title: { zh: '6　計算機與顯示幕', ja: '6　電卓と表示' },
+    title: { zh: '6　計算機與顯示幕', ja: '6　電卓と表示', en: '6  Calculator and display' },
     steps: [
-      { keys: 'CALC', text: { zh: '切換成計算機：+% 加、−% 減、X/TIME 乘、SUBTOTAL 等於，算的結果不會記帳。再按一次回到收銀。', ja: '電卓モード：+% 足す・−% 引く・× 掛ける・小計 ＝。' } },
-      { keys: '顯示幕小字', text: { zh: '品項／小計／合計／找零／數量／時刻／稅／計算／錯誤／退貨／店員／收據／入金／出金／鎖：說明現在顯示的數字是什麼。', ja: '表示の左上の文字は、数字の意味を示します。' } },
-      { keys: 'E', text: { zh: '按錯（例如錢不夠、日圓按小數點）會低音嗶一聲並顯示 E，按 CLEAR 繼續。', ja: 'エラーは低いブザーと E。CLEAR で続行。' } },
+      { keys: 'CALC', text: { zh: '切換成計算機：+% 加、−% 減、X/TIME 乘、SUBTOTAL 等於，算的結果不會記帳。再按一次回到收銀。', ja: '電卓モード：+% 足す・−% 引く・× 掛ける・小計 ＝。', en: 'A calculator: +% adds, −% takes away, X/TIME multiplies, SUBTOTAL equals. Nothing’s rung up. Again to go back to selling.' } },
+      { keys: '顯示幕小字', text: { zh: '品項／小計／合計／找零／數量／時刻／稅／計算／錯誤／退貨／店員／收據／入金／出金／鎖：說明現在顯示的數字是什麼。', ja: '表示の左上の文字は、数字の意味を示します。', en: 'They say what the number shown is: an item, the subtotal, the change, the time and so on.' } },
+      { keys: 'E', text: { zh: '按錯（例如錢不夠、日圓按小數點）會低音嗶一聲並顯示 E，按 CLEAR 繼續。', ja: 'エラーは低いブザーと E。CLEAR で続行。', en: 'A wrong key (too little money, a decimal in yen) gives a low beep and an E. CLEAR to go on.' } },
     ],
   },
 ]
+
+/** the words among the keys (the keys' own marks, CASH/TEND and the like, are as they're printed on them) */
+const KEY_WORDS: [zh: string, ja: string, en: string][] = [
+  ['抽屜鑰匙', 'ドロアの鍵', 'Drawer key'], ['模式鎖', 'モードキー', 'Mode key'], ['顯示幕小字', '表示の小さな字', 'Display words'],
+  ['數字', '数字', 'Digits'], ['部門', '部門', 'Dept'], ['收據', 'レシート', 'Receipt'], ['抽屜', 'ドロア', 'Drawer'],
+]
+/** a step's keys in the page's language */
+export const manualKeys = (keys: string, lang: Lang) => (lang === 'zh' ? keys : KEY_WORDS.reduce((s, [zh, ja, en]) => s.replaceAll(zh, lang === 'ja' ? ja : en), keys))

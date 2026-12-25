@@ -66,9 +66,9 @@ export function Fullness({ kcal, full, lang, rating, lastTry }: FullnessProps) {
       <span className="heat-value">
         <span className="heat-word">{fullWord(pct, lang)}</span> {Math.round(kcal)} kcal
         {lastTry ? (
-          <span key={lastTry.key} className="fullness-rating fullness-try" title={`美味 ${Math.round(lastTry.taste)}`}>
+          <span key={lastTry.key} className="fullness-rating fullness-try" title={`${tl(lang, '美味', '美味', 'Taste')} ${Math.round(lastTry.taste)}`}>
             {tl(lang, '試吃', '試食', 'Tasting')} {lastTry.name} <Stars value={starsOf(lastTry.taste)} size="1em" />
-            <small> 美味 {Math.round(lastTry.taste)}</small>
+            <small> {tl(lang, '美味', '美味', 'Taste')} {Math.round(lastTry.taste)}</small>
           </span>
         ) : rating !== null && (
           <span className="fullness-rating" title={`${UI[lang].rating} ${Math.round(rating)}`}>
