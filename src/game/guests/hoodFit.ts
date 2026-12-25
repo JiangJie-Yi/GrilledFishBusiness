@@ -12,7 +12,7 @@
 export type HoodFit = { k: number; deep: number; back: number; lies: boolean }
 
 /** the hairstyles it's bigger for; the bōsōzoku's pompadour stands up out of it in front, the hood pushed back behind it */
-const HAIR_K: Readonly<Record<string, number>> = { bob: 1.1, bunHigh: 1.03, pony: 1.08, perm: 1.1, amaPerm: 1.21, spiky: 1.17, long: 1.06, gyaru: 1.2, twin: 1.2, pomp: 1.16, pompBig: 1.14 }
+const HAIR_K: Readonly<Record<string, number>> = { bob: 1.1, bunHigh: 1.03, pony: 1.08, perm: 1.1, amaPerm: 1.21, spiky: 1.13, long: 1.06, gyaru: 1.2, twin: 1.2, pomp: 1.16, pompBig: 1.14 }
 const HAIR_BACK: Readonly<Record<string, number>> = { pompBig: 0.35 }
 /** and what's worn on the head, the hood up over it: the hard hat, the market's and the taxi driver's caps (their peaks out in front of it), a child's
  * school hat, the sun hat, headphones */
