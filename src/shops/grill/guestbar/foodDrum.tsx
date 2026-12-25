@@ -1,7 +1,7 @@
 // The food waste drum before the shop (item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」): what the customers leave is scraped off their
 // plates into the food bin by the sink (kitchen/Sink's SinkFoodSet); full, its bag's carried out of the front door by the stock keeper and
 // poured out into this drum, the bag folded up and kept for the rubbish (Taiwan's rule, as its collectors take it: the food in, never its
-// plastic bag; guestbar/stocker). A restaurant's big blue pail in a pedal stand (blender/fooddrum.py → foodDrum.glb) on the front gravel beside the recycling bins,
+// plastic bag; guestbar/stocker). A restaurant's big blue pedal pail (blender/fooddrum.py → foodDrum.glb) on the front gravel beside the recycling bins,
 // toward the door, its back on their line: pointed at it says what it is, clicked its lid goes up or down as theirs do; what's been poured in
 // today lies in it, higher with every bag (the collector empties it each night).
 import { memo, useEffect, useMemo, useRef } from 'react'
@@ -9,7 +9,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { DRUM_LID, lidLetGo } from '@/game/service/lidSwing'
-import { DRUM_PEDAL, pedalFor, rodAt } from '@/game/service/drumPedal'
+import { DRUM_PEDAL, pedalFor } from '@/game/service/drumPedal'
 import { inkModel } from '@/scene/render/inkHull'
 import { lipOf, shutMid } from '@/scene/kit/lidLip'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -24,10 +24,10 @@ import { followLang } from './langPrint'
 const URL = import.meta.env.BASE_URL + 'models/foodDrum.glb'
 useGLTF.preload(URL)
 
-/** its reach (the model's metres, its foot's middle at the origin, its front toward +z): across to its bails' ends, back to where its lid's
- * loop comes stood open (its hinge is at 0.334), forward to its lid's tongue; the metre's length in the floor's frame it stands in (the
- * recycling bins' beside it: the same world) */
-export const FOOD_DRUM = { x: [-0.306, 0.306] as const, z: [-0.385, 0.302] as const, scale: RECYCLE_CART.scale }
+/** its reach (the model's metres, its foot's middle at the origin, its front toward +z), as blender/fooddrum.py prints it: across to its bails'
+ * ends, back to where its lid's loop comes stood open (its hinge is at 0.3), forward to its pedal; the metre's length in the floor's frame it
+ * stands in (the recycling bins' beside it: the same world) */
+export const FOOD_DRUM = { x: [-0.306, 0.306] as const, z: [-0.358, 0.306] as const, scale: RECYCLE_CART.scale }
 /** how far along from the recycling bins' end toward the door it stands (the floor's units: about the gap between them and the dumpster) */
 const BESIDE = 0.06
 /** where its heap lies (the model's metres, its foot over the drum's floor): none in it, its foot on the floor (hidden); full, 18 cm up */
@@ -65,8 +65,8 @@ export function pourIn(k: number, day: number) {
 }
 
 // (Item 1930, the owner's 「然後廚餘桶的造型得重作。」: made over as the big blue pail behind every eating house, narrow at its foot, its lid
-// domed in pleats with a loop on top, a bail each side, a label with a fish's bones on its front, in a grey pedal stand on black casters:
-// blender/fooddrum.py. The pail, its lid, the pedal and its rod one picture, one material.)
+// domed in pleats with a loop on top, a bail each side, a label with a fish's bones on its front; item 1937, their 「下面的輪子與背後的推把可以不用，且設計
+// 不自然」: stood on the ground on its own foot, the pedal in a notch in it: blender/fooddrum.py. The pail, its lid and the pedal one picture, one material.)
 /** the model's materials as the room's toon ones (their pictures kept), one for each for as long as the page is open */
 const TOONS = new Map<string, THREE.MeshToonMaterial>()
 function toon(made: THREE.Material) {
@@ -84,7 +84,7 @@ const WORDS = /^FoodDrumWord/
 
 function FoodDrumImpl() {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
-  const { model, lid, heap, pedal, rod } = useMemo(() => {
+  const { model, lid, heap, pedal } = useMemo(() => {
     const r = gltf.scene.clone(true)
     r.traverse((o) => {
       const m = o as THREE.Mesh
@@ -98,7 +98,7 @@ function FoodDrumImpl() {
     })
     inkModel(r, (m) => WORDS.test(m.name), { width: 0.0018, weld: true })
     return { model: r, lid: r.getObjectByName('FoodDrumLid') ?? null, heap: r.getObjectByName('FoodDrumHeap') ?? null,
-      pedal: r.getObjectByName('FoodDrumPedal') ?? null, rod: r.getObjectByName('FoodDrumRod') ?? null }
+      pedal: r.getObjectByName('FoodDrumPedal') ?? null }
   }, [gltf])
   const st = useRef<LidState>({ open: false, a: 0, v: 0, moving: false, hit: false, held: false, hand: null })
   const at = useRef(new THREE.Vector3())
@@ -177,9 +177,8 @@ function FoodDrumImpl() {
       if (s.v === 0 && (s.a === 0 || s.a === -LID.stop)) { s.moving = false; s.open = s.a !== 0 }
     }
     lid.rotation.x = s.a
-    // (item 1704: the pedal down as far as the lid's up, its rod from the lever's end up to the lid's pin (game/service/drumPedal))
+    // (item 1704: the pedal down as far as the lid's up (game/service/drumPedal))
     if (pedal) pedal.rotation.x = pedalFor(s.a)
-    if (rod) { const r = rodAt(s.a); rod.position.y = r.y; rod.position.z = r.z; rod.rotation.x = r.tilt }
   })
   return <primitive object={model} {...handlers} />
 }

@@ -5,16 +5,19 @@ bins, toward the door (guestbar/foodDrum).
 
 Its shape (item 1930, the owner's 「然後廚餘桶的造型得重作。」): the big blue pail that stands at the back door of every eating house here and in
 Japan (丸型ペール 90 size: 52 cm across its rim, 72 cm tall with its lid): narrow at its foot and wide at its rim, a deep collar and a thick
-rolled lip, a bail each side to lock its lid down with; its lid domed in pleats like a paper case, a big loop on top to take it by. It stands in
-a grey stand on four black casters with a pedal at its front (item 1704, 「廚餘桶要有腳踏板」); what the pedal works is inside the stand and the
-post up its back, where the lid's hinged. (Till then: a straight drum with a flat lid, hoops, staves and clasps on it (item 1863), a wire frame
-round it for its pedal.)
+rolled lip, a bail each side to lock its lid down with; its lid domed in pleats like a paper case, a big loop on top to take it by. (Till then: a
+straight drum with a flat lid, hoops, staves and clasps on it (item 1863), a wire frame round it for its pedal.)
+
+It stands on the ground on its own foot (item 1937, the owner's 「廚餘桶有踏板很好，但下面的輪子與背後的推把可以不用，且設計不自然。」: it had been set in a
+grey stand on four casters, a steel post up its back to its lid's hinge, that read as a trolley's handle), as a pedal pail's made: its foot a
+round plinth, the pedal in a notch in the front of it (item 1704, 「廚餘桶要有腳踏板」), the lid's hinge a small block moulded on under the rim
+behind; what the pedal works is up inside its double wall, nothing of it to be seen.
 
 Its nodes, in the game's frame (y up, its front toward +z, its foot's middle at the origin; metres):
-- "FoodDrumBody": the pail (turned on 20 sides, open: its inside down to the floor the food lies on), its bails, the stand, its casters, the
-  post and the hinge's cheeks.
+- "FoodDrumBody": the pail (turned on 20 sides, open: its inside down to the floor the food lies on), its foot with the pedal's notch, its
+  bails, the hinge's block and cheeks.
 - "FoodDrumLid": its lid, its origin on the hinge's line (along x) behind it.
-- "FoodDrumPedal": the pedal and its arm into the stand, its origin on the levers' pivot; "FoodDrumRod": the rod up the post to the lid.
+- "FoodDrumPedal": the pedal and its arm in through the notch, its origin on the lever's pivot.
 - "FoodDrumWordFront" (item 1703): what's printed on the label on its front, a fish's bones over the word, laid on the pail's faces (the body's
   child); "FoodDrumWordLid": the word on the plate on its lid (the lid's child). Both words' picture (FoodDrumPrint) has a band for each of the
   page's languages (zh, ja, en: common.py's LangDecalAtlas); the game shows the page's by the picture's offset (game/world/printLang).
@@ -63,11 +66,15 @@ def lin(h):
 
 # ---------------------------------------------------------------- sizes (metres)
 SEG = 20
-# (the pail's outside from its foot up, down in the stand: its wall, out to the collar, the collar, out to the rim, the rim's rolled lip; then in
-# over it and down its inside to the floor the food lies on)
-PROF = [(0.1865, 0.124), (0.2295, 0.500), (0.2415, 0.509), (0.2450, 0.571), (0.2595, 0.580), (0.2615, 0.611), (0.2500, 0.624), (0.2380, 0.618), (0.2060, 0.380)]
-INSIDE_FROM = 6           # the bands from this ring on are its inside
-PANEL = (0, 1)            # its wall, that the label's on
+# (the pail's outside from the ground up: its foot's round edge, the foot, in to its wall, out to the collar, the collar, out to the rim, the
+# rim's rolled lip; then in over it and down its inside to the floor the food lies on)
+PROF = [(0.1925, 0.000), (0.1980, 0.006), (0.2005, 0.094), (0.1915, 0.103), (0.2295, 0.500), (0.2415, 0.509), (0.2450, 0.571), (0.2595, 0.580), (0.2615, 0.611),
+        (0.2500, 0.624), (0.2380, 0.618), (0.2060, 0.380)]
+INSIDE_FROM = 9           # the bands from this ring on are its inside
+FOOT = (1, 2)             # its foot's upright side
+PANEL = (3, 4)            # its wall, that the label's on
+# (the notch the pedal's in, in the front of its foot: the two sides at its front from the ground to `top`, `r` in from the middle)
+NOTCH = dict(top=0.078, r=0.158)
 RIM_TOP = 0.624
 FLOOR_Y = 0.380
 # (its lid from the inside of its skirt up: the skirt, the round of its brim, its ledge; then the pleats (PLEAT: how far each corner's up or
@@ -79,26 +86,20 @@ LOOP = dict(foot=0.086, top=0.068, high=0.040, bar=0.018, leg=0.032, deep=0.017)
 # (the plate the word's on, over the pleats before the loop: z from, to; half its width there; its slope's the pleats')
 PLATE_Z, PLATE_W, SLOPE = (0.118, 0.236), (0.112, 0.139), (0.6925 - 0.6605) / (0.2220 - 0.1180)
 plate_y = lambda z: 0.6605 + 0.0105 + (0.2220 - z) * SLOPE                      # noqa: E731
-# (what the pedal works (game/service/drumPedal, the same numbers): the pedal's arm on one pivot (y, z) inside the stand, the pedal's middle
-# PEDAL_FRONT forward of it, its front and back edges, its top and underside over and under the pivot's line; the arm's back end LEVER_BACK behind
-# it, the rod from there up inside the post to its pin in the lid's hinge arm (TAB_PIN: y, z, the lid shut))
-PEDAL_PIVOT = (0.092, 0.06)
-PEDAL_FRONT, PEDAL_EDGE, PEDAL_BACK_EDGE, PEDAL_TOP, PEDAL_UNDER = 0.255, 0.325, 0.192, 0.011, 0.010
-PEDAL_HALF, LEVER_BACK, ROD_T = 0.098, 0.342, 0.010
-TAB_PIN, HINGE = (0.606, -0.280), (0.628, -0.318)
-# (the stand: square, its corners cut; from its underside up; its casters under its corners)
-STAND_H, STAND_C, STAND_Y = 0.212, 0.056, (0.066, 0.076, 0.122, 0.136)
-CASTER_R, CASTER_W, CASTER_AT = 0.033, 0.024, 0.163
-POST = dict(half=0.028, z0=-0.264, z1=-0.303, top=0.558)
+# (the pedal (game/service/drumPedal, the same numbers): its arm on one pivot (y, z) under the pail's floor, the tread's middle PEDAL_FRONT forward
+# of it, its front and back edges, its top and underside over and under the pivot's line, half its width; the lid's hinge (y, z))
+PEDAL_PIVOT = (0.058, 0.030)
+PEDAL_FRONT, PEDAL_EDGE, PEDAL_BACK_EDGE, PEDAL_TOP, PEDAL_UNDER = 0.234, 0.276, 0.192, 0.011, 0.010
+PEDAL_HALF = 0.080
+HINGE = (0.628, -0.300)
 
 # ---------------------------------------------------------------- its picture (1024 x 768, rows from the bottom): the pail round it (from its
 # back, its front in the middle: BAND's 1008 for its way round) and up it; the lid from above; the small parts (TRIM: x, y, w, h)
 PW, PH = 1024, 768
-BAND, BAND_Y0, BAND_Y1 = (8, 4, 1008, 372), 0.120, 0.628
+BAND, BAND_Y0, BAND_Y1 = (8, 4, 1008, 372), 0.0, 0.628
 LID_AT, LID_REACH = (8, 384, 372, 372), 0.310
-TRIM = {"inner": (392, 384, 380, 60), "black": (392, 452, 240, 60), "steel": (640, 452, 132, 60), "tread": (392, 520, 160, 16), "wheel": (392, 544, 64, 64),
-        "pedal": (464, 544, 200, 64), "navy": (560, 516, 200, 22), "rod": (392, 616, 240, 20), "skirt": (392, 644, 616, 24), "plate": (392, 676, 260, 84),
-        "stand": (660, 676, 348, 84)}
+TRIM = {"inner": (392, 384, 380, 60), "black": (392, 452, 240, 60), "steel": (640, 452, 132, 60), "navy": (392, 516, 200, 22),
+        "pedal": (392, 544, 260, 92), "skirt": (392, 644, 616, 24), "plate": (392, 676, 260, 84)}
 PAINT = np.zeros((PH, PW, 3), np.float32) + bw.srgb("#1d1e20")
 BLUE, PALE, MUD, CREAM, INK = bw.srgb("#2c6cc4"), bw.srgb("#dfe8ee"), bw.srgb("#7b6749"), bw.srgb("#f4efe1"), bw.srgb("#1c3f7c")
 SOUP2 = bw.srgb("#5d3a1e")
@@ -126,11 +127,11 @@ X, Y = bw.grid(-math.pi * RAD, math.pi * RAD, BAND_Y0, BAND_Y1, BAND[3], BAND[2]
 dr = np.zeros(X.shape + (3,), np.float32) + BLUE
 dr = dr * (0.97 + 0.06 * bw.noise(X, Y, 0.14, 1, 4))[..., None]
 dr = bw.faded(dr, X, Y, 2, 0.62, 0.16)
-ys = {n_: PROF[i][1] for n_, i in dict(wall=1, collar=2, collar1=3, lip=4, lip1=5).items()}
-# (drawn up its wall: ten shallow flutes, each a dark line and a light one beside it, round-ended short of the collar and the stand)
-LABEL = dict(cy=0.322, hw=0.158, hh=0.142, r=0.026)
+ys = {n_: PROF[i][1] for n_, i in dict(foot=2, wall0=3, wall=4, collar=5, collar1=6, lip=7, lip1=8).items()}
+# (drawn up its wall: ten shallow flutes, each a dark line and a light one beside it, round-ended short of the collar and its foot)
+LABEL = dict(cy=0.302, hw=0.158, hh=0.142, r=0.026)
 card = rounded(X, Y, 0.0, LABEL["cy"], LABEL["hw"], LABEL["hh"], LABEL["r"])
-up = bw.ease(0.158, 0.170, Y) * (1 - bw.ease(0.470, 0.482, Y))
+up = bw.ease(0.120, 0.132, Y) * (1 - bw.ease(0.470, 0.482, Y))
 FLUTES = [(k + 0.5) * 2 * math.pi / 10 for k in range(10)]
 arc = lambda a: ((X / RAD - a + math.pi) % (2 * math.pi) - math.pi) * RAD      # noqa: E731
 dark, light = np.zeros_like(X), np.zeros_like(X)
@@ -141,13 +142,14 @@ for a in FLUTES:
         light = np.maximum(light, 0.30 * up * np.exp(-((d - 0.0052) / 0.0026) ** 2))
 dark = np.maximum(dark, 0.50 * bw.shade(ys["wall"] + 0.002 - Y, 0.018))
 dark = np.maximum(dark, 0.55 * bw.shade(ys["lip"] + 0.001 - Y, 0.012) * (Y > ys["collar"]))
-dark = np.maximum(dark, 0.42 * bw.shade(Y - 0.134, 0.016))
+dark = np.maximum(dark, 0.46 * bw.shade(Y - ys["wall0"], 0.014))
+dark = np.maximum(dark, 0.34 * bw.shade(Y, 0.016))
 dr = bw.over(dr * (1 - dark)[..., None], PALE, light)
 # (washed down: limescale's pale runs, faint; rubbed paler where the collar and the lip are rolled and taken hold of; scored a little)
 run = np.maximum(bw.rain(X, Y, ys["collar"], 6, 0.22, 0.012, 0.44), 0.8 * bw.rain(X, Y, ys["lip"], 7, 0.05, 0.012, 0.42))
 dr = bw.over(dr, bw.srgb("#b4c6d6"), run * 0.16)
 rub = np.zeros_like(X)
-for q, (yy, wide, much) in enumerate(((0.512, 0.005, 0.34), (0.606, 0.007, 0.48))):
+for q, (yy, wide, much) in enumerate(((0.512, 0.005, 0.34), (0.606, 0.007, 0.48), (0.0965, 0.005, 0.40))):
     rub = np.maximum(rub, bw.rubbed(Y - yy, X, Y, 20 + q, wide, much))
 rub = np.maximum(rub, 0.7 * bw.scratches(X, Y, 30, 16, (-0.7, 0.7, 0.15, 0.56), (0.015, 0.06), 0.0010))
 dr = bw.over(dr, BLUE * 0.45 + PALE * 0.55, 0.50 * rub)
@@ -155,10 +157,10 @@ dr = bw.over(dr, BLUE * 0.45 + PALE * 0.55, 0.50 * rub)
 lab = np.zeros_like(dr) + CREAM
 lab = lab * (0.975 + 0.05 * bw.noise(X, Y, 0.10, 40, 4))[..., None]
 lab = bw.over(lab, INK, (np.abs(card + 0.0095) < 0.0024).astype(np.float32))
-lab = bw.over(lab, MUD, 0.20 * bw.ease(0.52, 0.72, bw.noise(X, Y, 0.09, 41, 4)) * bw.ease(0.26, 0.19, Y))
+lab = bw.over(lab, MUD, 0.20 * bw.ease(0.52, 0.72, bw.noise(X, Y, 0.09, 41, 4)) * bw.ease(0.24, 0.17, Y))
 dr = dr * (1 - 0.45 * np.exp(-np.clip(card, 0, None) / 0.004) * (card >= 0))[..., None]
 dr = np.where((card < 0)[..., None], lab, dr)
-dr = bw.over(dr, MUD, bw.mud(X, Y - 0.134, 31, 0.07, 0.36))
+dr = bw.over(dr, MUD, bw.mud(X, Y, 31, 0.08, 0.36))
 lay_in(BAND, dr)
 
 # (the lid from above: a little dust, its ledge dark under the pleats' foot, the pleats' valleys darker, rubbed on its brim)
@@ -191,32 +193,17 @@ X, Y = bw.grid(0, 0.3, 0, 0.14, 60, 132)
 stl = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#a9afb3")
 stl = bw.over(stl, bw.srgb("#878e92"), 0.25 * bw.ease(0.56, 0.68, bw.noise(X, Y, 0.035, 66, 4)))
 lay_in(TRIM["steel"], bw.over(stl, bw.srgb("#e2e5e6"), 0.40 * bw.scratches(X, Y, 67, 6, (0, 0.3, 0, 0.14), (0.02, 0.06))))
-# (the stand: grey plastic, u round it, v up it: its top edge catching the light, splashed at its foot)
-X, Y = bw.grid(0, 1.7, 0, 0.09, 84, 348)
-sd = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#7d858c")
-sd = sd * (0.97 + 0.06 * bw.noise(X, Y, 0.12, 80, 4))[..., None]
-sd = bw.over(sd, bw.srgb("#aeb6bb"), 0.55 * np.exp(-((Y - 0.071) / 0.004) ** 2))
-sd = bw.over(sd, MUD, 0.42 * bw.mud(X, Y, 81, 0.05, 0.7))
-lay_in(TRIM["stand"], bw.over(sd, bw.srgb("#c9ced1"), 0.35 * bw.scratches(X, Y, 82, 14, (0, 1.7, 0.01, 0.08), (0.02, 0.06))))
-lay_in(TRIM["tread"], bw.rubber(16, 160, 68, 14))
-X, Y = bw.grid(-CASTER_R * 1.05, CASTER_R * 1.05, -CASTER_R * 1.05, CASTER_R * 1.05, 64, 64)
-q = np.hypot(X, Y)
-wp = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#1e1e20")
-wp = np.where((np.abs(q - CASTER_R * 0.80) < 0.0012)[..., None], bw.srgb("#38393b"), wp)
-wp = np.where((q < CASTER_R * 0.54)[..., None], bw.srgb("#a4abaf"), wp)
-lay_in(TRIM["wheel"], np.where((q < CASTER_R * 0.2)[..., None], bw.srgb("#4a4d4f"), wp))
-# (the pedal: the pail's blue, five black rubber ribs across its tread, worn where feet go)
-X, Y = bw.grid(-0.1, 0.1, 0, 0.133, 64, 200)
+# (the pedal: the pail's blue, four black rubber ribs across its tread, worn where feet go)
+PEDAL_LONG = PEDAL_EDGE - PEDAL_BACK_EDGE
+X, Y = bw.grid(-0.1, 0.1, 0, PEDAL_LONG, 92, 260)
 pd = np.zeros(X.shape + (3,), np.float32) + BLUE * 0.96
-bar_ = rounded(X, (Y - 0.0165) % 0.0222, 0.0, 0.0111, 0.076, 0.0058, 0.0055)
-on_ = (Y > 0.0165) & (Y < 0.0165 + 5 * 0.0222)
+bar_ = rounded(X, (Y - 0.009) % 0.0165, 0.0, 0.00825, 0.060, 0.0050, 0.0046)
+on_ = (Y > 0.009) & (Y < 0.009 + 4 * 0.0165)
 pd = np.where(((bar_ < 0) & on_)[..., None], bw.srgb("#232427"), pd)
 lay_in(TRIM["pedal"], bw.over(pd, BLUE * 0.4 + PALE * 0.6, 0.35 * ((bar_ > 0) | ~on_) * np.exp(-((X - 0.02) / 0.06) ** 4) * bw.ease(0.4, 0.6, bw.noise(X, Y, 0.03, 71, 3))))
 X, Y = bw.grid(-0.09, 0.09, 0, 0.05, 22, 200)
 gp = np.zeros(X.shape + (3,), np.float32) + INK * 1.05
 lay_in(TRIM["navy"], bw.over(gp, INK * 0.5 + PALE * 0.5, 0.30 * np.exp(-(X / 0.055) ** 4) * bw.ease(0.4, 0.62, bw.noise(X, Y, 0.02, 72, 4))))
-X, Y = bw.grid(0, 0.6, 0, 0.04, 20, 240)
-lay_in(TRIM["rod"], np.zeros(X.shape + (3,), np.float32) + bw.srgb("#5a5f63"))
 # (the plate on its lid: cream, a blue line inside its edge)
 X, Y = bw.grid(-0.139, 0.139, 0, 0.126, 84, 260)
 pl = np.zeros(X.shape + (3,), np.float32) + CREAM
@@ -313,15 +300,11 @@ def paint_uv(bm):
             if f[KIND]:
                 n_ = names[f[KIND] - 1]
                 if n_ == "pedal":
-                    uv = trim_uv("pedal", x / 0.2 + 0.5, (PEDAL_PIVOT[1] + PEDAL_EDGE - z) / 0.133)
+                    uv = trim_uv("pedal", x / 0.2 + 0.5, (PEDAL_PIVOT[1] + PEDAL_EDGE - z) / PEDAL_LONG)
                 elif n_ == "plate":
                     uv = trim_uv("plate", x / 0.278 + 0.5, (PLATE_Z[1] - z) / (PLATE_Z[1] - PLATE_Z[0]))
-                elif n_ == "stand":
-                    uv = trim_uv("stand", ((x * 1.0 if abs(f.normal.y) > abs(f.normal.x) else -co.y) / 0.62 + 0.5) % 1.0, (y - STAND_Y[0]) / 0.09 if y < 0.17 else 0.7)
                 elif n_ == "navy":
                     uv = trim_uv("navy", z / 0.18 + 0.5, (y - 0.45) / 0.12)
-                elif n_ == "rod":
-                    uv = trim_uv("rod", (y + z) / 0.6 % 1.0, 0.5 + (x % 0.012) * 20)
                 elif n_ == "steel":
                     uv = trim_uv("steel", (abs(x) * 2.9 + z * 1.7) % 1.0, (y * 1.9) % 1.0)
                 elif n_ == "skirt":
@@ -387,18 +370,35 @@ def arch(bm, outer, inner, place, deep, name):
     return fs
 
 
-def square_ring(bm, h, c, y):
-    """the stand's outline: a square `h` half across, its corners cut `c`"""
-    pts = [(h - c, h), (h, h - c), (h, c - h), (h - c, -h), (c - h, -h), (-h, c - h), (-h, h - c), (c - h, h)]
-    return [bm.verts.new(P(x, y, z)) for x, z in pts]
-
-
 # ---------------------------------------------------------------- the pail
 bm = new_bm()
 rings = rings_of(bm, PROF, SEG)
 for i, (r0, r1) in enumerate(zip(rings, rings[1:])):
-    for f in band(bm, r0, r1, SEG):
-        f[ZONE] = 4 if i >= INSIDE_FROM else 1
+    if i >= FOOT[1]:
+        for f in band(bm, r0, r1, SEG):
+            f[ZONE] = 4 if i >= INSIDE_FROM else 1
+# (its foot, the two sides at its front (either side of straight before it) left open up to the notch's top; in behind them, the notch: its roof,
+# its back and its two ends, dark. The sides next to them take the notch's top corner into their edge: no crack along it)
+(ra, ya), (rb, yb) = PROF[FOOT[0]], PROF[FOOT[1]]
+step_, rt = 2 * math.pi / SEG, ra + (rb - ra) * (NOTCH["top"] - ya) / (yb - ya)
+at_a = lambda j, r_, y_: bm.verts.new(P(r_ * math.sin(j * step_), y_, r_ * math.cos(j * step_)))      # noqa: E731
+top_, in_t, in_l = ([at_a(j, r_, y_) for j in (-1, 0, 1)] for r_, y_ in ((rt, NOTCH["top"]), (NOTCH["r"], NOTCH["top"]), (NOTCH["r"], 0.0)))
+g0, g1, g2 = rings[0], rings[FOOT[0]], rings[FOOT[1]]
+for k in range(1, SEG - 1):
+    k2 = (k + 1) % SEG
+    own_ = [(g0[k], g0[k2], g1[k2], g1[k]), [g1[k], g1[k2], g2[k2], g2[k]]]
+    if k == 1:
+        own_[1] += [top_[2]]
+    if k == SEG - 2:
+        own_[1].insert(2, top_[0])
+    for q in own_:
+        bm.faces.new(q)[ZONE] = 1
+for j in range(2):
+    bm.faces.new((top_[j], top_[j + 1], g2[j], g2[(j - 1) % SEG]))[ZONE] = 1
+    lay_uv(bm.faces.new((top_[j], in_t[j], in_t[j + 1], top_[j + 1])), "black")
+    lay_uv(bm.faces.new((in_t[j], in_l[j], in_l[j + 1], in_t[j + 1])), "black")
+for j, k in ((0, SEG - 1), (2, 1)):
+    lay_uv(bm.faces.new((top_[j], g1[k], g0[k], in_l[j], in_t[j])), "black")
 for f in ladder_fill(bm, rings[-1]):
     f[ZONE] = 4
 wall_r = lambda y: float(np.interp(y, [PROF[i][1] for i in PANEL], [PROF[i][0] for i in PANEL]))      # noqa: E731
@@ -409,51 +409,17 @@ for sx in (-1, 1):
     at_ = lambda s_, t_, d, sx=sx: (sx * (0.2560 + (0.560 - t_) * math.sin(LEAN) + d * math.cos(LEAN)), 0.560 - (0.560 - t_) * math.cos(LEAN) + d * math.sin(LEAN) * 0.5, s_)      # noqa: E731
     arch(bm, [(-0.074, 0.566), (-0.074, 0.480), (-0.052, 0.458), (0.052, 0.458), (0.074, 0.480), (0.074, 0.566)],
          [(-0.052, 0.566), (-0.052, 0.488), (-0.042, 0.478), (0.042, 0.478), (0.052, 0.488), (0.052, 0.566)], at_, 0.0095, "navy")
-# (the stand: a square of grey plastic, its corners cut, its edges rounded; behind, the block the post stands on, the post, the hinge's cheeks)
-inset = lambda d: (STAND_H - d, STAND_C - d * 0.42)      # noqa: E731
-sr = [square_ring(bm, *inset(d), y) for d, y in ((0.010, STAND_Y[0]), (0.0, STAND_Y[1]), (0.004, STAND_Y[2]), (0.018, STAND_Y[3]))]
-for r0, r1 in zip(sr, sr[1:]):
-    for f in band(bm, r0, r1, 8):
-        lay_uv(f, "stand")
-for f in ladder_fill(bm, sr[0][::-1]):
-    lay_uv(f, "black")
-for f in ladder_fill(bm, sr[-1]):
-    lay_uv(f, "stand")
-add_box(bm, (0.0, 0.118, -0.256), (0.092, 0.092, 0.102), "stand")
-add_box(bm, (0.0, (0.160 + POST["top"]) / 2, (POST["z0"] + POST["z1"]) / 2), (2 * POST["half"], POST["top"] - 0.160, POST["z0"] - POST["z1"]), "steel")
-for sx in (-1, 1):
-    add_box(bm, (sx * 0.0325, 0.577, -0.3115), (0.0085, 0.134, 0.043), "steel")
-# (the slot its pedal's arm comes out of)
-add_box(bm, (0.0, 0.0905, STAND_H - 0.003), (0.066, 0.043, 0.012), "black")
-# (its casters: black tyres, grey hubs, a steel plate each side, each turned as it was left rolling)
-wheels_ = []
-for k, a in enumerate((45, 135, 225, 315)):
-    a = math.radians(a)
-    cx, cz = CASTER_AT * math.copysign(1, math.sin(a)), CASTER_AT * math.copysign(1, math.cos(a))
-    t = math.radians((14, 78, -26, 104)[k])
-    ax = Vector((math.cos(t), 0.0, -math.sin(t)))                              # (its axle)
-    fw = Vector((math.sin(t), 0.0, math.cos(t)))
-    for q in (-1, 1):
-        c_ = Vector((cx, 0.0, cz)) + ax * (q * (CASTER_W / 2 + 0.0035))
-        pts = lambda o, y0, y1, h_: [tuple(c_ + ax * o + fw * (s_ * h_) + Vector((0, y_, 0))) for s_, y_ in ((-1, y0), (1, y0), (1, y1), (-1, y1))]   # noqa: E731,B023
-        solid(bm, pts(0.0018 * q, 0.024, STAND_Y[0] + 0.002, 0.011), pts(-0.0018 * q, 0.024, STAND_Y[0] + 0.002, 0.011), "steel", True)
-    rs = [[bm.verts.new(P(*(Vector((cx, CASTER_R, cz)) + ax * x_ + fw * (CASTER_R * math.sin(2 * math.pi * j / 10)) + Vector((0, CASTER_R * math.cos(2 * math.pi * j / 10), 0))))) for j in range(10)]
-          for x_ in (-CASTER_W / 2, CASTER_W / 2)]
-    for j in range(10):
-        f = bm.faces.new((rs[0][j], rs[0][(j + 1) % 10], rs[1][(j + 1) % 10], rs[1][j]))
-        wheels_.append((f, [trim_uv("tread", u_, v_) for u_, v_ in ((j / 10, 0), ((j + 1) / 10, 0), ((j + 1) / 10, 1), (j / 10, 1))]))
-    for ring_ in rs:
-        for f in ladder_fill(bm, ring_):
-            uvs = []
-            for v_ in f.verts:
-                w_ = Vector((v_.co.x - cx, v_.co.z - CASTER_R, -v_.co.y - cz))
-                uvs.append(trim_uv("wheel", w_.dot(fw) / (2.1 * CASTER_R) + 0.5, w_.y / (2.1 * CASTER_R) + 0.5))
-            wheels_.append((f, uvs))
-wheels_ = [(f, {v_: q for v_, q in zip(f.verts, uvs)}) for f, uvs in wheels_]
+# (the lid's hinge, moulded on under the rim behind: a block run down into the wall under the collar, a cheek each side on it, the lid's arm between)
+side_ = lambda x, pts: [(x, y_, z_) for y_, z_ in pts]      # noqa: E731
+BLOCK = [(0.600, -0.244), (0.600, -0.317), (0.577, -0.317), (0.498, -0.229)]
+CHEEK = [(0.596, -0.285), (0.596, -0.317), (0.643, -0.3135), (0.643, -0.2945)]
+solid(bm, side_(-0.0355, BLOCK), side_(0.0355, BLOCK), "skirt")
+for x0_, x1_ in ((-0.0355, -0.0255), (0.0255, 0.0355)):
+    solid(bm, side_(x0_, CHEEK), side_(x1_, CHEEK), "skirt")
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-# (the pail's open at its foot, down in the stand: which way its faces look told by its rim's underside, not left to be guessed)
+# (the pail's open at its foot, on the ground: which way its faces look told by its wall, not left to be guessed)
 bm.normal_update()
-probe = [f for f in rings[1][0].link_faces if f[ZONE] == 1][0]
+probe = [f for f in rings[PANEL[1]][0].link_faces if f[ZONE] == 1][0]
 c_ = probe.calc_center_median()
 if probe.normal.x * c_.x + probe.normal.y * c_.y < 0:
     own, todo = set(), [probe]
@@ -465,10 +431,6 @@ if probe.normal.x * c_.x + probe.normal.y * c_.y < 0:
         todo += [g for e in f.edges for g in e.link_faces if g not in own]
     bmesh.ops.reverse_faces(bm, faces=list(own))
 paint_uv(bm)
-uv_c = bm.loops.layers.uv.verify()
-for f, by in wheels_:
-    for lp in f.loops:
-        lp[uv_c].uv = by[lp.vert]
 body = link("FoodDrumBody", bm, (M["paint"],))
 body.data.set_sharp_from_angle(angle=math.radians(35))
 
@@ -485,14 +447,14 @@ for f in ladder_fill(bm, lr[0][::-1]):
     f[ZONE] = 4
 for f in ladder_fill(bm, lr[-1]):
     f[ZONE] = 2
-# (the loop on top, the tongue at its front, the arm at its back between the hinge's cheeks, the rod's pin in it)
+# (the loop on top, the tongue at its front, the arm at its back between the hinge's cheeks)
 L_ = LOOP
 arch(bm, [(-L_["foot"], -0.004), (-L_["top"], L_["high"]), (L_["top"], L_["high"]), (L_["foot"], -0.004)],
      [(-L_["foot"] + L_["leg"], -0.004), (-L_["top"] + L_["bar"], L_["high"] - L_["bar"]), (L_["top"] - L_["bar"], L_["high"] - L_["bar"]), (L_["foot"] - L_["leg"], -0.004)],
      lambda s_, t_, d: (s_, LID_FLAT + t_, d * (1.0 - 5.0 * max(0.0, t_ - 0.02))), L_["deep"], "skirt")
 solid(bm, [(-0.044, 0.619, 0.302), (0.044, 0.619, 0.302), (0.044, 0.634, 0.300), (-0.044, 0.634, 0.300)],
       [(-0.062, 0.614, 0.270), (0.062, 0.614, 0.270), (0.062, 0.641, 0.270), (-0.062, 0.641, 0.270)], "skirt", True)
-add_box(bm, (0.0, 0.621, -0.302), (0.046, 0.044, 0.062), "skirt")
+add_box(bm, (0.0, 0.624, -0.2915), (0.046, 0.032, 0.047), "skirt")
 # (the plate the word's on)
 (za, zb), (wa, wb) = PLATE_Z, PLATE_W
 top_ = [bm.verts.new(P(x_, plate_y(z_), z_)) for x_, z_ in ((-wb, zb), (wb, zb), (wa, za), (-wa, za))]
@@ -522,41 +484,39 @@ hinge = P(0.0, HINGE[0], HINGE[1])
 lid.data.transform(Matrix.Translation(-hinge))
 lid.location = hinge
 
-# ---------------------------------------------------------------- (item 1704) the pedal and its rod
-# ("FoodDrumPedal": the pedal and its arm into the stand, its origin on the pivot: the game turns it about x, its front down. "FoodDrumRod": the
-# rod, its origin on its foot pin at the arm's back end, straight up from there; the game puts it there and turns it about x to the lid's pin)
+# ---------------------------------------------------------------- (item 1704) the pedal
+# ("FoodDrumPedal": the pedal and its arm in through the notch, its origin on the pivot: the game turns it about x, its front down)
 bm = new_bm()
 py, pz = PEDAL_PIVOT
 hw, zf, zb_ = PEDAL_HALF, pz + PEDAL_EDGE, pz + PEDAL_BACK_EDGE
-out_ = [(-hw, zb_), (hw, zb_), (hw, zf - 0.026), (hw - 0.026, zf), (-hw + 0.026, zf), (-hw, zf - 0.026)]
+out_ = [(-hw + 0.018, zb_), (hw - 0.018, zb_), (hw, zb_ + 0.018), (hw, zf - 0.026), (hw - 0.026, zf), (-hw + 0.026, zf), (-hw, zf - 0.026), (-hw, zb_ + 0.018)]
+zm_ = (zb_ + zf) / 2
 lo_ = [bm.verts.new(P(x_, py - PEDAL_UNDER, z_)) for x_, z_ in out_]
-hi_ = [bm.verts.new(P(x_ * 0.975, py + PEDAL_TOP, zb_ + (z_ - zb_) * 0.985)) for x_, z_ in out_]
-for f in band(bm, lo_, hi_, 6) + ladder_fill(bm, lo_[::-1]) + ladder_fill(bm, hi_):
+hi_ = [bm.verts.new(P(x_ * 0.965, py + PEDAL_TOP, zm_ + (z_ - zm_) * 0.95)) for x_, z_ in out_]
+for f in band(bm, lo_, hi_, 8) + ladder_fill(bm, lo_[::-1]) + ladder_fill(bm, hi_):
     lay_uv(f, "pedal")
-add_box(bm, (0.0, py, (zb_ + 0.012 + 0.10) / 2), (0.044, 0.012, zb_ + 0.012 - 0.10), "steel")
+NECK, NECK_IN = 0.027, NOTCH["r"] + 0.006
+add_box(bm, (0.0, py, (zb_ + 0.012 + NECK_IN) / 2), (2 * NECK, 0.012, zb_ + 0.012 - NECK_IN), "steel")
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 paint_uv(bm)
 pedal = link("FoodDrumPedal", bm, (M["paint"],), smooth=False)
 piv = P(0.0, py, pz)
 pedal.data.transform(Matrix.Translation(-piv))
 pedal.location = piv
-foot_pin = (py, pz - LEVER_BACK)
-ROD_LEN = math.hypot(TAB_PIN[0] - foot_pin[0], TAB_PIN[1] - foot_pin[1])
-bm = new_bm()
-add_box(bm, (0.0, ROD_LEN * 0.6, 0.0), (ROD_T, ROD_LEN * 0.8, ROD_T), "rod")       # (its foot down in the post, never seen)
-bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-paint_uv(bm)
-rod = link("FoodDrumRod", bm, (M["paint"],), smooth=False)
-rod.location = P(0.0, foot_pin[0], foot_pin[1])
-rod.rotation_euler = (math.atan2(TAB_PIN[1] - foot_pin[1], TAB_PIN[0] - foot_pin[0]), 0.0, 0.0)
-print("FOODDRUM_ROD_LEN", round(ROD_LEN, 4))
-# (clear: the pedal before the stand, its underside off the ground trodden right down (game/service/drumPedal's PEDAL_DOWN, 9.4 degrees: 10 for the
-# check), the arm inside the stand and its block all the way, the rod inside the post)
-assert zb_ - STAND_H > 0.030, "pedal on the stand"
-assert py - PEDAL_UNDER - PEDAL_EDGE * math.sin(math.radians(10)) > 0.015, "pedal on the ground"
-assert py + LEVER_BACK * math.sin(math.radians(10)) + 0.006 < 0.164, "the arm's end out of the stand's block"
-assert POST["z1"] + 0.004 < foot_pin[1] - 0.012 and foot_pin[1] + ROD_T / 2 < POST["z0"] - 0.003, "rod out of the post"
-assert POST["z0"] < -max(r for r, _ in PROF) - 0.002, "post on the rim"
+# (clear: the tread before the foot, its underside off the ground trodden right down (game/service/drumPedal's PEDAL_DOWN, 7.4 degrees: 8 for the
+# check), its arm between the notch's ends and under its roof; the lid's arm over the hinge's block all the way up, its skirt clear of the cheeks)
+assert zb_ - rt > 0.018, "tread on the foot"
+assert py - PEDAL_UNDER - PEDAL_EDGE * math.sin(math.radians(8)) > 0.008, "pedal on the ground"
+assert NOTCH["r"] * math.sin(step_) - NECK > 0.006 and NOTCH["top"] - py - 0.006 > 0.010, "pedal's arm in the notch's side"
+for deg in range(0, 81, 4):
+    a_ = math.radians(deg)
+    turned = lambda d, h: (HINGE[1] + d * math.cos(a_) - h * math.sin(a_), HINGE[0] + d * math.sin(a_) + h * math.cos(a_))      # noqa: E731,B023
+    for d, h in ((-0.015, -0.020), (0.032, -0.020)):
+        z_, y_ = turned(d, h)
+        assert y_ > 0.6015 or z_ > -0.262, ("the lid's arm in the hinge's block", deg, z_, y_)
+    for r_, y0_ in ((0.2660, 0.612), (0.2780, 0.612), (0.2810, 0.636), (0.2700, 0.647)):                  # (its skirt behind, between the cheeks' fronts and over them)
+        z_, y_ = turned(-r_ - HINGE[1], y0_ - HINGE[0])
+        assert not (-0.317 < z_ < -0.285 - max(0.0, y_ - 0.596) / 0.047 * 0.0095 and y_ < 0.643), ("the lid's skirt in the cheeks", deg, r_, z_, y_)
 
 # ---------------------------------------------------------------- the words on it
 # (item 1703, the owner's 「廚餘的文字很糊，看不清。」「然後上面的貼圖也會根據語系做切換。」: upright on its front, read from where people stand, and on
@@ -775,10 +735,15 @@ assert not inside_low, ("lid in the rim", inside_low[:3])
 
 root = bpy.data.objects.new("FoodDrum", None)
 bpy.context.collection.objects.link(root)
-for o in (body, lid, heap):
+for o in (body, lid, heap, pedal):
     o.parent = root
 tris = {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in parts}
 print("FOODDRUM_TRIS", sum(tris.values()), tris)
+# (its reach, for guestbar/foodDrum's FOOD_DRUM: across; back, its lid shut and trodden right open; forward)
+OPEN = Matrix.Rotation(-1.4, 4, "X")
+xs_ = [(o.matrix_world @ v_.co) for o in (body, lid, pedal) for v_ in o.data.vertices]
+back_ = [-(lid.matrix_world @ OPEN @ v_.co).y for v_ in lid.data.vertices]
+print("FOODDRUM_REACH", "x", round(min(w.x for w in xs_), 4), round(max(w.x for w in xs_), 4), "z", round(min(-w.y for w in xs_), 4), round(max(-w.y for w in xs_), 4), "open z", round(min(back_), 4))
 if PREVIEW:
     cam = bpy.data.objects.new("PreviewCam", bpy.data.cameras.new("PreviewCam"))
     bpy.context.collection.objects.link(cam)
