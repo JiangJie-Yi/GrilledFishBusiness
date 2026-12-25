@@ -1,7 +1,7 @@
 // The food waste drum before the shop (item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」): what the customers leave is scraped off their
 // plates into the food bin by the sink (kitchen/Sink's SinkFoodSet); full, its bag's carried out of the front door by the stock keeper and
 // poured out into this drum, the bag folded up and kept for the rubbish (Taiwan's rule, as its collectors take it: the food in, never its
-// plastic bag; guestbar/stocker). A collector's blue drum (blender/fooddrum.py → foodDrum.glb) on the front gravel beside the recycling bins,
+// plastic bag; guestbar/stocker). A restaurant's big blue pail in a pedal stand (blender/fooddrum.py → foodDrum.glb) on the front gravel beside the recycling bins,
 // toward the door, its back on their line: pointed at it says what it is, clicked its lid goes up or down as theirs do; what's been poured in
 // today lies in it, higher with every bag (the collector empties it each night).
 import { memo, useEffect, useMemo, useRef } from 'react'
@@ -24,9 +24,10 @@ import { followLang } from './langPrint'
 const URL = import.meta.env.BASE_URL + 'models/foodDrum.glb'
 useGLTF.preload(URL)
 
-/** its reach (the model's metres, its foot's middle at the origin, its front toward +z): across to its grips' ends, back to its hinge, forward
- * to its lid's lip; the metre's length in the floor's frame it stands in (the recycling bins' beside it: the same world) */
-export const FOOD_DRUM = { x: [-0.276, 0.276] as const, z: [-0.296, 0.29] as const, scale: RECYCLE_CART.scale }
+/** its reach (the model's metres, its foot's middle at the origin, its front toward +z): across to its bails' ends, back to where its lid's
+ * loop comes stood open (its hinge is at 0.334), forward to its lid's tongue; the metre's length in the floor's frame it stands in (the
+ * recycling bins' beside it: the same world) */
+export const FOOD_DRUM = { x: [-0.306, 0.306] as const, z: [-0.385, 0.302] as const, scale: RECYCLE_CART.scale }
 /** how far along from the recycling bins' end toward the door it stands (the floor's units: about the gap between them and the dumpster) */
 const BESIDE = 0.06
 /** where its heap lies (the model's metres, its foot over the drum's floor): none in it, its foot on the floor (hidden); full, 18 cm up */
@@ -63,8 +64,9 @@ export function pourIn(k: number, day: number) {
   FOOD_DRUM_FILL.k = Math.min(1, FOOD_DRUM_FILL.k + Math.max(0, k))
 }
 
-// (Item 1863, the owner's, 2026-12-24: 「廚餘桶造型得加強……材質感、舊化感得出來」: hoops, staves, looped handles, clasps, a seal under a stepped
-// lid, a black dolly on four casters, its wear painted: blender/fooddrum.py. The drum, its lid, the pedal and its rods one picture, one material.)
+// (Item 1930, the owner's 「然後廚餘桶的造型得重作。」: made over as the big blue pail behind every eating house, narrow at its foot, its lid
+// domed in pleats with a loop on top, a bail each side, a label with a fish's bones on its front, in a grey pedal stand on black casters:
+// blender/fooddrum.py. The pail, its lid, the pedal and its rod one picture, one material.)
 /** the model's materials as the room's toon ones (their pictures kept), one for each for as long as the page is open */
 const TOONS = new Map<string, THREE.MeshToonMaterial>()
 function toon(made: THREE.Material) {
@@ -140,8 +142,8 @@ function FoodDrumImpl() {
     const lipOfLid = () => lp ?? (lp = lipOf(lid))
     FOOD_DRUM_LID.lip = (out) => { lid.updateWorldMatrix(true, false); return lid.localToWorld(out.copy(lipOfLid())) }
     FOOD_DRUM_LID.mid = (out) => shutMid(lid, lipOfLid(), out)
-    // (item 1704: the pedal's tread, its middle on top (its own frame: forward of its pivot by its middle's reach, over its 8 mm), as turned)
-    FOOD_DRUM_LID.pedal = pedal ? (out) => { pedal.updateWorldMatrix(true, false); return pedal.localToWorld(out.set(0, 0.004, DRUM_PEDAL.front)) } : null
+    // (item 1704: the pedal's tread, its middle on top (its own frame: forward of its pivot by its middle's reach), as turned)
+    FOOD_DRUM_LID.pedal = pedal ? (out) => { pedal.updateWorldMatrix(true, false); return pedal.localToWorld(out.set(0, DRUM_PEDAL.tread, DRUM_PEDAL.front)) } : null
     return () => { FOOD_DRUM_LID.set = null; FOOD_DRUM_LID.up = () => 0; FOOD_DRUM_LID.lip = null; FOOD_DRUM_LID.mid = null; FOOD_DRUM_LID.pedal = null }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, lid])
@@ -175,7 +177,7 @@ function FoodDrumImpl() {
       if (s.v === 0 && (s.a === 0 || s.a === -LID.stop)) { s.moving = false; s.open = s.a !== 0 }
     }
     lid.rotation.x = s.a
-    // (item 1704: the pedal down as far as the lid's up, its rods from the levers' ends up to the lid's tabs (game/service/drumPedal))
+    // (item 1704: the pedal down as far as the lid's up, its rod from the lever's end up to the lid's pin (game/service/drumPedal))
     if (pedal) pedal.rotation.x = pedalFor(s.a)
     if (rod) { const r = rodAt(s.a); rod.position.y = r.y; rod.position.z = r.z; rod.rotation.x = r.tilt }
   })
