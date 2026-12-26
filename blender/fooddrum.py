@@ -13,18 +13,23 @@ grey stand on four casters, a steel post up its back to its lid's hinge, that re
 round plinth, the pedal in a notch in the front of it (item 1704, 「廚餘桶要有腳踏板」), the lid's hinge a small block moulded on under the rim
 behind; what the pedal works is up inside its double wall, nothing of it to be seen.
 
+What it's made of (item 1944, the owner's 「廚餘桶的標示文字有點過大，可以對標旁邊的，然後可以有點鐵的質感，顏色飽和度淡些。」): the same shape in sheet iron, pressed in
+flutes between two rolled hoops, enamelled a greyed blue: a fine orange peel in the paint, the sheet not quite true, the iron bare and bright on
+the hoops' crests, the rolled rim, the bails, the loop and the tread where hands and feet and the truck take it (no more than daily use makes it: no
+rust). Its sticker is the recycling bins' own beside it (blender/recyclecart.py): the same band, the same letters, the same small line at its foot.
+
 Its nodes, in the game's frame (y up, its front toward +z, its foot's middle at the origin; metres):
 - "FoodDrumBody": the pail (turned on 20 sides, open: its inside down to the floor the food lies on), its foot with the pedal's notch, its
   bails, the hinge's block and cheeks.
 - "FoodDrumLid": its lid, its origin on the hinge's line (along x) behind it.
 - "FoodDrumPedal": the pedal and its arm in through the notch, its origin on the lever's pivot.
-- "FoodDrumWordFront" (item 1703): what's printed on the label on its front, a fish's bones over the word, laid on the pail's faces (the body's
-  child); "FoodDrumWordLid": the word on the plate on its lid (the lid's child). Both words' picture (FoodDrumPrint) has a band for each of the
-  page's languages (zh, ja, en: common.py's LangDecalAtlas); the game shows the page's by the picture's offset (game/world/printLang).
+- "FoodDrumWordFront" (item 1703): the sticker on its front, laid on the pail's faces (the body's child); "FoodDrumWordLid": the card on the plate
+  on its lid (the lid's child). Both in one picture (FoodDrumPrint) with a band for each of the page's languages (zh, ja, en: common.py's
+  lang_stack); the game shows the page's by the picture's offset (game/world/printLang).
 - "FoodDrumHeap": what's in it: a low lumpy heap of scraps (rice, fish, greens, lemon, a chilli), its picture painted flat as the shop's
   cartoon pictures are; its origin at its foot's middle: the game lifts it as it fills (none in it: hidden).
-Its picture (FoodDrumPaint: the pail round and up at the foot, the lid from above, the small parts), its wear as light as everyday use makes it
-(binwear.py; item 1892, the owner's 「舊化感太強了，看起來就像廢墟」); all of it one material.
+Its pictures (FoodDrumPaint: the pail round and up at the foot, the lid from above, the small parts; its relief and what's bare iron the same way),
+its wear as light as everyday use makes it (binwear.py; item 1892, the owner's 「舊化感太強了，看起來就像廢墟」); all of it one material.
 
 Run:
     blender -b --factory-startup --python blender/fooddrum.py -- <project path> [preview.png]
@@ -33,6 +38,7 @@ import math
 import os
 import random
 import sys
+import tempfile
 
 import bmesh
 import bpy
@@ -42,6 +48,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
 import binwear as bw  # noqa: E402
+from textmask import text_mask  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -84,7 +91,7 @@ PLEAT = {6: 0.0065, 7: 0.0045}
 LID_FLAT = 0.6950
 LOOP = dict(foot=0.086, top=0.068, high=0.040, bar=0.018, leg=0.032, deep=0.017)        # (its loop: half its length, how high, its bar's thick, its legs' and half its depth)
 # (the plate the word's on, over the pleats before the loop: z from, to; half its width there; its slope's the pleats')
-PLATE_Z, PLATE_W, SLOPE = (0.118, 0.236), (0.112, 0.139), (0.6925 - 0.6605) / (0.2220 - 0.1180)
+PLATE_Z, PLATE_W, SLOPE = (0.140, 0.212), (0.084, 0.095), (0.6925 - 0.6605) / (0.2220 - 0.1180)
 plate_y = lambda z: 0.6605 + 0.0105 + (0.2220 - z) * SLOPE                      # noqa: E731
 # (the pedal (game/service/drumPedal, the same numbers): its arm on one pivot (y, z) under the pail's floor, the tread's middle PEDAL_FRONT forward
 # of it, its front and back edges, its top and underside over and under the pivot's line, half its width; the lid's hinge (y, z))
@@ -98,17 +105,51 @@ HINGE = (0.628, -0.300)
 PW, PH = 1024, 768
 BAND, BAND_Y0, BAND_Y1 = (8, 4, 1008, 372), 0.0, 0.628
 LID_AT, LID_REACH = (8, 384, 372, 372), 0.310
-TRIM = {"inner": (392, 384, 380, 60), "black": (392, 452, 240, 60), "steel": (640, 452, 132, 60), "navy": (392, 516, 200, 22),
+TRIM = {"inner": (392, 384, 380, 60), "black": (392, 452, 240, 60), "steel": (640, 452, 132, 60), "bail": (392, 516, 200, 22),
         "pedal": (392, 544, 260, 92), "skirt": (392, 644, 616, 24), "plate": (392, 676, 260, 84)}
 PAINT = np.zeros((PH, PW, 3), np.float32) + bw.srgb("#1d1e20")
-BLUE, PALE, MUD, CREAM, INK = bw.srgb("#2c6cc4"), bw.srgb("#dfe8ee"), bw.srgb("#7b6749"), bw.srgb("#f4efe1"), bw.srgb("#1c3f7c")
+# (which way its surface leans, off its own face; how rough it is and how much of it's bare iron: the glTF's green and blue)
+LEANS = np.zeros((PH, PW, 3), np.float32) + np.array((0.5, 0.5, 1.0), np.float32)
+SKIN = np.zeros((PH, PW, 3), np.float32) + np.array((1.0, 0.6, 0.0), np.float32)
+BLUE, PALE, MUD, PAPER, INK = bw.srgb("#546674"), bw.srgb("#dfe8ee"), bw.srgb("#7b6749"), bw.srgb("#f4f2eb"), bw.srgb("#34343a")
+IRON, UNDER = bw.srgb("#aab0b3"), bw.srgb("#3d4a54")       # (the iron rubbed bright; the dark edge of the paint round it)
 SOUP2 = bw.srgb("#5d3a1e")
 RAD = 0.232                              # (its middle radius: metres round it in the picture)
+PAINT_ROUGH, IRON_ROUGH = 0.35, 0.34
+SHEEN = 0.5                             # (the enamel on it: how much of a metal it looks, the iron under it showing in its shine; all the paint, no metal at all, it looked moulded)
 
 
-def lay_in(at, p_):
+def lay_in(at, p_, high=None, step=(1.0, 1.0), rough=None, iron=None, much=1.0, sheen=SHEEN):
+    """a part of its pictures: its colour; its relief (`high`, metres; `step` a pixel's metres across and up), as `much`; how rough; how much of it's bare iron, and the rest a metal by `sheen`"""
     x0, y0, w, h = at
-    PAINT[y0 - 1:y0 + h + 1, x0 - 1:x0 + w + 1] = np.pad(p_, ((1, 1), (1, 1), (0, 0)), mode="edge")
+    spot = (slice(y0 - 1, y0 + h + 1), slice(x0 - 1, x0 + w + 1))
+    grown = lambda q: np.pad(q, ((1, 1), (1, 1)) + ((0, 0),) * (q.ndim - 2), mode="edge")      # noqa: E731
+    PAINT[spot] = grown(p_)
+    if high is not None:
+        gy, gx = np.gradient(high)
+        n_ = np.stack([-gx / step[0] * much, -gy / step[1] * much, np.ones_like(high)], -1)
+        LEANS[spot] = grown((n_ / np.linalg.norm(n_, axis=-1, keepdims=True) * 0.5 + 0.5).astype(np.float32))
+    iron = np.zeros(p_.shape[:2], np.float32) if iron is None else np.clip(iron, 0, 1)
+    rough = np.full(p_.shape[:2], PAINT_ROUGH, np.float32) if rough is None else rough
+    SKIN[spot] = grown(np.stack([np.ones_like(iron), rough * (1 - iron) + IRON_ROUGH * iron, np.maximum(iron, sheen)], -1).astype(np.float32))
+
+
+def bared(pic, m, edge):
+    """the paint worn through to the iron (`m` 0..1), its edge a dark line of what's under the paint (`edge` 0..1 round it)"""
+    return bw.over(bw.over(pic, UNDER, np.clip(edge - m, 0, 1) * 0.55), IRON, m)
+
+
+def worn(d, X, Y, k, wide, much):
+    """(the iron bare along an edge `d` from it, the paint's edge round it): a thin bright line that swells and thins out along it, gone here and there
+    (`much` 0 nearly none of its length, 1 nearly all), at its widest `wide` either side"""
+    n_ = 0.82 * bw.noise(X, Y, 0.085, k, 3) + 0.18 * bw.noise(X, Y, 0.016, k + 7, 2)
+    a_ = np.clip((n_ - 0.66 + 0.36 * much) / 0.34, 0, 1)
+    cover = lambda w_: np.clip((w_ - np.abs(d)) / 0.0022 + 0.45, 0, 1) * bw.ease(0.0, 0.14, a_)      # noqa: E731
+    return cover(wide * a_), cover(wide * a_ + 0.0010)
+
+
+# (the orange peel of sprayed enamel, and the sheet's own dints: metres off true)
+peel = lambda X, Y, k: 0.00020 * bw.noise(X, Y, 0.0085, k, 2) + 0.00110 * bw.noise(X, Y, 0.115, k + 1, 2)      # noqa: E731
 
 
 def trim_uv(name, u, v):
@@ -124,97 +165,146 @@ def rounded(X, Y, cx, cy, hw, hh, r):
 
 # (the pail: X metres round it from its front, - to its left as one faces it)
 X, Y = bw.grid(-math.pi * RAD, math.pi * RAD, BAND_Y0, BAND_Y1, BAND[3], BAND[2])
+PX = (2 * math.pi * RAD / BAND[2], (BAND_Y1 - BAND_Y0) / BAND[3])
 dr = np.zeros(X.shape + (3,), np.float32) + BLUE
 dr = dr * (0.97 + 0.06 * bw.noise(X, Y, 0.14, 1, 4))[..., None]
-dr = bw.faded(dr, X, Y, 2, 0.62, 0.16)
+dr = bw.faded(dr, X, Y, 2, 0.62, 0.14)
 ys = {n_: PROF[i][1] for n_, i in dict(foot=2, wall0=3, wall=4, collar=5, collar1=6, lip=7, lip1=8).items()}
-# (drawn up its wall: ten shallow flutes, each a dark line and a light one beside it, round-ended short of the collar and its foot)
-LABEL = dict(cy=0.302, hw=0.158, hh=0.142, r=0.026)
-card = rounded(X, Y, 0.0, LABEL["cy"], LABEL["hw"], LABEL["hh"], LABEL["r"])
-up = bw.ease(0.120, 0.132, Y) * (1 - bw.ease(0.470, 0.482, Y))
+# (pressed in its wall: ten shallow flutes, round-ended, between two rolled hoops, over the sticker and under it; the seam of its collar)
+HOOPS = (0.1500, 0.4520)
+LABEL = dict(cy=0.301, hw=0.135, hh=0.100, r=0.016)
+up = bw.ease(HOOPS[0] + 0.012, HOOPS[0] + 0.030, Y) * (1 - bw.ease(HOOPS[1] - 0.030, HOOPS[1] - 0.012, Y))
 FLUTES = [(k + 0.5) * 2 * math.pi / 10 for k in range(10)]
 arc = lambda a: ((X / RAD - a + math.pi) % (2 * math.pi) - math.pi) * RAD      # noqa: E731
-dark, light = np.zeros_like(X), np.zeros_like(X)
+high = peel(X, Y, 90)
+dark = np.zeros_like(X)
 for a in FLUTES:
-    for q in (-1, 1):
-        d = arc(a) - q * 0.021
-        dark = np.maximum(dark, 0.40 * up * np.exp(-(d / 0.0026) ** 2))
-        light = np.maximum(light, 0.30 * up * np.exp(-((d - 0.0052) / 0.0026) ** 2))
+    d = np.abs(arc(a))
+    high = high - 0.0034 * up * (1 - bw.ease(0.013, 0.030, d))
+    dark = np.maximum(dark, 0.20 * up * np.exp(-((d - 0.0205) / 0.0055) ** 2))
+for y_ in HOOPS:
+    d = np.abs(Y - y_)
+    high = np.maximum(high, 0.0046 * np.sqrt(np.clip(1 - (d / 0.0085) ** 2, 0, 1)))
+    dark = np.maximum(dark, 0.36 * np.exp(-((d - 0.0105) / 0.0026) ** 2))
 dark = np.maximum(dark, 0.50 * bw.shade(ys["wall"] + 0.002 - Y, 0.018))
 dark = np.maximum(dark, 0.55 * bw.shade(ys["lip"] + 0.001 - Y, 0.012) * (Y > ys["collar"]))
 dark = np.maximum(dark, 0.46 * bw.shade(Y - ys["wall0"], 0.014))
 dark = np.maximum(dark, 0.34 * bw.shade(Y, 0.016))
-dr = bw.over(dr * (1 - dark)[..., None], PALE, light)
-# (washed down: limescale's pale runs, faint; rubbed paler where the collar and the lip are rolled and taken hold of; scored a little)
+dr = dr * (1 - dark)[..., None]
+# (washed down: limescale's pale runs, faint; the iron bare where the hoops, the collar, the rim and the foot are knocked and rubbed; scored a little)
 run = np.maximum(bw.rain(X, Y, ys["collar"], 6, 0.22, 0.012, 0.44), 0.8 * bw.rain(X, Y, ys["lip"], 7, 0.05, 0.012, 0.42))
-dr = bw.over(dr, bw.srgb("#b4c6d6"), run * 0.16)
-rub = np.zeros_like(X)
-for q, (yy, wide, much) in enumerate(((0.512, 0.005, 0.34), (0.606, 0.007, 0.48), (0.0965, 0.005, 0.40))):
-    rub = np.maximum(rub, bw.rubbed(Y - yy, X, Y, 20 + q, wide, much))
-rub = np.maximum(rub, 0.7 * bw.scratches(X, Y, 30, 16, (-0.7, 0.7, 0.15, 0.56), (0.015, 0.06), 0.0010))
-dr = bw.over(dr, BLUE * 0.45 + PALE * 0.55, 0.50 * rub)
-# (the label on its front: a cream card stuck round it, a blue line inside its edge; its corner a little dirty)
-lab = np.zeros_like(dr) + CREAM
-lab = lab * (0.975 + 0.05 * bw.noise(X, Y, 0.10, 40, 4))[..., None]
-lab = bw.over(lab, INK, (np.abs(card + 0.0095) < 0.0024).astype(np.float32))
-lab = bw.over(lab, MUD, 0.20 * bw.ease(0.52, 0.72, bw.noise(X, Y, 0.09, 41, 4)) * bw.ease(0.24, 0.17, Y))
-dr = dr * (1 - 0.45 * np.exp(-np.clip(card, 0, None) / 0.004) * (card >= 0))[..., None]
-dr = np.where((card < 0)[..., None], lab, dr)
-dr = bw.over(dr, MUD, bw.mud(X, Y, 31, 0.08, 0.36))
-lay_in(BAND, dr)
+dr = bw.over(dr, bw.srgb("#b9c4cb"), run * 0.13)
+bare, brim = np.zeros_like(X), np.zeros_like(X)
+for q, (yy, wide, much) in enumerate(((HOOPS[0], 0.0042, 0.72), (HOOPS[1], 0.0048, 0.95), (0.5115, 0.0030, 0.40), (0.6010, 0.0060, 0.95), (0.0960, 0.0036, 0.55), (0.0040, 0.0040, 0.60))):
+    m_, e_ = worn(Y - yy, X, Y, 20 + q, wide, much)
+    bare, brim = np.maximum(bare, m_), np.maximum(brim, e_)
+cut_ = bw.scratches(X, Y, 30, 18, (-0.7, 0.7, 0.13, 0.56), (0.015, 0.055), 0.0009)
+bare = np.maximum(bare, 0.75 * cut_)
+# (the bails' two feet: the paint gone from the collar where they swing against it)
+for sx in (-1, 1):
+    d = np.hypot((np.abs(arc(sx * math.pi / 2)) - 0.066) / 1.0, (Y - 0.545) / 1.7)
+    m_ = bw.ease(0.012, 0.006, d + 0.006 * bw.noise(X, Y, 0.02, 45, 3))
+    bare, brim = np.maximum(bare, m_), np.maximum(brim, bw.ease(0.0145, 0.0085, d + 0.006 * bw.noise(X, Y, 0.02, 45, 3)))
+dr = bared(dr, bare, brim)
+dust = bw.mud(X, Y, 31, 0.08, 0.34)
+dr = bw.over(dr, MUD, dust)
+lay_in(BAND, dr, high - 0.00022 * bare, PX, PAINT_ROUGH + 0.10 * (bw.noise(X, Y, 0.06, 47, 4) - 0.5) + 0.12 * run + 0.45 * dust, bare * (1 - dust))
 
-# (the lid from above: a little dust, its ledge dark under the pleats' foot, the pleats' valleys darker, rubbed on its brim)
+# (the lid from above: a little dust, its ledge dark under the pleats' foot, the pleats' valleys darker, the iron bare on its brim and here and there along a ridge)
 X, Z = bw.grid(-LID_REACH, LID_REACH, -LID_REACH, LID_REACH, LID_AT[3], LID_AT[2])      # (up the picture: toward its back)
 F, R_ = -Z, np.hypot(X, Z)
 ld = np.zeros(X.shape + (3,), np.float32) + BLUE * 1.04
 ld = ld * (0.98 + 0.04 * bw.noise(X, Z, 0.16, 50, 4))[..., None]
 turn = (np.arctan2(X, F) / (2 * math.pi) * SEG) % 2.0                                  # (0 on a pleat's ridge, 1 in its valley, 2 the next ridge)
 fold = np.clip((R_ - 0.110) / 0.02, 0, 1) * np.clip((0.236 - R_) / 0.014, 0, 1)
-ld *= (1 - 0.30 * fold * np.exp(-((turn - 1.0) / 0.13) ** 2))[..., None]
-ridge = fold * np.exp(-(np.minimum(turn, 2 - turn) / 0.09) ** 2)
-ld = bw.over(ld, PALE, 0.26 * ridge * (0.4 + 0.6 * bw.ease(0.35, 0.6, bw.noise(X, Z, 0.05, 55, 3))))
-ld = bw.over(ld, bw.srgb("#cfd9df"), 0.11 * bw.ease(0.38, 0.68, bw.noise(X, Z, 0.2, 51, 4)))
-ld *= (1 - np.maximum(0.40 * bw.shade(R_ - 0.2385, 0.008), 0.30 * np.exp(-((R_ - 0.1045) / 0.004) ** 2)))[..., None]
-ld = bw.over(ld, BLUE * 0.45 + PALE * 0.55, 0.50 * bw.rubbed(R_ - 0.268, X, Z, 53, 0.005, 0.48))
-ld = bw.over(ld, PALE, 0.35 * bw.scratches(X, Z, 57, 10, (-0.2, 0.2, -0.2, 0.2), (0.02, 0.08), 0.0010))
-lay_in(LID_AT, ld)
-# (the lid's skirt, its loop and its tongue: the blue, rubbed here and there)
+ld *= (1 - 0.24 * fold * np.exp(-((turn - 1.0) / 0.13) ** 2))[..., None]
+ld = bw.over(ld, bw.srgb("#cfd9df"), 0.09 * bw.ease(0.38, 0.68, bw.noise(X, Z, 0.2, 51, 4)))
+ld *= (1 - np.maximum(0.32 * bw.shade(R_ - 0.2410, 0.015), 0.24 * np.exp(-((R_ - 0.1045) / 0.006) ** 2)))[..., None]
+bare, brim = worn(R_ - 0.2705, X, Z, 53, 0.0056, 0.95)
+ridge = fold * np.minimum(turn, 2 - turn) * R_ * 2 * math.pi / SEG                      # (how far off its ridge, metres)
+m_, e_ = worn(np.where(fold > 0.6, ridge, 1.0), X, Z, 55, 0.0020, 0.55)
+bare, brim = np.maximum(bare, m_), np.maximum(brim, e_)
+bare = np.maximum(bare, 0.75 * bw.scratches(X, Z, 57, 12, (-0.2, 0.2, -0.2, 0.2), (0.02, 0.07), 0.0009))
+lay_in(LID_AT, bared(ld, bare, brim), peel(X, Z, 92) - 0.00022 * bare, (2 * LID_REACH / LID_AT[2],) * 2,
+       PAINT_ROUGH + 0.03 + 0.12 * (bw.noise(X, Z, 0.07, 58, 4) - 0.5), bare)
+# (the lid's skirt, its loop and its tongue: the paint, gone along the skirt's edge and off the loop's bar where it's lifted by, at the strip's top)
 X, Y = bw.grid(-0.8, 0.8, 0, 0.05, TRIM["skirt"][3], TRIM["skirt"][2])
 sk = np.zeros(X.shape + (3,), np.float32) + BLUE * 0.99
 sk = sk * (0.98 + 0.04 * bw.noise(X, Y, 0.12, 60, 3))[..., None]
-lay_in(TRIM["skirt"], bw.over(sk, BLUE * 0.45 + PALE * 0.55, 0.45 * bw.rubbed(Y - 0.030, X, Y, 61, 0.005, 0.34)))
+m_, e_ = worn(Y - 0.026, X, Y, 61, 0.0036, 0.62)
+held = np.exp(-(X / 0.052) ** 6) * bw.ease(0.0395, 0.0440, Y) * bw.ease(0.34, 0.46, bw.noise(X, Y, 0.030, 62, 4) + 0.10)
+lay_in(TRIM["skirt"], bared(sk, np.maximum(m_, held), np.maximum(e_, held)), iron=np.maximum(m_, held))
 X, Y = bw.grid(0, 1.4, 0, 1, 60, 380)
-inn = (np.zeros(X.shape + (3,), np.float32) + bw.srgb("#1f4a86")) * np.select([Y > 0.7, Y > 0.35], [1.0, 0.78], 0.58)[..., None].astype(np.float32)
-lay_in(TRIM["inner"], bw.over(inn, SOUP2, 0.30 * bw.ease(0.42, 0.6, bw.noise(X, Y * 0.25, 0.1, 63, 4)) * (1.1 - 0.6 * Y)))
+inn = (np.zeros(X.shape + (3,), np.float32) + bw.srgb("#5c676e")) * np.select([Y > 0.7, Y > 0.35], [1.0, 0.78], 0.58)[..., None].astype(np.float32)
+lay_in(TRIM["inner"], bw.over(inn, SOUP2, 0.30 * bw.ease(0.42, 0.6, bw.noise(X, Y * 0.25, 0.1, 63, 4)) * (1.1 - 0.6 * Y)), rough=np.full(X.shape, 0.62, np.float32), iron=np.full(X.shape, 0.35, np.float32), sheen=0)
 X, Y = bw.grid(0, 0.8, 0, 0.2, 60, 240)
 bk = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#242527")
-lay_in(TRIM["black"], bw.over(bk, bw.srgb("#6d6e70"), 0.25 * bw.scratches(X, Y, 65, 8, (0, 0.8, 0, 0.2), (0.02, 0.09))))
+lay_in(TRIM["black"], bw.over(bk, bw.srgb("#6d6e70"), 0.25 * bw.scratches(X, Y, 65, 8, (0, 0.8, 0, 0.2), (0.02, 0.09))), rough=np.full(X.shape, 0.75, np.float32), sheen=0)
 X, Y = bw.grid(0, 0.3, 0, 0.14, 60, 132)
 stl = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#a9afb3")
 stl = bw.over(stl, bw.srgb("#878e92"), 0.25 * bw.ease(0.56, 0.68, bw.noise(X, Y, 0.035, 66, 4)))
-lay_in(TRIM["steel"], bw.over(stl, bw.srgb("#e2e5e6"), 0.40 * bw.scratches(X, Y, 67, 6, (0, 0.3, 0, 0.14), (0.02, 0.06))))
-# (the pedal: the pail's blue, four black rubber ribs across its tread, worn where feet go)
+lay_in(TRIM["steel"], bw.over(stl, bw.srgb("#e2e5e6"), 0.40 * bw.scratches(X, Y, 67, 6, (0, 0.3, 0, 0.14), (0.02, 0.06))), iron=np.full(X.shape, 0.92, np.float32))
+# (the pedal: the pail's paint, four black rubber ribs across its tread; the paint gone between them where feet go, and along its front edge)
 PEDAL_LONG = PEDAL_EDGE - PEDAL_BACK_EDGE
 X, Y = bw.grid(-0.1, 0.1, 0, PEDAL_LONG, 92, 260)
 pd = np.zeros(X.shape + (3,), np.float32) + BLUE * 0.96
 bar_ = rounded(X, (Y - 0.009) % 0.0165, 0.0, 0.00825, 0.060, 0.0050, 0.0046)
 on_ = (Y > 0.009) & (Y < 0.009 + 4 * 0.0165)
-pd = np.where(((bar_ < 0) & on_)[..., None], bw.srgb("#232427"), pd)
-lay_in(TRIM["pedal"], bw.over(pd, BLUE * 0.4 + PALE * 0.6, 0.35 * ((bar_ > 0) | ~on_) * np.exp(-((X - 0.02) / 0.06) ** 4) * bw.ease(0.4, 0.6, bw.noise(X, Y, 0.03, 71, 3))))
+rib = (bar_ < 0) & on_
+feet = np.exp(-((X - 0.012) / 0.052) ** 4) * bw.ease(0.36, 0.56, bw.noise(X, Y, 0.026, 71, 4) + 0.06)
+m_, e_ = worn(Y - 0.0035, X, Y, 73, 0.0030, 0.80)
+bare = np.maximum(feet, m_) * ~rib
+pd = np.where(rib[..., None], bw.srgb("#232427"), bared(pd, bare, np.maximum(feet, e_)))
+lay_in(TRIM["pedal"], pd, rough=np.where(rib, 0.8, PAINT_ROUGH).astype(np.float32), iron=bare, sheen=np.where(rib, 0, SHEEN))
+# (the bails: bent iron rod, zinc-grey, brightest where a hand's round them)
 X, Y = bw.grid(-0.09, 0.09, 0, 0.05, 22, 200)
-gp = np.zeros(X.shape + (3,), np.float32) + INK * 1.05
-lay_in(TRIM["navy"], bw.over(gp, INK * 0.5 + PALE * 0.5, 0.30 * np.exp(-(X / 0.055) ** 4) * bw.ease(0.4, 0.62, bw.noise(X, Y, 0.02, 72, 4))))
-# (the plate on its lid: cream, a blue line inside its edge)
+gp = np.zeros(X.shape + (3,), np.float32) + bw.srgb("#8b9296")
+gp = bw.over(gp, bw.srgb("#6f777b"), 0.45 * bw.ease(0.45, 0.65, bw.noise(X, Y, 0.022, 74, 4)))
+lay_in(TRIM["bail"], bw.over(gp, IRON, 0.75 * np.exp(-(X / 0.045) ** 4)), rough=np.full(X.shape, 0.42, np.float32), iron=np.full(X.shape, 0.95, np.float32))
+# (the plate on its lid, under its card)
 X, Y = bw.grid(-0.139, 0.139, 0, 0.126, 84, 260)
-pl = np.zeros(X.shape + (3,), np.float32) + CREAM
-edge = np.minimum(np.minimum(Y, 0.126 - Y), (0.139 - 0.027 * Y / 0.126) - np.abs(X))
-pl = pl * (0.98 + 0.04 * bw.noise(X, Y, 0.08, 85, 3))[..., None]
-lay_in(TRIM["plate"], bw.over(pl, INK, (np.abs(edge - 0.0075) < 0.0017).astype(np.float32)))
-PAINT_PIC = image("FoodDrumPaint", np.clip(PAINT, 0, 1).astype(np.float32))
+lay_in(TRIM["plate"], np.zeros(X.shape + (3,), np.float32) + PAPER)
+
+
+def kept(name, q, data, fine):
+    """a picture as it goes out (a WebP already, `fine` its quality: the exporter hands it on as it is; at the exporter's own the orange peel was gone)"""
+    raw = image(name + "_raw", np.clip(q, 0, 1).astype(np.float32), data=data)
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, name + ".webp")
+        raw.filepath_raw, raw.file_format = path, "WEBP"
+        raw.save(quality=fine)
+        bpy.data.images.remove(raw)
+        img = bpy.data.images.load(path)
+        img.name = name
+        if data:
+            img.colorspace_settings.name = "Non-Color"
+        img.pack()
+    return img
+
+
+def iron_paint():
+    """its material: its colours, its relief, and how rough and how much bare iron it is (one picture: the glTF's green and blue)"""
+    m = bpy.data.materials.new("FoodDrumPaint")
+    m.use_nodes = True
+    nt = m.node_tree
+    b_ = nt.nodes["Principled BSDF"]
+    half = lambda q: q.reshape(PH // 2, 2, PW // 2, 2, -1).mean(axis=(1, 3))      # noqa: E731
+    pics = [nt.nodes.new("ShaderNodeTexImage") for _ in range(3)]
+    for n_, (name, q, data, fine) in zip(pics, (("FoodDrumPaint", PAINT, False, 82), ("FoodDrumRelief", LEANS, True, 92), ("FoodDrumSkin", half(SKIN), True, 82))):
+        n_.image = kept(name, q, data, fine)
+    nt.links.new(pics[0].outputs["Color"], b_.inputs["Base Color"])
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    nt.links.new(pics[1].outputs["Color"], nm.inputs["Color"])
+    nt.links.new(nm.outputs["Normal"], b_.inputs["Normal"])
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    nt.links.new(pics[2].outputs["Color"], sep.inputs["Color"])
+    nt.links.new(sep.outputs["Green"], b_.inputs["Roughness"])
+    nt.links.new(sep.outputs["Blue"], b_.inputs["Metallic"])
+    return m
+
 
 M = {
-    "paint": pbr("FoodDrumPaint", (1, 1, 1), tex=PAINT_PIC, rough=0.55),
-    "ink": pbr("FoodDrumInk", tuple(float(c) for c in bw.to_lin(INK)), rough=0.7),
+    "paint": iron_paint(),
 }
 parts = []
 
@@ -303,8 +393,8 @@ def paint_uv(bm):
                     uv = trim_uv("pedal", x / 0.2 + 0.5, (PEDAL_PIVOT[1] + PEDAL_EDGE - z) / PEDAL_LONG)
                 elif n_ == "plate":
                     uv = trim_uv("plate", x / 0.278 + 0.5, (PLATE_Z[1] - z) / (PLATE_Z[1] - PLATE_Z[0]))
-                elif n_ == "navy":
-                    uv = trim_uv("navy", z / 0.18 + 0.5, (y - 0.45) / 0.12)
+                elif n_ == "bail":
+                    uv = trim_uv("bail", z / 0.18 + 0.5, (y - 0.45) / 0.12)
                 elif n_ == "steel":
                     uv = trim_uv("steel", (abs(x) * 2.9 + z * 1.7) % 1.0, (y * 1.9) % 1.0)
                 elif n_ == "skirt":
@@ -408,7 +498,7 @@ LEAN = math.radians(24)
 for sx in (-1, 1):
     at_ = lambda s_, t_, d, sx=sx: (sx * (0.2560 + (0.560 - t_) * math.sin(LEAN) + d * math.cos(LEAN)), 0.560 - (0.560 - t_) * math.cos(LEAN) + d * math.sin(LEAN) * 0.5, s_)      # noqa: E731
     arch(bm, [(-0.074, 0.566), (-0.074, 0.480), (-0.052, 0.458), (0.052, 0.458), (0.074, 0.480), (0.074, 0.566)],
-         [(-0.052, 0.566), (-0.052, 0.488), (-0.042, 0.478), (0.042, 0.478), (0.052, 0.488), (0.052, 0.566)], at_, 0.0095, "navy")
+         [(-0.052, 0.566), (-0.052, 0.488), (-0.042, 0.478), (0.042, 0.478), (0.052, 0.488), (0.052, 0.566)], at_, 0.0095, "bail")
 # (the lid's hinge, moulded on under the rim behind: a block run down into the wall under the collar, a cheek each side on it, the lid's arm between)
 side_ = lambda x, pts: [(x, y_, z_) for y_, z_ in pts]      # noqa: E731
 BLOCK = [(0.600, -0.244), (0.600, -0.317), (0.577, -0.317), (0.498, -0.229)]
@@ -519,47 +609,20 @@ for deg in range(0, 81, 4):
         assert not (-0.317 < z_ < -0.285 - max(0.0, y_ - 0.596) / 0.047 * 0.0095 and y_ < 0.643), ("the lid's skirt in the cheeks", deg, r_, z_, y_)
 
 # ---------------------------------------------------------------- the words on it
-# (item 1703, the owner's 「廚餘的文字很糊，看不清。」「然後上面的貼圖也會根據語系做切換。」: upright on its front, read from where people stand, and on
-# its lid; each in Chinese, Japanese and English, one picture with a band for each (common.py's LangDecalAtlas), the game showing the page's
-# (game/world/printLang). Item 1930: blue on cream, a label round its front with a fish's bones over the word, a plate on its lid sloped to
-# whoever stands before it; before, white letters straight on the blue)
-PRINT = LangDecalAtlas("FoodDrumPrint", ppm=2050, size=(1024, 1536), bold=0.8)
-FONT_ZH = "C:/Windows/Fonts/msjhbd.ttc"
-FONT_JA = "C:/Windows/Fonts/YuGothB.ttc"
-FONT_EN = "C:/Windows/Fonts/arialbd.ttf"
-FONTS = {k: (bpy.data.fonts.load(f) if os.path.exists(f) else None) for k, f in (("zh", FONT_ZH), ("ja", FONT_JA), ("en", FONT_EN))}
-FONTS["ja"] = FONTS["ja"] or FONTS["zh"]
-FONTS["en"] = FONTS["en"] or FONTS["zh"]
-# (its word in each: the collectors' own on a Taiwan drum, a Japanese shop's, and English's; English's on two lines, its letters smaller)
-WORD = {"zh": ("廚餘", 1.0), "ja": ("生ごみ", 0.8), "en": ("FOOD\nWASTE", 0.5)}
-
-
-def text_obj(name, body_, size, width, height, font, at, upright):
-    """a text made mesh, its middle at `at` (the game's frame), white: lying on the lid's top read from before it (its top toward the back),
-    or `upright` standing in the plane square to +z (read from before it); no wider than `width` nor taller than `height`"""
-    bpy.ops.object.text_add(location=at)
-    t = active()
-    t.data.body = body_
-    t.data.size = size
-    t.data.space_line = 0.85
-    t.data.align_x = "CENTER"
-    t.data.align_y = "CENTER"
-    t.data.extrude = 0.0
-    t.data.resolution_u = 10
-    if font:
-        t.data.font = font
-    if upright:
-        t.rotation_euler = (math.radians(90), 0.0, 0.0)
-    bpy.ops.object.convert(target="MESH")
-    t = active()
-    k = min(1.0, width / max(1e-6, t.dimensions.x), height / max(1e-6, t.dimensions.y))
-    if k < 1.0:
-        t.scale = (t.scale.x * k, t.scale.y * k, t.scale.z)
-        apply_scale(t)
-    t.name = name
-    t.data.materials.clear()
-    t.data.materials.append(M["ink"])
-    return t
+# (item 1703, the owner's 「廚餘的文字很糊，看不清。」「然後上面的貼圖也會根據語系做切換。」: on its front, read from where people stand, and on its
+# lid; in Chinese, Japanese and English, one picture with a band for each (common.py's lang_stack), the game showing the page's
+# (game/world/printLang). Item 1944, 「標示文字有點過大，可以對標旁邊的」: one more of the recycling bins' stickers beside it (blender/recyclecart.py's:
+# 20 cm tall, the word white on a band of its colour, 5 cm letters, a small line along its foot), narrower for the pail's round front; before, a word 13 cm tall
+# under a fish as big, another 10 cm tall on its lid)
+SPPM = 1700                                                                    # (a sticker's pixels a metre)
+ST_W, ST_H = round(2 * LABEL["hw"] * SPPM), round(2 * LABEL["hh"] * SPPM)       # 459 x 340
+LD_W, LD_H = 316, 122                                                          # (the lid's card: 18.6 by 7.2 cm)
+BAND_H = 340
+ROW_W = ST_W + 8 + LD_W + 8
+WORD = {"zh": ("廚餘", "廚餘", "請瀝乾水分，不連袋子一起倒"), "ja": ("生ごみ", "生ごみ", "水をよく切り、袋は入れないでください"),
+        "en": ("FOOD WASTE", "FOOD WASTE", "Drain well. No plastic bags")}
+FOOD = bw.srgb("#7a5433")                                                      # (its colour among theirs, blue, orange and green: a compost brown)
+LETTER = {"zh": 0.046, "ja": 0.045, "en": 0.036}                               # (as tall as theirs come out: 5 cm type)
 
 
 def fish_bones(W):
@@ -577,40 +640,89 @@ def fish_bones(W):
         for s_ in (-1, 1):
             out.append([(x_ - 0.0048, 0.0), (x_ + 0.0048, 0.0), (x_ + 0.0125, s_ * l_), (x_ + 0.0045, s_ * l_)])
     for s_ in (-1, 1):
-        out.append([(0.070, 0.0), (0.078, s_ * 0.004), (0.100, s_ * 0.030), (0.089, s_ * 0.006)])             # (its tail)
+        out.append([(0.066, 0.0), (0.094, s_ * 0.029), (0.107, s_ * 0.030), (0.084, 0.0)])                    # (its tail)
     return [[(a * k, b * k) for a, b in q] for q in out]
 
 
-def lang_texts(name, size, width, height, at, upright, bones=None, down=0.0):
-    """the word in each language, `down` below its place; `bones`: a fish's bones that long, that far over it"""
-    out = []
-    for l in LANGS:
-        t = text_obj(name, WORD[l][0], size * WORD[l][1], width, height, FONTS[l], at, upright)
-        t.data.materials.clear()
-        t.data.materials.append(M["ink"])
-        if bones:
-            b = bmesh.new()
-            b.from_mesh(t.data)
-            for v_ in b.verts:
-                v_.co.y -= down
-            for q in fish_bones(bones[0]):
-                b.faces.new([b.verts.new((x_, y_ + bones[1], 0.0)) for x_, y_ in q])
-            b.to_mesh(t.data)
-            b.free()
-        out.append(t)
-    return out
 
 
-# (the lid's: on its plate, sloped as it is)
-zm = (PLATE_Z[0] + PLATE_Z[1]) / 2 + 0.001
-lid_texts = lang_texts("FoodDrumWordLid", 0.112, 0.212, 0.092, P(0.0, plate_y(zm), zm), False)
-for t in lid_texts:
-    t.rotation_euler = (math.atan(SLOPE), 0.0, 0.0)
-lid_slot = PRINT.add_lang(lid_texts, lift=0.0012)
-# (the front's: on the label, laid on the pail's faces by front_print below)
+def filled(h, w, polys, ss=3):
+    """flat shapes (each a list of points round it, px, none of them hollowed) filled into an (h, w) mask"""
+    m = np.zeros((h * ss, w * ss), np.float32)
+    for q in polys:
+        t = np.array(q, np.float32) * ss
+        x0, x1 = int(max(0, t[:, 0].min() - 1)), int(min(w * ss, t[:, 0].max() + 2))
+        y0, y1 = int(max(0, t[:, 1].min() - 1)), int(min(h * ss, t[:, 1].max() + 2))
+        gx, gy = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
+        d = [(t[(k + 1) % len(t), 0] - t[k, 0]) * (gy - t[k, 1]) - (t[(k + 1) % len(t), 1] - t[k, 1]) * (gx - t[k, 0]) for k in range(len(t))]
+        m[y0:y1, x0:x1] = np.maximum(m[y0:y1, x0:x1], np.logical_or(np.all([v >= 0 for v in d], 0), np.all([v <= 0 for v in d], 0)))
+    return m.reshape(h, ss, w, ss).mean(axis=(1, 3))
+
+
+def card(w, h, r):
+    """a sticker's paper (its rows from its foot up) and how far in from its edge each pixel is"""
+    gx, gy = np.meshgrid(np.arange(w) + 0.5, np.arange(h) + 0.5)
+    return np.zeros((h, w, 3), np.float32) + PAPER, -rounded(gx, gy, w / 2, h / 2, w / 2, h / 2, r), gx, gy
+
+
+def aged(st, inside, k):
+    """a sticker that's been out in the weather (recyclecart.py's `worn`): a shade bleached and yellowed, a touch of dust along its edge, a fine score"""
+    h, w = st.shape[:2]
+    gx, gy = bw.grid(0, w / SPPM, 0, h / SPPM, h, w)
+    f = 0.09 * (0.6 + 0.8 * bw.noise(gx, gy, 0.16, k, 3))[..., None]
+    st = st * (1 - f) + (st.mean(-1, keepdims=True) * 0.45 + bw.srgb("#efe9d8") * 0.55) * f
+    st = bw.over(st, bw.srgb("#d8c79c"), 0.12 * bw.ease(0.4, 0.75, bw.noise(gx, gy, 0.09, k + 1, 4)))
+    st = bw.over(st, bw.srgb("#6d614c"), 0.24 * np.exp(-np.clip(inside, 0, None) / SPPM / 0.005) * bw.ease(0.3, 0.6, bw.noise(gx, gy, 0.03, k + 2, 4)))
+    return bw.over(st, bw.srgb("#f3f0e6"), 0.45 * bw.scratches(gx, gy, k + 4, 3, (0.02, w / SPPM - 0.02, 0.01, h / SPPM - 0.01), (0.02, 0.07), 0.0009)), np.clip(inside / 1.6 + 0.2, 0, 1)
+
+
+def front_sticker(lang):
+    """its sticker: the band and its word; a fish picked clean, and a tied bag in a ring struck out; what to do first along its foot"""
+    w, h, q = ST_W, ST_H, SPPM
+    st, inside, gx, gy = card(w, h, LABEL["r"] * q)
+    word, _, note = WORD[lang]
+    st = bw.over(st, FOOD, np.clip(1.0 - np.abs(inside - 9.0) / 3.4 + 0.5, 0, 1))
+    foot = h - 0.064 * q
+    st = bw.over(st, FOOD, np.clip(gy - foot, 0, 1))
+    st = bw.over(st, (1, 1, 1), text_mask(h, w, word, LANG_FONTS[lang], w / 2, (foot + h - 4) / 2, LETTER[lang] * q, w - 0.036 * q))
+    mid = (foot + 0.036 * q) / 2
+    bones = [[(w * 0.355 + a_ * q, mid + b_ * q) for a_, b_ in p_] for p_ in fish_bones(0.128)]
+    st = bw.over(st, FOOD, filled(h, w, bones))
+    # (the bag: round-bellied, its neck tied, two ears; the ring round it and the stroke through it)
+    bx, by, r_ = w * 0.785, mid, 0.0385 * q
+    u_, v_ = (gx - bx) / q, (gy - by) / q
+    belly = np.hypot(u_ / 0.0185, (v_ + 0.0065) / (0.0165 + 0.0040 * (v_ > -0.0065))) - 1
+    neck = np.abs(u_) - 0.0040 - 0.55 * np.abs(v_ - 0.0155)
+    bag = np.maximum(np.clip(0.5 - belly * 0.017 * q, 0, 1), np.clip(0.5 - neck * q, 0, 1) * (v_ > 0.0095) * (v_ < 0.0235))
+    st = bw.over(st, FOOD, bag * 0.85)
+    slash = np.abs((u_ - v_) / math.sqrt(2)) * q
+    st = bw.over(st, PAPER, np.clip(0.0052 * q - slash, 0, 1) * (np.hypot(u_, v_) * q < r_))
+    st = bw.over(st, bw.srgb("#b23a2c"), np.maximum(np.clip(0.0029 * q - np.abs(np.hypot(u_, v_) * q - r_) + 0.5, 0, 1), np.clip(0.0027 * q - slash + 0.5, 0, 1) * (np.hypot(u_, v_) * q < r_)))
+    st = bw.over(st, INK, text_mask(h, w, note, LANG_FONTS[lang], w / 2, 0.0185 * q, 0.0142 * q, w - 0.036 * q))
+    return aged(st, inside, 340)
+
+
+def lid_card(lang):
+    """the card on its lid: the word alone, as tall as the sticker's, a line of its colour inside its edge"""
+    w, h, q = LD_W, LD_H, SPPM
+    st, inside, gx, gy = card(w, h, 0.006 * q)
+    st = bw.over(st, FOOD, np.clip(1.0 - np.abs(inside - 8.0) / 2.6 + 0.5, 0, 1))
+    st = bw.over(st, FOOD, text_mask(h, w, WORD[lang][1], LANG_FONTS[lang], w / 2, h / 2, LETTER[lang] * q, w - 0.030 * q))
+    return aged(st, inside, 360)
+
+
+rows, sheer = [], []
+for l_ in LANGS:
+    row, see = np.zeros((BAND_H, ROW_W, 3), np.float32) + PAPER, np.zeros((BAND_H, ROW_W), np.float32)
+    row[0:ST_H, 0:ST_W], see[0:ST_H, 0:ST_W] = front_sticker(l_)
+    row[8:8 + LD_H, ST_W + 8:ST_W + 8 + LD_W], see[8:8 + LD_H, ST_W + 8:ST_W + 8 + LD_W] = lid_card(l_)
+    rows.append(row)
+    sheer.append(see)
+PRINT_PIC = image("FoodDrumPrint", np.clip(lang_stack(rows), 0, 1).astype(np.float32), alpha=lang_stack(sheer))
+M["print"] = pbr("FoodDrumPrint", (1, 1, 1), tex=PRINT_PIC, rough=0.5, blend=True)
+print("FOODDRUM_PRINT", ROW_W, 3 * BAND_H)
 FRONT_Y = LABEL["cy"]
-front_slot = PRINT.add_lang(lang_texts("FoodDrumWordFront", 0.150, 0.240, 0.128, P(0.0, FRONT_Y, 0.0), True, bones=(0.212, 0.078), down=0.044), quad=False)
-PRINT.finish()
+front_slot = {"name": "FoodDrumWordFront", "box": (-LABEL["hw"], -LABEL["hh"], LABEL["hw"], LABEL["hh"]), "uv": (0.5 / ROW_W, band_v(0.5 / BAND_H), (ST_W - 0.5) / ROW_W, band_v((ST_H - 0.5) / BAND_H))}
 
 
 def front_print(slot, lift=0.0015):
@@ -660,17 +772,32 @@ def front_print(slot, lift=0.0015):
     bm.free()
     o = bpy.data.objects.new(slot["name"], me)
     bpy.context.collection.objects.link(o)
-    o.data.materials.append(PRINT.mat)
+    o.data.materials.append(M["print"])
     for p in o.data.polygons:
         p.use_smooth = False
     return o
 
 
 front = front_print(front_slot)
-lid_q = lid_slot["quad"]
-mw = lid_q.matrix_world.copy()
+# (the lid's card: a quad a millimetre over its plate, sloped as it is, a little in from its edges all round)
+zm, hx, hz = (PLATE_Z[0] + PLATE_Z[1]) / 2, 0.0905, (PLATE_Z[1] - PLATE_Z[0]) / 2
+bm = bmesh.new()
+uvl = bm.loops.layers.uv.new()
+corner = lambda sx, sz: P(sx * (hx if sz > 0 else hx - 0.0085), plate_y(zm + sz * hz * 0.985) + 0.0012, zm + sz * hz * 0.985)      # noqa: E731
+f = bm.faces.new([bm.verts.new(corner(sx, sz)) for sx, sz in ((-1, 1), (1, 1), (1, -1), (-1, -1))])
+for lp, (u_, v_) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+    lp[uvl].uv = ((ST_W + 8 + 0.5 + u_ * (LD_W - 1)) / ROW_W, band_v((8 + 0.5 + v_ * (LD_H - 1)) / BAND_H))
+f.normal_update()
+assert f.normal.z > 0, "the lid's card face down"
+me = bpy.data.meshes.new("FoodDrumWordLid")
+bm.to_mesh(me)
+bm.free()
+lid_q = bpy.data.objects.new("FoodDrumWordLid", me)
+bpy.context.collection.objects.link(lid_q)
+me.materials.append(M["print"])
+bpy.context.view_layer.update()
 lid_q.parent = lid
-lid_q.matrix_world = mw
+lid_q.matrix_parent_inverse = lid.matrix_world.inverted()
 parts.append(lid_q)
 front.parent = body
 parts.append(front)
