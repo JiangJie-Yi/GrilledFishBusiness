@@ -1,176 +1,169 @@
 import type { Lang } from '@/data/i18n'
 import {
-  beerPhoto, blossomPhoto, bookmark, box, bubble, type C, camera, catPhoto, chevronDown, chevronLeft, cityNight, clipText, dot, dots,
-  downArrow, fillPoly, fishPhoto, fontOf, heart, hgrad, homeBar, house, inLang, lanternPhoto, menuLines, mic, mountainPhoto, person,
-  phoneIcon, pill, pin, plane, playTri, plusBox, ramenPhoto, ring, rule, search, seq, shareArrow, smiley, star, stars, statusBar, stroke,
-  sunsetPhoto, takoyakiPhoto, text, thumbUp, toriiPhoto, vgrad, videoIcon, within, wrapText,
+  avatar, blossomPhoto, bookmark, box, bubble, type C, camera, catPhoto, chevronLeft, clipText, dot, dots, fillPoly, fishPhoto, fontOf, heart, hgrad, homeBar, house, inLang,
+  lanternPhoto, menuLines, mic, person, phoneIcon, pill, pin, plane, playTri, plusBox, ring, rule, search, seq, shareArrow, smiley, star, statusBar, stroke, text,
+  vgrad, videoIcon, within, wrapText,
 } from './phoneDraw'
 
 /*
- * (item 1541) The eight apps on the customers' phones (phoneLook's picture: the feed, a chat with its keyboard up, a game, a map, a video, music,
- * the news, their photos), each drawn in its screen's own pixels (APP_W x APP_H, a cell of 256 x 512 less its margin), in the page's language:
- * what a real one shows, its words short enough to be read off it up close (the owner's photo of it in front of a face), its pictures drawn
- * (no emoji). Where it is: Tenma in Osaka (data/story), the shrine and the arcade round the corner. Every app's name is made up.
+ * (item 1541) The apps on everybody's phones, drawn in the screen's own pixels (APP_W x APP_H), in the page's language: what a real one shows, its words short enough to be read off
+ * it up close, its pictures drawn (no emoji). Where it is: Tenma in Osaka (data/story), the arcade round the corner. Every app's, account's and shop's name is made up.
+ * (item 1951, the owner's 「每個人在使用手機的時候要有點回饋感」: eight still pictures they were, their finger swiping up one that never moved. Each app is its parts now: its top and its
+ * foot, that stay; the long middle of it, that goes round as it's swiped up; what comes over it. phoneScreen puts them together on the glass as the phone's used, each frame, from
+ * this one picture, painted once.)
  */
 export const APP_W = 242, APP_H = 504
 const W = APP_W, H = APP_H
-/** the time on every customer's phone (one picture for them all, drawn once: an evening's, when they're in) */
+/** the time on every phone (one picture for them all, painted once: an evening's, when they're in) */
 const TIME = '20:46'
 
 const T = {
   zh: {
-    stories: ['你的限動', '小美', '阿凱', '佩珊', '冠宇'], place: '大阪・天滿', likes: '1,284 個讚', caption: '炭火烤的魚，皮好脆～', more: '查看全部 36 則留言', ago: '2 小時前',
-    chatWho: '小美', online: '上線中', today: '今天', read: '已讀',
-    msgs: ['到了嗎？', '到了！在吧台這邊', '幫我先點烤魚', '好～我點了'], typing: '馬上就', cands: ['到', '去', '好', '來', '要', '回'],
+    posts: [['yuki_eats', '大阪・天滿', '1,284 個讚', '炭火烤的魚，皮好脆～'], ['tenma_walk', '扇町公園', '932 個讚', '今年的花開得早'], ['neko.daily', '在家', '3,017 個讚', '他說他沒有偷吃']] as const,
+    chatWho: '小美', online: '上線中', read: '已讀',
+    talk: [['你吃飯了嗎？', '還沒～好餓'], ['下次一起去吃烤魚', '好啊！我要烤飯糰'], ['今天好累喔', '辛苦了，早點休息'], ['週末有空嗎？', '有啊，去哪？'], ['你看這個，笑死', '哈哈哈哈哈'], ['到家跟我說一聲', '好，你也是']] as const,
+    typing: '好啊好啊，週末一起去', cands: ['到', '去', '好', '來', '要', '回'],
     space: '空白', enter: '換行', level: '關卡 23', moves: '步數', goal: '目標', score: '分數',
-    find: '搜尋這裡', chips: ['美食', '咖啡廳', '便利商店'], place2: '大阪天滿宮', kind: '神社・步行 6 分鐘', open: '營業中', route: '路線', start: '開始', save: '儲存',
-    street: '天神橋筋', station: '南森町', park: '扇町公園', river: '大川',
-    vTitle: '【大阪美食】天神橋筋商店街吃一整天！', vMeta: '32萬次觀看・3 天前', subs: '18.6萬位訂閱者', sub: '訂閱', likes2: '1.2萬', share: '分享', dl: '下載',
-    next: ['深夜的大阪城散步', '十分鐘學會做章魚燒'], nextMeta: ['8.4萬次觀看', '120萬次觀看'], comments: '留言 856', comment: '明天就去吃！',
-    playing: '正在播放', list: '深夜放鬆歌單', lyrics: '歌詞',
+    find: '搜尋這裡', street: '天神橋筋', station: '南森町', park: '扇町公園', river: '大川', shrine: '天滿宮',
     news: '每日新聞', tabs: ['焦點', '生活', '國際', '財經', '運動'], lead: '商店街老舖傳承三代　炭火的味道不變', leadMeta: '生活・2 小時前',
-    h2: '研究：每天散步三十分鐘有助睡眠', meta2: '健康・4 小時前', h3: '週末去哪？博物館新展開幕', meta3: '生活・5 小時前',
-    photos: '相簿', select: '選取', when: ['今天', '昨天'], ptabs: ['圖庫', '為你推薦', '相簿', '搜尋'],
+    h2: '研究：每天散步三十分鐘有助睡眠', meta2: '健康・4 小時前', h3: '週末去哪？博物館新展開幕', meta3: '生活・5 小時前', h4: '今年秋刀魚肥美　漁港清晨就排隊', meta4: '漁港・6 小時前',
+    names: ['媽媽', '小美', '魚市場'], calls: ['來電', '撥號中…', '通話中', '通話結束'], last: [['媽媽', '昨天 21:10'], ['小美', '星期三'], ['魚市場', '今天 05:40']] as const,
+    note: ['小美', '你下班了沒？跟你說一件事'],
+    clips: ['@neko.room　又在推我的杯子', '@dance.tenma　副歌換新動作', '@late.ramen　這碗加了三次麵', '@mochi_inu　滑板特訓第七天', '@harbor_dad　今天終於上鉤', '@sweet.lab　切開的瞬間'],
   },
   ja: {
-    stories: ['ストーリー', 'ゆき', 'けんた', 'あおい', 'りょう'], place: '大阪・天満', likes: 'いいね！1,284件', caption: '炭火の焼き魚、皮パリパリ〜', more: 'コメント36件をすべて見る', ago: '2時間前',
-    chatWho: 'ゆき', online: 'オンライン', today: '今日', read: '既読',
-    msgs: ['もう着いた？', '着いた！カウンターにいる', '焼き魚頼んどいて', 'りょ、頼んだ'], typing: 'すぐ行', cands: ['く', 'くね', 'きます', '行く', 'いく'],
+    posts: [['yuki_eats', '大阪・天満', 'いいね！1,284件', '炭火の焼き魚、皮パリパリ〜'], ['tenma_walk', '扇町公園', 'いいね！932件', '今年は咲くのが早い'], ['neko.daily', 'おうち', 'いいね！3,017件', '食べてないって顔']] as const,
+    chatWho: 'ゆき', online: 'オンライン', read: '既読',
+    talk: [['ごはん食べた？', 'まだ〜おなかすいた'], ['今度、焼き魚いこ', 'いいね！焼きおにぎりも'], ['今日つかれた〜', 'おつかれ、早く寝なよ'], ['週末あいてる？', 'あいてる！どこ行く？'], ['これ見て、笑った', 'ははははは'], ['着いたら連絡してね', 'うん、そっちもね']] as const,
+    typing: 'いいね、週末行こうよ', cands: ['く', 'くね', 'きます', '行く', 'いく'],
     space: '空白', enter: '改行', level: 'ステージ 23', moves: '残り', goal: '目標', score: 'スコア',
-    find: 'ここで検索', chips: ['レストラン', 'カフェ', 'コンビニ'], place2: '大阪天満宮', kind: '神社・徒歩 6 分', open: '営業中', route: '経路', start: '開始', save: '保存',
-    street: '天神橋筋', station: '南森町', park: '扇町公園', river: '大川',
-    vTitle: '【大阪グルメ】天神橋筋商店街で一日食べ歩き！', vMeta: '32万回視聴・3日前', subs: 'チャンネル登録者数 18.6万人', sub: '登録', likes2: '1.2万', share: '共有', dl: 'オフライン',
-    next: ['夜の大阪城をおさんぽ', '10分でできる、たこ焼き'], nextMeta: ['8.4万回視聴', '120万回視聴'], comments: 'コメント 856', comment: '明日行ってみます！',
-    playing: '再生中', list: '夜のリラックス', lyrics: '歌詞',
+    find: 'ここで検索', street: '天神橋筋', station: '南森町', park: '扇町公園', river: '大川', shrine: '天満宮',
     news: '毎日ニュース', tabs: ['トップ', '生活', '国際', '経済', 'スポーツ'], lead: '商店街の老舗、三代続く炭火の味', leadMeta: '生活・2時間前',
-    h2: '1日30分の散歩で睡眠の質が向上　新研究', meta2: '健康・4時間前', h3: '週末どこ行く？博物館で新しい展示', meta3: '生活・5時間前',
-    photos: '写真', select: '選択', when: ['今日', '昨日'], ptabs: ['ライブラリ', 'For You', 'アルバム', '検索'],
+    h2: '1日30分の散歩で睡眠の質が向上　新研究', meta2: '健康・4時間前', h3: '週末どこ行く？博物館で新しい展示', meta3: '生活・5時間前', h4: '今年のサンマは脂のり良し　港に朝から列', meta4: '漁港・6時間前',
+    names: ['お母さん', 'ゆき', '魚市場'], calls: ['着信中', '発信中…', '通話中', '通話終了'], last: [['お母さん', '昨日 21:10'], ['ゆき', '水曜日'], ['魚市場', '今日 05:40']] as const,
+    note: ['ゆき', 'もう仕事終わった？聞いてほしい'],
+    clips: ['@neko.room　またコップ落とす気', '@dance.tenma　サビの新しい振り', '@late.ramen　替え玉三回目', '@mochi_inu　スケボー特訓七日目', '@harbor_dad　今日やっと釣れた', '@sweet.lab　切った瞬間'],
   },
   en: {
-    stories: ['Your story', 'Mia', 'Ken', 'Aoi', 'Ryo'], place: 'Tenma, Osaka', likes: '1,284 likes', caption: 'Charcoal-grilled, the skin so crisp~', more: 'View all 36 comments', ago: '2 hours ago',
-    chatWho: 'Mia', online: 'Online', today: 'Today', read: 'Read',
-    msgs: ['Are you there yet?', "Yep! I'm at the counter", 'Order me the grilled fish', 'OK~ done'], typing: 'On my w', cands: ['way', 'with', 'walk', 'what'],
+    posts: [['yuki_eats', 'Tenma, Osaka', '1,284 likes', 'Over charcoal, the skin so crisp~'], ['tenma_walk', 'Ogimachi Park', '932 likes', 'They bloomed early this year'], ['neko.daily', 'Home', '3,017 likes', 'He says he did not eat it']] as const,
+    chatWho: 'Mia', online: 'Online', read: 'Read',
+    talk: [['Eaten yet?', "Not yet, I'm starving"], ['Grilled fish next time?', 'Yes! And rice balls'], ["I'm beat today", 'Get some sleep, ok?'], ['Free this weekend?', 'Yes! Where to?'], ['This made me laugh', 'Hahahaha'], ["Text me when you're home", 'Will do, you too']] as const,
+    typing: "Yes, let's go Saturday", cands: ['way', 'with', 'walk', 'what'],
     space: 'space', enter: 'return', level: 'Level 23', moves: 'Moves', goal: 'Goal', score: 'Score',
-    find: 'Search here', chips: ['Food', 'Cafés', 'Shops'], place2: 'Osaka Tenmangu', kind: 'Shrine · 6 min walk', open: 'Open', route: 'Directions', start: 'Start', save: 'Save',
-    street: 'Tenjinbashi-suji', station: 'Minami-morimachi', park: 'Ogimachi Park', river: 'Okawa River',
-    vTitle: 'Osaka food tour: a whole day on Tenjinbashi-suji!', vMeta: '320K views · 3 days ago', subs: '186K subscribers', sub: 'Subscribe', likes2: '12K', share: 'Share', dl: 'Download',
-    next: ['A night walk round Osaka Castle', 'Takoyaki at home in 10 minutes'], nextMeta: ['84K views', '1.2M views'], comments: 'Comments 856', comment: 'Going there tomorrow!',
-    playing: 'Now playing', list: 'Late Night Chill', lyrics: 'Lyrics',
+    find: 'Search here', street: 'Tenjinbashi-suji', station: 'Minami-morimachi', park: 'Ogimachi Park', river: 'Okawa River', shrine: 'Tenmangu',
     news: 'Daily News', tabs: ['Top', 'Life', 'World', 'Business', 'Sports'], lead: "The arcade's oldest shop: three generations over charcoal", leadMeta: 'Life · 2 hours ago',
-    h2: 'Study: a 30-minute daily walk helps you sleep', meta2: 'Health · 4 hours ago', h3: 'New museum show opens for the weekend', meta3: 'Life · 5 hours ago',
-    photos: 'Photos', select: 'Select', when: ['Today', 'Yesterday'], ptabs: ['Library', 'For You', 'Albums', 'Search'],
+    h2: 'Study: a 30-minute daily walk helps you sleep', meta2: 'Health · 4 hours ago', h3: 'New museum show opens for the weekend', meta3: 'Life · 5 hours ago', h4: 'Fat saury this year: queues at the port by dawn', meta4: 'Harbour · 6 hours ago',
+    names: ['Mum', 'Mia', 'Fish market'], calls: ['Incoming call', 'Calling…', 'On the call', 'Call ended'], last: [['Mum', 'Yesterday 21:10'], ['Mia', 'Wednesday'], ['Fish market', 'Today 05:40']] as const,
+    note: ['Mia', 'Off work yet? I have to tell you'],
+    clips: ['@neko.room  He is after my cup again', '@dance.tenma  New steps for the chorus', '@late.ramen  Third helping of noodles', '@mochi_inu  Skateboard, day seven', '@harbor_dad  Got one at last', '@sweet.lab  The moment it is cut'],
   },
 } satisfies Record<Lang, unknown>
-type Words = (typeof T)['zh']
+type Words = (typeof T)['zh'] | (typeof T)['ja'] | (typeof T)['en']
 
-// ---- the feed: stories along the top, a friend's post of their grilled fish, its hearts and words, the bar along the foot
-function drawFeed(c: C, t: Words) {
-  c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H)
+// ---------------------------------------------------------------------------------------------------- the parts and where each is in the picture
+/** the picture's size; how far its columns are apart */
+export const ATLAS = 1024
+const COLUMN = 256, GAP = 4, MARGIN = 7
+/** a part: the column it's in and how far across it, its own size on the screen (px), how much smaller it's kept (1: as it is), and how it's drawn (its top left the origin) */
+type Part = { col: number; x?: number; w: number; h: number; k?: number; draw: (c: C, t: Words, lang: Lang) => void }
+/** the feed's posts, the chat's lines, the arcade's old calls: how high each is; the game's gems (and how many across and down); the short videos' actors (two pictures side by side) */
+export const POST_H = 192, ROW_H = 40, LAST_H = 40, GEM = 32, GEMS = 7, ACTOR = 96
+
+// ---- the feed: its bar, the posts one under another, the bar along the foot
+function feedHead(c: C) {
+  c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, 58)
   statusBar(c, W, false, TIME)
   c.font = 'italic 700 19px Georgia, "Times New Roman", serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#111111'
   c.fillText('Moments', 12, 40)
   heart(c, 194, 40, 7.4, '#111111', false, 1.6)
   plane(c, 222, 40, 15, '#111111', 1.5)
   dot(c, 230, 33, 3.6, '#ff3040')
-  // (the stories: rings round faces, the first one's own with its plus)
-  const ringG = c.createLinearGradient(0, 62, 0, 108)
-  ringG.addColorStop(0, '#f9a23b'); ringG.addColorStop(0.5, '#e7336d'); ringG.addColorStop(1, '#a43bc0')
-  t.stories.forEach((name, i) => {
-    const x = 30 + i * 47, y = 84
-    if (i) ring(c, x, y, 21.5, ringG, 2.2)
-    person(c, x, y, 18, i + 2)
-    if (!i) { dot(c, x + 13, y + 13, 6.5, '#ffffff'); dot(c, x + 13, y + 13, 5.2, '#2f7cf6'); stroke(c, [x + 13, y + 10.4, x + 13, y + 15.6], '#ffffff', 1.4); stroke(c, [x + 10.4, y + 13, x + 15.6, y + 13], '#ffffff', 1.4) }
-    text(c, name, x, 117, 8.5, '#262626', { align: 'center', max: 44 })
+  rule(c, 0, 57, W, '#ececec')
+}
+function feedBody(c: C, t: Words) {
+  const pics = [fishPhoto, blossomPhoto, catPhoto]
+  t.posts.forEach(([who, where, likes, said], i) => {
+    const y = i * POST_H
+    c.fillStyle = '#ffffff'; c.fillRect(0, y, W, POST_H)
+    person(c, 22, y + 15, 11, i * 2)
+    ring(c, 22, y + 15, 12.6, hgrad(c, 9, 35, ['#f9a23b', '#e7336d']), 1.4)
+    text(c, who, 40, y + 10, 10, '#111111', { weight: 700 })
+    text(c, where, 40, y + 21.5, 8.5, '#555555')
+    dots(c, 224, y + 15, 14, '#222222')
+    within(c, 0, y + 30, W, 116, 0, () => pics[i](c, 0, y + 30 - (i ? 0 : 24), W, i ? 116 : 164))
+    heart(c, 18, y + 157, 6.6, i === 1 ? '#111111' : '#ff3040', i !== 1)
+    bubble(c, 45, y + 157, 15, '#111111', 1.5)
+    plane(c, 70, y + 157, 14, '#111111', 1.4)
+    bookmark(c, 226, y + 157, 15, '#111111', 1.5)
+    text(c, likes, 12, y + 172, 9.5, '#111111', { weight: 700 })
+    c.font = fontOf(9.5, 700)
+    const nameW = c.measureText(`${who} `).width
+    text(c, who, 12, y + 184, 9.5, '#111111', { weight: 700 })
+    clipText(c, said, 12 + nameW, y + 184, 9.5, '#111111', W - 20 - nameW)
   })
-  rule(c, 0, 128, W, '#ececec')
-  // (the post: who, where, its photo, its hearts and words)
-  person(c, 22, 146, 12, 0)
-  ring(c, 22, 146, 13.6, ringG, 1.4)
-  text(c, 'yuki_eats', 40, 141, 10, '#111111', { weight: 700 })
-  text(c, t.place, 40, 153, 8.5, '#555555')
-  dots(c, 224, 146, 14, '#222222')
-  within(c, 0, 164, W, 236, 0, () => fishPhoto(c, 0, 164, W, 236))
-  pill(c, 196, 172, 38, 15, 'rgba(0,0,0,0.55)'); text(c, '1/4', 215, 179.8, 8.5, '#ffffff', { align: 'center', weight: 600 })
-  heart(c, 18, 416, 7.6, '#ff3040', true)
-  bubble(c, 47, 416, 17, '#111111', 1.6)
-  plane(c, 74, 416, 16, '#111111', 1.5)
-  for (let i = 0; i < 4; i++) dot(c, 112 + i * 6, 416, 2, i === 0 ? '#2f7cf6' : '#c4c4c4')
-  bookmark(c, 226, 416, 17, '#111111', 1.6)
-  text(c, t.likes, 12, 434, 10, '#111111', { weight: 700 })
-  c.font = fontOf(10, 700)
-  const nameW = c.measureText('yuki_eats ').width
-  text(c, 'yuki_eats', 12, 447, 10, '#111111', { weight: 700 })
-  clipText(c, t.caption, 12 + nameW, 447, 10, '#111111', W - 24 - nameW)
-  text(c, t.more, 12, 460, 9, '#8e8e8e')
-  // (along the foot: home, search, post, clips, me)
-  rule(c, 0, 469, W, '#e6e6e6')
-  house(c, 24, 481, 15, '#111111')
-  search(c, 72, 481, 15, '#111111', 1.7)
-  plusBox(c, 121, 481, 16, '#111111', 1.6)
-  c.strokeStyle = '#111111'; c.lineWidth = 1.6; c.beginPath(); c.roundRect(161, 474, 15, 14, 3.5); c.stroke(); playTri(c, 169, 481, 7, '#111111')
-  person(c, 218, 481, 7.6, 1)
-  homeBar(c, W, H, false)
+}
+function feedFoot(c: C) {
+  c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, 36)
+  rule(c, 0, 0, W, '#e6e6e6')
+  house(c, 24, 13, 15, '#111111')
+  search(c, 72, 13, 15, '#111111', 1.7)
+  plusBox(c, 121, 13, 16, '#111111', 1.6)
+  c.strokeStyle = '#111111'; c.lineWidth = 1.6; c.beginPath(); c.roundRect(161, 6, 15, 14, 3.5); c.stroke(); playTri(c, 169, 13, 7, '#111111')
+  person(c, 218, 13, 7.6, 1)
+  homeBar(c, W, 36, false)
 }
 
-// ---- a chat with a friend: their words and theirs, a sticker, what's being written, the keyboard up
-function drawChat(c: C, t: Words, lang: Lang) {
-  c.fillStyle = '#9bb6d1'; c.fillRect(0, 0, W, H)
-  c.fillStyle = vgrad(c, 0, 300, ['#a8c3dd', '#93aeca']); c.fillRect(0, 0, W, 300)
-  c.fillStyle = '#f7f8fa'; c.fillRect(0, 0, W, 60)
+// ---- a chat with a friend: who it is; theirs and one's own by turns; what's being written; the keyboard
+/** the chat's own ground, and its bars' (phoneScreen lays them where no part is) */
+export const CHAT_BG = '#9fb9d4', CHAT_BAR = '#f7f8fa', FIELD = '#eceef2'
+/** where the words being written are in their field (px across, and how far they go), and their field's middle down the bar */
+export const TYPED_AT = { x: 62, w: 112, y: 15 } as const
+function chatHead(c: C, t: Words) {
+  c.fillStyle = CHAT_BAR; c.fillRect(0, 0, W, 60)
   statusBar(c, W, false, TIME)
   chevronLeft(c, 12, 41, 14, '#1f1f1f', 2)
   person(c, 38, 41, 13, 0)
-  dot(c, 47.5, 50.5, 3.6, '#f7f8fa'); dot(c, 47.5, 50.5, 2.6, '#22c55e')
+  dot(c, 47.5, 50.5, 3.6, CHAT_BAR); dot(c, 47.5, 50.5, 2.6, '#22c55e')
   text(c, t.chatWho, 58, 36, 11.5, '#111111', { weight: 700 })
   text(c, t.online, 58, 49, 8.5, '#22a356')
   phoneIcon(c, 186, 41, 15, '#1f1f1f')
   videoIcon(c, 214, 41, 17, '#1f1f1f', 1.6)
-  rule(c, 0, 60, W, '#d9dde3')
-  pill(c, W / 2 - 22, 68, 44, 15, 'rgba(0,0,0,0.18)'); text(c, t.today, W / 2, 75.8, 8.5, '#ffffff', { align: 'center', weight: 600 })
-  // (theirs to the left, white, their face by the first; this one's to the right, green, read)
-  const theirs = (y: number, s: string, time: string, face: boolean) => {
-    c.font = fontOf(10.5)
-    const w = Math.min(150, c.measureText(s).width + 20)
-    if (face) person(c, 18, y + 9, 10, 0)
-    box(c, 34, y, w, 22, 11, '#ffffff')
-    fillPoly(c, [34, y + 6, 29, y + 2, 38, y + 3], '#ffffff')
-    text(c, s, 44, y + 11.5, 10.5, '#111111')
-    text(c, time, 38 + w, y + 17, 7.5, '#56687c')
-  }
-  const mine = (y: number, s: string, time: string) => {
-    c.font = fontOf(10.5)
-    const w = Math.min(160, c.measureText(s).width + 20), x = W - 8 - w
-    box(c, x, y, w, 22, 11, '#8de07a')
-    fillPoly(c, [x + w, y + 6, x + w + 5, y + 2, x + w - 4, y + 3], '#8de07a')
-    text(c, s, x + 10, y + 11.5, 10.5, '#111111')
-    text(c, t.read, x - 4, y + 9, 7.5, '#56687c', { align: 'right' })
-    text(c, time, x - 4, y + 18, 7.5, '#56687c', { align: 'right' })
-  }
-  theirs(90, t.msgs[0], '20:31', true)
-  mine(120, t.msgs[1], '20:33')
-  // (a sticker: a round cat, waving)
-  const sx = 70, sy = 178
-  dot(c, sx, sy, 24, '#f7b24c')
-  fillPoly(c, [sx - 21, sy - 8, sx - 17, sy - 31, sx - 5, sy - 21], '#f7b24c'); fillPoly(c, [sx + 21, sy - 8, sx + 17, sy - 31, sx + 5, sy - 21], '#f7b24c')
-  fillPoly(c, [sx - 18, sy - 11, sx - 16, sy - 25, sx - 8, sy - 19], '#f8d3c0'); fillPoly(c, [sx + 18, sy - 11, sx + 16, sy - 25, sx + 8, sy - 19], '#f8d3c0')
-  c.strokeStyle = '#3a2410'; c.lineWidth = 1.8; c.lineCap = 'round'
-  c.beginPath(); c.arc(sx - 9, sy - 1, 3.6, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); c.beginPath(); c.arc(sx + 9, sy - 1, 3.6, Math.PI * 1.1, Math.PI * 1.9); c.stroke()
-  c.beginPath(); c.arc(sx - 2.5, sy + 6, 2.6, 0.2, Math.PI - 0.2); c.stroke(); c.beginPath(); c.arc(sx + 2.5, sy + 6, 2.6, 0.2, Math.PI - 0.2); c.stroke()
-  dot(c, sx - 15, sy + 6, 3.4, 'rgba(240,110,110,0.55)'); dot(c, sx + 15, sy + 6, 3.4, 'rgba(240,110,110,0.55)')
-  dot(c, sx + 27, sy - 12, 7, '#f7b24c'); stroke(c, [sx + 22, sy - 26, sx + 25, sy - 31], '#ffffff', 1.4); stroke(c, [sx + 30, sy - 26, sx + 33, sy - 30], '#ffffff', 1.4)
-  text(c, '20:34', 98, 198, 7.5, '#56687c')
-  theirs(212, t.msgs[2], '20:34', true)
-  mine(242, t.msgs[3], '20:35')
-  // (what's being written: the plus, the box with its words and caret, the send)
-  c.fillStyle = '#f7f8fa'; c.fillRect(0, 270, W, 30)
-  plusBox(c, 14, 285, 15, '#5b6b7c', 1.6)
-  camera(c, 37, 285, 15, '#5b6b7c', 1.5)
-  pill(c, 52, 274, 152, 22, '#eceef2')
-  text(c, t.typing, 62, 285.5, 10.5, '#111111')
+  rule(c, 0, 59, W, '#d9dde3')
+}
+function chatBody(c: C, t: Words) {
+  c.fillStyle = CHAT_BG; c.fillRect(0, 0, W, t.talk.length * 2 * ROW_H)
+  t.talk.forEach(([mine, theirs], i) => {
+    const at = `20:${31 + i * 2}`, y = i * 2 * ROW_H + 7, z = y + ROW_H
+    c.font = fontOf(11.5)
+    const m = Math.min(168, c.measureText(mine).width + 22), x = W - 8 - m, o = Math.min(168, c.measureText(theirs).width + 22)
+    box(c, x, y, m, 27, 13, '#8de07a')
+    fillPoly(c, [x + m, y + 7, x + m + 5, y + 2, x + m - 5, y + 3], '#8de07a')
+    text(c, mine, x + 11, y + 14, 11.5, '#111111', { max: 148 })
+    text(c, t.read, x - 4, y + 12, 7.5, '#4d6076', { align: 'right' })
+    text(c, at, x - 4, y + 21, 7.5, '#4d6076', { align: 'right' })
+    person(c, 18, z + 11, 10.5, 0)
+    box(c, 34, z, o, 27, 13, '#ffffff')
+    fillPoly(c, [34, z + 7, 29, z + 2, 39, z + 3], '#ffffff')
+    text(c, theirs, 45, z + 14, 11.5, '#111111', { max: 148 })
+    text(c, at, 38 + o, z + 21, 7.5, '#4d6076')
+  })
+}
+function chatInput(c: C, t: Words) {
+  c.fillStyle = CHAT_BAR; c.fillRect(0, 0, W, 30)
+  plusBox(c, 14, 15, 15, '#5b6b7c', 1.6)
+  camera(c, 37, 15, 15, '#5b6b7c', 1.5)
+  pill(c, 52, 4, 152, 22, FIELD)
+  // (as wide as TYPED_AT has it, whatever they say: they come out of nothing across it)
   c.font = fontOf(10.5)
-  box(c, 63 + c.measureText(t.typing).width, 278.5, 1.3, 13, 0.6, '#06c755')
-  smiley(c, 192, 285, 14, '#7b8794', 1.3)
-  dot(c, 224, 285, 11, '#06c755'); stroke(c, [224, 290, 224, 280], '#ffffff', 1.8); stroke(c, [219.5, 284.5, 224, 280, 228.5, 284.5], '#ffffff', 1.8)
+  const w = c.measureText(t.typing).width
+  c.save(); c.translate(TYPED_AT.x, 0); c.scale(Math.min(1.12, TYPED_AT.w / w), 1); text(c, t.typing, 0, TYPED_AT.y + 0.5, 10.5, '#111111'); c.restore()
+  smiley(c, 192, 15, 14, '#7b8794', 1.3)
+  dot(c, 224, 15, 11, '#06c755'); stroke(c, [224, 20, 224, 10], '#ffffff', 1.8); stroke(c, [219.5, 14.5, 224, 10, 228.5, 14.5], '#ffffff', 1.8)
+}
+/** the keyboard: its suggestions, then the keys in the language's own layout (drawn as it was on the screen's lower part: 300 down it) */
+export const KEYS_H = 204
+function chatKeys(c: C, t: Words, lang: Lang) {
+  c.translate(0, -300)
   // (the keyboard: its suggestions, then the keys in the language's own layout)
   c.fillStyle = '#d2d5db'; c.fillRect(0, 300, W, H - 300)
   t.cands.forEach((s, i, a) => {
@@ -229,225 +222,9 @@ function drawChat(c: C, t: Words, lang: Lang) {
   homeBar(c, W, H, false)
 }
 
-// ---- a puzzle game: the level, the moves left, the board of gems with a match going off, the boosters, the goal
-function drawGame(c: C, t: Words) {
-  c.fillStyle = vgrad(c, 0, H, ['#4a2a8a', '#2d1960', '#170c33']); c.fillRect(0, 0, W, H)
-  const q = seq(9)
-  for (let i = 0; i < 40; i++) dot(c, q() * W, q() * H, 0.6 + q() * 1.1, `rgba(255,255,255,${0.15 + q() * 0.35})`)
-  statusBar(c, W, true, TIME)
-  box(c, 10, 30, 28, 28, 8, 'rgba(255,255,255,0.16)'); box(c, 19, 37, 3.4, 14, 1.4, '#ffffff'); box(c, 26, 37, 3.4, 14, 1.4, '#ffffff')
-  pill(c, 46, 30, 104, 28, 'rgba(0,0,0,0.35)')
-  text(c, t.level, 98, 44.5, 12, '#ffffff', { align: 'center', weight: 700, max: 96 })
-  dot(c, 206, 46, 22, '#ff5f8a'); dot(c, 206, 46, 18.5, '#ff7aa0')
-  text(c, '12', 206, 43, 16, '#ffffff', { align: 'center', weight: 800 })
-  text(c, t.moves, 206, 58, 7.5, '#ffe3ec', { align: 'center', weight: 600, max: 30 })
-  // (the score's bar and its three stars)
-  text(c, t.score, 12, 78, 8.5, '#d9ccff', { weight: 600 })
-  text(c, '18,450', 12, 91, 12, '#ffffff', { weight: 800 })
-  pill(c, 70, 82, 108, 9, 'rgba(255,255,255,0.15)'); pill(c, 70, 82, 76, 9, hgrad(c, 70, 146, ['#7cf27c', '#c8ff5c']))
-  star(c, 112, 86.5, 7, '#ffd23f', 1); star(c, 146, 86.5, 7, '#ffd23f', 1); star(c, 176, 86.5, 7, '#ffd23f', 0, 'rgba(255,255,255,0.3)')
-  // (the board: 7 x 8 gems of six kinds, one picked; three in a row bursting)
-  box(c, 6, 104, 230, 262, 14, 'rgba(10,4,30,0.5)')
-  c.strokeStyle = 'rgba(180,150,255,0.35)'; c.lineWidth = 1.5; c.beginPath(); c.roundRect(6, 104, 230, 262, 14); c.stroke()
-  const cols = ['#ff4d5e', '#ffd23f', '#3ddc84', '#3fa9ff', '#b06cff', '#ff9a3c'], hi = ['#ffc1c7', '#fff3b0', '#c1f7da', '#c2e4ff', '#e6cfff', '#ffd6ad']
-  const g = seq(23)
-  const kinds: number[] = []
-  for (let i = 0; i < 56; i++) kinds.push(Math.floor(g() * 6))
-  kinds[3 * 7 + 2] = kinds[3 * 7 + 3] = kinds[3 * 7 + 4] = 1
-  for (let rI = 0; rI < 8; rI++) for (let cI = 0; cI < 7; cI++) {
-    const k = kinds[rI * 7 + cI], x = 11 + cI * 32 + 16, y = 109 + rI * 32 + 16
-    if ((rI + cI) % 2) box(c, x - 16, y - 16, 32, 32, 4, 'rgba(255,255,255,0.04)')
-    if (rI === 3 && cI >= 2 && cI <= 4) { dot(c, x, y, 14, 'rgba(255,240,150,0.35)'); dot(c, x, y, 9, 'rgba(255,255,220,0.6)') }
-    c.fillStyle = cols[k]; c.beginPath()
-    if (k === 0) c.arc(x, y, 11.5, 0, Math.PI * 2)
-    else if (k === 1) { c.moveTo(x, y - 13); c.lineTo(x + 12, y); c.lineTo(x, y + 13); c.lineTo(x - 12, y) }
-    else if (k === 2) c.roundRect(x - 10.5, y - 10.5, 21, 21, 5)
-    else if (k === 3) for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; c.lineTo(x + 12 * Math.cos(a), y + 12 * Math.sin(a)) }
-    else if (k === 4) { c.moveTo(x, y - 12.5); c.lineTo(x + 12.5, y + 10); c.lineTo(x - 12.5, y + 10) }
-    else for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? 6 : 12.5; c.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a)) }
-    c.fill()
-    c.fillStyle = 'rgba(0,0,0,0.18)'; c.beginPath(); c.ellipse(x + 2, y + 5, 7, 3, 0, 0, Math.PI * 2); c.fill()
-    c.fillStyle = hi[k]; c.globalAlpha = 0.9; c.beginPath(); c.ellipse(x - 3.5, y - 4.5, 4, 2.4, -0.6, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1
-    if (rI === 5 && cI === 1) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.beginPath(); c.roundRect(x - 15, y - 15, 30, 30, 7); c.stroke() }
-  }
-  for (const [x, y, r] of [[118, 210, 6], [150, 196, 4], [92, 198, 3.5], [132, 232, 3]]) {
-    c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(x, y - r * 2); c.lineTo(x + r * 0.45, y - r * 0.45); c.lineTo(x + r * 2, y); c.lineTo(x + r * 0.45, y + r * 0.45)
-    c.lineTo(x, y + r * 2); c.lineTo(x - r * 0.45, y + r * 0.45); c.lineTo(x - r * 2, y); c.lineTo(x - r * 0.45, y - r * 0.45); c.fill()
-  }
-  c.save(); c.translate(121, 186); c.rotate(-0.12)
-  c.font = '900 italic 20px "Arial Black", Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'
-  c.lineWidth = 4; c.strokeStyle = '#7a2bb5'; c.strokeText('COMBO x3', 0, 0); c.fillStyle = '#ffe14a'; c.fillText('COMBO x3', 0, 0)
-  c.restore()
-  // (the goal: so many of two kinds still to clear)
-  box(c, 10, 374, 222, 40, 12, 'rgba(255,255,255,0.1)')
-  text(c, t.goal, 22, 394, 10, '#d9ccff', { weight: 700, max: 40 })
-  dot(c, 86, 394, 10, cols[0]); text(c, '8', 102, 394, 12, '#ffffff', { weight: 800 })
-  c.fillStyle = cols[3]; c.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; c.lineTo(146 + 10 * Math.cos(a), 394 + 10 * Math.sin(a)) } c.fill()
-  text(c, '15', 162, 394, 12, '#ffffff', { weight: 800 })
-  stroke(c, [204, 394, 209, 399, 218, 388], '#7cf27c', 2.4)
-  // (the boosters under it, each with how many)
-  for (const [i, col] of [[0, '#c98b4a'], [1, '#ff7ad9'], [2, '#7fd1ff'], [3, '#ffd23f']] as const) {
-    const x = 40 + i * 54, y = 448
-    dot(c, x, y, 21, 'rgba(255,255,255,0.14)'); dot(c, x, y, 16, vgrad(c, y - 16, y + 16, ['#ffffff', col]))
-    if (i === 0) { box(c, x - 3, y - 11, 6, 15, 2, '#6b4a2a'); box(c, x - 9, y - 12, 18, 8, 2.5, '#8a8f99') }
-    else if (i === 1) { dot(c, x, y, 7, '#e2358f'); dot(c, x - 2, y - 2, 2.4, '#ffffff') }
-    else if (i === 2) stroke(c, [x - 7, y + 7, x + 7, y - 7], '#2a6fd6', 3)
-    else star(c, x, y, 9, '#ff9a3c', 1)
-    dot(c, x + 14, y + 13, 7.5, '#ff3b5c'); text(c, String(3 - (i % 3)), x + 14, y + 13.5, 9, '#ffffff', { align: 'center', weight: 800 })
-  }
-  homeBar(c, W, H, true)
-}
-
-// ---- a map of where they are: the arcade's street, the station, the park, the river; the way to the shrine; its card at the foot
-function drawMap(c: C, t: Words) {
-  c.fillStyle = '#ebe6dc'; c.fillRect(0, 0, W, H)
-  // (the blocks between the streets; the park; the river along the foot of the map)
-  for (const [x, y, w, h] of [[0, 92, 96, 64], [122, 92, 120, 64], [0, 176, 96, 70], [122, 176, 50, 70], [190, 176, 52, 70], [0, 266, 96, 70], [122, 266, 120, 70]]) {
-    box(c, x + 3, y + 3, w - 6, h - 6, 3, '#f6f3ed')
-    for (let k = 0; k < 3; k++) box(c, x + 8 + k * (w - 16) / 3, y + 9, (w - 16) / 3 - 4, h - 18, 2, 'rgba(225,219,206,0.55)')
-  }
-  box(c, 125, 179, 44, 64, 5, '#c5e3b0')
-  for (const [x, y] of [[135, 190], [154, 200], [141, 222], [160, 230], [148, 211]]) dot(c, x, y, 4.5, '#a5d08b')
-  c.fillStyle = '#a9d3f3'; c.beginPath(); c.moveTo(0, 342); c.bezierCurveTo(70, 330, 150, 362, W, 344); c.lineTo(W, 368); c.bezierCurveTo(150, 386, 70, 356, 0, 366); c.fill()
-  text(c, t.river, 30, 352, 8.5, '#4b86b8', { weight: 600 })
-  const road = (pts: number[], w: number, col: string, edge: string) => { stroke(c, pts, edge, w + 2); stroke(c, pts, col, w) }
-  for (const y of [86, 170, 260]) road([-4, y, W + 4, y], 8, '#ffffff', '#d8d1c4')
-  road([180, 86, 180, 340], 7, '#ffffff', '#d8d1c4')
-  road([109, 60, 109, 345], 12, '#ffe9a6', '#e3c36b')
-  c.save(); c.translate(109.5, 215); c.rotate(-Math.PI / 2); text(c, t.street, 0, 0.5, 8, '#7a5a10', { align: 'center', weight: 700, max: 80 }); c.restore()
-  text(c, t.park, 147, 250, 7.5, '#3f7a3a', { align: 'center', weight: 600 })
-  // (the station: the subway's mark and its name)
-  dot(c, 72, 165, 7.5, '#ffffff'); dot(c, 72, 165, 6.2, '#2e6fd0'); text(c, 'M', 72, 165.5, 8, '#ffffff', { align: 'center', weight: 800 })
-  text(c, t.station, 84, 165, 8.5, '#2e6fd0', { weight: 700 })
-  // (the way: from where they are, up the arcade, across to the shrine)
-  const way = [40, 260, 109, 260, 109, 170, 180, 170, 180, 120]
-  stroke(c, way, '#1a56c2', 7); stroke(c, way, '#4a8af4', 5)
-  dot(c, 40, 260, 14, 'rgba(66,133,244,0.2)'); dot(c, 40, 260, 7, '#ffffff'); dot(c, 40, 260, 5, '#4285f4')
-  pin(c, 180, 120, 26, '#ea4335')
-  // (the shrine's own mark by its pin)
-  box(c, 193, 95, 45, 16, 8, '#ffffff')
-  box(c, 196.5, 98.6, 9, 1.6, 0.5, '#c0392b'); box(c, 197.5, 101, 7, 1.1, 0, '#c0392b'); box(c, 198.4, 99.5, 1.3, 8, 0, '#c0392b'); box(c, 202.3, 99.5, 1.3, 8, 0, '#c0392b')
-  text(c, t.place2, 208, 103.2, 7, '#202124', { weight: 600, max: 28 })
-  // (along the top: the search box, the chips)
-  statusBar(c, W, false, TIME)
-  box(c, 8, 28, W - 16, 30, 15, 'rgba(0,0,0,0.14)'); box(c, 8, 26, W - 16, 30, 15, '#ffffff')
-  pin(c, 26, 48, 15, '#ea4335')
-  text(c, t.find, 40, 41, 10.5, '#5f6368')
-  mic(c, 196, 41, 14, '#1a73e8', 1.5)
-  person(c, 220, 41, 10, 3)
-  let cx = 8
-  for (const s of t.chips) {
-    c.font = fontOf(9, 500)
-    const w = c.measureText(s).width + 28
-    box(c, cx, 63, w, 20, 10, 'rgba(0,0,0,0.12)'); box(c, cx, 62, w, 20, 10, '#ffffff')
-    dot(c, cx + 11, 72, 4, '#9aa0a6'); text(c, s, cx + 19, 72.5, 9, '#3c4043', { weight: 500 })
-    cx += w + 6
-  }
-  // (the place's card)
-  box(c, 0, 368, W, 140, 16, 'rgba(0,0,0,0.12)'); box(c, 0, 371, W, 140, 16, '#ffffff')
-  pill(c, W / 2 - 16, 377, 32, 4, '#dadce0')
-  text(c, t.place2, 14, 396, 14, '#202124', { weight: 700 })
-  text(c, '4.4', 14, 414, 9.5, '#3c4043'); stars(c, 32, 414, 4.6, 4.4, '#fbbc04', 1.2); text(c, '(8,213)', 86, 414, 9, '#70757a')
-  text(c, t.kind, 14, 429, 9, '#70757a')
-  text(c, t.open, 14, 443, 9, '#188038', { weight: 600 })
-  within(c, 172, 386, 58, 58, 8, () => toriiPhoto(c, 172, 386, 58, 58))
-  pill(c, 12, 454, 82, 26, '#1a73e8')
-  fillPoly(c, [27, 467, 34, 460, 34, 464.5, 40, 464.5, 40, 469.5, 34, 469.5, 34, 474], '#ffffff')
-  text(c, t.route, 46, 467.5, 9.5, '#ffffff', { weight: 600, max: 44 })
-  for (const [i, s] of [[0, t.start], [1, t.save]] as const) {
-    const x = 100 + i * 70
-    c.strokeStyle = '#dadce0'; c.lineWidth = 1; c.beginPath(); c.roundRect(x + 0.5, 454.5, 62, 25, 12.5); c.stroke()
-    if (i) bookmark(c, x + 15, 467, 11, '#1a73e8', 1.4); else fillPoly(c, [x + 11, 462, x + 21, 467, x + 11, 472, x + 13, 467], '#1a73e8')
-    text(c, s, x + 24, 467.5, 9, '#1a73e8', { weight: 600, max: 34 })
-  }
-  homeBar(c, W, H, false)
-}
-
-// ---- a video: the city's lights by night playing, its title and channel, what's next
-function drawVideo(c: C, t: Words) {
-  c.fillStyle = '#0f0f0f'; c.fillRect(0, 0, W, H)
-  statusBar(c, W, true, TIME)
-  within(c, 0, 24, W, 136, 0, () => {
-    cityNight(c, 0, 24, W, 136, 13)
-    c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(0, 24, W, 136)
-  })
-  dot(c, W / 2, 92, 17, 'rgba(0,0,0,0.45)'); box(c, W / 2 - 6, 84, 4, 16, 1.2, '#ffffff'); box(c, W / 2 + 2, 84, 4, 16, 1.2, '#ffffff')
-  text(c, '3:42 / 12:08', 8, 148, 8.5, '#ffffff', { weight: 600 })
-  c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(0, 158.5, W, 2.4); c.fillStyle = '#ff0033'; c.fillRect(0, 158.5, 74, 2.4); dot(c, 74, 159.7, 4.8, '#ff0033')
-  wrapText(c, t.vTitle, 10, 176, 12, '#f1f1f1', W - 24, 16, 2, 600)
-  text(c, t.vMeta, 10, 208, 8.5, '#aaaaaa')
-  person(c, 22, 232, 12, 4)
-  text(c, 'Kansai Eats', 40, 227, 10, '#f1f1f1', { weight: 600 })
-  text(c, t.subs, 40, 239, 8, '#aaaaaa', { max: 100 })
-  pill(c, 172, 220, 62, 24, '#f1f1f1'); text(c, t.sub, 203, 232.5, 9.5, '#0f0f0f', { align: 'center', weight: 700, max: 54 })
-  // (like and dislike, share, download)
-  pill(c, 10, 254, 92, 26, '#272727')
-  thumbUp(c, 26, 267, 13, '#f1f1f1', 1.4); text(c, t.likes2, 38, 267.5, 9, '#f1f1f1', { weight: 600 })
-  c.fillStyle = '#4d4d4d'; c.fillRect(74, 258, 1, 18); thumbUp(c, 88, 268, 13, '#f1f1f1', 1.4, true)
-  pill(c, 108, 254, 60, 26, '#272727'); shareArrow(c, 122, 267, 12, '#f1f1f1', 1.4); text(c, t.share, 132, 267.5, 9, '#f1f1f1', { weight: 600, max: 32 })
-  pill(c, 174, 254, 60, 26, '#272727'); downArrow(c, 187, 267, 12, '#f1f1f1', 1.4); text(c, t.dl, 197, 267.5, 9, '#f1f1f1', { weight: 600, max: 34 })
-  // (the comments' peek)
-  box(c, 10, 290, W - 20, 46, 10, '#272727')
-  text(c, t.comments, 20, 303, 9.5, '#f1f1f1', { weight: 700 })
-  person(c, 28, 322, 8, 5); text(c, t.comment, 42, 322.5, 9.5, '#dddddd')
-  // (what's next: two rows, each a picture, its title, its channel and views)
-  const thumbs = [(x: number, y: number) => cityNight(c, x, y, 100, 56, 31), (x: number, y: number) => takoyakiPhoto(c, x, y, 100, 56)]
-  thumbs.forEach((f, i) => {
-    const y = 348 + i * 66
-    within(c, 10, y, 100, 56, 6, () => f(10, y))
-    pill(c, 80, y + 42, 26, 11, 'rgba(0,0,0,0.75)'); text(c, i ? '10:15' : '24:03', 93, y + 47.8, 7, '#ffffff', { align: 'center', weight: 600 })
-    wrapText(c, t.next[i], 118, y + 9, 9.5, '#f1f1f1', W - 128, 13, 2, 600)
-    text(c, 'Kansai Eats', 118, y + 38, 8, '#aaaaaa')
-    text(c, t.nextMeta[i], 118, y + 49, 8, '#aaaaaa')
-  })
-  rule(c, 0, 480, W, '#272727')
-  homeBar(c, W, H, true)
-}
-
-// ---- music: the song playing, its cover, where it's got to, the buttons
-function drawMusic(c: C, t: Words) {
-  c.fillStyle = vgrad(c, 0, H, ['#2d7a83', '#16444b', '#0b1416']); c.fillRect(0, 0, W, H)
-  statusBar(c, W, true, TIME)
-  chevronDown(c, 18, 42, 14, '#ffffff', 2)
-  text(c, t.playing, W / 2, 37, 8, 'rgba(255,255,255,0.75)', { align: 'center', weight: 600 })
-  text(c, t.list, W / 2, 49, 10, '#ffffff', { align: 'center', weight: 700, max: 140 })
-  dots(c, 224, 42, 16, '#ffffff')
-  // (its cover: the city at night from the river, its title on it)
-  const ax = 21, ay = 70, as = 200
-  box(c, ax + 2, ay + 6, as, as, 10, 'rgba(0,0,0,0.3)')
-  within(c, ax, ay, as, as, 10, () => {
-    c.fillStyle = vgrad(c, ay, ay + as, ['#ff9a76', '#d9487a', '#5b2a86', '#1b1446']); c.fillRect(ax, ay, as, as)
-    dot(c, ax + as * 0.5, ay + as * 0.55, as * 0.2, 'rgba(255,230,180,0.85)')
-    cityNight(c, ax, ay + as * 0.55, as, as * 0.45, 17)
-    c.font = '800 22px "Arial Black", "Segoe UI", sans-serif'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = '#ffffff'
-    c.fillText('UNTIL', ax + 14, ay + 34); c.fillText('DAWN', ax + 14, ay + 58)
-    c.font = '600 9px "Segoe UI", sans-serif'; c.fillText('HANA', ax + 15, ay + 72)
-  })
-  text(c, 'Until Dawn', 21, 296, 15, '#ffffff', { weight: 700 })
-  text(c, 'HANA', 21, 314, 10, 'rgba(255,255,255,0.72)')
-  heart(c, 214, 302, 8, '#1ed760', true)
-  pill(c, 21, 334, 200, 4, 'rgba(255,255,255,0.28)'); pill(c, 21, 334, 74, 4, '#ffffff'); dot(c, 95, 336, 6, '#ffffff')
-  text(c, '1:24', 21, 350, 8, 'rgba(255,255,255,0.7)'); text(c, '3:51', 221, 350, 8, 'rgba(255,255,255,0.7)', { align: 'right' })
-  // (shuffle, back, pause, on, repeat)
-  stroke(c, [18, 381, 25, 381, 35, 391, 42, 391], '#1ed760', 1.6); stroke(c, [18, 391, 25, 391, 35, 381, 42, 381], '#1ed760', 1.6)
-  fillPoly(c, [70, 386, 85, 376, 85, 396], '#ffffff'); box(c, 66, 376, 3.4, 20, 1.2, '#ffffff')
-  dot(c, W / 2, 386, 26, '#ffffff'); box(c, W / 2 - 8, 375, 5.6, 22, 1.6, '#0b1416'); box(c, W / 2 + 2.4, 375, 5.6, 22, 1.6, '#0b1416')
-  fillPoly(c, [172, 386, 157, 376, 157, 396], '#ffffff'); box(c, 172.6, 376, 3.4, 20, 1.2, '#ffffff')
-  c.strokeStyle = '#ffffff'; c.lineWidth = 1.6; c.beginPath(); c.roundRect(201, 379, 22, 14, 5); c.stroke()
-  fillPoly(c, [214, 376, 219, 379, 214, 382], '#ffffff')
-  // (the speaker it's on, the share, the queue; the lyrics' card peeking up)
-  c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 1.4; c.beginPath(); c.roundRect(18, 418, 14, 11, 2); c.stroke(); stroke(c, [21, 433, 29, 433], 'rgba(255,255,255,0.8)', 1.4)
-  shareArrow(c, 190, 424, 13, 'rgba(255,255,255,0.8)', 1.4)
-  for (let i = 0; i < 3; i++) stroke(c, [210, 419 + i * 5, 224, 419 + i * 5], 'rgba(255,255,255,0.8)', 1.4)
-  box(c, 12, 446, W - 24, 70, 12, '#b8476a')
-  text(c, t.lyrics, 24, 462, 11, '#ffffff', { weight: 700 })
-  text(c, 'Walking down the river light,', 24, 480, 10, 'rgba(255,255,255,0.92)', { weight: 600, max: W - 48 })
-  homeBar(c, W, H, true)
-}
-
-// ---- the news: its bar, its sections, the lead story with its picture, two more
-function drawNews(c: C, t: Words) {
-  c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H)
+// ---- the news: its bar and sections; the lead story with its picture, and more under it
+function newsHead(c: C, t: Words) {
+  c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, 88)
   c.fillStyle = '#c8102e'; c.fillRect(0, 0, W, 60)
   statusBar(c, W, true, TIME)
   text(c, t.news, 14, 42, 15, '#ffffff', { weight: 800, max: 150 })
@@ -462,7 +239,11 @@ function drawNews(c: C, t: Words) {
     tx += w + 18
   })
   rule(c, 0, 87, W, '#e4e4e4')
-  // (the lead: the arcade's old shop, its charcoal glowing; the headline over two lines)
+}
+export const NEWS_H = 424
+function newsBody(c: C, t: Words) {
+  c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, NEWS_H)
+  c.save(); c.translate(0, -88)
   within(c, 0, 88, W, 134, 0, () => {
     c.fillStyle = vgrad(c, 88, 222, ['#3a2a22', '#24160f']); c.fillRect(0, 88, W, 134)
     lanternPhoto(c, 0, 88, 110, 134)
@@ -481,65 +262,314 @@ function drawNews(c: C, t: Words) {
   pill(c, 10, 96, 34, 15, '#c8102e'); text(c, t.tabs[1], 27, 103.8, 8, '#ffffff', { align: 'center', weight: 700, max: 30 })
   wrapText(c, t.lead, 12, 238, 13, '#111111', W - 24, 18, 2, 700)
   text(c, t.leadMeta, 12, 276, 8.5, '#8a8a8a')
-  rule(c, 12, 288, W - 24, '#e9e9e9')
-  // (two more: the words to the left, the picture to the right)
+  c.restore()
+  rule(c, 12, 199, W - 24, '#e9e9e9')
   const more: [string, string, (x: number, y: number) => void][] = [
     [t.h2, t.meta2, (x, y) => { c.fillStyle = vgrad(c, y, y + 60, ['#bfe3f5', '#e9f5ec']); c.fillRect(x, y, 80, 60); c.fillStyle = '#7cbf6a'; c.fillRect(x, y + 36, 80, 24); stroke(c, [x + 40, y + 60, x + 46, y + 44, x + 40, y + 36], '#e8dcc0', 5); for (const [a, b] of [[14, 30], [66, 28], [24, 22]]) { dot(c, x + a, y + b, 9, '#3f8a4a'); box(c, x + a - 1.5, y + b + 5, 3, 10, 1, '#6b4a2a') } person(c, x + 52, y + 44, 6, 1)}],
     [t.h3, t.meta3, (x, y) => { c.fillStyle = vgrad(c, y, y + 60, ['#9fd0f5', '#e6f2fb']); c.fillRect(x, y, 80, 60); box(c, x + 10, y + 24, 60, 30, 1, '#efe6d6'); fillPoly(c, [x + 6, y + 26, x + 40, y + 10, x + 74, y + 26], '#8a8f99'); for (let i = 0; i < 5; i++) box(c, x + 15 + i * 11, y + 30, 5, 22, 1, '#d6cab4'); c.fillStyle = '#b9b2a4'; c.fillRect(x, y + 54, 80, 6) }],
+    [t.h4, t.meta4, (x, y) => { c.save(); c.translate(x, y); c.scale(80 / 242, 60 / 150); fishPhoto(c, 0, 0, 242, 150); c.restore() }],
   ]
   more.forEach(([h, meta, pic], i) => {
-    const y = 298 + i * 82
-    wrapText(c, h, 12, y + 10, 11, '#111111', 132, 15, 3, 600)
-    text(c, meta, 12, y + 58, 8.5, '#8a8a8a')
+    const y = 208 + i * 72
+    wrapText(c, h, 12, y + 8, 10.5, '#111111', 132, 14, 3, 600)
+    text(c, meta, 12, y + 53, 8.5, '#8a8a8a')
     within(c, 152, y, 80, 60, 6, () => pic(152, y))
-    rule(c, 12, y + 72, W - 24, '#e9e9e9')
+    rule(c, 12, y + 66, W - 24, '#e9e9e9')
   })
-  homeBar(c, W, H, false)
 }
 
-// ---- their photos: by the day, three across, the bar along the foot
-function drawPhotos(c: C, t: Words) {
-  c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H)
-  statusBar(c, W, false, TIME)
-  text(c, t.photos, 12, 46, 19, '#111111', { weight: 800 })
-  pill(c, 176, 34, 54, 22, '#eef0f3'); text(c, t.select, 203, 45.5, 9.5, '#1a73e8', { align: 'center', weight: 600, max: 46 })
-  const S = (W - 4) / 3
-  const pics: ((x: number, y: number) => void)[] = [
-    (x, y) => fishPhoto(c, x, y, S, S), (x, y) => beerPhoto(c, x, y, S, S), (x, y) => lanternPhoto(c, x, y, S, S),
-    (x, y) => takoyakiPhoto(c, x, y, S, S), (x, y) => catPhoto(c, x, y, S, S), (x, y) => cityNight(c, x, y, S, S, 5),
-    (x, y) => toriiPhoto(c, x, y, S, S), (x, y) => ramenPhoto(c, x, y, S, S), (x, y) => blossomPhoto(c, x, y, S, S),
-    (x, y) => sunsetPhoto(c, x, y, S, S), (x, y) => mountainPhoto(c, x, y, S, S), (x, y) => catPhoto(c, x, y, S, S, '#b9d3e6'),
-  ]
-  const head = (y: number, s: string, sub: string) => { text(c, s, 12, y, 11, '#111111', { weight: 700 }); text(c, sub, 230, y, 8.5, '#8a8a8a', { align: 'right' }) }
-  head(70, t.when[0], t.place)
-  pics.slice(0, 6).forEach((f, i) => {
-    const x = (i % 3) * (S + 2), y = 80 + Math.floor(i / 3) * (S + 2)
-    within(c, x, y, S, S, 0, () => f(x, y))
-  })
-  dot(c, S * 2 + 2 + S - 10, 80 + S + 2 + S - 10, 6, '#ffffff'); heart(c, S * 2 + 2 + S - 10, 80 + S + 2 + S - 10, 3.6, '#ff3040', true)
-  head(254, t.when[1], t.place)
-  pics.slice(6).forEach((f, i) => {
-    const x = (i % 3) * (S + 2), y = 264 + Math.floor(i / 3) * (S + 2)
-    within(c, x, y, S, S, 0, () => f(x, y))
-  })
-  pill(c, 4 + S - 30, 264 + S - 14, 26, 11, 'rgba(0,0,0,0.6)'); text(c, '0:12', 4 + S - 17, 264 + S - 8.3, 7, '#ffffff', { align: 'center', weight: 600 })
-  c.fillStyle = 'rgba(250,250,250,0.97)'; c.fillRect(0, 442, W, H - 442); rule(c, 0, 442, W, '#e3e3e3')
-  t.ptabs.forEach((s, i) => {
-    const x = 30 + i * 61, on = i === 0, col = on ? '#1a73e8' : '#7b7b7b'
-    if (i === 0) { box(c, x - 8, 452, 16, 13, 2.5, col); fillPoly(c, [x - 6, 462, x - 1, 457, x + 2, 460, x + 4, 458, x + 7, 462], '#ffffff') }
-    else if (i === 1) { heart(c, x, 459, 6, col, false, 1.5) }
-    else if (i === 2) { c.strokeStyle = col; c.lineWidth = 1.5; c.beginPath(); c.roundRect(x - 7, 453, 14, 12, 2.5); c.stroke(); stroke(c, [x - 5, 451, x + 5, 451], col, 1.4) }
-    else search(c, x, 459, 14, col, 1.6)
-    text(c, s, x, 475, 7.5, col, { align: 'center', weight: on ? 700 : 500, max: 58 })
-  })
-  homeBar(c, W, H, false)
+// ---- a puzzle game: its level, its moves, its score; the board of gems (its columns fall as they're matched: phoneScreen); its goal
+/** its ground from its top to its foot, and its board's */
+export const GAME_BG = ['#3c2478', '#190e38'] as const, BOARD_BG = '#160a30'
+function gameHead(c: C, t: Words) {
+  c.fillStyle = GAME_BG[0]; c.fillRect(0, 0, W, 98)
+  const q = seq(9)
+  for (let i = 0; i < 14; i++) dot(c, q() * W, q() * 98, 0.6 + q() * 1.1, `rgba(255,255,255,${0.15 + q() * 0.35})`)
+  statusBar(c, W, true, TIME)
+  box(c, 10, 30, 28, 28, 8, 'rgba(255,255,255,0.16)'); box(c, 19, 37, 3.4, 14, 1.4, '#ffffff'); box(c, 26, 37, 3.4, 14, 1.4, '#ffffff')
+  pill(c, 46, 30, 104, 28, 'rgba(0,0,0,0.35)')
+  text(c, t.level, 98, 44.5, 12, '#ffffff', { align: 'center', weight: 700, max: 96 })
+  dot(c, 206, 46, 22, '#ff5f8a'); dot(c, 206, 46, 18.5, '#ff7aa0')
+  text(c, '12', 206, 43, 16, '#ffffff', { align: 'center', weight: 800 })
+  text(c, t.moves, 206, 58, 7.5, '#ffe3ec', { align: 'center', weight: 600, max: 30 })
+  // (the score's bar and its three stars)
+  text(c, t.score, 12, 78, 8.5, '#d9ccff', { weight: 600 })
+  text(c, '18,450', 12, 91, 12, '#ffffff', { weight: 800 })
+  pill(c, 70, 82, 108, 9, 'rgba(255,255,255,0.15)'); pill(c, 70, 82, 76, 9, hgrad(c, 70, 146, ['#7cf27c', '#c8ff5c']))
+  star(c, 112, 86.5, 7, '#ffd23f', 1); star(c, 146, 86.5, 7, '#ffd23f', 1); star(c, 176, 86.5, 7, '#ffd23f', 0, 'rgba(255,255,255,0.3)')
 }
-
-const DRAW = [drawFeed, drawChat, drawGame, drawMap, drawVideo, drawMusic, drawNews, drawPhotos]
-/** app `i` (phoneLook's PHONE_APPS) drawn in its screen's frame, in `lang` */
-export function drawApp(c: C, i: number, lang: Lang) {
-  inLang(lang)
-  c.save()
-  DRAW[i](c, T[lang], lang)
+function gameBoard(c: C) {
+  const S = GEM * GEMS
+  c.fillStyle = BOARD_BG; c.fillRect(0, 0, S, S)
+  const cols = ['#ff4d5e', '#ffd23f', '#3ddc84', '#3fa9ff', '#b06cff', '#ff9a3c'], hi = ['#ffc1c7', '#fff3b0', '#c1f7da', '#c2e4ff', '#e6cfff', '#ffd6ad']
+  const g = seq(23)
+  const kinds: number[] = []
+  for (let i = 0; i < GEMS * GEMS; i++) kinds.push(Math.floor(g() * 6))
+  for (let rI = 0; rI < GEMS; rI++) for (let cI = 0; cI < GEMS; cI++) {
+    const k = kinds[rI * 7 + cI], x = cI * GEM + GEM / 2, y = rI * GEM + GEM / 2
+    if ((rI + cI) % 2) box(c, x - 16, y - 16, 32, 32, 4, 'rgba(255,255,255,0.04)')
+    c.fillStyle = cols[k]; c.beginPath()
+    if (k === 0) c.arc(x, y, 11.5, 0, Math.PI * 2)
+    else if (k === 1) { c.moveTo(x, y - 13); c.lineTo(x + 12, y); c.lineTo(x, y + 13); c.lineTo(x - 12, y) }
+    else if (k === 2) c.roundRect(x - 10.5, y - 10.5, 21, 21, 5)
+    else if (k === 3) for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; c.lineTo(x + 12 * Math.cos(a), y + 12 * Math.sin(a)) }
+    else if (k === 4) { c.moveTo(x, y - 12.5); c.lineTo(x + 12.5, y + 10); c.lineTo(x - 12.5, y + 10) }
+    else for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? 6 : 12.5; c.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a)) }
+    c.fill()
+    c.fillStyle = 'rgba(0,0,0,0.18)'; c.beginPath(); c.ellipse(x + 2, y + 5, 7, 3, 0, 0, Math.PI * 2); c.fill()
+    c.fillStyle = hi[k]; c.globalAlpha = 0.9; c.beginPath(); c.ellipse(x - 3.5, y - 4.5, 4, 2.4, -0.6, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1
+  }
+}
+function gameFoot(c: C, t: Words) {
+  c.fillStyle = BOARD_BG; c.fillRect(0, 0, W, 44)
+  c.save(); c.translate(0, -372)
+  const cols = ['#ff4d5e', '', '', '#3fa9ff']
+  text(c, t.goal, 22, 394, 10, '#d9ccff', { weight: 700, max: 40 })
+  dot(c, 86, 394, 10, cols[0]); text(c, '8', 102, 394, 12, '#ffffff', { weight: 800 })
+  c.fillStyle = cols[3]; c.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; c.lineTo(146 + 10 * Math.cos(a), 394 + 10 * Math.sin(a)) } c.fill()
+  text(c, '15', 162, 394, 12, '#ffffff', { weight: 800 })
+  stroke(c, [204, 394, 209, 399, 218, 388], '#7cf27c', 2.4)
   c.restore()
+}
+
+// ---- a map of where they are: its search box; the streets, the station, the park, the river, going round as they're gone up and down
+function mapHead(c: C, t: Words) {
+  c.fillStyle = '#ebe6dc'; c.fillRect(0, 0, W, 60)
+  statusBar(c, W, false, TIME)
+  box(c, 8, 28, W - 16, 30, 15, '#cfcabf'); box(c, 8, 26, W - 16, 30, 15, '#ffffff')
+  pin(c, 26, 48, 15, '#ea4335')
+  text(c, t.find, 40, 41, 10.5, '#5f6368')
+  mic(c, 196, 41, 14, '#1a73e8', 1.5)
+  person(c, 220, 41, 10, 3)
+}
+/** the map's long middle, and where they are on it (px): the dot that beats */
+export const MAP_H = 448, MAP_YOU = { x: 60, y: 300 } as const
+function mapBody(c: C, t: Words) {
+  c.fillStyle = '#e4ddd0'; c.fillRect(0, 0, W, MAP_H)
+  const rows = [6, 92, 178, 306, 392]
+  rows.forEach((y, r) => {
+    const h = (r + 1 < rows.length ? rows[r + 1] : MAP_H + 6) - y - 12
+    if (r === 2) return
+    for (const [x, w] of [[-4, 92], [106, 60], [178, 70]] as const) {
+      box(c, x, y + 6, w, h, 3, '#f6f3ed')
+      for (let k = 0; k < 2; k++) for (let j = 0; j < 2; j++) box(c, x + 5 + k * (w - 6) / 2, y + 11 + j * (h - 6) / 2, (w - 6) / 2 - 5, (h - 6) / 2 - 5, 2, '#e9e2d4')
+    }
+  })
+  box(c, 106, 14, 60, 66, 5, '#c5e3b0')
+  for (const [x, y] of [[118, 26], [146, 34], [128, 56], [152, 66], [138, 44]]) dot(c, x, y, 5, '#a5d08b')
+  text(c, t.park, 136, 73, 7.5, '#3f7a3a', { align: 'center', weight: 600, max: 56 })
+  // (the river, from side to side)
+  c.fillStyle = '#a9d3f3'; c.beginPath(); c.moveTo(0, 204); c.bezierCurveTo(70, 188, 150, 232, W, 208); c.lineTo(W, 268); c.bezierCurveTo(150, 292, 70, 250, 0, 264); c.fill()
+  text(c, t.river, 30, 232, 9.5, '#4b86b8', { weight: 600 })
+  const road = (pts: number[], w: number, col: string, edge: string) => { stroke(c, pts, edge, w + 2); stroke(c, pts, col, w) }
+  for (const y of rows) if (y !== 178) road([-4, y, W + 4, y], 8, '#ffffff', '#d8d1c4')
+  road([-4, 182, W + 4, 182], 8, '#ffffff', '#d8d1c4')
+  road([172, -4, 172, MAP_H + 4], 7, '#ffffff', '#d8d1c4')
+  road([97, -4, 97, MAP_H + 4], 12, '#ffe9a6', '#e3c36b')
+  c.save(); c.translate(97.5, 138); c.rotate(-Math.PI / 2); text(c, t.street, 0, 0.5, 8, '#7a5a10', { align: 'center', weight: 700, max: 80 }); c.restore()
+  dot(c, 24, 178, 8.5, '#ffffff'); dot(c, 24, 178, 7, '#2e6fd0'); text(c, 'M', 24, 178.5, 9, '#ffffff', { align: 'center', weight: 800 })
+  text(c, t.station, 16, 164, 9, '#2e6fd0', { weight: 700, max: 74 })
+  const way = [MAP_YOU.x, MAP_YOU.y, 97, 306, 97, 92, 172, 92, 172, 46]
+  stroke(c, way, '#1a56c2', 7); stroke(c, way, '#4a8af4', 5)
+  dot(c, MAP_YOU.x, MAP_YOU.y, 8, '#ffffff'); dot(c, MAP_YOU.x, MAP_YOU.y, 6, '#4285f4')
+  pin(c, 172, 46, 28, '#ea4335')
+  box(c, 186, 20, 52, 17, 8, '#ffffff'); text(c, t.shrine, 212, 28.8, 8.5, '#202124', { align: 'center', weight: 700, max: 46 })
+}
+
+// ---- a call: who it is, what it's at, its buttons; the calls before it
+/** a call's ground */
+export const CALL_BG = '#17343b'
+/** its buttons' row: how high, and where its middle is down the screen (px) */
+export const CALL_BTN = { h: 60, y: 408 } as const
+export const NAME_H = 26, CALLS_H = 22
+function callFace(c: C) {
+  c.fillStyle = CALL_BG; c.fillRect(0, 0, 88, 88)
+  dot(c, 44, 44, 42, '#ffffff')
+  avatar(c, 44, 44, 40, '#ffd9c2', '#e06a4e', '#3a2418', true)
+}
+function callNames(c: C, t: Words) {
+  c.fillStyle = CALL_BG; c.fillRect(0, 0, W, NAME_H * 3)
+  t.names.forEach((s, i) => text(c, s, W / 2, NAME_H * (i + 0.5), 19, '#ffffff', { align: 'center', weight: 700, max: 200 }))
+}
+function callWords(c: C, t: Words) {
+  c.fillStyle = CALL_BG; c.fillRect(0, 0, W, CALLS_H * 4)
+  t.calls.forEach((s, i) => text(c, s, W / 2, CALLS_H * (i + 0.5), 12, '#a9d6cf', { align: 'center', weight: 500, max: 200 }))
+}
+const receiver = (c: C, x: number, y: number, down: boolean) => { c.save(); c.translate(x, y); if (down) c.rotate((Math.PI * 3) / 4); phoneIcon(c, 0, 0, 24, '#ffffff'); c.restore() }
+function callRung(c: C) {
+  c.fillStyle = CALL_BG; c.fillRect(0, 0, W, 60)
+  dot(c, 54, 30, 27, '#ef4444'); receiver(c, 54, 30, true)
+  dot(c, 188, 30, 27, '#22c55e'); receiver(c, 188, 30, false)
+}
+function callTalk(c: C) {
+  c.fillStyle = CALL_BG; c.fillRect(0, 0, W, 60)
+  for (const x of [44, 198]) dot(c, x, 30, 21, '#2c515a')
+  mic(c, 44, 30, 20, '#ffffff', 1.8)
+  for (let i = 0; i < 3; i++) { c.strokeStyle = '#ffffff'; c.lineWidth = 1.8; c.lineCap = 'round'; c.beginPath(); c.arc(194, 30, 4 + i * 4, -0.8, 0.8); c.stroke() }
+  box(c, 186, 26, 5, 8, 1, '#ffffff')
+  dot(c, W / 2, 30, 27, '#ef4444'); receiver(c, W / 2, 30, true)
+}
+function lastCalls(c: C, t: Words) {
+  c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, LAST_H * 3)
+  t.last.forEach(([who, when], i) => {
+    const y = i * LAST_H
+    if (i < 2) person(c, 24, y + 20, 14, i * 3); else { dot(c, 24, y + 20, 14, '#cfe8ee'); c.save(); c.translate(24, y + 20); c.scale(0.09, 0.09); fishPhoto(c, -121, -80, 242, 160); c.restore() }
+    text(c, who, 46, y + 14, 12, '#111111', { weight: 700, max: 130 })
+    text(c, when, 46, y + 28, 8.5, '#8a8a8a', { max: 130 })
+    phoneIcon(c, 214, y + 20, 15, '#22a356')
+    rule(c, 46, y + 39, W - 46, '#ececec')
+  })
+}
+/** a message come in, down over whatever's on */
+export const NOTE = { w: 226, h: 50 } as const
+function note(c: C, t: Words) {
+  c.fillStyle = '#fbfbfd'; c.fillRect(0, 0, NOTE.w, NOTE.h)
+  box(c, 9, 9, 32, 32, 8, '#06c755'); bubble(c, 25, 25, 20, '#ffffff', 2)
+  text(c, t.note[0], 50, 16, 11, '#111111', { weight: 700, max: 130 })
+  text(c, TIME, 216, 16, 8, '#8a8a8a', { align: 'right' })
+  clipText(c, t.note[1], 50, 33, 10.5, '#333333', 168)
+}
+
+// ---- the short videos: what's in each, in two pictures it goes to and fro between; each on its own plain ground, that phoneScreen spreads to the screen's edges
+type Actor = (c: C, f: 0 | 1) => void
+const LINE = '#2b1d17'
+const face = (c: C, x: number, y: number, s: number, shut: boolean) => {
+  for (const d of [-1, 1]) if (shut) { c.strokeStyle = LINE; c.lineWidth = s * 0.5; c.lineCap = 'round'; c.beginPath(); c.arc(x + d * s * 2.2, y, s, Math.PI * 1.1, Math.PI * 1.9); c.stroke() } else { dot(c, x + d * s * 2.2, y, s, LINE); dot(c, x + d * s * 2.2 + s * 0.3, y - s * 0.35, s * 0.35, '#ffffff') }
+}
+/** an orange cat at a cup on the table's edge, its paw at it, then further */
+const catActor: Actor = (c, f) => {
+  c.fillStyle = '#8a5a3c'; c.fillRect(0, 74, 96, 22); c.fillStyle = '#a86f4b'; c.fillRect(0, 74, 96, 4)
+  c.fillStyle = '#f2a24a'; c.beginPath(); c.ellipse(34, 62, 24, 19, 0, 0, Math.PI * 2); c.fill()
+  dot(c, 34, 36, 20, '#f2a24a')
+  fillPoly(c, [16, 28, 18, 8, 32, 19], '#f2a24a'); fillPoly(c, [52, 28, 50, 8, 36, 19], '#f2a24a')
+  fillPoly(c, [20, 22, 21, 13, 27, 18], '#f8cfc0'); fillPoly(c, [48, 22, 47, 13, 41, 18], '#f8cfc0')
+  for (const y of [22, 27]) stroke(c, [30, y, 38, y], '#c9762a', 2)
+  c.fillStyle = '#fff3e2'; c.beginPath(); c.ellipse(36, 44, 9, 6.5, 0, 0, Math.PI * 2); c.fill()
+  face(c, 36, 35, 2.5, f === 1); fillPoly(c, [33.5, 41, 38.5, 41, 36, 44], '#d65a5a')
+  stroke(c, [46, 60, 62 + f * 8, 60 - f * 2], '#f2a24a', 11); dot(c, 63 + f * 8, 60 - f * 2, 6, '#fff3e2')
+  c.save(); c.translate(76 + f * 6, 74); c.rotate(f * 0.34); box(c, -8, -20, 16, 20, 3, '#5aa9c9'); box(c, -8, -20, 16, 4, 2, '#d8f0f8'); c.restore()
+}
+/** a girl dancing, her arms one way and the other */
+const danceActor: Actor = (c, f) => {
+  const s = f ? 1 : -1
+  c.fillStyle = 'rgba(0,0,0,0.25)'; c.beginPath(); c.ellipse(48, 90, 26, 4, 0, 0, Math.PI * 2); c.fill()
+  stroke(c, [44, 66, 38 - s * 3, 88], '#f3cba8', 8); stroke(c, [53, 66, 58 - s * 3, 88], '#f3cba8', 8)
+  c.save(); c.translate(48, 50); c.rotate(s * 0.12)
+  stroke(c, [-9, -10, -22 - s * 4, -20 + s * 12], '#f3cba8', 7); stroke(c, [9, -10, 22 - s * 4, -20 - s * 12], '#f3cba8', 7)
+  box(c, -12, -15, 24, 21, 6, '#ff5f9e'); fillPoly(c, [-13, 4, 13, 4, 19, 20, -19, 20], '#6d4bd8')
+  c.restore()
+  const x = 48 + s * 4
+  box(c, x - 16, 12, 32, 34, 14, '#3a2418')
+  dot(c, x, 26, 13, '#f8d5b5'); c.fillStyle = '#3a2418'; c.beginPath(); c.ellipse(x, 17, 14, 8, 0, 0, Math.PI * 2); c.fill()
+  face(c, x, 27, 1.8, f === 1); c.strokeStyle = '#c0483c'; c.lineWidth = 1.6; c.beginPath(); c.arc(x, 31, 3.4, 0.2, Math.PI - 0.2); c.stroke()
+}
+/** noodles lifted out of their bowl, and let down */
+const noodleActor: Actor = (c, f) => {
+  const up = f ? 12 : 0
+  for (let i = 0; i < 3; i++) { c.strokeStyle = 'rgba(255,255,255,0.4)'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(20 + i * 24, 44); c.bezierCurveTo(12 + i * 24, 32, 30 + i * 24, 26, 20 + i * 24 + f * 4, 12); c.stroke() }
+  for (let i = 0; i < 7; i++) stroke(c, [38 + i * 3.6, 58, 38 + i * 3.6 + (i % 2 ? 1.5 : -1.5), 44 - up, 39 + i * 3.4, 32 - up], '#f7d98a', 2.8)
+  stroke(c, [88, 16 - up, 34, 34 - up], '#7a3b22', 3.4); stroke(c, [92, 26 - up, 34, 38 - up], '#7a3b22', 3.4)
+  c.fillStyle = '#c0482c'; c.beginPath(); c.ellipse(48, 59, 38, 9, 0, 0, Math.PI * 2); c.fill()
+  c.fillStyle = '#e8a34a'; c.beginPath(); c.ellipse(48, 59, 33, 6.4, 0, 0, Math.PI * 2); c.fill()
+  c.fillStyle = '#d9402c'; c.beginPath(); c.moveTo(10, 60); c.bezierCurveTo(14, 84, 30, 92, 48, 92); c.bezierCurveTo(66, 92, 82, 84, 86, 60); c.closePath(); c.fill()
+  stroke(c, [14, 70, 22, 72, 30, 70, 38, 72, 46, 70, 54, 72, 62, 70, 70, 72, 80, 70], '#ffd9a0', 2.4)
+  dot(c, 26, 59, 7, '#fff7ea'); dot(c, 26, 59, 3.6, '#f5a623'); box(c, 60, 53, 13, 9, 3, '#8f4a2c')
+}
+/** a dog on a skateboard, its ears back */
+const dogActor: Actor = (c, f) => {
+  c.save(); c.translate(48, 80); c.rotate(f ? -0.1 : 0.04); c.translate(-48, -80)
+  box(c, 10, 78, 76, 6, 3, '#e8542f'); for (const x of [24, 72]) { dot(c, x, 87, 5, '#2b2b33'); dot(c, x, 87, 2, '#c9c9d2') }
+  for (const x of [30, 40, 58, 68]) stroke(c, [x, 62, x + (f ? 2 : -1), 77], '#d9a25c', 7)
+  box(c, 22, 44, 54, 24, 12, '#d9a25c'); c.fillStyle = '#fff3e0'; c.beginPath(); c.ellipse(50, 64, 20, 6, 0, 0, Math.PI * 2); c.fill()
+  stroke(c, [24, 50, 12, 38 - f * 7], '#d9a25c', 7)
+  dot(c, 72, 34, 16, '#d9a25c'); c.fillStyle = '#fff3e0'; c.beginPath(); c.ellipse(79, 40, 9, 7, 0, 0, Math.PI * 2); c.fill()
+  c.save(); c.translate(61, 26); c.rotate(f ? -1.2 : -0.6); box(c, -6, -3, 16, 9, 4.5, '#a8713a'); c.restore()
+  dot(c, 85, 36, 3, LINE); face(c, 74, 31, 1.9, false)
+  if (f) { c.fillStyle = '#e2607a'; c.beginPath(); c.ellipse(80, 48, 3.4, 5, 0.3, 0, Math.PI * 2); c.fill() } else stroke(c, [77, 45, 84, 45], LINE, 1.4)
+  c.restore()
+}
+/** a fish out of the water on a line, one way and the other */
+const fishingActor: Actor = (c, f) => {
+  stroke(c, [92, 2, 60, 12 + f * 4], '#6b4a2a', 3); stroke(c, [60, 12 + f * 4, 48 + f * 3, 32], '#ffffff', 1.2)
+  c.save(); c.translate(48 + f * 2, 52); c.rotate(f ? -0.95 : -0.5)
+  c.fillStyle = '#5f8fb8'; c.beginPath(); c.ellipse(0, 0, 25, 11, 0, 0, Math.PI * 2); c.fill()
+  c.fillStyle = '#e8f1f6'; c.beginPath(); c.ellipse(2, 4, 21, 6, 0, 0, Math.PI * 2); c.fill()
+  fillPoly(c, [-21, 0, -37, -11 + f * 5, -33, 0, -37, 11 + f * 5], '#4b7aa3'); fillPoly(c, [-4, -9, 8, -9, -2, -18], '#4b7aa3')
+  dot(c, 16, -2, 3.2, '#ffffff'); dot(c, 16.6, -2, 1.7, LINE)
+  c.restore()
+  c.fillStyle = '#2f86b8'; c.beginPath(); c.moveTo(0, 84); for (let x = 0; x <= 96; x += 12) c.quadraticCurveTo(x + 3, 80 - (((x / 12 + f) % 2) ? 5 : 0), x + 12, 84); c.lineTo(96, 96); c.lineTo(0, 96); c.fill()
+  for (const [x, y, r] of [[24, 74, 3], [34, 66, 2], [66, 70, 3.2], [76, 60, 2.2], [18, 60, 2]]) dot(c, x + f * 3, y - f * 5, r, '#d8f0ff')
+}
+/** a cake cut, its slice drawn out */
+const cakeActor: Actor = (c, f) => {
+  c.fillStyle = '#e9e4ea'; c.beginPath(); c.ellipse(46, 80, 44, 9, 0, 0, Math.PI * 2); c.fill()
+  const layers = (x: number, w: number) => { box(c, x, 44, w, 34, 3, '#fbe3b8'); box(c, x, 52, w, 5, 0, '#f0587a'); box(c, x, 64, w, 5, 0, '#fff7f0'); box(c, x - 1, 38, w + 2, 9, 4, '#fff7f0') }
+  layers(8, 50); layers(60 + f * 9, 20)
+  for (const x of [18, 34, 50]) { dot(c, x, 34, 6.4, '#e2364f'); dot(c, x - 2, 32, 1.4, '#ffd6dc') }
+  dot(c, 70 + f * 9, 34, 6.4, '#e2364f')
+  c.save(); c.translate(59 + f * 5, 40 - f * 18); box(c, -1.6, -34, 3.2, 40, 1.4, '#cfd6de'); box(c, -3, -46, 6, 14, 2.4, '#5a3a2a'); c.restore()
+  if (f) for (const [x, y] of [[14, 14], [86, 18], [40, 10]]) star(c, x, y, 4.4, '#ffe9a0')
+}
+/** each one's ground, in VIDEOS' order (game/people/phoneActs) */
+const ACTORS: readonly (readonly [string, Actor])[] = [['#f6d9b8', catActor], ['#7a55d6', danceActor], ['#6b2f22', noodleActor], ['#8fd0e8', dogActor], ['#9bd3ea', fishingActor], ['#f7b9c9', cakeActor]]
+const actor = (i: number) => (c: C) => {
+  const [bg, draw] = ACTORS[i]
+  c.fillStyle = bg; c.fillRect(0, 0, ACTOR * 2, ACTOR)
+  for (const f of [0, 1] as const) { c.save(); c.translate(ACTOR * f, 0); c.beginPath(); c.rect(1, 1, ACTOR - 2, ACTOR - 2); c.clip(); draw(c, f); c.restore() }
+}
+/** over them, white on black (how much of it's laid over): whose it is and what they say; the heart and how many, their words, the way on */
+export const CLIP = { w: 190, h: 22 } as const, SIDE = { w: 40, h: 176 } as const
+const clip = (i: number) => (c: C, t: Words) => { c.fillStyle = '#000000'; c.fillRect(0, 0, CLIP.w, CLIP.h); clipText(c, t.clips[i], 2, 11, 10.5, '#ffffff', CLIP.w - 4, 600) }
+function sideIcons(c: C) {
+  c.fillStyle = '#000000'; c.fillRect(0, 0, SIDE.w, SIDE.h)
+  ring(c, 20, 20, 15, '#ffffff', 2); person(c, 20, 20, 13.6, 4)
+  heart(c, 20, 60, 12, '#ffffff', true); text(c, '3.2K', 20, 79, 8.5, '#ffffff', { align: 'center', weight: 700 })
+  bubble(c, 20, 104, 24, '#ffffff', 2.4); text(c, '418', 20, 123, 8.5, '#ffffff', { align: 'center', weight: 700 })
+  shareArrow(c, 20, 148, 20, '#ffffff', 2.2); text(c, '96', 20, 166, 8.5, '#ffffff', { align: 'center', weight: 700 })
+}
+
+/** every part of the picture, down its columns in the order they're put */
+export const PARTS = {
+  feedHead: { col: 0, w: W, h: 58, draw: feedHead }, feedBody: { col: 0, w: W, h: POST_H * 3, draw: feedBody }, feedFoot: { col: 0, w: W, h: 36, draw: feedFoot },
+  gameHead: { col: 0, w: W, h: 98, draw: gameHead }, gameFoot: { col: 0, w: W, h: 44, draw: gameFoot }, chatInput: { col: 0, w: W, h: 30, draw: chatInput }, callRung: { col: 0, w: W, h: 60, draw: callRung },
+  callTalk: { col: 0, w: W, h: 60, draw: callTalk }, clip0: { col: 0, w: CLIP.w, h: CLIP.h, draw: clip(0) },
+  chatHead: { col: 1, w: W, h: 60, draw: chatHead }, chatBody: { col: 1, w: W, h: ROW_H * 12, draw: chatBody }, chatKeys: { col: 1, w: W, h: KEYS_H, draw: chatKeys },
+  gameBoard: { col: 1, w: GEM * GEMS, h: GEM * GEMS, draw: gameBoard }, clip1: { col: 1, w: CLIP.w, h: CLIP.h, draw: clip(1) },
+  newsHead: { col: 2, w: W, h: 88, draw: newsHead }, newsBody: { col: 2, w: W, h: NEWS_H, draw: newsBody }, mapHead: { col: 2, w: W, h: 60, draw: mapHead },
+  callNames: { col: 2, w: W, h: NAME_H * 3, draw: callNames }, callWords: { col: 2, w: W, h: CALLS_H * 4, draw: callWords }, lastCalls: { col: 2, w: W, h: LAST_H * 3, draw: lastCalls },
+  note: { col: 2, w: NOTE.w, h: NOTE.h, draw: note }, clip2: { col: 2, w: CLIP.w, h: CLIP.h, draw: clip(2) }, clip3: { col: 2, w: CLIP.w, h: CLIP.h, draw: clip(3) },
+  actor0: { col: 3, w: ACTOR * 2, h: ACTOR, draw: actor(0) }, actor1: { col: 3, w: ACTOR * 2, h: ACTOR, draw: actor(1) }, actor2: { col: 3, w: ACTOR * 2, h: ACTOR, draw: actor(2) },
+  actor3: { col: 3, w: ACTOR * 2, h: ACTOR, draw: actor(3) }, actor4: { col: 3, w: ACTOR * 2, h: ACTOR, draw: actor(4) }, actor5: { col: 3, w: ACTOR * 2, h: ACTOR, draw: actor(5) },
+  mapBody: { col: 3, w: W, h: MAP_H, k: 0.75, draw: mapBody }, clip4: { col: 3, w: CLIP.w, h: CLIP.h, draw: clip(4) }, clip5: { col: 3, w: CLIP.w, h: CLIP.h, draw: clip(5) },
+  sideIcons: { col: 3, x: ACTOR * 2 + 4, w: SIDE.w, h: SIDE.h, draw: sideIcons }, callFace: { col: 3, x: ACTOR * 2 + 2, w: 88, h: 88, k: 0.6, draw: callFace },
+} satisfies Record<string, Part>
+export type PartId = keyof typeof PARTS
+/** where each is in the picture (px): its left, its top, how wide and how high it's kept */
+export type Spot = { x: number; y: number; w: number; h: number }
+export const SPOTS: Readonly<Record<PartId, Spot>> = (() => {
+  const down = [GAP, GAP, GAP, GAP], side = [GAP, GAP, GAP, GAP], out = {} as Record<PartId, Spot>
+  for (const [id, p] of Object.entries(PARTS) as [PartId, Part][]) {
+    const k = p.k ?? 1, to = p.x === undefined ? down : side, w = Math.round(p.w * k), h = Math.round(p.h * k)
+    out[id] = { x: p.col * COLUMN + MARGIN + (p.x ?? 0), y: to[p.col], w, h }
+    to[p.col] += h + GAP
+  }
+  return out
+})()
+/** the whole picture painted in `lang` */
+export function paintApps(c: C, lang: Lang) {
+  inLang(lang)
+  c.fillStyle = '#000000'; c.fillRect(0, 0, ATLAS, ATLAS)
+  for (const [id, p] of Object.entries(PARTS) as [PartId, Part][]) {
+    const s = SPOTS[id]
+    c.save()
+    c.beginPath(); c.rect(s.x, s.y, s.w, s.h); c.clip()
+    c.translate(s.x, s.y); c.scale(s.w / p.w, s.h / p.h)
+    p.draw(c, T[lang], lang)
+    c.restore()
+    // (each long middle's two ends given its other end's last row, so it goes round with no line across it)
+    if (id === 'feedBody' || id === 'chatBody' || id === 'newsBody' || id === 'mapBody') {
+      c.drawImage(c.canvas, s.x, s.y + s.h - 1, s.w, 1, s.x, s.y - 1, s.w, 1)
+      c.drawImage(c.canvas, s.x, s.y, s.w, 1, s.x, s.y + s.h, s.w, 1)
+    }
+  }
 }

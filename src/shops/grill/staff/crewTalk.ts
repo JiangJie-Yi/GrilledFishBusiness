@@ -25,6 +25,7 @@ import { pairNow } from '@/game/staff/affinity'
 import { natureBy, PRAISED, suited } from '@/game/staff/nature'
 import { ATMOS, CREW_ROLES, HEARING, moodFor, ON_DUTY, SHOP, SPEAKERS, STAFF_GAZE, STAFF_TALK, TILL_TALK } from '@/game/world/shopState'
 import { DOZE_SEEN } from '@/game/staff/dozeNudge'
+import { IDLE_NOW } from '@/game/staff/idleActs'
 import { SMALL } from '@/game/staff/moodCues'
 import { fitting, type TalkNow } from '@/game/staff/quietTalk'
 import { QUIET_TILL } from '@/shops/grill/till/paying'
@@ -225,6 +226,8 @@ export function crewCall(lang: Lang, kind: 'plates' | 'coal', id: string) {
 }
 
 const chat = { wait: 12, self: 6 }
+/** (item 1959) at their phone, or at a talk of their own with someone (staff/IdleLife): no other word from them meanwhile */
+const taken = (id: string) => { const a = IDLE_NOW.get(id); return a === 'phone' || a === 'talk' }
 /** (item 1654) how near two of the staff are for a word between them when it's quiet (the world's m, as their figures were last drawn: game/staff/
  * dozeNudge's DOZE_SEEN) */
 const CHAT_NEAR = 3
@@ -268,7 +271,7 @@ export function crewChatTick(lang: Lang, dt: number, busy: boolean, pairs: Recor
   if (chat.self <= 0) {
     chat.self = 5 + Math.random() * 5
     const now = performance.now()
-    const id = shuffled(inShop().filter((x) => x !== 'owner' && now - (spoke.get(x) ?? -1e9) > SELF_GAP))[0]
+    const id = shuffled(inShop().filter((x) => x !== 'owner' && now - (spoke.get(x) ?? -1e9) > SELF_GAP && !taken(x)))[0]
     const role = id ? roleOf(id) : undefined
     if (id) {
       const part = talkPart(minute)
@@ -303,7 +306,9 @@ export function crewChatTick(lang: Lang, dt: number, busy: boolean, pairs: Recor
   }
   chat.wait = (12 + Math.random() * 14) * (warm < 35 ? 2 : warm > 65 ? 0.75 : 1)
   if (warm < 35 && Math.random() < 0.35) { sayOver('owner', line(OWNER_LIFT[lang]), 0, 3200); return }
-  const staff = shuffled(inShop().filter((id) => id !== 'owner'))
+  // (item 1959: two of them at a talk of their own already: not a second over it)
+  for (const a of IDLE_NOW.values()) if (a === 'talk') { chat.wait = 6; return }
+  const staff = shuffled(inShop().filter((id) => id !== 'owner' && !taken(id)))
   if (staff.length < 2) return
   // (item 1654: two near each other at their posts if there are (the two at the till, a cook and the one at the board by him), turned to each other
   // as they have their word; else any two, as it was)

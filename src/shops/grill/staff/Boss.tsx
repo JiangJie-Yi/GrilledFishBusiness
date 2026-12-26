@@ -60,6 +60,10 @@ import { dormDoing } from '@/game/staff/dormLife'
 import { businessDay } from '@/game/world/weather'
 import { RICE_GO_AFTER_MS, riceErrandDue, riceSayNow } from '@/game/kitchen/rice'
 import { livingUpstairs, upFutonOf } from '@/game/staff/bossBedUp'
+import { CALL_MORE, PHONE_CALLS, type CallScript } from '@/data/phoneCalls'
+import { CALLED, CALL_END_S, CALL_OUT_S, callsMarket } from '@/game/people/phoneActs'
+import { CREW_PHONE, deal, newPack } from '@/game/staff/idleActs'
+import { phoneStep, PHONE_STEP } from '@/scene/people/crewPhone'
 import { SAURY_MONTHS, skyTomorrow } from '@/game/staff/bossPhone'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S, changeS, nightwearAt, tieBeat, tieS,
   behindDoorS, liftPose, LAY_S, type MorningBeat } from '@/game/staff/bossStamina'
@@ -118,7 +122,8 @@ import { switchHood } from '@/shops/grill/decor/hearthLamp'
 import { onPhone } from '@/shops/grill/till/phoneState'
 import { ownerLook } from './closedTalk'
 import { keepBook, LEDGER, nibAt, PEN_LEN } from './bossLedger'
-import { easeBossPhone, flickBossPhone, makeBossPhone, openBossPhone, paintBossPhone } from './bossPhone'
+import { makeBossPhone, paintBossPhone, showBossPhone } from './bossPhone'
+import { cellHands, cellHead, cellPlace, cellUndo, newBossCell } from './bossCell'
 import { heardAt } from '@/game/staff/crewMood'
 import { crewLoud, crewPace, holdFor, mouthAt, mouthOf, typedMs, type Syllable } from '@/game/world/speechPace'
 import { faceTime } from '@/scene/kit/speed'
@@ -304,7 +309,7 @@ const PROBE_GAP = 0.25
  * stool's seat or a counter's edge there, and he stood up on it for that frame (0.58 up), and walked on down off it the next */
 const STEP_UP = 0.08
 import { crewFaceSheet, crewFrame, faceRange, markFace, ON_STAND, ownShape, setFace, squash as jelly, SQUASH_S, usesSheet, type CrewFace } from '@/scene/people/faceSheet'
-import { act as actOut, BESIDE, dropAct, FaceOnly, headGive, HELD_DIP, heightsOn, layBody, layHand, newActor, newRoom, newWash, plainHead, pressed, sight, tinted, upright, washHead, type Actor, type HeadSkin, type Room } from '@/scene/people/moodPose'
+import { act as actOut, BESIDE, dropAct, FaceOnly, headGive, HELD_DIP, heightsOn, litFrom, layBody, layHand, newActor, newRoom, newWash, plainHead, pressed, sight, tinted, upright, washHead, type Actor, type HeadSkin, type Room } from '@/scene/people/moodPose'
 import { ACT_OF_FACE, bossCue, LIKED, LIKED_NEWS, noCue, quietly, sizeOfFace } from '@/game/staff/moodCues'
 import { crossNow, ragingNow } from '@/game/staff/scold'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
@@ -1869,13 +1874,6 @@ function drinkNow(t: number, id: DrinkId | null) {
 /** his one phone (shared by whatever draws him: one of him) */
 let BOSS_PHONE: THREE.Group | null = null
 const bossPhone = () => (BOSS_PHONE ??= makeBossPhone())
-/** where its middle sits from his palm (lifted off it toward him along the screen's face: the hand behind it, not through the screen), and how
- * far it's tipped back to face him (he faces the body's +z, the screen its own -z: item 1541's phone, its back where the old one's was, its foot
- * at the old one's, its top up a little past where that one's was) */
-const PHONE_IN_PALM = new THREE.Vector3(0, 0.0656, -0.0348)
-const PHONE_TIP = 0.55
-/** (item 1541) how long he looks at the top of the page before he flicks on down it, seconds: past the moment he reads it out (3.2 s in) */
-const PHONE_READ = 3.6
 /**
  * (item 1238, the owner's 「閉店時，有人物在店內時，應該要找事做。」) his account book (staff/bossLedger): the shop shut, the day's buying and the night's
  * takings gone over in it (game/staff/bossChores' shutAct), a pen in his right hand writing down it. (Item 1898, the owner's 「老闆手上用的是甚麼?」: a
@@ -1902,6 +1900,8 @@ const BOWL_IN_PALM = new THREE.Vector3(0, -0.03, 0.02)
 /** the chopsticks held in his right fist: from its middle, up through it */
 const CHOPS_IN_PALM = new THREE.Vector3(0, 0.035, 0)
 const HAND_AT = new THREE.Vector3()
+/** (item 1951) his phone's his own to put away: his acts say when; how long a call's each line comes to (s: heard, nodded to, answered); how far his head goes to it */
+const HIS_OWN_TIME = { idle: true, free: true, owner: 99, wanted: false, awake: true }, CALL_LINE_S = 5.4, CELL_HEAD = { nod: 0, tip: 0 }
 const PALM_A = new THREE.Vector3()
 /** where to put a hand's bone, up and down in its own parent's frame, for its palm (drawn some way off it: drawnCentre) to come to `wy` in
  * the world, the rest of where it's put (x, z) as given: worked out from where the palm comes with the bone at 0 and at 1 */
@@ -2251,7 +2251,7 @@ function styledBoss(scene: THREE.Group, fan: THREE.Object3D) {
       if (ball) for (let i = ball.start; i < ball.start + ball.count; i++) { const y = pos.getY(i); if (y < lo) lo = y; if (y > hi) hi = y }
       DRESS.geo = mesh.geometry
       DRESS.copies ??= new Set()
-      DRESS.skin = runs.map((r) => ({ start: r.start, count: r.count, base: new THREE.Color(col.getX(r.start), col.getY(r.start), col.getZ(r.start)), h: heightsOn(pos, r.start, r.count, lo, hi) }))
+      DRESS.skin = runs.map((r) => ({ start: r.start, count: r.count, base: new THREE.Color(col.getX(r.start), col.getY(r.start), col.getZ(r.start)), h: heightsOn(pos, r.start, r.count, lo, hi), lit: litFrom(pos, r.start, r.count, lo, hi) }))
     }
     for (const p of pieces) p.geo.dispose()
     mesh.castShadow = true
@@ -2486,8 +2486,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   // (his phone (item 475): when he last flicked it; item 1541: what he'll read out off it this time he has it out, chosen as he takes it out
   // (its app up on it from then), and when he took it out)
   const phoneRef = useRef<THREE.Group>(null)
-  const feed = useRef<{ flick: number; face: CrewFace; faceTill: number; on: boolean; line: ReturnType<typeof phoneLine> | null; from: number }>({
-    flick: 0, face: 'happy', faceTill: 0, on: false, line: null, from: 0 })
+  const feed = useRef<{ face: CrewFace; faceTill: number; on: boolean; line: ReturnType<typeof phoneLine> | null }>({ face: 'happy', faceTill: 0, on: false, line: null })
+  // (item 1951: how many times he's had it out, a call to the market now and then instead (`call`; what's said of it so far), how long this time is (s))
+  const cellNow = useRef({ nth: 0, len: 0, call: null as CallScript | null, line: 0, beat: -9, packs: newPack(), more: newPack() })
   // (his order book (item 1238): it and his pen; whether it's out, when he last said something off it; whether his staff are in, looked at
   // twice a second)
   const bookRef = useRef<THREE.Group>(null)
@@ -2632,6 +2633,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     band: root.getObjectByName('BossBand'),
     nightHair: root.getObjectByName('BossNightHair'),
   }), [root])
+  /** (item 1951) his hands at his phone, everybody's own hold of it (./bossCell) */
+  const cell = useMemo(() => newBossCell(skinOf(root)), [root])
   /** (item 1764, the owner's 「下雨天人在外面應該要撐傘」) out before the shop in the rain (to the cats at the door, and for their plate after):
    * the shop's umbrella over his shoulder from the door out and back (scene/people/heldUmbrella, by where he is and the rain), on his body's
    * group (leant, bobbed and squashed with him) at his figure's place in it (not on his figure itself: it's the one his copies are made from,
@@ -5664,7 +5667,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (item 1541: the line chosen as he took it out, its app on the screen since; item 1619: not over his word on being put down, still up
       // to be read (put down off his round he takes his phone out, and what he read off it came over 「我是老闆，不是招財貓啊。」 half a second
       // after it was whole): that time he reads it to himself)
-      if (onPhone && s.t > 3.2 && s.t - dt <= 3.2 && !CAT_FIGHT.on && performance.now() > OWNER_CHAT.until && performance.now() > movedBy.current.quietTill) {
+      if (onPhone && !cellNow.current.call && s.t > 3.2 && s.t - dt <= 3.2 && !CAT_FIGHT.on && performance.now() > OWNER_CHAT.until && performance.now() > movedBy.current.quietTill) {
         const l = (feed.current.line ??= phoneLine(Math.random(), bossNow(false, talkWas.current), saidLast.current.phone))
         saidLast.current.phone = l.zh
         OWNER_CHAT.selfAt = performance.now()
@@ -5682,7 +5685,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         setSay({ text: lineIn(l, lang), key: Date.now() })
         feed.current.face = l.face; feed.current.faceTill = T + 2.2
       }
-      if (s.t > ph.len) { s.phase = (s.phase + 1) % ROUNDS.length; s.t = 0; if (s.phase === 0) s.rounds++ }
+      // (item 1951: a call's as long as what's said in it)
+      if (s.t > (act === 'phone' && cellNow.current.call ? cellNow.current.len : ph.len)) { s.phase = (s.phase + 1) % ROUNDS.length; s.t = 0; if (s.phase === 0) s.rounds++ }
     }
     if (edit) act = 'idle'
     // (item 1836: taken from the cord before he's done (something to come off the fire, picked up): let go of, and gone back to if it hadn't
@@ -5740,7 +5744,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1056: let down onto the bench, its seat's what's under him (its boards are in a batch: not found by a ray), turned to face the room)
     const sat = sit.current
     /** (item 1409) where his hands are sent, sat at the counter: a bag of his, a payment, or at rest on it */
-    let atCounter: { left: THREE.Vector3; right: THREE.Vector3 } | null = null
+    let atCounter: { left: THREE.Vector3; right: THREE.Vector3; arm?: number } | null = null
     if (sat && !carry.current?.on) {
       s.ground = sat.y; s.yaw = sat.yaw
       // (item 1103: in the cashier's chair, he's the one at the till: those paying rung up by him (bar's cashierIn: no one called round to
@@ -6100,7 +6104,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     sight(A, m, camera)
     const showing = actOut(A, 'owner', CUE.mood, ACT_ROOM, performance.now() / 1000, dt, CUE.size, CUE_IN.jolted ? 0 : undefined, false, CUE.weight)
     if (showing) { layBody(A.p, b, BOSS_TALL); actLeant.current = A.p.lean } else upright(b)
-    washHead(skin.of, skin.wash, showing ? A.s.mood : null, showing ? A.p.tint : 0)
+    // (item 1951: his phone's light on it, last frame's)
+    washHead(skin.of, skin.wash, showing ? A.s.mood : null, showing ? A.p.tint : 0, 0, null, cell.e ? cell.glow : null)
     // (item 1364: his folded futon in his arms, taken up or carried: where it is as he's drawn this frame, his palms on it (futonHeld))
     const futonHands = futonIn && futonHeld(b, m, bd.phase === 'rise', stairCarry)
     // (item 1110, the owner's 「很像睜眼睡」: his glasses off as he lies back; item 1675, the owner's 「眼鏡放旁邊」: put down on the mattress at
@@ -6208,7 +6213,33 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     }
     bossLooks(acts, b, grill && !moving && !bedOn && (act === 'hold' || act === 'dab' || act === 'fan' || (!rest && (act === 'tongs' || act === 'idle'))), dt)
 
+    // ---- his phone (item 1951: a spell at it by everybody's own table of it; now and then a call to the market instead, its lines as he comes to them; anything else for him to be at and
+    // it's on its way to his pocket as his hands go to that (scene/people/crewPhone's phoneStep))
+    const cn = cellNow.current
+    if (act === 'phone' && !CREW_PHONE.has('owner')) {
+      const seed = Math.floor(Math.random() * 1e6), calls = !SELF_GRILL.phone && callsMarket(cn.nth++)
+      cn.call = calls ? PHONE_CALLS.market[deal(cn.packs, PHONE_CALLS.market.length, Math.random)] : null
+      cn.line = 0; cn.beat = -9
+      cn.len = cn.call ? CALL_OUT_S + CALL_END_S + cn.call.says.length * CALL_LINE_S : SELF_GRILL.phone ? 90 : ph.len
+      CREW_PHONE.set('owner', { seed, at: 0, len: cn.len, habit: 'news', own: true, reads: !cn.call, call: cn.call ? 'out' : undefined, who: CALLED.market })
+    } else if (act !== 'phone') CREW_PHONE.delete('owner')
+    const phoning = phoneStep(cell, 'owner', dt, true, HIS_OWN_TIME)
+    if (phoning && cn.call && act === 'phone' && cell.span.n !== cn.beat) {
+      cn.beat = cell.span.n
+      const b = cell.span.beat, l = b === 'hello' ? cn.call.hello : b === 'bye' ? cn.call.bye : b === 'talk' ? cn.call.says[cn.line++] ?? CALL_MORE[deal(cn.more, CALL_MORE.length, Math.random)] : null
+      if (l) { OWNER_CHAT.selfAt = performance.now(); setSay({ text: l[lang === 'zh' ? 0 : lang === 'ja' ? 1 : 2], key: Date.now() }) }
+    }
+    // (over it a little, his shoulders going as it makes him laugh, his weight to one side and the other as he talks into it)
+    if (phoning) {
+      const d = cell.does, k = cell.k
+      b.rotation.x += cell.pose.lean * k; b.rotation.z += 0.02 * d.pace * k
+      b.position.y += 0.006 * (1 + d.shake) * Math.min(1, Math.abs(d.shake) * 4) * k + 0.022 * d.step * k
+    }
+    b.position.x = phoning && !cell.laid ? PHONE_STEP * cell.does.pace * cell.k : 0
+
     // ---- the hands
+    // (item 1951: from where he has them, not where his phone had them last frame)
+    cellUndo(cell, parts.handR, parts.handL)
     // (item 1827: from where he has them, not where what he acted out last frame had them)
     if (actHands.current.on) {
       const k = actHands.current
@@ -6373,11 +6404,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         BOOK_LIE.d.set(0, 0, 1).transformDirection(f.matrixWorld)
       }
     } else if (act === 'phone') {
-      // (item 475: the phone up before his chest in his right hand, his thumb flicking it up now and then (the hand nudged up as it goes),
-      // the left hand low under it)
-      const fl = Math.max(0, 1 - (T - feed.current.flick) / 0.25)
-      R.set(-0.06, 0.29 + fl * 0.012, 0.26)
-      L.set(0.05, 0.18, 0.22)
+      // (item 1951: at his sides; the phone has them from there (cellHands, below))
+      R.set(0, 0.012 * Math.sin(T * 1.6), 0)
+      L.set(0, 0.012 * Math.sin(T * 1.6 + 1), 0)
     } else if (act === 'wipe' && wipeBoard && parts.handR) {
       // (item 1233: his tongs hand round and round on the cloth on the board, its palm a mitten's half its height over the cloth (in the world,
       // the bone put for it: palmAt); the other at his side)
@@ -6466,7 +6495,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     let catHands = false
     PLATE_HELD.on = false
     // (item 1851: down by the cat, his arms reach all the way to his hands: scene/people/sleeves)
-    const armsOut = bedOn && trip && bd.phase === 'cat' ? easeIO(crouchOf(trip.t, trip.order)) : 0
+    // (item 1954: and at the till's phone, on its marble)
+    const armsOut = bedOn && trip && bd.phase === 'cat' ? easeIO(crouchOf(trip.t, trip.order)) : atCounter?.arm ?? 0
     reachArm(parts.handR, act === 'lids' ? LIDS_LIE.R.k : armsOut); reachArm(parts.handL, act === 'lids' ? LIDS_LIE.L.k : armsOut)
     if (bd.phase !== 'cat') CAT_FEED.rubbing = false
     if (bedOn && trip && parts.handR && parts.handL && (bd.phase === 'toCat' || bd.phase === 'cat' || bd.phase === 'back')) {
@@ -6705,6 +6735,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       rh.on = true
     }
     rh.mv = ts.move; rh.mt = ts.t
+    // ---- (item 1951) his phone in his right hand and his other's finger at its screen, over wherever they'd be otherwise; at his ear on a call
+    if (phoning && parts.handR && parts.handL) cellHands(cell, cell.laid ? 'counter' : 'stand', parts.handR, parts.handL, parts.head, (parts.head?.userData.nod as { neck: number[] } | undefined)?.neck)
     // ---- what's in his hand: the tongs at the fire, the fan down the aisle; held at the right hand, swinging with it
     // (item 1829: its middle where its wrist, turned with what he acts out, has it)
     const hand = HAND_NOW.copy(REST.R)
@@ -6749,25 +6781,20 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // takes it out, what he'll read out off it chosen (bossNow as it is then), its app painted on it (again only as its clock's minute turns,
     // the day or the language changes), at its top (what he reads out is there); his thumb still till he's read it out (a moment into it), then
     // on down the page; put away, chosen afresh next time)
+    // (item 1951: in his hand as everybody's is, its page as far down as his finger takes it, a message or a call over it: ./bossCell, ./bossPhone)
     if (phoneRef.current) {
-      const ph = phoneRef.current, on = act === 'phone'
-      if (on && !feed.current.on) {
-        feed.current.line ??= phoneLine(Math.random(), bossNow(false, talkWas.current), saidLast.current.phone)
-        feed.current.from = T
-        openBossPhone()
-      } else if (!on) feed.current.line = null
-      ph.visible = feed.current.on = on
-      if (on) {
+      const pr = phoneRef.current, on = act === 'phone', out = phoning && !cell.laid && cell.pose.shown > 0.02 && !!parts.handR?.parent
+      if (on && !feed.current.on) feed.current.line ??= phoneLine(Math.random(), bossNow(false, talkWas.current), saidLast.current.phone)
+      else if (!on && !phoning) feed.current.line = null
+      feed.current.on = on
+      pr.visible = out
+      if (out) {
         if (feed.current.line) paintBossPhone(feed.current.line.app, getClock(), lang)
-        if (T - feed.current.from > PHONE_READ && T - feed.current.flick > 1.1 + (Math.sin(T * 3.7) + 1) * 0.6) { feed.current.flick = T; flickBossPhone() }
-        easeBossPhone(dt)
-        if (parts.handR && ph.parent) {
-          parts.handR.updateWorldMatrix(true, false)
-          palm.current ??= drawnCentre(root, parts.handR)
-          ph.position.copy(ph.parent.worldToLocal(parts.handR.localToWorld(HAND_AT.copy(palm.current)))).add(PHONE_IN_PALM)
-        } else ph.position.copy(hand).add(PHONE_IN_PALM)
-        ph.rotation.set(PHONE_TIP, 0, 0)
+        showBossPhone(cell.does, T)
+        cellPlace(cell, pr, parts.handR!.parent!)
       }
+      if (cell.finger.parent !== parts.handL?.parent && parts.handL?.parent) parts.handL.parent.add(cell.finger)
+      if (!phoning) cell.finger.visible = false
     }
     // (item 1238: his account book on his left palm, its pages tipped up to his eyes; the pen in his right, its nib down at the page)
     if (bookRef.current && penRef.current) {
@@ -6872,7 +6899,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const gape = talking && Math.sin(T * 17) + Math.sin(T * 7.3) * 0.6 > 0.2
     let face: CrewFace = act === 'fan' || act === 'tongs' || act === 'hold' || act === 'dab' || act === 'wipe' ? 'focused' : act === 'taste' ? tasteFace()
       : act === 'drink' ? (T - BOSS_DRINK.since < DRINK_S.off + 0.15 ? 'drink' : 'happy') : heardRush(now, m) ? 'panic' : now - BOSS_FX.joyAt < 2000 ? 'proud'
-      : act === 'wave' ? 'happy' : act === 'phone' || act === 'book' ? (T < feed.current.faceTill ? feed.current.face : 'focused')
+      // (item 1951: at his phone, a smile or a laugh at what's on it; on a call, his mouth the call's)
+      : act === 'wave' ? 'happy' : act === 'phone' && T >= feed.current.faceTill ? (cell.span.beat === 'laugh' ? 'laugh' : cell.does.smile > 0.5 ? 'happy' : cell.does.ear > 0.5 ? 'idle' : 'focused')
+      : act === 'phone' || act === 'book' ? (T < feed.current.faceTill ? feed.current.face : 'focused')
       // (item 1347: stretched, his eyes half shut at its top, pleased after; looking round the shop, at ease, his eyes ahead of his turn (below))
       : act === 'stretch' ? (stretchUp(s.t) > 0.6 ? 'half' : s.t > STRETCH.down[1] ? 'happy' : 'idle')
       // (item 1836: intent on the hood's cord, pleased as it runs)
@@ -6947,11 +6976,14 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1274: his head nodded on his neck as he bows, his moustache with it; upright again otherwise)
     // (item 1827: thrown back, shaken and tipped with what he's acting out)
     // (item 1829: and round and down to what he's at, the most of it left out while he's acting something out; nodded and tipped with his work)
-    if (showing || acted || Math.abs(acts.yaw) + Math.abs(acts.dip) > 1e-3) {
+    // (item 1951: down to his phone's screen, over to it at his ear)
+    const neckNow = phoning ? (parts.head?.userData.nod as { neck: number[] } | undefined)?.neck : undefined
+    if (neckNow) cellHead(cell, neckNow, CELL_HEAD)
+    if (showing || acted || neckNow || Math.abs(acts.yaw) + Math.abs(acts.dip) > 1e-3) {
       const H = HEAD_SUM, look = showing ? 0.3 : 1
-      H.nod = (showing ? A.p.nod : 0) + (acted ? a.hn : 0) + acts.dip * look
+      H.nod = (showing ? A.p.nod : 0) + (acted ? a.hn : 0) + acts.dip * look + (neckNow ? CELL_HEAD.nod : 0)
       H.shake = (showing ? A.p.shake : 0) + (acted ? a.ht : 0) + acts.yaw * look
-      H.tip = (showing ? A.p.tip : 0) + (acted ? a.hs : 0)
+      H.tip = (showing ? A.p.tip : 0) + (acted ? a.hs : 0) + (neckNow ? CELL_HEAD.tip : 0)
       nodHead(parts.head, parts.moustache, nod + H.nod, turn * (showing ? 1 - A.round : 1) + H.shake, -H.tip)
       const neck = (parts.head?.userData.nod as { neck: number[] } | undefined)?.neck
       if (neck) { const give = headGive(H, neck[1]); parts.head!.position.add(give); parts.moustache?.position.add(give) }

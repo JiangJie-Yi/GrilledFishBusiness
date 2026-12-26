@@ -1,24 +1,28 @@
 import * as THREE from 'three'
-import type { Lang } from '@/data/i18n'
-import { APP_H, APP_W, drawApp } from './phoneApps'
-import { pageLang } from './phoneDraw'
-import { replaces } from '@/scene/kit/hot'
+import { APP_H, APP_W } from './phoneApps'
 
 /*
  * (item 1251, the owner's 「手機要像一點」, item 625's and 649's phone again: a dark box with a pale blue card on it, its screen one flat
- * colour) A customer's phone as a phone: a smartphone's shape (its sides twice as long as it's wide, thin, its corners round), the front a
- * black glass face with a narrow edge round its screen, the screen an app as it would be (a feed of photos, a chat with its keyboard up, a
- * game, a map, a video, music, the news, their photos), lit of itself; the back and sides its case, in one of a dozen colours, the cameras
- * up in its corner. In the figure's units (its hands a cartoon's, HAND_BIG: a real phone's size against its head, as big as the hands go).
+ * colour) A phone as a phone: a smartphone's shape (its sides twice as long as it's wide, its corners round), the front a black glass face
+ * with a narrow edge round its screen, the screen an app as it would be (scene/people/phoneScreen), lit of itself; the back and sides its
+ * case, in one of a dozen colours, the cameras up in its corner. In the figure's units (its hands a cartoon's, HAND_BIG).
+ * (item 1951, the owner's 「然後改大支一點」: 0.08 x 0.165 x 0.009 it was. A third bigger, half as thick again, its case with a lip round the
+ * glass and its edges eased, three cameras on a plate that stands off its back; everybody's the one phone: the customers', the owner's, the
+ * staff's and the till's)
  */
 
-/** its size: across, along, through (the figure's units); its corners' round and their steps; the black edge round the screen, at its sides
- * and at its top and foot */
-export const PHONE = { w: 0.08, h: 0.165, d: 0.009, r: 0.011, seg: 3, edgeX: 0.0032, edgeY: 0.0056 }
+/** its size: across, along, through (the figure's units); its corners' round and their steps; how much its edges are eased; the case's lip
+ * round the glass; the black edge round the screen, at its sides and at its top and foot (the screen between them APP_W to APP_H) */
+const SCREEN_W = 0.0956
+export const PHONE = { w: 0.106, h: 0.0114 + (SCREEN_W * APP_H) / APP_W, d: 0.0135, r: 0.0165, seg: 3, ease: 0.0032, lip: 0.0022, edgeX: (0.106 - SCREEN_W) / 2, edgeY: 0.0057 }
+/** its screen: how far it reaches either way from its middle, and how far off the phone's middle it is, on its front (half a millimetre proud
+ * of the glass: no two faces in one plane) */
+export const GLASS = { x: SCREEN_W / 2, y: PHONE.h / 2 - PHONE.edgeY, z: -PHONE.d / 2 - 0.0005 } as const
 
 /** a rounded rectangle's levels from its foot to its top: for each, half its width there and its height (its corners' arcs `seg` steps
- * each), and the way out of its right side there */
-function levels(w: number, h: number, r: number, seg: number) {
+ * each), and the way out of its right side there; `inset`, that much smaller all round */
+function levels(w: number, h: number, r: number, seg: number, inset = 0) {
+  w -= inset * 2; h -= inset * 2; r -= inset
   const out: { hw: number; y: number; nx: number; ny: number }[] = []
   for (let i = 0; i <= seg; i++) {
     const a = -Math.PI / 2 + (i / seg) * (Math.PI / 2)
@@ -57,17 +61,19 @@ function cap(lv: ReturnType<typeof levels>, z: number, out: 1 | -1) {
   return shape(pos, nrm)
 }
 
-/** its sides: round its outline from the front's face to the back's, smooth round its corners (each corner's normal the way out of its arc) */
-function sides(lv: ReturnType<typeof levels>, d: number) {
+/** its sides, from the glass's edge round to the back's: a ring of its outline at each step of `way` (how far in from the outline, how far through), the light turning over the eased
+ * edges and smooth round the corners */
+function sides(lv: (inset: number) => ReturnType<typeof levels>, way: readonly (readonly [inset: number, z: number, nz: number])[]) {
   // (round it the way the back's face is wound: up the right side, down the left)
-  const ring = [...lv.map((l) => ({ x: l.hw, y: l.y, nx: l.nx, ny: l.ny })), ...[...lv].reverse().map((l) => ({ x: -l.hw, y: l.y, nx: -l.nx, ny: l.ny }))]
+  const rings = way.map(([inset]) => { const l = lv(inset); return [...l.map((p) => ({ x: p.hw, y: p.y, nx: p.nx, ny: p.ny })), ...[...l].reverse().map((p) => ({ x: -p.hw, y: p.y, nx: -p.nx, ny: p.ny }))] })
   const pos: number[] = [], nrm: number[] = []
-  const put = (p: { x: number; y: number; nx: number; ny: number }, z: number) => { pos.push(p.x, p.y, z); nrm.push(p.nx, p.ny, 0) }
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i], b = ring[(i + 1) % ring.length]
+  const put = (r: number, i: number) => { const p = rings[r][i], nz = way[r][2], k = Math.sqrt(1 - nz * nz); pos.push(p.x, p.y, way[r][1]); nrm.push(p.nx * k, p.ny * k, nz) }
+  const n = rings[0].length
+  for (let r = 0; r + 1 < way.length; r++) for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, a = rings[r][i], b = rings[r][j]
     if (Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9) continue
-    put(a, -d / 2); put(b, -d / 2); put(b, d / 2)
-    put(a, -d / 2); put(b, d / 2); put(a, d / 2)
+    put(r, i); put(r, j); put(r + 1, j)
+    put(r, i); put(r + 1, j); put(r + 1, i)
   }
   return shape(pos, nrm)
 }
@@ -84,107 +90,57 @@ function octagon(x: number, y: number, z: number, r: number) {
   return shape(pos, nrm)
 }
 
-/** the screen's picture (item 1541: twice what it was each way): eight apps, each a cell of 256 x 512 px, four across and two down; its
- * screen APP_W x APP_H of it (as long for its width as the screen is), a black margin round it so its smaller copies (far off) don't take
- * in the next app's */
-const AW = 1024, CW = 256, CH = 512, SW = APP_W, SH = APP_H, MX = (CW - SW) / 2, MY = (CH - SH) / 2
-export const PHONE_APPS = { feed: 0, chat: 1, game: 2, map: 3, video: 4, music: 5, news: 6, photos: 7 } as const
-/** app `a`'s place in the picture: what's added to the screen's own UVs (the first app's cell) */
-export function appOffset(a: number, out: THREE.Vector2) {
-  return out.set((a % 4) * 0.25, a < 4 ? 0 : -0.5)
-}
-/** the app they're in through a spell at their phone (`spell` counted up through their stay): the feed most often, the rest by turns */
-export function phoneApp(id: number, spell: number) {
-  const pick = [0, 0, 2, 3, 0, 4, 5, 6, 7, 1, 4, 0]
-  let h = Math.imul(id ^ Math.imul(spell + 7, 0x9e3779b1), 0x45d9f3b)
-  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b)
-  return pick[((h ^ (h >>> 16)) >>> 0) % pick.length]
-}
 /** the cases they come in */
 export const PHONE_CASES = ['#1d1e22', '#e9e5dd', '#26344f', '#b53b3b', '#efb7c6', '#a6d6c4', '#d6c29a', '#8a7ec0', '#6a8dab', '#3f5f49', '#f1d26a', '#5a5f66']
 
+/** shapes as one */
+function joined(parts: THREE.BufferGeometry[]) {
+  const g = new THREE.BufferGeometry()
+  for (const k of ['position', 'normal', 'uv'] as const) {
+    const all = parts.map((p) => p.attributes[k].array as Float32Array), out = new Float32Array(all.reduce((n, a) => n + a.length, 0))
+    let at = 0
+    for (const a of all) { out.set(a, at); at += a.length }
+    g.setAttribute(k, new THREE.BufferAttribute(out, k === 'uv' ? 2 : 3))
+  }
+  for (const p of parts) p.dispose()
+  return g
+}
+
 /**
- * The phone's pieces, its middle at its own origin (across, along, out of its back; its screen on the -z face): its case (the back and its
- * sides, coloured as each customer's own: `pic` 5, white under their tint), the black glass face, the screen (`pic` 4: the apps' picture,
- * lit of itself), the cameras' plate and two lenses up in the back's corner. 86 triangles in all.
+ * The phone's pieces, its middle at its own origin (across, along, out of its back; its screen on the -z face): its case (the back, its sides
+ * and the lip round the glass, coloured as each one's own: `pic` 5, white under their tint), the black glass face, the screen (`pic` 4: its
+ * UVs 0 to 1 across it as it's seen and up it, for scene/people/phoneScreen; lit of itself), the cameras' plate, three lenses and a light in
+ * the back's corner. 178 triangles in all (its eased edges are 96 of them: its outline against the light is what's seen of it).
  */
 export function phonePieces(): { geo: THREE.BufferGeometry; colour: string; flat?: boolean; inked?: boolean; pic?: number }[] {
-  const { w, h, d, r, seg, edgeX, edgeY } = PHONE
-  const lv = levels(w, h, r, seg)
-  const back = cap(lv, d / 2, 1), side = sides(lv, d)
-  // (the case: its back and its sides as one piece)
-  const caseGeo = new THREE.BufferGeometry()
-  for (const k of ['position', 'normal', 'uv'] as const) {
-    const a = back.attributes[k].array as Float32Array, b = side.attributes[k].array as Float32Array
-    const all = new Float32Array(a.length + b.length)
-    all.set(a); all.set(b, a.length)
-    caseGeo.setAttribute(k, new THREE.BufferAttribute(all, k === 'uv' ? 2 : 3))
-  }
-  back.dispose(); side.dispose()
-  // (the screen, half a millimetre proud of the glass (no two faces in one plane); its UVs over the first app's cell, its right edge (seen
-  // from in front) at -x)
-  const sx = w / 2 - edgeX, sy = h / 2 - edgeY, sz = -d / 2 - 0.0005
-  const u0 = MX / AW, u1 = (MX + SW) / AW, v0 = 1 - (MY + SH) / AW, v1 = 1 - MY / AW
+  const { w, h, d, r, seg, ease, lip } = PHONE
+  const lv = (inset: number) => levels(w, h, r, seg, inset)
+  const caseGeo = joined([cap(lv(ease), d / 2, 1), sides(lv, [[lip, -d / 2, -1], [0, -d / 2 + ease, -0.25], [0, d / 2 - ease, 0.25], [ease, d / 2, 0.9]])])
+  // (the screen: its right edge, seen from in front, at -x)
+  const { x: sx, y: sy, z: sz } = GLASS
   const screen = shape(
     [sx, -sy, sz, -sx, -sy, sz, -sx, sy, sz, sx, -sy, sz, -sx, sy, sz, sx, sy, sz],
     [0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1],
-    [u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1])
-  // (the cameras: up in the back's corner, on the left seen from behind (-x))
-  const pw = 0.021, ph = 0.024, pt = 0.0012, px = -(w / 2 - 0.0045 - pw / 2), py = h / 2 - 0.0045 - ph / 2
-  const plate = new THREE.BoxGeometry(pw, ph, pt).toNonIndexed()
+    [0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1])
+  // (the cameras: up in the back's corner, on the left seen from behind (-x); the plate's back face is in the case, left out)
+  const pw = 0.038, ph = 0.04, pt = 0.0024, px = -(w / 2 - 0.0062 - pw / 2), py = h / 2 - 0.0062 - ph / 2
+  const box = new THREE.BoxGeometry(pw, ph, pt).toNonIndexed(), all = box.getAttribute('position').count
+  const plate = new THREE.BufferGeometry()
+  for (const k of ['position', 'normal', 'uv'] as const) {
+    const a = box.getAttribute(k) as THREE.BufferAttribute
+    plate.setAttribute(k, new THREE.BufferAttribute((a.array as Float32Array).slice(0, (all - 6) * a.itemSize), a.itemSize))
+  }
+  box.dispose()
   plate.translate(px, py, d / 2 + pt / 2)
-  const lensZ = d / 2 + pt + 0.0004
+  const lensZ = d / 2 + pt + 0.0005, big = 0.0074
+  const eyes = [[-0.0092, 0.0098], [-0.0092, -0.0098], [0.0094, 0]] as const
   return [
     { geo: caseGeo, colour: '#ffffff', inked: true, pic: 5 },
-    { geo: cap(lv, -d / 2, -1), colour: '#0f1013', inked: true },
+    { geo: cap(lv(lip), -d / 2, -1), colour: '#0f1013', inked: true },
     { geo: screen, colour: '#ffffff', flat: true, pic: 4 },
     { geo: plate, colour: '#2a2c31' },
-    { geo: octagon(px, py + ph * 0.22, lensZ, 0.0043), colour: '#0a0b0e' },
-    { geo: octagon(px, py - ph * 0.22, lensZ, 0.0043), colour: '#0a0b0e' },
+    { geo: joined(eyes.map(([x, y]) => octagon(px + x, py + y, lensZ, big))), colour: '#0a0b0e' },
+    { geo: joined(eyes.map(([x, y]) => octagon(px + x + 0.0016, py + y + 0.0018, lensZ + 0.0004, 0.0024))), colour: '#6f8fb8' },
+    { geo: octagon(px + 0.0118, py + 0.0136, lensZ, 0.0026), colour: '#fff2c8' },
   ]
-}
-
-// ---- the apps, drawn into one picture (1024 x 1024: four across, two down; phoneApps draws each in its screen's own frame)
-let SCREENS: { t: THREE.CanvasTexture; c: CanvasRenderingContext2D; lang: Lang } | null = null
-function paintScreens(lang: Lang) {
-  if (!SCREENS) return
-  const { c, t } = SCREENS
-  SCREENS.lang = lang
-  c.fillStyle = '#000000'; c.fillRect(0, 0, AW, AW)
-  for (let i = 0; i < 8; i++) {
-    const x = (i % 4) * CW + MX, y = Math.floor(i / 4) * CH + MY
-    c.save()
-    c.translate(x, y)
-    c.beginPath(); c.rect(0, 0, SW, SH); c.clip()
-    drawApp(c, i, lang)
-    c.restore()
-    // (its screen's corners round, black past them as the glass round it)
-    c.save()
-    c.translate(x, y)
-    c.fillStyle = '#000000'; c.beginPath(); c.rect(0, 0, SW, SH); c.roundRect(0, 0, SW, SH, 19); c.fill('evenodd')
-    c.restore()
-  }
-  t.needsUpdate = true
-}
-/**
- * The apps' picture: made the first time it's asked for and kept for the page, one for every customer. Drawn once, in the page's language;
- * drawn again only if that's switched (the game's settings), never as the game goes on (item 1541: 1024 x 1024, each app 256 x 512, twice
- * across and down what it was, so it holds up close; its smaller copies made for far off, and seen at a slant as sharp as the till's)
- */
-export function phoneScreens() {
-  if (SCREENS || typeof document === 'undefined') return SCREENS?.t ?? null
-  const cv = document.createElement('canvas')
-  cv.width = AW; cv.height = AW
-  const t = new THREE.CanvasTexture(cv)
-  t.colorSpace = THREE.SRGBColorSpace
-  t.anisotropy = 8
-  // (its lettering held whole whatever the textures' cap: scene/render/textureCap)
-  t.userData.capScale = 2
-  SCREENS = { t, c: cv.getContext('2d')!, lang: pageLang() }
-  paintScreens(SCREENS.lang)
-  const watch = new MutationObserver(() => { const l = pageLang(); if (SCREENS && l !== SCREENS.lang) paintScreens(l) })
-  watch.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
-  // (a hot update's fresh copy of this file watches for itself: the copy before's watch let go, not one more left going with each edit)
-  replaces(import.meta.hot, () => watch.disconnect())
-  return t
 }

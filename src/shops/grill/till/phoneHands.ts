@@ -1,12 +1,14 @@
 // The hands at the shop's phone (item 1403), and the phone in them, the till's frame (till/phoneState says who's at it and how far on they are, game/guests/
 // phoneOrders where that has them): a delivery app's order is a tap on it as it lies there; a call's taken up to the ear and put back. guestbar/register calls
 // this each frame, once the counter's hands are put to its own jobs; till/OrderPhone has the phone itself. Item 1545: a call taken up in the middle of a
-// payment, in the other hand, wedged between ear and shoulder while the payment goes on, and to the ear in that hand once it's done.
+// payment, in the other hand, wedged between ear and shoulder while the payment goes on, and to the ear in that hand once it's done. Item 1954: a call taken by
+// whoever's sat there goes as anyone's at their own phone does (game/people/phoneActs, scene/people/phoneHold), their figure having it in hand (crewPhone's LAID).
 import * as THREE from 'three'
 import { BUSY, BUSY_TAKEN_AT, busyAt, newBusyNow } from '@/game/guests/busyCall'
-import { CALL, newPhoneNow, phoneAt, phoneEnd } from '@/game/guests/phoneOrders'
+import { newPhoneNow, phoneAt, phoneEnd, tillCall } from '@/game/guests/phoneOrders'
 import type { CounterSeat } from '@/game/staff/counterCrew'
 import { PAY_HANDS, TILL_STATE } from '@/shops/grill/bar'
+import { LAID } from '@/scene/people/crewPhone'
 import { figuresOf, shownOf } from '@/shops/grill/staff/staffFigures'
 import { PAYING, STOOL_HANDS } from './paying'
 import { PHONE, type AtPhone } from './phoneState'
@@ -72,6 +74,8 @@ type Seats = Record<CounterSeat, { readonly mark: string; readonly ready: readon
 /** `turned`: how far each of the two's turned from how their seat is with nothing to do */
 export function phoneHands(scene: THREE.Object3D, root: THREE.Object3D, top: number, seats: Seats, turned: (seat: CounterSeat) => number) {
   const a = PHONE.at, r = PHONE.ring, { lie, it } = PHONE_OBJ
+  PAY_HANDS.arm = STOOL_HANDS.arm = 0
+  LAID.who = ''
   if (!a || !r || !a.seat || !lie || !it) {
     if (JOB.at) { JOB.at = null; JOB.head = null; if (it) { it.position.set(0, 0, 0); it.quaternion.identity() } }
     return
@@ -83,7 +87,22 @@ export function phoneHands(scene: THREE.Object3D, root: THREE.Object3D, top: num
     // (one come round to stand in from where they'd stand with nothing in hand: what the counter's hands had last was the seated one's)
     if (hands.on && !a.stand) root.worldToLocal(JOB.from.copy(hands.right)); else JOB.from.copy(ready)
     // (stood behind the counter, its top's at their chin: they talk into it where it lies, on its speaker, holding it, not up to their ear through the marble)
-    JOB.head = a.stand ? null : headOf(scene, a.who)
+    JOB.head = a.stand || !a.busy ? null : headOf(scene, a.who)
+  }
+  // (item 1954: a call: up off the counter, who it is, the green button, to the ear, said and heard, down, the red button, laid back: their own figure's to do from where it lies
+  // (scene/people/crewPhone, staff/bossCell); here, what they're doing with it, where their hands are otherwise, and how far they're turned and leant to it as it lies)
+  if (r.by === 'call' && !a.busy && !a.stand && a.who) {
+    const d = tillCall(a.t, LAID.span, LAID.does), free = FREE[a.seat]
+    LAID.lie = lie; LAID.it = it; LAID.who = a.who
+    root.localToWorld(hands.right.copy(JOB.from).lerp(ready, smooth(0, 0.8, a.t)))
+    root.localToWorld(hands.left.set(free[0], top + free[1], free[2]))
+    hands.on = true
+    hands.arm = d.hand
+    root.getWorldQuaternion(W.qr)
+    lie.updateWorldMatrix(true, false)
+    root.worldToLocal(lie.getWorldPosition(W.p0))
+    turnTo(scene, root, seat.mark, hands, turned(a.seat), d.hand * (1 - d.up))
+    return
   }
   if (a.busy) { busyHands(root, top, a, a.seat, seat, hands, lie, it, turned); return }
   const n = phoneAt(r.by, a.t, NOW)
@@ -126,29 +145,28 @@ export function phoneHands(scene: THREE.Object3D, root: THREE.Object3D, top: num
   if (a.stand) root.localToWorld(hands.left.copy(STAND_FREE).applyQuaternion(W.q0).add(W.p0))
   else root.localToWorld(hands.left.set(free[0], top + free[1], free[2]))
   hands.on = true
+  hands.arm = n.reach
   // (the phone in it)
   if (n.held) {
     lie.worldToLocal(root.localToWorld(it.position.copy(W.p)))
     it.quaternion.copy(W.ql).invert().multiply(W.qr).multiply(W.q)
   } else { it.position.set(0, 0, 0); it.quaternion.identity() }
   // (turned and leant to it as it lies, sat back with it at the ear, a nod or two as they listen)
-  const base = turned(a.seat), engaged = n.reach * (1 - up)
+  if (a.stand) { hands.turn = turned(a.seat); hands.lean = 0 } else turnTo(scene, root, seat.mark, hands, turned(a.seat), n.reach * (1 - up))
+}
+/** turned (from `base`) and leant to it as it lies (W.p0, the till's frame; W.qr its turn), as far as they're `engaged` with it there */
+function turnTo(scene: THREE.Object3D, root: THREE.Object3D, mark: string, hands: typeof PAY_HANDS, base: number, engaged: number) {
   hands.turn = base
   hands.lean = 0
-  let m = MARKS.get(seat.mark)
-  if (!m?.parent) { m = scene.getObjectByName(seat.mark); if (m) MARKS.set(seat.mark, m) }
-  if (m && !a.stand) {
-    root.worldToLocal(m.getWorldPosition(W.seat))
-    W.qb.copy(W.qr).invert().multiply(m.getWorldQuaternion(W.qe))
-    W.face.set(0, 0, -1).applyQuaternion(W.qb)
-    const x = W.p0.x - W.seat.x, z = W.p0.z - W.seat.z
-    hands.turn = base + (Math.atan2(W.face.z * x - W.face.x * z, W.face.x * x + W.face.z * z) - base) * TURN_TO * engaged
-    hands.lean = (LEAN[0] + LEAN[1] * smooth(LEAN_NEAR, LEAN_FAR, Math.hypot(x, z))) * engaged
-  }
-  if (r.by === 'call') {
-    const h = a.t - (CALL.out + CALL.grip + CALL.up + CALL.hello)
-    if (h > 0 && h < CALL.hear) hands.lean += NOD * Math.max(0, Math.sin((h / CALL.hear) * Math.PI * 4 - 0.6))
-  }
+  let m = MARKS.get(mark)
+  if (!m?.parent) { m = scene.getObjectByName(mark); if (m) MARKS.set(mark, m) }
+  if (!m) return
+  root.worldToLocal(m.getWorldPosition(W.seat))
+  W.qb.copy(W.qr).invert().multiply(m.getWorldQuaternion(W.qe))
+  W.face.set(0, 0, -1).applyQuaternion(W.qb)
+  const x = W.p0.x - W.seat.x, z = W.p0.z - W.seat.z
+  hands.turn = base + (Math.atan2(W.face.z * x - W.face.x * z, W.face.x * x + W.face.z * z) - base) * TURN_TO * engaged
+  hands.lean = (LEAN[0] + LEAN[1] * smooth(LEAN_NEAR, LEAN_FAR, Math.hypot(x, z))) * engaged
 }
 
 /**
@@ -199,6 +217,7 @@ function busyHands(root: THREE.Object3D, top: number, a: AtPhone, at: CounterSea
   if (!hands.on) root.localToWorld(hands.right.set(seat.ready[0], top + seat.ready[1], seat.ready[2]))
   root.localToWorld(hands.left.copy(W.hand))
   hands.on = true
+  hands.arm = n.hand
   if (!paying) {
     hands.turn = turned(at)
     hands.lean = 0

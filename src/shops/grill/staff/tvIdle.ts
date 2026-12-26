@@ -12,10 +12,12 @@
  * (item 1857, the owner's 「當客人、店員又或者是老闆一個人在看電視時，會根據電視內容做回覆。」) What they say is of what's on that moment (tvWatch's tvTopic) in
  * their own way of talking; and the owner too, at nothing that wants his eyes a while with the shop open (OWNER_AT.freeAt), turns round to it from
  * his place, as he does to one of his staff (OWNER_CHAT, 'tv': closedTalk's ownerLook), a few seconds, has a word of it, and back to his fire.
+ * (item 1959) One who's turned to it for something to do looks (idleActs' IDLE_NOW, 'tv'); at their phone, or a word with someone, they don't.
  */
 import type { Lang } from '@/data/i18n'
 import type { TvVoice } from '@/data/tvLines'
 import { DOZE_SEEN, NUDGES } from '@/game/staff/dozeNudge'
+import { IDLE_NOW } from '@/game/staff/idleActs'
 import { SMALL } from '@/game/staff/moodCues'
 import { keep } from '@/game/system/hotKeep'
 import { tvOn } from '@/shops/grill/dining/doorTvSet'
@@ -62,7 +64,7 @@ export function tvIdle(t: number, lang: Lang) {
   for (const [id, s] of DOZE_SEEN) {
     let x = S.who.get(id)
     const g = STAFF_GAZE.get(id), theirs = !!g && g !== x?.gaze && ms < g.until
-    const free = ms - s.seen < 500 && s.free && s.awake && (STAFF_IDLE.get(id) ?? 0) >= STAFF_TV.after && !theirs && !NUDGES.has(id) && !speaking(id, ms)
+    const now = IDLE_NOW.get(id), free = ms - s.seen < 500 && s.free && s.awake && (STAFF_IDLE.get(id) ?? 0) >= STAFF_TV.after && !theirs && !NUDGES.has(id) && !speaking(id, ms) && now !== 'phone' && now !== 'talk'
     if (!x) {
       const role = CREW_ROLES.get(id)
       if (!free || (role && OUT_OF_SIGHT.has(role))) continue
@@ -71,7 +73,7 @@ export function tvIdle(t: number, lang: Lang) {
     }
     // (their eyes, eight tenths of the way up them)
     if (free && !x.w.on) tvView(s.x, s.y + s.tall * 0.8, s.z, s.facing, DOOR_TV, x.view, STAFF_TV.turn + EYES)
-    const was = x.w.on, at = watchStep(x.w, t, free && x.view.can, STAFF_PULL[show], Math.random, STAFF_TV)
+    const was = x.w.on, at = watchStep(x.w, t, free && x.view.can, now === 'tv' ? 1 : STAFF_PULL[show], Math.random, STAFF_TV)
     if (at) {
       watching++
       if (!was) x.gaze.from = ms
