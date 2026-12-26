@@ -3,7 +3,9 @@ import { BOSS_BODY, bossWorn } from '@/game/staff/bossStamina'
 import { keep } from '@/game/system/hotKeep'
 import { kindOf, type GuestKind } from '@/data/guests'
 import type { SkillId, Worker } from '@/data/staff'
+import type { NatureId } from '@/data/natures'
 import { saidAt, wideShare } from '@/game/staff/faceLife'
+import { natureOf, type Natured } from '@/game/staff/nature'
 
 /**
  * How fast a line's said (item 1088, the owner's 「這邊要有對話冒泡的感覺，然後是一個字一個字出來，取決於說話速度。」): the bubble over someone's
@@ -213,14 +215,17 @@ export function guestDone(id: number, key: number) {
   if (GUEST_SAYING.get(id)?.key === key) GUEST_SAYING.delete(id)
 }
 
-/** one of the staff's temper, from what's known of them: their special skill first (quick hands, quick words: 手腳俐落, 疾風, 天才 brisk;
- * 職人魂, a craftsman's few words, steady; the early bird lively, the night owl easy), else how quick they are about their work (their
- * speed: 86 and over brisk, under 60 easy, as their hiring note says it), else their own (by their id) */
+/** (item 1969) one of the staff's temper is their nature's (game/staff/nature): what they're like is one thing, on their face and in how they talk */
+export const NATURE_TEMPER: Readonly<Record<NatureId, Temper>> = { cool: 'steady', bold: 'rough', sunny: 'lively', gentle: 'gentle', shy: 'careful', hasty: 'brisk', dreamy: 'easy', sharp: 'chatty' }
+/** one not known by name (the shop's own hands, there with nobody taken on for the job): from what is: their special skill first (quick hands, quick
+ * words: 手腳俐落, 疾風, 天才 brisk; 職人魂, a craftsman's few words, steady; the early bird lively, the night owl easy), else how quick they are
+ * about their work (their speed: 86 and over brisk, under 60 easy, as their hiring note says it), else their own (by their id) */
 const SKILL_TEMPER: Partial<Record<SkillId, Temper>> = { quick: 'brisk', whirlwind: 'brisk', prodigy: 'brisk', craftsman: 'steady', earlyBird: 'lively', nightOwl: 'easy' }
 const OWN_TEMPERS: readonly Temper[] = ['lively', 'brisk', 'easy', 'steady', 'chatty', 'gentle']
 const idSeed = (id: string) => { let h = 0x811c9dc5; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193); return h | 0 }
-export type Speaker = Pick<Worker, 'id' | 'speed'> & Partial<Pick<Worker, 'years' | 'look' | 'skills' | 'role'>>
+export type Speaker = Pick<Worker, 'id' | 'speed'> & Partial<Pick<Worker, 'years' | 'look' | 'skills' | 'role' | 'zh' | 'skill' | 'stamina' | 'note' | 'intro'>>
 export function staffTemper(w: Speaker): Temper {
+  if (w.zh && w.look && w.years !== undefined && w.skill !== undefined && w.stamina !== undefined) return NATURE_TEMPER[natureOf(w as Natured)]
   for (const k of w.skills ?? []) { const t = SKILL_TEMPER[k]; if (t) return t }
   if (w.speed >= 86) return 'brisk'
   if (w.speed < 60) return 'easy'

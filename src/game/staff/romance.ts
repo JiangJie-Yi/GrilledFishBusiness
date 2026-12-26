@@ -15,7 +15,7 @@
  * - **At work**: a couple on the same day work a little quicker (TIE_PACE.dating), a little slower while they're at odds (TIE_PACE.spat).
  */
 import { ADULT } from './nightTogether'
-import { BOND_START, pairKey } from './affinity'
+import { BOND_START, levelOf, pairKey, pairNow, type Like } from './affinity'
 
 /** what's between two of them (beyond their bond): `n` the days they've shared (worked the same one, or slept under the same roof); `s`
  * going out, or at odds (a spat, going out still); `at` the business day they started going out; `till` the day a spat's over; `ex` the
@@ -25,6 +25,16 @@ export type Ties = Record<string, Tie>
 
 /** a night under the same roof, every two of those living upstairs: a man and a woman, two of the same */
 export const ROOF_DELTA = { mixed: 3, same: 1 } as const
+/** (item 1969) and how far past where two like them settle (game/staff/nature's pairLevel) that brings them: a man and a woman further, close enough to fall for each
+ * other though they're only good company at work. Two who don't get on have no more of each other than they must: under one roof they wear on each other instead */
+export const ROOF_OVER = { mixed: 16, same: 6 } as const
+export const ROOF_CLASH = -1
+/** what a night upstairs does to two of them, what's between them `v` */
+export function roofDelta(a: Pick<Mate, 'female'> & Like, b: Pick<Mate, 'female'> & Like, v: number): number {
+  const how = mixed(a, b) ? 'mixed' : 'same', level = levelOf(a, b)
+  if (level < BOND_START - 2) return v > level ? ROOF_CLASH : 0
+  return Math.max(0, Math.min(ROOF_DELTA[how], level + ROOF_OVER[how] - v))
+}
 /** how close, and after how many days shared, a man and a woman may start going out; the chance of it a day shared, living upstairs
  * together or only working the same day */
 export const DATE_AT = 80
@@ -46,8 +56,8 @@ export const CLOSE_AT = 80
 /** what a couple on the same day does to each one's pace */
 export const TIE_PACE = { dating: 1.03, spat: 0.97 } as const
 
-/** one of the staff as these rules need them: on today, living upstairs, gone home worn out, the owner's companion */
-export type Mate = { id: string; female: boolean; years: number; lives?: boolean; companion?: boolean; on: boolean; worn?: boolean }
+/** one of the staff as these rules need them: on today, living upstairs, gone home worn out, the owner's companion; (item 1969) what they're like */
+export type Mate = { id: string; female: boolean; years: number; lives?: boolean; companion?: boolean; on: boolean; worn?: boolean } & Like
 /** what happened between two of them today, for the day's log: started going out, a spat, made it up, broke up */
 export type TieNews = { k: 'date' | 'spat' | 'makeup' | 'break'; a: string; b: string; bond: number }
 
@@ -95,8 +105,8 @@ export function dayTies(pairs: Record<string, number>, ties: Ties | undefined, s
     const a = staff[i], b = staff[j], k = pairKey(a.id, b.id)
     const roof = !!a.lives && !!b.lives, shared = roof || (a.on && b.on)
     const t: Tie = out[k] ?? { n: 0 }
-    let v = bonds[k] ?? BOND_START
-    if (roof) v += mixed(a, b) ? ROOF_DELTA.mixed : ROOF_DELTA.same
+    let v = pairNow(bonds, a.id, b.id, a.nature, b.nature)
+    if (roof) v += roofDelta(a, b, v)
     if (shared) t.n += 1
     if (t.s === 'dating') {
       v += DATING_DAY
@@ -151,8 +161,11 @@ export type Greet = 'sweet' | 'warm' | 'snub'
 export function greetOf(tie: Tie | undefined, bond: number | undefined): Greet | null {
   if (tie?.s === 'spat') return 'snub'
   if (tie?.s === 'dating') return 'sweet'
-  return (bond ?? BOND_START) >= CLOSE_AT ? 'warm' : null
+  const v = bond ?? BOND_START
+  return v >= CLOSE_AT ? 'warm' : v < SNUB_UNDER ? 'snub' : null
 }
+/** (item 1969) as cool as this with each other (two whose natures clash, a week or two on: game/staff/nature), they look the other way too */
+export const SNUB_UNDER = 25
 /** as near as this (m, their middles) two of them greet each other; once in so long (s) a pair */
 export const GREET_NEAR = 1.5
 export const GREET_GAP = 40

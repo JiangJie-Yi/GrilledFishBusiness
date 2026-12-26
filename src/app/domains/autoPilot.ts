@@ -13,7 +13,9 @@ import { DISHES } from '@/data/menu'
 import { talkersOf, delayOf, lineOf } from '@/game/staff/commute'
 import { minutesNow, getClock } from '@/ui/kit/clockStore'
 import { type Worker as Hand, ROLES } from '@/data/staff'
-import { dayBond, payBond, WORN_AT, givesNotice, QUIT_AFTER, bondLogged, bondOf, dayPairs, LOW_BOND, owedDays } from '@/game/staff/affinity'
+import { dayBond, payBond, WORN_AT, givesNotice, QUIT_AFTER, bondLogged, bondOf, dayPairs, LOW_BOND, owedDays, type Like } from '@/game/staff/affinity'
+import { natureOf } from '@/game/staff/nature'
+import { nerveOf } from '@/game/staff/nerve'
 import { callsNightOff, creditGone } from '@/game/staff/nightOff'
 import { businessDay, weatherOf } from '@/game/world/weather'
 import { CANDIDATES, wageOf, fillHires, handsOf } from '@/game/staff/hiring'
@@ -219,20 +221,21 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
           const day = SHOP.day, nowM = minutesNow(), unpaid = cashNow.current < 0
           // (item 1645: and how many days running each one's day's ended unpaid: said as they come in (data/commuteLines' owedLines))
           const res = new Map<string, { bond: number; low: number; unpaid: number }>()
-          const crew: { id: string; dorm: boolean; worn: boolean }[] = []
+          const crew: ({ id: string; dorm: boolean; worn: boolean } & Like)[] = []
           const quits: { shop: string; w: Hand }[] = [], warns: Hand[] = []
           for (const [shop, ws] of Object.entries(hiredNow.current)) for (const [id, r] of Object.entries(ws)) {
             if (r.last !== day) continue
             const since = ON_DUTY.in.get(id)
-            const out = { ...dayBond(r.bond, { hours: since === undefined ? 0 : (nowM - since) / 60, fatigue: r.fatigue, unpaid }, r.low), unpaid: owedDays(r.unpaid, unpaid) }
             const w = CANDIDATES[shop]?.find((x) => x.id === id)
+            // (item 1969: as one like them takes the day; and what they and the rest are like, for what a day together makes of them)
+            const out = { ...dayBond(r.bond, { hours: since === undefined ? 0 : (nowM - since) / 60, fatigue: r.fatigue, unpaid }, r.low, w && natureOf(w)), unpaid: owedDays(r.unpaid, unpaid) }
             if (!w) { res.set(id, out); continue }
             // (paid against the going rate, and living in as they wanted (items 370, 361))
             // (and his companion's day with him, item 696)
             out.bond = Math.max(0, Math.min(100, out.bond + payBond(w.wage + (r.raise ?? 0), wageOf(w.role, w)) + lodgeDayBond(id, r.lives)
               + companionDayBond({ id, female: w.look.female, years: w.years, bond: out.bond, lives: r.lives, companion: r.companion })))
             res.set(id, out)
-            crew.push({ id, dorm: !!r.lives, worn: r.fatigue >= WORN_AT })
+            crew.push({ id, dorm: !!r.lives, worn: r.fatigue >= WORN_AT, nature: natureOf(w), nerve: nerveOf(w) })
             if (givesNotice(out.low)) quits.push({ shop, w })
             else if (out.low === QUIT_AFTER - 1) warns.push(w)
           }
@@ -330,7 +333,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
             for (const [shop, ws] of Object.entries(hiredNow.current)) for (const [id, r] of Object.entries(ws)) {
               const w = CANDIDATES[shop]?.find((x) => x.id === id)
               if (!w || quits.some((q) => q.w.id === id)) continue
-              mates.push({ id, female: w.look.female, years: w.years, lives: !!r.lives, companion: !!r.companion, on: r.last === day, worn: r.fatigue >= WORN_AT })
+              mates.push({ id, female: w.look.female, years: w.years, lives: !!r.lives, companion: !!r.companion, on: r.last === day, worn: r.fatigue >= WORN_AT, nature: natureOf(w), nerve: nerveOf(w) })
             }
             const tr = dayTies(dayPairs(pairsNow.current, crew), tiesNow.current, mates, day)
             pairsNow.current = tr.pairs
@@ -403,10 +406,10 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     for (const [shop, ws] of Object.entries(hiredNow.current)) for (const [id, r] of Object.entries(ws)) {
       if (!PREP_CREW.came.has(id)) continue
       const since = ON_DUTY.in.get(id)
-      const out = { ...dayBond(r.bond, { hours: since === undefined ? 0 : Math.max(0, nowM - since) / 60, fatigue: r.fatigue, unpaid, wasted: true }, r.low),
+      const w = CANDIDATES[shop]?.find((x) => x.id === id)
+      const out = { ...dayBond(r.bond, { hours: since === undefined ? 0 : Math.max(0, nowM - since) / 60, fatigue: r.fatigue, unpaid, wasted: true }, r.low, w && natureOf(w)),
         unpaid: owedDays(r.unpaid, unpaid) }
       res.set(id, out)
-      const w = CANDIDATES[shop]?.find((x) => x.id === id)
       if (!w) continue
       if (givesNotice(out.low)) quits.push({ shop, w })
       else if (out.low === QUIT_AFTER - 1) warns.push(w)

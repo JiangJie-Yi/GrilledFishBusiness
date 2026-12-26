@@ -10,7 +10,8 @@ import * as THREE from 'three'
 import type { Lang } from '@/data/i18n'
 import { dayPart, doorGreets, DOOR_GREETED, DOOR_NEAR, type DoorAct, type Mate } from '@/game/staff/doorGreet'
 import { doorLines } from '@/data/doorGreetLines'
-import { pairKey } from '@/game/staff/affinity'
+import { pairKey, pairNow } from '@/game/staff/affinity'
+import { natureBy } from '@/game/staff/nature'
 import { CREW_NOD, TIES_NOW } from '@/game/world/dormNow'
 import { CREW_ROLES, moodFor, ON_DUTY, OWNER_AT, STAFF_GAZE, STAFF_TALK } from '@/game/world/shopState'
 import { minutesNow } from '@/ui/kit/clockStore'
@@ -96,7 +97,7 @@ export const DoorGreet = memo(function DoorGreet() {
       if (d > DOOR_NEAR) continue
       const k = pairKey(me, id)
       // (busy: walking somewhere. One stood at their work (their board, the till) nods and says hello as they work: head and voice only)
-      mates.push({ id, d, busy: (st.v.get(id) ?? 0) > MOVING, tie: ties[k], bond: pairs[k] })
+      mates.push({ id, d, busy: (st.v.get(id) ?? 0) > MOVING, tie: ties[k], bond: pairNow(pairs, me, id, natureBy(me), natureBy(id)) })
     }
     if (dir === 'in' && !mates.length) return false
     // (going home, their 「先走了」 said to the owner just now (closedTalk's goodbye) or he's there to say it to: not said again to the rest)

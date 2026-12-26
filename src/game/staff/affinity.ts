@@ -12,7 +12,9 @@
  * - **The shop's atmosphere** (工作氣氛, 0..100): what those on today feel for the owner and for each other, together. A warm shop works a
  *   little quicker and talks more; a cold one, slower and quiet.
  */
+import type { NatureId } from '@/data/natures'
 import { yen } from '@/data/osaka'
+import { bondWith, firstMeet, pairLevel } from './nature'
 export const BOND_START = 50
 /** what each thing does to someone's bond with the owner */
 // (item 1679: the dinner out, 6 (4 while it was the shop's own rice, soup and fish at the counter); the trip, 14)
@@ -58,21 +60,23 @@ export const RESTED_UNDER = 30
 
 const clamp = (v: number) => Math.max(0, Math.min(100, v))
 export const bondOf = (b: number | undefined) => (b === undefined || !Number.isFinite(b) ? BOND_START : clamp(b))
-/** someone's bond after one thing */
-export const bondAfter = (b: number | undefined, e: BondEvent) => clamp(bondOf(b) + BOND_DELTA[e])
+/** someone's bond after one thing (`nature`: as much as one like them makes of it) */
+export const bondAfter = (b: number | undefined, e: BondEvent, nature?: NatureId) => clamp(bondOf(b) + bondWith(nature, e, BOND_DELTA[e]))
 
 /**
  * Someone's bond with the owner at the day's end: `hours` they worked, `fatigue` going home (0..100), whether the shop paid its way
  * (`unpaid`: its cash under nothing at the day's end), (item 1645) whether they came in for a night that was called off or never opened
- * (`wasted`); and how many days running it's been under LOW_BOND (`low`)
+ * (`wasted`); and how many days running it's been under LOW_BOND (`low`); (item 1969) `nature`: each takes some of it more to heart than
+ * another does (game/staff/nature's bondWith)
  */
-export function dayBond(b: number | undefined, day: { hours: number; fatigue: number; unpaid?: boolean; wasted?: boolean }, low = 0) {
+export function dayBond(b: number | undefined, day: { hours: number; fatigue: number; unpaid?: boolean; wasted?: boolean }, low = 0, nature?: NatureId) {
   let v = bondOf(b)
-  if (day.hours > LONG_DAY_H) v += BOND_DELTA.overwork
-  if (day.fatigue >= WORN_AT) v += BOND_DELTA.worn
-  else if (day.fatigue < RESTED_UNDER) v += BOND_DELTA.rested
-  if (day.unpaid) v += BOND_DELTA.unpaid
-  if (day.wasted) v += BOND_DELTA.wasted
+  const by = (e: BondEvent) => bondWith(nature, e, BOND_DELTA[e])
+  if (day.hours > LONG_DAY_H) v += by('overwork')
+  if (day.fatigue >= WORN_AT) v += by('worn')
+  else if (day.fatigue < RESTED_UNDER) v += by('rested')
+  if (day.unpaid) v += by('unpaid')
+  if (day.wasted) v += by('wasted')
   v = clamp(v)
   return { bond: v, low: v < LOW_BOND ? low + 1 : 0 }
 }
@@ -97,16 +101,25 @@ export function bondLogged<T extends { v: number }>(log: readonly T[] | undefine
   if (!Math.round(note.v)) return [...(log ?? [])]
   return [note, ...(log ?? [])].slice(0, BOND_LOG_MAX)
 }
-/** what a day together does to a pair: worked it side by side +2, both living upstairs +1 more; one worn out and the other not −2 */
-export const PAIR_DELTA = { together: 2, dorm: 1, carried: -2 } as const
-/** the pairs' bonds after a day: `crew` those who worked it, whether each lives upstairs and went home worn out */
-export function dayPairs(pairs: Record<string, number>, crew: readonly { id: string; dorm: boolean; worn: boolean }[]) {
+/** what a day together does to a pair: worked it side by side +2, both living upstairs +1 more; one worn out and the other not −2; (item 1969) past where two like
+ * them settle (game/staff/nature's pairLevel), back down toward it: two who clash as quick as others warm to each other, the rest a point a day */
+export const PAIR_DELTA = { together: 2, dorm: 1, carried: -2, clash: -2, over: -1 } as const
+/** what they're like, for what's between them (none known: as any two always were, a little closer every day they share) */
+export type Like = { nature?: NatureId; nerve?: number }
+/** where what's between two of them settles (none known: no end to it) */
+export const levelOf = (a: Like, b: Like) => (a.nature && b.nature ? pairLevel(a.nature, b.nature, a.nerve, b.nerve) : Infinity)
+/** what's between two of them now, by `pairs`: with no day shared yet, what they made of each other as they met */
+export const pairNow = (pairs: Readonly<Record<string, number>> | undefined, a: string, b: string, na?: NatureId, nb?: NatureId) =>
+  pairs?.[pairKey(a, b)] ?? BOND_START + (na && nb ? firstMeet(na, nb) : 0)
+/** `v` a day on: up by `up` toward `level` and no further for that; over it, back down to it */
+export const toward = (v: number, up: number, level: number) =>
+  v < level ? Math.min(v + up, Math.max(v, level)) : Math.max(level, v + (level < BOND_START - 2 ? PAIR_DELTA.clash : PAIR_DELTA.over))
+/** the pairs' bonds after a day: `crew` those who worked it, whether each lives upstairs and went home worn out, and what they're like */
+export function dayPairs(pairs: Record<string, number>, crew: readonly ({ id: string; dorm: boolean; worn: boolean } & Like)[]) {
   const out = { ...pairs }
   for (let i = 0; i < crew.length; i++) for (let j = i + 1; j < crew.length; j++) {
     const a = crew[i], b = crew[j], k = pairKey(a.id, b.id)
-    let v = out[k] ?? BOND_START
-    v += PAIR_DELTA.together
-    if (a.dorm && b.dorm) v += PAIR_DELTA.dorm
+    let v = toward(pairNow(out, a.id, b.id, a.nature, b.nature), PAIR_DELTA.together + (a.dorm && b.dorm ? PAIR_DELTA.dorm : 0), levelOf(a, b))
     if (a.worn !== b.worn) v += PAIR_DELTA.carried
     out[k] = clamp(v)
   }

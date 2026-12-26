@@ -14,6 +14,7 @@ import { traysAt } from '@/game/service/tableware'
 import { SERVICE, KAKUBAT, LATE_GRIPE, TILL_CASH } from '@/shops/grill/bar'
 import type { Role } from '@/data/staff'
 import { SPEAKERS, CREW_ROLES, SHOP } from '@/game/world/shopState'
+import { setNatures } from '@/game/staff/nature'
 import { setVoices } from '@/game/world/speechPace'
 import { LINES } from '@/data/lines'
 import { type Saved, SAVED, SAVED_FROM, GAME_KEY, RESUME_KEY } from '@/app/saved'
@@ -109,6 +110,8 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     // (and each one's way of speaking, by their years and what they're like (item 1099), the till's whoever's at it: today's shift first, so
     // the till's voice is today's cashier's, not the other shift's)
     setVoices([...crew, ...all.filter((w) => !crew.includes(w))])
+    // (and what each is like, for their face, what they feel and what they say: item 1969)
+    setNatures(all)
   }
   // (what a customer says at the till with no receipt to be had)
   useEffect(() => {

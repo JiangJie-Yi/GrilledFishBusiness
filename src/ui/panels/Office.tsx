@@ -21,11 +21,14 @@ import { dutyOf, type Rota, WEEK_DAYS, worksOn } from '@/game/staff/shifts'
 import { DUTY_NAME, DUTY_WORD } from '@/data/dutyText'
 import { dayPay } from '@/game/world/hours'
 import { Avatar } from '@/ui/art/Avatar'
+import { NatureTag } from '@/ui/art/NatureTag'
+import { natureWord } from '@/data/natures'
+import { bondWith, natureOf } from '@/game/staff/nature'
 import { Relations } from './Relations'
 import { WeekRota } from './WeekRota'
 import type { Ties } from '@/game/staff/romance'
-import { bondOf, CUT_MAX, moodWord, PRAISE_AFTER_H, RAISE_MAX, RAISE_STEP, stageOf } from '@/game/staff/affinity'
-import { DORM_CAP, lodgeWhy, wantsLodging } from '@/game/staff/lodging'
+import { BOND_DELTA, bondOf, CUT_BOND, CUT_MAX, moodWord, PRAISE_AFTER_H, RAISE_MAX, RAISE_STEP, raiseBond, stageOf } from '@/game/staff/affinity'
+import { DORM_CAP, lodgeWhy, NO_BOND, wantsLodging } from '@/game/staff/lodging'
 import type { GiftId } from '@/game/staff/gifts'
 import { money } from '@/data/currency'
 
@@ -98,10 +101,11 @@ type Props = {
 }
 
 /** what moves the bond, in a line each way (items 359, 370, 361) */
+// (item 1969: what anyone makes of them; each takes some more to heart, some less, by their nature: the tag by their age says which)
 const BOND_HOW = {
-  zh: '↑ 稱讚（上班滿 4 小時，一天一次）+3｜員工聚餐 +6｜員工旅遊 +14｜休息夠 +1｜加薪 +5 起｜薪水高於行情 每天 +1｜住二樓（想住的人）每天 +1　↓ 超過 10 小時 -2｜累壞 -3｜發不出薪水 -8｜減薪 -8｜薪水低於行情 每天 -1｜拒絕住宿 -4',
-  ja: '↑ 褒める（4時間以上、1日1回）+3｜食事会 +6｜社員旅行 +14｜よく休む +1｜昇給 +5〜｜相場より高い 毎日 +1｜二階住み（希望者）毎日 +1　↓ 10時間超え -2｜疲労 -3｜給料未払い -8｜減給 -8｜相場より低い 毎日 -1｜住み込み拒否 -4',
-  en: 'Up: praise (after 4 h, once a day) +3 | staff dinner +6 | staff trip +14 | rested +1 | a raise +5 and down | pay over the going rate +1 a day | living upstairs (if wanted) +1 a day   Down: past 10 h -2 | worn out -3 | unpaid -8 | a cut -8 | pay under the going rate -1 a day | lodging refused -4',
+  zh: '每個人看性格多一點或少一點　↑ 稱讚（上班滿 4 小時，一天一次）+3｜員工聚餐 +6｜員工旅遊 +14｜休息夠 +1｜加薪 +5 起｜薪水高於行情 每天 +1｜住二樓（想住的人）每天 +1　↓ 超過 10 小時 -2｜累壞 -3｜發不出薪水 -8｜減薪 -8｜薪水低於行情 每天 -1｜拒絕住宿 -4',
+  ja: '性格によって多少ちがう　↑ 褒める（4時間以上、1日1回）+3｜食事会 +6｜社員旅行 +14｜よく休む +1｜昇給 +5〜｜相場より高い 毎日 +1｜二階住み（希望者）毎日 +1　↓ 10時間超え -2｜疲労 -3｜給料未払い -8｜減給 -8｜相場より低い 毎日 -1｜住み込み拒否 -4',
+  en: 'More or less for each, by their nature. Up: praise (after 4 h, once a day) +3 | staff dinner +6 | staff trip +14 | rested +1 | a raise +5 and down | pay over the going rate +1 a day | living upstairs (if wanted) +1 a day   Down: past 10 h -2 | worn out -3 | unpaid -8 | a cut -8 | pay under the going rate -1 a day | lodging refused -4',
 }
 /** a 1..100 rating as a short bar, with its number */
 const Stat = ({ label, v }: { label: string; v: number }) => (
@@ -141,7 +145,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
   const dot = lang === 'en' ? ', ' : '・'
   // (English for what has it; the rest falls back to the Chinese)
   const EN: Record<string, string> = { 一鍵徵人: 'Hire all', 人事: 'Staff', '大廚（你）': 'Head chef (you)', 女: 'F', 廚房: 'Kitchen', 手藝: 'Skill', 歲: ' yrs',
-    每個空缺各雇一位最划算的人: 'Fill every opening with the best-value hire', '營業中不能解雇，請先閉店': 'Can’t dismiss while open: close first', 現金: 'Cash',
+    '營業中不能解雇，請先閉店': 'Can’t dismiss while open: close first', 現金: 'Cash',
     男: 'M', 精神: 'Spirit', 經營: 'Office', 帳簿: 'Ledger', 老闆: 'Owner', 解雇: 'Dismiss', 速度: 'Speed', 重新開始遊戲: 'Start over', 雇用: 'Hire', 全: 'All', 班別: 'Shift', 疲勞: 'Tired', 空缺: 'Open', '能力減半・動作變慢': 'Half as able, slower', 替換: 'Swap in', '營業中不能替換，請先閉店': 'Not while open: close the shop first', 體力: 'Stamina', 點我徵人: 'Hiring',
     關閉: 'Close', 大廚: 'Head chef' }
   const roleOf = (r: { role: Role; zh: string; ja: string }, short = false) =>
@@ -296,7 +300,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                     <li key={w.id}>
                       <Avatar id={w.id} look={w.look} role={w.role} size={30} />
                       <span className="ofc-pick-who">{personName(w, lang)}<small>{w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</small>
-                        {w.skills?.length ? <span className="ofc-pick-traits"><Traits w={w} lang={lang} /></span> : null}</span>
+                        <span className="ofc-pick-traits"><NatureTag w={w} lang={lang} /><Traits w={w} lang={lang} /></span></span>
                       {/* (their three, and their nerve (item 1914), as bars, as on their card below (the owner's: a glance shows the strong and the weak)) */}
                       <span className="ofc-pick-stats ofc-stars">
                         <Stat label={t('手藝', '腕')} v={w.skill} />
@@ -351,10 +355,11 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
             {/* every open job filled at once, by who's the best value for their pay */}
             <button type="button" className="ofc-hireall" disabled={!openHires.length}
               onClick={() => { for (const w of openHires) onHire(w) }}
-              title={t('每個空缺各雇一位最划算的人', '空いている枠に一番お得な人を雇う')}><Glyph id="hire" size={13} className="is-lead" />{t('一鍵徵人', 'おまかせ採用')}</button>
+              title={t3('每個空缺各雇一位最划算的人', '空いている枠に一番お得な人を雇う', 'One of the best value for each empty place')}><Glyph id="hire" size={13} className="is-lead" />{t('一鍵徵人', 'おまかせ採用')}</button>
             {/* (the dice: the applicants drawn again, twice a day; a new lot comes each day by itself as well) */}
             <button type="button" className="ofc-roll" disabled={rollsLeft <= 0} onClick={onRoll}
-              title={t(`重新刷新應徵名單（每天 ${ROLLS_PER_DAY} 次，隔天重置；每天也會自動換一批）`, `応募者を引き直す（1 日 ${ROLLS_PER_DAY} 回、翌日リセット。毎日自動でも入れ替わる）`)}>
+              title={t3(`重新刷新應徵名單（每天 ${ROLLS_PER_DAY} 次，隔天重置；每天也會自動換一批）`, `応募者を引き直す（1 日 ${ROLLS_PER_DAY} 回、翌日リセット。毎日自動でも入れ替わる）`,
+                `Draw the applicants again (${ROLLS_PER_DAY} a day, back tomorrow; a new lot comes each day by itself too)`)}>
               <DiceIcon />{t3('刷新', '引き直し', 'Reroll')} {rollsLeft}/{ROLLS_PER_DAY}</button>
           </div>
           {roles.map((r) => {
@@ -372,8 +377,8 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                       <SpiritRing spirit={spiritOf(hired[w.id].fatigue)} />
                     </span>
                     <div className="ofc-who">
-                      <b>{personName(w, lang)}<span className={`ofc-tag-who${w.look.female ? ' is-f' : ''}`}>
-                        {w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</span><Traits w={w} lang={lang} /></b>
+                      <b className="ofc-name">{personName(w, lang)}<span className={`ofc-tag-who${w.look.female ? ' is-f' : ''}`}>
+                        {w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</span><NatureTag w={w} lang={lang} /><Traits w={w} lang={lang} /></b>
                       <small>{t('精神', '元気')} {Math.round(100 - hired[w.id].fatigue)}{isTired(hired[w.id].fatigue) && <em className="ofc-tired" title={t('能力減半・動作變慢', '能力半減・動きが遅い')}>{t('疲勞', '疲労')}</em>}</small>
                       {/* (their feeling for the owner, and a word of praise, once a day (item 323)) */}
                       {(() => {
@@ -389,11 +394,11 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                       <span className="ofc-bond-acts">
                         {(() => {
                           const done = hired[w.id].praised === today, ok = praiseOk ? praiseOk(w) : !done
-                          const h = hoursOf?.(w) ?? 0
+                          const h = hoursOf?.(w) ?? 0, gain = bondWith(natureOf(w), 'praise', BOND_DELTA.praise)
                           return (
                             <button type="button" className="ofc-praise" disabled={!ok} onClick={() => onPraise(w)}
                               title={done ? t3('今天已經稱讚過了', '今日はもう褒めた', 'Already praised today')
-                                : ok ? t3(`今天上了 ${h.toFixed(1)} 小時的班，稱讚他（好感 +3，一天一次）`, `今日 ${h.toFixed(1)} 時間働いた。褒める（好感度 +3、1日1回）`, `On ${h.toFixed(1)} h today: praise them (bond +3, once a day)`)
+                                : ok ? t3(`今天上了 ${h.toFixed(1)} 小時的班，稱讚${w.look.female ? '她' : '他'}（好感 +${gain}，一天一次）`, `今日 ${h.toFixed(1)} 時間働いた。褒める（好感度 +${gain}、1日1回）`, `On ${h.toFixed(1)} h today: praise them (bond +${gain}, once a day)`)
                                   : t3(`今天還沒有值得稱讚的表現（上班滿 ${PRAISE_AFTER_H} 小時後才能稱讚）`, `まだ褒めるほどの働きがない（${PRAISE_AFTER_H} 時間働いてから）`, `Nothing to praise yet (after ${PRAISE_AFTER_H} hours on today)`)}>
                               {done ? <><Glyph id="check" size={11} className="is-lead" />{t3('已稱讚', '褒めた', 'Praised')}</> : <><Glyph id="thumb" size={11} className="is-lead" />{t3('稱讚', '褒める', 'Praise')}</>}</button>
                           )
@@ -402,17 +407,18 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                       {/* (their pay, a raise or a cut (item 370); living upstairs, asked for, offered, moving out (item 361)) */}
                       <span className="ofc-pay-row">
                         {(() => {
-                          const pay = payOf ? payOf(w) : w.wage, mk = marketOf?.(w) ?? w.wage, raised = pay - w.wage
+                          const pay = payOf ? payOf(w) : w.wage, mk = marketOf?.(w) ?? w.wage, raised = pay - w.wage, nat = natureOf(w)
+                          const up = bondWith(nat, 'raise', raiseBond(Math.max(0, raised))), down = bondWith(nat, 'cut', CUT_BOND)
                           const vs = pay >= mk * 1.1 ? t3('高於行情：每天好感 +1', '相場より高い：毎日好感度 +1', 'Over the going rate: bond +1 a day')
                             : pay < mk * 0.9 ? t3('低於行情：每天好感 -1', '相場より低い：毎日好感度 -1', 'Under the going rate: bond -1 a day') : t3('跟行情差不多', '相場並み', 'About the going rate')
                           return (<>
                             <span className="ofc-pay" title={t3(`時薪 ${money(pay)}（行情 ${money(mk)}）｜${vs}`, `時給 ${money(pay)}（相場 ${money(mk)}）｜${vs}`, `${money(pay)}/h (going rate ${money(mk)}) | ${vs}`)}>
                               {money(pay)}/h{raised !== 0 && <em className={raised > 0 ? 'is-up' : 'is-down'}>{raised > 0 ? `+${raised}` : raised}</em>}</span>
                             <button type="button" className="ofc-praise" disabled={raised >= RAISE_MAX} onClick={() => onPay?.(w, 1)}
-                              title={t3(`加薪 ${money(RAISE_STEP)}/時：好感上升（第一次 +5，之後遞減）`, `時給 ${money(RAISE_STEP)} 上げる：好感度アップ（初回 +5、以後減る）`, `A raise of ${money(RAISE_STEP)}/h: closer (+5 the first time, less after)`)}>
+                              title={t3(`加薪 ${money(RAISE_STEP)}/時：這次好感 +${up}，之後遞減`, `時給 ${money(RAISE_STEP)} 上げる：今回は好感度 +${up}、以後減る`, `A raise of ${money(RAISE_STEP)}/h: bond +${up} this time, less after`)}>
                               <Glyph id="raise" size={11} className="is-lead" />{t3('加薪', '昇給', 'Raise')}</button>
                             <button type="button" className="ofc-praise" disabled={raised <= -CUT_MAX} onClick={() => onPay?.(w, -1)}
-                              title={t3(`減薪 ${money(RAISE_STEP)}/時：好感 -8`, `時給 ${money(RAISE_STEP)} 下げる：好感度 -8`, `A cut of ${money(RAISE_STEP)}/h: bond -8`)}>
+                              title={t3(`減薪 ${money(RAISE_STEP)}/時：好感 ${down}`, `時給 ${money(RAISE_STEP)} 下げる：好感度 ${down}`, `A cut of ${money(RAISE_STEP)}/h: bond ${down}`)}>
                               <Glyph id="cut" size={11} className="is-lead" />{t3('減薪', '減給', 'Cut')}</button>
                           </>)
                         })()}
@@ -433,7 +439,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                             <button type="button" className="ofc-praise" disabled={full} onClick={() => onLodge?.(w, 'yes')}
                               title={full ? t3(`二樓已住滿（${DORM_CAP} 人）`, `二階は満室（${DORM_CAP} 人）`, `Upstairs is full (${DORM_CAP})`) : t3(`答應${w.look.female ? '她' : '他'}自己提的：${wy}`, `許可：${wy}`, `Yes to their asking: ${wy}`)}><Glyph id="check" size={11} className="is-lead" />{t3('答應', '許可', 'Yes')}</button>
                             <button type="button" className="ofc-praise" onClick={() => onLodge?.(w, 'no')}
-                              title={t3('婉拒：好感 -4，一星期內不再提', '断る：好感度 -4、1週間は言わない', 'No: bond -4, won\'t ask for a week')}><Glyph id="ban" size={11} className="is-lead" />{t3('婉拒', '断る', 'No')}</button>
+                              title={t3(`婉拒：好感 ${bondWith(natureOf(w), 'lodgeNo', NO_BOND)}，一星期內不再提`, `断る：好感度 ${bondWith(natureOf(w), 'lodgeNo', NO_BOND)}、1週間は言わない`, `No: bond ${bondWith(natureOf(w), 'lodgeNo', NO_BOND)}, won't ask for a week`)}><Glyph id="ban" size={11} className="is-lead" />{t3('婉拒', '断る', 'No')}</button>
                           </>)
                           return (
                             <button type="button" className="ofc-praise" disabled={full} onClick={() => onLodge?.(w, 'offer')}
@@ -461,8 +467,8 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                     onDragEnd={() => setDragRole(null)}>
                     <Avatar id={w.id} look={w.look} role={w.role} />
                     <div className="ofc-who">
-                      <b>{personName(w, lang)}<span className={`ofc-tag-who${w.look.female ? ' is-f' : ''}`}>
-                        {w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</span><Traits w={w} lang={lang} /></b>
+                      <b className="ofc-name">{personName(w, lang)}<span className={`ofc-tag-who${w.look.female ? ' is-f' : ''}`}>
+                        {w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</span><NatureTag w={w} lang={lang} /><Traits w={w} lang={lang} /></b>
                       <span className="ofc-stars">
                         <Stat label={t('手藝', '腕')} v={w.skill} />
                         <Stat label={t('速度', '速さ')} v={w.speed} />
@@ -536,6 +542,8 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
             <table className="ofc-swap-cmp">
               <thead><tr><th /><th>{personName(o, lang)}</th><th>{personName(w, lang)}</th><th>{t3('差異', '差', 'Change')}</th></tr></thead>
               <tbody>
+                {/* (item 1969: and what each is like) */}
+                <tr><th>{t3('性格', '性格', 'Nature')}</th><td>{natureWord(natureOf(o), o.look.female)[lang]}</td><td>{natureWord(natureOf(w), w.look.female)[lang]}</td><td /></tr>
                 {rows.map(([label, a, b, cost]) => {
                   const d = b - a, good = cost ? d < 0 : d > 0
                   return (

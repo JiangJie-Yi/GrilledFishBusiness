@@ -351,9 +351,13 @@
   45% { box-shadow: 0 1px 3px rgb(59 42 32 / 0.06), 0 0 0 3px rgb(232 130 58 / 0.85), 0 0 16px 2px rgb(232 130 58 / 0.45), inset 0 0 0 999px rgb(232 130 58 / 0.12); }
 }
 
-.ofc-who b {
-  display: block;
-  /* (item 1666: the spirit bar that held the column at 120 px gone, 'Ching-hsiung Wang' went onto two lines) */
+/* (a name and the marks after it: sex and age, what they're like (item 1969), their skills: a long name's marks go down whole onto a line of their own, no word of one broken
+   (item 1666: 'Ching-hsiung Wang' went onto two)) */
+.ofc-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 6px;
   white-space: nowrap;
 }
 

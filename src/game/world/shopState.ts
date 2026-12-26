@@ -3,7 +3,8 @@ import type { ActMood } from '@/data/moodActs'
 import { keep } from '@/game/system/hotKeep'
 import { urgePace } from '@/game/staff/urge'
 import { dozePace } from '@/game/staff/doze'
-import { strainPace } from '@/game/staff/nerve'
+import { feltBy, natureBy } from '@/game/staff/nature'
+import { nerveBy, strainPace } from '@/game/staff/nerve'
 import { rushPace } from '@/game/staff/rushPace'
 import { nudgePace } from '@/game/staff/dozeNudge'
 import { SCOLD_NOW, stungPace } from '@/game/staff/scold'
@@ -221,7 +222,11 @@ export const CREW_ROLES = keep(import.meta.hot, 'CREW_ROLES', new Map<string, Ro
 export const CREW_MOOD = keep(import.meta.hot, 'CREW_MOOD', new Map<string, { face: 'shy' | 'happy' | 'mad' | 'proud' | 'surprised'; until: number; act?: ActMood | null; size?: number }>())
 /** (item 1827: acted out too, game/staff/moodCues: as the face goes, or as `as` says: another feeling than the face's (praised, shy of face, they jump
  * for joy; a cut, sore of face, they're in tears), or smaller, `size` 0 their face alone) */
-export const moodFor = (id: string, face: 'shy' | 'happy' | 'mad' | 'proud' | 'surprised', ms = 3000, as?: { act?: ActMood | null; size?: number }) => { CREW_MOOD.set(id, { face, until: performance.now() + ms, ...as }) }
+/** (item 1969: how long it stays on them, and how much of a sore one they keep down, by what they're like and their EQ: game/staff/nature's feltBy) */
+export const moodFor = (id: string, face: 'shy' | 'happy' | 'mad' | 'proud' | 'surprised', ms = 3000, as?: { act?: ActMood | null; size?: number }) => {
+  const f = feltBy(natureBy(id), nerveBy(id), { ...as, face, ms })
+  CREW_MOOD.set(id, { face: f.face, until: performance.now() + f.ms, ...('act' in f ? { act: f.act } : {}), ...(f.size !== undefined ? { size: f.size } : {}) })
+}
 /** when a customer last complained of the wait (performance.now(), shops/grill/bar's gripe): the owner and the staff look alarmed a moment
  * (the owner's: Overcooked's panic as the orders pile up); and where (the world's x, z: their seat; NaN not known): only those near it hear
  * it (item 1118, game/staff/crewMood's heardAt) */

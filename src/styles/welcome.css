@@ -436,7 +436,7 @@
   color: #2a1a10;
   animation: sheet-in 0.24s cubic-bezier(0.32, 0.72, 0, 1) backwards;
 }
-.staff-pop-name { font-size: 13px; color: #6a4a2a; white-space: nowrap; }
+.staff-pop-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: #6a4a2a; white-space: nowrap; }
 .staff-pop-acts { display: flex; gap: 6px; }
 .staff-pop-acts > button {
   padding: 6px 12px;
@@ -472,7 +472,8 @@
 .staff-pop-who { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
 .staff-pop-who .avatar { border-radius: 50%; }
 .staff-pop-who > span { display: grid; gap: 3px; min-width: 0; white-space: nowrap; }
-.staff-pop-who b { font-size: 17px; line-height: 1.1; }
+.staff-pop-who b { display: flex; align-items: center; gap: 7px; font-size: 17px; line-height: 1.1; }
+.staff-pop-who b .fit-line { flex: 0 1 auto; min-width: 0; }
 .staff-pop-who small { color: #7a5f48; font-size: 12px; }
 .staff-pop-who .panel-x { align-self: start; }
 .staff-pop-more { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 10px; border: 1px solid rgb(90 61 40 / 0.35); border-radius: 8px;

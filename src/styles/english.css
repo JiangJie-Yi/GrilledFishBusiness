@@ -92,14 +92,17 @@ html[lang='en'] .menu-title-en { display: none; }
 .ofc-mood { flex: none; color: #6b5645; font-size: 12px; font-weight: 700; white-space: nowrap; }
 /* (the relations chart's tab (item 323)): the atmosphere's bar over the chart, the owner in its middle, the staff round them, the key under it */
 .ofc-bonds { padding: 10px 14px 14px; overflow: auto; }
-.rel { display: grid; justify-items: center; gap: 10px; }
+.rel { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 10px; }
 .rel-mood { display: flex; align-items: center; gap: 8px; width: 100%; white-space: nowrap; }
 .rel-mood b { color: #3b2a20; font-size: 13px; }
 .rel-mood i { flex: 1; height: 7px; border-radius: 4px; background: rgb(59 42 32 / 0.12); overflow: hidden; }
 .rel-mood i span { display: block; height: 100%; border-radius: 4px; }
 .rel-mood em { color: #6b5645; font-size: 12px; font-style: normal; font-weight: 700; }
 .rel-chart { position: relative; flex: none; }
-.rel-chart svg { position: absolute; inset: 0; }
+/* (item 1969: the chart's own lines, not the faces' pictures: those taken out of their buttons' flow with it, the number under each came out at its top, half behind it) */
+.rel-chart > svg { position: absolute; inset: 0; }
+/* (item 1969: over the faces, never in the way of a click on one) */
+.rel-fits { pointer-events: none; }
 .rel-dorm path, .rel-dorm rect { fill: #d9a441; stroke: #6b4a30; stroke-width: 1; }
 .rel-dorm-key path { fill: #d9a441; stroke: #6b4a30; stroke-width: 1; }
 /* (his companion's heart (item 696), by her face and in the key; one asking him something, a bubble by hers) */
@@ -131,7 +134,7 @@ html[lang='en'] .menu-title-en { display: none; }
 .rel-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .rel-who-id { display: grid; min-width: 0; white-space: nowrap; }
 .rel-who-id b { font-size: 15px; }
-.rel-who-id small { color: #6b5645; font-size: 12px; }
+.rel-who-id small { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; color: #6b5645; font-size: 12px; }
 .rel-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-left: auto; }
 .rel-chips em { padding: 1px 7px; border-radius: 9px; background: rgb(59 42 32 / 0.08); color: #6b5645; font-size: 11px; font-style: normal; font-weight: 700; white-space: nowrap; }
 .rel-chips em.is-on { background: rgb(63 154 90 / 0.14); color: #1f6a36; }
@@ -144,7 +147,7 @@ html[lang='en'] .menu-title-en { display: none; }
 .rel-bond i span { display: block; height: 100%; border-radius: 5px; }
 .rel-bond i s { position: absolute; top: 0; bottom: 0; width: 1px; background: rgb(59 42 32 / 0.35); }
 .rel-bond em { font-size: 13px; font-style: normal; font-weight: 800; }
-.rel-next { margin: -2px 0 0; color: #6b5645; font-size: 12px; }
+.rel-next { display: flex; flex-wrap: wrap; gap: 0 14px; margin: -2px 0 0; color: #6b5645; font-size: 12px; }
 .rel-ask, .rel-mate { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: rgb(217 84 110 / 0.08); }
 .rel-ask p, .rel-mate p { flex: 1; margin: 0; font-size: 12px; color: #5a3a2c; }
 .rel-ask span { display: flex; gap: 6px; }
@@ -165,7 +168,7 @@ html[lang='en'] .menu-title-en { display: none; }
 .rel-gift.is-meh em { color: #8a7a6a; }
 .rel-gift.is-dislike em { color: #9a5a3a; }
 .rel-gift:not(:disabled):hover { background: #fff1d6; }
-.rel-log b, .rel-pals b { font-size: 13px; }
+.rel-log b { font-size: 13px; }
 .rel-log ul { display: grid; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; }
 .rel-log li { display: flex; align-items: baseline; gap: 8px; font-size: 12px; white-space: nowrap; }
 .rel-log li small { width: 64px; color: #6f5d4d; font-size: 11px; }
@@ -174,9 +177,24 @@ html[lang='en'] .menu-title-en { display: none; }
 .rel-log li em.is-up { color: #3f9a5a; }
 .rel-log li em.is-down { color: #c0503a; }
 .rel-log > small { margin-left: 8px; color: #6f5d4d; font-size: 11px; }
-.rel-pals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0; font-size: 12px; color: #5a3a2c; }
-.rel-pals span { white-space: nowrap; }
-.rel-pals em { font-style: normal; font-weight: 800; }
+/* (item 1969: the others, side by side: those they get on with (a note) and those they don't (a bolt), a line of why under each name, what's between them now at its end) */
+.rel-pals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 6px 18px; color: #5a3a2c; font-size: 12px; white-space: nowrap; }
+.rel-pals section { min-width: 0; }
+.rel-pals section > b { display: flex; align-items: center; gap: 4px; padding-bottom: 2px; border-bottom: 1px solid rgb(107 74 48 / 0.2); font-size: 13px; }
+.rel-pals section > b i { display: grid; }
+.rel-pals section > small, .rel-pals p { margin: 0; color: #6b5645; font-size: 11px; }
+.rel-pals p { grid-column: 1 / -1; }
+.rel-pals ul { display: grid; gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; }
+.rel-pals li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 6px; }
+.rel-pals li > span { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 5px; min-width: 0; }
+.rel-pals li em { font-style: normal; font-weight: 800; font-size: 11px; }
+.rel-pals li > strong { font-weight: 800; font-variant-numeric: tabular-nums; }
+.rel-pals li > small { grid-column: 1 / -1; min-width: 0; color: #6b5645; font-size: 11px; }
+/* (and by the others' faces on the chart, for the one picked: the same mark on a little disc, a strong one filled) */
+.rel-fit circle { fill: #fffaf0; stroke: var(--fit); stroke-width: 1.4; }
+.rel-fit path { fill: var(--fit); }
+.rel-fit.is-strong circle { fill: var(--fit); }
+.rel-fit.is-strong path { fill: #fffaf0; }
 .ofc-roll {
   flex: none;
   display: inline-flex;

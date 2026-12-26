@@ -1,18 +1,22 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { OFFICE_FOCUS, officeFocusAt, onOfficeFocus } from '@/ui/kit/officeFocus'
 import { personName } from '@/data/people'
 import type { Lang } from '@/data/i18n'
 import { tl } from '@/data/i18n'
 import type { Worker } from '@/data/staff'
-import { BOND_DELTA, BOND_STAGES, BOND_START, bondOf, moodWord, pairKey, stageOf } from '@/game/staff/affinity'
+import { BOND_DELTA, BOND_STAGES, bondOf, moodWord, pairKey, pairNow, stageOf } from '@/game/staff/affinity'
+import { fitOf, fitWhy, fitWord, natureOf } from '@/game/staff/nature'
+import type { Fit } from '@/data/natures'
 import { SCOLD_KEEP, SCOLD_PER_DAY, scoldedOften, scoldsWithin } from '@/game/staff/scold'
 import { canGiftToday, GIFTS, giftOk, type GiftId, type Taste } from '@/game/staff/gifts'
 import { hasRoom } from '@/game/staff/lodging'
 import type { BondNote, Rota } from '@/game/staff/shifts'
 import { everTogether, worksOn } from '@/game/staff/shifts'
 import { Avatar } from '@/ui/art/Avatar'
+import { NatureTag } from '@/ui/art/NatureTag'
 import { Glyph } from '@/ui/art/GameIcons'
 import { GLYPHS } from '@/ui/art/glyphs'
+import { FitLine } from '@/ui/kit/FitLine'
 import { partnerOf, ROOF_DELTA, DATE_AT, DATE_AFTER, type Ties } from '@/game/staff/romance'
 import { money } from '@/data/currency'
 
@@ -26,7 +30,10 @@ import { money } from '@/data/currency'
  * And under it (item 696, the owner's, 2026-11-25: 「這邊做細緻一些，且可以送禮，好感度達到一定的女員工會詢問可否住下來…」) the one picked on
  * the chart (a click on a face) in full: who they are; their bond on its bar, the bands marked, what it does and how far to the next; her
  * asking to stay, to answer, or his companion's standing; the gifts (one a day, paid from the cash; what they made of those given them
- * known); the last few things that moved their bond; who of the others they're closest to, and furthest from.
+ * known); the last few things that moved their bond; the others, closest first.
+ *
+ * (item 1969, the owner's 「增加性格系統…這會影響至面部表情，也多少跟EQ、人際關係」) What they're like is stamped by their name; the lines to the others stand out over the rest, and by
+ * each other's face, how the two get on (game/staff/nature's fitOf): in tune, a note of music; sparks, a bolt; a strong one filled in. Under it, why, in a line.
  */
 const SIZE = 300, MID = SIZE / 2, RING = 112, FACE = 40
 const warmth = (b: number) => (b >= 65 ? 'var(--bond-warm, #3f9a5a)' : b >= 40 ? 'var(--bond-mid, #9a8f80)' : '#c0503a')
@@ -75,6 +82,20 @@ const scoldMark = (x: number, y: number, often: boolean) => (
     {GLYPHS.crossFace.map((p, k) => <path key={k} d={p.d} strokeWidth={p.stroke} />)}
   </g>
 )
+/** (item 1969) how two get on, as a mark: in tune, or sparks between them (nothing much: none) */
+const fitGlyph = (fit: Fit) => (fit > 1 ? 'notes' : fit > 0 ? 'note' : fit < 0 ? 'bolt' : null)
+const fitInk = (fit: Fit) => warmth(50 + 16 * fit)
+const fitMark = (x: number, y: number, fit: Fit) => {
+  const g = fitGlyph(fit)
+  return g && (
+    <g transform={`translate(${x} ${y})`} className={`rel-fit${Math.abs(fit) > 1 ? ' is-strong' : ''}`} style={{ '--fit': fitInk(fit) } as CSSProperties}>
+      <circle r="7.6" />
+      <g transform="translate(-5 -5) scale(0.625)">{GLYPHS[g].map((p, k) => <path key={k} d={p.d} />)}</g>
+    </g>
+  )
+}
+/** (item 1969) those on each side listed at the most: the rest counted */
+const PALS_SHOWN = 4
 const bubble = (x: number, y: number) => (
   <g className="rel-ask-mark" transform={`translate(${x} ${y})`}>
     <path d="M-8 -6 H8 A2 2 0 0 1 10 -4 V3 A2 2 0 0 1 8 5 H-1 L-5 9 L-4 5 H-8 A2 2 0 0 1 -10 3 V-4 A2 2 0 0 1 -8 -6 Z" />
@@ -124,11 +145,13 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
             {/* (item 1684: and two living upstairs, under one roof whatever their shifts; a couple's a solid rose, broken at odds) */}
             {spots.flatMap((a, i) => spots.slice(i + 1).filter((b) => everTogether(hired[a.w.id], hired[b.w.id], today) || (hired[a.w.id].lives && hired[b.w.id].lives)
               || !!ties[pairKey(a.w.id, b.w.id)]?.s).map((b) => {
-              const k = pairKey(a.w.id, b.w.id), v = pairs[k] ?? BOND_START, s = ties[k]?.s
+              const k = pairKey(a.w.id, b.w.id), v = pairNow(pairs, a.w.id, b.w.id, natureOf(a.w), natureOf(b.w)), s = ties[k]?.s
+              // (item 1969: the one picked's lines over the rest)
+              const theirs = sel?.id === a.w.id || sel?.id === b.w.id
               if (s) return <line key={k} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={LOVE} strokeWidth={s === 'dating' ? 2.6 : 1.6}
                 strokeDasharray={s === 'spat' ? '6 4' : undefined} opacity={0.9} />
-              return <line key={k} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={warmth(v)} strokeWidth={width(v) * 0.45}
-                strokeDasharray="3 3" opacity={a.on && b.on ? 0.75 : 0.25} />
+              return <line key={k} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={warmth(v)} strokeWidth={width(v) * (theirs ? 0.6 : 0.4)}
+                strokeDasharray="3 3" opacity={theirs ? 0.95 : a.on && b.on ? 0.4 : 0.2} />
             }))}
             {spots.flatMap((a, i) => spots.slice(i + 1).map((b) => {
               const s = ties[pairKey(a.w.id, b.w.id)]?.s
@@ -158,6 +181,12 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
               <small style={{ color: warmth(s.bond) }}>{Math.round(s.bond)}</small>
             </button>
           ))}
+          {/* (item 1969: over the faces, how each gets on with the one picked) */}
+          {sel && (
+            <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true" className="rel-fits">
+              {spots.filter((s) => s.w.id !== sel.id).map((s) => <g key={s.w.id}>{fitMark(s.x + FACE * 0.52, s.y + FACE * 0.2, fitOf(natureOf(sel), natureOf(s.w)))}</g>)}
+            </svg>
+          )}
         </div>
       )}
       {sel && (() => {
@@ -166,7 +195,9 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
         const who = { id: sel.id, female: sel.look.female, years: sel.years, role: sel.role }
         const tie = partnerOf(sel.id, ties), mateW = tie ? staff.find((o) => o.id === tie.other) : undefined
         const mate = tie && mateW ? { s: tie.s, w: mateW } : null
-        const others = staff.filter((o) => o.id !== sel.id).map((o) => ({ o, v: Math.round(pairs[pairKey(sel.id, o.id)] ?? BOND_START) })).sort((a, c) => c.v - a.v)
+        const nat = natureOf(sel)
+        const others = staff.filter((o) => o.id !== sel.id).map((o) => ({ o, n: natureOf(o), fit: fitOf(nat, natureOf(o)), v: Math.round(pairNow(pairs, sel.id, o.id, nat, natureOf(o))) }))
+        const plain = others.filter((x) => !x.fit)
         const noteWhat = (n: BondNote) => (n.k === 'gift' ? t3(`收到${GIFTS.find((g) => g.id === n.g)?.zh ?? ''}`, `${GIFTS.find((g) => g.id === n.g)?.ja ?? ''}をもらった`,
           `Given the ${GIFTS.find((g) => g.id === n.g)?.en ?? 'gift'}`) : (NOTE_WORDS[n.k] ? t3(...NOTE_WORDS[n.k]) : n.k))
         return (
@@ -175,7 +206,7 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
               <Avatar id={sel.id} look={sel.look} role={sel.role} size={52} />
               <span className="rel-who-id">
                 <b>{name}</b>
-                <small>{roleName(sel.role)}・{sel.look.female ? t3('女', '女性', 'F') : t3('男', '男性', 'M')}・{sel.years}{t3('歲', '歳', ' yrs')}</small>
+                <small>{roleName(sel.role)}・{sel.look.female ? t3('女', '女性', 'F') : t3('男', '男性', 'M')}・{sel.years}{t3('歲', '歳', ' yrs')}<NatureTag w={sel} lang={lang} /></small>
               </span>
               <span className="rel-chips">
                 <em className={worksOn(r, today) ? 'is-on' : ''}>{worksOn(r, today) ? t3('今天上班', '今日は出勤', 'On today') : t3('今天休息', '今日は休み', 'Off today')}</em>
@@ -195,7 +226,33 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
               </i>
               <em style={{ color: warmth(b) }}>{b}・{nm(st.stage)}</em>
             </div>
-            <p className="rel-next">{nm(st.stage.does)}{st.next ? t3(`｜再 ${st.toNext} 到「${st.next.zh}」`, `｜あと ${st.toNext} で「${st.next.ja}」`, ` | ${st.toNext} more to ${st.next.en}`) : ''}</p>
+            <p className="rel-next"><span>{nm(st.stage.does)}</span>{st.next && <span>{t3(`再 ${st.toNext} 到「${st.next.zh}」`, `あと ${st.toNext} で「${st.next.ja}」`, `${st.toNext} more to ${st.next.en}`)}</span>}</p>
+            {/* (item 1969: who of the others they get on with and who they don't, the strongest first, and why, in a line each; what's between them now at the end) */}
+            {others.length > 0 && (
+              <div className="rel-pals">
+                {([1, -1] as const).map((side) => {
+                  const list = others.filter((x) => Math.sign(x.fit) === side).sort((a, c) => Math.abs(c.fit) - Math.abs(a.fit) || (c.v - a.v) * side), ink = { color: fitInk(side) }
+                  return (
+                    <section key={side}>
+                      <b><i style={ink}><Glyph id={side > 0 ? 'note' : 'bolt'} size={13} /></i>{side > 0 ? t3('合得來', '気が合う', 'Gets on with') : t3('不合', '合わない', 'At odds with')}</b>
+                      {!list.length && <small>{side > 0 ? t3('沒有特別合的人', '特にいない', 'No one in particular') : t3('跟誰都處得來', '誰とでもうまくやれる', 'No one: gets by with them all')}</small>}
+                      <ul>
+                        {list.slice(0, PALS_SHOWN).map(({ o, n, fit, v }) => (
+                          <li key={o.id}>
+                            <span>{personName(o, lang)}<NatureTag w={o} lang={lang} />{Math.abs(fit) > 1 && <em style={ink}>{nm(fitWord(nat, n))}</em>}</span>
+                            <strong style={{ color: warmth(v) }}>{v}</strong>
+                            <small><FitLine>{nm(fitWhy(nat, n))}</FitLine></small>
+                          </li>
+                        ))}
+                      </ul>
+                      {list.length > PALS_SHOWN && <small title={list.slice(PALS_SHOWN).map((x) => `${personName(x.o, lang)}${colon}${nm(fitWhy(nat, x.n))}`).join('\n')}>
+                        {t3(`還有 ${list.length - PALS_SHOWN} 位`, `ほか ${list.length - PALS_SHOWN} 名`, `and ${list.length - PALS_SHOWN} more`)}</small>}
+                    </section>
+                  )
+                })}
+                {plain.length > 0 && <p title={plain.map((x) => `${personName(x.o, lang)} ${x.v}`).join('\n')}>{t3(`其他 ${plain.length} 位：普通`, `ほか ${plain.length} 名：ふつう`, `${plain.length} more: so-so`)}</p>}
+              </div>
+            )}
             {asks && (
               <div className="rel-ask">
                 <p>{name}{colon}{t3('「老闆……我可以住下來嗎？想離你近一點。」', '「店長……ここに住んでもいいですか？もっと近くにいたいんです。」', '"Boss... could I stay here? I\'d like to be closer to you."')}</p>
@@ -246,13 +303,7 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
                 </ul>
               ) : <small>{t3('還沒有記錄', 'まだ記録なし', 'Nothing yet')}</small>}
             </div>
-            {others.length > 0 && (
-              <p className="rel-pals">
-                <b>{t3('同事', '同僚', 'Colleagues')}</b>
-                <span>{t3('最要好', '一番仲良し', 'Closest')}{colon}{personName(others[0].o, lang)} <em style={{ color: warmth(others[0].v) }}>{others[0].v}</em></span>
-                {others.length > 1 && <span>{t3('最不合', '一番合わない', 'Furthest')}{colon}{personName(others[others.length - 1].o, lang)} <em style={{ color: warmth(others[others.length - 1].v) }}>{others[others.length - 1].v}</em></span>}
-              </p>
-            )}
+
           </section>
         )
       })()}
@@ -265,6 +316,8 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
         <span><svg width="14" height="14" viewBox="0 0 16 16">{tieMark(8, 8, false)}</svg>{t3('交往中', '交際中', 'Going out')}</span>
         <span><svg width="14" height="14" viewBox="0 0 16 16">{tieMark(8, 8, true)}</svg>{t3('吵架中', 'けんか中', 'At odds')}</span>
         <span><svg width="14" height="14" viewBox="0 0 16 16">{scoldMark(8, 8, false)}</svg>{t3('這週被念過', '今週叱られた', 'Told off this week')}</span>
+        <span><svg width="16" height="16" viewBox="-8 -8 16 16">{fitMark(0, 0, 2)}</svg>{t3('跟點選的人合得來', '選んだ人と気が合う', 'In tune with the one picked')}</span>
+        <span><svg width="16" height="16" viewBox="-8 -8 16 16">{fitMark(0, 0, -2)}</svg>{t3('跟點選的人不合', '選んだ人と合わない', 'At odds with the one picked')}</span>
         <span>{t3('實線老闆、虛線同事；點頭像看詳細', '実線は店主、点線は同僚。顔を押すと詳しく', 'Solid: you · dashed: each other; click a face for more')}</span>
       </p>
       {/* (what the numbers mean (item 359, the owner's 「關係系統有點看不懂」): the bond's four bands, and what the atmosphere is) */}
@@ -276,6 +329,12 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
         ))}
         <span>{t3('頭像下的數字是對老闆的好感，線越粗越好', '顔の下の数字は店主への好感度、線が太いほど良い', 'The number under each face is their bond with you; the thicker the line, the warmer')}</span>
       </p>
+      {/* (item 1969: what a nature does; EQ's the holding of it in) */}
+      <p className="rel-key rel-bands">
+        <span>{t3('性格：看重什麼、跟誰合得來', '性格：何を大事にし、誰と気が合うか', 'Nature: what they take to heart, who they get on with')}</span>
+        <span>{t3('相處越久，好感越往合或不合那邊走', '一緒に働くほど、相性どおりの仲になる', 'Side by side, each pair drifts to how they match')}</span>
+        <span>{t3('EQ 高的壓得住脾氣，不合也能共事', 'EQ が高いと感情を抑え、合わなくても働ける', 'A high EQ keeps it down and works with anyone')}</span>
+      </p>
       {/* (item 1684: what living under one roof does, and going out) */}
       <p className="rel-key rel-bands">
         <span>{t3(`同住二樓：男女每晚好感 +${ROOF_DELTA.mixed}、同性 +${ROOF_DELTA.same}`, `二階で同居：男女は毎晩 +${ROOF_DELTA.mixed}、同性は +${ROOF_DELTA.same}`,
@@ -286,16 +345,16 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
       </p>
       {/* (item 1694: the owner's telling-off and his thanks) */}
       <p className="rel-key rel-bands">
-        <span>{t3(`打瞌睡、菜放著沒端會被老闆念：好感 ${BOND_DELTA.scold}，同一天第二次 ${BOND_DELTA.nag}，一天最多 ${SCOLD_PER_DAY} 次`,
-          `居眠りやパスの料理の放置は叱られる：好感度 ${BOND_DELTA.scold}、同じ日の二回目は ${BOND_DELTA.nag}、一日 ${SCOLD_PER_DAY} 回まで`,
-          `Nodding off or leaving food at the pass gets them told off: bond ${BOND_DELTA.scold}, a second time that day ${BOND_DELTA.nag}, ${SCOLD_PER_DAY} a day at most`)}</span>
-        <span>{t3(`撐過尖峰、沒人抱怨，老闆會謝大家：好感 +${BOND_DELTA.cheer}`, `ピークを苦情なしで乗り切ると店主がねぎらう：好感度 +${BOND_DELTA.cheer}`,
-          `A rush got through with no complaints, you thank them: bond +${BOND_DELTA.cheer}`)}</span>
+        <span>{t3(`打瞌睡、菜放著沒端會被老闆念：好感約 ${BOND_DELTA.scold}`, `居眠りやパスの料理の放置は叱られる：好感度 約 ${BOND_DELTA.scold}`,
+          `Nodding off or leaving food at the pass: told off, bond about ${BOND_DELTA.scold}`)}</span>
+        <span>{t3(`同一天第二次約 ${BOND_DELTA.nag}，一天最多 ${SCOLD_PER_DAY} 次`, `同じ日の二回目は約 ${BOND_DELTA.nag}、一日 ${SCOLD_PER_DAY} 回まで`, `Again the same day ${BOND_DELTA.nag}; ${SCOLD_PER_DAY} a day at most`)}</span>
+        <span>{t3(`撐過尖峰、沒人抱怨，老闆會謝大家：好感約 +${BOND_DELTA.cheer}`, `ピークを苦情なしで乗り切ると店主がねぎらう：好感度 約 +${BOND_DELTA.cheer}`,
+          `Through a rush with no complaints, you thank them: bond about +${BOND_DELTA.cheer}`)}</span>
         <span>{t3(`被念的臉：這 ${SCOLD_KEEP} 天被念過，紅色是常被念`, `怒り顔：この ${SCOLD_KEEP} 日に叱られた、赤はよく叱られる`, `Cross face: told off in the last ${SCOLD_KEEP} days; red, often`)}</span>
       </p>
       <p className="rel-key rel-bands">
-        <span>{t3('工作氣氛：今天上班的人對老闆和彼此的好感平均，越高做事越快', '職場の空気：今日の出勤者の店主と互いへの好感度の平均。高いほど作業が速い',
-          'Atmosphere: how today\'s crew feel for you and each other, together; the warmer, the quicker the work')}</span>
+        <span>{t3('工作氣氛：今天上班的人對老闆和彼此的好感平均', '職場の空気：今日の出勤者の、店主と互いへの好感度の平均', 'Atmosphere: how today\'s crew feel for you and each other')}</span>
+        <span>{t3('越高，做事越快', '高いほど作業が速い', 'The warmer it is, the quicker the work')}</span>
       </p>
     </div>
   )

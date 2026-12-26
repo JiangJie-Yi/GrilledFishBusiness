@@ -5,7 +5,8 @@ import { useEffect, useRef } from 'react'
 import { personName } from '@/data/people'
 import { DORM_TALK } from '@/data/dormTalk'
 import type { Lang } from '@/data/i18n'
-import { pairKey, WORN_AT } from '@/game/staff/affinity'
+import { pairKey, pairNow, WORN_AT } from '@/game/staff/affinity'
+import { natureOf } from '@/game/staff/nature'
 import { callName } from '@/game/staff/closedTalk'
 import { CHAT_MOST, SETTLED_S, chatGap, dormTopic, opener } from '@/game/staff/dormChat'
 import { mixed, roll, type Ties } from '@/game/staff/romance'
@@ -60,7 +61,7 @@ export function useDormTalk(chatCore: ChatCore, hiredNow: { current: Record<stri
         if (!force && (p.k >= CHAT_MOST || now < p.next)) continue
         const worn = (r: Rota) => r.fatigue >= WORN_AT, praised = (r: Rota) => r.praised === day
         const tie = tiesNow.current[key]
-        const topic = dormTopic(tie, pairsNow.current[key], mixed(A.w.look, B.w.look), day,
+        const topic = dormTopic(tie, pairNow(pairsNow.current, A.w.id, B.w.id, natureOf(A.w), natureOf(B.w)), mixed(A.w.look, B.w.look), day,
           { worn: worn(A.r) || worn(B.r), praised: praised(A.r) || praised(B.r), busy, rain }, p.k, key)
         // (who begins: the one worn out, or praised, of their own day; else either)
         let first = opener(key, day, p.k) === 0 ? (A.w.id < B.w.id ? A : B) : (A.w.id < B.w.id ? B : A)

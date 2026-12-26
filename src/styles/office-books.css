@@ -40,6 +40,29 @@
 .ledger-days td.is-loss { color: #c0392b; font-weight: 700; }
 :root[data-theme='dark'] .ledger-days th { background: rgb(40 30 22 / 0.95); color: #c9b597; }
 :root[data-theme='dark'] .ledger-days td.is-gain { color: #4fff85; }
+/* (item 1969, where the owner's red box was, by their age: `shots/1969/owner.png`) what one's like (data/natures): a small square seal in the ink of its kind, flat, so it's not
+   taken for a skill's badge; pointed at, what they're like and what they take to heart. By night its rim and ground keep the ink, its words the office's light ones */
+.nature-tag {
+  --nat: #3d6b8c;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--nat) 62%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--nat) 14%, transparent);
+  color: color-mix(in srgb, var(--nat) 82%, #1c120a);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: help;
+}
+.nature-tag.is-bold { --nat: #b04a35; }
+.nature-tag.is-sunny { --nat: #b07a1c; }
+.nature-tag.is-gentle { --nat: #5c7f45; }
+.nature-tag.is-shy { --nat: #b4647a; }
+.nature-tag.is-hasty { --nat: #c25f24; }
+.nature-tag.is-dreamy { --nat: #7a5f9c; }
+.nature-tag.is-sharp { --nat: #5d6b62; }
 /* (someone's special skill, after their name in the office: its icon and name, in its quality's colour (the owner's): 特殊 green, 菁英
    blue, 稀有 purple, 極品 a dark gold with a glint) */
 .ofc-trait {
@@ -50,7 +73,6 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  margin-left: 6px;
   padding: 1px 7px 1px 5px;
   border: 1px solid rgb(255 255 255 / 0.25);
   border-radius: 8px;

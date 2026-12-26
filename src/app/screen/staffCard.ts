@@ -19,7 +19,7 @@ export function staffCard(lang: Lang, w: Worker, r: Rota, job: Job | undefined, 
   const role = job ? tl(lang, job.zh.split('（')[0], job.ja, ROLE_EN[job.role] ?? job.zh) : ''
   const about = [role, tl(lang, `一週 ${nights} 天`, `週 ${nights} 日`, `${nights} nights a week`), w.look.female ? tl(lang, '女', '女性', 'F') : tl(lang, '男', '男性', 'M'),
     tl(lang, `${w.years} 歲`, `${w.years} 歳`, `${w.years} yrs`)].join(dot)
-  return { id: w.id, name: personName(w, lang), look: w.look, role: w.role, about, sheet: { live, gone, att: r.att ?? [], mon: r.mon, pay: { ...pay, raise: pay.hour - w.wage }, spirit: spiritOf(r.fatigue), worn: isTired(r.fatigue),
+  return { id: w.id, name: personName(w, lang), look: w.look, role: w.role, w, about, sheet: { live, gone, att: r.att ?? [], mon: r.mon, pay: { ...pay, raise: pay.hour - w.wage }, spirit: spiritOf(r.fatigue), worn: isTired(r.fatigue),
     bond: Math.round(bondOf(r.bond)), stage: tl(lang, stage.zh, stage.ja, stage.en), stats: { skill: w.skill, speed: w.speed, stamina: w.stamina, nerve: nerveOf(w) } } }
 }
 

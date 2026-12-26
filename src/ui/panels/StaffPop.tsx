@@ -8,6 +8,8 @@ import { useEsc } from '@/ui/kit/useEsc'
 import { Glyph } from '@/ui/art/GameIcons'
 import type { GlyphId } from '@/ui/art/glyphs'
 import { Avatar } from '@/ui/art/Avatar'
+import { NatureTag } from '@/ui/art/NatureTag'
+import type { Natured } from '@/game/staff/nature'
 import { FitLine } from '@/ui/kit/FitLine'
 import type { Look, Role } from '@/data/staff'
 import { StaffSheet, type SheetOf } from './StaffSheet'
@@ -24,8 +26,8 @@ import { StaffSheet, type SheetOf } from './StaffSheet'
 export type StaffPopAt = { id: string; x: number; y: number; sheet?: boolean
   /** the office's panel, across: the card stood beside it (it covered the faces next to the one clicked), and the roster's foot, under which it's put with no room beside */
   by?: { left: number; right: number; foot: number } }
-/** (item 1860) whose card it is: their name, their picture, their job and shift in a line, and what their sheet shows */
-export type StaffPopWho = { id: string; name: string; look: Look; role: Role | 'owner'; about: string; sheet: SheetOf }
+/** (item 1860) whose card it is: their name, their picture, their job and shift in a line, and what their sheet shows; (item 1969) what they're like (none: the owner, that's you) */
+export type StaffPopWho = { id: string; name: string; look: Look; role: Role | 'owner'; about: string; sheet: SheetOf; w?: Natured }
 /** how wide the card is with the sheet out, and the room left for it down the screen */
 const SHEET_W = 336, SHEET_H = 560
 export type AfterButton = { id: string; label: string; hint: string; why: string | null }
@@ -69,10 +71,10 @@ export const StaffPop = memo(function StaffPop({ lang, at, name, who, praiseOk, 
       {out && who ? (
         <header className="staff-pop-who">
           <Avatar id={who.id} look={who.look} role={who.role} size={52} />
-          <span><b><FitLine>{who.name}</FitLine></b><small><FitLine>{who.about}</FitLine></small></span>
+          <span><b><FitLine>{who.name}</FitLine>{who.w && <NatureTag w={who.w} lang={lang} />}</b><small><FitLine>{who.about}</FitLine></small></span>
           <button type="button" className="panel-x" onClick={onClose} aria-label={t3('關閉', '閉じる', 'Close')}>×</button>
         </header>
-      ) : <b className="staff-pop-name">{name}</b>}
+      ) : <b className="staff-pop-name">{name}{who?.w && <NatureTag w={who.w} lang={lang} />}</b>}
       {after === 'away' ? null : after ? (
         <>
           <span className="staff-pop-off">{t3('下班了', '仕事上がり', 'Off duty')}</span>

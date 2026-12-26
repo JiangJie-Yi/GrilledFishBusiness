@@ -32,6 +32,7 @@ import { crewFaceSheet, crewFrame, faceRange, markFace, ON_STAND, ownShape, setF
 import { act as actOut, BESIDE, FaceOnly, HELD_DIP, heightsOn, layBody, layHand, layHead, newActor, newRoom, newWash, pressed, sight, tinted, upright, washHead, type Actor, type Gloom, type HeadSkin } from './moodPose'
 import { ACT_OF_FACE, crewCue, noCue, sizeOfFace } from '@/game/staff/moodCues'
 import { faceNow, gladShows, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
+import { actSize, mannerBy, natureBy, PLAIN_MANNER, restFace, shortWith } from '@/game/staff/nature'
 import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, LATE, ON_DUTY, OWNER_AT, RUSH, SHOP, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
 import { CALL_MS, crashNear, dozeStep, dozing, freshDoze, nodDroop, STAFF_DOZE, tillCalls, wakeOf, type DozeIn, type DozePhase, type DozeState, type Watch } from '@/game/staff/doze'
 import { BOSS_CATCH, STAFF_NUDGE, STAFF_SORRY, STAFF_WOKE } from '@/data/dozeLines'
@@ -931,7 +932,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     return l.startsWith('ja') ? 'クリック：褒める・急かす' : l.startsWith('en') ? 'Click: praise or hurry them' : '點一下：稱讚或催促'
   }, [id, offDuty, asleep, upstairs])
   // (their face (setExpression): what they're doing says it; a squash and stretch as it changes, or as they start to say something)
-  const faceWas = useRef<{ face: CrewFace; at: number; said: number; saidAt: number; carry: boolean; wipe: boolean; hop?: number }>({ face: 'idle', at: -1e9, said: 0, saidAt: -1e9, carry: false, wipe: false })
+  const faceWas = useRef<{ face: CrewFace; at: number; said: number; saidAt: number; carry: boolean; wipe: boolean; hop?: number; rest?: boolean }>({ face: 'idle', at: -1e9, said: 0, saidAt: -1e9, carry: false, wipe: false })
   // (a cook fans the fire only now and then: a spell of it, the fan in hand, then put down; each to their own times. Kept by the frame,
   // not in their state (item 374: the figure was drawn again each time a cook took the fan up or put it down))
   const fanning = useRef(false)
@@ -1197,8 +1198,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         heard: nowMs - heard.current.t < NERVE_HEARD_MS && nowMs >= heard.current.t, told: !!scolded && nowMs - scolded.at < NERVE_HEARD_MS, mate: !!by }, nerveBy(id), Math.min(dt, 0.1) * GAME_SPEED.value)
       if (turned) NERVE_TELL.tell({ id, kind: turned, by })
     }
-    const feeling = viewer ? null : crewMood((moodS.current ??= newCrewMood(nowMs, seed)), { now: nowMs, tired: STAFF_TIRED.has(id),
-      load: loadFor(role, offDuty || STAFF_IDLE.has(id), CREW_LOAD.value), bond: CREW_BONDS.get(id) ?? 50, atmos: ATMOS.value,
+    // (item 1969: as one of their nature takes it: how much of a rush it is to them, how often they hum, short of temper or not)
+    const manner = viewer ? PLAIN_MANNER : mannerBy(id)
+    const feeling = viewer ? null : crewMood((moodS.current ??= newCrewMood(nowMs, seed)), { now: nowMs, tired: STAFF_TIRED.has(id), hums: manner.hums, short: shortWith(natureBy(id), nerveBy(id)),
+      load: loadFor(role, offDuty || STAFF_IDLE.has(id), CREW_LOAD.value) * manner.press, bond: CREW_BONDS.get(id) ?? 50, atmos: ATMOS.value,
       rushAt: heard.current.t, urgedAt: URGED.get(id), feel: CREW_MOOD.get(id), crowd,
       doze: nap === 'awake' || (nap === 'sheepish' && dozeS.current?.by === 'self') ? undefined : nap }, seed)
     const B = bearing.current, ease = Math.min(1, dt * 4)
@@ -1434,7 +1437,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (asked || face !== 'happy') gladAt.current = -1
     else {
       if (gladAt.current < 0) gladAt.current = now
-      if (!gladShows(seed, (now - gladAt.current) / 1000)) face = 'idle'
+      if (!gladShows(seed, (now - gladAt.current) / 1000, manner.serve)) face = 'idle'
     }
     const mood = CREW_MOOD.get(id)
     if (!asked && mood && mood.until > now && face !== 'panic') face = mood.face
@@ -1450,6 +1453,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const jolted = (now - THUNDER_JOLT.at) / 1000 - (JOLT_REACT[0] + (JOLT_REACT[1] - JOLT_REACT[0]) * ((seed * 37 + THUNDER_JOLT.n * 61) % 100) / 100)
     if (!asked && jolted >= 0 && jolted < JOLT_FACE) face = 'surprised'
     else if (!asked && nap === 'sheepish' && dozeS.current?.by !== 'self') face = 'shy'
+    // (item 1969: with nothing on it, what one of their nature has on theirs now and then: a smile, a knitted brow, a flush, half-shut eyes)
+    const rests = !asked && !viewer && face === 'idle' ? restFace(manner, seed, now / 1000) : null
     // (item 1827, the owner's 「3D 人物，表情變化不太明顯，請做得活潑一點」: what's come over them acted out (game/staff/moodCues; data/moodActs), the
     // head, the body and the arms with the face, as far as what they're at leaves them room: a tray with something on it, the board, the
     // till's keys, their hands stay at it; bent to the floor, on the stair, only the head. How they're drawn alone: their work goes on)
@@ -1462,6 +1467,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       CUE_IN.emote = shows; CUE_IN.feel = mood && mood.until > now ? mood : null; CUE_IN.jolted = jolted >= 0 && jolted < JOLT_FACE
       CUE_IN.told = told ? (now - told.at) / 1000 : -1; CUE_IN.kind = told?.kind; CUE_IN.flurry = now / 1000 - (A.s.last.panic ?? -1e9); CUE_IN.raged = now / 1000 - (A.s.last.anger ?? -1e9)
       crewCue(CUE_IN, CUE)
+      CUE.size = actSize(manner, nerveBy(id), CUE.mood, CUE.size)
     }
     {
       const bent = job?.sweep !== undefined || job?.floorWipe !== undefined || job?.mopping !== undefined || !!job?.stoop, mid = satK > 0 && satK < 1
@@ -1493,11 +1499,13 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (the mouth going only while their word's coming out, a character at a time (item 1088), its syllables at their pace (item 1099))
     // (item 1827: what's acted out has its own face, at once; sat for a picture of one (FaceOnly), the eyes open on it, no blink or glance due)
     if (faceOnly) holdFace(fl, ft, face)
+    fl.glance = manner.glance; fl.gaze = manner.gaze
     if (showing && A.face && (!asked || viewer)) { holdFace(fl, ft, A.face); face = A.face } else {
       const talk = !asked && !!word && now < word.out, work = face === 'focused'
+      if (rests && !(talk && rests === 'half')) face = rests
       // (item 1885: a mutter to themselves, hardly opened)
       const mouth = talk ? mouthAt(word.mouth, now - word.at) : 0
-      const lifeNow = faceNow(fl, ft, face, { free: !asked && walk < 0.2 && !slack && (work || face === 'idle'), work, turn: work ? 0 : turn, talk, mouth: word?.soft && mouth ? 1 : mouth })
+      const lifeNow = faceNow(fl, ft, face, { free: !asked && walk < 0.2 && !slack && (work || face === 'idle' || rests === 'focused'), work, turn: work ? 0 : turn, talk, mouth: word?.soft && mouth ? 1 : mouth })
       face = crewFrame(lifeNow.face as CrewFace, lifeNow)
     }
     const fw = faceWas.current
@@ -1507,7 +1515,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // at their shoulders, their face went under it (the owner saw a server's face in the bar))
     const wiping = job?.wipe !== undefined
     // (item 1827: nor while they're acting something out: its own squash and stretch; nor sat for a picture (FaceOnly), taken there and then)
-    if (!showing && !faceOnly && ((settled(face) !== settled(fw.face) && wiping === fw.wipe) || (word && word.key !== fw.said) || (!!job?.carry && !fw.carry) || (job?.hopAt !== undefined && job.hopAt !== fw.hop && now - job.hopAt < 250))
+    // (item 1969: nor for the look their nature has them wear between: it's on their face, no more)
+    const restOn = !showing && (!!rests || (fw.rest && face === fw.face))
+    if (!showing && !faceOnly && (((restOn ? 'idle' : settled(face)) !== (fw.rest ? 'idle' : settled(fw.face)) && wiping === fw.wipe) || (word && word.key !== fw.said) || (!!job?.carry && !fw.carry) || (job?.hopAt !== undefined && job.hopAt !== fw.hop && now - job.hopAt < 250))
       // (item 1829: nor twice in the one breath: their face at it and the thing in their hands a frame after, down, straight up again and down)
       && Math.abs(t - fw.at) > 0.12) fw.at = t
     fw.hop = job?.hopAt
@@ -1515,6 +1525,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (wiping) fw.at = Math.min(fw.at, t - 1)
     fw.wipe = wiping
     fw.face = face
+    fw.rest = restOn
     fw.said = word?.key ?? fw.said
     fw.carry = !!job?.carry
     setFace(fig.root, face)
