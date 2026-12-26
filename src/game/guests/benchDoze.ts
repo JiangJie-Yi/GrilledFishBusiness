@@ -22,6 +22,8 @@ export const DOZY: Record<GuestKind, number> = {
   yukataLady: 0.45, foreignTourist: 1.25, gyaru: 0.6, maidCoser: 0.6,
   delinquent: 0.7, bosozoku: 0.6,
   housewife: 0.8, constructionWorker: 1.45, taxiDriver: 1.5, nurse: 1.4, bandman: 1.0, offShiftChef: 1.3, marketWorker: 1.5,
+  // (item 1946: off a long flight, out on a round since six; the constable and the monk seldom let themselves)
+  kidGirl: 0, shrineMaiden: 0.5, policeOfficer: 0.4, postman: 1.2, fireCorps: 1.1, monk: 0.3, cabinCrew: 1.45, florist: 0.8, ballPlayer: 1.2, wrestler: 1.3,
 }
 /** of those of an ordinary dozy kind (1), the share who nod off at all; the deep night times this; one who's had a drink first times this;
  * never more than DOZE_SHARE_MOST (not everyone sleeps)

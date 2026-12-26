@@ -175,6 +175,17 @@ export const GUEST_VOICE: Readonly<Record<GuestKind, { years: number; temper: Te
   // (item 1567: the Taiwanese grandmother: older, and she talks)
   ama: { years: 76, temper: 'chatty' },
   grandpa: { years: 77, temper: 'steady' },
+  // (item 1946)
+  kidGirl: { years: 8, temper: 'chatty' },
+  shrineMaiden: { years: 21, temper: 'gentle' },
+  wrestler: { years: 23, temper: 'easy' },
+  ballPlayer: { years: 24, temper: 'lively' },
+  cabinCrew: { years: 29, temper: 'brisk' },
+  florist: { years: 33, temper: 'gentle' },
+  policeOfficer: { years: 36, temper: 'brisk' },
+  fireCorps: { years: 40, temper: 'lively' },
+  postman: { years: 44, temper: 'brisk' },
+  monk: { years: 58, temper: 'steady' },
 }
 /** a number's own fraction (0..1) for `salt`: the same each time */
 const unit = (n: number, salt: number) => {

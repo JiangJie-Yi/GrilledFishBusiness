@@ -1,5 +1,6 @@
 import type { Circle } from '@/data/dozeLines'
-import { kindOf, type GuestKind } from '@/data/guests'
+import { isPupil, kindOf, type GuestKind } from '@/data/guests'
+import { schoolmates } from '@/game/guests/dress'
 import { keep } from '@/game/system/hotKeep'
 
 /**
@@ -14,15 +15,18 @@ import { keep } from '@/game/system/hotKeep'
 export const CIRCLE_OF: Record<GuestKind, Circle | null> = {
   // (the offices let out: colleagues, the ward office's included)
   salaryman: 'office', officeLady: 'office', civilServant: 'office',
-  // (one school's pupils, classmates)
+  // (one school's pupils, classmates (item 1946: the same school's, `knows`))
   schoolboy: 'school', schoolgirl: 'school',
-  kid: 'kids',
+  kid: 'kids', kidGirl: 'kids',
   // (the university's, the maid café's part-timers among them)
   collegeStudent: 'campus', maidCoser: 'campus',
   // (the street's own: the regular uncle, the old folk, the mothers, the lady in yukata from round the corner)
   uncle: 'neighbours', grandpa: 'neighbours', grandma: 'neighbours', ama: 'neighbours', housewife: 'neighbours', yukataLady: 'neighbours',
+  // (item 1946: and those everyone round here knows: the shrine's maiden, the temple's monk, the postman, the constable, the florist, the fire corps' men, the
+  // stable's wrestlers, the sandlot's team)
+  shrineMaiden: 'neighbours', monk: 'neighbours', postman: 'neighbours', policeOfficer: 'neighbours', florist: 'neighbours', fireCorps: 'neighbours', wrestler: 'neighbours', ballPlayer: 'neighbours',
   // (the night's trades, who meet at the same late hours: off a shift, on a break, off the stage)
-  nurse: 'night', taxiDriver: 'night', constructionWorker: 'night', marketWorker: 'night', offShiftChef: 'night', bandman: 'night',
+  nurse: 'night', taxiDriver: 'night', constructionWorker: 'night', marketWorker: 'night', offShiftChef: 'night', bandman: 'night', cabinCrew: 'night',
   // (the rough lot and the gyaru they hang about with)
   delinquent: 'rough', bosozoku: 'rough', gyaru: 'rough',
   foreignTourist: null,
@@ -57,6 +61,8 @@ export function pairRoll(a: number, b: number): number {
 /** whether customers `a` and `b` know each other (`regulars`: today's mostly regulars) */
 export function knows(a: number, b: number, regulars = false): boolean {
   if (a === b) return false
+  // (item 1946, the owner's 「高中生但有不同學校」: two pupils know each other from school: the same one)
+  if (isPupil(a) && isPupil(b) && !schoolmates(a, b)) return false
   return pairRoll(a, b) < knowChance(kindOf(a).kind, kindOf(b).kind, regulars)
 }
 

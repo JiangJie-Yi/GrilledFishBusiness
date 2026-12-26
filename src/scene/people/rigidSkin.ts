@@ -20,7 +20,8 @@ export type SkinPiece = { geo: THREE.BufferGeometry; bone: number; inked?: boole
   blend?: { bone: number; w: (x: number, y: number, z: number) => number }
   /** (item 1851) and some of them wholly a third part's (a sleeve's cuff: sleeves' sleeveCuff) */
   cuff?: { bone: number; w: (x: number, y: number, z: number) => number }
-  /** (item 1750) a sleeve (blender/common.py's sleeve): its inside left out of the ink (sleeveInside) */
+  /** (item 1750) a sleeve (blender/common.py's sleeve): its inside left out of the ink (sleeveInside); (item 1946) and a hem's that stands off the
+   * clothes (hemInside) */
   sleeve?: boolean }
 
 /** (item 1750, the owner's 「所有人物袖口黑色部份都得復原，無須黑色那塊」) a sleeve's inside, by where it takes its picture: the band at the
@@ -31,16 +32,18 @@ export type SkinPiece = { geo: THREE.BufferGeometry; bone: number; inked?: boole
  * Blender's v as it was, matched no point of any arm, and left every cuff's plug where it was) */
 export const SLEEVE_IN_FROM = 0.972
 export const sleeveInside = (u: number, v: number) => 1 - v > SLEEVE_IN_FROM && Math.abs(u - 0.5) > 0.035
+/** (item 1946) and a hem's lining, turned in under it (blender/folkwear.py's bell): the very foot of the clothes' picture, 0.012 up it */
+export const hemInside = (v: number) => 1 - v < 0.02
 
-/** a sleeve's shape without its inside's triangles (not indexed: three points a triangle), for its ink */
+/** a sleeve's shape without its inside's triangles (not indexed: three points a triangle), for its ink; a hem's without its lining's */
 function sleeveOutside(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   const uv = geo.attributes.uv, pos = geo.attributes.position
   if (!uv || geo.index) return geo
   const keep: number[] = []
   for (let t = 0; t + 2 < pos.count; t += 3) {
-    let inside = true
-    for (let k = 0; k < 3 && inside; k++) inside = sleeveInside(uv.getX(t + k), uv.getY(t + k))
-    if (!inside) keep.push(t, t + 1, t + 2)
+    let inside = true, lining = true
+    for (let k = 0; k < 3; k++) { inside &&= sleeveInside(uv.getX(t + k), uv.getY(t + k)); lining &&= hemInside(uv.getY(t + k)) }
+    if (!inside && !lining) keep.push(t, t + 1, t + 2)
   }
   if (keep.length === pos.count) return geo
   const out = new THREE.BufferGeometry()

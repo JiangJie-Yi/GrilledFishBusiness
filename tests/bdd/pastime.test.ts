@@ -64,9 +64,10 @@ feature('客人等菜時手上做的事照身分不同（第 1332 項）', () =>
         for (let s = 0; s < 40; s++) expect(pastimeOf('salaryman', id, s, null)).not.toBe('read')
       }
     })
-    and('報紙只有上班族、公務員、大叔、老爺爺、工地師傅、司機、廚師、魚市場的人帶', () => {
+    // (item 1946: and the postman, the fire corps' men, the ball player (last night's scores))
+    and('報紙只有上班族、公務員、大叔、老爺爺、工地師傅、司機、廚師、魚市場的人、郵差、消防員、草野球選手帶', () => {
       const papers = new Set(KINDS.filter((k) => CARRIES[k.kind].some(([r]) => r === 'paper')).map((k) => k.kind))
-      expect([...papers].sort()).toEqual(['civilServant', 'constructionWorker', 'grandpa', 'marketWorker', 'offShiftChef', 'salaryman', 'taxiDriver', 'uncle'])
+      expect([...papers].sort()).toEqual(['ballPlayer', 'civilServant', 'constructionWorker', 'fireCorps', 'grandpa', 'marketWorker', 'offShiftChef', 'postman', 'salaryman', 'taxiDriver', 'uncle'])
     })
   })
 

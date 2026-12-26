@@ -1,6 +1,7 @@
 import { toss, type Waste } from '@/game/service/bins'
 import { DISH_ROW } from '@/game/service/placeSetting'
 import * as THREE from 'three'
+import { WOMEN } from '@/data/guests'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { warmLater } from '@/scene/render/Prewarm'
 import { DRAIN_DEEP, PLATE_DIMS, plateStep, type PlateKind } from '@/game/service/plateSize'
@@ -18,7 +19,7 @@ import { PEOPLE_SCALE, STAFF_SCALE } from './fixedSizes'
 import { BONES_GEO } from '@/shops/grill/kitchen/fishBones'
 
 /** the women's kinds, who use the women's toilet */
-export const HER = new Set(['officeLady', 'schoolgirl', 'yukataLady', 'grandma', 'maidCoser', 'gyaru', 'housewife', 'nurse', 'ama'])
+export const HER = WOMEN
 /** how often one sat waiting gets up to go to the toilet (per second), and how long they're in there */
 const WC_RATE = 1 / 240
 const WC_STAY = 6

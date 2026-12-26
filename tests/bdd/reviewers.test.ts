@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { reviewerName, reviewerNames, reviewerProfile, REVIEWER_NAMES } from '@/data/reviewers'
-import { guestLabel } from '@/data/guests'
+import { drinksAlcohol, guestLabel, isMinor, kindOf, WOMEN } from '@/data/guests'
 import { initialOf } from '@/game/guests/avatars'
 import { feature, scenario } from './bdd'
 
@@ -41,6 +41,24 @@ feature('評價上的名字：像地圖 App 的評論，每位客人有自己的
     })
     then('六個名字都不一樣', (w) => { expect(new Set(w.names as string[]).size).toBe(6) })
     and('第一位照舊是他自己的名字', (w) => { expect((w.names as string[])[0]).toBe(reviewerName(1)) })
+  })
+  // (item 1946: beside a picture of them now)
+  scenario('名字跟本人對得上：和尚不會叫「佐藤 美咲」，高中生不會叫「はしご酒課長」', ({ given, then, and }) => {
+    given('客人 1～6000 的名字', (w) => { w.all = Array.from({ length: 6000 }, (_, i) => ({ id: i + 1, name: reviewerName(i + 1), kind: kindOf(i + 1).kind })) })
+    then('男客人不用女生的名字，女客人不用男生的名字', (w) => {
+      for (const { name, kind } of w.all as { name: string; kind: Parameters<typeof WOMEN.has>[0] }[]) {
+        if (kind === 'foreignTourist') continue
+        if (WOMEN.has(kind)) expect(['鈴木 大輔', '山田 太郎', '林志豪', 'Mike Thompson', 'たっくん'], kind).not.toContain(name)
+        else expect(['佐藤 美咲', '伊藤 結衣', '陳怡君', '吃貨小姐', 'Amy Chen', 'Sarah Lee', 'みーちゃん'], kind).not.toContain(name)
+      }
+    })
+    and('不喝酒的（未成年、值勤的、和尚、巫女）不叫酒鬼的名字，未成年也不叫會社員', (w) => {
+      for (const { id, name } of w.all as { id: number; name: string }[]) {
+        if (!drinksAlcohol(id)) expect(name).not.toMatch(/酒|呑|飲み歩き/)
+        if (isMinor(id)) expect(name).not.toMatch(/会社員|nightowl/)
+      }
+    })
+    and('每個名字都還有人用', (w) => { const n = new Set((w.all as { name: string }[]).map((x) => x.name)); for (const l of Object.values(REVIEWER_NAMES)) for (const x of l) expect(n, x).toContain(x) })
   })
   scenario('頭貼上的字是名字的第一個字', ({ given, then }) => {
     given('客人 99 的名字', (w) => { w.name = reviewerName(99) })
