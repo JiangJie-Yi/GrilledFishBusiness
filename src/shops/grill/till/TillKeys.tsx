@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -12,10 +12,11 @@ import { glyphCursor } from '@/ui/art/glyphs'
 import { tipOver } from '@/shops/grill/bar'
 import { feelLocks, grabFor, KEY_GLIDE, KEY_NEAR, KEY_STEP_S, keyAim, keyPathAt, keyWayPoints, nearFor, newKeyFeel, type KeyFeel, type KeyStep } from '@/game/money/spareDrawer'
 import { hangRing, holdRing, justDragged, KEY_RUN, letGoRing, nearWords, RING_DRAG, STAND, touchRingLock } from './standKey'
+import { FAN, FAN_HAND, fanKey, fanWords, sendCatKey, TillKeyFan } from './TillKeyFan'
 import { keyInSound, keysSound } from './tillSounds'
 
 /**
- * The owner's key ring (老闆的鑰匙圈): the shop's keys on one ring, hung on a little hook on the walnut stand's left side (item 1589, the owner's
+ * The owner's key ring (老闆的鑰匙圈): the shop's keys on one ring, hung on a brass arm on the walnut stand's left side (item 1589, the owner's
  * 「重新拓完後都集中在側邊，像掛鑰匙圈那樣，然後統一由這支開啟或鎖這兩個抽屜」; item 1405 had left them lying on the till's marble in four lots): the
  * owner's four models (Sketchfab, CC BY 4.0: src/data/credits.ts) made again by blender/tillkeys.py as plates a thickness each, their teeth,
  * holes, stamping, colour and steel in one set of pictures, threaded on the ring flat to the stand's side. Its door key (the silver one, GBY
@@ -28,7 +29,8 @@ import { keyInSound, keysSound } from './tillSounds'
  * the drawer's pushed in and locked and the key comes out into the hand; let go anywhere but a lock, the ring goes back round the stand's
  * corner onto its hook. A click on the ring in a lock (or on its open drawer) shuts and locks it, and the ring goes back by itself. Whoever's
  * at the till still has the key fetched (the whole ring now goes with it). At rest on its hook all of it's drawn as one mesh a material
- * (homeCopy).
+ * (homeCopy). Item 1979 (the owner's 「hover鑰匙，要標示哪把key屬於哪把」): pointed at on its hook, its keys are spread out toward whoever's looking, each
+ * saying what it opens; the cat's key (the cats' doors', guestbar/catKey) on it too, taken off it by itself (TillKeyFan).
  */
 const URL = import.meta.env.BASE_URL + 'models/tillKeys.glb'
 
@@ -53,6 +55,7 @@ type Ring = {
   lowY: Float32Array
   backZ: Float32Array
   home: ReturnType<typeof homeCopy>
+  steel: THREE.Material
   /** whether the pointer's on it */
   hover: boolean
   /** the bunch's swing about x (its foot toward the stand's front, minus, or back toward it) and about z (across), rad, and how fast */
@@ -222,9 +225,9 @@ function ringOf(gltf: { scene: THREE.Group }): Ring {
     m.castShadow = true
     m.receiveShadow = true
   })
-  // (a fine ink line round each key and tag (a key's 2 to 5 mm thick: the phone's 0.9 mm would swallow it); none round the ring's wire or the
-  // hook's, a millimetre or two across: theirs would be thicker than they are)
-  inkModel(root, (m) => /^TillKey(Ring|Hook)/.test(m.name), { width: 0.0005, weld: true })
+  // (a fine ink line round each key and tag, and the arm (a key's 2 to 5 mm thick: the phone's 0.9 mm would swallow it); none round the ring's
+  // wire, a millimetre and a half across: its line would be thicker than it is)
+  inkModel(root, (m) => /^TillKeyRing/.test(m.name), { width: 0.0005, weld: true })
   const base = root.getObjectByName('TillKeys')!, hook = root.getObjectByName('TillKeyHook')!, swing = root.getObjectByName('TillKeySwing')!
   const door = root.getObjectByName('TillKeyDoor')!
   root.updateWorldMatrix(true, true)
@@ -241,7 +244,7 @@ function ringOf(gltf: { scene: THREE.Group }): Ring {
   held.attach(swing)
   held.attach(door)
   const R: Ring = { root, base, hook, swing, door, held, rel, swingP: swing.position.clone(), swingQ, hole, lowY: reach.lowY, backZ: reach.backZ,
-    home: homeCopy(root, [hook, swing, door]), hover: false, a: 0, v: 0, b: 0, vb: 0, step: null, u: 0,
+    home: homeCopy(root, [hook, swing, door]), steel: one!, hover: false, a: 0, v: 0, b: 0, vb: 0, step: null, u: 0,
     kp: new THREE.Vector3(), kq: new THREE.Quaternion(), fp: new THREE.Vector3(), fq: new THREE.Quaternion(), tip: new THREE.Vector3(), back: LINED_UP,
     inHand: false, w: 0, hp: new THREE.Vector3(), hv: new THREE.Vector3(), fresh: true, drag: { x: 0, y: 0, rect: null, camera: null, aim: [0, 0.1, 0.2], seen: [0, 0.1] },
     feel: newKeyFeel(), near: KEY_NEAR, grab: 0, litK: -1, said: null, jingleAt: 0,
@@ -491,7 +494,7 @@ const RING_GOING = { title: '老闆的鑰匙圈', hint: '' }
 function ringWords() {
   const r = KEY_RUN
   if (r.step) return RING_GOING
-  return r.now.key === 'ring' ? RING_HOME : r.now.key === 'hand' ? RING_HELD : RING_IN
+  return r.now.key === 'ring' ? (FAN.k > 0 ? fanWords() : RING_HOME) : r.now.key === 'hand' ? RING_HELD : RING_IN
 }
 
 /**
@@ -717,13 +720,15 @@ export function TillKeyRing({ editing }: { editing: () => boolean }) {
    * stand), as the drawers ask */
   const first = (e: Ev) => {
     for (let q: THREE.Object3D | null = e.intersections?.[0]?.object ?? null; q; q = q.parent) if (q === R.root) return true
-    return false
+    // (item 1979: or the keys spread out, the pointer at one of them (or at the ring's middle), not past them on what's behind)
+    return e.intersections?.[0]?.object.name === 'key-fan-pad' && FAN.over(e.nativeEvent.clientX, e.nativeEvent.clientY)
   }
   // (the glow on the ring and its keys (not its hook), its name and what to do with it, the open hand where it can be taken up)
   const say = (e: Ev, over: boolean) => {
     const w = ringWords(), t = tipOver(w.title, w.hint) as unknown as Tip
     said.current = over ? w : null
-    if (over) lit.current = R.held
+    // (item 1979: on its hook, the key pointed at lit by itself, out among the others: TillKeyFan's)
+    if (over) lit.current = (KEY_RUN.now.key === 'ring' && FAN.ring) || R.held
     ;(over ? t.onPointerOver : t.onPointerOut)({ ...e, eventObject: lit.current, stopPropagation: () => e.stopPropagation() } as unknown as Ev)
     const el = e.nativeEvent?.target as HTMLElement | null
     if (over && el?.style && canTake()) el.style.cursor = CURSOR_GRAB
@@ -828,6 +833,7 @@ export function TillKeyRing({ editing }: { editing: () => boolean }) {
         controls.enabled = false
         window.addEventListener('pointerup', lone, { once: true })
       },
+      lone,
     }
   }, [R, controls])
   // (posed by the drawers' component each frame, once the drawers have moved; gone while it's held, it's let go)
@@ -845,7 +851,7 @@ export function TillKeyRing({ editing }: { editing: () => boolean }) {
       R.hover = false
     }
   }, [R, hand])
-  useFrame((_, dt) => {
+  useFrame(({ camera }, dt) => {
     // (no stand in the room: posed by itself (only its swing to show))
     if (!STAND.mat) poseRing(R, dt)
     hand.hold()
@@ -853,6 +859,12 @@ export function TillKeyRing({ editing }: { editing: () => boolean }) {
     if (RING_DRAG.on && editing()) hand.up()
     // (held, on its way to the hand: its tag by the pointer, whatever it's carried over)
     if (RING_DRAG.on && KEY_RUN.now.key !== 'hand') TIP_AIM.obj = null
+    // (item 1979: the cat's key sent to its lock and the view after it, the pointer where it was: the ring not under it any more, and its name stayed up over the cats)
+    if (R.hover && !RING_DRAG.on && FAN.left(camera)) {
+      R.hover = FAN.want = false
+      said.current = null
+      ;(tipOver('', '') as unknown as Tip).onPointerOut({ eventObject: lit.current, nativeEvent: { target: TIP_AIM.canvas } } as unknown as Ev)
+    }
     // (pointed at: what's said of it as things now are, put up again only as that changes)
     if (R.hover && !RING_DRAG.on) {
       const w = ringWords()
@@ -866,23 +878,31 @@ export function TillKeyRing({ editing }: { editing: () => boolean }) {
         if (RING_DRAG.on) return
         const h = !editing() && first(e)
         if (h) e.stopPropagation()
+        FAN.x = e.nativeEvent.clientX; FAN.y = e.nativeEvent.clientY
+        FAN.eye.copy(e.camera.position)
+        FAN.want = h && !KEY_RUN.step && KEY_RUN.now.key === 'ring'
         if (h !== R.hover) {
           if (R.hover) say(e, false)
           if (h) say(e, true)
           R.hover = h
         }
       }}
-      onPointerOut={(e: Ev) => { if (RING_DRAG.on) return; if (R.hover) say(e, false); R.hover = false }}
+      onPointerOut={(e: Ev) => { if (RING_DRAG.on) return; if (R.hover) say(e, false); R.hover = FAN.want = false }}
       onPointerDown={(e: ThreeEvent<PointerEvent>) => {
         if (e.button !== 0 || editing() || !first(e)) return
         e.stopPropagation()
         if (!canTake()) return
+        // (item 1979: the cat's key pressed: that one alone)
+        if (fanKey() === 'cat' && FAN_HAND.down) { FAN_HAND.down(e.nativeEvent.clientX, e.nativeEvent.clientY, (e.nativeEvent.target as HTMLElement | null) ?? null, hand.lone); return }
+        FAN.want = false
         hand.down(e.nativeEvent.clientX, e.nativeEvent.clientY, (e.nativeEvent.target as HTMLElement | null) ?? null, e.camera)
       }}
       onClick={(e: Ev) => {
         if (editing() || !first(e)) return
         e.stopPropagation()
         if (justDragged()) return
+        // (item 1979: the cat's key clicked: it goes to its lock by itself)
+        if (fanKey() === 'cat') { sendCatKey(e.camera); return }
         const k = KEY_RUN.now.key
         // (in a lock: its drawer shut and locked, the ring back on its hook by itself, and left there (item 1813))
         if (typeof k === 'number') { if (!KEY_RUN.step) hangRing() }
@@ -896,6 +916,8 @@ export function TillKeyRing({ editing }: { editing: () => boolean }) {
         setTip(w)
       }}>
       <primitive object={R.root} />
+      {/* (item 1979: its own model after the ring's: the ring as it was till then) */}
+      <Suspense fallback={null}><TillKeyFan base={R.base} held={R.held} material={R.steel} editing={editing} /></Suspense>
     </group>
   )
 }

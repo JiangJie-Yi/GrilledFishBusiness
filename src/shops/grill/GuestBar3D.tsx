@@ -249,6 +249,7 @@ import { TREAT_GULP } from '@/game/guests/calm'
 import { HANDS_BUSY } from '@/game/guests/pastime'
 import { CHOP_HOLDS, DRINK_DUE, chopsOut, chopsUp } from '@/game/guests/chopHold'
 import { dashSweep, dashTurn, soyIn } from './guestbar/condiments'
+import { parcelSweep, parcelTurn } from './guestbar/parcelGift'
 import { servedWarm } from '@/game/stock/fridgeTemp'
 import { arrivals, buyCase, caseCost } from '@/game/stock/drinkStock'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
@@ -4220,6 +4221,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const f = frame.current, st = seats[seat]
     return f && st ? f.localToWorld(plateWorldAt.current.copy(st.plate).setY(top + 0.015)) : null
   }, [seats, top])
+  /** (item 1979) their mouth wiped, whether they've something for the owner and are at giving it (guestbar/parcelGift): not up to go yet */
+  const givesParcel = (s: Shown) => {
+    const on = parcelTurn(s.id, () => {
+      const f = frame.current, st = seats[s.seat]
+      return f && st ? { frame: f, mid: st.mid, along: st.along, lay: st.lay, top } : null
+    }, clock.current)
+    if (on && !s.gave) { s.gave = true; redraw() }
+    return on
+  }
   /** where a seat's drink stands on the bar, in the bar's frame (its sake cup a little nearer the customer than the bottle) */
   const drinkSpot = useCallback((seat: number, cup: boolean) => {
     const st = seats[seat], c = counters[st.counter]
@@ -6994,6 +7004,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     DRINK_DUE.clear()
     // (item 1870: the shared soy and seven spice in hand: let go of by any up off their stool, each where it is now)
     dashSweep(shownRef.current, clock.current)
+    // (item 1979: and the present one of them has for the owner)
+    parcelSweep(shownRef.current, clock.current)
     // (item 1721's tail: those getting on or off their stools this frame, listed afresh as they're moved)
     STOOL_STEPPERS.clear()
     GUESTS_AFOOT.clear()
@@ -7377,7 +7389,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // they're about to go down for their shoes (roomSoon), not stood behind them in the room's way the while: the second in line a body's length further in
         // stood on the way from the step to the seats, between the bench and the bar, those coming in walked through them and the staff by them. Up in turn,
         // the first done first (sitFirst), one a frame (those got up this frame in ROOM_NOW so far, not to be told how long they'll be). Nothing to pay at it, off)
-        if (s.wipeAt && performance.now() - s.wipeAt > WIPE_MOUTH_MS) {
+        // (item 1979: with something for the owner, held out to him over the bar and set down first)
+        if (s.wipeAt && performance.now() - s.wipeAt > WIPE_MOUTH_MS && !givesParcel(s)) {
           // (item 1529: full, a stretch sat back first, those who do (game/guests/motionCues), and up once it's over; the tissue put by for it,
           // their wipe's pose let go of as the bar's drawn again, the customer's own drawn again for it by their `phase` (labels' `pose`: it held
           // their hands, the stretch never began)
@@ -17016,7 +17029,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const g = guests.find((x) => x.id === s.id)
         const walking = s.phase !== 'sit'
         return (
-          <Customer key={s.id} s={s} from={s.from ?? doorLead.start ?? wayIn} phase={s.phase === 'sit' && s.wipeAt ? ((s.stretchAt ?? -1) >= 0 ? 'stretch' : 'wipe') : figureKey(s)} drink={s.drink}
+          <Customer key={s.id} s={s} from={s.from ?? doorLead.start ?? wayIn} phase={s.phase === 'sit' && s.wipeAt ? ((s.stretchAt ?? -1) >= 0 ? 'stretch' : s.gave ? 'give' : 'wipe') : figureKey(s)} drink={s.drink}
             water={!s.drink && WATER_DISP.atSeat.has(s.seat)} keepCup={s.wc?.who === 'water' && !!s.wc.run?.cup && !!s.wc.run.keep}
             beat={s.phase === 'wcIn' && s.wc?.who === 'water' ? s.wc.beat : undefined}
             eating={s.phase === 'sit' && (FED.has(s.id) || sideEaters.current.has(s.id))} talk={talkSide(s)} mate={g?.partner} mood={g ? moodOf(g) : null} drunk={s.drunk}

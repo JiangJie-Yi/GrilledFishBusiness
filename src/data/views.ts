@@ -3,7 +3,7 @@
 // the whole shop's have their own framing).
 import type { Lang } from './i18n'
 
-export type ViewId = 'free' | 'grill' | 'till' | 'genkan' | 'altar' | 'drinks' | 'toilet' | 'back' | 'window' | 'store' | 'boss' | 'top' | 'upstairs'
+export type ViewId = 'free' | 'grill' | 'till' | 'genkan' | 'altar' | 'drinks' | 'toilet' | 'back' | 'window' | 'store' | 'boss' | 'top' | 'upstairs' | 'cats'
 export type ViewSpot = {
   id: ViewId
   zh: string
@@ -30,6 +30,8 @@ export type ViewSpot = {
   follow?: boolean
   /** its lens (degrees, vertical): each view its own, as a cameraman would pick (the owner's) */
   fov?: number
+  /** (item 1979) gone to from the room itself alone (its key sent to the cats' cupboard's lock): not in the eye's list, no key of its own, no camera to place by hand */
+  aside?: boolean
   /** what it looks at is put in the scene only once it's first visited (the room upstairs, item 350): not waited for as the shop loads */
   lazy?: boolean
 }
@@ -81,6 +83,9 @@ export const VIEW_SPOTS: ViewSpot[] = [
   { id: 'upstairs', zh: '二樓', ja: '二階', en: 'Upstairs', anchor: 'look-dorm', back: 11, up: 6.2, faceOn: true, fov: 40, lazy: true,
     about: { zh: '二樓員工休息室兼宿舍：老闆與二廚住這裡，員工休息時上來喝茶', ja: '二階の休憩室兼寮：店主と二番手が住み、スタッフが休憩に上がる',
       en: 'The staff room upstairs: the owner and the sous chef live here; the crew come up for a break' } },
+  // (item 1979: the beckoning cats' stand from before its cupboard's doors, the treasure chest behind them: none of the views above has them on the page)
+  { id: 'cats', zh: '招財貓台', ja: '招き猫の台', en: 'Lucky cats', anchor: 'CatStand', aside: true, shift: [0.39, 0.53], aimUp: -0.42, from: [0.589, 0.808], back: 2.5, up: 1.35, fov: 38,
+    about: { zh: '招財貓與底下的拉門，藏寶箱在裡面', ja: '招き猫と、その下の引き戸。中に宝箱', en: 'The beckoning cats, and the treasure chest behind the doors under them' } },
 ]
 /** the key that brings each view up (its place in the list): 1 to 9, 0 the tenth (the stockroom, item 1714), ` the owner's eyes */
 export const viewKey = (i: number) => (VIEW_SPOTS[i]?.id === 'boss' ? '`' : VIEW_SPOTS[i]?.id === 'upstairs' ? '2F' : i === 9 ? '0' : String(i + 1))

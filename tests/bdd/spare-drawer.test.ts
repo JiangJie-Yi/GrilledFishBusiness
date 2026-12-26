@@ -135,7 +135,7 @@ feature('鑰匙飛去鎖孔的路', () => {
   // (the stand as it's made, blender/tilldesk.py: 50 cm across, 39 deep, 15 high, the pulls 1 cm proud of its front; the key ring on its left
   // side, the locks on its front, in its own frame)
   const box: StandBox = { x0: -0.25, x1: 0.25, y1: 0.15, z0: -0.195, z1: 0.205 }
-  const ring = [-0.275, 0.07, 0.085], lock0 = [-0.114, 0.092, 0.232], lock1 = [0.114, 0.092, 0.232]
+  const ring = [-0.315, 0.07, 0.171], lock0 = [-0.114, 0.092, 0.232], lock1 = [0.114, 0.092, 0.232]
   const side = [-1, 0, 0], front = [0, 0, 1]
   const outside = (p: number[], m: number) => {
     const dx = Math.max(box.x0 - p[0], 0, p[0] - box.x1), dz = Math.max(box.z0 - p[2], 0, p[2] - box.z1)

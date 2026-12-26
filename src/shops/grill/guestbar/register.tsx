@@ -57,10 +57,11 @@ const TILL_BOXES = [['bags', '紙袋'], ['napkins', '紙巾'], ['rolls', '收銀
  * ribbon toward the cashier, all of it on the box */
 const RED_BOOK_AT = [0.41, 0.2365, 0.03] as const
 const RED_BOOK_TURN = 0.12
-/** (item 1589) where the key ring's hook is screwed into the walnut stand's left side, in the stand's own frame (the stand's at [-0.21, top,
- * -0.005] in the till's): on the side's outside face (x -0.238), a centimetre under its top board, 10 cm toward its front from its middle; the
- * keys hang clear of the marble (2.1 cm over it at their lowest) and of the stand's front corner */
-const KEY_RING_ON_STAND = [-0.238, 0.118, 0.1] as const
+/** (item 1589) where the key ring hangs by the walnut stand's left side, in the stand's own frame (the stand's at [-0.21, top, -0.005] in the
+ * till's): on a brass arm screwed to the side's outside face (x -0.238) a centimetre under its top board, 4 cm back from here and 4 cm in (blender/
+ * tillkeys.py's FOOT); the keys hang clear of the marble (2.1 cm over it at their lowest) and of the drawers as they come out. (Item 1979: it was
+ * 10 cm toward the front from the stand's middle, right on the side: behind the stand from the till's own view, never seen nor pointed at) */
+const KEY_RING_ON_STAND = [-0.278, 0.118, 0.186] as const
 
 /**
  * The till by the door (帳場): a counter of the bar's dark wood under a pale top with a rounded edge, set back on the

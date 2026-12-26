@@ -280,7 +280,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
         {/* the views: the grill's own, the whole shop, and each part of it (data/views); the one chosen again glides back to it */}
         {viewMenu && (
           <ul className="view-menu" role="menu">
-            {VIEW_SPOTS.map((v, i) => (
+            {VIEW_SPOTS.map((v, i) => !v.aside && (
               <li key={v.id}>
                 <button type="button" role="menuitemradio" aria-checked={view === v.id} className={view === v.id ? 'is-on' : ''}
                   onClick={() => goView(v.id)} title={v.about[lang]}>
