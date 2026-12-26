@@ -3,6 +3,7 @@ import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { BOX_SHEETS, TISSUE } from '@/game/stock/tissues'
 import { drinksToOrder, ROLL_LOW, stockerChore, type StockChore } from '@/game/stock/stocker'
 import { bagGoes, bagOut, binToEmpty, sortOut, type BinKind, type Recyclable } from '@/game/service/bins'
+import { BIN_BAG } from '@/game/stock/consumables'
 import { ROLL, SOAP, SOAP_FULL, SOAP_REFILL_AT, topUp, TOWEL, TOWEL_FULL, TOWEL_REFILL_AT } from '@/game/guests/washroom'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@/scene/interact/Html'
@@ -2242,6 +2243,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             // (item 1553: and how much food's in the food bin's, poured out at the drum)
             pour.current.k = SINK_BIN.b.food ?? 0
             SINK_BIN.b = bagOut(SINK_BIN.b, c.which)
+            // (item 1973: the new bag he'll put in it)
+            SUPPLIES.use(BIN_BAG)
             if (c.which === 'rubbish') SINK_BIN.sticks = 0
             SINK_BIN.out = c.which
             s.bag = c.which

@@ -86,6 +86,7 @@ import { bitten, feelOf, munch, TASTE_S, tasteBites, tasteLift } from '@/game/gu
 import { comesIn, patienceIn, roomMood } from '@/game/world/roomLights'
 import { getLights } from '@/scene/render/lightsStore'
 import { canRide, comesAlone, comesAt, drinksAlcohol, familyShare, kindOf, LATE_MORE, pastHour, WITH_CHILD } from '@/data/guests'
+import { BENTO_BOX, boxMissing, takeawayUses } from '@/game/stock/consumables'
 import { TAKEOUT_MAX, takeoutGap, takeoutSize, type OrderBy, type TakeoutOrder } from '@/game/guests/takeout'
 import { dinersFirst, eachMin, EACH_OF, FED_LATE, gapOf, lateFate, takesOrder, TURNED_MOST, wantedOf } from '@/game/guests/lastOrders'
 import { allPacked, BOX_CELL, boxFor, boxSize, cedarPlan, packOf, SET_CROWD_LEAST, setCellOf, settleTiers, TAKEOUT_FOOD } from '@/game/guests/takeoutPack'
@@ -3143,6 +3144,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     /** `by` (item 1403): to take away, how it came: only what can be made in time (item 1837); all but a rider's is paid at the till as it's fetched */
     const placeOrders = (id: number, want: number, by: OrderBy | null = null) => {
       const seated = !by, pays = by !== 'app'
+      /** (item 1973) whether there's what these go out in to take away: a box (a clamshell, a cup) and a bag; said, now and then, what's missing */
+      const boxed = (ids: readonly string[]) => ids.every((x) => { const box = boxFor(x), no = box && boxMissing(box, SUPPLIES.has); if (no) SUPPLIES.lacks(no); return !no })
       const orders: string[] = []
       const said: string[] = []
       // (item 1539: and its ticket's lines, a dish (or a set) a line as it's ordered, in each language, with the foods it's made of)
@@ -3169,6 +3172,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // those who'd ordered them sat hours); to take away (item 1780) in a pulp clamshell of its own, the egg-drop soup not at all (a
         // takeaway with one was never ready before, 'cooking' 228 shop minutes: its box was packed only with what's grilled))
         if (!sideAllowed(orders, e.parts.map((pt) => pt.id), seated)) return false
+        // (item 1973: to take away, only what there's a box and a bag for)
+        if (by && !boxed(e.parts.map((pt) => pt.id))) return false
         // (to take away, only what can be grilled and packed in time, with all they've asked for so far (game/guests/lastOrders' takesOrder; item
         // 329: in the last half hour; item 1837: whenever it's asked for and however, by what's waiting for the fire and how fast it's got
         // through tonight: taken at 02:15, one was packed at 04:19)), each part's time on the fire as it burns now; the soup's ladled)
@@ -3212,7 +3217,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (item 1781: one sat in who read the menu board at the door on their way in, likelier to have what caught their eye there first)
       }, Math.random, seated ? boardPicks<NonNullable<typeof entries>[number]>(id, orders, entryPull, (e, d) => e.name === d.name) : entryPull)
       else pickOrders(itemIds.filter((x) => x in roast.times || x === 'MisoSoup' || (KITCHEN_IDS.has(x) && (seated || boxFor(x) === 'pulp'))), want, (pick) => {
-        if (!sideAllowed(orders, [pick], seated)) return false
+        if (!sideAllowed(orders, [pick], seated) || (by && !boxed([pick]))) return false
         if (pick === 'MisoSoup' && !hasDish(orders)) return false
         const warm = warmFor(pick, new Set())
         const again = !warm ? recyclable(pick, new Set()) : undefined
@@ -3230,7 +3235,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // never seen ladled or carried, so the owner never saw it ordered))
       const fishy = seated && bar
       // (item 1595: and only with a dish to have it with, as the rice)
-      if (hasDish(orders) && !orders.includes('MisoSoup') && Math.random() < (fishy ? sideChance('soup', orders) : SOUP_SIDE)) {
+      if (hasDish(orders) && !orders.includes('MisoSoup') && Math.random() < (fishy ? sideChance('soup', orders) : SOUP_SIDE) && (!by || boxed(['MisoSoup']))) {
         if (onOrder?.('MisoSoup', id, false)) {
           orders.push('MisoSoup')
           said.push(nameOf('MisoSoup'))
@@ -3414,12 +3419,14 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // room to walk them in), nor while closing up
     takeoutClock.current += 0.8
     /** one taken on: waited for, its box to be packed */
-    const toTake = (id: number, orders: string[], more: { rider: boolean; by: OrderBy; told?: number; due: number }, oldBox = false) => {
+    const toTake = (id: number, orders: string[], more: { rider: boolean; by: OrderBy; told?: number; due: number }, cedar = false) => {
       guests.current.push({ id, orders, ate: [], eaten: [], since: now, state: 'waiting', seat: -1, takeout: true })
       // (its soup in a cup of its own, not in the box: only what's grilled is packed there; item 1780: its dish from the stove, the fryer or
       // the board in a pulp clamshell of its own, made by the third cook and packed at the serving counter (GuestBar3D); item 1783: what's
       // grilled of a set (its rice ball and its fish or meat) in the compartment bento, not the cedar box)
-      const pk = packOf(orders)
+      // (item 1973: its boxes, its bag, its chopsticks and napkins out of stock as its packing begins; no compartment bento left, it goes in the cedar box)
+      const pk = packOf(orders), oldBox = cedar || (pk.set && SUPPLIES.has(BENTO_BOX) === 0)
+      for (const [k, n] of Object.entries(takeawayUses(orders, { grilled: pk.grilled, set: pk.set && !oldBox, pulp: pk.pulp }))) SUPPLIES.use(k, n)
       TAKEOUT.orders.push({ id, ...more, r: Math.random(), items: pk.grilled, ...(pk.set && !oldBox ? { set: true } : {}), plan: oldBox ? cedarPlan(orders) : pk.plan, ...(pk.pulp ? { pulp: pk.pulp } : {}), packed: 0, ready: false, taken: false, handed: false, gone: false })
     }
     // (item 1403, the owner's 「新增手機，用來接外送訂單+外帶」「收銀員還有任務就是接電話外帶及外送平台的訂單。」: one taken on the phone (till/phoneState) put through here,

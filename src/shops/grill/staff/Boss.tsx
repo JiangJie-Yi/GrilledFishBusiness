@@ -6191,6 +6191,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // world as Roasting has them (OWNER_GRILL.handY))
       wantR = wantL = Number.isFinite(OWNER_GRILL.handY) ? OWNER_GRILL.handY : at(OWNER_GRILL.hold ? 0.2 : 0.1)
       if (OWNER_GRILL.hold) { R.set(-0.07, 0, 0.3); L.set(0.07, 0, 0.3) } else { R.set(-0.05, 0, 0.34); L.set(0.06, 0, 0.3) }
+      // (item 1973: the torch's can changed: a hand on its head, the other with the can (kitchen/torch))
+      if (TORCH.who === 'owner' && TORCH.swap >= 0 && parts.handR && parts.handL) {
+        palmAt(parts.handR, palm.current ??= drawnCentre(root, parts.handR), TORCH.hands.right, R); palmAt(parts.handL, palmL.current ??= drawnCentre(root, parts.handL), TORCH.hands.left, L); wantR = wantL = NaN
+      }
       // (item 1732: with his tongs, his right hand out where their teeth come to it from over it (bossTongs' handFor), his left at his chest; held as he
       // carries it)
       if (goes.current.held && TORCH.who !== 'owner' && parts.handR && m.parent) {

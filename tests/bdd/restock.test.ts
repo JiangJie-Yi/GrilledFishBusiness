@@ -7,6 +7,7 @@ import { DISH_SOAP, HOUSEHOLD_PACK, TOILET_CLEANER } from '@/game/stock/househol
 import { CANDLE, CANDLE_PACK, CANDLE_START, MATCH, MATCH_PACK, MATCH_START, BOX_MATCHES } from '@/game/stock/candleStock'
 import { JUG, JUG_START } from '@/game/stock/jugStock'
 import { CUPS, CUPS_START } from '@/game/stock/cupStock'
+import { consumablesStart } from '@/game/stock/consumables'
 import { feature, scenario } from './bdd'
 import { DISHES } from '@/data/menu'
 import { LEAN_PAR, PAR, REORDER_AT, SIDE_LOW, SIDE_PAR, inPacks, keepsDry, orderedLean, parOf, restockOrder, topUpOrder, goodsOf, costOf, type Stock } from '@/game/money/economy'
@@ -15,8 +16,9 @@ import { CHARCOAL, SEASON_GOODS, SEASON_PAR } from '@/game/stock/supplies'
 import type { Entry } from '@/data/recipes'
 
 const grill = DISHES.find((d) => d.id === 'grilledfish')!
-/** the rice and the miso soup for the sides at a day's worth (item 207): nothing of them to order */
-const SIDES_FULL: Stock = { ...SIDE_PAR }
+/** the rice and the miso soup for the sides at a day's worth (item 207), and what's used up that was never counted before (item 1973: the torch's gas, the takeaways' boxes ...) at
+ * what a new shop has: nothing of them to order */
+const SIDES_FULL: Stock = { ...SIDE_PAR, ...consumablesStart() }
 const entryOf = (id: string): Entry => ({ key: id, shop: 'grilledfish', name: id, ja: id, price: 100, parts: [{ id, dabs: [], name: id, ja: id }] })
 
 feature('倉儲自動補貨', () => {

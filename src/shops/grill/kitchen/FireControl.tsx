@@ -41,8 +41,8 @@ export function FireControl({ lang, byHand = true }: FireControlProps) {
   return (
     <div className="heat fire-control">
       <span className="heat-label" aria-hidden="true">{UI[lang].fire}</span>
-      <div className={`fire-meter${level > 100 ? ' fire-over' : ''}`} role="meter" aria-label="火力" aria-valuemin={0} aria-valuemax={120}
-        aria-valuenow={Math.round(level)} aria-valuetext={`${fireWord(level, lang)}，${Math.round(level)}%`}
+      <div className={`fire-meter${level > 100 ? ' fire-over' : ''}`} role="meter" aria-label={UI[lang].fire} aria-valuemin={0} aria-valuemax={120}
+        aria-valuenow={Math.round(level)} aria-valuetext={`${fireWord(level, lang)}${lang === 'en' ? ', ' : '，'}${Math.round(level)}%`}
         style={{ '--heat': `${Math.min(100, level)}%`, '--bed': `${Math.min(100, bed)}%` } as CSSProperties} />
       <div className="fire-row">
         <span className="heat-value"><span className="heat-word">{fireWord(level, lang)}</span> {Math.round(level)}%</span>

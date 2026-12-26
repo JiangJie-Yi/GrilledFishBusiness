@@ -55,9 +55,9 @@ export function usePrep(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   // (the kitchen asks for its supplies here: the sack's charcoal, the crate filled from it, a seasoning's dab; a word, now and then, when one's out)
   const outSaid = useRef<Record<string, number>>({})
   useEffect(() => {
-    const out = (id: string, text: string) => {
+    const out = (id: string, text: string, every = 8000) => {
       const now = performance.now()
-      if (now - (outSaid.current[id] ?? -1e9) < 8000) return
+      if (now - (outSaid.current[id] ?? -1e9) < every) return
       outSaid.current[id] = now
       say(text)
     }
@@ -67,6 +67,17 @@ export function usePrep(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
       if ((stockRef.current[id] ?? 0) < n) return false
       shiftStockRef.current({ [id]: -n })
       return true
+    }
+    // (item 1973: what's used up and only missed once it's gone (a sheet under the fries, a bin's bag): what there is of it taken, and said now and then that it's run out)
+    SUPPLIES.lacks = (id: string) => {
+      const name = supplyName(id, supplyLang.current) ?? id
+      out(id, tl(supplyLang.current, `${name}用完了：到庫存的耗材訂`, `${name}が切れた。在庫の消耗品から注文を`, `Out of ${name.toLowerCase()}: order more under the stock’s supplies`), 180000)
+    }
+    SUPPLIES.use = (id: string, n = 1) => {
+      const had = Math.min(n, Math.max(0, stockRef.current[id] ?? 0))
+      if (had > 0) shiftStockRef.current({ [id]: -had })
+      if (had < n) SUPPLIES.lacks(id)
+      return had
     }
     SUPPLIES.refillCrate = (cap: number) => {
       const r = crateRefill(stockRef.current[CHARCOAL] ?? 0, cap)
@@ -83,7 +94,7 @@ export function usePrep(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
       shiftStockRef.current({ [seasonId(k as Seasoning)]: -1 })
       return true
     }
-    return () => { SUPPLIES.coal = () => Infinity; SUPPLIES.refillCrate = (cap: number) => cap; SUPPLIES.dab = () => true; SUPPLIES.has = () => -1; SUPPLIES.take = () => true }
+    return () => { SUPPLIES.coal = () => Infinity; SUPPLIES.refillCrate = (cap: number) => cap; SUPPLIES.dab = () => true; SUPPLIES.has = () => -1; SUPPLIES.take = () => true; SUPPLIES.use = (_, n = 1) => n; SUPPLIES.lacks = () => {} }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stockRef, shiftStockRef])
   // the stock keeper (倉儲) at each shop goes round now and then and orders in whatever its menu is running low on:

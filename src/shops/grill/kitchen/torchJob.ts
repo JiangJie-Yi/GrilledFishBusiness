@@ -16,7 +16,7 @@ export const TORCH_KEY = '~torch'
  * low dishes (the wasabi's and the shichimi's, 0.17 and 0.34 along; their spoons 0.14 and 0.37, the tall brushes further off) */
 export const TORCH_ALONG = 0.25
 
-export const TORCH = keep(import.meta.hot, 'TORCH', {
+export const TORCH = keep(import.meta.hot, 'TORCH_1973', {
   /** who has it (sent for it, walking to it, using it, walking back): none, the owner, the second cook */
   who: null as TorchHand | null,
   /** the second cook's part: walking over to the owner's place at the fire, there using it, walking back to his board (the owner's always `use`) */
@@ -30,10 +30,17 @@ export const TORCH = keep(import.meta.hot, 'TORCH', {
   /** (item 1943) the charcoal on the hearth's to be lit though the doors are shut (Roasting's lightUp: the evening's fire; runSelfGrill: the owner's own fish): he's at his fire
    * for it (staff/Boss); `kindling`: this use is to light a cold hearth */
   light: false, kindling: false,
+  /** (item 1973) its empty can being changed for a new one: how far into it (s: game/kitchen/torchGas' CAN_BEATS), -1 not; by whoever has it (`who`), or, at the player's click, of itself */
+  swap: -1,
+  /** (item 1973) no gas and no spare can: this use is with a match and a twist of newspaper, put in at a stick's foot; and the one burning there: how long it has (s, -1 none) and where (the
+   * Roasting frame) */
+  wick: false, wickT: -1, wickAt: new THREE.Vector3(),
   /** seconds (the shop's) since it was last put back (Infinity: not yet today) */
   since: Infinity,
   /** its flame on the coals just now (from half a flame, and reaching them), and how strong (0 .. 1): the sticks there catch (Roasting) */
   heating: false, flame: 0,
+  /** (item 1973) how big its flame is just now, on the coals or not (0 none): its can's gas going (kitchen/TorchGas says how much is left) */
+  burn: 0,
   /** the skewers on the fire or waiting for it (Roasting's, each frame): 單多 */
   load: 0,
   /** the sticks of charcoal on the bed (Roasting's own list, never copied; its frame's): where the flame's played (game/kitchen/torch's coldSpot) */

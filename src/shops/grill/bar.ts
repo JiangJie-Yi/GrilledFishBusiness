@@ -46,6 +46,7 @@ import { keepsInSave } from '@/game/system/savePoint'
 import { keptText } from '@/ui/kit/saveStore'
 import { ROLL_SLIPS } from '@/game/money/receipts'
 import { CLEANER_SCRUBS, DISH_SOAP, DISH_SOAP_SQUEEZES, TOILET_CLEANER, takeDose } from '@/game/stock/household'
+import { SPONGE, SPONGE_PLATES } from '@/game/stock/consumables'
 import { SOAP_PUMP } from '@/game/service/handWash'
 import { bookBath, newBathQueue, settleFor } from '@/game/staff/dormBath'
 import type { StoolRest } from '@/game/staff/stoolTidy'
@@ -1618,12 +1619,16 @@ export const COAL_BRIDGE: { place: (() => number) | null } = { place: null }
  * them; until it does, there's no end to any of it.
  */
 export const SUPPLIES: { coal: () => number; refillCrate: (cap: number) => number; dab: (k: string) => boolean; has: (id: string) => number
-  take: (id: string, n: number) => boolean; again: (id: string, dabs: readonly string[]) => boolean } = keep(import.meta.hot, 'SUPPLIES', {
+  take: (id: string, n: number) => boolean; use: (id: string, n?: number) => number; lacks: (id: string) => void
+  again: (id: string, dabs: readonly string[]) => boolean } = keep(import.meta.hot, 'SUPPLIES_1973', {
   coal: () => Infinity, refillCrate: (cap) => cap, dab: () => true,
   // (how many of a food there are in stock, for what's said of it in the room; -1, not known: no shop's running)
   has: () => -1,
   // (n of something taken out of stock, if there are as many: a spare box of tissues, the stock keeper's)
   take: () => true,
+  // (item 1973) n of something used up, as many of them as there are (how many: said, now and then, once it's run out); and that there's none of one, for what can't be done for want of it
+  use: (_, n = 1) => n,
+  lacks: () => {},
   // (item 1837: a customer's burnt and thrown away, what another of it takes, its food and its seasonings, out of stock: the shop's loss,
   // nothing more on their bill; false: not enough left)
   again: () => true,
@@ -1631,17 +1636,20 @@ export const SUPPLIES: { coal: () => number; refillCrate: (cap: number) => numbe
 /**
  * The cleaning things' bottles in use (game/household; item 203: stocked and bought, and nothing ever used them): the dish soap by the sink,
  * so many squeezes left in it, and how many plates the staff's last squeeze has still to wash; the toilet cleaner, so many scrubs left. A
- * new one's opened from the spares in stock as each runs out (each a full one as the page loads).
+ * new one's opened from the spares in stock as each runs out (each a full one as the page loads; item 1973: as they were left, stock/inUse keeps them).
+ * (Item 1973) and the sponge at the sink, so many plates left in it, and the gas in the torch's can (1 a full one: kitchen/torch burns it).
  */
-export const IN_USE = keep(import.meta.hot, 'IN_USE', { soap: DISH_SOAP_SQUEEZES, plates: 0, cleaner: CLEANER_SCRUBS })
+export const IN_USE = keep(import.meta.hot, 'IN_USE_1973', { soap: DISH_SOAP_SQUEEZES, plates: 0, cleaner: CLEANER_SCRUBS, sponge: SPONGE_PLATES, can: 1 })
 /** a squeeze of the dish soap into the sink: false with the bottle empty and none in stock */
 export const squeezeSoap = () => {
   const r = takeDose(IN_USE.soap, DISH_SOAP_SQUEEZES, () => SUPPLIES.take(DISH_SOAP, 1))
   IN_USE.soap = r.left
   return r.had
 }
-/** a plate (or a batch of skewers) washed by the staff: a squeeze each SOAP_PUMP of them, as the owner's own hand-washing has it */
+/** a plate (or a batch of skewers) washed by the staff: a squeeze each SOAP_PUMP of them, as the owner's own hand-washing has it; (item 1973) and the sponge that much the more worn, a new
+ * one of the spares taken up once it's worn through (none left, the old one goes on) */
 export const soapPlate = () => {
+  if ((IN_USE.sponge -= 1) <= 0) IN_USE.sponge = SUPPLIES.use(SPONGE) > 0 ? SPONGE_PLATES : 0
   if (IN_USE.plates <= 0) {
     if (!squeezeSoap()) return
     IN_USE.plates = SOAP_PUMP

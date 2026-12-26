@@ -10,6 +10,8 @@ import { METER_KEY, VISITS_KEY, DAYS_KEY, BOSS_FATIGUE_KEY } from '@/app/keys'
 import { CANDLE_KEY } from '@/game/world/stoneCandle'
 import { JUG_KEY } from '@/game/service/waterJug'
 import { CUPS_KEY } from '@/game/service/paperCups'
+import { FRY_PAPER, papersFor } from '@/game/stock/consumables'
+import { noteUses, USE_KEY } from '@/shops/grill/stock/inUse'
 import { TREASURES_KEY } from '@/ui/kit/treasureStore'
 import { startingSupplies } from '@/game/stock/supplies'
 import { useRef, useEffect, useCallback } from 'react'
@@ -64,6 +66,8 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       localStorage.removeItem(JUG_KEY)
       // (and the paper cups' tube and bin by it (item 1792))
       localStorage.removeItem(CUPS_KEY)
+      // (and what's opened of the things used up, and how much of them goes in a night (item 1973))
+      localStorage.removeItem(USE_KEY)
       // (and the treasures in the chest under the beckoning cats (item 1879))
       localStorage.removeItem(TREASURES_KEY)
       // (and this tab's kept progress, from a lost 3D view: never brought back over the fresh start)
@@ -196,6 +200,10 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     const take = (st: Record<string, number>) => takeNeed(st, need) ?? Object.fromEntries([...Object.entries(st), ...Object.entries(need).map(([k, q]) => [k, (st[k] ?? 0) - q])])
     stockRef.current = take(stockRef.current)
     setStock(take)
+    // (item 1973: what of it's used up (the oil, a potato's foil) in the night's book; and the paper laid under what's fried)
+    noteUses(Object.fromEntries(Object.entries(need).map(([k, q]) => [k, -q])))
+    const papers = papersFor(e.parts.map((pt) => pt.id))
+    if (papers) SUPPLIES.use(FRY_PAPER, papers)
     book('revenue', e.price, 'dish')
     book('food', entryCost(e, warm), 'dish')
     // (a delivery's order, placed through the platform its rider rides for: what it keeps of it (game/costs, item 210))

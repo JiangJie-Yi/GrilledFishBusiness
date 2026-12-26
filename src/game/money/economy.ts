@@ -4,6 +4,7 @@ import { TISSUE, TISSUE_LOW, tissueOrder } from '@/game/stock/tissues'
 import { ROLL, SOAP, TOWEL, WASHROOM_LOW, washroomOrder } from '@/game/guests/washroom'
 import { RECEIPT, RECEIPT_LOW, receiptOrder } from './receipts'
 import { HOUSEHOLD, HOUSEHOLD_LOW, householdOrder } from '@/game/stock/household'
+import { consumableRestock } from '@/game/stock/consumables'
 import { lanternOrder } from '@/game/stock/candleStock'
 import { jugRestock } from '@/game/stock/jugStock'
 import { cupRestock } from '@/game/stock/cupStock'
@@ -161,11 +162,12 @@ export const needOf = (e: Entry, skip: Stock = {}): Stock => {
   const d = shopOf(e)
   const need: Stock = {}
   for (const p of partsLeft(e, skip)) {
-    const takes = takesOf(d, p.id)
+    const takes = takesOf(d, p.id), made = !!(findItem(d, p.id) as { madeOf?: Stock } | undefined)?.madeOf
     for (const [k, q] of Object.entries(takes)) {
       need[k] = (need[k] ?? 0) + q
-      // (and what goes with it: a sheet of nori round each onigiri, in a set as on its own)
-      for (const [g, n] of Object.entries(GARNISH[k] ?? {})) need[g] = (need[g] ?? 0) + n * q
+      // (and what goes with it: a sheet of nori round each onigiri, in a set as on its own; item 1973: not with what something else is made of: the potato cut for the fries
+      // isn't baked in the ash, and takes no foil)
+      if (!made) for (const [g, n] of Object.entries(GARNISH[k] ?? {})) need[g] = (need[g] ?? 0) + n * q
     }
     // (item 1362: one made of the shop's own food: what goes with it, its own (the fries' oil; the tempura's oil, batter and shiso))
     if (!(p.id in takes)) for (const [g, n] of Object.entries(GARNISH[p.id] ?? {})) need[g] = (need[g] ?? 0) + n
@@ -380,6 +382,11 @@ export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number,
   }
   // (item 1792: and the paper cups for the tube by the dispenser, a case (CUP_CASE: forty sleeves) once there are fewer than CUPS_LOW (three) spare)
   if (menu.length) for (const o of cupRestock(stock)) {
+    const c = Math.round(o.cost * off)
+    if (cost + c <= cash) { buy[o.id] = o.n; cost += c }
+  }
+  // (item 1973: and what was used and never counted: the torch's gas, the foil, the takeaways' boxes, bags and chopsticks, the sponges, the bin bags: a pack of each that's low)
+  if (menu.length) for (const o of consumableRestock(stock)) {
     const c = Math.round(o.cost * off)
     if (cost + c <= cash) { buy[o.id] = o.n; cost += c }
   }
