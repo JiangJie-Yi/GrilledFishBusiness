@@ -12,8 +12,8 @@ import { Fullness } from '@/ui/hud/Fullness'
 import { FULL_KCAL } from '@/app/dishes'
 import { tl, UI, nameIn } from '@/data/i18n'
 import { CashChip } from '@/ui/hud/CashChip'
-import { drawerTotal, drawerWorth, floatOf } from '@/game/money/till'
-import { cashText } from '@/data/cash'
+import { drawerTotal, floatOf } from '@/game/money/till'
+import { cashFigure, cashText } from '@/data/cash'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
 import { askStartOver } from '@/ui/panels/StartOver'
 import { Notebook } from '@/ui/panels/Notebook'
@@ -54,7 +54,7 @@ import type { ChefPart } from '@/app/domains/chef'
 import type { ChatLogPart } from '@/app/domains/chatLog'
 import type { SkyPart } from '@/app/domains/sky'
 import type { StagePart } from '@/app/domains/stage'
-import { money } from '@/data/currency'
+import { fineFigure, money, moneyFigure } from '@/data/currency'
 
 /** (item 1614) the till's float all told, as its chip's title says it (it stays in the drawer for change); item 1978, in the money shown */
 const floatText = () => cashText(drawerTotal(floatOf()))
@@ -186,21 +186,21 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             ledger={(
               <>
                 <p className="ledger-cash"><span>{tl(lang, '現金', '現金', 'Cash')}</span><b className="money">{money(cash)}</b></p>
-                <p><span>{tl(lang, '開業費用', '開業費', 'Opening cost')}</span><b className="money">−{Math.round(ledger.setup ?? 0).toLocaleString()}</b></p>
-                <p><span>{tl(lang, '採買支出', '仕入れ', 'Purchasing')}</span><b className="money">−{Math.round(ledger.bought).toLocaleString()}</b></p>
-                <p><span>{tl(lang, '收銀機取款', 'レジから取り出し', 'Taken from till')}</span><b className="money">+{Math.round(ledger.till ?? 0).toLocaleString()}</b></p>
+                <p><span>{tl(lang, '開業費用', '開業費', 'Opening cost')}</span><b className="money">−{moneyFigure(ledger.setup ?? 0)}</b></p>
+                <p><span>{tl(lang, '採買支出', '仕入れ', 'Purchasing')}</span><b className="money">−{moneyFigure(ledger.bought)}</b></p>
+                <p><span>{tl(lang, '收銀機取款', 'レジから取り出し', 'Taken from till')}</span><b className="money">+{moneyFigure(ledger.till ?? 0)}</b></p>
                 {/* (and what's in its drawer, the float and the cash customers' bills, not in the cash till it's taken out (item 195)) */}
                 <p><span>{tl(lang, '收銀機裡（還沒取出）', 'レジの中（未回収）', 'In the till, not taken')}</span>
-                  <b className="money">{drawerWorth(TILL_CASH.drawer).toLocaleString()}</b></p>
-                <p><span>{tl(lang, '供品費用', 'お供え', 'Offerings')}</span><b className="money">−{Math.round(ledger.offering ?? 0).toLocaleString()}</b></p>
-                <p><span>{tl(lang, '宣傳費（買評價）', '宣伝費（クチコミ）', 'Promotion (reviews)')}</span><b className="money">−{Math.round(ledger.promo ?? 0).toLocaleString()}</b></p>
+                  <b className="money">{cashFigure(drawerTotal(TILL_CASH.drawer))}</b></p>
+                <p><span>{tl(lang, '供品費用', 'お供え', 'Offerings')}</span><b className="money">−{moneyFigure(ledger.offering ?? 0)}</b></p>
+                <p><span>{tl(lang, '宣傳費（買評價）', '宣伝費（クチコミ）', 'Promotion (reviews)')}</span><b className="money">−{moneyFigure(ledger.promo ?? 0)}</b></p>
                 {/* (item 696: what's gone on gifts for the staff; item 1679, their dinners out and trips with it) */}
-                <p><span>{tl(lang, '員工福利', '福利厚生', 'Staff perks')}</span><b className="money">−{Math.round(ledger.gift ?? 0).toLocaleString()}</b></p>
+                <p><span>{tl(lang, '員工福利', '福利厚生', 'Staff perks')}</span><b className="money">−{moneyFigure(ledger.gift ?? 0)}</b></p>
                 {/* (and the rent, the delivery platform's cut and the card company's fee (item 210: a shop in Osaka)) */}
                 {([['revenue', ledger.revenue], ['foodCost', -ledger.food], ['fuel', -ledger.fuel], ['utility', -(ledger.utility ?? 0)], ['wage', -ledger.wage],
                   ['rent', -(ledger.rent ?? 0)], ['platform', -(ledger.platform ?? 0)], ['cardFee', -(ledger.cardFee ?? 0)]] as const)
                   .map(([k, v]) => (
-                    <p key={k}><span>{UI[lang][k]}</span><b className="money">{v < 0 ? '−' : ''}{Math.abs(v).toFixed(k === 'fuel' || k === 'utility' || k === 'cardFee' ? 1 : 0)}</b></p>
+                    <p key={k}><span>{UI[lang][k]}</span><b className="money">{v < 0 ? '−' : ''}{(k === 'fuel' || k === 'utility' || k === 'cardFee' ? fineFigure : moneyFigure)(Math.abs(v))}</b></p>
                   ))}
                 {(() => {
                   // (as the day's sheet reckons it (game/daySummary): the rent and the fees out of it, and the reviews bought and the offerings)
@@ -228,10 +228,10 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
                                   {/* (when it opened and shut, the shutting red when it was past the hours' end, how late on pointing) */}
                                   <td className={d.late ? 'is-loss' : undefined} title={d.late ? tl(lang, `晚 ${Math.floor(d.late / 60)} 小時 ${d.late % 60} 分收店`, `${Math.floor(d.late / 60)}時間${d.late % 60}分遅れて閉店`, `Shut ${Math.floor(d.late / 60)} h ${d.late % 60} min late`) : undefined}>
                                     {d.open && d.close ? `${d.open}–${d.close}` : '—'}</td>
-                                  <td>{Math.round(d.revenue).toLocaleString('en-US')}</td>
-                                  <td className={d.profit < 0 ? 'is-loss' : 'is-gain'}>{d.profit < 0 ? '−' : ''}{Math.abs(Math.round(d.profit)).toLocaleString('en-US')}</td>
+                                  <td>{moneyFigure(d.revenue)}</td>
+                                  <td className={d.profit < 0 ? 'is-loss' : 'is-gain'}>{d.profit < 0 ? '−' : ''}{moneyFigure(Math.abs(d.profit))}</td>
                                   <td>{d.wage !== undefined && d.revenue > 0 ? `${Math.round((d.wage / d.revenue) * 100)}%` : '—'}</td>
-                                  <td className={d.overtime ? 'is-loss' : undefined}>{d.overtime ? Math.round(d.overtime).toLocaleString('en-US') : '—'}</td>
+                                  <td className={d.overtime ? 'is-loss' : undefined}>{d.overtime ? moneyFigure(d.overtime) : '—'}</td>
                                   <td>{d.guests}</td>
                                   <td>{d.stars === null ? '—' : d.stars.toFixed(1)}</td>
                                 </tr>
