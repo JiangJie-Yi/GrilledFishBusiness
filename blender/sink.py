@@ -8,7 +8,7 @@
   pull; a wooden bar across the front with a cloth hung on it; a dark kick at its foot.
 - A commercial stainless tap behind the basin, its gooseneck spout arching over it to an aerator, a single lever on top (it was a brass
   cross tap with a little bag of white cloth tied over its mouth).
-- On the counter: a draining basket of woven bamboo with three plates standing in it and a bowl upside down; a palm-fibre scrubber
+- On the counter: a draining rack of stainless wire over a drip tray (item 1955; it was a basket of woven bamboo); a palm-fibre scrubber
   (棕櫚たわし) on its little dish; behind the basin, either side of the tap (the owner's, 2026-11-10): to its right the bar of soap on its dish
   (it stood by the basin's right, in the basket's way), to its left a pump bottle of dish soap (green, a white pump) and a two-tone sponge
   scourer; a hinoki hand pail with copper hoops at the far end.
@@ -19,7 +19,7 @@ The game's frame, its own size in metres (the room's units): y up, 1.55 across (
 counter's top 0.86 up; its front (the side the washer stands at) toward +z, the middle of its foot at the origin.
 
 What stands on it is in sets of its own under the root, for the game to place each as a piece of its own (the owner's: they're split off):
-SinkBasketSet (the draining basket, its plates and bowl), SinkScrubSet (the palm scrubber on its dish), SinkSoapSet, SinkPailSet, SinkTowelSet
+SinkBasketSet (the draining rack, its tray and cup), SinkScrubSet (the palm scrubber on its dish), SinkSoapSet, SinkPailSet, SinkTowelSet
 (the bar across the doors and the cloth on it); the tap stays with the sink, its handle (SinkTapHandle: the stem, the cross and its knobs,
 the cap) a set of its own, turned by the game as the water's turned on and off.
 
@@ -33,7 +33,7 @@ it), and beside that end stands a bin for the used sticks cleared off the custom
 
 Nodes the game finds: SinkSpoutTip (where the water comes out), SinkBasinFloor (the middle of the basin's floor: the dirty plates are set
 down there), SinkFront (on the floor in front of the basin: where whoever's taking plates to or from it stands), SinkRackSlot0..2 (where a
-washed plate stands in the basket), SinkDryerRack0 and 1 (the middles of the first and the last plate standing in the dryer), SinkBinTop (the
+washed plate stands in the rack: two in its first bay, one in its second; SinkRackFace the way they face; SinkRackBox0, 1 two corners of it), SinkDryerRack0 and 1 (the middles of the first and the last plate standing in the dryer), SinkBinTop (the
 middle of the bin's mouth, a little down in it: the sticks stand there).
 
 Run:
@@ -671,157 +671,257 @@ parts.append(lever)
 cyl("SinkTapCap", tx, H + 0.155, H + 0.166, tz, 0.014, "faucet", seg=12, r1=0.009)
 
 # ---------------------------------------------------------------------------------------------------- on the counter
-# (the draining basket: woven bamboo, a rim of split cane, standing on the draining part)
-# (twelve plates' worth long (the owner's, 2026-11-10: wider, twelve at least), out to the counter's end now the pail's gone)
-bx0, bx1, bz0, bz1 = 0.0, 0.74, -0.34, 0.02
+# (item 1955, the owner's 「濾水籃有點過於簡陋」: the draining rack as a restaurant has it, in the woven basket's place: round stainless wire, a hoop
+# round its foot and one round its top, sixteen bent dividers (a bay between each two, two plates to a bay: thirty), four rods along it the plates
+# stand on; under it a tray that takes the drips, falling a little toward the basin, its spout out over the basin's edge; on its front a cup for the
+# chopsticks. The basket was a yellow trough with two combs in it, and thirty plates only went in it squashed to a third of their thickness)
+KB = 0.71875                    # (the sink's own units to the bar's metres, as it's drawn: the plates are as big as game/service/plateSize has them)
+BAYS, LEAN = 15, math.radians(6)
+WIRE = 0.0025                   # (a divider's half thickness: 3.6 mm wire)
+# (a bay: the wire, a plate leaning back on it and one more before its face, each clear of the other whatever the two are (drawn four fifths as deep as
+# they are: IN_DRAIN), and the next wire; the first's foot off its wire's middle, the second's off the first's: square across them)
+BAY, FOOT_OFF, NEST = 0.0331 / KB, 0.0022 / KB, 0.0144 / KB
+RACK_X0, LANE_Z = 0.024, -0.16  # (the first divider's foot; the row's middle)
+RAIL_Y = H + 0.052              # (the tops of the rods they stand on)
+RACK_TOP = RAIL_Y + 0.150       # (the dividers')
+# (the picture the basket's comb was drawn with is gone: what it drew off the shared numbers kept, for those after it to come out as they did)
+vnoise(512, 3, 140)
+M["chop_red"] = pbr("SinkChopRed", lin("#8a2a20"), rough=0.35)
+M["chop_wood"] = pbr("SinkChopWood", lin("#c39a62"), rough=0.6)
+
+
+def wires(name, runs, r, mat, sides=4, closed=False, plane=None):
+    """round wire bent along each run of points (the game's frame), all one mesh: `sides` round, mitred at its bends, its ends closed; `plane` square to
+    what the runs bend in"""
+    bm_ = bmesh.new()
+    axis = P(*plane) if plane else None
+    for run in runs:
+        q = [P(*p_) for p_ in run]
+        rings = []
+        for i in range(len(q)):
+            before = (q[i] - q[i - 1]).normalized() if i or closed else None
+            after = (q[(i + 1) % len(q)] - q[i]).normalized() if i < len(q) - 1 or closed else None
+            t = ((before or after) + (after or before)).normalized()
+            n_ = axis.normalized() if axis else t.cross(Vector((0, 0, 1)) if abs(t.z) < 0.9 else Vector((1, 0, 0))).normalized()
+            w_ = t.cross(n_).normalized()
+            k_ = 1 / max(0.6, t.dot(after or before))
+            ang = [(j + 0.5) / sides * 2 * math.pi for j in range(sides)]
+            rings.append([bm_.verts.new(q[i] + (n_ * math.cos(g) + w_ * math.sin(g) * k_) * r) for g in ang])
+        for ra, rb in zip(rings, rings[1:] + (rings[:1] if closed else [])):
+            for j in range(sides):
+                bm_.faces.new((ra[j], ra[(j + 1) % sides], rb[(j + 1) % sides], rb[j])).smooth = True
+        if not closed and sides == 4:
+            bm_.faces.new(rings[0])
+            bm_.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm_, faces=bm_.faces[:])
+    me_ = bpy.data.meshes.new(name)
+    bm_.to_mesh(me_)
+    bm_.free()
+    o_ = bpy.data.objects.new(name, me_)
+    bpy.context.collection.objects.link(o_)
+    o_.data.materials.append(M[mat])
+    parts.append(o_)
+    return o_
+
+
+def rounded(x_lo, x_hi, z_lo, z_hi, r, n=3):
+    """the outline of a rectangle with round corners, `n` points to each, from its left back corner round by its back"""
+    out = []
+    for qx, qz, a0 in ((x_lo + r, z_lo + r, math.pi), (x_hi - r, z_lo + r, 1.5 * math.pi), (x_hi - r, z_hi - r, 0.0), (x_lo + r, z_hi - r, 0.5 * math.pi)):
+        for k in range(n):
+            g = a0 + k / (n - 1) * math.pi / 2
+            out.append((qx + math.cos(g) * r, qz + math.sin(g) * r))
+    return out
+
+
+# ---- the tray: a shallow pan, its rim let down at the end by the basin where its spout leaves it
+TX0, TX1, TZ0, TZ1 = -0.004, 0.742, LANE_Z - 0.178, LANE_Z + 0.178
+SP = 0.036                      # (half the spout's width)
+
+
+def tray_picture():
+    """the tray's sheet from over it (its spout's end at its left) and, along the top, the cup's round: brushed steel, grooves pressed down its length drawn in
+    toward the spout, darker where the rack and its own rim keep the light off it, what's dripped off the plates run together here and there"""
+    kept, common.rng = common.rng, np.random.default_rng(1955)
+    n = 256
+    u, v = grid01(n)
+    x, z = -0.118 + u * (0.742 + 0.118), (v / 0.75 - 0.5) * (TZ1 - TZ0)
+    brush, soft = fbm(n, 3, 90, 3), fbm(n, 6, 5, 3)
+    c = 0.60 + 0.16 * (brush - 0.5) + 0.14 * (soft - 0.5)
+    k = np.clip((x - 0.02) / 0.10, 0, 1)                                            # (0 at the spout .. 1 out along the tray)
+    for i in range(-4, 5):
+        at_ = i * (0.0065 + 0.0275 * k * k * (3 - 2 * k))
+        inside = smooth(-0.03, 0.0, x) * smooth(0.722, 0.702, x)
+        c = c - 0.20 * inside * smooth(0.0036, 0.0008, np.abs(z - at_ + 0.0016)) + 0.17 * inside * smooth(0.0036, 0.0008, np.abs(z - at_ - 0.0022))
+    # (the light kept off it: along its rim, under each of the rack's dividers)
+    rim = np.minimum(np.minimum(z - (TZ0 - LANE_Z), (TZ1 - LANE_Z) - z), 0.742 - x)
+    c = c * (1 - 0.34 * smooth(0.055, 0.0, rim) * smooth(-0.02, 0.02, x))
+    c = c * (1 - 0.10 * (np.abs(((x - RACK_X0) / BAY + 0.5) % 1 - 0.5) < 0.09) * (np.abs(z) < 0.10) * (x > 0.0))
+    pool = smooth(0.60, 0.74, fbm(n, 9, 7, 3)) * smooth(0.0, 0.05, x)
+    c = c + 0.10 * pool - 0.16 * smooth(0.03, 0.0, np.abs(fbm(n, 9, 7, 3) - 0.62)) * pool
+    # (the cup's: brushed round it, darker toward its foot)
+    top = v > 0.76
+    c = np.where(top, (0.50 + 0.20 * smooth(0.78, 1.0, v)) * (1 + 0.20 * (fbm(n, 60, 4, 2) - 0.5)), c)
+    common.rng = kept
+    c = np.clip(c, 0.05, 0.98)[..., None] * np.array((0.965, 0.985, 1.0))
+    return image("sink_tray", np.clip(c, 0, 1).astype(np.float32))
+
+
+M["tray"] = pbr("SinkTraySteel", (1, 1, 1), tex=tray_picture(), rough=0.34, metal=1.0)
+
+
+def tray_uv(o, cup=False):
+    """the tray's points from over it, or the cup's round it and up it, in their picture"""
+    uvl = o.data.uv_layers.new(name="UVMap").data
+    for poly in o.data.polygons:
+        ang = [math.atan2(-o.data.vertices[o.data.loops[i].vertex_index].co.y - CUP_Z, o.data.vertices[o.data.loops[i].vertex_index].co.x - CUP_X) / (2 * math.pi) % 1 for i in poly.loop_indices] if cup else None
+        for q, i in enumerate(poly.loop_indices):
+            co = o.data.vertices[o.data.loops[i].vertex_index].co
+            if cup:
+                a_ = ang[q] + (1 if max(ang) - ang[q] > 0.5 else 0)
+                uvl[i].uv = (a_, 0.78 + 0.20 * min(1, max(0, (co.z - CUP_LO) / (CUP_HI - CUP_LO))))
+            else:
+                uvl[i].uv = ((co.x + 0.118) / (0.742 + 0.118), min(0.745, max(0.004, 0.75 * (0.5 + (-co.y - LANE_Z) / (TZ1 - TZ0)))))
+
+
+fall = lambda x_: H + 0.0075 + 0.0075 * (x_ - TX0) / (TX1 - TX0)        # noqa: E731
 bm = bmesh.new()
-uvl = bm.loops.layers.uv.new()
-y0_, y1_ = H + 0.012, H + 0.13
-# (its corners rounded, as a woven basket's are (the owner's: finer made), four steps round each)
-CR, cx_, cz_ = 0.035, (bx0 + bx1) / 2, (bz0 + bz1) / 2
-corners = []
-for qx, qz, a0 in ((bx0 + CR, bz0 + CR, math.pi), (bx1 - CR, bz0 + CR, 1.5 * math.pi), (bx1 - CR, bz1 - CR, 0.0), (bx0 + CR, bz1 - CR, 0.5 * math.pi)):
-    for k in range(4):
-        a = a0 + k / 3 * math.pi / 2
-        corners.append((qx + math.cos(a) * CR, qz + math.sin(a) * CR))
-lo = [bm.verts.new(P(x_, y0_, z_)) for x_, z_ in corners]
-hi = [bm.verts.new(P(x_ + 0.012 * np.sign(x_ - cx_), y1_, z_ + 0.012 * np.sign(z_ - cz_))) for x_, z_ in corners]
-fb = bm.faces.new(lo[::-1])
-for loop in fb.loops:
-    loop[uvl].uv = ((loop.vert.co.x + 1) * 2, (loop.vert.co.y + 1) * 2)
-_run = 0.0
-for i in range(len(corners)):
-    j = (i + 1) % len(corners)
-    f = bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
-    L_ = (Vector(corners[j]) - Vector(corners[i])).length
-    # (the weave run on round its sides, unbroken at the corners)
-    for loop, uv in zip(f.loops, ((_run * 3, 0), ((_run + L_) * 3, 0), ((_run + L_) * 3, 0.36), (_run * 3, 0.36))):
-        loop[uvl].uv = uv
-    _run += L_
+rings = []
+for inn, up in ((0.012, 0.004), (0.0, 0.027), (0.0055, 0.0275), (0.018, None)):
+    ring = []
+    for x_, z_ in rounded(TX0 + inn, TX1 - inn, TZ0 + inn, TZ1 - inn, 0.034 - inn * 0.6):
+        ring.append(bm.verts.new(P(x_, fall(x_) if up is None else H + up, z_)))
+    for z_, low in ((LANE_Z + SP + 0.007, False), (LANE_Z + SP, True), (LANE_Z - SP, True), (LANE_Z - SP - 0.007, False)):
+        ring.append(bm.verts.new(P(TX0 + inn, fall(TX0) if up is None else H + (0.0095 if low and up > 0.01 else up), z_)))
+    rings.append(ring)
+n_ = len(rings[0])
+for ra, rb in zip(rings, rings[1:]):
+    for j in range(n_):
+        bm.faces.new((ra[j], ra[(j + 1) % n_], rb[(j + 1) % n_], rb[j])).smooth = True
+# (its floor a ladder of quads down its length)
+fl = rings[-1]
+back, front = [fl[14], fl[15], *fl[0:6]], [fl[13], fl[12], *fl[11:5:-1]]
+for k in range(7):
+    bm.faces.new((back[k], back[k + 1], front[k + 1], front[k]))
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+# (the spout: a gutter on from the gap in its rim, over the counter's strip and the basin's edge, dipping at its lip)
+secs = []
+for x_, wide, y_, wall in ((TX0 + 0.006, SP, H + 0.0035, 0.0145), (-0.078, SP - 0.003, H + 0.0025, 0.0125), (-0.118, SP - 0.010, H - 0.0055, 0.0075)):
+    q = ((-wide, y_ + wall), (-wide, y_), (wide, y_), (wide, y_ + wall), (wide - 0.004, y_ + wall), (wide - 0.005, y_ + 0.004), (-wide + 0.005, y_ + 0.004), (-wide + 0.004, y_ + wall))
+    secs.append([bm.verts.new(P(x_, qy, LANE_Z + qz)) for qz, qy in q])
+gut = []
+for ra, rb in zip(secs, secs[1:]):
+    for j in range(8):
+        gut.append(bm.faces.new((ra[j], ra[(j + 1) % 8], rb[(j + 1) % 8], rb[j])))
+e_ = secs[-1]
+gut += [bm.faces.new((e_[0], e_[1], e_[6], e_[7])), bm.faces.new((e_[1], e_[2], e_[5], e_[6])), bm.faces.new((e_[2], e_[3], e_[4], e_[5]))]
+bmesh.ops.recalc_face_normals(bm, faces=gut)
 me = bpy.data.meshes.new("SinkBasket")
 bm.to_mesh(me)
 bm.free()
-basket = bpy.data.objects.new("SinkBasket", me)
-bpy.context.collection.objects.link(basket)
-basket.data.materials.append(M["bamboo"])
-sol = basket.modifiers.new("s", "SOLIDIFY")
-sol.thickness = 0.006
-bpy.context.view_layer.objects.active = basket
-bpy.ops.object.modifier_apply(modifier="s")
-parts.append(basket)
-# (its rim a thick bound hoop of split bamboo, round its rounded top; a second, thinner, just under it on its outside)
-rim = [(x_ + 0.012 * np.sign(x_ - cx_), y1_, z_ + 0.012 * np.sign(z_ - cz_)) for x_, z_ in corners]
-tube("SinkBasketRim", rim + [rim[0]], 0.008, "rod", res=1, sides=8)
-rim2 = [(x_ + 0.0115 * np.sign(x_ - cx_), y1_ - 0.022, z_ + 0.0115 * np.sign(z_ - cz_)) for x_, z_ in corners]
-tube("SinkBasketRimLow", rim2 + [rim2[0]], 0.0045, "rod", res=1, sides=6)
-# (feet: two little bamboo runners under it)
-for z_ in (bz0 + 0.04, bz1 - 0.04):
-    tube(f"SinkBasketFoot{z_:+.2f}", [(bx0 + 0.02, H + 0.006, z_), (bx1 - 0.02, H + 0.006, z_)], 0.006, "rod", res=1, sides=8)
-# (in it: two notched bamboo rails along it either side of the plates' row, a notch for each plate, so they stand each in its own, a gap
-# between them (the owner's, 2026-11-12: the three rods along its floor and the bowl read as nothing, the plates packed together); one solid
-# comb each, the notches cut in its top (no rod or peg apiece))
-RACK_N, RACK_X0, RACK_X1 = 30, 0.04, 0.70
-RACK_PITCH = (RACK_X1 - RACK_X0) / (RACK_N - 1)
-RAIL_LO, RAIL_HI, NOTCH = y0_ + 0.004, y0_ + 0.062, y0_ + 0.022   # (its teeth 4 cm over the notches: a comb, not a ridge (item 152))
-SLAT_TOP = y0_ + 0.004
-LANE_Z = (bz0 + bz1) / 2
-# (8 cm either side of the row's middle: where a plate's round edge comes down to the notches' floor)
-# (made as a bamboo comb is (the owner's, 2026-11-15: "these two are too plain": flat boards with square notches, one flat colour): each
-# tooth's top a rounded tip, each notch's floor rounded, 7 mm thick; split bamboo on it, its fibres along it, a darker node at three places,
-# lighter toward its teeth; and along its outer foot a round bamboo pole, its nodes ringed, the comb's stiffener)
-def comb_picture(n=512):
-    """split bamboo, its colours as written (the picture's own sRGB: lin()'s values there came out a deep orange, a round beam's shading):
-    pale straw toward the teeth, a shade warmer at the foot, fine fibres along it, three darker nodes with a pale lip"""
-    u, v = grid01(n)
-    srgb = lambda h: np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)], np.float32)
-    col = mix(srgb("#c9a764"), srgb("#ecd9a6"), np.clip(v * 1.2, 0, 1))
-    fib = vnoise(n, 3, 140)
-    col = col * (0.9 + 0.14 * fib)[..., None]
-    for at in (0.17, 0.5, 0.83):
-        d = np.abs(u - at)
-        col = mix(col, srgb("#8a6a3a"), smooth(0.01, 0.003, d) * 0.8)
-        col = mix(col, srgb("#f6e8c0"), (smooth(0.018, 0.012, d) - smooth(0.012, 0.010, d)).clip(0, 1) * 0.6)
-    return col
-
-
-M["comb"] = pbr("SinkComb", (1, 1, 1), tex=image("sink_comb", comb_picture()), rough=0.55)
-M["pole"] = pbr("SinkPole", lin("#d9c088"), rough=0.5)
-M["pole_node"] = pbr("SinkPoleNode", lin("#a07a44"), rough=0.55)
-for zi, z_ in enumerate((LANE_Z - 0.082, LANE_Z + 0.082)):
+o = bpy.data.objects.new("SinkBasket", me)
+bpy.context.collection.objects.link(o)
+o.data.materials.append(M["tray"])
+tray_uv(o)
+parts.append(o)
+# ---- the rack: its two hoops (the upper a little wider, the platters' sides 5 mm in from it), its uprights, the rods, the dividers
+HOOP_LO, HOOP_HI = H + 0.0475, RAIL_Y + 0.108
+lo_ = rounded(0.004, 0.734, LANE_Z - 0.170, LANE_Z + 0.170, 0.034)
+hi_ = rounded(-0.001, 0.739, LANE_Z - 0.180, LANE_Z + 0.180, 0.036)
+wires("SinkBasketHoopLow", [[(x_, HOOP_LO, z_) for x_, z_ in lo_]], 0.0045, "steel", sides=5, closed=True, plane=(0, 1, 0))
+wires("SinkBasketHoop", [[(x_, HOOP_HI, z_) for x_, z_ in hi_]], 0.0050, "steel", sides=6, closed=True, plane=(0, 1, 0))
+wires("SinkBasketWirePost", [[(lo_[k][0], HOOP_LO, lo_[k][1]), (hi_[k][0], HOOP_HI, hi_[k][1])] for k in (1, 4, 7, 10)]
+      + [[(x_, HOOP_LO, LANE_Z + q * 0.170), (x_, HOOP_HI, LANE_Z + q * 0.180)] for q in (-1, 1) for x_ in (RACK_X0 + 5 * BAY, RACK_X0 + 10 * BAY)], 0.0034, "steel")
+# (the two they stand on 8.3 cm apart, as drawn, for the little plates; the dividers' feet on the two outside them)
+RAIL_IN, RAIL_OUT = 0.058, 0.084
+wires("SinkBasketWireRod", [[(0.006, RAIL_Y - 0.0034, LANE_Z + q), (0.732, RAIL_Y - 0.0034, LANE_Z + q)] for q in (-RAIL_OUT, -RAIL_IN, RAIL_IN, RAIL_OUT)], 0.0034, "steel")
+# (slanted back the way the plates lean on them)
+wires("SinkBasketWire", [[(RACK_X0 + k * BAY + (0 if e else (yy - RAIL_Y) * math.tan(LEAN)), RAIL_Y - 0.0034 if e else yy, LANE_Z + zz) for yy, zz, e in (
+    (0, -RAIL_OUT, 1), (RACK_TOP - 0.034, -RAIL_OUT, 0), (RACK_TOP - 0.010, -RAIL_OUT + 0.010, 0), (RACK_TOP, -RAIL_OUT + 0.034, 0),
+    (RACK_TOP, RAIL_OUT - 0.034, 0), (RACK_TOP - 0.010, RAIL_OUT - 0.010, 0), (RACK_TOP - 0.034, RAIL_OUT, 0), (0, RAIL_OUT, 1))] for k in range(BAYS + 1)],
+      WIRE, "steel", plane=(1, 0, 0))
+# (its feet down in the tray, black rubber on them)
+for k, (x_, z_) in enumerate(((0.040, LANE_Z - 0.140), (0.700, LANE_Z - 0.140), (0.700, LANE_Z + 0.140), (0.040, LANE_Z + 0.140))):
+    cyl(f"SinkBasketFoot{k}", x_, H + 0.0085, H + 0.0475, z_, 0.0066, "rubber", seg=6)
+wires("SinkBasketWireLeg", [[(x_, HOOP_LO, LANE_Z - 0.170), (x_, HOOP_LO, LANE_Z + 0.170)] for x_ in (0.040, 0.700)], 0.0034, "steel")
+# ---- the chopsticks' cup, hung on its front by the far end: pierced steel, ten sided; what's stood in it to dry, tips up
+CUP_X, CUP_Z, CUP_R, CUP_LO, CUP_HI = 0.694, LANE_Z + 0.180 + 0.0052 + 0.037, 0.0355, H + 0.034, H + 0.182
+bm = bmesh.new()
+cup = [[bm.verts.new(P(CUP_X + math.cos((j + 0.5) / 10 * 2 * math.pi) * r_, y_, CUP_Z + math.sin((j + 0.5) / 10 * 2 * math.pi) * r_)) for j in range(10)]
+       for r_, y_ in ((CUP_R, CUP_LO), (CUP_R, CUP_HI - 0.006), (CUP_R + 0.0022, CUP_HI), (CUP_R - 0.0022, CUP_HI), (CUP_R - 0.0034, CUP_LO + 0.02))]
+for ra, rb in zip(cup, cup[1:]):
+    for j in range(10):
+        bm.faces.new((ra[j], ra[(j + 1) % 10], rb[(j + 1) % 10], rb[j])).smooth = True
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+for r_ in (cup[0], cup[-1]):
+    for j in range(4):
+        f = bm.faces.new((r_[j], r_[j + 1], r_[8 - j], r_[9 - j]))
+        f.normal_update()
+        # (the one under it looks down, the one inside it up)
+        if (f.normal.z > 0) != (r_ is cup[-1]):
+            f.normal_flip()
+me = bpy.data.meshes.new("SinkBasketCup")
+bm.to_mesh(me)
+bm.free()
+o = bpy.data.objects.new("SinkBasketCup", me)
+bpy.context.collection.objects.link(o)
+o.data.materials.append(M["tray"])
+tray_uv(o, cup=True)
+parts.append(o)
+# (its holes: a dark lozenge in each of its sides, three rows, a hair off it)
+bm = bmesh.new()
+for j in range(10):
+    g = (j + 1) / 10 * 2 * math.pi
+    out_ = CUP_R * math.cos(math.pi / 10) + 0.0006
+    for k in range(3):
+        y_, d_ = CUP_LO + 0.040 + k * 0.034, 0.0052
+        c_ = (CUP_X + math.cos(g) * out_, CUP_Z + math.sin(g) * out_)
+        f = bm.faces.new([bm.verts.new(P(c_[0] - math.sin(g) * s_ * d_, y_ + t_ * d_ * 1.5, c_[1] + math.cos(g) * s_ * d_)) for s_, t_ in ((0, -1), (1, 0), (0, 1), (-1, 0))])
+        f.normal_update()
+        if f.normal.dot(P(math.cos(g), 0, math.sin(g))) < 0:
+            f.normal_flip()
+me = bpy.data.meshes.new("SinkBasketWireHoles")
+bm.to_mesh(me)
+bm.free()
+o = bpy.data.objects.new("SinkBasketWireHoles", me)
+bpy.context.collection.objects.link(o)
+o.data.materials.append(M["drain"])
+parts.append(o)
+# (its hanger: a strap up off its back, over the hoop)
+wires("SinkBasketWireHanger", [[(CUP_X + q, CUP_HI - 0.012, CUP_Z - CUP_R - 0.0004), (CUP_X + q, HOOP_HI + 0.0074, CUP_Z - CUP_R - 0.0004), (CUP_X + q, HOOP_HI + 0.0074, LANE_Z + 0.180 - 0.0074),
+                                (CUP_X + q, HOOP_HI - 0.012, LANE_Z + 0.180 - 0.0074)] for q in (-0.014, 0.014)], 0.0022, "steel", plane=(1, 0, 0))
+for k, (g, lean, long_, mat, r_) in enumerate(((0.35, 0.024, 0.318, "chop_red", 0.0048), (0.85, 0.026, 0.316, "chop_red", 0.0048), (2.15, 0.022, 0.330, "chop_wood", 0.0050),
+                                               (2.75, 0.027, 0.327, "chop_wood", 0.0050), (1.30, 0.020, 0.415, "chop_wood", 0.0056), (1.85, 0.024, 0.408, "chop_wood", 0.0056))):
+    # (from its floor on one side up against the rim on the other: leaning along the rack or out from it, clear of the plates' edges)
+    f0, f1 = Vector((CUP_X - math.cos(g) * 0.016, CUP_LO + 0.021, CUP_Z - math.sin(g) * 0.016)), Vector((CUP_X + math.cos(g) * lean, CUP_HI, CUP_Z + math.sin(g) * lean))
+    d_ = (f1 - f0).normalized()
     bm = bmesh.new()
-    uvl = bm.loops.layers.uv.new()
-    top = []
-    tw = RACK_PITCH * 0.2                 # (a tooth's half width; its tip three points: a shoulder either side of a crown (a chamfered tip))
-    for k in range(RACK_N + 1):
-        xt = RACK_X0 - RACK_PITCH / 2 + k * RACK_PITCH
-        top.append((xt - tw, RAIL_HI - tw * 0.7))
-        top.append((xt, RAIL_HI))
-        top.append((xt + tw, RAIL_HI - tw * 0.7))
-        if k < RACK_N:
-            # (the notch: its floor two points, flat between them, its walls a slant down from the teeth either side)
-            xn = RACK_X0 + k * RACK_PITCH
-            nw = (RACK_PITCH - 2 * tw) / 2 * 0.62
-            top.append((xn - nw, NOTCH))
-            top.append((xn + nw, NOTCH))
-    xa, xb = top[0][0], top[-1][0]
-    uv_ = lambda x_, y_: ((x_ - xa) / (xb - xa), (y_ - RAIL_LO) / (RAIL_HI - RAIL_LO))
-    # (filled as a ladder: a strip from each point along the top straight down to the foot, every face a quad (one many-sided face, the
-    # notches came out filled in by its triangulation: a plain board). 5 points a pitch, no foot (it lies on the basket's floor, out of
-    # sight): 1,956 triangles a comb before, 8 points a pitch and a foot)
-    # (item 843, the owner's 「我看有些模型的佈線很誇張」: each column straight from its top down to the foot, the notch floor's a 4 cm drop
-    # beside a tooth's shoulder 2.6 mm off, made a face so narrow its far corner lay all but on the long side: either way it was split, one
-    # half had an angle of 168 to 176 degrees, 120 of the 916 a comb (scripts/topo-audit.mjs's caps). Each column now cut at the notches'
-    # floor too: a band of plain quads under it the comb's length, the teeth over it, each a ladder of quads and right triangles)
-    cols = []
-    for x_, y_ in top:
-        col = {}
-        for sd, side in ((-1, 'f'), (1, 'b')):
-            zz = z_ + sd * 0.0035
-            col[side + 'lo'] = (bm.verts.new(P(x_, RAIL_LO, zz)), (x_, RAIL_LO))
-            col[side + 'mid'] = (bm.verts.new(P(x_, NOTCH, zz)), (x_, NOTCH)) if y_ > NOTCH + 1e-6 else None
-            col[side + 'top'] = (bm.verts.new(P(x_, y_, zz)), (x_, y_))
-        cols.append(col)
-    def poly(*vs):
-        vs = [v for v in vs if v is not None]
-        if len(vs) < 3:
-            return
-        f = bm.faces.new([v[0] for v in vs])
-        for l, q in zip(f.loops, vs):
-            l[uvl].uv = uv_(*q[1])
-    # (where the band meets the tooth over it: its cut at the notches' floor, or its top where that's the floor)
-    low = lambda c, sd: c[sd + 'mid'] or c[sd + 'top']
-    high = lambda c, sd: c[sd + 'top'] if c[sd + 'mid'] else None
-    for k in range(len(cols) - 1):
-        a, b = cols[k], cols[k + 1]
-        poly(a['flo'], b['flo'], low(b, 'f'), low(a, 'f'))              # (front: the band)
-        poly(low(a, 'f'), low(b, 'f'), high(b, 'f'), high(a, 'f'))      # (front: the tooth over it)
-        poly(b['blo'], a['blo'], low(a, 'b'), low(b, 'b'))              # (back: the band)
-        poly(low(b, 'b'), low(a, 'b'), high(a, 'b'), high(b, 'b'))      # (back: the tooth)
-        poly(a['ftop'], b['ftop'], b['btop'], a['btop'])                # (top)
-    # (its ends: up the end column, in two where it's cut)
-    for c_, fl in ((cols[0], True), (cols[-1], False)):
-        f0, b0 = ('f', 'b') if fl else ('b', 'f')
-        poly(c_[f0 + 'lo'], c_[b0 + 'lo'], low(c_, b0), low(c_, f0))
-        poly(low(c_, f0), low(c_, b0), high(c_, b0), high(c_, f0))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new(f"SinkBasketRail{zi}")
+    ends = []
+    for at_, half in ((0.0, r_), (long_, r_ * 0.45)):
+        c_ = P(*(f0 + d_ * at_))
+        ends.append([bm.verts.new(c_ + Vector((sx * half, sz * half, 0))) for sx, sz in ((1, 1), (-1, 1), (-1, -1), (1, -1))])
+    for j in range(4):
+        bm.faces.new((ends[0][j], ends[0][(j + 1) % 4], ends[1][(j + 1) % 4], ends[1][j]))
+    bm.faces.new(ends[1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new(f"SinkBasketWireStick{k}")
     bm.to_mesh(me)
     bm.free()
-    o = bpy.data.objects.new(f"SinkBasketRail{zi}", me)
+    o = bpy.data.objects.new(f"SinkBasketWireStick{k}", me)
     bpy.context.collection.objects.link(o)
-    finish(o, f"SinkBasketRail{zi}", M["comb"], smooth_shade=False)
+    o.data.materials.append(M[mat])
     parts.append(o)
-    # (the pole along its outer foot, a hair off the comb and the basket's floor, its three nodes ringed)
-    zo = z_ + (-1 if zi == 0 else 1) * (0.0035 + 0.0055)
-    tube(f"SinkBasketPole{zi}", [(xa, RAIL_LO + 0.0052, zo), (xb, RAIL_LO + 0.0052, zo)], 0.0048, "pole", res=1, sides=8)
-    for q, at in enumerate((0.17, 0.5, 0.83)):
-        xq = xa + (xb - xa) * at
-        tube(f"SinkBasketPoleNode{zi}{q}", [(xq - 0.003, RAIL_LO + 0.0052, zo), (xq + 0.003, RAIL_LO + 0.0052, zo)], 0.0056, "pole_node", res=1, sides=8)
-# (the game's plates (GuestBar3D's, 0.197 round in the sink's units) stand in the notches across its middle, along its slots: the slots'
-# marks two pitches apart from the first notch, so the game finds the pitch and the start)
-RACK_PLATE_R = 0.197
-for k in range(3):
-    empty(f"SinkRackSlot{k}", RACK_X0 + k * RACK_PITCH * 2, SLAT_TOP + RACK_PLATE_R, LANE_Z)
+# ---- where the plates stand in it, their faces to the basin (from where the shop's seen, their pictures and not their backs): their feet's planes at
+# the rods' tops, the first in the first bay, the second in it (before the first's face) and the first in the next bay, and the way they face from the
+# first, a little up: the game goes on from those (GuestBar3D's basketAt, game/service/plates' drainBay, drainRow)
+back = lambda k, i: RACK_X0 + (k + 1) * BAY - (FOOT_OFF + i * NEST) / math.cos(LEAN)      # noqa: E731
+for k, x_ in enumerate((back(0, 0), back(0, 1), back(1, 0))):
+    # (a hair under them: leaning, a plate comes down on its underside's edge)
+    empty(f"SinkRackSlot{k}", x_, RAIL_Y - 0.002, LANE_Z)
+empty("SinkRackFace", back(0, 0) - 0.1 * math.cos(LEAN), RAIL_Y - 0.002 + 0.1 * math.sin(LEAN), LANE_Z)
+# (two corners of it, its foot's and its hoop's: what's pointed at and let go over, and what the plates waiting before it stand clear of)
+empty("SinkRackBox0", TX0, H, TZ0)
+empty("SinkRackBox1", TX1, HOOP_HI, TZ1)
 # (by the basin's front right corner: the palm scrubber on its dish, the soap on its)
 cyl("SinkDish0", -0.02, H, H + 0.01, 0.2, 0.05, "dish", seg=20, r1=0.055)
 # (a cube's faces cut four by four and pushed out round: 96 quads, 192 triangles, no point a fan of them gathers at (a uv sphere's
@@ -1791,7 +1891,7 @@ empty("SinkFront", (x0 + x1) / 2, 0.0, D / 2 + 0.45)
 root = bpy.data.objects.new("Sink", None)
 bpy.context.collection.objects.link(root)
 # (what stands on it in sets of its own, each a piece the game places by itself; the tap's handle a set, to be turned)
-SETS = (("SinkBasketSet", ("SinkBasket", "SinkRackPlate", "SinkRackBowl", "SinkRackSlot")),
+SETS = (("SinkBasketSet", ("SinkBasket", "SinkRackSlot", "SinkRackFace", "SinkRackBox")),
         ("SinkScrubSet", ("SinkDish0", "SinkPalm")),
         ("SinkSoapSet", ("SinkDish1", "SinkSoap")),
         ("SinkDetergentSet", ("SinkDetergent",)),

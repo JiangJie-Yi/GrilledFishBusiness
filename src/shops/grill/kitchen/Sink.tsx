@@ -1,6 +1,6 @@
 // The kitchen's sink (blender/sink.py): a Japanese one, as an old shop's kitchen has it, against the back by the freezer: its counter (one
 // slab) and deep basin of terrazzo, its dark sugi cabinet with an indigo noren under the basin and a dish washer (洗碗機) let into its right, a
-// steel tap, a bamboo draining basket of plates, a hinoki pail, a bin for the used sticks beside it. The customers' dirty plates are rinsed in
+// steel tap, a draining rack of stainless wire (item 1955; it was a basket of woven bamboo), a hinoki pail, a bin for the used sticks beside it. The customers' dirty plates are rinsed in
 // it by a server (GuestBar3D sets SINK.washing while they are, and the tap runs into the basin) and stood in the washer, its door down while
 // they do (DRYER.open). The player can work it too (the owner's, 2026-11-10): its door clicked down (not while it washes) and its basket slid
 // out; the basket clicked, the sink's dirty plates put in it; the door clicked shut with plates in, it washes (game/plates DRY_S, about eight
@@ -34,9 +34,9 @@ import { tick } from '@/scene/kit/speed'
 
 const URL = import.meta.env.BASE_URL + 'models/sink.glb'
 /** the brass, the copper and the dryer's stainless: real metal, reflecting the studio (it only reads as metal by what it reflects) */
-const METAL = /^Sink(Brass|Copper|Steel|SteelTap|DryerLiner)$/
-/** too fine for an ink line, or cloth: the tap's arms and knobs, its bag and string, the rods, rims and pegs, the plates' rims, the slats */
-const FINE = /^Sink(Tap(Arm|Knob|String|Bag|Cap|Stem|Screen|Mouth)|Basket(Rim|Foot|Slat|Rail|Post)|Plug|Drain(Bar|Pipe|Ring)|Overflow|Water|NorenRod|Noren\d|Towel|Pull|RackPlateRim|DrainHole|Slat|PailWater|Dryer(Button|Lamp|Rail|Handle|Cavity|Glass)|Bin(Liner|Floor|Rim|Label|Cord|Rec(Liner|Label|Mark|Heap|Cord)|Heap)|FoodLabel|RackWire|Detergent(Soap|Collar|Pump|Head|Spout))/
+const METAL = /^Sink(Brass|Copper|Steel|SteelTap|DryerLiner|TraySteel)$/
+/** too fine for an ink line, or cloth: the tap's arms and knobs, its bag and string, the rods, rims and pegs, the plates' rims, the slats, the draining rack's wires */
+const FINE = /^Sink(Tap(Arm|Knob|String|Bag|Cap|Stem|Screen|Mouth)|Basket(Wire|Foot)|Plug|Drain(Bar|Pipe|Ring)|Overflow|Water|NorenRod|Noren\d|Towel|Pull|RackPlateRim|DrainHole|Slat|PailWater|Dryer(Button|Lamp|Rail|Handle|Cavity|Glass)|Bin(Liner|Floor|Rim|Label|Cord|Rec(Liner|Label|Mark|Heap|Cord)|Heap)|FoodLabel|RackWire|Detergent(Soap|Collar|Pump|Head|Spout))/
 /** cloth, seen from either side (and the bin's liner, seen from inside it) */
 const CLOTH = /^Sink(Noren|Cloth|BinLiner)$/
 
@@ -79,7 +79,8 @@ function sinkMat(src: THREE.MeshStandardMaterial) {
     else if (src.name === 'SinkGlass') t = DRYER_GLASS
     else if (src.name === 'SinkSoapBottle') t = SOAP_BOTTLE
     else if (METAL.test(src.name)) {
-      const g = new THREE.MeshStandardMaterial({ color: src.color.clone(), metalness: 0.85, roughness: Math.max(0.22, src.roughness), envMapIntensity: 0.9 })
+      // (item 1955: the draining rack's tray and cup by their picture: brushed, darker where the rack keeps the light off them. Plain, they shone white as enamel)
+      const g = new THREE.MeshStandardMaterial({ color: src.color.clone(), map: src.map ?? null, metalness: 0.85, roughness: Math.max(0.22, src.roughness), envMapIntensity: 0.9 })
       reflectStudio(g)
       t = g
     } else if (src.name === 'SinkPailSteel' || src.name === 'SinkPailEnamel') {
@@ -677,12 +678,6 @@ export function SinkPart({ node }: { node: string }) {
     const src = gltf.scene.getObjectByName(node)
     if (!src) return new THREE.Group()
     const r = src.clone(true)
-    // (the draining basket's three plates as it's made taken out: the plates washed by hand stand in it as many as there are (GuestBar3D))
-    if (node === 'SinkBasketSet') {
-      const made: THREE.Object3D[] = []
-      r.traverse((o) => { if (/^SinkRackPlate/.test(o.name)) made.push(o) })
-      for (const o of made) o.removeFromParent()
-    }
     dressSink(r)
     plainColours(r)
     // (the bins' lids left whole, each on its hinge, to be lifted (items 136, 208); their bags and what's in them their own, to be raised as
@@ -707,11 +702,13 @@ export function SinkPart({ node }: { node: string }) {
     for (const nm of BIN_BAGS) { const o = r.getObjectByName(nm); if (o) o.visible = false }
     return r
   }, [gltf, node])
-  // (a box a little bigger than it, in its own frame, to point at (item 215): the washing-up liquid and the sponge are small)
+  // (a box a little bigger than it, in its own frame, to point at (item 215): the washing-up liquid and the sponge are small. The draining rack's from its
+  // foot to its hoop (item 1955: blender/sink.py's two corners of it): it's wire, a click went through between)
   const hit = useMemo(() => {
     obj.updateMatrixWorld(true)
-    const b = new THREE.Box3().setFromObject(obj)
-    return { at: b.getCenter(new THREE.Vector3()), size: b.getSize(new THREE.Vector3()).addScalar(0.04).toArray() as [number, number, number] }
+    const lo = obj.getObjectByName('SinkRackBox0'), hi = obj.getObjectByName('SinkRackBox1')
+    const b = lo && hi ? new THREE.Box3().setFromPoints([lo, hi].map((o) => o.getWorldPosition(new THREE.Vector3()))) : new THREE.Box3().setFromObject(obj)
+    return { at: b.getCenter(new THREE.Vector3()), size: b.getSize(new THREE.Vector3()).addScalar(lo ? 0 : 0.04).toArray() as [number, number, number] }
   }, [obj])
   // (each bin's lid: lifted while it's asked open, for a moment as something's thrown in, or held up by the stock keeper at it; standing a
   // little open on a bin heaped over full; eased up and back down. Its bag and what's in it: what's in it raised from the bin's floor toward
@@ -873,6 +870,8 @@ export function SinkPart({ node }: { node: string }) {
       onPointerOut={(e) => { if (getEdit().on) return; tipOver('瀝水籃', '').onPointerOut(e) }}
       onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; HAND_WASH.ask = 'take'; window.setTimeout(() => setTip({ title: '瀝水籃', hint: drainSays(DRAIN) }), 80) }}>
       <primitive object={obj} />
+      {/* (unseen, to point at; and what GuestBar3D has the plates' pile stand clear of and a plate let go over) */}
+      <mesh name="SinkRackBox" visible={false} position={hit.at}><boxGeometry args={hit.size} /></mesh>
     </group>
   )
 }

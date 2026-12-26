@@ -33,20 +33,26 @@ export const PLATE_EDGE = 0.002, PLATE_GAP = 0.006
 /** each plate's corners' round, and its low lip: its floor flat to `foot` in from its edge, then up to `high` over it, `top` in (as
  * blender/tableware.py makes them) */
 export const PLATE_ROUND: Record<PlateKind, number> = { long: 0.03, wide: 0.05, round: 0.105, mame: 0.0725 }
-export const PLATE_LIP = { foot: 0.01, top: 0, high: 0.0053 }
+export const PLATE_LIP = { foot: 0.01, top: 0, high: 0.0073 }
 /** the foot under a plate with corners: how far in from its edge all round, and how high the edge is over what it stands on (blender/
  * tableware.py; the tray's rim is under it: game/service/obon) */
 export const PLATE_FOOT = { in: 0.0235, up: 0.0086 }
 /** how far up one plate stands on another in a stack with nothing between them, off the models (blender/tableware.py; half a
  * millimetre over touching): nested in one its own shape, stood on its lip where it's another's. The cornered ones laid the same way round,
- * within 5 degrees (turned further they stand on each other's lips, as on a longer one's: 1.6 cm) */
+ * within 5 degrees (turned further they stand on each other's lips, as on a longer one's: 1.8 cm) */
 const STEP: Record<PlateKind, Record<PlateKind, number>> = {
   wide: { wide: 0.011, long: 0.011, round: 0.011, mame: 0.011 },
-  long: { wide: 0.0161, long: 0.011, round: 0.0157, mame: 0.011 },
-  round: { wide: 0.0129, long: 0.0129, round: 0.0078, mame: 0.0078 },
-  mame: { wide: 0.0091, long: 0.0091, round: 0.0091, mame: 0.0056 },
+  long: { wide: 0.0181, long: 0.011, round: 0.0177, mame: 0.0116 },
+  round: { wide: 0.0149, long: 0.0149, round: 0.0085, mame: 0.0078 },
+  mame: { wide: 0.0105, long: 0.0105, round: 0.0105, mame: 0.006 },
 }
 export const plateStep = (below: PlateKind, above: PlateKind) => STEP[below][above]
+/** (item 1955) the draining rack: how far either side of its middle the two rods are that a plate stands on (the bar's metres: blender/sink.py's
+ * RAIL_IN), and how deep one's drawn standing in it, against its own (two to a bay and the wire between the bays, none in another whatever they are) */
+export const DRAIN_RODS = 0.0417, DRAIN_DEEP = 0.8
+/** how far up its own slope from the rods a plate's middle is there: one with corners stands on its end, a round one's let down a little between them */
+export const standsUp = (kind: PlateKind) =>
+  kind === 'round' || kind === 'mame' ? Math.sqrt((PLATE_DIMS[kind].w / 2) ** 2 - DRAIN_RODS ** 2) : PLATE_DIMS[kind].l / 2
 /** whether a plate with another stacked on it has all of its face under it (the cornered ones laid the same way round): only its edge
  * shows, and only that's drawn of it (item 1927) */
 export const plateHides = (below: PlateKind, above: PlateKind) => PLATE_DIMS[above].l >= PLATE_DIMS[below].l && PLATE_DIMS[above].w >= PLATE_DIMS[below].w
