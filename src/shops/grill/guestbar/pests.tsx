@@ -18,7 +18,7 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { grimeOf, legLift, legSwing, pestsOf, pestStep } from '@/game/world/pests'
-import { SEATS_UNCLEARED, SINK, SINK_BIN, SPILLS, TOILETS, seatsOf, type Counter } from '@/shops/grill/bar'
+import { SEATS_DIRTY, SINK, SINK_BIN, SPILLS, TOILETS, seatsOf, type Counter } from '@/shops/grill/bar'
 import { getClock } from '@/ui/kit/clockStore'
 import { warmLater } from '@/scene/render/Prewarm'
 import { NO_RAY } from '@/scene/interact/pickable'
@@ -298,7 +298,7 @@ export const Pests = memo(function Pests({ counters }: { counters: Counter[] }) 
       const ck = getClock(), now = ck.day * 1440 + ck.minute
       const mins = last.current === null ? 0 : Math.max(0, Math.min(240, now - last.current))
       last.current = now
-      PESTS.grime = grimeOf({ sinkPlates: SINK.dirt.length, uncleared: SEATS_UNCLEARED.size, rubbish: SINK_BIN.b.rubbish, recycle: SINK_BIN.b.recycle,
+      PESTS.grime = grimeOf({ sinkPlates: SINK.dirt.length, uncleared: SEATS_DIRTY.size, rubbish: SINK_BIN.b.rubbish, recycle: SINK_BIN.b.recycle,
         toiletDirt: (1 - TOILETS.m.room.clean) + (1 - TOILETS.f.room.clean), spills: SPILLS.list.length })
       PESTS.p = pestStep(PESTS.p, PESTS.grime, mins)
       PESTS.counts = pestsOf(PESTS.p)

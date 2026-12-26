@@ -237,7 +237,7 @@ import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
 import { ownerCoal } from '@/game/kitchen/fireTend'
 import { backAlong, ownerReady, ownerRound, rightTo } from './bar'
 import { HELP_AFTER, HELP_FILL, RUNNER_AFTER, bowlRunGoes, bowlsAlone, bowlsBeforeFood, bowlsByServers, fetchTurn, freeHand, helperJobs, platerFree, sakeOverdue, seatsFirst } from '@/game/kitchen/kitchenCrew'
-import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SETTING_OFF, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED, BASKETS } from './bar'
+import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SETTING_OFF, SEATS_DIRTY, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED, BASKETS } from './bar'
 import { drawCarried } from './guestbar/carried'
 import { BALL_SHEETS, BALLS_UP, BASKET_S, DISH_GRAB, DISH_S, PAIR_GRAB, PAIR_S, REST_GRAB, REST_S, ballsFor, basketOf, cabinetOvernight, chopsPlace, chopsWashS, onPlace,
   pairToTake, closeUpHolds } from '@/game/service/closeUp'
@@ -286,7 +286,7 @@ import { STAFF_DOOR_AT, koiHang, FOLK_FIT } from './guestbar/decorTex'
 import { STOCKER_FIG, STOCKER_STEP, Stocker } from './guestbar/stocker'
 import { DrinkAskHand } from './guestbar/stockerLoad'
 import { PESTS, Pests } from './guestbar/pests'
-import { PEST_SEEN, SEEN_WITHIN } from '@/game/world/pests'
+import { dirtyPlaces, PEST_SEEN, SEEN_WITHIN } from '@/game/world/pests'
 import { DOOR_BOUND, DOOR_INV, DOOR_OPEN, DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from './guestbar/shopFront'
 import { DOOR_PULL_S, doorPullBeat } from '@/game/world/slideDoor'
 import { DOOR_STOPS, SHOE_ROW, thanksLean } from '@/game/world/doorGround'
@@ -8645,6 +8645,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (item 1392: nor one whose rest or soy dish isn't on it yet (the doors opened as the settings were still being set out))
     for (const n of SETTING_OFF.rest) SEATS_UNCLEARED.add(n)
     for (const n of SETTING_OFF.dish) SEATS_UNCLEARED.add(n)
+    dirtyPlaces(runs.current, SEAT_LEFT.keys(), SEATS_DIRTY)
     SEATS_SAT.clear()
     for (const x of shown) if (x.phase === 'sit') SEATS_SAT.add(x.seat)
     // (and whose chopsticks are up off their rest, in their hand: those sat eating)

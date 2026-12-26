@@ -10,7 +10,7 @@ import { keep } from '@/game/system/hotKeep'
 export type Mess = {
   /** dirty plates waiting in the sink */
   sinkPlates: number
-  /** places left with their dirty plates on them */
+  /** places left with their dirty plates on them (dirtyPlaces) */
   uncleared: number
   /** how full the two bins by the sink are (of 1; OVER heaped) */
   rubbish: number; recycle: number
@@ -18,6 +18,15 @@ export type Mess = {
   toiletDirt: number
   /** water spilt on the floor, not yet mopped */
   spills: number
+}
+/** (item 1988) the places of a mess, by seat: those with a customer's plate on them yet, or what they left beside it. A bare one's no mess (its settings put away as the shop shuts, or not laid
+ * out yet): the places nobody's seated at were counted, eight of them after every closing, more than a busy evening's mess, and a counter wiped clean had cockroaches by the next afternoon,
+ * a new game's very first one too */
+export function dirtyPlaces(plates: Iterable<{ seat: number; phase: string; t: number }>, left: Iterable<number>, out = new Set<number>()) {
+  out.clear()
+  for (const p of plates) if (p.phase === 'dirty' || (p.phase === 'clear' && p.t < 0)) out.add(p.seat)
+  for (const n of left) out.add(n)
+  return out
 }
 /** how messy the shop is (0 spotless): a pile in the sink past what a wash takes, places left dirty past a couple, a bin heaped past full,
  * the toilets' dirt, the floor's spills; a busy evening's ordinary mess stays under GRIME_OK */

@@ -2004,6 +2004,8 @@ export const WARE = keep(import.meta.hot, 'WARE', { cab: cabinetAtStart(0), sink
  * a server clearing it): no one's seated at them till they are (GuestBar3D keeps it every frame; Roasting leaves them out as it seats people).
  * A new customer sat down to the last one's used chopsticks, 6 of 28 in a rush, and had them taken up and wiped round from under them */
 export const SEATS_UNCLEARED = keep(import.meta.hot, 'SEATS_UNCLEARED', new Set<number>())
+/** (item 1988) ... and those of them with a customer's things on them still (game/world/pests' dirtyPlaces: the shop's mess; a bare one, its settings put away, isn't) */
+export const SEATS_DIRTY = keep(import.meta.hot, 'SEATS_DIRTY', new Set<number>())
 /** each place's things left as its customer goes (Roasting, as it lets them go: their bowls, and their chopsticks if they ate), for GuestBar3D
  * to clear with their plate (or by themselves, a customer who had none) */
 export const SEAT_LEFT = keep(import.meta.hot, 'SEAT_LEFT', new Map<number, Wares>())
