@@ -804,7 +804,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   // ---- the kitchen
   '味噌湯在加熱座上保溫；白飯從電鍋取，在砧板上捏飯糰': ['味噌汁は保温台、ご飯は炊飯器から、おにぎりはまな板で', 'Miso soup on the warmer, rice from the cooker, rice balls shaped on the board'],
   // (item 1972: the rice-ball counter, by how it is just now)
-  '白飯從電鍋取，三廚在砧板上捏飯糰，捏好的放進有蓋的木盒': ['ご飯は炊飯器から。三番手がおにぎりを握り、ふた付きの木箱へ', 'Rice from the cooker; the third cook shapes the rice balls and keeps them in the lidded case'],
+  '白飯從電鍋取，三廚捏成飯糰，放進有蓋的木盒': ['ご飯は炊飯器から、三番手が握ってふた付きの木箱へ', 'Rice from the cooker, shaped into balls, kept in the lidded case'],
   '砧板、小菜都擺好了，等開店': ['まな板も具も並べて、開店を待つ', 'The board and the toppings are set out, ready to open'],
   '收好了：小菜和蘿蔔在下面的冷藏櫃，檯面只留工具': ['片付け済み：具と大根は下の冷蔵庫、台の上は道具だけ', 'Put away: the toppings and the daikon in the cold cupboard below, only the tools left out'],
   '正在收檯：小菜、蘿蔔放進冷藏櫃，檯面擦乾淨': ['片付け中：具と大根は下の冷蔵庫へ、台を拭く', 'Being put away: the toppings and the daikon into the cold cupboard, the counter wiped down'],

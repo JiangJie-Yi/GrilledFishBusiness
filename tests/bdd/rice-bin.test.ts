@@ -3,6 +3,7 @@ import { feature, scenario } from './bdd'
 import { BIN_LOW, BIN_MOST, RICE_KEY, RICE_KEPT, RICE_SACK, SACKS_MOST, goOf, heldNow, inBin, inBinPouring, onMat, pouredIn, readRice, riceText, tippedOut, wantsPour, type RiceHeld } from '@/game/kitchen/riceBin'
 import { PACK, SIDE_LOW, SIDE_PAR, STOCK_CAP, capOf, inPacks, roomFor } from '@/game/money/economy'
 import { RICE_FULL } from '@/game/kitchen/rice'
+import { daySummary } from '@/game/money/daySummary'
 import { DRINKS_KEY } from '@/shops/grill/bar'
 
 feature('白米桶：米袋倒進米桶保存，煮飯從桶裡量米（第 1952 項）', () => {
@@ -66,11 +67,15 @@ feature('白米桶：米袋倒進米桶保存，煮飯從桶裡量米（第 1952
     })
     and('沒有米袋就一袋都沒有', () => { expect(onMat(1, 1, 0, false)).toBe(0); expect(onMat(-1, 0, 0, false)).toBe(0) })
   })
-  scenario('昨晚飯鍋裡沒賣完的飯：今天換煮新的才從庫存扣，不會變回桶裡的米', ({ given, when, then, but }) => {
+  scenario('昨晚飯鍋裡沒賣完的飯：今天換煮新的才從庫存扣，不會變回桶裡的米', ({ given, when, then, and, but }) => {
     let h: RiceHeld = { sacks: 1, stock: RICE_SACK + 30 + 14 }, n = 0
     given('收店時桶裡 30 份、飯鍋裡還有 14 份', () => { expect(inBin(h, 14)).toBe(30) })
     when('隔天開店，把昨晚的倒掉', () => { n = tippedOut(14, 23, 24); h = heldNow(h, h.stock - n, 0) })
     then('庫存少 14 份，桶裡還是 30 份，米袋也沒少', () => { expect(n).toBe(14); expect(h).toEqual({ sacks: 1, stock: RICE_SACK + 30 }); expect(inBin(h, 0)).toBe(30) })
+    and('倒掉的算進今天的結算單：開店時才倒的，或老闆下午自己先煮、開店前就倒的，都只算一次', () => {
+      const none = { revenue: 0, food: 0, fuel: 0, wage: 0 }, threw = { food: 90, tossed: 90, tossedNight: 90 }
+      for (const s of [daySummary(none, { ...none, ...threw }, [], {}), daySummary({ ...none, ...threw }, { ...none, ...threw }, [], {})]) { expect(s.food).toBe(90); expect(s.tossed).toBe(90) }
+    })
     but('今天才煮的不算昨晚剩的，鍋子空的也沒有東西要倒', () => { expect(tippedOut(14, 24, 24)).toBe(0); expect(tippedOut(0, 23, 24)).toBe(0) })
   })
   scenario('舊的存檔、跳過一個晚上', ({ given, then, and }) => {

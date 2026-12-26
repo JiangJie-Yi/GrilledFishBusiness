@@ -336,7 +336,7 @@ export function PrepCounter({ at, face, front }: { at: THREE.Vector3; face: numb
   /** the tag by the pointer over it says how it is just now */
   const says = useMemo(() => {
     const [working, laid, putBy, away, out] = [
-      '白飯從電鍋取，三廚在砧板上捏飯糰，捏好的放進有蓋的木盒', '砧板、小菜都擺好了，等開店', '收好了：小菜和蘿蔔在下面的冷藏櫃，檯面只留工具', '正在收檯：小菜、蘿蔔放進冷藏櫃，檯面擦乾淨', '正在準備開店：小菜、砧板拿出來擺好',
+      '白飯從電鍋取，三廚捏成飯糰，放進有蓋的木盒', '砧板、小菜都擺好了，等開店', '收好了：小菜和蘿蔔在下面的冷藏櫃，檯面只留工具', '正在收檯：小菜、蘿蔔放進冷藏櫃，檯面擦乾淨', '正在準備開店：小菜、砧板拿出來擺好',
     ].map((hint) => nameOver('料理台', hint))
     const now = () => (CARE.plan ? (CARE.plan.away ? away : out) : CARE.out === false ? putBy : SHOP.open ? working : laid)
     return { onPointerOver: (e: Parameters<typeof working.onPointerOver>[0]) => now().onPointerOver(e), onPointerOut: working.onPointerOut }
