@@ -11,6 +11,7 @@ import { CANDLE_KEY } from '@/game/world/stoneCandle'
 import { JUG_KEY } from '@/game/service/waterJug'
 import { CUPS_KEY } from '@/game/service/paperCups'
 import { TREASURES_KEY } from '@/ui/kit/treasureStore'
+import { RICE_KEY } from '@/game/kitchen/riceBin'
 import { startingSupplies } from '@/game/stock/supplies'
 import { useRef, useEffect, useCallback } from 'react'
 import { BOSS_FX } from '@/shops/grill/staff/Boss'
@@ -66,6 +67,8 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       localStorage.removeItem(CUPS_KEY)
       // (and the treasures in the chest under the beckoning cats (item 1879))
       localStorage.removeItem(TREASURES_KEY)
+      // (and the rice: the sacks still sewn up by the bin (item 1952))
+      localStorage.removeItem(RICE_KEY)
       // (and this tab's kept progress, from a lost 3D view: never brought back over the fresh start)
       sessionStorage.removeItem(RESUME_KEY)
     } catch {

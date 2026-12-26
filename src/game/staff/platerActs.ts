@@ -9,9 +9,11 @@ import { SHAPE_EACH } from '@/game/kitchen/rice'
 import { RICE_BEATS, SOUP_BEATS, type Beats } from '@/game/kitchen/sides'
 import { FINISH_S, LOAD_S } from '@/game/kitchen/station'
 import { trackAt, type Track } from './acting'
+import { beatAt } from './binRound'
 import type { Said } from './crewActs'
 import type { CrewMotionId } from './crewMotions'
 import type { PrepNow } from './prepWork'
+import { MEASURES, SCOOPS } from './riceBowl'
 import { BUNCH } from './skewerBunch'
 
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k))
@@ -23,7 +25,7 @@ export const TURN_EARLY = 0.28
 
 /** how far he stays bent over what he's at (radians: eased into and out of, platerActing's platerLeans): well down to the low rack's plates, bending to them as he comes up to
  * it, `near` s to go; at the fryer hardly at all, its basket's handle right before him */
-const BENDS: Record<string, number> = { cookStation: 0.12, prepCut: 0.05, put: 0.12, dishPut: 0.12, shape: 0.12, stir: 0.14, grate: 0.16, pourSake: 0.06, pulpPack: 0.06 }
+const BENDS: Record<string, number> = { cookStation: 0.12, prepCut: 0.05, scoopRaw: 0.2, put: 0.12, dishPut: 0.12, shape: 0.12, stir: 0.14, grate: 0.16, pourSake: 0.06, pulpPack: 0.06 }
 export function platerBends(phase: string, near: number, src: 'low' | 'rack' | undefined, fryer: boolean): number {
   if (phase === 'putLow' || (phase === 'take' && src === 'low') || (near < TURN_EARLY && (phase === 'toLow' || (phase === 'toRack' && src === 'low')))) return 0.3
   return phase === 'cookStation' && fryer ? 0.04 : BENDS[phase] ?? 0
@@ -295,7 +297,8 @@ export function platerSays(n: PlaterNow, out: Said): Said | null {
     case 'fillCrate': return say(out, 'pour', t / 0.9, 0.9)
     case 'scoopWater': return say(out, 'scoop', t / 0.8)
     case 'sprinkle': return say(out, 'splash', t / 0.8)
-    case 'scoopRaw': return say(out, 'scoop', t / 1.2)
+    // (the bin's lid off, its measure, three of it out of the rice, and both put back: game/staff/riceBowl)
+    case 'scoopRaw': { const b = beatAt(SCOOPS, t); return b.name === 'dips' ? say(out, 'scoop', (b.k * MEASURES) % 1, 0.7) : say(out, b.name === 'lid' ? 'heave' : b.name === 'hook' ? 'take' : 'plate', b.k, 0.5) }
     // (the rice swirled round in its bowl: a round of it as GuestBar3D turns the bowl)
     case 'wash': return say(out, 'wash', (t * 9) / (2 * Math.PI))
     case 'load': return say(out, 'pour', t / 0.8)

@@ -93,18 +93,19 @@ feature('倉儲自動補貨', () => {
   // (item 207: kept to PAR, ten portions, like any good, a pot of rice was cooked with what rice there was (three bowls' worth, the cooker
   // holding twenty), and the miso was never ordered at all, not being on the menu board: in a rush three of twenty-one who'd asked for rice had
   // it, one of ten their soup)
-  scenario('白飯與味噌湯照一天的量備，不到一鍋就叫（第 207 項）', ({ given, when, then, and }) => {
-    given(`菜單只有一道魚；白米剩 ${SIDE_LOW.Onigiri - 5} 份、味噌湯剩 ${SIDE_LOW.MisoSoup - 2} 份（都不到一鍋）`, (w) => {
+  // (item 1952: the rice with a bin of its own and the sacks stood by it: two sacks' worth kept, a sack ordered once there's less)
+  scenario('白飯與味噌湯照一天的量備，白米不到兩袋、味噌湯不到一鍋就叫（第 207、1952 項）', ({ given, when, then, and }) => {
+    given(`菜單只有一道魚；白米剩 ${SIDE_LOW.Onigiri - 5} 份（不到兩袋）、味噌湯剩 ${SIDE_LOW.MisoSoup - 2} 份（不到一鍋）`, (w) => {
       w.id = grill.items[0].id
       w.menu = [entryOf(w.id)]
       w.stock = { [w.id]: PAR, Onigiri: SIDE_LOW.Onigiri - 5, MisoSoup: SIDE_LOW.MisoSoup - 2 } as Stock
     })
     when('倉儲員下單', (w) => { w.o = restockOrder(grill, w.menu, w.stock, 1e9, 60) })
-    then(`白米補到兩鍋（${SIDE_PAR.Onigiri} 份，整袋買）`, (w) => { expect(w.o.buy.Onigiri).toBe(inPacks('Onigiri', SIDE_PAR.Onigiri - (SIDE_LOW.Onigiri - 5))) })
+    then('白米叫一袋（整袋買）', (w) => { expect(w.o.buy.Onigiri).toBe(inPacks('Onigiri', SIDE_PAR.Onigiri - (SIDE_LOW.Onigiri - 5))) })
     and(`味噌湯補到三鍋（${SIDE_PAR.MisoSoup} 份）`, (w) => { expect(w.o.buy.MisoSoup).toBe(SIDE_PAR.MisoSoup - (SIDE_LOW.MisoSoup - 2)) })
   })
-  scenario('還有一鍋以上就不叫', ({ given, when, then }) => {
-    given('白米、味噌湯都剛好一鍋', (w) => {
+  scenario('白米有兩袋、味噌湯有一鍋就不叫', ({ given, when, then }) => {
+    given('白米剛好兩袋的量、味噌湯剛好一鍋', (w) => {
       w.id = grill.items[0].id
       w.menu = [entryOf(w.id)]
       w.stock = { [w.id]: PAR, Onigiri: SIDE_LOW.Onigiri, MisoSoup: SIDE_LOW.MisoSoup } as Stock

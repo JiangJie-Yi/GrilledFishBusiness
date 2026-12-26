@@ -1,11 +1,16 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { seatFor, type CounterSeat } from '@/game/staff/counterCrew'
-import { BAG_GRIP, BAG_S, HAND_GAP, STAND_PUT_S, TAKE_S, alongWay, bagFrom, bagPose, bagReady, bagStep, carriedAt, newBagClock, newBagPose, reaches, standPutK, standPutLift, TAKE_AT, takeWay, turnTo, type BagClock, type BagPose, type Giver, type Pt } from '@/game/guests/bagGive'
+import { BAG_GRIP, BAG_S, HAND_GAP, TAKE_S, alongWay, bagFrom, bagPose, bagReady, bagStep, carriedAt, newBagClock, newBagPose, reaches, TAKE_AT, takeWay, turnTo, type BagClock, type BagPose, type Giver, type WarmAt, type Pt } from '@/game/guests/bagGive'
+import { LID, WARM, WARM_SLOTS, lidGrip } from '@/game/guests/warmBag'
+import { inLid, inWalls, paperBag } from './warmBox'
 
 // 收銀台的座標（x 沿櫃台、y 高出檯面、z 朝坐著的人），2026-12-10 從遊戲裡量的
 const ME: Record<CounterSeat, Giver> = { chair: { seat: 'chair', x: 0.02, z: 0.76, faces: Math.PI, rest: [0.14, 0.265, 0.45] }, stool: { seat: 'stool', x: -0.47, z: 0.705, faces: 2.862, rest: [-0.345, 0.135, 0.425] } }
-const SLOTS: [Pt, number][] = [[[-0.449, -0.35, 1.255], Math.PI + 0.75], [[-0.251, -0.35, 1.177], Math.PI]]
+// 保溫袋在外帶桌上：袋底中央、正面朝哪裡（第 1952 項）；裡面三格換成收銀台的座標
+const WARM_AT = { at: [-0.203, -0.35, 1.477] as Pt, turn: 0.9413 }, C = Math.cos(WARM_AT.turn), S = Math.sin(WARM_AT.turn)
+const inBag = (p: Pt): Pt => { const x = p[0] - WARM_AT.at[0], z = p[2] - WARM_AT.at[2]; return [x * C - z * S, p[1] - WARM_AT.at[1], x * S + z * C] }
+const SLOTS: [Pt, number][] = [...WARM_SLOTS].reverse().map(([x, z]) => [[WARM_AT.at[0] + x * C + z * S, -0.35 + WARM.floor, WARM_AT.at[2] - x * S + z * C], WARM_AT.turn])
 type Box = [string, number, number, number, number, number, number]
 const THINGS: Box[] = [
   ['檯面', -0.93, 0.37, -0.048, 0, -0.465, 0.455], ['正面隔板', -0.628, 0.358, 0, 0.216, -0.453, -0.418], ['胡桃木台', -0.74, -0.24, 0, 0.15, -0.175, 0.225],
@@ -18,8 +23,8 @@ const bagBox = (p: BagPose): Box => { const c = Math.abs(Math.cos(p.yaw)), s = M
 const handBox = (name: string, p: Pt): Box => [name, p[0] - 0.058, p[0] + 0.058, p[1] - 0.058, p[1] + 0.058, p[2] - 0.058, p[2] + 0.058]
 const into = (a: Box, b: Box) => Math.min(a[2] - b[1], b[2] - a[1], a[4] - b[3], b[4] - a[3], a[6] - b[5], b[6] - a[5])
 /** 一袋從頭到尾，每 1/60 秒一格：客人在 `there` 秒走到櫃台 */
-function play(seat: CounterSeat, slot: Pt, stood: number, there = 1.6) {
-  const me = ME[seat], from = bagFrom(seat, slot, stood), c = newBagClock(), rows: { c: BagClock; p: BagPose; given: boolean }[] = []
+function play(seat: CounterSeat, slot: Pt, stood: number, there = 1.6, lid = { opens: true, shuts: true }) {
+  const me = ME[seat], from = bagFrom(seat, slot, stood, { ...WARM_AT, ...lid } satisfies WarmAt), c = newBagClock(), rows: { c: BagClock; p: BagPose; given: boolean }[] = []
   let reach = 0, given = false
   for (let i = 0; i < 900 && c.h < BAG_S.home; i++) {
     const dt = 1 / 60
@@ -54,7 +59,7 @@ feature('外帶袋從櫃台沒有隔板的那一端遞給客人（第 1409 項�
     let late: ReturnType<typeof play> = []
     when('客人慢了，6 秒才走到', () => { late = play('chair', SLOTS[0][0], SLOTS[0][1], 6) })
     then('她把袋子提在身前等著，沒有先伸出去', () => {
-      const held = late.filter((r) => r.c.t > 2.5 && r.c.t < 6)
+      const held = late.filter((r) => r.c.t > 4.3 && r.c.t < 6)
       expect(held.length).toBeGreaterThan(100)
       for (const r of held) { expect(r.c.g).toBeLessThan(0); expect(r.p.at).toEqual(held[0].p.at); expect(r.p.hands).toBe(true) }
     })
@@ -101,7 +106,9 @@ feature('外帶袋從櫃台沒有隔板的那一端遞給客人（第 1409 項�
     and('人一格最多轉 8 度，袋子一格最多轉 10 度', () => {
       for (const seat of ['chair', 'stool'] as const) for (const [slot, stood] of SLOTS) { const r = play(seat, slot, stood); for (let i = 1; i < r.length; i++) { expect(Math.abs(r[i].p.turn - r[i - 1].p.turn)).toBeLessThan(0.14); if (!r[i].given) { const d = r[i].p.yaw - r[i - 1].p.yaw; expect(Math.abs(Math.atan2(Math.sin(d), Math.cos(d)))).toBeLessThan(0.175) } } }
     })
-    and('從轉身到收手，4.5 秒內做完', () => { for (const seat of ['chair', 'stool'] as const) expect(play(seat, SLOTS[0][0], SLOTS[0][1]).at(-1)!.c.t).toBeLessThan(4.5) })
+    and('從轉身到收手，6 秒內做完（第 1952 項多了掀蓋子、蓋回去；蓋子本來就開著、也不用蓋的照舊 4.5 秒內）', () => {
+      for (const seat of ['chair', 'stool'] as const) { expect(play(seat, SLOTS[0][0], SLOTS[0][1]).at(-1)!.c.t).toBeLessThan(6); expect(play(seat, SLOTS[0][0], SLOTS[0][1], 1.6, { opens: false, shuts: false }).at(-1)!.c.t).toBeLessThan(4.5) }
+    })
   })
   scenario('面向哪裡都從左手邊（櫃台的開口、廚房那一側）轉', ({ then }) => {
     then('正後方偏右的外帶桌，坐矮凳的轉超過半圈過去，不走近的那一邊', () => {
@@ -110,30 +117,47 @@ feature('外帶袋從櫃台沒有隔板的那一端遞給客人（第 1409 項�
       expect(turnTo(ME.chair, 0.05, 0.4)).toBeLessThan(0)
     })
   })
-  // (item 1780's close-up, 12-22: setting a bag down on the takeaway stand, it stayed in the server's hands all its 0.45 s, then was on the
-  // stand 56 cm off at a jump)
-  scenario('外場把紙袋放上外帶架：從手上一路移到架上那一格，不會一下跳過去', ({ given, then, and }) => {
-    const steps: { k: number; lift: number }[] = []
-    given('放下的那 0.45 秒，每 1/60 秒看一次', () => {
-      for (let i = 0; i * (1 / 60) < STAND_PUT_S; i++) steps.push({ k: standPutK(i / 60), lift: standPutLift(i / 60) })
-      steps.push({ k: standPutK(STAND_PUT_S), lift: standPutLift(STAND_PUT_S) })
+  // (item 1952: they stand in the warm bag, its lid shut; the one at the counter opens it, takes theirs out over its side and shuts it after them)
+  scenario('從保溫袋裡拿：先掀開蓋子，紙袋提出來，再把蓋子蓋回去（第 1952 項）', ({ then, and, but }) => {
+    const all = (f: (r: ReturnType<typeof play>, name: string) => void, lid = { opens: true, shuts: true }) => {
+      for (const seat of ['chair', 'stool'] as const) for (const [i, [slot, stood]] of SLOTS.entries()) f(play(seat, slot, stood, 1.6, lid), `${seat} 第 ${i + 1} 格`)
+    }
+    const HEAD = 0.247
+    then('紙袋從上面提出來，不穿過保溫袋的四面，也不碰到開著或正在蓋的蓋子', () => {
+      all((rows, name) => { for (const { p, c, given } of rows) if (!given) for (const q of paperBag(p.at, p.yaw)) {
+        expect(inWalls(inBag(q)), `${name}，${c.t.toFixed(2)} 秒`).toBeLessThan(0.002); expect(inLid(inBag(q), p.lid), `${name}，${c.t.toFixed(2)} 秒，蓋子`).toBeLessThan(0.002)
+      } })
     })
-    then('一開始在手上，放完剛好在架上的那一格', () => {
-      expect(steps[0].k).toBe(0)
-      expect(steps[0].lift).toBe(0)
-      expect(steps.at(-1)!.k).toBe(1)
-      expect(steps.at(-1)!.lift).toBeCloseTo(0, 6)
+    and('掀開和蓋回去的時候，工作的那隻手都在蓋子邊上', () => {
+      all((rows, name) => {
+        let held = 0
+        for (let i = 1; i < rows.length; i++) {
+          const { p, c } = rows[i], opening = !p.up && p.lid > rows[i - 1].p.lid + 1e-6 && p.lid < LID.lets, shutting = p.lid < rows[i - 1].p.lid - 1e-6 && p.lid > LID.drops && p.up
+          if (!opening && !shutting) continue
+          const g = lidGrip(p.lid, 1, [0, 0, 0]), h = inBag(p.right)
+          held++
+          expect(Math.hypot(h[0] - g[0], h[1] - g[1], h[2] - g[2]), `${name}，${c.t.toFixed(2)} 秒`).toBeLessThan(0.002)
+        }
+        expect(held).toBeGreaterThan(30)
+      })
     })
-    and('一路往架上去、不倒退，56 公分的路一格最多走 4 公分', () => {
-      for (let i = 1; i < steps.length; i++) {
-        expect(steps[i].k).toBeGreaterThanOrEqual(steps[i - 1].k)
-        expect((steps[i].k - steps[i - 1].k) * 0.56).toBeLessThan(0.04)
-      }
+    and('那時候紙袋提在另一隻手上，不會自己飄著', () => {
+      all((rows, name) => { for (const { p, c } of rows) if (p.up && c.g < 0) {
+        const by = Math.min(...[p.right, p.left].map((h) => Math.hypot(h[0] - p.at[0], h[1] - p.at[1] - BAG_GRIP, h[2] - p.at[2])))
+        expect(by, `${name}，${c.t.toFixed(2)} 秒`).toBeLessThan(0.035)
+      } })
     })
-    and('中間稍微提起、越過架子的邊，最多 4 公分', () => {
-      const most = Math.max(...steps.map((s) => s.lift))
-      expect(most).toBeGreaterThan(0.02)
-      expect(most).toBeLessThanOrEqual(0.04 + 1e-9)
+    and('手收回來時從頭的外側繞過，不穿過自己的臉', () => {
+      all((rows, name) => { for (const { p, c } of rows) if (p.hands) for (const h of [p.right, p.left]) {
+        const me = ME[name.startsWith('chair') ? 'chair' : 'stool']
+        expect(HEAD + 0.04 - Math.hypot(h[0] - me.x, h[1] - 0.32, h[2] - me.z), `${name}，${c.t.toFixed(2)} 秒`).toBeLessThan(0.03)
+      } })
+    })
+    and('最後蓋子是蓋好的', () => { all((rows) => { expect(rows.at(-1)!.p.lid).toBe(0) }) })
+    but('蓋子本來就開著（店主點開的、或還有下一位在等）：直接拿，不多做動作', () => {
+      all((rows) => { expect(rows.every((r) => r.p.lid === 0)).toBe(true) }, { opens: false, shuts: false })
+      const quick = play('chair', SLOTS[0][0], SLOTS[0][1], 1.6, { opens: false, shuts: false }).at(-1)!.c.t, whole = play('chair', SLOTS[0][0], SLOTS[0][1]).at(-1)!.c.t
+      expect(whole - quick).toBeGreaterThan(1); expect(whole - quick).toBeLessThan(1.9)
     })
   })
 })

@@ -411,7 +411,7 @@ export const RICE_PLENTY = 3
  * PACK). Item 1516 had kept 「米還有好幾袋，這個月夠了。」 as one of his book's lines whatever there was: the owner's shot (item 1655) had the
  * rice cooker saying the sack was empty, and him saying that over it */
 export function riceLine(portions: number, perSack: number): BossLine & { face: BookFace } {
-  if (portions <= 0) return { zh: '米袋空了，今天得先叫米。', ja: '米が切れた、今日はまず米を頼まないと。', en: "The rice sack's empty. Rice first today.", face: 'half' }
+  if (portions <= 0) return { zh: '米桶空了，今天得先叫米。', ja: '米びつが空だ、今日はまず米を頼まないと。', en: "The rice bin's empty. Rice first today.", face: 'half' }
   if (portions < perSack) return { zh: '米剩不到一袋了，記得叫。', ja: '米はもう一袋もないな、頼んでおこう。', en: 'Less than a sack of rice left. Must order.', face: 'focused' }
   const k = Math.floor(portions / perSack), more = portions % perSack > 0
   if (k >= RICE_PLENTY) return { zh: '米還有好幾袋，這幾天夠了。', ja: '米はまだ何袋もある、しばらくは足りるな。', en: 'Plenty of sacks of rice. Enough for a while.', face: 'happy' }

@@ -26,6 +26,7 @@ import { LOW_EDGE, lowPileOf, PER_RACK, pileOf } from '@/shops/grill/kitchen/Pla
 import { BASKET, basketNow, basketPlace, PANS, panPlace, pansNow, RACK_AT, wareOf } from '@/shops/grill/kitchen/stoveMoves'
 import { STAFF_SCALE } from './fixedSizes'
 import { riceBowlGoes, riceBowlOff } from './riceBowl'
+import { pourOver } from './pourRound'
 import { cornered, turnBy } from './service'
 import { coverPlate, showKind } from '@/shops/grill/kitchen/plateWare'
 import { LIFT, skewersGo } from './skewersGo'
@@ -587,6 +588,7 @@ export function platerStops(shop: PlaterShop) {
   NOW.prep = null
   HELD.nth = -1; HELD.left = 0
   riceBowlOff(shop.bowl)
+  pourOver('plater')
   if (shop.stack) shop.stack.visible = false
   if (shop.ball) shop.ball.visible = false
   if (shop.bunch) shop.bunch.visible = false

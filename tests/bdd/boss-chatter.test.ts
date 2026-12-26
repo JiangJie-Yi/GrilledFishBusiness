@@ -206,7 +206,7 @@ feature('老闆說的話跟他當下的情況對得上（店主說的：「然�
     }
     let lines: string[] = []
     given('倉庫裡一粒米都沒有', () => { lines = rice(0) })
-    then('說米袋空了、得先叫米，不說還有好幾袋', () => { expect(lines).toEqual(['米袋空了，今天得先叫米。']) })
+    then('說米桶空了、得先叫米（第 1952 項起米存在桶裡），不說還有好幾袋', () => { expect(lines).toEqual(['米桶空了，今天得先叫米。']) })
     when('米剩半袋', () => { lines = rice(PACK.Onigiri / 2) })
     then('說剩不到一袋了', () => { expect(lines).toEqual(['米剩不到一袋了，記得叫。']) })
     when('米一袋多', () => { lines = rice(PACK.Onigiri + 10) })

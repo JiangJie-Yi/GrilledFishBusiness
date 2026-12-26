@@ -7,10 +7,10 @@ import { OPEN_AT } from '@/game/world/hours'
 
 /** how many rice balls' rice the cooker holds (a pot's worth: it's the big one now; about twenty, the owner's, 2026-11-11) */
 export const RICE_FULL = 20
-/** seconds: washing the rice at the sink; the cooker cooking; scooping raw rice from the sack; a rice ball shaped in the hands */
+/** seconds: washing the rice at the sink; the cooker cooking; a pot's rice measured out of the bin (item 1952: staff/riceBowl's SCOOPS); a rice ball shaped in the hands */
 export const WASH_S = 3
 export const COOK_S = 15
-export const SCOOP_S = 1.2
+export const SCOOP_S = 4.35
 export const SHAPE_S = 1.2
 
 /** the cooker: empty, cooking (seconds left), or cooked and keeping its rice warm */

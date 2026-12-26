@@ -44,6 +44,7 @@ import { coolerDoorSound, lightSwitchSound } from '@/shops/grill/sounds/restroom
 import { pourSakeAt } from '@/shops/grill/sounds/shrineSound'
 import { getEdit } from '@/shops/grill/edit'
 import { useBinchotan } from '@/shops/grill/kitchen/binchotanModel'
+import { sacksElsewhere } from '@/shops/grill/kitchen/riceStore'
 import { closedInkShape, inkBoxes, inkModel, inkTogether } from '@/scene/render/inkHull'
 import { warmLater } from '@/scene/render/Prewarm'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
@@ -545,49 +546,6 @@ function HeldRod({ held }: { held: RefObject<Held> }) {
  * kitchen's floor, as they stand on it (item 1085: the floors brought up to the people (bar.ts's GRILL_BAR_TOP), the cooker and the soup's
  * pot stood at 0.236 still, sunk 22 cm into the counter; then the counters lowered, 1.236 to 0.992 over the floor) */
 const COUNTER_TOP = GRILL_OFFSET.y - KITCHEN_DROP + WORK_TOP
-/**
- * The rice the rice balls are shaped from (おひつ): a big round tub of pale sawara bound with copper hoops, heaped with
- * steaming white rice, the wooden paddle (しゃもじ) stood in it, on the warming counter (Warmer: it stood on a stand of its own), and its lid (the rice
- * bowls are kept in the dish cabinet with the rest).
- */
-/** the rice tub's model (blender/ricetub.py) cut into its body, its lid (lifted off) and the rice with its paddle (shown with the lid off),
- * in the room's toon light, the copper keeping a little shine */
-const RICETUB_URL = import.meta.env.BASE_URL + 'models/riceTub.glb'
-let riceParts: { body: THREE.Object3D; lid: THREE.Object3D; rice: THREE.Object3D } | null = null
-export function useRiceTub() {
-  const gltf = useGLTF(RICETUB_URL) as unknown as { scene: THREE.Group }
-  return useMemo(() => {
-    if (riceParts) return riceParts
-    const root = gltf.scene.clone(true)
-    const mats = new Map<THREE.Material, THREE.Material>()
-    root.traverse((o) => {
-      const m = o as THREE.Mesh
-      if (!m.isMesh) return
-      const src = m.material as THREE.MeshStandardMaterial
-      let t = mats.get(src)
-      if (!t) {
-        t = /Copper|Rivet/.test(src.name)
-          ? new THREE.MeshStandardMaterial({ color: src.color.clone(), map: src.map, metalness: 0.7, roughness: 0.35 })
-          : new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map })
-        mats.set(src, t)
-      }
-      m.material = t
-      m.castShadow = true
-      m.receiveShadow = true
-    })
-    inkModel(root, (m) => /Rivet|Cord|Gap|Floor|Mound|Paddle|Hoop/.test(m.name), { width: 0.0016, weld: true })
-    const get = (n: string) => { const o = root.getObjectByName(n)!; o.removeFromParent(); return o }
-    riceParts = { body: get('RiceTubBody'), lid: get('RiceTubLid'), rice: get('RiceTubRice') }
-    // (each of the three, which move only as a whole (the lid lifted off), drawn a few parts at a time)
-    for (const part of Object.values(riceParts)) { plainColours(part); mergeByMaterial(part) }
-    return riceParts
-  }, [gltf])
-}
-useGLTF.preload(RICETUB_URL)
-
-// (the rice tub's own piece is gone: it's on the takeaway table by the till as its warming tub (the owner's, 2026-11-11): GuestBar3D's
-// WarmTub, through useRiceTub above)
-
 /**
  * (item 1212, the owner's 「二廚開完冰箱後，冰箱沒能馬上關」) the freezer's lid as a hand holds it: how far up (radians), set each frame it's
  * held (`at`, the page's clock): the second cook's, lifting it by its front edge, holding it part way up as he reaches in under it and
@@ -1245,7 +1203,7 @@ function DenkiNabe() {
   const open = useRef(false), openK = useRef(0)
   const say = () => (RICE.kama.state === 'cooking' ? `煮飯中⋯⋯還要 ${Math.ceil(RICE.kama.left)} 秒`
     : RICE.kama.state === 'done' ? `保溫中，還有 ${RICE.rice}/${RICE_FULL} 份飯｜點一下${open.current ? '蓋上' : '掀開鍋蓋'}`
-      : open.current ? '空了｜點一下蓋上' : anyInStock(['Onigiri']) ? '空了｜點一下洗米煮飯' : '空了｜米袋沒米了，到庫存訂米')
+      : open.current ? '空了｜點一下蓋上' : anyInStock(['Onigiri']) ? '空了｜點一下洗米煮飯' : '空了｜米桶沒米了，到庫存訂米')
   const click = () => {
     if (riceGoes(RICE.kama) && !open.current && !RICE.washing) {
       // (set on with washed rice only with rice in stock, as much as there is (item 199: a full pot from an empty sack); else it says so)
@@ -1647,7 +1605,8 @@ function Warmer() {
     if ((o0 || o1) && now - P.at > 500) {
       P.at = now
       for (const s of P.stores) {
-        const n = unitsShown(SUPPLIES.has(s.id), s.all, parOf(s.id))
+        // (item 1952: the rice stands by its bin now: here only what sacks there are past those)
+        const n = s.id === 'Onigiri' ? Math.min(s.all, sacksElsewhere()) : unitsShown(SUPPLIES.has(s.id), s.all, parOf(s.id))
         if (n !== s.shown) { s.shown = n; s.b.show(n) }
       }
       const lang = document.documentElement.lang
