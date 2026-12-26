@@ -8,6 +8,15 @@ import { tipIn } from '@/data/tipText'
 const ANCHOR_MAX = 220
 /** the gap between a thing's top and its tag, and the room kept from the window's edges (px) */
 const GAP = 12, EDGE = 8
+/** (item 1984) a tag no wider than its words: with what it says on two lines of a length, its box stayed as wide as the one line may be */
+const TIP_WORDS = document.createRange()
+const hug = (tag: HTMLElement) => {
+  tag.style.width = ''
+  const wide = tag.offsetWidth, pad = wide - tag.clientWidth + parseFloat(getComputedStyle(tag).paddingLeft) * 2
+  let words = 0
+  for (const c of tag.children) { TIP_WORDS.selectNodeContents(c); words = Math.max(words, TIP_WORDS.getBoundingClientRect().width) }
+  if (words > 0 && Math.ceil(words) + pad < wide - 1) tag.style.width = `${Math.ceil(words) + pad}px`
+}
 /** how long a tag takes fading out once the pointer's left its thing (ms) */
 const FADE_MS = 110
 /** (item 1319) where its thing's top falls on the screen, worked out a frame at a time (none made anew each frame) */
@@ -84,6 +93,18 @@ export const HoverTip = memo(function HoverTip({ hidden = false }: { hidden?: bo
     window.addEventListener('pointermove', move)
     return () => window.removeEventListener('pointermove', move)
   }, [])
+  // (item 1984: a font's file come in while a tag's up: its words another width, so fitted to them again)
+  useEffect(() => {
+    const again = () => {
+      const tag = el.current?.firstElementChild as HTMLElement | null | undefined
+      if (!tag) return
+      hug(tag)
+      measure()
+      place()
+    }
+    document.fonts.addEventListener('loadingdone', again)
+    return () => document.fonts.removeEventListener('loadingdone', again)
+  }, [])
   // (a new tag: what it's over measured once; small enough on screen, its tag over its top, followed as the camera moves)
   // (item 1319: and one put up again, hidden while the editor's on and shown again: a new element, measured and placed afresh)
   useLayoutEffect(() => {
@@ -102,6 +123,7 @@ export const HoverTip = memo(function HoverTip({ hidden = false }: { hidden?: bo
         if (a.z < 1 && tall < ANCHOR_MAX && wide < ANCHOR_MAX * 1.5) top.current = hi
       }
     }
+    if (el.current?.firstElementChild) hug(el.current.firstElementChild as HTMLElement)
     // (item 1319: the canvas's box and the tag's size read as it's put up, and again only as either changes size)
     measure()
     place()
