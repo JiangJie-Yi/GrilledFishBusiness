@@ -5,8 +5,9 @@ import { fuming, guestCue, LIKED, newFumes, noCue } from '@/game/staff/moodCues'
 import { endAct } from '@/game/staff/moodAct'
 import { crashNear } from '@/game/staff/doze'
 import { PEST_SEEN } from '@/game/world/pests'
-import { PHONE_AWAY_S, PHONE_OUT_S, newPhoneDoes, newPhoneFlow, newPhoneSpan, phoneAt, phoneDoes, phoneFlows, phoneHabit, type PhoneDoes, type PhoneFlow, type PhoneSpan } from '@/game/people/phoneActs'
+import { callAt, PHONE_AWAY_S, PHONE_OUT_S, newPhoneDoes, newPhoneFlow, newPhoneSpan, phoneAt, phoneDoes, phoneFlows, phoneHabit, type PhoneDoes, type PhoneFlow, type PhoneSpan } from '@/game/people/phoneActs'
 import { FOLK_STANCE, hungOn, thanksLean } from '@/game/world/doorGround'
+import { GUEST_CALLS, lineFree, ringGuest, ringsAt } from '@/game/guests/guestCalls'
 import { HANDS_BUSY, coverOf, handsBusy, pastimeOf, readBeat, readingOf, READ_OUT_S, type Pastime, type ReadAt, type Reading } from '@/game/guests/pastime'
 import { faceNow, gladShows, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { GAZE, LATE } from '@/game/world/shopState'
@@ -61,6 +62,7 @@ import { hairIn, inGlasses, monthFor, outfitNo, satchelOf } from '@/game/guests/
 import { airbrush, gradientMap, hash, lookOf } from './Person3D'
 import { dyeOf, END_PART, HAT_RISE, HATS, hidByHat, IN_THE_HAND, IN_WIDE, onlyFaces, onStrip, OVER_CLOTHES, pieceOf, plainPiece, shapeOf, SLUNG, STRIP, tintOf, tintsOf, underSkirt, WIDE_CUFF, wideSleeved,
   type FolkTint } from './folkLooks'
+import { PHONE_STEP } from './crewPhone'
 import { bowTo, newPhonePose, phoneFinger, phonePose, PHONE_IN_HAND, type PhoneNear } from './phoneHold'
 import { PHONE_CASES, phonePieces } from './phoneLook'
 import { phoneScreens, PHONE_SCREEN, PHONE_UNIFORMS, screenGlow, screenUniforms, showScreen } from './phoneScreen'
@@ -189,7 +191,7 @@ const TUCK_EASE_S = 0.25
 /** (item 1134) stood still on their way: how long before standing's life comes over them (a stop at a corner is no rest), and before their
  * phone comes out (a moment in a queue is not worth it); how fast they must be turning on the spot to take steps round as they turn; their
  * right hand out before them for something handed over (the body's frame); a stood figure's breath, and how far their weight sways them */
-const STAND_SETTLE_S = 0.5, STAND_PHONE_S = 2.5, TURN_STEP = 0.7
+const STAND_SETTLE_S = 0.5, STAND_PHONE_S = 2.5, STAND_CALL_S = 0.6, TURN_STEP = 0.7
 // (item 1131: 0.7 up, out over the till's front edge for the bag let down to them there, held at a hip's height it was (0.4): the bag
 // handed down to it from over the partition fell a metre in a fifth of a second)
 const REACH_OUT = new THREE.Vector3(-0.12, 0.7, 0.44)
@@ -1940,6 +1942,8 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
   const phoneTurned = useRef(false)
   /** when they last came to their phone (the spell's turned to it, or they've sat down, or stopped talking, part way through it) */
   const phoneSince = useRef<number | null>(null)
+  /** (item 1951) when they were last on a call (the shop's s): not straight back to it after */
+  const rungOff = useRef(-99)
   /** their beat at it this frame, all that's seen of it, and where their hands and it are (an object each, written over each frame) */
   const phoneSpan = useRef<PhoneSpan | null>(null)
   const phoneSeen = useRef<PhoneDoes | null>(null)
@@ -2168,7 +2172,10 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     // (dev: every one of them at one pastime, or reading one thing, to see it played (window.__idleAs = 'read', window.__readAs = 'cards'))
     const askedNow = import.meta.env?.DEV ? (globalThis as { __idleAs?: string }).__idleAs : undefined
     const forced = askedNow === 'look' || askedNow === 'phone' || askedNow === 'chin' || askedNow === 'read' ? askedNow : null
-    const idleNow: Pastime = forced ?? idle
+    // (item 1951: on a call (game/guests/guestCalls), it's that they're at, whatever the spell; on their way to take it by the door, or just rung off, only looking about)
+    const ringing = GUEST_CALLS.on.get(id)
+    if (ringing) rungOff.current = t
+    const idleNow: Pastime = ringing ? (ringing.there ? 'phone' : 'look') : t - rungOff.current < 5 && t >= rungOff.current ? 'look' : forced ?? idle
     const readAs = import.meta.env?.DEV ? (globalThis as { __readAs?: string }).__readAs : undefined
     const reading: Reading | null = readAs === 'book' || readAs === 'cards' || readAs === 'paper' ? readAs : spec.reading ?? (forced === 'read' ? 'book' : null)
     // (item 1332: a mouthful of their soup under way: both hands at the bowl, so not at their phone or what they read meanwhile (the shop holds
@@ -2180,8 +2187,10 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     const A = (actor.current ??= newActor(id))
     const handsFor = handsWanted(id, motionPlays.current, nowMs) || (A.on && (A.s.mood === 'joy' || A.s.mood === 'anger' || A.s.mood === 'sorrow'))
     // (item 1864: stood with a briefcase or a shopping bag in that hand, nothing else in it: the phone came out in the hand the case hung from)
-    const handsIdle = (!walking || (settled && stoodFor.current > STAND_PHONE_S && !held)) && !(spec.briefcase && (walking || ground))
-    const showPhone = handsIdle && !eating && !talk && !poseNow && !gazing && !soupNow && !praying && !handsFor && idleNow === 'phone'
+    // (item 1951: over by the window for a call, straight out with it; their case is by their stool)
+    const calls = !!ringing?.there
+    const handsIdle = (!walking || (settled && stoodFor.current > (calls ? STAND_CALL_S : STAND_PHONE_S) && !held)) && !(spec.briefcase && (walking || ground) && !calls)
+    const showPhone = handsIdle && !eating && !talk && !poseNow && (!gazing || calls) && !soupNow && !praying && !handsFor && idleNow === 'phone'
     const showRead = !!reading && handsIdle && !eating && !talk && !poseNow && !gazing && !soupNow && !praying && !handsFor && idleNow === 'read'
     // (how tall they stand, for the dust a running child kicks up (DustPuffs' footDust: a grown-up customer never does, and it's never
     // asked of them): a child's measured once for each shape, its copies sharing it (item 374: every customer's skinned mesh was posed vertex
@@ -2290,10 +2299,18 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     // (item 625: where they are with their phone through this spell at it; item 1951: everybody's one table (game/people/phoneActs), and all that's seen of
     // it: where the phone is, what the finger's at, what the screen shows, how they take it)
     const spellS = 12 + 18 * hash(id, 7), spellNow = Math.floor((t + id * 9) / spellS)
-    const pb = showPhone ? phoneAt(id * 131 + spellNow, t + id * 9 - spellNow * spellS, spellS, phoneLikes, phoneSpan.current ??= newPhoneSpan()) : null
-    if (!showPhone) phoneSince.current = null
+    // (item 1951: a spell of it just begun, a call instead now and then: how far into it is theirs to say; something else come up in the middle of it (their food), it's cut short)
+    if (showPhone && !ringing && phoneSince.current === null && !phoneOften && lineFree() && (forced ? GUEST_CALLS.ask === id : ringsAt(spec.kind, id, spellNow))) ringGuest(id, spec.kind, false)
+    const gc = GUEST_CALLS.on.get(id)
+    if (gc?.there) {
+      if (showPhone) { gc.at = Math.min(gc.len, gc.at + dt); gc.seen = nowMs } else if (gc.at > 0) gc.cut = true
+    }
+    const phoneSeed = gc ? gc.seed : id * 131 + spellNow, span = (phoneSpan.current ??= newPhoneSpan())
+    const pb = !showPhone ? null : gc ? callAt(gc.seed, gc.at, gc.len, gc.way, span) : phoneAt(phoneSeed, t + id * 9 - spellNow * spellS, spellS, phoneLikes, span)
+    if (pb && gc) pb.who = gc.who
+    if (!showPhone || gc) phoneSince.current = null
     else if (phoneSince.current === null) phoneSince.current = t
-    if (pb) {
+    if (pb && gc) { if (import.meta.env?.DEV) Object.assign(pb, (globalThis as { __phoneSpan?: Partial<PhoneSpan> }).__phoneSpan) } else if (pb) {
       const since = t - phoneSince.current!
       // (come to it part way through the spell (they've just sat down, or stopped talking): taken out of the pocket first all the same)
       if (since < PHONE_OUT_S) { if (pb.beat !== 'out' && pb.beat !== 'away') { pb.beat = 'out'; pb.k = since / PHONE_OUT_S; pb.n = -1; pb.len = PHONE_OUT_S } }
@@ -2303,7 +2320,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       // (dev: held at a moment of it, to look at (window.__phoneSpan = { beat: 'type', k: 0.3, len: 3, app: 'chat' }))
       if (import.meta.env?.DEV) Object.assign(pb, (globalThis as { __phoneSpan?: Partial<PhoneSpan> }).__phoneSpan)
     }
-    const pd = pb ? phoneFlows(phoneFlow.current ??= newPhoneFlow(), pb, phoneDoes(pb, id * 131 + spellNow, phoneSeen.current ??= newPhoneDoes()), dt) : null, pp = (phonePosed.current ??= newPhonePose())
+    const pd = pb ? phoneFlows(phoneFlow.current ??= newPhoneFlow(), pb, phoneDoes(pb, phoneSeed, phoneSeen.current ??= newPhoneDoes()), dt) : null, pp = (phonePosed.current ??= newPhonePose())
     // (item 1332: and with what they read: where they are with it through this spell (game/guests/pastime's beats); a spell at it after one
     // at it goes on with it, not put away and taken out again; come to it part way through, taken out first all the same)
     const rb = showRead && reading ? readBeat(reading, id * 173 + spellNow, t + id * 9 - spellNow * spellS, spellS, readAt.current) : null
@@ -2318,7 +2335,8 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       else if (rb.beat === 'away' && (forced ? forced === 'read' : pastimeAt(spellNow + 1, reading) === 'read')) { rb.beat = 'turn'; rb.n = -2 }
     }
     // (item 1332: what their hands are about, for the shop to hold back a mouthful of soup (both hands) or a sip (the right) till they're free)
-    const busy = handsBusy(rb ? rb.beat : null, pb ? pb.beat : null, readShown.current > 0 || phoneShown.current > 0)
+    // (item 1951: on a call, both: no sip with it at the ear)
+    const busy = gc ? 2 : handsBusy(rb ? rb.beat : null, pb ? pb.beat : null, readShown.current > 0 || phoneShown.current > 0)
     if (HANDS_BUSY.get(id) !== busy) HANDS_BUSY.set(id, busy)
     // (dev: the beat on the phone's part, for the probes to find one at it; and what they read and their beat at it)
     if (import.meta.env?.DEV && fig.phone) fig.phone.userData.beat = pb ? pb.beat : null
@@ -2336,8 +2354,12 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     tillRise.current += (tillRiseWant.current - tillRise.current) * follow(dt, 6)
     b.position.y = walk * Math.abs(Math.sin(ph)) * 0.035 + hop + (pd ? 0.011 * Math.abs(pd.shake) : 0)
       + TILL_RISE * tillRise.current + mx.rise
+    // (item 1951: stood on a call, a step to one side and back as they talk, as the crew take it (./crewPhone))
+    const paces = pd && walking && settled ? pd : null
+    b.position.x = paces ? PHONE_STEP * paces.pace : 0
+    if (paces) b.position.y += 0.022 * paces.step
     // (item 1134: stood, their weight from one foot to the other now and then)
-    b.rotation.z = walk * Math.sin(ph) * 0.07 + (sk > 0.01 ? weightOn(t, id) * WEIGHT_SWAY * sk : 0) + (pd ? 0.014 * pd.shake : 0)
+    b.rotation.z = walk * Math.sin(ph) * 0.07 + (sk > 0.01 ? weightOn(t, id) * WEIGHT_SWAY * sk : 0) + (pd ? 0.014 * pd.shake : 0) + (paces ? 0.02 * paces.pace : 0)
     // (leaning in to reach their plate, if it's further than the arm goes (below); item 1565: and in for their chopsticks on the rest as they
     // take them up or lay them down, done eating or not (laid down when they'd done, they'd not leaned at all), and quicker: in over them by
     // the time the hand's there)

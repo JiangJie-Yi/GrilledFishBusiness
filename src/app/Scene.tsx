@@ -60,6 +60,7 @@ import { DormRoom } from '@/shops/grill/rooms/DormRoom'
 import { CrewGreet } from '@/shops/grill/staff/CrewGreet'
 import { DoorGreet } from '@/shops/grill/staff/DoorGreet'
 import { IdleLife } from '@/shops/grill/staff/IdleLife'
+import { GuestCalls } from '@/shops/grill/guestbar/GuestCalls'
 import { BossScold } from '@/shops/grill/staff/BossScold'
 import { type Sky } from '@/game/world/clock'
 import { SPACING, ITEM_IDS, slot, servings, onTable, orderedBase, type Frame } from '@/app/dishes'
@@ -1185,7 +1186,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       {/* (item 1684: two of the staff who get on (or don't) greeting each other as they come near at work) */}
       <CrewGreet />
       <DoorGreet />
-      <IdleLife />
+      <IdleLife /><GuestCalls />
       <BossScold />
       {/* (the sky's fill: indoors as much as the room's switch leaves (item 1338, indoorShare), out of doors whatever it is. Item 1792: its
           colours set on it, not given to make it with (`args`): each part of the day made a new light, on the shop's layer only until it was next

@@ -43,7 +43,7 @@ feature('手機真的拿在手裡、手指真的碰到螢幕（第 1951、1954 �
   })
   scenario('按下去的那一刻，指尖就在玻璃上，不懸空也不穿過去', ({ given, then }) => {
     given('同樣的每一格', (w) => { w.all = all() })
-    then('漣漪出現的時候，指尖離玻璃不到 2 公釐（小人的尺寸），沒有任何一格穿過去', (w) => {
+    then('漣漪出現的時候，指尖離玻璃比指尖的半徑還近，沒有任何一格穿過去', (w) => {
       const tip = new V(), q = new THREE.Quaternion()
       let n = 0
       for (const [what, f] of w.all as [string, Frame[]][]) f.forEach((x, i) => {

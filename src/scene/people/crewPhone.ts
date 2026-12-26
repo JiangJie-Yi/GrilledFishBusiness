@@ -127,8 +127,10 @@ export function phoneHands(H: CrewPhoneAt, stance: PhoneStance, right: THREE.Obj
   n.head = head?.quaternion
   n.lie = H.laid && right.parent ? laidIn(right.parent, H.lie) : null
   phonePose('staff', stance, H.does, n, p)
+  // (one that lies there: turned to it as the hand gets to it, back as it goes; whole at once, they twitched round where they lay)
+  const kr = H.laid ? ez(H.does.hand) : k, kl = H.laid ? ez(H.does.at / 0.75) * (1 - H.does.ear) : k
   right.position.lerp(p.hold, k); left.position.lerp(p.tap, k)
-  right.quaternion.slerp(TURN.copy(p.holdQ), k); left.quaternion.slerp(TURN.copy(p.tapQ), k)
+  right.quaternion.slerp(TURN.copy(p.holdQ), kr); left.quaternion.slerp(TURN.copy(p.tapQ), kl)
   H.turned = true
   // (their sleeves drawn out to the wrists as far as the hands are out at it)
   // (out over a counter to one that lies there, both of them)

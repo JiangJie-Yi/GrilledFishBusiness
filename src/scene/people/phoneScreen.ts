@@ -108,64 +108,60 @@ vec3 phVideo(float page, vec2 p, float t, float liked) {
   if (p.y > 480.0 && p.y < 482.4) c = p.x < fract(t * 0.11) * ${f(APP_W)} ? vec3(1.0) : mix(c, vec3(1.0), 0.3);
   return c;
 }
+// (one way out of it, not one from each branch: the card's compiler took what it gives back for something never given)
 vec3 phPage(vec2 p) {
   float gone = phoneA.y, t = phoneA.w, body = gone * ${f(APP_H)};
   int app = int(phoneA.x + 0.5);
+  vec3 c = vec3(0.0);
   if (app == 0) {
-    if (p.y < ${f(HEAD)}) return ${part('feedHead', 'p.x', 'p.y')};
-    if (p.y > ${f(FOOT)}) return ${part('feedFoot', 'p.x', `p.y - ${f(FOOT)}`)};
-    return ${part('feedBody', 'p.x', `mod(p.y - ${f(HEAD)} + body, ${f(POST_H * 3)})`)};
-  }
-  if (app == 1) {
+    if (p.y < ${f(HEAD)}) c = ${part('feedHead', 'p.x', 'p.y')};
+    else if (p.y > ${f(FOOT)}) c = ${part('feedFoot', 'p.x', `p.y - ${f(FOOT)}`)};
+    else c = ${part('feedBody', 'p.x', `mod(p.y - ${f(HEAD)} + body, ${f(POST_H * 3)})`)};
+  } else if (app == 1) {
     // (the keyboard's as far up as it's come, the bar over it; the other's dots over that; the lines up from there)
     float keys = phoneC.y * ${f(KEYS_H - 14)}, bar = ${f(APP_H - 44)} - keys, dots = 36.0 * phoneC.w, foot = bar - dots;
-    if (p.y < 60.0) return ${part('chatHead', 'p.x', 'p.y')};
-    if (p.y > bar + 30.0) return keys > 0.5 ? ${part('chatKeys', 'p.x', 'p.y - bar - 30.0')} : ${rgb(CHAT_BAR)};
-    if (p.y > bar) {
+    if (p.y < 60.0) c = ${part('chatHead', 'p.x', 'p.y')};
+    else if (p.y > bar + 30.0) { if (keys > 0.5) c = ${part('chatKeys', 'p.x', 'p.y - bar - 30.0')}; else c = ${rgb(CHAT_BAR)}; }
+    else if (p.y > bar) {
       vec2 q = vec2(p.x, p.y - bar);
       float to = ${f(TYPED_AT.x)} + phoneC.z * ${f(TYPED_AT.w)};
-      vec3 c = ${part('chatInput', 'q.x', 'q.y')};
+      c = ${part('chatInput', 'q.x', 'q.y')};
       if (q.x > ${f(TYPED_AT.x - 2)} && q.x < ${f(TYPED_AT.x + TYPED_AT.w + 6)} && abs(q.y - ${f(TYPED_AT.y)}) < 8.0) {
         if (q.x > to) c = ${rgb(FIELD)};
         if (phoneC.y > 0.5 && abs(q.x - to - 1.5) < 0.9) c = mix(c, ${rgb('#06a650')}, step(fract(t * 1.1), 0.6));
       }
-      return c;
-    }
-    if (p.y > foot) {
-      vec3 c = ${rgb(CHAT_BG)};
+    } else if (p.y > foot) {
+      c = ${rgb(CHAT_BG)};
       float y = bar - 18.0;
       c = mix(c, vec3(1.0), phIn(phBox(p, vec2(62.0, y), vec2(28.0, 13.0), 13.0)));
       for (int i = 0; i < 3; i++) c = mix(c, vec3(0.13), phIn(length(p - vec2(50.0 + 12.0 * float(i), y - 3.5 * max(0.0, sin(t * 7.0 - 0.9 * float(i))))) - 3.4));
-      return c;
-    }
-    return ${part('chatBody', 'p.x', `mod(gone * ${f(ROW_H)} + p.y - foot, ${f(ROW_H * 12)})`)};
-  }
-  if (app == 2) { float y = p.y / ${f(APP_H)} + fract(gone); return phVideo(floor(gone) + floor(y), vec2(p.x, fract(y) * ${f(APP_H)}), t, phoneD.y); }
-  if (app == 3) {
+    } else c = ${part('chatBody', 'p.x', `mod(gone * ${f(ROW_H)} + p.y - foot, ${f(ROW_H * 12)})`)};
+  } else if (app == 2) { float y = p.y / ${f(APP_H)} + fract(gone); c = phVideo(floor(gone) + floor(y), vec2(p.x, fract(y) * ${f(APP_H)}), t, phoneD.y); }
+  else if (app == 3) {
     vec2 b = p - vec2(${f(BOARD.x)}, ${f(BOARD.y)});
-    if (p.y < 98.0) return ${part('gameHead', 'p.x', 'p.y')};
-    if (b.x > 0.0 && b.x < ${f(GEM * GEMS)} && b.y > 0.0 && b.y < ${f(GEM * GEMS)}) {
+    if (p.y < 98.0) c = ${part('gameHead', 'p.x', 'p.y')};
+    else if (b.x > 0.0 && b.x < ${f(GEM * GEMS)} && b.y > 0.0 && b.y < ${f(GEM * GEMS)}) {
       // (each column falls by a gem or two at its own moments, quick and with a little bounce)
       float n = floor(b.x / ${f(GEM)}), at = gone * 1.7 + phHash(n + 3.0), k = fract(at) / 0.22, fell = k < 1.0 ? k * k * (1.0 + 0.6 * (1.0 - k)) : 1.0;
-      vec3 c = ${part('gameBoard', 'b.x', `mod(b.y - ${f(GEM)} * (floor(at) + fell), ${f(GEM * GEMS)})`)};
-      return c + 0.35 * exp(-6.0 * max(0.0, k - 1.0)) * step(1.0, k) * vec3(1.0, 0.95, 0.7) * step(b.y, ${f(GEM * 2)});
+      c = ${part('gameBoard', 'b.x', `mod(b.y - ${f(GEM)} * (floor(at) + fell), ${f(GEM * GEMS)})`)};
+      c += 0.35 * exp(-6.0 * max(0.0, k - 1.0)) * step(1.0, k) * vec3(1.0, 0.95, 0.7) * step(b.y, ${f(GEM * 2)});
+    } else {
+      c = mix(${rgb(GAME_BG[0])}, ${rgb(GAME_BG[1])}, p.y / ${f(APP_H)});
+      c = mix(c, ${rgb(BOARD_BG)}, phIn(phBox(p, vec2(${f(APP_W / 2)}, ${f(BOARD.y + (GEM * GEMS) / 2)}), vec2(${f((GEM * GEMS) / 2 + 5)}), 10.0)));
+      if (p.y > ${f(GOAL)} && p.y < ${f(GOAL + 44)}) c = ${part('gameFoot', 'p.x', `p.y - ${f(GOAL)}`)};
     }
-    vec3 c = mix(${rgb(GAME_BG[0])}, ${rgb(GAME_BG[1])}, p.y / ${f(APP_H)});
-    c = mix(c, ${rgb(BOARD_BG)}, phIn(phBox(p, vec2(${f(APP_W / 2)}, ${f(BOARD.y + (GEM * GEMS) / 2)}), vec2(${f((GEM * GEMS) / 2 + 5)}), 10.0)));
-    if (p.y > ${f(GOAL)} && p.y < ${f(GOAL + 44)}) c = ${part('gameFoot', 'p.x', `p.y - ${f(GOAL)}`)};
-    return c;
-  }
-  if (app == 4) {
-    if (p.y < 60.0) return ${part('mapHead', 'p.x', 'p.y')};
-    float y = mod(p.y - 60.0 + body, ${f(MAP_H)});
-    vec3 c = ${part('mapBody', 'p.x', 'y')};
-    float d = length(vec2(p.x, y) - vec2(${f(MAP_YOU.x)}, ${f(MAP_YOU.y)})), r = fract(t * 0.55);
-    return mix(c, vec3(0.05, 0.23, 0.9), 0.4 * (1.0 - r) * step(8.0, d) * phIn(d - 8.0 - 22.0 * r));
-  }
-  if (app == 5) return p.y < 88.0 ? ${part('newsHead', 'p.x', 'p.y')} : ${part('newsBody', 'p.x', `mod(p.y - 88.0 + body, ${f(NEWS_H)})`)};
-  if (app == 6) {
+  } else if (app == 4) {
+    if (p.y < 60.0) c = ${part('mapHead', 'p.x', 'p.y')};
+    else {
+      float y = mod(p.y - 60.0 + body, ${f(MAP_H)});
+      c = ${part('mapBody', 'p.x', 'y')};
+      float d = length(vec2(p.x, y) - vec2(${f(MAP_YOU.x)}, ${f(MAP_YOU.y)})), r = fract(t * 0.55);
+      c = mix(c, vec3(0.05, 0.23, 0.9), 0.4 * (1.0 - r) * step(8.0, d) * phIn(d - 8.0 - 22.0 * r));
+    }
+  } else if (app == 5) { if (p.y < 88.0) c = ${part('newsHead', 'p.x', 'p.y')}; else c = ${part('newsBody', 'p.x', `mod(p.y - 88.0 + body, ${f(NEWS_H)})`)}; }
+  else if (app == 6) {
     // (the camera: what it sees between its two black bars, its button; the picture white a moment as it's taken)
-    vec3 c = vec3(0.004);
+    c = vec3(0.004);
     vec2 q = vec2((p.x - ${f(APP_W / 2)}) * ${f(116 / SEES.h)} + ${f(APP_W / 2)}, 30.0 + (p.y - ${f(SEES.y)}) * ${f(116 / SEES.h)});
     if (p.y > ${f(SEES.y)} && p.y < ${f(SEES.y + SEES.h)}) {
       c = ${part('feedBody', 'q.x', 'q.y')};
@@ -175,26 +171,27 @@ vec3 phPage(vec2 p) {
     }
     float b = length(p - vec2(121.0, 446.0));
     c = mix(c, vec3(1.0), max(phIn(abs(b - 27.0) - 1.6), phIn(b - 21.0 * (1.0 - 0.18 * phoneD.x))));
-    return mix(c, vec3(1.0), phoneD.x * step(${f(SEES.y)}, p.y) * step(p.y, ${f(SEES.y + SEES.h)}));
+    c = mix(c, vec3(1.0), phoneD.x * step(${f(SEES.y)}, p.y) * step(p.y, ${f(SEES.y + SEES.h)}));
+  } else if (phoneD.z > 3.5) {
+    // (the calls before it, to pick one from)
+    if (p.y < 60.0) c = p.y < 24.0 ? ${rgb('#0e3a34')} : ${rgb('#145a50')}; else c = ${part('lastCalls', 'p.x', `mod(p.y - 60.0 + body, ${f(LAST_H * 3)})`)};
+  } else {
+    // (a call: rung, ringing them, talking, over)
+    float at = phoneD.z, y = p.y - ${f(CALL_BTN.y - CALL_BTN.h / 2)};
+    c = ${rgb(CALL_BG)};
+    vec2 o = p - vec2(121.0, 132.0);
+    float d = length(o);
+    if (at < 1.5) for (int i = 0; i < 2; i++) { float r = fract(t * 0.7 + 0.5 * float(i)); c = mix(c, vec3(0.16, 0.55, 0.48), 0.5 * (1.0 - r) * phIn(d - 44.0 - 44.0 * r)); }
+    if (abs(o.x) < 44.0 && abs(o.y) < 44.0 && d < 43.0) c = ${part('callFace', 'o.x + 44.0', 'o.y + 44.0')};
+    // (the name and what it's at, light on dark, over the rings)
+    if (p.y > 196.0 && p.y < ${f(196 + NAME_H)}) c = max(c, ${part('callNames', 'p.x', `p.y - 196.0 + ${f(NAME_H)} * phoneD.w`)});
+    else if (p.y > 226.0 && p.y < ${f(226 + CALLS_H)}) c = max(c, ${part('callWords', 'p.x', `p.y - 226.0 + ${f(CALLS_H)} * at`)});
+    else if (at > 1.5 && at < 2.5 && abs(p.x - 121.0) < 40.0 && abs(p.y - 290.0) < 26.0) {
+      // (their voice, going up and down)
+      float n = floor((p.x - 81.0) / 16.0), h = 4.0 + 18.0 * abs(sin(t * (3.1 + phHash(n) * 2.6) + n * 1.7));
+      c = mix(c, vec3(0.4, 0.85, 0.72), phIn(phBox(p, vec2(89.0 + 16.0 * n, 290.0), vec2(3.2, h), 3.2)));
+    } else if (y > 0.0 && y < ${f(CALL_BTN.h)}) { if (at < 0.5) c = ${part('callRung', 'p.x', 'y')}; else c = mix(c, ${part('callTalk', 'p.x', 'y')}, at > 2.5 ? 0.35 : 1.0); }
   }
-  // (a call: rung, ringing them, talking, over; the calls before it, to pick one from)
-  float at = phoneD.z;
-  if (at > 3.5) return p.y < 60.0 ? (p.y < 24.0 ? ${rgb('#0e3a34')} : ${rgb('#145a50')}) : ${part('lastCalls', 'p.x', `mod(p.y - 60.0 + body, ${f(LAST_H * 3)})`)};
-  vec3 c = ${rgb(CALL_BG)};
-  vec2 o = p - vec2(121.0, 132.0);
-  float d = length(o);
-  if (at < 1.5) for (int i = 0; i < 2; i++) { float r = fract(t * 0.7 + 0.5 * float(i)); c = mix(c, vec3(0.16, 0.55, 0.48), 0.5 * (1.0 - r) * phIn(d - 44.0 - 44.0 * r)); }
-  if (abs(o.x) < 44.0 && abs(o.y) < 44.0 && d < 43.0) c = ${part('callFace', 'o.x + 44.0', 'o.y + 44.0')};
-  // (the name and what it's at, light on dark, over the rings)
-  if (p.y > 196.0 && p.y < ${f(196 + NAME_H)}) return max(c, ${part('callNames', 'p.x', `p.y - 196.0 + ${f(NAME_H)} * phoneD.w`)});
-  if (p.y > 226.0 && p.y < ${f(226 + CALLS_H)}) return max(c, ${part('callWords', 'p.x', `p.y - 226.0 + ${f(CALLS_H)} * at`)});
-  if (at > 1.5 && at < 2.5 && abs(p.x - 121.0) < 40.0 && abs(p.y - 290.0) < 26.0) {
-    // (their voice, going up and down)
-    float n = floor((p.x - 81.0) / 16.0), h = 4.0 + 18.0 * abs(sin(t * (3.1 + phHash(n) * 2.6) + n * 1.7));
-    c = mix(c, vec3(0.4, 0.85, 0.72), phIn(phBox(p, vec2(89.0 + 16.0 * n, 290.0), vec2(3.2, h), 3.2)));
-  }
-  float y = p.y - ${f(CALL_BTN.y - CALL_BTN.h / 2)};
-  if (y > 0.0 && y < ${f(CALL_BTN.h)}) return at < 0.5 ? ${part('callRung', 'p.x', 'y')} : mix(${rgb(CALL_BG)}, ${part('callTalk', 'p.x', 'y')}, at > 2.5 ? 0.35 : 1.0);
   return c;
 }
 vec3 phoneOver(vec3 c, vec2 p) {

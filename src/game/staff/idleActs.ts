@@ -72,6 +72,19 @@ export function deal(p: Pack, n: number, r: () => number): number {
   }
   return (p.last = p.left.pop()!)
 }
+/** the next that `fits`, those that don't left in the pack for when they do; -1, none of them does */
+export function dealFit(p: Pack, n: number, fits: (i: number) => boolean, r: () => number): number {
+  const take = () => { for (let i = p.left.length - 1; i >= 0; i--) if (fits(p.left[i])) return (p.last = p.left.splice(i, 1)[0]); return -1 }
+  const got = take()
+  if (got >= 0) return got
+  // (all of those that do dealt: another pack of them, over those still left; the last one dealt not first again)
+  const more = Array.from({ length: n }, (_, i) => i).filter((i) => !p.left.includes(i))
+  for (let i = more.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [more[i], more[j]] = [more[j], more[i]] }
+  const again = more.indexOf(p.last)
+  if (again > 0) more.unshift(...more.splice(again, 1))
+  p.left.push(...more)
+  return take()
+}
 /** the next talk of a topic, by the packs it keeps */
 export const nextTalk = (packs: Map<string, Pack>, topic: IdleTopic, r: () => number) => {
   let p = packs.get(topic)

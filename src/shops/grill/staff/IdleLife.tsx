@@ -13,10 +13,11 @@ import { memo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { BOSS_SEES, IDLE_TALK, PHONE_CAUGHT, PHONE_MUTTER, TALK_ENDS, type IdleTopic, type Say3 } from '@/data/idleTalk'
 import { CALL_MORE, CALL_NODS, PHONE_CALLS, type CallScript } from '@/data/phoneCalls'
-import { CALLED, CALL_END_S, CALL_IN_S, callAt, newPhoneSpan, phoneAt, phoneHabit } from '@/game/people/phoneActs'
+import { callFits, callLen } from '@/game/guests/guestCalls'
+import { CALLED, callAt, newPhoneSpan, phoneAt, phoneHabit } from '@/game/people/phoneActs'
 import { pairNow } from '@/game/staff/affinity'
 import { DOZE_SEEN, NUDGES } from '@/game/staff/dozeNudge'
-import { CALL_ODDS, CREW_PHONE, deal, drops, IDLE_NOW, idleFor, idlePick, idleTopic, newPack, nextTalk, OWNER_BY, settles, type IdleAct, type Pack } from '@/game/staff/idleActs'
+import { CALL_ODDS, CREW_PHONE, deal, dealFit, drops, IDLE_NOW, idleFor, idlePick, idleTopic, newPack, nextTalk, OWNER_BY, settles, type IdleAct, type Pack } from '@/game/staff/idleActs'
 import { SMALL } from '@/game/staff/moodCues'
 import { CREW_WOMEN, natureBy } from '@/game/staff/nature'
 import { SCOLD_NOW } from '@/game/staff/scold'
@@ -40,8 +41,6 @@ const NEAR = 3, TALK_GAP = 7000
 const MUTTERS = { laugh: 0.5, other: 0.1 } as const
 /** caught at it by the owner: no such word again within this long (ms); how likely one of theirs, one of his */
 const CAUGHT_GAP = 40000, CAUGHT_ODDS = 0.65, HIS_ODDS = 0.4
-/** what a call's length is worked out from: heard, nodded to and answered, each line of theirs about this long (s) */
-const LINE_S = 5.6
 
 type One = { act: IdleAct; till: number; last: IdleAct | null; beat: number; call?: CallScript; line: number; gaze: StaffGaze }
 type Talk = { a: string; b: string; topic: IdleTopic; lines: readonly Say3[]; i: number; next: number; warm: boolean; end: Say3 | null }
@@ -52,7 +51,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 
 const VIEW = newView(), SPAN = newPhoneSpan()
 /** one of a list in turn, none again before the rest */
-const dealt = <T,>(key: string, list: readonly T[]): T => { let p = S.packs.get(key); if (!p) S.packs.set(key, (p = newPack())); return list[deal(p, list.length, Math.random) % list.length] }
+const packOf = (key: string) => { let p = S.packs.get(key); if (!p) S.packs.set(key, (p = newPack())); return p }
+const dealt = <T,>(key: string, list: readonly T[]): T => list[deal(packOf(key), list.length, Math.random) % list.length]
 const speaking = (id: string, ms: number) => { for (let i = 0; i < STAFF_TALK.length; i++) { const w = STAFF_TALK[i]; if (w.id === id && ms >= w.at && ms < w.out + 200) return true } return false }
 const say3 = (l: Say3) => l[LANG]
 let LANG = 0
@@ -86,12 +86,12 @@ function begin(id: string, x: One, act: IdleAct, ms: number) {
   IDLE_NOW.set(id, act)
   if (act === 'tv') x.till = S.t + idleFor('tv', n, Math.random())
   if (act !== 'phone') return
-  const seed = Math.floor(Math.random() * 1e6), hour = getClock().minute / 60, late = hour < 12 ? hour + 24 : hour
+  const seed = Math.floor(Math.random() * 1e6), minute = getClock().minute
   // (now and then it's a call come in: a word or two, they're at work; nobody's mother up at three)
-  const calls = PHONE_CALLS.duty.filter((c) => !c.till || late < c.till)
-  if (calls.length && (S.force?.call ?? Math.random() < CALL_ODDS)) {
-    x.call = dealt('call', calls)
-    CREW_PHONE.set(id, { seed, at: 0, habit: 'any', call: 'in', who: CALLED[x.call.who], len: CALL_IN_S + CALL_END_S + x.call.says.length * LINE_S })
+  const n0 = S.force?.call ?? Math.random() < CALL_ODDS ? dealFit(packOf('call'), PHONE_CALLS.duty.length, (i) => callFits(PHONE_CALLS.duty[i], minute), Math.random) : -1
+  if (n0 >= 0) {
+    x.call = PHONE_CALLS.duty[n0]
+    CREW_PHONE.set(id, { seed, at: 0, habit: 'any', call: 'in', who: CALLED[x.call.who], len: callLen(x.call, 'in') })
   } else CREW_PHONE.set(id, { seed, at: 0, len: idleFor('phone', n, Math.random()), habit: phoneHabit(seed, { female: CREW_WOMEN.has(id), nature: n }) })
   if (import.meta.env.DEV) S.log.push({ at: ms, a: id, what: x.call ? 'call' : `phone:${CREW_PHONE.get(id)!.habit}` })
 }

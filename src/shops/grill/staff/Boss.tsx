@@ -61,8 +61,9 @@ import { businessDay } from '@/game/world/weather'
 import { RICE_GO_AFTER_MS, riceErrandDue, riceSayNow } from '@/game/kitchen/rice'
 import { livingUpstairs, upFutonOf } from '@/game/staff/bossBedUp'
 import { CALL_MORE, PHONE_CALLS, type CallScript } from '@/data/phoneCalls'
-import { CALLED, CALL_END_S, CALL_OUT_S, callsMarket } from '@/game/people/phoneActs'
-import { CREW_PHONE, deal, newPack } from '@/game/staff/idleActs'
+import { CALLED, callsMarket } from '@/game/people/phoneActs'
+import { callFits, callLen } from '@/game/guests/guestCalls'
+import { CREW_PHONE, deal, dealFit, newPack } from '@/game/staff/idleActs'
 import { phoneStep, PHONE_STEP } from '@/scene/people/crewPhone'
 import { SAURY_MONTHS, skyTomorrow } from '@/game/staff/bossPhone'
 import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, shakenAwake, sleepsAgain, relieBeat, RISE_S, changeS, nightwearAt, tieBeat, tieS,
@@ -1901,7 +1902,7 @@ const BOWL_IN_PALM = new THREE.Vector3(0, -0.03, 0.02)
 const CHOPS_IN_PALM = new THREE.Vector3(0, 0.035, 0)
 const HAND_AT = new THREE.Vector3()
 /** (item 1951) his phone's his own to put away: his acts say when; how long a call's each line comes to (s: heard, nodded to, answered); how far his head goes to it */
-const HIS_OWN_TIME = { idle: true, free: true, owner: 99, wanted: false, awake: true }, CALL_LINE_S = 5.4, CELL_HEAD = { nod: 0, tip: 0 }
+const HIS_OWN_TIME = { idle: true, free: true, owner: 99, wanted: false, awake: true }, CELL_HEAD = { nod: 0, tip: 0 }
 const PALM_A = new THREE.Vector3()
 /** where to put a hand's bone, up and down in its own parent's frame, for its palm (drawn some way off it: drawnCentre) to come to `wy` in
  * the world, the rest of where it's put (x, z) as given: worked out from where the palm comes with the bone at 0 and at 1 */
@@ -6218,9 +6219,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const cn = cellNow.current
     if (act === 'phone' && !CREW_PHONE.has('owner')) {
       const seed = Math.floor(Math.random() * 1e6), calls = !SELF_GRILL.phone && callsMarket(cn.nth++)
-      cn.call = calls ? PHONE_CALLS.market[deal(cn.packs, PHONE_CALLS.market.length, Math.random)] : null
+      const one = calls ? dealFit(cn.packs, PHONE_CALLS.market.length, (i) => callFits(PHONE_CALLS.market[i], getClock().minute), Math.random) : -1
+      cn.call = one >= 0 ? PHONE_CALLS.market[one] : null
       cn.line = 0; cn.beat = -9
-      cn.len = cn.call ? CALL_OUT_S + CALL_END_S + cn.call.says.length * CALL_LINE_S : SELF_GRILL.phone ? 90 : ph.len
+      cn.len = cn.call ? callLen(cn.call, 'out') : SELF_GRILL.phone ? 90 : ph.len
       CREW_PHONE.set('owner', { seed, at: 0, len: cn.len, habit: 'news', own: true, reads: !cn.call, call: cn.call ? 'out' : undefined, who: CALLED.market })
     } else if (act !== 'phone') CREW_PHONE.delete('owner')
     const phoning = phoneStep(cell, 'owner', dt, true, HIS_OWN_TIME)

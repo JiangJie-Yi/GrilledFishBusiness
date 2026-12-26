@@ -303,6 +303,7 @@ import { SHOE_CUBBIES, BenchShoes } from './guestbar/genkan'
 import { shoeKey } from '@/game/guests/shoes'
 import { holdsStool } from '@/game/guests/stoolHold'
 import { figureKey, figureNews } from '@/game/guests/figureTold'
+import { atTheCall, CALL_PUT_S, callDue, callOff, callWay } from './guestbar/callTrip'
 import { STOOLS_HELD } from './guestbar/stoolsHeld'
 import { GENKAN_SUNK, DiningFloor, RoomFloor } from './guestbar/floors'
 import { FoodDrumYard } from './guestbar/foodDrum'
@@ -7614,6 +7615,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             s.phase = 'wcGo'
             s.t = 0
           }
+        // (item 1951: their phone goes in their pocket: sorry, they'll take it over by the window, and off with it)
+        } else if (!SHOP.closing && !s.wipeAt && !SICK.has(s.id) && callDue(s, guest, kindOf(s.id).kind, tick(dt))) {
+          if (handFull) { s.upFor = 'call'; DRINK_DUE.add(s.id) }
+          else {
+            s.upFor = undefined
+            const off = callOff(s.id, kindOf(s.id).kind, lang)
+            if (off) {
+              const path = callWay(counters, st)
+              s.wc = { who: 'call', path, len: pathLength(path) }
+              s.phase = 'wcGo'
+              s.t = 0
+              onSay?.('guest', off, s.id)
+            }
+          }
         } else if (wcs && (SICK.has(s.id) || s.upFor === 'wc' || guest?.state === 'waiting' && !s.toast && Math.random() < wcRate() * tick(dt))
           // (one at a time: a toilet someone's on their way to, in, or coming out of is left till they're done)
           && !shown.some((x) => x !== s && x.wc?.who === (HER.has(kindOf(s.id).kind) ? 'f' : 'm') && x.phase.startsWith('wc'))
@@ -7762,6 +7777,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             s.t = FRIDGE_T.on - 1e-3
           }
           atTheFridge(s, g)
+        }
+        // (item 1951: by the window with their phone, talking, till they've rung off and put it away: stood where their way ends each frame, as at the fridge)
+        if (s.wc?.who === 'call' && g) {
+          s.still = true
+          g.position.copy(s.wc.path[s.wc.path.length - 1])
+          atTheCall(s, g, dt)
         }
         // (item 1717: at the water dispenser, the cup held under the cold or the warm tap while it runs (the tap pushed in, the water metered as
         // the cup's filled); then drunk there, or taken back to their seat; and back to their stool. Item 1792, the owner's 「杯子要像台灣小吃那
@@ -7912,7 +7933,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (t < WATER_FILL) { WATER_DISP.pourUntil = performance.now() + 150; WATER_DISP.tap = w.tap ?? 'cold'; WATER_DISP.dry = false }
           }
         }
-        if (toiletDone && (s.wc?.who === 'drink' ? s.t > (s.wc.to ? fridgeStay(s.wc.leaf ?? 1) : DRINK_NONE) : s.wc?.who === 'water' ? !s.wc.run || s.t >= errandLength(s.wc.run) : s.wcOut?.t === 0)) {
+        if (toiletDone && (s.wc?.who === 'drink' ? s.t > (s.wc.to ? fridgeStay(s.wc.leaf ?? 1) : DRINK_NONE) : s.wc?.who === 'water' ? !s.wc.run || s.t >= errandLength(s.wc.run) : s.wc?.who === 'call' ? s.t > CALL_PUT_S : s.wcOut?.t === 0)) {
           // (item 1717: drunk there (item 1792: the cup in the bin), or to take back with them (set down at their place as they sit))
           // (item 1777: none had, the dispenser dry: back to their seat; item 1792: the tube empty, the same)
           if (s.wc?.who === 'water') {
@@ -8681,7 +8702,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // middle ones, and stepping aside for them sent them off it, 0.35, reaching for its handle from there; two at the cupboard at once step aside for each other)
         // (item 1495: nor one held at the step in their shoes waiting for the till (STEP_WAIT): stepping aside they went against the shoe cupboard, hands in it)
         // (item 1931: nor one before a drinks fridge, its door in their hand: stepping aside for one going by behind them they went a head's half into it)
-        addFolk(c, x.id, g.position.x, g.position.z, x.phase !== 'sit' && paying?.s.id !== x.id && !STEP_WAIT.has(x.id) && !(AT_FRIDGE.on && AT_FRIDGE.key === x.id), step, wayOf(g)).busy = !!x.shoeKeep
+        // (item 1951: nor one over by the window on their phone, out of the way there)
+        addFolk(c, x.id, g.position.x, g.position.z, x.phase !== 'sit' && paying?.s.id !== x.id && !STEP_WAIT.has(x.id) && !(AT_FRIDGE.on && AT_FRIDGE.key === x.id) && !(x.phase === 'wcIn' && x.wc?.who === 'call'), step, wayOf(g)).busy = !!x.shoeKeep
         x.shoeKeep = false
       }
       // (item 1931: a leaf of a drinks fridge stood open in someone's hand: gone round as they are)
