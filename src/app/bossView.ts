@@ -15,6 +15,7 @@ import {
 } from '@/game/staff/bossCam'
 import { CAM_ROOM, bossCamBoxes, doorAt, doorShut, intoRoom, outOfRoom, streetBoxes } from '@/shops/grill/staff/bossCamWalls'
 import { staffDoorOf, stairInWorld, worldInStair } from '@/shops/grill/staff/stairTrip'
+import { setTip } from '@/scene/interact/hoverTip'
 import { FOLLOW_STAND_IN, OWNER_UPSTAIRS, OWNER_VIEW } from '@/scene/kit/viewNow'
 import { GLIDE, endGlide, newGlide, pushGlide, stepGlide, stopGlide } from '@/scene/interact/zoomGlide'
 import { drawFloor } from '@/app/sceneParts'
@@ -215,7 +216,8 @@ export class BossView {
     OWNER_VIEW.off = this.floor === 'shop' && !OWNER_VIEW.eyes ? Math.hypot(this.out.x - this.head.x, this.out.y - this.head.y, this.out.z - this.head.z) : 0
     OWNER_VIEW.near = OWNER_VIEW.off > 0 && inHead(OWNER_VIEW.off)
     OWNER_VIEW.yaw = this.live.yaw
-    if (OWNER_VIEW.eyes !== this.said) { this.said = OWNER_VIEW.eyes; document.documentElement.dataset.bossEyes = this.said ? 'on' : 'off' }
+    // (into his eyes, the pointer where it was: his own name's no longer under it)
+    if (OWNER_VIEW.eyes !== this.said) { this.said = OWNER_VIEW.eyes; document.documentElement.dataset.bossEyes = this.said ? 'on' : 'off'; if (this.said) setTip(null) }
     this.put(a, this.out)
   }
 
