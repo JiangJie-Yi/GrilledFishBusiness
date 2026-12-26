@@ -15,6 +15,7 @@ import { useEsc } from '@/ui/kit/useEsc'
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { METER_LIVE, SOUP } from '@/shops/grill/bar'
 import { GAS } from '@/shops/grill/kitchen/gasState'
+import { GasArt } from './gasArt'
 import { BARS, lcdLayout } from './gasLcd'
 
 type Kind = 'power' | 'water' | 'gas'
@@ -186,8 +187,8 @@ function Dial({ kind, lang }: { kind: Exclude<Kind, 'gas'>; lang: Lang }) {
 const Figure = ({ label, value, unit, sub }: { label: string; value: string; unit: string; sub: string }) => (
   <div className="meter-figure"><FitLine className="meter-figure-label" min={9}>{label}</FitLine><FitLine className="meter-figure-n" min={12}><b>{value}</b> {unit}</FitLine><FitLine className="meter-figure-sub" min={9}>{sub}</FitLine></div>
 )
-const Row = ({ name, sub, share, mid, end, dim }: { name: string; sub?: string; share: number; mid: string; end: string; dim?: boolean }) => (
-  <li className={dim ? 'is-off' : undefined}>{sub ? <span><FitLine min={9}>{name}</FitLine><small><FitLine min={9}>{sub}</FitLine></small></span> : <FitLine min={9}>{name}</FitLine>}<i><s style={{ width: `${Math.min(100, share * 100).toFixed(1)}%` }} /></i><em>{mid}</em><b>{end}</b></li>
+const Row = ({ pic, name, sub, share, mid, end, dim }: { pic?: ReactNode; name: string; sub?: string; share: number; mid: string; end: string; dim?: boolean }) => (
+  <li className={dim ? 'is-off' : undefined}>{pic}{sub ? <span><FitLine min={9}>{name}</FitLine><small><FitLine min={9}>{sub}</FitLine></small></span> : <FitLine min={9}>{name}</FitLine>}<i><s style={{ width: `${Math.min(100, share * 100).toFixed(1)}%` }} /></i><em>{mid}</em><b>{end}</b></li>
 )
 
 /** (item 1970) what each of the gas's burners is doing just now, in a few words under its name: the soup's rings as they're set, the fryer's with its oil's heat, the pan stove's */
@@ -230,8 +231,9 @@ export const MeterPanel = memo(function MeterPanel({ lang }: { lang: Lang }) {
   } else if (gas) {
     // (item 1970: the three that burn it, what each is burning now and has burnt today)
     const all = GAS_BURNERS.map((n) => ({ n, kw: GAS.main ? GAS.kw[n.id] : 0, m3: day.by?.gas?.[n.id] ?? 0 })).sort((a, b) => b.kw - a.kw || b.m3 - a.m3)
-    const most = Math.max(1, ...all.map((r) => r.kw))
-    rows = all.map(({ n, kw, m3 }) => <Row key={n.id} name={tl(lang, n.zh, n.ja, n.en)} sub={doing(n.id, lang)} share={kw / most} mid={kw > 0 ? `${kw.toFixed(1)} kW` : tl(lang, '關著', '消火', 'off')} end={`${m3.toFixed(3)} ${cubic}`} dim={!kw} />)
+    // (each by the biggest burner's whole flame: the soup kept hot is a short bar, the fryer lit a full one)
+    const most = GAS_KW.fryer
+    rows = all.map(({ n, kw, m3 }) => <Row key={n.id} pic={<GasArt id={n.id} lit={kw > 0} />} name={tl(lang, n.zh, n.ja, n.en)} sub={doing(n.id, lang)} share={kw / most} mid={kw > 0 ? `${kw.toFixed(1)} kW` : tl(lang, '關著', '消火', 'off')} end={`${m3.toFixed(3)} ${cubic}`} dim={!kw} />)
   } else {
     const all = (Object.keys(USES) as Use[]).filter((u) => USES[u].litres > 0).map((u) => ({ u, litres: day.by?.water[u] ?? 0 })).sort((a, b) => b.litres - a.litres)
     const most = Math.max(1, ...all.map((r) => r.litres))
