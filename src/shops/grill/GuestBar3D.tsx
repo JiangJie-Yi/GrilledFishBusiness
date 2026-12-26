@@ -319,6 +319,7 @@ import { BIN_LIFT_IN, BIN_LIFT_OUT, EMPTY_IN, EMPTY_TAKE, HOLE_IN, HOLE_OVER, HO
 import { isStrong } from '@/game/guests/leftovers'
 import { atSinkBins, sinkBinsBusy, roomEnd, KITCHEN_SLID, PLATE_DISHES, ROAST_OFFSET, GRILL_SCALE } from './bar'
 import { money } from '@/data/currency'
+import { cashFigure, cashText, unitsOf } from '@/data/cash'
 import { PLATE_OVER, plateLift, type PlateLift } from '@/game/service/plateLift'
 
 /** (item 1546) asked down off the till's chair, how long a stand-in ringing up stays sat while their hands come back off the till (s: StaffFigure's REACH_S) */
@@ -2584,7 +2585,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const settle = (q: { id: number; items: number; card: boolean }) => {
     if (TILL_CASH.paid.has(q.id)) return
     const { bill } = billFor(q)
-    payIn(q.id, bill, q.card, tenderOf(bill, q.id))
+    payIn(q.id, bill, q.card, tenderOf(unitsOf(bill), q.id))
   }
   /** (item 1403) what one fetching a takeaway has to pay for it, not paid yet; nothing for a rider */
   const owes = (v: Visitor): VisitorPay | null => {
@@ -6655,7 +6656,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // to as it's laid on it for them, in the same voice as the thanks)
       const t = byCard || letBy(k, PT.payIn) ? 'skip' : mine ? turn('given', k, PT.payIn, thanksK) : null
       if (t) q.said = 2.5
-      if (t === 'say') heard(tillSays(0.2, L.cashTaken(`${money(TILL_STATE.tender)}`, TILL_STATE.change <= 0), 2600))
+      if (t === 'say') heard(tillSays(0.2, L.cashTaken(cashText(TILL_STATE.tender), TILL_STATE.change <= 0), 2600))
     } else if (step < 3) {
       if (letBy(k, PT.float)) q.said = 3
       else if (k > PT.float && mine) {
@@ -6668,7 +6669,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const t = (byCard && !PAYING.paper) || letBy(k, at) ? 'skip' : mine ? turn('change', k, at, thanksK) : null
       if (t) q.said = 3.5
       if (t === 'say') {
-        if (!byCard && TILL_STATE.change > 0) heard(tillSays(0.4, L.changeBack(`${money(TILL_STATE.change)}`, PAYING.paper), 3000))
+        if (!byCard && TILL_STATE.change > 0) heard(tillSays(0.4, L.changeBack(cashText(TILL_STATE.change), PAYING.paper), 3000))
         else if (PAYING.paper) heard(tillSays(0.4, L.invoiceHere(byCard), 2400))
       }
     // (item 1403: one fetching a takeaway, their bag's still to come, the thanks with it)
@@ -7766,7 +7767,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         // (item 1545: the cashier taking up a call that's rung on, at a still moment in their payment: it's held while her hand's at the phone)
         if (payD && raw >= payRaw && raw < payRaw + payHold && phoneHoldsPay()) s.held = true
-        if (payD && pu >= payU(PT.payIn, carrier) && !TILL_CASH.paid.has(s.id)) payIn(s.id, billFor(s).bill, byCard, tenderOf(billFor(s).bill, s.id))
+        if (payD && pu >= payU(PT.payIn, carrier) && !TILL_CASH.paid.has(s.id)) payIn(s.id, billFor(s).bill, byCard, tenderOf(unitsOf(billFor(s).bill), s.id))
         // (in the queue for the till (the owner's): someone else at it paying, they wait a body's length back till it's free)
         // (or the cashier handing a takeaway's bag over it, item 203)
         // (item 1133: or others ahead of them waiting their turn, each a body's length back from the one before, in the order they came to it
@@ -8219,8 +8220,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (paying) {
       const { s: x, u } = paying
       const { parts, items, bill } = billFor(x)
-      // (the note they hand over (game/till's tenderOf, item 210: it went no higher than ten thousand, a bill over it short))
-      const given = tenderOf(bill, x.id)
+      // (the note they hand over (game/till's tenderOf, item 210: it went no higher than ten thousand, a bill over it short); item 1978: it and
+      // their change in the money shown, counted in its smallest coin (data/cash), the bill as the books have it)
+      const due = unitsOf(bill), given = tenderOf(due, x.id), back = Math.max(0, given - due)
       // (a card: rung up and paid on the tablet's side, the drawer staying shut and no money changing hands; cash: the cashier presses the cash
       // key, the drawer shoots out, the note goes in, the change comes out, and it's pushed shut)
       // (item 1356: paid by the change tray, its own times: the note taken off the tray and the cash key pressed later, the drawer out till
@@ -8231,11 +8233,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       let sum = 0
       for (let i = 0; i < rung; i++) sum += parts[i]
       TILL_STATE.tray = !card
-      TILL_STATE.text = yen(k < RUNG_K ? sum : card || k < PT.changeShown ? bill : Math.max(0, given - bill))
+      TILL_STATE.text = k < RUNG_K ? yen(sum) : card || k < PT.changeShown ? yen(bill) : cashFigure(back)
       TILL_STATE.card = card
       TILL_STATE.drawer = drawerOpens(card) && k >= PT.payIn && k < PT.drawerShut ? 1 : 0
       TILL_STATE.tender = card ? 0 : given
-      TILL_STATE.change = card ? 0 : Math.max(0, given - bill)
+      TILL_STATE.change = card ? 0 : back
       TILL_STATE.bill = bill
       TILL_STATE.payer = x.id
       TILL_STATE.parts = parts

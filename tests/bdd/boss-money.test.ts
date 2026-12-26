@@ -4,7 +4,7 @@ import { BOOK_LINES, CASH_LINES, CASH_RED_LINES, PRAYERS, cashLineText, type Bos
 import { bookSay } from '@/game/staff/bossBook'
 import { prayerKind } from '@/game/staff/bossPrayer'
 import { CHARCOAL, SACK_STICKS } from '@/game/stock/supplies'
-import { TILL_FLOAT, drawerTotal } from '@/game/money/till'
+import { deposit, drawerTotal, floatOf, overFloat } from '@/game/money/till'
 import { inRed, lastSheet, moneyCues, nightLost } from '@/game/money/moneyWord'
 import type { DayRecord } from '@/game/money/daySummary'
 
@@ -21,15 +21,16 @@ const TILL_UP = '昨天有賺，收銀機的錢收起來就不是赤字了。'
 const STILL_RED = '昨天有賺，不過帳上還是赤字，得再加把勁。'
 const LOST = '昨天虧錢了……得想想辦法。'
 const LOST_AGAIN = '昨天又虧了……這樣下去不行。'
-const FLOAT = drawerTotal(TILL_FLOAT)
+/** the change left in the register every night (item 1978: NT$7,660; it was 16,660) */
+const FLOAT = drawerTotal(floatOf('NTD'))
 
 feature('老闆講錢的話跟帳對得上（第 1614 項，店主說的：「這有點怪」「老闆說營業額還不錯，但財務是赤字」）', () => {
-  scenario('店主截圖那一刻：現金 −10,948，收銀機 17,557（找零 16,660 加今晚收的 897）；不管昨天賺賠，都不說「還不錯」', ({ given, when, then, and }) => {
+  scenario('店主截圖那一刻：現金 −10,948，收銀機裡是找零加今晚收的 897；不管昨天賺賠，都不說「還不錯」', ({ given, when, then, and }) => {
     const today = 12
     let inTill = 0, lines: string[] = []
     given('收銀機裡是找零加今晚收的錢', () => {
-      expect(FLOAT).toBe(16660)
-      inTill = 17557 - FLOAT
+      expect(FLOAT).toBe(7660)
+      inTill = overFloat(deposit({ ...floatOf('NTD') }, 897))
       expect(inTill).toBe(897)
     })
     when('昨天的帳是賺的', () => { lines = book(moneyCues([sheet(today - 2, -16889), sheet(today - 1, 1800)], today, -10948, inTill)) })
@@ -71,8 +72,8 @@ feature('老闆講錢的話跟帳對得上（第 1614 項，店主說的：「�
       expect(lines).not.toContain(GOOD)
       expect(lines).not.toContain(STILL_RED)
     })
-    and('收銀機裡只有找零（剛好 16,660）：那不是營業額，照樣說帳上還是赤字', () => {
-      const lines = book(moneyCues([sheet(4, 2000)], 5, -500, drawerTotal(TILL_FLOAT) - FLOAT))
+    and('收銀機裡只有找零（剛好 7,660）：那不是營業額，照樣說帳上還是赤字', () => {
+      const lines = book(moneyCues([sheet(4, 2000)], 5, -500, overFloat(floatOf('NTD'))))
       expect(lines).toContain(STILL_RED)
       expect(lines).not.toContain(TILL_UP)
     })

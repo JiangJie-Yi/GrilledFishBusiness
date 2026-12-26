@@ -22,7 +22,7 @@ export const REGISTER_MANUAL: ManualPage[] = [
     title: { zh: '2　登錄品項', ja: '2　商品の登録', en: '2  Ringing items up' },
     steps: [
       { keys: '數字 → 部門 1–4', text: { zh: '先輸入金額，再按部門鍵，就登錄一筆。部門 1 燒烤、2 飲料、3 定食、4 小菜。', ja: '金額を入れて部門キー。1 焼き物・2 飲み物・3 定食・4 小鉢。', en: 'Key in the amount, then a department: 1 grill, 2 drinks, 3 set meals, 4 small plates.' } },
-      { keys: '部門 1–4', text: { zh: '不輸入金額直接按，用該部門的預設價格（¥380 / 320 / 500 / 100）。', ja: '金額なしで押すと部門の設定価格。', en: 'With nothing keyed in, the department’s own price (¥380 / 320 / 500 / 100).' } },
+      { keys: '部門 1–4', text: { zh: '不輸入金額直接按，用該部門的預設價格（滑鼠指到那個鍵就看得到）。', ja: '金額なしで押すと部門の設定価格（キーにカーソルを合わせると表示）。', en: 'With nothing keyed in, the department’s own price (point at the key to see it).' } },
       { keys: '數字 → PLU', text: { zh: '輸入商品代碼再按 PLU：1 鹽烤香魚、2 烤秋刀魚、3 烤飯糰、4 生啤酒、5 烏龍茶。', ja: 'コードを入れて PLU。1 鮎・2 秋刀魚・3 焼きおにぎり・4 生ビール・5 烏龍茶。', en: 'Key in a code, then PLU: 1 salted ayu, 2 saury, 3 grilled rice ball, 4 draught beer, 5 oolong tea.' } },
       { keys: '數字 → X/TIME', text: { zh: '先輸入數量按 X/TIME，下一筆就乘上數量（例：3 X/TIME 380 部門1 = 1,140）。', ja: '数量を入れて ×、次の登録に掛けます。', en: 'Key in how many, then X/TIME: the next item is multiplied (3 X/TIME 380 Dept 1 = 1,140).' } },
       { keys: 'X/TIME', text: { zh: '沒輸入數字時按，顯示現在時間。', ja: '数字なしで押すと時刻を表示。', en: 'With nothing keyed in, it shows the time.' } },
@@ -66,7 +66,7 @@ export const REGISTER_MANUAL: ManualPage[] = [
     steps: [
       { keys: 'CALC', text: { zh: '切換成計算機：+% 加、−% 減、X/TIME 乘、SUBTOTAL 等於，算的結果不會記帳。再按一次回到收銀。', ja: '電卓モード：+% 足す・−% 引く・× 掛ける・小計 ＝。', en: 'A calculator: +% adds, −% takes away, X/TIME multiplies, SUBTOTAL equals. Nothing’s rung up. Again to go back to selling.' } },
       { keys: '顯示幕小字', text: { zh: '品項／小計／合計／找零／數量／時刻／稅／計算／錯誤／退貨／店員／收據／入金／出金／鎖：說明現在顯示的數字是什麼。', ja: '表示の左上の文字は、数字の意味を示します。', en: 'They say what the number shown is: an item, the subtotal, the change, the time and so on.' } },
-      { keys: 'E', text: { zh: '按錯（例如錢不夠、日圓按小數點）會低音嗶一聲並顯示 E，按 CLEAR 繼續。', ja: 'エラーは低いブザーと E。CLEAR で続行。', en: 'A wrong key (too little money, a decimal in yen) gives a low beep and an E. CLEAR to go on.' } },
+      { keys: 'E', text: { zh: '按錯（例如錢不夠、收款時按小數點）會低音嗶一聲並顯示 E，按 CLEAR 繼續。', ja: 'エラーは低いブザーと E。CLEAR で続行。', en: 'A wrong key (too little money, a decimal point in a sale) gives a low beep and an E. CLEAR to go on.' } },
     ],
   },
 ]

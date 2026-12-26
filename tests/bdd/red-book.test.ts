@@ -7,7 +7,9 @@ import { PACK_MIN, TAKEOUT_MAX } from '@/game/guests/takeout'
 import { RING_S } from '@/game/guests/phoneOrders'
 import { LAST_CALL_MIN } from '@/game/world/hours'
 import { STACK_LOW } from '@/game/service/plates'
-import { drawerTotal, TILL_FLOAT } from '@/game/money/till'
+import { CASH } from '@/data/cash'
+import { CURRENCIES } from '@/data/currency'
+import { floatOf } from '@/game/money/till'
 
 /** every step's words in one language, the book through */
 const all = (book: BookPart[], lang: 'zh' | 'ja' | 'en') => book.flatMap((p) => p.pages.flatMap((pg) => pg.steps.map((s) => s.text[lang]))).join('\n')
@@ -54,6 +56,10 @@ feature('紅皮書', () => {
     })
     and('手機響多久沒人接就算沒接到', (w) => { expect(w.zh).toContain(`響 ${RING_S} 分`) })
     and('裝盤處少於幾個盤子就補', (w) => { expect(w.zh).toContain(`少於 ${STACK_LOW} 個`) })
-    and('抽屜每天留下找零用的錢', (w) => { expect(w.zh).toContain(`¥${drawerTotal(TILL_FLOAT).toLocaleString('en-US')}`) })
+    and('抽屜每天留下找零用的錢：小鈔與每種硬幣各十枚（哪種幣別都是，書裡不寫金額，第 1978 項）', (w) => {
+      expect(w.zh).toContain('抽屜只留明天找零用的小鈔與每種硬幣各十枚')
+      for (const c of CURRENCIES) for (const k of CASH[c].coins) expect(floatOf(c)[k], `${c} ${k}`).toBe(10)
+    })
+    and('備用金：左邊紙鈔、右邊零錢，每晚補回原樣', (w) => { expect(w.zh).toContain('左邊紙鈔、右邊零錢，每晚補回原樣') })
   })
 })

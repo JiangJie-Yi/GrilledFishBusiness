@@ -1,6 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { DEPTS, newRegister, PLUS, pressKeys, pressKey, REG_TAG_TEXT, setMode, subtotalOf, turnDrawerKey, type RegKey, type RegTag } from '@/game/money/register'
+import { DEPTS, linesIn, newRegister, PLUS, pressKeys, pressKey, recount, REG_TAG_TEXT, setMode, setPrice, subtotalOf, turnDrawerKey, type RegKey, type RegTag } from '@/game/money/register'
+import { cashText, unitsOf } from '@/data/cash'
+import { CURRENCIES } from '@/data/currency'
 import { REGISTER_MANUAL, type ManualPage } from '@/data/registerManual'
 
 const NOW = new Date(2026, 9, 25, 19, 5)
@@ -26,7 +28,7 @@ feature('收銀機', () => {
   scenario('不輸入金額直接按部門鍵，用部門的預設價格', ({ given, when, then }) => {
     given('開機在 REG', (w) => { w.s = newRegister() })
     when('直接按部門2', (w) => { w.r = pressKey(w.s, 'D2', NOW) })
-    then('登錄部門2的預設價格', (w) => { expect(w.r.state.lines[0].amount).toBe(DEPTS[1].price) })
+    then('登錄部門2的預設價格（¥320，台幣 65 元）', (w) => { expect(w.r.state.lines[0].amount).toBe(setPrice(DEPTS[1].price)); expect(w.r.state.lines[0].amount).toBe(65) })
   })
 
   scenario('先輸入數量再按乘號，下一筆乘上數量', ({ given, when, then }) => {
@@ -62,7 +64,7 @@ feature('收銀機', () => {
   })
 
   scenario('沒輸入金額按現金，就是剛好付清', ({ given, when, then }) => {
-    given('登錄了 380 元', (w) => { w.s = pressKeys(newRegister(), keys('D1'), NOW).state })
+    given('按部門1登錄了一筆', (w) => { w.s = pressKeys(newRegister(), keys('D1'), NOW).state })
     when('直接按現金', (w) => { w.r = pressKey(w.s, 'CASH', NOW) })
     then('找零 0，抽屜打開', (w) => { expect(w.r.state.display).toBe('0'); expect(w.r.effect.drawer).toBe(true) })
   })
@@ -91,7 +93,7 @@ feature('收銀機', () => {
   })
 
   scenario('發票開關關掉後，結帳不印發票', ({ given, when, then }) => {
-    given('按了 RCPT ON/OFF 把發票關掉，登錄 380', (w) => { w.s = pressKeys(newRegister(), keys('RCPT D1'), NOW).state })
+    given('按了 RCPT ON/OFF 把發票關掉，登錄一筆', (w) => { w.s = pressKeys(newRegister(), keys('RCPT D1'), NOW).state })
     when('按現金結帳', (w) => { w.r = pressKey(w.s, 'CASH', NOW) })
     then('抽屜照開，但沒有發票', (w) => { expect(w.r.effect.drawer).toBe(true); expect(w.r.effect.receipt).toBeUndefined() })
   })
@@ -104,7 +106,7 @@ feature('收銀機', () => {
 
   scenario('PLU：輸入代碼按 PLU 登錄那道菜，沒有這個代碼是錯誤', ({ given, then, and }) => {
     given('開機在 REG', (w) => { w.s = newRegister() })
-    then('輸入 1 按 PLU 登錄 1 號品項的價格', (w) => { expect(pressKeys(w.s, keys('1 PLU'), NOW).state.lines[0].amount).toBe(PLUS[1].price) })
+    then('輸入 1 按 PLU 登錄 1 號品項的價格', (w) => { expect(pressKeys(w.s, keys('1 PLU'), NOW).state.lines[0].amount).toBe(setPrice(PLUS[1].price)) })
     and('輸入 99 按 PLU 是錯誤', (w) => { expect(pressKeys(w.s, keys('9 9 PLU'), NOW).effect.beep).toBe('error') })
   })
 
@@ -124,7 +126,7 @@ feature('收銀機', () => {
   })
 
   scenario('支票開抽屜、簽帳不開抽屜，兩者都不找零', ({ given, then, and }) => {
-    given('登錄了 380 元', (w) => { w.s = pressKeys(newRegister(), keys('D1'), NOW).state })
+    given('登錄了一筆', (w) => { w.s = pressKeys(newRegister(), keys('D1'), NOW).state })
     then('按 CHECK：抽屜開、發票是支票', (w) => {
       const r = pressKey(w.s, 'CHECK', NOW)
       expect(r.effect.drawer).toBe(true)
@@ -154,14 +156,14 @@ feature('收銀機', () => {
     then('發票上是 3 號店員', (w) => { expect(w.r.effect.receipt.clerk).toBe(3) })
   })
 
-  scenario('走紙鍵送出空白的紙；日圓沒有小數點', ({ given, then, and }) => {
+  scenario('走紙鍵送出空白的紙；金額不用按小數點', ({ given, then, and }) => {
     given('開機在 REG', (w) => { w.s = newRegister() })
     then('按 FEED 送紙', (w) => { expect(pressKey(w.s, 'FEED', NOW).effect.feed).toBe(true) })
-    and('不在計算機模式按小數點是錯誤', (w) => { expect(pressKey(w.s, 'DOT', NOW).effect.beep).toBe('error') })
+    and('不在計算機模式按小數點是錯誤，哪種幣別都一樣（美元照真的收銀機從分開始填）', () => { for (const c of CURRENCIES) expect(pressKey(newRegister(c), 'DOT', NOW).effect.beep, c).toBe('error') })
   })
 
   scenario('抽屜鎖上時，什麼都打不開抽屜，但交易照樣完成', ({ given, when, then, and }) => {
-    given('抽屜的鑰匙轉到鎖上，登錄了 380 元', (w) => { w.s = pressKeys(turnDrawerKey(newRegister()), keys('D1'), NOW).state })
+    given('抽屜的鑰匙轉到鎖上，登錄了 380 元', (w) => { w.s = pressKeys(turnDrawerKey(newRegister()), keys('3 8 0 D1'), NOW).state })
     when('收 1000 元結帳', (w) => { w.r = pressKeys(w.s, keys('1 0 0 0 CASH'), NOW) })
     then('抽屜沒開，只是卡住', (w) => { expect(w.r.effect.drawer).toBeFalsy(); expect(w.r.effect.locked).toBe(true) })
     and('找零照樣顯示 620，營業額照算', (w) => { expect(w.r.state.display).toBe('620'); expect(w.r.state.sales).toBe(380) })
@@ -170,7 +172,7 @@ feature('收銀機', () => {
   })
 
   scenario('顯示幕旁的小字說明數字是什麼', ({ given, then, and }) => {
-    given('登錄了 380 元', (w) => { w.s = pressKeys(newRegister(), keys('D1'), NOW).state })
+    given('登錄了一筆', (w) => { w.s = pressKeys(newRegister(), keys('D1'), NOW).state })
     then('剛登錄時是「品項」', (w) => { expect(REG_TAG_TEXT[w.s.tag as RegTag]).toBe('品項') })
     and('按小計是「小計」', (w) => { expect(pressKey(w.s, 'SUBTOTAL', NOW).state.tag).toBe('ST') })
     and('結帳後是「找零」', (w) => { expect(pressKey(w.s, 'CASH', NOW).state.tag).toBe('CG') })
@@ -185,6 +187,38 @@ feature('收銀機', () => {
       const r = pressKey(setMode(w.s, 'Z'), 'CASH', NOW)
       expect(r.effect.receipt?.kind).toBe('Z')
       expect(r.state.sales).toBe(0)
+    })
+  })
+})
+
+// (item 1978, the owner's 「每當切換幣值時它是會變動的」: the register counted in yen whatever was shown)
+feature('收銀機用畫面上選的幣別（第 1978 項）', () => {
+  scenario('美元：按 4 2 0 是 US$4.20，收 US$5 找 US$0.80', ({ given, when, then, and }) => {
+    given('美元的收銀機，按 4 2 0 再按部門1', (w) => { w.s = pressKeys(newRegister('USD'), keys('4 2 0 D1'), NOW).state })
+    then('顯示幕是 4.20', (w) => { expect(w.s.display).toBe('4.20') })
+    when('收 5 0 0 按現金', (w) => { w.r = pressKeys(w.s, keys('5 0 0 CASH'), NOW) })
+    then('顯示找零 0.80', (w) => { expect(w.r.state.display).toBe('0.80') })
+    and('發票上寫著是美元', (w) => { expect(w.r.effect.receipt).toMatchObject({ cur: 'USD', total: 420, tender: 500, change: 80 }); expect(cashText(420, 'USD')).toBe('US$4.20') })
+  })
+
+  scenario('部門的預設價格在哪種錢都是整的', ({ then }) => {
+    then('¥380 是 NT$80、US$2.40；台幣到 5 元、美元到 5 分', () => {
+      expect(CURRENCIES.map((c) => cashText(setPrice(380, c), c))).toEqual(['NT$80', '¥380', 'US$2.40'])
+      for (const c of CURRENCIES) for (const { price } of [...DEPTS, ...Object.values(PLUS)]) { expect(setPrice(price, c)).toBeGreaterThan(0); expect(setPrice(price, c) % 5).toBe(0) }
+    })
+  })
+
+  scenario('打到一半換幣別：這筆交易與今天的營業額換算過去，不會變成別的錢', ({ given, when, then, and }) => {
+    given('台幣賣了 700 元、又登錄了 330 元', (w) => { w.s = pressKeys(newRegister('NTD'), keys('7 0 0 D1 CASH 3 3 0 D2'), NOW).state })
+    when('換成美元', (w) => { w.u = recount(w.s, 'USD') })
+    then('小計 US$10.00，今天的營業額 US$21.21', (w) => { expect(subtotalOf(w.u)).toBe(1000); expect(w.u.display).toBe('10.00'); expect(w.u.sales).toBe(2121) })
+    and('換回台幣是一樣的數字', (w) => { const b = recount(w.u, 'NTD'); expect(subtotalOf(b)).toBe(330); expect(b.sales).toBe(700) })
+  })
+
+  scenario('客人結帳時一道一道打進去，加起來就是帳單，零頭不會多一分', ({ then }) => {
+    then('NT$1,735 分成幾道，三種錢的每一道加起來都等於換算過的帳單', () => {
+      const parts = [333, 333, 335, 187, 214, 333]
+      for (const c of CURRENCIES) { const ls = linesIn(parts, c); expect(ls).toHaveLength(parts.length); expect(ls.reduce((a, b) => a + b, 0), c).toBe(unitsOf(1735, c)) }
     })
   })
 })

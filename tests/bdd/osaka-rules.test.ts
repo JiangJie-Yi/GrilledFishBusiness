@@ -47,7 +47,7 @@ feature('第 210 項：其餘的規則照大阪的小店自己判斷（店主 20
     then('抽屜多的剛好是帳單的錢', (w) => {
       expect(drawerTotal(w.after as ReturnType<typeof openingFloat>) - drawerTotal(w.d as ReturnType<typeof openingFloat>)).toBe(2380)
     })
-    and('千元鈔多三張，找的 620：500 一枚、100 一枚、10 兩枚從抽屜出去', (w) => {
+    and('千元鈔多三張，找的 620：五百一張、百元一張、10 元兩枚從抽屜出去', (w) => {
       const a = w.after as ReturnType<typeof openingFloat>, d = w.d as ReturnType<typeof openingFloat>
       expect(a[1000] - d[1000]).toBe(3); expect(a[500] - d[500]).toBe(-1); expect(a[100] - d[100]).toBe(-1); expect(a[10] - d[10]).toBe(-2)
     })
@@ -56,12 +56,18 @@ feature('第 210 項：其餘的規則照大阪的小店自己判斷（店主 20
       expect(changeFrom(empty, 620)).toBeNull()
       expect(payCash(empty, 2380, 3000)).toEqual(breakDown(2380))
     })
-    and('客人給的錢：多半是往上湊整千，有時給一張五千或一萬；超過一萬給整萬', () => {
+    // (item 1978: in the money shown; and one in three finds the odd coins too)
+    and('客人給的錢：台幣多半往上湊整百，有時湊到五百或整千；三個人裡有一個連 30 元零頭也拿出來', () => {
       const ids = Array.from({ length: 200 }, (_, i) => i)
-      const t = ids.map((id) => tenderOf(2380, id))
-      expect(t.every((x) => x === 3000 || x === 5000)).toBe(true)
-      expect(t.filter((x) => x === 5000).length).toBeGreaterThan(20)
-      expect(tenderOf(12340, 1)).toBe(20000)
+      const t = ids.map((id) => tenderOf(2380, id, 'NTD'))
+      expect([...new Set(t)].sort()).toEqual([2400, 2430, 2500, 2530, 3000, 3030].filter((x) => t.includes(x)))
+      expect(t.filter((x) => x % 100 === 0).length).toBeGreaterThan(100)
+      expect(t.filter((x) => x === 3000).length).toBeGreaterThan(20)
+    })
+    and('日圓多半往上湊整千，有時一張五千或一萬；超過一萬再往上湊', () => {
+      const t = Array.from({ length: 200 }, (_, id) => tenderOf(2380, id, 'JPY'))
+      expect([...new Set(t)].sort((a, b) => a - b)).toEqual([3000, 3080, 5000, 5080, 10000, 10080])
+      expect(tenderOf(12340, 1, 'JPY')).toBeGreaterThanOrEqual(13000)
     })
   })
 

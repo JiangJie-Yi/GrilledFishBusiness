@@ -1,9 +1,14 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { afterRefund, breakNote, BUSY_QUEUE, breakDown, COIN_LOW, coinsLow, DENOMS, deposit, dishLines, drawerFrom, drawerOpens, drawerTotal, noteToBreak, openingFloat,
-  owedAtTill, payCash, payHands, paysAtTill, paysByCard, refundFor, refundOf, tabletActive, tabTotal, takeOut, TOP_UP_MOST, topUp, type DrawerCash,
-  type Tab } from '@/game/money/till'
-import { cashInHand, SHOP_COST, type CashBooks } from '@/game/money/economy'
+import { afterRefund, breakNote, BUSY_QUEUE, breakDown, changeTill, COIN_LOW, coinsLow, deposit, dishLines, drawerFrom, drawerOpens, drawerTotal, floatOf, kindsIn,
+  noteToBreak, openingFloat, overFloat, owedAtTill, payCash, payHands, paysAtTill, paysByCard, refundFor, refundOf, settleKind, smallOf, tabletActive, tabTotal, takeOut, takeTakings,
+  tenderOf, tillSettled, TOP_UP_MOST, topUp, type DrawerCash, type Tab } from '@/game/money/till'
+import { CAPITAL, cashInHand, evenTill, SHOP_COST, type CashBooks } from '@/game/money/economy'
+import { CASH, cashText, unitsOf } from '@/data/cash'
+import { CURRENCIES, type Currency } from '@/data/currency'
+
+/** the cash in hand as the shop opens for the first time (item 1978: NT$1,000,000 less what it costs to open) */
+const OPEN = CAPITAL - SHOP_COST
 
 feature('收銀櫃的平板與付款方式', () => {
   scenario('平時平板不啟用', ({ given, then }) => {
@@ -34,9 +39,11 @@ feature('收銀櫃的平板與付款方式', () => {
 })
 
 feature('老闆從收銀機抽屜拿錢', () => {
-  scenario('開店時抽屜裡有零錢，沒有萬元鈔', ({ given, then }) => {
-    given('一天開始的抽屜', (w) => { w.d = openingFloat() })
-    then('有一些零錢，萬元鈔是 0 張', (w) => { expect(drawerTotal(w.d)).toBeGreaterThan(0); expect(w.d[10000]).toBe(0) })
+  scenario('開店時抽屜裡有零錢，沒有最大張的鈔票', ({ given, then }) => {
+    given('一天開始的抽屜（台幣、日圓、美元各一個）', (w) => { w.all = CURRENCIES.map((c) => openingFloat(c)) })
+    then('有一些零錢，最大張的（千元、一萬、20 元）是 0 張', (w) => {
+      for (const d of w.all as DrawerCash[]) { expect(drawerTotal(d)).toBeGreaterThan(0); expect(d[CASH[d.cur].notes[0]]).toBe(0) }
+    })
   })
 
   scenario('付現的客人結帳後，帳單金額進抽屜', ({ given, when, then }) => {
@@ -49,52 +56,52 @@ feature('老闆從收銀機抽屜拿錢', () => {
   })
 
   scenario('老闆點一格，整格的錢拿走，加到總金額', ({ given, when, then, and }) => {
-    given('抽屜裡有 10 張千元鈔', (w) => { w.d = openingFloat() })
-    when('老闆點千元鈔那格', (w) => { const r = takeOut(w.d, 1000); w.d2 = r.drawer; w.amount = r.amount })
-    then('拿到 10,000 元', (w) => { expect(w.amount).toBe(10000) })
+    given('抽屜裡有 10 張五百元鈔', (w) => { w.d = openingFloat() })
+    when('老闆點五百元鈔那格', (w) => { const r = takeOut(w.d, 500); w.d2 = r.drawer; w.amount = r.amount })
+    then('拿到 5,000 元', (w) => { expect(w.amount).toBe(5000) })
     and('那格空了，其他格不變', (w) => {
-      expect(w.d2[1000]).toBe(0)
-      expect(w.d2[500]).toBe(w.d[500])
-      expect(drawerTotal(w.d) - drawerTotal(w.d2)).toBe(10000)
+      expect(w.d2[500]).toBe(0)
+      expect(w.d2[100]).toBe(w.d[100])
+      expect(drawerTotal(w.d) - drawerTotal(w.d2)).toBe(5000)
     })
   })
 
   scenario('空的格子拿不到錢', ({ when, then }) => {
-    when('老闆點空的萬元鈔那格', (w) => { w.r = takeOut(openingFloat(), 10000) })
+    when('老闆點空的千元鈔那格', (w) => { w.r = takeOut(openingFloat(), 1000) })
     then('拿到 0 元', (w) => { expect(w.r.amount).toBe(0) })
   })
 })
 
-// (item 195, the owner's: the drawer's money was counted twice, as the customer ordered and again as it was taken out; and "面額是日元才對":
-// the drawer keeps its yen, the books their NT$, a figure for a figure)
+// (item 195, the owner's: the drawer's money was counted twice, as the customer ordered and again as it was taken out. Item 1978: the drawer holds the
+// currency shown (NT$ here), the books their NT$; it had been yen whatever was shown, a figure for a figure)
 feature('現金只算抽屜外的錢，抽屜裡的錢拿出來才加進現金（第 195 項）', () => {
   const start = (): CashBooks => ({ revenue: 0, bought: 0, fuel: 0, wage: 0, setup: SHOP_COST, till: 0, tillIn: 0 })
   const sat = (): Tab => ({ paid: 0, parts: 0, atTill: true })
 
   scenario('付現的客人：點菜時現金不變，付錢時錢進抽屜，老闆拿出來現金才增加，客人的錢只算一次', ({ given, when, then, and }) => {
-    given('開店時現金 NT$200,000，抽屜裡是零用金', (w) => {
+    given('開店時現金 NT$900,000，抽屜裡是零用金', (w) => {
       w.books = start(); w.drawer = openingFloat(); w.tab = sat()
-      expect(cashInHand(w.books)).toBe(200000)
+      expect(cashInHand(w.books)).toBe(900000)
     })
     when('客人點了 480 元的菜，又從冰箱拿了 40 元的飲料', (w) => {
       w.books.revenue += 480; w.tab.paid += 480; w.tab.parts += 1
       w.books.revenue += 40; w.tab.drink = 40
     })
-    then('還沒付錢，現金不變', (w) => { expect(cashInHand(w.books, owedAtTill([w.tab]))).toBe(200000) })
+    then('還沒付錢，現金不變', (w) => { expect(cashInHand(w.books, owedAtTill([w.tab]))).toBe(OPEN) })
     when('客人在收銀台付了現金', (w) => {
       const bill = tabTotal(w.tab)
       w.drawer = deposit(w.drawer, bill); w.books.tillIn += bill; w.tab.settled = true
     })
     then('520 元進了抽屜，現金還是不變', (w) => {
       expect(drawerTotal(w.drawer) - drawerTotal(openingFloat())).toBe(520)
-      expect(cashInHand(w.books, owedAtTill([w.tab]))).toBe(200000)
+      expect(cashInHand(w.books, owedAtTill([w.tab]))).toBe(OPEN)
     })
     when('老闆把抽屜每一格都拿出來', (w) => {
-      for (const k of DENOMS) { const r = takeOut(w.drawer, k); w.drawer = r.drawer; w.books.till += r.amount }
+      for (const k of kindsIn(w.drawer)) { const r = takeOut(w.drawer, k); w.drawer = r.drawer; w.books.till += r.amount }
     })
     then('抽屜空了，現金多了客人的 520 元和零用金', (w) => {
       expect(drawerTotal(w.drawer)).toBe(0)
-      expect(cashInHand(w.books, owedAtTill([w.tab]))).toBe(200000 + 520 + drawerTotal(openingFloat()))
+      expect(cashInHand(w.books, owedAtTill([w.tab]))).toBe(OPEN + 520 + drawerTotal(openingFloat()))
     })
     and('營收只記了一次 520 元', (w) => { expect(w.books.revenue).toBe(520) })
   })
@@ -103,11 +110,11 @@ feature('現金只算抽屜外的錢，抽屜裡的錢拿出來才加進現金�
     given('一位刷卡的客人點了 760 元的菜', (w) => {
       w.books = start(); w.drawer = openingFloat(); w.tab = sat()
       w.books.revenue += 760; w.tab.paid += 760; w.tab.parts += 2
-      expect(cashInHand(w.books, owedAtTill([w.tab]))).toBe(200000)
+      expect(cashInHand(w.books, owedAtTill([w.tab]))).toBe(OPEN)
     })
     when('客人在收銀台刷卡', (w) => { w.tab.settled = true })
     then('現金多了 760 元，抽屜裡還是零用金', (w) => {
-      expect(cashInHand(w.books, owedAtTill([w.tab]))).toBe(200760)
+      expect(cashInHand(w.books, owedAtTill([w.tab]))).toBe(OPEN + 760)
       expect(drawerTotal(w.drawer)).toBe(drawerTotal(openingFloat()))
     })
   })
@@ -115,11 +122,11 @@ feature('現金只算抽屜外的錢，抽屜裡的錢拿出來才加進現金�
   // (item 204, the owner's: 「棒金可以不用」: no coin rolls in the drawer any more)
   scenario('零用金拿出來加進現金，但不算營收', ({ given, when, then, and }) => {
     given('開店時的抽屜', (w) => { w.books = start(); w.drawer = openingFloat() })
-    when('老闆拿走千元鈔那格', (w) => {
-      const a = takeOut(w.drawer, 1000)
+    when('老闆拿走五百元鈔那格', (w) => {
+      const a = takeOut(w.drawer, 500)
       w.drawer = a.drawer; w.books.till += a.amount
     })
-    then('現金多了 10,000 元', (w) => { expect(cashInHand(w.books)).toBe(210000) })
+    then('現金多了 5,000 元', (w) => { expect(cashInHand(w.books)).toBe(OPEN + 5000) })
     and('營收還是 0', (w) => { expect(w.books.revenue).toBe(0) })
   })
 
@@ -136,7 +143,7 @@ feature('現金只算抽屜外的錢，抽屜裡的錢拿出來才加進現金�
       expect(tabTotal(w.tab)).toBe(0)
       expect(paysAtTill(w.tab)).toBe(false)
     })
-    and('現金跟開店時一樣', (w) => { expect(cashInHand(w.books, owedAtTill([w.tab]))).toBe(200000) })
+    and('現金跟開店時一樣', (w) => { expect(cashInHand(w.books, owedAtTill([w.tab]))).toBe(OPEN) })
   })
 
   scenario('吃了一部分就走的客人：收銀台只收吃到的那份', ({ given, when, then }) => {
@@ -158,7 +165,7 @@ feature('現金只算抽屜外的錢，抽屜裡的錢拿出來才加進現金�
       w.tab.side = [{ id: 'MisoSoup', price: 50 }, { id: 'Sake', price: 280 }]
     })
     then('帳單是 1,090 元', (w) => { expect(tabTotal(w.tab)).toBe(1090) })
-    and('還沒付以前，現金跟開店時一樣', (w) => { expect(cashInHand(w.books, owedAtTill([w.tab]))).toBe(200000) })
+    and('還沒付以前，現金跟開店時一樣', (w) => { expect(cashInHand(w.books, owedAtTill([w.tab]))).toBe(OPEN) })
   })
 
   scenario('加點的清酒沒來就走：退清酒的錢，吃到的菜照收', ({ given, when, then, and }) => {
@@ -185,7 +192,7 @@ feature('現金只算抽屜外的錢，抽屜裡的錢拿出來才加進現金�
   scenario('外帶的客人不在收銀台付：點單時現金就增加', ({ given, when, then }) => {
     given('一張外帶單', (w) => { w.books = start(); w.tab = { paid: 0, parts: 0, atTill: false } })
     when('點了 350 元', (w) => { w.books.revenue += 350; w.tab.paid += 350; w.tab.parts += 1 })
-    then('現金多了 350 元', (w) => { expect(cashInHand(w.books, owedAtTill([w.tab]))).toBe(200350) })
+    then('現金多了 350 元', (w) => { expect(cashInHand(w.books, owedAtTill([w.tab]))).toBe(OPEN + 350) })
   })
 
   scenario('結帳時一道一道打進收銀機，加起來等於帳單', ({ then, and }) => {
@@ -197,6 +204,17 @@ feature('現金只算抽屜外的錢，抽屜裡的錢拿出來才加進現金�
     then('存下來的抽屜照樣讀回來', () => {
       const d = deposit(openingFloat(), 1140)
       expect(drawerFrom(JSON.parse(JSON.stringify(d)))).toEqual(d)
+    })
+    and('以前的存檔（沒標幣別，千圓到一圓各 10 個、多收了 897）：照台幣的找零，多的 897 還在', () => {
+      const d = drawerFrom({ 10000: 0, 5000: 0, 1000: 10, 500: 11, 100: 13, 50: 11, 10: 14, 5: 11, 1: 12 })!
+      expect(d.cur).toBe('NTD')
+      expect(overFloat(d)).toBe(897)
+      expect(d[100]).toBeGreaterThanOrEqual(floatOf('NTD')[100])
+    })
+    and('存的時候顯示日圓、現在顯示台幣：換成台幣的錢，多收的一樣多', () => {
+      const was = deposit(openingFloat('JPY'), unitsOf(1140, 'JPY')), d = drawerFrom(JSON.parse(JSON.stringify(was)))!
+      expect(d.cur).toBe('NTD')
+      expect(overFloat(d)).toBe(1140)
     })
     and('少一格、負數或不是數字的不用', () => {
       expect(drawerFrom({ ...openingFloat(), 500: -1 })).toBeNull()
@@ -235,12 +253,13 @@ feature('結帳時錢經過誰的手（第 1133 項）', () => {
   })
 })
 
+// (in yen, as it was made; the other two currencies' in its last scenario, item 1978)
 feature('零錢不夠時，收銀員拿千圓鈔去備用金抽屜換一把零錢（第 1414 項）', () => {
   // (a drawer as the day opened, but for its hundreds and its tens nearly gone)
-  const short = (): DrawerCash => ({ ...openingFloat(), 500: 0, 100: 1, 50: 0, 10: 2 })
+  const short = (): DrawerCash => ({ ...openingFloat('JPY'), 500: 0, 100: 1, 50: 0, 10: 2 })
 
   scenario('某一種零錢少於 3 個時要換錢', ({ given, then, and }) => {
-    given('一天開始的抽屜', (w) => { w.d = openingFloat() })
+    given('一天開始的抽屜', (w) => { w.d = openingFloat('JPY') })
     then('零錢都夠，不用換', (w) => { expect(coinsLow(w.d)).toBe(false) })
     and(`百圓剩 ${COIN_LOW - 1} 個時要換，剩 ${COIN_LOW} 個還不用`, (w) => {
       expect(coinsLow({ ...w.d, 100: COIN_LOW - 1 })).toBe(true)
@@ -249,7 +268,7 @@ feature('零錢不夠時，收銀員拿千圓鈔去備用金抽屜換一把零�
   })
 
   scenario('換錢不改變抽屜的總額', ({ given, when, then, and }) => {
-    given('百圓剩 1 個、十圓剩 2 個的抽屜', (w) => { w.d = { ...openingFloat(), 100: 1, 10: 2 } })
+    given('百圓剩 1 個、十圓剩 2 個的抽屜', (w) => { w.d = { ...openingFloat('JPY'), 100: 1, 10: 2 } })
     when('收銀員拿一張千圓鈔去換', (w) => { w.b = breakNote(w.d) })
     then('換的是千圓鈔，抽屜的總額一樣', (w) => {
       expect(w.b.note).toBe(1000)
@@ -275,7 +294,7 @@ feature('零錢不夠時，收銀員拿千圓鈔去備用金抽屜換一把零�
     })
     and('每種零錢都至少有 3 個', (w) => { expect(coinsLow(w.t.drawer)).toBe(false) })
     and('沒用完那幾張的話，每種零錢都回到 10 個', (w) => { if (w.t.notes.length < TOP_UP_MOST) for (const k of [500, 100, 50, 10, 5, 1] as const) expect(w.t.drawer[k]).toBeGreaterThanOrEqual(10) })
-    and('零錢夠的抽屜不用跑一趟', () => { expect(topUp(openingFloat())).toBe(null) })
+    and('零錢夠的抽屜不用跑一趟', () => { expect(topUp(openingFloat('JPY'))).toBe(null) })
   })
 
   scenario('零錢不夠時先從備用金換，再找錢', ({ given, when, then, and }) => {
@@ -310,6 +329,106 @@ feature('零錢不夠時，收銀員拿千圓鈔去備用金抽屜換一把零�
       expect(b?.note).toBe(5000)
       expect(drawerTotal(b!.coins)).toBe(5000)
       expect(drawerTotal(b!.drawer)).toBe(drawerTotal(w.d))
+    })
+  })
+
+  scenario('台幣、美元也一樣：哪種零錢快沒了，換一趟就補回來，總額不變（第 1978 項）', ({ then }) => {
+    then('每種零錢都補回找零的數量，換掉的是一張張小鈔', () => {
+      for (const cur of CURRENCIES) for (const low of smallOf(cur)) {
+        const d = { ...openingFloat(cur), [low]: COIN_LOW - 1 }, t = topUp(d)!
+        expect(t, `${cur} ${low}`).not.toBe(null)
+        expect(drawerTotal(t.drawer), `${cur} ${low}`).toBe(drawerTotal(d))
+        for (const k of smallOf(cur)) expect(t.drawer[k], `${cur} ${low}: ${k}`).toBeGreaterThanOrEqual(floatOf(cur)[k])
+        expect(t.notes.length).toBeLessThanOrEqual(TOP_UP_MOST)
+      }
+    })
+  })
+})
+
+// (item 1978, the owner's 「每當切換幣值時它是會變動的(美、台、日幣，面額大小及實際樣式)」)
+feature('收銀機裡的錢是畫面上選的幣別（第 1978 項）', () => {
+  /** a night's bills (NT$), paid in cash into a drawer of `cur`: the drawer after, and what the books have gone into it */
+  const night = (cur: Currency) => {
+    let d = openingFloat(cur), tillIn = 0
+    for (const [i, bill] of [680, 1735, 355, 2412, 98, 1260, 3307, 845].entries()) {
+      const due = unitsOf(bill, cur)
+      d = payCash(d, due, tenderOf(due, i + 1, cur), true)
+      tillIn += bill
+    }
+    return { d, tillIn }
+  }
+
+  scenario('三種幣別各有自己的鈔票與硬幣', ({ then, and }) => {
+    then('日圓：一萬、五千、千圓；五百、百、五十、十、五、一圓', () => { expect(CASH.JPY.all).toEqual([10000, 5000, 1000, 500, 100, 50, 10, 5, 1]) })
+    and('台幣：千元、五百、百元；五十、十、五、一元', () => { expect(CASH.NTD.all).toEqual([1000, 500, 100, 50, 10, 5, 1]) })
+    and('美元：20、10、5、1 元；25、10、5、1 分（用分記）', () => { expect(CASH.USD.all).toEqual([2000, 1000, 500, 100, 25, 10, 5, 1]) })
+    and('抽屜裡的格子就是那種錢的，不混別國的', () => { for (const cur of CURRENCIES) expect(kindsIn(openingFloat(cur))).toEqual(CASH[cur].all) })
+  })
+
+  scenario('同一筆 NT$680 的帳，三種幣別各付各的錢', ({ then, and }) => {
+    const paid = (cur: Currency) => { const due = unitsOf(680, cur), d = openingFloat(cur); return { due, more: drawerTotal(payCash(d, due, tenderOf(due, 5, cur))) - drawerTotal(d) } }
+    then('帳單是 ¥3,238、NT$680、US$20.61', () => { expect(CURRENCIES.map((c) => cashText(paid(c).due, c))).toEqual(['NT$680', '¥3,238', 'US$20.61']) })
+    and('抽屜剛好多了那麼多：找的零錢都湊得出來', () => { for (const c of CURRENCIES) { const p = paid(c); expect(p.more, c).toBe(p.due) } })
+    and('換回帳上的台幣，三種都是 680（差不到 1 元）', () => {
+      for (const c of CURRENCIES) expect(Math.abs(overFloat(deposit(openingFloat(c), unitsOf(680, c))) - 680), c).toBeLessThanOrEqual(1)
+    })
+  })
+
+  scenario('客人給的錢：往上湊整張鈔票，三個人裡有一個連零錢也湊', ({ then, and }) => {
+    then('給的都不少於帳單，差最多一張大鈔', () => {
+      for (const cur of CURRENCIES) for (let id = 1; id < 300; id++) {
+        const due = unitsOf(355 + id * 7, cur), t = tenderOf(due, id, cur)
+        expect(t, `${cur} ${due}`).toBeGreaterThanOrEqual(due)
+        expect(t - due, `${cur} ${due}`).toBeLessThanOrEqual(CASH[cur].notes[0] + 100)
+      }
+    })
+    and('連零錢也湊的那些人，找回去的零錢比較整（¥3,238 給 ¥4,038，找 ¥800）', () => {
+      const some = Array.from({ length: 300 }, (_, id) => tenderOf(3238, id, 'JPY') - 3238)
+      const round = some.filter((x) => x % 100 === 0).length
+      expect(round).toBeGreaterThan(60)
+      expect(round).toBeLessThan(150)
+    })
+  })
+
+  scenario('營業中換顯示的幣別：抽屜換成那種錢，收進來的一樣多', ({ given, then, and }) => {
+    given('用台幣做了一晚生意的抽屜', (w) => { w.n = night('NTD') })
+    then('換成日圓、美元：都是找零加上那晚收的（差不到 1 元）', (w) => {
+      for (const cur of ['JPY', 'USD'] as const) {
+        const d = changeTill(w.n.d, cur)
+        expect(d.cur).toBe(cur)
+        expect(Math.abs(overFloat(d) - w.n.tillIn), cur).toBeLessThanOrEqual(1)
+        for (const k of smallOf(cur)) expect(d[k], `${cur} ${k}`).toBeGreaterThanOrEqual(floatOf(cur)[k])
+      }
+    })
+    and('轉一圈換回台幣，還是一樣多', (w) => { expect(Math.abs(overFloat(changeTill(changeTill(changeTill(w.n.d, 'JPY'), 'USD'), 'NTD')) - w.n.tillIn)).toBeLessThanOrEqual(1) })
+    and('同一種幣別就原封不動', (w) => { expect(changeTill(w.n.d, 'NTD')).toBe(w.n.d) })
+  })
+
+  scenario('打烊後一格一格收回找零：帳上收進來的，跟進抽屜的對得起來', ({ then, and }) => {
+    const counted = (cur: Currency) => {
+      const { d, tillIn } = night(cur)
+      let drawer = d, till = 0
+      for (const k of kindsIn(d)) { const r = settleKind(drawer, k); drawer = r.drawer; till += r.amount }
+      return { d, drawer, till, tillIn }
+    }
+    then('每一格收完就是找零，一格一格加起來等於一次收完的', () => {
+      for (const cur of CURRENCIES) { const c = counted(cur); expect(tillSettled(c.drawer), cur).toBe(true); expect(c.till, cur).toBe(overFloat(c.d)) }
+    })
+    and('跟客人付的帳差不到幾塊錢（日圓、美分的零頭），收好時把這幾塊錢抹平', () => {
+      for (const cur of CURRENCIES) {
+        const c = counted(cur), b = evenTill({ till: c.till, tillIn: c.tillIn })
+        expect(Math.abs(c.till - c.tillIn), cur).toBeLessThanOrEqual(5)
+        expect(b.till, cur).toBe(b.tillIn)
+      }
+    })
+    and('差很多的不是零頭（以前的存檔），不去動它', () => { expect(evenTill({ till: 0, tillIn: 897 })).toEqual({ till: 0, tillIn: 897 }) })
+    and('按「取出營收」：拿走營收，留下找零那麼多，湊不出來的零頭（不到一張小鈔）也留著', () => {
+      for (const cur of CURRENCIES) {
+        const { d } = night(cur), r = takeTakings(d), left = drawerTotal(r.drawer) - drawerTotal(openingFloat(cur)), notes = CASH[cur].notes
+        expect(left, cur).toBeGreaterThanOrEqual(0)
+        expect(left, cur).toBeLessThan(notes[notes.length - 1])
+        expect(r.amount + overFloat(r.drawer), cur).toBe(overFloat(d))
+      }
     })
   })
 })

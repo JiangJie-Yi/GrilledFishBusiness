@@ -1,11 +1,12 @@
 import { memo, useEffect, useState } from 'react'
 import type { Lang } from '@/data/i18n'
 import { tl } from '@/data/i18n'
-import { drawerTotal, takeTakings, type Denom, type DrawerCash } from '@/game/money/till'
+import { drawerTotal, drawerWorth, takeTakings, type Denom, type DrawerCash } from '@/game/money/till'
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { useEsc } from '@/ui/kit/useEsc'
 import { Glyph } from '@/ui/art/GameIcons'
-import { money } from '@/data/currency'
+import { money, type Currency } from '@/data/currency'
+import { CASH, cashName, cashText, faceText, unitsOf } from '@/data/cash'
 
 /**
  * The till's own panel (item 366, the owner's, 2026-11-19: 「收銀櫃的錢要另外畫個介面，可以與總金額結合」): opened from the till's chip beside
@@ -15,16 +16,11 @@ import { money } from '@/data/currency'
  * room does); the day's takings out, leaving the float for change, or all of it; and the day so far as the closing sheet will reckon it.
  */
 
-/** the notes' and the coins' looks, as the room's (shops/grill/Cash): the 2024 series' colours, the coins' metals */
-const NOTE_LOOK: Record<number, { paper: string; ink: string }> = {
-  10000: { paper: '#e2d6b4', ink: '#5e4a26' }, 5000: { paper: '#ddd0e6', ink: '#5a3d7c' }, 1000: { paper: '#cfdcea', ink: '#2e4d78' },
-}
-const COIN_LOOK: Record<number, { base: string; edge: string; hole?: boolean }> = {
-  500: { base: '#d6bd6c', edge: '#8c7634' }, 100: { base: '#dcdedf', edge: '#96989a' }, 50: { base: '#d6d8da', edge: '#8c8e90', hole: true },
-  10: { base: '#c4794c', edge: '#7e4624' }, 5: { base: '#d6b65c', edge: '#8e7230', hole: true }, 1: { base: '#e4e6e7', edge: '#9a9c9e' },
-}
-const NOTES: Denom[] = [10000, 5000, 1000]
-const COINS: Denom[] = [500, 100, 50, 10, 5, 1]
+/** (item 1978, the owner's 「每當切換幣值時它是會變動的(美、台、日幣，面額大小及實際樣式)」) the money's own pictures, the room's notes and coins small (scripts/
+ * cash-art.mjs's sheet: the notes down its left side, four places, the coins down its right, six and a half; it was a patch of colour and a disc): a note's
+ * or a coin's place on the sheet, whatever size it's shown at */
+const sheetOf = (cur: Currency) => `url(${import.meta.env.BASE_URL}textures/cash-${cur}.webp)`
+const placed = (i: number, coin: boolean) => (coin ? `98.214% ${(i * 64) / 3.52}%` : `0 ${(i * 100) / 3}%`)
 
 /** the day so far, as the closing sheet reckons it (App's, from the books at the opening): null before the shop's opened */
 export type TillDay = { from: string; revenue: number; cashIn: number; taken: number; spent: number; profit: number } | null
@@ -51,35 +47,31 @@ export const TillPanel = memo(function TillPanel({ lang, open, cash, read, locke
   useEsc(open, onClose)
   if (!open) return null
   const t3 = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
-  const inTill = drawerTotal(d), total = Math.max(0, cash) + inTill
-  const takings = takeTakings(d).amount
+  const inTill = drawerWorth(d), total = Math.max(0, cash) + inTill
+  // (item 1978: what's in the drawer to the yen or the cent, as its pieces add up; the books' NT$ of it shown in yen came out a yen or two off)
+  const held = drawerTotal(d), takings = held - drawerTotal(takeTakings(d).drawer), inside = cashText(held, d.cur)
   const share = total > 0 ? Math.max(0, cash) / total : 1
-  const face = (k: Denom) => k.toLocaleString()
+  const { notes, coins } = CASH[d.cur]
   const slot = (k: Denom, coin: boolean) => {
-    const n = d[k], sum = n * k
+    const n = d[k], sum = cashText(n * k, d.cur), name = cashName(lang, k, d.cur)
     const tip = shut ? t3('抽屜上鎖了：到收銀機轉一下鑰匙', '引き出しに鍵：レジで鍵を回す', 'The drawer is locked: turn its key at the till')
-      : n ? t3(`點一下取出 ${money(sum)}，加進手上現金`, `クリックで ${money(sum)} を取り出し、手元の現金へ`, `Click to take ${money(sum)} into the cash in hand`)
-        : t3('這格是空的', 'この仕切りは空', 'This one is empty')
+      : n ? t3(`${name}：點一下取出 ${sum}，加進手上現金`, `${name}：クリックで ${sum} を取り出し、手元の現金へ`, `${name}: click to take ${sum} into the cash in hand`)
+        : t3(`${name}：這格是空的`, `${name}：この仕切りは空`, `${name}: none in here`)
+    // (a pile of the note, its edges showing under the top one as there are more; a heap of the coin, up to three)
+    const pics = coin ? Math.min(3, Math.ceil(n / 6)) || 1 : 1, under = coin ? 0 : Math.min(3, Math.max(0, n - 1))
+    const pic = { backgroundImage: sheetOf(d.cur), backgroundPosition: placed((coin ? coins : notes).indexOf(k), coin) }
     return (
       <button key={k} type="button" className={`till-slot ${coin ? 'is-coin' : 'is-note'}${n ? '' : ' is-empty'}`} disabled={!n || shut} title={tip}
         onClick={() => onTake(k)}>
         <span className="till-art" aria-hidden="true">
-          {coin ? (
-            // (a heap of the coin, up to three showing, more as there are more)
-            Array.from({ length: Math.min(3, Math.ceil(n / 6)) }, (_, i) => (
-              <i key={i} className={COIN_LOOK[k].hole ? 'has-hole' : ''} style={{ background: `radial-gradient(circle at 38% 34%, #fff8 0 18%, ${COIN_LOOK[k].base} 46%, ${COIN_LOOK[k].edge} 100%)`,
-                translate: `${(i - 1) * 7}px ${-i * 3}px` }} />
-            ))
-          ) : (
-            // (a stack of the note, its colour, a few edges showing under the top one as there are more)
-            <i style={{ background: NOTE_LOOK[k].paper, color: NOTE_LOOK[k].ink, boxShadow: Array.from({ length: Math.min(4, Math.max(0, n - 1)) }, (_, j) => `${j + 1}px ${(j + 1) * 2}px 0 -0.5px ${NOTE_LOOK[k].ink}55`).join(', ') || 'none' }}>
-              <b>{face(k)}</b>
-            </i>
-          )}
+          {Array.from({ length: pics }, (_, i) => (
+            <i key={i} style={coin ? { ...pic, translate: `${(i - (pics - 1) / 2) * 8}px ${(pics - 1) * 1.5 - i * 3}px` }
+              : { ...pic, filter: Array.from({ length: under }, () => 'drop-shadow(0 1px 0 #fbf4e2) drop-shadow(0 1px 0 #8f8064)').join(' ') || undefined }} />
+          ))}
         </span>
-        {coin && <b className="till-face">{face(k)}</b>}
+        <b className="till-face">{faceText(k, d.cur)}</b>
         <em className="till-n">×{n}</em>
-        <small className="till-sum">{money(sum)}</small>
+        <small className="till-sum">{sum}</small>
       </button>
     )
   }
@@ -93,28 +85,28 @@ export const TillPanel = memo(function TillPanel({ lang, open, cash, read, locke
       {/* (all the money, and the share of it in hand and in the till) */}
       <div className="till-total">
         <span>{t3('總資金', '総資金', 'All the money')}</span>
-        <b className="money">{money(total)}</b>
+        <b className="money">{cashText(unitsOf(Math.max(0, cash), d.cur) + held, d.cur)}</b>
       </div>
       <div className="till-bar" aria-hidden="true"><i style={{ width: `${(share * 100).toFixed(1)}%` }} /></div>
       <p className="till-split">
         <span className="is-cash" title={t3('可以拿來付錢的現金（採買、薪水、房租）', '支払いに使える現金（仕入れ・給料・家賃）', 'Cash to pay with (stock, wages, rent)')}>
           {t3('手上現金', '手元の現金', 'In hand')} <b>{money(cash)}</b></span>
         <span className="is-till" title={t3('付現的客人付的錢在抽屜裡，取出來才能用', '現金払いの代金は引き出しの中、取り出すと使える', "Cash customers' money, in the drawer till it's taken out")}>
-          {t3('收銀機裡', 'レジの中', 'In the till')} <b>{money(inTill)}</b></span>
+          {t3('收銀機裡', 'レジの中', 'In the till')} <b>{inside}</b></span>
       </p>
       {/* (the drawer as it is in the room: the notes behind, the coins in front) */}
       <div className={`till-tray${shut ? ' is-locked' : ''}`}>
-        <div className="till-notes">{NOTES.map((k) => slot(k, false))}</div>
-        <div className="till-coins">{COINS.map((k) => slot(k, true))}</div>
+        <div className="till-notes" style={{ gridTemplateColumns: `repeat(${notes.length}, 1fr)` }}>{notes.map((k) => slot(k, false))}</div>
+        <div className="till-coins" style={{ gridTemplateColumns: `repeat(${coins.length}, 1fr)` }}>{coins.map((k) => slot(k, true))}</div>
         {shut && <p className="till-lock">{t3('抽屜上鎖了：到收銀機轉一下鑰匙', '引き出しに鍵：レジで鍵を回す', 'Locked: turn its key at the till')}</p>}
       </div>
       <div className="till-acts">
         <button type="button" disabled={shut || takings <= 0} onClick={onTakings}
           title={t3('把開店零錢以外的錢取出來（從大鈔先拿，零錢留著找）', '釣り銭準備金を残して取り出す（大きいお札から）', 'Take out all but the float (the big notes first, the change left)')}>
-          <Glyph id="coin" size={14} />{t3('取出營收', '売上を回収', 'Take the takings')} <b>{money(takings)}</b></button>
+          <Glyph id="coin" size={14} />{t3('取出營收', '売上を回収', 'Take the takings')} <b>{cashText(takings, d.cur)}</b></button>
         <button type="button" disabled={shut || inTill <= 0} onClick={onAll}
           title={t3('連找零的零錢一起全部取出', '釣り銭も含めて全部取り出す', 'Everything, the change too')}>
-          <Glyph id="coins" size={14} />{t3('全部取出', '全部取り出す', 'Take it all')} <b>{money(inTill)}</b></button>
+          <Glyph id="coins" size={14} />{t3('全部取出', '全部取り出す', 'Take it all')} <b>{inside}</b></button>
       </div>
       {/* (the day so far, as the closing sheet will have it) */}
       <div className="till-day">
