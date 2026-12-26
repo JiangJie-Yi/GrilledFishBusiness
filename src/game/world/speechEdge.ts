@@ -49,13 +49,28 @@ export function fitShift(l: number, r: number, fl: number, fr: number) {
 /** (item 1983: the owner's shot of a server just in, her name over 「大家好～！」 cut in two by the screen's top) how long before the frame's top
  * would cut it off a bubble goes beside its speaker's head (s): its place is looked for every 0.15 s and it's eased there, and someone
  * walking up the screen took it out over the edge between two looks; the quickest anyone goes (px a second: a view swung round carries
- * everyone quicker, their bubbles left where they are); and how much room to spare (px) it goes back over their head with */
-const SOON = 0.25, QUICKEST = 400, SPARE = 12
+ * everyone quicker, their bubbles left where they are); and how much room to spare (px) it goes back over their head with, for how long (s)
+ * (item 1950: 12 px, and at once: the owner walked about from close behind him, his head by the screen's top, his words went beside it and
+ * back at each step and stop, eight times in 12 s) */
+const SOON = 0.25, QUICKEST = 400, SPARE = 60, BACK_S = 1.2
 /** whether a bubble over a head, its top at `t`, has no room there under the frame's top `ft`: 'cut' off by it now; 'soon', its speaker going
- * up the page `up` px a second, or, put beside them already (`beside`), with no room to spare yet to go back; '' room enough */
-export function noRoomOver(t: number, up: number, ft: number, beside: boolean): '' | 'soon' | 'cut' {
+ * up the page `up` px a second, or, put beside them already (`beside`), with no room to spare yet to go back; 'held', beside them still, the
+ * room to spare only there for `roomy` s; '' room enough */
+export function noRoomOver(t: number, up: number, ft: number, beside: boolean, roomy = Infinity): '' | 'soon' | 'cut' | 'held' {
   if (t < ft) return 'cut'
-  return t - clamp(up, 0, QUICKEST) * SOON < ft + (beside ? SPARE : 0) ? 'soon' : ''
+  if (t - clamp(up, 0, QUICKEST) * SOON < ft + (beside ? SPARE : 0)) return 'soon'
+  return beside && roomy < BACK_S ? 'held' : ''
+}
+
+/** (item 1950) how high over their feet someone's words hang: `usual` (their figure's own measure), well over them, as the room's views have them,
+ * small; in the owner's view from behind him, him and whoever's by him there, that's far over their heads on the screen and off its top, the tail
+ * pointing at nothing: with the camera `near` them right over their `crown` (the world's: how tall they are, cap and all), by `over` for each unit
+ * it's off, some 20 px on the screen however near it is; as ever `far` off */
+export const HANG = { usual: 1.62, crown: 1.9, over: 0.022, near: 5, far: 9 } as const
+/** that for one `d` off the camera (world), their figure drawn `scale` its own size; in its own measure */
+export function hangOver(d: number, scale: number, usual: number = HANG.usual) {
+  const low = Math.min(usual, (HANG.crown + HANG.over * d) / scale)
+  return low + (usual - low) * clamp((d - HANG.near) / (HANG.far - HANG.near), 0, 1)
 }
 
 /** a bubble put (placeBy): its box's left and top; the move off its first place that took it there; its tail's root along its side, px

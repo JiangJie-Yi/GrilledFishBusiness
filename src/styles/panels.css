@@ -93,9 +93,17 @@
 
 .hover-tip .tool-tag small {
   max-width: 100%;
-  overflow-wrap: break-word;
-  word-break: break-word;
+  /* (item 1984: one too long for a line on two of a length, broken after a comma or a stop, as the stage's notice is: it was broken wherever
+     the first line was full, a single character left alone on the second) */
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   text-align: center;
+}
+
+/* (a Japanese one is broken between its phrases, as the review's story is: few of them have a comma to be broken at) */
+.hover-tip:lang(ja) .tool-tag small {
+  word-break: auto-phrase;
 }
 
 .hover-tip .tool-tag small.tip-act {

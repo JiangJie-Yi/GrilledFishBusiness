@@ -4,6 +4,7 @@
 import * as THREE from 'three'
 import type { Rect } from '@/game/kitchen/kitchenPath'
 import { BESIDE, type HandWay } from '@/game/staff/gateHands'
+import { piecesBy, type Near } from '@/game/staff/keptOff'
 import { besideFelt, besideWay, drawnFor, evenly, lengthOf, roomBeside, roomFelt, roomOn, roomyWay, type Girth } from '@/game/staff/roomyWay'
 import { keep } from '@/game/system/hotKeep'
 import { BAR_GATES, BOSS_BED, COOK_NOTCH, GRILL_COUNTERS, GRILL_SCALE, gateOf, kitchenOf } from '@/shops/grill/bar'
@@ -13,21 +14,26 @@ type P = [number, number]
 export const OWNER_WAY: {
   /** what stands on the kitchen's floor as he goes by it (along the first counter and across it, as GuestBar3D's kitchenBlocks has them) */
   solids: Rect[]
+  /** (item 1950) the same, each just as it stands: what he's walked by with the keys */
+  stand: Rect[]
   /** the last way laid, as his hands go by it */
   hands: HandWay | null
-} = keep(import.meta.hot, 'OWNER_WAY', { solids: [], hands: null })
+} = keep(import.meta.hot, 'OWNER_WAY', { solids: [], stand: [], hands: null })
 
 /**
  * What stands on the kitchen's floor, for him, from the crew's (`solids`, each as it really stands): the cook table (which of them, and its two corners
- * as marked) open where his notch is cut into it; `more`: what only he's wide enough to go into (the bin under the used skewers' bucket)
+ * as marked) open where his notch is cut into it; `more`: what only he's wide enough to go into (the bin under the used skewers' bucket), `by` so much
+ * wider all round than it is
  */
-export function ownerSolids(solids: readonly Rect[], table: number, c0: P, c1: P, more: readonly Rect[]) {
+export function ownerSolids(solids: readonly Rect[], table: number, c0: P, c1: P, more: readonly (Rect & { by?: number })[]) {
   const { along: [a0, a1], lay: [l0, l1] } = COOK_TABLE, notch = COOK_NOTCH
   const box = (al0: number, la0: number, al1: number, la1: number): Rect => {
     const x = [al0, al1].map((a) => c0[0] + ((c1[0] - c0[0]) * (a - a0)) / (a1 - a0)), z = [la0, la1].map((l) => c0[1] + ((c1[1] - c0[1]) * (l - l0)) / (l1 - l0))
     return { x0: Math.min(...x), z0: Math.min(...z), x1: Math.max(...x), z1: Math.max(...z) }
   }
-  OWNER_WAY.solids = [...solids.filter((_, i) => i !== table), box(a0, l0, notch.along[0], l1), box(notch.along[1], l0, a1, l1), box(notch.along[0], l0, notch.along[1], notch.lay[0]), ...more]
+  const own = [...solids.filter((_, i) => i !== table), box(a0, l0, notch.along[0], l1), box(notch.along[1], l0, a1, l1), box(notch.along[0], l0, notch.along[1], notch.lay[0])]
+  OWNER_WAY.solids = [...own, ...more]
+  OWNER_WAY.stand = [...own, ...more.map(({ x0, z0, x1, z1, by = 0 }) => ({ x0: x0 + by, z0: z0 + by, x1: x1 - by, z1: z1 - by }))]
 }
 
 /** how wide he is (the bar's units): 0.70 m with his hands at his sides (they reach 0.68, his head 0.62); with them drawn in, 0.43 at a counter's edge
@@ -88,6 +94,8 @@ const lineT = (s: number) => {
   }
   return NaN
 }
+/** (item 1950) the same, the world's metres, held at its ends' past them: where he's kept to, walked through it by the keys */
+export const sideLine = (inward: number) => lineT(Math.min(LANE.in, Math.max(-LANE.out, inward / GRILL_SCALE))) * GRILL_SCALE
 /** whether a place is on such a gate's lane */
 const onLane = (L: Lane, p: P) => Math.abs(laneT(L, p) - lineT(laneS(L, p))) < 0.005
 /**
@@ -162,6 +170,19 @@ export function ownerTurn(turn: THREE.Vector3, to: THREE.Vector3): THREE.Vector3
   const { solids } = OWNER_WAY
   if (!solids.length) return turn
   return unflat(roomOn(flat(turn), flat(to), solids, GIRTH.free)).setY(turn.y)
+}
+
+/** (item 1950) the kitchen's edges, as pieces: the bars' cook's faces and its walls (its gates' doorways in them too: walked through one, he's kept to its line) */
+let edges: Rect[] | null = null
+/** (item 1950) what stands in the kitchen, and its edges, within `r` of a place on its floor (the bar's frame), walked there by the keys: how far off each
+ * is (the bar's units), and the way straight off it, along the first counter (x) and across it (z), into `out`; how many. Nothing made */
+export function nearInKitchen(v: THREE.Vector3, r: number, out: Near[]) {
+  const c = GRILL_COUNTERS[0], x = v.x - c.at.x, z = v.z - c.at.z, a = x * c.along.x + z * c.along.z, l = x * c.lay.x + z * c.lay.z
+  if (!edges) {
+    const { along: [a0, a1], lay: [l0, l1] } = kitchenOf(GRILL_COUNTERS), F = 9
+    edges = [{ x0: a0 - F, z0: l0 - F, x1: a0, z1: l1 + F }, { x0: a1, z0: l0 - F, x1: a1 + F, z1: l1 + F }, { x0: a0 - F, z0: l0 - F, x1: a1 + F, z1: l0 }, { x0: a0 - F, z0: l1, x1: a1 + F, z1: l1 + F }]
+  }
+  return piecesBy(edges, a, l, r, out, piecesBy(OWNER_WAY.stand, a, l, r, out))
 }
 
 /** (item 1646) out on the floor, the shop's map's felt for beside his way every so far (the bar's units), a square half that across asked about each time */

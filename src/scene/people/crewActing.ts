@@ -67,12 +67,13 @@ const ROOTED_S = 0.25
 
 /** their body going with their hands and their feet this frame (before crewActs, which has it over the rest), `dt` s of the game's on: where a job has their hands, in the frame they stand
  * in (null: their own), and how far out they are to it (`on`, 0..1); that frame's place in the world (`at`, its elements); how free all of them is to go with it (`feet`, 0..1; none: from the
- * waist up only); how much of it there's to be (`much`) */
-export function crewFollows(k: CrewActing, a: THREE.Vector3 | null, b: THREE.Vector3 | null, on: number, at: ArrayLike<number>, feet: number, much: number, dt: number) {
+ * waist up only); how much of it there's to be (`much`). (Item 1963) `over`: how far they've got over a floor that goes by under them where they stand */
+export function crewFollows(k: CrewActing, a: THREE.Vector3 | null, b: THREE.Vector3 | null, on: number, at: ArrayLike<number>, feet: number, much: number, dt: number, over: { readonly x: number; readonly z: number } | null = null) {
   if (dt <= 0) return
-  const yaw = Math.atan2(at[8], at[10]), c = Math.cos(yaw), s = Math.sin(yaw), seen = Number.isFinite(k.px), dx = seen ? (at[12] - k.px) / dt : 0, dz = seen ? (at[14] - k.pz) / dt : 0
+  const px = at[12] + (over?.x ?? 0), pz = at[14] + (over?.z ?? 0)
+  const yaw = Math.atan2(at[8], at[10]), c = Math.cos(yaw), s = Math.sin(yaw), seen = Number.isFinite(k.px), dx = seen ? (px - k.px) / dt : 0, dz = seen ? (pz - k.pz) / dt : 0
   const round = seen ? Math.atan2(Math.sin(yaw - k.pyaw), Math.cos(yaw - k.pyaw)) / dt : 0
-  k.px = at[12]; k.pz = at[14]; k.pyaw = yaw
+  k.px = px; k.pz = pz; k.pyaw = yaw
   followHands(k.follow, a, b, on, much * (0.92 + 0.3 * k.busy), feet, dt)
   followFeet(k.follow, dx * s + dz * c, dx * c - dz * s, round, feet * much, dt)
 }

@@ -16,6 +16,31 @@ export function driveStep(k: DriveKeys, yaw: number, dt: number): { yaw: number;
   return { yaw: y, dx: Math.sin(y) * along, dz: Math.cos(y) * along }
 }
 
+// ---- seen from behind him (item 1950, the owner's 「老闆的鏡頭改成第三人稱」): W on into the picture, S out toward it, A and D to its sides, two of
+// them between; he turns to it by degrees and sets off as he comes round, and pulls up in a step as they're let go
+/** the way the keys would have him go, the camera looking `look` round (his frame's); none held, or only two against each other: null */
+export function headingOf(k: DriveKeys, look: number): number | null {
+  const on = (k.w ? 1 : 0) - (k.s ? 1 : 0), left = (k.a ? 1 : 0) - (k.d ? 1 : 0)
+  return on || left ? look + Math.atan2(left, on) : null
+}
+/** how he's going: his turn (radians a second) and his pace (units a second) */
+export type DriveGo = { spin: number; pace: number }
+/** the quickest he turns (radians a second), how directly he turns to it (1/s), how soon he's up to that (1/s); how soon he's walking, and stood */
+export const DRIVE_TOWARD = { turn: 8.5, to: 9, spin: 16, start: 7, stop: 11 }
+/** a frame of it, toward `want` (null: let go): his new facing and the step along it. Turned from where he's to go he turns first, on the spot,
+ * and walks as he comes round to it */
+export function driveToward(want: number | null, yaw: number, go: DriveGo, dt: number): { yaw: number; dx: number; dz: number } {
+  const D = DRIVE_TOWARD, off = want === null ? 0 : Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw))
+  go.spin += (Math.max(-D.turn, Math.min(D.turn, off * D.to)) - go.spin) * (1 - Math.exp(-D.spin * dt))
+  // (never on past it)
+  let by = go.spin * dt
+  if (want === null || by * off <= 0) { if (want === null || Math.abs(off) < 0.01) by = 0 } else if (Math.abs(by) > Math.abs(off)) by = off
+  const pace = want === null ? 0 : DRIVE.walk * Math.max(0, Math.min(1, (Math.cos(off) + 0.15) / 1.05))
+  go.pace += (pace - go.pace) * (1 - Math.exp(-(pace > go.pace ? D.start : D.stop) * dt))
+  const y = yaw + by
+  return { yaw: y, dx: Math.sin(y) * go.pace * dt, dz: Math.cos(y) * go.pace * dt }
+}
+
 /** from (x, z) by (dx, dz), where `ok` says he may stand: the whole step, else along x or along z alone (sliding along what's in his way,
  * as one walking into a wall at a slant does), else not at all */
 export function slide(x: number, z: number, dx: number, dz: number, ok: (x: number, z: number) => boolean): [number, number] {

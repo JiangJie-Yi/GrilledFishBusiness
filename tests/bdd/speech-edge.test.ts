@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { edgeOf, fitShift, noRoomOver, placeBy, toEdge } from '@/game/world/speechEdge'
+import { HANG, edgeOf, fitShift, hangOver, noRoomOver, placeBy, toEdge } from '@/game/world/speechEdge'
 
 // (a 1280 by 800 screen; the frame bubbles stay in, 6 px in from its edges; a two-line bubble (name and words), its tail 13 long)
 const W = 1280, H = 800, IN = 6, FL = IN, FT = IN, FR = W - IN, FB = H - IN
@@ -181,13 +181,48 @@ feature('畫面外的人說話，泡泡整個收進畫面裡（第 1797 項）',
       expect(noRoomOver(FT + 2, 0, FT, false)).toBe('')
       expect(noRoomOver(FT + 2, -200, FT, false)).toBe('')
     })
-    and('已經在旁邊的，要多出一點空間才回到頭上：不會來回跳', () => {
-      expect(noRoomOver(FT + 5, 0, FT, true)).toBe('soon')
-      expect(noRoomOver(FT + 30, 0, FT, true)).toBe('')
+    and('已經在旁邊的，要空出一截、而且空了一陣子才回到頭上（第 1950 項）', () => {
+      expect(noRoomOver(FT + 30, 0, FT, true)).toBe('soon')
+      expect(noRoomOver(FT + 80, 0, FT, true, 0.5)).toBe('held')
+      expect(noRoomOver(FT + 80, 0, FT, true, 2)).toBe('')
+    })
+    and('在上緣附近走走停停十二秒，不會在頭上、旁邊來回跳', () => {
+      let beside = false, turns = 0, short = -9, was = NaN
+      for (let t = 0; t < 12; t += LOOK) {
+        const top = FT + 35 + 45 * Math.sin((t * Math.PI * 2) / 1.7), none = noRoomOver(top, (was - top) / LOOK || 0, FT, beside, t - short)
+        was = top
+        if (none === 'cut' || none === 'soon') short = t
+        if ((none !== '') !== beside) { beside = !beside; turns++ }
+      }
+      expect(turns).toBeLessThanOrEqual(1)
     })
     and('轉鏡頭時大家在畫面上一起衝過去：離上緣遠的不動', () => {
       expect(noRoomOver(200, 5000, FT, false)).toBe('')
     })
+  })
+
+  scenario('從老闆背後貼近看（第 1950 項）：他說的話就掛在他頭頂上，三行字也放得下，不是遠遠飄在畫面最上緣', ({ given, then, and }) => {
+    // (his figure's own measure into the world's; his neck, that the camera's round; how tall the screen is by how far off it's seen, the lens 48 degrees; three lines, name and all)
+    const S = 1.68, NECK = 1.41, CAP = 1.9, LENS = Math.tan((24 * Math.PI) / 180), LINES = 75
+    /** how far down the page a point `y` over his feet is, the camera `arm` off his neck and looking `down` */
+    const page = (y: number, arm: number, down: number) => H / 2 - (((y - NECK) * Math.cos(down)) / (arm - (y - NECK) * Math.sin(down)) / LENS) * (H / 2)
+    /** and how far off the camera the middle of him is */
+    const off = (arm: number, down: number) => Math.hypot(arm * Math.cos(down), NECK + arm * Math.sin(down) - S)
+    given('鏡頭從滾輪拉到最近到平常的距離、從略低於平視到往下看', (w) => { w.at = [1.9, 2.4, 3.2, 4.4].flatMap((arm) => [-0.1, 0.1, 0.3, 0.46].map((down) => [arm, down])) })
+    then('三行字的泡泡整個在畫面裡', (w) => {
+      for (const [arm, down] of w.at) expect(page(hangOver(off(arm, down), S) * S, arm, down) - TAIL - LINES, `${arm} ${down}`).toBeGreaterThanOrEqual(FT)
+    })
+    and('掛的地方就在他頭頂上，遠近都差不多高（照原本的高度會離一個頭以上，拉近時還在畫面外）', (w) => {
+      for (const [arm, down] of w.at) {
+        const gap = (y: number) => page(CAP, arm, down) - page(y * S, arm, down)
+        expect(gap(hangOver(off(arm, down), S)), `${arm} ${down}`).toBeGreaterThan(12)
+        expect(gap(hangOver(off(arm, down), S)), `${arm} ${down}`).toBeLessThan(32)
+        expect(gap(HANG.usual), `${arm} ${down}`).toBeGreaterThan(140)
+      }
+      expect(page(HANG.usual * S, 1.9, 0.46)).toBeLessThan(0)
+    })
+    and('他出去做事時換一個大小不同的人偶，也一樣掛在頭頂上', () => { for (const s of [1.4, S, 2]) expect(hangOver(3, s) * s).toBeCloseTo(hangOver(3, 1.5) * 1.5, 6) })
+    and('離得遠的時候照原本的高度', () => { expect(hangOver(20, S)).toBe(HANG.usual) })
   })
 
   scenario('畫面中間的人說話：照舊在頭上，不受影響', ({ then }) => {
