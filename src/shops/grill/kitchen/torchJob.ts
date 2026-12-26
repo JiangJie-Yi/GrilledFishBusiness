@@ -2,11 +2,11 @@
  * (item 1562, the owner's 「然後烤台桌上增加噴燈，如果人多炭火生太慢，老闆或二廚會用噴燈加熱。」) The cassette torch's state, shared between those
  * who have a hand in it: kitchen/torch (it, its flame, who's sent for it: game/kitchen/torch's torchCall), Roasting (the owner's hands kept
  * from his round while he has it: CHEF_CARRY held with TORCH_KEY; the sticks on the bed, for where it's played), roasting/crewWalk (the
- * second cook's walk to the owner's place at the fire and back, his hands on it), app/domains/stage (the fire's heat catching faster under
- * its flame) and Roasting's coals (those under it kindling faster: torchKindle).
+ * second cook's walk to the owner's place at the fire and back, his hands on it) and Roasting's coals (lit where its flame meets them: `hitL`,
+ * game/kitchen/kindle; item 1943: charcoal doesn't light without it).
  */
 import * as THREE from 'three'
-import { kindleBoost, newPlayerTorch, type BedStick, type TorchHand } from '@/game/kitchen/torch'
+import { newPlayerTorch, type BedStick, type TorchHand } from '@/game/kitchen/torch'
 import { keep } from '@/game/system/hotKeep'
 
 /** what CHEF_CARRY holds while the owner has the torch: no piece's key, so his round takes nothing on or off the fire meanwhile (every hand
@@ -25,10 +25,15 @@ export const TORCH = keep(import.meta.hot, 'TORCH', {
   t: 0,
   /** how long (the shop's seconds) it's waited on its user's hands at the wait it's at (game/kitchen/torch's torchTick) */
   waited: 0,
+  /** (item 1943) how long it's been played on past its own spray, the sticks under it not red enough yet (torchTick's `more`) */
+  more: 0,
+  /** (item 1943) the charcoal on the hearth's to be lit though the doors are shut (Roasting's lightUp: the evening's fire; runSelfGrill: the owner's own fish): he's at his fire
+   * for it (staff/Boss); `kindling`: this use is to light a cold hearth */
+  light: false, kindling: false,
   /** seconds (the shop's) since it was last put back (Infinity: not yet today) */
   since: Infinity,
-  /** its flame on the coals just now (from half a flame, and reaching them): the bed catches faster (stage's heat) and glows up faster (Roasting) */
-  heating: false,
+  /** its flame on the coals just now (from half a flame, and reaching them), and how strong (0 .. 1): the sticks there catch (Roasting) */
+  heating: false, flame: 0,
   /** the skewers on the fire or waiting for it (Roasting's, each frame): 單多 */
   load: 0,
   /** the sticks of charcoal on the bed (Roasting's own list, never copied; its frame's): where the flame's played (game/kitchen/torch's coldSpot) */
@@ -59,10 +64,3 @@ export const TORCH = keep(import.meta.hot, 'TORCH', {
   uses: { owner: 0, second: 0 },
 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __torch: TORCH })
-
-/** how much faster a stick lying at (x, z) (the Roasting frame: the sticks' own, as Roasting has them) kindles just now: 1, or more under
- * the torch's flame (game/kitchen/torch's kindleBoost, by how far it lies from where the flame meets the bed) */
-export function torchKindle(x: number, z: number) {
-  if (!TORCH.heating || !TORCH.hits) return 1
-  return kindleBoost(Math.hypot(x - TORCH.hitL.x, z - TORCH.hitL.z))
-}

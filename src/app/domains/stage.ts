@@ -11,9 +11,11 @@ import { marketDay, pricesOn } from '@/game/money/market'
 import { getClock, useClock } from '@/ui/kit/clockStore'
 import { CLOSE_AT } from '@/game/world/hours'
 import { UI, tl, nameIn } from '@/data/i18n'
+import { SAVED, SAVED_FROM } from '@/app/saved'
 import { CHARCOAL } from '@/game/stock/supplies'
 import { FIRE_FLARE } from '@/shops/grill/bar'
-import { torchHeatStep } from '@/game/kitchen/torch'
+import { heatNow } from '@/game/kitchen/kindle'
+import { KINDLED } from '@/shops/grill/kitchen/kindled'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { dishOf, findItem, type Entry, partEn } from '@/data/recipes'
 import { type Dish as DishInfo, DISHES } from '@/data/menu'
@@ -24,6 +26,10 @@ import type { ShopCore } from '@/app/core/shop'
 import type { ChatCore } from '@/app/core/chat'
 import type { MoneyCore } from '@/app/core/money'
 import type { GuestsPart } from './guests'
+
+/** (item 1943) the fire a tab's taken up again with, its 3D view lost or the page loaded again by the dev server: burning on as it was (a visit begun from the last day's end: cold) */
+const KEPT_FIRE = SAVED_FROM.how === 'kept' ? undefined : SAVED?.fire
+if (KEPT_FIRE) KINDLED.share = KEPT_FIRE.share
 
 /** (shop closed) what can be tried out: the shop's own foods (at the grill not ready-made sets: sets are made up
  * from what's been worked out) */
@@ -62,10 +68,10 @@ export function useStage(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   }, [phone])
   // charcoal grill: burns down by itself at about the pace of real binchotan on a grill (a full bed lasts about an
   // hour and a half; a handful of fresh charcoal, 添炭, about a quarter of an hour more)
-  // the charcoal isn't lit to begin with: add charcoal to start the fire
+  // the charcoal isn't lit to begin with: charcoal laid, and the gas torch on it (item 1943: it lit itself)
   // (`fire`: what's on the bed, 0..1 (fanned, up to 1.2): charcoal put on goes straight on it, it burns down, it's doused; `heat`: the fire's
-  // heat, rising toward it as fresh charcoal catches (game/economy's heatStep), what the food's cooked by, the gauge shows, the coals glow by)
-  const fire = useRef(0)
+  // heat, as much of that as is lit (item 1943: by its own sticks, game/kitchen/kindle), what the food's cooked by, the gauge shows, the smoke and the hood go by)
+  const fire = useRef(KEPT_FIRE?.bed ?? 0)
   const heat = useRef(0)
   // (item 1858: one hearth, one fire: lit before the doors open, it's the evening's; it was kept apart, the shop's own cold at every opening with the same sticks lying on it)
   /** the fire put out once the shop's shut up for the night (item 270, the owner's: 「這有點誇張都關店了」: it burned on, red, all night): down to
@@ -76,9 +82,12 @@ export function useStage(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
       // (item 1858: lit for an evening the shop never opened, it's put out as that night ends)
       const m = getClock().minute
       if (space === 'closed' && fire.current > 0 && m >= CLOSE_AT && m < CLOSE_AT + 5) dousing.current = true
-      fire.current = Math.max(0, fire.current - FIRE_BURN_PER_TICK * GAME_SPEED.value - (dousing.current ? 0.005 : 0))
-      // (item 1562: under the kitchen's cassette torch's flame, what's on the bed catches faster: game/kitchen/torch's torchHeatStep)
-      heat.current = torchHeatStep(heat.current, fire.current, 0.2 * GAME_SPEED.value, TORCH.heating)
+      if (TORCH.heating) dousing.current = false
+      // (item 1943: only what's lit burns down; and what never caught is charcoal still, on the bed for tomorrow, the rest of it put out)
+      const least = dousing.current ? Math.min(fire.current, KINDLED.fresh * coalCharge(1).boost) : 0
+      fire.current = Math.max(least, fire.current - FIRE_BURN_PER_TICK * GAME_SPEED.value * KINDLED.share - (dousing.current ? 0.005 : 0))
+      heat.current = heatNow(fire.current, KINDLED.share)
+      KINDLED.out = dousing.current; KINDLED.bed = fire.current
       setFireGauge(heat.current, fire.current)
     }, 200)
     return () => window.clearInterval(id)
@@ -99,8 +108,8 @@ export function useStage(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     }
     const { boost } = coalCharge(sticks ?? STICKS_PER_PORTION, byHand)
     dousing.current = false
-    // (the flames up for a few seconds as it catches: tall lighting a cold bed, less over one already burning (item 276))
-    FIRE_FLARE.catch = Math.max(FIRE_FLARE.catch, fire.current < 0.1 ? 1 : 0.5)
+    // (the flames up for a few seconds as it catches over what's burning (item 276); none on a cold hearth: they come as it's lit (item 1943: Roasting))
+    if (heat.current > 0.05) FIRE_FLARE.catch = Math.max(FIRE_FLARE.catch, 0.5)
     fire.current = afterCharcoal(fire.current, boost)
     setFireGauge(heat.current, fire.current)
     return true
@@ -109,7 +118,7 @@ export function useStage(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   // (by the screen's size: a tablet, touch screen or not, keeps the 3D grill)
   const flatGrill = phone && !!dish.roast
   const sceneOffFire = (n: number, now: number) => { offFire.current = n; loose.current = now }
-  const sceneNotice = (what: 'notCooked' | 'burnt' | 'waste' | 'fireFull' | 'offTable' | 'heapFull' | 'needSkewer' | 'binBurnt') => say(what === 'fireFull' ? UI[lang].fireFull(FIRE_CAPACITY) : UI[lang][what])
+  const sceneNotice = (what: 'notCooked' | 'burnt' | 'waste' | 'fireFull' | 'offTable' | 'heapFull' | 'needSkewer' | 'binBurnt' | 'coldCoal') => say(what === 'fireFull' ? UI[lang].fireFull(FIRE_CAPACITY) : UI[lang][what])
   const sceneOrder = (id: string, guest?: number, reuse = false) => {
     const ok = changeQty(id, 1, reuse)
     // (a customer's side (the miso soup or the sake with their dishes) on their bill, at its price, as their dishes are: paid at the till as

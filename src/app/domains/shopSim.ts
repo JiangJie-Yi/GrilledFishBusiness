@@ -22,6 +22,7 @@ import { effective, workFatigue, tireNow, activityOf, restPerHour, isTired } fro
 import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
 import { autoWants, dutyOf, dutyWants, worksOn } from '@/game/staff/shifts'
 import { TILL_STATE, UTILITY, METER_LIVE, SINK, DRAIN_FLOW, TOILETS, CUBBY_OPEN, GRILL_SEATS, tissuesAt, setTissues } from '@/shops/grill/bar'
+import { KINDLED } from '@/shops/grill/kitchen/kindled'
 import { crewChatTick } from '@/shops/grill/staff/crewTalk'
 import { closedArrive, closedTick } from '@/shops/grill/staff/closedTalk'
 import { arrivalsOf, talkersOf } from '@/game/staff/commute'
@@ -381,7 +382,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       // (and the toilets' washstand taps, turned on by hand and left running)
       for (const w of [TOILETS.m, TOILETS.f]) if (w.tap) { uses.wcTap = (uses.wcTap ?? 0) + k; pour(DRAIN_FLOW, 'wcTap', k / 60) }
       // (and the power drawn over the tick's k minutes of the game's clock (item 210: drawn over k seconds, a sixtieth of it))
-      const on = { open: aiRef.current.ai, lights: getLights().on, door: getLights().door, wcM: getLights().wc.m, wcF: getLights().wc.f, fire: fire.current > 0, music: !getBgmOff(), hood: AIR.hood, fan: FAN.speed,
+      const on = { open: aiRef.current.ai, lights: getLights().on, door: getLights().door, wcM: getLights().wc.m, wcF: getLights().wc.f, fire: KINDLED.bed * KINDLED.share > 0.02, music: !getBgmOff(), hood: AIR.hood, fan: FAN.speed,
         freezerSet: FREEZER_TEMP.set, freezerOpen: FREEZER.open, fridgeOpen: CUBBY_OPEN.left || CUBBY_OPEN.right }
       const drawn = energyOver(k * 60, on)
       const m = meterAdd(meterRef.current, drawn, uses)

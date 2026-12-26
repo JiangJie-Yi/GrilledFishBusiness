@@ -11,9 +11,12 @@
  * salt beside it), his body turned a little off it (the can off to his right); the trigger squeezed (its click, the gas catching), the
  * flame held on them a few seconds, the nozzle drawn slowly over them, the body leant a little back from the heat; let go, the nozzle up, a
  * step back, only then lowered and turned the way it lay, laid back in its place (let go of only once it's over it), rocking a moment on
- * its round can. Under its flame the bed catches TORCH_CATCH times as fast (app/domains/stage) and the sticks it's on glow up faster
- * (Roasting's torchKindle, the nearer the faster), where it plays a red-hot spot with a few sparks off it, the hearth's own flames up a
- * little (FIRE_FLARE) and its firelight with them: no light of its own.
+ * its round can. The sticks under its flame go red where it meets them (Roasting's coals, game/kitchen/kindle), a red-hot spot there with a few sparks off it, the
+ * hearth's own flames up a little (FIRE_FLARE) and its firelight with them: no light of its own.
+ *
+ * (item 1943, the owner's 「木炭放下去，連噴燈都沒用就燃了?」) and charcoal doesn't light but by it: laid on a cold hearth it's black till somebody plays this on it. The kitchen does that
+ * too, whatever the crowd: the evening's fire before the doors open, the owner's own fish, a hearth gone out; from one black stick on to the next, till a few are red and the rest catch from
+ * those.
  *
  * Its flame (a blue cone in an orange tongue, one geometry, its colours and their fading in its points; drawn over what's behind it, not
  * added to it: over the white salt an added flame was white on white) as long as it takes to meet the bed (FLAME_MAX at the most), and the
@@ -29,7 +32,7 @@ import { useGLTF } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { tl, type Lang } from '@/data/i18n'
-import { clickTorch, CLICK_AT, newPlayerTorch, playerHas, stepPlayerTorch, TORCH_COOL_S, TORCH_USE_S, beatAt, coldSpot, flameOf, torchBeat, torchBody, torchCall, torchHeats, torchPose, torchSweep, torchTick, type TorchBeatNow,
+import { clickTorch, CLICK_AT, newPlayerTorch, nextSpot, playerHas, stepPlayerTorch, TORCH_COOL_S, TORCH_LIT, TORCH_USE_S, beatAt, coldSpot, flameOf, torchBeat, torchBody, torchCall, torchHeats, torchPose, torchSweep, torchTick, type TorchBeatNow,
   type TorchBodyNow, type TorchNow, type TorchPose } from '@/game/kitchen/torch'
 import { ON_DUTY, SHOP } from '@/game/world/shopState'
 import { SOFT_DOT } from '@/scene/effects/softDot'
@@ -46,6 +49,7 @@ import { CHEF_TURN } from '@/shops/grill/roasting/turnOver'
 import { CHEF_AT, NOTCH_STEP } from '@/shops/grill/roasting/kitchen'
 import { torchClick, torchOut, torchRoar } from '@/shops/grill/sounds/torchSound'
 import { RING_CLEAR } from '@/shops/grill/roasting/hearth'
+import { KINDLED } from './kindled'
 import { TORCH, TORCH_ALONG, TORCH_KEY } from './torchJob'
 
 const URL = import.meta.env.BASE_URL + 'models/torch.glb'
@@ -179,6 +183,8 @@ const Q0 = new THREE.Quaternion(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Q
 const M = new THREE.Matrix4()
 const UP = new THREE.Vector3(0, 1, 0)
 /** what's asked of game/kitchen/torch's torchCall, filled in each time */
+/** (item 1943) the next stick to light, and how fast the nozzle's moved over to it (the Roasting frame's units a second) */
+const NEXT_AT = new THREE.Vector3(), NOZZLE_V = 0.28
 const NOW: TorchNow = { open: false, out: false, since: Infinity, load: 0, guests: 0, heat: 0, bed: 0, ownerFree: false, ownerHere: false, secondFree: false }
 
 /** (item 1867) the player's: how high over the table it's carried, how far off the coals its mouth's held, how long its flame is with nothing under it; how far
@@ -313,7 +319,7 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
     if (TORCH.who === 'second' && TORCH.leg === 'use') { TORCH.leg = 'back'; TORCH.t = 0 }
     else if (TORCH.who === 'owner') TORCH.who = null
     TORCH.since = 0
-    TORCH.heating = false
+    TORCH.heating = TORCH.kindling = false
     TORCH.cut = false
     roar.current?.stop(); roar.current = null
     clicked.current = false
@@ -337,9 +343,13 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
     if (edit && playerHas(P)) { mine.current.letGo?.(); Object.assign(P, newPlayerTorch()) }
     if (TORCH.who === null) {
       if (dt > 0 && Number.isFinite(TORCH.since)) TORCH.since += dt
-      if (!edit && fire && heat && SHOP.open && !SHOP.leaving && !playerHas(P)) {
+      const opened = SHOP.open && !SHOP.leaving
+      if (!edit && fire && heat && (opened || TORCH.light) && !playerHas(P)) {
         const sec = FETCHER.id
-        NOW.open = true
+        NOW.open = opened
+        // (item 1943: charcoal lying there and none of it red: a few sticks of it, or no more coming)
+        NOW.light = TORCH.light
+        NOW.cold = KINDLED.laid > 0 && KINDLED.red === 0 && (KINDLED.laid >= TORCH_LIT || KINDLED.coldFor > 12 || TORCH.light)
         NOW.out = false
         NOW.since = TORCH.since
         NOW.load = TORCH.load
@@ -348,13 +358,14 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
         NOW.bed = fire.current ?? 0
         NOW.ownerHere = ownerHere
         NOW.ownerFree = ownerHere && CHEF_CARRY.key === null && CHEF_TURN.key === null && !OWNER_GRILL.fanning && now > OWNER_GRILL.fanUntil && now > OWNER_GRILL.dabUntil && now > OWNER_GRILL.pierceUntil + 300 && !isDue(OWNER_DUE, SEEN.ms)
-        NOW.secondFree = !!sec && seenLately(CHEF_TRIP.seenAt) && CHEF_TRIP.phase === 'idle' && !FETCHER.busy && PLATER_OUT.id !== sec && HELPER_OUT.id !== sec
+        NOW.secondFree = opened && !!sec && seenLately(CHEF_TRIP.seenAt) && CHEF_TRIP.phase === 'idle' && !FETCHER.busy && PLATER_OUT.id !== sec && HELPER_OUT.id !== sec
           && HELPER_OUT.queued === 0 && ON_DUTY.in.has(sec)
         const who = torchCall(NOW)
         if (who) {
           TORCH.who = who
           TORCH.t = 0
-          TORCH.waited = 0
+          TORCH.waited = TORCH.more = 0
+          TORCH.kindling = NOW.cold
           if (!coldSpot(TORCH.coals, HANDS_FLAT, COLD_REACH, TORCH.target)) TORCH.target.copy(AIM)
           TORCH.cut = false
           TORCH.uses[who]++
@@ -384,10 +395,12 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
       const e = TORCH.body.matrixWorld.elements, f = Math.hypot(e[8], e[10]) || 1
       there = Math.hypot(e[12] + (e[8] / f) * SECOND_OUT.reach - TORCH.rest.x, e[14] + (e[10] / f) * SECOND_OUT.reach - TORCH.rest.z) < THERE_R
     }
+    // (item 1943: a cold hearth lit: played on till a few of its sticks are red)
+    const hold = TORCH.kindling && KINDLED.red < Math.min(TORCH_LIT, KINDLED.laid)
     let using = false
     if (TORCH.who === 'owner') {
-      if (edit || !ownerHere || !SHOP.open) end()
-      else { torchTick(TORCH, dt, there); if (TORCH.t >= TORCH_USE_S) end(); else using = true }
+      if (edit || !ownerHere || !(SHOP.open || TORCH.kindling)) end()
+      else { torchTick(TORCH, dt, there, hold); if (TORCH.t >= TORCH_USE_S) end(); else using = true }
     } else if (TORCH.who === 'second' && TORCH.leg === 'use') {
       if (edit || !TORCH.body?.parent || !SHOP.open) end()
       else {
@@ -396,7 +409,7 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
         if (ownerHere && !TORCH.cut && TORCH.t < beatAt('lift')) { end(); TORCH.since = TORCH_COOL_S }
         else {
           if (ownerHere && !TORCH.cut && TORCH.t >= beatAt('click') && TORCH.t < beatAt('off')) { TORCH.cut = true; TORCH.t = beatAt('off') }
-          torchTick(TORCH, dt, there)
+          torchTick(TORCH, dt, there, hold)
           if (TORCH.t >= TORCH_USE_S) end(); else using = true
         }
       }
@@ -408,6 +421,11 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
     // ---- the stick it's played on (game/kitchen/torch's coldSpot: the still-black sticks' nearest one, in the flame's reach), looked for
     // again as it's reached for and taken up (the bed as it is then); from the aim on, kept: the flame held on it
     if (beat && beat.i <= 1 && !coldSpot(TORCH.coals, HANDS_FLAT, COLD_REACH, TORCH.target)) TORCH.target.copy(AIM)
+    // (item 1943: lighting it, on to the next black stick as the one under it's caught: the nozzle moved over to it, not jumped)
+    if (beat && TORCH.kindling && beat.phase === 'spray' && nextSpot(TORCH.coals, TORCH.target, HANDS_FLAT, COLD_REACH, NEXT_AT)) {
+      const d = NEXT_AT.distanceTo(TORCH.target)
+      if (d > 1e-4) TORCH.target.lerp(NEXT_AT, Math.min(1, (NOZZLE_V * dt) / d))
+    }
     TORCH.aim.copy(TORCH.target).applyMatrix4(fr.matrixWorld)
     // ---- where its user stands and what he's turned to (the Roasting frame, then the world's): by it as it's reached for and put back (his
     // reach off its grip, back toward his own place; and for the next to come to); stepped back over to play it, his hands over the rack
@@ -475,7 +493,7 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
       flat.normalize()
       const pitch = pitchTo(hands, TORCH.aim, flat, nx, ny, rise)
       const turn = Math.atan2(lay0.z * flat.x - lay0.x * flat.z, lay0.x * flat.x + lay0.z * flat.z)
-      flat.copy(lay0).applyAxisAngle(UP, turn * pose.yaw + torchSweep(t))
+      flat.copy(lay0).applyAxisAngle(UP, turn * pose.yaw + torchSweep(t, TORCH.more))
       const ready = READY_PITCH * pose.up
       const pa = ready + (pitch - ready) * pose.aim
       const axis = AIMED.copy(flat).multiplyScalar(Math.cos(pa)).addScaledVector(UP, Math.sin(pa))
@@ -557,6 +575,7 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
     if (hits) fr.worldToLocal(TORCH.hitL.copy(TORCH.hit.copy(hitW)))
     // (the bed under its flame, from half a flame on: only where it reaches it)
     TORCH.heating = hits && (using ? torchHeats(t) : f >= 0.5)
+    TORCH.flame = TORCH.heating ? Math.min(1, f) : 0
     // (a fire just torched by the player isn't by a cook)
     if (played && TORCH.heating) TORCH.since = 0
     const fl = flame.current
@@ -627,7 +646,7 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
   })
 
   const words = { title: tl(lang, '噴燈', 'ガストーチ', 'Gas torch'),
-    hint: tl(lang, '點一下點火、再點熄火｜拿起來拖到炭上，炭會紅得快｜客人多、炭火起得慢時，老闆或二廚也會拿來噴', 'クリックで点火・消火｜持って炭の上へ動かすと早く熾る｜混んで火付きが遅いときは店主か二番手も使う', 'Click to light it, click again to put it out | Drag it over the charcoal to get it going | When the shop is busy and the charcoal is slow to catch, the owner or the second cook torches it') }
+    hint: tl(lang, '冷的炭要靠它點著：拖到炭上，照哪裡先紅哪裡｜點一下點火，再點熄火｜開店前老闆會點；炭火慢時二廚也會來噴', '冷えた炭はこれで着火：当てた所から赤くなる｜クリックで点火・消火｜開店前は店主が点火。火が遅いと二番手も使う', 'Cold charcoal needs it: drag it over the bed｜Click to light it, again to put it out｜The owner lights the fire before opening') }
   return (
     <group ref={own}>
       <Movable id="torch" label="噴燈">

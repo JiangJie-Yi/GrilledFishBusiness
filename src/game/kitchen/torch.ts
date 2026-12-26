@@ -2,18 +2,18 @@
  * (item 1562, the owner's 「然後烤台桌上增加噴燈，如果人多炭火生太慢，老闆或二廚會用噴燈加熱。」) The cassette-gas torch on the cook table
  * (卡式瓦斯噴槍: a can of butane and its burner, as Taiwan's and Japan's kitchens keep one by the grill to get binchotan going).
  *
- * Fresh charcoal on the bed catches a little at a time (game/money/economy's heatStep: the heat rising toward what's on it at FIRE_CATCH a
- * second). With the shop busy and the fire still catching under what a busy kitchen wants of it (the opening's crowd coming in on a cold
- * hearth, or a fire built up again in a rush), whoever's free takes the torch up, lights it and plays it over the coals: the owner, at his
+ * (Item 1943, the owner's 「木炭放下去，連噴燈都沒用就燃了?」) charcoal doesn't light itself: laid on a cold hearth it's black till this torch is played on it (game/kitchen/kindle:
+ * where its flame falls is red first, and the rest catch from there). So with charcoal laid and none of it red it's taken up whatever the crowd, before the doors open too
+ * (the evening's fire, the owner's own fish), and played on it till a few sticks are red. And over a fire that's burning, fresh charcoal catching from what's red: with the shop
+ * busy and the heat still under what a busy kitchen wants of it, as ever, to have it along sooner. Whoever's free takes it: the owner, at his
  * fire with his hands empty; with him away from it (tasting, out on the floor), the second cook from his board, into the owner's place at
- * the fire (only that place and the third cook's bay are near enough the coals, and the notch has room for one). What's on the bed catches
- * TORCH_CATCH times as fast under its flame; it's put back, and not taken up again for TORCH_COOL_S.
+ * the fire (only that place and the third cook's bay are near enough the coals, and the notch has room for one). It's put back, and not taken up
+ * again for TORCH_COOL_S but to light a cold hearth.
  *
- * Pure: when it's wanted and by whom (torchCall), how much faster the bed catches under it (torchHeatStep) and the sticks it's played on
- * (kindleBoost), which of them it's played on (coldSpot: the still-black ones, not the salt beside them), and the beats of one use, each
- * its own easing (torchBeat and the curves after it: the hands, the body's lean, the flame), for the scene to draw (shops/grill/kitchen/torch).
+ * Pure: when it's wanted and by whom (torchCall), which of the sticks it's played on (coldSpot: the still-black ones, not the salt beside
+ * them) and for how long (torchTick's `hold`), and the beats of one use, each its own easing (torchBeat and the curves after it: the hands,
+ * the body's lean, the flame), for the scene to draw (shops/grill/kitchen/torch).
  */
-import { heatStep } from '@/game/money/economy'
 import { STICK_R } from './coalPile'
 import { BUSY_AT, BUSY_LOW } from './fireTend'
 
@@ -24,10 +24,12 @@ export const TORCH_LOAD = BUSY_AT
 /** the heat a busy kitchen wants of its fire (fireTend's BUSY_LOW: charcoal goes on under it); at it or over, the fire's caught well enough */
 export const TORCH_WANT = BUSY_LOW
 /** fresh charcoal on the bed not caught yet (the bed past the heat by this much, a handful's two thirds): what the torch is for. Less, it's
- * caught in a moment by itself */
+ * caught in a moment from what's red beside it */
 export const TORCH_GAP = 0.12
-/** how many times as fast what's on the bed catches under the torch's flame (a handful in about a second, a cold bed in six or seven) */
-export const TORCH_CATCH = 4
+/** (item 1943) once it's put back with nothing lit by it after all (broken off), how long before it's taken up to light them again */
+export const TORCH_AGAIN_S = 3
+/** (item 1943) how many sticks red are enough to leave the rest to catch from them, and how long (s) it's played on them for that at the most, past its own spray */
+export const TORCH_LIT = 6, TORCH_HOLD_S = 8
 /** once it's put back, how long (the shop's seconds) before it's taken up again: a fire torched is a fire caught; then it's up to the charcoal */
 export const TORCH_COOL_S = 45
 
@@ -52,6 +54,10 @@ export type TorchNow = {
   ownerHere: boolean
   /** the second cook at his board with nothing on (no round of his own, none waiting for him, not out plating or helping the floor) */
   secondFree: boolean
+  /** (item 1943) charcoal laid on the bed and none of it red: nothing but the torch will light it. And wanted lit with the doors shut (`light`): the evening's fire, the
+   * owner's own fish (open, always) */
+  cold?: boolean
+  light?: boolean
 }
 
 /** whether the shop's busy enough for it: 人多 or 單多 */
@@ -59,29 +65,23 @@ export const torchBusy = (s: Pick<TorchNow, 'load' | 'guests'>) => s.load >= TOR
 /** whether the fire's catching too slowly for the kitchen: under what it wants, with fresh charcoal on the bed still to catch */
 export const torchSlow = (s: Pick<TorchNow, 'heat' | 'bed'>) => s.heat < TORCH_WANT && s.bed - s.heat >= TORCH_GAP
 
-/** who takes the torch up now, or no one: the shop open and busy, the fire slow to catch, the torch in its place and rested; the owner if
+/** who takes the torch up now, or no one: the charcoal laid and none of it lit (item 1943: however few the customers, and before the doors open once it's wanted lit); or
+ * the shop open and busy, the fire slow to catch, the torch rested. It in its place; the owner if
  * he's free at his fire, else the second cook if he's free and the owner's away from it (the notch is the owner's: busy at it, he's waited for) */
 export function torchCall(s: TorchNow): TorchHand | null {
-  if (!s.open || s.out || s.since < TORCH_COOL_S) return null
-  if (!torchBusy(s) || !torchSlow(s)) return null
+  if (s.out) return null
+  const lights = !!s.cold && (s.open || !!s.light) && s.since >= TORCH_AGAIN_S
+  if (!lights && (!s.open || s.since < TORCH_COOL_S || !torchBusy(s) || !torchSlow(s))) return null
   if (s.ownerFree) return 'owner'
   if (!s.ownerHere && s.secondFree) return 'second'
   return null
 }
 
-/** the fire's heat `dt` seconds on (economy's heatStep), the torch's flame on the bed or not: under it, what's on the bed catches TORCH_CATCH
- * times as fast; never past what's on it, and down with it at once as ever */
-export const torchHeatStep = (heat: number, bed: number, dt: number, torched: boolean) => heatStep(heat, bed, torched ? dt * TORCH_CATCH : dt)
-
-/** a stick of charcoal right where the flame meets the bed kindles TORCH_KINDLE times as fast (red-hot in a few seconds); less the further
- * from it, as it goes, out to KINDLE_R (the world's units: the hot spot's round) and as ever past that */
-export const TORCH_KINDLE = 6, KINDLE_R = 0.17
-/** how much faster a stick `d` from where the flame meets the bed kindles (1: as ever) */
-export const kindleBoost = (d: number) => (d >= KINDLE_R ? 1 : 1 + (TORCH_KINDLE - 1) * (1 - Math.max(0, d) / KINDLE_R))
-
 /** a stick of charcoal on the bed as the torch's aim sees it (the hearth's own frame: x, z across the bed, y its middle's height; `wide`
  * its girth to a stick's, STICK_R; landed on the bed or still in the air, burnt away or crumbling) */
-export type BedStick = { x: number; y: number; z: number; heat: number; wide?: number; settled?: boolean; gone?: boolean; dying?: boolean }
+export type BedStick = { x: number; y: number; z: number; heat: number; wide?: number; settled?: boolean; gone?: boolean; dying?: boolean
+  /** (item 1943) how far it's caught at its foot, its middle and its head (game/kitchen/kindle) */
+  along?: readonly number[] }
 /** a stick under this heat is still catching (black, a dull red in its cracks): what the torch is played on */
 export const TORCH_COLD = 0.8
 /**
@@ -107,6 +107,25 @@ export function coldSpot(sticks: readonly (BedStick | null | undefined)[], from:
     const s = sticks[i]
     if (!ok(s)) continue
     const d = Math.hypot(s.x - x, s.z - z)
+    if (d < bd) { bd = d; best = s }
+  }
+  if (!best) return false
+  out.x = best.x; out.z = best.z; out.y = best.y + (best.wide ?? 1) * STICK_R
+  return true
+}
+
+/** (item 1943) lighting a cold bed, a stick with any of it over this has caught, and will go on by itself */
+export const TORCH_TOOK = 0.55
+/**
+ * (item 1943) lighting a cold bed, where the flame's to be next (`out`): it's kept on a stick till that's caught (TORCH_TOOK), then on to the nearest one that hasn't, of those within
+ * `reach` of `from`. Whether there's one.
+ */
+export function nextSpot(sticks: readonly (BedStick | null | undefined)[], at: { x: number; z: number }, from: { x: number; z: number }, reach: number, out: { x: number; y: number; z: number }) {
+  let best: BedStick | null = null, bd = Infinity
+  for (let i = 0; i < sticks.length; i++) {
+    const s = sticks[i]
+    if (!s || s.gone || s.dying || s.settled === false || Math.max(...(s.along ?? [s.heat])) >= TORCH_TOOK || Math.hypot(s.x - from.x, s.z - from.z) > reach) continue
+    const d = Math.hypot(s.x - at.x, s.z - at.z)
     if (d < bd) { bd = d; best = s }
   }
   if (!best) return false
@@ -167,11 +186,15 @@ export const beatAt = (phase: TorchPhase) => STARTS[phase]
  */
 export const TORCH_WAITS: readonly number[] = [beatAt('lift'), beatAt('set') + 0.5 * TORCH_BEATS[TORCH_BEATS.length - 1].s]
 export const TORCH_WAIT_S = 1.2
-/** a use's clock: seconds into it (`t`), and how long it's waited on its user at the wait it's at (`waited`) */
-export type TorchClock = { t: number; waited: number }
-/** the use's clock `dt` seconds (the shop's) on, held at a wait (TORCH_WAITS) while its user's hands aren't there yet (`there`) */
-export function torchTick(c: TorchClock, dt: number, there: boolean) {
+/** a use's clock: seconds into it (`t`), how long it's waited on its user at the wait it's at (`waited`), and (item 1943) how long it's been played on past its own spray (`more`) */
+export type TorchClock = { t: number; waited: number; more?: number }
+/** (item 1943) where in the spray it stays while it's played on: its sweep not yet dying away */
+export const HOLD_AT = beatAt('off') - 0.45
+/** the use's clock `dt` seconds (the shop's) on, held at a wait (TORCH_WAITS) while its user's hands aren't there yet (`there`); (item 1943) and in the spray while it's to be played on
+ * (`hold`: too few of the sticks red yet), TORCH_HOLD_S at the most */
+export function torchTick(c: TorchClock, dt: number, there: boolean, hold = false) {
   const to = c.t + dt
+  if (hold && c.t <= HOLD_AT && to > HOLD_AT && (c.more ?? 0) < TORCH_HOLD_S) { c.more = (c.more ?? 0) + to - HOLD_AT; c.t = HOLD_AT; return }
   for (let i = 0; i < TORCH_WAITS.length; i++) {
     const w = TORCH_WAITS[i]
     if (c.t <= w && to > w) {
@@ -275,12 +298,12 @@ export function torchBody(t: number, out: TorchBodyNow = { lean: 0, jolt: 0, tre
   }
   return out
 }
-/** the nozzle drawn slowly to and fro over the bed through the spray (radians about the up axis), eased in and out of it */
-export function torchSweep(t: number): number {
+/** the nozzle drawn slowly to and fro over the bed through the spray (radians about the up axis), eased in and out of it (`more`: how long it's been held on it past that) */
+export function torchSweep(t: number, more = 0): number {
   const { phase, k } = torchBeat(t, BEAT)
   if (phase !== 'spray') return 0
   const s = k * TORCH_SPRAY_S
-  return 0.16 * Math.sin(s * 2.1) * Math.min(1, s / 0.4) * Math.min(1, (TORCH_SPRAY_S - s) / 0.4)
+  return 0.16 * Math.sin((s + more) * 2.1) * Math.min(1, s / 0.4) * Math.min(1, (TORCH_SPRAY_S - s) / 0.4)
 }
 
 /**
