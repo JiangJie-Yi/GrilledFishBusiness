@@ -85,7 +85,7 @@ export const VIEW_SPOTS: ViewSpot[] = [
     about: { zh: '二樓員工休息室兼宿舍：老闆與二廚住這裡，員工休息時上來喝茶', ja: '二階の休憩室兼寮：店主と二番手が住み、スタッフが休憩に上がる',
       en: 'The staff room upstairs: the owner and the sous chef live here; the crew come up for a break' } },
   // (item 1976, the owner's 「將垃圾桶往後院移動…並在後院追加路燈」: the yard behind the shop, seen from over the back lane: its key the one right of 0 (-))
-  { id: 'yard', zh: '後院', ja: '裏庭', en: 'Back yard', anchor: 'look-yard', back: 14.5, up: 5.8, aimUp: 0.8, faceOn: true, fov: 35,
+  { id: 'yard', zh: '後院', ja: '裏庭', en: 'Back yard', anchor: 'look-yard', back: 17, up: 6.8, aimUp: 0.8, faceOn: true, fov: 35,
     about: { zh: '後院：後門、垃圾桶與回收桶、公用路燈，倉儲從這裡倒垃圾', ja: '裏庭：裏口、ゴミ箱とリサイクル箱、公共の街灯。在庫係がここでゴミを出す', en: 'The yard behind: the back door, the bins, the town’s street lamp; where the stocker takes the rubbish out' } },
   // (item 1979: the beckoning cats' stand from before its cupboard's doors, the treasure chest behind them: none of the views above has them on the page)
   { id: 'cats', zh: '招財貓台', ja: '招き猫の台', en: 'Lucky cats', anchor: 'CatStand', aside: true, shift: [0.39, 0.53], aimUp: -0.42, from: [0.589, 0.808], back: 2.5, up: 1.35, fov: 38,

@@ -18,7 +18,7 @@ import { skyNow } from '@/shops/grill/dining/ambient'
  * scene's units: past the yard's far end, gone by the street) and colour (a white street lamp's, a touch green). What's indoors behind the yard is kept
  * out of it by the unseen slabs along the house's back (dining/storeRoom's for the stock room, guestbar/yardLamp's for the toilets), drawn into its
  * shadows; where the page draws no shadows (QUALITY.shadows), a narrower one, aimed further out along the lane, that nothing indoors is in */
-const BEAM = QUALITY.shadows ? { cone: 0.76, cd: 118 } : { cone: 0.44, cd: 150 }
+const BEAM = QUALITY.shadows ? { cone: 0.76, cd: 50 } : { cone: 0.44, cd: 64 }
 const SOFT = 1, REACH = 14, LED = '#e4f2ea'
 /** its shadows (item 1477; only where the page draws shadows at all, QUALITY.shadows): its map, its camera's near (past its own globe and shade, which
  * cast none on what's under them) and how far a surface is held off its own shadow (no stripes on the dumpster's lid or the slab) */

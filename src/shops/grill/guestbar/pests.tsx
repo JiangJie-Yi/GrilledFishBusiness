@@ -166,7 +166,8 @@ const ratFeet = () => RAT_FEET.map((pair) => {
 })
 function tailGeometry() {
   // (from its root at the origin back along -z, tapering, a little down to the floor)
-  return tinted(placed(new THREE.CylinderGeometry(0.0025, 0.007, 0.16, 5, 1), 0, 0, -0.08, Math.PI / 2, 0, 0), '#c99a92')
+  // (item 1976: its thick end was the far one, and it stuck straight out)
+  return tinted(placed(new THREE.CylinderGeometry(0.007, 0.0025, 0.16, 5, 1), 0, -0.012, -0.079, Math.PI / 2 - 0.15, 0, 0), '#c99a92')
 }
 const MAT = new THREE.MeshToonMaterial({ vertexColors: true })
 MAT.name = 'PestColours'

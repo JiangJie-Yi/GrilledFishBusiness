@@ -93,10 +93,10 @@ const DROPS = 40, SPLASHES = 48
 /** (item 1929) what's out there for it to come down on, by its name in the developer mode, and what it's of; on the map (OVER) each is its place here + 1.
  * (The cats' box is card: as wood, the bounce taken out of it) */
 // (item 1976: and in the yard, where the bins are now; the back door's canopy and its steps are no pieces of the developer mode's, but the house's own: found by
-// their group's own word (`userData.rained`))
-const THINGS: readonly { id: string; on: FilmKind; round?: boolean }[] = [
+// their group's own word (`userData.rained`); `above`: only what's of it over that height gets wet (the canopy, not the frame and the way in under it))
+const THINGS: readonly { id: string; on: FilmKind; round?: boolean; above?: number }[] = [
   { id: 'dumpster', on: 'plastic' }, { id: 'recyclecart', on: 'plastic' }, { id: 'fooddrum', on: 'metal', round: true }, { id: 'menuboard', on: 'wood' },
-  { id: 'stonelantern', on: 'stone' }, { id: 'catbox', on: 'wood' }, { id: 'yardcrates', on: 'plastic' }, { id: 'yardwall', on: 'stone' }, { id: 'backdoor', on: 'metal' },
+  { id: 'stonelantern', on: 'stone' }, { id: 'catbox', on: 'wood' }, { id: 'yardcrates', on: 'plastic' }, { id: 'yardwall', on: 'stone' }, { id: 'backdoor', on: 'metal', above: 1.44 },
   { id: 'backsteps', on: 'stone' },
 ]
 /** (item 1976) the back door's canopy, on the map */
@@ -319,7 +319,7 @@ function findThings(g: THREE.Object3D) {
 /** the `i`-th of them laid on the map as it stands now (moved in the editor, a lid up), in the drips' frame (`g`'s), and under the rain's film */
 function measureThing(i: number, g: THREE.Object3D, film: ThingFilm) {
   liftOff(OVER, i + 1)
-  const root = FOUND[i], run = RUNS[i], still = STOOD[i], at: number[] = [], ways: number[] = []
+  const root = FOUND[i], run = RUNS[i], still = STOOD[i], at: number[] = [], ways: number[] = [], above = THINGS[i].above ?? -Infinity
   still.length = 0
   let top = GROUND_Y
   if (root?.parent) {
@@ -337,7 +337,7 @@ function measureThing(i: number, g: THREE.Object3D, film: ThingFilm) {
         // (and under the film: what faces the sky or out)
         const ux = c[b] - c[a], uy = c[b + 1] - c[a + 1], uz = c[b + 2] - c[a + 2], vx = c[d] - c[a], vy = c[d + 1] - c[a + 1], vz = c[d + 2] - c[a + 2]
         const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, n = Math.hypot(nx, ny, nz)
-        if (n < 1e-9 || ny < -0.35 * n) continue
+        if (n < 1e-9 || ny < -0.35 * n || Math.min(c[a + 1], c[b + 1], c[d + 1]) < above) continue
         top = Math.max(top, c[a + 1], c[b + 1], c[d + 1])
         for (const q of [a, b, d]) { at.push(c[q], c[q + 1], c[q + 2]); ways.push(Math.round((127 * nx) / n), Math.round((127 * ny) / n), Math.round((127 * nz) / n)) }
       }

@@ -2287,6 +2287,9 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
       if (pc.t >= PERCH_S.gather) {
         if (!lidReady(pc.x)) { r.perch = null; r.stop = { ...r.stop!, secs: r.t + 1.5 }; return }
         pc.leap = leapUp(lid, pc.x, foot); go('up')
+        // (item 1976: from the first frame of it where it springs from: it was up level with the shop's floor for one)
+        const from = leapAt(pc.leap, 0)
+        pc.z = from.z; pc.y = from.y; pc.th = from.th
         DUMPSTER_LIDS.perch = pc.lid
         hint.current = catTipPerch(r.v.coat)
       }

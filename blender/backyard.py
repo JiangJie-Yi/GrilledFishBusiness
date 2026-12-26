@@ -844,10 +844,13 @@ for i in range(n):
     p0, p1 = (r * math.sin(-a0), -r * math.cos(a0)), (r * math.sin(-a1), -r * math.cos(a1))
     pl.face([(p0[0], 0.94, p0[1]), (p1[0], 0.94, p1[1]), (p1[0], 1.09, p1[1]), (p0[0], 1.09, p0[1])], uv=[(i / n, 0), ((i + 1) / n, 0), ((i + 1) / n, 1), (i / n, 1)], smooth=True)
 parts.append(pl.done())
-# the drop to the house: along the building's left end to the top of its front wall's end post
+# the drop to the house: to a knob on a bracket at the near end of the flashing over the back door's canopy (never over the stock room, which is looked
+# down into from that side: it ran along its open end to the front wall's post, a black line across the whole of that view)
 wr = Piece("StreetWire", seed_=24)
-wr.tube(sag((INS[2][0], AY + 0.072, AZ), (0.35, 1.675, 2.65), 0.16, 12), 0.0045, 4, "white", WIRE)
-wr.lathe([(0.005, 0.0), (0.013, 0.004), (0.013, 0.014), (0.006, 0.02)], 8, "white", (0.92, 0.91, 0.87), at=(0.35, 1.655, 2.65), cap1=True)
+DX, DZ = 0.812, 1.445
+wr.tube(sag((INS[2][0], AY + 0.072, AZ), (DX, 1.655, DZ - 0.008), 0.09, 9), 0.0045, 4, "white", WIRE)
+wr.tube([(DX, 1.592, DZ), (DX, 1.644, DZ)], 0.0055, 6, "zinc", (0.6, 0.62, 0.63), sm=False)
+wr.lathe([(0.006, 0.0), (0.014, 0.004), (0.014, 0.012), (0.009, 0.017), (0.014, 0.022), (0.014, 0.029), (0.006, 0.034)], 8, "white", (0.92, 0.91, 0.87), at=(DX, 1.640, DZ), cap1=True)
 parts.append(wr.done())
 
 # =====================================================================

@@ -895,7 +895,7 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       {/* (item 1976: the road before the shop, the back lane and the yard's concrete; the yard's own things, its street lamp; the front's corner planted
           where the bins stood, and the floodlight's pool on the ground there) */}
       {/* (what the back yard's view looks at (data/views), its front out to the lane) */}
-      {yard && <group name="look-yard" position={[-1.5, 0, -6.1]} rotation-y={Math.PI} />}
+      {yard && <group name="look-yard" position={[-1.3, 0, -6.1]} rotation-y={Math.PI} />}
       {/* (the back door as a way out into the rain: game/world/yard's backWay, for the stock keeper's umbrella) */}
       {yard && <group name="look-back-door" position={[backWay(yard.plan).x, 0, backWay(yard.plan).z]} rotation-y={Math.PI} />}
       {yard && <Paving all={ground.all} round={STREET_PLAN.earthRound} from={roadFrom} plan={yard.plan} more={yard.feet} />}

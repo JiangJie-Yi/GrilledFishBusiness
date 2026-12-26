@@ -16,7 +16,7 @@ import { NO_RAY } from '@/scene/interact/pickable'
 export const FLOOD_LIT = { k: 0 }
 /** its lens (the room floor's frame), where its beam comes down, how wide it is (half its angle), how bright the ground's lit at its brightest and how
  * warm its white is */
-const LENS = new THREE.Vector3(0.2, 2.606, 3.741), DOWN = new THREE.Vector3(-2.45, -0.45, 4.62), CONE = 0.34, MOST = 0.62, LED = [1, 0.915, 0.79] as const
+const LENS = new THREE.Vector3(0.2, 2.606, 3.741), DOWN = new THREE.Vector3(-2.45, -0.45, 4.62), CONE = 0.34, MOST = 0.46, LED = [1, 0.915, 0.79] as const
 /** what of the floor its picture covers (x0, z0, x1, z1), how many points across and along */
 const AREA = [-4.72, 3.98, -0.2, 6.24] as const, PX = 96, PZ = 48
 /** the ground it falls on, by name: the gravel, its curb and the stepping stones, the strip of earth (guestbar/ground), the road (guestbar/paving) */

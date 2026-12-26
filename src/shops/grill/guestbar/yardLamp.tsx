@@ -23,6 +23,7 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { SHADE_DATA, SHADE_MAT, YARD_URL, YardPart, yardMesh } from './backyard'
 import { BIN_LIT, BinLamp } from './binLamp'
 import { EARTH_Y } from './fixedSizes'
+import { RAIN_NOW } from './shopFront'
 
 /** its globe's middle from its pole's foot (blender/backyard.py's), its radius */
 const GLOBE = [0.55, 1.922, 0.02] as const
@@ -79,7 +80,8 @@ function Moths() {
   useFrame((_, dt) => {
     const m = mesh.current
     if (!m) return
-    const on = BIN_LIT.k > 0.6
+    // (none in the rain: they keep under a leaf)
+    const on = BIN_LIT.k > 0.6 && RAIN_NOW.k <= 0
     if (m.visible !== on) m.visible = on
     if (!on || !inView(m.getWorldPosition(HERE), 1.3)) return
     t.current += Math.min(dt, 0.05)
