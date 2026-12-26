@@ -7,6 +7,7 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { inkModel } from '@/scene/render/inkHull'
 import { mergeByMaterial, plainColours } from '@/scene/render/StaticBatch'
+import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { Steam } from '@/scene/effects/Steam'
 import { stepOf } from '@/game/kitchen/station'
 import { ALONG, cookingAt, GRILL_OFFSET, KITCHEN_DROP, LAY, nameOver, WORK_TOP } from '@/shops/grill/bar'
@@ -15,8 +16,8 @@ import { useStoveFood, type Stacked } from './stoveFood'
 
 /**
  * The work counter's gas stove (item 461, the owner's, 2026-11-21: 「這邊要細修，電鍋往左移，右邊加一個瓦斯爐灶，用平底鍋來煎料。」;
- * blender/gasstove.py): a one-burner cassette stove right of the rice cooker (moved left up to the miso pot for it), its frying pan on it,
- * the square tamagoyaki pan hung on the rice-ball shelf's left post beside it. Its flame and its knob the game's (STOVE.on), the blue
+ * blender/gasstove.py): a one-burner stainless hob let into the counter right of the rice cooker (moved left up to the miso pot for it), on the shop's
+ * gas (item 1970: a cassette stove with its own can it was till then), its frying pan on it, the square tamagoyaki pan hung on the rice-ball shelf's left post beside it. Its flame and its knob the game's (STOVE.on), the blue
  * flames flickering while it's lit; in the scene from the first (its programs made at loading), the flames shrunk to nothing when it's off.
  * While the third cook makes a dish at it (bar.ts's KITCHEN.cooking): the burner lit, the beaten egg poured into the frying pan and spread
  * (the omurice's, the egg-drop soup's), or the square pan taken down onto the burner for a tamagoyaki, rolled up there layer by layer; a
@@ -28,8 +29,8 @@ useGLTF.preload(URL)
 
 /** where it stands on the counter (Decor's frame: along the counter (LAY), across it (ALONG)), how big (its model's metres to the bar's
  * units; a little under the cooker's 1.45: the counter's room between the cooker's rice bowl and the rice-ball things is 0.32); let into
- * the counter since item 513 (the owner's 「瓦斯爐與油炸的爐是鑲嵌在料理臺的」): its body down a hole in the top, cut by these numbers
- * (blender/warmer.py's STOVE_HOLE), its top plate 1.2 cm over the counter (blender/gasstove.py's SINK) */
+ * the counter since item 513 (the owner's 「瓦斯爐與油炸的爐是鑲嵌在料理臺的」): down a hole in the top, cut by these numbers
+ * (blender/warmer.py's STOVE_HOLE), its rim over the hole's edge */
 export const STOVE_AT = { along: 4.435, lay: -0.0835 }
 export const STOVE_SCALE = 0.95
 /** the counter's top (blender/warmer.py's H, bar.ts's WORK_TOP, as the cooker stands on it), and the kitchen's floor under it (item 1085:
@@ -54,10 +55,10 @@ export const STOVE = { on: false, flame: 0 }
 /** (his hand on what's placed: guestbar/platerActing's own to reckon) */
 const HAND = new THREE.Vector3()
 
-const SAYS = nameOver('【廚具】卡式瓦斯爐', '煎玉子燒與蛋包飯的蛋皮、煮蛋花湯')
+const SAYS = nameOver('【廚具】瓦斯爐', '煎玉子燒與蛋包飯的蛋皮、煮蛋花湯')
 
-/** a model's materials made the shop's toon (those lit from within kept so), each once */
-function toToon(r: THREE.Object3D, lit: (name: string) => THREE.Material | null) {
+/** a model's materials made the shop's toon (those lit from within, and polished metal, `lit`'s own), each once */
+function toToon(r: THREE.Object3D, lit: (src: THREE.MeshStandardMaterial) => THREE.Material | null) {
   const made = new Map<THREE.Material, THREE.Material>()
   r.traverse((o) => {
     const m = o as THREE.Mesh
@@ -65,13 +66,27 @@ function toToon(r: THREE.Object3D, lit: (name: string) => THREE.Material | null)
     const src = m.material as THREE.MeshStandardMaterial
     let t = made.get(src)
     if (!t) {
-      t = lit(src.name) ?? new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null })
+      t = lit(src) ?? new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null })
       t.name = src.name
       made.set(src, t)
     }
     m.material = t
     m.receiveShadow = true
   })
+}
+/** (item 1970) a gas flame's picture (blender/gaspic.py's), lit from within: round its burner over and over, nothing past its tips */
+export function flameOf(src: THREE.MeshStandardMaterial) {
+  const map = src.map!.clone()
+  map.wrapS = THREE.RepeatWrapping
+  map.wrapT = THREE.ClampToEdgeWrapping
+  map.needsUpdate = true
+  return new THREE.MeshBasicMaterial({ map, transparent: true, side: THREE.DoubleSide, depthWrite: false })
+}
+/** ... and the kitchen's brushed stainless, the studio's lights in it (grey under them: a sheet of it any lighter was white enamel in the room's light) */
+export function steelOf(src: THREE.MeshStandardMaterial) {
+  const g = new THREE.MeshStandardMaterial({ map: src.map, color: '#b9bdc2', metalness: 0.88, roughness: 0.3, envMapIntensity: 0.68 })
+  reflectStudio(g)
+  return g
 }
 /** a marker the cooks go by (GuestBar3D's inBar, markOf), named, at a point of its parent's */
 const marker = (name: string, x: number, y: number, z: number) => {
@@ -82,13 +97,14 @@ const marker = (name: string, x: number, y: number, z: number) => {
 }
 
 export const GasStove = memo(function GasStove() {
+  useStudio()
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
   const food = useStoveFood()
   const parts = useMemo(() => {
     const r = (gltf.scene.getObjectByName('GasStoveRoot') ?? gltf.scene).clone(true)
     r.position.set(0, 0, 0)
-    // (the flames lit from within, seen from either side; the rest the shop's toon)
-    toToon(r, (n) => (n === 'StoveFlame' ? new THREE.MeshBasicMaterial({ color: '#6aa8ff', transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }) : null))
+    // (the flames lit from within, seen from either side, their picture round and round the burner; the hob brushed steel (item 1970); the rest the shop's toon)
+    toToon(r, (src) => (src.name === 'StoveFlame' ? flameOf(src) : src.name === 'HobMetal' ? steelOf(src) : null))
     r.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.castShadow = (m.material as THREE.Material).name !== 'StoveFlame' })
     const flame = r.getObjectByName('StoveFlame0')!, knob = r.getObjectByName('StoveKnob0')!
     const fry = r.getObjectByName('FryPan')!, egg = r.getObjectByName('EggPan')!, pot = r.getObjectByName('SoupPot')!
@@ -258,7 +274,7 @@ export const Fryer = memo(function Fryer() {
     const r = (gltf.scene.getObjectByName('FryerRoot') ?? gltf.scene).clone(true)
     r.position.set(0, 0, 0)
     // (the lamp lit from within; the rest the shop's toon)
-    toToon(r, (n) => (n === 'FryerLamp' ? new THREE.MeshBasicMaterial({ color: '#ff6a46' }) : null))
+    toToon(r, (src) => (src.name === 'FryerLamp' ? new THREE.MeshBasicMaterial({ color: '#ff6a46' }) : null))
     r.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.castShadow = !/FryerOil|FryerLamp/.test((m.material as THREE.Material).name) })
     const basket = r.getObjectByName('FryerBasket')!, oil = r.getObjectByName('FryerOil')!
     // (item 492: eleven draws, a part each colour: the plain colours one material, on their points, the still parts merged as one and the

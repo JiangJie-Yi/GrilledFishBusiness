@@ -3,18 +3,18 @@ the till, its height and look the sink's; the rice tub and the old rice pot on i
 counter stood, a counter for making the rice balls, the electric cooker on it):
 
 - warmer.glb, node "Warmer": the soup counter. A terrazzo top with an upstand along its back, a dark-stained sugi cabinet of panelled doors with
-  brass pulls on a black kick; let into its top one round stainless warming well, a faint warm red inside (the miso pot stands in it); under
-  the top's front edge, before the well, a black knob, a little round thermometer and an amber pilot lamp.
+  brass pulls on a black kick. (Item 1970, the owner's 「將湯鍋改成瓦斯爐」: the round electric plate let into its top, its knob, its thermometer and its
+  pilot lamp under the top's front edge are gone; the miso pot stands on a gas ring on the counter, blender/soupburner.py.)
 - prepCounter.glb, node "PrepCounter": the rice-ball counter, the same make without the well; on it a hinoki board, a lacquered bowl of hand
   water, a box of nori sheets, a little salt pot, the fillings' and the garnishes' dishes (the cooker stands at its sink end: Decor). The food on
   it (the rice balls, the fillings, the pickles, the citrus, the half daikon) is made with the kitchen's dishes since items 1824 and 1831:
   blender/stovefood.py's PrepFoods, PrepBall and PrepRadish, in this counter's frame and set there by Decor.
 
 The game's frame, in the kitchen's own units (Decor's): y up from the floor, x along the counter, its front toward +z; its middle at the
-origin; H high (the sink's top), D deep. The warmer's well at WELL_X along it; the board's middle at BOARD_X (the same in Decor.tsx).
+origin; H high (the sink's top), D deep. The soup's ring at the warmer's middle; the board's middle at BOARD_X (the same in Decor.tsx).
 
 Run:
-    blender -b --factory-startup --python blender/warmer.py -- <project path> [preview.png]
+    blender -b --factory-startup --python blender/warmer.py -- <project path> [preview.png] [the folder its models go into]
 """
 import math
 import os
@@ -33,7 +33,8 @@ from atlas_kit import (Atlas, _obj, boxed, ladder, p_bento, p_band, p_black, p_c
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PREVIEW = argv[1] if len(argv) > 1 else None
+PREVIEW = argv[1] if len(argv) > 1 and argv[1] != "-" else None
+MODELS = argv[2] if len(argv) > 2 else os.path.join(PROJECT, "public", "models")
 
 # (item 1085: 1.236 it was, the sink's top, up to the third cook's chin; 0.992 now, half his height, the serving counter's (the game's
 # bar.ts WORK_TOP); its cupboards, doors, shelves and what stands on it all from it)
@@ -42,9 +43,8 @@ TT = 0.07                # the terrazzo top's thickness
 UP = 0.1                 # the upstand along the back
 KICK = 0.1               # the black kick under the cabinet, set back
 # (the warmer cut to half its length, its left end kept, the rice-ball counter pushed up against its right end (the owner's, 2026-11-11: 併桌);
-# its well in its middle (kept where it stood, it came 2 cm from the counter's end: the owner's, moved off its place)
+# the soup in its middle (kept where it stood, it came 2 cm from the counter's end: the owner's, moved off its place)
 WARMER_L, PREP_L = 1.4, 3.0
-WELL_X, WELL_R = 0.0, 0.4
 # (one counter, the two of them joined (the owner's, 2026-11-11: they're one): its body all in warmer.glb, from the warmer's left end to the
 # rice-ball counter's right, one top across both; the rice-ball counter's origin PREP_DX along it from the warmer's (Decor's PREP_AT), its
 # model only what stands on it)
@@ -126,21 +126,6 @@ def nori_sheet(n=128):
 # (plywood for the cupboards' insides: a paler, plainer grain than the hinoki, a little shade of age)
 ply = mix((0.62, 0.5, 0.36), (0.55, 0.43, 0.3), smooth(0.55, 1.0, np.sin((u * 22 + fbm(N, 2, 3, 3) * 1.4) * 2 * math.pi) * 0.5 + 0.5) * 0.7)
 ply = ply * (0.9 + 0.12 * fbm(N, 5, 5, 3))[..., None]
-# (a thermometer's face: cream, a scale round its top, a red needle at 70 or so)
-dn = 128
-yy, xx = np.mgrid[0:dn, 0:dn] / (dn - 1) * 2 - 1
-r = np.hypot(xx, yy)
-ang = np.arctan2(-yy, xx)
-dial = np.ones((dn, dn, 3)) * np.array(lin("#f2ead6"))
-ticks = (np.abs(r - 0.72) < 0.1) & (ang > 0.25) & (ang < math.pi - 0.25) & (np.mod(ang * 12 / math.pi, 1) < 0.35)
-dial[ticks] = lin("#2a2420")
-dial[(np.abs(r - 0.6) < 0.05) & (ang > 0.25) & (ang < 1.1)] = lin("#c0392b")
-na = 1.05
-along_n = xx * math.cos(na) + (-yy) * math.sin(na)
-across_n = -xx * math.sin(na) + (-yy) * math.cos(na)
-dial[(along_n > -0.05) & (along_n < 0.68) & (np.abs(across_n) < 0.04)] = lin("#b3241c")
-dial[r < 0.1] = lin("#2a2420")
-dial[r > 0.93] = lin("#7a6a58")
 
 
 def mats(pre):
@@ -160,10 +145,6 @@ M.update(mats("Warmer"))
 M.update({f"p_{k}": m for k, m in mats("Prep").items()})
 M.update({
     "well": pbr("WarmerWell", lin("#5a5f66"), rough=0.35, metal=0.6),
-    "glow": pbr("WarmerGlow", lin("#7a2a18"), emit=lin("#ff5a2a"), emit_strength=0.6),
-    "knob": pbr("WarmerKnob", lin("#2a2420"), rough=0.4),
-    "dial": pbr("WarmerDial", (1, 1, 1), tex=image("warmer_dial", dial.astype(np.float32)), rough=0.4),
-    "lamp": pbr("WarmerLamp", lin("#ff6a2a"), emit=lin("#ff6a2a"), emit_strength=2.0),
     "hinoki": pbr("PrepHinoki", (1, 1, 1), tex=image("prep_hinoki", np.clip(hin, 0, 1).astype(np.float32)), rough=0.55),
     "rice": pbr("PrepRice", lin("#f6f3ea"), rough=0.8),
     "nori": pbr("PrepNori", (1, 1, 1), tex=image("prep_nori", np.clip(nori_sheet(), 0, 1).astype(np.float32)), rough=0.6),
@@ -524,24 +505,6 @@ def clear():
 # ---------------------------------------------------------------------------------------------------- the soup counter
 JOINED_L = PREP_DX + PREP_L / 2 + WARMER_L / 2
 body, warmer_doors = counter(JOINED_L, "Warmer", 6, cx=-WARMER_L / 2 + JOINED_L / 2)
-wells = [disc("well", WELL_X, H + 0.002, 0.02, WELL_R, 0.006, "well", segs=24),
-         disc("glow", WELL_X, H + 0.005, 0.02, WELL_R * 0.8, 0.002, "glow", segs=24)]
-warmer_wells = join(wells, "WarmerWells")
-cy, cz = H - TT - 0.075, D / 2 - 0.04 + 0.012
-ctrl = [disc("knob", WELL_X - 0.14, cy, cz + 0.014, 0.028, 0.026, "knob", segs=12, facing="front"),
-        box("knobmark", WELL_X - 0.143, WELL_X - 0.137, cy, cy + 0.024, cz + 0.027, cz + 0.029, "brass"),
-        disc("dialrim", WELL_X, cy, cz + 0.006, 0.034, 0.01, "brass", segs=16, facing="front"),
-        disc("dial", WELL_X, cy, cz + 0.0115, 0.028, 0.001, "dial", segs=16, facing="front"),
-        disc("lamp", WELL_X + 0.12, cy, cz + 0.008, 0.013, 0.014, "lamp", segs=10, facing="front")]
-for o in ctrl:
-    if o.name.startswith("dial") and not o.name.startswith("dialrim"):
-        me = o.data
-        uvl = me.uv_layers.active or me.uv_layers.new()
-        for poly in me.polygons:
-            for li in poly.loop_indices:
-                co = me.vertices[me.loops[li].vertex_index].co
-                uvl.data[li].uv = ((co.x - o.location.x) / 0.056 + 0.5, (co.z - o.location.z) / 0.056 + 0.5)
-warmer_ctrl = join(ctrl, "WarmerControls")
 # (each one's UVs under one name before they're joined (item 353): the join keeps the first one's map and drops a differently named one's,
 # and the painted ones came out all one corner of their picture, grey)
 for _o in STORES:
@@ -549,10 +512,10 @@ for _o in STORES:
         _o.data.uv_layers[0].name = "UVMap"
         _o.data.uv_layers.active_index = 0
 warmer_stores = join(STORES, "WarmerStores")
-root = root_of("Warmer", [body, warmer_wells, warmer_ctrl, warmer_stores] + warmer_doors)
+root = root_of("Warmer", [body, warmer_stores] + warmer_doors)
 if PREVIEW:
     preview_cam()
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "warmer.glb"), os.path.join(PROJECT, "blender", "warmer.blend"),
+export_dish(root, parts + [root], os.path.join(MODELS, "warmer.glb"), os.path.join(PROJECT, "blender", "warmer.blend"),
             PREVIEW.replace(".png", "-warmer.png") if PREVIEW else None)
 
 # ---------------------------------------------------------------------------------------------------- the rice-ball counter
@@ -825,6 +788,6 @@ for k, xx in enumerate((-0.25, -0.13)):
 root = root_of("PrepCounter", set_)
 if PREVIEW:
     preview_cam()
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "prepCounter.glb"), os.path.join(PROJECT, "blender", "prepcounter.blend"),
+export_dish(root, parts + [root], os.path.join(MODELS, "prepCounter.glb"), os.path.join(PROJECT, "blender", "prepcounter.blend"),
             PREVIEW.replace(".png", "-prep.png") if PREVIEW else None)
 print("WARMER_DONE")

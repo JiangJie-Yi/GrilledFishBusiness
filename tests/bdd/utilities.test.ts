@@ -7,17 +7,18 @@ const shut: Conditions = { open: false, lights: false, fire: false, music: false
 const busy: Conditions = { open: true, lights: true, fire: true, music: true, freezerSet: -20, freezerOpen: false, fridgeOpen: false, door: true, wcM: true, wcF: true, hood: true, fan: 2 }
 const load = (id: string) => LOADS.find((l) => l.id === id)!
 
-feature('水電：營業的消耗開支（沒有瓦斯，全靠炭火）', () => {
+feature('水電：營業的消耗開支（瓦斯另外算，見 gas）', () => {
   scenario('閉店時只有冷凍、冷藏、飲料櫃、免治座溫與逃生燈在耗電', ({ given, when, then, and }) => {
     given('店關著、燈關著、沒有火、沒有音樂', (w) => { w.c = shut })
     when('看每樣東西的耗電', (w) => { w.on = LOADS.filter((l) => drawOf(l, w.c as Conditions) > 0).map((l) => l.id).sort() })
     then('只有全天候的那幾樣', (w) => { expect(w.on).toEqual(['drinks', 'exit', 'freezer', 'fridges', 'washlet']) })
-    and('沒有瓦斯這一項', () => { expect(LOADS.some((l) => /gas/.test(l.id))).toBe(false) })
+    // (item 1970: the pot's own electric plate gone with it: the gas has a book of its own)
+    and('瓦斯不算在用電裡，湯鍋也不再插電', () => { expect(LOADS.some((l) => /gas|soup/.test(l.id))).toBe(false) })
   })
   scenario('營業、開燈、生火、放音樂、開抽油煙機與壁扇時，排煙機、壁扇、冷氣、保溫、收銀、燈、音箱、門口燈籠、廁所燈都算進去', ({ given, when, then }) => {
     given('店開著、所有的燈都亮、火在燒、音樂在播、抽油煙機開著（第 1655 項：它有自己的開關）、壁扇開中風（第 1884 項）', (w) => { w.c = busy })
     when('算一小時的用電', (w) => { w.kwh = Object.values(energyOver(3600, w.c as Conditions)).reduce((a: number, b: number) => a + b, 0) })
-    then('每一樣的瓦數加起來（約 2.43 度）', (w) => { expect(w.kwh).toBeCloseTo(LOADS.reduce((n, l) => n + l.watts, 0) / 1000, 3); expect(w.kwh).toBeCloseTo(2.427, 3) })
+    then('每一樣的瓦數加起來（約 2.26 度）', (w) => { expect(w.kwh).toBeCloseTo(LOADS.reduce((n, l) => n + l.watts, 0) / 1000, 3); expect(w.kwh).toBeCloseTo(2.257, 3) })
   })
   scenario('門口燈籠與廁所的燈只在它們自己的開關開著時耗電', ({ given, then, and }) => {
     given('閉店時', () => {})

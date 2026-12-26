@@ -13,7 +13,8 @@ import { CUPS, CUP_CASE, cupName } from '@/game/stock/cupStock'
 import { SLEEVE, TUBE_MOST } from '@/game/service/paperCups'
 import { PAPER_CUPS, onPaperCups } from '@/shops/grill/decor/paperCupState'
 import { tablewareList, traysAt } from '@/game/service/tableware'
-import { LOADS, USES, POWER_BASE, POWER_TIERS, WATER_TIERS, BILL_DAYS, type Meter, type Use } from '@/game/money/utilities'
+import { LOADS, USES, POWER_BASE, POWER_TIERS, WATER_TIERS, GAS_BASE, GAS_TIERS, BILL_DAYS, type Meter, type Use } from '@/game/money/utilities'
+import { GAS_BURNERS, type GasId } from '@/game/kitchen/gas'
 import { YEN } from '@/data/osaka'
 import { createPortal } from 'react-dom'
 import { nameIn, tl, type Lang } from '@/data/i18n'
@@ -973,8 +974,8 @@ function ReceiptZone(p: Props) {
 }
 
 /**
- * The month's water and power in the stock's title bar (the owner's: what keeping the shop going costs, laid out): its day of the month,
- * the kWh and the 度 of water so far and what they've cost; clicked, what drew the power and what used the water, and the tariffs.
+ * The month's water and power in the stock's title bar (the owner's: what keeping the shop going costs, laid out; item 1970: and its gas): its day of the month,
+ * the kWh, the 度 of water and of gas so far and what they've cost; clicked, what drew the power, used the water and burnt the gas, and the tariffs.
  */
 function MeterChip({ lang, meter: m }: { lang: Lang; meter: Meter }) {
   const [open, setOpen] = useState(false)
@@ -987,34 +988,40 @@ function MeterChip({ lang, meter: m }: { lang: Lang; meter: Meter }) {
   }
   const power = Object.entries(m.power).sort((a, b) => b[1] - a[1])
   const water = Object.entries(m.water).sort((a, b) => b[1] - a[1]) as [Use, number][]
+  const gas = Object.entries(m.gas ?? {}).sort((a, b) => b[1] - a[1]) as [GasId, number][], gasM3 = m.gasM3 ?? 0
   // (item 1738: the rates in the currency shown, to its small sums' places)
   const tiers = (t: { upTo: number; rate: number }[], unit: string) => t.map((x, i) => `${i ? t[i - 1].upTo + 1 : 1}${x.upTo === Infinity ? '+' : `–${x.upTo}`} ${unit} ${moneyFine(x.rate)}`).join('・')
+  // (the gas's steps touch, the last of them past what a shop this size ever burns)
+  const gasSteps = (unit: string) => GAS_TIERS.slice(0, 3).map((x, i) => `${i ? GAS_TIERS[i - 1].upTo : 0}–${x.upTo} ${unit} ${moneyFine(x.rate)}`).join('・')
   return (
     <span className="stock-meter-wrap">
       <button type="button" className={`stock-meter${open ? ' is-open' : ''}`} onClick={() => setOpen((v) => !v)} aria-expanded={open}
-        title={tl(lang, '水電（這個月）', '水道光熱費（今月）', 'Water and power (this month)')}>
+        title={tl(lang, '水電瓦斯（這個月）', '水道光熱費（今月）', 'Water, power and gas (this month)')}>
         {/* (one line, set smaller where its slot in the title bar is short (item 961)) */}
         <FitLine className="stock-meter-line" min={9}>
           <i>{tl(lang, `第 ${Math.max(1, m.day)} 營業日`, `${Math.max(1, m.day)} 営業日目`, `Opening day ${Math.max(1, m.day)}`)}</i>
           <span><Glyph id="bolt" size="1em" className="meter-bolt" />{m.kwh.toFixed(1)}</span>
           <span><Glyph id="drop" size="1em" className="meter-drop" />{(m.m3 * 1000).toFixed(0)}L</span>
+          <span><Glyph id="flame" size="1em" className="meter-flame" />{gasM3.toFixed(1)}</span>
           <b>{money(m.cost)}</b>
         </FitLine>
       </button>
       {open && (
         <div className="stock-meter-detail" role="dialog">
-          <h4>{tl(lang, `這個月的水電（${BILL_DAYS} 個營業日一期，第 ${Math.max(1, m.day)} 個營業日）`, `今月の水道光熱費（${BILL_DAYS} 営業日で一期、${Math.max(1, m.day)} 営業日目）`, `This month's water and power (${BILL_DAYS} opening days a bill; opening day ${Math.max(1, m.day)})`)}</h4>
-          <p className="stock-meter-sum">{tl(lang, `用電 ${m.kwh.toFixed(2)} 度・用水 ${m.m3.toFixed(3)} 度（${(m.m3 * 1000).toFixed(0)} 公升）・共 ${moneyFine(m.cost)}`,
-            `電気 ${m.kwh.toFixed(2)} kWh・水 ${m.m3.toFixed(3)} m³（${(m.m3 * 1000).toFixed(0)} L）・計 ${moneyFine(m.cost)}`,
-            `${m.kwh.toFixed(2)} kWh・${m.m3.toFixed(3)} m³ (${(m.m3 * 1000).toFixed(0)} L)・${moneyFine(m.cost)} in all`)}</p>
+          <h4>{tl(lang, `這個月的水電瓦斯（${BILL_DAYS} 個營業日一期，第 ${Math.max(1, m.day)} 個營業日）`, `今月の水道光熱費（${BILL_DAYS} 営業日で一期、${Math.max(1, m.day)} 営業日目）`, `This month's water, power and gas (${BILL_DAYS} opening days a bill; opening day ${Math.max(1, m.day)})`)}</h4>
+          <p className="stock-meter-sum">{tl(lang, `用電 ${m.kwh.toFixed(2)} 度・用水 ${m.m3.toFixed(3)} 度・瓦斯 ${gasM3.toFixed(2)} 度・共 ${moneyFine(m.cost)}`,
+            `電気 ${m.kwh.toFixed(2)} kWh・水 ${m.m3.toFixed(3)} m³・ガス ${gasM3.toFixed(2)} m³・計 ${moneyFine(m.cost)}`,
+            `${m.kwh.toFixed(2)} kWh・water ${m.m3.toFixed(3)} m³・gas ${gasM3.toFixed(2)} m³・${moneyFine(m.cost)} in all`)}</p>
           <h5>{tl(lang, '用電（度）', '電気（kWh）', 'Power (kWh)')}</h5>
           <ul>{power.length ? power.map(([id, k]) => <li key={id}><span>{name(id)}</span><b>{k.toFixed(3)}</b></li>) : <li><span>—</span></li>}</ul>
           <h5>{tl(lang, '用水（公升）', '水（L）', 'Water (litres)')}</h5>
           <ul>{water.length ? water.map(([u, l]) => <li key={u}><span>{tl(lang, USES[u].zh, USES[u].ja, USES[u].en)}</span><b>{l.toFixed(1)}</b></li>) : <li><span>—</span></li>}</ul>
+          <h5>{tl(lang, '瓦斯（度）', 'ガス（m³）', 'Gas (m³)')}</h5>
+          <ul>{gas.length ? gas.map(([id, v]) => { const n = GAS_BURNERS.find((b) => b.id === id); return <li key={id}><span>{n ? tl(lang, n.zh, n.ja, n.en) : id}</span><b>{v.toFixed(3)}</b></li> }) : <li><span>—</span></li>}</ul>
           <p className="stock-meter-note">{tl(lang,
-            `電費：關西電力（從量電燈 A），每月最低電費 ${money(POWER_BASE)}，每度另照累進 ${tiers(POWER_TIERS, '度')}（含再生能源附加費）。水費：大阪市上下水道每度 ${moneyFine(WATER_TIERS[0].rate)}。日圓以 1 圓 NT$${YEN} 換算。沒有瓦斯（全靠炭火）。`,
-            `電気：関西電力（従量電灯A）、最低料金 ${money(POWER_BASE)}／月、従量 ${tiers(POWER_TIERS, 'kWh')}（再エネ賦課金込み）。上下水道：大阪市 ${moneyFine(WATER_TIERS[0].rate)}／m³。1 円 = NT$${YEN} で換算。ガスなし（炭火のみ）。`,
-            `Power: Kansai Electric (Juryo Dento A), a ${money(POWER_BASE)} minimum a month, then tiered ${tiers(POWER_TIERS, 'kWh')}, the renewables surcharge in. Water and sewerage: Osaka City, ${moneyFine(WATER_TIERS[0].rate)} a m³. Yen at NT$${YEN}. No gas (it's all charcoal).`)}</p>
+            `電費：關西電力（從量電燈 A），每月最低電費 ${money(POWER_BASE)}，每度另照累進 ${tiers(POWER_TIERS, '度')}（含再生能源附加費）。水費：大阪市上下水道每度 ${moneyFine(WATER_TIERS[0].rate)}。瓦斯費：大阪瓦斯一般料金，基本費每月 ${money(GAS_BASE)}，${gasSteps('度')}。日圓以 1 圓 NT$${YEN} 換算。`,
+            `電気：関西電力（従量電灯A）、最低料金 ${money(POWER_BASE)}／月、従量 ${tiers(POWER_TIERS, 'kWh')}（再エネ賦課金込み）。上下水道：大阪市 ${moneyFine(WATER_TIERS[0].rate)}／m³。ガス：大阪ガス一般料金、基本 ${money(GAS_BASE)}／月、${gasSteps('m³')}。1 円 = NT$${YEN} で換算。`,
+            `Power: Kansai Electric (Juryo Dento A), a ${money(POWER_BASE)} minimum a month, then tiered ${tiers(POWER_TIERS, 'kWh')}, the renewables surcharge in. Water and sewerage: Osaka City, ${moneyFine(WATER_TIERS[0].rate)} a m³. Gas: Osaka Gas's general rate, ${money(GAS_BASE)} a month and ${gasSteps('m³')}. Yen at NT$${YEN}.`)}</p>
         </div>
       )}
     </span>

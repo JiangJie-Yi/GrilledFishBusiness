@@ -24,6 +24,8 @@ export const PLACES = {
 const ASIDE = new THREE.Vector3(0.02, 0.003, 0.36), ASIDE_TURN = 0.8
 /** his hand on each one's handle, from its middle, in its own frame: over the wood, not down in the counter with it */
 const GRIP: Record<Pan, THREE.Vector3> = { fry: new THREE.Vector3(-0.245, 0.07, 0), square: new THREE.Vector3(0, 0.066, 0.24), pot: new THREE.Vector3(-0.2, 0.072, 0) }
+/** (item 1970) how far out its bottom's edge is from its middle: what rests on the gas ring's claws as it's tipped */
+const FOOT: Record<Pan, number> = { fry: 0.1, square: 0.09, pot: 0.072 }
 const BASKET_GRIP = new THREE.Vector3(0, 0.15, 0.24)
 /** how far the basket's let down into the oil; carried out over the rack beside it, how far to the side and up, and how far it's tipped there (radians) */
 const BASKET_DROP = 0.085, OVER_RACK = { x: 0.21, y: 0.075, tip: 1.9 }
@@ -54,6 +56,12 @@ export function panPlace(ware: Pan, p: PanAt, pos: THREE.Vector3, q: THREE.Quate
     G.applyQuaternion(R)
   }
   pos.copy(hand).sub(G)
+  // (item 1970: over the burner it's never down among the claws it stands on: pulled back to be tossed, its far side tipped down, it's that edge of its bottom that rests on
+  // them, and his hand's up with it)
+  if (p.on > 0.999) {
+    const level = 1 - 2 * (q.x * q.x + q.z * q.z), sunk = PLACES.burner.y + FOOT[ware] * Math.sqrt(Math.max(0, 1 - level * level)) - pos.y
+    if (sunk > 0) { pos.y += sunk; hand.y += sunk }
+  }
 }
 /** what's in a pan, `lift` off its floor (and so far along it, `along`): thrown up and turned over away from him and back with the toss */
 export function foodIn(p: PanAt, lift: number, panPos: THREE.Vector3, panQ: THREE.Quaternion, pos: THREE.Vector3, q: THREE.Quaternion, along = 0) {

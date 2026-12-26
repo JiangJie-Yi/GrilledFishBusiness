@@ -55,7 +55,7 @@ export function letGoMade(loaded: THREE.Object3D, made: THREE.Object3D) {
   made.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !shared.has(m.geometry)) m.geometry.dispose() })
 }
 /** a picture drawn here and drawn again as what it shows changes (the readouts): its canvas, its texture */
-function livePicture(w: number, h: number) {
+export function livePicture(w: number, h: number) {
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
@@ -68,7 +68,7 @@ function livePicture(w: number, h: number) {
 }
 /** numbers from a seed, the same each time (the lid's wear the same at every load) */
 const seeded = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
-const pageLang = () => (typeof document === 'undefined' ? 'zh' : (document.documentElement.lang || 'zh').slice(0, 2))
+export const pageLang = () => (typeof document === 'undefined' ? 'zh' : (document.documentElement.lang || 'zh').slice(0, 2))
 /** a readout's digits: each in its own box, as a meter's wheels or an LCD's cells are */
 function digits(g: CanvasRenderingContext2D, text: string, x: number, y: number, cw: number, ch: number, ink: string, box: string | null, font: string) {
   g.font = font
@@ -96,7 +96,7 @@ const ELEC_WORDS: Record<string, { dial: string; plate: string; under: string }>
   ja: { dial: '電力量計', plate: '主幹開閉器', under: '関係者以外 操作禁止' },
   en: { dial: 'WATT-HOUR METER', plate: 'MAIN SWITCH', under: 'Staff only' },
 }
-const SANS = '"Noto Sans TC", "Noto Sans JP", "Microsoft JhengHei", "Yu Gothic", "PingFang TC", sans-serif'
+export const SANS = '"Noto Sans TC", "Noto Sans JP", "Microsoft JhengHei", "Yu Gothic", "PingFang TC", sans-serif'
 function drawElecBack() {
   const { g } = ELEC_BACK, c = FACE / 2, w = ELEC_WORDS[pageLang()] ?? ELEC_WORDS.zh, INK = '#2a2722'
   g.fillStyle = '#25231f'; g.fillRect(0, 0, FACE, FACE_H)
@@ -411,7 +411,7 @@ type Over = Parameters<typeof handOver.onPointerOver>[0]
 /** a meter as it's pointed at: lit, the hand over it, and its label worked out then, from what it's counted today (no tag drawn in edit
  * mode; `at`: what the tag's put over, the meter itself if not said); clicked, its panel (item 1874, the owner's 「水錶與電錶都可以按，並觸發
  * 介面，可看細節。」: decor/MeterPanel) */
-const liveOver = (kind: 'power' | 'water', say: () => { title: string; hint: string }) => ({
+export const liveOver = (kind: 'power' | 'water' | 'gas', say: () => { title: string; hint: string }) => ({
   onPointerOver: (e: Over, at?: THREE.Object3D) => {
     handOver.onPointerOver(e)
     if (HOVER.paused) return
@@ -431,7 +431,7 @@ const WATER_SAYS = liveOver('water', () => {
 })
 
 /** lit a little under the pointer, the dial still to be read (hoverGlow's glowK) */
-const SOFT = { glowK: 0.1 }
+export const SOFT = { glowK: 0.1 }
 /** (for the element: only the event handed on, not three's own second word) */
 const ELEC_HANDS = { onPointerOver: (e: Over) => ELEC_SAYS.onPointerOver(e), onPointerOut: ELEC_SAYS.onPointerOut, onClick: ELEC_SAYS.onClick }
 

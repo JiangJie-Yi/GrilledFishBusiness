@@ -31,10 +31,11 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { HearthLamp } from '@/shops/grill/decor/hearthLamp'
 import { HoodCord } from '@/shops/grill/decor/hoodCord'
 import { Fryer, GasStove } from '@/shops/grill/kitchen/Stove'
+import { BURNER_REST, SoupBurner } from '@/shops/grill/kitchen/SoupBurner'
 import { useStoveFood, type Placed } from '@/shops/grill/kitchen/stoveFood'
 import { rawPile, useRawFood } from '@/shops/grill/kitchen/rawFood'
 import { COOK_S, RICE_FULL, riceGoes, setOn } from '@/game/kitchen/rice'
-import { HEAT_S, heatNow, nextHeat, setSoup, soupGoes, SOUP_BOWLS, topUpGoes } from '@/game/kitchen/soup'
+import { HEAT_S, setSoup, soupGoes, SOUP_BOWLS, topUpGoes } from '@/game/kitchen/soup'
 import { bowlsSaid } from '@/game/kitchen/soupSelf'
 import { soupSurface } from '@/shops/grill/kitchen/soupSurface'
 import { LOW_SCALE, LowPlateRack, PlateRack, RACK_SCALE } from '@/shops/grill/kitchen/PlateRack'
@@ -1030,7 +1031,8 @@ useGLTF.preload(MISOPOT_URL)
 // (in the middle of the warmer cut to half, its well there (2026-11-11)); the counters moved up against the bar's back (WARMER_AT)
 const MISO_AT = { along: 4.28, lay: -0.5 - 0.937 }
 const MISO_SCALE = 1.05
-const MISO_TOP = COUNTER_TOP
+// (item 1970, the owner's 「將湯鍋改成瓦斯爐」: on its burner's claws, not flat on an electric plate)
+const MISO_TOP = COUNTER_TOP + BURNER_REST
 /** the soup's surface in the miso pot, brim-full, and the lowest it's drawn (blender/misopot.py's SOUP; its inside straight to 0.03) */
 const SOUP_TOP = 0.31, SOUP_LOW = 0.05
 /** the soup's face, how wide from its middle (blender/misopot.py's SOUP_R); the ladle's cup down in it, how wide what floats keeps clear of it */
@@ -1321,13 +1323,13 @@ function DenkiNabe() {
   )
 }
 /**
- * The warming counter (blender/warmer.py; the owner's, 2026-11-09, 2026-11-11): only the soup's kept hot now, the miso pot in its one well;
- * made like the sink, its height (a terrazzo top with an upstand, a dark sugi cabinet on a black kick), before its well a knob, a thermometer
- * and a pilot lamp. Never moves: drawn by material, a few draws.
+ * The warming counter (blender/warmer.py; the owner's, 2026-11-09, 2026-11-11): only the soup's kept hot now, the miso pot on its gas ring on it
+ * (item 1970, kitchen/SoupBurner: an electric plate let into it, its dial and its pilot lamp under the top's edge, till then);
+ * made like the sink, its height (a terrazzo top with an upstand, a dark sugi cabinet on a black kick). Never moves: drawn by material, a few draws.
  */
 const WARMER_URL = import.meta.env.BASE_URL + 'models/warmer.glb'
 useGLTF.preload(WARMER_URL)
-/** its middle (along, back from the table's line) and its depth, as blender/warmer.py has it (its length 1.4, its well in its middle) */
+/** its middle (along, back from the table's line) and its depth, as blender/warmer.py has it (its length 1.4, the soup in its middle) */
 // (cut to half its length, its left end where it was (the owner's, 2026-11-11): its middle 0.7 to the left, its well where it stood)
 // (up the floor between the cook table's end and the till, its front to the cook table (the owner's red box, 2026-11-11): it stood in the
 // back of the kitchen beside the sink, where the rice-ball counter is now (PREP_AT))
@@ -1445,15 +1447,13 @@ function Warmer() {
       const src = m.material as THREE.MeshStandardMaterial
       let t = made.get(src)
       if (!t) {
-        // (the stainless real metal, the studio in it; the wells' warm glow and the pilot lamps lit; the rest in the room's toon light)
-        if (src.name === 'WarmerSteel' || src.name === 'WarmerWell' || src.name === 'WarmerBrass') {
+        // (the stainless real metal, the studio in it; the rest in the room's toon light)
+        if (src.name === 'WarmerSteel' || src.name === 'WarmerBrass') {
           const g = new THREE.MeshStandardMaterial({ color: src.name === 'WarmerSteel' ? '#ffffff' : src.color.clone(), map: src.map ?? null,
             metalness: 0.7, roughness: src.name === 'WarmerSteel' ? 0.25 : 0.35, envMapIntensity: 0.9 })
           reflectStudio(g)
           t = g
-        } else if (src.name === 'WarmerGlow') t = new THREE.MeshBasicMaterial({ color: GLOW_AT[0].clone() })
-        else if (src.name === 'WarmerLamp') t = new THREE.MeshBasicMaterial({ color: LAMP_AT[0].clone(), toneMapped: false })
-        else t = new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null })
+        } else t = new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null })
         t.name = src.name
         made.set(src, t)
       }
@@ -1461,7 +1461,7 @@ function Warmer() {
       m.castShadow = /Sugi|Terrazzo|Kick/.test(src.name)
       m.receiveShadow = true
     })
-    // (item 1830: its doors and its heat's knob are worked by a click, and none of it had a line: the body's a mesh a material, none of them by the
+    // (item 1830: its doors are worked by a click, and none of it had a line: the body's a mesh a material, none of them by the
     // name asked for here. Its top, its carcass and its kick each one box, as joinery's lined (inkHull's inkBoxes); its doors a box each, theirs
     // turning with them)
     const partsOf = (of: string, mat: RegExp) => {
@@ -1476,8 +1476,6 @@ function Warmer() {
     r.getObjectByName('WarmerStores')?.traverse((o) => { if ((o as THREE.Mesh).isMesh) kitchenware.push(o as THREE.Mesh) })
     const round = inkTogether(kitchenware, { width: 0.0016, weld: true })
     if (round) kitchenware[0].parent!.add(round)
-    const controls = r.getObjectByName('WarmerControls')
-    if (controls) inkModel(controls, (m) => !/Knob|Brass/.test((m.material as THREE.Material).name), { width: 0.0016, weld: true })
     plainColours(r)
     // (its cupboards' doors left whole, each on its hinge, to be opened (item 130, the owner's, 2026-11-15: "the doors under the counter all
     // open"); the rest drawn by material)
@@ -1523,7 +1521,6 @@ function Warmer() {
     const doors: THREE.Object3D[] = []
     r.traverse((o) => { if (isDoor(o)) doors.push(o) })
     doors.sort((a, b) => a.name.localeCompare(b.name))
-    const mats = [...made.values()] as THREE.MeshBasicMaterial[]
     // (all shut, the six drawn as one (item 135: two draws and a line each)); let go as one starts to swing
     const shut = homeCopy(r, doors)
     shut.home(true)
@@ -1584,8 +1581,7 @@ function Warmer() {
     // (its program made at load, as the veils' are: shown only once a door's opened)
     warmLater(new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), PANTRY_LABEL))
     const pantry = { cups, stores, at: -1, lang: '' }
-    return { root: r, doors, shut, cells, glow: mats.find((m) => m.name === 'WarmerGlow'), lamp: mats.find((m) => m.name === 'WarmerLamp'), pantry, kept,
-      glows, glowAt: { k: 0 } }
+    return { root: r, doors, shut, cells, pantry, kept, glows, glowAt: { k: 0 } }
   }, [gltf, pantryGltf])
   /** each door: whether it's to be open, and how far it is (0 shut .. 1 open) */
   const open = useRef<boolean[]>([])
@@ -1595,11 +1591,7 @@ function Warmer() {
   const hovered = useRef(-1)
   /** (item 1167) whether a door's home for the copy: shut, settled, not pointed at (made once, asked every frame) */
   const doorHome = useMemo(() => (i: number) => !open.current[i] && (swing.current[i] ?? 0) === 0 && hovered.current !== i, [])
-  // (its glow and pilot lamp as its heat is (game/soup's heatNow): dark off, a dull red low, bright high; eased, as a ring warms and cools)
   useFrame((_, dt) => {
-    const n = heatNow(SOUP.heat, SOUP.pot), k = Math.min(1, dt * 1.5)
-    model.glow?.color.lerp(GLOW_AT[n], k)
-    model.lamp?.color.lerp(LAMP_AT[n], Math.min(1, dt * 8))
     // (the doors on their hinges: the even ones hung on their left, the odd on their right, each swinging out toward whoever opened it)
     model.doors.forEach((d, i) => {
       let k = (swing.current[i] ?? 0) + (((open.current[i] ? 1 : 0) - (swing.current[i] ?? 0)) * Math.min(1, dt * 6))
@@ -1660,14 +1652,10 @@ function Warmer() {
   })
   const doorOf = (o: THREE.Object3D | null) => { for (let q = o; q; q = q.parent) { const m = /^WarmerDoor(\d)$/.exec(q.name); if (m) return +m[1] } return -1 }
   const doorSays = (i: number) => (open.current[i] ? '點一下關上' : '點一下打開')
-  const heatSays = () => {
-    const h = SOUP.heat, n = heatNow(h, SOUP.pot)
-    return `${h === 'auto' ? `自動（${n ? '有湯，弱火' : '鍋子空的，不加熱'}）` : ['關', '弱火', '強火'][h]}｜點一下切換：自動、關、弱、強`
-  }
   const floor = GRILL_OFFSET.y - KITCHEN_DROP
   const p = new THREE.Vector3().addScaledVector(ALONG, WARMER_AT.along).addScaledVector(LAY, WARMER_AT.lay)
   return (
-    <group position={[p.x, floor, p.z]} rotation-y={WARMER_FACE} {...nameOver('料理台', '味噌湯在加熱座上保溫；白飯從電鍋取，在砧板上捏飯糰')}>
+    <group position={[p.x, floor, p.z]} rotation-y={WARMER_FACE} {...nameOver('料理台', '味噌湯在瓦斯爐上保溫，白飯從電鍋盛')}>
       <primitive object={model.root}
         onClick={(e: { stopPropagation: () => void; object: THREE.Object3D }) => {
           const i = doorOf(e.object)
@@ -1688,13 +1676,6 @@ function Warmer() {
           setTip({ title: '櫃門', hint: doorSays(i) })
         }}
         onPointerOut={() => { if (hovered.current >= 0) glowLeave(model.doors[hovered.current]); hovered.current = -1; document.body.style.cursor = '' }} />
-      {/* (the warming well's knob, its dial and pilot lamp under the top's front: clicked, its heat turned on round (the owner's)) */}
-      <mesh position={[0, WORK_TOP - 0.145, 0.49]} visible={false}
-        onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; SOUP.heat = nextHeat(SOUP.heat); setTip({ title: '加熱座旋鈕', hint: heatSays() }) }}
-        onPointerOver={(e) => { e.stopPropagation(); document.body.style.cursor = 'pointer'; setTip({ title: '加熱座旋鈕', hint: heatSays() }) }}
-        onPointerOut={() => { document.body.style.cursor = ''; setTip(null) }}>
-        <boxGeometry args={[0.36, 0.11, 0.06]} />
-      </mesh>
     </group>
   )
 }
@@ -1708,9 +1689,6 @@ const CAB_STRIP_OFF = new THREE.Color('#2a2622'), CAB_STRIP_ON = new THREE.Color
  * and colours), its steel (a little: the studio's in it already); and the lamp's warm white */
 const CAB_GLOW = { inside: 0.85, kept: 0.6, metal: 0.25 }
 const CAB_WARM = new THREE.Color('#fff0d6')
-/** the warming well's glow and its pilot lamp at each heat (off, low, high) */
-const GLOW_AT = [new THREE.Color('#2e2a28'), new THREE.Color('#6a2814'), new THREE.Color('#b8461e')]
-const LAMP_AT = [new THREE.Color('#3a1a14'), new THREE.Color('#ff7a3a'), new THREE.Color('#ffb060')]
 /**
  * The rice-ball counter (blender/warmer.py's prepCounter.glb; the owner's, 2026-11-11: where the warming counter stood, a counter for making
  * the rice balls): made like the sink, its height; on it a hinoki board with rice balls and their nori, a bowl of hand water, a box of nori
@@ -1807,7 +1785,7 @@ function PrepCounter() {
   const p = new THREE.Vector3().addScaledVector(ALONG, PREP_AT.along).addScaledVector(LAY, PREP_AT.lay)
   return (
     <group position={[p.x, floor, p.z]} rotation-y={WARMER_FACE}
-      {...nameOver('料理台', '味噌湯在加熱座上保溫；白飯從電鍋取，三廚在砧板上捏飯糰，捏好的放竹盤')}>
+      {...nameOver('料理台', '三廚在砧板上捏飯糰，捏好的放竹盤')}>
       <primitive object={model} />
       <mesh name="prep-foods" geometry={fare.shape} material={food.mat} receiveShadow raycast={NO_RAY} userData-inked />
       <mesh ref={daikon} name="prep-daikon" geometry={food.shape([['PrepRadish', 0]])} material={food.mat} position={PREP_RADISH.at} quaternion={PREP_RADISH.q}
@@ -2432,9 +2410,10 @@ function DecorImpl({ held, lanternAt, fanAt }: { held: RefObject<Held>; lanternA
       {/* (item 1836: its pull cord by the owner's place, a piece of its own: in with the duct, their box's middle, where the duct's handles are, was off it) */}
       <Movable id="hoodcord" label="抽油煙機拉繩"><HoodCord /></Movable>
       <Movable id="sakestand" label="酒台"><SakeStand /></Movable>
-      <Movable id="warmer" label="料理台（保溫座）"><Warmer /></Movable>
+      <Movable id="warmer" label="料理台（湯鍋）"><Warmer /></Movable>
       <Movable id="prepcounter" label="料理台（飯糰）"><PrepCounter /></Movable>
       <Movable id="misopot" label="味噌湯鍋"><MisoPot /></Movable>
+      <Movable id="soupburner" label="湯鍋瓦斯爐"><Suspense fallback={null}><SoupBurner /></Suspense></Movable>
       <Movable id="denkinabe" label="電鍋"><DenkiNabe /></Movable>
       <Movable id="gasstove" label="瓦斯爐"><Suspense fallback={null}><GasStove /></Suspense></Movable>
       <Movable id="fryer" label="油炸台"><Suspense fallback={null}><Fryer /></Suspense></Movable>

@@ -18,6 +18,7 @@ import { WallFan } from './decor/wallFan'
 import { WallSigns } from './dining/wallSigns'
 import { ToiletPanel, ToiletHit, ToiletDoor, WC_T, WC_PLAQUE_W, WING_PLASTER } from './dining/wc'
 import { ElecMeter, METER_K } from '@/shops/grill/decor/meters'
+import { GasMeter } from '@/shops/grill/decor/gasMeter'
 import { LooseCups } from '@/shops/grill/decor/looseCups'
 import { WaterDispenser, CUP_SCALE, DISP_BACK, DISP_MID, DISP_SHIFT, DISP_TOP } from '@/shops/grill/decor/waterDispenser'
 import { ServedCups } from '@/shops/grill/decor/servedCups'
@@ -434,6 +435,8 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
         ))}
         </EditBlock>
         {elecAt && <Movable id="elecmeter" label="電表"><group position={elecAt} scale={METER_K}><Suspense fallback={null}><ElecMeter /></Suspense></group></Movable>}
+        {/* (item 1970: the gas meter to its right, in the middle of the plaster left between its little roof's end and the corner's post, their boards' tops and feet in line) */}
+        {elecAt && <Movable id="gasmeter" label="天然氣錶"><group position={[elecAt[0] + 0.2555, elecAt[1] - 0.0795, elecAt[2]]} scale={METER_K}><Suspense fallback={null}><GasMeter /></Suspense></group></Movable>}
         {dispZ !== undefined && (
           <Movable id="waterdisp" label="飲水機" ground={0}>
             <group position={[-DISP_BACK, 0, dispZ + DISP_SHIFT]} rotation-y={-Math.PI / 2}><Suspense fallback={null}><WaterDispenser /></Suspense><Suspense fallback={null}><ServedCups /><LooseCups /></Suspense></group>

@@ -9,7 +9,7 @@ export const ADMIN_TEXT = {
     cash: '現金', revenue: '累計營收', spent: '累計支出', rating: '評價', visits: '來客', inShop: '店內客人', status: '營業', open: '營業中', closed: '休息中',
     trays: '托盤（外場手上）', traysSub: (pass: number, k: number | null) => `出餐口 ${pass}・${k === null ? '鐵盤收著' : `鐵盤上 ${k} 件`}`,
     time: '遊戲時間', day: (n: number) => `第 ${n} 天`, speed: '速度', reviewsN: (n: number) => `${n} 則`,
-    ledger: { revenue: '營收', food: '食材成本', fuel: '炭火', wage: '薪資', bought: '進貨', offering: '供品', promo: '宣傳', till: '收銀機取款', tillIn: '付現收進收銀機', utility: '水電', overtime: '加班費', setup: '開業費用' } as Record<string, string>,
+    ledger: { revenue: '營收', food: '食材成本', fuel: '炭火', wage: '薪資', bought: '進貨', offering: '供品', promo: '宣傳', till: '收銀機取款', tillIn: '付現收進收銀機', utility: '水電瓦斯', overtime: '加班費', setup: '開業費用' } as Record<string, string>,
     capital: '資本', item: '項目', amount: '金額',
     daysHead: { day: '日', revenue: '營收', profit: '盈虧', guests: '來客', stars: '評價', best: '賣最好' } as Record<string, string>,
     sides: { food: '料理', service: '服務', place: '環境' } as Record<string, string>,

@@ -14,6 +14,7 @@
 .stock-meter .game-icon { margin-right: 2px; vertical-align: -0.12em; }
 .stock-meter .meter-bolt { color: #ffd257; }
 .stock-meter .meter-drop { color: #7cc4ff; }
+.stock-meter .meter-flame { color: #b9a8ff; }
 .stock-meter:hover, .stock-meter.is-open { background: rgba(0, 0, 0, 0.36); }
 .stock-meter-detail {
   position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 5; width: min(360px, 80vw); max-height: 60vh; overflow-y: auto;

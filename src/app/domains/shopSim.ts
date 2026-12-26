@@ -23,6 +23,9 @@ import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
 import { autoWants, dutyOf, dutyWants, worksOn } from '@/game/staff/shifts'
 import { TILL_STATE, UTILITY, METER_LIVE, SINK, DRAIN_FLOW, TOILETS, CUBBY_OPEN, GRILL_SEATS, tissuesAt, setTissues } from '@/shops/grill/bar'
 import { KINDLED } from '@/shops/grill/kitchen/kindled'
+import { GAS, soupFlame, soupWants } from '@/shops/grill/kitchen/gasState'
+import { FRYER, STOVE } from '@/shops/grill/kitchen/Stove'
+import { fryerOn, GAS_KW, gasOver, mainOpen, OIL_SET, oilStep } from '@/game/kitchen/gas'
 import { crewChatTick } from '@/shops/grill/staff/crewTalk'
 import { closedArrive, closedTick } from '@/shops/grill/staff/closedTalk'
 import { arrivalsOf, talkersOf } from '@/game/staff/commute'
@@ -64,6 +67,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   // (item 1469: the auto-run's on, its shifts for the stock keeper and the counter (game/staff/shifts' autoWants))
   const autoOn = useRef(shopCore.auto)
   autoOn.current = shopCore.auto
+  /** (item 1970) whether the gas has been looked at yet since the page was opened */
+  const gasSeen = useRef(false)
   const { active, sellable, setActive, setStock, shiftStockRef, stock, stockRef } = kitchenCore
   const { closing, crowdSay, crowdWas, hoursOver, lastCallSay, sayStaff, setClosing } = shopDayPart
   const { pairsNow, setBossFatigue } = staffPart
@@ -385,7 +390,18 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       const on = { open: aiRef.current.ai, lights: getLights().on, door: getLights().door, wcM: getLights().wc.m, wcF: getLights().wc.f, fire: KINDLED.bed * KINDLED.share > 0.02, music: !getBgmOff(), hood: AIR.hood, fan: FAN.speed,
         freezerSet: FREEZER_TEMP.set, freezerOpen: FREEZER.open, fridgeOpen: CUBBY_OPEN.left || CUBBY_OPEN.right }
       const drawn = energyOver(k * 60, on)
-      const m = meterAdd(meterRef.current, drawn, uses)
+      // (item 1970: the gas: the main cock open or shut, the fryer's oil kept hot by its thermostat, and what the soup's burner, the fryer's and the pan stove have burnt over the tick)
+      const early = prepRef.current && PREP_CREW.came.size > 0
+      GAS.main = mainOpen({ open: aiRef.current.ai, leaving: SHOP.leaving, crew: early, used: soupWants() || STOVE.on })
+      GAS.fryer = GAS.main && (fryerOn({ open: aiRef.current.ai, closing: SHOP.closing, minute: getClock().minute, crew: early }) || FRYER.down > 0.05)
+      // (come back to a game with the shop open already: the oil hot, as it would be)
+      if (!gasSeen.current) { gasSeen.current = true; if (aiRef.current.ai && !SHOP.closing) GAS.oil = { at: OIL_SET, lit: false } }
+      const fried = oilStep(GAS.oil, k, GAS.fryer, FRYER.down > 0.5)
+      GAS.oil = fried.oil
+      const burnt = gasOver(k, { soup: soupFlame(), fryer: fried.lit, pan: STOVE.on ? k : 0 })
+      if (k > 0) { let m3 = 0; for (const v of Object.values(burnt)) m3 += v; GAS.flow = (m3 * 60) / k }
+      GAS.kw = { soup: GAS_KW.soup[soupFlame()], fryer: GAS.oil.lit ? GAS_KW.fryer : 0, pan: STOVE.on ? GAS_KW.pan : 0 }
+      const m = meterAdd(meterRef.current, drawn, uses, burnt)
       meterRef.current = m.meter
       // (items 1715, 1716: for the meters on the wall and in the yard: the month's meter, the power drawn just now, the water run this tick a
       // minute of the game's clock)

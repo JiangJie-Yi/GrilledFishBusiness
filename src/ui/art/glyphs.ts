@@ -9,7 +9,7 @@
 export type GlyphPart = { d: string; stroke?: number; cut?: boolean; o?: number; eo?: boolean }
 export type GlyphId =
   | 'fast' | 'menu' | 'close' | 'minus' | 'chevL' | 'chevR' | 'caretR' | 'caretD' | 'refresh' | 'undo'
-  | 'note' | 'notes' | 'heart' | 'coin' | 'bolt' | 'drop' | 'receipt' | 'tissue' | 'globe' | 'box'
+  | 'note' | 'notes' | 'heart' | 'coin' | 'bolt' | 'drop' | 'flame' | 'receipt' | 'tissue' | 'globe' | 'box'
   | 'tools' | 'person' | 'group' | 'search' | 'arrowR' | 'arrowU' | 'ban' | 'lock' | 'plus' | 'eye' | 'gamepad' | 'thumb' | 'towel' | 'soap' | 'check' | 'calendar' | 'list' | 'people'
   | 'fish' | 'steam' | 'crossFace' | 'gladFace' | 'climb' | 'handOpen' | 'handShake' | 'handFist' | 'call' | 'bag' | 'pause'
   | 'ledger' | 'staff' | 'bonds' | 'pot' | 'book' | 'snow' | 'fridge' | 'sack' | 'bottle' | 'bowl' | 'star' | 'info' | 'restart'
@@ -135,9 +135,11 @@ export const GLYPHS: Record<GlyphId, GlyphPart[]> = {
   // (an old coin, a square hole through it)
   coin: [{ d: 'M8 1.6a6.4 6.4 0 1 1 0 12.8A6.4 6.4 0 1 1 8 1.6Z' }, { d: 'M8 3.4a4.6 4.6 0 1 1 0 9.2A4.6 4.6 0 1 1 8 3.4Z', stroke: 0.8, cut: true },
     { d: 'M6.6 6.6h2.8v2.8H6.6Z', cut: true }],
-  // (electricity: a bolt; water: a drop with a gleam)
+  // (electricity: a bolt; water: a drop with a gleam; gas (item 1970): a flame, its heart)
   bolt: [{ d: 'M9.4 1.4 3.4 9.2h4l-1.2 5.4 6.4-8.4H8.6Z' }],
   drop: [{ d: 'M8 1.6c2.7 3.6 4.7 6 4.7 8.6a4.7 4.7 0 0 1-9.4 0c0-2.6 2-5 4.7-8.6Z' }, { d: 'M5.8 10.2c0 1.2.7 2.1 1.6 2.4', stroke: 1.1, cut: true }],
+  flame: [{ d: 'M8.6 1.2c.3 2.7 4 4.3 4 8.3a4.6 4.6 0 0 1-9.2 0c0-1.9 1-3.2 2-4.2.1 1.2.6 1.9 1.3 2.2-.3-2.3.3-4.7 1.9-6.3Z' },
+    { d: 'M8 13.4c-1.1 0-1.9-.8-1.9-1.9 0-1.2 1-1.8 1.6-3 .9 1 2.1 1.7 2.1 3 0 1.1-.8 1.9-1.8 1.9Z', cut: true }],
   // (a receipt: a slip torn in zigzags at its foot, printed lines)
   receipt: [{ d: 'M3.4 1.6h9.2v12.8l-1.53-1.1-1.53 1.1-1.54-1.1L6.47 14.4l-1.53-1.1-1.54 1.1Z' },
     { d: 'M5.4 4.8h5.2M5.4 7.3h5.2M5.4 9.8h3.2', stroke: 1.1, cut: true }],

@@ -76,7 +76,7 @@ export function DaySummary({ s, day, hours, goal, goalMade, streak = 0, broke = 
       t(`共 ${s.crew.hours.toFixed(1)} 小時`, `計 ${s.crew.hours.toFixed(1)} 時間`, `${s.crew.hours.toFixed(1)} h in all`)] as Row] : []),
     ...(s.crew && s.crew.off > 0 ? [[t(`沒上班的 ${s.crew.off} 人`, `出勤なしの ${s.crew.off} 名`, `${s.crew.off} not in`), 0, false, true,
       t('不支薪', '給与なし', 'not paid')] as Row] : []),
-    [t('水電', '光熱費', 'Power & water'), -s.utility, false],
+    [t('水電瓦斯', '光熱費', 'Utilities'), -s.utility, false],
     // (the rent, the delivery platform's cut and the card company's fee (item 210): a line each, on a day there was any)
     ...(s.rent > 0 ? [[t('房租', '家賃', 'Rent'), -s.rent, false] as Row] : []),
     ...(s.platform > 0.5 ? [[t('外送平台抽成', 'デリバリー手数料', 'Delivery platform'), -s.platform, false] as Row] : []),

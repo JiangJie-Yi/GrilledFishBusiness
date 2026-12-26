@@ -53,6 +53,19 @@ export function torchClick(p: THREE.Vector3) {
   } catch { /* (no sound to be had) */ }
 }
 
+/** (item 1970) a gas ring lit: its sparker's three quick ticks, the gas catching round it with a soft low whump, quieter and rounder than the torch's */
+export function ringLights(p: THREE.Vector3) {
+  const h = ear(p)
+  if (!h || !gate('ring-lights', 300)) return
+  try {
+    const ac = sharedAudio(), t = ac.currentTime + 0.005, to = out(ac, h, 0.42)
+    for (let i = 0; i < 3; i++) burst(ac, to, 'tick', 0.012, (x) => (1 - x) ** 6, 'highpass', 3400, 0.8, 0.5, t + i * 0.07)
+    const bf = burst(ac, to, 'catch', 0.3, (x) => Math.min(1, x * 7) * (1 - x) ** 2.4, 'lowpass', 170, 0.8, 1, t + 0.2)
+    bf.frequency.setValueAtTime(170, t + 0.2)
+    bf.frequency.exponentialRampToValueAtTime(520, t + 0.32)
+    bf.frequency.exponentialRampToValueAtTime(240, t + 0.5)
+  } catch { /* (no sound to be had) */ }
+}
 /** (item 1867) put out by hand: the valve's little clack */
 export function torchOut(p: THREE.Vector3) {
   const h = ear(p)
