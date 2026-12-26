@@ -911,7 +911,8 @@ export function fridgesOf(cs: Counter[]) {
     // (both reckoned from its back's face (item 746: the fridge moved back to the stock room's floor, he stands as far from it as he did))
     const mid = farOf(c) + FRIDGE_GAP + FRIDGE.D / 2, backFace = farOf(c) + FRIDGE_GAP
     // (`glass`: the middle of its glass front, on the floor (item 1128: its light out through it))
-    return { n, z, at: at(mid), yaw: Math.atan2(c.lay.x, c.lay.z), front: at(mid + FRIDGE.D / 2 + 0.33).add(side), aisle: at(-aisleOf(c)),
+    // (`across` its own right as one faces it, `out` the way it faces: where one stands to a leaf of its doors (item 1931, game/guests/fridgeHands))
+    return { n, z, at: at(mid), yaw: Math.atan2(c.lay.x, c.lay.z), across: new THREE.Vector3(c.lay.z, 0, -c.lay.x), out: c.lay.clone(), front: at(mid + FRIDGE.D / 2 + 0.33).add(side), aisle: at(-aisleOf(c)),
       glass: at(mid + FRIDGE.D / 2),
       back: at(backFace - FRIDGE_FILL).sub(side), wait: at(backFace - FRIDGE_FILL - 0.04).sub(side) }
   })
@@ -948,8 +949,11 @@ export const FRIDGE_REARS: ({ leaf: THREE.Object3D; restX: number; slide: number
  * world (DiningRoom's fridge keeps it)) */
 // (`swing`: how far its front pair have swung open, 0 shut to 1 wide (item 1380: DiningRoom's FridgeDoor keeps it; the owner steps in between
 // them for a drink of his own once they're wide))
-export const FRIDGE_STATE = [{ passing: 0, stocker: false, open: false, rear: 0, rearOpen: false, rearBy: null as number | null, rearRun: 0, swing: 0 },
-  { passing: 0, stocker: false, open: false, rear: 0, rearOpen: false, rearBy: null as number | null, rearRun: 0, swing: 0 }]
+// (item 1931, the owner's 「我剛剛看一下人物並沒有用手來開飲料櫃門」: `hand`, how far open someone's hand has each leaf of its front pair (the left as one faces it,
+// the right; null: nobody's on it), and `at`, how far open each stands; the pivots they swing on, for a hand to be put on the handle (FRIDGE_LEAVES))
+export const FRIDGE_STATE = [0, 1].map(() => ({ passing: 0, stocker: false, open: false, rear: 0, rearOpen: false, rearBy: null as number | null, rearRun: 0, swing: 0,
+  hand: [null, null] as (number | null)[], at: [0, 0] }))
+export const FRIDGE_LEAVES: (THREE.Object3D | null)[][] = [[null, null], [null, null]]
 /**
  * (item 615, the owner's 「然後冰箱也有溫度可以調整，門開太久溫度會上升」) each drink fridge's thermostat (game/fridgeTemp): its setting (kept in
  * the browser, `jgs-drinkfridge-temp-1`: not the drinks' own key), the inside's temperature as it drifts (DiningRoom's fridge keeps it), and
@@ -1237,6 +1241,14 @@ export const onPantryShut = (f: () => void) => { pantryShuts.add(f); return () =
  * what was taken, or null: none there at all (item 1725: taken by someone before them; they'd had one for nothing, and paid for it) */
 // (item 1849: `may`, what they're sold: theirs gone by the time they're at it, they don't come away with just anything (a child with a beer))
 export function takeDrink(id: DrinkId, may: (d: DrinkId) => boolean = () => true): { unit: number; id: DrinkId } | null {
+  const at = findDrink(id, may)
+  if (!at) return null
+  takeFromPlace(placesOf(at.unit), at.r, at.k)
+  FRIDGE_STOCK.ver++
+  return { unit: at.unit, id: at.id }
+}
+/** (item 1931) and which it'd be, left where it is: its fridge, its shelf, its place along it (their hand goes in to it) */
+export function findDrink(id: DrinkId, may: (d: DrinkId) => boolean = () => true): { unit: number; r: number; k: number; id: DrinkId } | null {
   const home = fridgeUnitOf(id)
   for (const u of [home, ...FRIDGE_STOCK.units.map((_, i) => i).filter((i) => i !== home)]) {
     const rows = FRIDGE_STOCK.units[u]
@@ -1244,17 +1256,19 @@ export function takeDrink(id: DrinkId, may: (d: DrinkId) => boolean = () => true
       for (let r = rows.length - 1; r >= 0; r--) {
         for (let k = rows[r].length - 1; k >= 0; k--) {
           const got = rows[r][k]
-          if (got && (want ? got === want : may(got))) {
-            takeFromPlace(placesOf(u), r, k)
-            FRIDGE_STOCK.ver++
-            return { unit: u, id: got }
-          }
+          if (got && (want ? got === want : may(got))) return { unit: u, r, k, id: got }
         }
       }
     }
     if (u === home) break
   }
   return null
+}
+/** (item 1931) the front one of a place taken out of it by hand: null if what was there isn't any more */
+export function takeAt(u: number, r: number, k: number, id: DrinkId): { unit: number; id: DrinkId } | null {
+  if (FRIDGE_STOCK.units[u]?.[r]?.[k] !== id || !takeFromPlace(placesOf(u), r, k)) return null
+  FRIDGE_STOCK.ver++
+  return { unit: u, id }
 }
 /** the player moves a drink from one place to another in a fridge (into an empty one or among its own kind, or a lone one swapped with a
  * lone one): whether it moved */

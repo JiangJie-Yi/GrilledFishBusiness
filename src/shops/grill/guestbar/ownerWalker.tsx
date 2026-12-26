@@ -445,7 +445,9 @@ function OwnerWalkerImpl() {
         base.lerpVectors(h.at, base, carryK)
       } else base.copy(h.at)
       // (item 1851: down to a cat, his arm all the way out to his hand)
-      if (h.upper) reachArm(h.node, o.parent?.userData.armOut ? holdK : 0)
+      // (item 1931: and to a drinks fridge's door and in to its shelves, both of them)
+      const arms = o.parent?.userData as { armOut?: boolean; armL?: number; armR?: number } | undefined
+      reachArm(h.node, h.upper ? (arms?.armOut ? 1 : arms?.armR ?? 0) * holdK : (arms?.armL ?? 0) * holdKL)
       if (!posing) {
         h.node.position.copy(base)
         if (atK > 0) h.node.position.lerp(atTo.current[h.upper ? 1 : 0], atK)

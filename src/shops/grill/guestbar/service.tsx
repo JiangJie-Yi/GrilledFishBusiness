@@ -44,7 +44,8 @@ export const DRINKS_MAX = 4
 export const drinkRate = () => (import.meta.env.DEV ? (window as unknown as { __drinkRate?: number }).__drinkRate : undefined) ?? DRINK_RATE
 /** (and `__wcRate` readier for the toilet) */
 export const wcRate = () => (import.meta.env.DEV ? (window as unknown as { __wcRate?: number }).__wcRate : undefined) ?? WC_RATE
-export const DRINK_STAY = 2.25
+/** (item 1931) nothing left in the fridge for them: how long they stand before it, and when they say so (s); and how far short of the nearer fridge's middle one waits while someone else is at either */
+export const DRINK_NONE = 1.3, DRINK_NONE_SAY = 0.6, FRIDGE_WAIT = 1.05
 // (item 1792: the water errand's times moved to game/guests/waterTimes, for its beats there (game/guests/waterErrand); the same ones here)
 export { WATER_TURN, WATER_FILL, WATER_DRINK, WATER_DRY_PRESS, WATER_DRY_TRY, WATER_DRY_PUT, WATER_DRY_GO } from '@/game/guests/waterTimes'
 /** (item 1717, the owner's 「要給客人裝水及喝水的地方」) and to get up for a cup of water at the dispenser, once at most while they wait or

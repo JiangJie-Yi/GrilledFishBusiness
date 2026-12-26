@@ -60,7 +60,7 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
   const had = useRef(new Map<string, number>())
   const hadVer = useRef(-1)
   const [, setSliding] = useState(0)
-  const doorOpen = () => FRIDGE_STATE[n].open || FRIDGE_STATE[n].passing > 0
+  const doorOpen = () => FRIDGE_STATE[n].open || FRIDGE_STATE[n].passing > 0 || FRIDGE_STATE[n].at.some((k) => k > 0.3)
   // (what the shelves' batch was made with: each place's drink, an empty one as the drink that's its own (its home), so a place emptied and
   // filled again (a customer's drink taken, the stocker's carried out) is only hidden and shown in the batch; only a place holding another
   // drink than it was made with (one dragged across, two swapped) makes it again. Made again at every change before, both fridges' hundred

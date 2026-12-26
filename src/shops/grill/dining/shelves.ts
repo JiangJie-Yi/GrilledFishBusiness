@@ -1,4 +1,4 @@
-import { FRIDGE_UNITS, type DrinkId } from '@/shops/grill/bar'
+import { FRIDGE_STOCK, FRIDGE_UNITS, findDrink, type DrinkId } from '@/shops/grill/bar'
 import { SHELF_SIZES, SHELF_SPAN, SHELF_LAYOUTS, DRINK_SCALE, shapeOf, KIND_OF } from './drinkKinds'
 import { LITE_GEO, BOTTLE_GEO, PACK } from './bottleGeometry'
 
@@ -31,6 +31,19 @@ export function shelfSize(id: DrinkId): [number, number] {
   return v
 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __shelfSize: shelfSize })
+/** (item 1931) the place a customer takes a drink of theirs from (bar's findDrink: what it'd be, `may` what they're sold): of its kind's in that fridge, one behind the
+ * middle of a leaf sooner than behind the doors' meeting frames, where an arm has to go in round the shut one (`roll`, 0..1: not always the same one) */
+export function spotOf(id: DrinkId, may: (d: DrinkId) => boolean, roll = 0): { unit: number; r: number; k: number; id: DrinkId; x: number } | null {
+  const first = findDrink(id, may)
+  if (!first) return null
+  let best: { r: number; k: number; x: number } | null = null, least = Infinity
+  FRIDGE_STOCK.units[first.unit].forEach((row, r) => row.forEach((d, k) => {
+    if (d !== first.id) return
+    const x = shelfLayout(first.unit, r).xs[k] ?? 0, cost = Math.abs(Math.abs(x) - 0.17) + 0.1 * ((roll * 7.3 + k * 0.618) % 1)
+    if (cost < least) { least = cost; best = { r, k, x } }
+  }))
+  return best ? { unit: first.unit, id: first.id, ...(best as { r: number; k: number; x: number }) } : { ...first, x: 0 }
+}
 export function shelfLayout(n: number, r: number) {
   const key = `${n}-${r}`, hit = SHELF_LAYOUTS.get(key)
   if (hit) return hit
