@@ -595,16 +595,20 @@ function paintFace(g: CanvasRenderingContext2D, f: Frame, kind: FaceKind, face: 
   }
 }
 
-/** every pixel of a painted sheet either there or not (its edges' soft alpha, under the figures' hashed alpha, was a scatter of dots) */
-function solidify(c: HTMLCanvasElement, x = 0, y = 0, w = c.width, h = c.height) {
+/** (item 1976) how much there is (of 255) of what's clear on the owner's and the staff's sheets: next to nothing, their skin showing there as before (their material
+ * takes a half and over for drawn), yet something to the shadows' pass, which leaves out what's wholly clear in a picture: a lamp behind the stock keeper's head
+ * shone out through his face, and only its brows, eyes and mouth cast a shadow on the yard, a skull's. The customers' faces aren't in the picture that pass has */
+const CREW_CLEAR = 3
+/** every pixel of a painted sheet either there or not (its edges' soft alpha, under the figures' hashed alpha, was a scatter of dots): `clear` where it's not */
+function solidify(c: HTMLCanvasElement, clear: number, x = 0, y = 0, w = c.width, h = c.height) {
   const g = c.getContext('2d')!
   const img = g.getImageData(x, y, w, h)
   const d = img.data
   // (and where nothing's drawn, white under the clear: a material that missed the face's own mode multiplies it by the skin and gets the
   // skin, never black (a page hot-swapped mid-play showed a black face))
   for (let i = 3; i < d.length; i += 4) {
-    d[i] = d[i] >= 110 ? 255 : 0
-    if (!d[i]) d[i - 3] = d[i - 2] = d[i - 1] = 255
+    d[i] = d[i] >= 110 ? 255 : clear
+    if (d[i] === clear) d[i - 3] = d[i - 2] = d[i - 1] = 255
   }
   g.putImageData(img, x, y)
 }
@@ -636,11 +640,11 @@ PAINTER.again = (felts) => {
   for (const c of SHEETS.keys()) { const d = dueAgain.get(c) ?? new Set<string>(); felts.forEach((f) => d.add(f)); dueAgain.set(c, d) }
   if (!painting && dueAgain.size) painting = requestAnimationFrame(paintNext)
 }
-/** a sheet of frames `w` by `h`, `across` to a row, each painted by `paint` at its corner, which says what expression it is by `as` */
-function paintSheet<F extends string>(c: HTMLCanvasElement, frames: readonly F[], w: number, h: number, across: number, as: (f: F) => string, paint: (g: CanvasRenderingContext2D, f: F, x: number, y: number) => void) {
+/** a sheet of frames `w` by `h`, `across` to a row, each painted by `paint` at its corner, which says what expression it is by `as`; `clear` where nothing's painted (solidify) */
+function paintSheet<F extends string>(c: HTMLCanvasElement, clear: number, frames: readonly F[], w: number, h: number, across: number, as: (f: F) => string, paint: (g: CanvasRenderingContext2D, f: F, x: number, y: number) => void) {
   const g = c.getContext('2d')!
   frames.forEach((f, i) => paint(g, f, (i % across) * w, Math.floor(i / across) * h))
-  solidify(c)
+  solidify(c, clear)
   SHEETS.set(c, { use: new Set(), again: (felts) => frames.forEach((f, i) => {
     if (!felts.has(as(f))) return
     const x = (i % across) * w, y = Math.floor(i / across) * h
@@ -649,7 +653,7 @@ function paintSheet<F extends string>(c: HTMLCanvasElement, frames: readonly F[]
     g.clearRect(x, y, w, h)
     paint(g, f, x, y)
     g.restore()
-    solidify(c, x, y, w, h)
+    solidify(c, clear, x, y, w, h)
   }) })
 }
 
@@ -676,7 +680,7 @@ export function crewFaceSheet(kind: FaceKind, look = 0, bare = false) {
   c.height = CELL * ROWS
   c.seeThrough = true
   const k = CELL / (2 * SPAN)
-  paintSheet(c, FACES, CELL, CELL, 4, (face) => face, (g, face, ox, oy) =>
+  paintSheet(c, CREW_CLEAR, FACES, CELL, CELL, 4, (face) => face, (g, face, ox, oy) =>
     paintFace(g, { place: (az, el) => [ox + (az + SPAN) * k, oy + (SPAN - el) * k], sx: k, sy: k }, kind, face, lookOf(kind, look), true, bare))
   t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
@@ -698,7 +702,7 @@ export function guestFaceStrip(kind: FaceKind, look = 0) {
   c.width = 2048
   c.height = 256 * GUEST_ROWS
   const as = (face: GuestFace) => (face === 'madShut' ? 'mad' : face === 'sadShut' ? 'sad' : face === 'sip' ? 'idle' : face === 'gulp' ? 'blink' : face === 'ahh' ? 'chew2' : face)
-  paintSheet(c, GUEST_FACES, 256, 256, 8, as, (g, face, ox, oy) =>
+  paintSheet(c, 0, GUEST_FACES, 256, 256, 8, as, (g, face, ox, oy) =>
     paintFace(g, { place: (az, el) => [ox + ((az + 62) / 124) * 256, oy + ((42 - el) / 94) * 256], sx: 256 / 124, sy: 256 / 94 }, kind, as(face), lookOf(kind, look), false, false,
       face === 'madShut' || face === 'sadShut', face === 'sip' || face === 'gulp' || face === 'ahh' ? face : undefined))
   guestStrips.set(key, c)
