@@ -19,10 +19,14 @@ import { onYenGrid, yen } from '@/data/osaka'
 export type Stock = Record<string, number>
 
 /** the money the business starts with */
-export const CAPITAL = 300000
+// (item 1978, the owner's 「並將創業金提升至台幣100萬」: it was NT$300,000)
+export const CAPITAL = 1_000_000
 /** what it costs to open one shop */
-// (a third of the capital: the shop opens with NT$200,000 in hand, as the owner set it, to buy its stock with)
+// (a tenth of the capital: the shop opens with NT$900,000 in hand to buy its stock with)
 export const SHOP_COST = 100000
+/** (item 1978) what's put into the shop of a game that was begun with less, as it's loaded (`capital`: what it's kept as begun with; one from before that was
+ * kept, NT$300,000): a game that's going on has the owner's new capital too, the difference in hand and said once (app/domains/device) */
+export const capitalAdded = (capital?: number) => Math.max(0, CAPITAL - (Number.isFinite(capital) ? capital! : 300_000))
 /** the books as App keeps them, as far as the shop's cash goes */
 export type CashBooks = { revenue: number; bought: number; fuel: number; wage: number; utility?: number; setup?: number; offering?: number
   promo?: number
@@ -61,6 +65,14 @@ export const stockBudget = (savings: number) => Math.max(0, savings - BANKRUPT_A
 /** the shop's savings: the money in hand and what's in the till's drawer not yet taken out (cashInHand leaves the drawer out till it's
  * taken: a shop with its takings in the drawer isn't broke for that) */
 export const savingsOf = (cash: number, b: Pick<CashBooks, 'tillIn' | 'till'>) => cash + Math.max(0, (b.tillIn ?? 0) - (b.till ?? 0))
+/** (item 1978) the most the drawer's money and the books' may come apart in a night by the odd coin: a bill's paid to the nearest yen or cent */
+const TILL_ODD = 50
+/** (item 1978) the till taken down to its float for the night: the odd few NT$ between what the books have gone into the drawer and what's come out of it closed
+ * (more than TILL_ODD is an older game's, left as it is) */
+export function evenTill<B extends Pick<CashBooks, 'tillIn' | 'till'>>(b: B): B {
+  const odd = (b.tillIn ?? 0) - (b.till ?? 0)
+  return odd !== 0 && Math.abs(odd) <= TILL_ODD ? { ...b, till: b.tillIn } : b
+}
 export const cashInHand = (b: CashBooks, owed = 0) => CAPITAL + b.revenue - b.bought - b.fuel - b.wage - (b.utility ?? 0) - (b.setup ?? 0)
   - (b.offering ?? 0) - (b.promo ?? 0) - (b.rent ?? 0) - (b.platform ?? 0) - (b.cardFee ?? 0) - (b.gift ?? 0) - owed - (b.tillIn ?? 0) + (b.till ?? 0)
 /** running costs, NT$: a bag's worth of charcoal added, and a cassette gas canister's worth burnt per hour at full */

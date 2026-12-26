@@ -16,6 +16,7 @@ import { KitchenTickets } from '@/ui/panels/KitchenTickets'
 import { RegisterManual } from '@/ui/panels/RegisterManual'
 import { RedBook } from '@/ui/panels/RedBook'
 import { TreasureBox } from '@/ui/panels/TreasureBox'
+import { TreasureFound } from '@/ui/hud/TreasureFound'
 import { MeterPanel } from '@/shops/grill/decor/MeterPanel'
 import { StartOver } from '@/ui/panels/StartOver'
 import { dutyDay, ON_DUTY, SPEAKERS, URGED } from '@/game/world/shopState'
@@ -108,6 +109,7 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
       {/* (item 1874: the electricity and the water meters', by a click on either; item 1879: the chest's under the beckoning cats) */}
       <MeterPanel lang={lang} />
       <TreasureBox lang={lang} />
+      <TreasureFound lang={lang} />
       {/* (另起爐灶's card (item 1588), asked from the rating drawer's own tab for it (item 1610) and the office's foot) */}
       <StartOver lang={lang} onConfirm={startOver} />
       <PhoneOrders lang={lang} />

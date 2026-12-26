@@ -15,7 +15,7 @@ export type GlyphId =
   | 'ledger' | 'staff' | 'bonds' | 'pot' | 'book' | 'snow' | 'fridge' | 'sack' | 'bottle' | 'bowl' | 'star' | 'info' | 'restart'
   | 'hire' | 'dismiss' | 'swap' | 'cheers' | 'raise' | 'cut' | 'home' | 'moveOut' | 'clock' | 'arrowD' | 'spark' | 'image' | 'coins'
   | 'heartBreak' | 'gift' | 'send' | 'chat' | 'cart' | 'play' | 'skip' | 'lantern' | 'chef' | 'flag' | 'delivery' | 'shogi' | 'baseball'
-  | 'tea' | 'sorry' | 'autoplay' | 'autosave' | 'trip' | 'volume' | 'back'
+  | 'tea' | 'sorry' | 'autoplay' | 'autosave' | 'trip' | 'volume' | 'back' | 'tidy'
 
 const S = 1.6
 export const GLYPHS: Record<GlyphId, GlyphPart[]> = {
@@ -128,6 +128,8 @@ export const GLYPHS: Record<GlyphId, GlyphPart[]> = {
   // (pull to refresh: a circling arrow, clockwise; undo: the same the other way)
   refresh: [{ d: 'M12.8 9.2A5 5 0 1 1 11 4.2', stroke: S }, { d: 'M13.4 1.8v4.4H9Z' }],
   undo: [{ d: 'M3.2 9.2A5 5 0 1 0 5 4.2', stroke: S }, { d: 'M2.6 1.8v4.4H7Z' }],
+  // (item 1979: things of several sizes put away close side by side)
+  tidy: [{ d: 'M2 2.8c0-.4.4-.8.8-.8h5c.4 0 .8.4.8.8v5c0 .4-.4.8-.8.8h-5a.8.8 0 0 1-.8-.8Z' }, { d: 'M10.2 2.8c0-.4.4-.8.8-.8h2.2c.4 0 .8.4.8.8v5c0 .4-.4.8-.8.8H11a.8.8 0 0 1-.8-.8Z' }, { d: 'M2 11c0-.4.4-.8.8-.8h2.2c.4 0 .8.4.8.8v2.2c0 .4-.4.8-.8.8H2.8a.8.8 0 0 1-.8-.8Z' }, { d: 'M7.4 11c0-.4.4-.8.8-.8h5c.4 0 .8.4.8.8v2.2c0 .4-.4.8-.8.8h-5a.8.8 0 0 1-.8-.8Z' }],
   // (a quaver, its head leaning, its flag curling down; two beamed together)
   note: [{ d: 'M5.4 13.6c-1.5.4-2.8-.2-2.8-1.3s1.1-2 2.6-2.3c.6-.1 1.1-.1 1.6.1V2.2h1.6c.4 1.8 1.6 2.9 3.4 3.8.9.5 1.4 1.4 1.3 2.6-.6-1.3-2-2-3.5-2.4v5.6c0 1-.9 1.6-2.2 1.8Z' }],
   notes: [{ d: 'M4.4 14.2c-1.4.3-2.6-.2-2.6-1.2s1-1.8 2.4-2c.4-.1.8 0 1.2.1V3.6l8-1.8v8.8c0 .9-.9 1.6-2.2 1.8-1.4.3-2.6-.2-2.6-1.2s1-1.8 2.4-2c.4-.1.8 0 1.2.1V5.2l-5.2 1.2v6c0 .9-.9 1.6-2.6 1.8Z' }],

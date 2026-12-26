@@ -25,7 +25,7 @@ import type { NearOf } from '@/game/staff/keptOff'
 import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { LENS_CURSOR } from '@/scene/interact/pointerArt'
-import { openingFloat, type DrawerCash, type Tab } from '@/game/money/till'
+import { changeTill, drawerFrom, openingFloat, type DrawerCash, type Tab } from '@/game/money/till'
 import { payWithSpare, spareStart, type Spare } from '@/game/money/spareCash'
 import { newSafeBox, type SafeBox } from '@/game/money/safeBox'
 import { treatOf, type CalmKind } from '@/game/guests/calm'
@@ -55,7 +55,9 @@ import { newDue, readyFor, stillDue } from '@/game/staff/ownerDue'
 import { minutesNow } from '@/ui/kit/clockStore'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { yen as ofYen } from '@/data/osaka'
-import { moneyFigure } from '@/data/currency'
+import { currencyNow, moneyFigure, onCurrency } from '@/data/currency'
+import { unitsOf } from '@/data/cash'
+import { replaces } from '@/scene/kit/hot'
 /** (item 1096, the owner's 「看到畫面中的紅線，我需要等比例均減，已符合角色人物的比例尺」, a red line up the wall from its top to the floor)
  * the room's heights in the people's measure: its walls and all on them, its doorways, the lamps hung in it and the drinks fridges (item
  * 1097, 「最後飲料櫃也得調整」) this much of what they were, what's hung on them this much the size: the walls stood 4.6 in the world over the
@@ -1515,8 +1517,19 @@ export const TILL_CASH: { drawer: DrawerCash; onTake: ((amount: number) => void)
   onPaid: ((guest: number, amount: number, card: boolean) => void) | null; paid: Set<number>
   onSettle: ((step: number, done?: number) => void) | null; spare: Spare; trips: (0 | 1)[]; box: SafeBox } =
   keep(import.meta.hot, 'TILL_CASH', { drawer: openingFloat(), onTake: null, onPaid: null, paid: new Set(), onSettle: null, spare: spareStart(), trips: [], box: newSafeBox() })
-// (a page kept over a hot reload from before `box` was: an empty one)
+// (a page kept over a hot reload from before `box` was: an empty one; from before the money had its currency (item 1978): counted into it)
 TILL_CASH.box ??= newSafeBox()
+TILL_CASH.drawer = drawerFrom(TILL_CASH.drawer) ?? openingFloat()
+if (TILL_CASH.spare?.notes.cur !== currencyNow()) TILL_CASH.spare = spareStart()
+// (item 1978, the owner's 「每當切換幣值時它是會變動的(美、台、日幣，面額大小及實際樣式)」: another currency picked, the drawer's money is that
+// currency's from then on, what it's worth the same but for the odd coin (game/till's changeTill); the spare money, a fixed float, is put
+// out afresh in it, no trips owed)
+replaces(import.meta.hot, onCurrency(() => {
+  const cur = currencyNow()
+  if (TILL_CASH.drawer.cur !== cur) TILL_CASH.drawer = changeTill(TILL_CASH.drawer, cur)
+  TILL_CASH.spare = spareStart(cur)
+  TILL_CASH.trips = []
+}))
 /**
  * (item 1639, the owner's 「...都會把錢拿到2樓保險箱」) the owner's trip up to the safe with the night's money (game/staff/safeTrip's beats):
  * `on` from his foot on the stair behind the staff's door till he's down it again (staff/Boss: not drawn downstairs meanwhile; rooms/DormRoom
@@ -1566,8 +1579,8 @@ export const CALM_ASK = keep(import.meta.hot, 'CALM_ASK', { q: [] as { id: numbe
   treats: new Set<number>(), onTreat: null as ((guest: number, id: DrinkId) => void) | null })
 /** a customer's bill paid at the till, once: cash into the drawer, and the shop's books told (GuestBar3D: as the cash key's pressed, or
  * as they're by the till if a frame went past that moment; item 195: the register put it in the drawer only on the frame the key went
- * down) */
-export function payIn(guest: number, amount: number, card: boolean, tender = amount) {
+ * down). (item 1978) `amount` is the bill as the books have it (NT$); `tender` what they hand over, in the money shown (data/cash's units) */
+export function payIn(guest: number, amount: number, card: boolean, tender = unitsOf(amount)) {
   if (TILL_CASH.paid.has(guest)) return
   TILL_CASH.paid.add(guest)
   if (TILL_CASH.paid.size > 64) TILL_CASH.paid.delete(TILL_CASH.paid.values().next().value as number)
@@ -1579,7 +1592,7 @@ export function payIn(guest: number, amount: number, card: boolean, tender = amo
   if (!card) {
     // (item 1503: with the cashier sat at the till, the coins' cups brought up again after is her own trip to the stand, seen, once the
     // till's quiet (till/spareHands); a stand-in ringing it up, or the auto-run, as before)
-    const p = payWithSpare(TILL_CASH.drawer, TILL_CASH.spare ?? spareStart(), amount, tender, !cashierIn())
+    const p = payWithSpare(TILL_CASH.drawer, TILL_CASH.spare ?? spareStart(), unitsOf(amount), tender, !cashierIn())
     TILL_CASH.drawer = p.drawer
     TILL_CASH.spare = p.spare
     if (p.trips.length) (TILL_CASH.trips ??= []).push(...p.trips.slice(0, 4))

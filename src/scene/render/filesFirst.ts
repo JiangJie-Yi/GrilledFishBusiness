@@ -19,9 +19,9 @@ export function withHash(url: string, base: string, hash: Readonly<Record<string
 export const addresses = (files: readonly string[], base: string, hash: Readonly<Record<string, string>>) => files.map((f) => withHash(`${base}models/${f}`, base, hash))
 
 /** what's fetched only later: the room upstairs (as one first goes up), and the yukatas its bather puts on (StaffFigure's YUKATA_URLS: their
- * names put together as the crew's are) */
+ * names put together as the crew's are); (item 1978) the money's three files, of which only the currency shown's is wanted (till/Cash asks for it) */
 const LATER_FROM = /[\\/]rooms[\\/]DormRoom\.tsx$/
-const LATER = ['crewYukata.glb', 'crewYukataF.glb']
+const LATER = ['crewYukata.glb', 'crewYukataF.glb', 'cashJPY.glb', 'cashNTD.glb', 'cashUSD.glb']
 
 /**
  * The models the shop's opened with, out of `files` (what's in public/models): those the source files name. One named in full
