@@ -19,6 +19,7 @@ import { DiceIcon, Glyph, SkillIcon, StatusIcon } from '@/ui/art/GameIcons'
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { useEsc } from '@/ui/kit/useEsc'
 import { setTip } from '@/scene/interact/hoverTip'
+import { hoursOn } from '@/game/staff/rotaView'
 import { dutyOf, type Rota, WEEK_DAYS, worksOn } from '@/game/staff/shifts'
 import { DUTY_NAME, DUTY_WORD } from '@/data/dutyText'
 import { dayPay } from '@/game/world/hours'
@@ -30,6 +31,7 @@ import { bondWith, natureOf } from '@/game/staff/nature'
 import { Relations } from './Relations'
 import { FitLine } from '@/ui/kit/FitLine'
 import { WeekRota } from './WeekRota'
+import { WeekStrip } from './WeekStrip'
 import type { Ties } from '@/game/staff/romance'
 import { BOND_DELTA, bondOf, CUT_BOND, CUT_MAX, moodWord, PRAISE_AFTER_H, RAISE_MAX, RAISE_STEP, raiseBond, stageOf } from '@/game/staff/affinity'
 import { DORM_CAP, lodgeWhy, NO_BOND, wantsLodging } from '@/game/staff/lodging'
@@ -183,6 +185,8 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
   const roomFor = (role: string) => !atCounter(role) || counterRoom(role, counterHands)
   const counterFull = t3('櫃台兩班都滿了（收銀與掌櫃合計，一班最多兩位）', 'カウンターは両番とも満員（レジと番頭で 1 番 2 人まで）', 'The counter is full on both shifts (cashiers and manager, two a shift)')
   const onToday = (w: Worker) => !!hired[w.id] && worksOn(hired[w.id], today)
+  // (item 1948: each of the seven nights to come, who's in and when, for the strip on each one's card)
+  const crew = people.filter((w) => hired[w.id]), weekOn = Array.from({ length: WEEK_DAYS }, (_, i) => hoursOn(crew, hired, today + i, rota.auto))
   // (what they're paid now, raises and cuts in (item 370))
   const wages = people.filter(onToday).reduce((s, w) => s + (payOf ? payOf(w) : w.wage), 0)
   // (taking someone on in a full job (替換): who they'd replace, chosen from those in it, the two compared side by side first (the owner's));
@@ -469,13 +473,10 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                         })()}
                       </span>
                     </div>
-                    {/* (item 1858: their next seven nights off the week's rota, tonight's first, instead of a shift of A or B; to the rota to change them) */}
-                    <button type="button" className="ofc-week" onClick={() => onTab('rota')} title={t3('這七天的班，點一下去班表改', '7 日分のシフト。クリックで変更', 'Their next seven nights: click to change them')}
-                      aria-label={t3('改班表', 'シフトを変更', 'Change their nights')}>
-                      {Array.from({ length: WEEK_DAYS }, (_, i) => <span key={i} className={`rota-cell is-${dutyOf(hired[w.id], today + i)}`}><i /></span>)}
-                    </button>
                     <button type="button" className="ofc-fire" disabled={!canDismiss(shopOpen)} onClick={() => { if (canDismiss(shopOpen)) onFire(w) }}
                       title={canDismiss(shopOpen) ? undefined : t('營業中不能解雇，請先閉店', '営業中は解雇できません。先に閉店してください')}><Glyph id="dismiss" size={12} className="is-lead" />{t('解雇', '解雇')}</button>
+                    {/* (items 1858, 1948: their next seven nights off the week's rota, tonight's first, along the foot of the card; to the rota to change them) */}
+                    <WeekStrip w={w} rota={hired[w.id]} on={weekOn} people={crew} today={today} lang={lang} onOpen={() => onTab('rota')} />
                   </div>
                 ))}
                 {/* (who could fill it, shown when the job's full too (the owner's: they went missing): only not hireable till a place opens) */}

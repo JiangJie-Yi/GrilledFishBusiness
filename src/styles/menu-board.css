@@ -335,13 +335,13 @@
   align-items: center;
   gap: 10px;
 }
-/* (one of the staff: in one row, the face and who they are, then their shift, then letting them go at the right end (the owner's: it fell
-   to a line of its own at the left)) */
+/* (one of the staff: the face and who they are, letting them go at the right end (the owner's: it fell to a line of its own at the left); their week along the foot of it,
+   under who they are (item 1948: in the row, it left their pay's buttons no room)) */
 .ofc-person.is-hired {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto auto;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: 8px 10px;
 }
 /* (item 1224) a request's card, asked for from the day's log: a warm ring and glow round it and a tint over it, twice (its own look kept
    under: its soft shadow the first of the four) */

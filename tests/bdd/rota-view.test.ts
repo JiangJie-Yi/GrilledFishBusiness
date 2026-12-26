@@ -1,0 +1,57 @@
+import { expect } from 'vitest'
+import { feature, scenario } from './bdd'
+import { crewFor, planWeek, tillNights, type Hand } from '@/game/staff/rotaPlan'
+import { across, hoursOn, inWith, PEAK, SHORT_ROLES, shortOf, spanText, type Short } from '@/game/staff/rotaView'
+import { DUTY_HOURS, WEEK_DAYS, type Duty, type Rota } from '@/game/staff/shifts'
+
+const week = (d: Duty): Rota => ({ fatigue: 0, week: Array.from({ length: WEEK_DAYS }, () => d) })
+const hands: Hand[] = [
+  { id: 'c1', role: 'chef', wage: 380 }, { id: 'c2', role: 'chef', wage: 370 }, { id: 'u1', role: 'sous', wage: 290 }, { id: 'u2', role: 'sous', wage: 290 },
+  { id: 's1', role: 'server', wage: 300 }, { id: 's2', role: 'server', wage: 300 }, { id: 's3', role: 'server', wage: 290 }, { id: 's4', role: 'server', wage: 290 },
+  { id: 'k1', role: 'stock', wage: 290 }, { id: 'k2', role: 'stock', wage: 290 }, { id: 'm1', role: 'manager', wage: 310 },
+]
+const down = (role: string, on: ReadonlyMap<string, readonly [number, number]>) => hands.flatMap((h) => { const s = h.role === role ? on.get(h.id) : undefined; return s ? [s] : [] })
+
+// (item 1948, the owner's 「看不太懂班表的排法，且避免漸層」)
+feature('班表看得懂：每格是一晚，條畫在上班的時段，缺人的地方標出來', () => {
+  scenario('一格從 16:30 畫到 04:30，條畫在上班的時段', ({ then, and }) => {
+    then('整晚佔滿整格', () => expect(across(DUTY_HOURS.all)).toEqual({ left: 0, width: 1 }))
+    and('早班從最左邊畫到三分之二，晚班從三分之一畫到最右邊', () => {
+      expect(across(DUTY_HOURS.early).left).toBe(0); expect(across(DUTY_HOURS.early).width).toBeCloseTo(2 / 3, 5)
+      expect(across(DUTY_HOURS.late).left).toBeCloseTo(1 / 3, 5); expect(across(DUTY_HOURS.late).left + across(DUTY_HOURS.late).width).toBeCloseTo(1, 5)
+    })
+    and('尖峰 18:00 到 22:00 是四小時，佔三分之一', () => { expect(spanText(PEAK)).toBe('18:00–22:00'); expect(across(PEAK).width).toBeCloseTo(1 / 3, 5) })
+    and('過了午夜照時鐘寫', () => expect(spanText(DUTY_HOURS.early)).toBe('16:30–00:30'))
+  })
+  scenario('滑到某一晚，看得到誰一起上班', ({ given, when, then, and }) => {
+    let on = new Map<string, readonly [number, number]>()
+    given('一位早班、一位晚班、一位整晚、一位休假', (w) => { w.rota = { c1: week('early'), s1: week('late'), s2: week('all'), k1: week('off') } })
+    when('看其中一晚', (w) => { on = hoursOn(hands.filter((h) => w.rota[h.id]), w.rota, 5) })
+    then('早班的人跟整晚的人一起最久，再來是晚班的人', () => expect(inWith('c1', on)).toEqual(['s2', 's1']))
+    and('休假的人不在名單裡，也沒有一起上班的人', () => { expect(inWith('s2', on)).not.toContain('k1'); expect(inWith('k1', on)).toEqual([]) })
+  })
+  scenario('外場少排一位，缺人的時段標得出來', ({ given, when, then, and }) => {
+    let short: Short[] = []
+    given('一個客人多的晚上，外場只排了一位早班', (w) => { w.on = hoursOn(hands.filter((h) => h.id === 's1'), { s1: week('early') }, 5); w.needs = crewFor(38) })
+    when('對照那一晚該有的人手', (w) => { short = shortOf('server', down('server', w.on), w.needs) })
+    then('他在的時候少一位，他下班後那段一個人都沒有', () => {
+      expect(short.length).toBeGreaterThan(0)
+      expect(short.every((s) => (s.from >= DUTY_HOURS.early[1]) === s.none)).toBe(true)
+      expect(short.at(-1)!.to).toBe(DUTY_HOURS.all[1])
+    })
+    and('三位都排同一段，也只算兩個位置', (w) => {
+      const three = hoursOn(hands.filter((h) => h.role === 'server').slice(0, 3), { s1: week('early'), s2: week('early'), s3: week('early') }, 5)
+      expect(shortOf('server', down('server', three), w.needs).at(-1)!.none).toBe(true)
+    })
+  })
+  scenario('自動排的班，照同一張表看不會缺人', ({ given, when, then }) => {
+    const come = [38, 44, 47, 30, 22, 36, 40]
+    let left: { night: number; role: string; short: Short[] }[] = []
+    given('每個職位都雇滿兩班', () => { expect(hands.length).toBeGreaterThan(9) })
+    when('照七天的來客排好班', () => {
+      const plan = planWeek(hands, 9, come), rota = Object.fromEntries(hands.map((h) => [h.id, { fatigue: 0, week: plan[h.id] }])), till = tillNights(9, come)
+      left = come.flatMap((n, i) => SHORT_ROLES.map((role) => ({ night: 9 + i, role, short: shortOf(role, down(role, hoursOn(hands, rota, 9 + i)), crewFor(n, till.has(9 + i))) }))).filter((x) => x.short.length)
+    })
+    then('廚房、外場、倉儲每晚都沒有紅色的時段', () => expect(left).toEqual([]))
+  })
+})
