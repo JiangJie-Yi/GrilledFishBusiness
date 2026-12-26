@@ -28,6 +28,7 @@ import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { DOOR_BOUND } from './shopFront'
 import { WINDING } from './closing'
 import { LANE_TAKEN, ownerInLane } from './walking'
+import { onBreak } from '@/game/staff/mealBreak'
 import { laneClearOf, laneWaits } from '@/game/staff/storeLane'
 import { HOME_FREE, SETS_OFF, TURN_FIRST, setOffPace } from '@/game/staff/setOff'
 import { EARTH_Y, STAFF_SCALE } from './fixedSizes'
@@ -1802,13 +1803,13 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       // The night's shutting waits for him meanwhile, at most CLOSE_BIN_HOLD_MIN (item 1793: the game's minutes; they were the wall's 120 s
       // and 200 s, four and nearly seven of the shop's hours at ×2))
       // (item 1469: and as his shift ends (`who.off`: game/staff/shifts' wantsAt), a bag out of the bins as he goes, as at
-      // the closing: the rest of the night without him)
+      // the closing: the rest of the night without him; item 1975: not off for his break: he set about it then, and never got away)
       // (item 1842: home already, the shop just shut: not back at his place till the redraw takes him off)
       if (!who.off && goneHome(who.id)) { o.visible = false; STORE_PASS.clear = STORE_PASS.stay = true; return }
       // (item 1842: with the shop shut, as soon as the last customer's up from the bar (closing's bagGoesOut), and a few steps short of the bins he waits for what's left on the last plates and for
       // the tissues (below): once the shop was empty and all of the bar done, he was an hour and a quarter at it after the last customer, the rest of them gone home. Not out with it before they're
       // in: what the last tables leave would lie in the food bin till the next night (item 1553))
-      const goes = bagGoesOut({ closing: SHOP.closing && WINDING.on, leaving: SHOP.leaving || !!who.off, sat: WINDING.sat })
+      const goes = bagGoesOut({ closing: SHOP.closing && WINDING.on, leaving: SHOP.leaving || (!!who.off && !onBreak(who.id)), sat: WINDING.sat })
       const cb = closeBin.current, now = performance.now(), mins = minutesNow()
       if (!goes) cb.from = -1
       else {

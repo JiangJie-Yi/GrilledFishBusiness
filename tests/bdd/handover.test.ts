@@ -1,5 +1,7 @@
 import { expect } from 'vitest'
+import * as THREE from 'three'
 import { feature, scenario } from './bdd'
+import { overFrom } from '@/shops/grill/roasting/crew'
 import { COME_GAP, comingAfter, comingLater, crewChange, dutyList, firstDay, FLOOR_HELD_MOST, floorHeld, floorPlaces, gettingReady, keptOutside, kitchenNow, seatCrew, type Hand, type Placed, type Where } from '@/game/staff/handover'
 import { helperOf, platerOf } from '@/game/kitchen/kitchenCrew'
 import { ARRIVE_LATE, comeInNow, dutyDay, LATE_IN, ON_WAY, PREP_CREW, SHOP, wayTaken } from '@/game/world/shopState'
@@ -310,6 +312,18 @@ feature('交班：已經在店裡的員工不會憑空消失，新來的從門�
     })
     when('他進了門', (w) => { w.places.d = 'coming'; w.crew = crewChange(w.crew, dutyList([D, E], houseServer, houseChef).filter((m) => m.id !== 'house-server'), w.where).crew })
     then('三廚往自己的位置走', (w) => { expect(one(w.crew, 'e')!.m.role).toBe('sous') })
+  })
+  // (item 1975: a whole night's: back from his break at 23:51 and off home at 00:30, the third cook on her way back to her own place all that while, out plating in between: at the board the next frame)
+  scenario('走回自己位置的半路上又要去接他的位置：從走到的地方走回來，不會一下就站在備料台', ({ given, when, then, and }) => {
+    const board = new THREE.Vector3(0, 0, 0), bay = new THREE.Vector3(4, 0, 0)
+    given('三廚站在備料台，二廚回來了，她往自己的位置走到一半', (w) => {
+      expect(overFrom(null, board, board, board)).toBe(null)
+      w.over = overFrom(null, board, bay, board); w.over.gone = 2; w.at = new THREE.Vector3(2, 0, 0)
+      expect(overFrom(w.over, board, bay, w.at)).toBe(w.over)
+    })
+    when('二廚下班，備料台又是她的', (w) => { w.over = overFrom(w.over, board, board.clone(), w.at) })
+    then('她從走到的地方走回去', (w) => { expect(w.over.way[0].toArray()).toEqual([2, 0, 0]); expect(w.over.way.at(-1).toArray()).toEqual([0, 0, 0]); expect(w.over.len).toBeCloseTo(2, 5) })
+    and('到了就站著，不用再走', () => { expect(overFrom(null, board, board.clone(), board)).toBe(null) })
   })
   scenario('二廚與三廚都沒有，才請臨時的二廚', ({ then }) => {
     then('名單上多一位代班的', () => { expect(dutyList([A], houseServer, houseChef).map((m) => m.id)).toEqual(['a', 'house-chef']) })

@@ -1,5 +1,8 @@
 import { expect } from 'vitest'
+import * as THREE from 'three'
 import { feature, scenario } from './bdd'
+import { ON_DUTY } from '@/game/world/shopState'
+import { goingHome, makeTrip, tripStep } from '@/shops/grill/staff/commuteWalk'
 import { CLOSE_AT, OPEN_AT, PAY, PREP_PAID, crewPay, hoursBegin, hoursEnd, hoursEndBy, hoursText, inHours, isLate, isNightWork, lateBy, minutesOf, paidSheet, payFor, payRate, tallyPay, type Paid } from '@/game/world/hours'
 
 const at = (h: number, m = 0) => h * 60 + m
@@ -122,6 +125,15 @@ feature('薪水從每個人真正到店算起、離開就停（第 336 項）', 
     given('時薪 200 的人已經走出店門', (w) => { w.crew = [{ wage: 200, since: day(16, 30), gone: true }] })
     when('收店時再算一分鐘', (w) => { w.p = crewPay(w.crew, 1, day(28, 50)) })
     then('不再付錢', (w) => { expect(w.p.pay).toBe(0) })
+  })
+  // (item 1975: eight hours' work and no more: the walk to the door and out was a quarter of an hour of overtime for each of them, three quarters for the last at closing time)
+  scenario('手上的事收完、往外走就打卡，走到門口的路不算工時', ({ given, when, then, and }) => {
+    const step = (w: { trip: ReturnType<typeof makeTrip> }, s: number) => { for (let t = 0; t < s; t += 1 / 30) tripStep(w.trip, 1 / 30, 1.2, (v) => v.clone()) }
+    given('一個人的班到了，還在位置上收手邊的事', (w) => { ON_DUTY.in.set('w', 0); w.trip = makeTrip('w', 'out', [new THREE.Vector3(), new THREE.Vector3(6, 0, 0), new THREE.Vector3(7, 0, 0)], 2, 1); step(w as never, 1) })
+    then('還算', () => { expect(goingHome('w')).toBe(false) })
+    when('他開始往門口走', (w) => { step(w as never, 2) })
+    then('不算了，雖然人還在店裡', () => { expect([goingHome('w'), ON_DUTY.out.has('w')]).toEqual([true, false]) })
+    and('走出門以後照舊是下班', (w) => { step(w as never, 30); expect([goingHome('w'), ON_DUTY.out.has('w')]).toEqual([false, true]); ON_DUTY.in.clear(); ON_DUTY.out.clear() })
   })
   scenario('加班從自己當天做滿 8 小時才算，中間出去休息的不算在內', ({ given, when, then, and }) => {
     given('兩個人都是 16:30 到店，時薪都 200：一個沒休息，已經做了 8 小時 15 分；一個休息過 45 分，才做了 7 小時 30 分', (w) => {

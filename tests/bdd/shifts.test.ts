@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { crewFor, FIRST, MID_AT, seatHours, SKY_TRADE, STOCK_AT, type Need } from '@/game/staff/rotaPlan'
-import { arrange, crewOf, dutyWants, onShift, openDay, recoverShare, shutDay, WALK_IN, type Rota } from '@/game/staff/shifts'
+import { arrange, atItFor, crewOf, dutyWants, DUTY_HOURS, LAST_ROUND, onShift, openDay, recoverShare, shutDay, WALK_IN, wantsAt, type Rota } from '@/game/staff/shifts'
 
 feature('排班：兩批員工交替輪班', () => {
   scenario('A、B 兩班一天一天輪流', ({ then, and }) => {
@@ -50,6 +50,13 @@ feature('排班：兩批員工交替輪班', () => {
     })
   })
   // (item 1975, the owner's brief: 「尖峰 18:00–22:00 要人最多」「重點是尖峰不缺人、收店有人」)
+  // (item 1975: told on the hour, the bag out of the bins and his way home were an hour and a half of overtime)
+  scenario('倉儲中班在下班前一小時開始收尾：把垃圾帶出去再走', ({ then, and, but }) => {
+    const mid = atItFor('stock', DUTY_HOURS.mid)
+    then('01:00 起不再接新的事，倒垃圾、走出去', () => { expect(LAST_ROUND).toBe(60); expect([wantsAt(mid, 59, true), wantsAt(mid, 60, true)]).toEqual([true, false]) })
+    and('別的工作做到下班', () => { expect(wantsAt(atItFor('server', DUTY_HOURS.mid), 119, true)).toBe(true) })
+    but('倉儲上晚班或整晚的留到打烊，垃圾是收店時才倒', () => { for (const d of ['late', 'all'] as const) expect(wantsAt(atItFor('stock', DUTY_HOURS[d]), 5 * 60, true)).toBe(true) })
+  })
   scenario('平常的晚上，尖峰的人手最多，收店也有人', ({ given, then, and }) => {
     const at = (w: { crew: Need[] }, role: Need['role'][], m: number) => {
       const hours = seatHours(w.crew.map((n, i) => ({ id: `${n.role}${i}`, ...n })))

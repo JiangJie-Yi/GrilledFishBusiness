@@ -44,7 +44,7 @@ import { aisleCornerOf, aisleOf, CREW_OWN, FIGURES, STAFF_DOOR_HOLD, CUBBY_HELD,
 import { CHEF_AT, CHEF_SCALE, DAIS_LEVELS, NOTCH_STEP, fromBar, toBar, floorAt } from './kitchen'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { wayLevel } from '@/game/world/daisEdge'
-import { CHEF_TRIP, CUBBY_REACH, cubbyPull, counterStand, prepOf, takeOf, inHandFrom, freezerLid, freezerGrip, freezerWay, freezerHold, FZ_CLEAR_WALK, storeSpot, SACK_MOUTH, SACK_ACROSS, SACK_HAND_GAP, SACK_BEND, SACK_HANDS, SACK_LIFT_AT, SACK_CLEAR_WALK, ARRIVE_TURN, sackLift, chefWay, SIT_S, SIT_HOP } from './crew'
+import { CHEF_TRIP, CUBBY_REACH, cubbyPull, counterStand, prepOf, takeOf, inHandFrom, freezerLid, freezerGrip, freezerWay, freezerHold, FZ_CLEAR_WALK, storeSpot, SACK_MOUTH, SACK_ACROSS, SACK_HAND_GAP, SACK_BEND, SACK_HANDS, SACK_LIFT_AT, SACK_CLEAR_WALK, ARRIVE_TURN, sackLift, chefWay, overFrom, type Over, SIT_S, SIT_HOP } from './crew'
 
 /** (item 1391) one who lives upstairs on the stair behind the staff's door, up it or down it (stairTrip's onStair: how high they stand, how far
  * behind its pane); drawn in turn with its pane from this far before it (the door's units), and wholly through it from this far behind (their
@@ -388,13 +388,12 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
    * to his own bay as the second's in again): over from the one to the other, round what's on the kitchen's floor, as he goes for an order, the orders waiting in their stores for him
    * meanwhile. Whether he's on his way
    */
-  const changing = useRef<{ to: THREE.Vector3; way: THREE.Vector3[]; len: number; gone: number } | null>(null)
+  const changing = useRef<Over | null>(null)
   const changeOver = (o: THREE.Group, dt: number) => {
     const h = here.current
     if (seat || h.seat) return false
-    if (h.at.distanceToSquared(at) < 1e-6) { h.yaw = yaw; changing.current = null; return false }
-    if (changing.current?.to !== at) { const w = chefWay(o.position.clone(), at); changing.current = { to: at, way: w, len: pathLength(w), gone: 0 } }
-    const w = changing.current
+    const w = changing.current = overFrom(changing.current, h.at, at, o.position)
+    if (!w) { h.yaw = yaw; return false }
     w.gone = Math.min(w.len, w.gone + dt * CHEF_PACE * paceOfStaff(id))
     const { p, dir } = alongPath(w.way, w.gone)
     o.position.copy(p)

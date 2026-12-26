@@ -21,14 +21,15 @@ import { buyingNow, isLate, AUTO_CALL_MIN, LAST_CALL_MIN, lastCall, hoursEndBy, 
 import { getClock, advanceClock } from '@/ui/kit/clockStore'
 import { effective, workFatigue, tireNow, activityOf, restPerHour, isTired } from '@/data/staff'
 import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
-import { dutyOf, wantsAt, worksOn } from '@/game/staff/shifts'
+import { atItFor, dutyOf, wantsAt, worksOn } from '@/game/staff/shifts'
 import { seatHours } from '@/game/staff/rotaPlan'
 import { rotaDay } from '@/app/core/rotaDay'
-import { BREAKS, backFromBreak, breakPlan, breaksNow, onBreak, resting } from '@/game/staff/mealBreak'
+import { BREAKS, backFromBreak, breakPlan, breaksNow, onBreak, resting, staysTill, type Seen } from '@/game/staff/mealBreak'
 import { TILL_STATE, UTILITY, METER_LIVE, SINK, DRAIN_FLOW, TOILETS, CUBBY_OPEN, FETCHER, GRILL_SEATS, HELPER_OUT, PLATER_OUT, tissuesAt, setTissues } from '@/shops/grill/bar'
 import { CHEF_TRIP } from '@/shops/grill/roasting/crew'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
 import { crewChatTick } from '@/shops/grill/staff/crewTalk'
+import { goingHome } from '@/shops/grill/staff/commuteWalk'
 import { closedArrive, closedTick } from '@/shops/grill/staff/closedTalk'
 import { arrivalsOf, talkersOf } from '@/game/staff/commute'
 import { atCounter, chairFirst, counterOrder } from '@/game/staff/counterCrew'
@@ -236,9 +237,11 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         // (those sent home early on a quiet night, off for the rest of it; and out on their break, one after another once the busiest's over, someone in to stand in for them
         // (game/staff/mealBreak): off the list for as long as it is, so they walk out and in again as anyone does whose hours begin or end in the night)
         const on = down.filter((h) => hours.has(h.id) && SENT_HOME.get(h.id) !== tonight)
-        if (opened && !SHOP.closing && !SHOP.leaving) breaksNow(BREAKS, on, hours, breakPlan(on, hours), nowM, tonight, (id) => (ON_DUTY.out.has(id) ? 'out' : !ON_DUTY.in.has(id) ? 'else' : SHOP.walking.has(id) ? 'going' : 'in'), SHOP_BUSY.value)
+        const whereNow = (id: string): Seen => (ON_DUTY.out.has(id) ? 'out' : !ON_DUTY.in.has(id) ? 'else' : SHOP.walking.has(id) ? 'going' : 'in')
+        if (opened && !SHOP.closing && !SHOP.leaving) breaksNow(BREAKS, on, hours, breakPlan(on, hours), nowM, tonight, whereNow, SHOP_BUSY.value)
         else if (BREAKS.out.size) BREAKS.out.clear()
-        const inNow = new Set(on.filter((h) => !onBreak(h.id) && wantsAt(hours.get(h.id), c.minute, ON_DUTY.in.has(h.id))).map((h) => h.id))
+        // (and one whose hours are up stays till the other of the kitchen's, or of the floor's, is in from theirs; the shop shutting in his last hour, the stock keeper's for that)
+        const inNow = new Set(on.filter((h) => !onBreak(h.id) && (wantsAt(SHOP.closing ? hours.get(h.id) : atItFor(h.role, hours.get(h.id)), c.minute, ON_DUTY.in.has(h.id)) || (opened && staysTill(h, on, hours, nowM - tonight * 1440, whereNow)))).map((h) => h.id))
         // (a part of it with nobody down for the floor or the kitchen: the shop's own standing in for that long, dutyList)
         const wanted = few ? (crewDayRef.current ?? []).map((p) => p.m).filter((w) => few.includes(w.id)) : dutyList(wantedRef.current.filter((w) => inNow.has(w.id)), HOUSE_SERVER, HOUSE_CHEF)
         const shiftDone = (id: string) => ON_DUTY.in.has(id) && wantedRef.current.some((w) => w.id === id) && !wanted.some((w) => w.id === id)
@@ -372,12 +375,12 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       // hour's pay (item 210: a minute was paid as a second, a sixtieth of the wage); in the same tick, so the two are one redraw of the page)
       // (as Japan's labour law has it (game/hours' payFor, the owner's, 2026-11-16: the shop's in Osaka): the hours past eight and the night's
       // (22:00 to 05:00) a quarter more each, the two extras kept apart too, as the books' notes of them)
-      // (each of them from when they're in at their place till they've gone home (game/hours' crewPay, item 336, the owner's: 「沒來上班也
+      // (each of them from when they're in at their place till they set off home (game/hours' crewPay, item 336, the owner's: 「沒來上班也
       // 扣?」): not the whole shift from the moment the shop opened, those still on their way in as well; their eight hours their own, by the minutes they've been paid for today
-      // (item 1975): their break's none of them, from setting off on it till they're back at their place, and the getting ready's paid with the first)
+      // (item 1975): their break's none of them, from setting off on it till they're back at their place, nor the walk out at the end (goingHome), and the getting ready's paid with the first)
       if (aiRef.current.ai) {
         const now = getClock(), sofar = PAID.day === SHOP.day ? PAID.each : null
-        const p = crewPay(aiRef.current.crew.map((w) => ({ wage: w.wage, since: ON_DUTY.in.get(w.id), gone: ON_DUTY.out.has(w.id) || resting(w.id), paid: sofar?.get(w.id)?.min })), GAME_SPEED.value,
+        const p = crewPay(aiRef.current.crew.map((w) => ({ wage: w.wage, since: ON_DUTY.in.get(w.id), gone: ON_DUTY.out.has(w.id) || resting(w.id) || goingHome(w.id), paid: sofar?.get(w.id)?.min })), GAME_SPEED.value,
           now.day * 1440 + now.minute)
         st5.wage += p.pay
         st5.overtime += p.over

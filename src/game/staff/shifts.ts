@@ -36,6 +36,12 @@ export const hoursFor = (duty: Duty): Span | null => (duty === 'off' ? null : DU
 /** (item 1975) how long before their hour one whose shift begins with the shop open sets off in, and one out on their break is called back (the game's minutes): from the street to their
  * place, somebody on their way out let by first, is about that long, so they're at it on the hour. Called in on the hour itself, the late shift was at its places at nine */
 export const WALK_IN = 26
+/** (item 1975) how long before his hours are up the stock keeper's told to finish: what he's at, the night's bag out of the bins (item 1469) and his way home are that long and more.
+ * Told on the hour, two o'clock, he was out of the door at 03:34, an hour and a half of the dearest overtime there is */
+export const LAST_ROUND = 60
+/** the hours one in `role` is at it before finishing up: the stock keeper's less that, unless he's in to the shutting, the closing's his then (closing's bagGoesOut); the others' all of them */
+export const atItFor = (role: string, hours: Span | undefined): Span | undefined =>
+  role === 'stock' && hours && hours[1] !== CLOSE_AT + 1440 ? [hours[0], hours[1] - LAST_ROUND] : hours
 /** (item 1975) the hours a day one in `role` has signed on for: eight; the manager's twelve */
 export const signedFor = (role: string | undefined) => (role === 'manager' ? 12 : 8)
 type Planned = { shift?: Shift; week?: readonly Duty[] }
