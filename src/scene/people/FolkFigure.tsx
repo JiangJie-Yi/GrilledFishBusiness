@@ -63,12 +63,13 @@ import { airbrush, gradientMap, hash, lookOf } from './Person3D'
 import { dyeOf, END_PART, HAT_RISE, HATS, hidByHat, IN_THE_HAND, IN_WIDE, onlyFaces, onStrip, OVER_CLOTHES, pieceOf, plainPiece, shapeOf, SLUNG, STRIP, tintOf, tintsOf, underSkirt, WIDE_CUFF, wideSleeved,
   type FolkTint } from './folkLooks'
 import { PHONE_STEP } from './crewPhone'
+import { phoneBuzz } from './phoneBuzz'
 import { bowTo, newPhonePose, phoneFinger, phonePose, PHONE_IN_HAND, type PhoneNear } from './phoneHold'
 import { PHONE_CASES, phonePieces } from './phoneLook'
 import { phoneScreens, PHONE_SCREEN, PHONE_UNIFORMS, screenGlow, screenUniforms, showScreen } from './phoneScreen'
 import { BOOK, CARDS, PAPER, cardHole, cardRing, coverOffset, leafHinge, printAtlas, readPieces, tipHinge, type ReadPart } from './readLook'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
-import { addSleeves, armOf, bodyRound, reachArm, sleeveCuff, sleeveShare } from './sleeves'
+import { addSleeves, armOf, bodyRound, PHONE_CUFF, reachArm, sleeveCuff, sleeveShare } from './sleeves'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { cloth, curls } from './patterns'
 import type { Mood } from './people'
@@ -2321,6 +2322,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       if (import.meta.env?.DEV) Object.assign(pb, (globalThis as { __phoneSpan?: Partial<PhoneSpan> }).__phoneSpan)
     }
     const pd = pb ? phoneFlows(phoneFlow.current ??= newPhoneFlow(), pb, phoneDoes(pb, phoneSeed, phoneSeen.current ??= newPhoneDoes()), dt) : null, pp = (phonePosed.current ??= newPhonePose())
+    if (pd?.rings) phoneBuzz(fig.root, pb!.app === 'call')
     // (item 1332: and with what they read: where they are with it through this spell (game/guests/pastime's beats); a spell at it after one
     // at it goes on with it, not put away and taken out again; come to it part way through, taken out first all the same)
     const rb = showRead && reading ? readBeat(reading, id * 173 + spellNow, t + id * 9 - spellNow * spellS, spellS, readAt.current) : null
@@ -3006,8 +3008,8 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       const pa = phoneArms.current, armIn = follow(dt, pb ? 24 : 12)
       pa[0] += ((pb && pd ? phSm(pd.at / 0.75) * (1 - pd.ear) : 0) - pa[0]) * armIn
       pa[1] += ((pb && pd ? phSm(pd.up) : 0) - pa[1]) * armIn
-      if (pa[0] > 0.004) reachArm(fig.handL, Math.max((fig.handL?.userData.armOut as number | undefined) ?? 0, pa[0]))
-      if (pa[1] > 0.004) reachArm(fig.handR, Math.max((fig.handR?.userData.armOut as number | undefined) ?? 0, pa[1]))
+      if (pa[0] > 0.004) reachArm(fig.handL, Math.max((fig.handL?.userData.armOut as number | undefined) ?? 0, pa[0]), PHONE_CUFF)
+      if (pa[1] > 0.004) reachArm(fig.handR, Math.max((fig.handR?.userData.armOut as number | undefined) ?? 0, pa[1]), PHONE_CUFF)
       const gearOn = !!ga && (ga.umb >= 0 || !!ga.coatPose || soaking || hoodHand > 0 || (ga.shoe?.k ?? 0) > 0 || onPull || swapK > 0 || !!fe)
       // (item 1146: and on the pull closely as it runs: at 16 a second the hand fell behind it)
       // (item 1332: and closely with what they read, the right hand closer still on a page it's turning)

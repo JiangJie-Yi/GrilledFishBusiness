@@ -5,10 +5,11 @@ import type { ActPose } from '@/data/moodActs'
 import { keep } from '@/game/system/hotKeep'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { headGive } from './moodPose'
+import { phoneBuzz } from './phoneBuzz'
 import { bowTo, newPhonePose, phonePose, PHONE_IN_HAND, type PhoneNear, type PhonePose } from './phoneHold'
 import { phonePieces } from './phoneLook'
 import { phoneGlass, screenGlow, showScreen, type ScreenUniforms } from './phoneScreen'
-import { reachArm } from './sleeves'
+import { PHONE_CUFF, reachArm } from './sleeves'
 
 /*
  * (items 1951, 1958, 1959) One of the staff at their phone (scene/people/StaffFigure): everybody's own table of it (game/people/phoneActs) and hold (./phoneHold), here with what's theirs: it's out
@@ -102,6 +103,7 @@ export function phoneStep(H: CrewPhoneAt, id: string, dt: number, shown: boolean
     if (e.who !== undefined) s.who = e.who
     if (import.meta.env?.DEV) Object.assign(s, (globalThis as { __phoneSpan?: Partial<PhoneSpan> }).__phoneSpan)
     phoneFlows(H.flow, s, phoneDoes(s, e.seed, H.does), dt)
+    if (H.does.rings) phoneBuzz(H.glass, s.app === 'call')
     H.k = Math.min(1, H.k + dt / 0.12)
     return true
   }
@@ -134,7 +136,7 @@ export function phoneHands(H: CrewPhoneAt, stance: PhoneStance, right: THREE.Obj
   H.turned = true
   // (their sleeves drawn out to the wrists as far as the hands are out at it)
   // (out over a counter to one that lies there, both of them)
-  reachArm(right, Math.max(armOf(right), ez(H.laid ? H.does.hand : H.does.up) * k)); reachArm(left, Math.max(armOf(left), ez(H.does.at / 0.75) * (1 - H.does.ear) * k))
+  reachArm(right, Math.max(armOf(right), ez(H.laid ? H.does.hand : H.does.up) * k), PHONE_CUFF); reachArm(left, Math.max(armOf(left), ez(H.does.at / 0.75) * (1 - H.does.ear) * k), PHONE_CUFF)
   phone.scale.setScalar(H.laid ? 0 : p.shown); point.scale.setScalar(p.point * k)
   if (H.laid && right.parent) laidTo(right.parent, p)
   H.glass.visible = !H.laid && p.shown > 0.02

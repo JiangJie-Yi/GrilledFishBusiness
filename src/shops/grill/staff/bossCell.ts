@@ -9,7 +9,7 @@ import { NO_RAY } from '@/scene/interact/pickable'
 import { laidIn, laidTo, newCrewPhoneAt, type CrewPhoneAt } from '@/scene/people/crewPhone'
 import { bowTo, phoneFinger, phonePose, PHONE_IN_HAND } from '@/scene/people/phoneHold'
 import { screenGlow } from '@/scene/people/phoneScreen'
-import { reachArm } from '@/scene/people/sleeves'
+import { PHONE_CUFF, reachArm } from '@/scene/people/sleeves'
 import { inkModel } from '@/scene/render/inkHull'
 import { warmLater } from '@/scene/render/Prewarm'
 
@@ -71,7 +71,7 @@ export function cellHands(H: BossCell, stance: PhoneStance, right: THREE.Object3
   put(right, REST.R, FROM_R, p.hold, p.holdQ, k)
   put(left, REST.L, FROM_L, p.tap, p.tapQ, k)
   if (H.laid && right.parent) laidTo(right.parent, p)
-  reachArm(right, k * (H.laid ? H.does.hand : Math.min(1, H.does.up * 1.2))); reachArm(left, k * Math.min(1, H.does.at / 0.75) * (1 - H.does.ear))
+  reachArm(right, k * (H.laid ? H.does.hand : Math.min(1, H.does.up * 1.2)), PHONE_CUFF); reachArm(left, k * Math.min(1, H.does.at / 0.75) * (1 - H.does.ear), PHONE_CUFF)
   H.at.compose(P.copy(REST.R).applyQuaternion(right.quaternion).add(right.position), right.quaternion, ONE).multiply(PHONE_IN_HAND)
   H.finger.visible = p.point * k > 0.02
   if (H.finger.visible) {

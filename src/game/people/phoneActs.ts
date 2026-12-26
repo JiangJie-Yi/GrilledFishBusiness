@@ -228,16 +228,17 @@ export const CALL_PAGE = { rung: 0, dials: 1, talks: 2, over: 3, list: 4 } as co
  *   lit (`lit`), a message's banner down (`banner`), the picture's flash (`flash`); in the chat the keyboard up (`keys`), how much is typed (`typed`), the other's three dots (`dots`).
  * - The rest of them: leant in over it (`lean`), the head bowed to it (`bow`), a nod (`nod`), their shoulders shaking (`shake`, -1 to 1), a step to one side and back as they talk (`pace`, -1 to 1; `step` 0 to 1,
  *   up on it), smiling at it (`smile`), their mouth at a word (`says`).
+ * - And `rings`: the one frame it begins to buzz (phoneFlows' to say), for its sound.
  */
 export type PhoneDoes = {
   hand: number; up: number; ear: number; high: number; buzz: number
   at: number; x: number; y: number; lift: number
   app: PhoneApp; gone: number; gonex: number; page: number; who: number; ring: number; rx: number; ry: number; lit: number; banner: number; flash: number; keys: number; typed: number; dots: number
-  lean: number; bow: number; nod: number; shake: number; pace: number; step: number; smile: number; says: boolean
+  lean: number; bow: number; nod: number; shake: number; pace: number; step: number; smile: number; says: boolean; rings: boolean
 }
 export const newPhoneDoes = (): PhoneDoes => ({
   hand: 0, up: 0, ear: 0, high: 0, buzz: 0, at: 0, x: 0, y: -1, lift: 1, app: 'feed', gone: 0, gonex: 0, page: 0, who: 0, ring: -1, rx: 0, ry: 0, lit: 0, banner: 0, flash: 0, keys: 0, typed: 0, dots: 0,
-  lean: 0, bow: 0, nod: 0, shake: 0, pace: 0, step: 0, smile: 0, says: false,
+  lean: 0, bow: 0, nod: 0, shake: 0, pace: 0, step: 0, smile: 0, says: false, rings: false,
 })
 const cl = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x)
 const ease = (x: number) => { const k = cl(x); return k * k * (3 - 2 * k) }
@@ -280,7 +281,7 @@ export function phoneDoes(s: PhoneSpan, seed: number, o: PhoneDoes = newPhoneDoe
   o.hand = 1; o.up = 1; o.ear = 0; o.high = 0; o.buzz = 0
   rests(o)
   o.app = s.app; o.gone = s.app === 'chat' ? s.rows : s.gone; o.gonex = 0; o.page = 0; o.who = s.who; o.ring = -1; o.lit = 1; o.banner = 0; o.flash = 0; o.keys = 0; o.typed = 0; o.dots = 0
-  o.lean = 0.6; o.bow = 1; o.nod = 0; o.shake = 0; o.pace = 0; o.step = 0; o.smile = 0; o.says = false
+  o.lean = 0.6; o.bow = 1; o.nod = 0; o.shake = 0; o.pace = 0; o.step = 0; o.smile = 0; o.says = false; o.rings = false
   switch (s.beat) {
     case 'out':
       // (down to the pocket for it, up with it, a touch past where it stops; it wakes as it comes up to them)
@@ -435,6 +436,7 @@ export function phoneFlows(m: PhoneFlow, s: PhoneSpan, o: PhoneDoes, dt: number)
   if (s.beat !== m.beat || s.n !== m.n) {
     const fresh = s.n === -1 || (s.app === 'call' && s.n === 0)
     m.beat = s.beat; m.n = s.n; m.t = 0
+    o.rings = s.beat === 'buzz'
     for (let i = 0; i < FLOWS.length; i++) m.off[i] = fresh ? 0 : m.was[i] - o[FLOWS[i]]
   } else m.t += dt
   const f = 1 - ease(m.t / FLOW_S.finger), h = 1 - ease(m.t / FLOW_S.hand), b = 1 - ease(m.t / FLOW_S.body)
