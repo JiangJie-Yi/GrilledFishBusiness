@@ -52,6 +52,8 @@ function shapeOf(scene: THREE.Object3D) {
   const map = ((scene.getObjectByName('GiftParcel') as THREE.Mesh).material as THREE.MeshStandardMaterial).map
   const mesh = new THREE.Mesh(done.g, new THREE.MeshToonMaterial({ map, side: THREE.DoubleSide }))
   mesh.name = 'GiftParcel'
+  // (its cloth's colour and pattern still told, lit under the pointer: at a third of the glow the green one was mustard)
+  mesh.userData.glowK = 0.14
   mesh.castShadow = mesh.receiveShadow = true
   mesh.raycast = NO_RAY
   inkModel(mesh, () => false, { width: 0.0011 })
@@ -93,6 +95,8 @@ function fallOpen(s: Shape, t: number) {
 
 const M = new THREE.Matrix4(), W = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), SC = new THREE.Vector3(), SPIN = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0)
 const SPARKS = 5, BEAT = newOpen()
+/** how often it glints as it waits (s) */
+const GLINT_S = 2.4
 
 /**
  * (item 1979) The present on its way over the bar and lying there (guestbar/parcelGift: where it is); under the pointer it lights and is named, at a click its
@@ -146,7 +150,19 @@ function ParcelShown() {
     r.scale.copy(SC)
     if (hit.current) hit.current.visible = false
     const { mesh } = shape
-    if (p.stage !== 'open') { mesh.quaternion.identity(); mesh.scale.setScalar(1); return }
+    if (p.stage !== 'open') {
+      mesh.quaternion.identity()
+      mesh.scale.setScalar(1)
+      // (waiting to be opened: a glint off its knot as it's set down, and every so often)
+      const q = sparks.current[0], e = p.stage === 'set' ? (p.age % GLINT_S) / 0.7 : 1, v = e < 1 ? Math.sin(Math.PI * e) : 0
+      if (!q) return
+      q.visible = v > 0.02
+      q.position.set(0.026, 0.088, 0.02)
+      q.material.opacity = v
+      q.material.rotation = e * 0.8
+      q.scale.setScalar(0.085 * (0.4 + 0.6 * v))
+      return
+    }
     if (s.hov) leave()
     openBeat(p.age, BEAT)
     if (p.age - dt < OPEN.stir && p.age >= OPEN.stir) coatSound(where(p))

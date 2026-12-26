@@ -151,13 +151,14 @@ function fromCorner(camera: THREE.Camera, to: THREE.Matrix4, out: THREE.Matrix4)
   PA.sub(AT).multiplyScalar(far < 0 ? 0.62 : 1).add(AT)
   out.compose(PA, faced(camera, QB), SB)
 }
-/** `k` of the way from `a` to `b`: in an arc over the straight line, coming to its size as it goes; turned over the last of the way (`late`: to the lock), or the first */
+/** `k` of the way from `a` to `b`: in an arc over the straight line, coming to its size as it goes; turned over the last of the way (`late`: to the lock, a twist of the
+ * wrist to its slot), or the first */
 function flown(a: THREE.Matrix4, b: THREE.Matrix4, k: number, out: THREE.Matrix4, late: boolean) {
   a.decompose(PA, QA, SA)
   b.decompose(PB, QB, SB)
   const far = PA.distanceTo(PB)
   PA.lerp(PB, k).addScaledVector(UP, Math.min(0.35, far * 0.16) * Math.sin(Math.PI * k))
-  out.compose(PA, QA.slerp(QB, smooth(late ? (k - 0.35) / 0.6 : k / 0.6)), SA.lerp(SB, k))
+  out.compose(PA, QA.slerp(QB, smooth(late ? (k - 0.68) / 0.3 : k / 0.4)), SA.lerp(SB, k))
 }
 /** one frame of the lock's run (genkan's doors', before they're slid): the sounds as each thing happens in it */
 export function tickLock(dt: number, shut: boolean, camera: THREE.Camera) {
