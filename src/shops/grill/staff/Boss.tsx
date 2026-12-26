@@ -234,6 +234,35 @@ const DRIVEN_AT = new THREE.Vector3()
  * drawn in before his belly from this much of it */
 const SUCK_HANDS = 0.15
 const SUCK_A = new THREE.Vector3(), SUCK_B = new THREE.Vector3(), SUCK_C = new THREE.Vector3()
+/** (item 1950) walked by the keys, the bar's gate he's at in his frame's (x, z): how far in its doorway he is (0 to 1; 0, at neither), how far off its
+ * middle line he is and the line to keep to through it (the world's metres), the way through as he'd face it (his frame's), and which way `off` runs */
+const GATE_BY = { k: 0, off: 0, aim: 0, way: 0, offX: 0, offZ: 0 }
+function gateBy(par: THREE.Object3D, x: number, z: number) {
+  const a = par.localToWorld(SUCK_A.set(x, 0, z)), ax = a.x, az = a.z, B = GATE_BY
+  B.k = 0
+  for (let i = 0; i < 2; i++) {
+    const L = i ? sideGateLane() : firstGateLane()
+    if (!L) continue
+    const ox = ax - L.x, oz = az - L.z, out = ox * L.outX + oz * L.outZ, off = ox * L.offX + oz * L.offZ
+    const k = i ? throughIn(out, off, SIDE_SQUEEZE) : firstGateIn(out, off)
+    if (k <= B.k) continue
+    par.worldToLocal(SUCK_A.set(L.x, 0, L.z)); par.worldToLocal(SUCK_C.set(L.x + L.outX, 0, L.z + L.outZ))
+    B.k = k; B.off = off; B.aim = i ? sideLine(-out) : FIRST_GATE.aim; B.way = Math.atan2(SUCK_C.x - SUCK_A.x, SUCK_C.z - SUCK_A.z); B.offX = L.offX; B.offZ = L.offZ
+  }
+  return B
+}
+/** (item 1950) scratch: where he's left as wide as he is (game/staff/keptOff), and what's by a hand of his. Something this near a place this far out to his
+ * side (the world's metres: his hands hang 0.52 out) has them drawn in before his belly and his waddle held back, and as near as his head (HAND_SNUG),
+ * held still; not so what he's facing */
+const KEPT: [number, number] = [0, 0], HAND_NEAR: Near[] = [], HAND_SIDE = 0.4, HAND_ROOM = 0.2, HAND_SNUG = 0.1
+/** (item 1950) how near something stands to either hand of his as it hangs, he at (x, z), his right hand's side toward (rx, rz) (a unit long), the world's:
+ * nothing within HAND_ROOM, that */
+function byHands(x: number, z: number, rx: number, rz: number) {
+  const near = BOSS_BED.near
+  let least = HAND_ROOM
+  for (let o = -HAND_SIDE; near && o < 1; o += HAND_SIDE * 2) for (let k = near(x + rx * o, z + rz * o, HAND_ROOM, HAND_NEAR) - 1; k >= 0; k--) least = Math.min(least, HAND_NEAR[k].d)
+  return least
+}
 /** (item 1493) where his way crosses the first gate's line ahead of him (game/staff/gateTurn's crossingAhead); walked by the keys, how far
  * to either side of its doorway (past its half width, the world's metres) he goes on holding his turn at it */
 const TURN_CROSS: Crossing = { gate: -1, to: 0, side: 0 }, KEYS_TURN_OFF = 0.5
@@ -300,14 +329,15 @@ import { turnRoom, type TakenAt } from '@/game/staff/turnRoom'
 import { GATE_SQUEEZE, steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
-import { FIRST_LINE, atGates, doorLane, drawIn, firstGateLane, firstLineIn, waitLag } from './ownerHands'
-import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, alongWay, doorIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
+import { FIRST_LINE, atGates, doorLane, drawIn, firstGateLane, firstLineIn, sideGateLane, waitLag } from './ownerHands'
+import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, SIDE_SQUEEZE, alongWay, doorIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, throughIn, turnPace, turnedAlong } from '@/game/staff/firstGate'
 import { GATE_LINES, GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
-import { ownerWay } from './ownerWay'
+import { ownerWay, sideLine } from './ownerWay'
 import { fromBar, toBar } from '@/shops/grill/roasting/kitchen'
 import { OWNER_BOTTOM, daisNeed, overDais, type Dais, type Stance } from '@/game/world/daisEdge'
 import { DAIS_BOARDS, DAIS_FLOOR, DAIS_PTS, DAIS_STAND, daisGround, daisIn, floorWay } from './daisFrame'
 import { DRIVE, canJump, driveStep, driveToward, headingOf, noKeys, slide, type DriveGo, type DriveKeys } from '@/game/staff/bossDrive'
+import { heldStill, keptOff, notHeld, type Near } from '@/game/staff/keptOff'
 import { FOLLOW_STAND_IN, OWNER_VIEW, VIEW_NOW, headAway, ownEyes } from '@/scene/kit/viewNow'
 import { tapped } from '@/scene/interact/orbitGuard'
 import { addArmParts, armOf, ARM_PARTS, bodyRound } from './bossArms'
@@ -2893,6 +2923,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   /** (item 1493) walked by the keys: the side of the first gate he took his turn at it from (+1 the kitchen's, -1 the floor's; 0 none); whether
    * he was on a turn at it the frame before (his own way through it, or the keys) */
   const keysTurn = useRef({ side: 0 }), turnHeld = useRef(false)
+  /** (item 1950) walked by the keys at what he can't get by, held still at it */
+  const keysHeld = useRef(notHeld())
   /** (item 1244) his turn in the bath booked, waited for at his round: where he goes after it, and how long his way up to it takes (the
    * clock's minutes at the game's speed now: he sets off that long before it) */
   const bathWait = useRef<{ then: 'bed' | 'her' | 'up'; travel: number; since: number } | null>(null)
@@ -5325,7 +5357,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const eyes = ownEyes(), dg = driveGo.current, coasts = !eyes && VIEW_NOW.id === 'boss' && !edit && dg.pace > 0.06
     // (item 1386: nor while a figure of him's out on the floor's jobs (OWNER_OUT), his own hidden here: the keys walked this one off unseen,
     // and he'd come back from the job and be shown where they'd left it)
-    const driving = (!noKeys(kk) || coasts) && !bedOn && !carry.current && !ask && !!m.parent && !OWNER_OUT.on
+    const driving = (!noKeys(kk) || coasts) && !bedOn && !carry.current && !ask && !!m.parent && !OWNER_OUT.on, stopped = keysHeld.current
+    if (!driving) { stopped.held = false; stopped.way = NaN }
     if (!driving) dg.spin = dg.pace = 0
     // (what the camera behind him goes by: app/bossView)
     OWNER_VIEW.phase = bd.phase
@@ -5419,37 +5452,39 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (item 652's way back))
       // (item 1950: from behind him W is on into the picture, S out toward it, A and D to its sides: where the camera looks, in his frame; through
       // the first gate, along the way through it (as he's kept to the line through it, below), not a little across it)
-      const par = m.parent!, lane = firstGateLane()
+      const par = m.parent!, still = stopped.held
+      if (still) { s.x = stopped.gx; s.z = stopped.gz }
       let want: number | null = null
       if (!eyes) {
         const e = par.matrixWorld.elements
         want = headingOf(kk, OWNER_VIEW.yaw - Math.atan2(e[8], e[10]))
-        if (want !== null && lane) {
-          const a = par.localToWorld(SUCK_A.set(s.x, 0, s.z)), ox = a.x - lane.x, oz = a.z - lane.z
-          par.worldToLocal(a.set(lane.x, 0, lane.z)); par.worldToLocal(SUCK_C.set(lane.x + lane.outX, 0, lane.z + lane.outZ))
-          const way = Math.atan2(SUCK_C.x - a.x, SUCK_C.z - a.z)
-          want += alongWay(want, way) * firstGateIn(ox * lane.outX + oz * lane.outZ, ox * lane.offX + oz * lane.offZ) * headingThrough(want, way)
-        }
+        const g = gateBy(par, s.x, s.z)
+        if (want !== null && g.k > 0) want += alongWay(want, g.way) * g.k * headingThrough(want, g.way)
       }
       const r = eyes ? driveStep(kk, s.yaw, dt) : driveToward(want, s.yaw, dg, dt)
       s.yaw = r.yaw
       const here = kitchenDeep(m, s.x, s.z)
-      let [nx, nz] = slide(s.x, s.z, r.dx, r.dz, (x, z) => onRound(x, z) || onGate(m, x, z, here) || !!BOSS_BED.clear?.(par.localToWorld(DRIVE_V.set(x, 0, z))))
+      const may = (x: number, z: number) => onRound(x, z) || onGate(m, x, z, here) || !!BOSS_BED.clear?.(par.localToWorld(DRIVE_V.set(x, 0, z)))
+      let [nx, nz] = slide(s.x, s.z, r.dx, r.dz, may)
       // (item 1493: drawn in through the first gate and on along the till counter, kept to the line through it and turned along it as he
       // walks through (game/staff/firstGate), not while he's turned by A or D (round, if he will) nor heading across it: walked off it, or
-      // turned across it, drawn in or not his head was in the bamboo lip's end or the till counter's marble)
-      if (lane) {
-        const a = par.localToWorld(SUCK_A.set(s.x, 0, s.z)), b = par.localToWorld(SUCK_B.set(nx, 0, nz)), walked = Math.hypot(b.x - a.x, b.z - a.z)
-        const ox = b.x - lane.x, oz = b.z - lane.z, off = ox * lane.offX + oz * lane.offZ
-        par.worldToLocal(a.set(lane.x, 0, lane.z)); par.worldToLocal(SUCK_C.set(lane.x + lane.outX, 0, lane.z + lane.outZ))
-        const way = Math.atan2(SUCK_C.x - a.x, SUCK_C.z - a.z)
-        const k = walked > 0 ? firstGateIn(ox * lane.outX + oz * lane.outZ, off) * headingThrough(s.yaw, way) : 0
-        if (k > 0) {
-          const by = keptTo(off, k, walked) - off
-          par.worldToLocal(b.set(b.x + lane.offX * by, 0, b.z + lane.offZ * by))
-          nx = b.x; nz = b.z
-          if (eyes && kk.a === kk.d) s.yaw = turnedAlong(s.yaw, way, k, walked)
-        }
+      // turned across it, drawn in or not his head was in the bamboo lip's end or the till counter's marble. Item 1950: through the second too)
+      const from = par.localToWorld(SUCK_B.set(s.x, 0, s.z)), fx = from.x, fz = from.z, to = par.localToWorld(SUCK_B.set(nx, 0, nz)), sx = to.x - fx, sz = to.z - fz
+      const walked = Math.hypot(sx, sz), g = gateBy(par, nx, nz), k = walked > 0 ? g.k * headingThrough(s.yaw, g.way) : 0
+      if (k > 0) {
+        const by = keptTo(g.off, k, walked, g.aim) - g.off
+        par.worldToLocal(to.set(to.x + g.offX * by, 0, to.z + g.offZ * by))
+        nx = to.x; nz = to.z
+        if (eyes && kk.a === kk.d) s.yaw = turnedAlong(s.yaw, g.way, k, walked)
+      }
+      // (item 1950: and anywhere else as far off what stands there as he's wide, down the middle where it's narrower: up against the plate rack a third of
+      // his head was in it. Not in the cook table's notch, his own place in it)
+      if (walked > 0 && k < 1 && BOSS_BED.near && !onRound(nx, nz, true)) {
+        par.localToWorld(to.set(nx, 0, nz))
+        keptOff(BOSS_BED.near, to.x, to.z, sx, sz, KEPT)
+        par.worldToLocal(to.set(to.x + (KEPT[0] - to.x) * (1 - k), 0, to.z + (KEPT[1] - to.z) * (1 - k)))
+        const kept = slide(nx, nz, to.x - nx, to.z - nz, may)
+        nx = kept[0]; nz = kept[1]
       }
       // (item 1493: his turn at the first gate as he's walked to it by the keys, as on his own ways: coming up to it through its doorway, the
       // staff wait for him; someone else going through it first, he's held FIRST_GATE.hold short of its line (along it as you like, or back)
@@ -5472,6 +5507,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           if (!GATE_TURNS[0].by.has(BOSS_TURN_ID) && !GATE_TURNS[0].waits.has(BOSS_TURN_ID)) kt.side = 0
         }
       }
+      // (item 1950: at what he can't get by, stood still at it)
+      if (heldStill(stopped, nx, nz, r.dx || r.dz ? Math.atan2(r.dx, r.dz) : NaN, dt) || still) { nx = stopped.x; nz = stopped.z }
+      if (still) { s.x = stopped.x; s.z = stopped.z }
       // (where he is, for the gates to swing open for him as he comes up to one, as they do for the crew)
       BOSS_BED.drivenAt = par.localToWorld(DRIVEN_AT.set(nx, 0, nz))
       const moved = Math.hypot(nx - s.x, nz - s.z)
@@ -6445,7 +6483,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (item 1546: and in along behind the low stool to the till's chair, up onto it, down off it and out again (tillTight))
       const gvH = giving.current, squeeze = Math.hypot(gvH.x, gvH.z) > GIVE_SQUEEZE || Math.hypot(gvH.wantX, gvH.wantZ) > GIVE_SQUEEZE || suck.current.at > SUCK_HANDS || passSuck.current.at > SUCK_HANDS
         || (!sat && !!tr && tillTight(tr, bd.phase, s.x, s.z))
-      atGates(gh, pw[0] * s.x + pw[4] * s.y + pw[8] * s.z + pw[12], pw[2] * s.x + pw[6] * s.y + pw[10] * s.z + pw[14], rx / rl, rz / rl, hang, dt, going, before, squeeze)
+      // (item 1950: and walked by the keys, or left there by them, by anything at his sides: and his waddle held)
+      const wx = pw[0] * s.x + pw[4] * s.y + pw[8] * s.z + pw[12], wz = pw[2] * s.x + pw[6] * s.y + pw[10] * s.z + pw[14]
+      const beside = (driving || !!away.current?.keys) && !carry.current ? byHands(wx, wz, rx / rl, rz / rl) : HAND_ROOM, narrow = beside < HAND_ROOM
+      atGates(gh, wx, wz, rx / rl, rz / rl, hang, dt, going, before, squeeze || narrow, narrow)
+      if (beside < HAND_SNUG) gh.snug = 1
       if (hang) { drawIn(gh, true, R); drawIn(gh, false, L) }
     }
     // (the palms to their heights at the fire: eased there in the world, and held there whatever his lean (leaning in, his body tips his

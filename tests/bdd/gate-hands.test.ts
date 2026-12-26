@@ -324,6 +324,16 @@ feature('老闆讓到路旁時兩手收到肚子前（第 1476 項）', () => {
   })
 })
 
+feature('老闆用按鍵走過窄的地方，兩手收到肚子前，走路不左右搖（第 1950 項）', () => {
+  const walk = (h: GateHands, s: number, narrow: boolean) => { for (let i = 0; i < s * 60; i++) stepGateHands(h, [], 0, h.z === h.z ? h.z + 0.03 : 0, 1, 0, true, 1 / 60, null, false, narrow, narrow) }
+  scenario('走進兩件擺設中間', ({ when, then, and }) => {
+    const h = gateHands()
+    when('兩邊的東西都在他手邊，走了一秒', () => { walk(h, 1, true) })
+    then('兩手收好，搖晃剩不到三分之一', () => { expect([h.r, h.l]).toEqual([1, 1]); expect(waddleLeft(h)).toBeLessThan(0.34) })
+    and('走出來一秒後，手放下，照平常一樣搖', () => { walk(h, 1, false); expect([h.r, h.l]).toEqual([0, 0]); expect(waddleLeft(h)).toBe(1) })
+  })
+})
+
 feature('老闆穿過玄關的拉門，把手收到身前，過了再放下（第 1500 項）', () => {
   // (the way in's sliding door as the shop has it: guestbar's genkanDoor.glb in the way in's own frame (bar's doorAt, the bar's units, half the
   // world's): its open way 0.56 across, from the south leaves slid aside (-0.131) to the frame's north post (0.429, to 0.498); the frame 0.338 to

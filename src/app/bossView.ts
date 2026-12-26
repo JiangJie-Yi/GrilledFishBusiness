@@ -182,7 +182,7 @@ export class BossView {
     // ---- out at the front, and in again
     if (this.floor === 'shop' && own) {
       own.getWorldPosition(P)
-      const front = stepFront(this.side, intoRoom(P, R).x, doorAt(), dt, this.fresh)
+      const front = stepFront(this.side, intoRoom(P, R).x, doorAt(), dt)
       if (front !== this.front) {
         const go = () => { this.goFront(front); this.fresh = true }
         // (through his own eyes there's nothing to go into: he walks out of the door)
@@ -271,6 +271,7 @@ export class BossView {
     this.on = true
     this.floor = 'shop'
     this.boxes = bossCamBoxes()
+    this.side = newFrontSide()
     this.fresh = true
     this.known = false
     this.placed = false

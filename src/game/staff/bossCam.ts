@@ -385,13 +385,14 @@ export const CAM_OUT = {
   back: Math.PI / 2 + 0.15, near: 2.6,
 } as const
 /** which side of the front he's seen from: `out`, the street's; the furthest he's been the other way since it went over (along the room), how long he's been
- * inside the door seen from out there (s) */
+ * inside the door seen from out there (s). New (one each time the view's come to), it's by where he is; from there on only by his going out and coming in:
+ * asked afresh as it went over, he on his way out and still inside the door, it went straight back */
 export interface FrontSide { out: boolean; far: number; in: number }
 export const newFrontSide = (): FrontSide => ({ out: false, far: Infinity, in: 0 })
-/** a frame (`dt` s) of it, he at `x` along the room, the door at `door`; `fresh`, just come to him: by where he is */
-export function stepFront(f: FrontSide, x: number, door: number, dt: number, fresh: boolean) {
+/** a frame (`dt` s) of it, he at `x` along the room, the door at `door` */
+export function stepFront(f: FrontSide, x: number, door: number, dt: number) {
   const inside = x < door - CAM_OUT.in
-  if (fresh) { f.out = !inside; f.far = x; f.in = 0; return f.out }
+  if (f.far === Infinity) { f.out = !inside; f.far = x; return f.out }
   f.far = f.out ? Math.max(f.far, x) : Math.min(f.far, x)
   f.in = f.out && inside ? f.in + dt : 0
   if (f.out ? inside && (x < f.far - CAM_OUT.gone || f.in > CAM_OUT.wait) : x > Math.max(door - CAM_OUT.out, f.far + CAM_OUT.gone)) { f.out = !f.out; f.far = x; f.in = 0 }

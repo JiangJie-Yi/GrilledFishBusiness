@@ -21,6 +21,7 @@ import { freshMeter, type Conditions, type HourLog, type Use } from '@/game/mone
 import { newDrain, pour } from '@/game/world/drain'
 import type { CoalPace } from '@/game/kitchen/fireTend'
 import type { HearthRole } from '@/game/kitchen/hearthGuard'
+import type { NearOf } from '@/game/staff/keptOff'
 import { glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { aimTip, figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { LENS_CURSOR } from '@/scene/interact/pointerArt'
@@ -470,6 +471,9 @@ export const BOSS_BED = keep(import.meta.hot, 'BOSS_BED', {
   /** (item 1476) whether a round body `r` each way round a point (the world's) stands clear on the shop's floor map (all that stands there up to
    * his height), in the room, not in the genkan (game/roundClear); no map yet: false */
   round: null as ((w: THREE.Vector3, r: number) => boolean) | null,
+  /** (item 1950) each thing within `r` of a place (the world's) that stands on the shop's floor, up to his height, the walls among it, where it's nearest: how
+   * far off it is, and the way straight off it (a unit long), into `out`; how many (no map yet: none) (Roasting's BossBedWays) */
+  near: null as NearOf | null,
   /** (item 1476) whether something stands there at his hands' height (the world's point, a square `half` each way round it): the shop's floor
    * map again, of only what's in the band his hands are in (bossBed's HANDS_BAND), not the kitchen's floor's step up nor a mat (the other one
    * from the floor up: the kitchen floor's edge a line of taken squares the kitchen's whole length); the other one's till it's made */
