@@ -23,11 +23,12 @@ export function WeekStrip({ w, rota, on, people, today, lang, onOpen }: {
   const tip = (i: number) => {
     const date = dateAt({ day: today + i, minute: 0 }), md = `${date.getMonth() + 1}/${date.getDate()}`, day = tl(lang, ...WEEKDAY[date.getDay()]), duty = dutyOf(rota, today + i), span = on[i].get(w.id)
     const with_ = inWith(w.id, on[i]).map((id) => people.find((x) => x.id === id)).filter((x): x is Worker => !!x), more = with_.length - NAMED[lang]
-    const names = with_.slice(0, NAMED[lang]).map((x) => personName(x, lang)).join(lang === 'en' ? ', ' : '、')
+    // (a name kept on one line: “Kaito” at the end of one, “Fujii” on the next)
+    const names = with_.slice(0, NAMED[lang]).map((x) => personName(x, lang).replaceAll(' ', '\u00a0')).join(lang === 'en' ? ', ' : '、')
     // (item 1975: and when their break is, 45 minutes of it, an hour the whole night in; none for a short one, or with nobody to leave their place to)
     const rest = breakPlan(people, on[i]).get(w.id), at = rest ? spanText([rest[0], rest[0]]).slice(0, 5) : ''
-    const mates = !span ? dutyOf(rota, today + i) === 'off' ? '' : t3('同時段的人比位置多，不用來', '持ち場が足りず出勤なし', 'no place for them: not in') : !with_.length ? t3('自己一個人上班', '一人で出勤', 'in by themselves')
-      : more > 0 ? t3(`一起上班：${names} 等 ${with_.length} 人`, `一緒に出勤：${names} ほか ${more} 名`, `in with ${names} and ${more} more`) : t3(`一起上班：${names}`, `一緒に出勤：${names}`, `in with ${names}`)
+    const mates = !span ? dutyOf(rota, today + i) === 'off' ? '' : t3('同時段的人比位置多，不用來', '持ち場が足りず出勤なし', 'No place for them: not in') : !with_.length ? t3('自己一個人上班', '一人で出勤', 'In by themselves')
+      : more > 0 ? t3(`一起上班：${names} 等 ${with_.length} 人`, `一緒に出勤：${names} ほか ${more} 名`, `In with ${names} and ${more} more`) : t3(`一起上班：${names}`, `一緒に出勤：${names}`, `In with ${names}`)
     setTip({ title: t3(`週${day} ${md}　${tl(lang, ...DUTY_NAME[duty])}${span ? ` ${spanText(span)}` : ''}`, `${md}（${day}）${tl(lang, ...DUTY_NAME[duty])}${span ? ` ${spanText(span)}` : ''}`, `${day} ${md}: ${tl(lang, ...DUTY_NAME[duty])}${span ? ` ${spanText(span)}` : ''}`),
       hint: `${mates}｜${rest ? t3(`${at} 左右休息 ${rest[1] - rest[0]} 分。`, `${at} ごろ ${rest[1] - rest[0]} 分休憩。`, `${rest[1] - rest[0]} minutes’ break about ${at}. `) : ''}${t3('點一下去班表改', 'クリックでシフト表へ', 'Click to change it on the rota')}` })
   }

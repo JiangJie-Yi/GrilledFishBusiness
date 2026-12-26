@@ -44,6 +44,8 @@ const lie = (s: Span): CSSProperties => { const { left, width } = across(s); ret
 const PEAK_AT = { '--peak-from': `${across(PEAK).left * 100}%`, '--peak-wide': `${across(PEAK).width * 100}%` }
 /** (how wide the names' column is: a name spelt out is half as long again) */
 const WHO_WIDE: Record<Lang, string> = { zh: '118px', ja: '118px', en: '148px' }
+/** how many minutes long a bar has to be for a shift's English word on it (“Late” 24 px, a night's twelve hours 55) */
+const WORD_FITS = 340
 
 /** a night's weather, small: the sun; a cloud, its rain, its bolt; the typhoon's rain blown over */
 function SkyMark({ sky }: { sky: Sky }) {
@@ -60,6 +62,8 @@ function SkyMark({ sky }: { sky: Sky }) {
 
 export function WeekRota({ people, roles, hired, lang, today, shopOpen, auto, payOf, days, onDuty, onPlan, onCopy }: Props) {
   const t = (w: Three) => tl(lang, ...w), t3 = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
+  /** what a bar says: the shift's word, or in English its first letter on one too short for the word (the late one in as another goes home: “Lat”) */
+  const barWord = (duty: Duty, [from, to]: Span) => (lang === 'en' && to - from < WORD_FITS ? t(DUTY_WORD[duty])[0] : t(DUTY_WORD[duty]))
   const nights = Array.from({ length: WEEK_DAYS }, (_, i) => today + i), skyOf = (d: number) => weatherOf(d).sky
   const late = lateBy(days), each = leavesEach(days)
   const hands = people.filter((w) => hired[w.id]).map((w) => ({ id: w.id, role: w.role, wage: payOf(w) }))
@@ -106,7 +110,7 @@ export function WeekRota({ people, roles, hired, lang, today, shopOpen, auto, pa
       {/* (item 1975, the owner's 「基本工時為8H」「掌櫃的上班時間會比一般員工多4H」: what a shift is, and whose the whole night is) */}
       <p className="rota-word is-note"><FitLine>{t3('一班 8 小時，含備料與收店，中間輪流休息 45 分；整晚 12 小時是掌櫃的班，休息 1 小時。',
         '一番 8 時間（仕込みと片付け込み）、途中で交代に 45 分休憩。通しは番頭の 12 時間、休憩 1 時間。',
-        'A shift is 8 hours, setting up and closing in it, 45 minutes’ break in turns; all night is the manager’s 12, an hour’s break.')}</FitLine></p>
+        '8-hour shifts, setup and closing in them, 45-minute breaks in turns; the manager’s 12 hours, an hour’s break.')}</FitLine></p>
       {hands.length > 0 && (<>
         <p className="rota-word"><FitLine>{total.short === 0
           ? t3(`這七天估 ${total.come} 位客人、薪水 ${money(total.pay)}，每晚都打得平。`, `7 日間で見込み ${total.come} 名、人件費 ${money(total.pay)}。どの夜も黒字。`, `Seven nights: about ${total.come} customers, ${money(total.pay)} in wages, every one of them paying its way.`)
@@ -159,7 +163,7 @@ export function WeekRota({ people, roles, hired, lang, today, shopOpen, auto, pa
                       onPointerDown={(e: PointerEvent) => { if (e.button !== 0) return; brush.current = nextDuty(duty); put(w.id, d, brush.current) }}
                       onPointerEnter={() => { if (brush.current && !off) put(w.id, d, brush.current); tip() }} onPointerLeave={() => setTip(null)}
                       onClick={(e) => { if (e.detail === 0) put(w.id, d, nextDuty(duty)) }}>
-                      {own_ ? <i className={`rota-bar-of is-${duty}`} style={lie(hours ?? own_)}>{t(DUTY_WORD[duty])}</i> : <small>{t(DUTY_WORD[duty])}</small>}</button>
+                      {own_ ? <i className={`rota-bar-of is-${duty}`} style={lie(hours ?? own_)}>{barWord(duty, hours ?? own_)}</i> : <small>{t(DUTY_WORD[duty])}</small>}</button>
                   )
                 })}
               </Row>

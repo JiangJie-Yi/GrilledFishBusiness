@@ -347,7 +347,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
             )
           })()}
           </div>
-          <p className="ofc-today">{t3(`第 ${today} 營業日：${people.filter(onToday).length} 人上班`, `${today} 日目：${people.filter(onToday).length} 人出勤`, `Day ${today}: ${people.filter(onToday).length} on duty`)}</p>
+          <p className="ofc-today">{t3(`第 ${today} 營業日：${weekOn[0].size} 人上班`, `${today} 日目：${weekOn[0].size} 人出勤`, `Day ${today}: ${weekOn[0].size} on duty`)}</p>
           {/* (the staff meal (まかない) for those on today, once a day, paid from the cash; and the shop's air as it is (item 323)): a row of
               their own under the day's note (in the wages' row they ran over its words). Item 1247, the owner's 「這邊改成員工聚餐」: named a
               dinner together (員工聚餐, 食事会), what it does the same */}
