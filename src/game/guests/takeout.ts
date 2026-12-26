@@ -54,7 +54,3 @@ export type TakeoutOrder = { id: number; rider: boolean; items: number; packed: 
    * ask for one too late, told so and off again; `sorry`: not done in time after closing, given up by the shop: its customer told so before they go */
   due?: number; over?: boolean; sorry?: boolean }
 
-/** how many takeaways the warming tub on the takeaway table is keeping warm (the owner's, 2026-11-11: it holds the takeaways, not rice): those
- * packed and ready that haven't been handed over yet, as many as it holds */
-export const WARM_TUB_HOLDS = 6
-export const keptWarm = (orders: readonly TakeoutOrder[]) => Math.min(WARM_TUB_HOLDS, orders.filter((o) => o.ready && !o.handed).length)

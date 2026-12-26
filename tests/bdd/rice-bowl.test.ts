@@ -1,7 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { DIP, dipAt, KEPT, keptAt, newPour, newScoop, POUR, pourAt, scoopAt, type Dip, type Pour, type Scoop } from '@/game/staff/riceBowl'
+import { DIP, dipAt, KEPT, keptAt, MEASURES, newPour, newScoop, POUR, pourAt, scoopAt, SCOOPS, sideAt, type Dip, type Pour, type Scoop } from '@/game/staff/riceBowl'
 import { SCOOP_S, WASH_S } from '@/game/kitchen/rice'
+import { endOf, startOf } from '@/game/staff/binRound'
 
 const DT = 1 / 60
 /** from `a` to `b` seconds, frame by frame */
@@ -12,25 +13,36 @@ const frames = <T,>(a: number, b: number, at: (t: number) => T): (T & { t: numbe
 }
 
 feature('煮飯：舀米、洗米、倒進電鍋，木盆一直在手上（第 1829 項）', () => {
-  scenario('在米袋前舀一盆米', ({ given, when, then, and }) => {
+  // (item 1952, the owner's 「烹飪時會挖米桶的米」: out of the rice bin with a measure, where it was cut out of an open sack with the bowl)
+  scenario('在米桶前量一鍋米（第 1952 項）', ({ given, when, then, and, but }) => {
     const w = { scoop: [] as (Scoop & { t: number })[] }
-    given('三廚拿著空的木盆站在打開的米袋前面', () => {})
-    when('舀一次', () => { w.scoop = frames(0, SCOOP_S, (t) => scoopAt(t, newScoop())) })
-    then('木盆先到米的上面、朝前斜著切下去，不是平平地沉進去', () => {
-      const cut = w.scoop.find((x) => x.down > 0.3)!
-      expect(cut.over).toBeGreaterThan(0.9); expect(cut.tip).toBeGreaterThan(0.9)
-      expect(w.scoop[0].full).toBe(0)
+    given('三廚拿著空的木盆站在米桶前面，桶蓋蓋著、量杯掛在桶邊', () => { expect(scoopAt(0, newScoop())).toMatchObject({ lid: 0, handle: 0, cup: false, full: 0, taken: 0 }) })
+    when('量完一鍋', () => { expect(endOf(SCOOPS)).toBe(SCOOP_S); w.scoop = frames(0, SCOOP_S, (t) => scoopAt(t, newScoop())) })
+    then('先握住蓋子的把手才掀開，掀開了才去拿量杯', () => {
+      expect(w.scoop.find((x) => x.lid > 0.02)!.handle).toBeGreaterThan(0.95)
+      expect(w.scoop.find((x) => x.cup)!.lid).toBe(1); expect(w.scoop.find((x) => x.cup)!.hook).toBeGreaterThan(0.95)
     })
-    and('在米裡才裝滿，離開米以後才轉平，拿起來的時候是滿的', () => {
-      const first = w.scoop.find((x) => x.full > 0.05)!, level = w.scoop.find((x) => x.t > 0.7 && x.tip < 0.3)!
-      expect(first.down).toBeGreaterThan(0.7)
-      expect(level.down).toBeLessThan(0.05); expect(level.full).toBe(1)
+    and('舀三杯：每一杯都在米裡才裝滿、拿到木盆上面才倒', () => {
+      expect(Math.max(...w.scoop.map((x) => x.nth)) + 1).toBe(MEASURES)
+      for (let n = 0; n < MEASURES; n++) {
+        const cup = w.scoop.filter((x) => x.nth === n && x.t > startOf(SCOOPS, 'dips') && x.t < startOf(SCOOPS, 'hang'))
+        expect(cup.find((x) => x.load > 0.05)!.down).toBeGreaterThan(0.9)
+        expect(cup.find((x) => x.tip > 0.2)!.over).toBeGreaterThan(0.95)
+        for (const x of cup) if (x.down > 0.02) expect(x.over).toBe(0)
+      }
     })
-    and('另一隻手離開木盆去扶袋口，轉身以前兩隻手都回到木盆上', () => {
-      expect(Math.max(...w.scoop.map((x) => x.open))).toBe(1)
-      const last = w.scoop.at(-1)!
-      expect(last.open).toBe(0); expect(last.over).toBe(0); expect(last.down).toBe(0)
+    and('桶裡先少、木盆才多，三杯剛好是一鍋', () => {
+      for (const x of w.scoop) expect(x.taken).toBeGreaterThanOrEqual(x.full - 1e-9)
+      expect(w.scoop.at(-1)!.full).toBe(1); expect(w.scoop.at(-1)!.taken).toBe(1)
     })
+    and('量杯掛回去、蓋子蓋好，兩隻手回到木盆上才轉身', () => {
+      expect(w.scoop.find((x) => x.t > 1 && !x.cup)!.work).toBe(0)
+      expect(w.scoop.at(-1)!).toMatchObject({ lid: 0, cup: false, by: 0 })
+      expect(sideAt('scoopRaw', SCOOP_S, 0)).toBe(1); expect(sideAt('toSink', 0, 2)).toBe(1); expect(sideAt('toSink', 0.4, 2)).toBe(0)
+    })
+    and('走到米桶以前木盆就移到左邊，不擋蓋子', () => { expect(sideAt('toSack', 1, 1)).toBe(0); expect(sideAt('toSack', 2, 0)).toBe(1) })
+    and('手和量杯每一格都接得上', () => { for (const key of ['lid', 'handle', 'hook', 'work', 'down', 'cut', 'over', 'tip', 'by'] as const) for (let i = 1; i < w.scoop.length; i++) expect(Math.abs(w.scoop[i][key] - w.scoop[i - 1][key]), `${key} 在 ${w.scoop[i].t.toFixed(2)} 秒`).toBeLessThan(0.32) })
+    but('不會拖太久：四秒多一點', () => { expect(SCOOP_S).toBeLessThan(4.5); expect(SCOOP_S).toBeGreaterThan(3) })
   })
   scenario('在水槽裡洗米', ({ given, when, then }) => {
     const w = { dip: [] as (Dip & { t: number })[] }

@@ -17,7 +17,7 @@ import { afterPhase, CHEF_PACE, prepDone, PUSH_S, TAKE_S } from '@/game/kitchen/
 import { freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, FZ_TAKE, FZ_TAKE_UP } from '@/game/kitchen/freezerTake'
 import { CUBBY_TAKE, cubbyDoorAt, cubbyDoorHandAt, cubbyLeanAt, cubbyReachAt } from '@/game/kitchen/cubbyTake'
 import { minutesNow } from '@/ui/kit/clockStore'
-import { fromTray, SHAPE_S, takeRice } from '@/game/kitchen/rice'
+import { SHAPE_S, takeRice } from '@/game/kitchen/rice'
 import { BOARD_TOP, boardHands, comeOver, heldUp } from './boardHands'
 import type { Role } from '@/data/staff'
 import { TAKEN, timedTo, type Said } from '@/game/staff/crewActs'
@@ -40,9 +40,12 @@ const SEAT_BEND = 0.15, WAIST_BEND = 0.55, SAT_TIP = 0.07, SEAT_ROUND = 0.57, SE
 /** (item 1382) the cashier's figure's body (StaffFigure's, its tip and its squash as it's drawn this frame), found once */
 const FIG_BODY = new WeakMap<THREE.Object3D, THREE.Object3D>()
 import { LATE_IN, SHOP, STAFF_GAZE, clockIn, comeInNow, goneHome, idleTick, paceOfStaff } from '@/game/world/shopState'
-import { aisleCornerOf, aisleOf, CREW_OWN, FIGURES, STAFF_DOOR_HOLD, CUBBY_HELD, CUBBY_OPEN, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, ONIGIRI_TRAY, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
+import { aisleCornerOf, aisleOf, CREW_OWN, FIGURES, STAFF_DOOR_HOLD, CUBBY_HELD, CUBBY_OPEN, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
 import { CHEF_AT, CHEF_SCALE, DAIS_LEVELS, NOTCH_STEP, fromBar, toBar, floorAt } from './kitchen'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
+import { careTrip, dropCare, newCareTrip } from './careTrip'
+import { CASE_HANDS, CASE_MID, CASE_TRIP, caseHeld, caseIsHis, caseSpot, caseTakes } from './caseTake'
+import { careKeeps, cookIn } from '@/shops/grill/kitchen/counterStore'
 import { wayLevel } from '@/game/world/daisEdge'
 import { CHEF_TRIP, CUBBY_REACH, cubbyPull, counterStand, prepOf, takeOf, inHandFrom, freezerLid, freezerGrip, freezerWay, freezerHold, FZ_CLEAR_WALK, storeSpot, SACK_MOUTH, SACK_ACROSS, SACK_HAND_GAP, SACK_BEND, SACK_HANDS, SACK_LIFT_AT, SACK_CLEAR_WALK, ARRIVE_TURN, sackLift, chefWay, SIT_S, SIT_HOP } from './crew'
 
@@ -184,6 +187,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
   fetcher?: boolean; helper?: boolean; off?: boolean; children: React.ReactNode }) {
   const g = useRef<THREE.Group>(null)
   const trip = useRef<{ way: THREE.Vector3[]; len: number; gone: number } | null>(null)
+  /** (item 1972) a cook's trip to the rice-ball counter, to put it away or set it out */
+  const care = useRef(newCareTrip())
   /** (item 1409) the shadow under one with a seat, there only while they're on the floor */
   const shade = useRef<THREE.Object3D | null>(null)
   /** (one who sits (the cashier): how far they're sat down on their seat from their place on the floor beside it, 0 stood there .. 1 sat; and
@@ -428,6 +433,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       else if (o.userData.handsAt === FZ_HANDS) T.hand.copy(FZ_LID_HAND).sub(FZ_REACH_HAND).multiplyScalar(0.5 * FZ_IN.v).add(FZ_REACH_HAND)
       // (item 1379: out of the fridge under the cook table, in the hand that took it)
       else if (o.userData.handsAt === CB_HANDS) T.hand.copy(CB_REACH_HAND)
+      else if (o.userData.handsAt === CASE_HANDS) T.hand.copy(CASE_MID)
       else T.hand.set(...TRAY_AT).applyMatrix4(o.matrixWorld)
     }
     if (T.phase === 'toStore' || T.phase === 'toBoard') {
@@ -435,7 +441,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       if (!trip.current) {
         let w: THREE.Vector3[]
         if (T.phase === 'toStore') {
-          const s = o.parent ? storeSpot(T.store, scene, o.parent, at) : null
+          // (item 1972: rice balls made already, out of their case (caseTake))
+          const s = o.parent ? caseSpot(id, T.store, T.keys.length, o.parent) ?? storeSpot(T.store, scene, o.parent, at) : null
           // (nowhere to be found: he brings it from where it was, at once)
           if (!s) { T.phase = 'prepping'; T.t = 0; return false }
           T.spot.copy(s.spot); T.face.copy(s.face)
@@ -454,6 +461,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       const want = w.len - w.gone < ARRIVE_TURN ? (T.phase === 'toBoard' ? yaw : Math.atan2(T.face.x - T.spot.x, T.face.z - T.spot.z))
         : dir.x || dir.z ? Math.atan2(dir.x, dir.z) : o.rotation.y
       o.rotation.y = turnToward(o.rotation.y, want, dt)
+      if (back) caseHeld(o, id, w.gone); else caseIsHis(id)
       // (back from the sacks with it lifted out before him till he's turned away and a step off them)
       if (T.phase === 'toBoard' && T.store === 'sacks' && w.gone < SACK_CLEAR_WALK) sackLift(o)
       // (item 1212: and from the freezer with it held in before him, turned with him, till he's a step off it)
@@ -492,6 +500,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     if (T.phase === 'taking') {
       o.position.copy(T.spot)
       o.rotation.y = turnToward(o.rotation.y, Math.atan2(T.face.x - T.spot.x, T.face.z - T.spot.z), dt)
+      if (CASE_TRIP.on) { if (!caseTakes(o, id, T, dt * paceOfStaff(id))) { T.shape = -1; T.phase = afterPhase(T.phase); T.t = 0 } return true }
       // (bent over a sack's mouth (item 516): down into it as he takes hold, his hands in among the potatoes a moment, and up out of it with
       // them, his hands coming up together to carry them (from half way: carry); he stood upright a metre off and took them from the air)
       if (T.store === 'sacks' && o.parent) {
@@ -568,8 +577,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
         TAKING.free = rice ? 1 : 0
         o.userData.act = TAKING
       }
-      // (rice balls: what the third cook's tray has taken off it as he comes to it, only the rest shaped there (item 129))
-      if (T.store === 'ricetub' && T.shape < 0) { const f = fromTray(ONIGIRI_TRAY.n, T.keys.length); ONIGIRI_TRAY.n = f.left; T.shape = f.shape }
+      // (rice balls not to be had out of the case: all of them shaped there (items 129 and 1972))
+      if (T.store === 'ricetub' && T.shape < 0) T.shape = T.keys.length
       T.t += dt * paceOfStaff(id)
       if (T.t >= takeOf(T.store, T.shape, T.lidUp)) {
         // (a rice ball's rice out of the cooker, for each one he's making (game/rice))
@@ -735,7 +744,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     // shop open yet, there at once))
     if (!off && goneHome(id)) { o.visible = false; return }
     // (item 1842: the third cook, some of the closing up left for him as the shop's left: at his board yet, or out at it (GuestBar3D), the shop not shut on him)
-    const stays = !!helper && SHOP.leaving && HELPER_OUT.stays && arrived.current && !commute.current
+    // (item 1972: nor the one of the cooks seeing to the rice-ball counter, whose food's not left lying out on it)
+    const stays = SHOP.leaving && ((!!helper && HELPER_OUT.stays) || (!seat && careKeeps(id))) && arrived.current && !commute.current
     if (!SHOP.leaving) stayed.current = false
     else if (stays) { stayed.current = true; SHOP.walking.add(id) }
     if ((!SHOP.leaving || stays) && !(off && offNow())) {
@@ -769,6 +779,15 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       }
       // (off plating or at the fire's charcoal, with no third cook to: the orders wait in their stores for him, not out onto the board by themselves)
       if (fetcher && !o.visible) { CHEF_TRIP.seenAt = SEEN.ms; FETCHER.id = id; FETCHER.busy = CHEF_TRIP.phase !== 'idle' }
+      // (item 1972: the rice-ball counter put away as the night's orders are done, set out again before the doors open)
+      if (!seat) {
+        if (!o.visible) { cookIn(id, !fetcher, false); dropCare(care.current, o, id) }
+        else if (careTrip(care.current, o, id, !fetcher, placeOf(), yaw, !fetcher || (CHEF_TRIP.phase === 'idle' && TORCH.who !== 'second'), tick(dt))) {
+          if (fetcher) { CHEF_TRIP.seenAt = SEEN.ms; FETCHER.id = id; FETCHER.busy = o.userData.fetcher = true }
+          if (helper) HELPER_OUT.atBoard = false
+          return
+        }
+      }
       if (fetcher && o.visible && walkTrip(o, tick(dt))) return
       // (item 1117: the other cooks in before the shop opens busy at the counter before them, getting ready (the board work's own motion), a
       // pause now and then; put by as it opens, the shop's own work theirs then)
@@ -972,6 +991,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     }
     // (item 1546: down off the low stool, it pushed back in under the counter's top before they go)
     if (seat === 'helper-seat' && arrived.current && !commute.current && stoolHand(o, dt, false)) { SHOP.walking.add(id); return }
+    if (!seat) dropCare(care.current, o, id)
     // (on their way: from where they are, down off a seat onto the floor, finishing up first, then home or upstairs)
     if (fetcher) { CHEF_TRIP.phase = 'idle'; CHEF_TRIP.keys = []; CHEF_TRIP.shape = -1; trip.current = null; o.userData.carry = o.userData.prep = false; FETCHER.busy = false }
     if (!commute.current || commute.current.dir !== 'out') {

@@ -1,98 +1,127 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { plainColours, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { inkModel } from '@/scene/render/inkHull'
 import { useGLTF } from '@react-three/drei'
-import { SIGN_FONT } from '@/scene/props/signFont'
-import { askPantry, SUPPLIES, tipOver } from '@/shops/grill/bar'
+import { goOf, RICE_SACK } from '@/game/kitchen/riceBin'
+import { askPantry, SUPPLIES, tipOver, type Counter } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
-import { canvasTex } from './base'
+import { RICE_BIN, sacksBy, sacksSewn, type SackParts } from '@/shops/grill/kitchen/riceStore'
 
 /**
- * The sacks of white rice by the sake (blender/ricesacks.py; the owner's: the room-temperature stock wants rice, its sacks piled by the sake,
- * for the rice balls, grilled with soy sauce): three unopened burlap sacks, two lying and one stood against them, each printed by the game:
- * 白米 big in black over its weave, 新米 in red above, its weight under, a red seal. Pointed at, they say how much rice there is; clicked, the
- * stock opens on its room-temperature tab, at the rice
+ * The sacks of white rice by the bin (item 1952, the owner's 「米袋模型記得優化一下」; blender/ricesacks.py): two 5 kg paper sacks of two mills' rice, sewn up, one on its back in the lee of the
+ * sake barrels and one stood by the bin, slumped a little on its foot: as many as the stock has unopened (kitchen/riceStore), the one stood there the first to go. Whoever pours one into the
+ * bin moves it itself (guestbar/ricePour): lifted, its seam pulled off, slack as it empties, folded up and taken away. Pointed at, they say how many there are and what's in the bin; clicked,
+ * the stock's opened at the rice
  */
 const RICE_URL = import.meta.env.BASE_URL + 'models/riceSacks.glb'
 useGLTF.preload(RICE_URL)
-const riceSackPrint = (weave: CanvasImageSource | null) => canvasTex(512, 512, (g) => {
-  g.save()
-  if (weave) g.drawImage(weave, 0, 0, 512, 512)
-  else { g.fillStyle = '#c9b48c'; g.fillRect(0, 0, 512, 512) }
-  // (printed onto the weave: multiplied, so the threads show through the ink)
-  g.globalCompositeOperation = 'multiply'
-  g.globalAlpha = 0.9
-  g.strokeStyle = '#b3261e'; g.lineWidth = 7
-  g.strokeRect(92, 112, 328, 288)
-  g.lineWidth = 2.5
-  g.strokeRect(104, 124, 304, 264)
-  g.textAlign = 'center'; g.textBaseline = 'middle'
-  g.fillStyle = '#b3261e'
-  g.font = `900 46px ${SIGN_FONT}`
-  g.fillText('新米', 256, 162)
-  g.fillStyle = '#1a1612'
-  g.font = `900 150px ${SIGN_FONT}`
-  g.fillText('白米', 256, 262)
-  g.font = '700 30px "Noto Sans JP", "Yu Gothic", sans-serif'
-  g.fillText('精白米 30kg', 256, 356)
-  // (the seal, a red ring with 米 in it, at the box's corner)
-  g.strokeStyle = '#b3261e'; g.lineWidth = 6
-  g.beginPath(); g.arc(404, 392, 34, 0, Math.PI * 2); g.stroke()
-  g.fillStyle = '#b3261e'
-  g.font = `900 38px ${SIGN_FONT}`
-  g.fillText('米', 404, 394)
-  g.restore()
-})
-export function RiceSacks() {
-  const gltf = useGLTF(RICE_URL) as unknown as { scene: THREE.Group }
-  const obj = useMemo(() => {
-    const r = gltf.scene.getObjectByName('RiceSacks')!.clone(true)
-    r.position.set(0, 0, 0)
-    // (the sacks' printed cloth one material; the open sack's inside, its rice and the wooden measure in it their own)
-    const made = new Map<string, THREE.Material>()
-    r.traverse((o) => {
-      const m = o as THREE.Mesh
-      if (!m.isMesh) return
-      const src = m.material as THREE.MeshStandardMaterial
-      let mat = made.get(src.name)
-      if (!mat) {
-        // (the print's top toward the sack's far side, reading along its length from the room (flipped as a canvas is, unlike a glTF's own
-        // pictures: kept glTF's way it came out mirrored))
-        mat = src.name === 'RiceSack'
-          ? new THREE.MeshToonMaterial({ color: '#ffffff', map: riceSackPrint((src.map?.image as CanvasImageSource | undefined) ?? null) })
-          : new THREE.MeshToonMaterial({ color: '#ffffff', map: src.map ?? null, side: src.name === 'RiceSackInside' || src.name === 'RiceMasu' ? THREE.DoubleSide : THREE.FrontSide })
-        made.set(src.name, mat)
-      }
-      m.material = mat
-      m.castShadow = true
-      m.receiveShadow = true
-    })
-    // (the rice and the cloth's inside aren't outlined: the rice is seen down into the sack, its rim tucked under the cuff)
-    inkModel(r, (m) => /RiceSackRice|RiceSackIn$|RiceMasuRice/.test(m.name), { width: 0.004, weld: true })
-    plainColours(r)
-    // (each sack drawn apart, to be put away as the rice runs down (item 182))
-    return mergeByMaterial(r, (o) => /^RiceSack[01]$|^RiceSackOpenSet$/.test(o.name))
-  }, [gltf])
-  // (as many sacks as the rice in stock makes: the open one while there's any, the next at over a third of the most kept (STOCK_CAP, 100),
-  // the last at over two thirds (item 182, the owner's: "the things themselves don't match the interface": three full sacks over "used up")
-  const sacks = useMemo(() => ['RiceSackOpenSet', 'RiceSack1', 'RiceSack0'].map((n) => obj.getObjectByName(n) ?? null), [obj])
-  useFrame(() => {
-    const n = SUPPLIES.has('Onigiri')
-    sacks.forEach((o, k) => { const v = n < 0 || n > (k * 100) / 3; if (o && o.visible !== v) o.visible = v })
-  })
-  const says = () => {
-    // (the owner's: its stock, and a word when it's run out; clicked, the stock's room-temperature tab, where it's ordered)
-    const n = SUPPLIES.has('Onigiri')
-    return n < 0 ? '做飯糰的主食・點一下開常溫區補貨' : n === 0 ? '白米已耗盡・點一下開常溫區進貨' : `剩 ${n} 份・做飯糰的主食・點一下開常溫區補貨`
+/** each one's (0 the one lying, 1 the one stood): its name in the model, its mouth and its foot along its own length (blender/ricesacks.py) */
+const SACKS = [{ name: 'RiceSackA', mouth: 0.283, foot: -0.31 }, { name: 'RiceSackB', mouth: 0.229, foot: -0.245 }] as const
+/** where they are: along and in from the counter (as DiningRoom's `at` has them), turned from the way things there face, laid on its back, how far up its middle is */
+const STOOD = [{ along: 3.37, lay: 3.19, turn: -87, lies: true, up: 0.046 }, { along: 3.39, lay: 2.79, turn: -116, lies: false, up: 0.248 }] as const
+/** each one's place and turn as it's stood there, by the counter `c` */
+export function sackStands(i: number, c: Counter) {
+  const { along, lay, turn, lies, up } = STOOD[i], face = Math.atan2(-c.lay.x, -c.lay.z)
+  const at = c.at.clone().addScaledVector(c.along, along + (c.slid ?? 0)).addScaledVector(c.lay, lay)
+  return { at: at.setY(at.y + up), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(lies ? -Math.PI / 2 : 0, face + THREE.MathUtils.degToRad(turn), 0, 'YXZ')) }
+}
+
+const says = () => {
+  const n = SUPPLIES.has('Onigiri')
+  if (n < 0) return '煮飯的米・點一下開常溫區補貨'
+  const k = sacksSewn(), pots = goOf(RICE_SACK)
+  return `還有 ${k} 袋沒開（一袋 5 公斤，${pots} 合）｜${k ? '米桶快沒了就剪開倒進去' : '都倒進米桶了'}｜點一下開常溫區補貨`
+}
+
+/** a sack's cloth of its own, made to open and go slack: the model's two shapes mixed into its points here (left to the graphics card, it'd be the one thing in the shop drawn with a
+ * program of its own, and never put in with the room's still things) */
+function slackCloth(m: THREE.Mesh) {
+  const g = m.geometry.clone(), names = m.morphTargetDictionary ?? {}
+  const pos = g.attributes.position as THREE.BufferAttribute, nor = g.attributes.normal as THREE.BufferAttribute
+  const p0 = Float32Array.from(pos.array), n0 = Float32Array.from(nor.array)
+  const of = (key: string) => { const i = names[key]; return i === undefined ? null : { p: g.morphAttributes.position?.[i], n: g.morphAttributes.normal?.[i] } }
+  const open = of('Open'), empty = of('Empty')
+  g.morphAttributes = {}
+  m.geometry = g
+  m.morphTargetInfluences = undefined
+  m.morphTargetDictionary = undefined
+  const was = { open: 0, empty: 0 }
+  return (o: number, e: number) => {
+    if (o === was.open && e === was.empty) return
+    was.open = o; was.empty = e
+    const P = pos.array as Float32Array, N = nor.array as Float32Array
+    for (const [out, base, a, b] of [[P, p0, open?.p, empty?.p], [N, n0, open?.n, empty?.n]] as const) {
+      for (let i = 0; i < out.length; i++) out[i] = base[i] + (a ? (a.array as Float32Array)[i] * o : 0) + (b ? (b.array as Float32Array)[i] * e : 0)
+    }
+    pos.needsUpdate = true
+    nor.needsUpdate = true
   }
+}
+
+export function RiceSacks({ c }: { c: Counter }) {
+  const gltf = useGLTF(RICE_URL) as unknown as { scene: THREE.Group }
+  const made = useMemo(() => {
+    const src = (gltf.scene.getObjectByName('RiceSackA') as THREE.Mesh).material as THREE.MeshStandardMaterial
+    // (its inside seen down its mouth, open)
+    const mat = new THREE.MeshToonMaterial({ color: '#ffffff', map: src.map, normalMap: src.normalMap, side: THREE.DoubleSide })
+    mat.name = 'RiceSackCloth'
+    mat.normalScale.copy(src.normalScale)
+    const root = new THREE.Group()
+    const sacks = SACKS.map(({ name, mouth, foot }) => {
+      const all = new THREE.Group()
+      all.name = name
+      const [cloth, seam, fold] = ['', 'Seam', 'Fold'].map((s) => {
+        const m = (gltf.scene.getObjectByName(name + s) as THREE.Mesh).clone()
+        m.position.set(0, 0, 0)
+        m.material = mat
+        m.castShadow = m.receiveShadow = true
+        all.add(m)
+        return m
+      })
+      const shape = slackCloth(cloth)
+      fold.visible = false
+      // (its line on its own points: slack, the line goes slack with it)
+      inkModel(all, () => false, { width: 0.004 })
+      root.add(all)
+      return { all, cloth, seam, fold, mouth, foot, shape, rest: () => {} } as SackParts
+    })
+    return { root, sacks, mat }
+  }, [gltf])
+  // (put where they stand: again if the counter's moved)
+  useMemo(() => {
+    made.sacks.forEach((s, i) => {
+      const stands = sackStands(i, c)
+      s.rest = () => {
+        s.all.position.copy(stands.at)
+        s.all.quaternion.copy(stands.turn)
+        s.all.scale.setScalar(1)
+        s.shape(0, 0)
+        s.cloth.visible = s.seam.visible = true
+        s.fold.visible = false
+        s.seam.position.set(0, 0, 0); s.seam.rotation.set(0, 0, 0); s.seam.scale.setScalar(1)
+      }
+      s.rest()
+    })
+  }, [made, c])
+  useEffect(() => {
+    made.sacks.forEach((s, i) => { RICE_BIN.sacks[i] = s })
+    return () => { made.sacks.forEach((s, i) => { if (RICE_BIN.sacks[i] === s) RICE_BIN.sacks[i] = null; s.cloth.geometry.dispose() }); made.mat.dispose() }
+  }, [made])
+  useFrame(() => {
+    // (as many as the stock has unopened; the one in somebody's arms is theirs till it's put away)
+    const n = SUPPLIES.has('Onigiri') < 0 ? 2 : sacksBy()
+    made.sacks.forEach((s, i) => {
+      if (RICE_BIN.inArms === i) return
+      const v = n > i
+      if (s.all.visible !== v) { if (v) s.rest(); s.all.visible = v }
+    })
+  })
   return (
-    // (handlers on a group round it: a primitive's own aren't attached)
-    <group onPointerOver={(e) => { if (getEdit().on) return; tipOver('【常溫食材】白米存量', says()).onPointerOver(e) }}
-      onPointerOut={(e) => { if (getEdit().on) return; tipOver('【常溫食材】白米存量', '').onPointerOut(e) }}
+    <group onPointerOver={(e) => { if (getEdit().on) return; tipOver('【常溫食材】白米袋', says()).onPointerOver(e) }}
+      onPointerOut={(e) => { if (getEdit().on) return; tipOver('【常溫食材】白米袋', '').onPointerOut(e) }}
       onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; askPantry('ambient', 'sack', undefined, 'Onigiri') }}>
-      <primitive object={obj} />
+      <primitive object={made.root} />
     </group>
   )
 }

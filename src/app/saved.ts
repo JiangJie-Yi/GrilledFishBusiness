@@ -34,7 +34,9 @@ export type Saved = { v: number; ledger: { revenue: number; food: number; fuel: 
     overtime?: number; night?: number; rent?: number; platform?: number; cardFee?: number; tossed?: number; refunds?: number; gift?: number
     /** (item 1300) the drinks the shop's own had from the fridges, at what they cost (in `food` already); and of them, those since the last
      * day's sheet (game/money/daySummary: those had while the shop was shut go on the next day's) */
-    selfUse?: number; selfNight?: number }
+    selfUse?: number; selfNight?: number
+    /** (item 1952) of what was thrown away, that since the last day's sheet (last night's rice, before the shop opened): on the next day's */
+    tossedNight?: number }
   /** the last of the game's days the rent's been paid for (game/costs' rentDue) */
   rentPaid?: number
   /** each pair of the staff's feeling for each other (game/affinity's pairKey); the business day the staff last had their meal (item 323) */

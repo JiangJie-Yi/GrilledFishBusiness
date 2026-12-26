@@ -16,7 +16,7 @@ export const RUSH_HANDS = 1.55
 /** those jobs, by what one's about (the shop's names for them: GuestBar3D's servers and the third cook). Not a dish on the stove, a wait, or what goes with somebody else's own time */
 const BY_HAND: ReadonlySet<string> = new Set(['pickup', 'set', 'setPut', 'clearTake', 'toss', 'tossIn', 'drop', 'bowlRice', 'bowlSoup', 'bowlUp', 'bowlSet', 'bowlWith', 'againUp',
   'unloadTake', 'unloadPut', 'basketTake', 'wash', 'handwash', 'skTake', 'skWash', 'skPut', 'sakePour', 'sakeUp', 'sakeSet', 'boxTake', 'standPut', 'clothIn', 'clothWash', 'clothHook',
-  'take', 'put', 'takeLow', 'putLow', 'scoopRaw', 'load', 'takeSk', 'washSk', 'putSk', 'stir', 'shape', 'riceBowl', 'soupBowl', 'bowlPut', 'grate', 'dishPut', 'prepCut', 'pulpPack', 'pourSake'])
+  'take', 'put', 'takeLow', 'putLow', 'scoopRaw', 'load', 'takeSk', 'washSk', 'putSk', 'stir', 'shape', 'caseUp', 'caseShut', 'riceBowl', 'soupBowl', 'bowlPut', 'grate', 'dishPut', 'prepCut', 'pulpPack', 'pourSake'])
 /** how much quicker than the shop's pace (rushPace) one goes at what they're about */
 export const handsPace = (busy: number, at: string) => (BY_HAND.has(at) ? (1 + (RUSH_HANDS - 1) * clamp(busy)) / rushPace(busy) : 1)
 /** (s) into it and out of it by degrees, no one quicker from one step to the next */
