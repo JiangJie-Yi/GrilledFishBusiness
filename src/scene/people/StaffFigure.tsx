@@ -24,7 +24,7 @@ import type { Look as StaffLook, Role } from '@/data/staff'
 import { atlasModel, FIGURE_SHEET, repaintPatch } from '@/scene/render/atlasMerge'
 import { airbrush, gradientMap } from './Person3D'
 import { cloneFigure, growParts, HAND_BIG, moreParts, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
-import { addSleeves, bodyRound, sleeveCuff, sleeveShare } from './sleeves'
+import { addSleeves, bodyRound, reachArm, sleeveCuff, sleeveShare } from './sleeves'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
@@ -1281,6 +1281,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       /** (item 1212) `left` to the -x hand and `right` to the +x one whatever their places, not each to the hand on its side: the second
        * cook at the freezer, one hand holding its lid up by the edge and the other reaching in under it, their places near one line from him */
       handsKeep?: boolean
+      /** (item 1931) how far their sleeves are drawn out to their hands (sleeves' reachArm, 0 to 1): at a drinks fridge's door and in to its shelves */
+      armL?: number; armR?: number
       /** (item 1409) something close before them (the till's drawer out): hardly a nod or a squash as they speak */
       tight?: boolean
       /** (item 1409) how far up on their seat they are, 0 stood by it or walking .. 1 sat, said by whoever gets them onto it and off it; `seated` alone, sat */
@@ -2006,6 +2008,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (showing) { if (fig.handL) layHand(A.p, fig.handL, -1); if (fig.handR) layHand(A.p, fig.handR, 1) }
     // (item 1829: their head as it's nodded now, its middle, for their hands to go round)
     if (fig.head && fig.waist) { fig.head.updateMatrix(); fig.waist.updateMatrix(); HEAD_AT.set(0, HEAD_MID.up, HEAD_MID.on).applyMatrix4(fig.head.matrix).applyMatrix4(fig.waist.matrix) }
+    // (item 1931: at a drinks fridge, their sleeves drawn out to their hands as far as those are out, as a customer's)
+    reachArm(fig.handL, (job?.armL ?? 0) * reachK.current)
+    reachArm(fig.handR, (job?.armR ?? 0) * reachK.current)
     if (reachK.current > 0.002) {
       // (up first, then out to it, and back the same way: in a line from their side to what's on a counter as high as their chin, the hand
       // went through the counter's front and its top's slab on its way (item 509: the third cook's at the rice, the soup, the grater))

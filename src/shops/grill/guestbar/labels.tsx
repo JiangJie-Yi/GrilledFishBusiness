@@ -247,6 +247,8 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
   const dashOut = useMemo<DashHand>(() => ({ out: 0, held: false, tip: 0, at: new THREE.Vector3(), look: new THREE.Vector3() }), [])
   // (and the empty taken along to the fridge for the next one (item 210))
   const refill = s.phase === 'wcGo' && s.wc?.who === 'drink'
+  // (item 1931: at it, the very one their hand's going in to, in it from when they have it)
+  const atFridge = s.phase === 'wcIn' && s.wc?.who === 'drink', fetched = atFridge ? s.wc?.to?.id : undefined
   // (item 1717: at the water dispenser, a cup in hand: filled under the tap, drunk there, or taken back to their place; there, sipped as a
   // drink is. Item 1792: a paper one, pulled out of the tube on the wall (turned mouth up as it comes down), a step over to the taps with it,
   // drunk there and dropped in the bin beside them (or, nothing coming from the taps, dropped in unused); the tube empty, nothing in hand)
@@ -254,12 +256,11 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
   const waterHeld = atWater || (s.phase === 'wcBack' && keepCup) || (sat && water && !s.drink)
   const inHand = waterHeld ? (
     <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(s.id).size)}><group position-y={-0.022}>{atWater ? <PulledCup turn={() => cupTurnOf(s)} full={() => cupFullOf(s, -1)} /> : <HeldCup full={() => cupFullOf(s, sipK())} />}</group></group>
-  ) : s.wc?.who === 'water' && !sat ? undefined : s.drink && (s.phase === 'wcBack' || sat || refill) ? (
+  ) : s.wc?.who === 'water' && !sat ? undefined : fetched || (s.drink && (s.phase === 'wcBack' || sat || refill)) ? (
     <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(s.id).size)}>
-      <group position-y={cup && sat ? (s.drink === 'beer' ? -0.04 : -0.012) : -0.07}>{cup && sat ? <DrinkCup id={s.drink!} level={0.8} /> : <DrinkBottle id={s.drink as DrinkId} wet level={1 - (s.drunk ?? 0)} />}</group>
+      <group position-y={cup && sat ? (s.drink === 'beer' ? -0.04 : -0.012) : -0.07}>{cup && sat ? <DrinkCup id={s.drink!} level={0.8} /> : <DrinkBottle id={fetched ?? (s.drink as DrinkId)} wet level={fetched ? 1 : 1 - (s.drunk ?? 0)} />}</group>
     </group>
   ) : undefined
-  const atFridge = s.phase === 'wcIn' && s.wc?.who === 'drink'
   // (their own boundary: a customer still loading shows nothing a moment, never blanks the shop round them)
   return <Suspense fallback={null}><FolkFigure id={s.id} eating={eating} walking={s.phase !== 'sit' && !s.wcSit} still={() => !!s.still} sat={() => s.phase === 'sit' || !!s.wcSit} clock={clock} talk={talk} partner={mate} gassho={() => s.gassho ?? -1} mood={mood}
     toast={() => (s.phase === 'sit' && s.toast && s.sipAt !== undefined ? toastK(clock.current - s.sipAt, SIP_S) : -1)}
@@ -270,7 +271,7 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
     // `walking` is told at its next drawing, a frame or two on, and what they'd left by the stool was taken up into their hand that while;
     // kept where it lay, which is where sitting puts it)
     away={() => s.phase === 'wcGo' || s.phase === 'wcIn' || s.phase === 'wcWash' || s.phase === 'wcBack' || (s.phase === 'sit' && s.t < 1)}
-    held={inHand} heldShown={() => (s.phase === 'wcIn' && s.wc?.who === 'water' && cupInHand(s)) || s.phase === 'wcBack' || (s.phase === 'wcGo' && s.wc?.who === 'drink') || (sipK() >= 0.2 && sipK() < 0.86)} cup={cup} sipWay={s.drink ? sipWayOf(s.drink as DrinkId) : 'cup'}
+    held={inHand} heldShown={() => (s.phase === 'wcIn' && (s.wc?.who === 'water' ? cupInHand(s) : !!s.wc?.got)) || s.phase === 'wcBack' || (s.phase === 'wcGo' && s.wc?.who === 'drink') || (sipK() >= 0.2 && sipK() < 0.86)} cup={cup} sipWay={s.drink ? sipWayOf(s.drink as DrinkId) : 'cup'}
     gulpK={() => { const r = atWater && beat === 'drink' && s.wc?.run ? waterBeat(s.t, s.wc.run) : null; return r?.beat === 'drink' ? r.k : -1 }}
     // (item 1792: a cup of water by its side: open, looked down into, the hand was in the middle of it)
     heldBy={waterHeld ? GRIP_SIDE + HELD_CUP_R / (STAFF_SCALE * folkSpec(s.id).size) : 0}

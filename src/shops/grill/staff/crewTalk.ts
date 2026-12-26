@@ -11,7 +11,7 @@
  * of them call to each other at their work (CREW_BUSY) every 8 to 14 s; and each of those in has a word to themselves now and then, of
  * their own job or the part of the night it is (CREW_SELF, CREW_SELF_TIME).)
  */
-import { CREW_ANSWER, CREW_BEHIND, CREW_BEHIND_OK, CREW_BUSY, CREW_CHAT, CREW_CHAT_MOMENT, CREW_COAL, CREW_ECHO, CREW_HANDOFF, CREW_PAYGO, CREW_PLATES, CREW_PRAISED, CREW_SELF, CREW_SELF_TIME, CREW_SORRY, CREW_TAKE, CREW_THANKS, CREW_TOTILL, CREW_WELCOME, OWNER_LIFT, CHAT_NEEDS, SELF_NEEDS, SELF_TIME_NEEDS, type MomentChat } from '@/data/crewLines'
+import { CREW_ANSWER, CREW_BEHIND, CREW_BEHIND_OK, CREW_BUSY, CREW_CHAT, CREW_CHAT_MOMENT, CREW_COAL, CREW_ECHO, CREW_HANDOFF, CREW_LENT, CREW_PAYGO, CREW_PLATES, CREW_PRAISED, CREW_SELF, CREW_SELF_TIME, CREW_SOAKED, CREW_SORRY, CREW_TAKE, CREW_THANKS, CREW_TOTILL, CREW_WELCOME, OWNER_LIFT, SOAKED_SAY, CHAT_NEEDS, SELF_NEEDS, SELF_TIME_NEEDS, type MomentChat } from '@/data/crewLines'
 import type { Lang } from '@/data/i18n'
 import type { Said } from '@/data/talkLines'
 import { fits, freshIndex, sayFresh, talkCtx } from '@/game/guests/talkPick'
@@ -105,6 +105,8 @@ const lastAt = new Map<string, number>()
 /** not more often than every `ms` for this kind */
 const due = (kind: string, ms: number) => { const now = performance.now(); if (now - (lastAt.get(kind) ?? -1e9) < ms) return false; lastAt.set(kind, now); return true }
 
+/** (ms, item 1929) one come in wet through answered this long after they've begun to say so */
+const SOAKED_AFTER = 1100
 /** a customer in: the welcome, called first by one on the floor (who see the door; the owner only with nobody else in), passed on by one
  * or two more, the owner among them a third of the time, each their own way of calling it */
 // (item 1133: those who call it given back, each with how long after the first they start, for them to look round at whoever's come in)
@@ -119,6 +121,23 @@ export function crewWelcome(lang: Lang): { id: string; after: number }[] {
   const callers = [{ id: first, after: 0 }]
   more.forEach((id, k) => { const after = 280 + k * (260 + Math.random() * 260); callers.push({ id, after }); sayOver(id, line(CREW_WELCOME[lang]), after, 2400) })
   return callers
+}
+/** (item 1929) what one run in out of the rain with nothing over them says at the door (`in`), lent the shop's umbrella as they go (`lent`), or, that one
+ * out already, off home at a run (`run`) */
+export const soakedWord = (lang: Lang, what: keyof typeof SOAKED_SAY) => line(SOAKED_SAY[what][lang])
+/** (item 1929) and one of the floor calling them in out of it, once they've said so, in place of the welcome: who, and how long after (as crewWelcome) */
+export function crewSoaked(lang: Lang): { id: string; after: number }[] {
+  if (!due('welcome', 2500)) return []
+  const all = inShop(), first = shuffled(all.filter(onFloor))[0] ?? shuffled(all)[0]
+  if (!first) return []
+  sayOver(first, line(CREW_SOAKED[lang]), SOAKED_AFTER, 2600)
+  return [{ id: first, after: SOAKED_AFTER }]
+}
+/** (item 1929) and it raining still as they go, the shop's umbrella offered them */
+export function crewLent(lang: Lang) {
+  if (!due('lent', 4000)) return
+  const all = inShop(), first = shuffled(all.filter(onFloor))[0] ?? shuffled(all)[0]
+  if (first) sayOver(first, line(CREW_LENT[lang]), 0, 2400)
 }
 /** a customer out of the door: thanks from one or two (not `except`, who's said theirs) */
 // (item 1133: those who say it given back, each with how long after the cashier's thanks they start, for them to look round at whoever's
