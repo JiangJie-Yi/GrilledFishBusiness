@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BACK_BEFORE, BREAK_HELD, BREAKS_FROM, breakFor, breakPlan, breaksNow, LAST_GO, LAST_WAIT, OUT_LEAST, STAY_MOST, staysTill, STOCK_FROM, type BreakBook } from '@/game/staff/mealBreak'
+import { BACK_BEFORE, BREAK_HELD, BREAKS_FROM, breakFor, breakPlan, breaksNow, LAST_GO, LAST_WAIT, OUT_LEAST, STAY_MOST, staysTill, STOCK_FROM, WIND_UP, type BreakBook } from '@/game/staff/mealBreak'
 import { crewFor, seatHours } from '@/game/staff/rotaPlan'
 import { DUTY_HOURS, WALK_IN, type Duty, type Span } from '@/game/staff/shifts'
 import type { Role } from '@/data/staff'
@@ -62,8 +62,9 @@ feature('一班中間輪流出去吃飯休息（第 1975 項）', () => {
   })
   // (item 1975: counted from out of the door till called in again, each way's walk of a quarter of an hour and more besides, 45 minutes were an hour and ten)
   scenario('時間到了收完手邊的事才走；從離開位置算起，45 分鐘後人已經回到位置上', ({ given, when, then, and }) => {
-    const on = [down('c', 'chef', 'early'), down('u', 'sous', 'late')], plan = planOf(on), due = 7 * 1440 + plan.get('c')![0]
-    given('二廚與三廚都在店裡', (w) => { w.book = book(); w.at = { c: 'in', u: 'in' }; w.look = (t: number) => breaksNow(w.book, on, seatHours(on), plan, t, 7, (id) => w.at[id]) })
+    // (item 1975: told on the hour, the second cook was away a quarter of an hour late, the third twenty minutes, and back from it past the change of shift)
+    const on = [down('c', 'chef', 'early'), down('u', 'sous', 'late')], plan = planOf(on), due = 7 * 1440 + plan.get('c')![0] - WIND_UP
+    given('二廚與三廚都在店裡；手上的單要收完，廚房的人提早一刻鐘叫', (w) => { w.book = book(); w.at = { c: 'in', u: 'in' }; w.look = (t: number) => breaksNow(w.book, on, seatHours(on), plan, t, 7, (id) => w.at[id]) })
     when('二廚的時間還差一分鐘', (w) => { w.look(due - 1) })
     then('他還在做', (w) => { expect(w.book.out.size).toBe(0) })
     and('時間到，他先收手邊的事', (w) => { expect(w.look(due)).toBe(true); expect(w.book.out.has('c')).toBe(true); expect(w.look(due + 5)).toBe(false) })
@@ -104,9 +105,24 @@ feature('一班中間輪流出去吃飯休息（第 1975 項）', () => {
       look(last); expect(w.book.out.has('m')).toBe(true)
     })
   })
+  scenario('三廚收尾太久，再去就要等二廚下班了才回得來：不去了，做到底', ({ given, when, then, but }) => {
+    const on = [down('c', 'chef', 'early'), down('u', 'sous', 'late')], plan = new Map([['u', [23 * 60 + 30, 24 * 60 + 15] as Span]]), told = 23 * 60 + 15
+    given('23:15 叫了三廚，她手上還有一份在做', (w) => { w.book = { day: 0, out: new Map(), had: new Set(['c']) }; w.look = (t: number) => breaksNow(w.book, on, seatHours(on), plan, t, 0, () => 'in'); w.look(told); expect(w.book.out.has('u')).toBe(true) })
+    when('到了 23:45 還走不開', (w) => { for (let t = told; t <= 23 * 60 + 45; t++) w.look(t); expect(w.book.out.has('u')).toBe(true); w.look(23 * 60 + 46) })
+    then('她留在店裡，那一段照算薪水', (w) => { expect(w.book.out.has('u')).toBe(false); expect(w.book.had.has('u')).toBe(true) })
+    but('掌櫃沒有人頂也能去，不受這個限制', (w) => { const m = [down('m', 'manager', 'all')]; w.book = book(); breaksNow(w.book, m, seatHours(m), planOf(m), 25 * 60 + 15, 0, () => 'in'); expect(w.book.out.has('m')).toBe(true) })
+  })
+  scenario('前一位已經在走回來的路上，廚房的人就可以開始收尾；外場的等他到位', ({ given, then, but }) => {
+    const at = (who: Role) => { const on = [down('k', 'stock', 'mid'), down('c', 'chef', 'early'), down('u', 'sous', 'late'), down('a', 'server', 'early'), down('b', 'server', 'mid')]
+      const id = who === 'chef' ? 'c' : 'a', b: BreakBook = { day: 0, out: new Map(), had: new Set(['k']) }
+      breaksNow(b, on, seatHours(on), new Map([[id, [22 * 60, 22 * 60 + 45] as Span]]), 22 * 60, 0, (o) => (o === 'k' ? 'else' : 'in')); return b.out.has(id) }
+    given('倉儲休息完，正走進來', () => {})
+    then('二廚可以開始收尾', () => { expect(at('chef')).toBe(true) })
+    but('外場幾分鐘就收完了，站著等路讓開是白站：等他到位才叫', () => { expect(at('server')).toBe(false) })
+  })
   scenario('一整晚下來，排到的人都休到，外場與廚房一直有人', ({ given, when, then, and }) => {
-    given('一個客人多的晚上', (w) => { w.book = book(); w.hours = seatHours(FULL); w.plan = planOf(FULL); w.left = new Map(); w.back = new Map(); w.bare = 0; w.two = 0 })
-    when('一分鐘一分鐘看：走出去要十五分鐘，叫回來二十六分鐘後到位', (w) => {
+    given('一個客人多的晚上', (w) => { w.book = book(); w.hours = seatHours(FULL); w.plan = planOf(FULL); w.told = new Map(); w.left = new Map(); w.back = new Map(); w.bare = 0; w.two = 0 })
+    when('一分鐘一分鐘看：廚房的收尾要一刻鐘，門口的路一次一個人，走出去要十五分鐘，叫回來二十六分鐘後到位', (w) => {
       const seen = (id: string, t: number) => {
         const s = w.hours.get(id), a = w.left.get(id), b = w.back.get(id)
         if (!s || t < s[0] || t >= s[1]) return 'else' as const
@@ -115,8 +131,10 @@ feature('一班中間輪流出去吃飯休息（第 1975 項）', () => {
       for (let t = STOCK_FROM; t < 28 * 60; t++) {
         const was = new Set(w.book.out.keys())
         breaksNow(w.book, FULL, w.hours, w.plan, t, 0, (id) => seen(id, t))
-        for (const id of w.book.out.keys()) if (!was.has(id)) w.left.set(id, t + 1)
-        for (const id of was as Set<string>) if (!w.book.out.has(id)) w.back.set(id, t + WALK_IN)
+        for (const id of w.book.out.keys()) if (!was.has(id)) w.told.set(id, t)
+        for (const id of was as Set<string>) if (!w.book.out.has(id) && w.left.has(id)) w.back.set(id, t + WALK_IN)
+        const cook = (id: string) => /chef|sous/.test(id), coming = [...w.back.values()].some((b: number) => b > t)
+        for (const id of w.book.out.keys()) if (!w.left.has(id) && !coming && t >= w.told.get(id) + (cook(id) ? WIND_UP : 1)) w.left.set(id, t)
         for (const roles of [['chef', 'sous'], ['server']] as Role[][]) if (!FULL.some((h) => roles.includes(h.role) && seen(h.id, t) === 'in')) w.bare++
         if (FULL.filter((h) => w.left.has(h.id) && t >= w.left.get(h.id) && t < (w.back.get(h.id) ?? Infinity)).length > 1) w.two++
       }
@@ -124,6 +142,7 @@ feature('一班中間輪流出去吃飯休息（第 1975 項）', () => {
     then('排到的五位都休了', (w) => { expect(w.left.size).toBe(5); expect([...w.left.keys()].sort()).toEqual([...w.plan.keys()].sort()) })
     and('連走出去、走回來都算進去，沒有一分鐘少兩個人', (w) => { expect(w.two).toBe(0) })
     and('廚房與外場沒有一分鐘沒人', (w) => { expect(w.bare).toBe(0) })
+    and('三廚在二廚下班以前就回到位置上', (w) => { const u = FULL.find((h) => h.role === 'sous')!.id; expect(w.back.get(u)).toBeLessThanOrEqual(DUTY_HOURS.early[1]) })
     and('每一位回到位置時，離下班還有將近一小時', (w) => { for (const [id, b] of w.back as Map<string, number>) expect(b).toBeLessThanOrEqual(w.hours.get(id)![1] - BACK_BEFORE + LAST_GO + 6) })
   })
   scenario('頂班的人還沒來、或手上的事走不開，就晚一點；太晚就做到底、照算薪水', ({ given, when, then, and }) => {

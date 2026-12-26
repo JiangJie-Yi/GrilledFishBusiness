@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { DORM_LIFE, SEEN, bathAfterWork } from '@/shops/grill/bar'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -1036,13 +1036,12 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     o.userData.stairBack = b
   })
   useEffect(() => () => { atStair(id, false, false) }, [id])
-  // (their place the same Vector3 while it's the same place: a new one each time the grill redraws had React put them back there for a frame,
-  // and anyone walking home as the shop closed jumped back to their place and on again)
-  const atKey = `${at.x},${at.y},${at.z}`
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const place = useMemo(() => at.clone(), [atKey])
+  // (put at the first place they have, and from then on where the frame has them: given their place each time, React put them back there for a frame as the grill
+  // redrew, and anyone walking home as the shop closed jumped back to it and on again; and given it as it changed (item 1975: the third cook taking the board over),
+  // she was at the new one at once, four metres off, and only then on her way)
+  const [first] = useState(() => ({ at: at.clone(), yaw }))
   // (item 1409: and the same userData: a new one each time had all that's said on it to their figure gone for a frame (how far they're sat, their lean,
   // their hands' places), and their hands went 39 cm out and back as the day's crew changed)
   const data = useMemo(() => ({ staffId: id }), [id])
-  return <group ref={g} name={`crew-${id}`} userData={data} position={place} rotation-y={yaw} scale={CHEF_SCALE}>{children}</group>
+  return <group ref={g} name={`crew-${id}`} userData={data} position={first.at} rotation-y={first.yaw} scale={CHEF_SCALE}>{children}</group>
 }

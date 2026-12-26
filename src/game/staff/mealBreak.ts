@@ -83,6 +83,9 @@ export const resting = (id: string) => BREAKS.out.get(id)?.left !== undefined
 export const backFromBreak = (id: string, day: number) => BREAKS.day === day && BREAKS.had.has(id) && !BREAKS.out.has(id)
 /** how long one told to go has to get away from what they're at in, or they work on through it */
 export const BREAK_HELD = 40
+/** a cook's told so long before their time, the one before them on the way in at the latest: an order fetched and skewered, or what's on the stove, first (a quarter of an hour and more, a
+ * server's few minutes). Told on the hour, the third cook was away at six past midnight, and in again at six past one, the second's shift over since half past twelve */
+export const WIND_UP = 15
 /** out of the door so long at the least, however long their way there was */
 export const OUT_LEAST = 8
 /** past the last time theirs could begin: they wait so long yet for whoever's out to be back at their place, and go till so long after it, not later. (Looked at every minute or so of the
@@ -94,32 +97,34 @@ export type Seen = 'in' | 'going' | 'out' | 'else'
 /**
  * A look at them at `now` (the game's minutes from day 0) of business day `day`: `on` who's down for the night, `hours` from when to when, `plan` breakPlan's for them, `at` where each
  * is. Off for it: those due, in the shop, someone in to stand in for them till they're back, not two out already; and, for as long as they could still go after, once everyone else is at
- * their place, back from theirs or in for their shift; not with their own shift all but done (worked through, and paid). Back: called in as long before it's over as the way in is
- * (WALK_IN), so they're at their place again as it ends; or they couldn't get away. True if anyone's off or back
+ * their place, back from theirs or in for their shift (for a cook, who's a while yet at it, on their way in from theirs will do); not with their own shift all but done (worked through, and
+ * paid). Back: called in as long before it's over as the way in is (WALK_IN), so they're at their place again as it ends; or they couldn't get away, in good time for whoever stands in for
+ * them to go home. True if anyone's off or back
  */
 export function breaksNow(book: BreakBook, on: readonly On[], hours: ReadonlyMap<string, Span>, plan: ReadonlyMap<string, Span>, now: number, day: number, at: (id: string) => Seen): boolean {
   let changed = false
   if (book.day !== day) { book.day = day; changed = book.out.size > 0; book.out.clear(); book.had.clear() }
+  const from0 = day * 1440, done = (id: string) => from0 + (hours.get(id)?.[1] ?? 0)
+  /** whether their place is seen to till `till`: another of the kitchen's, or of the floor's, in, whose shift isn't done by then */
+  const covered = (who: On, till: number) => !NEEDS_COVER.has(SIDE[who.role]) || on.some((o) => o.id !== who.id && SIDE[o.role] === SIDE[who.role] && at(o.id) === 'in' && till <= done(o.id))
   for (const [id, b] of book.out) {
-    const seen = at(id)
+    const seen = at(id), who = on.find((h) => h.id === id)
     if (seen === 'going' || seen === 'out') b.left ??= now
     if (seen === 'out') b.out ??= now
-    const over = b.left === undefined ? seen === 'in' && now >= b.due + BREAK_HELD : b.out !== undefined && now >= Math.max(b.left + b.len - WALK_IN, b.out + OUT_LEAST)
-    if (over || !on.some((h) => h.id === id)) { book.out.delete(id); changed = true }
+    const over = b.left === undefined ? seen === 'in' && (now >= b.due + BREAK_HELD || (!!who && !covered(who, now + b.len))) : b.out !== undefined && now >= Math.max(b.left + b.len - WALK_IN, b.out + OUT_LEAST)
+    if (over || !who) { book.out.delete(id); changed = true }
   }
-  const from0 = day * 1440, done = (id: string) => from0 + (hours.get(id)?.[1] ?? 0)
   const away = (o: On) => book.out.has(o.id) || (book.had.has(o.id) && at(o.id) !== 'in' && now < done(o.id))
   // (or their hours begun and not in yet: whoever they take the place of is still on his way home)
   const missed = (o: On) => away(o) || (hours.has(o.id) && now >= from0 + hours.get(o.id)![0] && now < done(o.id) && at(o.id) !== 'in')
   for (const [id, [from, to]] of plan) {
-    const due = from0 + from, len = to - from, who = on.find((h) => h.id === id)
-    if (book.had.has(id) || !who || now < due) continue
+    const who = on.find((h) => h.id === id), wind = who && SIDE[who.role] === 'kitchen' ? WIND_UP : 0, len = to - from
+    if (book.had.has(id) || !who || now < from0 + from - wind) continue
     if (now + len > done(id) - BACK_BEFORE + LAST_GO) { book.had.add(id); continue }
-    const side = SIDE[who.role], others = on.filter((o) => o.id !== id), mine = others.filter((o) => SIDE[o.role] === side)
-    if (at(id) !== 'in' || book.out.size >= AWAY_MOST || mine.some(away)) continue
-    if (NEEDS_COVER.has(side) && !mine.some((o) => at(o.id) === 'in' && now + len <= done(o.id))) continue
-    const last = from0 + (startsOf(who, on, hours).at(-1) ?? from)
-    if (now < last + LAST_WAIT && others.some(missed)) continue
+    const others = on.filter((o) => o.id !== id)
+    if (at(id) !== 'in' || book.out.size >= AWAY_MOST || others.some((o) => SIDE[o.role] === SIDE[who.role] && away(o)) || !covered(who, now + wind + len)) continue
+    const last = from0 + (startsOf(who, on, hours).at(-1) ?? from) - wind
+    if (now < last + LAST_WAIT && others.some((o) => missed(o) && !(wind && book.had.has(o.id) && !book.out.has(o.id)))) continue
     book.had.add(id); book.out.set(id, { due: now, len }); changed = true
   }
   return changed
