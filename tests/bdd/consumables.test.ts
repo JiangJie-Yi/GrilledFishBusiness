@@ -3,7 +3,7 @@ import { feature, scenario } from './bdd'
 import { DISHES } from '@/data/menu'
 import type { Entry } from '@/data/recipes'
 import { boxFor, packOf } from '@/game/guests/takeoutPack'
-import { burnGas, canPose, CAN_BEATS, CAN_S, CAN_SWAP_S, CAN_WEAK, flameBy, gasSaid, WICK_HEAT, WICK_S, wickFlame, withoutGas } from '@/game/kitchen/torchGas'
+import { burnGas, canPose, CAN_BEATS, CAN_REACH_S, CAN_S, CAN_SWAP_S, CAN_WEAK, flameBy, gasSaid, WICK_HEAT, WICK_S, wickFlame, withoutGas } from '@/game/kitchen/torchGas'
 import { canServe, restockOrder, SIDE_PAR, takeStock, type Stock } from '@/game/money/economy'
 import { BENTO_BOX, BIN_BAG, boxMissing, CEDAR_BOX, FOIL, FRY_PAPER, GAS_CAN, inPlay, NAPKIN, PACKS, papersFor, PLACEMAT, PULP_BOX, SOUP_CUP, SPLIT_STICKS, SPONGE, SPONGE_PLATES, TAKE_BAG,
   consumablesStart, takeawayUses } from '@/game/stock/consumables'
@@ -34,6 +34,7 @@ feature('噴燈的瓦斯：噴多久扣多少（第 1973 項）', () => {
   scenario('空了就換一罐：拆下舊的、裝上新的，每一段都接得起來', ({ when, then, and }) => {
     when('從頭到尾看一次', (w) => { w.at = Array.from({ length: Math.ceil(CAN_SWAP_S * 60) + 1 }, (_, i) => canPose(i / 60, { phase: 'take', held: 0, turn: 0, out: 0, down: 0, fresh: false, hand: 0, lean: 0 })) })
     then('噴燈先拿到手上，最後放回去', (w) => { expect(w.at[0].held).toBe(0); expect(w.at.at(-1).held).toBeCloseTo(0, 2); expect(Math.max(...w.at.map((p: { held: number }) => p.held))).toBe(1) })
+    and('手還沒伸到以前，噴燈留在桌上不動', (w) => { for (let i = 0; i / 60 <= CAN_REACH_S; i++) expect(w.at[i].held).toBe(0) })
     and('舊罐先轉鬆才拉得出來，新罐推到底才轉緊', (w) => { for (const p of w.at) if (p.out > 0.02) expect(p.turn).toBeGreaterThan(0.95) })
     and('換成新罐的那一刻，手和罐子都在桌子下面看不到', (w) => { const i = w.at.findIndex((p: { fresh: boolean }) => p.fresh); expect(w.at[i - 1].down).toBeGreaterThan(0.9); expect(w.at[i].down).toBeGreaterThan(0.9) })
     and('一格到下一格不會跳', (w) => { for (let i = 1; i < w.at.length; i++) for (const k of ['held', 'turn', 'out', 'down', 'hand', 'lean']) expect(Math.abs(w.at[i][k] - w.at[i - 1][k]), `${k} ${i / 60}`).toBeLessThan(0.2) })

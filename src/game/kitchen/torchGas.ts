@@ -18,18 +18,20 @@ export const burnGas = (can: number, f: number, dt: number) => (f <= 0 || dt <= 
 export const gasSaid = (can: number) => (can <= 0 ? 0 : Math.max(1, Math.round(can * 100)))
 
 /**
- * Changing the can, in beats (seconds): `take` the torch taken up before the chest; `turn` the old can turned a sixth round till its catch lets go; `pull` drawn back out
+ * Changing the can, in beats (seconds): `take` it reached for where it lies (CAN_REACH_S) and taken up before the chest; `turn` the old can turned a sixth round till its catch lets go; `pull` drawn back out
  * of the head, a hiss of what's left; `down` it down and away under the table's edge, to the tins'; `up` a new one up from there; `push` into the head, `lock` turned back
  * till it clicks; `put` the torch laid back in its place.
  */
 export type CanPhase = 'take' | 'turn' | 'pull' | 'down' | 'up' | 'push' | 'lock' | 'put'
 export const CAN_BEATS: readonly { phase: CanPhase; s: number }[] = [
-  { phase: 'take', s: 0.8 }, { phase: 'turn', s: 0.55 }, { phase: 'pull', s: 0.5 }, { phase: 'down', s: 0.6 },
+  { phase: 'take', s: 0.95 }, { phase: 'turn', s: 0.55 }, { phase: 'pull', s: 0.5 }, { phase: 'down', s: 0.6 },
   { phase: 'up', s: 0.75 }, { phase: 'push', s: 0.45 }, { phase: 'lock', s: 0.5 }, { phase: 'put', s: 0.8 },
 ]
 export const CAN_SWAP_S = CAN_BEATS.reduce((a, b) => a + b.s, 0)
 const FROM = {} as Record<CanPhase, number>
 { let t = 0; for (const b of CAN_BEATS) { FROM[b.phase] = t; t += b.s } }
+/** how long it's reached for first: on the table till his hands are at it (kitchen/torch waits there for them) */
+export const CAN_REACH_S = 0.25
 /** when (seconds in) a beat of it begins */
 export const canBeatAt = (p: CanPhase) => FROM[p]
 /** how far the can's turned to come free (radians), how far back it's drawn to be clear of the head (metres, its own size), how far down it goes out of sight */
@@ -49,7 +51,7 @@ export function canPose(t: number, out: CanPose = { phase: 'take', held: 0, turn
   out.held = 1; out.turn = 0; out.out = 0; out.down = 0; out.hand = 1; out.fresh = t >= FROM.up; out.lean = AT_IT
   const swell = Math.sin(Math.PI * k)
   switch (phase) {
-    case 'take': out.held = ease(k / 0.7); out.hand = ease((k - 0.6) / 0.4); out.lean = AT_IT * ease(k); break
+    case 'take': { const up = (t - CAN_REACH_S) / (CAN_BEATS[0].s - CAN_REACH_S); out.held = ease(up / 0.75); out.hand = ease((up - 0.6) / 0.4); out.lean = AT_IT * ease(k); break }
     // (a pull the wrong way first, then round: the catch is stiff)
     case 'turn': out.turn = k < 0.25 ? -0.12 * Math.sin((Math.PI * k) / 0.25) : ease((k - 0.25) / 0.75); out.lean += 0.03 * swell; break
     // (it gives with a jerk, then slides)

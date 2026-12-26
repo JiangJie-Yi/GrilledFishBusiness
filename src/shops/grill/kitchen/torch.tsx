@@ -39,7 +39,7 @@ import * as THREE from 'three'
 import { tl, type Lang } from '@/data/i18n'
 import { clickTorch, CLICK_AT, newPlayerTorch, nextSpot, playerHas, stepPlayerTorch, TORCH_AGAIN_S, TORCH_COOL_S, TORCH_LIT, TORCH_USE_S, beatAt, coldSpot, flameOf, torchBeat, torchBody, torchCall, torchHeats, torchPose, torchSweep, torchTick, type TorchBeatNow,
   type TorchBodyNow, type TorchNow, type TorchPose } from '@/game/kitchen/torch'
-import { CAN_DOWN, CAN_OUT, CAN_SWAP_S, CAN_TURN, canBeatAt, canPose, flameBy, gasSaid, wickFlame, WICK_AGAIN_S, WICK_HEAT, WICK_S, withoutGas, type CanPose } from '@/game/kitchen/torchGas'
+import { CAN_DOWN, CAN_OUT, CAN_REACH_S, CAN_SWAP_S, CAN_TURN, canBeatAt, canPose, flameBy, gasSaid, wickFlame, WICK_AGAIN_S, WICK_HEAT, WICK_S, withoutGas, type CanPose } from '@/game/kitchen/torchGas'
 import { toss } from '@/game/service/bins'
 import { MATCH } from '@/game/stock/candleStock'
 import { GAS_CAN } from '@/game/stock/consumables'
@@ -410,7 +410,7 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
   /** (item 1973) clicked with its can empty */
   const noGas = () => {
     const how = withoutGas(spareCans(), KINDLED.laid > 0 && KINDLED.red === 0 && TORCH.wickT < 0)
-    if (how === 'can') { TORCH.swap = 0; return }
+    if (how === 'can') { TORCH.swap = CAN_REACH_S; return }
     if (how === 'wick' && coldSpot(TORCH.coals, AIM, 9, TORCH.wickAt)) { footOf(TORCH.wickAt, TORCH.wickAt); lightWick(); sayTip({ title: words.title, hint: words.paper }, 4200); return }
     SUPPLIES.lacks(GAS_CAN)
     sayTip({ title: words.title, hint: words.none, warn: true }, 3200)
@@ -426,7 +426,7 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
    * comes up; done, it's put by, or, changed before it's played on, taken up to that */
   const swapOn = (d: number, there: boolean) => {
     const was = TORCH.swap
-    if (was < 0.25 && !there && (TORCH.waited += d) < 1.2) { TORCH.swap = Math.min(0.24, was + d); return }
+    if (was < CAN_REACH_S && !there && (TORCH.waited += d) < 1.2) { TORCH.swap = Math.min(CAN_REACH_S - 0.01, was + d); return }
     const s = (TORCH.swap = was + d), past = (at: number) => was < at && s >= at
     if (past(canBeatAt('pull'))) canHiss(TORCH.tip)
     if (past(canBeatAt('up'))) { SINK_BIN.b = toss(SINK_BIN.b, 'can'); SUPPLIES.use(GAS_CAN); IN_USE.can = 1 }
