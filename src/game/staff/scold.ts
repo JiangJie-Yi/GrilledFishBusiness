@@ -50,6 +50,9 @@ export function scoldKind(why: ScoldWhy, worn: boolean, today: number, days: rea
 /** whether he'd tell someone off just now, his last at `last` (ms, -Infinity none) */
 export const scoldGapOk = (last: number, now: number) => now - last >= SCOLD_GAP_MS
 
+/** (item 1975) whether one of the staff's one of the floor's at work just now, food at the pass theirs to see to: not off home, nor on their break or on their way out for it (one stood
+ * waiting for the way to be clear was told off for the food she'd left, her place already another's) */
+export const onTheFloor = (s: { server: boolean; in: boolean; leaving: boolean; rests: boolean }) => s.server && s.in && !s.leaving && !s.rests
 /** (s, the game's) food stood at the pass this long is going cold; a server stood free at their post this long of it is theirs to carry */
 export const PASS_SLOW_S = 18
 export const IDLE_S = 6

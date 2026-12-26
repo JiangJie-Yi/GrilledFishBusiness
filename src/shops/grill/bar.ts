@@ -1914,11 +1914,12 @@ export function crewAway(out: { id: string | null; walker: Shown | null }, id: s
  * GuestBar3D); `wanted`, whether there's something out there for him just now, so the odd jobs that fill his spare time (the rice balls, the soup
  * stirred, the daikon) wait for it; `heldFrom`, since when they've waited (-1: not), not for ever (GuestBar3D's RUNNER_HOLD_MS)
  * `queued`, how many of the orders wait in their stores for the second cook (Roasting): the torch (kitchen/torch, item 1562) calls him only
- * with none; `due` (item 1975), how many of them he could go for now (kitchenCrew's ordersForCook): he's off his board to help out only with none
+ * with none; `due` (item 1975), how many of them he could go for now (kitchenCrew's ordersForCook): he's off his board to help out only with none; `seats` (item 1975), somebody's on
+ * the bench with a place left dirty and the floor all at something: ahead of what the only cook in gets ready for later
  * (item 1842) `stays`: there's some of the closing up left for him with the shop left: not off home yet (CrewWalk), back out to it from his board
  */
 export const HELPER_OUT = keep(import.meta.hot, 'HELPER_OUT', { id: null as string | null, walker: null as Shown | null, home: new THREE.Vector3(), face: new THREE.Vector3(0, 0, 1),
-  homeSet: false, atBoard: false, spareAt: -Infinity, wanted: false, heldFrom: -1, queued: 0, due: 0, stays: false })
+  homeSet: false, atBoard: false, spareAt: -Infinity, wanted: false, heldFrom: -1, queued: 0, due: 0, stays: false, seats: false })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __helperOut: HELPER_OUT })
 /** the dish dryer in the sink's cabinet (game/plates' Dryer: what's in it, its time left); `open`, its door down (0..1) to load or unload it
  * (Sink.tsx draws it, GuestBar3D runs it) */

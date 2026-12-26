@@ -7,7 +7,8 @@ import { memo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { STAFF_DOZE, type DozePhase } from '@/game/staff/doze'
 import { DOZE_SEEN } from '@/game/staff/dozeNudge'
-import { BOSS_TELL, HANG_AGAIN, freshRush, passBlame, rushStep, SCOLD_NOW, stung } from '@/game/staff/scold'
+import { onBreak } from '@/game/staff/mealBreak'
+import { BOSS_TELL, HANG_AGAIN, freshRush, onTheFloor, passBlame, rushStep, SCOLD_NOW, stung } from '@/game/staff/scold'
 import { CREW_LOAD, CREW_ROLES, ON_DUTY, OWNER_AT, RUSH, SHOP, STAFF_GAZE } from '@/game/world/shopState'
 import { tick } from '@/scene/kit/speed'
 import { SERVICE } from '@/shops/grill/bar'
@@ -57,7 +58,7 @@ export const BossScold = memo(function BossScold() {
     // (the servers on and shown, stood free at their post meanwhile: how long each has)
     st.list.length = 0
     for (const [id, w] of DOZE_SEEN) {
-      if (CREW_ROLES.get(id) !== 'server' || !ON_DUTY.in.has(id) || ON_DUTY.out.has(id)) { st.idle.delete(id); continue }
+      if (!onTheFloor({ server: CREW_ROLES.get(id) === 'server', in: ON_DUTY.in.has(id), leaving: ON_DUTY.out.has(id) || SHOP.walking.has(id), rests: onBreak(id) })) { st.idle.delete(id); continue }
       const free = now - w.seen < STALE && w.awake && w.free && !w.busy && w.standing && wait > 0
       const v = free ? (st.idle.get(id) ?? 0) + dt : 0
       st.idle.set(id, v)

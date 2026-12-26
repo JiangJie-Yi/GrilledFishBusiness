@@ -236,7 +236,7 @@ import { looksOf, openRoom, penaltyOf, visitRoom } from '@/game/guests/restroom'
 import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
 import { ownerCoal } from '@/game/kitchen/fireTend'
 import { backAlong, ownerReady, ownerRound, rightTo } from './bar'
-import { HELP_AFTER, HELP_FILL, RUNNER_AFTER, bowlRunGoes, bowlsAlone, bowlsBeforeFood, bowlsByServers, fetchTurn, helperJobs, platerFree, sakeOverdue } from '@/game/kitchen/kitchenCrew'
+import { HELP_AFTER, HELP_FILL, RUNNER_AFTER, bowlRunGoes, bowlsAlone, bowlsBeforeFood, bowlsByServers, fetchTurn, freeHand, helperJobs, platerFree, sakeOverdue, seatsFirst } from '@/game/kitchen/kitchenCrew'
 import { WARE, SEAT_LEFT, CHOPS_USED, CHOPS_OFF, CHOPS_LOOSE, SETTING_OFF, SEATS_UNCLEARED, FLOOR_CHECK, type PathCross, BOSS_BED, BASKETS } from './bar'
 import { drawCarried } from './guestbar/carried'
 import { BALL_SHEETS, BALLS_UP, BASKET_S, DISH_GRAB, DISH_S, PAIR_GRAB, PAIR_S, REST_GRAB, REST_S, ballsFor, basketOf, cabinetOvernight, chopsPlace, chopsWashS, onPlace,
@@ -892,13 +892,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     return Math.atan2(d.x, d.z)
   }
   const helperHome = () => {
-    const gi = helperGate.current, kept = helperHomes.current.get(gi)
-    if (kept) return kept
+    const gi = helperGate.current, kept = helperHomes.current.get(gi), board = boardOf(HELPER_AT)
+    // (item 1975: made again once his place is another, as the third cook takes the board over from her bay)
+    if (kept && (!board || kept.at.distanceToSquared(board) < 1e-4)) return kept
     const door = helperDoors[gi] ?? helperDoors[0]
-    const board = boardOf(new THREE.Vector3())
     if (!board || !door) return door ?? homes[0]
-    const across = kitchenRoute(board, door.at)
-    const made = { at: board, yaw: boardYaw(), counter: door.counter, way: [board.clone(), ...across.slice(1), ...door.way.slice(1).map((v) => v.clone())] }
+    const at = board.clone(), across = kitchenRoute(at, door.at)
+    const made = { at, yaw: boardYaw(), counter: door.counter, way: [at.clone(), ...across.slice(1), ...door.way.slice(1).map((v) => v.clone())] }
     helperHomes.current.set(gi, made)
     return made
   }
@@ -9533,6 +9533,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             pl.path.push(...tillLaneIn(), tillStaffSpot())
             pl.len = pathLength(pl.path)
             away(true)
+          } else if (HELPER_OUT.seats && plater && aide?.id === plater.id && runnerHolds()) {
+            // (item 1975, the owner's 「把每位員工的效益最大化，盡可能不有閒置狀況」 (1902): the only cook in, nothing of his own waited on, and somebody on the bench for a place left dirty with
+            // the floor all at something: those first (the helper's round below sends him). The skewers, the low rack and the pots nobody's asked for came before it: with one server at the
+            // till for an hour she washed skewers, filled the rack and raked the coals, seven of the eight places dirty and six people waiting)
           } else if (open && !SHOP.leaving && washGoes(SKEWERS.s) && !waiters.current.some((x) => SK_OF[x.phase])
             && (SKEWERS.s.clean <= WASH_LOW || !platerGoes(PLATING.stock, PLATING.coming, PLATE_RACK.n + LOW_RACK.n))) {
             // (the used skewers piling up, or the clean ones' bucket nearly empty, and no server already on it: to the used bucket by the plating
@@ -12247,6 +12251,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (Math.abs(Math.atan2(Math.sin(w.yaw - (w.look ?? w.yaw)), Math.cos(w.yaw - (w.look ?? w.yaw)))) < 0.12) crewAway(HELPER_OUT, null)
         } else if (w.t >= 0.25) {
           w.t = 0
+          // (item 1975: and sent out only from there, as his walking figure's been drawn there: the third cook at the board a moment, the second gone out on his break, it was still by her
+          // own bay as it was shown, and at the board the next frame, five metres off)
+          const drawn = !!board && Math.hypot(w.pos.x - board.x, w.pos.z - board.z) < 0.05
           if (board) { w.pos.copy(board); w.yaw = w.look = boardYaw() }
           /** (item 1004: a takeaway packed, its customer waiting in the genkan for it, no one on the way with it, from the serving counter's
            * front, as the servers take it: the oldest) */
@@ -12284,12 +12291,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // the plates (his last found nothing wanting him, just now), as item 1525 had the third cook go: alone in the kitchen he stood idle four fifths of the hours after, three
           // and four of the eight places dirty)
           const plates = aide.id === plater?.id
-          const free = open && (!SHOP.leaving || HELPER_OUT.stays) && !!board && helper?.id === aide.id && HELPER_OUT.atBoard && (!plates || platerRun.current.phase === 'idle')
+          const free = open && (!SHOP.leaving || HELPER_OUT.stays) && drawn && helper?.id === aide.id && HELPER_OUT.atBoard && (!plates || platerRun.current.phase === 'idle')
             && ON_DUTY.in.has(aide.id) && !ON_DUTY.out.has(aide.id)
             && (SHOP.leaving || (!aideWanted() && (!plates || (performance.now() - HELPER_OUT.spareAt < SPARE_FRESH_MS && !fireCalls()))))
-          const serversBusy = waiters.current.every((x, i) => i === H || !servers[i] || offToday(i) || (x.phase !== 'idle' && x.phase !== 'toWait'))
+          const serversBusy = waiters.current.every((x, i) => i === H || !servers[i] || !freeHand(x.phase, ON_DUTY.in.has(servers[i].id), offToday(i)))
           // (item 1525: what he'd take were he free, for his round to hold the odd jobs of his spare time for it; item 1842: and the closing up)
           HELPER_OUT.wanted = plates && open && !SHOP.leaving && helper?.id === aide.id && (runnerJobs(serversBusy).length > 0 || (cookFree() && roundNext() !== null))
+          HELPER_OUT.seats = HELPER_OUT.wanted && seatsFirst({ bench: BENCH.ids.length, dirty: dirtyLeft().length, serversBusy, due: HELPER_OUT.due, skewers: SKEWERS.s.clean > WASH_LOW })
           if (free) {
             const gone = () => { crewAway(HELPER_OUT, aide.id); HELPER_OUT.heldFrom = -1 }
             const out = (path: THREE.Vector3[], phase: WaiterPhase) => { gone(); go(path, phase) }
@@ -17262,7 +17270,7 @@ function sameBar(a: BarProps, b: BarProps) {
 }
 export const GuestBar3D = memo(GuestBar3DImpl, sameBar)
 /** (item 845) the second cook's facing at his board, from the world's into the servers' frame; his place there */
-const HELPER_DIR = new THREE.Vector3(), HELPER_INV = new THREE.Matrix4(), HELPER_V = new THREE.Vector3()
+const HELPER_DIR = new THREE.Vector3(), HELPER_INV = new THREE.Matrix4(), HELPER_V = new THREE.Vector3(), HELPER_AT = new THREE.Vector3()
 /** (item 1134) the handed bag's: where and how it'll hang in a hand (the bar's frame), and the frame's own scale and turn; how long the cashier's
  * copy waits in a hand for theirs to be drawn (seconds of the game's) */
 const HB_AT = new THREE.Vector3(), HB_Q = new THREE.Quaternion(), HP_S = new THREE.Vector3(), HP_Q = new THREE.Quaternion()

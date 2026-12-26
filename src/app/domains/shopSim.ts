@@ -6,7 +6,7 @@ import { buyerIn, keeperIn } from '@/game/stock/stocker'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { setCharmPull } from '@/game/staff/charm'
 import { nerveOf, STRAIN } from '@/game/staff/nerve'
-import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID, STAFF_TALK, NIGHT_OFF, SENT_HOME, SHOP_BUSY } from '@/game/world/shopState'
+import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID, STAFF_TALK, NIGHT_OFF, SENT_HOME } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
 import { LINES } from '@/data/lines'
 import { BUYING } from '@/shops/grill/till/paying'
@@ -238,7 +238,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         // (game/staff/mealBreak): off the list for as long as it is, so they walk out and in again as anyone does whose hours begin or end in the night)
         const on = down.filter((h) => hours.has(h.id) && SENT_HOME.get(h.id) !== tonight)
         const whereNow = (id: string): Seen => (ON_DUTY.out.has(id) ? 'out' : !ON_DUTY.in.has(id) ? 'else' : SHOP.walking.has(id) ? 'going' : 'in')
-        if (opened && !SHOP.closing && !SHOP.leaving) breaksNow(BREAKS, on, hours, breakPlan(on, hours), nowM, tonight, whereNow, SHOP_BUSY.value)
+        if (opened && !SHOP.closing && !SHOP.leaving) breaksNow(BREAKS, on, hours, breakPlan(on, hours), nowM, tonight, whereNow)
         else if (BREAKS.out.size) BREAKS.out.clear()
         // (and one whose hours are up stays till the other of the kitchen's, or of the floor's, is in from theirs; the shop shutting in his last hour, the stock keeper's for that)
         const inNow = new Set(on.filter((h) => !onBreak(h.id) && (wantsAt(SHOP.closing ? hours.get(h.id) : atItFor(h.role, hours.get(h.id)), c.minute, ON_DUTY.in.has(h.id)) || (opened && staysTill(h, on, hours, nowM - tonight * 1440, whereNow)))).map((h) => h.id))
