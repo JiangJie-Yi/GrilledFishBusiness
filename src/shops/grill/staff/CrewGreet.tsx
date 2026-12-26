@@ -5,7 +5,8 @@
 import { memo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { pairKey } from '@/game/staff/affinity'
+import { pairKey, pairNow } from '@/game/staff/affinity'
+import { natureBy } from '@/game/staff/nature'
 import { GREET_GAP, GREET_NEAR, LOOK_S, greetOf } from '@/game/staff/romance'
 import { CREW_NOD, TIES_NOW } from '@/game/world/dormNow'
 import { COMFORT_AT, SCOLD_NOW, stung } from '@/game/staff/scold'
@@ -80,7 +81,7 @@ export const CrewGreet = memo(function CrewGreet() {
       // (item 1694: one of them told off by the owner a little while ago, a colleague who gets on with them gives them a nod, a look of
       // sympathy; nothing back from them but a sheepish look)
       const sa = stung(SCOLD_NOW.get(a)?.at, now) && now - SCOLD_NOW.get(a)!.at > 5000, sb = stung(SCOLD_NOW.get(b)?.at, now) && now - SCOLD_NOW.get(b)!.at > 5000
-      const how = greetOf(ties[k], pairs[k]) ?? ((sa || sb) && (pairs[k] ?? 50) >= COMFORT_AT ? 'comfort' : null)
+      const v = pairNow(pairs, a, b, natureBy(a), natureBy(b)), how = greetOf(ties[k], v) ?? ((sa || sb) && v >= COMFORT_AT ? 'comfort' : null)
       if (!how) continue
       st.last.set(k, now)
       const passing = A.v > PASSING || B.v > PASSING

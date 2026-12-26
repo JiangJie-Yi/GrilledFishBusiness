@@ -115,7 +115,7 @@ const DEFAULT_GROUPS: Record<string, { zh: string; ja: string; members: string[]
   'grp-stools': { zh: '吧台座椅', ja: 'カウンター席', members: Array.from({ length: GRILL_SEATS.length }, (_, n) => `stool${n}`), spans: true },
   // (each part of the shop kept together, as the owner asked (2026-11-11: every piece in its area's group, the warmer and the rice ball
   // counter as one): the warmer with its miso pot and the rice ball counter with its cooker, side by side between the cook table and the till)
-  'grp-ricestation': { zh: '料理台組', ja: '調理台一式', members: ['warmer', 'misopot', 'prepcounter', 'denkinabe', 'gasstove', 'fryer'] },
+  'grp-ricestation': { zh: '料理台組', ja: '調理台一式', members: ['warmer', 'misopot', 'soupburner', 'prepcounter', 'denkinabe', 'gasstove', 'fryer'] },
   // (the signed wall by the way in, every piece of it its own (items 402 and 406, the owner's 「物件要拆細、拆散 然後再group」): the cork board, its
   // notes, the photographs, the signed pieces and the plaster's writing (wallPhotos' WALL_PIECES, CORK_NOTES). Two groups since item 699 (the
   // owner's, 2026-11-25: 「留言板跟簽名要拆開看，簽名板 X: 0.175 然後也 Reset」): the cork board and its notes, under the shrine's shelf since
@@ -140,7 +140,7 @@ const DEFAULT_GROUPS: Record<string, { zh: string; ja: string; members: string[]
   // (the rice sacks in the kitchen's corner, and the old rice tub and stove set aside by them)
   // (the old rice tub gone from it: it's the warming tub on the takeaway table now)
   // (named for what's in it: the old rice pot, stove and tub all taken away (items 134, 156))
-  'grp-ricecorner': { zh: '米袋', ja: '米袋', members: ['ricesacks'] },
+  'grp-ricecorner': { zh: '白米桶與米袋', ja: '米びつと米袋', members: ['ricesacks', 'ricebin'] },
   'grp-wc-m': { zh: '男廁組', ja: '男子トイレ一式', members: ['wc2-m-noren', 'wc2-m-basin', 'wc2-m-moss', 'wc2-m-dryer', 'wc2-m-towelbox', 'wc2-m-duck', 'wc2-m-lamp', 'wc2-m-toilet', 'wc2-m-remote3', 'wc2-m-paper', 'wc2-m-brush', 'wc2-m-lamp2', 'wc-m-slippers'] },
   'grp-wc-f': { zh: '女廁組', ja: '女子トイレ一式', members: ['wc2-f-noren', 'wc2-f-basin', 'wc2-f-vase', 'wc2-f-dryer', 'wc2-f-towelbox', 'wc2-f-duck', 'wc2-f-lamp', 'wc2-f-toilet', 'wc2-f-remote3', 'wc2-f-oto', 'wc2-f-brush', 'wc2-f-paper', 'wc2-f-bin', 'wc2-f-pads', 'wc2-f-lamp2', 'wc-f-slippers'] },
 }
@@ -412,7 +412,12 @@ const loadGroups = (): Record<string, Group> => {
     }
   } catch { /* storage blocked */ }
   // (the rice corner's group a browser kept under its old name (item 156): named for what's in it)
-  if (g['grp-ricecorner']?.name === '米袋與舊飯桶') g['grp-ricecorner'] = { ...g['grp-ricecorner'], name: '米袋' }
+  // (item 1952: the bin the sacks are poured into stood before them: it joins their group, named for the two)
+  const rice = g['grp-ricecorner']
+  if (rice && (rice.name === '米袋與舊飯桶' || rice.name === '米袋' || !rice.members.includes('ricebin')) && !dropped().includes('grp-ricecorner')) {
+    for (const [k, x] of Object.entries(g)) if (k !== 'grp-ricecorner' && x.members.includes('ricebin')) g[k] = { ...x, members: x.members.filter((m) => m !== 'ricebin') }
+    g['grp-ricecorner'] = { ...rice, name: rice.name === '米袋與舊飯桶' || rice.name === '米袋' ? '白米桶與米袋' : rice.name, members: rice.members.includes('ricebin') ? rice.members : [...rice.members, 'ricebin'] }
+  }
   // (the back room's area a browser kept under the view's old name (item 165): named for the view now, the sink (流理台))
   if (g['grp-view-back']?.name === '後台區') g['grp-view-back'] = { ...g['grp-view-back'], name: '流理台區' }
   // (a kept cat stand from before the coin and the helmet were set on it: they join it, out of whatever else held them, so they go where it goes
@@ -688,6 +693,8 @@ const RELAIDS: [string, string[]][] = [
   // paper goods changed places by its new back door, three of the stock room's posters moved aside for it: what was kept for each, counted from where it
   // stood (the bins' out front), dropped once, not every piece's with it)
   [BINS_OUT, ['dumpster', 'recyclecart', 'fooddrum', 'crates', 'supplies', 'poster-nagisa', 'poster-kamome', 'poster-aozora']],
+  // (item 1952, the owner's 「旁邊除了有米袋也有米桶」: the sacks laid out afresh round the rice bin: what was kept for the old ones dropped once)
+  ['jgs-edit-relaid-1952', ['ricesacks', 'ricebin']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
@@ -959,7 +966,7 @@ export const pivotOf = (id: string): V3 => state.pivots[id] ?? [0, 0, 0]
  * sat half way up each piece; a chair's, a counter's, a fridge's, a vase's, a sack's at the middle of its base, as Maya's are set): turned
  * about it, it turns where it stands; sized about it, it grows up from where it stands and doesn't sink into it. A new piece that hangs goes on here.
  */
-export const HANGS = /^(barlamp|sidelamp|hearthlamp$|hoodcord$|fishlantern|roundlantern$|noren$|storenoren$|facade$|menutags$|outingphoto$|wallfan$|wallsigns$|catclock$|digiclock$|speaker$|exitsign$|lightswitch|wcswitch$|art-|knives$|altar$|viewcam-|sign-|cork-|poster-|doorcam$|binflood$|storetv$|doortv$|clothhooks$|till-keyring$|elecmeter$|cuptube$|jugrack$)|^wc2-[mf]-(lamp|noren|doornoren|dryer|towelbox|remote|paper|oto|pads)/
+export const HANGS = /^(barlamp|sidelamp|hearthlamp$|hoodcord$|fishlantern|roundlantern$|noren$|storenoren$|facade$|menutags$|outingphoto$|wallfan$|wallsigns$|catclock$|digiclock$|speaker$|exitsign$|lightswitch|wcswitch$|art-|knives$|altar$|viewcam-|sign-|cork-|poster-|doorcam$|binflood$|storetv$|doortv$|clothhooks$|till-keyring$|elecmeter$|gasmeter$|cuptube$|jugrack$)|^wc2-[mf]-(lamp|noren|doornoren|dryer|towelbox|remote|paper|oto|pads)/
 // (each piece and each group whose pivot has been brought down to its foot, once: what was saved for it made up for then, so nothing moved)
 const KEY_FOOT = 'jgs-edit-foot-1'
 const KEY_GFOOT = 'jgs-edit-group-foot-2'

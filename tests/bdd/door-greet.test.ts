@@ -86,6 +86,21 @@ feature('員工進門、下班時，同事彼此打招呼（第 1701 項）', ()
     })
   })
 
+  // (item 1975: a break in the middle of a shift: out to eat, and in again)
+  scenario('出去休息、休息回來，說的不是上班下班的話', ({ when, then, and }) => {
+    let off: DoorAct[] = [], back: DoorAct[] = []
+    when('一位外場出去吃飯，45 分鐘後回來，旁邊有一位好朋友空著', () => {
+      const pal = [free('b', 1, { bond: PAT_BOND + 5 })]
+      off = doorGreets('out', 'a', pal, 0.3, false, true); back = doorGreets('in', 'a', pal, 0.3, true, true)
+    })
+    then('他說去吃個飯，同事說慢慢來；不說「先走了」「辛苦了」，也不拍肩', () => {
+      expect(off.filter((x) => x.say).map((x) => [x.who, x.say])).toEqual([['a', 'offEat'], ['b', 'byeEat']])
+      expect(off.some((x) => x.act === 'pat')).toBe(false)
+    })
+    and('回來時同事說一句回來啦，沒有第二句', () => { expect(back.filter((x) => x.say).map((x) => x.say)).toEqual(['backEat']) })
+    and('三種話中日英都有', () => { for (const k of ['offEat', 'byeEat', 'backEat'] as const) for (const l of ['zh', 'ja', 'en'] as const) expect(DOOR_SAY[k][l].length).toBeGreaterThan(0) })
+  })
+
   scenario('附近沒人就沒有任何動作', ({ then }) => {
     then('沒有同事在附近時，進門、下班都不打招呼', () => {
       expect(doorGreets('in', 'a', [], 0.5)).toEqual([])

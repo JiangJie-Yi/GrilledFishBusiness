@@ -67,6 +67,22 @@ export function fetchTurn(s: { lone: boolean; due: null | 'some' | 'bare'; trips
 export function helperOf<T extends Cook>(crew: T[]): T | null {
   return crew.find((w) => w.role === 'chef') ?? null
 }
+/**
+ * (item 1975) how many of the orders in their stores want the second cook now: none of them with no room on the board for what he'd bring (`room`, fireSlots' boardRoom). In the
+ * busiest of a night he stood by a full board half his time and more, the places dirty out on the floor, kept from helping there by orders he couldn't have fetched
+ */
+export const ordersForCook = (inStores: number, room: number) => (room > 0 ? inStores : 0)
+/**
+ * (item 1975) whether one of the floor's has a hand free: at nothing (their `phase`), in at their place and not off home. One still on their way in from the door was at nothing either: coming
+ * on at midnight, she kept the cook at his board for half an hour, seven of the eight places dirty
+ */
+export const freeHand = (phase: string, inNow: boolean, off: boolean) => inNow && !off && (phase === 'idle' || phase === 'toWait')
+/**
+ * (item 1975) whether the only cook in goes out to the dirty places before what he'd get ready for later (the used skewers, the low rack, the pots nobody's asked for): somebody on the
+ * bench (`bench`, how many) with a place left dirty (`dirty`), the floor all at something, no order of his own to go for (`due`), skewers enough to go on with. With one server at the
+ * till for an hour on end she washed skewers, filled the rack and raked the coals, seven of the eight places dirty and six people waiting
+ */
+export const seatsFirst = (s: { bench: number; dirty: number; serversBusy: boolean; due: number; skewers: boolean }) => s.bench > 0 && s.dirty > 0 && s.serversBusy && s.due <= 0 && s.skewers
 
 /** (item 842) how long a customer's bowls or tokkuri wait on the busy third cook before a free hand fills or pours them (the game's minutes) */
 export const HELP_AFTER = 10

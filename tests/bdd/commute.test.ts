@@ -3,7 +3,9 @@ import { feature, scenario } from './bdd'
 import { ARRIVE_LATE, comeInNow, LODGERS, ON_DUTY, PREP_CREW, SHOP } from '@/game/world/shopState'
 import { ARRIVE_FROM, ARRIVE_TO, arrivalsOf, commuteOf, delayOf, lineOf, paceOf, talkersOf, yieldTo } from '@/game/staff/commute'
 import { OPEN_AT } from '@/game/world/hours'
-import { CLOSE_DORM, CLOSE_HOME, LAST_ORDER, linesFor, NEW_HERE, NIGHT_OFF_CALL, OPEN_DORM, OPEN_HOME, SHIFT_DONE, STAND_IN_OFF, type Heard, type Spoken } from '@/data/commuteLines'
+import { BREAK_BACK, BREAK_GO, CLOSE_DORM, CLOSE_HOME, LAST_ORDER, linesFor, NEW_HERE, NIGHT_OFF_CALL, OPEN_DORM, OPEN_HOME, SHIFT_DONE, SHIFT_IN, STAND_IN_OFF, TAKES_OVER, type Heard, type Spoken } from '@/data/commuteLines'
+import { NATURE_PRAISED, NATURE_SELF } from '@/data/natureLines'
+import { NATURE_IDS } from '@/data/natures'
 import { BOSS_CHEER } from '@/data/scoldLines'
 import type { Role } from '@/data/staff'
 import { heardBy, staffIn } from '@/game/staff/hearers'
@@ -95,6 +97,24 @@ feature('說話看當下有誰在聽（第 1983 項，店主：「她第一個�
       for (const r of JOBS) if (r !== 'server') for (const h of ['nobody', 'owner', 'one', 'all'] as const) expect(words(OPEN_HOME, h, r).filter(([, s]) => /外場|調味瓶|ホール|調味料|the floor|condiments/.test(s))).toEqual([])
     })
   })
+  // (item 1975: three shifts: the middle one in at 18:00, the late one at 20:30, the shop open)
+  scenario('中班、晚班進門時已經在營業：跟在的人說「來上班了」', ({ then, and }) => {
+    then('店裡有好幾位，跟大家打招呼（中日英）', () => { for (const r of JOBS) expect(toAll(words(SHIFT_IN, heardBy(true, 3), r)).length).toBeGreaterThan(0) })
+    and('只有老闆或一位同事時，不說「大家」', () => { for (const h of ['owner', 'one', 'nobody'] as const) for (const r of JOBS) expect(toAll(words(SHIFT_IN, h, r))).toEqual([]) })
+    and('不說開店前的話（準備、開外場、第一個到），跟早班說的沒有一句一樣', () => {
+      const early = new Set((['nobody', 'owner', 'one', 'all'] as const).flatMap((h) => JOBS.flatMap((r) => words(OPEN_HOME, h, r).map(([, s]) => s))))
+      for (const h of ['nobody', 'owner', 'one', 'all'] as const) for (const r of JOBS) for (const [, s] of words(SHIFT_IN, h, r)) { expect(early.has(s)).toBe(false); expect(s).not.toMatch(/準備|開外場|第一個|ホール開け|一番乗り|get ready|first one/i) }
+    })
+    and('去休息、休息回來、接手廚房，都不說「大家」，也不說忙不忙', () => {
+      for (const p of [BREAK_GO, BREAK_BACK, TAKES_OVER]) for (const h of ['nobody', 'owner', 'one', 'all'] as const) { const ws = words(p, h); expect(toAll(ws)).toEqual([]); for (const [, s] of ws) expect(s).not.toMatch(/忙|一段落|rush|busy/i) }
+    })
+  })
+  scenario('每種性格自己的話，什麼時候說都對（第 1969 項）', ({ then, and }) => {
+    then('自言自語不說「大家」，也不說今天多忙、天氣怎樣', () => {
+      for (const n of NATURE_IDS) for (const l of LANGS) for (const s of NATURE_SELF[n][l]) { expect(s).not.toMatch(TO_ALL[l]); expect(s).not.toMatch(/好忙|忙完|客人|月亮|雨|冷|忙しい|お客|月|busy|customer|moon|rain|cold/i) }
+    })
+    and('被老闆誇，店裡沒有別的員工時，不說「是大家一起幫忙的」', () => { for (const n of NATURE_IDS) expect(toAll(words(NATURE_PRAISED[n], 'owner'))).toEqual([]) })
+  })
   scenario('下班、交班也看還有誰在', ({ then, and }) => {
     then('只剩老闆一個人時，不說「大家辛苦了」', () => { for (const p of [CLOSE_HOME, SHIFT_DONE, STAND_IN_OFF]) expect(toAll(words(p, 'owner'))).toEqual([]) })
     and('還有別的同事時照舊跟大家說', () => { for (const p of [CLOSE_HOME, SHIFT_DONE, STAND_IN_OFF]) expect(toAll(words(p, 'all')).length).toBeGreaterThan(0) })
@@ -113,7 +133,7 @@ feature('說話看當下有誰在聽（第 1983 項，店主：「她第一個�
   })
   scenario('每一種說法中日英都有，句數一樣', ({ then }) => {
     then('一句對一句', () => {
-      for (const p of [OPEN_HOME, NEW_HERE, CLOSE_HOME, SHIFT_DONE, STAND_IN_OFF, OPEN_DORM, CLOSE_DORM, NIGHT_OFF_CALL, LAST_ORDER, BOSS_CHEER] as Spoken[])
+      for (const p of [OPEN_HOME, SHIFT_IN, BREAK_GO, BREAK_BACK, TAKES_OVER, NEW_HERE, CLOSE_HOME, SHIFT_DONE, STAND_IN_OFF, OPEN_DORM, CLOSE_DORM, NIGHT_OFF_CALL, LAST_ORDER, BOSS_CHEER, ...NATURE_IDS.map((n) => NATURE_PRAISED[n])] as Spoken[])
         for (const v of [p, p.floor, ...Object.values(p.to ?? {}).flatMap((x) => [x, x?.floor])]) if (v) { expect(v.zh.length).toBeGreaterThan(1); expect(v.ja.length).toBe(v.zh.length); expect(v.en.length).toBe(v.zh.length) }
     })
   })

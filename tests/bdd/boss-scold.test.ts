@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BOND_DELTA, bondAfter, givesNotice, dayBond, LOW_BOND } from '@/game/staff/affinity'
 import {
-  cheerOk, freshRush, hangOf, HANG_S, IDLE_S, PASS_SLOW_S, passBlame, RUSH_HOLD_S, rushStep, SCOLD_GAP_MS, SCOLD_KEEP, SCOLD_PER_DAY, scoldGapOk,
+  cheerOk, freshRush, hangOf, HANG_S, IDLE_S, onTheFloor, PASS_SLOW_S, passBlame, RUSH_HOLD_S, rushStep, SCOLD_GAP_MS, SCOLD_KEEP, SCOLD_PER_DAY, scoldGapOk,
   scoldKind, scoldedOften, scoldsAfter, STUNG_MS, STUNG_PACE, stungPace,
 } from '@/game/staff/scold'
 import { BOSS_SCOLD, STAFF_SCOLDED, BOSS_CHEER, STAFF_CHEERED } from '@/data/scoldLines'
@@ -41,6 +41,13 @@ feature('老闆念員工、也會稱讚', () => {
     then('念站最久的那位', (w) => expect(w.who).toBe('a'))
     and('菜剛放上去不念', (w) => expect(passBlame(PASS_SLOW_S - 1, w.idle)).toBeNull())
     and(`大家都在忙（站不到 ${IDLE_S} 秒）不念`, () => expect(passBlame(60, [{ id: 'a', idleS: IDLE_S - 0.5 }])).toBeNull())
+  })
+  // (item 1975: seen at 23:42 of an ordinary night: hers was the next break, she stood by the door till the cook was in from his, and was told off for the food)
+  scenario('輪到休息、站在旁邊等路讓開的外場，不會因為菜沒端被念', ({ then, and, but }) => {
+    const AT_WORK = { server: true, in: true, leaving: false, rests: false }
+    then('要去休息的不算', () => expect(onTheFloor({ ...AT_WORK, rests: true })).toBe(false))
+    and('下班往外走的、還沒進來的、別的職位也不算', () => expect([onTheFloor({ ...AT_WORK, leaving: true }), onTheFloor({ ...AT_WORK, in: false }), onTheFloor({ ...AT_WORK, server: false })]).toEqual([false, false, false]))
+    but('在班上的照舊', () => expect(onTheFloor(AT_WORK)).toBe(true))
   })
 
   scenario('被念之後做事比較謹慎，但心情變差', ({ given, then, and }) => {

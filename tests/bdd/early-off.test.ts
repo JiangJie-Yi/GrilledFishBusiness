@@ -19,6 +19,12 @@ feature('自動經營：客人少的晚上，讓人提早下班', () => {
       expect(earlyOff({ minute: 23 * 60, quiet: 10, crew: FULL })).toBe(null)
       expect(earlyOff({ minute: 90, quiet: EARLY_AFTER, crew: FULL })).toBe('倉儲')
     })
+    // (item 1975: shifts of eight hours, the kitchen's two each other's)
+    and('兩個人裡先請快下班的那位走，排到收店的留下：不用再請臨時工', () => {
+      const crew: { id: string; role: Role; to: number }[] = [{ id: '二廚', role: 'chef', to: 24 * 60 + 30 }, { id: '三廚', role: 'sous', to: 28 * 60 + 30 }, { id: '外場甲', role: 'server', to: 24 * 60 + 30 }, { id: '外場乙', role: 'server', to: 28 * 60 + 30 }]
+      expect(earlyOff({ minute: 23 * 60, quiet: EARLY_AFTER, crew })).toBe('外場甲')
+      expect(earlyOff({ minute: 23 * 60, quiet: EARLY_AFTER, crew: crew.filter((x) => x.id !== '外場甲') })).toBe('二廚')
+    })
     and('廚房只有三廚的時候，三廚留著', () => { expect(earlyOff({ minute: 23 * 60, quiet: 200, crew: [{ id: '三廚', role: 'sous' }, { id: '外場甲', role: 'server' }] })).toBe(null) })
   })
 })

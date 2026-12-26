@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { hireWant, ROLES } from '@/data/staff'
 import { makeCandidates, pickHires, seeded } from '@/game/staff/hiring'
-import { CHAIR_ON, CHAIR_SIDE, chairAt, chairBody, chairFirst, chairHop, chairOffYaw, chairOn, newChairBody, newChairOn, RAIL_ALONG, RAIL_UP, COUNTER_MAX, COUNTER_SEATS, COUNTER_WANT, manned, payPace, seatFor, sideOver, sideUp, spellOf, STOOL_PULL_S, STOOL_TUCK, stoolPullK, stoolTuck, TABLET, tabletAt, tabletEnd, type CounterJob } from '@/game/staff/counterCrew'
+import { CHAIR_ON, CHAIR_SIDE, chairAt, chairBody, chairFirst, chairGoes, chairHop, chairOffYaw, chairOn, newChairBody, newChairOn, RAIL_ALONG, RAIL_UP, COUNTER_MAX, COUNTER_SEATS, COUNTER_WANT, manned, payPace, seatFor, sideOver, sideUp, spellOf, STOOL_PULL_S, STOOL_TUCK, stoolPullK, stoolTuck, TABLET, tabletAt, tabletEnd, type CounterJob } from '@/game/staff/counterCrew'
 import { crewChange, PLACES, seatCrew, type Where } from '@/game/staff/handover'
 import { arrange, perShift } from '@/game/staff/shifts'
 
@@ -152,6 +152,21 @@ feature('櫃台兩張椅子前後只容一個人走：坐收銀機的先進來�
       for (let t = 0; t < STOOL_PULL_S; t += 0.01) expect(stoolPullK(t + 0.01)).toBeGreaterThanOrEqual(stoolPullK(t))
     })
     and('拉、推都不跳：每 1/60 秒動不到全程的一成', () => { for (let t = 0; t < STOOL_PULL_S; t += 1 / 60) expect(stoolPullK(t + 1 / 60) - stoolPullK(t)).toBeLessThan(0.1) })
+  })
+  // (item 1975: the manager off on her break at 01:15 with a line at the till: she sat back down for each of them, away at 02:21, the whole hour counted as her break)
+  scenario('櫃台只有一位，要去休息或下班時後面還排著人：手上這位結完就走，不會又被叫回椅子上（第 1975 項）', ({ given, when, then, and }) => {
+    given('五位客人一個接一個付錢，一位 10 秒，後一位過 1 秒走到櫃台前；下椅子要 2.7 秒', (w) => { w.paying = (t: number) => t < 5 * 11 && t % 11 < 10 })
+    when('第一位付到一半，輪到她去休息', (w) => {
+      let sat = 1
+      w.up = w.away = Infinity
+      for (let t = 5; t < 120 && sat > 0; t += 0.05) {
+        sat = Math.min(1, Math.max(0, sat + (chairGoes(sat < 1, w.paying(t)) ? -0.05 : 0.05) / CHAIR_ON.s))
+        if (sat < 1) w.up = Math.min(w.up, t)
+        if (sat <= 0) w.away = t
+      }
+    })
+    then('手上這位結完才起身', (w) => { expect(w.up).toBeGreaterThanOrEqual(10); expect(w.up).toBeLessThan(10.2) })
+    and('起身後第二位走上來了，她照樣離開，不用等到排隊的人都結完', (w) => { expect(w.away).toBeLessThan(10.2 + CHAIR_ON.s + 0.1) })
   })
   scenario('只有一位時換人照舊：前一位出發，下一位就進來', ({ given, when, then }) => {
     given('一位坐收銀機，正往外走', (w) => { w.crew = seatCrew([A]).map((p) => ({ ...p, off: true, going: true })) })

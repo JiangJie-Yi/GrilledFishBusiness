@@ -1,6 +1,9 @@
 /* ---- the stock panel (shops/grill/StockPanel): everything kept, from the little fridge top right at any time; five tabs under its header
    (the freezer, the fridge, the larder, the drinks, the supplies), a red count on a tab with something out ---- */
-@media (min-width: 600px) { .drink-stock.stock-panel { width: 520px; } }
+/* (item 1973: how wide it is, its handle on its left edge with it (docked-panels.css): the supplies' table needs more) */
+:is(.stock-panel, .stock-handle) { --stock-w: 520px; }
+:is(.stock-panel, .stock-handle).is-wide { --stock-w: min(760px, calc(100vw - 112px)); }
+@media (min-width: 600px) { .drink-stock.stock-panel { width: var(--stock-w); } }
 .stock-tabs { display: flex; gap: 2px; padding: 6px 8px 0; background: linear-gradient(180deg, #3a4858, #33404e); }
 /* (item 1610: each its picture before its name, on one line; spaced a little less, six on the panel's width in English too) */
 .stock-tab {

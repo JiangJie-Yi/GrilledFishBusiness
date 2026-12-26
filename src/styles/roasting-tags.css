@@ -110,3 +110,53 @@
   }
 }
 
+/* (item 1973) what's left in the torch's can, over it while it burns: a little can filled so far up, and the per cent */
+.gas-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 9px;
+  border-radius: 999px;
+  background: rgb(43 33 25 / 0.88);
+  color: #ffe9c7;
+  font: 700 13px/1.25 var(--sans, system-ui), sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  --gas: #7fb8ff;
+}
+
+.gas-left.is-low { --gas: #ffb347; }
+.gas-left.is-out { --gas: transparent; color: #ff9d80; }
+
+.gas-left em { font-style: normal; }
+
+.gas-left i {
+  position: relative;
+  box-sizing: border-box;
+  width: 11px;
+  height: 17px;
+  margin-top: 3px;
+  border: 1.5px solid currentcolor;
+  border-radius: 3px 3px 2px 2px;
+}
+
+.gas-left i::before {
+  content: '';
+  position: absolute;
+  left: 1.5px;
+  right: 1.5px;
+  top: -4px;
+  height: 3px;
+  border-radius: 1px;
+  background: currentcolor;
+}
+
+.gas-left b {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 1px;
+  height: calc((100% - 2px) * var(--left-share, 1));
+  border-radius: 1px;
+  background: var(--gas);
+}

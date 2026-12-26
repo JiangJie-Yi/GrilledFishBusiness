@@ -53,6 +53,41 @@ export function torchClick(p: THREE.Vector3) {
   } catch { /* (no sound to be had) */ }
 }
 
+/** (item 1970) a gas ring lit: its sparker's three quick ticks, the gas catching round it with a soft low whump, quieter and rounder than the torch's */
+export function ringLights(p: THREE.Vector3) {
+  const h = ear(p)
+  if (!h || !gate('ring-lights', 300)) return
+  try {
+    const ac = sharedAudio(), t = ac.currentTime + 0.005, to = out(ac, h, 0.42)
+    for (let i = 0; i < 3; i++) burst(ac, to, 'tick', 0.012, (x) => (1 - x) ** 6, 'highpass', 3400, 0.8, 0.5, t + i * 0.07)
+    const bf = burst(ac, to, 'catch', 0.3, (x) => Math.min(1, x * 7) * (1 - x) ** 2.4, 'lowpass', 170, 0.8, 1, t + 0.2)
+    bf.frequency.setValueAtTime(170, t + 0.2)
+    bf.frequency.exponentialRampToValueAtTime(520, t + 0.32)
+    bf.frequency.exponentialRampToValueAtTime(240, t + 0.5)
+  } catch { /* (no sound to be had) */ }
+}
+/** (item 1973) its can coming free of its head: the catch, and what gas was left in it let go in a short falling hiss */
+export function canHiss(p: THREE.Vector3) {
+  const h = ear(p)
+  if (!h || !gate('torch-can', 250)) return
+  try {
+    const ac = sharedAudio(), t = ac.currentTime + 0.005, to = out(ac, h, 0.4)
+    burst(ac, to, 'clack', 0.02, (x) => (1 - x) ** 5, 'bandpass', 1500, 1.4, 0.8, t)
+    const bf = burst(ac, to, 'hiss', 0.34, (x) => Math.min(1, x * 20) * (1 - x) ** 1.8, 'highpass', 3600, 0.6, 0.34, t + 0.03)
+    bf.frequency.setValueAtTime(3600, t + 0.03)
+    bf.frequency.exponentialRampToValueAtTime(6400, t + 0.3)
+  } catch { /* (no sound to be had) */ }
+}
+/** (item 1973) a new one's catch home: a dull tin knock, the click */
+export function canLocks(p: THREE.Vector3) {
+  const h = ear(p)
+  if (!h || !gate('torch-can', 250)) return
+  try {
+    const ac = sharedAudio(), t = ac.currentTime + 0.005, to = out(ac, h, 0.5)
+    burst(ac, to, 'tin', 0.05, (x) => (1 - x) ** 4, 'bandpass', 620, 3.2, 0.9, t)
+    burst(ac, to, 'clack', 0.02, (x) => (1 - x) ** 5, 'bandpass', 2300, 1.4, 0.9, t + 0.06)
+  } catch { /* (no sound to be had) */ }
+}
 /** (item 1867) put out by hand: the valve's little clack */
 export function torchOut(p: THREE.Vector3) {
   const h = ear(p)

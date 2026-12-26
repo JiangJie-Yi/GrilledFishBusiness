@@ -40,14 +40,14 @@ export const MORE_AT = 2200
 /**
  * How those near see one of them in or off (`dir`): `me` the one at the door, `mates` those in (any order), `roll` (0..1) for the stiff
  * nod or the look away of those at odds; `ownerBy`, whether the owner's there (going home, the one going says 「先走了」 to him: then
- * not again). Nothing if there's nobody near.
+ * not again). `rest` (item 1975): off for their break, or in again from it: told so, no goodbye for the night and no hello, one word of it. Nothing if there's nobody near.
  */
-export function doorGreets(dir: 'in' | 'out', me: string, mates: readonly Mate[], roll: number, ownerBy = true): DoorAct[] {
+export function doorGreets(dir: 'in' | 'out', me: string, mates: readonly Mate[], roll: number, ownerBy = true, rest = false): DoorAct[] {
   const near = mates.filter((m) => m.id !== me && m.d <= DOOR_NEAR).sort((a, b) => a.d - b.d).slice(0, DOOR_MOST)
   if (!near.length) return []
   const out: DoorAct[] = []
   // (the one going home, the owner not by: 「先走了」 to those in, a nod; the rest after it's said)
-  if (dir === 'out' && !ownerBy) out.push({ who: me, to: near[0].id, act: 'nod', at: 0, say: 'leave' })
+  if (dir === 'out' && !ownerBy) out.push({ who: me, to: near[0].id, act: 'nod', at: 0, say: rest ? 'offEat' : 'leave' })
   let talker: { id: string; how: string } | null = null
   const cold = new Set<string>()
   near.forEach((m, k) => {
@@ -55,15 +55,15 @@ export function doorGreets(dir: 'in' | 'out', me: string, mates: readonly Mate[]
     const at = FIRST_AT + k * NEXT_AT
     if (how === 'snub') { cold.add(m.id); out.push(roll < 0.5 ? { who: m.id, to: me, act: 'nod', at } : { who: m.id, to: me, act: 'away', at, mood: 'mad' }); return }
     if (m.busy) { out.push({ who: m.id, to: me, act: how === 'plain' ? 'look' : 'hand', at }); return }
-    const pat = dir === 'out' && how !== 'plain' && m.d <= PAT_NEAR && (m.bond ?? 0) >= PAT_BOND
+    const pat = dir === 'out' && !rest && how !== 'plain' && m.d <= PAT_NEAR && (m.bond ?? 0) >= PAT_BOND
     const act: Act = pat ? 'pat' : how === 'plain' ? 'nod' : 'wave'
-    const say: Say | undefined = talker ? undefined : dir === 'in' ? 'hi' : 'bye'
+    const say: Say | undefined = talker ? undefined : dir === 'in' ? (rest ? 'backEat' : 'hi') : rest ? 'byeEat' : 'bye'
     if (!talker) talker = { id: m.id, how }
     out.push({ who: m.id, to: me, act, at, say, mood: how === 'sweet' ? 'shy' : how === 'warm' ? 'happy' : undefined })
   })
   // (the one who said it, good friends or a couple: a word more, a while after)
   const t = talker as { id: string; how: string } | null
-  if (t && t.how !== 'plain') {
+  if (t && t.how !== 'plain' && !rest) {
     const first = out.find((a) => a.who === t.id)!
     out.push({ who: t.id, to: me, act: 'look', at: first.at + MORE_AT, say: dir === 'in' ? (t.how === 'sweet' ? 'hiSweet' : 'hiMore') : t.how === 'sweet' ? 'byeSweet' : 'byeMore', mood: first.mood })
   }

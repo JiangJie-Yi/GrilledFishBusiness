@@ -67,11 +67,13 @@ export const hireWant = (r: Pick<Job, 'max' | 'want' | 'hires'>) => Math.min(hir
 
 /** what each point of skill is worth over Osaka's minimum wage (NT$ an hour), by job, as Osaka's part-time going rates run (item 210): a
  * cook's skill dearest (the best second cook about ¥2,000 an hour), the junior cook's about ¥1,500 at best, the floor, the stock and the till
- * about ¥1,400 to ¥1,450; (item 1549) the manager (掌櫃) a little over the till's for the same hand (the owner's deputy: the money for the
- * buying goes through him), about ¥1,550 at best */
+ * about ¥1,400 to ¥1,450; (item 1549) the manager (掌櫃) over the till's for the same hand (the owner's deputy: the money for the buying goes through him).
+ * (item 1975, the owner's 「員工價格請參考日本厚生勞動省，掌櫃的上班時間會比一般員工多4H」: held up against the ministry's figures (data/osaka): one middling at a part-timer's job about
+ * ¥1,340, a little over the trade's part-time average as Osaka's minimum is over the country's; the second cook about ¥1,640; the manager, twelve hours a night and the shop in his hands, no
+ * part-timer: a full-timer's, about ¥1,665, ¥1,810 at best; he was at ¥1,400) */
 const PER_SKILL: Record<Role, number> = { chef: 1.6, sous: 0.55, server: 0.45, stock: 0.45, cashier: 0.35, manager: 0.6 }
 /** over the minimum wage before their skill counts: the second cook in charge of the fire's board, and (item 1549) the manager's deputy's allowance */
-const BASE_UP: Partial<Record<Role, number>> = { chef: 5, manager: 5 }
+const BASE_UP: Partial<Record<Role, number>> = { chef: 5, manager: 60 }
 // a fair wage for someone this good at this job (NT$/h): from Osaka's minimum wage (data/osaka, the owner's, 2026-11-16: the shop's in Osaka)
 // up, never under it
 export const fair = (role: Role, skill: number) => Math.max(MIN_WAGE, Math.round((MIN_WAGE + (BASE_UP[role] ?? 0) + skill * PER_SKILL[role]) / 5) * 5)

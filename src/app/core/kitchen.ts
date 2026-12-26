@@ -11,6 +11,7 @@ import { tallyNames } from '@/data/lines'
 import { guestLabel } from '@/data/guests'
 import { servings, ALL_ITEMS, FIRE_CAPACITY } from '@/app/dishes'
 import { SHOP_STOCK } from '@/shops/grill/bar'
+import { noteUses } from '@/shops/grill/stock/inUse'
 import { UI, nameIn } from '@/data/i18n'
 import { ingredientName } from '@/data/storage'
 import { BOARD } from '@/shops/grill/bar'
@@ -68,6 +69,7 @@ export function useKitchenCore(chatCore: ChatCore, moneyCore: MoneyCore, shopCor
   const stockRef = useRef(stock)
   /** a change to the stock, at once (stockRef, for what reads it before the next draw) and in state */
   const shiftStock = (delta: Record<string, number>) => {
+    noteUses(delta)
     stockRef.current = { ...stockRef.current }
     for (const [k, q] of Object.entries(delta)) stockRef.current[k] = (stockRef.current[k] ?? 0) + q
     setStock((st) => {

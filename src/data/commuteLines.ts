@@ -143,7 +143,7 @@ export const ROTA_OFF: Lines = {
   ja: ['今日は交代ですね。お先に失礼します！', 'シフト変わったんですね。じゃあ、また次の日に！'],
   en: ["Someone else's day now? I'll head home, then!", 'The rota changed? See you on my next day!'],
 }
-/** (item 1469) one of the staff on the auto-run's part of the night (the stock keeper, the counter, the third cook: game/staff/shifts' autoWants), their
+/** (item 1469) one of the staff at the end of their shift (item 1975: any of them, by the rota: game/staff/shifts' wantsAt), their
  * hours done: what they're at finished, then home, the rest of the night the others' */
 export const SHIFT_DONE: Lines = {
   to: {
@@ -156,6 +156,59 @@ export const SHIFT_DONE: Lines = {
   zh: ['我的班到這裡，先下班囉，大家辛苦了！', '我的時段到了，剩下的交給大家，明天見！'],
   ja: ['シフト上がります、お先に失礼します！', '時間なので上がります。あとはよろしくお願いします！'],
   en: ["My shift's done. I'm off, good work, everyone!", "That's my hours done. Over to you all, see you!"],
+}
+/** (item 1975) in at the front door for the middle shift or the late one, the shop open and the early shift at work: to those in already (item 1983's rule; there's always one of them,
+ * but in the shop's own standing in for the lot). OPEN_HOME's are of the getting ready: 「我也馬上來準備」 at half past eight */
+export const SHIFT_IN: Lines = {
+  zh: ['大家辛苦了，我來上班囉！', '大家好，我到了！有什麼先做的？'],
+  ja: ['みなさんお疲れさまです、入ります！', 'お疲れさまです！何から手伝いましょう？'],
+  en: ["Evening, all. I'm on now!", "Hi, everyone, I'm here! What's first?"],
+  floor: {
+    zh: ['大家辛苦了，外場我來幫忙！', '大家好，我到了！外場先做哪邊？'],
+    ja: ['みなさんお疲れさまです、ホール入ります！', 'お疲れさまです！ホール、どこから入りましょう？'],
+    en: ["Evening, all. I'll join you on the floor!", "Hi, everyone, I'm here! Where on the floor first?"],
+  },
+  to: {
+    owner: {
+      zh: ['老闆，我來上班囉！', '老闆，我到了，有什麼先做的？'],
+      ja: ['店長、お疲れさまです。入ります！', '店長、お疲れさまです！何から手伝いましょう？'],
+      en: ["Evening, boss. I'm on now!", "I'm here, boss! What's first?"],
+    },
+    one: {
+      zh: ['辛苦了，我來上班囉！', '我到了！有什麼先做的？'],
+      ja: ['お疲れさまです、入ります！', 'お疲れさま！何から手伝おうか？'],
+      en: ["Evening! I'm on now!", "I'm here! What's first?"],
+    },
+    nobody: {
+      zh: ['我來上班囉……咦，人呢？', '我到了，先看看有什麼要做的。'],
+      ja: ['お疲れさまです……あれ、誰もいない？', '着いたぞ。まずは何があるか見ておこう。'],
+      en: ["I'm on now... Where's everybody?", "Here. I'll see what wants doing."],
+    },
+  },
+}
+/** (item 1975) off for their break in the middle of the shift (game/staff/mealBreak), to whoever's left at it; and in again. (Nothing of the rush being over: it's theirs busy or not) */
+export const BREAK_GO: Lines = {
+  zh: ['輪到我休息，去吃個飯就回來！', '我先去吃點東西，這邊拜託囉！'],
+  ja: ['休憩いただきます、ご飯食べてきますね！', '先に休憩入ります、ここお願いします！'],
+  en: ['My break. Off for a bite, back soon!', "I'm off to eat. Mind the place for me!"],
+  to: {
+    owner: {
+      zh: ['老闆，輪到我休息，吃個飯就回來！', '老闆，我先去吃點東西，馬上回來！'],
+      ja: ['店長、休憩いただきます。ご飯食べてきますね！', '店長、先に休憩入ります。すぐ戻ります！'],
+      en: ['My break, boss. Off for a bite, back soon!', "I'm off to eat, boss. Won't be long!"],
+    },
+  },
+}
+export const BREAK_BACK: Lines = {
+  zh: ['我回來了，繼續上工！', '吃飽了，有力氣了！'],
+  ja: ['ただいま戻りました、また入ります！', 'ご飯食べてきました、もうひと頑張り！'],
+  en: ["I'm back. On with it!", 'Fed and ready. Back to it!'],
+}
+/** (item 1975) the third cook as the second goes home at the end of his shift: the kitchen's his for the rest of the night */
+export const TAKES_OVER: Lines = {
+  zh: ['後半場的廚房交給我！', '好，備料跟擺盤都我來！'],
+  ja: ['後半の厨房は任せてください！', 'はい、仕込みも盛り付けもやります！'],
+  en: ["I've got the kitchen from here!", 'Right, the board and the plates are mine!'],
 }
 /** (item 1837) past closing with only takeaways left to hand over: those not needed for them (game/guests/lastOrders' lastCrew) done for the night, off home */
 export const FEW_OFF: Lines = {

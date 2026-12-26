@@ -147,8 +147,6 @@ export const UP_AXIS = new THREE.Vector3(0, 1, 0)
 export const COAL_LAST_S = 300
 /** how far through its life one the fire's level holds burning stays: glowing, short of where its ash coat starts (0.72) */
 export const COAL_HOLD_S = 0.6 * COAL_LAST_S
-/** how long a fresh stick of charcoal takes to kindle to red-hot, in game seconds */
-export const COAL_KINDLE_S = 22
 /** how much higher the salt is heaped in the pit than it was modelled */
 export const PIT_SALT_RISE = 2.4
 /** the way the charcoal's rows run in its bed: along the table, as the hearth's frame does (item 211) */

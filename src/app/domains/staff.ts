@@ -9,7 +9,12 @@ import { CANDIDATES, handsOf, ROLLS_PER_DAY, refreshApplicants } from '@/game/st
 import { weekPlanned } from '@/game/staff/rotaPlan'
 import { atCounter, counterShift } from '@/game/staff/counterCrew'
 import { dutyDay, STAFF_BOND, CREW_BONDS, ATMOS, moodFor, URGED, SHOP, LODGERS, COMPANION, LATE } from '@/game/world/shopState'
-import { bondOf, pairKey, atmosphere, bondPace, moodPace, canPraise, bondAfter, bondLogged, CUT_MAX, RAISE_MAX, RAISE_STEP, raiseBond, CUT_BOND, MEAL_COST, MEAL_EVERY, TRIP_COST, TRIP_EVERY, outingPairs, outingWait } from '@/game/staff/affinity'
+import { NATURE_PRAISED } from '@/data/natureLines'
+import { linesFor } from '@/data/commuteLines'
+import { heardBy, staffIn } from '@/game/staff/hearers'
+import { rotaDay } from '@/app/core/rotaDay'
+import { bondWith, natureBy, natureOf, PRAISED } from '@/game/staff/nature'
+import { bondOf, pairKey, pairNow, atmosphere, bondPace, moodPace, canPraise, bondAfter, bondLogged, CUT_MAX, RAISE_MAX, RAISE_STEP, raiseBond, CUT_BOND, MEAL_COST, MEAL_EVERY, TRIP_COST, TRIP_EVERY, outingPairs, outingWait } from '@/game/staff/affinity'
 import { getClock } from '@/ui/kit/clockStore'
 import { tiePace, type Tie, type Ties } from '@/game/staff/romance'
 import { TIES_NOW } from '@/game/world/dormNow'
@@ -115,20 +120,21 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   // (each one's pace for how they feel, and the shop's air from those on today (game/affinity, item 323): for the 3D's pace
   // (shopState's STAFF_BOND, ATMOS) and the office's meter)
   const atmosNow = useMemo(() => {
-    const on: number[] = [], ids: string[] = []
+    const on: number[] = [], who: Hand[] = []
     for (const [shop, ws] of Object.entries(hired)) for (const [id, r] of Object.entries(ws)) {
-      if (!worksOn(r, dutyDay(ai)) || !CANDIDATES[shop]?.some((x) => x.id === id)) continue
-      on.push(bondOf(r.bond)); ids.push(id)
+      const w = CANDIDATES[shop]?.find((x) => x.id === id)
+      if (!worksOn(r, rotaDay(ai)) || !w) continue
+      on.push(bondOf(r.bond)); who.push(w)
     }
     const pairBonds: number[] = []
-    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) pairBonds.push(pairs[pairKey(ids[i], ids[j])] ?? 50)
+    for (let i = 0; i < who.length; i++) for (let j = i + 1; j < who.length; j++) pairBonds.push(pairNow(pairs, who[i].id, who[j].id, natureOf(who[i]), natureOf(who[j])))
     return atmosphere(on, pairBonds)
   }, [hired, pairs, ai])
   useEffect(() => {
     STAFF_BOND.clear()
     CREW_BONDS.clear()
     // (item 1684: and a couple on the same day a little quicker, a little slower at odds (game/staff/romance's tiePace))
-    const today = dutyDay(ai), on = (id: string) => Object.values(hired).some((ws) => !!ws[id] && worksOn(ws[id], today))
+    const night = rotaDay(ai), on = (id: string) => Object.values(hired).some((ws) => !!ws[id] && worksOn(ws[id], night))
     for (const ws of Object.values(hired)) for (const [id, r] of Object.entries(ws)) { STAFF_BOND.set(id, bondPace(r.bond) * tiePace(id, ties, on)); CREW_BONDS.set(id, bondOf(r.bond)) }
     ATMOS.value = atmosNow
     ATMOS.pace = moodPace(atmosNow)
@@ -164,19 +170,20 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
    * the staff's meal (まかない) for everyone on today, once a day, paid from the cash: their bonds up
    */
   const praise = (dishId: string, w: Hand) => {
-    const today = dutyDay(ai), r = hired[dishId]?.[w.id]
+    const today = dutyDay(ai), r = hired[dishId]?.[w.id], nature = natureOf(w)
     if (!r || !canPraise(hoursToday(w.id), r.praised === today)) return
     setHired((h) => {
-      const x = h[dishId][w.id], bond = bondAfter(x.bond, 'praise')
+      const x = h[dishId][w.id], bond = bondAfter(x.bond, 'praise', nature)
       return { ...h, [dishId]: { ...h[dishId], [w.id]: { ...x, bond, praised: today, bondLog: bondLogged(x.bondLog, { d: today, k: 'praise', v: bond - bondOf(x.bond) }) } } }
     })
-    const pool = lang === 'ja' ? ['ありがとうございます！頑張ります。', '恐縮です、えへへ。', '店長にそう言ってもらえると嬉しいです。']
+    // (item 1969: as one like them would take it, mostly; else what anyone says)
+    const pool = Math.random() < 0.75 ? linesFor(NATURE_PRAISED[nature], heardBy(true, staffIn(w.id)))[lang] : lang === 'ja' ? ['ありがとうございます！頑張ります。', '恐縮です、えへへ。', '店長にそう言ってもらえると嬉しいです。']
       : lang === 'en' ? ['Thanks, boss! I will keep at it.', 'Oh, you flatter me.', 'That makes my day, boss.']
         : ['謝謝老闆！我會繼續加油的。', '老闆過獎了，嘿嘿。', '被老闆這樣說，今天值得了。']
     talk('staff', `${personName(w, lang)}${lang === 'en' ? ': ' : '：'}「${pool[Math.floor(Math.random() * pool.length)]}」`)
     // (and on their face in the room a while: shy at it (item 368))
-    // (item 1827: and a jump for joy)
-    moodFor(w.id, 'shy', 3600, { act: 'joy', size: 0.9 })
+    // (item 1827: and a jump for joy; item 1969: each in their own way, the shy one only colouring up, the sharp one with their nose in the air)
+    moodFor(w.id, PRAISED[nature].face, 3600, { act: 'joy', size: PRAISED[nature].size })
   }
   /** (item 348, game/urge) one of the staff urged on: quicker a while, a little less fond, not again for a while; the owner's word and theirs */
   const urge = (dishId: string, w: Hand) => {
@@ -231,7 +238,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     if (!r) return
     const was = r.raise ?? 0, now = Math.max(-CUT_MAX, Math.min(RAISE_MAX, was + dir * RAISE_STEP))
     if (now === was) return
-    const bond = Math.max(0, Math.min(100, bondOf(r.bond) + (dir > 0 ? raiseBond(Math.max(0, was)) : CUT_BOND)))
+    const bond = Math.max(0, Math.min(100, bondOf(r.bond) + bondWith(natureOf(w), dir > 0 ? 'raise' : 'cut', dir > 0 ? raiseBond(Math.max(0, was)) : CUT_BOND)))
     setHired((h) => ({ ...h, [dishId]: { ...h[dishId], [w.id]: { ...h[dishId][w.id], raise: now, bond,
       bondLog: bondLogged(h[dishId][w.id].bondLog, { d: dutyDay(ai), k: dir > 0 ? 'raise' : 'cut', v: bond - bondOf(r.bond) }) } } }))
     // (glad of a raise, cross at a cut, on their face in the room (item 368); item 1827: up in the air at a raise; item 1901: their eyes brimming at a cut,
@@ -250,7 +257,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   const lodge = (dishId: string, w: Hand, act: 'yes' | 'no' | 'offer' | 'out') => {
     const today = dutyDay(ai), r = hired[dishId]?.[w.id]
     if (!r) return
-    const name = personName(w, lang), why = lodgeWhy(w.id)[lang === 'ja' ? 'ja' : lang === 'en' ? 'en' : 'zh']
+    const name = personName(w, lang), why = lodgeWhy(w.id, w.role)[lang === 'ja' ? 'ja' : lang === 'en' ? 'en' : 'zh']
     const set = (patch: Partial<typeof r>) => setHired((h) => ({ ...h, [dishId]: { ...h[dishId], [w.id]: { ...h[dishId][w.id], ...patch } } }))
     if ((act === 'yes' || act === 'offer') && !hasRoom(lodgerCount(dishId))) return
     if (act === 'yes') {
@@ -260,13 +267,13 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
       talk('staff', tl(lang, `答應了${name}自己提的住二樓。${name}：「太好了，謝謝老闆！」`, `${name}の住み込みの願いを聞き入れた。${name}「助かります、ありがとうございます！」`,
         `Said yes to ${name}'s own asking to live upstairs. ${name}: "That's a weight off, thank you!"`))
     } else if (act === 'no') {
-      set({ lodgeAsk: undefined, lodgeNo: today, bond: Math.max(0, bondOf(r.bond) + NO_BOND),
-        bondLog: bondLogged(r.bondLog, { d: today, k: 'lodgeNo', v: Math.max(0, bondOf(r.bond) + NO_BOND) - bondOf(r.bond) }) })
+      const bond = Math.max(0, bondOf(r.bond) + bondWith(natureOf(w), 'lodgeNo', NO_BOND))
+      set({ lodgeAsk: undefined, lodgeNo: today, bond, bondLog: bondLogged(r.bondLog, { d: today, k: 'lodgeNo', v: bond - bondOf(r.bond) }) })
       moodFor(w.id, 'mad', 3000, { act: 'sorrow' })
       talk('staff', tl(lang, `沒答應${name}住宿的事。${name}：「……我知道了。」（一星期內不會再提）`, `${name}の住み込みを断った。${name}「……わかりました。」（1週間は言わない）`,
         `Turned down ${name}'s asking to live in. ${name}: "...I see." (Won't ask again for a week)`))
     } else if (act === 'offer') {
-      if (takesOffer(w.id, bondOf(r.bond), Math.random())) {
+      if (takesOffer(w.id, bondOf(r.bond), Math.random(), w.role)) {
         set({ lives: true, lodgeAsk: undefined })
         talk('staff', tl(lang, `邀${name}住二樓。${name}：「可以嗎？那就麻煩老闆了！」`, `${name}に二階に住まないかと誘った。${name}「いいんですか？お世話になります！」`,
           `Offered ${name} the room upstairs. ${name}: "Really? I'd love to!"`))
@@ -276,7 +283,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
           `Offered ${name} the room upstairs. ${name}: "Thank you, but... ${why}." Declined.`))
       }
     } else {
-      set({ lives: false, bond: Math.max(0, bondOf(r.bond) + (wantsLodging(w.id) ? MOVE_OUT_BOND : 0)) })
+      set({ lives: false, bond: Math.max(0, bondOf(r.bond) + (wantsLodging(w.id, w.role) ? MOVE_OUT_BOND : 0)) })
       talk('staff', tl(lang, `請${name}搬出二樓。`, `${name}に二階から出てもらった。`, `Asked ${name} to move out from upstairs.`))
     }
   }
@@ -310,7 +317,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     const today = dutyDay(ai), r = hired[dishId]?.[w.id], item = giftOf(g)
     const who = { id: w.id, female: w.look.female, years: w.years, role: w.role }
     if (!r || !item || !canGiftToday(r, today) || !giftOk(who, g) || cash < item.price) return
-    const res = giftResult(who, g, r.giftLast), was = bondOf(r.bond), bond = Math.max(0, Math.min(100, was + res.bond))
+    const res = giftResult(who, g, r.giftLast), was = bondOf(r.bond), bond = Math.max(0, Math.min(100, was + bondWith(natureOf(w), 'gift', res.bond)))
     book('gift', item.price, g)
     setHired((h) => {
       const x = h[dishId]?.[w.id]
@@ -361,7 +368,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     setPairs((p) => outingPairs(p, on.map((w) => w.id), 'meal'))
     setHired((h) => ({ ...h, [dishId]: Object.fromEntries(Object.entries(h[dishId] ?? {}).map(([id, r]) => {
       if (!on.some((w) => w.id === id)) return [id, r]
-      const bond = bondAfter(r.bond, 'meal')
+      const bond = bondAfter(r.bond, 'meal', natureBy(id))
       return [id, { ...r, bond, bondLog: bondLogged(r.bondLog, { d: today, k: 'meal', v: bond - bondOf(r.bond) }) }]
     })) }))
     for (const w of on) moodFor(w.id, 'happy', 4000)
@@ -384,7 +391,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     setPairs((p) => outingPairs(p, all.map((w) => w.id), 'trip'))
     setHired((h) => ({ ...h, [dishId]: Object.fromEntries(Object.entries(h[dishId] ?? {}).map(([id, r]) => {
       if (!all.some((w) => w.id === id)) return [id, r]
-      const bond = bondAfter(r.bond, 'trip')
+      const bond = bondAfter(r.bond, 'trip', natureBy(id))
       return [id, { ...r, fatigue: 0, floor: 0, streak: 0, bond, bondLog: bondLogged(r.bondLog, { d: today, k: 'trip', v: bond - bondOf(r.bond) }) }]
     })) }))
     for (const w of all) moodFor(w.id, 'happy', 6000)
@@ -407,7 +414,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     const next = { ...h, [dishId]: { ...(h[dishId] ?? {}) } }
     for (const w of ws) next[dishId][w.id] = { fatigue: 0, shift: shiftFor(dishId, w.role, next) }
     // (item 1858: their week made out among the rest of the crew's, where their job's short)
-    next[dishId] = weekPlanned(next[dishId], handsOf(CANDIDATES[dishId] ?? [], next[dishId]), BOOK_DAYS.days, dutyDay(!!ai), (d) => weatherOf(d).sky, { open: !!ai, only: ws.map((w) => w.id) })
+    next[dishId] = weekPlanned(next[dishId], handsOf(CANDIDATES[dishId] ?? [], next[dishId]), BOOK_DAYS.days, rotaDay(!!ai), (d) => weatherOf(d).sky, { open: !!ai, only: ws.map((w) => w.id) })
     return next
   })
   /** the kitchen's cooking as the simulation needs it: the owner is the head chef; a hired chef (or, failing that,

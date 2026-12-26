@@ -181,7 +181,7 @@
   cursor: default;
 }
 /* (a hand's feeling for the owner, and the word of praise (item 323): a little heart, a bar, its number, the button) */
-.ofc-person .ofc-bond { display: inline-flex; align-items: center; gap: 5px; color: #c0503a; font-size: 12px; white-space: nowrap; }
+.ofc-person .ofc-bond { display: inline-flex; align-items: center; gap: 5px; margin: 0 6px 0 8px; color: #c0503a; font-size: 12px; white-space: nowrap; }
 .ofc-person .ofc-bond i { display: block; width: 56px; height: 5px; border-radius: 3px; background: rgb(59 42 32 / 0.12); overflow: hidden; }
 .ofc-person .ofc-bond i b { display: block; height: 100%; background: #e07a5f; }
 /* (each band of the bond its own colour (item 359): cold grey-blue, so-so sand, friendly coral, close rose; its name after the number) */
@@ -250,6 +250,9 @@
 }
 :root[data-theme='dark'] .ofc-person,
 :root[data-theme='dark'] .ofc-roster { background: rgba(255, 255, 255, 0.05); border-color: rgba(246, 236, 216, 0.12); }
+/* (item 1969: the roster's bar as the page's scrolled under it: it had its dark ground by the device's own night only, and by the game's stood a cream band, its light words on it) */
+:root[data-theme='dark'] .ofc-roster-bar.is-scrolled { background: rgb(39 33 28 / 0.97); }
+:root[data-theme='dark'] .ofc-pick { background: rgba(255, 255, 255, 0.06); }
 :root[data-theme='dark'] .ofc-person.is-hired { background: rgba(232, 176, 74, 0.1); }
 :root[data-theme='dark'] .ofc-stat,
 :root[data-theme='dark'] .ofc-note { color: #c8b8a4; }
@@ -589,7 +592,13 @@
   :root:not([data-theme='light']) .office .rel-log li em.is-up { color: #8fdca6 !important; }
   :root:not([data-theme='light']) .office .rel-log li em.is-down { color: #ff8f78 !important; }
   :root:not([data-theme='light']) .office .rel-face small { background: rgb(30 26 22 / 0.92); }
+  :root:not([data-theme='light']) .office .ofc-lodge.is-in { background: rgb(120 190 120 / 0.2); color: #a9dba4; }
+  :root:not([data-theme='light']) .office .ofc-lodge.is-ask { background: rgb(217 164 65 / 0.24); color: #f2c46b; }
+  :root:not([data-theme='light']) .office .ofc-bond .ofc-stage { background: rgb(255 240 215 / 0.12); color: #e6d6bf; }
+  :root:not([data-theme='light']) .office .ofc-bond.is-st0 .ofc-stage { background: rgb(138 154 176 / 0.28); color: #c3d2e8; }
+  :root:not([data-theme='light']) .office .ofc-bond.is-st3 .ofc-stage { background: rgb(217 84 110 / 0.26); color: #ff9db0; }
   :root:not([data-theme='light']) .office .ofc-shift-tag { color: #fff !important; border-color: #2a241e; }
+  :root:not([data-theme='light']) .office .ofc-shift-tag.is-mid { background: #43875f; }
   :root:not([data-theme='light']) .office .ofc-shift-tag.is-late { background: #4a5aa6; }
   :root:not([data-theme='light']) .office .ofc-shift-tag.is-all { color: #3b2a10 !important; }
   :root:not([data-theme='light']) .office .ofc-meal { color: #3b2a20 !important; }
@@ -621,7 +630,13 @@
 :root[data-theme='dark'] .office .rel-log li em.is-up { color: #8fdca6 !important; }
 :root[data-theme='dark'] .office .rel-log li em.is-down { color: #ff8f78 !important; }
 :root[data-theme='dark'] .office .rel-face small { background: rgb(30 26 22 / 0.92); }
+:root[data-theme='dark'] .office .ofc-lodge.is-in { background: rgb(120 190 120 / 0.2); color: #a9dba4; }
+:root[data-theme='dark'] .office .ofc-lodge.is-ask { background: rgb(217 164 65 / 0.24); color: #f2c46b; }
+:root[data-theme='dark'] .office .ofc-bond .ofc-stage { background: rgb(255 240 215 / 0.12); color: #e6d6bf; }
+:root[data-theme='dark'] .office .ofc-bond.is-st0 .ofc-stage { background: rgb(138 154 176 / 0.28); color: #c3d2e8; }
+:root[data-theme='dark'] .office .ofc-bond.is-st3 .ofc-stage { background: rgb(217 84 110 / 0.26); color: #ff9db0; }
 :root[data-theme='dark'] .office .ofc-shift-tag { color: #fff !important; border-color: #2a241e; }
+:root[data-theme='dark'] .office .ofc-shift-tag.is-mid { background: #43875f; }
 :root[data-theme='dark'] .office .ofc-shift-tag.is-late { background: #4a5aa6; }
 :root[data-theme='dark'] .office .ofc-shift-tag.is-all { color: #3b2a10 !important; }
 :root[data-theme='dark'] .office .ofc-meal { color: #3b2a20 !important; }
@@ -662,14 +677,12 @@
 }
 /* applicants: sex and age by the name, their own words under the note; starting over at the foot */
 .ofc-tag-who {
-  margin-left: 8px;
   padding: 1px 7px;
   border-radius: 999px;
   background: rgb(90 122 154 / 0.14);
   color: #3d5f80;
   font-size: 11px;
   font-weight: 500;
-  vertical-align: 1px;
   white-space: nowrap;
 }
 .ofc-tag-who.is-f {

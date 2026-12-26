@@ -7,10 +7,10 @@ import { OPEN_AT } from '@/game/world/hours'
 
 /** how many rice balls' rice the cooker holds (a pot's worth: it's the big one now; about twenty, the owner's, 2026-11-11) */
 export const RICE_FULL = 20
-/** seconds: washing the rice at the sink; the cooker cooking; scooping raw rice from the sack; a rice ball shaped in the hands */
+/** seconds: washing the rice at the sink; the cooker cooking; a pot's rice measured out of the bin (item 1952: staff/riceBowl's SCOOPS); a rice ball shaped in the hands */
 export const WASH_S = 3
 export const COOK_S = 15
-export const SCOOP_S = 1.2
+export const SCOOP_S = 4.35
 export const SHAPE_S = 1.2
 
 /** the cooker: empty, cooking (seconds left), or cooked and keeping its rice warm */
@@ -64,18 +64,17 @@ export function takeRice(rice: number, kama: Kama): { rice: number; kama: Kama }
 }
 
 // ---- the rice balls made ahead (item 129, the owner's, 2026-11-15: the third cook shaping rice balls at the rice-ball counter): when the
-// third cook has nothing else to do and the cooker's rice is cooked, they shape rice balls one by one onto the bamboo tray at the counter's
-// end, up to its three; the head chef's fetcher takes an order's rice balls off the tray first, and shapes only what it's short of himself
+// third cook has nothing else to do and the cooker's rice is cooked, they shape rice balls one by one into the counter's glass-lidded case (item
+// 1972; a bamboo tray before), up to its three; the second cook takes an order's rice balls out of it if they're all there, by hand, and else shapes
+// them himself by the cooker
 
-/** how many finished rice balls the tray holds; seconds the third cook takes to shape one */
+/** how many finished rice balls the case holds; seconds the third cook takes to shape one */
 export const TRAY_MAX = 3
 export const SHAPE_EACH = 2.4
 
-/** whether the third cook goes to shape one: the tray not full, rice left in a cooked pot */
+/** whether the third cook goes to shape one: the case not full, rice left in a cooked pot */
 export const trayWants = (n: number, rice: number, kama: Kama) => n < TRAY_MAX && rice > 0 && kama.state === 'done'
 
-/** an order of `want` rice balls fetched: as many as the tray has taken off it, the rest to be shaped there and then */
-export function fromTray(n: number, want: number): { use: number; left: number; shape: number } {
-  const use = Math.max(0, Math.min(n, want))
-  return { use, left: n - use, shape: want - use }
-}
+/** whether an order of `want` rice balls comes out of the case, `n` in it: all of them there, or none taken (item 1972: he's at the one place or the other; those left are the next
+ * order's) */
+export const caseServes = (n: number, want: number) => want > 0 && n >= want

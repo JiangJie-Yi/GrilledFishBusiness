@@ -4,13 +4,14 @@ import { TISSUE, TISSUE_LOW, tissueOrder } from '@/game/stock/tissues'
 import { ROLL, SOAP, TOWEL, WASHROOM_LOW, washroomOrder } from '@/game/guests/washroom'
 import { RECEIPT, RECEIPT_LOW, receiptOrder } from './receipts'
 import { HOUSEHOLD, HOUSEHOLD_LOW, householdOrder } from '@/game/stock/household'
+import { consumableRestock } from '@/game/stock/consumables'
 import { lanternOrder } from '@/game/stock/candleStock'
 import { jugRestock } from '@/game/stock/jugStock'
 import { cupRestock } from '@/game/stock/cupStock'
 import { DISHES, type Dish } from '@/data/menu'
 import { findItem, SEASON_COST, suggestPrice, type Entry, type Part, type Seasoning } from '@/data/recipes'
 import { CHARCOAL, CHARCOAL_LOW, charcoalOrder, FRYOIL, GARNISH, GARNISH_GOODS, GARNISH_PAR, NORI, SEASON_GOODS, SEASON_PAR, seasonId, isSeasonId } from '@/game/stock/supplies'
-import { RICE_FULL } from '@/game/kitchen/rice'
+import { RICE_CAP, RICE_KEPT, RICE_SACK } from '@/game/kitchen/riceBin'
 import { SOUP_BOWLS } from '@/game/kitchen/soup'
 import { storageOf } from '@/data/storage'
 import { onYenGrid, yen } from '@/data/osaka'
@@ -84,16 +85,7 @@ export const canAddCharcoal = (level: number) => level < 1 - 1e-6
 export const STICK_COST = yen(30)
 export const STICK_BOOST = 0.05
 export const afterCharcoal = (level: number, boost = CHARCOAL_BOOST) => (canAddCharcoal(level) ? Math.min(1, level + boost) : level)
-/**
- * Fresh charcoal doesn't burn at once: put on the bed (the level above, what's on it) it catches a little at a time, and the fire's heat
- * rises to it like water filling a tank (the owner's, 2026-11-13: "the fire should go up from 0 step by step, like filling with water: more
- * real"; it jumped, a stick dragged on and the gauge at 30% that moment). FIRE_CATCH of the gauge a second (the shop's: twice as fast at x2):
- * a handful on a cold pit (18%) catches in four and a half seconds, a full bed from nothing in twenty-five.
- */
-export const FIRE_CATCH = 0.04
-/** the fire's heat `dt` seconds (the shop's) on: up toward what's on the bed (`bed`) at FIRE_CATCH a second, never past it; down with it at
- * once as it burns away or is doused */
-export const heatStep = (heat: number, bed: number, dt: number) => (heat < bed ? Math.min(bed, heat + FIRE_CATCH * dt) : bed)
+// (how its heat rises to that, a little at a time (the owner's, 2026-11-13: "step by step, like filling with water"), is each stick's own since item 1943: game/kitchen/kindle)
 /** how many sticks make one portion (the fire bar's button, the chef's handful) */
 export const STICKS_PER_PORTION = 6.5
 /**
@@ -182,11 +174,12 @@ export const needOf = (e: Entry, skip: Stock = {}): Stock => {
   const d = shopOf(e)
   const need: Stock = {}
   for (const p of partsLeft(e, skip)) {
-    const takes = takesOf(d, p.id)
+    const takes = takesOf(d, p.id), made = !!(findItem(d, p.id) as { madeOf?: Stock } | undefined)?.madeOf
     for (const [k, q] of Object.entries(takes)) {
       need[k] = (need[k] ?? 0) + q
-      // (and what goes with it: a sheet of nori round each onigiri, in a set as on its own)
-      for (const [g, n] of Object.entries(GARNISH[k] ?? {})) need[g] = (need[g] ?? 0) + n * q
+      // (and what goes with it: a sheet of nori round each onigiri, in a set as on its own; item 1973: not with what something else is made of: the potato cut for the fries
+      // isn't baked in the ash, and takes no foil)
+      if (!made) for (const [g, n] of Object.entries(GARNISH[k] ?? {})) need[g] = (need[g] ?? 0) + n * q
     }
     // (item 1362: one made of the shop's own food: what goes with it, its own (the fries' oil; the tempura's oil, batter and shiso))
     if (!(p.id in takes)) for (const [g, n] of Object.entries(GARNISH[p.id] ?? {})) need[g] = (need[g] ?? 0) + n
@@ -272,7 +265,7 @@ export function retire(stock: Stock): { stock: Stock; back: number } {
 /** what's bought in packs, not portions: the rice by the sack (the owner's: a kitchen buys polished rice by the sack and cooks it, it
  * doesn't buy onigiri): a 5 kg bag, about 33 合, cooks about sixty portions (item 210: it was ten to a bag), three pots and more; stock keeps
  * portions, an order is whole bags */
-export const PACK: Record<string, number> = { Onigiri: 60 }
+export const PACK: Record<string, number> = { Onigiri: RICE_SACK }
 export const packOf = (id: string) => PACK[id] ?? 1
 /** n portions wanted, as whole packs' worth (none for none) */
 export const inPacks = (id: string, n: number) => n <= 0 ? 0 : Math.ceil(n / packOf(id)) * packOf(id)
@@ -290,12 +283,14 @@ export const buyAllCost = (d: Dish, n: number) => goodsOf(d).reduce((t, g) => t 
  * isn't a food (a seasoning, the nori, the charcoal, the tissues, the receipt paper) keeps to its own usual stock instead
  */
 export const STOCK_CAP = 100
+/** (item 1952) the most kept of one good: the rice three sacks (riceBin: two by the bin, and the bin), everything else as above */
+export const capOf = (id: string) => (id === 'Onigiri' ? RICE_CAP : STOCK_CAP)
 /** whether a good is kept within STOCK_CAP: a food */
 export const capped = (id: string) => !isSeasonId(id) && !(id in GARNISH_PAR) && id !== CHARCOAL && !id.startsWith('supply:')
 /** how many more of a good there's room for, in whole packs (no end to it for what isn't capped) */
 export const roomFor = (id: string, have: number) => {
   if (!capped(id)) return Infinity
-  const room = Math.max(0, STOCK_CAP - have)
+  const room = Math.max(0, capOf(id) - have)
   return Math.floor(room / packOf(id)) * packOf(id)
 }
 
@@ -321,9 +316,10 @@ export const orderedLean = (id: string) => storageOf(id) !== 'frozen' && !(id in
 /** the rice and the miso soup had alongside the dishes, whatever's on the menu board (items 205, 207: kept to PAR, ten portions, like any good,
  * a pot of rice was cooked with what rice there was, three bowls' worth, the cooker holding twenty; and the miso, not on the board, was never
  * ordered at all: in a rush three of twenty-one who'd asked for rice had it, one of ten their soup): kept to a day's worth, two pots of rice
- * and three of soup, and ordered once there's less than a pot's; the rice by its bag (item 210: a 5 kg bag, more than two pots), a bag kept */
-export const SIDE_PAR: Record<string, number> = { Onigiri: Math.max(2 * RICE_FULL, PACK.Onigiri), MisoSoup: 3 * SOUP_BOWLS }
-export const SIDE_LOW: Record<string, number> = { Onigiri: RICE_FULL, MisoSoup: SOUP_BOWLS }
+ * and three of soup, and ordered once there's less than a pot's; the rice by its bag (item 210: a 5 kg bag, more than two pots), a bag kept.
+ * Item 1952: the rice has a bin, and sacks stood by it to pour into it: two sacks' worth kept, a sack ordered once there's less */
+export const SIDE_PAR: Record<string, number> = { Onigiri: RICE_KEPT, MisoSoup: 3 * SOUP_BOWLS }
+export const SIDE_LOW: Record<string, number> = { Onigiri: RICE_KEPT, MisoSoup: SOUP_BOWLS }
 /** a good's standard stock: PAR, or the sides' day's worth */
 export const parOf = (id: string) => Math.max(PAR, SIDE_PAR[id] ?? 0)
 /** how much off the suppliers' price a stock keeper gets: nothing for a beginner, up to 5% for a skilled one */
@@ -401,6 +397,11 @@ export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number,
   }
   // (item 1792: and the paper cups for the tube by the dispenser, a case (CUP_CASE: forty sleeves) once there are fewer than CUPS_LOW (three) spare)
   if (menu.length) for (const o of cupRestock(stock)) {
+    const c = Math.round(o.cost * off)
+    if (cost + c <= cash) { buy[o.id] = o.n; cost += c }
+  }
+  // (item 1973: and what was used and never counted: the torch's gas, the foil, the takeaways' boxes, bags and chopsticks, the sponges, the bin bags: a pack of each that's low)
+  if (menu.length) for (const o of consumableRestock(stock)) {
     const c = Math.round(o.cost * off)
     if (cost + c <= cash) { buy[o.id] = o.n; cost += c }
   }

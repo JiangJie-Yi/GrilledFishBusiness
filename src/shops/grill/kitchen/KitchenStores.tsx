@@ -667,7 +667,7 @@ export function CharcoalSack() {
   })
   const says = () => {
     const left = SUPPLIES.coal()
-    return left <= 0 ? '麻袋空了・點一下到庫存訂木炭' : `還有 ${left === Infinity ? '' : left} 根・桌上的炭箱用完會從這裡補・點一下看庫存`
+    return left <= 0 ? '麻袋空了・點一下到庫存訂木炭' : `還有 ${left === Infinity ? '' : left} 根・桌上的炭箱用完會從這裡補｜點一下看庫存`
   }
   return (
     // (handlers on a group round it: a primitive's own aren't attached)

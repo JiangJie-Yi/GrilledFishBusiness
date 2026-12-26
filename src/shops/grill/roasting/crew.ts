@@ -9,7 +9,7 @@ import { freezerGrabS, freezerTakeS } from '@/game/kitchen/freezerTake'
 import { takeHold, type Lump, type Mouth } from '@/game/kitchen/sackTake'
 import { atCounter, COUNTER_SEATS, type CounterSeat } from '@/game/staff/counterCrew'
 import type { Role } from '@/data/staff'
-import { KITCHEN_ROUTE, ALONG, staffWayOut, TILL, roomEnd, GRILL_COUNTERS, FIRE_SHIFT, LAY, toGrillScene, CUBBY2, CUBBY_SWING } from '@/shops/grill/bar'
+import { KITCHEN_ROUTE, ALONG, staffWayOut, TILL, roomEnd, GRILL_COUNTERS, FIRE_SHIFT, LAY, pathLength, toGrillScene, CUBBY2, CUBBY_SWING } from '@/shops/grill/bar'
 import { UP } from './tuning'
 import { type Piece } from './piece'
 import { PIT_LIFT, UP_AXIS, ringFootR } from './hearth'
@@ -862,6 +862,19 @@ export function chefWay(home: THREE.Vector3, to: THREE.Vector3) {
   const across = KITCHEN_ROUTE.route ? KITCHEN_ROUTE.route(toBar(home), toBar(to)) : null
   const mid = across ? across.slice(1, -1).map(fromBar).map((v) => v.setY(floorAt(v))) : []
   return [home.clone(), ...mid, to.clone()]
+}
+/** (item 1975) one of the kitchen's two on their way over to the other's place (CrewWalk's changeOver): where to, the way there and how far along it */
+export type Over = { to: THREE.Vector3; way: THREE.Vector3[]; len: number; gone: number }
+/**
+ * (item 1975) their way over as it is now: `was` it a moment ago (null: not on their way), `stands` the place they've come to last, `at` the one that's theirs now, `pos` where they are.
+ * Null, stood at it. Called back halfway over (the second cook gone home the moment he'd come back from his break), back from where they've got to: taken as never gone, the third cook was
+ * at the board the next frame, four metres off
+ */
+export function overFrom(was: Over | null, stands: THREE.Vector3, at: THREE.Vector3, pos: THREE.Vector3): Over | null {
+  if (!was && stands.distanceToSquared(at) < 1e-6) return null
+  if (was?.to === at) return was
+  const way = chefWay(pos.clone(), at)
+  return { to: at, way, len: pathLength(way), gone: 0 }
 }
 /** how long sitting down onto a seat (or getting up off it) takes (the shop's seconds), and how high over the straight way up they step */
 export const SIT_S = 0.7

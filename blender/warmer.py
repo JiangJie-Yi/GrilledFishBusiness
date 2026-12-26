@@ -3,18 +3,18 @@ the till, its height and look the sink's; the rice tub and the old rice pot on i
 counter stood, a counter for making the rice balls, the electric cooker on it):
 
 - warmer.glb, node "Warmer": the soup counter. A terrazzo top with an upstand along its back, a dark-stained sugi cabinet of panelled doors with
-  brass pulls on a black kick; let into its top one round stainless warming well, a faint warm red inside (the miso pot stands in it); under
-  the top's front edge, before the well, a black knob, a little round thermometer and an amber pilot lamp.
+  brass pulls on a black kick. (Item 1970, the owner's 「將湯鍋改成瓦斯爐」: the round electric plate let into its top, its knob, its thermometer and its
+  pilot lamp under the top's front edge are gone; the miso pot stands on a gas ring on the counter, blender/soupburner.py.)
 - prepCounter.glb, node "PrepCounter": the rice-ball counter, the same make without the well; on it a hinoki board, a lacquered bowl of hand
-  water, a box of nori sheets, a little salt pot, the fillings' and the garnishes' dishes (the cooker stands at its sink end: Decor). The food on
+  water, a box of nori sheets, a little salt pot (what covers and keeps the food on it since item 1972: blender/prepcare.py; the cooker stands at its sink end: Decor). The food on
   it (the rice balls, the fillings, the pickles, the citrus, the half daikon) is made with the kitchen's dishes since items 1824 and 1831:
   blender/stovefood.py's PrepFoods, PrepBall and PrepRadish, in this counter's frame and set there by Decor.
 
 The game's frame, in the kitchen's own units (Decor's): y up from the floor, x along the counter, its front toward +z; its middle at the
-origin; H high (the sink's top), D deep. The warmer's well at WELL_X along it; the board's middle at BOARD_X (the same in Decor.tsx).
+origin; H high (the sink's top), D deep. The soup's ring at the warmer's middle; the board's middle at BOARD_X (the same in Decor.tsx).
 
 Run:
-    blender -b --factory-startup --python blender/warmer.py -- <project path> [preview.png]
+    blender -b --factory-startup --python blender/warmer.py -- <project path> [preview.png] [the folder its models go into]
 """
 import math
 import os
@@ -27,13 +27,14 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
-from atlas_kit import (Atlas, _obj, boxed, ladder, p_bento, p_band, p_black, p_cloth, p_dish, p_hinoki,  # noqa: E402
-                       p_lacquer, p_lacquer_black, p_lid, p_nori, p_plastic, p_porcelain, p_sasa, p_stoneware,
-                       p_tape, p_tenugui, p_fukin, p_water, p_weave, p_wood, p_wrap, slab, turned)
+from atlas_kit import (Atlas, _obj, boxed, ladder, p_black, p_dish, p_hinoki,  # noqa: E402
+                       p_lacquer, p_lacquer_black, p_nori, p_porcelain, p_stoneware,
+                       p_water, p_wood, p_wrap, slab, turned)
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PREVIEW = argv[1] if len(argv) > 1 else None
+PREVIEW = argv[1] if len(argv) > 1 and argv[1] != "-" else None
+MODELS = argv[2] if len(argv) > 2 else os.path.join(PROJECT, "public", "models")
 
 # (item 1085: 1.236 it was, the sink's top, up to the third cook's chin; 0.992 now, half his height, the serving counter's (the game's
 # bar.ts WORK_TOP); its cupboards, doors, shelves and what stands on it all from it)
@@ -42,9 +43,8 @@ TT = 0.07                # the terrazzo top's thickness
 UP = 0.1                 # the upstand along the back
 KICK = 0.1               # the black kick under the cabinet, set back
 # (the warmer cut to half its length, its left end kept, the rice-ball counter pushed up against its right end (the owner's, 2026-11-11: 併桌);
-# its well in its middle (kept where it stood, it came 2 cm from the counter's end: the owner's, moved off its place)
+# the soup in its middle (kept where it stood, it came 2 cm from the counter's end: the owner's, moved off its place)
 WARMER_L, PREP_L = 1.4, 3.0
-WELL_X, WELL_R = 0.0, 0.4
 # (one counter, the two of them joined (the owner's, 2026-11-11: they're one): its body all in warmer.glb, from the warmer's left end to the
 # rice-ball counter's right, one top across both; the rice-ball counter's origin PREP_DX along it from the warmer's (Decor's PREP_AT), its
 # model only what stands on it)
@@ -126,21 +126,6 @@ def nori_sheet(n=128):
 # (plywood for the cupboards' insides: a paler, plainer grain than the hinoki, a little shade of age)
 ply = mix((0.62, 0.5, 0.36), (0.55, 0.43, 0.3), smooth(0.55, 1.0, np.sin((u * 22 + fbm(N, 2, 3, 3) * 1.4) * 2 * math.pi) * 0.5 + 0.5) * 0.7)
 ply = ply * (0.9 + 0.12 * fbm(N, 5, 5, 3))[..., None]
-# (a thermometer's face: cream, a scale round its top, a red needle at 70 or so)
-dn = 128
-yy, xx = np.mgrid[0:dn, 0:dn] / (dn - 1) * 2 - 1
-r = np.hypot(xx, yy)
-ang = np.arctan2(-yy, xx)
-dial = np.ones((dn, dn, 3)) * np.array(lin("#f2ead6"))
-ticks = (np.abs(r - 0.72) < 0.1) & (ang > 0.25) & (ang < math.pi - 0.25) & (np.mod(ang * 12 / math.pi, 1) < 0.35)
-dial[ticks] = lin("#2a2420")
-dial[(np.abs(r - 0.6) < 0.05) & (ang > 0.25) & (ang < 1.1)] = lin("#c0392b")
-na = 1.05
-along_n = xx * math.cos(na) + (-yy) * math.sin(na)
-across_n = -xx * math.sin(na) + (-yy) * math.cos(na)
-dial[(along_n > -0.05) & (along_n < 0.68) & (np.abs(across_n) < 0.04)] = lin("#b3241c")
-dial[r < 0.1] = lin("#2a2420")
-dial[r > 0.93] = lin("#7a6a58")
 
 
 def mats(pre):
@@ -160,10 +145,6 @@ M.update(mats("Warmer"))
 M.update({f"p_{k}": m for k, m in mats("Prep").items()})
 M.update({
     "well": pbr("WarmerWell", lin("#5a5f66"), rough=0.35, metal=0.6),
-    "glow": pbr("WarmerGlow", lin("#7a2a18"), emit=lin("#ff5a2a"), emit_strength=0.6),
-    "knob": pbr("WarmerKnob", lin("#2a2420"), rough=0.4),
-    "dial": pbr("WarmerDial", (1, 1, 1), tex=image("warmer_dial", dial.astype(np.float32)), rough=0.4),
-    "lamp": pbr("WarmerLamp", lin("#ff6a2a"), emit=lin("#ff6a2a"), emit_strength=2.0),
     "hinoki": pbr("PrepHinoki", (1, 1, 1), tex=image("prep_hinoki", np.clip(hin, 0, 1).astype(np.float32)), rough=0.55),
     "rice": pbr("PrepRice", lin("#f6f3ea"), rough=0.8),
     "nori": pbr("PrepNori", (1, 1, 1), tex=image("prep_nori", np.clip(nori_sheet(), 0, 1).astype(np.float32)), rough=0.6),
@@ -365,30 +346,6 @@ def counter(L, pre, doors, cx=0.0):
     return (body_, leaves) if pre == "Warmer" else body_
 
 
-# (what's kept in the rice-ball side's cupboard, painted (item 353, the owner's 「品質不OK」 with its doors open: plain white boxes with blue
-# slabs on, a stack of flat colours): one picture for them, one material)
-SA = Atlas("StoreAtlas", size=(1024, 512))
-for _k, _w, _h, _p in (("plastic", 2, 2, p_plastic), ("lid", 2, 2, p_lid), ("clothw", 2, 2, p_cloth),
-                       ("clothi", 2, 2, lambda w, h: p_cloth(w, h, base=(0.17, 0.25, 0.42), line=(0.9, 0.9, 0.86))),
-                       ("weave", 2, 2, p_weave), ("bento", 2, 2, p_bento), ("band", 2, 1, p_band), ("tape", 2, 1, p_tape)):
-    SA.put(_k, _w, _h, _p)
-SAM = SA.material(rough=0.6)
-
-
-def _facing(o, outward=True):
-    me = o.data
-    cx = sum(v.co.x for v in me.vertices) / len(me.vertices)
-    cy = sum(v.co.y for v in me.vertices) / len(me.vertices)
-    s_ = sum(p.normal.x * (p.center.x - cx) + p.normal.y * (p.center.y - cy) for p in me.polygons)
-    if (s_ > 0) != outward:
-        bm = bmesh.new()
-        bm.from_mesh(me)
-        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
-        bm.to_mesh(me)
-        bm.free()
-    return o
-
-
 T_ = 0.025       # the cupboards' boards
 STORES = []      # what's kept in them: joined into one node of its own (WarmerStores), ink round it as round the rest
 
@@ -468,27 +425,7 @@ def stores(inn, yf, ys, zb, zs):
     l, r = inn[1]
     put(box("trays", l + 0.04, l + 0.56, ys, ys + 0.16, zc - 0.2, zc + 0.17, "s_black", bev=0.008))
 
-    # (the rice-ball side's cupboard (item 353, the owner's 「品質不OK」 with its doors open): food tubs of milky plastic with blue lids, three
-    # to a stack, a strip of masking tape written on across each one's front; folded cloths, white with a blue stripe and indigo with a white
-    # one; on the shelf two zaru of woven bamboo, and the takeaway boxes, black with a red rim, a paper band round them. Each stacked right on
-    # the one under it (a hair apart), no two faces in one plane)
-    l, r = inn[2]
-    for n_, bx in enumerate((l + 0.06, l + 0.42)):
-        for q in range(3):
-            y_ = yf + q * 0.1145
-            put(SA.uv_to(boxed(f"food{n_}{q}", bx, bx + 0.3, y_ + 0.0005, y_ + 0.098, zc - 0.13, zc + 0.11, parts, SAM, bev=0.012, segs=2), "plastic"))
-            put(SA.uv_to(boxed(f"foodlid{n_}{q}", bx - 0.004, bx + 0.304, y_ + 0.098, y_ + 0.114, zc - 0.134, zc + 0.114, parts, SAM, bev=0.005, segs=2), "lid"))
-            put(SA.uv_to(boxed(f"foodtape{n_}{q}", bx + 0.09, bx + 0.21, y_ + 0.045, y_ + 0.075, zc + 0.1105, zc + 0.1125, parts, SAM), "tape"))
-    for q, key in enumerate(("clothw", "clothi", "clothw", "clothi")):
-        y_ = yf + q * 0.0385
-        put(SA.uv_to(boxed(f"cloth{q}", l + 0.84 + 0.006 * q, l + 1.12 + 0.006 * q, y_ + 0.0005, y_ + 0.038, zc - 0.1, zc + 0.12, parts, SAM, bev=0.012, segs=2), key))
-    for n_, bx in enumerate((l + 0.2, l + 0.56)):
-        put(SA.uv_to(_facing(turned(f"zaru{n_}", bx, ys + 0.0005, zc, [(0.11, 0.0), (0.15, 0.02), (0.17, 0.045), (0.175, 0.052), (0.168, 0.05),
-                                                                       (0.145, 0.028), (0.105, 0.008)], parts, SAM, segs=20, cap=True), True), "weave"))
-    for q in range(3):
-        put(SA.uv_to(boxed(f"takeaway{q}", l + 0.82, l + 1.14, ys + 0.0005 + q * 0.052, ys + 0.0505 + q * 0.052, zc - 0.13, zc + 0.11, parts, SAM,
-                           bev=0.006, segs=2), "bento"))
-    put(SA.uv_to(boxed("takeawayband", l + 0.875, l + 0.955, ys + 0.002, ys + 0.158, zc - 0.133, zc + 0.113, parts, SAM), "band"))
+    # (the rice-ball side's cupboard: one half of it cold since item 1972, what's in both halves blender/prepcare.py's CareCold and CareDry)
 
 
 def root_of(name, objs):
@@ -524,24 +461,6 @@ def clear():
 # ---------------------------------------------------------------------------------------------------- the soup counter
 JOINED_L = PREP_DX + PREP_L / 2 + WARMER_L / 2
 body, warmer_doors = counter(JOINED_L, "Warmer", 6, cx=-WARMER_L / 2 + JOINED_L / 2)
-wells = [disc("well", WELL_X, H + 0.002, 0.02, WELL_R, 0.006, "well", segs=24),
-         disc("glow", WELL_X, H + 0.005, 0.02, WELL_R * 0.8, 0.002, "glow", segs=24)]
-warmer_wells = join(wells, "WarmerWells")
-cy, cz = H - TT - 0.075, D / 2 - 0.04 + 0.012
-ctrl = [disc("knob", WELL_X - 0.14, cy, cz + 0.014, 0.028, 0.026, "knob", segs=12, facing="front"),
-        box("knobmark", WELL_X - 0.143, WELL_X - 0.137, cy, cy + 0.024, cz + 0.027, cz + 0.029, "brass"),
-        disc("dialrim", WELL_X, cy, cz + 0.006, 0.034, 0.01, "brass", segs=16, facing="front"),
-        disc("dial", WELL_X, cy, cz + 0.0115, 0.028, 0.001, "dial", segs=16, facing="front"),
-        disc("lamp", WELL_X + 0.12, cy, cz + 0.008, 0.013, 0.014, "lamp", segs=10, facing="front")]
-for o in ctrl:
-    if o.name.startswith("dial") and not o.name.startswith("dialrim"):
-        me = o.data
-        uvl = me.uv_layers.active or me.uv_layers.new()
-        for poly in me.polygons:
-            for li in poly.loop_indices:
-                co = me.vertices[me.loops[li].vertex_index].co
-                uvl.data[li].uv = ((co.x - o.location.x) / 0.056 + 0.5, (co.z - o.location.z) / 0.056 + 0.5)
-warmer_ctrl = join(ctrl, "WarmerControls")
 # (each one's UVs under one name before they're joined (item 353): the join keeps the first one's map and drops a differently named one's,
 # and the painted ones came out all one corner of their picture, grey)
 for _o in STORES:
@@ -549,10 +468,10 @@ for _o in STORES:
         _o.data.uv_layers[0].name = "UVMap"
         _o.data.uv_layers.active_index = 0
 warmer_stores = join(STORES, "WarmerStores")
-root = root_of("Warmer", [body, warmer_wells, warmer_ctrl, warmer_stores] + warmer_doors)
+root = root_of("Warmer", [body, warmer_stores] + warmer_doors)
 if PREVIEW:
     preview_cam()
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "warmer.glb"), os.path.join(PROJECT, "blender", "warmer.blend"),
+export_dish(root, parts + [root], os.path.join(MODELS, "warmer.glb"), os.path.join(PROJECT, "blender", "warmer.blend"),
             PREVIEW.replace(".png", "-warmer.png") if PREVIEW else None)
 
 # ---------------------------------------------------------------------------------------------------- the rice-ball counter
@@ -616,8 +535,8 @@ def p_amber(w, h):
 
 
 A = Atlas("PrepAtlas", (1024, 640))
-for key, w_, h_, painter in (("nori", 2, 2, p_nori), ("hinoki", 2, 2, p_hinoki), ("dish", 2, 2, p_dish), ("tenugui", 2, 2, p_fukin),
-                             ("bamboo", 2, 2, lambda w, h: bamboo_slats(w)), ("sasa", 2, 2, p_sasa), ("stoneware", 2, 2, p_stoneware),
+for key, w_, h_, painter in (("nori", 2, 2, p_nori), ("hinoki", 2, 2, p_hinoki), ("dish", 2, 2, p_dish),
+                             ("bamboo", 2, 2, lambda w, h: bamboo_slats(w)), ("stoneware", 2, 2, p_stoneware),
                              ("lacq", 1, 1, p_lacquer), ("lacqin", 1, 1, p_lacquer_black), ("water", 1, 1, p_water),
                              ("porcelain", 1, 1, p_porcelain), ("wood", 1, 1, p_wood), ("wrap", 1, 1, p_wrap), ("black", 1, 1, p_black),
                              ("oroshi", 1, 1, p_oroshi), ("steel", 1, 1, p_steel), ("bottle", 1, 1, p_bottle), ("amber", 1, 1, p_amber)):
@@ -661,7 +580,7 @@ def facing(o, outward=True, up=None):
 BZ0, BZ1 = -0.02, 0.40
 BZ = 0.22   # (the line the cook works along, the rice balls and the grater on it: Decor's PREP_BOARD_Z, PREP_GRATER_Z)
 made(boxed("board", BOARD_X - 0.21, BOARD_X + 0.21, H, H + 0.035, BZ0, BZ1, parts, AM, bev=0.006, segs=2), "hinoki")
-# (the row behind the board: the salt, the sesame and the three fillings, all at FZ; the back row behind them at the shelf's foot)
+# (the row behind the board: the salt and the sesame at FZ, the toppings' box (prepcare.py's CareTop) beside them; the back row behind them at the shelf's foot)
 FZ = -0.1
 
 # (the bowl of hand water (手水): a lacquered bowl on a foot ring, red without and black within, the water a little under its rim)
@@ -673,21 +592,12 @@ made(facing(turned("bowl", WX, H, WZ, [(r_ * WK, y_ * WK) for r_, y_ in [(0.068,
 made(facing(turned("bowlin", WX, H, WZ, [(r_ * WK, y_ * WK) for r_, y_ in [(0.117, 0.097), (0.114, 0.088), (0.1, 0.058), (0.082, 0.036),
                                                                          (0.06, 0.026)]], parts, AM, segs=20, cap=True, uv="cyl"), False), "lacqin")
 made(facing(turned("water", WX, H, WZ, [(0.104 * WK, 0.072 * WK)], parts, AM, segs=20, cap=True, uv="polar"), up=True), "water")
+# (its underside, within the foot ring: turned over to dry while the shop's shut (item 1972))
+made(facing(turned("bowlfoot", WX, H, WZ, [(0.0675 * WK, 0.009 * WK)], parts, AM, segs=20, cap=True, uv="polar"), up=False), "lacq")
 
-# (the fillings' dishes, sometsuke, for pickled plums, flaked salmon, kombu; behind the board in its row (FZ; item 1132: before it they were, at
-# the counter's front edge in the cook's way); a quarter bigger since items 1824 and 1831, for more in them: what's in them is stovefood.py's
-# FILLINGS, on their floor (DISH_UP over the counter))
-DISH = [(0.037, 0.0), (0.042, 0.0065), (0.0615, 0.0176), (0.0676, 0.0248), (0.0615, 0.0237), (0.0455, 0.0132), (0.0394, 0.0105)]
-for i, dx in enumerate((-0.145, 0.0, 0.145)):
-    made(facing(turned(f"dish{i}", BOARD_X + dx, H, FZ, DISH, parts, AM, segs=16, cap=True, uv="polar", R=0.069), True), "dish")
-
-# (behind the board: the rice paddle on its little rest, the pickled daikon's dish (stovefood.py's PICKLED); the pot of sesame behind the hand-water bowl (item 494:
-# clear of the shelf's middle post, its head 2 cm left of it))
-made(slab("paddlehandle", [(-0.12, -0.012), (0.02, -0.014), (0.02, 0.014), (-0.12, 0.012), (-0.126, 0.0)], H + 0.0005, 0.008, parts, AM,
-          x=BOARD_X - 0.15, z=-0.29), "bamboo")
-head = [(0.055 * math.cos(a), 0.046 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 18, endpoint=False)]
-made(slab("paddlehead", head, H + 0.0005, 0.0095, parts, AM, x=BOARD_X - 0.15 + 0.064, z=-0.29), "bamboo")
-made(facing(turned("pickledish", BOARD_X + 0.13, H, -0.32, DISH, parts, AM, segs=16, cap=True, uv="polar", R=0.069), True), "dish")
+# (item 1972, the owner's 「請看一下料理台桌，不能這樣! 而且都沒人在，食材就這樣裸露。」: the fillings' dishes and the pickles', the paddle on its rest, the folded
+# tenugui, the open tray of finished rice balls, the garnishes' bowl and plate that stood here are gone: the food is in lidded boxes, the paddle in its
+# crock, the cloth on a rail, all of them blender/prepcare.py's)
 # (item 1132: the sesame and the salt in the mise en place's row behind the water bowl, side by side (they stood at the shelf's foot, apart))
 SEX, SAX = BOARD_X - 0.28, BOARD_X - 0.38
 made(facing(turned("sesamepot", SEX, H, FZ, [(0.025, 0.0), (0.03, 0.006), (0.034, 0.025), (0.033, 0.048), (0.027, 0.062),
@@ -696,77 +606,24 @@ made(facing(turned("sesamelid", SEX, H, FZ, [(0.0285, 0.067), (0.03, 0.072), (0.
                    segs=16, cap=True, uv="cyl"), True), "wood")
 made(facing(turned("sesameknob", SEX, H, FZ, [(0.006, 0.0792), (0.0075, 0.084), (0.005, 0.088)], parts, AM, segs=8, cap=True), True), "wood")
 
-# (a folded tenugui, its indigo dots, before the water bowl at the board's left, its front in line with the board's (item 1132))
-made(boxed("towel", BOARD_X - 0.42, BOARD_X - 0.26, H, H + 0.034, BZ1 - 0.12, BZ1, parts, AM, bev=0.011, segs=2), "tenugui")
-
-# (the box of nori sheets, black lacquer, its lid slid back off half of it; the box of food wrap behind it; the little porcelain salt pot)
-NX0, NX1, NZ0, NZ1 = BOARD_X + 0.25, BOARD_X + 0.47, -0.33, -0.12
-made(boxed("noribox", NX0, NX1, H, H + 0.055, NZ0, NZ1, parts, AM, bev=0.004), "black")
-made(boxed("norisheets", NX0 + 0.012, NX1 - 0.012, H + 0.0552, H + 0.0585, NZ0 + 0.136, NZ1 - 0.012, parts, AM), "nori")
-made(boxed("norilid", NX0 - 0.004, NX1 + 0.004, H + 0.0552, H + 0.0672, NZ0 - 0.004, NZ0 + 0.13, parts, AM, bev=0.004), "black")
+# (the box of nori sheets, black lacquer, past the rice balls' case since item 1972; its lid, slid back off half of it as he works and shut after, prepcare.py's
+# CareNoriLid; the box of food wrap behind it; the little porcelain salt pot)
+NX0, NX1, NZ0, NZ1 = 1.05, 1.27, -0.33, -0.12
+for nm, a0, a1, b0, b1 in (("noriboxf", NX0, NX1, NZ1 - 0.008, NZ1), ("noriboxb", NX0, NX1, NZ0, NZ0 + 0.008),
+                          ("noriboxl", NX0, NX0 + 0.008, NZ0 + 0.008, NZ1 - 0.008), ("noriboxr", NX1 - 0.008, NX1, NZ0 + 0.008, NZ1 - 0.008)):
+    made(boxed(nm, a0, a1, H, H + 0.055, b0, b1, parts, AM), "black")
+made(boxed("norisheets", NX0 + 0.0095, NX1 - 0.0095, H + 0.002, H + 0.046, NZ0 + 0.0095, NZ1 - 0.0095, parts, AM), "nori")
 made(facing(turned("salt", SAX, H, FZ, [(0.026, 0.0), (0.033, 0.01), (0.036, 0.045), (0.03, 0.064), (0.031, 0.07)], parts, AM,
                    segs=16, cap=False), True), "porcelain")
 made(facing(turned("saltlid", SAX, H, FZ, [(0.0335, 0.0695), (0.034, 0.074), (0.026, 0.08), (0.012, 0.083)], parts, AM,
                    segs=16, cap=True), True), "porcelain")
 
-# (the bamboo tray of finished rice balls at the right end: its floor and four low walls, eased; bamboo leaves laid on it under them; the rice
-# balls Decor's, stovefood.py's PrepBall, as many as the tray holds (game/rice's TRAY_MAX: item 129))
-# (turned to run front to back beside the board (item 494), the three in a row toward the cook, the nori's box behind it; as wide as a rice ball
-# of the size it's served wants since item 1831: 22 cm it was)
-TX0, TX1, TZ0, TZ1 = BOARD_X + 0.24, BOARD_X + 0.49, -0.08, BZ1
-made(boxed("trayfloor", TX0, TX1, H, H + 0.008, TZ0, TZ1, parts, AM, bev=0.002), "bamboo")
-for nm, a0, a1, b0, b1 in (("traywallb", TX0, TX1, TZ0, TZ0 + 0.012), ("traywallf", TX0, TX1, TZ1 - 0.012, TZ1),
-                          ("traywalll", TX0, TX0 + 0.012, TZ0 + 0.012, TZ1 - 0.012), ("traywallr", TX1 - 0.012, TX1, TZ0 + 0.012, TZ1 - 0.012)):
-    made(boxed(nm, a0, a1, H + 0.008, H + 0.045, b0, b1, parts, AM, bev=0.003), "bamboo")
-
-
-def sasa(name, lx, y, lz, ang, L_=0.24, W_=0.07):
-    """a bamboo leaf laid down (item 353: they were six-sided plates and read as cucumbers): long and pointed, folded a little along its
-    midrib, arched along its length; u along it, v across it (its picture's midrib down the middle)"""
-    bm = bmesh.new()
-    st = 10
-    rows = []
-    for k in range(st + 1):
-        t = k / st
-        wd = (W_ / 2) * (math.sin(math.pi * min(1.0, 0.04 + t * 0.96)) ** 0.8)
-        arch = 0.004 * math.sin(math.pi * t)
-        px = (t - 0.5) * L_
-        row_ = []
-        for s_ in (-1, 0, 1):
-            pz = s_ * wd
-            hy = y + arch + (0.0025 if s_ == 0 else 0.0)
-            row_.append(bm.verts.new(P(lx + px * math.cos(ang) - pz * math.sin(ang), hy, lz + px * math.sin(ang) + pz * math.cos(ang))))
-        rows.append((t, wd, row_))
-    for (t0, w0, r0), (t1, w1, r1) in zip(rows, rows[1:]):
-        bm.faces.new((r0[0], r1[0], r1[1], r0[1]))
-        bm.faces.new((r0[1], r1[1], r1[2], r0[2]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    uvl = bm.loops.layers.uv.new("UVMap")
-    for t, wd, row_ in rows:
-        for s_, vt in zip((-1, 0, 1), row_):
-            for lp in vt.link_loops:
-                lp[uvl].uv = (t, 0.5 + s_ * 0.5 * (wd / (W_ / 2) if W_ else 0))
-    o = _obj(bm, name, parts, AM, smooth_shade=True)
-    facing(o, up=True)
-    return made(o, "sasa")
-
-
-# (one under each rice ball, 15 cm apart (item 1142: as before item 1132, the rice balls their size again); Decor's PREP_TRAY)
-ONI_Z = [TZ0 + 0.09 + k * 0.15 for k in range(3)]
-for k in range(3):
-    sasa(f"sasa{k}", (TX0 + TX1) / 2, H + 0.0095 + 0.0006 * k, ONI_Z[k], (k - 1) * 0.15, L_=0.2)
 # ---- (item 392) the prep station's other things
-# (the garnishes: a ceramic grater, the bowl for what's grated, the plate for the lemon and the sudachi; at the counter's right end past the rice
-# balls' things since item 494 (they were between the cooker and the hand-water bowl, where the fryer is); in the counter's rows as the rest
-# (item 1132): the grater at the front (GZ, the board's middle row), the bowl and the plate behind in the mise en place's row. The half daikon by
-# the grater, the grated daikon and the citrus: stovefood.py's (GRATED, CITRUS; PrepRadish Decor's), the bowl and the plate as big as they want)
-GX, GZ = 1.22, BZ
-made(slab("grater", [(0.055 * math.cos(a), 0.095 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 16, endpoint=False)], H, 0.012, parts, AM,
+# (the garnishes' ceramic grater, at the counter's right end past the rice balls' things since item 494, in the counter's front row (GZ, the board's middle)
+# since item 1132; on the enamel tray (prepcare.py's CareTray) with the half daikon since item 1972, on its floor (TRAY_UP))
+GX, GZ, TRAY_UP = 1.258, BZ, 0.0035
+made(slab("grater", [(0.055 * math.cos(a), 0.095 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 16, endpoint=False)], H + TRAY_UP, 0.012, parts, AM,
           x=GX, z=GZ), "oroshi")
-made(facing(turned("oroshibowl", GX - 0.09, H, FZ, [(0.034, 0.0), (0.041, 0.0075), (0.058, 0.025), (0.0648, 0.045), (0.0608, 0.046), (0.0554, 0.0375),
-                                                  (0.05, 0.03)], parts, AM, segs=16, cap=True, uv="polar", R=0.066), True), "dish")
-made(facing(turned("citrusdish", GX + 0.09, H, FZ, [(0.047, 0.0), (0.052, 0.005), (0.08, 0.0095), (0.093, 0.019), (0.095, 0.0225), (0.09, 0.0215),
-                                                  (0.077, 0.0125), (0.07, 0.0115)], parts, AM, segs=16, cap=True, uv="polar", R=0.097), True), "dish")
 
 # (a knife laid along the back of the hinoki board, its blade toward the rice balls' side, its handle off to the right)
 blade = [(-0.11, 0.0), (0.06, 0.0), (0.075, 0.004), (0.075, 0.02), (-0.06, 0.02), (-0.1, 0.012)]
@@ -825,6 +682,6 @@ for k, xx in enumerate((-0.25, -0.13)):
 root = root_of("PrepCounter", set_)
 if PREVIEW:
     preview_cam()
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "prepCounter.glb"), os.path.join(PROJECT, "blender", "prepcounter.blend"),
+export_dish(root, parts + [root], os.path.join(MODELS, "prepCounter.glb"), os.path.join(PROJECT, "blender", "prepcounter.blend"),
             PREVIEW.replace(".png", "-prep.png") if PREVIEW else None)
 print("WARMER_DONE")

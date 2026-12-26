@@ -122,7 +122,7 @@ type SceneProps = {
   view: ViewId
   /** a view chosen from its numbered marker in edit mode */
   onView: (v: ViewId) => void
-  onNotice: (what: 'notCooked' | 'burnt' | 'waste' | 'fireFull' | 'offTable' | 'heapFull' | 'needSkewer' | 'binBurnt') => void
+  onNotice: (what: 'notCooked' | 'burnt' | 'waste' | 'fireFull' | 'offTable' | 'heapFull' | 'needSkewer' | 'binBurnt' | 'coldCoal') => void
   lang: Lang
   chefOf: (dishId: string) => Chef
   crowdOf: (dishId: string) => number
@@ -1267,15 +1267,16 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
                     // (who plates at the pass, fetching its plates from the racks, and keeps the fire: the third cook; with none, the second (hired,
                     // or the shop's own), between his rounds of the orders: the owner's at the fire, taking things on and off it)
                     // (item 1393: those of them in (handover's kitchenNow); one off today till they set off, taking nothing more on)
-                    const m: CrewMember & { off?: boolean } = platerOf<CrewMember & { off?: boolean }>(kitchenNow(crewOf(dish.id)), HOUSE_CHEF)
-                    return { id: m.id, role: m.role as 'chef' | 'sous', look: m.look, off: !!m.off }
+                    // (item 1975: nor one about to change over to the kitchen's other job)
+                    const m: CrewMember & { off?: boolean; turns?: boolean } = platerOf<CrewMember & { off?: boolean; turns?: boolean }>(kitchenNow(crewOf(dish.id)), HOUSE_CHEF)
+                    return { id: m.id, role: m.role as 'chef' | 'sous', look: m.look, off: !!m.off || !!m.turns }
                   })() : null}
                   stocker={dish.roast && (ai || prep) ? crewOf(dish.id).find((w) => w.role === 'stock') ?? null : null}
                   helper={dish.roast && (ai || prep) ? (() => {
                     // (item 845: with a third cook at the plating, the second (hired, or the shop's own) lent the floor a hand between his rounds;
                     // item 1525: the third cook; item 1902: the second again, clearing the places too)
-                    const m = helperOf<CrewMember & { off?: boolean }>(kitchenNow(crewOf(dish.id)))
-                    return m && !m.off ? { id: m.id, role: m.role as 'chef' | 'sous', look: m.look } : null
+                    const m = helperOf<CrewMember & { off?: boolean; turns?: boolean }>(kitchenNow(crewOf(dish.id)))
+                    return m && !m.off && !m.turns ? { id: m.id, role: m.role as 'chef' | 'sous', look: m.look } : null
                   })() : null}
                   mark={dish.roast ? '火鉢' : '食堂'}
                   top={dish.roast ? BAR_TOP : 0.465} counters={dish.roast ? GRILL_COUNTERS : undefined} scale={dish.roast ? GRILL_SCALE : 1} offset={dish.roast ? GRILL_OFFSET : undefined}
@@ -1295,7 +1296,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
               {models(dish.model)}
               {/* toon ramps blow out easily, so the firelight stays modest */}
               {/* (the flames from the salt bed's surface up through the charcoal stood round them, licking out over its top) */}
-              {dish.heat === 'fire' && <group position={dish.roast ? [KITCHEN_AT.x, PIT_LIFT + 0.19, KITCHEN_AT.z] : undefined}><Fire width={0.5} height={0.75} baseIntensity={look.fire} level={fire} /></group>}
+              {dish.heat === 'fire' && <group position={dish.roast ? [KITCHEN_AT.x, PIT_LIFT + 0.19, KITCHEN_AT.z] : undefined}><Fire width={0.5} height={0.75} baseIntensity={look.fire} level={heat} /></group>}
               <group position={dish.roast ? [KITCHEN_AT.x, PIT_LIFT, KITCHEN_AT.z] : undefined}>
               {dish.smoke && (
                 // same white puffs as the soup steam, just taller and slower

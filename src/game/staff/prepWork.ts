@@ -174,7 +174,7 @@ function bare(o: PrepNow) {
 }
 /** the knife in his hand over the food, as it cuts */
 function inHand(o: PrepNow) { const kn = o.knife; kn.k = 1; kn.yaw = BLADE_YAW; kn.tip = KNIFE.tip; kn.roll = kn.low = 0; o.lies = false }
-/** ... held off, up over `x`; `off` of the way up and out to his right, clear of his other hand and over the rice balls on the tray there */
+/** ... held off, up over `x`; `off` of the way up and out to his right, clear of his other hand and over the rice balls' case there */
 function held(o: PrepNow, x: number, up: number, off: number) {
   const p = blade(o.right, x, up)
   p.x -= 0.095 * off * off; p.y += 0.1 * off * (2 - off); p.z -= 0.006 * off
@@ -207,8 +207,8 @@ function back(o: PrepNow, k: number, x: number, up: number, to: Place) {
   if (k < LAID) knifeFrom(o, 1 - k / LAID, x, up); else go(o.right, overKnife(S1), to, (k - LAID) / (1 - LAID), 0.07)
 }
 /** how much over a straight way his left hand goes between the board and his side: over the rim of the bowl of hand water on his left, what's in his hand with it; how much
- * out of it, round his bowed face; and his right, over the rice ball at the tray's near end */
-const OVER_RIM = 0.09, ROUND_FACE = 0.07, OVER_TRAY = 0.13
+ * out of it, round his bowed face; and his right, over the near end of the case the rice balls stand in (item 1972; a tray before) */
+const OVER_RIM = 0.09, ROUND_FACE = 0.07, OVER_TRAY = 0.155
 /** his left hand down to his side for something and up with it to `to`: down there by `down` of the way (from `from`; there already, if none). Whether it has it by now */
 function fetch(o: PrepNow, k: number, from: Place | null, to: Place, down: number): boolean {
   side(S1, 1)
@@ -382,8 +382,8 @@ function pressing(o: PrepNow, u: number, z: number) {
 }
 /** his right hand over the bowl, letting go what's in it */
 const overBowl = (p: Place) => put(p, BOWL_AT.x - 0.014, BOARD_Y + PREP_BOWL.high + PALM + 0.012, BOWL_AT.z)
-/** a round of the batter (s); how far out he goes round it; the way the chopsticks come up out of it to his hand, how long they are (people/cookingSticks: up past the rice balls
- * on the tray); out from under the counter with them by GOT s, off back there with them the last of it (s) */
+/** a round of the batter (s); how far out he goes round it; the way the chopsticks come up out of it to his hand, how long they are (people/cookingSticks: up past the rice balls'
+ * case); out from under the counter with them by GOT s, off back there with them the last of it (s) */
 const STIR = { s: 0.42, r: 0.021, x: -0.11, y: 0.15, z: 0.07, got: 0.62, off: 0.45 } as const
 
 function tempura(o: PrepNow, n: number, plan: readonly PrepPart[], i: number, t: number) {

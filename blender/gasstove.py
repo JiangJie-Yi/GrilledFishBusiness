@@ -1,14 +1,14 @@
 """The work counter's gas stove and its pans (gasStove.glb; item 461, the owner's, 2026-11-21: 「電鍋往左移，右邊加一個瓦斯爐灶，用平底鍋
-來煎料。」「需要蛋有蛋料理，蛋花湯、玉子燒、蛋包飯等等..」): a one-burner cassette gas stove (カセットコンロ), as a small kitchen's counter
-has, its gas can under the lid at its right (the counter left room for one burner only, between the rice cooker moved left and the rice-ball
-things: a two-burner's 81 cm, scaled as the cooker is, ran over them), the frying pan on it; the square copper tamagoyaki pan hung by it.
+來煎料。」「需要蛋有蛋料理，蛋花湯、玉子燒、蛋包飯等等..」): a one-burner gas hob (the counter left room for one burner only, between the rice
+cooker moved left and the rice-ball things: a two-burner's 81 cm, scaled as the cooker is, ran over them), the frying pan on it; the square copper
+tamagoyaki pan hung by it. (Item 1970, the owner's 「將湯鍋改成瓦斯爐，油炸台也是用瓦斯」: on the town gas as well, no can of its own any more: a
+stainless hob dropped into the counter, a cast-iron burner and claws like the soup pot's ring (gasfit, gaspic), its knob on a plate at its right.)
 
 Nodes (each its own, for the game to work):
-- "GasStove": the stove: its cream enamel body with its edges rounded, its charcoal top plate, the two burners' steel caps, the black cast
-  iron pan supports (a ring and four prongs each), the front panel's strip; still.
-- "StoveKnob0": the knob on its front, its axis at its origin (turned as the burner's lit).
-- "StoveFlame0": the blue flames round the burner's cap, their origin at the cap's middle (shown, flickered and turned down by the game;
-  small when off).
+- "HobTray", "HobPlate", "HobSpark": the stainless, still; "HobRing", "HobCap", "HobBase", "HobGrate", "HobClaw0-4": the cast iron, still.
+- "StoveKnob0": the knob on the plate at its right, its axis at its origin (turned as the burner's lit).
+- "StoveFlame0": the blue flames round the burner's head, out from under the pan's edge and up its side, their origin at the head's middle (shown,
+  flickered and turned down by the game; small when off).
 - "FryPan": the frying pan, its bottom's middle at its origin, resting on the burner's supports; its handle out to the left.
 - "EggPan": the tamagoyaki pan (玉子焼き器), square, copper outside, tinned inside, its wooden handle toward the front; its bottom's middle
   at its origin (the game hangs it, and sets it on the burner for a tamagoyaki).
@@ -23,7 +23,7 @@ foot's middle at the origin.
 Low-poly (docs/MODELING.md): rounds at most 24 sides, ends laddered, about 800 triangles all told (the frying pan 250, the tamagoyaki pan 70).
 
 Run:
-    blender -b --factory-startup --python blender/gasstove.py -- <project path> [preview.png]
+    blender -b --factory-startup --python blender/gasstove.py -- <project path> [preview.png] [out.glb]
 """
 import math
 import os
@@ -31,14 +31,19 @@ import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
+from atlas_kit import Atlas  # noqa: E402
+import gasfit  # noqa: E402
+import gaspic  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PREVIEW = argv[1] if len(argv) > 1 else None
+PREVIEW = argv[1] if len(argv) > 1 and argv[1] != "-" else None
+OUT = argv[2] if len(argv) > 2 else os.path.join(PROJECT, "public", "models", "gasStove.glb")
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
@@ -53,13 +58,8 @@ def lin(hexs):
 
 
 M = {
-    "enamel": pbr("StoveEnamel", lin("#ece7dc"), rough=0.45),
-    "top": pbr("StoveTop", lin("#2b2d31"), rough=0.35),
     "steel": pbr("StoveSteel", lin("#b8bbbf"), rough=0.3, metal=0.8),
     "iron": pbr("StoveIron", lin("#1d1d1f"), rough=0.7),
-    "knob": pbr("StoveKnob", lin("#222225"), rough=0.4),
-    "mark": pbr("StoveMark", lin("#d8463a"), rough=0.5),
-    "flame": pbr("StoveFlame", lin("#4f8cff"), rough=1.0, emit=lin("#5f9cff"), emit_strength=2.0),
     "pan": pbr("PanNonstick", lin("#2c2c30"), rough=0.45),
     "panin": pbr("PanInside", lin("#3d3d42"), rough=0.35),
     "bakelite": pbr("PanHandle", lin("#1f1c1a"), rough=0.5),
@@ -71,12 +71,12 @@ M = {
 # ---- the measures
 W, D, H = 0.34, 0.28, 0.085                 # (the body)
 TOP_Y = H + 0.004                           # (the top plate's face)
-BURN_X, BURN_Z = 0.05, -0.006               # (the burner: left of the middle (as -BURN_X), the can's lid at the right)
+BURN_X, BURN_Z = 0.05, -0.006               # (the burner: left of the middle (as -BURN_X), the knob's plate at the right)
 CAP_R, CAP_H = 0.038, 0.014
 REST_Y = TOP_Y + 0.036                      # (the pan supports' tops: where a pan's bottom rests)
-# (let into the counter (item 513, the owner's 「瓦斯爐與油炸的爐是鑲嵌在料理臺的」): the stove's body sunk this far into a hole cut for it in
-# the counter's top (blender/warmer.py's STOVE_HOLE), its top plate 1.2 cm over the counter; its knob on top now, its front panel under
-# the counter; what stands by it on the counter (StoveTools, SoupPot) at the counter's own height still)
+# (let into the counter (item 513, the owner's 「瓦斯爐與油炸的爐是鑲嵌在料理臺的」): the hole cut for it in the counter's top (blender/warmer.py's
+# STOVE_HOLE), the hob's rim over the hole's edge; the measures above from the stove's old foot, this far under the counter's top; what stands by it on the
+# counter (StoveTools, SoupPot) at the counter's own height)
 SINK = TOP_Y - 0.012
 parts = []
 
@@ -107,18 +107,6 @@ def box(bm, lo, hi, mi=0):
     return vs
 
 
-def rounded_box(name, lo, hi, r, mats):
-    """a box with its upright edges and its top's edges rounded (two steps), its top in mats[0], the rest in mats[1]"""
-    bm = bmesh.new()
-    box(bm, lo, hi)
-    bmesh.ops.bevel(bm, geom=[e for e in bm.edges if not all(abs(v.co.z - P(0, lo[1], 0).z) < 1e-6 for v in e.verts)], offset=r, segments=2,
-                    profile=0.5, affect='EDGES')
-    top = max(v.co.z for v in bm.verts)
-    for f in bm.faces:
-        f.material_index = 0 if all(abs(v.co.z - top) < 1e-6 for v in f.verts) else 1
-    return obj_of(name, bm, mats)
-
-
 def lathe(bm, cx, cz, prof, segs, mi=0, shut=(True, False)):
     """turned round the upright through (cx, cz): `prof` (radius, height) from the foot up; its ends shut by ladders where asked"""
     rings = [[bm.verts.new(P(cx + r * math.cos(2 * math.pi * k / segs), h, cz + r * math.sin(2 * math.pi * k / segs))) for k in range(segs)] for r, h in prof]
@@ -135,97 +123,134 @@ def lathe(bm, cx, cz, prof, segs, mi=0, shut=(True, False)):
     return rings
 
 
-# ---- the stove: its body (cream enamel, the top's edges rounded), its charcoal top plate a little proud and in from the edges, the
-# panel strip along its front under the knobs, the burners' steel caps, the black pan supports
-body = rounded_box("sb", (-W / 2, 0, -D / 2), (W / 2, H, D / 2), 0.012, [M["enamel"], M["enamel"]])
-bm = bmesh.new()
-box(bm, (-W / 2 + 0.014, H - 0.002, -D / 2 + 0.014), (W / 2 - 0.11, TOP_Y, D / 2 - 0.04))
-# (the gas can's lid along its right, a little higher, its catch at the front)
-box(bm, (W / 2 - 0.1, H - 0.002, -D / 2 + 0.01), (W / 2 - 0.012, H + 0.01, D / 2 - 0.012))
-plate = obj_of("st", bm, M["top"])
-caps = []
-for k, sd in enumerate((-1,)):
+# ---- the hob (item 1970): its picture (the tray with its stain and the plate with the knob's scale on it, the iron, the ring's ports, brass, the knob)
+PLATE = (0.086, 0.232)                       # (the knob's plate, across and along, its middle at PLATE_AT)
+PLATE_AT = (W / 2 - 0.054, 0.0)
+KNOB_Z = D / 2 - 0.07
+
+
+def p_hob(w, h):
+    """the stainless tray from above: brushed across it, its rim lit, a straw and blue stain round the burner"""
+    u, v = grid01(w)
+    col = gaspic.brushed(w)
+    x, z = (u - 0.5) * 0.352, (0.5 - v) * 0.292
+    d = np.hypot(x + BURN_X, z - BURN_Z) + (fbm(w, 5, 5, 3) - 0.5) * 0.01
+    col = mix(col, (0.72, 0.6, 0.42), np.exp(-((d - 0.118) / 0.008) ** 2) * 0.4)
+    col = mix(col, (0.45, 0.47, 0.62), np.exp(-((d - 0.104) / 0.008) ** 2) * 0.36)
+    col = mix(col, (0.46, 0.45, 0.44), smooth(0.1, 0.075, d) * 0.55)
+    e = np.minimum(np.minimum(u * 0.352, (1 - u) * 0.352), np.minimum(v * 0.292, (1 - v) * 0.292))
+    col = mix(col, (0.93, 0.94, 0.95), np.exp(-((e - 0.006) / 0.0022) ** 2) * 0.7)
+    return mix(col, (0.44, 0.45, 0.47), np.exp(-((e - 0.0175) / 0.0035) ** 2) * 0.6)
+
+
+def p_plate(w, h):
+    """the knob's plate from above (its picture's upper end the back): brushed along it, the knob's scale round where it stands: a dot, shut; then round from a little
+    flame to a big one, a wedge widening between them; the sparker's sign further back"""
+    u, v = grid01(w)
+    col = np.transpose(gaspic.brushed(w, (0.8, 0.81, 0.82)), (1, 0, 2))
+    x, z = (u - 0.5) * PLATE[0], (0.5 - v) * PLATE[1]
+    dz, dx = z - KNOB_Z, x
+    r, a = np.hypot(dx, dz), np.arctan2(dx, -dz)                    # (0 straight back, clockwise from above)
+    ink = np.zeros_like(u)
+    # (the wedge: from a sixth of a turn round to nearly a half, widening)
+    k = np.clip((a - 0.55) / 1.75, 0, 1)
+    ink = np.maximum(ink, smooth(0.0007, 0.0, np.abs(r - 0.0325) - 0.0005 - 0.0026 * k) * (a > 0.55) * (a < 2.3))
+    ink = np.maximum(ink, smooth(0.0007, 0.0, np.hypot(dx, dz + 0.0325) - 0.0026))
+    red = smooth(0.0007, 0.0, np.hypot(dx, dz + 0.0325) - 0.0026)
+
+    def tongue(cx, cz, s):
+        """a flame's mark, `s` high"""
+        ex, ey = (dx - cx) / s, -(dz - cz) / s
+        half = 0.36 * np.sqrt(np.clip(1 - np.clip(ey, 0, 1), 0, 1)) * np.sqrt(np.clip(ey * 3 + 0.25, 0, 1))
+        return smooth(0.06, -0.02, np.abs(ex) - half) * (ey > -0.05) * (ey < 1)
+
+    ink = np.maximum(ink, tongue(0.0155, -0.036, 0.008))
+    ink = np.maximum(ink, tongue(0.027, 0.029, 0.012))
+    ink = np.maximum(ink, tongue(0.0, -0.118, 0.026) * (1 - tongue(0.0, -0.118, 0.013)))
+    col = mix(col, (0.14, 0.14, 0.16), np.clip(ink, 0, 1))
+    col = mix(col, (0.75, 0.12, 0.08), np.clip(red, 0, 1))
+    e = np.minimum(np.minimum(u * PLATE[0], (1 - u) * PLATE[0]), np.minimum(v * PLATE[1], (1 - v) * PLATE[1]))
+    return mix(col, (0.94, 0.95, 0.96), np.exp(-((e - 0.0035) / 0.0016) ** 2) * 0.65)
+
+
+HOB = Atlas("StoveHobPic", (512, 512), unit=64)
+for key, w_, h_, paint in (("hob", 4, 4, p_hob), ("plate", 3, 8, p_plate), ("ring", 4, 1, gaspic.p_ring), ("iron", 2, 2, gaspic.p_iron), ("brass", 1, 1, gaspic.p_brass),
+                           ("knob", 1, 1, gaspic.p_knob)):
+    HOB.put(key, w_, h_, paint)
+hob_pic = image("stovehob", HOB.px)
+IRONPIC = pbr("HobIron", (1, 1, 1), tex=hob_pic, rough=0.7)
+METALPIC = pbr("HobMetal", (1, 1, 1), tex=hob_pic, rough=0.35, metal=0.7)
+fl_rgb, fl_a = gaspic.flames(rng=461)
+FLAME = pbr("StoveFlame", (1, 1, 1), tex=image("stoveflame", fl_rgb, alpha=fl_a), rough=1.0, blend=True)
+
+
+def hob(o, key):
+    HOB.uv_to(o, key)
+    parts.append(o)
+    return o
+
+
+BX, BZ, UP = -BURN_X, BURN_Z, REST_Y - SINK      # (the burner's middle; the claws' tops over the counter: where a pan's bottom rests)
+hob(gasfit.pressed("HobTray", [(0.346, 0.286, 0.022, 0.0), (0.352, 0.292, 0.024, 0.002), (0.352, 0.292, 0.024, 0.0065), (0.346, 0.286, 0.022, 0.009), (0.332, 0.272, 0.018, 0.0085),
+                               (0.314, 0.254, 0.014, 0.004)], METALPIC, steps=3, facing="y"), "hob")
+hob(gasfit.pressed("HobPlate", [(PLATE[0] - 0.004, PLATE[1] - 0.004, 0.009, 0.0035), (PLATE[0], PLATE[1], 0.01, 0.006), (PLATE[0], PLATE[1], 0.01, 0.013),
+                                (PLATE[0] - 0.006, PLATE[1] - 0.006, 0.008, 0.016)], METALPIC, at=(PLATE_AT[0], 0.0, PLATE_AT[1]), steps=2, facing="y"), "plate")
+# (the burner: its mixing bowl, its head with the ports round its top's edge, its cap)
+hob(gasfit.turned("HobBase", [(0.05, 0.004), (0.054, 0.007), (0.052, 0.014), (0.036, 0.0165)], 16, IRONPIC, at=(BX, 0, BZ), cap0=False, cap1=False), "iron")
+hob(gasfit.turned("HobRing", [(0.034, 0.0155), (0.044, 0.018), (0.0455, 0.0255), (0.041, 0.0315), (0.032, 0.0325), (0.03, 0.03)], 20, IRONPIC, at=(BX, 0, BZ), cap0=False, cap1=False, sharp=50), "ring")
+hob(gasfit.turned("HobCap", [(0.031, 0.03), (0.031, 0.034), (0.026, 0.0365), (0.012, 0.0375)], 12, IRONPIC, at=(BX, 0, BZ), cap0=False), "iron")
+hob(gasfit.turned("HobSpark", [(0.004, 0.004), (0.004, 0.022), (0.0024, 0.024), (0.0024, 0.029)], 6, METALPIC, at=(BX + 0.036, 0, BZ + 0.047)), "brass")
+# (the claws: five of them, as a goshi's (五徳) are, on a ring)
+GR = 0.112
+hob(gasfit.tube("HobGrate", [(BX + GR * math.cos(2 * math.pi * k / 20), 0.019, BZ + GR * math.sin(2 * math.pi * k / 20)) for k in range(21)], 0.0045, 6, IRONPIC, uv_len=0.75), "iron")
+for k in range(5):
+    at = math.pi / 2 + (k + 0.5) * 2 * math.pi / 5
+    st = [(0.123, 0.0045, 0.0385), (0.1185, 0.0045, UP - 0.001), (0.112, 0.008, UP), (0.1, 0.027, UP), (0.066, 0.033, UP), (0.056, 0.036, UP - 0.003)]
+    ca, sa = math.cos(at), math.sin(at)
     bm = bmesh.new()
-    lathe(bm, sd * BURN_X, BURN_Z, [(CAP_R + 0.012, TOP_Y - 0.002), (CAP_R + 0.012, TOP_Y + 0.004), (CAP_R, TOP_Y + 0.006),
-                                     (CAP_R, TOP_Y + CAP_H), (CAP_R - 0.006, TOP_Y + CAP_H + 0.003)], 16, shut=(False, True))
-    caps.append(obj_of(f"sc{k}", bm, M["steel"]))
-# (the pan supports: a ring of ten round the burner, four prongs across it to the pan's rest)
-grates = []
-for k, sd in enumerate((-1,)):
-    bm = bmesh.new()
-    cx, cz, n, R, t = sd * BURN_X, BURN_Z, 10, 0.1, 0.008
-    ring = [[bm.verts.new(P(cx + (R + dr) * math.cos(2 * math.pi * i / n), y, cz + (R + dr) * math.sin(2 * math.pi * i / n))) for (dr, y) in
-             ((-t / 2, TOP_Y), (t / 2, TOP_Y), (t / 2, TOP_Y + 0.012), (-t / 2, TOP_Y + 0.012))] for i in range(n)]
-    for i in range(n):
-        a, b_ = ring[i], ring[(i + 1) % n]
+    uvl = bm.loops.layers.uv.new("UVMap")
+    rows = [[bm.verts.new(P(BX + r * ca - sd * 0.0036 * sa, y, BZ + r * sa + sd * 0.0036 * ca)) for sd, y in ((-1, lo), (1, lo), (1, hi), (-1, hi))] for r, lo, hi in st]
+    for a, b_ in zip(rows, rows[1:]):
         for j in range(4):
-            bm.faces.new((a[j], b_[j], b_[(j + 1) % 4], a[(j + 1) % 4]))
-    for q in range(4):
-        ang = math.pi / 4 + q * math.pi / 2
-        c_, s_ = math.cos(ang), math.sin(ang)
-        r0, r1 = 0.05, R + 0.004
-        # (a prong: a bar from near the cap out over the ring, its top the rest)
-        pts = []
-        for r_ in (r0, r1):
-            for w_ in (-t / 2, t / 2):
-                for y_ in (TOP_Y + 0.004, REST_Y):
-                    pts.append(bm.verts.new(P(cx + r_ * c_ - w_ * s_, y_, cz + r_ * s_ + w_ * c_)))
-        for a_, b2, c2, d2 in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
-            bm.faces.new((pts[a_], pts[b2], pts[c2], pts[d2]))
-    grates.append(obj_of(f"sg{k}", bm, M["iron"]))
-bpy.ops.object.select_all(action="DESELECT")
-for o in [body, plate] + caps + grates:
-    o.select_set(True)
-bpy.context.view_layer.objects.active = body
-bpy.ops.object.join()
-STOVE = bpy.context.view_layer.objects.active
-STOVE.name = "GasStove"
-from mathutils import Matrix  # noqa: E402
-STOVE.data.transform(Matrix.Translation(P(0, -SINK, 0)))
-parts.append(STOVE)
+            bm.faces.new((a[j], a[(j + 1) % 4], b_[(j + 1) % 4], b_[j]))
+    bm.faces.new(rows[0][::-1])
+    bm.faces.new(rows[-1])
+    for f in bm.faces:
+        for lp in f.loops:
+            c = lp.vert.co
+            lp[uvl].uv = (min(1.0, math.hypot(c.x - BX, c.y + BZ) / 0.13), min(1.0, c.z * 10))
+    hob(gasfit.link(f"HobClaw{k}", bm, IRONPIC, smooth=False), "iron")
 
-# ---- the knob on the front panel under the can's lid: a round with a grip across it and a red mark; its axis at its origin
-for k, sd in enumerate((1,)):
-    bm = bmesh.new()
-    n, r = 14, 0.021
-    front = D / 2 + 0.002
-    rings = [[bm.verts.new(P(r_ * math.cos(2 * math.pi * i / n), r_ * math.sin(2 * math.pi * i / n), z_)) for i in range(n)] for r_, z_ in ((r, 0.0), (r, 0.012), (r - 0.003, 0.016))]
-    for i in range(2):
-        for j in range(n):
-            bm.faces.new((rings[i][j], rings[i][(j + 1) % n], rings[i + 1][(j + 1) % n], rings[i + 1][j]))
-    ladder_fill(bm, rings[-1])
-    grip = box(bm, (-0.017, -0.004, 0.016), (0.017, 0.004, 0.026))
-    bm2 = bmesh.new()
-    box(bm2, (0.009, -0.0022, 0.026), (0.015, 0.0022, 0.0265))
-    knob = obj_of(f"StoveKnob{k}", bm, M["knob"])
-    mark = obj_of(f"km{k}", bm2, M["mark"])
-    bpy.ops.object.select_all(action="DESELECT")
-    knob.select_set(True)
-    mark.select_set(True)
-    bpy.context.view_layer.objects.active = knob
-    bpy.ops.object.join()
-    knob = bpy.context.view_layer.objects.active
-    knob.name = f"StoveKnob{k}"
-    # (on the can's lid's top at its front, turned to stand up (its axis the game's y): its front panel's under the counter now)
-    knob.location = P(W / 2 - 0.056, H + 0.01 - SINK, D / 2 - 0.07)
-    knob.rotation_euler = (-math.pi / 2, 0, 0)
-    parts.append(knob)
+# ---- the knob on its plate: a round skirt, a grip across it with a white line down it; its axis at its origin (as made along the game's z, stood up here)
+n, r = 16, 0.0215
+skirt = gasfit.turned("knobskirt", [(r, 0.0), (r, 0.006), (r - 0.004, 0.0095)], n, IRONPIC, axis="z", sharp=30)
+HOB.uv_to(skirt, "iron")
+grip = gasfit.pressed("knobgrip", [(0.032, 0.0125, 0.0055, 0.008), (0.032, 0.0125, 0.0055, 0.0195), (0.028, 0.0095, 0.0042, 0.0225)], IRONPIC, steps=2)
+# (its white line along it, not across: its picture turned)
+for d in grip.data.uv_layers.active.data:
+    d.uv = (d.uv[1], d.uv[0])
+HOB.uv_to(grip, "knob")
+knob = join([skirt, grip], "StoveKnob0")
+knob.data.transform(__import__("mathutils").Matrix.Rotation(math.pi / 2, 4, P(0, 0, 1)))
+knob.location = P(PLATE_AT[0], 0.016, KNOB_Z)
+knob.rotation_euler = (-math.pi / 2, 0, 0)
+parts.append(knob)
 
-# ---- the flames: ten tongues round the cap, leaning out, blue; their origin the cap's middle at its top
-for k, sd in enumerate((-1,)):
-    bm = bmesh.new()
-    n = 10
-    for i in range(n):
-        a = 2 * math.pi * (i + 0.5) / n
-        c_, s_ = math.cos(a), math.sin(a)
-        t_ = Vector((-s_, 0, c_))
-        base = Vector((CAP_R * c_, 0.004, CAP_R * s_))
-        tip = Vector(((CAP_R + 0.012) * c_, 0.026, (CAP_R + 0.012) * s_))
-        vs = [bm.verts.new(P(*(base - t_ * 0.007))), bm.verts.new(P(*(base + t_ * 0.007))), bm.verts.new(P(*tip))]
-        bm.faces.new(vs)
-    fl = obj_of(f"StoveFlame{k}", bm, M["flame"])
-    fl.location = P(sd * BURN_X, TOP_Y + CAP_H - SINK, BURN_Z)
-    parts.append(fl)
+# ---- the flames: out from the head's ports, under the claws, out past the pan's edge and up its side a little; their origin the head's middle
+FY = 0.0265
+bm = bmesh.new()
+uvl = bm.loops.layers.uv.new("UVMap")
+line, segs, rounds = [(0.0455, 0.0, 0.0), (0.066, 0.0075, 0.28), (0.09, 0.0135, 0.55), (0.1085, 0.0185, 0.74), (0.1185, 0.028, 0.88), (0.1215, 0.039, 1.0)], 20, 2
+rings = [[bm.verts.new(P(r_ * math.cos(2 * math.pi * k / segs), y_, r_ * math.sin(2 * math.pi * k / segs))) for k in range(segs)] for r_, y_, _ in line]
+for i in range(len(line) - 1):
+    for k in range(segs):
+        k2 = (k + 1) % segs
+        f = bm.faces.new((rings[i][k], rings[i][k2], rings[i + 1][k2], rings[i + 1][k]))
+        for lp, (kk, ii) in zip(f.loops, ((k, i), (k + 1, i), (k + 1, i + 1), (k, i + 1))):
+            lp[uvl].uv = (kk / segs * rounds, line[ii][2])
+fl = gasfit.link("StoveFlame0", bm, FLAME, smooth=True)
+fl.location = P(BX, FY, BZ)
+parts.append(fl)
 
 # ---- the frying pan: a shallow round pan, its outside dark, its cooking face a lighter grey, its rim rolled; its handle out to the left,
 # a little up; its origin its bottom's middle, resting on the left burner
@@ -248,7 +273,9 @@ for j in range(4):
 for ring_, rev in ((hv[0], True), (hv[1], False)):
     f = bm.faces.new(ring_[::-1] if rev else ring_)
     f.material_index = 2
-FRY = obj_of("FryPan", bm, [M["pan"], M["panin"], M["bakelite"]])
+# (item 1970: round now, its twenty sides' shading run together, its rim and its foot kept crisp)
+FRY = obj_of("FryPan", bm, [M["pan"], M["panin"], M["bakelite"]], smooth=True)
+FRY.data.set_sharp_from_angle(angle=math.radians(32))
 FRY.location = P(-BURN_X, REST_Y - SINK, BURN_Z)
 parts.append(FRY)
 
@@ -392,4 +419,6 @@ for o_ in parts:
     o_.parent = root
     print(o_.name, sum(len(p_.vertices) - 2 for p_ in o_.data.polygons))
 
-export_dish(root, parts + [root], os.path.join(PROJECT, "public", "models", "gasStove.glb"), os.path.join(PROJECT, "blender", "gasstove.blend"), PREVIEW)
+if PREVIEW:
+    gasfit.look((0.0, 0.02, 0.0), (0.12, 0.42, 0.5), lens=52)
+export_dish(root, parts + [root], OUT, os.path.join(PROJECT, "blender", "gasstove.blend"), PREVIEW)

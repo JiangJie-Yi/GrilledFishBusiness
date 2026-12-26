@@ -25,7 +25,8 @@ import { getClock } from '@/ui/kit/clockStore'
 import { businessDay } from '@/game/world/weather'
 import { UP_WITH } from '@/shops/grill/bar'
 import { afterActs } from '@/game/staff/afterWork'
-import { wageOf } from '@/game/staff/hiring'
+import { backFromBreak, onBreak } from '@/game/staff/mealBreak'
+import { CANDIDATES, wageOf } from '@/game/staff/hiring'
 import { ROLES } from '@/data/staff'
 import { worksNow } from '@/app/core/worksNow'
 import { ownerCard, staffCard } from './staffCard'
@@ -91,7 +92,8 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
 <Bgm />
       {bust && <ClosedDown lang={lang} day={bust.day} savings={bust.savings} why={bust.why} takings={ledger.revenue} spent={CAPITAL + ledger.revenue - bust.savings} onRestart={startOver} />}
       {daySum && <Suspense fallback={null}><DaySummary s={daySum.s} day={daySum.day} hours={[daySum.from, daySum.to]} goal={daySum.goal} goalMade={daySum.made} streak={daySum.streak} broke={daySum.broke} lang={lang} onClose={dayDone}
-        nameOf={(key) => { const e = Object.values(menuByRef.current).flat().find((x) => x.key === key); return e ? nameIn(lang, e) : key }} /></Suspense>}
+        nameOf={(key) => { const e = Object.values(menuByRef.current).flat().find((x) => x.key === key); return e ? nameIn(lang, e) : key }}
+        whoOf={(id) => { const w = Object.values(CANDIDATES).flat().find((x) => x.id === id); return w ? personName(w, lang) : id }} /></Suspense>}
       <HoverTip hidden={editOn} />
       {/* (the speaker's own card: the music's switch, the songs, how loud (item 1682)) */}
       <SpeakerPlayer lang={lang} hidden={editOn} />
@@ -123,8 +125,9 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
         const r = w ? hired[dish.id]?.[w.id] : undefined
         const h = w ? hoursToday(w.id) : 0, done = r?.praised === dutyDay(ai), ok = !!w && !!r && canPraise(h, done)
         // (off duty (out of the door, up the stair, or not on today): after work's things instead (items 770, 796))
-        const off = !!w && (!ON_DUTY.in.has(w.id) || ON_DUTY.out.has(w.id))
         const ck = getClock(), aday = businessDay(ck.day, Math.floor(ck.minute)), li = lang === 'ja' ? 1 : lang === 'en' ? 2 : 0
+        // (item 1975: out on their break, till they're back at their place, neither: there's nobody to thank or hurry, and their night's not done)
+        const resting = !!w && (onBreak(w.id) || (ai && backFromBreak(w.id, aday) && !ON_DUTY.in.has(w.id))), off = !!w && !resting && (!ON_DUTY.in.has(w.id) || ON_DUTY.out.has(w.id))
         // (item 770: the owner's one evening: an hour together already set tonight with another, none with this one)
         const busy = UP_WITH.id !== null && UP_WITH.day === aday && !UP_WITH.done && UP_WITH.id !== w?.id
         const after = off && w && r ? afterActs({ female: w.look.female, lives: !!r.lives, bond: bondOf(r.bond) }, r, aday, busy).map(({ act, why }) => ({
@@ -137,7 +140,7 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
         const bossName = ownerName(owner, lang)
         const who = boss ? ownerCard(lang, bossName, bossFatigue, dayLog, ai ? dayStart.current : null)
           : w && r ? staffCard(lang, w, r, ROLES[dish.id]?.find((x) => x.role === w.role), { hour: payOf(dish.id, w), market: wageOf(w.role, w) },
-            ai ? worksNow({ [w.id]: r }, dayStart.current).get(w.id) ?? null : null, ON_DUTY.out.has(w.id)) : null
+            ai ? worksNow({ [w.id]: r }, dayStart.current).get(w.id) ?? null : null, ON_DUTY.out.has(w.id) && !resting, resting) : null
         return (
           <StaffPop lang={lang} at={w || boss ? staffPop : null} name={w ? (SPEAKERS.get(w.id) ?? personName(w, lang)) : boss ? bossName : ''} who={who} praiseOk={ok}
             praiseWhy={done ? tl(lang, '今天已經稱讚過了', '今日はもう褒めた', 'Already praised today')
@@ -145,7 +148,7 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
                 : tl(lang, `上班滿 ${PRAISE_AFTER_H} 小時後才能稱讚`, `${PRAISE_AFTER_H} 時間働いてから褒められる`, `Praise after ${PRAISE_AFTER_H} hours on`)}
             urgeWait={w ? urgeWait(URGED.get(w.id), performance.now()) : 0}
             // (from the office, one not at work isn't there to be thanked or asked down)
-            after={boss || (off && staffPop?.sheet) ? 'away' : after}
+            after={boss || resting || (off && staffPop?.sheet) ? 'away' : after}
             onPraise={popEv.onPraise} onUrge={popEv.onUrge} onAfter={popEv.onAfter} onClose={closeStaffPop} />
         )
       })()}

@@ -18,6 +18,7 @@ import { WallFan } from './decor/wallFan'
 import { WallSigns } from './dining/wallSigns'
 import { ToiletPanel, ToiletHit, ToiletDoor, WC_T, WC_PLAQUE_W, WING_PLASTER } from './dining/wc'
 import { ElecMeter, METER_K } from '@/shops/grill/decor/meters'
+import { GasMeter } from '@/shops/grill/decor/gasMeter'
 import { LooseCups } from '@/shops/grill/decor/looseCups'
 import { WaterDispenser, CUP_SCALE, DISP_BACK, DISP_MID, DISP_SHIFT, DISP_TOP } from '@/shops/grill/decor/waterDispenser'
 import { ServedCups } from '@/shops/grill/decor/servedCups'
@@ -34,6 +35,7 @@ import { WallSpeaker } from './dining/speaker'
 import { ExitSign } from './dining/exitSign'
 import { GENKAN_SWITCH, SWITCH_STEP, WC_POST_FACE, LightSwitch, DoubleSwitch } from './dining/switches'
 import { RiceSacks } from './dining/riceSacks'
+import { RiceBin } from './dining/riceBin'
 import { DoorTv } from './dining/doorTv'
 
 /** (item 1126) the dark rail's foot under the frieze, in ROOM_K's measure (the wall's 2.3 less the beam's 0.1, the frieze, and the rail's
@@ -435,6 +437,8 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
         ))}
         </EditBlock>
         {elecAt && <Movable id="elecmeter" label="電表"><group position={elecAt} scale={METER_K}><Suspense fallback={null}><ElecMeter /></Suspense></group></Movable>}
+        {/* (item 1970: the gas meter to its right, in the middle of the plaster left between its little roof's end and the corner's post, their boards' tops and feet in line) */}
+        {elecAt && <Movable id="gasmeter" label="天然氣錶"><group position={[elecAt[0] + 0.2555, elecAt[1] - 0.0795, elecAt[2]]} scale={METER_K}><Suspense fallback={null}><GasMeter /></Suspense></group></Movable>}
         {dispZ !== undefined && (
           <Movable id="waterdisp" label="飲水機" ground={0}>
             <group position={[-DISP_BACK, 0, dispZ + DISP_SHIFT]} rotation-y={-Math.PI / 2}><Suspense fallback={null}><WaterDispenser /></Suspense><Suspense fallback={null}><ServedCups /><LooseCups /></Suspense></group>
@@ -532,10 +536,9 @@ function ShopPropsImpl({ counters }: { counters: Counter[] }) {
           (none against the side wall: the two drinks fridges stand there) */}
       {/* (its place and turn outside its batch: the object axes in edit mode follow the turn of what's inside a piece down to its first group
           of more than one thing, and a batch is two (the owner saw its object and world places read the same)) */}
-      {/* (the sacks of rice beside the sake, between it and the willow (the owner's circle)) */}
-      <Movable id="ricesacks" label="白米袋">
-        <group position-y={RICE_MAT.t}><group position={at(3.5, 2.97)} rotation-y={face + 0.15}><RiceSacks /></group></group>
-      </Movable>
+      {/* (the sacks of rice beside the sake, between it and the willow (the owner's circle); item 1952: the bin they're poured into stood before them, its front to the room) */}
+      <Movable id="ricesacks" label="白米袋"><group position-y={RICE_MAT.t}><RiceSacks c={c0} /></group></Movable>
+      <Movable id="ricebin" label="白米桶"><group position-y={RICE_MAT.t}><group position={at(2.84, 2.94)} rotation-y={face - 2.2}><RiceBin /></group></group></Movable>
       <Movable id="willow" label="柳樹">
         <group position={at(3.55, 2.95)} rotation-y={1.4} scale={0.9}><StaticBatch plain><WillowModel /></StaticBatch></group>
       </Movable>

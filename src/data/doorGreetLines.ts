@@ -8,8 +8,8 @@ type Lines = Record<Lang, readonly string[]>
 /** the time of day (game/staff/doorGreet's dayPart) */
 export type DayPart = 'morning' | 'afternoon' | 'evening' | 'late'
 /** what's said: hello for the time of day, a word more (friends), something sweet (a couple); going home, 「先走了」 (theirs, the owner not
- * there to say it to), 「辛苦了」, a word more, something sweet */
-export type Say = 'hi' | 'hiMore' | 'hiSweet' | 'leave' | 'bye' | 'byeMore' | 'byeSweet'
+ * there to say it to), 「辛苦了」, a word more, something sweet; (item 1975) off for their break (theirs), what they're told, and as they're in again from it */
+export type Say = 'hi' | 'hiMore' | 'hiSweet' | 'leave' | 'bye' | 'byeMore' | 'byeSweet' | 'offEat' | 'byeEat' | 'backEat'
 
 /** hello, for the time of day */
 export const DOOR_HI: Record<DayPart, Lines> = {
@@ -42,6 +42,9 @@ export const DOOR_SAY: Record<Exclude<Say, 'hi'>, Lines> = {
     ja: ['気をつけて帰ってね…', '着いたら連絡してね。'],
     en: ['Get home safe...', 'Text me when you\'re home.'],
   },
+  offEat: { zh: ['我去吃飯囉～'], ja: ['休憩いただきます～'], en: ['Off for a bite!'] },
+  byeEat: { zh: ['慢慢吃，這邊我顧！', '去吧，多吃點！'], ja: ['いってらっしゃい、ここは任せて！', 'ゆっくりしてきてね！'], en: ["Take your time, I've got this!", 'Go on, eat plenty!'] },
+  backEat: { zh: ['回來啦！', '吃飽了嗎？'], ja: ['おかえり！', 'ちゃんと食べた？'], en: ['Welcome back!', 'Had enough to eat?'] },
 }
 /** a line of it, for the time of day (`min`, the clock's minutes) */
 export const doorLines = (say: Say, part: DayPart, lang: Lang) => (say === 'hi' ? DOOR_HI[part] : DOOR_SAY[say])[lang]

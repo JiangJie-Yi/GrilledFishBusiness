@@ -1,0 +1,72 @@
+/* ---- (item 1973) the stock's supplies as a table (shops/grill/stock/SupplyTable): a line each on the panel's paper, by what they're for; how much there is as a flat bar of one colour,
+   green, amber once it's to be ordered in, red with none; the headings kept over the lines as they scroll ---- */
+.supply-table { flex: 1 1 auto; }
+.supply-heads,
+.supply-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 82px 62px 72px 64px 78px 88px;
+  align-items: center;
+  column-gap: 10px;
+  padding: 0 14px 0 12px;
+}
+.supply-heads {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  height: 30px;
+  border-bottom: 1px solid var(--card-line);
+  background: var(--zone-paper);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+.supply-heads > :first-child { padding-left: 42px; }
+.supply-group { --zone: #b08a5c; }
+.supply-group.is-fire { --zone: #c4442f; }
+.supply-group.is-serve { --zone: #e8a04a; }
+.supply-group.is-take { --zone: #b08a5c; }
+.supply-group.is-clean { --zone: #3fb488; }
+.supply-group.is-wash { --zone: #4aa8d8; }
+.supply-group.is-other { --zone: #8a72c8; }
+.supply-group h3 {
+  position: sticky;
+  z-index: 1;
+  top: 30px;
+  margin: 0;
+  padding: 7px 14px 5px;
+  background: var(--zone-paper);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.supply-group h3::before { content: ''; display: inline-block; width: 4px; height: 14px; margin-right: 9px; border-radius: 2px; background: var(--zone); vertical-align: -2px; }
+.supply-row { height: 46px; border-top: 1px solid var(--card-line); color: var(--ink); font-size: 13px; font-variant-numeric: tabular-nums; }
+.supply-row:hover { background: var(--card); }
+.supply-row > * { min-width: 0; }
+.supply-what { display: flex; align-items: center; gap: 8px; }
+.supply-what > svg.season-icon { flex: none; width: 34px; height: 34px; }
+.supply-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.25; }
+.supply-name small { display: flex; align-items: center; gap: 6px; color: var(--ink-soft); font-size: 11px; font-weight: 500; }
+.supply-name small .fit-line { flex: 1; min-width: 0; }
+/* (what's left of the one in use; what there is in stock) */
+.supply-open,
+.supply-level { display: block; overflow: hidden; border-radius: 3px; background: var(--pill); }
+.supply-open { flex: none; width: 38px; height: 5px; }
+.supply-level { height: 6px; margin-top: 3px; }
+.supply-open i,
+.supply-level i { display: block; height: 100%; border-radius: inherit; background: #4c9a5c; }
+.supply-open i { background: #6d8fae; }
+.supply-open.is-low i,
+.supply-row.is-low .supply-level i { background: #d08a1e; }
+.supply-left b { font-size: 15px; color: var(--fresh-ink); }
+.supply-row.is-low .supply-left b { color: var(--good-ink); }
+.supply-row.is-out .supply-left b,
+.supply-row .is-short { color: #c4442f; }
+:root[data-theme='dark'] :is(.supply-row.is-out .supply-left b, .supply-row .is-short) { color: #ff8f78; }
+.supply-row.is-out .supply-level { background: color-mix(in srgb, #c4442f 34%, var(--pill)); }
+.supply-order { width: 100%; padding: 4px 6px; border: 0; font-family: inherit; line-height: 1.2; }
+.supply-order .fit-line { width: 100%; text-align: center; }
+.supply-order .supply-price { font-size: 11px; font-weight: 600; opacity: 0.85; }
+.supply-foot { margin: 0; padding: 9px 14px 10px; border-top: 1px solid var(--card-line); background: rgb(59 42 32 / 0.06); color: var(--ink-soft); font-size: 12px; }

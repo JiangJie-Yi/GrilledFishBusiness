@@ -1,9 +1,10 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BUSY_AT, BUSY_LOW, BUSY_WAIT_S, clearWait, COAL_COMES_S, COAL_WAIT_S, coalStep, coalTakesRound, FIRE_LOW, coalAwaited, coalPace, fireCall, fireLow, HOT_S, ownerCoal, roastRate, ownersCoal, coalMarkOf, lightTo, LIT, LIGHT_AT } from '@/game/kitchen/fireTend'
+import { BUSY_AT, BUSY_LOW, BUSY_WAIT_S, clearWait, COAL_COMES_S, COAL_WAIT_S, coalStep, coalTakesRound, FIRE_LOW, coalAwaited, coalPace, fireCall, fireLow, HOT_S, ownerCoal, roastRate, ownersCoal, coalMarkOf, keptRate, KINDLED_BY, KINDLING, laidBy, lightStep, lightTo, LIT, LIGHT_AT } from '@/game/kitchen/fireTend'
 import { seenStep } from '@/game/kitchen/chefFlow'
 import { PULL_LEAST, ROAST_STAGES } from '@/data/menu'
 import { CHARCOAL_BOOST } from '@/game/money/economy'
+import { COAL_PER_ADD } from '@/game/kitchen/coalPile'
 
 /** a small kitchen with nobody in to keep the fire, on the game's own rules: how far done what's on the fire is (of its roasting time) and how far each was
  * as it came off, what waits on the board, the clock (ms, the game's), since when the owner's been asked for the charcoal, how long he's off at it still (s),
@@ -131,7 +132,9 @@ feature('三廚顧火', () => {
   scenario('大火烤得快', ({ then, and }) => {
     then('火力 0.7 烤的速度是 0.4 的 1.6 倍以上', () => { expect(roastRate(0.7) / roastRate(0.4)).toBeGreaterThan(1.6) })
     and('滿火是兩倍半以上的快（跟火力 0.5 比）', () => { expect(roastRate(1) / roastRate(0.5)).toBeGreaterThan(2.5) })
-    and('快熄的炭還是會慢慢烤', () => { expect(roastRate(0)).toBeGreaterThan(0) })
+    and('快熄的炭還是會慢慢烤', () => { expect(roastRate(0.1)).toBeGreaterThan(0.3) })
+    // (item 1943: nothing cooks over charcoal that isn't lit; and what's still to go on's reckoned by a fire coming back)
+    and('沒點著的炭烤不了東西；估時間時照快點起來的火算，不會變成永遠烤不完', () => { expect(roastRate(0)).toBe(0); expect(keptRate(0)).toBeGreaterThan(0) })
   })
   scenario('沒有人可以叫（閉店或沒有三廚）：火弱就自己加炭，火旺不管', ({ given, then, and }) => {
     given('沒有三廚', (w) => { w.s = { fire: 0.3, tender: false, want: null, hotFor: 0, askedFor: 0 } })
@@ -151,11 +154,29 @@ feature('三廚顧火', () => {
   })
   scenario('開店前老闆先把火生好', ({ given, then, and, but }) => {
     const s = { minute: LIGHT_AT, crew: true, fire: 0, done: false }
-    given('今晚有人上班，離開店還有四十五分鐘，炭還是冷的', () => undefined)
+    given('今晚有人上班，離開店還有七十分鐘，炭還是冷的', () => undefined)
     then('老闆開始生火，加到比忙的時候要的還多一點', () => { expect(lightTo(s)).toBe(LIT); expect(LIT).toBeGreaterThan(BUSY_LOW) })
     and('快轉到開店前半小時才開始也一樣', () => expect(lightTo({ ...s, minute: 16 * 60 })).toBe(LIT))
     but('下午還早，或炭已經夠了，就不加', () => { expect(lightTo({ ...s, minute: LIGHT_AT - 1 })).toBe(0); expect(lightTo({ ...s, fire: LIT })).toBe(0) })
     and('一天只生一次火，之後燒掉一點也不再補', () => expect(lightTo({ ...s, fire: LIT - 0.1, done: true })).toBe(0))
     and('還沒請人的新店，火留給玩家自己生', () => expect(lightTo({ ...s, crew: false })).toBe(0))
+  })
+  // (item 1943, the owner's 「木炭放下去，連噴燈都沒用就燃了?」)
+  scenario(`開店前生火照真的來：先鋪 ${KINDLING} 根黑炭，拿噴燈點，紅了再往上加`, ({ given, then, and, but }) => {
+    const s = { minute: LIGHT_AT, crew: true, to: LIT, laid: 0, red: 0, more: true }
+    given('今晚有人上班，爐子是冷的', () => undefined)
+    then('先鋪炭', () => { expect(lightStep(s)).toBe('lay'); expect(lightStep({ ...s, laid: KINDLED_BY - 1 })).toBe('lay') })
+    and('鋪夠了，一根都還沒紅：拿噴燈去點', () => expect(lightStep({ ...s, laid: KINDLING })).toBe('torch'))
+    and('只差幾根、不到一趟搬的量：不再去搬，直接點', () => { expect(KINDLING - KINDLED_BY).toBeLessThan(COAL_PER_ADD.min); expect(lightStep({ ...s, laid: KINDLED_BY })).toBe('torch') })
+    and('有炭紅了：再往上加，加的炭靠下面的紅炭引燃', () => expect(lightStep({ ...s, laid: KINDLING, red: 2 })).toBe('lay'))
+    and('加到夠了就停', () => expect(lightStep({ ...s, to: 0, laid: 24, red: 20 })).toBe('none'))
+    but('炭箱空了：有幾根點幾根', () => expect(lightStep({ ...s, laid: 5, more: false })).toBe('torch'))
+    and('玩家自己先鋪滿了、火力夠了但沒點：老闆還是會去點', () => expect(lightStep({ ...s, to: 0, laid: 24 })).toBe('torch'))
+    and('還沒到生火的時間、或沒有員工：不碰玩家放的炭', () => { expect(lightStep({ ...s, minute: LIGHT_AT - 1, laid: 20 })).toBe('none'); expect(lightStep({ ...s, crew: false, laid: 20 })).toBe('none') })
+  })
+  scenario('按「隔天」直接到下午四點：這段時間他鋪好的炭已經在爐上，是黑的，等著點', ({ then, and }) => {
+    then(`四點時 ${KINDLING} 根都鋪好了`, () => expect(laidBy(16 * 60)).toBe(KINDLING))
+    and('剛開始生火的時候一根都還沒有', () => { expect(laidBy(LIGHT_AT)).toBe(0); expect(laidBy(LIGHT_AT - 60)).toBe(0) })
+    and('一根一根慢慢多', () => { for (let m = LIGHT_AT; m < 16 * 60; m++) expect(laidBy(m + 1) - laidBy(m)).toBeLessThanOrEqual(1) })
   })
 })

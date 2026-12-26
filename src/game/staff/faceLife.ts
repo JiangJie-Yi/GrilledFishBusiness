@@ -26,14 +26,14 @@ export const BLINK_REST = 0.35
 /** (item 1855) glad for a long while (a good meal's: a whole minute), the smile comes and goes, the eyes open between: shut in their arcs all that time
  * was a mask. How long it's on at first, then off and on again (s) */
 export const GLAD = { first: [2.8, 3.8], off: [3, 5.5], on: [1.8, 3] } as const satisfies Record<string, readonly [number, number]>
-/** whether it shows, `s` into it (seconds), for one of `seed` */
-export function gladShows(seed: number, s: number): boolean {
-  let t = span(GLAD.first, draw(seed, 91))
+/** whether it shows, `s` into it (seconds), for one of `seed`; (item 1969) `much`: longer on and sooner back for one given to smiling, the other way for one who isn't */
+export function gladShows(seed: number, s: number, much = 1): boolean {
+  let t = span(GLAD.first, draw(seed, 91)) * Math.min(1, much)
   if (s < t) return true
   for (let i = 0; i < 200; i++) {
-    t += span(GLAD.off, draw(seed, 92 + i * 2))
+    t += span(GLAD.off, draw(seed, 92 + i * 2)) / much
     if (s < t) return false
-    t += span(GLAD.on, draw(seed, 93 + i * 2))
+    t += span(GLAD.on, draw(seed, 93 + i * 2)) * Math.sqrt(much)
     if (s < t) return true
   }
   return false
@@ -73,6 +73,9 @@ export type FaceLife = {
   nextLook: number
   /** the way the last glance went (the next likelier the other way, as eyes come back across) */
   lastLook: -1 | 1
+  /** (item 1969) how often they look away and how long for, times the usual (game/staff/nature's Manner) */
+  glance: number
+  gaze: number
   /** the face shown, and the one wanted (shown once a blink's shut over the change) */
   shown: string
   want: string
@@ -83,7 +86,7 @@ const span = (r: readonly [number, number], u: number) => r[0] + (r[1] - r[0]) *
 
 export function newFaceLife(seed: number, face = 'idle', t = 0, slow = 1): FaceLife {
   const tempo = slow * (1 - OWN_BLINK + 2 * OWN_BLINK * draw(seed, 0.75))
-  return { seed, tempo, n: 1, blinkAt: -1, blinked: -1e9, nextBlink: t + span(BLINK_GAP, draw(seed, 0)) * tempo, again: false, look: 0, lookUntil: 0, nextLook: t + span(GLANCE_GAP, draw(seed, 0.5)), lastLook: draw(seed, 0.25) < 0.5 ? -1 : 1, shown: face, want: face }
+  return { seed, tempo, n: 1, blinkAt: -1, blinked: -1e9, nextBlink: t + span(BLINK_GAP, draw(seed, 0)) * tempo, again: false, look: 0, lookUntil: 0, nextLook: t + span(GLANCE_GAP, draw(seed, 0.5)), lastLook: draw(seed, 0.25) < 0.5 ? -1 : 1, glance: 1, gaze: 1, shown: face, want: face }
 }
 
 /** a face put on at once, the eyes open on it (item 1827: one that's acted out, game/staff/moodAct: the pop of it is the point, no blink over the
@@ -146,11 +149,11 @@ export function faceNow(s: FaceLife, t: number, want: string, o: { free?: boolea
   if (o.talk || !o.free) { s.look = 0; s.nextLook = Math.max(s.nextLook, t + 1) }
   else if (Math.abs(o.turn ?? 0) > TURN_LOOK) look = (o.turn ?? 0) > 0 ? 1 : -1
   else {
-    if (s.look !== 0 && t >= s.lookUntil) { s.look = 0; s.nextLook = t + span(GLANCE_GAP, draw(s.seed, s.n++)) * (o.work ? WORK_GLANCE.gap : 1) }
+    if (s.look !== 0 && t >= s.lookUntil) { s.look = 0; s.nextLook = t + (span(GLANCE_GAP, draw(s.seed, s.n++)) * (o.work ? WORK_GLANCE.gap : 1)) / s.glance }
     if (s.look === 0 && t >= s.nextLook) {
       s.look = draw(s.seed, s.n++) < 0.7 ? (-s.lastLook as -1 | 1) : s.lastLook
       s.lastLook = s.look
-      s.lookUntil = t + span(GLANCE_HOLD, draw(s.seed, s.n++)) * (o.work ? WORK_GLANCE.hold : 1)
+      s.lookUntil = t + span(GLANCE_HOLD, draw(s.seed, s.n++)) * (o.work ? WORK_GLANCE.hold : s.gaze)
     }
     look = s.look
   }

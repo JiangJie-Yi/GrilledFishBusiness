@@ -17,7 +17,7 @@ export const AREAS: Record<string, readonly string[]> = {
   altar: ['grp-altar', 'art-4.5_-2.43', 'staffdoor'],
   window: ['art-4.5_-1.07', 'grp-doorcats', 'grp-kabuto', 'catclock', 'digiclock'],
   drinks: ['drinkfridge0', 'drinkfridge1', 'waterdisp', 'cuptube', 'cupbin'],
-  toilet: ['grp-wc-m', 'grp-wc-f', 'wc2-m-doornoren', 'wc2-f-doornoren', 'wcswitch', 'art-2.2_0.84', 'art-2.2_3.52', 'speaker', 'bamboo', 'elecmeter'],
+  toilet: ['grp-wc-m', 'grp-wc-f', 'wc2-m-doornoren', 'wc2-f-doornoren', 'wcswitch', 'art-2.2_0.84', 'art-2.2_3.52', 'speaker', 'bamboo', 'elecmeter', 'gasmeter'],
   // (the sink and the cold chest along the kitchen's back, the rice station over against the till, the rice and the sake in the corner)
   back: ['grp-sink', 'grp-racks', 'freezer', 'servecounter', 'grp-ricestation', 'grp-ricecorner', 'ricemat', 'sake'],
   store: ['storenoren', 'storemat', 'storetv', 'grp-coolposters', 'crates', 'supplies', 'jugrack', 'sweepkit', 'clothhooks'],

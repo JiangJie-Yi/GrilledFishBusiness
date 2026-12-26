@@ -30,6 +30,7 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { orderBell, orderPrint, ticketClip, ticketTear } from '@/shops/grill/sounds/orderBell'
 import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
 import { crewTicket } from '@/shops/grill/staff/crewTalk'
+import { ticketPaper } from '@/shops/grill/stock/inUse'
 import { openTickets, ticketClipped, ticketList, ticketTick, ticketVer } from '@/ui/kit/ticketStore'
 import { lineName, ticketHead, ticketTime, ticketWords } from '@/ui/kit/ticketWords'
 
@@ -265,6 +266,8 @@ export const OrderRail = memo(function OrderRail({ lang }: { lang: Lang }) {
       const t = list[i]
       if (t.printAt > now || !Number.isFinite(t.printAt) || w.heard.has(t.key)) continue
       w.heard.add(t.key)
+      // (item 1973: a slip off its roll)
+      ticketPaper()
       if (now - t.printAt < 1200) {
         const p = slotAt(SLOT)
         if (t.bell) orderBell(p)

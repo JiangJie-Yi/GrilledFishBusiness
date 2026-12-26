@@ -172,8 +172,9 @@
   font-size: 12px;
 }
 
+/* (the card's own week (rota.css) is no button to look at: left out here, at no weight, so what the others have over this rule still has it) */
 .ofc-list button,
-.ofc-person button {
+.ofc-person button:where(:not(.ofc-week)) {
   padding: 2px 10px;
   border: 1px solid rgb(59 42 32 / 0.3);
   border-radius: 6px;

@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { GRIME_OK, grimeOf, legLift, legSwing, pestsOf, pestStep, yardRat, type Mess } from '@/game/world/pests'
+import { dirtyPlaces, GRIME_OK, grimeOf, legLift, legSwing, pestsOf, pestStep, yardRat, type Mess } from '@/game/world/pests'
 import { GRIPE_COST, satisfaction, type Visit } from '@/game/guests/reputation'
 
 // (item 1181, the owner's, 2026-12-05: 「增加一些要素，如果環境太髒亂可以會有蟑螂+老鼠，會影響評價。」)
@@ -13,6 +13,16 @@ feature('店裡太髒亂會有蟑螂與老鼠，客人看到會扣評價（第 1
     given('店裡乾淨', (w) => { w.g = grimeOf(clean) })
     when('過了一整晚', (w) => { w.p = run(0, w.g, 720) })
     then('沒有蟑螂也沒有老鼠', (w) => { expect(pestsOf(w.p)).toEqual({ roaches: 0, rats: 0 }) })
+  })
+  // (item 1988: a new game's first afternoon had 「廚房出現蟑螂了！太髒了」 in a shop nobody had eaten in yet)
+  scenario('收乾淨、餐具收起來的店，放到隔天下午也不會有', ({ given, when, then, and }) => {
+    given('收店了，八個座位都是空的：沒有盤子，也沒有客人留下的東西', (w) => { w.n = dirtyPlaces([], []).size })
+    when('就這樣放了十二個小時', (w) => { w.p = run(0, grimeOf({ ...clean, sinkPlates: 6, uncleared: w.n }), 720) })
+    then('空的座位不算髒，沒有蟑螂', (w) => { expect(w.n).toBe(0); expect(pestsOf(w.p)).toEqual({ roaches: 0, rats: 0 }) })
+    and('盤子還在、或留著用過的碗筷的座位才算，同一個座位只算一次', () => {
+      const plate = (seat: number, phase: string, t = 0) => ({ seat, phase, t })
+      expect([...dirtyPlaces([plate(3, 'dirty'), plate(3, 'dirty'), plate(1, 'out'), plate(2, 'clear', 0.4), plate(6, 'clear', -1)], [3, 5])].sort()).toEqual([3, 5, 6])
+    })
   })
   scenario('平常忙碌的那一點亂不會招來', ({ given, then }) => {
     given('水槽裡 8 個髒盤、兩桌還沒收、垃圾桶八成滿、廁所用過幾次', (w) => {

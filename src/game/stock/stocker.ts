@@ -11,7 +11,7 @@ export const BOX_LOW = 30
 export const FRIDGE_SHORT = 3
 
 export type StockChore = { kind: 'roll'; who: 'm' | 'f' } | { kind: 'drinks'; unit: number } | { kind: 'tissue'; seat: number }
-  | { kind: 'bin'; which: BinKind } | { kind: 'jug' } | { kind: 'cups' } | { kind: 'cupBin' } | null
+  | { kind: 'bin'; which: BinKind } | { kind: 'jug' } | { kind: 'cups' } | { kind: 'cupBin' } | { kind: 'rice' } | null
 
 /**
  * What the stock keeper sees to next: a toilet's roll running out first (a customer finding it bare minds that most), while nobody's using
@@ -24,9 +24,11 @@ export type StockChore = { kind: 'roll'; who: 'm' | 'f' } | { kind: 'drinks'; un
  * (Item 1814) Before all of them, the drinks asked for at the panel (`asked`).
  * (Item 1792) Then the paper cups' tube by it with room for a sleeve, a sleeve in stock (`cups`: a few cups left in it), and the used cups'
  * bin beside it full (`cupBin`: a customer finding it full takes their cup back to their place), before the bins by the sink.
+ * (Item 1952) The rice bin down to a pot's worth with a sack by it (`rice`): cut open and poured in, before the next pot's wanted: after a
+ * roll and what a customer at the dispenser is waiting on, before the bins.
  */
 export function stockerChore({ rolls, wcBusy, fridgeShort, fridgeGaps, boxes, seatTaken, spares, rollSpares = Infinity, wcLow, bin = null, jug = false,
-  cups = false, cupBin = false, asked }: {
+  cups = false, cupBin = false, rice = false, asked }: {
   rolls: { m: number; f: number }; wcBusy: { m: boolean; f: boolean }; fridgeShort: number[]; boxes: number[]; seatTaken: (n: number) => boolean
   /** each fridge's places standing empty that the back could fill (game/drinkStock's emptyGaps): none counted, the shortest goes first */
   fridgeGaps?: number[]
@@ -43,6 +45,8 @@ export function stockerChore({ rolls, wcBusy, fridgeShort, fridgeGaps, boxes, se
    * bin by the dispenser is due emptying (binDue) */
   cups?: boolean
   cupBin?: boolean
+  /** (item 1952) the rice bin wants the next sack poured in (game/kitchen/riceBin's wantsPour), and nobody's at it */
+  rice?: boolean
   /** (item 1814) how many of what's been asked for at the drinks' panel each fridge still wants (game/stock/drinkAsk's askLeft) */
   asked?: number[]
 }): StockChore {
@@ -52,6 +56,7 @@ export function stockerChore({ rolls, wcBusy, fridgeShort, fridgeGaps, boxes, se
   if (rollSpares > 0) for (const who of ['m', 'f'] as const) if (rolls[who] < ROLL_LOW && !wcBusy[who]) return { kind: 'roll', who }
   if (jug) return { kind: 'jug' }
   if (cups) return { kind: 'cups' }
+  if (rice) return { kind: 'rice' }
   if (cupBin) return { kind: 'cupBin' }
   if (bin) return { kind: 'bin', which: bin }
   // (the fridge with the most drinks gone from its shelves first (a customer can't have them at all; one with some left still sells), then

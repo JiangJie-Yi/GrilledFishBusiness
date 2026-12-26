@@ -66,8 +66,8 @@ export const SoupHand = memo(function SoupHand({ fillAt, staffAt, near, give, lo
   const cleared = useRef(SOUP_HAND.clear)
 
   /** where the ladle, the bowl and the stack go, off the pot as it stands (it can be moved by hand with the shop shut): looked at again now and then. The bowl by the counter's
-   * back edge behind the staff's own place for theirs, out from under the open lid; the stack by that edge too on the pot's other side, clear of the rice cooker: out of the way
-   * of their hands, which come round the front of it */
+   * back edge behind the staff's own place for theirs, out from under the open lid; the stack by that edge too on the pot's other side, clear of the rice cooker and of the burner's
+   * round tray (item 1970): out of the way of their hands, which come round the front of it */
   const find = (force = false) => {
     const now = performance.now(), P = places.current
     if (!force && now - P.at < 900) return P
@@ -77,7 +77,7 @@ export const SoupHand = memo(function SoupHand({ fillAt, staffAt, near, give, lo
     if (!W) return P
     const side = Math.sign(S.p.copy(W.put).sub(W.top).dot(W.right)) || 1, out = Math.abs(S.p.dot(W.right))
     P.bowl.copy(W.put).addScaledVector(W.face, 0.18)
-    P.stack.copy(W.top).addScaledVector(W.right, -side * out * 0.86).addScaledVector(W.face, 0.172).setY(W.low)
+    P.stack.copy(W.top).addScaledVector(W.right, -side * out * 0.81).addScaledVector(W.face, 0.31).setY(W.low)
     P.rest = ladleRest(W)
     return P
   }
