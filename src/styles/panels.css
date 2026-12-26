@@ -101,6 +101,11 @@
   text-align: center;
 }
 
+/* (a Japanese one is broken between its phrases, as the review's story is: few of them have a comma to be broken at) */
+.hover-tip:lang(ja) .tool-tag small {
+  word-break: auto-phrase;
+}
+
 .hover-tip .tool-tag small.tip-act {
   font-size: 12px;
   opacity: 0.85;
