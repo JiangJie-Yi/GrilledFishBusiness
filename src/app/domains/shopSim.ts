@@ -36,7 +36,7 @@ import { comingAfter, comingLater, crewChange, dutyList, firstDay, gettingReady,
 import { HOUSE_CHEF, HOUSE_SERVER } from '@/shops/grill/roasting/kitchen'
 import { lastCrew } from '@/game/guests/lastOrders'
 import { businessDay } from '@/game/world/weather'
-import { BREAK_BACK, BREAK_GO, FEW_OFF, FEW_TIDY, LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, STAND_IN_OFF, TAKES_OVER, owedLines } from '@/data/commuteLines'
+import { BREAK_BACK, BREAK_GO, FEW_OFF, FEW_TIDY, LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, SHIFT_IN, STAND_IN_OFF, TAKES_OVER, owedLines } from '@/data/commuteLines'
 import { crowdPart } from '@/data/guests'
 import { pour } from '@/game/world/drain'
 import { meterAdd, energyOver, hourLog, nextDay, USES, type Use } from '@/game/money/utilities'
@@ -341,10 +341,11 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
           let before = 0
           for (const x of prepSaid.current) if (prepJoined.current.has(x) === joined) before++
           prepSaid.current.add(id)
-          const said = before < 2 && !id.startsWith('house-')
+          // (item 1975: the shifts come in hours apart, each one of them says so as they do; of those in for the getting ready, one after another, the first two)
+          const said = (opened || before < 2) && !id.startsWith('house-')
           // (item 1645, the owner's 「然後薪水發不出來員工還會來嗎?? 會不會影響好感度?」: they still come in, their pay owed or not, and say so)
           const owed = owedLines(restockRef.current.hired[aiRef.current.shop]?.[id]?.unpaid)
-          if (said) sayStaff.current(id, first ? NEW_HERE : owed ?? OPEN_HOME, PREP_CREW.day, before)
+          if (said) sayStaff.current(id, first ? NEW_HERE : owed ?? (opened ? SHIFT_IN : OPEN_HOME), PREP_CREW.day, before)
           if (readying) closedArrive(id, said, talkIn)
         }
         let came = 0

@@ -9,9 +9,9 @@ export const CHARM_ORDER: Record<'her' | 'him', Record<Lang, readonly string[]>>
     en: ["He's so nice. {d} too, please!", 'If he recommends it, {d} as well', 'Service like this, I keep ordering… {d}, please', 'That smile did it: {d} too!', 'No wonder my friends come here. {d} as well!', 'All this chatting made me hungry: {d} too'],
   },
   him: {
-    zh: ['店員小姐推薦的，那就再來一份{d}', '服務這麼好，{d}也點一份捧場', '聽她介紹完又餓了，再加{d}', '好啦好啦，{d}也來一份', '難怪每次來都客滿，{d}再一份', '她都笑著問了，怎麼好意思只點這樣。{d}！'],
-    ja: ['店員さんのおすすめか。じゃあ{d}も', '感じのいい店だなあ。{d}も追加で', '説明を聞いてたら腹が減った。{d}もひとつ', 'わかった、わかった。{d}も頼むよ', 'いつも満席なわけだ。{d}も！', '笑顔で聞かれちゃ断れないな。{d}も'],
-    en: ["If she recommends it, {d} too", 'Such good service. {d} as well, then', 'Hearing her describe it made me hungry: {d} too', 'All right, all right, {d} as well', "No wonder it's always full. {d} too!", "Can't say no to a smile. {d}, please"],
+    zh: ['店員小姐推薦的，那就再來一份{d}', '服務這麼好，{d}也點一份捧場', '聽她介紹完又餓了，再加{d}', '好啦好啦，{d}也來一份', '被她一問，什麼都想吃了，{d}再一份', '她都笑著問了，怎麼好意思只點這樣。{d}！'],
+    ja: ['店員さんのおすすめか。じゃあ{d}も', '感じのいい店だなあ。{d}も追加で', '説明を聞いてたら腹が減った。{d}もひとつ', 'わかった、わかった。{d}も頼むよ', 'そう聞かれると何でも食べたくなるな。{d}も！', '笑顔で聞かれちゃ断れないな。{d}も'],
+    en: ["If she recommends it, {d} too", 'Such good service. {d} as well, then', 'Hearing her describe it made me hungry: {d} too', 'All right, all right, {d} as well', "Now she asks, I want everything. {d} too!", "Can't say no to a smile. {d}, please"],
   },
 }
 export const CHARM_THANKS: Record<Lang, readonly string[]> = {
