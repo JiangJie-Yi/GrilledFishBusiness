@@ -247,6 +247,19 @@ def way(name, pts, r, mat, cyclic=False):
     return G["tube"](name, [Vector(p) for p in pts], r, mat, cyclic=cyclic, most=len(pts))
 
 
+def cord(name, pts, r, mat):
+    """a thin cord through points, made fast at both ends: three-sided (smooth shading rounds it), its ends open"""
+    pts = [Vector(p) for p in pts]
+    rings = []
+    for k, p in enumerate(pts):
+        d = (pts[min(k + 1, len(pts) - 1)] - pts[max(k - 1, 0)]).normalized()
+        a = Vector((1, 0, 0))
+        a = (a - d * a.dot(d)).normalized()
+        b = d.cross(a)
+        rings.append([p + (a * math.cos(TAU * j / 3) + b * math.sin(TAU * j / 3)) * (r * 1.15) for j in range(3)])
+    return loft(name, rings, mat, shut=(False, False), sharp=180)
+
+
 # ===================================================================== the crests: three schools of our own (data/schools.ts), a service's badges
 def maple(k):
     """a maple leaf, five points and a stalk"""
@@ -491,14 +504,14 @@ def school_bag(name, cloth, foot, strap, charm):
     for y, k in ((-0.060, 0.90), (-0.030, 1.0), (0.056, 0.80)):
         o = round_box(0.034 * k, 0.106 * (1 - (1 - k) * 0.3), 0.012)
         rings.append([at + Vector((x, y, z)) for x, z in o])
-    out = [loft(name, rings, (M[cloth], M[foot]), mats=[1, 0])]
+    out = [loft(name, rings, (M[cloth], M[foot]), shut=(False, True), mats=[1, 0])]
     lean = (1, 0.079, 0)
     out.append(slab(f"{name}p", flat(0.070, 0.023), frame(at + Vector((0.0306, 0.012, 0.0)), lean), 0.006, M[cloth]))
     out += decal(f"{name}c", [(maple(0.0185), 0.0, M["fineGold"])], frame(at + Vector((0.0372, 0.0125, 0.0)), lean))
     for sd in (-1, 1):
         c = at + Vector((sd * 0.022, 0.050, 0.0))
-        out.append(way(f"{name}h{sd}", [c + Vector((0, 0, -0.052)), HB + Vector((sd * 0.007, 0.262, 0.0)), c + Vector((0, 0, 0.052))], 0.0055, M[strap]))
-    out.append(G["sphere"](f"{name}b", at + Vector((0.036, 0.034, 0.080)), 0.0165, M[charm], seg=6, rings=3))
+        out.append(cord(f"{name}h{sd}", [c + Vector((0, 0, -0.052)), HB + Vector((sd * 0.007, 0.262, 0.0)), c + Vector((0, 0, 0.052))], 0.0055, M[strap]))
+    out.append(octa(f"{name}b", at + Vector((0.036, 0.034, 0.080)), 0.0185, M[charm]))
     return out
 
 
@@ -560,17 +573,18 @@ def neck_scarf(name, mat, stripe):
 
 
 def lantern(name):
-    """a fire watch's paper lantern: ribbed white paper between two black rims, the character for fire on it in red, a bail up to the hand"""
+    """a fire watch's paper lantern: white paper between a black foot and a black lid, the character for fire brushed on it in red, front and back, a bail up to
+    the hand (its underside left open: never seen)"""
     M = G["M"]
     HB = Vector((G["HAND_AT"][1].x + 0.008, 0.0, G["HAND_AT"][1].z + 0.01))
     c = HB + Vector((0.0, 0.098, 0.0))
     ring = lambda y, r: [c + Vector((math.sin(TAU * k / 8 + TAU / 16) * r, y, math.cos(TAU * k / 8 + TAU / 16) * r)) for k in range(8)]
-    out = [loft(name, [ring(-0.066, 0.026), ring(-0.052, 0.035), ring(-0.026, 0.050), ring(0.026, 0.050), ring(0.052, 0.035), ring(0.066, 0.026)], (M["paper"], M["fineDark"]), mats=[1, 0, 0, 0, 1], sharp=44)]
-    fire = [((0.0, 0.50), (0.0, 0.06)), ((0.0, 0.10), (-0.40, -0.50)), ((0.0, 0.10), (0.42, -0.50)), ((-0.38, 0.30), (-0.26, 0.04)), ((0.40, 0.32), (0.22, 0.10))]
+    out = [loft(name, [ring(-0.066, 0.029), ring(-0.051, 0.037), ring(-0.028, 0.050), ring(0.034, 0.050), ring(0.060, 0.030)], (M["paper"], M["fineDark"]), shut=(False, True), mats=[1, 0, 0, 1], sharp=44)]
+    fire = ([(-0.085, 0.52), (0.085, 0.52), (0.11, 0.10), (0.52, -0.48), (0.0, -0.14), (-0.50, -0.50), (-0.11, 0.08)], [(-0.47, 0.34), (-0.23, -0.02), (-0.32, 0.36)], [(0.36, 0.40), (0.22, 0.02), (0.50, 0.33)])
     for sd in (-1, 1):
-        out += strokes(f"{name}f{sd}", fire, frame(c + Vector((0.0, 0.0, sd * 0.0470)), (0, 0, sd)), 0.064, 0.0115, M["fineRed"])
+        out += decal(f"{name}f{sd}", [([(x * 0.058, y * 0.058) for x, y in o], 0.0, M["fineRed"]) for o in fire], frame(c + Vector((0.0, 0.002, sd * 0.0472)), (0, 0, sd)))
     hb = Vector((HB.x, G["HAND_AT"][1].y + 0.004, HB.z))
-    out.append(way(f"{name}b", [c + Vector((0, 0.064, -0.026)), hb, c + Vector((0, 0.064, 0.026))], 0.0042, M["fineDark"]))
+    out.append(cord(f"{name}b", [c + Vector((0, 0.052, -0.030)), hb, c + Vector((0, 0.052, 0.030))], 0.0042, M["fineDark"]))
     return out
 
 
@@ -1296,7 +1310,7 @@ def make(g):
         hp += flower_pin(f"hairpin{k}", p_, n_, M[m], M["fineGold"], r)
     for k, a in enumerate((60, 70, 80)):
         p_ = at(rad(a), rad(20), 0.036)
-        hp.append(way(f"hairpint{k}", [p_, p_ + Vector((0.004, -0.050 - 0.012 * (k % 2), 0.0))], 0.0042, M["fineGold"]))
+        hp.append(cord(f"hairpint{k}", [p_, p_ + Vector((0.004, -0.050 - 0.012 * (k % 2), 0.0))], 0.0042, M["fineGold"]))
     acc("flowerpin", hp)
     # ---- a monk's stole and beads; a girl's collar; an officer's belt; the office's pass
     acc("kesa", sash("kesa"))

@@ -13,6 +13,8 @@ const INK = new THREE.Color('#3b2a20')
 const SKIN = ['#f3d2b0', '#eac39c', '#d9a77e', '#f6dcc0', '#c99470']
 const HAIR = ['#2b1d14', '#4a3020', '#1c1c22', '#7a5a3a', '#5a3a2a']
 const pick = <T,>(l: T[], n: number) => l[n % l.length]
+/** (item 1946) who keeps their hair its own colour: those in the uniform they serve in, and school pupils */
+const UNDYED: ReadonlySet<Kind> = new Set<Kind>(['schoolgirl', 'schoolboy', 'kidGirl', 'policeOfficer', 'postman', 'fireCorps', 'cabinCrew'])
 
 export type Look = { top: string; legs: string; hair: string; skin: string; shoes: string; size: number
   /** the cloth of what they wear on top, and on their legs (or skirt) */
@@ -51,8 +53,9 @@ export function lookOf(id: number, kind: Kind): Look {
         : kind === 'ama' ? pick(['#4a4043', '#4a4043', '#5c3d31', '#d0ccc6'], id) : kind === 'delinquent' || kind === 'bosozoku' ? pick(['#e2b85a', '#1c1c22', '#a8542a'], id)
         // (the band man's dyed as often as not (item 377))
         : kind === 'bandman' ? pick(['#1c1c22', '#8a2a2a', '#e2b85a', '#5a3a6a'], id)
-        // (item 1946: left as it grew at a shrine, and in the ring)
-        : kind === 'shrineMaiden' || kind === 'wrestler' ? '#1c1c22' : pick(HAIR, id * 3),
+        // (item 1946: left as it grew at a shrine, and in the ring; and undyed in a uniform, at work or at school)
+        : kind === 'shrineMaiden' || kind === 'wrestler' ? '#1c1c22' : UNDYED.has(kind) ? pick(['#1c1c22', '#2b1d14', '#33251c', '#3d2a1e'], id)
+        : pick(HAIR, id * 3),
     // (a visitor from abroad as like as not fairer, or darker, than anyone local)
     skin: kind === 'gyaru' ? pick(['#c99470', '#b8805a', '#d8a880'], id) : kind === 'foreignTourist' ? pick(['#f8e2d0', '#f6d8c4', '#8a5a3a', '#c99470'], id) : pick(SKIN, id * 7 + 1),
     shoes: kind === 'maidCoser' ? '#1a1a1a' : kind === 'gyaru' ? '#f2f0ea' : kind === 'collegeStudent' || kind === 'kid' || kind === 'foreignTourist' ? '#f2f0ea' : kind === 'yukataLady' ? '#b08a5a' : '#2a2220',

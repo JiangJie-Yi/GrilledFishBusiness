@@ -64,6 +64,8 @@ export const COTTON: ClothFeel = { gloss: 0, from: 1, fuzz: 0, folds: 1 }
 const WOOL: ClothFeel = { gloss: 0, from: 1, fuzz: 0.1, folds: 0.85, weave: ['twill'] }, KNIT: ClothFeel = { gloss: 0, from: 1, fuzz: 0.26, folds: 0.6, weave: ['knit'] }
 const NYLON: ClothFeel = { gloss: 0.12, from: 0.86, fuzz: 0, folds: 1.25 }, SILK: ClothFeel = { gloss: 0.1, from: 0.82, fuzz: 0, folds: 1.2 }
 const SATIN: ClothFeel = { gloss: 0.2, from: 0.84, fuzz: 0, folds: 1.6 }
+/** a monk's robe: a matte black gauze, hanging in folds */
+const ROBE: ClothFeel = { ...COTTON, folds: 1.2 }
 /** the band man's jacket, down to its hem (his jeans below), not his tee; the market hand's apron, its bib (0.21 and 0.15 either side of the middle), or below
  * the waist under his quilted vest */
 const LEATHER: ClothFeel = { gloss: 0.26, from: 0.9, fuzz: 0, folds: 1.8, on: [0.5, 0.4, 1], open: [0.075] }
@@ -102,7 +104,7 @@ const SETS: Partial<Record<GuestKind, Readonly<Record<number, ClothFeel>>>> = {
   kidGirl: { 0: COTTON, 1: woven(COTTON, 'plain', 'twill', 0.44), 2: over(woven(COTTON, 'plain', 'denim', 0.545), 0.073, DOWN, 'denim', 0.745), 3: woven({ ...COTTON, fuzz: 0.16 }, 'plain') },
   shrineMaiden: { 0: COTTON, 1: COTTON, 2: SILK },
   policeOfficer: { 0: over(WOOL, 0.05, 0.674), 1: over(woven(COTTON, 'canvas', 'twill', HEM), 0.047, 0.729) }, postman: { 0: woven(COTTON, 'twill'), 1: woven(COTTON, 'twill') },
-  fireCorps: { 0: woven(COTTON, 'canvas', 'twill', 0.268), 1: woven(COTTON, 'canvas') }, monk: { 0: SILK, 1: woven(COTTON, 'canvas'), 2: SILK },
+  fireCorps: { 0: woven(COTTON, 'canvas', 'twill', 0.268), 1: woven(COTTON, 'canvas') }, monk: { 0: ROBE, 1: woven(COTTON, 'canvas'), 2: ROBE },
   cabinCrew: { 0: over(WOOL, 0.05, 0.665), 1: over(WOOL, 0.05, 0.665) }, florist: { 0: over(woven(COTTON, 'plain', 'canvas', 0.5), 0.0745, DOWN, 'canvas', 0.79), 1: over(woven(KNIT, 'knit', 'canvas', 0.5), 0.0745, DOWN, 'canvas', 0.79) },
   ballPlayer: { 0: COTTON, 1: COTTON }, wrestler: { 0: woven(COTTON, 'canvas'), 1: woven(COTTON, 'canvas') },
   salaryman: { 4: woven(COTTON, 'plain', 'twill', 0.5), 5: over(woven({ ...WOOL, fuzz: 0.16 }, 'tweed', 'tweed', JACKET), 0.068, 0.054), 6: over(woven({ ...WOOL, fuzz: 0.18 }, 'twill', 'twill', COAT), 0.05, 0.648) },

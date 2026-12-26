@@ -81,10 +81,10 @@ export const isPupil = (id: number) => PUPILS.has(kindOf(id).kind)
 export const MINORS: ReadonlySet<GuestKind> = new Set([...CHILDREN, ...PUPILS])
 export const isMinor = (id: number) => MINORS.has(kindOf(id).kind)
 /** who's on duty and driving: no alcohol either (the taxi driver on his break, item 377; item 1946: nor anyone in the uniform they serve in: the constable, the
- * postman, the cabin attendant) */
-export const ON_DUTY: ReadonlySet<GuestKind> = new Set(['taxiDriver', 'policeOfficer', 'postman', 'cabinCrew'])
-/** (item 1946) and who never does: a monk keeps the precepts */
-export const TEETOTAL: ReadonlySet<GuestKind> = new Set(['monk'])
+ * postman, the firefighters, the cabin attendant) */
+export const ON_DUTY: ReadonlySet<GuestKind> = new Set(['taxiDriver', 'policeOfficer', 'postman', 'fireCorps', 'cabinCrew'])
+/** (item 1946) and who never does: a monk keeps the precepts; the shrine's maiden, in its white and vermilion */
+export const TEETOTAL: ReadonlySet<GuestKind> = new Set(['monk', 'shrineMaiden'])
 /** whether customer number `id` may be served alcohol: of age and not driving */
 export const drinksAlcohol = (id: number) => { const k = kindOf(id).kind; return !MINORS.has(k) && !ON_DUTY.has(k) && !TEETOTAL.has(k) }
 /** each guest's kind, fixed by their id: drawn by weight, the ids scattered so neighbours seldom match */

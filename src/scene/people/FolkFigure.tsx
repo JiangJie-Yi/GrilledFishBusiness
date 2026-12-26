@@ -159,6 +159,9 @@ const BY_BENCH = { x: -0.08, z: 0.3, lean: -0.14 }
 const UNDER_HELMET = new Set([...ON_HEAD].filter((a) => a !== 'glasses' && a !== 'moustache' && a !== 'hoops'))
 /** where the head turns from (the neck), in the model's frame */
 const NECK = new THREE.Vector3(0, 0.56, 0)
+/** (item 1946) a shrine maiden's tail, tied at the nape and down her back: how far up her it's its own part from, and where that goes in to under a raincoat
+ * (in the back of her head, under her hair) */
+const TAIL_FROM = 0.64, TAIL_IN = new THREE.Vector3(0, 0.66, -0.2)
 const REST = { L: new THREE.Vector3(-0.31, 0.26, 0.05), R: new THREE.Vector3(0.31, 0.26, 0.05) }
 /** (item 676) where each hand hangs at their side (the body's frame): for whoever moves them to look whether it's up against something */
 export const FOLK_HAND_REST = REST
@@ -556,8 +559,9 @@ const PIC = { none: 0, outfit: 1, face: 2, knit: 3, hair: 8, cap: 9, gloss: 10 }
 // (item 1864: what's on their back, and the belts it's on by (none of them on it put down))
 const FOLK_BONES = ['body', 'head', 'handL', 'handR', 'chop', 'bite', 'phone', 'carried', 'parked',
   'book', 'bookR', 'bookLeaf', 'bookTip', 'cards', 'cardLeaf', 'paper', 'paperR', 'paperLeaf', 'paperTip', 'tissue', 'armL', 'armR', 'worn', 'belts', 'armLCuff', 'armRCuff',
-  // (item 1946: what's pinned or tied to their front: a crest, a ribbon, a belt of tools, not over a raincoat)
-  'pins'] as const
+  // (item 1946: what's pinned or tied to their front: a crest, a ribbon, a belt of tools, not over a raincoat; and a long tail of hair down their back, gone in
+  // under one)
+  'pins', 'tail'] as const
 type FolkBone = (typeof FOLK_BONES)[number]
 
 /** in development, ?hair=<style> puts every customer in that hairstyle, to look at it */
@@ -588,6 +592,8 @@ export type FolkSpec = { kind: GuestKind; hair: string; acc: string[]; face: Fac
 export const faceKey = (s: Pick<FolkSpec, 'face' | 'faceLook'>) => `face_${s.face}${s.faceLook ? `_${s.faceLook}` : ''}`
 /** (item 1743, the owner's 「橘色也很好」) the school cap's colours, one each child: the classic yellow, and orange */
 const CAP_COLOURS = ['#f2c62a', '#f28a26']
+/** (item 1946) who's always clean-shaven: a pupil, those in the uniform they serve in, a monk */
+const CLEAN: ReadonlySet<GuestKind> = new Set<GuestKind>(['schoolboy', 'policeOfficer', 'postman', 'fireCorps', 'monk'])
 /** how this customer looks: their kind's hair and things, their colours */
 export function folkSpec(id: number): FolkSpec {
   const forced = FORCE_KIND.length ? FORCE_KIND[id % FORCE_KIND.length] : null, kind = forced?.kind ?? kindOf(id).kind
@@ -609,10 +615,10 @@ export function folkSpec(id: number): FolkSpec {
   if (kind === 'collegeStudent' && hash(id, 23) < 0.34 && !acc.includes('hood') && !(set && acc.includes('glasses'))) acc.push('phones')
   const face: FaceType = CHILDREN.has(kind) ? 'kid' : kind === 'grandma' || kind === 'grandpa' || kind === 'ama' || (kind === 'monk' && n !== 1) ? 'elder'
     : FEMALE.has(kind) || (kind === 'foreignTourist' && hair === 'long') ? 'female' : 'male'
-  // (item 1946: a schoolgirl's own of the children's faces, the last of them, the boys' the rest; and no pupil's the men's last, stubble and bags under
-  // the eyes)
-  const boys = LOOKS.kid.length - 1
-  const faceLook = kind === 'kidGirl' ? boys : Math.floor(hash(id, 59) * (kind === 'kid' ? boys : kind === 'schoolboy' ? LOOKS.male.length - 1 : LOOKS[face].length)) % LOOKS[face].length
+  // (item 1946: a schoolgirl's own of the children's faces, the last of them, the boys' the rest; and never the men's last, stubble and bags under the
+  // eyes, for those who shave: CLEAN)
+  const boys = LOOKS.kid.length - 1, shaved = face === 'male' && CLEAN.has(kind)
+  const faceLook = kind === 'kidGirl' ? boys : Math.floor(hash(id, 59) * (kind === 'kid' ? boys : shaved ? LOOKS.male.length - 1 : LOOKS[face].length)) % LOOKS[face].length
   const inHand = acc.map(shapeOf).find((a) => IN_HAND.has(a))
   const reading = FORCE_READ === 'book' || FORCE_READ === 'cards' || FORCE_READ === 'paper' ? FORCE_READ : FORCE_READ === 'none' ? null : readingOf(kind, id)
   return { kind, hair, acc, face, outfit: `outfit_${kind}_${n}`, size: l.size, skin: l.skin, hairColor: l.hair, top: l.top,
@@ -802,10 +808,15 @@ if (vPaint.z > 4.5 && vPaint.z < 5.5) diffuseColor.rgb *= caseTint;`)
       // (the face over the skin once the skin's colour and the airbrush are in (the face's own colours not shaded by them, as its own sheet
       // had them), its faintest edges cut as they were (that sheet's alpha test))
       // (the folds' normal map on the clothes alone (their paint's 1): the face and the head, on the same UVs' other pictures, left smooth)
-      .replace('#include <normal_fragment_maps>', `#ifdef USE_NORMALMAP_TANGENTSPACE
+      // (item 1946: `sheenN`, how the light lies on them: by their folds alone, the same picture as from further off. By its fine twill too, each rib that crossed the
+      // light's clean edge was a white scratch: satin, a raincoat, the builder's vest looked hatched over from close by)
+      .replace('#include <normal_fragment_maps>', `vec3 sheenN = normal;
+#ifdef USE_NORMALMAP_TANGENTSPACE
   if (vPaint.z > 0.5 && vPaint.z < 1.5) {
-    vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
+    vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0, softN = texture2D( normalMap, vNormalMapUv, 3.0 ).xyz * 2.0 - 1.0;
     mapN.xy *= normalScale;
+    softN.xy *= normalScale;
+    sheenN = normalize( tbn * softN );
     vec2 wp = weaveAt(); float wk = weaveHere(), wn = weaveSeen(wp, wk);
     if (wn > 0.0) { float w0 = weaveOf(wp, wk); mapN.xy += wn * weaveDeep(wk) / 0.0008 * vec2(w0 - weaveOf(wp + vec2(0.0008, 0.0), wk), w0 - weaveOf(wp + vec2(0.0, 0.0008), wk)); }
     normal = normalize( tbn * mapN );
@@ -842,7 +853,7 @@ ${WET_LOOK}
       .replace('#include <opaque_fragment>', `#ifdef USE_MAP
   if (vPaint.z > 0.5 && vPaint.z < 1.5 && clothFeel.x + clothFeel.z > 0.0) {
     vec3 toEye = normalize(vViewPosition), lamps = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.025));
-    float shine = max(dot(normal, normalize(normalize(vec3(0.3, 0.86, 0.42)) + toEye)), 0.0);
+    float shine = max(dot(sheenN, normalize(normalize(vec3(0.3, 0.86, 0.42)) + toEye)), 0.0);
     float up = 1.0 - vMapUv.y, side = abs(vMapUv.x - 0.5), there = step(side, clothOn.x) * step(clothGap(up), side) * step(clothOn.y, up) * step(up, clothOn.z);
     outgoingLight += lamps * (clothFeel.x * there * smoothstep(clothFeel.y, clothFeel.y + 0.07, shine));
     outgoingLight += lamps * mix(diffuseColor.rgb, vec3(1.0), 0.2) * (clothFeel.z * pow(1.0 - clamp(dot(normal, toEye), 0.0, 1.0), 2.5));
@@ -851,7 +862,7 @@ ${WET_LOOK}
   float wetHere = vPaint.z > 7.5 ? soak.y : vPaint.z < -0.5 ? 0.4 * soak.z : vPaint.z > 0.5 && vPaint.z < 1.5 ? 0.35 * soak.x + 0.4 * soak.z : 0.0;
   if (wetHere > 0.003) {
     vec3 lamps = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.025));
-    float shine = max(dot(normal, normalize(normalize(vec3(0.3, 0.86, 0.42)) + normalize(vViewPosition))), 0.0);
+    float shine = max(dot(vPaint.z > 7.5 ? normal : sheenN, normalize(normalize(vec3(0.3, 0.86, 0.42)) + normalize(vViewPosition))), 0.0);
     outgoingLight += lamps * (wetHere * (vPaint.z > 7.5 ? 0.34 * smoothstep(0.9, 0.97, shine) : 0.16 * smoothstep(0.84, 0.92, shine)));
   }
 #endif
@@ -1570,7 +1581,7 @@ function template(scene: THREE.Group, hair: string, acc: string[], inCase: boole
     return g
   }
   const body = group('body', root)
-  group('head', body, NECK)
+  const head = group('head', body, NECK)
   const handL = group('handL', body, REST.L)
   const handR = group('handR', body, REST.R)
   const chop = group('chop', handL)
@@ -1585,6 +1596,7 @@ function template(scene: THREE.Group, hair: string, acc: string[], inCase: boole
   group('worn', body)
   group('belts', body)
   group('pins', body)
+  group('tail', head, TAIL_IN.clone().sub(NECK))
   group('tissue', handL)
   {
     // (item 1729, the owner's 「其他角色也跟老闆一樣長出肩膀，就照老闆的版型去做」: their sleeves, the owner's (scene/people/sleeves), on the
@@ -1649,7 +1661,8 @@ function template(scene: THREE.Group, hair: string, acc: string[], inCase: boole
     const down = arm ? downArm(arm) : null
     ;(pieceOf(n)?.end === 'HandR' ? round : pieces).push({ geo, bone: FOLK_BONES.indexOf(part), inked: !UNINKED.test(src.name) && !UNINKED.test(named) && !plainPiece(n, src.name), pic, tint, shadowless: part === 'head',
       flat: FLAT.test(src.name), sleeve: !!arm || (pic === PIC.outfit && n !== 'FolkBody'), ...(arm ? { blend: { bone: FOLK_BONES.indexOf('body'), w: sleeveShare(arm) },
-        cuff: { bone: FOLK_BONES.indexOf(`${part as 'armL' | 'armR'}Cuff`), w: plainArm && !wide ? sleeveCuff(geo.attributes.position, arm) : (x: number, y: number, z: number) => (down!(x, y, z) > WIDE_CUFF ? 1 : 0) } } : {}) })
+        cuff: { bone: FOLK_BONES.indexOf(`${part as 'armL' | 'armR'}Cuff`), w: plainArm && !wide ? sleeveCuff(geo.attributes.position, arm) : (x: number, y: number, z: number) => (down!(x, y, z) > WIDE_CUFF ? 1 : 0) } }
+      : n === 'Folk_hair_hime' ? { cuff: { bone: FOLK_BONES.indexOf('tail'), w: (_x: number, y: number, z: number) => (y < TAIL_FROM && z < -0.2 ? 1 : 0) } } : {}) })
   })
   // (item 1864: a shopping bag by the stool, one more of it, stood on the floor at its part's middle)
   {
@@ -1855,7 +1868,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     const root = cloneFigure(t.root) as THREE.Group
     const get = (n: string) => root.getObjectByName(n) ?? null
     return { root, tints: t.tints, down: t.down, worn: get('worn'), belts: get('belts'), body: get('body')!, head: get('head'), handL: get('handL'), handR: get('handR'), chop: get('chop'), bite: get('bite'),
-      pins: get('pins'), phone: get('phone'), carried: get('carried'), parked: get('parked'), tissue: get('tissue'), mesh: root.getObjectByName('FolkMesh') as THREE.SkinnedMesh,
+      pins: get('pins'), tail: get('tail'), phone: get('phone'), carried: get('carried'), parked: get('parked'), tissue: get('tissue'), mesh: root.getObjectByName('FolkMesh') as THREE.SkinnedMesh,
       face: null as { value: THREE.Vector2 } | null, screen: null as { value: THREE.Vector2 } | null, app: -1,
       // (item 1332: what they read and its moving parts)
       read: { book: get('book'), bookR: get('bookR'), bookLeaf: get('bookLeaf'), bookTip: get('bookTip'), cards: get('cards'), cardLeaf: get('cardLeaf'),
@@ -3368,6 +3381,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
         const want = ga && ga.coat >= 0 && ga.worn ? coatPictures()?.[ga.coat] ?? cl.outfit : cl.outfit
         if (want && cl.mat.map !== want) { cl.mat.map = want; cl.wear(wornFeel(spec.outfit, want !== cl.outfit)) }
         fig.pins?.scale.setScalar(want !== cl.outfit ? 0 : 1)
+        fig.tail?.scale.setScalar(want !== cl.outfit ? 0 : 1)
         // (item 1929: the rain on whoever's out in it with no umbrella over them (guestbar/doorRain: it lands on them, and tells how wet their raincoat is);
         // wet themselves as the shop says they are, their hair sooner than their clothes; dry under a raincoat, which stands in beads a while after)
         const coatOn = !!ga && ga.coat >= 0 && ga.worn, wet = cl.soak.value

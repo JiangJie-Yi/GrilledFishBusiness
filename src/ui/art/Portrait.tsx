@@ -51,14 +51,13 @@ const HATS: Record<string, ReactNode> = {
   police: peaked('#2e4070', '#1b2546', GOLD, GOLD), post: peaked('#33508c', '#d3473c', '#f4efe2', '#f0e2b0'), postGreen: peaked('#3d8f5c', '#2f6e49', '#f0e2b0', '#f0e2b0'),
   // (a towel twisted to a rope, tied at the side)
   rope: <>{P('M33 15.4l5.4-3.2.8 2.8-3.6 1.6 3.8 1.8-1.6 2.6-4.8-3.4z', WHITE, 0.8)}{L('M14.3 18.4c3.4-2.6 16-2.6 19.4 0', INK, 5.2)}{L('M14.3 18.4c3.4-2.6 16-2.6 19.4 0', WHITE, 3.4)}{L('M14.3 18.4c3.4-2.6 16-2.6 19.4 0', '#33508f', 3.4, '1.7 2.3')}</>,
-  rescue: cap('#ee7f33', '#ee7f33', <>{P('M19.4 11.4h9.2v3.6h-9.2z', '#f4f0e4', 0.7)}{L('M20.8 13.2h6.4', '#2b3352', 1.2)}</>),
+  rescue: cap('#2e4070', '#2e4070', <>{L('M20.2 10.8v5.2M23.2 10.8v5.2', GOLD, 1.4)}{L('M28.4 12.5a1.7 1.7 0 1 1-3.4 0a1.7 1.7 0 0 1 3.4 0c.1 1.6-.5 2.8-1.7 3.5', GOLD, 1.3)}</>),
   // (a letter on each, of lines: no font to wait for)
-  teamT: cap('#8c2b3c', '#8c2b3c', L('M20.8 10.8h6.4M24 10.8v5.4', '#f0c65a', 1.9)), teamK: cap('#2f7351', '#f0c93e', L('M21.6 10.6v5.8M26.8 10.6l-4.6 3.1 4.8 2.7', '#f0c93e', 1.7)),
+  teamT: cap('#8c2b3c', '#8c2b3c', L('M20.8 10.8h6.4M24 10.8v5.4', WHITE, 1.9)), teamK: cap('#2f7351', '#2f7351', L('M21.6 10.6v5.8M26.8 10.6l-4.6 3.1 4.8 2.7', '#f0c93e', 1.7)),
   // (a cabin crew's pillbox, set a little to one side)
-  cabin: <g transform="rotate(9 25 11)">{P('M16.6 13.4c.1-3.4.5-5.6 1.2-7.2 3.8-1.4 8.8-1.4 12.4 0 .7 1.6 1.1 3.8 1.2 7.2-4.4-1.4-10.4-1.4-14.8 0z', '#30426f')}{L('M17 11c4.2-1.2 9.8-1.2 14 0', '#6fb1dc', 1.3)}{D(28, 8.6, 1.1, GOLD, 0.5)}</g>,
-  cabinPlum: <g transform="rotate(9 25 11)">{P('M16.6 13.4c.1-3.4.5-5.6 1.2-7.2 3.8-1.4 8.8-1.4 12.4 0 .7 1.6 1.1 3.8 1.2 7.2-4.4-1.4-10.4-1.4-14.8 0z', '#8f345c')}{L('M17 11c4.2-1.2 9.8-1.2 14 0', '#d9dee4', 1.3)}{D(28, 8.6, 1.1, '#d9dee4', 0.5)}</g>,
-  kerchief: <>{P('M33 17.6l5 .6-.8 2.6 2 2-2 1.8-5-4.8z', '#4f9166', 0.8)}{P('M14.4 20.4c-1-7.6 3.4-11.8 9.6-11.8s10.6 4.2 9.6 11.8c-2.6-3-5.8-4.4-9.6-4.4s-7 1.4-9.6 4.4z', '#4f9166')}{[[19, 13.4], [24, 11.4], [29, 13.4]].map(([x, y]) => <circle key={x} cx={x} cy={y} r=".9" fill="#f8f5ec" />)}</>,
-  kerchiefBlue: <>{P('M33 17.6l5 .6-.8 2.6 2 2-2 1.8-5-4.8z', '#5f83b2', 0.8)}{P('M14.4 20.4c-1-7.6 3.4-11.8 9.6-11.8s10.6 4.2 9.6 11.8c-2.6-3-5.8-4.4-9.6-4.4s-7 1.4-9.6 4.4z', '#5f83b2')}{L('M16.4 16.6c4.6-3.6 10.6-3.6 15.2 0', '#f0d9a4', 0.9, '1.4 1.2')}</>,
+  cabin: <g transform="rotate(9 25 11)">{P('M16.6 13.4c.1-3.4.5-5.6 1.2-7.2 3.8-1.4 8.8-1.4 12.4 0 .7 1.6 1.1 3.8 1.2 7.2-4.4-1.4-10.4-1.4-14.8 0z', '#30426f')}{L('M17 11c4.2-1.2 9.8-1.2 14 0', GOLD, 1.3)}{D(28, 8.6, 1.1, GOLD, 0.5)}</g>,
+  cabinPlum: <g transform="rotate(9 25 11)">{P('M16.6 13.4c.1-3.4.5-5.6 1.2-7.2 3.8-1.4 8.8-1.4 12.4 0 .7 1.6 1.1 3.8 1.2 7.2-4.4-1.4-10.4-1.4-14.8 0z', '#8f345c')}{L('M17 11c4.2-1.2 9.8-1.2 14 0', WHITE, 1.3)}{D(28, 8.6, 1.1, WHITE, 0.5)}</g>,
+  kerchief: <>{P('M33 17.6l5 .6-.8 2.6 2 2-2 1.8-5-4.8z', '#dc6152', 0.8)}{P('M14.4 20.4c-1-7.6 3.4-11.8 9.6-11.8s10.6 4.2 9.6 11.8c-2.6-3-5.8-4.4-9.6-4.4s-7 1.4-9.6 4.4z', '#dc6152')}{[[19, 13.4], [24, 11.4], [29, 13.4]].map(([x, y]) => <circle key={x} cx={x} cy={y} r=".9" fill="#f8f5ec" />)}</>,
   // (a festival's: a plum blossom and its tassel)
   pin: <g>{L('M31.6 17v6.4', GOLD, 1.1, '1.1 .9')}{[0, 72, 144, 216, 288].map((a) => <circle key={a} cx={31.4 + 2.1 * Math.sin((a * Math.PI) / 180)} cy={14 - 2.1 * Math.cos((a * Math.PI) / 180)} r="1.6" fill="#f6f1e6" stroke="#c8362c" strokeWidth=".7" />)}{D(31.4, 14, 1, GOLD, 0)}</g>,
 }
@@ -85,7 +84,7 @@ const LOOKS: Partial<Record<GuestKind, readonly Look[]>> = {
   schoolgirl: [
     { face: 'woman', worn: () => jacket('#2b3c69', '#a33a48', true, CRESTS.momiji) }, { face: 'woman', worn: () => vest('#efe4cb', '#a33a48', '#a33a48', true) },
     { face: 'woman', worn: () => sailor('#2a3459', '#2a3459', '#f4f2ec', '#d43a2c') }, { face: 'woman', worn: () => sailor('#c69a64', '#2a3459', '#f4f2ec', '#d43a2c') },
-    { face: 'woman', worn: () => sailor('#f6f6f2', '#6fb1dc', '#ffffff', '#27406e') },
+    { face: 'woman', worn: () => sailor('#f6f6f2', '#6fb1dc', '#ffffff', '#4a93cf') },
     { face: 'woman', worn: () => <>{body('#6fb1dc')}{both(<>{P('M5 50c0-6.6 4.2-10.6 10.8-12.2L13 50z', '#2b3c69', 0.9)}{L('M16.6 38.6L14.4 50', WHITE, 1.1)}</>)}{standCollar('#2b3c69', WHITE)}{L('M24 41v9', WHITE, 1.2)}</> },
   ],
   schoolboy: [
@@ -115,8 +114,8 @@ const LOOKS: Partial<Record<GuestKind, readonly Look[]>> = {
     { hair: 'crop', hat: 'postGreen', worn: () => <>{body('#3d8f5c')}{P('M12.6 39l4-1.8L35.4 50h-6.6z', '#5b3f2c', 0.9)}{both(P('M18.4 36.6l-2.6 2.6 5.6 4L24 40.6z', '#f0e2b0', 0.8))}{L('M24 41v9', '#2f6e49', 1)}</> },
   ],
   fireCorps: [
-    { hair: 'crop', hat: 'rope', worn: () => <>{body('#345090')}{P('M18.8 37.2h10.4L24 45z', '#2c3657', 0.8)}{both(P('M18.8 36.8l-4.4 1.6L16.6 50h5.8l1.4-5.4z', WHITE, 0.9))}{both(L('M17.6 41v2.2M18.2 45v2.4', '#c8372c', 1.7))}</> },
-    { hair: 'crop', hat: 'rescue', worn: () => <>{body('#ee7f33')}{both(P('M18.4 36.6l-3 2.8 5.8 3.8L24 40.6z', '#ee7f33', 0.9))}{L('M24 41v9', '#2b3352', 1.1)}{L('M7 46.6h10.6M30.4 46.6H41', '#f0f2ea', 2.4)}</> },
+    { hair: 'crop', hat: 'rope', worn: () => <>{body('#345090')}{P('M18.8 37.2h10.4L24 45z', '#2c3657', 0.8)}{both(P('M18.8 36.8l-4.4 1.6L16.6 50h5.8l1.4-5.4z', '#c8372c', 0.9))}{both(L('M17.8 41v2.2M18.6 45v2.4', WHITE, 1.6))}</> },
+    { hair: 'crop', hat: 'rescue', worn: () => <>{body('#ee7f33')}{P('M11.6 39.6c3-1.8 7.4-2.6 12.4-2.6s9.4.8 12.4 2.6l-1.2 3.4c-6.4 1.2-16 1.2-22.4 0z', '#2e4070', 0.9)}{L('M24 38.6V50', '#e9edf2', 1.2)}{L('M7 46.6h10.6M30.4 46.6H41', '#f0f2ea', 2.4)}</> },
   ],
   monk: [
     { face: 'elder', worn: () => <>{body('#38353d')}{bands(WHITE)}{P('M12.2 39.6l5.4-2.4L38 50H27z', '#d9a83c', 0.9)}{L('M16 39.4L32.4 50', '#8c5a24', 0.8, '1.6 1.4')}</> },
@@ -124,12 +123,12 @@ const LOOKS: Partial<Record<GuestKind, readonly Look[]>> = {
     { face: 'elder', worn: () => <>{body('#7d5236')}{bands(WHITE)}{P('M12.2 39.6l5.4-2.4L38 50H27z', '#8c2c3e', 0.9)}{L('M16 39.4L32.4 50', '#e9c46a', 0.8, '1.6 1.4')}</> },
   ],
   cabinCrew: [
-    { face: 'woman', hairColour: '#2b1d14', hat: 'cabin', worn: () => <>{jacket('#30426f', '#e8eef4', false, L('M31.6 44.6q2-1.4 4.6-1', GOLD, 1.4))}{P('M17.4 36.6c2 2.6 11.2 2.6 13.2 0l1.4 3.4c-3 2.4-13 2.4-16 0z', '#6fb1dc', 0.9)}{P('M29.4 40l4.6 2.6-1.6 3.8-4.6-4.4zM29 40.4l-1.8 6.2 4 .4-.4-6z', '#6fb1dc', 0.8)}</> },
-    { face: 'woman', hairColour: '#2b1d14', hat: 'cabinPlum', worn: () => <>{jacket('#8f345c', '#e8eef4', false, L('M31.6 44.6q2-1.4 4.6-1', '#d9dee4', 1.4))}{P('M17.4 36.6c2 2.6 11.2 2.6 13.2 0l1.4 3.4c-3 2.4-13 2.4-16 0z', '#f0c6d2', 0.9)}{P('M29.4 40l4.6 2.6-1.6 3.8-4.6-4.4zM29 40.4l-1.8 6.2 4 .4-.4-6z', '#f0c6d2', 0.8)}</> },
+    { face: 'woman', hairColour: '#2b1d14', hat: 'cabin', worn: () => <>{jacket('#30426f', '#e8eef4', false, L('M31.6 44.6q2-1.4 4.6-1', GOLD, 1.4))}{P('M17.4 36.6c2 2.6 11.2 2.6 13.2 0l1.4 3.4c-3 2.4-13 2.4-16 0z', '#ea7458', 0.9)}{P('M29.4 40l4.6 2.6-1.6 3.8-4.6-4.4zM29 40.4l-1.8 6.2 4 .4-.4-6z', '#ea7458', 0.8)}</> },
+    { face: 'woman', hairColour: '#2b1d14', hat: 'cabinPlum', worn: () => <>{jacket('#8f345c', '#e8eef4', false, L('M31.6 44.6q2-1.4 4.6-1', '#d9dee4', 1.4))}{P('M17.4 36.6c2 2.6 11.2 2.6 13.2 0l1.4 3.4c-3 2.4-13 2.4-16 0z', '#8fc4e6', 0.9)}{P('M29.4 40l4.6 2.6-1.6 3.8-4.6-4.4zM29 40.4l-1.8 6.2 4 .4-.4-6z', '#8fc4e6', 0.8)}</> },
   ],
   florist: [
     { face: 'woman', hat: 'kerchief', worn: () => <>{body('#f8f5ec')}{L('M9.4 44v6M13 41v9M35 41v9M38.6 44v6', '#3d5a8c', 0.9)}{P('M16.4 50l1-8.6h13.2l1 8.6z', '#4f9166')}{both(L('M18 41.6l-1.6-4', '#427d57', 1.8))}{flowers()}</> },
-    { face: 'woman', hat: 'kerchiefBlue', worn: () => <>{body('#dba63c')}{P('M16.4 50l1-8.6h13.2l1 8.6z', '#5f83b2')}{both(L('M18 41.6l-1.6-4', '#54759f', 1.8))}{flowers()}</> },
+    { face: 'woman', hat: 'kerchief', worn: () => <>{body('#dba63c')}{P('M16.4 50l1-8.6h13.2l1 8.6z', '#5f83b2')}{both(L('M18 41.6l-1.6-4', '#54759f', 1.8))}{flowers()}</> },
   ],
   ballPlayer: [
     { hair: 'crop', hat: 'teamT', worn: () => <>{body('#faf7ef')}{L('M9.6 43.6V50M13.6 40.8V50M34.4 40.8V50M38.4 43.6V50', '#8c2b3c', 0.6)}{both(P('M18.8 36.8L24 42.4l-1.4 1.6-5.6-5.4z', '#8c2b3c', 0.7))}{L('M12.4 47.2q11.6-4.4 23.2 0', '#8c2b3c', 3, '2 1.1')}</> },

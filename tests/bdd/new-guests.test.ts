@@ -1,10 +1,13 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { comesAlone, comesAt, drinksAlcohol, isChild, isMinor, KINDS, kindOf, pastHour, type GuestKind } from '@/data/guests'
+import { BENCH_CHAT, BENCH_MEET, type BenchLine } from '@/data/dozeLines'
 import { OWN_TALK, MATE_TALK } from '@/data/guestTalk'
 import { FISH, FOOD_KINDS } from '@/data/foodKinds'
 import type { Lang } from '@/data/i18n'
+import { CIRCLE_OF, knows } from '@/game/guests/acquaint'
 import { avatarOf, pictureOf } from '@/game/guests/avatars'
+import { pickBenchLine } from '@/game/guests/benchTalk'
 import { schoolOf } from '@/game/guests/dress'
 import { ownPool, soberly } from '@/game/guests/ownTalk'
 import { pickSaid, textOf } from '@/game/guests/talkPick'
@@ -35,8 +38,8 @@ feature('街坊的新客人：小學女生、神社巫女、巡警、郵差、�
     and('巡警與消防員深夜也有', () => { for (const k of ['policeOfficer', 'fireCorps'] as const) expect(comes(k, '02:30'), k).toBe(true) })
   })
   scenario('值勤中的、守戒的、未成年的不賣酒', ({ then, and }) => {
-    then('小學女生、巡警、郵差、空服員、和尚都不行', () => { for (const k of ['kidGirl', 'policeOfficer', 'postman', 'cabinCrew', 'monk'] as const) expect(drinksAlcohol(one(k)), k).toBe(false) })
-    and('巫女、花店小姐、選手、力士、下了班的消防員可以', () => { for (const k of ['shrineMaiden', 'florist', 'ballPlayer', 'wrestler', 'fireCorps'] as const) expect(drinksAlcohol(one(k)), k).toBe(true) })
+    then('小學女生、巡警、郵差、消防員、空服員、和尚、巫女都不行', () => { for (const k of ['kidGirl', 'policeOfficer', 'postman', 'fireCorps', 'cabinCrew', 'monk', 'shrineMaiden'] as const) expect(drinksAlcohol(one(k)), k).toBe(false) })
+    and('下了班的花店小姐、選手、力士可以', () => { for (const k of ['florist', 'ballPlayer', 'wrestler'] as const) expect(drinksAlcohol(one(k)), k).toBe(true) })
   })
   scenario('點的菜看得出是誰', ({ then, and }) => {
     const meat = FOOD_KINDS.find((k) => k.zh === '肉')!.ids, greens = FOOD_KINDS.find((k) => k.zh === '蔬菜')!.ids
@@ -67,7 +70,7 @@ feature('街坊的新客人：小學女生、神社巫女、巡警、郵差、�
       for (let id = 1; id < 3000; id++) { const s = schoolOf(id); if (!s) continue; for (const l of LANGS) for (const t of ownPool(id, l, 'sat')!) { expect(textOf(t)).not.toContain('{s}'); if (textOf(t).includes(s.short[l])) said++ } }
       expect(said).toBeGreaterThan(0)
     })
-    and('未成年、值勤的、和尚的話裡沒有酒', () => {
+    and('未成年、值勤的、和尚與巫女的話裡沒有酒', () => {
       for (let id = 1; id < 2000; id++) if (!drinksAlcohol(id)) for (const l of LANGS) for (const w of ['order', 'sat'] as const) for (const t of ownPool(id, l, w) ?? []) expect(textOf(t)).not.toMatch(/酒|ビール|beer|sake/i)
       expect(soberly(one('schoolboy'), ['配啤酒剛好', '好香']).length).toBe(1); expect(soberly(one('salaryman'), ['配啤酒剛好', '好香']).length).toBe(2)
     })
@@ -79,6 +82,30 @@ feature('街坊的新客人：小學女生、神社巫女、巡警、郵差、�
       for (const [k, o] of Object.entries(OWN_TALK)) for (const l of LANGS) for (const w of ['order', 'sat'] as const) for (const t of o[l][w]) expect(textOf(t), k).not.toMatch(/明天|星期|週末|五點|明日|曜|五時|tomorrow|Saturday|Sunday|at five/i)
     })
     and('未成年真的包括小學女生', () => expect(isMinor(one('kidGirl'))).toBe(true))
+  })
+  scenario('在候位的長凳上遇到認識的人，說的話合兩個人的身分', ({ given, then, and }) => {
+    /** every line of `lines` that `by` may open with to `to`, waiting beside each other */
+    const between = (lines: readonly BenchLine[], by: GuestKind, to: GuestKind, own = false) => {
+      const s = new Set<BenchLine>()
+      for (let r = 0; r < 1; r += 0.01) { const i = pickBenchLine(lines, CIRCLE_OF[by]!, -1, r, own, by, to); if (i >= 0) s.add(lines[i]) }
+      return [...s]
+    }
+    given('每兩種互相認識的客人', (w) => { const k = KINDS.map((x) => x.kind); w.pairs = k.flatMap((a) => k.filter((b) => CIRCLE_OF[a] && CIRCLE_OF[a] === CIRCLE_OF[b]).map((b) => [a, b])) })
+    then('都有招呼可打、有話可聊', (w) => { for (const [a, b] of w.pairs as [GuestKind, GuestKind][]) { expect(between(BENCH_MEET, a, b, true).length, a + b).toBeGreaterThan(0); expect(between(BENCH_CHAT, a, b).length, a + b).toBeGreaterThanOrEqual(4) } })
+    and('只有爺爺、奶奶、阿嬤會被問孫子幾歲，巫女、巡警、郵差、和尚都不會', (w) => {
+      const asked = new Set<GuestKind>()
+      for (const [a, b] of w.pairs as [GuestKind, GuestKind][]) for (const l of between(BENCH_CHAT, a, b)) if (/孫子/.test(l.a.zh)) { asked.add(b); expect(NEW).not.toContain(a) }
+      expect([...asked].sort()).toEqual(['ama', 'grandma', 'grandpa'])
+    })
+    and('和尚不會說「當然是烤魚啊」，他點的是青菜', (w) => {
+      const said = (w.pairs as [GuestKind, GuestKind][]).filter(([, b]) => b === 'monk').flatMap(([a, b]) => between(BENCH_CHAT, a, b)).map((l) => l.b.zh).join()
+      expect(said).not.toContain('烤魚'); expect(said).toContain('烤青菜')
+    })
+    and('高中生只跟自己學校的人像同學那樣打招呼', () => {
+      let n = 0
+      for (let a = 1; a <= 400; a++) if (schoolOf(a)) for (let b = a + 1; b <= 400; b++) if (schoolOf(b) && knows(a, b)) { n++; expect(schoolOf(b)).toBe(schoolOf(a)) }
+      expect(n).toBeGreaterThan(10)
+    })
   })
   scenario('評價的自拍照上認得出是誰', ({ given, then, and }) => {
     given('前三千位放自拍照的客人', (w) => { w.ids = Array.from({ length: 3000 }, (_, i) => i + 1).filter((id) => avatarOf(id).kind === 'selfie') })

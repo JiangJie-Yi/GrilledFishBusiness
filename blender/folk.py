@@ -367,6 +367,10 @@ def join(objs, name):
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
         o.select_set(True)
+        # (item 1946: their places on their pictures all in one layer. Named apart, a plait's went into a second one, and in the first, the game's, every
+        # point of it lay on one dark spot of the hair's picture: it was browner than the hair on her head)
+        if len(o.data.uv_layers) == 1:
+            o.data.uv_layers[0].name = "UVMap"
         if o in parts:
             parts.remove(o)
     bpy.context.view_layer.objects.active = objs[0]
