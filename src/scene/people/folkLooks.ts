@@ -102,12 +102,13 @@ export const plainPiece = (node: string, material: string) =>
 export const IN_THE_HAND: Readonly<Record<string, { still?: true; lean?: number; stow?: true; wheels?: true }>> = {
   bagMomiji: {}, bagTsukimi: {}, lantern: {}, pouch: { stow: true }, flowers: { still: true, lean: 0.3 }, trolley: { wheels: true, still: true },
 }
-/** what's slung across the back: how it's made leant on them, and where and how it's put down by the stool (scene/people/FolkFigure's PUT_DOWN) */
-export const SLUNG: Readonly<Record<string, { rx: number; rz: number; x: number; z: number; lean: number }>> = {
-  bagShirasagi: { rx: 0, rz: 0, x: -0.28, z: 0.1, lean: 0 },
-  postbag: { rx: 0, rz: 0, x: -0.29, z: 0.1, lean: 0 },
+/** what's slung across the back: how it's made leant on them, and where and how it's put down by the stool (scene/people/FolkFigure's PUT_DOWN); `near`: they're
+ * made clear of a skirt's pleats, and hang this much nearer the back of who's in trousers (they were 4 to 5 cm off it, seen from the side) */
+export const SLUNG: Readonly<Record<string, { rx: number; rz: number; x: number; z: number; lean: number; near: number }>> = {
+  bagShirasagi: { rx: 0, rz: 0, x: -0.28, z: 0.1, lean: 0, near: 0.034 },
+  postbag: { rx: 0, rz: 0, x: -0.29, z: 0.1, lean: 0, near: 0.044 },
   // (a bat in its case: stood on its end, as a guitar is)
-  batcase: { rx: 0, rz: 0.527, x: -0.3, z: 0.045, lean: 0.06 },
+  batcase: { rx: 0, rz: 0.527, x: -0.3, z: 0.045, lean: 0.06, near: 0.03 },
 }
 /** what's laid over the clothes on its own, not over a raincoat put on (scene/people/FolkFigure's `pins`) */
 export const OVER_CLOTHES: ReadonlySet<string> = new Set(['hood', 'sailor', 'coatcollar', 'kesa', 'apronfront', 'muffler'])

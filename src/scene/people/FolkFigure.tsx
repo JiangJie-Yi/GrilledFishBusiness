@@ -57,7 +57,7 @@ import { goneOver, OnTread } from './tread'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CHILDREN, KINDS as GUEST_KINDS, kindOf, type GuestKind } from '@/data/guests'
 import { OUTFITS } from '@/data/outfits'
-import { DRESS, hairIn, inGlasses, outfitNo, satchelOf } from '@/game/guests/dress'
+import { hairIn, inGlasses, monthFor, outfitNo, satchelOf } from '@/game/guests/dress'
 import { airbrush, gradientMap, hash, lookOf } from './Person3D'
 import { dyeOf, END_PART, HAT_RISE, HATS, hidByHat, IN_THE_HAND, IN_WIDE, onlyFaces, onStrip, OVER_CLOTHES, pieceOf, plainPiece, shapeOf, SLUNG, STRIP, tintOf, tintsOf, underSkirt, WIDE_CUFF, wideSleeved,
   type FolkTint } from './folkLooks'
@@ -603,7 +603,7 @@ export function folkSpec(id: number): FolkSpec {
   // (item 377, the owner's 「服裝樣式也多變些」: each kind two ways of dressing (its pictures 0 and 1, 2 and 3), each in two colours; item 1946, his
   // 「同職業卻有不同類型的服飾」: and more of them, each with its own things (game/guests/dress, data/outfits))
   const usual = (hash(id, 41) < 0.5 ? 0 : 2) + (id % 2)
-  const n = forced?.n ?? outfitNo(kind, id, DRESS.month, usual), set = OUTFITS[kind]?.[n]
+  const n = forced?.n ?? outfitNo(kind, id, monthFor(id), usual), set = OUTFITS[kind]?.[n]
   const hairs = HAIR[kind]
   const hair = FORCE_HAIR ?? (set?.hair ? hairIn(set.hair, id) : hairs[Math.floor(hash(id, 31) * hairs.length) % hairs.length])
   const acc = [...(set?.wears ?? ACC[kind] ?? [])]
@@ -696,8 +696,8 @@ function usePictures() {
 type Tint = { start: number; count: number; tint: FolkTint; h?: Float32Array }
 type Template = { root: THREE.Group; tints: Tint[]
   /** (item 1864) what's on their back put down (PUT_DOWN): stood up straight by a stool, and before a bench leant back to them, its foot's middle at the
-   * origin; where by the stool */
-  down: { stool: THREE.Matrix4; bench: THREE.Matrix4; x: number; z: number } | null }
+   * origin; where by the stool; (item 1946) how much nearer their back it hangs than it's made (SLUNG) */
+  down: { stool: THREE.Matrix4; bench: THREE.Matrix4; x: number; z: number; near: number } | null }
 const templates = new Map<string, Template>()
 const SHEEN_HSL = { h: 0, s: 0, l: 0 }
 const COOL_SHEEN = new THREE.Color()
@@ -1689,7 +1689,7 @@ function template(scene: THREE.Group, hair: string, acc: string[], inCase: boole
     const d = PUT_DOWN[back], up = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(d.rx, 0, d.rz)), c = middleOf(worn, up)
     const stood = new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z).multiply(up)
     const turned = (lean: number, turn: number) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(lean, turn, 0)).multiply(stood)
-    down = { stool: turned(d.lean, Math.PI / 2), bench: turned(BY_BENCH.lean, Math.PI), x: d.x, z: d.z }
+    down = { stool: turned(d.lean, Math.PI / 2), bench: turned(BY_BENCH.lean, Math.PI), x: d.x, z: d.z, near: acc.includes('pleats') ? 0 : SLUNG[back]?.near ?? 0 }
   }
   // (the hands a cartoon's, item 1060)
   growParts(pieces, [FOLK_BONES.indexOf('handL'), FOLK_BONES.indexOf('handR')], HAND_BIG)
@@ -3558,7 +3558,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
         fig.worn.matrixWorldNeedsUpdate = true
       } else {
         // (as it's made, on them)
-        fig.worn.position.set(0, 0, 0); fig.worn.quaternion.identity(); fig.worn.scale.setScalar(1)
+        fig.worn.position.set(0, 0, fig.down.near); fig.worn.quaternion.identity(); fig.worn.scale.setScalar(1)
       }
     }
     // (the face: their mood; blinking now and then; delighted when the food's just come; chewing; talking)

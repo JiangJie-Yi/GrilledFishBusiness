@@ -4,7 +4,7 @@ import { feature, scenario } from './bdd'
 import { comesAt, isPupil, KINDS, kindOf, PUPILS, type GuestKind } from '@/data/guests'
 import { OUTFITS } from '@/data/outfits'
 import { SCHOOLS } from '@/data/schools'
-import { DRESS, MATES_SHARE, dressFor, isCold, isHot, mateOf, outfitNo, schoolOf, schoolmates } from '@/game/guests/dress'
+import { DRESS, MATES_SHARE, dressFor, everyLook, isCold, isHot, mateOf, monthFor, outfitNo, schoolOf, schoolmates } from '@/game/guests/dress'
 import { DYED, pieceOf, shapeOf, STRIP } from '@/scene/people/folkLooks'
 import { COUPLE_HER, COUPLE_HIM } from '@/shops/grill/roasting/guests'
 
@@ -62,6 +62,23 @@ feature('同一種職業有不同的穿法，跟著季節（第 1946 項）', ()
     and('工地的風扇外套：六月到九月', () => { for (let m = 1; m <= 12; m++) expect(worn('constructionWorker', m).has(5), `${m}`).toBe(isHot(m)) })
     and('原本的四種穿法都還在，每種新穿法都有人穿', () => {
       for (const k of ['salaryman', 'officeLady', 'collegeStudent', 'constructionWorker'] as const) { const s = worn(k, 1); for (const n of [0, 1, 2, 3, 4]) expect(s.has(n), `${k} ${n}`).toBe(true) }
+    })
+  })
+  scenario('角色預覽裡，不管幾月都看得到每一種客人的每一套；店裡的客人照樣跟著季節穿', ({ given, then, and }) => {
+    const fitOf = (id: number) => { const { kind } = kindOf(id); return `${kind}:${outfitNo(kind, id, monthFor(id), id % 4)}` }
+    given('十二月、四月、七月各打開一次', (w) => {
+      const was = DRESS.month
+      w.seen = [12, 4, 7].map((month) => { DRESS.month = month; const of = everyLook(fitOf); return { month, of, fits: new Set([...of.values()].flat().map(fitOf)) } })
+      DRESS.month = was
+    })
+    then('每一套都在，一種客人十二位', (w) => {
+      for (const { month, of, fits } of w.seen) for (const { kind } of KINDS) {
+        for (const n of Object.keys(OUTFITS[kind] ?? {})) expect(fits.has(`${kind}:${n}`), `${month} ${kind} ${n}`).toBe(true)
+        expect(of.get(kind)!.length, kind).toBe(12)
+      }
+    })
+    and('不是這個季節的那幾套，用的是店裡客人輪不到的號碼', (w) => {
+      for (const { month, of } of w.seen) for (const id of [...of.values()].flat()) if (id < 100000) expect(monthFor(id), `${month} ${id}`).toBe(DRESS.month)
     })
   })
   scenario('一位客人從進門到離開穿同一套，過了午夜換月也一樣', ({ given, when, then }) => {
