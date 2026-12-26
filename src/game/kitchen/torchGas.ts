@@ -36,26 +36,30 @@ export const canBeatAt = (p: CanPhase) => FROM[p]
 export const CAN_TURN = 1.05, CAN_OUT = 0.13, CAN_DOWN = 0.5
 
 /** the change `t` seconds in: `held` the torch from its place to the hands (0..1); the can `turn`ed (0 locked .. 1 free), `out` (0 home .. 1 clear of the head), `down`
- * (0 beside the head .. 1 under the table's edge); `fresh` the new one; `hand` a hand on it (0..1: off the torch and onto it, and back) */
-export type CanPose = { phase: CanPhase; held: number; turn: number; out: number; down: number; fresh: boolean; hand: number }
+ * (0 beside the head .. 1 under the table's edge); `fresh` the new one; `hand` a hand on it (0..1: off the torch and onto it, and back); `lean` how far his body's over it (radians: looking down at
+ * what his hands are at, into it as he turns and pushes, rocked back as the can lets go) */
+export type CanPose = { phase: CanPhase; held: number; turn: number; out: number; down: number; fresh: boolean; hand: number; lean: number }
+/** ... bent that far over it as he's at it, and so much more reaching down for the new one */
+const AT_IT = 0.05, DOWN_TO_IT = 0.06
 const ease = (k: number) => easeInOut(k < 0 ? 0 : k > 1 ? 1 : k)
-export function canPose(t: number, out: CanPose = { phase: 'take', held: 0, turn: 0, out: 0, down: 0, fresh: false, hand: 0 }): CanPose {
+export function canPose(t: number, out: CanPose = { phase: 'take', held: 0, turn: 0, out: 0, down: 0, fresh: false, hand: 0, lean: 0 }): CanPose {
   let phase: CanPhase = 'put', k = 1
   for (const b of CAN_BEATS) if (t < FROM[b.phase] + b.s) { phase = b.phase; k = Math.max(0, (t - FROM[b.phase]) / b.s); break }
   out.phase = phase
-  out.held = 1; out.turn = 0; out.out = 0; out.down = 0; out.hand = 1; out.fresh = t >= FROM.up
+  out.held = 1; out.turn = 0; out.out = 0; out.down = 0; out.hand = 1; out.fresh = t >= FROM.up; out.lean = AT_IT
+  const swell = Math.sin(Math.PI * k)
   switch (phase) {
-    case 'take': out.held = ease(k / 0.7); out.hand = ease((k - 0.6) / 0.4); break
+    case 'take': out.held = ease(k / 0.7); out.hand = ease((k - 0.6) / 0.4); out.lean = AT_IT * ease(k); break
     // (a pull the wrong way first, then round: the catch is stiff)
-    case 'turn': out.turn = k < 0.25 ? -0.12 * Math.sin((Math.PI * k) / 0.25) : ease((k - 0.25) / 0.75); break
+    case 'turn': out.turn = k < 0.25 ? -0.12 * Math.sin((Math.PI * k) / 0.25) : ease((k - 0.25) / 0.75); out.lean += 0.03 * swell; break
     // (it gives with a jerk, then slides)
-    case 'pull': out.turn = 1; out.out = 1 - (1 - k) ** 3; break
-    case 'down': out.turn = 1; out.out = 1; out.down = k * k; break
-    case 'up': out.turn = 1; out.out = 1; out.down = (1 - k) ** 2; break
-    case 'push': out.turn = 1; out.out = 1 - ease(k); break
+    case 'pull': out.turn = 1; out.out = 1 - (1 - k) ** 3; out.lean -= 0.09 * Math.sin(Math.PI * Math.sqrt(k)); break
+    case 'down': out.turn = 1; out.out = 1; out.down = k * k; out.lean += DOWN_TO_IT * ease(k); break
+    case 'up': out.turn = 1; out.out = 1; out.down = (1 - k) ** 2; out.lean += DOWN_TO_IT * (1 - ease(k)); break
+    case 'push': out.turn = 1; out.out = 1 - ease(k); out.lean += 0.05 * swell; break
     // (round, a hair past, and back as it clicks)
     case 'lock': out.turn = 1 - Math.min(1, ease(k / 0.7) * 1.06) + (k > 0.7 ? 0.06 * ease((k - 0.7) / 0.3) : 0); break
-    case 'put': out.held = 1 - ease((k - 0.25) / 0.6); out.hand = 1 - ease(k / 0.3); break
+    case 'put': out.held = 1 - ease((k - 0.25) / 0.6); out.hand = 1 - ease(k / 0.3); out.lean = AT_IT * (1 - ease(k)); break
   }
   return out
 }

@@ -267,13 +267,18 @@ const DOWN_AT = LAY.clone().multiplyScalar(-0.93).setY(-0.36).normalize(), CARRI
 const RAY = new THREE.Raycaster(), NDC = new THREE.Vector2(), PLANE = new THREE.Plane()
 const HAND_P = new THREE.Vector3(), HAND_Q = new THREE.Quaternion()
 
-// ---- (item 1973) its can changed: how high over the table's top it's held meanwhile (his hands before him; at the player's click, over its place), how far the can goes off to the side as it's
-// taken down (the Roasting frame's: along the notch and back to him, where nothing's under it), how far the hand on it is off its middle
-const SWAP_UP = 0.32, SWAP_SELF = 0.24, SWAP_SIDE = 0.12, CAN_HAND = 0.052
-const CAN_P: CanPose = { phase: 'take', held: 0, turn: 0, out: 0, down: 0, fresh: false, hand: 0 }
+// ---- (item 1973) its can changed: he steps back to the notch's middle with it, side on to his fire (SWAP_S, SWAP_FACE: the Roasting frame's), and holds it out before his chest (SWAP_OUT from his
+// middle, SWAP_UP over the table's top: under his chin, 0.35 over it), its nozzle round to his left (SWAP_LEFT, radians off straight ahead): past his big head, its can's seen coming out both from
+// the cook's side and from the customers' (nearer in, pointing away from him, it was at his mouth and the can went into his chest); at the player's click, over its place (SWAP_SELF); how far the
+// hand on the can is off its middle
+const SWAP_OUT = 0.7, SWAP_UP = 0.25, SWAP_LEFT = 1.08
+const SWAP_S = new THREE.Vector3(0, HOME.y, 0).addScaledVector(ALONG, -0.02).addScaledVector(LAY, 1.66)
+const SWAP_FACE = SWAP_S.clone().addScaledVector(ALONG, -0.95).addScaledVector(LAY, -0.31)
+const SWAP_SELF = 0.24, CAN_HAND = 0.052
+const CAN_P: CanPose = { phase: 'take', held: 0, turn: 0, out: 0, down: 0, fresh: false, hand: 0, lean: 0 }
 const CAN_W = new THREE.Vector3(), HEAD_W = new THREE.Vector3(), HOLD_W = new THREE.Vector3(), DROP_W = new THREE.Vector3(), FWD_W = new THREE.Vector3(), HAND_A = new THREE.Vector3(), HAND_B = new THREE.Vector3()
 /** the torch's head's middle (the model's units): where the other hand has it meanwhile */
-const HEAD_AT = { x: 0.018, y: 0.05 }
+const HEAD_AT = { x: 0.032, y: 0.05 }
 /** the spare cans in stock (no shop running, not known: as if there were one) */
 const spareCans = () => { const n = SUPPLIES.has(GAS_CAN); return n < 0 ? 1 : n }
 
@@ -433,22 +438,24 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
   }
   /** (item 1973) the torch and its can as they are at `c` of the change; and whose hands are on them (TORCH.hands: one on its head, the other on the can) */
   const changing = (c: CanPose, pl: THREE.Group, b: THREE.Group) => {
-    // (level, as it lay, its joint where it's held; from its place up to there)
+    // (level, as it lay, or its nozzle round to his left and up a little; its joint where it's held; from its place up to there)
     const axis = AIMED.copy(TORCH.restAxis).setY(0).normalize()
-    if (TORCH.who) axis.applyAxisAngle(SIDE.crossVectors(UP, axis).normalize(), -0.1).normalize()
+    if (TORCH.who) axis.crossVectors(UP, FWD_W).multiplyScalar(Math.sin(SWAP_LEFT)).addScaledVector(FWD_W, Math.cos(SWAP_LEFT)).setY(0.1).normalize()
     aimQuat(Q1, axis, UP)
     aimQuat(Q2, TORCH.restAxis, TORCH.restUp)
-    HELD.copy(HOLD_W).addScaledVector(axis, (grip.x - 0.0) * TORCH_K)
-    HELD.lerpVectors(TORCH.rest, HELD, c.held)
+    // (up off the table first, then across, and the other way about: clear of the cutting board's edge beside it)
+    HELD.copy(HOLD_W).addScaledVector(axis, grip.x * TORCH_K)
+    const y = THREE.MathUtils.lerp(TORCH.rest.y, HELD.y, 1 - (1 - c.held) ** 2.2)
+    HELD.lerpVectors(TORCH.rest, HELD, c.held).setY(y)
     Q2.slerp(Q1, c.held)
     pl.worldToLocal(b.position.copy(HELD))
     pl.getWorldQuaternion(Q0).invert()
     b.quaternion.copy(Q0).multiply(Q2)
     if (!can) return
-    // (the can: back out of the head along itself, then to the side its end's at, back to him and down past the edge: by his hip, the table's side over it; clicked, it's put by smaller
-    // and smaller in the air, nobody's hands to take it anywhere)
+    // (the can: back out of the head along itself, then straight down between him and the notch's side, out of sight under the table's edge; clicked, it's put by smaller and smaller in the air,
+    // nobody's hands to take it anywhere)
     CAN_W.copy(axis).multiplyScalar(-CAN_OUT * TORCH_K * c.out)
-    if (TORCH.who) DROP_W.copy(axis).multiplyScalar(-SWAP_SIDE).addScaledVector(FWD_W, -0.3).addScaledVector(UP, -CAN_DOWN)
+    if (TORCH.who) DROP_W.copy(axis).multiplyScalar(-0.02).addScaledVector(UP, -CAN_DOWN)
     else DROP_W.copy(axis).multiplyScalar(-0.05).addScaledVector(UP, -0.12)
     CAN_W.addScaledVector(DROP_W, c.down)
     Q0.copy(Q2).invert()
@@ -456,16 +463,18 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
     can.rotation.set(CAN_TURN * c.turn, 0, TORCH.who ? 0.5 * c.down : 0)
     can.scale.setScalar(TORCH.who ? 1 : Math.max(0.02, 1 - c.down))
     if (!TORCH.who) return
-    // (his near side of each: the head's box, the can's round)
+    // (under the head's box, its top and its knob to be seen; round the can from his side of it)
     const onHead = TORCH.hands[axis.dot(SIDE.crossVectors(FWD_W, UP)) < 0 ? 'left' : 'right'], onCan = onHead === TORCH.hands.left ? TORCH.hands.right : TORCH.hands.left
     HEAD_W.copy(HELD).addScaledVector(axis, (HEAD_AT.x - grip.x) * TORCH_K).addScaledVector(UP, (HEAD_AT.y - grip.y) * TORCH_K)
-    HAND_A.copy(HEAD_W).addScaledVector(FWD_W, -CAN_HAND * TORCH_K).addScaledVector(UP, -0.02)
-    HAND_B.copy(HELD).add(CAN_W).addScaledVector(axis, -0.02 * TORCH_K).addScaledVector(FWD_W, -CAN_HAND * TORCH_K)
-    // (taking it up and putting it back: a hand each side of its grip, as it's held for the coals)
+    HAND_A.copy(HEAD_W).addScaledVector(FWD_W, -0.03 * TORCH_K).addScaledVector(UP, -0.055)
+    // (at its back half: what's to be seen of it, its front coming out of the head, isn't under his hand)
+    HAND_B.copy(HELD).add(CAN_W).addScaledVector(axis, -0.065 * TORCH_K).addScaledVector(FWD_W, -CAN_HAND * TORCH_K).addScaledVector(UP, -0.015)
+    // (taking it up and putting it back: a hand each side of its grip, as it's held for the coals; the left the side of it that's at his left)
+    HEAD_W.crossVectors(UP, FWD_W)
     SIDE.set(0, 0, 1).applyQuaternion(Q2)
-    const half = 0.034 * TORCH_K + 0.03, two = onHead === TORCH.hands.left ? 1 : -1
-    onHead.copy(HELD).addScaledVector(SIDE, half * two).lerp(HAND_A, c.hand)
-    onCan.copy(HELD).addScaledVector(SIDE, -half * two).lerp(HAND_B, c.hand)
+    const half = (0.034 * TORCH_K + 0.03) * (SIDE.dot(HEAD_W) < 0 === (onHead === TORCH.hands.left) ? -1 : 1)
+    onHead.copy(HELD).addScaledVector(SIDE, half).lerp(HAND_A, c.hand)
+    onCan.copy(HELD).addScaledVector(SIDE, -half).lerp(HAND_B, c.hand)
   }
   /** (item 1973) the twist of newspaper: in his hands (`hands`, the world's; null: none has it) from as they come up, alight from the match, put in at the stick's foot as the torch's
    * trigger would have been squeezed; and burning there, down to nothing */
@@ -674,12 +683,13 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
     // (turned to it where it lies (its grip) .. off the coals: eased between the two)
     fr.localToWorld(TORCH.face.copy(FACE_L))
     TORCH.face.lerpVectors(TORCH.rest, TORCH.face, pose?.face ?? 0)
-    // (item 1973: a step back from the table with it to change its can, turned to where it lay; its joint, the can's front in the head, before his chest)
+    // (item 1973: a step back from the table with it to change its can, and side on to it (SWAP_S); its joint, the can's front in the head, before his chest)
     if (swap && TORCH.who) {
-      TORCH.stand.lerpVectors(REACH_S, LIFT_S, swap.held)
+      TORCH.stand.lerpVectors(REACH_S, SWAP_S, swap.held)
       fr.localToWorld(TORCH.stand)
-      FWD_W.subVectors(TORCH.rest, TORCH.stand).setY(0).normalize()
-      HOLD_W.copy(TORCH.stand).addScaledVector(FWD_W, SECOND_CHEST).setY(top + SWAP_UP)
+      TORCH.face.lerpVectors(TORCH.rest, fr.localToWorld(FACE_L.copy(SWAP_FACE)), swap.held)
+      FWD_W.subVectors(TORCH.face, TORCH.stand).setY(0).normalize()
+      HOLD_W.copy(TORCH.stand).addScaledVector(FWD_W, SWAP_OUT).setY(top + SWAP_UP)
     } else if (swap) {
       FWD_W.copy(LAY).negate().transformDirection(fr.matrixWorld)
       HOLD_W.copy(TORCH.rest).addScaledVector(FWD_W, -0.06)
@@ -702,13 +712,13 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
     // (item 1973: the change: down at it on the table, up with it to his chest; each hand where TORCH.hands has it: Boss)
     if (swap && TORCH.who === 'owner') {
       OWNER_GRILL.stand.copy(TORCH.stand)
-      OWNER_GRILL.face.copy(TORCH.face.copy(TORCH.rest))
-      OWNER_GRILL.lean = 0.1 * (1 - swap.held)
+      OWNER_GRILL.face.copy(TORCH.face)
+      OWNER_GRILL.lean = 0.1 * (1 - swap.held) + swap.lean
       OWNER_GRILL.hold = swap.held > 0.3
       const restY = THREE.MathUtils.clamp(TORCH.rest.y + 0.04, top + 0.1, top + 0.4)
       OWNER_GRILL.handY = restY + (top + SWAP_UP - restY) * swap.held
       OWNER_GRILL.on = true
-    } else if (swap && TORCH.who === 'second') { TORCH.face.copy(TORCH.rest); TORCH.lean = 0.1 * (1 - swap.held) }
+    } else if (swap && TORCH.who === 'second') TORCH.lean = 0.1 * (1 - swap.held) + swap.lean
     // ---- the second cook's: his hands from where he stands, turned as he's turned (crewWalk stands him in the owner's place)
     const fig = TORCH.body
     if (using && TORCH.who === 'second' && fig?.parent && beat && pose && bodyNow) {
