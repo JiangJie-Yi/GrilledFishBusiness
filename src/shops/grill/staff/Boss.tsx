@@ -113,7 +113,7 @@ import { HOOD_CORD } from '@/shops/grill/decor/hoodCord'
 import { switchHood } from '@/shops/grill/decor/hearthLamp'
 import { onPhone } from '@/shops/grill/till/phoneState'
 import { ownerLook } from './closedTalk'
-import { LEDGER, LEDGER_FACE, PEN_LEN } from './bossLedger'
+import { keepBook, LEDGER, nibAt, PEN_LEN } from './bossLedger'
 import { easeBossPhone, flickBossPhone, makeBossPhone, openBossPhone, paintBossPhone } from './bossPhone'
 import { heardAt } from '@/game/staff/crewMood'
 import { crewLoud, crewPace, holdFor, mouthAt, mouthOf, typedMs, type Syllable } from '@/game/world/speechPace'
@@ -2460,7 +2460,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   // twice a second)
   const bookRef = useRef<THREE.Group>(null)
   const penRef = useRef<THREE.Group>(null)
-  const bookNow = useRef({ on: false, saidAt: -1e9 })
+  const bookNow = useRef({ on: false, saidAt: -1e9, /** (item 1949) how long he's been over it, on from where he left off (s) */ t: 0 })
   // (what he said last off his phone and over his book: not the same again next time (item 1516))
   const saidLast = useRef({ phone: '', book: '' })
   const crewSeen = useRef({ at: -1e9, in: false })
@@ -3581,6 +3581,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (sleepSayUntil.current && performance.now() > sleepSayUntil.current) { sleepSayUntil.current = 0; setSleepSay(null) }
     const m = mover.current, b = body.current
     if (!m || !b) return
+    // (item 1949: his account book's pages, written out afresh as there's something new for them)
+    keepBook(langNow())
     // (item 1493: on a turn at the first gate this frame, on his way through it or walked to it by the keys)
     let turned = false
     // (item 1547, the owner's 「然後它剛剛才上去我按下G(編輯模式)，他又回到原本的碳烤爐前。」, after item 1358's 「我發現老闆在睡覺時，我按G
@@ -6307,11 +6309,13 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       if (f && parts.handL && parts.handR) {
         palmL.current ??= drawnCentre(root, parts.handL)
         palm.current ??= drawnCentre(root, parts.handR)
-        const line = (T * 0.25) % 1, along = Math.sin(T * 6.5) * 0.012, lift = Math.max(0, Math.sin(T * 1.9)) * 0.008 + Math.max(0, 1 - line / 0.07) * 0.02
+        // (item 1949: it scribbled down the page over whatever was there, a line every half second. Its words can be read now: he goes down them line by
+        // line, over to each sum, rules twice under the total, then writes on the first blank line, his hand off what's written)
+        const nib = nibAt((bookNow.current.t += dt))
         f.updateWorldMatrix(true, false)
         palmAt(parts.handL, palmL.current, f.localToWorld(BOOK_W.copy(BOOK_AT).addScaledVector(BOOK_N, -BOOK_UNDER).addScaledVector(BOOK_UP, -BOOK_LOW)), L)
-        palmAt(parts.handR, palm.current, f.localToWorld(BOOK_W.copy(BOOK_AT).addScaledVector(BOOK_X, 0.052 + along).addScaledVector(BOOK_UP, 0.05 - line * 0.1)
-          .addScaledVector(BOOK_N, LEDGER_FACE + lift).addScaledVector(PEN_WAY, PEN_HELD)), R)
+        palmAt(parts.handR, palm.current, f.localToWorld(BOOK_W.copy(BOOK_AT).addScaledVector(BOOK_X, nib.x).addScaledVector(BOOK_UP, nib.y)
+          .addScaledVector(BOOK_N, nib.z).addScaledVector(PEN_WAY, PEN_HELD)), R)
         BOOK_LIE.d.set(0, 0, 1).transformDirection(f.matrixWorld)
       }
     } else if (act === 'phone') {
