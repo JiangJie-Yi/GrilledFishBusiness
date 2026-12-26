@@ -86,7 +86,7 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
   sayRef.current = say
   useEffect(() => {
     // (item 1972: the rice balls left in their case as the counter's put away, taken home by whoever does it (kitchen/counterStore): the rice and the nori they were made of off the stock now
-    // (till then still in it: nobody had ordered them), their cost the shop's own use as its people's drinks are, and the log says whose they are)
+    // (till then still in it: nobody had ordered them), their cost the shop's own use as its people's drinks are, and a notice says whose they are)
     CARE.onTake = (n, who) => {
       const one: Entry = { key: '', shop: DISHES[0].id, name: '', ja: '', price: 0, parts: Array.from({ length: n }, () => ({ id: 'Onigiri', dabs: [], name: '', ja: '' })) }
       const had = stockRef.current, left = takeNeed(had, needOf(one)), lang = langRef.current
@@ -102,7 +102,7 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
         `${name} took home the ${n === 1 ? 'rice ball' : `${n} rice balls`} left over (cost ${money(cost)}, the shop's own use)`))
     }
     // (item 1952: what was left in the cooker from the night before, tipped out for the day's own pot (kitchen/riceStore's tipsPot): off the stock now, on the day's sheet with what was
-    // thrown away, of an afternoon before the shop opened too (`tossedNight`))
+    // thrown away, of an afternoon before the shop opened too (`tossedNight`); a line of the day's log says so, as of what's gone off and thrown out)
     RICE_BIN.onTip = (left) => {
       const n = Math.min(left, stockRef.current[RICE_SIDE.stock] ?? 0), lang = langRef.current
       if (n <= 0) return
@@ -111,11 +111,11 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       book('food', cost, 'tossed')
       book('tossed', cost)
       book('tossedNight', cost)
-      sayRef.current(tl(lang, `昨晚飯鍋裡剩的 ${n} 份飯倒掉了，今天的重新煮（${money(cost)} 記成食材損耗）`, `昨夜の残りごはん${n}人前を処分、今日の分は炊き直す（${money(cost)}を食材の損失に）`,
+      talk('stock', tl(lang, `昨晚飯鍋裡剩的 ${n} 份飯倒掉了，今天的重新煮（${money(cost)} 記成食材損耗）`, `昨夜の残りごはん${n}人前を処分、今日の分は炊き直す（${money(cost)}を食材の損失に）`,
         `Last night's leftover rice thrown out, ${n} portion${n === 1 ? '' : 's'}; today's is cooked fresh (${money(cost)} as a food loss)`))
     }
     return () => { CARE.onTake = null; RICE_BIN.onTip = null }
-  }, [langRef, book, stockRef, shiftStockRef])
+  }, [langRef, book, stockRef, shiftStockRef, talk])
   useEffect(() => {
     TILL_CASH.onTake = (amount) => {
       book('till', amount)
