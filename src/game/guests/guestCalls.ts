@@ -1,10 +1,10 @@
 // The customers' calls (item 1951, the owner's 「客人、老闆、員工，都會有傳訊息、打電話的時候。」): now and then one of them at their phone while they wait has a call, come in or made, said low where they sit; or
-// they feel it go in their pocket, beg pardon and take it by the door, and come back to their stool. One of them at a time in the whole shop, and a good while from one to the next: it's
+// they feel it go in their pocket, beg pardon and take it over by the round window, out of everybody's way, and come back to their stool. One of them at a time in the whole shop, and a good while from one to the next: it's
 // noticed because it's seldom, and nobody'd care to eat among a row of people talking to their hands.
 //
-// - `ringsAt` whether a spell at the phone is one; `takesOut` whether they'd get up for it: each kind its own way, no child ever, hardly ever one in uniform or the monk.
+// - `ringsAt` whether a spell at the phone is one; `outRate` how likely one waiting gets up for one: each kind its own way, no child ever, hardly ever one in uniform or the monk.
 // - `callFor` what's said: a script (data/phoneCalls) that's theirs to say and of the hour, none of them again before the rest.
-// - `GUEST_CALLS` who's on one: put in by whoever starts it (their figure, scene/people/FolkFigure; the walk to the door, shops/grill/GuestBar3D), played by their figure (game/people/phoneActs' callAt),
+// - `GUEST_CALLS` who's on one: put in by whoever starts it (their figure, scene/people/FolkFigure; the walk over to the window, shops/grill/GuestBar3D), played by their figure (game/people/phoneActs' callAt),
 //   its words put up by shops/grill/guestbar/GuestCalls. Their food put before them in the middle of it, they say so and ring off.
 import type { GuestKind } from '@/data/guests'
 import { type CallerIs, type CallScript, PHONE_CALLS } from '@/data/phoneCalls'
@@ -38,7 +38,7 @@ export function callFits(c: CallScript, minute: number, kind?: GuestKind) {
 export const LINE_S = 5.6
 export const callLen = (c: CallScript, way: 'in' | 'out') => (way === 'in' ? CALL_IN_S : CALL_OUT_S) + CALL_END_S + c.says.length * LINE_S
 
-/** one on a call: the call's own (phoneActs' callAt), how far into it (s; their figure's to say), what's said; by the door, and whether they're there yet; the last beat their words were put up for, and how many they've said;
+/** one on a call: the call's own (phoneActs' callAt), how far into it (s; their figure's to say), what's said; over by the window (`door`), and whether they're there yet; the last beat their words were put up for, and how many they've said;
  * when their figure last had it in hand (ms), and their food come in the middle of it */
 export type GuestCall = { seed: number; at: number; len: number; way: 'in' | 'out'; who: number; script: CallScript; door: boolean; there: boolean; beat: number; said: number; seen: number; cut: boolean }
 /** who's on one; the shop's s gone by (`t`, kept by GuestCalls), none begun before `free` of them; the hour (the clock's minute, its too); the scripts' pack; (the checks) whose next spell's one */
@@ -48,11 +48,11 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 export const CALLS_GAP = [28, 70] as const
 /** the line free: nobody on one, and the last a while ago */
 export const lineFree = () => GUEST_CALLS.on.size === 0 && GUEST_CALLS.t >= GUEST_CALLS.free
-/** a call begun for `id`, if there's a script of theirs to say; by the door it's begun as they get there (`there`) */
+/** a call begun for `id`, if there's a script of theirs to say; over by the window (`door`) it's begun as they get there (`there`) */
 export function ringGuest(id: number, kind: GuestKind, door: boolean, r: () => number = Math.random): GuestCall | null {
   const list = PHONE_CALLS.guest, i = dealFit(GUEST_CALLS.pack, list.length, (n) => callFits(list[n], GUEST_CALLS.minute, kind), r)
   if (i < 0) return null
-  // (by the door: it's gone in their pocket; sat, as often one they make)
+  // (got up for: it's gone in their pocket; sat, four in ten one they make)
   const script = list[i], way = door || r() < 0.6 ? 'in' : 'out'
   const c: GuestCall = { seed: Math.floor(r() * 1e6), at: 0, len: callLen(script, way), way, who: CALLED[script.who], script, door, there: !door, beat: -9, said: 0, seen: performance.now(), cut: false }
   GUEST_CALLS.on.set(id, c)

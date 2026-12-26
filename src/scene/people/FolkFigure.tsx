@@ -2173,7 +2173,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     // (dev: every one of them at one pastime, or reading one thing, to see it played (window.__idleAs = 'read', window.__readAs = 'cards'))
     const askedNow = import.meta.env?.DEV ? (globalThis as { __idleAs?: string }).__idleAs : undefined
     const forced = askedNow === 'look' || askedNow === 'phone' || askedNow === 'chin' || askedNow === 'read' ? askedNow : null
-    // (item 1951: on a call (game/guests/guestCalls), it's that they're at, whatever the spell; on their way to take it by the door, or just rung off, only looking about)
+    // (item 1951: on a call (game/guests/guestCalls), it's that they're at, whatever the spell; on their way to take it over by the window, or just rung off, only looking about)
     const ringing = GUEST_CALLS.on.get(id)
     if (ringing) rungOff.current = t
     const idleNow: Pastime = ringing ? (ringing.there ? 'phone' : 'look') : t - rungOff.current < 5 && t >= rungOff.current ? 'look' : forced ?? idle

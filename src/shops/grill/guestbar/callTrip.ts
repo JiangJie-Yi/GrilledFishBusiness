@@ -10,7 +10,7 @@ import { GUEST_CALLS, lineFree, outRate, ringGuest } from '@/game/guests/guestCa
 import { aisleCornerOf, aisleOf, roomEnd, type Counter, type Seat } from '@/shops/grill/bar'
 import { turnToward } from '@/shops/grill/staff/commuteWalk'
 
-/** where they stand with it (along the first counter from its far end, out from its middle: between its aisle's walkers and the wall), and how far round from the wall they're turned there */
+/** where they stand with it (along the first counter from its end by the door, out from its middle: between its aisle's walkers and the wall), and how far round from the wall they're turned there */
 export const CALL_SPOT = { along: -4.4, lay: -1.4, turn: 0.55 }
 /** rung off, the phone in their pocket again before they set off back (s) */
 export const CALL_PUT_S = 0.5

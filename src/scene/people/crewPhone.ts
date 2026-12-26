@@ -59,7 +59,7 @@ export type CrewPhoneAt = {
   k: number; stow: number
   e: CrewPhone | null; span: PhoneSpan; does: PhoneDoes; flow: PhoneFlow; pose: PhonePose; near: PhoneNear
   /** what it was at as it was dropped: how far up, at the ear, held high, the finger at it */
-  was: { up: number; ear: number; high: number; at: number; bow: number; lit: number }
+  was: { hand: number; up: number; ear: number; high: number; at: number; bow: number; lit: number }
   /** a server's tray or the stock keeper's list gone under the arm for it (0..1, eased) */
   tuck: number
   /** their hands were turned whole last frame */
@@ -79,7 +79,7 @@ export function newCrewPhoneAt(): CrewPhoneAt {
   glass.castShadow = false
   glass.raycast = NO_RAY
   return { glass, u, k: 0, stow: -1, e: null, span: newPhoneSpan(), does: newPhoneDoes(), flow: newPhoneFlow(), pose: newPhonePose(), near: { rest: new THREE.Vector3(), other: new THREE.Vector3(), neck: new THREE.Vector3() },
-    was: { up: 0, ear: 0, high: 0, at: 0, bow: 0, lit: 0 }, tuck: 0, turned: false, glow: new THREE.Vector3(), laid: false, lie: { p: new THREE.Vector3(), q: new THREE.Quaternion() } }
+    was: { hand: 0, up: 0, ear: 0, high: 0, at: 0, bow: 0, lit: 0 }, tuck: 0, turned: false, glow: new THREE.Vector3(), laid: false, lie: { p: new THREE.Vector3(), q: new THREE.Quaternion() } }
 }
 
 const ez = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
@@ -109,11 +109,11 @@ export function phoneStep(H: CrewPhoneAt, id: string, dt: number, shown: boolean
   }
   if (!H.e) return false
   const d = H.does, w = H.was
-  if (H.stow < 0) { H.stow = 0; w.up = d.up; w.ear = d.ear; w.high = d.high; w.at = d.at; w.bow = d.bow; w.lit = d.lit }
+  if (H.stow < 0) { H.stow = 0; w.hand = d.hand; w.up = d.up; w.ear = d.ear; w.high = d.high; w.at = d.at; w.bow = d.bow; w.lit = d.lit }
   H.stow += dt / PHONE_STOW_S
-  if (H.stow >= 1 || w.up <= 0.02 || !shown) { H.e = null; H.stow = -1; H.k = 0; return false }
+  if (H.stow >= 1 || w.hand <= 0.02 || !shown) { H.e = null; H.stow = -1; H.k = 0; return false }
   const s = H.stow
-  d.lit = w.lit * (1 - ez(s / 0.25)); d.at = w.at * (1 - ez(s / 0.4)); d.ear = w.ear * (1 - ez(s / 0.6)); d.high = w.high * (1 - ez(s / 0.5)); d.up = w.up * (1 - ez(s / 0.85)); d.hand = 1
+  d.lit = w.lit * (1 - ez(s / 0.25)); d.at = w.at * (1 - ez(s / 0.4)); d.ear = w.ear * (1 - ez(s / 0.6)); d.high = w.high * (1 - ez(s / 0.5)); d.up = w.up * (1 - ez(s / 0.85)); d.hand = w.hand
   d.bow = w.bow * (1 - ez(s / 0.4)); d.lean *= 1 - s; d.nod = 0; d.shake = 0; d.pace *= 1 - s; d.step = 0; d.smile = 0; d.says = false; d.ring = -1; d.banner = 0; d.buzz = 0
   H.k = 1 - ez((s - 0.35) / 0.65)
   return true
