@@ -298,14 +298,15 @@ import { GATE_SQUEEZE, steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
 import { FIRST_LINE, atGates, doorLane, drawIn, firstGateLane, firstLineIn, waitLag } from './ownerHands'
-import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, doorIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
+import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, alongWay, doorIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
 import { GATE_LINES, GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { ownerWay } from './ownerWay'
 import { fromBar, toBar } from '@/shops/grill/roasting/kitchen'
 import { OWNER_BOTTOM, daisNeed, overDais, type Dais, type Stance } from '@/game/world/daisEdge'
 import { DAIS_BOARDS, DAIS_FLOOR, DAIS_PTS, DAIS_STAND, daisGround, daisIn, floorWay } from './daisFrame'
-import { DRIVE, canJump, driveStep, noKeys, slide, type DriveKeys } from '@/game/staff/bossDrive'
-import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
+import { DRIVE, canJump, driveStep, driveToward, headingOf, noKeys, slide, type DriveGo, type DriveKeys } from '@/game/staff/bossDrive'
+import { FOLLOW_STAND_IN, OWNER_VIEW, VIEW_NOW, headAway, ownEyes } from '@/scene/kit/viewNow'
+import { tapped } from '@/scene/interact/orbitGuard'
 import { addArmParts, armOf, ARM_PARTS, bodyRound } from './bossArms'
 import { capShare } from '@/game/staff/armReach'
 import { keep } from '@/game/system/hotKeep'
@@ -2344,7 +2345,7 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting, join
     if (shown) {
       // (none of it under a motion in the editor, item 1828)
       if (played) dropAct(A)
-      if (waistFan) { CUE.mood = played ? null : ACT_OF_FACE[want] ?? null; CUE.size = sizeOfFace(want); if (!faceOnly) { pressed(A, want, performance.now() / 1000); ON_STAND.c = crewFaceSheet('boss').image as HTMLCanvasElement } } else if (VIEW_NOW.id === 'boss') CUE.mood = null
+      if (waistFan) { CUE.mood = played ? null : ACT_OF_FACE[want] ?? null; CUE.size = sizeOfFace(want); if (!faceOnly) { pressed(A, want, performance.now() / 1000); ON_STAND.c = crewFaceSheet('boss').image as HTMLCanvasElement } } else if (ownEyes()) CUE.mood = null
       else bossFeels(FELT.has(want) ? want : null, obj, A)
       obj.userData.actor = A
       if (!waistFan) CUE.mood = quietly(CUE.mood, shown.spin > 0, A.want)
@@ -2615,7 +2616,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1768: hooked in beside the others (his fold before them, its undoing after), kept in through a hot update of one hooked in
     // before it, and his own taken off a new figure of him (root) leaving those hooked in after it)
     const offBefore = hookRender(sceneNow, 'onBeforeRender', (...a) => {
-      const want = VIEW_NOW.id === 'boss' && a[2] === getThree().camera && !getEdit().on
+      const want = headAway() && a[2] === getThree().camera && !getEdit().on
       stack.push(want)
       for (let k = 0; k < EYE_FOLDS.length; k++) foldEye(EYE_FOLDS[k], want && EYE_FOLDS[k].mine())
     }, true)
@@ -2749,6 +2750,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   // (item 748, the owner's 「當老闆視角切成第一人稱時，可WASD移動，空白跳躍。」: through his own eyes (the 'boss' view), W and S walk him on and
   // back, A and D turn him, Space a jump (game/staff/bossDrive); the keys held, a jump asked for, whether he was being walked last frame)
   const keys = useRef<DriveKeys & { jump: boolean; was: boolean }>({ w: false, a: false, s: false, d: false, jump: false, was: false })
+  /** (item 1950) from behind him: how quickly he's turning and walking by them */
+  const driveGo = useRef<DriveGo>({ spin: 0, pace: 0 })
   useEffect(() => {
     const typing = (t: EventTarget | null) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)
     const set = (e: KeyboardEvent, on: boolean) => {
@@ -3075,8 +3078,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     m.visible = !OWNER_OUT.on && bed.current.phase !== 'upstairs' && bed.current.phase !== 'bathing' && bed.current.phase !== 'dressing' && bed.current.phase !== 'undressing'
       && bed.current.phase !== 'safing'
     // (nor through his own eyes (item 769, the owner's 「第一人稱應該看不到老闆自己對話」): his words, gulps and coins floated in front of
-    // the camera that is his eyes)
-    const own = VIEW_NOW.id === 'boss'
+    // the camera that is his eyes; item 1950: from behind him, over his head as in any other view)
+    const own = ownEyes()
     for (const el of floats.current) {
       if (!el.isConnected) { floats.current.delete(el); continue }
       // (item 1366: nor while he's wholly through the staff's door, on the stair behind it: up behind the wall over the door, mostly)
@@ -4339,7 +4342,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         // (item 1456: through his own eyes (not while a figure of him's out on the floor's jobs in his stead, the view through that one's), his
         // turns on his way as game/staff/setOff's ownTurn has them: up to speed by degrees from the turn he was in, and slower; his futon in his
         // arms aside, turned as its way's worked out for)
-        const ownView = VIEW_NOW.id === 'boss' && !OWNER_OUT.on
+        const ownView = ownEyes() && !OWNER_OUT.on
         const turnOn = (to: number) => { if (ownView) s.yaw += ownTurn(turnEase(s.yaw, to, wdt, 8) - s.yaw, spun, wdt); else onWay(to, 8) }
         // (the staff's door slid open for him as he comes to it, going up or coming down (DiningRoom's StaffDoor); item 1287, the owner's
         // 「老闆下班後去 洗澡->睡覺 檢查一下這流程，目前看起來有點怪。然後記得走路動線也得留意，別亂走。」: from two of its doorway's legs off, so it's
@@ -5298,9 +5301,16 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // not in bed, carried, nor off to taste or drink something)
     const kk = keys.current
     if (VIEW_NOW.id !== 'boss' || edit) { kk.w = kk.a = kk.s = kk.d = kk.jump = false }
+    // (item 1950: from behind him a step more as they're let go, pulling up)
+    const eyes = ownEyes(), dg = driveGo.current, coasts = !eyes && VIEW_NOW.id === 'boss' && !edit && dg.pace > 0.06
     // (item 1386: nor while a figure of him's out on the floor's jobs (OWNER_OUT), his own hidden here: the keys walked this one off unseen,
     // and he'd come back from the job and be shown where they'd left it)
-    const driving = !noKeys(kk) && !bedOn && !carry.current && !ask && !!m.parent && !OWNER_OUT.on
+    const driving = (!noKeys(kk) || coasts) && !bedOn && !carry.current && !ask && !!m.parent && !OWNER_OUT.on
+    if (!driving) dg.spin = dg.pace = 0
+    // (what the camera behind him goes by: app/bossView)
+    OWNER_VIEW.phase = bd.phase
+    OWNER_VIEW.stair = bedOn ? bd.door?.stair ?? null : null
+    OWNER_VIEW.keys = driving
     // (item 1057: away from his place, for the floor's jobs to wait for him back at it (bar's BOSS_AWAY); item 1836: or with a hand up at the hood's cord)
     BOSS_AWAY.on = !edit && (!!carry.current || !!away.current || bedOn || driving || asked || !!cordPull.current)
     // (let go on his round's line: on with his round from there, not stood there and walked home; but only after a moment, stood as he was
@@ -5387,15 +5397,27 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // clear of what's on its floor, not the genkan), or on his round's line (his place in the cook table's notch, out to the aisle), or on
       // a gate's way through (item 802); into what's in his way at a slant, slid along it. Stood there a while once they're let go, then home
       // (item 652's way back))
-      const r = driveStep(kk, s.yaw, dt)
+      // (item 1950: from behind him W is on into the picture, S out toward it, A and D to its sides: where the camera looks, in his frame; through
+      // the first gate, along the way through it (as he's kept to the line through it, below), not a little across it)
+      const par = m.parent!, lane = firstGateLane()
+      let want: number | null = null
+      if (!eyes) {
+        const e = par.matrixWorld.elements
+        want = headingOf(kk, OWNER_VIEW.yaw - Math.atan2(e[8], e[10]))
+        if (want !== null && lane) {
+          const a = par.localToWorld(SUCK_A.set(s.x, 0, s.z)), ox = a.x - lane.x, oz = a.z - lane.z
+          par.worldToLocal(a.set(lane.x, 0, lane.z)); par.worldToLocal(SUCK_C.set(lane.x + lane.outX, 0, lane.z + lane.outZ))
+          const way = Math.atan2(SUCK_C.x - a.x, SUCK_C.z - a.z)
+          want += alongWay(want, way) * firstGateIn(ox * lane.outX + oz * lane.outZ, ox * lane.offX + oz * lane.offZ) * headingThrough(want, way)
+        }
+      }
+      const r = eyes ? driveStep(kk, s.yaw, dt) : driveToward(want, s.yaw, dg, dt)
       s.yaw = r.yaw
-      const par = m.parent!
       const here = kitchenDeep(m, s.x, s.z)
       let [nx, nz] = slide(s.x, s.z, r.dx, r.dz, (x, z) => onRound(x, z) || onGate(m, x, z, here) || !!BOSS_BED.clear?.(par.localToWorld(DRIVE_V.set(x, 0, z))))
       // (item 1493: drawn in through the first gate and on along the till counter, kept to the line through it and turned along it as he
       // walks through (game/staff/firstGate), not while he's turned by A or D (round, if he will) nor heading across it: walked off it, or
       // turned across it, drawn in or not his head was in the bamboo lip's end or the till counter's marble)
-      const lane = firstGateLane()
       if (lane) {
         const a = par.localToWorld(SUCK_A.set(s.x, 0, s.z)), b = par.localToWorld(SUCK_B.set(nx, 0, nz)), walked = Math.hypot(b.x - a.x, b.z - a.z)
         const ox = b.x - lane.x, oz = b.z - lane.z, off = ox * lane.offX + oz * lane.offZ
@@ -5406,7 +5428,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           const by = keptTo(off, k, walked) - off
           par.worldToLocal(b.set(b.x + lane.offX * by, 0, b.z + lane.offZ * by))
           nx = b.x; nz = b.z
-          if (kk.a === kk.d) s.yaw = turnedAlong(s.yaw, way, k, walked)
+          if (eyes && kk.a === kk.d) s.yaw = turnedAlong(s.yaw, way, k, walked)
         }
       }
       // (item 1493: his turn at the first gate as he's walked to it by the keys, as on his own ways: coming up to it through its doorway, the
@@ -5993,7 +6015,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // his fire, his phone, his book); not at his futon, the shrine, the cat, nor carried about, nor seen from out of his own eyes. Hidden while the copy
     // of him's out on the floor, he's at whatever that one's at: half way through a cheer as he's back at his fire, he's at it there too)
     const A = (actor.current ??= newActor(4.2, 'owner'))
-    if (edit || (bedOn && bd.phase !== 'till') || carry.current || VIEW_NOW.id === 'boss') CUE.mood = null
+    if (edit || (bedOn && bd.phase !== 'till') || carry.current || ownEyes()) CUE.mood = null
     else bossFeels(performance.now() < BOSS_FACE.until ? BOSS_FACE.face : null, m, A)
     {
       const work = act === 'hold' || act === 'dab' || act === 'pierce' || act === 'taste' || act === 'drink', easy = act === 'tongs' || act === 'fan' || act === 'book' || act === 'phone' || act === 'wipe'
@@ -6112,7 +6134,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     ACTS_NOW.feels = showing
     ACTS_NOW.fanning = fs.at === 'hand' && !fs.move
     const a = bossActs(acts, act, ACTS_NOW, edit ? 0 : dt), rest = acts.rest.id, acted = !atEase(acts.player)
-    if (acted && VIEW_NOW.id !== 'boss') {
+    if (acted && !ownEyes()) {
       layBodyActing(a, b, null)
       actLeant.current += a.nod + a.bend * 0.6
       b.position.y = Math.max(b.position.y, onFeet ? footLift(b.rotation.x, b.rotation.z, b.scale.x, b.scale.y) : 0, onFeet ? daisLift(m, s, b) : 0)
@@ -6881,7 +6903,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   /** (item 635) whether he can be taken up just now: up and about at his round, not mid-task (a piece in his hands, tasting, drinking,
    * away from his fire) */
   // (item 652: and on his way back from where he was put, he can be taken up again)
-  const canCarry = useMemo(() => () => !getEdit().on && (bed.current.phase === 'off' || (bed.current.phase === 'back' && !!bed.current.home)) && !OWNER_GRILL.on
+  // (item 1950: nor in his own view: the camera's after him there, and a drag that starts on him, the middle of the picture, turns it round him)
+  const canCarry = useMemo(() => () => !getEdit().on && VIEW_NOW.id !== 'boss' && (bed.current.phase === 'off' || (bed.current.phase === 'back' && !!bed.current.home)) && !OWNER_GRILL.on
     && !OWNER_OUT.on && !BOSS_TASTE.at && !BOSS_DRINK.at && !catTrip.current, [])
   // (item 1635: lying awake, awake: a click has him up)
   const bossHint = useMemo(() => () => (bed.current.phase === 'sleep' && BOSS_RESTLESS.now ? pick3('睡不著｜按一下叫他起來', '眠れない｜クリックで起こす', "Can't sleep | click to get him up")
@@ -7086,8 +7109,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       <FigureHit title={bossName} hint={bossHint} cursor={bossCursor} grabbable={canCarry} onPointerDown={(e) => {
         if ((e.nativeEvent as PointerEvent).button !== 0 || getEdit().on) return
         e.stopPropagation()
-        if (bed.current.phase === 'sleep') { if (BOSS_RESTLESS.now) heardUp(); else poke(); return }
-        if (bed.current.phase === 'awake') { callUp(); return }
+        const woken = () => {
+          if (bed.current.phase === 'sleep') { if (BOSS_RESTLESS.now) heardUp(); else poke() }
+          else if (bed.current.phase === 'awake') callUp()
+          else return false
+          return true
+        }
+        // (item 1950: in his own view a click does it, as it's let go: a drag that starts on him turns the camera round him)
+        if (VIEW_NOW.id === 'boss') { tapped(e.nativeEvent, woken); return }
+        if (woken()) return
         if (canCarry()) takeUp(e.nativeEvent.clientX, e.nativeEvent.clientY, e.nativeEvent.target as HTMLElement | null, e.point.y)
       }} />
       {/* (what he's muttering, over his head; item 1797: off the screen, on its edge his way (scene/interact/edgeAnchor), behind the camera

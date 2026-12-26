@@ -8,3 +8,15 @@ export const VIEW_NOW = { id: '' }
  * figure (its front its +z, as his own): the view (app/Scene's) goes with it. Through his own eyes, he went for a drink and the view stayed
  * at his fire, turned now and then with his hidden figure, he himself across the room at the fridge */
 export const FOLLOW_STAND_IN: { obj: Object3D | null } = { obj: null }
+/** (item 1950, the owner's 「老闆的鏡頭改成第三人稱，上到二樓也得有視野。」) the owner's view just now (app/bossView, each frame): `eyes`, through his own
+ * eyes (the wheel pushed in past its nearest), else from behind him; `near`, the camera drawn in against his head; `yaw`, the way the camera looks
+ * round (the world's, 0 along +z toward +x), which his keys walk him by. And what of his doings it goes by (staff/Boss, each frame): `phase`, his
+ * trip's (to bed, the bath, the safe: Boss's BedTrip); `stair`, which way he's on the stair behind the staff's door on it (null: not by it);
+ * `keys`, walked by the player's keys */
+export const OWNER_VIEW = { eyes: false, near: false, yaw: 0, phase: 'off', stair: null as 'up' | 'down' | null, keys: false }
+/** whether what's on the screen is seen through the owner's own eyes (nothing of him before the camera: his words not shown, his moods not acted) */
+export const ownEyes = () => VIEW_NOW.id === 'boss' && OWNER_VIEW.eyes
+/** and whether his head's folded away: then, and with the camera inside it */
+export const headAway = () => VIEW_NOW.id === 'boss' && (OWNER_VIEW.eyes || OWNER_VIEW.near)
+/** the owner's figures in the room upstairs (rooms/DormRoom's groups, one of them shown while he's up there) */
+export const OWNER_UPSTAIRS = ['owner-safe', 'owner-bath', 'owner-upstairs', 'owner-alone-upstairs'] as const

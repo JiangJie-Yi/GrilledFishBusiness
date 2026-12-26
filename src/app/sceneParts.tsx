@@ -374,18 +374,20 @@ export const ShadowPacer = memo(function ShadowPacer() {
   return null
 })
 /** which floor's drawn (item 457, scene/floors): the camera and the pointer's ray on the room upstairs' layer while the view's up there, else
- * the shop's; the shop's labels and bubbles (drei's, beside the canvas) hidden meanwhile (`data-floor` on the page) */
+ * the shop's; the shop's labels and bubbles (drei's, beside the canvas) hidden meanwhile (`data-floor` on the page). (item 1950: by hand too,
+ * in the very frame the owner's view goes up or down with him, its camera put there in the same one: app/bossView) */
+export function drawFloor(up: boolean, camera: THREE.Camera, raycaster: THREE.Raycaster, scene: THREE.Scene) {
+  lightsBoth(scene)
+  FLOOR.up = up
+  camera.layers.set(up ? DORM_LAYER : 0)
+  raycaster.layers.set(up ? DORM_LAYER : 0)
+  document.documentElement.dataset.floor = up ? 'up' : 'down'
+}
 export const FloorLayers = memo(function FloorLayers({ up }: { up: boolean }) {
   const camera = useThree((st) => st.camera)
   const raycaster = useThree((st) => st.raycaster)
   const scene = useThree((st) => st.scene)
-  useLayoutEffect(() => {
-    lightsBoth(scene)
-    FLOOR.up = up
-    camera.layers.set(up ? DORM_LAYER : 0)
-    raycaster.layers.set(up ? DORM_LAYER : 0)
-    document.documentElement.dataset.floor = up ? 'up' : 'down'
-  }, [up, camera, raycaster, scene])
+  useLayoutEffect(() => drawFloor(up, camera, raycaster, scene), [up, camera, raycaster, scene])
   return null
 })
 /**

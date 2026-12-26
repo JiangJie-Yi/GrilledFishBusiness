@@ -4,7 +4,7 @@
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@/scene/interact/Html'
-import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
+import { FOLLOW_STAND_IN, ownEyes } from '@/scene/kit/viewNow'
 import * as THREE from 'three'
 import { SPEAKERS, STAFF_IDLE, STAFF_TALK, STAFF_TIRED, type StaffWord } from '@/game/world/shopState'
 import { Typed } from '@/ui/kit/Typed'
@@ -570,7 +570,7 @@ const Word = memo(function Word({ word }: { word: StaffWord }) {
     let shown = !!t && chainShown(t)
     // (the owner's own words not while the view is his eyes (item 769): they hung in front of the camera)
     // (item 1386: nor over a figure of him out on the floor's jobs while the view's through its eyes)
-    if (t && (t.name === 'BossFollow' || t === FOLLOW_STAND_IN.obj) && VIEW_NOW.id === 'boss') shown = false
+    if (t && (t.name === 'BossFollow' || t === FOLLOW_STAND_IN.obj) && ownEyes()) shown = false
     // (item 1797: the till's words hang on the screen's edge as the owner's do (whoever's at it is known only here, a moment on): one of
     // the staff at it off the screen (out past an edge, behind the camera), theirs not shown, as anyone else's off it (spreadBubbles))
     if (t) t.localToWorld(AT.copy(HEAD))

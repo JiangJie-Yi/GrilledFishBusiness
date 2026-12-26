@@ -114,7 +114,7 @@
   flex: none;
 }
 
-/* (item 748) through the owner's eyes, how to walk him: the keys, under his hunger's meter */
+/* (item 748) in the owner's view, how to walk him: the keys, under his hunger's meter (item 1950: from behind him, or through his own eyes) */
 .boss-keys {
   position: absolute;
   top: 240px;
@@ -129,6 +129,17 @@
   font-size: 13px;
   color: #f4ead8;
   pointer-events: none;
+}
+
+.boss-keys-set {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+html[data-boss-eyes='on'] .boss-keys-set.is-behind,
+html:not([data-boss-eyes='on']) .boss-keys-set.is-eyes {
+  display: none;
 }
 
 .boss-keys kbd {
@@ -150,6 +161,10 @@
 
 .boss-keys span {
   margin: 0 10px 0 3px;
+}
+
+.boss-keys span:last-child {
+  margin-right: 3px;
 }
 
 .fire-row {
