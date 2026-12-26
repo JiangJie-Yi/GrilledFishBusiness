@@ -14,7 +14,8 @@ import { DRINKS_CHILL, drinksAt } from './drinkChill'
 import { ColdMist } from '@/scene/effects/ColdMist'
 import { useGLTF } from '@react-three/drei'
 import { SIGN_FONT } from '@/scene/props/signFont'
-import { DRINK_FRIDGE_TEMP, pressDrinkTemp, DRINKS, FRIDGE_MODEL, FRIDGE_AT, FRIDGE_STATE, FRIDGE_REARS, FRIDGE_UNITS, tipOver, handOver } from '@/shops/grill/bar'
+import { DRINK_FRIDGE_TEMP, pressDrinkTemp, DRINKS, FRIDGE_LEAVES, FRIDGE_MODEL, FRIDGE_AT, FRIDGE_STATE, FRIDGE_REARS, FRIDGE_UNITS, tipOver, handOver } from '@/shops/grill/bar'
+import { LEAF_S, leafFlung, leafSwung } from '@/game/guests/fridgeHands'
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
 import { ON_LANG } from './ambient'
@@ -570,7 +571,7 @@ function FridgeDoorImpl({ n = 0 }: { n?: number }) {
   const { W, D } = FRIDGE_MODEL
   const { doors, doorRoot, home, rears, rearRoot, rearHome } = useFreezer(n)
   const door = doors[0]
-  const open = useRef(0)
+  const swings = useRef([0, 1].map(() => ({ from: 0, to: 0, t: LEAF_S, flung: false })))
   const mist = useRef(0)
   // (its back's doors (item 554; item 535's hatch slid up, item 431's pair was the whole back): the outer slid across while the stocker
   // fills it from the stock room)
@@ -591,21 +592,32 @@ function FridgeDoorImpl({ n = 0 }: { n?: number }) {
   }
   const pressTemp = (dir: 1 | -1) => { pressDrinkTemp(n, dir); lightSwitchSound(dir < 0); setTip(tempTip()) }
   // (the door's state lives outside React: leave it shut when the shop's let go, so it doesn't come back open)
-  useEffect(() => () => { FRIDGE_STATE[n].open = false; FRIDGE_STATE[n].passing = 0; FRIDGE_STATE[n].rearOpen = false; FRIDGE_STATE[n].swing = 0 }, [n])
+  useEffect(() => {
+    FRIDGE_LEAVES[n] = [doors[0], doors[1]]
+    return () => { const f = FRIDGE_STATE[n]; f.open = false; f.passing = 0; f.rearOpen = false; f.swing = 0; f.hand = [null, null]; f.at = [0, 0]; FRIDGE_LEAVES[n] = [null, null] }
+  }, [n, doors])
   // (heard: its seal let go as it starts to swing open, a muffled knock as it swings shut (the owner's), as loud as it's near)
   const sounded = useRef(0)
   useFrame((_, dt) => {
-    const want = FRIDGE_STATE[n].passing > 0 || FRIDGE_STATE[n].open ? 1 : 0
+    const F = FRIDGE_STATE[n], wide = F.passing > 0 || F.open ? 1 : 0, want = wide || F.hand[0] || F.hand[1] ? 1 : 0
     door.getWorldPosition(FRIDGE_AT[n])
     const near = () => heard(door.getWorldPosition(FRIDGE_DOOR_AT)).near
     if (want && !sounded.current) { sounded.current = 1; coolerDoorSound(true, near()) }
-    else if (!want && sounded.current && open.current < 0.04) { sounded.current = 0; coolerDoorSound(false, near()) }
-    open.current += Math.sign(want - open.current) * Math.min(Math.abs(want - open.current), Math.min(dt, 0.1) * 2.2)
-    const e = open.current * open.current * (3 - 2 * open.current)
-    FRIDGE_STATE[n].swing = e
+    else if (!want && sounded.current && Math.max(F.at[0], F.at[1]) < 0.04) { sounded.current = 0; coolerDoorSound(false, near()) }
+    // (item 1931: each leaf where the hand on it has it; else swinging, open for whoever's passing or left it open, or to by itself)
+    for (const i of [0, 1]) {
+      const by = F.hand[i], l = swings.current[i]
+      if (by !== null && !wide) { F.at[i] = by; l.to = -1; continue }
+      // (just let go of as it was drawn open: on open by itself as fast)
+      if (l.to !== wide) { l.flung = l.to === -1 && wide === 1; l.from = F.at[i]; l.to = wide; l.t = 0 }
+      l.t += Math.min(0.1, Math.max(dt, tick(dt)))
+      F.at[i] = l.flung ? leafFlung(l.from, l.t) : leafSwung(l.from, wide, l.t)
+    }
+    const e = Math.min(1, Math.max(F.at[0], F.at[1]))
+    F.swing = Math.min(F.at[0], F.at[1])
     // (the pair swing out from the middle: the left on its left edge, the right on its right)
-    doors[0].rotation.y = -e * (Math.PI / 2)
-    doors[1].rotation.y = e * (Math.PI / 2)
+    doors[0].rotation.y = -F.at[0] * (Math.PI / 2)
+    doors[1].rotation.y = F.at[1] * (Math.PI / 2)
     home.home(e === 0)
     mist.current = e
     // (the back's doors (item 554): the outer pulled across over the inner, quick to start and running on to its stop, a little rebound off

@@ -36,6 +36,7 @@ import type { GuestCatRun } from './guestCat'
 import type { GuestFanRun } from './guestFan'
 import type { WaterTap } from '@/game/service/waterCups'
 import type { WaterRun } from '@/game/guests/waterErrand'
+import type { Leaf } from '@/game/guests/fridgeHands'
 
 /** a stool pulled out and pushed in (the bar's frame): where its customer stops behind it, how far it's pulled out, how far they push it back
  * getting up; how long pulling it out, stepping onto it, sliding in (or home) take, and when, getting up, they push it home before they go */
@@ -163,7 +164,11 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   // cup came out of the tube, whether the taps were dry, whether it's taken back to their seat), where they stand to the tube, the taps and
   // the bin and what they face at each (the bar's frame, worked out as they come to it), and the beat they're at, told to their figure)
   wc?: { who: 'm' | 'f' | 'drink' | 'water'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean; tap?: WaterTap
-    run?: WaterRun; spots?: WaterSpots; beat?: string }
+    run?: WaterRun; spots?: WaterSpots; beat?: string
+    /** (item 1931) at the drinks fridge: the leaf of its doors what they're after is behind (game/guests/fridgeHands), the very one their hand goes in to (its shelf, its
+     * place along it, that from the middle; null: nothing left there for them), and whether they've had it; where they were as they got there and how they faced; and,
+     * on their way to it or from it, how far they've to go to it or come from it */
+    leaf?: Leaf; to?: { r: number; k: number; id: DrinkId; x: number } | null; got?: boolean; from?: THREE.Vector3; yaw0?: number; left?: number; turn?: boolean; stayed?: number }
   /** what they've fetched from the fridge, stood by their plate */
   drink?: DrinkId
   leaving?: boolean
@@ -300,7 +305,7 @@ export const TRAY_ERRANDS = new Set(['tidyGo', 'tidy', 'washGo', 'wash', 'handGo
   'kitCloth', 'kitHang', 'clothSinkGo', 'clothWash', 'clothGo', 'clothWait', 'clothIn', 'clothHook',
   // (items 1299, 1303: to a drink lying on the floor, taken up, carried to its fridge in the right hand and put back; or, no room in either
   // fridge, into the stock room with it, item 1299)
-  'strayGo', 'strayUp', 'strayCarry', 'strayPut', 'strayStowGo', 'strayStowWait', 'strayStowIn', 'strayStow',
+  'strayGo', 'strayUp', 'strayCarry', 'strayPull', 'strayPut', 'strayOff', 'strayStowGo', 'strayStowWait', 'strayStowIn', 'strayStow',
   // (item 1346: on to another near by, taken up in the left, passed over to the right)
   'strayGo2', 'strayUp2', 'strayPass',
   // (item 1877: to a paper cup lying there, up in the right hand, to the water dispenser with it)

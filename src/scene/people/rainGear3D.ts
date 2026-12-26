@@ -57,6 +57,11 @@ export function kasaUp(on: THREE.Object3D, fade = 1) {
   k.at = performance.now()
 }
 
+/** (item 1931) one at a drinks fridge this frame, for their figure's hands: the leaf of its doors one has hold of (its pivot), where on it (the leaf's own frame), how
+ * far out to it that hand is (`pull`, 0..1) and whether it's their left; the drink the other goes in to (the world's: that hand's middle, on it), how far out it is
+ * (`take`), and whether it has it (`has`); one taken in the left, how far across to the right before them it's been passed (`pass`); `look`, their eyes on it */
+export type FetchAt = { on: boolean; leaf: THREE.Object3D | null; grip: THREE.Vector3; pull: number; left: boolean; at: THREE.Vector3; take: number; has: boolean; pass: number; look: number }
+export const newFetch = (): FetchAt => ({ on: false, leaf: null, grip: new THREE.Vector3(), pull: 0, left: true, at: new THREE.Vector3(), take: 0, has: false, pass: 0, look: 0 })
 /** (item 1929) those out in it with a raincoat on (`vinyl`), or with nothing over them, for the rain to come down on as well: the top of their head or
  * its hood, a dome `r` out and `drop` down to their shoulders, all the world's, told each frame they're drawn (`at`, ms); how wet the coat is, to
  * drip (doorRain's); by their head's group (`on`). It fell through them */
@@ -93,6 +98,8 @@ export type GearAt = { umb: number; pose: UmbPose; standAt: THREE.Vector3 | null
   /** (item 1146) the genkan door's pull in a hand (the world's: its face toward them), how far that hand's out to it (0..1), and whether it's
    * their left (coming in, the pull's on their left; going out, the right) */
   door?: { at: THREE.Vector3; k: number; left: boolean }
+  /** (item 1931) at a drinks fridge (game/guests/fridgeHands), told by whoever stands them there */
+  fetch?: FetchAt
   /** (item 1686) the way a typhoon's wind blows (the world's, level, unit), for an umbrella it's pulling at (UmbPose's pull) */
   wind?: THREE.Vector3 | null
   /** (item 1688) the hook on the rack by the door their raincoat goes on or comes off (the world's: its loop's place on it), while they're

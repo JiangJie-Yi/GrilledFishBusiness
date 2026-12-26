@@ -877,6 +877,8 @@ function hoodRim(v: THREE.Vector3, side: 1 | -1, up: number, fit: HoodFit, q: TH
   v.copy(HOOD_GRIP).setX(side * HOOD_GRIP.x).applyMatrix4(HOOD_O.matrix)
   return (q ? v.applyQuaternion(q) : v).add(NECK)
 }
+/** (item 1931) at a drinks fridge: the hand's place in their frame; where their hands meet to pass a drink across; how high their eyes are */
+const FETCH_V = new THREE.Vector3(), FETCH_Q = new THREE.Quaternion(), FETCH_LEVEL = new THREE.Quaternion(), FETCH_MEET = new THREE.Vector3(0, 0.4, 0.31), FETCH_EYES = 0.82
 const GEAR_V = new THREE.Vector3(), HOOK_V = new THREE.Vector3(), HOOK_Q = new THREE.Quaternion(), BODY_Q = new THREE.Quaternion()
 const COAT_FACING = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)
 // (item 1686) a typhoon's gust pulling the umbrella: the hand holding it pulled up (BLOW_UP) and the way the wind goes (BLOW_OUT), shaken as its
@@ -1986,6 +1988,8 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
   /** (item 1502) where each hand was in the world last frame (left, right), before the shoe cupboard's doors: the side of their middle it's on */
   const faceWas = useRef<{ ok: boolean; L: THREE.Vector3; R: THREE.Vector3 } | null>(null)
   const leanWant = useRef(0)
+  /** (item 1931) a drink taken in the left hand, not yet across to the right */
+  const fetchHeld = useRef(false)
   /** (item 1356) how far up on their toes they are for a reach over the till's counter (reachAt's; 0 to 1), wanted and as it is (item
    * 1133 leant them in for it: their heads went into the counter's marble edge) */
   const tillRiseWant = useRef(0), tillRise = useRef(0)
@@ -2671,7 +2675,6 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       // line behind the stools, a glowing ball held in both hands. Their hands at their sides now, as one stands in a queue)
       // (item 1431: and no lower than that whatever the hand's at: into their pocket for their phone, the briefcase in it went 0.04 into the edge by the till)
       if (walking && spec.briefcase) rp.y = Math.max(rp.y, REST.R.y + (spec.tote ? TOTE_OVER : CASE_OVER) * stance.up)
-      if (pose === 'Fetch') { rp.set(0.16, 0.52, 0.38); rr = -1.2 }
       // (item 1717: at the water dispenser, the paper cup in the hand: held out under its tap ('Pour'), then up at the mouth, tipped, drunk
       // ('Gulp'))
       if (pose === 'Pour') { lp.set(-0.05, 0.5, 0.34); lr = 0 }
@@ -2985,7 +2988,46 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
         fig.body.worldToLocal(GEAR_V.copy(ga.door.at))
         if (ga.door.left) { rp.lerp(GEAR_V, ga.door.k); rr = -0.5 * ga.door.k } else { lp.lerp(GEAR_V, ga.door.k); lr = -0.5 * ga.door.k }
       }
-      const gearOn = !!ga && (ga.umb >= 0 || !!ga.coatPose || soaking || hoodHand > 0 || (ga.shoe?.k ?? 0) > 0 || onPull || swapK > 0)
+      // (item 1931: at a drinks fridge: the one hand on its leaf, drawn open with it, the other in to the very drink and out with it, both all the way out on their
+      // arms, up on their toes for a high shelf, their eyes on it; one taken in the left passed over to the right before them, as it's carried)
+      const fe = ga?.fetch?.on ? ga.fetch : null
+      let feL = 0, feR = 0, feQ = 1
+      reachArm(fig.handR, 0)
+      if (fe) {
+        const right = fe.left, take = right ? lp : rp, ss = THREE.MathUtils.smoothstep
+        fig.body.updateWorldMatrix(true, false)
+        if (!right && fe.has && fe.pass < 0.5) { rp.set(-HELD_AT.x, HELD_AT.y, HELD_AT.z); rr = -0.3 }
+        fig.body.worldToLocal(FETCH_V.copy(fe.at))
+        if (fig.head && fe.look > 0) {
+          const far = Math.hypot(FETCH_V.x, FETCH_V.z), c = THREE.MathUtils.clamp
+          fig.head.rotation.y += (c(Math.atan2(FETCH_V.x, FETCH_V.z), -0.6, 0.6) - fig.head.rotation.y) * fe.look
+          fig.head.rotation.x += (c(-Math.atan2(FETCH_V.y - FETCH_EYES, far), -0.5, 0.5) - fig.head.rotation.x) * fe.look
+        }
+        if (fe.take > 0) {
+          const d = FETCH_V.distanceTo(right ? SHOULDER_R : SHOULDER_L)
+          tillRiseWant.current = FETCH_V.y < SHOULDER_R.y ? 0 : Math.min(1, Math.max(0, (d - ARM) / TILL_PAST)) * Math.min(1, fe.take * 2)
+          // (up to its height first and then in over its shelf's edge; out over it first and then down)
+          const up = 1 - (1 - fe.take) ** 4, out = fe.take ** 3, down = FETCH_V.y < take.y
+          take.set(take.x + (FETCH_V.x - take.x) * out, take.y + (FETCH_V.y - take.y) * (down ? out : up), take.z + (FETCH_V.z - take.z) * out)
+          if (right) { lr *= 1 - fe.take; feL = fe.take } else { rr *= 1 - fe.take; feR = fe.take }
+        }
+        if (fe.pull > 0 && fe.leaf) {
+          fe.leaf.updateWorldMatrix(true, false)
+          fig.body.worldToLocal(fe.leaf.localToWorld(FETCH_V.copy(fe.grip)))
+          if (right) { rp.lerp(FETCH_V, fe.pull); rr = -0.5 * fe.pull; feR = fe.pull } else { lp.lerp(FETCH_V, fe.pull); lr = -0.5 * fe.pull; feL = fe.pull }
+        }
+        if (!right && fe.has) {
+          const w = fe.pass < 0.5 ? ss(fe.pass, 0, 0.42) : 1 - ss(fe.pass, 0.58, 1)
+          rp.lerp(FETCH_V.set(FETCH_MEET.x + 0.045, FETCH_MEET.y - 0.015, FETCH_MEET.z), w); lp.lerp(FETCH_V.set(FETCH_MEET.x - 0.045, FETCH_MEET.y, FETCH_MEET.z), w)
+          rr += (-0.3 - rr) * w; lr += (-0.3 - lr) * w
+          feR = 1; feL = Math.max(feL, w)
+          feQ = ss(fe.pass, 0.42, 0.58)
+        }
+        // (the sleeve out with its hand from the first: by as much as the hand's on its way, a child's hand was up at a shelf before their arm)
+        const sL = right ? fe.take : fe.pull, sR = right ? fe.pull : fe.take
+        reachArm(fig.handL, 1 - (1 - sL) ** 4); reachArm(fig.handR, 1 - (1 - sR) ** 4)
+      }
+      const gearOn = !!ga && (ga.umb >= 0 || !!ga.coatPose || soaking || hoodHand > 0 || (ga.shoe?.k ?? 0) > 0 || onPull || swapK > 0 || !!fe)
       // (item 1146: and on the pull closely as it runs: at 16 a second the hand fell behind it)
       // (item 1332: and closely with what they read, the right hand closer still on a page it's turning)
       // (item 1332: the right hand close on its place turning a page, and opening it or shutting it (its corner swung over in an arc: behind it, the
@@ -3006,9 +3048,9 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       }
       // (item 1764: and each on its place outright handing a takeaway's bag over (swapK): easing after them, they weren't there yet as it changed)
       // (item 1870: and with the shared soy or seven spice in it, on its way over: at two or three times the game's speed it was 1 to 3 cm behind it)
-      const kL = Math.max(swapK, dashNow?.held ? 1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.12, 0.25) : 0, grip * (1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.03, 0.06)),
+      const kL = Math.max(swapK, feL, dashNow?.held ? 1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.12, 0.25) : 0, grip * (1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.03, 0.06)),
         follow(dt, tillHand ? 30 : eating || sipping || chopMove ? 24 : rb && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
-      const kR = Math.max(swapK, follow(dt, souping ? 24 : rb && (rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
+      const kR = Math.max(swapK, feR, follow(dt, souping ? 24 : rb && (rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
       // (item 676, the owner's 「客人會穿越」: the hand on a side that's up against something as they walk by it drawn in to their side, as one does
       // squeezing past (whoever moves them says which, on their group: tuckL / tuckR); coming in by the cats' stand at the door, the passage
       // narrower than their arms, their hands went 13 to 19 cm into it)
@@ -3075,6 +3117,15 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       } else if (faceWas.current) faceWas.current.ok = false
       L.rotation.x += (lr - L.rotation.x) * kL
       Rh.rotation.x += (rr - Rh.rotation.x) * kR
+      // (item 1931: what they've taken in their left hand, in it till it's across: where that hand is, in the right's own frame, which it hangs in)
+      if (heldRef.current && (feQ < 1 || fetchHeld.current)) {
+        const h = heldRef.current
+        fetchHeld.current = feQ < 1
+        FETCH_Q.copy(L.quaternion).invert()
+        h.position.copy(FETCH_V.copy(Rh.position).sub(L.position).multiplyScalar(1 - feQ).applyQuaternion(FETCH_Q))
+        h.quaternion.copy(FETCH_Q.multiply(Rh.quaternion)).slerp(FETCH_LEVEL, feQ)
+        h.position.add(FETCH_V.set(0, HELD_Y, 0.03).applyQuaternion(h.quaternion))
+      }
       // (item 1529: a hand rocked about its front (a wave), and back level after)
       L.rotation.z += (rollL - L.rotation.z) * kL
       Rh.rotation.z += (rollR - Rh.rotation.z) * kR
