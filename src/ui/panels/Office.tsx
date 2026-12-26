@@ -11,7 +11,7 @@ import type { Lang } from '@/data/i18n'
 import { peopleIn } from '@/data/peopleText'
 import type { Dish } from '@/data/menu'
 import { hireCap, isTired, ROLE_EN, ROLES, SKILLS, TIERS, type Role, type Worker } from '@/data/staff'
-import { atCounter, counterRoom } from '@/game/staff/counterCrew'
+import { atCounter, counterRoom, openPlaces } from '@/game/staff/counterCrew'
 import { CANDIDATES, fillHires, pickHires, replaceOf, ROLLS_PER_DAY } from '@/game/staff/hiring'
 import { DiceIcon, Glyph, SkillIcon, StatusIcon } from '@/ui/art/GameIcons'
 import { usePanelSound } from '@/ui/kit/uiSound'
@@ -245,11 +245,15 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
             {roles.map((r) => {
               const mine = people.filter((x) => x.role === r.role && hired[x.id])
               const best = pickHires(people.filter((x) => x.role === r.role && !hired[x.id]), [{ role: r.role, max: 1 }], {})[0]
+              // (item 1982, the owner's 「這個可以Remove」: the open places only those someone can still be taken on for; the counter full, none, and a job with
+              // nobody in it either not on the strip at all)
+              const places = mine.length + openPlaces(r.role, hireCap(r) - mine.length, counterHands)
+              if (!places) return null
               return (
                 <div key={r.role} className={`ofc-roster-group is-${r.role}`}>
                   <span className="ofc-roster-role">{roleOf(r, true)}</span>
                   <span className="ofc-roster-seats">
-                    {Array.from({ length: hireCap(r) }, (_, i) => {
+                    {Array.from({ length: places }, (_, i) => {
                       const w = mine[i]
                       if (w) {
                         // (item 1666: their spirit round their face, as the owner's)
@@ -264,17 +268,16 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                           </button>
                         )
                       }
-                      // (an open place: clicked, who could fill it listed under the strip; an applicant of this job dragged onto it, taken on; item 1549: none
-                      // with the counter full on both shifts)
-                      const room = roomFor(r.role), fits = dragRole === r.role && room
+                      // (an open place: clicked, who could fill it listed under the strip; an applicant of this job dragged onto it, taken on)
+                      const fits = dragRole === r.role
                       return (
-                        <button key={i} type="button" className={`ofc-seat is-open${fits ? ' is-drop' : ''}${picking === r.role ? ' is-picking' : ''}`} disabled={!best || !room}
+                        <button key={i} type="button" className={`ofc-seat is-open${fits ? ' is-drop' : ''}${picking === r.role ? ' is-picking' : ''}`} disabled={!best}
                           onClick={() => setPicking((p) => (p === r.role ? null : r.role))}
                           onDragOver={(e) => { if (fits) e.preventDefault() }}
-                          onDrop={(e) => { e.preventDefault(); const w = people.find((x) => x.id === e.dataTransfer.getData('text/plain')); if (w && w.role === r.role && !hired[w.id] && room) onHire(w); setDragRole(null) }}
-                          title={!room ? counterFull : best ? t3('點一下選人，或把應徵者拖到這裡', 'クリックで選ぶ／応募者をここへドラッグ', 'Click to choose, or drag an applicant here') : ''}>
+                          onDrop={(e) => { e.preventDefault(); const w = people.find((x) => x.id === e.dataTransfer.getData('text/plain')); if (w && w.role === r.role && !hired[w.id]) onHire(w); setDragRole(null) }}
+                          title={best ? t3('點一下選人，或把應徵者拖到這裡', 'クリックで選ぶ／応募者をここへドラッグ', 'Click to choose, or drag an applicant here') : ''}>
                           <span className="ofc-seat-ring"><Glyph id="plus" size={14} /></span>
-                          <small>{room ? t('空缺', '空き') : t3('已滿', '満員', 'Full')}</small>
+                          <small>{t('空缺', '空き')}</small>
                         </button>
                       )
                     })}
