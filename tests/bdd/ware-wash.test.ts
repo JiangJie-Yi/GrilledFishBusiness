@@ -9,11 +9,11 @@ const w = (p: Partial<Wares>): Wares => ({ ...noWares(), ...p })
 
 feature('飯碗、湯碗、湯匙、筷子也要洗（店主 2026-11-23：「這些也都是要清洗的」）', () => {
   scenario('開店時：每個座位的筷架上一雙乾淨的筷子，其他的都洗好收在碗盤櫃', ({ then, and }) => {
-    then('8 個座位：櫃裡的筷子少 8 雙，飯碗、湯碗、湯匙都在櫃裡', () => {
-      expect(cabinetAtStart(8)).toEqual({ rice: TABLEWARE.riceBowls, soup: TABLEWARE.soupBowls, renge: TABLEWARE.spoons, chops: TABLEWARE.chopsticks - 8 })
+    then('10 個座位：櫃裡的筷子少 10 雙，飯碗、湯碗、湯匙都在櫃裡', () => {
+      expect(cabinetAtStart(10)).toEqual({ rice: TABLEWARE.riceBowls, soup: TABLEWARE.soupBowls, renge: TABLEWARE.spoons, chops: TABLEWARE.chopsticks - 10 })
     })
-    and('加上座位上的 8 雙，全店的數字不變', () => {
-      expect(wareTotal(cabinetAtStart(8), { chops: 8 })).toEqual(WARE_ALL)
+    and('加上座位上的 10 雙，全店的數字不變', () => {
+      expect(wareTotal(cabinetAtStart(10), { chops: 10 })).toEqual(WARE_ALL)
     })
   })
   scenario('客人走了，用過的留在座位上等外場來收', ({ then, and, but }) => {
@@ -31,7 +31,7 @@ feature('飯碗、湯碗、湯匙、筷子也要洗（店主 2026-11-23：「這
     and('座位上沒有留下的：照客人留下的算', () => { expect(leftAdded(noWares(), second)).toEqual(second) })
   })
   scenario('盛飯、盛湯要用櫃裡乾淨的碗，湯還要一支湯匙', ({ then, and, but }) => {
-    then('櫃裡都有：飯、湯都能盛', () => { expect(canFill(cabinetAtStart(8))).toEqual({ rice: true, soup: true }) })
+    then('櫃裡都有：飯、湯都能盛', () => { expect(canFill(cabinetAtStart(10))).toEqual({ rice: true, soup: true }) })
     and('盛一碗湯：湯碗、湯匙各少一個', () => {
       expect(takeForFill(w({ rice: 3, soup: 3, renge: 3, chops: 5 }), 'soup')).toEqual({ rice: 3, soup: 2, renge: 2, chops: 5 })
     })

@@ -9,9 +9,10 @@ import { homeCopy, StaticBatch, type BatchParts } from '@/scene/render/StaticBat
 import { inkModel } from '@/scene/render/inkHull'
 import { signTexture } from '@/scene/props/signFont'
 import { paintShikigami, SHIKI_ATLAS, SHIKI_LETTERS, SHIKI_SIZE, shikiSideOf } from '@/shops/grill/decor/shikigami'
-import { DRAWER_HELD, setTissues, tissuesAt, SHIKI, SHIKI_MID, SETTING_OFF } from '@/shops/grill/bar'
+import { BAR_EDGE, DRAWER_HELD, setTissues, tissuesAt, SHIKI, SHIKI_MID, SETTING_OFF } from '@/shops/grill/bar'
 import { DISHES_ASIDE } from '@/shops/grill/guestbar/dishAside'
 import { crumpleAt, newCrumple } from '@/game/service/barWipe'
+import { sharesOf } from '@/game/service/closeUp'
 import { BOX_SHEETS } from '@/game/stock/tissues'
 import { getEdit, positionOf, useEditSel, type V3 } from '@/shops/grill/edit'
 import { useCarriedFrame } from '@/shops/grill/guestbar/carried'
@@ -29,7 +30,7 @@ import type { Condiment } from '@/game/guests/condiments'
 import { SEATS_SAT, DRAWER_KICK, TISSUE_REACH_MS, seatLabel, CHOPS_UP, CHOPS_OFF, CHOPS_LOOSE, PLACE, sharedAlong, seatAlong, tipOver, sauceSide, BAR_GATES, GRILL_COUNTERS, nameOver, SOY_DISH_AT, BASKETS, type Counter } from '@/shops/grill/bar'
 import { BAR_TOP } from './barPlaces'
 import { BasketBalls, TableBasket } from './bins'
-import { TRAY_WOOD, BAR_DEPTH, barBrassOf } from './common'
+import { TRAY_WOOD, barBrassOf } from './common'
 
 /**
  * The paper laid at each place (敷紙, item 310: shikigami.ts paints its print): 0.60 along the counter by 0.34 across (wide enough for the soy
@@ -38,7 +39,9 @@ import { TRAY_WOOD, BAR_DEPTH, barBrassOf } from './common'
  * print the right way up for the one sitting there (its top toward the cook). One geometry and one material for every place, painted again
  * once the brush hand's letters are in
  */
-export const SHIKI_W = 0.6, SHIKI_D = 0.34
+// (item 1965: 3 cm less along the bar than it was, the places nearer together: 15 cm of the wood between one's and the next one's, the little basket's foot in it, and a place's
+// bowl and soy dish still on it)
+export const SHIKI_W = 0.57, SHIKI_D = 0.34
 export const SHIKI_Z = 0.063
 /** (item 1420) how far along the counter a place's paper's middle is from the place's own (SHIKI_HOMES) */
 export const SHIKI_ALONG = -0.0125
@@ -292,8 +295,8 @@ function rayOff(inner: THREE.Object3D, off: boolean) {
     m.raycast = off ? NO_RAY : (m.userData.ray0 as typeof m.raycast)
   })
 }
-/** (item 1349) how many baskets there are on the bar, one at each two places of each counter */
-const BASKETS_ALL = GRILL_COUNTERS.reduce((n, c) => n + Math.ceil(c.seats / 2), 0)
+/** (item 1349) how many baskets there are on the bar, one between each two places of each counter */
+const BASKETS_ALL = GRILL_COUNTERS.reduce((n, c) => n + sharesOf(c.seats), 0)
 export const BarTableware = memo(function BarTableware() {
   const root = useRef<THREE.Group>(null)
   const pieces = useRef<THREE.Group[]>([])
@@ -446,17 +449,17 @@ export const BarTableware = memo(function BarTableware() {
                 their own in its two holes, off it while a customer has one in hand (the wasabi's little green jar now the seven spice's: wasabi's a
                 sashimi's, not a grill's) */}
             {sharedAlong(c).map((x, j) => {
-              const a = seatLabel(base + 2 * j), b = 2 * j + 1 < c.seats ? seatLabel(base + 2 * j + 1) : null
+              const a = seatLabel(base + j), b = j + 1 < c.seats ? seatLabel(base + j + 1) : null
               return (
                 <group key={`shared${j}`}>
                 <Movable id={`condiments${base}-${j}`} label={`醬料吊架（座位 ${b === null ? a : `${Math.min(a, b)}・${Math.max(a, b)}`}）`}>
-                  <group ref={keep(k++)} position={[x, BAR_TOP + 0.001, PLACE.rack]} userData={{ condShelf: base + 2 * j }}
+                  <group ref={keep(k++)} position={[x, BAR_TOP + 0.001, PLACE.rack]} userData={{ condShelf: base + j }}
                     {...nameOver('醬料吊架', '竹節掛鉤掛在吧台內側的小木架，兩個座位共用')}>
                     <BarPiece name="BarCondRack" />
                   </group>
                   {(['soy', 'spice'] as const).map((kind) => (
                     <group key={kind} ref={keep(k++)} position={[x + COND_AT[kind][0], BAR_TOP + 0.001 + COND_AT[kind][1], PLACE.rack + COND_AT[kind][2]]}
-                      userData={{ cond: { shelf: base + 2 * j, kind } }}
+                      userData={{ cond: { shelf: base + j, kind } }}
                       {...(kind === 'soy' ? nameOver('醬油壺', '染付青海波的醬油差し，客人拿去倒在醬油碟或淋在烤物上') : nameOver('七味罐', '青瓷的七味唐辛子罐，客人掀開蓋子撒在烤物上'))}>
                       <group><BarPiece name={kind === 'soy' ? 'BarShoyu' : 'BarShichimi'} /></group>
                     </group>
@@ -465,7 +468,7 @@ export const BarTableware = memo(function BarTableware() {
                 {/* (the little waste basket the two places share, in front of their soy pot and wasabi: a piece of its own to be moved (the
                     owner's, 2026-11-12: it was in the bar's batch, not to be moved)) */}
                 <Movable id={`tablebasket${base}-${j}`} label={`桌上垃圾桶（座位 ${b === null ? a : `${Math.min(a, b)}・${Math.max(a, b)}`}）`}>
-                  <group ref={keep(k++)} position={[x, BAR_TOP + 0.001, PLACE.basket]} rotation-y={(j % 2 ? 1 : -1) * 0.25} userData={{ basketSeat: base + 2 * j }}
+                  <group ref={keep(k++)} position={[x + PLACE.basket[0], BAR_TOP + 0.001, PLACE.basket[1]]} rotation-y={(j % 2 ? 1 : -1) * 0.25} userData={{ basketSeat: base + j }}
                     {...nameOver('桌上垃圾桶', '兩個座位共用的竹編小垃圾桶，放用過的紙巾')}>
                     <StaticBatch plain><TableBasket /></StaticBatch>
                   </group>
@@ -584,7 +587,7 @@ function BarDrawer({ x, seat, grain, batch, part }: { x: number; seat: number; g
     const d = e.point.clone().applyMatrix4(inv).sub(o)
     if (d.y >= 0) return false
     const t = (BAR_TOP - o.y) / d.y
-    return t > 0 && t < 1 && o.z + d.z * t > -BAR_DEPTH / 2 + 0.004
+    return t > 0 && t < 1 && o.z + d.z * t > BAR_EDGE + 0.004
   }
   /** pointed at (not through the top): lit and named as the pointer moves over it (its name kept up to date: the drawer, or the tissues in
    * it); through the top, as if it weren't */

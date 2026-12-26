@@ -10,7 +10,7 @@
 // Both are painted one over the other in one picture (SHIKI_ATLAS, 1024 square: B its top half, A its bottom), each place's paper taking its
 // half by its place (barTableware's SHIKI_MAT). One over the other, not side by side: the shop's pictures are held at no more than 1024 on a
 // side (scene/render/textureCap), and two side by side came out at half their width; stacked, each is as wide as the one print was, 512 high
-// (its 580 drawn squeezed into them, stretched back on the paper)
+// (its 611 drawn squeezed into them, stretched back on the paper)
 const INK = '#1d1712'
 const VERMILION = '#b5322a'
 const INDIGO = '#233f6c'
@@ -23,8 +23,8 @@ const CREST = `"Zen Antique", ${BRUSH}`
 /** a seeded random sequence, so the paper's fibres and the charcoal fall the same each time */
 const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
 
-/** one print's size (px): its 0.60 by 0.34 m, a pixel as long one way as the other */
-export const SHIKI_SIZE: [number, number] = [1024, 580]
+/** one print's size (px): its 0.57 by 0.34 m (item 1965), a pixel as long one way as the other */
+export const SHIKI_SIZE: [number, number] = [1024, 611]
 /** the two prints one over the other in one picture, each 512 high */
 export const SHIKI_ATLAS: [number, number] = [SHIKI_SIZE[0], 1024]
 /** which print a place's paper is (0: A, 1: B): every other place along the bar */

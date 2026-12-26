@@ -91,12 +91,13 @@ feature('下班時筷子洗好收好、桌上的垃圾桶清掉（第 1349 項�
   })
 
   scenario('兩個座位共用一個小垃圾桶', ({ then, and }) => {
-    then('座位 0、1 用 0 號，2、3 用 2 號', () => {
-      expect([0, 1, 2, 3].map((s) => basketOf([8, 8], s))).toEqual([0, 0, 2, 2])
+    // (item 1965: one in every gap between two places, five places to a counter)
+    then('每兩個座位中間一個：座位 0 到 3 各用自己左手邊那一個，最後的座位 4 跟 3 用同一個', () => {
+      expect([0, 1, 2, 3, 4].map((s) => basketOf([5, 5], s))).toEqual([0, 1, 2, 3, 3])
     })
-    and('第二排從它自己的第一個座位算起，單數的最後一個自己一個', () => {
-      expect([5, 6, 7, 8].map((s) => basketOf([7, 6], s))).toEqual([4, 6, 7, 7])
-      expect(basketOf([7, 6], 13)).toBe(-1)
+    and('第二排從它自己的第一個座位算起', () => {
+      expect([5, 6, 7, 8, 9].map((s) => basketOf([5, 5], s))).toEqual([5, 6, 7, 8, 8])
+      expect(basketOf([5, 5], 10)).toBe(-1)
     })
   })
 

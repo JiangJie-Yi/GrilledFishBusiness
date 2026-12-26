@@ -129,7 +129,7 @@ import { pairChatFrame, pairLines } from './guestbar/pairChat'
 import { PILE_LINE, bossCleans, pileLeft, staffSink } from '@/game/service/sinkPile'
 import { BEAT_S, OFF_PAIR, TAKE_OPEN, TAKE_PAIR, itemAt, offHand, offOver, offS, takeS, takenAt, type LoadBeat } from '@/game/service/washerLoad'
 import { DISH_SOAP } from '@/game/stock/household'
-import { DRYER_KINDS, IN_USE, DISH_PUMP, squeezeSoap } from './bar'
+import { BAR_EDGE, DRYER_KINDS, IN_USE, DISH_PUMP, squeezeSoap } from './bar'
 import { DOOR_BAR, LOAD_OVER, LOAD_V, WASHER_SHIFT, washRuns } from './guestbar/service'
 import { HAND_WASH_LINES, SOAP_S, SPONGE_S, STAFF_PACE, TAP_OFF_S, beatLength, pumpSoap, staffStops, handClean, handSays, handStops, scrubbed, washBeat, washPlateS, type HandAt } from '@/game/service/handWash'
 import { POUR_TOTAL, SAKE_SET_S, SAKE_UP_S, STREAM_FROM, STREAM_TO, pourBeat, pouredBy, streaming } from '@/game/kitchen/sakePour'
@@ -145,7 +145,6 @@ import { Drips, drip } from '@/scene/effects/Drips'
 import { ServeCounter } from '@/shops/grill/kitchen/ServeCounter'
 import { PathVias, PathZones } from '@/shops/grill/editor/PathZone'
 import { StaffFigure, TRAY_AT as HELD_AT, OBON_AT, OBON_HAND_Y, HUG_SIDE, TRAY_FLOOR, TRAY_FOOT, SWEEP_TIP, ownerSweepPose, CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
-import { BAR_DEPTH } from './roasting/common'
 import { COOK_TABLE } from './roasting/kitchen'
 import { SHIKI_MAT, SHIKI_QUARTERS, SHIKI_STACK_GEO, SHIKI_W, SHIKI_D, SHIKI_Z, SHIKI_ALONG, heldShikiSide } from './roasting/barTableware'
 import { DISHES_ASIDE } from './guestbar/dishAside'
@@ -257,7 +256,7 @@ import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { COUNTER, Register } from './guestbar/register'
 import { SOUND_AT, LAY, ALONG, SPEED, RAKE_S, SERVER_SPEED, rampedAlong, STOCKER_KEY, LANE_TAKEN, ownerInLane, BOSS_KEY, BOSS_AT, SITTER_KEY, crewKey, visitorKey, onWay, wayOf } from './guestbar/walking'
 import { firstThrough, offDoor, offWall, roomAtDoor, staffThrough } from './guestbar/crowd'
-import { type WallKeep, WALL_PAST, measureWall, SERVER_HALF, BESIDE_LEAST, BESIDE_MOST, aisleShort, aisleSqueeze, squeezeBy, squeezeOf, squeezePath, wallClear } from './guestbar/aisle'
+import { type WallKeep, WALL_PAST, measureWall, SERVER_HALF, BESIDE_IN, BESIDE_LEAST, BESIDE_MOST, aisleShort, aisleSqueeze, squeezeBy, squeezeOf, squeezePath, wallClear } from './guestbar/aisle'
 import { Part } from './guestbar/part'
 import { SQUEEZE_ROOM, PassSqueeze, passTurn, passUp, TRAY_PASS_UP } from './guestbar/passSqueeze'
 import { FloorGrid } from '@/shops/grill/editor/FloorGrid'
@@ -1206,10 +1205,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (before !== Infinity) return -THREE.MathUtils.clamp(before / 2, BESIDE_LEAST, BESIDE_MOST)
     return BESIDE_LEAST
   }), [seats])
-  /** beside a customer, where a server stands to set their plate down: between them and the next one along, in toward the bar */
+  /** beside a customer, where a server stands to set their plate down: between them and the next one along, in toward the bar. (Item 1965: ten seats, 0.72 apart: a
+   * quarter of the way in from the aisle, their head half a metre from either customer's; at 0.45, as it was with the seats 0.9 apart, they'd have been 6 cm into both) */
   const besideSeat = (n: number) => {
     const st = seats[n]
-    return st.aisle.clone().lerp(st.stool, 0.45).addScaledVector(st.along, besideAlong[n] ?? BESIDE_LEAST)
+    return st.aisle.clone().lerp(st.stool, BESIDE_IN).addScaledVector(st.along, besideAlong[n] ?? BESIDE_LEAST)
   }
   /** the place on the aisle square behind where a server stands beside a customer: in from there, straight (from the customer's own place
    * on the aisle, the way in went past the side of their stool) */
@@ -1334,9 +1334,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const wipeSpot = (n: number, dir: number) => squareAt(n).addScaledVector(seats[n].along, -dir * PASS.lead)
   /** where their tray goes down on the bar as they clear a place: between it and the next (besideAlong's side), or on its other side with
    * another's there already; which way along the bar that is from the place's middle */
-  // (item 1420: the oblong tray, 38 by 28: half way between this place's paper and the next one's, in the gap where it fits (the long counter's),
-  // else before the papers, a few centimetres of it out over the counter's edge (the side counter's places, 0.832 apart: 23 cm between
-  // their papers); game/service/obon's obonDown. The round one went 0.2 in from the place's middle line, beside it)
+  // (item 1420: the oblong tray, 38 by 28: half way between this place's paper and the next one's, in the gap where it fits, else before the
+  // papers, a few centimetres of it out over the counter's edge (every place's since item 1965: 15 cm between their papers); game/service/obon's
+  // obonDown. The round one went 0.2 in from the place's middle line, beside it)
   const putFor = (wi: number, n: number) => {
     const st = seats[n], c = st.counter, edge = COUNTER_EDGE[c] ?? COUNTER_EDGE[0]
     const spot = (side: 1 | -1) => {
@@ -1728,7 +1728,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // the straw then a little short of glass right under the counter)
     const reach = SWEEP_TIP * STAFF_SCALE, c = counters[seats[best].counter]
     const settle = (q: FloorPt) => {
-      const out = -SWEEP_AT.set(q.x, a.y, q.z).sub(c.at).dot(c.lay) - BAR_DEPTH / 2
+      const out = -SWEEP_AT.set(q.x, a.y, q.z).sub(c.at).dot(c.lay) + BAR_EDGE
       if (out < STOOP_CLEAR) { q.x += c.lay.x * (out - STOOP_CLEAR); q.z += c.lay.z * (out - STOOP_CLEAR) }
     }
     // (straight on from the aisle, unless their hands, the pan or their feet would come within 2 cm of a stool there (item 1329: the hand on
@@ -17874,10 +17874,10 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 /** (item 1406) their tray down on the bar as they clear a place: how quickly it's lifted over the bar's top at most (a share of it a second:
  * come up to the place from close by, or on from the last one, it isn't up at once). (Item 1420: where it goes, putFor's) */
 const PUT_RATE = 8
-/** (item 1420) where each counter's top begins before a place's middle line (its near edge, the bar's units: tests/e2e/_edge1420.mjs, rays
- * straight down, to the millimetre: the long counter's, the side one's), and its places' papers (barTableware's SHIKI_HOMES): from the place's
+/** (item 1420) where each counter's top is flat from, before a place's middle line (its near edge, the bar's units: tests/e2e/_edge1420.mjs, rays
+ * straight down; item 1965: the long counter's as the side one's), and its places' papers (barTableware's SHIKI_HOMES): from the place's
  * middle along the counter, their two ends; their near edge */
-const COUNTER_EDGE = [-0.298, -0.338]
+const COUNTER_EDGE = [-0.338, -0.338]
 /** (item 1421) where a place's soy dish is set down as its paper's changed (the bar's units, from the place's middle: along it, and back toward
  * the server, as PLACE has them), and how much lower than it stood (it stood 0.5 mm over the paper, the paper 0.5 mm over the bar: barTableware's).
  * Before the place's middle, past its pair's rest: 9 cm across, 3.8 cm clear of the pair, 2.3 cm in from the long counter's edge (COUNTER_EDGE),

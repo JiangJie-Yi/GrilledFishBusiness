@@ -70,6 +70,14 @@ export function riceSpots(kind: PlateKind, soySide: number): (readonly [number, 
   return [[s * a, l], [-s * a, l], [s * a, l - 0.02], [0, l - 0.03], [s * 0.2, l - 0.02], [-s * 0.2, l - 0.02]]
 }
 
+/**
+ * (item 1965) the little waste basket two places share (blender/tablebasket.py, its ink with it): how wide it is `h` up from the counter: narrow at its foot, out to its mouth, its
+ * rim's binding the widest. A soup bowl or a soy dish beside it comes in under its mouth
+ */
+export const basketR = (h: number) => (h >= 0.0915 ? 0.0756 : 0.0605 + 0.0105 * Math.max(0, h / 0.0915))
+/** how high each thing at a place stands beside it (m): the soup bowl's rim, the soy dish's; the drink and the cups higher than the basket */
+export const SETTING_H = { soup: 0.0523, soy: 0.0188 } as const
+
 type Round = { at: readonly [number, number]; r: number }
 /** `round`: its corners' radius */
 type Rect = { at: readonly [number, number]; half: readonly [number, number]; round?: number }

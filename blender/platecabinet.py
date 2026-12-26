@@ -242,14 +242,15 @@ def kept(name, objs, mat_keys):
     return o
 
 
-# (the cupboard's bowls: twelve rice bowls in three stacks of four behind the left door, twelve soup bowls the same behind the right, each
+# (the cupboard's bowls: fifteen rice bowls in three stacks of five behind the left door, fifteen soup bowls the same behind the right (item 1965: ten
+# seats, three settings each; they were twelve in stacks of four), each
 # stack nested: the lowest whole outside, only the rim of each above it showing over the one below, the top one's inside)
 FLOOR_Y = PL + T
 RICE = {"foot": [(0.030, 0.0), (0.032, 0.008), (0.040, 0.010), (0.058, 0.030)], "band_from": (0.0611, 0.040),
         "rim": [(0.066, 0.054), (0.068, 0.062), (0.064, 0.062)], "inside": [(0.054, 0.035), (0.035, 0.017)], "pitch": 0.022}
 SOUP = {"foot": [(0.032, 0.0), (0.033, 0.012), (0.042, 0.016), (0.057, 0.040)], "band_from": (0.0577, 0.044),
         "rim": [(0.062, 0.070), (0.059, 0.070)], "inside": [(0.052, 0.042), (0.036, 0.022)], "pitch": 0.026}
-STACK, BOWL_SEG = 4, 12
+STACK, BOWL_SEG = 5, 12
 
 
 def stack(kind, x, z, outer, line, inner, tag):
@@ -388,8 +389,8 @@ _bc = bpy.data.objects.new("CabBowlCards", me)
 bpy.context.collection.objects.link(_bc)
 parts.append(_bc)
 
-# (the drawers' boxes behind their fronts, to be pulled out: their sides, back and bottom of the lighter cedar; in the left one three bundles
-# of ten pairs of chopsticks, a paper band round each; in the right one twelve renge spoons in two stacks of six)
+# (the drawers' boxes behind their fronts, to be pulled out: their sides, back and bottom of the lighter cedar; in the left one four bundles
+# of ten pairs of chopsticks, a paper band round each; in the right one fifteen renge spoons in three stacks of five)
 DRAWERS = (((x0 + T + 0.004, -0.004)), ((0.004, x1 - T - 0.004)))
 DZ0, DZ1 = -0.21, zf - 0.0285
 DY0, DY1 = y_dr0 + 0.01, y_dr0 + 0.095
@@ -403,22 +404,23 @@ for k, (a, b) in enumerate(DRAWERS):
 IN_Y = DY0 + 0.008
 # (the chopsticks: each bundle a slab, its sticks drawn across it; its paper band round its middle, standing a little proud of it)
 a, b = DRAWERS[0]
-for i in range(3):
-    cx = a + 0.075 + i * 0.13
+for i in range(4):
+    cx = a + 0.072 + i * 0.1
     drawer_parts[0].append(beam(f"CabChops{i}", (cx - 0.03, cx + 0.03), (IN_Y, IN_Y + 0.009), (-0.12, 0.13), M["chop"], fit=True, bev=0))
     drawer_parts[0].append(beam(f"CabChopBand{i}", (cx - 0.032, cx + 0.032), (IN_Y - 0.0005, IN_Y + 0.0105), (-0.012, 0.022), M["paper"], bev=0))
-# (the renge: a little oval bowl turned, stretched long, a flat handle rising from its back end; nested six to a stack, the lowest whole
+# (the renge: a little oval bowl turned, stretched long, a flat handle rising from its back end; nested five to a stack, the lowest whole
 # outside, only the rim of each above it, the top one's inside)
 REN_FOOT = [(0.006, 0.0), (0.018, 0.003), (0.026, 0.010)]
 REN_RIM = [(0.027, 0.014), (0.024, 0.014)]
 REN_IN = [(0.017, 0.007), (0.007, 0.004)]
 a, b = DRAWERS[1]
+RENGE, RENGE_X = 5, (0.09, 0.22, 0.35)
 spoons = []
-for i in range(2):
-    cx = a + 0.13 + i * 0.2
-    for k in range(6):
+for i in range(1):
+    cx = a + RENGE_X[i]
+    for k in range(RENGE):
         y0 = IN_Y + k * 0.006
-        top = k == 5
+        top = k == RENGE - 1
         prof = (REN_FOOT if k == 0 else [REN_FOOT[-1]]) + REN_RIM + (REN_IN if top else [])
         spoons.append(lathe(f"CabRenge{i}_{k}", prof, [0] * len(prof), 10, (cx, y0, 0.02), floor=top, sz=1.45))
         # (its handle: a flat tapering slab out from its back end, rising)
@@ -432,24 +434,21 @@ for i in range(2):
         h = bpy.data.objects.new(me.name, me)
         bpy.context.collection.objects.link(h)
         spoons.append(h)
-_others = [o.name for o in spoons[12:]]
-_ren = kept("CardRenge", spoons[:12], ["porcelain"])
-# (the first stack's picture from straight above, its handles toward the picture's foot; the second stack the same picture)
+_ren = kept("CardRenge", spoons, ["porcelain"])
+# (one stack's picture from straight above, its handles toward the picture's foot; the others the same picture)
 a_, b_ = DRAWERS[1]
-cx0 = a_ + 0.13
+cx0 = a_ + RENGE_X[0]
 RW, RL = 0.064, 0.136
 RZ = (0.02 + 0.039 + 0.02 - 0.092 - 0.004) / 2
 _rp = snapshot([_ren], (0, 1, 0.0001), (cx0, IN_Y + 0.02, RZ), RW, RL, CARD_PX, CARD_PX * 2)
 parts.remove(_ren)
 bpy.data.objects.remove(_ren)
-for nm in _others:
-    bpy.data.objects.remove(bpy.data.objects[nm])
 ATLAS[0:512, 512:768] = _rp
 bm = bmesh.new()
 uvl = bm.loops.layers.uv.new()
-for i in range(2):
-    cx = a_ + 0.13 + i * 0.2
-    yr = IN_Y + 5 * 0.006 + 0.0145
+for i in range(3):
+    cx = a_ + RENGE_X[i]
+    yr = IN_Y + (RENGE - 1) * 0.006 + 0.0145
     # (the picture's foot (the handles' ends) to the back: the bowls toward the drawer's front, the handles back under the top, as they lay)
     card(bm, uvl, ((cx + RW / 2, yr, RZ - RL / 2), (cx - RW / 2, yr, RZ - RL / 2), (cx - RW / 2, yr, RZ + RL / 2), (cx + RW / 2, yr, RZ + RL / 2)),
          cell_uv(512, 0, 256, 512))
@@ -460,7 +459,7 @@ _rc = bpy.data.objects.new("CabRengeCards", me)
 bpy.context.collection.objects.link(_rc)
 parts.append(_rc)
 drawer_parts[1].append(_rc)
-# (the atlas made a picture, the cards given it: one material for all six stacks and both renge)
+# (the atlas made a picture, the cards given it: one material for all six stacks and the renge)
 M["cards"] = pbr("CabCards", (1, 1, 1), tex=image("cabcards", ATLAS[..., :3] / np.maximum(ATLAS[..., 3:4], 1e-4) * (ATLAS[..., 3:4] > 0), alpha=ATLAS[..., 3]), rough=0.4, blend=True)
 for o in (_bc, _rc):
     o.data.materials.append(M["cards"])

@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import * as THREE from 'three'
 import { normalFromHeight } from '@/scene/render/normalFromHeight'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { LIP_H, ALONG, BAR_GATES, gateCut, type Gate, GRILL_COUNTERS, SIDE_PULL, LAY, type Counter } from '@/shops/grill/bar'
+import { LIP_H, ALONG, BAR_EDGE, BAR_GATES, gateCut, type Gate, GRILL_COUNTERS, SIDE_PULL, LAY, type Counter } from '@/shops/grill/bar'
 import { BAR_TOP } from './barPlaces'
 import { TRAY_WOOD, quadSlab, BAR_DEPTH } from './common'
 
@@ -20,7 +20,9 @@ function barTopShape(grow: number) {
   // (short of each gate's flap, which is a piece of its own: at the first counter's far end, the side counter's near
   // one, which is its high-lay end here)
   const ax1 = a.x1 - gateCut(BAR_GATES[0]), by1 = b.y1 - gateCut(BAR_GATES[1])
-  const pts: [number, number][] = [[x0, a.y0 + i], [ax1 - i, a.y0 + i], [ax1 - i, a.y1 - i], [b.x1 - i, a.y1 - i], [b.x1 - i, by1 - i],
+  // (item 1965: the first's own edge as far out as the side counter's: BAR_EDGE)
+  const y0 = (a.y0 + a.y1) / 2 + BAR_EDGE + i
+  const pts: [number, number][] = [[x0, y0], [ax1 - i, y0], [ax1 - i, a.y1 - i], [b.x1 - i, a.y1 - i], [b.x1 - i, by1 - i],
     [x0, by1 - i]]
   // (item 379: the outer corner, where the two rows of places meet, rounded off (BAR_CORNER_R); the inside corner on the kitchen's side a
   // little; the ends at the gates square, the gates' flaps running on from them)

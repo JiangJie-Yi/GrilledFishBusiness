@@ -73,10 +73,10 @@ function useCabinet() {
 const DOOR_SLIDE = 0.43, DRAWER_OUT = 0.22
 /** what each door and drawer says pointed at: what's in it, how many, and what a click does */
 const CAB_SAYS = [
-  { title: '碗櫃（左）', kind: 'rice', what: (n: number) => `飯碗 ${n}/${PER_CABINET.riceBowls} 個（4 個一疊，3 疊）` },
-  { title: '碗櫃（右）', kind: 'soup', what: (n: number) => `湯碗 ${n}/${PER_CABINET.soupBowls} 個（4 個一疊，3 疊）` },
-  { title: '抽屜（左）', kind: 'chops', what: (n: number) => `筷子 ${n}/${PER_CABINET.chopsticks} 雙（10 雙一束，3 束）` },
-  { title: '抽屜（右）', kind: 'renge', what: (n: number) => `湯匙 ${n}/${PER_CABINET.spoons} 支（6 支一疊，2 疊）` },
+  { title: '碗櫃（左）', kind: 'rice', what: (n: number) => `飯碗 ${n}/${PER_CABINET.riceBowls} 個（5 個一疊，3 疊）` },
+  { title: '碗櫃（右）', kind: 'soup', what: (n: number) => `湯碗 ${n}/${PER_CABINET.soupBowls} 個（5 個一疊，3 疊）` },
+  { title: '抽屜（左）', kind: 'chops', what: (n: number) => `筷子 ${n}/${PER_CABINET.chopsticks} 雙（10 雙一束，4 束）` },
+  { title: '抽屜（右）', kind: 'renge', what: (n: number) => `湯匙 ${n}/${PER_CABINET.spoons} 支（5 支一疊，3 疊）` },
 ] as const
 /** how many clean ones of a kind are in this cabinet now (item 600: the washed ones put back, those in use and in the wash not): the first
  * of the two filled first, as the plates' racks are */
