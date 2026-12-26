@@ -582,7 +582,8 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
         NOW.ownerHere = ownerHere
         NOW.ownerFree = ownerHere && CHEF_CARRY.key === null && CHEF_TURN.key === null && !OWNER_GRILL.fanning && now > OWNER_GRILL.fanUntil && now > OWNER_GRILL.dabUntil && now > OWNER_GRILL.pierceUntil + 300 && !isDue(OWNER_DUE, SEEN.ms)
         NOW.secondFree = opened && !!sec && seenLately(CHEF_TRIP.seenAt) && CHEF_TRIP.phase === 'idle' && !FETCHER.busy && PLATER_OUT.id !== sec && HELPER_OUT.id !== sec
-          && HELPER_OUT.queued === 0 && ON_DUTY.in.has(sec)
+          && ON_DUTY.in.has(sec)
+        NOW.secondWaits = HELPER_OUT.queued > 0
         // (item 1973: its can empty: with a spare in stock it's changed first; with none, a cold hearth's lit with a match and a twist of paper, over a burning one it's left where it lies)
         const how = IN_USE.can > 0 ? 'can' : withoutGas(spareCans(), !!NOW.cold && TORCH.wickT < 0)
         const who = how ? torchCall(NOW) : null

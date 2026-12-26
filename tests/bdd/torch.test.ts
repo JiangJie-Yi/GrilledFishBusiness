@@ -60,6 +60,12 @@ feature('噴燈：人多、炭火起得太慢時，老闆或二廚拿噴燈加�
     given('爐子上有炭，全是黑的；店裡沒什麼客人', (w) => { w.s = busy({ guests: 0, load: 0, heat: 0, bed: 0.33, cold: true }) })
     then('營業中：老闆有空就拿起來點', (w) => { expect(torchCall(w.s)).toBe('owner') })
     and('老闆不在火前：二廚去點', (w) => { expect(torchCall({ ...w.s, ownerFree: false, ownerHere: false })).toBe('second') })
+    and('單子在等二廚拿料也一樣，先點火（沒有火，拿來也烤不了）；火只是起得慢，就先去拿料', (w) => {
+      const away = { ownerFree: false, ownerHere: false, secondWaits: true }
+      expect(torchCall({ ...w.s, ...away })).toBe('second')
+      expect(torchCall(busy(away))).toBeNull()
+      expect(torchCall(busy({ ...away, secondWaits: false }))).toBe('second')
+    })
     and('開店前要生火時也點（門還沒開）', (w) => { expect(torchCall({ ...w.s, open: false, light: true })).toBe('owner') })
     but('沒營業、也沒有要生火：不會自己去點（玩家自己放的炭留給玩家）', (w) => { expect(torchCall({ ...w.s, open: false })).toBeNull() })
     and(`點到一半被叫走、放回去了：${TORCH_AGAIN_S} 秒後就能再拿，不用等 ${TORCH_COOL_S} 秒`, (w) => {

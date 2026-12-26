@@ -52,8 +52,9 @@ export type TorchNow = {
   ownerFree: boolean
   /** the owner at his fire at all (busy or not): the notch is his, and there's room in it for one */
   ownerHere: boolean
-  /** the second cook at his board with nothing on (no round of his own, none waiting for him, not out plating or helping the floor) */
+  /** the second cook at his board with nothing on (no round of his own, not out plating or helping the floor); and whether orders wait in their stores for him to fetch */
   secondFree: boolean
+  secondWaits?: boolean
   /** (item 1943) charcoal laid on the bed and none of it red: nothing but the torch will light it. And wanted lit with the doors shut (`light`): the evening's fire, the
    * owner's own fish (open, always) */
   cold?: boolean
@@ -67,13 +68,14 @@ export const torchSlow = (s: Pick<TorchNow, 'heat' | 'bed'>) => s.heat < TORCH_W
 
 /** who takes the torch up now, or no one: the charcoal laid and none of it lit (item 1943: however few the customers, and before the doors open once it's wanted lit); or
  * the shop open and busy, the fire slow to catch, the torch rested. It in its place; the owner if
- * he's free at his fire, else the second cook if he's free and the owner's away from it (the notch is the owner's: busy at it, he's waited for) */
+ * he's free at his fire, else the second cook if he's free and the owner's away from it (the notch is the owner's: busy at it, he's waited for), his own orders fetched first;
+ * but not over a cold hearth, where nothing he fetched would cook (item 1943: his board full of raw skewers, more of them waiting, he stood by it and it stayed cold) */
 export function torchCall(s: TorchNow): TorchHand | null {
   if (s.out) return null
   const lights = !!s.cold && (s.open || !!s.light) && s.since >= TORCH_AGAIN_S
   if (!lights && (!s.open || s.since < TORCH_COOL_S || !torchBusy(s) || !torchSlow(s))) return null
   if (s.ownerFree) return 'owner'
-  if (!s.ownerHere && s.secondFree) return 'second'
+  if (!s.ownerHere && s.secondFree && (lights || !s.secondWaits)) return 'second'
   return null
 }
 
