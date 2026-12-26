@@ -86,8 +86,8 @@ function moneyMat(src: THREE.MeshStandardMaterial | null) {
     // figures lost in it)
     roughness: 1.8, metalness: 1, vertexColors: true, envMapIntensity: 1 })
   m.name = 'Cash'
-  // (lit a third as much as most under the pointer: what each is has to be read there)
-  m.userData.glowK = 0.3
+  // (lit a sixth as much as most under the pointer: what each is has to be read there, and at twice that the silver ones were pink)
+  m.userData.glowK = 0.16
   // (the file's bumps count up its picture, and it has no tangents: as three's own loader turns them for such)
   m.normalScale.set(1, -1)
   // (its figures a few pixels high in the drawers: kept as fine as they're drawn, whatever the machine's cap)

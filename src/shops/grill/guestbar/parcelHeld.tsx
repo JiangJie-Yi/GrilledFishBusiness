@@ -52,8 +52,8 @@ function shapeOf(scene: THREE.Object3D) {
   const map = ((scene.getObjectByName('GiftParcel') as THREE.Mesh).material as THREE.MeshStandardMaterial).map
   const mesh = new THREE.Mesh(done.g, new THREE.MeshToonMaterial({ map, side: THREE.DoubleSide }))
   mesh.name = 'GiftParcel'
-  // (its cloth's colour and pattern still told, lit under the pointer: at a third of the glow the green one was mustard)
-  mesh.userData.glowK = 0.14
+  // (its cloth's colour and pattern still told, lit under the pointer: at a third of the glow the green one was mustard, at a seventh olive)
+  mesh.userData.glowK = 0.08
   mesh.castShadow = mesh.receiveShadow = true
   mesh.raycast = NO_RAY
   inkModel(mesh, () => false, { width: 0.0011 })

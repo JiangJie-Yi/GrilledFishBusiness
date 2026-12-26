@@ -109,8 +109,8 @@ export function TillKeyFan({ base, held, material, editing }: { base: THREE.Obje
     })
     for (const g of keys) {
       inkModel(g, (m) => !!m.userData.inked, { width: 0.0005, weld: true })
-      // (the one pointed at is told by standing out of the others as well: lit no more than leaves its own shape and colour to be seen)
-      g.userData.glowK = 0.24
+      // (the one pointed at is told by standing out of the others as well: lit no more than leaves its own shape and colour to be seen: the black one was orange)
+      g.userData.glowK = 0.12
     }
     root.add(ring, ...keys)
     // (before everything on the page, whoever walks between)
