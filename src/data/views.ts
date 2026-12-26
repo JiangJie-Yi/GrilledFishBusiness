@@ -26,7 +26,7 @@ export type ViewSpot = {
   from?: [number, number]
   /** seen from straight in front of what it looks at (its own +z), not from the room's open side */
   faceOn?: boolean
-  /** seen through the eyes of what it's on (the owner), following him as he goes, a wide lens */
+  /** goes with what it's on (the owner): from behind him, his own eyes at its nearest (item 1950: app/bossView) */
   follow?: boolean
   /** its lens (degrees, vertical): each view its own, as a cameraman would pick (the owner's) */
   fov?: number
@@ -74,10 +74,11 @@ export const VIEW_SPOTS: ViewSpot[] = [
   // rack stands on the floor by the doorway now, its foot off the picture's lower edge before; its shelf of spare candles too)
   { id: 'store', zh: '倉庫', ja: '倉庫', en: 'Stockroom', anchor: 'look-store', shift: [-2.21, -0.49], aimUp: -2.3, from: [0.6, 0.8], back: 5.46, up: 5.46, fov: 38,
     about: { zh: '倉庫：貨架上的庫存、米袋，倉儲在這裡補貨', ja: '倉庫：棚の在庫と米袋、在庫係がここで補充する', en: 'The stockroom: stock on its shelves, rice sacks, where the stocker restocks' } },
-  // (item 1714, the owner's 「換成老闆視角」 at the top-down view's line in the eye's list: the owner's eyes on the key left of 1 (`), the
-  // top-down view (item 181) gone from the list)
+  // (item 1714, the owner's 「換成老闆視角」 at the top-down view's line in the eye's list: the owner's on the key left of 1 (`), the
+  // top-down view (item 181) gone from the list; item 1950, 「老闆的鏡頭改成第三人稱，上到二樓也得有視野。」: from behind him, it was his eyes)
   { id: 'boss', zh: '老闆', ja: '店主', en: 'Owner', anchor: 'BossFollow', follow: true,
-    about: { zh: '老闆的第一人稱：從他的眼睛看出去；W／S 前進後退、A／D 轉身、空白鍵跳，放開一陣子他會走回爐前', ja: '店主の目線：W／S で前後に歩き、A／D で向きを変え、スペースでジャンプ。しばらく放すと持ち場に戻る', en: 'Through the owner’s eyes: W/S walk, A/D turn, Space jumps; let go a while and he goes back to his fire' } },
+    about: { zh: '跟在老闆背後，上二樓也跟著：W／A／S／D 往畫面裡走、空白鍵跳，拖曳繞著看，滾輪拉到最近是他的眼睛', ja: '店主を後ろから、二階へも：W／A／S／D で画面の向きに歩き、スペースでジャンプ。ドラッグで見回し、ホイールで寄り切ると店主の目線',
+      en: 'Behind the owner, upstairs too: W/A/S/D walk him by the picture, Space jumps; drag to look round him, the wheel all the way in is his own eyes' } },
   // (the staff room upstairs (item 325, the owner's, 2026-11-18: 「捏個2F小房間，會切換場景，可以上樓去」): up the stair behind the staff
   // door, a scene of its own (shops/grill/DormRoom), seen from its open front as a doll's house is)
   { id: 'upstairs', zh: '二樓', ja: '二階', en: 'Upstairs', anchor: 'look-dorm', back: 11, up: 6.2, faceOn: true, fov: 40, lazy: true,
@@ -87,7 +88,7 @@ export const VIEW_SPOTS: ViewSpot[] = [
   { id: 'cats', zh: '招財貓台', ja: '招き猫の台', en: 'Lucky cats', anchor: 'CatStand', aside: true, shift: [0.39, 0.53], aimUp: -0.42, from: [0.589, 0.808], back: 2.5, up: 1.35, fov: 38,
     about: { zh: '招財貓與底下的拉門，藏寶箱在裡面', ja: '招き猫と、その下の引き戸。中に宝箱', en: 'The beckoning cats, and the treasure chest behind the doors under them' } },
 ]
-/** the key that brings each view up (its place in the list): 1 to 9, 0 the tenth (the stockroom, item 1714), ` the owner's eyes */
+/** the key that brings each view up (its place in the list): 1 to 9, 0 the tenth (the stockroom, item 1714), ` the owner's */
 export const viewKey = (i: number) => (VIEW_SPOTS[i]?.id === 'boss' ? '`' : VIEW_SPOTS[i]?.id === 'upstairs' ? '2F' : i === 9 ? '0' : String(i + 1))
 
 export const viewName = (v: ViewSpot, lang: Lang) => (lang === 'ja' ? v.ja : lang === 'en' ? v.en : v.zh)

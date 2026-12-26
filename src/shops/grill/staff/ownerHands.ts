@@ -50,8 +50,8 @@ function taken(x: number, z: number) {
 
 /** a frame of it for one of his figures: where he is, his right hand's side (a unit long), both the world's; whether his hands are free; and whether
  * he's on his way somewhere, not on his round by the fire (item 1458: on his own way across the kitchen, by what's beside that), his hands `before`
- * him as it is; `squeeze` (item 1476), stepped aside for one coming by: both drawn in */
-export function atGates(h: GateHands, x: number, z: number, rx: number, rz: number, free: boolean, dt: number, going = true, before = false, squeeze = false) {
+ * him as it is; `squeeze` (item 1476), stepped aside for one coming by: both drawn in; `steady` (item 1950), his waddle held back */
+export function atGates(h: GateHands, x: number, z: number, rx: number, rz: number, free: boolean, dt: number, going = true, before = false, squeeze = false, steady = false) {
   const f = BOSS_BED.frame
   if (f && DOORS.frame !== f) { DOORS.frame = f; DOORS.lanes = lanesIn(f); DOORS.felt = DOORS.lanes.map(() => -Infinity) }
   // (only as he walks there: by then the way he's on has had the kitchen's pieces looked at, all of them in; the bar's gates, not the way in's
@@ -65,7 +65,7 @@ export function atGates(h: GateHands, x: number, z: number, rx: number, rz: numb
     lane.leaf = leafOut(k) * GRILL_SCALE
     feelBeside(lane, taken, KEPT_OFF)
   }
-  stepGateHands(h, DOORS.lanes, x, z, rx, rz, free, dt, going ? OWNER_WAY.hands : null, before, squeeze)
+  stepGateHands(h, DOORS.lanes, x, z, rx, rz, free, dt, going ? OWNER_WAY.hands : null, before, squeeze, steady)
 }
 
 /** (item 1493) the bar's first gate's doorway as it lies in the world (its middle; out to the floor through it and along the bar toward its end,
@@ -119,6 +119,9 @@ export function firstGateLane(): GateLane | null {
   if (DOORS.frame !== f) { DOORS.frame = f; DOORS.lanes = lanesIn(f); DOORS.felt = DOORS.lanes.map(() => -Infinity) }
   return DOORS.lanes[0] ?? null
 }
+
+/** (item 1950) the bar's second gate's doorway (the side counter's, by the drinks' fridges), as firstGateLane has the first's */
+export const sideGateLane = (): GateLane | null => (firstGateLane() && BAR_GATES.length > 1 ? DOORS.lanes[1] ?? null : null)
 
 /** (item 1646) the way in's sliding door's doorway as atGates has it (its open way's middle on its leaves' line; out to the street and along its front,
  * each a unit long), made if it's not yet; null till the shop's frame is up (BOSS_BED.frame) */

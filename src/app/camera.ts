@@ -21,7 +21,7 @@ export const CAMERA_FOV = 40
  * has backed off to have the whole shop in, to FAR_SPARE times as far as it stands (before item 1492 always 24, the wheel's 20) */
 export const LOOK_FAR = 24
 export const FAR_SPARE = 1.15
-/** the lens of the view through the owner's eyes: wide, as a first-person view is */
+/** the lens of the view through the owner's own eyes (his view's nearest: app/bossView): wide, as a first-person view is */
 export const WIDE_FOV = 85
 /** how long the camera takes flying from one view to another at the most (s): what waits for a flight to be over waits this long (item
  * 1473: each flight's own time by how far it goes, 0.8 to 1 s, scene/interact/camFlight; it was 0.9 for every one) */

@@ -1,6 +1,6 @@
 import { pieceOf, solidHit } from '@/scene/interact/pickable'
 import { wheelIntent } from '@/game/system/navInput'
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { Suspense, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { IndoorHDRI } from '@/scene/render/IndoorHDRI'
 import { OrbitControls } from '@react-three/drei'
@@ -68,6 +68,7 @@ import { type Theme, LIGHTING, SPOT_POSITION, SPOT_SOFTNESS } from '@/app/lighti
 import { ShadowPacer, FloorLayers, AxisWidget, ViewMarkers, FocusTracker, ViewCams, Drawn, IndoorSun } from '@/app/sceneParts'
 import { HOLD_POSE, viewCamPlaced } from '@/app/camera'
 import { FOLLOW_STAND_IN } from '@/scene/kit/viewNow'
+import { BossView } from '@/app/bossView'
 import { bringUnder, pivotShift, pointUnder, seenMiddle } from '@/scene/interact/screenPivot'
 import { PAN_BOX, keepPivot, lensRatio, letsGo, nearOver, underShop } from '@/scene/interact/orbitGuard'
 import { FLASH_NOW } from '@/scene/effects/lightning'
@@ -144,7 +145,7 @@ type SceneProps = {
   phone: boolean
 }
 
-/** the owner's eyes in his first-person view (item 771): how high (his frame's units) and how far in front of his middle (at his eyes, inside
+/** the owner's eyes in his first-person view (item 771; item 1950: his view pushed all the way in by the wheel, app/bossView): how high (his frame's units) and how far in front of his middle (at his eyes, inside
  * his head: it's folded away for this view's own draw, staff/Boss), and how far down it looks over 1.6 on (0.55 was 19 degrees; 0.8, 27) */
 /** (item 1707) a thunderstorm on the key light (out of doors only, item 721): this much less of it at the storm's darkest, this much more of
  * it at a lightning strike's height (whatever the hour: the night's is 0.9), its colour then; and a near one's flash in the room, its fill so
@@ -217,11 +218,11 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   const getThree = useThree((s) => s.get)
   const wasLocked = useRef(false)
   // (each view its own lens (the owner's: a cinematographer's choice for each, VIEW_SPOTS' fov), eased to as the camera flies there; through
-  // the owner's eyes a wide one; edit mode the usual)
+  // the owner's eyes a wide one, from behind him one of its own (app/bossView); edit mode the usual)
   const spotNow = VIEW_SPOTS.find((v) => v.id === view)
   const fovGoal = useRef(CAMERA_FOV)
   fovGoal.current = editing ? CAMERA_FOV : spotNow?.follow ? WIDE_FOV : spotNow?.fov ?? CAMERA_FOV
-  // (item 1641) through the owner's eyes the view goes with him: nothing there to let go of; and a fixed view let go into the free one (by a
+  // (item 1641) the owner's view goes with him: nothing there to let go of (item 1950: a drag turns it round him); and a fixed view let go into the free one (by a
   // drag or the wheel, below): from then turned, slid and zoomed as the free view is, its lens eased to the free view's with the camera backed
   // off or brought in along its line to keep the picture, till the lens is there (false: not let go)
   const followView = !!spotNow?.follow
@@ -233,6 +234,14 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   const scene = useThree((s) => s.scene)
   const size = useThree((s) => s.size)
   const gl = useThree((s) => s.gl)
+  const raycaster = useThree((s) => s.raycaster)
+  /** (item 1950, the owner's 「老闆的鏡頭改成第三人稱，上到二樓也得有視野。」) the owner's view from behind him (app/bossView), and the room upstairs in the
+   * scene for it while he's up there (put in as he takes the stair, let go of once he's down) */
+  const [bossDorm, setBossDorm] = useState(false)
+  const [bossView] = useState(() => new BossView((on) => startTransition(() => setBossDorm(on))))
+  const onBossDorm = useCallback(() => bossView.dormDrawn(), [bossView])
+  /** where the camera's own offset has the stage's middle (px), for every view but the owner's (its middle is him) */
+  const stageOff = useRef<[number, number] | null>(null)
   /** (item 1681) where the stage's right edge is in the canvas (px): the seen middle's while the menu stands beside it */
   const stageRight = useRef(0)
   stageRight.current = frame.cx + frame.w / 2
@@ -257,9 +266,11 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     framedFor.current = { w: size.width, h: size.height, held: false }
     const offX = size.width / 2 - frame.cx
     const offY = size.height / 2 - frame.cy
+    stageOff.current = [offX, offY]
+    if (bossView.on) return
     camera.setViewOffset(size.width, size.height, offX, offY, size.width, size.height)
     camera.updateProjectionMatrix()
-  }, [camera, size, frame, editing])
+  }, [camera, size, frame, editing, bossView])
   const look = LIGHTING[sky]
   // (the wall switch by the door: with the lights out, the warm lamp over the fire is out and the room's own light falls to the daylight by day,
   // to little by night (the moon's soft fill indoors with it: the fire then carries the room); the day's sun is as it was. Item 1338, the
@@ -630,8 +641,12 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       e.preventDefault()
       // (held at the grill: the wheel only brings the camera a little nearer, along its line, never further out than camera 1)
       if (lockRef.current) { pushGlide(lockGlide.current, wheelPx(e as WheelEvent & { wheelDeltaY?: number })); return }
-      // (a fixed view: let go into the free one where it is, and zoomed as that one is (item 1641); through the owner's eyes, nothing)
-      if (spotRef.current) { if (followRef.current) return; letGoNow() }
+      // (a fixed view: let go into the free one where it is, and zoomed as that one is (item 1641); the owner's, nearer him or further, and in at
+      // its nearest his own eyes (item 1950))
+      if (spotRef.current) {
+        if (followRef.current) { bossView.wheel(wheelPx(e as WheelEvent & { wheelDeltaY?: number })); return }
+        letGoNow()
+      }
       homing.current = false
       untouched.current = false
       // (developer mode: two fingers on a trackpad slide the view across, a pinch zooms; a mouse's wheel zooms as ever)
@@ -685,7 +700,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       window.removeEventListener('pointerup', onUp)
       el.removeEventListener('contextmenu', onMenu)
     }
-  }, [gl, camera, letGoNow])
+  }, [gl, camera, letGoNow, bossView])
   // (item 1641, the owner's 「再轉的時候，有時候3D鏡頭會卡卡，會需要 Reset」: a drag on a fixed view did nothing, its controls off, and only the
   // eye button's menu brought the turning back.) The controls are on in a fixed view too, turning, sliding and zooming nothing (their speeds
   // 0, the frame below) till a press they took has moved LET_GO_PX (a carry that took the press turned them off first: the owner, the cat, a
@@ -806,6 +821,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       return (act === THREE.MOUSE.PAN && !press.keys) || (act === THREE.MOUSE.ROTATE && press.keys)
     }
     const begin = () => {
+      // (item 1950: the owner's view turned round him)
+      if (bossView.on) { piv.on = false; return }
       piv.on = true
       piv.until = Infinity
       if (glide.current.on) haltGlide(glide.current, camera.position.distanceTo(c.target), reach.current.near, reach.current.far)
@@ -818,7 +835,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     const end = () => { piv.until = performance.now() + PIV_TAIL }
     const moved = () => {
       if (!piv.on) return
-      if (performance.now() > piv.until || homing.current || lockRef.current) { piv.on = false; return }
+      if (performance.now() > piv.until || homing.current || lockRef.current || bossView.on) { piv.on = false; return }
       if (centred.current) {
         standAt(framed.current, camera.position, c.target, camera.position.distanceTo(c.target), camera.projectionMatrix, camera.projectionMatrixInverse, seenNow.current)
         PIV_FROM.subVectors(camera.position, c.target)
@@ -841,7 +858,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       c.removeEventListener('end', end)
       c.removeEventListener('change', moved)
     }
-  }, [camera, gl])
+  }, [camera, gl, bossView])
   useFrame((rs, delta) => {
     const k = reducedMotion ? 1 : Math.min(1, delta * 6)
     // (item 1758: the camera's own moves (the lens eased, the slide onto the shop's middle, a flight to a view, the wheel's glide) in the real
@@ -871,7 +888,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     }
     seenWas.current = seenX.current
     lensWas.current = offset
-    if (!((homing.current && fly.current) || lockFly.current) && Math.abs(pc.fov - fovGoal.current) > 0.01) {
+    if (!((homing.current && fly.current) || lockFly.current || bossView.on) && Math.abs(pc.fov - fovGoal.current) > 0.01) {
       const was = pc.fov
       const c = controls.current
       // (item 1758: the free view's lens changed going into developer mode and out (35 to 40 and back) about the projection's centre, the stage's:
@@ -964,9 +981,9 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       c.maxDistance = r.far * give
     }
     // (item 1641: a fixed view's controls on, turning, sliding and zooming nothing till a drag on it lets it go into the free view (above);
-    // off only through the owner's eyes, the view held to them, and at the grill's hold below)
+    // off only at the grill's hold below; item 1950: in the owner's view they turn it round him, app/bossView, as near him as it comes)
     if (c) { const s = spotLock && !followView && !letGo.current ? 0 : 1; c.rotateSpeed = s; c.panSpeed = s; c.zoomSpeed = s }
-    const wantOn = !(followView && spotLock)
+    if (c && bossView.on) bossView.bounds(c)
     // (item 1386: a figure of him out on the floor standing still at a job: its eyes drawn in to its face (BOSS_EYE.standInStill), out again as
     // it sets off)
     const si = FOLLOW_STAND_IN.obj, st = standStill.current
@@ -1001,12 +1018,22 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
         follow.pos.lerpVectors(h.pos, follow.pos, e)
         follow.target.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(len).add(follow.pos)
       } else h.t = HANDOVER_S
-      // (first person: held to his eyes every frame, no gliding after)
-      camera.position.copy(follow.pos)
-      c.target.copy(follow.target)
-      c.update()
+      // (item 1950: behind him, or, pushed in all the way, held to his eyes every frame, no gliding after)
+      bossView.step({ dt: camDt, camera: pc, controls: c, gl, scene, raycaster, still: reducedMotion }, follow)
       homing.current = false
     } else handover.current.on = false
+    // (item 1950: the owner's view left: from the room upstairs straight to where the next one stands, its picture going into it)
+    const held = !!c && !follow && bossView.leave({ dt: camDt, camera: pc, controls: c, gl, scene, raycaster, still: reducedMotion }, view === 'upstairs', () => {
+      const to = homing.current ? null : poseOf('free')
+      camera.position.copy(to ? to.pos : aimPos.current)
+      c.target.copy(to ? to.target : aimTarget)
+      pc.fov = fovGoal.current
+      pc.updateProjectionMatrix()
+      c.update()
+      homing.current = fly.current = false
+    })
+    if (camera instanceof THREE.PerspectiveCamera) bossView.middle(camera, size.width, size.height, stageOff.current, seenX.current, camDt, reducedMotion)
+    if (held) return
     if (c && lockView) {
       // (held at camera 1: it glides there, and the controls are off so nothing drags it away)
       const pose = cameraOneOf(home.current, homeTarget, offsetOf('camera1'), rotationOf('camera1'))
@@ -1061,11 +1088,11 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       wasLocked.current = true
     } else if (c && wasLocked.current) {
       // (let go: the view is where it was, free to be turned and moved again)
-      c.enabled = wantOn
+      c.enabled = true
       wasLocked.current = false
       lockFly.current = false
     } else if (c && homing.current) {
-      c.enabled = wantOn
+      c.enabled = true
       // (flown there (the owner's: 0.8 to 1 s, smooth; any panning undone too). Item 1473, the owner's 「運鏡」: as a crane is moved
       // (scene/interact/camFlight): its time by how far it goes, lifted a little in the middle, off gently and set down long, the look a little
       // ahead and a hair past before it settles, the lens changed with it; a view chosen in the middle of a flight carries on from the way it
@@ -1094,10 +1121,10 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
         }
         if (flight.done) { homing.current = false; fly.current = false; flyVel.at = -1 }
       }
-    } else if (c && c.enabled !== wantOn) {
-      // (the controls on, a carry having turned them off for its press; off through the owner's eyes. Item 1641: a fixed view's were off too,
-      // and a drag there did nothing)
-      c.enabled = wantOn
+    } else if (c && !c.enabled) {
+      // (the controls on, a carry having turned them off for its press. Item 1641: a fixed view's were off too, and a drag there did nothing;
+      // item 1950: and the owner's, through his eyes)
+      c.enabled = true
     } else if (c && glide.current.on) {
       const dist = camera.position.distanceTo(c.target)
       // (item 1758: the camera and its target brought in or out together about the point under the seen middle as deep as the target, not along
@@ -1143,11 +1170,13 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       <IndoorSun />
       <FloorLayers up={view === 'upstairs'} />
       {/* (the staff room upstairs, a scene of its own off to the side (item 325)); those living in it up there while the shop's shut (item 339) */}
-      {dorm && (
+      {(dorm || bossDorm) && (
         <Suspense fallback={null}>
           <DormRoom crew={(livingOf ?? crewOf)(DISHES[active]?.id ?? DISHES[0].id)} open={ai} fallback={HOUSE_CHEF}
             working={crewOf(DISHES[active]?.id ?? DISHES[0].id).map((m) => m.id)} />
-          <Drawn onDrawn={onDormDrawn} />
+          {dorm && <Drawn onDrawn={onDormDrawn} />}
+          {/* (item 1950: and for the owner's view, gone up there with him) */}
+          {bossDorm && <Drawn onDrawn={onBossDorm} />}
         </Suspense>
       )}
       {/* (where things meet what they stand on, darker: their contact shades, one mesh (item 306)) */}
