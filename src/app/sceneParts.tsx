@@ -380,18 +380,20 @@ export const ShadowPacer = memo(function ShadowPacer() {
   return null
 })
 /** which floor's drawn (item 457, scene/floors): the camera and the pointer's ray on the room upstairs' layer while the view's up there, else
- * the shop's; the shop's labels and bubbles (drei's, beside the canvas) hidden meanwhile (`data-floor` on the page) */
+ * the shop's; the shop's labels and bubbles (drei's, beside the canvas) hidden meanwhile (`data-floor` on the page). (item 1950: by hand too,
+ * in the very frame the owner's view goes up or down with him, its camera put there in the same one: app/bossView) */
+export function drawFloor(up: boolean, camera: THREE.Camera, raycaster: THREE.Raycaster, scene: THREE.Scene) {
+  lightsBoth(scene)
+  FLOOR.up = up
+  camera.layers.set(up ? DORM_LAYER : 0)
+  raycaster.layers.set(up ? DORM_LAYER : 0)
+  document.documentElement.dataset.floor = up ? 'up' : 'down'
+}
 export const FloorLayers = memo(function FloorLayers({ up }: { up: boolean }) {
   const camera = useThree((st) => st.camera)
   const raycaster = useThree((st) => st.raycaster)
   const scene = useThree((st) => st.scene)
-  useLayoutEffect(() => {
-    lightsBoth(scene)
-    FLOOR.up = up
-    camera.layers.set(up ? DORM_LAYER : 0)
-    raycaster.layers.set(up ? DORM_LAYER : 0)
-    document.documentElement.dataset.floor = up ? 'up' : 'down'
-  }, [up, camera, raycaster, scene])
+  useLayoutEffect(() => drawFloor(up, camera, raycaster, scene), [up, camera, raycaster, scene])
   return null
 })
 /**
@@ -439,7 +441,7 @@ export function ViewMarkers({ lang, onPick }: { lang: Lang; onPick: (v: ViewId) 
   return (
     <>
       {VIEW_SPOTS.map((v, i) => {
-        const at = v.id === 'grill' ? grillAt : v.id === 'free' ? null
+        const at = v.id === 'grill' ? grillAt : v.id === 'free' || v.aside ? null
           : (() => { const o = v.anchor ? scene.getObjectByName(v.anchor) : null; if (!o) return null; const p = o.getWorldPosition(new THREE.Vector3()); if (p.y < OVERVIEW_TARGET.y - 1.2) p.y += 0.9; return p })()
         if (!at) return null
         return (
@@ -521,11 +523,11 @@ function ViewCamsImpl({ editing, lang, pose }: { editing: boolean; lang: Lang; p
   // not the one whose room's put in only once it's visited (upstairs, `lazy`): waited for, the views were drawn again and the scene looked
   // through by name nine times over every 0.8 s for the first 48 s of every load (item 767), a frame's spike each time. Edit mode draws them
   // again as it opens, the room upstairs found then if it's been visited)
-  useEffect(() => lookAgain(() => VIEW_SPOTS.filter((v) => !v.lazy && !poseNow.current(v.id)).length, () => tick((k) => k + 1), 800, 60), [])
+  useEffect(() => lookAgain(() => VIEW_SPOTS.filter((v) => !v.lazy && !v.aside && !poseNow.current(v.id)).length, () => tick((k) => k + 1), 800, 60), [])
   return (
     <>
       {VIEW_SPOTS.map((v, i) => {
-        const p = poseNow.current(v.id)
+        const p = v.aside ? null : poseNow.current(v.id)
         if (!p) return null
         const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(p.pos, p.target, new THREE.Vector3(0, 1, 0)))
         return (

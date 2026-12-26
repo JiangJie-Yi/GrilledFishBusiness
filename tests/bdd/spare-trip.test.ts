@@ -1,14 +1,17 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { COIN_LOW, COINS, drawerTotal, openingFloat, TILL_FLOAT, TOP_UP_MOST, type DrawerCash } from '@/game/money/till'
+import { COIN_LOW, drawerTotal, floatOf, openingFloat, smallOf, TOP_UP_MOST, type DrawerCash } from '@/game/money/till'
 import { drawerSum, payWithSpare, spareStart, spareTotal, topUpFromSpare } from '@/game/money/spareCash'
+import { CURRENCIES } from '@/data/currency'
 import { COINS_IN, COINS_OUT, startTrip, TRIP_LEAST, TRIP_MOST, TRIP_NOTES_MOST, TRIP_PHASES, TRIP_QUIET_S, TRIP_S, TRIP_WAIT_MIN, tripFree, tripFromQueue, tripLeft, tripPast,
   tripTick, tripWanted, type Trip, type TripNow } from '@/game/money/spareTrip'
 
+// (in yen but where it says so (item 1978: the money's the currency's shown): the notes and coins these scenarios speak of)
+const COINS = smallOf('JPY'), TILL_FLOAT = floatOf('JPY')
 /** a drawer some way into a busy night: the hundreds and the tens nearly gone, no five hundreds or fifties left */
-const short = (): DrawerCash => ({ ...openingFloat(), 500: 0, 100: 1, 50: 0, 10: 2 })
+const short = (): DrawerCash => ({ ...openingFloat('JPY'), 500: 0, 100: 1, 50: 0, 10: 2 })
 const quiet = (o: Partial<TripNow> = {}): TripNow => ({ drawer: short(), seated: true, quiet: TRIP_QUIET_S + 1, keyBusy: false, counting: false, ...o })
-const trip = () => startTrip(short(), spareStart())!
+const trip = () => startTrip(short(), spareStart('JPY'))!
 /** a trip run through, `ready` at every wait (or never), a tenth of a second a step: the beats it went through, and how long it took */
 function runThrough(tr: Trip, ready: boolean) {
   const seen: string[] = []
@@ -26,7 +29,7 @@ feature('收銀員去備用金抽屜換零錢，畫面上看得到（第 1503 �
     given(`百圓剩 1 個、十圓剩 2 個（少於 ${COIN_LOW} 個）的抽屜，收銀員坐在收銀台`, (w) => { w.s = quiet() })
     then(`櫃台安靜 ${TRIP_QUIET_S} 秒以上：去換`, (w) => { expect(tripWanted(w.s)).toBe(true) })
     and('有客人剛結完帳、下一位就要到（安靜不到那麼久）：先不去', (w) => { expect(tripWanted({ ...w.s, quiet: TRIP_QUIET_S - 0.5 })).toBe(false) })
-    and('零錢都還夠：不去', (w) => { expect(tripWanted({ ...w.s, drawer: openingFloat() })).toBe(false) })
+    and('零錢都還夠：不去', (w) => { expect(tripWanted({ ...w.s, drawer: openingFloat('JPY') })).toBe(false) })
     and('收銀椅上沒人（員工還沒到，或老闆自己站著收）：不去', (w) => { expect(tripWanted({ ...w.s, seated: false })).toBe(false) })
     and('玩家正拿著老闆的鑰匙圈：不去搶', (w) => { expect(tripWanted({ ...w.s, keyBusy: true })).toBe(false) })
     and('開店前點零錢、打烊後老闆收錢時：不去', (w) => { expect(tripWanted({ ...w.s, counting: true })).toBe(false) })
@@ -41,7 +44,7 @@ feature('收銀員去備用金抽屜換零錢，畫面上看得到（第 1503 �
   })
 
   scenario('一趟就把每種零錢都補回 10 個（去右邊不上鎖的零錢抽屜）', ({ given, when, then, and }) => {
-    given('百圓、十圓快沒了，沒有五百圓、五十圓的抽屜；備用金照開店時的數量', (w) => { w.d = short(); w.sp = spareStart() })
+    given('百圓、十圓快沒了，沒有五百圓、五十圓的抽屜；備用金照開店時的數量', (w) => { w.d = short(); w.sp = spareStart('JPY') })
     when('收銀員出發', (w) => { w.tr = startTrip(w.d, w.sp); w.up = topUpFromSpare(w.d, w.sp) })
     then(`去右邊（零錢）抽屜，帶去換的千圓鈔不超過 ${TOP_UP_MOST} 張`, (w) => {
       expect(w.tr.drawer).toBe(1)
@@ -56,24 +59,24 @@ feature('收銀員去備用金抽屜換零錢，畫面上看得到（第 1503 �
     and(`每種零錢都回到 ${TILL_FLOAT[1]} 個以上（沒用到 ${TOP_UP_MOST} 張的話）`, (w) => {
       if (w.tr.notes < TOP_UP_MOST) for (const k of COINS) expect(w.up.drawer[k]).toBeGreaterThanOrEqual(TILL_FLOAT[k])
     })
-    and('只有一種零錢少一點：一張就夠', () => { expect(startTrip({ ...openingFloat(), 10: 2 }, spareStart())?.notes).toBe(1) })
+    and('只有一種零錢少一點：一張就夠', () => { expect(startTrip({ ...openingFloat('JPY'), 10: 2 }, spareStart('JPY'))?.notes).toBe(1) })
     and('右邊抽屜的硬幣也用光了：不去', () => {
-      const sp = spareStart()
+      const sp = spareStart('JPY')
       for (const k of COINS) sp.coins[k] = 0
       expect(startTrip(short(), sp)).toBe(null)
     })
   })
 
   scenario('坐在收銀台的收銀員自己去補，結帳當下不偷偷補好', ({ given, when, then, and }) => {
-    given('零錢只剩一點的收銀機，客人剛好付了一張千圓', (w) => { w.d = { ...openingFloat(), 100: 2, 10: 2 } })
-    when('收銀員坐在位子上（不在當下補）', (w) => { w.p = payWithSpare(w.d, spareStart(), 1000, 1000, false) })
+    given('零錢只剩一點的收銀機，客人剛好付了一張千圓', (w) => { w.d = { ...openingFloat('JPY'), 100: 2, 10: 2 } })
+    when('收銀員坐在位子上（不在當下補）', (w) => { w.p = payWithSpare(w.d, spareStart('JPY'), 1000, 1000, false) })
     then('結帳後零錢還是少的、沒有排去抽屜的趟次（等她有空自己去）', (w) => {
       expect(w.p.drawer[100]).toBe(2)
       expect(w.p.trips).toEqual([])
       expect(tripWanted(quiet({ drawer: w.p.drawer }))).toBe(true)
     })
     and('沒有收銀員坐著（代收、自動經營）：跟以前一樣當下補好', (w) => {
-      const p = payWithSpare(w.d, spareStart(), 1000, 1000)
+      const p = payWithSpare(w.d, spareStart('JPY'), 1000, 1000)
       expect(p.drawer[100]).toBeGreaterThanOrEqual(TILL_FLOAT[100])
       expect(p.trips.length).toBeGreaterThan(0)
     })
@@ -81,7 +84,7 @@ feature('收銀員去備用金抽屜換零錢，畫面上看得到（第 1503 �
 
   scenario('結帳時去抽屜換的那幾趟（第 1639 項），她有空時照樣做給客人看，同一個抽屜連著的合成一趟', ({ given, when, then, and }) => {
     given('結帳時去了右邊兩次、左邊一次', (w) => { w.q = [1, 1, 0] })
-    when('她有空', (w) => { w.a = tripFromQueue(w.q); w.b = tripFromQueue(w.q) })
+    when('她有空', (w) => { w.a = tripFromQueue(w.q, 'JPY'); w.b = tripFromQueue(w.q, 'JPY') })
     then('先右邊一趟、帶兩張千圓；再左邊一趟、帶一張大鈔', (w) => {
       expect([w.a.drawer, w.a.notes, w.a.note]).toEqual([1, 2, 1000])
       expect([w.b.drawer, w.b.notes, w.b.note]).toEqual([0, 1, 10000])
@@ -92,6 +95,10 @@ feature('收銀員去備用金抽屜換零錢，畫面上看得到（第 1503 �
       expect(tripFromQueue(w.q)).toBe(null)
     })
     and(`一趟最多帶 ${TRIP_NOTES_MOST} 張`, () => { expect(tripFromQueue([1, 1, 1, 1, 1, 1])?.notes).toBe(TRIP_NOTES_MOST) })
+    and('手上拿的是那種幣別的鈔票：台幣帶百元、美元帶五元去換零錢；換大鈔帶千元、20 元（第 1978 項）', () => {
+      expect(CURRENCIES.map((c) => tripFromQueue([1], c)!.note)).toEqual([100, 1000, 500])
+      expect(CURRENCIES.map((c) => tripFromQueue([0], c)!.note)).toEqual([1000, 10000, 2000])
+    })
   })
 
   scenario('動作依序做完：拿鈔、轉身、拉開抽屜、放鈔、拿硬幣、推回去、轉回來倒進零錢盤', ({ given, when, then, and }) => {

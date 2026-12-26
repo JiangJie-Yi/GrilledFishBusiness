@@ -1,38 +1,126 @@
-/* ---- (item 1879) the chest under the beckoning cats, opened (ui/panels/TreasureBox): seen into from above, its boards bound in black iron,
-   twelve dark squares, what's in them; its veil the register's manual's ---- */
+/* ---- (items 1879, 1979) the treasure chest under the beckoning cats, opened (ui/panels/TreasureBox): the chest's own picture, seen into from above, every
+   size in squares of its lining (--q); its veil the register's manual's ---- */
 .treasure-box {
-  position: relative; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); box-sizing: border-box; color: #f6e8cc; white-space: nowrap;
-  border: 3px solid #1d120a; border-radius: 10px; background: var(--wood-bar); box-shadow: 0 14px 34px rgb(0 0 0 / 0.5); font: 14px/1.3 var(--brush); overflow: hidden;
+  --q: clamp(34px, min(5.3vw, 8.1vh), 72px);
+  position: relative; display: grid; justify-items: center; color: #f6e8cc; font: 14px/1.3 var(--brush); white-space: nowrap; user-select: none; -webkit-user-select: none;
 }
-/* (its two iron straps down the front, brass nails in them) */
-.treasure-box::before, .treasure-box::after {
-  content: ''; position: absolute; top: 0; bottom: 0; width: 12px; pointer-events: none;
-  background: radial-gradient(circle at 50% 50%, #d3a24a 0 2px, transparent 2.6px) 0 8px / 12px 46px, linear-gradient(90deg, #17120e, #3a342e 40%, #17120e);
+/* (the grades, 並, 上 and 特上, as the names are coloured) */
+.is-g0 { --g: #efe3c6; }
+.is-g1 { --g: #8fcaf4; }
+.is-g2 { --g: #f6c552; }
+.treasure-chest {
+  position: relative; isolation: isolate; width: calc(var(--cw) * var(--q)); height: calc(var(--ch) * var(--q));
+  animation: treasure-open 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
-.treasure-box::before { left: 0; }
-.treasure-box::after { right: 0; }
-.treasure-box > header { display: flex; align-items: center; gap: 12px; padding: 8px 24px; font-size: 18px; font-weight: 700; }
-.treasure-box > header small { margin-right: auto; font-size: 14px; font-weight: 400; color: #e0b15a; font-variant-numeric: tabular-nums; }
-.treasure-in { position: relative; margin: 0 22px; border: 2px solid #0e0906; border-radius: 3px; background: #0f0b09; box-shadow: inset 0 5px 16px #000; }
-.treasure-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: #5b3420; }
-.treasure-grid button {
-  display: grid; place-items: center; aspect-ratio: 1; padding: 13%; border: 0; cursor: pointer;
-  background: radial-gradient(circle at 50% 42%, #2b211b, #17110e 72%); box-shadow: inset 0 3px 9px rgb(0 0 0 / 0.75);
+/* (its picture over its shadow, neither the chest's own background: a shadow under an element's still over that) */
+.treasure-chest::before { content: ''; position: absolute; inset: 8% 2.5% 4%; z-index: -2; border-radius: 8px; box-shadow: 0 18px 36px 6px rgb(0 0 0 / 0.55); }
+.treasure-chest::after { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--pic) 0 0 / 100% 100%; }
+@keyframes treasure-open { from { opacity: 0; transform: translateY(14px) scale(0.96); } }
+/* (its name, cut in the brass plate on its back board) */
+.treasure-chest > h2 {
+  position: absolute; left: calc(5.42 * var(--q)); top: calc(0.36 * var(--q)); display: grid; align-items: center; width: calc(4.06 * var(--q)); height: calc(0.6 * var(--q)); margin: 0;
+  color: #3d2407; font: 700 calc(var(--q) * 0.4) / 1 var(--brush); letter-spacing: 0.2em; text-indent: 0.2em; text-align: center; text-shadow: 0 1px 0 rgb(255 238 186 / 0.75);
 }
-.treasure-grid svg { width: 100%; height: 100%; filter: drop-shadow(0 4px 3px rgb(0 0 0 / 0.6)); transition: transform 0.16s cubic-bezier(0.2, 1.5, 0.4, 1); }
-.treasure-grid button:hover, .treasure-grid button:focus-visible { background: radial-gradient(circle at 50% 42%, #5a4022, #21170f 78%); outline: 2px solid #e0b15a; outline-offset: -2px; }
-.treasure-grid button:hover svg { transform: translateY(-3px) scale(1.07); }
-/* (not got yet: the same thing in shadow) */
-.treasure-grid .is-missing { cursor: default; }
-.treasure-grid .is-missing svg { filter: brightness(0) invert(0.32) sepia(0.5); opacity: 0.5; transform: none; }
-.treasure-out {
-  position: absolute; inset: 0; display: grid; place-items: center; padding: 0; border: 0; cursor: pointer;
-  background: radial-gradient(circle, rgb(122 82 34 / 0.96), rgb(18 12 9 / 0.97) 68%); animation: tip-in 140ms ease-out;
+html[lang='en'] .treasure-chest > h2 { letter-spacing: 0.04em; text-indent: 0.04em; }
+/* (on its iron corner) */
+.treasure-chest > .panel-x { position: absolute; right: calc(var(--q) * 0.55 - 15px); top: calc(var(--q) * 0.72 - 15px); z-index: 10; background: #2a1a10; }
+.treasure-lining { position: absolute; left: calc(var(--cx) * var(--q)); top: calc(var(--cy) * var(--q)); width: calc(12 * var(--q)); height: calc(7 * var(--q)); }
+/* (the lid's shadow drawn off it as it's opened, from the near side back) */
+.treasure-lid { position: absolute; inset: calc(var(--q) * -0.24); z-index: 9; background: #0d0806; clip-path: inset(0 0 100% 0); animation: treasure-lid 0.46s 0.05s cubic-bezier(0.45, 0, 0.2, 1) backwards; pointer-events: none; }
+@keyframes treasure-lid { from { clip-path: inset(0); } }
+
+/* (one of the things: off the picture of them all; its place its squares', on a patch in its grade's colour) */
+.treasure-pic {
+  display: block; width: calc(var(--w) * var(--q)); height: calc(var(--h) * var(--q)); background-repeat: no-repeat;
+  background-position: calc(var(--x) * -1 * var(--q)) calc(var(--y) * -1 * var(--q)); background-size: calc(var(--side) * var(--q)) calc(var(--side) * var(--q));
 }
-.treasure-out svg { width: 72%; height: 72%; min-height: 0; filter: drop-shadow(0 10px 10px rgb(0 0 0 / 0.55)); animation: treasure-up 0.32s cubic-bezier(0.2, 1.4, 0.4, 1); }
-@keyframes treasure-up { from { transform: translateY(18px) scale(0.5); } }
-.treasure-box > footer { display: grid; gap: 1px; margin: 10px 22px 13px; padding: 7px 14px 9px; border-radius: 5px; background: #f1e3c4; color: #2a1a10; text-align: center; }
-.treasure-name { font-size: 17px; font-weight: 700; }
-.treasure-name small { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--hanko); font-variant-numeric: tabular-nums; }
-.treasure-name small:empty { display: none; }
+.treasure-item, .treasure-spot { position: absolute; left: calc(var(--x) * var(--q)); top: calc(var(--y) * var(--q)); width: calc(var(--w) * var(--q)); height: calc(var(--h) * var(--q)); }
+.treasure-item {
+  padding: 0; border: 0; background: none; cursor: grab; touch-action: none; transition: left 0.2s cubic-bezier(0.2, 0.9, 0.3, 1), top 0.2s cubic-bezier(0.2, 0.9, 0.3, 1), translate 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.treasure-item::before {
+  content: ''; position: absolute; inset: 3px; border-radius: 5px; background: color-mix(in srgb, var(--g) 15%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g) 46%, transparent);
+}
+.treasure-item .treasure-pic { position: relative; filter: drop-shadow(1px 4px 3px rgb(0 0 0 / 0.5)); transition: transform 0.16s cubic-bezier(0.2, 1.5, 0.4, 1); }
+.treasure-item:is(:hover, :focus-visible) { z-index: 3; outline: none; }
+.treasure-item:is(:hover, :focus-visible)::before { background: color-mix(in srgb, var(--g) 32%, transparent); box-shadow: inset 0 0 0 2px var(--g); }
+.treasure-item:is(:hover, :focus-visible) .treasure-pic { transform: translateY(-3px) scale(1.04); }
+.treasure-item.is-held { z-index: 5; cursor: grabbing; transition: none; }
+.treasure-item.is-held::before { opacity: 0; }
+.treasure-item.is-held .treasure-pic { transform: rotate(-3deg) scale(1.1); filter: drop-shadow(3px 14px 8px rgb(0 0 0 / 0.5)); }
+.treasure-new {
+  position: absolute; top: 1px; right: 1px; padding: 2px 4px 3px; border-radius: 3px; background: var(--hanko); color: #fff3e6; font: 700 11px/1 var(--brush); box-shadow: 0 1px 2px rgb(0 0 0 / 0.45); pointer-events: none;
+}
+/* (where the one carried would lie: green where it goes, red where it doesn't; the one it changes places with, where that one'd go) */
+.treasure-spot { z-index: 1; border-radius: 5px; background: rgb(96 200 104 / 0.36); box-shadow: inset 0 0 0 2px #8bea92; pointer-events: none; }
+.treasure-spot.is-not { background: rgb(222 66 48 / 0.4); box-shadow: inset 0 0 0 2px #ff9079; }
+.treasure-spot.is-back { background: rgb(96 200 104 / 0.16); box-shadow: inset 0 0 0 2px rgb(139 234 146 / 0.55); }
+
+/* (its card: dark lacquer, its name in its grade's colour) */
+.treasure-card {
+  position: absolute; left: calc(var(--x) * var(--q)); top: calc((var(--y) + var(--h)) * var(--q) + 7px); z-index: 6; width: 350px; padding: 11px 15px 12px;
+  border: 1px solid color-mix(in srgb, var(--g) 60%, #19110c); border-radius: 7px; background: rgb(25 17 12 / 0.96); box-shadow: 0 0 0 2px #0c0705, 0 10px 24px rgb(0 0 0 / 0.55); pointer-events: none; animation: tip-in 0.13s ease-out;
+}
+.treasure-card.is-over { top: auto; bottom: calc((7 - var(--y)) * var(--q) + 7px); }
+.treasure-card.is-left { left: auto; right: calc((12 - var(--x) - var(--w)) * var(--q)); }
+.treasure-name { color: var(--g, inherit); font-size: 18px; font-weight: 700; }
+p.treasure-name { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; }
+p.treasure-name > small { flex: none; margin-left: auto; padding: 2px 6px 3px; border: 1px solid currentColor; border-radius: 3px; font-size: 12px; line-height: 1; font-weight: 400; }
 .treasure-about { font-size: 14px; }
+.treasure-whence { color: #c2ae8c; font-size: 13px; }
+.treasure-luck { color: #a9dc93; font-size: 13px; }
+
+/* (one taken out: large, over the lining gone dark) */
+.treasure-out {
+  --big: min(calc(var(--q) * 4.2 / var(--h)), calc(var(--q) * 6 / var(--w)), calc(var(--q) * 2.6));
+  position: absolute; inset: calc(var(--q) * -0.24); z-index: 8; display: grid; place-content: center; justify-items: center; gap: calc(var(--q) * 0.22); padding: 0; border: 0; background: rgb(13 9 7 / 0.86); color: inherit; font: inherit; cursor: pointer; animation: tip-in 0.14s ease-out;
+}
+.treasure-out > .treasure-pic { --q: var(--big); filter: drop-shadow(0 12px 12px rgb(0 0 0 / 0.6)); transform-origin: 50% 20%; animation: treasure-up 0.34s cubic-bezier(0.2, 1.4, 0.4, 1), treasure-sway 5s 0.34s ease-in-out infinite; }
+.treasure-out-words { display: grid; justify-items: center; width: min(420px, 88%); text-align: center; }
+.treasure-out-words > p.treasure-name > small { margin-left: 0; }
+@keyframes treasure-up { from { transform: translateY(22px) scale(0.45); } }
+@keyframes treasure-sway { 25% { rotate: 2deg; } 75% { rotate: -2deg; } }
+
+/* (the album: a leaf of thick paper laid over the lining, a mount for each) */
+.treasure-album { position: absolute; inset: calc(var(--q) * -0.18); z-index: 7; display: grid; grid-template-rows: minmax(0, 1fr) auto; border-radius: 3px; background: #ecdfc3; box-shadow: inset 0 0 0 1px #c8b289, 0 3px 12px rgb(0 0 0 / 0.5); color: #2a1a10; animation: treasure-leaf 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@keyframes treasure-leaf { from { opacity: 0; transform: translateY(26px) rotate(-1.2deg); } }
+.treasure-album ul { display: grid; grid-template: repeat(4, minmax(0, 1fr)) / repeat(7, minmax(0, 1fr)); gap: calc(var(--q) * 0.1); min-height: 0; margin: 0; padding: calc(var(--q) * 0.2) calc(var(--q) * 0.22) calc(var(--q) * 0.08); list-style: none; }
+.treasure-album li { min-width: 0; min-height: 0; }
+.treasure-album button { --cell: calc(var(--q) * 1.22); display: grid; place-items: center; width: 100%; height: 100%; padding: 0; border: 0; border-bottom: 3px solid color-mix(in srgb, var(--g, #ecdfc3) 80%, #7a5a2c); border-radius: 2px; background: #fbf5e7; box-shadow: 0 1px 3px rgb(70 42 14 / 0.4); cursor: default; }
+.treasure-album button:is(:hover, :focus-visible) { outline: 2px solid var(--hanko); outline-offset: -1px; }
+.treasure-album .treasure-pic { --q: min(calc(var(--cell) / var(--fit)), calc(var(--cell) * 0.82)); filter: drop-shadow(1px 2px 1px rgb(60 36 12 / 0.4)); }
+.treasure-album .is-missing { border-color: transparent; background: none; box-shadow: none; }
+.treasure-album .is-missing::before { content: ''; width: 58%; max-width: calc(var(--q) * 0.8); aspect-ratio: 1; border: 2px dashed #b59d70; border-radius: 50%; }
+.treasure-album > footer { display: grid; margin: 0 calc(var(--q) * 0.22) calc(var(--q) * 0.16); padding: 6px 12px 7px; border-top: 1px solid #c8b289; text-align: center; }
+.treasure-album .treasure-name small { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--hanko); font-variant-numeric: tabular-nums; }
+
+/* (two wooden tags hung from the chest's foot by red cords: laid out again; the album) */
+.treasure-tags { display: flex; justify-content: center; gap: 22px; }
+.treasure-tags button {
+  position: relative; display: inline-flex; align-items: center; gap: 7px; margin-top: 9px; padding: 7px 16px 8px; border: 1px solid #4a2f18; border-radius: 4px; background: #dcb981; color: #2c190c; font: 700 15px/1 var(--brush); cursor: pointer;
+  box-shadow: inset 0 1px 0 #f3dcae, 0 3px 7px rgb(0 0 0 / 0.45); transform-origin: 50% -10px; transition: rotate 0.18s cubic-bezier(0.2, 1.6, 0.4, 1), background-color 0.12s;
+}
+.treasure-tags button::before { content: ''; position: absolute; left: calc(50% - 1px); top: -11px; width: 2px; height: 12px; background: #b5301f; }
+.treasure-tags button:hover { background: #ecd09c; rotate: -2deg; }
+.treasure-tags button:active { rotate: 1deg; }
+.treasure-tags button:focus-visible { outline: 2px solid #f6c552; outline-offset: 2px; }
+.treasure-tags small { font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
+
+/* (something new for it: a card at the foot of the screen (ui/hud/TreasureFound), a few seconds, longer while it's pointed at) */
+.treasure-found {
+  position: fixed; right: 22px; bottom: 24px; z-index: 61; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 15px; width: 372px; max-width: calc(100vw - 32px); padding: 12px 18px 12px 12px; box-sizing: border-box; border: 1px solid color-mix(in srgb, var(--g) 60%, #19110c); border-radius: 9px; background: rgb(25 17 12 / 0.95);
+  box-shadow: 0 0 0 2px #0c0705, 0 12px 28px rgb(0 0 0 / 0.5); color: #f6e8cc; font: 14px/1.35 var(--brush); text-align: left; white-space: nowrap; cursor: pointer; animation: treasure-found 7.4s both;
+}
+.treasure-found:is(:hover, :focus-visible) { animation-play-state: paused; }
+@keyframes treasure-found {
+  0% { opacity: 0; transform: translateX(46px); animation-timing-function: cubic-bezier(0.2, 1.3, 0.4, 1); }
+  6%, 94% { opacity: 1; transform: none; }
+  94% { animation-timing-function: ease-in; }
+  100% { opacity: 0; transform: translateX(30px); }
+}
+.treasure-patch { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 6px; background: #2c4877; box-shadow: inset 0 2px 7px rgb(0 0 0 / 0.45); outline: 2px dashed #e6d9bb; outline-offset: -7px; }
+.treasure-patch .treasure-pic { --q: min(calc(86px / var(--fit)), 64px); filter: drop-shadow(1px 4px 3px rgb(0 0 0 / 0.5)); animation: treasure-up 0.42s 0.16s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
+.treasure-found-words { display: grid; gap: 1px; min-width: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .treasure-chest, .treasure-lid, .treasure-album, .treasure-out > .treasure-pic, .treasure-patch .treasure-pic { animation: none; }
+}

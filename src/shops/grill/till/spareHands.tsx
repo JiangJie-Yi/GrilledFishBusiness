@@ -9,14 +9,15 @@ import { useLayoutEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { keep } from '@/game/system/hotKeep'
 import { COINS_IN, COINS_OUT, startTrip, tripFree, tripFromQueue, tripK, tripLeft, tripPast, tripTick, tripWanted, type Trip } from '@/game/money/spareTrip'
-import { spareStart, topUpFromSpare } from '@/game/money/spareCash'
+import { spareNotesOf, spareStart, topUpFromSpare } from '@/game/money/spareCash'
 import { KEY_STEP_S } from '@/game/money/spareDrawer'
-import type { DrawerCash } from '@/game/money/till'
+import type { Denom, DrawerCash } from '@/game/money/till'
 import { LAST_CALL, SHOP } from '@/game/world/shopState'
 import { cashierIn, PAY_HANDS, TILL_CASH, TILL_COUNT, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
 import { jingleSound } from '@/shops/grill/sounds/coinSound'
+import { NO_RAY } from '@/scene/interact/pickable'
 import { bagOf } from './bagOver'
-import { CoinStack, NoteStack, type CoinKind } from './Cash'
+import { cashNow, dressCash, handfulShape, noteTop, notesShape, smallNotesShape } from './cashModel'
 import { COUNTER_WHO } from './paying'
 import { onPhone } from './phoneState'
 import { KEY_RUN, STAND, wantDrawer } from './standKey'
@@ -33,8 +34,8 @@ export const spareFirst = (seat: 'chair' | 'stool') => seat === 'chair' && !!SPA
 export const spareLeft = () => (SPARE.trip ? tripLeft(SPARE.trip) : 0)
 
 /** the register's places she goes to, its drawer out as far as it is (the till's frame): over a note's compartment, and over its coin cups
- * from the 500s' end (u 0) to the 1s' (u 1) */
-export type RegisterSpots = { note: (kind: 1000 | 5000 | 10000, out: THREE.Vector3) => THREE.Vector3; cups: (u: number, out: THREE.Vector3) => THREE.Vector3 }
+ * from the biggest's end (u 0) to the smallest's (u 1) */
+export type RegisterSpots = { note: (kind: Denom, out: THREE.Vector3) => THREE.Vector3; cups: (u: number, out: THREE.Vector3) => THREE.Vector3 }
 type Seat = { readonly mark: string; readonly ready: readonly [number, number, number]; readonly other: readonly [number, number, number] }
 
 /** how far over the money her hand's middle is as it lays the note down and takes the coins up (the staff's hand's half its height, as the
@@ -57,9 +58,8 @@ const W = { r: new V3(), fromR: new V3(), a: new V3(), c: new V3(), seat: new V3
 /** where her right hand was as the beat began (the till's frame), and that beat; her left hand as it goes (followed, LEFT_RATE) */
 const FROM = { phase: '', r: new V3() }
 const LEFT = { at: new V3(), set: false }
-/** what's in her hand (SpareHeld's): the notes she takes (four thousands, a five thousand, a ten thousand), her handful of coins, and the
- * left drawer's smaller notes */
-const HELD = { note: null as THREE.Group | null, coins: null as THREE.Group | null, small: null as THREE.Group | null }
+/** what's in her hand (SpareHeld's): the notes she takes, her handful of coins, and the left drawer's smaller notes */
+const HELD = { note: null as THREE.Mesh | null, coins: null as THREE.Mesh | null, small: null as THREE.Mesh | null }
 /** each drawer's box (its own frame), found once */
 const DRAWER_BOX: (THREE.Box3 | null)[] = [null, null]
 const MARKS = new Map<string, THREE.Object3D>()
@@ -191,7 +191,7 @@ export function spareHands(scene: THREE.Object3D, root: THREE.Object3D, top: num
   switch (tr.phase) {
     case 'take': {
       // (out to the note's compartment, down to it, up with one and back before her; the drawer pushed home by itself)
-      const over = reg.note(tr.note as 1000 | 5000 | 10000, W.a)
+      const over = reg.note(tr.note, W.a)
       over.y += OVER_LIFT
       if (k < 0.4) arc(r, FROM.r, over, k / 0.4, 0.03)
       else if (k < 0.58) { r.copy(over); r.y -= (OVER_LIFT - 0.02) * Math.sin(Math.PI * (k - 0.4) / 0.18) }
@@ -249,13 +249,13 @@ export function spareHands(scene: THREE.Object3D, root: THREE.Object3D, top: num
     case 'pour': {
       if (notes) {
         // (the smaller notes laid in their compartment: over it, down, let go of, back up)
-        reg.note(1000, W.a).y += OVER_LIFT
+        reg.note(smallNote(), W.a).y += OVER_LIFT
         if (k < 0.35) arc(r, FROM.r, W.a, k / 0.35, 0.02)
         else if (k < 0.6) { r.copy(W.a); r.y -= (OVER_LIFT - 0.02) * Math.sin(Math.PI * (k - 0.35) / 0.25) }
         else r.copy(W.a)
         held = k < 0.48 ? 'small' : null
       } else {
-        // (along the cups from the 500s to the 1s, a little over them, the coins let go into each as it goes; the handful smaller as it goes)
+        // (along the cups from the biggest to the smallest, a little over them, the coins let go into each as it goes; the handful smaller as it goes)
         const u = smooth(0.12, 0.88, k)
         reg.cups(u, W.a)
         W.a.y += OVER_CUPS
@@ -320,42 +320,36 @@ function endTrip(tr: Trip, cut: boolean) {
   showHeld(null)
 }
 type Held = 'note' | 'coins' | 'small' | null
-const NOTE_KINDS = [1000, 1000, 1000, 1000, 5000, 10000] as const
+/** the smallest note the left drawer has (what a big one's mostly changed into there) */
+const smallNote = () => { const all = spareNotesOf(); return all[all.length - 1] }
+/** (item 1978) what's in her hand, put together of the currency shown as it's first taken up: the notes she takes, as many as she's changing; a handful of the
+ * small change; or a few of the smallest notes and one of the next */
 function showHeld(held: Held, tr?: Trip) {
-  if (HELD.note && HELD.note.visible !== (held === 'note')) HELD.note.visible = held === 'note'
-  if (HELD.coins && HELD.coins.visible !== (held === 'coins')) HELD.coins.visible = held === 'coins'
-  if (HELD.small && HELD.small.visible !== (held === 'small')) HELD.small.visible = held === 'small'
-  // (the notes she takes: as many thousands as she's changing, or the one big note)
-  if (held === 'note' && HELD.note && tr) for (let i = 0; i < HELD.note.children.length; i++) {
-    const c = HELD.note.children[i], v = tr.note === 1000 ? NOTE_KINDS[i] === 1000 && i < tr.notes : NOTE_KINDS[i] === tr.note && (i === 4 || i === 5)
-    if (c.visible !== v) c.visible = v
+  const set = cashNow()
+  for (const h of ['note', 'coins', 'small'] as const) {
+    const m = HELD[h], on = held === h && !!set
+    if (!m) continue
+    if (on && set) {
+      if (h === 'note') { const n = Math.max(1, Math.min(4, tr?.notes ?? 1)), v = tr?.note ?? noteTop(set); dressCash(m, set, `${v}|${n}`, (s) => notesShape(s, v, n)) }
+      else dressCash(m, set, h, h === 'coins' ? handfulShape : (s) => smallNotesShape(s, smallNote()))
+    }
+    if (m.visible !== on) m.visible = on
   }
 }
 
-/** a handful of coins, a few of each kind heaped (the till's frame, about the hand's middle) */
-const HANDFUL: readonly (readonly [CoinKind, number, number, number])[] = [[500, 2, 0, 0], [100, 3, 0.016, 0.01], [100, 2, -0.014, 0.012], [50, 2, 0.006, -0.016],
-  [10, 3, -0.018, -0.008], [5, 1, 0.02, -0.012], [1, 2, -0.004, 0.02]]
-/** the notes in her hand (up to four thousands, or a five or ten thousand), her handful of coins, and the left drawer's smaller notes (five
- * thousands and a five thousand): drawn with the register's own money (its materials: no programs of their own), in the till's frame, where
- * spareHands puts them; hidden off a trip */
+/** the money in her hand: the notes she takes, her handful of coins, and the left drawer's smaller notes (drawn with the register's own money, its material: no
+ * program of their own), in the till's frame, where spareHands puts them; hidden off a trip */
 export function SpareHeld() {
-  const note = useRef<THREE.Group>(null), coins = useRef<THREE.Group>(null), small = useRef<THREE.Group>(null)
+  const note = useRef<THREE.Mesh>(null), coins = useRef<THREE.Mesh>(null), small = useRef<THREE.Mesh>(null)
   useLayoutEffect(() => {
     HELD.note = note.current; HELD.coins = coins.current; HELD.small = small.current
     return () => { HELD.note = HELD.coins = HELD.small = null }
   }, [])
   return (
     <>
-      <group ref={note} visible={false}>
-        {NOTE_KINDS.map((kind, i) => <NoteStack key={i} kind={kind} n={1} position={[(i % 4) * 0.004, (i % 4) * 0.0013, (i % 4) * 0.003]} rotation-y={0.5 + 0.06 * (i % 4)} />)}
-      </group>
-      <group ref={coins} visible={false}>
-        {HANDFUL.map(([kind, n, x, z], i) => <CoinStack key={i} kind={kind} n={n} position={[x, 0.001 * (i % 3), z]} rotation-z={(i % 2 ? 1 : -1) * 0.15} />)}
-      </group>
-      <group ref={small} visible={false}>
-        <NoteStack kind={1000} n={5} rotation-y={0.45} />
-        <NoteStack kind={5000} n={1} position={[0.003, 0.0075, 0.002]} rotation-y={0.52} />
-      </group>
+      <mesh ref={note} visible={false} raycast={NO_RAY} rotation-y={0.5} />
+      <mesh ref={coins} visible={false} raycast={NO_RAY} />
+      <mesh ref={small} visible={false} raycast={NO_RAY} rotation-y={0.45} />
     </>
   )
 }

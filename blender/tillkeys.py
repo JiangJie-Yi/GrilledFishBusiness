@@ -20,13 +20,14 @@ their back to the stand and have none. Their colour, their hollows' shade (ambie
 cuts) and their relief (a normal map) are baked from the original onto them (Cycles, the original selected to it), and what's steel and what's
 plastic into a third picture: three pictures of SIZE for them all, each one's place packed; the motorbike key's maker's name painted out.
 
-Hung (the owner's red line: the stand's left side): a brass screw-in L hook (a 12-sided rosette on the side (ROSE), its shank out 2 cm, its arm along
-the side toward the front, its tip turned up), the ring on its arm (round: RING sides, its wire RING_SIDES round), the keys and tags on the ring's
+Hung (the owner's red line: the stand's left side): a brass arm (item 1979: seen from the till's own view, past the stand's front corner; an L hook 2 cm
+off the side, behind it, till then) screwed to the side near its front (a 12-sided rosette, ROSE), out from it and round toward the front in one
+sweep, tapering, its end along the side, its tip turned up, the ring on its end (round: RING sides, its wire RING_SIDES round), the keys and tags on the ring's
 bottom, each flat to the side, one behind another as threaded (THREAD: outermost first), each turned a little its own way (its fan) so
 each one's shape shows. The door key outermost, nearest the drawers.
 
-Nodes (the game's axes: x across the stand, y up, z toward its front, where the drawers' locks are): TillKeys at the hook's foot on the side
-(the side's outside at x 0, the hook out along -x), TillKeyHook under it, TillKeySwing at the ring's hold on the hook's arm (the game swings it
+Nodes (the game's axes: x across the stand, y up, z toward its front, where the drawers' locks are): TillKeys by the hook's end (the arm's foot on
+the side at FOOT from it), TillKeyHook under it, TillKeySwing at the ring's hold on the hook's arm (the game swings it
 about x), the ring and the hanging pieces under that (TillKeyRing, TillKeyTag, TillKeyTagKey, TillKeySetKey1..3, TillKeySetTag,
 TillKeyBike), and TillKeyDoor, the door key, its own node: its origin on its blade's middle line where the blade leaves the bow (it goes
 into a lock that far), its blade along its +x, its teeth up its +y, its stamped face to its +z.
@@ -525,7 +526,7 @@ for name, P in pieces.items():
     print("LOW", name, "tris", len(me.polygons), "cell", P["cell"])
 
 # ---- the pictures' places: each piece's cell, and two little patches of plain metal for the ring and the hook, packed in rows, tallest first
-PATCH = {"ring": ((0.74, 0.75, 0.77), 0.3, 1.0), "hook": ((0.72, 0.54, 0.24), 0.32, 1.0)}
+PATCH = {"ring": ((0.74, 0.75, 0.77), 0.3, 1.0), "hook": ((0.86, 0.71, 0.34), 0.32, 0.8)}  # (the drawers' own pulls' brass as the room lights it: all metal, it was copper by them)
 fit = 1.0
 while True:
     cells = {n: (max(8, int(P["cell"][0] * fit)), max(8, int(P["cell"][1] * fit))) for n, P in pieces.items()}
@@ -843,13 +844,15 @@ if LOOK:
         o.hide_render = False
     sc.render.engine = eng
 
-# ---- hung. All of it worked out in the game's axes (x across the stand, y up, z toward its front), the hook's foot on the stand's side at
-# the origin, the side's outside the plane x 0, then turned into Blender's (x, -z, y) to be written
+# ---- hung. All of it worked out in the game's axes (x across the stand, y up, z toward its front), the hook's end 2 cm out along -x from the
+# origin, the arm's foot on the stand's side at FOOT (the side's outside the plane x FOOT[0]), then turned into Blender's (x, -z, y) to be written
 C = np.array([[1.0, 0, 0], [0, 0, -1.0], [0, 1.0, 0]])     # (a game direction as Blender's)
-ROSE_R, ROSE_T, ROSE_OFF = 0.004, 0.0012, 0.0002    # (the rosette: its radius, how thick, how far off the side its back is)
-WIRE_R = 0.0011                                     # (the hook's wire)
-SHANK = 0.0205                                      # (how far its arm's middle line stands off the side)
-BEND, UPTURN = 0.003, 0.002                         # (its bends' radii)
+ROSE_R, ROSE_T, ROSE_OFF = 0.0072, 0.0018, 0.0002   # (the rosette: its radius, how thick, how far off the side its back is)
+WIRE_R = 0.0011                                     # (the hook's wire, where the ring hangs on it)
+FOOT = (0.040, -0.034)                              # (the arm's foot on the side: its x, z)
+FOOT_R, ARM_SIDES = 0.0021, 6                       # (as thick there, and its sides round)
+SHANK = 0.0205                                      # (how far its end's middle line is out from the origin)
+UPTURN = 0.002                                      # (its tip's bend)
 ARM_END = 0.0075                                    # (where its arm turns up, along it (z))
 RING_R, RING_W = 0.0185, 0.0008                     # (the ring: its middle line's radius, its wire's)
 RING_Z = 0.0055                                     # (where it hangs along the arm)
@@ -930,8 +933,8 @@ print("DOOR shoulder mm", tuple(np.round(SHOULDER * 1000, 2)), "blade width mm",
 
 # ---- the hook: a rosette on the side, its wire out, along, up
 def tube(path, r, sides, start_angle=math.pi / 4):
-    """a wire along `path` (game points), `sides` round (its corners from start_angle), its rings turned along it without twisting; its end
-    capped: verts (n x 3) and quads, and the cap's ring"""
+    """a wire along `path` (game points), as thick at each as `r` says, `sides` round (its corners from start_angle), its rings turned along it
+    without twisting; its end capped: verts (n x 3) and quads, and the cap's ring"""
     path = [np.array(p, float) for p in path]
     T = []
     for k in range(len(path)):
@@ -953,7 +956,7 @@ def tube(path, r, sides, start_angle=math.pi / 4):
         for s in range(sides):
             a = start_angle + 2 * math.pi * s / sides
             ring.append(len(verts))
-            verts.append(p + r * (math.cos(a) * nrm + math.sin(a) * b))
+            verts.append(p + r[k] * (math.cos(a) * nrm + math.sin(a) * b))
         rings.append(ring)
     quads = []
     for k in range(len(rings) - 1):
@@ -981,27 +984,28 @@ def mesh_from(name, V, faces, smooth, uv_at=None):
 
 
 ez = np.array([0, 0, 1.0])
-# (its shank from inside the rosette out along -x, bending round toward +z (a quarter of radius BEND about (-SHANK + BEND, 0, BEND)), its arm
-# along +z, its tip turned up)
-path = [np.array([-(ROSE_OFF + ROSE_T) + 0.0003, 0, 0])]
-path += [np.array([-SHANK + BEND - BEND * math.sin(th), 0, BEND - BEND * math.cos(th)]) for th in (0, math.pi / 4, math.pi / 2)]
-path += [np.array([-SHANK, 0, ARM_END])]
+# (the arm from inside the rosette out along -x, up a little as it goes, round in one sweep toward +z to its end (a cubic, its ends' ways its
+# foot's and its hook's), its hook along +z, its tip turned up; as thick as its foot at its foot, its wire's at its hook)
+ax, az = FOOT
+c0, c1 = np.array([ax - 0.008, 0.0, az]), np.array([ax - 0.040, 0.0045, az])
+c2, c3 = np.array([-SHANK, 0.0045, az + 0.010]), np.array([-SHANK, 0.0, -0.002])
+arm = [((1 - t) ** 3) * c0 + 3 * ((1 - t) ** 2) * t * c1 + 3 * (1 - t) * t * t * c2 + (t ** 3) * c3 for t in (0, 0.2, 0.4, 0.58, 0.76, 1.0)]
+path = [np.array([ax - (ROSE_OFF + ROSE_T) + 0.0003, 0, az])] + arm + [np.array([-SHANK, 0, ARM_END])]
 path += [np.array([-SHANK, UPTURN - UPTURN * math.cos(th), ARM_END + UPTURN * math.sin(th)]) for th in (math.pi / 4, math.pi / 2)]
 path += [np.array([-SHANK, UPTURN + 0.0016, ARM_END + UPTURN])]
-# (four round, its corners up, down and to the sides of each bend: no side of it flat through a bend, so none's a flat run the smooth
-# shading would dome; scripts/bentflat-audit.mjs)
-hv, hq, tip = tube(path, WIRE_R, 4, 0.0)
+thick = [FOOT_R] + [FOOT_R + (WIRE_R - FOOT_R) * (k / 5) for k in range(6)] + [WIRE_R] * 4
+hv, hq, tip = tube(path, thick, ARM_SIDES, 0.0)
 # (the rosette: a disc of ROSE sides on the side, its face a ladder of quads)
 rose = []
 for s in range(ROSE):
     a = 2 * math.pi * s / ROSE
-    rose.append(np.array([0, ROSE_R * math.cos(a), ROSE_R * math.sin(a)]))
+    rose.append(np.array([ax, ROSE_R * math.cos(a), az + ROSE_R * math.sin(a)]))
 base = len(hv)
 rv = [p + np.array([-ROSE_OFF, 0, 0]) for p in rose] + [p + np.array([-(ROSE_OFF + ROSE_T), 0, 0]) for p in rose]
 V = np.vstack([hv, np.array(rv)])
 faces = list(hq)
-# (the tip closed: its four as two triangles across)
-faces += [(tip[0], tip[1], tip[2]), (tip[0], tip[2], tip[3])]
+# (the tip closed: its six as two quads across)
+faces += [(tip[0], tip[1], tip[2], tip[3]), (tip[0], tip[3], tip[4], tip[5])]
 for s in range(ROSE):
     q = (s + 1) % ROSE
     faces.append((base + s, base + ROSE + s, base + ROSE + q, base + q))
@@ -1117,7 +1121,8 @@ if LOOK:
     light = bpy.data.objects["sun"]
     # (the stand's side behind them: a walnut board, x 0, a hair back)
     side = bpy.data.objects.new("side", bpy.data.meshes.new("side"))
-    side.data.from_pydata([(0.0004, -0.12, -0.12), (0.0004, 0.08, -0.12), (0.0004, 0.08, 0.012), (0.0004, -0.12, 0.012)], [], [(0, 1, 2, 3)])
+    sx, sy = FOOT[0] + 0.0004, 0.0
+    side.data.from_pydata([(sx, sy, -0.12), (sx, 0.2, -0.12), (sx, 0.2, 0.012), (sx, sy, 0.012), (0.2, sy, -0.12), (0.2, sy, 0.012)], [], [(0, 1, 2, 3), (4, 0, 3, 5)])
     wm = bpy.data.materials.new("walnut")
     wm.diffuse_color = (0.25, 0.14, 0.08, 1)
     wm.use_nodes = True

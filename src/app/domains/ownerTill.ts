@@ -3,6 +3,7 @@ import { OWNER_NAME } from '@/data/owner'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { SAVED, type Saved } from '@/app/saved'
 import { DISHES } from '@/data/menu'
+import { worthOf } from '@/data/cash'
 import { drawerTotal, type DrawerCash, type Denom, takeOut, takeTakings, takeAll } from '@/game/money/till'
 import { TILL_CASH, TILL_STATE, setDrinkPanel } from '@/shops/grill/bar'
 import { REGISTER } from '@/shops/grill/till/cashRegister'
@@ -44,7 +45,8 @@ export function useOwnerTill(viewCore: ViewCore, moneyCore: MoneyCore, shopCore:
   /** the ledger opened or shut from the cash (the same function every time: the cash chip's drawn again only as the cash changes) */
   // (the ledger and the till's panel (item 366) one at a time: the one opened puts the other away)
   const openLedger = useCallback(() => { setTillOpen(false); setOffice((o) => (o ? null : 'ledger')) }, [setTillOpen, setOffice])
-  const tillSum = useCallback(() => drawerTotal(TILL_CASH.drawer), [])
+  // (item 1978: not rounded to the books' NT$, so its chip says in yen or dollars what's really in there: ¥16,660, not ¥16,662)
+  const tillSum = useCallback(() => worthOf(drawerTotal(TILL_CASH.drawer), TILL_CASH.drawer.cur), [])
   const tillDrawer = useCallback(() => TILL_CASH.drawer, [])
   const tillLocked = useCallback(() => REGISTER.state.drawerLocked, [])
   const toggleTill = useCallback(() => setTillOpen((o) => { if (!o) setOffice(null); else if (TILL_STATE.manual) TILL_STATE.manual = false; return !o }), [setTillOpen, setOffice])

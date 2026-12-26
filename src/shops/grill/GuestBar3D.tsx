@@ -249,6 +249,7 @@ import { TREAT_GULP } from '@/game/guests/calm'
 import { HANDS_BUSY } from '@/game/guests/pastime'
 import { CHOP_HOLDS, DRINK_DUE, chopsOut, chopsUp } from '@/game/guests/chopHold'
 import { dashSweep, dashTurn, soyIn } from './guestbar/condiments'
+import { parcelSweep, parcelTurn } from './guestbar/parcelGift'
 import { servedWarm } from '@/game/stock/fridgeTemp'
 import { arrivals, buyCase, caseCost } from '@/game/stock/drinkStock'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
@@ -323,6 +324,7 @@ import { ASIDE_FROM, ASIDE_S, BIN_LIFT_IN, BIN_LIFT_OUT, EMPTY_IN, EMPTY_TAKE, H
 import { isStrong } from '@/game/guests/leftovers'
 import { atSinkBins, sinkBinsBusy, roomEnd, KITCHEN_SLID, PLATE_DISHES, ROAST_OFFSET, GRILL_SCALE } from './bar'
 import { money } from '@/data/currency'
+import { cashFigure, cashText, unitsOf } from '@/data/cash'
 import { PLATE_OVER, plateLift, type PlateLift } from '@/game/service/plateLift'
 
 /** (item 1546) asked down off the till's chair, how long a stand-in ringing up stays sat while their hands come back off the till (s: StaffFigure's REACH_S) */
@@ -2782,7 +2784,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const settle = (q: { id: number; items: number; card: boolean }) => {
     if (TILL_CASH.paid.has(q.id)) return
     const { bill } = billFor(q)
-    payIn(q.id, bill, q.card, tenderOf(bill, q.id))
+    payIn(q.id, bill, q.card, tenderOf(unitsOf(bill), q.id))
   }
   /** (item 1403) what one fetching a takeaway has to pay for it, not paid yet; nothing for a rider */
   const owes = (v: Visitor): VisitorPay | null => {
@@ -4211,6 +4213,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const f = frame.current, st = seats[seat]
     return f && st ? f.localToWorld(plateWorldAt.current.copy(st.plate).setY(top + 0.015)) : null
   }, [seats, top])
+  /** (item 1979) their mouth wiped, whether they've something for the owner and are at giving it (guestbar/parcelGift): not up to go yet */
+  const givesParcel = (s: Shown) => {
+    const on = parcelTurn(s.id, () => {
+      const f = frame.current, st = seats[s.seat]
+      return f && st ? { frame: f, mid: st.mid, along: st.along, lay: st.lay, top } : null
+    }, clock.current)
+    if (on && !s.gave) { s.gave = true; redraw() }
+    return on
+  }
   /** where a seat's drink stands on the bar, in the bar's frame (its sake cup a little nearer the customer than the bottle) */
   const drinkSpot = useCallback((seat: number, cup: boolean) => {
     const st = seats[seat], c = counters[st.counter]
@@ -4614,13 +4625,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     solidsMade.current = { solids, rooms: solidRooms }
     // (item 1458: and for the owner, wider than the crew, whose place is in the table's notch)
     const bin = scene.getObjectByName('FoodWaste'), binFoot = bin ? footOf(bin) : null
-    const more: Rect[] = binFoot ? [{ x0: binFoot[0][0], z0: binFoot[0][1], x1: binFoot[1][0], z1: binFoot[1][1] }] : []
+    const more: (Rect & { by?: number })[] = binFoot ? [{ x0: binFoot[0][0], z0: binFoot[0][1], x1: binFoot[1][0], z1: binFoot[1][1] }] : []
     // (item 1380: and the step stool by the sink, under the crew's reach and so not in their way, but in his to the bins with his empty: its
     // apron 2.2 cm into his round bottom. Kept off it as far as his belly's wider than he is with his hands drawn in, OWNER_BELLY)
     let stool: THREE.Object3D | null = null
     scene.traverse((q) => { if (!stool && q.userData?.editId === 'stepstool' && q.parent?.userData?.editId !== 'stepstool') stool = q })
     const stoolFoot = stool ? footOf(stool) : null
-    if (stoolFoot) more.push({ x0: stoolFoot[0][0] - OWNER_BELLY, z0: stoolFoot[0][1] - OWNER_BELLY, x1: stoolFoot[1][0] + OWNER_BELLY, z1: stoolFoot[1][1] + OWNER_BELLY })
+    if (stoolFoot) more.push({ x0: stoolFoot[0][0] - OWNER_BELLY, z0: stoolFoot[0][1] - OWNER_BELLY, x1: stoolFoot[1][0] + OWNER_BELLY, z1: stoolFoot[1][1] + OWNER_BELLY, by: OWNER_BELLY })
     // (and the plate racks, as high as his head: between them and the root sacks, by the gate at the fridges, his head (0.62 across, wider than
     // he is with his hands drawn in) went 2 cm into the one by it, going for a drink and coming back with the empty; kept off them as far as his
     // head's wider, OWNER_HEAD)
@@ -4629,7 +4640,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       let o: THREE.Object3D | null = null
       scene.traverse((q) => { if (!o && q.userData?.editId === id && q.parent?.userData?.editId !== id) o = q })
       const fl = o ? footOf(o) : null
-      if (fl) more.push({ x0: fl[0][0] - by, z0: fl[0][1] - by, x1: fl[1][0] + by, z1: fl[1][1] + by })
+      if (fl) more.push({ x0: fl[0][0] - by, z0: fl[0][1] - by, x1: fl[1][0] + by, z1: fl[1][1] + by, by })
     }
     if (table) ownerSolids(solids, ids.indexOf('cooktable'), table[0], table[1], more)
     blocksMade.current = out
@@ -6898,7 +6909,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // to as it's laid on it for them, in the same voice as the thanks)
       const t = byCard || letBy(k, PT.payIn) ? 'skip' : mine ? turn('given', k, PT.payIn, thanksK) : null
       if (t) q.said = 2.5
-      if (t === 'say') heard(tillSays(0.2, L.cashTaken(`${money(TILL_STATE.tender)}`, TILL_STATE.change <= 0), 2600))
+      if (t === 'say') heard(tillSays(0.2, L.cashTaken(cashText(TILL_STATE.tender), TILL_STATE.change <= 0), 2600))
     } else if (step < 3) {
       if (letBy(k, PT.float)) q.said = 3
       else if (k > PT.float && mine) {
@@ -6911,7 +6922,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const t = (byCard && !PAYING.paper) || letBy(k, at) ? 'skip' : mine ? turn('change', k, at, thanksK) : null
       if (t) q.said = 3.5
       if (t === 'say') {
-        if (!byCard && TILL_STATE.change > 0) heard(tillSays(0.4, L.changeBack(`${money(TILL_STATE.change)}`, PAYING.paper), 3000))
+        if (!byCard && TILL_STATE.change > 0) heard(tillSays(0.4, L.changeBack(cashText(TILL_STATE.change), PAYING.paper), 3000))
         else if (PAYING.paper) heard(tillSays(0.4, L.invoiceHere(byCard), 2400))
       }
     // (item 1403: one fetching a takeaway, their bag's still to come, the thanks with it)
@@ -7025,6 +7036,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     DRINK_DUE.clear()
     // (item 1870: the shared soy and seven spice in hand: let go of by any up off their stool, each where it is now)
     dashSweep(shownRef.current, clock.current)
+    // (item 1979: and the present one of them has for the owner)
+    parcelSweep(shownRef.current, clock.current)
     // (item 1721's tail: those getting on or off their stools this frame, listed afresh as they're moved)
     STOOL_STEPPERS.clear()
     GUESTS_AFOOT.clear()
@@ -7408,7 +7421,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // they're about to go down for their shoes (roomSoon), not stood behind them in the room's way the while: the second in line a body's length further in
         // stood on the way from the step to the seats, between the bench and the bar, those coming in walked through them and the staff by them. Up in turn,
         // the first done first (sitFirst), one a frame (those got up this frame in ROOM_NOW so far, not to be told how long they'll be). Nothing to pay at it, off)
-        if (s.wipeAt && performance.now() - s.wipeAt > WIPE_MOUTH_MS) {
+        // (item 1979: with something for the owner, held out to him over the bar and set down first)
+        if (s.wipeAt && performance.now() - s.wipeAt > WIPE_MOUTH_MS && !givesParcel(s)) {
           // (item 1529: full, a stretch sat back first, those who do (game/guests/motionCues), and up once it's over; the tissue put by for it,
           // their wipe's pose let go of as the bar's drawn again, the customer's own drawn again for it by their `phase` (labels' `pose`: it held
           // their hands, the stretch never began)
@@ -8039,7 +8053,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
         // (item 1545: the cashier taking up a call that's rung on, at a still moment in their payment: it's held while her hand's at the phone)
         if (payD && raw >= payRaw && raw < payRaw + payHold && phoneHoldsPay()) s.held = true
-        if (payD && pu >= payU(PT.payIn, carrier) && !TILL_CASH.paid.has(s.id)) payIn(s.id, billFor(s).bill, byCard, tenderOf(billFor(s).bill, s.id))
+        if (payD && pu >= payU(PT.payIn, carrier) && !TILL_CASH.paid.has(s.id)) payIn(s.id, billFor(s).bill, byCard, tenderOf(unitsOf(billFor(s).bill), s.id))
         // (in the queue for the till (the owner's): someone else at it paying, they wait a body's length back till it's free)
         // (or the cashier handing a takeaway's bag over it, item 203)
         // (item 1133: or others ahead of them waiting their turn, each a body's length back from the one before, in the order they came to it
@@ -8514,8 +8528,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (paying) {
       const { s: x, u } = paying
       const { parts, items, bill } = billFor(x)
-      // (the note they hand over (game/till's tenderOf, item 210: it went no higher than ten thousand, a bill over it short))
-      const given = tenderOf(bill, x.id)
+      // (the note they hand over (game/till's tenderOf, item 210: it went no higher than ten thousand, a bill over it short); item 1978: it and
+      // their change in the money shown, counted in its smallest coin (data/cash), the bill as the books have it)
+      const due = unitsOf(bill), given = tenderOf(due, x.id), back = Math.max(0, given - due)
       // (a card: rung up and paid on the tablet's side, the drawer staying shut and no money changing hands; cash: the cashier presses the cash
       // key, the drawer shoots out, the note goes in, the change comes out, and it's pushed shut)
       // (item 1356: paid by the change tray, its own times: the note taken off the tray and the cash key pressed later, the drawer out till
@@ -8526,11 +8541,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       let sum = 0
       for (let i = 0; i < rung; i++) sum += parts[i]
       TILL_STATE.tray = !card
-      TILL_STATE.text = yen(k < RUNG_K ? sum : card || k < PT.changeShown ? bill : Math.max(0, given - bill))
+      TILL_STATE.text = k < RUNG_K ? yen(sum) : card || k < PT.changeShown ? yen(bill) : cashFigure(back)
       TILL_STATE.card = card
       TILL_STATE.drawer = drawerOpens(card) && k >= PT.payIn && k < PT.drawerShut ? 1 : 0
       TILL_STATE.tender = card ? 0 : given
-      TILL_STATE.change = card ? 0 : Math.max(0, given - bill)
+      TILL_STATE.change = card ? 0 : back
       TILL_STATE.bill = bill
       TILL_STATE.payer = x.id
       TILL_STATE.parts = parts
@@ -17091,7 +17106,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const g = guests.find((x) => x.id === s.id)
         const walking = s.phase !== 'sit'
         return (
-          <Customer key={s.id} s={s} from={s.from ?? doorLead.start ?? wayIn} phase={s.phase === 'sit' && s.wipeAt ? ((s.stretchAt ?? -1) >= 0 ? 'stretch' : 'wipe') : figureKey(s)} drink={s.drink}
+          <Customer key={s.id} s={s} from={s.from ?? doorLead.start ?? wayIn} phase={s.phase === 'sit' && s.wipeAt ? ((s.stretchAt ?? -1) >= 0 ? 'stretch' : s.gave ? 'give' : 'wipe') : figureKey(s)} drink={s.drink}
             water={!s.drink && WATER_DISP.atSeat.has(s.seat)} keepCup={s.wc?.who === 'water' && !!s.wc.run?.cup && !!s.wc.run.keep}
             beat={s.phase === 'wcIn' && s.wc?.who === 'water' ? s.wc.beat : undefined}
             eating={s.phase === 'sit' && (FED.has(s.id) || sideEaters.current.has(s.id))} talk={talkSide(s)} mate={g?.partner} mood={g ? moodOf(g) : null} drunk={s.drunk}

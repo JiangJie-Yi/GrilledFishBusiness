@@ -7,11 +7,15 @@ import { currencyNow, currencyOf, onCurrency, setCurrency, type Currency } from 
 
 /** the setting's key in localStorage */
 export const CURRENCY_KEY = 'jgs-currency-1'
+/** (item 1978: on the page too, for the coin drawn before a sum (styles/office.css): 元, ¥ or $) */
+const mark = () => { if (typeof document !== 'undefined') document.documentElement.dataset.currency = currencyNow() }
 try { setCurrency(currencyOf(localStorage.getItem(CURRENCY_KEY))) } catch { /* (storage blocked: NT$) */ }
+mark()
 
 /** the currency picked, kept */
 export function pickCurrency(c: Currency) {
   setCurrency(c)
+  mark()
   try { localStorage.setItem(CURRENCY_KEY, c) } catch { /* (storage blocked: for this visit only) */ }
 }
 /** the currency shown, drawn again as it changes */

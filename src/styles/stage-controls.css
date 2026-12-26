@@ -114,21 +114,42 @@
   flex: none;
 }
 
-/* (item 748) through the owner's eyes, how to walk him: the keys, under his hunger's meter */
+/* (item 748) in the owner's view, how to walk him: the keys, under his hunger's meter (item 1950: from behind him, or through his own eyes; he's in the
+   middle of the picture now, and in one long row they lay across it, over his head from close by, his words held up off him over them: in two short
+   rows by its side, and gone once there's been time to read them. Back as his view's come to again, or his eyes are gone into or out of) */
 .boss-keys {
   position: absolute;
   top: 240px;
   left: 24px;
+  white-space: nowrap;
+  font-size: 13px;
+  color: #f4ead8;
+  pointer-events: none;
+}
+
+.boss-keys-set {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  animation: boss-keys-out 0.6s ease-in 12s forwards;
+}
+
+@keyframes boss-keys-out {
+  to { opacity: 0; visibility: hidden; }
+}
+
+.boss-keys-row {
   display: flex;
   align-items: center;
   gap: 4px;
   padding: 4px 10px;
   border-radius: 999px;
   background: rgb(28 18 10 / 0.6);
-  white-space: nowrap;
-  font-size: 13px;
-  color: #f4ead8;
-  pointer-events: none;
+}
+
+html[data-boss-eyes='on'] .boss-keys-set.is-behind,
+html:not([data-boss-eyes='on']) .boss-keys-set.is-eyes {
+  display: none;
 }
 
 .boss-keys kbd {
@@ -150,6 +171,10 @@
 
 .boss-keys span {
   margin: 0 10px 0 3px;
+}
+
+.boss-keys span:last-child {
+  margin-right: 3px;
 }
 
 .fire-row {

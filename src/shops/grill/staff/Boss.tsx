@@ -3,6 +3,7 @@ import { useFrame, useLoader, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { Html } from '@/scene/interact/Html'
 import { edgeAnchor, stayShown } from '@/scene/interact/edgeAnchor'
+import { Hung } from '@/scene/interact/Hung'
 import * as THREE from 'three'
 import { bakeable } from '@/scene/render/StaticBatch'
 import { OUTFIT_DEFAULT, colourOf, getOutfit, nightwearPixels, outfitKey, recolourPixels, subscribeOutfit, type Dye, type Outfit } from '@/game/staff/bossOutfit'
@@ -36,7 +37,8 @@ import { STAIR_GAIT, STAIR_LOAD, bounceLeft, type StairGait } from '@/game/staff
 import { STEPS_BOB, overTread, shadeSize } from '@/game/staff/doorSteps'
 import { notchStepY, type NotchStep } from '@/game/staff/notchStep'
 import { OWN_EYES, firstDt, ownPace, ownTurn, spinOf } from '@/game/staff/setOff'
-import { RUN_FROM, bobOf, footLift, gaitStep, newGait, rockOf, squashOf } from '@/game/staff/bossGait'
+import { LEANT, RUN_FROM, WALK_SPEED, bobOf, footLift, gaitStep, handSwing, newGait, rockOf, squashOf, type Gait } from '@/game/staff/bossGait'
+import { OnTread } from '@/scene/people/tread'
 import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { chewFace, emptyMouth, jawAt, TASTE_S, type ChewFace, type Jaw } from '@/game/guests/chew'
@@ -77,10 +79,10 @@ import { CLAPS, PRAY_HOLD, amPrayGoes, morningPrayDue, prayBeat, prayHoldFor, pr
 import { hourCalls, praysNow } from '@/game/staff/afterWork'
 import { clapSound } from '@/shops/grill/sounds/restroomSound'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
-import { TILL_FLOAT, drawerTotal, tillSettled } from '@/game/money/till'
+import { overFloat, settleKind, tillSettled } from '@/game/money/till'
 import { BOOK_DAYS, inRed, moneyCues, nightLost } from '@/game/money/moneyWord'
 import { TILL_BEAT, countFlicks, inHand, moneyAt, stepAt, stepLen, tillSteps, type TillStep } from '@/game/staff/tillCount'
-import { CoinStack, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
+import { cashNow, coinsShape, dressCash, notesShape } from '@/shops/grill/till/cashModel'
 import { noteFlick } from '@/shops/grill/sounds/paperSound'
 import { bagToSafe, intoBag, intoSafe } from '@/game/money/safeBox'
 import { safeWatch } from '@/shops/grill/rooms/safeWatch'
@@ -113,7 +115,7 @@ import { HOOD_CORD } from '@/shops/grill/decor/hoodCord'
 import { switchHood } from '@/shops/grill/decor/hearthLamp'
 import { onPhone } from '@/shops/grill/till/phoneState'
 import { ownerLook } from './closedTalk'
-import { LEDGER, LEDGER_FACE, PEN_LEN } from './bossLedger'
+import { keepBook, LEDGER, nibAt, PEN_LEN } from './bossLedger'
 import { easeBossPhone, flickBossPhone, makeBossPhone, openBossPhone, paintBossPhone } from './bossPhone'
 import { heardAt } from '@/game/staff/crewMood'
 import { crewLoud, crewPace, holdFor, mouthAt, mouthOf, typedMs, type Syllable } from '@/game/world/speechPace'
@@ -232,6 +234,35 @@ const DRIVEN_AT = new THREE.Vector3()
  * drawn in before his belly from this much of it */
 const SUCK_HANDS = 0.15
 const SUCK_A = new THREE.Vector3(), SUCK_B = new THREE.Vector3(), SUCK_C = new THREE.Vector3()
+/** (item 1950) walked by the keys, the bar's gate he's at in his frame's (x, z): how far in its doorway he is (0 to 1; 0, at neither), how far off its
+ * middle line he is and the line to keep to through it (the world's metres), the way through as he'd face it (his frame's), and which way `off` runs */
+const GATE_BY = { k: 0, off: 0, aim: 0, way: 0, offX: 0, offZ: 0 }
+function gateBy(par: THREE.Object3D, x: number, z: number) {
+  const a = par.localToWorld(SUCK_A.set(x, 0, z)), ax = a.x, az = a.z, B = GATE_BY
+  B.k = 0
+  for (let i = 0; i < 2; i++) {
+    const L = i ? sideGateLane() : firstGateLane()
+    if (!L) continue
+    const ox = ax - L.x, oz = az - L.z, out = ox * L.outX + oz * L.outZ, off = ox * L.offX + oz * L.offZ
+    const k = i ? throughIn(out, off, SIDE_SQUEEZE) : firstGateIn(out, off)
+    if (k <= B.k) continue
+    par.worldToLocal(SUCK_A.set(L.x, 0, L.z)); par.worldToLocal(SUCK_C.set(L.x + L.outX, 0, L.z + L.outZ))
+    B.k = k; B.off = off; B.aim = i ? sideLine(-out) : FIRST_GATE.aim; B.way = Math.atan2(SUCK_C.x - SUCK_A.x, SUCK_C.z - SUCK_A.z); B.offX = L.offX; B.offZ = L.offZ
+  }
+  return B
+}
+/** (item 1950) scratch: where he's left as wide as he is (game/staff/keptOff), and what's by a hand of his. Something this near a place this far out to his
+ * side (the world's metres: his hands hang 0.52 out) has them drawn in before his belly and his waddle held back, and as near as his head (HAND_SNUG),
+ * held still; not so what he's facing */
+const KEPT: [number, number] = [0, 0], HAND_NEAR: Near[] = [], HAND_SIDE = 0.4, HAND_ROOM = 0.2, HAND_SNUG = 0.1
+/** (item 1950) how near something stands to either hand of his as it hangs, he at (x, z), his right hand's side toward (rx, rz) (a unit long), the world's:
+ * nothing within HAND_ROOM, that */
+function byHands(x: number, z: number, rx: number, rz: number) {
+  const near = BOSS_BED.near
+  let least = HAND_ROOM
+  for (let o = -HAND_SIDE; near && o < 1; o += HAND_SIDE * 2) for (let k = near(x + rx * o, z + rz * o, HAND_ROOM, HAND_NEAR) - 1; k >= 0; k--) least = Math.min(least, HAND_NEAR[k].d)
+  return least
+}
 /** (item 1493) where his way crosses the first gate's line ahead of him (game/staff/gateTurn's crossingAhead); walked by the keys, how far
  * to either side of its doorway (past its half width, the world's metres) he goes on holding his turn at it */
 const TURN_CROSS: Crossing = { gate: -1, to: 0, side: 0 }, KEYS_TURN_OFF = 0.5
@@ -298,15 +329,17 @@ import { turnRoom, type TakenAt } from '@/game/staff/turnRoom'
 import { GATE_SQUEEZE, steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
-import { FIRST_LINE, atGates, doorLane, drawIn, firstGateLane, firstLineIn, waitLag } from './ownerHands'
-import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, doorIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, turnPace, turnedAlong } from '@/game/staff/firstGate'
+import { FIRST_LINE, atGates, doorLane, drawIn, firstGateLane, firstLineIn, sideGateLane, waitLag } from './ownerHands'
+import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, SIDE_SQUEEZE, alongWay, doorIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, throughIn, turnPace, turnedAlong } from '@/game/staff/firstGate'
 import { GATE_LINES, GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
-import { ownerWay } from './ownerWay'
+import { ownerWay, sideLine } from './ownerWay'
 import { fromBar, toBar } from '@/shops/grill/roasting/kitchen'
 import { OWNER_BOTTOM, daisNeed, overDais, type Dais, type Stance } from '@/game/world/daisEdge'
 import { DAIS_BOARDS, DAIS_FLOOR, DAIS_PTS, DAIS_STAND, daisGround, daisIn, floorWay } from './daisFrame'
-import { DRIVE, canJump, driveStep, noKeys, slide, type DriveKeys } from '@/game/staff/bossDrive'
-import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
+import { DRIVE, canJump, driveStep, driveToward, headingOf, noKeys, slide, type DriveGo, type DriveKeys } from '@/game/staff/bossDrive'
+import { heldStill, keptOff, notHeld, type Near } from '@/game/staff/keptOff'
+import { FOLLOW_STAND_IN, OWNER_VIEW, VIEW_NOW, headAway, ownEyes } from '@/scene/kit/viewNow'
+import { tapped } from '@/scene/interact/orbitGuard'
 import { addArmParts, armOf, ARM_PARTS, bodyRound } from './bossArms'
 import { capShare } from '@/game/staff/armReach'
 import { keep } from '@/game/system/hotKeep'
@@ -608,7 +641,6 @@ const BOSS_NOW = { act: '', t: 0, dirt: 0, used: false, bed: false, face: '' }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bossNow: BOSS_NOW })
 /** (item 1347) how far up his stretch has his hands, this far into the beat (0 as they hang .. 1 over his head) */
 const stretchUp = (t: number) => THREE.MathUtils.smoothstep(t, STRETCH.up[0], STRETCH.up[1]) * (1 - THREE.MathUtils.smoothstep(t, STRETCH.down[0], STRETCH.down[1]))
-const WALK_SPEED = 0.9
 /** (item 1244) how long a walk of his this long takes on the clock (its minutes): he walks on the scene's time, which runs at the game's
  * speed as the clock does (scene/render/FramePacer), a second of it a minute of the clock's at any speed (so not times the speed: at ×4 he'd
  * have been at the bath 50 of its minutes before his turn, and soaked an hour) */
@@ -1020,7 +1052,7 @@ const SIT_W = new THREE.Vector3(), SIT_A = new THREE.Vector3(), SIT_B = new THRE
 const TILL_L = new THREE.Vector3(), TILL_S = new THREE.Vector3(), TILL_H = new THREE.Vector3(), TILL_DIR = new THREE.Vector3()
 /**
  * (item 1213, the owner's 「每日下班老闆會去把錢收起來，裡面就固定有得找的零錢數。比方10塊、5塊 均10個，諸如此類..」) the night's taking up of
- * the till's drawer to its float (game/money/till's TILL_FLOAT): `on` from the shop's shutting till it's done (the module's: he's drawn afresh
+ * the till's drawer to its float (game/money/till's floatOf): `on` from the shop's shutting till it's done (the module's: he's drawn afresh
  * as the shop shuts, SHOP_WAS), `tried` when he last set off for it (performance.now(): not again for TILL_RETRY_MS); (dev: `__bossTill.due`,
  * `hold` his time at the till stood still, his hands settling where that beat has them, for a close look at it)
  */
@@ -1065,10 +1097,9 @@ export function BankBag() {
 /** (item 1213) its zip across its top toward its far edge (the till's: its +z), its label toward him, and how far over the zip the money's
  * let go into it (the till's units) */
 const BAG_ZIP_Z = 0.032, BAG_TAG_Z = -0.03, BAG_MOUTH_UP = 0.03
-/** (item 1213) the money in his hand, drawn as the drawer's is (till/Cash's NoteStack, CoinStack: their materials the drawer's, made with
- * it), one denomination at a time; a note's and a coin's thickness in a stack (the till's units) */
-const NOTE_KS: Note[] = [10000, 5000, 1000], COIN_KS: CoinKind[] = [500, 100, 50, 10, 5, 1]
-const NOTE_T = 0.0012, COIN_T = 0.0016
+/** (item 1213) the money in his hand, drawn as the drawer's is (till/cashModel; item 1978: in the currency shown), one denomination at a time: the most
+ * notes and the most coins of it drawn */
+const HELD_NOTES = 12, HELD_COINS = 10
 /** (item 1213) how far over what his hand's on its drawn middle is (the world's: his mitten's half its height, 0.12 to 0.126 below its
  * middle as posed at the till: tests/e2e/_till1213sink.mjs; at 0.03 it sank through the bag and 4 cm into the counter's marble); how far apart his hands hold a bundle of notes counting it (the world's, from its
  * middle: a note's 0.24 long, and each mitten's inner side 0.1 to 0.13 in from its middle: at 0.09 they went into each other) */
@@ -1775,8 +1806,6 @@ const RICE_BALL = 'Onigiri', DRY_BELOW = 0.1
  * the fish off his phone (through the next day, not a night skipped; item 1614: the night's takings go by its closing sheet, moneyCues).
  * (The saury's months, and the tomorrow he speaks of: game/staff/bossPhone's, the same his phone's apps show (item 1541)) */
 const MACKEREL = 'Mackerel', SOLD_LAST_M = DAY_M + 6 * 60
-/** (item 1614) the till's float all told: what's in the drawer over it is the night's takings */
-const FLOAT_SUM = drawerTotal(TILL_FLOAT)
 /** (item 1580) how lately the plater's walker must have been free to take him out on his rice (GuestBar3D's RICE_ERRAND.ableAt), ms; and
  * how long past RICE_GO_AFTER_MS he stands looking round having said he'll go (his book or phone put away), ms */
 const RICE_ABLE_MS = 1000, RICE_LOOK_OVER_MS = 1500
@@ -1795,7 +1824,7 @@ function bossNow(open: boolean, tw: TalkWas): BossNow {
     dry: RAIN_NOW.k < DRY_BELOW, company: SEATS_TAKEN.size >= 2, busy: SEATS_TAKEN.size >= 3, crew, crews: staffIn('owner') > 1,
     soldLast: abs - tw.soldAt < SOLD_LAST_M, mackerelOn: SHOP_MENU.dishes.some((d) => d.id === MACKEREL), sauryTime: SAURY_MONTHS.includes(month),
     rainTomorrow: next === 'rain', fineTomorrow: next === 'clear', typhoonTomorrow: next === 'typhoon',
-    ...moneyCues(BOOK_DAYS.days, businessDay(ck.day, ck.minute), SHOP_PURSE.cash(), drawerTotal(TILL_CASH.drawer) - FLOAT_SUM),
+    ...moneyCues(BOOK_DAYS.days, businessDay(ck.day, ck.minute), SHOP_PURSE.cash(), overFloat(TILL_CASH.drawer)),
     // (item 1580: the afternoon's rice his to wash and put on, within the hour and a half before the shop's hour (riceSayNow), him free to
     // go and do it (as to a cat at the door: CAT_FEED.free), the plater's walker there to take him out on it (GuestBar3D: RICE_ERRAND.ableAt,
     // kept fresh while it's free with the shop shut))
@@ -2007,6 +2036,16 @@ export function layOwnerAct(model: THREE.Object3D) {
   }
   if (P.handR) layHand(A.p, P.handR, 1, REST.R)
   if (P.handL) layHand(A.p, P.handL, -1, REST.L)
+}
+/** (item 1963) his walk on a copy of him stood at rest: his waddle by `g`, leant into it and his hands swinging, as his own figure has it (Boss's frame); but
+ * his rock from side to side (rockOf), which goes on after what he's acting out */
+function layGait(model: THREE.Object3D, g: Gait) {
+  const P = actParts(model), run = g.run > 0.5, low = squashOf(g)
+  model.scale.x *= 1 + low; model.scale.y *= 1 - low; model.scale.z *= 1 + low
+  model.rotation.x = LEANT[run ? 1 : 0] * g.walk
+  model.position.y = Math.max(bobOf(g), footLift(model.rotation.x, rockOf(g), model.scale.x, model.scale.y))
+  if (P.handR) { handSwing(P.handR.position, g, 1, run); P.handR.position.multiplyScalar(g.walk) }
+  if (P.handL) { handSwing(P.handL.position, g, -1, run); P.handL.position.multiplyScalar(g.walk) }
 }
 /** (item 1829) the acting `a` laid over a copy of him (`model`, BossModel's) as he's posed this frame: his body, his hands, his head with his moustache */
 export function layOwnerActing(model: THREE.Object3D, a: Acting) {
@@ -2329,6 +2368,8 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting, join
   // (the face asked for, a blink every few seconds over it, and a squash and stretch as it changes (the viewer's buttons))
   const t0 = useRef({ face, at: -1e9 })
   const life = useRef<FaceLife | null>(null), faceT = useRef(0)
+  /** (item 1963) the floor going by under him on the viewer's stand, and where he is in his step on it */
+  const tread = useContext(OnTread), gait = useRef(newGait())
   const stood = useRef<({ o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion } | null)[] | null>(null)
   useFrame(({ clock, camera }, dt) => {
     const T = clock.elapsedTime
@@ -2346,7 +2387,7 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting, join
     if (shown) {
       // (none of it under a motion in the editor, item 1828)
       if (played) dropAct(A)
-      if (waistFan) { CUE.mood = played ? null : ACT_OF_FACE[want] ?? null; CUE.size = sizeOfFace(want); if (!faceOnly) { pressed(A, want, performance.now() / 1000); ON_STAND.c = crewFaceSheet('boss').image as HTMLCanvasElement } } else if (VIEW_NOW.id === 'boss') CUE.mood = null
+      if (waistFan) { CUE.mood = played ? null : ACT_OF_FACE[want] ?? null; CUE.size = sizeOfFace(want); if (!faceOnly) { pressed(A, want, performance.now() / 1000); ON_STAND.c = crewFaceSheet('boss').image as HTMLCanvasElement } } else if (ownEyes()) CUE.mood = null
       else bossFeels(FELT.has(want) ? want : null, obj, A)
       obj.userData.actor = A
       if (!waistFan) CUE.mood = quietly(CUE.mood, shown.spin > 0, A.want)
@@ -2379,7 +2420,10 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting, join
       P.handR?.position.set(0, 0, 0)
       if (P.tache) { P.tache.position.z = P.tacheZ; P.tache.rotation.x = 0 }
       nodHead(P.head, undefined, 0)
+      const g = gait.current
+      if (tread) { const v = tread.v / tread.size, d = Math.min(dt, 0.1); gaitStep(g, v * d, v, d); layGait(obj, g) }
       layOwnerAct(obj)
+      if (tread) obj.rotation.z += rockOf(g)
     }
     // (item 1568: his tenugui off in his nightwear (upstairs after his bath, asleep up there), his hair over his crown then)
     const hw = obj.userData.headWear as { band?: THREE.Object3D; hair?: THREE.Object3D } | undefined
@@ -2446,7 +2490,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   // twice a second)
   const bookRef = useRef<THREE.Group>(null)
   const penRef = useRef<THREE.Group>(null)
-  const bookNow = useRef({ on: false, saidAt: -1e9 })
+  const bookNow = useRef({ on: false, saidAt: -1e9, /** (item 1949) how long he's been over it, on from where he left off (s) */ t: 0 })
   // (what he said last off his phone and over his book: not the same again next time (item 1516))
   const saidLast = useRef({ phone: '', book: '' })
   const crewSeen = useRef({ at: -1e9, in: false })
@@ -2617,7 +2661,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1768: hooked in beside the others (his fold before them, its undoing after), kept in through a hot update of one hooked in
     // before it, and his own taken off a new figure of him (root) leaving those hooked in after it)
     const offBefore = hookRender(sceneNow, 'onBeforeRender', (...a) => {
-      const want = VIEW_NOW.id === 'boss' && a[2] === getThree().camera && !getEdit().on
+      const want = headAway() && a[2] === getThree().camera && !getEdit().on
       stack.push(want)
       for (let k = 0; k < EYE_FOLDS.length; k++) foldEye(EYE_FOLDS[k], want && EYE_FOLDS[k].mine())
     }, true)
@@ -2751,6 +2795,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   // (item 748, the owner's 「當老闆視角切成第一人稱時，可WASD移動，空白跳躍。」: through his own eyes (the 'boss' view), W and S walk him on and
   // back, A and D turn him, Space a jump (game/staff/bossDrive); the keys held, a jump asked for, whether he was being walked last frame)
   const keys = useRef<DriveKeys & { jump: boolean; was: boolean }>({ w: false, a: false, s: false, d: false, jump: false, was: false })
+  /** (item 1950) from behind him: how quickly he's turning and walking by them */
+  const driveGo = useRef<DriveGo>({ spin: 0, pace: 0 })
   useEffect(() => {
     const typing = (t: EventTarget | null) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)
     const set = (e: KeyboardEvent, on: boolean) => {
@@ -2874,6 +2920,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   /** (item 1493) walked by the keys: the side of the first gate he took his turn at it from (+1 the kitchen's, -1 the floor's; 0 none); whether
    * he was on a turn at it the frame before (his own way through it, or the keys) */
   const keysTurn = useRef({ side: 0 }), turnHeld = useRef(false)
+  /** (item 1950) walked by the keys at what he can't get by, held still at it */
+  const keysHeld = useRef(notHeld())
   /** (item 1244) his turn in the bath booked, waited for at his round: where he goes after it, and how long his way up to it takes (the
    * clock's minutes at the game's speed now: he sets off that long before it) */
   const bathWait = useRef<{ then: 'bed' | 'her' | 'up'; travel: number; since: number } | null>(null)
@@ -3077,8 +3125,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     m.visible = !OWNER_OUT.on && bed.current.phase !== 'upstairs' && bed.current.phase !== 'bathing' && bed.current.phase !== 'dressing' && bed.current.phase !== 'undressing'
       && bed.current.phase !== 'safing'
     // (nor through his own eyes (item 769, the owner's 「第一人稱應該看不到老闆自己對話」): his words, gulps and coins floated in front of
-    // the camera that is his eyes)
-    const own = VIEW_NOW.id === 'boss'
+    // the camera that is his eyes; item 1950: from behind him, over his head as in any other view)
+    const own = ownEyes()
     for (const el of floats.current) {
       if (!el.isConnected) { floats.current.delete(el); continue }
       // (item 1366: nor while he's wholly through the staff's door, on the stair behind it: up behind the wall over the door, mostly)
@@ -3170,7 +3218,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     } else {
       const st = tr.steps[tr.at]
       const { beat, k } = stepAt(st, tr.t)
-      const note = st.k >= 1000
+      const note = st.note
       // (over the money in the compartment or cup, his palm on it)
       // (a bundle of notes taken by its near end: the far end's under the register's front, his mitten 0.18 deep)
       const grip = TG.copy(TILL_COUNT.at).addScaledVector(UP, (note ? 0.012 : 0.006) + PALM_UP).addScaledVector(f, note ? -0.035 : 0)
@@ -3212,7 +3260,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   const tillHeld = (tr: TillTrip | null, on: boolean, yaw: number) => {
     const m = mover.current, bagO = bagRef.current, wads = wadsRef.current, hr = parts.handR, hl = parts.handL
     if (!bagO || !wads) return
-    let bagShow = false, wadK = 0
+    let bagShow = false, wadShow = false
     if (on && tr && m && hr && hl && palm.current && palmL.current) {
       m.updateWorldMatrix(true, false); hr.updateWorldMatrix(true, false); hl.updateWorldMatrix(true, false)
       const S = TILL_COUNT.scale, ms = m.getWorldScale(TK).x || 1
@@ -3242,10 +3290,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         bagShow = true
       }
       // (the money: under his right palm; across between his palms as it's counted; down into the bag as it's let go)
-      const st = tr.stage === 'step' ? tr.steps[tr.at] : undefined
-      if (st && inHand(st, tr.t)) {
-        const note = st.k >= 1000, cnt = Math.min(Math.abs(st.n), note ? 12 : 10)
-        const h = (note ? NOTE_T * cnt + 0.001 : COIN_T * cnt) * S
+      const st = tr.stage === 'step' ? tr.steps[tr.at] : undefined, set = cashNow(), g = wads.children[0] as THREE.Mesh
+      if (st && set?.cur === st.cur && inHand(st, tr.t)) {
+        const note = st.note, cnt = Math.min(Math.abs(st.n), note ? HELD_NOTES : HELD_COINS)
+        dressCash(g, set, st.k * 100 + cnt, () => (note ? notesShape : coinsShape)(set, st.k, cnt))
+        const h = g.geometry.boundingBox!.max.y * S
         const { beat, k } = stepAt(st, tr.t)
         const under = TM.copy(pr).addScaledVector(UP, -PALM_UP - h)
         const mid = TG.copy(pr).add(pl).multiplyScalar(0.5).addScaledVector(UP, -h / 2)
@@ -3255,20 +3304,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         // (turned back along him on its way to the bag, to go in by its zip (along him too, the bag lying a quarter round))
         else if (note && beat === 'bag') { w = mid.lerp(under, easeIO(Math.min(1, k / 0.3))); across = 1 - easeIO(k) }
         else if (beat === 'drop') w = under.addScaledVector(UP, -(BAG_MOUTH_UP * S + 0.01) * easeIO(k))
-        const g = wads.children.find((c) => c.userData.k === st.k)
-        if (g) {
-          g.position.copy(m.worldToLocal(TO.copy(w)))
-          const sc = S / ms
-          // (its thickness from the one note or two coins it's drawn as)
-          g.scale.set(sc, sc * (note ? (NOTE_T * cnt + 0.001) / (NOTE_T + 0.001) : cnt / 2), sc)
-          // (the notes along the compartment as they're taken up (toward him), turned across before him to be counted)
-          g.rotation.set(0, turn + (note ? (Math.PI / 2) * (1 - across) : 0), 0)
-          wadK = st.k
-        }
+        g.position.copy(m.worldToLocal(TO.copy(w)))
+        g.scale.setScalar(S / ms)
+        // (the notes along the compartment as they're taken up (toward him), turned across before him to be counted)
+        g.rotation.set(0, turn + (note ? (Math.PI / 2) * (1 - across) : 0), 0)
+        wadShow = true
       }
     }
     bagO.visible = bagShow
-    for (const c of wads.children) { const v = c.userData.k === wadK; if (c.visible !== v) c.visible = v }
+    wads.visible = wadShow
   }
   /**
    * (item 1204) where his palms are to be out with the cat (the world's), into `r` and `l` (whether they're put there: walking with nothing in
@@ -3565,6 +3609,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (sleepSayUntil.current && performance.now() > sleepSayUntil.current) { sleepSayUntil.current = 0; setSleepSay(null) }
     const m = mover.current, b = body.current
     if (!m || !b) return
+    // (item 1949: his account book's pages, written out afresh as there's something new for them)
+    keepBook(langNow())
     // (item 1493: on a turn at the first gate this frame, on his way through it or walked to it by the keys)
     let turned = false
     // (item 1547, the owner's 「然後它剛剛才上去我按下G(編輯模式)，他又回到原本的碳烤爐前。」, after item 1358's 「我發現老闆在睡覺時，我按G
@@ -4341,7 +4387,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         // (item 1456: through his own eyes (not while a figure of him's out on the floor's jobs in his stead, the view through that one's), his
         // turns on his way as game/staff/setOff's ownTurn has them: up to speed by degrees from the turn he was in, and slower; his futon in his
         // arms aside, turned as its way's worked out for)
-        const ownView = VIEW_NOW.id === 'boss' && !OWNER_OUT.on
+        const ownView = ownEyes() && !OWNER_OUT.on
         const turnOn = (to: number) => { if (ownView) s.yaw += ownTurn(turnEase(s.yaw, to, wdt, 8) - s.yaw, spun, wdt); else onWay(to, 8) }
         // (the staff's door slid open for him as he comes to it, going up or coming down (DiningRoom's StaffDoor); item 1287, the owner's
         // 「老闆下班後去 洗澡->睡覺 檢查一下這流程，目前看起來有點怪。然後記得走路動線也得留意，別亂走。」: from two of its doorway's legs off, so it's
@@ -4674,6 +4720,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
               tr.stage = tr.steps.length && !called && performance.now() - TILL_COUNT.seen < 1000 ? 'step' : 'post'
               tr.t = 0; tr.at = 0; tr.moved = false; tr.flicks = 0
             }
+          // (item 1978: another currency picked while he's at it: the drawer's that one's money now, gone through afresh)
+          } else if (tr.stage === 'step' && tr.steps[tr.at].cur !== TILL_CASH.drawer.cur) {
+            tr.steps = tillSteps(TILL_CASH.drawer)
+            if (!tr.steps.length) tr.stage = 'post'
+            tr.t = 0; tr.at = 0; tr.moved = false; tr.flicks = 0
           } else if (tr.stage === 'step') {
             const st = tr.steps[tr.at]
             TILL_COUNT.k = st.k
@@ -4681,9 +4732,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             // into the shop's cash (what went in, out of it: App's TILL_CASH.onSettle), the till's figure on the screen with it)
             if (!tr.moved && tr.t >= moneyAt(st)) {
               tr.moved = true
-              const d = TILL_CASH.drawer, n = d[st.k] - TILL_FLOAT[st.k]
+              const { drawer, amount } = settleKind(TILL_CASH.drawer, st.k)
+              TILL_CASH.drawer = drawer
               // (item 1639: and into his bag, for the safe upstairs (game/money/safeBox: where it is, nothing booked by it))
-              if (n) { TILL_CASH.drawer = { ...d, [st.k]: TILL_FLOAT[st.k] }; tr.took += st.k * n; TILL_CASH.box = intoBag(TILL_CASH.box, st.k * n); TILL_CASH.onSettle?.(st.k * n) }
+              if (amount) { tr.took += amount; TILL_CASH.box = intoBag(TILL_CASH.box, amount); TILL_CASH.onSettle?.(amount) }
             }
             // (counting the notes: a soft snap of paper at each flick of his thumb)
             const sb = stepAt(st, tr.t)
@@ -4699,7 +4751,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             // (done: what he's taken said over his head and in the shop's log (App's TILL_CASH.onSettle) as he pushes the drawer home)
             if (!tr.said) {
               tr.said = true; tr.saidAt = performance.now()
-              if (tr.at > 0) {
+              if (tr.at > 0 || tr.took) {
                 TILL_CASH.onSettle?.(0, tr.took)
                 // (item 1639, the owner's 「下班後老闆會把錢都收走不會留...都會把錢拿到2樓保險箱」: the night's money's for the safe upstairs (rooms/
                 // DormRoom's), and the stand's two drawers put back as they started (bar's restockSpare: the fixed float))
@@ -5300,9 +5352,17 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // not in bed, carried, nor off to taste or drink something)
     const kk = keys.current
     if (VIEW_NOW.id !== 'boss' || edit) { kk.w = kk.a = kk.s = kk.d = kk.jump = false }
+    // (item 1950: from behind him a step more as they're let go, pulling up)
+    const eyes = ownEyes(), dg = driveGo.current, coasts = !eyes && VIEW_NOW.id === 'boss' && !edit && dg.pace > 0.06
     // (item 1386: nor while a figure of him's out on the floor's jobs (OWNER_OUT), his own hidden here: the keys walked this one off unseen,
     // and he'd come back from the job and be shown where they'd left it)
-    const driving = !noKeys(kk) && !bedOn && !carry.current && !ask && !!m.parent && !OWNER_OUT.on
+    const driving = (!noKeys(kk) || coasts) && !bedOn && !carry.current && !ask && !!m.parent && !OWNER_OUT.on, stopped = keysHeld.current
+    if (!driving) { stopped.held = false; stopped.way = NaN }
+    if (!driving) dg.spin = dg.pace = 0
+    // (what the camera behind him goes by: app/bossView)
+    OWNER_VIEW.phase = bd.phase
+    OWNER_VIEW.stair = bedOn ? bd.door?.stair ?? null : null
+    OWNER_VIEW.keys = driving
     // (item 1057: away from his place, for the floor's jobs to wait for him back at it (bar's BOSS_AWAY); item 1836: or with a hand up at the hood's cord)
     BOSS_AWAY.on = !edit && (!!carry.current || !!away.current || bedOn || driving || asked || !!cordPull.current)
     // (let go on his round's line: on with his round from there, not stood there and walked home; but only after a moment, stood as he was
@@ -5389,27 +5449,41 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // clear of what's on its floor, not the genkan), or on his round's line (his place in the cook table's notch, out to the aisle), or on
       // a gate's way through (item 802); into what's in his way at a slant, slid along it. Stood there a while once they're let go, then home
       // (item 652's way back))
-      const r = driveStep(kk, s.yaw, dt)
+      // (item 1950: from behind him W is on into the picture, S out toward it, A and D to its sides: where the camera looks, in his frame; through
+      // the first gate, along the way through it (as he's kept to the line through it, below), not a little across it)
+      const par = m.parent!, still = stopped.held
+      if (still) { s.x = stopped.gx; s.z = stopped.gz }
+      let want: number | null = null
+      if (!eyes) {
+        const e = par.matrixWorld.elements
+        want = headingOf(kk, OWNER_VIEW.yaw - Math.atan2(e[8], e[10]))
+        const g = gateBy(par, s.x, s.z)
+        if (want !== null && g.k > 0) want += alongWay(want, g.way) * g.k * headingThrough(want, g.way)
+      }
+      const r = eyes ? driveStep(kk, s.yaw, dt) : driveToward(want, s.yaw, dg, dt)
       s.yaw = r.yaw
-      const par = m.parent!
       const here = kitchenDeep(m, s.x, s.z)
-      let [nx, nz] = slide(s.x, s.z, r.dx, r.dz, (x, z) => onRound(x, z) || onGate(m, x, z, here) || !!BOSS_BED.clear?.(par.localToWorld(DRIVE_V.set(x, 0, z))))
+      const may = (x: number, z: number) => onRound(x, z) || onGate(m, x, z, here) || !!BOSS_BED.clear?.(par.localToWorld(DRIVE_V.set(x, 0, z)))
+      let [nx, nz] = slide(s.x, s.z, r.dx, r.dz, may)
       // (item 1493: drawn in through the first gate and on along the till counter, kept to the line through it and turned along it as he
       // walks through (game/staff/firstGate), not while he's turned by A or D (round, if he will) nor heading across it: walked off it, or
-      // turned across it, drawn in or not his head was in the bamboo lip's end or the till counter's marble)
-      const lane = firstGateLane()
-      if (lane) {
-        const a = par.localToWorld(SUCK_A.set(s.x, 0, s.z)), b = par.localToWorld(SUCK_B.set(nx, 0, nz)), walked = Math.hypot(b.x - a.x, b.z - a.z)
-        const ox = b.x - lane.x, oz = b.z - lane.z, off = ox * lane.offX + oz * lane.offZ
-        par.worldToLocal(a.set(lane.x, 0, lane.z)); par.worldToLocal(SUCK_C.set(lane.x + lane.outX, 0, lane.z + lane.outZ))
-        const way = Math.atan2(SUCK_C.x - a.x, SUCK_C.z - a.z)
-        const k = walked > 0 ? firstGateIn(ox * lane.outX + oz * lane.outZ, off) * headingThrough(s.yaw, way) : 0
-        if (k > 0) {
-          const by = keptTo(off, k, walked) - off
-          par.worldToLocal(b.set(b.x + lane.offX * by, 0, b.z + lane.offZ * by))
-          nx = b.x; nz = b.z
-          if (kk.a === kk.d) s.yaw = turnedAlong(s.yaw, way, k, walked)
-        }
+      // turned across it, drawn in or not his head was in the bamboo lip's end or the till counter's marble. Item 1950: through the second too)
+      const from = par.localToWorld(SUCK_B.set(s.x, 0, s.z)), fx = from.x, fz = from.z, to = par.localToWorld(SUCK_B.set(nx, 0, nz)), sx = to.x - fx, sz = to.z - fz
+      const walked = Math.hypot(sx, sz), g = gateBy(par, nx, nz), k = walked > 0 ? g.k * headingThrough(s.yaw, g.way) : 0
+      if (k > 0) {
+        const by = keptTo(g.off, k, walked, g.aim) - g.off
+        par.worldToLocal(to.set(to.x + g.offX * by, 0, to.z + g.offZ * by))
+        nx = to.x; nz = to.z
+        if (eyes && kk.a === kk.d) s.yaw = turnedAlong(s.yaw, g.way, k, walked)
+      }
+      // (item 1950: and anywhere else as far off what stands there as he's wide, down the middle where it's narrower: up against the plate rack a third of
+      // his head was in it. Not in the cook table's notch, his own place in it)
+      if (walked > 0 && k < 1 && BOSS_BED.near && !onRound(nx, nz, true)) {
+        par.localToWorld(to.set(nx, 0, nz))
+        keptOff(BOSS_BED.near, to.x, to.z, sx, sz, KEPT)
+        par.worldToLocal(to.set(to.x + (KEPT[0] - to.x) * (1 - k), 0, to.z + (KEPT[1] - to.z) * (1 - k)))
+        const kept = slide(nx, nz, to.x - nx, to.z - nz, may)
+        nx = kept[0]; nz = kept[1]
       }
       // (item 1493: his turn at the first gate as he's walked to it by the keys, as on his own ways: coming up to it through its doorway, the
       // staff wait for him; someone else going through it first, he's held FIRST_GATE.hold short of its line (along it as you like, or back)
@@ -5432,6 +5506,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           if (!GATE_TURNS[0].by.has(BOSS_TURN_ID) && !GATE_TURNS[0].waits.has(BOSS_TURN_ID)) kt.side = 0
         }
       }
+      // (item 1950: at what he can't get by, stood still at it)
+      if (heldStill(stopped, nx, nz, r.dx || r.dz ? Math.atan2(r.dx, r.dz) : NaN, dt) || still) { nx = stopped.x; nz = stopped.z }
+      if (still) { s.x = stopped.x; s.z = stopped.z }
       // (where he is, for the gates to swing open for him as he comes up to one, as they do for the crew)
       BOSS_BED.drivenAt = par.localToWorld(DRIVEN_AT.set(nx, 0, nz))
       const moved = Math.hypot(nx - s.x, nz - s.z)
@@ -5829,7 +5906,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // over the door's steps as upright without it, called in before he's got to it: leant in, his front's in the step before him)
     const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && ((!!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')) || onSteps > 0)
     // (item 1561: reaching for a piece with his fan on its way, no further than FAN_LEAN: its ways are in his frame)
-    const lean0 = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN + payLean.current * PAY_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : futonIn ? (run ? CARRY_RUN_LEAN : CARRY_LEAN) : run ? 0.26 : 0.09) : act === 'hold' ? (fs.move ? Math.min(OWNER_GRILL.lean, FAN_LEAN) : OWNER_GRILL.lean) : act === 'fan' ? 0.11 : act === 'dab' ? OWNER_GRILL.dabLean : act === 'pierce' ? 0.14 : act === 'wipe' ? 0.12 : act === 'phone' || act === 'book' ? 0.1 : act === 'stretch' ? STRETCH.lean * stretchUp(s.t) : 0
+    const lean0 = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN + payLean.current * PAY_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : futonIn ? (run ? CARRY_RUN_LEAN : CARRY_LEAN) : LEANT[run ? 1 : 0]) : act === 'hold' ? (fs.move ? Math.min(OWNER_GRILL.lean, FAN_LEAN) : OWNER_GRILL.lean) : act === 'fan' ? 0.11 : act === 'dab' ? OWNER_GRILL.dabLean : act === 'pierce' ? 0.14 : act === 'wipe' ? 0.12 : act === 'phone' || act === 'book' ? 0.1 : act === 'stretch' ? STRETCH.lean * stretchUp(s.t) : 0
     // (item 1366: his futon in his arms up the stair: leant back with it as the stair rises under it (STAIR_LOAD), it over the treads before
     // him; that much where he is on it, not eased after: eased, he was leant back too little coming onto the stair, its far end lower, and
     // the more so hurrying)
@@ -5995,7 +6072,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // his fire, his phone, his book); not at his futon, the shrine, the cat, nor carried about, nor seen from out of his own eyes. Hidden while the copy
     // of him's out on the floor, he's at whatever that one's at: half way through a cheer as he's back at his fire, he's at it there too)
     const A = (actor.current ??= newActor(4.2, 'owner'))
-    if (edit || (bedOn && bd.phase !== 'till') || carry.current || VIEW_NOW.id === 'boss') CUE.mood = null
+    if (edit || (bedOn && bd.phase !== 'till') || carry.current || ownEyes()) CUE.mood = null
     else bossFeels(performance.now() < BOSS_FACE.until ? BOSS_FACE.face : null, m, A)
     {
       const work = act === 'hold' || act === 'dab' || act === 'pierce' || act === 'taste' || act === 'drink', easy = act === 'tongs' || act === 'fan' || act === 'book' || act === 'phone' || act === 'wipe'
@@ -6114,7 +6191,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     ACTS_NOW.feels = showing
     ACTS_NOW.fanning = fs.at === 'hand' && !fs.move
     const a = bossActs(acts, act, ACTS_NOW, edit ? 0 : dt), rest = acts.rest.id, acted = !atEase(acts.player)
-    if (acted && VIEW_NOW.id !== 'boss') {
+    if (acted && !ownEyes()) {
       layBodyActing(a, b, null)
       actLeant.current += a.nod + a.bend * 0.6
       b.position.y = Math.max(b.position.y, onFeet ? footLift(b.rotation.x, b.rotation.z, b.scale.x, b.scale.y) : 0, onFeet ? daisLift(m, s, b) : 0)
@@ -6176,9 +6253,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       nod = tieHands(bd.t / tieS(!!bd.rush), R, L)
     } else if (moving) {
       // (swinging, opposite each other, forward and back with each step, a little up as they come forward)
-      const sw = Math.sin(gait.ph) * (run ? 0.13 : 0.08)
-      R.set(0, Math.max(0, sw) * 0.6 + (run ? 0.05 : 0), sw)
-      L.set(0, Math.max(0, -sw) * 0.6 + (run ? 0.05 : 0), -sw)
+      handSwing(R, gait, 1, run)
+      handSwing(L, gait, -1, run)
       hang = true
     } else if (act === 'tongs' || (act === 'idle' && ACTS_NOW.duty && (acts.rushed || rest))) {
       // (both hands out in front, the tongs in the right. Item 1829: as he waits, what's on the fire turned by the turn itself (Roasting's
@@ -6273,11 +6349,13 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       if (f && parts.handL && parts.handR) {
         palmL.current ??= drawnCentre(root, parts.handL)
         palm.current ??= drawnCentre(root, parts.handR)
-        const line = (T * 0.25) % 1, along = Math.sin(T * 6.5) * 0.012, lift = Math.max(0, Math.sin(T * 1.9)) * 0.008 + Math.max(0, 1 - line / 0.07) * 0.02
+        // (item 1949: it scribbled down the page over whatever was there, a line every half second. Its words can be read now: he goes down them line by
+        // line, over to each sum, rules twice under the total, then writes on the first blank line, his hand off what's written)
+        const nib = nibAt((bookNow.current.t += dt))
         f.updateWorldMatrix(true, false)
         palmAt(parts.handL, palmL.current, f.localToWorld(BOOK_W.copy(BOOK_AT).addScaledVector(BOOK_N, -BOOK_UNDER).addScaledVector(BOOK_UP, -BOOK_LOW)), L)
-        palmAt(parts.handR, palm.current, f.localToWorld(BOOK_W.copy(BOOK_AT).addScaledVector(BOOK_X, 0.052 + along).addScaledVector(BOOK_UP, 0.05 - line * 0.1)
-          .addScaledVector(BOOK_N, LEDGER_FACE + lift).addScaledVector(PEN_WAY, PEN_HELD)), R)
+        palmAt(parts.handR, palm.current, f.localToWorld(BOOK_W.copy(BOOK_AT).addScaledVector(BOOK_X, nib.x).addScaledVector(BOOK_UP, nib.y)
+          .addScaledVector(BOOK_N, nib.z).addScaledVector(PEN_WAY, PEN_HELD)), R)
         BOOK_LIE.d.set(0, 0, 1).transformDirection(f.matrixWorld)
       }
     } else if (act === 'phone') {
@@ -6404,7 +6482,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (item 1546: and in along behind the low stool to the till's chair, up onto it, down off it and out again (tillTight))
       const gvH = giving.current, squeeze = Math.hypot(gvH.x, gvH.z) > GIVE_SQUEEZE || Math.hypot(gvH.wantX, gvH.wantZ) > GIVE_SQUEEZE || suck.current.at > SUCK_HANDS || passSuck.current.at > SUCK_HANDS
         || (!sat && !!tr && tillTight(tr, bd.phase, s.x, s.z))
-      atGates(gh, pw[0] * s.x + pw[4] * s.y + pw[8] * s.z + pw[12], pw[2] * s.x + pw[6] * s.y + pw[10] * s.z + pw[14], rx / rl, rz / rl, hang, dt, going, before, squeeze)
+      // (item 1950: and walked by the keys, or left there by them, by anything at his sides: and his waddle held)
+      const wx = pw[0] * s.x + pw[4] * s.y + pw[8] * s.z + pw[12], wz = pw[2] * s.x + pw[6] * s.y + pw[10] * s.z + pw[14]
+      const beside = (driving || !!away.current?.keys) && !carry.current ? byHands(wx, wz, rx / rl, rz / rl) : HAND_ROOM, narrow = beside < HAND_ROOM
+      atGates(gh, wx, wz, rx / rl, rz / rl, hang, dt, going, before, squeeze || narrow, narrow)
+      if (beside < HAND_SNUG) gh.snug = 1
       if (hang) { drawIn(gh, true, R); drawIn(gh, false, L) }
     }
     // (the palms to their heights at the fire: eased there in the world, and held there whatever his lean (leaning in, his body tips his
@@ -6883,7 +6965,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   /** (item 635) whether he can be taken up just now: up and about at his round, not mid-task (a piece in his hands, tasting, drinking,
    * away from his fire) */
   // (item 652: and on his way back from where he was put, he can be taken up again)
-  const canCarry = useMemo(() => () => !getEdit().on && (bed.current.phase === 'off' || (bed.current.phase === 'back' && !!bed.current.home)) && !OWNER_GRILL.on
+  // (item 1950: nor in his own view: the camera's after him there, and a drag that starts on him, the middle of the picture, turns it round him)
+  const canCarry = useMemo(() => () => !getEdit().on && VIEW_NOW.id !== 'boss' && (bed.current.phase === 'off' || (bed.current.phase === 'back' && !!bed.current.home)) && !OWNER_GRILL.on
     && !OWNER_OUT.on && !BOSS_TASTE.at && !BOSS_DRINK.at && !catTrip.current, [])
   // (item 1635: lying awake, awake: a click has him up)
   const bossHint = useMemo(() => () => (bed.current.phase === 'sleep' && BOSS_RESTLESS.now ? pick3('睡不著｜按一下叫他起來', '眠れない｜クリックで起こす', "Can't sleep | click to get him up")
@@ -7073,9 +7156,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         <mesh geometry={BAG_ZIP_GEO} material={BAG_ZIP_MAT} position={[0, BAG_H + 0.0006, BAG_ZIP_Z]} />
         <mesh geometry={BAG_TAG_GEO} material={BAG_TAG_MAT} position={[BAG_W * 0.24, BAG_H + 0.0006, BAG_TAG_Z]} />
       </group>
-      <group ref={wadsRef} name="boss-till-money">
-        {NOTE_KS.map((k) => <group key={k} userData={{ k }} visible={false}><NoteStack kind={k} n={1} /></group>)}
-        {COIN_KS.map((k) => <group key={k} userData={{ k }} visible={false}><CoinStack kind={k} n={2} /></group>)}
+      <group ref={wadsRef} name="boss-till-money" visible={false}>
+        <mesh raycast={NO_RAY} castShadow />
       </group>
       {/* (item 1204: the sardine he takes out to a cat at the door, hanging from his hand: hidden till he takes it off his table) */}
       {catFish && <primitive object={catFish} />}
@@ -7088,16 +7170,25 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       <FigureHit title={bossName} hint={bossHint} cursor={bossCursor} grabbable={canCarry} onPointerDown={(e) => {
         if ((e.nativeEvent as PointerEvent).button !== 0 || getEdit().on) return
         e.stopPropagation()
-        if (bed.current.phase === 'sleep') { if (BOSS_RESTLESS.now) heardUp(); else poke(); return }
-        if (bed.current.phase === 'awake') { callUp(); return }
+        const woken = () => {
+          if (bed.current.phase === 'sleep') { if (BOSS_RESTLESS.now) heardUp(); else poke() }
+          else if (bed.current.phase === 'awake') callUp()
+          else return false
+          return true
+        }
+        // (item 1950: in his own view a click does it, as it's let go: a drag that starts on him turns the camera round him)
+        if (VIEW_NOW.id === 'boss') { tapped(e.nativeEvent, woken); return }
+        if (woken()) return
         if (canCarry()) takeUp(e.nativeEvent.clientX, e.nativeEvent.clientY, e.nativeEvent.target as HTMLElement | null, e.point.y)
       }} />
       {/* (what he's muttering, over his head; item 1797: off the screen, on its edge his way (scene/interact/edgeAnchor), behind the camera
           too (drei hid it there), brought in from it (StaffWords' spreadBubbles)) */}
       {say && !getEdit().on && (
-        <Html position={[0, 1.42, 0]} center zIndexRange={zr(20, 10)} style={NO_POINTER} calculatePosition={edgeAnchor} onOcclude={stayShown}>
-          <div className="g3-label" ref={floatEl}><span key={say.key} className="g3-bubble g3-say boss-say"><b className="say-who">{SPEAKERS.get('owner') ?? '老闆'}</b><Typed text={say.text} pace={sayPace} /></span></div>
-        </Html>
+        <Hung usual={1.42}>
+          <Html center zIndexRange={zr(20, 10)} style={NO_POINTER} calculatePosition={edgeAnchor} onOcclude={stayShown}>
+            <div className="g3-label" ref={floatEl}><span key={say.key} className="g3-bubble g3-say boss-say"><b className="say-who">{SPEAKERS.get('owner') ?? '老闆'}</b><Typed text={say.text} pace={sayPace} /></span></div>
+          </Html>
+        </Hung>
       )}
       {gulu > 0 && !getEdit().on && (
         <Html position={[0.18, 1.2, 0]} center zIndexRange={zr(20, 10)} style={NO_POINTER}>

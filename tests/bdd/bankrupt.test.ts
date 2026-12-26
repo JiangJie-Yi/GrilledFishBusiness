@@ -5,7 +5,7 @@ import { BANKRUPT_AT, CAPITAL, SHOP_COST, bankrupt, savingsOf, warningsDue } fro
 feature('存款跌到 -10 萬就收店（店主 2026-11-17：「存款-10w就直接收店」）', () => {
   scenario('還沒到 -10 萬照常營業', ({ then, and }) => {
     then('存款 -99,999：還開著', () => { expect(bankrupt(-99_999)).toBe(false) })
-    and('開店後手上的 20 萬：離收店還很遠', () => { expect(bankrupt(CAPITAL - SHOP_COST)).toBe(false); expect(CAPITAL - SHOP_COST - BANKRUPT_AT).toBe(300_000) })
+    and('開店後手上的 90 萬：離收店還很遠', () => { expect(bankrupt(CAPITAL - SHOP_COST)).toBe(false); expect(CAPITAL - SHOP_COST - BANKRUPT_AT).toBe(1_000_000) })
   })
   scenario('到 -10 萬就收店', ({ then, and }) => {
     then('存款 -100,000：收店', () => { expect(BANKRUPT_AT).toBe(-100_000); expect(bankrupt(-100_000)).toBe(true) })

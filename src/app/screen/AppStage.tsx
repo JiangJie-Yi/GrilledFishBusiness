@@ -12,7 +12,8 @@ import { Fullness } from '@/ui/hud/Fullness'
 import { FULL_KCAL } from '@/app/dishes'
 import { tl, UI, nameIn } from '@/data/i18n'
 import { CashChip } from '@/ui/hud/CashChip'
-import { TILL_FLOAT, drawerTotal } from '@/game/money/till'
+import { drawerTotal, drawerWorth, floatOf } from '@/game/money/till'
+import { cashText } from '@/data/cash'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
 import { askStartOver } from '@/ui/panels/StartOver'
 import { Notebook } from '@/ui/panels/Notebook'
@@ -55,8 +56,8 @@ import type { SkyPart } from '@/app/domains/sky'
 import type { StagePart } from '@/app/domains/stage'
 import { money } from '@/data/currency'
 
-/** (item 1614) the till's float all told, as its chip's title says it (16,660: it stays in the drawer for change) */
-const FLOAT_TEXT = drawerTotal(TILL_FLOAT).toLocaleString('en-US')
+/** (item 1614) the till's float all told, as its chip's title says it (it stays in the drawer for change); item 1978, in the money shown */
+const floatText = () => cashText(drawerTotal(floatOf()))
 
 export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, tastingPart, panelsPart, guidePart, dayLogPart, shopDayPart, staffPart, guestsPart, ownerTillPart, menuPart, chefPart, chatLogPart, skyPart, stagePart }: { chatCore: ChatCore; viewCore: ViewCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; tastingPart: TastingPart; panelsPart: PanelsPart; guidePart: GuidePart; dayLogPart: DayLogPart; shopDayPart: ShopDayPart; staffPart: StaffPart; guestsPart: GuestsPart; ownerTillPart: OwnerTillPart; menuPart: MenuPart; chefPart: ChefPart; chatLogPart: ChatLogPart; skyPart: SkyPart; stagePart: StagePart }) {
   const { chat, lang, notice, say } = chatCore
@@ -114,12 +115,30 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             out of the way, and the buttons under them move up into the room left) */}
         {showFire && <FireControl onAdd={() => addCharcoal(COAL_BRIDGE.place ? COAL_BRIDGE.place() : undefined)} lang={lang} byHand={hand} />}
         {showFull && <Fullness kcal={kcal} full={FULL_KCAL} lang={lang} rating={rating.n ? rating.sum / rating.n : null} lastTry={lastTry} />}
-        {/* (item 748: in his eyes, how to walk him: the keys) */}
+        {/* (item 748: in his view, how to walk him: the keys; item 1950: from behind him by the picture, pushed in to his own eyes by where he
+            faces: which of the two, app/bossView says on the page, styles/stage-controls shows, a while each) */}
         {showFull && !editOn && (
           <div className="boss-keys" aria-label={tl(lang, '操作', '操作', 'Keys')}>
-            <kbd>W</kbd><kbd>S</kbd><span>{tl(lang, '前進後退', '前後に歩く', 'walk')}</span>
-            <kbd>A</kbd><kbd>D</kbd><span>{tl(lang, '轉身', '向きを変える', 'turn')}</span>
-            <kbd className="wide">{tl(lang, '空白', 'スペース', 'Space')}</kbd><span>{tl(lang, '跳', 'ジャンプ', 'jump')}</span>
+            <div className="boss-keys-set is-behind">
+              <div className="boss-keys-row">
+                <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>{tl(lang, '走動', '歩く', 'walk')}</span>
+                <kbd className="wide">{tl(lang, '空白', 'スペース', 'Space')}</kbd><span>{tl(lang, '跳', 'ジャンプ', 'jump')}</span>
+              </div>
+              <div className="boss-keys-row">
+                <kbd className="wide">{tl(lang, '拖曳', 'ドラッグ', 'Drag')}</kbd><span>{tl(lang, '繞著看', '見回す', 'look round')}</span>
+                <kbd className="wide">{tl(lang, '滾輪', 'ホイール', 'Wheel')}</kbd><span>{tl(lang, '遠近', '遠近', 'nearer, further')}</span>
+              </div>
+            </div>
+            <div className="boss-keys-set is-eyes">
+              <div className="boss-keys-row">
+                <kbd>W</kbd><kbd>S</kbd><span>{tl(lang, '前進後退', '前後に歩く', 'walk')}</span>
+                <kbd>A</kbd><kbd>D</kbd><span>{tl(lang, '轉身', '向きを変える', 'turn')}</span>
+              </div>
+              <div className="boss-keys-row">
+                <kbd className="wide">{tl(lang, '空白', 'スペース', 'Space')}</kbd><span>{tl(lang, '跳', 'ジャンプ', 'jump')}</span>
+                <kbd className="wide">{tl(lang, '滾輪', 'ホイール', 'Wheel')}</kbd><span>{tl(lang, '退到背後', '後ろへ下がる', 'back behind him')}</span>
+              </div>
+            </div>
           </div>
         )}
         {/* (on a wide screen 經營 and 自動營運 are round buttons in the row top right, and the cash stands on its own here, where 經營 was:
@@ -130,13 +149,13 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
         <StampCards lang={lang} />
         {/* (counting up as money comes in, what came in floating out of it: item 209) */}
         {/* (item 1614, the owner's 「老闆說營業額還不錯，但財務是赤字」: the two side by side read as one sum, the till's 17,557 against the cash's
-            -10,948, 16,660 of it the float kept in the drawer for change: each says what it holds and what it leaves out) */}
+            -10,948, the float in it, kept in the drawer for change: each says what it holds and what it leaves out) */}
         <CashChip cash={cash} open={!!office} onClick={openLedger} lang={lang}
           title={tl(lang, '現金（不含收銀機裡的錢；點一下看帳簿，再點一下關上）', '現金（レジの中のお金は含まない。クリックで帳簿、もう一度で閉じる）', "Cash (not counting the till's; click for the ledger, again to close it)")}
           tillRead={tillSum} tillOpen={tillOpen} onTill={toggleTill}
-          tillTitle={tl(lang, `收銀機裡的錢，含找零 ${money(FLOAT_TEXT)}（點一下打開收銀機；取出來或老闆收店時收起來，才算進現金）`,
-            `レジの中のお金、釣り銭 ${money(FLOAT_TEXT)} を含む（クリックでレジを開く。取り出すか、閉店後に店主が回収すると現金に入る）`,
-            `The money in the till, ${money(FLOAT_TEXT)} of it change (click to open it; it's cash once taken out, or taken up by the owner after closing)`)} />
+          tillTitle={tl(lang, `收銀機裡的錢，含找零 ${floatText()}（點一下打開收銀機；取出來或老闆收店時收起來，才算進現金）`,
+            `レジの中のお金、釣り銭 ${floatText()} を含む（クリックでレジを開く。取り出すか、閉店後に店主が回収すると現金に入る）`,
+            `The money in the till, ${floatText()} of it change (click to open it; it's cash once taken out, or taken up by the owner after closing)`)} />
         <button type="button" className="office-toggle" onClick={() => setOffice((o) => (o ? null : 'book'))} aria-expanded={!!office}
           aria-label={tl(lang, '經營', '経営', 'Office')} title={tl(lang, '經營（廚房・人事・帳簿）', '開発ノート・人事・帳簿', 'Office (kitchen · staff · ledger)')}>
           <svg className="office-icon" viewBox="0 0 28 28" aria-hidden="true">
@@ -172,7 +191,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
                 <p><span>{tl(lang, '收銀機取款', 'レジから取り出し', 'Taken from till')}</span><b className="money">+{Math.round(ledger.till ?? 0).toLocaleString()}</b></p>
                 {/* (and what's in its drawer, the float and the cash customers' bills, not in the cash till it's taken out (item 195)) */}
                 <p><span>{tl(lang, '收銀機裡（還沒取出）', 'レジの中（未回収）', 'In the till, not taken')}</span>
-                  <b className="money">{Math.round(drawerTotal(TILL_CASH.drawer)).toLocaleString()}</b></p>
+                  <b className="money">{drawerWorth(TILL_CASH.drawer).toLocaleString()}</b></p>
                 <p><span>{tl(lang, '供品費用', 'お供え', 'Offerings')}</span><b className="money">−{Math.round(ledger.offering ?? 0).toLocaleString()}</b></p>
                 <p><span>{tl(lang, '宣傳費（買評價）', '宣伝費（クチコミ）', 'Promotion (reviews)')}</span><b className="money">−{Math.round(ledger.promo ?? 0).toLocaleString()}</b></p>
                 {/* (item 696: what's gone on gifts for the staff; item 1679, their dinners out and trips with it) */}
@@ -279,7 +298,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
         {/* the views: the grill's own, the whole shop, and each part of it (data/views); the one chosen again glides back to it */}
         {viewMenu && (
           <ul className="view-menu" role="menu">
-            {VIEW_SPOTS.map((v, i) => (
+            {VIEW_SPOTS.map((v, i) => !v.aside && (
               <li key={v.id}>
                 <button type="button" role="menuitemradio" aria-checked={view === v.id} className={view === v.id ? 'is-on' : ''}
                   onClick={() => goView(v.id)} title={v.about[lang]}>

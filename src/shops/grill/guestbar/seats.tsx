@@ -77,6 +77,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   wcPast?: boolean
   /** done eating, a tissue to their mouth a moment before they get up (the owner's): since when */
   wipeAt?: number
+  /** (item 1979) their mouth wiped, something for the owner held out to him over the bar (guestbar/parcelGift) */
+  gave?: boolean
   /** (item 1565) minded to get up (for the fridge, the toilet, or away in a huff) and waiting for their chopsticks to be laid down on the rest
    * first: up with them in hand, the pair had gone back onto the rest at once as they stood */
   upFor?: 'fridge' | 'wc' | 'leave' | 'water'

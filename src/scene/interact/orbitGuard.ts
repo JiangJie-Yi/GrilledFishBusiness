@@ -35,6 +35,19 @@ export const LET_GO_PX = 6
  * controls (a carry that took the press turned them off first), moved `moved` px from where it was pressed */
 export const letsGo = (p: { fixed: boolean; follow: boolean; taken: boolean; moved: number }) => p.fixed && !p.follow && p.taken && p.moved >= LET_GO_PX
 
+/** (item 1950) `then` as the press `e` is let go, if it was a click, not the beginning of a drag */
+export function tapped(e: PointerEvent, then: () => void) {
+  const { clientX, clientY, pointerId } = e
+  const off = () => { window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', off, true) }
+  const up = (u: PointerEvent) => {
+    if (u.pointerId !== pointerId) return
+    off()
+    if (Math.hypot(u.clientX - clientX, u.clientY - clientY) < LET_GO_PX) then()
+  }
+  window.addEventListener('pointerup', up, true)
+  window.addEventListener('pointercancel', off, true)
+}
+
 /** where the orbit's pivot may be slid to by hand (world units): over the shop's plot, a metre round its outline (data/views' SHOP_OUTLINE:
  * its corners, walls' and roofs' tops), from its ground to its highest roof */
 export const PAN_BOX = (() => {

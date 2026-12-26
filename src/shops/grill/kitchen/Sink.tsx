@@ -81,6 +81,8 @@ function sinkMat(src: THREE.MeshStandardMaterial) {
     else if (METAL.test(src.name)) {
       // (item 1955: the draining rack's tray and cup by their picture: brushed, darker where the rack keeps the light off them. Plain, they shone white as enamel)
       const g = new THREE.MeshStandardMaterial({ color: src.color.clone(), map: src.map ?? null, metalness: 0.85, roughness: Math.max(0.22, src.roughness), envMapIntensity: 0.9 })
+      // (and a quarter of the usual glow under the pointer (hoverGlow's glowK): at the whole of it the tray was one flat yellow sheet; its wires light as ever)
+      if (src.name === 'SinkTraySteel') g.userData.glowK = 0.25
       reflectStudio(g)
       t = g
     } else if (src.name === 'SinkBinSteel' || src.name === 'SinkBinResin') {

@@ -6,14 +6,16 @@ import { inkModel } from '@/scene/render/inkHull'
 import { colourVertices, homeCopy, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { setTip } from '@/scene/interact/hoverTip'
 import { HOVER } from '@/scene/interact/hoverGlow'
-import { DEPTS, newRegister, pressKey, REG_MODES, REG_TAG_TEXT, regFigure, setMode, settle, turnDrawerKey, type Receipt, type RegKey } from '@/game/money/register'
+import { DEPTS, linesIn, newRegister, pressKey, recount, REG_MODES, REG_TAG_TEXT, setMode, setPrice, settle, turnDrawerKey, type Receipt, type RegKey } from '@/game/money/register'
+import { cashText } from '@/data/cash'
+import { onCurrency } from '@/data/currency'
+import { replaces } from '@/scene/kit/hot'
 import { keyHelp } from '@/data/registerKeys'
 import type { Lang } from '@/data/i18n'
 import { payTimes } from '@/game/money/till'
 import { RUNG_K, rungLines } from '@/game/money/invoice'
 import { POINTER_HINT, TILL_STATE } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
-import { coinRollMats, type CoinKind } from './Cash'
 import { slipOff } from './paying'
 import { dateAt } from '@/game/world/clock'
 import { getClock } from '@/ui/kit/clockStore'
@@ -26,7 +28,7 @@ import { noiseBuffer } from '@/shops/grill/sounds/noiseBank'
  */
 const REGISTER_URL = import.meta.env.BASE_URL + 'models/register.glb'
 /** the parts too small or too flat for an ink line: the lettering, the windows, the slots, and the keys */
-const REG_UNINKED = /^(Key(Cap|Face)_|Reg(DrawerKey|BillArm|BillHinge|BillRoller|CoinRoll|Mode|Maker|PaperMark|DrawerLabelText|DisplayWindow|CustWindow|PaperSlot|MediaSlot|Keyway|CardSlot|Socket|CaseInside))/
+const REG_UNINKED = /^(Key(Cap|Face)_|Reg(DrawerKey|BillArm|BillHinge|BillRoller|Mode|Maker|PaperMark|DrawerLabelText|DisplayWindow|CustWindow|PaperSlot|MediaSlot|Keyway|CardSlot|Socket|CaseInside))/
 /** where the mode lock's key points for each mode (degrees, from straight away from the operator, toward their left) */
 const MODE_ANGLE: Record<string, number> = { OFF: -60, REG: -20, X: 20, Z: 60 }
 /** how far a key goes down when pressed (the register's own units) */
@@ -44,6 +46,8 @@ export const REGISTER = {
   rattleAt: -1e9,
 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __register?: typeof REGISTER }).__register = REGISTER
+// (item 1978: another currency picked, it counts in that)
+replaces(import.meta.hot, onCurrency(() => { REGISTER.state = recount(REGISTER.state) }))
 
 /** whether a customer's paying on the register: cash (item 1409, the owner's 「收銀機跟平板是不同的」「如果是刷卡是僅有平版區」: a card's taken on the
  * tablet, the register's keys and displays left as they are) */
@@ -68,9 +72,6 @@ export function rattle() {
  */
 function realFinish(src: THREE.MeshStandardMaterial): THREE.Material {
   const n = src.name
-  // (the coin rolls in the drawer: their sides and ends painted as the money is)
-  const roll = /^RegRoll(Wrap|End)(\d+)$/.exec(n)
-  if (roll) { const m = coinRollMats(Number(roll[2]) as CoinKind); return roll[1] === 'Wrap' ? m.wrap : m.end }
   // (all its lettering: one picture on a quad each (blender/register.py's PRINT), a hair toward the eye so it never fights what it's on)
   // (blended, not cut out by its alpha: tried (item 574's till region), the keys' fine letters broke up into specks a step away, their small
   // mips' alpha under the cut)
@@ -84,8 +85,8 @@ function realFinish(src: THREE.MeshStandardMaterial): THREE.Material {
 }
 let regModel: { body: THREE.Object3D; drawer: THREE.Object3D; keys: THREE.Object3D; keyList: THREE.Object3D[]; keyHome: ReturnType<typeof homeCopy>
   modeKey: THREE.Object3D; drawerKey: THREE.Object3D; solid: THREE.Mesh[]; inner: THREE.Object3D[] } | null = null
-/** what's inside the drawer, behind its front: the tray, the insert, the coin rolls, the notes' rollers and weights */
-const DRAWER_INNER = /^Reg(Tray|Roll|Coin|Bill|Insert)/
+/** what's inside the drawer, behind its front: the tray, the insert, the notes' rollers and weights */
+const DRAWER_INNER = /^Reg(Tray|Bill|Insert)/
 export function useRegisterModel() {
   const gltf = useGLTF(REGISTER_URL) as unknown as { scene: THREE.Group }
   if (regModel) return regModel
@@ -170,10 +171,6 @@ export function useRegisterModel() {
   drawer.add(inside)
   drawer.updateMatrixWorld(true)
   for (const o of [...drawer.children]) if (DRAWER_INNER.test(o.name)) inside.attach(o)
-  // (no coin rolls (棒金) in the drawer (item 204, the owner's: 「棒金可以不用」): the model's taken out of it)
-  const rollsOut: THREE.Object3D[] = []
-  inside.traverse((o) => { if (/^RegCoinRoll\d+$/.test(o.name)) rollsOut.push(o) })
-  for (const o of rollsOut) o.removeFromParent()
   mergeByMaterial(inside)
   mergeByMaterial(drawer, (o) => o === inside || o.name === 'RegDrawerKey')
   // (item 1830: the two keys' own ink line, finer than the register's: a click turns them, and anything a click works has one)
@@ -379,20 +376,20 @@ export function drawReceipt(r: Receipt | null): number {
       y += bold ? 15 : 13
     }
     rule()
-    for (const l of r.lines) row(l.qty > 1 ? `${l.label} ×${l.qty}` : l.label, `¥${regFigure(l.amount)}`)
+    for (const l of r.lines) row(l.qty > 1 ? `${l.label} ×${l.qty}` : l.label, cashText(l.amount, r.cur))
     if (r.kind === 'CASH' || r.kind === 'CHECK' || r.kind === 'CHARGE') {
       if (r.lines.length) rule()
-      row('合計', `¥${regFigure(r.total)}`, true)
-      row('(内消費税 10%', `¥${regFigure(r.tax)})`)
+      row('合計', cashText(r.total, r.cur), true)
+      row('(内消費税 10%', `${cashText(r.tax, r.cur)})`)
       if (r.kind === 'CASH') {
-        row('お預り', `¥${regFigure(r.tender)}`)
-        row('お釣り', `¥${regFigure(r.change)}`, true)
+        row('お預り', cashText(r.tender, r.cur))
+        row('お釣り', cashText(r.change, r.cur), true)
       }
     } else if (r.kind === 'RA' || r.kind === 'PO') {
-      row(r.kind === 'RA' ? '入金' : '出金', `¥${regFigure(r.total)}`, true)
+      row(r.kind === 'RA' ? '入金' : '出金', cashText(r.total, r.cur), true)
     } else if (r.kind === 'X' || r.kind === 'Z') {
-      row('売上', `¥${regFigure(r.total)}`, true)
-      row('(内消費税', `¥${regFigure(r.tax)})`)
+      row('売上', cashText(r.total, r.cur), true)
+      row('(内消費税', `${cashText(r.tax, r.cur)})`)
     }
     y += 4
     g.textAlign = 'center'
@@ -476,8 +473,8 @@ export function RegisterKeys({ lang }: { lang: Lang }) {
       if (pk < keyAt && k >= keyAt) {
         REGISTER.pressed.set('CASH', now)
         beep('ok')
-        // (the sale's settled, the day's takings counted)
-        const lines = parts.map((amount, i) => ({ label: i < TILL_STATE.items ? DEPTS[0].name : DEPTS[1].name, amount, qty: 1 }))
+        // (the sale's settled, the day's takings counted; item 1978: in the money it's paid in)
+        const lines = linesIn(parts).map((amount, i) => ({ label: i < TILL_STATE.items ? DEPTS[0].name : DEPTS[1].name, amount, qty: 1 }))
         REGISTER.state = settle(REGISTER.state.mode === 'REG' ? REGISTER.state : setMode(REGISTER.state, 'REG'), lines, TILL_STATE.tender, 'CASH', dateAt(getClock())).state
         // (the cashier unlocks the drawer to take the money: the key's turned upright; the bill goes into it (GuestBar3D, bar's payIn))
         if (REGISTER.state.drawerLocked) REGISTER.state = turnDrawerKey(REGISTER.state)
@@ -572,7 +569,8 @@ export function turnKey() {
 /** the room's name tag (the paper one by the pointer) for a key of the register: its name, and what it does */
 export function showKeyTip(id: string | null, lang: Lang) {
   if (!id) { setTip(null); return }
-  const text = keyHelp(id, lang, /^D\d$/.test(id) ? DEPTS[Number(id[1]) - 1] : undefined)
+  const dept = /^D\d$/.test(id) ? DEPTS[Number(id[1]) - 1] : undefined
+  const text = keyHelp(id, lang, dept && { name: dept.name, price: cashText(setPrice(dept.price)) })
   const m = /^(.+?)(?:：|: )(.+)$/.exec(text)
   setTip(m ? { title: m[1], hint: m[2] } : { title: text, hint: '' })
 }
