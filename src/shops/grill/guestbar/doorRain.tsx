@@ -8,12 +8,14 @@ import {
   CANOPY_DRY, CANOPY_WET, LAND_ODDS, STREAKS, canopyOver, landSize, raisesDust, rimDrips, stepDrops, stepHop, stepRing, streakLit, streakLong, streakPace, streakShare, streakWide,
   type Canopy,
 } from '@/game/world/rainLook'
-import { HITS, RIBS, beadsOf, eavesOf, hopOf, layFace, liftOff, overThem, rainMap, ribAngle, ringOf, runsOf, squareAt, type Eave, type Rained } from '@/game/world/rainHit'
+import { HITS, RIBS, beadsOf, eavesOf, hopOf, layFace, liftOff, overThem, patterOf, rainMap, ribAngle, ringOf, runsOf, squareAt, type Eave, type Rained } from '@/game/world/rainHit'
+import { PATTERED, rainPatter } from '@/shops/grill/sounds/rainPatter'
+import { heard } from '@/scene/interact/sfx'
 import { HEADS_OUT, KASAS_UP, OPEN_DROP, OPEN_R, useKasa } from '@/scene/people/rainGear3D'
 import { inWater } from '@/game/world/puddles'
 import { DOOR_ZONE } from '@/game/world/slideDoor'
 import { SHELTER } from '@/game/staff/rainTrip'
-import { RAIN_NOW, FACADE_DROP } from './shopFront'
+import { DOOR_OPEN, RAIN_NOW, FACADE_DROP } from './shopFront'
 import { GROUND_WET, STREET_PLAN, WATER_GROUND } from './ground'
 import { FILM, ThingFilm, canopyFilm, filmOver, type FilmKind } from './rainFilm'
 import { BAMBOO_X, FLASHING_Z, frontDrips, roofTopAt } from './roofShape'
@@ -77,6 +79,16 @@ const THINGS: readonly { id: string; on: FilmKind; round?: boolean }[] = [
 const OVER = rainMap([AREA.x[0] - 0.1, 1.5], [0.4, 1.86], 0.04)
 // (and how wet it looks (`look`), its film there or put away (`shown`), how long it's stood still (s))
 const RUNS: { eaves: Eave[]; area: number; wet: number; look: number; shown: number; still: number }[] = THINGS.map(() => ({ eaves: [], area: 0, wet: 0, look: 0, shown: 0, still: 0 }))
+// ---- (item 1929, 「雨滴打在雨衣、傘或著人身上的時候都會有不同的感覺」) and heard coming down on them, close by (sounds/rainPatter): each kind as loud as the nearest of it is
+/** (s) how often that's looked at; what's left of it in the shop, the door shut and slid open */
+const HEAR_S = 0.1, INDOORS = 0.12, BY_DOOR = 0.5
+const EAR = new THREE.Vector3(), HEARD = new THREE.Vector3(), NEAREST = PATTERED.map((on) => ({ on, loud: 0, x: 0, y: 0, z: 0 }))
+const nearer = (on: Rained, k: number, x: number, y: number, z: number) => {
+  const n = NEAREST.find((n) => n.on === on)
+  if (!n) return
+  const loud = patterOf(on, k, Math.hypot(x - EAR.x, y - EAR.y, z - EAR.z))
+  if (loud > n.loud) { n.loud = loud; n.x = x; n.y = y; n.z = z }
+}
 /** (s) how long it takes to be wet enough to run off them, and how long they go on dripping, less and less, once it's stopped */
 const THING_WET = 2.5, THING_DRY = 30
 /** (s) and how long till they look wet through in the hardest rain, and dry again after it */
@@ -511,14 +523,14 @@ export const DoorRain = memo(function DoorRain() {
     const sp = Array.from({ length: ALL }, () => ({ x: 0, y: 0, z: 0, r: 1, t: 1 }))
     // (where the drops end: measured as a shower starts and again while it rains, a place a frame (`landing`: the next one, all done at
     // COLS.length), onto `targets`)
-    // (item 1929: the wet over what stands there, and over the umbrellas (KasaFilm))
+    // (item 1929: the wet over what stands there, and over the umbrellas (KasaFilm); the rain heard on them, and how long till it's listened to again)
     const film = new ThingFilm(THINGS.map((t) => t.on)), wet: KasaWet = { kasas: null }
-    return { streaks, drops, splashes, st, cl, dr, sp, rim, caps, heads, film, wet, overAgain: 0, looked: false, laying: THINGS.length, inv: new THREE.Matrix4(), m4: new THREE.Matrix4(), col: new THREE.Color(), sky: '', landing: COLS.length, landAgain: 0, targets: [] as THREE.Object3D[], shear: new THREE.Matrix4(), next: 0, at: new THREE.Vector3(), heel: new THREE.Vector3(), back: new THREE.Vector3() }
+    return { streaks, drops, splashes, st, cl, dr, sp, rim, caps, heads, film, wet, patter: rainPatter(), hear: 0, overAgain: 0, looked: false, laying: THINGS.length, inv: new THREE.Matrix4(), m4: new THREE.Matrix4(), col: new THREE.Color(), sky: '', landing: COLS.length, landAgain: 0, targets: [] as THREE.Object3D[], shear: new THREE.Matrix4(), next: 0, at: new THREE.Vector3(), heel: new THREE.Vector3(), back: new THREE.Vector3() }
   }, [])
   const group = useRef<THREE.Group>(null)
   useEffect(() => {
     warmLater(new THREE.Mesh(made.film.geometry, made.film.mesh.material))
-    return () => { for (const m of [made.streaks, made.drops, made.splashes, made.film]) m.dispose() }
+    return () => { made.patter.stop(); for (const m of [made.streaks, made.drops, made.splashes, made.film]) m.dispose() }
   }, [made])
   // (item 1821: a foot down out there on wet ground: no dust off it; while it rains on it (not under the eave), a ring where it came down (a
   // puddle's water has its own: ground.tsx's) and a drop or a few hopping up behind it, fanned out; less at a walk than at a run)
@@ -552,7 +564,7 @@ export const DoorRain = memo(function DoorRain() {
     }
     return () => { FLUNG.at = null }
   }, [made])
-  useFrame((_, dtRaw) => {
+  useFrame(({ camera }, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05), k = RAIN_NOW.k
     const { streaks, drops, splashes, st, cl, dr, sp, rim, caps, heads, m4, col } = made
     // (the streaks while it rains; the drips while there's water to come off the roof, a while after it's stopped as well)
@@ -586,6 +598,7 @@ export const DoorRain = memo(function DoorRain() {
     streaks.visible = on
     drops.visible = on || runs || anyDrop
     splashes.visible = on || anySplash
+    if (!on) made.patter.stop()
     if (!on && !runs && !anySplash && !anyDrop) return
     STREAK_MAT.opacity = streakLit(k)
     // (the streaks: as many shown as it's raining hard; each falling, and from the top again, somewhere new, once it's reached the ground or
@@ -661,6 +674,18 @@ export const DoorRain = memo(function DoorRain() {
           letGo(rim, c.x + Math.sin(a) * d, c.y - c.drop * rnd(0.55, 1), c.z + Math.cos(a) * d, 0.2, 0, 0, 0.7, 0.8)
         }
       }
+    }
+    // (item 1929: heard on them, close by: the nearest of each kind out in it; in the shop only what comes in by the door)
+    made.hear -= dt
+    if (on && g && made.hear <= 0) {
+      made.hear = HEAR_S
+      camera.getWorldPosition(EAR).applyMatrix4(made.inv.copy(g.matrixWorld).invert())
+      for (const q of NEAREST) q.loud = 0
+      for (let i = 0; i < THINGS.length; i++) { const e = RUNS[i].eaves; if (e.length) { const q = e[e.length >> 1]; nearer(THINGS[i].on, k, q.x, q.y, q.z) } }
+      for (let j = 0; j < up; j++) { const c = caps[j]; if (c.z > EAVE.z - 0.1 || c.x < EAVE.x[0] || c.x > EAVE.x[1]) nearer('cloth', k, c.x, c.y, c.z) }
+      for (let j = 0; j < out; j++) if (heads[j].on === 'vinyl') nearer('vinyl', k, heads[j].x, heads[j].y, heads[j].z)
+      const through = EAR.z > DOOR_ZONE.line ? 1 : INDOORS + (BY_DOOR - INDOORS) * DOOR_OPEN.k
+      for (const q of NEAREST) made.patter.set(q.on, q.loud * through, q.loud > 0 ? heard(HEARD.set(q.x, q.y, q.z).applyMatrix4(g.matrixWorld)).pan : 0)
     }
     for (let i = 0; i < n; i++) {
       const s = st[i]

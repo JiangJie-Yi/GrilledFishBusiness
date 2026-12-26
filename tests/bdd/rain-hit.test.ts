@@ -1,9 +1,14 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { HITS, RIBS, beadsOf, eavesOf, hopHigh, hopOf, layFace, liftOff, overThem, rainMap, ribAngle, ringOf, runsOf, squareAt, type Rained, type RainMap } from '@/game/world/rainHit'
+import { HITS, PATTER_REACH, RIBS, beadsOf, eavesOf, hopHigh, hopOf, layFace, liftOff, overThem, patterOf, rainMap, ribAngle, ringOf, runsOf, squareAt, type Rained, type RainMap } from '@/game/world/rainHit'
+import { PATTERED, patterWave } from '@/shops/grill/sounds/patterWave'
 
 // (item 1929, the owner's 「撐傘的時候，雨滴打在雨衣、傘或著人身上的時候都會有不同的感覺」「打在這些物件也會有不同變化」)
 const ALL = Object.keys(HITS) as Rained[]
+const rnd = () => { let s = 11; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 } }
+/** how spiky a sound is: 3 for smooth noise, far over it for separate drops; and the middle of its pitches (Hz), by how fast it turns over */
+const spiky = (w: Float32Array) => { let a = 0, b = 0; for (const v of w) { a += v * v; b += v ** 4 } return (b / w.length) / (a / w.length) ** 2 }
+const middle = (w: Float32Array) => { let a = 0, b = 0; for (let i = 1; i < w.length; i++) { a += (w[i] - w[i - 1]) ** 2; b += w[i] ** 2 } return (Math.asin(Math.min(1, Math.sqrt(a / b) / 2)) * 24000) / Math.PI }
 /** how high its beads hop, in the hardest rain, on the whole */
 const high = (on: Rained) => (HITS[on].beads ? hopHigh(hopOf(on, 1, 0.5)) : 0)
 /** a level lid (two triangles), its front `low` lower than its back, on the map as thing `i` */
@@ -114,6 +119,27 @@ feature('雨落在垃圾桶、看板、石燈籠上，不穿過去（第 1929 �
       for (const e of eaves) expect(e.y).toBeGreaterThan(0.55)
       expect(eaves.some((e) => e.x < 0.4) && eaves.some((e) => e.x > 0.9) && eaves.some((e) => e.z < 0.3) && eaves.some((e) => e.z > 0.7)).toBe(true)
     })
+  })
+  scenario('走近了聽得出雨打在什麼上面', ({ given, then, and }) => {
+    given('大雨裡站在每一樣東西旁邊', (w) => { w.near = (on: Rained, k = 1, far = 1) => patterOf(on, k, far) })
+    then('空心的桶蓋最響，再來是傘布，雨衣與木板小聲，石頭幾乎聽不到', ({ near }) => {
+      const order = (['plastic', 'cloth', 'vinyl', 'wood', 'stone'] as Rained[]).map((on) => near(on))
+      expect([...order].sort((a, b) => b - a)).toEqual(order)
+      expect(near('stone')).toBeLessThan(0.2)
+    })
+    and('打在頭髮與衣服上沒有聲音，直接被吸進去', ({ near }) => expect(near('bare')).toBe(0))
+    and('雨小就小聲，走遠就聽不到（看整間店的時候不會一直滴答響）', ({ near }) => {
+      expect(near('cloth', 0.2)).toBeLessThan(0.4 * near('cloth'))
+      expect(near('plastic', 1, PATTER_REACH)).toBe(0)
+      expect(near('plastic', 1, 24)).toBe(0)
+    })
+    and('桶蓋是低的咚咚聲，傘布悶一點，雨衣是細脆的滴答聲', () => {
+      const pitch = (on: Rained) => middle(patterWave(on, 24000, 2, rnd()))
+      expect(pitch('plastic')).toBeLessThan(0.6 * pitch('cloth'))
+      expect(pitch('cloth')).toBeLessThan(0.7 * pitch('vinyl'))
+    })
+    and('每一種都是一滴一滴分開的，不是一片沙沙聲', () => { for (const on of PATTERED) expect(spiky(patterWave(on, 24000, 2, rnd())), on).toBeGreaterThan(6) })
+    and('接回開頭時沒有跳一下', () => { for (const on of PATTERED) { const w = patterWave(on, 24000, 2, rnd()); expect(Math.abs(w[0] - w[w.length - 1]), on).toBeLessThan(0.35) } })
   })
   scenario('人也是：雨停在頭頂與肩膀的高度，不穿過去', ({ then }) => {
     then('正上方最高，越往外越低，超出身體就照樣落地', () => {

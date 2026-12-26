@@ -43,6 +43,13 @@ export const hopHigh = (v: number, gravity = 19.6) => (v * v) / (2 * gravity)
 export const ringOf = (on: Rained, k: number) => HITS[on].ring * landSize(k)
 /** how many drops a second run off something `area` square units of which the rain's on, as wet as it is */
 export const runsOf = (on: Rained, area: number, wet: number) => HITS[on].runs * area * clamp(wet)
+/** how loudly it's heard landing on each, close by, in the hardest rain (0..1): a hollow lid the loudest, as a drum is; then cloth stretched on its ribs; vinyl's
+ * crackle and a board's dull taps under those; granite's hardly there, and on hair and clothes nothing, it soaks in */
+export const PATTERS: Readonly<Record<Rained, number>> = { plastic: 1, cloth: 0.85, vinyl: 0.5, wood: 0.45, stone: 0.18, bare: 0 }
+/** how far off it's still heard (the doorway's units): by those out there with it, not in the views of the whole shop */
+export const PATTER_REACH = 9
+/** how loud that is `far` off, it raining `k` hard */
+export const patterOf = (on: Rained, k: number, far: number) => PATTERS[on] * clamp(k) ** 0.8 * (1 - clamp(far / PATTER_REACH)) ** 2
 /** an umbrella's drops leave it at its ribs' tips (blender/kasatate.py's RIBS, the first straight ahead of it): how far round the `i`-th is, its canopy
  * turned `yaw`. Anywhere round its rim, before: a haze of drops, not the strings of them that hang round one */
 export const RIBS = 8
