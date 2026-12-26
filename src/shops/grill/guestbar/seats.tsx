@@ -30,6 +30,7 @@ import { keepShoeWay, legAlong, legFirst, legLast, legSpeed, offCab, shoeWalk, s
 import { SHOE_BOW, shoeCabEnds, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
 import { backFace, stepBack } from '@/game/guests/shoeHands'
 import type { Dash } from '@/game/guests/condiments'
+import type { QrAct } from '@/game/guests/qrOrder'
 import type { StoolRest } from '@/game/staff/stoolTidy'
 import type { Stuck } from '@/game/service/closing'
 import type { GuestCatRun } from './guestCat'
@@ -79,6 +80,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   wipeAt?: number
   /** (item 1979) their mouth wiped, something for the owner held out to him over the bar (guestbar/parcelGift) */
   gave?: boolean
+  /** (item 1957) their phone out, or about to be, at their place (guestbar/qrScan): for what they'd like, off the card there; for what they've had, paid on it */
+  qr?: QrAct
   /** (item 1565) minded to get up (for the fridge, the toilet, or away in a huff) and waiting for their chopsticks to be laid down on the rest
    * first: up with them in hand, the pair had gone back onto the rest at once as they stood */
   upFor?: 'fridge' | 'wc' | 'leave' | 'water'
@@ -253,7 +256,8 @@ export const DOOR_STEP_IN_S = 0.35
 /** (their shoes go into the cupboard now: none left out on the genkan's stones) */
 export const NO_SHOES: { at: THREE.Vector3; turn: number; colour: string }[] = []
 /** the money a customer's just paid, over their head: rising a hand's width and fading in 1.6 s, following them */
-export function PayFloat({ text, follow, done }: { text: string; follow: () => THREE.Object3D | undefined; done: () => void }) {
+// (item 1957: and what's just been ordered by phone (`paper`), said by nobody)
+export function PayFloat({ text, paper = false, follow, done }: { text: string; paper?: boolean; follow: () => THREE.Object3D | undefined; done: () => void }) {
   const g = useRef<THREE.Group>(null)
   const t = useRef(0)
   const at = useMemo(() => new THREE.Vector3(), [])
@@ -266,7 +270,7 @@ export function PayFloat({ text, follow, done }: { text: string; follow: () => T
   })
   return (
     <group ref={g}>
-      <Html center zIndexRange={LABEL_Z} style={LABEL_STYLE}><span className="pay-float">{text}</span></Html>
+      <Html center zIndexRange={LABEL_Z} style={LABEL_STYLE}><span className={paper ? 'pay-float is-paper' : 'pay-float'}>{text}</span></Html>
     </group>
   )
 }

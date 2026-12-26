@@ -2341,6 +2341,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     if (stars !== undefined) { SAY_SEATED.praise.delete(id); crewPraised(lang, stars, after) }
   }
+  SAY_SEATED.sent = (id) => {
+    const n = SAY_SEATED.echo.get(id)?.length ?? 0
+    SAY_SEATED.echo.delete(id)
+    SAY_SEATED.lines.delete(id)
+    ticketSend(id)
+    return n
+  }
   /** the customers who've said how dark it is (once each) */
   const darkSaid = useRef(new Set<number>())
   /** (item 1655) and how smoky (once each), and how many rounds (0.8 s each) till another may say it: now and then, not the whole room

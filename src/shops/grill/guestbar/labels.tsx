@@ -32,6 +32,7 @@ import type { Shown } from './seats'
 import { SIP_S, SOUP_SIP_S } from './service'
 import { dashHand } from './condiments'
 import { parcelHand } from './parcelGift'
+import { qrHand } from './qrScan'
 import { HELD_CUP_R, HeldCup, PulledCup } from '@/shops/grill/decor/cupTube'
 import { PULL_TUG, TOSS_LET, cupFull, pullTurn, waterBeat } from '@/game/guests/waterErrand'
 import { waterLeft } from '@/game/service/waterCups'
@@ -282,7 +283,8 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
     feel={() => (FED.has(s.id) ? EAT_FEEL.get(s.id) ?? 'tender' : RICE_SEATS.has(s.seat) ? 'soft' : feelOf(KITCHEN.seats.get(s.seat)?.[0] ?? ''))}
     chew={(beat, feel, head) => chewHeard(s.id, beat, feel, head.getWorldPosition(MOUTH_AT), GULPER[GULPS_AS[folkSpec(s.id).face]].low)}
     // (item 1979: or both hands on their present for the owner)
-    dash={() => (s.phase === 'sit' ? parcelHand(s.id, clock.current) ?? dashHand(s.id, clock.current, dashOut) : null)}
+    // (item 1957: or their phone, held to the card at their place)
+    dash={() => (s.phase === 'sit' ? parcelHand(s.id, clock.current) ?? qrHand(s.id, clock.current, dashOut) ?? dashHand(s.id, clock.current, dashOut) : null)}
     soup={() => (s.phase === 'sit' && s.soupSipAt !== undefined ? (clock.current - s.soupSipAt) / SOUP_SIP_S : -1)} soupAt={() => soupOf?.(s.seat) ?? null}
     soupKey={s.phase === 'sit' ? `soup:${s.seat}` : undefined} fume={() => FUMING.get(s.id) ?? 0}
     // (item 1565: the chopsticks to what they're eating: the plate off the grill; else their rice or a dish from the stove; and taken up off

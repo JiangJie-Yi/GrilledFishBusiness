@@ -377,9 +377,10 @@ function withOver(cur: Currency, over: number): DrawerCash {
  * A customer's bill as the shop's books keep it (App's; item 195): what they've had at the menu's prices, less what was let go and given
  * back, for how many things; the drink they took from the fridge; the sides ordered with the dishes, each at its own price (item 203: the
  * miso soup or the sake, booked into the takings and never on the bill); whether they pay it at the till (those sat in on the way out;
- * since item 1403 one fetching a takeaway for themselves too; a delivery's not, the platform pays the shop), and whether they have.
+ * since item 1403 one fetching a takeaway for themselves too; a delivery's not, the platform pays the shop), and whether they have. (Item 1957)
+ * `byPhone`: paid on their phone, sat at their place: nothing more to stop at the till for.
  */
-export type Tab = { paid: number; parts: number; drink?: number; side?: Side[]; atTill?: boolean; settled?: boolean }
+export type Tab = { paid: number; parts: number; drink?: number; side?: Side[]; atTill?: boolean; settled?: boolean; byPhone?: boolean }
 /** a side on a bill: what it is and its price */
 export type Side = { id: string; price: number }
 /** what the sides on a bill come to */
@@ -409,9 +410,9 @@ export function refundFor(t: Tab, ids: readonly string[]): { back: number; tab: 
   }
   return { back: back + refundOf(t, dishes), tab: { ...afterRefund(t, dishes), side } }
 }
-/** whether one leaving has anything to pay at the till: one who'd nothing and drank nothing walks past it (one whose bill isn't known pays
- * as ever) */
-export const paysAtTill = (t: Tab | null) => !t || tabTotal(t) > 0
+/** whether one leaving has anything to pay at the till: one who'd nothing and drank nothing walks past it, as one who's paid on their phone does
+ * (one whose bill isn't known pays as ever) */
+export const paysAtTill = (t: Tab | null) => !t || (!t.byPhone && tabTotal(t) > 0)
 /** the dishes rung up for a bill, one line each: the bill split over so many, the last line taking what doesn't divide */
 export function dishLines(paid: number, n: number) {
   if (paid <= 0) return []

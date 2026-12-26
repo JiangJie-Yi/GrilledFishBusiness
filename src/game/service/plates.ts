@@ -297,6 +297,22 @@ export const ON_THE_WAY = 3
 export function onTheWay<T extends { counter: number; far: number }>(counter: number, dirty: T[]): T[] {
   return dirty.filter((d) => d.counter === counter).sort((a, b) => a.far - b.far).slice(0, ON_THE_WAY)
 }
+/** (item 1965) put off by hand to measure a night without it (tests/e2e/_night1965.mjs, outside git): only the same counter's, and only after a plate */
+export const CLEARS_ON = { on: true }
+/** (item 1965) how long a place left dirty at the other counter waits (the game's minutes) before whoever's just served somebody goes round the corner for it */
+export const CLEAR_ROUND = 8
+/**
+ * (item 1965, the owner's 「座位看有沒有辦法騰出10個位置」: ten places are only worth having if they can be sat at) What one who's just set something down, their tray empty, clears before going in: those along
+ * the same counter (onTheWay); with none there and the corner clear (`corner`), the other counter's, somebody on the bench waiting for a seat (`bench`) or one of them left CLEAR_ROUND. Out on the floor
+ * already, it's a few steps; in to their place first it was the last thing on their list, behind whatever came off the fire meanwhile, and over a whole night with ten seats a place stood dirty 69 minutes,
+ * three to five people on the bench from eight till three (tests/e2e/_night1965.mjs, outside git)
+ */
+export function clearedNext<T extends { counter: number; far: number; age: number }>(counter: number, dirty: T[], { bench, corner }: { bench: boolean; corner: boolean }): T[] {
+  const here = onTheWay(counter, dirty)
+  if (here.length || !corner) return here
+  const there = dirty.filter((d) => d.counter !== counter)
+  return bench || there.some((d) => d.age >= CLEAR_ROUND) ? there.sort((a, b) => a.far - b.far).slice(0, ON_THE_WAY) : []
+}
 /**
  * (item 1406) The next of those a server went for that's still at its place: `carry`, the plates of their round in the order they go to them. Where they
  * go on to and which one they take up there by the one list (the place went by the order the plates had been set down in: with three to take they stood

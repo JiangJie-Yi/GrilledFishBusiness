@@ -207,8 +207,10 @@ export const PLATE_FACES = keep(import.meta.hot, 'PLATE_FACES', new Set<THREE.Ob
 // answered, as they're sat again; `away`, GuestBar3D's: whether they're off their stool just now)
 // (`more`, item 1945: the dish more they'll have for whoever's looking after them (`by`), asked for once the rest's been said back, from `at` (performance.now()'s; Infinity: not said yet))
 export const SAY_SEATED: { lines: Map<number, string>; echo: Map<number, readonly string[]>; praise: Map<number, number>; more: Map<number, { text: string; by: string; at: number }>
-  say: (id: number, text: string) => void; away: (id: number) => boolean } = {
-  lines: new Map(), echo: new Map(), praise: new Map(), more: new Map(), say: () => {}, away: () => false }
+  say: (id: number, text: string) => void; away: (id: number) => boolean
+  /** (item 1957) their order sent from their phone, off the card at their place: nothing said, nor said back, its ticket printed at once; how many dishes it's of */
+  sent: (id: number) => number } = {
+  lines: new Map(), echo: new Map(), praise: new Map(), more: new Map(), say: () => {}, away: () => false, sent: () => 0 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __fed: FED, __sideEating: SIDE_EATING })
 /** the customers whose stomachs something spoiled has upset (game/freshness sickChance): off to the toilet as soon as they can be */
 export const SICK = keep(import.meta.hot, 'SICK', new Set<number>())
@@ -1532,7 +1534,7 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 // (item 1639: `box`, where the night's money is once he's taken it out (game/money/safeBox): in his bank bag up the stair, then in the safe
 // upstairs; only where it is, nothing booked by it)
 export const TILL_CASH: { drawer: DrawerCash; onTake: ((amount: number) => void) | null
-  onPaid: ((guest: number, amount: number, card: boolean) => void) | null; paid: Set<number>
+  onPaid: ((guest: number, amount: number, card: boolean, phone?: boolean) => void) | null; paid: Set<number>
   onSettle: ((step: number, done?: number) => void) | null; spare: Spare; trips: (0 | 1)[]; box: SafeBox } =
   keep(import.meta.hot, 'TILL_CASH', { drawer: openingFloat(), onTake: null, onPaid: null, paid: new Set(), onSettle: null, spare: spareStart(), trips: [], box: newSafeBox() })
 // (a page kept over a hot reload from before `box` was: an empty one; from before the money had its currency (item 1978): counted into it)
@@ -1598,7 +1600,8 @@ export const CALM_ASK = keep(import.meta.hot, 'CALM_ASK', { q: [] as { id: numbe
 /** a customer's bill paid at the till, once: cash into the drawer, and the shop's books told (GuestBar3D: as the cash key's pressed, or
  * as they're by the till if a frame went past that moment; item 195: the register put it in the drawer only on the frame the key went
  * down). (item 1978) `amount` is the bill as the books have it (NT$); `tender` what they hand over, in the money shown (data/cash's units) */
-export function payIn(guest: number, amount: number, card: boolean, tender = unitsOf(amount)) {
+// (item 1957: `phone`, paid on their phone at their place, as a card's: guestbar/qrScan)
+export function payIn(guest: number, amount: number, card: boolean, tender = unitsOf(amount), phone = false) {
   if (TILL_CASH.paid.has(guest)) return
   TILL_CASH.paid.add(guest)
   if (TILL_CASH.paid.size > 64) TILL_CASH.paid.delete(TILL_CASH.paid.values().next().value as number)
@@ -1615,7 +1618,7 @@ export function payIn(guest: number, amount: number, card: boolean, tender = uni
     TILL_CASH.spare = p.spare
     if (p.trips.length) (TILL_CASH.trips ??= []).push(...p.trips.slice(0, 4))
   }
-  TILL_CASH.onPaid?.(guest, amount, card)
+  TILL_CASH.onPaid?.(guest, amount, card, phone)
 }
 /** the dish racks' plates (game/plates): how many are on them (all the shop's but those out at the seats, in the sink, or being carried) */
 // (item 1890: how many of each kind, `n` in all of them: game/service/plateKinds)
