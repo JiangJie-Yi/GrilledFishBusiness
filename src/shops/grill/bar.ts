@@ -2,6 +2,7 @@ import type { Station } from '@/data/kitchenDishes'
 import type { PlateKind, PlateSpot } from '@/game/service/plateSize'
 import * as THREE from 'three'
 import type { TakeoutOrder } from '@/game/guests/takeout'
+import type { Bite } from '@/game/guests/chew'
 import type { WaterTap } from '@/game/service/waterCups'
 import { startSkewers, type Skewers } from '@/game/kitchen/skewers'
 import type { Lay } from '@/game/kitchen/coalPile'
@@ -179,6 +180,8 @@ export const IN_HAND = keep(import.meta.hot, 'IN_HAND', new Set<number>())
  * passes x.65): kept by Roasting each frame, so their hand's beats go with it, the chopsticks in the food as the bite goes from the plate
  * (item 242) */
 export const EAT_PHASE = keep(import.meta.hot, 'EAT_PHASE', new Map<number, number>())
+/** (item 1933) and what it's like between their teeth (game/guests/chew's feelOf), kept with it: how their mouthfuls sound */
+export const EAT_FEEL = keep(import.meta.hot, 'EAT_FEEL', new Map<number, Bite>())
 /** the plates as GuestBar3D draws them (at the plating place, on the tray, before the customers, in the sink): what a piece set down on a plate
  * is rested on, its own surface found by a ray straight down (item 258: the pieces were put at a height worked out for the plates before
  * item 228's, 3 cm over the new ones' faces, a skewer hanging over its plate) */

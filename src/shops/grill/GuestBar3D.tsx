@@ -97,10 +97,14 @@ const toastSide = (o: ToastSide, s: Shown, nowMs: number) => {
 /** (item 1868) each mouthful one's swallowed heard once, as it goes down, from where they are: `lips` how far through the time it's at them (0..1), `way` what
  * it's drunk from (game/guests/gulp). How many of this sip's have gone down kept by whose it is */
 const GULPED = new WeakMap<Shown, number>()
+/** (item 1933) and whose sip of soup has been heard drawn in; how high their lips are over where they sit */
+const SLURPED = new WeakSet<Shown>(), SLURP_UP = 0.8
 const gulpHeard = (s: Shown, lips: number, way: SipWay, o: THREE.Object3D | undefined) => {
   const was = GULPED.get(s) ?? 0
-  if (lips <= 0 || lips >= 1.2) { if (was) GULPED.set(s, 0); return }
+  if (lips <= 0 || lips >= 1.2) { if (was) GULPED.set(s, 0); SLURPED.delete(s); return }
   const who = GULPS_AS[folkSpec(s.id).face], n = gulpsDown(lips, gulpsOf(who, way))
+  // (item 1933: hot soup drawn in off the rim as it comes to the lips (ズズッ), once a sip)
+  if (way === 'bowl' && !was && !SLURPED.has(s) && o) { SLURPED.add(s); slurpHeard(s.id, o.getWorldPosition(GULP_AT_W).setY(GULP_AT_W.y + SLURP_UP), GULPER[who].low, GULPER[who].big) }
   if (n <= was) return
   GULPED.set(s, n)
   if (o) sipGulp(o.getWorldPosition(GULP_AT_W), GULPER[who].low, GULPER[who].big)
@@ -213,6 +217,7 @@ import { addWares, bowlCount, canFill, layPlace, leftAdded, noWares, takeForFill
 import { canTip, coatSound, umbrellaSound } from '@/shops/grill/sounds/restroomSound'
 import { bottleClink, lightSwitchSound, plateClink, plateDownSound, scrubSound, stoolSound, washSplash } from '@/shops/grill/sounds/restroomSound'
 import { binDropSound, binLidSound, drinkOpenSound, sipGulp } from '@/shops/grill/sounds/restroomSound'
+import { slurpHeard } from '@/shops/grill/sounds/chewSound'
 import { ARRIVE_LATE, COMPANION, LAST_CALL, LATE_IN, LODGERS, ON_DUTY, OWNER_AT, PREP_CREW, SHOP, clockIn, comeInNow, goneHome, staffAtDoor } from '@/game/world/shopState'
 import { floorHeld, keptOutside } from '@/game/staff/handover'
 import { HALF_STEP, SETS_OFF, STANDS_FREE, setOffPace, stillTurning } from '@/game/staff/setOff'

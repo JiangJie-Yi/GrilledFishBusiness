@@ -16,8 +16,8 @@ export type Gulper = 'kid' | 'man' | 'woman' | 'old' | 'owner'
 export const GULPER: Record<Gulper, { n: number; big: number; low: number }> = {
   kid: { n: 2, big: 0.55, low: 1.4 }, woman: { n: 3, big: 0.7, low: 1.18 }, old: { n: 2, big: 0.75, low: 0.95 }, man: { n: 4, big: 1, low: 1 }, owner: { n: 4, big: 1.1, low: 0.88 },
 }
-/** a little sake cup's gone in one or two */
-export const gulpsOf = (who: Gulper, way: SipWay) => (way === 'sake' ? 2 : way === 'bowl' ? Math.min(3, GULPER[who].n) : GULPER[who].n)
+/** a little sake cup's gone in one or two; hot soup's drawn in off the rim (item 1933: heard, sounds/chewSound's slurpHeard) and down in one */
+export const gulpsOf = (who: Gulper, way: SipWay) => (way === 'sake' ? 2 : way === 'bowl' ? 1 : GULPER[who].n)
 
 const ss = (x: number, a: number, b: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
 /** of the time it's at the lips: from when the mouthfuls begin (the lips pursed round it till then), and till when; and when in each it's swallowed */

@@ -38,6 +38,7 @@ import { OWN_EYES, firstDt, ownPace, ownTurn, spinOf } from '@/game/staff/setOff
 import { RUN_FROM, bobOf, footLift, gaitStep, newGait, rockOf, squashOf } from '@/game/staff/bossGait'
 import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
+import { chewFace, emptyMouth, jawAt, TASTE_S, type ChewFace, type Jaw } from '@/game/guests/chew'
 import { gulpAt, GULPER, gulpsDown, SIP_BACK, SIP_TIP } from '@/game/guests/gulp'
 import { sipWayOf } from '@/shops/grill/dining/drinkKinds'
 import { shelfTall } from '@/shops/grill/dining/shelves'
@@ -1657,11 +1658,18 @@ function homeWay(frame: THREE.Object3D, here: THREE.Vector3, par: THREE.Object3D
 const toItsEnd = (way: THREE.Vector3[]) => way.filter((p, i) => i === 0 || i !== way.length - 2 || Math.hypot(p.x - way[i + 1].x, p.z - way[i + 1].z) > 0.1)
 
 /** `to`: the far end of his walk, in the frame he stands in (x, z), from his place at its origin, facing +z */
+const OWN_JAW: Jaw = { shut: 1, dip: 0, chewing: false }
+/** (item 1933) his face as he tastes: his mouth open for a bite as it comes up to it, screwed up over it as his teeth meet, his eyes open again as he chews on
+ * (the lips together, from side to side: below), pleased as it's gone down */
+const TASTE_FACES: Record<ChewFace, CrewFace> = { open: 'laugh', good: 'drink', chew: 'focused', none: 'happy' }
+const tasteFace = (): CrewFace => TASTE_FACES[chewFace(BOSS_TASTE.mouth, BOSS_TASTE.lift > 0.55)]
 /** a taste he's been asked for (Roasting, as the owner clicks something in the tasting bowl): where it is (world), and whether he's there
  * to eat it yet; cleared when it's eaten */
 export const BOSS_TASTE = { at: null as THREE.Vector3 | null, arrived: false, since: 0,
   /** he's biting into it now (Roasting, from the first bite): he says so, munching */
   chewing: false,
+  /** (item 1933) what's in his mouth, and how far up to it from his bowl his chopsticks are (0..1): told on by Roasting with the dish's bites (game/guests/chew) */
+  mouth: emptyMouth(), lift: 0,
   /** its 美味 once he's swallowed it (Roasting): he says what he thinks of it, and it's cleared */
   verdict: null as number | null,
   /** where his chopsticks' tips are (the world), while he tastes: what he's tasting is held there (Roasting; item 112) */
@@ -5472,7 +5480,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         // (once he bites in, what he says turns to munching)
         if (BOSS_TASTE.chewing && !chewSaid.current) { chewSaid.current = true; setSay({ text: munchLineText(Math.random(), lang), key: Date.now() }) }
         // (never left standing there: whatever it was is gone by now)
-        if (T - BOSS_TASTE.since > 10) { BOSS_TASTE.at = null; BOSS_TASTE.arrived = false }
+        if (T - BOSS_TASTE.since > TASTE_S + 6) { BOSS_TASTE.at = null; BOSS_TASTE.arrived = false }
         act = 'taste'
       }
       s.t = 0
@@ -6245,9 +6253,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       L.set(0.09, 0, 0.22); wantL = at(0.03)
     } else if (act === 'taste') {
       // (the bowl held up under his chin in the left hand; the right with the chopsticks bringing a bite up from it to his mouth, chewing)
-      const chew = Math.max(0, Math.sin((T - BOSS_TASTE.since) * 7))
-      R.set(-0.06, 0.24 + chew * 0.03, 0.2)
+      // (item 1933: up with each bite of the dish, his head down a little with each chew; it was the hand going up and down over once a second)
+      R.set(-0.06, 0.24 + BOSS_TASTE.lift * 0.03, 0.2)
       L.set(0.05, 0.16, 0.22)
+      nod += 0.07 * jawAt(BOSS_TASTE.mouth, OWN_JAW).dip
     } else if (act === 'drink') {
       // (the bottle up to his mouth in the right hand, tipped up as he drinks, then down with a sigh; the left on his belly)
       const N = drinkNow(T - BOSS_DRINK.since, BOSS_DRINK.id)
@@ -6685,8 +6694,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           ch.position.copy(ch.parent.worldToLocal(parts.handR!.localToWorld(HAND_AT.copy(palm.current)))).add(CHOPS_IN_PALM)
           // (pointing forward and in across him toward the bowl, their tips a little up; lifted toward his mouth on each bite: turned about the
           // vertical first, then tipped (his model stands turned half round in the body's frame: its front is the frame's -z))
-          const chew = Math.max(0, Math.sin((T - BOSS_TASTE.since) * 7))
-          ch.rotation.set(-0.25 - chew * 0.45, Math.PI + 0.55, 0, 'YXZ')
+          ch.rotation.set(-0.25 - BOSS_TASTE.lift * 0.45, Math.PI + 0.55, 0, 'YXZ')
           ch.updateWorldMatrix(true, false)
           ch.localToWorld(BOSS_TASTE.tip.copy(TIP_LOCAL))
         }
@@ -6758,7 +6766,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (sayNow && sayNow.key !== typed.current.key) typed.current = { key: sayNow.key, at: now, till: now + typedMs(sayNow.text, paceOf.current.pace), mouth: mouthOf(sayNow.text, paceOf.current.pace, 1, crewLoud('owner')) }
     const talking = !!sayNow && now < typed.current.till
     const gape = talking && Math.sin(T * 17) + Math.sin(T * 7.3) * 0.6 > 0.2
-    let face: CrewFace = act === 'fan' || act === 'tongs' || act === 'hold' || act === 'dab' || act === 'wipe' ? 'focused' : act === 'taste' ? (Math.sin((T - BOSS_TASTE.since) * 7) > 0.3 ? 'drink' : 'happy')
+    let face: CrewFace = act === 'fan' || act === 'tongs' || act === 'hold' || act === 'dab' || act === 'wipe' ? 'focused' : act === 'taste' ? tasteFace()
       : act === 'drink' ? (T - BOSS_DRINK.since < DRINK_S.off + 0.15 ? 'drink' : 'happy') : heardRush(now, m) ? 'panic' : now - BOSS_FX.joyAt < 2000 ? 'proud'
       : act === 'wave' ? 'happy' : act === 'phone' || act === 'book' ? (T < feed.current.faceTill ? feed.current.face : 'focused')
       // (item 1347: stretched, his eyes half shut at its top, pleased after; looking round the shop, at ease, his eyes ahead of his turn (below))
@@ -6804,9 +6812,12 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (showing && A.face) { holdFace(fl, F, A.face); face = A.face } else {
       // (item 1855: and now and then off his work, at his fire)
       const atFire = face === 'focused' && (act === 'tongs' || act === 'fan')
+      // (item 1933: a bite's come to his lips, or his teeth are in it: at once, no blink between)
+      if (act === 'taste' && (face === 'laugh' || face === 'drink')) holdFace(fl, F, face)
       const lifeNow = faceNow(fl, F, face, { free: atFire || (face === 'idle' && (act === 'idle' || act === 'look')), work: atFire, turn: act === 'look' && dt > 0 ? dYaw / dt : 0, talk: word,
         mouth: talking ? mouthAt(typed.current.mouth, now - typed.current.at) : spoken && mouthAt(spoken.mouth, now - spoken.at) })
       face = crewFrame(lifeNow.face as CrewFace, lifeNow)
+      if (act === 'taste' && face === 'focused' && jawAt(BOSS_TASTE.mouth, OWN_JAW).shut < 0.5) face = 'idle'
     }
     BOSS_NOW.face = face
     void gape
@@ -6817,13 +6828,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // count, tests/e2e/_facelog1072), each time from its stretch (1.08 high) back to 1 in a frame, his head 12 to 19 cm. And one under way
     // runs out (SQUASH_S): set off again mid-stretch it jumped the same way)
     // (item 1827: nor while he's acting something out: its own squash and stretch)
-    const fresh = now - BOSS_FACE.at > SQUASH_S * 1000 && !showing
+    // (item 1933: nor as he tastes: his face a new one three times a bite)
+    const fresh = now - BOSS_FACE.at > SQUASH_S * 1000 && !showing && act !== 'taste'
     if (base !== baseWas.current && fresh) BOSS_FACE.at = now
     if (sayRef.current && sayRef.current.key !== saidKey.current) { saidKey.current = sayRef.current.key; if (fresh) BOSS_FACE.at = now }
     baseWas.current = base
     setFace(root, face)
-    // (item 1868: his cheeks out with a mouthful)
-    const puff = act === 'drink' ? GULPER.owner.big * DRINK_NOW.g.puff : 0
+    // (item 1868: his cheeks out with a mouthful; item 1933: and with each chew)
+    const chews = act === 'taste' ? jawAt(BOSS_TASTE.mouth, OWN_JAW) : null
+    const puff = act === 'drink' ? GULPER.owner.big * DRINK_NOW.g.puff : chews?.chewing ? 0.75 * chews.shut : 0
     if (parts.head && (puff || puffed.current)) { puffed.current = puff; parts.head.scale.set(1 + 0.045 * puff, 1 - 0.022 * puff, 1 + 0.018 * puff) }
     // (his moustache bobbing: with each breath, and up and down as he talks)
     if (parts.moustache) parts.moustache.position.set(tache.x, tache.y + Math.sin(T * 1.6) * 0.003 + (face === 'talk' ? 0.006 : face === 'talkWide' ? 0.012 : 0), tache.z)
