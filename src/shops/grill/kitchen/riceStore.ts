@@ -7,7 +7,9 @@ import { keep } from '@/game/system/hotKeep'
 import { keepsInSave } from '@/game/system/savePoint'
 import { keptText } from '@/ui/kit/saveStore'
 import { RICE_FULL } from '@/game/kitchen/rice'
-import { BIN_MOST, heldNow, inBinPouring, onMat, pouredIn, readRice, RICE_KEY, riceText, SACKS_MOST, wantsPour, type RiceHeld } from '@/game/kitchen/riceBin'
+import { BIN_MOST, heldNow, inBinPouring, onMat, pouredIn, readRice, RICE_KEY, riceText, SACKS_MOST, tippedOut, wantsPour, type RiceHeld } from '@/game/kitchen/riceBin'
+import { businessDay } from '@/game/world/weather'
+import { getClock } from '@/ui/kit/clockStore'
 import { SHOP } from '@/game/world/shopState'
 import { batchOf, ONIGIRI_TRAY, RICE, SUPPLIES } from '@/shops/grill/bar'
 
@@ -37,6 +39,8 @@ export const RICE_BIN = keep(import.meta.hot, 'RICE_BIN', {
   lid: 0, side: (-144 * Math.PI) / 180,
   /** the parts, by whoever draws them */
   bin: null as BinParts | null, sacks: [null, null] as (SackParts | null)[],
+  /** the business day what's in the cooker was cooked on (less than 0: not known, before today); told how much of the night before's was tipped out (the books: app/domains/orders) */
+  potDay: -1, onTip: null as ((n: number) => void) | null,
   /** how many sacks have been poured in since the page opened (a dev's, a probe's) */
   poured: 0,
 })
@@ -88,6 +92,16 @@ export function potIn(): number {
   return n > 0 ? n : batchOf('Onigiri', RICE_FULL)
 }
 
+const today = () => { const c = getClock(); return businessDay(c.day, c.minute) }
+/** what's in the cooker (or cooking) was put on today, whoever by: kept on as the doors open */
+export const potToday = () => RICE_BIN.potDay === today() && RICE.kama.state !== 'empty'
+/** the cooker emptied for the day's own pot (GuestBar3D: as the doors open; as the owner's goes on of an afternoon) */
+export function tipsPot() {
+  const n = tippedOut(RICE.rice, RICE_BIN.potDay, today())
+  RICE.rice = 0
+  if (n > 0) RICE_BIN.onTip?.(n)
+}
+
 /** a sack's rice all in: it's one fewer, the bin's that much fuller (what it's drawn with as it was: it's been going up all the while) */
 export function sackIn() {
   if (!RICE_BIN.held || !RICE_BIN.pouring) return
@@ -107,6 +121,7 @@ const SEEN = { stock: NaN, out: NaN, sacks: 0 }
 /** a frame of it: the sacks counted as the stock changes, and what the bin's drawn with, gone up and down as rice does, not in a step */
 export function riceTick(dt: number) {
   RICE_BIN.clock += dt
+  if (RICE.kama.state === 'cooking') RICE_BIN.potDay = today()
   if ((RICE_BIN.by && !atBin()) || (RICE_BIN.inArms >= 0 && RICE_BIN.clock - RICE_BIN.moved > LET_GO_S)) binDropped()
   const stock = SUPPLIES.has('Onigiri')
   if (stock < 0) return

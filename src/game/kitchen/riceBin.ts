@@ -53,6 +53,9 @@ export const inBinPouring = (h: RiceHeld, out: number, ran: number) => Math.max(
 export const binLevel = (portions: number) => Math.min(1, Math.max(0, portions / BIN_MOST))
 /** whether the next sack's to be opened: one there, and the bin down to a pot's worth */
 export const wantsPour = (h: RiceHeld, out: number) => h.sacks > 0 && inBin(h, out) <= BIN_LOW
+/** the cooker emptied for a fresh pot, `left` portions in it cooked on the business day `cooked`: how many of them come off the stock then. What's over from the night before was never
+ * sold, and so never taken off it (it went back into the bin by itself as the doors opened); none of today's */
+export const tippedOut = (left: number, cooked: number, today: number) => (cooked === today ? 0 : Math.max(0, left))
 /** a sack poured in: one fewer, its rice the bin's */
 export const pouredIn = (h: RiceHeld): RiceHeld => ({ sacks: Math.max(0, h.sacks - 1), stock: h.stock })
 

@@ -5,6 +5,7 @@ import { hearsCross } from '@/shops/grill/till/paying'
 import { SAVE_KEY, RESUME_KEY, GAME_KEY, SAVING } from '@/app/saved'
 import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RIDERS, SELF_DRINK, SUPPLIES, type DrinkId, DRINKS } from '@/shops/grill/bar'
 import { CARE } from '@/shops/grill/kitchen/counterStore'
+import { RICE_BIN } from '@/shops/grill/kitchen/riceStore'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { personName } from '@/data/people'
 import { METER_KEY, VISITS_KEY, DAYS_KEY, BOSS_FATIGUE_KEY } from '@/app/keys'
@@ -24,7 +25,8 @@ import { drawerTotal, floatOf, refundFor } from '@/game/money/till'
 import { cashText } from '@/data/cash'
 import { ALL_ITEMS } from '@/app/dishes'
 import { type Entry, type Part, partEn, findItem } from '@/data/recipes'
-import { needOf, canServe, entryCost, evenTill, partsOf, takeNeed } from '@/game/money/economy'
+import { needOf, canServe, costOf, entryCost, evenTill, partsOf, takeNeed } from '@/game/money/economy'
+import { RICE_SIDE } from '@/data/sides'
 import { unitCost } from '@/game/stock/drinkStock'
 import type { OwnerTillPart } from './ownerTill'
 import type { ChatCore } from '@/app/core/chat'
@@ -99,7 +101,19 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       sayRef.current(tl(lang, `${name}把剩下的 ${n} 顆飯糰包回家（成本 ${money(cost)}，記為店內自用）`, `${name}が残ったおにぎり${n}個を包んで持ち帰った（原価 ${money(cost)}、店の自家消費）`,
         `${name} took home the ${n === 1 ? 'rice ball' : `${n} rice balls`} left over (cost ${money(cost)}, the shop's own use)`))
     }
-    return () => { CARE.onTake = null }
+    // (item 1952: what was left in the cooker from the night before, tipped out for the day's own pot (kitchen/riceStore's tipsPot): off the stock now, on the day's sheet with what was
+    // thrown away)
+    RICE_BIN.onTip = (left) => {
+      const n = Math.min(left, stockRef.current[RICE_SIDE.stock] ?? 0), lang = langRef.current
+      if (n <= 0) return
+      const cost = costOf(ALL_ITEMS.get(RICE_SIDE.stock) ?? { price: 0 }) * n
+      shiftStockRef.current({ [RICE_SIDE.stock]: -n })
+      book('food', cost, 'tossed')
+      book('tossed', cost)
+      sayRef.current(tl(lang, `昨晚飯鍋裡剩的 ${n} 份飯倒掉了，今天的重新煮（${money(cost)} 記成食材損耗）`, `昨夜の残りごはん${n}人前を処分、今日の分は炊き直す（${money(cost)}を食材の損失に）`,
+        `Last night's leftover rice thrown out, ${n} portion${n === 1 ? '' : 's'}; today's is cooked fresh (${money(cost)} as a food loss)`))
+    }
+    return () => { CARE.onTake = null; RICE_BIN.onTip = null }
   }, [langRef, book, stockRef, shiftStockRef])
   useEffect(() => {
     TILL_CASH.onTake = (amount) => {

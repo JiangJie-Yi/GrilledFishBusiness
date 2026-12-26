@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BIN_LOW, BIN_MOST, RICE_KEY, RICE_KEPT, RICE_SACK, SACKS_MOST, goOf, heldNow, inBin, inBinPouring, onMat, pouredIn, readRice, riceText, wantsPour, type RiceHeld } from '@/game/kitchen/riceBin'
+import { BIN_LOW, BIN_MOST, RICE_KEY, RICE_KEPT, RICE_SACK, SACKS_MOST, goOf, heldNow, inBin, inBinPouring, onMat, pouredIn, readRice, riceText, tippedOut, wantsPour, type RiceHeld } from '@/game/kitchen/riceBin'
 import { PACK, SIDE_LOW, SIDE_PAR, STOCK_CAP, capOf, inPacks, roomFor } from '@/game/money/economy'
 import { RICE_FULL } from '@/game/kitchen/rice'
 import { DRINKS_KEY } from '@/shops/grill/bar'
@@ -65,6 +65,13 @@ feature('白米桶：米袋倒進米桶保存，煮飯從桶裡量米（第 1952
       expect(onMat(mat, h.sacks, h.sacks, true)).toBe(2); expect(onMat(mat, h.sacks, h.sacks + 1, false)).toBe(2); expect(onMat(1, 2, 1, false)).toBe(1)
     })
     and('沒有米袋就一袋都沒有', () => { expect(onMat(1, 1, 0, false)).toBe(0); expect(onMat(-1, 0, 0, false)).toBe(0) })
+  })
+  scenario('昨晚飯鍋裡沒賣完的飯：今天換煮新的才從庫存扣，不會變回桶裡的米', ({ given, when, then, but }) => {
+    let h: RiceHeld = { sacks: 1, stock: RICE_SACK + 30 + 14 }, n = 0
+    given('收店時桶裡 30 份、飯鍋裡還有 14 份', () => { expect(inBin(h, 14)).toBe(30) })
+    when('隔天開店，把昨晚的倒掉', () => { n = tippedOut(14, 23, 24); h = heldNow(h, h.stock - n, 0) })
+    then('庫存少 14 份，桶裡還是 30 份，米袋也沒少', () => { expect(n).toBe(14); expect(h).toEqual({ sacks: 1, stock: RICE_SACK + 30 }); expect(inBin(h, 0)).toBe(30) })
+    but('今天才煮的不算昨晚剩的，鍋子空的也沒有東西要倒', () => { expect(tippedOut(14, 24, 24)).toBe(0); expect(tippedOut(0, 23, 24)).toBe(0) })
   })
   scenario('舊的存檔、跳過一個晚上', ({ given, then, and }) => {
     given('舊存檔只記庫存幾份，沒有米桶', () => { expect(readRice(null)).toBeNull(); expect(readRice('{')).toBeNull(); expect(readRice('{"sacks":"a"}')).toBeNull() })

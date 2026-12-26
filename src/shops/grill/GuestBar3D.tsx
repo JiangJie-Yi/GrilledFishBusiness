@@ -270,7 +270,7 @@ import { RiceStream } from './guestbar/riceStream'
 import { binHolds, pourOf, pourOn, pourOver, pourPosed, pourStarts, PUT_BY_S } from './guestbar/pourRound'
 import { AT_PREP, careAt, counterReady, kitchenDone, platesAt } from '@/shops/grill/kitchen/counterStore'
 import { CASE_S } from '@/game/staff/counterRound'
-import { comesWithSack, potIn, potWantsSack, sackComing } from './kitchen/riceStore'
+import { comesWithSack, potIn, potToday, potWantsSack, sackComing, tipsPot } from './kitchen/riceStore'
 import { RICE_FIRST } from '@/data/riceLines'
 import { skewersGo } from './guestbar/skewersGo'
 import { layPlateAt, platerActs, platerBegins, platerDishes, platerHas, platerLeans, platerLeansAt, platerRow, platerStops, type PlaterShop } from './guestbar/platerActing'
@@ -6609,11 +6609,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   useEffect(() => {
     if (!open) return
     // (item 1580: the pot the owner washed and put on himself this afternoon, having said so, kept on: the day's first pot that, the third
-    // cook not to make another; what he'd said and not gone to yet let go, the third cook to see to it)
-    const ck = getClock(), kept = riceKeptAtOpen(RICE_ERRAND.day, businessDay(ck.day, ck.minute))
+    // cook not to make another; what he'd said and not gone to yet let go, the third cook to see to it. Item 1952: and any other put on today: the
+    // player's own, by a click, or the shop's, shut and opened again the same evening)
+    const ck = getClock(), kept = riceKeptAtOpen(RICE_ERRAND.day, businessDay(ck.day, ck.minute)) || potToday()
     dayPrep.current = { rice: kept, soup: false }
     RICE_ERRAND.saidAt = 0
-    if (!kept) { RICE.rice = 0; RICE.kama = emptyKama() }
+    if (!kept) { tipsPot(); RICE.kama = emptyKama() }
     SOUP.pot = emptyPot()
     SOUP.left = 0
     SOUP_SEATS.clear()
@@ -9945,7 +9946,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       } else if (pl.phase === 'toKama') walk(() => { pl.phase = 'load'; faceTo(kamaTop()) })
       else if (pl.phase === 'load' && pl.t > 0.8) {
         // (item 1580: the owner's of an afternoon: the night before's pot tipped out for it, and today's, kept on as the shop opens)
-        if (pl.owner) { const ck = getClock(); RICE.rice = 0; RICE_ERRAND.day = businessDay(ck.day, ck.minute) }
+        if (pl.owner) { const ck = getClock(); tipsPot(); RICE_ERRAND.day = businessDay(ck.day, ck.minute) }
         // (into the pot, its lid on, the fire under it: cooking, as much as was measured out of the bin (item 1952))
         RICE.kama = setOn()
         RICE.batch = potIn()
