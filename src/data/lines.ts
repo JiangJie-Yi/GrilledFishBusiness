@@ -371,7 +371,7 @@ const JA: typeof ZH = {
   noReceipt: (_id) => `レシートの紙切れかい？気にしないで、大丈夫だよ！`,
   wcNice: (_id) => `このお店、トイレまでピカピカで清潔感があって素晴らしいね。`,
   wcGo: (_id, k) => [
-    '旨い酒を飲みすぎた、ちょっとお手洗いへ～',
+    '水分とりすぎたかな、ちょっとお手洗いへ～',
     '手を洗いに少し失礼しますね、すぐ戻ります！',
     '急にお腹が…！トイレ借りまーす！',
   ][Math.abs(k) % 3],
@@ -570,7 +570,7 @@ const EN: typeof ZH = {
   noReceipt: (_id) => `Receipt printer out of paper? Don’t worry about it, all good!`,
   wcNice: (_id) => `Even the restroom here is sparkling clean and fresh. Love the attention to detail!`,
   wcGo: (_id, k) => [
-    'Drank a little too much sake, popping to the loo~',
+    'That drink went right through me, popping to the loo~',
     'Pardon me, just stepping away to wash up!',
     'Oof, rumbling belly... heading to the restroom!',
   ][Math.abs(k) % 3],

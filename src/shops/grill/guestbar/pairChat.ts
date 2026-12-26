@@ -3,6 +3,7 @@ import { MATE_TALK } from '@/data/guestTalk'
 import type { Lang } from '@/data/i18n'
 import { LINES } from '@/data/lines'
 import { PAIR_MORE, type PairMore } from '@/data/talkLines'
+import { forBoth } from '@/game/guests/ownTalk'
 import { fits, FRESH_MIN, heard, talkCtx, talkMinute, TALK_RECENT } from '@/game/guests/talkPick'
 import { getClock } from '@/ui/kit/clockStore'
 import { newPairChat, opener, pairDue, pairOpened, pairReply, pickPair, type PairChat } from '@/game/guests/pairTalk'
@@ -69,9 +70,9 @@ export function pairChatFrame(chats: Map<number, PairChat>, shown: readonly Sat[
     // (about their food once either has had theirs come; a child's the kind 'kid')
     const eat = g.state === 'eating' || o.state === 'eating'
     // (item 1723: those for the moment (the rain, the deep night, a day of regulars) and none said lately by another pair; all said lately,
-    // any for the moment)
+    // any for the moment; item 1946: nor a word of a drink, one of them sold none)
     const clk = getClock(), ctx = talkCtx(clk.day, clk.minute), now = talkMinute(clk.day, clk.minute)
-    const moment = (l: PairMore) => fits(l.when, ctx)
+    const moment = (l: PairMore) => fits(l.when, ctx) && forBoth(l, g.id, o.id)
     const fresh = (l: PairMore) => moment(l) && !(now - (TALK_RECENT.get(l.a) ?? -1e9) < FRESH_MIN)
     const who = g.family || o.family ? 'family' : g.mates || o.mates ? 'mates' : 'couple'
     let k = pickPair(lines, who, eat, c.last, Math.random(), fresh)

@@ -159,9 +159,10 @@ const BY_BENCH = { x: -0.08, z: 0.3, lean: -0.14 }
 const UNDER_HELMET = new Set([...ON_HEAD].filter((a) => a !== 'glasses' && a !== 'moustache' && a !== 'hoops'))
 /** where the head turns from (the neck), in the model's frame */
 const NECK = new THREE.Vector3(0, 0.56, 0)
-/** (item 1946) a shrine maiden's tail, tied at the nape and down her back: how far up her it's its own part from, and where that goes in to under a raincoat
- * (in the back of her head, under her hair) */
-const TAIL_FROM = 0.64, TAIL_IN = new THREE.Vector3(0, 0.66, -0.2)
+/** (item 1946) a shrine maiden's tail, tied at the nape and down her back: how far up her it's its own part from; and under a raincoat how much of it is left,
+ * drawn in about TAIL_IN: from her hair flat down her nape and in at the collar, as far down as the let-down hood's bottom (its end still in there as she bows
+ * her head to her food), nothing of it out through the coat or the hood */
+const TAIL_FROM = 0.64, TAIL_IN = new THREE.Vector3(0, 0.605, -0.1875), TAIL_TUCK = new THREE.Vector3(1, 0.5, 0.15), WHOLE = new THREE.Vector3(1, 1, 1)
 const REST = { L: new THREE.Vector3(-0.31, 0.26, 0.05), R: new THREE.Vector3(0.31, 0.26, 0.05) }
 /** (item 676) where each hand hangs at their side (the body's frame): for whoever moves them to look whether it's up against something */
 export const FOLK_HAND_REST = REST
@@ -559,9 +560,9 @@ const PIC = { none: 0, outfit: 1, face: 2, knit: 3, hair: 8, cap: 9, gloss: 10 }
 // (item 1864: what's on their back, and the belts it's on by (none of them on it put down))
 const FOLK_BONES = ['body', 'head', 'handL', 'handR', 'chop', 'bite', 'phone', 'carried', 'parked',
   'book', 'bookR', 'bookLeaf', 'bookTip', 'cards', 'cardLeaf', 'paper', 'paperR', 'paperLeaf', 'paperTip', 'tissue', 'armL', 'armR', 'worn', 'belts', 'armLCuff', 'armRCuff',
-  // (item 1946: what's pinned or tied to their front: a crest, a ribbon, a belt of tools, not over a raincoat; and a long tail of hair down their back, gone in
-  // under one)
-  'pins', 'tail'] as const
+  // (item 1946: what's pinned or tied to their front: a crest, a ribbon, a belt of tools, not over a raincoat; a long tail of hair down their back, gone in
+  // under one; and the cord sewn round a wide sleeve's mouth, under its sleeve)
+  'pins', 'tail', 'trimL', 'trimR'] as const
 type FolkBone = (typeof FOLK_BONES)[number]
 
 /** in development, ?hair=<style> puts every customer in that hairstyle, to look at it */
@@ -1614,6 +1615,8 @@ function template(scene: THREE.Group, hair: string, acc: string[], inCase: boole
     groups.set('armR', arms[1])
     groups.set('armLCuff', arms[0].children[0] as THREE.Group)
     groups.set('armRCuff', arms[1].children[0] as THREE.Group)
+    group('trimL', arms[0].children[0] as THREE.Group)
+    group('trimR', arms[1].children[0] as THREE.Group)
   }
   // (item 1332: what they read, in the left hand: the book (its right half shutting about the spine, the leaf turning over it at its hinge,
   // the leaf's outer half at its middle), the word cards (the front card at its hole), the newspaper (as the book))
@@ -1659,8 +1662,9 @@ function template(scene: THREE.Group, hair: string, acc: string[], inCase: boole
     // streaks; its toon light shades it)
     // (item 1946: a wide sleeve's, all of it past its top ring its cuff's; what stands off the clothes turned in at its edge as a sleeve is: no ink in there)
     const down = arm ? downArm(arm) : null
-    ;(pieceOf(n)?.end === 'HandR' ? round : pieces).push({ geo, bone: FOLK_BONES.indexOf(part), inked: !UNINKED.test(src.name) && !UNINKED.test(named) && !plainPiece(n, src.name), pic, tint, shadowless: part === 'head',
-      flat: FLAT.test(src.name), sleeve: !!arm || (pic === PIC.outfit && n !== 'FolkBody'), ...(arm ? { blend: { bone: FOLK_BONES.indexOf('body'), w: sleeveShare(arm) },
+    const trim = arm && src.name === 'FolkRibRed'
+    ;(pieceOf(n)?.end === 'HandR' ? round : pieces).push({ geo, bone: FOLK_BONES.indexOf(trim ? (arm < 0 ? 'trimL' : 'trimR') : part), inked: !UNINKED.test(src.name) && !UNINKED.test(named) && !plainPiece(n, src.name), pic, tint, shadowless: part === 'head',
+      flat: FLAT.test(src.name), sleeve: !!arm || (pic === PIC.outfit && n !== 'FolkBody'), ...(trim ? {} : arm ? { blend: { bone: FOLK_BONES.indexOf('body'), w: sleeveShare(arm) },
         cuff: { bone: FOLK_BONES.indexOf(`${part as 'armL' | 'armR'}Cuff`), w: plainArm && !wide ? sleeveCuff(geo.attributes.position, arm) : (x: number, y: number, z: number) => (down!(x, y, z) > WIDE_CUFF ? 1 : 0) } }
       : n === 'Folk_hair_hime' ? { cuff: { bone: FOLK_BONES.indexOf('tail'), w: (_x: number, y: number, z: number) => (y < TAIL_FROM && z < -0.2 ? 1 : 0) } } : {}) })
   })
@@ -1868,7 +1872,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     const root = cloneFigure(t.root) as THREE.Group
     const get = (n: string) => root.getObjectByName(n) ?? null
     return { root, tints: t.tints, down: t.down, worn: get('worn'), belts: get('belts'), body: get('body')!, head: get('head'), handL: get('handL'), handR: get('handR'), chop: get('chop'), bite: get('bite'),
-      pins: get('pins'), tail: get('tail'), phone: get('phone'), carried: get('carried'), parked: get('parked'), tissue: get('tissue'), mesh: root.getObjectByName('FolkMesh') as THREE.SkinnedMesh,
+      pins: get('pins'), tail: get('tail'), trimL: get('trimL'), trimR: get('trimR'), phone: get('phone'), carried: get('carried'), parked: get('parked'), tissue: get('tissue'), mesh: root.getObjectByName('FolkMesh') as THREE.SkinnedMesh,
       face: null as { value: THREE.Vector2 } | null, screen: null as { value: THREE.Vector2 } | null, app: -1,
       // (item 1332: what they read and its moving parts)
       read: { book: get('book'), bookR: get('bookR'), bookLeaf: get('bookLeaf'), bookTip: get('bookTip'), cards: get('cards'), cardLeaf: get('cardLeaf'),
@@ -3380,8 +3384,9 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       if (cl) {
         const want = ga && ga.coat >= 0 && ga.worn ? coatPictures()?.[ga.coat] ?? cl.outfit : cl.outfit
         if (want && cl.mat.map !== want) { cl.mat.map = want; cl.wear(wornFeel(spec.outfit, want !== cl.outfit)) }
-        fig.pins?.scale.setScalar(want !== cl.outfit ? 0 : 1)
-        fig.tail?.scale.setScalar(want !== cl.outfit ? 0 : 1)
+        const under = want !== cl.outfit
+        for (const o of [fig.pins, fig.trimL, fig.trimR]) o?.scale.setScalar(under ? 0 : 1)
+        fig.tail?.scale.copy(under ? TAIL_TUCK : WHOLE)
         // (item 1929: the rain on whoever's out in it with no umbrella over them (guestbar/doorRain: it lands on them, and tells how wet their raincoat is);
         // wet themselves as the shop says they are, their hair sooner than their clothes; dry under a raincoat, which stands in beads a while after)
         const coatOn = !!ga && ga.coat >= 0 && ga.worn, wet = cl.soak.value

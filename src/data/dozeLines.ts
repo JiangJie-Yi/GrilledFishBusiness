@@ -39,7 +39,7 @@ export const BENCH_CHAT: readonly BenchLine[] = [
   l(['明天的會議準備好了嗎？', '明日の会議、準備できた？', "Ready for tomorrow's meeting?"], ['……先喝一杯再說。', '……まずは一杯だ。', '...A drink first.'], 'office', true),
   l(['考試考得怎樣？', 'テストどうだった？', "How'd the test go?"], ['別問啦……', '聞かないで……', "Don't ask..."], 'school', true),
   l(['明天要交作業耶。', '明日、宿題の提出だよ。', "Homework's due tomorrow."], ['啊！我忘了！', 'あっ、忘れてた！', 'Oh no, I forgot!'], 'school', true),
-  l(['我要吃烤魚！', '焼き魚食べるんだ！', "I'm having fish!"], ['我也是！', 'ぼくも！', 'Me too!'], 'kids', true),
+  l(['我要吃烤魚！', '焼き魚食べるんだ！', "I'm having fish!"], ['我也是！', 'いっしょだ！', 'Me too!'], 'kids', true),
   l(['下週期中考準備了嗎？', '来週の中間、準備した？', 'Studied for the midterm?'], ['還沒，今天先吃再說。', 'まだ。今日は食べてから。', 'Not yet. Food first.'], 'campus', true),
   l(['你家孫子幾歲啦？', 'お孫さん、いくつになった？', "How old's your grandson now?"], ['上小學了，長好快喔。', 'もう小学生よ、早いわねえ。', 'At school already. They grow so fast.'], 'neighbours', false, { by: [...ELDERS, 'uncle', 'housewife'], to: ELDERS }),
   l(['今天市場的魚好便宜。', '今日の市場、魚が安かったわよ。', 'Fish was cheap at the market today.'], ['真的？明天我也去看看。', 'ほんと？明日行ってみるわ。', "Really? I'll go tomorrow."], 'neighbours', false, { by: [...HOMES, 'florist'], to: [...HOMES, 'florist'] }),

@@ -19,8 +19,8 @@ export const TV_VOICE: Record<GuestKind, TvVoice> = {
   gyaru: 'gal', maidCoser: 'gal', officeLady: 'lady', housewife: 'lady', nurse: 'lady', yukataLady: 'lady',
   salaryman: 'uncle', civilServant: 'uncle', uncle: 'uncle', constructionWorker: 'uncle', taxiDriver: 'uncle', marketWorker: 'uncle', offShiftChef: 'uncle',
   grandpa: 'elder', grandma: 'elder', ama: 'elder', foreignTourist: 'tourist',
-  // (item 1946)
-  kidGirl: 'kid', ballPlayer: 'student', shrineMaiden: 'lady', cabinCrew: 'lady', florist: 'lady', policeOfficer: 'uncle', postman: 'uncle', fireCorps: 'uncle', wrestler: 'uncle',
+  // (item 1946; the sandlot's players work by day)
+  kidGirl: 'kid', ballPlayer: 'uncle', shrineMaiden: 'lady', cabinCrew: 'lady', florist: 'lady', policeOfficer: 'uncle', postman: 'uncle', fireCorps: 'uncle', wrestler: 'uncle',
   monk: 'elder',
 }
 /** what anyone might say of it, and what only that sort would */
@@ -38,7 +38,7 @@ export const TV_LINES: Record<string, TvRow> = {
   },
   cooking: {
     any: [['看了更餓了。', '見てたら余計お腹すいた。', "Now I'm even hungrier."], ['那個醬汁看起來好下飯。', 'あのたれ、ご飯が進みそう。', 'That sauce wants a bowl of rice.'], ['老闆，這道你會做嗎？', '大将、これ作れる？', 'Boss, can you make that?']],
-    kid: [['我也要吃那個！', 'ぼくもあれ食べる！', 'I want that too!']],
+    kid: [['我也要吃那個！', 'あれ、食べたい！', 'I want that too!']],
     student: [['這個我回家做得出來嗎……', 'これ、家で作れるかな……', 'Could I make that at home...']],
     punk: [['火開大一點啦，慢吞吞的。', 'もっと強火でいけよ。', 'Turn the heat up, will you.']],
     lady: [['奶油要分兩次下，學到了。', 'バターは二回に分けるのね。', 'Butter in two goes. Noted.']],
@@ -229,7 +229,7 @@ export const TV_LINES: Record<string, TvRow> = {
   // ------------------------------------------------------------------------------------------------ the ball
   pregame: {
     any: [['等一下就開打了。', 'もうすぐプレイボールだ。', 'First pitch soon.'], ['今天先發是誰啊？', '今日の先発、誰だっけ？', "Who's starting tonight?"]],
-    kid: [['我也想接球！', 'ぼくもキャッチボールしたい！', 'I want to play catch too!']],
+    kid: [['我也想接球！', 'キャッチボール、やりたい！', 'I want to play catch too!']],
     student: [['快點開打，我作業帶來寫了。', '早く始まれ、宿題は持ってきた。', "Hurry up and start. I've brought my homework."]],
     punk: [['今天沒贏我就……算了，看就對了。', '今日負けたら……まあ見るけどよ。', "If they lose tonight I'll... never mind. Just watch."]],
     lady: [['那個投手，長得還不錯嘛。', 'あのピッチャー、ちょっと素敵ね。', "That pitcher's rather handsome."]],

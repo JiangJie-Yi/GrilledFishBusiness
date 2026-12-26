@@ -73,6 +73,8 @@ export const canRide = (id: number) => RIDER_KINDS.has(kindOf(id).kind)
 /** (item 1946) the primary school's, a boy or a girl: brought by a grown-up, a child's ways about them */
 export const CHILDREN: ReadonlySet<GuestKind> = new Set(['kid', 'kidGirl'])
 export const isChild = (id: number) => CHILDREN.has(kindOf(id).kind)
+/** the women's kinds, a girl's with them */
+export const WOMEN: ReadonlySet<GuestKind> = new Set(['officeLady', 'schoolgirl', 'yukataLady', 'grandma', 'maidCoser', 'gyaru', 'housewife', 'nurse', 'ama', 'kidGirl', 'shrineMaiden', 'cabinCrew', 'florist'])
 /** (item 1946) in one of the high schools (data/schools) */
 export const PUPILS: ReadonlySet<GuestKind> = new Set(['schoolboy', 'schoolgirl'])
 export const isPupil = (id: number) => PUPILS.has(kindOf(id).kind)

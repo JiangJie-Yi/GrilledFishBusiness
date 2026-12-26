@@ -17,6 +17,7 @@ import type { GuestKind } from '@/data/guests'
 import type { Lang } from '@/data/i18n'
 import type { Role } from '@/data/staff'
 import { TV_LANG, TV_LINES, type TvLine, type TvVoice } from '@/data/tvLines'
+import { ofDrink } from '@/game/guests/ownTalk'
 import { fill, talkMinute } from '@/game/guests/talkPick'
 import { unit2 } from '@/game/staff/commute'
 import { keep } from '@/game/system/hotKeep'
@@ -199,12 +200,14 @@ const TV_SAID = keep(import.meta.hot, 'TV_SAID', new Map<string, number>())
 export const OWN_WEIGHT = 4, NEAR_WEIGHT = 3
 /**
  * What `voice` says of `topic`: a line of its own or anyone's, of the nearest topics likelier; never one said lately (`recent`: said by anyone, TV_FRESH
- * of the clock back). '' if they've all been: nothing's said, sooner than the same again. `r` 0 to 1.
+ * of the clock back). '' if they've all been: nothing's said, sooner than the same again. `r` 0 to 1. (Item 1946) `dry`: from one who's sold no alcohol,
+ * nothing of a drink (the constable on his beat: 「贏球夜，再來一杯！」).
  */
-export function tvLine(topic: TvTopic, voice: TvVoice, lang: Lang, recent: ReadonlyMap<string, number>, nowMin: number, r: number): string {
+export function tvLine(topic: TvTopic, voice: TvVoice, lang: Lang, recent: ReadonlyMap<string, number>, nowMin: number, r: number, dry = false): string {
   const pool: { t: string; w: number }[] = [], at = TV_LANG[lang]
   const add = (lines: readonly TvLine[] | undefined, w: number) => {
     for (const l of lines ?? []) {
+      if (dry && ofDrink(l[0] + l[1])) continue
       const t = fill(l[at], topic.by), said = recent.get(t)
       if (said === undefined || nowMin < said || nowMin - said >= TV_FRESH) pool.push({ t, w })
     }
@@ -218,8 +221,8 @@ export function tvLine(topic: TvTopic, voice: TvVoice, lang: Lang, recent: Reado
   return ''
 }
 /** it said now, and kept as said ('' for nothing to say) */
-export function tvSay(topic: TvTopic, voice: TvVoice, lang: Lang, day: number, minute: number): string {
-  const now = talkMinute(day, minute), t = tvLine(topic, voice, lang, TV_SAID, now, Math.random())
+export function tvSay(topic: TvTopic, voice: TvVoice, lang: Lang, day: number, minute: number, dry = false): string {
+  const now = talkMinute(day, minute), t = tvLine(topic, voice, lang, TV_SAID, now, Math.random(), dry)
   if (!t) return t
   TV_SAID.set(t, now)
   if (TV_SAID.size > 200) for (const [x, at] of TV_SAID) if (at > now || now - at >= TV_FRESH) TV_SAID.delete(x)

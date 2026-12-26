@@ -1,17 +1,22 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
+import { CALM_OWNER } from '@/data/calmLines'
 import { comesAlone, comesAt, drinksAlcohol, isChild, isMinor, KINDS, kindOf, pastHour, type GuestKind } from '@/data/guests'
 import { BENCH_CHAT, BENCH_MEET, type BenchLine } from '@/data/dozeLines'
 import { OWN_TALK, MATE_TALK } from '@/data/guestTalk'
 import { FISH, FOOD_KINDS } from '@/data/foodKinds'
 import type { Lang } from '@/data/i18n'
+import { LINES } from '@/data/lines'
+import { PAIR_MORE } from '@/data/talkLines'
+import { TV_LINES, TV_VOICE } from '@/data/tvLines'
 import { CIRCLE_OF, knows } from '@/game/guests/acquaint'
 import { avatarOf, pictureOf } from '@/game/guests/avatars'
 import { pickBenchLine } from '@/game/guests/benchTalk'
 import { schoolOf } from '@/game/guests/dress'
-import { ownPool, soberly } from '@/game/guests/ownTalk'
+import { forBoth, ofDrink, ownPool, soberly } from '@/game/guests/ownTalk'
 import { pickSaid, textOf } from '@/game/guests/talkPick'
 import { appetite, likes, worthTo } from '@/game/guests/tastes'
+import { tvLine } from '@/game/world/tvWatch'
 import { hasPortrait } from '@/ui/art/Portrait'
 
 const at = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m }
@@ -40,6 +45,28 @@ feature('街坊的新客人：小學女生、神社巫女、巡警、郵差、�
   scenario('值勤中的、守戒的、未成年的不賣酒', ({ then, and }) => {
     then('小學女生、巡警、郵差、消防員、空服員、和尚、巫女都不行', () => { for (const k of ['kidGirl', 'policeOfficer', 'postman', 'fireCorps', 'cabinCrew', 'monk', 'shrineMaiden'] as const) expect(drinksAlcohol(one(k)), k).toBe(false) })
     and('下了班的花店小姐、選手、力士可以', () => { for (const k of ['florist', 'ballPlayer', 'wrestler'] as const) expect(drinksAlcohol(one(k)), k).toBe(true) })
+    and('嘴上也一樣：巫女、空服員跟伴一起來，兩個人都不提點酒，等菜和吃的時候都還有話聊；兩個人都喝的才會', () => {
+      const him = one('salaryman')
+      for (const l of LANGS) {
+        const talk = [...LINES[l].pairTalk, ...PAIR_MORE[l]].filter((x) => x.kind === 'couple'), drinks = talk.filter((x) => ofDrink(x.a + x.b))
+        expect(drinks.length, l).toBeGreaterThanOrEqual(3)
+        for (const k of ['shrineMaiden', 'cabinCrew'] as const) {
+          for (const x of drinks) expect(forBoth(x, him, one(k)), x.a).toBe(false)
+          for (const eat of [true, false]) expect(talk.filter((x) => x.eat === eat && forBoth(x, him, one(k))).length).toBeGreaterThan(5)
+        }
+        for (const x of talk) expect(forBoth(x, him, one('officeLady'))).toBe(true)
+      }
+    })
+    and('看電視也一樣：值勤中的、和尚、未成年的不說「贏球夜，再來一杯」，但還是有話可說', () => {
+      const sober = [...new Set(KINDS.filter((k) => !drinksAlcohol(one(k.kind))).map((k) => TV_VOICE[k.kind]))]
+      let kept = 0
+      for (const key of Object.keys(TV_LINES)) for (const v of sober) for (let r = 0; r < 1; r += 0.05) {
+        const t = tvLine({ keys: [key], by: { us: '3', them: '1', hi: '33', lo: '9', rain: '10' } }, v, 'zh', new Map(), 0, r, true)
+        expect(t, `${key} ${v}`).not.toBe(''); expect(ofDrink(t), t).toBe(false); kept++
+      }
+      expect(kept).toBeGreaterThan(1000)
+      expect(Array.from({ length: 20 }, (_, i) => tvLine({ keys: ['sports:won'], by: {} }, 'uncle', 'zh', new Map(), 0, i / 20)).some(ofDrink)).toBe(true)
+    })
   })
   scenario('點的菜看得出是誰', ({ then, and }) => {
     const meat = FOOD_KINDS.find((k) => k.zh === '肉')!.ids, greens = FOOD_KINDS.find((k) => k.zh === '蔬菜')!.ids
@@ -77,6 +104,15 @@ feature('街坊的新客人：小學女生、神社巫女、巡警、郵差、�
     and('夜巡天黑以後才說走完了：傍晚五點不說，晚上九點會說', () => {
       const said = (hour: number) => { const s = new Set<string>(); for (const w of ['order', 'sat'] as const) for (let r = 0; r < 1; r += 0.02) s.add(pickSaid(OWN_TALK.fireCorps!.zh[w], { hour }, new Map(), 0, r)); return [...s].filter((t) => t.includes('夜巡')) }
       expect(said(17)).toEqual([]); expect(said(21).length).toBe(2)
+    })
+    and('草野球選手下雨天不說打完九局，說比賽取消了；沒下雨才說贏球', () => {
+      const said = (wet: boolean) => { const s = new Set<string>(); for (const w of ['order', 'sat'] as const) for (let r = 0; r < 1; r += 0.02) s.add(pickSaid(OWN_TALK.ballPlayer!.zh[w], { hour: 19, wet }, new Map(), 0, r)); return [...s].join() }
+      expect(said(true)).not.toMatch(/九局|安打|慶功|院子/); expect(said(true)).toContain('取消'); expect(said(false)).toContain('九局'); expect(said(false)).not.toContain('下雨')
+    })
+    and('說到體育課、作業、放學的只有學生', () => { expect(KINDS.map((k) => k.kind).filter((k) => TV_VOICE[k] === 'student').sort()).toEqual(['collegeStudent', 'schoolboy', 'schoolgirl']) })
+    and('小朋友的日文不分男女都說得通，不自稱「ぼく」，老闆也不這樣叫', () => {
+      const ja = [...Object.values(TV_LINES).flatMap((x) => (x.kid ?? []).map((t) => t[1])), ...BENCH_CHAT.filter((x) => x.circle === 'kids').flatMap((x) => [x.a.ja, x.b.ja]), ...CALM_OWNER.drink.ja]
+      expect(ja.length).toBeGreaterThan(8); for (const t of ja) expect(t).not.toMatch(/ぼく|ボク|僕/)
     })
     and('不寫死星期幾、幾點、明天的事（哪一天、幾點來都說得通）', () => {
       for (const [k, o] of Object.entries(OWN_TALK)) for (const l of LANGS) for (const w of ['order', 'sat'] as const) for (const t of o[l][w]) expect(textOf(t), k).not.toMatch(/明天|星期|週末|五點|明日|曜|五時|tomorrow|Saturday|Sunday|at five/i)
