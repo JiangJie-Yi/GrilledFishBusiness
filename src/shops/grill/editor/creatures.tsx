@@ -1,17 +1,20 @@
 // (item 1865, the owner's 「貓咪與蟑螂、老鼠只要是生物也得算進去，只是要分類好」) The shop's animals on the character viewer's stand, each the very figure
 // drawn in the shop: the cats off the street (guestbar/strayCat's, in each coat, by its own poses and its own walk) and the pests (guestbar/pests').
-import { useMemo, useRef } from 'react'
+import { useContext, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { CAT_COATS, type CatCoat } from '@/game/world/strayCats'
 import { CAT_URL, crouch, easePose, faceOn, gait, groom, makeFigure, posed, sit, stand, STRIDE, WALK, zero, type Figure } from '@/shops/grill/guestbar/strayCat'
 import { MANNER } from '@/shops/grill/guestbar/catMoves'
-import { PestFigure, type PestKind } from '@/shops/grill/guestbar/pests'
+import { PestFigure, STAND_SPEED, type PestKind } from '@/shops/grill/guestbar/pests'
+import { OnTread } from '@/scene/people/tread'
 
 /** what one's to do on the stand: a cat all of them, a pest stand or go */
 export type CreatureAct = 'stand' | 'walk' | 'sit' | 'groom' | 'low'
 export type Creature = { cat: CatCoat } | { pest: PestKind }
+/** (item 1963) how fast one goes on its feet (the bar's units a second: a cat at its coat's own walk) */
+export const creatureSpeed = (of: Creature) => ('cat' in of ? WALK * MANNER[of.cat].pace : STAND_SPEED[of.pest])
 
 /**
  * The cats made for the viewer, one of each coat for each of its places (the stage, a portrait), kept once made: its little canvas has a graphics
@@ -46,13 +49,14 @@ function catOf(gltf: { scene: THREE.Group }, coat: CatCoat, place: string) {
 function CatOnStand({ coat, act, place }: { coat: CatCoat; act: CreatureAct; place: string }) {
   const gltf = useGLTF(CAT_URL) as unknown as { scene: THREE.Group }
   const fig = useMemo(() => catOf(gltf, coat, place), [gltf, coat, place])
-  const pose = useRef({ cur: zero(), want: zero(), ph: 0, t: 0, begun: false })
+  const pose = useRef({ cur: zero(), want: zero(), ph: 0, t: 0, begun: false, gone: 0 }), tread = useContext(OnTread)
   useFrame((_, dt0) => {
     const s = pose.current, dt = Math.min(dt0, 0.1), p = s.want
     s.t += dt
-    // (item 1851: as its coat walks on the street)
-    const m = MANNER[coat]
-    if (act === 'walk') { s.ph = (s.ph + (dt * WALK * m.pace) / (STRIDE * m.stride)) % 1; gait(p, s.ph, false, s.t, STRIDE * m.stride, m) }
+    // (item 1851: as its coat walks on the street; item 1963: its paws by how far the floor's gone under them)
+    const m = MANNER[coat], went = tread ? (tread.gone - s.gone) / tread.size : 0
+    s.gone = tread?.gone ?? 0
+    if (act === 'walk') { s.ph = (s.ph + went / (STRIDE * m.stride)) % 1; gait(p, s.ph, false, s.t, STRIDE * m.stride, m) }
     else if (act === 'sit') sit(p, 0.35 * Math.sin(s.t * 0.7), s.t)
     else if (act === 'groom') groom(p, s.t)
     else if (act === 'low') crouch(p)

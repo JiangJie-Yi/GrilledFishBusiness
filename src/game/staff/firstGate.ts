@@ -82,6 +82,10 @@ export const firstGateIn = (out: number, off: number) => throughIn(out, off, FIR
 export const DOOR_SQUEEZE: ThroughMeasures = { out: 1.2, in: 1.2, ease: 0.3, side: 0.35 }
 export const doorIn = (out: number, off: number) => throughIn(out, off, DOOR_SQUEEZE)
 
+/** (item 1950) and through the side counter's gate, by the drinks' fridges, walked by the keys: its way runs between the end of the bar's lip and the plate
+ * rack's corner, 0.88 apart (staff/ownerWay's LANE_LINE), and on in between the rack and the root sacks */
+export const SIDE_SQUEEZE: ThroughMeasures = { out: 1, in: 1.3, ease: 0.3, side: 0.4 }
+
 /** the spring it's eased by: a stiffness and a damping, a little under half damped (guestbar/ownerWalker's SUCK's): out past it, a little wider
  * than he is for a moment and settling */
 export const SUCK_SPRING = { k: 90, c: 9 } as const
@@ -112,8 +116,9 @@ export function alongWay(yaw: number, way: number) {
 export const headingThrough = (yaw: number, way: number) =>
   smooth((Math.abs(Math.cos(way - yaw)) - FIRST_GATE.heading[1]) / (FIRST_GATE.heading[0] - FIRST_GATE.heading[1]))
 
-/** walked by the keys, drawn in and heading through `k`: where he's left across the way (`off`, as keptOn's) after walking `walked` metres */
-export const keptTo = (off: number, k: number, walked: number) => off + (FIRST_GATE.aim - off) * Math.min(1, walked * FIRST_GATE.keep) * unit(k)
+/** walked by the keys, drawn in and heading through `k`: where he's left across the way (`off`, as keptOn's) after walking `walked` metres; `aim`, the line
+ * he's kept to, off its middle */
+export const keptTo = (off: number, k: number, walked: number, aim: number = FIRST_GATE.aim) => off + (aim - off) * Math.min(1, walked * FIRST_GATE.keep) * unit(k)
 
 /** walked by the keys, drawn in and heading through `k`: his turn (rad) after walking `walked` metres, turned toward the way through (`way`) */
 export const turnedAlong = (yaw: number, way: number, k: number, walked: number) => yaw + alongWay(yaw, way) * Math.min(1, walked * FIRST_GATE.keep) * unit(k)

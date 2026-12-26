@@ -53,6 +53,7 @@ import * as THREE from 'three'
 import { BOWL_LIFT } from './bowlLift'
 import { applyPassPose, newPassHold, passHoldOf, passPoseOf } from './passPose'
 import { WET_STEP, footDust, newSteps } from '@/scene/effects/DustPuffs'
+import { goneOver, OnTread } from './tread'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CHILDREN, KINDS as GUEST_KINDS, kindOf, type GuestKind } from '@/data/guests'
 import { OUTFITS } from '@/data/outfits'
@@ -904,6 +905,9 @@ const RAINED_MID = 0.24, RAINED_ROUND = 0.27, COAT_BEADS_S = 2, COAT_DRY_S = 45
 const COVER_AT = new THREE.Vector3(0.13, 0.98, 0.27), BRUSH_FROM = new THREE.Vector3(0.1, 0.54, 0.25), BRUSH_TO = new THREE.Vector3(0.12, 0.28, 0.27)
 /** (item 1929) how far round they twist to and fro shaking it off (their body; their head goes the other way after it), and how much quicker their feet go running in */
 const SHAKE_TURN = 0.5, SHAKE_HEAD = 0.75, DASH_FEET = 5
+/** (item 1963, 「走路要有走路的樣子」) as they walk: how far they're turned with each step, the shoulder on the side they're over going forward with its hand (their head staying where they're
+ * going), how much of their height they're squashed as they come down on a foot, how much of a hand's swing forward is up */
+const STRIDE_TURN = 0.1, STRIDE_SQUASH = 0.025, SWING_UP = 0.6
 /** (item 1431) how far off the floor its point's carried, furled (the bar's units): as far as a shake takes it down */
 const UMB_OFF = 0.03
 const COAT_AT = {
@@ -2047,7 +2051,10 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     }
   }, [fig])
 
-  const timeNow = () => clock?.current ?? 0
+  /** (item 1963, the owner's 「圖2，走路要有走路的樣子，目前沒有。」) the floor going by under them where they stand, on the character viewer's stand: their walk's by its
+   * clock (there's no shop's clock there: theirs never came on a tick, and with the walk on they stood like a statue) and by how far it's gone */
+  const tread = useContext(OnTread)
+  const timeNow = () => clock?.current ?? tread?.t ?? 0
   // (alone at the counter, passing the time one way and another, each their own pace)
   const spellOf = (t: number) => Math.floor((t + id * 9) / (12 + 18 * hash(id, 7)))
   const [spell, setSpell] = useState(() => spellOf(timeNow()))
@@ -2056,7 +2063,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
   // their word cards or a paperback, a salaryman or a grandfather at the newspaper, the phone for those it's like; it was look, phone, chin
   // for everyone, the phone a third of the time)
   const pastimeAt = (s: number, r: Reading | null): Pastime => walking && phoneOften ? (s % 3 === 1 ? 'look' : 'phone') : pastimeOf(spec.kind, id, s, r)
-  const idle = pastimeAt(spell, spec.reading)
+  const idle = tread ? 'look' : pastimeAt(spell, spec.reading)
   const last = useRef<number | null>(null)
   const served = useRef<{ was: boolean; at: number; back: boolean }>({ was: eating, at: -99, back: false })
   const eatLean = useRef(0)
@@ -2277,7 +2284,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       o.position.y = lifted.current
     }
     // (walking: how fast they're going, from how far they've come since the last frame; stood still on the way, they stand)
-    o.getWorldPosition(v3)
+    goneOver(o.getWorldPosition(v3), tread)
     const moved = lastPos.current ? Math.hypot(v3.x - lastPos.current.x, v3.z - lastPos.current.z) / Math.max(dt, 1e-3) : 0
     lastPos.current = (lastPos.current ?? new THREE.Vector3()).copy(v3)
     const going = walking && !still?.()
@@ -2346,13 +2353,13 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
         if (key && sc > 0) TALL_OF.set(key, tall.current / sc)
       }
     }
-    // (not on the character viewer's turntable (`ground`): its own little canvas, the puffs are the room's)
+    // (on the character viewer's turntable (`ground`) off its own floor (item 1963), in its own little canvas: the room's puffs are the room's)
     // (their waddle: a step each half turn, their body down on the next foot as each begins)
     // (item 1929: quicker as they run in out of the rain)
     const wetNow = gear?.() ?? null
     if (going && (wetNow?.cover ?? 0) > 0.5) dashFeet.current += dt * DASH_FEET
     const ph = t * 9 + id + dashFeet.current
-    if ((tall.current || !kid) && going && !ground) footDust(steps.current, v3, walk, tall.current, dt, kid ? 'kid' : 'guest', Math.floor(ph / Math.PI), faded.current)
+    if ((tall.current || !kid) && going && (!ground || tread)) footDust(steps.current, v3, walk, tall.current, dt, kid ? 'kid' : 'guest', Math.floor(ph / Math.PI), faded.current, tread?.dust)
     // (the food's come: their eyes shut happy a moment; item 1827: a cheer at it, below, where they'd only hopped; none as they sit down again to a dish
     // they'd left for the fridge or the toilet (`back`), nor the hop)
     if (eating !== served.current.was) { served.current.was = eating; if (eating && !walking) { served.current.at = t; served.current.back = !!away?.(); if (!served.current.back) fedAt.current = nowMs; fig.root.userData.served = (fig.root.userData.served ?? 0) + 1 } }
@@ -2501,10 +2508,12 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     // (item 1929: shaking the rain off, twisted to and fro, on top of whichever way they're turned)
     b.rotation.y -= shook.current
     b.rotation.y += (turn - b.rotation.y) * follow(dt, lookMs >= 0 ? 3 : 4)
-    shook.current = SHAKE_TURN * (wetNow?.twist ?? 0)
+    shook.current = SHAKE_TURN * (wetNow?.twist ?? 0) + STRIDE_TURN * walk * Math.sin(ph)
     b.rotation.y += shook.current
     b.scale.y = 1 + (walking ? sk * STAND_BREATH : 0.008) * Math.sin(t * 1.7 + id) + squash + TILL_STRETCH * tillRise.current
     b.scale.x = b.scale.z = 1 - squash * 0.5
+    const low = STRIDE_SQUASH * walk * Math.abs(Math.cos(ph))
+    b.scale.y -= low; b.scale.x += low * 0.5; b.scale.z += low * 0.5
     // (item 1827: and what they're acting out, over all that)
     if (showing) { layBody(A.p, b, FOLK_TALL); laid.on = true; laid.turn = A.p.turn; laid.l.set(0, 0, 0); laid.r.set(0, 0, 0) } else upright(b)
     // (a bite's beats (item 242): the hand out from where it rests to the food, the tips down into it and up with a bite, up to the mouth (the
@@ -2533,7 +2542,8 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     // (the head: looking about by beats while they sit, down at the phone or the plate, nodding as they talk)
     if (fig.head) {
       let yaw = 0, pitch = 0, roll = 0
-      if (calm) {
+      // (item 1963: straight ahead on the motion editor's stage: left turned to whatever they were glancing at as it was opened)
+      if (calm && !acting) {
         const beat = 2.5 + 4 * hash(id, 11)
         const n = Math.floor((t + id * 3.1) / beat)
         yaw = (hash(id * 7 + n, 1) - 0.5) * 0.9
@@ -2615,7 +2625,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
         if (gz?.walk && gz.until > performance.now()) { yaw = gazeYaw(fig, gz); pitch = gazePitch(fig, gz) }
       }
       // (item 1332: quickly up out of the way of a page coming up toward the face)
-      const ease = 1 - Math.exp(-dt * (drinks > 0 || (sipping && !souping && sipK > 0.12 && sipK < 0.42) ? 8 : rb && reading !== 'cards' && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 7 : 3))
+      const ease = acting ? 1 : 1 - Math.exp(-dt * (drinks > 0 || (sipping && !souping && sipK > 0.12 && sipK < 0.42) ? 8 : rb && reading !== 'cards' && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 7 : 3))
       look.current.yaw += (yaw - look.current.yaw) * ease
       look.current.pitch += (pitch - look.current.pitch) * ease
       // (item 1600: and tipped over to a side, onto the hand at the cheek, as slowly)
@@ -2666,8 +2676,9 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       const lp = HAND_AIM.L.copy(REST.L), rp = HAND_AIM.R.copy(REST.R)
       // (item 1600: and the left hand's turn about its own up (its y), for the palm on the cheek)
       let lr = 0, rr = 0, rollL = 0, rollR = 0, yawR = 0
-      // (item 1946: an arm pulling a case behind them, or holding flowers up, doesn't swing)
-      if (walking) { lp.z += swing; rp.z -= spec.hold?.still ? swing * 0.15 : swing }
+      // (item 1946: an arm pulling a case behind them, or holding flowers up, hardly swings)
+      const swingR = spec.hold?.still ? swing * 0.15 : swing
+      if (walking) { lp.z += swing; rp.z -= swingR; lp.y += Math.max(0, swing) * SWING_UP; rp.y += Math.max(0, -swingR) * SWING_UP }
       // (item 1431: up a little over the door's steps, the one with a briefcase well up: held at their side as ever, it went 0.07 into the step ahead)
       if (walking) { lp.y += HAND_OVER * stance.up; rp.y += (spec.tote ? TOTE_OVER : spec.briefcase ? CASE_OVER : HAND_OVER) * stance.up }
       // (at the food: put out from the shoulder toward it, so the tips come down in it, as far as the arm goes; past that they lean in, while

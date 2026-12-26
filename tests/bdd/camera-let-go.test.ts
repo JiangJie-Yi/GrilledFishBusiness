@@ -23,7 +23,7 @@ feature('鏡頭轉不動時不用按 Reset（第 1641 項）', () => {
     then('視角不放開', (w) => { expect(w.go).toBe(false) })
   })
 
-  scenario('老闆的第一人稱不放開；自由視角本來就能轉', ({ then, and }) => {
+  scenario('老闆視角不放開（拖曳是繞著他轉）；自由視角本來就能轉', ({ then, and }) => {
     then('老闆視角拖曳不放開', () => { expect(letsGo({ fixed: true, follow: true, taken: true, moved: 200 })).toBe(false) })
     and('自由視角沒有要放開的', () => { expect(letsGo({ fixed: false, follow: false, taken: true, moved: 200 })).toBe(false) })
     and('跟著走的只有老闆視角', () => { expect(VIEW_SPOTS.filter((v) => v.follow).map((v) => v.id)).toEqual(['boss']) })

@@ -16,6 +16,13 @@ import { tl, type Lang } from '@/data/i18n'
 import type { Role } from '@/data/staff'
 import { FolkFigure, folkSpec } from '@/scene/people/FolkFigure'
 import type { Mood } from '@/scene/people/people'
+import { walkSpeedOf } from '@/scene/people/people'
+import { OnTread, type Tread } from '@/scene/people/tread'
+import { DustPuffs, newDust } from '@/scene/effects/DustPuffs'
+import { newTreadmill, PULL_UP_S, treadStep } from '@/game/staff/treadmill'
+import { WALK_SPEED } from '@/game/staff/bossGait'
+import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
+import { SERVER_SPEED, SPEED } from '@/shops/grill/guestbar/walking'
 import { FaceOnly } from '@/scene/people/moodPose'
 import { movesKept, movesNow, onTension, setTension } from '@/scene/people/tension'
 import { PLAIN, type Felt } from '@/data/moodActs'
@@ -29,7 +36,7 @@ import { usePanelSound } from '@/ui/kit/uiSound'
 import { FitLine } from '@/ui/kit/FitLine'
 import { Glyph } from '@/ui/art/GameIcons'
 import { getCharHidden, onCharHidden, setCharHidden, toggleEdit } from '@/shops/grill/edit'
-import { CreatureOnStand, type Creature, type CreatureAct } from './creatures'
+import { CreatureOnStand, creatureSpeed, type Creature, type CreatureAct } from './creatures'
 import { exportFigure, setExportStand } from './exportModel'
 import { MotionEditor } from './MotionEditor'
 import { MotionClock, playedActing, playedMix, PoseHolds } from './motionPlayer'
@@ -58,6 +65,8 @@ const ENTRIES: Entry[] = [
   { key: 'pest-roach', zh: '蟑螂', ja: 'ゴキブリ', en: 'Cockroach', group: 'pest', beast: { pest: 'roach' } },
   { key: 'pest-rat', zh: '老鼠', ja: 'ネズミ', en: 'Rat', group: 'pest', beast: { pest: 'rat' } },
 ]
+/** (item 1963) how fast each walks over the stand's floor: as they do in the shop, by their own size there (their frame's units a second) */
+const paceOf = (e: Entry) => (e.beast ? creatureSpeed(e.beast) : e.group === 'boss' ? WALK_SPEED : (e.kind ? SPEED * walkSpeedOf(e.kind) : SERVER_SPEED) / STAFF_SCALE)
 /** the list's sections, in the order they come in: the crew, the customers, the animals */
 const SECTIONS: { id: string; zh: string; ja: string; en: string; of: Entry[] }[] = [
   { id: 'crew', zh: '店裡', ja: 'お店', en: 'Shop', of: ENTRIES.filter((x) => x.group === 'boss' || x.group === 'staff') },
@@ -100,7 +109,70 @@ const LOW_H = 520, USUAL_H = 760
 /** how high each title in the list is (character-viewer.css) */
 const TITLE_H = 25
 
-/** a wooden turntable: a round top with a brass ring, on a dark plinth */
+/**
+ * (item 1963, the owner's 「圖2，走路要有走路的樣子，目前沒有。」) The stand's top: boards laid across the way they face, going back under them as they walk (a boardwalk
+ * seen through its brass ring). `DECK` how much of the floor its picture is, over and over; its top level with the disc's side under it; laid in rungs
+ * straight across, not from its middle
+ */
+const TOP_R = 0.72, TOP_Y = 0.003, DECK = TOP_R * 2
+const topShape = () => {
+  const N = 24, pos: number[] = [], uv: number[] = [], at = [0, 1, 2]
+  for (let k = 0; k <= N; k++) {
+    const a = (k / N) * Math.PI, z = -Math.cos(a) * TOP_R, x = Math.sin(a) * TOP_R
+    for (const s of k === 0 || k === N ? [0] : [-1, 1]) { pos.push(s * x, TOP_Y, z); uv.push((s * x) / DECK + 0.5, z / DECK + 0.5) }
+  }
+  const g = new THREE.BufferGeometry()
+  for (let k = 1; k < N - 1; k++) { const l = 2 * k - 1, r = l + 1; at.push(l, l + 2, r, r, l + 2, r + 2) }
+  at.push(2 * N - 3, 2 * N - 1, 2 * N - 2)
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setIndex(at)
+  return g
+}
+/** four boards of it, no two alike so the eye can follow one back: each with its grain, its butt joint in a place of its own, the nails either side of that */
+const BOARDS = [['#8f6038', 0.3], ['#855530', 0.72], ['#99683d', 0.46], ['#7b4d2a', 0.88]] as const
+const topPicture = () => {
+  const W = 512, c = document.createElement('canvas'), b = W / BOARDS.length
+  c.width = c.height = W
+  const g = c.getContext('2d')!
+  // (its own run of numbers: the same boards each time)
+  let n = 1963
+  const some = () => { n = (n * 1103515245 + 12345) % 2147483648; return n / 2147483648 }
+  BOARDS.forEach(([tone, joint], i) => {
+    const y = i * b
+    g.fillStyle = tone
+    g.fillRect(0, y, W, b)
+    for (let k = 0; k < 15; k++) {
+      const at = y + 5 + some() * (b - 10), dip = (some() - 0.5) * 9
+      g.strokeStyle = some() < 0.6 ? 'rgba(58,32,14,0.2)' : 'rgba(224,178,126,0.16)'
+      g.lineWidth = 0.8 + some() * 1.6
+      g.beginPath(); g.moveTo(0, at); g.bezierCurveTo(W * 0.3, at + dip, W * 0.65, at - dip, W, at); g.stroke()
+    }
+    const x = joint * W
+    g.fillStyle = 'rgba(38,20,9,0.85)'
+    g.fillRect(x - 1.5, y, 3, b)
+    g.fillRect(0, y, W, 4)
+    g.fillStyle = 'rgba(240,200,150,0.2)'
+    g.fillRect(0, y + 4, W, 2)
+    for (const s of [-1, 1]) for (const v of [0.26, 0.74]) { g.fillStyle = 'rgba(34,20,11,0.75)'; g.beginPath(); g.arc(x + s * 13, y + b * v, 3.4, 0, 7); g.fill() }
+  })
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.wrapT = THREE.RepeatWrapping
+  t.flipY = false
+  t.anisotropy = 8
+  return t
+}
+/** the top, by how far the floor's gone (`tread`) */
+function Deck({ tread }: { tread: Tread }) {
+  const [shape, map] = useMemo(() => [topShape(), topPicture()] as const, [])
+  useEffect(() => () => { shape.dispose(); map.dispose() }, [shape, map])
+  useFrame(() => { map.offset.y = (tread.gone / DECK) % 1 })
+  return <mesh geometry={shape} receiveShadow><meshStandardMaterial map={map} roughness={0.55} /></mesh>
+}
+
+/** a wooden turntable: a round top (its boards, Deck) with a brass ring, on a dark plinth */
 function Stand() {
   return (
     <group>
@@ -109,7 +181,7 @@ function Stand() {
         <meshStandardMaterial color="#2a1d14" roughness={0.75} />
       </mesh>
       <mesh position={[0, -0.012, 0]} receiveShadow>
-        <cylinderGeometry args={[0.72, 0.72, 0.03, 48]} />
+        <cylinderGeometry args={[TOP_R, TOP_R, 0.03, 48, 1, true]} />
         <meshStandardMaterial color="#8a5a32" roughness={0.55} />
       </mesh>
       <mesh position={[0, -0.012, 0]} rotation-x={Math.PI / 2}>
@@ -169,7 +241,10 @@ function stance() {
  * off), settled by its height alone (a walk's swing doesn't count) and then left; the camera aimed on the axis, so the disc's in the
  * canvas's middle.)
  */
-function Fitted({ children, onStats, spin, look, normals, home, holds, beast }: { children: React.ReactNode; onStats: (s: Stats) => void; spin: boolean; look: Look; normals: boolean
+function Fitted({ children, onStats, spin, walk, pace, still: held, look, normals, home, holds, beast }: { children: (stepping: boolean) => React.ReactNode; onStats: (s: Stats) => void; spin: boolean; look: Look; normals: boolean
+  /** (item 1963) set walking over the stand's floor, at `pace` (paceOf's; `children` are told whether they're at it: till they've come to a stand again), and
+   * kept still for the motion editor */
+  walk: boolean; pace: number; still: boolean
   /** (item 1828) the points to take hold of it by (the motion editor's) */
   holds: boolean
   /** (item 1865) an animal, fitted by its length */
@@ -181,6 +256,9 @@ function Fitted({ children, onStats, spin, look, normals, home, holds, beast }: 
   // (measured until it's held the same height and the same points for a while: a model loads, and grows, some frames after it's mounted,
   // and on a long session or with the panel tucked away that's well past the first forty frames; frames with nothing in them yet don't count)
   const still = useRef(0)
+  // (item 1963: the floor under them and its own clock: started once they're fitted, stopped as they're held still, a step's settling after)
+  const tread = useMemo<Tread>(() => ({ ...newTreadmill(), t: 0, dt: 0, size: 1, dust: newDust() }), []), stood = useRef(0)
+  const [stepping, setStepping] = useState(false), at = useRef(false)
   const seen = useRef(0)
   const [ready, setReady] = useState(false)
   const was = useRef({ h: 0, n: 0 })
@@ -190,12 +268,21 @@ function Fitted({ children, onStats, spin, look, normals, home, holds, beast }: 
   const scene = useThree((t) => t.scene), gl = useThree((t) => t.gl)
   useEffect(() => setExportStand({ scene, gl, figure: () => inner.current }), [scene, gl])
   // (dev: what's on the stand, for the probes)
-  useEffect(() => { if (import.meta.env.DEV) (window as unknown as { __charStand?: unknown }).__charStand = { scene, camera, outer, inner, still } }, [scene, camera])
+  useEffect(() => { if (import.meta.env.DEV) (window as unknown as { __charStand?: unknown }).__charStand = { scene, camera, outer, inner, still, tread } }, [scene, camera, tread])
   useFrame((_, dt) => {
     const o = outer.current, g = inner.current
     if (!o || !g) return
     if (spin) o.rotation.y += Math.min(dt, 0.1) * 0.45
-    if (still.current > 8) return
+    if (still.current > 8) {
+      const step = Math.min(dt, 0.1), full = pace * g.scale.x, on = walk && !held
+      treadStep(tread, on ? full : 0, full, o.rotation.y, step)
+      stood.current = tread.v > 0 ? 0 : stood.current + step
+      tread.dt = held && stood.current > PULL_UP_S ? 0 : step
+      tread.t += tread.dt
+      tread.size = g.scale.x
+      if (at.current !== (on || tread.v > 0)) setStepping(at.current = !at.current)
+      return
+    }
     // (measured unturned: the turntable's own frame is the world's then (it stands at the world's middle))
     const turn = o.rotation.y
     o.rotation.y = 0
@@ -240,7 +327,16 @@ function Fitted({ children, onStats, spin, look, normals, home, holds, beast }: 
       home.current = () => { o.rotation.y = beast ? BEAST.turn : 0; controls?.reset() }
     }
   })
-  return <group ref={outer} rotation-y={beast ? BEAST.turn : 0}><group ref={inner}>{children}</group><LookOver root={inner} look={look} normals={normals && ready} />{holds && ready && <HoldsInRoom root={inner} />}</group>
+  return (
+    <>
+      <group ref={outer} rotation-y={beast ? BEAST.turn : 0}>
+        <OnTread value={tread}><group ref={inner}>{children(stepping)}</group></OnTread>
+        <Deck tread={tread} />
+        <LookOver root={inner} look={look} normals={normals && ready} />{holds && ready && <HoldsInRoom root={inner} />}
+      </group>
+      <DustPuffs dust={tread.dust} by={tread} rim={TOP_R} />
+    </>
+  )
 }
 
 /** (item 1828) the points of hold, in the scene's own frame: under the turntable they'd be carried round twice */
@@ -813,11 +909,13 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
                     children of one key, and as the next figure was picked React took out only the old warming (it keeps the old children by key,
                     one to a key): the old figure was left in the scene, drawn, its frames and effects still running, and every figure picked
                     stood on the stand one inside another) */}
-                <Fitted key={`figure:${fit}`} onStats={setStats} spin={spin && !editing} look={look} normals={normals} home={home} holds={editing} beast={!!e.beast}>
-                  {e.group === 'boss' && <BossModel face={face} waistFan acting={playedActing} />}
-                  {e.group === 'staff' && <StaffFigure id={`viewer-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={walk && !editing} face={face} acting={editing ? playedActing : undefined} />}
-                  {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={walk && !editing} mood={feltAtAll(mood)} ground acting={editing ? playedMix : undefined} />}
-                  {e.beast && <CreatureOnStand of={e.beast} act={nowAct[0]} place="stage" />}
+                <Fitted key={`figure:${fit}`} onStats={setStats} spin={spin && !editing} walk={e.beast ? nowAct[0] === 'walk' : walk} pace={paceOf(e)} still={editing} look={look} normals={normals} home={home} holds={editing} beast={!!e.beast}>
+                  {(stepping) => <>
+                    {e.group === 'boss' && <BossModel face={face} waistFan acting={playedActing} />}
+                    {e.group === 'staff' && <StaffFigure id={`viewer-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={stepping} face={face} acting={editing ? playedActing : undefined} />}
+                    {e.group === 'guest' && <FolkFigure id={gid} eating={false} walking={stepping} mood={feltAtAll(mood)} ground acting={editing ? playedMix : undefined} />}
+                    {e.beast && <CreatureOnStand of={e.beast} act={stepping ? 'walk' : nowAct[0] === 'walk' ? 'stand' : nowAct[0]} place="stage" />}
+                  </>}
                 </Fitted>
                 {/* (item 1512: after the figure, its programs and pictures made ready before it's drawn) */}
                 <WarmFirst key={`warm:${fit}`} fit={fit} warmed={setWarmed} />
@@ -834,7 +932,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
             ))}
             <div className="char-stage-tools">
               {!editing && <button type="button" className={spin ? 'is-on' : ''} aria-pressed={spin} onClick={() => setSpin((v) => !v)}>{tl(lang, '旋轉', '回転', 'Spin')}</button>}
-              {!editing && e.group !== 'boss' && !e.beast && <button type="button" className={walk ? 'is-on' : ''} aria-pressed={walk} onClick={() => setWalk((v) => !v)}>{tl(lang, '走路', '歩く', 'Walk')}</button>}
+              {!editing && !e.beast && <button type="button" className={walk ? 'is-on' : ''} aria-pressed={walk} onClick={() => setWalk((v) => !v)}>{tl(lang, '走路', '歩く', 'Walk')}</button>}
               <button type="button" className="is-end" onClick={() => home.current?.()}>{tl(lang, '回正', '正面', 'Reset')}</button>
             </div>
           </div>

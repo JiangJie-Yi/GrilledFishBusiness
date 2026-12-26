@@ -155,9 +155,9 @@ const towards = (v: number, keep: number, late: number, dt: number) => Math.min(
  * wanted in: they're where that has them); `own`, his own way across the kitchen; `before`, they're before him as it is, at the fire: setting off
  * along his own way with them so, they're in at once (let down first, and drawn in again as he turned, the one was in the cook table's side);
  * `squeeze` (item 1476), he's stepped aside off his way for one coming by (or is stepping aside, or back onto it): both drawn in before his
- * belly, clear of what's beside him there and of the one going by
+ * belly, clear of what's beside him there and of the one going by; `steady` (item 1950), somewhere as narrow walked by the keys: his waddle held back
  */
-export function stepGateHands(h: GateHands, lanes: readonly GateLane[], x: number, z: number, rx: number, rz: number, free: boolean, dt: number, own: HandWay | null = null, before = false, squeeze = false) {
+export function stepGateHands(h: GateHands, lanes: readonly GateLane[], x: number, z: number, rx: number, rz: number, free: boolean, dt: number, own: HandWay | null = null, before = false, squeeze = false, steady = false) {
   if (dt <= 0) return
   const stood = Math.hypot(h.vx, h.vz) <= STOOD
   const dx = x - h.x, dz = z - h.z, walked = dx * dx + dz * dz < LEAP * LEAP
@@ -166,7 +166,7 @@ export function stepGateHands(h: GateHands, lanes: readonly GateLane[], x: numbe
   h.off = Math.max(0, h.off - dt / OFF_S)
   // (where he'll be by the time they're in; stood still, where he is)
   const pace = Math.hypot(h.vx, h.vz), on = pace > STOOD ? WHEN.look + WHEN.ahead / pace : 0
-  let want = 0, here = 0, over = 0, tight = -1
+  let want = 0, here = 0, over = 0, tight = steady ? 1 : -1
   const at = own ? placeOn(own, x, z) : -1
   // (item 1646: drawn in where his way's narrower than he is, from before he's there till he's out of it, whichever way along it he's going)
   h.snug = 0
