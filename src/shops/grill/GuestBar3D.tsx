@@ -56,7 +56,7 @@ import {
   umbFoldAwayBeat, FOLD_AWAY_S, hoodStep, newHood, VINYL
 } from '@/game/guests/rainGear'
 import { EAVE_Z, UMB_SEEN, catchHoldS, hoodWanted, rainCatch, wetNow } from '@/game/guests/eaveRain'
-import { SHAKE_OFF_S, dashed, newShakeOff, shakeOff, soakStep as wetStep } from '@/game/guests/soak'
+import { COVER_UP_S, SHAKE_OFF_S, dashed, dashedOut, loanStands, newShakeOff, shakeOff, soakStep as wetStep } from '@/game/guests/soak'
 import { FLUNG } from './guestbar/doorRain'
 import type { GearAt } from '@/scene/people/rainGear3D'
 import { WIND_NOW, WIND_W } from './guestbar/windNow'
@@ -7902,8 +7902,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const toDoor = payFirst ? withPause(withPause(raw, payAt, payHold), shoeAt, shoeHold) : withPause(withPause(raw, shoeAt, shoeHold), payAt, payHold)
         // (item 700: with their umbrella in the stand by the shoe cupboard, that stop beside it, and longer: it's taken out first (UMB_TAKE_S);
         // whether, fixed as they set off, as the raincoat's; the door held open for them meanwhile, not let shut and slid open again)
-        // (item 1929: one who came with none, it raining as they go: the shop's clear one, lent, out of its place in the stand)
-        if (s.umbLeave === undefined && s.bare && !s.gear && doorLead.len && wetNow(RAIN_NOW.k)) { s.gear = 'umbrella'; s.umbC = VINYL; s.umbSlot = LOAN.slot; s.umbIn = true }
+        // (item 1929: one who came with none, it raining as they go: the shop's clear one, lent, out of its place in the stand, if it stands there: two went off
+        // with it one behind the other)
+        if (s.umbLeave === undefined && s.bare && !s.gear && doorLead.len && wetNow(RAIN_NOW.k) && loanStands(clock.current, LOAN.gone, shown.some((o) => o !== s && !!o.bare && !!o.umbLeave && !!o.umbIn))) {
+          s.gear = 'umbrella'; s.umbC = VINYL; s.umbSlot = LOAN.slot; s.umbIn = true
+        }
         s.umbLeave ??= s.gear === 'umbrella' && !!s.umbIn
         // (item 1219: their stop at it DOOR_PULL_BACK further in than just in from it: inAt, above)
         // (item 1146: going, they slide it open themselves just in from it, as coming in (their right hand, the pull on their right; their
@@ -7922,10 +7925,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (doorLead.len && s.eaveS === undefined && toEave >= eaveAt - 0.005) {
           const wet = wetNow(RAIN_NOW.k)
           if (s.umbLeave) s.outWet = wet
-          s.foldOut = !s.umbLeave && s.gear !== 'coat' && wet
+          // (item 1929: one who came with none has none in their bag either: the shop's lent already, they run for it from here)
+          s.foldOut = !s.umbLeave && !s.bare && s.gear !== 'coat' && wet
+          if (s.bare && !s.umbLeave && wet) s.dashAt = eaveAt
           s.eaveS = eaveHoldS(!!s.umbLeave, !!s.outWet, !!s.foldOut)
         }
-        const d = Math.max(0, Math.min(lp.len, Math.max(back, withPause(toEave, eaveAt, (s.eaveS ?? 0) * v))))
+        const d = Math.max(0, Math.min(lp.len, Math.max(back, dashedOut(withPause(toEave, eaveAt, (s.eaveS ?? 0) * v), s.dashAt ?? Infinity))))
         // (item 1462: whoever's on their way in through it, the staff too, let by first, stood there, the last of their moment at it)
         if (toDoor < inAt) s.doorWait = 0
         else if (toDoor >= inAt + inHold - DOOR_SLIDE_S * v && toDoor < inAt + inHold && doorWaits(true, s.doorWait ?? 0)) {
@@ -8058,15 +8063,22 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // hand opened (umbOutBeat on from where it was, furled, tip down) or a folding one out of their bag (catchHoldS), then on; one not seen
         // (faded at the earth's edge) has it up at once, unheard. Held meanwhile as a queue holds them, their fade's clock with them (atStand))
         if (doorLead.len && g && s.eaveS !== undefined) {
-          const c = rainCatch(doorZ(g.position), RAIN_NOW.k, s.gear === 'coat' || (!!s.umbLeave && !!s.outWet) || !!s.foldOut, (s.fade ?? 1) > UMB_SEEN,
+          const c = rainCatch(doorZ(g.position), RAIN_NOW.k, s.gear === 'coat' || (!!s.umbLeave && !!s.outWet) || !!s.foldOut || s.dashAt !== undefined, (s.fade ?? 1) > UMB_SEEN,
             !!s.cat && s.cat.stage !== 'back')
-          if (c) {
+          if (c && s.bare && !s.umbLeave) s.dashAt = d
+          else if (c) {
             s.late = true
             if (c === 'open') s.umbSaid = 3
             if (s.umbLeave) { s.outWet = true; s.outT = c === 'stop' ? 0 : catchHoldS(true) } else { s.foldOut = true; s.foldT = c === 'stop' ? undefined : catchHoldS(false) }
           }
         }
         if (lateUp(s)) s.held = true
+        // (item 1929: off home at a run with none, their hands up over their brow as they ran in, a word as they go)
+        if (s.dashAt !== undefined && g) {
+          const ga = gearAtOf(s)
+          if (!ga.cover) onSay?.('guest', soakedWord(lang, 'run'), s.id)
+          ga.cover = Math.min(1, (ga.cover ?? 0) + tick(dt) / COVER_UP_S); s.stoop = BARE_STOOP * ga.cover
+        }
         const take = s.umbLeave ? (toDoor - inAt) / v : -1
         if (s.umbLeave && s.bare && take >= 0 && !s.lentSaid) { s.lentSaid = true; crewLent(lang) }
         if (s.umbLeave && g && take >= 0) {

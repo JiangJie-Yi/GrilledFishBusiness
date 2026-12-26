@@ -49,6 +49,13 @@ export const DASH = 1.5
 export const dashed = (raw: number, far: number) => (raw * DASH < far ? raw * DASH : raw + far * (1 - 1 / DASH))
 /** (s) the shop's own clear umbrella lent to one of them going out into it, till it's brought back and stands in the stand again */
 export const LOAN_BACK_S = 90
+/** whether it stands there to be lent, `now` s on the bar's clock, the last one gone at `gone`; not while another who's to have it is still on their way
+ * to it (`kept`): the shop has the one */
+export const loanStands = (now: number, gone: number, kept = false) => !kept && now - gone > LOAN_BACK_S
+/** going home with none, the shop's one lent already: how far along their way out `raw` on at a walk is, run from `from` on (the eave, or where the rain
+ * caught them), as they ran in; and (s) their hands up over their head again as they set off into it */
+export const dashedOut = (raw: number, from: number) => (raw <= from ? raw : from + (raw - from) * DASH)
+export const COVER_UP_S = 0.22
 
 /** (s) shaking it off, under the eave before the door: they stop, shiver it off them from the shoulders, the head after, then brush their front down */
 export const SHAKE_OFF_S = 1.35

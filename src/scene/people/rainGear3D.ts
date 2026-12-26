@@ -168,7 +168,7 @@ const HOODS = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry[]>()
 /** its ink as it comes out of their material: the figures' line's (rigidSkin's skinHull writes its colour as it is, not encoded for the screen) */
 const HOOD_INK = new THREE.Color(0.0034, 0.0018, 0.0011)
 /** (item 1929) the middle of the head inside the hood, up from the neck; and how much of the coat's picture a radian round it is */
-const HEADS_OUT_MID = 0.24, HOOD_BEADS = 0.19
+const HEADS_OUT_MID = 0.24, HOOD_BEADS = 0.28
 export function hoodShapes(hood: THREE.BufferGeometry, neck: THREE.Vector3, head: number): THREE.BufferGeometry[] {
   const had = HOODS.get(hood)
   if (had) return had

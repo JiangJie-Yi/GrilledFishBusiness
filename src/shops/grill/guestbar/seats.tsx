@@ -9,7 +9,7 @@ import { useStudio } from '@/scene/render/studio'
 import { COAT_COLOURS, HOOK_SLOTS, STAND_SLOTS as UMB_SLOTS, coatOf, gearOf, newCoatPose, newUmbPose, umbrellaOf } from '@/game/guests/rainGear'
 import { HOOK_AT, KASA_FLOOR, ROD_TIP, TIP_END, canopyScale, coatPictures, gearFadeCopy, rainMats, rainWarmGroup, standCanopyColour, useKasa, useRaincoat, type GearAt } from '@/scene/people/rainGear3D'
 import { businessDay, weatherOf } from '@/game/world/weather'
-import { LOAN_BACK_S, comesBare, wetOnTheWay } from '@/game/guests/soak'
+import { comesBare, loanStands, wetOnTheWay } from '@/game/guests/soak'
 import { getClock } from '@/ui/kit/clockStore'
 import { kindOf } from '@/data/guests'
 import { FOLK_HAND_SWEEP, folkSpec } from '@/scene/people/FolkFigure'
@@ -195,8 +195,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
    * opening heard */
   foldIn?: number; foldSaid?: boolean
   /** (item 1929) come through the rain with nothing over them (game/guests/soak's comesBare); how wet they are (0 dry .. 1 wet through); whether they've said
-   * so at the door; going, whether the shop's umbrella's been offered them */
-  bare?: boolean; soak?: number; soakSaid?: boolean; lentSaid?: boolean
+   * so at the door; going, whether the shop's umbrella's been offered them; or, that lent already, how far along their way out they began to run */
+  bare?: boolean; soak?: number; soakSaid?: boolean; lentSaid?: boolean; dashAt?: number
   /** (item 623) going out, whether they'll put their raincoat on at the step: fixed as they set off */
   coatLeave?: boolean
   /** (item 623) the last of their door moment's sounds played (closed, shaken; taken out, opened), so each plays once */
@@ -364,7 +364,7 @@ export const standGrip = (slot: number, out: THREE.Vector3) => out.copy(SLOT.gri
 /** (item 1929) the shop's own clear umbrella, lent to whoever came with none: stood in the stand's last place while it rains (`gone`: when the last one went, on
  * the bar's clock (s); another's back in its place LOAN_BACK_S after) */
 export const LOAN = { slot: UMB_SLOTS - 1, gone: -Infinity }
-export const loanIn = (now: number) => now - LOAN.gone > LOAN_BACK_S
+export const loanIn = (now: number) => loanStands(now, LOAN.gone)
 /** what a customer brings in against the rain, as they're put in (none for one called off the bench: they came in before) */
 export function gearFor(id: number): Pick<Shown, 'gear' | 'umbC' | 'coatC' | 'umbSlot' | 'bare' | 'soak'> {
   // (item 1688: by their kind, the scooter's riders and those working out in it in raincoats; more of them on a typhoon's day)

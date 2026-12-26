@@ -122,8 +122,9 @@ export function crewWelcome(lang: Lang): { id: string; after: number }[] {
   more.forEach((id, k) => { const after = 280 + k * (260 + Math.random() * 260); callers.push({ id, after }); sayOver(id, line(CREW_WELCOME[lang]), after, 2400) })
   return callers
 }
-/** (item 1929) what one run in out of the rain with nothing over them says at the door (`in`), or lent the shop's umbrella as they go (`lent`) */
-export const soakedWord = (lang: Lang, what: 'in' | 'lent') => line(SOAKED_SAY[what][lang])
+/** (item 1929) what one run in out of the rain with nothing over them says at the door (`in`), lent the shop's umbrella as they go (`lent`), or, that one
+ * out already, off home at a run (`run`) */
+export const soakedWord = (lang: Lang, what: keyof typeof SOAKED_SAY) => line(SOAKED_SAY[what][lang])
 /** (item 1929) and one of the floor calling them in out of it, once they've said so, in place of the welcome: who, and how long after (as crewWelcome) */
 export function crewSoaked(lang: Lang): { id: string; after: number }[] {
   if (!due('welcome', 2500)) return []

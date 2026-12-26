@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { KINDS } from '@/data/guests'
-import { BARE_CAUGHT, DRY_S, SHAKE_OFF_S, SOAK_S, comesBare, newShakeOff, rainingFor, shakeOff, soakStep, wetOnTheWay } from '@/game/guests/soak'
+import { BARE_CAUGHT, DASH, DRY_S, LOAN_BACK_S, SHAKE_OFF_S, SOAK_S, comesBare, dashed, dashedOut, loanStands, newShakeOff, rainingFor, shakeOff, soakStep, wetOnTheWay } from '@/game/guests/soak'
 import { FOLD_S } from '@/game/guests/rainGear'
 import type { Weather } from '@/game/world/weather'
 
@@ -56,6 +56,26 @@ feature('沒有遮雨的人會淋濕（第 1929 項）', () => {
     and('下了多久，看得出是剛下還是下了一陣子', () => {
       expect(rainingFor(since(18 * 60), 18 * 60 + 12)).toBeLessThanOrEqual(15)
       expect(rainingFor(since(18 * 60), 20 * 60)).toBe(25)
+    })
+  })
+  scenario('店裡借人的傘只有一把：借出去還沒還以前，下一個沒帶傘的就用跑的回去', ({ given, then, and, but }) => {
+    given('第 100 秒借出去一把', () => {})
+    then('一分半以內沒有傘可以借', () => { expect(loanStands(100, -Infinity)).toBe(true); expect(loanStands(110, 100)).toBe(false); expect(loanStands(100 + LOAN_BACK_S - 1, 100)).toBe(false) })
+    and('還回來以後又可以借', () => expect(loanStands(101 + LOAN_BACK_S, 100)).toBe(true))
+    but('前一個人正要去拿的時候，不會兩個人拿同一把', () => expect(loanStands(1000, 100, true)).toBe(false))
+  })
+  scenario('跑的比走的快，但不會跳著前進', ({ then, and }) => {
+    const step = 0.01, path = Array.from({ length: 400 }, (_, i) => i * step)
+    then('跑進來：到屋簷下以前快一半，之後照走路的速度，中間沒有停頓或跳一下', () => {
+      for (const raw of path) { const on = dashed(raw + step, 1.2) - dashed(raw, 1.2); expect(on).toBeGreaterThan(step * 0.99); expect(on).toBeLessThan(step * DASH * 1.01) }
+      expect(dashed(1.2 / DASH, 1.2)).toBeCloseTo(1.2, 9)
+      expect(dashed(3, 1.2) - dashed(2, 1.2)).toBeCloseTo(1, 9)
+    })
+    and('跑回去：到屋簷邊以前用走的，出去以後才跑', () => {
+      for (const raw of path) { const on = dashedOut(raw + step, 1.2) - dashedOut(raw, 1.2); expect(on).toBeGreaterThan(step * 0.99); expect(on).toBeLessThan(step * DASH * 1.01) }
+      expect(dashedOut(1, 1.2)).toBe(1)
+      expect(dashedOut(2.2, 1.2) - 1.2).toBeCloseTo(DASH, 9)
+      expect(dashedOut(2.2, Infinity)).toBe(2.2)
     })
   })
   scenario('到屋簷下先把水甩掉，再拉門進來', ({ given, then, and }) => {

@@ -20,7 +20,7 @@ export const CREW_WELCOME: Pool = {
 }
 /** (item 1929, the owner's 「人沒撐傘會淋濕」) one run in out of the rain with nothing over them: what they say shaking it off at the door, and what they're called in
  * with; going, it raining still, the shop's clear umbrella lent them, and their thanks for it */
-export const SOAKED_SAY: Record<'in' | 'lent', Pool> = {
+export const SOAKED_SAY: Record<'in' | 'lent' | 'run', Pool> = {
   in: {
     zh: ['雨怎麼說下就下啊！', '淋成落湯雞了……', '哇，全身都濕了。', '忘了帶傘，好慘。', '先讓我躲一下雨！', '頭髮都在滴水了。'],
     ja: ['急に降ってきた！', 'びしょ濡れだ……', 'うわ、ずぶ濡れ。', '傘、忘れちゃって。', 'ちょっと雨宿りさせて！', '髪から水が垂れてる。'],
@@ -30,6 +30,11 @@ export const SOAKED_SAY: Record<'in' | 'lent', Pool> = {
     zh: ['謝謝，下次拿來還！', '太好了，借一下喔！', '得救了，謝謝！'],
     ja: ['ありがとう、今度返しに来ます！', '助かります、お借りします！', '助かった、ありがとう！'],
     en: ["Thanks, I'll bring it back!", 'Great, just borrowing it!', 'You saved me, thanks!'],
+  },
+  run: {
+    zh: ['很近，用跑的！', '衝回去囉！', '算了，淋就淋吧！'],
+    ja: ['近いんで、走ります！', 'ダッシュで帰ります！', 'まあ、濡れてもいいや！'],
+    en: ["It's close, I'll run!", 'Making a dash for it!', "Oh well, I'll get wet!"],
   },
 }
 export const CREW_SOAKED: Pool = {
