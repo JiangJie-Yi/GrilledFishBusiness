@@ -25,7 +25,7 @@ function say(id: number, l: Say3) {
   window.setTimeout(() => unsayOver(id, key), ms)
 }
 function goOn(id: number, c: GuestCall) {
-  // (by the window, their food put at their place behind them: seen, and off back to it)
+  // (by the wall, their food put at their place behind them: seen, and off back to it)
   if (c.door && c.there && FED.has(id)) c.cut = true
   // (nor held on to by one who never got there: gone home, their phone never out)
   if (c.cut || performance.now() - c.seen > (c.there ? 1500 : 60000)) {

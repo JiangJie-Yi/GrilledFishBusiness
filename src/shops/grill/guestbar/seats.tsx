@@ -165,7 +165,7 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   // (item 1717: for a cup of water, the tap it's filled at; item 1792: what's known of it beat by beat (game/guests/waterErrand: whether a
   // cup came out of the tube, whether the taps were dry, whether it's taken back to their seat), where they stand to the tube, the taps and
   // the bin and what they face at each (the bar's frame, worked out as they come to it), and the beat they're at, told to their figure)
-  // (item 1951: or their phone gone in their pocket, taken over by the window (./callTrip))
+  // (item 1951: or their phone gone in their pocket, taken over by the wall (./callTrip))
   wc?: { who: 'm' | 'f' | 'drink' | 'water' | 'call'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean; tap?: WaterTap
     run?: WaterRun; spots?: WaterSpots; beat?: string
     /** (item 1931) at the drinks fridge: the leaf of its doors what they're after is behind (game/guests/fridgeHands), the very one their hand goes in to (its shelf, its

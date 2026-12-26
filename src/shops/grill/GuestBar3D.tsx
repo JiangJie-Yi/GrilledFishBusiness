@@ -7615,14 +7615,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             s.phase = 'wcGo'
             s.t = 0
           }
-        // (item 1951: their phone goes in their pocket: sorry, they'll take it over by the window, and off with it)
+        // (item 1951: their phone goes in their pocket: sorry, they'll take it over by the wall, and off with it)
         } else if (!SHOP.closing && !s.wipeAt && !SICK.has(s.id) && callDue(s, guest, kindOf(s.id).kind, tick(dt))) {
           if (handFull) { s.upFor = 'call'; DRINK_DUE.add(s.id) }
           else {
             s.upFor = undefined
-            const off = callOff(s.id, kindOf(s.id).kind, lang)
-            if (off) {
-              const path = callWay(counters, st)
+            const path = callWay(counters, st), off = path && callOff(s.id, kindOf(s.id).kind, lang)
+            if (path && off) {
               s.wc = { who: 'call', path, len: pathLength(path) }
               s.phase = 'wcGo'
               s.t = 0
@@ -7778,7 +7777,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           }
           atTheFridge(s, g)
         }
-        // (item 1951: by the window with their phone, talking, till they've rung off and put it away: stood where their way ends each frame, as at the fridge)
+        // (item 1951: by the wall with their phone, talking, till they've rung off and put it away: stood where their way ends each frame, as at the fridge)
         if (s.wc?.who === 'call' && g) {
           s.still = true
           g.position.copy(s.wc.path[s.wc.path.length - 1])
@@ -8702,7 +8701,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // middle ones, and stepping aside for them sent them off it, 0.35, reaching for its handle from there; two at the cupboard at once step aside for each other)
         // (item 1495: nor one held at the step in their shoes waiting for the till (STEP_WAIT): stepping aside they went against the shoe cupboard, hands in it)
         // (item 1931: nor one before a drinks fridge, its door in their hand: stepping aside for one going by behind them they went a head's half into it)
-        // (item 1951: nor one over by the window on their phone, out of the way there)
+        // (item 1951: nor one over by the wall on their phone, out of the way there)
         addFolk(c, x.id, g.position.x, g.position.z, x.phase !== 'sit' && paying?.s.id !== x.id && !STEP_WAIT.has(x.id) && !(AT_FRIDGE.on && AT_FRIDGE.key === x.id) && !(x.phase === 'wcIn' && x.wc?.who === 'call'), step, wayOf(g)).busy = !!x.shoeKeep
         x.shoeKeep = false
       }

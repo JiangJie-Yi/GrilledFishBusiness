@@ -5,6 +5,9 @@ import { CALL_CUT, CALL_OFF, PHONE_CALLS } from '@/data/phoneCalls'
 import { callFits, callLen, callOver, callShare, CALLS_GAP, GUEST_CALLS, lineFree, outRate, ringGuest, ringsAt } from '@/game/guests/guestCalls'
 import { PASTIMES } from '@/game/guests/pastime'
 import { callAt, newPhoneSpan } from '@/game/people/phoneActs'
+import { BODY } from '@/game/guests/stepAside'
+import { aisleOf, farOf, GRILL_COUNTERS, GRILL_SEATS, toiletsOf } from '@/shops/grill/bar'
+import { callWay } from '@/shops/grill/guestbar/callTrip'
 
 const KINDS = Object.keys(PASTIMES) as GuestKind[]
 const fresh = () => { GUEST_CALLS.on.clear(); GUEST_CALLS.t = 100; GUEST_CALLS.free = 0 }
@@ -12,7 +15,7 @@ const fresh = () => { GUEST_CALLS.on.clear(); GUEST_CALLS.t = 100; GUEST_CALLS.f
 feature('客人也會講電話，但偶爾才有一個（第 1951 項）', () => {
   scenario('小學生不拿手機，值勤的人很少拿', ({ given, then, and }) => {
     given('每一種客人各兩千段滑手機的時間', (w) => { w.share = (k: GuestKind) => Array.from({ length: 2000 }, (_, i) => ringsAt(k, i * 3 + 1, i % 17)).filter(Boolean).length / 2000 })
-    then('小學生一次都沒有，也不會走到門口講', (w) => { for (const k of ['kid', 'kidGirl'] as const) { expect(w.share(k)).toBe(0); expect(outRate(k)).toBe(0); expect(PASTIMES[k].phone).toBe(0) } })
+    then('小學生一次都沒有，也不會起身去接', (w) => { for (const k of ['kid', 'kidGirl'] as const) { expect(w.share(k)).toBe(0); expect(outRate(k)).toBe(0); expect(PASTIMES[k].phone).toBe(0) } })
     and('警察、郵差、消防隊、和尚不到一成', (w) => { for (const k of ['policeOfficer', 'postman', 'fireCorps', 'monk'] as const) expect(w.share(k)).toBeLessThan(0.1) })
     and('其他人五段裡大約一段是電話', (w) => { for (const k of ['salaryman', 'gyaru', 'housewife'] as const) { expect(w.share(k)).toBeGreaterThan(0.15); expect(w.share(k)).toBeLessThan(0.25) } })
   })
@@ -54,6 +57,17 @@ feature('客人也會講電話，但偶爾才有一個（第 1951 項）', () =>
         expect(at.size, c.hello[0]).toBeGreaterThanOrEqual(c.says.length - 1); expect(at.size, c.hello[0]).toBeLessThanOrEqual(c.says.length + 2)
       }
     })
+  })
+  scenario('去接電話的人站在沒有人經過的那一段牆邊', ({ given, then, and }) => {
+    const c = GRILL_COUNTERS[1], men = toiletsOf(GRILL_COUNTERS)!.m
+    given('從每一個座位走過去', (w) => {
+      w.ways = GRILL_SEATS.map((s) => callWay(GRILL_COUNTERS, s)!.map((p) => { const d = p.clone().sub(c.at); return { along: d.dot(c.along), lay: d.dot(c.lay) } }))
+      w.at = w.ways[0].at(-1)
+    })
+    then('都停在同一個地方', (w) => { for (const p of w.ways) { expect(p.at(-1).along).toBeCloseTo(w.at.along, 5); expect(p.at(-1).lay).toBeCloseTo(w.at.lay, 5) } })
+    and('離走道上來去的人、進出男廁的人都超過一個身體', (w) => { expect(-aisleOf(c) - w.at.lay).toBeGreaterThan(BODY + 0.2); expect(men.z - w.at.along).toBeGreaterThan(BODY + 0.1) })
+    and('頭後面的廁所門滑開也碰不到', (w) => { expect(w.at.lay - farOf(c)).toBeGreaterThan(0.112 + 0.29) })
+    and('先沿著走道走，最後才靠到牆邊', (w) => { for (const p of w.ways) expect(p.at(-2).lay).toBeCloseTo(-aisleOf(c), 2) })
   })
   scenario('起身去接與菜來了先掛，三種語言都有話說', ({ then }) => {
     then('各三句以上，不超過十二個字', () => { for (const l of [CALL_OFF, CALL_CUT]) { expect(l.length).toBeGreaterThanOrEqual(3); for (const s of l) { expect(s.length).toBe(3); expect(s[0].length).toBeLessThanOrEqual(12) } } })

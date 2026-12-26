@@ -1,5 +1,5 @@
 // What's said into a phone (item 1951, the owner's 「客人、老闆、員工，都會有傳訊息、打電話的時候。」): one side of it, short, in a little bubble by whoever's talking: hello, a few things between
-// (what the other says is heard, not shown: game/people/phoneActs' callAt goes by turns), goodbye. A customer's at the bar or over by the window, one of the crew's on their break (`crew`) or come in
+// (what the other says is heard, not shown: game/people/phoneActs' callAt goes by turns), goodbye. A customer's at the bar or over by the wall, one of the crew's on their break (`crew`) or come in
 // as they stand by at work, soon done with (`duty`), the owner's to the fish market before the night's stock runs out. All of it made up; nothing in them of the weather or of how the shop's doing. `till`: only before that hour of the night (24 on
 // past midnight), `from` only after it: nobody rings their mother at two in the morning, nor asks who's still up at five in the afternoon. `who`: the name on the screen (phoneActs' CALLED). `by`: whose it is
 // to say, of the customers (game/guests/guestCalls' CALLERS): homework's asked after by someone's father or mother, a shift swapped by one who works them; none, anyone's. A customer rings
@@ -80,7 +80,7 @@ export const PHONE_CALLS: Readonly<Record<CallOf, readonly CallScript[]>> = {
 export const CALL_NODS: readonly Say3[] = [['嗯，嗯。', 'うん、うん。', 'Mm, mm.'], ['對。', 'そう。', 'Yes.'], ['這樣啊。', 'そっか。', 'I see.'], ['好，好。', 'はい、はい。', 'Right, right.']]
 /** ... and one with more to say than that's written: said between */
 export const CALL_MORE: readonly Say3[] = [['然後呢？', 'それで？', 'And then?'], ['真的喔？', '本当に？', 'Really?'], ['哈哈，好。', 'はは、いいよ。', 'Haha, OK.']]
-/** one at the bar whose phone's gone, up to take it over by the window */
+/** one at the bar whose phone's gone, up to take it out of the way */
 export const CALL_OFF: readonly Say3[] = [['不好意思，接個電話。', 'すみません、ちょっと電話を。', 'Excuse me, my phone.'], ['我去旁邊接一下。', '向こうで電話してきます。', "I'll take this over there."], ['電話，我馬上回來。', '電話だ、すぐ戻ります。', "My phone. I'll be right back."]]
 /** ... and one whose food's put down before them in the middle of it */
 export const CALL_CUT: readonly Say3[] = [['菜來了，先掛囉。', '料理が来た、また後で。', "My food's here. Talk later."], ['先吃飯，晚點打給你。', '食べるから、また後でね。', "I'm going to eat. Later."], ['要趁熱吃，掰！', '熱いうちに食べる、じゃあ！', 'I have to eat it hot. Bye!']]

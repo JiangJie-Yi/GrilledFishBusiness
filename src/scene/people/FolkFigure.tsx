@@ -2173,7 +2173,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     // (dev: every one of them at one pastime, or reading one thing, to see it played (window.__idleAs = 'read', window.__readAs = 'cards'))
     const askedNow = import.meta.env?.DEV ? (globalThis as { __idleAs?: string }).__idleAs : undefined
     const forced = askedNow === 'look' || askedNow === 'phone' || askedNow === 'chin' || askedNow === 'read' ? askedNow : null
-    // (item 1951: on a call (game/guests/guestCalls), it's that they're at, whatever the spell; on their way to take it over by the window, or just rung off, only looking about)
+    // (item 1951: on a call (game/guests/guestCalls), it's that they're at, whatever the spell; on their way to take it over by the wall, or just rung off, only looking about)
     const ringing = GUEST_CALLS.on.get(id)
     if (ringing) rungOff.current = t
     const idleNow: Pastime = ringing ? (ringing.there ? 'phone' : 'look') : t - rungOff.current < 5 && t >= rungOff.current ? 'look' : forced ?? idle
@@ -2188,7 +2188,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     const A = (actor.current ??= newActor(id))
     const handsFor = handsWanted(id, motionPlays.current, nowMs) || (A.on && (A.s.mood === 'joy' || A.s.mood === 'anger' || A.s.mood === 'sorrow'))
     // (item 1864: stood with a briefcase or a shopping bag in that hand, nothing else in it: the phone came out in the hand the case hung from)
-    // (item 1951: over by the window for a call, straight out with it; their case is by their stool)
+    // (item 1951: over by the wall for a call, straight out with it; their case is by their stool)
     const calls = !!ringing?.there
     const handsIdle = (!walking || (settled && stoodFor.current > (calls ? STAND_CALL_S : STAND_PHONE_S) && !held)) && !(spec.briefcase && (walking || ground) && !calls)
     const showPhone = handsIdle && !eating && !talk && !poseNow && (!gazing || calls) && !soupNow && !praying && !handsFor && idleNow === 'phone'
