@@ -12,10 +12,10 @@ import { colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { replaces } from '@/scene/kit/hot'
 import { DISHES } from '@/data/menu'
-import { currencyNow, money, moneyFigure } from '@/data/currency'
+import { currencyNow, moneyFigure, SYMBOL } from '@/data/currency'
 import { nameIn, tl, type Lang } from '@/data/i18n'
 import { findItem, MENU_MIN, menuEn, partName, type Seasoning } from '@/data/recipes'
-import { ledgerOf, RECEIPT_OF, SET_UP, type Ledger, type LedgerPage } from '@/game/money/ledgerPage'
+import { ledgerOf, RECEIPT_OF, SET_UP, setUpSums, type Ledger, type LedgerPage } from '@/game/money/ledgerPage'
 import { BOOK_DAYS } from '@/game/money/moneyWord'
 import { CROWD } from '@/game/world/shopState'
 import { SHOP_STOCK } from '@/shops/grill/bar'
@@ -35,7 +35,7 @@ const SPREAD = [0, 0, 1024, 750] as const, FRONT = [6, 762, 172, 254] as const, 
 // ---- his hand (item 1949)
 /** the brush-pen face the shop's own notes are written in (the menu's tags, the chalk board), in the page already; the machine's own school hands where it isn't */
 const FACE = '"LXGW WenKai TC"', HAND = `${FACE}, "Klee One", "UD Digi Kyokasho N-R", "Yu Kyokasho", "Kaiti TC", "BiauKai", "DFKai-SB", serif`
-const PRINT = '"Noto Sans TC", "Noto Sans JP", "Microsoft JhengHei", "Yu Gothic", sans-serif', SEAL = '"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif'
+const PRINT = '"Noto Sans TC", "Noto Sans JP", "Microsoft JhengHei", "Yu Gothic", sans-serif', SEAL = '"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif', STAMP = `"Noto Serif TC", "PMingLiU", "Songti TC", ${SEAL}`
 const PAPER = '#f6eeda', INK = '#27335c', RED_INK = '#c4332a'
 /** a page's lines: the first's rule, how far apart, how big he writes; where its columns stand from its outer edge (its date, the red rule, what it is, how
  * many (their right), the red rule, the sum (its right)), how wide it is; how far in from the picture's edge each page's writing starts */
@@ -171,26 +171,28 @@ function writePage(p: Writer, rnd: () => number, page: LedgerPage, x: number) {
   const s = p.write(sum, x + COL.sum, y, LINE.size * 1.18, { ink: red ? RED_INK : INK, end: true, press: 0.95, fit: 190 })
   for (const d of [9, 15]) p.line([[s.x0 - 10, y + d + p.off(0.8)], [x + COL.sum + 6, y + d - 1.5 + p.off(0.8)]], 2.4, RED_INK)
 }
-/** a seal stamped at (`x`, `y`): settled; its red patchy */
-function seal(g: CanvasRenderingContext2D, rnd: () => number, x: number, y: number) {
+/** a seal stamped at (`x`, `y`): settled; round with its one character, a box round a word in letters; its red patchy */
+function seal(g: CanvasRenderingContext2D, rnd: () => number, x: number, y: number, word: string, lang: Lang) {
+  const one = word.length === 1
   g.save(); g.translate(x, y); g.rotate(-0.14); g.globalAlpha = 0.86
-  g.strokeStyle = RED_INK; g.lineWidth = 4.6; g.beginPath(); g.arc(0, 0, 29, 0, Math.PI * 2); g.stroke()
-  g.fillStyle = RED_INK; g.font = `700 36px ${SEAL}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('済', 0, 2)
+  g.strokeStyle = RED_INK; g.lineJoin = 'round'
+  if (one) { g.lineWidth = 4.6; g.beginPath(); g.arc(0, 0, 29, 0, Math.PI * 2); g.stroke() } else { g.lineWidth = 3.8; g.strokeRect(-34, -17, 68, 34) }
+  g.fillStyle = RED_INK; g.font = one ? `700 36px ${lang === 'zh' ? STAMP : SEAL}` : `700 23px ${PRINT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(word, 0, 2, 58)
   g.globalAlpha = 0.5; g.fillStyle = PAPER
   for (let k = 0; k < 26; k++) g.fillRect((rnd() - 0.5) * 60, (rnd() - 0.5) * 60, 1 + rnd() * 3.2, 0.8 + rnd() * 1.4)
   g.restore()
 }
 /** the charcoal man's receipt, printed, taped in a little crooked at the left page's foot */
 function receipt(g: CanvasRenderingContext2D, lang: Lang) {
-  const [zh, ja, en, boxes, paid] = SET_UP[RECEIPT_OF]
+  const [zh, ja, en, boxes] = SET_UP[RECEIPT_OF], paid = setUpSums(moneyFigure)[RECEIPT_OF]
   g.save(); g.translate(PAGE_X[0] + 330, LINE.top + 11.72 * LINE.step); g.rotate(-0.05)
   g.fillStyle = 'rgba(80, 58, 30, 0.26)'; g.fillRect(-103, -47, 212, 108); g.fillStyle = '#fdfcf6'; g.fillRect(-106, -51, 212, 108)
   g.fillStyle = '#3c4150'; g.textBaseline = 'alphabetic'
   const row = (a: string, b: string, y: number, font: string) => { g.font = font; g.textAlign = 'left'; g.fillText(a, -92, y, 110); g.textAlign = 'right'; g.fillText(b, 92, y, 80) }
   g.textAlign = 'center'; g.font = `700 19px ${PRINT}`; g.fillText(tl(lang, '收　據', '領 収 書', 'RECEIPT'), 0, -21)
-  row(`${tl(lang, zh, ja, en)} ×${boxes}`, moneyFigure(paid), 8, `400 17px ${PRINT}`)
+  row(`${tl(lang, zh, ja, en)} ×${boxes}`, paid, 8, `400 17px ${PRINT}`)
   g.fillRect(-92, 18, 184, 1.4)
-  row(tl(lang, '合計', '合計', 'Total'), money(paid), 42, `700 19px ${PRINT}`)
+  row(tl(lang, '合計', '合計', 'Total'), SYMBOL[currencyNow()] + paid, 42, `700 19px ${PRINT}`)
   g.fillStyle = 'rgba(232, 200, 120, 0.82)'; g.fillRect(-38, -64, 72, 25); g.fillStyle = 'rgba(255, 246, 214, 0.35)'; g.fillRect(-38, -64, 72, 6)
   g.restore()
 }
@@ -222,7 +224,7 @@ function* writePages(g: CanvasRenderingContext2D, led: Ledger, lang: Lang, day: 
   for (let y = 0; y < h; y += 3) g.drawImage(sheet, 0, y, w, 3, 0.7 * Math.sin(y * 0.23 + a) + 0.4 * Math.sin(y * 0.61 + b), y, w, 3)
   g.restore()
   sheet.width = sheet.height = 0
-  for (const [k, page] of [led.left, led.right].entries()) if (page.stamp && page.total) seal(g, rnd, PAGE_X[k] + 40, lineAt(page.lines.length) - 8)
+  for (const [k, page] of [led.left, led.right].entries()) if (page.stamp && page.total) seal(g, rnd, PAGE_X[k] + 40, lineAt(page.lines.length) - 8, page.stamp, lang)
   receipt(g, lang)
 }
 
@@ -347,7 +349,7 @@ export function keepBook(lang: Lang) {
     whenIdle(go, { timeout: 1500 })
   })
 }
-const PEN: PenAt = { row: 0, across: 0, up: 1 }, NIB = { x: 0, y: 0, z: 0 }
+const PEN: PenAt = { row: 0, across: 0, up: 1 }, NIB = { x: 0, y: 0, z: 0 }, NIB_UP = 0.022
 /** (item 1949) where his pen's nib is `t` s into going over the book (game/staff/ledgerPen), in the book's own frame: down the lines on its right page, under
  * their total, on the first blank line after */
 export function nibAt(t: number) {
@@ -361,7 +363,6 @@ export function nibAt(t: number) {
   NIB.z = za + (zb - za) * Math.min(1, Math.max(0, (NIB.x - xa) / (xb - xa))) + 0.0006 + up * NIB_UP
   return NIB
 }
-const NIB_UP = 0.022
 replaces(import.meta.hot, () => { WROTE.busy = true })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __ledger: { sheet: SHEET, wrote: WROTE, pen: PEN, nib: NIB } })
 const PEN_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', vertexColors: true })

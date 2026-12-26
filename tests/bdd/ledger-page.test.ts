@@ -3,6 +3,7 @@ import { feature, scenario } from './bdd'
 import { addDay, type DayRecord, type DaySummary } from '@/game/money/daySummary'
 import { LEDGER_ROWS, ledgerOf, RECEIPT_OF, SET_UP, slipOf, type Ledger, type LedgerLine } from '@/game/money/ledgerPage'
 import { SHOP_COST } from '@/game/money/economy'
+import { moneyFigure } from '@/data/currency'
 import type { Lang } from '@/data/i18n'
 
 // (item 1949, the owner's 「筆記本的字有點敷衍。」: his account book's two pages were zigzags where its words should be. What's in it now is the shop's own books)
@@ -52,6 +53,28 @@ feature('老闆的帳本寫的是店裡真的帳（第 1949 項）', () => {
     })
     and('倒掉的食材用紅筆記在旁邊', (w) => { expect((w.b.right.lines as LedgerLine[]).filter((l) => l.red).map(said)).toEqual(['（倒掉的） 320']) })
   })
+  scenario('真的一晚都有零頭：寫成整數，照樣加得平', ({ given, then, and }) => {
+    const read = (s?: string) => Number((s ?? '0').replace(/[^\d.−]/g, '').replace('−', '-'))
+    /** the last night's page: its lines added up, less what it says was left */
+    const off = (b: Ledger) => (b.right.lines as LedgerLine[]).filter((l) => !l.red).reduce((n, l) => n + read(l.sum), 0) - read(b.right.total!.sum)
+    given('實際開過的一晚：營業額 1251.6、虧 6945.34', (w) => {
+      w.days = [night(1, 1251.6, -6945.342636, { wage: 5581.458333, went: { food: 793.4, fuel: 0, utility: 117.366343, rent: 1680, fees: 24.71796, hands: 6, tossed: 0, refunds: 1518 } })]
+    })
+    then('一筆一筆減完就是虧的數字，每一筆跟真的只差零頭', (w) => {
+      const b = book(w.days)
+      expect(b.right.total!.sum).toBe('−6,945'); expect(off(b)).toBe(0)
+      expect((b.right.lines as LedgerLine[]).map((l) => Math.abs(read(l.sum)))).toEqual([1252, 793, 5582, 117, 1680, 25, 1518])
+    })
+    and('換成日圓、美金也一樣，開店支出那頁也是', (w) => {
+      for (const cur of ['NTD', 'JPY', 'USD'] as const) {
+        const as = (days: DayRecord[]) => ledgerOf({ days, lang: 'zh', figure: (x) => moneyFigure(x, cur), dish: () => null, ready: READY }), first = as([])
+        expect(Math.abs(off(as(w.days))), cur).toBeLessThan(1e-6)
+        expect(Math.abs(first.left.lines.reduce((n, l) => n + read(l.sum), 0) - read(first.left.total!.sum)), cur).toBeLessThan(1e-6)
+        const four = as([1, 2, 3, 4].map((d) => night(d, 20000.4 + d, 100.3))), days = four.left.lines.filter((l) => l.date)
+        expect(Math.abs(days.reduce((n, l) => n + read(l.sum), 0) - read(four.left.total!.sum)), cur).toBeLessThan(1e-6)
+      }
+    })
+  })
   scenario('以前存的帳沒有花費明細，也照樣算得平', ({ given, then }) => {
     given('一晚的帳，只有營業額、利潤、人事', (w) => { w.b = book([night(3, 20000, 1500, { wage: 8000 })]) })
     then('工資一筆，其他的合成一筆，減完是淨賺的', (w) => {
@@ -81,6 +104,10 @@ feature('老闆的帳本寫的是店裡真的帳（第 1949 項）', () => {
     given('同一晚的帳', (w) => { w.days = [night(1, 18000, 900)] })
     then('日文、英文介面寫的是日文、英文', (w) => {
       expect(book(w.days, 'ja').right.total!.what).toBe('利益'); expect(book(w.days, 'en').right.total!.what).toBe('Made')
+    })
+    and('結清的章也照語言：中文「訖」、日文「済」、英文「PAID」', () => {
+      const stamps = (lang: Lang) => [book([], lang).left.stamp, book([night(1, 18000, 2000)], lang).right.stamp]
+      expect((['zh', 'ja', 'en'] as const).map(stamps)).toEqual([['訖', '訖'], ['済', '済'], ['PAID', 'PAID']])
     })
     and('內容沒變，記號就一樣；多了一晚、換了語言就不一樣', (w) => {
       const k = book(w.days).key

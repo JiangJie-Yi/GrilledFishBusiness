@@ -28,8 +28,8 @@ export type LedgerLine = {
   done?: boolean
 }
 export type LedgerPage = { head: string; lines: LedgerLine[]; total: { what: string; sum: string; red: boolean } | null
-  /** stamped 済: settled */
-  stamp: boolean
+  /** the seal stamped by its total, settled: what's on it (null: none). In the page's own language: in Taiwan a bill paid is stamped 訖, in Japan 済 */
+  stamp: string | null
   /** a word of his own under it, where there's room */
   note?: string }
 export type Ledger = { /** what's in it, for it to be written afresh only when that's changed */ key: string; left: LedgerPage; right: LedgerPage }
@@ -61,6 +61,20 @@ export function dateOf(day: number) {
   return `${d.getMonth() + 1}/${d.getDate()}`
 }
 
+/** a sum as it's written, read back */
+const read = (written: string) => Number(written.replace(/[^\d.]/g, '')) || 0
+/** `sums` (NT$) as he writes them down, each to the nearest one way or the other so that together they come to `to` (as written): the books have cents to
+ * them, and rounded one by one a night's lines were a dollar off what was left under them. More than that off, it's no rounding: as they are */
+export function addUp(sums: readonly number[], to: number, figure: (ntd: number) => string): string[] {
+  const unit = read(figure(1e6)) / 1e6, least = 10 ** (figure(0).split('.')[1] ?? '').length
+  const exact = sums.map((x) => x * unit * least), whole = exact.map(Math.floor), over = Math.round(to * least) - whole.reduce((n, x) => n + x, 0)
+  if (over < 0 || over > sums.length) return sums.map(figure)
+  exact.map((x, k) => [x - whole[k], k] as const).sort((a, b) => b[0] - a[0]).slice(0, over).forEach(([, k]) => { whole[k]++ })
+  return whole.map((x) => figure(x / least / unit))
+}
+/** what the shop cost to set up, line by line as written */
+export const setUpSums = (figure: (ntd: number) => string) => addUp(SET_UP.map((x) => x[4]), read(figure(SHOP_COST)), figure)
+
 const scatter = (n: number, salt: number) => { let h = Math.imul(n + 1, 0x9e3779b1) ^ salt; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); return (h ^ (h >>> 13)) >>> 0 }
 /** `figure` put down wrong, as a hand does: two figures beside each other the other way round. Null: none in it to swap */
 export function slipOf(figure: string, seed: number): string | null {
@@ -80,12 +94,13 @@ export function ledgerOf(o: { days: readonly DayRecord[]; lang: Lang; /** a sum 
   ready: Ready }): Ledger {
   const { lang, figure, dish, ready } = o, t = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
   const days = [...o.days].sort((a, b) => a.day - b.day), last = days[days.length - 1]
-  const [left, right] = last ? [nights(), closing(last)] : [setUp(), toDo()]
+  const settled = t('訖', '済', 'PAID'), [left, right] = last ? [nights(), closing(last)] : [setUp(), toDo()]
   return { key: JSON.stringify([lang, left, right]), left, right }
 
   function setUp(): LedgerPage {
-    return { head: t('開店支出', '開店の費用', 'Setting up'), lines: SET_UP.map(([zh, ja, en, n, sum], k) => ({ ...(k ? {} : { date: dateOf(1) }), what: t(zh, ja, en), n, sum: figure(sum) })),
-      total: { what: t('合計', '合計', 'Total'), sum: figure(SHOP_COST), red: false }, stamp: true }
+    const sums = setUpSums(figure)
+    return { head: t('開店支出', '開店の費用', 'Setting up'), lines: SET_UP.map(([zh, ja, en, n], k) => ({ ...(k ? {} : { date: dateOf(1) }), what: t(zh, ja, en), n, sum: sums[k] })),
+      total: { what: t('合計', '合計', 'Total'), sum: figure(SHOP_COST), red: false }, stamp: settled }
   }
   function toDo(): LedgerPage {
     return {
@@ -99,7 +114,7 @@ export function ledgerOf(o: { days: readonly DayRecord[]; lang: Lang; /** a sum 
         { what: t('冰箱、飲料櫃補滿', '冷蔵庫と飲み物を補充', 'Fill the fridges'), done: ready.stock },
         { what: t('四點半掛暖簾', '四時半にのれんを出す', 'Noren out at 4:30'), done: false },
       ],
-      total: null, stamp: false,
+      total: null, stamp: null,
     }
   }
   /** a night at a time: four lines to each of the first two, three to each of three, two to each after; no night cut in two */
@@ -115,8 +130,8 @@ export function ledgerOf(o: { days: readonly DayRecord[]; lang: Lang; /** a sum 
         ...(each === 2 ? [{ ...best, ...made }] : [best, ...(each === 4 ? [hours(d)] : []), { what: lost ? t('虧', '赤字', 'Lost') : t('賺', '利益', 'Made'), ...made }]),
       ]
     })
-    return { head: t('每日營業', '日々の売上', 'Night by night'), lines, stamp: false, ...(days.length === 1 ? { note: t('第一晚，手還在抖。', '初日。まだ手がふるえる。', 'First night. Hands still shaking.') } : {}),
-      total: { what: t(`${kept.length} 晚合計`, `${kept.length}晩の計`, kept.length > 1 ? `${kept.length} nights` : '1 night'), sum: figure(kept.reduce((n, d) => n + d.revenue, 0)), red: false } }
+    return { head: t('每日營業', '日々の売上', 'Night by night'), lines, stamp: null, ...(days.length === 1 ? { note: t('第一晚，手還在抖。', '初日。まだ手がふるえる。', 'First night. Hands still shaking.') } : {}),
+      total: { what: t(`${kept.length} 晚合計`, `${kept.length}晩の計`, kept.length > 1 ? `${kept.length} nights` : '1 night'), sum: figure(kept.reduce((n, d) => n + read(figure(d.revenue)), 0) / (read(figure(1e6)) / 1e6)), red: false } }
   }
   /** when it opened and shut that night; how pleased they were, with none of that kept */
   function hours(d: DayRecord): LedgerLine {
@@ -136,7 +151,8 @@ export function ledgerOf(o: { days: readonly DayRecord[]; lang: Lang; /** a sum 
       [t('平台、刷卡', '手数料', 'Card, app fees'), w?.fees ?? 0],
       [w ? t('其他', 'その他', 'Other') : t('食材、房租等', '食材・家賃など', 'Food, rent, etc.'), Math.max(0, spent - known)],
     ]
-    const cost = out.filter(([, x]) => Math.round(x) > 0).map(([what, x, n]): LedgerLine => ({ what, ...(n ? { n } : {}), sum: `−${figure(x)}` }))
+    const paid = out.filter(([, x]) => Math.round(x) > 0), left = read(figure(Math.abs(d.profit))) * (lost ? -1 : 1), sums = addUp(paid.map(([, x]) => x), read(figure(d.revenue)) - left, figure)
+    const cost = paid.map(([what, , n], k): LedgerLine => ({ what, ...(n ? { n } : {}), sum: `−${sums[k]}` }))
     // (what went to waste: noted under them in the red pen, in the food already, or never in the takings)
     const waste = ([[t('（倒掉的）', '（捨てた分）', '(thrown out)'), w?.tossed ?? 0], [t('（退錢）', '（返金）', '(given back)'), w?.refunds ?? 0]] as const)
       .filter(([, x]) => Math.round(x) > 0).map(([what, x]): LedgerLine => ({ what, sum: figure(x), red: true }))
@@ -145,7 +161,7 @@ export function ledgerOf(o: { days: readonly DayRecord[]; lang: Lang; /** a sum 
       head: t(`${dateOf(d.day)} 結帳`, `${dateOf(d.day)} 締め`, `Closing ${dateOf(d.day)}`),
       lines: [{ date: dateOf(d.day), what: t('營業額', '売上', 'Takings'), n: t(`${d.guests}位`, `${d.guests}名`, String(d.guests)), sum: figure(d.revenue) }, ...cost, ...waste].slice(0, LEDGER_ROWS[1]),
       total: { what: lost ? t('虧', '赤字', 'Lost') : t('淨賺', '利益', 'Made'), sum: lost ? `−${figure(-d.profit)}` : figure(d.profit), red: lost },
-      stamp: true,
+      stamp: settled,
     }
   }
 }
