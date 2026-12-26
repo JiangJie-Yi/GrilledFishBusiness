@@ -336,13 +336,142 @@ def spiky(H):
     _ears(H)
 
 
-STYLES = {'twin': twin, 'spiky': spiky, 'crop': crop, 'part': part, 'kid': kid, 'bob': bob, 'long': long, 'bunHigh': bun_high, 'bunLow': bun_low, 'pony': pony, 'gyaru': gyaru}
+# ===================================================================== item 1946: the new customers' (the shrine maiden's, the girl's, the florist's, the monk's, the wrestler's)
+#: a fringe cut straight across, the sides over the ears, the back to the nape (a shrine maiden's, a little girl's)
+HIME = ((0, 0.060, 0.054), (44, 0.058, 0.052), (58, 0.034, 0.016), (74, 0.028, 0.004), (98, 0.004, -0.016), (124, -0.080, -0.100), (180, -0.106, -0.124))
+GIRLS = ((0, 0.072, 0.052), (38, 0.066, 0.046), (56, 0.036, 0.006), (76, 0.026, 0.008), (98, 0.000, -0.020), (124, -0.086, -0.106), (180, -0.104, -0.120))
 
 
-def make(name, C, R, P, hair, red, keep):
-    """the pieces of one style (`keep`: folk.py's list of parts)"""
-    H = Folk(C, R, P, {'hair': hair, 'cord': red}, keep)
-    STYLES[name](H)
+def _run(H, name, path, wide, thick, pick, n=6, tip=False, face=None, mat='hair', v=(0.9, 0.1), shut=True):
+    """a length of hair along `path`, `wide` across and `thick` through at each point, `n` sides round, its foot cut across (or drawn in: `tip`); not `shut`: its
+    ends open, in what hides them"""
+    bm = bmesh.new()
+    L = bm.loops.layers.uv.new('UVMap')
+    rows = []
+    for i, q in enumerate(path):
+        t = (path[min(len(path) - 1, i + 1)] - path[max(0, i - 1)]).normalized()
+        o = face or Vector((q.x, max(0.0, q.y) * 0.4, q.z))
+        o = (o - t * o.dot(t)).normalized()
+        s = o.cross(t).normalized()
+        k = 0.35 if tip and i == len(path) - 1 else 1.0
+        rows.append([H._v(bm, q + s * (math.cos(2 * math.pi * (j + 0.5) / n) * wide[i] / 2 * k) + o * (math.sin(2 * math.pi * (j + 0.5) / n) * thick[i] / 2 * k)) for j in range(n)])
+    for i in range(len(rows) - 1):
+        va, vb = [v[0] + (v[1] - v[0]) * x / (len(rows) - 1) for x in (i, i + 1)]
+        for j in range(n):
+            f = bm.faces.new((rows[i][j], rows[i + 1][j], rows[i + 1][(j + 1) % n], rows[i][(j + 1) % n]))
+            a, b = abs(j / n - 0.5) * 2, abs((j + 1) / n - 0.5) * 2
+            for lp, (u, w) in zip(f.loops, ((a, va), (a, vb), (b, vb), (b, va))):
+                lp[L].uv = ((pick % LOCKS + 0.06 + 0.88 * u) / LOCKS, w)
+    for r, w in ((rows[0], v[0]), (rows[-1], v[1])) if shut else ():
+        for f in ladder_fill(bm, r):
+            for lp in f.loops:
+                lp[L].uv = ((pick % LOCKS + 0.5) / LOCKS, w)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if not shut:
+        # (which way is out, with nothing at its ends to tell: away from its own middle at one face)
+        f = next(iter(bm.faces))
+        if (f.calc_center_median() - Vector(H.P(*(H.C + path[0].lerp(path[1], 0.5))))).dot(f.normal) < 0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    H._mesh(name, bm, mat)
+
+
+def _braid(H, path, r, pick, lobes=4, n=6, shut=True):
+    """a plait along `path`: lobe after lobe, each full at its middle and drawn in where the next crosses it"""
+    m = lobes * 2
+    at = []
+    for i in range(m + 1):
+        x = i / m * (len(path) - 1)
+        k = min(len(path) - 2, int(x))
+        at.append(path[k].lerp(path[k + 1], x - k))
+    k = [0.62 if i % 2 == 0 else 1.0 - 0.10 * i / m for i in range(m + 1)]
+    _run(H, 'braid', at, [r * 2 * q for q in k], [r * 1.8 * q for q in k], pick, n=n, shut=shut)
+
+
+def _wrap(H, q, along, r, h, mat, n=6):
+    """something wound round a tail at `q`: paper, a cord"""
+    bm = bmesh.new()
+    t = Vector(along).normalized()
+    o = Vector((0, 0, -1))
+    o = (o - t * o.dot(t)).normalized()
+    s = o.cross(t)
+    rings = [[H._v(bm, Vector(q) + t * d + s * (math.cos(2 * math.pi * (i + 0.5) / n) * r[0]) + o * (math.sin(2 * math.pi * (i + 0.5) / n) * r[1])) for i in range(n)] for d in (-h / 2, h / 2)]
+    for i in range(n):
+        bm.faces.new((rings[0][i], rings[1][i], rings[1][(i + 1) % n], rings[0][(i + 1) % n]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if sum((f.calc_center_median() - Vector(H.P(*(H.C + Vector(q))))).dot(f.normal) for f in bm.faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    H._mesh('wrap', bm, mat)
+
+
+def hime(H):
+    """a shrine maiden's: her fringe and the locks on her cheeks cut straight across, the rest long and straight down her back, wound at the nape with white paper and a red cord"""
+    crown(H, PART_K, lambda b, m: _fall(b, m, HIME), 0.021, 0.005, turn=30)
+    for s in (-1, 1):
+        _run(H, 'cheek', [H.on(s * 62, 0.10, 0.004), H.on(s * 63, 0.0, 0.016), H.on(s * 61, -0.09, 0.018), H.on(s * 57, -0.170, 0.012)], [0.070, 0.082, 0.080, 0.076], [0.022, 0.030, 0.030, 0.024], 2 if s > 0 else 7)
+    b = lambda a, y, r: H.at(180 + a, y, r)
+    _run(H, 'tail', [b(0, 0.00, 0.268), b(0, -0.115, 0.280), b(0, -0.205, 0.262), b(0, -0.265, 0.268), b(0, -0.370, 0.296), b(0, -0.485, 0.306)], [0.30, 0.225, 0.088, 0.088, 0.150, 0.158], [0.06, 0.066, 0.056, 0.052, 0.046, 0.030], 4)
+    _wrap(H, b(0, -0.235, 0.265), (0, -1, -0.08), (0.050, 0.034), 0.056, 'paper')
+    for y in (-0.222, -0.248):
+        _wrap(H, b(0, y, 0.265), (0, -1, -0.08), (0.054, 0.038), 0.010, 'cord')
+
+
+def pigtails(H):
+    """a little girl's: parted behind into two short plaits over her shoulders, a red bobble on the end of each"""
+    crown(H, PART_K, lambda b, m: _fall(b, m, GIRLS), 0.018, 0.008, turn=34)
+    H.locks(*[([H.on(s * 64, 0.08, 0.004), H.on(s * 65, -0.01, 0.014), H.on(s * 63, -0.095, 0.004)], [0.046, 0.038], [0.014, 0.015], 2 if s > 0 else 7) for s in (-1, 1)])
+    for s in (-1, 1):
+        at = lambda a, y, r: H.at(s * a, y, r)
+        _braid(H, [at(126, -0.080, 0.262), at(112, -0.150, 0.322), at(103, -0.245, 0.352), at(101, -0.350, 0.352)], 0.039, 3 if s > 0 else 8, lobes=3, n=5, shut=False)
+        for a, y, r, k in ((101, -0.352, 0.352, 1.0),):
+            _ball(H, 'bobble', at(a, y, r), (0.027 * k, 0.025 * k, 0.027 * k), n=6, lat=(-40, 40), mat='cord')
+
+
+def side_plait(H):
+    """a florist's: drawn back loosely, one thick plait forward over her left shoulder"""
+    _up(H, 26)
+    _braid(H, [H.at(158, -0.075, 0.250), H.at(118, -0.165, 0.312), H.at(76, -0.232, 0.318), H.at(54, -0.305, 0.300), H.at(47, -0.405, 0.296)], 0.048, 5, lobes=5)
+    _wrap(H, H.at(47, -0.398, 0.296), (0, -1, 0), (0.033, 0.030), 0.018, 'cord')
+    _run(H, 'end', [H.at(47, -0.400, 0.296), H.at(46, -0.430, 0.300), H.at(45, -0.462, 0.298)], [0.050, 0.066, 0.040], [0.040, 0.050, 0.024], 5, tip=True)
+
+
+def shaven(H, head):
+    """a monk's: his head shaved, the shadow of it where hair would be: the head's own faces (`head`: its meshes) over a line from his brow round over the ears to the nape, a hair's breadth off"""
+    bm = bmesh.new()
+    for o in head:
+        have = set(bm.verts)
+        bm.from_mesh(o.data)
+        bmesh.ops.transform(bm, matrix=o.matrix_world, verts=[v for v in bm.verts if v not in have])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+    co, no = Vector(H.P(*(H.C + Vector((0, 0.030, 0))))), Vector(H.P(0, 1, -0.553)).normalized()
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no, clear_inner=True)
+    # (the ball alone: not the ears)
+    c = Vector(H.P(*H.C))
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if max((v.co - c).length for v in f.verts) > H.R + 0.002], context='FACES')
+    for v in bm.verts:
+        v.co = c + (v.co - c) * (1 + 0.0022 / H.R)
+    H._mesh('scalp', bm, 'scalp')
+
+
+SLICK = ((0, 0.146, 0.138), (40, 0.132, 0.120), (62, 0.052, 0.030), (84, 0.050, 0.044), (104, 0.022, 0.000), (126, -0.072, -0.096), (180, -0.092, -0.110))
+
+
+def topknot(H):
+    """a wrestler's: oiled and drawn back smooth and full off his brow, tied on the crown, the knot folded forward over it"""
+    crown(H, PART_M, lambda b, m: _fall(b, m, SLICK), 0.024, 0.004, turn=6)
+    _ears(H, -0.02)
+    up = lambda y, z: Vector((0.0, y, z))
+    _run(H, 'knot', [up(0.268, -0.158), up(0.330, -0.120), up(0.350, -0.040), up(0.334, 0.046), up(0.316, 0.086)], [0.062, 0.070, 0.080, 0.104, 0.110], [0.050, 0.050, 0.044, 0.036, 0.022], 6, face=Vector((0, 1, 0)))
+    _wrap(H, up(0.331, -0.118), (0, 0.5, 1), (0.040, 0.030), 0.018, 'paper')
+
+
+STYLES = {'twin': twin, 'spiky': spiky, 'crop': crop, 'part': part, 'kid': kid, 'bob': bob, 'long': long, 'bunHigh': bun_high, 'bunLow': bun_low, 'pony': pony, 'gyaru': gyaru, 'hime': hime, 'pigtails': pigtails, 'sidePlait': side_plait,
+          'shaven': shaven, 'topknot': topknot}
+
+
+def make(name, C, R, P, hair, red, keep, paper=None, scalp=None, head=None):
+    """the pieces of one style (`keep`: folk.py's list of parts; `paper`, `scalp`: a wound paper's white, a shaved head's skin; `head`: the head's meshes)"""
+    H = Folk(C, R, P, {'hair': hair, 'cord': red, 'paper': paper, 'scalp': scalp}, keep)
+    STYLES[name](H, *([head] if name == 'shaven' else []))
     for o in H.made:
         _strands(o, C)
     return H.made

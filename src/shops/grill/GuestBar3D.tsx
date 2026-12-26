@@ -66,7 +66,7 @@ import { floorSays, newFloorTold } from '@/game/staff/floorActs'
 import { BUNCH, type BunchPhase } from '@/game/staff/skewerBunch'
 import { QUALITY } from '@/scene/render/quality'
 import type { GuestView } from '@/game/types'
-import { guestLabel, kindOf } from '@/data/guests'
+import { guestLabel, isChild, kindOf } from '@/data/guests'
 import { folkTop, FolkFigure, FolkWarm, SEAT as FOLK_SEAT, BENCH_SEAT, folkSpec, FOLK_HAND_REST, GRIP_SIDE, GULPS_AS } from '@/scene/people/FolkFigure'
 import { delayOf, FADE_S, paceOf } from '@/game/staff/commute'
 import { abandoned, askew, leftAs, nextStool, standBehind, STOOL_TIDY_S, tidyAt, tidyBend, tidyGrip, TIDY_LEAN, type StoolRest } from '@/game/staff/stoolTidy'
@@ -6961,7 +6961,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // to the wall, their board or the fire)
       const thankers = crewThanks(lang, by)
       // (item 1529: and a wave goodbye back to them, a beat into it, those who do (most children: game/guests/motionCues))
-      if (doesCue(q.id, 'wave', kindOf(q.id).kind === 'kid')) askMotion(q.id, 'wave', performance.now() + 700, 2500)
+      if (doesCue(q.id, 'wave', isChild(q.id))) askMotion(q.id, 'wave', performance.now() + 700, 2500)
       if (g && thankers.length && STAFF_THANKS_LOOK.on) {
         g.getWorldPosition(WELCOME_AT)
         const nowMs = performance.now()
@@ -7261,7 +7261,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1929: one come in wet through, called in out of it instead, once they've said so)
           const callers = bareIn ? crewSoaked(lang) : crewWelcome(lang)
           // (item 1529: and a small bow back to it as it's called, those who do (game/guests/motionCues))
-          if (doesCue(s.id, 'bow', kindOf(s.id).kind === 'kid')) askMotion(s.id, 'bow', performance.now() + 500, 1500)
+          if (doesCue(s.id, 'bow', isChild(s.id))) askMotion(s.id, 'bow', performance.now() + 500, 1500)
           if (g && callers.length) {
             g.getWorldPosition(WELCOME_AT)
             const nowMs = performance.now()
@@ -7443,7 +7443,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // their wipe's pose let go of as the bar's drawn again, the customer's own drawn again for it by their `phase` (labels' `pose`: it held
           // their hands, the stretch never began)
           if (s.stretchAt === undefined) {
-            s.stretchAt = stretchesFirst(doesCue(s.id, 'stretch', kindOf(s.id).kind === 'kid'), LAST_CALL.on || SHOP.closing) ? performance.now() : -1
+            s.stretchAt = stretchesFirst(doesCue(s.id, 'stretch', isChild(s.id)), LAST_CALL.on || SHOP.closing) ? performance.now() : -1
             if (s.stretchAt >= 0) { askMotion(s.id, 'stretch', s.stretchAt, 600); redraw() }
           }
           const paysThere = paysAtTill(GUEST_BILLS.of(s.id))
@@ -8508,7 +8508,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (s.phase !== 'sit' || !FED.has(s.id)) continue
       s.fedAt ??= nowG
       if (nowG - s.fedAt > GASSHO_WAIT) s.gassho = -1
-      else if (s.sipAt === undefined && s.soupSipAt === undefined && !HANDS_BUSY.get(s.id)) s.gassho = saysItadaki(s.id, kindOf(s.id).kind === 'kid') ? nowG + GASSHO_LEAD : -1
+      else if (s.sipAt === undefined && s.soupSipAt === undefined && !HANDS_BUSY.get(s.id)) s.gassho = saysItadaki(s.id, isChild(s.id)) ? nowG + GASSHO_LEAD : -1
     }
     // (item 1526, the owner's 「客人的互動要更真實一點」: two who came in together talk between themselves, one then the other)
     pairChatFrame(pairChats.current, shown, guests, pairLines(lang), clock.current, performance.now(), pairSay)
@@ -17150,7 +17150,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             eating={s.phase === 'sit' && (FED.has(s.id) || sideEaters.current.has(s.id))} talk={talkSide(s)} mate={g?.partner} mood={g ? moodOf(g) : null} drunk={s.drunk}
             labelY={((walking ? 0 : FOLK_SEAT) + folkTop(s.id) * FOLK_FIT) * PEOPLE_SCALE + 0.08}
             dots={!!g && !walking && g.state === 'waiting' && g.rating === null} rating={g?.rating ?? null} angry={g?.state === 'angry'} face={g?.face ?? null}
-            partner={g?.partner !== undefined && !g?.family} name={guestLabel(s.id, lang)} lang={lang}
+            partner={g?.partner !== undefined && !g?.family && !g?.mates} name={guestLabel(s.id, lang)} lang={lang}
             clock={clock} plateOf={plateWorld} drinkOf={drinkWorld} soupOf={soupWorld} chopsOf={chopsWorld} sideOf={sideWorld} onEl={labelEl} hit={hitOf(s.id)} groups={groups} />
         )
       })}

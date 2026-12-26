@@ -48,6 +48,17 @@ export const CARRIES: Record<GuestKind, readonly (readonly [Reading, number])[]>
   bandman: [],
   offShiftChef: [['paper', 0.55]],
   marketWorker: [['paper', 0.75]],
+  // (item 1946: a picture book in the satchel; the constable's and the fire corps' hands kept free)
+  kidGirl: [['book', 0.7]],
+  shrineMaiden: [['book', 0.45]],
+  policeOfficer: [],
+  postman: [['paper', 0.4]],
+  fireCorps: [['paper', 0.3]],
+  monk: [['book', 0.6]],
+  cabinCrew: [['book', 0.4]],
+  florist: [['book', 0.35]],
+  ballPlayer: [['paper', 0.35]],
+  wrestler: [['book', 0.3]],
 }
 
 /** how each kind passes a spell: the weight of each pastime (reading only for those who carry something) */
@@ -80,6 +91,17 @@ export const PASTIMES: Record<GuestKind, PastimeWeights> = {
   bandman: W(2, 3, 1, 0),
   offShiftChef: W(2, 1.5, 2, 3),
   marketWorker: W(2, 1, 2, 3),
+  // (item 1946)
+  kidGirl: W(3, 0, 1, 3.5),
+  shrineMaiden: W(3, 0.8, 1, 2.5),
+  policeOfficer: W(4, 0.4, 0.5, 0),
+  postman: W(2, 1, 2, 2.5),
+  fireCorps: W(3, 1.2, 1.5, 2),
+  monk: W(4, 0.3, 1, 3),
+  cabinCrew: W(1.5, 2.5, 1.5, 2),
+  florist: W(3, 1.5, 1.5, 2),
+  ballPlayer: W(2, 2.5, 1, 2),
+  wrestler: W(2.5, 2, 1.5, 1.5),
 }
 
 /** the thing a customer carries to read through their stay, or none (the same each time) */
@@ -109,6 +131,7 @@ export const COVERS = ['kraft', 'novel', 'picture', 'guide'] as const
 const COVER_OF: Partial<Record<GuestKind, readonly number[]>> = {
   kid: [2], foreignTourist: [3, 3, 3, 2], schoolboy: [2, 0, 1], schoolgirl: [2, 1, 0], collegeStudent: [1, 0, 2], maidCoser: [2],
   officeLady: [1, 0, 1, 2], grandma: [0, 1], grandpa: [0, 1], nurse: [1, 0, 2], housewife: [1, 2, 0], yukataLady: [1, 0],
+  kidGirl: [2], shrineMaiden: [1, 0], monk: [0], cabinCrew: [3, 1, 0], florist: [2, 1], wrestler: [2],
 }
 /** which of the covers a customer's paperback is in (its place in COVERS) */
 export function coverOf(kind: GuestKind, id: number): number {

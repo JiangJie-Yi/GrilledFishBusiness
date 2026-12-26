@@ -1380,7 +1380,7 @@ export const KID_DRINKS: readonly DrinkId[] = ['ramune', 'yakult', 'cola', 'yuzu
 /** what each kind of customer takes from the fridge: the children a ramune, the old folk tea, the rest any (item 1725: the list, what
  * they'd have instead if theirs has run out taken from it) */
 export const drinksOf = (kind: string): readonly DrinkId[] => {
-  if (kind === 'kid') return KID_DRINKS
+  if (kind === 'kid' || kind === 'kidGirl') return KID_DRINKS
   if (kind === 'grandma' || kind === 'grandpa' || kind === 'ama') return (['oolong', 'greenTea', 'yakult', 'sake', 'umeshu', 'yogurt', 'barleyTea'])
   if (kind === 'schoolgirl' || kind === 'schoolboy') return (['cola', 'ramune', 'greenTea', 'coffee', 'yakult', 'cafeAuLait', 'yuzuSoda', 'lacticSoda', 'yogurt', 'appleJuice', 'vegJuice'])
   if (kind === 'salaryman' || kind === 'civilServant') return (['beerCan', 'coffee', 'highball', 'beer', 'blackCoffee', 'darkBeer', 'shochu'])
@@ -1388,6 +1388,13 @@ export const drinksOf = (kind: string): readonly DrinkId[] => {
   if (kind === 'delinquent' || kind === 'bosozoku' || kind === 'gyaru' || kind === 'collegeStudent') return (['shochu', 'grapeSoju', 'chuhai', 'highball', 'beerCan', 'cola'])
   // (item 377: the taxi driver on duty nothing with alcohol in it; the night's trades after their work a drink of their own)
   if (kind === 'taxiDriver') return (['blackCoffee', 'coffee', 'oolong', 'greenTea', 'cola', 'barleyTea'])
+  // (item 1946: in the uniform they serve in, or a monk or a shrine's maiden: nothing with alcohol in it)
+  if (kind === 'policeOfficer' || kind === 'postman' || kind === 'fireCorps') return (['blackCoffee', 'coffee', 'barleyTea', 'oolong', 'greenTea', 'cola'])
+  if (kind === 'cabinCrew') return (['oolong', 'greenTea', 'vegJuice', 'cafeAuLait', 'yuzuSoda', 'blackCoffee'])
+  if (kind === 'monk') return (['greenTea', 'barleyTea', 'oolong', 'yuzuSoda'])
+  if (kind === 'shrineMaiden') return (['greenTea', 'yuzuSoda', 'cafeAuLait', 'barleyTea', 'yogurt'])
+  if (kind === 'wrestler' || kind === 'ballPlayer') return (['beer', 'highball', 'beerCan', 'oolong', 'cola', 'barleyTea', 'chuhai'])
+  if (kind === 'florist') return (['umeshu', 'yuzuSoda', 'greenTea', 'cafeAuLait', 'sake', 'barleyTea'])
   if (kind === 'housewife') return (['oolong', 'greenTea', 'yuzuSoda', 'umeshu', 'barleyTea', 'cafeAuLait'])
   if (kind === 'constructionWorker' || kind === 'marketWorker') return (['beer', 'shochu', 'sake', 'highball', 'beerCan', 'oolong'])
   if (kind === 'offShiftChef') return (['sake', 'shochu', 'beer', 'umeshu', 'darkBeer'])

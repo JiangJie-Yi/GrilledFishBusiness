@@ -23,14 +23,16 @@ export const APPETITE: Record<GuestKind, number> = {
   salaryman: 1, schoolgirl: 0.7, grandma: 0.6, uncle: 1.1, kid: 0.5, officeLady: 0.75, collegeStudent: 1.2, grandpa: 0.75, yukataLady: 0.7,
   schoolboy: 1.3, delinquent: 1, bosozoku: 1, foreignTourist: 0.9, civilServant: 0.9, maidCoser: 0.7, gyaru: 0.65, housewife: 0.8,
   taxiDriver: 1, nurse: 0.85, constructionWorker: 1.4, marketWorker: 1.25, bandman: 1, offShiftChef: 1.1, ama: 0.6,
+  // (item 1946: the wrestler eats for two and more)
+  kidGirl: 0.5, shrineMaiden: 0.75, policeOfficer: 1.1, postman: 1.1, fireCorps: 1.3, monk: 0.85, cabinCrew: 0.8, florist: 0.8, ballPlayer: 1.4, wrestler: 2.3,
 }
 /** the dishes a grown man's appetite (1) eats with room to spare */
 export const FULL_AT = 3
 /** however it goes, now and then someone just doesn't finish one */
 export const BASE_LEAVE = 0.03
 /** each kind's way with food, against the rest: a cook off his shift wastes none, nor much a Taiwanese grandma (惜福: what's on the plate is
- * eaten); the delinquents and the bosozoku more */
-export const WASTEFUL: Partial<Record<GuestKind, number>> = { offShiftChef: 0.3, ama: 0.4, delinquent: 1.3, bosozoku: 1.3 }
+ * eaten), nor the monk or the wrestler (item 1946); the delinquents and the bosozoku more */
+export const WASTEFUL: Partial<Record<GuestKind, number>> = { offShiftChef: 0.3, ama: 0.4, monk: 0.2, wrestler: 0.3, delinquent: 1.3, bosozoku: 1.3 }
 /** a drink with alcohol in it: the ones the fridges keep (beer in bottles and cans, the dark beer, the highball, chuhai, shochu, the
  * grape soju, sake, umeshu) and the shop's own sake poured from its tokkuri */
 export const STRONG_DRINKS: ReadonlySet<string> = new Set(['beer', 'beerCan', 'darkBeer', 'highball', 'chuhai', 'shochu', 'grapeSoju', 'sake', 'umeshu', 'Sake'])

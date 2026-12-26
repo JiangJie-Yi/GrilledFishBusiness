@@ -12,7 +12,7 @@ export type TillMachine = 'tablet' | 'register'
 export const machineFor = (card: boolean): TillMachine => (card ? 'tablet' : 'register')
 
 /** who has no carrier to show: a pupil with no phone of their own, a tourist with none of Taiwan's */
-const NO_CARRIER: ReadonlySet<GuestKind> = new Set(['kid', 'foreignTourist'])
+const NO_CARRIER: ReadonlySet<GuestKind> = new Set(['kid', 'kidGirl', 'foreignTourist'])
 /** the old, who mostly take it on paper */
 const ELDERS: ReadonlySet<GuestKind> = new Set(['grandpa', 'grandma', 'ama'])
 /** how many in a hundred keep their invoices on their phone: the old, and everyone else who could */

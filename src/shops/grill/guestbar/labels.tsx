@@ -20,7 +20,7 @@ import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { DrinkCup } from '@/shops/grill/dining/cups'
 import { cupped, sipWayOf } from '@/shops/grill/dining/drinkKinds'
 import { CALM_ASK, DRINKS, FUMING, EAT_FEEL, EAT_PHASE, FED, KITCHEN, RICE_SEATS, PAY_REACH, WASH_SPOT, WATER_DISP, kidTreat, type DrinkId } from '@/shops/grill/bar'
-import { kindOf } from '@/data/guests'
+import { isChild } from '@/data/guests'
 import { unitCost } from '@/game/stock/drinkStock'
 import { tl } from '@/data/i18n'
 import { PEOPLE_SCALE, STAFF_SCALE } from './fixedSizes'
@@ -118,7 +118,7 @@ const CALM_ICON: Record<CalmKind, GlyphId> = { greet: 'chat', sorry: 'sorry', si
 const CalmButton = memo(function CalmButton({ id, lang }: { id: number; lang: Lang }) {
   const [st, setSt] = useState<{ f: number; used: CalmKind[] }>({ f: 0, used: [] })
   const [open, setOpen] = useState(false)
-  const kid = kindOf(id).kind === 'kid'
+  const kid = isChild(id)
   useEffect(() => {
     const t = window.setInterval(() => {
       const f = FUMING.get(id) ?? 0, used = CALM_ASK.used.get(id) ?? []

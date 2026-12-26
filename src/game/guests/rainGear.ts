@@ -34,9 +34,11 @@ export const COAT_RIDER = 0.72
 export const COAT_LEAN: Partial<Record<GuestKind, number>> = {
   constructionWorker: 0.8, marketWorker: 0.75, kid: 0.5, offShiftChef: 0.35,
   salaryman: 0.08, officeLady: 0.06, civilServant: 0.08, yukataLady: 0.03, taxiDriver: 0.05, maidCoser: 0.1,
+  // (item 1946: the postman's round goes on whatever the weather, the constable's beat and the fire corps' too; never over a kimono's sleeves or a robe's)
+  kidGirl: 0.5, postman: 0.8, policeOfficer: 0.5, fireCorps: 0.5, cabinCrew: 0.05, shrineMaiden: 0.03, monk: 0.05, wrestler: 0,
 }
 /** (item 1823) in a raincoat as likely in a drizzle as in a downpour, by their kind (the scooter's riders with them) */
-export const COAT_ANY: ReadonlySet<GuestKind> = new Set<GuestKind>(['constructionWorker', 'marketWorker', 'kid'])
+export const COAT_ANY: ReadonlySet<GuestKind> = new Set<GuestKind>(['constructionWorker', 'marketWorker', 'kid', 'kidGirl', 'postman'])
 /** on a typhoon's day an umbrella's blown inside out: more come in a raincoat (by COAT_TYPHOON, to COAT_MOST; (item 1823) those who go by how
  * hard it rains by COAT_GALE: its downpour has most of it in already). (Item 1764: none with nothing any more, on any wet day: TYPHOON_BARE,
  * fewer of them on a typhoon's, went with them) */

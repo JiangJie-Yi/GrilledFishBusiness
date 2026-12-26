@@ -85,6 +85,10 @@ const HUNG: Record<string, Hung> = {
   // (item 1864: the shopping bags are in the hand now, held up over the steps with it (FolkFigure's TOTE_OVER), as a briefcase is)
   randoseru: { x: 0, z: -0.285, w: 0.11, l: 0.085, up: 0.151 },
   backpack: { x: 0, z: -0.26, w: 0.13, l: 0.07, up: 0.157 },
+  // (item 1946: slung across the back and hanging at the hip: a school's enamel bag, the postman's; the foot of a bat's case)
+  bagShirasagi: { x: 0.045, z: -0.352, w: 0.135, l: 0.055, up: 0.175 },
+  postbag: { x: 0.05, z: -0.35, w: 0.142, l: 0.065, up: 0.178 }, postbagGreen: { x: 0.05, z: -0.35, w: 0.142, l: 0.065, up: 0.178 },
+  batcase: { x: -0.1, z: -0.33, w: 0.06, l: 0.05, up: 0.135 },
 }
 /** how far up the sides of what hangs on them, from its underside, a step's edge may be */
 const SIDES = 0.1
