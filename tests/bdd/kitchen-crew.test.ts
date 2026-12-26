@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { fetchSays, fetchTurn, platerFree, platerOf } from '@/game/kitchen/kitchenCrew'
+import { fetchSays, fetchTurn, ordersForCook, platerFree, platerOf } from '@/game/kitchen/kitchenCrew'
 
 const HOUSE = { id: 'house-chef', role: 'chef' }
 /** (item 1844) an evening's moment for the second cook on his own: orders in their stores, nothing raw on the board, plates enough, food on the fire */
@@ -21,6 +21,11 @@ feature('內場分工：老闆掌爐、二廚取料穿串、三廚擺盤顧火',
     but('三廚不受二廚影響', () => { expect(platerFree(false, true)).toBe(true) })
   })
   // (item 1844: with no third cook the orders were never among what he picked from: eight waiting, the board and the fire bare)
+  // (item 1975: he stood by a full board through the busiest of the night, kept from the dirty places by orders he couldn't have fetched for)
+  scenario('料理板滿了，等著拿料的單子先不算在二廚身上，他可以去幫外場', ({ then, but }) => {
+    then('板上沒有空位：單子再多也不算', () => { expect(ordersForCook(5, 0)).toBe(0) })
+    but('有空位就照單子算', () => { expect(ordersForCook(5, 1)).toBe(5); expect(ordersForCook(0, 3)).toBe(0) })
+  })
   scenario('廚房只有二廚一個人：料理板上沒有生的、又有單子在等，就先去拿料', ({ then, and, but }) => {
     then('排在其他有人在等的事前面', () => { expect(fetchTurn(LONE)).toBe('first') })
     and('料理板上還有生的時，先做別人在等的事，拿料排在雜事前面', () => { expect(fetchTurn({ ...LONE, due: 'some' })).toBe('after') })

@@ -12,8 +12,8 @@ import { FitLine } from '@/ui/kit/FitLine'
 export type SheetOf = {
   /** the shop's open: today as it stands (its number, and what they've done of it) */
   live: DayWork | null
-  /** gone home already, the shop still open (the auto-run's eight-hour shifts) */
-  gone?: boolean
+  /** gone home already, the shop still open (their eight hours done); (item 1975) out on their break */
+  gone?: boolean; resting?: boolean
   att: readonly DayWork[]; mon?: MonthWork
   /** their pay an hour now, the going rate, and how much of it is raises (or cuts); none: the owner, who draws none */
   pay?: { hour: number; market: number; raise: number }
@@ -52,7 +52,7 @@ export function StaffSheet({ lang, of }: { lang: Lang; of: SheetOf }) {
       )}
       {day ? (
         <section className="sheet-day">
-          <h5>{t(`第 ${day.d} 天`, `${day.d} 日目`, `Day ${day.d}`)}{day === live && <em>{of.gone ? t('已下班', '退勤済み', 'gone home') : t('營業中', '営業中', 'open now')}</em>}
+          <h5>{t(`第 ${day.d} 天`, `${day.d} 日目`, `Day ${day.d}`)}{day === live && <em>{of.gone ? t('已下班', '退勤済み', 'gone home') : of.resting ? t('休息中', '休憩中', 'on their break') : t('營業中', '営業中', 'open now')}</em>}
             {day.s === 'in' && <span>{hm(day.from!)}–{day === live && !of.gone ? t('現在', '現在', 'now') : hm(day.to!)}</span>}</h5>
           {day.s !== 'in' ? <p className="sheet-none">{day.s === 'off' ? t('休假，不支薪', '休み、給与なし', 'Off, not paid')
             : day === live ? t('還沒到店', 'まだ来ていない', 'Not in yet') : t('排了班沒有來，不支薪', '当番だが来なかった、給与なし', 'On the rota but not in, not paid')}</p> : (<>
@@ -62,6 +62,8 @@ export function StaffSheet({ lang, of }: { lang: Lang; of: SheetOf }) {
                 <tr><th>{t('底薪', '基本給', 'Base pay')}</th><td>{hrs(day.min!)} {t('小時', '時間', 'h')}</td><td>{sum(day.base!)}</td></tr>
                 <tr className={day.over ? '' : 'is-nil'}><th>{t('加班加給', '残業割増', 'Overtime')}</th><td>{hrs(day.overMin!)} {t('小時', '時間', 'h')} +25%</td><td>{sum(day.over!)}</td></tr>
                 <tr className={day.night ? '' : 'is-nil'}><th>{t('深夜加給', '深夜割増', 'Night pay')}</th><td>{hrs(day.nightMin!)} {t('小時', '時間', 'h')} +25%</td><td>{sum(day.night!)}</td></tr>
+                {/* (item 1975: their break, out of the shop and out of their pay) */}
+                {!!day.rest && <tr className="is-nil"><th>{t('休息', '休憩', 'Break')}</th><td>{day.rest} {t('分', '分', 'min')}</td><td>{t('不計薪', '無給', 'unpaid')}</td></tr>}
                 <tr className="is-sum"><th>{day === live && !of.gone ? t('目前合計', 'ここまでの計', 'So far') : t('當天薪水', '当日の給与', 'Paid')}</th><td /><td>{sum(payOfDay(day))}</td></tr>
               </tbody></table>
             ) : <p className="sheet-none">{t(`開店 ${hrs(day.min!)} 小時`, `営業 ${hrs(day.min!)} 時間`, `Open ${hrs(day.min!)} h`)}</p>}

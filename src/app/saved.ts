@@ -9,7 +9,7 @@ import { mendSides } from '@/game/kitchen/menuEdit'
 import { menuPrice } from '@/game/money/economy'
 import type { Clock } from '@/game/world/clock'
 import type { Lang } from '@/data/i18n'
-import { CANDIDATES, withRoles } from '@/game/staff/hiring'
+import { CANDIDATES, wageMended, withRoles } from '@/game/staff/hiring'
 import { savedFrom } from '@/game/system/resume'
 import type { SaveWhy } from '@/game/system/savePoint'
 import { SHOP } from '@/game/world/shopState'
@@ -28,8 +28,8 @@ export const GAME_KEY = 'jgs-game-1'
 /** (item 1480) set once the game's being started over: nothing more written over the fresh start (item 1671: the save point's own switch) */
 export const SAVING = SAVE_OFF
 /** where the game gone on with came from: the moment the 3D view was lost, the moment the dev server loaded the page again (item 1789:
- * app/domains/device's, `dev`), or kept between visits (none: a new game) */
-export const SAVED_FROM: { how: 'lost' | 'dev' | 'kept' | null } = { how: null }
+ * app/domains/device's, `dev`), or kept between visits (none: a new game); `mended` (item 1975): kept before the eight-hour shifts, its wages gone over */
+export const SAVED_FROM: { how: 'lost' | 'dev' | 'kept' | null; mended?: boolean } = { how: null }
 export type Saved = { v: number; ledger: { revenue: number; food: number; fuel: number; wage: number; bought: number; setup?: number; offering?: number; till?: number; tillIn?: number; utility?: number; promo?: number
     overtime?: number; night?: number; rent?: number; platform?: number; cardFee?: number; tossed?: number; refunds?: number; gift?: number
     /** (item 1300) the drinks the shop's own had from the fridges, at what they cost (in `food` already); and of them, those since the last
@@ -53,6 +53,8 @@ export type Saved = { v: number; ledger: { revenue: number; food: number; fuel: 
   menuBy?: Record<string, Entry[]>
   /** (item 1917) kept since a price is confirmed: its small plates are at the prices they were put to (mendSides) */
   menuMended?: boolean
+  /** (item 1975) kept since the wages were gone over and the shifts eight hours: its staff's and its applicants' pay is by the rule of now (hiring's wageMended) */
+  payMended?: boolean
   clock?: Clock; lang?: Lang; candidates?: typeof CANDIDATES; rolls?: { day: number; left: number }
   /** (kept across a lost 3D view and between visits) the till's drawer, as it was (an older one's coin rolls let go: item 204, there are none
    * now); (item 1639) what's in the safe upstairs (game/money/safeBox: where the cash is, nothing booked by it; a game kept from before it
@@ -90,6 +92,12 @@ export const SAVED: Saved | null = (() => {
   // (the same applicants as before, so the staff taken on are still among them; item 1549: a game kept from before the manager's job was made, his
   // applicants come in with them, the rest as they were)
   if (back?.candidates) for (const [shop, ws] of Object.entries(back.candidates)) CANDIDATES[shop] = withRoles(shop, ws, 'm1549')
+  // (item 1975: and what each of them's paid an hour by the rule of now, once: a raise of theirs stays on top, and nobody's under the going rate for it and unhappy. The nights they're down for stay
+  // as they are: the auto-run makes the week out in eight hour shifts by itself, by hand it's a click on the rota's page, said as the game goes on (device's line))
+  if (back?.candidates && !back.payMended) {
+    for (const ws of Object.values(CANDIDATES)) for (const w of ws) w.wage = wageMended(w)
+    SAVED_FROM.mended = true
+  }
   // (item 1917: small plates taken down to next to nothing as a main's price was typed, back to their usual one)
   if (back?.menuBy && !back.menuMended) for (const d of DISHES) if (back.menuBy[d.id]) back.menuBy[d.id] = mendSides(back.menuBy[d.id], (e) => menuPrice(d, e.parts[0]))
   // (and the clock as it was: the same day, the same time of day)

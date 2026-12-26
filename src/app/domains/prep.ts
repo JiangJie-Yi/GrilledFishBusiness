@@ -6,6 +6,7 @@ import { CHARCOAL, crateRefill, dabFrom, supplyName, seasonId } from '@/game/sto
 import { tl } from '@/data/i18n'
 import { stockBudget } from '@/game/money/economy'
 import { dutyList, seatCrew, tempPay, type Placed } from '@/game/staff/handover'
+import { BREAKS } from '@/game/staff/mealBreak'
 import { dutyDay } from '@/game/world/shopState'
 import { HOUSE_CHEF, HOUSE_SERVER, type CrewAt, type CrewMember } from '@/shops/grill/roasting/kitchen'
 import type { Seasoning } from '@/data/recipes'
@@ -48,8 +49,8 @@ export function usePrep(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   const prepJoined = useRef(new Set<string>())
   stockRef.current = stock
   shiftStockRef.current = shiftStock
-  // (dev: the stock looked at and changed from the console, for checking what runs out)
-  if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __stockNow: () => stockRef.current, __shiftStock: (d: Record<string, number>) => shiftStockRef.current(d) })
+  // (dev: the stock looked at and changed from the console, for checking what runs out; item 1975: the day's crew place by place, and who's out on their break)
+  if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __stockNow: () => stockRef.current, __shiftStock: (d: Record<string, number>) => shiftStockRef.current(d), __crewDay: crewDayRef, __breaks: BREAKS })
   const supplyLang = useRef(lang)
   supplyLang.current = lang
   // (the kitchen asks for its supplies here: the sack's charcoal, the crate filled from it, a seasoning's dab; a word, now and then, when one's out)

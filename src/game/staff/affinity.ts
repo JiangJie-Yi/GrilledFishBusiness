@@ -53,8 +53,9 @@ export function outingPairs(pairs: Record<string, number>, ids: readonly string[
 /** under this, unhappy; this many days running and they give notice */
 export const LOW_BOND = 15
 export const QUIT_AFTER = 3
-/** past these hours in the day, a long one; at or over this tiredness going home, worn out; under this, rested */
-export const LONG_DAY_H = 10
+/** two hours past what they've signed on for (item 1975: game/staff/shifts' signedFor: eight, the manager's twelve), a long day; at or over this tiredness going home, worn out;
+ * under this, rested */
+export const LONG_DAY_OVER = 2, LONG_DAY_H = 8 + LONG_DAY_OVER
 export const WORN_AT = 70
 export const RESTED_UNDER = 30
 
@@ -67,12 +68,12 @@ export const bondAfter = (b: number | undefined, e: BondEvent, nature?: NatureId
  * Someone's bond with the owner at the day's end: `hours` they worked, `fatigue` going home (0..100), whether the shop paid its way
  * (`unpaid`: its cash under nothing at the day's end), (item 1645) whether they came in for a night that was called off or never opened
  * (`wasted`); and how many days running it's been under LOW_BOND (`low`); (item 1969) `nature`: each takes some of it more to heart than
- * another does (game/staff/nature's bondWith)
+ * another does (game/staff/nature's bondWith); (item 1975) `signed`: the hours a day they've signed on for, eight if it's not said
  */
-export function dayBond(b: number | undefined, day: { hours: number; fatigue: number; unpaid?: boolean; wasted?: boolean }, low = 0, nature?: NatureId) {
+export function dayBond(b: number | undefined, day: { hours: number; fatigue: number; unpaid?: boolean; wasted?: boolean; signed?: number }, low = 0, nature?: NatureId) {
   let v = bondOf(b)
   const by = (e: BondEvent) => bondWith(nature, e, BOND_DELTA[e])
-  if (day.hours > LONG_DAY_H) v += by('overwork')
+  if (day.hours > (day.signed ?? 8) + LONG_DAY_OVER) v += by('overwork')
   if (day.fatigue >= WORN_AT) v += by('worn')
   else if (day.fatigue < RESTED_UNDER) v += by('rested')
   if (day.unpaid) v += by('unpaid')

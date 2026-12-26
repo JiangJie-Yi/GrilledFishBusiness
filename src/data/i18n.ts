@@ -13,6 +13,9 @@ const byZh = (who?: string) => `${who ?? '掌櫃'}：`
 const byJa = (who?: string) => `${who ?? '番頭'}：`
 const byEn = (who?: string) => `${who ?? 'Manager'}: `
 
+/** (item 1975) how many of tonight's crew are on each of its shifts */
+type ShiftCount = { early: number; mid: number; late: number; all: number }
+
 export const UI = {
   zh: {
     menuTitle: '菜單',
@@ -30,8 +33,8 @@ export const UI = {
     // different way each time)
     autoHired: (n: number, k = 0, who?: string) => [`${byZh(who)}人手不夠，請了 ${n} 位新人`, `${byZh(who)}貼了徵人啟事，來了 ${n} 位，照班表上工`, `${byZh(who)}補上 ${n} 位，班表我來排`][k % 3],
     autoOpen: (k = 0, who?: string) => [`${byZh(who)}菜單和庫存都齊了，開店！`, `${byZh(who)}魚燈點起來，開門做生意囉`, `${byZh(who)}炭火旺了，今天也開張`][k % 3],
-    // (item 1469: the auto-run's shifts for the counter and the stock keeper, said as it opens)
-    autoShifts: (till: string | null, stock: string | null, who?: string, counter = false, late: string | null = null) => `${byZh(who)}今天${[till ? `${counter && !late ? '櫃台' : '收銀'} ${till}` : '', stock ? `倉儲 ${stock}` : '', late ? `掌櫃 ${late}` : ''].filter(Boolean).join('、')} 上班，半夜人少再讓幾位先走`,
+    // (item 1469: the auto-run's shifts, said as it opens; item 1975: the eight hour ones, how many on each)
+    autoShifts: (n: ShiftCount, who?: string) => `${byZh(who)}今晚${[n.early && `早班 ${n.early} 位`, n.mid && `中班 ${n.mid} 位`, n.late && `晚班 ${n.late} 位`, n.all && `整晚 ${n.all} 位`].filter(Boolean).join('、')}，忙完輪流休息`,
     autoRest: (k = 0, who?: string) => [`${byZh(who)}大家累了，先打烊休息一下`, `${byZh(who)}撐不住了，今天早點收`, `${byZh(who)}讓員工喘口氣，先關店`][k % 3],
     autoRestock: (cost: number, k = 0, who?: string) => [`${byZh(who)}叫了一批貨，花了 ${money(cost)}`, `${byZh(who)}庫存見底了，補貨 ${money(cost)}`, `${byZh(who)}跟市場訂了貨，${money(cost)}`][k % 3],
     autoRota: (k = 0, who?: string) => [`${byZh(who)}照這週的人潮重新排了班表`, `${byZh(who)}調了一下班，忙的那幾晚多排人`, `${byZh(who)}這週的班表排好了`][k % 3],
@@ -120,7 +123,7 @@ export const UI = {
     autoOff: '自動運営：停止、あとはお任せ',
     autoHired: (n: number, k = 0, who?: string) => [`${byJa(who)}人手が足りないので ${n} 人雇いました`, `${byJa(who)}求人を出したら ${n} 人来ました、シフト通りに入ります`, `${byJa(who)}${n} 人補充、シフトは任せてください`][k % 3],
     autoOpen: (k = 0, who?: string) => [`${byJa(who)}献立も在庫も揃いました、開店！`, `${byJa(who)}魚の提灯に灯を入れて、商い始めます`, `${byJa(who)}炭もおこりました、今日も開店`][k % 3],
-    autoShifts: (till: string | null, stock: string | null, who?: string, counter = false, late: string | null = null) => `${byJa(who)}今日は${[till ? `${counter && !late ? 'カウンター' : 'レジ'} ${till}` : '', stock ? `仕入れ ${stock}` : '', late ? `番頭 ${late}` : ''].filter(Boolean).join('、')} から。夜中は何人か早上がりです`,
+    autoShifts: (n: ShiftCount, who?: string) => `${byJa(who)}今夜は${[n.early && `早番 ${n.early} 名`, n.mid && `中番 ${n.mid} 名`, n.late && `遅番 ${n.late} 名`, n.all && `通し ${n.all} 名`].filter(Boolean).join('、')}。山を越えたら交代で休憩です`,
     autoRest: (k = 0, who?: string) => [`${byJa(who)}みんな疲れたので、ひと休み`, `${byJa(who)}もう限界、今日は早じまい`, `${byJa(who)}スタッフを休ませます、閉店`][k % 3],
     autoRestock: (cost: number, k = 0, who?: string) => [`${byJa(who)}仕入れました、${money(cost)}`, `${byJa(who)}在庫が尽きかけ、${money(cost)}分補充`, `${byJa(who)}市場に注文、${money(cost)}`][k % 3],
     autoRota: (k = 0, who?: string) => [`${byJa(who)}今週の客足に合わせてシフトを組み直しました`, `${byJa(who)}忙しい夜は人を増やしました`, `${byJa(who)}今週のシフト表できました`][k % 3],
@@ -206,7 +209,7 @@ export const UI = {
     autoOff: 'Auto-run: stopped, over to you',
     autoHired: (n: number, k = 0, who?: string) => [`${byEn(who)}short of hands, took on ${n}`, `${byEn(who)}put a notice up, ${n} came, they're on the rota`, `${byEn(who)}${n} more on, I'll do the rota`][k % 3],
     autoOpen: (k = 0, who?: string) => [`${byEn(who)}menu and stock are ready, opening up!`, `${byEn(who)}fish lantern lit, open for business`, `${byEn(who)}the charcoal's going, open again today`][k % 3],
-    autoShifts: (till: string | null, stock: string | null, who?: string, counter = false, late: string | null = null) => `${byEn(who)}today ${[till ? `${counter && !late ? 'counter' : 'till'} ${till}` : '', stock ? `stock ${stock}` : '', late ? `manager ${late}` : ''].filter(Boolean).join(', ')}; some go early once it's quiet`,
+    autoShifts: (n: ShiftCount, who?: string) => `${byEn(who)}tonight ${[n.early && `${n.early} early`, n.mid && `${n.mid} in the middle`, n.late && `${n.late} late`, n.all && `${n.all} all night`].filter(Boolean).join(', ')}; breaks in turn once the rush is over`,
     autoRest: (k = 0, who?: string) => [`${byEn(who)}everyone's tired, closing for a rest`, `${byEn(who)}we're done in, closing early today`, `${byEn(who)}giving the staff a breather, closing up`][k % 3],
     autoRestock: (cost: number, k = 0, who?: string) => [`${byEn(who)}ordered stock in, ${money(cost)}`, `${byEn(who)}we were running out, restocked ${money(cost)}`, `${byEn(who)}ordered from the market, ${money(cost)}`][k % 3],
     autoRota: (k = 0, who?: string) => [`${byEn(who)}redid the week's rota by how busy it'll be`, `${byEn(who)}more hands on the busy nights`, `${byEn(who)}this week's rota is sorted`][k % 3],

@@ -222,6 +222,7 @@ import { binDropSound, binLidSound, drinkOpenSound, sipGulp } from '@/shops/gril
 import { slurpHeard } from '@/shops/grill/sounds/chewSound'
 import { ARRIVE_LATE, COMPANION, LAST_CALL, LATE_IN, LODGERS, ON_DUTY, OWNER_AT, PREP_CREW, SHOP, clockIn, comeInNow, goneHome, staffAtDoor } from '@/game/world/shopState'
 import { floorHeld, keptOutside } from '@/game/staff/handover'
+import { onBreak } from '@/game/staff/mealBreak'
 import { HALF_STEP, SETS_OFF, STANDS_FREE, setOffPace, stillTurning } from '@/game/staff/setOff'
 import { benchToFan, dropGuestFan, fanFrame, fanTurn, guestFanStep, passToFan, type GuestFanRun } from './guestbar/guestFan'
 import { CAT_ASK, benchBusy, catFrame, catWord, guestCat, othersComing } from './guestbar/guestCat'
@@ -908,6 +909,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const floorN = servers.reduce((n, s) => n + (s && !s.off ? 1 : 0), 0)
   // (item 1837: one not needed for the last takeaways (SHOP.few), still in as the shop's left: with the others again, at what's left to close up)
   const offToday = (wi: number) => wi !== H && !!servers[wi]?.off && !(SHOP.leaving && SHOP.few)
+  /** (item 1975) whether the server `wi`'s only off for their break: their cloth kept on them, not washed and hung up for the night */
+  const offABit = (wi: number) => !SHOP.leaving && !SHOP.few && offToday(wi) && onBreak(servers[wi]?.id ?? '')
   /** (item 1837) whether the server `wi` closes the bar up now: the shop left; or, only takeaways left to hand over, the one not needed for those before they go home
    * (the other's kept free for the boxes) */
   // (item 1842: and from the last orders on, everyone of the floor, the places done with, the last customers at theirs yet (closing's windsUp). It all waited for the last of them to go)
@@ -1413,8 +1416,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** (item 1936) `who` (staff) sets off to whoever's at the till: a word to them, stood there a while */
   const tillAnswers = (id?: string) => { const tc = tillCall.current; if (id && tc.who >= 0 && tc.who !== PHONE_CALL && clock.current - tc.since >= TILL_FLOOR) crewToTill(lang, id) }
-  /** (item 1902) whether the second cook's wanted at his own work: an order in its store for him, his round of them, the torch (FETCHER.busy) */
-  const aideWanted = () => FETCHER.busy || HELPER_OUT.queued > 0
+  /** (item 1902) whether the second cook's wanted at his own work: an order in its store for him (item 1975: and room on the board for it), his round of them, the torch (FETCHER.busy) */
+  const aideWanted = () => FETCHER.busy || HELPER_OUT.due > 0
   /** (item 1902) the places left dirty that no one's on their way to, their customer up from them */
   const dirtyLeft = () => {
     const spoken = new Set(waiters.current.flatMap((x) => x.carry ?? []))
@@ -5812,7 +5815,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * stack only, when he went of himself. (Item 1836) and the doors open meanwhile, the hood his to switch on: the plate he had in hand the last */
   const nextPlate = (b: NonNullable<typeof bossWash.current>) => {
     b.t = 0; b.sounds = 0; b.inHand = false
-    const why = b.staff ? staffStops({ dirty: staffSink(dirty.current, PILE.n), drain: DRAIN, washed: DRYER.left === 0 && DRYER.n + wareCount(WARE.washer) > 0 })
+    // (item 1975: one of the floor off now, the plate in hand the last: the rest are for whoever's in)
+    const why = b.staff ? (offToday(staffWash.current?.wi ?? -1) ? 'done' : staffStops({ dirty: staffSink(dirty.current, PILE.n), drain: DRAIN, washed: DRYER.left === 0 && DRYER.n + wareCount(WARE.washer) > 0 }))
       : b.manual ? handStops(sinkNow(), HOOD_DUTY.wait) : PILE.n > 0 && dirty.current > 0 && DRAIN.n < DRAIN_CAP ? null : 'done'
     if (why) { b.sub = 'stow'; if (b.manual) STAFF_SAY.say('owner', HAND_WASH_LINES[why as keyof typeof HAND_WASH_LINES]); return }
     const n = Math.min(dirty.current, SINK_SHOWN)
@@ -12318,7 +12322,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // stood at his place at once to go out from it): once he's back at it)
         // (item 1393: one off today takes nothing more on: home, below; item 1407: their cloth put away first; item 1837: with only takeaways left, the
         // bar closed up before it, as it is once the shop's left)
-        if (w.t >= 0.25 && offToday(wi) && !ownerServes && wi !== H && !w.out && (ragLeft(wi) || closesUp(wi))) {
+        // (item 1975: on their break only, straight off as they are)
+        if (w.t >= 0.25 && offToday(wi) && !offABit(wi) && !ownerServes && wi !== H && !w.out && (ragLeft(wi) || closesUp(wi))) {
           w.t = 0
           if (given && closesUp(wi)) closeBar()
           else if (ragLeft(wi)) clothAway()
@@ -13636,7 +13641,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1842: winding the bar up, a tray's worth of them at a time, the places done with in turn: closeBar's)
         const winds = winding(), rags = ownerServes || winds || wi === H ? undefined : clothNeed(CLOTHS.list, wi)
         // (item 1902: he does with no order waiting on him)
-        const by = SHOP.leaving || winds || (wi === H && aideWanted()) || rags === 'none' || rags === 'must' ? [] : onTheWay(here.counter, runs.current.filter((x) => x.phase === 'dirty' && !spoken.has(x.key) && !stillAt(x))
+        // (item 1975: nor one off now, on their break or home: with places always left dirty on a busy floor, round and round, they were three quarters of an hour getting away)
+        const by = SHOP.leaving || winds || offToday(wi) || (wi === H && aideWanted()) || rags === 'none' || rags === 'must' ? [] : onTheWay(here.counter, runs.current.filter((x) => x.phase === 'dirty' && !spoken.has(x.key) && !stillAt(x))
           .map((x) => ({ run: x, counter: seats[x.seat].counter, far: seats[x.seat].mid.distanceTo(here.mid) })))
         if (by.length) {
           clearFor(w, by.map((x) => x.run))
@@ -14086,7 +14092,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           w.hw = undefined
           staffWash.current = null
           washDone()
-          if (DRYER.n + wareCount(WARE.washer) > 0 && waitsBy(DRYER)) go([w.pos.clone(), washerSpot()], 'unloadGo')
+          if (!offToday(wi) && DRYER.n + wareCount(WARE.washer) > 0 && waitsBy(DRYER)) go([w.pos.clone(), washerSpot()], 'unloadGo')
           else go(kitchenRoute(home.at, w.pos), 'back')
         } })
         if (!staffWash.current) { staffWash.current = { wi, b }; if (b.t === 0) spongeHome() }
@@ -14157,7 +14163,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           w.wl = undefined
           if (DRYER.left === null && (DRYER.n > 0 || wareCount(WARE.washer) > 0)) { DRYER.left = DRY_S; DRYER.manual = false }
           // (more in the sink than went in: washed by hand while it runs, the food another's to carry; else back to their place)
-          if (open && !SHOP.leaving && duty === 'dish' && washerBusy(DRYER) && staffSink(dirty.current, PILE.n) > 0 && DRAIN.n < DRAIN_CAP) go([w.pos.clone(), washSpot()], 'handGo')
+          if (open && !SHOP.leaving && !offToday(wi) && duty === 'dish' && washerBusy(DRYER) && staffSink(dirty.current, PILE.n) > 0 && DRAIN.n < DRAIN_CAP) go([w.pos.clone(), washSpot()], 'handGo')
           else go(kitchenRoute(home.at, w.pos), 'back')
         }
       }
@@ -15505,7 +15511,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // server who'd set off for the door float on without them along the way they'd have walked, in mid-air)
       // (item 1300: their night's work done, some nights a drink of their own from the fridge before they go: one of them a night, sipStart)
       // (item 1349: nor while the round for the pairs is theirs to go on; item 1407: nor with their cloth to put away)
-      const ragToGo = !!given && !ownerServes && wi !== H && ragLeft(wi)
+      const ragToGo = !!given && !ownerServes && wi !== H && ragLeft(wi) && !offABit(wi)
       // (item 1608: nor with what the last customers left at the places still to take up)
       // (item 1842: nor once there's no time for more: straight off home)
       // (and with time for it: sipsTonight)

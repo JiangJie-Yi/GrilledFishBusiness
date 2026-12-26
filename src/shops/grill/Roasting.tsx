@@ -60,7 +60,7 @@ import { coalAwaited, coalPace, coalStep, coalTakesRound, FIRE_LOW, fireCall, ow
 import { inSight, nextTrip, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kitchen/chefFlow'
 import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
 import { boardColumn, boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
-import { fetchSays } from '@/game/kitchen/kitchenCrew'
+import { fetchSays, ordersForCook } from '@/game/kitchen/kitchenCrew'
 import { entryPull, pickOrders, takesAt, tooDear } from '@/game/kitchen/orderPick'
 import { pullOf as foodPull } from '@/data/appeal'
 import { CALLED_IN_MS, WALK_SEND_MS, type TicketKind, type TicketLine } from '@/game/kitchen/orderTickets'
@@ -2587,11 +2587,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const T = CHEF_TRIP
     // (not while he's off plating or at the charcoal, or out carrying for the floor: the orders wait till he's back at the board; item 1844:
     // and that they do is told (FETCHER.due), so that he comes back for them)
-    // (item 1393: nor one off today, finishing up to go home, nor one not in at the board yet: they wait for him)
+    // (item 1393: nor one off today, finishing up to go home, nor one not in at the board yet: they wait for him; item 1975: nor the third cook, the second in again: back to his own work)
     // (item 1562: nor while he's at the torch, over at the owner's place at the fire or on his way there or back)
     const out = PLATER_OUT.id === FETCHER.id, on = T.phase !== 'idle'
     FETCHER.due = null
-    if (!(seenLately(T.seenAt) || out) || HELPER_OUT.id === FETCHER.id || TORCH.who === 'second' || !ON_DUTY.in.has(FETCHER.id ?? '') || crew.some((m) => m.id === FETCHER.id && m.off)) return
+    if (!(seenLately(T.seenAt) || out) || HELPER_OUT.id === FETCHER.id || TORCH.who === 'second' || !ON_DUTY.in.has(FETCHER.id ?? '') || crew.some((m) => m.id === FETCHER.id && (m.off || m.turns))) return
     // (no more than the board has room for (game/fireSlots): its raw skewers waiting there counted; full, he waits by it. Item 1844: whether
     // it's run down goes by all that's raw on it, the rice balls and the mochi lying loose along its back too: as much there to be put on)
     let onBoard = 0, raw = 0
@@ -2621,9 +2621,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const busy = () => handLive && (CHEF_CARRY.key !== null || turnsFirst() || (dabOn(DABBING) && !OWNER_GRILL.late))
     // (item 845: how many of the orders wait in their stores for him; item 1525: the floor's helper is the third cook now, so it's only the
     // torch's (item 1562) to call him with none)
-    let queued = 0
-    for (const p of pieces.current) if (p.fetching && present(p)) queued++
+    // (item 1975: and how many of those he could go for, the board with room for them, counted as sendCook does)
+    let queued = 0, onBoard = 0
+    for (const p of pieces.current) {
+      if (!present(p)) continue
+      if (p.fetching) queued++
+      else if (p.staged && !p.eaten && !p.loose && !roast.rawDish?.items.includes(p.id)) onBoard++
+    }
     HELPER_OUT.queued = queued
+    HELPER_OUT.due = ordersForCook(queued, boardRoom(onBoard, CHEF_TRIP.phase === 'idle' ? 0 : CHEF_TRIP.keys.length))
     sendCook(false)
     // the owner is the head chef and works the grill by hand; a hired chef cooks alongside (takes things off when
     // done, seasons them), the sous chef does the rest (keeps the fire up, puts what's waiting on, clears away)

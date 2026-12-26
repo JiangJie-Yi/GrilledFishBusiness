@@ -4,8 +4,7 @@ import { type Rota, hiredAmong, onDutyAmong } from '@/game/staff/shifts'
 import { SAVED } from '@/app/saved'
 import type { Role } from '@/data/staff'
 import { CANDIDATES } from '@/game/staff/hiring'
-import { dutyDay, ON_DUTY } from '@/game/world/shopState'
-import { minutesNow } from '@/ui/kit/clockStore'
+import { dutyDay, workedToday } from '@/game/world/shopState'
 import { type Visit, reviewsOf, rateShop } from '@/game/guests/reputation'
 import { VISITS_KEY } from '@/app/keys'
 import { keptText } from '@/ui/kit/saveStore'
@@ -25,7 +24,7 @@ export function useShopCore() {
    * living upstairs on their day off among them) */
   const hiredOf = (dishId: string) => hiredAmong(CANDIDATES[dishId] ?? [], hired[dishId])
   /** how many hours they've been on today (clocked in since the opening) */
-  const hoursToday = (id: string) => { const since = ON_DUTY.in.get(id); return since === undefined || !ai ? 0 : Math.max(0, (minutesNow() - since) / 60) }
+  const hoursToday = (id: string) => (ai ? workedToday(id) : 0)
   // the customers' visits, scored as they went (game/reputation): the shop's rating, shown from its sign (the owner's); kept in the browser
   const [shopVisits, setShopVisits] = useState<Visit[]>(() => {
     // (item 1671: as kept at the last save point, with the rest of the game; this tab's from a lost 3D view first)

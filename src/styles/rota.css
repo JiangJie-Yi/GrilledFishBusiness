@@ -1,7 +1,7 @@
 /* the week's rota (item 1858, ui/panels/WeekRota) and each one's seven nights small on their card (ui/panels/WeekStrip). (Item 1948, the owner's 「看不太懂班表的排法，且避免漸層」) Every
-   shift one flat colour, the same as its badge's on the roster's faces (.ofc-shift-tag): the early one dusk's orange, the late one deep blue, the whole night gold; the busiest of the
+   shift one flat colour, the same as its badge's on the roster's faces (.ofc-shift-tag): the early one dusk's orange, the middle one (item 1975) pine green, the late one deep blue, the whole night gold; the busiest of the
    night, 18:00 to 22:00, a faint tint behind them */
-:is(.rota, .ofc-week) { --early: #b8641c; --late: #34407a; --all: #c9a227; --all-ink: #3b2a10; --rule: rgb(59 42 32 / 0.16); --rule-job: rgb(59 42 32 / 0.45); --peak: rgb(214 120 40 / 0.13); --short: #b0301f; }
+:is(.rota, .ofc-week) { --early: #b8641c; --mid: #37704e; --late: #34407a; --all: #c9a227; --all-ink: #3b2a10; --rule: rgb(59 42 32 / 0.16); --rule-job: rgb(59 42 32 / 0.45); --peak: rgb(214 120 40 / 0.13); --short: #b0301f; }
 .rota { padding-top: 6px; }
 .rota-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 8px; }
 .rota-bar h3 { display: inline-flex; align-items: baseline; gap: 8px; margin: 0 auto 0 0; font-size: 16px; font-weight: 700; white-space: nowrap; }
@@ -79,6 +79,7 @@
   white-space: nowrap;
   transition: left 0.18s cubic-bezier(0.2, 0.8, 0.3, 1), width 0.18s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
+.rota-bar-of.is-mid { background: var(--mid); }
 .rota-bar-of.is-late { background: var(--late); }
 .rota-bar-of.is-all { background: var(--all); color: var(--all-ink); }
 /* (hours a job's short in: marked out, not filled: nobody's there) */
@@ -108,6 +109,7 @@ button.rota-cell:focus-visible { outline: 2px solid #a8401f; outline-offset: -2p
 .rota-even.is-loss { background: rgb(192 57 43 / 0.16); color: #a52f22; }
 .rota-word { display: grid; margin: 0 0 3px; font-size: 13px; }
 .rota-word.is-short { color: var(--short); }
+.rota-word.is-note { opacity: 0.8; }
 
 /* (one's own week along the foot of their card: today's hours in words, then a night a box, its day of the week over it: filled, they work it; hollow, they're off; today's framed) */
 .ofc-week {
@@ -131,12 +133,13 @@ button.rota-cell:focus-visible { outline: 2px solid #a8401f; outline-offset: -2p
 .ofc-day.is-today { border-color: #a8401f; }
 .ofc-day small { font-size: 11px; line-height: 1.1; white-space: nowrap; }
 .duty-box { display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 18px; border: 1.5px solid var(--early); border-radius: 4px; background: var(--early); color: #fff; font-size: 11px; font-style: normal; font-weight: 700; line-height: 1; white-space: nowrap; }
+.duty-box.is-mid { border-color: var(--mid); background: var(--mid); }
 .duty-box.is-late { border-color: var(--late); background: var(--late); }
 .duty-box.is-all { border-color: var(--all); background: var(--all); color: var(--all-ink); }
 .duty-box.is-off { border-color: rgb(59 42 32 / 0.35); background: none; color: inherit; font-weight: 400; opacity: 0.75; }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) :is(.rota, .ofc-week) { --early: #c06a22; --late: #5a6abf; --rule: rgb(255 240 215 / 0.18); --rule-job: rgb(255 240 215 / 0.45); --peak: rgb(255 176 96 / 0.13); --short: #ff9b8d; }
+  :root:not([data-theme='light']) :is(.rota, .ofc-week) { --early: #c06a22; --mid: #43875f; --late: #5a6abf; --rule: rgb(255 240 215 / 0.18); --rule-job: rgb(255 240 215 / 0.45); --peak: rgb(255 176 96 / 0.13); --short: #ff9b8d; }
   :root:not([data-theme='light']) .rota-bar button { background: #3a2f27; color: #f6e8cf; border-color: rgb(255 240 215 / 0.25); }
   :root:not([data-theme='light']) .rota-day.is-today { color: #ffae7a; }
   :root:not([data-theme='light']) .rota-even.is-gain { color: #7fe29b; }
@@ -148,7 +151,7 @@ button.rota-cell:focus-visible { outline: 2px solid #a8401f; outline-offset: -2p
   :root:not([data-theme='light']) .duty-box.is-off { border-color: rgb(255 240 215 / 0.4); }
   :root:not([data-theme='light']) .ofc-week:hover { background: rgb(255 240 215 / 0.08); }
 }
-:root[data-theme='dark'] :is(.rota, .ofc-week) { --early: #c06a22; --late: #5a6abf; --rule: rgb(255 240 215 / 0.18); --rule-job: rgb(255 240 215 / 0.45); --peak: rgb(255 176 96 / 0.13); --short: #ff9b8d; }
+:root[data-theme='dark'] :is(.rota, .ofc-week) { --early: #c06a22; --mid: #43875f; --late: #5a6abf; --rule: rgb(255 240 215 / 0.18); --rule-job: rgb(255 240 215 / 0.45); --peak: rgb(255 176 96 / 0.13); --short: #ff9b8d; }
 :root[data-theme='dark'] .rota-bar button { background: #3a2f27; color: #f6e8cf; border-color: rgb(255 240 215 / 0.25); }
 :root[data-theme='dark'] .rota-day.is-today { color: #ffae7a; }
 :root[data-theme='dark'] .rota-even.is-gain { color: #7fe29b; }

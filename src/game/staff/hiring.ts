@@ -99,6 +99,14 @@ type Stats = { skill: number; speed: number; stamina: number }
 const isWho = (w: Stats | Natured): w is Natured => 'years' in w && 'zh' in w
 export const wageOf = (role: Role, w: Stats | Natured, jitter = 1) =>
   Math.max(MIN_WAGE, Math.round((fair(role, statScore(w)) * jitter * (isWho(w) ? charmPay(role, charmOf(w)) : 1)) / 5) * 5)
+/** (item 1975) what one from a game kept before the wages were gone over is paid now: the going rate for them as it is (the manager's a full-timer's; what their charm asks, item 1945),
+ * as much over it or under as theirs was drawn (makeCandidates' three per cent); a raise of theirs is their own, on top (the rota's) */
+export const wageMended = (w: Worker) => {
+  const was = Math.max(MIN_WAGE, Math.round((fair(w.role, statScore(w)) - (w.role === 'manager' ? MANAGER_WAS : 0)) / 5) * 5)
+  return wageOf(w.role, w, Math.min(1.03, Math.max(0.97, w.wage / was)))
+}
+/** how much more a manager's paid than before it */
+const MANAGER_WAS = 55
 /** how many times a day the applicants can be drawn again by hand (the dice, the owner's), on top of the new lot each day brings */
 export const ROLLS_PER_DAY = 2
 

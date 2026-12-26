@@ -67,6 +67,11 @@ export function fetchTurn(s: { lone: boolean; due: null | 'some' | 'bare'; trips
 export function helperOf<T extends Cook>(crew: T[]): T | null {
   return crew.find((w) => w.role === 'chef') ?? null
 }
+/**
+ * (item 1975) how many of the orders in their stores want the second cook now: none of them with no room on the board for what he'd bring (`room`, fireSlots' boardRoom). In the
+ * busiest of a night he stood by a full board half his time and more, the places dirty out on the floor, kept from helping there by orders he couldn't have fetched
+ */
+export const ordersForCook = (inStores: number, room: number) => (room > 0 ? inStores : 0)
 
 /** (item 842) how long a customer's bowls or tokkuri wait on the busy third cook before a free hand fills or pours them (the game's minutes) */
 export const HELP_AFTER = 10

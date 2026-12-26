@@ -2,8 +2,9 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { IDLE_TIRE, LATE_TIRE, ROLES, SKILLS, SLACK_AFTER, TIER_ODDS, TIRED_AT, activityOf, effective, fair, paceBoost, paceOf, restPerHour, tireNow, tirePerHour, workFatigue, type SkillId, type Worker } from '@/data/staff'
 import { STAFF_IDLE, idleTick } from '@/game/world/shopState'
-import { MIN_WAGE, MIN_WAGE_YEN } from '@/data/osaka'
-import { CANDIDATES, ROLLS_PER_DAY, canDismiss, canHire, makeCandidates, pickHires, refreshApplicants, replaceOf, seeded, skillDraw, statScore, valueOf, wageOf } from '@/game/staff/hiring'
+import { MIN_WAGE, MIN_WAGE_YEN, TRADE_FULL_YEN, TRADE_PART_YEN, YEN } from '@/data/osaka'
+import { CANDIDATES, ROLLS_PER_DAY, canDismiss, canHire, makeCandidates, pickHires, refreshApplicants, replaceOf, seeded, skillDraw, statScore, valueOf, wageMended, wageOf } from '@/game/staff/hiring'
+import { payBond } from '@/game/staff/affinity'
 
 feature('員工與徵人', () => {
   scenario('營業中不能解雇員工，閉店後才可以', ({ given, when, then, and }) => {
@@ -120,15 +121,37 @@ feature('員工與徵人', () => {
 
   scenario('合理薪資不低於大阪的最低工資，技能越高越貴（店在大阪，店主 2026-11-16）', ({ when, then, and }) => {
     when('求各職位技能 0 與 100 的合理時薪', (w) => {
-      w.rows = (['chef', 'sous', 'server', 'stock', 'cashier', 'manager'] as const).map((r) => [fair(r, 0), fair(r, 100)])
+      w.rows = (['chef', 'sous', 'server', 'stock', 'cashier'] as const).map((r) => [fair(r, 0), fair(r, 100)])
     })
     then(`技能 0 時就是最低工資（¥${MIN_WAGE_YEN.toLocaleString('en-US')} ≈ NT$${MIN_WAGE}），技能 100 時更高`, (w) => {
       for (const [lo, hi] of w.rows as [number, number][]) { expect(lo).toBeGreaterThanOrEqual(MIN_WAGE); expect(lo).toBeLessThan(MIN_WAGE + 10); expect(hi).toBeGreaterThan(lo) }
+    })
+    // (item 1975, the owner's 「員工價格請參考日本厚生勞動省」: data/osaka's figures and where they're from)
+    and('普通手藝的兼職，比厚生勞動省的飲食業短時間勞動者平均高一點（全國平均，大阪的最低工資比全國高）', () => {
+      const yen = (nt: number) => nt / YEN
+      for (const r of ['sous', 'server', 'stock', 'cashier'] as const) { expect(yen(fair(r, 50))).toBeGreaterThan(TRADE_PART_YEN); expect(yen(fair(r, 50))).toBeLessThan(TRADE_PART_YEN * 1.12) }
+    })
+    and('掌櫃拿正職的時薪：手藝最好的跟飲食業正職平均一樣，差不到 1%；手藝普通的少一成以內', () => {
+      expect(Math.abs(fair('manager', 100) / YEN / TRADE_FULL_YEN - 1)).toBeLessThan(0.01)
+      expect(fair('manager', 50) / YEN / TRADE_FULL_YEN).toBeGreaterThan(0.9)
     })
     and('應徵的人開的價（上下 3%）也不會低於最低工資', () => {
       for (const role of ['chef', 'sous', 'server', 'stock', 'cashier', 'manager'] as const) expect(wageOf(role, { skill: 1, speed: 1, stamina: 1 }, 0.97)).toBeGreaterThanOrEqual(MIN_WAGE)
       for (const ws of Object.values(CANDIDATES)) for (const x of ws) expect(x.wage).toBeGreaterThanOrEqual(MIN_WAGE)
     })
+  })
+
+  // (item 1975: a game kept from before the wages were gone over)
+  scenario('舊存檔裡的員工與應徵者，時薪換成現在的行情，沒有人因此不高興', ({ given, when, then, and }) => {
+    given('一份舊存檔：掌櫃的時薪還跟收銀差不多，各人開的價高一點低一點', (w) => {
+      w.old = makeCandidates('grilledfish', seeded(19)).map((x, i) => ({ ...x, wage: Math.max(MIN_WAGE, Math.round(((x.role === 'manager' ? fair(x.role, statScore(x)) - 55 : fair(x.role, statScore(x))) * (0.97 + (i % 7) * 0.01)) / 5) * 5) }))
+    })
+    when('再打開遊戲', (w) => { w.now = new Map((w.old as Worker[]).map((x) => [x.id, wageMended(x)])) })
+    then('掌櫃漲到正職的行情，每小時多 40 元以上', (w) => { for (const x of w.old as Worker[]) if (x.role === 'manager') expect(w.now.get(x.id) - x.wage).toBeGreaterThanOrEqual(40) })
+    and('其他人差不到一成二，沒有人變少超過 5 元', (w) => {
+      for (const x of w.old as Worker[]) if (x.role !== 'manager') { expect(w.now.get(x.id)).toBeGreaterThanOrEqual(x.wage - 5); expect(w.now.get(x.id) / x.wage).toBeLessThan(1.12) }
+    })
+    and('每個人都跟現在的行情差不到半成：好感不會因為薪水每天往下掉', (w) => { for (const x of w.old as Worker[]) expect(payBond(w.now.get(x.id), wageOf(x.role, x))).toBe(0) })
   })
 
   scenario('一鍵徵人只挑 CP 值最高的，而且不超過職位名額', ({ given, when, then }) => {

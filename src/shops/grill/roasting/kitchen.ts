@@ -51,7 +51,7 @@ export const COOK_TABLE_PARTS: [number, number, number, number, [number, number,
 export type CrewMember = { id: string; role: Role; look: Look }
 /** (item 1393) one of the day's crew as they're drawn (game/staff/handover's Placed): which of their job's places, off today (finishing up, then
  * home), on their way out, not in at it yet with the others in already */
-export type CrewAt = CrewMember & { place: number; off: boolean; going: boolean; late: boolean }
+export type CrewAt = CrewMember & { place: number; off: boolean; going: boolean; late: boolean; turns?: boolean }
 /** the shop's own second cook, at the board while the shop's open when none's been hired (the kitchen cooks by itself: someone has to
  * fetch each order and bring it to the board, the owner at the fire) */
 export const HOUSE_CHEF: CrewMember = { id: 'house-chef', role: 'chef', look: { female: false, age: 'middle' } }

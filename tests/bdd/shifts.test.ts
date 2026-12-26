@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { AUTO_LEN, AUTO_SHIFT, MANAGER_LATE, SHIFT_LEN, arrange, autoFrom, autoWants, crewOf, onShift, openDay, recoverShare, shutDay, type Rota } from '@/game/staff/shifts'
+import { crewFor, FIRST, MID_AT, seatHours, SKY_TRADE, STOCK_AT, type Need } from '@/game/staff/rotaPlan'
+import { arrange, crewOf, dutyWants, onShift, openDay, recoverShare, shutDay, WALK_IN, type Rota } from '@/game/staff/shifts'
 
 feature('排班：兩批員工交替輪班', () => {
   scenario('A、B 兩班一天一天輪流', ({ then, and }) => {
@@ -33,60 +34,35 @@ feature('排班：兩批員工交替輪班', () => {
     })
   })
 
-  // (item 1469, the owner's 「目前每天支出費用很高昂，查驗一下，讓自動流程可以更順。」)
-  scenario('自動經營時只在忙的時段多排人：二廚與外場整晚，其他人各上一段（第 1469、1902 項）', ({ given, then, and }) => {
-    const day = 1440
-    given('第 1 天 16:30 開店；收銀 18:00、倉儲 19:30 來', () => { expect([AUTO_SHIFT.cashier, AUTO_SHIFT.stock]).toEqual([18 * 60, 19 * 60 + 30]) })
-    then('二廚與外場整晚都在，凌晨 4 點也是', () => {
-      for (const role of ['chef', 'server']) expect(autoWants(role, 4 * 60, day + 16 * 60, 2 * day + 4 * 60)).toBe(true)
+  // (items 1469, 1842 and 1902: each job in for a part of the night of its own, by the auto-run; item 1975, the owner's 「基本工時為8H」: it's a shift of eight hours for everyone, whoever runs
+  // the shop, the crew of it by how many are coming: game/staff/rotaPlan's crewFor)
+  scenario('每個人一班 8 小時：廚房與外場各一早一晚，倉儲中班；掌櫃整晚（第 1975 項）', ({ given, then, and, but }) => {
+    given('一個客人多、輪到有掌櫃的晚上', (w) => { w.crew = crewFor(44, true) })
+    const at = (w: { crew: Need[] }, m: number) => w.crew.filter((n) => dutyWants(n.duty, m % 1440)).map((n) => n.role).sort()
+    then('開門前備料的是二廚、一位外場與掌櫃', (w) => { expect(at(w as never, 15 * 60 + 45)).toEqual(['chef', 'manager', 'server']) })
+    and('最忙的 21:00 全員都在', (w) => { expect(at(w as never, 21 * 60)).toEqual(['chef', 'manager', 'server', 'server', 'server', 'sous', 'stock']) })
+    and('收店的是三廚、一位外場與掌櫃：打烊了還有客人沒付錢，他們留到最後一位走出門', (w) => { for (const m of [28 * 60, 29 * 60 + 20]) expect(at(w as never, m)).toEqual(['manager', 'server', 'sous']) })
+    and('倉儲 18:00 到位（水槽旁的垃圾桶還沒滿過），02:00 走', () => { expect([18 * 60 - WALK_IN - 1, 18 * 60 - WALK_IN, 60 + 59, 2 * 60].map((m) => dutyWants('mid', m))).toEqual([false, true, true, false]) })
+    but('下雨、客人少的晚上不多叫一位外場，颱風夜連倉儲也不叫', () => {
+      expect(crewFor(Math.round(FIRST.guests * SKY_TRADE.rain)).filter((n) => n.role === 'server').length).toBe(2)
+      expect(crewFor(MID_AT - 1).filter((n) => n.role === 'server').length).toBe(2)
+      expect(crewFor(STOCK_AT - 1).some((n) => n.role === 'stock')).toBe(false)
     })
-    and('三廚從備料開始，做八個半小時，過了半夜下班（之後二廚自己擺盤）', () => {
-      expect(autoWants('sous', 15 * 60 + 40, undefined, day + 15 * 60 + 40)).toBe(true)
-      expect(autoWants('sous', 29, day + 16 * 60, 2 * day + 29)).toBe(true)
-      expect(autoWants('sous', 31, day + 16 * 60, 2 * day + 31)).toBe(false)
-    })
-    and('倉儲不跟大家一起備料，19:30 才來（水槽旁的垃圾桶差不多那時第一次滿），來了六個半小時（到 02:00 左右）就下班', () => {
-      expect(autoWants('stock', 15 * 60 + 40, undefined, day + 15 * 60 + 40)).toBe(false)
-      expect(autoWants('stock', 19 * 60 + 30, undefined, day + 19 * 60 + 30)).toBe(true)
-      expect(autoWants('stock', 60 + 59, day + 19 * 60 + 30, 2 * day + 60 + 59)).toBe(true)
-      expect(autoWants('stock', 2 * 60 + 1, day + 19 * 60 + 30, 2 * day + 2 * 60 + 1)).toBe(false)
-    })
-    and('收銀 18:00 才來，沒有掌櫃的店做八小時（到 02:00 左右）', () => {
-      expect(autoWants('cashier', 16 * 60 + 30, undefined, day + 16 * 60 + 30)).toBe(false)
-      expect(autoWants('cashier', 18 * 60, undefined, day + 18 * 60)).toBe(true)
-      expect(autoWants('cashier', 60, day + 18 * 60, 2 * day + 60)).toBe(true)
-      expect(autoWants('cashier', 2 * 60, day + 18 * 60, 2 * day + 2 * 60)).toBe(false)
-    })
-    and(`過了午夜還沒來的收銀也照樣要來（深夜開店時）`, () => { expect(autoWants('cashier', 60, undefined, 2 * day + 60)).toBe(true) })
-    and('只上一段的人最多八個半小時（幾乎沒有加班費）', () => { expect(Math.max(SHIFT_LEN, ...Object.values(AUTO_LEN))).toBe(8 * 60 + 30) })
   })
-
-  // (item 1842: with the cashier and the manager both off home at 01:30, nobody was at the till as the shop closed)
-  scenario('當天收銀與掌櫃都在時，掌櫃晚一點來，做到關店（第 1842 項）', ({ given, then, and, but }) => {
-    const day = 1440, seven = day + 23 * 60 + 30
-    given('第 1 天有掌櫃也有收銀', () => { expect([autoFrom('cashier', true), autoFrom('manager', true)]).toEqual([18 * 60, MANAGER_LATE]) })
-    then('收銀做到 23:00，她走了掌櫃才來（23:30）：兩個人同時在，她要從他身後出去，結帳的人一個接一個，走不了', () => {
-      expect(autoWants('cashier', 22 * 60 + 59, day + 18 * 60, day + 22 * 60 + 59, true)).toBe(true)
-      expect(autoWants('cashier', 23 * 60, day + 18 * 60, day + 23 * 60, true)).toBe(false)
-      expect(MANAGER_LATE - (18 * 60 + AUTO_LEN.cashier)).toBeGreaterThanOrEqual(30)
-      expect(autoWants('manager', 18 * 60, undefined, day + 18 * 60, true)).toBe(false)
-      expect(autoWants('manager', 23 * 60 + 30, undefined, seven, true)).toBe(true)
+  // (item 1975, the owner's brief: 「尖峰 18:00–22:00 要人最多」「重點是尖峰不缺人、收店有人」)
+  scenario('平常的晚上，尖峰的人手最多，收店也有人', ({ given, then, and }) => {
+    const at = (w: { crew: Need[] }, role: Need['role'][], m: number) => {
+      const hours = seatHours(w.crew.map((n, i) => ({ id: `${n.role}${i}`, ...n })))
+      return w.crew.filter((n, i) => { const s = hours.get(`${n.role}${i}`); return role.includes(n.role) && !!s && m >= s[0] && m < s[1] }).length
+    }
+    given('平常的一晚', (w) => { w.crew = crewFor(FIRST.guests) })
+    then('外場從 18:00 到半夜 02:00 都有兩位', (w) => { for (let m = 18 * 60; m < 26 * 60; m += 30) expect([m, at(w as never, ['server'], m)]).toEqual([m, 2]) })
+    and('全店人最多的時候在尖峰裡，開門與收店比較少', (w) => {
+      const n = (m: number) => at(w as never, ['chef', 'sous', 'server', 'stock', 'manager', 'cashier'], m)
+      const most = Math.max(...Array.from({ length: 24 }, (_, k) => n(990 + 30 * k)))
+      expect(n(21 * 60)).toBe(most)
+      expect(n(17 * 60)).toBeLessThan(n(19 * 60)); expect(n(27 * 60)).toBeLessThan(n(19 * 60))
     })
-    and('做到 05:00，關店的時候他在', () => {
-      expect(autoWants('manager', 4 * 60 + 30, seven, 2 * day + 4 * 60 + 30, true)).toBe(true)
-      expect(autoWants('manager', 5 * 60, seven, 2 * day + 5 * 60, true)).toBe(false)
-    })
-    and('打烊了還有客人沒付錢，他留到最後一位走出門', () => { expect(autoWants('manager', 5 * 60 + 20, seven, 2 * day + 5 * 60 + 20, true, true)).toBe(true) })
-    but('收銀、倉儲照自己的時間下班', () => {
-      expect(autoWants('cashier', 2 * 60, day + 17 * 60 + 30, 2 * day + 2 * 60, true, true)).toBe(false)
-      expect(autoWants('stock', 5 * 60, day + 19 * 60 + 30, 2 * day + 5 * 60, true, true)).toBe(false)
-    })
-    but('只有其中一位的店 18:00 來；提早打烊時，他（她）也留到客人付完', () => {
-      for (const role of ['cashier', 'manager']) {
-        expect(autoFrom(role)).toBe(18 * 60)
-        expect(autoWants(role, 18 * 60, undefined, day + 18 * 60)).toBe(true)
-        expect(autoWants(role, 2 * 60, day + 17 * 60 + 30, 2 * day + 2 * 60, false, true)).toBe(true)
-      }
-    })
+    and('收店時廚房與外場各有一位', (w) => { expect([at(w as never, ['chef', 'sous'], 28 * 60), at(w as never, ['server'], 28 * 60)]).toEqual([1, 1]) })
   })
 })

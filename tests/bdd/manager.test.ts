@@ -5,7 +5,7 @@ import { UI } from '@/data/i18n'
 import { APPLICANTS, fillHires, makeCandidates, pickHires, seeded, valueOf, withRoles } from '@/game/staff/hiring'
 import { CHANGE_MOST_MS, CHANGE_MS, changeSeen, changing, atCounter, COUNTER_MAX, COUNTER_SEATS, counterFits, counterOrder, counterPlaceFor, counterRoom, counterShift, seatFor, shiftRoom } from '@/game/staff/counterCrew'
 import { crewChange, seatCrew, type Where } from '@/game/staff/handover'
-import { AUTO_SHIFT, SHIFT_LEN, arrange, autoFrom, autoWants, perShift, type Shift } from '@/game/staff/shifts'
+import { arrange, dutyWants, perShift, type Duty, type Shift } from '@/game/staff/shifts'
 import { buyerIn, keeperIn, managerIn } from '@/game/stock/stocker'
 
 // (item 1549, the owner's 「我看都有個"掌櫃"在處理進貨事宜，也算個職位是老闆的副手，上班時會在在收銀檯副位幫忙。」)
@@ -37,9 +37,10 @@ feature('掌櫃是老闆的副手：一間店一位（第 1549 項）', () => {
       expect(hires.filter((x) => x.role === 'manager').length).toBe(1)
     })
   })
-  scenario('時薪比收銀高一點', ({ then, and }) => {
+  // (item 1975, the owner's 「員工價格請參考日本厚生勞動省，掌櫃的上班時間會比一般員工多4H」: a full-timer's pay, where the rest are part-timers: it was within a tenth of the till's)
+  scenario('掌櫃是正職，時薪比收銀高，跟掌爐的二廚差不多', ({ then, and }) => {
     then('一樣的手藝，掌櫃的時薪比收銀高', () => { for (const s of [0, 40, 75, 100]) expect(fair('manager', s)).toBeGreaterThan(fair('cashier', s)) })
-    and('高的不多：手藝 75 時多一成以內', () => { expect(fair('manager', 75) / fair('cashier', 75)).toBeLessThan(1.15) })
+    and('手藝普通時，跟二廚差不到半成', () => { expect(Math.abs(fair('manager', 50) / fair('chef', 50) - 1)).toBeLessThan(0.05) })
   })
 })
 
@@ -130,9 +131,12 @@ feature('進貨歸掌櫃：缺貨時他叫貨，貨到了他點貨，倉儲搬�
       expect(UI.ja.autoOpen()).toMatch(/^番頭：/)
       expect(UI.en.autoRota()).toMatch(/^Manager: /)
     })
-    and('班表那句：掌櫃在時說「櫃台」', () => {
-      expect(UI.zh.autoShifts('17:30', '19:30', '王大明', true)).toContain('櫃台 17:30')
-      expect(UI.zh.autoShifts('17:30', '19:30')).toContain('收銀 17:30')
+    // (item 1975: a shift of eight hours each: who's on which)
+    and('開店時說清楚今晚哪一班幾個人，沒有人的那班不說', () => {
+      expect(UI.zh.autoShifts({ early: 2, mid: 1, late: 2, all: 1 }, '王大明')).toBe('王大明：今晚早班 2 位、中班 1 位、晚班 2 位、整晚 1 位，忙完輪流休息')
+      expect(UI.zh.autoShifts({ early: 2, mid: 0, late: 2, all: 0 })).toBe('掌櫃：今晚早班 2 位、晚班 2 位，忙完輪流休息')
+      expect(UI.ja.autoShifts({ early: 2, mid: 1, late: 2, all: 0 })).toBe('番頭：今夜は早番 2 名、中番 1 名、遅番 2 名。山を越えたら交代で休憩です')
+      expect(UI.en.autoShifts({ early: 2, mid: 1, late: 2, all: 1 }, 'Ken')).toMatch(/^Ken: tonight 2 early, 1 in the middle, 2 late, 1 all night/)
     })
   })
   scenario('自動排班：掌櫃兩班都上，收銀每班一位', ({ given, then, and }) => {
@@ -148,46 +152,28 @@ feature('進貨歸掌櫃：缺貨時他叫貨，貨到了他點貨，倉儲搬�
     and('收銀只有一位時兩班都上，櫃台每天兩位', (w) => { expect(w.alone).toEqual({ cashier0: 'both' }) })
     and('沒有掌櫃時照舊：收銀每班最多兩位', () => { expect(shiftRoom('cashier', COUNTER_MAX, 0)).toBe(COUNTER_MAX); expect(shiftRoom('server', 2, 1)).toBe(2) })
   })
-  // (item 1842: in together at 17:30 and off home together at 01:30, the till had nobody at it as the shop closed)
-  scenario('自動經營下收銀 18:00 進來，掌櫃 23:30 來接、做到關店（第 1842、1902 項）', ({ given, then, and }) => {
+  // (item 1842: in together at 17:30 and off home together at 01:30, the till had nobody at it as the shop closed; item 1975: he's in the whole night, twelve hours, whoever's beside him)
+  scenario('收銀上早班、掌櫃整晚：她在的時候他坐矮凳，她下班後他坐到收銀機，做到關店（第 1975 項）', ({ given, then, and }) => {
     given('當天收銀與掌櫃都有班', (w) => {
-      const day = 1440, came = { a: day + 18 * 60, m: day + 23 * 60 + 30 }
+      const down: Record<string, Duty> = { a: 'early', m: 'all' }
       w.crew = [] as ReturnType<typeof seatCrew<{ id: string; role: Role }>>
       w.where = {} as Record<string, Where>
       // the list as the shop has it at that minute of the night (game/staff/shifts), put to the places as it changes (game/staff/handover)
       w.at = (min: number) => {
-        const now = day + min, minute = min % 1440
-        const want = [A, M].filter((x) => autoWants(x.role, minute, now >= came[x.id as 'a' | 'm'] ? came[x.id as 'a' | 'm'] : undefined, now, true))
+        const want = [A, M].filter((x) => dutyWants(down[x.id], min % 1440, w.where[x.id] === 'in'))
         w.crew = crewChange(w.crew, want, (id) => w.where[id] ?? 'home').crew
         for (const p of w.crew) w.where[p.m.id] ??= 'in'
         return seats(w.crew)
       }
     })
-    then('收銀先來，掌櫃等她下班了才來', () => { expect(autoFrom('cashier', true)).toBe(18 * 60); expect(autoFrom('manager', true)).toBe(23 * 60 + 30) })
-    and('23:00 以前收銀一個人坐收銀機', (w) => { expect(w.at(18 * 60)).toEqual({ a: 'chair' }); expect(w.at(22 * 60 + 59)).toEqual({ a: 'chair' }) })
-    and('23:00 收銀下班走出去，23:30 掌櫃來坐收銀機，坐到關店', (w) => {
-      w.at(23 * 60)
+    then('備料時兩個人都來了，收銀坐收銀機，掌櫃坐矮凳', (w) => { expect(w.at(15 * 60 + 45)).toEqual({ a: 'chair', m: 'stool' }); expect(w.at(24 * 60 + 29)).toEqual({ a: 'chair', m: 'stool' }) })
+    and('00:30 收銀下班走出去，掌櫃換到收銀機，坐到關店', (w) => {
+      w.at(24 * 60 + 30)
       w.where.a = 'going'
-      w.at(23 * 60 + 1)
+      w.at(24 * 60 + 31)
       w.where.a = 'gone'
-      expect(w.at(23 * 60 + 2)).toEqual({})
-      expect(w.at(23 * 60 + 30)).toEqual({ m: 'chair' })
+      expect(w.at(24 * 60 + 32)).toEqual({ m: 'chair' })
       expect(w.at(28 * 60 + 50)).toEqual({ m: 'chair' })
-    })
-    and('開店時說清楚誰幾點來', () => {
-      expect(UI.zh.autoShifts('17:30', '19:30', '王大明', true, '21:00')).toBe('王大明：今天收銀 17:30、倉儲 19:30、掌櫃 21:00 上班，半夜人少再讓幾位先走')
-      expect(UI.ja.autoShifts('17:30', '19:30', undefined, true, '21:00')).toBe('番頭：今日はレジ 17:30、仕入れ 19:30、番頭 21:00 から。夜中は何人か早上がりです')
-      expect(UI.en.autoShifts('17:30', '19:30', undefined, true, '21:00')).toContain('till 17:30, stock 19:30, manager 21:00')
-    })
-    and('只有一位的時候，照舊只說那一位', () => {
-      expect(UI.zh.autoShifts('17:30', '19:30', '王大明', true)).toContain('今天櫃台 17:30、倉儲 19:30 上班')
-      expect(UI.zh.autoShifts('17:30', '19:30')).toContain('今天收銀 17:30、倉儲 19:30 上班')
-    })
-    and('只有掌櫃一位時，進來前不在，進來後八小時才走', () => {
-      expect(autoWants('manager', 17 * 60, undefined, 0)).toBe(false)
-      expect(autoWants('manager', 18 * 60, undefined, 0)).toBe(true)
-      expect(autoWants('manager', 0, 100, 100 + SHIFT_LEN - 1)).toBe(true)
-      expect(autoWants('manager', 0, 100, 100 + SHIFT_LEN)).toBe(false)
     })
   })
 })

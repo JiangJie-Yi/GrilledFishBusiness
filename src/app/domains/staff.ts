@@ -254,7 +254,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   const lodge = (dishId: string, w: Hand, act: 'yes' | 'no' | 'offer' | 'out') => {
     const today = dutyDay(ai), r = hired[dishId]?.[w.id]
     if (!r) return
-    const name = personName(w, lang), why = lodgeWhy(w.id)[lang === 'ja' ? 'ja' : lang === 'en' ? 'en' : 'zh']
+    const name = personName(w, lang), why = lodgeWhy(w.id, w.role)[lang === 'ja' ? 'ja' : lang === 'en' ? 'en' : 'zh']
     const set = (patch: Partial<typeof r>) => setHired((h) => ({ ...h, [dishId]: { ...h[dishId], [w.id]: { ...h[dishId][w.id], ...patch } } }))
     if ((act === 'yes' || act === 'offer') && !hasRoom(lodgerCount(dishId))) return
     if (act === 'yes') {
@@ -270,7 +270,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
       talk('staff', tl(lang, `沒答應${name}住宿的事。${name}：「……我知道了。」（一星期內不會再提）`, `${name}の住み込みを断った。${name}「……わかりました。」（1週間は言わない）`,
         `Turned down ${name}'s asking to live in. ${name}: "...I see." (Won't ask again for a week)`))
     } else if (act === 'offer') {
-      if (takesOffer(w.id, bondOf(r.bond), Math.random())) {
+      if (takesOffer(w.id, bondOf(r.bond), Math.random(), w.role)) {
         set({ lives: true, lodgeAsk: undefined })
         talk('staff', tl(lang, `邀${name}住二樓。${name}：「可以嗎？那就麻煩老闆了！」`, `${name}に二階に住まないかと誘った。${name}「いいんですか？お世話になります！」`,
           `Offered ${name} the room upstairs. ${name}: "Really? I'd love to!"`))
@@ -280,7 +280,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
           `Offered ${name} the room upstairs. ${name}: "Thank you, but... ${why}." Declined.`))
       }
     } else {
-      set({ lives: false, bond: Math.max(0, bondOf(r.bond) + (wantsLodging(w.id) ? MOVE_OUT_BOND : 0)) })
+      set({ lives: false, bond: Math.max(0, bondOf(r.bond) + (wantsLodging(w.id, w.role) ? MOVE_OUT_BOND : 0)) })
       talk('staff', tl(lang, `請${name}搬出二樓。`, `${name}に二階から出てもらった。`, `Asked ${name} to move out from upstairs.`))
     }
   }

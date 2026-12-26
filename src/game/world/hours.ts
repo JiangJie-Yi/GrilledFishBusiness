@@ -70,15 +70,14 @@ export const minutesOf = (hhmm: string) => {
 export const hoursText = () => `${hm(OPEN_AT)}–${hm(CLOSE_AT)}`
 const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 /**
- * The staff's pay through the day as Japan's labour law has it (the owner's, 2026-11-16: the shop's in Osaka, data/story; 労働基準法第 37 条):
- * a quarter more for the hours past eight in the day's work (時間外労働: 第 32 条's eight hours a day), a quarter more for the hours between
- * 22:00 and 05:00 (深夜労働), half more for both at once. Everyone on the day's shift comes in as the shop opens and goes home after it's shut,
- * so the hours they've worked are the shop's since it opened: opened at 16:30, the night's quarter from 22:00, the eight hours up at 00:30,
- * half more from then till 05:00, a quarter after.
- * (Not counted: the breaks the law asks for (休憩, 第 34 条: an hour in a day over eight hours), taken in turns in a real shop and not paid,
- * the counter never left without its people: the game sends no one off for one; the week's forty hours (each crew works every other day,
- * game/shifts, so its regular hours are under them); the month's overtime past sixty hours at half more (every other day's four hours over
- * come to about sixty).)
+ * The staff's pay through the day as Japan's labour law has it (the owner's, 2026-11-16: the shop's in Osaka, data/story; item 1975, his 「基本工時為8H，員工價格請參考日本厚生勞動省」:
+ * 労働基準法第 32、37 条; 厚生労働省「確かめよう労働条件」Q&A「残業、早出や休日出勤による割増賃金のチェック方法を教えてください。」,
+ * https://www.check-roudou.mhlw.go.jp/qa/roudousya/chingin/q3.html, looked up 2026-12-26): a quarter more for the hours past eight in the day's work (時間外労働), a quarter more
+ * for the hours between 22:00 and 05:00 (深夜労働), half more for both at once. A day's work is what they've been in for so far, the getting ready before the doors open and the
+ * closing up with it, the break taken out of the middle not (休憩, 第 34 条: game/staff/mealBreak): one on the early shift, in from about 15:45 and off home at 00:30 with 45 minutes out
+ * for a meal, has done eight hours and no more.
+ * (Not counted: the week's forty hours (five nights of eight, game/staff/rotaPlan's NIGHTS_MOST, are just them); the month's overtime past sixty hours at half more: a manager's two
+ * nights a week of four hours over come to about thirty-five.)
  */
 export const PAY = { day: 8 * 60, over: 0.25, nightFrom: 22 * 60, nightTo: 5 * 60, night: 0.25 } as const
 /** whether this minute of the day is the night's (深夜: 22:00 to 05:00) */
@@ -86,6 +85,8 @@ export const isNightWork = (minute: number) => {
   const m = ((Math.floor(minute) % 1440) + 1440) % 1440
   return m >= PAY.nightFrom || m < PAY.nightTo
 }
+/** (item 1975) the getting ready before the doors open is work and paid as it is: up to so many minutes of it, from each one's own clocking in */
+export const PREP_PAID = 45
 /** what an hour's pay is multiplied by at this minute of the day, `worked` minutes into the day's work: 1, 1.25 or 1.5 */
 export const payRate = (minute: number, worked: number) => 1 + (worked > PAY.day ? PAY.over : 0) + (isNightWork(minute) ? PAY.night : 0)
 /** what the staff on duty (`perHour`: their hourly wages together) are paid for `minutes` of the shop's clock at this minute of the day,
@@ -100,25 +101,27 @@ export function payFor(perHour: number, minutes: number, minute: number, worked:
  * clocking in (item 336, the owner's, 2026-11-18: 「員工扣薪水是算時薪嗎?沒來上班也扣?」: everyone on the day's shift was paid from the moment
  * the shop opened, those who live out and came in at the door a while later as well): `since` when they came in to their place (none: not
  * in yet, nothing), `gone` once they've gone home; their own eight hours counted from their own coming in; one in part way through the
- * minutes paid only for the part since
+ * minutes paid only for the part since. (Item 1975) `paid`: how many minutes they've been paid for today so far, their day's work by now (the break in it, out of the shop, no
+ * part of it); none yet and in before these minutes, the getting ready's paid for with the first of them (PREP_PAID at the most)
  */
-export function crewPay(crew: readonly { wage: number; since?: number; gone?: boolean }[], minutes: number, now: number) {
+export function crewPay(crew: readonly { wage: number; since?: number; gone?: boolean; paid?: number }[], minutes: number, now: number) {
   const minute = ((now % 1440) + 1440) % 1440
   let pay = 0, over = 0, night = 0
   // (item 1468: and each one's, in the crew's order: what they were paid and for how many of the minutes, for the day's sheet)
   const each: Paid[] = []
   for (const w of crew) {
     if (w.since === undefined || w.gone || w.since >= now) { each.push(UNPAID); continue }
-    const min = Math.min(minutes, now - w.since)
-    const p = payFor(w.wage, min, minute, now - w.since)
+    const before = w.paid ? 0 : Math.min(PREP_PAID, Math.max(0, now - minutes - w.since)), min = Math.min(minutes, now - w.since) + before
+    const p = payFor(w.wage, min, minute, (w.paid ?? 0) + min)
     pay += p.pay; over += p.over; night += p.night
     each.push({ pay: p.pay, min, over: p.over, night: p.night, overMin: p.over > 0 ? min : 0, nightMin: p.night > 0 ? min : 0, from: w.since, to: now })
   }
   return { pay, over, night, each }
 }
 /** what one of the staff was paid and for how many of the shop's minutes; (item 1860, for their own sheet) of the pay, the two premiums, the
- * minutes each was for, when they came in to their place and the last minute they were paid for (the game's, from day 0) */
-export type Paid = { pay: number; min: number; over: number; night: number; overMin: number; nightMin: number; from: number; to: number }
+ * minutes each was for, when they came in to their place and the last minute they were paid for (the game's, from day 0); (item 1975) `rest`, the minutes out of the shop between
+ * two of those paid, their break: not paid */
+export type Paid = { pay: number; min: number; over: number; night: number; overMin: number; nightMin: number; from: number; to: number; rest?: number }
 const UNPAID: Paid = Object.freeze({ pay: 0, min: 0, over: 0, night: 0, overMin: 0, nightMin: 0, from: 0, to: 0 })
 /**
  * (item 1468, the owner's 「記得要當天上班才會支薪」, 2026-12-11: item 336's again) The day's pay kept one by one, as it's paid (crewPay's
@@ -132,7 +135,10 @@ export function tallyPay(book: { day: number; each: Map<string, Paid> }, day: nu
     const was = book.each.get(ids[i])
     if (was) {
       was.pay += e.pay; was.min += e.min; was.over += e.over; was.night += e.night
-      was.overMin += e.overMin; was.nightMin += e.nightMin; was.to = e.to
+      was.overMin += e.overMin; was.nightMin += e.nightMin
+      // (in again since the last of them: out for the while between)
+      if (e.from > was.to) was.rest = (was.rest ?? 0) + e.from - was.to
+      was.to = e.to
     } else book.each.set(ids[i], { ...e })
   }
 }
@@ -146,9 +152,4 @@ export function paidSheet(each: ReadonlyMap<string, Paid>, hired: readonly strin
   }
   return { n, hours: min / 60, off: hired.length - n }
 }
-/** a whole day's pay at the hours (16:30 to 04:30) for wages of `perHour` together, the premiums in: what a shift costs */
-export function dayPay(perHour: number) {
-  let pay = 0
-  for (let k = 0, n = (CLOSE_AT - OPEN_AT + 1440) % 1440; k < n; k++) pay += payFor(perHour, 1, OPEN_AT + k, k + 1).pay
-  return pay
-}
+

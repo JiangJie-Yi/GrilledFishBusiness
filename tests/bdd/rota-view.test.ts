@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { crewFor, planWeek, tillNights, type Hand } from '@/game/staff/rotaPlan'
-import { across, hoursOn, inWith, PEAK, SHORT_ROLES, shortOf, spanText, type Short } from '@/game/staff/rotaView'
+import { across, hoursOn, inWith, PEAK, shortOf, SIDES, spanText, type Short } from '@/game/staff/rotaView'
 import { DUTY_HOURS, WEEK_DAYS, type Duty, type Rota } from '@/game/staff/shifts'
 
 const week = (d: Duty): Rota => ({ fatigue: 0, week: Array.from({ length: WEEK_DAYS }, () => d) })
@@ -10,13 +10,14 @@ const hands: Hand[] = [
   { id: 's1', role: 'server', wage: 300 }, { id: 's2', role: 'server', wage: 300 }, { id: 's3', role: 'server', wage: 290 }, { id: 's4', role: 'server', wage: 290 },
   { id: 'k1', role: 'stock', wage: 290 }, { id: 'k2', role: 'stock', wage: 290 }, { id: 'm1', role: 'manager', wage: 310 },
 ]
-const down = (role: string, on: ReadonlyMap<string, readonly [number, number]>) => hands.flatMap((h) => { const s = h.role === role ? on.get(h.id) : undefined; return s ? [s] : [] })
+const down = (side: readonly string[], on: ReadonlyMap<string, readonly [number, number]>) => hands.flatMap((h) => { const s = side.includes(h.role) ? on.get(h.id) : undefined; return s ? [s] : [] })
 
 // (item 1948, the owner's 「看不太懂班表的排法，且避免漸層」)
 feature('班表看得懂：每格是一晚，條畫在上班的時段，缺人的地方標出來', () => {
   scenario('一格從 16:30 畫到 04:30，條畫在上班的時段', ({ then, and }) => {
     then('整晚佔滿整格', () => expect(across(DUTY_HOURS.all)).toEqual({ left: 0, width: 1 }))
-    and('早班從最左邊畫到三分之二，晚班從三分之一畫到最右邊', () => {
+    and('早班從最左邊畫到三分之二，晚班從三分之一畫到最右邊，中班在中間', () => {
+      expect(across(DUTY_HOURS.mid).left).toBeCloseTo(1 / 8, 5); expect(across(DUTY_HOURS.mid).width).toBeCloseTo(2 / 3, 5)
       expect(across(DUTY_HOURS.early).left).toBe(0); expect(across(DUTY_HOURS.early).width).toBeCloseTo(2 / 3, 5)
       expect(across(DUTY_HOURS.late).left).toBeCloseTo(1 / 3, 5); expect(across(DUTY_HOURS.late).left + across(DUTY_HOURS.late).width).toBeCloseTo(1, 5)
     })
@@ -33,15 +34,19 @@ feature('班表看得懂：每格是一晚，條畫在上班的時段，缺人�
   scenario('外場少排一位，缺人的時段標得出來', ({ given, when, then, and }) => {
     let short: Short[] = []
     given('一個客人多的晚上，外場只排了一位早班', (w) => { w.on = hoursOn(hands.filter((h) => h.id === 's1'), { s1: week('early') }, 5); w.needs = crewFor(38) })
-    when('對照那一晚該有的人手', (w) => { short = shortOf('server', down('server', w.on), w.needs) })
-    then('他在的時候少一位，他下班後那段一個人都沒有', () => {
+    when('對照那一晚該有的人手', (w) => { short = shortOf(['server'], down(['server'], w.on), w.needs) })
+    then('晚班該來的那位沒來：他在的時候少一位，他下班後那段一個人都沒有', () => {
       expect(short.length).toBeGreaterThan(0)
       expect(short.every((s) => (s.from >= DUTY_HOURS.early[1]) === s.none)).toBe(true)
       expect(short.at(-1)!.to).toBe(DUTY_HOURS.all[1])
     })
-    and('三位都排同一段，也只算兩個位置', (w) => {
+    and('三位都排同一班，也只算兩個位置', (w) => {
       const three = hoursOn(hands.filter((h) => h.role === 'server').slice(0, 3), { s1: week('early'), s2: week('early'), s3: week('early') }, 5)
-      expect(shortOf('server', down('server', three), w.needs).at(-1)!.none).toBe(true)
+      expect(shortOf(['server'], down(['server'], three), w.needs).at(-1)!.none).toBe(true)
+    })
+    and('廚房兩個工作算在一起：二廚下班後三廚還在，那段不算缺人', (w) => {
+      const two = hoursOn(hands.filter((h) => h.id === 'c1' || h.id === 'u1'), { c1: week('early'), u1: week('late') }, 5)
+      expect(shortOf(['chef', 'sous'], down(['chef', 'sous'], two), w.needs)).toEqual([])
     })
   })
   scenario('自動排的班，照同一張表看不會缺人', ({ given, when, then }) => {
@@ -50,7 +55,7 @@ feature('班表看得懂：每格是一晚，條畫在上班的時段，缺人�
     given('每個職位都雇滿兩班', () => { expect(hands.length).toBeGreaterThan(9) })
     when('照七天的來客排好班', () => {
       const plan = planWeek(hands, 9, come), rota = Object.fromEntries(hands.map((h) => [h.id, { fatigue: 0, week: plan[h.id] }])), till = tillNights(9, come)
-      left = come.flatMap((n, i) => SHORT_ROLES.map((role) => ({ night: 9 + i, role, short: shortOf(role, down(role, hoursOn(hands, rota, 9 + i)), crewFor(n, till.has(9 + i))) }))).filter((x) => x.short.length)
+      left = come.flatMap((n, i) => SIDES.map((side) => ({ night: 9 + i, role: side.join('、'), short: shortOf(side, down(side, hoursOn(hands, rota, 9 + i)), crewFor(n, till.has(9 + i))) }))).filter((x) => x.short.length)
     })
     then('廚房、外場、倉儲每晚都沒有紅色的時段', () => expect(left).toEqual([]))
   })

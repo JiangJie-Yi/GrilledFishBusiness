@@ -1801,7 +1801,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       // baskets emptied onto their trays and tipped in: BASKETS.busy), at the latest closeUp's CLOSE_BIN_WAIT_MIN after the leaving began.
       // The night's shutting waits for him meanwhile, at most CLOSE_BIN_HOLD_MIN (item 1793: the game's minutes; they were the wall's 120 s
       // and 200 s, four and nearly seven of the shop's hours at ×2))
-      // (item 1469: and as his shift ends under the auto-run (`who.off`: game/staff/shifts' autoWants), a bag out of the bins as he goes, as at
+      // (item 1469: and as his shift ends (`who.off`: game/staff/shifts' wantsAt), a bag out of the bins as he goes, as at
       // the closing: the rest of the night without him)
       // (item 1842: home already, the shop just shut: not back at his place till the redraw takes him off)
       if (!who.off && goneHome(who.id)) { o.visible = false; STORE_PASS.clear = STORE_PASS.stay = true; return }

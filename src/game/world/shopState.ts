@@ -45,6 +45,8 @@ export const dutyDay = (open: boolean) => (open && SHOP.counted ? SHOP.day : SHO
 /** (item 1468, the owner's 「記得要當天上班才會支薪」) each one's pay on the business day `day` (SHOP.day's) so far, as App pays it (game/hours'
  * tallyPay): the closing sheet's who was in and for how long */
 export const PAID = keep(import.meta.hot, 'PAID', { day: -1, each: new Map<string, Paid>() })
+/** (item 1975) how many hours one of them's worked on the business day so far, as they're paid for them: the getting ready with it, their break and the night after they've gone home not */
+export const workedToday = (id: string) => (PAID.day === SHOP.day ? (PAID.each.get(id)?.min ?? 0) / 60 : 0)
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __shop?: typeof SHOP }).__shop = SHOP
 /**
  * Who of the staff is clocked in (item 336): each one from when they're in at their place as the shop opens (the game's minutes from day 0;

@@ -7,8 +7,9 @@ import { ROLE_EN, type Job, type Worker } from '@/data/staff'
 import type { DayRecord } from '@/game/money/daySummary'
 import { tempPay } from '@/game/staff/handover'
 import { breakEven, crewFor, expectGuests, hoursPay, lateBy, leavesEach, nightOf, tillNights } from '@/game/staff/rotaPlan'
-import { across, hoursOn, PEAK, SHORT_ROLES, shortOf, spanText, type Span } from '@/game/staff/rotaView'
-import { DUTIES, DUTY_HOURS, dutyOf, nextDuty, WEEK_DAYS, weekSlot, type Duty, type Rota } from '@/game/staff/shifts'
+import { breakPlan } from '@/game/staff/mealBreak'
+import { across, hoursOn, PEAK, shortOf, SIDES, spanText, type Span } from '@/game/staff/rotaView'
+import { DUTIES, DUTY_HOURS, dutyOf, hoursFor, nextDuty, WEEK_DAYS, weekSlot, type Duty, type Rota } from '@/game/staff/shifts'
 import { dateAt } from '@/game/world/clock'
 import { weatherOf, type Sky } from '@/game/world/weather'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -22,7 +23,8 @@ import { tabSound } from '@/ui/kit/uiSound'
  * painted along by dragging; and under each night how many customers it's likely to bring, what those down for it are paid, and how many it takes to pay for them, green when enough are
  * expected and red when not (game/staff/rotaPlan: the auto-run's own reckoning), held at the top as the people go by. (Item 1948, his 「看不太懂班表的排法，且避免漸層」) A cell's the night from
  * 16:30 to 04:30, a flat bar lying over the hours they're in, one colour a shift; the busiest hours, 18:00 to 22:00, a faint tint down the whole column behind them; and where a job's
- * short of hands, a line under its people with those hours marked out in red, how many more in them (game/staff/rotaView)
+ * short of hands, a line under its people with those hours marked out in red, how many more in them (game/staff/rotaView). (Item 1975) Shifts of eight hours, their break in the middle
+ * of them; the kitchen's two jobs short or not together, each doing the other's with nobody else in
  */
 type Props = {
   people: Worker[]; roles: Job[]; hired: Record<string, Rota>; lang: Lang
@@ -61,10 +63,13 @@ export function WeekRota({ people, roles, hired, lang, today, shopOpen, auto, pa
   const nights = Array.from({ length: WEEK_DAYS }, (_, i) => today + i), skyOf = (d: number) => weatherOf(d).sky
   const late = lateBy(days), each = leavesEach(days)
   const hands = people.filter((w) => hired[w.id]).map((w) => ({ id: w.id, role: w.role, wage: payOf(w) }))
-  const sums = nights.map((d) => { const n = nightOf(hands, hired, d, late, auto); return { ...n, come: expectGuests(days, skyOf(d), skyOf), need: breakEven(n.pay, each), on: hoursOn(hands, hired, d, auto) } })
+  const sums = nights.map((d) => {
+    const n = nightOf(hands, hired, d, late), on = hoursOn(hands, hired, d)
+    return { ...n, come: expectGuests(days, skyOf(d), skyOf), need: breakEven(n.pay, each), on, rests: breakPlan(hands, on) }
+  })
   // (item 1948: where each job's short, night by night: the crew the night's worth (the auto-run's own reckoning) against those down for it)
   const till = tillNights(today, sums.map((n) => n.come)), crews = sums.map((n, k) => crewFor(n.come, till.has(nights[k])))
-  const shorts = new Map(SHORT_ROLES.map((role) => [role as string, sums.map((n, k) => shortOf(role, hands.flatMap((h) => { const s = h.role === role ? n.on.get(h.id) : undefined; return s ? [s] : [] }), crews[k], auto))]))
+  const shorts = new Map(SIDES.map((side) => [side[side.length - 1] as string, sums.map((n, k) => shortOf(side, hands.flatMap((h) => { const s = side.includes(h.role) && n.on.get(h.id); return s ? [s] : [] }), crews[k]))]))
   // (painting: pressed on a cell, what it's put down for goes on every cell the pointer passes over till it's let go)
   const brush = useRef<Duty | null>(null)
   useEffect(() => {
@@ -75,6 +80,8 @@ export function WeekRota({ people, roles, hired, lang, today, shopOpen, auto, pa
   }, [])
   const put = (id: string, d: number, duty: Duty) => { if (dutyOf(hired[id], d) !== duty) { tabSound(); onDuty(id, d, duty) } }
   const roleName = (r: Job) => (lang === 'ja' ? r.ja : lang === 'en' ? ROLE_EN[r.role] ?? r.zh : r.zh).split(/[（(]/)[0]
+  // (the line of what's short is the kitchen's under its third cooks: either of its two does)
+  const sideName = (r: Job) => (r.role === 'sous' ? t3('內場', '厨房', 'Kitchen') : roleName(r))
   const dateOf = (d: number) => dateAt({ day: d, minute: 0 }), md = (d: number) => `${dateOf(d).getMonth() + 1}/${dateOf(d).getDate()}`
   const dayName = (d: number) => (d === today ? t3('今晚', '今夜', 'Tonight') : t(WEEKDAY[dateOf(d).getDay()]))
   const locked = (d: number) => !!shopOpen && d === today
@@ -96,6 +103,10 @@ export function WeekRota({ people, roles, hired, lang, today, shopOpen, auto, pa
         <span><i className="rota-key-short" />{t3('還缺人', '人手不足', 'Short of hands')}</span>
         {auto && <span><i className="rota-key-own" />{t3('你排的，自動經營不動', '自分で組んだ分（自動でも変えない）', 'Yours: the auto-run leaves it')}</span>}
       </div>
+      {/* (item 1975, the owner's 「基本工時為8H」「掌櫃的上班時間會比一般員工多4H」: what a shift is, and whose the whole night is) */}
+      <p className="rota-word is-note"><FitLine>{t3('一班 8 小時，含備料與收店，中間輪流休息 45 分；整晚 12 小時是掌櫃的班，休息 1 小時。',
+        '一番 8 時間（仕込みと片付け込み）、途中で交代に 45 分休憩。通しは番頭の 12 時間、休憩 1 時間。',
+        'A shift is 8 hours, setting up and closing in it, 45 minutes’ break in turns; all night is the manager’s 12, an hour’s break.')}</FitLine></p>
       {hands.length > 0 && (<>
         <p className="rota-word"><FitLine>{total.short === 0
           ? t3(`這七天估 ${total.come} 位客人、薪水 ${money(total.pay)}，每晚都打得平。`, `7 日間で見込み ${total.come} 名、人件費 ${money(total.pay)}。どの夜も黒字。`, `Seven nights: about ${total.come} customers, ${money(total.pay)} in wages, every one of them paying its way.`)
@@ -134,10 +145,13 @@ export function WeekRota({ people, roles, hired, lang, today, shopOpen, auto, pa
             return [...own.map((w, i) => (
               <Row key={w.id} first={i === 0} who={<><Avatar id={w.id} look={w.look} role={w.role} size={26} /><span className="rota-name"><FitLine>{personName(w, lang)}</FitLine><small>{roleName(r)}</small></span></>}>
                 {nights.map((d, k) => {
-                  const duty = dutyOf(hired[w.id], d), off = locked(d), hours = sums[k].on.get(w.id) ?? null, over = !!hours && sums[k].over.includes(r.role === 'manager' ? 'cashier' : r.role)
+                  // (one down for a shift with no place for them in it at all; or one who waits for someone to go home first)
+                  const duty = dutyOf(hired[w.id], d), off = locked(d), hours = sums[k].on.get(w.id) ?? null, own_ = hoursFor(duty), over = !!own_ && !hours, waits = !!own_ && !!hours && hours[0] > own_[0], rest = sums[k].rests.get(w.id)
+                  const paid = hours ? money(Math.round(hoursPay(payOf(w), hours, late, rest))) : '', from = rest ? spanText([rest[0], rest[0]]).slice(0, 5) : ''
                   const tip = () => setTip({ title: `${personName(w, lang)}　${dayName(d)} ${t(DUTY_NAME[duty])}${hours ? ` ${spanText(hours)}` : ''}`,
                     hint: `${over ? t3('同時段的人比位置多，多的人不會來、也不支薪', '同じ時間の人数が持ち場より多く、余った人は出勤せず給料もなし', 'More down at once than there are places: the ones over don’t come and aren’t paid')
-                      : hours ? `${t3('約', '約', 'about')} ${money(Math.round(hoursPay(payOf(w), hours, late)))}` : ''}｜${
+                      : !hours ? '' : waits ? t3(`有人下班才有位置，薪水約 ${paid}`, `誰かが上がってから入る、約 ${paid}`, `In as someone goes home: about ${paid}`)
+                      : rest ? t3(`${from} 左右休息 ${rest[1] - rest[0]} 分，薪水約 ${paid}`, `${from} ごろ ${rest[1] - rest[0]} 分休憩、約 ${paid}`, `${rest[1] - rest[0]} minutes’ break about ${from}, about ${paid}`) : t3(`薪水約 ${paid}`, `約 ${paid}`, `about ${paid}`)}｜${
                       off ? t3('營業中，今晚的班打烊後才能改', '営業中、今夜のシフトは閉店後に', 'Open: tonight’s can be changed after closing') : t3('點一下換班，按住拖過去可以連續排', 'クリックで変更、押したままなぞると続けて', 'Click to change it; hold and drag to paint along')}` })
                   return (
                     <button key={d} type="button" role="gridcell" className={`rota-cell${over ? ' is-over' : ''}${auto && hired[w.id].own?.[weekSlot(d)] ? ' is-own' : ''}`} disabled={off}
@@ -145,18 +159,18 @@ export function WeekRota({ people, roles, hired, lang, today, shopOpen, auto, pa
                       onPointerDown={(e: PointerEvent) => { if (e.button !== 0) return; brush.current = nextDuty(duty); put(w.id, d, brush.current) }}
                       onPointerEnter={() => { if (brush.current && !off) put(w.id, d, brush.current); tip() }} onPointerLeave={() => setTip(null)}
                       onClick={(e) => { if (e.detail === 0) put(w.id, d, nextDuty(duty)) }}>
-                      {hours ? <i className={`rota-bar-of is-${duty}`} style={lie(hours)}>{t(DUTY_WORD[duty])}</i> : <small>{t(DUTY_WORD[duty])}</small>}</button>
+                      {own_ ? <i className={`rota-bar-of is-${duty}`} style={lie(hours ?? own_)}>{t(DUTY_WORD[duty])}</i> : <small>{t(DUTY_WORD[duty])}</small>}</button>
                   )
                 })}
               </Row>
             )), any && (
-              <Row key={`${r.role} short`} first={!own.length} who={<span className="rota-name is-short">{t3('還缺人', '人手不足', 'Short')}<small>{roleName(r)}</small></span>}>
+              <Row key={`${r.role} short`} first={!own.length} who={<span className="rota-name is-short">{t3('還缺人', '人手不足', 'Short')}<small>{sideName(r)}</small></span>}>
                 {short!.map((s, k) => (
                   <span key={k} className="rota-cell" role="gridcell">{s.map((x) => {
-                    const temp = x.none && (r.role === 'chef' || r.role === 'server'), pay = tempPay(r.role, nights[k])
+                    const temp = x.none && r.role !== 'stock', pay = tempPay(r.role === 'sous' ? 'chef' : r.role, nights[k])
                     return (
                       <i key={x.from} className="rota-short" style={lie([x.from, x.to])} onPointerLeave={() => setTip(null)}
-                        onPointerEnter={() => setTip({ title: `${dayName(nights[k])} ${spanText([x.from, x.to])}　${t3(`${roleName(r)}缺 ${x.n} 位`, `${roleName(r)}が ${x.n} 名不足`, `${x.n} more for ${roleName(r)}`)}`,
+                        onPointerEnter={() => setTip({ title: `${dayName(nights[k])} ${spanText([x.from, x.to])}　${t3(`${sideName(r)}缺 ${x.n} 位`, `${sideName(r)}が ${x.n} 名不足`, `${x.n} more for ${sideName(r)}`)}`,
                           hint: temp ? pay ? t3(`沒有人在，會叫臨時工，時薪 ${money(pay)}`, `誰もいないので臨時の人を呼ぶ、時給 ${money(pay)}`, `Nobody in: a temp’s called, ${money(pay)} an hour`) : t3('沒有人在，開店前三天有人免費來幫忙', '誰もいない。開店から三日は無料の助っ人が来る', 'Nobody in: help comes for nothing the first three nights')
                             : t3(`估 ${sums[k].come} 位客人，這段時間忙不過來`, `見込み ${sums[k].come} 名、この時間は手が足りない`, `About ${sums[k].come} customers: more than they can keep up with`) })}>{x.n}</i>
                     )

@@ -127,7 +127,7 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
   // till's drawer, the auto-run, the customers counted, the shop open or not, the day the day's tip was put off (not asked again that day for a
   // reload), and the business days counted (item 1671: whose shift is on))
   const resumeRef = useRef<() => Omit<Saved, 'v'>>(() => saveRef.current)
-  resumeRef.current = () => ({ ...saveRef.current, menuBy, menuMended: true, clock: getClock(), lang, candidates: CANDIDATES, rolls, till: { drawer: TILL_CASH.drawer, safe: TILL_CASH.box.safe + TILL_CASH.box.bag },
+  resumeRef.current = () => ({ ...saveRef.current, menuBy, menuMended: true, payMended: true, clock: getClock(), lang, candidates: CANDIDATES, rolls, till: { drawer: TILL_CASH.drawer, safe: TILL_CASH.box.safe + TILL_CASH.box.bag },
     auto, served: days, open: ai, tipPut, shopDay: SHOP.day })
   // (item 1671, the owner's 「遊戲進度的依照會一照前一天的結束來做存儲，也就是實際打烊盈餘結算後會做存儲」: the progress written at the save points
   // only (game/system/savePoint, ui/kit/saveStore): the game's own with the parts held here, the day sheets, the reviews, the meter, the
@@ -176,6 +176,9 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     // are the opening's), so it's said how to open it again; the auto-run opens it itself; item 1671: only an older version's save, written as
     // it went, was ever kept with the shop open)
     const shut = (l: Lang) => (SAVED?.open && !SAVED?.auto ? tl(l, '。店先關著，按右上的燈籠鈕再開門', '。店は閉めてあります：右上の提灯ボタンで開店', '. The shop\'s shut for now: press the lantern button top right to open') : '')
+    // (item 1975: a game from before the eight-hour shifts, run by hand: its rota still has them in all night)
+    const eight = (l: Lang) => (SAVED_FROM.mended && !SAVED?.auto && Object.values(SAVED?.hired ?? {}).some((x) => Object.keys(x).length)
+      ? tl(l, '。店員改成一天 8 小時的班，班表頁按「照人潮排七天」就重新排好', '。勤務は 1 日 8 時間の番になりました。シフト表の「客足で 7 日分組む」で組み直せます', '. The staff work eight-hour shifts now: “Plan the week” on the rota makes it out anew') : '')
     // (the day and the time as it's said, the clock's at the top right: the tip card may have been up a while; item 1671: a save point's, the
     // day and the time it was written at, and which: the last day's end, or the new game's start; in the language as it is now, a setting)
     const line = () => {
@@ -185,7 +188,7 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
         ? tl(l, '程式更新了，頁面重新載入，接著剛才的進度', 'プログラムが更新されたので読み込み直しました。続きからです', 'The game\'s code was updated and the page reloaded: carrying on where you were') + shut(l)
         : SAVED_FROM.how === 'lost'
         ? tl(l, '3D 畫面中斷後重新載入了，接著剛才的進度', '3D 画面が途切れたので読み込み直しました。続きからです', 'The 3D view was reloaded after it dropped out: carrying on where you were') + shut(l)
-        : as === 'close' ? tl(l, `從上次打烊結算後的存檔接著玩：第 ${day} 天 ${time}`, `前回の閉店の締めのあとのセーブから：${day} 日目 ${time}`, `Carrying on from the save after the last closing: day ${day}, ${time}`)
+        : as === 'close' ? tl(l, `從上次打烊結算後的存檔接著玩：第 ${day} 天 ${time}`, `前回の閉店の締めのあとのセーブから：${day} 日目 ${time}`, `Carrying on from the save after the last closing: day ${day}, ${time}`) + eight(l)
         : as === 'start' ? tl(l, `從開張時的存檔接著玩：第 ${day} 天 ${time}`, `開業した時のセーブから：${day} 日目 ${time}`, `Carrying on from the save at the shop's opening: day ${day}, ${time}`)
         : tl(l, `接著上次的進度：第 ${day} 天 ${time}`, `前回の続きから：${day} 日目 ${time}`, `Carrying on from last time: day ${day}, ${time}`) + shut(l)
     }

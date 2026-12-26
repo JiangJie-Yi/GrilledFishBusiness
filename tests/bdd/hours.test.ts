@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { CLOSE_AT, OPEN_AT, PAY, crewPay, dayPay, hoursBegin, hoursEnd, hoursEndBy, hoursText, inHours, isLate, isNightWork, lateBy, minutesOf, paidSheet, payFor, payRate, tallyPay, type Paid } from '@/game/world/hours'
+import { CLOSE_AT, OPEN_AT, PAY, PREP_PAID, crewPay, hoursBegin, hoursEnd, hoursEndBy, hoursText, inHours, isLate, isNightWork, lateBy, minutesOf, paidSheet, payFor, payRate, tallyPay, type Paid } from '@/game/world/hours'
 
 const at = (h: number, m = 0) => h * 60 + m
 
@@ -72,8 +72,34 @@ feature('員工的薪水照日本的勞動基準法（店在大阪，店主 2026
       expect(p.pay).toBeCloseTo(1500, 6); expect(p.over).toBeCloseTo(250, 6); expect(p.night).toBeCloseTo(250, 6)
     })
   })
-  scenario('一整天（16:30 到 04:30）的工資：12 小時，加給算進去約 14.6 小時', ({ then }) => {
-    then('時薪 NT$1,000 一天付 NT$14,625', () => { expect(dayPay(1000)).toBeCloseTo(14625, 3) })
+})
+
+// (item 1975, the owner's 「基本工時為8H」)
+feature('一班 8 小時：備料與收店都算在裡面，中間的休息不算（第 1975 項）', () => {
+  const day = (h: number, m = 0) => 1440 + at(h, m)
+  /** paid a minute at a time, as the shop does: in at `since`, out on the break from `rest[0]` till `rest[1]`, home at `off`, the doors open from 16:30 */
+  const works = (since: number, off: number, rest?: [number, number]) => {
+    const book = { day: -1, each: new Map<string, Paid>() }
+    for (let m = day(16, 30) + 1; m <= off; m++) {
+      const out = !!rest && m > rest[0] && m <= rest[1]
+      tallyPay(book, 1, ['甲'], crewPay([{ wage: 1000, since: rest && m > rest[1] ? rest[1] : since, gone: out, paid: book.each.get('甲')?.min }], 1, m).each)
+    }
+    return book.each.get('甲')!
+  }
+  scenario('早班：15:45 來備料、22:00 休息 45 分、00:30 下班', ({ given, then, and }) => {
+    given('時薪 NT$1,000', (w) => { w.p = works(day(15, 45), day(24, 30), [day(22), day(22, 45)]) })
+    then('剛好做 8 小時，沒有加班', (w) => { expect(w.p.min).toBeCloseTo(8 * 60, 6); expect(w.p.over).toBe(0) })
+    and('備料那 45 分有薪水、休息那 45 分沒有，22:00 以後多 25%', (w) => {
+      expect(w.p.rest).toBe(45)
+      // (a minute's paid as the clock stands at its end)
+      expect(Math.abs(w.p.pay - 1000 * (PREP_PAID / 60 + 5.5 + 1.75 * 1.25))).toBeLessThan(5)
+    })
+  })
+  scenario('更早來也只付開門前的 45 分', ({ then }) => {
+    then('15:00 就到的人，16:31 領到 46 分鐘的薪水', () => { expect(crewPay([{ wage: 1000, since: day(15) }], 1, day(16, 31)).each[0].min).toBe(PREP_PAID + 1) })
+  })
+  scenario('沒有休息、多做的那一段算加班', ({ then }) => {
+    then('同一班中間不休息，00:30 下班時有 45 分鐘加班', () => { expect(works(day(15, 45), day(24, 30)).overMin).toBeCloseTo(45, 6) })
   })
 })
 
@@ -82,7 +108,7 @@ feature('薪水從每個人真正到店算起、離開就停（第 336 項）', 
   const day = (h: number, m = 0) => 1440 + at(h, m)
   scenario('還沒到店的人不算薪水', ({ given, when, then }) => {
     given('兩個人都排了今天的班，時薪 200，一個 16:30 到店，一個還在路上', (w) => {
-      w.crew = [{ wage: 200, since: day(16, 30) }, { wage: 200 }]
+      w.crew = [{ wage: 200, since: day(16, 30), paid: 59 }, { wage: 200 }]
     })
     when('17:30 算這一分鐘', (w) => { w.p = crewPay(w.crew, 1, day(17, 30)) })
     then('只付到店那個人的一分鐘', (w) => { expect(w.p.pay).toBeCloseTo(200 / 60, 6) })
@@ -97,13 +123,13 @@ feature('薪水從每個人真正到店算起、離開就停（第 336 項）', 
     when('收店時再算一分鐘', (w) => { w.p = crewPay(w.crew, 1, day(28, 50)) })
     then('不再付錢', (w) => { expect(w.p.pay).toBe(0) })
   })
-  scenario('加班從自己到店起滿 8 小時才算', ({ given, when, then, and }) => {
-    given('一個 16:30 到店，一個 17:30 到店，時薪都 200', (w) => {
-      w.crew = [{ wage: 200, since: day(16, 30) }, { wage: 200, since: day(17, 30) }]
+  scenario('加班從自己當天做滿 8 小時才算，中間出去休息的不算在內', ({ given, when, then, and }) => {
+    given('兩個人都是 16:30 到店，時薪都 200：一個沒休息，已經做了 8 小時 15 分；一個休息過 45 分，才做了 7 小時 30 分', (w) => {
+      w.crew = [{ wage: 200, since: day(16, 30), paid: 495 }, { wage: 200, since: day(23, 0), paid: 450 }]
     })
     when('00:45 算一分鐘（深夜加給兩人都有）', (w) => { w.p = crewPay(w.crew, 1, day(24, 45)) })
-    then('16:30 到的已過 8 小時，有加班費', (w) => { expect(w.p.over).toBeCloseTo((200 / 60) * PAY.over, 6) })
-    and('17:30 到的還沒滿 8 小時，沒有', (w) => {
+    then('沒休息的已過 8 小時，有加班費', (w) => { expect(w.p.over).toBeCloseTo((200 / 60) * PAY.over, 6) })
+    and('休息過的還沒滿 8 小時，沒有', (w) => {
       expect(w.p.pay).toBeCloseTo((200 / 60) * (1 + PAY.over + PAY.night) + (200 / 60) * (1 + PAY.night), 6)
     })
   })
@@ -113,7 +139,7 @@ feature('薪水從每個人真正到店算起、離開就停（第 336 項）', 
 feature('當天有上班才支薪，結算單看得出付給誰（第 1468 項）', () => {
   const day = (h: number, m = 0) => 1440 + at(h, m)
   const payDay = (w: { crew: { wage: number; since?: number; gone?: boolean }[]; ids: string[]; book: { day: number; each: Map<string, Paid> } }, from: number, to: number, d = 7) => {
-    for (let m = from + 1; m <= to; m++) tallyPay(w.book, d, w.ids, crewPay(w.crew, 1, m).each)
+    for (let m = from + 1; m <= to; m++) tallyPay(w.book, d, w.ids, crewPay(w.crew.map((c, i) => ({ ...c, paid: w.book.day === d ? w.book.each.get(w.ids[i])?.min : 0 })), 1, m).each)
   }
   scenario('排休、排了班卻沒來的人整天都不支薪；上班的照實際的時數', ({ given, when, then, and }) => {
     given('請了四個人：甲 16:30 到店、乙 18:30 到店，丙排了今天的班卻沒來，丁今天排休（不在今天的班表上）', (w) => {

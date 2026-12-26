@@ -3,12 +3,10 @@
 // (rotaPlan's crewFor), so a place the page says is short is one the auto-run would fill.
 import type { Role } from '@/data/staff'
 import { CLOSE_AT, OPEN_AT } from '@/game/world/hours'
-import { PLACES } from './handover'
-import type { Need } from './rotaPlan'
-import { dutyOf, hoursFor, type Rota } from './shifts'
+import { seatHours, type Need } from './rotaPlan'
+import { dutyOf, type Rota, type Span } from './shifts'
 
-/** a stretch of the business night, in its minutes (on past 24:00) */
-export type Span = readonly [from: number, to: number]
+export type { Span } from './shifts'
 export const NIGHT: Span = [OPEN_AT, CLOSE_AT + 1440]
 /** the busiest of it: 18:00 to 22:00, the rows for a table at their longest (measured, a night of each: docs/DETAILS.md) */
 export const PEAK: Span = [18 * 60, 22 * 60]
@@ -17,13 +15,10 @@ export const across = ([from, to]: Span) => ({ left: (from - NIGHT[0]) / (NIGHT[
 const covers = ([from, to]: Span, m: number) => m >= from && m < to
 
 export type OnRota = { id: string; role: Role }
-/** those of `hands` down for business day `day`, each with the hours they're in for (`auto`: the auto-run's on, its jobs' own hours) */
-export function hoursOn(hands: readonly OnRota[], rota: Readonly<Record<string, Pick<Rota, 'shift' | 'week'>>>, day: number, auto = false): Map<string, Span> {
-  const on = hands.map((h) => ({ ...h, duty: dutyOf(rota[h.id], day) })).filter((h) => h.duty !== 'off')
-  const both = on.some((h) => h.role === 'cashier') && on.some((h) => h.role === 'manager'), out = new Map<string, Span>()
-  for (const h of on) { const s = hoursFor(h.duty, h.role, auto, both); if (s) out.set(h.id, s) }
-  return out
-}
+/** those of `hands` down for business day `day`, each with the hours they're in for: their shift's, or, one more of the job down than there are places for, from when there's one
+ * (rotaPlan's seatHours; none at all, not in it) */
+export const hoursOn = (hands: readonly OnRota[], rota: Readonly<Record<string, Pick<Rota, 'shift' | 'week'>>>, day: number): Map<string, Span> =>
+  seatHours(hands.map((h) => ({ id: h.id, role: h.role, duty: dutyOf(rota[h.id], day) })))
 /** who else is in the shop while `id` is, half an hour of it or more, whoever's in with them the longest first */
 export function inWith(id: string, on: ReadonlyMap<string, Span>): string[] {
   const mine = on.get(id)
@@ -33,13 +28,13 @@ export function inWith(id: string, on: ReadonlyMap<string, Span>): string[] {
 }
 /** a stretch of the night a job's short in: how many more are wanted, and whether there's nobody at all in it */
 export type Short = { from: number; to: number; n: number; none: boolean }
-/** the jobs that can be short: the till can't, whoever serves rings them up with nobody at it */
-export const SHORT_ROLES: readonly Role[] = ['chef', 'sous', 'server', 'stock']
-/** where `role` is short on a night: `in_` the hours of those of the job down for it, `needs` the crew the night's worth (rotaPlan's crewFor); no more in at once than it has places for */
-export function shortOf(role: Role, in_: readonly Span[], needs: readonly Need[], auto = false): Short[] {
-  const want = needs.filter((n) => n.role === role).map((n) => hoursFor(n.duty, role, auto)).filter((s): s is Span => !!s), out: Short[] = []
+/** the ones who can be short of hands, the kitchen's two jobs one of them (each does the other's with nobody else in); the till can't, whoever serves rings them up with nobody at it */
+export const SIDES: readonly (readonly Role[])[] = [['chef', 'sous'], ['server'], ['stock']]
+/** where those jobs are short on a night: `in_` the hours of those of them down for it (hoursOn's), `needs` the crew the night's worth (rotaPlan's crewFor) */
+export function shortOf(side: readonly Role[], in_: readonly Span[], needs: readonly Need[]): Short[] {
+  const hours = seatHours(needs.map((n, i) => ({ id: String(i), ...n }))), want = needs.flatMap((n, i) => { const s = side.includes(n.role) && hours.get(String(i)); return s ? [s] : [] }), out: Short[] = []
   for (let m = NIGHT[0]; m < NIGHT[1]; m += 30) {
-    const have = Math.min(PLACES[role], in_.filter((s) => covers(s, m)).length), n = want.filter((s) => covers(s, m)).length - have, last = out.at(-1)
+    const have = in_.filter((s) => covers(s, m)).length, n = want.filter((s) => covers(s, m)).length - have, last = out.at(-1)
     if (n <= 0) continue
     if (last?.to === m && last.n === n && last.none === !have) last.to = m + 30; else out.push({ from: m, to: m + 30, n, none: !have })
   }

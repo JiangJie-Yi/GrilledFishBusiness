@@ -383,6 +383,34 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     o.userData.lean = P.lean
     return true
   }
+  /**
+   * (item 1975) the kitchen's other place his now (game/staff/handover's crewChange: the second cook gone home at the end of his shift or out on his break, the third's at the board; and back
+   * to his own bay as the second's in again): over from the one to the other, round what's on the kitchen's floor, as he goes for an order, the orders waiting in their stores for him
+   * meanwhile. Whether he's on his way
+   */
+  const changing = useRef<{ to: THREE.Vector3; way: THREE.Vector3[]; len: number; gone: number } | null>(null)
+  const changeOver = (o: THREE.Group, dt: number) => {
+    const h = here.current
+    if (seat || h.seat) return false
+    if (h.at.distanceToSquared(at) < 1e-6) { h.yaw = yaw; changing.current = null; return false }
+    if (changing.current?.to !== at) { const w = chefWay(o.position.clone(), at); changing.current = { to: at, way: w, len: pathLength(w), gone: 0 } }
+    const w = changing.current
+    w.gone = Math.min(w.len, w.gone + dt * CHEF_PACE * paceOfStaff(id))
+    const { p, dir } = alongPath(w.way, w.gone)
+    o.position.copy(p)
+    o.rotation.y = turnToward(o.rotation.y, w.len - w.gone < ARRIVE_TURN ? yaw : dir.x || dir.z ? Math.atan2(dir.x, dir.z) : o.rotation.y, dt)
+    // (let into his bay by the hearth's guard till he's out of it, and on his way back in)
+    FIGURES.set(o, 'sous')
+    if (fetcher) { CHEF_TRIP.seenAt = SEEN.ms; FETCHER.id = id; FETCHER.busy = true }
+    // (nothing of the other place's work in his hands)
+    o.userData.carry = o.userData.prep = o.userData.fetcher = false
+    o.userData.lean = 0
+    o.userData.handsAt = o.userData.handsKeep = o.userData.act = o.userData.look = o.userData.turnTo = o.userData.knife = undefined
+    if (w.gone < w.len) return true
+    changing.current = null
+    here.current = { at, yaw, seat }
+    return false
+  }
   /** the second cook's round (fetcher): walking to a store or back, taking it out there, preparing and skewering it at the board, his
    * place; whether he's away (what's on the fire, and off it, is the owner's: Boss.tsx) */
   const walkTrip = (o: THREE.Group, dt: number) => {
@@ -768,6 +796,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
         }
       }
       // (off plating or at the fire's charcoal, with no third cook to: the orders wait in their stores for him, not out onto the board by themselves)
+      if (o.visible && changeOver(o, tick(dt))) return
       if (fetcher && !o.visible) { CHEF_TRIP.seenAt = SEEN.ms; FETCHER.id = id; FETCHER.busy = CHEF_TRIP.phase !== 'idle' }
       if (fetcher && o.visible && walkTrip(o, tick(dt))) return
       // (item 1117: the other cooks in before the shop opens busy at the counter before them, getting ready (the board work's own motion), a

@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { CREW_NOD } from '@/game/world/dormNow'
 import { nodDip, waveOf, WAVE_S } from '@/game/staff/romance'
 import { HAND_UP, handFor, handUpOf, patOf, patOrWave, patSide, patTarget } from '@/game/staff/greetMoves'
+import { onBreak } from '@/game/staff/mealBreak'
 import { HANG_AGAIN, HANG_AT, HANG_BOW, HANG_HANDS, hangOf, SCOLD_NOW } from '@/game/staff/scold'
 import { rimmedOblong } from './trayGeometry'
 import { featuresOf, variantOf, type CrewVariant } from '@/data/crewLook'
@@ -924,6 +925,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // their tea, on the stair)
     if (off && !hired) { const w = OFF_HINT[upstairs ?? 'off']; return l.startsWith('ja') ? w[1] : l.startsWith('en') ? w[2] : w[0] }
     if (!hired) return ''
+    // (item 1975: out on their break in the middle of the shift, not done for the day)
+    if (off && onBreak(id)) return l.startsWith('ja') ? '休憩中' : l.startsWith('en') ? 'On their break' : '休息中'
     if (off) return l.startsWith('ja') ? '退勤後・クリック：ねぎらう・付き合う' : l.startsWith('en') ? 'Off duty · Click: thank them or keep them company' : '下班了・點一下：慰勞或陪伴'
     return l.startsWith('ja') ? 'クリック：褒める・急かす' : l.startsWith('en') ? 'Click: praise or hurry them' : '點一下：稱讚或催促'
   }, [id, offDuty, asleep, upstairs])

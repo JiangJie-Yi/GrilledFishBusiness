@@ -139,6 +139,7 @@
   text-align: center;
   white-space: nowrap;
 }
+.ofc-shift-tag.is-mid { background: #37704e; }
 .ofc-shift-tag.is-late { background: #34407a; }
 .ofc-shift-tag.is-all { background: #c9a227; color: #3b2a10; }
 

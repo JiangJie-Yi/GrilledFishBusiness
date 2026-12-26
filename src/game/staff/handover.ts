@@ -14,8 +14,9 @@ export type Hand = { id: string; role: Role }
 /** where one of them is: not come in yet, on their way in, in at their place, on their way out, gone */
 export type Where = 'home' | 'coming' | 'in' | 'going' | 'gone'
 /** one at their place: which of their job's places, whether they're off (no longer wanted today: finishing up), and on their way out; `late`: put
- * on the list with the others in already, and not in at their place yet */
-export type Placed<M extends Hand> = { m: M; place: number; off: boolean; going: boolean; late: boolean }
+ * on the list with the others in already, and not in at their place yet; `turns` (item 1975): the kitchen's other job is theirs to go to now, as soon as what they're at's done: no more of
+ * any taken on (the orders, the plates, a hand for the floor) */
+export type Placed<M extends Hand> = { m: M; place: number; off: boolean; going: boolean; late: boolean; turns?: boolean }
 
 /** how many places each job has (data/staff's STAFFING, the bar's two gates): no more of them are drawn at once; (item 1549) the counter's two
  * its cashiers' and the manager's together (game/staff/counterCrew) */
@@ -28,9 +29,11 @@ const FREE_AS_THEY_GO: ReadonlySet<Role> = new Set<Role>(['chef', 'sous', 'cashi
  * beside him), the stock */
 const COME_ORDER: readonly Role[] = ['server', 'chef', 'sous', 'cashier', 'manager', 'stock']
 
-/** who's wanted today: those hired and on the shift, and the shop's own server and second cook where there's none of them */
+/** who's wanted just now: those hired and on the shift, and the shop's own server and second cook where there's none of them. (Item 1975) The kitchen's two are each other's: no second
+ * cook in (gone home at the end of his shift, out on his break, nobody down for it), the third cook takes his place over, the skewers, the board and the fire, and no temp's sent for */
 export function dutyList<M extends Hand>(hired: readonly M[], server: M, chef: M): M[] {
-  return [...hired, ...(hired.some((m) => m.role === 'server') ? [] : [server]), ...(hired.some((m) => m.role === 'chef') ? [] : [chef])]
+  const up = hired.some((m) => m.role === 'chef') ? undefined : hired.find((m) => m.role === 'sous')
+  return [...hired.map((m) => (m === up ? { ...m, role: 'chef' as const } : m)), ...(hired.some((m) => m.role === 'server') ? [] : [server]), ...(up || hired.some((m) => m.role === 'chef') ? [] : [chef])]
 }
 /** (item 1858) whether one's a stand-in, the shop's own server or second cook: in wherever nobody hired for the job is down for that part of the night (dutyList) */
 export const standsIn = (id: string) => id.startsWith('house-')
@@ -67,15 +70,25 @@ export function seatCrew<M extends Hand>(want: readonly M[]): Placed<M>[] {
  * new waits for the stool; the chair's way out is behind it, no wider than one: they're down off it by then, letting the first by (roasting/crewWalk).
  * (Item 1549) the counter's places its cashiers' and the manager's together: whichever of them is second moves up, and one new there takes the place
  * counterPlaceFor gives them (the manager the stool beside a cashier on today's list)
+ * (Item 1975) one wanted at another job now (the third cook in the second's place and back: dutyList): it's theirs once they're in, `free` of what they're at (told whether whoever has
+ * the job they leave is in at it), and whoever had the place is out of it or on their way; till it's theirs to go to they go on as they were. Back to her own, not till he's come in at
+ * the door: he's on the list from then on, the board hers till he's in. Given back as he was due, nobody went for an order while he waited outside and walked in; and wanting her at her own
+ * while she plated, carried and fetched all at once, she was never free, and he never came
  */
-export function crewChange<M extends Hand>(was: readonly Placed<M>[], want: readonly M[], where: (id: string) => Where): { crew: Placed<M>[]; added: M[]; off: M[] } {
+export function crewChange<M extends Hand>(was: readonly Placed<M>[], want: readonly M[], where: (id: string) => Where, free: (id: string, relieved: boolean) => boolean = () => true): { crew: Placed<M>[]; added: M[]; off: M[] } {
   const wanted = new Map(want.map((m) => [m.id, m]))
+  /** whether one's at the board for the second cook, he wanted at it again */
+  const standsFor = (m: M) => m.role === 'chef' && (wanted.get(m.id)?.role ?? 'chef') !== 'chef'
   const crew: Placed<M>[] = [], added: M[] = [], off: M[] = []
   let changed = false
   for (const p of was) {
     const w = wanted.get(p.m.id), at = where(p.m.id)
     if (w && !p.off) {
-      if (p.late && at === 'in') { crew.push({ ...p, late: false }); changed = true } else crew.push(p)
+      const other = w.role !== p.m.role, late = p.late && at !== 'in', his = standsFor(p.m) ? want.find((m) => m.role === 'chef') : undefined, him = his && where(his.id)
+      const hers = other && at === 'in' && (!him || him === 'coming' || him === 'in') && !was.some((q) => q !== p && q.m.role === w.role && !q.going && !['going', 'gone', 'home'].includes(where(q.m.id)))
+      const over = hers && free(p.m.id, him === 'in')
+      const turns = (hers && !over) || undefined
+      if (over || late !== p.late || turns !== p.turns) { crew.push({ ...p, m: over ? w : p.m, place: over ? 0 : p.place, late, turns }); changed = true } else crew.push(p)
       continue
     }
     // (gone, or never come: off the list)
@@ -93,7 +106,7 @@ export function crewChange<M extends Hand>(was: readonly Placed<M>[], want: read
   for (const m of want) {
     if (had.has(m.id)) continue
     const counter = atCounter(m.role)
-    const taken = new Set(crew.filter((p) => (counter ? atCounter(p.m.role) : p.m.role === m.role) && !(p.going && FREE_AS_THEY_GO.has(m.role) && !(counter && second >= 0))).map((p) => p.place))
+    const taken = new Set(crew.filter((p) => (counter ? atCounter(p.m.role) : p.m.role === m.role) && !(p.going && FREE_AS_THEY_GO.has(m.role) && !(counter && second >= 0)) && !standsFor(p.m)).map((p) => p.place))
     let place = 0
     if (counter) place = counterPlaceFor(m.role, taken, cashierOn) ?? PLACES[m.role]
     else while (taken.has(place)) place++
@@ -110,9 +123,9 @@ export function crewChange<M extends Hand>(was: readonly Placed<M>[], want: read
 export const floorPlaces = <M extends { role: Role; place: number }>(crew: readonly M[]): (M | null)[] =>
   Array.from({ length: PLACES.server }, (_, k) => crew.find((m) => m.role === 'server' && m.place === k) ?? null)
 /** who in the kitchen's counted on for its jobs just now (the plating, the fire, a hand for the floor: kitchenCrew's platerOf, helperOf): not one
- * on their way out, nor a third cook not in at his place yet, the second doing his jobs till then */
+ * on their way out, nor a third cook not in at his place yet, the second doing his jobs till then; (item 1975) nor a second cook not in yet with somebody at the board for him */
 export const kitchenNow = <M extends { role: Role; going: boolean; late: boolean }>(crew: readonly M[]): M[] =>
-  crew.filter((m) => !m.going && !(m.late && m.role === 'sous'))
+  crew.filter((m) => !m.going && !(m.late && (m.role === 'sous' || (m.role === 'chef' && crew.some((o) => o !== m && o.role === 'chef' && !o.late && !o.going)))))
 
 /**
  * (Item 1843) whether the floor's list waits to be changed over to the crew just come on (`had` places on it till now, `now` on the new one): the owner's

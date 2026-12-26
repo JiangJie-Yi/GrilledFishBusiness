@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from 'react'
 import { BANKRUPT_AT, warningsDue, bankrupt, restockOrder, autoOpeningOrder, fairPrice, hasFood, stockBudget } from '@/game/money/economy'
 import { marketDay, pricesOn } from '@/game/money/market'
 import { tl, UI, type Lang } from '@/data/i18n'
-import { dutyDay, SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW, SENT_HOME } from '@/game/world/shopState'
+import { dutyDay, SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW, SENT_HOME, workedToday } from '@/game/world/shopState'
 import { usePanelSound, boxesSound } from '@/ui/kit/uiSound'
 import { LAST_ORDER, CLOSE_HOME, CLOSE_DORM, NIGHT_OFF_CALL } from '@/data/commuteLines'
 import { gameMinutes, CLOSE_HURRY } from '@/app/timing'
@@ -31,11 +31,12 @@ import { type Lodger, tonightWith, afterTogether, TOGETHER_BOND } from '@/game/s
 import { BENCH, NIGHT_WITH, payIn, TILL_CASH } from '@/shops/grill/bar'
 import { personName } from '@/data/people'
 import { type AfterId, nightBond } from '@/game/staff/afterWork'
-import { AUTO_SHIFT, autoFrom, shutDay, weekFrom } from '@/game/staff/shifts'
+import { dutyOf, shutDay, signedFor, weekFrom } from '@/game/staff/shifts'
+import { hoursOn } from '@/game/staff/rotaView'
 import { AFTER_NIGHT } from '@/data/afterLines'
 import { tabTotal, paysByCard, tenderOf, takeTakings, autoSweep } from '@/game/money/till'
 import { daySummary, soldBetween, addDay } from '@/game/money/daySummary'
-import { workDone } from '@/game/staff/attendance'
+import { nightsIn, workDone } from '@/game/staff/attendance'
 import { worksNow } from '@/app/core/worksNow'
 import { hhmm } from '@/game/world/clock'
 import { inHours, lateBy, CLOSE_AT, buyingNow, paidSheet } from '@/game/world/hours'
@@ -219,21 +220,21 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
         // each who worked it by their hours, how worn they went home, whether the shop paid its way; the pairs by who worked it together;
         // one unhappy too long gives notice (a day before, they look it)
         {
-          const day = SHOP.day, nowM = minutesNow(), unpaid = cashNow.current < 0
+          const day = SHOP.day, unpaid = cashNow.current < 0
           // (item 1645: and how many days running each one's day's ended unpaid: said as they come in (data/commuteLines' owedLines))
           const res = new Map<string, { bond: number; low: number; unpaid: number }>()
           const crew: ({ id: string; dorm: boolean; worn: boolean } & Like)[] = []
           const quits: { shop: string; w: Hand }[] = [], warns: Hand[] = []
           for (const [shop, ws] of Object.entries(hiredNow.current)) for (const [id, r] of Object.entries(ws)) {
             if (r.last !== day) continue
-            const since = ON_DUTY.in.get(id)
             const w = CANDIDATES[shop]?.find((x) => x.id === id)
             // (item 1969: as one like them takes the day; and what they and the rest are like, for what a day together makes of them)
-            const out = { ...dayBond(r.bond, { hours: since === undefined ? 0 : (nowM - since) / 60, fatigue: r.fatigue, unpaid }, r.low, w && natureOf(w)), unpaid: owedDays(r.unpaid, unpaid) }
+            // (item 1975: the hours they've worked: one on the early shift, home since 00:30, had the hours till the shutting counted to them, a long day every night)
+            const out = { ...dayBond(r.bond, { hours: workedToday(id), signed: signedFor(w?.role), fatigue: r.fatigue, unpaid }, r.low, w && natureOf(w)), unpaid: owedDays(r.unpaid, unpaid) }
             if (!w) { res.set(id, out); continue }
             // (paid against the going rate, and living in as they wanted (items 370, 361))
             // (and his companion's day with him, item 696)
-            out.bond = Math.max(0, Math.min(100, out.bond + payBond(w.wage + (r.raise ?? 0), wageOf(w.role, w)) + lodgeDayBond(id, r.lives)
+            out.bond = Math.max(0, Math.min(100, out.bond + payBond(w.wage + (r.raise ?? 0), wageOf(w.role, w)) + lodgeDayBond(id, r.lives, w.role)
               + companionDayBond({ id, female: w.look.female, years: w.years, bond: out.bond, lives: r.lives, companion: r.companion })))
             res.set(id, out)
             crew.push({ id, dorm: !!r.lives, worn: r.fatigue >= WORN_AT, nature: natureOf(w), nerve: nerveOf(w) })
@@ -293,7 +294,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
                 if (!nights.some((q) => q.w === w)) nights.push({ w, id: nb.act.id })
               }
               if (w && movesOut(next)) { next = { ...next, lives: false }; if (!leaves.includes(w)) leaves.push(w) }
-              else if (w && asksToday(id, next, day + 1)) { next = { ...next, lodgeAsk: day + 1 }; if (!asks.includes(w)) asks.push(w) }
+              else if (w && asksToday(id, next, day + 1, w.role, nightsIn(next))) { next = { ...next, lodgeAsk: day + 1 }; if (!asks.includes(w)) asks.push(w) }
               // (item 696: his companion fallen out of fondness, or moved out, his companion no longer; one this fond asks to stay)
               const mate: Mate | null = w ? { id, female: w.look.female, years: w.years, bond: bondOf(next.bond), lives: next.lives, companion: next.companion, compAsk: next.compAsk, compNo: next.compNo } : null
               if (w && mate && next.companion && !staysCompanion(mate)) { next = { ...next, companion: false }; if (!ends.includes(w)) ends.push(w) }
@@ -307,7 +308,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
           })
           window.setTimeout(() => {
             for (const w of asks) {
-              const why = lodgeWhy(w.id)[lang === 'ja' ? 'ja' : lang === 'en' ? 'en' : 'zh']
+              const why = lodgeWhy(w.id, w.role)[lang === 'ja' ? 'ja' : lang === 'en' ? 'en' : 'zh']
               // (item 1224: with a button to their card in the office)
               talk('staff', tl(lang, `${personName(w, lang)}：「老闆，我可以住二樓嗎？${why}……」（到辦公室的員工卡片准或不准）`,
                 `${personName(w, lang)}「店長、二階に住ませてもらえませんか？${why}……」（事務所のスタッフカードで決める）`,
@@ -446,8 +447,9 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       const c = getClock(), nowM = c.day * 1440 + c.minute
       if (!SHOP.counted || SHOP.inRoom + BENCH.ids.length > EARLY_FEW) quietFrom.current = null
       else quietFrom.current ??= nowM
-      const goes = quietFrom.current === null ? null : earlyOff({ minute: c.minute, quiet: nowM - quietFrom.current,
-        crew: handsOf(CANDIDATES[d.id] ?? [], mine).filter((w) => ON_DUTY.in.has(w.id) && !ON_DUTY.out.has(w.id) && !SHOP.walking.has(w.id)) })
+      const crewOf = handsOf(CANDIDATES[d.id] ?? [], mine), till = quietFrom.current === null ? null : hoursOn(crewOf, mine, dutyDay(true))
+      const goes = !till || quietFrom.current === null ? null : earlyOff({ minute: c.minute, quiet: nowM - quietFrom.current,
+        crew: crewOf.filter((w) => ON_DUTY.in.has(w.id) && !ON_DUTY.out.has(w.id) && !SHOP.walking.has(w.id)).map((w) => ({ id: w.id, role: w.role, to: till.get(w.id)?.[1] })) })
       if (goes) {
         quietFrom.current = nowM
         SENT_HOME.set(goes, businessDay(c.day, c.minute))
@@ -574,12 +576,10 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       openFresh()
       setAi(true)
       say(T.autoOpen(autoK(), who))
-      // (item 1469: and the day's shifts, where there's a counter or a stock keeper on it (game/staff/shifts' autoWants): the till empty till
-      // 17:30 isn't someone not come in)
-      // (item 1549: the counter's the cashier's and the manager's, in together; item 1842: the cashier's first, the manager in later, to the shop's shutting)
-      const today = staffOf(d.id), on = (role: string) => (today.some((w) => w.role === role) ? hhmm(AUTO_SHIFT[role]) : null)
-      const till = on('cashier') ?? on('manager'), keep = on('stock'), late = on('manager') && on('cashier') ? hhmm(autoFrom('manager', true)!) : null
-      if (till || keep) say(T.autoShifts(till, keep, who, !!mgr, late))
+      // (item 1469: and the night's shifts, how many on each: the second server not here yet isn't someone not come in; item 1975: the eight hour ones on the rota, whoever's job)
+      const tonight = dutyDay(true), n = { early: 0, mid: 0, late: 0, all: 0 }
+      for (const w of staffOf(d.id)) { const duty = dutyOf(mine[w.id], tonight); if (duty !== 'off') n[duty]++ }
+      if (n.early + n.mid + n.late) say(T.autoShifts(n, who))
     }
   }
   useEffect(() => {
