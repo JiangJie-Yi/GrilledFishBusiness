@@ -24,7 +24,7 @@ import { TAKEN, timedTo, type Said } from '@/game/staff/crewActs'
 import { ringsUp } from '@/game/staff/floorActs'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
 import { cashierIn, TAKEOUT, TAKEOUT_STAND, BAG_HANDS, PAY_HANDS, TILL_PREP, TILL_STATE } from '@/shops/grill/bar'
-import { CHAIR_ON, chairBody, chairHop, chairOffYaw, newChairBody, sideOver, sideUp, STOOL_PULL_S, stoolPullK } from '@/game/staff/counterCrew'
+import { CHAIR_ON, chairBody, chairGoes, chairHop, chairOffYaw, newChairBody, sideOver, sideUp, STOOL_PULL_S, stoolPullK } from '@/game/staff/counterCrew'
 import { askedBy, overNow, COUNTER_BY, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, drawerNear, PAYING, QUIET_TILL, STOOL_HANDS, stoolBusy, stoolIn, holdChair, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
 import { onPhone, PHONE } from '@/shops/grill/till/phoneState'
@@ -739,7 +739,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     // (item 1409: with two at the counter, the payment now the other's no matter)
     // (item 1403: nor one of them on the shop's phone)
     if (seat === 'helper-seat') return !(TILL_STATE.k >= 0 && PAYING.seat === 'stool') && !bagOf('stool') && !onPhone('stool')
-    return seat !== 'cashier-seat' || ((TILL_STATE.k < 0 || PAYING.seat === 'stool') && !PAY_HANDS.on && !bagOf('chair') && !onPhone('chair'))
+    return seat !== 'cashier-seat' || chairGoes(sat.current < 1, (TILL_STATE.k >= 0 && PAYING.seat !== 'stool') || PAY_HANDS.on || bagOf('chair') || onPhone('chair'))
   }
   useFrame((_, dt) => {
     const o = g.current

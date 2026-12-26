@@ -74,6 +74,10 @@ export const manned = (job: CounterJob, chair: boolean, stool: boolean) => (seat
 export const CHANGE_MS = 2500, CHANGE_MOST_MS = 25000
 export const changing = (c: { at: number; from: number }, now: number) => now - c.at < CHANGE_MS && now - c.from < CHANGE_MOST_MS
 export function changeSeen(c: { at: number; from: number }, now: number) { if (now - c.at >= CHANGE_MS) c.from = now; c.at = now }
+/** (item 1975) whether whoever's in the chair, off now, goes: what they're at (`busy`: a payment, a bag, the shop's phone) seen through first; getting up off it already (`up`), on
+ * out, whoever steps up to pay next: somebody's called round to the register for them, as ever with nobody sat there. (Sat back down for each of them, a line at the till had the
+ * manager over an hour getting away to her break, all of it taken off her pay) */
+export const chairGoes = (up: boolean, busy: boolean) => up || !busy
 /** how long a payment takes with so many at the counter (×): with two, one's ringing up while the other does the rest of it */
 export const PAY_TWO = 0.8
 export const payPace = (crew: number) => (crew >= COUNTER_MAX ? PAY_TWO : 1)
