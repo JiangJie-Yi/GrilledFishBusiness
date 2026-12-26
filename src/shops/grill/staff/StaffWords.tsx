@@ -4,7 +4,7 @@
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@/scene/interact/Html'
-import { FOLLOW_STAND_IN, VIEW_NOW } from '@/scene/kit/viewNow'
+import { FOLLOW_STAND_IN, OWNER_VIEW, VIEW_NOW, ownEyes } from '@/scene/kit/viewNow'
 import * as THREE from 'three'
 import { SPEAKERS, STAFF_IDLE, STAFF_TALK, STAFF_TIRED, type StaffWord } from '@/game/world/shopState'
 import { Typed } from '@/ui/kit/Typed'
@@ -15,15 +15,12 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { MARK_SHARE, OVERHEAD_MARKS } from '@/scene/people/overheadMarks'
 import { anyGone, chainShown, figuresOf, shownOf } from './staffFigures'
 import { DORM_MASK } from '@/scene/props/floors'
-import { PLACED, edgeOf, fitShift, noRoomOver, placeBy, type Side } from '@/game/world/speechEdge'
-import { edgeAnchor, offScreen, stayShown } from '@/scene/interact/edgeAnchor'
+import { HANG, PLACED, edgeOf, fitShift, noRoomOver, placeBy, type Side } from '@/game/world/speechEdge'
+import { edgeAnchor, hangNow, offScreen, stayShown } from '@/scene/interact/edgeAnchor'
 import { AWAY } from '@/scene/kit/away'
 
 const STYLE = { pointerEvents: 'none' } as const
 const Z = [21, 11]
-/** over the head, in the figure's own frame (the staff and the owner are one model's size); a little higher than the badges, which sit
- * right over the head */
-const HEAD = new THREE.Vector3(0, 1.62, 0)
 /**
  * drei's Html goes on drawing its page bit whether or not its group's shown: with the one it follows out of sight (off on a round, gone out
  * of the door), the badge or bubble stayed where it last was (the owner's: a green badge left standing in the aisle). Shown or hidden here,
@@ -59,7 +56,7 @@ const FRAME = { l: 0, t: 0, r: 0, b: 0 }, ROOM = { l: 0, t: 0, r: 0, b: 0 }
  * screen, a notice, the red card, the review's pop, the pause and save tags; and the log's lines (LOG: each where the log shows it, not the
  * log's whole height). Measured where they are each time (they come and go, and move)
  */
-const OVER_ROOM = '.brand, .tools-toggle, .ai-toggle, .lang-toggle, .speed-toggle, .fridge-toggle, .office-toggle, .auto-toggle, .menu-fold, .money-chip, .till-chip, .game-clock, .game-clock-next, .day-goal, .crowd-chip, .view-reset, .view-menu, .guide-fish, .fire-control, .fullness, .switcher, .guide-card, .boss-keys, .unopened-hint, .notice.is-shown, .dorm-down, .ooiri-card, .review-pop, .pause-tag, .autosave-tag', LOG = '.ai-chat'
+const OVER_ROOM = '.brand, .tools-toggle, .ai-toggle, .lang-toggle, .speed-toggle, .fridge-toggle, .office-toggle, .auto-toggle, .menu-fold, .money-chip, .till-chip, .game-clock, .game-clock-next, .day-goal, .crowd-chip, .view-reset, .view-menu, .guide-fish, .fire-control, .fullness, .switcher, .guide-card, .boss-keys-row, .unopened-hint, .notice.is-shown, .dorm-down, .ooiri-card, .review-pop, .pause-tag, .autosave-tag', LOG = '.ai-chat'
 /** (item 1797) whose bubble's speaker is off the screen this time: the owner's, by the edge his words hang on (put there: putEdge); anyone
  * else's, not shown (out of earshot: what they say to the shop is in the day's log too); the boxes of the page's things over the room
  * (OVER_ROOM), four numbers each, read before anything's moved */
@@ -305,6 +302,15 @@ function putEdge(x: Home, side: Side) {
   putPlaced(x, side)
 }
 const BESIDE = { l: 0, t: 0, mx: 0, my: 0, root: 0, tail: 0, clear: false, ok: false }, BESIDE_SIDES: Side[] = ['l', 'r', 't']
+/** (item 1950: the owner from close behind him, his head a good part of the screen: a bubble beside the point over it lay across it) half as wide as his
+ * head is, and how far its middle's under the point his words hang from (world) */
+const HEAD_HALF = 0.5, HEAD_UNDER = 0.5
+/** how many px a unit of the world is on the page at his head, seen from behind him (his own words; anyone else's, any other view: 0) */
+function closeUp(x: Home) {
+  const cam = SAY_VIEW.cam as THREE.PerspectiveCamera | null
+  if (!cam?.isPerspectiveCamera || VIEW_NOW.id !== 'boss' || !(OWNER_VIEW.off > 0) || !kept(x.el)) return 0
+  return (ROOM.b - ROOM.t) / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * Math.max(0.6, OWNER_VIEW.off))
+}
 /**
  * (item 1797) One whose head's on the screen but so near its top that their bubble won't go over it (cut off by the top): beside their
  * head instead, level with it, on the side toward the middle of the screen, else the other, else under it (it over their body only as a
@@ -313,13 +319,16 @@ const BESIDE = { l: 0, t: 0, mx: 0, my: 0, root: 0, tail: 0, clear: false, ok: f
  * there was a place on)
  */
 function putBeside(x: Home, kept: boolean) {
-  const px = x.cx, py = x.b + TAIL - 1, had = x.el.dataset.side ?? ''
-  BESIDE_SIDES[0] = px < (FRAME.l + FRAME.r) / 2 ? 'l' : 'r'
+  const px = x.cx, py = x.b + TAIL - 1, had = x.el.dataset.side ?? '', close = closeUp(x), half = close * HEAD_HALF, level = py + close * HEAD_UNDER
+  // (item 1950: the side it's on already first: the owner's at the middle of the screen in his own view, his words hopped from one side of him to the
+  // other as he was walked)
+  BESIDE_SIDES[0] = had === 'l' || had === 'r' ? had : px < (FRAME.l + FRAME.r) / 2 ? 'l' : 'r'
   BESIDE_SIDES[1] = BESIDE_SIDES[0] === 'l' ? 'r' : 'l'
   let side: Side | '' = '', least: Side | '' = ''
   for (const s of BESIDE_SIDES) {
     const held = had === s
-    placeBy(s, px, py, x.w, x.h, TAIL, TAIL_EDGE, FRAME.l, FRAME.t, FRAME.r, FRAME.b, PUT, GAP, held ? +(x.el.dataset.mx ?? 0) : 0, held ? +(x.el.dataset.my ?? 0) : 0, HOLD, MAX_LIFT)
+    placeBy(s, s === 'l' ? px + half : s === 'r' ? px - half : px, s === 't' ? py : level, x.w, x.h, TAIL, TAIL_EDGE, FRAME.l, FRAME.t, FRAME.r, FRAME.b, PUT, GAP,
+      held ? +(x.el.dataset.mx ?? 0) : 0, held ? +(x.el.dataset.my ?? 0) : 0, HOLD, MAX_LIFT)
     if (PLACED.clear) { side = s; break }
     if (kept && PLACED.ok && least === '') { least = s; Object.assign(BESIDE, PLACED) }
   }
@@ -344,16 +353,20 @@ function chooseFor(x: Home, l: number, t: number, r: number, aside: number, lift
   }
   return c
 }
-/** (item 1983) where each bubble's own place was as it was last looked at (its bottom, px down the page), and when (ms) */
-const LAST = new WeakMap<HTMLElement, { b: number; at: number }>()
-/** how fast its speaker's going up the page since (px a second; under 0 down it; none known: 0) */
-function risingOf(x: Home) {
-  const now = performance.now(), was = LAST.get(x.el)
-  if (!was) { LAST.set(x.el, { b: x.b, at: now }); return 0 }
+/** (item 1983) where each bubble's own place was as it was last looked at (its bottom, px down the page), and when (ms); and (item 1950) when
+ * it last had no room over its speaker's head */
+const LAST = new WeakMap<HTMLElement, { b: number; at: number; short: number }>()
+/** whether it's to go beside its speaker's head (noRoomOver), by how fast they're going up the page since (px a second; none known: 0) */
+function noRoom(x: Home) {
+  const now = performance.now()
+  let was = LAST.get(x.el)
+  if (!was) LAST.set(x.el, was = { b: x.b, at: now, short: -1e9 })
   const s = (now - was.at) / 1000, up = s > 0.02 && s < 0.5 ? (was.b - x.b) / s : 0
   was.b = x.b
   was.at = now
-  return up
+  const none = noRoomOver(x.b - x.h, up, FRAME.t, !!x.el.dataset.side, (now - was.short) / 1000)
+  if (none === 'cut' || none === 'soon') was.short = now
+  return none
 }
 /** (item 1221) a bubble put (see spreadBubbles), its tail to its speaker; the bubble and its tail put. With no place clear of the rest, not
  * put (false: left as it was), unless it's to be `kept` up (the owner's own: looked for up to twice as high, then the least over the rest).
@@ -364,7 +377,7 @@ function putBubble(x: Home, kept: boolean) {
   if (side) { putEdge(x, side); return true }
   // (item 1983: or is about to be, as they walk up the screen: it went out over the top between two looks. No place beside while there's room
   // yet: over their head as ever; the owner's with none beside so too, never put away)
-  const none = noRoomOver(x.b - x.h, risingOf(x), FRAME.t, !!x.el.dataset.side)
+  const none = noRoom(x)
   if (none) {
     if (putBeside(x, kept)) return true
     if (none === 'cut' && !kept) return false
@@ -583,10 +596,12 @@ const Word = memo(function Word({ word }: { word: StaffWord }) {
     let shown = !!t && chainShown(t)
     // (the owner's own words not while the view is his eyes (item 769): they hung in front of the camera)
     // (item 1386: nor over a figure of him out on the floor's jobs while the view's through its eyes)
-    if (t && (t.name === 'BossFollow' || t === FOLLOW_STAND_IN.obj) && VIEW_NOW.id === 'boss') shown = false
+    if (t && (t.name === 'BossFollow' || t === FOLLOW_STAND_IN.obj) && ownEyes()) shown = false
     // (item 1797: the till's words hang on the screen's edge as the owner's do (whoever's at it is known only here, a moment on): one of
     // the staff at it off the screen (out past an edge, behind the camera), theirs not shown, as anyone else's off it (spreadBubbles))
-    if (t) t.localToWorld(AT.copy(HEAD))
+    // (over the head, in the figure's own frame (the staff and the owner are one model's size); a little higher than the badges, which sit right over
+    // the head)
+    if (t) t.localToWorld(AT.set(0, hangNow(t, HANG.usual, camera), 0))
     if (shown && edge && el.current?.dataset.who !== 'owner' && offScreen(AT, camera)) shown = false
     o.visible = shown
     showEl(el.current, o.visible)

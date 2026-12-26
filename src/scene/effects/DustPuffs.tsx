@@ -7,16 +7,18 @@ import * as THREE from 'three'
 
 const MAX = 80
 type Puff = { on: boolean; x: number; y: number; z: number; vx: number; vz: number; rise: number; t: number; life: number; size: number }
-const POOL: Puff[] = Array.from({ length: MAX }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, rise: 0, t: 0, life: 0.4, size: 0 }))
-let next = 0
+/** the puffs of a floor: the room's, or (item 1963) the character viewer's stand's own */
+export type Dust = { puffs: Puff[]; next: number }
+export const newDust = (): Dust => ({ puffs: Array.from({ length: MAX }, () => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, rise: 0, t: 0, life: 0.4, size: 0 })), next: 0 })
+const ROOM = newDust()
 const SEEN = { calls: 0, walking: 0, puffs: 0, wet: 0, walked: {} as Record<string, number>, speeds: {} as Record<string, number[]> }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __dust: SEEN })
 
 /** one puff at `at` (the world's), drifting along (vx, vz) a second, `size` across at its biggest */
-export function puff(at: THREE.Vector3, vx: number, vz: number, size: number) {
+export function puff(at: THREE.Vector3, vx: number, vz: number, size: number, dust = ROOM) {
   SEEN.puffs++
-  const p = POOL[next]
-  next = (next + 1) % MAX
+  const p = dust.puffs[dust.next]
+  dust.next = (dust.next + 1) % MAX
   Object.assign(p, { on: true, x: at.x, y: at.y, z: at.z, vx, vz, rise: size * 1.4, t: 0, life: 0.35 + Math.random() * 0.1, size })
 }
 
@@ -42,9 +44,9 @@ const AT = new THREE.Vector3()
  * pace), how tall they stand (the world's; 0 a grown-up customer's) and who they are ('staff', 'boss', 'kid', 'guest', or 'owner', the owner's figure out on
  * the floor's jobs): a puff at a heel every 0.16 s, a little quicker the faster they go, behind them, a foot to either side in turn. (Item 1821) And
  * which step of their waddle they're on (`foot`, one more as their body comes down on the next foot: their left the odd ones) and how much of them shows
- * (`shown`, 0..1): out in the rain a small splash at each, everyone's, at a walk too
+ * (`shown`, 0..1): out in the rain a small splash at each, everyone's, at a walk too. (Item 1963) `dust`: the floor's they're on, the room's unless told
  */
-export function footDust(s: Steps, feet: THREE.Vector3, walk: number, height: number, dt: number, who: string, foot: number, shown = 1) {
+export function footDust(s: Steps, feet: THREE.Vector3, walk: number, height: number, dt: number, who: string, foot: number, shown = 1, dust = ROOM) {
   SEEN.calls++
   if (walk >= 0.5) SEEN.walking++
   const was = s.last
@@ -54,15 +56,15 @@ export function footDust(s: Steps, feet: THREE.Vector3, walk: number, height: nu
   // (their speed in the world, a little smoothed over the frames)
   if (was && dt > 0) s.v += (d / dt - s.v) * Math.min(1, dt * 8)
   if (import.meta.env?.DEV && walk >= 0.5 && dt > 0) { const k = who; (SEEN.speeds[k] ??= []).push(+s.v.toFixed(2)); if (SEEN.speeds[k].length > 4000) SEEN.speeds[k].shift() }
-  const down = foot !== s.foot
+  const down = foot !== s.foot, falls = WET_STEP.falls && dust === ROOM
   s.foot = foot
-  if (!was || walk < 0.5 || dt <= 0 || (WET_STEP.falls && shown < FAINT)) { s.t = 0; return }
+  if (!was || walk < 0.5 || dt <= 0 || (falls && shown < FAINT)) { s.t = 0; return }
   // (only the staff and the children kick up dust (the owner's): the grown-up customers walk in and out unhurried; and only at a run, not
   // setting off, slowing to a stop or at a stroll)
   const run = who !== 'guest' && who !== 'owner' && s.v >= RUN_SPEED
   if (!run) {
     s.t = 0
-    if (!down || !WET_STEP.falls || s.v < SHUFFLE || d < 1e-5) return
+    if (!down || !falls || s.v < SHUFFLE || d < 1e-5) return
     s.side = foot % 2 ? -1 : 1
   } else {
     if (d < 1e-5) return
@@ -75,12 +77,12 @@ export function footDust(s: Steps, feet: THREE.Vector3, walk: number, height: nu
   if (!height) height = GROWN
   // (at the heel: a little behind them, a foot's width to the side, just off the floor)
   AT.set(feet.x - fx * height * 0.06 + -fz * s.side * height * 0.05, feet.y + height * 0.025, feet.z - fz * height * 0.06 + fx * s.side * height * 0.05)
-  if (WET_STEP.at?.(AT, -fx, -fz, run)) {
+  if (dust === ROOM && WET_STEP.at?.(AT, -fx, -fz, run)) {
     SEEN.wet++
     if (import.meta.env?.DEV && !run) SEEN.walked[who] = (SEEN.walked[who] ?? 0) + 1
     return
   }
-  if (run) puff(AT, -fx * height * 0.3, -fz * height * 0.3, height * (0.11 + Math.random() * 0.04))
+  if (run) puff(AT, -fx * height * 0.3, -fz * height * 0.3, height * (0.11 + Math.random() * 0.04), dust)
 }
 
 /** (item 1705: shared with a cat fight's brawl cloud, guestbar/catBrawl: the same program) */
@@ -93,7 +95,9 @@ const P = new THREE.Vector3()
 /** the puffs, drawn: put once in the scene (App's canvas), from the start (its program made with the rest at loading) */
 // (item 374: drawn again only as its own props change: it does its work in its frames and effects, and was drawn again with every redraw
 // of the page or the scene, about three times a second, for nothing)
-export const DustPuffs = memo(function DustPuffs() {
+// (item 1963: another floor's own (`dust`), one that goes by under those on it: as far back as it's gone since (`by`, a thing kept from draw to draw), and
+// gone from past its edge, `rim` out from the middle)
+export const DustPuffs = memo(function DustPuffs({ dust = ROOM, by, rim = Infinity }: { dust?: Dust; by?: { readonly x: number; readonly z: number }; rim?: number }) {
   const mesh = useMemo(() => {
     const m = new THREE.InstancedMesh(GEO, MAT, MAX)
     m.name = 'dust-puffs'
@@ -113,7 +117,7 @@ export const DustPuffs = memo(function DustPuffs() {
     // triangles every frame, a few dozen in use at most (item 25); its program's still made at loading, three setting it up before it
     // finds there's nothing to draw)
     let n = 0
-    POOL.forEach((p) => {
+    dust.puffs.forEach((p) => {
       if (!p.on) return
       p.t += dt
       const k = p.t / p.life
@@ -122,8 +126,8 @@ export const DustPuffs = memo(function DustPuffs() {
       p.z += p.vz * dt
       // (swelling quickly to its full size by 0.45 of its life, then shrinking away to a dot)
       const s = k < 0.45 ? 0.35 + 0.65 * (1 - (1 - k / 0.45) ** 2) : 1 - 0.9 * ((k - 0.45) / 0.55)
-      const r = p.size * s
-      P.set(p.x, p.y + p.rise * Math.min(1, k * 1.4), p.z)
+      P.set(p.x - (by?.x ?? 0), p.y + p.rise * Math.min(1, k * 1.4), p.z - (by?.z ?? 0))
+      const r = p.size * s * (rim < Infinity ? 1 - THREE.MathUtils.smoothstep(Math.hypot(P.x, P.z), rim, rim * 1.5) : 1)
       M.compose(P, Q, S.set(r, r * 0.85, r))
       mesh.setMatrixAt(n++, M)
     })

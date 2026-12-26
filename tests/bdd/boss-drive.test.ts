@@ -1,10 +1,55 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { DRIVE, canJump, driveStep, noKeys, slide } from '@/game/staff/bossDrive'
+import { DRIVE, DRIVE_TOWARD, canJump, driveStep, driveToward, headingOf, noKeys, slide } from '@/game/staff/bossDrive'
 
 const keys = (s: string) => ({ w: s.includes('w'), a: s.includes('a'), s: s.includes('s'), d: s.includes('d') })
 
-feature('老闆的第一人稱：WASD 走動、空白鍵跳（第 748 項）', () => {
+/** walked by the keys from behind him for `s` seconds, the camera looking `look` round */
+const walk = (held: string, look: number, from: { yaw: number; x?: number; z?: number }, s: number, go = { spin: 0, pace: 0 }) => {
+  const w = { yaw: from.yaw, x: from.x ?? 0, z: from.z ?? 0, turnMost: 0, go }
+  for (let k = 0; k < s * 60; k++) {
+    const r = driveToward(headingOf(keys(held), look), w.yaw, go, 1 / 60)
+    w.turnMost = Math.max(w.turnMost, Math.abs(r.yaw - w.yaw) * 60)
+    w.yaw = r.yaw; w.x += r.dx; w.z += r.dz
+  }
+  return w
+}
+
+feature('老闆的第三人稱：WASD 往畫面裡的方向走（第 1950 項）', () => {
+  scenario('W 是往畫面裡走，S 走向鏡頭，A、D 走向畫面的左右', ({ given, then, and }) => {
+    given('鏡頭看向 +z', () => {})
+    then('W 往 +z、S 往 -z', () => { expect(walk('w', 0, { yaw: 0 }, 1).z).toBeGreaterThan(0.8); expect(walk('s', 0, { yaw: 0 }, 2).z).toBeLessThan(-0.8) })
+    and('A 往畫面左邊（看向 +z 時是 +x）、D 往右邊', () => { expect(walk('a', 0, { yaw: 0 }, 1).x).toBeGreaterThan(0.6); expect(walk('d', 0, { yaw: 0 }, 1).x).toBeLessThan(-0.6) })
+    and('兩個一起按是斜著走', () => { const r = walk('wa', 0, { yaw: 0 }, 1); expect(r.x).toBeGreaterThan(0.4); expect(r.z).toBeGreaterThan(0.4) })
+    and('鏡頭轉到看 +x，W 就往 +x', () => { expect(walk('w', Math.PI / 2, { yaw: 0 }, 1).x).toBeGreaterThan(0.6) })
+    and('相反的兩個鍵一起按，站著', () => { expect(headingOf(keys('ws'), 0)).toBeNull(); expect(headingOf(keys('ad'), 1)).toBeNull() })
+  })
+
+  scenario('他轉身有過程：先轉、轉得差不多才走，每秒最多轉不到一圈半', ({ when, then, and }) => {
+    when('他面向 +z，按 S 要他回頭', () => {})
+    then('一格轉不到位，不會瞬間轉過去', () => { const r = driveToward(headingOf(keys('s'), 0), 0, { spin: 0, pace: 0 }, 1 / 60); expect(Math.abs(r.yaw)).toBeLessThan(0.1) })
+    and('背對著要去的方向時先轉身，不倒著滑出去', () => { const r = walk('s', 0, { yaw: 0 }, 0.15); expect(Math.abs(r.z)).toBeLessThan(0.02) })
+    and('一秒內轉到、不轉過頭', () => {
+      const r = walk('s', 0, { yaw: 0 }, 1)
+      expect(Math.cos(r.yaw)).toBeLessThan(-0.999)
+      expect(r.turnMost).toBeLessThanOrEqual(DRIVE_TOWARD.turn + 1e-9)
+    })
+  })
+
+  scenario('起步與停步都有過程：放開鍵再走小半步收住', ({ given, then, and }) => {
+    given('他走到全速', (w) => { w.r = walk('w', 0, { yaw: 0 }, 1); expect(w.r.go.pace).toBeGreaterThan(DRIVE.walk * 0.98) })
+    then('起步第一格還沒有全速', () => { const go = { spin: 0, pace: 0 }; driveToward(0, 0, go, 1 / 60); expect(go.pace).toBeLessThan(DRIVE.walk * 0.2) })
+    and('放開後半秒內停住，多走的不到 15 公分', (w) => {
+      const r = walk('', 0, { yaw: w.r.yaw }, 0.5, w.r.go)
+      expect(r.go.pace).toBeLessThan(0.02)
+      expect(r.z).toBeGreaterThan(0.03)
+      expect(r.z).toBeLessThan(0.15)
+      expect(r.yaw).toBe(w.r.yaw)
+    })
+  })
+})
+
+feature('老闆的第一人稱：WASD 走動、空白鍵跳（第 748 項；第 1950 項起滾輪拉到最近才是）', () => {
   scenario('W 朝面向往前走，S 往後退', ({ given, when, then, and }) => {
     let r: ReturnType<typeof driveStep>
     given('老闆面向 +z', () => {})

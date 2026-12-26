@@ -4613,13 +4613,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     solidsMade.current = { solids, rooms: solidRooms }
     // (item 1458: and for the owner, wider than the crew, whose place is in the table's notch)
     const bin = scene.getObjectByName('FoodWaste'), binFoot = bin ? footOf(bin) : null
-    const more: Rect[] = binFoot ? [{ x0: binFoot[0][0], z0: binFoot[0][1], x1: binFoot[1][0], z1: binFoot[1][1] }] : []
+    const more: (Rect & { by?: number })[] = binFoot ? [{ x0: binFoot[0][0], z0: binFoot[0][1], x1: binFoot[1][0], z1: binFoot[1][1] }] : []
     // (item 1380: and the step stool by the sink, under the crew's reach and so not in their way, but in his to the bins with his empty: its
     // apron 2.2 cm into his round bottom. Kept off it as far as his belly's wider than he is with his hands drawn in, OWNER_BELLY)
     let stool: THREE.Object3D | null = null
     scene.traverse((q) => { if (!stool && q.userData?.editId === 'stepstool' && q.parent?.userData?.editId !== 'stepstool') stool = q })
     const stoolFoot = stool ? footOf(stool) : null
-    if (stoolFoot) more.push({ x0: stoolFoot[0][0] - OWNER_BELLY, z0: stoolFoot[0][1] - OWNER_BELLY, x1: stoolFoot[1][0] + OWNER_BELLY, z1: stoolFoot[1][1] + OWNER_BELLY })
+    if (stoolFoot) more.push({ x0: stoolFoot[0][0] - OWNER_BELLY, z0: stoolFoot[0][1] - OWNER_BELLY, x1: stoolFoot[1][0] + OWNER_BELLY, z1: stoolFoot[1][1] + OWNER_BELLY, by: OWNER_BELLY })
     // (and the plate racks, as high as his head: between them and the root sacks, by the gate at the fridges, his head (0.62 across, wider than
     // he is with his hands drawn in) went 2 cm into the one by it, going for a drink and coming back with the empty; kept off them as far as his
     // head's wider, OWNER_HEAD)
@@ -4628,7 +4628,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       let o: THREE.Object3D | null = null
       scene.traverse((q) => { if (!o && q.userData?.editId === id && q.parent?.userData?.editId !== id) o = q })
       const fl = o ? footOf(o) : null
-      if (fl) more.push({ x0: fl[0][0] - by, z0: fl[0][1] - by, x1: fl[1][0] + by, z1: fl[1][1] + by })
+      if (fl) more.push({ x0: fl[0][0] - by, z0: fl[0][1] - by, x1: fl[1][0] + by, z1: fl[1][1] + by, by })
     }
     if (table) ownerSolids(solids, ids.indexOf('cooktable'), table[0], table[1], more)
     blocksMade.current = out
