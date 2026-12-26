@@ -34,6 +34,11 @@ export type ViewSpot = {
   aside?: boolean
   /** what it looks at is put in the scene only once it's first visited (the room upstairs, item 350): not waited for as the shop loads */
   lazy?: boolean
+  /** (item 1976) nothing past it but the dark (out behind the shop): in the middle of what's seen, the window's with no board out at its right, the stage's beside
+   * one (app/Scene), as the whole shop is (item 1515); not at the stage's with the rest of the window standing empty */
+  alone?: boolean
+  /** (item 1976) in edit mode, how near what it's of (m) a thing has to be to go in its area for being in sight: one that sees the whole shop through from outside */
+  sight?: number
 }
 
 // (in the owner's order (item 165, 2026-11-15): the window sixth, after the shrine; the back room called the sink (流理台), ninth)
@@ -85,7 +90,7 @@ export const VIEW_SPOTS: ViewSpot[] = [
     about: { zh: '二樓員工休息室兼宿舍：老闆與二廚住這裡，員工休息時上來喝茶', ja: '二階の休憩室兼寮：店主と二番手が住み、スタッフが休憩に上がる',
       en: 'The staff room upstairs: the owner and the sous chef live here; the crew come up for a break' } },
   // (item 1976, the owner's 「將垃圾桶往後院移動…並在後院追加路燈」: the yard behind the shop, seen from over the back lane: its key the one right of 0 (-))
-  { id: 'yard', zh: '後院', ja: '裏庭', en: 'Back yard', anchor: 'look-yard', back: 17, up: 6.8, aimUp: 0.8, faceOn: true, fov: 35,
+  { id: 'yard', zh: '後院', ja: '裏庭', en: 'Back yard', anchor: 'look-yard', back: 17, up: 6.8, aimUp: 0.8, faceOn: true, fov: 35, alone: true, sight: 8,
     about: { zh: '後院：後門、垃圾桶與回收桶、公用路燈，倉儲從這裡倒垃圾', ja: '裏庭：裏口、ゴミ箱とリサイクル箱、公共の街灯。在庫係がここでゴミを出す', en: 'The yard behind: the back door, the bins, the town’s street lamp; where the stocker takes the rubbish out' } },
   // (item 1979: the beckoning cats' stand from before its cupboard's doors, the treasure chest behind them: none of the views above has them on the page)
   { id: 'cats', zh: '招財貓台', ja: '招き猫の台', en: 'Lucky cats', anchor: 'CatStand', aside: true, shift: [0.39, 0.53], aimUp: -0.42, from: [0.589, 0.808], back: 2.5, up: 1.35, fov: 38,

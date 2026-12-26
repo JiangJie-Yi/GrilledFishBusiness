@@ -64,6 +64,16 @@ feature('開發者模式依視角攝影機自動分組', () => {
     and('背後 7 遠的不歸任何一區', (w) => { expect(viewOf([0, 0, 7], w.cams)).toBeNull() })
   })
 
+  // (item 1976: the yard's camera stands out behind the shop and sees the whole of it through)
+  scenario('後院的鏡頭從屋後看穿整間店，只認後院附近的東西', ({ given, when, then, and }) => {
+    given('灶台的攝影機站在 (0, 2, 3) 看 (0, 0, 0)；後院的站在 (0, 3, -30) 看 (0, 0, -12)，只認離後院 8 以內的', (w) => {
+      w.cams = [cam('grill', [0, 2, 3], [0, 0, 0]), { ...cam('yard', [0, 3, -30], [0, 0, -12]), sight: 8 }]
+    })
+    when('自己圈的一組擺設在店門口 (0, 0, 4)：只有後院的鏡頭裡看得到它', (w) => { w.v = viewOf([0, 0, 4], w.cams) })
+    then('它歸最近的灶台，不歸後院', (w) => { expect(w.v).toBe('grill') })
+    and('桶子在後院 (3, 0, -13)，歸後院', (w) => { expect(viewOf([3, 0, -13], w.cams)).toBe('yard') })
+  })
+
   scenario('移動過的群組裡，一個點放進去再拿回來還是同一個點', ({ given, then }) => {
     given('一個群組繞 (1, 0, 2) 轉了 30°、10°、-20°，放大 1.5 倍，移了 (2, 0.5, -1)', (w) => {
       w.g = { pivot: [1, 0, 2], t: [2, 0.5, -1], yaw: 10, s: 1.5, r: [30, 10, -20] }

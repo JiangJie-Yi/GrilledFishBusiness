@@ -77,8 +77,9 @@ export function undoGroup(g: GroupMove, v: V3): V3 {
 }
 
 /** a view's camera: where it stands, the point it looks at, and its lens (the vertical field of view in degrees, and the frame's width over its height);
- * and what it's a view of, where that's not the point it looks at (a view framed a little into the room, off the door it's of) */
-export type ViewCam = { id: string; eye: V3; target: V3; fov: number; aspect: number; subject?: V3 }
+ * and what it's a view of, where that's not the point it looks at (a view framed a little into the room, off the door it's of); (item 1976) how near that a thing has
+ * to be to count as in its sight, for one that sees the whole shop through from outside (the yard's: the front's things were its, none of the others having them) */
+export type ViewCam = { id: string; eye: V3; target: V3; fov: number; aspect: number; subject?: V3; sight?: number }
 
 /** how far across a camera's frame a point stands, by the floor plan alone (its height left out: a lantern hung high is over the part of the room
  * below it): 0 straight ahead, 1 at the frame's left or right edge; null behind the camera */
@@ -105,7 +106,7 @@ const flat = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[2] - b[2])
  * floor plan; if none has it in sight, the nearest of them all, when it's no further than `reach`; else none.
  */
 export function viewOf(p: V3, cams: ViewCam[], reach = AREA_REACH): string | null {
-  const seen = cams.filter((c) => { const a = acrossFrame(c, p); return a !== null && a <= EDGE_SLACK })
+  const seen = cams.filter((c) => { const a = acrossFrame(c, p); return a !== null && a <= EDGE_SLACK && flat(p, c.subject ?? c.target) <= (c.sight ?? Infinity) })
   let best: ViewCam | null = null, bd = Infinity
   for (const c of seen.length ? seen : cams) {
     const d = flat(p, c.subject ?? c.target)

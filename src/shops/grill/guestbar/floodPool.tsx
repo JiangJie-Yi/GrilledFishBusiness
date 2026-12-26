@@ -15,8 +15,9 @@ import { NO_RAY } from '@/scene/interact/pickable'
 /** how lit the floodlight is now, 0 out to 1 on (guestbar/frontWatch's BinFlood sets it) */
 export const FLOOD_LIT = { k: 0 }
 /** its lens (the room floor's frame), where its beam comes down, how wide it is (half its angle), how bright the ground's lit at its brightest and how
- * warm its white is */
-const LENS = new THREE.Vector3(0.2, 2.606, 3.741), DOWN = new THREE.Vector3(-2.45, -0.45, 4.62), CONE = 0.34, MOST = 0.46, LED = [1, 0.915, 0.79] as const
+ * warm its white is (as bright there as the ground is by day, no brighter: at 0.46 the gravel was a third brighter by night, the brightest thing in the whole
+ * shop's view, with nothing on it to look at) */
+const LENS = new THREE.Vector3(0.2, 2.606, 3.741), DOWN = new THREE.Vector3(-2.45, -0.45, 4.62), CONE = 0.34, MOST = 0.12, LED = [1, 0.915, 0.79] as const
 /** what of the floor its picture covers (x0, z0, x1, z1), how many points across and along */
 const AREA = [-4.72, 3.98, -0.2, 6.24] as const, PX = 96, PZ = 48
 /** the ground it falls on, by name: the gravel, its curb and the stepping stones, the strip of earth (guestbar/ground), the road (guestbar/paving) */

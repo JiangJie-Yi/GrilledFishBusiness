@@ -304,6 +304,9 @@ feature('後院：舊的存檔、視角與名稱', () => {
       expect(viewOfKey('-', 'Minus')).toBe('yard')
       expect(viewOfKey('ー', 'Minus')).toBe('yard')
     })
+    and('後院外面什麼都沒有：右邊沒有菜單板時放在整個視窗的中間，不偏在左邊（只有這一個視角要這樣）', () => {
+      expect(VIEW_SPOTS.filter((v) => v.alone).map((v) => v.id)).toEqual(['yard'])
+    })
     but('原本的數字鍵與老闆視角都沒變', () => {
       expect(['1', '4', '8', '9', '0'].map((k) => viewOfKey(k, `Digit${k}`))).toEqual(['free', 'genkan', 'toilet', 'back', 'store'])
       expect(viewOfKey('`', 'Backquote')).toBe('boss')
