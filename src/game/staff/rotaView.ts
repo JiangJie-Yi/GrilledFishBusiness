@@ -14,6 +14,15 @@ export const PEAK: Span = [18 * 60, 22 * 60]
 export const across = ([from, to]: Span) => ({ left: (from - NIGHT[0]) / (NIGHT[1] - NIGHT[0]), width: (to - from) / (NIGHT[1] - NIGHT[0]) })
 const covers = ([from, to]: Span, m: number) => m >= from && m < to
 
+/** the business night it is by the clock: past midnight till closing time, the evening before's still; from then on, the one to come */
+export const nightAt = (c: { day: number; minute: number }) => (c.minute < CLOSE_AT ? c.day - 1 : c.day)
+/**
+ * The business night the rota's 「今天」 is: the calendar's, whose day of the week, date and weather it says. `last`, the last one the shop opened for (none yet: -1); `open`, that one's on;
+ * shut, the next it can open for, that evening's over. (It was the count of the nights it had opened, the calendar's own till a night went by with the shop shut or it opened twice in one:
+ * from then on the rota's 「今天」 was another day than the clock's, its weather and its days of the week with it, and who was off on a Wednesday off on a Thursday)
+ */
+export const rotaNight = (c: { day: number; minute: number }, last: number, open: boolean) => (open && last >= 0 ? last : Math.max(nightAt(c), last + 1))
+
 export type OnRota = { id: string; role: Role }
 /** those of `hands` down for business day `day`, each with the hours they're in for: their shift's, or, one more of the job down than there are places for, from when there's one
  * (rotaPlan's seatHours; none at all, not in it) */

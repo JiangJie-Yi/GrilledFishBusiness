@@ -23,6 +23,7 @@ import { effective, workFatigue, tireNow, activityOf, restPerHour, isTired } fro
 import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
 import { dutyOf, wantsAt, worksOn } from '@/game/staff/shifts'
 import { seatHours } from '@/game/staff/rotaPlan'
+import { rotaDay } from '@/app/core/rotaDay'
 import { BREAKS, backFromBreak, breakPlan, breaksNow, onBreak, resting } from '@/game/staff/mealBreak'
 import { TILL_STATE, UTILITY, METER_LIVE, SINK, DRAIN_FLOW, TOILETS, CUBBY_OPEN, FETCHER, GRILL_SEATS, HELPER_OUT, PLATER_OUT, tissuesAt, setTissues } from '@/shops/grill/bar'
 import { CHEF_TRIP } from '@/shops/grill/roasting/crew'
@@ -183,7 +184,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
             const w = CANDIDATES[shop].find((x) => x.id === wid)!
             // (at work: the shop open and their shift on (game/shifts); item 1858: and in, not on their way or gone home: one down for the late part tired from the
             // opening on, one for the early part till the shutting)
-            const working = aiRef.current.ai && aiRef.current.shop === shop && worksOn(st, dutyDay(true)) && ON_DUTY.in.has(wid) && !ON_DUTY.out.has(wid)
+            const working = aiRef.current.ai && aiRef.current.shop === shop && worksOn(st, rotaDay(true)) && ON_DUTY.in.has(wid) && !ON_DUTY.out.has(wid)
             // (by the game's clock: a minute of it a second, sped up with the game)
             // (faster in the deep night, and as their special skills make it (the owner's); resting, not below what a run of days leaves)
             // (at work, as they're about (the owner's): busy, tiring; standing by, hardly; slacking, getting a little back (data/staff's
@@ -230,7 +231,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         const few = opened && SHOP.few ? lastCrew((crewDayRef.current ?? []).filter((p) => !p.off).map((p) => ({ id: p.m.id, role: p.m.role, place: p.place }))) : null
         // (item 1858: each by what they're down for on the rota, the shop run by hand or by itself; item 1975: their shift's eight hours, there being a place for them (game/staff/rotaPlan's
         // seatHours: the early shift's off home at 00:30, the middle one's in from 18:00, the late one's from 20:30), the auto-run's own hours for each job gone)
-        const rota = restockRef.current.hired[aiRef.current.shop] ?? {}, night = dutyDay(opened), tonight = businessDay(c.day, c.minute)
+        const rota = restockRef.current.hired[aiRef.current.shop] ?? {}, night = rotaDay(opened), tonight = businessDay(c.day, c.minute)
         const down = wantedRef.current.filter((w) => rota[w.id]).map((w) => ({ id: w.id, role: w.role, duty: dutyOf(rota[w.id], night) })), hours = seatHours(down)
         // (those sent home early on a quiet night, off for the rest of it; and out on their break, one after another once the busiest's over, someone in to stand in for them
         // (game/staff/mealBreak): off the list for as long as it is, so they walk out and in again as anyone does whose hours begin or end in the night)

@@ -12,6 +12,7 @@ import { dutyDay, STAFF_BOND, CREW_BONDS, ATMOS, moodFor, URGED, SHOP, LODGERS, 
 import { NATURE_PRAISED } from '@/data/natureLines'
 import { linesFor } from '@/data/commuteLines'
 import { heardBy, staffIn } from '@/game/staff/hearers'
+import { rotaDay } from '@/app/core/rotaDay'
 import { bondWith, natureBy, natureOf, PRAISED } from '@/game/staff/nature'
 import { bondOf, pairKey, pairNow, atmosphere, bondPace, moodPace, canPraise, bondAfter, bondLogged, CUT_MAX, RAISE_MAX, RAISE_STEP, raiseBond, CUT_BOND, MEAL_COST, MEAL_EVERY, TRIP_COST, TRIP_EVERY, outingPairs, outingWait } from '@/game/staff/affinity'
 import { getClock } from '@/ui/kit/clockStore'
@@ -122,7 +123,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     const on: number[] = [], who: Hand[] = []
     for (const [shop, ws] of Object.entries(hired)) for (const [id, r] of Object.entries(ws)) {
       const w = CANDIDATES[shop]?.find((x) => x.id === id)
-      if (!worksOn(r, dutyDay(ai)) || !w) continue
+      if (!worksOn(r, rotaDay(ai)) || !w) continue
       on.push(bondOf(r.bond)); who.push(w)
     }
     const pairBonds: number[] = []
@@ -133,7 +134,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     STAFF_BOND.clear()
     CREW_BONDS.clear()
     // (item 1684: and a couple on the same day a little quicker, a little slower at odds (game/staff/romance's tiePace))
-    const today = dutyDay(ai), on = (id: string) => Object.values(hired).some((ws) => !!ws[id] && worksOn(ws[id], today))
+    const night = rotaDay(ai), on = (id: string) => Object.values(hired).some((ws) => !!ws[id] && worksOn(ws[id], night))
     for (const ws of Object.values(hired)) for (const [id, r] of Object.entries(ws)) { STAFF_BOND.set(id, bondPace(r.bond) * tiePace(id, ties, on)); CREW_BONDS.set(id, bondOf(r.bond)) }
     ATMOS.value = atmosNow
     ATMOS.pace = moodPace(atmosNow)
@@ -413,7 +414,7 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     const next = { ...h, [dishId]: { ...(h[dishId] ?? {}) } }
     for (const w of ws) next[dishId][w.id] = { fatigue: 0, shift: shiftFor(dishId, w.role, next) }
     // (item 1858: their week made out among the rest of the crew's, where their job's short)
-    next[dishId] = weekPlanned(next[dishId], handsOf(CANDIDATES[dishId] ?? [], next[dishId]), BOOK_DAYS.days, dutyDay(!!ai), (d) => weatherOf(d).sky, { open: !!ai, only: ws.map((w) => w.id) })
+    next[dishId] = weekPlanned(next[dishId], handsOf(CANDIDATES[dishId] ?? [], next[dishId]), BOOK_DAYS.days, rotaDay(!!ai), (d) => weatherOf(d).sky, { open: !!ai, only: ws.map((w) => w.id) })
     return next
   })
   /** the kitchen's cooking as the simulation needs it: the owner is the head chef; a hired chef (or, failing that,

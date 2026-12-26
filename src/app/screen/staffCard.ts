@@ -5,7 +5,7 @@ import { personName } from '@/data/people'
 import { bondOf, stageOf } from '@/game/staff/affinity'
 import type { DayWork } from '@/game/staff/attendance'
 import { weekFrom, type Rota } from '@/game/staff/shifts'
-import { dutyDay } from '@/game/world/shopState'
+import { rotaDay } from '@/app/core/rotaDay'
 import type { DayRecord } from '@/game/money/daySummary'
 import { minutesOf } from '@/game/world/hours'
 import { getClock } from '@/ui/kit/clockStore'
@@ -16,7 +16,7 @@ import type { StaffPopWho } from '@/ui/panels/StaffPop'
 const spiritOf = (fatigue: number) => Math.round(100 - fatigue)
 
 export function staffCard(lang: Lang, w: Worker, r: Rota, job: Job | undefined, pay: { hour: number; market: number }, live: DayWork | null, gone: boolean, resting = false): StaffPopWho {
-  const dot = lang === 'en' ? ', ' : '・', nights = weekFrom(r, dutyDay(false)).filter((d) => d !== 'off').length, { stage } = stageOf(r.bond)
+  const dot = lang === 'en' ? ', ' : '・', nights = weekFrom(r, rotaDay(false)).filter((d) => d !== 'off').length, { stage } = stageOf(r.bond)
   const role = job ? tl(lang, job.zh.split('（')[0], job.ja, ROLE_EN[job.role] ?? job.zh) : ''
   const about = [role, tl(lang, `一週 ${nights} 天`, `週 ${nights} 日`, `${nights} nights a week`), w.look.female ? tl(lang, '女', '女性', 'F') : tl(lang, '男', '男性', 'M'),
     tl(lang, `${w.years} 歲`, `${w.years} 歳`, `${w.years} yrs`)].join(dot)

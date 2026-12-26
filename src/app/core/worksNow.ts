@@ -12,5 +12,5 @@ export function worksNow(hired: Readonly<Record<string, Rota>>, open: { day: num
   if (!open) return new Map()
   // (item 1975: one whose shift begins with the doors open's due at their place the walk in after their time to set off)
   const due = new Map([...PREP_CREW.at].map(([id, at]) => [id, LATE_IN.has(id) ? at + WALK_IN : at]))
-  return dayWorks(hired, PAID.day === SHOP.day ? PAID.each : NOBODY, SHOP.day, open.day, open.day * 1440 + (minutesOf(open.from) ?? 0), due)
+  return dayWorks(hired, PAID.day === SHOP.day ? PAID.each : NOBODY, SHOP.night, open.day, open.day * 1440 + (minutesOf(open.from) ?? 0), due)
 }

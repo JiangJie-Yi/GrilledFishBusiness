@@ -21,6 +21,7 @@ import { crewWord } from '@/game/world/speechPace'
 import { HOUSE_STAFF, personName } from '@/data/people'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { businessDay } from '@/game/world/weather'
+import { nightAt } from '@/game/staff/rotaView'
 import { rentDue } from '@/game/money/costs'
 import { flowOf } from '@/game/guests/reputation'
 import { goalStreak, goalBonus, dayGoal } from '@/game/money/dayGoal'
@@ -144,6 +145,8 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
     // (item 1393: the business day, not the calendar's: opened past midnight, that same evening had no getting ready, the staff not coming
     // in till the shop was open)
     lastOpenDay.current = businessDay(getClock().day, getClock().minute)
+    // (item 1948: and the rota's night, the calendar's too; opened again the same evening, the same one)
+    const night = SHOP.night = Math.max(SHOP.night, nightAt(getClock()))
     // (the rent, a day at a time, for every day since it was last paid, this one's too (game/costs, item 210): a day shut is paid for as well)
     {
       const due = rentDue(rentPaid.current, getClock().day)
@@ -170,7 +173,7 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
     // (the day's shift on (game/shifts): each one's run of days counted, those off resting it all)
     {
       const today = SHOP.day
-      setHired((h) => Object.fromEntries(Object.entries(h).map(([shop, ws]) => [shop, Object.fromEntries(Object.entries(ws).map(([id, r]) => [id, openDay(r, today)]))])))
+      setHired((h) => Object.fromEntries(Object.entries(h).map(([shop, ws]) => [shop, Object.fromEntries(Object.entries(ws).map(([id, r]) => [id, openDay(r, today, night)]))])))
     }
     // (the day's books as they stand at opening, for its closing sheet; one still up from the last day put away)
     // (and the day's target for its takings: the last day's a tenth more (game/dayGoal, item 175))

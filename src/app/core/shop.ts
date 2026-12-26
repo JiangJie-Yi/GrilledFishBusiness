@@ -4,7 +4,9 @@ import { type Rota, hiredAmong, onDutyAmong } from '@/game/staff/shifts'
 import { SAVED } from '@/app/saved'
 import type { Role } from '@/data/staff'
 import { CANDIDATES } from '@/game/staff/hiring'
-import { dutyDay, workedToday } from '@/game/world/shopState'
+import { workedToday } from '@/game/world/shopState'
+import { rotaDay } from './rotaDay'
+import { useClock } from '@/ui/kit/clockStore'
 import { type Visit, reviewsOf, rateShop } from '@/game/guests/reputation'
 import { VISITS_KEY } from '@/app/keys'
 import { keptText } from '@/ui/kit/saveStore'
@@ -17,9 +19,10 @@ export function useShopCore() {
   const newDay = useRef<(day: number) => void>(() => {})
   // the staff hired at each shop (by worker id) and how tired each is
   const [hired, setHired] = useState<Record<string, Record<string, Rota>>>(() => SAVED?.hired ?? {})
-  // (only the shift on duty (game/shifts, the owner's): the business day open, or the one coming while it's shut)
+  // (only the shift on duty (game/shifts, the owner's): the business day open, or the one coming while it's shut; item 1948: the calendar's, drawn again as it turns with the shop shut)
+  useClock(() => rotaDay(ai))
   const staffOf = (dishId: string, role?: Role) =>
-    onDutyAmong(CANDIDATES[dishId] ?? [], hired[dishId], dutyDay(ai)).filter((w) => !role || w.role === role)
+    onDutyAmong(CANDIDATES[dishId] ?? [], hired[dishId], rotaDay(ai)).filter((w) => !role || w.role === role)
   /** (item 1164) every one of them hired, on today's shift or not: named over their heads, and the owner's after work's with them (one
    * living upstairs on their day off among them) */
   const hiredOf = (dishId: string) => hiredAmong(CANDIDATES[dishId] ?? [], hired[dishId])

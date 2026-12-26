@@ -50,7 +50,7 @@ type Props = {
   lang: Lang
   cash: number
   hired: Record<string, Rota>
-  /** the business day whose shift is on (game/shifts' dutyDay), and putting someone on a shift (the owner's: A, B or both) */
+  /** the business day by the count of them (game/world/shopState's dutyDay): what's done once a day done already or not */
   today: number
   /** `w` taken on in `out`'s place, their week theirs */
   onSwap: (w: Worker, out: Worker) => void
@@ -99,8 +99,9 @@ type Props = {
   onTab: (t: OfficeTab) => void
   book: ReactNode
   ledger: ReactNode
-  /** (item 1858) the week's rota, its own page: the nights gone by, and what's done on it */
-  rota: Pick<ComponentProps<typeof WeekRota>, 'days' | 'auto' | 'onDuty' | 'onPlan' | 'onCopy'>
+  /** (item 1858) the week's rota, its own page: the nights gone by, and what's done on it; (item 1948) `night`, which of its nights is tonight's, or the next: the calendar's
+   * (game/staff/rotaView's rotaNight; `today` counts those the shop's opened) */
+  rota: Pick<ComponentProps<typeof WeekRota>, 'days' | 'auto' | 'onDuty' | 'onPlan' | 'onCopy'> & { night: number }
   /** start the business over (wipes the save) */
   onReset: () => void
   owner: string
@@ -154,7 +155,7 @@ const spiritCls = (fatigue: number) => (isTired(fatigue) ? ' is-worn' : spiritOf
  * two cooks, someone on the floor and at the till — each filled with a face, or open, with the people who could
  * fill it. (Buying in is done on the 試做 board itself, tag by tag.)
  */
-export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onReset, owner, tab, onTab, book, ledger, rota, shopOpen = false, rollsLeft, onRoll, today, onSwap,
+export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onReset, owner, tab, onTab, book, ledger, rota: { night, ...rota }, shopOpen = false, rollsLeft, onRoll, today, onSwap,
   pairs, ties, atmos, mealWait, mealCost, tripWait, tripCost, onPraise, onMeal, onTrip, praiseOk, hoursOf, payOf, marketOf, onPay, lodgers = 0,
   onLodge, onGift, onStay, bossFatigue = 0, onCard }: Props) {
   const roles = ROLES[dish.id] ?? []
@@ -187,12 +188,12 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
   const hoursWord = (role: Role) => ((h) => t3(`一天 ${h} 小時（含備料與收店）；22:00–05:00 加 25%，超過 8 小時再加 25%`, `1日 ${h} 時間（仕込み・片付け込み）。22時～5時は 25% 増、8時間を超えた分も 25% 増`,
     `${h} hours a day, getting ready and closing up included; +25% from 22:00 to 05:00, +25% past eight hours`))(signedFor(role))
   const counterFull = t3('櫃台的人手滿了（收銀與掌櫃合計，同時最多坐兩位）', 'カウンターは満員（レジと番頭を合わせて、同時に 2 人まで）', 'The counter’s full (cashiers and the manager, two of them at a time)')
-  const onToday = (w: Worker) => !!hired[w.id] && worksOn(hired[w.id], today)
+  const onToday = (w: Worker) => !!hired[w.id] && worksOn(hired[w.id], night)
   // (item 1948: each of the seven nights to come, who's in and when, for the strip on each one's card)
-  const crew = people.filter((w) => hired[w.id]), weekOn = Array.from({ length: WEEK_DAYS }, (_, i) => hoursOn(crew, hired, today + i))
+  const crew = people.filter((w) => hired[w.id]), weekOn = Array.from({ length: WEEK_DAYS }, (_, i) => hoursOn(crew, hired, night + i))
   // (what tonight's come to: each one's shift at what they're paid now, raises and cuts in (item 370), the premiums in and the break out (item 1975: the rota's own, rotaPlan's nightOf;
   // it was the whole crew's hourly pay together, and twelve hours of it))
-  const tonight = nightOf(crew.map((w) => ({ id: w.id, role: w.role, wage: payOf ? payOf(w) : w.wage })), hired, today, lateBy(rota.days))
+  const tonight = nightOf(crew.map((w) => ({ id: w.id, role: w.role, wage: payOf ? payOf(w) : w.wage })), hired, night, lateBy(rota.days))
   // (taking someone on in a full job (替換): who they'd replace, chosen from those in it, the two compared side by side first (the owner's));
   // and a word as it's done
   const [swap, setSwap] = useState<{ w: Worker; out: string } | null>(null)
@@ -244,8 +245,8 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
         </div>
         <button type="button" className="panel-x" onClick={onClose} aria-label={t('關閉', '閉じる')}>×</button>
       </header>
-      {tab === 'book' ? book : tab === 'rota' ? <div className="ofc-staff"><WeekRota people={people} roles={roles} hired={hired} lang={lang} today={today} shopOpen={shopOpen} payOf={(w) => (payOf ? payOf(w) : w.wage)} {...rota} /></div> : tab === 'ledger' ? <div className="ofc-ledger ledger">{ledger}</div>
-        : tab === 'bonds' ? <div className="ofc-bonds"><Relations people={people} hired={hired} pairs={pairs} ties={ties} atmos={atmos} today={today} lang={lang}
+      {tab === 'book' ? book : tab === 'rota' ? <div className="ofc-staff"><WeekRota people={people} roles={roles} hired={hired} lang={lang} today={night} shopOpen={shopOpen} payOf={(w) => (payOf ? payOf(w) : w.wage)} {...rota} /></div> : tab === 'ledger' ? <div className="ofc-ledger ledger">{ledger}</div>
+        : tab === 'bonds' ? <div className="ofc-bonds"><Relations people={people} hired={hired} pairs={pairs} ties={ties} atmos={atmos} today={today} night={night} lang={lang}
           cash={cash} lodgers={lodgers} roleName={roleName} onGift={onGift} onStay={onStay} /></div> : (
         <div className="ofc-staff" onScroll={(e) => { e.currentTarget.querySelector('.ofc-roster-bar')?.classList.toggle('is-scrolled', e.currentTarget.scrollTop > 2) }}>
           {/* the team as it stands, a strip of seats by job (the owner's: the big cards took over half the panel): the owner, then each job's
@@ -286,7 +287,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                       const w = mine[i]
                       if (w) {
                         // (item 1666: their spirit round their face, as the owner's)
-                        const duty = dutyOf(hired[w.id], today), f = hired[w.id].fatigue
+                        const duty = dutyOf(hired[w.id], night), f = hired[w.id].fatigue
                         return (
                           <button key={i} type="button" className={`ofc-seat${spiritCls(f)}${onToday(w) ? '' : ' is-off'}`}
                             title={`${personName(w, lang)}${dot}${t('精神', '元気')} ${spiritOf(f)}${isTired(f) ? `${dot}${t('疲勞', '疲労')}` : ''}`}
@@ -481,7 +482,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                     <button type="button" className="ofc-fire" disabled={!canDismiss(shopOpen)} onClick={() => { if (canDismiss(shopOpen)) onFire(w) }}
                       title={canDismiss(shopOpen) ? undefined : t('營業中不能解雇，請先閉店', '営業中は解雇できません。先に閉店してください')}><Glyph id="dismiss" size={12} className="is-lead" />{t('解雇', '解雇')}</button>
                     {/* (items 1858, 1948: their next seven nights off the week's rota, tonight's first, along the foot of the card; to the rota to change them) */}
-                    <WeekStrip w={w} rota={hired[w.id]} on={weekOn} people={crew} today={today} lang={lang} onOpen={() => onTab('rota')} />
+                    <WeekStrip w={w} rota={hired[w.id]} on={weekOn} people={crew} today={night} lang={lang} onOpen={() => onTab('rota')} />
                   </div>
                 ))}
                 {/* (who could fill it, shown when the job's full too (the owner's: they went missing): only not hireable till a place opens) */}
@@ -560,7 +561,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                   <button type="button" aria-pressed={x.id === o.id} onClick={() => setSwap({ w, out: x.id })}>
                     <Avatar id={x.id} look={x.look} role={x.role} />
                     <span><small>{roleName(x.role)}</small>{personName(x, lang)}</span>
-                    <em>{t3(...DUTY_NAME[dutyOf(hired[x.id], today)])}</em>
+                    <em>{t3(...DUTY_NAME[dutyOf(hired[x.id], night)])}</em>
                   </button>
                 </li>
               ))}

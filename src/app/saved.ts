@@ -66,7 +66,9 @@ export type Saved = { v: number; ledger: { revenue: number; food: number; fuel: 
   tipPut?: number | null
   /** (item 1671) the save point it was written at: a new game's start or a day's end (none: an older version's, written as it went); and
    * the business days counted (game/world/shopState's SHOP.day: whose shift is on, each one's run of days) */
-  why?: SaveWhy; shopDay?: number }
+  why?: SaveWhy; shopDay?: number
+  /** (item 1948) the last business night it opened for, the calendar's (SHOP.night): which of the rota's is the next; none in an older version's, told by the clock alone */
+  shopNight?: number }
 // The game goes on between visits (item 1480, the owner's 「重新整理記錄就不Reset了」; till then a reload started everything over): what's
 // kept (GAME_KEY; item 1671: at the last save point, a new game's start or a day's end) is read back. A page brought back because its 3D
 // view was lost reads what was kept the moment it went first (game/resume, read by ui/kit/saveStore as the page loads), fresher. Nothing
@@ -105,6 +107,7 @@ export const SAVED: Saved | null = (() => {
   // (item 1671: and the business days counted, so the same shift comes in and each one's run of days goes on; an older save has none: from
   // nought, as before)
   if (typeof back?.shopDay === 'number' && Number.isFinite(back.shopDay) && back.shopDay >= 0) SHOP.day = Math.floor(back.shopDay)
+  if (typeof back?.shopNight === 'number' && Number.isFinite(back.shopNight)) SHOP.night = Math.floor(back.shopNight)
   // (and the till's drawer and coin rolls as they were (item 195): they were back to the day's float, the money in them not taken out yet
   // lost, and the float and the rolls there to be taken again)
   const drawer = drawerFrom(back?.till?.drawer)

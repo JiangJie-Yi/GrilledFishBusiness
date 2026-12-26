@@ -38,9 +38,9 @@ export const LODGERS = keep(import.meta.hot, 'LODGERS', new Set<string>())
 /** (item 696, game/companion) the owner's companion, if he has one (App keeps it from the rotas): downstairs with him while the shop's shut by
  * day, up the stair with him at night */
 export const COMPANION = keep(import.meta.hot, 'COMPANION', { id: null as string | null, down: false })
-export const SHOP = keep(import.meta.hot, 'SHOP', { closing: false, leaving: false, openedAt: -1e9, day: 0, walking: new Set<string>(), inRoom: 0, toFetch: 0, counted: false, hurry: false, open: false, sipAt: -1e9, drawnAt: -1e9, late: -1, owed: 0, callers: 0, few: false })
-/** the business day whose shift is on (game/shifts): the one open (once counted), or the one coming; the same number either side of the
- * opening, so nobody's swapped for a frame as the shop opens */
+export const SHOP = keep(import.meta.hot, 'SHOP', { closing: false, leaving: false, openedAt: -1e9, day: 0, night: -1, walking: new Set<string>(), inRoom: 0, toFetch: 0, counted: false, hurry: false, open: false, sipAt: -1e9, drawnAt: -1e9, late: -1, owed: 0, callers: 0, few: false })
+/** the business day by the count of those opened: the one open (once counted), or the one coming; the same number either side of the opening. (Item 1948: whose shift it is goes by the
+ * calendar's, app/core/rotaDay: this count's behind it by every night gone by with the shop shut) */
 export const dutyDay = (open: boolean) => (open && SHOP.counted ? SHOP.day : SHOP.day + 1)
 /** (item 1468, the owner's 「記得要當天上班才會支薪」) each one's pay on the business day `day` (SHOP.day's) so far, as App pays it (game/hours'
  * tallyPay): the closing sheet's who was in and for how long */

@@ -158,9 +158,9 @@ feature('進貨歸掌櫃：缺貨時他叫貨，貨到了他點貨，倉儲搬�
     })
     // (item 1975: a shift of eight hours each: who's on which)
     and('開店時說清楚今晚哪一班幾個人，沒有人的那班不說', () => {
-      expect(UI.zh.autoShifts({ early: 2, mid: 1, late: 2, all: 1 }, '王大明')).toBe('王大明：今晚早班 2 位、中班 1 位、晚班 2 位、整晚 1 位，忙完輪流休息')
-      expect(UI.zh.autoShifts({ early: 2, mid: 0, late: 2, all: 0 })).toBe('掌櫃：今晚早班 2 位、晚班 2 位，忙完輪流休息')
-      expect(UI.ja.autoShifts({ early: 2, mid: 1, late: 2, all: 0 })).toBe('番頭：今夜は早番 2 名、中番 1 名、遅番 2 名。山を越えたら交代で休憩です')
+      expect(UI.zh.autoShifts({ early: 2, mid: 1, late: 2, all: 1 }, '王大明')).toBe('王大明：今晚早班 2 位、中班 1 位、晚班 2 位、整晚 1 位，尖峰過後輪流休息')
+      expect(UI.zh.autoShifts({ early: 2, mid: 0, late: 2, all: 0 })).toBe('掌櫃：今晚早班 2 位、晚班 2 位，尖峰過後輪流休息')
+      expect(UI.ja.autoShifts({ early: 2, mid: 1, late: 2, all: 0 })).toBe('番頭：今夜は早番 2 名、中番 1 名、遅番 2 名。ピークのあと、交代で休憩です')
       expect(UI.en.autoShifts({ early: 2, mid: 1, late: 2, all: 1 }, 'Ken')).toMatch(/^Ken: tonight 2 early, 1 in the middle, 2 late, 1 all night/)
     })
   })

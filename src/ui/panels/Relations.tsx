@@ -104,8 +104,10 @@ const bubble = (x: number, y: number) => (
   </g>
 )
 
-export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang, cash = 0, lodgers = 0, roleName = (r) => r, onGift, onStay }: {
-  people: Worker[]; hired: Record<string, Rota>; pairs: Record<string, number>; atmos: number; today: number; lang: Lang
+export function Relations({ people, hired, pairs, ties = {}, atmos, today, night, lang, cash = 0, lodgers = 0, roleName = (r) => r, onGift, onStay }: {
+  people: Worker[]; hired: Record<string, Rota>; pairs: Record<string, number>; atmos: number; lang: Lang
+  /** the business day by the count of them (a gift a day, a week's scoldings), and which of the rota's nights is tonight's (item 1948: the calendar's) */
+  today: number; night: number
   /** (item 1684) what's between each pair beyond their bond: going out, at odds (game/staff/romance) */
   ties?: Ties
   /** (item 696) the cash in hand (a gift's paid from it), how many live upstairs, each job's name; a gift given, her asking answered */
@@ -128,7 +130,7 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
     const a = -Math.PI / 2 + (2 * Math.PI * k) / Math.max(1, staff.length)
     return { x: MID + Math.cos(a) * RING, y: MID + Math.sin(a) * RING }
   }
-  const spots = staff.map((w, k) => ({ w, ...at(k), on: worksOn(hired[w.id], today), bond: bondOf(hired[w.id].bond) }))
+  const spots = staff.map((w, k) => ({ w, ...at(k), on: worksOn(hired[w.id], night), bond: bondOf(hired[w.id].bond) }))
   const words = [t3('冷淡', 'ぎすぎす', 'Cold'), t3('生硬', 'ぎこちない', 'Stiff'), t3('普通', 'ふつう', 'As usual'), t3('融洽', 'なごやか', 'Good'), t3('熱絡', 'にぎやか', 'Warm')]
   const nm = (x: { zh: string; ja: string; en: string }) => t3(x.zh, x.ja, x.en)
   const colon = lang === 'en' ? ': ' : '：'
@@ -144,7 +146,7 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
           <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
             {/* (between each two of them, fine; only those who can be on the same day: a pair on different shifts never works together) */}
             {/* (item 1684: and two living upstairs, under one roof whatever their shifts; a couple's a solid rose, broken at odds) */}
-            {spots.flatMap((a, i) => spots.slice(i + 1).filter((b) => everTogether(hired[a.w.id], hired[b.w.id], today) || (hired[a.w.id].lives && hired[b.w.id].lives)
+            {spots.flatMap((a, i) => spots.slice(i + 1).filter((b) => everTogether(hired[a.w.id], hired[b.w.id], night) || (hired[a.w.id].lives && hired[b.w.id].lives)
               || !!ties[pairKey(a.w.id, b.w.id)]?.s).map((b) => {
               const k = pairKey(a.w.id, b.w.id), v = pairNow(pairs, a.w.id, b.w.id, natureOf(a.w), natureOf(b.w)), s = ties[k]?.s
               // (item 1969: the one picked's lines over the rest)
@@ -210,7 +212,7 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
                 <small>{roleName(sel.role)}・{sel.look.female ? t3('女', '女性', 'F') : t3('男', '男性', 'M')}・{sel.years}{t3('歲', '歳', ' yrs')}<NatureTag w={sel} lang={lang} /><CharmTag w={sel} lang={lang} /></small>
               </span>
               <span className="rel-chips">
-                <em className={worksOn(r, today) ? 'is-on' : ''}>{worksOn(r, today) ? t3('今天上班', '今日は出勤', 'On today') : t3('今天休息', '今日は休み', 'Off today')}</em>
+                <em className={worksOn(r, night) ? 'is-on' : ''}>{worksOn(r, night) ? t3('今天上班', '今日は出勤', 'On today') : t3('今天休息', '今日は休み', 'Off today')}</em>
                 {r.lives && <em className="is-dorm">{t3('住二樓', '二階住まい', 'Lives in')}</em>}
                 {r.companion && <em className="is-mate">{t3('陪伴', '付き添い', 'Companion')}</em>}
                 {/* (item 1684: going out with one of the others, or at odds with them) */}

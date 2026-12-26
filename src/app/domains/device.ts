@@ -128,7 +128,7 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
   // reload), and the business days counted (item 1671: whose shift is on))
   const resumeRef = useRef<() => Omit<Saved, 'v'>>(() => saveRef.current)
   resumeRef.current = () => ({ ...saveRef.current, menuBy, menuMended: true, payMended: true, clock: getClock(), lang, candidates: CANDIDATES, rolls, till: { drawer: TILL_CASH.drawer, safe: TILL_CASH.box.safe + TILL_CASH.box.bag },
-    auto, served: days, open: ai, tipPut, shopDay: SHOP.day })
+    auto, served: days, open: ai, tipPut, shopDay: SHOP.day, shopNight: SHOP.night })
   // (item 1671, the owner's 「遊戲進度的依照會一照前一天的結束來做存儲，也就是實際打烊盈餘結算後會做存儲」: the progress written at the save points
   // only (game/system/savePoint, ui/kit/saveStore): the game's own with the parts held here, the day sheets, the reviews, the meter, the
   // owner's tiredness (the drinks, the tissues, the sake tasted, the candle are their own modules'); all of them together, never as it goes

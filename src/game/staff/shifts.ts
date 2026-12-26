@@ -117,9 +117,9 @@ export type Rota = { fatigue: number; shift?: Shift; week?: Duty[]; own?: boolea
  * night, day: the day's own ups and downs together), by how much, the gift if it was one */
 export type BondNote = { d: number; k: string; v: number; g?: string }
 
-/** at opening on business day `day`: those working it count it to their run (a day missed, a run of one again), those off rest it all */
-export function openDay(r: Rota, day: number): Rota {
-  if (!worksOn(r, day)) return { ...r, streak: 0, floor: 0 }
+/** at opening on business day `day`, the rota's `night` (the calendar's: rotaView's rotaNight): those working it count it to their run (a day missed, a run of one again), those off rest it all */
+export function openDay(r: Rota, day: number, night = day): Rota {
+  if (!worksOn(r, night)) return { ...r, streak: 0, floor: 0 }
   const streak = r.last === day - 1 ? (r.streak ?? 0) + 1 : 1
   return { ...r, streak, last: day }
 }

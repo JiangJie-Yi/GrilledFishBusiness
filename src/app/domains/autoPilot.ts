@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from 'react'
 import { BANKRUPT_AT, warningsDue, bankrupt, restockOrder, autoOpeningOrder, fairPrice, hasFood, stockBudget } from '@/game/money/economy'
 import { marketDay, pricesOn } from '@/game/money/market'
 import { tl, UI, type Lang } from '@/data/i18n'
+import { rotaDay } from '@/app/core/rotaDay'
 import { dutyDay, SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW, SENT_HOME, workedToday } from '@/game/world/shopState'
 import { usePanelSound, boxesSound } from '@/ui/kit/uiSound'
 import { LAST_ORDER, CLOSE_HOME, CLOSE_DORM, NIGHT_OFF_CALL } from '@/data/commuteLines'
@@ -447,7 +448,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       const c = getClock(), nowM = c.day * 1440 + c.minute
       if (!SHOP.counted || SHOP.inRoom + BENCH.ids.length > EARLY_FEW) quietFrom.current = null
       else quietFrom.current ??= nowM
-      const crewOf = handsOf(CANDIDATES[d.id] ?? [], mine), till = quietFrom.current === null ? null : hoursOn(crewOf, mine, dutyDay(true))
+      const crewOf = handsOf(CANDIDATES[d.id] ?? [], mine), till = quietFrom.current === null ? null : hoursOn(crewOf, mine, rotaDay(true))
       const goes = !till || quietFrom.current === null ? null : earlyOff({ minute: c.minute, quiet: nowM - quietFrom.current,
         crew: crewOf.filter((w) => ON_DUTY.in.has(w.id) && !ON_DUTY.out.has(w.id) && !SHOP.walking.has(w.id)).map((w) => ({ id: w.id, role: w.role, to: till.get(w.id)?.[1] })) })
       if (goes) {
@@ -493,7 +494,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       // (item 1858, the owner's 「精打細算一些」: by how many customers each of the next seven nights is likely to bring (game/staff/rotaPlan), as the rota's page has it, the
       // cells the player's put down there by hand left as they are; before it, everyone in on their shift's days, whatever the night)
       // (once a day for the same people and the same cells of the player's: a place nobody's left for would have it made out over and over, nothing else ever come to)
-      const from = dutyDay(false), of = handsOf(CANDIDATES[d.id] ?? [], mine), key = [from, ...of.map((w) => w.id + (mine[w.id].own ?? []).map(Number).join(''))].join()
+      const from = rotaDay(false), of = handsOf(CANDIDATES[d.id] ?? [], mine), key = [from, ...of.map((w) => w.id + (mine[w.id].own ?? []).map(Number).join(''))].join()
       const plan = rotaMade.current === key ? null : weekPlanned(mine, of, dayLogNow.current, from, (day) => weatherOf(day).sky, { hold: true })
       rotaMade.current = key
       if (plan && of.some((w) => !mine[w.id].week || weekFrom(mine[w.id], from).some((x, s) => x !== plan[w.id].week?.[s]))) {
@@ -577,7 +578,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       setAi(true)
       say(T.autoOpen(autoK(), who))
       // (item 1469: and the night's shifts, how many on each: the second server not here yet isn't someone not come in; item 1975: the eight hour ones on the rota, whoever's job)
-      const tonight = dutyDay(true), n = { early: 0, mid: 0, late: 0, all: 0 }
+      const tonight = rotaDay(true), n = { early: 0, mid: 0, late: 0, all: 0 }
       for (const w of staffOf(d.id)) { const duty = dutyOf(mine[w.id], tonight); if (duty !== 'off') n[duty]++ }
       if (n.early + n.mid + n.late) say(T.autoShifts(n, who))
     }
