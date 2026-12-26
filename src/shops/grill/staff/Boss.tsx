@@ -35,7 +35,8 @@ import { STAIR_GAIT, STAIR_LOAD, bounceLeft, type StairGait } from '@/game/staff
 import { STEPS_BOB, overTread, shadeSize } from '@/game/staff/doorSteps'
 import { notchStepY, type NotchStep } from '@/game/staff/notchStep'
 import { OWN_EYES, firstDt, ownPace, ownTurn, spinOf } from '@/game/staff/setOff'
-import { RUN_FROM, bobOf, footLift, gaitStep, newGait, rockOf, squashOf } from '@/game/staff/bossGait'
+import { LEANT, RUN_FROM, WALK_SPEED, bobOf, footLift, gaitStep, handSwing, newGait, rockOf, squashOf, type Gait } from '@/game/staff/bossGait'
+import { OnTread } from '@/scene/people/tread'
 import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { chewFace, emptyMouth, jawAt, TASTE_S, type ChewFace, type Jaw } from '@/game/guests/chew'
@@ -608,7 +609,6 @@ const BOSS_NOW = { act: '', t: 0, dirt: 0, used: false, bed: false, face: '' }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bossNow: BOSS_NOW })
 /** (item 1347) how far up his stretch has his hands, this far into the beat (0 as they hang .. 1 over his head) */
 const stretchUp = (t: number) => THREE.MathUtils.smoothstep(t, STRETCH.up[0], STRETCH.up[1]) * (1 - THREE.MathUtils.smoothstep(t, STRETCH.down[0], STRETCH.down[1]))
-const WALK_SPEED = 0.9
 /** (item 1244) how long a walk of his this long takes on the clock (its minutes): he walks on the scene's time, which runs at the game's
  * speed as the clock does (scene/render/FramePacer), a second of it a minute of the clock's at any speed (so not times the speed: at ×4 he'd
  * have been at the bath 50 of its minutes before his turn, and soaked an hour) */
@@ -2007,6 +2007,16 @@ export function layOwnerAct(model: THREE.Object3D) {
   if (P.handR) layHand(A.p, P.handR, 1, REST.R)
   if (P.handL) layHand(A.p, P.handL, -1, REST.L)
 }
+/** (item 1963) his walk on a copy of him stood at rest: his waddle by `g`, leant into it and his hands swinging, as his own figure has it (Boss's frame); but
+ * his rock from side to side (rockOf), which goes on after what he's acting out */
+function layGait(model: THREE.Object3D, g: Gait) {
+  const P = actParts(model), run = g.run > 0.5, low = squashOf(g)
+  model.scale.x *= 1 + low; model.scale.y *= 1 - low; model.scale.z *= 1 + low
+  model.rotation.x = LEANT[run ? 1 : 0] * g.walk
+  model.position.y = Math.max(bobOf(g), footLift(model.rotation.x, rockOf(g), model.scale.x, model.scale.y))
+  if (P.handR) { handSwing(P.handR.position, g, 1, run); P.handR.position.multiplyScalar(g.walk) }
+  if (P.handL) { handSwing(P.handL.position, g, -1, run); P.handL.position.multiplyScalar(g.walk) }
+}
 /** (item 1829) the acting `a` laid over a copy of him (`model`, BossModel's) as he's posed this frame: his body, his hands, his head with his moustache */
 export function layOwnerActing(model: THREE.Object3D, a: Acting) {
   const P = actParts(model), n = P.head?.userData.nod as { neck: number[] } | undefined
@@ -2328,6 +2338,8 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting, join
   // (the face asked for, a blink every few seconds over it, and a squash and stretch as it changes (the viewer's buttons))
   const t0 = useRef({ face, at: -1e9 })
   const life = useRef<FaceLife | null>(null), faceT = useRef(0)
+  /** (item 1963) the floor going by under him on the viewer's stand, and where he is in his step on it */
+  const tread = useContext(OnTread), gait = useRef(newGait())
   const stood = useRef<({ o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion } | null)[] | null>(null)
   useFrame(({ clock, camera }, dt) => {
     const T = clock.elapsedTime
@@ -2378,7 +2390,10 @@ export function BossModel({ face = 'idle', faceOf, waistFan, bedOf, acting, join
       P.handR?.position.set(0, 0, 0)
       if (P.tache) { P.tache.position.z = P.tacheZ; P.tache.rotation.x = 0 }
       nodHead(P.head, undefined, 0)
+      const g = gait.current
+      if (tread) { const v = tread.v / tread.size, d = Math.min(dt, 0.1); gaitStep(g, v * d, v, d); layGait(obj, g) }
       layOwnerAct(obj)
+      if (tread) obj.rotation.z += rockOf(g)
     }
     // (item 1568: his tenugui off in his nightwear (upstairs after his bath, asleep up there), his hair over his crown then)
     const hw = obj.userData.headWear as { band?: THREE.Object3D; hair?: THREE.Object3D } | undefined
@@ -5849,7 +5864,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // over the door's steps as upright without it, called in before he's got to it: leant in, his front's in the step before him)
     const reach = bedOn ? tableLeanOf(ct, bd.phase) : 0, plateIn = bedOn && ((!!ct?.has && (bd.phase === 'toCat' || bd.phase === 'back')) || onSteps > 0)
     // (item 1561: reaching for a piece with his fan on its way, no further than FAN_LEAN: its ways are in his frame)
-    const lean0 = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN + payLean.current * PAY_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : futonIn ? (run ? CARRY_RUN_LEAN : CARRY_LEAN) : run ? 0.26 : 0.09) : act === 'hold' ? (fs.move ? Math.min(OWNER_GRILL.lean, FAN_LEAN) : OWNER_GRILL.lean) : act === 'fan' ? 0.11 : act === 'dab' ? OWNER_GRILL.dabLean : act === 'pierce' ? 0.14 : act === 'wipe' ? 0.12 : act === 'phone' || act === 'book' ? 0.1 : act === 'stretch' ? STRETCH.lean * stretchUp(s.t) : 0
+    const lean0 = bedOn && bd.phase === 'till' ? tillLean.current : sat && !carry.current?.on ? SIT_LEAN + payLean.current * PAY_LEAN : reach > 0 ? reach : moving ? (plateIn ? PLATE_WALK_LEAN : futonIn ? (run ? CARRY_RUN_LEAN : CARRY_LEAN) : LEANT[run ? 1 : 0]) : act === 'hold' ? (fs.move ? Math.min(OWNER_GRILL.lean, FAN_LEAN) : OWNER_GRILL.lean) : act === 'fan' ? 0.11 : act === 'dab' ? OWNER_GRILL.dabLean : act === 'pierce' ? 0.14 : act === 'wipe' ? 0.12 : act === 'phone' || act === 'book' ? 0.1 : act === 'stretch' ? STRETCH.lean * stretchUp(s.t) : 0
     // (item 1366: his futon in his arms up the stair: leant back with it as the stair rises under it (STAIR_LOAD), it over the treads before
     // him; that much where he is on it, not eased after: eased, he was leant back too little coming onto the stair, its far end lower, and
     // the more so hurrying)
@@ -6196,9 +6211,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       nod = tieHands(bd.t / tieS(!!bd.rush), R, L)
     } else if (moving) {
       // (swinging, opposite each other, forward and back with each step, a little up as they come forward)
-      const sw = Math.sin(gait.ph) * (run ? 0.13 : 0.08)
-      R.set(0, Math.max(0, sw) * 0.6 + (run ? 0.05 : 0), sw)
-      L.set(0, Math.max(0, -sw) * 0.6 + (run ? 0.05 : 0), -sw)
+      handSwing(R, gait, 1, run)
+      handSwing(L, gait, -1, run)
       hang = true
     } else if (act === 'tongs' || (act === 'idle' && ACTS_NOW.duty && (acts.rushed || rest))) {
       // (both hands out in front, the tongs in the right. Item 1829: as he waits, what's on the fire turned by the turn itself (Roasting's

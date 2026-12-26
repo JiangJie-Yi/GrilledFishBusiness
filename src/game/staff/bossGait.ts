@@ -10,8 +10,12 @@
 const STEPS = [3.4, 2.6] as const, BOB = [0.035, 0.055] as const, ROCK = [0.09, 0.13] as const
 /** how much of his height he's squashed by as he comes down on each */
 const SQUASH = 0.04
-/** faster than this (units a second) he runs */
-export const RUN_FROM = 1
+/** how fast he walks (units a second); faster than `RUN_FROM` he runs */
+export const WALK_SPEED = 0.9, RUN_FROM = 1
+/** how far he's leant into his walk and his run (radians); how far his hands swing in each, that much of it up as they come forward, and held that much higher
+ * running */
+export const LEANT = [0.09, 0.26] as const
+const SWING = [0.08, 0.13] as const, SWING_UP = 0.6, RUN_UP = 0.05
 /** from this fast on it's the whole of his waddle, slower less of it (the staff's 0.6 of the world's a second); how quickly it comes and goes (a
  * second, theirs too: in the frame he stops he comes down 0.8 cm at the most walking, 1.2 running, about what he does in any frame going along) */
 const FULL = 0.36, EASE = 8
@@ -32,6 +36,11 @@ export function gaitStep(g: Gait, went: number, speed: number, dt: number) {
 export const bobOf = (g: Gait) => Math.abs(Math.sin(g.ph)) * of(BOB, g) * g.walk
 /** how far he's rocked to a side (radians) */
 export const rockOf = (g: Gait) => Math.sin(g.ph) * of(ROCK, g) * g.walk
+/** where his hand's swung to by it, from as it hangs: `side` 1 his +x one, -1 the other */
+export function handSwing(out: { set: (x: number, y: number, z: number) => unknown }, g: Gait, side: 1 | -1, run: boolean) {
+  const on = side * Math.sin(g.ph) * SWING[run ? 1 : 0]
+  out.set(0, Math.max(0, on) * SWING_UP + (run ? RUN_UP : 0), on)
+}
 /** how much of his height he's squashed by */
 export const squashOf = (g: Gait) => Math.abs(Math.cos(g.ph)) * SQUASH * g.walk
 
