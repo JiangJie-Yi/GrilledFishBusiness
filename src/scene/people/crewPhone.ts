@@ -83,8 +83,8 @@ export function newCrewPhoneAt(): CrewPhoneAt {
 }
 
 const ez = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k) }
-/** where they are with it this frame: `dt` s of the game's on, if theirs is the figure that's drawn (`shown`); what else there is for them to be at. Whether it's in their hands */
-export function phoneStep(H: CrewPhoneAt, id: string, dt: number, shown: boolean, now: { idle: boolean; free: boolean; owner: number; wanted: boolean; awake: boolean }): boolean {
+/** where they are with it this frame: `dt` s of the game's on, if theirs is the figure that's drawn (`shown`); what else there is for them to be at; `body` where they are, for its buzz (theirs has its glass in their hand). Whether it's in their hands */
+export function phoneStep(H: CrewPhoneAt, id: string, dt: number, shown: boolean, now: { idle: boolean; free: boolean; owner: number; wanted: boolean; awake: boolean }, body: THREE.Object3D = H.glass): boolean {
   // (the till's phone taken up: what's done with it is the till's to say (shops/grill/till/phoneHands), their own away meanwhile)
   if (shown && LAID.who === id) {
     if (CREW_PHONE.has(id)) CREW_PHONE.delete(id)
@@ -103,7 +103,7 @@ export function phoneStep(H: CrewPhoneAt, id: string, dt: number, shown: boolean
     if (e.who !== undefined) s.who = e.who
     if (import.meta.env?.DEV) Object.assign(s, (globalThis as { __phoneSpan?: Partial<PhoneSpan> }).__phoneSpan)
     phoneFlows(H.flow, s, phoneDoes(s, e.seed, H.does), dt)
-    if (H.does.rings) phoneBuzz(H.glass, s.app === 'call')
+    if (H.does.rings) phoneBuzz(body, s.app === 'call')
     H.k = Math.min(1, H.k + dt / 0.12)
     return true
   }

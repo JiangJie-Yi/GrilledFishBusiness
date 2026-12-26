@@ -5,13 +5,14 @@
 // whoever's sat there goes as anyone's at their own phone does (game/people/phoneActs, scene/people/phoneHold), their figure having it in hand (crewPhone's LAID).
 import * as THREE from 'three'
 import { BUSY, BUSY_TAKEN_AT, busyAt, newBusyNow } from '@/game/guests/busyCall'
-import { newPhoneNow, phoneAt, phoneEnd, tillCall } from '@/game/guests/phoneOrders'
+import { keyedAt, newKeyedNow, newPhoneNow, phoneAt, phoneEnd, tillCall } from '@/game/guests/phoneOrders'
 import type { CounterSeat } from '@/game/staff/counterCrew'
 import { PAY_HANDS, TILL_STATE } from '@/shops/grill/bar'
 import { LAID } from '@/scene/people/crewPhone'
 import { figuresOf, shownOf } from '@/shops/grill/staff/staffFigures'
 import { PAYING, STOOL_HANDS } from './paying'
 import { PHONE, type AtPhone } from './phoneState'
+import { glassSound } from './tillSounds'
 
 /** where it lies (its piece's place), and the phone itself, moved off there in a hand */
 export const PHONE_OBJ = { lie: null as THREE.Object3D | null, it: null as THREE.Object3D | null }
@@ -70,9 +71,16 @@ function headOf(scene: THREE.Object3D, who: string) {
 }
 const MARKS = new Map<string, THREE.Object3D>()
 
+/** (item 1954) the free hand's `i`th touch of a call's order (`sends`: the one that sends it in), `up` off it (0..1), into `out` (the till's frame): the register's to say, by the seat */
+export type CallKeys = (seat: CounterSeat, i: number, sends: boolean, up: number, whose: number, out: THREE.Vector3) => void
+const KEYED = newKeyedNow(), KEY_A = new V3(), KEY_B = new V3()
+/** up over the register's front to its keys and back, from the marble */
+const KEYS_BY = [0.15, 0.36, 0.45] as const
+/** the last touch heard: whose, which */
+const KEYED_LAST = { id: 0, i: -1 }
 type Seats = Record<CounterSeat, { readonly mark: string; readonly ready: readonly [number, number, number]; readonly other: readonly [number, number, number] }>
 /** `turned`: how far each of the two's turned from how their seat is with nothing to do */
-export function phoneHands(scene: THREE.Object3D, root: THREE.Object3D, top: number, seats: Seats, turned: (seat: CounterSeat) => number) {
+export function phoneHands(scene: THREE.Object3D, root: THREE.Object3D, top: number, seats: Seats, turned: (seat: CounterSeat) => number, keys: CallKeys) {
   const a = PHONE.at, r = PHONE.ring, { lie, it } = PHONE_OBJ
   PAY_HANDS.arm = STOOL_HANDS.arm = 0
   LAID.who = ''
@@ -95,9 +103,22 @@ export function phoneHands(scene: THREE.Object3D, root: THREE.Object3D, top: num
     const d = tillCall(a.t, LAID.span, LAID.does), free = FREE[a.seat]
     LAID.lie = lie; LAID.it = it; LAID.who = a.who
     root.localToWorld(hands.right.copy(JOB.from).lerp(ready, smooth(0, 0.8, a.t)))
-    root.localToWorld(hands.left.set(free[0], top + free[1], free[2]))
+    W.at.set(free[0], top + free[1], free[2])
+    // (what they'd like, keyed in as it's heard: nothing of it to be had, nothing to key)
+    const got = PHONE.got?.id === r.id ? PHONE.got.dishes.length : 0, K = got ? keyedAt(a.t, got, KEYED) : null
+    if (K && K.reach > 0) {
+      const i = Math.floor(K.at), f = K.at - i
+      keys(a.seat, i, i === K.n, 1 - K.down, r.id, KEY_A)
+      if (f > 0) KEY_A.lerp((keys(a.seat, i + 1, i + 1 === K.n, 1 - K.down, r.id, KEY_B), KEY_B), f)
+      const e = K.reach
+      if (a.seat === 'stool') W.at.lerp(KEY_A, e)
+      else W.at.multiplyScalar((1 - e) * (1 - e)).addScaledVector(W.mid.set(KEYS_BY[0], top + KEYS_BY[1], KEYS_BY[2]), 2 * e * (1 - e)).addScaledVector(KEY_A, e * e)
+      const now = Math.round(K.at)
+      if (K.down > 0.8 && (KEYED_LAST.id !== r.id || KEYED_LAST.i !== now)) { KEYED_LAST.id = r.id; KEYED_LAST.i = now; glassSound(lie.getWorldPosition(W.v)) }
+    }
+    root.localToWorld(hands.left.copy(W.at))
     hands.on = true
-    hands.arm = d.hand
+    hands.arm = Math.max(d.hand, K?.reach ?? 0)
     root.getWorldQuaternion(W.qr)
     lie.updateWorldMatrix(true, false)
     root.worldToLocal(lie.getWorldPosition(W.p0))

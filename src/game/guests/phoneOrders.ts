@@ -31,6 +31,25 @@ export const phoneEnd = (by: 'call' | 'app') => (by === 'app' ? TAP_END : CALL_E
 export const TAKEN_AT = { app: TAP.out + TAP.press * 0.5, call: EAR + CALL.hello } as const
 export const HELLO_AT = EAR + 0.05, BACK_AT = EAR + CALL.hello + CALL.hear
 const ease = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
+/** when its ticket's sent in to the kitchen's printer, from the greeting said (s) */
+export const SENT_S = CALL.hear + 0.8
+/**
+ * (item 1954) A call's order keyed in as it's heard, by the hand that isn't at the phone (at the tablet, or the register: whichever they're sat at): out over it as the caller
+ * begins, a touch for each dish and one more that sends it in, the kitchen's printer going as that's pressed; back before them by the time it's rung off. `at` which touch it's at
+ * (between two, on its way), `n` the one that sends it, `down` on it
+ */
+export type KeyedNow = { reach: number; at: number; down: number; n: number }
+export const newKeyedNow = (): KeyedNow => ({ reach: 0, at: 0, down: 0, n: 1 })
+const KEYED = { from: EAR + CALL.hello + 0.45, sent: EAR + CALL.hello + SENT_S, out: 0.42, stay: 0.14, back: 0.45, most: 4 } as const
+export function keyedAt(t: number, dishes: number, now: KeyedNow): KeyedNow {
+  const n = (now.n = Math.min(KEYED.most, Math.max(1, dishes))), step = (KEYED.sent - KEYED.from) / n
+  const x = Math.min(n, Math.max(0, (t - KEYED.from) / step)), i = Math.min(n - 1, Math.floor(x))
+  now.at = i + ease(0.15, 0.85, x - i)
+  const by = Math.abs(t - KEYED.from - Math.min(n, Math.max(0, Math.round((t - KEYED.from) / step))) * step)
+  now.down = 1 - ease(0.02, 0.1, by)
+  now.reach = ease(KEYED.from - KEYED.out, KEYED.from - 0.05, t) * (1 - ease(KEYED.sent + KEYED.stay, KEYED.sent + KEYED.stay + KEYED.back, t))
+  return now
+}
 /** where their hand is: how far out to the phone as it lies (`reach`), down on its glass (`press`) and drawn back off it as they read it (`clear`), the phone in it
  * (`held`) and how far up to the ear (`up`) */
 export type PhoneNow = { reach: number; press: number; clear: number; held: boolean; up: number; done: boolean }

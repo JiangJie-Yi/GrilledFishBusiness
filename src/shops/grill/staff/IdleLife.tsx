@@ -138,10 +138,10 @@ function goOn(ms: number) {
   const l = k.lines[k.i] ?? (k.i === k.lines.length ? k.end : null), first = k.i % 2 === 0, by = first ? k.a : k.b, to = first ? k.b : k.a, me = first ? A : B, them = first ? B : A
   if (!l) { over(k.a, A); over(k.b, B); S.talk = null; S.talked = ms; return }
   const text = say3(l), said = sayOver(by, text, 0, 1500), out = said.after + typedMs(text, crewPace(by), crewBreath(by))
-  // (of what's on: both up at it as it's said; then to each other)
-  const p = DOZE_SEEN.get(by), q = DOZE_SEEN.get(to), tv = k.topic !== 'small' && k.topic !== 'affairs' && k.i === 0 && DOOR_TV.on
+  // (of what's on: both up at it as it's said; the other answers with their eyes still on it, looked at now; the end of it to each other)
+  const p = DOZE_SEEN.get(by), q = DOZE_SEEN.get(to), tv = k.topic !== 'small' && k.topic !== 'affairs' && k.i === 0 && DOOR_TV.on, still = k.topic !== 'small' && k.topic !== 'affairs' && k.i === 1 && DOOR_TV.on
   if (tv) { look(me, by, DOOR_TV, out + 700, ms); look(them, to, DOOR_TV, out * 0.8, ms) } else {
-    if (q) look(me, by, q, out + 1600, ms)
+    if (still) look(me, by, DOOR_TV, out + 300, ms); else if (q) look(me, by, q, out + 1600, ms)
     if (p) look(them, to, p, out + 1600, ms)
   }
   // (the joke's at the end of it: they laugh at it, those who get on)

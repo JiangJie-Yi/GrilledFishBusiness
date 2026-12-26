@@ -6225,7 +6225,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       cn.len = cn.call ? callLen(cn.call, 'out') : SELF_GRILL.phone ? 90 : ph.len
       CREW_PHONE.set('owner', { seed, at: 0, len: cn.len, habit: 'news', own: true, reads: !cn.call, call: cn.call ? 'out' : undefined, who: CALLED.market })
     } else if (act !== 'phone') CREW_PHONE.delete('owner')
-    const phoning = phoneStep(cell, 'owner', dt, true, HIS_OWN_TIME)
+    const phoning = phoneStep(cell, 'owner', dt, true, HIS_OWN_TIME, b)
     if (phoning && cn.call && act === 'phone' && cell.span.n !== cn.beat) {
       cn.beat = cell.span.n
       const b = cell.span.beat, l = b === 'hello' ? cn.call.hello : b === 'bye' ? cn.call.bye : b === 'talk' ? cn.call.says[cn.line++] ?? CALL_MORE[deal(cn.more, CALL_MORE.length, Math.random)] : null

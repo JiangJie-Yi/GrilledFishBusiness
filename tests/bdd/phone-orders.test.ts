@@ -5,7 +5,7 @@ import { PLATFORMS, platformOf } from '@/data/platforms'
 import { PACK_MIN, RIDER_SHARE } from '@/game/guests/takeout'
 import { PACK_BY, takesOrder } from '@/game/guests/lastOrders'
 import {
-  AHEAD_MIN, ANSWER_S, answers, BACK_AT, CALL_ABOUT, CALL_SHARE, dishCount, fetchedAt, hasCome, HELLO_AT, marked, newPhoneNow, orderBy, phoneAt, phoneEnd, PHONE_KEEPS, phoneTally, PREP_MIN, readyIn, RIDE, rungIn, RING_S, stateAs, TAKEN_AT,
+  AHEAD_MIN, ANSWER_S, answers, BACK_AT, CALL_ABOUT, CALL_SHARE, dishCount, fetchedAt, hasCome, HELLO_AT, keyedAt, marked, newKeyedNow, newPhoneNow, orderBy, phoneAt, phoneEnd, PHONE_KEEPS, phoneTally, PREP_MIN, readyIn, RIDE, rungIn, RING_S, SENT_S, stateAs, TAKEN_AT,
   type PhoneOrder,
 } from '@/game/guests/phoneOrders'
 
@@ -46,6 +46,20 @@ feature('收銀台的接單手機（第 1403 項）', () => {
       for (const t of [HELLO_AT, TAKEN_AT.call, BACK_AT]) expect(phoneAt('call', t, newPhoneNow()).up).toBeGreaterThan(0.98)
     })
     and('放下以後手才離開', (w) => { expect(w.all.filter((n: { t: number; reach: number }) => n.reach < 1).every((n: { up: number; held: boolean }) => n.up === 0 && !n.held)).toBe(true) })
+  })
+  scenario('邊聽邊把點的菜按進去：一道按一下，最後一下送進廚房（第 1954 項）', ({ given, then, and, but }) => {
+    given('點一到四道的電話', (w) => {
+      w.calls = [1, 2, 3, 4].map((n) => {
+        const all = many(4000, (r) => ({ t: r * phoneEnd('call'), ...keyedAt(r * phoneEnd('call'), n, newKeyedNow()) })) as { t: number; reach: number; at: number; down: number }[]
+        return { n, all, downs: all.filter((x, i) => i > 0 && x.reach > 0.5 && x.down > 0.95 && all[i - 1].down <= 0.95) }
+      })
+    })
+    then('按的次數是幾道菜再加送出的那一下', (w) => { for (const c of w.calls) expect(c.downs.length).toBe(c.n + 1) })
+    and('每一下都停在一個鍵上', (w) => { for (const c of w.calls) c.downs.forEach((d: { at: number }, i: number) => expect(Math.abs(d.at - i)).toBeLessThan(0.05)) })
+    and('最後那一下就是單子送進廚房的時候', (w) => { for (const c of w.calls) expect(Math.abs(c.downs.at(-1).t - (TAKEN_AT.call + SENT_S))).toBeLessThan(0.08) })
+    but('對方還沒開口不按，掛電話前手已經收回來', (w) => {
+      for (const c of w.calls) for (const x of c.all) if (x.reach > 0) { expect(x.t).toBeGreaterThan(TAKEN_AT.call); expect(phoneAt('call', x.t, newPhoneNow()).up).toBe(1) }
+    })
   })
   scenario('告訴對方幾分鐘後好：照最慢的那道菜，湊成五分鐘', ({ then, and }) => {
     then(`烤 22 分鐘的魚，加上備料 ${PREP_MIN} 分鐘、裝袋 ${PACK_MIN} 分鐘，說 40 分鐘`, () => { expect(readyIn([22], 0)).toBe(40) })

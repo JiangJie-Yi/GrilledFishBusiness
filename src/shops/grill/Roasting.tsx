@@ -97,7 +97,7 @@ import { BENTO_BOX, boxMissing, takeawayUses } from '@/game/stock/consumables'
 import { TAKEOUT_MAX, takeoutGap, takeoutSize, type OrderBy, type TakeoutOrder } from '@/game/guests/takeout'
 import { dinersFirst, eachMin, EACH_OF, FED_LATE, gapOf, lateFate, takesOrder, TURNED_MOST, wantedOf } from '@/game/guests/lastOrders'
 import { allPacked, BOX_CELL, boxFor, boxSize, cedarPlan, packOf, SET_CROWD_LEAST, setCellOf, settleTiers, TAKEOUT_FOOD } from '@/game/guests/takeoutPack'
-import { CALL, hasCome, orderBy, PREP_MIN, readyIn, stateAs, type Names } from '@/game/guests/phoneOrders'
+import { hasCome, orderBy, PREP_MIN, readyIn, SENT_S, stateAs, type Names } from '@/game/guests/phoneOrders'
 import { platformOf } from '@/data/platforms'
 import { phoneList, phoneMark, phonePaused, phoneRung } from '@/ui/kit/phoneStore'
 import { ticketCross, ticketDown, ticketDraft, ticketIn, ticketKeep, ticketSend } from '@/ui/kit/ticketStore'
@@ -3481,7 +3481,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         toTake(id, orders, { rider, by, told, due: told })
         // (item 1539: into the kitchen as it's said back on the phone (game/guests/phoneOrders' CALL: heard, then read back), an app's as it's
         // accepted)
-        ticketIn(id, by, 0, lines, getClock().minute, by === 'call' ? (CALL.hear + 0.8) * 1000 : 400)
+        ticketIn(id, by, 0, lines, getClock().minute, by === 'call' ? SENT_S * 1000 : 400)
         const bill = GUEST_BILLS.of(id)
         phoneMark(id, { state: 'cooking', dishes: called, total: bill ? tabTotal(bill) : 0, told })
         onSay?.('chef', L().phoneOrder(said, rider ? platformOf(id).name : '', hhmm(told)))
