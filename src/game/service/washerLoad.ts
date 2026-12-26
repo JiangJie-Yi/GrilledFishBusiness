@@ -25,3 +25,10 @@ export const TAKE_OPEN = 0.45, TAKE_PAIR = 0.3
 export const takeS = (n: number) => TAKE_OPEN + Math.ceil(n / 2) * TAKE_PAIR + 0.1
 /** the `i`th plate of those being taken out `t` seconds in: 0 in its place in the basket .. 1 on the tray */
 export const takenAt = (t: number, i: number) => ease((t - TAKE_OPEN - Math.floor(i / 2) * TAKE_PAIR) / TAKE_PAIR)
+/** (item 1955) and off the draining rack by the sink, a trip's worth, two at a time again, each pair so long: the hand out to them for the first
+ * OFF_HAND of it, and only then over with it onto the tray (they went onto it all at once, 0.6 s in, no hand on them) */
+export const OFF_PAIR = 0.56, OFF_HAND = 0.36
+export const offS = (n: number) => Math.ceil(n / 2) * OFF_PAIR + 0.06
+/** `t` seconds in, the `i`th of them: how far the hand's out to it from the tray, and how far it's come itself: 0 in its bay .. 1 on the tray */
+export const offHand = (t: number, i: number) => ease((t / OFF_PAIR - Math.floor(i / 2)) / OFF_HAND)
+export const offOver = (t: number, i: number) => ease((t / OFF_PAIR - Math.floor(i / 2) - OFF_HAND) / (1 - OFF_HAND))

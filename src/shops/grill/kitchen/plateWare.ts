@@ -26,6 +26,8 @@ const NODE: Record<PlateKind, string> = { long: 'LongPlate', wide: 'WidePlate', 
 
 /** the glazes: glossy where it's glass, dull where the clay's bare or the ink runs (its roughness picture) */
 export const PLATE_MAT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0, envMapIntensity: 0.55 })
+// (item 1955: lit a third as much under the pointer: white, all of it was one flat yellow, the painting gone (hoverGlow))
+PLATE_MAT.userData.glowK = 0.34
 PLATE_MAT.name = 'PlateWare'
 const SHAPES: Record<PlateKind, THREE.BufferGeometry[]> = { long: [], wide: [], round: [], mame: [] }
 const NONE = new THREE.BufferGeometry()

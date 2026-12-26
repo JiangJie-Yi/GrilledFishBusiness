@@ -19,8 +19,10 @@ function lid(m: RainMap, i: number, x: [number, number], z: [number, number], y:
 }
 
 feature('雨滴打在不同的東西上，濺起來的樣子各不相同（第 1929 項）', () => {
-  scenario('傘布繃著、塑膠蓋是空心的、雨衣軟軟掛著、人身上會滲進去、石頭又硬又會吸水', ({ then, and }) => {
-    then('彈得最高的是塑膠蓋，再來是傘布，木頭與雨衣低，石頭上最低', () => {
+  scenario('傘布繃著、塑膠蓋是空心的、鐵蓋一點都不讓、雨衣軟軟掛著、人身上會滲進去、石頭又硬又會吸水', ({ then, and }) => {
+    // (item 1944: the food waste's drum in iron)
+    then('彈得最高的是鐵蓋與塑膠蓋，再來是傘布，木頭與雨衣低，石頭上最低', () => {
+      expect(high('metal')).toBeGreaterThan(high('plastic') * 1.2)
       expect(high('plastic')).toBeGreaterThan(high('cloth') * 1.5)
       expect(high('cloth')).toBeGreaterThan(high('wood') * 1.5)
       expect(high('cloth')).toBeGreaterThan(high('vinyl') * 1.5)
@@ -36,6 +38,7 @@ feature('雨滴打在不同的東西上，濺起來的樣子各不相同（第 1
       expect(HITS.cloth.ring).toBeGreaterThan(0)
       expect(beadsOf('cloth', 1, 0.9)).toBeGreaterThanOrEqual(2)
     })
+    and('鐵蓋上濺開的最多，一次三顆小的', () => { expect(beadsOf('metal', 1, 0.5)).toBe(3); for (const on of ALL) if (on !== 'metal') expect(HITS[on].beads, on).toBeLessThan(HITS.metal.beads) })
     and('石頭上的水圈最大、最散，塑膠蓋次之，木頭與傘布的小', () => {
       const r = (on: Rained) => ringOf(on, 1)
       expect(r('stone')).toBeGreaterThan(r('plastic'))
@@ -122,8 +125,8 @@ feature('雨落在垃圾桶、看板、石燈籠上，不穿過去（第 1929 �
   })
   scenario('走近了聽得出雨打在什麼上面', ({ given, then, and }) => {
     given('大雨裡站在每一樣東西旁邊', (w) => { w.near = (on: Rained, k = 1, far = 1) => patterOf(on, k, far) })
-    then('空心的桶蓋最響，再來是傘布，雨衣與木板小聲，石頭幾乎聽不到', ({ near }) => {
-      const order = (['plastic', 'cloth', 'vinyl', 'wood', 'stone'] as Rained[]).map((on) => near(on))
+    then('空心的塑膠桶蓋最響，鐵蓋其次，再來是傘布，雨衣與木板小聲，石頭幾乎聽不到', ({ near }) => {
+      const order = (['plastic', 'metal', 'cloth', 'vinyl', 'wood', 'stone'] as Rained[]).map((on) => near(on))
       expect([...order].sort((a, b) => b - a)).toEqual(order)
       expect(near('stone')).toBeLessThan(0.2)
     })
@@ -137,6 +140,14 @@ feature('雨落在垃圾桶、看板、石燈籠上，不穿過去（第 1929 �
       const pitch = (on: Rained) => middle(patterWave(on, 24000, 2, rnd()))
       expect(pitch('plastic')).toBeLessThan(0.6 * pitch('cloth'))
       expect(pitch('cloth')).toBeLessThan(0.7 * pitch('vinyl'))
+    })
+    and('鐵蓋是清亮的叮叮聲：比塑膠桶蓋高得多、比傘布高，餘音比雨衣長', () => {
+      const pitch = (on: Rained) => middle(patterWave(on, 24000, 2, rnd()))
+      expect(pitch('metal')).toBeGreaterThan(4 * pitch('plastic'))
+      expect(pitch('metal')).toBeGreaterThan(1.5 * pitch('cloth'))
+      // (how much of it's left 5 ms after each moment: an even noise's none, a ring's a good part)
+      const rings = (on: Rained) => { const w = patterWave(on, 24000, 2, rnd()), e = 24; let a = 0, b = 0; for (let i = 0; i + 120 + e < w.length; i += e) { let p = 0, q = 0; for (let k = 0; k < e; k++) { p += w[i + k] ** 2; q += w[i + 120 + k] ** 2 } a += p; b += Math.min(p, q) } return b / a }
+      expect(rings('metal')).toBeGreaterThan(rings('vinyl') * 1.5)
     })
     and('每一種都是一滴一滴分開的，不是一片沙沙聲', () => { for (const on of PATTERED) expect(spiky(patterWave(on, 24000, 2, rnd())), on).toBeGreaterThan(6) })
     and('接回開頭時沒有跳一下', () => { for (const on of PATTERED) { const w = patterWave(on, 24000, 2, rnd()); expect(Math.abs(w[0] - w[w.length - 1]), on).toBeLessThan(0.35) } })

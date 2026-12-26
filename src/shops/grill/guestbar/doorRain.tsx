@@ -44,7 +44,7 @@ import { EAVE_Z } from '@/game/guests/eaveRain'
  * (Item 1929, the owner's 「雨滴打在雨衣、傘或著人身上的時候都會有不同的感覺」, 「打在這些物件也會有不同變化」, his circles round the bins, the menu board and
  * the stone lantern: it fell through those to the gravel under them, and through whoever had no umbrella. Now a streak ends on what's under it there
  * (OVER: seen from above, measured off the pieces themselves as they stand), and what it does is by what that is (game/world/rainHit): it hops high off
- * a plastic lid, crisply off an umbrella's taut cloth, low off a raincoat, breaks in a wide low crown on granite, and goes into someone with nothing
+ * a plastic lid, higher still off an iron one, crisply off an umbrella's taut cloth, low off a raincoat, breaks in a wide low crown on granite, and goes into someone with nothing
  * over them (game/guests/soak); and it runs off each at its edge, a lid's low side, the board's little eaves, an umbrella's rib tips. They're wet by
  * it, each in its own way, and dry off in a couple of minutes: a film over them (rainFilm))
  * (The stones wet and darker, and the sun's shadows faint and soft under the cloud, are the ground's (ground.tsx's GROUND_WET, floors.tsx)
@@ -72,7 +72,7 @@ const DROPS = 40, SPLASHES = 48
 /** (item 1929) what's out there for it to come down on, by its name in the developer mode, and what it's of; on the map (OVER) each is its place here + 1.
  * (The cats' box is card: as wood, the bounce taken out of it) */
 const THINGS: readonly { id: string; on: FilmKind; round?: boolean }[] = [
-  { id: 'dumpster', on: 'plastic' }, { id: 'recyclecart', on: 'plastic' }, { id: 'fooddrum', on: 'plastic', round: true }, { id: 'menuboard', on: 'wood' },
+  { id: 'dumpster', on: 'plastic' }, { id: 'recyclecart', on: 'plastic' }, { id: 'fooddrum', on: 'metal', round: true }, { id: 'menuboard', on: 'wood' },
   { id: 'stonelantern', on: 'stone' }, { id: 'catbox', on: 'wood' },
 ]
 /** (item 1929) the strip seen from above, in 4 cm squares; and off each of them, where the water leaves it, how much of it the rain's on, how wet it is */

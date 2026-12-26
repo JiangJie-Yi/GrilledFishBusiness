@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { comesIn, exitSignLit, indoorShare, LIGHTS_DEFAULT, lampGlow, lanternsLit, lightOn, patienceIn, readLights, roomDim, roomMood, keyLightFrom, shadowDepth, shadowSoft, keyUnderRain, studioLight, switchLights, unlitShade, writeLights } from '@/game/world/roomLights'
+import { comesIn, exitSignLit, indoorShare, LIGHTS_DEFAULT, lampGlow, lanternsLit, lightOn, patienceIn, readLights, roomDim, roomMood, keyLightFrom, shadowDepth, shadowSoft, keyUnderRain, studioLight, yardLight, switchLights, unlitShade, writeLights } from '@/game/world/roomLights'
 
 feature('牆上的電燈開關', () => {
   scenario('一開店燈是開著的', ({ given, then }) => {
@@ -136,6 +136,11 @@ feature('牆上的電燈開關', () => {
     then('白天開燈照原本的反光', (w) => { expect(w.k[0]).toBe(1) })
     and('晚上比白天暗，關燈更暗', (w) => { expect(w.k[1]).toBeLessThan(1); expect(w.k[2]).toBeLessThan(1); expect(w.k[3]).toBeLessThan(w.k[1]); expect(w.k[3]).toBeLessThan(w.k[2]) })
     and('晚上關燈只剩一點點', (w) => { expect(w.k[3]).toBeLessThan(0.2) })
+    // (item 1944: the food waste's iron bin out front, by the shop's lamps, shone in the night street)
+    and('擺在門外的鐵器映的是天光：白天照原本的，晚上暗下來，跟店裡的燈開不開無關', () => {
+      expect(yardLight(false)).toBe(1)
+      expect(yardLight(true)).toBeLessThan(0.5 * studioLight(true, true))
+    })
   })
 
   // (item 378, the owner's 「白天的陰影感要明確」: the day's shadows were faint and wide-blurred, straight under what cast them; item 706, the

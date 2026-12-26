@@ -1754,7 +1754,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         fig.head.updateMatrix(); fig.waist.updateMatrix(); fig.body.updateMatrix()
         HEAD_AT.set(0, HEAD_MID.up, HEAD_MID.on).applyMatrix4(fig.head.matrix).applyMatrix4(fig.waist.matrix).applyMatrix4(fig.body.matrix)
         const back = backFrom(HEAD_AT.y, HEAD_AT.z, TRAY_AT[1] + lift + 0.006, OBON_AT[2] - OBON_FIG.d / 2 + Math.max(0, offZ))
-        if (back > 0) tip = Math.min(TRAY_BACK, back / HEAD_AT.y) * (hold - hug)
+        // (item 1956: none from one held out to the side of them)
+        if (back > 0) tip = Math.min(TRAY_BACK, back / HEAD_AT.y) * (hold - hug) * Math.max(0, 1 - Math.abs(offX) / (OBON_FIG.w / 2))
       }
       // (the tray set to the sink's edge, up from it easily: all of it in the one frame, their head came 10 cm forward)
       K.tray = tip >= K.tray || K.tray < 1e-3 ? tip : K.tray + (tip - K.tray) * Math.min(1, dt * 8)
