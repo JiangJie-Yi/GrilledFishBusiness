@@ -164,7 +164,9 @@ feature('老闆說的話跟他當下的情況對得上（店主說的：「然�
     })
     and('最後點餐時店裡沒有員工，不說「今天辛苦大家了」', () => {
       expect(said('openLast', { guests: true }).has('今天辛苦大家了。')).toBe(false)
-      expect(said('openLast', { guests: true, crew: true }).has('今天辛苦大家了。')).toBe(true)
+      expect(said('openLast', { guests: true, crew: true, crews: true }).has('今天辛苦大家了。')).toBe(true)
+      // (第 1983 項：只有一位員工在時，不說「大家」)
+      expect([...said('openLast', { guests: true, crew: true })].filter((l) => l.includes('大家'))).toEqual([])
     })
   })
 

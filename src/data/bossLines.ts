@@ -43,7 +43,7 @@ type Line = { zh: string; ja: string; en: string }
  * float are taken up, `red` in the red even so
  */
 export type BossCue = 'lit' | 'food' | 'fanning' | 'guests' | 'empty' | 'noneYet' | 'lanterns' | 'unlit' | 'cat' | 'till' | 'worked' | 'justOpened'
-  | 'dark' | 'dusk' | 'menu' | 'riceBalls' | 'served' | 'dry' | 'company' | 'busy' | 'crew'
+  | 'dark' | 'dusk' | 'menu' | 'riceBalls' | 'served' | 'dry' | 'company' | 'busy' | 'crew' | 'crews'
   | 'soldLast' | 'mackerelOn' | 'sauryTime' | 'rainTomorrow' | 'fineTomorrow' | 'typhoonTomorrow' | 'riceDue'
   | 'madeLast' | 'lostLast' | 'lostRun' | 'black' | 'tillBlack' | 'red'
 /** what's so just now, for what he says (Boss works it out as he's about to say something) */
@@ -123,7 +123,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
     { zh: '好香啊～', ja: 'いい匂いだ～', en: 'Smells good~', when: ['food'] },
     { zh: '下班的人差不多要出來了。', ja: 'そろそろ仕事帰りの人が出てくる頃だ。', en: "The after-work crowd'll be out soon." },
     { zh: '今天也要用心烤。', ja: '今日も心を込めて焼くぞ。', en: 'Grill with care today, too.' },
-    { zh: '今天也要麻煩大家了。', ja: '今日もみんな、よろしく頼むよ。', en: 'Counting on you all again tonight.', when: ['crew'] },
+    { zh: '今天也要麻煩大家了。', ja: '今日もみんな、よろしく頼むよ。', en: 'Counting on you all again tonight.', when: ['crews'] },
   ],
   // (18:30-21:30: the dinner rush)
   openPeak: [
@@ -172,7 +172,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
     { zh: '爐子可以慢慢收了。', ja: '炉はそろそろ落としていい。', en: 'We can let the fire down now.', when: ['lit'] },
     { zh: '客人回去的路上要小心啊。', ja: 'お客さん、帰り道気をつけてな。', en: 'Hope they all get home safe.', when: ['guests'] },
     { zh: '收拾一下，準備打烊。', ja: '片付けて、店じまいの支度だ。', en: 'Tidy up; time to shut.', when: ['crew'] },
-    { zh: '今天辛苦大家了。', ja: '今日もみんなご苦労さん。', en: 'Good work today, everyone.', when: ['crew'] },
+    { zh: '今天辛苦大家了。', ja: '今日もみんなご苦労さん。', en: 'Good work today, everyone.', when: ['crews'] },
     { zh: '剩下的炭留到明天。', ja: '残りの炭は明日に回そう。', en: 'Save the rest of the coal for tomorrow.' },
   ],
 }

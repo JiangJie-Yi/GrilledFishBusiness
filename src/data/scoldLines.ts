@@ -3,6 +3,8 @@
  * off (game/staff/scold's kinds and what for), what they say back, his thanks after a rush got through and theirs. A shop in Taiwan: the
  * Chinese as a Taiwanese owner says it, the Japanese as a Japanese one would. Each pool's three tongues line up one for one.
  */
+import type { Spoken } from './commuteLines'
+
 export type Pool = { zh: readonly string[]; ja: readonly string[]; en: readonly string[] }
 
 /** the owner's word: caught asleep at their post (`doze`); worn out and asleep, only a word (`chide`); food gone cold at the pass while they
@@ -49,8 +51,15 @@ export const STAFF_SCOLDED: Record<'scold' | 'chide' | 'nag', Pool> = {
   },
 }
 
-/** the owner's thanks, a rush got through with no one complaining of the wait; and theirs back */
-export const BOSS_CHEER: Pool = {
+/** the owner's thanks, a rush got through with no one complaining of the wait (item 1983: one of them in with him, to that one); and theirs back */
+export const BOSS_CHEER: Spoken = {
+  to: {
+    one: {
+      zh: ['好，撐過去了！辛苦你了。', '剛剛那波做得漂亮！', '不錯喔，一個客人都沒讓他等太久。'],
+      ja: ['よし、乗り切った！お疲れさん。', 'さっきの波、見事だったぞ！', 'いいぞ、一人も待たせなかったな。'],
+      en: ['Right, we got through it! Well done.', 'That last rush, nicely handled!', 'Good work. Not one of them kept waiting.'],
+    },
+  },
   zh: ['好，撐過去了！大家辛苦了。', '剛剛那波做得漂亮！', '不錯喔，一個客人都沒讓他等太久。'],
   ja: ['よし、乗り切った！みんなお疲れ。', 'さっきの波、見事だったぞ！', 'いいぞ、一人も待たせなかったな。'],
   en: ['Right, we got through it! Well done, everyone.', 'That last rush, nicely handled!', 'Good work. Not one of them kept waiting.'],

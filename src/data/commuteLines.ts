@@ -1,19 +1,50 @@
 // What the staff say as the shop shuts and opens (the owner's): those going home on their way to the door, the owner (and those who live
 // upstairs) answering; in the morning, those coming down the stair and those coming in at the door
 import type { Lang } from './i18n'
+import type { Role } from './staff'
 
-type Lines = Record<Lang, readonly string[]>
-/** going home, on the way to the front door */
+/**
+ * (item 1983, the owner's 「她第一個到(員工)，卻說大家好。」: the first of them in for the evening, only him in the shop, and 「大家好～！我來開外場囉！」) who's there to
+ * hear it as it's said (game/staff/hearers): nobody; only the owner; one other of the staff only (or, him saying it, one of them; to the customers, one of those);
+ * more than one: all of them
+ */
+export type Heard = 'nobody' | 'owner' | 'one' | 'all'
+/** (`floor`: said by the floor's (外場) in place of the rest: a cook first in had come to open the floor as well) */
+type Words = Record<Lang, readonly string[]> & { floor?: Record<Lang, readonly string[]> }
+/** what's said, to all of them there; `to`: to fewer than that, where it's put otherwise; `guests`: said to the customers, not to the staff */
+export type Spoken = Words & { to?: Partial<Record<Exclude<Heard, 'all'>, Words>>; guests?: true }
+type Lines = Spoken
+/** the words for those there to hear it, one of `role` saying them */
+export function linesFor(pool: Spoken, heard: Heard, role?: Role): Record<Lang, readonly string[]> {
+  const v = (heard !== 'all' && pool.to?.[heard]) || pool
+  return (role === 'server' && v.floor) || v
+}
+
+/** going home, on the way to the front door (item 1983: nothing in it that isn't so every night: it said how many had been in and how cold it was out, whatever the night) */
 export const CLOSE_HOME: Lines = {
-  zh: ['老闆，那我先走囉！大家辛苦了～', '今天客人真多，腳好痠啊…明天見！', '外面變冷了，大家路上小心喔！'],
-  ja: ['じゃあ店長、お先に失礼します！お疲れさまでした～', '今日はお客さん多かったですね、足パンパン…また明日！', '外、冷えてきましたね。みなさん気をつけて！'],
-  en: ["I'm off then, boss! Good work, everyone~", 'So many customers today, my feet ache... See you tomorrow!', "It's got cold out there, take care on the way home!"],
+  zh: ['老闆，那我先走囉！大家辛苦了～', '站了一整晚，腳好痠啊…明天見！', '時間不早了，大家路上小心喔！'],
+  ja: ['じゃあ店長、お先に失礼します！みなさんお疲れさまでした～', 'ずっと立ちっぱなしで足パンパン…また明日！', 'もうこんな時間ですね。みなさん気をつけて！'],
+  en: ["I'm off then, boss! Good work, everyone~", 'On my feet all night and they ache... See you tomorrow!', "It's late. Take care on the way home, everyone!"],
+  to: {
+    owner: {
+      zh: ['老闆，那我先走囉！今天辛苦了～', '站了一整晚，腳好痠啊…明天見！', '時間不早了，老闆也早點休息喔！'],
+      ja: ['じゃあ店長、お先に失礼します！お疲れさまでした～', 'ずっと立ちっぱなしで足パンパン…また明日！', 'もうこんな時間ですね。店長も早く休んでくださいね！'],
+      en: ["I'm off then, boss! Good work today~", 'On my feet all night and they ache... See you tomorrow!', "It's late. Get some rest too, boss!"],
+    },
+  },
 }
 /** the owner, or one who lives upstairs, answering them or heading up */
 export const CLOSE_DORM: Lines = {
   zh: ['辛苦啦！回去路上小心，早點休息。', '謝啦，明天食材我先確認好，我也準備上樓睡了。', '把爐火封好就上樓吧，今天大家表現很棒！'],
   ja: ['お疲れさん！帰り道気をつけて、早く休めよ。', 'ありがとな。明日の仕入れは確認しとくから、俺も上で寝るわ。', '炉の火を落としたら上がろう。今日はみんなよくやった！'],
   en: ['Good work! Mind how you go, and get some rest.', "Thanks. I'll check tomorrow's stock, then I'm off upstairs to bed.", "Bank the fire and we'll head up. Great work today, everyone!"],
+  to: {
+    one: {
+      zh: ['辛苦啦！回去路上小心，早點休息。', '謝啦，明天食材我先確認好，我也準備上樓睡了。', '把爐火封好我也上樓了，今天表現很棒！'],
+      ja: ['お疲れさん！帰り道気をつけて、早く休めよ。', 'ありがとな。明日の仕入れは確認しとくから、俺も上で寝るわ。', '炉の火を落としたら俺も上がるよ。今日はよくやった！'],
+      en: ['Good work! Mind how you go, and get some rest.', "Thanks. I'll check tomorrow's stock, then I'm off upstairs to bed.", "I'll bank the fire and head up too. Great work today!"],
+    },
+  },
 }
 /** the owner as the shop's shut for the day (closing time, 04:30): no one more comes in, those here finish. Said as it's shut, after the last
  * orders were called (04:00, the chef's): it said "nearly last orders" then, the other way round (the owner's item 39); the door's lanterns
@@ -24,6 +55,20 @@ export const LAST_ORDER: Lines = {
   zh: ['今天打烊囉～慢慢吃，不用急！', '各位，今天就到這裡，謝謝光臨！慢慢吃不用急。', '打烊囉～門口的魚燈已經熄了，大家慢慢吃。'],
   ja: ['本日はこれで閉店です～ごゆっくりどうぞ！', '閉店のお時間です、ありがとうございました！お食事はごゆっくり。', '閉店です～表の魚の提灯ももう消しました、ごゆっくり。'],
   en: ["We're closed for today~ take your time, no rush!", "That's closing time, everyone. Thank you for coming! No rush finishing up.", "We're closed~ the fish lantern out front is already out, take your time."],
+  guests: true,
+  // (item 1983: one of them left at the bar; the room empty: 「慢慢吃」 to nobody)
+  to: {
+    one: {
+      zh: ['今天打烊囉～慢慢吃，不用急！', '今天就到這裡，謝謝光臨！您慢慢吃，不用急。', '打烊囉～門口的魚燈已經熄了，您慢慢吃。'],
+      ja: ['本日はこれで閉店です～ごゆっくりどうぞ！', '閉店のお時間です、ありがとうございました！お食事はごゆっくり。', '閉店です～表の魚の提灯ももう消しました、ごゆっくり。'],
+      en: ["We're closed for today~ take your time, no rush!", "That's closing time. Thank you for coming! No rush finishing up.", "We're closed~ the fish lantern out front is already out, take your time."],
+    },
+    nobody: {
+      zh: ['好，今天就到這裡，收店！', '門口的魚燈也熄了，今天就到這裡。'],
+      ja: ['よし、今日はここまで。店じまいだ！', '表の魚の提灯も消したし、今日はここまでだな。'],
+      en: ["Right, that's it for today. Closing up!", "The fish lantern's out too. That's us done for today."],
+    },
+  },
 }
 /** the owner, or one coming down the stair, as the shop opens: at half past four in the afternoon or later, so no good morning (item 372,
  * the owner's 「老闆的話要能對得上時間」: 「早安」 at the opening) */
@@ -31,18 +76,66 @@ export const OPEN_DORM: Lines = {
   zh: ['大家好！先把炭火升起來，準備迎接今天的客人吧。', '好，今天也要大幹一場！'],
   ja: ['よし、炭を熾して、今日のお客さんを迎えよう！', 'さあ、今日もひと仕事いくか！'],
   en: ["Right, everyone! Let's get the charcoal going for today's customers.", 'Here we go, another big day!'],
+  // (item 1983: opened with nobody in yet, or one of them)
+  to: {
+    one: {
+      zh: ['好，先把炭火升起來，準備迎接今天的客人吧。', '好，今天也要大幹一場！'],
+      ja: ['よし、炭を熾して、今日のお客さんを迎えよう！', 'さあ、今日もひと仕事いくか！'],
+      en: ["Right, let's get the charcoal going for today's customers.", 'Here we go, another big day!'],
+    },
+    nobody: {
+      zh: ['好，先把炭火升起來，準備迎接今天的客人。', '好，今天也要大幹一場！'],
+      ja: ['よし、炭を熾して、今日のお客さんを迎えるか。', 'さあ、今日もひと仕事いくか！'],
+      en: ["Right, charcoal first, then today's customers.", 'Here we go, another big day!'],
+    },
+  },
 }
-/** coming in at the front door as the shop opens (in Japanese the trade's お疲れさまです, said coming in at any hour) */
+/** coming in at the front door as the shop opens (in Japanese the trade's お疲れさまです, said coming in at any hour). Item 1983: by who's in already; the floor's work only by
+ * the floor's; no line of one lot like one of another's (the first in and the next say one each, of an evening) */
 export const OPEN_HOME: Lines = {
-  zh: ['大家好～！我來開外場囉！', '老闆好！路上買了咖啡，今天也請多指教！', '大家好，我先去把桌上的調味瓶補滿。'],
-  ja: ['お疲れさまです～！ホール開けます！', '店長、お疲れさまです！コーヒー買ってきました、今日もよろしくお願いします！', 'みなさんお疲れさまです、卓の調味料を補充してきます。'],
-  en: ["Hi, everyone~! I'll get the floor open!", 'Hi, boss! Picked up coffee on the way. Here we go again!', "Hello, all. I'll top up the condiments on the counters first."],
+  zh: ['大家好～！今天也請多指教！', '大家辛苦了！我也馬上來準備！'],
+  ja: ['みなさん、お疲れさまです～！今日もよろしくお願いします！', 'お疲れさまです！すぐ準備に入りますね！'],
+  en: ['Hi, everyone~! Good to be working with you again!', "Hello, all! I'll get straight to it!"],
+  floor: {
+    zh: ['大家好～！今天外場也交給我！', '大家好，我先去把桌上的調味瓶補滿。'],
+    ja: ['みなさん、お疲れさまです～！今日もホールは任せてください！', 'みなさんお疲れさまです、卓の調味料を補充してきます。'],
+    en: ["Hi, everyone~! Leave the floor to me again today!", "Hello, all. I'll top up the condiments on the counters first."],
+  },
+  to: {
+    owner: {
+      zh: ['老闆好！路上買了咖啡，今天也請多指教！', '老闆，我來了～今天我第一個到！'],
+      ja: ['店長、お疲れさまです！コーヒー買ってきました、今日もよろしくお願いします！', '店長、お疲れさまです～今日は一番乗りですね！'],
+      en: ['Hi, boss! Picked up coffee on the way. Here we go again!', "Hi, boss~ First one in today!"],
+      floor: {
+        zh: ['老闆好～！我來開外場囉！', '老闆好！路上買了咖啡，今天也請多指教！', '老闆，我來了～今天我第一個到！'],
+        ja: ['店長、お疲れさまです～！ホール開けますね！', '店長、お疲れさまです！コーヒー買ってきました、今日もよろしくお願いします！', '店長、お疲れさまです～今日は一番乗りですね！'],
+        en: ["Hi, boss~! I'll get the floor open!", 'Hi, boss! Picked up coffee on the way. Here we go again!', "Hi, boss~ First one in today!"],
+      },
+    },
+    one: {
+      zh: ['你也到啦？那我們先開始準備吧！', '你比我還早耶！老闆還沒下來嗎？'],
+      ja: ['もう来てたんですね。先に準備、始めちゃいましょう！', '早いですね！店長はまだ上ですか？'],
+      en: ["You're in already? Let's make a start, then!", "You beat me to it! Is the boss still upstairs?"],
+    },
+    nobody: {
+      zh: ['還沒有人啊？那我先開始準備吧。', '今天我第一個到，先把店裡打點一下。'],
+      ja: ['まだ誰もいないのか。先に準備しておこう。', '今日は一番乗りだ。先に店の中を整えておこう。'],
+      en: ["Nobody in yet? I'll make a start, then.", "First one in. I'll get the place ready."],
+    },
+  },
 }
 /** (item 1393) the shop's own server or second cook, in for the getting ready, as someone's hired for their job: off home */
 export const STAND_IN_OFF: Lines = {
   zh: ['老闆找到人啦？那代班就到這裡，我先走囉！', '有新夥伴來了，代班的我先回去，大家加油！', '那就交給新來的囉，老闆，有需要再叫我！'],
   ja: ['店長、人が見つかったんですね。代わりはここまで、お先です！', '新しい仲間が来るなら安心です。お先に失礼します！', 'あとは新しい方にお任せします。また呼んでくださいね！'],
   en: ["Found your people, boss? Then I'm done standing in!", "New hands on the way? I'll head home, good luck!", 'Over to the new ones, then. Call me if you need me!'],
+  to: {
+    owner: {
+      zh: ['老闆找到人啦？那代班就到這裡，我先走囉！', '有新夥伴來了，代班的我先回去，老闆加油！', '那就交給新來的囉，老闆，有需要再叫我！'],
+      ja: ['店長、人が見つかったんですね。代わりはここまで、お先です！', '新しい仲間が来るなら安心です。お先に失礼します！', 'あとは新しい方にお任せします。また呼んでくださいね！'],
+      en: ["Found your people, boss? Then I'm done standing in!", "New hands on the way? I'll head home, good luck, boss!", 'Over to the new ones, then. Call me if you need me!'],
+    },
+  },
 }
 /** (item 1393) one of the staff in already, the rota changed and today no longer their day */
 export const ROTA_OFF: Lines = {
@@ -53,6 +146,13 @@ export const ROTA_OFF: Lines = {
 /** (item 1469) one of the staff on the auto-run's part of the night (the stock keeper, the counter, the third cook: game/staff/shifts' autoWants), their
  * hours done: what they're at finished, then home, the rest of the night the others' */
 export const SHIFT_DONE: Lines = {
+  to: {
+    owner: {
+      zh: ['老闆，我的班到這裡，先下班囉，辛苦了！', '我的時段到了，剩下的就麻煩老闆了，明天見！'],
+      ja: ['店長、シフト上がります、お先に失礼します！', '時間なので上がります。あとはよろしくお願いします！'],
+      en: ["My shift's done, boss. I'm off, good work!", "That's my hours done. Over to you, boss, see you!"],
+    },
+  },
   zh: ['我的班到這裡，先下班囉，大家辛苦了！', '我的時段到了，剩下的交給大家，明天見！'],
   ja: ['シフト上がります、お先に失礼します！', '時間なので上がります。あとはよろしくお願いします！'],
   en: ["My shift's done. I'm off, good work, everyone!", "That's my hours done. Over to you all, see you!"],
@@ -86,6 +186,23 @@ export const NEW_HERE: Lines = {
   zh: ['大家好，我今天開始上班，請多指教！', '老闆好！我是新來的，馬上幫忙！', '第一天上班，有什麼要做的都交給我！'],
   ja: ['はじめまして、今日からお世話になります！', '店長、新人です！すぐ手伝います！', '初日です。何でも言ってください！'],
   en: ["Hi, everyone! It's my first day, nice to meet you!", "Hi, boss! I'm the new one. I'll get right to it!", 'First day on the job. Give me anything!'],
+  to: {
+    owner: {
+      zh: ['老闆好，我今天開始上班，請多指教！', '老闆好！我是新來的，馬上幫忙！', '第一天上班，有什麼要做的都交給我！'],
+      ja: ['店長、今日からお世話になります！', '店長、新人です！すぐ手伝います！', '初日です。何でも言ってください！'],
+      en: ["Hi, boss! It's my first day, nice to meet you!", "Hi, boss! I'm the new one. I'll get right to it!", 'First day on the job. Give me anything!'],
+    },
+    one: {
+      zh: ['你好，我今天開始上班，請多指教！', '我是新來的，有什麼要幫忙的嗎？'],
+      ja: ['はじめまして、今日からお世話になります！', '新人です。何か手伝うことありますか？'],
+      en: ["Hi! It's my first day, nice to meet you!", "I'm the new one. Anything I can help with?"],
+    },
+    nobody: {
+      zh: ['第一天上班……還沒有人嗎？', '第一天就第一個到，先看看店裡好了。'],
+      ja: ['初日なんですけど……まだ誰もいないのかな？', '初日から一番乗りか。先に店の中を見ておこう。'],
+      en: ["It's my first day... Nobody in yet?", "First day, and first one in. I'll have a look round."],
+    },
+  },
 }
 /** coming in at the front door to a dark shop, on the way to the switch by the door (the owner's) */
 /** (item 1645, game/staff/nightOff) the owner calling the night off, the shop unable to open: those in for it sent home (they answer with
@@ -94,6 +211,18 @@ export const NIGHT_OFF_CALL: Lines = {
   zh: ['今天開不了店了，大家先回去吧，路上小心。', '店今天開不成，先收工吧，大家辛苦了。'],
   ja: ['今日は店を開けられない。みんな、もう上がってくれ。気をつけて帰れよ。', '今日は営業できそうにない。お疲れさん、上がってくれ。'],
   en: ["We can't open tonight. Head on home, everyone, and take care.", "No opening tonight, I'm afraid. Call it a day, all of you."],
+  to: {
+    one: {
+      zh: ['今天開不了店了，你先回去吧，路上小心。', '店今天開不成，先收工吧，辛苦你了。'],
+      ja: ['今日は店を開けられない。もう上がってくれ。気をつけて帰れよ。', '今日は営業できそうにない。お疲れさん、上がってくれ。'],
+      en: ["We can't open tonight. Head on home, and take care.", "No opening tonight, I'm afraid. Call it a day."],
+    },
+    nobody: {
+      zh: ['今天開不了店了……明天再想辦法吧。', '今天就別開了，先休息吧。'],
+      ja: ['今日は店を開けられないな……明日なんとかしよう。', '今日はやめておくか。休もう。'],
+      en: ["Can't open tonight... I'll sort it out tomorrow.", "No opening tonight, then. Time for a rest."],
+    },
+  },
 }
 /** (item 1645, the owner's 「然後薪水發不出來員工還會來嗎?? 會不會影響好感度?」) coming in after a day or two the shop couldn't pay its
  * way (game/affinity's owedDays): said in place of their good evening */

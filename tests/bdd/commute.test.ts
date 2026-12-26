@@ -1,9 +1,12 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { ARRIVE_LATE, comeInNow, LODGERS, PREP_CREW, SHOP } from '@/game/world/shopState'
+import { ARRIVE_LATE, comeInNow, LODGERS, ON_DUTY, PREP_CREW, SHOP } from '@/game/world/shopState'
 import { ARRIVE_FROM, ARRIVE_TO, arrivalsOf, commuteOf, delayOf, lineOf, paceOf, talkersOf, yieldTo } from '@/game/staff/commute'
 import { OPEN_AT } from '@/game/world/hours'
-import { CLOSE_DORM, CLOSE_HOME, OPEN_DORM, OPEN_HOME } from '@/data/commuteLines'
+import { CLOSE_DORM, CLOSE_HOME, LAST_ORDER, linesFor, NEW_HERE, NIGHT_OFF_CALL, OPEN_DORM, OPEN_HOME, SHIFT_DONE, STAND_IN_OFF, type Heard, type Spoken } from '@/data/commuteLines'
+import { BOSS_CHEER } from '@/data/scoldLines'
+import type { Role } from '@/data/staff'
+import { heardBy, staffIn } from '@/game/staff/hearers'
 
 feature('打烊與開店：員工上下班', () => {
   // (item 361: who lives upstairs is each one's own matter (game/lodging), not their job's: the lodgers' list says)
@@ -52,6 +55,67 @@ feature('打烊與開店：員工上下班', () => {
       }
     })
     and('同一天說話的兩位不會說同一句', () => { for (let day = 0; day < 20; day++) expect(lineOf(CLOSE_HOME.zh, 0, day)).not.toBe(lineOf(CLOSE_HOME.zh, 1, day)) })
+  })
+})
+
+// (the owner, 2026-12-26, of the floor's first in, only him in the shop: 「大家好～！我來開外場囉！」)
+feature('說話看當下有誰在聽（第 1983 項，店主：「她第一個到(員工)，卻說大家好。」）', () => {
+  const LANGS = ['zh', 'ja', 'en'] as const
+  const JOBS: Role[] = ['chef', 'sous', 'server', 'cashier', 'stock', 'manager']
+  /** words to a roomful */
+  const TO_ALL = { zh: /大家|各位|你們/, ja: /みんな|みなさん/, en: /everyone|you all|all of (you|us)|hello, all/i }
+  const TO_HIM = { zh: /老闆/, ja: /店長/, en: /boss/i }
+  const words = (pool: Spoken, heard: Heard, role?: Role) => LANGS.flatMap((l) => linesFor(pool, heard, role)[l].map((s) => [l, s] as const))
+  const toAll = (ws: readonly (readonly [(typeof LANGS)[number], string])[]) => ws.filter(([l, s]) => TO_ALL[l].test(s)).map(([, s]) => s)
+
+  scenario('第一個進門的員工，跟老闆打招呼，不說「大家好」', ({ given, when, then, and }) => {
+    given('老闆在店裡，別的員工都還沒到', (w) => { w.others = 0 })
+    when('一位員工走進門', (w) => { w.heard = heardBy(true, w.others) })
+    then('聽的人只有老闆', (w) => { expect(w.heard).toBe('owner') })
+    and('不管是哪個職位，說的每一句都沒有「大家」（中日英）', (w) => { for (const r of JOBS) expect(toAll(words(OPEN_HOME, w.heard, r))).toEqual([]) })
+    and('是跟老闆說的', (w) => { for (const r of JOBS) for (const [l, s] of words(OPEN_HOME, w.heard, r)) expect(s).toMatch(TO_HIM[l]) })
+    and('第一天上班的新人也一樣', (w) => { expect(toAll(words(NEW_HERE, w.heard))).toEqual([]) })
+  })
+  scenario('第二個進門的員工，才跟大家打招呼', ({ when, then, and }) => {
+    when('老闆與一位同事在店裡', (w) => { w.heard = heardBy(true, 1) })
+    then('是跟大家說的', (w) => { expect(w.heard).toBe('all'); for (const r of JOBS) expect(toAll(words(OPEN_HOME, w.heard, r)).length).toBeGreaterThan(0) })
+    and('跟第一個說的沒有一句一樣', () => {
+      for (const a of JOBS) for (const b of JOBS) { const first = new Set(words(OPEN_HOME, 'owner', a).map(([, s]) => s)); expect(words(OPEN_HOME, 'all', b).filter(([, s]) => first.has(s))).toEqual([]) }
+    })
+  })
+  scenario('老闆不在樓下', ({ then, and }) => {
+    then('一個人都沒有：不跟老闆打招呼，也不說「大家」', () => {
+      expect(heardBy(false, 0)).toBe('nobody')
+      for (const r of JOBS) { const ws = words(OPEN_HOME, 'nobody', r); expect(toAll(ws)).toEqual([]); for (const [l, s] of ws) expect(s).not.toMatch(TO_HIM[l]) }
+    })
+    and('只有一位同事：跟那一位說', () => { expect(heardBy(false, 1)).toBe('one'); for (const r of JOBS) expect(toAll(words(OPEN_HOME, 'one', r))).toEqual([]) })
+  })
+  scenario('外場的事只有外場說', ({ then }) => {
+    then('廚師、收銀、倉儲、掌櫃先到，不說「開外場」「補調味瓶」', () => {
+      for (const r of JOBS) if (r !== 'server') for (const h of ['nobody', 'owner', 'one', 'all'] as const) expect(words(OPEN_HOME, h, r).filter(([, s]) => /外場|調味瓶|ホール|調味料|the floor|condiments/.test(s))).toEqual([])
+    })
+  })
+  scenario('下班、交班也看還有誰在', ({ then, and }) => {
+    then('只剩老闆一個人時，不說「大家辛苦了」', () => { for (const p of [CLOSE_HOME, SHIFT_DONE, STAND_IN_OFF]) expect(toAll(words(p, 'owner'))).toEqual([]) })
+    and('還有別的同事時照舊跟大家說', () => { for (const p of [CLOSE_HOME, SHIFT_DONE, STAND_IN_OFF]) expect(toAll(words(p, 'all')).length).toBeGreaterThan(0) })
+  })
+  scenario('老闆說話也看聽的人有幾個', ({ then, and }) => {
+    then('只有一位員工時，開店、收店、開不了店、撐過尖峰，都不說「大家」', () => { for (const p of [OPEN_DORM, CLOSE_DORM, NIGHT_OFF_CALL, BOSS_CHEER]) expect(toAll(words(p, 'one'))).toEqual([]) })
+    and('打烊時店裡沒有客人，不說「慢慢吃」', () => { for (const [, s] of words(LAST_ORDER, 'nobody')) expect(s).not.toMatch(/慢慢吃|ごゆっくり|no rush|take your time/i) })
+    and('只剩一位客人，不說「各位」「大家」', () => { expect(toAll(words(LAST_ORDER, 'one'))).toEqual([]) })
+  })
+  scenario('算的是真的在店裡的人', ({ given, when, then, and }) => {
+    given('外場剛進門，收銀還沒到', () => { ON_DUTY.in.clear(); ON_DUTY.out.clear(); ON_DUTY.coming.clear(); ON_DUTY.coming.add('server-d') })
+    then('對外場來說，店裡沒有別的員工', () => { expect(staffIn('server-d')).toBe(0) })
+    when('收銀也進門了', () => { ON_DUTY.in.set('server-d', 1); ON_DUTY.coming.delete('server-d'); ON_DUTY.coming.add('cashier-f') })
+    then('對收銀來說有一位', () => { expect(staffIn('cashier-f')).toBe(1) })
+    and('外場下班了，就不算', () => { ON_DUTY.out.add('server-d'); try { expect(staffIn('cashier-f')).toBe(0) } finally { ON_DUTY.in.clear(); ON_DUTY.out.clear(); ON_DUTY.coming.clear() } })
+  })
+  scenario('每一種說法中日英都有，句數一樣', ({ then }) => {
+    then('一句對一句', () => {
+      for (const p of [OPEN_HOME, NEW_HERE, CLOSE_HOME, SHIFT_DONE, STAND_IN_OFF, OPEN_DORM, CLOSE_DORM, NIGHT_OFF_CALL, LAST_ORDER, BOSS_CHEER] as Spoken[])
+        for (const v of [p, p.floor, ...Object.values(p.to ?? {}).flatMap((x) => [x, x?.floor])]) if (v) { expect(v.zh.length).toBeGreaterThan(1); expect(v.ja.length).toBe(v.zh.length); expect(v.en.length).toBe(v.zh.length) }
+    })
   })
 })
 
