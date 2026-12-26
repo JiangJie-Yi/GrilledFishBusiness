@@ -6723,6 +6723,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     SAY_SEATED.lines.clear()
     SAY_SEATED.echo.clear()
     SAY_SEATED.praise.clear()
+    SAY_SEATED.more.clear()
     // (no bowls asked for or out, the cooker's lid down (items 205, 206))
     bowlJob.current = null
     passQ.current = []

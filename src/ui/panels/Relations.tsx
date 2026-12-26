@@ -13,6 +13,7 @@ import { hasRoom } from '@/game/staff/lodging'
 import type { BondNote, Rota } from '@/game/staff/shifts'
 import { everTogether, worksOn } from '@/game/staff/shifts'
 import { Avatar } from '@/ui/art/Avatar'
+import { CharmTag } from '@/ui/art/CharmTag'
 import { NatureTag } from '@/ui/art/NatureTag'
 import { Glyph } from '@/ui/art/GameIcons'
 import { GLYPHS } from '@/ui/art/glyphs'
@@ -206,7 +207,7 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, lang,
               <Avatar id={sel.id} look={sel.look} role={sel.role} size={52} />
               <span className="rel-who-id">
                 <b>{name}</b>
-                <small>{roleName(sel.role)}・{sel.look.female ? t3('女', '女性', 'F') : t3('男', '男性', 'M')}・{sel.years}{t3('歲', '歳', ' yrs')}<NatureTag w={sel} lang={lang} /></small>
+                <small>{roleName(sel.role)}・{sel.look.female ? t3('女', '女性', 'F') : t3('男', '男性', 'M')}・{sel.years}{t3('歲', '歳', ' yrs')}<NatureTag w={sel} lang={lang} /><CharmTag w={sel} lang={lang} /></small>
               </span>
               <span className="rel-chips">
                 <em className={worksOn(r, today) ? 'is-on' : ''}>{worksOn(r, today) ? t3('今天上班', '今日は出勤', 'On today') : t3('今天休息', '今日は休み', 'Off today')}</em>

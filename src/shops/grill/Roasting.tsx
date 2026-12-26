@@ -67,7 +67,9 @@ import { CALLED_IN_MS, WALK_SEND_MS, type TicketKind, type TicketLine } from '@/
 import { addWares, leftBehind, noWares, wareCount } from '@/game/service/ware'
 import { coalCharge, fairPrice } from '@/game/money/economy'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
-import { crewAnswer, crewEcho, crewPraised } from '@/shops/grill/staff/crewTalk'
+import { crewAnswer, crewCharmed, crewEcho, crewPraised } from '@/shops/grill/staff/crewTalk'
+import { CHARM_ORDER } from '@/data/charmLines'
+import { charmMore, charmSold, hasMore, passesBy, PULL } from '@/game/staff/charm'
 import { hasDish, isDish, sideChance } from '@/game/kitchen/sides'
 import { foodLeftOf, okawariChance, thinksOfOkawari } from '@/game/guests/okawari'
 import { leftOf as riceLeftOf } from './kitchen/SideBowls'
@@ -83,7 +85,7 @@ import { tasteHeard } from '@/shops/grill/sounds/chewSound'
 import { bitten, feelOf, munch, TASTE_S, tasteBites, tasteLift } from '@/game/guests/chew'
 import { comesIn, patienceIn, roomMood } from '@/game/world/roomLights'
 import { getLights } from '@/scene/render/lightsStore'
-import { canRide, comesAlone, comesAt, drinksAlcohol, familyShare, kindOf, LATE_MORE, pastHour, WITH_CHILD } from '@/data/guests'
+import { canRide, comesAlone, comesAt, drinksAlcohol, familyShare, kindOf, LATE_MORE, pastHour, sexOf, WITH_CHILD } from '@/data/guests'
 import { TAKEOUT_MAX, takeoutGap, takeoutSize, type OrderBy, type TakeoutOrder } from '@/game/guests/takeout'
 import { dinersFirst, eachMin, EACH_OF, FED_LATE, gapOf, lateFate, takesOrder, TURNED_MOST, wantedOf } from '@/game/guests/lastOrders'
 import { allPacked, BOX_CELL, boxFor, boxSize, cedarPlan, packOf, SET_CROWD_LEAST, setCellOf, settleTiers, TAKEOUT_FOOD } from '@/game/guests/takeoutPack'
@@ -114,7 +116,7 @@ import { offsetOf, positionOf, settleOffset, useEditSel } from './edit'
 import { figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { EditBlock } from '@/shops/grill/editor/Movable'
 import { crowdFor, plateFor, plateSpotFor, servedBoost, type PlateSpot } from '@/game/service/plateSize'
-import { CREW_LOAD, GAZE, ON_DUTY, paceOfStaff, SHOP, STAFF_SAY, LATE, LAST_CALL, RATING_FLOW, STAFF_TALK, MUSIC, CROWD } from '@/game/world/shopState'
+import { CREW_LOAD, CREW_SPOTS, GAZE, ON_DUTY, paceOfStaff, SHOP, STAFF_SAY, LATE, LAST_CALL, RATING_FLOW, STAFF_TALK, MUSIC, CROWD } from '@/game/world/shopState'
 import { crewWord, echoAfter, guestBreath, guestPace } from '@/game/world/speechPace'
 import { askMotion } from '@/game/guests/motion'
 import { doesCue, nodsToEcho } from '@/game/guests/motionCues'
@@ -469,6 +471,8 @@ const FOIL_GREY = new THREE.Color(0.42, 0.45, 0.5)
 const SMOKY_QUIET = 6
 /** (item 1835) how long a stick burnt to ash and being cleared takes to crumble out of the way of those it held (s) */
 const CLEARED_S = 0.45
+/** (item 1945, ms) a beat after a customer's order's been said back to them, before they have one dish more */
+const MORE_BEAT_MS = 500
 /** (item 1832, s) how long between the times the chef says there's no charcoal left */
 const NO_COAL_S = 20
 const PIECE_AT = new THREE.Vector3()
@@ -2273,12 +2277,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   SAY_SEATED.say = (id, text) => {
     onSay?.('guest', text, id)
     // (item 1526: their order said back once they've said it all, a beat after (game/world/speechPace's echoAfter); their verdict, answered)
-    const after = echoAfter(text, guestPace(id), guestBreath(id)), said = SAY_SEATED.echo.get(id), stars = SAY_SEATED.praise.get(id)
+    const after = echoAfter(text, guestPace(id), guestBreath(id)), said = SAY_SEATED.echo.get(id), stars = SAY_SEATED.praise.get(id), more = SAY_SEATED.more.get(id)
     if (said !== undefined) {
       SAY_SEATED.echo.delete(id)
       const echo = crewEcho(lang, said, undefined, after)
+      // (item 1945: a dish more to come: asked for a beat after the rest's been said back to them (runGuests), the ticket rung in with all of it on once they have)
+      const rest = more ? Math.max(after, echo?.out ?? 0) + MORE_BEAT_MS : 0
+      if (more) more.at = performance.now() + rest
       // (item 1539: and so into the kitchen: its ticket printed as it's said back, rung in just after its first words, by whoever says it)
-      ticketSend(id, after + CALLED_IN_MS, echo?.by)
+      ticketSend(id, (more ? rest + echoAfter(more.text, guestPace(id), guestBreath(id)) : after) + CALLED_IN_MS, echo?.by)
       // (item 1529: a hand up for the staff as they give it, and a nod to it as it's said back, those who do (game/guests/motionCues))
       const nowMs = performance.now()
       if (doesCue(id, 'raise', kindOf(id).kind === 'kid')) askMotion(id, 'raise', nowMs, 500)
@@ -2953,7 +2960,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const t = CROWD_TOLD
     t.n = crowdSat + (bar ? BENCH.ids.length : 0)
     t.cap = crowdCap(MAX_SEATED, bar ? BENCH_SEATS : 0, crowdOn)
-    setCrowdNow(t.n, t.cap, crowdOn, MAX_SEATED)
+    setCrowdNow(t.n, t.cap, crowdOn, MAX_SEATED, PULL)
     stampBuffs(own, SHOP.day, SHOP.counted, flow.current)
     t.blessed = blessed; t.music = MUSIC.on; t.crew = CROWD.crewFull; t.menu = CROWD.menu; t.day = SHOP.day
   }
@@ -3032,7 +3039,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     /** (item 1403) a thing on the menu by its name in each language, for the phone's list */
     const named = (id: string): Names => { const it = findItem(DISHES[0], id); return { zh: it?.name ?? nameOf(id), ja: it?.ja ?? it?.name ?? nameOf(id), en: it?.en ?? it?.name ?? nameOf(id) } }
     /** `by` (item 1403): to take away, how it came: only what can be made in time (item 1837); all but a rider's is paid at the till as it's fetched */
-    const placeOrders = (id: number, want: number, by: OrderBy | null = null) => {
+    /** `charmer` (item 1945): the one of the staff they have a dish more for: over and above what they'd have had, said apart from the rest */
+    const placeOrders = (id: number, want: number, by: OrderBy | null = null, charmer: string | null = null) => {
       const seated = !by, pays = by !== 'app'
       const orders: string[] = []
       const said: string[] = []
@@ -3048,7 +3056,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (in development, a probe's takeaway of the dishes it names: only the entries made of them (TAKEOUT_NEXT_DEV))
       const devNext = import.meta.env.DEV && by === 'walk' && TAKEOUT_NEXT_DEV.dishes.length ? TAKEOUT_NEXT_DEV.dishes : null
       const pool = devNext && entries ? entries.filter((e) => e.parts.every((pt) => devNext.includes(pt.id)) && (!TAKEOUT_NEXT_DEV.sets || e.parts.length > 1)) : entries
-      if (pool) pickOrders(pool, Math.min(want, dishCap(blessed, seated)), (e) => {
+      const usual = Math.min(want, dishCap(blessed, seated))
+      let lastPrice = 0
+      if (pool) pickOrders(pool, usual + (charmer ? 1 : 0), (e) => {
         // a dish (or a set) off the menu, made the way it's listed
         // (in development, a probe's takeaway: each dish it names once and none else, whatever the draw)
         if (devNext && e.parts.some((pt) => !devNext.includes(pt.id) || orders.includes(pt.id))) return false
@@ -3091,6 +3101,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           said.push(lang === 'ja' ? e.ja ?? e.name : lang === 'en' ? e.parts.map((pt) => partName({ name: pt.name, en: nameOf(pt.id) }, nameOf(pt.id), pt.id, pt.dabs as Dab[], 'en')).join(' & ') : e.name)
           const name = { zh: e.name, ja: e.ja ?? e.name, en: e.parts.map((pt) => { const en = named(pt.id).en; return partName({ name: pt.name, en }, en, pt.id, pt.dabs as Dab[], 'en') }).join(' & ') }
           lines.push({ ...name, ids: e.parts.map((pt) => pt.id) })
+          lastPrice = e.price
           if (by) {
             called.push(name)
             mins.push(...cookMin(e.parts))
@@ -3116,6 +3127,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (by) { called.push(named(pick)); mins.push(...cookMin([{ id: pick }])); fire ||= onTheFire([{ id: pick }]) }
         return true
       }, Math.random, seated ? boardPicks(id, orders, foodPull, (x, d) => x === d.id) : foodPull)
+      // (item 1945: the last of them, past what they'd have had, is for the sake of whoever's looking after them: not said with the rest)
+      const more = charmer && said.length > usual ? said.pop() : undefined
+      if (more && charmer) {
+        const pool = CHARM_ORDER[sexOf(id) === 'f' ? 'her' : 'him'][lang]
+        SAY_SEATED.more.set(id, { text: pool[Math.floor(Math.random() * pool.length)].replace('{d}', more), by: charmer, at: Infinity })
+        charmSold(SHOP.day, charmer, lastPrice)
+      }
       // (a bowl of miso soup alongside, as many have (the owner's, 2026-11-11: the soup ordered): charged and taken from the stock as any
       // order is, ladled from the pot; sat at the bar, most of those having fish (item 205: one in three, whatever they had, and it was
       // never seen ladled or carried, so the owner never saw it ordered))
@@ -3184,7 +3202,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         const id = BENCH.ids.shift()!
         BENCH.since.delete(id)
         const want = Math.max(1, wantOf(flow.current, Math.random(), Math.random())) + (blessed && Math.random() < 0.6 ? 1 : 0) + (LATE.on && Math.random() < LATE_MORE ? 1 : 0)
-        const { orders, said, lines, dear } = placeOrders(id, want)
+        const { orders, said, lines, dear } = placeOrders(id, want, null, bar ? hasMore(id, PULL, Math.random()) : null)
         if (orders.length) {
           BENCH.up.add(id)
           guests.current.push({ id, orders, ate: [], eaten: [], since: now, state: 'waiting', seat })
@@ -3210,7 +3228,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const crowdIn = CROWD_TOLD.n, crowdMost = CROWD_TOLD.cap
     // (no one more sat down in the last half hour before closing (game/hours' lastCall): takeaways only then, below)
     // (every stool taken, still one comes in if there's room on the bench to wait)
-    const crowdArrive = onOrder && !SHOP.closing && !LAST_CALL.on && comesIn(mood) && (seated.length < MAX_SEATED || (bar && BENCH.ids.length < BENCH_SEATS)) && guestClock.current > (7 + Math.random() * 6) * crowd * fl.gap(dayK) * hourGap(getClock().minute) * showerGap(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) / RATING_FLOW.more
+    const crowdArrive = onOrder && !SHOP.closing && !LAST_CALL.on && comesIn(mood) && (seated.length < MAX_SEATED || (bar && BENCH.ids.length < BENCH_SEATS)) && guestClock.current > (7 + Math.random() * 6) * crowd * fl.gap(dayK) * hourGap(getClock().minute) * showerGap(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) / (RATING_FLOW.more * charmMore(PULL))
     // (one at the door: in if the crowd's cap lets them, a roll of their own for the place it may reach (crowdCap's mayComeIn); else they
     // look in and go on, the next one's gap counted from now)
     if (crowdArrive && !mayComeIn(crowdIn, crowdMost, Math.random())) guestClock.current = 0
@@ -3238,7 +3256,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         ? Array.from({ length: BAR_SEATS - 1 }, (_, n) => n).find((n) => free(n) && free(n + 1) && GRILL_SEATS[n].counter === GRILL_SEATS[n + 1].counter)
         : undefined
       let first = next
-      while (!comesAlone(first, minute) && first < guestSeq.current + 400) first++
+      // (item 1945: nor, with someone winning on the floor or at the till, some of those the less drawn to them: a man's, more of the women who come; a woman's, of the men)
+      while ((!comesAlone(first, minute) || passesBy(first, PULL)) && first < guestSeq.current + 400) first++
       let ids = [first]
       // (a pair: in the early evening and at dinner as often as not a grown-up and their child (data/guests' familyShare), else a couple;
       // the pupil who was next always with theirs)
@@ -3271,7 +3290,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         boardLook(id)
         // (the deep night's crowd orders more (the owner's: a different class of customer then))
         const want = Math.max(1, wantOf(flow.current, Math.random(), Math.random())) + (blessed && Math.random() < 0.6 ? 1 : 0) + (LATE.on && Math.random() < LATE_MORE ? 1 : 0)
-        const { orders, said, lines, dear } = placeOrders(id, want)
+        // (item 1945: and one on their own, drawn by whoever's looking after them, maybe a dish more)
+        const { orders, said, lines, dear } = placeOrders(id, want, null, bar && !couple ? hasMore(id, PULL, Math.random()) : null)
         guestSeq.current = Math.max(guestSeq.current, id)
         if (orders.length) {
           const seat = seatFor
@@ -3469,6 +3489,17 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         const back = CALM_GUEST[a.kind][lang]
         window.setTimeout(() => onSay?.('guest', back[Math.floor(Math.random() * back.length)], a.id), 1500)
       }
+    }
+    // (item 1945: a dish more for the sake of whoever's looking after them: asked for once the rest's been said back, looking round at them; and thanked for it)
+    for (const [id, m] of SAY_SEATED.more) {
+      if (performance.now() < m.at || SAY_SEATED.away(id)) continue
+      SAY_SEATED.more.delete(id)
+      const g = seated.find((x) => x.id === id), spot = CREW_SPOTS.get(m.by)
+      if (!g) continue
+      onSay?.('guest', m.text, id)
+      const heard = echoAfter(m.text, guestPace(id), guestBreath(id))
+      if (spot) GAZE.set(id, { x: spot.x, z: spot.z, until: performance.now() + heard + 1200 })
+      crewCharmed(lang, m.by, heard, SEAT_MARKS.get(g.seat)?.getWorldPosition(GRIPE_AT))
     }
     // (a customer sat at ease, now and then, of the room's things: a look at it and a word (item 348); once a visit at most, a third of them)
     for (const g of seated) {

@@ -33,7 +33,7 @@ import { act as actOut, BESIDE, FaceOnly, HELD_DIP, heightsOn, layBody, layHand,
 import { ACT_OF_FACE, crewCue, noCue, sizeOfFace } from '@/game/staff/moodCues'
 import { faceNow, gladShows, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { actSize, mannerBy, natureBy, PLAIN_MANNER, restFace, shortWith } from '@/game/staff/nature'
-import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, LATE, ON_DUTY, OWNER_AT, RUSH, SHOP, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
+import { ATMOS, CREW_BONDS, CREW_LOAD, CREW_MOOD, CREW_SPOTS, LATE, ON_DUTY, OWNER_AT, RUSH, SHOP, SPEAKERS, STAFF_GAZE, STAFF_IDLE, STAFF_SAY, STAFF_TALK, STAFF_TIRED, URGED } from '@/game/world/shopState'
 import { CALL_MS, crashNear, dozeStep, dozing, freshDoze, nodDroop, STAFF_DOZE, tillCalls, wakeOf, type DozeIn, type DozePhase, type DozeState, type Watch } from '@/game/staff/doze'
 import { BOSS_CATCH, STAFF_NUDGE, STAFF_SORRY, STAFF_WOKE } from '@/data/dozeLines'
 import { facing, NEAR, nerveBy, NERVE_TELL, rushOn, STRAIN, steadyNow, strainOf, strainStep } from '@/game/staff/nerve'
@@ -711,11 +711,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
 /** when one of the staff last said they were swamped, or worn out (performance.now): one at a time, not a chorus as the shop gets busy (item
  * 381); and each one's own last word of it */
 const MOOD_SAID = { busy: -1e9, tired: -1e9, by: new Map<string, number>() }
-/** (item 1118) where each of the staff is (the world's x, z) and whether they're sweating just now, kept as they're drawn (the one of them
- * shown: the plater's two figures, the kitchen's and the floor's, one at a time; `seen` when, so one gone a moment counts for nothing): a
- * customer's complaint heard by the nearest two of them (game/staff/crewMood's heardAt), the shop's sweat over no more than two at once
- * (BURST_CROWD) */
-const CREW_SPOTS = new Map<string, { x: number; z: number; sweat: boolean; seen: number }>()
+/** (ms) how long one of the staff not drawn is still where they were last (game/world/shopState's CREW_SPOTS) */
 const SPOT_STALE = 500
 /** (item 1691) how one's holding themselves squeezing past, this frame (passHoldOf: one figure at a time) */
 const PASS_HOLD_NOW = newPassHold()

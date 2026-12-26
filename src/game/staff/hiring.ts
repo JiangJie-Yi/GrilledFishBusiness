@@ -6,7 +6,9 @@ import { BACKGROUNDS, INTRO, JP_GIVEN, JP_SURNAMES, PAY, TO_JA, TRAITS, TW_GIVEN
 import { DISHES } from '@/data/menu'
 import { fair, hireWant, SKILLS, TIER_ODDS, type Job, type Look, type Role, type SkillId, type Tier, type Worker } from '@/data/staff'
 import { MIN_WAGE } from '@/data/osaka'
+import { charmOf, charmPay, charmWorth } from './charm'
 import { atCounter, counterFits, counterShift } from './counterCrew'
+import type { Natured } from './nature'
 import type { Shift } from './shifts'
 
 export type Rand = () => number
@@ -90,11 +92,13 @@ function noteOf(rand: Rand, shop: string, role: Role, age: Look['age'], w: { ski
 /**
  * What someone asks an hour (the owner's: the better they are, the dearer): from their skill most, their speed and their stamina, each
  * job's going rate (data/staff's fair) for that, within a few per cent either way (`jitter`). Their special skills don't come into it: those
- * are luck.
+ * are luck. (item 1945: how winning they are does, for one the customers see (charm's charmPay), a tenth more at the most; only the three numbers given, no charm)
  */
 export const statScore = (w: { skill: number; speed: number; stamina: number }) => 0.6 * w.skill + 0.2 * w.speed + 0.2 * w.stamina
-export const wageOf = (role: Role, w: { skill: number; speed: number; stamina: number }, jitter = 1) =>
-  Math.max(MIN_WAGE, Math.round((fair(role, statScore(w)) * jitter) / 5) * 5)
+type Stats = { skill: number; speed: number; stamina: number }
+const isWho = (w: Stats | Natured): w is Natured => 'years' in w && 'zh' in w
+export const wageOf = (role: Role, w: Stats | Natured, jitter = 1) =>
+  Math.max(MIN_WAGE, Math.round((fair(role, statScore(w)) * jitter * (isWho(w) ? charmPay(role, charmOf(w)) : 1)) / 5) * 5)
 /** how many times a day the applicants can be drawn again by hand (the dice, the owner's), on top of the new lot each day brings */
 export const ROLLS_PER_DAY = 2
 
@@ -113,14 +117,17 @@ export function makeCandidates(shop: string, rand: Rand = Math.random, taken = n
       const stats = { skill: between(rand, s.skill), speed: between(rand, s.speed), stamina: between(rand, s.stamina) }
       // (their pay by what they're worth, give or take three per cent: no more bargains and no more chancers (the owner's))
       const adj = 0.97 + rand() * 0.06
-      out.push({
+      const w: Worker = {
         id: `${prefix}${out.length}`, look: { female, age }, ...name, role, ...stats,
-        wage: wageOf(role, stats, adj), note: noteOf(rand, shop, role, age, stats, adj),
+        wage: 0, note: noteOf(rand, shop, role, age, stats, adj),
         years: between(rand, YEARS[age]),
         intro: `${pick(rand, INTRO.why[age])}，${pick(rand, INTRO.likes)}，${pick(rand, INTRO.when)}。`,
         // (now and then a special skill (the owner's), of a quality: drawn last, after all else, so the rest of each is as it was)
         skills: skillDraw(rand),
-      })
+      }
+      // (item 1945: once all of them's known, how winning they are too)
+      w.wage = wageOf(role, w, adj)
+      out.push(w)
     }
   }
   return out
@@ -153,8 +160,9 @@ export const CANDIDATES: Record<string, Worker[]> = (() => {
   return Object.fromEntries(DISHES.map((d) => d.id).map((shop) => [shop, makeCandidates(shop, Math.random, taken)]))
 })()
 
-/** how much someone is worth for what they cost: skill counts most, then speed, then stamina, per NT$ an hour */
-export const valueOf = (w: Worker) => (w.skill * 0.5 + w.speed * 0.3 + w.stamina * 0.2) / w.wage
+/** how much someone is worth for what they cost: skill counts most, then speed, then stamina, per NT$ an hour (item 1945: and the customers their charm brings, a little more than
+ * they ask for it: counted for what they cost alone, one with it was the last to be taken on) */
+export const valueOf = (w: Worker) => ((w.skill * 0.5 + w.speed * 0.3 + w.stamina * 0.2) * charmWorth(w.role, charmOf(w))) / w.wage
 
 /** 一鍵徵人: for every job still open, the applicant who's the best value */
 export function pickHires(people: Worker[], roles: { role: Role; max: number }[], hired: Record<string, unknown>) {

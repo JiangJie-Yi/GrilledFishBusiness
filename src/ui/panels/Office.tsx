@@ -1,4 +1,6 @@
 import { ownerName } from '@/data/owner'
+import { CHARM_WORD, charmDoes } from '@/data/charmLines'
+import { charmOf, SEEN } from '@/game/staff/charm'
 import { nerveOf } from '@/game/staff/nerve'
 import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { personName } from '@/data/people'
@@ -7,7 +9,7 @@ import { createPortal } from 'react-dom'
 import { useEffect, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
 import { OFFICE_FOCUS, officeFocusAt, onOfficeFocus } from '@/ui/kit/officeFocus'
 import { useDrag } from '@/ui/kit/useDrag'
-import type { Lang } from '@/data/i18n'
+import { tl, type Lang } from '@/data/i18n'
 import { peopleIn } from '@/data/peopleText'
 import type { Dish } from '@/data/menu'
 import { hireCap, isTired, ROLE_EN, ROLES, SKILLS, TIERS, type Role, type Worker } from '@/data/staff'
@@ -21,10 +23,12 @@ import { dutyOf, type Rota, WEEK_DAYS, worksOn } from '@/game/staff/shifts'
 import { DUTY_NAME, DUTY_WORD } from '@/data/dutyText'
 import { dayPay } from '@/game/world/hours'
 import { Avatar } from '@/ui/art/Avatar'
+import { CharmTag } from '@/ui/art/CharmTag'
 import { NatureTag } from '@/ui/art/NatureTag'
 import { natureWord } from '@/data/natures'
 import { bondWith, natureOf } from '@/game/staff/nature'
 import { Relations } from './Relations'
+import { FitLine } from '@/ui/kit/FitLine'
 import { WeekRota } from './WeekRota'
 import type { Ties } from '@/game/staff/romance'
 import { BOND_DELTA, bondOf, CUT_BOND, CUT_MAX, moodWord, PRAISE_AFTER_H, RAISE_MAX, RAISE_STEP, raiseBond, stageOf } from '@/game/staff/affinity'
@@ -115,6 +119,19 @@ const Stat = ({ label, v }: { label: string; v: number }) => (
     <em>{v}</em>
   </span>
 )
+/** (item 1945) how winning they are, as a bar as the rest are, and in a word whom it draws; most have some, so it's never drawn as low (as the rest are under 60); greyed for a job the customers
+ * never see, where it does nothing. Pointed at, what it does */
+const CharmStat = ({ w, lang }: { w: Worker; lang: Lang }) => {
+  const v = charmOf(w), seen = SEEN.has(w.role), word = CHARM_WORD[lang], hint = charmDoes(w.look.female, seen)[lang]
+  return <>
+    <span className={`ofc-stat is-charm${seen ? '' : ' is-idle'}`} aria-label={`${word} ${v}`} onPointerEnter={() => setTip({ title: `${word} ${v}`, hint })} onPointerLeave={() => setTip(null)}>
+      <span>{word}</span>
+      <i><b style={{ width: `${v}%` }} className={v >= 80 ? 'is-high' : ''} /></i>
+      <em>{v}</em>
+    </span>
+    <small className={`ofc-draws${seen ? '' : ' is-idle'}`}>{!seen ? tl(lang, '內場不受影響', '厨房では効果なし', 'none in the kitchen') : w.look.female ? tl(lang, '吸引男客', '男性客を呼ぶ', 'draws men in') : tl(lang, '吸引女客', '女性客を呼ぶ', 'draws women in')}</small>
+  </>
+}
 /** (item 444: the owner's; item 1666, the owner's 「精神統一像老闆那樣做在外圈」: everyone's, on the roster and on their card) one's spirit round their
  * face: a faint track and the spirit's arc from the top round, green, amber below half (`is-low` on the face's holder), red worn out (`is-worn`);
  * under them an ink rim, from inside the face's own inked edge to under the ring (item 1761, the owner's 「SVG頭像有白邊感，要處理掉」: the 38 px
@@ -299,14 +316,15 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                   {can.map((w) => (
                     <li key={w.id}>
                       <Avatar id={w.id} look={w.look} role={w.role} size={30} />
-                      <span className="ofc-pick-who">{personName(w, lang)}<small>{w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</small>
-                        <span className="ofc-pick-traits"><NatureTag w={w} lang={lang} /><Traits w={w} lang={lang} /></span></span>
+                      <span className="ofc-pick-who"><FitLine>{personName(w, lang)}</FitLine><small>{w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</small>
+                        <span className="ofc-pick-traits"><NatureTag w={w} lang={lang} /><CharmTag w={w} lang={lang} /><Traits w={w} lang={lang} /></span></span>
                       {/* (their three, and their nerve (item 1914), as bars, as on their card below (the owner's: a glance shows the strong and the weak)) */}
                       <span className="ofc-pick-stats ofc-stars">
                         <Stat label={t('手藝', '腕')} v={w.skill} />
                         <Stat label={t('速度', '速さ')} v={w.speed} />
                         <Stat label={t('體力', '体力')} v={w.stamina} />
                         <Stat label="EQ" v={nerveOf(w)} />
+                        <CharmStat w={w} lang={lang} />
                       </span>
                       <b className="money">{money(w.wage)}<small>/h</small></b>
                       <button type="button" disabled={full} onClick={() => { onHire(w); setPicking(null) }}><Glyph id="hire" size={12} className="is-lead" />{t('雇用', '雇う')}</button>
@@ -378,7 +396,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                     </span>
                     <div className="ofc-who">
                       <b className="ofc-name">{personName(w, lang)}<span className={`ofc-tag-who${w.look.female ? ' is-f' : ''}`}>
-                        {w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</span><NatureTag w={w} lang={lang} /><Traits w={w} lang={lang} /></b>
+                        {w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</span><NatureTag w={w} lang={lang} /><CharmTag w={w} lang={lang} /><Traits w={w} lang={lang} /></b>
                       <small>{t('精神', '元気')} {Math.round(100 - hired[w.id].fatigue)}{isTired(hired[w.id].fatigue) && <em className="ofc-tired" title={t('能力減半・動作變慢', '能力半減・動きが遅い')}>{t('疲勞', '疲労')}</em>}</small>
                       {/* (their feeling for the owner, and a word of praise, once a day (item 323)) */}
                       {(() => {
@@ -468,12 +486,13 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                     <Avatar id={w.id} look={w.look} role={w.role} />
                     <div className="ofc-who">
                       <b className="ofc-name">{personName(w, lang)}<span className={`ofc-tag-who${w.look.female ? ' is-f' : ''}`}>
-                        {w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</span><NatureTag w={w} lang={lang} /><Traits w={w} lang={lang} /></b>
+                        {w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</span><NatureTag w={w} lang={lang} /><CharmTag w={w} lang={lang} /><Traits w={w} lang={lang} /></b>
                       <span className="ofc-stars">
                         <Stat label={t('手藝', '腕')} v={w.skill} />
                         <Stat label={t('速度', '速さ')} v={w.speed} />
                         <Stat label={t('體力', '体力')} v={w.stamina} />
                         <Stat label="EQ" v={nerveOf(w)} />
+                        <CharmStat w={w} lang={lang} />
                       </span>
                       <small className="ofc-note">{peopleIn(w.note, lang)}</small>
                       <small className="ofc-intro">{lang === 'en' ? `“${peopleIn(w.intro, lang, true)}”` : `「${peopleIn(w.intro, lang, true)}」`}</small>
@@ -510,7 +529,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
       if (!o) return null
       const rows: [string, number, number, boolean][] = [
         [t('手藝', '腕'), o.skill, w.skill, false], [t('速度', '速さ'), o.speed, w.speed, false], [t('體力', '体力'), o.stamina, w.stamina, false],
-        ['EQ', nerveOf(o), nerveOf(w), false],
+        ['EQ', nerveOf(o), nerveOf(w), false], [CHARM_WORD[lang], charmOf(o), charmOf(w), false],
         [t3('時薪', '時給', 'Wage'), o.wage, w.wage, true],
       ]
       const confirm = () => {

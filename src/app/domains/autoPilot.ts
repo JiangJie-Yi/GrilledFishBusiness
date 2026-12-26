@@ -15,6 +15,7 @@ import { minutesNow, getClock } from '@/ui/kit/clockStore'
 import { type Worker as Hand, ROLES } from '@/data/staff'
 import { dayBond, payBond, WORN_AT, givesNotice, QUIT_AFTER, bondLogged, bondOf, dayPairs, LOW_BOND, owedDays, type Like } from '@/game/staff/affinity'
 import { natureOf } from '@/game/staff/nature'
+import { charmTonight } from '@/game/staff/charm'
 import { nerveOf } from '@/game/staff/nerve'
 import { callsNightOff, creditGone } from '@/game/staff/nightOff'
 import { businessDay, weatherOf } from '@/game/world/weather'
@@ -362,7 +363,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
           dayStart.current = null
           // (item 1468: and who the wages were for, of everyone taken on: those in today and their hours, those who weren't paid nothing)
           const crew = paidSheet(PAID.day === SHOP.day ? PAID.each : new Map(), Object.values(hiredNow.current).flatMap((ws) => Object.keys(ws)))
-          const sum = daySummary(st.ledger, ledgerNow.current, visitsNow.current.filter((v) => !st.seen.has(v.id)), soldBetween(st.sold, entryCountNow.current), crew)
+          const sum = daySummary(st.ledger, ledgerNow.current, visitsNow.current.filter((v) => !st.seen.has(v.id)), soldBetween(st.sold, entryCountNow.current), crew, charmTonight(SHOP.day))
           // (item 1300: the drinks the shop's own had, counted afresh from this sheet: those had while it's shut go on the next day's)
           if (ledgerNow.current.selfNight) book('selfNight', -ledgerNow.current.selfNight)
           const made = !!st.made || sum.revenue >= st.goal

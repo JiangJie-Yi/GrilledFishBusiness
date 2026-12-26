@@ -63,6 +63,30 @@
 .nature-tag.is-hasty { --nat: #c25f24; }
 .nature-tag.is-dreamy { --nat: #7a5f9c; }
 .nature-tag.is-sharp { --nat: #5d6b62; }
+/* (item 1945) the rare mark of one the customers come for: a rose seal, filled, so it's seen across the page among the outlined ones (ui/art/CharmTag) */
+.charm-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 7px 0 5px;
+  border: 1px solid #a83a62;
+  border-radius: 4px;
+  background: #c04d76;
+  color: #fff4f2;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: help;
+}
+/* (and in the bars: whom it draws, a word; greyed for a job the customers never see) */
+.ofc-stat.is-charm { cursor: help; }
+.ofc-stat.is-charm b { background: #cf6a8f; }
+.ofc-stat.is-charm b.is-high { background: #c0386a; }
+.ofc-draws { grid-column: span 3; align-self: center; padding-left: 12px; color: #a84a6c; font-size: 11px; white-space: nowrap; }
+.is-idle:is(.ofc-stat, .ofc-draws) { opacity: 0.5; }
+.ofc-draws.is-idle { color: inherit; }
 /* (someone's special skill, after their name in the office: its icon and name, in its quality's colour (the owner's): 特殊 green, 菁英
    blue, 稀有 purple, 極品 a dark gold with a glint) */
 .ofc-trait {

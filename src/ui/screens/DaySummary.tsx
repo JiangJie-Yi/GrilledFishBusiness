@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom'
 import { tl, type Lang } from '@/data/i18n'
 import { adviceOf, type DaySummary as Summary } from '@/game/money/daySummary'
 import { goalBonus } from '@/game/money/dayGoal'
+import { charmName } from '@/data/charmLines'
 import { Glyph, Stars } from '@/ui/art/GameIcons'
 import { FitLine } from '@/ui/kit/FitLine'
 import { money } from '@/data/currency'
@@ -19,11 +20,13 @@ export const AUTO_S = 10
 const AUTO_TIPS_S = 16
 const nt = (n: number) => `${money(Math.round(n).toLocaleString('en-US'))}`
 
-export function DaySummary({ s, day, hours, goal, goalMade, streak = 0, broke = false, lang, nameOf, onClose }: { s: Summary; day: number; hours?: [string, string]; goal?: number
+export function DaySummary({ s, day, hours, goal, goalMade, streak = 0, broke = false, lang, nameOf, whoOf, onClose }: { s: Summary; day: number; hours?: [string, string]; goal?: number
   /** the day's target passed while it was open (refunds after don't take it back) */
   goalMade?: boolean
   /** (item 650) the days running it's met now, counting this one, and whether a run was broken by missing it today */
-  streak?: number; broke?: boolean; lang: Lang; nameOf: (key: string) => string; onClose: () => void }) {
+  streak?: number; broke?: boolean; lang: Lang; nameOf: (key: string) => string
+  /** (item 1945) one of the staff's name, by their id */
+  whoOf: (id: string) => string; onClose: () => void }) {
   /** how far off its hour a time was, as a small note after it (none if on the minute) */
   const offBy = (hour: number, hhmm: string) => {
     const at = minutesOf(hhmm)
@@ -138,6 +141,10 @@ export function DaySummary({ s, day, hours, goal, goalMade, streak = 0, broke = 
             <div><dt>{t('來客', '来客', 'Customers')}</dt><dd>{t(`${s.guests} 位`, `${s.guests} 名`, `${s.guests}`)}{s.walkedOut > 0 && <small>{t(`（${s.walkedOut} 位沒吃就走）`, `（${s.walkedOut} 名が食べずに帰った）`, ` (${s.walkedOut} left without eating)`)}</small>}</dd></div>
             <div><dt>{t('平均評價', '平均評価', 'Rating')}</dt><dd>{stars === null ? '—' : <><span className="day-sum-stars"><Stars value={stars} /></span> {stars.toFixed(1)}</>}</dd></div>
             <div><dt>{t('最暢銷', '一番人気', 'Best seller')}</dt><dd className="day-sum-best"><FitLine>{s.best ? `${nameOf(s.best.key)} ×${s.best.n}` : '—'}</FitLine></dd></div>
+            {/* (item 1945: what the customers had more of for the sake of one of the staff, the two who sold the most by it) */}
+            {(s.charm ?? []).slice(0, 2).map((c) => (
+              <div key={c.id}><dt>{charmName(c.female)[lang]}</dt><dd className="day-sum-best"><FitLine>{t(`${whoOf(c.id)}・多賣 ${c.n} 樣 ${nt(c.sum)}`, `${whoOf(c.id)}・追加 ${c.n} 品 ${nt(c.sum)}`, `${whoOf(c.id)}: ${c.n} more sold, ${nt(c.sum)}`)}</FitLine></dd></div>
+            ))}
           </dl>
           {/* (what could be done better: past where a shop's usually run, what it came to and what to try (item 329)) */}
           {tips.length > 0 && (

@@ -193,8 +193,10 @@ export const PLATE_FACES = keep(import.meta.hot, 'PLATE_FACES', new Set<THREE.Ob
 // they walked in, seconds before they'd sat and said it)
 // (`praise`: their verdict's stars, its line held (`lines`) while they were away from their stool, at the fridge or the toilet: said, and
 // answered, as they're sat again; `away`, GuestBar3D's: whether they're off their stool just now)
-export const SAY_SEATED: { lines: Map<number, string>; echo: Map<number, readonly string[]>; praise: Map<number, number>; say: (id: number, text: string) => void; away: (id: number) => boolean } = {
-  lines: new Map(), echo: new Map(), praise: new Map(), say: () => {}, away: () => false }
+// (`more`, item 1945: the dish more they'll have for whoever's looking after them (`by`), asked for once the rest's been said back, from `at` (performance.now()'s; Infinity: not said yet))
+export const SAY_SEATED: { lines: Map<number, string>; echo: Map<number, readonly string[]>; praise: Map<number, number>; more: Map<number, { text: string; by: string; at: number }>
+  say: (id: number, text: string) => void; away: (id: number) => boolean } = {
+  lines: new Map(), echo: new Map(), praise: new Map(), more: new Map(), say: () => {}, away: () => false }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __fed: FED, __sideEating: SIDE_EATING })
 /** the customers whose stomachs something spoiled has upset (game/freshness sickChance): off to the toilet as soon as they can be */
 export const SICK = keep(import.meta.hot, 'SICK', new Set<number>())

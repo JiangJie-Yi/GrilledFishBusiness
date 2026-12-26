@@ -12,6 +12,7 @@
  * their own job or the part of the night it is (CREW_SELF, CREW_SELF_TIME).)
  */
 import { CREW_ANSWER, CREW_BEHIND, CREW_BEHIND_OK, CREW_BUSY, CREW_CHAT, CREW_CHAT_MOMENT, CREW_COAL, CREW_ECHO, CREW_HANDOFF, CREW_LENT, CREW_PAYGO, CREW_PLATES, CREW_PRAISED, CREW_SELF, CREW_SELF_TIME, CREW_SOAKED, CREW_SORRY, CREW_TAKE, CREW_THANKS, CREW_TOTILL, CREW_WELCOME, OWNER_LIFT, SOAKED_SAY, CHAT_NEEDS, SELF_NEEDS, SELF_TIME_NEEDS, type MomentChat } from '@/data/crewLines'
+import { CHARM_THANKS } from '@/data/charmLines'
 import type { Lang } from '@/data/i18n'
 import type { Said } from '@/data/talkLines'
 import { fits, freshIndex, sayFresh, talkCtx } from '@/game/guests/talkPick'
@@ -21,7 +22,7 @@ import type { Role } from '@/data/staff'
 import { answerDue, answerer, type TicketKind } from '@/game/kitchen/orderTickets'
 import { NATURE_SELF } from '@/data/natureLines'
 import { pairNow } from '@/game/staff/affinity'
-import { natureBy, suited } from '@/game/staff/nature'
+import { natureBy, PRAISED, suited } from '@/game/staff/nature'
 import { ATMOS, CREW_ROLES, HEARING, moodFor, ON_DUTY, SHOP, SPEAKERS, STAFF_GAZE, STAFF_TALK, TILL_TALK } from '@/game/world/shopState'
 import { DOZE_SEEN } from '@/game/staff/dozeNudge'
 import { SMALL } from '@/game/staff/moodCues'
@@ -171,6 +172,14 @@ export function crewPraised(lang: Lang, stars: number, after: number) {
   if (stars === 3 || !due('praised', 4000)) return
   const cook = shuffled(inShop().filter((id) => roleOf(id) === 'chef'))[0]
   sayOver(cook && Math.random() < 0.4 ? cook : 'owner', line(stars > 3 ? CREW_PRAISED[lang] : CREW_SORRY[lang]), after, 2000)
+}
+/** (item 1945, the owner's 「增加店員的特殊屬性"魅力"…願意點更多餐」) a customer having a dish more for the sake of `by`, telling them so (heard `after` ms on): they turn to them (`at`, the
+ * world's), pleased of it their own way, and thank them; at work still, so nothing big (item 1827) */
+export function crewCharmed(lang: Lang, by: string, after: number, at?: { x: number; z: number }) {
+  if (!inShop().includes(by)) return
+  const now = performance.now(), n = natureBy(by), said = sayOver(by, line(CHARM_THANKS[lang], by), after, 2200)
+  if (at) STAFF_GAZE.set(by, { x: at.x, z: at.z, from: now + after * 0.4, until: now + said.after + said.hold })
+  moodFor(by, n ? PRAISED[n].face : 'happy', said.after + said.hold, { size: SMALL })
 }
 /** (item 1526) a customer up to pay, saying so: answered once it's been said and heard (`after`, ms), by the cashier, or one on the floor, the
  * owner with nobody else in */

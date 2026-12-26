@@ -5,6 +5,9 @@
 import { memo, useState } from 'react'
 import { tl, type Lang } from '@/data/i18n'
 import { CROWD_BASE_PCT, CROWD_BUFFS, capRange, crowdHas, crowdPct } from '@/game/guests/crowdCap'
+import { CHARM_WORD } from '@/data/charmLines'
+import { CHARM_DISH, charmMore } from '@/game/staff/charm'
+import { SPEAKERS } from '@/game/world/shopState'
 import { Glyph } from '@/ui/art/GameIcons'
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { useEsc } from '@/ui/kit/useEsc'
@@ -13,7 +16,7 @@ import { useCrowdNow } from '@/ui/kit/crowdStore'
 import { WORDS } from './crowdWords'
 
 function CrowdChipImpl({ lang }: { lang: Lang }) {
-  const { n, cap, mask, seats } = useCrowdNow()
+  const { n, cap, mask, seats, her, him, herBy, himBy } = useCrowdNow()
   const [open, setOpen] = useState(false)
   usePanelSound(open)
   useEsc(open, () => setOpen(false))
@@ -26,6 +29,10 @@ function CrowdChipImpl({ lang }: { lang: Lang }) {
   const range = lo === hi ? `${lo}` : `${lo}～${hi}`, rangeEn = lo === hi ? `${lo}` : `${lo}–${hi}`
   // (those not on first: what's still to be got; then those on)
   const rows = [...CROWD_BUFFS].sort((a, b) => Number(crowdHas(mask, a.id)) - Number(crowdHas(mask, b.id)))
+  // (item 1945: whoever's on the floor or at the till that the customers come for, each how much likelier one of those drawn has a dish more; and how much oftener they come in for them
+  // all, by itself: it's no part of how many the shop takes in at once. Under a couple of per cent, nobody)
+  const stars = [{ by: herBy, pull: her / 100, women: true }, { by: himBy, pull: him / 100, women: false }].filter((s) => s.by && s.pull * CHARM_DISH >= 0.02).sort((a, b) => b.pull - a.pull)
+  const oftener = Math.round((charmMore({ her: her / 100, him: him / 100, herBy, himBy }) - 1) * 100)
   return (
     <div className={`crowd-chip${full ? ' is-full' : ''}${open ? ' is-open' : ''}`}>
       <button type="button" className="crowd-chip-pill" aria-expanded={open} onClick={() => setOpen((o) => !o)}
@@ -54,6 +61,19 @@ function CrowdChipImpl({ lang }: { lang: Lang }) {
               </div>
             )
           })}
+          <div className="crowd-list-head is-charm">
+            {`${CHARM_WORD[lang]}${lang === 'en' ? ': ' : '：'}`}{stars.length ? t(`客人來得更勤 +${oftener}%`, `お客の来店が増える +${oftener}%`, `customers come in ${oftener}% oftener`)
+              : t('讓魅力高的人站外場或收銀，客人會變多', '魅力の高い人をホールかレジに出すとお客が増える', 'put a charming one on the floor or the till')}
+          </div>
+          {stars.map((s) => (
+            <div key={s.by} className="crowd-row is-on">
+              <Glyph id="spark" size="12px" className="crowd-row-mark" />
+              <span className="crowd-row-name">{SPEAKERS.get(s.by) ?? ''}</span>
+              <span className="crowd-row-pct">{`+${Math.round(s.pull * CHARM_DISH * 100)}%`}</span>
+              <span className="crowd-row-how">{s.women ? t('女客多點一樣的機會；女客也比較多', '女性客がもう一品頼む率・女性客も増える', 'chance a woman orders one more; more women come')
+                : t('男客多點一樣的機會；男客也比較多', '男性客がもう一品頼む率・男性客も増える', 'chance a man orders one more; more men come')}</span>
+            </div>
+          ))}
         </div>
       )}
     </div>

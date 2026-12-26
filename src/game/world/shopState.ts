@@ -176,6 +176,10 @@ export const GAZE = keep(import.meta.hot, 'GAZE', new Map<number, Gaze>())
 // stood free: a look of nobody's but their own, so any other (a word with a colleague, a customer come in) is taken over it)
 export type StaffGaze = { x: number; z: number; from: number; until: number; y?: number; turn?: number }
 export const STAFF_GAZE = keep(import.meta.hot, 'STAFF_GAZE', new Map<string, StaffGaze>())
+/** (item 1118) where each of the staff is (the world's x, z) and whether they're sweating just now, kept as they're drawn (StaffFigure; the one of them shown: the plater's two figures, the
+ * kitchen's and the floor's, one at a time; `seen` when, performance.now()'s, so one gone a moment counts for nothing): a customer's complaint heard by the nearest two of them (game/staff/crewMood's
+ * heardAt), the shop's sweat over no more than two at once (BURST_CROWD); (item 1945) a customer looking round at the one they're saying it to */
+export const CREW_SPOTS = keep(import.meta.hot, 'CREW_SPOTS', new Map<string, { x: number; z: number; sweat: boolean; seen: number }>())
 /** (item 1800) the TV over the way in, as it hangs (shops/grill/dining/doorTv keeps it, each frame it's on): whether it's on, where its screen's
  * middle is and which way that faces (the world's) */
 export const DOOR_TV = keep(import.meta.hot, 'DOOR_TV', { on: false, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 1 })

@@ -2,6 +2,7 @@
 // hour, a day's pay in its parts, the month's so far, and their last seven days, each a click to see its own pay; how they are. All of it as it
 // was paid (game/staff/attendance), so everybody's together is the wages on the day's closing sheet. The owner's own: his days, no pay
 import { useState } from 'react'
+import { CHARM_WORD } from '@/data/charmLines'
 import { tl, type Lang } from '@/data/i18n'
 import { money } from '@/data/currency'
 import { ATT_DAYS, monthOf, monthWith, payOfDay, type DayWork, type MonthWork } from '@/game/staff/attendance'
@@ -17,9 +18,9 @@ export type SheetOf = {
   /** their pay an hour now, the going rate, and how much of it is raises (or cuts); none: the owner, who draws none */
   pay?: { hour: number; market: number; raise: number }
   spirit: number; worn: boolean
-  /** (the staff's) their feeling for the owner, its band's name, and the three they were taken on for */
+  /** (the staff's) their feeling for the owner, its band's name, the three they were taken on for, how they stand up to a busy night and how winning they are */
   bond?: number; stage?: string
-  stats?: { skill: number; speed: number; stamina: number; nerve: number }
+  stats?: { skill: number; speed: number; stamina: number; nerve: number; charm: number }
 }
 
 const two = (n: number) => String(n).padStart(2, '0')
@@ -87,7 +88,9 @@ export function StaffSheet({ lang, of }: { lang: Lang; of: SheetOf }) {
         {of.bond !== undefined && <Bar label={t('好感', '好感度', 'Bond')} v={of.bond} cls="is-bond" />}
         {of.stats && <><Bar label={t('手藝', '腕', 'Skill')} v={of.stats.skill} /><Bar label={t('速度', '速さ', 'Speed')} v={of.stats.speed} /><Bar label={t('體力', '体力', 'Stamina')} v={of.stats.stamina} />
           {/* (item 1914: how they stand up to a busy night) */}
-          <Bar label="EQ" v={of.stats.nerve} /></>}
+          <Bar label="EQ" v={of.stats.nerve} />
+          {/* (item 1945: how winning they are) */}
+          <Bar label={CHARM_WORD[lang]} v={of.stats.charm} /></>}
         {of.stage && <span className="sheet-stage"><Glyph id="heart" size={11} className="is-lead" />{of.stage}</span>}
       </div>
     </div>

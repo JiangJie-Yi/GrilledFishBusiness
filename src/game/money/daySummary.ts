@@ -49,10 +49,12 @@ export type DaySummary = {
   /** (item 1468, the owner's 「記得要當天上班才會支薪」) who the wages were for: how many of those taken on were in and paid, their hours
    * together, and how many weren't (off, or never came in), paid nothing (none: not known, a sheet of before) */
   crew?: { n: number; hours: number; off: number }
+  /** (item 1945) what each of the staff sold more by their charm (game/staff/charm): how many dishes, what they came to, the most first */
+  charm?: { id: string; female: boolean; n: number; sum: number }[]
 }
 
 /** the day between the books at opening (`from`) and at shutting (`to`): the visits made in it, and each dish's orders in it */
-export function daySummary(from: Books, to: Books, visits: Visit[], sold: Record<string, number>, crew?: DaySummary['crew']): DaySummary {
+export function daySummary(from: Books, to: Books, visits: Visit[], sold: Record<string, number>, crew?: DaySummary['crew'], charm?: DaySummary['charm']): DaySummary {
   const d = (k: keyof Books) => Math.max(0, (to[k] ?? 0) - (from[k] ?? 0))
   // (item 1300: the drinks the shop's own had while it was shut before it opened, since the last sheet (on the books at opening, `from`): the
   // day's too, as are those had since it opened)
@@ -67,7 +69,7 @@ export function daySummary(from: Books, to: Books, visits: Visit[], sold: Record
   let best: DaySummary['best'] = null
   for (const [key, n] of Object.entries(sold)) if (n > 0 && (!best || n > best.n)) best = { key, n }
   return { revenue, food, fuel, wage, utility, overtime, night, rent, platform, cardFee, tossed, refunds, selfUse, labour: revenue > 0 ? wage / revenue : null, other, profit,
-    margin: revenue > 0 ? profit / revenue : null, guests: visits.length, walkedOut: visits.length - ate.length, stars, best, ...(crew ? { crew } : {}) }
+    margin: revenue > 0 ? profit / revenue : null, guests: visits.length, walkedOut: visits.length - ate.length, stars, best, ...(crew ? { crew } : {}), ...(charm?.length ? { charm } : {}) }
 }
 
 /**

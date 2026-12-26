@@ -4,6 +4,7 @@ import { paused, GAME_SPEED } from '@/scene/kit/speed'
 import { DISHES } from '@/data/menu'
 import { buyerIn, keeperIn } from '@/game/stock/stocker'
 import { CANDIDATES } from '@/game/staff/hiring'
+import { setCharmPull } from '@/game/staff/charm'
 import { nerveOf, STRAIN } from '@/game/staff/nerve'
 import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF_TIRED, PREP_CREW, LAST_CALL, LATE_IN, LATE_SKIPPED, wayTaken, PAID, STAFF_TALK, NIGHT_OFF, SENT_HOME } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
@@ -371,6 +372,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         // (item 1468: and each one's, kept for the day's sheet: who was in and for how long)
         tallyPay(PAID, SHOP.day, aiRef.current.crew.map((w) => w.id), p.each)
       }
+      // (item 1945: how strongly those in on the floor and at the till draw the customers just now (game/staff/charm); shut, not at all)
+      setCharmPull(aiRef.current.ai ? (crewDayRef.current ?? []).filter((p) => !p.off && ON_DUTY.in.has(p.m.id) && !ON_DUTY.out.has(p.m.id)).map((p) => p.m) : [])
       // (and the water and power (the owner's: what keeping it going costs), metered by the second against the month)
       const k = GAME_SPEED.value
       const uses = UTILITY.uses

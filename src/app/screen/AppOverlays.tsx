@@ -24,7 +24,7 @@ import { getClock } from '@/ui/kit/clockStore'
 import { businessDay } from '@/game/world/weather'
 import { UP_WITH } from '@/shops/grill/bar'
 import { afterActs } from '@/game/staff/afterWork'
-import { wageOf } from '@/game/staff/hiring'
+import { CANDIDATES, wageOf } from '@/game/staff/hiring'
 import { ROLES } from '@/data/staff'
 import { worksNow } from '@/app/core/worksNow'
 import { ownerCard, staffCard } from './staffCard'
@@ -90,7 +90,8 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
 <Bgm />
       {bust && <ClosedDown lang={lang} day={bust.day} savings={bust.savings} why={bust.why} takings={ledger.revenue} spent={CAPITAL + ledger.revenue - bust.savings} onRestart={startOver} />}
       {daySum && <Suspense fallback={null}><DaySummary s={daySum.s} day={daySum.day} hours={[daySum.from, daySum.to]} goal={daySum.goal} goalMade={daySum.made} streak={daySum.streak} broke={daySum.broke} lang={lang} onClose={dayDone}
-        nameOf={(key) => { const e = Object.values(menuByRef.current).flat().find((x) => x.key === key); return e ? nameIn(lang, e) : key }} /></Suspense>}
+        nameOf={(key) => { const e = Object.values(menuByRef.current).flat().find((x) => x.key === key); return e ? nameIn(lang, e) : key }}
+        whoOf={(id) => { const w = Object.values(CANDIDATES).flat().find((x) => x.id === id); return w ? personName(w, lang) : id }} /></Suspense>}
       <HoverTip hidden={editOn} />
       {/* (the speaker's own card: the music's switch, the songs, how loud (item 1682)) */}
       <SpeakerPlayer lang={lang} hidden={editOn} />
