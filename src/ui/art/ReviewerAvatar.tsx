@@ -1,5 +1,6 @@
 import { memo, type ReactNode } from 'react'
 import { avatarOf, initialOf, type AvatarSpec, type Pet, type Scene } from '@/game/guests/avatars'
+import { hasPortrait, Portrait } from './Portrait'
 
 /*
  * A reviewer's profile picture in the shop's reviews (the owner's: as Google Maps' reviews have them, not an emoji): game/avatars makes up
@@ -436,7 +437,7 @@ function Selfie({ a, uid }: { a: Extract<AvatarSpec, { kind: 'selfie' }>; uid: s
       {place.bokeh.map((c, i) => [[6, 9, 4], [40, 7, 3.2], [36, 20, 2.4], [8, 24, 2.8], [44, 30, 3.4]].map(([x, y, r], k) => (
         <circle key={`${i}-${k}`} cx={(x + i * 13) % 48} cy={(y + i * 5) % 34} r={r * (1 - i * 0.18)} fill={c} opacity=".42" />
       )))}
-      <g transform={`rotate(${a.tilt * 0.6} 24 30)`}>
+      {a.as && hasPortrait(a.as.kind, a.as.n) ? <g transform={`rotate(${a.tilt * 0.4} 24 34)`}><Portrait {...a.as} skin={skin} hairColour={HAIR[a.hair % 4]} peace={a.peace} /></g> : <g transform={`rotate(${a.tilt * 0.6} 24 30)`}>
         {/* (long hair behind, then the shoulders in what they wear, the neck, the face) */}
         {back && <path d="M13 20c0-8 5-12.6 11-12.6S35 12 35 20v18H13z" fill={hair} />}
         <path d="M5 50c0-8.6 7.6-13 19-13s19 4.4 19 13z" fill={a.shirt} stroke={INK} strokeWidth="1.1" />
@@ -466,7 +467,7 @@ function Selfie({ a, uid }: { a: Extract<AvatarSpec, { kind: 'selfie' }>; uid: s
             <path d="M34.4 36.6c-.6-2.6.4-4.2 2.4-4.4l.2-6.4c0-1 1.6-1 1.6 0l.2 5.4.8-5.8c.2-1 1.6-.8 1.6.2l-.4 6.6c1.6.6 2 2.4 1.4 4.2-.8 2.4-3 3.4-5.2 3-1.6-.4-2.4-1.4-2.6-2.8z" fill={skin} stroke={INK} strokeWidth=".8" strokeLinejoin="round" />
           </g>
         )}
-      </g>
+      </g>}
     </g>
   )
 }

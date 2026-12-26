@@ -104,7 +104,7 @@ feature('一樓的電視開著：客人與閒下來的店員會抬頭看，看�
       expect(tvChance('news', 'nurse', 8, false, true)).toBeCloseTo(tvChance('news', 'nurse', 8) * MATE_ON, 9)
     })
     and('沒有人一定會看', () => { for (const k of ALL) for (let id = 1; id < 60; id++) expect(tvChance('baseball', k, id, false, true)).toBeLessThan(0.95) })
-    and('24 種客人都有自己的喜好', () => { expect(ALL.length).toBe(24) })
+    and('每一種客人都有自己的喜好', () => { expect(ALL.length).toBe(KINDS.length) })
   })
 
   scenario<{ looks: number[]; offs: number[]; w: Watch }>('看幾秒就回頭，過一陣子再看', ({ given, then, and }) => {
@@ -142,7 +142,7 @@ feature('一樓的電視開著：客人與閒下來的店員會抬頭看，看�
   })
 
   scenario<{ ball: number; late: number }>('整體的加成：跟放音樂差不多，比不上一瓶神棚的榊', ({ given, then, and }) => {
-    given('24 種客人各 40 位，從轉播時與半夜坐下來等到不耐煩', (w) => { w.ball = meanLast(at(19)); w.late = meanLast(at(26)) })
+    given('每一種客人各 40 位，從轉播時與半夜坐下來等到不耐煩', (w) => { w.ball = meanLast(at(19)); w.late = meanLast(at(26)) })
     then('轉播時多等一成到兩成五', (w) => { expect(w.ball).toBeGreaterThan(1.1); expect(w.ball).toBeLessThan(1 + PATIENCE_PER_VASE) })
     and('半夜的新聞也有一點，比轉播少', (w) => { expect(w.late).toBeGreaterThan(1.04); expect(w.late).toBeLessThan(w.ball) })
     and('跟音樂的 +15% 同一個等級（差不到一成）', (w) => { expect(Math.abs(w.ball - MUSIC_PATIENCE)).toBeLessThan(0.1) })

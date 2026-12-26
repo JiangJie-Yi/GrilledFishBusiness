@@ -13,6 +13,8 @@ const BY_GUEST: Partial<Record<GuestKind, ShoeKind>> = {
   officeLady: 'pump', maidCoser: 'pump', housewife: 'pump',
   gyaru: 'boot', bosozoku: 'boot', constructionWorker: 'boot', marketWorker: 'boot', bandman: 'boot',
   grandpa: 'zori', grandma: 'zori', yukataLady: 'zori', ama: 'zori',
+  // (item 1946)
+  shrineMaiden: 'zori', monk: 'zori', wrestler: 'zori', cabinCrew: 'pump', policeOfficer: 'leather', fireCorps: 'boot',
 }
 /** each kind's colours, as such shoes come: the sneakers' white, navy, red, grey and cream; the leather's black and browns; the pumps'
  * black, wine, beige and navy; the boots' browns, black and olive; the zori's red, navy, straw and black */

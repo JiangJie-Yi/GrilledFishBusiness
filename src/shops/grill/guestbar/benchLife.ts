@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { BENCH_BYE, BENCH_CHAT, BENCH_MEET, BENCH_NUDGE_CALL, BENCH_NUDGE_MEET, DOZE_CALLED, DOZE_WOKE } from '@/data/dozeLines'
+import { kindOf } from '@/data/guests'
 import type { Lang } from '@/data/i18n'
 import { MOTIONS } from '@/data/motions'
 import { circleOf, knows, REGULARS_DAY } from '@/game/guests/acquaint'
@@ -227,7 +228,7 @@ export function benchLife(sitters: ReadonlyMap<number, BenchSitterView>, objs: M
         lookAt(p.a, p.b, objs, nowMs + NUDGE_REACH_MS + STARTLE_UP_MS + LOOK_MS)
         continue
       }
-      const i = pickBenchLine(BENCH_MEET, p.circle, -1, guestRoll(p.a + p.b, 4), true)
+      const i = pickBenchLine(BENCH_MEET, p.circle, -1, guestRoll(p.a + p.b, 4), true, kindOf(p.a).kind, kindOf(p.b).kind)
       if (i < 0) { p.met = true; p.count = Infinity; continue }
       // (the one sat there looks up: "!", a wave and their hello; the other's answer once it's heard)
       const line = BENCH_MEET[i]
@@ -249,9 +250,10 @@ export function benchLife(sitters: ReadonlyMap<number, BenchSitterView>, objs: M
       p.reply = undefined
     } else if (r === 'drop') p.reply = undefined
     if (chatDue(p, t) && !busy(p.a) && !busy(p.b)) {
-      const i = pickBenchLine(BENCH_CHAT, p.circle, p.last, guestRoll(p.a * 7 + p.b, p.count + 30))
+      const by = benchOpener(p, guestRoll(p.b, p.count + 50)), to = other(p, by)
+      const i = pickBenchLine(BENCH_CHAT, p.circle, p.last, guestRoll(p.a * 7 + p.b, p.count + 30), false, kindOf(by).kind, kindOf(to).kind)
       if (i < 0) { p.count = Infinity; continue }
-      const line = BENCH_CHAT[i], by = benchOpener(p, guestRoll(p.b, p.count + 50)), to = other(p, by)
+      const line = BENCH_CHAT[i]
       say(by, line.a[lang])
       benchSaid(p, i, line.a[lang], to, line.b[lang], !!line.laugh, t, nowMs, guestRoll(p.a, p.count + 70))
       // (the other nodding along as it's said; both turned to each other)

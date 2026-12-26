@@ -77,6 +77,8 @@ export function hasMore(id: number, p: Pull, r: number): string | null {
   const d = drawnBy(id, p)
   return d.by && r < CHARM_DISH * d.k ? d.by : null
 }
+/** how many dishes they're to have: what they'd have had anyway (`own`: their own appetite, game/guests/tastes, past the usual most for a wrestler), and `charmer`'s on top of it */
+export const dishesWith = (own: number, charmer: string | null) => own + (charmer ? 1 : 0)
 
 /** what one the customers see asks for it: times the hour's pay (a tenth more at the most); a cook's or the stock keeper's is as it was, nobody sees it */
 export const CHARM_ASKS = 0.1

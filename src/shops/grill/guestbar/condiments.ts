@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three'
 import { DASH_DONE, DASH_S, dashBeat, dashOf, newBeat, SHAKES, type Condiment, type Dash } from '@/game/guests/condiments'
-import { kindOf } from '@/data/guests'
+import { isChild } from '@/data/guests'
 import { chopsOut, CHOP_HOLDS, DRINK_DUE } from '@/game/guests/chopHold'
 import { HANDS_BUSY } from '@/game/guests/pastime'
 import { gasshoOn } from '@/game/guests/pairTalk'
@@ -129,7 +129,7 @@ export function dashTurn(s: Shown, now: number, orders: readonly string[] | unde
   if (!orders?.length || s.dashed) return false
   const fed = FED.has(s.id), sides = SIDE_EATING.has(s.id)
   if (s.dash === undefined) {
-    s.dash = dashOf(s.id, orders, kindOf(s.id).kind === 'kid')
+    s.dash = dashOf(s.id, orders, isChild(s.id))
     if (s.dash?.to === 'dish') C.will.add(s.id)
   }
   if (!fed && !sides) return false

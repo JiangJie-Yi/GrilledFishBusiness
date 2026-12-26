@@ -4,8 +4,12 @@
  * with the first letter of their name, or the plain grey figure), some their pet (a cat or a dog of some coat, a shiba, a corgi, a rabbit,
  * a hamster, a budgie, a goldfish), some a view they took (Fuji, a sunset over the sea, cherry blossom, a city by night, mountains, the
  * torii in the sea, a temple in autumn leaves, a beach), some a selfie (their hair, glasses now and then, a peace sign now and then), each
- * framed as a photo is, turned and closer or further a little.
+ * framed as a photo is, turned and closer or further a little. (Item 1946: those whose work or school shows on them in what they came in (`as`):
+ * the postman's cap, a school's collar, the satchel behind a child)
  */
+import { kindOf, PUPILS, type GuestKind } from '@/data/guests'
+import { OUTFITS } from '@/data/outfits'
+import { hairIn, inGlasses, outfitNo, satchelOf } from '@/game/guests/dress'
 
 export type AvatarKind = 'letter' | 'blank' | 'pet' | 'scene' | 'selfie'
 export const PETS = ['cat', 'dog', 'shiba', 'corgi', 'rabbit', 'hamster', 'budgie', 'goldfish'] as const
@@ -23,7 +27,18 @@ export type AvatarSpec =
   /** a view: which, and its time of day (0 day, 1 evening, 2 night where it has one) */
   | { kind: 'scene'; scene: Scene; time: number; tilt: number }
   /** themselves: skin, hair colour and cut, glasses, a peace sign, what they wear, where it was taken, the phone held a little askew */
-  | { kind: 'selfie'; skin: number; hair: number; cut: number; glasses: boolean; peace: boolean; shirt: string; place: number; tilt: number }
+  | { kind: 'selfie'; skin: number; hair: number; cut: number; glasses: boolean; peace: boolean; shirt: string; place: number; tilt: number; as?: PictureOf }
+
+/** (item 1946) who a picture of themselves is of: their kind, the set of clothes they come in, their hair, their satchel's colour */
+export type PictureOf = { kind: GuestKind; n: number; hair?: string; bag: string; glasses: boolean }
+/** whose work or school shows on them: the pupils, and those with no older ways of dressing (data/outfits) */
+const SHOWS = new Set<GuestKind>([...PUPILS, ...(Object.keys(OUTFITS) as GuestKind[]).filter((k) => OUTFITS[k]![0])])
+export function pictureOf(id: number): PictureOf | undefined {
+  const kind = kindOf(id).kind
+  if (!SHOWS.has(kind)) return undefined
+  const n = outfitNo(kind, id, 12, 0), hairs = OUTFITS[kind]?.[n]?.hair
+  return { kind, n, hair: hairs && hairIn(hairs, id), bag: satchelOf(kind, id), glasses: inGlasses(kind, id) }
+}
 
 /** how often each kind turns up */
 export const AVATAR_SHARES: Record<AvatarKind, number> = { letter: 0.3, blank: 0.06, pet: 0.26, scene: 0.2, selfie: 0.18 }
@@ -69,7 +84,7 @@ export function avatarOf(id: number): AvatarSpec {
     return { kind, scene, time: Math.floor(r() * 3), tilt: Math.round(tilt / 4) }
   }
   return { kind, skin: Math.floor(r() * 5), hair: Math.floor(r() * 7), cut: Math.floor(r() * 6), glasses: r() < 0.22, peace: r() < 0.3,
-    shirt: pick(SHIRTS), place: Math.floor(r() * SELFIE_PLACES), tilt }
+    shirt: pick(SHIRTS), place: Math.floor(r() * SELFIE_PLACES), tilt, as: pictureOf(id) }
 }
 
 /** the letter on a picture-less one: the name's first letter (a Latin one in capitals) */

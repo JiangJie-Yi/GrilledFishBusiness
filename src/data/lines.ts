@@ -30,7 +30,8 @@ export function echoOf(lang: Lang, said: readonly string[]): { dish: string; one
 }
 /** (item 1526) an exchange between two who came in together: a couple, or a grown-up with a child (Roasting's `partner`, `family`); who
  * opens it (`by`: the child, the grown-up, or either), `eat` once their food's come (else waiting for it), the line and the answer */
-export type PairLine = { kind: 'couple' | 'family'; eat: boolean; by: 'kid' | 'grown' | 'either'; a: string; b: string
+// (item 1946: 'mates', two of one school)
+export type PairLine = { kind: 'couple' | 'family' | 'mates'; eat: boolean; by: 'kid' | 'grown' | 'either'; a: string; b: string
   /** (item 1529) a funny one: who laughs as the answer's said (the one who said the first, the one answering, both) */
   laugh?: 'a' | 'b' | 'both' }
 
@@ -139,7 +140,7 @@ const ZH = {
   // (item 615: a drink out of a fridge left open too long)
   warmDrink: (_id: number) => `咦？這瓶一點都不冰，冰箱是不是一直開著…`,
   // (item 1725: the fridges empty, they don't get up for one; gone by the time they're there, back with nothing)
-  fridgeEmpty: (id: number) => [`老闆，冰箱的飲料都賣光了喔？`, `飲料櫃空空的耶，等下有補嗎？`, `想喝一杯，櫃子裡竟然什麼都沒有…`][id % 3],
+  fridgeEmpty: (id: number) => [`老闆，冰箱的飲料都賣光了喔？`, `飲料櫃空空的耶，等下有補嗎？`, `想喝點東西，櫃子裡竟然什麼都沒有…`][id % 3],
   fridgeGone: (id: number) => [`欸，最後一瓶被拿走了…`, `晚一步，飲料沒了。`, `白跑一趟，櫃子空了。`][id % 3],
   // (item 1181: a customer who sees a cockroach or a rat run by; and the chef, as the first one's seen about the shop)
   pestSeen: (_id: number, rat: boolean): string => (rat ? `呀！有老鼠跑過去…這家店也太髒了吧` : `咦！地上有蟑螂…這裡是不是該打掃了`),
@@ -361,7 +362,7 @@ const JA: typeof ZH = {
   dear: (_id) => `うーん、ちょっと高いな…今日はやめとくよ。`,
   wcDirty: (_id) => `おっと…トイレの床がちょっと汚れてるな。掃除した方がいいかも。`,
   warmDrink: (_id) => `あれ？これ全然冷えてない…冷蔵庫、開けっぱなしだったのかな。`,
-  fridgeEmpty: (id) => [`大将、冷蔵庫の飲み物、売り切れ？`, `飲み物の棚、空っぽだね。補充まだかな。`, `一杯やりたいのに、冷蔵庫に何もない…`][id % 3],
+  fridgeEmpty: (id) => [`大将、冷蔵庫の飲み物、売り切れ？`, `飲み物の棚、空っぽだね。補充まだかな。`, `何か飲みたいのに、冷蔵庫に何もない…`][id % 3],
   fridgeGone: (id) => [`あ、最後の一本取られちゃった…`, `一足遅かった、もうないや。`, `無駄足だった、空っぽだ。`][id % 3],
   pestSeen: (_id, rat) => (rat ? `きゃっ、ネズミが走った…この店、汚すぎない？` : `え、床にゴキブリが…ちゃんと掃除してるのかな`),
   pestWarn: (rat) => (rat ? `店にネズミが出た！皿を洗って、ゴミを出して、トイレも磨いて！` : `厨房にゴキブリが出た！汚すぎる、流しの皿を洗ってゴミを出して！`),
@@ -370,7 +371,7 @@ const JA: typeof ZH = {
   noReceipt: (_id) => `レシートの紙切れかい？気にしないで、大丈夫だよ！`,
   wcNice: (_id) => `このお店、トイレまでピカピカで清潔感があって素晴らしいね。`,
   wcGo: (_id, k) => [
-    '旨い酒を飲みすぎた、ちょっとお手洗いへ～',
+    '水分とりすぎたかな、ちょっとお手洗いへ～',
     '手を洗いに少し失礼しますね、すぐ戻ります！',
     '急にお腹が…！トイレ借りまーす！',
   ][Math.abs(k) % 3],
@@ -569,7 +570,7 @@ const EN: typeof ZH = {
   noReceipt: (_id) => `Receipt printer out of paper? Don’t worry about it, all good!`,
   wcNice: (_id) => `Even the restroom here is sparkling clean and fresh. Love the attention to detail!`,
   wcGo: (_id, k) => [
-    'Drank a little too much sake, popping to the loo~',
+    'That drink went right through me, popping to the loo~',
     'Pardon me, just stepping away to wash up!',
     'Oof, rumbling belly... heading to the restroom!',
   ][Math.abs(k) % 3],

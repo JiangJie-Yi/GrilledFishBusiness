@@ -15,6 +15,8 @@ export const CHARM_ORDER: Record<'her' | 'him', Record<Lang, readonly string[]>>
     en: ["If she recommends it, {d} too", 'Such good service. {d} as well, then', 'Hearing her describe it made me hungry: {d} too', 'All right, all right, {d} as well', "Now she asks, I want everything. {d} too!", "Can't say no to a smile. {d}, please"],
   },
 }
+/** the ones a customer may say it with: any of them; `modest` (item 1946's monk and shrine maiden, data/guests' TEETOTAL), those with nothing in them of a smile */
+export const charmOrders = (who: 'her' | 'him', lang: Lang, modest: boolean) => (modest ? CHARM_ORDER[who][lang].filter((s) => !/笑|smile/i.test(s)) : CHARM_ORDER[who][lang])
 export const CHARM_THANKS: Record<Lang, readonly string[]> = {
   zh: ['謝謝捧場！馬上幫您送來', '哇，謝謝您～稍等喔', '您喜歡就好，我去跟廚房說', '……謝、謝謝，馬上來', '好眼光！這道真的好吃', '多謝！馬上幫您加進單子'],
   ja: ['ありがとうございます！すぐお持ちします', 'わあ、うれしい～。少々お待ちくださいね', '気に入ってもらえてよかったです', '……あ、ありがとうございます。すぐに', 'お目が高い！本当においしいんですよ', 'どうも！すぐ伝票に足しますね'],

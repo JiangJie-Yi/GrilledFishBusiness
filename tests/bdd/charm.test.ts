@@ -1,11 +1,13 @@
 import { expect } from 'vitest'
-import { CHARM_ORDER, CHARM_THANKS, charmDoes, charmName } from '@/data/charmLines'
-import { comesAlone, isMinor, kindOf, KINDS, sexOf } from '@/data/guests'
+import { CHARM_ORDER, CHARM_THANKS, charmDoes, charmName, charmOrders } from '@/data/charmLines'
+import { comesAlone, type GuestKind, isMinor, kindOf, KINDS, MINORS, sexOf } from '@/data/guests'
 import type { Role, Worker } from '@/data/staff'
 import {
-  CHARM_ASKS, CHARM_DISH, CHARM_MORE, CHARMER, charmMore, charmOf, charmPay, charmSold, charmTonight, drawnTo, hasMore, heartTrouble, NO_PULL, OWNER_SOUL, passesBy, PULL, pullOf, SEEN, setCharmPull, setCharms,
-  soulOf, type Pull,
+  CHARM_ASKS, CHARM_DISH, CHARM_MORE, CHARMER, charmMore, charmOf, charmPay, charmSold, charmTonight, dishesWith, drawnBy, drawnTo, hasMore, heartTrouble, NO_PULL, OWNER_SOUL, passesBy, PULL, pullOf, SEEN,
+  setCharmPull, setCharms, soulOf, type Pull,
 } from '@/game/staff/charm'
+import { DISH_CAP } from '@/game/guests/flow'
+import { appetite, likes, TASTES } from '@/game/guests/tastes'
 import { makeCandidates, pickHires, seeded, wageOf } from '@/game/staff/hiring'
 import { ROLES } from '@/data/staff'
 import { CLOSE_AT, OPEN_AT } from '@/game/world/hours'
@@ -105,8 +107,30 @@ feature('魅力把客人帶進來', () => {
     and('每一種客人不是大人的男女就是不受影響的那幾種', () => {
       const none = new Set<string>()
       for (let id = 1; id < 6000; id++) if (sexOf(id) === null) none.add(kindOf(id).kind)
-      expect([...none].sort()).toEqual(['foreignTourist', 'kid', 'schoolboy', 'schoolgirl'].filter((k) => KINDS.some((x) => x.kind === k)).sort())
+      expect([...none].sort()).toEqual([...MINORS, 'foreignTourist'].sort())
     })
+  })
+  // (item 1946's customers, merged in: each of the grown ones drawn as any man or woman is, the schoolgirl of eight not)
+  scenario('街坊的新客人也會被吸引，小學女生是小孩、照常', ({ given, when, then, and, but }) => {
+    const WOMEN_NEW: GuestKind[] = ['shrineMaiden', 'cabinCrew', 'florist'], MEN_NEW: GuestKind[] = ['policeOfficer', 'postman', 'fireCorps', 'monk', 'ballPlayer', 'wrestler']
+    const of = (kind: GuestKind) => Array.from({ length: 6000 }, (_, i) => i + 1).filter((id) => kindOf(id).kind === kind)
+    given('一位魅力 90 的男外場與一位魅力 90 的女收銀', (w) => { w.him = pullOf([man(90)]); w.her = pullOf([woman(90)]) })
+    then('巫女、空服員、花店小姐被他吸引，有人多點一樣', (w) => {
+      for (const k of WOMEN_NEW) { const ids = of(k); expect(ids.length, k).toBeGreaterThan(20); for (const id of ids) { expect(drawnBy(id, w.him)).toEqual({ k: w.him.her, by: 'him' }); expect(hasMore(id, w.him, 0)).toBe('him') } }
+    })
+    and('巡警、郵差、消防員、和尚、球員、力士被她吸引', (w) => {
+      for (const k of MEN_NEW) { const ids = of(k); expect(ids.length, k).toBeGreaterThan(20); for (const id of ids) { expect(drawnBy(id, w.her)).toEqual({ k: w.her.him, by: 'her' }); expect(hasMore(id, w.her, 0)).toBe('her') } }
+    })
+    but('同性的店員吸引不到他們', (w) => { for (const k of WOMEN_NEW) expect(hasMore(of(k)[0], w.her, 0)).toBe(null); for (const k of MEN_NEW) expect(hasMore(of(k)[0], w.him, 0)).toBe(null) })
+    when('來的是小學女生', (w) => { w.girls = of('kidGirl') })
+    then('不多點，也不會因此不來', (w) => { for (const p of [w.him, w.her]) for (const id of w.girls) { expect(hasMore(id, p, 0)).toBe(null); expect(passesBy(id, p)).toBe(false) } })
+  })
+  scenario('口味與胃口照各人的，被吸引的那一道加在上面', ({ given, then, and }) => {
+    const first = (kind: GuestKind) => { let id = 1; while (kindOf(id).kind !== kind) id++; return id }
+    given('最有魅力的一男一女，每個人都想要三道', (w) => { w.p = { her: 1, him: 1, herBy: 'a', himBy: 'b' } as Pull; w.all = (id: number) => dishesWith(appetite(id, 3, DISH_CAP), hasMore(id, w.p, 0)) })
+    then('每一種客人都是自己平常的份數，大人再多一道', (w) => { for (const { kind } of KINDS) { const id = first(kind); expect(w.all(id), kind).toBe(appetite(id, 3, DISH_CAP) + (sexOf(id) ? 1 : 0)) } })
+    and('力士平常就多兩道，被吸引時是多三道，不會被上限蓋掉', (w) => { expect(w.all(first('wrestler'))).toBe(appetite(first('salaryman'), 3, DISH_CAP) + 3) })
+    and('多的那一道也照他的口味：和尚點的還是青菜豆腐', () => { expect(TASTES.monk).toBeDefined(); expect(likes('monk', [{ id: 'Hiyayakko' }])).toBeGreaterThan(50 * likes('monk', [{ id: 'PorkBelly' }])) })
   })
 })
 
@@ -124,6 +148,14 @@ feature('因為店員多點的一樣', () => {
     and('三種語言一樣多句', () => {
       for (const k of ['her', 'him'] as const) expect(new Set(['zh', 'ja', 'en'].map((l) => CHARM_ORDER[k][l as 'zh'].length)).size).toBe(1)
       expect(new Set(['zh', 'ja', 'en'].map((l) => CHARM_THANKS[l as 'zh'].length)).size).toBe(1)
+    })
+    and('和尚與巫女說的只是店好、菜好，不提笑容', () => {
+      for (const k of ['her', 'him'] as const) for (const l of ['zh', 'ja', 'en'] as const) {
+        const some = charmOrders(k, l, true)
+        expect(some.length).toBeGreaterThanOrEqual(4)
+        expect(some.filter((s) => /笑|smile/i.test(s))).toEqual([])
+        expect(charmOrders(k, l, false)).toEqual(CHARM_ORDER[k][l])
+      }
     })
     and('說明分男女、分看得到與看不到的職位', () => { expect(charmDoes(true, true).zh).not.toBe(charmDoes(false, true).zh); expect(charmDoes(true, false).zh).toBe(charmDoes(false, false).zh); expect(charmName(true).zh).not.toBe(charmName(false).zh) })
   })

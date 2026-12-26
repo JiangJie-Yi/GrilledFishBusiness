@@ -11,10 +11,11 @@ import { createPortal } from 'react-dom'
 import { Canvas, createPortal as inScene, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
-import { KINDS, kindOf, type GuestKind } from '@/data/guests'
+import { KINDS, type GuestKind } from '@/data/guests'
+import { DRESS, everyLook } from '@/game/guests/dress'
 import { tl, type Lang } from '@/data/i18n'
 import type { Role } from '@/data/staff'
-import { FolkFigure } from '@/scene/people/FolkFigure'
+import { FolkFigure, folkSpec } from '@/scene/people/FolkFigure'
 import type { Mood } from '@/scene/people/people'
 import { walkSpeedOf } from '@/scene/people/people'
 import { OnTread, type Tread } from '@/scene/people/tread'
@@ -79,18 +80,16 @@ const SECTIONS: { id: string; zh: string; ja: string; en: string; of: Entry[] }[
 const SHORT: Partial<Record<GuestKind, readonly [string | null, string | null]>> = {
   uncle: [null, 'Uncle'], schoolboy: [null, 'Schoolboy'], schoolgirl: [null, 'Schoolgirl'], collegeStudent: [null, 'Uni Student'], kid: [null, 'Schoolchild'], grandpa: [null, 'Grandpa'], grandma: [null, 'Grandma'],
   ama: ['台湾ばあちゃん', 'Taiwan Ama'], constructionWorker: [null, 'Site Worker'], marketWorker: [null, 'Market Hand'],
+  kidGirl: ['小学生女子', 'Little Girl'], policeOfficer: [null, 'Constable'], cabinCrew: [null, 'Cabin Crew'], ballPlayer: ['草野球選手', 'Ball Player'], wrestler: [null, 'Wrestler'], monk: [null, 'Monk'],
 }
 const shortOf = (x: Entry, lang: Lang) => { const s = x.kind && SHORT[x.kind]; return tl(lang, x.zh, s?.[0] ?? x.ja, s?.[1] ?? x.en) }
-/** a dozen customers' ids of each kind (a customer's look is fixed by their id), found once */
-const IDS = (() => {
-  const out = new Map<GuestKind, number[]>()
-  for (let id = 1; id < 6000; id++) {
-    const k = kindOf(id).kind
-    const list = out.get(k) ?? []
-    if (list.length < 12) { list.push(id); out.set(k, list) }
-  }
-  return out
-})()
+/** a dozen customers' ids of each kind (a customer's look is fixed by their id), found once a month; (item 1946) one of each way their kind dresses first,
+ * another season's too */
+const IDS = { month: 0, of: new Map<GuestKind, number[]>() }
+const idsOf = (k: GuestKind) => {
+  if (IDS.month !== DRESS.month) { IDS.month = DRESS.month; IDS.of = everyLook((id) => folkSpec(id).outfit) }
+  return IDS.of.get(k) ?? [1]
+}
 /** how tall every figure stands on the stand (each scaled to it), and the stand's top */
 const STAND_H = 1.8
 /** (item 1865) an animal, longer than it's tall: made as long as the stand has room for (how far it reaches from the stand's middle), seen from its side
@@ -824,7 +823,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
     const i = Math.max(0, ENTRIES.findIndex((x) => x.key === p.key))
     return { key: ENTRIES[(i + d + ENTRIES.length) % ENTRIES.length].key, n: 0 }
   })
-  const ids = e.kind ? IDS.get(e.kind) ?? [1] : []
+  const ids = e.kind ? idsOf(e.kind) : []
   const gid = ids.length ? ids[pick.n % ids.length] : 0
   const fit = `${e.key}-${gid}`
   const name = tl(lang, e.zh, e.ja, e.en)
@@ -855,7 +854,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
     ['talkWide', tl(lang, '張大嘴', '大きな口', 'Wide open')], ['lookR', tl(lang, '看旁邊', 'よそ見', 'Glance')]]
   // (the pictures wanted: the cast in sight in the list first, one a figure and soon done, then this one's expressions)
   const sittings = [
-    ...want.map((k): Sitting => { const x = ENTRIES.find((q) => q.key === k)!; return { id: castKey(k), e: x, gid: x.kind ? IDS.get(x.kind)?.[0] ?? 1 : 0, shots: [{ key: castKey(k), near: false }] } }),
+    ...want.map((k): Sitting => { const x = ENTRIES.find((q) => q.key === k)!; return { id: castKey(k), e: x, gid: x.kind ? idsOf(x.kind)[0] : 0, shots: [{ key: castKey(k), near: false }] } }),
     { id: `faces:${fit}`, e, gid, shots: e.beast ? [] : e.group === 'guest' ? moods.map(([m]) => ({ key: faceKeyOf(fit, m ?? 'calm') + atTension(m && MOOD_FELT[m]), mood: m, near: true })) : faces.map(([f]) => ({ key: faceKeyOf(fit, f) + atTension(FACE_FELT(f)), face: f, near: true })) },
   ]
   const minLabel = tl(lang, '縮到左下角', '左下にしまう', 'Minimise to the bottom left')

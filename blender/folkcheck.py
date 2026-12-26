@@ -21,8 +21,8 @@ def world_mesh(o):
     return vs, fs
 
 
-head = bpy.data.objects.get("FolkHead")
-hvs, _ = world_mesh(head)
+# (item 1946: the back of the head, a piece of its own (blender/folkwear.py: drawn on the bald and the shaven only, but there all the same))
+hvs = [v for n in ("FolkHead", "FolkHeadBack") if n in bpy.data.objects for v in world_mesh(bpy.data.objects[n])[0]]
 centre = sum(hvs, Vector()) / len(hvs)
 # (only the ball's own points: the ears and the nose stand out of the hair as they should)
 rad = sorted((v - centre).length for v in hvs)[len(hvs) // 2]
