@@ -49,9 +49,13 @@ export function money(ntd: number | string, cur: Currency = current) {
 }
 /** the places after the point for the small sums (a day's water and power, a kWh's rate): a tenth of a NT$, whole yen, cents */
 export const FINE_PLACES: Record<Currency, number> = { NTD: 1, JPY: 0, USD: 2 }
+/** a small sum's figure alone, no symbol, to FINE_PLACES */
+export function fineFigure(ntd: number, cur: Currency = current) {
+  const v = inCurrency(ntd, cur), p = FINE_PLACES[cur], r = Math.round(v * 10 ** p) / 10 ** p
+  return (Object.is(r, -0) ? 0 : r).toLocaleString('en-US', { minimumFractionDigits: p, maximumFractionDigits: p })
+}
 /** a small sum as it's shown, to FINE_PLACES (NT$3.4 / ¥16 / US$0.10) */
 export function moneyFine(ntd: number, cur: Currency = current) {
-  const v = inCurrency(ntd, cur), p = FINE_PLACES[cur]
-  const f = (Math.round(v * 10 ** p) / 10 ** p).toLocaleString('en-US', { minimumFractionDigits: p, maximumFractionDigits: p })
+  const f = fineFigure(ntd, cur)
   return f.startsWith('-') ? `-${SYMBOL[cur]}${f.slice(1)}` : `${SYMBOL[cur]}${f}`
 }
