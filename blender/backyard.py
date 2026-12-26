@@ -572,6 +572,8 @@ for k in range(3):
     xa = -LW / 2 + ST + k * pw
     t = tuple(c * (0.93, 1.03, 0.97)[k] for c in LEAF)
     l_.box(xa + 0.001, xa + pw - 0.001, 0.093, 0.642, z0 + 0.007, z1 - 0.007, "wood", t, skip="lrud", rot=False)
+# (their tongues, dark in the joints: a sheet down the middle, or the lamp in the stock room, and the pointer, went through between them)
+l_.box(-LW / 2 + ST - 0.002, LW / 2 - ST + 0.002, 0.093, 0.642, -0.001, 0.001, "wood", tuple(c * 0.4 for c in LEAF), skip="lrud", rot=False)
 for s in (-1, 1):
     z = z0 - 0.0016 if s < 0 else z1 + 0.0016
     l_.box(-LW / 2 + 0.010, LW / 2 - 0.010, 0.020, 0.205, min(z, s * (LT / 2 - 0.001)), max(z, s * (LT / 2 - 0.001)), "zinc", (0.80, 0.82, 0.83), skip="f" if s < 0 else "b", rot=False)

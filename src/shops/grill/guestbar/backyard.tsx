@@ -19,7 +19,6 @@ import { lightOn } from '@/game/world/roomLights'
 import { closedInkShape, inkBoxes, inkModel, inkTogether } from '@/scene/render/inkHull'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { setTip } from '@/scene/interact/hoverTip'
-import { NO_RAY } from '@/scene/interact/pickable'
 import { getLights } from '@/scene/render/lightsStore'
 import { handOver, nameOver } from '@/shops/grill/bar'
 import { CrateBottles, CrateBoxes, MilkCrate, StockHit } from '@/shops/grill/dining/crates'
@@ -169,7 +168,8 @@ function BackDoor({ plan }: { plan: YardPlan }) {
       <group userData={RAINED_DOOR}><StaticBatch plain><group position={[x, 0, plan.door.outside]}><YardPart name="BackDoorFrame" /></group></StaticBatch></group>
       <group ref={at} name="back-door-leaf" position={[x, RAIL.y, z]} {...on}>
         <primitive object={leaf} />
-        <mesh castShadow geometry={LEAF_SHADE} material={SHADE_MAT} raycast={NO_RAY} userData={SHADE_DATA} />
+        {/* (pointed at by it as well: all of the leaf, no hair's breadth between a pane and its bars missed) */}
+        <mesh castShadow geometry={LEAF_SHADE} material={SHADE_MAT} userData={SHADE_DATA} />
       </group>
     </>
   )
