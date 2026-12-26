@@ -1,7 +1,7 @@
 // (item 1874) What the meters' panels work out: today by what, yesterday kept, the last hour, the wheels, what's running for nothing.
 import { expect } from 'vitest'
 import { WASTE_TEXT } from '@/data/meterText'
-import { againstLast, BILL_DAYS, drawOf, freshMeter, hourLog, litresIn, LOADS, meterAdd, monthBill, MONTH_BASE, nextDay, POWER_BASE, POWER_TIERS, tierNow, todayOf, wasteNow, wheelAt, type Conditions, type HourLog, type Meter } from '@/game/money/utilities'
+import { againstLast, BILL_DAYS, drawOf, freshMeter, GAS_BASE, hourLog, litresIn, LOADS, meterAdd, monthBill, MONTH_BASE, nextDay, POWER_BASE, POWER_TIERS, tierNow, todayOf, wasteNow, wheelAt, type Conditions, type HourLog, type Meter } from '@/game/money/utilities'
 import { feature, scenario } from './bdd'
 
 const dry = { sink: false, m: false, f: false }
@@ -24,13 +24,16 @@ feature('電表、水表的明細（第 1874 項）', () => {
     then('昨天 10 度、今天 5 度是少一半', () => { expect(againstLast(5, 10)).toBeCloseTo(-0.5, 6) })
     and('第一天沒得比', () => { expect(againstLast(5, undefined)).toBeNull(); expect(againstLast(5, 0)).toBeNull() })
   })
-  scenario('這個月的電費與水費分開，加起來就是帳上的', ({ given, then }) => {
-    given('第 1 天，用到第三段電價', (w) => { w.m = meterAdd(nextDay(freshMeter()).meter, { lights: 200 }, { flush: 100 }).meter })
-    then('兩筆加起來等於累計的帳，電費含最低電費', (w) => {
+  scenario('這個月的電費、水費與瓦斯費分開，加起來就是帳上的', ({ given, then }) => {
+    given('第 1 天，用到第三段電價', (w) => { w.m = meterAdd(nextDay(freshMeter()).meter, { lights: 200 }, { flush: 100 }, { fryer: 2 }).meter })
+    then('三筆加起來等於累計的帳，電費含最低電費、瓦斯費含基本費', (w) => {
       const m = w.m as Meter, b = monthBill(m)
-      expect(b.power + b.water).toBeCloseTo(m.cost, 6)
+      expect(b.power + b.water + b.gas).toBeCloseTo(m.cost, 6)
       expect(b.power).toBeGreaterThan(POWER_BASE)
-      expect(monthBill(nextDay(freshMeter()).meter).power).toBeCloseTo(MONTH_BASE, 6)
+      expect(b.gas).toBeGreaterThan(GAS_BASE)
+      const first = monthBill(nextDay(freshMeter()).meter)
+      expect(first.power).toBeCloseTo(POWER_BASE, 6)
+      expect(first.power + first.gas).toBeCloseTo(MONTH_BASE, 6)
     })
   })
   scenario('單價照現在用到哪一段', ({ then, and }) => {

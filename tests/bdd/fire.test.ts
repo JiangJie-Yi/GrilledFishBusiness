@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { afterCharcoal, canAddCharcoal, CHARCOAL_BOOST, CHARCOAL_COST, coalCharge, FIRE_CATCH, heatStep, STICK_BOOST, STICK_COST, STICKS_PER_PORTION } from '@/game/money/economy'
+import { afterCharcoal, canAddCharcoal, CHARCOAL_BOOST, CHARCOAL_COST, coalCharge, STICK_BOOST, STICK_COST, STICKS_PER_PORTION } from '@/game/money/economy'
+import { type Along, heatNow, kindleStep, litShare } from '@/game/kitchen/kindle'
 
 feature('火力與加炭', () => {
   scenario('火力還沒滿時可以加炭，火力會升高', ({ given, when, then }) => {
@@ -60,29 +61,24 @@ feature('炭床滿了不會白花錢', () => {
   })
 })
 
-feature('火力像蓄水一樣慢慢升', () => {
-  scenario('冷爐加一份炭，火力不會一下跳上去', ({ given, when, then, and }) => {
-    given('爐子是冷的，火力 0', (w) => { w.heat = 0; w.bed = 0 })
-    when('加一份炭，過 1 秒', (w) => { w.bed = afterCharcoal(w.bed); w.heat = heatStep(w.heat, w.bed, 1) })
-    then('火力只升了一點點', (w) => { expect(w.heat).toBeCloseTo(FIRE_CATCH, 6) })
-    and('還沒到炭床上的量', (w) => { expect(w.heat).toBeLessThan(w.bed) })
+// (item 1943, the owner's 「木炭放下去，連噴燈都沒用就燃了?」) the fire's heat is its charcoal's own: as much of what's on the bed as is lit, and no number that climbs by itself
+feature('火力就是燒起來的炭：沒點著的炭放再久，火力也不會自己升（第 1943 項）', () => {
+  const black = (n: number) => Array.from({ length: n }, (_, k) => ({ along: [0, 0, 0] as Along, x: 0.1 * k, z: 0, yaw: 0, held: true }))
+  scenario('冷爐放一份炭、不點火：炭床有炭了，火力還是 0', ({ given, when, then, and }) => {
+    given('爐子是冷的，放上一份炭', (w) => { w.bed = afterCharcoal(0); w.sticks = black(6) })
+    when('等十分鐘', (w) => { for (let k = 0; k < 600; k++) kindleStep(w.sticks, [], null, 1) })
+    then('火力是 0', (w) => { expect(heatNow(w.bed, litShare(w.sticks))).toBe(0) })
+    and('炭床上的炭還在', (w) => { expect(w.bed).toBeCloseTo(CHARCOAL_BOOST, 6) })
   })
-  scenario('等著，火力一格一格升到炭床上的量就停', ({ given, when, then }) => {
-    given('冷爐加了一份炭', (w) => { w.heat = 0; w.bed = afterCharcoal(0); w.seen = [] })
-    when('每 0.2 秒看一次，看 10 秒', (w) => { for (let k = 0; k < 50; k++) { w.heat = heatStep(w.heat, w.bed, 0.2); w.seen.push(w.heat) } })
-    then('一路往上、從不超過，最後停在炭床的量', (w) => {
-      for (let k = 1; k < w.seen.length; k++) expect(w.seen[k]).toBeGreaterThanOrEqual(w.seen[k - 1])
-      expect(Math.max(...w.seen)).toBeLessThanOrEqual(w.bed)
-      expect(w.heat).toBeCloseTo(w.bed, 6)
-    })
+  scenario('點著多少，火力就有多少，最多到炭床上的量', ({ given, when, then, and }) => {
+    given('炭床 60%，六根炭', (w) => { w.bed = 0.6; w.sticks = black(6) })
+    when('三根整根燒紅', (w) => { for (const c of w.sticks.slice(0, 3)) c.along = [1, 1, 1] })
+    then('火力是一半：30%', (w) => { expect(heatNow(w.bed, litShare(w.sticks))).toBeCloseTo(0.3, 6) })
+    and('全部燒紅時停在 60%，不會更高', (w) => { for (const c of w.sticks) c.along = [1, 1, 1]; expect(heatNow(w.bed, litShare(w.sticks))).toBeCloseTo(0.6, 6) })
   })
   scenario('炭燒掉或被水澆熄一些，火力立刻跟著降', ({ given, when, then }) => {
-    given('火力 80%', (w) => { w.heat = 0.8 })
-    when('炭床只剩 50%', (w) => { w.heat = heatStep(w.heat, 0.5, 0.2) })
-    then('火力馬上是 50%', (w) => { expect(w.heat).toBe(0.5) })
-  })
-  scenario('兩倍速時升得快一倍', ({ when, then }) => {
-    when('同樣過 1 秒，一次照常、一次兩倍速', (w) => { w.one = heatStep(0, 1, 1); w.two = heatStep(0, 1, 2) })
-    then('兩倍速升的是兩倍', (w) => { expect(w.two).toBeCloseTo(w.one * 2, 6) })
+    given('整床燒紅，火力 80%', (w) => { w.bed = 0.8; w.sticks = black(6); for (const c of w.sticks) c.along = [1, 1, 1] })
+    when('炭床只剩 50%', (w) => { w.heat = heatNow(0.5, litShare(w.sticks)) })
+    then('火力馬上是 50%', (w) => { expect(w.heat).toBeCloseTo(0.5, 6) })
   })
 })

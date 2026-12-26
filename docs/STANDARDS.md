@@ -124,7 +124,7 @@
   - `grilledFish.glb`（灶台與食材）89
   - `washStand.glb` 80、`toilet.glb` 28：Art 視窗的第 901 項
   - `tillDesk.glb` 66，另有 73 個退化
-  - `sakeStand.glb` 52、`riceTub.glb` 41、`produce.glb` 35、`register.glb` 33（另有 50 個退化）
+  - `sakeStand.glb` 52、`produce.glb` 35、`register.glb` 33（另有 50 個退化）
   - `lightSwitchDouble.glb` 32、`lightSwitchSlim.glb` 24、`folk.glb`（客人）25、`catClock.glb` 25
 - **第 843 項已改**：
   - 灶台的爐框：816 → 472 個三角面，扁三角 100 → 72，退化 8 → 0

@@ -34,7 +34,9 @@ export type Saved = { v: number; ledger: { revenue: number; food: number; fuel: 
     overtime?: number; night?: number; rent?: number; platform?: number; cardFee?: number; tossed?: number; refunds?: number; gift?: number
     /** (item 1300) the drinks the shop's own had from the fridges, at what they cost (in `food` already); and of them, those since the last
      * day's sheet (game/money/daySummary: those had while the shop was shut go on the next day's) */
-    selfUse?: number; selfNight?: number }
+    selfUse?: number; selfNight?: number
+    /** (item 1952) of what was thrown away, that since the last day's sheet (last night's rice, before the shop opened): on the next day's */
+    tossedNight?: number }
   /** the last of the game's days the rent's been paid for (game/costs' rentDue) */
   rentPaid?: number
   /** each pair of the staff's feeling for each other (game/affinity's pairKey); the business day the staff last had their meal (item 323) */
@@ -70,7 +72,9 @@ export type Saved = { v: number; ledger: { revenue: number; food: number; fuel: 
    * the business days counted (game/world/shopState's SHOP.day: whose shift is on, each one's run of days) */
   why?: SaveWhy; shopDay?: number
   /** (item 1948) the last business night it opened for, the calendar's (SHOP.night): which of the rota's is the next; none in an older version's, told by the clock alone */
-  shopNight?: number }
+  shopNight?: number
+  /** (item 1943) the fire, for a tab taken up again (a new day's is lit afresh): what's on the bed (0 .. 1) and how much of it's lit */
+  fire?: { bed: number; share: number } }
 // The game goes on between visits (item 1480, the owner's 「重新整理記錄就不Reset了」; till then a reload started everything over): what's
 // kept (GAME_KEY; item 1671: at the last save point, a new game's start or a day's end) is read back. A page brought back because its 3D
 // view was lost reads what was kept the moment it went first (game/resume, read by ui/kit/saveStore as the page loads), fresher. Nothing

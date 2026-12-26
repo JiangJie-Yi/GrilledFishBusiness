@@ -7,6 +7,7 @@ import { DISH_SOAP, HOUSEHOLD_PACK, TOILET_CLEANER } from '@/game/stock/househol
 import { CANDLE, CANDLE_PACK, CANDLE_START, MATCH, MATCH_PACK, MATCH_START, BOX_MATCHES } from '@/game/stock/candleStock'
 import { JUG, JUG_START } from '@/game/stock/jugStock'
 import { CUPS, CUPS_START } from '@/game/stock/cupStock'
+import { consumablesStart } from '@/game/stock/consumables'
 import { feature, scenario } from './bdd'
 import { DISHES } from '@/data/menu'
 import { LEAN_PAR, PAR, REORDER_AT, SIDE_LOW, SIDE_PAR, inPacks, keepsDry, orderedLean, parOf, restockOrder, topUpOrder, goodsOf, costOf, type Stock } from '@/game/money/economy'
@@ -15,8 +16,9 @@ import { CHARCOAL, SEASON_GOODS, SEASON_PAR } from '@/game/stock/supplies'
 import type { Entry } from '@/data/recipes'
 
 const grill = DISHES.find((d) => d.id === 'grilledfish')!
-/** the rice and the miso soup for the sides at a day's worth (item 207): nothing of them to order */
-const SIDES_FULL: Stock = { ...SIDE_PAR }
+/** the rice and the miso soup for the sides at a day's worth (item 207), and what's used up that was never counted before (item 1973: the torch's gas, the takeaways' boxes ...) at
+ * what a new shop has: nothing of them to order */
+const SIDES_FULL: Stock = { ...SIDE_PAR, ...consumablesStart() }
 const entryOf = (id: string): Entry => ({ key: id, shop: 'grilledfish', name: id, ja: id, price: 100, parts: [{ id, dabs: [], name: id, ja: id }] })
 
 feature('倉儲自動補貨', () => {
@@ -93,18 +95,19 @@ feature('倉儲自動補貨', () => {
   // (item 207: kept to PAR, ten portions, like any good, a pot of rice was cooked with what rice there was (three bowls' worth, the cooker
   // holding twenty), and the miso was never ordered at all, not being on the menu board: in a rush three of twenty-one who'd asked for rice had
   // it, one of ten their soup)
-  scenario('白飯與味噌湯照一天的量備，不到一鍋就叫（第 207 項）', ({ given, when, then, and }) => {
-    given(`菜單只有一道魚；白米剩 ${SIDE_LOW.Onigiri - 5} 份、味噌湯剩 ${SIDE_LOW.MisoSoup - 2} 份（都不到一鍋）`, (w) => {
+  // (item 1952: the rice with a bin of its own and the sacks stood by it: two sacks' worth kept, a sack ordered once there's less)
+  scenario('白飯與味噌湯照一天的量備，白米不到兩袋、味噌湯不到一鍋就叫（第 207、1952 項）', ({ given, when, then, and }) => {
+    given(`菜單只有一道魚；白米剩 ${SIDE_LOW.Onigiri - 5} 份（不到兩袋）、味噌湯剩 ${SIDE_LOW.MisoSoup - 2} 份（不到一鍋）`, (w) => {
       w.id = grill.items[0].id
       w.menu = [entryOf(w.id)]
       w.stock = { [w.id]: PAR, Onigiri: SIDE_LOW.Onigiri - 5, MisoSoup: SIDE_LOW.MisoSoup - 2 } as Stock
     })
     when('倉儲員下單', (w) => { w.o = restockOrder(grill, w.menu, w.stock, 1e9, 60) })
-    then(`白米補到兩鍋（${SIDE_PAR.Onigiri} 份，整袋買）`, (w) => { expect(w.o.buy.Onigiri).toBe(inPacks('Onigiri', SIDE_PAR.Onigiri - (SIDE_LOW.Onigiri - 5))) })
+    then('白米叫一袋（整袋買）', (w) => { expect(w.o.buy.Onigiri).toBe(inPacks('Onigiri', SIDE_PAR.Onigiri - (SIDE_LOW.Onigiri - 5))) })
     and(`味噌湯補到三鍋（${SIDE_PAR.MisoSoup} 份）`, (w) => { expect(w.o.buy.MisoSoup).toBe(SIDE_PAR.MisoSoup - (SIDE_LOW.MisoSoup - 2)) })
   })
-  scenario('還有一鍋以上就不叫', ({ given, when, then }) => {
-    given('白米、味噌湯都剛好一鍋', (w) => {
+  scenario('白米有兩袋、味噌湯有一鍋就不叫', ({ given, when, then }) => {
+    given('白米剛好兩袋的量、味噌湯剛好一鍋', (w) => {
       w.id = grill.items[0].id
       w.menu = [entryOf(w.id)]
       w.stock = { [w.id]: PAR, Onigiri: SIDE_LOW.Onigiri, MisoSoup: SIDE_LOW.MisoSoup } as Stock

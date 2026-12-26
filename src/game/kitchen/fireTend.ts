@@ -21,19 +21,42 @@ export const fireLow = (load: number) => (load >= BUSY_AT ? BUSY_LOW : FIRE_LOW)
  * first hour, and those sat down by seven waited two of the game's hours for a bite. `minute`: of the day; `crew`: people coming in tonight (a new shop's fire is the
  * player's own to light); `done`: it's been up to LIT today already. How high to lay it now, 0 for nothing to do
  */
-export const LIGHT_AT = OPEN_AT - 45, LIT = BUSY_LOW + 0.04
+// (item 1943: from twenty past three on, ten of the game's minutes sooner than it was: charcoal has to be set alight now, and what's laid on it after takes a while to catch)
+export const LIGHT_AT = OPEN_AT - 70, LIT = BUSY_LOW + 0.04
 export const lightTo = (s: { minute: number; crew: boolean; fire: number; done: boolean }) => (s.crew && !s.done && s.minute >= LIGHT_AT && s.fire < LIT ? LIT : 0)
+/**
+ * (item 1943, the owner's 「木炭放下去，連噴燈都沒用就燃了?」) charcoal doesn't light itself: what the owner does about the evening's fire next (`to`, lightTo's). He lays KINDLING
+ * sticks first, the way they're to lie, black as they are (enough of them on one another that the flame on the middle sets off the rest); then takes the torch to them; and once
+ * any of it's red the rest go on over it, and catch of themselves. `laid`: the sticks on the bed; `red`: how many of them burn; `more`: any charcoal left to lay. What's been laid
+ * is lit though it's enough already (the player laid it), or there's no more to be had; not again once the doors have opened (the kitchen's own then, open: kitchen/torch)
+ */
+export const KINDLING = 18
+/** ... and this many are enough: he doesn't go for another portion of it (six at the least: coalPile's COAL_PER_ADD) for the few that are short */
+export const KINDLED_BY = KINDLING - 4
+export type LightStep = 'none' | 'lay' | 'torch'
+export const lightStep = (s: { minute: number; crew: boolean; to: number; laid: number; red: number; more: boolean }): LightStep => {
+  if (s.red > 0) return s.to && s.more ? 'lay' : 'none'
+  if (!s.crew || s.minute < LIGHT_AT) return 'none'
+  if (s.laid >= KINDLED_BY || (s.laid > 0 && !(s.to && s.more))) return s.to || s.minute < OPEN_AT ? 'torch' : 'none'
+  return s.to && s.more ? 'lay' : 'none'
+}
+/** ... and how long (s: the game's minutes) one of them takes him, the walk there and back in it; so with the hours before it gone by in one go (on to the next day: the clock
+ * set on to 16:00), how many he'd have laid by then: they lie there black, the lighting of them still to come */
+export const STICK_EACH_S = 1.9
+export const laidBy = (minute: number) => Math.min(KINDLING, Math.max(0, Math.floor((minute - LIGHT_AT) / STICK_EACH_S)))
 /** busy, how long the grill waits for the third cook's charcoal before it tosses a handful in itself (he's away on the rice, the bowls, the
  * plates: in a rush the fire sat at half strength waiting for him) */
 export const BUSY_WAIT_S = 8
 /** how fast what's on the fire cooks, by the fire's strength: barely on dying embers, and much faster as it's built up (a strong
- * binchotan fire grills fast: the owner's, item 207); about 1.3 at the half, 3.5 full */
-export const roastRate = (fire: number) => 0.25 + 1.25 * fire + 2.0 * fire * fire
+ * binchotan fire grills fast: the owner's, item 207); about 1.3 at the half, 3.5 full. (Item 1943: over charcoal that isn't lit, not at all: it did, a quarter as fast) */
+export const roastRate = (fire: number) => (0.25 + 1.25 * fire + 2.0 * fire * fire) * Math.min(1, Math.max(0, fire) / 0.1)
+/** (item 1943) under this there's no cooking on it: nothing new's put on till it's caught */
+export const FIRE_COLD = 0.06
 /** below this it's nearly out */
 export const FIRE_OUT = 0.12
 /** (item 1837) the pace the kitchen's good for, to reckon by when what's not on yet will be done: the fire's as it burns now; let down a moment, whoever brings the
  * charcoal at something else, as it's kept (FIRE_LOW: charcoal's on its way); nearly out, by its embers, a while coming back as it is */
-export const keptRate = (fire: number) => roastRate(fire < FIRE_OUT ? fire : Math.max(fire, FIRE_LOW))
+export const keptRate = (fire: number) => (fire < FIRE_OUT ? Math.max(0.1, roastRate(fire)) : roastRate(Math.max(fire, FIRE_LOW)))
 /** past this for HOT_S seconds it's too hot: a splash of water */
 export const HOT_AT = 0.9
 export const HOT_S = 6

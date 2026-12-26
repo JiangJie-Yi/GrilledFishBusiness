@@ -3,6 +3,7 @@ import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { BOX_SHEETS, TISSUE } from '@/game/stock/tissues'
 import { drinksToOrder, ROLL_LOW, stockerChore, type StockChore } from '@/game/stock/stocker'
 import { bagGoes, bagOut, binToEmpty, sortOut, type BinKind, type Recyclable } from '@/game/service/bins'
+import { BIN_BAG } from '@/game/stock/consumables'
 import { ROLL, SOAP, SOAP_FULL, SOAP_REFILL_AT, topUp, TOWEL, TOWEL_FULL, TOWEL_REFILL_AT } from '@/game/guests/washroom'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Html } from '@/scene/interact/Html'
@@ -59,6 +60,9 @@ import { ease } from '@/game/staff/binRound'
 import { DRINKS_GO, JUG_GO, JUG_NO_SPARE } from '@/data/waterLines'
 import { CarriedJug, DISP_SCALE, useJugShapes } from '@/shops/grill/decor/waterDispenser'
 import { WATER_JUG, setJug } from '@/shops/grill/decor/waterJugState'
+import { RICE_GO } from '@/data/riceLines'
+import { comesWithSack, riceRunsLow } from '@/shops/grill/kitchen/riceStore'
+import { binTaken, pourOf, pourOn, pourOver, pourPosed, pourStarts, pourWalks, PUT_BY_S, wayToBin } from './pourRound'
 import { jugSetSound } from '@/shops/grill/sounds/waterJugSound'
 import { binDue, binEmptied, feedSleeve, tubeWants } from '@/game/service/paperCups'
 import { CUPS } from '@/game/stock/cupStock'
@@ -841,7 +845,9 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     takeLean: TAKE_LEAN,
     /** (item 1349) this bin's bag taken out as the shop's left: done once it's in the dumpster, home from there (not back in for a new bag: the
      * bins are seen to overnight); and that he's out there now, for his way home and the ground under him on it */
-    closing: false, outside: false })
+    closing: false, outside: false,
+    /** (item 1952) the rice bin's sack: his way to it; home with it emptied, how long he's been putting it by (s) */
+    toRice: null as THREE.Vector3[] | null, putBy: 0 })
   /** (item 854) how far behind the wall's face the stock along the back wall stands, the nearest of it within reach either side of `spot`
    * (its crates' and cartons' own boxes as they stand: they're moved in the editor); null when it isn't there to be found */
   const stockFrontAt = (spot: THREE.Vector3): number | null => {
@@ -1957,10 +1963,13 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           jug: jugNeed === 'swap',
           asked,
           cups: cupNeed === 'feed', cupBin: !!PAPER_CUPS.bin && cupsUp && binDue(PAPER_CUPS.cups),
+          // (item 1952: the rice bin nearly down, a sack by it)
+          rice: riceRunsLow(),
         })
+        if (next?.kind === 'rice') s.toRice = wayToBin([home.clone(), ...outOfStore(), homeAisle.clone()], g.current?.parent, counters, c1)
         const ways = next?.kind === 'bin' ? binWays() : null
         if (next && !(next.kind === 'roll' && !wcs) && !(next.kind === 'bin' && !ways) && !(next.kind === 'jug' && !jugWay())
-          && !((next.kind === 'cups' || next.kind === 'cupBin') && !cupWay(next.kind))) {
+          && !((next.kind === 'cups' || next.kind === 'cupBin') && !cupWay(next.kind)) && !(next.kind === 'rice' && !s.toRice)) {
           s.chore = next
           s.done = false; s.closing = false
           s.slide = 0; s.fill = 0; s.filled = false; s.backOff = NaN; s.shove = 0; s.shut = 0; s.turnNow = false
@@ -2017,6 +2026,12 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             r.stow = 0
             PAPER_CUPS.doing = next.kind === 'cups' ? 'feed' : 'empty'
             STAFF_SAY.say(who.id, next.kind === 'cups' ? CUPS_GO : CUP_BIN_GO)
+          } else if (next.kind === 'rice') {
+            // (item 1952: into the kitchen as he goes to the bins by the sink, with nothing in hand: the sack's by the bin)
+            set(s.toRice!)
+            s.putBy = 0
+            comesWithSack()
+            STAFF_SAY.say(who.id, RICE_GO)
           } else {
             const seat = seats[next.seat]
             // (beside the stool, on the drawer's side (the customer's left, + along), facing the bar)
@@ -2104,7 +2119,11 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       // it is that goes out tonight (binAtClose))
       const stays = toBins && s.leg === 0 && s.closing && bagWaits({ leaving: SHOP.leaving || !!who.off || !WINDING.on, scraps: WINDING.scraps,
         tissues: BASKETS.busy && minutesNow() - closeBin.current.from < CLOSE_BIN_WAIT_MIN })
+      // (item 1952: a step or two off the rice bin while the cook's measuring a pot's rice out of it)
+      const toRice = c?.kind === 'rice'
+      if (toRice) comesWithSack()
       if (stays || (toBins && sinkBinsBusy('stock'))) { /* waiting a step short of them */ }
+      else if (toRice && binTaken('stock', s.len - s.d)) waits = true
       else if (toJug) { s.yaw = jug.current.yaw; waits = true }
       else if (toCups) { const at = cupRun.current.stand; s.yaw = Math.atan2(at.x - s.pos.x, at.z - s.pos.z); waits = true }
       else {
@@ -2245,6 +2264,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
             // (item 1553: and how much food's in the food bin's, poured out at the drum)
             pour.current.k = SINK_BIN.b.food ?? 0
             SINK_BIN.b = bagOut(SINK_BIN.b, c.which)
+            // (item 1973: the new bag he'll put in it)
+            SUPPLIES.use(BIN_BAG)
             if (c.which === 'rubbish') SINK_BIN.sticks = 0
             SINK_BIN.out = c.which
             s.bag = c.which
@@ -2434,6 +2455,12 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           if (was < BAG_IN_AT && s.t >= BAG_IN_AT) { PAPER_CUPS.bagOut = false; if (PAPER_CUPS.bin) bagRustle(PAPER_CUPS.bin.getWorldPosition(CUP_AT), 0.5) }
           if (s.t >= BAG_S) { s.phase = 'back'; PAPER_CUPS.doing = null; PAPER_CUPS.bagOut = false; r.stow = 0 }
         }
+      } else if (c.kind === 'rice') {
+        // (item 1952: the next sack cut open and poured in, the lid off the bin for it and back on: guestbar/ricePour has him by the hand all through it)
+        if (!s.done) { s.done = true; s.t = 0; pourStarts('stock', g.current?.parent ?? null) }
+        const run = pourOn('stock', s.t)
+        if (run) { s.pos.copy(run.pos); s.yaw = run.yaw; s.turnNow = true; waits = !pourWalks('stock') }
+        else { s.turnNow = false; s.phase = 'back'; if (g.current) g.current.userData.lean = 0 }
       } else if (c.kind === 'tissue') {
         // (the drawer out, the box in it changed for a spare, the drawer back in)
         const seat = seats[c.seat]
@@ -2489,6 +2516,12 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         waits = true
         s.yaw += Math.atan2(Math.sin(s.face - s.yaw), Math.cos(s.face - s.yaw)) * Math.min(1, dt * 4)
         if (r.stow >= 1 && g.current) bagThud(g.current.getWorldPosition(CUP_AT))
+      } else if (arrived && c?.kind === 'rice' && pourOf('stock')) {
+        // (item 1952: home from the rice bin with the emptied sack folded at his back: put by with the papers for recycling, then standing by)
+        s.putBy += dt
+        waits = true
+        s.yaw += Math.atan2(Math.sin(s.face - s.yaw), Math.cos(s.face - s.yaw)) * Math.min(1, dt * 4)
+        if (s.putBy >= PUT_BY_S) pourOver('stock')
       } else if (arrived) {
         s.phase = 'idle'
         s.t = 0
@@ -2528,7 +2561,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     const j = jug.current, bare = c?.kind === 'jug' && j.rack.on && ((s.phase === 'take' && s.t < RACK_STEP)
       || (s.phase === 'back' && j.stow > 0 && rackBackAt(j.stow * RACK_BACK_S) < RACK_STEP))
     const cupHands = (c?.kind === 'cups' && s.phase !== 'idle' && s.phase !== 'back') || (c?.kind === 'cupBin' && (s.phase === 'work' || s.phase === 'back'))
-    if (g.current) g.current.userData.handsDown = bare ? true : (c?.kind === 'jug' && s.phase !== 'idle') || cupHands ? false
+    if (g.current) g.current.userData.handsDown = bare || c?.kind === 'rice' ? true : (c?.kind === 'jug' && s.phase !== 'idle') || cupHands ? false
       : settling || aside || ((s.phase === 'go' || s.phase === 'back') && inStore) || (s.phase === 'take' && !inArms())
       || (c?.kind === 'drinks' && s.phase === 'work' && s.filled && !inArms())
     // (at a toilet's door: near enough to have it open; in, past it)
@@ -2548,6 +2581,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       // (item 1178: out of the front door with a bin's bag, down its steps and out on the earth: stood on the ground there, as the customers
       // and the crew are walking in and home (item 1431: clear of the steps: doorStand))
       if (c?.kind === 'bin' && s.ways) g.current.position.y += standStaff(counters, g.current, g.current.rotation.y, dt, s.ways.ground)
+      // (item 1952: up on the kitchen's floor to the rice bin)
+      else if (c?.kind === 'rice') g.current.position.y += standStaff(counters, g.current, g.current.rotation.y, dt)
       // (seen all the way in the toilet's stall changing the roll, as the customers are since the owner's 2026-11-12 (item 203: he alone still
       // faded out in there); seen all the way taking a bin's bag out of the front door too (item 1178: he faded through the staff door with it))
       // (item 1585: but never drawn off the earth round the shop: his ways out there keep to it (keptOut), its last hand's breadth fading him
@@ -2574,6 +2609,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     // (his chore as it is now, not as the frame began: one taken on this frame (`s.chore = next` above) is his already, its `doing` kept)
     const cupChore = s.chore?.kind === 'cups' || s.chore?.kind === 'cupBin'
     if (PAPER_CUPS.doing && !cupChore) { PAPER_CUPS.doing = null; PAPER_CUPS.capOff = 0; PAPER_CUPS.feeding = -1; PAPER_CUPS.bagOut = false }
+    // (item 1952: the rice bin's lid, the sack and his hands on them; the empty home at his back)
+    if (g.current?.parent && pourOf('stock')) pourPosed('stock', g.current, g.current.parent, s.phase === 'work' ? 'pour' : s.putBy > 0 ? 'put' : 'home', s.putBy)
     // (what he's at, over his head (the owner's: standing about, nobody could tell): as words, the run's share done while it's under way)
     const el = statusEl.current
     if (el) {
@@ -2593,6 +2630,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         // (item 1792: the paper cups' tube fed, their bin emptied)
         : c?.kind === 'cups' ? (s.phase === 'work' ? tl3('補紙杯', '紙コップ補充', 'Filling the cup tube') + pct(s.t / FEED_S) : tl3('搬紙杯', '紙コップ運搬中', 'Carrying paper cups'))
         : c?.kind === 'cupBin' ? (s.phase === 'work' ? tl3('收紙杯回收袋', '回収袋の交換', 'Changing the cup bin bag') + pct(s.t / BAG_S) : tl3('去收紙杯', '紙コップ回収へ', 'Going for the cup bin'))
+        // (item 1952: a sack of rice poured into the bin)
+        : c?.kind === 'rice' ? (s.phase === 'work' ? tl3('倒米進桶', '米びつに移し替え', 'Filling the rice bin') + pct(s.t / (pourOf('stock')?.lasts ?? 12)) : tl3('去開米袋', '米袋を開けに', 'Going for a rice sack'))
         : c?.kind === 'roll' ? (rolling(c.who) ? tl3('更換衛生紙', 'トイレ紙交換', 'Changing the toilet roll') : tl3('補充洗手間用品', 'トイレ用品の補充', 'Restocking the washroom'))
           + (s.phase === 'work' ? pct(s.t / 2.8) : '')
         : c?.kind === 'bin' ? (s.leg === 3 ? tl3('換新垃圾袋', 'ゴミ袋の交換', 'Putting in a new bag')
@@ -2626,6 +2665,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     // (item 1792: the paper cups' tube capped and the bin's bag in, their customers free to come to them)
     PAPER_CUPS.doing = null; PAPER_CUPS.capOff = 0; PAPER_CUPS.feeding = -1; PAPER_CUPS.bagOut = false
     unload(null)
+    // (item 1952: nor a sack of rice in his arms)
+    pourOver('stock')
     DRINK_ASK.keeper = false
     // (a bin's bag he had out: put back in as it was (gone home or let go mid-round), the bin as he left it)
     SINK_BIN.out = null

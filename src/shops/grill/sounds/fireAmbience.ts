@@ -107,6 +107,11 @@ function burst(freq: number, q: number, len: number, gain: number) {
   s.start()
 }
 
+/** (item 1943) a stick of charcoal just caught: a sharp, dry little snap off it, over whatever the fire's doing */
+export function coalCatch() {
+  burst(1300 + Math.random() * 1700, 2.6, 0.02 + Math.random() * 0.02, 0.3 + Math.random() * 0.25)
+}
+
 /** (item 1934) the one stretch of crackling, two heads going round it at paces of their own, half of it apart: it's never heard coming round */
 const HEADS = [[1, 0], [0.84, 3.4]] as const
 function heads() {

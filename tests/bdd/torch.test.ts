@@ -1,10 +1,9 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { STICK_R } from '@/game/kitchen/coalPile'
-import { CLICK_AT, KINDLE_R, TORCH_BEATS, TORCH_CATCH, TORCH_COLD, TORCH_COOL_S, TORCH_CROWD, TORCH_GAP, TORCH_KINDLE, TORCH_LOAD, TORCH_SPRAY_S, TORCH_USE_S, TORCH_WAITS,
-  TORCH_WAIT_S, TORCH_WANT, beatAt, coldSpot, flameOf, kindleBoost, torchBeat, torchBody, torchCall, torchHeatStep, torchHeats, torchPose, torchSweep, torchTick,
+import { CLICK_AT, HOLD_AT, nextSpot, TORCH_AGAIN_S, TORCH_BEATS, TORCH_COLD, TORCH_COOL_S, TORCH_CROWD, TORCH_GAP, TORCH_HOLD_S, TORCH_LOAD, TORCH_SPRAY_S, TORCH_TOOK, TORCH_USE_S, TORCH_WAITS,
+  TORCH_WAIT_S, TORCH_WANT, beatAt, coldSpot, flameOf, torchBeat, torchBody, torchCall, torchHeats, torchPose, torchSweep, torchTick,
   clickTorch, newPlayerTorch, PLAYER_LIT_S, playerHas, stepPlayerTorch, type TorchNow } from '@/game/kitchen/torch'
-import { FIRE_CATCH, heatStep } from '@/game/money/economy'
 
 /** a busy opening: the crowd in, the hearth cold, a few handfuls just put on (the bed at 0.54, the heat still at 0.2), the owner free at his fire */
 const busy = (o: Partial<TorchNow> = {}): TorchNow => ({ open: true, out: false, since: Infinity, load: TORCH_LOAD + 2, guests: TORCH_CROWD + 2,
@@ -56,41 +55,50 @@ feature('噴燈：人多、炭火起得太慢時，老闆或二廚拿噴燈加�
     and('打烊了：不用', (w) => { expect(torchCall({ ...w.s, open: false })).toBeNull() })
   })
 
-  scenario(`噴的時候炭起得快 ${TORCH_CATCH} 倍，但火力不會超過炭床上的量`, ({ given, when, then, and }) => {
-    given('冷爐放了三把炭（炭床 0.54），火力 0', (w) => { w.bed = 0.54; w.heat = 0; w.torched = 0 })
-    when('一邊照常等 1 秒、一邊用噴燈噴 1 秒', (w) => { w.plain = torchHeatStep(0, w.bed, 1, false); w.torched = torchHeatStep(0, w.bed, 1, true) })
-    then(`照常只升 ${FIRE_CATCH}，噴的升了 ${TORCH_CATCH} 倍`, (w) => {
-      expect(w.plain).toBeCloseTo(heatStep(0, w.bed, 1), 6)
-      expect(w.torched).toBeCloseTo(FIRE_CATCH * TORCH_CATCH, 6)
+  // (item 1943, the owner's 「木炭放下去，連噴燈都沒用就燃了?」)
+  scenario('冷爐放了炭、沒有一根是紅的：不管客人多少都要拿噴燈點', ({ given, then, and, but }) => {
+    given('爐子上有炭，全是黑的；店裡沒什麼客人', (w) => { w.s = busy({ guests: 0, load: 0, heat: 0, bed: 0.33, cold: true }) })
+    then('營業中：老闆有空就拿起來點', (w) => { expect(torchCall(w.s)).toBe('owner') })
+    and('老闆不在火前：二廚去點', (w) => { expect(torchCall({ ...w.s, ownerFree: false, ownerHere: false })).toBe('second') })
+    and('單子在等二廚拿料也一樣，先點火（沒有火，拿來也烤不了）；火只是起得慢，就先去拿料', (w) => {
+      const away = { ownerFree: false, ownerHere: false, secondWaits: true }
+      expect(torchCall({ ...w.s, ...away })).toBe('second')
+      expect(torchCall(busy(away))).toBeNull()
+      expect(torchCall(busy({ ...away, secondWaits: false }))).toBe('second')
     })
-    and('一直噴，火力停在炭床的量，不會再往上', (w) => {
-      let h = 0
-      for (let k = 0; k < 100; k++) h = torchHeatStep(h, w.bed, 0.2, true)
-      expect(h).toBeCloseTo(w.bed, 6)
+    and('開店前要生火時也點（門還沒開）', (w) => { expect(torchCall({ ...w.s, open: false, light: true })).toBe('owner') })
+    but('沒營業、也沒有要生火：不會自己去點（玩家自己放的炭留給玩家）', (w) => { expect(torchCall({ ...w.s, open: false })).toBeNull() })
+    and(`點到一半被叫走、放回去了：${TORCH_AGAIN_S} 秒後就能再拿，不用等 ${TORCH_COOL_S} 秒`, (w) => {
+      expect(torchCall({ ...w.s, since: TORCH_AGAIN_S - 0.1 })).toBeNull()
+      expect(torchCall({ ...w.s, since: TORCH_AGAIN_S })).toBe('owner')
     })
-    and(`一次噴 ${TORCH_SPRAY_S} 秒，冷爐三把炭從 0 起到炭床的量（照常要 ${Math.round(0.54 / FIRE_CATCH)} 秒）`, (w) => {
-      let h = 0
-      for (let t = 0; t < TORCH_SPRAY_S; t += 0.2) h = torchHeatStep(h, w.bed, 0.2, true)
-      expect(h).toBeGreaterThan(0.38)
-    })
-    and('炭燒掉或澆水，火力照樣立刻跟著降', () => { expect(torchHeatStep(0.8, 0.5, 0.2, true)).toBe(0.5) })
   })
 
-  scenario(`火噴到的炭紅得快：正中間快 ${TORCH_KINDLE} 倍，越遠越慢，${KINDLE_R} 以外照常`, ({ then, and }) => {
-    then(`火正噴著的那一根：快 ${TORCH_KINDLE} 倍`, () => { expect(kindleBoost(0)).toBe(TORCH_KINDLE) })
-    and('離火越遠越慢，一路慢下來，不會一格跳', () => {
-      let last = Infinity
-      for (let d = 0; d <= KINDLE_R + 0.02; d += 0.01) {
-        const k = kindleBoost(d)
-        expect(k).toBeLessThanOrEqual(last)
-        expect(last === Infinity ? 0 : last - k).toBeLessThan(0.5)
-        last = k
-      }
+  scenario(`點冷爐時一直噴到夠紅才關火，最多多噴 ${TORCH_HOLD_S} 秒`, ({ when, then, and }) => {
+    const run = (hold: (t: number) => boolean) => {
+      const c = { t: 0, waited: 0, more: 0 }
+      let s = 0
+      for (; c.t < TORCH_USE_S && s < 60; s += 1 / 60) torchTick(c, 1 / 60, true, hold(s))
+      return { s, more: c.more }
+    }
+    when('平常用、點到第 8 秒才夠紅、一直沒點起來', (w) => { w.plain = run(() => false); w.lit = run((s) => s < 8); w.never = run(() => true) })
+    then('平常一次用完就放回去', (w) => { expect(w.plain.s).toBeCloseTo(TORCH_USE_S, 1); expect(w.plain.more).toBe(0) })
+    and('還不夠紅就繼續噴，夠了就關火', (w) => { expect(w.lit.more).toBeGreaterThan(2); expect(w.lit.s).toBeCloseTo(TORCH_USE_S + w.lit.more, 1) })
+    and('怎麼都點不著也不會一直噴下去', (w) => { expect(w.never.more).toBeLessThan(TORCH_HOLD_S + 0.1); expect(w.never.s).toBeLessThan(TORCH_USE_S + TORCH_HOLD_S + 0.2) })
+    and('多噴的時候火一直是滿的，噴口繼續慢慢掃', () => {
+      expect(flameOf(HOLD_AT)).toBe(1)
+      expect(Math.abs(torchSweep(HOLD_AT, 0.5) - torchSweep(HOLD_AT, 0.52))).toBeGreaterThan(0)
     })
-    and(`${KINDLE_R} 以外（熱點外面）照常，不會比平常慢`, () => {
-      expect(kindleBoost(KINDLE_R)).toBe(1)
-      expect(kindleBoost(1)).toBe(1)
+  })
+
+  scenario('點冷爐時一根著了就移到旁邊還黑的那一根', ({ given, then, and }) => {
+    const at = { x: 0, y: 0, z: 0 }, hands = { x: 0.3, z: 0.95 }
+    given('一排三根黑炭，噴燈正對著第一根', (w) => {
+      w.bed = [0, 0.1, 0.2].map((x) => ({ x, y: 0.25, z: 0.05, heat: 0, along: [0, 0, 0], settled: true }))
     })
+    then('第一根還沒著：不離開它', (w) => { expect(nextSpot(w.bed, { x: 0, z: 0.05 }, hands, 1.2, at)).toBe(true); expect(at.x).toBe(0) })
+    and(`它有一段過了 ${TORCH_TOOK}：移到最近的黑炭`, (w) => { w.bed[0].along = [0.1, TORCH_TOOK, 0.1]; nextSpot(w.bed, { x: 0, z: 0.05 }, hands, 1.2, at); expect(at.x).toBe(0.1) })
+    and('都著了：沒有下一根', (w) => { for (const c of w.bed) c.along = [0.6, 0.6, 0.6]; expect(nextSpot(w.bed, { x: 0, z: 0.05 }, hands, 1.2, at)).toBe(false) })
   })
 
   scenario('噴燈對準還沒紅的炭：噴在炭上，不噴在旁邊的鹽上，搆不到的不算', ({ given, then, and, but }) => {

@@ -1,0 +1,95 @@
+import { expect } from 'vitest'
+import { feature, scenario } from './bdd'
+import { OPEN_AT } from '@/game/world/hours'
+import { needOf, takeNeed, type Entry, type Stock } from '@/game/money/economy'
+import { CARE_OWNER, CARE_WAITS, careByItself, careWho, counterWants, OWNER_SETS, type CareCook, type CounterSeen } from '@/game/service/counterCare'
+import { careBack, careHand, careMan, carePlan, careThing, careWater, COUNTER, restOf, THINGS, type CarePlan } from '@/game/staff/counterRound'
+import { PREP_TRAY } from '@/shops/grill/bar'
+
+const shut: CounterSeen = { open: false, closing: false, leaving: false, done: false, cooks: 0, minute: 9 * 60 + 24 }, night: CounterSeen = { ...shut, open: true, cooks: 2, minute: 23 * 60 }
+const second = (free = true): CareCook => ({ id: 'second', third: false, free }), third = (free = true): CareCook => ({ id: 'third', third: true, free })
+const plans = () => [0, 1, 2, 3].map((n) => carePlan(true, n, PREP_TRAY)).concat(carePlan(false, 0, PREP_TRAY))
+const apart = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+const row = () => [0, 0, 0, 0, 0, 0, 0, 1]
+const through = (p: CarePlan, go: (t: number) => void, dt = 1 / 60) => { for (let t = 0; t <= p.lasts; t += dt) go(t) }
+
+feature('收店後飯糰台不留食材，開店前再擺出來（第 1972 項）', () => {
+  scenario('什麼時候收、什麼時候擺', ({ given, then, and, but }) => {
+    given('早上九點半，店關著、沒有人在', () => {})
+    then('要是收好的', () => { expect(counterWants(shut)).toBe('away') })
+    and('開店前廚師一到班，就要擺出來', () => { expect(counterWants({ ...shut, cooks: 1, minute: OPEN_AT - 60 })).toBe('out') })
+    and('沒請廚師時，老闆在開店前四十分鐘才擺', () => {
+      expect(counterWants({ ...shut, minute: OPEN_AT - OWNER_SETS.before - 1 })).toBe('away')
+      expect(counterWants({ ...shut, minute: OPEN_AT - OWNER_SETS.before })).toBe('out')
+    })
+    and('營業中一直擺著', () => { expect(counterWants(night)).toBe('out') })
+    but('最後點餐後，還有菜要出就先不收', () => { expect(counterWants({ ...night, closing: true })).toBeNull() })
+    and('菜都出完才收；大家要下班了也要收好', () => {
+      expect(counterWants({ ...night, closing: true, done: true })).toBe('away')
+      expect(counterWants({ ...night, closing: true, leaving: true })).toBe('away')
+    })
+  })
+  scenario('誰去做', ({ then, and }) => {
+    then('收的是三廚，擺的是二廚', () => { expect(careWho('away', [second(), third()])).toBe('third'); expect(careWho('out', [second(), third()])).toBe('second') })
+    and('那一位在忙或沒來，另一位去', () => { expect(careWho('away', [second(), third(false)])).toBe('second'); expect(careWho('out', [third()])).toBe('third') })
+    and('兩位都在忙就等一下', () => { expect(careWho('away', [second(false), third(false)])).toBe('') })
+    and('一位廚師都沒請，老闆自己來', () => { expect(careWho('away', [])).toBe(CARE_OWNER); expect(careWho('out', [])).toBe(CARE_OWNER) })
+  })
+  scenario('跳時間、重新整理進來，也是收好的樣子', ({ then, and, but }) => {
+    const s = { to: 'away' as const, open: false, skipped: false, hadCooks: false, waited: 0 }
+    then('跳過的那幾小時裡算收好了', () => { expect(careByItself({ ...s, skipped: true })).toBe(true) })
+    and('廚師都下班了，不會叫老闆補收', () => { expect(careByItself({ ...s, hadCooks: true })).toBe(true) })
+    but('只有老闆時，等他自己走過去收', () => { expect(careByItself({ ...s, waited: CARE_WAITS.shut - 1 })).toBe(false); expect(careByItself({ ...s, waited: CARE_WAITS.shut + 1 })).toBe(true) })
+    and('跳到開店前，還是看得到有人把它擺出來', () => { expect(careByItself({ ...s, to: 'out', skipped: true })).toBe(false) })
+    and('跳到營業中，已經擺好了', () => { expect(careByItself({ ...s, to: 'out', open: true, skipped: true })).toBe(true) })
+  })
+  scenario('每樣東西都從原來的地方拿起，最後在該在的地方', ({ then, and }) => {
+    then('收：從擺好的樣子開始，到收好的樣子結束；擺出來剛好相反', () => plans().forEach((p) => {
+      for (const th of THINGS) {
+        // (the rice balls and what they're tied up in go off on his back)
+        if (/ball|bundle|spread/.test(th)) continue
+        const from = careThing(p, 0, th, row()), to = careThing(p, p.lasts, th, row()), a = restOf(th, !p.away, PREP_TRAY), b = restOf(th, p.away, PREP_TRAY)
+        for (let c = 1; c < 8; c++) { expect(from[c], `${th} ${c}`).toBeCloseTo(a[c], 5); expect(to[c], `${th} ${c}`).toBeCloseTo(b[c], 5) }
+      }
+    }))
+    and('剩下的飯糰一顆不少地包起來，背在背上帶走；沒剩就不包', () => plans().forEach((p) => {
+      expect(careThing(p, p.lasts, 'bundle', row())[7] > 0.5).toBe(p.n > 0)
+      expect(careBack(p, p.lasts)).toBe(p.n > 0 ? 1 : 0)
+      for (let i = 0; i < p.n; i++) { expect(careThing(p, 0, `ball${i}` as 'ball0', row())[7]).toBe(1); expect(careThing(p, p.lasts, `ball${i}` as 'ball0', row())[7]).toBe(0) }
+    }))
+    and('手水倒掉，擺出來時換新的', () => plans().forEach((p) => { expect(careWater(p, 0)).toBe(p.away ? 1 : 0); expect(careWater(p, p.lasts)).toBe(p.away ? 0 : 1) }))
+  })
+  scenario('是人一件一件動手做的', ({ then, and }) => {
+    then('東西在動的時候，手一定在它上面（海苔盒的蓋子用推的）', () => plans().forEach((p) => {
+      const was = row(), now = row(), R = [0, 0, 0], L = [0, 0, 0]
+      for (const th of THINGS) {
+        careThing(p, 0, th, was)
+        through(p, (t) => {
+          careThing(p, t, th, now)
+          const goes = apart(now.slice(1), was.slice(1)) * 60
+          if (goes > 0.35 && now[7] > 0.3 && was[7] > 0.3 && !(th === 'bundle' && careBack(p, t) > 0) && th !== 'door') {
+            careHand(p, t, true, R); careHand(p, t, false, L)
+            expect(Math.min(apart(R, now.slice(1)), apart(L, now.slice(1))), `${p.away ? '收' : '擺'} ${th} ${t.toFixed(2)}`).toBeLessThan(0.42)
+          }
+          for (let c = 0; c < 8; c++) was[c] = now[c]
+        })
+      }
+    }))
+    and('手不跳、人不瞬移', () => plans().forEach((p) => {
+      const a = [0, 0, 0], b = [0, 0, 0], m = [0, 0, 0, 0, 0], n = [0, 0, 0, 0, 0]
+      for (const right of [true, false]) { careHand(p, 0, right, a); through(p, (t) => { careHand(p, t, right, b); expect(apart(a, b) * 60, `${right} ${t.toFixed(2)}`).toBeLessThan(6 * COUNTER.his); for (let c = 0; c < 3; c++) a[c] = b[c] }) }
+      careMan(p, 0, m)
+      through(p, (t) => { careMan(p, t, n); expect(Math.hypot(n[1] - m[1], n[2] - m[2]) * 60).toBeLessThan(3); for (let c = 1; c < 5; c++) m[c] = n[c] })
+    }))
+    and('收一趟不超過半分鐘，擺一趟不超過一刻', () => { for (const p of plans()) expect(p.lasts).toBeLessThan(p.away ? 28 : 15) })
+  })
+  scenario('帶走的飯糰從庫存裡扣，不會憑空消失', ({ given, then }) => {
+    given('庫存裡有 20 份飯糰、10 張海苔', () => {})
+    then('帶走三顆，剛好少三份的料', () => {
+      const one: Entry = { key: '', shop: 'grilledfish', name: '', ja: '', price: 0, parts: Array.from({ length: 3 }, () => ({ id: 'Onigiri', dabs: [], name: '', ja: '' })) } as Entry
+      const need = needOf(one), had: Stock = Object.fromEntries(Object.entries(need).map(([k, q]) => [k, q + 7])), left = takeNeed(had, need)!
+      expect(need.Onigiri).toBe(3)
+      for (const k of Object.keys(need)) expect(left[k], k).toBe(7)
+    })
+  })
+})

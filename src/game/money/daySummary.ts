@@ -19,6 +19,8 @@ export type Books = { revenue: number; food: number; fuel: number; wage: number;
   /** of the food, what was thrown away gone off (in `food` already); of what was ordered, what was given back to those who left before
    * it all came (out of `revenue` already) (item 329) */
   tossed?: number; refunds?: number
+  /** (item 1952) of what was thrown away, that since the last day's sheet (as `selfNight`: last night's rice tipped out of the cooker before the shop opened, on this day's sheet) */
+  tossedNight?: number
   /** (item 1300) of the food, the drinks the shop's own had from the fridges (in `food` already); and of them, those had since the last
    * day's sheet (shopDay's books at opening have those had while the shop was shut before it: on this day's sheet, not lost between two) */
   selfUse?: number; selfNight?: number }
@@ -58,9 +60,10 @@ export function daySummary(from: Books, to: Books, visits: Visit[], sold: Record
   const d = (k: keyof Books) => Math.max(0, (to[k] ?? 0) - (from[k] ?? 0))
   // (item 1300: the drinks the shop's own had while it was shut before it opened, since the last sheet (on the books at opening, `from`): the
   // day's too, as are those had since it opened)
-  const before = Math.max(0, from.selfNight ?? 0)
-  const revenue = d('revenue'), food = d('food') + before, fuel = d('fuel'), wage = d('wage'), utility = d('utility'), overtime = d('overtime')
-  const night = d('night'), rent = d('rent'), platform = d('platform'), cardFee = d('cardFee'), tossed = d('tossed'), refunds = d('refunds')
+  // (item 1952: and last night's rice, thrown out while it was shut)
+  const before = Math.max(0, from.selfNight ?? 0), threw = Math.max(0, from.tossedNight ?? 0)
+  const revenue = d('revenue'), food = d('food') + before + threw, fuel = d('fuel'), wage = d('wage'), utility = d('utility'), overtime = d('overtime')
+  const night = d('night'), rent = d('rent'), platform = d('platform'), cardFee = d('cardFee'), tossed = d('tossed') + threw, refunds = d('refunds')
   const selfUse = d('selfUse') + before
   const other = d('promo') + d('offering') + d('gift')
   const profit = revenue - food - fuel - wage - utility - rent - platform - cardFee - other

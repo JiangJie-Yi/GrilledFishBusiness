@@ -47,6 +47,7 @@ import { keepsInSave } from '@/game/system/savePoint'
 import { keptText } from '@/ui/kit/saveStore'
 import { ROLL_SLIPS } from '@/game/money/receipts'
 import { CLEANER_SCRUBS, DISH_SOAP, DISH_SOAP_SQUEEZES, TOILET_CLEANER, takeDose } from '@/game/stock/household'
+import { SPONGE, SPONGE_PLATES } from '@/game/stock/consumables'
 import { SOAP_PUMP } from '@/game/service/handWash'
 import { bookBath, newBathQueue, settleFor } from '@/game/staff/dormBath'
 import type { StoolRest } from '@/game/staff/stoolTidy'
@@ -405,8 +406,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 /** what takes the owner off his place at the fire: out on the floor serving (no server hired: he carries the plates, clears them and takes
  * the washed ones back himself, the owner's: nothing flies), washing up at the sink, the third cook's rounds with none hired; out to the
  * stone lantern before the way in to light its candle (item 1365, guestbar/lanternRound); round to the crate to put charcoal on his fire (item
- * 1832) */
-export type OwnerJob = 'serve' | 'wash' | 'plate' | 'lantern' | 'coal' | 'fan'
+ * 1832); to the rice-ball counter, to put it away or set it out with no cook in to (item 1972, guestbar/ownerCare) */
+export type OwnerJob = 'serve' | 'wash' | 'plate' | 'lantern' | 'coal' | 'fan' | 'care'
 /**
  * The owner off his place at the fire, and what for: GuestBar3D walks a figure of him for that job; Roasting's (Boss), at his place in the
  * kitchen, is hidden meanwhile. `by`: the one job that has him (item 216, the owner's 「老闆會引分身」: the three each set and cleared the one
@@ -600,7 +601,7 @@ export function ownerAway(by: OwnerJob, on: boolean) {
 export const ownerFree = (by: OwnerJob) => OWNER_OUT.by === null || OWNER_OUT.by === by
 /** the day put away (the shop shut): whatever job has him lets him go, its round dropped with it. (Item 1836) but not out at the stone lantern, nor
  * washing up, nor (item 1884) at the wall fan: those rounds go on by themselves and let him go as they end; let go of here as well there were two of him till he was back */
-export const ownerBack = () => { if (OWNER_OUT.by && OWNER_OUT.by !== 'lantern' && OWNER_OUT.by !== 'wash' && OWNER_OUT.by !== 'fan') ownerAway(OWNER_OUT.by, false) }
+export const ownerBack = () => { if (OWNER_OUT.by && OWNER_OUT.by !== 'lantern' && OWNER_OUT.by !== 'wash' && OWNER_OUT.by !== 'fan' && OWNER_OUT.by !== 'care') ownerAway(OWNER_OUT.by, false) }
 /** (item 1843) which of the floor's jobs wants him off his fire just now (game/staff/ownerDue): his hands empty first, his tongs put down on their rest (`clear`,
  * Boss's each frame). They stayed up in the air where he'd stood */
 export const OWNER_DUE = keep(import.meta.hot, 'OWNER_DUE', newDue<OwnerJob>())
@@ -613,7 +614,7 @@ export const ownerWaited = (by: OwnerJob) => stillDue(OWNER_DUE, by, SEEN.ms)
 export const atHisFire = () => seenLately(OWNER_GRILL.seenAt) && !OWNER_OUT.on
 /** (item 1843) his fire left for him to come back to: he's off on a job that asked for him first, back in a minute. (Not one serving or seeing to the plates by
  * himself: open, the shop has a server and a second cook of its own where none's hired (game/staff/handover's dutyList), so it's for the last of them not in yet) */
-export const fireLeft = () => OWNER_OUT.on && (OWNER_OUT.by === 'wash' || OWNER_OUT.by === 'coal' || OWNER_OUT.by === 'lantern' || OWNER_OUT.by === 'fan')
+export const fireLeft = () => OWNER_OUT.on && (OWNER_OUT.by === 'wash' || OWNER_OUT.by === 'coal' || OWNER_OUT.by === 'lantern' || OWNER_OUT.by === 'fan' || OWNER_OUT.by === 'care')
 /** (item 1836) asked every frame by a job with a round of its own (washing up; his rice of an afternoon, item 1580, on the plater's way): its round under way,
  * it has him if nobody else does; none under way, it hasn't. Its round gone with the bar it was begun in (put in the scene afresh by a hot update), he'd be put
  * away for good */
@@ -1644,12 +1645,16 @@ export const COAL_BRIDGE: { place: (() => number) | null } = { place: null }
  * them; until it does, there's no end to any of it.
  */
 export const SUPPLIES: { coal: () => number; refillCrate: (cap: number) => number; dab: (k: string) => boolean; has: (id: string) => number
-  take: (id: string, n: number) => boolean; again: (id: string, dabs: readonly string[]) => boolean } = keep(import.meta.hot, 'SUPPLIES', {
+  take: (id: string, n: number) => boolean; use: (id: string, n?: number) => number; lacks: (id: string) => void
+  again: (id: string, dabs: readonly string[]) => boolean } = keep(import.meta.hot, 'SUPPLIES_1973', {
   coal: () => Infinity, refillCrate: (cap) => cap, dab: () => true,
   // (how many of a food there are in stock, for what's said of it in the room; -1, not known: no shop's running)
   has: () => -1,
   // (n of something taken out of stock, if there are as many: a spare box of tissues, the stock keeper's)
   take: () => true,
+  // (item 1973) n of something used up, as many of them as there are (how many: said, now and then, once it's run out); and that there's none of one, for what can't be done for want of it
+  use: (_, n = 1) => n,
+  lacks: () => {},
   // (item 1837: a customer's burnt and thrown away, what another of it takes, its food and its seasonings, out of stock: the shop's loss,
   // nothing more on their bill; false: not enough left)
   again: () => true,
@@ -1657,17 +1662,20 @@ export const SUPPLIES: { coal: () => number; refillCrate: (cap: number) => numbe
 /**
  * The cleaning things' bottles in use (game/household; item 203: stocked and bought, and nothing ever used them): the dish soap by the sink,
  * so many squeezes left in it, and how many plates the staff's last squeeze has still to wash; the toilet cleaner, so many scrubs left. A
- * new one's opened from the spares in stock as each runs out (each a full one as the page loads).
+ * new one's opened from the spares in stock as each runs out (each a full one as the page loads; item 1973: as they were left, stock/inUse keeps them).
+ * (Item 1973) and the sponge at the sink, so many plates left in it; the gas in the torch's can (1 a full one: kitchen/torch burns it); and the kitchen printer's roll, so many tickets left on it.
  */
-export const IN_USE = keep(import.meta.hot, 'IN_USE', { soap: DISH_SOAP_SQUEEZES, plates: 0, cleaner: CLEANER_SCRUBS })
+export const IN_USE = keep(import.meta.hot, 'IN_USE_1973', { soap: DISH_SOAP_SQUEEZES, plates: 0, cleaner: CLEANER_SCRUBS, sponge: SPONGE_PLATES, can: 1, tickets: ROLL_SLIPS })
 /** a squeeze of the dish soap into the sink: false with the bottle empty and none in stock */
 export const squeezeSoap = () => {
   const r = takeDose(IN_USE.soap, DISH_SOAP_SQUEEZES, () => SUPPLIES.take(DISH_SOAP, 1))
   IN_USE.soap = r.left
   return r.had
 }
-/** a plate (or a batch of skewers) washed by the staff: a squeeze each SOAP_PUMP of them, as the owner's own hand-washing has it */
+/** a plate (or a batch of skewers) washed by the staff: a squeeze each SOAP_PUMP of them, as the owner's own hand-washing has it; (item 1973) and the sponge that much the more worn, a new
+ * one of the spares taken up once it's worn through (none left, the old one goes on) */
 export const soapPlate = () => {
+  if ((IN_USE.sponge -= 1) <= 0) IN_USE.sponge = SUPPLIES.use(SPONGE) > 0 ? SPONGE_PLATES : 0
   if (IN_USE.plates <= 0) {
     if (!squeezeSoap()) return
     IN_USE.plates = SOAP_PUMP
@@ -2187,12 +2195,12 @@ export const RICE_SEATS = keep(import.meta.hot, 'RICE_SEATS', new Set<number>())
 /** a bowl of rice sold to a customer as they order (App's: its price on their bill, a portion of rice off the stock); false: none to be had */
 export const SIDE_SALE: { sell: (id: string, guest: number) => boolean } = { sell: () => false }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bowls: BOWLS, __riceSeats: RICE_SEATS })
-/** the finished rice balls on the bamboo tray at the rice-ball counter's end (game/rice, item 129): the third cook shapes them ahead
- * (GuestBar3D's plater), the head chef's fetcher takes an order's off it first (Roasting; with none on it, he shapes them); Decor shows as
+/** the finished rice balls in their case at the rice-ball counter's end (game/rice, item 129; under its glass since item 1972, on a bamboo tray till then): the third cook shapes them ahead
+ * (GuestBar3D's plater), the head chef's fetcher takes an order's out of it first (Roasting; with none in it, he shapes them); kitchen/PrepCounter shows as
  * many. Empty as the shop's first set out (item 229: three stood on it with no rice in stock or cooked; they're shaped from the cooker's) */
 export const ONIGIRI_TRAY = keep(import.meta.hot, 'ONIGIRI_TRAY', { n: 0 })
-/** where they stand in it, in the counter's own frame (blender/warmer.py's TX0 to TX1, ONI_Z): each one's middle, 9.9 over the leaf it's on, and its turn */
-export const PREP_TRAY = { x: 0.835, up: WORK_TOP + 0.017 + 0.099, z: [0.01, 0.16, 0.31], turn: [-0.07, 0.05, -0.03] }
+/** where they stand in it, in the counter's own frame (blender/prepcare.py's case: its middle, ONI_Z): each one's middle, 9.9 over the leaf it's on, and its turn */
+export const PREP_TRAY = { x: 0.865, up: WORK_TOP + 0.017 + 0.099, z: [0.01, 0.16, 0.31], turn: [-0.07, 0.05, -0.03] }
 /** (item 392) the third cook grating daikon at the rice-ball counter's grater (GuestBar3D): whether now, and in the world, where the hand holds
  * the daikon's top and where its cut end is on the grater; the counter (Decor's PrepCounter) takes the daikon up into the hand by them */
 export const GRATING = keep(import.meta.hot, 'GRATING', { on: false, hand: new THREE.Vector3(), cut: new THREE.Vector3() })

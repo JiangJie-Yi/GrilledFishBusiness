@@ -108,6 +108,8 @@ import { CREW_BONDS, LODGERS, ON_DUTY, OWNER_AT, OWNER_CHAT, RUSH, SHOP, SPEAKER
 import { askedBy, COUNTER_CREW, COUNTER_REST, COUNTER_WHO, PAYING, STOOL_HANDS, holdChair, TILL_STOOL_OUT } from '@/shops/grill/till/paying'
 import { BAG_OVER, bagOf } from '@/shops/grill/till/bagOver'
 import { FAN, FAN_DUTY, fanHolds } from '@/game/world/wallFan'
+import { careHolds } from '@/shops/grill/kitchen/counterStore'
+import { LIDS_LIE, lidsDue, lidsGo, lidsGoing, lidsHands, lidsHold, lidsLie, lidsReach } from '@/shops/grill/kitchen/lidsStore'
 import { HOOD_DUTY, PULL_CLICK, PULL_D, PULL_LET, hoodHolds, hoodJob, newPullPose, pullPose, type HoodNow } from '@/game/kitchen/hoodDuty'
 import { AIR } from '@/game/world/air'
 import { HOOD_ON_LINES } from '@/data/hoodLines'
@@ -3682,7 +3684,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     HOOD_NOW.out = OWNER_OUT.on || bd.phase !== 'off'; HOOD_NOW.pulling = !!cordPull.current
     const hoodDo = hoodJob(HOOD_DUTY, HOOD_NOW, dt)
     if (hoodDo === 'late') switchHood(false)
-    const hoodWaits = hoodHolds(HOOD_DUTY, HOOD_NOW) || fanHolds(FAN_DUTY, FAN.speed), handsIn = fanIn && !cordPull.current && !OWNER_OUT.on, offIn = handsIn && !hoodWaits
+    const hoodWaits = hoodHolds(HOOD_DUTY, HOOD_NOW) || fanHolds(FAN_DUTY, FAN.speed) || careHolds() || lidsHold(), handsIn = fanIn && !cordPull.current && !OWNER_OUT.on, offIn = handsIn && !hoodWaits
     // (item 1366: how far back behind the staff door's pane he is on his way up the stair behind it or down it (its units); not on it: none)
     let stairBack = -Infinity
     // (item 1366: and his futon in his arms up it: how far into the stair's lean and tip he is (stairWay's carryTilt), none off it)
@@ -3808,7 +3810,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // and to switch the hood off, the night over and the fire out
     const asideNow = !!aside && !edit && !open && !shutting && !hourEnded && bd.phase === 'off' && !away.current && !carry.current && !sit.current && !hourDue
       && !upDue && !TILL_DUE.on && !TO_BED.now && !OWNER_OUT.on && OWNER_OUT.by === null && !BOSS_TASTE.at && !BOSS_DRINK.at && VIEW_NOW.id === 'grill'
-      && noKeys(keys.current) && !SELF_GRILL.on && !catTrip.current && !tillTrip.current && !hoodWaits && !cordPull.current && (asideWas.current || putBy())
+      && noKeys(keys.current) && !SELF_GRILL.on && !TORCH.light && !catTrip.current && !tillTrip.current && !hoodWaits && !cordPull.current && (asideWas.current || putBy())
     // ---- (item 1208, the owner's 「貓咪偶爾會在外面打架」) two cats squaring up on the street outside, yowling (guestbar/catFight): he hears it
     // and says so, once a fight (on his phone too: it has him look up from it), unless he's saying something else (to the shop, to a cat), out
     // to a cat, in bed, tasting or drinking (and not long after: not saved up for when he's next free)
@@ -5277,7 +5279,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       setSay({ text: grillLineText(SELF_GRILL.say, SELF_GRILL.fish, Math.random(), lang), key: Date.now() })
       SELF_GRILL.say = null
     }
-    let act: Phase['act'] | 'taste' | 'drink' | 'hold' | 'dab' | 'pierce' | 'wipe' | 'book' | 'look' | 'stretch' | 'cord' = ph.act
+    let act: Phase['act'] | 'taste' | 'drink' | 'hold' | 'dab' | 'pierce' | 'wipe' | 'book' | 'look' | 'stretch' | 'cord' | 'lids' = ph.act
     // (item 652: stood where he was put, not at his fire: no tongs, no fan, no walk of his round from there; he looks about, waves, or has his
     // phone out as his round comes to it)
     if (away.current && (act === 'tongs' || act === 'fan' || act === 'walk' || act === 'run')) act = 'idle'
@@ -5338,7 +5340,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const ask = asked && (putBy() || SEEN.ms - rh.since > REST_HAND.most + REST_HAND.last) ? m.parent!.worldToLocal(want!.clone()) : null
     // (at his fire through business: there to take things on and off it (Roasting's, while he's seen to be))
     // (item 1360: or shut, grilling himself a fish to try (Roasting's runSelfGrill): his hands take it on and off and salt it as through business)
-    const onDuty = (open || SELF_GRILL.on) && !edit && !ask && !OWNER_OUT.on
+    // (item 1943: or shut, the evening's charcoal to be lit with the torch (kitchen/torch))
+    const onDuty = (open || SELF_GRILL.on || TORCH.light) && !edit && !ask && !OWNER_OUT.on
     // (but not while he's carried, put down away from it or on his way back from there (item 659a's second follow-up, the Tester window's:
     // let go in the room with something to come off the fire, Roasting had him at it still, and its carry pulled him straight over to it, 2.3
     // to 3.1 m/s for the second and a half before he set off home, past the customers sat at the bar 0.08 to 0.29 m from them); away from it,
@@ -5615,6 +5618,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       turnTo(s, CORD.turn * PULL_NOW.turn, dt, 9)
       if (PULL_NOW.done) cordPull.current = null
       act = PULL_NOW.done ? 'idle' : 'cord'
+    } else if (cordFree && !driving && !ask && TORCH.who !== 'owner' && lidsDue() && (lidsGoing() || (!fs.move && fs.at !== 'hand' && tongsHome(ts)))) {
+      // (item 1972) the seasonings' lids on them, his fire out for the night, or off them again before the doors open: turned round to his fire first
+      lidsGo(Math.cos(s.yaw) > 0.8 ? dt : 0)
+      turnTo(s, 0, dt, 9)
+      act = 'lids'
     } else if (act === 'walk' || act === 'run') {
       // (out along the aisle and back home, by way of the notch's mouth)
       const [gx, gz] = act === 'walk' ? asideTo ?? to : [0, 0]
@@ -5911,7 +5919,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // him; that much where he is on it, not eased after: eased, he was leant back too little coming onto the stair, its far end lower, and
     // the more so hurrying)
     const leanUp = futonIn ? -STAIR_LOAD.lean * stairCarry : 0
-    const lean = leanUp ? lean0 * (1 - stairCarry) : lean0
+    // (item 1972: bent over the ledge a little at the seasonings' lids)
+    const lean = act === 'lids' ? 0.14 : leanUp ? lean0 * (1 - stairCarry) : lean0
     // (item 1827: nor what he's acting out leant him last frame)
     b.rotation.x -= stairLeant.current + actLeant.current
     actLeant.current = 0
@@ -5946,6 +5955,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     let nod = 0, turn = 0, tossRoll = 0
     // (item 1836: his face up and round to the hood's cord as he reaches for it, up at the hood as it starts)
     if (act === 'cord') { nod = CORD.up * PULL_NOW.look; turn = CORD.head * PULL_NOW.turn }
+    else if (act === 'lids') nod = 0.2 * Math.max(lidsReach(true), lidsReach(false))
     // (item 1569: rolled about his length only as he's turned over asleep (below))
     b.rotation.y = 0
     // (item 1475: none of him under the quilt to lift it, but as he lies there (below))
@@ -6178,7 +6188,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         rh.turn = Math.atan2(REST_AT.x - s.x, REST_AT.z - s.z) * REST_HAND.turn
       }
       // (what the floor's jobs wait for as they ask for him: his hands empty, or he's not to be seen here)
-      OWNER_DUE.clear = !REST_IS.seen || (tongsDone(ts) && !OWNER_GRILL.toDo && !fs.move && fs.at !== 'hand' && !cordPull.current)
+      OWNER_DUE.clear = !REST_IS.seen || (tongsDone(ts) && !OWNER_GRILL.toDo && !fs.move && fs.at !== 'hand' && !cordPull.current && act !== 'lids')
     }
 
     // ---- (item 1829, the owner's 「目前的動作太過拘束、死板，尤其是正在燒烤的時候」) what he acts out over it (staff/bossActing): the whole of him first, before
@@ -6268,6 +6278,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // world as Roasting has them (OWNER_GRILL.handY))
       wantR = wantL = Number.isFinite(OWNER_GRILL.handY) ? OWNER_GRILL.handY : at(OWNER_GRILL.hold ? 0.2 : 0.1)
       if (OWNER_GRILL.hold) { R.set(-0.07, 0, 0.3); L.set(0.07, 0, 0.3) } else { R.set(-0.05, 0, 0.34); L.set(0.06, 0, 0.3) }
+      // (item 1973: the torch's can changed: a hand on its head, the other with the can (kitchen/torch))
+      if (TORCH.who === 'owner' && TORCH.swap >= 0 && parts.handR && parts.handL) {
+        palmAt(parts.handR, palm.current ??= drawnCentre(root, parts.handR), TORCH.hands.right, R); palmAt(parts.handL, palmL.current ??= drawnCentre(root, parts.handL), TORCH.hands.left, L); wantR = wantL = NaN
+      }
       // (item 1732: with his tongs, his right hand out where their teeth come to it from over it (bossTongs' handFor), his left at his chest; held as he
       // carries it)
       if (goes.current.held && TORCH.who !== 'owner' && parts.handR && m.parent) {
@@ -6395,6 +6409,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       hl.quaternion.setFromAxisAngle(CORD_X, CORD.tip * k)
       L.copy(CORD_P).sub(CORD_O.applyQuaternion(hl.quaternion))
       R.set(0, 0.012 * Math.sin(T * 1.6), 0)
+    } else if (act === 'lids' && parts.handR && parts.handL) {
+      // (item 1972: put to them below, once they're turned to lie on them: kitchen/lidsStore)
+      palm.current ??= drawnCentre(root, parts.handR)
+      palmL.current ??= drawnCentre(root, parts.handL)
+      lidsLie()
     } else if (act === 'wave') {
       const w = Math.sin(s.t * 9)
       R.set(0.02 + w * 0.04, 0.32, 0.06)
@@ -6448,7 +6467,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     PLATE_HELD.on = false
     // (item 1851: down by the cat, his arms reach all the way to his hands: scene/people/sleeves)
     const armsOut = bedOn && trip && bd.phase === 'cat' ? easeIO(crouchOf(trip.t, trip.order)) : 0
-    reachArm(parts.handR, armsOut); reachArm(parts.handL, armsOut)
+    reachArm(parts.handR, act === 'lids' ? LIDS_LIE.R.k : armsOut); reachArm(parts.handL, act === 'lids' ? LIDS_LIE.L.k : armsOut)
     if (bd.phase !== 'cat') CAT_FEED.rubbing = false
     if (bedOn && trip && parts.handR && parts.handL && (bd.phase === 'toCat' || bd.phase === 'cat' || bd.phase === 'back')) {
       palm.current ??= drawnCentre(root, parts.handR)
@@ -6460,9 +6479,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (parts.handR && parts.handL && palm.current && palmL.current) {
       // (holding the plate, turned as it's held this frame (their turns there eased by catPalms' own beats); let go of, eased back)
       const gw = catHands ? GRIP_POSE.w : 0, rate = catHands ? 1 : dt * 14
-      gripTurn(parts.handR, palm.current, gw, GRIP_POSE.sR, -1, rate, catHands ? GRIP_POSE.R : undefined)
+      gripTurn(parts.handR, palm.current, gw, GRIP_POSE.sR, -1, rate, catHands ? GRIP_POSE.R : act === 'lids' ? LIDS_LIE.R : undefined)
       // (item 1836: turned over as it's at the hood's cord (above))
-      if (act !== 'cord') gripTurn(parts.handL, palmL.current, gw, GRIP_POSE.sL, 1, rate, catHands ? GRIP_POSE.L : act === 'book' ? BOOK_LIE : undefined)
+      if (act !== 'cord') gripTurn(parts.handL, palmL.current, gw, GRIP_POSE.sL, 1, rate, catHands ? GRIP_POSE.L : act === 'book' ? BOOK_LIE : act === 'lids' ? LIDS_LIE.L : undefined)
+      if (act === 'lids') lidsHands(parts.handR, palm.current, parts.handL, palmL.current, R, L)
       if (catHands) { palmAt(parts.handR, palm.current, CW_R, R); palmAt(parts.handL, palmL.current, CW_L, L) }
       // (item 1364: his futon taken up and carried: his palms on its far end low down either side, on their way out to it round its side as
       // he takes it up (futonHeld), the bones put for them; nothing of his walk's swing, his hands are full)
@@ -6520,7 +6540,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       overTo(R, reachFrom.current.r, reachT.current / reachS)
       overTo(L, reachFrom.current.l, reachT.current / reachS)
     }
-    const handRate = atCounter || reaching ? 1e3 : futonHands ? 1e3 : tieing ? (bd.t < 0.12 ? 20 : 1e3) : atTable && trip ? 22 + 38 * Math.min(1, (bd.phase === 'toCat' ? trip.grab : trip.stow) / 0.15) : catHands && PLATE_HELD.on ? 1e3 : tillHands || catHands ? 22 : 12
+    const handRate = atCounter || reaching || act === 'lids' ? 1e3 : futonHands ? 1e3 : tieing ? (bd.t < 0.12 ? 20 : 1e3) : atTable && trip ? 22 + 38 * Math.min(1, (bd.phase === 'toCat' ? trip.grab : trip.stow) / 0.15) : catHands && PLATE_HELD.on ? 1e3 : tillHands || catHands ? 22 : 12
     // (item 1452: a hand coming in, close on its way round his belly: eased after it at 12 it cut in through his side)
     const inR = hang ? 24 * closeOn(gh, true) : 0, inL = hang ? 24 * closeOn(gh, false) : 0
     // (item 1561: from where his act had it last frame, not from where his fan took it: kept apart (fanHand.own) while the fan has it)

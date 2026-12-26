@@ -122,7 +122,7 @@ type SceneProps = {
   view: ViewId
   /** a view chosen from its numbered marker in edit mode */
   onView: (v: ViewId) => void
-  onNotice: (what: 'notCooked' | 'burnt' | 'waste' | 'fireFull' | 'offTable' | 'heapFull' | 'needSkewer' | 'binBurnt') => void
+  onNotice: (what: 'notCooked' | 'burnt' | 'waste' | 'fireFull' | 'offTable' | 'heapFull' | 'needSkewer' | 'binBurnt' | 'coldCoal') => void
   lang: Lang
   chefOf: (dishId: string) => Chef
   crowdOf: (dishId: string) => number
@@ -1286,7 +1286,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
               {models(dish.model)}
               {/* toon ramps blow out easily, so the firelight stays modest */}
               {/* (the flames from the salt bed's surface up through the charcoal stood round them, licking out over its top) */}
-              {dish.heat === 'fire' && <group position={dish.roast ? [KITCHEN_AT.x, PIT_LIFT + 0.19, KITCHEN_AT.z] : undefined}><Fire width={0.5} height={0.75} baseIntensity={look.fire} level={fire} /></group>}
+              {dish.heat === 'fire' && <group position={dish.roast ? [KITCHEN_AT.x, PIT_LIFT + 0.19, KITCHEN_AT.z] : undefined}><Fire width={0.5} height={0.75} baseIntensity={look.fire} level={heat} /></group>}
               <group position={dish.roast ? [KITCHEN_AT.x, PIT_LIFT, KITCHEN_AT.z] : undefined}>
               {dish.smoke && (
                 // same white puffs as the soup steam, just taller and slower

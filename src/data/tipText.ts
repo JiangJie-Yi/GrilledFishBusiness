@@ -8,7 +8,9 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   // ---- names
   '2F 員工休息室／倉庫': ['2F 休憩室／倉庫', '2F staff room / store'],
   '【下駄箱】': ['【下駄箱】', '[Shoe cupboard]'],
-  '【常溫食材】白米存量': ['【常温食材】白米の在庫', '[Larder] Rice in stock'],
+  // (item 1952: the rice bin and the sacks by it)
+  '【常溫食材】白米桶': ['【常温食材】米びつ', '[Larder] Rice bin'],
+  '【常溫食材】白米袋': ['【常温食材】米袋', '[Larder] Rice sacks'],
   '【廊燈】神前廊燈': ['【灯籠】神前灯籠', '[Lantern] Shrine lantern'],
   // (item 1260: the stone lantern before the way in, its paper lit with the door's lanterns)
   '【門口】石燈籠': ['【入口】石灯籠', '[Entrance] Stone lantern'],
@@ -51,6 +53,9 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   // (items 1715-1717: the meters (what they've counted today: SHAPES) and the water dispenser)
   電表: ['電力量計', 'Electricity meter'],
   水表: ['水道メーター', 'Water meter'],
+  天然氣錶: ['ガスメーター', 'Gas meter'],
+  點一下看瓦斯明細: ['クリックでガスの明細', 'Click for what’s burning the gas'],
+  總開關關著: ['元栓は閉', 'Shut off at the meter'],
   飲水機: ['ウォーターサーバー', 'Water dispenser'],
   點一下看用電明細: ['クリックで電気の明細', 'Click for what’s using the power'],
   點一下看用水明細: ['クリックで水道の明細', 'Click for what’s using the water'],
@@ -502,8 +507,10 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '已不用（白飯從電鍋取）': ['使っていない（ご飯は電気釜から）', 'Out of use (the rice comes from the cooker)'],
   外帶檯: ['持ち帰り台', 'Takeaway stand'],
   外帶桌: ['持ち帰り台', 'Takeaway table'],
-  保溫桶: ['保温おひつ', 'Warming tub'],
-  '外型像盛白飯的木飯桶（おひつ），蓋著保溫': ['ご飯を盛るおひつのような木桶、ふたをして保温', 'Looks like a wooden tub for serving rice, its lid on to keep it warm'],
+  // (item 1952: a rider's bag where the old rice tub was)
+  保溫袋: ['保温バッグ', 'Warm bag'],
+  '外送用的保溫袋（とどけ丸）': ['出前用の保温バッグ（とどけ丸）', 'A delivery rider’s warm bag (Todokemaru)'],
+  現在是空的: ['今は空', 'Empty now'],
   '外帶的牛皮紙袋放這裡，收銀員轉身拿給客人': ['持ち帰りのクラフト紙袋を置く台：レジ係が振り向いて取り、お客に渡す', 'The takeaway bags wait here: the cashier turns, takes one and hands it over'],
   '包飯糰的地方：白飯從電鍋取，在這裡捏': ['おにぎりを握る台：ご飯は電気釜から取ってここで握る', 'Where the rice balls are made: rice from the cooker, shaped here'],
   '空了，等著洗米煮飯': ['空っぽ、米を研いで炊くのを待つ', 'Empty: waiting for rice to be washed and cooked'],
@@ -543,7 +550,6 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   空的玻璃瓶丟這裡: ['空きびんはここへ', 'Empty glass bottles go in here'],
   點一下打開蓋子: ['クリックでふたを開ける', 'Click to open the lid'],
   '閒人勿進・禁止進入': ['関係者以外立入禁止', 'Staff only · no entry'],
-  '味噌湯放在加熱座上保溫（只有湯需要加熱）': ['味噌汁を保温台で温める（温めるのは汁物だけ）', 'The miso soup kept hot in its well (only the soup needs heating)'],
   '衛生紙與清潔用品・點一下看耗材': ['ティッシュと掃除用品・クリックで消耗品を見る', 'Tissues and cleaning supplies · click for supplies'],
   點一下供清酒: ['クリックで御神酒を供える', 'Click to offer sake'],
   點一下看常溫區的庫存: ['クリックで常温の在庫', 'Click for the larder'],
@@ -553,6 +559,13 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   桌上的炭箱用完會從這裡補: ['台の炭箱が空になったらここから補充', 'The table’s crate is filled from here'],
   點一下看庫存: ['クリックで在庫', 'Click for the stock'],
   做飯糰的主食: ['おにぎりのご飯', 'The rice for the rice balls'],
+  煮飯的米: ['ご飯を炊く米', 'The rice for the cooker'],
+  煮飯從這裡量米: ['ご飯の米はここから量る', 'The rice for the cooker is measured out here'],
+  桶裡沒有米了: ['米びつは空', 'The bin’s empty'],
+  旁邊沒有米袋了: ['そばに米袋はない', 'no sacks by it'],
+  '煮飯從這裡量米，快沒了就再開一袋倒進來': ['ご飯の米はここから量り、減ったら次の袋を開けて移す', 'Measured out here for the cooker; low, the next sack’s opened and poured in'],
+  米桶快沒了就剪開倒進去: ['米びつが減ったら袋を開けて移す', 'Opened and poured into the bin as it runs low'],
+  都倒進米桶了: ['全部米びつに移した', 'All poured into the bin'],
   點一下開常溫區補貨: ['クリックで常温を補充', 'Click to restock in the larder'],
   白米已耗盡: ['白米が切れた', 'Out of rice'],
   點一下開常溫區進貨: ['クリックで常温から仕入れ', 'Click to buy in the larder'],
@@ -791,9 +804,18 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   點裡面的貨看飲料庫存: ['中の品をクリックで飲み物の在庫', 'Click the goods inside for the drinks stock'],
   酒台: ['酒の台', 'Sake stand'],
   // ---- the kitchen
-  '味噌湯在加熱座上保溫；白飯從電鍋取，在砧板上捏飯糰': ['味噌汁は保温台、ご飯は炊飯器から、おにぎりはまな板で', 'Miso soup on the warmer, rice from the cooker, rice balls shaped on the board'],
-  '味噌湯在加熱座上保溫；白飯從電鍋取，三廚在砧板上捏飯糰，捏好的放竹盤': ['味噌汁は保温台、ご飯は炊飯器から。三番手がおにぎりを握って竹ざるへ', 'Miso soup on the warmer, rice from the cooker; the third cook shapes the rice balls'],
-  加熱座旋鈕: ['保温台のつまみ', 'Warmer knob'],
+  // (item 1970: the soup on a gas ring, its plate's knob the ring's cocks)
+  // (each on one line, 24 characters at the most: a longer one left its last character by itself on a second)
+  '味噌湯在瓦斯爐上保溫，白飯從電鍋盛': ['味噌汁はコンロで保温、ご飯は炊飯器から', 'Soup kept hot on gas, rice from the cooker'],
+  湯鍋的瓦斯開關: ['汁鍋のガス栓', 'The soup ring’s gas cocks'],
+  瓦斯總開關關著: ['ガスの元栓が閉まっている', 'The gas is off at the meter'],
+  '自動（打烊，火關著）': ['自動（閉店中、消火）', 'Auto (shut: off)'],
+  // (item 1972: the rice-ball counter, by how it is just now)
+  '白飯從電鍋取，三廚捏成飯糰，放進有蓋的木盒': ['ご飯は炊飯器から、三番手が握ってふた付きの木箱へ', 'Rice from the cooker, shaped into balls, kept in the lidded case'],
+  '砧板、小菜都擺好了，等開店': ['まな板も具も並べて、開店を待つ', 'The board and the toppings are set out, ready to open'],
+  '收好了：小菜和蘿蔔在下面的冷藏櫃，檯面只留工具': ['片付け済み：具と大根は下の冷蔵庫、台の上は道具だけ', 'Put away: the toppings and the daikon in the cold cupboard below, only the tools left out'],
+  '正在收檯：小菜、蘿蔔放進冷藏櫃，檯面擦乾淨': ['片付け中：具と大根は下の冷蔵庫へ、台を拭く', 'Being put away: the toppings and the daikon into the cold cupboard, the counter wiped down'],
+  '正在準備開店：小菜、砧板拿出來擺好': ['開店の準備中：具とまな板を並べる', 'Being set out for the evening: the toppings and the board'],
   '點一下切換：自動、關、弱、強': ['クリックで切替：自動・切・弱・強', 'Click to change: auto, off, low, high'],
   '自動（有湯，弱火）': ['自動（汁あり、弱火）', 'Auto (soup in it: low)'],
   '自動（鍋子空的，不加熱）': ['自動（鍋は空、加熱なし）', 'Auto (pot empty: off)'],
@@ -801,11 +823,11 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   弱火: ['弱火', 'Low'],
   強火: ['強火', 'High'],
   空了: ['空', 'Empty'],
-  '米袋沒米了，到庫存訂米': ['米袋が空、在庫から注文', 'No rice left: order some from the stock'],
-  '【廚具】卡式瓦斯爐': ['【調理器具】カセットコンロ', '[Kitchen] Gas stove'],
+  '米桶沒米了，到庫存訂米': ['米びつが空、在庫から注文', 'No rice left: order some from the stock'],
+  '【廚具】瓦斯爐': ['【調理器具】ガスコンロ', '[Kitchen] Gas stove'],
   '煎玉子燒與蛋包飯的蛋皮、煮蛋花湯': ['玉子焼き、オムライスの卵、かき玉汁', 'For rolled omelette, omurice and egg-drop soup'],
-  '【廚具】油炸台': ['【調理器具】フライヤー', '[Kitchen] Fryer'],
-  '炸薯條、天婦羅；炸好放上旁邊的瀝油架瀝油': ['ポテトと天ぷら。揚げたら隣の網で油を切る', 'Fries and tempura, drained on the rack beside it'],
+  '【廚具】瓦斯油炸機': ['【調理器具】ガスフライヤー', '[Kitchen] Gas fryer'],
+  '左籃薯條、右籃天婦羅，炸好掛起來滴油': ['左がポテト、右が天ぷら。揚げたら掛けて油切り', 'Fries left, tempura right; hung up to drip'],
   砧板: ['まな板', 'Chopping board'],
   點一下洗米煮飯: ['クリックで米を研いで炊く', 'Click to wash the rice and cook it'],
   方形鐵盤: ['角型の鉄皿', 'Square iron tray'],
@@ -864,6 +886,10 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^現在 (\d+) 瓦$/, (m) => `いま ${m[1]} W`, (m) => `Drawing ${m[1]} W now`],
   [/^今天用水 (\d+) 公升$/, (m) => `今日の水 ${m[1]} L`, (m) => `Water today: ${m[1]} L`],
   [/^水費 ((?:NT\$|¥|US\$)-?[\d.,]+)$/, (m) => `水道代 ${m[1]}`, (m) => `Water bill: ${m[1]}`],
+  // (item 1970: the gas meter's)
+  [/^今天用瓦斯 ([\d.]+) 度$/, (m) => `今日のガス ${m[1]} m³`, (m) => `Gas today: ${m[1]} m³`],
+  [/^瓦斯費 ((?:NT\$|¥|US\$)-?[\d.,]+)$/, (m) => `ガス代 ${m[1]}`, (m) => `Gas bill: ${m[1]}`],
+  [/^現在每小時 ([\d.]+) 度$/, (m) => `いま毎時 ${m[1]} m³`, (m) => `Burning ${m[1]} m³ an hour now`],
   [/^表上 ([\d.]+) 立方公尺$/, (m) => `メーター ${m[1]} m³`, (m) => `Meter: ${m[1]} m³`],
   // (item 1777: the water dispenser's bottle, how much is left in it, the spares, the cups still in its tank once it's dry)
   [/^今晚 (-?\d+) 度，最想喝(熱|溫|冰)的$/, (m) => `今夜は ${m[1]} 度、飲みたいのは${{ 熱: 'お湯', 溫: 'ぬるま湯', 冰: '冷たい水' }[m[2] as '熱']}`, (m) => `${m[1]}°C tonight: ${{ 熱: 'hot', 溫: 'warm', 冰: 'cold' }[m[2] as '熱']} goes down best`],
@@ -981,7 +1007,11 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^洗碗機滿了（(\d+) 個）$/, (m) => `食洗機は満杯（${m[1]} 枚）`, (m) => `The washer’s full (${m[1]})`],
   [/^放進去了（裡面 (\d+) 個）$/, (m) => `入れた（中に ${m[1]} 枚）`, (m) => `In it goes (${m[1]} inside)`],
   [/^還有 (\d+) 個髒盤，拖下一個到水裡$/, (m) => `汚れた皿はあと ${m[1]} 枚、次を水へ`, (m) => `${m[1]} dirty left: drag the next one into the water`],
-  [/^外型像盛白飯的木飯桶（おひつ），裡面保溫著打包好的外帶（(\d+) 份）$/, (m) => `おひつの形の保温桶、包んだお持ち帰り ${m[1]} 個`, (m) => `Shaped like a rice tub, keeping packed takeaways warm (${m[1]})`],
+  // (item 1952: the warm bag's packed takeaways; the rice in its bin (in 合: a rice cooker's cup) and the sacks still sewn up)
+  [/^裡面有 (\d+) 袋打包好的外帶$/, (m) => `包んだお持ち帰り ${m[1]} 袋`, (m) => `${m[1]} packed takeaway${m[1] === '1' ? '' : 's'} in it`],
+  [/^桶裡還有 (\d+) 合$/, (m) => `残り ${m[1]} 合`, (m) => `${m[1]} cups left in the bin`],
+  [/^旁邊 (\d+) 袋沒開$/, (m) => `未開封 ${m[1]} 袋`, (m) => `${m[1]} unopened sack${m[1] === '1' ? '' : 's'} by it`],
+  [/^還有 (\d+) 袋沒開（一袋 5 公斤，(\d+) 合）$/, (m) => `未開封 ${m[1]} 袋（1 袋 5 kg、${m[2]} 合）`, (m) => `${m[1]} unopened (5 kg, ${m[2]} cups each)`],
 ]
 
 /** the bowls and chopsticks waiting for the washer, as the sink says them (game/service/ware's sinkWareSays in Chinese: 「飯碗 3、筷子 2」), in

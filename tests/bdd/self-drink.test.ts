@@ -138,7 +138,7 @@ feature('閉店時店裡的人偶爾自己去冰箱拿飲料喝（第 1300 項�
       s = daySummary(open, shut, [], {})
     })
     then('當天的食材：營業中的 300（含員工那瓶）再加開店前那罐', () => { expect(s.food).toBe(360) })
-    and('結算單的「其中店內自用的飲料」兩瓶都算', () => { expect(s.selfUse).toBe(85) })
+    and('結算單的「其中店內自用」兩瓶都算', () => { expect(s.selfUse).toBe(85) })
     and('利潤扣掉了它們', () => { expect(s.profit).toBe(1000 - 360) })
   })
 })

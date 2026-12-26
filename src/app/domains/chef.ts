@@ -17,18 +17,13 @@ import type { Talk } from '@/game/types'
 import { ALL_ITEMS } from '@/app/dishes'
 import { dayPrice, marketDay, pricesOn } from '@/game/money/market'
 import { getClock } from '@/ui/kit/clockStore'
-import { SEASON_GOODS, GARNISH_GOODS, charcoalOrder, CHARCOAL } from '@/game/stock/supplies'
+import { SEASON_GOODS, GARNISH_GOODS } from '@/game/stock/supplies'
 import { tossSpoiled } from '@/game/stock/lots'
 import type { Restock } from '@/ui/panels/Menu'
 import { boxesSound } from '@/ui/kit/uiSound'
-import { tissueOrder, TISSUE } from '@/game/stock/tissues'
-import { washroomOrder } from '@/game/guests/washroom'
-import { receiptOrder, RECEIPT } from '@/game/money/receipts'
-import { type Household, householdOrder } from '@/game/stock/household'
-import { CANDLE as CANDLE_ID, candleOrder, matchOrder, type LanternSupply } from '@/game/stock/candleStock'
-import { JUG, jugOrder } from '@/game/stock/jugStock'
+import { JUG } from '@/game/stock/jugStock'
+import { packsOf } from '@/game/stock/supplyTable'
 import { rackFits } from '@/game/stock/jugRack'
-import { CUPS, cupOrder } from '@/game/stock/cupStock'
 import type { KitchenCore } from '@/app/core/kitchen'
 import type { ChatCore } from '@/app/core/chat'
 import type { MoneyCore } from '@/app/core/money'
@@ -332,71 +327,17 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     })
     return cost
   }
-  /** packs of tissue boxes bought in (the stock's supplies), paid as purchasing */
-  const buyTissues = (packs: number): number => {
-    const o = tissueOrder(packs)
-    if (o.cost > budget) return 0
-    book('bought', o.cost)
-    shiftStock({ [TISSUE]: o.boxes })
-    return o.cost
-  }
-  /** packs of the washrooms' spares bought (game/washroom: toilet rolls, paper towels, hand soap refills), paid as stock bought */
-  const buyWashroom = (id: string, packs: number): number => {
-    const o = washroomOrder(id, packs)
-    if (!o.n || o.cost > budget) return 0
-    book('bought', o.cost)
+  /**
+   * (item 1973) `packs` packs of any of the supplies bought in, by the one list of them (game/stock/supplyTable: what's in a pack and what it costs), paid as stock bought, the
+   * charcoal as fuel; the water's bottles no more than the stock room's rack holds (item 1810). What it paid: nought, nothing bought. (Eight of these there were, one a kind)
+   */
+  const buySupply = (id: string, packs: number): number => {
+    const o = packsOf(id, packs)
+    if (!o || o.cost > budget || (id === JUG && !rackFits(stock[JUG] ?? 0, packs))) return 0
+    book(o.fuel ? 'fuel' : 'bought', o.cost)
     shiftStock({ [id]: o.n })
     return o.cost
   }
-  /** packs of receipt paper bought (game/receipts), paid as stock bought */
-  const buyReceipts = (packs: number): number => {
-    const o = receiptOrder(packs)
-    if (o.cost > budget) return 0
-    book('bought', o.cost)
-    shiftStock({ [RECEIPT]: o.rolls })
-    return o.cost
-  }
-  /** the cleaning things bought in by the pack (game/household, item 83) */
-  const buyHousehold = (id: Household, packs: number): number => {
-    const o = householdOrder(id, packs)
-    if (o.cost > budget) return 0
-    book('bought', o.cost)
-    shiftStock({ [id]: o.bottles })
-    return o.cost
-  }
-  /** (item 1652) the stone lantern's candles and matches bought in by the pack (game/stock/candleStock), paid as stock bought */
-  const buyLantern = (id: LanternSupply, packs: number): number => {
-    const o = id === CANDLE_ID ? candleOrder(packs) : matchOrder(packs)
-    if (o.cost > budget) return 0
-    book('bought', o.cost)
-    shiftStock({ [id]: o.n })
-    return o.cost
-  }
-  /** (item 1777) the water dispenser's 20 L bottles bought in by the pack (game/stock/jugStock), paid as stock bought */
-  const buyJug = (packs: number): number => {
-    const o = jugOrder(packs)
-    // (item 1810: no more than the stock room's rack holds)
-    if (o.cost > budget || !rackFits(stock[JUG] ?? 0, packs)) return 0
-    book('bought', o.cost)
-    shiftStock({ [JUG]: o.n })
-    return o.cost
-  }
-  /** (item 1792) the water dispenser's paper cups bought in by the case (game/stock/cupStock), paid as stock bought */
-  const buyCups = (cases: number): number => {
-    const o = cupOrder(cases)
-    if (o.cost > budget) return 0
-    book('bought', o.cost)
-    shiftStock({ [CUPS]: o.n })
-    return o.cost
-  }
-  /** sacks of binchotan bought in (the stock's supplies), paid as fuel */
-  const buyCharcoal = (sacks: number): number => {
-    const o = charcoalOrder(sacks)
-    if (o.cost > budget) return 0
-    book('fuel', o.cost)
-    shiftStock({ [CHARCOAL]: o.sticks })
-    return o.cost
-  }
-  return { addTalk, buyCharcoal, buyCups, buyHousehold, buyIn, buyJug, buyLantern, buyReceipts, buyTissues, buyWashroom, chefChat, cooksNow, makeMenu, putAllBack, restock, talkBy, tossFood, tossRef }
+  return { addTalk, buyIn, buySupply, chefChat, cooksNow, makeMenu, putAllBack, restock, talkBy, tossFood, tossRef }
 }
 export type ChefPart = ReturnType<typeof useChef>

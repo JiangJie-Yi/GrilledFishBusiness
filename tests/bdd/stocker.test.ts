@@ -6,6 +6,15 @@ import { CASE_SIZE } from '@/game/stock/drinkStock'
 const calm = { rolls: { m: 1, f: 1 }, wcBusy: { m: false, f: false }, fridgeShort: [0, 0], boxes: [200, 200, 200], seatTaken: () => false, spares: 5 }
 
 feature('倉儲員工：自己進貨、補貨，走去補飲料、吧台的衛生紙、廁所的捲筒衛生紙', () => {
+  scenario('米桶剩不到一鍋、旁邊還有沒開的米袋：去開一袋倒進桶裡（第 1952 項）', ({ then, and, but }) => {
+    then('去倒米', () => { expect(stockerChore({ ...calm, rice: true })).toEqual({ kind: 'rice' }) })
+    and('倒完米再去倒垃圾、補飲料', () => { expect(stockerChore({ ...calm, rice: true, bin: 'rubbish', fridgeShort: [9, 9] })).toEqual({ kind: 'rice' }) })
+    but('廁所沒紙、飲水機沒水、紙杯沒了，有客人在等：先去', () => {
+      expect(stockerChore({ ...calm, rice: true, rolls: { m: 0, f: 1 } })).toEqual({ kind: 'roll', who: 'm' })
+      expect(stockerChore({ ...calm, rice: true, jug: true })).toEqual({ kind: 'jug' })
+      expect(stockerChore({ ...calm, rice: true, cups: true })).toEqual({ kind: 'cups' })
+    })
+  })
   scenario('廁所的衛生紙快用完了（不到四分之一捲），沒人在用就先去換', ({ then, but }) => {
     then('女廁快沒了：去換女廁的', () => { expect(stockerChore({ ...calm, rolls: { m: 1, f: ROLL_LOW - 0.05 } })).toEqual({ kind: 'roll', who: 'f' }) })
     but('有人在用：先不進去', () => { expect(stockerChore({ ...calm, rolls: { m: 1, f: 0.1 }, wcBusy: { m: false, f: true } })).toBeNull() })
