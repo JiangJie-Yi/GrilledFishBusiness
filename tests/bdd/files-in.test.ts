@@ -87,7 +87,7 @@ feature('店做到一半，頁面重畫不會讓它從頭來（第 1833 項）',
     return root
   }
   /** a page with the shop in a 3D view of its own, given to it anew each time the page is drawn (as Canvas does); the clock on the page goes on a minute while the
-   * shop's being made, its parts 3 ms each; `round`: what stands between the page and the view */
+   * shop's being made, its parts 3 ms each; `round`: what stands between the page and the view; there once the shop's seen to be waiting for its last file */
   const page = async (w: Record<string, any>, round: (view: ReactNode) => ReactNode) => {
     line(w)
     const { FilesIn } = await import('@/scene/render/FilesIn')
@@ -97,15 +97,16 @@ feature('店做到一半，頁面重畫不會讓它從頭來（第 1833 項）',
       useMemo(() => { w.made++; if (w.made === N / 2) setTimeout(() => w.tick()); for (const t = performance.now(); performance.now() < t + 3;); }, [])
       return createElement('object3D', { name: `${n} ${minute}` })
     }
+    const waits = new Promise<void>((r) => { w.waits = r }), Waiting = () => { useLayoutEffect(() => { w.waits() }); return null }
     const View = ({ children }: { children?: ReactNode }) => { useLayoutEffect(() => { w.store = shopRoot.render(children) }); return null }
     const Page = () => {
       const [minute, setMinute] = useState(0)
       w.tick = () => setMinute((m) => m + 1)
-      return round(createElement(View, null, createElement(Suspense, { fallback: null }, createElement(FilesIn, null, Array.from({ length: N }, (_, n) => createElement(Part, { key: n, n, minute }))))))
+      return round(createElement(View, null, createElement(Suspense, { fallback: createElement(Waiting) }, createElement(FilesIn, null, Array.from({ length: N }, (_, n) => createElement(Part, { key: n, n, minute }))))))
     }
     THREE.DefaultLoadingManager.itemStart('models/last.glb')
     pageRoot.render(createElement(Page))
-    await settle()
+    await waits
     w.come = async () => { THREE.DefaultLoadingManager.itemEnd('models/last.glb'); await up(w) }
     w.there = () => w.store.getState().scene.children.map((o: THREE.Object3D) => o.name)
   }
@@ -120,9 +121,10 @@ feature('店做到一半，頁面重畫不會讓它從頭來（第 1833 項）',
     then('馬上跟著換', (w) => { expect(w.there()).toEqual(ALL(2)); expect(w.made).toBe(N) })
   })
 
-  scenario('沒有擋著的話（原本的樣子）', ({ given, when, then }) => {
-    given('同一間店', async (w) => { await page(w, (view) => view) })
-    when('檔案到了，開始做', async (w) => { await w.come() })
+  scenario('沒有擋著的話（原本的樣子）', ({ when, then }) => {
+    // (what's made again is what's made and not yet up: React holds it back till 0.3 s after the wait began to show. On a busy computer that's past at times, the
+    // shop's up before the clock goes and nothing's made again; tried again then: item 1986, it failed once in a run of every test)
+    when('同一間店，檔案到了，開始做', async (w) => { for (let k = 0; k < 5 && !(w.made > N); k++) { vi.resetModules(); await page(w, (view) => view); await w.come() } })
     then('做好的一半丟掉重來', (w) => { expect(w.there()).toEqual(ALL(1)); expect(w.made).toBeGreaterThan(N) })
   })
 })
