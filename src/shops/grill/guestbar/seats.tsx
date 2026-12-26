@@ -11,7 +11,7 @@ import { HOOK_AT, KASA_FLOOR, ROD_TIP, TIP_END, canopyScale, coatPictures, gearF
 import { businessDay, weatherOf } from '@/game/world/weather'
 import { comesBare, loanStands, wetOnTheWay } from '@/game/guests/soak'
 import { getClock } from '@/ui/kit/clockStore'
-import { kindOf } from '@/data/guests'
+import { isChild, kindOf } from '@/data/guests'
 import { FOLK_HAND_SWEEP, folkSpec } from '@/scene/people/FolkFigure'
 import { DrinkFridge, FridgeDoor, DrinkWarm } from '@/shops/grill/dining/fridge'
 import { FridgeStock } from '@/shops/grill/dining/fridgeStock'
@@ -378,7 +378,7 @@ export function gearFor(id: number): Pick<Shown, 'gear' | 'umbC' | 'coatC' | 'um
   const g = gearOf(id, RAIN_NOW.k, folkSpec(id).briefcase, kindOf(id).kind, typhoon)
   // (item 1929, the owner's 「人沒撐傘會淋濕」: a few of those who'd have an umbrella have none, more of them as the rain's just come on: run in, wet)
   if (g === 'umbrella' && comesBare(id, kindOf(id).kind, weatherOf(businessDay(c.day, c.minute)), c.minute)) return { bare: true, soak: wetOnTheWay(RAIN_NOW.k) }
-  return g ? { gear: g, umbC: umbrellaOf(id), coatC: coatOf(id, kindOf(id).kind === 'kid'), umbSlot: -1 } : {}
+  return g ? { gear: g, umbC: umbrellaOf(id), coatC: coatOf(id, isChild(id)), umbSlot: -1 } : {}
 }
 /** a customer's rain things for their figure this frame, written over (made once each) */
 export const gearAtOf = (s: Shown) => (s.gearAt ??= { umb: -1, pose: newUmbPose(), standAt: null, coat: -1, worn: false, coatPose: null, bundle: 0 })

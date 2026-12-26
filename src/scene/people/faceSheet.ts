@@ -104,6 +104,8 @@ export const LOOKS: Record<FaceKind, Look[]> = {
     { eye: 'bean', lid: 0, size: 1.12, brow: 'short', nose: 'plain', mouth: 1, marks: ['freckles', 'rosy'] },
     // (item 697: bean eyes, not the round white ones)
     { eye: 'bean', lid: 0, size: 1.18, brow: 'short', nose: 'plain', mouth: 1.05, marks: ['rosy'] },
+    // (item 1946: a girl's, the last of them: her lashes, a finer brow (FolkFigure's folkSpec: the boys have the others))
+    { eye: 'bean', lid: 0, size: 1.16, brow: 'thin', nose: 'plain', mouth: 0.92, marks: ['lashes', 'rosy'] },
   ],
 }
 /** a kind's design by its number (the first if there's no such) */

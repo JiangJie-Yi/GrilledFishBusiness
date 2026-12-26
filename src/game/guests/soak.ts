@@ -29,6 +29,7 @@ export const JUST_CAME = 25, BARE_CAUGHT = 0.34, BARE_USUAL = 0.09
 export const BARE_KIND: Partial<Record<GuestKind, number>> = {
   delinquent: 1.8, collegeStudent: 1.6, schoolboy: 1.6, bosozoku: 1.5, bandman: 1.5, foreignTourist: 1.5, uncle: 1.2, gyaru: 0.8, schoolgirl: 0.8, housewife: 0.4,
   officeLady: 0.5, yukataLady: 0, civilServant: 0.3, nurse: 0.5, kid: 0, grandma: 0, grandpa: 0, ama: 0,
+  kidGirl: 0, policeOfficer: 0, postman: 0.5, shrineMaiden: 0.3, monk: 0.5, cabinCrew: 0.2, florist: 0.6, ballPlayer: 1.5,
 }
 /** how long it's been raining at `minute` (the clock's minutes, looked back a step at a time to `most`) */
 export function rainingFor(w: Weather, minute: number, most = JUST_CAME, step = 5): number {

@@ -14,7 +14,7 @@ import * as THREE from 'three'
 import { KINDS, kindOf, type GuestKind } from '@/data/guests'
 import { tl, type Lang } from '@/data/i18n'
 import type { Role } from '@/data/staff'
-import { FolkFigure } from '@/scene/people/FolkFigure'
+import { FolkFigure, folkSpec } from '@/scene/people/FolkFigure'
 import type { Mood } from '@/scene/people/people'
 import { FaceOnly } from '@/scene/people/moodPose'
 import { movesKept, movesNow, onTension, setTension } from '@/scene/people/tension'
@@ -70,16 +70,19 @@ const SECTIONS: { id: string; zh: string; ja: string; en: string; of: Entry[] }[
 const SHORT: Partial<Record<GuestKind, readonly [string | null, string | null]>> = {
   uncle: [null, 'Uncle'], schoolboy: [null, 'Schoolboy'], schoolgirl: [null, 'Schoolgirl'], collegeStudent: [null, 'Uni Student'], kid: [null, 'Schoolchild'], grandpa: [null, 'Grandpa'], grandma: [null, 'Grandma'],
   ama: ['台湾ばあちゃん', 'Taiwan Ama'], constructionWorker: [null, 'Site Worker'], marketWorker: [null, 'Market Hand'],
+  kidGirl: ['小学生女子', 'Little Girl'], policeOfficer: [null, 'Constable'], cabinCrew: [null, 'Cabin Crew'], ballPlayer: ['草野球選手', 'Ball Player'], wrestler: [null, 'Wrestler'], monk: [null, 'Monk'],
 }
 const shortOf = (x: Entry, lang: Lang) => { const s = x.kind && SHORT[x.kind]; return tl(lang, x.zh, s?.[0] ?? x.ja, s?.[1] ?? x.en) }
-/** a dozen customers' ids of each kind (a customer's look is fixed by their id), found once */
+/** a dozen customers' ids of each kind (a customer's look is fixed by their id), found once; (item 1946) one of each way their kind dresses first */
 const IDS = (() => {
-  const out = new Map<GuestKind, number[]>()
+  const out = new Map<GuestKind, number[]>(), more = new Map<GuestKind, number[]>(), seen = new Set<string>()
   for (let id = 1; id < 6000; id++) {
-    const k = kindOf(id).kind
-    const list = out.get(k) ?? []
-    if (list.length < 12) { list.push(id); out.set(k, list) }
+    const k = kindOf(id).kind, fit = folkSpec(id).outfit, to = seen.has(fit) ? more : out
+    seen.add(fit)
+    const list = to.get(k) ?? []
+    if (list.length < 12) { list.push(id); to.set(k, list) }
   }
+  for (const [k, list] of out) list.push(...(more.get(k) ?? []).slice(0, Math.max(0, 12 - list.length)))
   return out
 })()
 /** how tall every figure stands on the stand (each scaled to it), and the stand's top */

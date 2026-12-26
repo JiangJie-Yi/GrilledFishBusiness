@@ -54,12 +54,16 @@ import { BOWL_LIFT } from './bowlLift'
 import { applyPassPose, newPassHold, passHoldOf, passPoseOf } from './passPose'
 import { WET_STEP, footDust, newSteps } from '@/scene/effects/DustPuffs'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { KINDS as GUEST_KINDS, kindOf, type GuestKind } from '@/data/guests'
+import { CHILDREN, KINDS as GUEST_KINDS, kindOf, type GuestKind } from '@/data/guests'
+import { OUTFITS } from '@/data/outfits'
+import { DRESS, hairIn, inGlasses, outfitNo, satchelOf } from '@/game/guests/dress'
 import { airbrush, gradientMap, hash, lookOf } from './Person3D'
+import { dyeOf, END_PART, HAT_RISE, HATS, hidByHat, IN_THE_HAND, IN_WIDE, onlyFaces, onStrip, OVER_CLOTHES, pieceOf, plainPiece, shapeOf, SLUNG, STRIP, tintOf, tintsOf, underSkirt, WIDE_CUFF, wideSleeved,
+  type FolkTint } from './folkLooks'
 import { PHONE, PHONE_APPS, PHONE_CASES, appOffset, phoneApp, phonePieces, phoneScreens } from './phoneLook'
 import { BOOK, CARDS, PAPER, cardHole, cardRing, coverOffset, leafHinge, printAtlas, readPieces, tipHinge, type ReadPart } from './readLook'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
-import { addSleeves, bodyRound, reachArm, sleeveCuff, sleeveShare } from './sleeves'
+import { addSleeves, armOf, bodyRound, reachArm, sleeveCuff, sleeveShare } from './sleeves'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { cloth, curls } from './patterns'
 import type { Mood } from './people'
@@ -70,7 +74,7 @@ import { OVERHEAD_MARKS } from './overheadMarks'
 import { FOLD_AT, UMB_HAND, VINYL, furledHold, turnOverY } from '@/game/guests/rainGear'
 import { BAG_MEET, TOTE, bagAside, bagHoldK, bagInK, bagOutK, bagOverAt, bagSwapAt } from '@/game/guests/bagSwap'
 import { hairUnderHelmet } from '@/game/guests/helmetHair'
-import { COTTON, feelOf, wornFeel, type ClothFeel } from './clothFeel'
+import { COTTON, DOWN, WEAVE_FN, feelOf, weaveNo, wornFeel, type ClothFeel } from './clothFeel'
 import { boxReach, endOf, keepOut, offFront, sideOf } from '@/game/guests/shoeHands'
 import { hoodFit, type HoodFit } from '@/game/guests/hoodFit'
 import { COAT_SHOULDER, GEAR_SHOWN, ROD_TIP, TIP_END, canopyScale, coatPictures, gearFader, headOut, hoodShapes, kasaUp, poseHood, rainMats, useKasa, useRaincoat, type GearAt } from './rainGear3D'
@@ -113,10 +117,15 @@ const HAIR: Record<GuestKind, string[]> = {
   bandman: ['long', 'spiky'], offShiftChef: ['crop'],
   // (item 1567: the Taiwanese grandmother's set perm)
   ama: ['amaPerm'],
+  // (item 1946: hers in two bunches; the shrine maiden's cut straight across and tied low behind; the monk's shaved; the wrestler's topknot. Those a set
+  // of clothes has a way of its own for: data/outfits)
+  kidGirl: ['pigtails'], shrineMaiden: ['hime'], policeOfficer: ['crop'], postman: ['crop'], fireCorps: ['crop'], monk: ['shaven'], cabinCrew: ['bunLow'], florist: ['sidePlait'],
+  ballPlayer: ['crop'], wrestler: ['topknot'],
 }
+// (item 1946: with a set of data/outfits', what that says instead)
 const ACC: Partial<Record<GuestKind, string[]>> = {
   kid: ['schoolhat', 'randoseru'], uncle: ['moustache', 'towel'], grandpa: ['moustache'], grandma: ['shawl'], collegeStudent: ['backpack'],
-  yukataLady: ['obibow', 'kanzashi'], delinquent: ['collar'], schoolboy: ['collar'], bosozoku: ['hachimaki'], foreignTourist: ['sunhat', 'camera'],
+  yukataLady: ['obibow', 'kanzashi'], delinquent: ['collar'], bosozoku: ['hachimaki'], foreignTourist: ['sunhat', 'camera'],
   maidCoser: ['maidcap'], gyaru: ['hoops'],
   // (item 377: the mother's shopping bag and its leek, the taxi driver's cap, the hard hat, the market hand's cap, the guitar, the cook's band)
   housewife: ['ecobag'], taxiDriver: ['drivercap'], constructionWorker: ['hardhat', 'towel'], marketWorker: ['cap', 'towel'], bandman: ['guitar'],
@@ -124,16 +133,17 @@ const ACC: Partial<Record<GuestKind, string[]>> = {
   // (item 1567: her 茄芷袋, the market's red, white and blue woven tote)
   ama: ['kachibag'],
 }
-const FEMALE = new Set<GuestKind>(['officeLady', 'schoolgirl', 'yukataLady', 'maidCoser', 'gyaru', 'housewife', 'nurse'])
+const FEMALE = new Set<GuestKind>(['officeLady', 'schoolgirl', 'yukataLady', 'maidCoser', 'gyaru', 'housewife', 'nurse', 'shrineMaiden', 'cabinCrew', 'florist'])
 /** what's worn on the head (turns with it) */
-const ON_HEAD = new Set(['glasses', 'moustache', 'phones', 'sunhat', 'schoolhat', 'maidcap', 'hachimaki', 'hoops', 'kanzashi', 'hardhat', 'drivercap', 'cap', 'chefband'])
+const ON_HEAD = new Set(['glasses', 'moustache', 'phones', 'sunhat', 'schoolhat', 'maidcap', 'hachimaki', 'hoops', 'kanzashi', 'hardhat', 'drivercap', 'cap', 'chefband', ...HATS])
 /** (item 1278, the owner's 「外送員又背一支吉他，感覺很怪」: a rider in the band musician's kind kept his guitar on his back, through the
  * delivery box worn there (item 1134), and the student his backpack, his headphones' cups out through the helmet's sides) what a rider's box
  * takes the place of on their back, and what their helmet takes the place of on their head (their glasses, moustache and earrings kept) */
-const ON_BACK = new Set(['randoseru', 'backpack', 'guitar'])
+const ON_BACK = new Set(['randoseru', 'backpack', 'guitar', ...Object.keys(SLUNG)])
 /** (item 1864, the owner's 「不管是提菜籃還是拎菜籃，都得符合實際與邏輯」) the shopping bags, carried in the hand a briefcase is and as it is: put
  * down by the stool as they sit, up a little over the door's steps, never across them with a takeaway's bag */
-const IN_HAND = new Set(['ecobag', 'kachibag'])
+// (item 1946: and a school's bag, a florist's flowers, a lantern, a case on its wheels: folkLooks' IN_THE_HAND)
+const IN_HAND = new Set(['ecobag', 'kachibag', ...Object.keys(IN_THE_HAND)])
 /** (item 1864) what's on the back put down by the stool as they sit (it stayed on their back at the bar): how each is made leant on them (radians: about
  * the x across them, about the z before them), stood up straight again by the stool; how far from their middle (what they're in's frame, on the side
  * the case goes) and how far before it; a guitar's leant to the counter's edge */
@@ -141,6 +151,7 @@ const PUT_DOWN: Record<string, { rx: number; rz: number; x: number; z: number; l
   randoseru: { rx: (-12 * Math.PI) / 180, rz: 0, x: -0.28, z: 0.1, lean: 0 },
   backpack: { rx: 0, rz: 0, x: -0.28, z: 0.1, lean: 0 },
   guitar: { rx: 0, rz: (15 * Math.PI) / 180, x: -0.32, z: 0.045, lean: 0.06 },
+  ...SLUNG,
 }
 /** (item 1864) sat on the waiting bench: what they've put down on the floor before them, not in the bench's legs (what they're in's frame); and how far
  * what was on their back is leant back to them */
@@ -519,18 +530,19 @@ export const FOLK_HEIGHT = 1.07
 /** (item 1778) how much higher than that a hairstyle stands where it does: the pompadours' rolls (blender/folk.py's POMP_PROF, POMP_BIG:
  * their tops 1.206 and 1.296, the rest's 1.09 to 1.19), so the foot of a label's bubble over the head (GuestBar3D's labelY, 0.08 over
  * it) stays just over the roll, not on it */
-const HAIR_RISE: Readonly<Record<string, number>> = { pomp: 0.055, pompBig: 0.155 }
+const HAIR_RISE: Readonly<Record<string, number>> = { pomp: 0.055, pompBig: 0.155, topknot: 0.03 }
 /** a customer's height to the top of their head, their hair's if it stands higher (FOLK_HEIGHT's frame), their size in it */
 export function folkTop(id: number) {
   const s = folkSpec(id)
-  return (FOLK_HEIGHT + (HAIR_RISE[s.hair] ?? 0)) * s.size
+  return (FOLK_HEIGHT + Math.max(HAIR_RISE[s.hair] ?? 0, ...s.acc.map((a) => HAT_RISE[shapeOf(a)] ?? 0))) * s.size
 }
 /** parts with no ink line round them (by their material: the face's picture, the glasses' frames, gold, the little red ties and flowers; the
  * randoseru's piping, its silver and the light on it) */
 // (item 1743: the school cap's name tag and its chin elastic, a card and a line too fine for one)
 const UNINKED = /FolkFrame|FolkGold|FolkRed|FolkBagTrim|FolkSilver|FolkGloss|FolkGuitarZip|FolkCapTag|FolkCapElastic/
 /** parts drawn flat, unlit, as they're coloured (the light caught on the randoseru's leather: its gloss painted, the figure one toon material) */
-const FLAT = /FolkGloss/
+// (item 1946: and a night round's lantern, lit)
+const FLAT = /FolkGloss|FolkPaper/
 /** which picture a vertex is painted from (its `paint`'s z): its colour alone, the clothes', the face's strip over the skin's colour, the knit's */
 // (item 1734: the hair (8) its locks' shade and normals from textures/folk/hair.png, over their hair's colour)
 // (item 1743: the school cap (9) its seams', stitches', band's, eyelets' and name tag's shade and normals from textures/folk/cap.png, over
@@ -543,7 +555,9 @@ const PIC = { none: 0, outfit: 1, face: 2, knit: 3, hair: 8, cap: 9, gloss: 10 }
 // (item 1565: and the tissue from their drawer, in the right hand)
 // (item 1864: what's on their back, and the belts it's on by (none of them on it put down))
 const FOLK_BONES = ['body', 'head', 'handL', 'handR', 'chop', 'bite', 'phone', 'carried', 'parked',
-  'book', 'bookR', 'bookLeaf', 'bookTip', 'cards', 'cardLeaf', 'paper', 'paperR', 'paperLeaf', 'paperTip', 'tissue', 'armL', 'armR', 'worn', 'belts', 'armLCuff', 'armRCuff'] as const
+  'book', 'bookR', 'bookLeaf', 'bookTip', 'cards', 'cardLeaf', 'paper', 'paperR', 'paperLeaf', 'paperTip', 'tissue', 'armL', 'armR', 'worn', 'belts', 'armLCuff', 'armRCuff',
+  // (item 1946: what's pinned or tied to their front: a crest, a ribbon, a belt of tools, not over a raincoat)
+  'pins'] as const
 type FolkBone = (typeof FOLK_BONES)[number]
 
 /** in development, ?hair=<style> puts every customer in that hairstyle, to look at it */
@@ -553,53 +567,65 @@ const FORCE_READ = import.meta.env.DEV && typeof location !== 'undefined' ? new 
 /** (item 1332) in development, ?acc=camera puts that on every customer too (a camera on the chest: to see what they hold kept clear of it) */
 const FORCE_ACC = import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('acc') : null
 /** (item 1567) in development, ?kind=<kind> dresses every customer as that kind (data/guests' KINDS), to look at it at the bar: their look
- * only, who they are and what they do stay their own */
-const FORCE_KIND = ((k) => (GUEST_KINDS.some((x) => x.kind === k) ? (k as GuestKind) : null))(import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('kind') : null)
+ * only, who they are and what they do stay their own. (Item 1946) `monk:1` in that set of clothes of its kind (its picture's number); and several,
+ * a comma between, in turn by their numbers: a bar full of whoever's to be looked at */
+const FORCE_KIND = (import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('kind') ?? '' : '').split(',')
+  .map((s) => { const [k, n] = s.split(':'); return { kind: k as GuestKind, n: n ? Number(n) : null } }).filter((f) => GUEST_KINDS.some((x) => x.kind === f.kind))
 
 export type FolkSpec = { kind: GuestKind; hair: string; acc: string[]; face: FaceType; outfit: string; size: number; skin: string; hairColor: string
   top: string
   /** something in the hand on their +x side: a briefcase, or (item 1864: `tote`) a shopping bag */
   briefcase: boolean; tote: boolean
+  /** (item 1946) how what's in that hand is held and put down, if it's not a bag as any other (folkLooks) */
+  hold: (typeof IN_THE_HAND)[string] | null
   /** which of their face type's designs their face is (scene/faceSheet's LOOKS; item 466, the owner's 「你的臉都豆子臉??」) */
   faceLook: number
   /** (item 1332) what they've brought to read (game/guests/pastime's readingOf), and if it's a book, which cover it's in */
   reading: Reading | null; cover: number
-  /** (item 1743) a schoolchild's cap's colour: yellow or orange, theirs */
-  capColor: string }
+  /** (item 1743) a schoolchild's cap's colour: yellow or orange, theirs; (item 1946) and their satchel's */
+  capColor: string; bagColor: string }
 /** a customer's face's picture's name: their face type's, and its design's number after it but for the first */
 export const faceKey = (s: Pick<FolkSpec, 'face' | 'faceLook'>) => `face_${s.face}${s.faceLook ? `_${s.faceLook}` : ''}`
 /** (item 1743, the owner's 「橘色也很好」) the school cap's colours, one each child: the classic yellow, and orange */
 const CAP_COLOURS = ['#f2c62a', '#f28a26']
 /** how this customer looks: their kind's hair and things, their colours */
 export function folkSpec(id: number): FolkSpec {
-  const kind = FORCE_KIND ?? kindOf(id).kind
+  const forced = FORCE_KIND.length ? FORCE_KIND[id % FORCE_KIND.length] : null, kind = forced?.kind ?? kindOf(id).kind
   const l = lookOf(id, kind)
+  // (item 377, the owner's 「服裝樣式也多變些」: each kind two ways of dressing (its pictures 0 and 1, 2 and 3), each in two colours; item 1946, his
+  // 「同職業卻有不同類型的服飾」: and more of them, each with its own things (game/guests/dress, data/outfits))
+  const usual = (hash(id, 41) < 0.5 ? 0 : 2) + (id % 2)
+  const n = forced?.n ?? outfitNo(kind, id, DRESS.month, usual), set = OUTFITS[kind]?.[n]
   const hairs = HAIR[kind]
-  const hair = FORCE_HAIR ?? hairs[Math.floor(hash(id, 31) * hairs.length) % hairs.length]
-  const acc = [...(ACC[kind] ?? [])]
+  const hair = FORCE_HAIR ?? (set?.hair ? hairIn(set.hair, id) : hairs[Math.floor(hash(id, 31) * hairs.length) % hairs.length])
+  const acc = [...(set?.wears ?? ACC[kind] ?? [])]
+  if (set?.strip) acc.push(STRIP)
   if (FORCE_ACC && !acc.includes(FORCE_ACC)) acc.push(FORCE_ACC)
   // (glasses and headphones as the old figures had them)
   if (kind === 'grandpa' || (kind === 'salaryman' && id % 3 === 0) || (kind === 'collegeStudent' && id % 2 === 0) || (kind === 'civilServant' && id % 2 === 1)
     || (kind === 'taxiDriver' && id % 3 === 0) || (kind === 'nurse' && id % 4 === 1) || (kind === 'offShiftChef' && id % 4 === 2)
-    || (kind === 'ama' && id % 3 === 0)) acc.push('glasses')
-  if (kind === 'collegeStudent' && hash(id, 23) < 0.34) acc.push('phones')
-  const face: FaceType = kind === 'kid' ? 'kid' : kind === 'grandma' || kind === 'grandpa' || kind === 'ama' ? 'elder'
+    || (kind === 'ama' && id % 3 === 0) || inGlasses(kind, id)) acc.push('glasses')
+  // (item 1946: none over a hood, nor with glasses in his club's jacket)
+  if (kind === 'collegeStudent' && hash(id, 23) < 0.34 && !acc.includes('hood') && !(set && acc.includes('glasses'))) acc.push('phones')
+  const face: FaceType = CHILDREN.has(kind) ? 'kid' : kind === 'grandma' || kind === 'grandpa' || kind === 'ama' || (kind === 'monk' && n !== 1) ? 'elder'
     : FEMALE.has(kind) || (kind === 'foreignTourist' && hair === 'long') ? 'female' : 'male'
-  // (item 377, the owner's 「服裝樣式也多變些」: each kind two ways of dressing (its pictures 0 and 1, 2 and 3), each in two colours)
-  const style = hash(id, 41) < 0.5 ? 0 : 2
-  // (dressed as a shrine maiden, no maid's frilled cap)
-  if (kind === 'maidCoser' && style === 2) acc.splice(acc.indexOf('maidcap'), 1)
+  // (item 1946: a schoolgirl's own of the children's faces, the last of them, the boys' the rest; and no pupil's the men's last, stubble and bags under
+  // the eyes)
+  const boys = LOOKS.kid.length - 1
+  const faceLook = kind === 'kidGirl' ? boys : Math.floor(hash(id, 59) * (kind === 'kid' ? boys : kind === 'schoolboy' ? LOOKS.male.length - 1 : LOOKS[face].length)) % LOOKS[face].length
+  const inHand = acc.map(shapeOf).find((a) => IN_HAND.has(a))
   const reading = FORCE_READ === 'book' || FORCE_READ === 'cards' || FORCE_READ === 'paper' ? FORCE_READ : FORCE_READ === 'none' ? null : readingOf(kind, id)
-  return { kind, hair, acc, face, outfit: `outfit_${kind}_${style + (id % 2)}`, size: l.size, skin: l.skin, hairColor: l.hair, top: l.top,
-    briefcase: (kind === 'salaryman' && id % 2 === 0) || kind === 'civilServant' || acc.some((a) => IN_HAND.has(a)), tote: acc.some((a) => IN_HAND.has(a)), faceLook: Math.floor(hash(id, 59) * LOOKS[face].length) % LOOKS[face].length,
-    reading, cover: coverOf(kind, id), capColor: CAP_COLOURS[Math.floor(hash(id, 67) * CAP_COLOURS.length) % CAP_COLOURS.length] }
+  return { kind, hair, acc, face, outfit: `outfit_${kind}_${n}`, size: l.size, skin: l.skin, hairColor: l.hair, top: l.top,
+    briefcase: (kind === 'salaryman' && id % 2 === 0) || kind === 'civilServant' || inHand !== undefined, tote: inHand !== undefined, hold: (inHand && IN_THE_HAND[inHand]) || null, faceLook,
+    reading, cover: coverOf(kind, id), capColor: CAP_COLOURS[Math.floor(hash(id, 67) * CAP_COLOURS.length) % CAP_COLOURS.length], bagColor: satchelOf(kind, id) }
 }
 
-/** the pictures: every kind's clothes (two ways, two colours each: item 377) and their folds, loaded together before any customer's drawn;
+/** the pictures: every kind's clothes (two ways, two colours each: item 377; item 1946: and data/outfits' sets') and their folds, loaded together before any customer's drawn;
  * the faces are painted in the page (item 767: their four PNGs were fetched and decoded only to be painted over, faceSheet's strips put in
  * their place) */
 const KINDS: GuestKind[] = GUEST_KINDS.map((k) => k.kind)
-const PICTURES = [...KINDS.flatMap((k) => [0, 1, 2, 3].map((n) => `outfit_${k}_${n}`)), 'outfit_normal', 'hair', 'cap']
+const SETS = (k: GuestKind) => { const own = Object.keys(OUTFITS[k] ?? {}).map(Number); return own.includes(0) ? own : [0, 1, 2, 3, ...own.filter((n) => n > 3)] }
+const PICTURES = [...KINDS.flatMap((k) => SETS(k).map((n) => `outfit_${k}_${n}`)), 'outfit_normal', 'hair', 'cap']
 /** the clothes' folds and weave as a normal map (item 375, blender/folk.py's fold_normals): one for every customer's clothes, set as the
  * pictures load, on every customer's material (one program for them all) */
 const FOLD_N: { t: THREE.Texture | null } = { t: null }
@@ -607,8 +633,8 @@ const FOLD_N: { t: THREE.Texture | null } = { t: null }
 const HAIR_PIC: { t: THREE.Texture | null } = { t: null }
 /** the school cap's seams and stitches, its band, eyelets and name tag (item 1743, blender/folk.py's cap_picture: as the hair's) */
 const CAP_PIC: { t: THREE.Texture | null } = { t: null }
-// (the clothes JPEGs (item 347: at twice the pixels, PNGs were four times the bytes), the folds' PNG)
-const PICTURE_URLS = PICTURES.map((n) => TEX + n + (n !== 'outfit_normal' && n !== 'hair' && n !== 'cap' ? '.jpg' : '.png'))
+// (the clothes JPEGs (item 347: at twice the pixels, PNGs were four times the bytes), item 1946's WebP (a third of a JPEG's bytes); the folds' PNG)
+const PICTURE_URLS = PICTURES.map((n) => { const [w, k, no] = n.split('_'); return TEX + n + (w !== 'outfit' || no === undefined ? '.png' : OUTFITS[k as GuestKind]?.[Number(no)] ? '.webp' : '.jpg') })
 const prepared = new WeakSet<THREE.Texture>()
 const otherFaces = new Map<string, THREE.Texture>()
 /** a face type's design's strip (the first, `face_<type>`, too), painted, as a picture set up as the loaded pictures are */
@@ -659,7 +685,7 @@ function usePictures() {
 
 /** where in the one mesh the skin or the hair is (its vertices from `start`, `count` of them), coloured for each customer; the head's: how high each
  * of them is on it (moodPose's heightsOn, worked out once) */
-type Tint = { start: number; count: number; tint: 'skin' | 'hair' | 'cap'; h?: Float32Array }
+type Tint = { start: number; count: number; tint: FolkTint; h?: Float32Array }
 type Template = { root: THREE.Group; tints: Tint[]
   /** (item 1864) what's on their back put down (PUT_DOWN): stood up straight by a stool, and before a bench leant back to them, its foot's middle at the
    * origin; where by the stool */
@@ -729,7 +755,9 @@ function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, 
     // (item 1803: the colour of the light on a pompadour's roll, theirs: sheenOf)
     glossTint: { value: new THREE.Color('#ffffff') },
     // (item 1856: what their clothes are made of (clothFeel): the light on them, their down, and where on them)
-    clothFeel: { value: new THREE.Vector3() }, clothOn: { value: new THREE.Vector4() },
+    clothFeel: { value: new THREE.Vector3() }, clothOn: { value: new THREE.Vector3() },
+    // (item 1946: how it's woven, above and below somewhere up them and where it's open down their front; how wide that is, where it closes, how high it goes)
+    clothWeave: { value: new THREE.Vector4() }, clothOpen: { value: new THREE.Vector3() },
     // (item 1929: how wet by the rain their clothes are, their hair, their raincoat (0..1 each), and the time (s), for what runs down it)
     soak: { value: new THREE.Vector4() } }
   // (hashed from the start, so a fade (theirs as they come in and go) only moves its opacity: switched on and off for each, the last fade
@@ -738,9 +766,11 @@ function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, 
   const m = paintable(airbrush(new THREE.MeshToonMaterial({ color: '#ffffff', map: outfit, vertexColors: true, gradientMap, alphaHash: true,
     // (the clothes' folds and weave in the light (item 375): on the clothes alone, below)
     ...(FOLD_N.t ? { normalMap: FOLD_N.t } : {}) })))
-  const wear = ({ gloss, from, fuzz, folds, on: [half, low, high, open = 0] = [1, 0, 1] }: ClothFeel) => {
+  const wear = ({ gloss, from, fuzz, folds, on: [half, low, high] = [1, 0, 1], open: [gap, closes = DOWN, upTo = 1] = [0], weave = ['plain'] }: ClothFeel) => {
+    u.clothWeave.value.set(weaveNo(weave[0]), weaveNo(weave[1] ?? weave[0]), weave[2] ?? 0, weaveNo(weave[3] ?? 'plain'))
+    u.clothOpen.value.set(gap, closes, upTo)
     u.clothFeel.value.set(gloss, from, fuzz)
-    u.clothOn.value.set(half, low, high, open)
+    u.clothOn.value.set(half, low, high)
     m.normalScale.setScalar(folds)
   }
   wear(feel)
@@ -749,11 +779,18 @@ function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, 
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r)
     Object.assign(sh.uniforms, u)
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${WET_FN}uniform sampler2D faceMap;\nuniform vec3 glossTint;\nuniform vec3 clothFeel;\nuniform vec4 clothOn;\nuniform vec2 faceOffset;\nuniform sampler2D knitMap;\nuniform vec2 knitRepeat;\nuniform sampler2D screenMap;\nuniform vec2 screenOffset;\nuniform vec3 caseTint;\nuniform sampler2D printMap;\nuniform vec2 coverOffset;\nuniform sampler2D hairMap;\nuniform sampler2D capMap;`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${WET_FN}uniform sampler2D faceMap;\nuniform vec3 glossTint;\nuniform vec3 clothFeel;\nuniform vec3 clothOn;\nuniform vec2 faceOffset;\nuniform sampler2D knitMap;\nuniform vec2 knitRepeat;\nuniform sampler2D screenMap;\nuniform vec2 screenOffset;\nuniform vec3 caseTint;\nuniform sampler2D printMap;\nuniform vec2 coverOffset;\nuniform sampler2D hairMap;\nuniform sampler2D capMap;`)
+      // (item 1946: the weaves after the clothes' own place on their picture is declared (vMapUv: three's uv_pars_fragment, further on than common))
+      .replace('#include <uv_pars_fragment>', `#include <uv_pars_fragment>\n#ifdef USE_MAP\n${WEAVE_FN}#endif`)
       // (item 1251: the phone's screen (its paint 4) from the apps' picture; its case (5) their colour)
       // (item 1332: what they read (6) from its print, a book's cover (7) slid to theirs; the word cards' backs their colour, as the case)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
-  if (vPaint.z > 0.5 && vPaint.z < 1.5) diffuseColor *= texture2D(map, vMapUv);
+  if (vPaint.z > 0.5 && vPaint.z < 1.5) {
+    diffuseColor *= texture2D(map, vMapUv);
+    // (item 1946, how their cloth's woven, from close by: its hollows darker; denim's uneven threads, tweed's flecks)
+    vec2 wp = weaveAt(); float wk = weaveHere(), wn = weaveSeen(wp, wk);
+    if (wn > 0.0) diffuseColor.rgb = weaveDye(diffuseColor.rgb, wp, wk, wn);
+  }
   else if (vPaint.z > 3.5 && vPaint.z < 4.5) diffuseColor *= texture2D(screenMap, vMapUv + screenOffset);
   else if (vPaint.z > 2.5 && vPaint.z < 3.5) diffuseColor *= texture2D(knitMap, vMapUv * knitRepeat);
   else if (vPaint.z > 9.5) diffuseColor.rgb *= texture2D(hairMap, vMapUv).a * 1.15;
@@ -769,6 +806,8 @@ if (vPaint.z > 4.5 && vPaint.z < 5.5) diffuseColor.rgb *= caseTint;`)
   if (vPaint.z > 0.5 && vPaint.z < 1.5) {
     vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;
     mapN.xy *= normalScale;
+    vec2 wp = weaveAt(); float wk = weaveHere(), wn = weaveSeen(wp, wk);
+    if (wn > 0.0) { float w0 = weaveOf(wp, wk); mapN.xy += wn * weaveDeep(wk) / 0.0008 * vec2(w0 - weaveOf(wp + vec2(0.0008, 0.0), wk), w0 - weaveOf(wp + vec2(0.0, 0.0008), wk)); }
     normal = normalize( tbn * mapN );
   } else if (vPaint.z > 8.5 && vPaint.z < 9.5) {
     vec3 mapN = texture2D( capMap, vMapUv ).xyz * 2.0 - 1.0;
@@ -804,7 +843,7 @@ ${WET_LOOK}
   if (vPaint.z > 0.5 && vPaint.z < 1.5 && clothFeel.x + clothFeel.z > 0.0) {
     vec3 toEye = normalize(vViewPosition), lamps = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / max(diffuseColor.rgb, vec3(0.025));
     float shine = max(dot(normal, normalize(normalize(vec3(0.3, 0.86, 0.42)) + toEye)), 0.0);
-    float up = 1.0 - vMapUv.y, side = abs(vMapUv.x - 0.5), there = step(side, clothOn.x) * step(clothOn.w, side) * step(clothOn.y, up) * step(up, clothOn.z);
+    float up = 1.0 - vMapUv.y, side = abs(vMapUv.x - 0.5), there = step(side, clothOn.x) * step(clothGap(up), side) * step(clothOn.y, up) * step(up, clothOn.z);
     outgoingLight += lamps * (clothFeel.x * there * smoothstep(clothFeel.y, clothFeel.y + 0.07, shine));
     outgoingLight += lamps * mix(diffuseColor.rgb, vec3(1.0), 0.2) * (clothFeel.z * pow(1.0 - clamp(dot(normal, toEye), 0.0, 1.0), 2.5));
   }
@@ -958,6 +997,8 @@ const faceOff = (h: THREE.Vector3, k: FaceHand, most = faceMost(h.y, k.reach), t
   offFront(h, FACE.ux, FACE.uz, most, k.lo, k.hi, k.side, k.end, to ? sideOf(to, FACE.ux, FACE.uz) : 0)
 /** (item 1138) what's left lying by the stool, from the world back into the figure's frame */
 const AWAY_M = new THREE.Matrix4(), DOWN_M = new THREE.Matrix4()
+/** (item 1946) where a case on its wheels is, in the figure's frame; and how much what's in the hand is drawn out over its shape */
+const CASE_M = new THREE.Matrix4(), CASE_K = new THREE.Vector3(1.4, 1.4, 1.4)
 const PH_POCKET = new THREE.Vector3(0.24, 0.2, 0.14)
 /** (item 1332) a camera hung on the chest (the foreign tourist's: blender/folk.py's acc "camera", a box 13 cm across and 8 high at 0.43 to
  * 0.51 up, its front 2.3 cm off the chest, its lens 4.2 cm more): what they hold before them held further out over it and a little to their
@@ -1499,6 +1540,8 @@ function middleOf(ps: readonly SkinPiece[], by?: THREE.Matrix4) {
   }
   return box.getCenter(v).setY(box.min.y)
 }
+/** (item 1946) how far down an arm (its side) a point's: from its shoulder's middle along the way it hangs as made */
+const downArm = (side: number) => { const { T, a } = armOf(side); return (x: number, y: number, z: number) => (x - T[0]) * a[0] + (y - T[1]) * a[1] + (z - T[2]) * a[2] }
 /** one combination of hair, things and a briefcase or not, put together and inked once */
 function template(scene: THREE.Group, hair: string, acc: string[], inCase: boolean): Template {
   const key = `${hair}|${[...acc].sort().join(',')}|${inCase}`
@@ -1506,11 +1549,15 @@ function template(scene: THREE.Group, hair: string, acc: string[], inCase: boole
   if (hit) return hit
   scene.updateWorldMatrix(true, true)
   const inv = new THREE.Matrix4().copy(scene.matrixWorld).invert()
+  // (item 1946: each thing by its shape's name (one dyed is another's, folkLooks); the back of the head, seen only with no hair over it)
+  const wears = new Map(acc.map((a) => [shapeOf(a), a])), bare = hair === 'bald' || hair === 'shaven', wide = wideSleeved(acc), hid = hidByHat(acc), under = underSkirt(acc)
   const keep = (n: string) => n === 'FolkBody' || n === 'FolkHead' || n === 'FolkFace' || n === 'FolkHandL' || n === 'FolkHandR'
-    || n === 'FolkArmL' || n === 'FolkArmR' || n === `Folk_hair_${hair}` || acc.some((a) => n === `Folk_acc_${a}` || n === `Folk_acc_${a}Belts`)
-  const partOf = (n: string) => n === 'FolkHandL' ? 'handL' : n === 'FolkHandR' ? 'handR' : n === 'FolkArmL' ? 'armL' : n === 'FolkArmR' ? 'armR'
-    : n === 'FolkHead' || n === 'FolkFace' || n.startsWith('Folk_hair_') || (n.startsWith('Folk_acc_') && ON_HEAD.has(n.slice(9))) ? 'head'
-    : n.startsWith('Folk_acc_') && IN_HAND.has(n.slice(9)) ? 'carried' : n.startsWith('Folk_acc_') && ON_BACK.has(n.slice(9)) ? 'worn' : n.endsWith('Belts') ? 'belts' : 'body'
+    || n === 'FolkArmL' || n === 'FolkArmR' || n === `Folk_hair_${hair}` || (bare && n === 'FolkHeadBack') || wears.has(pieceOf(n)?.of ?? '')
+  const partOf = (n: string): FolkBone => {
+    const p = pieceOf(n)
+    if (p) return p.end ? END_PART[p.end] : ON_HEAD.has(p.of) ? 'head' : IN_HAND.has(p.of) ? 'carried' : ON_BACK.has(p.of) || p.of === 'schoolthings' ? 'worn' : OVER_CLOTHES.has(p.of) ? 'pins' : 'body'
+    return n === 'FolkHandL' ? 'handL' : n === 'FolkHandR' ? 'handR' : n === 'FolkArmL' ? 'armL' : n === 'FolkArmR' ? 'armR' : n === 'FolkBody' ? 'body' : 'head'
+  }
   // ---- the parts' groups, at the places they're moved about
   const root = new THREE.Group()
   const groups = new Map<string, THREE.Group>()
@@ -1537,6 +1584,7 @@ function template(scene: THREE.Group, hair: string, acc: string[], inCase: boole
   group('parked', root)
   group('worn', body)
   group('belts', body)
+  group('pins', body)
   group('tissue', handL)
   {
     // (item 1729, the owner's 「其他角色也跟老闆一樣長出肩膀，就照老闆的版型去做」: their sleeves, the owner's (scene/people/sleeves), on the
@@ -1545,7 +1593,7 @@ function template(scene: THREE.Group, hair: string, acc: string[], inCase: boole
     scene.traverse((o) => {
       const m = o as THREE.Mesh
       const n = (m.name.startsWith('Folk') ? m.name : m.parent?.name ?? '').replace(/_\d+$/, '')
-      if (m.isMesh && (n === 'FolkBody' || n === 'FolkHead')) shapes.push(m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)))
+      if (m.isMesh && (n === 'FolkBody' || n === 'FolkHead' || n === 'FolkHeadBack')) shapes.push(m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)))
     })
     const arms = addSleeves(body, bodyRound(shapes.map((g) => g.attributes.position)), { name: (k) => `arm${k}`, hand: (k) => `hand${k}`,
       rest: (k) => (k === 'L' ? REST.L : REST.R).toArray() })
@@ -1567,7 +1615,7 @@ function template(scene: THREE.Group, hair: string, acc: string[], inCase: boole
   root.updateMatrixWorld(true)
   const bones = FOLK_BONES.map((n) => groups.get(n)!)
   // ---- every piece of the figure in its frame, with its part, its picture or its colour, inked or not, shadowed or not
-  const pieces: (SkinPiece & { tint?: Tint['tint'] })[] = []
+  const pieces: (SkinPiece & { tint?: Tint['tint'] })[] = [], round: typeof pieces = []
   scene.traverse((o) => {
     const mesh = o as THREE.Mesh
     if (!mesh.isMesh) return
@@ -1577,32 +1625,44 @@ function template(scene: THREE.Group, hair: string, acc: string[], inCase: boole
     if (!keep(n)) return
     const part = partOf(n)
     const src = mesh.material as THREE.MeshStandardMaterial
-    const geo = bakeable(mesh.geometry, new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld))
+    let geo = bakeable(mesh.geometry, new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld))
+    const arm = part === 'armL' || part === 'armR' ? (part === 'armL' ? -1 : 1) : 0, plainArm = n === 'FolkArmL' || n === 'FolkArmR'
+    // (item 1946: what of the hair and the head's under a hat, of the body's under a skirt, and of a sleeve's in a wide one over it, not drawn; and a sleeve
+    // in a cloth of its own)
+    if (hid && (n === 'FolkHead' || n === `Folk_hair_${hair}`)) geo = onlyFaces(geo, (a, b, c) => !hid(a, b, c))
+    if (under && n === 'FolkBody') geo = onlyFaces(geo, (a, b, c) => !under(a, b, c))
+    if (plainArm && wide) { const down = downArm(arm); geo = onlyFaces(geo, (a, b, c) => Math.min(down(a.x, a.y, a.z), down(b.x, b.y, b.z), down(c.x, c.y, c.z)) < IN_WIDE) }
+    if (plainArm && acc.includes(STRIP)) onStrip(geo)
+    if (!geo.attributes.position.count) return
     // (item 1567: the Taiwanese grandmother's perm in her hair's colour, its curls a picture over it as the shawl's knit is (patterns' curls))
-    const tint = src.name === 'FolkSkin' || src.name === 'FolkFace' ? 'skin' : src.name === 'FolkHair' || src.name === 'FolkHairGloss' || src.name === 'FolkCurl' ? 'hair'
-      : src.name === 'FolkSchoolCap' ? 'cap' : undefined
+    const tint = tintOf(src.name)
     const pic = src.name === 'FolkBody' ? PIC.outfit : src.name === 'FolkFace' ? PIC.face : src.name === 'FolkKnit' || src.name === 'FolkCurl' ? PIC.knit
       : src.name === 'FolkHair' && HAIR_PIC.t ? PIC.hair : src.name === 'FolkHairGloss' && HAIR_PIC.t ? PIC.gloss
-      : (src.name === 'FolkSchoolCap' || src.name === 'FolkCapTag') && CAP_PIC.t ? PIC.cap : PIC.none
+      : (src.name === 'FolkSchoolCap' || src.name === 'FolkCapTag' || src.name === 'FolkBrimHat') && CAP_PIC.t ? PIC.cap : PIC.none
     // (the clothes' picture white under it; the knit over its own colour, as its material had it; the plain ones' colours, the gold's too, in
     // their vertices)
-    colourVertices(geo, pic === PIC.outfit ? new THREE.Color('#ffffff') : src.name === 'FolkGold' ? new THREE.Color('#e0b040') : src.color)
+    const dyed = dyeOf(wears.get(pieceOf(n)?.of ?? ''), src.name)
+    colourVertices(geo, pic === PIC.outfit ? new THREE.Color('#ffffff') : dyed ? new THREE.Color(dyed) : src.name === 'FolkGold' ? new THREE.Color('#e0b040') : src.color)
     // (the head takes no shadows: the shop's one shadow map is too coarse for a face, and the hair's and the hat's fell on it in blotches and
     // streaks; its toon light shades it)
-    pieces.push({ geo, bone: FOLK_BONES.indexOf(part), inked: !UNINKED.test(src.name) && !UNINKED.test(named), pic, tint, shadowless: part === 'head',
-      flat: FLAT.test(src.name), sleeve: part === 'armL' || part === 'armR', ...(part === 'armL' || part === 'armR' ? { blend: { bone: FOLK_BONES.indexOf('body'), w: sleeveShare(part === 'armL' ? -1 : 1) },
-        cuff: { bone: FOLK_BONES.indexOf(`${part}Cuff`), w: sleeveCuff(geo.attributes.position, part === 'armL' ? -1 : 1) } } : {}) })
+    // (item 1946: a wide sleeve's, all of it past its top ring its cuff's; what stands off the clothes turned in at its edge as a sleeve is: no ink in there)
+    const down = arm ? downArm(arm) : null
+    ;(pieceOf(n)?.end === 'HandR' ? round : pieces).push({ geo, bone: FOLK_BONES.indexOf(part), inked: !UNINKED.test(src.name) && !UNINKED.test(named) && !plainPiece(n, src.name), pic, tint, shadowless: part === 'head',
+      flat: FLAT.test(src.name), sleeve: !!arm || (pic === PIC.outfit && n !== 'FolkBody'), ...(arm ? { blend: { bone: FOLK_BONES.indexOf('body'), w: sleeveShare(arm) },
+        cuff: { bone: FOLK_BONES.indexOf(`${part as 'armL' | 'armR'}Cuff`), w: plainArm && !wide ? sleeveCuff(geo.attributes.position, arm) : (x: number, y: number, z: number) => (down!(x, y, z) > WIDE_CUFF ? 1 : 0) } } : {}) })
   })
   // (item 1864: a shopping bag by the stool, one more of it, stood on the floor at its part's middle)
   {
     const tote = pieces.filter((p) => p.bone === FOLK_BONES.indexOf('carried'))
     if (tote.length) {
-      const c = middleOf(tote), put = new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z)
+      // (item 1946: flowers leant to the bar's front)
+      const lean = new THREE.Matrix4().makeRotationX(IN_THE_HAND[acc.map(shapeOf).find((a) => IN_HAND.has(a)) ?? '']?.lean ?? 0), c = middleOf(tote, lean)
+      const put = new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z).multiply(lean)
       for (const p of tote) pieces.push({ ...p, geo: p.geo.clone().applyMatrix4(put), bone: FOLK_BONES.indexOf('parked') })
     }
   }
   // (and what's on their back: how it goes from there to stood at a middle of its own, its broad side to them)
-  const back = acc.find((a) => ON_BACK.has(a)), worn = back ? pieces.filter((p) => p.bone === FOLK_BONES.indexOf('worn')) : []
+  const back = acc.map(shapeOf).find((a) => ON_BACK.has(a)), worn = back ? pieces.filter((p) => p.bone === FOLK_BONES.indexOf('worn')) : []
   let down: Template['down'] = null
   if (back && worn.length) {
     const d = PUT_DOWN[back], up = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(d.rx, 0, d.rz)), c = middleOf(worn, up)
@@ -1612,6 +1672,8 @@ function template(scene: THREE.Group, hair: string, acc: string[], inCase: boole
   }
   // (the hands a cartoon's, item 1060)
   growParts(pieces, [FOLK_BONES.indexOf('handL'), FOLK_BONES.indexOf('handR')], HAND_BIG)
+  // (item 1946: and what's round one of them, made for it as big as it's drawn)
+  pieces.push(...round)
   for (const h of heldShapes(inCase)) {
     const b = groups.get(h.frame ?? h.part)!
     const geo = bakeable(h.geo, b.matrixWorld)
@@ -1793,7 +1855,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     const root = cloneFigure(t.root) as THREE.Group
     const get = (n: string) => root.getObjectByName(n) ?? null
     return { root, tints: t.tints, down: t.down, worn: get('worn'), belts: get('belts'), body: get('body')!, head: get('head'), handL: get('handL'), handR: get('handR'), chop: get('chop'), bite: get('bite'),
-      phone: get('phone'), carried: get('carried'), parked: get('parked'), tissue: get('tissue'), mesh: root.getObjectByName('FolkMesh') as THREE.SkinnedMesh,
+      pins: get('pins'), phone: get('phone'), carried: get('carried'), parked: get('parked'), tissue: get('tissue'), mesh: root.getObjectByName('FolkMesh') as THREE.SkinnedMesh,
       face: null as { value: THREE.Vector2 } | null, screen: null as { value: THREE.Vector2 } | null, app: -1,
       // (item 1332: what they read and its moving parts)
       read: { book: get('book'), bookR: get('bookR'), bookLeaf: get('bookLeaf'), bookTip: get('bookTip'), cards: get('cards'), cardLeaf: get('cardLeaf'),
@@ -1834,11 +1896,11 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     const g = new THREE.BufferGeometry()
     for (const [k, a] of Object.entries(src.attributes)) if (k !== 'color') g.setAttribute(k, a)
     const col = (src.attributes.color as THREE.BufferAttribute).clone()
-    const skin = new THREE.Color(spec.skin), hairC = new THREE.Color(spec.hairColor), capC = new THREE.Color(spec.capColor)
+    const dyes = tintsOf(spec), skin = dyes.skin
     // (item 1803: the light on their pompadour, if they've one, a lighter shade of their hair's own colour)
-    gloss.value.copy(sheenOf(hairC))
+    gloss.value.copy(sheenOf(dyes.hair))
     for (const t of fig.tints) {
-      const c = t.tint === 'skin' ? skin : t.tint === 'cap' ? capC : hairC
+      const c = dyes[t.tint]
       for (let i = t.start; i < t.start + t.count; i++) col.setXYZ(i, c.r, c.g, c.b)
     }
     g.setAttribute('color', col)
@@ -2254,7 +2316,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     // (how tall they stand, for the dust a running child kicks up (DustPuffs' footDust: a grown-up customer never does, and it's never
     // asked of them): a child's measured once for each shape, its copies sharing it (item 374: every customer's skinned mesh was posed vertex
     // by vertex for it as they came in, three's bone sums for each vertex garbage, the most the shop made after the door's sound)
-    const kid = spec.kind === 'kid'
+    const kid = CHILDREN.has(spec.kind)
     if (kid && !tall.current) {
       const key = fig.mesh?.geometry?.attributes.position, sc = fig.root.getWorldScale(TALL_SCALE).y, known = key ? TALL_OF.get(key) : undefined
       if (known !== undefined) tall.current = known * sc
@@ -2587,7 +2649,8 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       const lp = HAND_AIM.L.copy(REST.L), rp = HAND_AIM.R.copy(REST.R)
       // (item 1600: and the left hand's turn about its own up (its y), for the palm on the cheek)
       let lr = 0, rr = 0, rollL = 0, rollR = 0, yawR = 0
-      if (walking) { lp.z += swing; rp.z -= swing }
+      // (item 1946: an arm pulling a case behind them, or holding flowers up, doesn't swing)
+      if (walking) { lp.z += swing; rp.z -= spec.hold?.still ? swing * 0.15 : swing }
       // (item 1431: up a little over the door's steps, the one with a briefcase well up: held at their side as ever, it went 0.07 into the step ahead)
       if (walking) { lp.y += HAND_OVER * stance.up; rp.y += (spec.tote ? TOTE_OVER : spec.briefcase ? CASE_OVER : HAND_OVER) * stance.up }
       // (at the food: put out from the shoulder toward it, so the tips come down in it, as far as the arm goes; past that they lean in, while
@@ -3304,6 +3367,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       if (cl) {
         const want = ga && ga.coat >= 0 && ga.worn ? coatPictures()?.[ga.coat] ?? cl.outfit : cl.outfit
         if (want && cl.mat.map !== want) { cl.mat.map = want; cl.wear(wornFeel(spec.outfit, want !== cl.outfit)) }
+        fig.pins?.scale.setScalar(want !== cl.outfit ? 0 : 1)
         // (item 1929: the rain on whoever's out in it with no umbrella over them (guestbar/doorRain: it lands on them, and tells how wet their raincoat is);
         // wet themselves as the shop says they are, their hair sooner than their clothes; dry under a raincoat, which stands in beads a while after)
         const coatOn = !!ga && ga.coat >= 0 && ga.worn, wet = cl.soak.value
@@ -3393,11 +3457,22 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     const isAway = away?.() ?? false
     // (item 1864: stood on the ground (`ground`), in the hand too, not by a stool there isn't)
     const afoot = walking || ground
-    fig.carried?.scale.setScalar(spec.briefcase && afoot && !(isAway && left.hasParked) ? 1.4 : 0)
+    fig.carried?.scale.setScalar(spec.briefcase && afoot && !(isAway && (left.hasParked || spec.hold?.stow)) ? 1.4 : 0)
     // (item 1864: a shopping bag hanging straight down from the hand however it's turned, its mouth up, swinging behind it as they walk)
     if (spec.tote && fig.carried && Rh) {
-      fig.carried.rotation.set(-Rh.rotation.x - TOTE_SWING * walk * Math.sin(ph - 0.7), 0, Math.PI)
+      fig.carried.rotation.set(-Rh.rotation.x - (spec.hold?.still ? 0 : TOTE_SWING * walk * Math.sin(ph - 0.7)), 0, Math.PI)
       fig.carried.position.set(0, 0, 0.02)
+      // (item 1946: a case on its wheels: on the floor under the hand wherever that's got to, up with it only over the door's steps)
+      const rolls = !!spec.hold?.wheels && fig.carried.scale.x > 0
+      fig.carried.matrixAutoUpdate = !rolls
+      if (rolls) {
+        fig.body.updateMatrix()
+        Rh.updateMatrix()
+        const at = DOWN_M.multiplyMatrices(fig.body.matrix, Rh.matrix).elements
+        CASE_M.makeRotationZ(Math.PI).scale(CASE_K).setPosition(at[12], REST.R.y + TOTE_OVER * stance.up, at[14] + 0.02)
+        fig.carried.matrix.copy(DOWN_M).invert().multiply(CASE_M)
+        fig.carried.matrixWorldNeedsUpdate = true
+      }
     }
     // (by the stool while they sit: in the figure's frame, which is scaled to their size and lifted to the seat)
     if (fig.parked) {
@@ -3408,7 +3483,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
         fig.root.updateWorldMatrix(true, false)
         AWAY_M.copy(fig.root.matrixWorld).invert().multiply(left.parked)
         AWAY_M.decompose(fig.parked.position, fig.parked.quaternion, fig.parked.scale)
-      } else if (spec.briefcase && !afoot) {
+      } else if (spec.briefcase && !afoot && !spec.hold?.stow) {
         fig.parked.position.set((seat === BENCH_SEAT ? BY_BENCH.x : spec.tote ? -0.25 : -0.22) / kk, -lift / kk, (seat === BENCH_SEAT ? BY_BENCH.z : 0.12) / kk)
         fig.parked.rotation.set(0, 0.3, 0)
         fig.parked.scale.setScalar(spec.tote ? 1 : 1.4 / spec.size)

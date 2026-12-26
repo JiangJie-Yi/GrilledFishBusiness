@@ -19,6 +19,9 @@ export const TV_VOICE: Record<GuestKind, TvVoice> = {
   gyaru: 'gal', maidCoser: 'gal', officeLady: 'lady', housewife: 'lady', nurse: 'lady', yukataLady: 'lady',
   salaryman: 'uncle', civilServant: 'uncle', uncle: 'uncle', constructionWorker: 'uncle', taxiDriver: 'uncle', marketWorker: 'uncle', offShiftChef: 'uncle',
   grandpa: 'elder', grandma: 'elder', ama: 'elder', foreignTourist: 'tourist',
+  // (item 1946)
+  kidGirl: 'kid', ballPlayer: 'student', shrineMaiden: 'lady', cabinCrew: 'lady', florist: 'lady', policeOfficer: 'uncle', postman: 'uncle', fireCorps: 'uncle', wrestler: 'uncle',
+  monk: 'elder',
 }
 /** what anyone might say of it, and what only that sort would */
 export type TvRow = { any: readonly TvLine[] } & Partial<Record<TvVoice, readonly TvLine[]>>

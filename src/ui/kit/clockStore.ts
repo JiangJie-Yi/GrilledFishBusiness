@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { START, tick, type Clock } from '@/game/world/clock'
 import { keep } from '@/game/system/hotKeep'
+import { dressFor } from '@/game/guests/dress'
 
 // (kept through a hot update while the game's being worked on (game/system/hotKeep, item 1751): a fresh copy's own, empty, left whoever
 // was told by the copy before (the 3D room's or the page's) hearing nothing more)
@@ -13,6 +14,8 @@ export const getClock = () => CLOCK_NOW.clock
 export function setClock(c: Clock) {
   if (c === CLOCK_NOW.clock) return
   CLOCK_NOW.clock = c
+  // (item 1946: which month the customers dress for)
+  dressFor(c.day, c.minute)
   CLOCK_NOW.subs.forEach((f) => f())
 }
 /** the game's minutes from day 0 just now (the staff's clocking in, item 336) */

@@ -2,6 +2,7 @@ import type { Lang } from '@/data/i18n'
 import { echoOf } from '@/data/lines'
 import { ORDER, type Said } from '@/data/talkLines'
 import { fill, freshIndex, sayFresh, talkDish } from '@/game/guests/talkPick'
+import { OWN_ORDER, ownPool, soberly } from '@/game/guests/ownTalk'
 import { getClock } from '@/ui/kit/clockStore'
 
 /** (item 1723) one of a pool of lines said now: by the moment (the hour, the rain, how busy) and not one said lately (game/guests/talkPick);
@@ -15,5 +16,8 @@ export function pickNow<T>(list: readonly T[], text: (x: T) => string): T {
   const c = getClock()
   return list[Math.max(0, freshIndex(list.length, (i) => text(list[i]), () => undefined, c.day, c.minute))]
 }
-/** a customer's order said: one of data/talkLines' ORDER, what they want put in */
-export const orderLine = (lang: Lang, said: string[]) => fill(sayNow(ORDER[lang]), { l: echoOf(lang, said).dish })
+/** a customer's order said: one of data/talkLines' ORDER, what they want put in; (item 1946) as often as not one only their kind says (game/guests/ownTalk) */
+export function orderLine(lang: Lang, said: string[], id: number) {
+  const own = ownPool(id, lang, 'order')
+  return fill(sayNow(own && Math.random() < OWN_ORDER ? own : soberly(id, ORDER[lang])), { l: echoOf(lang, said).dish })
+}

@@ -30,7 +30,8 @@ export function echoOf(lang: Lang, said: readonly string[]): { dish: string; one
 }
 /** (item 1526) an exchange between two who came in together: a couple, or a grown-up with a child (Roasting's `partner`, `family`); who
  * opens it (`by`: the child, the grown-up, or either), `eat` once their food's come (else waiting for it), the line and the answer */
-export type PairLine = { kind: 'couple' | 'family'; eat: boolean; by: 'kid' | 'grown' | 'either'; a: string; b: string
+// (item 1946: 'mates', two of one school)
+export type PairLine = { kind: 'couple' | 'family' | 'mates'; eat: boolean; by: 'kid' | 'grown' | 'either'; a: string; b: string
   /** (item 1529) a funny one: who laughs as the answer's said (the one who said the first, the one answering, both) */
   laugh?: 'a' | 'b' | 'both' }
 

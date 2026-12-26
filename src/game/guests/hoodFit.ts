@@ -12,15 +12,19 @@
 export type HoodFit = { k: number; deep: number; back: number; lies: boolean }
 
 /** the hairstyles it's bigger for; the bōsōzoku's pompadour stands up out of it in front, the hood pushed back behind it */
-const HAIR_K: Readonly<Record<string, number>> = { bob: 1.1, bunHigh: 1.03, pony: 1.08, perm: 1.1, amaPerm: 1.21, spiky: 1.13, long: 1.06, gyaru: 1.2, twin: 1.2, pomp: 1.16, pompBig: 1.14 }
+const HAIR_K: Readonly<Record<string, number>> = { bob: 1.1, bunHigh: 1.03, pony: 1.08, perm: 1.1, amaPerm: 1.21, spiky: 1.13, long: 1.06, gyaru: 1.2, twin: 1.2, pomp: 1.16, pompBig: 1.14,
+  // (item 1946: two bunches and a side plait let hang out as twin's tails are)
+  pigtails: 1.2, sidePlait: 1.05, topknot: 1.03 }
 const HAIR_BACK: Readonly<Record<string, number>> = { pompBig: 0.35 }
 /** and what's worn on the head, the hood up over it: the hard hat, the market's and the taxi driver's caps (their peaks out in front of it), a child's
  * school hat, the sun hat, headphones */
-const HAT_K: Readonly<Record<string, number>> = { hardhat: 1.15, cap: 1.05, drivercap: 1.25, schoolhat: 1.04, sunhat: 1.21, phones: 1.03 }
+const HAT_K: Readonly<Record<string, number>> = { hardhat: 1.15, cap: 1.05, drivercap: 1.25, schoolhat: 1.04, sunhat: 1.21, phones: 1.03,
+  // (item 1946)
+  brimhat: 1.22, policecap: 1.23, postcap: 1.19, postcapGreen: 1.19, ropeband: 1.06, headtowel: 1.05, kerchief: 1.05, cabinhat: 1.03, cabinhatPlum: 1.03, teamcapT: 1.05, teamcapK: 1.05, rescuecap: 1.05 }
 /** with a guitar on their back, its neck up behind their head, 1 cm from their hair: the hood flat against it */
 const GUITAR_DEEP = 0.77
-/** what's worn on the back, up to where it'd lie: a guitar, a schoolchild's satchel, a student's backpack */
-const ON_NECK: readonly string[] = ['guitar', 'randoseru', 'backpack']
+/** what's worn on the back, up to where it'd lie: a guitar, a schoolchild's satchel, a student's backpack (item 1946: a bat's case) */
+const ON_NECK: readonly string[] = ['guitar', 'randoseru', 'backpack', 'batcase']
 
 export function hoodFit(hair: string, wears: readonly string[]): HoodFit {
   let k = HAIR_K[hair] ?? 1

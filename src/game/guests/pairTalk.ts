@@ -28,17 +28,18 @@ export const newPairChat = (bothSat: number, r: number): PairChat => ({ next: bo
 export const pairDue = (c: PairChat, clockS: number) => c.count < PAIR_MOST && !c.reply && clockS >= c.next
 
 /** which of `lines` they say next (its index, -1 none): one for them (a couple's or a family's; about their food once it's come), not the
- * one they said last, by `r` (0 to 1); (item 1723) and only those `ok` lets through (the moment's, not said lately) */
-export function pickPair(lines: readonly PairLine[], family: boolean, eat: boolean, last: number, r: number, ok?: (l: PairLine) => boolean): number {
+ * one they said last, by `r` (0 to 1); (item 1723) and only those `ok` lets through (the moment's, not said lately). `who`: which of them they are
+ * (item 1946: or whether a family; else a couple) */
+export function pickPair(lines: readonly PairLine[], who: PairLine['kind'] | boolean, eat: boolean, last: number, r: number, ok?: (l: PairLine) => boolean): number {
   let n = 0
-  const can = (i: number) => fits(lines[i], family, eat) && i !== last && (!ok || ok(lines[i]))
+  const kind = who === true ? 'family' : who || 'couple'
+  const can = (i: number) => lines[i].kind === kind && lines[i].eat === eat && i !== last && (!ok || ok(lines[i]))
   for (let i = 0; i < lines.length; i++) if (can(i)) n++
   if (!n) return -1
   let k = Math.min(n - 1, Math.floor(r * n))
   for (let i = 0; i < lines.length; i++) if (can(i) && k-- === 0) return i
   return -1
 }
-const fits = (l: PairLine, family: boolean, eat: boolean) => l.kind === (family ? 'family' : 'couple') && l.eat === eat
 
 /** who opens it, of `a` and `b` (`aKid`, `bKid`: whether each is a child): the line's `by`; either, by `r` */
 export function opener(by: PairLine['by'], a: number, b: number, aKid: boolean, bKid: boolean, r: number): number {

@@ -59,6 +59,9 @@ export const TV_TASTE: Record<GuestKind, { ball: number; news: number }> = {
   delinquent: { ball: 0.9, news: 0.5 }, bosozoku: { ball: 0.8, news: 0.5 }, housewife: { ball: 0.7, news: 1.3 },
   constructionWorker: { ball: 1.4, news: 1 }, taxiDriver: { ball: 1.3, news: 1.3 }, nurse: { ball: 0.7, news: 1.1 }, bandman: { ball: 0.6, news: 0.6 },
   offShiftChef: { ball: 1.2, news: 1 }, marketWorker: { ball: 1.3, news: 1.3 },
+  // (item 1946)
+  kidGirl: { ball: 0.6, news: 0.4 }, shrineMaiden: { ball: 0.6, news: 0.9 }, policeOfficer: { ball: 1, news: 1.4 }, postman: { ball: 1.2, news: 1.2 }, fireCorps: { ball: 1.3, news: 1.2 },
+  monk: { ball: 0.6, news: 1.2 }, cabinCrew: { ball: 0.7, news: 1.2 }, florist: { ball: 0.6, news: 1 }, ballPlayer: { ball: 1.6, news: 0.5 }, wrestler: { ball: 1.2, news: 0.7 },
 }
 /** a phone or something to read in their hands: how much less they look up from it; the one they came with watching: how much more */
 export const HANDS_FULL = 0.35, MATE_ON = 1.4

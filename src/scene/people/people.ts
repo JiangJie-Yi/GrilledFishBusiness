@@ -19,6 +19,6 @@ export const moodOf = (g: { rating: number | null; state: string; face?: Face | 
  * How each kind walks: the women their own way, quick light steps; the middle-aged uncle a heavier tread; the old folk a slow
  * stooped shuffle; the rest a man's easy stride. And how fast, for the same.
  */
-export const walkOf = (kind: string) => kind === 'grandma' || kind === 'grandpa' || kind === 'ama' ? 'WalkO' : kind === 'uncle' ? 'WalkU'
-  : ['officeLady', 'schoolgirl', 'yukataLady', 'maidCoser', 'gyaru', 'housewife', 'nurse', 'staffF'].includes(kind) ? 'WalkF' : 'Walk'
-export const walkSpeedOf = (kind: string) => ({ WalkO: 0.55, WalkU: 0.82, WalkF: 0.92, Walk: kind === 'kid' ? 1.35 : 1 })[walkOf(kind)]
+export const walkOf = (kind: string) => kind === 'grandma' || kind === 'grandpa' || kind === 'ama' ? 'WalkO' : kind === 'uncle' || kind === 'wrestler' ? 'WalkU'
+  : ['officeLady', 'schoolgirl', 'yukataLady', 'maidCoser', 'gyaru', 'housewife', 'nurse', 'shrineMaiden', 'cabinCrew', 'florist', 'staffF'].includes(kind) ? 'WalkF' : 'Walk'
+export const walkSpeedOf = (kind: string) => ({ WalkO: 0.55, WalkU: 0.82, WalkF: 0.92, Walk: kind === 'kid' || kind === 'kidGirl' ? 1.35 : 1 })[walkOf(kind)]

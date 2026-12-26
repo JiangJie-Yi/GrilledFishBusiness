@@ -13,16 +13,19 @@ import { keep } from '@/game/system/hotKeep'
  */
 export const CIRCLE_OF: Record<GuestKind, Circle | null> = {
   // (the offices let out: colleagues, the ward office's included)
-  salaryman: 'office', officeLady: 'office', civilServant: 'office',
+  salaryman: 'office', officeLady: 'office', civilServant: 'office', cabinCrew: 'office',
   // (one school's pupils, classmates)
   schoolboy: 'school', schoolgirl: 'school',
-  kid: 'kids',
+  kid: 'kids', kidGirl: 'kids',
   // (the university's, the maid café's part-timers among them)
-  collegeStudent: 'campus', maidCoser: 'campus',
+  collegeStudent: 'campus', maidCoser: 'campus', ballPlayer: 'campus',
   // (the street's own: the regular uncle, the old folk, the mothers, the lady in yukata from round the corner)
   uncle: 'neighbours', grandpa: 'neighbours', grandma: 'neighbours', ama: 'neighbours', housewife: 'neighbours', yukataLady: 'neighbours',
+  // (item 1946: and those everyone round here knows: the shrine's maiden, the temple's monk, the postman, the florist, the fire corps' men, the stable's
+  // wrestlers)
+  shrineMaiden: 'neighbours', monk: 'neighbours', postman: 'neighbours', florist: 'neighbours', fireCorps: 'neighbours', wrestler: 'neighbours',
   // (the night's trades, who meet at the same late hours: off a shift, on a break, off the stage)
-  nurse: 'night', taxiDriver: 'night', constructionWorker: 'night', marketWorker: 'night', offShiftChef: 'night', bandman: 'night',
+  nurse: 'night', taxiDriver: 'night', constructionWorker: 'night', marketWorker: 'night', offShiftChef: 'night', bandman: 'night', policeOfficer: 'night',
   // (the rough lot and the gyaru they hang about with)
   delinquent: 'rough', bosozoku: 'rough', gyaru: 'rough',
   foreignTourist: null,
