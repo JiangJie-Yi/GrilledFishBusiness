@@ -19,7 +19,7 @@ import { LampFlares } from '@/shops/grill/decor/lampFlares'
 import { RenderPrefsApply } from '@/shops/grill/editor/renderPrefs'
 import { SceneTally } from '@/shops/grill/editor/SceneTally'
 import { useLights } from '@/scene/render/lightsStore'
-import { indoorShare, keyLightFrom, keyUnderRain, lampGlow, roomDim, shadowDepth, shadowSoft, studioLight } from '@/game/world/roomLights'
+import { indoorShare, keyLightFrom, keyUnderRain, lampGlow, roomDim, shadowDepth, shadowSoft, studioLight, yardLight } from '@/game/world/roomLights'
 import { RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
 import { sunGreyed } from '@/game/world/rainLook'
 import { cloudNow } from '@/scene/effects/rainGlsl'
@@ -269,8 +269,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   const share = indoorShare(lights.on, theme === 'dark')
   /** (the room's environment, what the glossy things reflect: the lit room (IndoorHDRI's own picture), as bright as its lamps are) */
   const dim = roomDim(lights.on, theme === 'dark')
-  // (the polished metal's reflections as bright as the room: no gold or brass shining in the dark)
-  useEffect(() => setStudioLight(studioLight(lights.on, theme === 'dark')), [lights.on, theme])
+  // (the polished metal's reflections as bright as the room: no gold or brass shining in the dark; item 1944: what's out of doors as the sky is)
+  useEffect(() => setStudioLight(studioLight(lights.on, theme === 'dark'), yardLight(theme === 'dark')), [lights.on, theme])
   // (item 1223: the daylight indoors as the time of day is: away from the windows little of it by day; item 1338: and the room's switch's
   // share of it, indoors only; the environment's soft light indoors the sky's share without it, its own strength going with the lamps)
   // (item 1473: and the colour of the light about the room, as the hour and the switch have it (game/world/indoorTone): warm off the wood with

@@ -69,6 +69,8 @@ export const patienceIn = (m: RoomMood) => (m === 'dark' ? 0.35 : m === 'dim' ? 
 /** how much of the bright studio polished metal reflects (scene/studio): all of it by day with the lights on, less by night, little with the
  * lights off, hardly any by night with them off (else the gold and brass shone in the dark with nothing to shine with) */
 export const studioLight = (on: boolean, night: boolean) => (on ? (night ? 0.6 : 1) : night ? 0.1 : 0.5)
+/** (item 1944) and what stands out of doors: by the sky's light, whatever the shop's lamps are at */
+export const yardLight = (night: boolean) => (night ? 0.2 : 1)
 /**
  * How dark the key light's shadows fall (1: black where its light's cut off). By day the room's full of light, the sky's through the windows
  * and the lamps' besides, so the sun's shadows are light, what's in them still showing (black, they looked cut out of the picture). By night

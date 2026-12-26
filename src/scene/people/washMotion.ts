@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { WashBeat } from '@/game/service/handWash'
+import { PLATE_DIMS } from '@/game/service/plateSize'
 
 /**
  * Washing a plate up by hand, posed (item 174, the owner's, 2026-11-15: 「別再讓我看到這麼低水平的動畫」: the plates went from the stack to the
@@ -42,7 +43,7 @@ export type WashPoints = {
 export type WashPose = {
   left: THREE.Vector3
   right: THREE.Vector3
-  /** the plate: shown in his hand, its middle, its turn, how deep it's drawn (1 the sink's, 0 the basket's shallower) */
+  /** the plate: shown in his hand, its middle, its turn, how deep it's drawn (1 the sink's, 0 the draining rack's, a little shallower) */
   held: boolean
   plate: THREE.Vector3
   plateQ: THREE.Quaternion
@@ -81,10 +82,27 @@ export const workedUp = (r: number) => r * Math.sin(WORK_TILT)
 const tilted = (p: WashPoints, a: number, out: THREE.Vector3) => out.copy(UP).multiplyScalar(Math.cos(a)).addScaledVector(p.toward, Math.sin(a)).normalize()
 /** the plate turned so its face looks along `n`, spun about it by `s` */
 const turned = (n: THREE.Vector3, s: number, out: THREE.Quaternion) => out.setFromUnitVectors(UP, n).multiply(SPIN.setFromAxisAngle(UP, s))
-/** (item 1831) a plate stood up in a rack, its face along `along`: a round one whichever way round; one with corners on its end, its length
- * straight up (on its long side the platter's wider than the basket's rails) */
+/** (item 1831) a plate stood up in a rack, its face along `along`: a round one whichever way round; one with corners on its end, its length up (on its long
+ * side the platter's wider than the rack's rods); `along` a little up, it leans back that much (item 1955) */
 export const standing = (cornered: boolean, along: THREE.Vector3, out: THREE.Quaternion) =>
-  cornered ? out.setFromRotationMatrix(SM.makeBasis(SX.copy(UP), along, SZ.crossVectors(UP, along))) : out.setFromUnitVectors(UP, along)
+  cornered ? out.setFromRotationMatrix(SM.makeBasis(SX.copy(UP).addScaledVector(along, -along.y).normalize(), along, SZ.crossVectors(SX, along))) : out.setFromUnitVectors(UP, along)
+/** how far out before the draining rack's row a plate's near edge goes by those standing in it (the widest's half, and a finger over), and how far over its
+ * place it comes in, its lower edge clear of the hoop (blender/sink.py: 7.8 cm over the rods) */
+const RACK_OUT = PLATE_DIMS.wide.w / 2 + 0.014, RACK_OVER = 0.094
+const RF = new THREE.Vector3(), RO = new THREE.Vector3()
+/** the way out of the draining rack to its front, flat (its plates face along `face`) */
+export const rackFront = (face: THREE.Vector3, out: THREE.Vector3) => out.crossVectors(UP, RF.copy(face).setY(0).normalize())
+/**
+ * (item 1955) a plate's middle, `k` (0..1) of its way from `from` into the draining rack at `slot`: out before the row (`half` its half width), along it to its
+ * own bay, over the hoop and in between that bay's two wires, down onto the rods. It went straight there, through every plate standing nearer
+ */
+export function rackWay(k: number, from: THREE.Vector3, slot: THREE.Vector3, face: THREE.Vector3, half: number, out: THREE.Vector3) {
+  rackFront(face, RO)
+  const dx = from.x - slot.x, dz = from.z - slot.z, along = dx * RF.x + dz * RF.z, front = dx * RO.x + dz * RO.z, up = from.y - slot.y
+  const gone = ease(span(k, 0.04, 0.6)), wide = ease(span(k, 0, 0.3)), inward = ease(span(k, 0.58, 0.84)), rise = ease(span(k, 0, 0.42)), down = ease(span(k, 0.8, 1))
+  return out.copy(slot).addScaledVector(RF, along * (1 - gone)).addScaledVector(RO, (front + (RACK_OUT + half - front) * wide) * (1 - inward))
+    .addScaledVector(UP, (up + (RACK_OVER - up) * rise) * (1 - down))
+}
 /** how far round the plate's turned in the hand as it's scrubbed: a round one; one with corners is held as it was taken up */
 const spun = (p: WashPoints) => (p.half ? 0 : 2.4)
 /** a point on the plate's rim: the way `dir` lies across its face (`dir` put flat on the face), a little in from its edge that way */
@@ -104,11 +122,12 @@ function rim(at: THREE.Vector3, q: THREE.Quaternion, dir: THREE.Vector3, p: Wash
 function waiting(p: WashPoints, out: THREE.Vector3) {
   return out.copy(p.work).addScaledVector(p.left, -p.r * 1.25).addScaledVector(p.toward, p.r * 0.6).addScaledVector(UP, p.r * 0.35)
 }
-/** the left hand on the plate: on its left rim, the rim coming round to its top as it's stood up in the basket (`up` 0..1) */
+/** the left hand on the plate: on its left rim; as it's stood up in the draining rack (`up` 0..1), on its edge toward the rack's front, over its middle
+ * (item 1955: its top, a tall one's as high as his head, his hand down among the others) */
 function grip(at: THREE.Vector3, q: THREE.Quaternion, p: WashPoints, up: number, out: THREE.Vector3) {
   rim(at, q, p.left, p, W)
   if (up <= 0) return out.copy(W)
-  rim(at, q, UP, p, out)
+  rim(at, q, rackFront(p.along, RO).multiplyScalar(0.72).addScaledVector(UP, 0.7), p, out)
   return out.lerp(W, 1 - up)
 }
 /** the plate's middle and turn where its rinse leaves it (where the basket's beat starts from) */
@@ -245,13 +264,12 @@ export function washPose(beat: WashBeat, k: number, p: WashPoints, out: WashPose
     out.wet = ease(span(k, 0.15, 0.35))
     streamOn(p, out)
   } else {
-    // (up out of the water and over to the basket's next slot, stood up on its edge with its face along the slots, let go of at the end;
-    // drawn as shallow as the basket's are as it goes in)
+    // (up out of the water and round to the draining rack's next bay (rackWay), stood up on its edge on the way, let go of at the end; drawn as shallow
+    // as the rack's are as it goes in)
     rinsed(p, U, Q0)
-    const e = ease(k)
-    out.plate.copy(U).lerp(p.slot, e).addScaledVector(UP, p.r * 0.9 * Math.sin(Math.PI * k))
+    rackWay(k, U, p.slot, p.along, p.half?.[1] ?? p.r, out.plate)
     standing(!!p.half, p.along, Q1)
-    out.plateQ.copy(Q0).slerp(Q1, e)
+    out.plateQ.copy(Q0).slerp(Q1, ease(span(k, 0.04, 0.52)))
     out.deep = 1 - ease(span(k, 0.6, 1))
     out.held = true
     grip(out.plate, out.plateQ, p, ease(span(k, 0.2, 0.8)), out.left)
