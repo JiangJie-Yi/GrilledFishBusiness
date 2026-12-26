@@ -41,7 +41,8 @@ const ALL: readonly SupplyRow[] = [
   ours(FOIL, 'serve', SHEETS, 3),
   ours(PLACEMAT, 'serve', SHEETS, 30),
   { id: TISSUE, group: 'serve', unit: BOXES, n: TISSUE_PACK.boxes, cost: TISSUE_PACK.cost, low: TISSUE_LOW, night: 0.8 },
-  { id: RECEIPT, group: 'serve', unit: ['捲', '巻', ''], n: RECEIPT_PACK.rolls, cost: RECEIPT_PACK.cost, low: RECEIPT_LOW, night: 0.5 },
+  // (the till's receipts, and the kitchen's tickets, one an order, off the same rolls)
+  { id: RECEIPT, group: 'serve', unit: ['捲', '巻', ''], n: RECEIPT_PACK.rolls, cost: RECEIPT_PACK.cost, low: RECEIPT_LOW, night: 0.9 },
   ours(CEDAR_BOX, 'take', PIECES, 2.5),
   ours(BENTO_BOX, 'take', PIECES, 4),
   ours(PULP_BOX, 'take', PIECES, 2.5),

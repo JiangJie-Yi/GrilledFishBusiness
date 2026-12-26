@@ -1661,9 +1661,9 @@ export const SUPPLIES: { coal: () => number; refillCrate: (cap: number) => numbe
  * The cleaning things' bottles in use (game/household; item 203: stocked and bought, and nothing ever used them): the dish soap by the sink,
  * so many squeezes left in it, and how many plates the staff's last squeeze has still to wash; the toilet cleaner, so many scrubs left. A
  * new one's opened from the spares in stock as each runs out (each a full one as the page loads; item 1973: as they were left, stock/inUse keeps them).
- * (Item 1973) and the sponge at the sink, so many plates left in it, and the gas in the torch's can (1 a full one: kitchen/torch burns it).
+ * (Item 1973) and the sponge at the sink, so many plates left in it; the gas in the torch's can (1 a full one: kitchen/torch burns it); and the kitchen printer's roll, so many tickets left on it.
  */
-export const IN_USE = keep(import.meta.hot, 'IN_USE_1973', { soap: DISH_SOAP_SQUEEZES, plates: 0, cleaner: CLEANER_SCRUBS, sponge: SPONGE_PLATES, can: 1 })
+export const IN_USE = keep(import.meta.hot, 'IN_USE_1973', { soap: DISH_SOAP_SQUEEZES, plates: 0, cleaner: CLEANER_SCRUBS, sponge: SPONGE_PLATES, can: 1, tickets: ROLL_SLIPS })
 /** a squeeze of the dish soap into the sink: false with the bottle empty and none in stock */
 export const squeezeSoap = () => {
   const r = takeDose(IN_USE.soap, DISH_SOAP_SQUEEZES, () => SUPPLIES.take(DISH_SOAP, 1))

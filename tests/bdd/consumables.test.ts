@@ -7,6 +7,7 @@ import { burnGas, canPose, CAN_BEATS, CAN_REACH_S, CAN_S, CAN_SWAP_S, CAN_WEAK, 
 import { canServe, restockOrder, SIDE_PAR, takeStock, type Stock } from '@/game/money/economy'
 import { BENTO_BOX, BIN_BAG, boxMissing, CEDAR_BOX, FOIL, FRY_PAPER, GAS_CAN, inPlay, NAPKIN, PACKS, papersFor, PLACEMAT, PULP_BOX, SOUP_CUP, SPLIT_STICKS, SPONGE, SPONGE_PLATES, TAKE_BAG,
   consumablesStart, takeawayUses } from '@/game/stock/consumables'
+import { printSlip, RECEIPT, ROLL_SLIPS } from '@/game/money/receipts'
 import { CHARCOAL, FRYOIL, startingSupplies, supplyName } from '@/game/stock/supplies'
 import { about, newNights, nightCost, nightsLeft, nightsSaid, noteUse, NIGHTS_KEPT, packsOf, perNight, readNights, supplyRow, supplyRows, SUPPLY_GROUPS } from '@/game/stock/supplyTable'
 import { supplyTip } from '@/game/stock/supplyTips'
@@ -121,6 +122,12 @@ feature('耗材總表：剩多少、每晚用多少、還能撐幾晚、什麼�
     when('照一般一晚的用量算', (w) => { w.all = nightCost(newNights()); w.added = NEW.reduce((n, id) => { const r = supplyRow(id)!; return n + (r.night * r.cost) / r.n }, 0) })
     then('以前沒算的加起來一晚約 NT$140 到 200', (w) => { expect(w.added).toBeGreaterThan(120); expect(w.added).toBeLessThan(210) })
     and('連同原本就有算的，不到 NT$1,000（一晚營收約兩萬）', (w) => { expect(w.all).toBeLessThan(1000) })
+  })
+  scenario('廚房的點單也用掉紙，跟收據同一種紙捲：印完換一捲備用的', ({ given, when, then, and }) => {
+    given('廚房的出單機剩 1 張，備用的有 5 捲', (w) => { w.roll = 1; w.spares = 5 })
+    when('印三張點單', (w) => { for (let i = 0; i < 3; i++) { const r = printSlip(w.roll, w.spares); w.roll = r.roll; w.spares = r.spares } })
+    then('換了一捲，備用的剩 4 捲', (w) => { expect(w.spares).toBe(4); expect(w.roll).toBe(ROLL_SLIPS - 2) })
+    and('一晚的收據加點單，用不到一捲', () => { const n = supplyRow(RECEIPT)!.night; expect(n).toBeGreaterThan(0.6); expect(n).toBeLessThan(1) })
   })
   scenario('菜瓜布洗久了換一塊', ({ then }) => { then('洗三百個碗盤，一晚用掉不到半塊', () => { expect(SPONGE_PLATES).toBe(300); expect(supplyRow(SPONGE)!.night).toBeLessThan(0.5) }) })
 })

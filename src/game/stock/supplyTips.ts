@@ -25,7 +25,7 @@ const TIPS: Readonly<Record<string, readonly [string, string, string]>> = {
   [FOIL]: ['馬鈴薯、地瓜包一張埋進炭灰裡烤；沒有就不能點', 'じゃがいもとさつまいもを1枚で包んで灰で焼く。なければ頼めない', 'One round each potato baked in the ash; with none they cannot be ordered'],
   [PLACEMAT]: ['每位客人的位子上墊一張', 'お客さん1人の席に1枚', 'One at each customer’s place'],
   [TISSUE]: ['座位上的衛生紙抽完了，換一盒新的', '席のティッシュがなくなると新しい箱に交換', 'A new box at a seat as the one there runs out'],
-  [RECEIPT]: ['每位客人結帳印一張；用完就開不出收據，會影響評價', '会計ごとに1枚。切れるとレシートが出せず、評価が下がる', 'A receipt for everyone who pays; with none left the shop’s rating suffers'],
+  [RECEIPT]: ['結帳的收據、廚房的點單都用它，各一張；用完就開不出收據，會影響評價', '会計のレシートと厨房の伝票に1枚ずつ。切れるとレシートが出せず、評価が下がる', 'A slip for each receipt and each kitchen ticket; with none left there are no receipts, and the shop’s rating suffers'],
   [CEDAR_BOX]: ['外帶的烤物裝一個；沒有就不接外帶的烤物', '持ち帰りの焼き物に1つ。なければ焼き物の持ち帰りは受けない', 'One for grilled food to go; with none, no grilled takeaways'],
   [BENTO_BOX]: ['外帶的定食裝一個；沒有就改用杉木盒', '持ち帰りの定食に1つ。なければ杉の折箱を使う', 'One for a set meal to go; with none a cedar box does'],
   [PULP_BOX]: ['外帶的飯糰、炸物裝一個；沒有就不接', '持ち帰りのおにぎりと揚げ物に1つ。なければ受けない', 'One for rice balls and fried food to go; with none they are not sold to go'],

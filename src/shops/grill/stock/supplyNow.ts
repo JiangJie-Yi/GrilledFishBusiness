@@ -38,7 +38,8 @@ export function supplyNow(id: string, stock: Readonly<Stock>, lang: Lang): Suppl
       const k = sum / Math.max(1, GRILL_SEATS.length)
       return open(k, `座位上平均剩 ${pct(k)}%`, `席の平均残り ${pct(k)}%`, `${pct(k)}% left at the seats`)
     }
-    case RECEIPT: return open(PRINTER.slips / ROLL_SLIPS, `印表機剩 ${PRINTER.slips} 張`, `プリンター残り ${PRINTER.slips}枚`, `${PRINTER.slips} slips in the printer`)
+    // (the till's roll and the kitchen's: the emptier of the two, and both said)
+    case RECEIPT: return open(Math.min(PRINTER.slips, IN_USE.tickets) / ROLL_SLIPS, `收銀 ${PRINTER.slips}・廚房 ${IN_USE.tickets} 張`, `レジ ${PRINTER.slips}・厨房 ${IN_USE.tickets}枚`, `Till ${PRINTER.slips}, kitchen ${IN_USE.tickets}`)
     case DISH_SOAP: { const k = IN_USE.soap / DISH_SOAP_SQUEEZES; return open(k, `水槽邊這瓶剩 ${pct(k)}%`, `シンク脇の残り ${pct(k)}%`, `${pct(k)}% in the one at the sink`) }
     case SPONGE: { const k = IN_USE.sponge / SPONGE_PLATES; return open(k, `水槽這塊剩 ${pct(k)}%`, `シンクの1つ 残り ${pct(k)}%`, `${pct(k)}% left in the one at the sink`) }
     case TOILET_CLEANER: { const k = IN_USE.cleaner / CLEANER_SCRUBS; return open(k, `開的這瓶剩 ${pct(k)}%`, `開けた1本 残り ${pct(k)}%`, `${pct(k)}% in the open one`) }
