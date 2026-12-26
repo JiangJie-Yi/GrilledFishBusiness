@@ -1,8 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
-  CAM, CAM_OUT, CAM_UP, PIVOT, STAIR_SHOT, clearAlong, downOf, mixPose, newBossCam, newPivot, newPose, newUpCam, lookTo, outFront, pushBossCam, putBehind, putPivot, reachBossCam, shortWay, stairShare, standOff,
-  stepBossCam, stepPivot, turnBossCam, turnUpCam, type BossCam, type CamBox, type CamSubject,
+  CAM, CAM_OUT, CAM_UP, PIVOT, STAIR_SHOT, clearAlong, downOf, inHead, mixPose, newBossCam, newPivot, newPose, newUpCam, lookTo, newFrontSide, pushBossCam, putBehind, putPivot, reachBossCam, shortWay, stairShare, standOff,
+  stepBossCam, stepFront, stepPivot, turnBossCam, turnUpCam, type BossCam, type CamBox, type CamSubject,
 } from '@/game/staff/bossCam'
 import { STAIR, ceilingOver, climbY, floorUnder, stairDepth, stairTop } from '@/game/staff/stairWay'
 
@@ -121,6 +121,17 @@ feature('老闆的第三人稱鏡頭（第 1950 項，店主「老闆的鏡頭�
     and('離他還遠的時候往前推，只是拉近', () => { const c = newBossCam(); expect(pushBossCam(c, -100)).toBe(false); expect(c.first).toBe(false) })
   })
 
+  scenario('他的頭只有在鏡頭真的進到裡面時才不畫', ({ given, then, and }) => {
+    // (the middle of his head to his eyes; to the outside of it, his cap's at the widest)
+    const EYES = 0.47, HEAD = 0.5
+    given('鏡頭在他背後最近的地方，或被牆擠得更近', (w) => { w.arms = [CAM.near, 1.5, 1.25, 1] })
+    then('不管他面向哪一邊，頭都看得到（以前照離眼睛多遠算，他面向鏡頭時頭就不見，只剩身體）', (w) => {
+      for (const arm of w.arms) expect(inHead(arm), `${arm}`).toBe(false)
+      expect(1.25 - EYES).toBeLessThan(0.95)
+    })
+    and('推進他的眼睛時，穿過他的頭以前就先收起來', () => { for (let d = HEAD + 0.1; d > 0; d -= 0.05) expect(inHead(d), `${d}`).toBe(true) })
+  })
+
   scenario('他走員工門後的樓梯：鏡頭先到門前往上看，整段都看得到他', ({ then, and }) => {
     /** how far under what's over its way (over what's under it) the line from the camera to him, `up` over his feet, passes: the least of it */
     const clear = (z: number, up: number) => {
@@ -151,12 +162,20 @@ feature('老闆的第三人稱鏡頭（第 1950 項，店主「老闆的鏡頭�
     const eaves: CamBox = { x0: DOOR - 0.32, x1: DOOR + 1.64, z0: -3.73, z1: -0.32, y0: 2.34, y1: 60 }, shop: CamBox = { x0: -60, x1: DOOR + 0.24, z0: -60, z1: 60, y0: -60, y1: 60 }
     const inShop: CamBox[] = [eaves, { ...eaves, x0: DOOR - 0.12, z0: -0.84, y0: -60 }, { x0: -8.52, x1: DOOR + 0.24, z0: -3.73, z1: -3.31, y0: -60, y1: 60 }]
     given('他從爐前走出店門，走下台階到石燈籠前，再走回來', (w) => { w.way = [...Array(121)].map((_, k) => (k <= 60 ? 3.3 + k * 0.1 : 9.3 - (k - 60) * 0.1)) })
-    when('看鏡頭在哪一邊', (w) => { let was = false; w.sides = w.way.map((x: number) => (was = outFront(x, DOOR, was))) })
-    then('在店裡跟在背後，快走出門時換到街上，回到店裡才換回來，只換兩次', (w) => {
+    when('看鏡頭在哪一邊', (w) => { const f = newFrontSide(); w.sides = w.way.map((x: number, k: number) => stepFront(f, x, DOOR, 0.04, k === 0)) })
+    then('在店裡跟在背後，快走出門時換到街上，一跨進門就換回店裡（再晚他就被拉門的格子擋住），只換兩次', (w) => {
       const s = w.sides as boolean[], turns = s.filter((v, k) => k && v !== s[k - 1]).length
       expect([s[0], s[60], s[120], turns]).toEqual([false, true, false, 2])
       const out = w.way[s.indexOf(true)], back = w.way[s.lastIndexOf(true)]
-      expect(out).toBeLessThan(DOOR); expect(back).toBeLessThan(out)
+      expect(out).toBeLessThan(DOOR); expect(out).toBeGreaterThan(DOOR - 1.2)
+      expect(back).toBeLessThan(DOOR); expect(back).toBeGreaterThan(DOOR - 0.4)
+    })
+    and('他在門裡停下來做事，鏡頭不會來回換；剛選這個視角時照他在門裡還是門外', () => {
+      const f = newFrontSide(), at = (s: number) => (s < 1.6 ? 3.6 + s * 2 : 6.8 + Math.sin(s * 3) * 0.25)
+      let turns = 0, was = stepFront(f, at(0), DOOR, 0, true)
+      for (let k = 1; k < HZ * 20; k++) { const now = stepFront(f, at(k / HZ), DOOR, 1 / HZ, false); if (now !== was) turns++; was = now }
+      expect(turns).toBeLessThanOrEqual(2); expect(was).toBe(false)
+      expect([stepFront(f, DOOR - 0.8, DOOR, 0, true), stepFront(f, DOOR + 1, DOOR, 0, true)]).toEqual([false, true])
     })
     and('街上的鏡頭朝著店面看，從他還在門裡到站在石燈籠前，都離他將近一個手臂遠，沒有被屋簷、店面擠過去', () => {
       for (const [x, z] of [[DOOR - CAM_OUT.out, -2.3], [DOOR - 0.2, -2.45], [DOOR + 0.8, -2.57], [DOOR + 1.76, -0.87]]) {
@@ -172,10 +191,12 @@ feature('老闆的第三人稱鏡頭（第 1950 項，店主「老闆的鏡頭�
       for (let k = 0; k < HZ / 2; k++) { c.idle = 0; stepBossCam(c, s, [eaves, shop], 1 / HZ) }
       expect(at(c, s).x).toBeGreaterThan(shop.x1)
     })
-    and('走回店裡時已經離門夠遠，背後放得下鏡頭', () => {
-      const c = newBossCam(), s = him(DOOR - CAM_OUT.in, -2.2, -Math.PI / 2)
-      putBehind(c, s, [...inShop, { ...shop, x0: DOOR }])
-      expect(Math.sin(c.yaw)).toBeLessThan(-0.99); expect(c.arm).toBeGreaterThan(CAM.tight)
+    and('跨進門時從店裡看著門，他朝鏡頭走進來（拉門就在他背後，跟在背後的話放不下鏡頭）', () => {
+      const front = [...inShop, { ...shop, x0: DOOR }]
+      const c = newBossCam(), s = him(DOOR - CAM_OUT.in, -2.3, CAM_OUT.back)
+      putBehind(c, s, front)
+      expect(at(c, s).x).toBeLessThan(s.x - 3); expect(c.arm).toBeGreaterThan(CAM.arm * 0.85)
+      expect(clearAlong(front, s.x, s.y, s.z, Math.cos(CAM.down), Math.sin(CAM.down), 0, CAM.arm)).toBeLessThan(CAM.tight)
     })
   })
 

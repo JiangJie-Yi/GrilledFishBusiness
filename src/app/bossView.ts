@@ -10,8 +10,8 @@ import * as THREE from 'three'
 import { addAfterEffect } from '@react-three/fiber'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import {
-  CAM, CAM_OUT, CAM_UP, STAIR_SHOT, downOf, easeTo, glide, lookTo, mixPose, newBossCam, newPivot, newPose, newUpCam, outFront, pushBossCam, putBehind, putPivot, reachBossCam, reachUpCam, shortWay,
-  stairShare, standOff, stepBossCam, stepPivot, turnBossCam, turnUpCam, type CamBox, type CamPose, type CamSubject,
+  CAM, CAM_OUT, CAM_UP, STAIR_SHOT, downOf, easeTo, glide, inHead, lookTo, mixPose, newBossCam, newFrontSide, newPivot, newPose, newUpCam, pushBossCam, putBehind, putPivot, reachBossCam, reachUpCam, shortWay,
+  stairShare, standOff, stepBossCam, stepFront, stepPivot, turnBossCam, turnUpCam, type CamBox, type CamPose, type CamSubject,
 } from '@/game/staff/bossCam'
 import { CAM_ROOM, bossCamBoxes, doorAt, doorShut, intoRoom, outOfRoom, streetBoxes } from '@/shops/grill/staff/bossCamWalls'
 import { staffDoorOf, stairInWorld, worldInStair } from '@/shops/grill/staff/stairTrip'
@@ -90,6 +90,7 @@ export class BossView {
   private floor: 'shop' | 'up' = 'shop'
   /** he's out at the front: seen from the street. How far down that's looked at from while it isn't, and inside while it is (the player's own to each) */
   private front = false
+  private side = newFrontSide()
   private otherDown: number = CAM_OUT.down
   private cam = newBossCam()
   private upCam = newUpCam()
@@ -102,6 +103,8 @@ export class BossView {
   /** where he was last frame (the room's frame), and how he goes (the world a second) */
   private at = new THREE.Vector3()
   private v = { x: 0, z: 0, on: null as THREE.Object3D | null }
+  /** the middle of his head as he stands (the middle of him, lying down): the world's */
+  private head = new THREE.Vector3()
   /** how far into the stair's look it is */
   private share = 0
   /** the camera as it's to be, before the coming to it, and as it is; where it came from, how long ago */
@@ -179,7 +182,7 @@ export class BossView {
     // ---- out at the front, and in again
     if (this.floor === 'shop' && own) {
       own.getWorldPosition(P)
-      const front = outFront(intoRoom(P, R).x, doorAt(), this.front)
+      const front = stepFront(this.side, intoRoom(P, R).x, doorAt(), dt, this.fresh)
       if (front !== this.front) {
         const go = () => { this.goFront(front); this.fresh = true }
         // (through his own eyes there's nothing to go into: he walks out of the door)
@@ -209,7 +212,8 @@ export class BossView {
       if (c < 1) mixPose(this.from, this.out, c, this.out)
     }
     OWNER_VIEW.eyes = k > 0.55
-    OWNER_VIEW.near = this.floor === 'shop' && !OWNER_VIEW.eyes && Math.hypot(this.out.x - eyes.pos.x, this.out.y - eyes.pos.y, this.out.z - eyes.pos.z) < CAM.inside
+    OWNER_VIEW.off = this.floor === 'shop' && !OWNER_VIEW.eyes ? Math.hypot(this.out.x - this.head.x, this.out.y - this.head.y, this.out.z - this.head.z) : 0
+    OWNER_VIEW.near = OWNER_VIEW.off > 0 && inHead(OWNER_VIEW.off)
     OWNER_VIEW.yaw = this.live.yaw
     if (OWNER_VIEW.eyes !== this.said) { this.said = OWNER_VIEW.eyes; document.documentElement.dataset.bossEyes = this.said ? 'on' : 'off' }
     this.put(a, this.out)
@@ -297,6 +301,7 @@ export class BossView {
     this.goFront(false)
     this.spare = 0
     OWNER_VIEW.eyes = OWNER_VIEW.near = false
+    OWNER_VIEW.off = 0
     this.said = false
     delete document.documentElement.dataset.bossEyes
     c.enablePan = true
@@ -315,9 +320,11 @@ export class BossView {
     if (!on) this.dormIn = false
     this.askDorm(on)
   }
+  /** to somewhere there's no way to go to in the picture: `go`, there at once, the picture as it was over it, going (if it's still on its way from
+   * the view before, it's come: it'd be flown to in the other place) */
   private change(a: BossViewFrame, go: () => void) {
     if (a.still) { go(); return }
-    const cut: { go: () => void; taken: boolean } = { go, taken: false }
+    const cut: { go: () => void; taken: boolean } = { go: () => { go(); this.came = COME_S }, taken: false }
     this.cut = cut
     this.veil.take(a.gl, () => { cut.taken = true })
   }
@@ -394,6 +401,7 @@ export class BossView {
     who.updateWorldMatrix(true, false)
     who.getWorldPosition(P)
     const m = who.matrixWorld.elements, face = shortWay(Math.atan2(m[8], m[10]) - CAM_ROOM.turn), lies = this.middleOf(who)
+    this.head.copy(H)
     intoRoom(P, R)
     // (how he goes: from where he was last frame; another figure of him, or put down somewhere else, is no walk)
     let vx = 0, vz = 0
@@ -425,12 +433,14 @@ export class BossView {
     if (this.fresh) putPivot(this.pivot, R.x, R.y, R.z)
     else stepPivot(this.pivot, R.x, R.y, R.z, speed, dt)
     doorShut(this.pivot.x)
-    // (out at the front "behind him" is the street's side of him, whichever way he faces)
-    const s: CamSubject = { x: this.pivot.x, y: this.pivot.y, z: this.pivot.z, face: this.front ? CAM_OUT.yaw : face, speed, keys: OWNER_VIEW.keys, hold: share > 0.02 || lies > 0.4, vx: this.v.x, vz: this.v.z, least: LEAST }
+    // (out at the front "behind him" is the street's side of him, whichever way he faces; come in by its door, to begin with, the shop's side)
+    const inward = this.fresh && !this.front && this.at.x > doorAt() - CAM_OUT.near
+    const s: CamSubject = { x: this.pivot.x, y: this.pivot.y, z: this.pivot.z, face: this.front ? CAM_OUT.yaw : inward ? CAM_OUT.back : face, speed, keys: OWNER_VIEW.keys, hold: share > 0.02 || lies > 0.4, vx: this.v.x, vz: this.v.z, least: LEAST }
     if (this.fresh) {
       const first = cam.first
       putBehind(cam, s, this.boxes)
       cam.first = first
+      if (inward) cam.idle = 0
       this.fresh = false
     } else stepBossCam(cam, s, this.boxes, dt)
     // (at the stair's look it's turned in at the door, for when he comes back down out of it)

@@ -3,7 +3,8 @@
 // bubble is there to be brought in to the edge (StaffWords' spreadBubbles) and slides along it with him from frame to frame. drei hid his
 // words behind the camera (display none): `stayShown` as its onOcclude keeps them shown (StaffWords' Word hides anyone else's off the screen)
 import * as THREE from 'three'
-import { toEdge } from '@/game/world/speechEdge'
+import { hangOver, toEdge } from '@/game/world/speechEdge'
+import { VIEW_NOW } from '@/scene/kit/viewNow'
 
 const AT = new THREE.Vector3(), CAM = new THREE.Vector3()
 const EDGE = { x: 0, y: 0 }
@@ -47,6 +48,12 @@ export function edgeAnchor(el: THREE.Object3D, camera: THREE.Camera, size: { wid
   pair.held = out
   return out
 }
+
+const HUNG = new THREE.Vector3()
+/** (item 1950) how high in `figure`'s own frame the words of the one it is hang just now: `usual`, but in the owner's view from behind him lower, right over
+ * their head, the nearer the camera (game/world/speechEdge's HANG) */
+export const hangNow = (figure: THREE.Object3D, usual: number, camera: THREE.Camera) =>
+  VIEW_NOW.id === 'boss' ? hangOver(figure.localToWorld(HUNG.set(0, 1, 0)).distanceTo(camera.position), HUNG.setFromMatrixColumn(figure.matrixWorld, 1).length(), usual) : usual
 
 /** drei's Html's onOcclude: shown whether or not it's behind the camera (drei'd hide it) */
 export const stayShown = () => {}

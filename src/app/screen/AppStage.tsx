@@ -115,20 +115,28 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
         {showFire && <FireControl onAdd={() => addCharcoal(COAL_BRIDGE.place ? COAL_BRIDGE.place() : undefined)} lang={lang} byHand={hand} />}
         {showFull && <Fullness kcal={kcal} full={FULL_KCAL} lang={lang} rating={rating.n ? rating.sum / rating.n : null} lastTry={lastTry} />}
         {/* (item 748: in his view, how to walk him: the keys; item 1950: from behind him by the picture, pushed in to his own eyes by where he
-            faces: which of the two, app/bossView says on the page, styles/stage-controls shows) */}
+            faces: which of the two, app/bossView says on the page, styles/stage-controls shows, a while each) */}
         {showFull && !editOn && (
           <div className="boss-keys" aria-label={tl(lang, '操作', '操作', 'Keys')}>
             <div className="boss-keys-set is-behind">
-              <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>{tl(lang, '走動', '歩く', 'walk')}</span>
-              <kbd className="wide">{tl(lang, '空白', 'スペース', 'Space')}</kbd><span>{tl(lang, '跳', 'ジャンプ', 'jump')}</span>
-              <kbd className="wide">{tl(lang, '拖曳', 'ドラッグ', 'Drag')}</kbd><span>{tl(lang, '繞著看', '見回す', 'look round')}</span>
-              <kbd className="wide">{tl(lang, '滾輪', 'ホイール', 'Wheel')}</kbd><span>{tl(lang, '遠近', '遠近', 'nearer, further')}</span>
+              <div className="boss-keys-row">
+                <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>{tl(lang, '走動', '歩く', 'walk')}</span>
+                <kbd className="wide">{tl(lang, '空白', 'スペース', 'Space')}</kbd><span>{tl(lang, '跳', 'ジャンプ', 'jump')}</span>
+              </div>
+              <div className="boss-keys-row">
+                <kbd className="wide">{tl(lang, '拖曳', 'ドラッグ', 'Drag')}</kbd><span>{tl(lang, '繞著看', '見回す', 'look round')}</span>
+                <kbd className="wide">{tl(lang, '滾輪', 'ホイール', 'Wheel')}</kbd><span>{tl(lang, '遠近', '遠近', 'nearer, further')}</span>
+              </div>
             </div>
             <div className="boss-keys-set is-eyes">
-              <kbd>W</kbd><kbd>S</kbd><span>{tl(lang, '前進後退', '前後に歩く', 'walk')}</span>
-              <kbd>A</kbd><kbd>D</kbd><span>{tl(lang, '轉身', '向きを変える', 'turn')}</span>
-              <kbd className="wide">{tl(lang, '空白', 'スペース', 'Space')}</kbd><span>{tl(lang, '跳', 'ジャンプ', 'jump')}</span>
-              <kbd className="wide">{tl(lang, '滾輪', 'ホイール', 'Wheel')}</kbd><span>{tl(lang, '退到背後', '後ろへ下がる', 'back behind him')}</span>
+              <div className="boss-keys-row">
+                <kbd>W</kbd><kbd>S</kbd><span>{tl(lang, '前進後退', '前後に歩く', 'walk')}</span>
+                <kbd>A</kbd><kbd>D</kbd><span>{tl(lang, '轉身', '向きを変える', 'turn')}</span>
+              </div>
+              <div className="boss-keys-row">
+                <kbd className="wide">{tl(lang, '空白', 'スペース', 'Space')}</kbd><span>{tl(lang, '跳', 'ジャンプ', 'jump')}</span>
+                <kbd className="wide">{tl(lang, '滾輪', 'ホイール', 'Wheel')}</kbd><span>{tl(lang, '退到背後', '後ろへ下がる', 'back behind him')}</span>
+              </div>
             </div>
           </div>
         )}

@@ -32,9 +32,13 @@ export const CAM = {
   /** it looks this long ahead of him along his way (s): what'll be in the way when he's there (the head of a doorway he's gone through) is made room
    * for before it is */
   lead: 0.6,
-  /** this near his eyes his head isn't drawn: it's inside it */
-  inside: 0.95,
+  /** this near the middle of his head it's inside it: his head isn't drawn then */
+  inside: 0.7,
 } as const
+
+/** whether the camera, `d` off the middle of his head, is inside it. (By how far it was off his eyes, his head went as he faced it from close by, and for a
+ * moment whenever another figure of him took over, his eyes handed to it from where the camera was) */
+export const inHead = (d: number) => d < CAM.inside
 
 export interface BossCam {
   /** the way it looks: round (0 along +z, toward +x as it grows) and down (radians) */
@@ -363,18 +367,36 @@ export const stairShare = (z: number) => smooth((z - STAIR_SHOT.from) / (STAIR_S
 /**
  * Out at the front (each evening as the shop opens, to light the stone lantern; to the cat at the door): the camera behind him was up against the
  * shop's own front, squeezed onto the back of his neck, and what it looked at was the empty lot. So out there he's seen from the street: the shop's
- * front with its lanterns lit, and him before it. As he comes to the door the picture goes into that one, him coming out of it; and back into the
- * one behind him once he's in again. Turned by hand as inside; gone round by itself, it's back to this way
+ * front with its lanterns lit, and him before it. As he comes to the door the picture goes into that one, him coming out of it; and, in through the
+ * door again, into one from inside, him coming in (behind him there it'd be up against the door, slid to at his back), from which it comes round
+ * behind him as he walks on. Turned by hand as inside; gone round by itself, it's back to this way
  */
 export const CAM_OUT = {
   /** the way it looks, in at the front (the room's frame: the door's at the bar's end, the street on along x), from a little to the lantern's side:
    * he's not before it as he lights it, the bamboo by the door's not before him; how far down */
   yaw: -Math.PI / 2 - 0.45, down: 0.24,
-  /** how far in from the door he is as it goes over to the street's side, he on his way out; to behind him again, on his way in (world) */
-  out: 1.1, in: 2.6,
+  /** how far in from the door he is as it goes over to the street's side, he on his way out; to inside again, on his way in: just through it (seen from the
+   * street he's behind its lattice from there on) (world) */
+  out: 1.1, in: 0.3,
+  /** having come this far that way since it last went over (he's not on his way in or out, he's at something by the door), or, seen from the street,
+   * stood inside the door this long (s) */
+  gone: 0.7, wait: 2,
+  /** the way it looks in the shop at someone come in by the door, this near it or nearer: at the door */
+  back: Math.PI / 2 + 0.15, near: 2.6,
 } as const
-/** whether he's seen from the street, he at `x` along the room, the door at `door`, seen from there already or not (`was`) */
-export const outFront = (x: number, door: number, was: boolean) => x > door - (was ? CAM_OUT.in : CAM_OUT.out)
+/** which side of the front he's seen from: `out`, the street's; the furthest he's been the other way since it went over (along the room), how long he's been
+ * inside the door seen from out there (s) */
+export interface FrontSide { out: boolean; far: number; in: number }
+export const newFrontSide = (): FrontSide => ({ out: false, far: Infinity, in: 0 })
+/** a frame (`dt` s) of it, he at `x` along the room, the door at `door`; `fresh`, just come to him: by where he is */
+export function stepFront(f: FrontSide, x: number, door: number, dt: number, fresh: boolean) {
+  const inside = x < door - CAM_OUT.in
+  if (fresh) { f.out = !inside; f.far = x; f.in = 0; return f.out }
+  f.far = f.out ? Math.max(f.far, x) : Math.min(f.far, x)
+  f.in = f.out && inside ? f.in + dt : 0
+  if (f.out ? inside && (x < f.far - CAM_OUT.gone || f.in > CAM_OUT.wait) : x > Math.max(door - CAM_OUT.out, f.far + CAM_OUT.gone)) { f.out = !f.out; f.far = x; f.in = 0 }
+  return f.out
+}
 
 /** upstairs: the room there is open to its front like a doll's house (rooms/DormRoom), so it looks in from there (`front`), from further off, and
  * comes round behind him by itself nowhere (its walls would be before it); by hand all the way round, as the view upstairs is (item 1640: the
