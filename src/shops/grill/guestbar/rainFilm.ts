@@ -5,7 +5,8 @@ import type { RainMap } from '@/game/world/rainHit'
  * (Item 1929, the owner's 「打在這些物件也會有不同變化」, 「雨滴打在雨衣、傘或著人身上的時候都會有不同的感覺」) What the rain leaves on what it comes
  * down on: a film laid over the bins, the menu board, the stone lantern, and over each umbrella up out there. They stood as dry as ever, however hard
  * it rained. Each is wetted by what it's of:
- *   - a plastic lid: hardly darker; the drops stand on it in beads, rings run out in the water on it, and it runs down the sides in quick threads
+ *   - a plastic lid: hardly darker; the drops stand on it in beads, rings run out in the water on it, and it runs down the sides in quick threads (the food
+ *     waste's enamelled iron the same: item 1944)
  *   - the board's wood: the first drops leave dark marks, more and more till they join; soaked from the top down
  *   - the lantern's granite: the same, darker still, its rings hardly to be seen, the water creeping down it
  *   - an umbrella's cloth: a shade darker, threads of water from its tip down to its rim
@@ -13,8 +14,8 @@ import type { RainMap } from '@/game/world/rainHit'
  * as they are, so they go on being drawn with the rest of the room's (WorldBatch), and cost nothing on a dry day. What it darkens it takes from the
  * picture under it (its alpha), what it lights it adds (its colour): one blend.
  */
-export type FilmKind = 'plastic' | 'wood' | 'stone'
-const KIND_AT: Record<FilmKind, number> = { plastic: 0, wood: 1, stone: 2 }
+export type FilmKind = 'plastic' | 'metal' | 'wood' | 'stone'
+const KIND_AT: Record<FilmKind, number> = { plastic: 0, metal: 0, wood: 1, stone: 2 }
 /** how many things it can lie on */
 const MOST = 8
 

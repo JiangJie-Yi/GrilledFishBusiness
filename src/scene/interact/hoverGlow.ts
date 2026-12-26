@@ -15,6 +15,8 @@ const LIT = new Set<THREE.Object3D>()
 /** `k`: how much of the glow (a thing's own `userData.glowK`, 1 if not said): less on one whose picture has to be read under the pointer or
  * whose colours are what it is (item 1874: the meters' dials, item 1879: the iron-bound chest, all one flat yellow at the whole of it) */
 function brighten(m: THREE.Material, k: number): THREE.Material {
+  // (item 1955: and a material's own: the plates' white porcelain, at the whole of it, was all one flat yellow, its painting gone, wherever it was pointed at)
+  k *= (m.userData.glowK as number | undefined) ?? 1
   const c = m.clone()
   // (a material whose shader's been changed (cut to a round window, the figures' airbrushing) keeps the change in its glowing copy: a copy
   // doesn't carry it, and the round window's shoji, lit, showed where it had slid into the wall)

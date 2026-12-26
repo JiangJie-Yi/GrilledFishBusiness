@@ -10,8 +10,8 @@ import { landSize } from './rainLook'
 const clamp = (k: number) => Math.min(1, Math.max(0, k))
 
 /** what it can come down on: an umbrella's cloth, stretched on its ribs; a raincoat; someone with nothing over them (hair, clothes); a plastic lid
- * (the bins', the food waste's); the menu board's little roof and any wood or card; the lantern's granite */
-export type Rained = 'cloth' | 'vinyl' | 'bare' | 'plastic' | 'wood' | 'stone'
+ * (the bins'); an iron one (the food waste's, item 1944); the menu board's little roof and any wood or card; the lantern's granite */
+export type Rained = 'cloth' | 'vinyl' | 'bare' | 'plastic' | 'metal' | 'wood' | 'stone'
 
 /**
  * How it lands on each:
@@ -21,7 +21,8 @@ export type Rained = 'cloth' | 'vinyl' | 'bare' | 'plastic' | 'wood' | 'stone'
  *   how big each is drawn, of a drip's;
  * - `runs`: how many drops a second run off its edge for each square unit the rain's on, in the hardest rain.
  *
- * Taut cloth throws them off crisply, small and many; hollow plastic the highest, as a drum does; vinyl hangs loose and gives: one, low, that rolls
+ * Taut cloth throws them off crisply, small and many; hollow plastic high, as a drum does; iron, that gives not at all, the highest, in a spray of small
+ * ones; vinyl hangs loose and gives: one, low, that rolls
  * off; on hair and clothes none, it soaks in (game/guests/soak); wood takes the bounce out of it; granite breaks it into a wide low crown and drinks it
  */
 export type Hit = { odds: number; ring: number; beads: number; hop: readonly [number, number]; out: number; bead: number; runs: number }
@@ -30,6 +31,7 @@ export const HITS: Readonly<Record<Rained, Hit>> = {
   vinyl: { odds: 0.4, ring: 0, beads: 1, hop: [0.55, 0.9], out: 0.5, bead: 0.75, runs: 30 },
   bare: { odds: 0.25, ring: 0, beads: 0, hop: [0, 0], out: 0, bead: 0, runs: 12 },
   plastic: { odds: 0.5, ring: 0.8, beads: 2, hop: [1.5, 2.5], out: 0.55, bead: 1, runs: 26 },
+  metal: { odds: 0.5, ring: 0.65, beads: 3, hop: [1.8, 3], out: 0.7, bead: 0.7, runs: 32 },
   wood: { odds: 0.4, ring: 0.45, beads: 1, hop: [0.6, 1], out: 0.35, bead: 0.8, runs: 30 },
   stone: { odds: 0.45, ring: 1.05, beads: 1, hop: [0.35, 0.65], out: 0.7, bead: 0.65, runs: 20 },
 }
@@ -43,9 +45,9 @@ export const hopHigh = (v: number, gravity = 19.6) => (v * v) / (2 * gravity)
 export const ringOf = (on: Rained, k: number) => HITS[on].ring * landSize(k)
 /** how many drops a second run off something `area` square units of which the rain's on, as wet as it is */
 export const runsOf = (on: Rained, area: number, wet: number) => HITS[on].runs * area * clamp(wet)
-/** how loudly it's heard landing on each, close by, in the hardest rain (0..1): a hollow lid the loudest, as a drum is; then cloth stretched on its ribs; vinyl's
- * crackle and a board's dull taps under those; granite's hardly there, and on hair and clothes nothing, it soaks in */
-export const PATTERS: Readonly<Record<Rained, number>> = { plastic: 1, cloth: 0.85, vinyl: 0.5, wood: 0.45, stone: 0.18, bare: 0 }
+/** how loudly it's heard landing on each, close by, in the hardest rain (0..1): a hollow lid the loudest, as a drum is, an iron one's ring next; then cloth
+ * stretched on its ribs; vinyl's crackle and a board's dull taps under those; granite's hardly there, and on hair and clothes nothing, it soaks in */
+export const PATTERS: Readonly<Record<Rained, number>> = { plastic: 1, metal: 0.9, cloth: 0.8, vinyl: 0.5, wood: 0.45, stone: 0.18, bare: 0 }
 /** how far off it's still heard (the doorway's units): by those out there with it, not in the views of the whole shop */
 export const PATTER_REACH = 9
 /** how loud that is `far` off, it raining `k` hard */

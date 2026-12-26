@@ -58,7 +58,9 @@ feature('盤子照份量配（店主 2026-11-16：「盤子種類自己設計吧
   })
   scenario('疊起來的盤子一個比一個高一點，不會高過盤緣兩倍', ({ then }) => {
     then('同一種的疊得緊，疊在別種上面的站在盤緣上', () => {
-      for (const a of KINDS) for (const b of KINDS) { expect(plateStep(a, b), `${b} on ${a}`).toBeGreaterThan(PLATE_LIP.high); expect(plateStep(a, b), `${b} on ${a}`).toBeLessThan(0.017) }
+      // (item 1955: the lip's top 1.78 cm over what a plate stands on, a third as high again over its floor; it was 1.58. The little one's made as the round one is, smaller)
+      const lip = (k: PlateKind) => PLATE_LIP.high * (k === 'mame' ? PLATE_DIMS.mame.w / PLATE_DIMS.round.w : 1)
+      for (const a of KINDS) for (const b of KINDS) { expect(plateStep(a, b), `${b} on ${a}`).toBeGreaterThan(lip(a)); expect(plateStep(a, b), `${b} on ${a}`).toBeLessThan(0.019) }
       for (const k of KINDS) expect(plateStep(k, k), k).toBeLessThanOrEqual(0.011)
     })
   })

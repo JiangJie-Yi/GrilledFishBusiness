@@ -11,18 +11,22 @@ const waiting = new Set<THREE.MeshStandardMaterial>()
 /** every material given the studio, with how strongly it reflects it at full light; and how much of the light there is now (setStudioLight) */
 const given = new Map<THREE.MeshStandardMaterial, number>()
 let level = 1
+/** (item 1944) the same for what stands out of doors: that goes by the sky's light, not the room's lamps */
+const outside = new Map<THREE.MeshStandardMaterial, number>()
+let sky = 1
 /** (item 1165) materials whose own warm glow follows the room's light too, with their glow at full light: never quite out (40% of it in the
  * dark), the gold still gold where the room's dim */
 const glows = new Map<THREE.MeshStandardMaterial, number>()
 const glowAt = (k: number) => 0.4 + 0.6 * k
 
 /** give these materials the studio to reflect (now, or as soon as a renderer's there to make it) */
-export function reflectStudio(...mats: THREE.MeshStandardMaterial[]) {
-  for (const m of mats) {
-    if (!given.has(m)) given.set(m, m.envMapIntensity)
-    m.envMapIntensity = given.get(m)! * level
-    if (studio) { m.envMap = studio; m.needsUpdate = true } else waiting.add(m)
-  }
+export function reflectStudio(...mats: THREE.MeshStandardMaterial[]) { for (const m of mats) reflect(m, given, level) }
+/** (item 1944) ... and these, standing out of doors, as strongly as the sky's bright (the food waste's iron bin shone in the night street by the shop's lamps) */
+export function reflectOutside(...mats: THREE.MeshStandardMaterial[]) { for (const m of mats) reflect(m, outside, sky) }
+function reflect(m: THREE.MeshStandardMaterial, to: Map<THREE.MeshStandardMaterial, number>, k: number) {
+  if (!to.has(m)) to.set(m, m.envMapIntensity)
+  m.envMapIntensity = to.get(m)! * k
+  if (studio) { m.envMap = studio; m.needsUpdate = true } else waiting.add(m)
 }
 
 /** (item 1165) these materials' own glow (their emissive) turned with the room's light as the reflection is: given at its full light's */
@@ -33,10 +37,13 @@ export function glowWithStudio(...mats: THREE.MeshStandardMaterial[]) {
   }
 }
 
-/** how much of the studio's light the metal reflects (1 all of it): the room's light, so the gold and brass don't shine in the dark */
-export function setStudioLight(k: number) {
+/** how much of the studio's light the metal reflects (1 all of it): the room's light, so the gold and brass don't shine in the dark; `out` (item 1944) what
+ * stands out of doors, the sky's */
+export function setStudioLight(k: number, out = sky) {
   level = k
+  sky = out
   for (const [m, base] of given) m.envMapIntensity = base * k
+  for (const [m, base] of outside) m.envMapIntensity = base * out
   for (const [m, base] of glows) m.emissiveIntensity = base * glowAt(k)
 }
 

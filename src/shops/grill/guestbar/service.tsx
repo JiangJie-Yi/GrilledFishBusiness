@@ -3,7 +3,7 @@ import { DISH_ROW } from '@/game/service/placeSetting'
 import * as THREE from 'three'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { warmLater } from '@/scene/render/Prewarm'
-import { PLATE_DIMS, plateStep, type PlateKind } from '@/game/service/plateSize'
+import { DRAIN_DEEP, PLATE_DIMS, plateStep, type PlateKind } from '@/game/service/plateSize'
 import { CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
 import { KIND_SCALE, PLATE_R } from '@/shops/grill/kitchen/plateWare'
 import { HAND_MS } from '@/shops/grill/rooms/Restroom'
@@ -247,8 +247,9 @@ export const IN_SINK = 1
 /** the most of the sink's dirty plates drawn stacked in it: as many as stand clear under the tap's spout (cleared on the way back (item 53),
  * the sink took up to twenty-five on an ordinary evening, a stack up through the tap); the rest are counted and washed, the stack no higher */
 export const SINK_SHOWN = 12
-/** a plate standing in the draining basket: its size, a third of its depth */
-export const IN_DRAIN: [number, number, number] = [IN_SINK, IN_SINK * 0.3, IN_SINK]
+/** a plate standing in the draining rack: its size, four fifths of its depth (item 1955: it was a third, thirty to go in the woven basket's notches: they
+ * stood there like boards) */
+export const IN_DRAIN: [number, number, number] = [IN_SINK, IN_SINK * DRAIN_DEEP, IN_SINK]
 /** the sink's tap running, a plate washed every this many seconds, lifted out and back to the racks */
 export const WASH_EACH = 0.5
 /**
@@ -347,11 +348,10 @@ export const STOOL_CLIMB = 1.0
 // (item 1890: the plates' shapes and sizes, one set wherever they are: kitchen/plateWare)
 export { KIND_SCALE, PLATE_R }
 export const SMEAR_GEO = new THREE.CircleGeometry(0.058, 18)
-/** (item 1831) how far under the draining basket's marks its slats are, and under the washer's its rack's wires (blender/sink.py: SinkRackSlot0 and
- * SinkDryerRack0, made for a plate 19.7 cm across as the sink's drawn; the plates since were 13 and stood in the air at the same height, 7.5
- * and 6 cm over them): a round plate's middle stands its half width over those; one with corners stands on its end, long side up, its lip's
- * end this much over the slats */
-export const BASKET_MARK = 0.1416, DRYER_MARK = 0.13, BASKET_END = 0.0129
+/** (item 1831) how far under the washer's marks its rack's wires are (blender/sink.py: SinkDryerRack0, made for a plate 19.7 cm across as the sink's
+ * drawn; the plates since were 13 and stood in the air at the same height, 6 cm over them): a round plate's middle stands its half width over those.
+ * (The draining rack's own are on its rods: item 1955, game/plateSize's standsUp) */
+export const DRYER_MARK = 0.13
 /** how high a plate's floor is in its own units (where what's left on it lies): the long one's and the platter's, and the round one's (item
  * 251's, 1831's) */
 export const FLOOR_LONG = 0.0105, FLOOR_ROUND = 0.009
@@ -444,7 +444,7 @@ export const washRuns = (b: { phase: string; sub?: string; t: number } | null | 
   !!b && b.phase === 'wash' && (b.sub === 'plate' || b.sub === 'stow' || (b.sub === 'off' && b.t < TAP_OFF_S * 0.4))
 /** the player's plate in hand (items 224, 234): where it's to be held (the scratch), and how long it takes washed into the basket (s) */
 export const HAND_TO = new THREE.Vector3()
-export const HAND_TO_BASKET_S = 0.35
+export const HAND_TO_BASKET_S = 0.5
 /** (item 1831) scratch: how it was turned as it left the water, and how it stands in the basket */
 export const HAND_TURN = new THREE.Quaternion(), HAND_STOOD = new THREE.Quaternion()
 /** scratch: where the sake station's pour is heard from (item 633) */
