@@ -1,18 +1,19 @@
 // (item 1929, the owner's 「雨滴打在雨衣、傘或著人身上的時候都會有不同的感覺」, 「打在這些物件也會有不同變化」) The waves of rain landing on things, worked out sample by sample (no
 // recordings): drop after drop, each its own place on it and its own weight, most of them light and a few heavy. What a thing's made of is in how each rings: a
-// hollow bin's lid booms low and a while on; cloth stretched on ribs thuds and is still; vinyl hangs loose and crackles, all edge; a board knocks; granite ticks.
+// hollow bin's lid booms low and a while on; an iron one (item 1944) rings, high and clear, a moment more; cloth stretched on ribs thuds and is still; vinyl hangs loose and crackles, all edge; a board knocks; granite ticks.
 // Numbers only (no React, three or WebAudio): sounds/rainPatter plays them, tests/bdd/rain-hit looks at them as they are.
 import type { Rained } from '@/game/world/rainHit'
 
 export type Rnd = () => number
 /** what's heard landed on (hair and clothes drink it) */
-export const PATTERED = ['plastic', 'cloth', 'vinyl', 'wood', 'stone'] as const satisfies readonly Rained[]
+export const PATTERED = ['plastic', 'metal', 'cloth', 'vinyl', 'wood', 'stone'] as const satisfies readonly Rained[]
 export type Pattered = (typeof PATTERED)[number]
 
 /** of each: the drops a second; its body, how high (Hz, from the least to the most), how long it rings (s) and how loud; and the tick of the water on it, the same */
 type Ring = { hz: readonly [number, number]; die: number; amp: number }
 const MADE: Record<Pattered, { drops: number; body: Ring; tick: Ring }> = {
   plastic: { drops: 20, body: { hz: [165, 320], die: 0.02, amp: 0.8 }, tick: { hz: [900, 1900], die: 0.0014, amp: 0.2 } },
+  metal: { drops: 24, body: { hz: [1300, 2300], die: 0.013, amp: 0.5 }, tick: { hz: [3200, 5800], die: 0.0012, amp: 0.4 } },
   cloth: { drops: 40, body: { hz: [330, 620], die: 0.0065, amp: 0.7 }, tick: { hz: [1100, 2700], die: 0.0014, amp: 0.36 } },
   vinyl: { drops: 26, body: { hz: [900, 1700], die: 0.0016, amp: 0.25 }, tick: { hz: [2600, 5600], die: 0.0007, amp: 0.7 } },
   wood: { drops: 18, body: { hz: [430, 780], die: 0.005, amp: 0.7 }, tick: { hz: [1500, 2600], die: 0.0009, amp: 0.2 } },

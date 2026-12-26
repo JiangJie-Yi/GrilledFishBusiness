@@ -13,6 +13,7 @@ import { DRUM_PEDAL, pedalFor } from '@/game/service/drumPedal'
 import { inkModel } from '@/scene/render/inkHull'
 import { lipOf, shutMid } from '@/scene/kit/lidLip'
 import { setTip } from '@/scene/interact/hoverTip'
+import { reflectOutside, useStudio } from '@/scene/render/studio'
 import { handOver, type Counter } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { Movable } from '@/shops/grill/editor/Movable'
@@ -67,16 +68,22 @@ export function pourIn(k: number, day: number) {
 // (Item 1930, the owner's 「然後廚餘桶的造型得重作。」: made over as the big blue pail behind every eating house, narrow at its foot, its lid
 // domed in pleats with a loop on top, a bail each side, a label with a fish's bones on its front; item 1937, their 「下面的輪子與背後的推把可以不用，且設計
 // 不自然」: stood on the ground on its own foot, the pedal in a notch in it: blender/fooddrum.py. The pail, its lid and the pedal one picture, one material.)
-/** the model's materials as the room's toon ones (their pictures kept), one for each for as long as the page is open */
-const TOONS = new Map<string, THREE.MeshToonMaterial>()
-function toon(made: THREE.Material) {
+/** the model's materials as the shop's (their pictures kept), one for each for as long as the page is open: its words and what's in it toon ones; the pail
+ * itself (item 1944, 「可以有點鐵的質感，顏色飽和度淡些」) greyed blue enamel on sheet iron, by its own pictures: its relief, how rough, where it's rubbed bare,
+ * the studio's light on it. A toon one has no shine: the hoops and flutes, only painted on, were moulded plastic's */
+const DRESSED = new Map<string, THREE.Material>()
+function dressed(made: THREE.Material) {
   const m = made as THREE.MeshStandardMaterial
-  let t = TOONS.get(m.uuid)
+  let t = DRESSED.get(m.uuid)
   if (!t) {
+    if (m.name === 'FoodDrumPaint') {
+      const iron = new THREE.MeshStandardMaterial({ map: m.map, normalMap: m.normalMap, normalScale: m.normalScale.clone(), roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap, roughness: 1, metalness: 1, envMapIntensity: 0.8 })
+      reflectOutside(iron)
+      t = iron
     // (item 1703: the words' picture see-through round its letters, as made (it was drawn solid: a pale card where the words were))
-    t = new THREE.MeshToonMaterial({ map: m.map ?? null, color: m.color, transparent: m.transparent, depthWrite: !m.transparent })
+    } else t = new THREE.MeshToonMaterial({ map: m.map ?? null, color: m.color, transparent: m.transparent, depthWrite: !m.transparent })
     t.name = m.name
-    TOONS.set(m.uuid, t)
+    DRESSED.set(m.uuid, t)
   }
   return t
 }
@@ -84,12 +91,13 @@ const WORDS = /^FoodDrumWord/
 
 function FoodDrumImpl() {
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
+  useStudio()
   const { model, lid, heap, pedal } = useMemo(() => {
     const r = gltf.scene.clone(true)
     r.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
-      m.material = toon(m.material as THREE.Material)
+      m.material = dressed(m.material as THREE.Material)
       // (the words on its lid and its front and what's in it cast nothing)
       m.castShadow = !WORDS.test(m.name) && m.name !== 'FoodDrumHeap'
       m.receiveShadow = true
@@ -97,6 +105,8 @@ function FoodDrumImpl() {
       if (WORDS.test(m.name)) followLang((m.material as THREE.MeshToonMaterial).map)
     })
     inkModel(r, (m) => WORDS.test(m.name), { width: 0.0018, weld: true })
+    // (lit a tenth of the usual under the pointer (hoverGlow): iron takes more of it than a toon colour did, all of it one flat cream, its sticker gone)
+    r.userData.glowK = 0.1
     return { model: r, lid: r.getObjectByName('FoodDrumLid') ?? null, heap: r.getObjectByName('FoodDrumHeap') ?? null,
       pedal: r.getObjectByName('FoodDrumPedal') ?? null }
   }, [gltf])
