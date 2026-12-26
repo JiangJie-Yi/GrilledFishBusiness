@@ -669,6 +669,10 @@ const RELAIDS: [string, string[]][] = [
   ['jgs-edit-relaid-1878', ['waterdisp', 'cupbin']],
   // (item 1922, the owner's 「電風扇x調成0.35後，再Reset一次」: the wall's fan 0.35 on along the wall (DiningRoom's FAN_Z): what was kept for it dropped once)
   ['jgs-edit-relaid-1922', ['wallfan']],
+  // (item 1976, the owner's 「將垃圾桶往後院移動」: the dumpster, the recycling bins and the food drum out in the yard behind the shop, the cartons and the
+  // paper goods changed places by its new back door, three of the stock room's posters moved aside for it: what was kept for each, counted from where it
+  // stood (the bins' out front), dropped once, not every piece's with it)
+  ['jgs-edit-relaid-1976', ['dumpster', 'recyclecart', 'fooddrum', 'crates', 'supplies', 'poster-nagisa', 'poster-kamome', 'poster-aozora']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length

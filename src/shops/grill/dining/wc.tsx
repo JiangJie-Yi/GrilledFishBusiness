@@ -603,16 +603,22 @@ export const SOFT_RAMP = (() => {
 /** a wall of the toilet's rooms, facing into them: charred cedar to the waist with a rail along it, cream plaster over; `len` along it, its
  * middle at `at`, turned `yaw` (unturned, it faces +z); the cedar's boards their own width whatever its length. `cut`: the wall that's cut
  * away for the view from outside (seen from behind, its faces aren't drawn), its rail a strip on its face, not a bar left floating. `soft`:
- * its light eased (SOFT_RAMP), for a lamp hung by it (the stock room's) */
-export function WcWall({ len, at, yaw, top, cut = false, soft = false }: { len: number; at: [number, number, number]; yaw: number; top: number; cut?: boolean; soft?: boolean }) {
+ * its light eased (SOFT_RAMP), for a lamp hung by it (the stock room's). `foot` (item 1976): its plaster only, from that high up (over a door) */
+export function WcWall({ len, at, yaw, top, cut = false, soft = false, foot = 0 }: { len: number; at: [number, number, number]; yaw: number; top: number; cut?: boolean; soft?: boolean; foot?: number }) {
   const geo = useMemo(() => {
     const lower = new THREE.PlaneGeometry(len, 0.9)
     const uv = lower.attributes.uv as THREE.BufferAttribute
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (len / 0.3), uv.getY(i) * (0.9 / 0.5))
     // (its plaster a shade browner low down, as the shop's walls are (item 743): its cream on its points, by their height)
-    return { lower, upper: tintByHeight(new THREE.PlaneGeometry(len, top - 0.9), 0.9 + (top - 0.9) / 2, WC_PLASTER), rail: cut ? new THREE.PlaneGeometry(len, 0.035) : new THREE.BoxGeometry(len, 0.035, 0.03) }
-  }, [len, top, cut])
+    const y0 = Math.max(0.9, foot)
+    return { lower, upper: tintByHeight(new THREE.PlaneGeometry(len, top - y0), y0 + (top - y0) / 2, WC_PLASTER), rail: cut ? new THREE.PlaneGeometry(len, 0.035) : new THREE.BoxGeometry(len, 0.035, 0.03) }
+  }, [len, top, cut, foot])
   useEffect(() => () => { geo.lower.dispose(); geo.upper.dispose(); geo.rail.dispose() }, [geo])
+  if (foot > 0.9) return (
+    <group position={at} rotation-y={yaw}>
+      <mesh geometry={geo.upper} position-y={(foot + top) / 2}><meshToonMaterial color="#ffffff" vertexColors gradientMap={soft ? SOFT_RAMP : null} /></mesh>
+    </group>
+  )
   return (
     <group position={at} rotation-y={yaw}>
       {/* (lifted a touch by its own grain: from above, in the corners behind the toilet, the charred cedar went a dead black) */}

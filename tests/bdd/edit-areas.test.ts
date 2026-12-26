@@ -33,7 +33,8 @@ feature('編輯模式的分區清單（店主 12-24「G的編輯模式，記得�
   })
   scenario('照擺設現在站的地方分', ({ given, then, and }) => {
     given('店裡現在的擺法', () => {})
-    then('門外的石燈籠、菜單看板、回收桶、子母車跟門面在同一區', () => { for (const id of ['stonelantern', 'menuboard', 'fooddrum', 'recyclecart', 'dumpster', 'facade']) expect(AREA_OF[id]).toBe('genkan') })
+    then('門外的石燈籠、菜單看板、門前的植栽跟門面在同一區', () => { for (const id of ['stonelantern', 'menuboard', 'frontgarden', 'facade']) expect(AREA_OF[id]).toBe('genkan') })
+    and('搬到後院的子母車、回收桶、廚餘桶，還有矮牆、路燈、酒箱在後院區（第 1976 項）', () => { for (const id of ['dumpster', 'recyclecart', 'fooddrum', 'yardwall', 'streetlamp', 'yardcrates', 'watermeter']) expect(AREA_OF[id]).toBe('yard') })
     and('倉庫裡的電視、掃具、抹布掛勾在倉庫區', () => { for (const id of ['storetv', 'sweepkit', 'clothhooks']) expect(AREA_OF[id]).toBe('store') })
     and('老闆左手邊的蔬菜、爐邊的炭袋在火烤灶台區', () => { for (const id of ['produce', 'vegcrate', 'vegcrate2', 'vegbasket', 'coalsack']) expect(AREA_OF[id]).toBe('grill') })
     and('神龕旁邊的員工門在小神龕區，圓窗下的招財貓台、頭盔在窗口區', () => { expect(AREA_OF.staffdoor).toBe('altar'); expect(AREA_OF['grp-doorcats']).toBe('window'); expect(AREA_OF['grp-kabuto']).toBe('window') })

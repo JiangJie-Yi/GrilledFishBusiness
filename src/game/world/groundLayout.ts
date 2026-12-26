@@ -123,12 +123,13 @@ export function frontBed(building: readonly Rect[], plinthOut: number, door: rea
  * past what's outermost on each side: the bed's curb (`curbW` past the bed) at the bed's ends and before it, the building's plinth
  * (`plinthOut` past its footprint) along its sides and back. (Item 1049 had it `reach` past the building's footprint at the sides and back,
  * under its plinth, and past the curb before it: 32 past the plinth, 27 past the curb at the bed's end, 42 before it; and its far side past
- * where the door's bamboo's pot stood before item 1074 moved it)
+ * where the door's bamboo's pot stood before item 1074 moved it). `deeper` (item 1976, the owner's 「門前與門後的深度須拉高」): how much further
+ * before the shop and behind it (the road, the yard)
  */
-export function earthSquare(building: readonly Rect[], plinthOut: number, bed: Rect, curbW: number, reach: number): Rect {
+export function earthSquare(building: readonly Rect[], plinthOut: number, bed: Rect, curbW: number, reach: number, deeper: { front: number; back: number } = { front: 0, back: 0 }): Rect {
   const all: Rect[] = [...building.map((r) => grow(r, plinthOut)), grow(bed, curbW)]
-  return [Math.min(...all.map((r) => r[0])) - reach, Math.min(...all.map((r) => r[1])) - reach,
-    Math.max(...all.map((r) => r[2])) + reach, Math.max(...all.map((r) => r[3])) + reach]
+  return [Math.min(...all.map((r) => r[0])) - reach, Math.min(...all.map((r) => r[1])) - reach - deeper.back,
+    Math.max(...all.map((r) => r[2])) + reach, Math.max(...all.map((r) => r[3])) + reach + deeper.front]
 }
 
 /**

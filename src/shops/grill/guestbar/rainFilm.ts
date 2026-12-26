@@ -16,8 +16,8 @@ import type { RainMap } from '@/game/world/rainHit'
  */
 export type FilmKind = 'plastic' | 'metal' | 'wood' | 'stone'
 const KIND_AT: Record<FilmKind, number> = { plastic: 0, metal: 0, wood: 1, stone: 2 }
-/** how many things it can lie on */
-const MOST = 8
+/** how many things it can lie on (item 1976: the yard's as well) */
+const MOST = 12
 
 /** what both films share: the time, how hard it's raining, the colour of the light on the water (the sky's) */
 export const FILM = { uTime: { value: 0 }, uRain: { value: 0 }, uGlint: { value: new THREE.Color('#9fb4cc') } }
@@ -25,10 +25,10 @@ export const FILM = { uTime: { value: 0 }, uRain: { value: 0 }, uGlint: { value:
 const THING = { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }
 const ROUND = { value: Array.from({ length: MOST }, () => new THREE.Vector3()) }
 /** and what keeps it off them: how high what's out there is, seen from above (doorRain's map of it: its corner and size), and the front's own eave (from x to
- * x, out to z) */
-const OVER = { uOver: { value: null as THREE.DataTexture | null }, uMap: { value: new THREE.Vector4() }, uEave: { value: new THREE.Vector3() } }
+ * x, out to z, back to z: item 1976, the yard's behind it) */
+const OVER = { uOver: { value: null as THREE.DataTexture | null }, uMap: { value: new THREE.Vector4() }, uEave: { value: new THREE.Vector4() } }
 /** the map as it is now, handed to the film (`eave` once) */
-export function filmOver(m: RainMap, eave: readonly [number, number, number]) {
+export function filmOver(m: RainMap, eave: readonly [number, number, number, number]) {
   let t = OVER.uOver.value
   if (!t) {
     t = OVER.uOver.value = new THREE.DataTexture(new Uint16Array(m.nx * m.nz), m.nx, m.nz, THREE.RedFormat, THREE.HalfFloatType)
@@ -80,13 +80,13 @@ varying vec3 vR;
 ${COMMON}
 uniform sampler2D uOver;
 uniform vec4 uMap;
-uniform vec3 uEave;
+uniform vec4 uEave;
 // how far along its side: along the wall it's in; round a round one's middle
 float along(vec3 n) { return vR.z > 0.0 ? atan(vP.x - vR.x, vP.z - vR.y) * vR.z : dot(vP.xz, normalize(vec2(n.z, -n.x) + 1e-5)); }
 // whether the rain gets at it there: not under the front's eave (a ragged edge to it), nor close under a part of itself that's out over it (the
 // lantern's roof over its paper, the board's over its slate): wetter the farther down from that, as it blows in
 float open(vec3 n) {
-  float in1 = min(min(vP.x - uEave.x, uEave.y - vP.x), uEave.z - vP.z) + 0.07 * (h1(floor(vec2(vP.x + vP.z, vP.y) / 0.045)) - 0.5);
+  float in1 = min(min(vP.x - uEave.x, uEave.y - vP.x), min(uEave.z - vP.z, vP.z - uEave.w)) + 0.07 * (h1(floor(vec2(vP.x + vP.z, vP.y) / 0.045)) - 0.5);
   float over = texture2D(uOver, (vP.xz + (n.y > 0.42 ? vec2(0.0) : normalize(n.xz + 1e-5) * 0.07) - uMap.xy) * uMap.zw).r - vP.y;
   return (1.0 - smoothstep(-0.04, 0.06, in1)) * (1.0 - smoothstep(0.05, 0.12, over) * (1.0 - smoothstep(0.3, 0.9, over)));
 }

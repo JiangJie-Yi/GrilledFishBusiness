@@ -3,7 +3,7 @@
 // the whole shop's have their own framing).
 import type { Lang } from './i18n'
 
-export type ViewId = 'free' | 'grill' | 'till' | 'genkan' | 'altar' | 'drinks' | 'toilet' | 'back' | 'window' | 'store' | 'boss' | 'top' | 'upstairs'
+export type ViewId = 'free' | 'grill' | 'till' | 'genkan' | 'altar' | 'drinks' | 'toilet' | 'back' | 'window' | 'store' | 'boss' | 'top' | 'upstairs' | 'yard'
 export type ViewSpot = {
   id: ViewId
   zh: string
@@ -81,19 +81,31 @@ export const VIEW_SPOTS: ViewSpot[] = [
   { id: 'upstairs', zh: '二樓', ja: '二階', en: 'Upstairs', anchor: 'look-dorm', back: 11, up: 6.2, faceOn: true, fov: 40, lazy: true,
     about: { zh: '二樓員工休息室兼宿舍：老闆與二廚住這裡，員工休息時上來喝茶', ja: '二階の休憩室兼寮：店主と二番手が住み、スタッフが休憩に上がる',
       en: 'The staff room upstairs: the owner and the sous chef live here; the crew come up for a break' } },
+  // (item 1976, the owner's 「將垃圾桶往後院移動…並在後院追加路燈」: the yard behind the shop, seen from over the back lane: its key the one right of 0 (-))
+  { id: 'yard', zh: '後院', ja: '裏庭', en: 'Back yard', anchor: 'look-yard', back: 14.5, up: 5.8, aimUp: 0.8, faceOn: true, fov: 35,
+    about: { zh: '後院：後門、垃圾桶與回收桶、公用路燈，倉儲從這裡倒垃圾', ja: '裏庭：裏口、ゴミ箱とリサイクル箱、公共の街灯。在庫係がここでゴミを出す', en: 'The yard behind: the back door, the bins, the town’s street lamp; where the stocker takes the rubbish out' } },
 ]
-/** the key that brings each view up (its place in the list): 1 to 9, 0 the tenth (the stockroom, item 1714), ` the owner's eyes */
-export const viewKey = (i: number) => (VIEW_SPOTS[i]?.id === 'boss' ? '`' : VIEW_SPOTS[i]?.id === 'upstairs' ? '2F' : i === 9 ? '0' : String(i + 1))
+/** the key that brings each view up (its place in the list): 1 to 9, 0 the tenth (the stockroom, item 1714), ` the owner's eyes, - the back
+ * yard (item 1976) */
+export const viewKey = (i: number) => (VIEW_SPOTS[i]?.id === 'boss' ? '`' : VIEW_SPOTS[i]?.id === 'upstairs' ? '2F' : VIEW_SPOTS[i]?.id === 'yard' ? '-' : i === 9 ? '0' : String(i + 1))
+/** the view a key brings up (its `key`, and its place on the keyboard `code`: ` and - by that, whatever the layout or an IME makes of them) */
+export function viewOfKey(key: string, code: string): ViewId | undefined {
+  if (code === 'Backquote') return 'boss'
+  if (code === 'Minus' || code === 'NumpadSubtract') return 'yard'
+  return /^[0-9]$/.test(key) ? VIEW_SPOTS[key === '0' ? 9 : +key - 1]?.id : undefined
+}
 
 export const viewName = (v: ViewSpot, lang: Lang) => (lang === 'ja' ? v.ja : lang === 'en' ? v.en : v.zh)
 
 /** (item 1492) the shop's outline: the furthest any of it goes every way round, in the world's units: the plot's corners under its edging,
  * the walls' tops, the entrance's eaves and its roof's ridge, the barrel by the plot's front, the staff door's frame. Measured with the shop
  * closed by day (tests/e2e/_fit1492.mjs, outside git: every vertex drawn, the furthest along 936 directions round, of any two within 10 cm
- * one kept): what the free view has all of in its stage */
+ * one kept): what the free view has all of in its stage. (Item 1976, the owner's 「門前與門後的深度須拉高」: the ground run out 1.0 further before the
+ * shop and 1.35 behind it (game/world/yard's DEEPER, the floor's units), its corners moved with it; and the street lamp's pole's top out in the
+ * yard's corner) */
 export const SHOP_OUTLINE: readonly (readonly [number, number, number])[] = [
-  [13.677, -1.864, -1.188], [12.529, -1.861, -0.08], [-4.116, -1.861, 12.044], [-4.423, -1.864, 11.995], [-13.332, -1.864, -0.235],
-  [4.768, -1.864, -13.419], [-2.598, 2.51, 9.493], [-4.15, 2.369, 10.549], [-7.215, 2.435, 6.375], [3.36, 4.129, -10.532],
+  [15.294, -1.864, -2.366], [14.146, -1.861, -1.258], [-6.298, -1.861, 13.634], [-6.605, -1.864, 13.585], [-15.514, -1.864, 1.355],
+  [6.385, -1.864, -14.596], [-6.231, 4.46, 12.944], [-2.598, 2.51, 9.493], [-4.15, 2.369, 10.549], [-7.215, 2.435, 6.375], [3.36, 4.129, -10.532],
   [5.488, 3.532, -10.097], [5.606, 3.532, -9.936], [9.883, 1.04, 0.433], [-11.258, 2.435, 0.142], [4.501, 2.834, -11.358],
   [10.84, 1.04, -0.849], [-2.142, 2.51, 9.161], [3.037, 4.129, -10.297], [5.245, 4.392, -7.783], [5.117, 4.392, -7.624],
   [-9.558, 2.723, -0.512],
@@ -110,8 +122,10 @@ export function footMiddle(points: readonly (readonly [number, number, number])[
  * across and along. The free view looks down on the shop at 38 degrees, the plot's nearer half drawn bigger than its further one, and the
  * middle of the picture is under the cross 1.5 m under the ground: with the middle there the overview has all of the shop in standing 35.73
  * off at 1600x900, the shop drawn as big as item 1515's framing had it at 34.73 (99.8% as tall, 1.8% wider). On the ground, it stood 38.79
- * off, the shop 9% smaller; at the box's middle up and down (3.1 m over the ground), 45.2, a quarter smaller, its top third empty */
-export const MIDDLE_UNDER = 1.5
+ * off, the shop 9% smaller; at the box's middle up and down (3.1 m over the ground), 45.2, a quarter smaller, its top third empty.
+ * (Item 1976: with the ground run out before and behind the shop, 2.5 under it: 39.50 off with the pole and the yard in, the shop drawn 90% of
+ * the size it was; at 1.5, 41.41 off, 85%) */
+export const MIDDLE_UNDER = 2.5
 /** (item 1758) the whole shop's middle, as the views turn round it: its outline's box's (SHOP_OUTLINE's) middle across and along, MIDDLE_UNDER
  * under the box's foot (the plot's ground). Seen from straight above it's the cross; the free view turns round it,
  * held where scene/interact/shopFrame's rule has it (item 1809: the shop's outline as far from the one side as the other) (app/Scene) */

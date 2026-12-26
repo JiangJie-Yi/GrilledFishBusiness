@@ -8,7 +8,7 @@ import { TILL_CASH, TILL_STATE, setDrinkPanel } from '@/shops/grill/bar'
 import { REGISTER } from '@/shops/grill/till/cashRegister'
 import { coinSound } from '@/ui/kit/uiSound'
 import { useEsc } from '@/ui/kit/useEsc'
-import { VIEW_SPOTS } from '@/data/views'
+import { viewOfKey } from '@/data/views'
 import type { MoneyCore } from '@/app/core/money'
 import type { KitchenCore } from '@/app/core/kitchen'
 import type { ShopCore } from '@/app/core/shop'
@@ -106,15 +106,13 @@ export function useOwnerTill(viewCore: ViewCore, moneyCore: MoneyCore, shopCore:
     if (editOn) return
     const key = (e: KeyboardEvent) => {
       // (and ` (the key left of 1, by its place on the keyboard: any layout, an IME on) the owner's eyes (item 1714: the top-down view's
-      // key, item 181, now his; 0 the stockroom)
-      const top = e.code === 'Backquote'
-      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || (!top && !/^[0-9]$/.test(e.key))) return
+      // key, item 181, now his; 0 the stockroom); - (right of 0) the back yard (item 1976): data/views' viewOfKey)
+      const to = viewOfKey(e.key, e.code)
+      if (!to || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
       const t = e.target
       if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable)) return
-      const v = top ? VIEW_SPOTS.find((x) => x.id === 'boss') : VIEW_SPOTS[e.key === '0' ? 9 : +e.key - 1]
-      if (!v) return
       e.preventDefault()
-      goView(v.id)
+      goView(to)
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
