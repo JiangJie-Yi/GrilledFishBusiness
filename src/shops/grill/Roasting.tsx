@@ -24,6 +24,8 @@ import { careGot } from '@/game/staff/nerve'
 import { AIR, sitInSmoke, smokeOf, smokeSatIn, smokySaysAt } from '@/game/world/air'
 import { CALM_GUEST, CALM_OWNER, PROP_TALK, calmSideLines } from '@/data/calmLines'
 import { SkewerStore } from '@/shops/grill/kitchen/SkewerStore'
+import { LedgeLids } from '@/shops/grill/kitchen/LedgeLids'
+import { lidsTouch } from '@/shops/grill/kitchen/lidsStore'
 import { OrderRail } from '@/shops/grill/kitchen/orderRail'
 import { Torch } from '@/shops/grill/kitchen/torch'
 import { BossTongs, TONGS_AIM } from '@/shops/grill/staff/bossTongs'
@@ -5102,6 +5104,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const key = `${n.x.toFixed(4)},${n.y.toFixed(4)},${n.z.toFixed(4)}`
       if (key !== L.key) { L.copy?.dispose(); L.copy = null; L.key = key; L.since = 0 }
       const still = !d && !pouring.current && !hoveredTool.current && !shift.current && tools.every((t) => t.back >= 1 && !inHisHand(t))
+      lidsTouch((d?.tool ?? hoveredTool.current)?.kind, !!d)      // (item 1972)
       if (!L.copy && still && carriers.box && (L.since += dt) > 1) {
         const members = [...carriers.box.map((b) => b.node), ...tools.filter((t) => carrierOf(t.node.name) === 'box').map((t) => t.node)]
         L.copy = ledgeCopy(root, members)
@@ -6172,6 +6175,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       {/* (edit mode's boxes for what the nudge moves: an unseen block the size of each, in a group the edit moves; the pieces themselves follow by the nudge) */}
       {roast.tray && <EditProxy id="cutboard" label="大砧板" at={containerAt('tray')} size={[TRAY_W, 0.12, TRAY_D]} yaw={-Math.atan2(STACK_DIR.z, STACK_DIR.x)} />}
       {carriers.box && <EditProxy id="seasoning" label="調味架" at={containerAt('box').add(new THREE.Vector3(0, -0.12, 0))} size={[LEDGE_L, 0.42, 0.22]} yaw={-Math.atan2(STACK_DIR.z, STACK_DIR.x)} />}
+      {/* (item 1972: the lids of the seasonings on it: on them with the shop shut, hung under its front edge while they're in use) */}
+      {carriers.box && <LedgeLids at={containerAt('box')} yaw={-Math.atan2(STACK_DIR.z, STACK_DIR.x)} />}
       {carriers.bin && <EditProxy id="bucket" label="水桶" at={containerAt('bin')} size={[BIN_R * 2, 0.45, BIN_R * 2]} yaw={0} />}
       {roast.basket && <EditProxy id="basket" label="竹簍" at={containerAt('basket-0')} size={[BASKET_R * 2 * BASKET_SIZE, 0.14 * BASKET_SIZE, BASKET_R * 2 * BASKET_SIZE]} yaw={0} />}
       <EditProxy id="tastebowl" label="試吃碗" at={containerAt('bowl-0')} size={[BOWL_R * 2, BOWL_RIM, BOWL_R * 2]} yaw={0} />

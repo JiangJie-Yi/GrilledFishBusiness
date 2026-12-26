@@ -267,6 +267,8 @@ import { POT_LID } from './guestbar/riceBowl'
 import { binPlace } from './guestbar/ricePour'
 import { RiceStream } from './guestbar/riceStream'
 import { binHolds, pourOf, pourOn, pourOver, pourPosed, pourStarts, PUT_BY_S } from './guestbar/pourRound'
+import { AT_PREP, careAt, counterReady, kitchenDone, platesAt } from '@/shops/grill/kitchen/counterStore'
+import { CASE_S } from '@/game/staff/counterRound'
 import { comesWithSack, potIn, potWantsSack, sackComing } from './kitchen/riceStore'
 import { RICE_FIRST } from '@/data/riceLines'
 import { skewersGo } from './guestbar/skewersGo'
@@ -2932,7 +2934,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     | 'toSkTray' | 'takeSk' | 'toSkSink' | 'washSk' | 'toHolder' | 'putSk'
     | 'toTillBack' | 'atTill'
     | 'toBucket' | 'scoopWater' | 'toHearth' | 'sprinkle' | 'toSoup' | 'stir'
-    | 'toCoalSack' | 'liftSack' | 'toFill' | 'fillCrate' | 'toBay' | 'coal' | 'toSake' | 'pourSake' | 'toShape' | 'shape'
+    | 'toCoalSack' | 'liftSack' | 'toFill' | 'fillCrate' | 'toBay' | 'coal' | 'toSake' | 'pourSake' | 'toShape' | 'caseUp' | 'shape' | 'caseShut'
     | 'toRiceBowl' | 'riceBowl' | 'toSoupBowl' | 'soupBowl' | 'toBowlPass' | 'bowlPut' | 'toGrate' | 'grate'
     | 'toStation' | 'cookStation' | 'toDishPass' | 'dishPut' | 'toPrep' | 'prepCut'
     // (item 1780: a takeaway's dish to the serving counter, packed into its pulp clamshell there)
@@ -9098,6 +9100,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       // (worn out, at half pace (the owner's))
       pl.t += step * paceOfStaff(plater?.id) * handsPace(SHOP_BUSY.value, pl.phase)
+      platesAt(plater?.id ?? 'owner', AT_PREP.has(pl.phase))
       // (item 1133, its third batch: keeping back behind no one yet this frame (followHold, as they walk))
       const plGoing = staffGoing.current.get(PLATER_KEY)
       if (plGoing) plGoing.behind = -1
@@ -9294,7 +9297,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       function takeawayWaits(id: number) { return TAKEOUT.orders.some((o) => o.id === id && !o.gone && !o.taken) }
       /** a dish asked for that can be begun now: its customer sat at the bar (item 1780: or its takeaway still waiting), its station free */
       function kitchenOpen(x: { guest: number; id: string; takeout?: boolean }) {
-        return (x.takeout ? takeawayWaits(x.guest) : guestSeat(x.guest) >= 0) && !stationBusy(x.id)
+        // (item 1972: what's cut or rolled at the board, once it's set out)
+        return (x.takeout ? takeawayWaits(x.guest) : guestSeat(x.guest) >= 0) && !stationBusy(x.id) && (counterReady(plater?.id ?? 'owner') || (prepSeconds(x.id) <= 0 && stationOf(x.id) !== 'board'))
       }
       /** (item 1006) whether a dish's station has something left cooking at it by itself (its basket down, its pot on) */
       function stationBusy(id: string) {
@@ -9368,6 +9372,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1832: the plater's round standing still from here on: the irons not left in the air with it, nor the fire waiting for them)
         endCoal('plater')
       } else if (pl.phase === 'idle') {
+        // (item 1972: at the rice-ball counter, putting it away or setting it out (roasting/careTrip): not sent off on anything else meanwhile)
+        if (plater && careAt() === plater.id) pl.t = 0
         // ---- (item 1580, the owner's 「那老闆真的要去洗」「就是說的話得對上行動」: his 「等一下來洗米。」 said and nobody went to the rice)
         // Said (staff/Boss: only with the shop shut, the afternoon's rice not put on yet, him free at his fire, and this walker free for him:
         // RICE_ERRAND.ableAt, kept fresh here), he's off on it as the line's read out, on the rice run the third cook makes as the shop opens:
@@ -9577,6 +9583,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             // (item 1842: the bar being closed up and nothing more to come out of the kitchen: the low rack, the rice balls and the rest of his spare time's jobs are the next day's. The
             // floor's lent a hand with it by the second cook (item 1902): that he's free noted, the plates his too)
             runnerHolds()
+            // (item 1972: and the rice-ball counter can be put away)
+            kitchenDone()
           } else if (open && !SHOP.leaving && lowGoes(LOW_RACK.n, LOW_RACK.coming, PLATE_RACK.n)) {
             // (the low rack by the table run low, nothing else wanting: across to the racks for a carry of plates to fill it)
             pl.pos.copy(home())
@@ -9588,7 +9596,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           } else if (plater && aide?.id === plater.id && runnerHolds()) {
             // (item 1525; item 1902: the second cook, alone in the kitchen: nothing of his own wanting him, and something plated, or a place left dirty, with the servers busy: he's
             // the one for it (the helper's round below sends him), the odd jobs of his spare time after)
-          } else if (open && !SHOP.leaving && trayWants(ONIGIRI_TRAY.n, RICE.rice, RICE.kama)) {
+          } else if (open && !SHOP.leaving && counterReady(plater?.id ?? 'owner') && trayWants(ONIGIRI_TRAY.n, RICE.rice, RICE.kama)) {
             // (nothing else wanting and the rice cooked: to the rice-ball counter to shape rice balls onto its tray, up to its three (item
             // 129, the owner's, 2026-11-15: the third cook shaping them, seen))
             pl.pos.copy(home())
@@ -9602,7 +9610,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             // counter's edge of the kitchen's floor, and the way there went through the counter)
             setOff(soupStand(), 'toSoup')
             away(true)
-          } else if (open && !SHOP.leaving && performance.now() / 1000 - grateAt.current > GRATE_EVERY && graterAt()) {
+          } else if (open && !SHOP.leaving && performance.now() / 1000 - grateAt.current > GRATE_EVERY && counterReady(plater?.id ?? 'owner') && graterAt()) {
             // (nothing else wanting: to the garnishes' corner of the rice-ball counter, to grate daikon for what goes out with the fish (item
             // 392, the owner's 「不見得只能料理飯糰」), a few strokes on the grater, and back)
             grateAt.current = performance.now() / 1000
@@ -9928,17 +9936,20 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         RICE.batch = potIn()
         setOff(home(), 'home')
       }
-      else if (pl.phase === 'toShape') walk(() => { pl.phase = 'shape'; faceTo(prepBoard()) })
+      // (item 1972: the case they go in opened first, and shut after the last)
+      else if (pl.phase === 'toShape') walk(() => { pl.phase = 'caseUp'; faceTo(prepBoard()) })
+      else if (pl.phase === 'caseUp' && pl.t > CASE_S.up) { pl.phase = 'shape'; pl.t = 0 }
+      else if (pl.phase === 'caseShut' && pl.t > CASE_S.shut) setOff(home(), 'home')
       else if (pl.phase === 'toGrate') walk(() => { pl.phase = 'grate'; const g = graterAt(); if (g) faceTo(g) })
       else if (pl.phase === 'grate' && (pl.t > GRATE_S || (FIRE_TEND.want && !FIRE_TEND.done) || SAKE.want.length)) setOff(home(), 'home')
       else if (pl.phase === 'shape' && pl.t > SHAPE_EACH) {
-        // (one shaped, its rice out of the cooker, set on the tray; another while it wants more and nothing's called them, else back)
+        // (one shaped, its rice out of the cooker, set in the case; another while it wants more and nothing's called them, else that shut and back)
         const r = takeRice(RICE.rice, RICE.kama)
         RICE.rice = r.rice
         RICE.kama = r.kama
         ONIGIRI_TRAY.n = Math.min(TRAY_MAX, ONIGIRI_TRAY.n + 1)
         if (open && !SHOP.leaving && trayWants(ONIGIRI_TRAY.n, RICE.rice, RICE.kama) && !(FIRE_TEND.want && !FIRE_TEND.done) && !SAKE.want.length) pl.t = 0
-        else setOff(home(), 'home')
+        else { pl.phase = 'caseShut'; pl.t = 0 }
       }
       // (item 1829: back to one left cooking: it cooks on till he's at it)
       KITCHEN.back = pl.phase === 'toStation' || (pl.phase === 'cookStation' && !KITCHEN.cooking) ? kitchenJob.current?.from ?? null : null

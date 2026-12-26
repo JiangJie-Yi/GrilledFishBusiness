@@ -6,6 +6,7 @@
 import type { Cookware } from '@/data/kitchenDishes'
 import { POUR_S, POUR_TOTAL } from '@/game/kitchen/sakePour'
 import { SHAPE_EACH } from '@/game/kitchen/rice'
+import { CASE_S } from './counterRound'
 import { RICE_BEATS, SOUP_BEATS, type Beats } from '@/game/kitchen/sides'
 import { FINISH_S, LOAD_S } from '@/game/kitchen/station'
 import { trackAt, type Track } from './acting'
@@ -25,7 +26,7 @@ export const TURN_EARLY = 0.28
 
 /** how far he stays bent over what he's at (radians: eased into and out of, platerActing's platerLeans): well down to the low rack's plates, bending to them as he comes up to
  * it, `near` s to go; at the fryer hardly at all, its basket's handle right before him */
-const BENDS: Record<string, number> = { cookStation: 0.12, prepCut: 0.05, scoopRaw: 0.2, put: 0.12, dishPut: 0.12, shape: 0.12, stir: 0.14, grate: 0.16, pourSake: 0.06, pulpPack: 0.06 }
+const BENDS: Record<string, number> = { cookStation: 0.12, prepCut: 0.05, scoopRaw: 0.2, put: 0.12, dishPut: 0.12, shape: 0.12, caseUp: 0.12, caseShut: 0.12, stir: 0.14, grate: 0.16, pourSake: 0.06, pulpPack: 0.06 }
 export function platerBends(phase: string, near: number, src: 'low' | 'rack' | undefined, fryer: boolean): number {
   if (phase === 'putLow' || (phase === 'take' && src === 'low') || (near < TURN_EARLY && (phase === 'toLow' || (phase === 'toRack' && src === 'low')))) return 0.3
   return phase === 'cookStation' && fryer ? 0.04 : BENDS[phase] ?? 0
@@ -266,8 +267,8 @@ const SOUP = beatsOf(SOUP_BEATS, { bowl: ['take', 0.5], ladle: ['take', 0.4], di
 const SAKE: readonly Beat[] = [[0, POUR_S.jug, 'plate', 0.6], [POUR_S.jug, POUR_TOTAL - POUR_S.cup, 'pour', 0.9], [POUR_TOTAL - POUR_S.cup, POUR_TOTAL, 'plate', 0.5]]
 /** (a takeaway's clamshell set down open and the dish laid in, its lid swung over, its tab pressed in (kitchen/PulpBoxes' beats)) */
 const PULP: readonly Beat[] = [[0, 1.1, 'plate', 0.7], [1.1, 1.62, 'take', 0.4], [1.62, 2.06, 'press', 0.8]]
-/** (a rice ball, of the time it takes: his hand in the water, the motion's three presses as riceBall has them, the nori clapped on, down on the tray) */
-const BALL: readonly Beat[] = [[0, 0.18, 'take', 0.5], [0.265, 0.595, 'shape', 1], [0.666, 0.796, 'press', 0.6], [0.796, 1.074, 'plate', 0.6]]
+/** (a rice ball, of the time it takes: his hand in the water, the motion's three presses as riceBall has them, the nori clapped on, down in the case) */
+const BALL: readonly Beat[] = [[0, 0.18, 'take', 0.5], [0.258, 0.573, 'shape', 1], [0.64, 0.77, 'press', 0.6], [0.77, 1, 'plate', 0.6]]
 
 const say = (o: Said, id: CrewMotionId, t: number, amp = 1): Said => { o.id = id; o.t = t; o.amp = amp; o.free = 0; o.freeL = 0; o.side = 1; return o }
 const sayBeat = (o: Said, l: readonly Beat[], t: number): Said | null => {
@@ -310,6 +311,9 @@ export function platerSays(n: PlaterNow, out: Said): Said | null {
     case 'pourSake': return sayBeat(out, SAKE, t)
     case 'pulpPack': return sayBeat(out, PULP, t)
     case 'shape': return sayBeat(out, BALL, t / SHAPE_EACH)
+    // (item 1972: the glass lid of the case they go in, over onto its roof; down again)
+    case 'caseUp': return say(out, 'take', t / CASE_S.up, 0.45)
+    case 'caseShut': return say(out, 'plate', t / CASE_S.shut, 0.4)
     case 'cookStation': return atStation(n.ware, t, of, out)
     case 'prepCut': {
       if (!n.prep) return null

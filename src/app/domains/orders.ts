@@ -4,6 +4,7 @@ import { facedBy } from '@/game/staff/nerve'
 import { hearsCross } from '@/shops/grill/till/paying'
 import { SAVE_KEY, RESUME_KEY, GAME_KEY, SAVING } from '@/app/saved'
 import { DRINKS_KEY, TISSUES_KEY, TASTED_KEY, TILL_CASH, SIDE_SALE, CALM_ASK, RIDERS, SELF_DRINK, SUPPLIES, type DrinkId, DRINKS } from '@/shops/grill/bar'
+import { CARE } from '@/shops/grill/kitchen/counterStore'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { personName } from '@/data/people'
 import { METER_KEY, VISITS_KEY, DAYS_KEY, BOSS_FATIGUE_KEY } from '@/app/keys'
@@ -80,6 +81,25 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
   // (the owner taking money out of the register's drawer: it goes into the shop's cash)
   const sayRef = useRef(say)
   sayRef.current = say
+  useEffect(() => {
+    // (item 1972: the rice balls left in their case as the counter's put away, taken home by whoever does it (kitchen/counterStore): the rice and the nori they were made of off the stock now
+    // (till then still in it: nobody had ordered them), their cost the shop's own use as its people's drinks are, and the log says whose they are)
+    CARE.onTake = (n, who) => {
+      const one: Entry = { key: '', shop: DISHES[0].id, name: '', ja: '', price: 0, parts: Array.from({ length: n }, () => ({ id: 'Onigiri', dabs: [], name: '', ja: '' })) }
+      const had = stockRef.current, left = takeNeed(had, needOf(one)), lang = langRef.current
+      if (!left) return
+      shiftStockRef.current(Object.fromEntries(Object.keys(left).map((k) => [k, (left[k] ?? 0) - (had[k] ?? 0)] as const).filter(([, q]) => q !== 0)))
+      const cost = entryCost(one)
+      book('food', cost, 'leftover')
+      book('selfUse', cost)
+      book('selfNight', cost)
+      const w = who ? Object.values(CANDIDATES).flat().find((x) => x.id === who) : undefined
+      const name = who === null ? SPEAKERS.get('owner') ?? tl(lang, '老闆', '店主', 'The owner') : w ? personName(w, lang) : tl(lang, '廚房', '厨房', 'The kitchen')
+      sayRef.current(tl(lang, `${name}把剩下的 ${n} 顆飯糰包回家（成本 ${money(cost)}，記為店內自用）`, `${name}が残ったおにぎり${n}個を包んで持ち帰った（原価 ${money(cost)}、店の自家消費）`,
+        `${name} took home the ${n === 1 ? 'rice ball' : `${n} rice balls`} left over (cost ${money(cost)}, the shop's own use)`))
+    }
+    return () => { CARE.onTake = null }
+  }, [langRef, book, stockRef, shiftStockRef])
   useEffect(() => {
     TILL_CASH.onTake = (amount) => {
       book('till', amount)

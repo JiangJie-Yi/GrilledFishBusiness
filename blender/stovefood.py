@@ -1107,15 +1107,16 @@ def bento_walls():
 
 
 # =====================================================================
-# On the rice-ball counter (warmer.py's prepCounter: its own frame and units, X along it, Z toward its cook)
+# On the rice-ball counter: in the toppings' box (prepcare.py's CareTop: its own frame, its foot's middle 0, X along the counter, Z toward its cook)
 # =====================================================================
 
-# (the counter's top, and what the food stands on there: the leaves in the tray (Decor.tsx's PrepCounter puts the finished ones there), the dishes'
-# floors; the two just shaped along the back (along it, across, their turn); the dishes' middles along it and across, the fillings' and
-# the garnishes' in its middle row, the pickles' behind)
-WORK_TOP, DISH_UP = 0.992, 0.0105
-TWO = ((1.069, -0.268, 3), (1.312, -0.268, -4))
-FILLINGS, PICKLED, GRATED, CITRUS = ((0.325, -0.1), (0.47, -0.1), (0.615, -0.1)), (0.6, -0.32), (1.13, -0.1, 0.034), (1.31, -0.1, 0.0115)
+# (item 1972, the owner's 「請看一下料理台桌，不能這樣! 而且都沒人在，食材就這樣裸露。」: they lay open in dishes over the counter, two finished rice balls stood
+# along its back; each has its cell of a lidded box now, put away in the cold with them in it, and the finished rice balls are in their glass case only.
+# The cells' floor and their lip; the cells' middles and how wide they are (prepcare.py's FRONT, BACK): the fillings before, the pickles, the grated
+# daikon and the citrus behind)
+CELL_FLOOR, CELL_LIP, CELL_DEEP = 0.026, 0.0835, 0.113
+FILLINGS, PICKLED, GRATED, CITRUS = ((-0.1347, 0.0615), (0.0, 0.0615), (0.1347, 0.0615)), (-0.147, -0.0615), (-0.034, -0.0615), (0.113, -0.0615)
+CELLS = (*((x, z, 0.1267) for x, z in FILLINGS), (*PICKLED, 0.102), (*GRATED, 0.108), (*CITRUS, 0.17))
 
 
 class ShopBall(foodloose.RiceBall):
@@ -1212,27 +1213,34 @@ def prep_pieces():
 
 
 def prep_bits():
-    """where each of them is on the counter: [(its name, where)]"""
-    on = lambda x, z, up, *turns, k=1.0: turned(list(turns) or "y", 0, (x, WORK_TOP + up, z), k)        # noqa: E731
-    # (two just shaped, stood along the back on the right, behind the grated daikon and the lemon: they were on the board, where the third cook
-    # cuts for the fryer (item 1829))
-    out = [("PrepBall", on(x, z, 0.0995, ("x", 90), ("y", yaw))) for x, z, yaw in TWO]
+    """where each of them is in the box: [(its name, where)]"""
+    on = lambda x, z, up, *turns, k=1.0: turned(list(turns) or "y", 0, (x, CELL_FLOOR + up, z), k)        # noqa: E731
     (ux, uz), (sx, sz), (kx, kz) = FILLINGS
-    # (the plums: three and one up on them)
+    # (the plums: four, and two up on them)
     plum = 1.3
-    out += [("Umeboshi", on(ux + 0.0272 * math.cos(a), uz - 0.0272 * math.sin(a), DISH_UP + 0.0195 + 0.0015, ("x", 14 * (i - 1)), ("y", 70 * i), k=plum)) for i, a in enumerate((0.45, 2.55, 4.7))]
-    out += [("Umeboshi", on(ux + 0.001, uz + 0.001, DISH_UP + 0.05, ("z", 12), ("y", 40), k=plum)),
-            ("SalmonFlake", on(sx, sz, DISH_UP + 0.001, ("y", 20))), ("KombuCut", on(kx, kz, DISH_UP + 0.001, ("y", -35)))]
+    out = [("Umeboshi", on(ux + x, uz + z, 0.0205, ("x", 14 * (i - 1)), ("y", 70 * i), k=plum)) for i, (x, z) in enumerate(((-0.027, 0.0235), (0.025, 0.026), (-0.0245, -0.0245), (0.0275, -0.0225)))]
+    out += [("Umeboshi", on(ux - 0.013, uz + 0.003, 0.0475, ("z", 12), ("y", 40), k=plum)), ("Umeboshi", on(ux + 0.027, uz - 0.002, 0.0505, ("x", -16), ("y", 150), k=plum)),
+            ("SalmonFlake", on(sx, sz, 0.001, ("y", 20))), ("KombuCut", on(kx, kz, 0.001, ("y", -35)))]
     # (takuan: five leaning in a row, the last its cut face up to the cook)
-    k = 0.9
-    row = turned("y", -78, (PICKLED[0], WORK_TOP + DISH_UP + 0.002, PICKLED[1]))
+    k = 0.82
+    row = turned("y", -88, (PICKLED[0], CELL_FLOOR + 0.002, PICKLED[1]))
     out += [("MoonCut", row @ turned([("y", (0, 5, -4, 3, -2)[i]), ("z", deg)], 0, (x, y, (0, 0.003, -0.002, 0.002, 0)[i])) @ turned("y", 0, (0, -0.0232 * k, 0), k / SMALLER["MoonCut"]))
             for i, (x, y, deg) in enumerate(lean((7, 25, 33, 38, 41), 0.0068 * k, 0.0232 * k))]
-    out += [("Grated", on(GRATED[0], GRATED[1], GRATED[2], ("y", 25)))]
-    # (lemon wedges one before the other, two halves of sudachi before them, a third leaning on the wedge)
-    (cx, cz, up), k = CITRUS, 0.84
-    out += [("Lemon", on(cx - 0.004, cz - 0.04, up, ("y", 9), k=k / SMALLER["Lemon"])), ("Lemon", on(cx + 0.003, cz + 0.012, up, ("y", -7), k=k / SMALLER["Lemon"])),
-            ("Sudachi", on(cx - 0.037, cz + 0.058, up, ("y", 30), k=0.84)), ("Sudachi", on(cx + 0.03, cz + 0.062, up + 0.0065, ("x", 24), ("y", 14), k=0.84))]
+    out += [("Grated", on(*GRATED, 0.001, ("y", 25), k=0.86))]
+    # (two wedges of lemon side by side, two halves of sudachi by them, one leaning on the other)
+    (cx, cz), k = CITRUS, 0.75
+    out += [("Lemon", on(cx - 0.05, cz + 0.001, 0.001, ("y", 84), k=k / SMALLER["Lemon"])), ("Lemon", on(cx + 0.004, cz - 0.002, 0.001, ("y", 97), k=k / SMALLER["Lemon"])),
+            ("Sudachi", on(cx + 0.0535, cz + 0.0245, 0.001, ("y", 30), k=0.72)), ("Sudachi", on(cx + 0.053, cz - 0.0245, 0.0055, ("x", 20), ("y", 14), k=0.72))]
+    return out
+
+
+def cell_walls():
+    """the box's cells round them: what shades them"""
+    out = []
+    for x, z, w in CELLS:
+        a, b, d, e = x - w / 2, x + w / 2, z - CELL_DEEP / 2, z + CELL_DEEP / 2
+        out += [[(p, CELL_FLOOR, q), (r, CELL_FLOOR, s), (r, CELL_LIP, s), (p, CELL_LIP, q)] for p, q, r, s in ((a, d, b, d), (b, d, b, e), (b, e, a, e), (a, e, a, d))]
+        out.append([(a, CELL_FLOOR - 0.001, d), (b, CELL_FLOOR - 0.001, d), (b, CELL_FLOOR - 0.001, e), (a, CELL_FLOOR - 0.001, e)])
     return out
 
 
@@ -1608,7 +1616,10 @@ def build(foods, mat=None):
     out["BentoSides"] = joined("BentoSides", [(n, turn @ Matrix(np.asarray(m).tolist()) @ turn.inverted()) for n, m in bento_bits()], me, spot, [box], mat, reach=0.035)
     bpy.data.meshes.remove(box)
     stand = lambda m: turn @ Matrix(np.asarray(m).tolist()) @ turn.inverted()       # noqa: E731
-    out["PrepFoods"] = joined("PrepFoods", [(n, stand(m)) for n, m in prep_bits()], me, spot, [], mat, reach=0.05)
+    cells_ = bpy.data.meshes.new("Cells")
+    cells_.from_pydata([(x, -z, y) for q in cell_walls() for x, y, z in q], [], [tuple(range(4 * i, 4 * i + 4)) for i in range(len(cell_walls()))])
+    out["PrepFoods"] = joined("PrepFoods", [(n, stand(m)) for n, m in prep_bits()], me, spot, [cells_], mat, reach=0.035)
+    bpy.data.meshes.remove(cells_)
     out.update((n, joined(n, [(n, Matrix.Identity(4))], me, spot, [], mat)) for n in PREP)
     bpy.data.meshes.remove(plate)
     return out

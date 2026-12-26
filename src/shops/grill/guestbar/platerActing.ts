@@ -13,6 +13,8 @@ import { boardOut, boardRound, dishApart, DISH_DOWN_S, DISH_NEXT_S, dishUp, down
   type HandAt, type PlaterNow, type Shift, type Ware } from '@/game/staff/platerActs'
 import { newPrep, planPrep, prepAt, prepCarried, PREP_OF, prepTipped, TIPPED, type PrepKind, type PrepPart } from '@/game/staff/prepWork'
 import { BALL_AT, ballAt, newBall } from '@/game/staff/riceBall'
+import { caseGrip, caseLid } from '@/game/staff/counterRound'
+import { holdsLid } from '@/shops/grill/kitchen/counterStore'
 import type { Cookware } from '@/data/kitchenDishes'
 import { SHAPE_EACH } from '@/game/kitchen/rice'
 import { prepSeconds } from '@/game/kitchen/station'
@@ -369,12 +371,12 @@ function tipping(t: number, there: boolean, ud: Record<string, unknown>) {
   atIt(ud, null)
 }
 
-// ---- a rice ball for the counter's tray (game/staff/riceBall)
+// ---- a rice ball for the counter's case (game/staff/riceBall)
 
-/** the tray's three places, how one stands there (Decor's PrepCounter: it draws as many as there are on it); a thing's way toward the back of the counter; the counter's frame
+/** the case's three places, how one stands there (kitchen/PrepCounter: it draws as many as there are in it); a thing's way toward the back of the counter; the counter's frame
  * in the bar's */
 const TRAY = ['prep-tray0', 'prep-tray1', 'prep-tray2'] as const, BACKWARD = new THREE.Vector3(0, 0, -1), COUNTER = new THREE.Matrix4(), TURN = new THREE.Matrix4()
-/** the one in his hands (heldRice's): which of the tray's it's to be; for how many frames yet it's left there once it's down (the tray draws its own a frame after its count's up) */
+/** the one in his hands (heldRice's): which of the case's it's to be; for how many frames yet it's left there once it's down (the case draws its own a frame after its count's up) */
 const BALL = newBall(), HELD = { nth: -1, left: 0 }, LEFT_THERE = 2
 /** whether the one he's just set down is still to be left where it is */
 const lingers = () => HELD.nth >= 0 && HELD.nth < ONIGIRI_TRAY.n && HELD.left-- > 0
@@ -384,10 +386,29 @@ function letGo(b: THREE.Object3D | null) {
   HELD.nth = -1
   if (b) b.visible = false
 }
+/** (item 1972) the case's glass side lifted over onto its roof by his right hand, before the first of them, or let down again after the last, `t` s into it; his other as he has it to begin on one.
+ * False with no case there, or not turned to the counter yet */
+const LID_AT = [0, 0, 0]
+function casing(t: number, opens: boolean, shop: PlaterShop, ud: Record<string, unknown>): boolean {
+  const m = shop.mark('prep-front'), g = shop.mark('prep-board')?.parent, to = shop.mark(TRAY[0])
+  if (!m || !g || !to) return false
+  AT.multiplyMatrices(OWN, m.matrixWorld).multiply(SQUARE)
+  if (!before(V.set(0, 0, 0.4).applyMatrix4(AT))) return false
+  ballAt(opens ? 0 : 1, V.setFromMatrixPosition(to.matrixWorld).applyMatrix4(TURN.copy(m.matrixWorld).multiply(SQUARE).invert()), BALL)
+  R.copy(BALL.right).applyMatrix4(AT)
+  L.copy(BALL.left).applyMatrix4(AT)
+  holdsLid(caseLid(t, opens, LID_AT))
+  H.fromArray(LID_AT).applyMatrix4(AT.multiplyMatrices(OWN, g.matrixWorld))
+  R.lerp(H, caseGrip(t, opens))
+  ud.look = SEEN.copy(H).applyMatrix4(TO_WORLD)
+  return true
+}
 /** shaping one at the board, `t` s in. False with no place for it, or not turned to the counter yet */
 function shaping(t: number, shop: PlaterShop, ud: Record<string, unknown>): boolean {
   const b = shop.ball, m = shop.mark('prep-front'), u = t / SHAPE_EACH
-  // (which: the next there's a place for, the count gone down since he began (the second cook's been at them); the one he has once he's off to the tray with it)
+  // (item 1972: the case left open beside him till the last of them's in)
+  holdsLid(1)
+  // (which: the next there's a place for, the count gone down since he began (the second cook's been at them); the one he has once he's off to the case with it)
   const nth = HELD.nth >= 0 && u > BALL_AT.off ? HELD.nth : ONIGIRI_TRAY.n, to = nth < TRAY.length ? shop.mark(TRAY[nth]) : null
   if (!b || !m || !to) return false
   AT.multiplyMatrices(OWN, m.matrixWorld).multiply(SQUARE)
@@ -643,8 +664,9 @@ export function platerActs(o: THREE.Object3D, bar: THREE.Object3D, pl: PlaterRun
       hands = ud.carry = true
     } else if (phase === 'dishPut') hands = setting(pl, j, ware, dt, shop)
   } else if (phase === 'shape') hands = shaping(t, shop, ud)
-  // (his hands out as he comes up to it, one to the water)
-  else if (phase === 'toShape' && NOW.near < PLATES.lead && shaping(0, shop, ud)) { hands = true; letGo(shop.ball) }
+  else if (phase === 'caseUp' || phase === 'caseShut') hands = casing(t, phase === 'caseUp', shop, ud)
+  // (his hands out as he comes up to it)
+  else if (phase === 'toShape' && NOW.near < PLATES.lead) hands = casing(0, true, shop, ud)
   if (hands) {
     HANDS_AT.left.copy(R).applyMatrix4(TO_WORLD)
     HANDS_AT.right.copy(L).applyMatrix4(TO_WORLD)
