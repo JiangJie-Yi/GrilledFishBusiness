@@ -12,8 +12,8 @@ import { Fullness } from '@/ui/hud/Fullness'
 import { FULL_KCAL } from '@/app/dishes'
 import { tl, UI, nameIn } from '@/data/i18n'
 import { CashChip } from '@/ui/hud/CashChip'
-import { drawerTotal, drawerWorth, floatOf } from '@/game/money/till'
-import { cashText } from '@/data/cash'
+import { drawerTotal, floatOf } from '@/game/money/till'
+import { cashFigure, cashText } from '@/data/cash'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
 import { askStartOver } from '@/ui/panels/StartOver'
 import { Notebook } from '@/ui/panels/Notebook'
@@ -191,7 +191,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
                 <p><span>{tl(lang, '收銀機取款', 'レジから取り出し', 'Taken from till')}</span><b className="money">+{moneyFigure(ledger.till ?? 0)}</b></p>
                 {/* (and what's in its drawer, the float and the cash customers' bills, not in the cash till it's taken out (item 195)) */}
                 <p><span>{tl(lang, '收銀機裡（還沒取出）', 'レジの中（未回収）', 'In the till, not taken')}</span>
-                  <b className="money">{moneyFigure(drawerWorth(TILL_CASH.drawer))}</b></p>
+                  <b className="money">{cashFigure(drawerTotal(TILL_CASH.drawer))}</b></p>
                 <p><span>{tl(lang, '供品費用', 'お供え', 'Offerings')}</span><b className="money">−{moneyFigure(ledger.offering ?? 0)}</b></p>
                 <p><span>{tl(lang, '宣傳費（買評價）', '宣伝費（クチコミ）', 'Promotion (reviews)')}</span><b className="money">−{moneyFigure(ledger.promo ?? 0)}</b></p>
                 {/* (item 696: what's gone on gifts for the staff; item 1679, their dinners out and trips with it) */}
