@@ -665,6 +665,9 @@ export function useBinBags() {
  *亮?」: pointed at either, both lit and the one tip spoke of both) */
 const pctOf = (k: number) => Math.min(100, Math.round(k * 100))
 const BIN_NAME: Record<BinKind, string> = { rubbish: '一般垃圾桶', recycle: '資源回收桶', food: '剩菜廚餘桶' }
+/** (item 1956) lit a tenth of the usual under the pointer, as the meters' dials (hoverGlow's glowK): all of it, a bin was one flat cream, its lid's colour and its sticker gone, which say
+ * what goes in it; at a sixth the three lids' colours still ran together */
+const BIN_SOFT = { glowK: 0.1 }
 function binSays(kind: BinKind) {
   const b = SINK_BIN.b, k = b[kind]
   // (the recycling by what it is, for the bins outside (item 1178: 「記得分類」)); (item 1553) the food bin's: what the customers left
@@ -845,7 +848,7 @@ export function SinkPart({ node }: { node: string }) {
     return (
       <>
         {(node === 'SinkFoodSet' ? ['food'] as const : ['rubbish', 'recycle'] as const).map((kind) => (
-          <group key={kind} onPointerDown={stopPress} onPointerOver={(e) => { if (getEdit().on || HAND_WASH.held) return; tipOver(BIN_NAME[kind], binSays(kind)).onPointerOver(e) }}
+          <group key={kind} userData={BIN_SOFT} onPointerDown={stopPress} onPointerOver={(e) => { if (getEdit().on || HAND_WASH.held) return; tipOver(BIN_NAME[kind], binSays(kind)).onPointerOver(e) }}
             onPointerOut={(e) => { tipOver(BIN_NAME[kind], '').onPointerOut(e) }}
             onClick={(e) => {
               e.stopPropagation(); if (getEdit().on) return
