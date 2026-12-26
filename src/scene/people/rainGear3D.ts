@@ -42,14 +42,16 @@ export function canopyScale(open: number, out: THREE.Vector3, bloom = 0, flutter
 /** (item 1821) the umbrellas up this moment, for the rain before the shop to end on and run off their rims (guestbar/doorRain): where each one's
  * tip is, how far its rim's out and down from it, all the world's, told each frame it's drawn up (`at`, ms); how wet it is (doorRain's); by
  * what its canopy hangs from (`on`) */
-export type KasaUp = { on: THREE.Object3D; x: number; y: number; z: number; r: number; drop: number; at: number; wet: number }
+export type KasaUp = { on: THREE.Object3D; x: number; y: number; z: number; r: number; drop: number; at: number; wet: number; look: number; fade: number }
 export const KASAS_UP: KasaUp[] = []
-/** one of them, by what its canopy hangs from (its tip, the canopy's own scale on it), as it was drawn the frame before */
-export function kasaUp(on: THREE.Object3D) {
+/** one of them, by what its canopy hangs from (its tip, the canopy's own scale on it), as it was drawn the frame before; (item 1929) how much of it
+ * shows as whoever's under it fades in or out at the street's end, and how wet its cloth looks (`look`, doorRain's) */
+export function kasaUp(on: THREE.Object3D, fade = 1) {
   const e = on.matrixWorld.elements
   let k: KasaUp | undefined
   for (let i = 0; i < KASAS_UP.length && !k; i++) if (KASAS_UP[i].on === on) k = KASAS_UP[i]
-  if (!k) KASAS_UP.push((k = { on, x: 0, y: 0, z: 0, r: 0, drop: 0, at: 0, wet: 0 }))
+  if (!k) KASAS_UP.push((k = { on, x: 0, y: 0, z: 0, r: 0, drop: 0, at: 0, wet: 0, look: 0, fade: 1 }))
+  k.fade = fade
   k.x = e[12]; k.y = e[13]; k.z = e[14]
   k.r = OPEN_R * Math.hypot(e[0], e[1], e[2]); k.drop = OPEN_DROP * Math.hypot(e[4], e[5], e[6])
   k.at = performance.now()
@@ -60,6 +62,24 @@ export function kasaUp(on: THREE.Object3D) {
  * (`take`), and whether it has it (`has`); one taken in the left, how far across to the right before them it's been passed (`pass`); `look`, their eyes on it */
 export type FetchAt = { on: boolean; leaf: THREE.Object3D | null; grip: THREE.Vector3; pull: number; left: boolean; at: THREE.Vector3; take: number; has: boolean; pass: number; look: number }
 export const newFetch = (): FetchAt => ({ on: false, leaf: null, grip: new THREE.Vector3(), pull: 0, left: true, at: new THREE.Vector3(), take: 0, has: false, pass: 0, look: 0 })
+/** (item 1929) those out in it with a raincoat on (`vinyl`), or with nothing over them, for the rain to come down on as well: the top of their head or
+ * its hood, a dome `r` out and `drop` down to their shoulders, all the world's, told each frame they're drawn (`at`, ms); how wet the coat is, to
+ * drip (doorRain's); by their head's group (`on`). It fell through them */
+export type HeadOut = { on: THREE.Object3D; x: number; y: number; z: number; r: number; drop: number; vinyl: boolean; at: number; wet: number }
+export const HEADS_OUT: HeadOut[] = []
+/** one of them: their head's middle and how big round it is, in their head's group's own units */
+export function headOut(on: THREE.Object3D, mid: number, round: number, vinyl: boolean) {
+  const e = on.matrixWorld.elements, size = Math.hypot(e[4], e[5], e[6])
+  let h: HeadOut | undefined
+  for (let i = 0; i < HEADS_OUT.length && !h; i++) if (HEADS_OUT[i].on === on) h = HEADS_OUT[i]
+  if (!h) HEADS_OUT.push((h = { on, x: 0, y: 0, z: 0, r: 0, drop: 0, vinyl, at: 0, wet: 0 }))
+  h.x = e[4] * mid + e[12]; h.y = e[5] * mid + e[13] + round * size; h.z = e[6] * mid + e[14]
+  h.r = 1.08 * round * size; h.drop = 1.5 * round * size
+  h.vinyl = vinyl
+  h.at = performance.now()
+  return h
+}
+
 /** a customer's rain things this frame, for their figure: the umbrella (its colour, -1 none in hand), its pose (game/rainGear), where its
  * grip goes in the stand (the world's) when it's being put in or taken out; the raincoat (its colour, -1 none), whether it's on, the hands
  * at it; the folded coat: 0 none, 1 between the hands, 2 in the left hand (by the stool while they sit) */
@@ -86,7 +106,11 @@ export type GearAt = { umb: number; pose: UmbPose; standAt: THREE.Vector3 | null
    * at it (CoatPose's reach) */
   hookAt?: THREE.Vector3 | null
   /** (item 1688) the rack's turn in the world, for the coat in their hands to hang as the rack's do as it goes onto its hook */
-  hookQ?: THREE.Quaternion | null }
+  hookQ?: THREE.Quaternion | null
+  /** (item 1929) out in the rain with nothing over them: how wet they are (0 dry .. 1 wet through, drying in the shop: game/guests/soak); a hand held over
+   * their head as they run in (0..1); shaking it off at the door, how far they're turned to and fro (-1..1), and how far down their front their hands
+   * are brushing it off (0..1; -1 not) */
+  soak?: number; cover?: number; twist?: number; brush?: number }
 
 /** the shapes, shared (the model's own, never let go); their colours three plain floats a point, as the shop's other pieces have theirs (the
  * glTF's come as four shorts a point: the room's merging of like pieces (WorldBatch) failed on the jar's, again and again) */
@@ -150,6 +174,8 @@ if (typeof window !== 'undefined') useGLTF.preload(RAINCOAT_URL)
 const HOODS = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry[]>()
 /** its ink as it comes out of their material: the figures' line's (rigidSkin's skinHull writes its colour as it is, not encoded for the screen) */
 const HOOD_INK = new THREE.Color(0.0034, 0.0018, 0.0011)
+/** (item 1929) the middle of the head inside the hood, up from the neck; and how much of the coat's picture a radian round it is */
+const HEADS_OUT_MID = 0.24, HOOD_BEADS = 0.28
 export function hoodShapes(hood: THREE.BufferGeometry, neck: THREE.Vector3, head: number): THREE.BufferGeometry[] {
   const had = HOODS.get(hood)
   if (had) return had
@@ -158,13 +184,22 @@ export function hoodShapes(hood: THREE.BufferGeometry, neck: THREE.Vector3, head
   // outside 0.6 and up. Its inside is drawn in its own shade, unlit, as its ink is: lit, its edge turned from the eye took the people's pale rim light, a
   // light grey inside to a navy coat)
   const line = (i: number) => shade.getX(i) < 0.1, inside = (i: number) => shade.getX(i) < 0.3
-  for (let i = 0; i < n; i++) { bone[i * 4] = head; weight[i * 4] = 1; paint[i * 3] = inside(i) ? 1 : 0 }
+  // (item 1929: its outside marked (-1) for the rain's beads on it, as on the coat (FolkFigure's folkMaterial), and laid flat for them: round the middle of the
+  // head from the nape forward, as wide as the coat's picture lies on the coat)
+  const uv = new Float32Array(n * 2), at = hood.attributes.position
+  for (let i = 0; i < n; i++) {
+    bone[i * 4] = head; weight[i * 4] = 1; paint[i * 3] = inside(i) ? 1 : 0
+    if (inside(i)) continue
+    paint[i * 3 + 2] = -1
+    const x = at.getX(i), y = at.getY(i) - HEADS_OUT_MID, z = at.getZ(i), out = Math.hypot(x, y) || 1, far = (Math.atan2(out, -z) * HOOD_BEADS) / out
+    uv[i * 2] = x * far; uv[i * 2 + 1] = y * far
+  }
   const c = new THREE.Color(), s = new THREE.Color()
   const shapes = COAT_COLOURS.map((coat) => {
     const g = hood.clone().translate(neck.x, neck.y, neck.z), col = new Float32Array(n * 3)
     for (let i = 0; i < n; i++) (line(i) ? c.copy(HOOD_INK) : c.set(coat.hex).multiply(s.fromBufferAttribute(shade as THREE.BufferAttribute, i))).toArray(col, i * 3)
     g.setAttribute('color', new THREE.BufferAttribute(col, 3))
-    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2))
+    g.setAttribute('uv', new THREE.BufferAttribute(uv.slice(), 2))
     g.setAttribute('skinIndex', new THREE.BufferAttribute(bone.slice(), 4))
     g.setAttribute('skinWeight', new THREE.BufferAttribute(weight.slice(), 4))
     g.setAttribute('paint', new THREE.BufferAttribute(paint.slice(), 3))

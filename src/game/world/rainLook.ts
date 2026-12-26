@@ -28,12 +28,16 @@ export const streakLit = (k: number) => mix(...STREAK.lit, k)
 /** of the streaks that come down on open ground, how many leave a splash that's seen (the rest between them), and how big one is */
 export const LAND_ODDS = 0.3, LAND_SIZE = [0.55, 1] as const satisfies Range
 export const landSize = (k: number) => mix(...LAND_SIZE, k)
-/** an open umbrella out in it: where its tip is, how far out its rim is from under it and how far down (any one frame's units) */
-export type Canopy = { x: number; y: number; z: number; r: number; drop: number }
+/** an open umbrella out in it: where its tip is, how far out its rim is from under it and how far down (any one frame's units); (item 1929) `ax`, `az`
+ * how far its shaft leans (its way up, a unit long: its x and z; none said, straight up): the staff's lie back on the shoulder, and the splashes on
+ * theirs hung over its low side and sank into its high one */
+export type Canopy = { x: number; y: number; z: number; r: number; drop: number; ax?: number; az?: number }
 /** how high its cloth is over (x, z), or null past its rim: a streak ends there, none of it on whoever's under it */
 export function canopyOver(c: Canopy, x: number, z: number): number | null {
-  const d2 = (x - c.x) ** 2 + (z - c.z) ** 2
-  return d2 < c.r * c.r ? c.y - c.drop * Math.sqrt(d2) / c.r : null
+  const ax = c.ax ?? 0, az = c.az ?? 0, ay = Math.sqrt(Math.max(0.01, 1 - ax * ax - az * az))
+  // (its rim's plane, `drop` down its shaft from the tip; over that, its dome)
+  const px = x - c.x + ax * c.drop, pz = z - c.z + az * c.drop, py = -(ax * px + az * pz) / ay, d2 = px * px + py * py + pz * pz
+  return d2 < c.r * c.r ? c.y - ay * c.drop + py + (1 - Math.sqrt(d2) / c.r) * c.drop * ay : null
 }
 /** how many drops a second run off its rim, as wet as it is (0..1: the rain's, a few seconds behind it) */
 export const RIM_DRIPS = 16
