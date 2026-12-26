@@ -5,7 +5,12 @@
  * As an ordinary electronic register works: figures typed are the entry; a department key rings the entry up (or that department's set
  * price if nothing's typed), X/TIME first makes it so many of them; CASH takes the entry as what was handed over (or exact money), shows
  * the change, opens the drawer and prints the receipt. The mode lock: OFF dead, REG selling, X the day's takings read, Z read and reset.
+ * (item 1978) It counts in the currency shown, every sum in its smallest coin (data/cash): figures typed fill up from there, as on a real one
+ * (yen and NT$ as typed; in dollars 420 is 4.20), and it's turned over into another as that's picked (recount).
  */
+import { cashFigure, unitsOf, worthOf } from '@/data/cash'
+import { currencyNow, type Currency } from '@/data/currency'
+import { yen } from '@/data/osaka'
 
 export type RegMode = 'OFF' | 'REG' | 'X' | 'Z'
 export const REG_MODES: RegMode[] = ['OFF', 'REG', 'X', 'Z']
@@ -14,14 +19,14 @@ export type RegKey =
   | 'CLEAR' | 'D1' | 'D2' | 'D3' | 'D4' | 'PLU' | 'XTIME' | 'RCPT' | 'FEED' | 'VOID' | 'RETURN' | 'CANCEL' | 'TAX' | 'CLERK'
   | 'PCTMINUS' | 'PCTPLUS' | 'NOSALE' | 'CALC' | 'RA' | 'PO' | 'CHECK' | 'CHARGE' | 'SUBTOTAL' | 'CASH'
 
-/** the department keys: what each is for, and its set price (rung up when nothing's typed) */
+/** the department keys: what each is for, and its set price in yen (rung up when nothing's typed: setPrice) */
 export const DEPTS = [
   { name: '燒烤', price: 380 },
   { name: '飲料', price: 320 },
   { name: '定食', price: 500 },
   { name: '小菜', price: 100 },
 ]
-/** price look-up codes: typed, then PLU */
+/** price look-up codes: typed, then PLU (in yen: setPrice) */
 export const PLUS: Record<number, { name: string; price: number }> = {
   1: { name: '鹽烤香魚', price: 420 },
   2: { name: '烤秋刀魚', price: 380 },
@@ -29,6 +34,8 @@ export const PLUS: Record<number, { name: string; price: number }> = {
   4: { name: '生啤酒', price: 180 },
   5: { name: '烏龍茶', price: 120 },
 }
+/** (item 1978) a set price as the register has it in `cur`: a round figure there too, to the NT$5, to the nickel */
+export const setPrice = (y: number, cur: Currency = currencyNow()) => (cur === 'JPY' ? y : Math.round(unitsOf(yen(y), cur) / 5) * 5)
 /** the consumption tax, included in the prices */
 export const TAX_RATE = 0.1
 /** the most figures the entry takes */
@@ -46,6 +53,8 @@ export interface Receipt {
   /** the receipt's number, and when it was printed */
   no: number
   at: string
+  /** the money it's in */
+  cur: Currency
 }
 export interface RegEffect {
   drawer?: boolean
@@ -57,6 +66,8 @@ export interface RegEffect {
   beep?: 'ok' | 'error'
 }
 export interface RegState {
+  /** the money it counts in */
+  cur: Currency
   mode: RegMode
   /** figures typed and not yet used */
   entry: string
@@ -90,13 +101,13 @@ export type RegTag = '' | 'ITEM' | 'ST' | 'CG' | 'QTY' | 'TIME' | 'TAX' | 'CALC'
 export const REG_TAG_TEXT: Record<RegTag, string> = { '': '', ITEM: '品項', ST: '小計', CG: '找零', QTY: '數量', TIME: '時刻', TAX: '稅',
   CALC: '計算', ERR: '錯誤', RF: '退貨', X: 'X 點檢', Z: 'Z 精算', CLERK: '店員', RCPT: '收據', RA: '入金', PO: '出金' }
 
-export const newRegister = (): RegState => ({
-  mode: 'REG', entry: '', qty: 1, refund: false, lines: [], done: false, display: '0', receiptOn: true, clerk: 1, calc: null,
+export const newRegister = (cur: Currency = currencyNow()): RegState => ({
+  cur, mode: 'REG', entry: '', qty: 1, refund: false, lines: [], done: false, display: '0', receiptOn: true, clerk: 1, calc: null,
   sales: 0, count: 0, float: 0, receiptNo: 1, drawerLocked: false, tag: '',
 })
 
-/** the figures as the displays show them: thousands commas, a minus in front */
-export const regFigure = (n: number) => (n < 0 ? '-' : '') + String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+/** a sum as the displays show it: thousands commas, a minus in front, dollars to the cent */
+export const regFigure = (n: number, cur: Currency = currencyNow()) => cashFigure(Math.round(n) || 0, cur)
 export const subtotalOf = (s: RegState) => s.lines.reduce((a, l) => a + l.amount, 0)
 /** the tax inside a tax-included amount */
 export const taxIn = (amount: number) => Math.round((amount * TAX_RATE) / (1 + TAX_RATE))
@@ -118,16 +129,33 @@ export const turnDrawerKey = (s: RegState): RegState => ({ ...s, drawerLocked: !
 export function setMode(s: RegState, mode: RegMode): RegState {
   const base = { ...s, mode, entry: '', qty: 1, refund: false, calc: null }
   if (mode === 'OFF') return { ...base, display: '', tag: '' }
-  if (mode === 'X' || mode === 'Z') return { ...base, display: regFigure(s.sales), tag: mode }
+  if (mode === 'X' || mode === 'Z') return { ...base, display: regFigure(s.sales, s.cur), tag: mode }
   const open = s.lines.length > 0 && !s.done
-  return { ...base, display: open ? regFigure(subtotalOf(s)) : '0', tag: open ? 'ST' : '' }
+  return { ...base, display: open ? regFigure(subtotalOf(s), s.cur) : '0', tag: open ? 'ST' : '' }
+}
+
+/** (item 1978) another currency shown: the sale being rung up and the day's takings and float worth the same in it, what was half typed gone */
+export function recount(s: RegState, cur: Currency = currencyNow()): RegState {
+  if (s.cur === cur) return s
+  const to = (n: number) => Math.round(unitsOf(worthOf(n, s.cur), cur))
+  const next: RegState = { ...s, cur, entry: '', calc: null, lines: s.lines.map((l) => ({ ...l, amount: to(l.amount) })), sales: to(s.sales), float: to(s.float) }
+  if (s.mode === 'OFF') return next
+  if (s.mode !== 'REG') return { ...next, display: regFigure(next.sales, cur), tag: s.mode }
+  const open = next.lines.length > 0 && !next.done
+  return { ...next, display: open ? regFigure(subtotalOf(next), cur) : '0', tag: open ? 'ST' : '' }
+}
+
+/** (item 1978) a bill's lines, in the books' NT$, as the register rings them up in `cur`: each to the smallest coin, all together the bill as it's paid */
+export function linesIn(parts: readonly number[], cur: Currency = currencyNow()): number[] {
+  let sum = 0, was = 0
+  return parts.map((p) => { sum += p; const now = unitsOf(sum, cur), n = now - was; was = now; return n })
 }
 
 /** a sale settled (by a customer at the till, or rung up by hand): its receipt, and the takings counted */
 export function settle(s: RegState, lines: RegLine[], tender: number, kind: 'CASH' | 'CHECK' | 'CHARGE', now: Date) {
   const total = lines.reduce((a, l) => a + l.amount, 0)
-  const receipt: Receipt = { kind, lines, total, tender, change: Math.max(0, tender - total), tax: taxIn(total), clerk: s.clerk, no: s.receiptNo, at: stamp(now) }
-  const state: RegState = { ...s, lines, entry: '', qty: 1, refund: false, done: true, display: regFigure(receipt.change), tag: 'CG', sales: s.sales + total,
+  const receipt: Receipt = { kind, lines, total, tender, change: Math.max(0, tender - total), tax: taxIn(total), clerk: s.clerk, no: s.receiptNo, at: stamp(now), cur: s.cur }
+  const state: RegState = { ...s, lines, entry: '', qty: 1, refund: false, done: true, display: regFigure(receipt.change, s.cur), tag: 'CG', sales: s.sales + total,
     count: s.count + 1, receiptNo: s.receiptNo + 1 }
   return { state, receipt }
 }
@@ -137,13 +165,14 @@ export function pressKey(s0: RegState, key: RegKey, now: Date = new Date()): { s
   if (s0.mode === 'OFF') return { state: s0, effect: {} }
   // (after a sale's settled, its lines stay to be seen until the next figure or item starts another)
   const s: RegState = s0.done && key !== 'FEED' && key !== 'RCPT' ? { ...s0, lines: [], done: false } : s0
+  const fig = (n: number) => regFigure(n, s.cur)
   const entryNum = s.entry === '' ? null : Number(s.entry)
   const digit = /^\d+$/.test(key)
 
   // the reports: in X or Z, CASH prints the day's takings (Z then clears them); the figures do nothing
   if (s.mode === 'X' || s.mode === 'Z') {
     if (key === 'CASH') {
-      const receipt: Receipt = { kind: s.mode, lines: [], total: s.sales, tender: 0, change: 0, tax: taxIn(s.sales), clerk: s.clerk, no: s.receiptNo, at: stamp(now) }
+      const receipt: Receipt = { kind: s.mode, lines: [], total: s.sales, tender: 0, change: 0, tax: taxIn(s.sales), clerk: s.clerk, no: s.receiptNo, at: stamp(now), cur: s.cur }
       const next: RegState = s.mode === 'Z' ? { ...s, sales: 0, count: 0, float: 0, display: '0', tag: 'Z' } : { ...s, tag: 'X' }
       return ok({ ...next, receiptNo: s.receiptNo + 1 }, { receipt })
     }
@@ -171,35 +200,35 @@ export function pressKey(s0: RegState, key: RegKey, now: Date = new Date()): { s
       return ok({ ...s, entry: '', calc: { acc, op: null }, display: regFigureCalc(acc), tag: 'CALC' })
     }
     if (key === 'CLEAR') return ok(s.entry ? { ...s, entry: '', display: regFigureCalc(c.acc), tag: 'CALC' } : { ...s, calc: { acc: 0, op: null }, display: '0', tag: 'CALC' })
-    if (key === 'CALC') return ok({ ...s, calc: null, entry: '', display: s.lines.length ? regFigure(subtotalOf(s)) : '0', tag: s.lines.length ? 'ST' : '' })
+    if (key === 'CALC') return ok({ ...s, calc: null, entry: '', display: s.lines.length ? fig(subtotalOf(s)) : '0', tag: s.lines.length ? 'ST' : '' })
     return error(s)
   }
 
   if (digit) {
     const entry = (s.entry === '0' ? '' : s.entry) + key
     if (entry.length > MAX_DIGITS) return error(s)
-    return ok({ ...s, entry, display: regFigure(Number(entry)), tag: '' })
+    return ok({ ...s, entry, display: fig(Number(entry)), tag: '' })
   }
   const ring = (label: string, price: number) => {
     const amount = price * s.qty * (s.refund ? -1 : 1)
     const lines = [...s.lines, { label: (s.refund ? '退 ' : '') + label, amount, qty: s.qty }]
-    return ok({ ...s, lines, entry: '', qty: 1, refund: false, display: regFigure(amount), tag: 'ITEM' })
+    return ok({ ...s, lines, entry: '', qty: 1, refund: false, display: fig(amount), tag: 'ITEM' })
   }
   const sub = subtotalOf(s)
   switch (key) {
     case 'DOT':
-      // (yen have no fractions)
+      // (no fractions: yen and NT$ have none, and dollars are typed to the cent)
       return error(s)
     case 'CLEAR':
-      return ok({ ...s, entry: '', qty: 1, refund: false, display: s.lines.length ? regFigure(sub) : '0', tag: s.lines.length ? 'ST' : '' })
+      return ok({ ...s, entry: '', qty: 1, refund: false, display: s.lines.length ? fig(sub) : '0', tag: s.lines.length ? 'ST' : '' })
     case 'D1': case 'D2': case 'D3': case 'D4': {
       const d = DEPTS[Number(key[1]) - 1]
-      return ring(d.name, entryNum ?? d.price)
+      return ring(d.name, entryNum ?? setPrice(d.price, s.cur))
     }
     case 'PLU': {
       const p = entryNum === null ? undefined : PLUS[entryNum]
       if (!p) return error(s)
-      return ring(p.name, p.price)
+      return ring(p.name, setPrice(p.price, s.cur))
     }
     case 'XTIME':
       if (entryNum === null) return ok({ ...s, display: clock(now), tag: 'TIME' })
@@ -211,21 +240,21 @@ export function pressKey(s0: RegState, key: RegKey, now: Date = new Date()): { s
       const pct = entryNum ?? 10
       const off = Math.round((last.amount * pct) / 100) * (key === 'PCTMINUS' ? -1 : 1)
       const lines = [...s.lines, { label: `${key === 'PCTMINUS' ? '−' : '+'}${pct}%`, amount: off, qty: 1 }]
-      return ok({ ...s, lines, entry: '', display: regFigure(off), tag: 'ITEM' })
+      return ok({ ...s, lines, entry: '', display: fig(off), tag: 'ITEM' })
     }
     case 'VOID': {
       if (!s.lines.length) return error(s)
       const lines = s.lines.slice(0, -1)
-      return ok({ ...s, lines, entry: '', display: regFigure(subtotalOf({ ...s, lines })), tag: 'ST' })
+      return ok({ ...s, lines, entry: '', display: fig(subtotalOf({ ...s, lines })), tag: 'ST' })
     }
     case 'RETURN':
       return ok({ ...s, refund: true, display: 'rF', tag: 'RF' })
     case 'CANCEL':
       return ok({ ...s, lines: [], entry: '', qty: 1, refund: false, display: '0', tag: '' })
     case 'SUBTOTAL':
-      return ok({ ...s, entry: '', display: regFigure(sub), tag: 'ST' })
+      return ok({ ...s, entry: '', display: fig(sub), tag: 'ST' })
     case 'TAX':
-      return ok({ ...s, entry: '', display: regFigure(taxIn(sub)), tag: 'TAX' })
+      return ok({ ...s, entry: '', display: fig(taxIn(sub)), tag: 'TAX' })
     case 'CASH': case 'CHECK': case 'CHARGE': {
       if (!s.lines.length) return error(s)
       const tender = key === 'CASH' && entryNum !== null ? entryNum : sub
@@ -235,14 +264,14 @@ export function pressKey(s0: RegState, key: RegKey, now: Date = new Date()): { s
     }
     case 'NOSALE': {
       if (s.lines.length) return error(s)
-      const receipt: Receipt = { kind: 'NOSALE', lines: [], total: 0, tender: 0, change: 0, tax: 0, clerk: s.clerk, no: s.receiptNo, at: stamp(now) }
+      const receipt: Receipt = { kind: 'NOSALE', lines: [], total: 0, tender: 0, change: 0, tax: 0, clerk: s.clerk, no: s.receiptNo, at: stamp(now), cur: s.cur }
       return ok({ ...s, entry: '', display: '0', tag: '', receiptNo: s.receiptNo + 1 }, { drawer: true, receipt: s.receiptOn ? receipt : undefined })
     }
     case 'RA': case 'PO': {
       if (entryNum === null || s.lines.length) return error(s)
       const amount = key === 'RA' ? entryNum : -entryNum
-      const receipt: Receipt = { kind: key, lines: [], total: amount, tender: 0, change: 0, tax: 0, clerk: s.clerk, no: s.receiptNo, at: stamp(now) }
-      return ok({ ...s, entry: '', float: s.float + amount, display: regFigure(amount), tag: key, receiptNo: s.receiptNo + 1 },
+      const receipt: Receipt = { kind: key, lines: [], total: amount, tender: 0, change: 0, tax: 0, clerk: s.clerk, no: s.receiptNo, at: stamp(now), cur: s.cur }
+      return ok({ ...s, entry: '', float: s.float + amount, display: fig(amount), tag: key, receiptNo: s.receiptNo + 1 },
         { drawer: true, receipt: s.receiptOn ? receipt : undefined })
     }
     case 'CLERK':
@@ -259,7 +288,7 @@ export function pressKey(s0: RegState, key: RegKey, now: Date = new Date()): { s
 }
 
 /** the calculator's figure: as many places as it needs, up to four */
-const regFigureCalc = (n: number) => (Number.isInteger(n) ? regFigure(n) : String(Math.round(n * 1e4) / 1e4))
+const regFigureCalc = (n: number) => (Number.isInteger(n) ? n.toLocaleString('en-US') : String(Math.round(n * 1e4) / 1e4))
 
 /** several keys in turn; the effects of all of them together (the last receipt, the drawer if any opened it) */
 export function pressKeys(s: RegState, ks: RegKey[], now: Date = new Date()) {

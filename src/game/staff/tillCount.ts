@@ -1,15 +1,18 @@
 // (item 1213, the owner's 「每日下班老闆會去把錢收起來，裡面就固定有得找的零錢數。比方10塊、5塊 均10個，諸如此類..」) The owner taking the
-// till's drawer up after closing, sat in the cashier's chair: what's over the float (game/money/till's TILL_FLOAT) in each compartment and
+// till's drawer up after closing, sat in the cashier's chair: what's over the float (game/money/till's floatOf) in each compartment and
 // cup taken out into his bank bag, and what's short of it put in from the bag, a compartment at a time, his hand going to each. Pure timing;
 // staff/Boss.tsx puts his hands, the bag and the money in his hand, guestbar/register draws the drawer and says where each compartment is.
-import { DENOMS, TILL_FLOAT, type Denom, type DrawerCash } from '@/game/money/till'
+import { isNote } from '@/data/cash'
+import type { Currency } from '@/data/currency'
+import { floatOf, kindsIn, type Denom, type DrawerCash } from '@/game/money/till'
 
-/** one compartment or cup to see to: its denomination, and how many of it come out (below nought: that many put in from the bag) */
-export type TillStep = { k: Denom; n: number }
+/** one compartment or cup to see to: its denomination (item 1978: and whose money, `note` if it's a note), and how many of it come out (below nought: that
+ * many put in from the bag) */
+export type TillStep = { k: Denom; n: number; cur: Currency; note: boolean }
 /** the compartments and cups not at the float, in the order he goes to them: the notes first, the biggest first (as they're counted), then
  * the coins, the biggest first */
-export function tillSteps(d: DrawerCash, float: Readonly<DrawerCash> = TILL_FLOAT): TillStep[] {
-  return DENOMS.filter((k) => d[k] !== float[k]).map((k) => ({ k, n: d[k] - float[k] }))
+export function tillSteps(d: DrawerCash, float: Readonly<DrawerCash> = floatOf(d.cur)): TillStep[] {
+  return kindsIn(d).filter((k) => d[k] !== float[k]).map((k) => ({ k, n: d[k] - float[k], cur: d.cur, note: isNote(k, d.cur) }))
 }
 
 /** how long each beat takes (s of the game's) */
@@ -37,7 +40,7 @@ export type TillBeat = 'reach' | 'grip' | 'lift' | 'count' | 'bag' | 'drop' | 's
 export function stepBeats(st: TillStep): [TillBeat, number][] {
   const B = TILL_BEAT
   if (st.n < 0) return [['bag', B.bag], ['pick', B.pick], ['carry', B.carry], ['put', B.put]]
-  if (st.k >= 1000) return [['reach', B.reach], ['grip', B.grip], ['lift', B.lift], ['count', countFlicks(st.n) * COUNT_FLICK], ['bag', B.bag], ['drop', B.drop]]
+  if (st.note) return [['reach', B.reach], ['grip', B.grip], ['lift', B.lift], ['count', countFlicks(st.n) * COUNT_FLICK], ['bag', B.bag], ['drop', B.drop]]
   return [['reach', B.reach], ['scoop', B.scoop], ['bag', B.bag], ['drop', B.drop]]
 }
 /** how long a compartment takes */
@@ -59,7 +62,7 @@ export function stepAt(st: TillStep, t: number): { beat: TillBeat; k: number } {
   return { beat: beats[beats.length - 1][0], k: 1 }
 }
 /** the beat in which the money changes hands at a compartment: taken hold of in it (notes), scooped up out of it (coins), put down in it */
-export const moneyBeat = (st: TillStep): TillBeat => (st.n < 0 ? 'put' : st.k >= 1000 ? 'grip' : 'scoop')
+export const moneyBeat = (st: TillStep): TillBeat => (st.n < 0 ? 'put' : st.note ? 'grip' : 'scoop')
 /** when the money leaves the drawer (or goes into it) at a compartment, s from its start: half way through that beat */
 export function moneyAt(st: TillStep) {
   const b = moneyBeat(st)

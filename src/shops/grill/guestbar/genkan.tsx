@@ -13,10 +13,13 @@ import { shrineDoor } from '@/shops/grill/sounds/shrineSound'
 import { slideDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { jingleSound } from '@/shops/grill/sounds/coinSound'
 import { CatHoard } from './catHoard'
+import { CatLockAndKey, tickLock } from './catKey'
+import { CAT_KEY } from './catKeyRun'
 import { getEdit } from '@/shops/grill/edit'
 import { SHOE_CELLS, BENCH_SEATS, nameOver, POINTER_HINT } from '@/shops/grill/bar'
 import { tick } from '@/scene/kit/speed'
 import { readShoeKey, shoeOf, SHOE_KINDS, type ShoeKind } from '@/game/guests/shoes'
+import { CHEST_DOOR, clickCatDoor, lockCat, type CatDoor } from '@/game/play/catLock'
 
 /** how much longer the way in's noren is drawn than it was made, and how much wider (kept to the doorway's width) */
 /**
@@ -671,8 +674,13 @@ export function CatStand() {
  * takes (as the slide's sound runs) */
 const CAT_DOOR_SLIDE = 0.37, CAT_DOOR_S = 0.32
 const CAT_DOOR_TITLE = '招財貓台的拉門'
-/** what's said of each (A the right one, B the left), shut and open */
-const catDoorHint = (i: number, open: boolean) => (open ? '點一下關上拉門' : i === 0 ? '點一下拉開拉門・裡面塞滿小判金幣' : '點一下拉開拉門・裡面是裝滿小判的千兩箱')
+/** what's said of each (A the right one, B the left), shut and open; (item 1979) locked, or the key at it; and of their lock */
+const catDoorHint = (i: number, open: boolean) => {
+  const r = CAT_KEY.run, at = r.do === 'come' || r.do === 'in' || r.do === 'turn' ? '正在開鎖' : r.do === 'back' || r.do === 'out' ? '正在上鎖' : r.locked ? '上鎖了・點一下用鑰匙打開' : ''
+  return at || (i === LOCK ? '點一下關門上鎖' : open ? '點一下關上拉門' : i === 0 ? '點一下拉開拉門・裡面塞滿小判金幣' : '點一下拉開拉門・裡面是藏寶箱')
+}
+/** (item 1979) the lock where they meet, as a third thing to point at */
+const LOCK = 2, LOCK_TITLE = '招財貓拉門的鎖'
 /**
  * (item 1330) The two sliding doors (引き違い戸) of the cupboard in the cats' stand's bottom step, on their own out of the stand's batch so
  * they slide and take the pointer: a click on one slides it open along its track (the right one, in the front track, across in front of
@@ -680,7 +688,10 @@ const catDoorHint = (i: number, open: boolean) => (open ? '點一下關上拉門
  * Eased off and onto its stop (its run heard, the knock as it meets the post: the staff door's and the helmet cabinet's sound), lit under the
  * pointer and what's in it named, the pointer itself left as it is: only the chest behind them changes it (item 1879, the owner's 「Hover寶箱
  * 才會觸發cursor」). Along the stand's front, never out into the way in. Behind them the cupboard's stuffed with koban
- * (item 1397, guestbar/catHoard), heard shifting as one's drawn back from them
+ * (item 1397, guestbar/catHoard), heard shifting as one's drawn back from them.
+ * (Item 1979, the owner's 「招財貓拉門需用鑰匙開」) Locked, both of them by the one lock where they meet: a click on either has the cat's key come and turn in it, and
+ * it slides once it's undone; or the key's brought to it off the owner's ring (till/TillKeyFan). Shut again, it's locked and the key goes home
+ * (game/play/catLock; guestbar/catKey draws the lock and the key)
  */
 export function CatStandDoors() {
   const gltf = useGLTF(CAT_STAND_URL) as unknown as { scene: THREE.Group }
@@ -689,6 +700,8 @@ export function CatStandDoors() {
     // (flush in the step's front, their shadow would fall in the step: not cast, two fewer draws in each map that sees them)
     r.traverse((o) => { o.castShadow = false })
     const doors = (['A', 'B'] as const).map((k) => r.getObjectByName(`CatStandDoor${k}`) ?? null)
+    // (item 1979: lit a little under the pointer, their dark wood still wood: at the whole of it a blank yellow board, the key coming to the lock lost against it)
+    for (const d of doors) if (d) d.userData.glowK = 0.07
     // (the chest one mesh and its line, seen only past a door drawn back: catHoard's)
     const chest = catStandOf(gltf.scene, 'chest')
     mergeByMaterial(chest)
@@ -698,10 +711,23 @@ export function CatStandDoors() {
     chest.userData.glowK = 0.16
     return { r, doors, chest, home: doors.map((d) => d?.position.z ?? 0) }
   }, [gltf])
-  /** each door: whether it's to be open, how far it is; the one under the pointer (-1 none) */
-  const st = useRef({ open: [false, false], k: [0, 0], hov: -1 })
-  useFrame((_, dt) => {
-    const s = st.current
+  /** each door: whether it's to be open (as their lock's run has it), how far it is; the one under the pointer (or their lock; -1 none), what's said of it, and where the
+   * eye was as the pointer last stirred on it */
+  const st = useRef({ open: [false, false], k: [0, 0], hov: -1, said: '', eye: new THREE.Vector3() })
+  useFrame(({ camera }, dt) => {
+    const s = st.current, r = CAT_KEY.run
+    tickLock(Math.min(dt, 0.1), s.k[0] === 0 && s.k[1] === 0, camera)
+    if (s.open[0] !== r.open[0] || s.open[1] !== r.open[1]) {
+      const opens = r.open[0] || r.open[1]
+      s.open[0] = r.open[0]; s.open[1] = r.open[1]
+      slideDoorSound(opens, 0.35, CAT_DOOR_S)
+      if (opens) jingleSound(CAT_KEY.there ? CAT_KEY.mouth : model.r.getWorldPosition(CAT_HEARD), 9, 0.6, 0.8)
+    }
+    // (pointed at: what's said of it as things now are, put up again only as that changes, and not once the view's gone off from under the pointer)
+    if (s.hov >= 0) {
+      const w = catDoorHint(s.hov, !!s.open[s.hov])
+      if (w !== s.said) { s.said = w; if (camera.position.distanceToSquared(s.eye) < 0.04) setTip({ title: s.hov === LOCK ? LOCK_TITLE : CAT_DOOR_TITLE, hint: w }) }
+    }
     for (let i = 0; i < 2; i++) {
       const d = model.doors[i], want = s.open[i] ? 1 : 0
       if (!d || s.k[i] === want) continue
@@ -710,25 +736,29 @@ export function CatStandDoors() {
       // (the game's z is the model's -y: the right one (A) opens toward -z, the left (B) toward +z)
       d.position.z = model.home[i] + (i === 0 ? -1 : 1) * CAT_DOOR_SLIDE * e
     }
+    CAT_KEY.pose?.(camera)
   })
-  const which = (o: THREE.Object3D | null) => { for (let q = o; q; q = q.parent) { if (q === model.doors[0]) return 0; if (q === model.doors[1]) return 1 } return -1 }
+  const which = (o: THREE.Object3D | null) => { for (let q = o; q; q = q.parent) { if (q === CAT_KEY.obj) return LOCK; if (q === model.doors[0]) return 0; if (q === model.doors[1]) return 1 } return -1 }
+  const part = (i: number) => (i === LOCK ? CAT_KEY.obj : model.doors[i])
   const point = (e: ThreeEvent<PointerEvent>) => {
     const i = which(e.object)
     if (i < 0 || getEdit().on) return
     e.stopPropagation()
     const s = st.current, was = s.hov
     if (i !== was) {
-      if (was >= 0) glowLeave(model.doors[was])
+      if (was >= 0) glowLeave(part(was))
       s.hov = i
-      glowOnly(model.doors[i])
+      glowOnly(part(i))
     }
     aimTip(e)
-    setTip({ title: CAT_DOOR_TITLE, hint: catDoorHint(i, s.open[i]) })
+    s.eye.copy(e.camera.position)
+    s.said = catDoorHint(i, !!s.open[i])
+    setTip({ title: i === LOCK ? LOCK_TITLE : CAT_DOOR_TITLE, hint: s.said })
   }
   const leave = () => {
     const s = st.current
     if (s.hov < 0) return
-    glowLeave(model.doors[s.hov])
+    glowLeave(part(s.hov))
     s.hov = -1
     setTip(null)
   }
@@ -740,17 +770,18 @@ export function CatStandDoors() {
         const i = which(e.object)
         if (i < 0 || getEdit().on) return
         e.stopPropagation()
-        const s = st.current
-        s.open[i] = !s.open[i]
-        if (s.open[i]) s.open[1 - i] = false
-        slideDoorSound(s.open[i], 0.35, CAT_DOOR_S)
-        if (s.open[i]) jingleSound(e.point, 9, 0.6, 0.8)
-        setTip({ title: CAT_DOOR_TITLE, hint: catDoorHint(i, s.open[i]) })
+        // (their lock: undone for the chest's door, or both shut and locked)
+        const r = CAT_KEY.run
+        if (i !== LOCK) clickCatDoor(r, i as CatDoor)
+        else if (r.locked) clickCatDoor(r, CHEST_DOOR)
+        else lockCat(r)
       }}
       onPointerOver={point} onPointerMove={point} onPointerOut={leave} />
+    {model.doors[0] && <CatLockAndKey on={model.doors[0]} home={model.home[0]} />}
     </>
   )
 }
+const CAT_HEARD = new THREE.Vector3()
 export const DOOR_CATS = [
   // (on the stand: x out from the wall, y the tier's top, z along it; the big white pair on the upper tier)
   // (each its own model and size, in its own colours: two big ones on top, two smaller below)

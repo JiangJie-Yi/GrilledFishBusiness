@@ -24,6 +24,7 @@ import { FpsMeter } from '@/scene/render/FpsMeter'
 import { Scene } from '@/app/Scene'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { DISHES } from '@/data/menu'
+import { treasureLuck } from '@/ui/kit/treasureStore'
 import type { ChatCore } from '@/app/core/chat'
 import type { ViewCore } from '@/app/core/view'
 import type { MoneyCore } from '@/app/core/money'
@@ -35,6 +36,7 @@ import type { ShopDayPart } from '@/app/domains/shopDay'
 import type { StaffPart } from '@/app/domains/staff'
 import type { GuestsPart } from '@/app/domains/guests'
 import type { OwnerTillPart } from '@/app/domains/ownerTill'
+import type { TreasuresPart } from '@/app/domains/treasures'
 import type { SkyPart } from '@/app/domains/sky'
 import type { NavigationPart } from '@/app/domains/navigation'
 import type { DevicePart } from '@/app/domains/device'
@@ -43,7 +45,7 @@ import type { PrepPart } from '@/app/domains/prep'
 import type { OrdersPart } from '@/app/domains/orders'
 import { Glyph } from '@/ui/art/GameIcons'
 
-export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, tastingPart, panelsPart, shopDayPart, staffPart, guestsPart, ownerTillPart, skyPart, navigationPart, devicePart, stagePart, prepPart, ordersPart }: { chatCore: ChatCore; viewCore: ViewCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; tastingPart: TastingPart; panelsPart: PanelsPart; shopDayPart: ShopDayPart; staffPart: StaffPart; guestsPart: GuestsPart; ownerTillPart: OwnerTillPart; skyPart: SkyPart; navigationPart: NavigationPart; devicePart: DevicePart; stagePart: StagePart; prepPart: PrepPart; ordersPart: OrdersPart }) {
+export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, tastingPart, panelsPart, shopDayPart, staffPart, guestsPart, ownerTillPart, treasuresPart, skyPart, navigationPart, devicePart, stagePart, prepPart, ordersPart }: { chatCore: ChatCore; viewCore: ViewCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; tastingPart: TastingPart; panelsPart: PanelsPart; shopDayPart: ShopDayPart; staffPart: StaffPart; guestsPart: GuestsPart; ownerTillPart: OwnerTillPart; treasuresPart: TreasuresPart; skyPart: SkyPart; navigationPart: NavigationPart; devicePart: DevicePart; stagePart: StagePart; prepPart: PrepPart; ordersPart: OrdersPart }) {
   const { lang, talk } = chatCore
   const { dorm, goView, resetView, view, viewMenu } = viewCore
   const { entriesOf } = moneyCore
@@ -53,7 +55,7 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
   const { editOn, hand, research } = panelsPart
   const { blessed, omikiProp } = shopDayPart
   const { chefOf } = staffPart
-  const { addVisit, guestsBy, setShopGuests } = guestsPart
+  const { guestsBy, setShopGuests } = guestsPart
   const { opened, spotOn } = ownerTillPart
   const { menuFolded, sky, theme } = skyPart
   const { onDormDrawn } = navigationPart
@@ -149,8 +151,8 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
             fire={fire} heat={heat} frame={frame} menuFolded={menuFolded} onOffFire={sceneOffFire}
             onEat={onEat} onNotice={sceneNotice}
             resetView={resetView} pins={viewMenu} view={view} onView={(v) => goView(v)} dorm={dorm} onDormDrawn={onDormDrawn} ai={ai} prep={prep} research={research} onOrder={sceneOrder} onAddCharcoal={addCharcoal} onSay={talk}
-            lang={lang} notes={notes} spotOn={spotOn && !opened[dish.id]} chefOf={chefOf} crowdOf={(id) => (staffOf(id, 'cashier').length || staffOf(id, 'manager').length ? 1 : 1.8) * (blessed ? 0.65 : 1)} blessed={blessed}
-            omiki={omikiProp} onDrink={onDrink} onWalkOut={refund} onVisit={addVisit} entriesOf={entriesOf} onOrderEntry={onOrderEntry}
+            lang={lang} notes={notes} spotOn={spotOn && !opened[dish.id]} chefOf={chefOf} crowdOf={(id) => (staffOf(id, 'cashier').length || staffOf(id, 'manager').length ? 1 : 1.8) * (blessed ? 0.65 : 1) / treasureLuck()} blessed={blessed}
+            omiki={omikiProp} onDrink={onDrink} onWalkOut={refund} onVisit={treasuresPart.onVisit} entriesOf={entriesOf} onOrderEntry={onOrderEntry}
             guestsBy={guestsBy}
             crewOf={(id) => (id === dish.id ? crewNow : [])} onGuests={setShopGuests}
             livingOf={(id) => (CANDIDATES[id] ?? []).filter((w) => hired[id]?.[w.id]?.lives).map((w) => ({ id: w.id, role: w.role, look: w.look }))}

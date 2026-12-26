@@ -62,6 +62,8 @@ export type Saved = { v: number; ledger: { revenue: number; food: number; fuel: 
   auto?: boolean; served?: { today: number; total: number }; open?: boolean
   /** (item 1480) the business day the day's tip was put off (guide's tipPut) */
   tipPut?: number | null
+  /** (item 1978) the capital it was begun with or has been brought up to (game/money/economy's CAPITAL; none: from before it was raised) */
+  capital?: number
   /** (item 1671) the save point it was written at: a new game's start or a day's end (none: an older version's, written as it went); and
    * the business days counted (game/world/shopState's SHOP.day: whose shift is on, each one's run of days) */
   why?: SaveWhy; shopDay?: number }

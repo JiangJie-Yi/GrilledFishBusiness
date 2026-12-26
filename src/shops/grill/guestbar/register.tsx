@@ -5,7 +5,7 @@ import { StaticBatch } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { CLOTH_MAT, foldedCloth } from '@/scene/props/clothShapes'
 import { newPrepNow, prepAt, PRESS_AT } from '@/game/staff/tillPrep'
-import { QUIET, QUIET_COUNT, SQUARE_BEATS, squareAt, WIPE_EDGE, wipeAt } from '@/game/staff/quietTill'
+import { QUIET, quietCount, SQUARE_BEATS, squareAt, WIPE_EDGE, wipeAt } from '@/game/staff/quietTill'
 import { RegionAtlas } from '@/scene/render/RegionAtlas'
 import { Omamori } from '@/shops/grill/decor/Omamori'
 import type { Lang } from '@/data/i18n'
@@ -28,7 +28,10 @@ import { CAT_STAND_H, scanWindow, TillBellLive, TillDeskPiece, TillMatLive } fro
 import { beep, behindBody, chime, DRAWER_FRONT, DRAWER_KEY, showKeyTip, turnKey, liftOn, rattle, RECEIPT_TEX, REGISTER, RegisterBody, RegisterDrawer, RegisterKeys, registerTag, registerText, useRegisterModel } from '@/shops/grill/till/cashRegister'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit } from '@/shops/grill/edit'
-import { changeOf, CoinPile, CoinStack, isNote, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
+import { CashModels, CashPile, useCash, useCashShape } from '@/shops/grill/till/Cash'
+import { changeShapes, CUP_MOST, cupShape, NOTE_UP, REG_CUPS, REG_WELLS, shareOf, tenderShape, WELL_MOST, wellShape } from '@/shops/grill/till/cashModel'
+import { cashName, cashText, isNote, piecesOf } from '@/data/cash'
+import { currencyNow, type Currency } from '@/data/currency'
 import { CHANGE_SLIP_STEPS, CHANGE_STEPS, newTrayNow, NOTE_STEPS, takeOut, trayAt, trayBeats, type Denom, type TrayNow } from '@/game/money/till'
 import { CARD_DONE, CARD_OK, CARD_TAP, CARRIER, cardAt, FEED_K, fedOut, invoiceOf, lastRung, newScanNow, PAY_TAP, RING_MOST, ringGo, RUNG_K, scanAt, SLIP_STEPS, takesUp, TORN_K } from '@/game/money/invoice'
 import { cashierIn, LATE_GRIPE, TILL_CASH, TILL_STATE, POINTER_HINT, tipOver, PAY_REACH, PAY_HANDS, TILL_COUNT, TILL_PREP } from '@/shops/grill/bar'
@@ -54,10 +57,11 @@ const TILL_BOXES = [['bags', '紙袋'], ['napkins', '紙巾'], ['rolls', '收銀
  * ribbon toward the cashier, all of it on the box */
 const RED_BOOK_AT = [0.41, 0.2365, 0.03] as const
 const RED_BOOK_TURN = 0.12
-/** (item 1589) where the key ring's hook is screwed into the walnut stand's left side, in the stand's own frame (the stand's at [-0.21, top,
- * -0.005] in the till's): on the side's outside face (x -0.238), a centimetre under its top board, 10 cm toward its front from its middle; the
- * keys hang clear of the marble (2.1 cm over it at their lowest) and of the stand's front corner */
-const KEY_RING_ON_STAND = [-0.238, 0.118, 0.1] as const
+/** (item 1589) where the key ring hangs by the walnut stand's left side, in the stand's own frame (the stand's at [-0.21, top, -0.005] in the
+ * till's): on a brass arm screwed to the side's outside face (x -0.238) a centimetre under its top board, 4 cm back from here and 4 cm in (blender/
+ * tillkeys.py's FOOT); the keys hang clear of the marble (2.1 cm over it at their lowest) and of the drawers as they come out. (Item 1979: it was
+ * 10 cm toward the front from the stand's middle, right on the side: behind the stand from the till's own view, never seen nor pointed at) */
+const KEY_RING_ON_STAND = [-0.278, 0.118, 0.186] as const
 
 /**
  * The till by the door (帳場): a counter of the bar's dark wood under a pale top with a rounded edge, set back on the
@@ -346,27 +350,32 @@ const REG_CABLES = {
 const REG_SC = 1.15
 const REG_AT = { x: 0.07, z: 0.058 }, DRAWER_OUT = 0.25, DRAWER_STOP = 1.03
 /**
- * The insert's layout (blender/register.py's RegInsert), in the register's own units, in the drawer's frame: the middles of the notes'
- * compartments along the back (the 2000 one holds coin rolls) and of the six coin cups along the front, their floors' heights, the cups'
- * floors' slope, and how many coins lie in each. The money in them is drawn at the till's own scale (1 / REG_SC). When the register was
+ * The insert's layout (blender/register.py's RegInsert), in the register's own units, in the drawer's frame: the middles of the four notes'
+ * compartments along the back and of the six coin cups along the front, each from the cashier's left, their floors' heights, and the cups'
+ * floors' slope (which kind's in which: till/cashModel's REG_WELLS and REG_CUPS, by the currency shown). The money in them is drawn at the
+ * till's own scale (1 / REG_SC). When the register was
  * brought down from 1.4 times its model's size these stayed in the old, 1.4 times larger units: the outer cups' coins lay outside the drawer
  * on either side and the 10000s stuck out over it (the owner: "the till's burst")
  */
-const NOTE_X: Record<Note, number> = { 10000: 0.1253, 5000: 0.0418, 1000: -0.1253 }
+const WELL_X = [0.1253, 0.0418, -0.0418, -0.1253] as const, CUP_X = [0.1392, 0.0835, 0.0278, -0.0278, -0.0835, -0.1392] as const
 const NOTE_Z = 0.067, NOTE_Y = 0.021
-const COIN_CUPS: [CoinKind, number, number][] = [[500, 0.1392, 14], [100, 0.0835, 24], [50, 0.0278, 15], [10, -0.0278, 26], [5, -0.0835, 11], [1, -0.1392, 18]]
 const COIN_Z = -0.079, COIN_Y = 0.02, COIN_TILT = -0.12
+/** (item 1978) where a note's compartment or a coin's cup is along the insert (the first of its two, a kind with two; the middle for one the drawer hasn't) */
+const placeX = (k: Denom) => {
+  const cur = currencyNow(), note = isNote(k, cur), i = (note ? REG_WELLS : REG_CUPS)[cur].indexOf(k)
+  return i < 0 ? 0 : (note ? WELL_X : CUP_X)[i]
+}
 /** a point in the insert (the drawer's frame), in the till's frame, with the drawer out as far as `open` (into `out`, or a new one) */
 const insertToTill = (ix: number, iy: number, iz: number, top: number, open: number, out = new THREE.Vector3()) =>
   out.set(REG_AT.x - ix * REG_SC, top + iy * REG_SC, REG_AT.z - iz * REG_SC + DRAWER_OUT * open)
 const smooth = (e0: number, e1: number, x: number) => THREE.MathUtils.smoothstep(x, e0, e1)
 /** (item 1503) the register's places the cashier goes to with the spare money, its drawer out as far as `open`: over its thousands, its notes' near
- * end (as the owner's hand takes them up, item 1213), and along its coin cups' floors, the 500s' end to the 1s' (made once, the frame's own numbers
+ * end (as the owner's hand takes them up, item 1213), and along its coin cups' floors, the biggest's end to the smallest's (made once, the frame's own numbers
  * put in as it's asked) */
 const REG_SPOTS = { top: 0, open: 0 }
 const SPOTS: RegisterSpots = {
-  note: (kind, out) => { insertToTill(NOTE_X[kind], NOTE_Y + 0.011, NOTE_Z, REG_SPOTS.top, REG_SPOTS.open, out); out.z += BUNDLE_NEAR; return out },
-  cups: (u, out) => insertToTill(COIN_CUPS[0][1] + (COIN_CUPS[COIN_CUPS.length - 1][1] - COIN_CUPS[0][1]) * u, COIN_Y + 0.007, COIN_Z, REG_SPOTS.top, REG_SPOTS.open, out),
+  note: (kind, out) => { insertToTill(placeX(kind), NOTE_Y + 0.011, NOTE_Z, REG_SPOTS.top, REG_SPOTS.open, out); out.z += BUNDLE_NEAR; return out },
+  cups: (u, out) => insertToTill(CUP_X[0] + (CUP_X[5] - CUP_X[0]) * u, COIN_Y + 0.007, COIN_Z, REG_SPOTS.top, REG_SPOTS.open, out),
 }
 const regSpots = (top: number, open: number) => { REG_SPOTS.top = top; REG_SPOTS.open = open; return SPOTS }
 // (item 1356: the note held out over the tray and the cashier's hands at the drawer (NOTE_HELD, DRAWER_LEFT, off TRAY_AT, the tray's old
@@ -447,8 +456,8 @@ const PREP_V = new THREE.Vector3(), PREP_W = new THREE.Vector3(), PREP_KEY = new
 // (item 1382: at x -0.204 and z -0.135 her hand went 1 to 2 mm by the pen cup's side and 3 mm by the tree's leaves, tests/e2e/_tray1382.mjs)
 const WAY_X = -0.19, WAY_Y = 0.24, WAY_NEAR_Z = 0.3, WAY_FAR_Z = -0.125, WAY_ROUND = 0.05
 const WAY_READY = [-0.2, 0.145, 0.415] as const
-/** the height its money lies at (on the ribs of its floor, 3.6 mm up) and a note's thickness there (Cash's NoteStack) */
-const TRAY_FLOOR = 0.0038, NOTE_THICK = 0.0024
+/** the height its money lies at (on the ribs of its floor, 3.6 mm up), and how high coins laid on a customer's notes stand over them */
+const TRAY_FLOOR = 0.0038, ON_NOTES = 0.0032
 /** (the cashier's other hand as she's at it: where it is as she sits idle, over the counter's top by her (on her right, before her chest),
  * her working hand going about under it and before it. On the drawer's front, out with it as it came out (item 1238's palm as it pushes it
  * home), it went 9.6 cm into her belly: out, the drawer's front comes to 1.3 cm off it; on the counter by her, between the drawer's end (x
@@ -475,14 +484,11 @@ const CHANGE_PILE = 0.004, CHANGE_HELD = 0.7
 // forward in her chair about her middle (roasting/crewWalk's SEAT_BEND), at 0.51 she went out 29 degrees, her head 20 cm out over the
 // register, tests/e2e/_trayshot1382.mjs)
 const TURN_DRAWER = 0.5, TURN_PRINTER = 0.35, LEAN_SOME = 0.06, LEAN_MORE = 0.32, LEAN_DRAWER = 0.09, LEAN_NEAR = 0.5, LEAN_FAR = 0.85, PAY_BOW = 0.14
-/** where each piece of the change lies on the tray, its own frame (x along it): the notes along its length on the customer's side (+z, its
- * lettered edge, turned to them), the coins in a row or two of up to five beside them (or in its middle, with no notes) */
-const changeNoteAt = (i: number): [number, number, number] => [0.004 * i, NOTE_THICK * i, 0.031]
-function changeCoinAt(j: number, n: number, notes: boolean): [number, number, number] {
-  const rows = n > 5 ? 2 : 1, first = Math.ceil(n / rows), row = j < first ? 0 : 1, inRow = row ? n - first : first, i = row ? j - first : j
-  const z = notes ? (rows === 1 ? -0.03 : row ? -0.048 : -0.022) : rows === 1 ? 0 : row ? -0.016 : 0.016
-  return [(i - (inRow - 1) / 2) * 0.03, 0, z]
-}
+/** (item 1978) where the change's notes and its coins lie on the tray, its own frame: along it on the customer's side (+z, its lettered edge, turned to them), and
+ * beside them (till/cashModel's changeShapes). In a hand the coins are on the notes, the two in its middle: how far each has come over to it then */
+const CHANGE_NOTES_Z = 0.031, CHANGE_COINS_Z = -0.034
+/** where the cashier turns to with a payment, of the drawer's: over its last compartment, on her right */
+const TURN_X = WELL_X[3]
 /** (the payment by the tray now; the tray's frame in the till's and its turn (its place, its scale); when the customer's note's gone into the
  * drawer, and when the cashier's laid the change) */
 const TRAY_NOW = newTrayNow()
@@ -720,7 +726,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
   }
   const cash = useRef<THREE.Group>(null)
   const tender = useRef<THREE.Group>(null)
-  const change = useRef<THREE.Group>(null)
+  const change = useRef<THREE.Group>(null), changeNotes = useRef<THREE.Group>(null), changeCoins = useRef<THREE.Group>(null)
   // (in development: the note and the change as they go about, for item 1133's probe of whose hand they're in)
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __payMoney: { tender, change } })
   // (item 1382: the money in the customer's hand put with it as their figure puts it (followHand), till the till's gone)
@@ -744,7 +750,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
   const warmFrames = useRef(0)
   /** (whether the drawer was last sent out: it rings as it's let go) */
   const sentOut = useRef(false)
-  const [pay, setPay] = useState<{ tender: Note[]; change: (Note | CoinKind)[] }>({ tender: [], change: [] })
+  const [pay, setPay] = useState<{ cur: Currency; tender: readonly Denom[]; change: readonly Denom[] }>({ cur: currencyNow(), tender: [], change: [] })
+  const money = useCash()
   // (what's in the drawer, drawn: follows TILL_CASH as customers pay in and the owner takes out)
   const [inDrawer, setInDrawer] = useState(TILL_CASH.drawer)
   const drawerSeen = useRef(TILL_CASH.drawer)
@@ -752,16 +759,18 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
   const takeCash = (e: { stopPropagation: () => void }, k: Denom) => {
     e.stopPropagation()
     if (getEdit().on || open.current < 0.5) return
+    if (!TILL_CASH.drawer[k]) return
     const r = takeOut(TILL_CASH.drawer, k)
-    if (!r.amount) return
     TILL_CASH.drawer = r.drawer
     TILL_CASH.onTake?.(r.amount)
     beep('ok')
   }
-  const cashTip = (k: Denom) => tipOver(
-    tl(lang, `${k.toLocaleString()} 円${k >= 1000 ? '鈔' : '硬幣'}`, `${k.toLocaleString()} 円${k >= 1000 ? '札' : '玉'}`, `¥${k.toLocaleString()} ${k >= 1000 ? 'notes' : 'coins'}`),
-    inDrawer[k] ? tl(lang, `點一下取出 ¥${(k * inDrawer[k]).toLocaleString()}，加進現金`, `クリックで ¥${(k * inDrawer[k]).toLocaleString()} を取り出す`, `Click to take ¥${(k * inDrawer[k]).toLocaleString()} into cash`)
+  // (item 1978: named as the currency shown names it, by its own money's worth)
+  const cashTip = (k: Denom) => {
+    const all = cashText(k * inDrawer[k], inDrawer.cur)
+    return tipOver(cashName(lang, k, inDrawer.cur), inDrawer[k] ? tl(lang, `點一下取出 ${all}，加進現金`, `クリックで ${all} を取り出す`, `Click to take ${all} into cash`)
       : tl(lang, '這格是空的', 'この仕切りは空', 'This one is empty'))
+  }
   const paySeen = useRef('')
   const led = useMemo(() => {
     const c = document.createElement('canvas')
@@ -796,9 +805,9 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     // (pointed at while shut, it comes out a hair, as if a finger's on it)
     // (item 1213: and while the owner's sat at it taking the night's money up (staff/Boss.tsx's TILL_COUNT): locked or not, it's his key)
     // (item 1238: and while the cashier's counting the day's change before the doors open (TILL_PREP))
-    // (item 1654: or once in a quiet hour, the notes and the big coins (till/paying's QUIET_TILL, game/staff/quietTill's QUIET_COUNT))
+    // (item 1654: or once in a quiet hour, the notes and the big coins (till/paying's QUIET_TILL, game/staff/quietTill's quietCount))
     const prep = TILL_PREP.on && performance.now() - TILL_PREP.at < 250
-      ? prepAt(TILL_PREP.t, PREP_NOW, QUIET_TILL.chair.q.act === 'count' ? QUIET_COUNT : undefined) : null
+      ? prepAt(TILL_PREP.t, PREP_NOW, QUIET_TILL.chair.q.act === 'count' ? quietCount() : undefined) : null
     // (item 1503: and while the cashier takes a note out of it for the spare money, and tips what she brings back from there into it)
     const want = Math.max(TILL_STATE.drawer, TILL_STATE.manual ? 1 : 0, TILL_COUNT.on ? 1 : 0, prep?.drawer ? 1 : 0, SPARE.reg, drawerHover.current ? 0.025 : 0)
     if (want > 0.5 !== sentOut.current) {
@@ -828,10 +837,10 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     }
     if (drawerSeen.current !== TILL_CASH.drawer) { drawerSeen.current = TILL_CASH.drawer; setInDrawer(TILL_CASH.drawer) }
     // (what's being paid, as notes and coins to draw: changes only with the customer)
-    const key = `${TILL_STATE.tender}|${TILL_STATE.change}`
+    const key = `${currencyNow()}|${TILL_STATE.tender}|${TILL_STATE.change}`
     if (paySeen.current !== key) {
       paySeen.current = key
-      setPay({ tender: TILL_STATE.tender ? (changeOf(TILL_STATE.tender) as Note[]) : [], change: TILL_STATE.change ? changeOf(TILL_STATE.change) : [] })
+      setPay({ cur: currencyNow(), tender: piecesOf(TILL_STATE.tender), change: piecesOf(TILL_STATE.change) })
     }
     const k = TILL_STATE.k
     // (a receipt rung up by hand at the keys: fed out over a moment, left hanging till it's torn off, a click, or a while has passed. Item 1409:
@@ -912,7 +921,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     // how far down onto the tray)
     let held: 'note' | 'change' | null = null, noteIn = -1, layT = 1
     let slipAt = k >= 1 ? 3 : 0, slipLay = 1, slipDrop = 0
-    const nTender = Math.max(1, pay.tender.length), tenderH = NOTE_THICK * nTender
+    const nTender = pay.tender.reduce((n, v) => n + (isNote(v) ? 1 : 0), 0), tenderH = NOTE_UP * Math.max(1, nTender) + (nTender < pay.tender.length ? ON_NOTES : 0)
     if (tn?.work === 'slip') {
       const t = tn.workT, S = SLIP_STEPS, mid = S.over + (S.torn - S.over) * 0.5
       // (by the slip's head; over the tray, her hand on the cashier's side of it, the slip's head on its place under her fingers)
@@ -952,7 +961,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       // (the note's place in the drawer, and the hand on the compartment's walls over it)
       // (item 1410: the drawer's places taken with it out, as it is by the time her hand's down in it: taken as far out as it was, her hand
       // set off for where the note's place is with it shut, 0.9 cm into the front of the keys as it sprang open, tests/e2e/_tray1382.mjs)
-      insertToTill(NOTE_X[pay.tender[0] ?? 1000], NOTE_Y + 0.011, NOTE_Z, top, 1, TV_R)
+      insertToTill(pay.tender.length ? placeX(pay.tender[0]) : TURN_X, NOTE_Y + 0.011, NOTE_Z, top, 1, TV_R)
       const slotHand = top + PREP_RIM.note + PREP_UNDER
       if (tn.work === 'note') {
         const S = NOTE_STEPS, mid = (S.over + S.pick) / 2
@@ -986,9 +995,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
         // (given exactly, and nothing printed: nothing to lay, the hand back by her from the drawer)
         if (!some && !paper) CASH_A.lerpVectors(TV_B, CASH_A, smooth(0, 0.4, t))
         else {
-          const cup = !some || isNote(first) ? undefined : COIN_CUPS.find(([c]) => c === first)
-          if (cup) insertToTill(cup[1], 0, COIN_Z, top, 1, TV_Q).setY(top + PREP_RIM.coin + PREP_UNDER)
-          else if (some) { insertToTill(NOTE_X[first as Note], 0, NOTE_Z, top, 1, TV_Q).setY(slotHand); TV_Q.z += SLOT_IN }
+          if (some && !isNote(first)) insertToTill(placeX(first), 0, COIN_Z, top, 1, TV_Q).setY(top + PREP_RIM.coin + PREP_UNDER)
+          else if (some) { insertToTill(placeX(first), 0, NOTE_Z, top, 1, TV_Q).setY(slotHand); TV_Q.z += SLOT_IN }
           // (item 1409: with an invoice, up out of the drawer (or off it, given exactly) to before her, met there by her other hand with the slip,
           // and carried on from there)
           MEET.set(MEET_A[0], top + MEET_A[1], MEET_A[2])
@@ -1088,6 +1096,10 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
           }
           cg.scale.setScalar(1 - (1 - CHANGE_HELD) * tn.taken)
         }
+        // (item 1978: gathered in a hand, its coins on its notes; laid out on the tray, the two side by side)
+        const both = !!changeNotes.current?.children.length && !!changeCoins.current?.children.length, g = both ? (held === 'change' ? 1 - layT : tn.taken) : 0
+        changeNotes.current?.position.set(0, 0, -CHANGE_NOTES_Z * g)
+        changeCoins.current?.position.set(0, both ? g * (NOTE_UP * pay.change.reduce((n, v) => n + (isNote(v) ? 1 : 0), 0) + 0.001) : 0, -CHANGE_COINS_Z * g)
       }
     }
     // (item 1409: their invoice: as it begins to print a slip's off the roll and its picture drawn; fed out of the register's slot or the tablet's
@@ -1227,7 +1239,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
         // was, before roasting/crewWalk turns her on in the frame; turned after her hand as it went, it was thrown 4 to 14 cm across its way,
         // into the register's side in the gap by the pen cup, tests/e2e/_tray1382.mjs)
         if (card) TV_A.lerpVectors(SPOT.screen, SPOT.printer, TURN_PRINTER).sub(SEAT_P)
-        else { onTray(0, 0, 0, TURN_AT); TV_A.lerpVectors(TURN_AT, insertToTill(NOTE_X[1000], 0, NOTE_Z, top, 1, TV_B), TURN_DRAWER).sub(SEAT_P) }
+        else { onTray(0, 0, 0, TURN_AT); TV_A.lerpVectors(TURN_AT, insertToTill(TURN_X, 0, NOTE_Z, top, 1, TV_B), TURN_DRAWER).sub(SEAT_P) }
         payTurn = base + (Math.atan2(SEAT_F.z * TV_A.x - SEAT_F.x * TV_A.z, SEAT_F.x * TV_A.x + SEAT_F.z * TV_A.z) - base) * tn.engaged
         const far = Math.max(Math.hypot(CASH_A.x - SEAT_P.x, CASH_A.z - SEAT_P.z), Math.hypot(CASH_B.x - SEAT_P.x, CASH_B.z - SEAT_P.z))
         // (less with the drawer out before her: as she put the change on the tray, her belly was 0.9 cm in its front)
@@ -1280,11 +1292,10 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     // (item 1213: the owner at the drawer after closing: where his hand goes for the compartment or cup he's at, with the drawer as far out
     // as it is (its money a little over the insert's floor, as the cashier's), where his bag's held and where the notes are counted, the world's)
     if (TILL_COUNT.on && root) {
-      const ck = TILL_COUNT.k
-      const cup = ck > 0 && ck < 1000 ? COIN_CUPS.find(([c]) => c === ck) : undefined
-      const v = ck >= 1000 ? insertToTill(NOTE_X[ck as Note] ?? 0, NOTE_Y + 0.011, NOTE_Z, top, open.current)
-        : cup ? insertToTill(cup[1], COIN_Y + 0.007, COIN_Z, top, open.current) : null
-      if (v && ck >= 1000) v.z += BUNDLE_NEAR
+      const ck = TILL_COUNT.k, note = ck > 0 && isNote(ck)
+      const v = note ? insertToTill(placeX(ck), NOTE_Y + 0.011, NOTE_Z, top, open.current)
+        : ck > 0 ? insertToTill(placeX(ck), COIN_Y + 0.007, COIN_Z, top, open.current) : null
+      if (v && note) v.z += BUNDLE_NEAR
       if (v) root.localToWorld(TILL_COUNT.at.copy(v))
       root.localToWorld(TILL_COUNT.bag.set(BAG_AT.x, top + BAG_AT.y, BAG_AT.z))
       root.localToWorld(TILL_COUNT.count.set(COUNT_AT.x, top + COUNT_AT.y, COUNT_AT.z))
@@ -1308,11 +1319,10 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
         PREP_V.y += PREP_UNDER + (1 - prep.down) * PREP_LIFT
         PREP_W.set(PREP_KEY.x + PREP_OTHER_X * 1.6, top + PREP_UNDER, PREP_PATCH_Z + 0.05)
       } else if (prep.act === 'move' || prep.act === 'count') {
-        const k = prep.k, cup = k > 0 && k < 1000 ? COIN_CUPS.find(([c]) => c === k) : undefined
-        if (k >= 1000) insertToTill(NOTE_X[k as Note] ?? 0, 0, NOTE_Z, top, open.current, PREP_V)
-        else insertToTill(cup?.[1] ?? 0, 0, COIN_Z, top, open.current, PREP_V)
-        PREP_V.y = top + (k >= 1000 ? PREP_RIM.note : PREP_RIM.coin) + PREP_UNDER + (prep.act === 'move' ? PREP_LIFT : (1 - prep.down) * PREP_LIFT * 0.6)
-        if (prep.act === 'count' && k < 1000) PREP_V.z += (prep.slide - 0.5) * PREP_SLIDE
+        const k = prep.k, note = k > 0 && isNote(k)
+        insertToTill(k > 0 ? placeX(k) : 0, 0, note ? NOTE_Z : COIN_Z, top, open.current, PREP_V)
+        PREP_V.y = top + (note ? PREP_RIM.note : PREP_RIM.coin) + PREP_UNDER + (prep.act === 'move' ? PREP_LIFT : (1 - prep.down) * PREP_LIFT * 0.6)
+        if (prep.act === 'count' && !note) PREP_V.z += (prep.slide - 0.5) * PREP_SLIDE
         insertToTill(0, PREP_FRONT_Y, PREP_FRONT_IZ, top, open.current, PREP_W)
         PREP_W.y += PREP_UNDER
         PREP_W.x = Math.max(PREP_OTHER_MIN, PREP_V.x + PREP_OTHER_X)
@@ -1376,7 +1386,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
         else if (t > QUIET.tray - SQUARE_BEATS.back) alongWay(4, (QUIET.tray - t) / SQUARE_BEATS.back, QV_A)
         else QV_A.copy(TV_C)
         root.localToWorld(qs.right.copy(QV_A))
-        if (chair) { onTray(0, 0, 0, TURN_AT); TV_A.lerpVectors(TURN_AT, insertToTill(NOTE_X[1000], 0, NOTE_Z, top, 1, TV_B), TURN_DRAWER).sub(SEAT_P) }
+        if (chair) { onTray(0, 0, 0, TURN_AT); TV_A.lerpVectors(TURN_AT, insertToTill(TURN_X, 0, NOTE_Z, top, 1, TV_B), TURN_DRAWER).sub(SEAT_P) }
         else TV_A.lerpVectors(SPOT.screen, SPOT.printer, TURN_PRINTER).sub(SEAT_P)
         const base = chair ? 0 : sp.turn * sp.turnK, far = Math.hypot(QV_A.x - SEAT_P.x, QV_A.z - SEAT_P.z)
         qs.turn = base + (Math.atan2(SEAT_F.z * TV_A.x - SEAT_F.x * TV_A.z, SEAT_F.x * TV_A.x + SEAT_F.z * TV_A.z) - base) * sq.reach
@@ -1407,15 +1417,18 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
     g.fillText(tag, 6, 9)
     led.needsUpdate = true
   })
-  const coinList = pay.change.filter((v): v is CoinKind => !isNote(v))
-  const noteList = pay.change.filter((v): v is Note => isNote(v))
+  // (item 1978: what's in the drawer, each of its compartments and cups with the kind it's for; and the change's two shapes, its notes and its coins)
+  const wells = REG_WELLS[inDrawer.cur], cups = REG_CUPS[inDrawer.cur], here = money?.cur === inDrawer.cur
+  const paid = money?.cur === pay.cur, back = paid ? pay.change.join() : ''
+  const backNotes = useCashShape(money, back, (s) => changeShapes(s, pay.change).notes), backCoins = useCashShape(money, back, (s) => changeShapes(s, pay.change).coins)
   return (
     <group position={at} rotation-y={yaw}>
+      <CashModels />
       {/* (the note the customer lays down: on the coin tray's dish) */}
       {/* (item 1503: the note the cashier takes to the spare money, and the coins she brings back) */}
       <SpareHeld />
       <group ref={tender} visible={false}>
-        {pay.tender.map((v, i) => <NoteStack key={i} kind={v} n={1} position={[i * 0.006, i * NOTE_THICK, i * 0.006]} rotation-y={0.07 * i} />)}
+        <CashPile of={paid ? pay.tender.join() : ''} make={(s) => tenderShape(s, pay.tender)} />
       </group>
       {/* (item 1409: a customer's invoice on paper; their phone and their card, held out over the till) */}
       <mesh ref={invoice} name="till-invoice" geometry={INVOICE_GEO} material={SLIP_MAT} visible={false} raycast={NO_RAY} />
@@ -1426,8 +1439,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       {/* (the change on the tray (item 1356: laid out in the tray's own frame, its group turned as the tray is): the notes along it, the coins
           in a row or two beside them) */}
       <group ref={change} visible={false}>
-        {noteList.map((v, i) => <NoteStack key={`n${i}`} kind={v} n={1} position={changeNoteAt(i)} rotation-y={i % 2 ? -0.05 : 0.05} />)}
-        {coinList.map((v, j) => <CoinStack key={`c${j}`} kind={v} n={1} position={changeCoinAt(j, coinList.length, noteList.length > 0)} />)}
+        <group ref={changeNotes}>{backNotes && <mesh geometry={backNotes} material={money!.mat} raycast={NO_RAY} receiveShadow />}</group>
+        <group ref={changeCoins}>{backCoins && <mesh geometry={backCoins} material={money!.mat} raycast={NO_RAY} receiveShadow />}</group>
       </group>
       <group position={[REG_AT.x, top, REG_AT.z]} rotation-y={Math.PI} scale={REG_SC}>
         {/* the drawer: its front panel (a lock, the label, a pull slot) and its tray behind it, in one piece that comes out; clicked, it opens */}
@@ -1455,28 +1468,28 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
           <RegisterDrawer />
           {/* (the insert: each compartment and cup where the model has it, the money in it at the till's own scale) */}
           <group ref={cash} visible={false}>
-            {/* the money in the insert (the insert itself is the model's): the notes face up in their compartments under the weights, a stray one
-                askew on top; the coins heaped loose in their cups, on their floors' slope */}
-            {/* (as many as there are, a stack's worth at most; clicked, the owner takes them) */}
-            {(Object.keys(NOTE_X).map(Number) as Note[]).map((kind, i) => {
-              const n = Math.min(inDrawer[kind], 12)
+            {/* the money in the insert (the insert itself is the model's): the notes face up in their compartments under the weights, the coins in
+                files in their cups, on their floors' slope (item 1978: till/cashModel's; the drawer's front is this frame's -z, so each is turned round) */}
+            {/* (as many as there are, a stack's worth at most; clicked, the owner takes them; a touch area over each, so even an empty one can be
+                pointed at) */}
+            {WELL_X.map((x, i) => {
+              const kind = wells[i], n = here ? Math.min(shareOf(wells, i, inDrawer[kind]), WELL_MOST) : 0
               return (
-                <group key={kind} position={[NOTE_X[kind], NOTE_Y, NOTE_Z]} onClick={(e) => takeCash(e, kind)} {...cashTip(kind)}>
-                  <group scale={1 / REG_SC}>
-                    {n > 1 && <NoteStack kind={kind} n={n - 1} rotation-y={Math.PI / 2 + (i - 1) * 0.012} />}
-                    {n > 0 && <NoteStack kind={kind} n={1} position={[0.002 * (i - 1), 0.0012 * (n - 1) + 0.001, -0.004]} rotation-y={Math.PI / 2 + 0.05 - i * 0.03} />}
-                  </group>
-                  {/* (a touch area over the compartment, so even an empty one can be pointed at) */}
+                <group key={x} position={[x, NOTE_Y, NOTE_Z]} onClick={(e) => takeCash(e, kind)} {...cashTip(kind)}>
+                  <CashPile of={n ? `${kind}|${n}` : ''} make={(s) => wellShape(s, kind, n)} scale={1 / REG_SC} rotation-y={Math.PI} />
                   <mesh visible={false} position-y={0.007}><boxGeometry args={[0.072, 0.021, 0.114]} /></mesh>
                 </group>
               )
             })}
-            {COIN_CUPS.map(([kind, x]) => (
-              <group key={kind} position={[x, COIN_Y, COIN_Z]} rotation-x={COIN_TILT} onClick={(e) => takeCash(e, kind)} {...cashTip(kind)}>
-                {inDrawer[kind] > 0 && <CoinPile kind={kind} n={Math.min(inDrawer[kind], 40)} w={0.04 * REG_SC} d={0.11 * REG_SC} seed={kind} scale={1 / REG_SC} />}
-                <mesh visible={false} position-y={0.006}><boxGeometry args={[0.044, 0.014, 0.12]} /></mesh>
-              </group>
-            ))}
+            {CUP_X.map((x, i) => {
+              const kind = cups[i], n = here ? Math.min(shareOf(cups, i, inDrawer[kind]), CUP_MOST) : 0
+              return (
+                <group key={x} position={[x, COIN_Y, COIN_Z]} rotation-x={COIN_TILT} onClick={(e) => takeCash(e, kind)} {...cashTip(kind)}>
+                  <CashPile of={n ? `${kind}|${n}` : ''} make={(s) => cupShape(s, kind, n)} scale={1 / REG_SC} rotation-y={Math.PI} />
+                  <mesh visible={false} position-y={0.006}><boxGeometry args={[0.044, 0.014, 0.12]} /></mesh>
+                </group>
+              )
+            })}
           </group>
         </group>
         {/* the keys and the mode lock */}

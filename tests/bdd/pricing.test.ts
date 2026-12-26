@@ -3,13 +3,21 @@ import { feature, scenario } from './bdd'
 import { DISHES } from '@/data/menu'
 import { suggestPrice, MENU_MAX, MENU_MIN } from '@/data/recipes'
 import { YEN, yen } from '@/data/osaka'
-import { buyAllCost, CAPITAL, costOf, goodsOf, packOf, SHOP_COST, supplierDiscount } from '@/game/money/economy'
+import { buyAllCost, CAPITAL, capitalAdded, cashInHand, costOf, goodsOf, packOf, SHOP_COST, supplierDiscount } from '@/game/money/economy'
 
 feature('成本與定價', () => {
-  scenario('開店後老闆手上有 NT$200,000', ({ given, when, then }) => {
-    given('一開始的資本', (w) => { w.cash = CAPITAL })
+  // (item 1978, the owner's 「並將創業金提升至台幣100萬」: it was NT$300,000)
+  scenario('創業金 NT$1,000,000，開店後老闆手上有 NT$900,000', ({ given, when, then }) => {
+    given('一開始的資本', (w) => { w.cash = CAPITAL; expect(w.cash).toBe(1000000) })
     when('付掉開業費用', (w) => { w.cash -= SHOP_COST })
-    then('剩下二十萬', (w) => { expect(w.cash).toBe(200000) })
+    then('剩下九十萬', (w) => { expect(w.cash).toBe(900000) })
+  })
+
+  scenario('以前 30 萬開的店接著玩：補足到 100 萬，只說一次，帳上別的都不動', ({ given, then, and }) => {
+    const books = { revenue: 45000, bought: 21000, fuel: 300, wage: 9000, setup: SHOP_COST, till: 5200, tillIn: 6000 }
+    given('舊的存檔（沒寫創業金是多少）', (w) => { w.was = 300000 - 100000 + 45000 - 21000 - 300 - 9000 - 6000 + 5200 })
+    then('手上多了 70 萬', (w) => { expect(cashInHand(books)).toBe(w.was + 700000); expect(capitalAdded(undefined)).toBe(700000) })
+    and('存過一次以後就不再說（存檔寫著 100 萬）', () => { expect(capitalAdded(CAPITAL)).toBe(0) })
   })
 
   // (item 1738: the menu's prices in yen, as an Osaka izakaya's: on a ¥10 grid; it was NT$5)

@@ -335,6 +335,16 @@ function layAlongL(g: THREE.BufferGeometry, tile: number, v: (z: number) => numb
 }
 /** the rail's rounds over its top edges (and under), up and down (of its 3 cm) and in from its faces */
 const RAIL_ROUND = 0.012, RAIL_ROUND_IN = 0.013
+/** (item 1979) the rail to set something down on: its middle, over from its counter's own toward the cook; half as deep as it is; its edges' round */
+export const RAIL = { lay: (LIP_FACES[0] + LIP_FACES[1]) / 2, half: (LIP_FACES[1] - LIP_FACES[0]) / 2, round: RAIL_ROUND_IN } as const
+/** (the same) how high it stands over the bar's top by a place (its middle on the counter's line, the bar's frame), there being `side` of it either way: 0, there's none */
+export function railBy({ mid, along, lay }: { mid: THREE.Vector3; along: THREE.Vector3; lay: THREE.Vector3 }, side: number) {
+  const lips = lipCorner() ?? [], on = (x: number) => {
+    const p = mid.clone().addScaledVector(lay, RAIL.lay).addScaledVector(along, x), a = p.dot(ALONG), l = p.dot(LAY)
+    return lips.some((r) => a > r.a0 && a < r.a1 && l > r.l0 && l < r.l1)
+  }
+  return on(-side) && on(side) ? LIP_H : 0
+}
 /** the rail round the L, grown `grow` all round (its ink): its top and bottom edges rounded right over */
 function lipRailGeometry(grow: number) {
   const sh = new THREE.Shape(lipOutline(grow - RAIL_ROUND_IN).map(([x, y]) => new THREE.Vector2(x, y)))

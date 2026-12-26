@@ -1763,7 +1763,10 @@ function FolkWarmImpl() {
 export const FolkFigure = memo(FolkFigureImpl)
 /** (item 1870) the hand on a thing taken up off a shelf, tipped over their food and put back (the shared soy, the seven spice), as their bar has it this
  * frame: how far out to it the hand is (0..1), whether it has it, how far it's tipped, where the hand goes and what they look at (the world's) */
-export type DashHand = { out: number; held: boolean; tip: number; at: THREE.Vector3; look: THREE.Vector3 }
+export type DashHand = { out: number; held: boolean; tip: number; at: THREE.Vector3; look: THREE.Vector3
+  /** (item 1979) it's in both hands (a present for the owner): the other one's place on it (the world's), how far they're bowed over it, how far their eyes are up
+   * off it at who it's for */
+  both?: { at: THREE.Vector3; bow: number; face: number } }
 const DASH_AT = new THREE.Vector3(), DASH_FROM = new THREE.Vector3()
 function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, partner, gassho, toast, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, chops, sip, sipWay, gulpK, drinkAt, heldShown, heldBy = 0, cup = false, bite, feel, chew, dash, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack, acting, reachLong }: {
   id: number; eating: boolean; walking: boolean; still?: () => boolean; /** (item 1853) whether they're up on their seat just now, read each frame: `walking` is told a drawing of the bar late */ sat?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
@@ -2598,7 +2601,8 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
           DASH_AT.copy(dashNow.look)
           fig.body.worldToLocal(DASH_AT)
           yaw = Math.min(0.75, Math.max(-0.75, Math.atan2(DASH_AT.x, DASH_AT.z))) * 0.8
-          pitch = -0.3
+          // (item 1979: up at who it's for as they say it's theirs, and down with their bow)
+          pitch = -0.3 + (dashNow.both ? 0.42 * dashNow.both.face - 0.3 * dashNow.both.bow : 0)
         }
         if (pose === 'Wipe' && wipeT >= 0 && wipeT < WIPE_REACH_MS) { yaw *= 0.2; pitch = -0.42 }
         // (item 1565: and down at their plate as they put the tissue down by it)
@@ -2828,7 +2832,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       }
       // (a sip: the right hand out to the drink on the bar, up to the mouth with it, tipped up and drunk, and down to the bar again)
       // (item 1336: the drink let down in the hand by `slip` while it's by the bar; the hand held to its place by `grip` while it's at the drink)
-      let slip = 0, grip = pose === 'Gulp' ? drinks : 0
+      let slip = 0, grip = pose === 'Gulp' ? drinks : 0, bothK = 0
       // (item 1870: the shared soy or seven spice: the hand out to it on its shelf over the bar's front edge, on it outright while it has it (it goes
       // where the bar has it, the vessel with it), and home; leant in as far as the arm falls short)
       if (dashNow) {
@@ -2836,11 +2840,21 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
         fig.body.worldToLocal(DASH_AT.copy(dashNow.at))
         const clear = walking || ground || seat !== SEAT ? -9 : (BAR_TOP - (lifted.current ?? seat)) / (fit * spec.size) + SIP_CLEAR, w = dashNow.out
         leanWant.current = Math.min(LEAN_CHOP, Math.max(0, (DASH_AT.distanceTo(SHOULDER_R) - ARM) * 0.9)) * w
-        overBar(lp, DASH_FROM.copy(lp), DASH_AT, w, clear)
+        // (item 1979: taken up off their lap, under the bar's edge: straight to it, not up over the bar and down)
+        const both = dashNow.both, way = (h: THREE.Vector3) => { if (both && DASH_AT.y < clear - SIP_CLEAR) h.lerp(DASH_AT, w); else overBar(h, DASH_FROM.copy(h), DASH_AT, w, clear) }
+        way(lp)
         lr = (-0.35 - 0.5 * dashNow.tip) * w
         grip = dashNow.held ? 1 : THREE.MathUtils.smoothstep(w, 0.97, 1)
         rp.set(0.17, 0.31, 0.36)
         rr = -0.3
+        // (and the other hand on its other side, a bow over it as it's held out)
+        if (both) {
+          fig.body.worldToLocal(DASH_AT.copy(both.at))
+          way(rp)
+          rr = lr
+          bothK = dashNow.held ? 1 : 0
+          leanWant.current = Math.max(leanWant.current, 0.2 * both.bow)
+        }
       }
       if (sipping && !souping && !dashNow) {
         const k = sipK
@@ -3141,7 +3155,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
       // (item 1870: and with the shared soy or seven spice in it, on its way over: at two or three times the game's speed it was 1 to 3 cm behind it)
       const kL = Math.max(swapK, feL, dashNow?.held ? 1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.12, 0.25) : 0, grip * (1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.03, 0.06)),
         follow(dt, tillHand ? 30 : eating || sipping || chopMove ? 24 : rb && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
-      const kR = Math.max(swapK, feR, follow(dt, souping ? 24 : rb && (rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
+      const kR = Math.max(swapK, feR, bothK * (1 - THREE.MathUtils.smoothstep(Rh.position.distanceTo(rp), 0.12, 0.25)), follow(dt, souping ? 24 : rb && (rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
       // (item 676, the owner's 「客人會穿越」: the hand on a side that's up against something as they walk by it drawn in to their side, as one does
       // squeezing past (whoever moves them says which, on their group: tuckL / tuckR); coming in by the cats' stand at the door, the passage
       // narrower than their arms, their hands went 13 to 19 cm into it)
