@@ -525,12 +525,12 @@ export const DoorRain = memo(function DoorRain() {
     // COLS.length), onto `targets`)
     // (item 1929: the wet over what stands there, and over the umbrellas (KasaFilm); the rain heard on them, and how long till it's listened to again)
     const film = new ThingFilm(THINGS.map((t) => t.on)), wet: KasaWet = { kasas: null }
-    return { streaks, drops, splashes, st, cl, dr, sp, rim, caps, heads, film, wet, patter: rainPatter(), hear: 0, overAgain: 0, looked: false, laying: THINGS.length, inv: new THREE.Matrix4(), m4: new THREE.Matrix4(), col: new THREE.Color(), sky: '', landing: COLS.length, landAgain: 0, targets: [] as THREE.Object3D[], shear: new THREE.Matrix4(), next: 0, at: new THREE.Vector3(), heel: new THREE.Vector3(), back: new THREE.Vector3() }
+    return { streaks, drops, splashes, st, cl, dr, sp, rim, caps, heads, film, wet, hear: 0, overAgain: 0, looked: false, laying: THINGS.length, inv: new THREE.Matrix4(), m4: new THREE.Matrix4(), col: new THREE.Color(), sky: '', landing: COLS.length, landAgain: 0, targets: [] as THREE.Object3D[], shear: new THREE.Matrix4(), next: 0, at: new THREE.Vector3(), heel: new THREE.Vector3(), back: new THREE.Vector3() }
   }, [])
   const group = useRef<THREE.Group>(null)
   useEffect(() => {
     warmLater(new THREE.Mesh(made.film.geometry, made.film.mesh.material))
-    return () => { made.patter.stop(); for (const m of [made.streaks, made.drops, made.splashes, made.film]) m.dispose() }
+    return () => { rainPatter.stop(); for (const m of [made.streaks, made.drops, made.splashes, made.film]) m.dispose() }
   }, [made])
   // (item 1821: a foot down out there on wet ground: no dust off it; while it rains on it (not under the eave), a ring where it came down (a
   // puddle's water has its own: ground.tsx's) and a drop or a few hopping up behind it, fanned out; less at a walk than at a run)
@@ -598,7 +598,7 @@ export const DoorRain = memo(function DoorRain() {
     streaks.visible = on
     drops.visible = on || runs || anyDrop
     splashes.visible = on || anySplash
-    if (!on) made.patter.stop()
+    if (!on) rainPatter.stop()
     if (!on && !runs && !anySplash && !anyDrop) return
     STREAK_MAT.opacity = streakLit(k)
     // (the streaks: as many shown as it's raining hard; each falling, and from the top again, somewhere new, once it's reached the ground or
@@ -685,7 +685,7 @@ export const DoorRain = memo(function DoorRain() {
       for (let j = 0; j < up; j++) { const c = caps[j]; if (c.z > EAVE.z - 0.1 || c.x < EAVE.x[0] || c.x > EAVE.x[1]) nearer('cloth', k, c.x, c.y, c.z) }
       for (let j = 0; j < out; j++) if (heads[j].on === 'vinyl') nearer('vinyl', k, heads[j].x, heads[j].y, heads[j].z)
       const through = EAR.z > DOOR_ZONE.line ? 1 : INDOORS + (BY_DOOR - INDOORS) * DOOR_OPEN.k
-      for (const q of NEAREST) made.patter.set(q.on, q.loud * through, q.loud > 0 ? heard(HEARD.set(q.x, q.y, q.z).applyMatrix4(g.matrixWorld)).pan : 0)
+      for (const q of NEAREST) rainPatter.set(q.on, q.loud * through, q.loud > 0 ? heard(HEARD.set(q.x, q.y, q.z).applyMatrix4(g.matrixWorld)).pan : 0)
     }
     for (let i = 0; i < n; i++) {
       const s = st[i]
