@@ -105,7 +105,12 @@ export type DayRecord = { day: number; revenue: number; profit: number; guests: 
   /** the day's wages, for its wages over its takings (item 210) */
   wage?: number
   /** its target for the takings and whether it was met (item 650: met days running bring more customers, game/dayGoal's goalStreak) */
-  goal?: number; made?: boolean }
+  goal?: number; made?: boolean
+  /** (item 1949) what the rest of it went on, as the owner writes it up in his book (game/money/ledgerPage): the food and the drink, the charcoal, the power and
+   * water, the rent, the platform's cut and the card company's fee together; how many were in and paid; of the food what was thrown away, and what was
+   * given back. None on a day kept before they were */
+  went?: DayCosts }
+export type DayCosts = { food: number; fuel: number; utility: number; rent: number; fees: number; hands?: number; tossed: number; refunds: number }
 /** a day's hours as it went: opened, shut, minutes past the hours' end */
 export type DayHours = { open: string; close: string; late: number }
 /** how many days the books keep */
@@ -129,6 +134,9 @@ export function addDay(days: DayRecord[], day: number, s: DaySummary, hours?: Da
   if (late !== undefined) rec.late = late
   if (overtime > 0) rec.overtime = overtime
   if (wage > 0) rec.wage = wage
+  const w = was?.went, hands = Math.max(w?.hands ?? 0, s.crew?.n ?? 0)
+  rec.went = { food: (w?.food ?? 0) + s.food, fuel: (w?.fuel ?? 0) + s.fuel, utility: (w?.utility ?? 0) + s.utility, rent: (w?.rent ?? 0) + s.rent, fees: (w?.fees ?? 0) + s.platform + s.cardFee,
+    ...(hands ? { hands } : {}), tossed: (w?.tossed ?? 0) + s.tossed, refunds: (w?.refunds ?? 0) + s.refunds }
   // (its target, and met if it was met either time it was open that day)
   if (target) { rec.goal = target.goal; rec.made = target.made || !!was?.made }
   else if (was?.goal !== undefined) { rec.goal = was.goal; rec.made = was.made }

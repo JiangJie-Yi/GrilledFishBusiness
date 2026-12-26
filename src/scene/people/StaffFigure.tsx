@@ -21,6 +21,7 @@ import { cookingSticks } from './cookingSticks'
 import { cooksKnife, KNIFE_PITCH } from './cooksKnife'
 import { pinHand, type Pin } from './pinnedHand'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
+import { goneOver, OnTread } from './tread'
 import type { Look as StaffLook, Role } from '@/data/staff'
 import { atlasModel, FIGURE_SHEET, repaintPatch } from '@/scene/render/atlasMerge'
 import { airbrush, gradientMap } from './Person3D'
@@ -1038,6 +1039,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const wash = useRef(newWash())
   /** (item 1827) what they feel, acted out (scene/people/moodPose); or its face and its colour alone, sat for a picture of it */
   const actor = useRef<Actor | null>(null), faceOnly = useContext(FaceOnly)
+  /** (item 1963) the floor going by under them where they stand, on the character viewer's stand */
+  const tread = useContext(OnTread)
   const bearing = useRef({ slump: 0, bounce: 0, hurry: 0 })
   const stepPh = useRef(0)
   const emoteWas = useRef<CrewEmote>('none')
@@ -1064,12 +1067,14 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   /** (item 1829) what their motion comes to this frame */
   const actS = useRef<CrewActing | null>(null)
   useFrame((st, delta) => {
-    const dt = tick(delta)
+    // (item 1963: walking on the viewer's stand by the stand's own time: the game's stands still in developer mode with the shop open)
+    const dt = tread?.dt || tick(delta)
     const t = (clock.current += dt)
     const o = outer.current
     if (!o) return
-    // (walking or not: by how far they've gone since the last frame)
-    const at = o.getWorldPosition(AT_NOW)
+    // (walking or not: by how far they've gone since the last frame. Item 1963: or the floor under them: on the stand they went nowhere, and stood there
+    // with the walk on)
+    const at = goneOver(o.getWorldPosition(AT_NOW), tread)
     const step = last.current ? Math.hypot(at.x - last.current.x, at.z - last.current.z) / Math.max(dt, 1e-3) : 0
     ;(last.current ??= new THREE.Vector3()).copy(at)
     pace.current += (Math.min(1, step / 0.6) - pace.current) * Math.min(1, dt * 8)
@@ -1085,10 +1090,10 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
         tall.current = (geo.boundingBox!.max.y - geo.boundingBox!.min.y) * (fig.root.getWorldScale(EMOTE_SCALE).y || 1)
       }
     }
-    // (not on the character viewer's turntable: its own little canvas, the puffs are the room's)
-    // (item 1391: nor up the stair behind the staff's door or down it, those who live upstairs: the room's floor's dust, not the stair's)
+    // (on the character viewer's turntable off its own floor (item 1963), in its own little canvas: the room's puffs are the room's)
+    // (item 1391: not up the stair behind the staff's door or down it, those who live upstairs: the room's floor's dust, not the stair's)
     const job0 = o.parent?.userData as { onStair?: boolean; stairDeep?: boolean; fade?: number } | undefined
-    if (tall.current && o.visible && !id.startsWith('viewer-') && !job0?.onStair) footDust(steps.current, at, walk, tall.current, dt, 'staff', Math.floor(stepPh.current / Math.PI), job0?.fade ?? 1)
+    if (tall.current && o.visible && (tread || !id.startsWith('viewer-')) && !job0?.onStair) footDust(steps.current, at, walk, tall.current, dt, 'staff', Math.floor(stepPh.current / Math.PI), job0?.fade ?? 1, tread?.dust)
     // (how they feel (item 381): not the character viewer's turntable, nor while they come and go through the door (faded))
     const nowMs = performance.now()
     const viewer = id.startsWith('viewer-')
@@ -1641,7 +1646,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // motion for what they're at (crewActing). Here, before a place in the world is taken into their own frame for a hand: laid on after, it took the
     // hands off what they're at. Nodded about where their work's lean bends them; their round foot kept out of the floor as they go over)
     // (where the rest of them stays as it is under their hands: sat, down at the floor, something long carried upright: what they have there's drawn from where they stand)
-    const rooted = satK > 0 || stooped || down > 0.02 || !!job0?.onStair || !!job?.stretch || !!job?.broom || !!job?.mop, dead = viewer || faceOnly || asleep || nap !== 'awake' || slack
+    const rooted = satK > 0 || stooped || down > 0.02 || !!job0?.onStair || !!job?.stretch || !!job?.broom || !!job?.mop, dead = (viewer && !(tread && walk > 0.02)) || faceOnly || asleep || nap !== 'awake' || slack
     N.said = job?.act ?? null
     N.off = dead || offDuty || (rooted && satK < 1); N.rooted = rooted; N.sat = satK >= 1
     N.walk = walk; N.step = ph / (Math.PI * 2)
@@ -1655,7 +1660,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       const has = cook || job?.rest ? undefined : job?.handsAt, long = !cook && (job?.sweep !== undefined || job?.mopping !== undefined || job?.floorWipe !== undefined), alone = has || cook ? undefined : job?.reachR
       const a = has ? fig.root.worldToLocal(CHIN_L.copy(has.left)) : long && fig.handL ? fig.handL.position : null
       const b = has ? fig.root.worldToLocal(CHIN_R.copy(has.right)) : alone ? fig.root.worldToLocal(CHIN_R.copy(alone)) : long && fig.handR ? fig.handR.position : null
-      crewFollows(K, a, b, long && !has ? 1 : has ? reachK.current : oneK.current, fig.root.matrixWorld.elements, rooted ? 0 : N.room, showing ? 0.35 : 1, dt)
+      crewFollows(K, a, b, long && !has ? 1 : has ? reachK.current : oneK.current, fig.root.matrixWorld.elements, rooted ? 0 : N.room, showing ? 0.35 : 1, dt, tread)
     }
     const act: Acting | null = acting ? acting() : N.off && !N.said && crewStill(K) ? null : crewActs(K, dt)
     if (act) {

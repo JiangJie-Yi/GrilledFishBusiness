@@ -89,6 +89,12 @@ export function inStair(door: THREE.Object3D, par: THREE.Object3D, p: THREE.Vect
 export function fromStair(door: THREE.Object3D, par: THREE.Object3D, q: THREE.Vector3, out: THREE.Vector3) {
   return par.worldToLocal(door.localToWorld(out.set(q.z + PANE, q.y, q.x)))
 }
+/** (item 1950) a point of the world's put into the stair's frame; one of the stair's out in the world */
+export function worldInStair(door: THREE.Object3D, p: THREE.Vector3, out: THREE.Vector3) {
+  door.worldToLocal(W.copy(p))
+  return out.set(W.z, W.y, W.x - PANE)
+}
+export const stairInWorld = (door: THREE.Object3D, x: number, y: number, z: number, out: THREE.Vector3) => door.localToWorld(out.set(z + PANE, y, x))
 /** the way on from behind the door (`doorIn`, `par`'s frame, on the floor behind its pane) up the stair, through the opening at its top and
  * on past its wall (stairUp), `par`'s frame; the first point (behind the door) left off, it's the way's already. `halfW`: half the doorway */
 export function stairWayUp(door: THREE.Object3D, par: THREE.Object3D, doorIn: THREE.Vector3, halfW: number) {

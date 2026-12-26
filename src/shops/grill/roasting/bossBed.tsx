@@ -9,16 +9,17 @@ import { inkModel, isInk } from '@/scene/render/inkHull'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import type { Lang } from '@/data/i18n'
 import { Boss } from '@/shops/grill/staff/Boss'
-import { OWNER_WAY, floorHands, ownerTurn, ownerWay } from '@/shops/grill/staff/ownerWay'
+import { OWNER_WAY, floorHands, nearInKitchen, ownerTurn, ownerWay } from '@/shops/grill/staff/ownerWay'
 import { getEdit, subscribeEdit } from '@/shops/grill/edit'
 import { Movable } from '@/shops/grill/editor/Movable'
-import { kitchenOf, aisleCornerOf, aisleOf, FIGURES, KITCHEN_ROUTE, ALONG, staffWayOut, inKitchen, BAR_GATES, gateOf, inGenkan, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, KITCHEN_DROP, LAY, roomOf, type Counter,
+import { kitchenOf, aisleCornerOf, aisleOf, FIGURES, KITCHEN_ROUTE, ALONG, staffWayOut, inKitchen, BAR_GATES, gateOf, inGenkan, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, FIRE_SHIFT, ROAST_OFFSET, KITCHEN_DROP, LAY, roomOf, type Counter,
   doorAt, doorOf, DOOR_LANE, genkanY, storeOf } from '@/shops/grill/bar'
 import { measureWall, type WallKeep } from '@/shops/grill/guestbar/aisle'
 import { skirtWall, threadPost } from '@/game/staff/roomyWay'
 import { whenWarm } from '@/scene/render/Prewarm'
 import { fromBar, toBar, floorAt, CHEF_AT, CHEF_YAW, BOSS_SCALE, BOSS_AISLE, BOSS_WALK, BOSS_ASIDE, HEARTH_ZONES } from './kitchen'
 import { WALK_IJ } from './hearthGuard'
+import { takenBy } from '@/game/staff/keptOff'
 import { roundClear } from '@/game/staff/roundClear'
 import { BED, doorStepY, soleUp } from '@/game/staff/doorSteps'
 import { FOLD_BACK } from '@/game/staff/futonBow'
@@ -32,6 +33,10 @@ import { CASHIER_TURN, counterStand } from './crew'
  * it folded away before they're down again); and his way there from his fire, as his cooks who live upstairs go to the door: across the
  * kitchen to the gate, out, along the aisle to its corner, to before the futon's foot and onto it. In the grill's frame (this group's).
  */
+/** how wide the floor maps' squares are (the world's) */
+const MAP_CELL = 0.05
+/** (item 1950) scratch: a place asked about, the world's and the bar's (BOSS_BED.near) */
+const NEAR_W = new THREE.Vector3(), NEAR_B = new THREE.Vector3()
 /**
  * The floor round a spot, as the owner's futon sees it (item 537, the owner's 「老闆這邊睡會穿模型，找一個不會穿模型的地方睡。」: laid between
  * the barrel and the rice sacks it ran over the sacks under its head, the potted willow's boughs over its pillow and the sake barrels by its
@@ -62,7 +67,7 @@ function* floorMapSteps(meshes: THREE.Mesh[], g: THREE.Object3D, c0: THREE.Vecto
   const c = GRILL_COUNTERS[0]
   const dirOf = (d: THREE.Vector3) => { const o = g.localToWorld(fromBar(c.at.clone())), t = g.localToWorld(fromBar(c.at.clone().add(d))); return t.sub(o).setY(0).normalize() }
   const U = dirOf(c.along), V = dirOf(c.lay)
-  const CELL = 0.05, N = Math.round((2 * R) / CELL)
+  const CELL = MAP_CELL, N = Math.round((2 * R) / CELL)
   const occ = new Uint8Array(N * N)
   // (each square's mesh, its place in `meshes` one on; the one being looked into now)
   const own = owners ? new Int32Array(N * N) : null
@@ -827,6 +832,23 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       const d = WALK_IJ.copy(w).sub(walk!.o), u = d.dot(f.U), v = d.dot(f.V)
       return roundClear(f.taken, u, v, r) && f.inRoom(w) && !inGenkan(GRILL_COUNTERS, toBar(g.worldToLocal(WALK_IJ.copy(w))))
     }
+    // (item 1950: what's by him there: in the kitchen of what stands on its floor for him (staff/ownerWay's), out in the room on the map)
+    const kr = kitchenOf(GRILL_COUNTERS)
+    BOSS_BED.near = (x, z, r, out) => {
+      const f = walk?.f, g = ref.current, c = GRILL_COUNTERS[0]
+      if (!f || !g) return 0
+      // (kitchen's toBar, with nothing made)
+      const b = g.worldToLocal(NEAR_B.set(x, 0, z)).add(FIRE_SHIFT).sub(ROAST_OFFSET).divideScalar(GRILL_SCALE)
+      const bx = b.x - c.at.x, bz = b.z - c.at.z, al = bx * c.along.x + bz * c.along.z, ly = bx * c.lay.x + bz * c.lay.z
+      const inside = al > kr.along[0] && al < kr.along[1] && ly > kr.lay[0] && ly < kr.lay[1], d = NEAR_W.set(x, 0, z).sub(walk!.o)
+      const n = inside ? nearInKitchen(b, r / GRILL_SCALE, out) : takenBy(f.taken, d.x * f.U.x + d.z * f.U.z, d.x * f.V.x + d.z * f.V.z, r, MAP_CELL, -f.R, out)
+      for (let k = 0; k < n; k++) {
+        const o = out[k], u = o.x, v = o.z
+        if (inside) o.d *= GRILL_SCALE
+        o.x = f.U.x * u + f.V.x * v; o.z = f.U.z * u + f.V.z * v
+      }
+      return n
+    }
     // (item 1476: whether something stands there at his hands' height: on the map of that band once it's made (the same middle, the same
     // squares), the shop's floor map till then)
     BOSS_BED.handsTaken = (w, half) => {
@@ -1196,7 +1218,7 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
       else OWNER_WAY.hands = null
       return path ? [fromGrill.clone(), ...path.slice(1).map(onFloor)] : null
     }
-    return () => { BOSS_BED.way = null; BOSS_BED.frame = null; BOSS_BED.drop = null; BOSS_BED.home = null; BOSS_BED.clear = null; BOSS_BED.taken = null; BOSS_BED.round = null; BOSS_BED.handsTaken = null; BOSS_BED.route = null; BOSS_BED.till = null; BOSS_BED.cat = null; BOSS_BED.store = null; unsub(); unwarm(); mapJob++; cancelAnimationFrame(mapRaf); window.clearTimeout(mapLater); FLOOR_CHECK.inSomething = null; FLOOR_CHECK.pieceAt = null; if (import.meta.env.DEV) Object.assign(FLOOR_CHECK, { meshAt: null }) }
+    return () => { BOSS_BED.way = null; BOSS_BED.frame = null; BOSS_BED.drop = null; BOSS_BED.home = null; BOSS_BED.clear = null; BOSS_BED.taken = null; BOSS_BED.round = null; BOSS_BED.near = null; BOSS_BED.handsTaken = null; BOSS_BED.route = null; BOSS_BED.till = null; BOSS_BED.cat = null; BOSS_BED.store = null; unsub(); unwarm(); mapJob++; cancelAnimationFrame(mapRaf); window.clearTimeout(mapLater); FLOOR_CHECK.inSomething = null; FLOOR_CHECK.pieceAt = null; if (import.meta.env.DEV) Object.assign(FLOOR_CHECK, { meshAt: null }) }
   }, [scene])
   return <group ref={ref} />
 })
