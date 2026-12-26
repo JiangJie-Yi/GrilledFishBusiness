@@ -1,5 +1,5 @@
 import { backFromTill, TILL_CALLS, TILL_COOK, TILL_FLOOR, TILL_LEFT, toTheTill } from '@/game/staff/tillHelp'
-import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S, prepSeconds, putBy, stationOf } from '@/game/kitchen/station'
+import { batchSeconds, finishS, kitchenBatch, leftToCook, LOAD_S, prepSeconds, putBy, stationOf } from '@/game/kitchen/station'
 import { nerveBy, servedBy, steadyNow, STRAIN } from '@/game/staff/nerve'
 import { ASK_CARRIER, CARRIER_NO, CARRIER_YES, CLOSE_ASK, ITADAKI, KANPAI, PAY_GO, PAY_THANKS, SEE_OFF, SEE_OFF_SHORT, SERVE, SERVE_CURT, SERVE_WARM, SIDE_BOTH, SIDE_RICE, SIDE_SOUP, TILL_CALL, TILL_MONEY } from '@/data/talkLines'
 import { pickNow, sayNow } from './staff/talkNow'
@@ -485,7 +485,7 @@ const runnerHolds = () => {
   return false
 }
 /** (item 1525) a dish left at its station to cook by itself come to its end (item 1006), for him to see to (no new function each frame) */
-const atItsEnd = (l: { t: number; of: number }) => l.t >= l.of - FINISH_S
+const atItsEnd = (l: { id: string; t: number; of: number }) => l.t >= l.of - finishS(l.id)
 /** and that, or the fire calling for him: his own work in the kitchen with no other cook in */
 const fireCalls = () => (!!FIRE_TEND.want && !FIRE_TEND.done) || KITCHEN.left.some(atItsEnd)
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __kitchenThrough: KITCHEN_THROUGH })
@@ -9056,12 +9056,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1133, its third batch: keeping back behind no one yet this frame (followHold, as they walk))
       const plGoing = staffGoing.current.get(PLATER_KEY)
       if (plGoing) plGoing.behind = -1
-      // (item 1006: what's left at a station cooking by itself goes on at the game's pace, not his, to where he's to see to it (FINISH_S
+      // (item 1006: what's left at a station cooking by itself goes on at the game's pace, not his, to where he's to see to it (finishS
       // short of its end: the fryer's basket lifted on its timer, the fries draining on the rack, the soup kept at the simmer); the shop
       // shut, it's put by)
       if (SHOP.leaving && KITCHEN.left.length) KITCHEN.left = []
       // (item 1842: at its end at once with nobody waiting on it any more, as at his hands (below))
-      for (const l of KITCHEN.left) l.t = dishWanted(l) ? Math.min(l.of - FINISH_S, l.t + step) : l.of - FINISH_S
+      for (const l of KITCHEN.left) l.t = dishWanted(l) ? Math.min(l.of - finishS(l.id), l.t + step) : l.of - finishS(l.id)
       // (the cooker cooking, by the game's clock; cooked, full and keeping warm, said in the kitchen's log (the owner's))
       {
         const r = kamaTick(RICE.kama, step)
@@ -9215,7 +9215,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
        * at its end, the plating place running low, a tokkuri asked for SAKE_FIRST ago (what he'd see to before them back at his place) */
       const platerPressed = () => {
         if (FIRE_TEND.want && !FIRE_TEND.done) return true
-        if (KITCHEN.left.some((l) => l.t >= l.of - FINISH_S)) return true
+        if (KITCHEN.left.some(atItsEnd)) return true
         if (platerGoes(PLATING.stock, PLATING.coming, PLATE_RACK.n + LOW_RACK.n)) return true
         const mNow = minutesNow()
         return !sakeJob.current && sakeOverdue(SAKE.want.map((g) => (guestSeat(g) >= 0 ? mNow - (SAKE_MIN.get(g) ?? mNow) : -1)))
@@ -9400,11 +9400,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               // (called out: the fire wanting coal (item 324))
               if (plater) crewCall(lang, 'coal', plater.id)
             } else { const near = dipFrom(); if (near) stepTo(near, 'toBucket'); else setOff(reachOf(bucketAt()), 'toBucket') }
-          } else if (!kitchenJob.current && KITCHEN.left.some((l) => l.t >= l.of - FINISH_S)) {
+          } else if (!kitchenJob.current && KITCHEN.left.some(atItsEnd)) {
             // (item 1006: a dish left at its station to cook by itself, at its end: back to it to see to it and take it out, before all but
             // the fire (the fries or the soup kept from going over))
             theirs = false
-            const k = KITCHEN.left.findIndex((l) => l.t >= l.of - FINISH_S)
+            const k = KITCHEN.left.findIndex(atItsEnd)
             const l = KITCHEN.left.splice(k, 1)[0]
             kitchenJob.current = { guest: l.guest, seat: l.seat, id: l.id, station: l.station, of: l.of, row: l.row, more: l.more, back: true, t0: l.t, takeout: l.takeout, from: l }
             pl.pos.copy(home())
@@ -9661,13 +9661,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const j = kitchenJob.current
         pl.phase = 'cookStation'
         // (item 1006: back to one left cooking: on from how far it's got, to see to its end)
-        if (j?.back) pl.t = Math.max(j.t0 ?? 0, j.of - FINISH_S)
+        if (j?.back) pl.t = Math.max(j.t0 ?? 0, j.of - finishS(j.id))
         if (j) faceTo(j.station === 'board' ? inBar('prep-board', pl.pos) : inBar(`${j.station}-top`, pl.pos))
       })
       else if (pl.phase === 'cookStation') {
         const j = kitchenJob.current
         if (!j) { KITCHEN.cooking = null; setOff(home(), 'home') }
-        else if (!j.back && leftToCook(j.id) && pl.t >= LOAD_S && pl.t < j.of - FINISH_S && dishWanted(j)) {
+        else if (!j.back && leftToCook(j.id) && pl.t >= LOAD_S && pl.t < j.of - finishS(j.id) && dishWanted(j)) {
           // (item 1006: in, and left to cook by itself (the basket on its timer, the pot coming to the simmer): back to his other work, and
           // to it again at its end)
           KITCHEN.left.push({ guest: j.guest, seat: j.seat, id: j.id, station: j.station, of: j.of, t: pl.t, row: j.row, more: j.more, takeout: j.takeout })

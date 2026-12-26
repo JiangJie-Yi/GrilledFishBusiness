@@ -15,9 +15,9 @@ export type Cooking = { id: string; t: number; of: number }
 /** the frying pan's handle turned out toward the cook's left front (out to the left it lay over the rice cooker) */
 export const PAN_TURN = 1.31
 /** where each is with nobody at it, as Stove.tsx has them in the scene: on the burner; the little pot's place beside it; the square pan's on its hook (its turn, and how
- * much larger it's drawn there than on the burner); the fryer's basket in its well */
+ * much larger it's drawn there than on the burner); the fryer's two baskets hung on their bar, the left one and the right (item 1971: one for chips, one for what's in batter) */
 export const PLACES = {
-  burner: new THREE.Vector3(-0.05, 0.048, -0.006), pot: new THREE.Vector3(-0.223, 0, -0.237), basket: new THREE.Vector3(0, -0.009, 0.03),
+  burner: new THREE.Vector3(-0.05, 0.048, -0.006), pot: new THREE.Vector3(-0.223, 0, -0.237), baskets: [new THREE.Vector3(-0.0517, -0.005, -0.0155), new THREE.Vector3(0.0803, -0.005, -0.0155)],
   hook: new THREE.Vector3(0.155, 0.141, -0.295), hung: new THREE.Quaternion(), hungSize: 1,
 }
 /** the frying pan stood out of the way of another, on the counter between the stove and him, its handle toward him */
@@ -26,11 +26,11 @@ const ASIDE = new THREE.Vector3(0.02, 0.003, 0.36), ASIDE_TURN = 0.8
 const GRIP: Record<Pan, THREE.Vector3> = { fry: new THREE.Vector3(-0.245, 0.07, 0), square: new THREE.Vector3(0, 0.066, 0.24), pot: new THREE.Vector3(-0.2, 0.072, 0) }
 /** (item 1970) how far out its bottom's edge is from its middle: what rests on the gas ring's claws as it's tipped */
 const FOOT: Record<Pan, number> = { fry: 0.1, square: 0.09, pot: 0.072 }
-const BASKET_GRIP = new THREE.Vector3(0, 0.15, 0.24)
-/** how far the basket's let down into the oil; carried out over the rack beside it, how far to the side and up, and how far it's tipped there (radians) */
-const BASKET_DROP = 0.085, OVER_RACK = { x: 0.21, y: 0.075, tip: 1.9 }
+const BASKET_GRIP = new THREE.Vector3(0, 0.15, 0.285)
 /** the draining rack's middle (blender/fryer.py: RX, RACK_Y) */
-export const RACK_AT = new THREE.Vector3(0.29, 0.052, 0)
+export const RACK_AT = new THREE.Vector3(0.3023, 0.052, 0)
+/** how far a basket's let down into the oil, and drawn forward off its hooks; carried out over the rack, where its handle is across it there, how far up, and how far it's tipped (radians) */
+const BASKET_DROP = 0.078, OFF_HOOKS = 0.014, OVER_RACK = { x: RACK_AT.x - 0.06, y: 0.07, tip: 1.9 }
 
 const UP = new THREE.Vector3(0, 1, 0), OUT = new THREE.Vector3(0, 0, 1)
 const G = new THREE.Vector3(), D = new THREE.Vector3(), AXIS = new THREE.Vector3(), R = new THREE.Quaternion(), T = new THREE.Quaternion()
@@ -73,14 +73,24 @@ export function foodIn(p: PanAt, lift: number, panPos: THREE.Vector3, panQ: THRE
 
 /** the basket held so (`b`), in the fryer's frame, as a pan is */
 export function basketPlace(b: BasketAt, pos: THREE.Vector3, q: THREE.Quaternion, hand: THREE.Vector3) {
+  const home = PLACES.baskets[b.side > 0 ? 1 : 0]
   q.setFromAxisAngle(OUT, -OVER_RACK.tip * soft((b.over - 0.45) / 0.55))
-  hand.copy(PLACES.basket).add(BASKET_GRIP)
-  hand.x += OVER_RACK.x * b.over
+  hand.copy(home).add(BASKET_GRIP)
+  hand.x += (OVER_RACK.x - home.x) * b.over + b.jog
   hand.y += b.up + OVER_RACK.y * b.over - BASKET_DROP * b.down
+  hand.z += OFF_HOOKS * b.off
   pos.copy(hand).sub(G.copy(BASKET_GRIP).applyQuaternion(q))
 }
-/** what was in it on its way out of it onto the rack */
-export const ontoRack = (b: BasketAt, pos: THREE.Vector3) => { const k = soft(b.out); return pos.set(RACK_AT.x - 0.07 * (1 - k), RACK_AT.y + 0.13 * (1 - k), RACK_AT.z + 0.03 * (1 - k)) }
+/** (item 1971) how much smaller what's fried lies in a basket than spread out on the rack; how far over the basket's floor */
+const HEAPED = new THREE.Vector3(0.66, 0.74, 1), SPREAD_OUT = new THREE.Vector3(1, 1, 1), FLOOR_UP = 0.004, LEVEL = new THREE.Quaternion()
+/** what's in it: in the oil with it, up with it, and tipped out of it onto the rack, where it lies till it's plated (`at`, `turn`: the basket's, basketPlace's) */
+export function friedAt(b: BasketAt, at: THREE.Vector3, turn: THREE.Quaternion, food: THREE.Object3D) {
+  const k = soft(b.out)
+  food.position.set(0, FLOOR_UP, 0).applyQuaternion(turn).add(at).lerp(RACK_AT, k)
+  food.position.y += 0.04 * Math.sin(Math.PI * k)
+  food.quaternion.copy(turn).slerp(LEVEL, k)
+  food.scale.lerpVectors(HEAPED, SPREAD_OUT, k)
+}
 
 /** the pans now: which he has over the burner (null: none's in use), how it's held, and the frying pan stood by for another, or back on the burner */
 export const PANS = { ware: null as Pan | null, held: newPan(), by: newPan(), /** whether the frying pan stood by already as what's on was begun */ wasBy: false }
@@ -112,12 +122,19 @@ export function pansLeft() {
   PANS.ware = null
 }
 
-/** the fryer's basket now, by what's on in it (`ck`) */
+/** the fryer's basket in use now, by what's on in it (`ck`): the chips' the left one, what's in batter the right one's (item 1971) */
 export const BASKET = newBasket()
-export const basketNow = (ck: Cooking | null): BasketAt => (ck ? basketAt(ck.t, ck.of, BASKET) : BASKET)
-/** ... and hung back with nobody at it, a frame of it */
-export function basketLeft() {
-  BASKET.out = 0
-  BASKET.down = back(BASKET.down); BASKET.up = back(BASKET.up); BASKET.over = back(BASKET.over)
+export function basketNow(ck: Cooking | null): BasketAt {
+  if (!ck) return BASKET
+  BASKET.side = ck.id === 'Fries' ? -1 : 1
+  return basketAt(ck.t, ck.of, BASKET)
 }
+/** ... and hung back with nobody at it, a frame of it (off its hooks till it's up to them) */
+export function basketLeft() {
+  BASKET.out = BASKET.jog = 0
+  BASKET.down = back(BASKET.down); BASKET.up = back(BASKET.up); BASKET.over = back(BASKET.over)
+  if (BASKET.down < 0.02) BASKET.off = back(BASKET.off)
+}
+/** whether it's hung up, nothing going on with it */
+export const basketHung = (b: BasketAt) => !(b.down || b.up || b.over || b.off || b.jog)
 const back = (k: number) => (Math.abs(k) < 0.004 ? 0 : k * 0.86)
