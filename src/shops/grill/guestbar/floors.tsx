@@ -815,15 +815,16 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   // (item 1548: the bed and the earth's square as the ground lays them (guestbar/ground's streetGround): the bed on past the door's bamboo's
   // pot, the pot on the gravel; the earth as far past the curb or the plinth on every side. The side strip's line on the pot's side kept
   // past the bed's curb at that end (it was past the pot, standing on the earth there))
-  // (item 1976: the bins in the yard behind now: what a cat comes by to sniff at in this corner is the stones and the nandina there; its lids to jump up
-  // onto are on the yard's own street (catYard: game/world/yardCats))
+  // (item 1976: the bins in the yard behind now: what a cat comes by to sniff at in this corner is the stones and the nandina there (`sniffZ`: its forepaws out past where
+  // the ground's eased up to the curb's top (CURB_EASE): 0.1 out, one on that, the other three stood 2 cm up in the air); its lids to jump up onto are on the yard's own
+  // street (catYard: game/world/yardCats))
   const { catStreet, catStone, catBed } = useMemo(() => {
     const P = STREET_PLAN
     const { bed: gravel, sq } = ground
     const curbZ = gravel[3] + P.curbW, edgeZ = sq[3]
     const x0 = sq[0], x1 = sq[2]
     const street: CatStreet = { laneZ: (curbZ + edgeZ) / 2, curbZ, sideX: [x0 + 0.13, Math.max(x1 - 0.13, gravel[2] + P.curbW + 0.07)], backZ: a1 - 1.3, round: 0.2,
-      door: [-gl, -l0], bins: [gravel[0] + 0.1, gravel[0] + 0.85], sniffZ: curbZ + 0.1,
+      door: [-gl, -l0], bins: [gravel[0] + 0.1, gravel[0] + 0.85], sniffZ: curbZ + 0.14,
       lid: null, front: a1, doorWay: doorAt(counters, DOOR_LANE.x, 0).sub(c.at).dot(new THREE.Vector3(c.along.z, 0, -c.along.x).normalize()) }
     const { gTop, rise } = genkanLevels(D, baseDrop)
     const steps: CatSteps = { x: [-gl + 0.002, -l0 - 0.002], back: a1 + 0.0135, mid: a1 + STEP_GO, foot: a1 + 2 * STEP_GO,
