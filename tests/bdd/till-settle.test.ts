@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { autoSweep, drawerTotal, floatOf, kindsIn, openingFloat, payCash, settleTill, tillSettled, type DrawerCash } from '@/game/money/till'
-import { CASH, isNote } from '@/data/cash'
+import { CASH } from '@/data/cash'
 import { CURRENCIES } from '@/data/currency'
 
 // (item 1213, the owner's 「每日下班老闆會去把錢收起來，裡面就固定有得找的零錢數。比方10塊、5塊 均10個，諸如此類..」)

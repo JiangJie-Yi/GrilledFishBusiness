@@ -82,8 +82,12 @@ export function readCash(cur: Currency, scene: THREE.Object3D): CashSet {
 /** the money's material: the coins struck metal, the notes paper, as its pictures say which is which; one program for all three currencies */
 function moneyMat(src: THREE.MeshStandardMaterial | null) {
   const m = new THREE.MeshStandardMaterial({ map: src?.map ?? null, normalMap: src?.normalMap ?? null, roughnessMap: src?.roughnessMap ?? null, metalnessMap: src?.metalnessMap ?? null,
-    roughness: 1, metalness: 1, vertexColors: true, envMapIntensity: 1 })
+    // (a good deal rougher than the pictures have it, as coins long in use: at their own polish the silver ones, face up under the lamp, were all glare, their
+    // figures lost in it)
+    roughness: 1.8, metalness: 1, vertexColors: true, envMapIntensity: 1 })
   m.name = 'Cash'
+  // (lit a third as much as most under the pointer: what each is has to be read there)
+  m.userData.glowK = 0.3
   // (the file's bumps count up its picture, and it has no tangents: as three's own loader turns them for such)
   m.normalScale.set(1, -1)
   // (its figures a few pixels high in the drawers: kept as fine as they're drawn, whatever the machine's cap)
@@ -242,7 +246,8 @@ export function cupShape(set: CashSet, v: number, n: number): THREE.BufferGeomet
       const x = (f - (files - 1) / 2) * wide + (jog(v + f, i) - 0.5) * (wide - 2 * r) * 0.7, z = near - i * step
       // (the last lies nearly flat, none behind it to lie on)
       const a = i === m - 1 ? tip * 0.35 : tip
-      s.add(tile, lying(x, r * Math.sin(a), z, (jog(v + f, i + 50) - 0.5) * 0.9, a))
+      // (a touch darker, down in their cup: in full light the silver ones were white)
+      s.add(tile, lying(x, r * Math.sin(a), z, (jog(v + f, i + 50) - 0.5) * 0.9, a), 1, 0.86)
     }
   }
   return s.shape()

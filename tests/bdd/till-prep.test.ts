@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { floatOf, kindsIn, type DrawerCash } from '@/game/money/till'
+import { floatOf, type DrawerCash } from '@/game/money/till'
 import { CASH, isNote } from '@/data/cash'
 import { CURRENCIES } from '@/data/currency'
 import { PREP_BEAT, PRESS_AT, countLen, newPrepNow, prepAt, prepOrder, type PrepNow } from '@/game/staff/tillPrep'
