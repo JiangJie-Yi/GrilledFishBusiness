@@ -45,7 +45,7 @@ import { tick } from '@/scene/kit/speed'
 import { onWay } from './walking'
 import { lipOf } from '@/scene/kit/lidLip'
 import { CARRY_AT, DUMP, DUMP_IN, LET_DOWN, LET_GO, ONE_AT, OUT_AT, PUT_IN, SIDE_AT, TAKE_BACK, TAKE_OUT, bagSqueeze, beatAt, capOf, carrySwing, crushOf,
-  dropTime, dumpStep, ease as easeK, endOf, fitRound, holdAngle, hoistKnot, lidAngle, pullKnot, putBagIn, putLidUp, sideKnot, sortAt, sortBeats, sortPace, startOf,
+  BAG_HELD_IN, dropTime, dumpStep, ease as easeK, endOf, fitRound, onRim, holdAngle, hoistKnot, lidAngle, pullKnot, putBagIn, putLidUp, sideKnot, sortAt, sortBeats, sortPace, startOf,
   takeBagOut, takeLidUp, takeStep, tieHands, type Beats, type Out3, type SortBeat, type SortNow, type V3,
   POUR, pourBack, pourFoot, pourLeft, pourLidUp, pourShake, pourTurn } from '@/game/staff/binRound'
 import { pedalFor } from '@/game/service/drumPedal'
@@ -245,12 +245,9 @@ const SHOULDER_AT = new THREE.Vector3(0.2, 0.5, 0.05), REACH_MAX = 0.7
 /** (item 1808) feeding the paper cups' tube, over the bin on the wall: how far he leans in (rad), up on his toes (his parent's units), and how far
  * his hands go then */
 const FEED_LEAN = 0.12, FEED_TOES = 0.05, FEED_REACH = 0.86
-/** (item 1381) how far a bin's bag hangs below its knot (blender/sink.py's BAG_KNOT, the sink's metres); a bin's mouth's round, a little in
- * from its rim (BW / 2) */
-const BAG_KNOT = 0.376, BIN_IN_R = 0.12
-/** (item 1553) the food bin's mouth's round, a little in from its rim (blender/sink.py's FR1 less its staves) */
-const FOOD_IN_R = 0.07
-const inR = (which: BinKind) => (which === 'food' ? FOOD_IN_R : BIN_IN_R)
+/** (item 1381) how far a bin's bag hangs below its knot (blender/sink.py's BAG_KNOT, the sink's metres); (item 1956) half a bin's mouth, across and deep, to
+ * the bag's fold over its rim, and how far that is over the mouth's mark (its BW, BD, BH: the three alike, they were round) */
+const BAG_KNOT = 0.376, BIN_HALF = [0.082, 0.134] as const, BIN_RIM = 0.055, RIM_AT: [number, number] = [0, 0]
 /** (item 1381) how fast what's let go of over a recycling bin falls into it (his own measure a second, a second) */
 const FALL_G = 8
 /** (item 1381) the roll of new bags in his left hand before his chest; the corner of the bag hanging off its front, taken in his right, and
@@ -369,7 +366,7 @@ const BIN_SHIFT = 0.08
  * the cabinet's side went into the cabinet) */
 const binFacing = (w: BinWays, which: BinKind): [number, number] => {
   const r = w.mouths.rubbish, c = w.mouths.recycle
-  // (item 1553: the food bin's, out before the recycling bin by the floor's edge: its own mouth)
+  // (item 1553: the food bin's, the far end of the row from the cabinet (item 1956): its own mouth)
   if (which === 'food') return [w.mouths.food.x, w.mouths.food.z]
   return which === 'rubbish' ? [(r.x + c.x) / 2 + (r.x - c.x) * 0.15, (r.z + c.z) / 2 + (r.z - c.z) * 0.15] : [c.x, c.z]
 }
@@ -1127,8 +1124,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   const atKnot = (k: THREE.Vector3, apart = 1) => { const B = bp.current; B.L.set(k.x - KNOT_HALF * apart, k.y, k.z); B.R.set(k.x + KNOT_HALF * apart, k.y, k.z) }
   /** whether the round's clock (`t`, on by `dt` this frame) has just come to `at` */
   const came = (t: number, dt: number, at: number) => t >= at && t - dt < at
-  /** where the hands go round a bin by the sink's mouth (`mouth`, his frame) at an angle from its front (+ to his +x side), into `out` */
-  const roundMouth = (mouth: THREE.Vector3, a: number, r: number, out: THREE.Vector3) => out.set(mouth.x + r * Math.sin(a), mouth.y + 0.012, mouth.z - r * Math.cos(a))
+  /** where the hands go round a bin by the sink's mouth (`mouth`, his frame; `k` the sink's metres in his) at an angle from its front (+ to his +x side), into `out` */
+  const roundMouth = (mouth: THREE.Vector3, a: number, k: number, out: THREE.Vector3) => { const r = onRim(a, BIN_HALF, RIM_AT); return out.set(mouth.x + r[0] * k, mouth.y + BIN_RIM * k, mouth.z - r[1] * k) }
   /** (item 1542) where his hand is in his own frame as the figure has it this frame (its frame's run before this one: a child's first), for
    * what's in it to be put there. It comes to where it's sent a frame late and no faster than the figure lets it (StaffFigure's
    * limitHand): put where the hand was sent, a bottle being sorted was out ahead of it in a quick beat, 5 cm to 50 (tests/e2e/_sort1542.mjs).
@@ -1182,7 +1179,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     const ud = o.userData, t = s.t
     const sc = w.scale * (s.bag === 'recycle' ? 0.55 + 0.45 * s.bagK : 1), below = BAG_KNOT * sc * (s.bag === 'food' ? FOOD_BAG_K : 1)
     const L = B.L.copy(REST_L), R = B.R.copy(REST_R), K = setV(B.K, CARRY_AT)
-    let lean = 0, put = false, sqz = 1, tall = 1, turnX = 0, turnZ = 0, show = s.bag !== null, roll = false
+    // (`deepK` how much more it's from front to back than across: held in by a slim bin (item 1956))
+    let lean = 0, put = false, sqz = 1, deepK = 1, tall = 1, turnX = 0, turnZ = 0, show = s.bag !== null, roll = false
     if (s.phase === 'work' && s.leg === 0) {
       // ---- the full bag out of the bin by the sink
       const S = sinkOf(c.which)
@@ -1240,7 +1238,11 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         }
         // (held in by the bin while it's in it, swelling out as it's freed of it: while its knot's over the mouth, as much as its foot's below the
         // rim)
-        if (show && Math.hypot(K.x - mouth.x, K.z - mouth.z) < inR(c.which) * w.scale) sqz = bagSqueeze(Math.max(0, Math.min(1, (mouth.y - (K.y - below)) / below)))
+        if (show && Math.abs(K.x - mouth.x) < BIN_HALF[0] * w.scale && Math.abs(K.z - mouth.z) < BIN_HALF[1] * w.scale) {
+          const inside = Math.max(0, Math.min(1, (mouth.y - (K.y - below)) / below))
+          sqz = bagSqueeze(inside)
+          deepK = bagSqueeze(inside, BAG_HELD_IN.deep) / sqz
+        }
       }
     } else if (s.phase === 'go' && s.leg === 1) {
       // ---- carried out before him in both hands, swinging with his step; (item 1542) to the recycling's first bin, drawn in to his +x side
@@ -1676,7 +1678,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       const S = sinkOf(c.which)
       if (S) {
         const lip = sinkLip(S, B.lip), mouth = ownOf(S.top.getWorldPosition(B.M)), b = beatAt(PUT_IN, t), e = easeK(b.k)
-        const r = inR(c.which) * w.scale
+        const r = w.scale
         put = true
         roll = s.bag === 'new'
         L.copy(ROLL_AT)
@@ -1723,7 +1725,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       } else {
         bag.position.copy(K)
         bag.rotation.set(turnX, 0, turnZ)
-        bag.scale.set(sc * sqz, sc * tall, sc * sqz)
+        bag.scale.set(sc * sqz, sc * tall, sc * sqz * deepK)
       }
     }
   }

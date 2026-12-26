@@ -4,6 +4,9 @@ import { DRAIN_CAP, DRAIN_MIN, drainSays, drainTick, handOne, handWashSays, unba
 import { MINUTES_PER_SECOND } from '@/game/world/clock'
 import { HAND_RUB, HAND_WASH_LINES, NO_SOAP_SLOW, RINSE_RATE, SCRUB_RATE, SOAK_RATE, SOAP_X, WASH_BEATS, beatLength, handClean, handSays, handStops, scrubbed, washBeat, washPlateS } from '@/game/service/handWash'
 import { CLEAN_AT } from '@/game/service/plates'
+import { PLATE_DIMS, type PlateKind } from '@/game/service/plateSize'
+import { rackWay } from '@/scene/people/washMotion'
+import { Vector3 } from 'three'
 
 feature('玩家手動洗碗', () => {
   scenario('點水槽洗一個盤子，放進瀝水籃', ({ given, when, then, and }) => {
@@ -198,5 +201,24 @@ feature('拖過去泡著，用菜瓜布刷，洗碗精加成（第 458 項）', 
       expect(s).toContain('洗碗精')
       expect(s).toContain(`×${SOAP_X}`)
     })
+  })
+})
+
+feature('洗好的盤子插進瀝水架的路（第 1955 項）', () => {
+  scenario('從架子前面繞過去，對準自己那一格才推進去、放下', ({ given, then, and }) => {
+    // (the rack's row along x, its plates facing the basin (-x) and a little up; the rinse under the tap at its near end)
+    given('架上插滿了最寬的大皿，水龍頭在架子的一頭', (w) => { w.face = new Vector3(-Math.cos(0.105), Math.sin(0.105), 0); w.from = new Vector3(-0.3, 0.12, 0.09) })
+    const STEP = 0.0328, HOOP = 0.078, wide = PLATE_DIMS.wide.w / 2
+    const way = (w: { from: Vector3; face: Vector3 }, bay: number, kind: PlateKind) => {
+      const slot = new Vector3(0.05 + bay * STEP, 0.2, 0), half = PLATE_DIMS[kind].w / 2
+      return Array.from({ length: 101 }, (_, i) => { const at = rackWay(i / 100, w.from, slot, w.face, half, new Vector3()); return { along: at.x - slot.x, out: at.z - half, up: at.y - slot.y, x: at.x } })
+    }
+    const KINDS: PlateKind[] = ['long', 'wide', 'round', 'mame']
+    then('頭在水龍頭下，尾在自己的位子上', (w) => {
+      for (const k of KINDS) { const p = rackWay(0, w.from, new Vector3(0.05, 0.2, 0), w.face, PLATE_DIMS[k].w / 2, new Vector3()); expect(p.distanceTo(w.from), k).toBeLessThan(1e-9); const e = way(w as never, 6, k)[100]; expect(Math.hypot(e.along, e.up, e.out + PLATE_DIMS[k].w / 2), k).toBeLessThan(1e-9) }
+    })
+    and('經過別的盤子時，整個在它們前面', (w) => { for (const k of KINDS) for (const bay of [0, 1, 7, 14]) for (const p of way(w as never, bay, k)) if (p.x > 0.05 - STEP && Math.abs(p.along) > 0.003) expect(p.out, `${k} 第 ${bay + 1} 格`).toBeGreaterThan(wide) })
+    and('越過前面那圈框時，下緣比框高', (w) => { for (const k of KINDS) for (const p of way(w as never, 7, k)) if (Math.abs(p.along) < 0.003 && p.out < 0.13 && p.out + PLATE_DIMS[k].w > 0.13) expect(p.up, k).toBeGreaterThan(HOOP) })
+    and('一路不倒退', (w) => { for (const k of KINDS) { const w0 = way(w as never, 9, k); for (let i = 1; i < w0.length; i++) expect(w0[i].along, k).toBeGreaterThanOrEqual(w0[i - 1].along - 1e-9) } })
   })
 })

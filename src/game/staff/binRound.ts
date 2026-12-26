@@ -1,8 +1,8 @@
 // The hands at the bins (item 1381, the owner's 「記得丟垃圾或做資源回收時，要有該動作」「及垃圾袋的模型」, again after item 1349): the stock
 // keeper taking a full bag out of a bin by the sink (its lid lifted by hand, bent to it, the bag pulled up out of it, the lid let down, the bag
 // set down and its neck tied, taken up by its knot), carrying it out at his side, heaving it into the dumpster at the front or tipping the
-// recycling's into the bins each kind goes in, and a new one torn off the roll and fitted in; a server scraping what's left on their plates
-// into the rubbish bin and pushing the empties in through the recycling's hole. Before, the lids lifted by themselves and nothing moved but a
+// recycling's into the bins each kind goes in, and a new one torn off the roll and fitted in; a server treading a bin's pedal and scraping what's left
+// on their plates into it (item 1956) and pushing the empties in through the recycling's hole. Before, the lids lifted by themselves and nothing moved but a
 // lean: the owner saw a pale blob at the stock keeper's hand by the bins and nothing being done.
 // Beat by beat (each one's start and end, s) and the shapes the hands and the bag go through, in the figure's own frame (x across it, y up
 // from its feet, z out before it). Pure rules: guestbar/stocker and GuestBar3D draw them.
@@ -52,11 +52,11 @@ export function takeStep(t: number): number {
   const a = startOf(TAKE_OUT, 'pull'), b = startOf(TAKE_OUT, 'shut')
   return ease((t - a - 0.4 * (b - a)) / (0.6 * (b - a)))
 }
-/** a full bag in a bin is held in by it, and swells out as it's freed of it: how wide it's drawn (of its own width) as so much of it's still
- * in the bin (1 all of it, 0 out) — the bag's swell (0.30 of the sink's metres) is wider than the bin's inside (0.224), and drawn its full
- * width in it, it stood out through the staves */
-export const BAG_HELD_IN = 0.72
-export const bagSqueeze = (inside: number) => 1 - (1 - BAG_HELD_IN) * ease(inside)
+/** a full bag in a bin is held in by it, and swells out as it's freed of it: how much of its own width it's drawn as so much of it's still in the bin (1
+ * all of it, 0 out). The bag's swell (0.31 of the sink's metres) is wider than the bin's inside, and drawn its full width in it, it stood out through
+ * its sides. (Item 1956) the bins slim ones now: 0.155 across inside and 0.26 deep, held in by them more across than from front to back */
+export const BAG_HELD_IN = { across: 0.48, deep: 0.82 } as const
+export const bagSqueeze = (inside: number, held: number = BAG_HELD_IN.across) => 1 - (1 - held) * ease(inside)
 /** the hands' tie: round each other at the bag's neck twice, the right over and under, the left steadying it; each hand's offset from the
  * neck as the tie goes (k 0..1) */
 export function tieHands(k: number, out: { left: Out3; right: Out3 } = { left: [0, 0, 0], right: [0, 0, 0] }) {
@@ -268,15 +268,24 @@ export function fitRound(k: number): { left: number; right: number } {
   const a = Math.sin(ease(k) * Math.PI) * 1.2
   return { left: -0.35 - a, right: 0.35 + a }
 }
+/** (item 1956) where a hand is on a bin's rim at an angle round it from its front (+ to his +x side): [across, out from its middle toward its front], the
+ * rim an oblong `half` across and deep from its middle (the bins were round) */
+export function onRim(a: number, half: readonly [number, number], out: [number, number]): [number, number] {
+  const s = Math.sin(a), c = Math.cos(a), k = 1 / Math.max(Math.abs(s) / half[0], Math.abs(c) / half[1])
+  out[0] = s * k
+  out[1] = c * k
+  return out
+}
 
 // ---------------------------------------------------------------------------------------------------- a server at the bins
-/** a server at the bins with a tray of cleared plates: their hand to the rubbish bin's lid's lip; the lid lifted; what's left on the plates
- * scraped off into it, a stroke for each (`scrapes`, one or two); the lid let down; each empty (`empties`, the most shown EMPTY_MAX) taken
- * off the tray and pushed in through the recycling's hole; done. Nothing for the rubbish: straight to the empties. (Item 1553) and before
- * the rubbish, the food left on the plates and their garnish into the food bin the same way (`food`, one stroke or two: its lid's lip, up,
- * scraped, down: freach, flift, fscrape, fshut), as a kitchen does it: the food off first, what can't be eaten after */
+/** a server at the bins with a tray of cleared plates: their foot out to the rubbish bin's pedal, their hand to the plates; the pedal trodden down, the lid up
+ * with it; what's left on the plates scraped off into it, a stroke for each (`scrapes`, one or two); the pedal let go, the lid down; each empty (`empties`,
+ * the most shown EMPTY_MAX) taken off the tray and pushed in through the recycling's hole; done. Nothing for the rubbish: straight to the empties. (Item
+ * 1553) and before the rubbish, the food left on the plates and their garnish into the food bin the same way (`food`, one stroke or two: freach, flift,
+ * fscrape, fshut), as a kitchen does it: the food off first, what can't be eaten after. (Item 1956, bins with pedals: no hand on a lid, one's on the plates
+ * and one's under the tray; till then the lid was lifted and let down by its lip) */
 export const SCRAPE_S = 0.45, EMPTY_S = 0.5, EMPTY_MAX = 3
-/** (item 1553) a stroke into the food bin: what's left slides off the plate (its lid's a little lower, nearer the tray) */
+/** (item 1553) a stroke into the food bin: what's left slides off the plate (it's the nearest the tray) */
 export const FOOD_SCRAPE_S = 0.4
 export type TossBeat = 'reach' | 'lift' | 'scrape' | 'shut' | 'freach' | 'flift' | 'fscrape' | 'fshut' | 'empty' | 'done'
 export function tossBeats(scrapes: number, empties: number, food = 0): Beats<TossBeat> {
@@ -298,7 +307,8 @@ export function tossBeats(scrapes: number, empties: number, food = 0): Beats<Tos
     add('shut', 0.35)
   }
   for (let i = 0; i < em; i++) add('empty', EMPTY_S, i)
-  add('done', 0.15)
+  // (item 1956: their hand back on the tray's edge, the tray up again to go: tossTrayUp)
+  add('done', 0.25)
   return out
 }
 /** a scrape's stroke (k 0..1): the hand to over the plates on the tray (0 .. 0.4), then out to over the bin's mouth and tipped (0.4 .. 1);
@@ -313,9 +323,9 @@ export function tossLidUp(beats: Beats<TossBeat>, t: number, bin: 'rubbish' | 'f
   const b = beatAt(beats, t), [, lift, scrape, shut] = LID_BEATS[bin]
   return b.name === lift || b.name === scrape || (b.name === shut && b.k < 0.35)
 }
-/** how far the rubbish bin's lid is open at `t` into a server's toss (0 shut .. 1 stood open), their hand on its lip carrying it: shut as the
- * hand goes out to it; up with the hand as it's lifted; stood open through the scraping; held up a moment as the hand comes back to its lip,
- * then down with it. Null once it's down (the empties: the lid's own), or not yet begun. (Item 1553) the food bin's the same by its beats */
+/** how far the rubbish bin's lid is open at `t` into a server's toss (0 shut .. 1 stood open), its pedal under their foot (item 1956): shut as the foot goes out
+ * to it; up as it's trodden down; stood open through the scraping; held a moment till the hand's out from over it, then down as the pedal's let up. Null once
+ * it's down (the empties: the lid's own), or not yet begun. (Item 1553) the food bin's the same by its beats */
 export function tossLid(beats: Beats<TossBeat>, t: number, bin: 'rubbish' | 'food' = 'rubbish'): number | null {
   const b = beatAt(beats, t), [reach, lift, scrape, shut] = LID_BEATS[bin]
   if (b.name === reach) return 0
@@ -324,8 +334,30 @@ export function tossLid(beats: Beats<TossBeat>, t: number, bin: 'rubbish' | 'foo
   if (b.name === shut) return b.k < SHUT_TAKE ? 1 : 1 - ease((b.k - SHUT_TAKE) / (1 - SHUT_TAKE))
   return null
 }
-/** the part of the lid's letting down its hand takes to come back to its lip, stood open */
+/** the part of the lid's letting down it's still held open for, the hand coming away from over it */
 export const SHUT_TAKE = 0.35
+/** (item 1956) their foot at `t` into a toss: which bin's pedal it's for, and how far out from under them it is (0 under them .. 1 on it): out to it (`reach`), on it
+ * while the lid's up, and back under them as the lid comes down */
+export function tossFoot(beats: Beats<TossBeat>, t: number, out: { bin: 'rubbish' | 'food' | null; k: number } = { bin: null, k: 0 }) {
+  const b = beatAt(beats, t)
+  out.bin = null; out.k = 0
+  for (const bin of ['rubbish', 'food'] as const) {
+    const [reach, lift, scrape, shut] = LID_BEATS[bin]
+    if (b.name === reach) { out.bin = bin; out.k = ease(b.k) }
+    else if (b.name === lift || b.name === scrape) { out.bin = bin; out.k = 1 }
+    else if (b.name === shut) { out.bin = bin; out.k = b.k < SHUT_TAKE ? 1 : 1 - ease((b.k - SHUT_TAKE) / (1 - SHUT_TAKE)) }
+  }
+  return out
+}
+/** (item 1956) where a server's tray is while they're at the bins, held out to the side in the one hand: `side` from their middle and `ahead` of it (their own size;
+ * how it's got to: guestbar/binToss's ASIDE_S). Held before them it was over the lids, which can't come up under it */
+export const TRAY_ASIDE = { side: 0.52, ahead: 0.33 } as const
+/** (item 1956) how far up over the lids their tray is, a part of what that takes: before them it's over the row, so as far as it isn't out to the side yet (`aside`
+ * 0..1); out there, past the row's end, it's at their waist as it's carried (kept up at the lids' height it was at their chin, their mouth on the plates); and up
+ * again over the last of it (TRAY_UP_S), to be swung back before them over the lids as they turn away and on up to the sink's top. `t` into the toss, null
+ * before it */
+export const TRAY_UP_S = 0.35
+export const tossTrayUp = (aside: number, beats: Beats<TossBeat> | null, t: number) => Math.max(1 - ease(aside), beats ? ease((t - endOf(beats)) / TRAY_UP_S + 1) : 0)
 /** (item 1381) what a server does at the bins with the plates they've cleared: each with anything left on it (`scraps`) scraped, one stroke
  * or two between them (the plates dealt out to the strokes in turn); each with an empty on the tray (`empty`) pushed in through the hole,
  * EMPTY_MAX of them at most (the rest counted in with them). Null: nothing for the bins, straight to the sink. (Item 1553) each with food on

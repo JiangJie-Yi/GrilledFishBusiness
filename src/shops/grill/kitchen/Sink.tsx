@@ -1,6 +1,6 @@
 // The kitchen's sink (blender/sink.py): a Japanese one, as an old shop's kitchen has it, against the back by the freezer: its counter (one
 // slab) and deep basin of terrazzo, its dark sugi cabinet with an indigo noren under the basin and a dish washer (洗碗機) let into its right, a
-// steel tap, a bamboo draining basket of plates, a hinoki pail, a bin for the used sticks beside it. The customers' dirty plates are rinsed in
+// steel tap, a draining rack of stainless wire (item 1955; it was a basket of woven bamboo), a hinoki pail, a bin for the used sticks beside it. The customers' dirty plates are rinsed in
 // it by a server (GuestBar3D sets SINK.washing while they are, and the tap runs into the basin) and stood in the washer, its door down while
 // they do (DRYER.open). The player can work it too (the owner's, 2026-11-10): its door clicked down (not while it washes) and its basket slid
 // out; the basket clicked, the sink's dirty plates put in it; the door clicked shut with plates in, it washes (game/plates DRY_S, about eight
@@ -34,11 +34,11 @@ import { tick } from '@/scene/kit/speed'
 
 const URL = import.meta.env.BASE_URL + 'models/sink.glb'
 /** the brass, the copper and the dryer's stainless: real metal, reflecting the studio (it only reads as metal by what it reflects) */
-const METAL = /^Sink(Brass|Copper|Steel|SteelTap|DryerLiner)$/
-/** too fine for an ink line, or cloth: the tap's arms and knobs, its bag and string, the rods, rims and pegs, the plates' rims, the slats */
-const FINE = /^Sink(Tap(Arm|Knob|String|Bag|Cap|Stem|Screen|Mouth)|Basket(Rim|Foot|Slat|Rail|Post)|Plug|Drain(Bar|Pipe|Ring)|Overflow|Water|NorenRod|Noren\d|Towel|Pull|RackPlateRim|DrainHole|Slat|PailWater|Dryer(Button|Lamp|Rail|Handle|Cavity|Glass)|Bin(Liner|Floor|Rim|Label|Cord|Rec(Liner|Label|Mark|Heap|Cord)|Heap)|FoodLabel|RackWire|Detergent(Soap|Collar|Pump|Head|Spout))/
-/** cloth, seen from either side (and the bin's liner, seen from inside it) */
-const CLOTH = /^Sink(Noren|Cloth|BinLiner)$/
+const METAL = /^Sink(Brass|Copper|Steel|SteelTap|DryerLiner|TraySteel)$/
+/** too fine for an ink line, or cloth: the tap's arms and knobs, its bag and string, the rods, rims and pegs, the plates' rims, the slats, the draining rack's wires */
+const FINE = /^Sink(Tap(Arm|Knob|String|Bag|Cap|Stem|Screen|Mouth)|Basket(Wire|Foot)|Plug|Drain(Bar|Pipe|Ring)|Overflow|Water|NorenRod|Noren\d|Towel|Pull|RackPlateRim|DrainHole|Slat|PailWater|Dryer(Button|Lamp|Rail|Handle|Cavity|Glass)|Bin(Liner|Label|Heap|Rec(Liner|Label|Heap))|Food(Liner|Label|Heap)|RackWire|Detergent(Soap|Collar|Pump|Head|Spout))/
+/** cloth, seen from either side */
+const CLOTH = /^Sink(Noren|Cloth)$/
 
 /** what stands on it, each a piece of its own (the owner's: they're split off), placed by Decor's SinkAt each in its own Movable */
 export const SINK_SETS = [
@@ -46,10 +46,10 @@ export const SINK_SETS = [
   { node: 'SinkScrubSet', id: 'sink-scrub', label: '棕櫚刷' },
   { node: 'SinkSoapSet', id: 'sink-soap', label: '肥皂' },
   { node: 'SinkTowelSet', id: 'sink-towel', label: '布巾' },
-  // (the rubbish bin and the recycling bin behind it (the owner's, 2026-11-11: in place of the stainless bin for the sticks): one piece)
+  // (the rubbish bin and the recycling bin beside it (the owner's, 2026-11-11: in place of the stainless bin for the sticks): one piece)
   { node: 'SinkBinSet', id: 'sink-bin', label: '垃圾桶與資源回收桶' },
-  // (item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」: before the recycling bin by the floor's edge, a piece of its own; named apart
-  // from the kitchen's own 廚餘桶 by the hearth, which takes the cooks' scraps)
+  // (item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」: a piece of its own, named apart from the kitchen's own 廚餘桶 by the hearth, which
+  // takes the cooks' scraps; item 1956: the end of the row the other two stand in, by the floor's edge)
   { node: 'SinkFoodSet', id: 'sink-food-bin', label: '剩菜廚餘桶' },
   // (behind the tap to its left (the owner's): the dish soap's pump bottle and the sponge scourer)
   { node: 'SinkDetergentSet', id: 'sink-detergent', label: '洗碗精' },
@@ -79,13 +79,17 @@ function sinkMat(src: THREE.MeshStandardMaterial) {
     else if (src.name === 'SinkGlass') t = DRYER_GLASS
     else if (src.name === 'SinkSoapBottle') t = SOAP_BOTTLE
     else if (METAL.test(src.name)) {
-      const g = new THREE.MeshStandardMaterial({ color: src.color.clone(), metalness: 0.85, roughness: Math.max(0.22, src.roughness), envMapIntensity: 0.9 })
+      // (item 1955: the draining rack's tray and cup by their picture: brushed, darker where the rack keeps the light off them. Plain, they shone white as enamel)
+      const g = new THREE.MeshStandardMaterial({ color: src.color.clone(), map: src.map ?? null, metalness: 0.85, roughness: Math.max(0.22, src.roughness), envMapIntensity: 0.9 })
+      // (and a quarter of the usual glow under the pointer (hoverGlow's glowK): at the whole of it the tray was one flat yellow sheet; its wires light as ever)
+      if (src.name === 'SinkTraySteel') g.userData.glowK = 0.25
       reflectStudio(g)
       t = g
-    } else if (src.name === 'SinkPailSteel' || src.name === 'SinkPailEnamel') {
-      // (item 1887: the galvanised pail and the enamelled one: the studio's light in them, their colours and relief their own)
-      const steel = src.name === 'SinkPailSteel'
-      const g = new THREE.MeshStandardMaterial({ map: src.map, normalMap: src.normalMap, color: steel ? '#b9bdc1' : '#ffffff', metalness: steel ? 0.6 : 0, roughness: steel ? 0.42 : 0.24, envMapIntensity: steel ? 0.5 : 0.3 })
+    } else if (src.name === 'SinkBinSteel' || src.name === 'SinkBinResin') {
+      // (item 1956: the bins: brushed steel, half of it the room's own light (all of it the studio's, three sheets of it glowed in a dark shop); their lids, feet and bags a
+      // satin plastic, the studio's light only a little in them (any more, seen low the lids lost their colours to it))
+      const steel = src.name === 'SinkBinSteel'
+      const g = new THREE.MeshStandardMaterial({ map: src.map, metalness: steel ? 0.62 : 0, roughness: steel ? 0.36 : 0.62, envMapIntensity: steel ? 0.72 : 0.2 })
       reflectStudio(g)
       t = g
     } else t = new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null, ...(src.normalMap ? { normalMap: src.normalMap } : {}), side: CLOTH.test(src.name) ? THREE.DoubleSide : THREE.FrontSide })
@@ -622,16 +626,21 @@ export function guideOff() {
 export const basinHint = () => basinHintOf({ water: SINK.water, plug: SINK.plug, dirty: SINK.dirty, step: handStep(handSink()), boss: !!HAND_WASH.boss,
   asked: HAND_WASH.ask === 'wash', ware: wareCount(WARE.sink) > 0 ? sinkWareSays(WARE.sink) : '' })
 /** how far a bin's lid lifts (rad); how far it stands open with the bin heaped over full (it won't shut on it) */
-// (up past upright till it rests on the wall behind (item 434): its hinge 1.6 cm off the wall, the round lid 25.6 cm across leans back 3.6
-// degrees to touch it; at 1.75 it went 3 cm into the wall)
-const BIN_LID_OPEN = 1.63
-const BIN_LID_AJAR = 0.16
-/** (item 1381) a sink bin's lid's turn about its hinge, `k` open (0 shut .. 1 stood open against the wall) */
+// (item 1956: up to 5 degrees short of upright, its stop: its hinge 3.5 cm off the wall, the food's with its bar 5 cm thick, clear of the wall there. It leant on the wall
+// (item 434))
+const BIN_LID_OPEN = 1.48
+// (item 1956: how much of its way open: 9 degrees up)
+const BIN_LID_AJAR = 0.2
+/** (item 1381) a sink bin's lid's turn about its hinge, `k` open (0 shut .. 1 stood open) */
 export const binLidTurn = (k: number) => -BIN_LID_OPEN * k * k * (3 - 2 * k)
-/** each bin's own parts (item 208): its lid on its hinge, its bag and what's in it (raised as it fills, taken out with the bag), and the bags
+/** (item 1956) its pedal, on a rod to its lid: its tread down to just off the floor with the lid stood open, however it's opened (a foot on it, a hand to the lid) (rad, about its
+ * axle) */
+const BIN_PEDAL_DOWN = 0.2
+export const binPedalTurn = (k: number) => BIN_PEDAL_DOWN * k * k * (3 - 2 * k)
+/** each bin's own parts (item 208): its lid on its hinge and its pedal on its axle, its bag and what's in it (raised as it fills, taken out with the bag), and the bags
  * carried out and the new one brought back (copies for the stock keeper's hands, GuestBar3D: hidden here) */
-const BIN_OWN = new Set(['SinkBinLid', 'SinkBinRecLid', 'SinkBinLiner', 'SinkBinRecLiner', 'SinkBinHeap', 'SinkBinRecHeap', 'SinkBinBag', 'SinkBinRecBag', 'SinkBinNewBag',
-  'SinkFoodLid', 'SinkFoodLiner', 'SinkFoodHeap', 'SinkFoodBag'])
+const BIN_OWN = new Set(['SinkBinLid', 'SinkBinRecLid', 'SinkBinPedal', 'SinkBinRecPedal', 'SinkBinLiner', 'SinkBinRecLiner', 'SinkBinHeap', 'SinkBinRecHeap', 'SinkBinBag', 'SinkBinRecBag',
+  'SinkBinNewBag', 'SinkFoodLid', 'SinkFoodPedal', 'SinkFoodLiner', 'SinkFoodHeap', 'SinkFoodBag'])
 /** (item 1553) the bags for carrying, hidden in their bins */
 const PUMP_PARTS = /^SinkDetergent(Pump|Head|Spout)$/
 /** (item 1889) how far the bottle's pump goes down, and how long it's down and up again (s) */
@@ -658,6 +667,9 @@ export function useBinBags() {
  *亮?」: pointed at either, both lit and the one tip spoke of both) */
 const pctOf = (k: number) => Math.min(100, Math.round(k * 100))
 const BIN_NAME: Record<BinKind, string> = { rubbish: '一般垃圾桶', recycle: '資源回收桶', food: '剩菜廚餘桶' }
+/** (item 1956) lit a tenth of the usual under the pointer, as the meters' dials (hoverGlow's glowK): all of it, a bin was one flat cream, its lid's colour and its sticker gone, which say
+ * what goes in it; at a sixth the three lids' colours still ran together */
+const BIN_SOFT = { glowK: 0.1 }
 function binSays(kind: BinKind) {
   const b = SINK_BIN.b, k = b[kind]
   // (the recycling by what it is, for the bins outside (item 1178: 「記得分類」)); (item 1553) the food bin's: what the customers left
@@ -677,12 +689,6 @@ export function SinkPart({ node }: { node: string }) {
     const src = gltf.scene.getObjectByName(node)
     if (!src) return new THREE.Group()
     const r = src.clone(true)
-    // (the draining basket's three plates as it's made taken out: the plates washed by hand stand in it as many as there are (GuestBar3D))
-    if (node === 'SinkBasketSet') {
-      const made: THREE.Object3D[] = []
-      r.traverse((o) => { if (/^SinkRackPlate/.test(o.name)) made.push(o) })
-      for (const o of made) o.removeFromParent()
-    }
     dressSink(r)
     plainColours(r)
     // (the bins' lids left whole, each on its hinge, to be lifted (items 136, 208); their bags and what's in them their own, to be raised as
@@ -707,11 +713,13 @@ export function SinkPart({ node }: { node: string }) {
     for (const nm of BIN_BAGS) { const o = r.getObjectByName(nm); if (o) o.visible = false }
     return r
   }, [gltf, node])
-  // (a box a little bigger than it, in its own frame, to point at (item 215): the washing-up liquid and the sponge are small)
+  // (a box a little bigger than it, in its own frame, to point at (item 215): the washing-up liquid and the sponge are small. The draining rack's from its
+  // foot to its hoop (item 1955: blender/sink.py's two corners of it): it's wire, a click went through between)
   const hit = useMemo(() => {
     obj.updateMatrixWorld(true)
-    const b = new THREE.Box3().setFromObject(obj)
-    return { at: b.getCenter(new THREE.Vector3()), size: b.getSize(new THREE.Vector3()).addScalar(0.04).toArray() as [number, number, number] }
+    const lo = obj.getObjectByName('SinkRackBox0'), hi = obj.getObjectByName('SinkRackBox1')
+    const b = lo && hi ? new THREE.Box3().setFromPoints([lo, hi].map((o) => o.getWorldPosition(new THREE.Vector3()))) : new THREE.Box3().setFromObject(obj)
+    return { at: b.getCenter(new THREE.Vector3()), size: b.getSize(new THREE.Vector3()).addScalar(lo ? 0 : 0.04).toArray() as [number, number, number] }
   }, [obj])
   // (each bin's lid: lifted while it's asked open, for a moment as something's thrown in, or held up by the stock keeper at it; standing a
   // little open on a bin heaped over full; eased up and back down. Its bag and what's in it: what's in it raised from the bin's floor toward
@@ -720,29 +728,29 @@ export function SinkPart({ node }: { node: string }) {
     if (node !== 'SinkBinSet' && node !== 'SinkFoodSet') return null
     const sides = obj.userData.sides as Record<BinKind, THREE.Group> | undefined
     const get = (n: string) => (sides ? sides.rubbish.getObjectByName(n) ?? sides.recycle.getObjectByName(n) : obj.getObjectByName(n)) ?? null
-    const one = (lid: string, liner: string, heap: string) => {
-      const h = get(heap)
-      return { lid: get(lid), liner: get(liner), heap: h, y0: h?.position.y ?? 0, k: 0 }
+    const one = (pre: string) => {
+      const h = get(`${pre}Heap`)
+      return { lid: get(`${pre}Lid`), pedal: get(`${pre}Pedal`), liner: get(`${pre}Liner`), heap: h, y0: h?.position.y ?? 0, k: 0 }
     }
     // (from its floor to a few centimetres under its mouth, the heap's crown just under the lid with it full)
     const spanOf = (floor: THREE.Object3D | null, top: THREE.Object3D | null) => (floor && top ? Math.max(0, top.position.y - 0.03 - floor.position.y) : 0.4)
-    // (item 1553) the food bin: its own piece, its own span (smaller)
-    if (node === 'SinkFoodSet') return { span: spanOf(get('SinkFoodFloor'), get('SinkFoodTop')), kinds: ['food'] as const, food: one('SinkFoodLid', 'SinkFoodLiner', 'SinkFoodHeap') }
-    return { span: spanOf(get('SinkBinFloor'), get('SinkBinTop')), kinds: ['rubbish', 'recycle'] as const,
-      rubbish: one('SinkBinLid', 'SinkBinLiner', 'SinkBinHeap'), recycle: one('SinkBinRecLid', 'SinkBinRecLiner', 'SinkBinRecHeap') }
+    // (item 1553) the food bin: its own piece
+    if (node === 'SinkFoodSet') return { span: spanOf(get('SinkFoodFloor'), get('SinkFoodTop')), kinds: ['food'] as const, food: one('SinkFood') }
+    return { span: spanOf(get('SinkBinFloor'), get('SinkBinTop')), kinds: ['rubbish', 'recycle'] as const, rubbish: one('SinkBin'), recycle: one('SinkBinRec') }
   }, [obj, node])
   useFrame((_, dt) => {
     if (!bins) return
     const now = performance.now()
     for (const kind of bins.kinds) {
-      const b = (bins as Partial<Record<BinKind, { lid: THREE.Object3D | null; liner: THREE.Object3D | null; heap: THREE.Object3D | null; y0: number; k: number }>>)[kind]
+      const b = (bins as Partial<Record<BinKind, { lid: THREE.Object3D | null; pedal: THREE.Object3D | null; liner: THREE.Object3D | null; heap: THREE.Object3D | null; y0: number; k: number }>>)[kind]
       if (!b) continue
       const L = SINK_BIN.lids[kind], fill = SINK_BIN.b[kind], out = SINK_BIN.out === kind
-      const want = L.open || now < L.until ? 1 : fill > 1 ? BIN_LID_AJAR / BIN_LID_OPEN : 0
-      // (item 1381: held where a server's hand has it, it goes with the hand; let go of, it's its own again from there)
+      const want = L.open || now < L.until ? 1 : fill > 1 ? BIN_LID_AJAR : 0
+      // (item 1381: held where a server's foot has it (item 1956: by its pedal), it goes with it; let go of, it's its own again from there)
       if (L.held != null && now < (L.heldUntil ?? 0)) b.k = L.held
       else b.k += (want - b.k) * Math.min(1, dt * 7)
       if (b.lid) b.lid.rotation.x = binLidTurn(b.k)
+      if (b.pedal) b.pedal.rotation.x = binPedalTurn(b.k)
       if (b.liner) b.liner.visible = !out
       if (b.heap) {
         b.heap.visible = !out && fill > 0.01
@@ -842,7 +850,7 @@ export function SinkPart({ node }: { node: string }) {
     return (
       <>
         {(node === 'SinkFoodSet' ? ['food'] as const : ['rubbish', 'recycle'] as const).map((kind) => (
-          <group key={kind} onPointerDown={stopPress} onPointerOver={(e) => { if (getEdit().on || HAND_WASH.held) return; tipOver(BIN_NAME[kind], binSays(kind)).onPointerOver(e) }}
+          <group key={kind} userData={BIN_SOFT} onPointerDown={stopPress} onPointerOver={(e) => { if (getEdit().on || HAND_WASH.held) return; tipOver(BIN_NAME[kind], binSays(kind)).onPointerOver(e) }}
             onPointerOut={(e) => { tipOver(BIN_NAME[kind], '').onPointerOut(e) }}
             onClick={(e) => {
               e.stopPropagation(); if (getEdit().on) return
@@ -873,6 +881,8 @@ export function SinkPart({ node }: { node: string }) {
       onPointerOut={(e) => { if (getEdit().on) return; tipOver('瀝水籃', '').onPointerOut(e) }}
       onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; HAND_WASH.ask = 'take'; window.setTimeout(() => setTip({ title: '瀝水籃', hint: drainSays(DRAIN) }), 80) }}>
       <primitive object={obj} />
+      {/* (unseen, to point at; and what GuestBar3D has the plates' pile stand clear of and a plate let go over) */}
+      <mesh name="SinkRackBox" visible={false} position={hit.at}><boxGeometry args={hit.size} /></mesh>
     </group>
   )
 }

@@ -21,9 +21,9 @@ import { FISH_K, FISH_WORLD, fishBody, fishLeft } from './catFish'
 
 export const PLATE_URL = PLATEWARE_URL
 /** the model's plate (its units): its middle to its rim's edge, its lip's top over its foot, its floor's top (item 1831: its floor flat out to
- * 0.1176 from its middle, a low lip up to 0.1244 and rounded down over it to its edge: blender/tableware.py's ROUND_PROFILE) */
-const MODEL_R = 0.13, MODEL_RIM = 0.0158, MODEL_FLOOR = 0.009
-const MODEL_TOP: readonly (readonly [number, number])[] = [[0, 0.009], [0.1176, 0.009], [0.1244, 0.0158], [0.13, 0.0145]]
+ * 0.1176 from its middle, then up to its lip at its edge: blender/tableware.py's ROUND_PROFILE) */
+const MODEL_R = 0.13, MODEL_RIM = 0.018, MODEL_FLOOR = 0.009
+const MODEL_TOP: readonly (readonly [number, number])[] = [[0, 0.009], [0.1176, 0.009], [0.13, 0.018]]
 /** how big it's drawn (the world's): its middle to its rim's edge (the sardine 0.36 long lies along it, its ends 1 cm in from its edge;
  * the cat's forepaws stand 1 cm short of it as it eats: tests/e2e/_catplate1225.mjs), and its rim's top over the ground (a flat plate's) */
 export const PLATE_R_W = 0.19, PLATE_H_W = 0.02
