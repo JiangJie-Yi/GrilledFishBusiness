@@ -7,14 +7,14 @@ import { isLate, hoursText } from '@/game/world/hours'
 import { PREP_AT, gameMinutes } from '@/app/timing'
 import { restPerHour, type Role } from '@/data/staff'
 import { dayTurnSound } from '@/ui/kit/uiSound'
-import { SHOP, STAFF_SAY, STAFF_TALK, PREP_CREW, ON_DUTY, RATING_FLOW, CROWD } from '@/game/world/shopState'
+import { SHOP, STAFF_SAY, STAFF_TALK, PREP_CREW, ON_DUTY, OWNER_AT, RATING_FLOW, CROWD } from '@/game/world/shopState'
 import { setLightSwitch } from '@/scene/render/lightsStore'
 import { lanternsLit } from '@/game/world/roomLights'
 import { NIGHT_WITH } from '@/shops/grill/bar'
 import { LINES } from '@/data/lines'
 import type { CrowdPart } from '@/data/guests'
 import { SAVED } from '@/app/saved'
-import { tl, type Lang } from '@/data/i18n'
+import { tl } from '@/data/i18n'
 import { DISHES } from '@/data/menu'
 import { commuteOf, lineOf, talkersOf, delayOf } from '@/game/staff/commute'
 import { crewWord } from '@/game/world/speechPace'
@@ -26,7 +26,9 @@ import { flowOf } from '@/game/guests/reputation'
 import { goalStreak, goalBonus, dayGoal } from '@/game/money/dayGoal'
 import { openDay } from '@/game/staff/shifts'
 import { hhmm } from '@/game/world/clock'
-import { OPEN_DORM, OPEN_HOME } from '@/data/commuteLines'
+import { linesFor, OPEN_DORM, OPEN_HOME, type Spoken } from '@/data/commuteLines'
+import { heardBy, staffIn } from '@/game/staff/hearers'
+import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { OMIKI_MS, OFFERING_COST } from '@/app/dishes'
 import type { DayLogPart } from './dayLog'
 import type { ShopCore } from '@/app/core/shop'
@@ -110,15 +112,19 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
     const crew = staffOf(d).filter((w) => commuteOf(w.role, w.id) === 'home')
     return staffOf(d, 'server').length ? crew : [...crew, { id: 'house-server', zh: '', ja: '', role: 'server' as Role, ...HOUSE_STAFF.get('house-server') }]
   }
-  /** a word from one of the staff (or the owner): over their head, and in the log with their name */
-  const sayStaff = useRef<(id: string, pool: Record<Lang, readonly string[]>, day: number, k?: number) => void>(() => {})
+  /** (item 1983) whether the owner's down in the shop: up and about, or he was a moment ago (off up the stair, or to his futon) */
+  const ownerIn = () => BOSS_BODY.bed === 'off' || performance.now() - OWNER_AT.hereAt < 8000
+  /** a word from one of the staff (or the owner): over their head, and in the log with their name; (item 1983, the owner's 「她第一個到(員工)，卻說大家好。」) put as it is to
+   * those there to hear it just then: the staff in and him, or for what he says to the customers, those in */
+  const sayStaff = useRef<(id: string, pool: Spoken, day: number, k?: number) => void>(() => {})
   STAFF_SAY.say = (id, pool) => sayStaff.current(id, pool, SHOP.day)
   sayStaff.current = (id, pool, day, k = 0) => {
-    const text = lineOf(pool[lang], k, day)
-    STAFF_TALK.push(crewWord(++chatId.current, id, text, 4800))
     // (item 1245: the shop's own second cook and server by their names too)
     // (item 1393: one off today, or let go, saying so as they leave, by their name still)
     const w = id === 'owner' ? null : staffOf(DISHES[active].id).find((x) => x.id === id) ?? HOUSE_STAFF.get(id) ?? (CANDIDATES[DISHES[active].id] ?? []).find((x) => x.id === id)
+    const heard = pool.guests ? heardBy(false, SHOP.inRoom - SHOP.callers) : heardBy(id !== 'owner' && ownerIn(), staffIn(id))
+    const text = lineOf(linesFor(pool, heard, w?.role)[lang], k, day)
+    STAFF_TALK.push(crewWord(++chatId.current, id, text, 4800))
     const name = w ? personName(w, lang) : ''
     talk(id === 'owner' ? 'owner' : 'staff', name ? `${name}${lang === 'ja' ? '「' : lang === 'en' ? ': ' : '：'}${text}${lang === 'ja' ? '」' : ''}` : text)
   }

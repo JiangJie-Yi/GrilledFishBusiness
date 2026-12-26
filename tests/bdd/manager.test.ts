@@ -3,7 +3,7 @@ import { feature, scenario } from './bdd'
 import { fair, hireCap, hireWant, ROLES, type Role, type Worker } from '@/data/staff'
 import { UI } from '@/data/i18n'
 import { APPLICANTS, fillHires, makeCandidates, pickHires, seeded, valueOf, withRoles } from '@/game/staff/hiring'
-import { CHANGE_MOST_MS, CHANGE_MS, changeSeen, changing, atCounter, COUNTER_MAX, COUNTER_SEATS, counterFits, counterOrder, counterPlaceFor, counterRoom, counterShift, seatFor, shiftRoom } from '@/game/staff/counterCrew'
+import { CHANGE_MOST_MS, CHANGE_MS, changeSeen, changing, atCounter, COUNTER_MAX, COUNTER_SEATS, counterFits, counterOrder, counterPlaceFor, counterRoom, counterShift, openPlaces, seatFor, shiftRoom } from '@/game/staff/counterCrew'
 import { crewChange, seatCrew, type Where } from '@/game/staff/handover'
 import { AUTO_SHIFT, SHIFT_LEN, arrange, autoFrom, autoWants, perShift, type Shift } from '@/game/staff/shifts'
 import { buyerIn, keeperIn, managerIn } from '@/game/stock/stocker'
@@ -100,6 +100,31 @@ feature('櫃台兩個位子是收銀與掌櫃合用的：掌櫃坐副位（平�
       expect(counterRoom('manager', full)).toBe(false)
       expect(counterRoom('cashier', [{ role: 'manager', shift: 'both' }, { role: 'cashier', shift: 'A' }, { role: 'cashier', shift: 'B' }])).toBe(false)
       expect(counterRoom('manager', [{ role: 'cashier', shift: 'A' }, { role: 'cashier', shift: 'B' }])).toBe(true)
+    })
+  })
+  // (the owner, 2026-12-26, of the two faded places marked 已滿 beside the two cashiers: 「這個可以Remove」)
+  scenario('人事那一條只留請得到人的空位，不畫「已滿」的（第 1982 項）', ({ given, when, then, and, but }) => {
+    const open = (hands: { role: string; shift?: Shift }[], role = 'cashier', cap = 4) => openPlaces(role, cap - hands.filter((h) => h.role === role).length, hands)
+    given('請了一位掌櫃（兩班都在）與兩班各一位收銀', (w) => {
+      w.hands = [{ role: 'manager', shift: 'both' }, { role: 'cashier', shift: 'A' }, { role: 'cashier', shift: 'B' }] as { role: string; shift?: Shift }[]
+    })
+    then('收銀旁邊沒有空位', (w) => { expect(open(w.hands)).toBe(0) })
+    when('一位收銀離職', (w) => { w.hands = w.hands.slice(0, 2) })
+    then('空出一個位子，不是三個', (w) => { expect(open(w.hands)).toBe(1) })
+    and('還沒請收銀時，掌櫃旁邊每班一個，共兩個', () => { expect(open([{ role: 'manager', shift: 'both' }])).toBe(2) })
+    and('沒有掌櫃時，收銀可以請滿四位', () => {
+      expect(open([])).toBe(4)
+      expect(open([{ role: 'cashier', shift: 'A' }, { role: 'cashier', shift: 'A' }, { role: 'cashier', shift: 'B' }])).toBe(1)
+    })
+    and('四位收銀把櫃台坐滿了，掌櫃也沒有空位；有空就是一個', () => {
+      expect(open([{ role: 'cashier', shift: 'A' }, { role: 'cashier', shift: 'A' }, { role: 'cashier', shift: 'B' }, { role: 'cashier', shift: 'B' }], 'manager', 1)).toBe(0)
+      expect(open([{ role: 'cashier', shift: 'A' }], 'manager', 1)).toBe(1)
+      expect(open([{ role: 'manager', shift: 'both' }], 'manager', 1)).toBe(0)
+    })
+    but('其他職位照舊：還缺幾位就幾個', () => {
+      expect(openPlaces('server', 3, [])).toBe(3)
+      expect(openPlaces('server', 0, [])).toBe(0)
+      expect(openPlaces('server', -1, [])).toBe(0)
     })
   })
 })

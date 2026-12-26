@@ -40,6 +40,12 @@ export const DRAIN_CAP = 30
 // taken in; it was twenty)
 export const DRAIN_MIN = 10
 export const DRAIN_S = DRAIN_MIN / MINUTES_PER_SECOND
+/** (item 1955, the owner's 「濾水籃有點過於簡陋」: a restaurant's wire rack in the woven basket's place) its bays, a wire either side of each and two plates
+ * to it: the bay the `k`-th put in stands in, and which of the two it is there (0 leaning back on the bay's wire, 1 before that one's face). One to a
+ * bay first, from the basin's end on, so a few stand apart and drain; the seconds once every bay has one */
+export const DRAIN_BAYS = DRAIN_CAP / 2
+export const drainBay = (k: number) => k % DRAIN_BAYS
+export const drainRow = (k: number) => Math.floor(k / DRAIN_BAYS)
 export const HAND_EACH = 1.2
 
 /**
