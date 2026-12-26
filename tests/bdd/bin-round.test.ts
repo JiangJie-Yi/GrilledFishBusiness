@@ -2,15 +2,18 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BAG_HELD_IN, DUMP, DUMP_IN, dumpStep, dropBag, dropTime, HOLD_Y, holdAngle, hoistKnot, LET_DOWN, lidAngle, lipAt, sideKnot, TAKE_BACK, pullKnot, takeStep, EMPTY_MAX,
   LET_GO, PUT_IN, TAKE_OUT, bagSqueeze, beatAt, carrySwing, endOf, fitRound, ONE_AT, putBagIn, putLidUp, startOf, takeBagOut, takeLidUp, tieHands, tossBeats,
-  tossLidUp, tossLid, tossPlan, SHUT_TAKE, READY, SORT_LONG, SORT_QUICK, SORT_S, capOf, crushOf, oneOf, sortAt, sortBeats, sortPace, type Beats, type SortBeat,
+  tossLidUp, tossLid, tossFoot, tossPlan, tossTrayUp, onRim, SHUT_TAKE, TRAY_ASIDE, READY, SORT_LONG, SORT_QUICK, SORT_S, capOf, crushOf, oneOf, sortAt, sortBeats, sortPace, type Beats, type SortBeat,
   POUR, POUR_OVER, pourBack, pourFoot, pourLeft, pourLidUp, pourTurn } from '@/game/staff/binRound'
 import type { Recyclable } from '@/game/service/bins'
+import { OBON_FIG } from '@/game/service/obon'
+import { TOSS_ALONG, TOSS_BIN_HALF, TOSS_OUT, TOSS_OVER } from '@/shops/grill/guestbar/binToss'
 
 // (item 1381, the owner's, 2026-12-09: 「記得丟垃圾或做資源回收時，要有該動作」「及垃圾袋的模型」)
 /** the bag as the sink's model has it (blender/sink.py's BAG: its knot 0.376 over its foot, its swell 0.152 round) in the stock keeper's own
  * measure (the sink's metres 1.438 of the world's, his 1.645); how far out his round body's front comes where the bag hangs before him
- * (tests/e2e/_bin1381dims.mjs: 0.21 to 0.26 from 0.1 to 0.3 up him); a bin by the sink's inside, across (0.224 of its metres) */
-const OWN = 1.438 / 1.645, BAG_LEN = 0.376 * OWN, BAG_R = 0.152 * OWN, BODY_FRONT = 0.26, BIN_IN = 0.224
+ * (tests/e2e/_bin1381dims.mjs: 0.21 to 0.26 from 0.1 to 0.3 up him); (item 1956) a bin by the sink's inside, across and from front to back, and the bag as wide as it's
+ * made (all of the sink's metres) */
+const OWN = 1.438 / 1.645, BAG_LEN = 0.376 * OWN, BAG_R = 0.152 * OWN, BODY_FRONT = 0.26, BIN_IN = { across: 0.155, deep: 0.26 }, BAG_SWELL = { across: 0.312, deep: 0.309 }
 
 feature('倒垃圾、做資源回收時看得到動作（第 1381 項）', () => {
   scenario('倉儲從水槽旁的桶子拿出整袋垃圾：先用手掀開蓋子，手才伸進去；在桶口綁好袋口才拉出來；拉出來以後才蓋上蓋子', ({ given, then, and }) => {
@@ -56,9 +59,9 @@ feature('倒垃圾、做資源回收時看得到動作（第 1381 項）', () =>
     })
   })
   scenario('袋子還在桶裡時被桶身收緊，拉出桶口才鼓起來', ({ then, and }) => {
-    then('整袋都在桶裡時，畫出來的袋子比桶子內徑窄，不會從桶壁穿出來', () => {
-      expect(bagSqueeze(1)).toBeCloseTo(BAG_HELD_IN, 9)
-      expect(0.304 * bagSqueeze(1)).toBeLessThan(BIN_IN)
+    then('整袋都在桶裡時，畫出來的袋子比桶子裡面窄，左右、前後都不會從桶壁穿出來', () => {
+      expect(bagSqueeze(1)).toBeCloseTo(BAG_HELD_IN.across, 9)
+      for (const way of ['across', 'deep'] as const) expect(BAG_SWELL[way] * bagSqueeze(1, BAG_HELD_IN[way])).toBeLessThan(BIN_IN[way])
     })
     and('拉出來以後是原本鼓鼓的大小', () => { expect(bagSqueeze(0)).toBe(1) })
   })
@@ -186,9 +189,19 @@ feature('倒垃圾、做資源回收時看得到動作（第 1381 項）', () =>
       expect(mid.left).toBeLessThan(-1.2)
       expect(end.right).toBeCloseTo(0.35, 6)
     })
+    // (item 1956: the bins slim ones, a round of the hands no longer stays on a rim)
+    and('桶口是長方形的：手繞到哪個角度都在桶緣上，不會懸在外面、也不會伸進桶裡', () => {
+      const half = [0.082, 0.134] as const, p: [number, number] = [0, 0]
+      expect(onRim(0, half, p)).toEqual([0, half[1]])
+      expect(onRim(Math.PI / 2, half, p)[0]).toBeCloseTo(half[0], 9)
+      for (let a = -1.6; a <= 1.6; a += 0.05) {
+        onRim(a, half, p)
+        expect(Math.max(Math.abs(p[0]) / half[0], Math.abs(p[1]) / half[1])).toBeCloseTo(1, 9)
+      }
+    })
   })
-  scenario('服務生收回來的盤子：先掀垃圾桶蓋，把剩下的刮進去，蓋上，再把空瓶罐從回收桶蓋上的洞投進去', ({ then, and }) => {
-    then('有剩菜也有空瓶：掀蓋、刮兩下、蓋上、投兩個空瓶，照這個順序', () => {
+  scenario('服務生收回來的盤子：先踩開垃圾桶蓋，把剩下的刮進去，蓋上，再把空瓶罐從回收桶蓋上的洞投進去', ({ then, and }) => {
+    then('有剩菜也有空瓶：開蓋、刮兩下、蓋上、投兩個空瓶，照這個順序', () => {
       expect(tossBeats(2, 2).map((b) => b[0])).toEqual(['reach', 'lift', 'scrape', 'scrape', 'shut', 'empty', 'empty', 'done'])
     })
     and('刮的時候蓋子是開的，投空瓶的時候垃圾桶蓋已經蓋上', () => {
@@ -199,12 +212,12 @@ feature('倒垃圾、做資源回收時看得到動作（第 1381 項）', () =>
         if (name === 'empty') expect(tossLidUp(beats, mid)).toBe(false)
       }
     })
-    and('只有空瓶：不掀垃圾桶蓋，直接投', () => { expect(tossBeats(0, 1).map((b) => b[0])).toEqual(['empty', 'done']) })
+    and('只有空瓶：不開垃圾桶蓋，直接投', () => { expect(tossBeats(0, 1).map((b) => b[0])).toEqual(['empty', 'done']) })
     and(`空瓶再多，最多投 ${EMPTY_MAX} 次；整趟最多 4 秒`, () => {
       expect(tossBeats(2, 9).filter((b) => b[0] === 'empty')).toHaveLength(EMPTY_MAX)
       expect(endOf(tossBeats(2, 9))).toBeLessThan(4)
     })
-    and('蓋子跟著手：伸手時還蓋著，掀的時候跟著手一路打開，刮的時候全開，放下時手先回到蓋緣才往下，投空瓶時已經蓋好', () => {
+    and('蓋子跟著踏板：腳伸過去時還蓋著，踩下去才一路打開，刮的時候全開，手離開桶口才往下關，投空瓶時已經蓋好', () => {
       const beats = tossBeats(2, 2)
       const lid = (name: string, k: number, n = 0) => {
         const b = beats.find((x) => x[0] === name && (x[3] ?? 0) === n)!
@@ -227,8 +240,49 @@ feature('倒垃圾、做資源回收時看得到動作（第 1381 項）', () =>
       expect(tossPlan([{ key: 'a', scraps: false, empty: false }])).toBeNull()
     })
   })
+  // (item 1956, the owner's 「一般店家場內的垃圾桶會長這樣嗎? 可以做得好看一些，並符合實際樣貌」: a row of slim bins with pedals, as a kitchen has them: no
+  // hand touches a lid, and the tray's held out to the side of them, not over the lids as they come up)
+  scenario('腳踏式的桶子：蓋子是腳踩開的，兩隻手都不碰蓋子，托盤挪到旁邊', ({ given, then, and }) => {
+    /** the servers' own size for the sink's; the row of the three, from the rubbish bin's middle on toward the tray's side (blender/sink.py) */
+    const K = 0.71875 / 0.8227, STEP = 0.188 * K, LID = { half: 0.0925 * K, long: 0.3002 * K, y: 0.5055 * K, t: 0.031 * K }, MOUTH = 0.47 * K
+    given('一趟有剩菜、有垃圾、有空瓶', (w) => { w.beats = tossBeats(1, 1, 1) })
+    then('腳先踩到踏板上，蓋子才開；刮的時候一直踩著；蓋子關好的時候腳也收回來了', (w) => {
+      for (let t = 0; t <= endOf(w.beats); t += 0.01) {
+        const f = tossFoot(w.beats, t), lid = Math.max(tossLid(w.beats, t) ?? 0, tossLid(w.beats, t, 'food') ?? 0)
+        if (lid > 0.001) expect(f.bin).not.toBeNull()
+        if (lid > 0.5) expect(f.k).toBeGreaterThan(0.4)
+      }
+      const at = (name: string) => { const b = w.beats.find((x: { 0: string }) => x[0] === name)!; return (b[1] + b[2]) / 2 }
+      expect(tossFoot(w.beats, at('lift')).k).toBe(1)
+      expect(tossFoot(w.beats, at('scrape')).k).toBe(1)
+    })
+    and('踩的是正在用的那一桶：先廚餘、再一般垃圾；投空瓶時兩隻腳都站好', (w) => {
+      const during = (name: string) => { const b = w.beats.find((x: { 0: string }) => x[0] === name)!; return tossFoot(w.beats, (b[1] + b[2]) / 2).bin }
+      expect(['fscrape', 'scrape', 'empty'].map(during)).toEqual(['food', 'rubbish', null])
+    })
+    and('托盤挪到旁邊以後，哪一個蓋子從關到開都碰不到它', () => {
+      const near = TRAY_ASIDE.side - OBON_FIG.w / 2
+      for (const i of [0, 1, 2]) expect(-TOSS_ALONG + i * STEP + LID.half).toBeLessThan(near)
+    })
+    and('托盤在桶子正上方時抬高越過蓋子；挪到旁邊就放回腰的高度，不擋在嘴邊；要走之前再抬起來', (w) => {
+      const end = endOf(w.beats)
+      expect(tossTrayUp(0, null, 0)).toBe(1)
+      expect(tossTrayUp(0.5, null, 0)).toBeCloseTo(0.5)
+      for (let t = 0; t < end - 0.36; t += 0.05) expect(tossTrayUp(1, w.beats, t)).toBe(0)
+      expect(tossTrayUp(1, w.beats, end)).toBe(1)
+    })
+    and('手在桶口上方才放開：比桶緣高，也不碰到後面立起來的蓋子', () => {
+      const hand = MOUTH + TOSS_OVER / 0.8227, z = TOSS_OUT + TOSS_BIN_HALF * K
+      expect(hand - 0.09).toBeGreaterThan(LID.y)
+      expect(z + 0.09).toBeLessThan(TOSS_OUT + LID.long - LID.long * Math.cos(1.48))
+    })
+    and('掀開的蓋子最高也在他們的下巴以下、離臉遠遠的', () => {
+      expect(LID.y + LID.long).toBeLessThan(0.75)
+      expect(TOSS_OUT + LID.long * (1 - Math.cos(1.48))).toBeGreaterThan(0.26)
+    })
+  })
   // (item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」: the food left on the plates and their garnish into the new food bin, first)
-  scenario('有剩菜的盤子：先掀廚餘桶蓋把剩菜刮進去、蓋上，再丟一般垃圾，最後投空瓶', ({ then, and }) => {
+  scenario('有剩菜的盤子：先踩開廚餘桶把剩菜刮進去、蓋上，再丟一般垃圾，最後投空瓶', ({ then, and }) => {
     then('剩菜、垃圾、空瓶都有：廚餘 → 一般垃圾 → 空瓶，照這個順序', () => {
       expect(tossBeats(1, 1, 2).map((b) => b[0])).toEqual(['freach', 'flift', 'fscrape', 'fscrape', 'fshut', 'reach', 'lift', 'scrape', 'shut', 'empty', 'done'])
     })
@@ -244,7 +298,7 @@ feature('倒垃圾、做資源回收時看得到動作（第 1381 項）', () =>
       expect(tossLid(beats, at('scrape'), 'food')).toBeNull()
       expect(tossLid(beats, at('fscrape'))).toBeNull()
     })
-    and('只有剩菜：只掀廚餘桶', () => { expect(tossBeats(0, 0, 1).map((b) => b[0])).toEqual(['freach', 'flift', 'fscrape', 'fshut', 'done']) })
+    and('只有剩菜：只開廚餘桶', () => { expect(tossBeats(0, 0, 1).map((b) => b[0])).toEqual(['freach', 'flift', 'fscrape', 'fshut', 'done']) })
     and('整趟（剩菜、垃圾各刮兩下、空瓶投到最多）不超過 5.5 秒', () => { expect(endOf(tossBeats(2, 9, 2))).toBeLessThan(5.5) })
     and('三個盤子：兩個有剩菜、三個有垃圾、一個有空瓶', () => {
       const plan = tossPlan([{ key: 'a', scraps: true, empty: false, food: true }, { key: 'b', scraps: true, empty: true, food: false }, { key: 'c', scraps: true, empty: false, food: true }])!

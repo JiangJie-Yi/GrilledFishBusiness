@@ -144,7 +144,7 @@ import { PathMap } from '@/shops/grill/editor/PathMap'
 import { Drips, drip } from '@/scene/effects/Drips'
 import { ServeCounter } from '@/shops/grill/kitchen/ServeCounter'
 import { PathVias, PathZones } from '@/shops/grill/editor/PathZone'
-import { StaffFigure, TRAY_AT as HELD_AT, OBON_AT, HUG_SIDE, TRAY_FLOOR, TRAY_FOOT, SWEEP_TIP, ownerSweepPose, CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
+import { StaffFigure, TRAY_AT as HELD_AT, OBON_AT, OBON_HAND_Y, HUG_SIDE, TRAY_FLOOR, TRAY_FOOT, SWEEP_TIP, ownerSweepPose, CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
 import { BAR_DEPTH } from './roasting/common'
 import { COOK_TABLE } from './roasting/kitchen'
 import { SHIKI_MAT, SHIKI_QUARTERS, SHIKI_STACK_GEO, SHIKI_W, SHIKI_D, SHIKI_Z, SHIKI_ALONG, heldShikiSide } from './roasting/barTableware'
@@ -309,14 +309,14 @@ import { PUDDLE_WADERS } from './guestbar/ground'
 import { dozeSignals } from './staff/dozeWake'
 // (item 1381: a server at the bins by the sink with what they've cleared: the rubbish lid lifted by hand, the plates scraped into it, the
 // empties pushed in through the recycling's hole)
-import { tossLid, tossPlan, beatAt as tossBeatAt, endOf as tossEnd } from '@/game/staff/binRound'
+import { TRAY_ASIDE, tossFoot, tossLid, tossPlan, tossTrayUp, beatAt as tossBeatAt, ease as binEase, endOf as tossEnd } from '@/game/staff/binRound'
 import { GATE_LINES, GATE_SWITCH, GATE_TURN, GATE_TURNS, crossingAhead, gatesGo, gatesLeft, type Crossing, type GateLine } from '@/game/staff/gateTurn'
 import { headOnStep as stepHeadOn, type HeadRoom, type HeadState, type HeadTune } from '@/game/staff/headOn'
 import { NARROW, NARROW_SWITCH, NARROW_TURNS, narrowGo, narrowStand, narrowStretches, narrowWaiting, type AisleFrame, type Stretch } from '@/game/staff/narrowTurn'
 import { GATE_SWING, squeezeAt } from '@/game/staff/gateSwing'
-import { binLidTurn } from '@/shops/grill/kitchen/Sink'
+import { binLidTurn, binPedalTurn } from '@/shops/grill/kitchen/Sink'
 import { lipOf } from '@/scene/kit/lidLip'
-import { BIN_LIFT_IN, BIN_LIFT_OUT, EMPTY_IN, EMPTY_TAKE, HOLE_IN, HOLE_OVER, HOLE_Y, HOLE_Z, SCRAPE_FALL, SCRAPE_TAKE, TOSS_ALONG, TOSS_BIN_HALF, TOSS_BODY_R, TOSS_FOOD_GAP, TOSS_FOOD_R, TOSS_OUT, TOSS_OVER, TOSS_TURN,
+import { ASIDE_FROM, ASIDE_S, BIN_LIFT_IN, BIN_LIFT_OUT, EMPTY_IN, EMPTY_TAKE, HOLE_IN, HOLE_OVER, LID_TOP, SCRAPE_FALL, SCRAPE_TAKE, TOSS_ALONG, TOSS_ARC, TOSS_BIN_HALF, TOSS_ON, TOSS_OUT, TOSS_OVER, TOSS_TOE,
   TOSS_TURN_FIRST, TOSS_WAIT_MOST, TOSS_WAIT_OUT, bottleOf, carryTo as tossCarry, emptyK, foodOf, goneIn, holdOf, putBack as tossPutBack, scrapeK, scrapsOf,
   tossHand, type TossAt, type TossJob } from './guestbar/binToss'
 import { isStrong } from '@/game/guests/leftovers'
@@ -2240,8 +2240,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     return { stand, before, mouth, over: mouth.clone().setY(mouth.y + OWN_CLEAR + hold), land }
   }
   /** (item 1381) where a server with a tray of cleared plates stands to the bins by the sink (guestbar/binToss), the bar's frame: out from the
-   * bins' fronts and along them from the rubbish bin's middle, turned from facing them square toward the recycling; the step out before it
-   * they wait at and come in from. Null: the bins not found */
+   * bins' fronts and along them from the rubbish bin's middle, square to them (item 1956); the step out before it they wait at and come in
+   * from. Null: the bins not found */
   const tossSpot = () => {
     const f = frame.current, front = markOf('SinkBinFront'), mR = markOf('SinkBinTop'), mC = markOf('SinkBinRecTop')
     if (!f || !front || !mR || !mC) return null
@@ -2254,22 +2254,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const out = new THREE.Vector3(-along.z, 0, along.x)
     if (out.dot(fr.clone().sub(r)) < 0) out.negate()
     const m0 = mR.getWorldScale(OWN_V).x / Math.max(1e-6, f.getWorldScale(OWN_V2).x)
-    const c0 = Math.cos(TOSS_TURN), s0 = Math.sin(TOSS_TURN)
-    const fx = -out.x * c0 + along.x * s0, fz = -out.z * c0 + along.z * s0
+    const fx = -out.x, fz = -out.z
     const stand = r.clone().addScaledVector(out, TOSS_BIN_HALF * m0 + TOSS_OUT * STAFF_SCALE).addScaledVector(along, TOSS_ALONG * STAFF_SCALE)
-    // (item 1553: out from the food bin before the recycling bin's outer corner as far as keeps their round body TOSS_FOOD_GAP off its round,
-    // from where it stands now (a piece of its own in the editor): stood where they did, their body was 9 cm into its middle as they tossed)
-    const fm = markOf('SinkFoodTop')
-    if (fm) {
-      const fc = at(fm), need = TOSS_FOOD_R * fm.getWorldScale(OWN_V).x / Math.max(1e-6, f.getWorldScale(OWN_V2).x) + (TOSS_BODY_R + TOSS_FOOD_GAP) * STAFF_SCALE
-      const dx = stand.x - fc.x, dz = stand.z - fc.z, o = dx * out.x + dz * out.z, side = dx * dx + dz * dz - o * o
-      if (dx * dx + dz * dz < need * need && side < need * need) stand.addScaledVector(out, Math.sqrt(need * need - side) - o)
-    }
-    // (the hand on the bins' side works, the other holds the tray: their +x (StaffFigure's handR side, (cos yaw, -sin yaw) for yaw =
-    // atan2(fx, fz)) toward the bins or not (the bins are -out from them) (first try, the tray always in the left: this sink has the bins on
-    // their left as they stand, the working hand crossed over the tray's to them and the figure swapped the two over at every stroke,
-    // tests/e2e/_toss1381.mjs; turned the other way round to have them on the right, the tray went into the sink's cabinet))
-    const hand: 1 | -1 = -out.x * fz + out.z * fx < 0 ? -1 : 1
+    // (item 1956: the tray out on their side away from the sink's cabinet, the way the row goes on (`along`): the hand on that side has it, the other works. Their
+    // +x (StaffFigure's handR side) is (cos yaw, -sin yaw), yaw = atan2(fx, fz))
+    const hand: 1 | -1 = along.x * fz - along.z * fx > 0 ? -1 : 1
     return { stand, yaw: Math.atan2(fx, fz), hand, before: stand.clone().addScaledVector(out, TOSS_WAIT_OUT * STAFF_SCALE) }
   }
   /**
@@ -2663,6 +2652,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     trayOff?: [number, number]
     /** (item 1420) and how far it's turned from the way they face as it's put down there: square to the counter (radians) */
     trayTurn?: number
+    /** (item 1956) at the bins by the sink, how far their tray's swung out to the side of them (0 before them .. 1 out), and which side (+1 their +x) */
+    aside?: number; asideTo?: 1 | -1
     /** (item 1421) clearing a place, its soy dish: the place whose dish they move off its paper and back (-1: none to move, its parts of the
      * clearing gone by; -2, nor its paper changed, the crumpling's part gone by too; unset till they're at that part); and the place whose dish
      * is off it now, before them on the bar or in their hand */
@@ -4470,9 +4461,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     return c.y
   }
-  /** (item 1381) the bins' lids' top by the sink (the bar's frame), from the recycling lid's own box (it doesn't open; the rubbish lid's of a
-   * height with it shut), looked at again once a second as the sink's top is; NaN with no bins in */
+  /** (item 1381) the bins' lids' top by the sink as they lie shut (the bar's frame), from the recycling lid's hinge (item 1956: from its box, clicked open, it was
+   * a bin's height up), looked at again once a second as the sink's top is; NaN with no bins in */
   const binTopMemo = useRef({ y: NaN, t: -1e9 })
+  /** (item 1956) the foot of whoever's at the bins, out on a pedal: one, there's only ever one at them (atSinkBins) */
+  const tossToe = useRef<THREE.Mesh>(null)
   const binTopBar = () => {
     const c = binTopMemo.current, now = performance.now()
     if (now - c.t > 1000) {
@@ -4480,9 +4473,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const lid = markOf('SinkBinRecLid'), f = frame.current
       if (lid && f) {
         f.updateWorldMatrix(true, false)
-        lid.updateWorldMatrix(true, true)
-        LIFT_BOX.setFromObject(lid)
-        c.y = f.worldToLocal(LIFT_P.copy(LIFT_BOX.max)).y
+        lid.updateWorldMatrix(true, false)
+        c.y = f.worldToLocal(lid.getWorldPosition(LIFT_P)).y + LID_TOP * lid.getWorldScale(OWN_V).y / Math.max(1e-6, f.getWorldScale(OWN_V2).y)
       } else c.y = NaN
     }
     return c.y
@@ -11937,7 +11929,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const tj = w.toss
         w.toss = undefined
         if (tj) { tossPutBack(tj.held); tossPutBack(tj.bottle); tossPutBack(tj.fheld); tj.held.length = 0; tj.bottle.length = 0; tj.fheld.length = 0 }
-        if (SINK_BIN.at?.who === tossWho) { SINK_BIN.at = null; SINK_BIN.lids.rubbish.held = null; SINK_BIN.lids.food.held = null }
+        if (SINK_BIN.at?.who === tossWho) {
+          SINK_BIN.at = null; SINK_BIN.lids.rubbish.held = null; SINK_BIN.lids.food.held = null
+          if (tossToe.current) tossToe.current.visible = false
+        }
       }
       /** (item 1381) done at the bins, or not going in to them after all: on to the sink with the plates, out by the step before them */
       const tossOff = () => {
@@ -11967,7 +11962,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.t = 0
         face(tj.stand)
       }
-      /** (item 1381) a frame at the bins (guestbar/binToss): turned to them first; the rubbish lid where the hand has it (tossLid); each
+      /** (item 1381) a frame at the bins (guestbar/binToss): turned to them first; the rubbish lid where its pedal has it (tossLid; item 1956); each
        * scrape's lot taken up off its plates into the hand and let fall into the bin, each empty taken up off the tray and pushed in through
        * the hole (drawn with the hand, tossHands); at the end all that was left on the plates counted in (binThrow, the lids not lifted on
        * their own), and on to the sink */
@@ -11982,7 +11977,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const b = tossBeatAt(tj.beats, w.t), lid = markOf('SinkBinLid'), mouth = markOf('SinkBinTop'), rec = markOf('SinkBinRecLid')
         if (!tj.lifted && b.name === 'lift') { tj.lifted = true; if (lid) binLidSound('lift', lid.getWorldPosition(SOUND_AT)) }
         if (tj.lifted && !tj.shut && (b.name === 'empty' || b.name === 'done')) { tj.shut = true; if (lid) binLidSound('shut', lid.getWorldPosition(SOUND_AT), 0.6) }
-        // (item 1553: the food bin first, the same way: its half lid where the hand has it, what's left of the food taken up off the plates a
+        // (item 1553: the food bin first, the same way: its lid where its pedal has it, what's left of the food taken up off the plates a
         // stroke at a time and let fall in, heard as a soft fall into its bag)
         const FL = SINK_BIN.lids.food, fk = tossLid(tj.beats, w.t, 'food'), flid = markOf('SinkFoodLid'), fmouth = markOf('SinkFoodTop')
         if (fk !== null) { FL.held = fk; FL.heldUntil = now + 300 } else if (tj.flifted) FL.held = null
@@ -14297,7 +14292,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // on from there to the sink's top on the way to it after (held at their waist, 0.04 under the lids, it and the hand under it on the bins'
       // side went 14 to 17 cm into the recycling bin as they came up and as that hand first went out to the rubbish lid, tests/e2e/sinkin.mjs;
       // and going on from the bins, the sink's own lift came in at once, part way up at a jump, the way to it being short): the hands'
-      // undersides just over the lids, as over the sink's top)
+      // undersides just over the lids, as over the sink's top. (Item 1956) as long as it's over them: not out to the side of them (tossTrayUp))
       if (w.phase !== 'clearBack') w.liftFrom = undefined
       if (w.phase === 'tossIn' || w.phase === 'toss' || w.liftFrom !== undefined) {
         const fig = waiterObjs.current[wi], d = rampedAlong(w.t, w.len)
@@ -14308,7 +14303,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const top = binTopBar()
           if (fig && Number.isFinite(top)) {
             const c = w.phase === 'toss' ? 1 : Math.min(1, d / Math.max(1e-6, BIN_LIFT_IN * w.len)), sm = c * c * (3 - 2 * c)
-            w.lift = Math.max(w.lift, sm * Math.max(0, top + LIFT_CLEAR - fig.position.y - (HELD_AT[1] - LIFT_HANDS) * STAFF_SCALE))
+            w.lift = Math.max(w.lift, sm * tossTrayUp(w.aside ?? 0, w.phase === 'toss' ? w.toss?.beats ?? null : null, w.t) * Math.max(0, top + LIFT_CLEAR - fig.position.y - (HELD_AT[1] - LIFT_HANDS) * STAFF_SCALE))
           }
         }
       }
@@ -14364,6 +14359,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1420: and turned about its middle as it goes, square to the counter on it, its long side along it, whichever way they came up)
           w.trayTurn = wrapPi(barYaw(w.put.seat) - yaw) * k
         } else { w.trayOff = undefined; w.trayTurn = undefined }
+        // (item 1956: at the bins by the sink, swung out round them to the side away from the sink's cabinet as they come up to them, held there on the one hand
+        // while a lid's up, and back before them as they go. Held before them it was over the lids, which came up through it)
+        const atBins = w.phase === 'tossIn' || w.phase === 'toss' || w.phase === 'tossWait' || (w.phase === 'tossGo' && w.len - rampedAlong(w.t, w.len) < ASIDE_FROM)
+        if (atBins || w.aside) {
+          if (atBins && w.toss) w.asideTo = w.toss.hand > 0 ? -1 : 1
+          w.aside = Math.min(1, Math.max(0, (w.aside ?? 0) + (atBins ? adv : -adv) / ASIDE_S))
+          if (w.aside > 0 && !w.put) {
+            w.trayOff = trayFrom(binEase(w.aside), OBON_AT[2] * STAFF_SCALE, (w.asideTo ?? 1) * Math.atan2(TRAY_ASIDE.side, TRAY_ASIDE.ahead), Math.hypot(TRAY_ASIDE.side, TRAY_ASIDE.ahead) * STAFF_SCALE, ASIDE_OFFS[wi] ?? [0, 0])
+            w.trayTurn = 0
+          }
+        }
         const up = Math.max(w.put ? putUp(d) : 0, w.putWas !== undefined ? putUp(offSquare(w.pos, w.putWas)) : 0), was = w.putUp ?? 0
         w.putUp = up > was ? Math.min(up, was + PUT_RATE * adv) : Math.max(up, was - PUT_RATE * adv)
         const fig = waiterObjs.current[wi]
@@ -14788,7 +14794,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1831: and from against them out flat under the plate they've lifted off the plating place)
       if (o) o.userData.trayHug = w.phase === 'pickup' && w.pick !== undefined ? plateLift((w.pick - PICK_REACH) / PICK_LIFT, PLATE_LIFT).hug : undefined
       // (item 1406: and down on the bar beside a place they clear: how far from where it's held, in their own frame)
-      if (o && w.put && wi < TRAY_OFFS.length) {
+      // (item 1956: or out to the side of them at the bins)
+      if (o && (w.put || w.trayOff) && wi < TRAY_OFFS.length) {
         const to = TRAY_OFFS[wi], off = w.trayOff
         to[0] = off ? off[0] / STAFF_SCALE : 0
         to[1] = off ? off[1] / STAFF_SCALE - OBON_AT[2] : 0
@@ -15001,67 +15008,72 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         f.localToWorld(H.left.copy(fl).addScaledVector(CLEAR_SIDE, -0.06 * STAFF_SCALE).setY(fl.y + 0.06))
         return true
       }
-      /** (item 1381) at the bins by the sink (guestbar/binToss): the left hand on the tray; the right to the rubbish lid's lip and up with it,
-       * to the plates and out over the bin's mouth, back to the lid and down with it, to each empty and in through the recycling lid's hole
-       * (tossHand); what it's taken up carried with it (the scraps under its palm, a bottle by its neck), falling from it as it's let go */
+      /** (item 1381) at the bins by the sink (guestbar/binToss): the one hand under the tray, out to the side; the other along the plates and out
+       * over the bin's mouth, to each empty and in through the recycling lid's hole (tossHand); what it's taken up carried with it (the scraps
+       * under its palm, a bottle by its neck), falling from it as it's let go. (Item 1956) the lids by their pedals, a foot on them */
       const tossHands = () => {
         const f = frame.current, tj = w.toss
-        const lid = markOf('SinkBinLid'), rec = markOf('SinkBinRecLid'), top = markOf('SinkBinTop')
-        if (!f || !tj || !lid || !rec || !top || wi >= CLEAR_HANDS.length) return false
+        const lid = markOf('SinkBinLid'), hole = markOf('SinkBinRecHole'), top = markOf('SinkBinTop')
+        if (!f || !tj || !lid || !hole || !top || wi >= CLEAR_HANDS.length) return false
         const H = CLEAR_HANDS[wi], A = TOSS_AT, tr = trayAt(), yaw = w.look ?? w.yaw, ws = f.getWorldScale(CH_V.s).y
         // (the hand on the bins' side working, the other on the tray's edge (tossSpot's hand: +1 their +x, StaffFigure's handR), each kept to
         // its own (handsKeep))
         const work = tj.hand > 0 ? H.right : H.left, hold = tj.hand > 0 ? H.left : H.right
         CLEAR_SIDE.set(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(tj.hand)
-        // (item 1420: by the oblong tray's short ends; by the round one's rim, 9 and 7 cm out, they were inside the oblong one; item 1831: or by
-        // a longer plate's)
+        // (item 1956: the tray's on the one hand, under its middle, out to the side; the other from its near end (a longer plate's: item 1831) and back to it; between
+        // strokes over the middle bin's lid, before their chest)
         const side = Math.max(TRAY_HOLD_SIDE, PLATE_DIMS[w.load?.kinds[0] ?? 'round'].l / 2 + 0.012)
-        f.localToWorld(hold.copy(tr).addScaledVector(CLEAR_SIDE, -side).setY(tr.y + 0.01))
-        f.localToWorld(A.rest.copy(tr).addScaledVector(CLEAR_SIDE, side).setY(tr.y + 0.03))
-        // (the rubbish lid turned where the hand has it this frame (the sink turns it so too), the hand at its lip's edge, under its top)
-        const k = tossLid(tj.beats, w.t)
-        if (k !== null) lid.rotation.x = binLidTurn(k)
-        // (item 1553: the food bin's half lid the same, the hand at its knob's edge; its mouth over the front half's opening)
-        const flid = markOf('SinkFoodLid'), ftop = markOf('SinkFoodTop')
-        if (flid && ftop) {
-          const fk = tossLid(tj.beats, w.t, 'food')
-          if (fk !== null) flid.rotation.x = binLidTurn(fk)
-          let fl = LID_LIPS.get(flid)
-          if (!fl) { fl = lipOf(flid); LID_LIPS.set(flid, fl) }
-          flid.updateWorldMatrix(true, false)
-          flid.localToWorld(A.foodLip.set(fl.x, fl.y * 0.3, fl.z + 0.008))
-          ftop.getWorldPosition(A.foodMouth).y += TOSS_OVER * ws
-        } else { A.foodLip.copy(A.lip); A.foodMouth.copy(A.mouth) }
-        let lip = LID_LIPS.get(lid)
-        if (!lip) { lip = lipOf(lid); LID_LIPS.set(lid, lip) }
-        lid.updateWorldMatrix(true, false)
-        lid.localToWorld(A.lip.set(lip.x, lip.y * 0.3, lip.z + 0.012))
+        f.localToWorld(hold.copy(tr).setY(tr.y - (TRAY_SEAT - OBON_HAND_Y) * STAFF_SCALE))
+        f.localToWorld(A.near.copy(tr).addScaledVector(CLEAR_SIDE, side).setY(tr.y + 0.03))
+        // (the lids turned where their pedals have them this frame, and the pedals with them (the sink turns them so too))
+        const k = tossLid(tj.beats, w.t), flid = markOf('SinkFoodLid'), ftop = markOf('SinkFoodTop'), fk = tossLid(tj.beats, w.t, 'food')
+        const treads = markOf('SinkBinPedal'), ftreads = markOf('SinkFoodPedal')
+        if (k !== null) { lid.rotation.x = binLidTurn(k); if (treads) treads.rotation.x = binPedalTurn(k) }
+        if (flid && fk !== null) { flid.rotation.x = binLidTurn(fk); if (ftreads) ftreads.rotation.x = binPedalTurn(fk) }
+        // (their foot out from under them onto the tread, followed as it goes down, and back)
+        const foot = tossFoot(tj.beats, w.t, TOSS_STEP), toe = tossToe.current, pd = foot.bin === 'food' ? ftreads : treads
+        if (toe && foot.bin && pd && foot.k > 0.02) {
+          let tp = LID_LIPS.get(pd)
+          if (!tp) { tp = lipOf(pd); LID_LIPS.set(pd, tp) }
+          pd.updateWorldMatrix(true, false)
+          const at = f.worldToLocal(pd.localToWorld(CH_V.a.set(tp.x, tp.y, tp.z * 0.82))), sx = foot.bin === 'food' ? -tj.hand : tj.hand, up = TOSS_TOE.h / 2 * STAFF_SCALE
+          CH_V.b.set(Math.cos(yaw) * sx * TOSS_TOE.side + Math.sin(yaw) * TOSS_TOE.back, 0, Math.cos(yaw) * TOSS_TOE.back - Math.sin(yaw) * sx * TOSS_TOE.side).multiplyScalar(STAFF_SCALE).add(w.pos)
+          CH_V.b.y = at.y
+          toe.position.lerpVectors(CH_V.b, at, foot.k)
+          toe.position.y += up + TOSS_TOE.lift * STAFF_SCALE * Math.sin(Math.PI * foot.k)
+          // (tipped as the tread is, its near edge down)
+          toe.rotation.set(-pd.rotation.x * foot.k, yaw, 0, 'YXZ')
+          toe.visible = true
+        } else if (toe) toe.visible = false
+        if (ftop) ftop.getWorldPosition(A.foodMouth).y += TOSS_OVER * ws
+        else A.foodMouth.copy(A.near)
         top.getWorldPosition(A.mouth).y += TOSS_OVER * ws
-        let rl = LID_LIPS.get(rec)
-        if (!rl) { rl = lipOf(rec); LID_LIPS.set(rec, rl) }
-        rec.updateWorldMatrix(true, false)
-        rec.localToWorld(A.hole.set(rl.x, rl.y * HOLE_Y, rl.z * HOLE_Z))
+        hole.getWorldPosition(A.hole)
         A.holeIn.copy(A.hole).y += HOLE_IN * ws
+        A.rest.copy(A.holeIn).y += 0.015 * ws
         A.hole.y += HOLE_OVER * ws
         // (over the plates on the tray, a hand's height over the top one; each empty by its neck)
         const n = w.load?.kinds.length ?? 0, over = n > 1 ? w.load!.lay.rest : w.load?.lay.first ?? { s: 0, fw: 0 }
-        f.localToWorld(CH_V.a.copy(tr).add(CH_V.b.set(Math.cos(yaw) * over.s + Math.sin(yaw) * over.fw, 0.006 + Math.max(0, n - 1) * STACK_GAP + 0.04, Math.cos(yaw) * over.fw - Math.sin(yaw) * over.s)))
+        f.localToWorld(CH_V.a.copy(tr).add(CH_V.b.set(Math.cos(yaw) * over.s + Math.sin(yaw) * over.fw, 0.006 + Math.max(0, n - 1) * STACK_GAP + TOSS_ON, Math.cos(yaw) * over.fw - Math.sin(yaw) * over.s)))
         for (let i = 0; i < Math.max(tj.scrape.length, tj.food.length); i++) (A.pick[i] ??= new THREE.Vector3()).copy(CH_V.a)
+        // (item 1956: a stroke's gathered along them, from their far part to the near)
+        f.localToWorld(A.far.copy(f.worldToLocal(CH_V.b.copy(CH_V.a))).addScaledVector(CLEAR_SIDE, -0.06))
+        for (let i = 0; i < Math.max(tj.scrape.length, tj.food.length); i++) f.localToWorld(f.worldToLocal(A.pick[i]).addScaledVector(CLEAR_SIDE, 0.05))
         for (let j = 0; j < tj.empty.length; j++) {
           const at = (A.bottle[j] ??= new THREE.Vector3()), g = runObjs.current.get(tj.empty[j]), bt = j === tj.emptyOf && tj.bottle[0] ? null : g ? bottleOf(g) : null
           if (bt) { TOSS_BOX.setFromObject(bt); TOSS_BOX.getCenter(at).y = TOSS_BOX.min.y + (TOSS_BOX.max.y - TOSS_BOX.min.y) * TOSS_NECK }
           else if (j !== tj.emptyOf) at.copy(CH_V.a)
         }
-        A.arc = 0.05 * ws
+        A.arc = TOSS_ARC * ws
         tossHand(tj.beats, w.t, A, work)
         // (what's in the hand with it: gathered into it as it's taken up, falling from it into the bin as it's let go)
         if (tj.heldOf >= 0) {
           const sk = scrapeK(tj.beats, w.t, tj.heldOf), fall = sk > SCRAPE_FALL ? (sk - SCRAPE_FALL) / (1 - SCRAPE_FALL) : 0
-          tossCarry(tj.held, work, Math.min(1, Math.max(0, (sk - SCRAPE_TAKE) / 0.12)), (0.015 + 0.1 * fall * fall) * ws, 1 - 0.5 * fall)
+          tossCarry(tj.held, work, Math.min(1, Math.max(0, (sk - SCRAPE_TAKE) / 0.12)), (0.015 + 0.17 * fall * fall) * ws, 1 - 0.5 * fall)
         }
         if (tj.fheldOf >= 0) {
           const sk = scrapeK(tj.beats, w.t, tj.fheldOf, 'fscrape'), fall = sk > SCRAPE_FALL ? (sk - SCRAPE_FALL) / (1 - SCRAPE_FALL) : 0
-          tossCarry(tj.fheld, work, Math.min(1, Math.max(0, (sk - SCRAPE_TAKE) / 0.12)), (0.015 + 0.1 * fall * fall) * ws, 1 - 0.5 * fall)
+          tossCarry(tj.fheld, work, Math.min(1, Math.max(0, (sk - SCRAPE_TAKE) / 0.12)), (0.015 + 0.17 * fall * fall) * ws, 1 - 0.5 * fall)
         }
         if (tj.emptyOf >= 0 && tj.bottle[0]) {
           const ek = emptyK(tj.beats, w.t, tj.emptyOf), fall = ek > EMPTY_IN ? (ek - EMPTY_IN) / (1 - EMPTY_IN) : 0, b0 = tj.bottle[0]
@@ -16978,6 +16990,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       )}
       {carryKit}
       {waiterKit}
+      {/* (item 1956: the foot of a server at the bins by the sink, out on a pedal) */}
+      <mesh ref={tossToe} name="toss-toe" geometry={TOSS_TOE_GEO} material={TOSS_TOE_MAT} scale={STAFF_SCALE} visible={false} castShadow />
       {/* (item 1186: the crumpled papers (guestbar/paperBall): the sheets' own print, put away till one's made) */}
       <instancedMesh args={[PAPER_BALL_GEO, SHIKI_MAT, BALL_TURN.length]} frustumCulled={false} name="paper-balls"
         ref={(o) => {
@@ -17858,6 +17872,8 @@ const STROKE = newClothAt(), WIPE_PASS: WipePass = { seat: -1, dir: 1 }
  * frame: StaffFigure's trayOff); and the scratch for their hands clearing a place */
 const BALL_HANDS = [0, 1, 2, 3].map(() => new THREE.Vector3())
 const TRAY_OFFS: [number, number][] = [[0, 0], [0, 0], [0, 0], [0, 0]]
+/** (item 1956, scratch) and out to the side at the bins (the bar's units) */
+const ASIDE_OFFS: [number, number][] = [[0, 0], [0, 0], [0, 0], [0, 0]]
 const CLEAR_V = { far: new THREE.Vector3(), near: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), w: new THREE.Vector3() }
 /** (item 1392) the height trayAt gives in the figure's frame: what's set on the tray at its +0.006 (the bar's units, as everything put on it
  * is) stands on the tray's floor (StaffFigure's TRAY_FLOOR) with half a millimetre's air */
@@ -17955,11 +17971,24 @@ const sinkRestSpot = (sw: { rest: THREE.Vector3; yaw: number }, i: number, out: 
 const sinkDishSpot = (sw: { dish: THREE.Vector3 }, i: number, out: THREE.Vector3) => out.copy(sw.dish).setY(sw.dish.y + 0.0005 + i * CH_DISH.nest)
 /** (item 1349) half a stick's length: a pair held by its middle (barTableware's SETTING chopL) */
 const CHOP_MID = 0.11
-/** (item 1381) a toss's hand's points (guestbar/binToss's TossAt), filled in each frame; the sink bins' lids' lips (their own frames), found
+/** (item 1381) a toss's hand's points (guestbar/binToss's TossAt), filled in each frame; the sink bins' pedals' treads (their own frames), found
  * once each; a box for an empty in hand; how far up a bottle or a can it's held (its neck) */
-const TOSS_AT: TossAt = { rest: new THREE.Vector3(), lip: new THREE.Vector3(), mouth: new THREE.Vector3(), hole: new THREE.Vector3(),
-  holeIn: new THREE.Vector3(), pick: [], bottle: [], foodLip: new THREE.Vector3(), foodMouth: new THREE.Vector3(), arc: 0 }
+const TOSS_AT: TossAt = { near: new THREE.Vector3(), rest: new THREE.Vector3(), far: new THREE.Vector3(), mouth: new THREE.Vector3(), hole: new THREE.Vector3(),
+  holeIn: new THREE.Vector3(), pick: [], bottle: [], foodMouth: new THREE.Vector3(), arc: 0 }
 const LID_LIPS = new WeakMap<THREE.Object3D, THREE.Vector3>()
+/** (item 1956) their foot on a bin's pedal (tossFoot, scratch), its toe's shape: longer than wide, narrowed and lower at its end */
+const TOSS_STEP: { bin: 'rubbish' | 'food' | null; k: number } = { bin: null, k: 0 }
+const TOSS_TOE_GEO = (() => {
+  const g = new THREE.BoxGeometry(TOSS_TOE.w, TOSS_TOE.h, TOSS_TOE.l), p = g.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    if (p.getZ(i) <= 0) continue
+    p.setX(i, p.getX(i) * 0.74)
+    if (p.getY(i) > 0) p.setY(i, p.getY(i) - 0.016)
+  }
+  g.computeVertexNormals()
+  return g
+})()
+const TOSS_TOE_MAT = new THREE.MeshToonMaterial({ color: '#2b2b31' })
 const TOSS_BOX = new THREE.Box3()
 const TOSS_NECK = 0.72
 const CH_V = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), rest: new THREE.Vector3(), s: new THREE.Vector3(),
