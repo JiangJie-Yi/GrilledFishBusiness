@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BACK_BEFORE, BREAK_HELD, BREAKS_FROM, breakFor, breakPlan, breaksNow, LAST_GO, LAST_WAIT, OUT_LEAST, STAY_MOST, staysTill, STOCK_FROM, WIND_UP, type BreakBook } from '@/game/staff/mealBreak'
+import { BACK_BEFORE, BREAK_HELD, BREAKS_FROM, breakFor, breakPlan, breaksNow, LAST_GO, LAST_WAIT, OUT_LEAST, paidAgain, STAY_MOST, staysTill, STOCK_FROM, WIND_UP, type BreakBook } from '@/game/staff/mealBreak'
 import { crewFor, seatHours } from '@/game/staff/rotaPlan'
 import { DUTY_HOURS, WALK_IN, type Duty, type Span } from '@/game/staff/shifts'
 import type { Role } from '@/data/staff'
@@ -113,11 +113,12 @@ feature('一班中間輪流出去吃飯休息（第 1975 項）', () => {
     but('掌櫃沒有人頂也能去，不受這個限制', (w) => { const m = [down('m', 'manager', 'all')]; w.book = book(); breaksNow(w.book, m, seatHours(m), planOf(m), 25 * 60 + 15, 0, () => 'in'); expect(w.book.out.has('m')).toBe(true) })
   })
   scenario('前一位已經在走回來的路上，廚房的人就可以開始收尾；外場的等他到位', ({ given, then, but }) => {
-    const at = (who: Role) => { const on = [down('k', 'stock', 'mid'), down('c', 'chef', 'early'), down('u', 'sous', 'late'), down('a', 'server', 'early'), down('b', 'server', 'mid')]
+    const at = (who: Role, k: 'coming' | 'else' = 'coming') => { const on = [down('k', 'stock', 'mid'), down('c', 'chef', 'early'), down('u', 'sous', 'late'), down('a', 'server', 'early'), down('b', 'server', 'mid')]
       const id = who === 'chef' ? 'c' : 'a', b: BreakBook = { day: 0, out: new Map(), had: new Set(['k']) }
-      breaksNow(b, on, seatHours(on), new Map([[id, [22 * 60, 22 * 60 + 45] as Span]]), 22 * 60, 0, (o) => (o === 'k' ? 'else' : 'in')); return b.out.has(id) }
+      breaksNow(b, on, seatHours(on), new Map([[id, [22 * 60, 22 * 60 + 45] as Span]]), 22 * 60, 0, (o) => (o === 'k' ? k : 'in')); return b.out.has(id) }
     given('倉儲休息完，正走進來', () => {})
     then('二廚可以開始收尾', () => { expect(at('chef')).toBe(true) })
+    but('倉儲還在門外等路讓開：二廚手上沒事的話馬上就走，她又要在外面等二十分鐘，所以等她進了門才叫', () => { expect(at('chef', 'else')).toBe(false) })
     but('外場幾分鐘就收完了，站著等路讓開是白站：等他到位才叫', () => { expect(at('server')).toBe(false) })
   })
   scenario('一整晚下來，排到的人都休到，外場與廚房一直有人', ({ given, when, then, and }) => {
@@ -126,7 +127,7 @@ feature('一班中間輪流出去吃飯休息（第 1975 項）', () => {
       const seen = (id: string, t: number) => {
         const s = w.hours.get(id), a = w.left.get(id), b = w.back.get(id)
         if (!s || t < s[0] || t >= s[1]) return 'else' as const
-        return a === undefined || (b !== undefined && t >= b) ? 'in' as const : b !== undefined ? 'else' as const : t < a + 15 ? 'going' as const : 'out' as const
+        return a === undefined || (b !== undefined && t >= b) ? 'in' as const : b !== undefined ? t < b - 20 ? 'else' as const : 'coming' as const : t < a + 15 ? 'going' as const : 'out' as const
       }
       for (let t = STOCK_FROM; t < 28 * 60; t++) {
         const was = new Set(w.book.out.keys())
@@ -156,6 +157,22 @@ feature('一班中間輪流出去吃飯休息（第 1975 項）', () => {
       w.book = book(); w.at = { c: 'in', u: 'else' }
       for (let t = due; t < 3 * 1440 + DUTY_HOURS.early[1] - 60; t++) w.look(t)
       w.at.u = 'in'; w.look(3 * 1440 + DUTY_HOURS.early[1] - 60); expect(w.book.out.has('c')).toBe(false)
+    })
+  })
+  scenario('休息只扣 45 分：門口有人擋著、過了時間還沒回到位置，超過的照算薪水', ({ given, when, then, and, but }) => {
+    const on = [down('k', 'stock', 'mid')], plan = planOf(on), due = 5 * 1440 + plan.get('k')![0]
+    given('倉儲 21:00 去休息，走出去的路上人很多，半小時後才出門', (w) => {
+      w.book = book(); w.at = 'in'; w.look = (t: number) => breaksNow(w.book, on, seatHours(on), plan, t, 5, () => w.at)
+      w.look(due); w.at = 'going'; w.look(due + 1); w.at = 'out'; w.look(due + 31)
+    })
+    when('叫她回來，她在門外等', (w) => { w.look(due + 31 + OUT_LEAST); expect(w.book.out.has('k')).toBe(false); w.at = 'else'; w.look(due + 40) })
+    then('休息的 45 分鐘裡沒有薪水', (w) => { expect(paidAgain('k', due + 46, w.book)).toBe(undefined) })
+    and('過了那 45 分鐘就從那一分鐘算起', (w) => { expect(paidAgain('k', due + 47, w.book)).toBe(due + 46) })
+    but('回到位置上以後照平常算，不多算', (w) => { w.at = 'in'; w.look(due + 60); expect(paidAgain('k', due + 61, w.book)).toBe(undefined) })
+    and('休息到一半老闆叫她今晚先回家的話，後面也不算', (w) => {
+      w.book = book(); w.at = 'in'; w.look(due); w.at = 'out'; w.look(due + 1)
+      breaksNow(w.book, [], new Map(), new Map(), due + 30, 5, () => 'out')
+      expect(paidAgain('k', due + 50, w.book)).toBe(undefined)
     })
   })
   scenario('頂班的人自己快下班了，去了回來前就沒人顧：不去', ({ given, when, then }) => {
