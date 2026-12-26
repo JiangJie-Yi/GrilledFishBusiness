@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { currencyNow, money, moneyFigure, moneyFine, setCurrency, type Currency } from '@/data/currency'
+import { currencyNow, fineFigure, money, moneyFigure, moneyFine, setCurrency, type Currency } from '@/data/currency'
 import { YEN, yen } from '@/data/osaka'
 import { boardPrice, DISHES } from '@/data/menu'
 import { KITCHEN_DISHES, SIDE_IDS } from '@/data/kitchenDishes'
@@ -33,6 +33,10 @@ feature('貨幣可以選：新台幣、日圓、美元（第 1738 項）', () =>
       expect(moneyFine(3.44, 'NTD')).toBe('NT$3.4')
       expect(moneyFine(3.44, 'JPY')).toBe('¥16')
       expect(moneyFine(3.44, 'USD')).toBe('US$0.10')
+    })
+    and('帳本的明細一行一個數字、不寫符號，也照選的貨幣（第 1987 項）', () => {
+      expect([moneyFigure(100000, 'NTD'), moneyFigure(100000, 'JPY'), moneyFigure(100000, 'USD')]).toEqual(['100,000', '476,190', '3,030.30'])
+      expect([fineFigure(1234.56, 'NTD'), fineFigure(1234.56, 'JPY'), fineFigure(1234.56, 'USD')]).toEqual(['1,234.6', '5,879', '37.41'])
     })
     and('菜單板的價錢：日圓與新台幣寫成國字，美元寫數字', () => {
       expect(boardPrice(yen(1280), true, 'JPY')).toBe('一千二百八十')
