@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { edgeOf, fitShift, placeBy, toEdge } from '@/game/world/speechEdge'
+import { edgeOf, fitShift, noRoomOver, placeBy, toEdge } from '@/game/world/speechEdge'
 
 // (a 1280 by 800 screen; the frame bubbles stay in, 6 px in from its edges; a two-line bubble (name and words), its tail 13 long)
 const W = 1280, H = 800, IN = 6, FL = IN, FT = IN, FR = W - IN, FB = H - IN
@@ -160,6 +160,33 @@ feature('畫面外的人說話，泡泡整個收進畫面裡（第 1797 項）',
       expect(overlaps(under.l, under.t, SIGN)).toBe(false)
       expect(under.t - y).toBe(under.tail)
       expect(under.l + under.root).toBeGreaterThanOrEqual(x - 1)
+    })
+  })
+
+  scenario('一邊說話一邊往畫面上方走（第 1983 項）：泡泡被畫面上緣切到之前就移到頭旁邊，名字不會被切成一半', ({ given, then, and, but }) => {
+    // (how often its place is looked for (StaffWords' own), and how soon it's well on its way there, eased (the CSS's 0.2 s), s)
+    const LOOK = 0.15, EASED = 0.08
+    given('往上走得最快的樣子：兩倍速、鏡頭拉近，一秒 300 px', (w) => { w.up = 300 })
+    then('不管輪到看的時候他走到哪裡，移開的時候上緣都還在畫面裡', (w) => {
+      for (let first = 0; first < 60; first += 3) {
+        let t = 260 - first
+        while (noRoomOver(t, w.up, FT, false) === '') t -= w.up * LOOK
+        expect(t - w.up * EASED).toBeGreaterThanOrEqual(0)
+      }
+    })
+    and('真的已經放不下的（剛冒出來就在最上面）算切到了', () => {
+      expect(noRoomOver(FT - 1, 0, FT, false)).toBe('cut')
+    })
+    but('站著不動、往下走的人，頭上放得下就照舊在頭上', () => {
+      expect(noRoomOver(FT + 2, 0, FT, false)).toBe('')
+      expect(noRoomOver(FT + 2, -200, FT, false)).toBe('')
+    })
+    and('已經在旁邊的，要多出一點空間才回到頭上：不會來回跳', () => {
+      expect(noRoomOver(FT + 5, 0, FT, true)).toBe('soon')
+      expect(noRoomOver(FT + 30, 0, FT, true)).toBe('')
+    })
+    and('轉鏡頭時大家在畫面上一起衝過去：離上緣遠的不動', () => {
+      expect(noRoomOver(200, 5000, FT, false)).toBe('')
     })
   })
 
