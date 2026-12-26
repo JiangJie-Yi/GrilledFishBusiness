@@ -23,7 +23,7 @@ import { SEASONINGS, SEASON_COST, type Seasoning } from '@/data/recipes'
 import { STORAGES, stockLabelOf, stockNameOf, storageName, storageOf, type Storage } from '@/data/storage'
 import { CUTS, PAR, STOCK_CAP, inPacks, keepsDry, packOf, roomFor } from '@/game/money/economy'
 import { goOf, RICE_KEPT } from '@/game/kitchen/riceBin'
-import { riceInBin, sacksBy } from '@/shops/grill/kitchen/riceStore'
+import { riceInBin, sacksSewn } from '@/shops/grill/kitchen/riceStore'
 import { freshGrade } from '@/game/stock/freshness'
 import { lotGrades, type Lot } from '@/game/stock/lots'
 import { BATTER, CHARCOAL, EGG, FRYOIL, GARNISH_GOODS, GARNISH_PAR, NORI, SACK_COST, SACK_STICKS, SEASON_PAR, SHISO, seasonId, supplyName } from '@/game/stock/supplies'
@@ -324,7 +324,7 @@ function Foods(p: Props & { zone: Storage; foods: Dish['items'] }) {
           <FitLine className="chiller-bin-name">{kept?.name ?? name}<Waters id={x.id} lang={lang} /></FitLine>
           {n > 0 && <span key={n} className="chiller-taken" aria-hidden="true">{tl(lang, '試', '試', 'Try')}×{n}</span>}
           {kept?.has && <FitLine className="chiller-bin-has" min={8}>{kept.has}</FitLine>}
-          {rice && <FitLine className="chiller-bin-has" min={8}>{tl(lang, `桶裡 ${goOf(riceInBin())} 合・沒開的 ${sacksBy()} 袋`, `米びつ ${goOf(riceInBin())}合・未開封 ${sacksBy()}袋`, `${goOf(riceInBin())} cups in the bin · ${sacksBy()} unopened`)}</FitLine>}
+          {rice && <FitLine className="chiller-bin-has" min={8}>{tl(lang, `桶裡 ${goOf(riceInBin())} 合・沒開的 ${sacksSewn()} 袋`, `米びつ ${goOf(riceInBin())}合・未開封 ${sacksSewn()}袋`, `${goOf(riceInBin())} cups in the bin · ${sacksSewn()} unopened`)}</FitLine>}
           {cutLeft > 0 && <FitLine className="chiller-bin-has" min={8}>{tl(lang, `已切 ${cutLeft} 片（天婦羅用）`, `切り置き ${cutLeft}枚（天ぷら用）`, `${cutLeft} sliced (for tempura)`)}</FitLine>}
         </span>
         {/* (its English under it, for the Chinese and Japanese: in English it'd only say the name again, so its line's left blank, the card

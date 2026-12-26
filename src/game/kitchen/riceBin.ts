@@ -7,7 +7,7 @@ import { RICE_FULL } from './rice'
 /** a 5 kg sack: about 33 合, sixty portions (economy's PACK); a portion's 0.55 合 */
 export const RICE_SACK = 60
 export const GO_EACH = 0.55
-/** what the bin holds (44 合: its window's full); how many sacks stand by it, a third is stood in the warming counter's cupboard */
+/** what the bin holds (44 合: its window's full); how many sacks there's room for by it, any more of them in the warming counter's cupboard */
 export const BIN_MOST = 80
 export const SACKS_MOST = 2
 /** down to a pot's worth, the next sack's opened */
@@ -17,27 +17,38 @@ export const BIN_LOW = RICE_FULL
 export const RICE_CAP = 3 * RICE_SACK
 export const RICE_KEPT = 2 * RICE_SACK
 
-/** what's by the bin: the sacks still sewn up, as of when the stock was this much */
+/** the sacks still sewn up, by the bin or in the cupboard, as of when the stock was this much */
 export type RiceHeld = { sacks: number; stock: number }
 
 /** portions as 合, as it's said */
 export const goOf = (portions: number) => Math.round(Math.max(0, portions) * GO_EACH)
 
-/** the sacks there are of `stock` portions, `out` of them out of the bin already (cooking, cooked): as many as are whole, no more than stand there */
-export const sacksOf = (stock: number, out: number) => Math.min(SACKS_MOST, Math.max(0, Math.floor((stock - out) / RICE_SACK)))
+/** the sacks there are of `stock` portions, `out` of them out of the bin already (cooking, cooked): as many as are whole */
+export const sacksOf = (stock: number, out: number) => Math.max(0, Math.floor((stock - out) / RICE_SACK))
 
-/** the sacks by the bin now, from what there was (`was`: null, a game from before there was a bin, or a new one): one more for each delivered (the stock up by a sack's worth, give or
- * take what's been sold since), no more than there's room for (what's over goes straight in); and with nobody there to have poured one as the bin ran out (a night gone by at a
- * stroke), as many as are left whole */
+/** the most the stock goes down by at once as customers order: more than that, it's hours gone by at a stroke */
+const ORDERED_AT_ONCE = 12
+/** the sacks now, from what there was (`was`: null, a game from before there was a bin, or a new one): one more for each delivered (the stock up by a sack's worth, give or take what's
+ * been sold since); and with nobody there to have poured one as the bin ran out (a night gone by at a stroke), as many as are left whole. Otherwise a sack's rice is only ever in the
+ * bin once somebody's poured it. A portion's off the stock as it's ordered and out of the cooker only as it's filled: with the bin empty, a few ordered and not cooked yet are owed
+ * out of the next sack, stood there sewn up till it's poured (it went into the bin by itself at the first order of the first day, and so did the one brought then) */
 export function heldNow(was: RiceHeld | null, stock: number, out: number): RiceHeld {
   if (!was) return { sacks: sacksOf(stock, out), stock }
   const came = Math.max(0, Math.floor((stock - was.stock + RICE_SACK / 2) / RICE_SACK))
-  const sacks = Math.min(SACKS_MOST, was.sacks + came)
-  return { sacks: sacks * RICE_SACK > stock - out ? sacksOf(stock, out) : sacks, stock }
+  const sacks = was.sacks + came, owed = sacks * RICE_SACK - (stock - out)
+  return { sacks: owed > (was.stock - stock > ORDERED_AT_ONCE ? 0 : RICE_FULL) ? sacksOf(stock, out) : sacks, stock }
 }
 
-/** what's in the bin (portions) */
-export const inBin = (h: RiceHeld, out: number) => Math.max(0, h.stock - h.sacks * RICE_SACK - out)
+/** how many of the `sacks` stand on the mat by the bin, `was` of the `before` till now (`was` less than 0: not known). One's brought out of the cupboard as more come, with the shop shut
+ * (`quiet`), or with none left there to pour: none stood there all at once where he's just taken one from, his back to it */
+export function onMat(was: number, before: number, sacks: number, quiet: boolean): number {
+  const left = was < 0 || quiet || sacks > before ? SACKS_MOST : was - Math.max(0, before - sacks)
+  return Math.min(sacks, left > 0 ? left : SACKS_MOST)
+}
+
+/** what's in the bin (portions); with the next sack being poured in, `ran` of it (0..1) so far */
+export const inBin = (h: RiceHeld, out: number) => inBinPouring(h, out, 0)
+export const inBinPouring = (h: RiceHeld, out: number, ran: number) => Math.max(0, h.stock - h.sacks * RICE_SACK - out + ran * RICE_SACK)
 /** how far up its window that is (0..1) */
 export const binLevel = (portions: number) => Math.min(1, Math.max(0, portions / BIN_MOST))
 /** whether the next sack's to be opened: one there, and the bin down to a pot's worth */
@@ -53,6 +64,6 @@ export function readRice(text: string | null): RiceHeld | null {
   try {
     const v = JSON.parse(text) as Partial<RiceHeld> | null
     if (!v || !Number.isFinite(v.sacks) || !Number.isFinite(v.stock)) return null
-    return { sacks: Math.min(SACKS_MOST, Math.max(0, Math.floor(v.sacks!))), stock: Math.max(0, v.stock!) }
+    return { sacks: Math.max(0, Math.floor(v.sacks!)), stock: Math.max(0, v.stock!) }
   } catch { return null }
 }

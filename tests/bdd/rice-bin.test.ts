@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BIN_LOW, BIN_MOST, RICE_KEY, RICE_KEPT, RICE_SACK, SACKS_MOST, goOf, heldNow, inBin, pouredIn, readRice, riceText, wantsPour, type RiceHeld } from '@/game/kitchen/riceBin'
+import { BIN_LOW, BIN_MOST, RICE_KEY, RICE_KEPT, RICE_SACK, SACKS_MOST, goOf, heldNow, inBin, inBinPouring, onMat, pouredIn, readRice, riceText, wantsPour, type RiceHeld } from '@/game/kitchen/riceBin'
 import { PACK, SIDE_LOW, SIDE_PAR, STOCK_CAP, capOf, inPacks, roomFor } from '@/game/money/economy'
 import { RICE_FULL } from '@/game/kitchen/rice'
 import { DRINKS_KEY } from '@/shops/grill/bar'
@@ -28,6 +28,19 @@ feature('白米桶：米袋倒進米桶保存，煮飯從桶裡量米（第 1952
     })
     then('開的時候倒得下，不會滿出來', () => { expect(BIN_LOW + RICE_SACK).toBeLessThanOrEqual(BIN_MOST) })
   })
+  scenario('飯先點了、還沒煮好盛出來：米袋不會自己不見，等人來倒', ({ given, when, then, and, but }) => {
+    let h: RiceHeld = { sacks: 0, stock: 0 }
+    given('第一天：兩袋米站在旁邊，桶子是空的', () => { h = heldNow({ sacks: 0, stock: 0 }, 2 * RICE_SACK, 0) })
+    when('客人先點了三顆飯糰（點的時候就從庫存扣）', () => { h = heldNow(h, h.stock - 3, 0) })
+    then('兩袋都還在，桶裡還是空的，該有人來倒了', () => { expect(h.sacks).toBe(2); expect(inBin(h, 0)).toBe(0); expect(wantsPour(h, 0)).toBe(true) })
+    when('倒到一半、倒完', () => { expect(inBinPouring(h, 0, 0.5)).toBe(RICE_SACK / 2 - 3) })
+    then('倒完那一刻跟倒完以後一樣多，不會跳一下', () => { const all = inBinPouring(h, 0, 1); h = pouredIn(h); expect(inBin(h, 0)).toBe(all); expect(all).toBe(RICE_SACK - 3); expect(h.sacks).toBe(1) })
+    and('最後一鍋量走以後，還有人點了飯：旁邊那袋也不會自己進桶', () => {
+      const last = heldNow({ sacks: 1, stock: RICE_SACK + RICE_FULL }, RICE_SACK + RICE_FULL - 2, RICE_FULL)
+      expect(last.sacks).toBe(1); expect(wantsPour(last, RICE_FULL)).toBe(true)
+    })
+    but('一整晚一下子過去，沒有人來倒：剩幾袋整的就是幾袋', () => { const n = heldNow({ sacks: 2, stock: 120 }, 95, 0); expect(n.sacks).toBe(1); expect(inBin(n, 0)).toBe(35) })
+  })
   scenario('叫米', ({ given, when, then, and }) => {
     let have = 0
     given(`一袋 ${RICE_SACK} 份，跟庫存頁的一袋一樣`, () => { expect(PACK.Onigiri).toBe(RICE_SACK) })
@@ -38,9 +51,20 @@ feature('白米桶：米袋倒進米桶保存，煮飯從桶裡量米（第 1952
     })
     and('送來的時候桶子旁邊多一袋（同時賣掉幾份也算得對）', () => {
       expect(heldNow({ sacks: 1, stock: 119 }, 119 + RICE_SACK - 3, 0).sacks).toBe(2)
-      expect(heldNow({ sacks: SACKS_MOST, stock: 125 }, 125 + RICE_SACK, 0)).toEqual({ sacks: SACKS_MOST, stock: 185 })
+      expect(heldNow({ sacks: 2, stock: 125 }, 125 + RICE_SACK, 0)).toEqual({ sacks: 3, stock: 185 })
     })
     and('別的食材的上限不變', () => { expect(capOf('Saury')).toBe(STOCK_CAP) })
+  })
+  scenario('第三袋：桶子旁邊只站兩袋，其他先放櫃子，不會自己跑進桶裡', ({ given, when, then, and }) => {
+    let h: RiceHeld = { sacks: 2, stock: 2 * RICE_SACK - 1 }, mat = SACKS_MOST
+    given('旁邊兩袋、桶子還是空的，又送來一袋', () => { const was = h; h = heldNow(h, h.stock + RICE_SACK, 0); mat = onMat(mat, was.sacks, h.sacks, false) })
+    then('三袋都沒開，旁邊站兩袋，桶子還是空的', () => { expect(h.sacks).toBe(3); expect(mat).toBe(SACKS_MOST); expect(inBin(h, 0)).toBe(0); expect(wantsPour(h, 0)).toBe(true) })
+    when('有人抱一袋去倒', () => { const was = h; h = pouredIn(h); mat = onMat(mat, was.sacks, h.sacks, false) })
+    then('他拿走的位置空著，櫃子裡那袋不會馬上冒出來', () => { expect(h.sacks).toBe(2); expect(mat).toBe(1); expect(onMat(mat, h.sacks, h.sacks, false)).toBe(1) })
+    and('打烊以後、又送米來、或旁邊一袋都不剩了，才從櫃子拿出來', () => {
+      expect(onMat(mat, h.sacks, h.sacks, true)).toBe(2); expect(onMat(mat, h.sacks, h.sacks + 1, false)).toBe(2); expect(onMat(1, 2, 1, false)).toBe(1)
+    })
+    and('沒有米袋就一袋都沒有', () => { expect(onMat(1, 1, 0, false)).toBe(0); expect(onMat(-1, 0, 0, false)).toBe(0) })
   })
   scenario('舊的存檔、跳過一個晚上', ({ given, then, and }) => {
     given('舊存檔只記庫存幾份，沒有米桶', () => { expect(readRice(null)).toBeNull(); expect(readRice('{')).toBeNull(); expect(readRice('{"sacks":"a"}')).toBeNull() })

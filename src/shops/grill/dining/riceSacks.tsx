@@ -6,7 +6,7 @@ import { useGLTF } from '@react-three/drei'
 import { goOf, RICE_SACK } from '@/game/kitchen/riceBin'
 import { askPantry, SUPPLIES, tipOver, type Counter } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
-import { RICE_BIN, sacksBy, type SackParts } from '@/shops/grill/kitchen/riceStore'
+import { RICE_BIN, sacksBy, sacksSewn, type SackParts } from '@/shops/grill/kitchen/riceStore'
 
 /**
  * The sacks of white rice by the bin (item 1952, the owner's 「米袋模型記得優化一下」; blender/ricesacks.py): two 5 kg paper sacks of two mills' rice, sewn up, one on its back in the lee of the
@@ -30,7 +30,7 @@ export function sackStands(i: number, c: Counter) {
 const says = () => {
   const n = SUPPLIES.has('Onigiri')
   if (n < 0) return '煮飯的米・點一下開常溫區補貨'
-  const k = sacksBy(), pots = goOf(RICE_SACK)
+  const k = sacksSewn(), pots = goOf(RICE_SACK)
   return `還有 ${k} 袋沒開（一袋 5 公斤，${pots} 合）｜${k ? '米桶快沒了就剪開倒進去' : '都倒進米桶了'}｜點一下開常溫區補貨`
 }
 

@@ -7,7 +7,8 @@ import { keep } from '@/game/system/hotKeep'
 import { keepsInSave } from '@/game/system/savePoint'
 import { keptText } from '@/ui/kit/saveStore'
 import { RICE_FULL } from '@/game/kitchen/rice'
-import { BIN_MOST, heldNow, inBin, pouredIn, readRice, RICE_KEY, RICE_SACK, riceText, wantsPour, type RiceHeld } from '@/game/kitchen/riceBin'
+import { BIN_MOST, heldNow, inBinPouring, onMat, pouredIn, readRice, RICE_KEY, riceText, SACKS_MOST, wantsPour, type RiceHeld } from '@/game/kitchen/riceBin'
+import { SHOP } from '@/game/world/shopState'
 import { batchOf, ONIGIRI_TRAY, RICE, SUPPLIES } from '@/shops/grill/bar'
 
 /** a sack's parts as they're drawn (dining/riceSacks): the whole of it, moved about; its cloth, the seam across its mouth, what it folds up to; and it made slack, or whole again */
@@ -21,6 +22,8 @@ export type BinParts = { root: THREE.Object3D; cup: THREE.Object3D; load: THREE.
 
 export const RICE_BIN = keep(import.meta.hot, 'RICE_BIN', {
   held: null as RiceHeld | null, read: false,
+  /** how many of the sacks stand on the mat by it (less than 0: not told yet) */
+  mat: -1,
   /** measured out of the bin and not in the cooker yet (portions): the washing bowl's; and how much there'll be, once it's all out */
   out: 0, pot: 0,
   /** a sack being poured in: its rice out of it so far (0..1); which of the two is in somebody's arms, moved by them (-1: neither) */
@@ -46,11 +49,12 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 
 /** out of the bin already, of the stock: in the washing bowl, in the cooker, on the rice balls' tray */
 export const riceOut = () => RICE_BIN.out + (RICE.kama.state === 'cooking' ? RICE.batch : RICE.kama.state === 'done' ? RICE.rice : 0) + ONIGIRI_TRAY.n
-/** what's in the bin (portions); the sacks by it */
-export const riceInBin = () => (RICE_BIN.held ? inBin(RICE_BIN.held, riceOut()) + (RICE_BIN.pouring ? RICE_BIN.ran * RICE_SACK : 0) : 0)
-export const sacksBy = () => RICE_BIN.held?.sacks ?? 0
-/** the sacks of the stock neither the bin nor the mat by it has room for: in the warming counter's cupboard */
-export const sacksElsewhere = () => (RICE_BIN.held ? Math.max(0, Math.floor((RICE_BIN.held.stock - riceOut() - BIN_MOST) / RICE_SACK) - RICE_BIN.held.sacks) : 0)
+/** what's in the bin (portions) */
+export const riceInBin = () => (RICE_BIN.held ? inBinPouring(RICE_BIN.held, riceOut(), RICE_BIN.pouring ? RICE_BIN.ran : 0) : 0)
+/** the sacks still sewn up; how many of them stand by the bin; the rest, in the warming counter's cupboard */
+export const sacksSewn = () => RICE_BIN.held?.sacks ?? 0
+export const sacksBy = () => Math.min(sacksSewn(), RICE_BIN.mat < 0 ? SACKS_MOST : RICE_BIN.mat)
+export const sacksElsewhere = () => sacksSewn() - sacksBy()
 /** which of the two is next: the one stood nearest the bin first, then the one lying past it */
 export const nextSack = () => (sacksBy() > 1 ? 1 : 0)
 
@@ -99,7 +103,7 @@ export function binDropped() {
   RICE_BIN.by = ''
 }
 
-const SEEN = { stock: NaN, out: NaN }
+const SEEN = { stock: NaN, out: NaN, sacks: 0 }
 /** a frame of it: the sacks counted as the stock changes, and what the bin's drawn with, gone up and down as rice does, not in a step */
 export function riceTick(dt: number) {
   RICE_BIN.clock += dt
@@ -110,6 +114,9 @@ export function riceTick(dt: number) {
   // (not while one's being poured: it's still counted a sack till it's all in; what's come or gone meanwhile's seen after)
   if (RICE_BIN.pouring) SEEN.stock = NaN
   else if (!was || stock !== SEEN.stock || out !== SEEN.out) { SEEN.stock = stock; SEEN.out = out; RICE_BIN.held = heldNow(was, stock, out) }
+  const sewn = sacksSewn()
+  RICE_BIN.mat = onMat(RICE_BIN.mat, SEEN.sacks, sewn, !SHOP.open)
+  SEEN.sacks = sewn
   const want = Math.min(BIN_MOST, riceInBin())
   RICE_BIN.level = RICE_BIN.level < 0 ? want : RICE_BIN.level + (want - RICE_BIN.level) * (1 - Math.exp(-dt * (RICE_BIN.pouring ? 12 : 3.5)))
 }
