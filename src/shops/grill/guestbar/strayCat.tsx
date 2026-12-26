@@ -1924,8 +1924,8 @@ const PERCH_NEAR = 0.5, LID_TRUST = 0.02, LID_OPEN = 0.02
 const onLids = (s: PerchStage) => s === 'land' || s === 'turn' || s === 'perch' || s === 'edge' || s === 'peer'
 
 /** (item 1208) one thing at a time on the street: a cat passing or come to be fed (`visit`), or two fighting (`fight`: guestbar/catFight); none
- * come by till `quiet` (the game's minutes: a while after a fight) */
-export const CATS_OUT = { visit: false, fight: false, quiet: 0 }
+ * come by till `quiet` (the game's minutes: a while after a fight); (item 1976) `yard`: the one that's come by is in the yard behind */
+export const CATS_OUT = { visit: false, fight: false, quiet: 0, yard: false }
 
 export const StrayCat = memo(function StrayCat({ street: front, yard, ground, stone, bed }: { street: CatStreet; yard?: YardStreet | null; ground: number; stone: CatStone;
   bed?: CatBed }) {
@@ -1959,7 +1959,7 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
   useMemo(() => fishOnPlate(fishGltf.scene, 0, new THREE.Vector3(), new THREE.Quaternion()), [fishGltf])
   // (made as the shop loads: its program then, not when the first one comes by)
   useEffect(() => { warmLater(fig.root) }, [fig])
-  useEffect(() => () => { fig.mat.dispose(); fig.mat.map?.dispose(); fig.hit.geometry.dispose(); dropFace(fig); CATS_OUT.visit = false }, [fig])
+  useEffect(() => () => { fig.mat.dispose(); fig.mat.map?.dispose(); fig.hit.geometry.dispose(); dropFace(fig); CATS_OUT.visit = CATS_OUT.yard = false }, [fig])
   // (item 1720: the last near clap of thunder it's heard (scene/effects/lightning's THUNDER_JOLT.n): none from before it came); its fright now)
   const joltSeen = useRef(THUNDER_JOLT.n)
   const fright = useRef<Fright>(frightAt(-1))
@@ -2206,6 +2206,7 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     hint.current = catTipOf(v)
     pointed.current = false
     CATS_OUT.visit = true
+    CATS_OUT.yard = back
     // (item 1354: this visit's number, for the owner's word seeing it sat by the door)
     CAT_FEED.visits += 1
     const r: Run = { v, pts: [], cum: [], total: 0, stopAt: [], next: 0, s: 0, dir: 1, doing: wetWay ? 'trot' : 'walk', stop: null, t: 0, waited: 0, trotT: 0,
@@ -2684,7 +2685,7 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     if (run.current?.pet || CAT_PET.coming) CAT_PET.gone = true
     CAT_PET.ok = CAT_PET.guestOk = false
     run.current = null
-    CATS_OUT.visit = false
+    CATS_OUT.visit = CATS_OUT.yard = false
     CAT_FEED.sat = 0
     // (item 1367: off the lids, and its leaf gone with it)
     DUMPSTER_LIDS.perch = -1

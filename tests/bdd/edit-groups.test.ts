@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { applyGroup, areasOf, chainOf, leavesOf, ROOM_TURN, undoGroup, viewOf, within, type ViewCam } from '@/game/system/editGroups'
+import { applyGroup, areasOf, chainOf, leavesOf, letGo, ROOM_TURN, undoGroup, viewOf, within, type ViewCam } from '@/game/system/editGroups'
 import { ALONG } from '@/shops/grill/bar'
 import { clickPick, dissolveGroup, getEdit, groupByViews, isPicked, makeGroup, pickToggle, registerMovable, select, setViewCams } from '@/shops/grill/edit'
 
@@ -30,6 +30,20 @@ feature('開發者模式依視角攝影機自動分組', () => {
     when('紅燈籠掛在灶台附近，另一件擺設也在那裡', (w) => { w.areas = areasOf([{ id: 'chochin', at: [1, 2.5, 0] }, { id: 'fan', at: [1, 0.5, 0] }], w.cams, 5, w.fixed) })
     then('紅燈籠歸櫃檯', (w) => { expect(w.areas.till).toEqual(['chochin']) })
     and('另一件照攝影機歸灶台', (w) => { expect(w.areas.grill).toEqual(['fan']) })
+  })
+
+  // (item 1976, the owner's 「將垃圾桶往後院移動」: his browser may have the bins in a group of his, moved out front)
+  scenario('垃圾桶改放到後院以後，不會被以前移過的群組帶歪', ({ given, when, then, and }) => {
+    given('舊存檔裡，子母車跟石燈籠編在一組、往旁邊移過；回收桶和廚餘桶自己一組', (w) => {
+      w.g = { 門前: { members: ['dumpster', 'stonelantern'], t: [0.5, 0, 0] }, 桶子: { members: ['recyclecart', 'fooddrum'], t: [0, 0, 1] }, 吧台: { members: ['bench'], t: [0, 0, 0] } }
+    })
+    when('換成新的擺法', (w) => { w.out = letGo(w.g, ['dumpster', 'recyclecart', 'fooddrum']) })
+    then('桶子都不在任何一組裡', (w) => { for (const id of ['dumpster', 'recyclecart', 'fooddrum']) expect(chainOf(w.out, id)).toEqual([]) })
+    and('石燈籠還在移過的那一組，只剩桶子的那一組收掉，別組不動', (w) => {
+      expect(w.out['門前']).toEqual({ members: ['stonelantern'], t: [0.5, 0, 0] })
+      expect(w.out['桶子']).toBeUndefined()
+      expect(w.out['吧台']).toBe(w.g['吧台'])
+    })
   })
 
   scenario('掛在高處的東西照它下面的地方分', ({ given, when, then }) => {

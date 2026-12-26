@@ -28,6 +28,18 @@ export function leavesOf(groups: Record<string, GroupLike>, id: string, seen = n
   return g.members.flatMap((m) => leavesOf(groups, m, seen))
 }
 
+/** (item 1976) the kept groups without these pieces: laid somewhere else altogether, a group they were in that's been moved, turned or sized would carry them off
+ * by as much from there. A group with nothing else in it goes; one with none of them is the same object */
+export function letGo<G extends GroupLike>(groups: Record<string, G>, ids: readonly string[]): Record<string, G> {
+  const out: Record<string, G> = {}
+  for (const [k, g] of Object.entries(groups)) {
+    if (!g.members.some((m) => ids.includes(m))) { out[k] = g; continue }
+    const members = g.members.filter((m) => !ids.includes(m))
+    if (members.length) out[k] = { ...g, members }
+  }
+  return out
+}
+
 /** a group's own move, turn and size: about `pivot` (in the frame it's in), moved by `t`, turned by `r` (degrees about X, Y, Z, in that order,
  * or `yaw` alone about Y), sized by `s` */
 export type GroupMove = { pivot: V3; t: V3; yaw: number; s: number; r?: V3 }
