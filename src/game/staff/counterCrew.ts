@@ -49,6 +49,13 @@ export function counterShift(role: string, hands: readonly { role: string; shift
 export const shiftRoom = (role: string, max: number, managers: number) => (role === 'cashier' ? Math.max(0, max - Math.min(1, managers)) : max)
 /** whether one more of a job at the counter can be taken on, those hired (`hands`): there's room for them on a shift (counterShift) */
 export const counterRoom = (role: string, hands: readonly { role: string; shift?: Shift }[]) => counterShift(role, hands, 'A') !== null
+/** (item 1982, the owner's 「這個可以Remove」 of the places marked 已滿 beside the cashiers) how many open places a job shows on the staff strip, `left` how many short of its own
+ * most (hireCap): at the counter only as many as can really be taken on, those hired there `hands`: the cashiers' its places free on the two shifts, the manager's his one while
+ * there's room for him; any other job's all of them */
+export function openPlaces(role: string, left: number, hands: readonly { role: string; shift?: Shift }[]): number {
+  const free = role === 'cashier' ? (['A', 'B'] as const).reduce((n, k) => n + Math.max(0, COUNTER_MAX - counterOn(hands, k)), 0) : counterRoom(role, hands) ? left : 0
+  return Math.max(0, atCounter(role) ? Math.min(left, free) : left)
+}
 /** the counter's two places, as they're filled: the chair behind the register, and the low stool along from it behind the tablet */
 export type CounterSeat = 'chair' | 'stool'
 export const COUNTER_SEATS: readonly CounterSeat[] = ['chair', 'stool']

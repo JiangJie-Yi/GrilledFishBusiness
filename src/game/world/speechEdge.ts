@@ -9,6 +9,8 @@
  * them), 'l' its left (the bubble to their right), 'r' its right (the bubble to their left) */
 export type Side = 'b' | 't' | 'l' | 'r'
 
+const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi)
+
 /**
  * A point (x, y), px off the middle of a screen w by h (y down), kept on it: itself while it's on it and in front of the camera, else where
  * the line out to it from the middle crosses the screen's edge (so as it goes further off the same way it stays at the same place on the
@@ -44,6 +46,18 @@ export function fitShift(l: number, r: number, fl: number, fr: number) {
   return l < fl ? fl - l : r > fr ? fr - r : 0
 }
 
+/** (item 1983: the owner's shot of a server just in, her name over 「大家好～！」 cut in two by the screen's top) how long before the frame's top
+ * would cut it off a bubble goes beside its speaker's head (s): its place is looked for every 0.15 s and it's eased there, and someone
+ * walking up the screen took it out over the edge between two looks; the quickest anyone goes (px a second: a view swung round carries
+ * everyone quicker, their bubbles left where they are); and how much room to spare (px) it goes back over their head with */
+const SOON = 0.25, QUICKEST = 400, SPARE = 12
+/** whether a bubble over a head, its top at `t`, has no room there under the frame's top `ft`: 'cut' off by it now; 'soon', its speaker going
+ * up the page `up` px a second, or, put beside them already (`beside`), with no room to spare yet to go back; '' room enough */
+export function noRoomOver(t: number, up: number, ft: number, beside: boolean): '' | 'soon' | 'cut' {
+  if (t < ft) return 'cut'
+  return t - clamp(up, 0, QUICKEST) * SOON < ft + (beside ? SPARE : 0) ? 'soon' : ''
+}
+
 /** a bubble put (placeBy): its box's left and top; the move off its first place that took it there; its tail's root along its side, px
  * from the box's left ('t', 'b') or top ('l', 'r': its middle), and its length; whether it's clear of the rest, and whether there was a
  * place at all on that side (ok: the point not under the bubble, clamped into the frame over it) */
@@ -51,7 +65,6 @@ export const PLACED = { l: 0, t: 0, mx: 0, my: 0, root: 0, tail: 0, clear: false
 /** (kept from one call to the next: nothing new made each time) the moves tried; the boxes within reach, five numbers each */
 const MXS: number[] = [], MYS: number[] = [], NEAR: number[] = []
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi)
 /** how much of [l, t, r, b] lies over the boxes within reach (each kept `gap` from it) */
 function overNear(l: number, t: number, r: number, b: number, gap: number) {
   let a = 0

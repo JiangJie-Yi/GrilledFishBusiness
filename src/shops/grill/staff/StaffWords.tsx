@@ -15,7 +15,7 @@ import { setTip } from '@/scene/interact/hoverTip'
 import { MARK_SHARE, OVERHEAD_MARKS } from '@/scene/people/overheadMarks'
 import { anyGone, chainShown, figuresOf, shownOf } from './staffFigures'
 import { DORM_MASK } from '@/scene/props/floors'
-import { PLACED, edgeOf, fitShift, placeBy, type Side } from '@/game/world/speechEdge'
+import { PLACED, edgeOf, fitShift, noRoomOver, placeBy, type Side } from '@/game/world/speechEdge'
 import { edgeAnchor, offScreen, stayShown } from '@/scene/interact/edgeAnchor'
 import { AWAY } from '@/scene/kit/away'
 
@@ -344,6 +344,17 @@ function chooseFor(x: Home, l: number, t: number, r: number, aside: number, lift
   }
   return c
 }
+/** (item 1983) where each bubble's own place was as it was last looked at (its bottom, px down the page), and when (ms) */
+const LAST = new WeakMap<HTMLElement, { b: number; at: number }>()
+/** how fast its speaker's going up the page since (px a second; under 0 down it; none known: 0) */
+function risingOf(x: Home) {
+  const now = performance.now(), was = LAST.get(x.el)
+  if (!was) { LAST.set(x.el, { b: x.b, at: now }); return 0 }
+  const s = (now - was.at) / 1000, up = s > 0.02 && s < 0.5 ? (was.b - x.b) / s : 0
+  was.b = x.b
+  was.at = now
+  return up
+}
 /** (item 1221) a bubble put (see spreadBubbles), its tail to its speaker; the bubble and its tail put. With no place clear of the rest, not
  * put (false: left as it was), unless it's to be `kept` up (the owner's own: looked for up to twice as high, then the least over the rest).
  * (Item 1797) The owner's while he's off the screen, at its edge his way (putEdge); one over a head too near the screen's top, beside it
@@ -351,10 +362,12 @@ function chooseFor(x: Home, l: number, t: number, r: number, aside: number, lift
 function putBubble(x: Home, kept: boolean) {
   const side = EDGES.get(x.el)
   if (side) { putEdge(x, side); return true }
-  // (the owner's with no place beside: over his head as ever, never put away)
-  if (x.b - x.h < FRAME.t) {
+  // (item 1983: or is about to be, as they walk up the screen: it went out over the top between two looks. No place beside while there's room
+  // yet: over their head as ever; the owner's with none beside so too, never put away)
+  const none = noRoomOver(x.b - x.h, risingOf(x), FRAME.t, !!x.el.dataset.side)
+  if (none) {
     if (putBeside(x, kept)) return true
-    if (!kept) return false
+    if (none === 'cut' && !kept) return false
   }
   sideTail(x.el, '')
   const l = x.cx - x.w / 2, r = x.cx + x.w / 2, t = x.b - x.h, el = x.el
