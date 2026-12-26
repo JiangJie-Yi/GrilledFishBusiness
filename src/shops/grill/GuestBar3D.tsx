@@ -16967,7 +16967,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               {/* (and past the bar's end, a strip more behind the till for the cashier to stand on; a shop laid out
                   in full has one floor under all of it instead) */}
               {given && <RoomFloor counters={counters} drop={KITCHEN_DROP / scale} />}
-              {/* (item 1553: the food waste drum out front, beside the recycling bins) */}
+              {/* (item 1553: the food waste drum beside the recycling bins, in the yard behind since item 1976) */}
               {given && <FoodDrumYard counters={counters} />}
               {given && shopPropsLater}
               {given && <DiningWall c={c} from={back} to={roomEnd(c) + 1.45} far={FLOOR_FAR} lampId="barlamp" lampName="長吧台" top={top} altar={omiki ?? true} corner={wallBack}

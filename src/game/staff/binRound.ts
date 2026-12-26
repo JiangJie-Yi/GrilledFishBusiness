@@ -372,7 +372,7 @@ export function tossPlan<K>(plates: readonly { key: K; scraps: boolean; empty: b
 
 // ---------------------------------------------------------------------------------------------------- (item 1553) the food waste poured out
 /**
- * (Item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」) the food bin's bag at the food waste drum out front (guestbar/foodDrum), as
+ * (Item 1553, the owner's 「增加一個廚餘桶，如果有客人沒吃完」) the food bin's bag at the food waste drum out in the yard (guestbar/foodDrum; out front till item 1976), as
  * Taiwan's collectors take it (the food in, never its plastic bag): the bag to his side and his hand to the drum's lid's lip, the lid lifted
  * (on over onto its stop by itself); the bag up over its mouth in both hands, its knot undone, turned over and the food let slide out of it,
  * the last shaken out; turned back up and drawn back to his side, clear of the mouth (`back`); the lid let down; the empty bag folded up and
