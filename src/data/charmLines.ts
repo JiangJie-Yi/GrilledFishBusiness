@@ -1,15 +1,16 @@
 import type { Lang } from './i18n'
 
 // What's said over it (item 1945): one drawn by whoever's looking after them has a dish more, and says so as they ask for it ({d}, the dish); and what they're told back. Kept as a
-// customer would say it of good service, nothing of anybody's looks beyond a smile: 'her', a woman of one of the men; 'him', a man of one of the women.
+// customer would say it of good service, nothing of anybody's looks beyond a smile: 'her', a woman of one of the men; 'him', a man of one of the women. (Short: with a dish's name of
+// eight characters in it, still on the bubble's one line, not a last character by itself on a second)
 export const CHARM_ORDER: Record<'her' | 'him', Record<Lang, readonly string[]>> = {
   her: {
-    zh: ['店員先生人真好，再來一份{d}！', '他推薦的聽起來好好吃，{d}也來一份', '服務這麼親切，不小心又想點了……{d}一份', '看他笑成那樣，好啦，再加{d}', '難怪朋友都說要來這間，{d}再一份！', '跟店員聊著聊著就餓了，再一份{d}'],
+    zh: ['店員人真好，再來份{d}！', '聽他推薦就想吃，加{d}', '服務這麼好，忍不住加{d}', '看他那笑容，好啦，加{d}', '難怪朋友愛來，{d}再一份', '聊著聊著就餓了，再一份{d}'],
     ja: ['店員さん、感じいいなあ。{d}も追加で！', 'お兄さんのおすすめなら、{d}もください', '接客がいいと、つい頼んじゃう……{d}ひとつ', 'あの笑顔に負けた。{d}も！', '友達が通うわけだ。{d}も追加！', 'おしゃべりしてたらお腹すいちゃった。{d}も'],
     en: ["He's so nice. {d} too, please!", 'If he recommends it, {d} as well', 'Service like this, I keep ordering… {d}, please', 'That smile did it: {d} too!', 'No wonder my friends come here. {d} as well!', 'All this chatting made me hungry: {d} too'],
   },
   him: {
-    zh: ['店員小姐推薦的，那就再來一份{d}', '服務這麼好，{d}也點一份捧場', '聽她介紹完又餓了，再加{d}', '好啦好啦，{d}也來一份', '被她一問，什麼都想吃了，{d}再一份', '她都笑著問了，怎麼好意思只點這樣。{d}！'],
+    zh: ['她推薦的，那就加份{d}', '服務這麼好，{d}捧個場', '聽她介紹完又餓了，再加{d}', '好啦好啦，{d}也來一份', '被她一問又想吃了，加{d}', '她都笑著問了，{d}也要'],
     ja: ['店員さんのおすすめか。じゃあ{d}も', '感じのいい店だなあ。{d}も追加で', '説明を聞いてたら腹が減った。{d}もひとつ', 'わかった、わかった。{d}も頼むよ', 'そう聞かれると何でも食べたくなるな。{d}も！', '笑顔で聞かれちゃ断れないな。{d}も'],
     en: ["If she recommends it, {d} too", 'Such good service. {d} as well, then', 'Hearing her describe it made me hungry: {d} too', 'All right, all right, {d} as well', "Now she asks, I want everything. {d} too!", "Can't say no to a smile. {d}, please"],
   },
