@@ -28,10 +28,10 @@ export const ringsAt = (kind: GuestKind, id: number, spell: number) => unit2(id 
 const OUT_RATE = 1 / 620
 export const outRate = (kind: GuestKind) => OUT_RATE * (callShare(kind) / SHARE)
 
-/** whether it's of the hour (`minute`: the clock's, past midnight on from 24) and theirs to say */
-export function callFits(c: CallScript, minute: number, kind?: GuestKind) {
+/** whether it's of the hour (`minute`: the clock's, past midnight on from 24), theirs to say, and so where they are (`seated`: at the bar, their order in) */
+export function callFits(c: CallScript, minute: number, kind?: GuestKind, seated = true) {
   const h = minute / 60, late = h < 12 ? h + 24 : h
-  return (c.from === undefined || late >= c.from) && (c.till === undefined || late < c.till) && (!c.by || !kind || (CALLERS[kind]?.includes(c.by) ?? false))
+  return (seated || !c.seated) && (c.from === undefined || late >= c.from) && (c.till === undefined || late < c.till) && (!c.by || !kind || (CALLERS[kind]?.includes(c.by) ?? false))
 }
 
 /** how long a call of `n` things to say is (s): each heard, nodded to and said, about LINE_S of it */
@@ -49,8 +49,8 @@ export const CALLS_GAP = [28, 70] as const
 /** the line free: nobody on one, and the last a while ago */
 export const lineFree = () => GUEST_CALLS.on.size === 0 && GUEST_CALLS.t >= GUEST_CALLS.free
 /** a call begun for `id`, if there's a script of theirs to say; by the wall (`door`) it's begun as they get there (`there`) */
-export function ringGuest(id: number, kind: GuestKind, door: boolean, r: () => number = Math.random): GuestCall | null {
-  const list = PHONE_CALLS.guest, i = dealFit(GUEST_CALLS.pack, list.length, (n) => callFits(list[n], GUEST_CALLS.minute, kind), r)
+export function ringGuest(id: number, kind: GuestKind, door: boolean, seated = true, r: () => number = Math.random): GuestCall | null {
+  const list = PHONE_CALLS.guest, i = dealFit(GUEST_CALLS.pack, list.length, (n) => callFits(list[n], GUEST_CALLS.minute, kind, seated), r)
   if (i < 0) return null
   // (got up for: it's gone in their pocket; sat, four in ten one they make)
   const script = list[i], way = door || r() < 0.6 ? 'in' : 'out'

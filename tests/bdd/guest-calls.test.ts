@@ -41,6 +41,12 @@ feature('客人也會講電話，但偶爾才有一個（第 1951 項）', () =>
       }
     })
     and('等菜的人不會說已經吃完了，也不會說有人要過來', () => { for (const s of PHONE_CALLS.guest) for (const l of [s.hello, ...s.says, s.bye]) { expect(l[0]).not.toMatch(/快吃完了|等你$|到哪了/) } })
+    and('還在長凳上等位子、或等外帶的人，不會說在吃飯、在等菜上桌', () => {
+      const own = PHONE_CALLS.guest.filter((c) => [c.hello, ...c.says, c.bye].some((l) => /我在吃飯|還在烤|等菜上桌/.test(l[0])))
+      expect(own.length).toBeGreaterThan(1)
+      for (const c of own) for (let h = 16; h <= 28; h++) expect(callFits(c, (h % 24) * 60, undefined, false)).toBe(false)
+      for (const k of KINDS) if (callShare(k)) for (let h = 16; h <= 28; h++) { fresh(); GUEST_CALLS.minute = (h % 24) * 60 + 30; expect(ringGuest(1, k, false, false), `${k} ${h}`).toBeTruthy() }
+    })
     and('同一個時間、同一種人，一輪講完以前不重複', () => {
       fresh(); GUEST_CALLS.minute = 18 * 60; GUEST_CALLS.pack.left = []
       const fits = PHONE_CALLS.guest.filter((c) => callFits(c, 18 * 60, 'salaryman')).length, seen = new Set<string>()

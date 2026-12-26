@@ -2301,7 +2301,7 @@ function FolkFigureImpl({ id, eating, walking, still, sat, clock, talk = 0, part
     // it: where the phone is, what the finger's at, what the screen shows, how they take it)
     const spellS = 12 + 18 * hash(id, 7), spellNow = Math.floor((t + id * 9) / spellS)
     // (item 1951: a spell of it just begun, a call instead now and then: how far into it is theirs to say; something else come up in the middle of it (their food), it's cut short)
-    if (showPhone && !ringing && phoneSince.current === null && !phoneOften && lineFree() && (forced ? GUEST_CALLS.ask === id : ringsAt(spec.kind, id, spellNow))) ringGuest(id, spec.kind, false)
+    if (showPhone && !ringing && phoneSince.current === null && !phoneOften && lineFree() && (forced ? GUEST_CALLS.ask === id : ringsAt(spec.kind, id, spellNow))) ringGuest(id, spec.kind, false, !walking && seat === SEAT)
     const gc = GUEST_CALLS.on.get(id)
     if (gc?.there) {
       if (showPhone) { gc.at = Math.min(gc.len, gc.at + dt); gc.seen = nowMs } else if (gc.at > 0) gc.cut = true

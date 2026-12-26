@@ -1,6 +1,6 @@
 /**
  * (item 1951, the owner's 「客人、老闆、員工，都會有傳訊息、打電話的時候。」) What a customer on a call says into it, a line at a time in a small bubble by them (data/phoneCalls), as the beats of it go by (their figure's to
- * keep: scene/people/FolkFigure); goodbye, or, their food put before them in the middle of it, that they'll ring back. Gone over every EVERY s; the clock and the line's (game/guests/guestCalls) are kept here
+ * keep: scene/people/FolkFigure); goodbye, or, their food put before them in the middle of it, that they'll ring back; anything else come up (their bag handed them, going home), goodbye there and then. Gone over every EVERY s; the clock and the line's (game/guests/guestCalls) are kept here
  */
 import { memo } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -29,7 +29,7 @@ function goOn(id: number, c: GuestCall) {
   if (c.door && c.there && FED.has(id)) c.cut = true
   // (nor held on to by one who never got there: gone home, their phone never out)
   if (c.cut || performance.now() - c.seen > (c.there ? 1500 : 60000)) {
-    if (c.cut && c.said > 0 && FED.has(id)) say(id, CALL_CUT[c.seed % CALL_CUT.length])
+    if (c.cut && c.said > 0) say(id, FED.has(id) ? CALL_CUT[c.seed % CALL_CUT.length] : c.script.bye)
     callOver(id)
     return
   }
