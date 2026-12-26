@@ -1,6 +1,7 @@
 // (item 1973) What each of the supplies is for, and what the shop does without it: said over its row in the stock's table.
 import type { Lang } from '@/data/i18n'
 import { ROLL, SOAP, TOWEL } from '@/game/guests/washroom'
+import { CAN_S } from '@/game/kitchen/torchGas'
 import { RECEIPT } from '@/game/money/receipts'
 import { CANDLE, MATCH } from './candleStock'
 import { BENTO_BOX, BIN_BAG, CEDAR_BOX, FOIL, FRY_PAPER, GAS_CAN, NAPKIN, PLACEMAT, PULP_BOX, SOUP_CUP, SPLIT_STICKS, SPONGE, SPONGE_PLATES, TAKE_BAG } from './consumables'
@@ -11,9 +12,12 @@ import { JUG } from './jugStock'
 import { CHARCOAL, FRYOIL } from './supplies'
 import { TISSUE } from './tissues'
 
+/** how much of a can a second of the torch takes (per cent) */
+const A_SECOND = Math.round(100 / CAN_S)
+
 const TIPS: Readonly<Record<string, readonly [string, string, string]>> = {
   [CHARCOAL]: ['桌上的炭箱空了，從地上的麻袋補滿；都空了就沒有炭可加', '卓上の炭箱が空になると床の袋から補充。袋も空なら炭は足せない', 'The crate on the table is filled from the sack; with both empty there is no charcoal to put on'],
-  [GAS_CAN]: ['噴燈噴一秒用掉 1%；空了換一罐，沒有備用的就用火柴和報紙引火', 'トーチは1秒で1%使う。空になったら缶を交換、予備がなければマッチと新聞紙で火を付ける', 'The torch burns 1% a second; empty, its can is changed, and with no spare the fire is lit with a match and newspaper'],
+  [GAS_CAN]: [`噴燈噴一秒用掉 ${A_SECOND}%；空了換一罐，沒有備用的就用火柴和報紙引火`, `トーチは1秒で${A_SECOND}%使う。空になったら缶を交換、予備がなければマッチと新聞紙で火を付ける`, `The torch burns ${A_SECOND}% a second; empty, its can is changed, and with no spare the fire is lit with a match and newspaper`],
   [MATCH]: ['點一次石燈籠用一根；噴燈沒瓦斯時也用它引火', '石灯籠を灯すたびに1本。トーチのガスが切れたときの火付けにも使う', 'One for each lighting of the stone lantern, and for the charcoal when the torch is out of gas'],
   [CANDLE]: ['石燈籠的蠟燭燒完換一根；沒有就點不了燈', '石灯籠のろうそくが燃え尽きたら1本。なければ灯せない', 'A new one in the stone lantern as the old one burns down; with none it stays dark'],
   [FRYOIL]: ['薯條、天婦羅炸一份用一份；沒有就不能點炸物', 'ポテトと天ぷら1人前に1つ。なければ揚げ物は頼めない', 'One a portion of fries or tempura; with none, nothing fried can be ordered'],

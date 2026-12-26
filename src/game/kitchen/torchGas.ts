@@ -6,8 +6,9 @@
  */
 import { easeInOut } from './torch'
 
-/** a full can: so many seconds (the shop's) of full flame, a hundredth a second */
-export const CAN_S = 100
+/** a full can: so many seconds (the shop's) of full flame, four per cent a second. (The owner's one lighting before the doors open takes some three of them, the fire then keeping itself all
+ * night: a can lasts him about eight nights, so its change is seen. A real one's hour and a half of flame, a hundred of these, would have been a month of nights) */
+export const CAN_S = 25
 /** under this much of it the flame's smaller (the can's cold, its pressure going), down to this at the very last */
 export const CAN_WEAK = 0.25, CAN_FAINT = 0.42
 /** how big a flame there's the gas for (0 none, 1 a full one) */

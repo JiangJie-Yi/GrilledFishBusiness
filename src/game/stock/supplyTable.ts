@@ -31,7 +31,8 @@ const STICKS: Says = ['根', '本', ''], BOXES: Says = ['盒', '箱', ''], PIECE
 const ours = (id: string, group: SupplyGroup, unit: Says, night: number): SupplyRow => ({ id, group, unit, n: PACKS[id].n, cost: PACKS[id].cost, low: PACKS[id].low, night })
 const ALL: readonly SupplyRow[] = [
   { id: CHARCOAL, group: 'fire', unit: STICKS, n: SACK_STICKS, cost: SACK_COST, low: CHARCOAL_LOW, night: 50 },
-  ours(GAS_CAN, 'fire', ['罐', '本', ''], 0.35),
+  // (the owner's one lighting of the evening, three seconds of its twenty-five: measured over a whole night)
+  ours(GAS_CAN, 'fire', ['罐', '本', ''], 0.12),
   { id: MATCH, group: 'fire', unit: STICKS, n: MATCH_PACK.boxes * BOX_MATCHES, cost: MATCH_PACK.cost, low: BOX_MATCHES + 1, night: 1 },
   { id: CANDLE, group: 'fire', unit: STICKS, n: CANDLE_PACK.candles, cost: CANDLE_PACK.cost, low: CANDLE_LOW, night: 0.2 },
   // (the frying oil, by the portion: kept to its usual stock as the menu needs it, supplies' GARNISH)
@@ -100,8 +101,8 @@ export function readNights(d: unknown): NightBook {
   return b
 }
 
-/** a number as the table has it: whole from ten, else to a tenth */
-export const about = (n: number) => (n >= 10 ? `${Math.round(n)}` : `${Math.round(n * 10) / 10}`)
+/** a number as the table has it: whole from ten, else to a tenth; what does get used never nought */
+export const about = (n: number) => (n >= 10 ? `${Math.round(n)}` : `${n > 0 ? Math.max(0.1, Math.round(n * 10) / 10) : 0}`)
 /** how many nights that is, said: under a night, so many, a month or more */
 export function nightsSaid(n: number, lang: Lang) {
   const L = lang === 'ja' ? 1 : lang === 'en' ? 2 : 0

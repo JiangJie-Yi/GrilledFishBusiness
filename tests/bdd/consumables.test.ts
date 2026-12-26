@@ -8,7 +8,7 @@ import { canServe, restockOrder, SIDE_PAR, takeStock, type Stock } from '@/game/
 import { BENTO_BOX, BIN_BAG, boxMissing, CEDAR_BOX, FOIL, FRY_PAPER, GAS_CAN, inPlay, NAPKIN, PACKS, papersFor, PLACEMAT, PULP_BOX, SOUP_CUP, SPLIT_STICKS, SPONGE, SPONGE_PLATES, TAKE_BAG,
   consumablesStart, takeawayUses } from '@/game/stock/consumables'
 import { CHARCOAL, FRYOIL, startingSupplies, supplyName } from '@/game/stock/supplies'
-import { newNights, nightCost, nightsLeft, nightsSaid, noteUse, NIGHTS_KEPT, packsOf, perNight, readNights, supplyRow, supplyRows, SUPPLY_GROUPS } from '@/game/stock/supplyTable'
+import { about, newNights, nightCost, nightsLeft, nightsSaid, noteUse, NIGHTS_KEPT, packsOf, perNight, readNights, supplyRow, supplyRows, SUPPLY_GROUPS } from '@/game/stock/supplyTable'
 import { supplyTip } from '@/game/stock/supplyTips'
 
 const grill = DISHES.find((d) => d.id === 'grilledfish')!
@@ -19,11 +19,12 @@ const NEW = [GAS_CAN, FOIL, FRY_PAPER, CEDAR_BOX, BENTO_BOX, PULP_BOX, SOUP_CUP,
 feature('噴燈的瓦斯：噴多久扣多少（第 1973 項）', () => {
   scenario('噴的時候照秒數扣百分比，沒噴不扣', ({ given, when, then, and }) => {
     given('一罐新的', (w) => { w.can = 1 })
-    when('噴 10 秒', (w) => { for (let i = 0; i < 100; i++) w.can = burnGas(w.can, 1, 0.1) })
-    then('剩 90%', (w) => { expect(gasSaid(w.can)).toBe(90) })
-    and('火調小一半，扣得也少一半', (w) => { expect(w.can - burnGas(w.can, 0.5, 10)).toBeCloseTo(0.05, 6) })
+    when('噴 5 秒', (w) => { for (let i = 0; i < 50; i++) w.can = burnGas(w.can, 1, 0.1) })
+    then('剩 80%', (w) => { expect(gasSaid(w.can)).toBe(80) })
+    and('火調小一半，扣得也少一半', (w) => { expect(w.can - burnGas(w.can, 0.5, 5)).toBeCloseTo(0.1, 6) })
     and('拿在手上沒噴，放多久都不扣', (w) => { expect(burnGas(w.can, 0, 3600)).toBe(w.can) })
     and(`一罐噴 ${CAN_S} 秒`, () => { expect(burnGas(1, 1, CAN_S)).toBe(0) })
+    and('老闆每晚開店前點一次火（約 3 秒），一罐用一個星期上下：換罐看得到，又不會天天換', () => { const nights = CAN_S / 3; expect(nights).toBeGreaterThan(5); expect(nights).toBeLessThan(12); expect(supplyRow(GAS_CAN)!.night).toBeCloseTo(3 / CAN_S, 2) })
   })
   scenario('罐子快空了火越來越小，空了就沒有火', ({ then, and }) => {
     then('還有兩成五以上，火都一樣大', () => { expect(flameBy(1)).toBe(1); expect(flameBy(CAN_WEAK)).toBe(1) })
@@ -101,6 +102,7 @@ feature('耗材總表：剩多少、每晚用多少、還能撐幾晚、什麼�
   })
   scenario('還能撐幾晚', ({ then, and }) => {
     then('50 個袋子、一晚 8 個：6 晚', () => { expect(nightsSaid(nightsLeft(50, 8), 'zh')).toBe('6 晚'); expect(nightsSaid(nightsLeft(50, 8), 'ja')).toBe('6日'); expect(nightsSaid(nightsLeft(50, 8), 'en')).toBe('6 nights') })
+    and('用得很少的不會寫成 0', () => { expect(about(0.03)).toBe('0.1'); expect(about(0)).toBe('0'); expect(about(0.35)).toBe('0.4'); expect(about(13.4)).toBe('13') })
     and('不夠今晚用、可以用一個月以上，都說得出來', () => { expect(nightsSaid(0.4, 'zh')).toBe('不到 1 晚'); expect(nightsSaid(nightsLeft(60, 1), 'zh')).toBe('30 晚以上') })
   })
   scenario('以前的存檔進來：新的耗材有一份起始量，原本的數字不動', ({ given, then, and }) => {
