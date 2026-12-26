@@ -112,6 +112,11 @@ const roomWallsNow = (() => {
 
 /** all of it: the walls, and the furniture as it stands now */
 export const bossCamBoxes = (): CamBox[] => { const walls = roomWalls(); return [...walls, ...tallPieces(), DOOR] }
+/** where the front's door is along the room (the walls worked out) */
+export const doorAt = () => DOOR.x0
+/** what's in the way of the camera out in the street (game/staff/bossCam's CAM_OUT): the eaves over the way in, and the shop, all of it one block (he's
+ * seen in at its open door as he comes out of it: in the block himself, it's not in the way) */
+export const streetBoxes = (): CamBox[] => [roomWallsNow()[1], { x0: -HIGH, x1: DOOR.x1, z0: -HIGH, z1: HIGH, y0: -HIGH, y1: HIGH }]
 /** the front's door in the way (a wall) while he's inside of it, at `x` along the room; gone out through it, not */
 export function doorShut(x: number) {
   const shut = x < DOOR.x0 - 0.1

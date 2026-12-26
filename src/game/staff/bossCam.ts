@@ -360,6 +360,22 @@ export const STAIR_SHOT = {
 /** how far it's come there, he at depth `z` (0..1) */
 export const stairShare = (z: number) => smooth((z - STAIR_SHOT.from) / (STAIR_SHOT.to - STAIR_SHOT.from))
 
+/**
+ * Out at the front (each evening as the shop opens, to light the stone lantern; to the cat at the door): the camera behind him was up against the
+ * shop's own front, squeezed onto the back of his neck, and what it looked at was the empty lot. So out there he's seen from the street: the shop's
+ * front with its lanterns lit, and him before it. As he comes to the door the picture goes into that one, him coming out of it; and back into the
+ * one behind him once he's in again. Turned by hand as inside; gone round by itself, it's back to this way
+ */
+export const CAM_OUT = {
+  /** the way it looks, in at the front (the room's frame: the door's at the bar's end, the street on along x), from a little to the lantern's side:
+   * he's not before it as he lights it, the bamboo by the door's not before him; how far down */
+  yaw: -Math.PI / 2 - 0.45, down: 0.24,
+  /** how far in from the door he is as it goes over to the street's side, he on his way out; to behind him again, on his way in (world) */
+  out: 1.1, in: 2.6,
+} as const
+/** whether he's seen from the street, he at `x` along the room, the door at `door`, seen from there already or not (`was`) */
+export const outFront = (x: number, door: number, was: boolean) => x > door - (was ? CAM_OUT.in : CAM_OUT.out)
+
 /** upstairs: the room there is open to its front like a doll's house (rooms/DormRoom), so it looks in from there (`front`), from further off, and
  * comes round behind him by itself nowhere (its walls would be before it); by hand all the way round, as the view upstairs is (item 1640: the
  * walls between taken away as it goes past them), its own nearest, furthest, lowest and steepest */

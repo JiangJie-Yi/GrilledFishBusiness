@@ -2,17 +2,18 @@
 // frame it's told where the camera's been turned by hand (the orbit controls turn it as in any view; how far is read off them), finds him (his own
 // figure, the one out on the floor's jobs in his stead, or the one upstairs), and stands the camera: behind him in the shop, clear of its walls and
 // furniture (shops/grill/staff/bossCamWalls); up before the staff's door as he takes the stair behind it, looking up it after him; in the room
-// upstairs from its open front, the change between the two a dissolve (the picture as it was, over the next, going), no black and no jump. Pushed in
-// by the wheel past its nearest, it's his own eyes, as it was (item 771); let out again, behind him.
+// upstairs from its open front, the change between the two a dissolve (the picture as it was, over the next, going), no black and no jump; out at
+// the shop's front, from the street, by a dissolve too. Pushed in by the wheel past its nearest, it's his own eyes, as it was (item 771); let out
+// again, behind him.
 
 import * as THREE from 'three'
 import { addAfterEffect } from '@react-three/fiber'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import {
-  CAM, CAM_UP, STAIR_SHOT, downOf, easeTo, glide, lookTo, mixPose, newBossCam, newPivot, newPose, newUpCam, pushBossCam, putBehind, putPivot, reachBossCam, reachUpCam, shortWay,
+  CAM, CAM_OUT, CAM_UP, STAIR_SHOT, downOf, easeTo, glide, lookTo, mixPose, newBossCam, newPivot, newPose, newUpCam, outFront, pushBossCam, putBehind, putPivot, reachBossCam, reachUpCam, shortWay,
   stairShare, standOff, stepBossCam, stepPivot, turnBossCam, turnUpCam, type CamBox, type CamPose, type CamSubject,
 } from '@/game/staff/bossCam'
-import { CAM_ROOM, bossCamBoxes, doorShut, intoRoom, outOfRoom } from '@/shops/grill/staff/bossCamWalls'
+import { CAM_ROOM, bossCamBoxes, doorAt, doorShut, intoRoom, outOfRoom, streetBoxes } from '@/shops/grill/staff/bossCamWalls'
 import { staffDoorOf, stairInWorld, worldInStair } from '@/shops/grill/staff/stairTrip'
 import { FOLLOW_STAND_IN, OWNER_UPSTAIRS, OWNER_VIEW } from '@/scene/kit/viewNow'
 import { GLIDE, endGlide, newGlide, pushGlide, stepGlide, stopGlide } from '@/scene/interact/zoomGlide'
@@ -87,6 +88,9 @@ export class BossView {
   on = false
   /** which floor's drawn */
   private floor: 'shop' | 'up' = 'shop'
+  /** he's out at the front: seen from the street. How far down that's looked at from while it isn't, and inside while it is (the player's own to each) */
+  private front = false
+  private otherDown: number = CAM_OUT.down
   private cam = newBossCam()
   private upCam = newUpCam()
   private pivot = newPivot()
@@ -172,6 +176,18 @@ export class BossView {
       this.change(a, () => { this.floor = to; this.fresh = true; drawFloor(to === 'up', a.camera, a.raycaster, a.scene) })
       if (this.cut) { this.put(a, this.out); return }
     }
+    // ---- out at the front, and in again
+    if (this.floor === 'shop' && own) {
+      own.getWorldPosition(P)
+      const front = outFront(intoRoom(P, R).x, doorAt(), this.front)
+      if (front !== this.front) {
+        const go = () => { this.goFront(front); this.fresh = true }
+        // (through his own eyes there's nothing to go into: he walks out of the door)
+        if (this.fresh || this.eyes.k >= 1) go()
+        else this.change(a, go)
+        if (this.cut) { this.put(a, this.out); return }
+      }
+    }
     // ---- where it's to be
     if (this.floor === 'up') { if (upFig) this.inRoom(upFig, a.scene, dt); this.eyes.on = false }
     else if (own) this.behind(own, a.scene, dt)
@@ -217,7 +233,8 @@ export class BossView {
       this.veil.go()
       return false
     }
-    this.cut = null
+    // (left in the very frame the picture's been taken, before it was let go: let go of here, or it'd stay over the screen)
+    if (this.cut) { this.cut = null; this.veil.go() }
     this.end(a.controls)
     return false
   }
@@ -234,6 +251,15 @@ export class BossView {
     if (!this.on && this.shift === to) this.shift = null
   }
 
+  /** the camera on the street's side of the front, or back behind him in the shop: each looked at as far down as the player last had it */
+  private goFront(front: boolean) {
+    if (front === this.front) return
+    this.front = front
+    this.boxes = front ? streetBoxes() : bossCamBoxes()
+    const down = this.cam.down
+    this.cam.down = this.otherDown
+    this.otherDown = down
+  }
   private enter(a: BossViewFrame) {
     const { camera, controls: c } = a
     // (dev: the one the scene has, for the probes: React makes it twice over there, and lets one go)
@@ -268,6 +294,7 @@ export class BossView {
   private end(c: OrbitControlsImpl) {
     this.on = false
     this.floor = 'shop'
+    this.goFront(false)
     this.spare = 0
     OWNER_VIEW.eyes = OWNER_VIEW.near = false
     this.said = false
@@ -398,7 +425,8 @@ export class BossView {
     if (this.fresh) putPivot(this.pivot, R.x, R.y, R.z)
     else stepPivot(this.pivot, R.x, R.y, R.z, speed, dt)
     doorShut(this.pivot.x)
-    const s: CamSubject = { x: this.pivot.x, y: this.pivot.y, z: this.pivot.z, face, speed, keys: OWNER_VIEW.keys, hold: share > 0.02 || lies > 0.4, vx: this.v.x, vz: this.v.z, least: LEAST }
+    // (out at the front "behind him" is the street's side of him, whichever way he faces)
+    const s: CamSubject = { x: this.pivot.x, y: this.pivot.y, z: this.pivot.z, face: this.front ? CAM_OUT.yaw : face, speed, keys: OWNER_VIEW.keys, hold: share > 0.02 || lies > 0.4, vx: this.v.x, vz: this.v.z, least: LEAST }
     if (this.fresh) {
       const first = cam.first
       putBehind(cam, s, this.boxes)

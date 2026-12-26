@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import {
-  CAM, CAM_UP, PIVOT, STAIR_SHOT, clearAlong, downOf, mixPose, newBossCam, newPivot, newPose, newUpCam, lookTo, pushBossCam, putBehind, putPivot, reachBossCam, shortWay, stairShare, standOff,
+  CAM, CAM_OUT, CAM_UP, PIVOT, STAIR_SHOT, clearAlong, downOf, mixPose, newBossCam, newPivot, newPose, newUpCam, lookTo, outFront, pushBossCam, putBehind, putPivot, reachBossCam, shortWay, stairShare, standOff,
   stepBossCam, stepPivot, turnBossCam, turnUpCam, type BossCam, type CamBox, type CamSubject,
 } from '@/game/staff/bossCam'
 import { STAIR, ceilingOver, climbY, floorUnder, stairDepth, stairTop } from '@/game/staff/stairWay'
@@ -143,6 +143,40 @@ feature('老闆的第三人稱鏡頭（第 1950 項，店主「老闆的鏡頭�
       for (let z = STAIR_SHOT.to; z <= stairDepth() - 0.4; z += 0.1) expect(clear(z, 0.6), `z ${z.toFixed(1)}`).toBeGreaterThan(0)
     })
     and('他到最上面時真的高了一層', () => { expect(climbY(stairDepth() - 0.4)).toBeCloseTo(stairTop(), 2) })
+  })
+
+  scenario('每晚出門點石燈籠：從街上看著店門跟他，不是貼著他的後腦看空地', ({ given, when, then, and }) => {
+    const DOOR = 7.58
+    /** the eaves over the way in; the shop behind its front, from the street one block; its front's side wall, as it is from inside */
+    const eaves: CamBox = { x0: DOOR - 0.32, x1: DOOR + 1.64, z0: -3.73, z1: -0.32, y0: 2.34, y1: 60 }, shop: CamBox = { x0: -60, x1: DOOR + 0.24, z0: -60, z1: 60, y0: -60, y1: 60 }
+    const inShop: CamBox[] = [eaves, { ...eaves, x0: DOOR - 0.12, z0: -0.84, y0: -60 }, { x0: -8.52, x1: DOOR + 0.24, z0: -3.73, z1: -3.31, y0: -60, y1: 60 }]
+    given('他從爐前走出店門，走下台階到石燈籠前，再走回來', (w) => { w.way = [...Array(121)].map((_, k) => (k <= 60 ? 3.3 + k * 0.1 : 9.3 - (k - 60) * 0.1)) })
+    when('看鏡頭在哪一邊', (w) => { let was = false; w.sides = w.way.map((x: number) => (was = outFront(x, DOOR, was))) })
+    then('在店裡跟在背後，快走出門時換到街上，回到店裡才換回來，只換兩次', (w) => {
+      const s = w.sides as boolean[], turns = s.filter((v, k) => k && v !== s[k - 1]).length
+      expect([s[0], s[60], s[120], turns]).toEqual([false, true, false, 2])
+      const out = w.way[s.indexOf(true)], back = w.way[s.lastIndexOf(true)]
+      expect(out).toBeLessThan(DOOR); expect(back).toBeLessThan(out)
+    })
+    and('街上的鏡頭朝著店面看，從他還在門裡到站在石燈籠前，都離他將近一個手臂遠，沒有被屋簷、店面擠過去', () => {
+      for (const [x, z] of [[DOOR - CAM_OUT.out, -2.3], [DOOR - 0.2, -2.45], [DOOR + 0.8, -2.57], [DOOR + 1.76, -0.87]]) {
+        const c = newBossCam(), s = him(x, z, CAM_OUT.yaw)
+        c.down = CAM_OUT.down; putBehind(c, s, [eaves, shop])
+        expect(Math.sin(c.yaw)).toBeLessThan(-0.7); expect(at(c, s).x).toBeGreaterThan(x + 3)
+        expect(c.arm, 'x ' + x).toBeGreaterThan(CAM.arm * 0.85)
+      }
+    })
+    and('把鏡頭往店裡那邊拖，只會靠近他，不會鑽進店面', () => {
+      const c = newBossCam(), s = him(DOOR + 1.76, -0.87, CAM_OUT.yaw)
+      putBehind(c, s, [eaves, shop]); turnBossCam(c, Math.PI, 0)
+      for (let k = 0; k < HZ / 2; k++) { c.idle = 0; stepBossCam(c, s, [eaves, shop], 1 / HZ) }
+      expect(at(c, s).x).toBeGreaterThan(shop.x1)
+    })
+    and('走回店裡時已經離門夠遠，背後放得下鏡頭', () => {
+      const c = newBossCam(), s = him(DOOR - CAM_OUT.in, -2.2, -Math.PI / 2)
+      putBehind(c, s, [...inShop, { ...shop, x0: DOOR }])
+      expect(Math.sin(c.yaw)).toBeLessThan(-0.99); expect(c.arm).toBeGreaterThan(CAM.tight)
+    })
   })
 
   scenario('二樓：從敞開的那一面看進去，拖曳可以繞一整圈，高低有限度', ({ given, when, then }) => {
