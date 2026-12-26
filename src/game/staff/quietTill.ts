@@ -12,7 +12,8 @@
 // change tray squared on its stand, the tablet looked at (the stool's: the orders, with customers in the room; with none, a touch or two and
 // it's done). Customers in the room: readier, a job and a look sooner; nobody at all: long stretches of sitting still. Pure timing, as
 // game/staff/tillPrep is: roasting/crewWalk keeps each seat's state, guestbar/register puts the hands where it says.
-import type { DrawerCash } from '@/game/money/till'
+import { currencyNow, type Currency } from '@/data/currency'
+import { emptyDrawer, type DrawerCash } from '@/game/money/till'
 import { tabletEnd, type CounterSeat } from './counterCrew'
 import { countLen, PREP_BEAT, WIPE_BOW, WIPE_STROKES } from './tillPrep'
 
@@ -40,8 +41,13 @@ export type LookTo = 'door' | 'clock' | 'room'
 const JOBS: Record<CounterSeat, readonly QuietJob[]> = { chair: ['wipe', 'tray', 'count'], stool: ['tablet', 'tray'] }
 export const jobsOf = (seat: CounterSeat) => JOBS[seat]
 /** the change counted once in a quiet hour: the notes and the big coins in the drawer (tillPrep's count of the day's float before the doors open,
- * all of it: 19 s), ten of each, as they're left there */
-export const QUIET_COUNT: Readonly<DrawerCash> = { 10000: 0, 5000: 0, 1000: 10, 500: 10, 100: 10, 50: 0, 10: 0, 5: 0, 1: 0 }
+ * all of it: 19 s), ten of each, as they're left there: (item 1978) three compartments in any currency, so it takes as long in each */
+export const QUIET_COUNTS: Readonly<Record<Currency, Readonly<DrawerCash>>> = {
+  JPY: { ...emptyDrawer('JPY'), 1000: 10, 500: 10, 100: 10 },
+  NTD: { ...emptyDrawer('NTD'), 500: 10, 50: 10, 10: 10 },
+  USD: { ...emptyDrawer('USD'), 500: 10, 25: 10, 10: 10 },
+}
+export const quietCount = (cur: Currency = currencyNow()) => QUIET_COUNTS[cur]
 
 /** the wipe's start and end: the hand down to the counter with the cloth, and up off it with it (s) */
 export const WIPE_EDGE = 0.45
@@ -55,8 +61,8 @@ export const QUIET = {
   wipe: 2 * PREP_BEAT.wipe + PREP_BEAT.shift + 2 * WIPE_EDGE,
   /** the change tray squared on its stand: the hand out to it (SQUARE_BEATS.out), a nudge (drawn back a little first, then in), and back */
   tray: 3.2,
-  /** the change counted: the register's key, the drawer's compartments (QUIET_COUNT), pushed home */
-  count: countLen(QUIET_COUNT),
+  /** the change counted: the register's key, the drawer's compartments (quietCount), pushed home */
+  count: countLen(QUIET_COUNTS.JPY),
   /** the tablet's touches: customers in (the orders), nobody (a look at it and it's done) */
   touches: { service: [3, 4], quiet: [1, 2] } as Record<'service' | 'quiet', readonly [number, number]>,
   /** a look round, sat easy: between two, and how long each */

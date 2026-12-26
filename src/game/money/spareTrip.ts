@@ -7,7 +7,8 @@
 // key taken across to it, and is locked again at once after), are already in the books: she makes them as she's free after, the same way.
 // The beats and their timing here; till/spareHands puts her hands where they say, the drawers and their key go as game/money/spareDrawer has
 // them.
-import { NOTES, topUpFromSpare, type Spare } from './spareCash'
+import { currencyNow, type Currency } from '@/data/currency'
+import { spareNotesOf, topUpFromSpare, type Spare } from './spareCash'
 import { coinsLow, noteToBreak, type Denom, type DrawerCash } from './till'
 
 /**
@@ -67,14 +68,16 @@ export function startTrip(d: DrawerCash, spare: Spare): Trip | null {
   const up = topUpFromSpare(d, spare), note = noteToBreak(d)
   return up && note !== null ? { phase: 'take', t: 0, drawer: 1, notes: up.notes, note, paid: false } : null
 }
+const NOTE_TO_COINS: Readonly<Record<Currency, Denom>> = { JPY: 1000, NTD: 100, USD: 500 }
 /** (item 1639) the next of a payment's own trips, made as she's free: the first waiting, and as many after it at the same drawer as there are
- * (one trip for them all, TRIP_NOTES_MOST at most), taken off `queue`; null with none */
-export function tripFromQueue(queue: (0 | 1)[]): Trip | null {
+ * (one trip for them all, TRIP_NOTES_MOST at most), taken off `queue`; null with none. In her hand the note she'd take there: a small one to the
+ * coins, the biggest to the notes */
+export function tripFromQueue(queue: (0 | 1)[], cur: Currency = currencyNow()): Trip | null {
   if (!queue.length) return null
   const drawer = queue[0]
   let notes = 0
   while (queue.length && queue[0] === drawer && notes < TRIP_NOTES_MOST) { queue.shift(); notes++ }
-  return { phase: 'take', t: 0, drawer, notes, note: drawer ? 1000 : NOTES[0], paid: true }
+  return { phase: 'take', t: 0, drawer, notes, note: drawer ? NOTE_TO_COINS[cur] : spareNotesOf(cur)[0], paid: true }
 }
 
 /** the trip `dt` seconds (the shop's) on: `ready` whether the drawers and the key are as its wait wants (only asked at the waits); null once

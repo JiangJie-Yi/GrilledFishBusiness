@@ -13,6 +13,8 @@ function ctx() {
   if (ac?.state === 'suspended') void ac.resume()
   return ac && ac.state !== 'closed' ? ac : null
 }
+/** (for the interface's other sounds kept in files of their own: ui/kit/treasureSound) */
+export { ctx as uiAudio }
 if (typeof window !== 'undefined') {
   const go = () => { const a = ac ?? ctx(); if (a?.state === 'suspended') void a.resume() }
   window.addEventListener('pointerdown', go)

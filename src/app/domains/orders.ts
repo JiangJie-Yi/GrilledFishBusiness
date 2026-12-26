@@ -20,10 +20,11 @@ import { tl, nameIn } from '@/data/i18n'
 import { calmSideOf } from '@/game/guests/calmSide'
 import { cardFee, platformCut } from '@/game/money/costs'
 import { type Dish as DishInfo, DISHES } from '@/data/menu'
-import { drawerTotal, refundFor, TILL_FLOAT } from '@/game/money/till'
+import { drawerTotal, floatOf, refundFor } from '@/game/money/till'
+import { cashText } from '@/data/cash'
 import { ALL_ITEMS } from '@/app/dishes'
 import { type Entry, type Part, partEn, findItem } from '@/data/recipes'
-import { needOf, canServe, entryCost, partsOf, takeNeed } from '@/game/money/economy'
+import { needOf, canServe, entryCost, evenTill, partsOf, takeNeed } from '@/game/money/economy'
 import { unitCost } from '@/game/stock/drinkStock'
 import type { OwnerTillPart } from './ownerTill'
 import type { ChatCore } from '@/app/core/chat'
@@ -36,7 +37,7 @@ import { money } from '@/data/currency'
 
 export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore: KitchenCore, guestsPart: GuestsPart, stockPart: StockPart, ownerTillPart: OwnerTillPart, menuPart: MenuPart) {
   const { lang, langRef, say, talk } = chatCore
-  const { bills, book, owing, setEntryCount } = moneyCore
+  const { bills, book, owing, setEntryCount, setLedger } = moneyCore
   const { active, sayOrder, sellSide, sellSideRef, setOrdersBy, setStock, shiftStockRef, stockRef } = kitchenCore
   const { feedSeq, setFeed } = guestsPart
   const { setPaidTick } = stockPart
@@ -154,7 +155,9 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     TILL_CASH.onSettle = (step, done) => {
       if (step) book('till', step)
       if (done === undefined) return
-      const left = drawerTotal(TILL_FLOAT).toLocaleString(), n = Math.abs(done).toLocaleString()
+      // (item 1978: the float as it is in the money shown; the drawer's money and the books' even for the night, to the odd coin)
+      setLedger(evenTill)
+      const left = cashText(drawerTotal(floatOf())), n = Math.abs(done).toLocaleString()
       sayRef.current(done > 0
         ? tl(langRef.current, `老闆收店：從收銀機收起 ${money(n)}，留下找零 ${left}`, `店主が閉店後にレジを締めました：${money(n)} を回収、釣り銭 ${left} を残す`, `Closing up, the owner took ${money(n)} from the till, leaving ${left} in change`)
         : tl(langRef.current, `老闆收店：收銀機的找零補到 ${left}（從現金放進 ${money(n)}）`, `店主が閉店後にレジの釣り銭を ${left} に補充（現金から ${money(n)}）`, `Closing up, the owner topped the till's change up to ${left} (${money(n)} from the cash)`))
@@ -184,7 +187,7 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
         `${name} took one ${d.en.toLowerCase()} from the fridge to drink (cost ${money(cost)}, the shop's own use)`))
     }
     return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.sideNow = null; CALM_ASK.giveSide = null; CALM_ASK.onTreat = null; SIDE_SALE.sell = () => false; SELF_DRINK.onTake = null; SUPPLIES.again = () => true }
-  }, [langRef, sellSideRef, bills, owing, setPaidTick, book, menuByRef, stockRef, shiftStockRef])
+  }, [langRef, sellSideRef, bills, owing, setPaidTick, book, setLedger, menuByRef, stockRef, shiftStockRef])
   /** a customer walked out: take back the price of what they didn't eat */
   const refund = (ids: string[], d: DishInfo, guest?: number, why?: string) => {
     // (what they paid for the menu's dishes, in proportion to what of it they didn't get)

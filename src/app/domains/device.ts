@@ -6,7 +6,8 @@ import { fetchPanels } from '@/app/lazyPanels'
 import { type AdminSnap, startAdminLink } from '@/ui/admin/link'
 import { DISHES } from '@/data/menu'
 import { getClock, setClock } from '@/ui/kit/clockStore'
-import { CAPITAL } from '@/game/money/economy'
+import { CAPITAL, capitalAdded } from '@/game/money/economy'
+import { money } from '@/data/currency'
 import { nameIn, tl, type Lang } from '@/data/i18n'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { HOUSE_STAFF, personName } from '@/data/people'
@@ -123,7 +124,7 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
   // reload), and the business days counted (item 1671: whose shift is on))
   const resumeRef = useRef<() => Omit<Saved, 'v'>>(() => saveRef.current)
   resumeRef.current = () => ({ ...saveRef.current, menuBy, menuMended: true, clock: getClock(), lang, candidates: CANDIDATES, rolls, till: { drawer: TILL_CASH.drawer, safe: TILL_CASH.box.safe + TILL_CASH.box.bag },
-    auto, served: days, open: ai, tipPut, shopDay: SHOP.day })
+    auto, served: days, open: ai, tipPut, shopDay: SHOP.day, capital: CAPITAL })
   // (item 1671, the owner's 「遊戲進度的依照會一照前一天的結束來做存儲，也就是實際打烊盈餘結算後會做存儲」: the progress written at the save points
   // only (game/system/savePoint, ui/kit/saveStore): the game's own with the parts held here, the day sheets, the reviews, the meter, the
   // owner's tiredness (the drinks, the tissues, the sake tasted, the candle are their own modules'); all of them together, never as it goes
@@ -171,6 +172,9 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     // are the opening's), so it's said how to open it again; the auto-run opens it itself; item 1671: only an older version's save, written as
     // it went, was ever kept with the shop open)
     const shut = (l: Lang) => (SAVED?.open && !SAVED?.auto ? tl(l, '。店先關著，按右上的燈籠鈕再開門', '。店は閉めてあります：右上の提灯ボタンで開店', '. The shop\'s shut for now: press the lantern button top right to open') : '')
+    // (item 1978: a game begun on less than the capital is now: the difference put into it, said with the rest till it's next kept)
+    const more = capitalAdded(SAVED.capital)
+    const raised = (l: Lang) => (more ? tl(l, `。創業金提高到 ${money(CAPITAL)}，已補進 ${money(more)}`, `。創業資金が ${money(CAPITAL)} に増え、${money(more)} が入りました`, `. The starting capital is ${money(CAPITAL)} now: ${money(more)} has been put in`) : '')
     // (the day and the time as it's said, the clock's at the top right: the tip card may have been up a while; item 1671: a save point's, the
     // day and the time it was written at, and which: the last day's end, or the new game's start; in the language as it is now, a setting)
     const line = () => {
@@ -188,7 +192,7 @@ export function useDevice(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     const until = performance.now() + 120_000
     const check = () => {
       if (performance.now() > until) return
-      t = document.querySelector('.loading-screen, .guide-card') ? window.setTimeout(check, 300) : window.setTimeout(() => say(line()), 600)
+      t = document.querySelector('.loading-screen, .guide-card') ? window.setTimeout(check, 300) : window.setTimeout(() => say(line() + raised(langRef.current)), 600)
     }
     t = window.setTimeout(check, 1500)
     // (its timer let go with the page: left running, it spoke twice where the effect's run twice (development))

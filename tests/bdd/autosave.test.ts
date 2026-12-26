@@ -88,7 +88,7 @@ feature('打烊結算後自動存檔，存檔點以外不寫進度（第 1671 �
   })
 
   scenario('新的一局先存一次開頭：第一天打烊前重新整理，還是同一局（同樣的應徵者）', ({ given, when, then, and }) => {
-    given('剛開的新局：應徵者、第 1 天 10:00、手上 NT$200,000', (w) => {
+    given('剛開的新局：應徵者、第 1 天 10:00、手上 NT$900,000', (w) => {
       w.shelf = shelfOf()
       w.now = 5_000
       w.game = { candidates: { grilledfish: [{ id: 'w-a' }, { id: 'w-b' }, { id: 'w-c' }] }, clock: { day: 1, minute: 600 }, ledger: { revenue: 0, setup: 100_000 } }

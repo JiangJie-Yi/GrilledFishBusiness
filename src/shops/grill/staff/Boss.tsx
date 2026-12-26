@@ -79,10 +79,10 @@ import { CLAPS, PRAY_HOLD, amPrayGoes, morningPrayDue, prayBeat, prayHoldFor, pr
 import { hourCalls, praysNow } from '@/game/staff/afterWork'
 import { clapSound } from '@/shops/grill/sounds/restroomSound'
 import { footDust, newSteps } from '@/scene/effects/DustPuffs'
-import { TILL_FLOAT, drawerTotal, tillSettled } from '@/game/money/till'
+import { overFloat, settleKind, tillSettled } from '@/game/money/till'
 import { BOOK_DAYS, inRed, moneyCues, nightLost } from '@/game/money/moneyWord'
 import { TILL_BEAT, countFlicks, inHand, moneyAt, stepAt, stepLen, tillSteps, type TillStep } from '@/game/staff/tillCount'
-import { CoinStack, NoteStack, type CoinKind, type Note } from '@/shops/grill/till/Cash'
+import { cashNow, coinsShape, dressCash, notesShape } from '@/shops/grill/till/cashModel'
 import { noteFlick } from '@/shops/grill/sounds/paperSound'
 import { bagToSafe, intoBag, intoSafe } from '@/game/money/safeBox'
 import { safeWatch } from '@/shops/grill/rooms/safeWatch'
@@ -1054,7 +1054,7 @@ const SIT_W = new THREE.Vector3(), SIT_A = new THREE.Vector3(), SIT_B = new THRE
 const TILL_L = new THREE.Vector3(), TILL_S = new THREE.Vector3(), TILL_H = new THREE.Vector3(), TILL_DIR = new THREE.Vector3()
 /**
  * (item 1213, the owner's 「每日下班老闆會去把錢收起來，裡面就固定有得找的零錢數。比方10塊、5塊 均10個，諸如此類..」) the night's taking up of
- * the till's drawer to its float (game/money/till's TILL_FLOAT): `on` from the shop's shutting till it's done (the module's: he's drawn afresh
+ * the till's drawer to its float (game/money/till's floatOf): `on` from the shop's shutting till it's done (the module's: he's drawn afresh
  * as the shop shuts, SHOP_WAS), `tried` when he last set off for it (performance.now(): not again for TILL_RETRY_MS); (dev: `__bossTill.due`,
  * `hold` his time at the till stood still, his hands settling where that beat has them, for a close look at it)
  */
@@ -1099,10 +1099,9 @@ export function BankBag() {
 /** (item 1213) its zip across its top toward its far edge (the till's: its +z), its label toward him, and how far over the zip the money's
  * let go into it (the till's units) */
 const BAG_ZIP_Z = 0.032, BAG_TAG_Z = -0.03, BAG_MOUTH_UP = 0.03
-/** (item 1213) the money in his hand, drawn as the drawer's is (till/Cash's NoteStack, CoinStack: their materials the drawer's, made with
- * it), one denomination at a time; a note's and a coin's thickness in a stack (the till's units) */
-const NOTE_KS: Note[] = [10000, 5000, 1000], COIN_KS: CoinKind[] = [500, 100, 50, 10, 5, 1]
-const NOTE_T = 0.0012, COIN_T = 0.0016
+/** (item 1213) the money in his hand, drawn as the drawer's is (till/cashModel; item 1978: in the currency shown), one denomination at a time: the most
+ * notes and the most coins of it drawn */
+const HELD_NOTES = 12, HELD_COINS = 10
 /** (item 1213) how far over what his hand's on its drawn middle is (the world's: his mitten's half its height, 0.12 to 0.126 below its
  * middle as posed at the till: tests/e2e/_till1213sink.mjs; at 0.03 it sank through the bag and 4 cm into the counter's marble); how far apart his hands hold a bundle of notes counting it (the world's, from its
  * middle: a note's 0.24 long, and each mitten's inner side 0.1 to 0.13 in from its middle: at 0.09 they went into each other) */
@@ -1809,8 +1808,6 @@ const RICE_BALL = 'Onigiri', DRY_BELOW = 0.1
  * the fish off his phone (through the next day, not a night skipped; item 1614: the night's takings go by its closing sheet, moneyCues).
  * (The saury's months, and the tomorrow he speaks of: game/staff/bossPhone's, the same his phone's apps show (item 1541)) */
 const MACKEREL = 'Mackerel', SOLD_LAST_M = DAY_M + 6 * 60
-/** (item 1614) the till's float all told: what's in the drawer over it is the night's takings */
-const FLOAT_SUM = drawerTotal(TILL_FLOAT)
 /** (item 1580) how lately the plater's walker must have been free to take him out on his rice (GuestBar3D's RICE_ERRAND.ableAt), ms; and
  * how long past RICE_GO_AFTER_MS he stands looking round having said he'll go (his book or phone put away), ms */
 const RICE_ABLE_MS = 1000, RICE_LOOK_OVER_MS = 1500
@@ -1829,7 +1826,7 @@ function bossNow(open: boolean, tw: TalkWas): BossNow {
     dry: RAIN_NOW.k < DRY_BELOW, company: SEATS_TAKEN.size >= 2, busy: SEATS_TAKEN.size >= 3, crew, crews: staffIn('owner') > 1,
     soldLast: abs - tw.soldAt < SOLD_LAST_M, mackerelOn: SHOP_MENU.dishes.some((d) => d.id === MACKEREL), sauryTime: SAURY_MONTHS.includes(month),
     rainTomorrow: next === 'rain', fineTomorrow: next === 'clear', typhoonTomorrow: next === 'typhoon',
-    ...moneyCues(BOOK_DAYS.days, businessDay(ck.day, ck.minute), SHOP_PURSE.cash(), drawerTotal(TILL_CASH.drawer) - FLOAT_SUM),
+    ...moneyCues(BOOK_DAYS.days, businessDay(ck.day, ck.minute), SHOP_PURSE.cash(), overFloat(TILL_CASH.drawer)),
     // (item 1580: the afternoon's rice his to wash and put on, within the hour and a half before the shop's hour (riceSayNow), him free to
     // go and do it (as to a cat at the door: CAT_FEED.free), the plater's walker there to take him out on it (GuestBar3D: RICE_ERRAND.ableAt,
     // kept fresh while it's free with the shop shut))
@@ -3223,7 +3220,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     } else {
       const st = tr.steps[tr.at]
       const { beat, k } = stepAt(st, tr.t)
-      const note = st.k >= 1000
+      const note = st.note
       // (over the money in the compartment or cup, his palm on it)
       // (a bundle of notes taken by its near end: the far end's under the register's front, his mitten 0.18 deep)
       const grip = TG.copy(TILL_COUNT.at).addScaledVector(UP, (note ? 0.012 : 0.006) + PALM_UP).addScaledVector(f, note ? -0.035 : 0)
@@ -3265,7 +3262,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   const tillHeld = (tr: TillTrip | null, on: boolean, yaw: number) => {
     const m = mover.current, bagO = bagRef.current, wads = wadsRef.current, hr = parts.handR, hl = parts.handL
     if (!bagO || !wads) return
-    let bagShow = false, wadK = 0
+    let bagShow = false, wadShow = false
     if (on && tr && m && hr && hl && palm.current && palmL.current) {
       m.updateWorldMatrix(true, false); hr.updateWorldMatrix(true, false); hl.updateWorldMatrix(true, false)
       const S = TILL_COUNT.scale, ms = m.getWorldScale(TK).x || 1
@@ -3295,10 +3292,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         bagShow = true
       }
       // (the money: under his right palm; across between his palms as it's counted; down into the bag as it's let go)
-      const st = tr.stage === 'step' ? tr.steps[tr.at] : undefined
-      if (st && inHand(st, tr.t)) {
-        const note = st.k >= 1000, cnt = Math.min(Math.abs(st.n), note ? 12 : 10)
-        const h = (note ? NOTE_T * cnt + 0.001 : COIN_T * cnt) * S
+      const st = tr.stage === 'step' ? tr.steps[tr.at] : undefined, set = cashNow(), g = wads.children[0] as THREE.Mesh
+      if (st && set?.cur === st.cur && inHand(st, tr.t)) {
+        const note = st.note, cnt = Math.min(Math.abs(st.n), note ? HELD_NOTES : HELD_COINS)
+        dressCash(g, set, st.k * 100 + cnt, () => (note ? notesShape : coinsShape)(set, st.k, cnt))
+        const h = g.geometry.boundingBox!.max.y * S
         const { beat, k } = stepAt(st, tr.t)
         const under = TM.copy(pr).addScaledVector(UP, -PALM_UP - h)
         const mid = TG.copy(pr).add(pl).multiplyScalar(0.5).addScaledVector(UP, -h / 2)
@@ -3308,20 +3306,15 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         // (turned back along him on its way to the bag, to go in by its zip (along him too, the bag lying a quarter round))
         else if (note && beat === 'bag') { w = mid.lerp(under, easeIO(Math.min(1, k / 0.3))); across = 1 - easeIO(k) }
         else if (beat === 'drop') w = under.addScaledVector(UP, -(BAG_MOUTH_UP * S + 0.01) * easeIO(k))
-        const g = wads.children.find((c) => c.userData.k === st.k)
-        if (g) {
-          g.position.copy(m.worldToLocal(TO.copy(w)))
-          const sc = S / ms
-          // (its thickness from the one note or two coins it's drawn as)
-          g.scale.set(sc, sc * (note ? (NOTE_T * cnt + 0.001) / (NOTE_T + 0.001) : cnt / 2), sc)
-          // (the notes along the compartment as they're taken up (toward him), turned across before him to be counted)
-          g.rotation.set(0, turn + (note ? (Math.PI / 2) * (1 - across) : 0), 0)
-          wadK = st.k
-        }
+        g.position.copy(m.worldToLocal(TO.copy(w)))
+        g.scale.setScalar(S / ms)
+        // (the notes along the compartment as they're taken up (toward him), turned across before him to be counted)
+        g.rotation.set(0, turn + (note ? (Math.PI / 2) * (1 - across) : 0), 0)
+        wadShow = true
       }
     }
     bagO.visible = bagShow
-    for (const c of wads.children) { const v = c.userData.k === wadK; if (c.visible !== v) c.visible = v }
+    wads.visible = wadShow
   }
   /**
    * (item 1204) where his palms are to be out with the cat (the world's), into `r` and `l` (whether they're put there: walking with nothing in
@@ -4729,6 +4722,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
               tr.stage = tr.steps.length && !called && performance.now() - TILL_COUNT.seen < 1000 ? 'step' : 'post'
               tr.t = 0; tr.at = 0; tr.moved = false; tr.flicks = 0
             }
+          // (item 1978: another currency picked while he's at it: the drawer's that one's money now, gone through afresh)
+          } else if (tr.stage === 'step' && tr.steps[tr.at].cur !== TILL_CASH.drawer.cur) {
+            tr.steps = tillSteps(TILL_CASH.drawer)
+            if (!tr.steps.length) tr.stage = 'post'
+            tr.t = 0; tr.at = 0; tr.moved = false; tr.flicks = 0
           } else if (tr.stage === 'step') {
             const st = tr.steps[tr.at]
             TILL_COUNT.k = st.k
@@ -4736,9 +4734,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             // into the shop's cash (what went in, out of it: App's TILL_CASH.onSettle), the till's figure on the screen with it)
             if (!tr.moved && tr.t >= moneyAt(st)) {
               tr.moved = true
-              const d = TILL_CASH.drawer, n = d[st.k] - TILL_FLOAT[st.k]
+              const { drawer, amount } = settleKind(TILL_CASH.drawer, st.k)
+              TILL_CASH.drawer = drawer
               // (item 1639: and into his bag, for the safe upstairs (game/money/safeBox: where it is, nothing booked by it))
-              if (n) { TILL_CASH.drawer = { ...d, [st.k]: TILL_FLOAT[st.k] }; tr.took += st.k * n; TILL_CASH.box = intoBag(TILL_CASH.box, st.k * n); TILL_CASH.onSettle?.(st.k * n) }
+              if (amount) { tr.took += amount; TILL_CASH.box = intoBag(TILL_CASH.box, amount); TILL_CASH.onSettle?.(amount) }
             }
             // (counting the notes: a soft snap of paper at each flick of his thumb)
             const sb = stepAt(st, tr.t)
@@ -4754,7 +4753,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             // (done: what he's taken said over his head and in the shop's log (App's TILL_CASH.onSettle) as he pushes the drawer home)
             if (!tr.said) {
               tr.said = true; tr.saidAt = performance.now()
-              if (tr.at > 0) {
+              if (tr.at > 0 || tr.took) {
                 TILL_CASH.onSettle?.(0, tr.took)
                 // (item 1639, the owner's 「下班後老闆會把錢都收走不會留...都會把錢拿到2樓保險箱」: the night's money's for the safe upstairs (rooms/
                 // DormRoom's), and the stand's two drawers put back as they started (bar's restockSpare: the fixed float))
@@ -7172,9 +7171,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         <mesh geometry={BAG_ZIP_GEO} material={BAG_ZIP_MAT} position={[0, BAG_H + 0.0006, BAG_ZIP_Z]} />
         <mesh geometry={BAG_TAG_GEO} material={BAG_TAG_MAT} position={[BAG_W * 0.24, BAG_H + 0.0006, BAG_TAG_Z]} />
       </group>
-      <group ref={wadsRef} name="boss-till-money">
-        {NOTE_KS.map((k) => <group key={k} userData={{ k }} visible={false}><NoteStack kind={k} n={1} /></group>)}
-        {COIN_KS.map((k) => <group key={k} userData={{ k }} visible={false}><CoinStack kind={k} n={2} /></group>)}
+      <group ref={wadsRef} name="boss-till-money" visible={false}>
+        <mesh raycast={NO_RAY} castShadow />
       </group>
       {/* (item 1204: the sardine he takes out to a cat at the door, hanging from his hand: hidden till he takes it off his table) */}
       {catFish && <primitive object={catFish} />}

@@ -57,8 +57,7 @@
   box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.6), 0 1px 0 #fff;
 }
 .till-notes, .till-coins { display: grid; gap: 6px; }
-.till-notes { grid-template-columns: repeat(3, 1fr); }
-.till-coins { grid-template-columns: repeat(6, 1fr); margin-top: 6px; }
+.till-coins { margin-top: 6px; }
 .till-slot {
   display: grid;
   justify-items: center;
@@ -79,23 +78,14 @@
 .till-slot:active:not(:disabled) { transform: translateY(1px); filter: brightness(0.9); transition-duration: 0s; }
 .till-slot:disabled { cursor: default; }
 .till-slot.is-empty .till-art, .till-slot.is-empty .till-face { opacity: 0.25; }
-.till-art { position: relative; display: grid; place-items: center; height: 34px; width: 100%; }
-/* (a note: its colour, its figure, the edges of those under it) */
-.till-slot.is-note .till-art > i {
-  display: grid;
-  place-items: center;
-  width: 78%;
-  max-width: 96px;
-  height: 28px;
-  border-radius: 2px;
-  font-style: normal;
-}
-.till-slot.is-note .till-art > i > b { font: 800 13px/1 var(--brush); letter-spacing: 0.02em; }
-/* (a coin: its metal, a hole for the 5 and the 50, a few in a heap) */
-.till-slot.is-coin .till-art > i { position: absolute; width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 1px 1px rgb(0 0 0 / 0.6); }
-.till-slot.is-coin .till-art > i.has-hole::after {
-  content: ''; position: absolute; inset: 0; margin: auto; width: 6px; height: 6px; border-radius: 50%; background: #2a2826;
-}
+.till-art { position: relative; display: grid; place-items: center; height: 38px; width: 100%; }
+/* (item 1978: the money's own pictures, a sheet for each currency (TillPanel's sheetOf, 288 by 416: a note's place 216 by 104 on it, a coin's 64 square); a
+   note, the edges of those under it below it) */
+.till-art > i { background-repeat: no-repeat; }
+.till-slot.is-note .till-art { height: 56px; }
+.till-slot.is-note .till-art > i { width: min(100%, 106px); aspect-ratio: 216 / 104; background-size: 133.333% 400%; }
+/* (a coin, and a few of it in a heap, each as big beside the others as it is) */
+.till-slot.is-coin .till-art > i { position: absolute; width: 32px; height: 32px; background-size: 450% 650%; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.6)); }
 .till-face { font-size: 12px; color: #f1e6cf; }
 .till-n { font-style: normal; font-size: 11.5px; color: #ffd36b; }
 .till-sum { font-size: 10.5px; color: #c9bba0; }
