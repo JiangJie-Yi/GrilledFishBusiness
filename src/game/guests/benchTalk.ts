@@ -1,4 +1,5 @@
 import type { BenchLine, Circle } from '@/data/dozeLines'
+import type { GuestKind } from '@/data/guests'
 import { echoAfter } from '@/game/world/speechPace'
 
 /**
@@ -40,16 +41,17 @@ export const chatDue = (p: BenchPair, t: number) => p.met && !p.reply && p.count
 export const chatting = (p: BenchPair) => !!p.reply || p.count < CHAT_MOST
 
 /** the line for them of `lines` (its index, -1 none): their circle's or anyone's (`circle` none: the circle's own only if `own`), not the one
- * said last, by `r` (0 to 1) */
-export function pickBenchLine(lines: readonly BenchLine[], circle: Circle, last: number, r: number, own = false): number {
+ * said last, by `r` (0 to 1); (item 1946) one for `by` to open with and `to` to answer (their kinds: a shrine maiden isn't asked after her grandchildren) */
+export function pickBenchLine(lines: readonly BenchLine[], circle: Circle, last: number, r: number, own = false, by?: GuestKind, to?: GuestKind): number {
   let n = 0
-  for (let i = 0; i < lines.length; i++) if (fits(lines[i], circle, own) && i !== last) n++
+  for (let i = 0; i < lines.length; i++) if (fits(lines[i], circle, own, by, to) && i !== last) n++
   if (!n) return -1
   let k = Math.min(n - 1, Math.floor(r * n))
-  for (let i = 0; i < lines.length; i++) if (fits(lines[i], circle, own) && i !== last && k-- === 0) return i
+  for (let i = 0; i < lines.length; i++) if (fits(lines[i], circle, own, by, to) && i !== last && k-- === 0) return i
   return -1
 }
-const fits = (l: BenchLine, circle: Circle, own: boolean) => (own ? l.circle === circle : !l.circle || l.circle === circle)
+const fits = (l: BenchLine, circle: Circle, own: boolean, by?: GuestKind, to?: GuestKind) => (own ? l.circle === circle : !l.circle || l.circle === circle)
+  && (!l.by || !by || l.by.includes(by)) && (!l.to || !to || l.to.includes(to))
 
 /** their hellos said at `t` (s), `nowMs`: `line` by its sayer; the answer due once it's been said and heard, by `other`; the first word a
  * little after (`r` 0 to 1) */

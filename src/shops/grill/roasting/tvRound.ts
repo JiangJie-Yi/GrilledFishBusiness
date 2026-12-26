@@ -16,7 +16,7 @@
  * (tvWatch's tvTopic, data/tvLines), again once it's on to something else: the next headline, the next programme, the lead changed)
  */
 import { useSyncExternalStore } from 'react'
-import { kindOf } from '@/data/guests'
+import { drinksAlcohol, kindOf } from '@/data/guests'
 import type { Lang } from '@/data/i18n'
 import type { MotionId } from '@/data/motions'
 import { TV_VOICE } from '@/data/tvLines'
@@ -128,7 +128,7 @@ function one(id: number, wait: number, waited: number, free: boolean, mate: numb
   } else if (was || g === x.gaze) letGo(id, x)
   x.seq = TV_SCORE.seq
 }
-const lineOf = (of: TvTopic, id: number, lang: Lang) => { const c = getClock(); return tvSay(of, TV_VOICE[kindOf(id).kind], lang, c.day, c.minute) }
+const lineOf = (of: TvTopic, id: number, lang: Lang) => { const c = getClock(); return tvSay(of, TV_VOICE[kindOf(id).kind], lang, c.day, c.minute, !drinksAlcohol(id)) }
 /** a word of what's on the screen, once each while it's on it (nothing, if all there is to say of it's been said just now) */
 function word(id: number, x: Watcher) {
   x.said = R.topic.keys[0]

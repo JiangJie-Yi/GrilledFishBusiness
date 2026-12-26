@@ -83,7 +83,10 @@ import { tasteHeard } from '@/shops/grill/sounds/chewSound'
 import { bitten, feelOf, munch, TASTE_S, tasteBites, tasteLift } from '@/game/guests/chew'
 import { comesIn, patienceIn, roomMood } from '@/game/world/roomLights'
 import { getLights } from '@/scene/render/lightsStore'
-import { canRide, comesAlone, comesAt, drinksAlcohol, familyShare, kindOf, LATE_MORE, pastHour, WITH_CHILD } from '@/data/guests'
+import { canRide, comesAlone, comesAt, drinksAlcohol, familyShare, isChild, isPupil, kindOf, LATE_MORE, pastHour, WITH_CHILD } from '@/data/guests'
+import { MATES_SHARE, mateOf } from '@/game/guests/dress'
+import { appetite, likes, worthTo } from '@/game/guests/tastes'
+import { OWN_SAT, ownPool, soberly } from '@/game/guests/ownTalk'
 import { TAKEOUT_MAX, takeoutGap, takeoutSize, type OrderBy, type TakeoutOrder } from '@/game/guests/takeout'
 import { dinersFirst, eachMin, EACH_OF, FED_LATE, gapOf, lateFate, takesOrder, TURNED_MOST, wantedOf } from '@/game/guests/lastOrders'
 import { allPacked, BOX_CELL, boxFor, boxSize, cedarPlan, packOf, SET_CROWD_LEAST, setCellOf, settleTiers, TAKEOUT_FOOD } from '@/game/guests/takeoutPack'
@@ -2281,7 +2284,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       ticketSend(id, after + CALLED_IN_MS, echo?.by)
       // (item 1529: a hand up for the staff as they give it, and a nod to it as it's said back, those who do (game/guests/motionCues))
       const nowMs = performance.now()
-      if (doesCue(id, 'raise', kindOf(id).kind === 'kid')) askMotion(id, 'raise', nowMs, 500)
+      if (doesCue(id, 'raise', isChild(id))) askMotion(id, 'raise', nowMs, 500)
       if (echo && nodsToEcho(id)) askMotion(id, 'nod', nowMs + echo.out, 1500)
     }
     if (stars !== undefined) { SAY_SEATED.praise.delete(id); crewPraised(lang, stars, after) }
@@ -2331,7 +2334,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const report = () => {
     keepTickets()
     return onGuests?.(guests.current.filter((g) => !g.takeout).map((g) => ({ id: g.id, state: seenState(g.state, g.leftAt !== undefined), items: g.orders.length, ate: [...g.ate],
-      rating: g.eaten.length ? g.eaten.reduce((a, b) => a + b, 0) / g.eaten.length : null, seat: g.seat, partner: g.partner, family: g.family, plate: plateFor(g.orders), dishes: g.orders, face: g.face ?? null })))
+      rating: g.eaten.length ? g.eaten.reduce((a, b) => a + b, 0) / g.eaten.length : null, seat: g.seat, partner: g.partner, family: g.family, mates: g.mates, plate: plateFor(g.orders), dishes: g.orders, face: g.face ?? null })))
   }
   /** (item 1539) the bar's tickets kept with those sat at it: each one's lines crossed off as it's set before them; taken down once all's
    * out (a moment after: orderTickets' OUT_HOLD_MS), or once they're up to go, off without it, or out of the shop */
@@ -3048,7 +3051,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (in development, a probe's takeaway of the dishes it names: only the entries made of them (TAKEOUT_NEXT_DEV))
       const devNext = import.meta.env.DEV && by === 'walk' && TAKEOUT_NEXT_DEV.dishes.length ? TAKEOUT_NEXT_DEV.dishes : null
       const pool = devNext && entries ? entries.filter((e) => e.parts.every((pt) => devNext.includes(pt.id)) && (!TAKEOUT_NEXT_DEV.sets || e.parts.length > 1)) : entries
-      if (pool) pickOrders(pool, Math.min(want, dishCap(blessed, seated)), (e) => {
+      // (item 1946: and by what their kind goes for, how they look at a price, how much they eat (game/guests/tastes))
+      const kind = kindOf(id).kind, cap = dishCap(blessed, seated)
+      const theirs = (e: { parts: readonly { id: string }[]; price: number }) => entryPull(e) * likes(kind, e.parts, e.price), food = (x: string) => foodPull(x) * likes(kind, [{ id: x }])
+      if (pool) pickOrders(pool, seated ? appetite(id, want, cap) : Math.min(want, cap), (e) => {
         // a dish (or a set) off the menu, made the way it's listed
         // (in development, a probe's takeaway: each dish it names once and none else, whatever the draw)
         if (devNext && e.parts.some((pt) => !devNext.includes(pt.id) || orders.includes(pt.id))) return false
@@ -3065,7 +3071,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // through tonight: taken at 02:15, one was packed at 04:19)), each part's time on the fire as it burns now; the soup's ladled)
         if (by && !takesOrder([...mins, ...cookMin(e.parts)], toClosing(), fire || onTheFire(e.parts) ? ahead : 0, each)) { late++; return false }
         // (a probe's never passed over for its price)
-        if (!devNext && Math.random() > takesAt(e.price, fairPrice(e))) { dear++; return tooDear(orders.length, Math.random()) }
+        if (!devNext && Math.random() > takesAt(e.price, worthTo(id, fairPrice(e)))) { dear++; return tooDear(orders.length, Math.random()) }
         wants.current.push(...e.parts)
         // (its parts: one kept warm in the bowl, where there is; else made from portions already used and cleared, where there are any)
         const again: Piece[] = [], warm: Piece[] = []
@@ -3101,7 +3107,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         wants.current.splice(wants.current.length - e.parts.length, e.parts.length)
         return false
       // (item 1781: one sat in who read the menu board at the door on their way in, likelier to have what caught their eye there first)
-      }, Math.random, seated ? boardPicks<NonNullable<typeof entries>[number]>(id, orders, entryPull, (e, d) => e.name === d.name) : entryPull)
+      }, Math.random, seated ? boardPicks<NonNullable<typeof entries>[number]>(id, orders, theirs, (e, d) => e.name === d.name) : theirs)
       else pickOrders(itemIds.filter((x) => x in roast.times || x === 'MisoSoup' || (KITCHEN_IDS.has(x) && (seated || boxFor(x) === 'pulp'))), want, (pick) => {
         if (!sideAllowed(orders, [pick], seated)) return false
         if (pick === 'MisoSoup' && !hasDish(orders)) return false
@@ -3115,7 +3121,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         lines.push({ ...named(pick), ids: [pick] })
         if (by) { called.push(named(pick)); mins.push(...cookMin([{ id: pick }])); fire ||= onTheFire([{ id: pick }]) }
         return true
-      }, Math.random, seated ? boardPicks(id, orders, foodPull, (x, d) => x === d.id) : foodPull)
+      }, Math.random, seated ? boardPicks(id, orders, food, (x, d) => x === d.id) : food)
       // (a bowl of miso soup alongside, as many have (the owner's, 2026-11-11: the soup ordered): charged and taken from the stock as any
       // order is, ladled from the pot; sat at the bar, most of those having fish (item 205: one in three, whatever they had, and it was
       // never seen ladled or carried, so the owner never saw it ordered))
@@ -3191,8 +3197,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           // (said back by the owner (crewTalk, item 324); item 1526: once they've sat and said it (SAY_SEATED), not as it's placed, as they walk in)
           // (item 1539: its ticket made ready for the kitchen's printer, sent as their order's said back to them (SAY_SEATED.say))
           ticketDraft(id, 'seat', seatLabel(seat), lines, getClock().minute)
-          if (bar) { SAY_SEATED.lines.set(id, orderLine(lang, said)); SAY_SEATED.echo.set(id, said) }
-          else { onSay?.('guest', orderLine(lang, said), id); crewEcho(lang, said); ticketSend(id) }
+          if (bar) { SAY_SEATED.lines.set(id, orderLine(lang, said, id)); SAY_SEATED.echo.set(id, said) }
+          else { onSay?.('guest', orderLine(lang, said, id), id); crewEcho(lang, said); ticketSend(id) }
         } else {
           BENCH.gone.add(id)
           onSay?.('guest', dear ? L().dear(id) : L().nothing(id), id)
@@ -3233,8 +3239,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // grown-up of theirs and them, if two stools side by side are free; one on their own never a pupil (data/guests' comesAlone))
       let next = guestSeq.current + 1
       while (!crowdOk(next) && next < guestSeq.current + 400) next++
-      const brought = kindOf(next).kind === 'kid'
-      const pairAt = brought || Math.random() < Math.min(0.9, fl.pairs * flowerBuffs(SHRINE_FLOWERS).pairs)
+      const brought = isChild(next)
+      // (item 1946, the owner's 「高中生但有不同學校」: a pupil mostly with another of their school, game/guests/dress)
+      const withMate = isPupil(next) && Math.random() < MATES_SHARE
+      const pairAt = brought || withMate || Math.random() < Math.min(0.9, fl.pairs * flowerBuffs(SHRINE_FLOWERS).pairs)
         ? Array.from({ length: BAR_SEATS - 1 }, (_, n) => n).find((n) => free(n) && free(n + 1) && GRILL_SEATS[n].counter === GRILL_SEATS[n + 1].counter)
         : undefined
       let first = next
@@ -3242,16 +3250,18 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       let ids = [first]
       // (a pair: in the early evening and at dinner as often as not a grown-up and their child (data/guests' familyShare), else a couple;
       // the pupil who was next always with theirs)
-      const withChild = pairAt !== undefined && (brought || Math.random() < familyShare(minute))
-      if (pairAt !== undefined) {
-        const pairOk = (i: number) => (withChild ? WITH_CHILD.has(kindOf(i).kind) && kindOf(i + 1).kind === 'kid'
+      const withChild = pairAt !== undefined && !withMate && (brought || Math.random() < familyShare(minute))
+      const mate = pairAt !== undefined && withMate ? mateOf(first, crowdOk) : null
+      if (mate !== null) ids = [first, mate]
+      else if (pairAt !== undefined && !withMate) {
+        const pairOk = (i: number) => (withChild ? WITH_CHILD.has(kindOf(i).kind) && isChild(i + 1)
           : COUPLE_HIM.has(kindOf(i).kind) && COUPLE_HER.has(kindOf(i + 1).kind)) && crowdOk(i) && crowdOk(i + 1)
         let i = guestSeq.current + 1
         while (!pairOk(i) && i < guestSeq.current + 600) i++
         if (i < guestSeq.current + 600) ids = [i, i + 1]
       }
       const couple = ids.length === 2
-      const family = couple && kindOf(ids[1]).kind === 'kid'
+      const family = couple && isChild(ids[1])
       for (const [k, id] of ids.entries()) {
         // (a stool for them, before they order: with every one taken, or someone still at it, or others already waiting on the bench, one on
         // their own sits down on the bench to wait their turn if there's room on it (a couple doesn't); else they don't come in)
@@ -3276,12 +3286,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (orders.length) {
           const seat = seatFor
           used.add(seat)
-          guests.current.push({ id, orders, ate: [], eaten: [], since: now, state: 'waiting', seat, partner: couple ? ids[1 - k] : undefined, family: family || undefined })
+          guests.current.push({ id, orders, ate: [], eaten: [], since: now, state: 'waiting', seat, partner: couple ? ids[1 - k] : undefined, family: family || undefined, mates: mate !== null || undefined })
           // (said back by the owner (crewTalk, item 324); item 1526: once they've sat and said it (SAY_SEATED), not as it's placed, as they walk in)
           // (item 1539: its ticket made ready for the kitchen's printer, sent as their order's said back to them (SAY_SEATED.say))
           ticketDraft(id, 'seat', seatLabel(seat), lines, getClock().minute)
-          if (bar) { SAY_SEATED.lines.set(id, orderLine(lang, said)); SAY_SEATED.echo.set(id, said) }
-          else { onSay?.('guest', orderLine(lang, said), id); crewEcho(lang, said); ticketSend(id) }
+          if (bar) { SAY_SEATED.lines.set(id, orderLine(lang, said, id)); SAY_SEATED.echo.set(id, said) }
+          else { onSay?.('guest', orderLine(lang, said, id), id); crewEcho(lang, said); ticketSend(id) }
         } else {
           onSay?.('guest', dear ? L().dear(id) : L().nothing(id), id)
           // (came in and found nothing they could have: a visit of its own, and not a happy one)
@@ -3475,6 +3485,17 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       g.propAt ??= now + 18 + Math.random() * 50
       if (g.propAt < 0 || now < g.propAt) continue
       g.propAt = -1
+      // (item 1946: one with something of their own to say of their day, mostly that (game/guests/ownTalk))
+      const own = ownPool(g.id, lang, 'sat')
+      if (own && Math.random() < OWN_SAT && (FUMING.get(g.id) ?? 0) <= 0.3) {
+        const word = sayNow(own), altar = /神棚|little shrine/.test(word) ? room.getObjectByName('look-altar') : undefined
+        if (altar) {
+          altar.getWorldPosition(GAZE_AT)
+          GAZE.set(g.id, { x: GAZE_AT.x, z: GAZE_AT.z, until: performance.now() + 4200 })
+        }
+        onSay?.('guest', word, g.id)
+        continue
+      }
       if (Math.random() > 0.35 || (FUMING.get(g.id) ?? 0) > 0.3) continue
       const things = (['altar', 'window', 'fridge', 'cat'] as const).map((k) => [k, room.getObjectByName(k === 'cat' ? 'lucky-cat' : `look-${k}`)] as const).filter(([, o]) => !!o)
       if (!things.length) continue
@@ -3745,7 +3766,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             g.state = 'eating'
             BOWLS.want.push({ guest: g.id, rice: true, soup: false, at: performance.now(), min: minutesNow(), again: true })
             SAY_SEATED.lines.set(g.id, L().okawari(g.id))
-            if (doesCue(g.id, 'raise', kindOf(g.id).kind === 'kid')) askMotion(g.id, 'raise', performance.now(), 500)
+            if (doesCue(g.id, 'raise', isChild(g.id))) askMotion(g.id, 'raise', performance.now(), 500)
             report()
             return
           }
@@ -3857,7 +3878,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         if (sick) SICK.add(g.id)
         // (item 1526: off their stool just now (at the fridge, the toilet), what they think of it said as they're sat again, not from the toilet;
         // and answered from the fire)
-        const line = sick ? L().sick(g.id, nameOfP(dish)) : sayNow(VERDICT[stars as 1 | 2 | 3 | 4 | 5][lang], dish.id)
+        const line = sick ? L().sick(g.id, nameOfP(dish)) : sayNow(soberly(g.id, VERDICT[stars as 1 | 2 | 3 | 4 | 5][lang]), dish.id)
         if (bar && !sick && SAY_SEATED.away(g.id) && !SAY_SEATED.lines.has(g.id)) { SAY_SEATED.lines.set(g.id, line); SAY_SEATED.praise.set(g.id, stars) }
         else {
           onSay?.('guest', line, g.id)

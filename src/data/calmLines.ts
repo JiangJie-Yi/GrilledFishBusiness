@@ -20,7 +20,7 @@ export const CALM_OWNER: Record<'greet' | 'sorry' | 'drink', Pool> = {
   // (item 1293: a child told to pick a drink from the fridge, on the house)
   drink: {
     zh: ['小朋友，等很久了吧？冰箱的飲料自己挑一瓶，叔叔請你！', '小朋友乖，去冰箱拿一瓶你喜歡的，不用錢喔！'],
-    ja: ['ぼく、待たせてごめんね。冷蔵庫から好きなジュース一本どうぞ！', '冷蔵庫の飲み物、好きなの一本取っておいで。おじさんのおごりだよ！'],
+    ja: ['ごめんね、待たせちゃって。冷蔵庫から好きなジュース一本どうぞ！', '冷蔵庫の飲み物、好きなの一本取っておいで。おじさんのおごりだよ！'],
     en: ["Waited a long time, kiddo? Pick a drink from the fridge, it's on me!", 'Go and get one you like from the fridge, no charge!'],
   },
 }

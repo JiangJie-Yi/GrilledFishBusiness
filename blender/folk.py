@@ -33,6 +33,8 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import folkhair  # noqa: E402
+import folkwear  # noqa: E402
+import uniforms  # noqa: E402
 from common import pbr, export_dish, ladder_fill, edo_pattern, sleeve, sleeve_band, hair_picture, normals_of, scallop  # noqa: E402
 import wardrobe  # noqa: E402
 
@@ -152,6 +154,8 @@ M = {
     "leek": pbr("FolkLeek", lin("#4a8a3a"), rough=0.6),
     # (item 1864: down inside a shopping bag's mouth)
     "bagIn": pbr("FolkBagIn", lin("#6a5a42"), rough=0.95),
+    # (item 1946: a shaved head: the game gives it the skin's colour, a little of the hair's shadow in it)
+    "scalp": pbr("FolkScalp", lin("#c9b39f"), rough=0.6),
     # (item 1567: the Taiwanese grandmother's set perm, its tight curls a picture over her hair's own colour (scene/people/patterns' curls:
     # FolkFigure paints FolkCurl as it does the knit, tinted as the hair is); her 茄芷袋's woven bands, red, white and blue, all three inked round
     # (FolkRed isn't: it's the small things' red))
@@ -363,6 +367,10 @@ def join(objs, name):
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
         o.select_set(True)
+        # (item 1946: their places on their pictures all in one layer. Named apart, a plait's went into a second one, and in the first, the game's, every
+        # point of it lay on one dark spot of the hair's picture: it was browner than the hair on her head)
+        if len(o.data.uv_layers) == 1:
+            o.data.uv_layers[0].name = "UVMap"
         if o in parts:
             parts.remove(o)
     bpy.context.view_layer.objects.active = objs[0]
@@ -490,8 +498,9 @@ def style(name, objs):
 
 # (item 1856) the plain styles, lock by lock (folkhair.py): a head's hair one shut shell of broad locks, its ends the fringe, what hangs a lock at a time (they were two balls cut by planes
 # and a few cones)
-for _st in ("crop", "part", "long", "bob", "bunLow", "bunHigh", "pony", "kid", "gyaru", "twin", "spiky"):
-    style(_st, folkhair.make(_st, C, R, P, M["hair"], M["red"], lambda o: None))
+# (item 1946: the shrine maiden's, the schoolgirl's plaits, the florist's, the monk's shaved head, the wrestler's topknot)
+for _st in ("crop", "part", "long", "bob", "bunLow", "bunHigh", "pony", "kid", "gyaru", "twin", "spiky", "hime", "pigtails", "sidePlait", "shaven", "topknot"):
+    style(_st, folkhair.make(_st, C, R, P, M["hair"], M["red"], lambda o: None, M["white"], M["scalp"], (bpy.data.objects["FolkHead"], bpy.data.objects["FolkFace"])))
 
 
 def perm_shell(name="perm"):
@@ -1053,7 +1062,7 @@ PACK_CHEST = [(0, 0.482), (34, 0.485), (67, 0.49)]
 PACK_CHEST_W = 0.018
 
 
-def straps(name, top, foot, mat, w=0.034, t=0.007, belt_way=BELT_WAY, width=None):
+def straps(name, top, foot, mat, w=0.034, t=0.007, belt_way=BELT_WAY, width=None, tol=0.002):
     """a bag's two shoulder straps, laid on the body as a randoseru's lie on a child (the owner's, 2026-11-10: they turned down the chest in a
     hard fold and ran from it straight back through the air to the bag's foot, over the arm; before that, straight through the body): from
     under the bag's top up the back and in an arch over the shoulder, straight down the chest, round in a wide U at the chest's foot above the
@@ -1061,13 +1070,13 @@ def straps(name, top, foot, mat, w=0.034, t=0.007, belt_way=BELT_WAY, width=None
     and BELT_GAP. `top(sd)`, `foot(sd)`: where each side's is made fast to the bag (and the way the bag faces there: not used, the belt goes
     to it as it bends): the belt starts and ends on the body under them, and goes on to them where they're further off it than its own
     thickness and a little. `belt_way` the way (the backpack's its own, BACKPACK_WAY); `width(p)` its width at each point where given (w
-    where not)"""
+    where not); `tol` how closely the points follow the way (body_way)"""
     out = t / 2 + BELT_GAP
     objs = []
     for sd in (-1, 1):
         ends = [top(sd)[0], foot(sd)[0]]
         under = [(math.degrees(math.atan2(e.x, e.z)), e.y) for e in ends]
-        way = body_way([under[0]] + [(sd * a, y) for (a, y) in belt_way] + [under[1]], out)
+        way = body_way([under[0]] + [(sd * a, y) for (a, y) in belt_way] + [under[1]], out, tol)
         pts, ups = [p_ for p_, _ in way], [n_ for _, n_ in way]
         for k, e in enumerate(ends):
             if (e - (pts[0] if k == 0 else pts[-1])).length > t + 0.012:
@@ -1138,11 +1147,13 @@ def randoseru(name):
     rows = [((0.004, Hb + 0.004), 0.0)] + [(top_at(th, FD), 0.0) for th in arc]
     rows += [((DB + FD, 0.15), 0.0), ((DB + FD, yb + rc), 0.0), ((DB + FD, yb + rc * (1 - math.sin(math.pi / 4))), rc * (1 - math.cos(math.pi / 4))),
              ((DB + FD, yb), rc)]
-    U = (-1.0, -0.62, -0.22, 0.22, 0.62, 1.0)
+    # (item 1946: from edge to edge: it's flat across, four more columns between were 64 of its faces and 64 of its outline's)
+    U = (-1.0, 1.0)
     # (each row's way out from the bag: up on the top, along the curve, out from the front)
     outw = [(0.0, 1.0)] + [(lambda th: (math.cos(th) / 0.13 / math.hypot(math.cos(th) / 0.13, math.sin(th) / 0.095),
                                         math.sin(th) / 0.095 / math.hypot(math.cos(th) / 0.13, math.sin(th) / 0.095)))(th) for th in arc] + [(1.0, 0.0)] * 4
-    grid = [[at(u * (half(y) + 0.006 - shrink), y, w) for u in U] for (w, y), shrink in rows]
+    # (its row at 0.15, in the flat of its front, only for the light on it)
+    grid = [[at(u * (half(y) + 0.006 - shrink), y, w) for u in U] for (w, y), shrink in rows[:5] + rows[6:]]
     bm = bmesh.new()
     vs = [[bm.verts.new(P(*p)) for p in row] for row in grid]
     for k in range(len(vs) - 1):
@@ -1162,46 +1173,80 @@ def randoseru(name):
     bpy.context.collection.objects.link(flap)
     fin(flap, name + "flap", M["bag"])
     # ---- its piping: round the flap's edge, down one side, along its foot, up the other
-    def edge_pt(k, c, sd):
+    # (item 1602: down every step of the top's round now, as many points as before)
+    side_rows = [0, 2, 3, 4, 6, 7]
+    # (item 1946: the two faces of it that show, its front and its outer side: four-sided, half of it was in the flap. With its lock's bevels, a third of a
+    # millimetre at the camera's nearest, and its rings four-sided, the satchel was 154 triangles more than what's seen of it, on a child over the figures' 3,500)
+    def pipe_row(k, c, sd):
         ow, oy = outw[k]
         (w, y), shrink = rows[k]
-        hw = half(y) + 0.006 - shrink
-        return at(U[c] * hw + sd * 0.0015, y + oy * 0.002, w + ow * 0.002)
-    # (item 1602: down every step of the top's round now, as many points as before)
-    side_rows = [0, 2, 3, 4, 5, 6, 7]
-    run = [edge_pt(k, 0, -1) for k in side_rows] + [edge_pt(8, 0, -1), edge_pt(8, 5, 1)] + [edge_pt(k, 5, 1) for k in reversed(side_rows)]
-    piping = tube(name + "pipe", run, 0.0055, M["bagTrim"], most=len(run))
+        x = U[c] * (half(y) + 0.006 - shrink) + sd * 0.0015
+        sx, sy = {7: (0.71, -0.71), 8: (0.0, -1.0)}.get(k, (1.0, 0.0))
+        return [at(x + sd * sx * a, y + sy * a + oy * (0.002 + b), w + ow * (0.002 + b)) for a, b in ((-0.0055, 0.0045), (0.0045, 0.0045), (0.0055, -0.0055))]
+    strip = [pipe_row(k, 0, -1) for k in side_rows + [8]] + [pipe_row(k, 1, 1) for k in reversed(side_rows + [8])]
+    bm = bmesh.new()
+    sv = [[bm.verts.new(P(*q)) for q in r] for r in strip]
+    for a, b in zip(sv, sv[1:]):
+        for i in (0, 1):
+            bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+    bm.normal_update()
+    if sum((f.calc_center_median() - mid).dot(f.normal) for f in bm.faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    me = bpy.data.meshes.new(name + "pipe")
+    bm.to_mesh(me)
+    bm.free()
+    piping = bpy.data.objects.new(name + "pipe", me)
+    bpy.context.collection.objects.link(piping)
+    fin(piping, name + "pipe", M["bagTrim"])
     # ---- the turn-lock at the middle of the flap's foot: a rounded silver plate, its knob
     wf = DB + FD
     lock = [at(sx * 0.026, yb + 0.03 + sy * 0.017, wf + sw) for sw in (0.0, 0.008) for sy in (-1, 1) for sx in (-1, 1)]
     bm = bmesh.new()
     lv = [bm.verts.new(P(*p)) for p in lock]
-    for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
+    # (all but its back, on the flap)
+    for f in ((4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
         bm.faces.new([lv[i] for i in f])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=0.003, segments=1, affect="EDGES", profile=0.5)
     plate = from_bm(name + "lock", bm, M["silver"], smooth=False)
     bm = bmesh.new()
-    knob = [[bm.verts.new(P(*at(0.011 * math.cos(2 * math.pi * k / 8), yb + 0.03 + 0.011 * math.sin(2 * math.pi * k / 8), wf + 0.008 + sw)))
-             for k in range(8)] for sw in (0.0, 0.006)]
-    for k in range(8):
-        bm.faces.new((knob[0][k], knob[0][(k + 1) % 8], knob[1][(k + 1) % 8], knob[1][k]))
+    knob = [[bm.verts.new(P(*at(0.0115 * math.cos(2 * math.pi * k / 6), yb + 0.03 + 0.0115 * math.sin(2 * math.pi * k / 6), wf + 0.008 + sw)))
+             for k in range(6)] for sw in (0.0, 0.006)]
+    for k in range(6):
+        bm.faces.new((knob[0][k], knob[0][(k + 1) % 6], knob[1][(k + 1) % 6], knob[1][k]))
     bm.faces.new(knob[1])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     knob_o = from_bm(name + "knob", bm, M["silver"])
     # ---- a D-ring on each side, on a little tab of the leather, half way up the main compartment
+    def to_side(nm, bm, sd, mat):
+        """something flat on the bag's side, facing out from it"""
+        bm.normal_update()
+        if sum(f.normal.x for f in bm.faces) * sd < 0:
+            bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+        me = bpy.data.meshes.new(nm)
+        bm.to_mesh(me)
+        bm.free()
+        o = bpy.data.objects.new(nm, me)
+        bpy.context.collection.objects.link(o)
+        return fin(o, nm, mat, smooth=False)
     rings = []
     yr = Hb * 0.55
     for sd in (-1, 1):
         x0 = sd * half(yr)
         bm = bmesh.new()
-        tab = [bm.verts.new(P(*at(x0 + sd * sx, yr + sy * 0.016, 0.07 + sw * 0.012))) for sx in (0.0, 0.006) for sy in (-1, 1) for sw in (-1, 1)]
-        for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
-            bm.faces.new([tab[i] for i in f])
-        rings.append(from_bm(f"{name}tab{sd}", bm, M["bagTrim"], smooth=False))
-        xr = x0 + sd * 0.009
+        # (item 1946: flat on its side, the ring on it: nothing seen of its edges)
+        tab = [bm.verts.new(P(*at(x0 + sd * 0.0025, yr + sy * 0.016, 0.07 + sw * 0.012))) for sy, sw in ((-1, -1), (-1, 1), (1, 1), (1, -1))]
+        bm.faces.new(tab)
+        rings.append(to_side(f"{name}tab{sd}", bm, sd, M["bagTrim"]))
+        xr = x0 + sd * 0.005
         d = [(0.058, yr - 0.006), (0.082, yr - 0.006), (0.084, yr - 0.02), (0.07, yr - 0.03), (0.056, yr - 0.02)]
-        rings.append(tube(f"{name}ring{sd}", [at(xr, y, w) for (w, y) in d], 0.0035, M["silver"], cyclic=True, most=len(d)))
+        # (flat, its face to the side)
+        cw, cy = sum(q[0] for q in d) / 5, sum(q[1] for q in d) / 5
+        far = [math.hypot(w - cw, y - cy) for w, y in d]
+        bm = bmesh.new()
+        rv = [[bm.verts.new(P(*at(xr, cy + (y - cy) * (1 + s_ * 0.0042 / f_), cw + (w - cw) * (1 + s_ * 0.0042 / f_)))) for s_ in (1, -1)] for (w, y), f_ in zip(d, far)]
+        for i in range(5):
+            a, b = rv[i], rv[(i + 1) % 5]
+            bm.faces.new((a[0], a[1], b[1], b[0]) if sd > 0 else (a[0], b[0], b[1], a[1]))
+        rings.append(to_side(f"{name}ring{sd}", bm, sd, M["silver"]))
     # ---- the light caught on the flap: along its shoulder, left of the middle, and a short stroke down its front
     gl = []
     # (a long thin glint following the flap's curve from its shoulder down the front, left of the middle; a shorter one beside it)
@@ -1228,7 +1273,7 @@ def randoseru(name):
         gl.append(fin(g, f"{name}gloss{len(gl)}", M["gloss"]))
     # ---- the straps: made fast to its back near the top and at its foot's corners, round the body between
     # (their broad faces outward, as the body's normals are where they lie: away from the back)
-    belts = straps(name + "s", lambda sd: (at(sd * 0.07, Hb - 0.035, -0.004), away), lambda sd: (at(sd * 0.105, 0.035, -0.004), away), M["bagStrap"])
+    belts = straps(name + "s", lambda sd: (at(sd * 0.07, Hb - 0.035, -0.004), away), lambda sd: (at(sd * 0.105, 0.035, -0.004), away), M["bagStrap"], tol=0.005)
     return [main, pocket, flap, piping, plate, knob_o] + rings + gl, belts
 
 
@@ -1252,7 +1297,7 @@ def backpack(name, mat, w, hgt, d, y0, round_top=0.05):
         k = k * k * (3 - 2 * k)
         return PACK_WEB + (PACK_PAD - PACK_WEB) * k
     belts = straps(f"{name}s", lambda sd: (Vector((sd * 0.09, y0 + hgt - 0.02, z + d / 2 - 0.02)), outward),
-                   lambda sd: (Vector((sd * 0.12, y0 + 0.04, z + d / 2 - 0.02)), outward), mat, t=0.009, belt_way=BACKPACK_WAY, width=pad)
+                   lambda sd: (Vector((sd * 0.12, y0 + 0.04, z + d / 2 - 0.02)), outward), mat, t=0.009, belt_way=BACKPACK_WAY, width=pad, tol=0.005)
     # (and the chest strap across between them, over them: a backpack's harness, the two straps an H on the chest, not two hooks)
     over = 0.009 + BELT_GAP + 0.003
     cw = body_way([(-a, y) for (a, y) in reversed(PACK_CHEST)] + PACK_CHEST[1:], over)
@@ -1772,6 +1817,9 @@ _ck = [sphere("chk", _kn, 0.028, M["white"], seg=6, rings=3, scale=(1, 0.8, 0.6)
        tube("cht0", [_kn, _kn + Vector((0.035, -0.09, -0.025))], 0.011, M["white"]), tube("cht1", [_kn, _kn + Vector((-0.02, -0.1, -0.03))], 0.011, M["white"])]
 acc("chefband", [_cb] + _ck)
 
+# ---- (item 1946: the three schools', the shrine maiden's and the other new kinds' skirts, collars, hats and things)
+folkwear.make(globals())
+
 
 
 bpy.context.view_layer.update()
@@ -1792,6 +1840,10 @@ _gone = [f for f in _hb.faces if all(_inside(v) for v in f.verts)]
 bmesh.ops.delete(_hb, geom=_gone, context="FACES")
 _hb.to_mesh(_by["FolkHead"].data); _hb.free()
 print("CULLED", {"FolkHead": len(_gone)})
+# (item 1946: and its back, that's never seen through any head of hair (the bald uncle's and the monk's have none there): a mesh of its own, for the game to leave
+# out where there's hair: some eighty triangles a customer, and as many of their ink)
+folkwear.head_back(_by["FolkHead"], [o for o in parts if o.name.startswith("Folk_hair_") and not o.name.endswith(("_bald", "_shaven"))])
+folkwear.unseen(parts)
 root = bpy.data.objects.new("Folk", None)
 bpy.context.collection.objects.link(root)
 for o in parts:
@@ -2664,9 +2716,16 @@ def outfit_fine(kind, n, ss=2):
     V = np.tile(((np.arange(OH) + 0.5) / OH)[:, None], (1, OW))
     DU, AY = U - 0.5, V * BODY_TOP
     try:
-        img = outfit(kind, n)
         XS = BODY_TOP / 0.42
-        wardrobe.folk(kind, n, img, dict(U=U, V=V, DU=DU, X=DU * XS, Y=AY, XS=XS, px=XS / OW, BODY_TOP=BODY_TOP, WAIST=WAIST, NECK=NECK))
+        at = dict(U=U, V=V, DU=DU, X=DU * XS, Y=AY, XS=XS, px=XS / OW, BODY_TOP=BODY_TOP, WAIST=WAIST, NECK=NECK)
+        # (item 1946: the schools', the new kinds' and the old kinds' other clothes, each painted whole by its own (blender/uniforms.py))
+        if kind in uniforms.WARDROBE and n in uniforms.WARDROBE[kind][0]:
+            img = fill("#888888")
+            uniforms.paint(kind, n, img, at)
+            weave(img)
+        else:
+            img = outfit(kind, n)
+            wardrobe.folk(kind, n, img, at)
     finally:
         OW, OH, U, V, DU, AY = keep
     return np.clip(img, 0, 1).reshape(OH, ss, OW, ss, 3).mean(axis=(1, 3)).astype(np.float32)
@@ -2675,29 +2734,41 @@ def outfit_fine(kind, n, ss=2):
 KINDS = ["salaryman", "officeLady", "schoolgirl", "schoolboy", "grandma", "grandpa", "kid", "uncle", "collegeStudent", "yukataLady", "delinquent",
          "bosozoku", "foreignTourist", "civilServant", "maidCoser", "gyaru",
          "housewife", "taxiDriver", "nurse", "constructionWorker", "marketWorker", "bandman", "offShiftChef", "ama"]
+# (item 1946: the new ones, all theirs from blender/uniforms.py; and the pictures of a kind, by number: the four it had, and what uniforms.py paints of it, instead of
+# one of those or besides)
+NEW_KINDS = ["kidGirl", "shrineMaiden", "policeOfficer", "postman", "fireCorps", "monk", "cabinCrew", "florist", "ballPlayer", "wrestler"]
+OURS = {k: set(v[0]) for k, v in uniforms.WARDROBE.items()}
 # (written as a PNG, then made a JPEG at 88 (item 347): at twice the pixels each way the weave's grain made the PNGs four times the bytes; a
 # JPEG holds the clothes as well at less than the old PNGs. The PNG let go)
 # (FOLD_NORMAL=1 with OUTFITS: the folds' normal map written too, the model left as it is (item 1745))
 if not os.environ.get("OUTFITS") or os.environ.get("FOLD_NORMAL"):
     write_png(os.path.join(TEX_DIR, "outfit_normal.png"), fold_normals())
 _jpg = bpy.context.scene.render.image_settings
+_film = bpy.context.scene.view_settings.view_transform
 _jpg.file_format = "JPEG"
 _jpg.quality = 88
 # (item 377: four pictures a kind, two ways of dressing in two colours each: 0 and 1 the first, 2 and 3 the second)
 # (OUTFITS="kind:n,n;kind:n": only those written, the rest of the pictures, the faces and the model left as they are (item 793: the two
 # yukatas painted again, nothing else touched))
 _only = {f"{k}:{x}" for part in os.environ.get("OUTFITS", "").split(";") if ":" in part for k, xs in [part.split(":")] for x in xs.split(",")}
-for kind in KINDS:
-    for n in (0, 1, 2, 3):
+# (SKIP_OUTFITS=1: the model alone, no picture written: to try a shape)
+for kind in KINDS + NEW_KINDS if not os.environ.get("SKIP_OUTFITS") else []:
+    for n in sorted(OURS.get(kind, set()) | (set() if kind in NEW_KINDS else {0, 1, 2, 3})):
         if _only and f"{kind}:{n}" not in _only:
             continue
         _png = os.path.join(TEX_DIR, f"outfit_{kind}_{n}.png")
         # (item 1730: the band the sleeves' insides take, lighter at the lip, darker in)
         write_png(_png, sleeve_band(outfit_fine(kind, n), V))
         _im = bpy.data.images.load(_png)
-        _im.save_render(os.path.join(TEX_DIR, f"outfit_{kind}_{n}.jpg"), scene=bpy.context.scene)
+        # (item 1946: uniforms.py's as WebP: half a JPEG's bytes for the same look, with as many pictures again to fetch; and in the colours they're painted: the others
+        # are saved through the scene's own film look (AgX), their whites 193 of the 240 painted, their darks darker, and stay as they've been)
+        _webp = n in OURS.get(kind, ())
+        _jpg.file_format, _jpg.quality = ("WEBP", 86) if _webp else ("JPEG", 88)
+        bpy.context.scene.view_settings.view_transform = "Standard" if _webp else _film
+        _im.save_render(os.path.join(TEX_DIR, f"outfit_{kind}_{n}.{'webp' if _webp else 'jpg'}"), scene=bpy.context.scene)
         bpy.data.images.remove(_im)
         os.remove(_png)
+bpy.context.scene.view_settings.view_transform = _film
 if _only:
     print("FOLK_OUTFITS_ONLY", ",".join(sorted(_only)))
     sys.exit(0)

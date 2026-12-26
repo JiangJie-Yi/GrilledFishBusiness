@@ -13,6 +13,8 @@ const INK = new THREE.Color('#3b2a20')
 const SKIN = ['#f3d2b0', '#eac39c', '#d9a77e', '#f6dcc0', '#c99470']
 const HAIR = ['#2b1d14', '#4a3020', '#1c1c22', '#7a5a3a', '#5a3a2a']
 const pick = <T,>(l: T[], n: number) => l[n % l.length]
+/** (item 1946) who keeps their hair its own colour: those in the uniform they serve in, and school pupils */
+const UNDYED: ReadonlySet<Kind> = new Set<Kind>(['schoolgirl', 'schoolboy', 'kidGirl', 'policeOfficer', 'postman', 'fireCorps', 'cabinCrew'])
 
 export type Look = { top: string; legs: string; hair: string; skin: string; shoes: string; size: number
   /** the cloth of what they wear on top, and on their legs (or skirt) */
@@ -35,6 +37,9 @@ export function lookOf(id: number, kind: Kind): Look {
     marketWorker: '#2a4a3a', bandman: '#1a1a1e', offShiftChef: '#f8f8f4',
     // (item 1567: her flowered blouse's dark ground)
     ama: pick(['#28304e', '#5e2232'], id),
+    // (item 1946)
+    kidGirl: pick(['#e87aa0', '#3a5a9a', '#8ac8b0'], id), shrineMaiden: '#c8362c', policeOfficer: '#2a3450', postman: '#2a3a58', fireCorps: '#1e2a4a', monk: '#26242a', cabinCrew: '#1f2f52',
+    florist: '#3f7a52', ballPlayer: '#f2efe6', wrestler: '#3a5078',
   }
   return {
     top: top[kind],
@@ -47,11 +52,14 @@ export function lookOf(id: number, kind: Kind): Look {
         // (item 1567: the Taiwanese grandmother's dyed black as often as not, or a red-brown; or let go grey-white)
         : kind === 'ama' ? pick(['#4a4043', '#4a4043', '#5c3d31', '#d0ccc6'], id) : kind === 'delinquent' || kind === 'bosozoku' ? pick(['#e2b85a', '#1c1c22', '#a8542a'], id)
         // (the band man's dyed as often as not (item 377))
-        : kind === 'bandman' ? pick(['#1c1c22', '#8a2a2a', '#e2b85a', '#5a3a6a'], id) : pick(HAIR, id * 3),
+        : kind === 'bandman' ? pick(['#1c1c22', '#8a2a2a', '#e2b85a', '#5a3a6a'], id)
+        // (item 1946: left as it grew at a shrine, and in the ring; and undyed in a uniform, at work or at school)
+        : kind === 'shrineMaiden' || kind === 'wrestler' ? '#1c1c22' : UNDYED.has(kind) ? pick(['#1c1c22', '#2b1d14', '#33251c', '#3d2a1e'], id)
+        : pick(HAIR, id * 3),
     // (a visitor from abroad as like as not fairer, or darker, than anyone local)
     skin: kind === 'gyaru' ? pick(['#c99470', '#b8805a', '#d8a880'], id) : kind === 'foreignTourist' ? pick(['#f8e2d0', '#f6d8c4', '#8a5a3a', '#c99470'], id) : pick(SKIN, id * 7 + 1),
     shoes: kind === 'maidCoser' ? '#1a1a1a' : kind === 'gyaru' ? '#f2f0ea' : kind === 'collegeStudent' || kind === 'kid' || kind === 'foreignTourist' ? '#f2f0ea' : kind === 'yukataLady' ? '#b08a5a' : '#2a2220',
-    size: kind === 'kid' ? 0.78 : kind === 'grandma' ? 0.93 : kind === 'ama' ? 0.9 : 1,
+    size: kind === 'kid' || kind === 'kidGirl' ? 0.78 : kind === 'grandma' ? 0.93 : kind === 'ama' ? 0.9 : kind === 'wrestler' ? 1.08 : 1,
     topCloth: ({ salaryman: 'pinstripe', officeLady: 'glen', grandma: 'floret', ama: 'floret', grandpa: 'knit', kid: 'border', uncle: 'hibiscus',
       collegeStudent: 'plaid', yukataLady: 'asanoha' } as Partial<Record<GuestKind, Pattern>>)[kind],
     legCloth: ({ salaryman: 'pinstripe', officeLady: 'glen', yukataLady: 'asanoha' } as Partial<Record<GuestKind, Pattern>>)[kind],

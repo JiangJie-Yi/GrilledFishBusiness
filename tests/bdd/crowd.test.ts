@@ -72,10 +72,11 @@ feature('晝夜的客群明顯不同（第 377 項：「晝夜變換時也得很
   })
 
   scenario('每一種客人一晚之中都至少有一段會來', ({ then }) => {
-    then('二十四種都會出現', () => {
+    // (item 1946: twenty-four of them, and ten more off the street)
+    then('三十四種都會出現', () => {
       const seen = new Set<GuestKind>()
       for (const m of Object.values(MIDDLES)) for (const k of Object.keys(crowd(m))) seen.add(k as GuestKind)
-      expect(KINDS.length).toBe(24)
+      expect(KINDS.length).toBe(34)
       for (const k of KINDS) expect(seen.has(k.kind)).toBe(true)
     })
   })
