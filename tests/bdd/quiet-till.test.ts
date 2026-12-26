@@ -1,8 +1,9 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { seeded } from '@/game/staff/hiring'
-import { jobLen, jobsOf, lookK, newQuiet, QUIET, QUIET_COUNT, quietStep, tillHour, squareAt, WIPE_EDGE, wipeAt, type QuietAct, type QuietState, type TillHour } from '@/game/staff/quietTill'
+import { jobLen, jobsOf, lookK, newQuiet, QUIET, quietCount, quietStep, tillHour, squareAt, WIPE_EDGE, wipeAt, type QuietAct, type QuietState, type TillHour } from '@/game/staff/quietTill'
 import { countLen } from '@/game/staff/tillPrep'
+import { CURRENCIES } from '@/data/currency'
 
 /** a seat's quiet watched `secs` of the game's seconds, a frame every `dt`, its till's hour as `hourAt(t)` says: what it was at each frame,
  * and each small job as it began (when, what) */
@@ -121,10 +122,10 @@ feature('沒有客人時，櫃台的人不瞎忙（第 1654 項：「測到這�
     when('看十分鐘', (w) => { w.seen = watch(w.s, 600, () => 'quiet', 'chair', 5) })
     then('零錢數了一次', (w) => { expect((w.seen.began as { job: QuietAct }[]).filter((b) => b.job === 'count').length).toBe(1) })
     and('數的是鈔票與大的硬幣：按鍵開抽屜、一格一格數、推回去，十秒上下', () => {
-      expect(jobLen('count')).toBe(countLen(QUIET_COUNT))
       expect(jobLen('count')).toBeGreaterThanOrEqual(8)
       expect(jobLen('count')).toBeLessThanOrEqual(12)
     })
+    and('三種幣別數的都是那種錢的三格，都一樣久（第 1978 項）', () => { for (const c of CURRENCIES) expect(countLen(quietCount(c)), c).toBeCloseTo(jobLen('count'), 6) })
     but('店裡有客人時不開抽屜數錢', () => {
       const seen = watch(newQuiet(seeded(5)), 600, () => 'service', 'chair', 5)
       expect(seen.began.filter((b) => b.job === 'count').length).toBe(0)

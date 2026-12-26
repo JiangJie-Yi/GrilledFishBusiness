@@ -176,7 +176,7 @@ def text(name, body, size, mat, at, rot, align="CENTER", fit=None):
 # (the lettering bold, as printed on real keys: Arial Bold, Blender's own font if it isn't there)
 BOLD_PATH = "C:/Windows/Fonts/arialbd.ttf"
 BOLD = bpy.data.fonts.load(BOLD_PATH) if os.path.exists(BOLD_PATH) else bpy.data.fonts.get("Bfont Regular")
-# (and Japanese, for what's printed on the coin rolls)
+# (and Japanese, for anything on it that isn't in Latin letters)
 JP = bpy.data.fonts.load("C:/Windows/Fonts/YuGothB.ttc") if os.path.exists("C:/Windows/Fonts/YuGothB.ttc") else BOLD
 
 body_parts = []
@@ -421,9 +421,10 @@ drawer_parts.append(box("RegDrawerLip", S(0.2, 0.006, 0.012), P(0, 0.006, -0.188
 # the media slot (cheques and notes posted without opening it), a dark slit with a chrome surround
 drawer_parts.append(box("RegMediaSlotRim", S(0.13, 0.009, 0.003), P(-0.02, 0.054, -0.1835), M["steel"], bev=0.0008))
 drawer_parts.append(box("RegMediaSlot", S(0.12, 0.003, 0.003), P(-0.02, 0.054, -0.1845), M["dark"]))
+# (item 1978: 「CASH」 on it, whatever the currency shown: it was a yen sign)
 # the label holder (a small yellow card) and the lock: a chrome barrel with its keyway
 drawer_parts.append(box("RegDrawerLabel", S(0.05, 0.016, 0.0015), P(-0.11, 0.028, -0.1825), M["label"], bev=0.0005))
-drawer_parts.append(text("RegDrawerLabelText", "¥", 0.009, M["ink"], P(-0.11, 0.028, -0.1835), (math.pi / 2, 0, math.pi)))
+drawer_parts.append(text("RegDrawerLabelText", "CASH", 0.0085, M["ink"], P(-0.11, 0.028, -0.1835), (math.pi / 2, 0, math.pi)))
 # (item 860: 16 round, 28 before (1.8 cm across))
 drawer_parts.append(cyl("RegLock", 0.009, 0.006, P(0.11, 0.035, -0.184), M["chrome"], rot=(math.pi / 2, 0, 0), verts=16))
 drawer_parts.append(box("RegKeyway", S(0.0016, 0.009, 0.002), P(0.11, 0.035, -0.1872), M["dark"]))
@@ -445,9 +446,9 @@ for sd in (-1, 1):
     drawer_parts.append(box(f"RegTraySide{sd}", S(0.007, 0.04, 0.3), P(sd * 0.1715, 0.03, -0.01), M["case"], bev=0.0015))
 drawer_parts.append(box("RegTrayBack", S(0.35, 0.04, 0.007), P(0, 0.03, 0.1385), M["case"], bev=0.0015))
 
-# the insert, as in a real Japanese till: one moulded black tray. At the back four long compartments for the notes (10000, 5000, the 2000
-# one that holds coin rolls instead, 1000), each with a sprung steel weight and roller lying on the notes; at the front six coin cups (500,
-# 100, 50, 10, 5, 1), their floors curving up to the front so coins can be slid out with a finger. The money itself is the game's.
+# the insert, as in a real Japanese till: one moulded black tray. At the back four long compartments for the notes, each with a sprung steel
+# weight and roller lying on them; at the front six coin cups, their floors curving up to the front so coins can be slid out with a finger.
+# The money itself, and which of it goes where in each currency, is the game's (till/cashModel's REG_WELLS, REG_CUPS).
 INS_Y = 0.017                      # the tray's floor
 INS_W, INS_Z0, INS_Z1 = 0.334, -0.152, 0.134
 BILL_Z0, COIN_Z1 = 0.004, -0.006   # where the note compartments begin, the coin cups end
@@ -530,54 +531,14 @@ def _insert():
 ins = _insert()
 uv_box(ins)
 drawer_parts.append(ins)
-# (in the 2000 compartment, as most shops do: rolls of coins (棒金), fifty coins each in clear film, the bank's paper band round the middle.
-# The owner asked what the lumps were: they'd been a pale cylinder, a band, two printed rules, a coin at each end and a crimped torus round
-# it, nine parts that all ran together at that size. Each now one plain 16-sided cylinder, its ends closed in ladders (never a fan into the
-# middle); its side and its ends two materials, their pictures painted by the game (cashRegister.tsx: the coins' edges under the film and
-# the printed band along the side, the coin's face at each end), 60 triangles. The 2000s' weight lies on top of them)
-ROLLS = ((100, 0.0108, 0.085), (10, 0.0105, 0.075), (1, 0.0085, 0.075))   # (the coin, its radius (Cash.tsx's), fifty of them long)
-ROLL_GAP, ROLL_WRAP, ROLL_SEG = 0.003, 0.0004, 16
-ROLL_FLOOR = INS_Y + 0.004
-ROLL_TOP = ROLL_FLOOR + 2 * (max(r for _, r, _ in ROLLS) + ROLL_WRAP)
-_rx = INS_W / 2 - 2.5 * INS_W / 4 - (sum(2 * (r + ROLL_WRAP) for _, r, _ in ROLLS) + ROLL_GAP * (len(ROLLS) - 1)) / 2
-for kind, r, length in ROLLS:
-    r += ROLL_WRAP
-    cx = _rx + r
-    _rx += 2 * r + ROLL_GAP
-    cy_, cz_ = ROLL_FLOOR + r, 0.07
-    bm = bmesh.new()
-    n = ROLL_SEG
-    ends = [[bm.verts.new(P(cx + r * math.cos(2 * math.pi * i / n), cy_ + r * math.sin(2 * math.pi * i / n), cz_ + e * length / 2)) for i in range(n)] for e in (-1, 1)]
-    side = [bm.faces.new((ends[0][i], ends[0][(i + 1) % n], ends[1][(i + 1) % n], ends[1][i])) for i in range(n)]
-    caps = [(f, 1) for f in ladder_fill(bm, ends[1])] + [(f, -1) for f in ladder_fill(bm, list(reversed(ends[0])))]
-    uv = bm.loops.layers.uv.new("UVMap")
-    # (the side: round it across, along it from the front end to the back; the game's picture is drawn that way)
-    for i, f in enumerate(side):
-        f.material_index = 0
-        for lp, (k, t) in zip(f.loops, ((i, 0), (i + 1, 0), (i + 1, 1), (i, 1))):
-            lp[uv].uv = (k / n, t)
-    # (each end: the coin's face across it, its top up, read from outside that end)
-    for f, e in caps:
-        f.material_index = 1
-        for lp in f.loops:
-            x3, y3 = lp.vert.co.x - cx, lp.vert.co.z - cy_
-            lp[uv].uv = (0.5 + e * x3 / (2 * r), 0.5 - y3 / (2 * r))
-    me = bpy.data.meshes.new(f"RegCoinRoll{kind}")
-    bm.to_mesh(me)
-    bm.free()
-    o = bpy.data.objects.new(f"RegCoinRoll{kind}", me)
-    bpy.context.collection.objects.link(o)
-    me.materials.append(pbr(f"RegRollWrap{kind}", (0.9, 0.9, 0.9), rough=0.4))
-    me.materials.append(pbr(f"RegRollEnd{kind}", (0.85, 0.85, 0.85), rough=0.3, metal=0.9))
-    smooth_angle(o, 40)
-    drawer_parts.append(o)
-# the notes' weights: a steel arm hinged at the back wall, lying forward onto the notes, a grey roller at its end (the 2000s' lying level on
-# its coin rolls, hinged at the back wall's top)
+# (item 1978: the three coin rolls (棒金) that lay in the third compartment are gone from here: the game had taken them out as it loaded since item 204, the
+# owner's 「棒金可以不用」)
+# the notes' weights: a steel arm hinged at the back wall, lying forward onto the notes, a grey roller at its end (item 1978: the third's down on its notes
+# as the others' are: it lay level at the back wall's top, on the coin rolls)
 for i in range(4):
     cx = INS_W / 2 - (i + 0.5) * INS_W / 4
-    lift = ROLL_TOP + 0.0047 if i == 2 else None
-    hinge = Vector(P(cx, lift or INS_Y + 0.024, INS_Z1 - 0.008))
-    roller = Vector(P(cx, lift or INS_Y + 0.018, BILL_Z0 + 0.04))
+    hinge = Vector(P(cx, INS_Y + 0.024, INS_Z1 - 0.008))
+    roller = Vector(P(cx, INS_Y + 0.018, BILL_Z0 + 0.04))
     mid = (hinge + roller) / 2
     d = roller - hinge
     arm = cyl(f"RegBillArm{i}", 0.0016, d.length, tuple(mid), M["steel"], verts=8)

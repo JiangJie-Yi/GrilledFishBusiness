@@ -1,4 +1,6 @@
 // The till's tablet and how each customer pays: rules kept out of the 3D so they can be tested.
+import { CASH, unitsOf, worthOf } from '@/data/cash'
+import { CURRENCIES, currencyNow, type Currency } from '@/data/currency'
 
 /** how many groups waiting to pay at once puts the tablet to work as a second till */
 export const BUSY_QUEUE = 3
@@ -156,54 +158,84 @@ export function trayAt(u: number, out: TrayNow, slip = false): TrayNow {
   return out
 }
 
-/** the notes and coins a till holds, biggest first */
-export const DENOMS = [10000, 5000, 1000, 500, 100, 50, 10, 5, 1] as const
-export type Denom = (typeof DENOMS)[number]
-/** how many of each note and coin are in the drawer */
-export type DrawerCash = Record<Denom, number>
+/** one of a currency's notes or coins, by what it's worth (data/cash's CASH: in yen, NT$ or cents) */
+export type Denom = number
+/** how many of each note and coin are in the drawer, and whose they are (item 1978, the owner's 「每當切換幣值時它是會變動的(美、台、日幣，面額大小及
+ * 實際樣式)」: the currency shown's; it was yen whatever was picked, the books' NT$ figures taken for yen as they stood) */
+export type DrawerCash = { cur: Currency; [k: Denom]: number }
+/** a drawer of `cur`, `n(k)` of each of its notes and coins */
+export function drawerOf(cur: Currency, n: (k: Denom) => number): DrawerCash {
+  const d: DrawerCash = { cur }
+  for (const k of CASH[cur].all) d[k] = n(k)
+  return d
+}
+/** nothing in it */
+export const emptyDrawer = (cur: Currency = currencyNow()) => drawerOf(cur, () => 0)
+/** the notes and coins a drawer holds, the biggest first */
+export const kindsIn = (d: Readonly<DrawerCash>) => CASH[d.cur].all
+/** two drawers' put together, or `b` taken out of `a` (`sign` -1) */
+export const plusCash = (a: Readonly<DrawerCash>, b: Readonly<DrawerCash>, sign = 1) => drawerOf(a.cur, (k) => a[k] + sign * b[k])
 
 /**
  * (item 1213, the owner's 「每日下班老闆會去把錢收起來，裡面就固定有得找的零錢數。比方10塊、5塊 均10個，諸如此類..」) the change left in the
- * drawer for the next day as the owner takes the day's money up after closing, the same every night: ten of every coin and ten thousand-yen
- * notes (change for a five or ten thousand note: a real shop's float is so many of each); no five or ten thousand notes, they're takings
+ * drawer for the next day as the owner takes the day's money up after closing, the same every night: ten of every coin, and the small notes
+ * change is given in (a real shop's float is so many of each); none of the biggest, they're takings
+ * (item 1978: each currency's own. Yen's as it was; NT$'s 500s and hundreds and the dollar's fives and ones are what a bigger note's changed into)
  */
-export const TILL_FLOAT: Readonly<DrawerCash> = { 10000: 0, 5000: 0, 1000: 10, 500: 10, 100: 10, 50: 10, 10: 10, 5: 10, 1: 10 }
-/** the change the day starts with: the owner's float (TILL_FLOAT; item 1213: a few small notes and some of every coin before, 18,765) */
-export const openingFloat = (): DrawerCash => ({ ...TILL_FLOAT })
+export const TILL_FLOATS: Readonly<Record<Currency, Readonly<DrawerCash>>> = {
+  JPY: { cur: 'JPY', 10000: 0, 5000: 0, 1000: 10, 500: 10, 100: 10, 50: 10, 10: 10, 5: 10, 1: 10 },
+  NTD: { cur: 'NTD', 1000: 0, 500: 10, 100: 20, 50: 10, 10: 10, 5: 10, 1: 10 },
+  USD: { cur: 'USD', 2000: 0, 1000: 0, 500: 10, 100: 20, 25: 10, 10: 10, 5: 10, 1: 10 },
+}
+export const floatOf = (cur: Currency = currencyNow()) => TILL_FLOATS[cur]
+/** the change the day starts with: the owner's float */
+export const openingFloat = (cur: Currency = currencyNow()): DrawerCash => ({ ...TILL_FLOATS[cur] })
 
-/** what's in the drawer, all told */
-export const drawerTotal = (d: DrawerCash) => DENOMS.reduce((a, k) => a + k * d[k], 0)
+/** what's in the drawer, all told, in its own money */
+export const drawerTotal = (d: Readonly<DrawerCash>) => kindsIn(d).reduce((a, k) => a + k * d[k], 0)
+/** what it's worth in the books (NT$) */
+export const drawerWorth = (d: Readonly<DrawerCash>) => Math.round(worthOf(drawerTotal(d), d.cur))
+/** what's in the drawer over the float it opened with, in the books' NT$ (below nought: short of it) */
+export const overFloat = (d: Readonly<DrawerCash>, float: Readonly<DrawerCash> = floatOf(d.cur)) => Math.round(worthOf(drawerTotal(d) - drawerTotal(float), d.cur))
+/** what went out of a drawer between two looks at it, in the books' NT$: the odd halves always falling the same side, so a drawer taken down to its float a
+ * compartment at a time comes to what was over the float to begin with, to the dollar */
+const tookOut = (before: Readonly<DrawerCash>, after: Readonly<DrawerCash>) => overFloat(before) - overFloat(after)
 
 /** a sum as the fewest notes and coins, biggest first */
-export function breakDown(sum: number): DrawerCash {
-  const out = Object.fromEntries(DENOMS.map((k) => [k, 0])) as DrawerCash
+export function breakDown(sum: number, cur: Currency = currencyNow()): DrawerCash {
   let left = Math.max(0, Math.round(sum))
-  for (const k of DENOMS) { out[k] = Math.floor(left / k); left -= out[k] * k }
-  return out
+  return drawerOf(cur, (k) => { const n = Math.floor(left / k); left -= n * k; return n })
 }
 
-/** what a cash customer hands over for a bill (item 210), laid on the tray: mostly the next thousand up, now and then a five thousand note
- * (or the next ten thousand, the bill over five), by their number; a bill over ten thousand, the next ten thousand */
-export function tenderOf(bill: number, id: number) {
-  const b = Math.max(0, Math.ceil(bill))
-  if (b > 10000) return Math.ceil(b / 10000) * 10000
-  const big = ((id * 2246822519) >>> 0) % 100 < 25
-  return big ? (b > 5000 ? 10000 : 5000) : Math.max(1000, Math.ceil(b / 1000) * 1000)
+/** what's handed over for a bill goes up to the next of these: most people's, some's, and those with nothing smaller on them (the last also a bill over it,
+ * the next one up) */
+const TENDER_UP: Readonly<Record<Currency, readonly [number, number, number]>> = { JPY: [1000, 5000, 10000], NTD: [100, 500, 1000], USD: [500, 1000, 2000] }
+/** the small change some find in their purse on top of their notes, so what comes back is rounder: the bill's odd part under this */
+const TENDER_ODD: Readonly<Record<Currency, number>> = { JPY: 100, NTD: 50, USD: 25 }
+/** what a cash customer hands over for a bill (item 210; both in the money itself), laid on the tray: by their number, mostly the next small note up,
+ * now and then a bigger one or the biggest. (item 1978: one in three finds the odd coins too (¥3,238: ¥4,038, for ¥800 back), as people do:
+ * coins come into the till as well as going out of it) */
+export function tenderOf(bill: number, id: number, cur: Currency = currencyNow()) {
+  const b = Math.max(1, Math.ceil(bill)), h = (id * 2246822519) >>> 0, how = h % 100
+  const up = TENDER_UP[cur][how < 42 ? 0 : how < 62 ? 1 : 2]
+  const next = Math.max(up, Math.ceil(b / up) * up)
+  const odd = b % TENDER_ODD[cur], coins = (h >>> 8) % 3 === 0 && next !== b ? odd : 0
+  // (with the odd part in coins, the notes need only come to the rest of it)
+  return coins ? Math.max(up, Math.ceil((b - coins) / up) * up) + coins : next
 }
 /** change of `due` out of the drawer, the biggest first as far as what's in it goes; null if it can't be made up */
-export function changeFrom(d: DrawerCash, due: number): DrawerCash | null {
-  const out = Object.fromEntries(DENOMS.map((k) => [k, 0])) as DrawerCash
+export function changeFrom(d: Readonly<DrawerCash>, due: number): DrawerCash | null {
   let left = Math.max(0, Math.round(due))
-  for (const k of DENOMS) { const n = Math.min(d[k], Math.floor(left / k)); out[k] = n; left -= n * k }
+  const out = drawerOf(d.cur, (k) => { const n = Math.min(d[k], Math.floor(left / k)); left -= n * k; return n })
   return left === 0 ? out : null
 }
-/** a cash bill paid at the till (item 210): what they handed over into the drawer, their change out of it (the drawer's float for it); the
- * drawer short of the coins for the change, they find the money exactly. (item 1414) `spare`: short of them, a note's changed for coins
- * at the spare drawer first (breakNote), as often as it takes; only with no note left to change do they find the money exactly */
+/** a cash bill paid at the till (item 210; the bill and what's handed over in the money itself): what they handed over into the drawer, their change out
+ * of it (the drawer's float for it); the drawer short of the coins for the change, they find the money exactly. (item 1414) `spare`: short of
+ * them, a note's changed for coins at the spare drawer first (breakNote), as often as it takes; only with no note left to change do they find
+ * the money exactly */
 export function payCash(d: DrawerCash, bill: number, tender: number, spare = false): DrawerCash {
   const due = Math.round(bill), given = Math.max(due, Math.round(tender))
-  const add = breakDown(given)
-  let withIt = Object.fromEntries(DENOMS.map((k) => [k, d[k] + add[k]])) as DrawerCash
+  let withIt = plusCash(d, breakDown(given, d.cur))
   let ch = changeFrom(withIt, given - due)
   for (let i = 0; !ch && spare && i < 4; i++) {
     const b = breakNote(withIt)
@@ -211,86 +243,89 @@ export function payCash(d: DrawerCash, bill: number, tender: number, spare = fal
     withIt = b.drawer
     ch = changeFrom(withIt, given - due)
   }
-  if (!ch) return deposit(d, bill)
-  const c = ch
-  return Object.fromEntries(DENOMS.map((k) => [k, withIt[k] - c[k]])) as DrawerCash
+  return ch ? plusCash(withIt, ch, -1) : deposit(d, bill)
 }
 /** a cash customer's bill put into the drawer exactly (what they handed over less their change comes to the bill) */
-export const deposit = (d: DrawerCash, bill: number): DrawerCash => {
-  const add = breakDown(bill)
-  return Object.fromEntries(DENOMS.map((k) => [k, d[k] + add[k]])) as DrawerCash
-}
+export const deposit = (d: DrawerCash, bill: number): DrawerCash => plusCash(d, breakDown(bill, d.cur))
 
 /**
  * (item 1414, Origin's own find: the drawer's change ran out some eight cash bills in, the hundreds and tens first, and from then on every
  * cash customer found the money exactly) The coins kept up from the spare money in the locked drawer of the walnut stand under the till's
- * tablet (item 1399): a coin's cup down below COIN_LOW, the cashier takes a note there (the smallest the drawer has, a thousand or more)
- * and brings back its worth in coins; the drawer holds the same money all told
+ * tablet (item 1399): a coin's cup down below COIN_LOW, the cashier takes a note there (the smallest the drawer has) and brings back its worth
+ * in coins; the drawer holds the same money all told
  */
 export const COIN_LOW = 3
-/** the coins' cups, the biggest first */
-export const COINS: readonly Denom[] = DENOMS.filter((k) => k < 1000)
-/** whether any coin's cup is down below COIN_LOW */
-export const coinsLow = (d: DrawerCash) => COINS.some((k) => d[k] < COIN_LOW)
-/** the note taken to the spare drawer: the smallest the drawer has, a thousand or more; null with none */
-export function noteToBreak(d: DrawerCash): Denom | null {
-  for (let i = DENOMS.length - 1; i >= 0; i--) if (DENOMS[i] >= 1000 && d[DENOMS[i]] > 0) return DENOMS[i]
-  return null
+/** the small change, the biggest first: what's kept in the spare money's right drawer and brought up from it. The coins; and the dollar's ones, given in
+ * nearly every change as a hundred yen is (item 1978) */
+export const smallOf = (cur: Currency = currencyNow()): readonly Denom[] => SMALL[cur]
+const SMALL: Readonly<Record<Currency, readonly Denom[]>> = { JPY: CASH.JPY.coins, NTD: CASH.NTD.coins, USD: [100, ...CASH.USD.coins] }
+/** whether any of the small change is down below COIN_LOW */
+export const coinsLow = (d: Readonly<DrawerCash>) => SMALL[d.cur].some((k) => d[k] < COIN_LOW)
+/** the note taken to the spare drawer: the smallest the drawer has, but not the dollar's ones, small change themselves, nor NT$'s last few hundreds; null
+ * with none */
+export function noteToBreak(d: Readonly<DrawerCash>): Denom | null {
+  const notes = CASH[d.cur].notes.filter((k) => !SMALL[d.cur].includes(k) && d[k] > 0)
+  for (let i = notes.length - 1; i >= 0; i--) if (d[notes[i]] > (NOTES_KEPT[d.cur][notes[i]] ?? 0)) return notes[i]
+  return notes.length ? notes[notes.length - 1] : null
 }
+/** the notes given in change themselves, not taken to be changed for coins while there are only so many left of them (there being bigger ones) */
+const NOTES_KEPT: Readonly<Record<Currency, Readonly<Record<Denom, number>>>> = { JPY: { 1000: 5 }, NTD: { 100: 8 }, USD: { 500: 4 } }
 /** the coins the spare drawer gives for a note: each cup brought back up to the float (`float`), the smallest first, as far as the note
- * goes; what's left of it in the fewest coins, the biggest first */
-export function coinsFor(d: DrawerCash, note: Denom, float: Readonly<DrawerCash> = TILL_FLOAT): DrawerCash {
-  const out = Object.fromEntries(DENOMS.map((k) => [k, 0])) as DrawerCash
-  let left: number = note
-  for (let i = COINS.length - 1; i >= 0; i--) {
-    const k = COINS[i], n = Math.min(Math.max(0, float[k] - d[k]), Math.floor(left / k))
+ * goes; what's left of it in the fewest, the biggest first; `have`, how many it has of each (as many as wanted without) */
+export function coinsFor(d: Readonly<DrawerCash>, note: Denom, float: Readonly<DrawerCash> = floatOf(d.cur), have?: Readonly<DrawerCash>): DrawerCash | null {
+  const out = emptyDrawer(d.cur), small = SMALL[d.cur], got = (k: Denom) => (have ? have[k] : Infinity) - out[k]
+  let left = note
+  for (let i = small.length - 1; i >= 0; i--) {
+    const k = small[i], n = Math.min(Math.max(0, float[k] - d[k]), Math.floor(left / k), got(k))
     out[k] = n
     left -= n * k
   }
-  for (const k of COINS) { const n = Math.floor(left / k); out[k] += n; left -= n * k }
-  return out
+  // (and what's left of it: with what the drawer's been given for its coins before now too, a smaller note back for a big one)
+  for (const k of have ? kindsIn(d).filter((q) => q < note) : small) { const n = Math.min(Math.floor(left / k), got(k)); out[k] += n; left -= n * k }
+  return left === 0 ? out : null
 }
 /** a note changed at the spare drawer: the drawer with the note out and its coins in (the same money all told), the note, and the coins;
  * null with no note to change */
-export function breakNote(d: DrawerCash, float: Readonly<DrawerCash> = TILL_FLOAT): { drawer: DrawerCash; note: Denom; coins: DrawerCash } | null {
-  const note = noteToBreak(d)
-  if (note === null) return null
-  const coins = coinsFor(d, note, float)
-  const drawer = Object.fromEntries(DENOMS.map((k) => [k, d[k] + coins[k] - (k === note ? 1 : 0)])) as DrawerCash
-  return { drawer, note, coins }
+export function breakNote(d: DrawerCash, float: Readonly<DrawerCash> = floatOf(d.cur)): { drawer: DrawerCash; note: Denom; coins: DrawerCash } | null {
+  const note = noteToBreak(d), coins = note === null ? null : coinsFor(d, note, float)
+  if (note === null || !coins) return null
+  return { drawer: drawerOf(d.cur, (k) => d[k] + coins[k] - (k === note ? 1 : 0)), note, coins }
 }
 /** how many notes the cashier takes to the spare drawer in one trip, at most */
 export const TOP_UP_MOST = 4
-/** whether any coin's cup is short of the float (`float`) */
-export const coinsShort = (d: DrawerCash, float: Readonly<DrawerCash> = TILL_FLOAT) => COINS.some((k) => d[k] < float[k])
+/** whether any of the small change is short of the float (`float`) */
+export const coinsShort = (d: Readonly<DrawerCash>, float: Readonly<DrawerCash> = floatOf(d.cur)) => SMALL[d.cur].some((k) => d[k] < float[k])
 /** (item 1414) one trip to the spare drawer, the till quiet: a note changed after another, at most `most`; the drawer after (the same money
  * all told), the notes taken and all the coins brought back; null with nothing to change or nothing low. (item 1503: once she's going, every
  * cup brought back up to the float (coinsShort), not only out of the low (coinsLow): fewer trips a night, item 1414's own sums; set off only
  * with a cup low: bar's payIn, game/money/spareTrip) */
-export function topUp(d: DrawerCash, float: Readonly<DrawerCash> = TILL_FLOAT, most = TOP_UP_MOST):
+export function topUp(d: DrawerCash, float: Readonly<DrawerCash> = floatOf(d.cur), most = TOP_UP_MOST):
   { drawer: DrawerCash; notes: Denom[]; coins: DrawerCash } | null {
   if (!coinsLow(d)) return null
-  let drawer = d
-  const notes: Denom[] = [], coins = Object.fromEntries(DENOMS.map((k) => [k, 0])) as DrawerCash
+  let drawer = d, coins = emptyDrawer(d.cur)
+  const notes: Denom[] = []
   while (notes.length < most && coinsShort(drawer, float)) {
     const b = breakNote(drawer, float)
     if (!b) break
     drawer = b.drawer
     notes.push(b.note)
-    for (const k of DENOMS) coins[k] += b.coins[k]
+    coins = plusCash(coins, b.coins)
   }
   return notes.length ? { drawer, notes, coins } : null
 }
 
-/** the owner takes everything in one note's compartment or coin's cup: the drawer without it, and how much was taken */
-export const takeOut = (d: DrawerCash, k: Denom): { drawer: DrawerCash; amount: number } => ({ drawer: { ...d, [k]: 0 }, amount: k * d[k] })
+/** the owner takes everything in one note's compartment or coin's cup: the drawer without it, and how much was taken (the books' NT$) */
+export const takeOut = (d: DrawerCash, k: Denom): { drawer: DrawerCash; amount: number } => {
+  const drawer = { ...d, [k]: 0 }
+  return { drawer, amount: tookOut(d, drawer) }
+}
 /** the day's takings taken out (item 366, the till's own panel): what the drawer holds over the float it opened with (`keep`), the biggest
  * notes first, so as much of the change as can be is left for the change; nothing taken from a drawer down to its float or less */
-export function takeTakings(d: DrawerCash, keep: DrawerCash = openingFloat()): { drawer: DrawerCash; amount: number } {
+export function takeTakings(d: DrawerCash, keep: Readonly<DrawerCash> = floatOf(d.cur)): { drawer: DrawerCash; amount: number } {
   let want = Math.max(0, drawerTotal(d) - drawerTotal(keep))
   const drawer = { ...d }
-  for (const k of DENOMS) { const n = Math.min(drawer[k], Math.floor(want / k)); drawer[k] -= n; want -= n * k }
-  return { drawer, amount: drawerTotal(d) - drawerTotal(drawer) }
+  for (const k of kindsIn(d)) { const n = Math.min(drawer[k], Math.floor(want / k)); drawer[k] -= n; want -= n * k }
+  return { drawer, amount: tookOut(d, drawer) }
 }
 /**
  * (item 822, the owner's 「幫我測一下自動模式可以撐幾天」: on its seventh day the auto-run had no cash to buy in with, sold out and stopped,
@@ -304,22 +339,39 @@ export const AUTO_SWEEP_MIN = 1000
 // first, the money was gone from the drawer before he got to it)
 export const autoSweep = (open: boolean, cash: number, takings: number) => open && takings >= AUTO_SWEEP_MIN && cash < AUTO_SWEEP_LOW
 /**
- * (item 1213) the owner's taking the day's money up after closing: every compartment and cup brought to the float (TILL_FLOAT), what's over
+ * (item 1213) the owner's taking the day's money up after closing: every compartment and cup brought to the float (floatOf), what's over
  * it taken out and what's short put in (change he's brought for it); `amount` what he takes away all told (what was in the drawer less the
- * float: below nought, he's put more in than he took), `out` and `in` what came out of each and went into each
+ * float, in the books' NT$: below nought, he's put more in than he took), `out` and `in` what came out of each and went into each
  */
-export function settleTill(d: DrawerCash, float: Readonly<DrawerCash> = TILL_FLOAT): { drawer: DrawerCash; amount: number; out: DrawerCash; in: DrawerCash } {
-  const drawer = { ...float } as DrawerCash
-  const out = Object.fromEntries(DENOMS.map((k) => [k, Math.max(0, d[k] - float[k])])) as DrawerCash
-  const put = Object.fromEntries(DENOMS.map((k) => [k, Math.max(0, float[k] - d[k])])) as DrawerCash
-  return { drawer, amount: drawerTotal(d) - drawerTotal(float as DrawerCash), out, in: put }
+export function settleTill(d: DrawerCash, float: Readonly<DrawerCash> = floatOf(d.cur)): { drawer: DrawerCash; amount: number; out: DrawerCash; in: DrawerCash } {
+  return { drawer: { ...float }, amount: overFloat(d, float), out: drawerOf(d.cur, (k) => Math.max(0, d[k] - float[k])), in: drawerOf(d.cur, (k) => Math.max(0, float[k] - d[k])) }
+}
+/** (item 1978) one compartment of it: brought to the float, and what comes out of it (below nought: is put in), the books' NT$ */
+export function settleKind(d: DrawerCash, k: Denom, float: Readonly<DrawerCash> = floatOf(d.cur)): { drawer: DrawerCash; amount: number } {
+  const drawer = { ...d, [k]: float[k] }
+  return { drawer, amount: tookOut(d, drawer) }
 }
 /** (item 1213) whether the drawer holds just the float, nothing over and nothing short: taken up for the night */
-export const tillSettled = (d: DrawerCash, float: Readonly<DrawerCash> = TILL_FLOAT) => DENOMS.every((k) => d[k] === float[k])
+export const tillSettled = (d: Readonly<DrawerCash>, float: Readonly<DrawerCash> = floatOf(d.cur)) => kindsIn(d).every((k) => d[k] === float[k])
 /** everything out of the drawer, the change too */
-export const takeAll = (d: DrawerCash): { drawer: DrawerCash; amount: number } =>
-  ({ drawer: Object.fromEntries(DENOMS.map((k) => [k, 0])) as DrawerCash, amount: drawerTotal(d) })
+export const takeAll = (d: DrawerCash): { drawer: DrawerCash; amount: number } => {
+  const drawer = emptyDrawer(d.cur)
+  return { drawer, amount: tookOut(d, drawer) }
+}
 
+/**
+ * (item 1978) The drawer as the currency shown's changed: the new currency's float, and what was over the old one's put with it at the books' rate (short of
+ * it, that much less): the books, which count what's over the float (game/money/economy), are as they were
+ */
+export function changeTill(d: DrawerCash, cur: Currency = currencyNow()): DrawerCash {
+  if (d.cur === cur) return d
+  return withOver(cur, worthOf(drawerTotal(d) - drawerTotal(floatOf(d.cur)), d.cur))
+}
+/** the float of `cur` with so much more (NT$) in it; so much less, as much as there is */
+function withOver(cur: Currency, over: number): DrawerCash {
+  const float = openingFloat(cur), units = unitsOf(Math.abs(over), cur)
+  return over >= 0 ? plusCash(float, breakDown(units, cur)) : breakDown(Math.max(0, drawerTotal(float) - units), cur)
+}
 
 /**
  * A customer's bill as the shop's books keep it (App's; item 195): what they've had at the menu's prices, less what was let go and given
@@ -367,10 +419,19 @@ export function dishLines(paid: number, n: number) {
   return Array.from({ length: len }, (_, i) => each + (i === len - 1 ? paid - each * len : 0))
 }
 
-/** a drawer as kept (across a lost 3D view): every note and coin a count, or none */
-export function drawerFrom(x: unknown): DrawerCash | null {
+/** what a drawer kept from before item 1978 opened with: ten of each from the thousands down, its yen the books' NT$, figure for figure */
+const OLD_FLOAT = 16660
+const count = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0
+/** a drawer as kept (with the game, or across a lost 3D view): every note and coin a count, or none; in the currency shown now (item 1978: a drawer kept in
+ * another turned into it; one from before the drawer had a currency, what it had over its float, NT$, put with this one's) */
+export function drawerFrom(x: unknown, cur: Currency = currencyNow()): DrawerCash | null {
   if (!x || typeof x !== 'object') return null
   const o = x as Record<string, unknown>
-  for (const k of DENOMS) if (typeof o[k] !== 'number' || !Number.isInteger(o[k]) || (o[k] as number) < 0) return null
-  return Object.fromEntries(DENOMS.map((k) => [k, o[k] as number])) as DrawerCash
+  if (o.cur === undefined) {
+    if (!CASH.JPY.all.every((k) => count(o[k]))) return null
+    return withOver(cur, CASH.JPY.all.reduce((a, k) => a + k * (o[k] as number), 0) - OLD_FLOAT)
+  }
+  const was = CURRENCIES.find((c) => c === o.cur)
+  if (!was || !CASH[was].all.every((k) => count(o[k]))) return null
+  return changeTill(drawerOf(was, (k) => o[k] as number), cur)
 }

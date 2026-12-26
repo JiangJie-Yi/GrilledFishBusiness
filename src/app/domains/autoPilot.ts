@@ -36,6 +36,7 @@ import { dutyOf, shutDay, signedFor, weekFrom } from '@/game/staff/shifts'
 import { hoursOn } from '@/game/staff/rotaView'
 import { AFTER_NIGHT } from '@/data/afterLines'
 import { tabTotal, paysByCard, tenderOf, takeTakings, autoSweep } from '@/game/money/till'
+import { unitsOf } from '@/data/cash'
 import { daySummary, soldBetween, addDay } from '@/game/money/daySummary'
 import { nightsIn, workDone } from '@/game/staff/attendance'
 import { worksNow } from '@/app/core/worksNow'
@@ -355,7 +356,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
         for (const tabs of Object.values(bills.current)) for (const [g, t] of Object.entries(tabs)) {
           if (!owing.current.has(t)) continue
           const id = Number(g), due = tabTotal(t)
-          if (due > 0) payIn(id, due, paysByCard(id), tenderOf(due, id))
+          if (due > 0) payIn(id, due, paysByCard(id), tenderOf(unitsOf(due), id))
         }
         for (const t of owing.current) t.settled = true
         owing.current.clear()

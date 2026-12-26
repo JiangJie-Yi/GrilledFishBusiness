@@ -385,7 +385,10 @@
 .tally-buyall .money {
   color: #a6ecb4 !important;
 }
-/* (a little coin before every sum of money) */
+/* (a little coin before every sum of money: its mark the currency's that's shown (ui/kit/currency writes `data-currency`), item 1978) */
+:root { --coin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='9' fill='%23e8c45a' stroke='%236b4a1a' stroke-width='1.4'/%3E%3Ccircle cx='10' cy='10' r='6.2' fill='none' stroke='%23b8892e' stroke-width='1'/%3E%3Cpath d='M7.7 6.8h4.6M6.2 9.4h7.6M8.7 9.4c0 2.6-.7 3.8-2.4 4.6M11.1 9.4v3.4c0 .9.3 1.2 1.1 1.2h1.4v-1.1' fill='none' stroke='%236b4a1a' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+:root[data-currency='JPY'] { --coin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='9' fill='%23e8c45a' stroke='%236b4a1a' stroke-width='1.4'/%3E%3Ccircle cx='10' cy='10' r='6.2' fill='none' stroke='%23b8892e' stroke-width='1'/%3E%3Cpath d='M7 6.5l3 3.6 3-3.6M10 10.1v4.4M7.4 11.2h5.2M7.4 13h5.2' fill='none' stroke='%236b4a1a' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+:root[data-currency='USD'] { --coin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='9' fill='%23e8c45a' stroke='%236b4a1a' stroke-width='1.4'/%3E%3Ccircle cx='10' cy='10' r='6.2' fill='none' stroke='%23b8892e' stroke-width='1'/%3E%3Cpath d='M12.4 7.7c-.5-.7-1.3-1.1-2.4-1.1-1.4 0-2.4.7-2.4 1.7 0 2.4 4.9 1.2 4.9 3.6 0 1-1 1.7-2.5 1.7-1.2 0-2.1-.4-2.6-1.2M10 5.2v9.6' fill='none' stroke='%236b4a1a' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E"); }
 .money::before {
   content: '';
   display: inline-block;
@@ -393,7 +396,7 @@
   height: 0.95em;
   margin-right: 0.22em;
   vertical-align: -0.14em;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='9' fill='%23e8c45a' stroke='%236b4a1a' stroke-width='1.4'/%3E%3Ccircle cx='10' cy='10' r='6.2' fill='none' stroke='%23b8892e' stroke-width='1'/%3E%3Cpath d='M7 6.5l3 3.6 3-3.6M10 10.1v4.4M7.4 11.2h5.2M7.4 13h5.2' fill='none' stroke='%236b4a1a' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  background: var(--coin) center / contain no-repeat;
 }
 
 /* 料理研製: a bar to opening day, then one view at a time (菜單 / 問二廚; the 試做紀錄 went to the recipe book, item 1166) under segmented tabs; the chat

@@ -2,15 +2,15 @@ import type { Lang } from './i18n'
 
 /**
  * What each of the till register's keys does, as shown when the pointer's on it: Chinese, Japanese and English. `{name}` and `{price}` are filled in
- * with a department key's name and set price.
+ * with a department key's name and set price (item 1978: as it's written in the money shown).
  */
 type Help = { zh: string; ja: string; en: string }
 const DIGIT: Help = { zh: '數字：輸入金額、數量或代碼', ja: '数字：金額・数量・コードを入力', en: 'Digits: an amount, a quantity or a code' }
 export const KEY_HELP: Record<string, Help> = {
   ...Object.fromEntries(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '00'].map((k) => [k, DIGIT])),
-  DOT: { zh: '小數點（只在計算機模式；日圓沒有小數）', ja: '小数点（電卓モードのみ）', en: 'Decimal point (calculator only: yen has no decimals)' },
+  DOT: { zh: '小數點（只在計算機模式；美金直接打到分，420 就是 4.20）', ja: '小数点（電卓モードのみ。ドルはセントまで打つ：420 で 4.20）', en: 'Decimal point (calculator only; dollars are keyed in to the cent: 420 is 4.20)' },
   CLEAR: { zh: 'CLEAR：清掉剛輸入的數字', ja: 'クリア：入力した数字を消す', en: 'CLEAR: wipes the digits just keyed in' },
-  DEPT: { zh: '部門・{name}：登錄輸入的金額，沒輸入就用 ¥{price}', ja: '部門・{name}：入力額を登録（未入力なら ¥{price}）', en: 'Department {name}: rings up the amount keyed in, or ¥{price} if none' },
+  DEPT: { zh: '部門・{name}：登錄輸入的金額，沒輸入就用 {price}', ja: '部門・{name}：入力額を登録（未入力なら {price}）', en: 'Department {name}: rings up the amount keyed in, or {price} if none' },
   PLU: { zh: 'PLU：輸入商品代碼再按，登錄那道菜', ja: 'PLU：商品コードを入れて押すと登録', en: 'PLU: key in a dish’s code, then this, to ring it up' },
   XTIME: { zh: '× / 時刻：先輸入數量再按，下一筆乘上數量；沒輸入就顯示時間', ja: '× / 時刻：数量を入れて押すと次の品を掛ける。未入力なら時刻', en: '× / TIME: key in how many, then this; the next item is multiplied. With nothing keyed in, the time' },
   RCPT: { zh: '收據開關：結帳時要不要印收據', ja: 'レシート ON/OFF', en: 'Receipt: print one with each payment, or not' },
@@ -36,8 +36,8 @@ export const KEY_HELP: Record<string, Help> = {
 /** the departments' names (game/money/register's DEPTS) in the page's language */
 const DEPT_NAMES: Record<string, [ja: string, en: string]> = { 燒烤: ['焼き物', 'Grill'], 飲料: ['飲み物', 'Drinks'], 定食: ['定食', 'Set meals'], 小菜: ['小鉢', 'Small plates'] }
 /** a key's help, in the language, with a department's name and price put in */
-export function keyHelp(id: string, lang: Lang, dept?: { name: string; price: number }) {
+export function keyHelp(id: string, lang: Lang, dept?: { name: string; price: string }) {
   const h = KEY_HELP[/^D\d$/.test(id) ? 'DEPT' : id]
   if (!h) return ''
-  return h[lang].replace('{name}', (lang === 'zh' ? undefined : DEPT_NAMES[dept?.name ?? '']?.[lang === 'ja' ? 0 : 1]) ?? dept?.name ?? '').replace('{price}', String(dept?.price ?? ''))
+  return h[lang].replace('{name}', (lang === 'zh' ? undefined : DEPT_NAMES[dept?.name ?? '']?.[lang === 'ja' ? 0 : 1]) ?? dept?.name ?? '').replace('{price}', () => dept?.price ?? '')
 }

@@ -473,7 +473,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     setViewCams(() => {
       const cams: ViewCam[] = []
       for (const v of VIEW_SPOTS) {
-        if (v.id === 'free' || v.id === 'top' || v.follow) continue
+        if (v.id === 'free' || v.id === 'top' || v.follow || v.aside) continue
         const def = poseNow.current(v.id)
         // (item 1923: the room upstairs, there only once it's been gone up to, holds up nothing: with it in the way no piece put in the shop or moved since had
         // gone into its area in anyone's browser that opened the editor from downstairs)

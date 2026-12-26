@@ -1,12 +1,13 @@
 // (item 1238, the owner's 「閉店時，有人物在店內時，應該要找事做。」: sat at the till before the shop opened, the cashier sat still with her
 // hands in her lap three quarters of the time, 21 s of it at a stretch) The cashier getting the till ready before the doors open: the
 // register opened at its key (NOSALE: the drawer out, its chime), the day's change counted (釣銭確認) compartment by compartment, only those
-// the owner leaves change in (game/money/till's TILL_FLOAT), the notes first and then the coins, the biggest first, as he takes them up at
+// the owner leaves change in (game/money/till's floatOf), the notes first and then the coins, the biggest first, as he takes them up at
 // night (game/staff/tillCount): the notes thumbed over one at a time, the coins slid along two at a time; the drawer pushed home; then the
 // till's counter wiped down with a cloth, a patch at a time, till the doors open. A day's count once: sat down again the same day, she's on
 // with the wiping. Pure timing: roasting/crewWalk keeps her time at it, guestbar/register opens the drawer as it says, presses the key,
 // draws the cloth and says where her hands are.
-import { DENOMS, TILL_FLOAT, type Denom, type DrawerCash } from '@/game/money/till'
+import { isNote } from '@/data/cash'
+import { floatOf, kindsIn, type Denom, type DrawerCash } from '@/game/money/till'
 
 /** how long each beat takes (s of the game's) */
 export const PREP_BEAT = {
@@ -34,15 +35,15 @@ export const WIPE_STROKES = 3, WIPE_BOW = 0.2
 export const WIPE_PATCHES = [1, 2, 1, 0] as const
 
 /** the compartments she counts, in turn: the notes first, the biggest first, then the coins, the biggest first; only those with change */
-export const prepOrder = (float: Readonly<DrawerCash> = TILL_FLOAT): Denom[] => DENOMS.filter((k) => float[k] > 0)
-/** how many goes at a compartment: the notes one at a time, the coins two at a time */
-export const goesAt = (k: Denom, n: number) => (k >= 1000 ? n : Math.ceil(n / 2))
-const goLen = (k: Denom) => (k >= 1000 ? PREP_BEAT.flick : PREP_BEAT.pair)
+export const prepOrder = (float: Readonly<DrawerCash> = floatOf()): Denom[] => kindsIn(float).filter((k) => float[k] > 0)
+/** how many goes at a compartment: the notes one at a time, the coins two at a time; (item 1978) ten goes at most: more than that, two notes a flick */
+export const goesAt = (note: boolean, n: number) => Math.min(10, note ? n : Math.ceil(n / 2))
+const goLen = (note: boolean) => (note ? PREP_BEAT.flick : PREP_BEAT.pair)
 /** how long at a compartment, getting there included */
-export const compartmentLen = (k: Denom, n: number) => PREP_BEAT.move + goesAt(k, n) * goLen(k)
+export const compartmentLen = (note: boolean, n: number) => PREP_BEAT.move + goesAt(note, n) * goLen(note)
 /** the whole count: the key, every compartment, the drawer pushed home */
-export const countLen = (float: Readonly<DrawerCash> = TILL_FLOAT) =>
-  PREP_BEAT.key + prepOrder(float).reduce((a, k) => a + compartmentLen(k, float[k]), 0) + PREP_BEAT.shut
+export const countLen = (float: Readonly<DrawerCash> = floatOf()) =>
+  PREP_BEAT.key + prepOrder(float).reduce((a, k) => a + compartmentLen(isNote(k, float.cur), float[k]), 0) + PREP_BEAT.shut
 
 export type PrepAct = 'key' | 'move' | 'count' | 'shut' | 'wipe' | 'shift'
 export interface PrepNow {
@@ -67,7 +68,7 @@ export interface PrepNow {
 export const newPrepNow = (): PrepNow => ({ act: 'key', k: 0, p: 0, down: 0, slide: 0, patch: 1, next: 1, along: 0, across: 0, drawer: false })
 
 /** what she's at `t` (s of the game's) into getting the till ready, written into `out` (called every frame) */
-export function prepAt(t: number, out: PrepNow, float: Readonly<DrawerCash> = TILL_FLOAT): PrepNow {
+export function prepAt(t: number, out: PrepNow, float: Readonly<DrawerCash> = floatOf()): PrepNow {
   const B = PREP_BEAT
   out.k = 0; out.down = 0; out.slide = 0; out.along = 0; out.across = 0; out.patch = out.next = WIPE_PATCHES[0]
   let s = Math.max(0, t)
@@ -81,13 +82,13 @@ export function prepAt(t: number, out: PrepNow, float: Readonly<DrawerCash> = TI
   s -= B.key
   out.drawer = true
   for (const k of prepOrder(float)) {
-    const len = compartmentLen(k, float[k])
+    const note = isNote(k, float.cur), len = compartmentLen(note, float[k])
     if (s < len) {
       out.k = k
       if (s < B.move) { out.act = 'move'; out.p = s / B.move; return out }
-      const g = goLen(k), u = s - B.move, i = Math.min(goesAt(k, float[k]) - 1, Math.floor(u / g)), q = Math.min(1, (u - i * g) / g)
+      const g = goLen(note), u = s - B.move, i = Math.min(goesAt(note, float[k]) - 1, Math.floor(u / g)), q = Math.min(1, (u - i * g) / g)
       out.act = 'count'; out.p = u / (len - B.move)
-      if (k >= 1000) {
+      if (note) {
         // (a note: her thumb down at its corner and flicking it over, her hand on the stack the while)
         out.down = 0.6 + 0.4 * Math.sin(Math.PI * q)
         out.slide = q

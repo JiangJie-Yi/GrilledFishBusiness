@@ -113,8 +113,8 @@ const TillChip = memo(function TillChip({ read, open, onClick, title }: { read: 
   useEffect(() => {
     const from = was.current, to = sum
     was.current = sum
-    if (Math.round(from) === Math.round(to)) return
-    if (to - from >= 1) setGain({ n: Math.round(to - from), key: performance.now() })
+    if (from === to) return
+    if (to - from >= 1) setGain({ n: to - from, key: performance.now() })
     const t0 = performance.now(), dur = 650
     cancelAnimationFrame(raf.current)
     const step = () => {

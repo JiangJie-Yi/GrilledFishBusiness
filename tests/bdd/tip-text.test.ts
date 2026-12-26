@@ -35,9 +35,9 @@ feature('滑鼠指著東西時的標籤（日文、英文）', () => {
   })
   scenario('收銀機每個鍵的說明、說明書每一頁都有三種語言（第 1938 項）', ({ then, and }) => {
     then('按鍵：英文裡沒有中文，部門的名稱也翻', () => {
-      for (const id of Object.keys(KEY_HELP)) expect(keyHelp(id, 'en', { name: '燒烤', price: 380 }), id).not.toMatch(/[\u3400-\u9fff]/)
-      expect(keyHelp('D1', 'en', { name: '燒烤', price: 380 })).toBe('Department Grill: rings up the amount keyed in, or ¥380 if none')
-      expect(keyHelp('D1', 'ja', { name: '燒烤', price: 380 })).toContain('焼き物')
+      for (const id of Object.keys(KEY_HELP)) expect(keyHelp(id, 'en', { name: '燒烤', price: 'NT$80' }), id).not.toMatch(/[\u3400-\u9fff]/)
+      expect(keyHelp('D1', 'en', { name: '燒烤', price: 'NT$80' })).toBe('Department Grill: rings up the amount keyed in, or NT$80 if none')
+      expect(keyHelp('D1', 'ja', { name: '燒烤', price: '¥380' })).toContain('焼き物')
     })
     and('說明書：標題、步驟、按鍵的名字', () => {
       for (const p of REGISTER_MANUAL) for (const t of [p.title.en, ...p.steps.flatMap((s) => [s.text.en, manualKeys(s.keys, 'en')])]) expect(t, t).not.toMatch(/[\u3400-\u9fff]/)

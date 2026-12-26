@@ -16,7 +16,8 @@ import { hhmm } from '@/game/world/clock'
 import { getClock } from '@/ui/kit/clockStore'
 import { PAYING } from './paying'
 import { jingleSound } from '@/shops/grill/sounds/coinSound'
-import { spareCoins, spareNotesMat } from './spareCash'
+import { NO_RAY } from '@/scene/interact/pickable'
+import { CASH_X, cashNow, dressCash, spareShape } from './cashModel'
 import { boltSound, rattleSound } from './tillSounds'
 import { clickStandDrawer, drawerWords, justDragged, KEY_RUN, plugTurn, STAND, wantDrawer } from './standKey'
 import { money } from '@/data/currency'
@@ -156,7 +157,7 @@ function piecesOf(scene: THREE.Group) {
     if (METAL.has(src.name)) reflectStudio(t as THREE.MeshPhysicalMaterial)
     m.material = m.name === 'ReaderScreen' && READER ? new THREE.MeshBasicMaterial({ map: READER.t, toneMapped: false })
       : m.name === 'ScannerGlass' && SCAN_WINDOW ? new THREE.MeshBasicMaterial({ map: SCAN_WINDOW.t, toneMapped: false })
-      : m.name === 'DeskCash0' ? spareNotesMat() : t
+      : t
     m.castShadow = !UNINKED.test(m.name)
     m.receiveShadow = true
   })
@@ -291,6 +292,15 @@ export function slide(closing: boolean) {
 /** (items 1403, 1589) the phone's ringing on the marble under the drawers: whichever's out pushed in (and locked, the key ring hung on its
  * hook again); asked every frame it rings, nothing done once it's so (nor while the ring's in the hand: item 1637) */
 export function shutDrawers() { wantDrawer(null) }
+/** (item 1978) a drawer's money before any's been put together for it: nothing drawn */
+const NO_MONEY = new THREE.MeshBasicMaterial({ visible: false })
+/** (item 1978, the owner's 「備用金(左-紙鈔)為5萬台幣、備用金(右-零錢)為1萬台幣」「每當切換幣值時它是會變動的」) what's in the stand's drawer `k` as the till has it counted
+ * (TILL_CASH.spare), in the currency shown: put together again only as it's changed, a trip's coins out of it or another currency picked (the money before left till
+ * the new one's file is here) */
+function fill(k: 0 | 1, m: THREE.Mesh) {
+  const set = cashNow(), held = k ? TILL_CASH.spare?.coins : TILL_CASH.spare?.notes
+  if (set && held?.cur === set.cur) dressCash(m, set, held, (s) => spareShape(s, k, held))
+}
 /** how far a drawer comes out at its fullest (the till's metres, along its own +z), and how near in it's taken as home for its bolt to go across */
 const DRAWER_OUT = 0.2, HOME_AT = 0.02
 /** the plug's turn locked: a quarter, lying (the model's made upright, open) */
@@ -301,8 +311,8 @@ const RATTLE_Z = 0.003, RATTLE_MS = 260
 const AT = new THREE.Vector3()
 
 /**
- * The walnut stand, live: its two drawers, both full of the shop's spare money (item 1399, till/spareCash: the left one notes in bundles, the
- * right one coins, each drawn only while its drawer's out at all), and both locked as the shop's left (item 1589). The one key that opens
+ * The walnut stand, live: its two drawers, both full of the shop's spare money (item 1399; item 1978, till/cashModel's spareShape: the left one notes in
+ * a tray, the right one coins in theirs, each drawn only while its drawer's out at all), and both locked as the shop's left (item 1589). The one key that opens
  * them both is on the owner's key ring on the stand's side (till/TillKeys): dragged there and touched to a drawer's lock (item 1637), it goes
  * in and turns it (the plug upright: open), and the drawer slides out toward the cashier; clicked, an open drawer slides back in, the key
  * turns it locked (the plug lying) and the ring goes back to its hook. A locked drawer clicked no longer sends for the key (item 1637): it's
@@ -335,7 +345,13 @@ export function TillMatLive({ editing }: { editing: () => boolean }) {
       for (const k of [0, 1]) {
         const d = m.getObjectByName(`DeskMatDrawer${k}`)!, lock = m.getObjectByName(`DeskMatLock${k}`)!
         // (its money beside it, moved with it, not in it: the drawer pointed at glows, and the money in it is still seen as it is, not washed out)
-        const money = k ? spareCoins() : m.getObjectByName('DeskCash0')!
+        // (item 1978: its tray and what's left in it, put together of the currency shown as it's pulled out (`fill`, below); the pointer goes through it
+        // to the drawer it's in)
+        const money = new THREE.Mesh(new THREE.BufferGeometry(), NO_MONEY)
+        money.name = `DeskCash${k}`
+        money.position.x = CASH_X[k]
+        money.raycast = NO_RAY
+        money.receiveShadow = true
         money.visible = false
         m.add(money)
         mergeByMaterial(d, (o) => /^DeskMatLock/.test(o.name))
@@ -354,7 +370,7 @@ export function TillMatLive({ editing }: { editing: () => boolean }) {
   const drawers = useMemo(() => [0, 1].map((k) => mat.getObjectByName(`DeskMatDrawer${k}`)!), [mat])
   const locks = useMemo(() => [0, 1].map((k) => mat.getObjectByName(`DeskMatLock${k}`)!), [mat])
   const plugs = useMemo(() => [0, 1].map((k) => mat.getObjectByName(`DeskMatPlug${k}`)!), [mat])
-  const cash = useMemo(() => [0, 1].map((k) => mat.getObjectByName(`DeskCash${k}`)!), [mat])
+  const cash = useMemo(() => [0, 1].map((k) => mat.getObjectByName(`DeskCash${k}`) as THREE.Mesh), [mat])
   // (both shut and locked and not pointed at, drawn as one: a draw a material, not six a drawer; pointed at, each its own, its glow on it)
   const home = useMemo(() => (mat.userData.home ??= homeCopy(mat, drawers.filter(Boolean))) as ReturnType<typeof homeCopy>, [mat, drawers])
   // (item 1589) the stand's box in its own frame, its drawers in (their pulls are its front): what the key's way goes round
@@ -431,7 +447,9 @@ export function TillMatLive({ editing }: { editing: () => boolean }) {
       drawers[k].position.z = at.current[k] * DRAWER_OUT + (rt < 1 ? RATTLE_Z * Math.abs(Math.sin(rt * 2 * Math.PI)) * (1 - rt) : 0)
       STAND.out[k] = at.current[k]
       cash[k].position.z = drawers[k].position.z
-      if (cash[k].visible !== at.current[k] > 0.002) cash[k].visible = at.current[k] > 0.002
+      const seen = at.current[k] > 0.002
+      if (seen) fill(k as 0 | 1, cash[k])
+      if (cash[k].visible !== seen) cash[k].visible = seen
     }
     // (item 1167: each drawer on its own, the one pulled or pointed at by itself, the other still in the copy)
     home.homeEach(drawerHome)
@@ -448,7 +466,7 @@ export function TillMatLive({ editing }: { editing: () => boolean }) {
     let lock = 0
     for (let p = o ?? null; p; p = p.parent) {
       if (locks.includes(p)) lock = 2
-      const k = Math.max(drawers.indexOf(p), cash.indexOf(p))
+      const k = Math.max(drawers.indexOf(p), cash.indexOf(p as THREE.Mesh))
       if (k >= 0) return k + lock
     }
     return -1
