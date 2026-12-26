@@ -357,8 +357,9 @@ let BAR_FRAME: THREE.Object3D | null = null
  * it, his belly's 8 cm either side of it in the doorway, his head 6 (firstGate's DOOR_SQUEEZE: held steady there) */
 const BOSS_LANE_OFF = 0.014
 /** (item 1364) the middle of the staff's doorway's clear width with its door slid open (its own units, along its +z: the panel slides that
- * way, dining/staffDoor's STAFF_SLIDE 0.69 of its STAFF_W 0.82, its last 0.13 left in the doorway; the frame's post at -STAFF_W / 2) */
-const DOOR_CLEAR = -(0.82 - 0.69) / 2
+ * way, dining/staffDoor's STAFF_SLIDE; the frame's post at -STAFF_W / 2 = -0.41; item 1968: on its rail on the floor it goes 0.82, its
+ * tail left at 0.37, 0.78 clear; 0.69 and 0.3 on the beam over it before) */
+const DOOR_CLEAR = (0.37 - 0.41) / 2
 export const BossBedWays = memo(function BossBedWays({ open, research }: { open: boolean; research: boolean }) {
   const ref = useRef<THREE.Group>(null)
   const scene = useThree((st) => st.scene)

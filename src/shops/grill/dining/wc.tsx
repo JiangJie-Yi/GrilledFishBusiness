@@ -1,5 +1,5 @@
 import { doorClick, LOCK_TEX, ToiletLive, WashstandLive, WcBin, WcBrush, WcDryer, WcMarks, WcOtohime, WcPads, WcPaper, WcRemote, WcTowelBox } from '@/shops/grill/rooms/Restroom'
-import { latchSound, slideDoorSound } from '@/shops/grill/sounds/restroomSound'
+import { latchSound, wheelDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -10,7 +10,7 @@ import { inkBoxes, inkModel } from '@/scene/render/inkHull'
 import { heard } from '@/scene/interact/sfx'
 import { useGLTF } from '@react-three/drei'
 import { SIGN_FONT } from '@/scene/props/signFont'
-import { tipOver, POINTER_HINT, TOILETS, WALL_OUT, WC_ROOM, WC_SLIDE, WC_W, BACK_TOP, ROOM_K } from '@/shops/grill/bar'
+import { tipOver, POINTER_HINT, TOILETS, WALL_OUT, WC_ROOM, WC_W, BACK_TOP, ROOM_K } from '@/shops/grill/bar'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -1168,8 +1168,23 @@ function WcRoom({ w, h, who, wing }: { w: number; h: number; who: 'm' | 'f'
   )
 }
 const WCDOOR_URL = import.meta.env.BASE_URL + 'models/wcDoor.glb'
-/** the toilets' doors (blender/wcdoor.py): the sliding panel, a waist-high board shoji in cedar, and the doorway's frame, in the room's toon
- * light; a fresh copy of either at each call (each door slides on its own) */
+/**
+ * (item 1968, the owner's 「滑輪統一改在地板，廁所也是，不用做的太明顯。」, his red box round the dark rail out over the wall past the staff's
+ * door) The staff's door and the toilets' one way now (blender/wcdoor.py): each stands on two little wheels in its foot on a rail in the
+ * floor, before the doorway's posts, its top in a shallow groove under the doorway's own head; nothing over the wall it slides along. Where
+ * they run, that script's RUN_X and FOOT_Y: the middle of a panel's thickness out from the wall's face (its back 7 mm before the posts'
+ * faces), and its foot over the floor
+ */
+export const DOOR_OUT = 0.081, DOOR_LIFT = 0.012
+/** how far a toilet's panel slides along its rail (wcdoor.py's WC_GO): its edge still 9 cm in over the doorway, as it was, so 0.73 of the way
+ * in is clear */
+const PANEL_SLIDE = 0.75
+/** the lock's little window: at the middle of its brass plate (wcdoor.py's WcLockPlate: how high, how far along from the panel's middle) */
+const LOCK_AT = [0.945 * ROOM_K, (WC_W + 0.04) / 2 - 0.08] as const
+/** the front of the doorway's head, out over the panels (wcdoor.py's WcHead) */
+const HEAD_OUT = 0.109
+/** the toilets' doors (blender/wcdoor.py): the sliding panel, a waist-high board shoji in cedar, the doorway's frame and the rail in the
+ * floor, in the room's toon light; a fresh copy of any of them at each call (each door slides on its own) */
 export function useWcDoor() {
   const gltf = useGLTF(WCDOOR_URL) as unknown as { scene: THREE.Group }
   return useMemo(() => {
@@ -1187,17 +1202,18 @@ export function useWcDoor() {
       return root
     }
     // (each its parts folded together by material: a panel slides as one, a frame never moves; a panel was fourteen draws, the frame four)
-    // (item 1815: the staff's its own wider panel and the rail it hangs from; a page kept over from before the model had them, the toilets' panel
-    // and no rail till it's opened again)
+    // (item 1815: the staff's its own wider panel; items 1815, 1968: the rail in the floor each runs on, the toilets' toward +z; a page kept over
+    // from before the model had them, the toilets' panel and no rail till it's opened again)
     const own = (name: string) => gltf.scene.getObjectByName(name)
     return { panel: () => mergeByMaterial(conv(gltf.scene.getObjectByName('WcDoorPanel')!.clone(true))), staffPanel: () => mergeByMaterial(conv((own('StaffDoorPanel') ?? own('WcDoorPanel')!).clone(true))),
-      staffRail: () => mergeByMaterial(conv(own('StaffDoorRail')?.clone(true) ?? new THREE.Group())), frame: () => mergeByMaterial(conv(gltf.scene.getObjectByName('WcDoorFrame')!.clone(true))) }
+      staffRail: () => mergeByMaterial(conv(own('StaffDoorRail')?.clone(true) ?? new THREE.Group())),
+      rail: () => mergeByMaterial(conv(own('WcDoorRail')?.clone(true) ?? new THREE.Group())), frame: () => mergeByMaterial(conv(gltf.scene.getObjectByName('WcDoorFrame')!.clone(true))) }
   }, [gltf])
 }
 useGLTF.preload(WCDOOR_URL)
 /**
  * A toilet's door itself: one whole sliding panel (blender/wcdoor.py), figured cedar below, washi on close-set kumiko above, the lock's little
- * brass plate and a sunk pull by its free edge. It slides aside into the wall when someone goes in or comes out, or when it's clicked (and
+ * brass plate and a sunk pull by its free edge. It slides aside over the wall when someone goes in or comes out, or when it's clicked (and
  * back again with another click).
  */
 function LockWindow({ who }: { who: 'm' | 'f' }) {
@@ -1207,7 +1223,7 @@ function LockWindow({ who }: { who: 'm' | 'f' }) {
     if (m.current && m.current.map !== want) { m.current.map = want; m.current.needsUpdate = true }
   })
   return (
-    <mesh position={[-0.0135, 0.02, WC_W / 2 - 0.09]} rotation-y={-Math.PI / 2}>
+    <mesh position={[-0.0135, ...LOCK_AT]} rotation-y={-Math.PI / 2}>
       <planeGeometry args={[0.07, 0.035]} />
       <meshBasicMaterial ref={m} map={LOCK_TEX.free} />
     </mesh>
@@ -1254,7 +1270,6 @@ const WC_GRID_TEX = (() => {
  * inside): how deep it is */
 const WC_GRID_NEAR = 0.45, WC_GRID_FAR = 1.05
 export function ToiletPanel({ who }: { who: 'm' | 'f' }) {
-  const H = WC_H
   const g = useRef<THREE.Group>(null)
   const door = useWcDoor()
   // (the men's slides off one way, the women's the other, away from each other)
@@ -1303,27 +1318,23 @@ export function ToiletPanel({ who }: { who: 'm' | 'f' }) {
     // (heard as it starts to move, opening or shutting, as loud as it's near (the owner's))
     if (want !== was.current) {
       was.current = want
-      if (g.current) slideDoorSound(want === 1, heard(g.current.getWorldPosition(doorAt)).near)
+      if (g.current) wheelDoorSound(want === 1, heard(g.current.getWorldPosition(doorAt)).near)
     }
     k.current += Math.sign(want - k.current) * Math.min(Math.abs(want - k.current), Math.min(dt, 0.1) * 1.8)
     if (k.current > 0.1) latched.current = false
     else if (k.current === 0 && d.inside > 0 && !latched.current && g.current) { latched.current = true; latchSound(g.current.getWorldPosition(doorAt)) }
-    // (first out of the doorway onto its track in front of the wall, clear of the frame's posts and the plaster, then along it, open (seen
-    // open: run into the wall it was gone, and the owner wanted it there); shutting, the other way about)
-    const ss = (a: number, b: number) => { const t = Math.min(1, Math.max(0, (k.current - a) / (b - a))); return t * t * (3 - 2 * t) }
-    if (g.current) {
-      g.current.position.x = -0.065 * ss(0, 0.25)
-      g.current.position.z = away * ss(0.2, 1) * WC_SLIDE
-    }
+    // (along its rail in the floor before the wall, open (seen open: run into the wall it was gone, and the owner wanted it there); shutting, back
+    // (item 1968: it stood in the doorway and came 6.5 cm out of it before it slid, as nothing on a rail can))
+    if (g.current) g.current.position.z = away * k.current * k.current * (3 - 2 * k.current) * PANEL_SLIDE
   })
   return (
     <>
       <group ref={g} onClick={(ev) => { ev.stopPropagation(); if (getEdit().on) return; doorClick(who, Math.max(0, 1 - ev.distance / 8)) }}
         {...tipOver('廁所門', '點一下開關（有人時會敲門）')}>
-        <group position={[-0.03, H / 2, 0]}>
+        <group position={[-DOOR_OUT, DOOR_LIFT, 0]}>
           {/* (item 1096: ROOM_K as high with the room, as wide; made so in blender/wcdoor.py since item 1131: drawn squashed to it, its
               round pull was an oval) */}
-          <primitive object={panel} position-y={-H / 2} />
+          <primitive object={panel} />
           {/* the lock's little window on its brass plate, over the pull: 使用中 in red while someone's in, 空き in blue */}
           <LockWindow who={who} />
         </group>
@@ -1389,7 +1400,7 @@ export function ToiletHit({ who }: { who: 'm' | 'f' }) {
       </mesh>
   )
 }
-/** the door noren's place: its cloth's plane (in front of the panel slid out onto its track, its face at -0.109), its top (up over the
+/** the door noren's place: its cloth's plane (in front of the panel on its rail, its face at -0.095, and of the doorway's head, HEAD_OUT), its top (up over the
  * head, WC_H to WC_H + 0.07), its rod's height (in front of the head's middle) and the slit between its panels */
 const NOREN_X = -0.138, NOREN_TOP = WC_H + 0.08 * ROOM_K, NOREN_SLIT = 0.008
 export function ToiletDoor({ who, wing }: { who: 'm' | 'f'
@@ -1397,7 +1408,7 @@ export function ToiletDoor({ who, wing }: { who: 'm' | 'f'
   wing?: number }) {
   const W = WC_W, H = WC_H
   const door = useWcDoor()
-  const frame = useMemo(() => door.frame(), [door])
+  const frame = useMemo(() => door.frame(), [door]), rail = useMemo(() => door.rail(), [door])
   // (the noren's two panels, each showing its half of the one picture: the slit between them cuts the crest in half)
   const noren = useMemo(() => [-1, 1].map((sd) => {
     const w = (WC_NOREN_W - NOREN_SLIT) / 2
@@ -1414,6 +1425,8 @@ export function ToiletDoor({ who, wing }: { who: 'm' | 'f'
       {/* (item 1096: ROOM_K as high with the room, as wide: the way through as wide for the people; made so in blender/wcdoor.py since
           item 1131, not squashed here) */}
       <primitive object={frame} />
+      {/* (item 1968: the rail in the floor its panel runs on, out the way it slides: the men's off to -z, the rail turned about its own line) */}
+      <group position-x={who === 'm' ? -2 * DOOR_OUT : 0} rotation-y={who === 'm' ? Math.PI : 0}><primitive object={rail} /></group>
       {/* (the sliding panel: ToiletPanel, not merged) and the little room behind it */}
       <WcRoom w={W} h={H} who={who} wing={wing} />
       {/* the noren, hung from its rod in front of the head: the rod on two little brackets off the head's face, just above the panel's
@@ -1432,7 +1445,8 @@ export function ToiletDoor({ who, wing }: { who: 'm' | 'f'
       </mesh>
       {[-1, 0, 1].map((k) => (
         <group key={k} position={[0, NOREN_TOP - 0.022, k * (WC_NOREN_W / 2 + 0.008)]}>
-          <mesh position={[(NOREN_X - 0.006 - 0.07) / 2, -0.016, 0]}><boxGeometry args={[-(NOREN_X - 0.006) - 0.07 + 0.012, 0.01, 0.016]} /><meshToonMaterial color="#3a2416" /></mesh>
+          {/* (from 6 mm into the head's face to 6 mm past the pole; the head further out since item 1968) */}
+          <mesh position={[(NOREN_X - 0.006 - HEAD_OUT) / 2, -0.016, 0]}><boxGeometry args={[-(NOREN_X - 0.006) - HEAD_OUT + 0.012, 0.01, 0.016]} /><meshToonMaterial color="#3a2416" /></mesh>
           <mesh position={[NOREN_X - 0.024, -0.004, 0]}><boxGeometry args={[0.008, 0.032, 0.016]} /><meshToonMaterial color="#3a2416" /></mesh>
         </group>
       ))}

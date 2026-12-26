@@ -804,7 +804,8 @@ export const tipOver = (title: string, hint: string, over: typeof handOver = han
   onPointerOver: (e: Parameters<typeof handOver.onPointerOver>[0]) => { over.onPointerOver(e); setTip({ title, hint }) },
   onPointerOut: (e: Parameters<typeof handOver.onPointerOut>[0]) => { over.onPointerOut(e); setTip(null) },
 })
-/** each toilet's door's width, and how far it slides open along the wall */
+/** each toilet's door's width, and how far one's reckoned to slide open where the toilets are set along the wall (toiletsOf); how far their panels
+ * run on their rails, dining/wc.tsx's PANEL_SLIDE (item 1968) */
 export const WC_W = 0.82
 export const WC_SLIDE = WC_W - 0.1
 /**
