@@ -7,7 +7,7 @@ import * as M from '@/data/marketText'
 import type { Spoken } from '@/data/commuteLines'
 import { DISHES } from '@/data/menu'
 import { money } from '@/data/currency'
-import { portionsOf, SPECIAL_FISH, specialItem, weightSaid, type SpecialId } from '@/data/specialFish'
+import { portionsOf, SPECIAL_FISH, specialItem, unitOf, weightSaid, type SpecialId } from '@/data/specialFish'
 import { putUp, takenDown } from '@/game/kitchen/daySpecial'
 import { asBought, needOf } from '@/game/money/economy'
 import { eatenSo, isFull, pagesOf, rubbed } from '@/game/play/fishRubbings'
@@ -65,7 +65,7 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
 
   useEffect(() => {
     // (said over his head, and in the log; `f` the fish it's about)
-    const speak = (pool: Spoken, fish?: string, weight = '') => sayStaff.current('owner', fish && fish in SPECIAL_FISH ? M.saidOf(pool, SPECIAL_FISH[fish as SpecialId].name, weight) : pool, SHOP.day)
+    const speak = (pool: Spoken, fish?: string, weight = '') => sayStaff.current('owner', fish && fish in SPECIAL_FISH ? M.saidOf(pool, SPECIAL_FISH[fish as SpecialId], weight) : pool, SHOP.day)
     const log = (text: string) => now.current.talk('stock', text)
     const wants = () => freshWants(now.current.menu.flatMap((e) => Object.keys(asBought(needOf(e)))), withOrders(stockRef.current), ON_ORDER.pace)
 
@@ -103,7 +103,7 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       book('fuel', PETROL, 'market')
       if (crate.paid) { book('bought', crate.paid); book('market', crate.paid) }
       if (goods) log(says.bought(goodsSaid(crate.goods, now.current.lang, 4), money(crate.paid - (rare?.price ?? 0)), money(picksSave(offer, picks))))
-      if (rare) log(says.rare(fishName(rare.id, now.current.lang), weightSaid(rare.kg), money(rare.price)))
+      if (rare) log(says.rare(fishName(rare.id, now.current.lang), weightSaid(rare.kg), money(rare.price), unitOf(rare.id)))
       if (!goods && !rare) log(says.none)
       SPECIAL.ask = null
       keeps({ misses: missesAfter(kept.misses, offer) })
@@ -122,7 +122,7 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       keeps({ box: boxed(fish, day), book: next })
       speak(M.HOME_RARE, fish.id, weightSaid(fish.kg))
       log(says.boxed(name))
-      if (print) log(print === 'new' ? says.print(name, pagesOf(next)) : says.bigger(name, weightSaid(fish.kg)))
+      if (print) log(print === 'new' ? says.print(name, pagesOf(next)) : says.bigger(name, weightSaid(fish.kg), unitOf(fish.id)))
       if (isFull(next) && !kept.flag) { keeps({ flag: true }); log(says.full); joySound() }
       SPECIAL.shows = !now.current.auto
       tellSpecial()
@@ -269,7 +269,7 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
     const { lang, talk } = now.current
     keeps({ box: emptyBox(), book: eatenSo(SPECIAL.kept.book, up.id, today(), 'special') })
     talk('stock', M.marketSays(lang).sold(SPECIAL_FISH[up.id].dish[lang]))
-    sayStaff.current('owner', M.saidOf(M.GONE_FAST, SPECIAL_FISH[up.id].name), SHOP.day)
+    sayStaff.current('owner', M.saidOf(M.GONE_FAST, SPECIAL_FISH[up.id]), SHOP.day)
     joySound()
   }, [stock, stockRef, sayStaff])
 }

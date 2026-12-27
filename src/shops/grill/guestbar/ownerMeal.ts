@@ -4,6 +4,7 @@
 // platter back to his table, and he to his fire. The figure of him is lanternRound's, his own hidden at his place (OWNER_OUT, his job 'meal'), as on his round to the wall fan (./fanRound); that
 // component asks this each frame. How far the meal's got: stock/specialNow; the things themselves: kitchen/mealNow, drawn by ./BarMeal.
 import * as THREE from 'three'
+import { SERVES } from '@/data/marketText'
 import type { SpecialId } from '@/data/specialFish'
 import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
 import { munch, bitten, emptyMouth } from '@/game/guests/chew'
@@ -13,7 +14,7 @@ import { BOSS_TURN, FIRST_GATE, turnPace } from '@/game/staff/firstGate'
 import { GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { setOffPace } from '@/game/staff/setOff'
 import { keep } from '@/game/system/hotKeep'
-import { OWNER_AT, SHOP } from '@/game/world/shopState'
+import { OWNER_AT, SHOP, STAFF_SAY } from '@/game/world/shopState'
 import { BOSS_BED, CAT_FEED, GRILL_SCALE, OWNER_GRILL, OWNER_OUT, bossAway, ownerAway, ownerReady, ownerWaited, type Seat } from '@/shops/grill/bar'
 import { cleared, MEAL, settingOf } from '@/shops/grill/kitchen/mealNow'
 import { gulpSound, tasteHeard } from '@/shops/grill/sounds/chewSound'
@@ -282,6 +283,7 @@ export function ownerMeal(o: THREE.Object3D, par: THREE.Object3D, dt: number, no
       plateClink(MEAL.plate.at)
       clear(o)
       if (m?.step === 'carry') mealOn('carry', 'eat', minutesNow())
+      if (r.crew && live) STAFF_SAY.say('owner', SERVES)
       next('wait')
       return true
     }

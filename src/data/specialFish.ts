@@ -12,6 +12,8 @@ export type SpecialFish = {
   id: SpecialId
   /** the fish; the dish it's sold as; and a line about it */
   name: Said3; dish: Said3; about: Said3
+  /** how one's counted in Chinese, not being a whole fish (尾) */
+  unit?: string
   /** the months (1..12) it's at the market, and that in words */
   months: readonly number[]; season: Said3
   /** what one weighs, the least and the most (kg), and the portions out of the least and the most */
@@ -36,7 +38,7 @@ export const SPECIAL_FISH: Readonly<Record<SpecialId, SpecialFish>> = {
     about: { zh: '銀得像刀，烤過鬆軟，入口就化', ja: '刀のような銀、焼けばふわりとほどける', en: 'Bright as a blade, it melts once grilled' },
     months: [7, 8, 9, 10, 11, 12], season: { zh: '七月到十二月', ja: '七月〜十二月', en: 'Jul–Dec' },
     kg: [0.8, 1.6], portions: [3, 5], price: yen(3800), cost: 0.45, dabs: ['salt'], time: 26, kcal: 260, odds: 1 },
-  Karasumi: { id: 'Karasumi', name: { zh: '烏魚子', ja: 'からすみ', en: 'Mullet Roe' },
+  Karasumi: { id: 'Karasumi', name: { zh: '烏魚子', ja: 'からすみ', en: 'Mullet Roe' }, unit: '副',
     dish: { zh: '炙烤烏魚子', ja: '炙りからすみ', en: 'Seared Mullet Roe' },
     about: { zh: '冬至前後的烏金，抹清酒炙到冒泡', ja: '冬至の頃の宝、酒を塗って軽く炙る', en: 'Winter’s gold, brushed with sake and seared' },
     months: [11, 12, 1, 2], season: { zh: '十一月到二月', ja: '十一月〜二月', en: 'Nov–Feb' },
@@ -51,7 +53,7 @@ export const SPECIAL_FISH: Readonly<Record<SpecialId, SpecialFish>> = {
     about: { zh: '帶鱗烤，鱗片一片片立起來，酥得像花', ja: 'うろこごと焼いて、松笠のように立たせる', en: 'Grilled in its scales till they stand up crisp' },
     months: [10, 11, 12, 1, 2, 3], season: { zh: '十月到三月', ja: '十月〜三月', en: 'Oct–Mar' },
     kg: [0.8, 1.8], portions: [3, 4], price: yen(5800), cost: 0.45, dabs: ['salt'], time: 30, kcal: 190, odds: 1 },
-  TunaKama: { id: 'TunaKama', name: { zh: '黑鮪魚下巴', ja: '本鮪のカマ', en: 'Bluefin Collar' },
+  TunaKama: { id: 'TunaKama', name: { zh: '黑鮪魚下巴', ja: '本鮪のカマ', en: 'Bluefin Collar' }, unit: '塊',
     dish: { zh: '鹽烤黑鮪魚下巴', ja: '本鮪カマの塩焼き', en: 'Salt-grilled Bluefin Collar' },
     about: { zh: '一尾只有兩塊，油花像和牛', ja: '一尾に二つだけ、霜降りの脂', en: 'Two to a fish, marbled like wagyu' },
     months: [5, 6, 7, 12, 1], season: { zh: '五到七月、十二到一月', ja: '五〜七月、十二〜一月', en: 'May–Jul, Dec–Jan' },
@@ -76,6 +78,8 @@ const ITEMS = new Map<string, SpecialItem>(SPECIAL_IDS.map((id) => {
   return [id, { id, name: f.name.zh, ja: f.name.ja, en: f.name.en, price: f.price, cost: yen(Math.round((f.price * f.cost) / yen(1))), kcal: f.kcal }] as const
 }))
 export const specialItem = (id: string) => ITEMS.get(id)
+/** how one of it's counted in Chinese */
+export const unitOf = (id: string) => SPECIAL_FISH[id as SpecialId]?.unit ?? '尾'
 /** those at the market in a month (1..12) */
 export const inSeason = (month: number): readonly SpecialId[] => SPECIAL_IDS.filter((id) => SPECIAL_FISH[id].months.includes(month))
 /** the portions there are in one that weighs so much */
