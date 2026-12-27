@@ -3300,9 +3300,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const kind = kindOf(id).kind, cap = dishCap(blessed, seated)
       // (item 1965: and sat at the bar, their fish first)
       const main = (parts: readonly { id: string }[]) => (seated ? mainPull(orders, parts) : 1)
-      const theirs = (e: { parts: readonly { id: string }[]; price: number }) => entryPull(e) * likes(kind, e.parts, e.price) * main(e.parts) * blessPull(blessed, e.price, seated), food = (x: string) => foodPull(x) * likes(kind, [{ id: x }]) * main([{ id: x }])
+      const theirs = (e: { parts: readonly { id: string }[]; price: number }) => entryPull(e) * likes(kind, e.parts, e.price) * main(e.parts), food = (x: string) => foodPull(x) * likes(kind, [{ id: x }]) * main([{ id: x }])
       // (item 1945: what they'd have had anyway, and on top of it the one more they're drawn to)
       const usual = seated ? appetite(id, want, cap) : Math.min(want, cap)
+      // (item 2027: and with Ebisu's blessing on the shop, the dearer the more they'd have it)
+      const drawn = (e: Parameters<typeof theirs>[0]) => theirs(e) * blessPull(blessed, e.price, seated)
       let lastPrice = 0
       if (pool) pickOrders(pool, dishesWith(usual, charmer), (e) => {
         // a dish (or a set) off the menu, made the way it's listed
@@ -3360,7 +3362,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         wants.current.splice(wants.current.length - e.parts.length, e.parts.length)
         return false
       // (item 1781: one sat in who read the menu board at the door on their way in, likelier to have what caught their eye there first)
-      }, Math.random, seated ? boardPicks<NonNullable<typeof entries>[number]>(id, orders, theirs, (e, d) => e.name === d.name) : theirs)
+      }, Math.random, seated ? boardPicks<NonNullable<typeof entries>[number]>(id, orders, drawn, (e, d) => e.name === d.name) : drawn)
       else pickOrders(itemIds.filter((x) => x in roast.times || x === 'MisoSoup' || (KITCHEN_IDS.has(x) && (seated || boxFor(x) === 'pulp'))), want, (pick) => {
         if (!sideAllowed(orders, [pick], seated) || (by && !boxed([pick]))) return false
         if (pick === 'MisoSoup' && !hasDish(orders)) return false
@@ -3845,6 +3847,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (g.takeout || g.cleared) continue
       let sum = 0
       for (const x of g.eaten) sum += x
+      FACE_IN.blessed = wasBlessed(g.since, now)
+      FACE_IN.glad = blessed
       FACE_IN.walkedOut = g.state === 'angry'
       FACE_IN.taste = g.eaten.length ? sum / g.eaten.length : null
       FACE_IN.waited = (g.firstAte ?? now) - g.since
@@ -3854,8 +3858,6 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       FACE_IN.sick = SICK.has(g.id)
       FACE_IN.toilet = WC_GRUMBLE.has(g.id)
       FACE_IN.smoke = smokeSatIn(g.id)
-      FACE_IN.blessed = wasBlessed(g.since, now)
-      FACE_IN.glad = blessed
       const f = faceOf(FACE_IN)
       if (f !== (g.face ?? null)) { g.face = f; faced = true }
     }
