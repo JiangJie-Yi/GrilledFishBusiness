@@ -109,12 +109,22 @@ feature('拉門走木料裡刻出來的溝（第 1968、2018 項）', () => {
         expect(end.max[1], who).toBeGreaterThan(sill.max[1] + 0.002); expect(end.max[1] - BOARDS, `${who} 橫木不突出`).toBeLessThan(0.02); expect(end.min[0], who).toBeLessThan(sill.min[0] - 0.001)
       }
     })
-    and('鴨居過了門洞再多一小段就收，拉到底時門的上緣還有兩成以上在溝裡', (w) => {
-      for (const [who, panel, rail, slide, way] of w.doors) {
-        const half = all(w.parts.get(panel), 2)[1], head = w.box(rail, 'Head') as Box, far = Math.max(head.min[2] * way, head.max[2] * way)
-        // (the owner's red box (item 1968), the bar over the wall past the staff's door; and the koi print by the men's, 0.60 on from its middle)
-        expect(far, who).toBeLessThan(0.59); expect((far - (slide - half)) / (2 * half), who).toBeGreaterThan(0.2)
+    and('員工門與女廁的鴨居跟敷居一樣長，盡頭也收在一塊橫木裡，拉到底整片門的上緣都在溝裡', (w) => {
+      for (const [who, panel, rail, slide, way] of w.doors.filter((d: unknown[]) => d[4] === 1)) {
+        const half = all(w.parts.get(panel), 2)[1], head = w.box(rail, 'Head') as Box, sill = w.box(rail, 'Sill') as Box, end = w.box(rail, 'HeadEnd') as Box, floor = w.box(rail, 'End') as Box
+        expect(head.max[2], who).toBeCloseTo(sill.max[2], 3); expect(head.max[2] - (slide * way + half), who).toBeGreaterThan(0)
+        expect(end.min[2], who).toBeCloseTo(floor.min[2], 3); expect(end.max[2], who).toBeCloseTo(floor.max[2], 3); expect(head.min[1] - end.min[1], `${who} 橫木往下`).toBeGreaterThan(0.002)
       }
+    })
+    and('那一段不碰牆上掛的：美人圖的掛繩、喇叭的架子', (w) => {
+      // (as measured in the shop, in the doorway's frame: the cord 0.006 out from the wall, 0.88 to 1.07 on; the bracket's foot 1.428 up)
+      const past = (cornersOf('public/models/wcDoor.glb', 'StaffDoorRailHead') as number[][]).filter((c) => c[2] > 0.6)
+      expect(Math.max(...past.map((c) => c[0]))).toBeLessThan(-0.008); expect(w.box('StaffDoorRail', 'HeadEnd').min[2]).toBeGreaterThan(1.08)
+      for (const n of ['Head', 'HeadEnd']) expect(1.428 - w.box('WcDoorRail', n).max[1], n).toBeGreaterThan(0.003)
+    })
+    but('男廁的鴨居過了門洞再多一小段就收：錦鯉版畫掛在那個高度；拉到底門的上緣還有兩成以上在溝裡', (w) => {
+      const [, panel, rail, slide] = w.doors[2], half = all(w.parts.get(panel), 2)[1], far = -w.box(rail, 'Head').min[2]
+      expect(far).toBeLessThan(0.59); expect((far - (slide - half)) / (2 * half)).toBeGreaterThan(0.2)
     })
     and('員工門關著時抵著一根柱子；兩間廁所的敷居、鴨居在中間接成一根', (w) => {
       const post = w.box('StaffDoorRail', 'Post') as Box, half = all(w.parts.get('StaffDoorPanel'), 2)[1]

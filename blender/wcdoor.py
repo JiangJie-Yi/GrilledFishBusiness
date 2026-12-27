@@ -9,13 +9,13 @@
 - "WcDoorFrame": the doorway's two posts, dark cedar, in the doorway's frame (its middle at z = 0, the wall's face at x = 0, the room toward -x).
 - "StaffDoorRail", "WcDoorRail" (the women's, sliding toward +z), "WcDoorRailM" (the men's, the other way round, toward -z): what each runs in,
   the panels' own light cedar, in the doorway's frame: the sill (敷居) in the floor, as long as the panel's run, ending in a piece across it, and the head
-  (鴨居) over the doorway, on 10 cm past its post; two grooves down each (doorrail.py), the panel in the outer. The staff's have a post at the shut
+  (鴨居) as long over it, ending the same way (the men's over the doorway alone, on 10 cm past its post); two grooves down each (doorrail.py), the panel in the outer. The staff's have a post at the shut
   end for the panel to meet (戸当り); the toilets' two pairs meet between their doorways, one timber to look at.
 
 (Item 2018, the owner's 「目前的拉門滑軌不太像」, with a photo of a real head from under, grooves cut down one timber and the door's top in its own:
 item 1968's strip, brass rail and stop on the floor, and the head over the doorway alone, are gone. The doorway's raised sill too, 15 mm over the
-boards: the sill's 8 runs through it. The head no further: over the wall it'd cross the koi print by the men's, hung at its height, and be again
-the bar over the beauty scroll the owner ringed in red (item 1968).)
+boards: the sill's 8 runs through it. The men's head no further: the koi print hangs at its height on that wall, from 0.60 on. The staff's goes on in
+front of the beauty scroll's cord, a gap of 3 mm behind it there; the women's under the loudspeaker's bracket, 4 mm.)
 
 (Item 1968, the owner's 「滑輪統一改在地板，廁所也是，不用做的太明顯。」, his red box round the dark rail out over the wall past the staff's door,
 over the beauty scroll: item 1815 had hung that door from it. All three doors one way since (下荷重のアウトセット引戸): they stand on the floor,
@@ -58,10 +58,12 @@ GROOVES = [(-0.0965, -0.0655), (-0.0575, -0.0315)]
 # through it); a panel's foot, down in its groove (dining/wc.tsx's DOOR_OUT, DOOR_LIFT); the head's height, its grooves' depth, a panel's top up in it
 BOARDS = 0.004
 SILL_Y, SILL_IN, FOOT_Y = BOARDS + 0.008, BOARDS + 0.0015, BOARDS + 0.003
-HEAD_H, GROOVE, UP = 0.042, 0.018, 0.014
+HEAD_H, GROOVE, UP = 0.036, 0.018, 0.014
 # how far a panel stops clear of the pieces at the two ends of its run, how wide the one across the sill's far end is, their faces 2 mm before the
-# timbers'; how far the head goes on past the doorway's post (角柄)
+# timbers'; how far the men's head goes on past the doorway's post (角柄)
 CLEAR, END_W, POST_X, HORN = 0.004, 0.026, TIMBER_X + 0.002, 0.10
+# where the staff's head stands off the wall, on from there: the beauty scroll's cord comes 6 mm out from it
+CORD_X = -0.009
 # how wide the toilets' panel is and the staff's (each side of the doorway 2 and 4 cm over its posts), and as tall as takes their tops into the groove
 DW, STAFF_W, DH = OW + 0.04, OW + 0.08, OH + UP - FOOT_Y
 # how far each slides (dining/wc.tsx's PANEL_SLIDE, dining/staffDoor.tsx's STAFF_SLIDE)
@@ -292,17 +294,25 @@ for o in fp:
 # =====================================================================
 # (item 2018) What each runs in: the sill, as long as its run, and the head over the doorway
 # =====================================================================
-def door_rail(root_name, half, go, post, mirror=False):
+def door_rail(root_name, half, go, post, mirror=False, head="long"):
     """a door's timbers: the panel `half` its width each side of the doorway's middle, sliding `go` toward +z (`mirror`: toward -z); `post` one at
-    its shut end for it to meet (戸当り), else they end midway to the next doorway, that one's a hair on from them"""
+    its shut end for it to meet (戸当り), else they end midway to the next doorway, that one's a hair on from them; `head` as
+    long as the sill ("long"), so too and off the wall past the doorway ("off"), or over the doorway alone ("short")"""
     m = -1 if mirror else 1
     z0, z1 = -half - CLEAR - 0.01 if post else -(OW / 2 + 0.0597), go + half + CLEAR
     rp = []
-    for nm, line, end, off in (("Sill", section(-TIMBER_X, 0.0015, GROOVES, SILL_Y, SILL_IN, 0.0, bevel=0.004, skin="lip"), z1 + 0.01, 0.05),
-                               ("Head", section(-TIMBER_X, 0.002, GROOVES, OH, OH + GROOVE, OH + HEAD_H, deep=True, whole=True, skin="lip"), OW / 2 + 0.06 + HORN, 0.13)):
+    horn, far = OW / 2 + 0.06 + HORN, z1 + 0.01
+
+    def over(back):
+        return section(-TIMBER_X, back, GROOVES, OH, OH + GROOVE, OH + HEAD_H, deep=True, whole=True, skin="lip")
+    # (each its lengths: outline, from, to, its two ends closed)
+    for nm, runs in (("Sill", [(section(-TIMBER_X, 0.0015, GROOVES, SILL_Y, SILL_IN, 0.0, bevel=0.004, skin="lip"), z0, far, (not post, False))]),
+                     ("Head", {"long": [(over(0.002), z0, far, (not post, False))], "short": [(over(0.002), z0, horn, (not post, True))],
+                               "off": [(over(0.002), z0, horn, (not post, True)), (over(CORD_X), horn, far, (False, False))]}[head])):
         bm = bmesh.new()
         uvl = bm.loops.layers.uv.new()
-        timber(bm, uvl, line, z0, end, lambda a, y, l: P(a, y, m * l), tile=TILE, off=off, caps=(not post, nm == "Head"))
+        for line, a, b, caps in runs:
+            timber(bm, uvl, line, a, b, lambda x, y, l: P(x, y, m * l), tile=TILE, caps=caps)
         me = bpy.data.meshes.new(root_name + nm)
         bm.to_mesh(me)
         bm.free()
@@ -310,12 +320,14 @@ def door_rail(root_name, half, go, post, mirror=False):
         bpy.context.collection.objects.link(o)
         o.data.materials.append(M["frame"])
         rp.append(o)
-    # (the piece across the sill's far end, its grooves run into it and the panel stopped by it)
-    ends = [("End", z1, z1 + END_W, SILL_Y + 0.006, 0)]
+    # (the piece across the sill's far end, its grooves run into it and the panel stopped by it; and the long head's, down as far past its face)
+    ends = [("End", z1, z1 + END_W, 0.0, SILL_Y + 0.006, 0)]
+    if head != "short":
+        ends.append(("HeadEnd", z1, z1 + END_W, OH - 0.006, OH + HEAD_H - 0.0015, 0))
     if post:
-        ends.append(("Post", -(OW / 2 + 0.072), -half - CLEAR, OH + HEAD_H + 0.002, 1))
-    for nm, a, b, top, up in ends:
-        beam(root_name + nm, (-POST_X, 0.001), (0.0, top), (min(m * a, m * b), max(m * a, m * b)), M["frame"], rp, sheet="lip", along=up)
+        ends.append(("Post", -(OW / 2 + 0.072), -half - CLEAR, 0.0, OH + HEAD_H + 0.002, 1))
+    for nm, a, b, foot, top, up in ends:
+        beam(root_name + nm, (-POST_X, 0.001), (foot, top), (min(m * a, m * b), max(m * a, m * b)), M["frame"], rp, sheet="lip", along=up)
     r = bpy.data.objects.new(root_name, None)
     bpy.context.collection.objects.link(r)
     for o in rp:
@@ -325,7 +337,8 @@ def door_rail(root_name, half, go, post, mirror=False):
     return rp, r
 
 
-rails = [door_rail("StaffDoorRail", STAFF_W / 2, STAFF_GO, True), door_rail("WcDoorRail", DW / 2, WC_GO, False), door_rail("WcDoorRailM", DW / 2, WC_GO, False, mirror=True)]
+rails = [door_rail("StaffDoorRail", STAFF_W / 2, STAFF_GO, True, head="off"), door_rail("WcDoorRail", DW / 2, WC_GO, False),
+         door_rail("WcDoorRailM", DW / 2, WC_GO, False, mirror=True, head="short")]
 
 if PREVIEW:
     cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))

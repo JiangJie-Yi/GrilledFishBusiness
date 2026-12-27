@@ -1181,7 +1181,7 @@ const WCDOOR_URL = import.meta.env.BASE_URL + 'models/wcDoor.glb'
  * (item 1968, the owner's 「滑輪統一改在地板，廁所也是，不用做的太明顯。」, his red box round the dark rail out over the wall past the staff's
  * door) The staff's door and the toilets' one way (blender/wcdoor.py), before the doorway's posts. (Item 2018, the owner's 「目前的拉門滑軌不太像」,
  * with a photo of a real one's head from under: the strip and the brass rail they ran on in the floor are gone. A sill (敷居) let into the boards and
- * a head (鴨居) over it now, two grooves cut down each, as long as the run and ending in a post either end; the panel's foot and top in the outer
+ * a head (鴨居) over it now, two grooves cut down each, as long as the run (the men's head short of the koi print by it); the panel's foot and top in the outer
  * two.) Where they run, that script's RUN_X and FOOT_Y: the middle of a panel's thickness out from the wall's face (its back 7 mm before the
  * posts' faces), and its foot, down in the sill's groove, over the floor
  */
