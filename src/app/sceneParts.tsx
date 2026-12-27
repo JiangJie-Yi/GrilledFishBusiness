@@ -14,6 +14,7 @@ import { OVERVIEW_TARGET } from '@/app/camera'
 import { CASTER_R, SUN_MAP, SUN_ROOM, WINDOW_SWINGS, setIndoorBox, setIndoorOccluder, setIndoorWindow, setIndoorWindowOpen, sunLeavesOutMesh } from '@/scene/render/indoorSun'
 import { BLIND, ROUND_AIR } from '@/shops/grill/dining/roundWindow'
 import { DOOR_OPEN, FACADE_DROP } from '@/shops/grill/guestbar/shopFront'
+import { BACK_LEAF } from '@/shops/grill/guestbar/yardPlace'
 import { OUT_NOW, asDrawn } from '@/scene/render/worldMerge'
 import { DORM_AT } from '@/shops/grill/rooms/DormRoom'
 import { GRILL_COUNTERS } from '@/shops/grill/bar'
@@ -90,7 +91,11 @@ const SHOP_WINDOWS: { at: THREE.Vector3Tuple; out: THREE.Vector3Tuple; reach: nu
   { at: [1.05, 0.95, 3.64], out: [0, 0, 1], reach: 3.2, gain: 1, spill: { at: [1.05, 0.25, 3.05], r: 0.8 } },
   { at: [-0.32, 0.35, 3.54], out: [0, 0, 1], reach: 1.3, gain: 0.5 },
   { at: [-2.24, 1.34, -5.6], out: [0, 0, -1], reach: 1.6, gain: 0.85 },
+  // (item 1976: the stock room's back door out to the yard: its frosted panes let a little of the sky's light in, open all of it)
+  { at: [-3.535, 0.75, -5.7], out: [0, 0, -1], reach: 1.5, gain: 0.3 },
 ]
+/** (item 1976) the back door's place among them; how much it lets in shut and wide open */
+const BACK_WINDOW = SHOP_WINDOWS.length - 1, BACK_SHUT = 0.3, BACK_OPENED = 0.9
 /**
  * (item 1250, the owner's 「開窗的時候，這一圈應該會明顯亮一點，你可以參考一些漫反射AO原理」; item 1255, 「門打開時，應會有很明顯的光源近來」)
  * What keeps the round window's light and the door's off what's behind them (scene/render/indoorSun's occluders, in the room floor's frame
@@ -156,6 +161,7 @@ export const IndoorSun = memo(function IndoorSun() {
       ROUND_FILL * (1 - 0.75 * BLIND.cover) * (ROUND_FILL_SHUT + (1 - ROUND_FILL_SHUT) * k))
     const d = DOOR_OPEN.k
     setIndoorWindowOpen(1, DOOR_SHUT + (DOOR_OPENED - DOOR_SHUT) * d, DOOR_FILL * (DOOR_FILL_SHUT + (1 - DOOR_FILL_SHUT) * d))
+    setIndoorWindowOpen(BACK_WINDOW, BACK_SHUT + (BACK_OPENED - BACK_SHUT) * BACK_LEAF.k, 0)
     // (item 1255: the till's counter as it stands (it can be moved), its box in the room's frame: looked for once a second till it's found,
     // then measured again every few seconds; its default box till then)
     const t = till.current, now = clock.elapsedTime
@@ -441,7 +447,7 @@ export function ViewMarkers({ lang, onPick }: { lang: Lang; onPick: (v: ViewId) 
         return (
           <Html key={v.id} position={at} center zIndexRange={zr(40, 0)}>
             <button type="button" className="view-pin" onClick={(e) => { e.stopPropagation(); onPick(v.id) }}>
-              <i>{i + 1}</i>
+              <i>{viewKey(i)}</i>
               <span><b>{viewName(v, lang)}</b>{v.about[lang]}</span>
             </button>
           </Html>

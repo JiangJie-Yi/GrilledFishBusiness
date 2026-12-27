@@ -1,4 +1,4 @@
-import { memo, Suspense, useEffect, useMemo, useRef } from 'react'
+import { memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -6,16 +6,23 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { StaticBatch, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { FloorPiece } from '@/scene/props/FloorPiece'
 import { inkModel } from '@/scene/render/inkHull'
-import { WC_W, WC_ROOM, roomEnd, kitchenOf, kitchenGatesOf, FLOOR_FAR, FLOOR_NEAR, GENKAN, storeOf, STORE, toiletsOf, roomOf, RICE_MAT, WALL_OUT, farOf, doorAt, DOOR_LANE, type Counter } from '@/shops/grill/bar'
-import { WC_BACK_LINE } from '@/shops/grill/dining/wc'
+import { WC_W, WC_ROOM, roomEnd, kitchenOf, kitchenGatesOf, FLOOR_FAR, FLOOR_NEAR, GENKAN, storeOf, STORE, toiletsOf, roomOf, RICE_MAT, WALL_OUT, BACK_TOP, farOf, doorAt, DOOR_LANE, type Counter } from '@/shops/grill/bar'
+import { WC_BACK_LINE, WC_CAP } from '@/shops/grill/dining/wc'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { setShell } from '@/shops/grill/edit'
 import { drainSpot, outlineOf, plinthPlan, runAt, type PlinthPlan, type Rect, type Run } from '@/game/world/groundLayout'
 import { normalFromHeight } from '@/scene/render/normalFromHeight'
 import type { WallFace } from '@/game/world/stoneWall'
 import { seigaiha } from '@/scene/props/edoPatterns'
-import { GROUND_WET, STREET_PLAN, ShopGround, streetGround } from './ground'
+import { GROUND_WET, STREET_PLAN, ShopGround, streetGround, type GroundMore } from './ground'
 import { EARTH_Y, GRAVEL_Y } from './fixedSizes'
+import { ROAD_FROM, ROAD_Y, SLAB_Y, backWay, yardPlan } from '@/game/world/yard'
+import { YARD_PLACE } from './yardPlace'
+import { Paving } from './paving'
+import { Backyard, FrontGarden, yardFeet } from './backyard'
+import { YardLamp } from './yardLamp'
+import { FloodPool } from './floodPool'
+import { FOOD_DRUM } from './foodDrum'
 import { GUTTER, GUTTER_CLEAR, ShopGutter } from './drain'
 import { RECYCLE_CART, RecycleCart } from './recycleCart'
 import { DUMPSTER, Dumpster } from './dumpster'
@@ -24,7 +31,7 @@ import { StrayCat, type CatBed, type CatStone } from './strayCat'
 import { CatFight } from './catFight'
 import { METER_K, WaterMeter } from '@/shops/grill/decor/meters'
 import { dryWays, type CatFront, type CatSteps, type CatStreet } from '@/game/world/strayCats'
-import { lidAt } from '@/game/world/catPlay'
+import { yardStreet } from '@/game/world/yardCats'
 import { plinthWall, type WallAtlas, type WallPiece } from './castleWall'
 
 /**
@@ -742,22 +749,51 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     // deep at METER_K, the lid's lean 5 cm more behind): 3 cm clear of the curb, the tufts kept off it)
     const along = run.b[0] > run.a[0] ? -1 : 1
     const meter: [number, number, number] = [run.b[0] + along * 0.6, EARTH_Y, run.a[1] - out - 0.03 - 0.17]
-    return { run, meter, keep: [[run.a[0] - 0.01, run.a[1] - out, run.b[0] + 0.01, run.a[1] + 0.01], [meter[0] - 0.22, meter[2] - 0.17, meter[0] + 0.22, meter[2] + 0.2]] as Rect[] }
+    return { run, meter, line: run.a[1] - out, keep: [[run.a[0] - 0.01, run.a[1] - out, run.b[0] + 0.01, run.a[1] + 0.01], [meter[0] - 0.22, meter[2] - 0.17, meter[0] + 0.22, meter[2] + 0.2]] as Rect[] }
   }, [back, bump, plinth])
+  // (item 1976, the owner's 「將垃圾桶往後院移動，所以門前與門後的深度須拉高，並在後院追加路燈，路燈電費不算本店，晚上會自動亮。」) the ground out to its
+  // new edges, and the yard behind laid out from the building's own lines (game/world/yard): the stock room's back door and its steps, the slab, the
+  // bins in a row with their backs to the house, the low wall along the lane, the street lamp
+  const ground = useMemo(() => streetGround(footprint, PLINTH_OUT, [-gl, -l0], a1), [footprint, gl, l0, a1])
+  const yard = useMemo(() => {
+    if (!back || !bump || !gutter) return null
+    const c1 = counters[1]
+    const face = c1.at.clone().addScaledVector(c1.lay.clone().normalize(), farOf(c1)).sub(c.at).dot(c.along.clone().normalize())
+    const plan = yardPlan({ stock: [-bump.ly[1], -bump.ly[0]], stockBack: bump.al[0], wall: face - STORE.deep, back: back.al[0], plinthOut: PLINTH_OUT, right: Math.max(gutter.run.a[0], gutter.run.b[0]) },
+      { dumpster: DUMPSTER, cart: RECYCLE_CART, drum: FOOD_DRUM }, gutter.keep[1], gutter.line)
+    return { plan, feet: yardFeet(plan) }
+  }, [back, bump, gutter, counters, c])
+  // (where the yard is, for the stock keeper's round, the rain, the cats)
+  useLayoutEffect(() => {
+    YARD_PLACE.plan = yard?.plan ?? null; YARD_PLACE.ground = ground.all
+    return () => { YARD_PLACE.plan = null; YARD_PLACE.ground = null }
+  }, [yard, ground])
+  /** where the road before the shop starts */
+  const roadFrom = ground.bed[3] + STREET_PLAN.curbW + ROAD_FROM
+  // (what grows and where the rain stands out there: weeds about the lamp's pole, along the slab's end and by the stones at the front; puddles on the
+  // slab before the bins, by the wall's foot and before the pots, and on the road by its gutter)
+  const more = useMemo<GroundMore>(() => {
+    const p = yard?.plan
+    if (!p) return { tufts: [], puddles: [] }
+    const [lx, lz] = p.lamp.pole, left = p.slab[0][0], right = Math.max(...p.slab.map((r) => r[2])), g = ground.bed
+    return {
+      tufts: [[lx - 0.1, lz + 0.08, 4, 1.15], [lx + 0.04, lz - 0.15, 3, 0.9], [left - 0.12, -6.3, 3, 1], [left - 0.09, -5.72, 4, 1.1], [right + 0.12, -6.85, 4, 1.05],
+        [right + 0.16, -6.2, 3, 0.85], [right + 0.13, -5.62, 4, 1.1]],
+      puddles: [{ x: -2.62, z: -6.6, r: 0.12, turn: 0.12, long: 1.9, y: SLAB_Y }, { x: 0.42, z: -6.52, r: 0.105, turn: 0.5, long: 1.7, y: SLAB_Y }, { x: -1.3, z: p.wall.z[1] + 0.13, r: 0.07, turn: 0.04, long: 2.1, y: SLAB_Y },
+        { x: g[0] + 1.35, z: roadFrom + 0.17, r: 0.085, turn: 0.03, long: 2.4, y: ROAD_Y }, { x: 1.05, z: roadFrom + 0.52, r: 0.12, turn: -0.2, long: 1.8, y: ROAD_Y }],
+    }
+  }, [yard, ground, roadFrom])
   // (the recycling cart (item 853, the owner's 「這邊增加子母回收車」, a red box on the front gravel's end at the building's corner under the
-  // sake; its three bins wheelie bins since item 1114, our own since item 1125): on the gravel there, its end 6 cm in from the gravel's end (ShopGround's
-  // apron: the building's front corner less the plinth's reach), its back (the wheels') 2 cm off the plinth's foot, its fronts out to the street)
-  // (item 1162, the owner's: the dumpster in the bins' place at the corner (its end 6 cm in from the gravel's end, its back 2 cm off the
-  // plinth's foot, as theirs were), the bins beside it toward the door, 8 cm on)
+  // sake; its three bins wheelie bins since item 1114, our own since item 1125) and the dumpster (item 1162) stood on the gravel there, their backs to the
+  // plinth's foot; item 1976: in the yard behind, their backs to the house and their fronts to the lane, turned round. The editor's Movable sizes a
+  // piece about the middle of its foot (DUMPSTER.mid), not its model's origin: it's put that much off for the origin to land where the plan has it)
   const { cartAt, dumpAt } = useMemo(() => {
-    const atFront = footprint.filter((r) => Math.abs(r[3] - a1) < 0.05)
-    const corner = Math.min(...(atFront.length ? atFront : footprint).map((r) => r[0])) - PLINTH_OUT
-    const d = DUMPSTER, k = RECYCLE_CART
-    const dumpAt: [number, number, number] = [corner + 0.06 - d.x[0] * d.scale, GRAVEL_Y, a1 + PLINTH_OUT + 0.02 - d.z[0] * d.scale]
-    const next = corner + 0.06 + (d.x[1] - d.x[0]) * d.scale + 0.08
-    const cartAt: [number, number, number] = [next - k.x[0] * k.scale, GRAVEL_Y, a1 + PLINTH_OUT + 0.02 - k.z[0] * k.scale]
+    const p = yard?.plan, k = RECYCLE_CART, d = DUMPSTER
+    if (!p) return { cartAt: null, dumpAt: null }
+    const cartAt: [number, number, number] = [p.cart[0], SLAB_Y, p.cart[1] + (1 - k.scale) * (k.z[0] + k.z[1]) / 2]
+    const dumpAt: [number, number, number] = [p.dumpster[0] + (1 - d.scale) * d.mid[0], SLAB_Y, p.dumpster[1] + (1 - d.scale) * d.mid[1]]
     return { cartAt, dumpAt }
-  }, [footprint, a1])
+  }, [yard])
   // (item 1192: the street as a stray cat walks it, from the ground's own lines (guestbar/ground's ShopGround): along the middle of the strip
   // of earth past the bed's curb, round the earth's rounded corners onto its strips along the building's sides (clear of its plinth, its
   // edge and the door's bamboo's pot), 1.3 back along them (a metre till item 1816's box stood by the door's end one: a cat's all there before it); the doorway it crosses; the dumpster's stretch, and where it stands to
@@ -779,23 +815,22 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   // (item 1548: the bed and the earth's square as the ground lays them (guestbar/ground's streetGround): the bed on past the door's bamboo's
   // pot, the pot on the gravel; the earth as far past the curb or the plinth on every side. The side strip's line on the pot's side kept
   // past the bed's curb at that end (it was past the pot, standing on the earth there))
+  // (item 1976: the bins in the yard behind now: what a cat comes by to sniff at in this corner is the stones and the nandina there (`sniffZ`: its forepaws out past where
+  // the ground's eased up to the curb's top (CURB_EASE): 0.1 out, one on that, the other three stood 2 cm up in the air); its lids to jump up onto are on the yard's own
+  // street (catYard: game/world/yardCats))
   const { catStreet, catStone, catBed } = useMemo(() => {
-    const P = STREET_PLAN, d = DUMPSTER
-    const { bed: gravel, sq } = streetGround(footprint, PLINTH_OUT, [-gl, -l0], a1)
+    const P = STREET_PLAN
+    const { bed: gravel, sq } = ground
     const curbZ = gravel[3] + P.curbW, edgeZ = sq[3]
     const x0 = sq[0], x1 = sq[2]
-    const dumpX0 = dumpAt[0] + d.x[0] * d.scale, dumpX1 = dumpAt[0] + d.x[1] * d.scale, dumpFront = dumpAt[2] + d.z[1] * d.scale
-    // (item 1367: and the dumpster's lids, as it jumps up onto them, where its model's really drawn: the editor's Movable sizes a piece about
-    // the middle of its foot (DUMPSTER.mid), not about the model's origin, so the origin lands (1 - scale) of the way from dumpAt toward it.
-    // Its hinges measured (tests/e2e/_cat1367perch.mjs) 0.021 further out from the building than dumpAt with the model's own lids put them)
-    const drawn = [dumpAt[0] + (1 - d.scale) * d.mid[0], dumpAt[1], dumpAt[2] + (1 - d.scale) * d.mid[1]] as const
     const street: CatStreet = { laneZ: (curbZ + edgeZ) / 2, curbZ, sideX: [x0 + 0.13, Math.max(x1 - 0.13, gravel[2] + P.curbW + 0.07)], backZ: a1 - 1.3, round: 0.2,
-      door: [-gl, -l0], bins: [dumpX0, dumpX1], sniffZ: Math.max(curbZ + 0.1, dumpFront + 0.19),
-      lid: lidAt(d.lid, drawn, d.scale), front: a1, doorWay: doorAt(counters, DOOR_LANE.x, 0).sub(c.at).dot(new THREE.Vector3(c.along.z, 0, -c.along.x).normalize()) }
-    const { gTop, rise } = genkanLevels(D, baseDrop), k = RECYCLE_CART
+      door: [-gl, -l0], bins: [gravel[0] + 0.1, gravel[0] + 0.85], sniffZ: curbZ + 0.14,
+      lid: null, front: a1, doorWay: doorAt(counters, DOOR_LANE.x, 0).sub(c.at).dot(new THREE.Vector3(c.along.z, 0, -c.along.x).normalize()) }
+    const { gTop, rise } = genkanLevels(D, baseDrop)
     const steps: CatSteps = { x: [-gl + 0.002, -l0 - 0.002], back: a1 + 0.0135, mid: a1 + STEP_GO, foot: a1 + 2 * STEP_GO,
       top: [gTop - rise, gTop - 2 * rise], ground: GRAVEL_Y }
-    const front: CatFront = { wall: a1 + PLINTH_OUT, from: cartAt[0] + k.x[1] * k.scale + 0.12,
+    // (`from`: as far along as it was past the recycling bins' end when they stood there)
+    const front: CatFront = { wall: a1 + PLINTH_OUT, from: -gl - 2.62,
       board: { x: -gl - 0.8876, z: a1 + 0.4565, turn: 0.35, feet: [0.219, 0.216], foot: 0.022 },
       lantern: { x: [-gl - 0.375, -gl - 0.046], z: [a1 + 0.1355, a1 + 0.4645] }, pot: { x: [-l0 + 0.118, -l0 + 0.365], z: [a1 + 0.05, a1 + 0.343] } }
     street.steps = steps
@@ -805,7 +840,10 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     // the bamboo's pot)
     const bed: CatBed = { x: [gravel[0], gravel[2]], z0: curbZ - P.curbW, z1: curbZ, curb: P.curbTop, gravel: GRAVEL_Y }
     return { catStreet: street, catStone: stone, catBed: bed }
-  }, [footprint, a1, gl, l0, dumpAt, cartAt, D, baseDrop, counters, c])
+  }, [ground, a1, gl, l0, D, baseDrop, counters, c])
+  /** (item 1976) the yard as the cats go through it: in by the same strips of earth along the building's two ends */
+  const catYard = useMemo(() => (yard ? yardStreet(yard.plan, { sides: catStreet.sideX, all: ground.all, meter: gutter?.keep[1] ?? null, lids: DUMPSTER.lid, scale: DUMPSTER.scale,
+    earth: EARTH_Y }) : null), [yard, catStreet, ground, gutter])
   // (item 1786, the owner's 「放門口旁，偶爾小貓會進去玩耍」: the cardboard box; item 1816, his 「紙箱移到這位置」, his arrow from the gravel before
   // the bamboo's pot round to the earth on the pot's right: up against the foot of the building's side wall, just behind the end of the gravel's
   // curb, its front out over the side's earth. Measured in this frame (tests/e2e/_box1816.mjs): the side's plinth's foot at x 1.757, the
@@ -813,6 +851,11 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   // flap toward the street 5 cm behind the curb's end. Out in the open: no cat goes to it in the rain (game/world/catBox))
   const catBoxAt = useMemo<[number, number, number]>(() => [-l0 + 0.293, EARTH_Y + 0.002, a1 - 0.276], [l0, a1])
   const catBoxBare = useMemo<[number, number, number, number]>(() => [-l0 + 0.1, a1 - 0.64, -l0 + 0.64, a1 - 0.02], [l0, a1])
+  /** (item 1976) where no tuft grows: under the box, the yard's concrete, the lamp's pole */
+  const bare = useMemo<Rect[]>(() => [catBoxBare, ...(yard ? [...yard.plan.slab.map((r) => [r[0] - 0.03, r[1] - 0.03, r[2] + 0.03, r[3] + 0.03] as Rect),
+    [yard.plan.lamp.pole[0] - 0.08, yard.plan.lamp.pole[1] - 0.08, yard.plan.lamp.pole[0] + 0.08, yard.plan.lamp.pole[1] + 0.08] as Rect] : [])], [catBoxBare, yard])
+  /** (item 1976) the toilets' back wall's stretch along the house, for the lamp's light to be kept out of them */
+  const lampShade = useMemo<[number, number]>(() => [bump ? -bump.ly[0] : -L1, -L0], [bump, L0, L1])
   const catEave = useMemo(() => ({ x: [-gl - 0.18, -l0 + 0.17] as const, z: a1 + 0.654 }), [gl, l0, a1])
   // (the kitchen's cut out of the boards: it lies lower, KitchenPit)
   const piece = (al: [number, number], ly: [number, number], k: string) => minus(al, ly, kitchen).map(([a, l], i) => (
@@ -849,7 +892,20 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       </StaticBatch>
       {/* (the ground it stands on: its gravel bed before the door, curb, stepping stones, tufts and the earth round it (items 708, 725, 726,
           741)) */}
-      <ShopGround building={footprint} plinth={plinth} plinthOut={PLINTH_OUT} door={[-gl, -l0]} front={a1} stepsFoot={a1 + 2 * STEP_GO} keep={gutter?.keep} bare={catBoxBare} />
+      <ShopGround building={footprint} plinth={plinth} plinthOut={PLINTH_OUT} door={[-gl, -l0]} front={a1} stepsFoot={a1 + 2 * STEP_GO} keep={gutter?.keep} bare={bare} more={more} />
+      {/* (item 1976: the road before the shop, the back lane and the yard's concrete; the yard's own things, its street lamp; the front's corner planted
+          where the bins stood, and the floodlight's pool on the ground there) */}
+      {/* (what the back yard's view looks at (data/views), its front out to the lane) */}
+      {yard && <group name="look-yard" position={[-1.3, 0, -6.1]} rotation-y={Math.PI} />}
+      {/* (the back door as a way out into the rain: game/world/yard's backWay, for the stock keeper's umbrella) */}
+      {yard && <group name="look-back-door" position={[backWay(yard.plan).x, 0, backWay(yard.plan).z]} rotation-y={Math.PI} />}
+      {yard && <Paving all={ground.all} round={STREET_PLAN.earthRound} from={roadFrom} plan={yard.plan} more={yard.feet} />}
+      {yard && back && <Suspense fallback={null}>
+        <Backyard plan={yard.plan} />
+        <YardLamp plan={yard.plan} back={back.al[0]} ends={lampShade} top={BACK_TOP - WC_CAP} />
+        <FrontGarden left={ground.bed[0]} foot={a1 + PLINTH_OUT} />
+      </Suspense>}
+      <FloodPool x={ground.bed[0]} road={roadFrom} edge={ground.all[3]} />
       {/* (the gutter along the back: its pebbles and its curb (item 959; the toilets' drain of item 755 there before)) */}
       {gutter && <Movable id="gutter" label="排水溝" ground={EARTH_Y}>
         <ShopGutter a={gutter.run.a[0]} b={gutter.run.b[0]} z={gutter.run.a[1]} capA={gutter.run.convexA} capB={gutter.run.convexB} />
@@ -859,20 +915,20 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       </Movable>}
       {/* (the rush mat under the rice by the sake (item 717)) */}
       <Movable id="ricemat" label="草蓆" ground={0}><RiceMat slid={c.slid ?? 0} /></Movable>
-      {/* (the recycling bins on the gravel at the corner under the sake: item 853's cart, wheelie bins for it since item 1114 (ours since 1125)) */}
-      <Movable id="recyclecart" label="分類回收桶" ground={GRAVEL_Y} baseScale={RECYCLE_CART.scale}>
-        <group position={cartAt}><RecycleCart /></group>
-      </Movable>
-      {/* (item 1162: the dumpster at the corner, in the bins' old place; a 子母車's container since item 1182) */}
-      <Movable id="dumpster" label="子母垃圾桶" ground={GRAVEL_Y} baseScale={DUMPSTER.scale}>
-        <group position={dumpAt}><Dumpster /></group>
-      </Movable>
+      {/* (the recycling bins: item 853's cart, wheelie bins for it since item 1114 (ours since 1125); in the yard behind since item 1976) */}
+      {cartAt && <Movable id="recyclecart" label="分類回收桶" ground={SLAB_Y} baseScale={RECYCLE_CART.scale}>
+        <group position={cartAt} rotation-y={Math.PI}><RecycleCart /></group>
+      </Movable>}
+      {/* (item 1162: the dumpster; a 子母車's container since item 1182; in the yard behind since item 1976, the first from the back door's steps) */}
+      {dumpAt && <Movable id="dumpster" label="子母垃圾桶" ground={SLAB_Y} baseScale={DUMPSTER.scale}>
+        <group position={dumpAt} rotation-y={Math.PI}><Dumpster /></group>
+      </Movable>}
       {/* (item 1786: the cardboard box by the steps, a stray kitten's to play in now and then) */}
       <Movable id="catbox" label="紙箱" ground={EARTH_Y}>
         <group position={catBoxAt} rotation-y={Math.PI / 2}><CatBox eave={catEave} /></group>
       </Movable>
-      {/* (item 1192: now and then a stray cat by on the street before the shop) */}
-      <StrayCat street={catStreet} ground={EARTH_Y} stone={catStone} bed={catBed} />
+      {/* (item 1192: now and then a stray cat by on the street before the shop; item 1976: or through the yard behind) */}
+      <StrayCat street={catStreet} yard={catYard} ground={EARTH_Y} stone={catStone} bed={catBed} />
       {/* (item 1208: now and then by night two of them fighting out there) */}
       <CatFight street={catStreet} ground={EARTH_Y} stone={catStone} />
       {/* (item 1190's light over the bins, thrown from where item 1256 took its lamp away, is the floodlight's on the shop front's top since

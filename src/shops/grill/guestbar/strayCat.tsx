@@ -44,6 +44,9 @@
  * in along the earth, stalked, pounced on, batted on ahead, pounced on again till the wind takes it off (playAt; the leaf a few faces of its
  * own); a roll on its back in the dust (rollAt: the whole of it turned over about its length, its lowest point of all on the ground). Fed,
  * it rolls over for him once it's eaten, its belly up, and lies so till he's rubbed it (CAT_FEED.roll, belly, rubbed: staff/Boss).
+ * (Item 1976, the owner's 「將垃圾桶往後院移動」: game/world/yardCats) The bins and the dumpster's lids are in the yard behind now, and some of the
+ * visits are there (oftener with the view on it): the same cat, on the yard's own street, all it's drawn in turned half round for as long as
+ * it's there (`goTo`: as a visit begins, none out). Not fed, stroked or in the box there, and off round a corner in the rain.
  */
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
@@ -80,6 +83,7 @@ import { MAX_BITES } from '@/shops/grill/roasting/pieceLook'
 import { PLATE_FOOT_W, PLATE_R_W, PLATE_URL, fishOnPlate, makeCatPlate, placeIn, placePlate } from './catPlate'
 import { PUDDLE_WADERS, TUFT_ROOTS, WATER_GROUND } from './ground'
 import { CAT_HALF, WATER_KEEP, begDry, dodgeWay, dryVisit, nearWater } from '@/game/world/catPuddles'
+import { planYardVisit, toYard, turnedWater, yardGap, type YardStreet } from '@/game/world/yardCats'
 import { HOLD_LOW, LIFT_ROOM, SWING_Z, besideRay, dropAt, holdAt, nearestSeen, onRay, rejoin, roomAt, swingStep, type CatRay, type HeldPoint, type Swing,
   type Unseen } from '@/game/world/catLift'
 import { RAIN_NOW } from './shopFront'
@@ -127,6 +131,10 @@ const WAIT_MOST = 9
 export const COAT_NAME: Record<CatCoat, string> = { chatora: '茶虎', kijitora: '虎斑', mike: '三花', hachiware: '黑白賓士' }
 export const CAT_TIP_TITLE = '野貓'
 const catTipHint = (coat: CatCoat, beg = false) => (beg ? `附近的${COAT_NAME[coat]}貓，在門口討魚吃` : `附近的${COAT_NAME[coat]}貓，偶爾從店門口經過`)
+/** (item 1976) in the yard behind, by the bins */
+const catTipYard = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，偶爾到後院的垃圾桶邊轉轉`
+/** what a visit's cat is called, about its way */
+const catTipOf = (v: CatVisit) => (v.yard ? catTipYard(v.coat) : catTipHint(v.coat, !!v.beg))
 /** (item 1281) under the eave, keeping out of the rain */
 const catTipDry = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，在屋簷下躲雨`
 /** (item 1367) up on the dumpster's lids */
@@ -1916,10 +1924,25 @@ const PERCH_NEAR = 0.5, LID_TRUST = 0.02, LID_OPEN = 0.02
 const onLids = (s: PerchStage) => s === 'land' || s === 'turn' || s === 'perch' || s === 'edge' || s === 'peer'
 
 /** (item 1208) one thing at a time on the street: a cat passing or come to be fed (`visit`), or two fighting (`fight`: guestbar/catFight); none
- * come by till `quiet` (the game's minutes: a while after a fight) */
-export const CATS_OUT = { visit: false, fight: false, quiet: 0 }
+ * come by till `quiet` (the game's minutes: a while after a fight); (item 1976) `yard`: the one that's come by is in the yard behind */
+export const CATS_OUT = { visit: false, fight: false, quiet: 0, yard: false }
 
-export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: { street: CatStreet; ground: number; stone: CatStone; bed?: CatBed }) {
+export const StrayCat = memo(function StrayCat({ street: front, yard, ground, stone, bed }: { street: CatStreet; yard?: YardStreet | null; ground: number; stone: CatStone;
+  bed?: CatBed }) {
+  // (item 1976) the street it's on this visit: the front's lines, or the yard's behind the shop (one object, written over: every part of it below goes by
+  // it), and the group it's drawn in, turned half round there
+  const inYard = useRef(false)
+  const street = useMemo<CatStreet>(() => ({ ...(inYard.current && yard ? yard : front) }), [front, yard])
+  const holder = useRef<THREE.Group>(null)
+  const goTo = (back: boolean) => {
+    const to = back && yard ? yard : front
+    inYard.current = to !== front
+    Object.assign(street, { steps: null, dry: null, lid: null, doorWay: undefined, front: undefined, ground: undefined, walkable: undefined }, to)
+    const h = holder.current
+    if (h) { h.rotation.y = inYard.current ? Math.PI : 0; h.updateWorldMatrix(true, false) }
+  }
+  /** the puddles' water as the street it's on has it */
+  const waterNow = () => (inYard.current ? turnedWater(WATER_GROUND.water) : WATER_GROUND.water)
   const gltf = useGLTF(CAT_URL) as unknown as { scene: THREE.Group }
   const fig = useMemo(() => makeFigure(gltf), [gltf])
   // (item 1204: the sardine it's given, on the street before it (the dish's model, shared with his copy in his hand: guestbar/catFish))
@@ -1936,7 +1959,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
   useMemo(() => fishOnPlate(fishGltf.scene, 0, new THREE.Vector3(), new THREE.Quaternion()), [fishGltf])
   // (made as the shop loads: its program then, not when the first one comes by)
   useEffect(() => { warmLater(fig.root) }, [fig])
-  useEffect(() => () => { fig.mat.dispose(); fig.mat.map?.dispose(); fig.hit.geometry.dispose(); dropFace(fig); CATS_OUT.visit = false }, [fig])
+  useEffect(() => () => { fig.mat.dispose(); fig.mat.map?.dispose(); fig.hit.geometry.dispose(); dropFace(fig); CATS_OUT.visit = CATS_OUT.yard = false }, [fig])
   // (item 1720: the last near clap of thunder it's heard (scene/effects/lightning's THUNDER_JOLT.n): none from before it came); its fright now)
   const joltSeen = useRef(THUNDER_JOLT.n)
   const fright = useRef<Fright>(frightAt(-1))
@@ -2074,7 +2097,9 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       if (!par) return w.y
       par.updateWorldMatrix(true, false)
       par.worldToLocal(at.copy(w))
-      at.y = catGround(at.x, at.z)
+      // (item 1976: the front's ground, with the cat in the yard behind and its group turned round for it too)
+      const k = inYard.current ? -1 : 1
+      at.y = groundUnder(stone, ground, k * at.x, k * at.z, bed)
       return par.localToWorld(at).y
     }
     return () => { CAT_FEED.groundW = null; CAT_FEED.call = false; CAT_PET.ok = CAT_PET.guestOk = false }
@@ -2083,8 +2108,9 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
 
   /** the ground's height under a point (the floor's frame): the earth's, or up on the stepping stone (for him going out over it too) */
   const groundAt = (x: number, z: number) => groundUnder(stone, ground, x, z)
-  /** (item 1281) the ground under the cat itself: as groundAt, and in on the gravel bed before the door, over its curb */
-  const catGround = (x: number, z: number) => groundUnder(stone, ground, x, z, bed)
+  /** (item 1281) the ground under the cat itself: as groundAt, and in on the gravel bed before the door, over its curb; (item 1976) in the yard,
+   * its concrete and the earth past it */
+  const catGround = (x: number, z: number) => (street.ground ? street.ground(x, z) : groundUnder(stone, ground, x, z, bed))
   /** (item 1615) what it stands on: as catGround, and up on the way in's steps where it's on them (taken up off them, carried out over them,
    * and its shadow there too: its hanging body kept clear of them; the owner's way out to it, the leaf it plays with, the hand's height:
    * the street's, catGround) */
@@ -2106,7 +2132,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     // (item 1341: round the puddles on it where there's earth to walk on, its stops where they were on it: catPuddles' dodgeWay; item 1615:
     // its hops' ends too, and where it turns on the spot, each a point of it)
     const ends = [...hops.flatMap((h) => [h.at, h.to]), ...pivots.flatMap((v) => [v.at, v.to])]
-    const { pts, stopAt } = dodgeWay(way, [...stops, ...ends], WATER_GROUND.water, WATER_GROUND.walkable ?? undefined)
+    const { pts, stopAt } = dodgeWay(way, [...stops, ...ends], waterNow(), street.walkable ?? WATER_GROUND.walkable ?? undefined)
     r.pts = pts.map((p) => new THREE.Vector2(p.x, p.z))
     r.cum = [0]
     for (let i = 1; i < r.pts.length; i++) r.cum.push(r.cum[i - 1] + r.pts[i].distanceTo(r.pts[i - 1]))
@@ -2140,25 +2166,34 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     cam.getWorldPosition(tmp.ear).applyMatrix4(tmp.inv)
     return Math.min(1, Math.max(0, (street.front - tmp.ear.z) / WALL_FADE))
   }
+  /** (item 1976) whether the view's on the yard, from behind the house (the floor's frame) */
+  const seenYard = () => {
+    const at = holder.current?.parent
+    return !!at && !!yard && at.worldToLocal(get().camera.getWorldPosition(tmp.v)).z < -(yard.front ?? 0)
+  }
   /** a visit begun: which cat, its way (in development, any of its plan given) */
   const begin = (over?: Partial<CatVisit>) => {
     const raining = wet.current.on && !over?.beg
+    // (item 1976: now and then to the yard behind, where the bins are; none in the rain: nowhere to keep dry there)
+    goTo(over ? !!over.yard : !raining && toYard(Math.random(), seenYard()))
+    const back = inYard.current
     // (item 1204: come to be fed only while he's free to come out to it, half of those (in development, asked for: `come({ beg: true })`,
     // from a side if asked); (item 1281) none in the rain
-    const beg = over?.beg ?? (!raining && begs(CAT_FEED.free, Math.random()))
+    const beg = over?.beg ?? (!raining && !back && begs(CAT_FEED.free, Math.random()))
     // (item 1292, the owner's 「花草穿過盤子?」: sat to be fed where the plate's to go down on clear ground, its rim clear of the tufts' blades
     // out there (catFeed's begSpot: moved along from its usual spot, the plate nearer it or further, as little as will do))
     const clear = beg ? plateClear() : undefined
     // (item 1341: not sat by the door to be fed while the ground's wet there, his way out to it, where he'd crouch, the plate's and its
     // own (catPuddles' begDry): come by as one not fed, till it's dried (in development, asked for: fed as asked))
-    const water = WATER_GROUND.water, wayX = (street.door[0] + street.door[1]) / 2
+    const water = waterNow(), wayX = (street.door[0] + street.door[1]) / 2
     const plan1 = () => {
+      if (back) return planYardVisit(Math.random, yard!)
       const p = planCatVisit(Math.random, street, beg, clear)
       return !p.beg || over?.beg || begDry(water, street.laneZ, p.stops[0].x, wayX) ? p : planCatVisit(Math.random, street, false)
     }
     let plan = plan1()
     // (item 1281: one coming by in the rain: no stops on the way, in at its trot straight to the eave)
-    let wetWay = raining ? planRainVisit(Math.random, street) : null
+    let wetWay = raining && !back ? planRainVisit(Math.random, street) : null
     for (let i = 0; i < 40 && over?.from !== undefined && (wetWay ? wetWay.v.from : plan.from) !== over.from; i++) {
       if (wetWay) wetWay = planRainVisit(Math.random, street)
       else plan = plan1()
@@ -2168,9 +2203,10 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     const v = wetWay ? v0 : dryVisit(v0, street, water)
     const way = wetWay ? { pts: wetWay.pts, stopAt: [], hops: wetWay.hops, pivots: wetWay.pivots } : { ...catWay(v, street), hops: [], pivots: [] }
     coatOn(fig, v.coat)
-    hint.current = catTipHint(v.coat, !!v.beg)
+    hint.current = catTipOf(v)
     pointed.current = false
     CATS_OUT.visit = true
+    CATS_OUT.yard = back
     // (item 1354: this visit's number, for the owner's word seeing it sat by the door)
     CAT_FEED.visits += 1
     const r: Run = { v, pts: [], cum: [], total: 0, stopAt: [], next: 0, s: 0, dir: 1, doing: wetWay ? 'trot' : 'walk', stop: null, t: 0, waited: 0, trotT: 0,
@@ -2179,7 +2215,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       pivots: [], pet: null, fright: null, box: null, boxAt: null, vel: 0, gs: STRIDE, ga: 0, went: 0, spin: 0, rub: { k: 0, t: 0 }, squint: 0 }
     setWay(r, way.pts, true, !wetWay?.under, way.stopAt, way.hops, way.pivots)
     // (item 1786: now and then off its way to play in the cardboard box by the steps, where its way goes by it: boxPlanned)
-    if (!wetWay) r.boxAt = boxPlanned(r)
+    if (!wetWay && !back) r.boxAt = boxPlanned(r)
     // (item 1367: now and then a stretch of its way at a run, clear of its stops (catPlay's catRomp); none hurrying through the rain)
     // (item 1786: and clear of where it's off to the box)
     if (!wetWay) r.romp = catRomp(Math.random, r.total, [...r.stopAt.map((at, i) => stopSpan(r.v.stops[i]?.kind, at)), ...boxSpan(r)], FADE_LEN)
@@ -2211,7 +2247,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     const w = wayOff(street, at, near.x > at.x ? 0 : 1, r.yaw)
     setWay(r, w.pts, false, true, [], w.hops, w.pivots)
     r.hurry = wet.current.on; r.doing = 'trot'; r.trotT = 2.0; r.stop = null; r.shelter = null; r.bolt = 0; r.pace = 1
-    hint.current = catTipHint(r.v.coat)
+    hint.current = catTipOf({ ...r.v, beg: false })
   }
   /** (item 1367) whether the dumpster's lids are as a cat would go up onto them at `x`: there, that one shut, its hinge where the street has it
    * (the dumpster moved in the shop's editor: not) */
@@ -2251,6 +2287,9 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       if (pc.t >= PERCH_S.gather) {
         if (!lidReady(pc.x)) { r.perch = null; r.stop = { ...r.stop!, secs: r.t + 1.5 }; return }
         pc.leap = leapUp(lid, pc.x, foot); go('up')
+        // (item 1976: from the first frame of it where it springs from: it was up level with the shop's floor for one)
+        const from = leapAt(pc.leap, 0)
+        pc.z = from.z; pc.y = from.y; pc.th = from.th
         DUMPSTER_LIDS.perch = pc.lid
         hint.current = catTipPerch(r.v.coat)
       }
@@ -2278,7 +2317,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       if (pc.t >= PERCH_S.land2) {
         DUMPSTER_LIDS.perch = -1
         r.perch = null; r.doing = 'walk'; r.stop = null; r.next++
-        hint.current = catTipHint(r.v.coat)
+        hint.current = catTipOf(r.v)
       }
     }
   }
@@ -2649,7 +2688,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     if (run.current?.pet || CAT_PET.coming) CAT_PET.gone = true
     CAT_PET.ok = CAT_PET.guestOk = false
     run.current = null
-    CATS_OUT.visit = false
+    CATS_OUT.visit = CATS_OUT.yard = false
     CAT_FEED.sat = 0
     // (item 1367: off the lids, and its leaf gone with it)
     DUMPSTER_LIDS.perch = -1
@@ -2658,7 +2697,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     leaf.visible = false
     fig.root.visible = false
     fig.hit.raycast = () => {}
-    nextAt.current = now + catGap(minute, Math.random)
+    nextAt.current = now + (yard ? yardGap(catGap(minute, Math.random)) : catGap(minute, Math.random))
     // (item 1376: not under the pointer any more)
     pointed.current = false
     if (shownGrab.current) grab(false)
@@ -2671,7 +2710,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     const w = window as unknown as { __cats?: unknown }
     w.__cats = { come: (over?: Partial<CatVisit>) => begin(over), get run() { return run.current }, get nextAt() { return nextAt.current }, root: fig.root,
       street, stone, fish, plate, bones: fig.bones, get wet() { return wet.current }, get people() { return people.current }, tufts: TUFT_ROOTS,
-      ground: WATER_GROUND, lid: street.lid, leaf, lids: DUMPSTER_LIDS, under: (x: number, z: number) => binsUnder(x, z), lie: LIE,
+      ground: WATER_GROUND, get lid() { return street.lid }, get inYard() { return inYard.current }, leaf, lids: DUMPSTER_LIDS, under: (x: number, z: number) => binsUnder(x, z), lie: LIE,
       body: fig.body, crown: fig.crown, groundAt: (x: number, z: number) => catGround(x, z), floorAt: (x: number, z: number) => catFloor(x, z),
       // (item 1786: one called now to play in the box (its beats as given, `from` the side it comes by), how it's going there, its pose's numbers)
       box: (o?: { plan?: BoxPlan; from?: 0 | 1; hold?: boolean }) => {
@@ -2748,6 +2787,10 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
    * clear of the building, the gravel bed and its curb, the basin and the pot) and out of the puddles; none known yet, the front's strip of
    * earth past the curb, and along the side strips */
   const standable = (x: number, z: number) => {
+    // (item 1976: in the yard, its own ground (its puddles in the floor's frame, the yard's turned half round); at the front, not round behind the
+    // house, among the bins)
+    if (street.walkable) return street.walkable(x, z) && !nearWater(WATER_GROUND.water, -x, -z, CAT_HALF + WATER_KEEP)
+    if (yard?.front !== undefined && z < -yard.front) return false
     const w = WATER_GROUND.walkable
     if (w) return w(x, z) && !nearWater(WATER_GROUND.water, x, z, CAT_HALF + WATER_KEEP)
     const outer = 2 * street.laneZ - street.curbZ, side = Math.min(Math.abs(x - street.sideX[0]), Math.abs(x - street.sideX[1]))
@@ -2817,7 +2860,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
       setWay(r, w.pts, false, r.fadeOut, w.stopAt)
       r.hurry = false; r.shelter = null; r.doing = 'walk'; r.pace = OUT_PACE
     }
-    hint.current = catTipHint(r.v.coat)
+    hint.current = catTipOf({ ...r.v, beg: false })
   }
   /**
    * (item 1376) taken up by its scruff in the player's hand (game/world/catLift): up off the ground to the hand's height, carried after the
@@ -3313,7 +3356,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     pointAt(r, Math.min(r.total, Math.max(0, r.s)), tmp.a, tmp.d)
     // (item 1354: sat by the door looking in (not one come to be fed: he goes out to that one): which visit, how far from the door's middle,
     // for the owner at his place to say something seeing it)
-    const looksIn = r.doing === 'stop' && r.stop?.kind === 'sit' && !r.v.beg
+    const looksIn = r.doing === 'stop' && r.stop?.kind === 'sit' && !r.v.beg && !r.v.yard
     CAT_FEED.sat = looksIn ? CAT_FEED.visits : 0
     if (looksIn) CAT_FEED.satFrom = Math.abs(r.stop!.x - (street.door[0] + street.door[1]) / 2)
     // (item 1680: whether it may be stroked just now: on the front's strip (not round its corners), shown all of it, on its feet walking, waiting
@@ -3322,8 +3365,8 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     // on his way to it)
     if (!CAT_PET.coming) {
       const stopOk = r.doing !== 'stop' || r.stop?.kind === 'sit' || r.stop?.kind === 'sniff' || r.stop?.kind === 'groom'
-      const front = Math.abs(tmp.a.y - street.laneZ) < 0.02 && tmp.a.x >= street.sideX[0] + street.round && tmp.a.x <= street.sideX[1] - street.round
-      let ok = front && stopOk && r.doing !== 'trot' && r.doing !== 'shelter' && !r.beg && !r.perch && !r.play && !r.shelter && !r.hurry && !wt.on && !r.fright
+      const along = !r.v.yard && Math.abs(tmp.a.y - street.laneZ) < 0.02 && tmp.a.x >= street.sideX[0] + street.round && tmp.a.x <= street.sideX[1] - street.round
+      let ok = along && stopOk && r.doing !== 'trot' && r.doing !== 'shelter' && !r.beg && !r.perch && !r.play && !r.shelter && !r.hurry && !wt.on && !r.fright
         && Math.abs(r.off) < 1e-5 && r.s > FADE_LEN && r.total - r.s > FADE_LEN && !CAT_FEED.call && !CAT_FEED.down
       let guestOk = false
       if (ok && root.parent) {
@@ -3641,7 +3684,7 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
     }
   })
   return (
-    <>
+    <group ref={holder}>
       <primitive object={fig.root}>
         <primitive object={fig.hit} {...handlers} />
         <primitive object={fig.blob}><BlobShadow r={0.17} /></primitive>
@@ -3660,6 +3703,6 @@ export const StrayCat = memo(function StrayCat({ street, ground, stone, bed }: {
           </Html>
         )}
       </group>
-    </>
+    </group>
   )
 })

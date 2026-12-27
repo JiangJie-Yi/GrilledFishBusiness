@@ -494,7 +494,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
           subject = target.clone()
         }
         // (a 16:9 frame, whatever the window's shape: the areas are the shop's, not the window's)
-        cams.push({ id: v.id, eye: eye.toArray(), target: target.toArray(), subject: subject.toArray(), fov: (camera as THREE.PerspectiveCamera).fov ?? 40, aspect: 16 / 9 })
+        cams.push({ id: v.id, eye: eye.toArray(), target: target.toArray(), subject: subject.toArray(), fov: (camera as THREE.PerspectiveCamera).fov ?? 40, aspect: 16 / 9, sight: v.sight })
       }
       return cams
     })
@@ -514,7 +514,9 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     const opening = firstHomed.current < 0 || performance.now() - firstHomed.current < OPENING_MS
     const restaged = untouched.current && opening && view === 'free' && !editing && !!was && (was.fw !== frame.w || was.fh !== frame.h || was.fx !== frame.cx || was.across !== acrossNow)
     if (was && was.active === active && was.resetView === resetView && was.view === view && was.w === size.width && was.h === size.height && was.camTry === camTry
-      && frame.w > 0 && frame.h > 0 && !restaged) return
+      && frame.w > 0 && frame.h > 0 && !restaged
+      // (item 1976: a view with nothing past it (the yard's): over to the middle of what's seen now, the board come out or gone)
+      && !(was.across !== acrossNow && !editing && spotNow?.alone)) return
     // (gone over to the free view where the camera stands (entering edit mode): not homed)
     if (HOLD_POSE.next && view === 'free') { HOLD_POSE.next = false; return }
     /** (item 1758) framed about the shop's middle */
@@ -592,6 +594,14 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       const arm = aimPos.current.clone().sub(aimTarget)
       arm.setLength(Math.min(arm.length(), 20) * Math.tan((CAMERA_FOV * Math.PI) / 360) / Math.tan((lens * Math.PI) / 360))
       aimPos.current.copy(aimTarget).add(arm)
+      // (item 1976: the yard behind the shop, nothing past it but the dark: slid across to the middle of what's seen, as the whole shop is; at the stage's it stood off
+      // to the left with no board out, two fifths of the window empty beside it)
+      if (spotNow?.alone && camera instanceof THREE.PerspectiveCamera) {
+        const pc = new THREE.PerspectiveCamera().copy(camera, false)
+        pc.fov = lens
+        pc.updateProjectionMatrix()
+        bringUnder(aimTarget.clone(), aimPos.current, aimTarget, pc.projectionMatrixInverse, seenX.current, -pc.projectionMatrix.elements[9])
+      }
     }
     if (view === 'free' && firstHomed.current < 0) firstHomed.current = performance.now()
     centred.current = centre

@@ -3,6 +3,8 @@ import { feature, scenario } from './bdd'
 import { AWAY, BROLLY_S, OVERHEAD_OPEN, SHELTER, awayStep, brollyStep, newBrolly, openAt, outFront, roomAt, type Brolly, type PropBox } from '@/game/staff/rainTrip'
 import { EAVE_Z } from '@/game/guests/eaveRain'
 import { RAIN_GEAR } from '@/game/world/weather'
+import { SLAB_Y, backWay, yardWay, type YardPlan } from '@/game/world/yard'
+import { backyard } from './backyard.plan'
 
 // (the umbrella the figures carry (scene/people/heldUmbrella's SHOULDER): kasatate.glb's canopy, its rim 0.3213 out and 0.1391 down from its
 // tip, drawn 1.6 times as big, leant 0.16 forward and 0.12 in over the head: how far out its rim's low side reaches from the tip, all the way open)
@@ -39,6 +41,34 @@ function stand(b: Brolly, z: number, s: number, rain: number, overhead = false, 
 }
 
 feature('員工與老闆下雨天出門撐傘（第 1764 項）', () => {
+  scenario('從後門出去倒垃圾也撐傘（第 1976 項）：在門口的雨遮下就打開，踏下第一階前全開，沿著垃圾桶走都遮得住', ({ given, then, and }) => {
+    let p: YardPlan
+    /** a place in the yard (the floor's frame) in the back door's own */
+    const at = (x: number, z: number): [number, number] => { const w = backWay(p); return [w.x - x, w.z - z] }
+    given('排好的後院', () => { p = backyard() })
+    then('還在門框裡時沒拿傘；過了門框才拿起，收著的', () => {
+      const [x, z] = at(...yardWay(p).sill)
+      expect(outFront(x, 0, z)).toBe(false)
+      expect(openAt(x, z)).toBe(0)
+    })
+    and('走到雨遮的邊已經開了大半，踏下第一階時全開', () => {
+      const [x, z] = at(p.door.x, p.door.outside - 0.52)
+      expect(openAt(x, z)).toBeGreaterThan(0.75)
+      expect(openAt(...at(p.door.x, p.steps.edges[1]))).toBe(1)
+    })
+    and('在每一個垃圾桶前面站著、沿著後巷這邊走，傘都開得滿，傘緣不碰牆', () => {
+      for (const b of Object.values(p.boxes)) {
+        const [x, z] = at((b[0] + b[2]) / 2, p.lane)
+        expect(outFront(x, SLAB_Y, z)).toBe(true)
+        expect(openAt(x, z)).toBe(1)
+        expect(roomAt(x, z, RIM_Y, TIP_Y, REACH, [])).toBe(1)
+      }
+    })
+    and('在店裡、在店門口，都不會被當成在後院', () => {
+      for (const q of [[p.door.x, p.door.inside + 0.3], [-1, 0], [0.6, 4.6], [-3, 5]] as const) { const [x, z] = at(...q); expect(outFront(x, 0, z)).toBe(false) }
+    })
+  })
+
   scenario('走出門：過了門口才拿起傘，往屋簷外走一路打開，踏出屋簷時已經全開', ({ then, and }) => {
     then('老闆自己走、倉儲、老闆出門點燈三種步速：走到屋簷最裡的邊緣（z 1.06）時開到九成五以上（傘的後緣才剛離開店面的牆），踏出屋簷（EAVE_Z）時全開', () => {
       for (const v of PACES) {

@@ -14,6 +14,7 @@ import { NO_RAY } from '@/scene/interact/pickable'
 import { inkTogether } from '@/scene/render/inkHull'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { unlitShade, lightOn } from '@/game/world/roomLights'
+import { BACK_DOOR } from '@/game/world/yard'
 import { getLights, pressLightSwitch } from '@/scene/render/lightsStore'
 import { useFlare } from '@/scene/effects/lightFlare'
 import { FLARE } from '@/shops/grill/decor/lampFlares'
@@ -589,7 +590,9 @@ const BAND_T = 0.005, BAND_INTO = 0.005
 /** (item 1497) how far the short end's cap runs past the wall's end at the room's open back: 3 mm (1 cm before, a lip over the end) */
 const END_CAP_PAST = 0.003
 const stopHere = (e: { stopPropagation: () => void }) => e.stopPropagation()
-export function StoreRoom({ door, room, deep, fridges }: { door: [number, number]; room: [number, number]; deep: number; fridges: [number, number][] }) {
+export function StoreRoom({ door, room, deep, fridges, backDoor }: { door: [number, number]; room: [number, number]; deep: number; fridges: [number, number][]
+  /** (item 1976) the back door's middle along its back wall (guestbar/backyard's, out to the yard) */
+  backDoor?: number }) {
   // (its walls' tops: their caps level with the head over the fridges (item 745): 0.3 over its doorway's height before, 10 cm under it)
   const h = STORE.doorH, top = BACK_TOP - WC_CAP
   // (the fridges' openings framed as the doorway is (item 535, the owner's 「梁柱要留」: from the stock room the wall's hidden, and the fridges
@@ -704,13 +707,20 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
   const hit = useMemo(() => nameOver('儲藏室', '只有倉儲員工進出｜點裡面的貨看飲料庫存'), [])
   // (the unseen slabs (item 754), the back's and the near end's, one mesh: one draw in the view (nothing written there) and one in the bulb's
   // shadow map; its userData kept from one redraw to the next)
+  // (item 1976: the back's open at the back door: its own leaf, casting, keeps the light in while it's shut)
   const shadeGeo = useMemo(() => {
-    const back = new THREE.BoxGeometry(0.06, top + BASE_DEPTH, len + 0.06).translate(deep + 0.031, (top - BASE_DEPTH) / 2, mid)
+    const slab = (z0: number, z1: number, y0: number, y1: number) => new THREE.BoxGeometry(0.06, y1 - y0, z1 - z0).translate(deep + 0.031, (y0 + y1) / 2, (z0 + z1) / 2)
+    const za = mid - len / 2 - 0.03, zb = mid + len / 2 + 0.03, dz = BACK_DOOR.clear / 2
+    const backs = backDoor === undefined ? [slab(za, zb, -BASE_DEPTH, top)]
+      : [slab(za, backDoor - dz, -BASE_DEPTH, top), slab(backDoor + dz, zb, -BASE_DEPTH, top), slab(backDoor - dz, backDoor + dz, BACK_DOOR.head, top), slab(backDoor - dz, backDoor + dz, -BASE_DEPTH, 0)]
     const end = new THREE.BoxGeometry(deep + 0.061 - WALL_OUT, top + BASE_DEPTH, 0.06).translate((WALL_OUT + deep + 0.061) / 2, (top - BASE_DEPTH) / 2, z0 - 0.064)
-    const g = mergeGeometries([back, end])
-    back.dispose(); end.dispose()
+    const g = mergeGeometries([...backs, end])
+    for (const b of backs) b.dispose()
+    end.dispose()
     return g
-  }, [top, len, deep, mid, z0])
+  }, [top, len, deep, mid, z0, backDoor])
+  /** (item 1976) the back wall either side of the back door, to 5 mm in behind its frame's posts */
+  const doorSide = BACK_DOOR.clear / 2 + BACK_DOOR.post - 0.005
   useEffect(() => () => shadeGeo.dispose(), [shadeGeo])
   const shadeData = useMemo(() => ({ noWorld: true, sunless: true }), [])
   // (the plinths at the fridges' foot (items 952, 960) in one shape (the floor's hinoki on them until item 1017, the doorway sill's dark wood
@@ -748,7 +758,13 @@ export function StoreRoom({ door, room, deep, fridges }: { door: [number, number
         {/* inside: its back wall; its far end in front of the men's room's end wall (6 mm off it) */}
         {/* (its back cut open as the toilets' rooms' are, seen through from outside (item 482, the owner's 「這邊要通透」: a solid back made it a
             blank grey box from behind the shop, the stocker and the stock out of sight): one face, turned in, nothing behind it) */}
-        <WcWall len={len} at={[deep, 0, mid]} yaw={-Math.PI / 2} top={top} cut soft />
+        {/* (item 1976, the owner's 「將垃圾桶往後院移動」: broken by the back door out to the yard (guestbar/backyard: its frame, its leaf), its plaster
+            over it) */}
+        {backDoor === undefined ? <WcWall len={len} at={[deep, 0, mid]} yaw={-Math.PI / 2} top={top} cut soft /> : <>
+          <WcWall len={backDoor - doorSide - z0} at={[deep, 0, (backDoor - doorSide + z0) / 2]} yaw={-Math.PI / 2} top={top} cut soft />
+          <WcWall len={zE - backDoor - doorSide} at={[deep, 0, (zE + backDoor + doorSide) / 2]} yaw={-Math.PI / 2} top={top} cut soft />
+          <WcWall len={2 * doorSide} at={[deep, 0, backDoor]} yaw={-Math.PI / 2} top={top} foot={BACK_DOOR.top - 0.005} soft />
+        </>}
         {/* (its near end, by the wall's start, taken away (item 488, the owner's 「這面牆拿掉」: past the side wall's end it stood alone, a panel
             of cedar and plaster beside the doorway, from the room and from outside); the far end, in front of the men's room's end wall) */}
         {/* (6 mm in front of that wall's plaster, 4 mm clear of its corner post's face (item 503, the owner's 「紅圈處理」: 2 mm off it stood

@@ -271,6 +271,7 @@ import { Part } from './guestbar/part'
 import { SQUEEZE_ROOM, PassSqueeze, passTurn, passUp, TRAY_PASS_UP } from './guestbar/passSqueeze'
 import { FloorGrid } from '@/shops/grill/editor/FloorGrid'
 import { PEOPLE_SCALE, STAFF_SCALE } from './guestbar/fixedSizes'
+import { backDoorAlong } from './guestbar/yardPlace'
 import { HeldRiceBall, WashedRice } from './guestbar/heldRice'
 import { beginCoal, coalYaw, endCoal, poseCoal, stepCoal } from './guestbar/coalAct'
 import { SkewerBunch } from './guestbar/skewerBunch'
@@ -757,8 +758,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   // (the stock room behind the side wall (items 430, 431): its doorway, its two ends, how deep it is, and the fridges set into the wall; one
   // object, as the clear stretches are, so the wall isn't drawn again with every redraw here)
   const store = useMemo(() => (given ? storeOf(counters) : null), [counters, given])
-  const storeWall = useMemo(() => (store && fridges ? { door: store.door, room: store.room, deep: store.deep,
-    fridges: fridges.map((f) => [f.z - FRIDGE.W / 2 - 0.004, f.z + FRIDGE.W / 2 + 0.004] as [number, number]) } : undefined), [store, fridges])
+  const storeWall = useMemo(() => (store && fridges ? { door: store.door, room: store.room, deep: store.deep, backDoor: backDoorAlong(counters) ?? undefined,
+    fridges: fridges.map((f) => [f.z - FRIDGE.W / 2 - 0.004, f.z + FRIDGE.W / 2 + 0.004] as [number, number]) } : undefined), [store, fridges, counters])
   // (and nothing hung over its doorway)
   const fridgeClear = useMemo(() => (fridges ? [...fridges.map((f) => [f.z - FRIDGE.W / 2 - 0.1, f.z + FRIDGE.W / 2 + 0.1] as [number, number]),
     ...(store ? [[store.door[0] - 0.1, store.door[1] + 0.1] as [number, number]] : [])] : undefined), [fridges, store])
@@ -2452,15 +2453,15 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const end = store.at(store.room[1], 0.1), stock = Math.atan2(mid.x - out.x, mid.z - out.z), far = Math.atan2(end.x - mid.x, end.z - mid.z)
     return { aisle, out, mid, inside, in: inside.clone().sub(out).setY(0).normalize(), stock, far, off: far - Math.sign(Math.sin(stock - far)) * HOOKS.turn }
   }, [store, seats, counters])
-  /** (item 1299) where a drink off the floor with no room for it in a fridge is put away in the stock room: on the lane's middle a step on
-   * toward the stock along its back wall (`stand`; item 1820: the beer crates 0.31 on from the lane's middle there, the bottles standing
-   * in the crates up to 0.4 high), facing it (`face`); none without the stock room */
+  /** (item 1299) where a drink off the floor with no room for it in a fridge is put away in the stock room: on the lane's middle before the
+   * stock along its back wall (`stand`), facing it (`face`); none without the stock room. (Item 1976: the open crates out in the yard, it's set down on
+   * the paper goods' boxes at the lane's far end, their top as high as a hand held out, for the stock keeper to put back) */
   const stowAt = useMemo(() => {
     const sl = storeLane
-    if (!sl) return null
-    const dir = sl.mid.clone().sub(sl.out).setY(0).normalize(), stand = sl.inside.clone().addScaledVector(dir, STRAY_STOW_IN)
+    if (!sl || !store) return null
+    const dir = sl.mid.clone().sub(sl.out).setY(0).normalize(), stand = store.at(store.room[1] - STRAY_STOW_ALONG, LANE_MID).setY(sl.inside.y).addScaledVector(dir, STRAY_STOW_IN)
     return { stand, dir, face: stand.clone().add(dir) }
-  }, [storeLane])
+  }, [storeLane, store])
   /** (item 1820) in the stock room, not on the floor's map (tuckOf), its lane one body wide: whether they're in there, their hands drawn in as they
    * go along it; and how much the lane's stock is beside them (0 .. 1: not by the doorway), the long things held before them */
   const inStore = (p: THREE.Vector3) => {
@@ -2475,11 +2476,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const stowFit = () => {
     const f = frame.current, at = stowAt
     if (!f || !at) return
-    let root: THREE.Object3D | null = null
-    scene.traverse((q) => { if (!root && q.userData?.editId === 'crates') root = q })
-    if (!root) return
+    const roots: THREE.Object3D[] = []
+    scene.traverse((q) => { if (q.userData?.editId === 'crates' || q.userData?.editId === 'supplies') roots.push(q) })
+    if (!roots.length) return
     const meshes: THREE.Object3D[] = []
-    ;(root as THREE.Object3D).traverseVisible((q) => { if ((q as THREE.Mesh).isMesh) meshes.push(q) })
+    for (const r of roots) r.traverseVisible((q) => { if ((q as THREE.Mesh).isMesh) meshes.push(q) })
     f.updateWorldMatrix(true, false)
     const s = f.getWorldScale(STRAY_V).x, from = new THREE.Vector3(), dw = f.localToWorld(at.stand.clone().add(at.dir)).sub(f.localToWorld(at.stand.clone())).normalize()
     let rim = -1, front = 0
@@ -17205,7 +17206,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               {/* (and past the bar's end, a strip more behind the till for the cashier to stand on; a shop laid out
                   in full has one floor under all of it instead) */}
               {given && <RoomFloor counters={counters} drop={KITCHEN_DROP / scale} />}
-              {/* (item 1553: the food waste drum out front, beside the recycling bins) */}
+              {/* (item 1553: the food waste drum beside the recycling bins, in the yard behind since item 1976) */}
               {given && <FoodDrumYard counters={counters} />}
               {given && shopPropsLater}
               {given && <DiningWall c={c} from={back} to={roomEnd(c) + 1.45} far={FLOOR_FAR} lampId="barlamp" lampName="長吧台" top={top} altar={omiki ?? true} corner={wallBack}
@@ -17950,7 +17951,7 @@ const STRAY_STOWING = new Set<string>(['strayStowGo', 'strayStowWait', 'straySto
  * nearer: 3 cm short of the lane's middle, as far off them as before); how far in past its front wall it's let down
  * and how far over the wall it's lifted to clear it; when it's over the wall, when it's let go of in the crate, and when they're done there,
  * their pace's seconds */
-const STRAY_STOW_IN = -0.03, STRAY_STOW_INTO = 0.08, STRAY_STOW_CLEAR = 0.03
+const STRAY_STOW_ALONG = 0.48, STRAY_STOW_IN = -0.03, STRAY_STOW_INTO = 0.08, STRAY_STOW_CLEAR = 0.03
 const STRAY_STOW_OVER = 0.6, STRAY_STOW_AT = 0.95, STRAY_STOW_S = 1.45
 /** (item 1299) the crate before them at the stow spot (GuestBar3D's stowFit, the bar's units over the floor and on from where they stand):
  * as measured in the shop as laid out, till it's looked at */
