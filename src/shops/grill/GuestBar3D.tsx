@@ -1264,11 +1264,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const st = seats[n]
     return st.aisle.clone().lerp(st.stool, BESIDE_IN).addScaledVector(st.along, besideAlong[n] ?? BESIDE_LEAST)
   }
-  /** (item 2023) and out on the aisle, further along, to bow to them */
-  const bowSpot = (n: number) => seats[n].aisle.clone().lerp(seats[n].stool, BOW_IN).addScaledVector(seats[n].along, ((besideAlong[n] ?? 1) < 0 ? -1 : 1) * BOW_ALONG)
   /** the place on the aisle square behind where a server stands beside a customer: in from there, straight (from the customer's own place
    * on the aisle, the way in went past the side of their stool) */
   const aisleBeside = (n: number) => seats[n].aisle.clone().addScaledVector(seats[n].along, besideAlong[n] ?? BESIDE_LEAST)
+  /** (item 2023) where one stands to bow to a customer: out on the aisle, a little further along from them */
+  const bowSpot = (n: number) => seats[n].aisle.clone().lerp(seats[n].stool, BOW_IN).addScaledVector(seats[n].along, ((besideAlong[n] ?? 1) < 0 ? -1 : 1) * BOW_ALONG)
   /** a server beside a customer facing the bar square (setting a plate down, taking one up): turned to the plate itself, their tray in front
    * went over the customer's stool (item 591); the plate's reached for */
   const faceBar = (w: { pos: THREE.Vector3; yaw: number }, n: number) => {
