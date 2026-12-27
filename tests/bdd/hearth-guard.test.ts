@@ -10,8 +10,9 @@ const Z: HearthZones = {
   pit: { along: [-0.206, 1.506], lay: [-0.744, 0.744] },
   notch: { along: [-0.04, 1.26], lay: [0.795, 2.1] },
   bay: { along: [1.8, 3.1], lay: [-0.98, 0.32] },
-  // (item 2004: the first counter's cook face)
+  // (item 2004: the first counter's cook face, and the side counter's)
   floorFrom: -2.209,
+  sideFrom: -1.908,
 }
 const inPit = ([al, la]: [number, number], pad = 0) => al > Z.pit.along[0] - pad && al < Z.pit.along[1] + pad && la > Z.pit.lay[0] - pad && la < Z.pit.lay[1] + pad
 const onTable = ([al, la]: [number, number]) => al > Z.table.along[0] - BODY + 1e-9 && al < Z.table.along[1] + BODY - 1e-9 && la > Z.table.lay[0] - BODY + 1e-9 && la < Z.table.lay[1] + BODY - 1e-9
@@ -84,7 +85,15 @@ feature('灶台與圍爐裏是禁區', () => {
     when('這一格畫出來之前', (w) => { w.now = keepOut(w.at[0], w.at[1], 'other', Z) })
     then('她站到桌子外、廚房的地板上，不在吧台裡', (w) => { expect(onTable(w.now)).toBe(false); expect(w.now[1]).toBeGreaterThanOrEqual(Z.floorFrom!) })
     and('桌上的每一個位置、不管是誰，都不會被推進吧台', () => {
-      for (const who of ['other', 'owner', 'sous'] as const) for (let al = -2; al <= 3.3; al += 0.1) for (let la = Z.floorFrom!; la <= 2.3; la += 0.1) expect(keepOut(al, la, who, Z)[1]).toBeGreaterThanOrEqual(Z.floorFrom! - 1e-9)
+      for (const who of ['other', 'owner', 'sous'] as const) for (let al = Z.sideFrom!; al <= 3.3; al += 0.1) for (let la = Z.floorFrom!; la <= 2.3; la += 0.1) {
+        const [a, l] = keepOut(al, la, who, Z)
+        expect(l).toBeGreaterThanOrEqual(Z.floorFrom! - 1e-9); expect(a).toBeGreaterThanOrEqual(Z.sideFrom! - 1e-9)
+      }
     })
+  })
+  scenario('料理台靠側吧台那一端也站不下人，不從那一端推出去', ({ given, when, then }) => {
+    given('一位外場在料理台裡，離靠側吧台的那一端最近', (w) => { w.at = [0.44, -0.76] })
+    when('這一格畫出來之前', (w) => { w.now = keepOut(w.at[0], w.at[1], 'other', Z) })
+    then('她站到桌子另一頭的地板上，不在側吧台裡', (w) => { expect(onTable(w.now)).toBe(false); expect(w.now[0]).toBeCloseTo(Z.table.along[1] + BODY) })
   })
 })

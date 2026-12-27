@@ -172,6 +172,7 @@ export const HEARTH_ZONES: HearthZones = {
   pit: { along: [FIRE_SHIFT.dot(ALONG) - HEARTH_HALF * HEARTH_LONG, FIRE_SHIFT.dot(ALONG) + HEARTH_HALF * HEARTH_LONG], lay: [-HEARTH_HALF, HEARTH_HALF] },
   notch: { along: [COOK_NOTCH.along[0], COOK_NOTCH.along[1]], lay: [COOK_NOTCH.lay[0], COOK_NOTCH.lay[1]] },
   bay: { along: [SOUS_NOTCH.along[0], SOUS_NOTCH.along[1]], lay: [SOUS_NOTCH.lay[0], SOUS_NOTCH.lay[1]] },
-  // (item 2004: the first counter's cook face, where the kitchen's floor begins)
+  // (item 2004: the counters' cook faces, where the kitchen's floor begins: the first one's across it, the side one's along it)
   floorFrom: toGrillScene(GRILL_COUNTERS[0].at.clone().addScaledVector(GRILL_COUNTERS[0].lay, kitchenOf(GRILL_COUNTERS).lay[0])).dot(LAY),
+  sideFrom: toGrillScene(GRILL_COUNTERS[0].at.clone().addScaledVector(GRILL_COUNTERS[0].along, kitchenOf(GRILL_COUNTERS).along[0])).dot(ALONG),
 }

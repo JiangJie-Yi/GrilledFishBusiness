@@ -7,8 +7,8 @@
 export type Oblong = { along: readonly [number, number]; lay: readonly [number, number] }
 
 /** the cook table's top, the hearth's frame in it (the fire, its bed), the owner's notch in its front and the third cook's bay at its end; `floorFrom` (item 2004): how far across the
- * kitchen's floor begins, at the bar's cook face: nobody can stand short of it */
-export type HearthZones = { table: Oblong; pit: Oblong; notch: Oblong; bay: Oblong; floorFrom?: number }
+ * kitchen's floor begins, at the bar's cook face, and `sideFrom` how far along, at the side counter's: nobody can stand short of either */
+export type HearthZones = { table: Oblong; pit: Oblong; notch: Oblong; bay: Oblong; floorFrom?: number; sideFrom?: number }
 
 /** who: the owner (his notch his), the third cook (his bay his), anyone else */
 export type HearthRole = 'owner' | 'sous' | 'other'
@@ -20,12 +20,13 @@ export const PIT_ROOM = 0.18
 /** how far in from a notch's or a bay's sides */
 export const SLOT_ROOM = 0.12
 
-/** (along, lay) pushed out of an oblong grown by `pad` the nearest way, or null if it's not in it. Item 2004, the owner's 「注意角色穿牆」: not by the side toward the bar with no floor to
- * stand on there (`floorFrom`): the table's a tenth off the counter, and whoever was in that half of it was put out that way, into the counter among the customers' trays */
-function pushOut(al: number, la: number, o: Oblong, pad: number, floorFrom = -Infinity): [number, number] | null {
+/** (along, lay) pushed out of an oblong grown by `pad` the nearest way, or null if it's not in it. Item 2004, the owner's 「注意角色穿牆」: not by a side with no floor to stand
+ * on past it (`floorFrom` across, `sideFrom` along): the table's a tenth off the bar and off the side counter, and whoever was in that half of it was put out into the counter, among the
+ * customers' trays */
+function pushOut(al: number, la: number, o: Oblong, pad: number, floorFrom = -Infinity, sideFrom = -Infinity): [number, number] | null {
   const a0 = o.along[0] - pad, a1 = o.along[1] + pad, l0 = o.lay[0] - pad, l1 = o.lay[1] + pad
   if (al <= a0 || al >= a1 || la <= l0 || la >= l1) return null
-  const d = [al - a0, a1 - al, l0 < floorFrom ? Infinity : la - l0, l1 - la]
+  const d = [a0 < sideFrom ? Infinity : al - a0, a1 - al, l0 < floorFrom ? Infinity : la - l0, l1 - la]
   const k = d.indexOf(Math.min(...d))
   return k === 0 ? [a0, la] : k === 1 ? [a1, la] : k === 2 ? [al, l0] : [al, l1]
 }
@@ -55,7 +56,7 @@ export function nearTable(al: number, la: number, z: HearthZones) {
  * out (or, for those two, into their own place, if that's nearer). As they are if they're clear.
  */
 export function keepOut(al: number, la: number, role: HearthRole, z: HearthZones): [number, number] {
-  const off = pushOut(al, la, z.table, BODY, z.floorFrom)
+  const off = pushOut(al, la, z.table, BODY, z.floorFrom, z.sideFrom)
   if (!off) return [al, la]
   if (role === 'other') return off
   const slot = role === 'owner' ? ownerSlot(z) : sousSlot(z)

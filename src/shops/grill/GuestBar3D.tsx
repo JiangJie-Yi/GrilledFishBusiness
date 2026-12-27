@@ -1302,19 +1302,19 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const out = h.way.length < 2 ? [aisleBeside(n), besideSeat(n)] : backPathOf(h, n).slice(1)
     return [...kitchenRoute(from, h.at), ...out]
   }
-  /** (item 2004) the counters' solid, each in its own frame (along it, across it), as far as its gate, a little in from its faces; and whether the way straight from `a` to `b` goes through one */
+  /** (item 2004) the counters' solid, each in its own frame (along it, across it), as far as its gate, a little in from its faces; and how much of the way straight from `a` to `b` is in them */
   const barSolids = useMemo(() => counters.map((c, i) => {
     const g = given ? BAR_GATES[i] : undefined, hinge = g ? g.end * ((c.length + 0.2) / 2 - gateCut(g)) : 0, half = (c.length + 0.3) / 2
     return { c, r: { x0: (g && g.end < 0 ? hinge : -half) + 0.05, x1: (g && g.end > 0 ? hinge : half) - 0.05, z0: -0.28, z1: 0.24 } }
   }), [counters, given])
-  const barBetween = (a: THREE.Vector3, b: THREE.Vector3) => barSolids.some(({ c, r }) => {
+  const barIn = (a: THREE.Vector3, b: THREE.Vector3) => barSolids.reduce((sum, { c, r }) => {
     const at = (p: THREE.Vector3): [number, number] => [(p.x - c.at.x) * c.along.x + (p.z - c.at.z) * c.along.z, (p.x - c.at.x) * c.lay.x + (p.z - c.at.z) * c.lay.z]
-    return legIn(at(a), at(b), r) > 0.05
-  })
+    return sum + legIn(at(a), at(b), r)
+  }, 0)
   /** (item 2004, the owner's 「注意角色穿牆」) a way of server `wi`'s with a leg through a counter (home from beside a customer, a job called off there, laid as from the kitchen's floor): out by their
    * gate and along the aisle instead (kitchenPath's roundCounter). In dev the console's told whose it was, and at what (`what`) */
   const offBars = (wi: number, path: THREE.Vector3[], what: string) => {
-    const way = roundCounter(path, barBetween, inKitchenAt, (inner, outer) => [...outWay(wi, inner, nearestSeat(outer)).slice(0, -1), outer.clone()])
+    const way = roundCounter(path, barIn, inKitchenAt, (inner, outer) => [...outWay(wi, inner, nearestSeat(outer)).slice(0, -1), outer.clone()])
     if (way !== path && import.meta.env.DEV) console.info(`item 2004: server ${wi}, ${what}: through the bar as laid, by the gate instead`)
     return way
   }

@@ -128,19 +128,27 @@ feature('店員不從吧台裡穿過去（第 2004 項）', () => {
   // (the bar along x, its gate past its far end, the kitchen's floor behind it)
   type At = [number, number]
   const bar: Rect = { x0: 0, z0: -0.28, x1: 10, z1: 0.24 }, kitchen: Rect = { x0: -1, z0: 0.28, x1: 11, z1: 5 }
-  const through = (a: At, b: At) => legIn(a, b, bar) > 0.05
+  const inBar = (a: At, b: At) => legIn(a, b, bar)
   const inside = (p: At) => p[1] > kitchen.z0
   const byGate = (inner: At, outer: At): At[] => [inner, [10.5, 1], [10.5, -1], [outer[0], -1], outer]
-  const clear = (way: At[]) => way.every((p, i) => i === 0 || !through(way[i - 1], p))
+  const clear = (way: At[]) => way.every((p, i) => i === 0 || inBar(way[i - 1], p) === 0)
   scenario('在客人旁邊時差事取消了，走回自己的位置', ({ given, when, then, and }) => {
     given('她在客人旁邊，回去的路卻當作她在廚房裡排的，穿過吧台', (w) => { w.home = [9, 2]; w.at = [4, -0.7]; w.laid = [w.home, [6, 3], w.at]; expect(clear(w.laid)).toBe(false) })
-    when('走這條路以前', (w) => { w.way = roundCounter<At>(w.laid, through, inside, byGate) })
+    when('走這條路以前', (w) => { w.way = roundCounter<At>(w.laid, inBar, inside, byGate) })
     then('改從門繞出去，兩頭不變，沒有一段穿過吧台', (w) => { expect(clear(w.way)).toBe(true); expect(w.way[0]).toEqual(w.home); expect(w.way.at(-1)).toEqual(w.at) })
-    and('從客人那側往廚房裡的路也一樣', (w) => { const way = roundCounter<At>([...w.laid].reverse(), through, inside, byGate); expect(clear(way)).toBe(true); expect(way[0]).toEqual(w.at); expect(way.at(-1)).toEqual(w.home) })
+    and('從客人那側往廚房裡的路也一樣', (w) => { const way = roundCounter<At>([...w.laid].reverse(), inBar, inside, byGate); expect(clear(way)).toBe(true); expect(way[0]).toEqual(w.at); expect(way.at(-1)).toEqual(w.home) })
+  })
+  scenario('穿過吧台的那條路切成很多小段，也看得出來', ({ given, then }) => {
+    given('同一條路，每走一小步就有一個轉折點', (w) => { const a: At = [6, 3], b: At = [4, -0.7]; w.way = [[9, 2], ...Array.from({ length: 101 }, (_, k): At => [a[0] + ((b[0] - a[0]) * k) / 100, a[1] + ((b[1] - a[1]) * k) / 100])] })
+    then('一樣改從門繞出去', (w) => { const way = roundCounter<At>(w.way, inBar, inside, byGate); expect(clear(way)).toBe(true); expect(way).toEqual(byGate(w.way[0], w.way.at(-1))) })
   })
   scenario('本來就從門走的路一點都不動', ({ given, then }) => {
     given('一條從門出去的路', (w) => { w.way = byGate([9, 2], [4, -0.7]) })
-    then('還是同一條', (w) => { expect(roundCounter<At>(w.way, through, inside, byGate)).toBe(w.way) })
+    then('還是同一條', (w) => { expect(roundCounter<At>(w.way, inBar, inside, byGate)).toBe(w.way) })
+  })
+  scenario('繞過吧台尾端時擦到一點邊角，不算穿過去', ({ given, then }) => {
+    given('一條從門出去、擦到吧台邊角的路', (w) => { w.way = [[9, 2], [9.9, 0.27], [10.1, 0.17], [10.5, -1], [4, -1], [4, -0.7]]; expect(clear(w.way)).toBe(false) })
+    then('還是同一條', (w) => { expect(roundCounter<At>(w.way, inBar, inside, byGate)).toBe(w.way) })
   })
   scenario('要去的地方在貼著吧台的檯子裡，不停在檯子跟吧台中間', ({ given, when, then }) => {
     given('檯子離吧台只有一個手掌，要去的地方在它靠吧台的那半邊', (w) => { w.table = { x0: 3 - MARGIN, z0: 0.33 - MARGIN, x1: 6 + MARGIN, z1: 2.4 + MARGIN }; w.to = [4.5, 0.6] })

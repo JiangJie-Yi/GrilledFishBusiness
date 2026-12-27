@@ -385,15 +385,17 @@ export function legIn(a: P, b: P, r: Rect): number {
   return (t1 - t0) * Math.hypot(b[0] - a[0], b[1] - a[1])
 }
 
+/** (item 2004) a counter's corner brushed by no more than this going round it is nothing */
+const BRUSH = 0.05
 /**
- * (item 2004, the owner's 「注意角色穿牆」) a way with a leg through a counter (`through`), from the kitchen's floor (`inside`) to the customers' or back: a job called off out beside a customer, the
- * way home laid as from the kitchen's floor went straight through the bar. By the gate instead (`byGate`: from a place in the kitchen out to one on the customers' floor), the kitchen's
- * corners up to that leg left out, there only to come up to the counter. The same array if no leg does.
+ * (item 2004, the owner's 「注意角色穿牆」) a way that goes through a counter (`inBar`: how much of a leg is in one, the legs' added up: a way can be cut up fine), one end on the kitchen's floor
+ * (`inside`) and the other on the customers': a job called off out beside a customer, the way home laid as from the kitchen's floor went straight through the bar. Laid again by the gate from
+ * the one end to the other (`byGate`: from a place in the kitchen out to one on the customers' floor). The same array if it goes through none.
  */
-export function roundCounter<T>(way: T[], through: (a: T, b: T) => boolean, inside: (p: T) => boolean, byGate: (inner: T, outer: T) => T[]): T[] {
-  const i = way.findIndex((p, k) => k > 0 && through(way[k - 1], p)), end = way.length - 1
-  if (i < 0 || inside(way[i - 1]) === inside(way[i])) return way
-  if (!inside(way[i])) { const from = inside(way[0]) ? 0 : i - 1; return [...way.slice(0, from), ...byGate(way[from], way[i]), ...way.slice(i + 1)] }
-  const to = inside(way[end]) ? end : i
-  return [...way.slice(0, i - 1), ...byGate(way[to], way[i - 1]).reverse(), ...way.slice(to + 1)]
+export function roundCounter<T>(way: T[], inBar: (a: T, b: T) => number, inside: (p: T) => boolean, byGate: (inner: T, outer: T) => T[]): T[] {
+  let deep = 0
+  for (let k = 1; k < way.length; k++) deep += inBar(way[k - 1], way[k])
+  const a = way[0], b = way[way.length - 1]
+  if (deep <= BRUSH || inside(a) === inside(b)) return way
+  return inside(a) ? byGate(a, b) : byGate(b, a).reverse()
 }
