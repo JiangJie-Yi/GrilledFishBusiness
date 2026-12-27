@@ -7,7 +7,7 @@ import { SKEWER_POOL, skewerTotal, takeSkewer, usedSkewer, washAll } from '@/gam
 import { warmToEat } from '@/game/service/plates'
 import { layPlate, putKinds } from '@/game/service/plateKinds'
 import { BOWL_WIDE, TONG_S, TONG_TAKE_S, TRAY_WIDE, trayPlace } from '@/game/service/tray'
-import { CALM_ASK, CAT_FEED, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SEEN, SELF_GRILL, PLATE_DISHES, seenLately } from './bar'
+import { CALM_ASK, CAT_FEED, CAT_MEAL, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SEEN, SELF_GRILL, PLATE_DISHES, seenLately } from './bar'
 import { TEETH } from './roasting/foodLook'
 import { clearLay, eatLaid, laidPositions, planLay, stepLay } from './roasting/plateLay'
 import { asModel, drawRod, fitRod, holdRod, rodClear, rodIn, toPierce, turnOnRod } from './roasting/rod'
@@ -15,6 +15,8 @@ import { atHolder, pushInTurn, readyByThemselves, toTheBoard } from './roasting/
 import { standAtFire, type Stand } from './roasting/standing'
 import { dishTitle, type DishName } from '@/game/service/plateTip'
 import { GRILL_MOST, grillDue, grillFish, grillHad, grillOffAt, grillPlanAt, type GrillPlan } from '@/game/kitchen/selfGrill'
+import { CAT_OFF_AT, catFishOf } from '@/game/world/catMeal'
+import { FISH_WORLD } from './guestbar/catFish'
 import { tasteVerdict, type TasteVerdict } from '@/data/bossLines'
 import { calmedSince } from '@/game/guests/calm'
 import { servedSince } from '@/game/service/waterServe'
@@ -234,6 +236,35 @@ const LIE = [0, 0, 0, 0]
 const LIE_V = new THREE.Vector3()
 /** (flatQ's: the way across, straight down, and the frame laid in) */
 const FLAT_Z = new THREE.Vector3(), FLAT_DOWN = new THREE.Vector3(0, -1, 0), FLAT_M = new THREE.Matrix4()
+/** (item 1995) where the cat's fish is on the cat's plate: its piece's own origin, in the fire's frame (Roasting's containerAt 'cat') */
+const CAT_SPOT = new THREE.Vector3()
+const CAT_M = new THREE.Matrix4(), CAT_C = new THREE.Vector3(), CAT_FP = new THREE.Vector3(), CAT_FS = new THREE.Vector3(), CAT_PS = new THREE.Vector3(), CAT_FQ = new THREE.Quaternion(), CAT_NQ = new THREE.Quaternion()
+/** (item 1995) how long its food is in the world as it's drawn at the fire's size (`home`, its model's own size) */
+function foodLong(p: Piece, home: THREE.Vector3 | undefined) {
+  const m = p.food[0], f = p.node.parent
+  if (!m?.geometry || !f) return 0
+  if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
+  p.node.updateWorldMatrix(true, true)
+  CAT_M.copy(p.node.matrixWorld).invert().multiply(m.matrixWorld).decompose(CAT_FP, CAT_FQ, CAT_FS)
+  m.geometry.boundingBox!.getSize(CAT_C)
+  return Math.max(CAT_C.x, CAT_C.y, CAT_C.z) * CAT_FS.x * (home?.x ?? 1) * f.getWorldScale(CAT_PS).x
+}
+/**
+ * (item 1995) `p` lying on the cat's plate as the cat's copy of it will (guestbar/catFish, which it's swapped for there): its food's middle and turn CAT_MEAL.plate's; into CAT_SPOT its origin's place, `q` its
+ * turn, in the fire's frame. The dish's fish lies along its rod head first to its own -x; catFish's frame has it to +x: half a turn about its height
+ */
+function layForCat(p: Piece, home: THREE.Vector3 | undefined, q: THREE.Quaternion) {
+  const m = p.food[0], f = p.node.parent
+  if (!m?.geometry || !f || !CAT_MEAL.plate.on) return false
+  if (!foodLong(p, home)) return false
+  m.geometry.boundingBox!.getCenter(CAT_C).multiply(CAT_FS).applyQuaternion(CAT_FQ).add(CAT_FP)
+  // (its node's turn in the world, then its origin off its food's middle by that)
+  CAT_NQ.copy(CAT_MEAL.plate.q).multiply(q.setFromAxisAngle(UP, Math.PI)).multiply(CAT_FQ.invert())
+  CAT_C.multiplyScalar((home?.x ?? 1) * CAT_PS.x * (p.forCat ?? 1)).applyQuaternion(CAT_NQ)
+  f.worldToLocal(CAT_SPOT.copy(CAT_MEAL.plate.at).sub(CAT_C))
+  q.copy(f.getWorldQuaternion(CAT_FQ).invert()).multiply(CAT_NQ)
+  return true
+}
 function servedFit(p: Piece, home: THREE.Vector3 | undefined) {
   const known = SERVED_FIT.get(p.node)
   if (known !== undefined) return known
@@ -1303,6 +1334,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   /** where a container (plate-n, dish-n, basket-n, the seasoning box, the bin) is now */
   const containerAt = (key: string): THREE.Vector3 => {
     const [kind, n] = key.split('-')
+    if (kind === 'cat') return CAT_SPOT.clone()
     if (kind === 'box' || kind === 'bin') return (carriers[kind]?.[0]?.home.clone() ?? new THREE.Vector3()).add(nudge(kind))
     if (kind === 'tray') return trayAt()
     if (kind === 'bar') return BAR_AT_SCENE.clone()
@@ -1956,6 +1988,16 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (!basket && !dish) flatQ(p, p.toQ)
   }
 
+  /** (item 1995) the cat's fish off the fire onto the cat's plate on his table, in his tongs as onto any other */
+  const collectCat = (p: Piece) => {
+    if (p.collected || !layForCat(p, (p.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s, p.toQ)) return
+    p.slot = 0; p.collected = true; p.container = 'cat'
+    p.node.userData.onPlate = true
+    p.flight = instant ? 1 : 0
+    p.fromP.copy(p.node.position); p.fromQ.copy(p.node.quaternion)
+    p.toP.copy(CAT_SPOT); p.local.set(0, 0, 0)
+  }
+
   /**
    * Eat a piece that's sitting on the plate (or in the basket): a few chewing bites and the food is gone. A skewer
    * leaves its bare stick behind; clicking that clears it away.
@@ -2460,14 +2502,16 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   // and eaten as a taste is, he come over to it with his bowl and chopsticks; binned if it's burnt. SELF_GRILL tells staff/Boss: he's at his
   // fire meanwhile, his hands on it as through business, nothing else asked of him
   const selfGrill = useRef<{ plan?: GrillPlan; key: string | null; id: string; step: 'ask' | 'skewer' | 'on' | 'salt' | 'cook' | 'eat'; at: number
-    began: number; offAt: number; fanned: boolean; coalAt: number; r: number }>({ key: null, id: '', step: 'ask', at: 0, began: 0, offAt: 1.2, fanned: false, coalAt: 0, r: 0 })
+    began: number; offAt: number; fanned: boolean; coalAt: number; r: number; cat?: boolean }>({ key: null, id: '', step: 'ask', at: 0, began: 0, offAt: 1.2, fanned: false, coalAt: 0, r: 0 })
   const selfClock = useRef(0)
   /** done with it: how it came out (for whether he'll have another), or, left off (taken away by the player, the shop opened), none more today:
    * each one's a fish out of the stock */
   const endSelfGrill = (verdict?: TasteVerdict) => {
     const G = selfGrill.current
     SELF_GRILL.on = false; SELF_GRILL.phone = false
-    if (G.plan && G.key !== null) G.plan = verdict ? grillHad(G.plan, minutesNow(), verdict) : { ...G.plan, had: GRILL_MOST }
+    // (item 1995: the cat's, not one of his own: no more of it, unless it's on its plate)
+    if (G.cat) { G.cat = false; if (CAT_MEAL.step === 'grill') { CAT_MEAL.step = 'no'; CAT_FEED.coming = false } }
+    else if (G.plan && G.key !== null) G.plan = verdict ? grillHad(G.plan, minutesNow(), verdict) : { ...G.plan, had: GRILL_MOST }
     G.key = null; G.step = 'ask'
     // (item 1832: nor any charcoal wanted for it: on his way for some, he turns back)
     COAL_ROUND.ask = 0
@@ -2585,6 +2629,26 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (item 1832: off at the crate for the charcoal it wants: it waits for him, the time not counted; item 1843: or off washing up, or at the stone lantern: it
     // was taken off the fire by nobody)
     if (S.on && fireLeft()) { G.began = mins; return }
+    // (item 1995, the owner's 「然後老闆會現烤一隻給牠。(會真從冷凍庫拿)」: a cat calling at the door: what there is for grilling it a fish told him (staff/Boss); and the one he's come back from the
+    // freezer with (guestbar/fishRun) out of the stock onto the board, over the fire as his own are: no salt on it, off just done, the rod out of it on the cat's plate)
+    const M = CAT_MEAL
+    if (!S.on && CAT_FEED.call && M.step === 'no') {
+      M.kit.fire = !!fire && (Math.max(fire.current, heatOf()) >= 0.16 || SUPPLIES.coal() + CRATE.left >= 1)
+      M.kit.rod = !!takeSkewer(SKEWERS.s)
+      M.kit.clear = !pieces.current.some((p) => present(p) && !p.eaten && p.trash < 0 && !p.collected)
+      M.kit.fish = catFishOf(SUPPLIES.has)
+    }
+    if (!S.on && M.step === 'got') {
+      if (!onOrder?.(M.id)) { M.step = 'no'; CAT_FEED.coming = false; return }
+      const it = findItem(DISHES[0], M.id)
+      S.fish = { zh: it?.name ?? nameOf(M.id), ja: it?.ja ?? it?.name ?? nameOf(M.id), en: it?.en ?? it?.name ?? nameOf(M.id) }
+      S.on = true; S.phone = false
+      G.key = null; G.id = M.id; G.step = 'ask'; G.at = now; G.began = mins; G.offAt = CAT_OFF_AT; G.fanned = false; G.cat = true
+      M.step = 'grill'
+      return
+    }
+    // (it's gone off meanwhile: his own now, eaten as those are)
+    if (G.cat && M.step !== 'grill' && M.step !== 'ready') G.cat = false
     if (!S.on) {
       G.plan = grillPlanAt(G.plan, mins, Math.random(), Math.random())
       if (!grillDue(G.plan, mins)) return
@@ -2614,6 +2678,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       for (const q of pieces.current) if (q.id === G.id && present(q) && q.staged && !q.eaten && q.trash < 0 && !q.selfGrill && (!got || q.stagedAt > got.stagedAt)) got = q
       if (!got) { if (now - G.at > 3000) { endSelfGrill(); if (G.plan) G.plan = { ...G.plan, had: GRILL_MOST } } return }
       got.selfGrill = true
+      if (G.cat) got.forCat = FISH_WORLD / (foodLong(got, (got.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s) || FISH_WORLD)
       G.key = got.key; G.step = got.sticks.length ? 'skewer' : 'on'; G.at = now
       return
     }
@@ -2653,7 +2718,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (G.step === 'salt') {
       // (in its place, out of his hands: a pinch of salt rubbed off his fingers over it, as a fish is salted going on (none in stock: plain))
       if (p.homeFlight < 1 || CHEF_CARRY.key !== null) return
-      const taste = !p.collected && !p.staged ? season(p, 'salt', true) : null
+      const taste = !G.cat && !p.collected && !p.staged ? season(p, 'salt', true) : null
       if (taste !== null) putOn(p, 'salt', taste)
       G.step = 'cook'; G.at = now
       return
@@ -2688,11 +2753,18 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         endSelfGrill('bad')
         return
       }
-      collect(p)
+      if (G.cat) collectCat(p); else collect(p)
       if (!p.collected) return
       if (G.offAt > 1.6) S.say = 'slip'
       if (atHisFire() && !inBasket(p) && !!p.container) takeUp(p, 'toPlate')
       G.step = 'eat'; G.at = now
+      return
+    }
+    if (G.step === 'eat' && p.container === 'cat') {
+      // (item 1995: on the cat's plate, the rod pulled out of it: the cat's now, its own copy of it there from here on (staff/Boss, this frame: this one's gone the next))
+      if (M.step === 'ready') { p.eaten = true; p.slot = null; endSelfGrill(); return }
+      if (p.flight < 1 || CHEF_CARRY.key === p.key || (p.skewerAt !== undefined && (p.pullAt === undefined || now - p.pullAt < PULL_MS + 150))) return
+      if (M.step === 'grill') { M.done = r; M.step = 'ready' } else { p.eaten = true; p.slot = null; endSelfGrill() }
       return
     }
     if (G.step === 'eat') {
@@ -6008,7 +6080,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
       // burnt food shrivels a little. Menu items get their scale from Dish's pop-in, which applies this factor;
       // the base fish has no pop-in, so set it directly.
-      let shrink = 1 - 0.08 * THREE.MathUtils.smoothstep(r, 1.8, CHAR_FULL)
+      let shrink = (1 - 0.08 * THREE.MathUtils.smoothstep(r, 1.8, CHAR_FULL)) * (p.forCat ?? 1)
       // being eaten, a mouthful at a time: on each bite the piece is lifted a little as if picked up, a chunk with
       // tooth-marked edges disappears from the end, and it settles back while it's chewed (阿姆阿姆). On a skewer
       // only the food goes and the bare stick is left lying on the plate
@@ -6203,7 +6275,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           else SET_AT.copy(p.toP)
           // (item 1831: onto its plate, the tray or into its box as high as it'll lie there: to its spot's height it went half into the plate and the table's
           // top, and came up out of them after)
-          if (C.kind === 'toPlate' && C.phase !== 'back') {
+          // (item 1995: the cat's fish on the cat's plate as high as it's to lie there already)
+          if (C.kind === 'toPlate' && C.phase !== 'back' && p.container !== 'cat') {
             const at = p.key + (C.phase === 'place' ? ' down' : '')
             if (SET_DOWN.key !== at) { SET_DOWN.key = at; SET_DOWN.y = lieAt(p, SET_AT, p.toQ) }
             SET_AT.y = SET_DOWN.y

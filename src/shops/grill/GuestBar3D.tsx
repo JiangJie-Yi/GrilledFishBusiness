@@ -259,7 +259,7 @@ import { BASKET_TOP, TISSUE_R } from './roasting/bins'
 import { laidOn } from './roasting/morsel'
 import { MOP_KIT, SWEEP_KIT, STORE_PASS, STORE_STATE } from './bar'
 import { LIP_H, STOOL_STEPPERS, STOOL_WAITS, STOOL_WAIT_MOST, GUESTS_AFOOT, FRIDGE_LEAVES, takeAt, bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, DASHING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_REST, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, READY_AT, PLATE_STACK_AT, type PlatingAt, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, fridgePick, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, crewAway, ownerFree, ownerBack, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack, TAKEOUT_NIGHT, SOUP_HAND, SOUP_LID, payYaw } from './bar'
-import { CAT_FEED, COAL_ROUND, FRIDGE_MODEL, SEEN, SELF_DRINK, drinkGone, emptyOf, pullOut, seenLately } from './bar'
+import { CAT_FEED, CAT_MEAL, COAL_ROUND, FRIDGE_MODEL, SEEN, SELF_DRINK, drinkGone, emptyOf, pullOut, seenLately } from './bar'
 import { CALM_ASK, PREP_JOB, RICE_ERRAND, SIDE_EATING, kidTreat, seatAlong, WATER_DISP, UTILITY } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
 import { HANDS_BUSY, MENU_HANDS } from '@/game/guests/pastime'
@@ -296,6 +296,7 @@ import { Delivery } from './guestbar/delivery'
 import { DOOR_ASK, isCourier, VAN_NOW, vanCrossing, vanInLane, vanWantsLane } from './guestbar/vanNow'
 import { HeldRiceBall, WashedRice } from './guestbar/heldRice'
 import { beginCoal, coalYaw, endCoal, poseCoal, stepCoal } from './guestbar/coalAct'
+import { CatFishHand, fishAway, fishHands, fishOff, freezerPlace } from './guestbar/fishRun'
 import { SkewerBunch } from './guestbar/skewerBunch'
 import { POT_LID } from './guestbar/riceBowl'
 import { binPlace } from './guestbar/ricePour'
@@ -5413,6 +5414,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (platerRun.current.phase !== 'idle') walking('plater', platerRun.current.path)
     if (bossWash.current) walking('owner', bossWash.current.path)
     if (bossCoal.current) walking('owner', bossCoal.current.path)
+    if (bossFish.current) walking('owner', bossFish.current.path)
     const guestWays = seats.map((st, n): PathRoute => ({ kind: 'guest', who: 'guest', from: 'door', to: `seat-${n}`, pts: pathTo(counters, st) }))
     PATH_MAP.routes = [...pathsMap.current.staff, ...live, ...guestWays]
     // (item 629, the owner's 「動線看一下，編輯器應表明避免穿越傢俱」: each way's stretches that go through something at a body's middle height,
@@ -5778,6 +5780,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const bossCoal = useRef<(BossErrand & { phase: 'go' | 'coal' | 'back'; begun?: boolean }) | null>(null)
   /** how long he's had nothing to keep him from it (s) */
   const bossCoalFor = useRef(0)
+  /** (item 1995) the owner gone to the freezer for the fish he'll grill the cat at the door (guestbar/fishRun): there, at it, and home with it */
+  const bossFish = useRef<(BossErrand & { phase: 'go' | 'take' | 'back'; up?: boolean; right?: boolean; has?: boolean; face?: number }) | null>(null)
   const bossObj = useRef<THREE.Group | null>(null)
   /** where the owner is just now, in the bar's frame: his own figure's place (at the fire while the shop's shut, along the aisle while it's
    * open), so he walks off from where he's seen and comes back there */
@@ -6565,7 +6569,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     ownerRound('wash', !!bossWash.current)
     const b = bossWash.current, o = bossObj.current
-    if (o) o.visible = !!b || !!bossCoal.current
+    if (o) o.visible = !!b || !!bossCoal.current || !!bossFish.current
     // (item 1889: a server's washing broken off (the night's end, sent home): what's in their hand back in the sink)
     const sw = staffWash.current
     if (sw && (waiters.current[sw.wi]?.hw !== sw.b || waiters.current[sw.wi]?.phase !== 'handwash')) {
@@ -6675,6 +6679,41 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     errandStand(b, o, step)
     o.userData.scrub = o.userData.washHands = undefined
     poseCoal('owner', o, dt, drawnCentre)
+  }
+  /**
+   * (item 1995, the owner's 「然後老闆會現烤一隻給牠。(會真從冷凍庫拿) 需符合實際」) the cat's fish asked for (staff/Boss, as he hears it): he goes to the freezer for it from where he stands, takes it out
+   * (guestbar/fishRun) and comes home with it in his hand; the grill has it from there (Roasting's runSelfGrill). The cat gone or the shop opened meanwhile, he turns back, or puts it back
+   */
+  const bossFishTick = (step: number) => {
+    const o = bossObj.current, f = frame.current, M = CAT_MEAL
+    let b = bossFish.current
+    ownerRound('fish', !!b)
+    if (!b) {
+      if (M.step !== 'ask' || !o || !f || !given || SHOP.leaving || bossWash.current || bossCoal.current || OWNER_OUT.by !== null || bossAway() || !ownerReady('fish')) return
+      const from = bossNow(), at = freezerPlace(scene, f, from)
+      // (no freezer in the room to go to: on with it)
+      if (!at) { M.step = 'got'; return }
+      const path = rightTo(errandWay(from, at.spot), at.spot)
+      b = bossFish.current = { phase: 'go', path, len: pathLength(path), t: 0, pos: from.clone(), yaw: bossYaw() ?? OWNER_YAW, face: Math.atan2(at.face.x - at.spot.x, at.face.z - at.spot.z) }
+      M.step = 'fetch'
+      ownerAway('fish', true)
+    }
+    if (!o) return
+    b.t += step
+    let done = false
+    if (b.phase === 'go') {
+      if (fishOff() || HOOD_DUTY.wait) { b.phase = 'back'; errandHome(b) } else if (errandWalk(b, step, false)) { b.phase = 'take'; b.t = 0 }
+    } else if (b.phase === 'back') done = errandWalk(b, step, true)
+    o.visible = !done
+    errandStand(b, o, step)
+    o.userData.scrub = o.userData.washHands = undefined
+    if (fishHands(b, o, scene, step) && b.phase === 'take') { b.phase = 'back'; errandHome(b) }
+    if (!done) return
+    // (home: with it, the grill's now; with none, or for a cat that's gone, no more of it)
+    if (M.step === 'fetch') M.step = b.has && CAT_FEED.call ? 'got' : 'no'
+    bossFish.current = null
+    fishAway(o)
+    ownerAway('fish', false)
   }
   /** where one stands on the kitchen's floor to reach something on (or by) the cook table: the nearest spot clear of it */
   const reachClear = (v: THREE.Vector3) => {
@@ -6991,6 +7030,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (item 1832: the irons back in their place, whoever had them)
     endCoal()
     bossCoal.current = null
+    if (bossFish.current) { bossFish.current = null; CAT_MEAL.step = 'no'; fishAway(bossObj.current) }
     COAL_ROUND.ask = 0; COAL_ROUND.hold = false
     PLATER_OUT.id = null
     HELPER_OUT.id = null
@@ -16660,6 +16700,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     bossWashTick(step)
     // (item 1832: or to put charcoal on his fire himself)
     bossCoalTick(step, dt)
+    bossFishTick(step)
     // (the sake station (item 177): the open bottle posed by the pour, in the pourer's hands; its stream and its level; the tokkuri and the cup
     // where they are: set out and poured into, waiting at the pass, lifted onto the server's tray, carried, set down at the customer's place)
     {
@@ -17791,6 +17832,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       {given && <CompanionAtBar seats={seats} open={open} top={top} />}
       {/* (what the staff and the owner say as the day ends and begins, over their heads) */}
       {given && <StaffWords />}
+      {/* (item 1995: the cat's fish in his hand, on his way from the freezer to his fire) */}
+      {given && <Suspense fallback={null}><CatFishHand /></Suspense>}
       {/* (the worn out among the staff, while the shop's open: a debuff beside each (the owner's)) */}
       {given && open && <TiredBadges />}
       {/* (item 1957: the phones held up to the cards) */}

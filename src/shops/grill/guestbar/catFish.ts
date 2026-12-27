@@ -7,9 +7,13 @@
  * from its head down to its tail (the dish's bites, as the customers eat what's served them), its program made as the shop loads (warmLater).
  *
  * Its own frame: its middle at the origin, its head along +x (FISH_HALF out), its back along +y, its sides facing ±z.
+ *
+ * (Item 1995, the owner's 「老闆會現烤一隻給牠」) Whichever fish he's taken out of the freezer for it (game/world/catMeal's CAT_FISH), as raw or as done as it is just now: setCatFish, both copies
+ * (and the one in his hand on his way from the freezer) dressed as it.
  */
 import * as THREE from 'three'
 import { chunkLabels } from '@/game/service/offSkewer'
+import { CAT_FISH } from '@/game/world/catMeal'
 import { OUTLINE_WIDTH, makeOutline, toToon } from '@/scene/props/Dish'
 import { warmLater } from '@/scene/render/Prewarm'
 import { EYE_LOOKS, MAX_BITES, addCharring, biteOutline, foodGeometry, newBites, type Bites, type Looks } from '@/shops/grill/roasting/foodLook'
@@ -22,11 +26,13 @@ export const FISH_WORLD = 0.36
 /** the model's units to the world's */
 export const FISH_K = FISH_WORLD / (2 * FISH_HALF)
 
-type FishParts = { body: THREE.BufferGeometry; mat: THREE.MeshToonMaterial; ink: THREE.ShaderMaterial; bites: Bites }
-let made: { from: THREE.Object3D; parts: FishParts } | null = null
+type FishParts = { body: THREE.BufferGeometry; mat: THREE.MeshToonMaterial; ink: THREE.ShaderMaterial; bites: Bites; looks: Looks }
+/** (each fish's own, made as it's first wanted) */
+const made = new Map<string, FishParts>()
+let madeFrom: THREE.Object3D | null = null
 const WS = new THREE.Vector3(), BITE = new THREE.Vector4()
-/** never been near the fire: its raw colour, wet */
-const RAW: Looks = { ...EYE_LOOKS, uCookA: { value: 0 }, uCookB: { value: 0 } }
+/** which fish it is just now, and every copy of it there is */
+const NOW = { id: CAT_FISH[0] as string }, COPIES = new Set<THREE.Group>()
 
 /**
  * (item 1824) One of the dish's sardines as a shape of its own: the middle one of those side by side up the stick (each its own run of
@@ -69,28 +75,50 @@ function oneFish(g: THREE.BufferGeometry): THREE.BufferGeometry | null {
   return out
 }
 
-/** the sardine's parts from the dish's model (its scene as loaded), made once */
-function partsOf(scene: THREE.Object3D): FishParts | null {
-  if (made?.from === scene) return made.parts
+/** (item 1995) one that's a whole fish to a serving, along its rod head first (the dish's -x): turned end for end into this file's frame, its middle at the origin, FISH_HALF either way */
+function wholeFish(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const out = g.clone().rotateY(Math.PI)
+  out.computeBoundingBox()
+  const box = out.boundingBox!, mid = box.getCenter(new THREE.Vector3()), k = (2 * FISH_HALF) / (box.max.x - box.min.x)
+  out.translate(-mid.x, -mid.y, -mid.z).scale(k, k, k)
+  return out
+}
+
+/** a fish's parts from the dish's model (its scene as loaded), made once */
+function partsOf(scene: THREE.Object3D, id = NOW.id): FishParts | null {
+  if (madeFrom !== scene) { made.clear(); madeFrom = scene }
+  const had = made.get(id)
+  if (had) return had
   let dish: THREE.Mesh | null = null
-  scene.traverse((o) => { const m = o as THREE.Mesh; if (!dish && m.isMesh && (m.material as THREE.Material)?.name === 'Iwashi') dish = m })
+  scene.traverse((o) => { const m = o as THREE.Mesh; if (!dish && m.isMesh && (m.material as THREE.Material)?.name === id) dish = m })
   if (!dish) return null
-  const from = dish as THREE.Mesh, body = oneFish(from.geometry)
+  const from = dish as THREE.Mesh, body = id === 'Iwashi' ? oneFish(from.geometry) : wholeFish(from.geometry)
   if (!body) return null
+  const looks: Looks = { ...EYE_LOOKS, uCookA: { value: 0 }, uCookB: { value: 0 } }
   const bites = newBites(), src = from.material as THREE.MeshToonMaterial | THREE.MeshStandardMaterial
   // (its own copy of the dish's material, bitten as it's eaten: both its sides drawn, as a bitten piece's are)
   const mat = src instanceof THREE.MeshToonMaterial ? src.clone() : toToon(src)
   mat.side = THREE.DoubleSide
-  addCharring(mat, RAW, bites)
+  addCharring(mat, looks, bites)
   // (a line of its own, as the dish's: the dish's isn't on it yet as this is made (Dish puts them on once it's in the shop), and the fish had
   // gone without one)
-  const parts: FishParts = { body, mat, ink: makeOutline(from).material as THREE.ShaderMaterial, bites }
-  made = { from: scene, parts }
+  const parts: FishParts = { body, mat, ink: makeOutline(from).material as THREE.ShaderMaterial, bites, looks }
+  made.set(id, parts)
   // (its programs made now, as the shop loads: one copy never drawn)
   if (typeof document !== 'undefined') warmLater(build(parts))
   return parts
 }
 
+/** its line, that fish's: as wide on the screen as ever, bitten where it is */
+function dressInk(ink: THREE.Mesh, p: FishParts) {
+  ink.material = p.ink
+  ink.onBeforeRender = () => {
+    ink.getWorldScale(WS)
+    const avg = (WS.x + WS.y + WS.z) / 3
+    if (avg > 1e-6) p.ink.uniforms.uWidth.value = OUTLINE_WIDTH / avg
+  }
+  biteOutline(ink, p.bites)
+}
 /** a copy of it (its own frame as above; none to be had yet: null) */
 function build(p: FishParts) {
   const g = new THREE.Group()
@@ -102,19 +130,34 @@ function build(p: FishParts) {
   // (the dish's line, as wide on the screen as the dish's pieces' are: its width in its own units, by how big it's drawn)
   const ink = new THREE.Mesh(p.body, p.ink)
   ink.raycast = () => {}
-  ink.onBeforeRender = () => {
-    ink.getWorldScale(WS)
-    const avg = (WS.x + WS.y + WS.z) / 3
-    if (avg > 1e-6) p.ink.uniforms.uWidth.value = OUTLINE_WIDTH / avg
-  }
-  biteOutline(ink, p.bites)
+  dressInk(ink, p)
   body.add(ink)
   g.visible = false
   return g
 }
 export function makeCatFish(scene: THREE.Object3D) {
   const p = partsOf(scene)
-  return p ? build(p) : null
+  if (!p) return null
+  // (the others he may take out for it made ready too, their programs with them: none made with the cat waiting)
+  for (const id of CAT_FISH) partsOf(scene, id)
+  const g = build(p)
+  COPIES.add(g)
+  return g
+}
+/** (item 1995) it's that fish now, as done as `done` (0 raw, out of the freezer; 1 just done), whole: every copy of it dressed so */
+export function setCatFish(scene: THREE.Object3D, id: string, done: number) {
+  const p = partsOf(scene, id)
+  if (!p) return
+  NOW.id = id
+  p.looks.uCookA.value = p.looks.uCookB.value = done
+  for (const g of COPIES) {
+    const body = g.children[0] as THREE.Mesh, ink = body.children[0] as THREE.Mesh
+    if (body.geometry === p.body) continue
+    body.geometry = ink.geometry = p.body
+    body.material = p.mat
+    dressInk(ink, p)
+  }
+  biteFish(scene, 0)
 }
 
 /**

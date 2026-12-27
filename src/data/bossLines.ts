@@ -452,11 +452,26 @@ export const cashLineText = (r: number, lang: Lang, red = false) => {
 export const CAT_GO_LINES: Line[] = [
   { zh: '來了來了，別叫了。', ja: 'はいはい、今行くよ。', en: 'Coming, coming. Hush now.' },
   { zh: '又是你啊？等一下喔。', ja: 'またお前か？ちょっと待ってな。', en: 'You again? Hang on a moment.' },
-  { zh: '肚子餓啦？給你留了一條。', ja: '腹減ったか？一匹取っといたぞ。', en: 'Hungry? I kept one back for you.' },
+  { zh: '肚子餓啦？等等，烤一條給你。', ja: '腹減ったか？待ってな、一匹焼いてやる。', en: "Hungry? Hold on, I'll grill you one." },
+]
+/** (item 1995) no fish left in the freezer for it (staff/Boss, once a visit) */
+export const CAT_NONE_LINES: Line[] = [
+  { zh: '今天沒有魚了，明天再來啊。', ja: '今日は魚がないんだ、また明日おいで。', en: 'No fish left today. Come back tomorrow.' },
+  { zh: '抱歉啊，冷凍庫空了。', ja: 'ごめんな、冷凍庫が空っぽなんだ。', en: "Sorry, the freezer's empty." },
+]
+/** (item 1995) its fish done and on its plate, on his way out with it: hot off the fire, for a cat */
+export const CAT_DONE_LINES: Line[] = [
+  { zh: '烤好了。貓舌頭怕燙，吹涼一點。', ja: '焼けたぞ。猫舌だからな、少し冷ましてやろう。', en: "It's done. Cats can't take it hot, so I'll let it cool a bit." },
+  { zh: '沒加鹽的，專門烤給你。', ja: '塩なしだ、お前用だぞ。', en: 'No salt on this one. Made just for you.' },
+  { zh: '剛烤好的，小心燙喔。', ja: '焼きたてだ、熱いから気をつけな。', en: 'Straight off the grill. Mind, it is hot.' },
+]
+/** (item 1995) it's gone off before its fish was done: his own now */
+export const CAT_LEFT_LINES: Line[] = [
+  { zh: '走掉啦？那這條我吃了。', ja: '行っちゃったか。じゃあ俺が食うか。', en: "Gone already? I'll have this one myself, then." },
 ]
 export const CAT_FEED_LINES: Line[] = [
   { zh: '慢慢吃，沒人跟你搶。', ja: 'ゆっくり食え、誰も取らんよ。', en: "Take your time. No one's taking it." },
-  { zh: '今天的沙丁魚很新鮮喔。', ja: '今日のイワシは新鮮だぞ。', en: "Today's sardines are fresh, you know." },
+  { zh: '現烤的比較香吧。', ja: '焼きたてはうまいだろ。', en: 'Better fresh off the grill, eh?' },
   { zh: '乖，吃飽了就回家吧。', ja: 'よしよし、食ったら帰りな。', en: "Good cat. Off home once you're full." },
   { zh: '吃得真香，好可愛。', ja: 'うまそうに食うなあ、かわいい。', en: 'Look at you tuck in. So cute.' },
 ]
@@ -494,6 +509,9 @@ export const catTalkText = (kind: keyof typeof CAT_TALK, r: number, lang: Lang) 
   return lineIn(ls[Math.floor(r * ls.length) % ls.length], lang)
 }
 export const catGoLineText = (r: number, lang: Lang) => lineIn(CAT_GO_LINES[Math.floor(r * CAT_GO_LINES.length) % CAT_GO_LINES.length], lang)
+/** (item 1995) his word on its fish: none left, done, or the cat gone before it was */
+const CAT_MEAL_TALK = { none: CAT_NONE_LINES, done: CAT_DONE_LINES, left: CAT_LEFT_LINES }
+export const catMealText = (what: keyof typeof CAT_MEAL_TALK, r: number, lang: Lang) => { const ls = CAT_MEAL_TALK[what]; return lineIn(ls[Math.floor(r * ls.length) % ls.length], lang) }
 /** (item 1354, the owner's 「這句話要等老闆有外出餵食或看到貓咪時才說。」) what he says seeing a stray sat by the door looking in, the shop
  * shut and he free at his place (staff/Boss, once a visit: game/world/catFeed's catSeenDue); off his phone it was said with no cat about */
 export const CAT_SEEN_LINES: Line[] = [

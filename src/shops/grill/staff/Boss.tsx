@@ -18,7 +18,7 @@ import { joinFigures } from '@/scene/people/figureCarry'
 import { OUT_RAIN } from '@/game/staff/rainTrip'
 import { getEdit } from '@/shops/grill/edit'
 import type { Lang } from '@/data/i18n'
-import { BOSS_LINES, bedLineText, doesLineDue, bossLineText, cashLineText, grillLineText, catFightLineText, catGoLineText, catSeenText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
+import { BOSS_LINES, bedLineText, doesLineDue, bossLineText, cashLineText, grillLineText, catFightLineText, catGoLineText, catMealText, catSeenText, catTalkText, drinkLineText, lineIn, PRAYERS, munchLineText, phoneLine, nextBossLine, tasteLineText, tasteVerdict, verdictLineText, type BossNow, type BossSituation } from '@/data/bossLines'
 import { bossSituation } from '@/game/staff/talkTime'
 import { staffIn } from '@/game/staff/hearers'
 import { BOSS_MOVED } from '@/data/bossMoved'
@@ -45,7 +45,7 @@ import { chewFace, emptyMouth, jawAt, TASTE_S, type ChewFace, type Jaw } from '@
 import { gulpAt, GULPER, gulpsDown, SIP_BACK, SIP_TIP } from '@/game/guests/gulp'
 import { sipWayOf } from '@/shops/grill/dining/drinkKinds'
 import { shelfTall } from '@/shops/grill/dining/shelves'
-import { BAR_GATES, BOSS_BED, CAT_FEED, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SEEN, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
+import { BAR_GATES, BOSS_BED, CAT_FEED, CAT_MEAL, RICE, RICE_ERRAND, anyInStock, CAT_FIGHT, SEEN, SELF_GRILL, FIGURES, FRIDGE_STOCK, FUTON, GRILL_COUNTERS, GRILL_SCALE, KITCHEN_FOLK, KITCHEN_ROUTE, NIGHT_WITH, DORM_FUTONS, OWNER_GRILL, OWNER_OUT, SEATS_SAT, STAFF_DOOR_HOLD, UP_WITH, aisleOf, gateOf,
   inKitchen, kitchenOf, BOSS_AWAY, OWNER_DUE, seenLately, BOSS_BENCH, BENCH_EACH, BENCH_SEATS, SEATS_TAKEN, SHOP_MENU, SHOP_STOCK, SHOP_PURSE, TAKEOUT_STAND, TOSS_DEV, BAG_HANDS, PAY_HANDS, TILL, TILL_STATE, TILL_CASH, restockSpare, SAFE_TRIP, HOME_VISIT, TILL_COUNT, cashierIn, BATH_NIGHT, BOSS_BATH, doorAt as wayInAt, type BossBedWay, type DrinkId } from '@/shops/grill/bar'
 import { BENCH_MARKS } from '@/shops/grill/guestbar/benchMarks'
 import { DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from '@/shops/grill/guestbar/shopFront'
@@ -99,7 +99,8 @@ import { strokeHand } from '@/game/world/catPet'
 import { LAY_TIP, layTurn } from '@/scene/people/layHand'
 import { hugAt } from '@/shops/grill/guestbar/catMoves'
 import { FEED_ORDER, FEED_TALK, FETCH_ORDER, LET_GO, FEED_BEAT, RUB, RUB_NEAR, STROKES, TAKE_AT, WATCH_MOST, beatAt, catSeenDue, crouchOf, feedBeat, feedLen, feedOn, feedTalkDue, fishDown, plateUp, rubHand, type FeedBeat } from '@/game/world/catFeed'
-import { FISH_K, FISH_URL, makeCatFish } from '@/shops/grill/guestbar/catFish'
+import { mealAsk, mealHis, mealOff } from '@/game/world/catMeal'
+import { FISH_K, FISH_URL, makeCatFish, setCatFish } from '@/shops/grill/guestbar/catFish'
 import { PLATE_R_W, PLATE_URL, fishOnPlate, makeCatPlate, placeIn, placePlate } from '@/shops/grill/guestbar/catPlate'
 const FEET = new THREE.Vector3()
 /** (item 1118) whether he's heard a customer's complaint of the wait just now (RUSH), near enough to it (game/staff/crewMood's heardAt): his
@@ -1254,7 +1255,7 @@ const aboutTaken: TakenAt = (x, z, half) => {
   return !!par && !!at?.(par.localToWorld(ABOUT_W.set(x, 0, z)), half * ABOUT_AT.wsc)
 }
 /**
- * (item 1225) each palm's way out to the plate's near rim on his cook table (and back), between where it hangs and the rim: the points it
+ * (item 1225; item 1995: his left's alone, BossHandR's no longer in it) each palm's way out to the plate's near rim on his cook table (and back), between where it hangs and the rim: the points it
  * goes by, in the table's frame where he stands to it (forward of his feet to it, out to that hand's side, up over them; the world's: he's
  * turning to it still as he starts, and his hands' way turned with him, BossHandL's went into the table's edge). Stood there,
  * his hands hang just under the table's edge (its top 0.56 to 0.68 over his feet, its edge running across before him from one side to the
@@ -1268,7 +1269,6 @@ const aboutTaken: TakenAt = (x, z, half) => {
  * BossHandL's over the big bowl's drawn 2 cm further out than found, as he leans more to the table than the search had him, his face 1.5 cm
  * into its mitten as it went by)
  */
-const REACH_WAY_R: readonly (readonly [number, number, number])[] = [[0.03, 0.52, 0.46], [-0.06, 0.56, 0.52], [-0.1, 0.55, 0.57], [-0.08, 0.53, 0.68], [-0.02, 0.5, 0.75], [0.08, 0.47, 0.81], [0.25, 0.41, 0.82], [0.4, 0.35, 0.84], [0.58, 0.18, 0.85]]
 const REACH_WAY_L: readonly (readonly [number, number, number])[] = [[0.08, 0.52, 0.5], [0.02, 0.55, 0.56], [0.01, 0.55, 0.66], [0.04, 0.52, 0.76], [0.12, 0.51, 0.87], [0.25, 0.42, 0.98], [0.5, 0.18, 0.99], [0.6, 0.1, 0.9]]
 /** (item 1225) a way's points, worked out (WAY_A, WAY_B: each pass of cutting its corners from the one to the other) */
 const WAY_MAX = 64, WAY_A = new Float64Array(WAY_MAX * 3), WAY_B = new Float64Array(WAY_MAX * 3)
@@ -1369,7 +1369,8 @@ function keptThrough(p: THREE.Vector3, par: THREE.Object3D | null) {
  * world's) tipped down `tip`, its palm down (`up`: up, under his plate) */
 type HandLie = { k: number; d: THREE.Vector3; tip: number; up: boolean }
 const newLie = (): HandLie => ({ k: 0, d: new THREE.Vector3(0, 0, 1), tip: 0, up: false })
-const GRIP_POSE = { w: 0, sR: new THREE.Vector3(1, 0, 0), sL: new THREE.Vector3(-1, 0, 0), R: newLie(), L: newLie() }
+/** (item 1995) `oR`, `oL`: how much of `w` is that hand's: 0 for the one that's not at the rim (his free one, or the one under it) */
+const GRIP_POSE = { w: 0, oR: 1, oL: 1, sR: new THREE.Vector3(1, 0, 0), sL: new THREE.Vector3(-1, 0, 0), R: newLie(), L: newLie() }
 /** (item 1204) his hands on his knees crouched (forward of his middle, out either side, over the ground); stroking the cat, how far over the
  * tops of its head and its back his palm's middle goes (item 1893: his hand flat on it, half as thick as it is long: 0.074 from its middle to its
  * palm's face, pressed in a little; over its head a little higher, its ears' tips 0.03 over its crown), how much of each stroke's along it (the
@@ -1387,6 +1388,14 @@ const KNEE_F = 0.55, KNEE_X = 0.28, KNEE_UP = 0.4, KNEE_TIP = 0.75, PET_UP_HEAD 
 const PET_NEAR = 0.1, PET_LEAN = 0.18, PET_TURN = 0.7, PET_FAR = 0.45, PET_IN = 0.55, HEAD_TO = 0.85
 /** where his shoulder is, crouched so: forward of his middle, out to its side (the world's) */
 const PET_SHOULDER = [0.25, 0.33] as const
+/** (item 1225) where the cat's plate stands on his cook table (`table`, its foot's middle, the world's: a new one) and where he stands to it (`stand`: CAT_STAND), `m` him at his place */
+function catTable(m: THREE.Object3D) {
+  const par = m.parent!
+  par.updateWorldMatrix(true, false)
+  const here = m.getWorldPosition(CAT_HERE)
+  const f0 = CAT_F0.set(0, 0, 1).transformDirection(par.matrixWorld).setY(0).normalize(), r0 = CAT_R0.set(-f0.z, 0, f0.x)
+  return { table: here.clone().addScaledVector(f0, TABLE_AT[0]).addScaledVector(r0, TABLE_AT[1]).setY(OWNER_GRILL.top), stand: CAT_STAND.copy(here).addScaledVector(f0, TABLE_STAND[0]).addScaledVector(r0, TABLE_STAND[1]) }
+}
 /** (item 1893) which of his hands strokes the cat being fed, the one on the shop's side: 1 BossHandL (he turns to his BossHandR's side), -1 BossHandR */
 const catLead = () => (CAT_FEED.toCat.z * CAT_FEED.street.x - CAT_FEED.toCat.x * CAT_FEED.street.z > 0 ? 1 : -1)
 /** (item 1367) rubbing its belly as it lies on its back for him: how far over its belly's middle his palm's middle goes (his mitten on its
@@ -1406,6 +1415,12 @@ const CAT_CARRY = new THREE.Vector3(), CAT_KNEE_R = new THREE.Vector3(), CAT_KNE
 /** (item 1733) the plate in his left hand at the door: drawn over to that side and in toward him (the world's), his palm under its middle
  * (UNDER_D under its foot's middle; item 1893: his palm up under it, its middle so far under its face; it hung square off his arm there, up through the plate) */
 const ONE_SIDE = 0.1, ONE_IN = 0.05, UNDER_D = 0.068
+/**
+ * (item 1995, the owner's 「老闆端魚盤給外面貓咪的時候，一隻手即可」) in one hand all the way, not only at the door: his left palm under it as a waiter's. Off a table or the street he has it by its rim on that side and
+ * his palm goes in under it as it comes up (UNDER_FROM..UNDER_TO of the way up), and back out to the rim as it goes down to it (nothing goes under what's lying on something); his right hangs,
+ * swinging a little as he walks (FREE_SWING, the world's), slides the door, and is on his knee as he gets down and up
+ */
+const UNDER_FROM = 0.15, UNDER_TO = 0.6, FREE_SWING = 0.07
 const CAT_ONE = new THREE.Vector3(), CAT_UNDER = new THREE.Vector3(), GATE_HAND = new THREE.Vector3()
 const CAT_HERE = new THREE.Vector3(), CAT_F0 = new THREE.Vector3(), CAT_R0 = new THREE.Vector3(), CAT_STAND = new THREE.Vector3()
 const CAT_A = new THREE.Vector3(), CAT_B = new THREE.Vector3(), CAT_C = new THREE.Vector3(), CAT_GR = new THREE.Vector3(), CAT_GL = new THREE.Vector3()
@@ -3349,6 +3364,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   const catPalms = (ct: CatTrip, phase: BedTrip['phase'], swing: number, r: THREE.Vector3, l: THREE.Vector3) => {
     PLATE_HELD.on = false
     GRIP_POSE.w = GRIP_POSE.R.k = GRIP_POSE.L.k = 0
+    GRIP_POSE.oR = GRIP_POSE.oL = 1
     const m = mover.current, hr = parts.handR, hl = parts.handL
     if (!m || !hr || !hl || !palm.current || !palmL.current) return false
     const restR = palmAtRest(hr, palm.current, CAT_REST_R), restL = palmAtRest(hl, palmL.current, CAT_REST_L)
@@ -3384,33 +3400,48 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       CAT_GL.copy(c).addScaledVector(dL, out).addScaledVector(UP, up)
       GRIP_POSE.w = gw; GRIP_POSE.sR.copy(dR); GRIP_POSE.sL.copy(dL)
     }
-    // (the plate in his hands there, turned so, his palms on it)
-    const hold = (c: THREE.Vector3, q: THREE.Quaternion) => {
+    // (item 1995: the plate there, turned so, in the one hand (`left`: his left): by its rim on that side, `u` of the way from there to flat under its middle; the other hand's left as it is)
+    const hold = (c: THREE.Vector3, q: THREE.Quaternion, u: number, left = true) => {
       PLATE_HELD.on = true; PLATE_HELD.at.copy(c); PLATE_HELD.q.copy(q)
-      grip(c); r.copy(CAT_GR); l.copy(CAT_GL)
+      grip(c)
+      const h = left ? l : r
+      h.copy(left ? CAT_GL : CAT_GR)
+      if (u > 0) {
+        // (in under it from beside it: down past its rim first, then in)
+        CAT_UNDER.copy(c).addScaledVector(UP, -UNDER_D)
+        const y = h.y + (CAT_UNDER.y - h.y) * Math.min(1, u * 2)
+        h.lerp(CAT_UNDER, u).setY(y)
+        lies(left, u, 0, true)
+      }
+      GRIP_POSE.w = gw * (1 - u)
+      if (left) GRIP_POSE.oR = 0; else GRIP_POSE.oL = 0
     }
-    // (his palms from `a`, `b` to the plate's sides there, `k` of the way, turning in to it as they come)
-    const toGrip = (c: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, k: number) => { grip(c); r.copy(a).lerp(CAT_GR, k); l.copy(b).lerp(CAT_GL, k); GRIP_POSE.w = gw * k }
-    // (out to it on his table and back so: each hand its own way (REACH_WAY_R, _L), in the table's frame (from where he stands to it to the
-    // plate, flat), out to its own side (BossHandR's the way `side` goes), to the rim's two sides as they are in that frame)
-    const toGripOver = (c: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, k: number) => {
+    // (that palm from `a` to the plate's side there, `k` of the way, turning in to it as it comes)
+    const toGrip = (c: THREE.Vector3, a: THREE.Vector3, k: number, left = true) => {
+      grip(c); (left ? l : r).copy(a).lerp(left ? CAT_GL : CAT_GR, k); GRIP_POSE.w = gw * k
+      if (left) GRIP_POSE.oR = 0; else GRIP_POSE.oL = 0
+    }
+    // (out to it on his table and back so: his left hand its own way (REACH_WAY_L), in the table's frame (from where he stands to it to the
+    // plate, flat), out to its own side, to the rim's side as it is in that frame)
+    const toGripOver = (c: THREE.Vector3, b: THREE.Vector3, k: number) => {
       const ft = CAT_FT.copy(ct.table).sub(ct.tableStand).setY(0)
       if (ft.lengthSq() < 1e-8) ft.copy(f); else ft.normalize()
       const sg = side.z * ft.x - side.x * ft.z < 0 ? -1 : 1
       CAT_OUT_R.set(-ft.z * sg, 0, ft.x * sg); CAT_OUT_L.copy(CAT_OUT_R).negate()
       const rim = PLATE_R_W + GRIP_OUT
-      CAT_GR.copy(c).addScaledVector(CAT_OUT_R, rim * GRIP_COS).addScaledVector(ft, -rim * GRIP_SIN).addScaledVector(UP, GRIP_UP)
       CAT_GL.copy(c).addScaledVector(CAT_OUT_L, rim * GRIP_COS).addScaledVector(ft, -rim * GRIP_SIN).addScaledVector(UP, GRIP_UP)
-      reachWay(REACH_WAY_R, a, CAT_GR, feet, ft, CAT_OUT_R, k, r)
       reachWay(REACH_WAY_L, b, CAT_GL, feet, ft, CAT_OUT_L, k, l)
     }
-    // (let go of it there: his palms up off its edge and drawn off it, `w` of the way, turning back as they hang as they go)
+    // (let go of it there: his left palm up off its edge and drawn off it, `w` of the way, turning back as it hangs as it goes)
     const off = (c: THREE.Vector3, w: number) => {
       grip(c)
-      r.copy(CAT_GR).addScaledVector(UP, PUT_LIFT * w).addScaledVector(dR, GRIP_AWAY * w)
       l.copy(CAT_GL).addScaledVector(UP, PUT_LIFT * w).addScaledVector(dL, GRIP_AWAY * w)
-      GRIP_POSE.w = gw * (1 - w)
+      GRIP_POSE.w = gw * (1 - w); GRIP_POSE.oR = 0
     }
+    // (how far his palm's in under it, `u` of its way up off what it lay on)
+    const under = (u: number) => THREE.MathUtils.smoothstep(u, UNDER_FROM, UNDER_TO)
+    // (where he has it in that hand as he goes: before him, over to its side and in toward him; his other hand hung, swinging as he walks)
+    carry.addScaledVector(side, -ONE_SIDE).addScaledVector(f, -ONE_IN)
     const table = ct.table
     // (the plate `u` of its way up off his table to before him (0 on the table, 1 at `carry`): out from under the hearth's ledge, up, and
     // in to him over what's on it (LIFT_WAY, its corners rounded, at an even pace along it, eased at its ends))
@@ -3422,16 +3453,18 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (phase !== 'cat') {
       if (phase === 'toCat' && ct.grab > 0 && ct.grab < CAT_GRAB_S) {
         // (at his cook table, turned to it: out to it there, over its edge; out from under the ledge, up, then in high before him)
-        const k = ct.grab / CAT_GRAB_S
-        if (k < GRAB_AT) toGripOver(table, restR, restL, ease(k / GRAB_AT))
-        else hold(lifted((k - GRAB_AT) / (1 - GRAB_AT), CAT_A), yaw)
+        const k = ct.grab / CAT_GRAB_S, u = (k - GRAB_AT) / (1 - GRAB_AT)
+        r.copy(restR)
+        if (k < GRAB_AT) toGripOver(table, restL, ease(k / GRAB_AT))
+        else hold(lifted(u, CAT_A), yaw, under(u))
         return true
       }
       if (phase === 'back' && ct.stow > 0) {
         // (home: over his table, down beside the ledge and in under it onto its spot, then his palms off it and back to his sides)
         const k = ct.stow / STOW_S, at = 1 - GRAB_AT
-        if (k < at) hold(lifted(1 - k / at, CAT_A), yaw)
-        else toGripOver(table, restR, restL, 1 - ease((k - at) / GRAB_AT))
+        r.copy(restR)
+        if (k < at) hold(lifted(1 - k / at, CAT_A), yaw, under(1 - k / at))
+        else toGripOver(table, restL, 1 - ease((k - at) / GRAB_AT))
         return true
       }
       // (item 1493: drawn in through the first gate, or the plate on before him in its doorway or by the till counter beside it, held by its
@@ -3441,21 +3474,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         const lane = firstGateLane(), ox = lane ? carry.x - lane.x : 0, oz = lane ? carry.z - lane.z : 0
         const near = lane ? firstGateIn(ox * lane.outX + oz * lane.outZ, ox * lane.offX + oz * lane.offZ) : 0
         gw = (1 - hi) * (1 - Math.max(near, Math.min(1, Math.max(0, suck.current.at))))
-        // (item 1733: at the shop's way in, in his left hand, his palm under its middle, drawn over to that side; his right off it, at his side
-        // or out to the door's pull)
+        // (item 1733: at the shop's way in his right goes out to the door's pull; item 1995: the plate in his left all the way there and back, its near side drawn in by the gates)
         const g = ct.gate
-        if (g && g.one > 0) {
-          const e1 = ease(g.one)
-          const c1 = CAT_ONE.copy(carry).addScaledVector(side, -ONE_SIDE * e1).addScaledVector(f, -ONE_IN * e1)
-          hold(c1, yaw)
-          l.lerp(CAT_UNDER.copy(c1).addScaledVector(UP, -UNDER_D), e1)
-          lies(true, e1, 0, true)
-          r.lerp(restR, e1)
-          GRIP_POSE.w = gw * (1 - e1)
-          if (g.hand > 0) r.lerp(GATE_HAND.copy(g.at), ease(g.hand))
-          return true
-        }
-        hold(carry, yaw)
+        hold(carry.addScaledVector(side, ONE_SIDE * near), yaw, 1)
+        r.copy(restR).addScaledVector(f, FREE_SWING * swing)
+        if (g && g.hand > 0) r.lerp(GATE_HAND.copy(g.at), ease(g.hand))
         return true
       }
       // (item 1733: nothing in his hands (out for the plate left there), the door slid by his right)
@@ -3478,13 +3501,18 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       (far ? l : r).lerp(to, w)
       lies(far, knee ? 1 : w, knee ? KNEE_TIP + (LAY_TIP - KNEE_TIP) * w : LAY_TIP)
     }
+    // (item 1995: in one hand down here too, the other on his knee: his left; taken up again by whichever of them isn't the one that strokes it (`pl`), and over to his left as he gets up)
+    const pl = !far
     if (beat === 'kneel') {
-      if (ct.has) hold(CAT_A.copy(carry).lerp(CAT_B.copy(spot).addScaledVector(UP, PRESENT_H), e), yaw)
-      else { r.copy(restR).lerp(kneeR, e); l.copy(restL).lerp(kneeL, e); onKnees(e) }
+      r.copy(restR).lerp(kneeR, e)
+      if (ct.has) { hold(CAT_A.copy(carry).lerp(CAT_B.copy(spot).addScaledVector(UP, PRESENT_H), e), yaw, 1); lies(false, e, KNEE_TIP) }
+      else { l.copy(restL).lerp(kneeL, e); onKnees(e) }
     } else if (beat === 'put') {
-      if (k < LET_GO && ct.has) { const u = ease(k / LET_GO); hold(CAT_A.copy(spot).addScaledVector(UP, PRESENT_H * (1 - u)), CAT_Q.copy(yaw).slerp(CAT_FEED.plateQ, u)) }
+      // (his palm out from under it to its rim first, held there; then down with it)
+      if (k < LET_GO && ct.has) { const w = k / LET_GO, u = ease((w - 0.3) / 0.7); hold(CAT_A.copy(spot).addScaledVector(UP, PRESENT_H * (1 - u)), CAT_Q.copy(yaw).slerp(CAT_FEED.plateQ, u), 1 - ease(w / 0.45)) }
       else off(spot, ease((k - LET_GO) / (1 - LET_GO)))
-    } else if (beat === 'wait') { off(spot, 1); r.lerp(kneeR, e); l.lerp(kneeL, e); onKnees(e) }
+      r.copy(kneeR); lies(false, 1, KNEE_TIP)
+    } else if (beat === 'wait') { off(spot, 1); r.copy(kneeR); l.lerp(kneeL, e); lies(false, 1, KNEE_TIP); lies(true, e, KNEE_TIP) }
     else if (beat === 'pet') {
       // (STROKES strokes: from over its head to its nape (item 1893: it was on to between its shoulders, further than his arm goes), lifted back over
       // it to its head; in from his knee to the first and back to it after the last)
@@ -3511,19 +3539,30 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         const lift = CAT_A.copy(spot).addScaledVector(UP, TAKE_LIFT), e1 = ease(h.out / 0.45)
         CAT_ONE.copy(feet).addScaledVector(side, far ? SIDE_PLATE[0] : -SIDE_PLATE[0]).addScaledVector(f, SIDE_PLATE[1]); CAT_ONE.y = spot.y + SIDE_PLATE[2]
         const at = lift.lerp(CAT_ONE, e1)
-        hold(at, CAT_Q.copy(CAT_FEED.plateQ).slerp(yaw, e1))
-        ;(far ? r : l).lerp(CAT_UNDER.copy(at).addScaledVector(UP, -UNDER_D), e1)
-        lies(!far, e1, 0, true)
-        GRIP_POSE.w = gw * (1 - e1)
+        hold(at, CAT_Q.copy(CAT_FEED.plateQ).slerp(yaw, e1), e1, pl)
       }
-      toFur(belly, h.out, !ct.has)
+      toFur(belly, h.out, true)
     }
     else if (beat === 'take') {
-      // (out to it from his knees, a palm either side of it; up off the street with it)
-      if (k < TAKE_AT || !ct.has) { const w = ease(k / TAKE_AT); toGrip(spot, kneeR, kneeL, w); onKnees(1 - w) }
-      else hold(CAT_A.copy(spot).addScaledVector(UP, TAKE_LIFT * ease((k - TAKE_AT) / (1 - TAKE_AT))), CAT_FEED.plateQ)
-    } else if (ct.has) hold(CAT_A.copy(spot).addScaledVector(UP, TAKE_LIFT).lerp(carry, e), CAT_Q.copy(CAT_FEED.plateQ).slerp(yaw, e))
-    else { r.copy(kneeR).lerp(restR, e); l.copy(kneeL).lerp(restL, e); onKnees(1 - e) }
+      // (out to it from his knee, that palm to its side; up off the street with it, his other hand still on his knee)
+      r.copy(kneeR); l.copy(kneeL); onKnees(1)
+      if (k < TAKE_AT || !ct.has) { const w = ease(k / TAKE_AT); toGrip(spot, pl ? kneeL : kneeR, w, pl); lies(pl, 1 - w, KNEE_TIP) }
+      else hold(CAT_A.copy(spot).addScaledVector(UP, TAKE_LIFT * ease((k - TAKE_AT) / (1 - TAKE_AT))), CAT_FEED.plateQ, 0, pl)
+    } else if (ct.has) {
+      // (up before him as he gets up, his palm in under it; in his right (the left stroked it), over onto his left on the way: that comes in under it from his knee, his right off its rim)
+      const at = CAT_A.copy(spot).addScaledVector(UP, TAKE_LIFT).lerp(carry, e), q = CAT_Q.copy(CAT_FEED.plateQ).slerp(yaw, e)
+      r.copy(kneeR).lerp(restR, e); l.copy(kneeL).lerp(restL, e); onKnees(1 - e)
+      if (pl) hold(at, q, ease(k / 0.5))
+      else {
+        const over = ease((k - 0.25) / 0.35), gone = ease((k - 0.6) / 0.35)
+        hold(at, q, 0, false)
+        r.lerp(restR, gone)
+        GRIP_POSE.w = gw * (1 - gone)
+        CAT_ONE.copy(at).addScaledVector(UP, -UNDER_D)
+        l.lerp(CAT_ONE, over)
+        lies(true, over, 0, true)
+      }
+    } else { r.copy(kneeR).lerp(restR, e); l.copy(kneeL).lerp(restL, e); onKnees(1 - e) }
     return true
   }
   /**
@@ -3537,7 +3576,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const on = PLATE_HELD.on && !!m && !!catTrip.current
     // (put back on his table: there till nobody's looking (out of the camera's sight) or the shop's open, then off to be washed; ready on it
     // with the fish, the same once he's not on his way out to the cat any more)
-    if (PLATE_REST.on && !on && (!PLATE_REST.full || !catTrip.current || open)) {
+    if (PLATE_REST.on && !on && (CAT_MEAL.step === 'no' || open) && (!PLATE_REST.full || !catTrip.current || open)) {
       camera.updateMatrixWorld()
       REST_SEEN.setFromProjectionMatrix(REST_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
       REST_BALL.center.copy(PLATE_REST.at); REST_BALL.radius = PLATE_R_W
@@ -3852,19 +3891,42 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         setSay({ text: catSeenText(Math.random(), lang), key: Date.now() })
       }
     }
+    // ---- (item 1995, the owner's 「然後老闆會現烤一隻給牠。(會真從冷凍庫拿) 需符合實際」) its fish first: he hears it, says so to it, and goes to the freezer for one (guestbar/fishRun), grills it (Roasting's
+    // runSelfGrill) and has it on the cat's plate on his table, all the while it waits for him (CAT_FEED.coming); then out to it. The plate's put out there while he's at the freezer
+    const meal = CAT_MEAL
+    if (meal.step === 'no') {
+      if (catFree && CAT_FEED.call && !CAT_FEED.down && !CAT_FEED.coming && meal.visit !== CAT_FEED.since && performance.now() - CAT_FEED.since > CAT_HEAR_MS) {
+        const now = mealAsk(meal.kit, meal.told === CAT_FEED.since)
+        if (now === 'none') { meal.told = CAT_FEED.since; setSay({ text: catMealText('none', Math.random(), lang), key: Date.now() }) }
+        else if (now === 'go' && putBy()) {
+          const { table, stand } = catTable(m)
+          meal.foot.copy(table); meal.turn.setFromAxisAngle(UP, Math.atan2(table.x - stand.x, table.z - stand.z))
+          meal.step = 'ask'; meal.id = meal.kit.fish!; meal.forS = 0; meal.visit = CAT_FEED.since; meal.plate.on = false
+          setCatFish(fishGltf.scene, meal.id, 0)
+          CAT_FEED.coming = true
+          setSay({ text: catGoLineText(Math.random(), lang), key: Date.now() })
+        }
+      }
+    } else {
+      meal.forS += dt
+      if (mealHis(meal.step, CAT_FEED.call) || mealOff(meal.step, { calls: CAT_FEED.call, open, forS: meal.forS })) {
+        if (!open && !CAT_FEED.call) setSay({ text: catMealText('left', Math.random(), lang), key: Date.now() })
+        meal.step = 'no'; CAT_FEED.coming = false
+      } else if (!meal.plate.on && meal.step !== 'ask' && (OWNER_OUT.on || meal.step !== 'fetch') && fishOnPlate(fishGltf.scene, 0, CAT_C, CAT_Q)) {
+        PLATE_REST.on = true; PLATE_REST.full = false; PLATE_REST.at.copy(meal.foot); PLATE_REST.q.copy(meal.turn)
+        meal.plate.at.copy(CAT_C).applyQuaternion(meal.turn).add(meal.foot); meal.plate.q.copy(meal.turn).multiply(CAT_Q); meal.plate.on = true
+      } else if (meal.step === 'ready' && !PLATE_REST.full) { setCatFish(fishGltf.scene, meal.id, meal.done); PLATE_REST.on = true; PLATE_REST.full = true }
+    }
     // (item 1225: the plate left out there (he was called in before he'd taken it up) and the cat gone: out for it; not out to feed one with
     // the plate still down)
     const fetch = catFree && CAT_FEED.down && !CAT_FEED.call && !CAT_FEED.coming
-    if (((catFree && CAT_FEED.call && !CAT_FEED.down && !CAT_FEED.coming && performance.now() - CAT_FEED.since > CAT_HEAR_MS) || fetch)
+    if (((catFree && meal.step === 'ready' && CAT_FEED.call && !CAT_FEED.down) || fetch)
       && performance.now() - catTried.current > CAT_RETRY_MS && putBy()) {
       catTried.current = performance.now()
       const frame = BOSS_BED.frame!, par = m.parent!
       // (item 1225: by his cook table first, the fire's side of his place: the plate's taken up off it there (out only for the plate left
       // out there, he goes by it too, to put it down there coming home); from there out to the cat)
-      par.updateWorldMatrix(true, false)
-      const here = m.getWorldPosition(CAT_HERE)
-      const f0 = CAT_F0.set(0, 0, 1).transformDirection(par.matrixWorld).setY(0).normalize(), r0 = CAT_R0.set(-f0.z, 0, f0.x)
-      const standW = CAT_STAND.copy(here).addScaledVector(f0, TABLE_STAND[0]).addScaledVector(r0, TABLE_STAND[1])
+      const { table, stand: standW } = catTable(m), here = CAT_HERE
       const cat = BOSS_BED.cat!(frame.worldToLocal(standW.clone()), CAT_FEED.stand, CAT_FEED.groundW)
       // (item 1321: through the first counter's gate it was moved over toward its till side, his hands either side of the plate clear of its
       // swing door; item 1493: down the line through it as any way of his is (keptThrough), drawn in, his hands in over the plate's near half)
@@ -3874,7 +3936,6 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         bd.len = lengthOf(bd.pts)
         bd.d = 0; bd.t = 0; bd.home = false; bd.lie = 0; bd.legs = 0; bd.lean = 0
         const end = bd.pts[bd.pts.length - 1], cat = par.worldToLocal(CAT_FEED.at.clone())
-        const table = here.clone().addScaledVector(f0, TABLE_AT[0]).addScaledVector(r0, TABLE_AT[1]).setY(OWNER_GRILL.top)
         const tl = par.worldToLocal(table.clone()), sl = bd.pts[1]
         const wayIn = (z: number) => par.worldToLocal(frame.localToWorld(fromBar(wayInAt(GRILL_COUNTERS, 0, z).setY(0)))), doorIn = wayIn(0)
         catTrip.current = { since: performance.now(), stand: end.clone(), yaw: Math.atan2(cat.x - end.x, cat.z - end.z), t: 0, grab: fetch ? CAT_GRAB_S : 0,
@@ -3891,7 +3952,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         BOSS_BED.wayW = [here.clone(), ...way.map((p) => frame.localToWorld(p.clone()))]
         CAT_FEED.coming = true
         setSay({ text: fetch ? pick3('盤子還放在外面，去收回來。', 'お皿を外に置きっぱなしだった、取ってこよう。', "The plate's still out there. I'll fetch it.")
-          : catGoLineText(Math.random(), lang), key: Date.now() })
+          : catMealText('done', Math.random(), lang), key: Date.now() })
+        meal.step = 'no'
       }
     }
     // ---- (item 1243, the owner's 「他說這句時，可以安排在早上拜拜時後」: 「神明保佑，今天生意興隆。」 was a line of his morning's muttering) the
@@ -4485,7 +4547,12 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         if (stowing && ct && bd.d >= stowAt - 1e-6) {
           bedSpeed = 0; turnOn(ct.tableYaw)
           if (ct.stow > 0 || squareTo(s.yaw, ct.tableYaw)) ct.stow += dt
-          if (ct.has && ct.stow >= (1 - GRAB_AT) * STOW_S) { ct.has = false; PLATE_REST.on = true; PLATE_REST.full = false; PLATE_REST.at.copy(ct.table); PLATE_REST.q.copy(PLATE_HELD.q) }
+          if (ct.has && ct.stow >= (1 - GRAB_AT) * STOW_S) {
+            ct.has = false; PLATE_REST.on = true; PLATE_REST.at.copy(ct.table); PLATE_REST.q.copy(PLATE_HELD.q)
+            // (item 1995: called back before he'd given it it: its fish on it still, to go out again with, once he's free to, if it's there yet)
+            PLATE_REST.full = ct.order === FEED_ORDER && CAT_FEED.eaten < 0.02
+            if (PLATE_REST.full && CAT_FEED.call) { CAT_MEAL.step = 'ready'; CAT_MEAL.forS = 0; CAT_FEED.coming = true }
+          }
         }
         // (item 1493: through the first gate and along the till counter, kept to the line through it (keptThrough), as is each point on his
         // way he's turned to)
@@ -6567,9 +6634,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (parts.handR && parts.handL && palm.current && palmL.current) {
       // (holding the plate, turned as it's held this frame (their turns there eased by catPalms' own beats); let go of, eased back)
       const gw = catHands ? GRIP_POSE.w : 0, rate = catHands ? 1 : dt * 14
-      gripTurn(parts.handR, palm.current, gw, GRIP_POSE.sR, -1, rate, catHands ? GRIP_POSE.R : act === 'lids' ? LIDS_LIE.R : undefined)
+      gripTurn(parts.handR, palm.current, gw * GRIP_POSE.oR, GRIP_POSE.sR, -1, rate, catHands ? GRIP_POSE.R : act === 'lids' ? LIDS_LIE.R : undefined)
       // (item 1836: turned over as it's at the hood's cord (above))
-      if (act !== 'cord') gripTurn(parts.handL, palmL.current, gw, GRIP_POSE.sL, 1, rate, catHands ? GRIP_POSE.L : act === 'book' ? BOOK_LIE : act === 'lids' ? LIDS_LIE.L : undefined)
+      if (act !== 'cord') gripTurn(parts.handL, palmL.current, gw * GRIP_POSE.oL, GRIP_POSE.sL, 1, rate, catHands ? GRIP_POSE.L : act === 'book' ? BOOK_LIE : act === 'lids' ? LIDS_LIE.L : undefined)
       if (act === 'lids') lidsHands(parts.handR, palm.current, parts.handL, palmL.current, R, L)
       if (catHands) { palmAt(parts.handR, palm.current, CW_R, R); palmAt(parts.handL, palmL.current, CW_L, L) }
       // (item 1364: his futon taken up and carried: his palms on its far end low down either side, on their way out to it round its side as
