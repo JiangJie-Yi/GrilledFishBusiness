@@ -15,7 +15,7 @@ type Line = { zh: string; ja: string; en: string }
  * (item 1234) what's to be so for a line to be said (all of a line's `when`): `lit` the fire's lit; `food` something's on it; `fanning` his
  * fan in his hand; `guests` customers in; `empty` the shop open and no one in; `noneYet` open and no one in yet tonight; `lanterns` the door's
  * lanterns lit, `unlit` not; `cat` a cat calling at the door; `till` the till still to be taken up tonight; `worked` the shop open tonight;
- * `justOpened` its doors opened a moment ago; `dark` not light yet (night or dawn); `dusk` falling dark (dusk or night)
+ * `justOpened` its doors opened a moment ago; `nearDawn` the sky about to lighten (from 04:15, item 2008: the shop shuts at half past two now); `dusk` falling dark (dusk or night)
  * (item 1516, the owner's 「老闆說的話要能對的上」 to 「門口有人在看菜單呢。」 said with no one at the board out front: item 1234 had gone
  * through what he says of his fire, his fan, the customers, the lanterns, the cat and the till, and not what he says of the street, the
  * weather and the night that was. A line that tells of what's to be seen or heard just then is said only while it's so; one of what isn't in
@@ -43,7 +43,7 @@ type Line = { zh: string; ja: string; en: string }
  * float are taken up, `red` in the red even so
  */
 export type BossCue = 'lit' | 'food' | 'fanning' | 'guests' | 'empty' | 'noneYet' | 'lanterns' | 'unlit' | 'cat' | 'till' | 'worked' | 'justOpened'
-  | 'dark' | 'dusk' | 'menu' | 'riceBalls' | 'served' | 'dry' | 'company' | 'busy' | 'crew' | 'crews'
+  | 'nearDawn' | 'dusk' | 'menu' | 'riceBalls' | 'served' | 'dry' | 'company' | 'busy' | 'crew' | 'crews'
   | 'soldLast' | 'mackerelOn' | 'sauryTime' | 'rainTomorrow' | 'fineTomorrow' | 'typhoonTomorrow' | 'riceDue'
   | 'madeLast' | 'lostLast' | 'lostRun' | 'black' | 'tillBlack' | 'red'
 /** what's so just now, for what he says (Boss works it out as he's about to say something) */
@@ -54,12 +54,12 @@ export type BossDoes = 'rice'
 export type BossLine = Line & { when?: BossCue[]; does?: BossDoes }
 
 export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
-  // (04:30-08:00, just shut: tidying up, tired, the day summed up, the dawn coming)
+  // (02:30-08:00, just shut: tidying up, tired, the day summed up, the dawn coming)
   closedDawn: [
     { zh: '呼……今天也辛苦了。', ja: 'ふう……今日もお疲れさん。', en: 'Phew… another day done.', when: ['worked'] },
     { zh: '收銀機的帳對一下……', ja: 'レジの締め、合わせとくか……', en: 'Better square the till…', when: ['till'] },
     { zh: '炭火要確實熄掉才能上樓。', ja: '火の始末だけはしっかりな。', en: "Make sure the fire's out before bed.", when: ['lit'] },
-    { zh: '天都快亮了……', ja: 'もうすぐ夜が明けるな……', en: 'Nearly dawn already…', when: ['dark'] },
+    { zh: '天都快亮了……', ja: 'もうすぐ夜が明けるな……', en: 'Nearly dawn already…', when: ['nearDawn'] },
     { zh: '肩膀好痠喔……', ja: '肩が凝ったなあ……', en: 'My shoulders ache…' },
     { zh: '收工的一杯最好喝。', ja: '仕事上がりの一杯が一番うまい。', en: 'The drink after closing is the best one.', when: ['worked'] },
     { zh: '今天那位客人笑得真開心。', ja: '今日のあのお客さん、いい顔してたな。', en: 'That customer today really smiled.', when: ['served'] },
@@ -101,7 +101,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
     { zh: '炭都燒好了，就等開門。', ja: '炭はできてる、あとは開けるだけ。', en: 'The coals are ready; just open up.', when: ['lit'] },
     { zh: '外面這時候正熱鬧吧。', ja: '外は今ごろ賑わってるんだろうな。', en: "It'll be lively out there about now." },
   ],
-  // (23:00-04:30 and shut: too late to open)
+  // (23:00-02:30 and shut: too late to open)
   closedLate: [
     { zh: '這麼晚了，今天就休息吧。', ja: 'こんな時間か、今日は休みだな。', en: 'This late? A day off, then.' },
     { zh: '外面好安靜啊。', ja: '外は静かだねえ。', en: 'So quiet outside.', when: ['dry'] },
@@ -152,7 +152,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
     { zh: '魚還剩幾條……', ja: '魚、あと何尾だ……', en: 'How many fish left…' },
     { zh: '今晚有點冷清啊。', ja: '今夜はちょっと静かだな。', en: 'Quiet night tonight.', when: ['empty'] },
   ],
-  // (00:00-03:30: the deep night)
+  // (00:00-01:30: the deep night)
   openLate: [
     { zh: '夜深了，火別太大。', ja: '夜も更けた、火は控えめに。', en: 'Late now, easy on the fire.', when: ['lit'] },
     { zh: '末班車都走了，還有客人呢。', ja: '終電も行ったのに、まだ客がいる。', en: "The last train's gone and they're still here.", when: ['guests'] },
@@ -164,7 +164,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
     { zh: '再撐幾個小時。', ja: 'あと何時間か、踏ん張ろう。', en: 'A few more hours.' },
     { zh: '沒客人了，等下一位吧。', ja: '客が引けたな、次を待とう。', en: 'No one in. Wait for the next.', when: ['empty'] },
   ],
-  // (03:30 on: the last orders, the shop shutting)
+  // (01:30 on: the last orders, the shop shutting)
   openLast: [
     { zh: '最後點餐囉。', ja: 'ラストオーダーだ。', en: 'Last orders now.' },
     { zh: '今天的最後一條魚！', ja: '今日最後の一尾だ！', en: 'Last fish of the day!', when: ['food'] },

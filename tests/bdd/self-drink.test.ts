@@ -34,7 +34,7 @@ feature('閉店時店裡的人偶爾自己去冰箱拿飲料喝（第 1300 項�
       const p = sipHad(sipPlanAt(undefined, at(3, 14), 0), at(3, 15), 0)
       expect(sipDue(p, 'staff', at(3, 16, 20), -1e9)).toBe(false)
     })
-    and('過了收店的 04:30 是新的一晚，又能喝', () => {
+    and('過了收店的 02:30 是新的一晚，又能喝', () => {
       const next = sipPlanAt(plan, at(4, 5), 0)
       expect(next.night).toBe(plan.night + 1)
       expect(next.had).toBe(0)
@@ -46,11 +46,11 @@ feature('閉店時店裡的人偶爾自己去冰箱拿飲料喝（第 1300 項�
     then('另一個人才剛拿過，先不去', () => { expect(sipDue(plan, 'staff', at(2, 14, 10), at(2, 14))).toBe(false) })
     and(`隔了 ${SIP_APART} 分鐘以上才去`, () => { expect(sipDue(plan, 'staff', at(2, 14) + SIP_APART, at(2, 14))).toBe(true) })
   })
-  scenario('一晚從收店（04:30）算到下一次收店', ({ then }) => {
-    then('04:29 還是前一晚，04:30 起是新的一晚', () => {
-      expect(sipNight(at(5, 4, 29))).toBe(sipNight(at(5, 4, 30)) - 1)
-      expect(sipNight(at(5, 4, 30))).toBe(sipNight(at(6, 4, 29)))
-      expect(CLOSE_AT).toBe(270)
+  scenario('一晚從收店（02:30）算到下一次收店', ({ then }) => {
+    then('02:29 還是前一晚，02:30 起是新的一晚', () => {
+      expect(sipNight(at(5, 2, 29))).toBe(sipNight(at(5, 2, 30)) - 1)
+      expect(sipNight(at(5, 2, 30))).toBe(sipNight(at(6, 2, 29)))
+      expect(CLOSE_AT).toBe(150)
     })
   })
   scenario('喝什麼：老闆收店後想喝罐裝啤酒，搆不到就喝彈珠汽水，白天喝茶；員工照各人喜歡的', ({ then, and }) => {

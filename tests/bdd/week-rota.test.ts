@@ -23,14 +23,14 @@ feature('七天班表：每個人每天排休、早班、中班、晚班或整�
     then('整晚之後回到休', () => { expect((['off', 'early', 'mid', 'late', 'all'] as const).map(nextDuty)).toEqual(['early', 'mid', 'late', 'all', 'off']) })
   })
   // (item 1975, the owner's 「基本工時為8H」「掌櫃的上班時間會比一般員工多4H」)
-  scenario('早班、中班、晚班都是 8 小時，在最忙的時候重疊；整晚是 12 小時', ({ then, and }) => {
+  scenario('早班、中班、晚班都是 8 小時，在最忙的時候重疊；整晚是 10 小時，連備料與收店 12 小時', ({ then, and }) => {
     then('早班：從備料到 00:30', () => { expect([at(15, 40), at(20), at(24, 29), at(24, 30)].map((m) => dutyWants('early', m))).toEqual([true, true, true, false]) })
     // (item 1975: called in the walk in before the hour, and so at their place on it: the walk itself took half an hour of the game's, and the late shift was there at nine)
-    and('中班：18:00 到 02:00，提早叫他，走進來剛好 18:00 到位', () => { expect([at(15, 40), at(18) - WALK_IN - 1, at(18) - WALK_IN, at(25, 59), at(26)].map((m) => dutyWants('mid', m))).toEqual([false, false, true, true, false]) })
-    and('晚班：20:30 到位，做到打烊', () => { expect([at(15, 40), at(20, 30) - WALK_IN - 1, at(20, 30) - WALK_IN, at(4, 40)].map((m) => dutyWants('late', m))).toEqual([false, false, true, true]) })
+    and('中班：17:30 到 01:30，提早叫他，走進來剛好 17:30 到位', () => { expect([at(15, 40), at(17, 30) - WALK_IN - 1, at(17, 30) - WALK_IN, at(25, 29), at(25, 30)].map((m) => dutyWants('mid', m))).toEqual([false, false, true, true, false]) })
+    and('晚班：18:30 到位，做到打烊', () => { expect([at(15, 40), at(18, 30) - WALK_IN - 1, at(18, 30) - WALK_IN, at(2, 40)].map((m) => dutyWants('late', m))).toEqual([false, false, true, true]) })
     and('走進來的時間不超過半小時', () => { expect(WALK_IN).toBeLessThanOrEqual(30) })
     and('整晚都在；休的人不來', () => { expect([at(16), at(3)].every((m) => dutyWants('all', m) && !dutyWants('off', m))).toBe(true) })
-    and('長度剛好是 8、8、8、12 小時', () => { expect((['early', 'mid', 'late', 'all'] as const).map((d) => { const [a, b] = hoursFor(d)!; return (b - a) / 60 })).toEqual([8, 8, 8, 12]) })
+    and('長度剛好是 8、8、8、10 小時', () => { expect((['early', 'mid', 'late', 'all'] as const).map((d) => { const [a, b] = hoursFor(d)!; return (b - a) / 60 })).toEqual([8, 8, 8, 10]) })
     and('掌櫃簽的是 12 小時，其他工作都是 8 小時', () => {
       expect(signedFor('manager')).toBe(12)
       expect((['chef', 'sous', 'server', 'cashier', 'stock'] as const).map(signedFor)).toEqual([8, 8, 8, 8, 8])

@@ -5,6 +5,11 @@ export type Said = { zh: string; ja: string; en: string }
 
 /** the owner, in the lines */
 export const HEART_OWNER: Said = { zh: '老闆', ja: '店主', en: 'the boss' }
+/** (item 2007) what one of the staff is to the owner, in a word, and a line on it: hers, his */
+export const OWNER_TIES = {
+  dating: { f: { zh: '女朋友', ja: '彼女', en: 'Girlfriend' }, m: { zh: '男朋友', ja: '彼氏', en: 'Boyfriend' }, says: { zh: '跟老闆交往中', ja: '店主と交際中', en: 'Going out with you' } },
+  married: { f: { zh: '太太', ja: '妻', en: 'Wife' }, m: { zh: '先生', ja: '夫', en: 'Husband' }, says: { zh: '跟老闆結婚了', ja: '店主と結婚している', en: 'Married to you' } },
+} as const satisfies Record<'dating' | 'married', { f: Said; m: Said; says: Said }>
 /** what two under one roof have words over */
 export const ROW_NAMES: Readonly<Record<'dishes' | 'light' | 'snore' | 'bath' | 'tv' | 'snack', Said>> = {
   dishes: { zh: '誰洗碗', ja: '皿洗いの当番', en: "whose turn it's to wash up" }, light: { zh: '關燈', ja: '消灯', en: 'the light' }, snore: { zh: '打呼', ja: 'いびき', en: 'snoring' },

@@ -48,6 +48,8 @@ const showTip = (t: Tip) => {
   TIP_NOW.subs.forEach((f) => f())
 }
 export const useTip = () => useSyncExternalStore((f) => { TIP_NOW.subs.add(f); return () => { TIP_NOW.subs.delete(f) } }, () => TIP_NOW.tip)
+/** (item 2009) whether the tag that's up is a person's: what's behind them, only named, leaves it be */
+export const whoTold = () => !!TIP_NOW.tip?.who
 /** the pointer a person under it put up over them (scene/FigureHit; item 643): what's behind them, and the kitchen's own pointer set on
  * every move (Roasting), leave it be while it's still that one (the owner's hand over him asleep was put back to the plain arrow 13 ms after
  * it was set, on the next move). By what it is, not a flag: let go of one carried off the pointer, it's put back plain and theirs again */

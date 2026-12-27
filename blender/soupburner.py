@@ -1,14 +1,18 @@
 """The gas ring the miso soup's pot stands on (item 1970, the owner's 「圖7，將湯鍋改成瓦斯爐」 over the pot on its electric plate): a cast-iron double ring as
 Japan's kitchens and festival stalls have them (鋳物の二重コンロ): two rings of burner one in the other, their two throats out to the front, each with its air
 plate, its nozzle and its cock with a wing handle, on one gas pipe; six claws on a ring round it, the pot on them; all of it on a round stainless tray on the
-terrazzo (round, for the bowls the soup's ladled into to stand by it, and the stack of clean ones). From the pipe's end a short ribbed metal hose to the gas tap at
-the counter's front corner.
+terrazzo (round, for the bowls the soup's ladled into to stand by it, and the stack of clean ones). From the pipe's end a ribbed metal hose goes down through the
+counter, a steel rose and a rubber collar round it there, into the cupboard under it, in front of its shelf, to a gas cock stood on a pipe up out of the cupboard's
+floor (item 2003, the owner's 「瓦斯開關要牽線移到櫃子下面，且能手動開關。」: the cock stood on the counter by the pot, there only to be looked at). It stands at the
+cupboard's front, not on its back: seen from over the counter, as it's played, the shelf hides all of the back.
 
 soupBurner.glb (three's frame: y up from the counter's top; the pot's axis at the origin; the cook's side, the counter's front, toward +z; the kitchen's units):
 - "BurnerTray", "BurnerRing0-1", "BurnerBridge0-3", "BurnerThroat0-1", "BurnerAir0-1", "BurnerNozzle0-1", "BurnerCock0-1", "BurnerPipe", "BurnerFoot0-1"
 - "BurnerGrate" (the ring), "BurnerClaw0-5": their tops REST up: the pot's foot stands there (Decor's MISO_UP)
 - "BurnerWing0" (the outer ring's cock), "BurnerWing1" (the inner's): their origins on their spindles; as made (0) across the pipe, shut; the game turns them about y
-- "BurnerHose0-1", "BurnerTap", "BurnerTapLever", "BurnerTapPlate"
+- "BurnerHose", "BurnerHoseEnd0", "BurnerRose", "BurnerCollar": the hose to the counter's top and what it goes through there
+- "GasTap", its own group, shown while the cupboard's open: "TapHose", "TapHoseEnd", "TapCeiling", "TapPipe", "TapRose", "TapBody", "TapNut0-1", "TapSpindle"; "TapLever": its
+  origin on the spindle; as made (0) down along the pipe, open; a quarter turn about z, to the cook's right, shut
 - "BurnerFlame0" (the outer ring's flames), "BurnerFlame1" (the inner's): their picture's tongues, v up from the ring: the game shortens them by it
 
 Run:
@@ -138,19 +142,48 @@ for k in range(6):
 GR, GT = 0.352, 0.0085
 put(tube("BurnerGrate", [(GR * math.cos(2 * math.pi * k / 24), 0.044, GR * math.sin(2 * math.pi * k / 24)) for k in range(25)], GT, 6, IRON, uv_len=2.3), "iron", iron)
 
-# ---------------------------------------------------------------------------------------------------- the hose and the gas tap, at the counter's front corner
-TAP = (-0.36, 0.335)
-o = tube("BurnerHose", rounded([(PIPE_X - 0.012, TY, CKZ), (-0.235, 0.0165, CKZ + 0.006), (-0.3, 0.0145, 0.462), (TAP[0], 0.02, 0.458), (TAP[0], 0.05, TAP[1] + 0.03)], 0.05, 4), 0.0125, 8, METAL, uv_len=1.0)
-L = max(d.uv[1] for d in o.data.uv_layers.active.data)
-for d in o.data.uv_layers.active.data:
-    d.uv = (d.uv[0], d.uv[1] / L * 0.55)
-put(o, "hose", metal)
+# ---------------------------------------------------------------------------------------------------- the hose, down through the counter, and the gas cock in the cupboard
+THROUGH = (-0.28, 0.374)                    # where it goes down through the counter
+COCK = (-0.12, 0.368)                       # the pipe up out of the cupboard's floor: clear of its shelf's front edge (z 0.35 here) behind, of the doors before
+FLOOR, HUB, UNDER = 0.125 - 0.992, 0.44 - 0.992, 0.897 - 0.992      # the cupboard's floor, the cock's middle, the cupboard's ceiling (blender/warmer.py's, down from the counter's top)
+HOSE_R, HOSE_UV = 0.0125, 0.6
+put(tube("BurnerHose", rounded([(PIPE_X - 0.012, TY, CKZ), (-0.205, 0.037, 0.424), (THROUGH[0], 0.041, THROUGH[1]), (THROUGH[0], -0.03, THROUGH[1])], 0.045, 4), HOSE_R, 8, METAL, uv_len=HOSE_UV), "hose", metal)
+put(turned("BurnerRose", [(0.036, 0.0004), (0.036, 0.0036), (0.031, 0.0056), (0.018, 0.0056)], 14, METAL, at=(THROUGH[0], 0.0, THROUGH[1]), cap0=False, cap1=False), "zinc", metal)
+put(turned("BurnerCollar", [(0.0215, 0.005), (0.0215, 0.012), (0.018, 0.0155), (0.0128, 0.0145)], 12, IRON, at=(THROUGH[0], 0.0, THROUGH[1]), cap0=False, cap1=False), "iron", iron)
 put(turned("BurnerHoseEnd0", [(0.0125, -0.018), (0.0165, -0.016), (0.0165, 0.004), (0.0125, 0.006)], 6, METAL, at=(PIPE_X - 0.004, TY, CKZ), axis="x", cap0=False, sharp=20), "brass", metal)
-# (the tap: a stub up out of the counter through its rose, its body, its nipple to the hose, its lever red, along it: open)
-put(turned("BurnerTapPlate", [(0.034, 0.0), (0.034, 0.004), (0.022, 0.008)], 12, METAL, at=(TAP[0], 0.0, TAP[1]), cap0=False, cap1=False), "zinc", metal)
-put(turned("BurnerTap", [(0.0145, 0.004), (0.0145, 0.03), (0.0205, 0.034), (0.0205, 0.068), (0.0145, 0.072), (0.0145, 0.08), (0.008, 0.081), (0.008, 0.088)], 10, METAL, at=(TAP[0], 0.0, TAP[1])), "zinc", metal)
-put(turned("BurnerTapNose", [(0.0115, TAP[1] + 0.012), (0.0115, TAP[1] + 0.03), (0.0165, TAP[1] + 0.031), (0.0165, TAP[1] + 0.047), (0.0125, TAP[1] + 0.049)], 6, METAL, at=(TAP[0], 0.05, 0.0), axis="z", cap0=False, sharp=20), "brass", metal)
-put(lever("BurnerTapLever", IRON, (TAP[0], 0.083, TAP[1]), 0.075, 0.022, 0.0055, direction=(0, 0, 1), out=(0, 1, 0), crank=0.007), "red", iron)
+gas_tap = bpy.data.objects.new("GasTap", None)
+bpy.context.collection.objects.link(gas_tap)
+tap_parts = []
+
+
+def tap(o, key):
+    A.uv_to(o, key)
+    o.parent = gas_tap
+    tap_parts.append(o)
+    return o
+
+
+# (hung from the hole down to the cock, plumb at both ends)
+TOP, FOOT, PULL = (THROUGH[0], UNDER - 0.001, THROUGH[1]), (COCK[0], HUB + 0.05, COCK[1]), 0.5
+sag = []
+for k in range(15):
+    t = k / 14
+    h01 = t * t * (3 - 2 * t)
+    sag.append((TOP[0] + (FOOT[0] - TOP[0]) * h01, TOP[1] + (FOOT[1] - TOP[1]) * h01 - PULL * (t * (1 - t) ** 2 - t * t * (1 - t)), TOP[2] + (FOOT[2] - TOP[2]) * h01))
+tap(tube("TapHose", sag, HOSE_R, 8, METAL, uv_len=HOSE_UV), "hose")
+tap(turned("TapCeiling", [(0.0165, UNDER - 0.0045), (0.034, UNDER - 0.0035), (0.034, UNDER - 0.0004)], 12, METAL, at=(THROUGH[0], 0.0, THROUGH[1]), cap0=False, cap1=False), "zinc")
+at_ = (COCK[0], 0.0, COCK[1])
+tap(turned("TapRose", [(0.036, FLOOR + 0.0008), (0.036, FLOOR + 0.0045), (0.0175, FLOOR + 0.011)], 14, METAL, at=at_, cap0=False, cap1=False), "zinc")
+tap(turned("TapPipe", [(0.0135, FLOOR + 0.006), (0.0135, HUB - 0.04)], 10, METAL, at=at_, cap0=False, cap1=False), "zinc")
+# (the ball cock: a union's nut under and over its body, the hose's end crimped on over the upper; its spindle out to the front, the lever on it)
+tap(hexnut("TapNut0", METAL, (COCK[0], HUB - 0.046, COCK[1]), "y", 0.0215, 0.019), "brass")
+tap(turned("TapBody", [(0.0165, HUB - 0.028), (0.0232, HUB - 0.018), (0.0245, HUB), (0.0232, HUB + 0.018), (0.0165, HUB + 0.028)], 12, METAL, at=at_, cap0=False, cap1=False), "brass")
+tap(hexnut("TapNut1", METAL, (COCK[0], HUB + 0.027, COCK[1]), "y", 0.0205, 0.017), "brass")
+tap(turned("TapHoseEnd", [(0.0128, HUB + 0.043), (0.0163, HUB + 0.045), (0.0163, HUB + 0.066), (0.0128, HUB + 0.068)], 8, METAL, at=at_, cap0=False, cap1=False), "zinc")
+SPIN = COCK[1] + 0.031
+tap(turned("TapSpindle", [(0.0085, COCK[1] + 0.02), (0.0085, SPIN), (0.0068, SPIN + 0.0005), (0.0068, SPIN + 0.0085)], 8, METAL, at=(COCK[0], HUB, 0.0), axis="z", cap0=False), "brass")
+lv = tap(lever("TapLever", IRON, (0, 0, 0), 0.1, 0.027, 0.0055, direction=(0, -1, 0), out=(0, 0, 1), crank=0.005), "red")
+lv.location = P(COCK[0], HUB, SPIN)
 
 # ---------------------------------------------------------------------------------------------------- the wings on the cocks (each its own, turned by the game)
 wings = []
@@ -185,10 +218,10 @@ fl = [flame("BurnerFlame0", [(RO + 0.022, RING_TOP - 0.006, 0.0), (0.276, 0.056,
       flame("BurnerFlame1", [(RI + 0.018, RING_TOP - 0.006, 0.0), (0.132, 0.06, 0.4), (0.15, 0.074, 0.75), (0.17, 0.079, 1.0)], 16, 2)]
 parts += fl
 
-root = rooted("SoupBurner", parts)
-t = tris(parts)
-print("BURNER_TRIS", sum(t.values()), t)
+root = rooted("SoupBurner", parts + [gas_tap])
+t, tt = tris(parts), tris(tap_parts)
+print("BURNER_TRIS", sum(t.values()), t, "TAP_TRIS", sum(tt.values()), tt)
 if PREVIEW:
     look((0.0, 0.03, 0.05), (0.35, 0.85, 1.35), lens=60)
-export_dish(root, parts + [root], OUT, os.path.join(PROJECT, "blender", "soupburner.blend"), PREVIEW)
+export_dish(root, parts + tap_parts + [gas_tap, root], OUT, os.path.join(PROJECT, "blender", "soupburner.blend"), PREVIEW)
 print("SOUPBURNER_DONE")

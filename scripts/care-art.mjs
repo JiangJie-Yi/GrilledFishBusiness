@@ -63,10 +63,3 @@ let vine = ''
 for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) vine += `<g transform="translate(${ox} ${oy})">${curl(66, 62, 44, 0.4, 1)}${curl(194, 66, 44, 2.6, -1)}${curl(130, 150, 40, 1.2, 1)}${curl(34, 178, 40, 5.4, -1)}${curl(222, 190, 42, 3.6, 1)}
   <path d="M110,80 q22,26 50,2 M88,118 q-22,18 -34,38 M172,118 q22,20 36,38 M98,196 q34,30 82,16 M128,18 q4,-22 -6,-40" fill="none" stroke="${CREAM}" stroke-width="10" stroke-linecap="round"/></g>`
 await save('karakusa', 256, 256, `<rect width="256" height="256" fill="#1f6a41"/>${vine}`)
-// (the seasonings' lids by the fire, blender/ledgelids.py: what's under each burnt into it, a letter either side of the notch its brush or spoon stands in)
-const lids = ['塩', '醤油', '牛乳', '花生', '味噌', '山葵', '七味', '柚子', '檸檬']
-await save('lids', 768, 768, lids.map((s, i) => {
-  const x = (i % 3) * 256 + 128, y = Math.floor(i / 3) * 256 + 128
-  // (the salt's by itself, under its notch: nothing stands in it, and its side by the fan's holder is cut away)
-  return s.length < 2 ? bold(s, x + 14, y + 72, 112, '#000', 0.05) : [...s].map((c, k) => bold(c, x + (k ? 62 : -62), y + 50, 88, '#000', 0.05)).join('')
-}).join(''))

@@ -194,6 +194,7 @@ const Row = ({ pic, name, sub, share, mid, end, dim }: { pic?: ReactNode; name: 
 /** (item 1970) what each of the gas's burners is doing just now, in a few words under its name: the soup's rings as they're set, the fryer's with its oil's heat, the pan stove's */
 const doing = (id: GasId, lang: Lang) => {
   const oil = `${Math.round(GAS.oil.at)}°C`
+  if (id === 'soup' && !GAS.tap) return tl(lang, '櫃子裡的瓦斯栓關著', '戸棚のガス栓が閉', 'Its valve is shut')
   if (id === 'soup') return GAS.kw.soup >= GAS_KW.soup[2] ? tl(lang, '兩圈都開，大火', '内も外も強火', 'Both rings, full') : GAS.kw.soup > 0 ? tl(lang, '外圈小火，湯保溫著', '外側のとろ火で保温', 'Outer ring low, the soup kept hot') : tl(lang, '沒點火', '消えている', 'Not lit')
   if (id === 'pan') return GAS.kw.pan > 0 ? tl(lang, '上面有鍋，點著火', 'フライパンを火にかけている', 'A pan on the fire') : tl(lang, '有菜要煎才點火', '焼くものがあるときだけ点火', 'Lit only with a pan to go on it')
   if (!GAS.fryer) return tl(lang, `沒開，油 ${oil}`, `切・油 ${oil}`, `Switched off, oil at ${oil}`)

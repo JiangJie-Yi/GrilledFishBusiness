@@ -7,6 +7,7 @@
  */
 import type { Role } from '@/data/staff'
 import { keep } from '@/game/system/hotKeep'
+import { CLOSE_AT } from '@/game/world/hours'
 import { WALK_IN, type Span } from './shifts'
 
 /** how long a break hours of that length are due: none up to six hours, 45 minutes over them, an hour over eight */
@@ -19,6 +20,10 @@ const NEEDS_COVER: ReadonlySet<Side> = new Set<Side>(['kitchen', 'floor'])
  * one way in and out: him coming in as a cook would go kept the cook 20 minutes); two hours at least of their work first, and an hour of it after; no more than so many out at once,
  * however late it's got */
 export const BREAKS_FROM = 22 * 60, STOCK_FROM = 21 * 60, WORKED_FIRST = 2 * 60, BACK_BEFORE = 60, AWAY_MOST = 2
+/** (item 2008: ten hours, not twelve, and there was no hour left for the manager's) but those who shut the shop work on an hour and more after the doors do, till the last customer's out: a
+ * quarter of an hour before closing's soon enough for them. The manager's is in the last hour then, nobody more sat down in it, as it was in the last two of the twelve */
+export const BACK_CLOSING = 15
+const backBy = (s: Span) => s[1] - (s[1] >= CLOSE_AT + 1440 ? BACK_CLOSING : BACK_BEFORE)
 
 type On = { id: string; role: Role }
 const over = (a: Span, b: Span) => a[0] < b[1] && b[0] < a[1]
@@ -31,7 +36,7 @@ function startsOf(h: On, on: readonly On[], hours: ReadonlyMap<string, Span>): n
   const s = hours.get(h.id), len = s ? breakFor(s) : 0, side = SIDE[h.role], out: number[] = []
   const cover = on.flatMap((o) => { const c = o.id !== h.id && SIDE[o.role] === side ? hours.get(o.id) : undefined; return c ? [c] : [] })
   const from = Math.max(side === 'stock' ? STOCK_FROM : BREAKS_FROM, (s?.[0] ?? 0) + WORKED_FIRST)
-  if (s && len) for (let t = from; t + len <= s[1] - BACK_BEFORE; t += 5) if (!NEEDS_COVER.has(side) || cover.some((c) => c[0] <= t && c[1] >= t + len + BACK_LATE)) out.push(t)
+  if (s && len) for (let t = from; t + len <= backBy(s); t += 5) if (!NEEDS_COVER.has(side) || cover.some((c) => c[0] <= t && c[1] >= t + len + BACK_LATE)) out.push(t)
   return out
 }
 /**
@@ -130,7 +135,7 @@ export function breaksNow(book: BreakBook, on: readonly On[], hours: ReadonlyMap
   for (const [id, [from, to]] of plan) {
     const who = on.find((h) => h.id === id), wind = who && SIDE[who.role] === 'kitchen' ? WIND_UP : 0, len = to - from
     if (book.had.has(id) || !who || now < from0 + from - wind) continue
-    if (now + len > done(id) - BACK_BEFORE + LAST_GO) { book.had.add(id); continue }
+    if (now + len > from0 + backBy(hours.get(id) ?? [0, 0]) + LAST_GO) { book.had.add(id); continue }
     const others = on.filter((o) => o.id !== id)
     if (at(id) !== 'in' || book.out.size >= AWAY_MOST || others.some((o) => SIDE[o.role] === SIDE[who.role] && away(o)) || !covered(who, now + wind + len)) continue
     const last = from0 + (startsOf(who, on, hours).at(-1) ?? from) - wind

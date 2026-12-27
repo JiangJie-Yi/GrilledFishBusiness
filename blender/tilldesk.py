@@ -22,6 +22,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
+from foliage import Foliage, lin as leaf_lin, mixed  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -103,19 +104,8 @@ walnut_tex = image("walnut", walnut_board(512))
 resin_tex = image("resin", mix((0.17, 0.17, 0.18), (0.21, 0.21, 0.22), fbm(N, 20, 20, 3)))
 
 
-# (a pachira leaflet, along u: dark glossy green, paler toward its edge and tip, a pale midrib and fine veins running out from it)
-_ac = np.abs(v - 0.5) * 2
-_leaf = mix((0.06, 0.36, 0.04), (0.14, 0.52, 0.08), smooth(0.3, 1.0, _ac) * 0.6 + u * 0.3 + fbm(N, 8, 8, 3) * 0.2)
-_rib = smooth(0.06, 0.0, _ac)
-_veins = smooth(0.84, 1.0, np.cos((u * 14 - _ac * 3.2) * np.pi) * 0.5 + 0.5) * (1 - _rib) * (_ac < 0.85)
-_leaf = mix(_leaf, (0.42, 0.68, 0.22), np.maximum(_rib * 0.9, _veins * 0.35))
-# (its outline the picture's alpha, the leaflet a flat card (item 99, the owner's, 2026-11-14: 'the leaves one piece each'): the long pointed
-# oval its mesh had, as wide across v as the profile says at u, a darker edge a few texels in where the ink line went round it before)
-_prof = np.sin(np.pi * np.clip(u, 0, 1) ** 0.8) * (1 - 0.15 * u)
-_prof = _prof / _prof.max() * 0.96
-_in = _prof - _ac
-_leaf = mix(_leaf, (0.03, 0.17, 0.03), smooth(0.07, 0.0, _in) * 0.85)
-leaf_tex = image("pachiraLeaf", _leaf, alpha=smooth(-0.01, 0.015, _in))
+# (the draw the pachira leaflet's old picture took, so the pictures after it come out as they were: item 2006, blender/foliage.py)
+fbm(N, 8, 8, 3)
 # (the bark: grey-green, fine streaks up it, a few darker rings where leaves once were)
 _bk = mix((0.42, 0.42, 0.3), (0.56, 0.55, 0.4), fbm(N, 60, 4, 3))
 _bk = _bk * (1 - 0.25 * smooth(0.82, 0.95, np.sin(v * np.pi * 2 * 9 + fbm(N, 4, 4, 2) * 3) * 0.5 + 0.5))[..., None]
@@ -154,8 +144,8 @@ M = {
     "resin": mat("TrayResin", "#ffffff", 0.35, tex=resin_tex), "resinRib": mat("TrayRib", "#2c2c30", 0.5), "gilt": mat("TrayGilt", "#d4b25a", 0.3, 0.8),
     "rubber": mat("TrayFoot", "#202020", 0.9),
     "potGlaze": mat("TreePotGlaze", "#9c2a1e", 0.2), "potFoot": mat("TreePotFoot", "#5a3a28", 0.8), "soil": mat("TreeSoil", "#3a2a1c", 0.95),
-    "pebble": mat("TreePebble", "#e8e2d4", 0.35), "pebble2": mat("TreePebble2", "#c9c3b6", 0.35), "pebble3": mat("TreePebble3", "#a8a296", 0.35), "bark": mat("TreeBark", "#8a7a52", 0.8, tex=bark_tex), "stem": mat("TreeStem", "#6f8a3a", 0.6),
-    "leaf": pbr("TreeLeafCutout", tex=leaf_tex, rough=0.3, blend=True), "leaf2": pbr("TreeLeaf2Cutout", lin("#d8f0c8"), tex=leaf_tex, rough=0.3, blend=True), "ribbonRed": mat("TreeRibbon", "#c8221a", 0.5),
+    "pebble": mat("TreePebble", "#e8e2d4", 0.35), "pebble2": mat("TreePebble2", "#c9c3b6", 0.35), "pebble3": mat("TreePebble3", "#a8a296", 0.35), "bark": mat("TreeBark", "#8a7a52", 0.8, tex=bark_tex), 
+    "ribbonRed": mat("TreeRibbon", "#c8221a", 0.5),
     "coinGold": mat("IngotGold", "#e0b24a", 0.15, 1.0), "lacquer": mat("IngotLacquer", "#141012", 0.2), "zabuton": mat("IngotZabuton", "#8a1410", 0.65, tex=brocade_tex),
     "lcd": mat("ReaderLcd", "#aab3a6", 0.3), "lcdInk": mat("ReaderLcdInk", "#1c2420", 0.5), "card": mat("ReaderCardFace", "#2f7fd0", 0.3),
     "cardBand": mat("ReaderCardBand", "#7fb6ea", 0.3), "keyRubber": mat("ReaderKeyRubber", "#3a3d42", 0.6),
@@ -1121,34 +1111,14 @@ mtree.append(cyl("TreePotBand", PR * 0.954 + 0.0008, 0.004, P(0, PH2 - 0.016, 0)
 mtree.append(DESK_PRINT.add(text("TreePotChar", "發", 0.034, M["coinGold"], P(0, PH2 * 0.45, PR * 0.895 + 0.0015), (math.pi / 2 - 0.13, 0, 0), HAN_, res=8)))
 
 
-def leaflet(name, at, ang, L, W, droop, mat_):
-    """one pachira leaflet: a flat card, its pointed oval the picture's alpha (item 99: it was a 4 x 2 grid of the oval, cupped and given a
-    thickness, some forty triangles; two quads now, four), fanned out at `ang` from where it joins, arching down along its length, its UVs along it"""
-    bm = bmesh.new()
-    uvl = bm.loops.layers.uv.new()
-    NU = 2   # (two along its arch: bent once, smooth shaded)
-    vs = []
-    for i in range(NU + 1):
-        t = i / NU
-        y = -droop * t * t
-        row = []
-        for j in (0, 1):
-            x, z = t * L, (j * 2 - 1) * W / 2
-            row.append(bm.verts.new((x * math.cos(ang) - z * math.sin(ang) + at[0], -(x * math.sin(ang) + z * math.cos(ang)) - at[2], y + at[1])))
-        vs.append(row)
-    for i in range(NU):
-        f = bm.faces.new([vs[i][0], vs[i + 1][0], vs[i + 1][1], vs[i][1]])
-        for lp, uv in zip(f.loops, [(i / NU, 0), ((i + 1) / NU, 0), ((i + 1) / NU, 1), (i / NU, 1)]):
-            lp[uvl].uv = uv
-    me = bpy.data.meshes.new(name)
-    bm.to_mesh(me)
-    bm.free()
-    o = bpy.data.objects.new(name, me)
-    bpy.context.collection.objects.link(o)
-    finish(o, name, mat_)
-    for poly in o.data.polygons:
-        poly.use_smooth = True
-    return o
+tree_leaves = Foliage("TreeLeaves", to=lambda x, y, z: P(x, y, z))
+
+
+def leaflet(at, ang, L, W, droop, pale):
+    """one pachira leaflet, fanned out at `ang` from where it joins, arching down along its length: a folded leaf of its own (item 2006,
+    blender/foliage.py; a flat card before, its oval the picture's alpha: item 99), dark and glossy, fresher toward its tip"""
+    foot, end = (("#1c5a16", "#4f9a2c"), ("#2f7420", "#7fb848"))[pale]
+    tree_leaves.leaf(at, (at[0] + L * math.cos(ang), at[1] - droop, at[2] + L * math.sin(ang)), W, leaf_lin(foot), leaf_lin(end), n=4, at=0.55, fold=0.16, arch=0.25 * droop / L)
 
 
 # (the braid: three trunks winding round each other as they rise from a swollen base, thinning, then each spreading out into its branch)
@@ -1181,14 +1151,16 @@ for k in range(3):
         reach = 0.05 + (h % 2) * 0.012
         ex, ez = sx + math.cos(b) * reach, sz + math.sin(b) * reach
         ey = TT_ + 0.08 + ((h + k) % 3) * 0.014
-        mtree.append(tube(f"TreeStem{k}{h}", [(sx, TT_ + 0.06, sz), (sx + math.cos(b) * reach * 0.4, ey + 0.012, sz + math.sin(b) * reach * 0.4), (ex, ey, ez)], 0.0011, M["stem"], ring=0, steps=3))  # (a millimetre thick: four-sided, three steps a span)
+        # (its stem two millimetres through: a strip among the leaves (item 2006), a bar of 48 faces before)
+        arch = [Vector((sx, TT_ + 0.06, sz)), Vector((sx + math.cos(b) * reach * 0.4, ey + 0.012, sz + math.sin(b) * reach * 0.4)), Vector((ex, ey, ez))]
+        tree_leaves.thread([arch[0], arch[0].lerp(arch[1], 0.6), arch[1].lerp(arch[2], 0.3), arch[2]], 0.0026, 0.002, leaf_lin("#5c7430"), leaf_lin("#86a34a"))
         nleaf = 5 + (h + k) % 3
         for f in range(nleaf):
             mid = (nleaf - 1) / 2
             fa = b + (f - mid) * (2.4 / nleaf)
             L = 0.05 - abs(f - mid) * 0.006
-            mtree.append(leaflet(f"TreeLeaf{k}{h}{f}", (ex, ey + 0.002, ez), fa, L, L * 0.34, 0.012 + 0.004 * abs(f - mid),
-                                 M["leaf"] if (k + h + f) % 3 else M["leaf2"]))
+            leaflet((ex, ey + 0.002, ez), fa, L, L * 0.36, 0.012 + 0.004 * abs(f - mid), (k + h + f) % 3 == 0)
+mtree.append(tree_leaves.done())
 # (a red ribbon tied round the braid in a bow, its two tails hanging, and a gold coin hung from it)
 bpy.ops.mesh.primitive_torus_add(major_radius=0.011, minor_radius=0.0028, major_segments=16, minor_segments=5, location=P(0, TB + 0.06, 0))
 rb = active(); rb.scale = (1, 1, 1.6); apply_scale(rb)

@@ -15,14 +15,14 @@ const down = (side: readonly string[], on: ReadonlyMap<string, readonly [number,
 
 // (item 1948, the owner's 「看不太懂班表的排法，且避免漸層」)
 feature('班表看得懂：每格是一晚，條畫在上班的時段，缺人的地方標出來', () => {
-  scenario('一格從 16:30 畫到 04:30，條畫在上班的時段', ({ then, and }) => {
+  scenario('一格從 16:30 畫到 02:30，條畫在上班的時段', ({ then, and }) => {
     then('整晚佔滿整格', () => expect(across(DUTY_HOURS.all)).toEqual({ left: 0, width: 1 }))
-    and('早班從最左邊畫到三分之二，晚班從三分之一畫到最右邊，中班在中間', () => {
-      expect(across(DUTY_HOURS.mid).left).toBeCloseTo(1 / 8, 5); expect(across(DUTY_HOURS.mid).width).toBeCloseTo(2 / 3, 5)
-      expect(across(DUTY_HOURS.early).left).toBe(0); expect(across(DUTY_HOURS.early).width).toBeCloseTo(2 / 3, 5)
-      expect(across(DUTY_HOURS.late).left).toBeCloseTo(1 / 3, 5); expect(across(DUTY_HOURS.late).left + across(DUTY_HOURS.late).width).toBeCloseTo(1, 5)
+    and('早班從最左邊畫到八成，晚班從兩成畫到最右邊，中班在中間', () => {
+      expect(across(DUTY_HOURS.mid).left).toBeCloseTo(0.1, 5); expect(across(DUTY_HOURS.mid).width).toBeCloseTo(0.8, 5)
+      expect(across(DUTY_HOURS.early).left).toBe(0); expect(across(DUTY_HOURS.early).width).toBeCloseTo(0.8, 5)
+      expect(across(DUTY_HOURS.late).left).toBeCloseTo(0.2, 5); expect(across(DUTY_HOURS.late).left + across(DUTY_HOURS.late).width).toBeCloseTo(1, 5)
     })
-    and('尖峰 18:00 到 22:00 是四小時，佔三分之一', () => { expect(spanText(PEAK)).toBe('18:00–22:00'); expect(across(PEAK).width).toBeCloseTo(1 / 3, 5) })
+    and('尖峰 18:00 到 22:00 是四小時，佔四成', () => { expect(spanText(PEAK)).toBe('18:00–22:00'); expect(across(PEAK).width).toBeCloseTo(0.4, 5) })
     and('過了午夜照時鐘寫', () => expect(spanText(DUTY_HOURS.early)).toBe('16:30–00:30'))
   })
   scenario('滑到某一晚，看得到誰一起上班', ({ given, when, then, and }) => {
