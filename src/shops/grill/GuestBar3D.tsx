@@ -1261,6 +1261,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const st = seats[n]
     return st.aisle.clone().lerp(st.stool, BESIDE_IN).addScaledVector(st.along, besideAlong[n] ?? BESIDE_LEAST)
   }
+  /** (item 2012) each of those, for who's stood at one */
+  const besideSpots = useMemo(() => seats.map((_, n) => besideSeat(n)), [seats, besideAlong])
   /** the place on the aisle square behind where a server stands beside a customer: in from there, straight (from the customer's own place
    * on the aisle, the way in went past the side of their stool) */
   const aisleBeside = (n: number) => seats[n].aisle.clone().addScaledVector(seats[n].along, besideAlong[n] ?? BESIDE_LEAST)
@@ -15510,6 +15512,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         || w.phase === 'drop' || w.phase === 'chTip' || (w.fromSink === w.phase && FROM_SINK.has(w.phase) && (w.lift ?? 0) > 0.001)
       // (item 675: lifted over the sink's top, in their own frame (StaffFigure lifts the tray and the hands under it))
       if (o) o.userData.trayLift = (w.lift ?? 0) / STAFF_SCALE
+      // (item 2012: in between two places, facing the bar: what they lean over, as far as it's off)
+      if (o) o.userData.byBar = besideSpots.some((b) => Math.abs(b.x - w.pos.x) < 0.06 && Math.abs(b.z - w.pos.z) < 0.06)
       // (item 1831: and from against them out flat under the plate they've lifted off the plating place)
       if (o) o.userData.trayHug = w.phase === 'pickup' && w.pick !== undefined ? (w.second ? 0 : plateLift((w.pick - PICK_REACH) / PICK_LIFT, PLATE_LIFT).hug) : undefined
       // (item 1406: and down on the bar beside a place they clear: how far from where it's held, in their own frame)

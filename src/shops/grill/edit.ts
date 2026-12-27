@@ -702,6 +702,8 @@ const RELAIDS: [string, string[]][] = [
       ['barlamp', 'sidelamp'].flatMap((k) => [0, 1, 2, 3].map((j) => `${k}${j}`)))],
   // (item 1967, the owner's 「很少有用掛的」: the sauces off the hung shelves and up on their trays on the lip's rail: what was kept for the shelves dropped once)
   ['jgs-edit-relaid-1967', [0, 5].flatMap((s) => [0, 1, 2, 3].map((j) => `condiments${s}-${j}`))],
+  // (item 2012, the owner's 「手臂短短的是本遊戲的風格取向」: those trays down before the two places, the soy dishes at their plates' ends, a short arm away: what was kept for each where it was dropped once)
+  ['jgs-edit-relaid-2012', [0, 5].flatMap((s) => [0, 1, 2, 3].map((j) => `condiments${s}-${j}`)).concat(Array.from({ length: 10 }, (_, n) => `soydish${n}`))],
   // (item 1964, the owner's 「元寶往左移，然後增加一疊menu，總共12份」: the ingot over by the money tree, the menus where it stood: what was kept for it there dropped once)
   ['jgs-edit-relaid-1964', ['till-ingot', 'till-menus']],
 ]

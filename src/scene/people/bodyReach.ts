@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { clearOf, HEAD_MID } from '@/game/staff/handWay'
-import { armsLength, easeReach, edgeOf, facing, newReach, newReachEase, reachFor, REACH_KEYS, SHORT_ARM, topUnder, type BodyReach, type ReachEase, type Room } from '@/game/staff/shortArm'
+import { armsLength, easeReach, edgeFor, facing, LOST, newReach, newReachEase, reachFor, REACH_KEYS, SHORT_ARM, topUnder, type BodyReach, type ReachEase, type Room } from '@/game/staff/shortArm'
 
 /*
  * (item 2012, the owner's 「人物手會伸長的BUG要修掉，手臂短短的是本遊戲的風格取向，如果遇到東西太高或太遠，看要不要拉長身子or跳躍來拿」) The last thing done to every figure in a
@@ -18,6 +18,8 @@ export type FigureReach = {
   held: readonly Held[]; whole: { o: THREE.Object3D; s: THREE.Vector3; q: THREE.Quaternion }[]
   kept: Kept[]; n: number; on: boolean; p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3
   to: BodyReach; now: BodyReach; ease: ReachEase; room: Room
+  /** what they lean over, as it's eased; how much each hand (0, 1) is at something of the room's, not at their own head */ top: number; far: [number, number]
+  /** a hand (0, 1) that's at nothing, held as they pose it: it goes along with them (whoever moves them says so, each frame) */ own: [boolean, boolean]
 }
 const keep = (): Kept => ({ o: null!, p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), m: new THREE.Matrix4(), own: false, by: -1 })
 type Part = THREE.Object3D | null | undefined
@@ -25,7 +27,7 @@ export type Held = readonly [o: () => Part, by: number]
 /** a figure's: its body (its parent the frame it stands in), its two hands and its sleeves' parts (./sleeves, in the same order), what it has that hangs on its body, its head */
 export function newFigureReach(body: THREE.Object3D, hands: Part[], arms: Part[], held: readonly Held[] = [], whole: Part[] = []): FigureReach {
   return { body, hands: hands.map((o) => o ?? null), arms: arms.map((o) => o ?? null), held, whole: whole.filter((o) => !!o).map((o) => ({ o: o!, s: new THREE.Vector3(), q: new THREE.Quaternion() })),
-    kept: [], n: 0, on: false, p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), to: newReach(), now: newReach(), ease: newReachEase(), room: { top: 0, lean: 0, tall: 0, squat: 0, toes: 0, hop: 0, turn: 0 } }
+    kept: [], n: 0, on: false, p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), to: newReach(), now: newReach(), ease: newReachEase(), room: { top: 0, lean: 0, tall: 0, squat: 0, toes: 0, hop: 0, turn: 0 }, top: 0, far: [1, 1], own: [false, false] }
 }
 /** its body and hands as they were before the last frame's */
 export function undoReach(f: FigureReach) {
@@ -45,8 +47,8 @@ export const SHORT_DEV: { off: boolean; seen?: (f: FigureReach, s: THREE.Vector3
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __shortArm: SHORT_DEV })
 
 const B = new THREE.Matrix4(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), V = new THREE.Vector3(), W = new THREE.Vector3(), AX = new THREE.Vector3(), S3 = new THREE.Vector3(), P3 = new THREE.Vector3()
-const PIV = new THREE.Vector3(), HEAD = new THREE.Vector3(), FACE = new THREE.Vector3(), FACE0 = new THREE.Vector3(), UPWARD = new THREE.Vector3(0, 1, 0), NONE = newReach(), TURNED = newReach()
-const Q = new THREE.Quaternion(), QO = new THREE.Quaternion(), QN = new THREE.Quaternion()
+const OWNED = new THREE.Vector3(), PIV = new THREE.Vector3(), HEAD = new THREE.Vector3(), FACE = new THREE.Vector3(), FACE0 = new THREE.Vector3(), UPWARD = new THREE.Vector3(0, 1, 0), NONE = newReach(), TURNED = newReach()
+const Q = new THREE.Quaternion(), QO = new THREE.Quaternion(), QN = new THREE.Quaternion(), QH = new THREE.Quaternion(), M4 = new THREE.Matrix4()
 const SH = [new THREE.Vector3(), new THREE.Vector3()], WR = [new THREE.Vector3(), new THREE.Vector3()], ON: (THREE.Vector3 | null)[] = [null, null], NOW = newReach(), BACK = [new THREE.Vector3(), new THREE.Vector3()]
 /** `o`'s own frame in `top`'s (above it): what's between them brought up to date */
 function under(o: THREE.Object3D, top: THREE.Object3D, out: THREE.Matrix4) {
@@ -54,6 +56,10 @@ function under(o: THREE.Object3D, top: THREE.Object3D, out: THREE.Matrix4) {
   for (let q: THREE.Object3D | null = o; q && q !== top; q = q.parent) { if (q.matrixAutoUpdate) q.updateMatrix(); out.premultiply(q.matrix) }
   return out
 }
+/** (a hand this near the middle of their own head is at their mouth, their cheek, their hat: it goes with their head; further off than the other it's the room's) */
+const OWN = { at: 0.36, off: 0.5 } as const
+/** how much of the lean and the turn after a hand their head keeps out of: they look at what they're at, not at the counter */
+const LOOK = 0.65
 const wrist = (arm: Arm, hand: THREE.Object3D, out: THREE.Vector3) => { hand.updateMatrix(); return out.set(arm.Wh[0] - arm.rest[0], arm.Wh[1] - arm.rest[1], arm.Wh[2] - arm.rest[2]).applyMatrix4(hand.matrix) }
 
 /** the body after its hands, this frame, `dt` of the shop's seconds on; `room` how far it may go for them (its `top` under 0: by how high the hands are) */
@@ -63,12 +69,12 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
   body.updateMatrix()
   B.copy(body.matrix)
   const e = B.elements, size = Math.cbrt(Math.abs(B.determinant()))
-  let unit = size, any = false, low = Infinity
+  let unit = size, any = false, low = Infinity, lost = 0
   for (let i = 0; i < 2; i++) {
     const hand = f.hands[i], a = f.arms[i], arm = a?.userData.arm as Arm | undefined
     ON[i] = null
     // (one put away: scaled to nothing)
-    if (!hand?.parent || !a?.parent || !arm || hand.scale.x < 0.05) continue
+    if (!hand?.parent || !a?.parent || !arm || hand.scale.x < 0.05 || f.own[i]) continue
     under(a.parent, body, M)
     // (his own figure's hands are in a frame of their own under his body: its size there the figure's measure)
     unit = size * M.getMaxScaleOnAxis()
@@ -76,23 +82,32 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
     ON[i] = wrist(arm, hand, WR[i]).applyMatrix4(under(hand.parent, body, M2)).applyMatrix4(B)
     V.copy(SH[i]).applyMatrix4(B)
     const d = armsLength(facing(NONE, e, FACE), WR[i].x - V.x, WR[i].y - V.y, WR[i].z - V.z)
+    const h = f.whole[0]?.o
+    f.far[i] = h ? THREE.MathUtils.smoothstep(HEAD.set(0, HEAD_MID.up, HEAD_MID.on).applyMatrix4(under(h, body, M3)).applyMatrix4(B).distanceTo(WR[i]) / unit, OWN.at, OWN.off) : 1
     if (import.meta.env?.DEV) { a.userData.want = V.distanceTo(WR[i]) / unit; a.userData.wantAt = [WR[i].x - V.x, WR[i].y - V.y, WR[i].z - V.z].map((x) => x / unit); a.userData.high = WR[i].y / unit }
+    // (put at something the other end of the shop from them: at their side)
+    if (d > LOST * unit) { lost |= 1 << i; ON[i] = null; continue }
     // (one within an arm of its shoulder's at nothing it can't get to: it stays where it is, and goes along with the body only as far as an arm has it)
-    if (d > SHORT_ARM.most * unit) { any = true; low = Math.min(low, WR[i].y / unit) } else ON[i] = null
+    if (d > SHORT_ARM.most * unit && f.far[i] > 0.02) {
+      any = true; low = Math.min(low, WR[i].y / unit)
+      if (f.far[i] < 1) WR[i].lerp(V.lerp(WR[i], (SHORT_ARM.most * unit) / d), 1 - f.far[i])
+    } else ON[i] = null
   }
   let left = 0
   if (any) {
     Object.assign(f.room, room)
     // (what they lean over eased as the hand comes up over it: their feet went back and forward with it)
-    f.room.top = room.top >= 0 && room.top > 0 ? room.top : topUnder(low)
+    f.room.edge = edgeFor(room, low); f.room.slow = room.slow; f.room.step = room.step; f.room.over = room.over; f.room.back = room.back
+    f.room.top = room.top > 0 ? room.top : topUnder(low)
     left = reachFor(SH, ON, e, unit, f.room, to)
-  } else to.lx = to.lz = to.tall = to.up = to.held = to.turn = 0
+  } else to.lx = to.lz = to.tall = to.up = to.held = to.turn = to.on = to.by = to.piv = 0
   if (import.meta.env?.DEV) SHORT_DEV.seen?.(f, SH, ON, e, unit, left)
-  easeReach(f.ease, to, room.toes, dt, now)
+  easeReach(f.ease, to, room.toes, dt, now, room.slow)
+  f.top = any && Math.hypot(now.lx, now.lz) < 0.02 ? f.room.top : f.top + (f.room.top - f.top) * (1 - Math.exp(-dt / 0.1))
   let still = true
   for (const k of REACH_KEYS) if (Math.abs(now[k]) > 1e-4) still = false
   if (import.meta.env?.DEV) for (const a of f.arms) if (a) { a.userData.left = left; a.userData.reachNow = now }
-  if (still && !any) return
+  if (still && !any && !lost) return
   // ---- all of it as it is, for the next frame to have back
   f.on = true
   f.p.copy(body.position); f.q.copy(body.quaternion); f.s.copy(body.scale)
@@ -110,7 +125,7 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
   // ---- the body: drawn out from its foot, then turned about the top of what's before it, stepped and up
   Object.assign(NOW, now)
   TURNED.turn = NOW.turn
-  const thin = 1 - 0.4 * NOW.tall, a = Math.hypot(NOW.lx, NOW.lz), top = f.room.top * unit, edge = a > 1e-6 ? (edgeOf(f.room.top, a) * unit) / a : 0
+  const thin = 1 - 0.4 * NOW.tall, a = Math.hypot(NOW.lx, NOW.lz), top = f.top * unit, edge = a > 1e-6 ? (NOW.piv * unit) / a : 0
   body.scale.set(body.scale.x * thin, body.scale.y * (1 + NOW.tall), body.scale.z * thin)
   if (NOW.turn) body.quaternion.multiply(Q.setFromAxisAngle(UPWARD, NOW.turn))
   if (a > 1e-6) {
@@ -120,20 +135,38 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
     body.position.sub(PIV).applyQuaternion(Q).add(PIV)
   }
   body.position.y += NOW.up * unit
+  body.position.z += NOW.on * unit
+  body.position.x += NOW.by * unit
   body.updateMatrix()
   // (their head as big as it is, and facing what it did for the most part as their shoulder goes forward)
-  for (const w of f.whole) { w.o.scale.set(w.s.x / thin, w.s.y / (1 + NOW.tall), w.s.z / thin); if (NOW.turn) w.o.quaternion.premultiply(Q.setFromAxisAngle(UPWARD, -0.8 * NOW.turn)) }
+  // (their own way out of the lean: from the body as it is now back toward how it was)
+  QO.copy(body.quaternion).slerp(f.q, LOOK); Q.copy(body.quaternion).invert().multiply(QO)
+  for (const w of f.whole) { w.o.scale.set(w.s.x / thin, w.s.y / (1 + NOW.tall), w.s.z / thin); w.o.quaternion.premultiply(Q) }
+  QH.copy(Q)
   // ---- the hands and what they have where they were in the room
   for (let i = 0; i < f.n; i++) {
     const k = f.kept[i], p = k.o.parent
-    if (!p) continue
+    if (!p || (f.own[0] && (k.by === 0 || k.o === f.hands[0])) || (f.own[1] && (k.by === 1 || k.o === f.hands[1]))) continue
+    // (one at their own head goes with that: round the neck as it's turned up out of the lean)
+    const far = k.by === 2 ? (f.far[0] + f.far[1]) / 2 : k.by >= 0 ? f.far[k.by] : k.o === f.hands[0] ? f.far[0] : k.o === f.hands[1] ? f.far[1] : 1, neck = f.whole[0]?.o
+    if (far < 0.999 && neck) {
+      if (k.own) V.setFromMatrixPosition(k.o.matrix); else V.copy(k.p)
+      if (neck.parent === p) V.sub(neck.position).applyQuaternion(QH).add(neck.position)
+      OWNED.copy(V)
+    }
     under(p, body, M)
     M2.multiplyMatrices(B, M); M3.multiplyMatrices(body.matrix, M)
-    if (k.own) { k.o.matrix.premultiply(M2).premultiply(M3.invert()); k.o.matrixWorldNeedsUpdate = true; continue }
+    if (k.own) {
+      M4.copy(k.o.matrix).premultiply(M2).premultiply(M3.invert())
+      if (far < 0.999) { V.setFromMatrixPosition(M4); M4.copy(k.o.matrix).setPosition(V.lerp(OWNED, 1 - far)) }
+      k.o.matrix.copy(M4); k.o.matrixWorldNeedsUpdate = true; continue
+    }
     M2.decompose(V, QO, S3); M3.decompose(V, QN, S3)
     k.o.position.applyMatrix4(M2).applyMatrix4(M3.invert())
     k.o.quaternion.premultiply(QO.premultiply(QN.invert()))
+    if (far < 0.999) { k.o.position.lerp(OWNED, 1 - far); k.o.quaternion.slerp(QN.copy(k.q).premultiply(QH), 1 - far) }
   }
+  if (lost) for (let i = 0; i < 2; i++) if (lost & (1 << i)) { f.hands[i]!.position.fromArray((f.arms[i]!.userData.arm as Arm).rest); f.hands[i]!.quaternion.identity() }
   // ---- and what's still past an arm's length back to it, and what it has with it
   for (let i = 0; i < 2; i++) {
     BACK[i].set(0, 0, 0)

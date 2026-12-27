@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { reachArm } from '@/scene/people/sleeves'
 import { applyReach, newFigureReach, undoReach, type FigureReach } from '@/scene/people/bodyReach'
-import { POSED, REACHING, WORKING } from '@/game/staff/shortArm'
+import { AT_WORK, CARRYING, POSED, WORKING } from '@/game/staff/shortArm'
 import { layTurn } from '@/scene/people/layHand'
 import { TRAY_FOOT, OBON_AT, OBON_HAND_X, OBON_HAND_Y, SweepBroom, ownerSweepPose, floorWipePose, LEAN_WAIST, OWNER_BEND } from '@/scene/people/StaffFigure'
 import { motionOf } from '@/scene/people/crewMotionStore'
@@ -566,7 +566,7 @@ function OwnerWalkerImpl() {
     // (item 2012, last of all: his hands no further off than a short arm goes, his body after them)
     if (hands.current && body.current) {
       const [l, r] = hands.current, sr = (shortReach.current ??= newFigureReach(body.current, [l.node, r.node], [o.getObjectByName('BossUpperL'), o.getObjectByName('BossUpperR')]))
-      applyReach(sr, dt, holdK > 0 || holdKL > 0 || !!washHands || scrub !== undefined || atK > 0 ? REACHING : posing || holds ? WORKING : POSED)
+      applyReach(sr, dt, holdK > 0 || holdKL > 0 || !!washHands || scrub !== undefined || atK > 0 ? AT_WORK : posing || holds ? (pace.current > 0.5 ? CARRYING : WORKING) : POSED)
     }
     const t = tray.current
     if (t?.visible) {

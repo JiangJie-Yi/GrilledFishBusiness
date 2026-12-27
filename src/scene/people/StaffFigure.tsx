@@ -30,7 +30,7 @@ import { airbrush, gradientMap } from './Person3D'
 import { cloneFigure, growParts, HAND_BIG, moreParts, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { addSleeves, bodyRound, reachArm, sleeveCuff, sleeveShare } from './sleeves'
 import { applyReach, newFigureReach, undoReach } from './bodyReach'
-import { POSED, REACHING, SAT, WORKING } from '@/game/staff/shortArm'
+import { AT_WORK, BY_THE_BAR, CARRYING, POSED, SAT, WORKING } from '@/game/staff/shortArm'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
@@ -1402,6 +1402,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       /** (item 1212) `left` to the -x hand and `right` to the +x one whatever their places, not each to the hand on its side: the second
        * cook at the freezer, one hand holding its lid up by the edge and the other reaching in under it, their places near one line from him */
       handsKeep?: boolean
+      /** (item 2012) stood in between two places at the bar, facing it: they step in to it for what's on it (shortArm's BY_THE_BAR) */
+      byBar?: boolean
       /** (item 1931) how far their sleeves are drawn out to their hands (sleeves' reachArm, 0 to 1): at a drinks fridge's door and in to its shelves */
       armL?: number; armR?: number
       /** (item 1409) something close before them (the till's drawer out): hardly a nod or a squash as they speak */
@@ -2406,7 +2408,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       fig.tray.matrixWorldNeedsUpdate = true
     }
     // (item 2012, last of all: their hands no further off than a short arm goes, their body after them; sat, from the waist up; at something of the shop's, off the floor for it if need be)
-    applyReach(reaching, dt, satK > 0.5 ? SAT : reachK.current > 0.002 ? REACHING : home || phoning || holder || job?.prep || job?.shape !== undefined || job?.scrub !== undefined || job?.sweep !== undefined || job?.mopping !== undefined
+    applyReach(reaching, dt, satK > 0.5 ? SAT : walk > 0.5 ? CARRYING : job?.byBar ? BY_THE_BAR : reachK.current > 0.002 ? AT_WORK : home || phoning || holder || job?.prep || job?.shape !== undefined || job?.scrub !== undefined || job?.sweep !== undefined || job?.mopping !== undefined
       || job?.floorWipe !== undefined || job?.broom || job?.mop || oneK.current > 0.002 || toCloth > 0.001 ? WORKING : POSED)
   })
   // (clicked: the owner's ways with them (App's popover, item 348); the same handler from one redraw to the next (item 374: a new one each

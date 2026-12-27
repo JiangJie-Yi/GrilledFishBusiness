@@ -119,7 +119,7 @@ export function holdTongs(parent: THREE.Object3D, local: THREE.Matrix4, open: nu
     NOW.armL.localToWorld(TL.set(-TEETH.x, 0, TEETH.z)); NOW.armR.localToWorld(TR.set(TEETH.x, 0, TEETH.z))
     TONGS_TIP.at.copy(TL).add(TR).multiplyScalar(0.5)
     t.getWorldPosition(TONGS_TIP.grip)
-    TONGS_TIP.reach = TONGS_TIP.at.distanceTo(TONGS_TIP.grip)
+    TONGS_TIP.reach = TONGS_TIP.at.distanceTo(TONGS_TIP.grip) / LONG.now
     TONGS_TIP.on = able
     // (what's in them gone on with them)
     const held = able && TONGS_AIM.holding ? TONGS_AIM.piece : null
@@ -129,6 +129,24 @@ export function holdTongs(parent: THREE.Object3D, local: THREE.Matrix4, open: nu
     }
   }
 }
+
+/** (item 2012, the owner's 「手臂短短的是本遊戲的風格取向」) how much longer than on their rest they're held out, by their very end, to what's past where his arm and his body get him: a griller's
+ * long tongs; `now` just now, eased. The fire's as deep as he's tall */
+const LONG = { most: 1.8, rate: 9, now: 1 }
+const TO_AT = new THREE.Vector3(), TO_WAY = new THREE.Vector3(), TO_WAS = new THREE.Vector3(), TO_Q = new THREE.Quaternion()
+/** them in his hand at `pos`, turned `q` (his model's frame, `own`): their teeth right on what they're aimed at, or as near it as they go; not after anything (`at`), as long as they are; into `out` */
+export function tongsTo(own: THREE.Object3D, pos: THREE.Vector3, q: THREE.Quaternion, dt: number, at: boolean, out: THREE.Matrix4) {
+  const k = 1 - Math.exp(-LONG.rate * dt)
+  if (!at) { LONG.now += (1 - LONG.now) * k; return out.compose(pos, q, TO_WAS.set(1, 1, LONG.now)) }
+  own.updateWorldMatrix(true, false)
+  own.worldToLocal(TO_AT.copy(TONGS_AIM.at)).sub(pos)
+  const far = TO_AT.length(), want = Math.min(LONG.most, Math.max(1, far / (TONGS_TIP.long || 1)))
+  LONG.now += (want - LONG.now) * k
+  // (turned to it only as he comes to it: from how he has them)
+  if (far > 1e-4) q.premultiply(TO_Q.setFromUnitVectors(TO_WAS.set(0, 0, 1).applyQuaternion(q), TO_WAY.copy(TO_AT).divideScalar(far)).slerp(NO_ROLL, 1 - Math.min(1, Math.max(0, (LONG.most * TONGS_TIP.long * 1.6 - far) / (0.3 * TONGS_TIP.long)))))
+  return out.compose(pos, q, TO_WAS.set(1, 1, LONG.now))
+}
+const NO_ROLL = new THREE.Quaternion()
 
 /** how open (0 shut .. 1 wide) for their teeth to close on something `w` thick (the world): each arm turned out till its teeth's edge is
  * half of it out from their middle (at their size as drawn) */

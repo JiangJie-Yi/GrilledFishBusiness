@@ -147,7 +147,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
     'Once full it’s shut and tied, and a server takes it to the till for the customer'],
   // (items 1870, 1967: the soy, the wasabi and the seven spice two places share)
   醬料盤: ['薬味の盆', 'Condiment tray'],
-  '擺在隔板上緣的小漆盤，醬油、山葵、七味兩個座位共用': ['付け台に置いた小さな塗り盆、醤油・わさび・七味を二席で共用', 'A little lacquer tray on the ledge: soy, wasabi and seven spice, shared by two seats'],
+  '擺在兩個座位中間的小漆盤，醬油、山葵、七味一起用': ['二席のあいだに置いた小さな塗り盆、醤油・わさび・七味を二人で', 'A little lacquer tray between two seats: soy, wasabi and seven spice, shared by two seats'],
   醬油壺: ['醤油差し', 'Soy sauce pitcher'],
   '染付的醬油差し，客人拿去倒在醬油碟或淋在烤物上': ['染付の醤油差し、醤油皿に注いだり焼き物にかけたり', 'Blue and white; customers pour it in their dish or over their food'],
   七味罐: ['七味入れ', 'Seven-spice gourd'],

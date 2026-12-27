@@ -14,31 +14,52 @@ export const SLEEVE_MOST = 3.2
 const FLAT = SHORT_ARM.most / SHORT_ARM.ahead
 
 /** how the body's had after a hand: leant (`lx` to its left, `lz` forward: radians), drawn out (`tall`, of its height), up (`up`: on its toes, or off the floor; `held` of it with its belly on a counter: it
- * stays up there, no jump), turned (`turn`: that hand's shoulder put forward, radians) */
-export type BodyReach = { lx: number; lz: number; tall: number; up: number; held: number; turn: number }
-export const newReach = (): BodyReach => ({ lx: 0, lz: 0, tall: 0, up: 0, held: 0, turn: 0 })
-export const REACH_KEYS = ['lx', 'lz', 'tall', 'up', 'turn'] as const
+ * stays up there, no jump), turned (`turn`: that hand's shoulder put forward, radians), a step nearer (`on` forward: up to the counter before them; `by` to their left); `piv` how far before their middle they bend */
+export type BodyReach = { lx: number; lz: number; tall: number; up: number; held: number; turn: number; on: number; by: number; piv: number }
+export const newReach = (): BodyReach => ({ lx: 0, lz: 0, tall: 0, up: 0, held: 0, turn: 0, on: 0, by: 0, piv: 0 })
+export const REACH_KEYS = ['lx', 'lz', 'tall', 'up', 'turn', 'on', 'by', 'piv'] as const
 
 /** how far each of its ways may go, by what they're at. `top`: how high what's before them comes (a counter's top: what's of them under it can't go forward, so they bend over
  * it); `lean` (radians), `tall` drawn out and `squat` pressed down, `toes`, and a `hop` off the floor for what none of that reaches (0: they don't); and
  * `turn`, how far round for one hand's thing before them (their shoulder put forward to it) */
-export type Room = { top: number; lean: number; tall: number; squat: number; toes: number; hop: number; turn: number }
-/** stood, after something: all of it */
-export const REACHING: Room = { top: 0, lean: 0.75, tall: 0.3, squat: 0.2, toes: 0.07, hop: 0.6, turn: 0.7 }
-/** at work with both hands (a board, a sink, a broom, a tray before them): not off the floor; and in the air already (game/guests/fridgeHop) */
-export const WORKING: Room = { ...REACHING, hop: 0 }, HOPPING: Room = { ...REACHING, toes: 0, hop: 0 }
+/** `slow`: how late they are going back from it (s): sat at their food they stay over it between bites */
+export type Room = { slow?: number; top: number; lean: number; tall: number; squat: number; toes: number; hop: number; turn: number
+  /** how far off the near edge of what's before them is from their middle, where that's known (the bar they're sat at, the till): they go up to it and over it, their belly on it */ edge?: number
+  /** and how far back from it they may be moved, bent in over it already (sat: along their stool) */ back?: number
+  /** how far they may step nearer to it (without an edge known: any way; with one, along it) */ step?: number
+  /** how far up off the floor they go over that edge, their belly on it (a jump's `hop`); then how far they slide on over it, their feet in the air, and how far bent for that (`lean`, else) */
+  over?: number; slide?: number; bend?: number }
+/** stood, after something (a hook on the wall, a shelf): a step to it, and all the rest */
+export const REACHING: Room = { top: 0, lean: 0.75, tall: 0.3, squat: 0.2, toes: 0.07, hop: 0.75, turn: 0.7, step: 0.25 }
+/** in the air already (game/guests/fridgeHop) */
+export const HOPPING: Room = { ...REACHING, toes: 0, hop: 0, step: 0 }
 /** in at an open fridge: sideways, that arm's shoulder first, and drawn out long: their head's wider than its opening (a child's isn't: they lean in); in the air already if they jump
  * (game/guests/fridgeHop) */
-export const FETCHING: Room = { ...REACHING, lean: 0.08, tall: 0.42, hop: 0, turn: 0.95 }, CHILD_FETCHING: Room = { ...FETCHING, lean: 0.4 }
+export const FETCHING: Room = { ...REACHING, lean: 0.08, tall: 0.42, hop: 0, turn: 0.95, step: 0 }, CHILD_FETCHING: Room = { ...FETCHING, lean: 0.4 }
 /** sat: from the waist up, off their seat a little; and the pose's own (a stretch, a wave, a cheer: nothing they're after): their arms are as long as they are */
 export const SAT: Room = { top: 0, lean: 0.6, tall: 0.28, squat: 0.1, toes: 0.05, hop: 0, turn: 0.6 }
+/** sat at the bar (or stood at the till), its top `top` over what they're on and its edge `edge` before their middle: pulled up to it, up off their seat and over it */
+export const overEdge = (top: number, edge: number): Room => ({ top, edge, lean: 0.95, tall: 0.4, squat: 0, toes: 0.06, hop: 0.45, over: 0.35, slide: 0.35, bend: 1.2, turn: 0.7, step: 0.12, back: 0.25, slow: 0.4 })
 export const POSED: Room = { top: 0, lean: 0.06, tall: 0.05, squat: 0, toes: 0, hop: 0, turn: 0 }
 /** bent right over a counter it's nearer its edge they go over, this far before their middle (at `whole` of a lean and more: a little one's from the waist) */
 const EDGE = { at: 0.1, whole: 0.5, high: [0.45, 0.51] } as const
 /** and further over, their belly on it and their feet in the air, for what's on the far side of it (radians; no higher than `up` for it) */
 const OVER = { most: 1.05, up: 0.3 } as const
+/** someone of the shop's after something: on a counter for the most part, its edge this far off their middle and its top just under their hands; with both their hands at it (a board, a sink, a broom),
+ * not off the floor; by the bar, in between two of its customers (the way in to it straight before them, as far as that: GuestBar3D's besideSeat); and on their way with something held out before them */
+export const AT_WORK: Room = { top: 0, edge: 0.4, lean: 0.85, tall: 0.35, squat: 0.2, toes: 0.07, hop: 0.6, over: 0.35, slide: 0.35, bend: 1.2, turn: 0.7, step: 0.3, slow: 0.25 }
+export const WORKING: Room = { ...AT_WORK, hop: 0 }, BY_THE_BAR: Room = { ...WORKING, top: 0.57, edge: 0.74, step: 0.12, slow: 0.4 }
+/** the owner in his notch at the fire: the seasonings' ledge against his chest, the fire past it: bent in over it, never lying on it; what's past that's his tongs' (bossTongs' tongsTo) */
+export const AT_THE_FIRE: Room = { top: 0.63, edge: 0.26, lean: 0.75, tall: 0.5, squat: 0, toes: 0.07, hop: 0, over: 0.2, turn: 0.7, step: 0.12, slow: 0.25 }
+/** and with no fire on (its lids, the hood's cord): right over it */
+export const OVER_THE_LEDGE: Room = { ...AT_THE_FIRE, lean: 0.95, slide: 0.35, bend: 1.2 }
+export const CARRYING: Room = { top: 0, lean: 0.15, tall: 0.05, squat: 0, toes: 0, hop: 0, turn: 0 }
+/** a hand put further off than this is at something where they aren't (gone home from their board, their hands left at it): it hangs at their side */
+export const LOST = 1.9
 /** how late the body is after its hands (s of the shop's) */
 export const REACH_LATE = 0.075
+/** (and a step nearer: their feet go under them) */
+const STEP_LATE = 0.13
 
 type P3 = { x: number; y: number; z: number }
 const R = { x: 0, y: 0, z: 0 }, F = { x: 0, y: 0, z: 0 }, G = { x: 0, y: 0, z: 0 }
@@ -60,12 +81,12 @@ export function movedBy(q: BodyReach, top: number, b: Placed, unit: number, px: 
   const thin = 1 - 0.4 * q.tall
   const co = Math.cos(q.turn), si = Math.sin(q.turn), x = (px * co + pz * si) * thin
   pz = (pz * co - px * si) * thin; px = x; py *= 1 + q.tall
-  const a = Math.hypot(q.lx, q.lz), e = a > 1e-6 ? (edgeOf(top, a) * unit) / a : 0, ex = q.lx * e, ez = q.lz * e
+  const a = Math.hypot(q.lx, q.lz), e = a > 1e-6 ? (q.piv * unit) / a : 0, ex = q.lx * e, ez = q.lz * e
   out.x = b[0] * px + b[4] * py + b[8] * pz + b[12] - ex
   out.y = b[1] * px + b[5] * py + b[9] * pz + b[13] - top * unit
   out.z = b[2] * px + b[6] * py + b[10] * pz + b[14] - ez
   if (a > 1e-6) leant(q, a, out.x, out.y, out.z, out)
-  out.x += ex; out.y += (top + q.up) * unit; out.z += ez
+  out.x += ex + q.by * unit; out.y += (top + q.up) * unit; out.z += ez + q.on * unit
   return out
 }
 /** the way their chest faces with them at `q` (length 1) */
@@ -82,6 +103,10 @@ export function armsLength(f: P3, dx: number, dy: number, dz: number, g: P3 = f)
   return Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - n * n + (n > 0 ? n * n * FLAT * FLAT : n * n)))
 }
 
+/** (their measure: a wrist that's at something on a counter) */
+const ON_TOP = [0.38, 0.98] as const
+/** the edge they go up to and over: the one that's known, or the one taken for granted (a room with no top of its own: at work) for what's as high as something on a counter only */
+export const edgeFor = (room: Room, y: number) => (room.top > 0 || (y >= ON_TOP[0] && y <= ON_TOP[1]) ? room.edge : undefined)
 /** how high what they lean over comes, by the lowest of the hands out past an arm (its wrist's height, their measure): a thing's on something, just under the hand; one on the
  * floor, or over their head (on a wall, a hook), isn't */
 export const topUnder = (y: number) => (y < 0.25 ? 0 : y < 0.4 ? (y - 0.25) / 0.15 * 0.31 : y < 0.75 ? y - 0.09 : Math.max(0.45, 0.66 - (y - 0.75)))
@@ -101,17 +126,42 @@ function past(s: readonly P3[], w: readonly (P3 | null)[], b: Placed, unit: numb
 const ramp = (v: number, a: number, b: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
 /** what they're after: the way to it along the floor (a unit), how much of it is up or down (-1..1); a counter before them as high as their shoulder; which way round
  * they'd turn for it (one hand's thing before them: its shoulder forward; for both hands' or one out to that side not at all) */
-const AT = { x: 0, z: 0, rise: 0, wall: false, turn: 0 }
+const AT = { x: 0, z: 0, rise: 0, wall: false, turn: 0, tilt: 0, on: 0 }
 /** what the body does for it, `effort` 0..1: for something out before them it's leant first and drawn out then; for something high drawn out from the start and hardly leant; for
  * something low squat and leant; over a counter as high as their shoulder up first, or it's their chest against it */
 function posture(effort: number, room: Room, out: BodyReach) {
+  if (room.edge !== undefined && AT.z > 0) return overIt(effort, room, out)
   const high = Math.max(0, AT.rise), low = Math.max(0, -AT.rise), from = AT.wall ? 0.25 : AT.turn ? 0.12 : 0
   out.turn = AT.turn * room.turn * ramp(effort, 0, 0.55)
   const lean = room.lean * (1 - 0.75 * high * high) * ramp(effort, from, 0.85)
   out.lx = AT.x * lean; out.lz = AT.z * lean
   out.tall = low > 0.3 ? -room.squat * Math.min(1, low * 1.4) * ramp(effort, 0, 0.9) : room.tall * ramp(effort, AT.wall ? 0 : 0.45 * (1 - high), 1)
   out.up = low > 0.3 ? 0 : room.toes * ramp(effort, AT.wall ? 0 : 0.6 * (1 - high), 1)
+  const step = (room.step ?? 0) * ramp(effort, 0.15, 0.8)
+  out.on = AT.z * step; out.by = AT.x * step
   out.held = 0
+  out.piv = edgeOf(room.top, lean)
+}
+/** where their belly is before their middle, and the middle of their head over their feet, its size: what's to be over the counter's top before they lean in over it (their shoulder a
+ * little over it too: a little one's kneeling up on the stool). `AT.tilt`: how far they're leant already, as they're posed; `AT.on`: from there up to its edge */
+const BELLY = 0.2, HEAD = { neck: 0.5, up: 0.29, r: 0.27 } as const, OVER_IT = 0.05
+/** (a counter whose edge is known) up to it, drawn out and up till their head and shoulder are over its top as they bend over it, their belly on its edge; and `more` (0 to 1) slid on over it, their feet in the air */
+function overIt(effort: number, room: Room, out: BodyReach, more = 0) {
+  const a = Math.max(0, room.lean + ((room.bend ?? room.lean) - room.lean) * more - AT.tilt) * ramp(effort, 0.1, 0.9), c = Math.cos(a + AT.tilt), top = room.top, over = room.over ?? 0, slid = (room.slide ?? 0) * more
+  out.turn = AT.turn * room.turn * ramp(effort, 0, 0.5)
+  out.lx = AT.x * a; out.lz = AT.z * a
+  out.tall = room.tall * ramp(effort, 0.1, 0.8)
+  out.on = AT.on * ramp(effort, 0, 0.35)
+  out.by = AT.x * (room.step ?? 0) * ramp(effort, 0.1, 0.7)
+  out.piv = (room.edge! - AT.on) * Math.min(1, a / 0.3)
+  // (turning over on its edge has them up by itself)
+  const lift = top * (1 - Math.cos(a)) + out.piv * Math.sin(a), tall = 1 + out.tall
+  const need = Math.max(top + HEAD.r - (HEAD.neck * tall + HEAD.up) * c, top + OVER_IT - 0.475 * tall * c) - lift
+  // (off the floor only as they're bent over it: stood up at it, on their toes and drawn out)
+  out.up = Math.max(0, Math.min(room.toes + Math.max(0, over - room.toes) * ramp(a + AT.tilt, 0.2, 0.55), Math.max(need, room.toes * ramp(effort, 0.5, 1)))) * ramp(effort, 0, 0.3) + slid * c
+  if (!room.slide) out.up = Math.max(out.up, over * more)
+  out.on += slid * Math.sin(a + AT.tilt)
+  out.held = out.up
 }
 const ENOUGH = 1e-3, BEST = newReach(), UP = newReach()
 /**
@@ -120,7 +170,7 @@ const ENOUGH = 1e-3, BEST = newReach(), UP = newReach()
  * the counter before it, its belly on it; then off the floor, no higher than it takes. What's still past an arm after it all is told (0: had)
  */
 export function reachFor(s: readonly P3[], w: readonly (P3 | null)[], b: Placed, unit: number, room: Room, out: BodyReach): number {
-  out.lx = out.lz = out.tall = out.up = out.held = out.turn = 0
+  out.lx = out.lz = out.tall = out.up = out.held = out.turn = out.on = out.by = out.piv = 0
   let left = past(s, w, b, unit, room.top, out)
   if (left <= ENOUGH) return 0
   // ---- the way to what's out of reach, each hand's by how far it is
@@ -139,6 +189,8 @@ export function reachFor(s: readonly P3[], w: readonly (P3 | null)[], b: Placed,
   AT.wall = room.top > high - 0.05
   // (how far it's out before their chest, of the way to it)
   AT.turn = hands === 1 && m > 1e-9 ? -side * Math.max(0, Math.min(1, ((x * F.x + z * F.z) / m - 0.2) / 0.5)) : 0
+  AT.tilt = Math.max(0, Math.atan2(b[6], b[5]))
+  AT.on = room.edge === undefined ? 0 : Math.max(-(room.back ?? 0), room.edge - BELLY - b[14] / unit - room.top * Math.tan(Math.min(1, AT.tilt)))
   // ---- as little of it as it takes
   let was = 0, best = 0
   for (let n = 1; n <= 12; n++) {
@@ -156,10 +208,20 @@ export function reachFor(s: readonly P3[], w: readonly (P3 | null)[], b: Placed,
   }
   posture(best, room, out)
   Object.assign(BEST, out)
+  // ---- slid on over it, their belly on it still
+  if (room.edge !== undefined && AT.z > 0) {
+    for (let n = 1; n <= 8; n++) {
+      overIt(1, room, out, n / 8)
+      const l = past(s, w, b, unit, room.top, out)
+      if (l < left - 0.004) { left = l; Object.assign(BEST, out); if (l <= ENOUGH) return 0 }
+    }
+    Object.assign(out, BEST)
+    return Math.max(0, left)
+  }
   // ---- over the counter, up on their belly
   if (room.top > 0.4 && AT.rise < 0.5 && room.toes > 0) for (let n = 1; n <= 6; n++) {
     const k = n / 6, a = room.lean + (OVER.most - room.lean) * k
-    out.turn = AT.turn * room.turn; out.lx = AT.x * a; out.lz = AT.z * a; out.tall = room.tall; out.up = out.held = room.toes + (Math.min(OVER.up, room.hop) - room.toes) * k
+    out.turn = AT.turn * room.turn; out.lx = AT.x * a; out.lz = AT.z * a; out.tall = room.tall; out.up = out.held = room.toes + (Math.max(room.toes, Math.min(OVER.up, room.hop)) - room.toes) * k; out.piv = edgeOf(room.top, a)
     const l = past(s, w, b, unit, room.top, out)
     if (l < left - 0.004) { left = l; Object.assign(BEST, out); if (l <= ENOUGH) return 0 }
   }
@@ -184,9 +246,9 @@ export const JUMP = { crouch: 0.09, dip: 0.12, air: 0.3, more: 0.36, land: 0.2, 
  * floor, 3 landing, 4 having a breath), `high` how high this one goes, `n` how many so far */
 export type ReachEase = { v: Record<(typeof REACH_KEYS)[number], Sprung>; at: 0 | 1 | 2 | 3 | 4; t: number; high: number; n: number }
 export const newReachEase = (): ReachEase => ({ v: Object.fromEntries(REACH_KEYS.map((k) => [k, { v: 0, d: 0 }])) as ReachEase['v'], at: 0, t: 0, high: 0, n: 0 })
-export function easeReach(e: ReachEase, to: BodyReach, toes: number, dt: number, out: BodyReach) {
+export function easeReach(e: ReachEase, to: BodyReach, toes: number, dt: number, out: BodyReach, slow = REACH_LATE) {
   const stay = Math.max(to.held, Math.min(to.up, toes))
-  for (const k of REACH_KEYS) out[k] = springTo(e.v[k], k === 'up' ? stay : to[k], REACH_LATE, dt)
+  for (const k of REACH_KEYS) { const v = k === 'up' ? stay : to[k]; out[k] = springTo(e.v[k], v, Math.abs(v) < Math.abs(e.v[k].v) - 1e-3 ? slow : k === 'on' || k === 'by' ? STEP_LATE : REACH_LATE, dt) }
   out.held = 0
   const need = to.up - stay
   e.t += dt

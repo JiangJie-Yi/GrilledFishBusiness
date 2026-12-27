@@ -77,7 +77,7 @@ import { BOOK, CARDS, MENU, PAPER, cardHole, cardRing, coverOffset, leafHinge, p
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { addSleeves, armOf, bodyRound, PHONE_CUFF, reachArm, sleeveCuff, sleeveShare } from './sleeves'
 import { applyReach, newFigureReach, undoReach } from './bodyReach'
-import { CHILD_FETCHING, FETCHING, POSED, REACHING, SAT, type Room } from '@/game/staff/shortArm'
+import { AT_WORK, CHILD_FETCHING, FETCHING, overEdge, POSED, REACHING, type Room } from '@/game/staff/shortArm'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { cloth, curls } from './patterns'
 import type { Mood } from './people'
@@ -91,7 +91,7 @@ import { hairUnderHelmet } from '@/game/guests/helmetHair'
 import { COTTON, DOWN, WEAVE_FN, feelOf, weaveNo, wornFeel, type ClothFeel } from './clothFeel'
 import { boxReach, endOf, keepOut, offFront, sideOf } from '@/game/guests/shoeHands'
 import { hoodFit, type HoodFit } from '@/game/guests/hoodFit'
-import { PAY_ARM_MOST, PAY_TWIST } from '@/game/world/payStep'
+import { PAY_ARM_MOST, PAY_AT_X, PAY_COUNTER, PAY_STEP, PAY_TWIST, payNearer } from '@/game/world/payStep'
 import { COAT_SHOULDER, GEAR_SHOWN, ROD_TIP, TIP_END, canopyScale, coatPictures, gearFader, headOut, hoodShapes, kasaUp, poseHood, rainMats, useKasa, useRaincoat, type GearAt } from './rainGear3D'
 import { HANDS_DUE } from '@/game/guests/uncap'
 import { CHOP_HOLDS, DRINK_DUE, actFirst, chopStep, chopsDown, newChopHold, wantsChops } from '@/game/guests/chopHold'
@@ -342,9 +342,6 @@ const ARM_TILL = PAY_ARM_MOST, TILL_RISE = 0.07, TILL_STRETCH = 0.03, TILL_PAST 
 /** (item 1953) and how their arm bends at the elbow on its way up over the counter's edge (./sleeves' reachArm: how much, how far out to their side), a
  * grown-up's, and a child's, their shoulder lower under it: more, and up */
 const PAY_ELBOW = [0.18, 0.55] as const, PAY_ELBOW_LOW = [0.24, 0.4] as const, PAY_LOW = 0.86
-/** (item 1967) sat at the bar, for the sauces on its lip's rail (0.36 along and as high as their head): leant in as far as LEAN_CHOP, and what's still past ARM_MOST half stood
- * for (this much up off the stool, all of it DASH_PAST past), the right shoulder round to it (rad) */
-const DASH_RISE = 0.1, DASH_TURN = 0.3, DASH_PAST = 0.2
 /** (item 1744) how high in the body's frame a reach's place is at least for them to go up on their toes for it (their middle: the till's counter is up past it) */
 const LOW_REACH = 0.3
 /** (item 1356) how far their head nods with their thanks at the till (radians: the head alone; bowed from their feet (`bow`), it went
@@ -562,6 +559,9 @@ export const SEAT = 0.178
  * child's own units it's at their chest: a book held where a grown-up holds it was in it). 0.29 over a grown-up's seat in their own units,
  * 0.37 over a small one's (tests/e2e/_out1332.mjs) */
 const BAR_TOP = 0.47 / 1.3
+/** (item 2012) how far before the middle of one sat on their stool the bar's edge is (bar's SIT_BACK, BAR_EDGE), and before one up on the step at the till the marble's, how high that's over
+ * the step (the same frame): what they lean over */
+const BAR_NEAR = 0.239 / 1.3, TILL_NEAR = (PAY_AT_X - PAY_COUNTER.x) / 1.3, TILL_OVER = (PAY_COUNTER.top - PAY_STEP.treads[0].top) / 1.3
 /** where they sit on the waiting bench (blender/bench.py's seat 0.29, its mat's top 7 mm under it: the bench drawn at their scale, its units
  * theirs): their lowest on its mat (item 1085: the stools lowered and the bench not, its sitters sat on the stools' seat 26 cm into it (its
  * four tiers of culms and their lashings, the owner's items 846 and 1003, haven't the room at the stools' height); at the stools' old 0.31
@@ -1768,6 +1768,8 @@ export type DashHand = { out: number; held: boolean; tip: number; at: THREE.Vect
   /** (item 1979) it's in both hands (a present for the owner): the other one's place on it (the world's), how far they're bowed over it, how far their eyes are up
    * off it at who it's for */
   both?: { at: THREE.Vector3; bow: number; face: number; /** (item 1947) how far out to it by itself (none: as the other) */ out?: number }
+  /** (item 2012) in their left hand: it's on that side of them */
+  left?: boolean
   /** (item 1947) the hand turned about its own up (a bottle's cap twisted off) */
   turn?: number
   /** (item 1966) how far they lean back meanwhile (0 .. 1), off the drawer coming out at their belly */
@@ -2016,7 +2018,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
   }, [kasa, coats])
   // (item 2012: their arms short, the body after their hands (./bodyReach); how far it may go for them, by what they're at)
   const reaching = useMemo(() => newFigureReach(fig.body, [fig.handL, fig.handR], [fig.root.getObjectByName('armL'), fig.root.getObjectByName('armR')], [[() => fig.parked, -1], [() => rain.coat, 2]], [fig.head]), [fig, rain])
-  const reachBy = useRef<Room>(POSED)
+  const reachBy = useRef<Room>(POSED), overIt = useMemo(() => ({ bar: overEdge(0, 0), till: overEdge(0, 0) }), [])
   const hoodOver = useMemo(() => hoodFit(spec.hair, spec.acc), [spec])
   useEffect(() => {
     fig.handL?.add(rain.root)
@@ -2096,7 +2098,6 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
    * 1133 leant them in for it: their heads went into the counter's marble edge) */
   const tillRiseWant = useRef(0), tillRise = useRef(0)
   /** (item 1967) how far past their arm what they reach for at the bar is (0 to 1; `far` where they are toward it), how far their sleeve's drawn out for it */
-  const dashFar = useRef({ want: 0, far: 0, arm: 0 })
   const faded = useRef(1)
   const look = useRef({ yaw: 0, pitch: 0, roll: 0 })
   /** (item 1800) the neck the head turns about, where it's put together; and how far it's tipped about its own middle instead (0..1) */
@@ -2589,12 +2590,10 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     const b = fig.body
     // (item 1356: up on their toes for a reach over the till's counter (TILL_RISE))
     tillRise.current += (tillRiseWant.current - tillRise.current) * follow(dt, 6)
-    // (item 1967: and up off the stool, the shoulder round to it, for the sauces on the rail (dashNow below: `want`, how far past the arm they are))
-    dashFar.current.far += (dashFar.current.want - dashFar.current.far) * follow(dt, 7)
     // (item 1991: jumping for a drink on a shelf over their reach)
     const jump = gear?.()?.fetch
     b.position.y = walk * Math.abs(Math.sin(ph)) * 0.035 + hop + (jump?.on ? jump.rise : 0) + (pd ? 0.011 * Math.abs(pd.shake) : 0)
-      + TILL_RISE * tillRise.current + DASH_RISE * dashFar.current.far + mx.rise
+      + TILL_RISE * tillRise.current + mx.rise
     // (item 1951: stood on a call, a step to one side and back as they talk, as the crew take it (./crewPhone))
     const paces = pd && walking && settled ? pd : null
     b.position.x = paces ? PHONE_STEP * paces.pace : 0
@@ -2620,7 +2619,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
       round = Math.sign(off) * Math.min(gazeNow!.turn ?? 0, Math.max(0, Math.abs(off) - NECK_EASY))
     }
     if (import.meta.env?.DEV) fig.root.userData.lookMs = lookMs
-    const turn = (lookMs >= 0 ? round : !walking && talk && !eating ? talk * (saying || hearing ? 0.55 : 0.35) : 0) + mx.turn + DASH_TURN * dashFar.current.want
+    const turn = (lookMs >= 0 ? round : !walking && talk && !eating ? talk * (saying || hearing ? 0.55 : 0.35) : 0) + mx.turn
     // (item 1929: shaking the rain off, twisted to and fro, on top of whichever way they're turned)
     b.rotation.y -= shook.current + twisted.current
     b.rotation.y += (turn - b.rotation.y) * follow(dt, lookMs >= 0 ? 3 : 4)
@@ -2994,27 +2993,17 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
       let slip = 0, grip = pose === 'Gulp' ? drinks : 0, bothK = 0
       // (item 1870: the shared soy or seven spice: the hand out to it on its shelf over the bar's front edge, on it outright while it has it (it goes
       // where the bar has it, the vessel with it), and home; leant in as far as the arm falls short)
-      const far = dashFar.current
-      far.want = far.arm = 0
       if (dashNow) {
         fig.body.updateWorldMatrix(true, false)
         fig.body.worldToLocal(DASH_AT.copy(dashNow.at))
         const clear = walking || ground || seat !== SEAT ? -9 : (BAR_TOP - (lifted.current ?? seat)) / (fit * spec.size) + SIP_CLEAR, w = dashNow.out
-        leanWant.current = dashNow.back ? -BACK * dashNow.back : Math.min(LEAN_CHOP, Math.max(0, (DASH_AT.distanceTo(SHOULDER_R) - ARM) * 0.9)) * w
+        leanWant.current = dashNow.back ? -BACK * dashNow.back : Math.min(LEAN_CHOP, Math.max(0, (DASH_AT.distanceTo(dashNow.left && !dashNow.both ? SHOULDER_L : SHOULDER_R) - ARM) * 0.9)) * w
         // (item 1979: taken up off their lap, under the bar's edge: straight to it, not up over the bar and down)
-        const both = dashNow.both, way = (h: THREE.Vector3, w: number) => { if (both && DASH_AT.y < clear - SIP_CLEAR) h.lerp(DASH_AT, w); else overBar(h, DASH_FROM.copy(h), DASH_AT, w, clear) }
-        // (item 1967: what they've leant to and can't reach yet, half stood for it; their sleeve drawn out to the hand)
-        if (!both && !walking && !ground) {
-          const past = DASH_AT.distanceTo(SHOULDER_R) - ARM_MOST
-          far.want = THREE.MathUtils.clamp(past / DASH_PAST, 0, 1) * w
-          far.arm = THREE.MathUtils.clamp(past / 0.06, 0, 1) * w
-        }
-        way(lp, w)
-        yawL = dashNow.turn ?? 0
-        lr = (-0.35 - 0.5 * dashNow.tip) * w
-        grip = dashNow.held ? 1 : THREE.MathUtils.smoothstep(w, 0.97, 1)
-        onEdge(rp, barNow)
-        rr = -0.3
+        const both = dashNow.both, left = !both && !!dashNow.left, way = (h: THREE.Vector3, w: number) => { if (both && DASH_AT.y < clear - SIP_CLEAR) h.lerp(DASH_AT, w); else overBar(h, DASH_FROM.copy(h), DASH_AT, w, clear) }
+        way(left ? rp : lp, w)
+        const tips = (-0.35 - 0.5 * dashNow.tip) * w, on = dashNow.held ? 1 : THREE.MathUtils.smoothstep(w, 0.97, 1)
+        // (item 2012: what's on their left had with their left hand, the other on the bar's edge)
+        if (left) { rr = tips; bothK = on; onEdge(lp, barNow); lp.x = -lp.x; lr = -0.3 } else { yawL = dashNow.turn ?? 0; lr = tips; grip = on; onEdge(rp, barNow); rr = -0.3 }
         // (and the other hand on its other side, a bow over it as it's held out)
         if (both) {
           const own = both.out ?? w
@@ -3106,7 +3095,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
       // (item 1134: their right hand out before them for what's handed to them (a takeaway's bag over the till), and back)
       const rk = reachOut?.() ?? 0
       tillRiseWant.current = 0
-      reachArm(fig.handL, dashFar.current.arm)
+      reachArm(fig.handL, 0)
       if (rk > 0) {
         // (item 1133: or out to a place in the world (their note over the till's tray, their change up off it, their card to the reader))
         const to = reachAt?.() ?? null
@@ -3502,7 +3491,10 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
         }
       }
       // (item 2012: after something, or only as they're posed)
-      reachBy.current = fe ? (spec.size < 0.85 ? CHILD_FETCHING : FETCHING) : rk > 0 || eating || sipping || souping || chopMove || dashNow || workNow || gearOn || rice.k > 0 || onPull ? (walking || ground || seat !== SEAT ? REACHING : SAT) : POSED
+      // (over the bar they're sat at, or the till's marble as they pay: how far off its edge is, how high its top, in their own measure)
+      const atBar = !walking && !ground && seat === SEAT, own = fit * spec.size
+      if (atBar) { overIt.bar.top = barNow; overIt.bar.edge = BAR_NEAR / own } else { overIt.till.top = TILL_OVER / own; overIt.till.edge = TILL_NEAR / own - payNearer(spec.size) / 1.3 / own }
+      reachBy.current = fe ? (spec.size < 0.85 ? CHILD_FETCHING : FETCHING) : rk > 0 || eating || sipping || souping || chopMove || dashNow || workNow || gearOn || rice.k > 0 || onPull || poseNow === 'Wipe' || pose === 'Wash' ? (atBar ? overIt.bar : reachEasy?.() ? overIt.till : pose === 'Wash' ? AT_WORK : REACHING) : POSED
       if (import.meta.env?.DEV) fig.body.userData.reachAct = fe ? 'fetch' : rk > 0 ? 'pay' : souping ? 'soup' : dashNow ? 'dash' : sipping ? 'sip' : chopMove ? 'chops' : workNow ? 'work' : gearOn ? 'gear' : rice.k > 0 ? 'rice' : onPull ? 'pull' : eating ? 'eat' : `as ${pose ?? '-'}`
       // (the bowl in their hands, from when they've hold of it till it's down again: midway between them, as they are, tipped with them)
       if (soupKey) {
