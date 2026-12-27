@@ -1,6 +1,7 @@
 // (item 1140: out of App.tsx) the save's shape and keys, and the game kept from a lost 3D view
 import type { Rota } from '@/game/staff/shifts'
 import type { Ties } from '@/game/staff/romance'
+import type { Three } from '@/game/staff/courtship'
 import type { Notes } from '@/game/types'
 import type { Lot } from '@/game/stock/lots'
 import { DISHES } from '@/data/menu'
@@ -46,6 +47,8 @@ export type Saved = { v: number; ledger: { revenue: number; food: number; fuel: 
   /** (item 1684) what's between each pair beyond their bond (game/staff/romance's Tie: days shared, going out, at odds); an older game's had
    * none, and goes on as it did */
   ties?: Ties
+  /** (item 1960) three of them in it at once, how far it's come (game/staff/courtship); none, or a game from before it: nothing */
+  three?: Three | null
   stock: Record<string, number>; hired: Record<string, Record<string, Rota>>; notes: Notes; owner: string | null; opened: Record<string, boolean>
   fresh?: Record<string, number>
   /** each food's lots, as bought (game/lots) */

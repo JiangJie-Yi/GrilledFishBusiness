@@ -33,16 +33,19 @@ function runningWords(g: G, list: readonly Headline[], lang: Lang, t: number) {
   if (all > 0) for (let x = x0 - ((t * TICK_SPEED) % all), i = 0; x < W; x += wide[i % wide.length], i++) if (x + wide[i % wide.length] > x0) g.fillText(list[i % list.length].text, x, H - TICK_ROWS / 2 + 1)
   g.restore()
 }
-function picture(g: G, ch: number, t: number, c: TvClock) {
+/** (item 1960) what's on it: the channel, or, the game console on, whatever that draws (`play`) */
+type Play = ((g: G) => void) | undefined
+function picture(g: G, ch: number, t: number, c: TvClock, play?: Play) {
+  if (play) { play(g); return }
   const air = drawShow(g, showOn(ch, c.minute), c.day, c.minute, t, c.lang, true)
   if (air.ticker && air.list) runningWords(g, air.list, c.lang, t)
 }
 /** a channel's picture squeezed toward the middle's line (`k` 1: whole, toward 0: a line), white over it by `flash` */
-function squeezed(g: G, ch: number, t: number, k: number, flash: number, c: TvClock) {
+function squeezed(g: G, ch: number, t: number, k: number, flash: number, c: TvClock, play?: Play) {
   g.fillStyle = '#000000'; g.fillRect(0, 0, W, H)
   g.save()
   g.translate(0, H / 2); g.scale(1, Math.max(0.012, k)); g.translate(0, -H / 2)
-  picture(g, ch, t, c)
+  picture(g, ch, t, c, play)
   if (flash > 0) { g.fillStyle = `rgba(255,255,255,${flash.toFixed(3)})`; g.fillRect(0, 0, W, H) }
   g.restore()
 }
@@ -53,13 +56,13 @@ export type TvPicture = { on: boolean; ch: number; onAt: number; offAt: number; 
 /** whether the picture's moving fast just now (coming on, going off, static): drawn every frame then, else a dozen times a second */
 export const tvBusy = (tv: TvPicture, t: number) => (tv.on ? t - tv.onAt < TV_ON_S || t - tv.chAt < TV_STATIC_S : t - tv.offAt < TV_OFF_S)
 /** the screen drawn as it is at `t` */
-export function drawTv(g: G, tv: TvPicture, t: number, c: TvClock) {
+export function drawTv(g: G, tv: TvPicture, t: number, c: TvClock, play?: Play) {
   const ch = tv.ch
   if (!tv.on) {
     const k = (t - tv.offAt) / TV_OFF_S
     if (k >= 1 || k < 0) { drawOff(g); return }
     // (going off: the picture squeezed into a bright line across, then the line drawn in to a point and gone)
-    if (k < 0.6) { squeezed(g, ch, t, 1 - k / 0.6, (k / 0.6) * 0.8, c); return }
+    if (k < 0.6) { squeezed(g, ch, t, 1 - k / 0.6, (k / 0.6) * 0.8, c, play); return }
     g.fillStyle = '#000000'; g.fillRect(0, 0, W, H)
     const u = (k - 0.6) / 0.4, len = W * (1 - u) * 0.9 + 3
     g.fillStyle = `rgba(255,255,255,${(1 - u * 0.7).toFixed(3)})`
@@ -68,8 +71,8 @@ export function drawTv(g: G, tv: TvPicture, t: number, c: TvClock) {
   }
   const on = (t - tv.onAt) / TV_ON_S
   // (coming on: out of a bright line across to the whole picture, its white going off it)
-  if (on < 1) { const e = 1 - (1 - on) ** 3; squeezed(g, ch, t, e, (1 - e) * 0.75, c); return }
+  if (on < 1) { const e = 1 - (1 - on) ** 3; squeezed(g, ch, t, e, (1 - e) * 0.75, c, play); return }
   if (t - tv.chAt < TV_STATIC_S) staticSnow(g, t)
-  else picture(g, ch, t, c)
-  if (Math.min(t - tv.chAt, t - tv.onAt) < TV_TAG_S) channelTag(g, channelWords(ch, c.minute, c.lang), c.lang)
+  else picture(g, ch, t, c, play)
+  if (!play && Math.min(t - tv.chAt, t - tv.onAt) < TV_TAG_S) channelTag(g, channelWords(ch, c.minute, c.lang), c.lang)
 }

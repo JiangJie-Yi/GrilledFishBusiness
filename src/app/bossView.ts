@@ -33,7 +33,7 @@ const LEAST = 0.32
 /** the farthest he's gone in a second on foot (the world's, the game at its quickest); more's no walk */
 const QUICKEST = 12
 /** which of his trips have him in the room upstairs, and going up to it */
-const UPSTAIRS = new Set(['safing', 'bathing', 'upstairs']), GOING_UP = new Set(['safeUp', 'bathUp', 'up'])
+const UPSTAIRS = new Set(['safing', 'visiting', 'bathing', 'upstairs']), GOING_UP = new Set(['safeUp', 'visitUp', 'bathUp', 'up'])
 
 const P = new THREE.Vector3(), R = new THREE.Vector3(), H = new THREE.Vector3(), Q = new THREE.Vector3(), S = new THREE.Vector3(), F = new THREE.Vector3(), OFF = new THREE.Vector3()
 const clamp = THREE.MathUtils.clamp

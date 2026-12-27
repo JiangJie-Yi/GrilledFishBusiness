@@ -579,7 +579,8 @@ const Word = memo(function Word({ word }: { word: StaffWord }) {
         if (b) all.current.push(b)
         // (item 1298: and his figures out on the floor (GuestBar3D's, in a server's stead, at the sink), named so: what he said out there, who
         // broke the glass, never showed, his own at his place hidden meanwhile)
-        scene.traverse((q) => { if (q.name === 'owner-floor') all.current.push(q) })
+        // (item 1960: and up in the room with those living in)
+        scene.traverse((q) => { if (q.name === 'owner-floor' || q.name === 'owner-visit') all.current.push(q) })
       }
       // (whoever's at the till: the cashier, (item 1549) the manager where there's none, the owner where there's neither)
       else if (word.id === 'role:cashier') {

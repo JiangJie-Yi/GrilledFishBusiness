@@ -29,13 +29,14 @@ export function rowOf(m: LogLine, lang: Lang, onLink?: OnLink, open?: IsOpen): R
         : m.who === 'staff' ? tl(lang, '員工', 'スタッフ', 'Staff') : m.who === 'dorm' ? tl(lang, '二樓', '二階', 'Upstairs') : m.who === 'owner' ? tl(lang, '老闆', '店主', 'Owner') : UI[lang].guest}</span>{m.text}
       {l && onLink && (
         <button type="button" className="ai-link" disabled={!waiting} onClick={() => onLink(l)}
-          title={waiting ? (l.ask === 'stay' ? tl(lang, '打開辦公室的「關係」回答', '事務所の「関係」で答える', "Answer in the office's Relations")
+          title={waiting ? (l.ask === 'row' ? tl(lang, '打開辦公室的「關係」，找兩人談談', '事務所の「関係」で二人と話す', "Sit the two of them down, in the office's Relations")
+            : l.ask === 'stay' || l.ask === 'three' ? tl(lang, '打開辦公室的「關係」回答', '事務所の「関係」で答える', "Answer in the office's Relations")
             : l.ask === 'mood' ? tl(lang, '打開辦公室這位員工的卡片：稱讚、排休、員工聚餐、員工旅遊', '事務所のスタッフカード：褒める、休ませる、食事会、社員旅行', 'Open their card in the office: praise, a rest, a staff dinner or trip')
             : tl(lang, '打開辦公室這位員工的卡片，准或不准', '事務所のスタッフカードで決める', 'Open their card in the office: yes or no'))
-            : tl(lang, '已經回覆了', '返事済み', 'Already answered')}>
+            : l.ask === 'row' ? tl(lang, '今天談過了，或已經沒事了', '今日はもう話した、または収まった', "Talked to today, or it's blown over") : tl(lang, '已經回覆了', '返事済み', 'Already answered')}>
           <Glyph id={waiting ? (l.ask === 'mood' ? 'eye' : 'arrowR') : 'check'} size={11} className="is-lead" />
-          {waiting ? (l.ask === 'mood' ? tl(lang, '去看看', '様子を見る', 'See them') : tl(lang, '去回覆', '返事する', 'Answer'))
-            : tl(lang, '已回覆', '返事済み', 'Answered')}</button>
+          {waiting ? (l.ask === 'mood' ? tl(lang, '去看看', '様子を見る', 'See them') : l.ask === 'row' ? tl(lang, '去勸架', '仲裁する', 'Step in') : tl(lang, '去回覆', '返事する', 'Answer'))
+            : l.ask === 'row' ? tl(lang, '處理過了', '対応済み', 'Seen to') : tl(lang, '已回覆', '返事済み', 'Answered')}</button>
       )}
     </li>
   )

@@ -10,7 +10,7 @@
 export type Tri = { zh: string; ja: string; en: string }
 /** what's drawn by a line: one of the staff's emotes (scene/crewEmote's stickers), the customers' anger and steam, or a glyph of the game's */
 export type GuideIcon =
-  | 'alarm' | 'anger' | 'shy' | 'sparkle' | 'gloom' | 'sweat' | 'note' | 'doze'
+  | 'alarm' | 'anger' | 'shy' | 'sparkle' | 'gloom' | 'sweat' | 'note' | 'doze' | 'sweet'
   | 'steam' | 'cross' | 'hop' | 'faceSmile' | 'faceFlat' | 'faceCross' | 'faceRage' | 'faceSad' | 'faceCry'
   | 'box' | 'person' | 'notes' | 'calendar' | 'refresh' | 'coin' | 'heart' | 'fast' | 'eye' | 'gamepad' | 'thumb' | 'receipt' | 'call' | 'drop' | 'bolt' | 'people' | 'list' | 'search' | 'globe' | 'tools' | 'ban' | 'undo'
 export type GuideLine = { icon: GuideIcon; head: Tri; text: Tri }
@@ -85,6 +85,10 @@ export const GAME_GUIDE: GuidePage[] = [
         text: t('店裡很忙，或剛被催促：身體往前傾、動作變快。', '店が忙しい、または急かされた。前のめりで手早くなる。', 'The shop\'s busy, or you just hurried them: leaning in, quicker.') },
       { icon: 'note', head: t('音符', '鼻歌', 'Humming'),
         text: t('跟大家處得好又不忙，偶爾哼起歌來。', '仲が良くて忙しくない時、時々鼻歌。', 'Getting on well and not pressed: humming now and then.') },
+      { icon: 'sweet', head: t('愛心', 'ハート', 'A heart'),
+        text: t('住二樓的兩個人互有好感，在樓上打情罵俏、餵點心、靠著肩膀的時候。走到哪一步、為什麼，看「經營 → 關係」。', '二階で暮らす二人が好き合って、からかったり、食べさせたり、肩を寄せたりしている時。どこまで進んだか、なぜかは「経営 → 関係」で。', 'Two who live upstairs and like each other, teasing, sharing a bite or leaning close. How far it has gone, and why: Business, then Relations.') },
+      { icon: 'gamepad', head: t('二樓的生活', '二階の暮らし', 'Life upstairs'),
+        text: t('沒上班的人在樓上看書、看漫畫、打掃、聊天。點電視櫃上的主機，會有人來打電動，老闆有空也會上來。同住的兩個人吵起來，點其中一個就能去勸架；一直不管，會有人搬走。', '仕事のない人は二階で本や漫画、掃除、おしゃべり。テレビ台のゲーム機を押すと誰かが遊び、店主も手が空けば上がってくる。同じ部屋の二人がけんかを始めたら、どちらかを押して仲裁を。放っておくと出て行く人も。', 'Off work, they read, tidy up and chat upstairs. Click the console by the TV and somebody plays; the owner comes up too when he is free. When two up there quarrel, click one of them to sit them down; let it go on and one moves out.') },
       { icon: 'thumb', head: t('稱讚與催促', '褒める・急かす', 'Praise, hurry'),
         text: t('點員工：稱讚（上班滿 4 小時、一天一次，好感 +3）；催促（一陣子變快，好感略降，隔一陣子才能再催）。', 'スタッフを押す：褒める（4時間以上勤務で1日1回、好感+3）。急かす（しばらく速くなるが好感は少し下がる）。', 'Click one of them: Praise (after 4 hours on, once a day, +3) or Hurry (quicker a while, a little less fond).') },
     ],

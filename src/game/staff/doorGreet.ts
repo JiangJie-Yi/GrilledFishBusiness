@@ -55,11 +55,11 @@ export function doorGreets(dir: 'in' | 'out', me: string, mates: readonly Mate[]
     const at = FIRST_AT + k * NEXT_AT
     if (how === 'snub') { cold.add(m.id); out.push(roll < 0.5 ? { who: m.id, to: me, act: 'nod', at } : { who: m.id, to: me, act: 'away', at, mood: 'mad' }); return }
     if (m.busy) { out.push({ who: m.id, to: me, act: how === 'plain' ? 'look' : 'hand', at }); return }
-    const pat = dir === 'out' && !rest && how !== 'plain' && m.d <= PAT_NEAR && (m.bond ?? 0) >= PAT_BOND
+    const pat = dir === 'out' && !rest && how !== 'plain' && how !== 'shy' && m.d <= PAT_NEAR && (m.bond ?? 0) >= PAT_BOND
     const act: Act = pat ? 'pat' : how === 'plain' ? 'nod' : 'wave'
     const say: Say | undefined = talker ? undefined : dir === 'in' ? (rest ? 'backEat' : 'hi') : rest ? 'byeEat' : 'bye'
     if (!talker) talker = { id: m.id, how }
-    out.push({ who: m.id, to: me, act, at, say, mood: how === 'sweet' ? 'shy' : how === 'warm' ? 'happy' : undefined })
+    out.push({ who: m.id, to: me, act, at, say, mood: how === 'sweet' || how === 'shy' ? 'shy' : how === 'warm' || how === 'tease' ? 'happy' : undefined })
   })
   // (the one who said it, good friends or a couple: a word more, a while after)
   const t = talker as { id: string; how: string } | null
