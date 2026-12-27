@@ -26,8 +26,8 @@ import { keep } from '@/game/system/hotKeep'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import {
-  HAND_LIGHT, HAND_OPEN, LIGHT_BEATS, LIGHT_CHANGE, LIGHT_FRESH, ROUND_REST_MS, SWAP_NEW, absMin, beatsS, boxHeld, candleDue, caughtAt, changePlan,
-  doorOpenAt, holdsFire, lightBeat, lightCandle, lightPlan, matchAt, matchHeld, mayGoOut, minsLeft, newCandle, nightOf, overdue, roundStuck,
+  HAND_LIGHT, HAND_OPEN, LIGHT_BEATS, LIGHT_CHANGE, LIGHT_FRESH, ROUND_REST_MS, SWAP_NEW, absMin, beatsS, boxHeld, caughtAt, changePlan,
+  doorOpenAt, goesOut, goMinute, holdsFire, lightBeat, lightCandle, lightPlan, matchAt, matchHeld, mayGoOut, minsLeft, newCandle, nightOf, overdue, roundStuck,
   type LightBeat, type RoundStage,
 } from '@/game/world/stoneCandle'
 import { CANDLE as CANDLE_ID, MATCH as MATCH_ID } from '@/game/stock/candleStock'
@@ -37,7 +37,7 @@ import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
 import { CANDLE_CHANGED, CANDLE_FETCH, CANDLE_FETCH_SHORT, CANDLE_GO, CANDLE_GO_OPEN, CANDLE_LIT, CANDLE_NO_CANDLE, CANDLE_NO_MATCH } from '@/data/candleLines'
 import { overTread, shadeSize } from '@/game/staff/doorSteps'
 import { atHearth } from '@/shops/grill/kitchen/hearthHands'
-import { tick } from '@/scene/kit/speed'
+import { GAME_SPEED, tick } from '@/scene/kit/speed'
 import { warmLater } from '@/scene/render/Prewarm'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { getClock } from '@/ui/kit/clockStore'
@@ -497,12 +497,14 @@ export const LanternRound = memo(function LanternRound() {
       if (now - lastTry.current < 400) { if (waits.current) ownerWaited('lantern'); return }
       lastTry.current = now
       waits.current = false
-      const c = getClock(), open = SHOP.open, closing = SHOP.leaving || SHOP.closing
+      // (item 1965: since the doors opened, by the game's time)
+      const c = getClock(), open = SHOP.open, closing = SHOP.leaving || SHOP.closing, sinceOpen = (now - SHOP.openedAt) * GAME_SPEED.value
       // (item 1652: due, and something to light it with: a match, and a spare if it's burnt down (lightPlan); without, his fire's not held for
       // him and he doesn't go)
       // (item 1782: not for a while after he's turned back for the player's hand at it, or his round's been let go of: the player's to light)
-      const dueNow = candleDue(c.day, c.minute, STONE_CANDLE.candle) && (STONE_CANDLE.force || now >= STONE_CANDLE.restUntil)
-      const plan = dueNow ? lightPlan(STONE_CANDLE.candle, c.day, c.minute, stockOf(CANDLE_ID), stockOf(MATCH_ID)) : null
+      // (item 1965: from a little before the dusk, for it to be lit as that comes)
+      const dueNow = goesOut(c.day, c.minute, STONE_CANDLE.candle) && (STONE_CANDLE.force || now >= STONE_CANDLE.restUntil)
+      const plan = dueNow ? lightPlan(STONE_CANDLE.candle, c.day, goMinute(c.minute), stockOf(CANDLE_ID), stockOf(MATCH_ID)) : null
       // (item 1811: or the player's asked him for a new candle: gone for as soon as he can, whatever the hour, as one kept waiting too long)
       const asked = STONE_CANDLE.ask ? changePlan(STONE_CANDLE.candle, c.day, c.minute, stockOf(CANDLE_ID), stockOf(MATCH_ID)) : null
       if (!asked) STONE_CANDLE.ask = false
@@ -522,7 +524,7 @@ export const LanternRound = memo(function LanternRound() {
       if (dueNow && plan && !plan.ok && !asked && !STONE_CANDLE.force) {
         const night = nightOf(c.day, c.minute) ?? -1
         if (canGo && STONE_CANDLE.hand.t < 0 && STONE_CANDLE.lackNight !== night && mayGoOut({ open, closing, free: CAT_FEED.free && !CAT_FEED.coming,
-          atFire: atHearth(), onFire: OWNER_GRILL.over, onBoard: OWNER_GRILL.onBoard, sinceOpen: now - SHOP.openedAt, overdue: late })) {
+          atFire: atHearth(), onFire: OWNER_GRILL.over, onBoard: OWNER_GRILL.onBoard, sinceOpen, overdue: late })) {
           STONE_CANDLE.lackNight = night
           STAFF_SAY.say('owner', plan.lack === 'match' ? CANDLE_NO_MATCH : CANDLE_NO_CANDLE)
         }
@@ -532,7 +534,7 @@ export const LanternRound = memo(function LanternRound() {
       const left = minsLeft(STONE_CANDLE.candle, absMin(c.day, c.minute)), handAt = STONE_CANDLE.hand.t >= 0 && !(left <= 0 && STONE_CANDLE.hand.beats === HAND_OPEN)
       if (!canGo || !BOSS_BED.cat || !BOSS_BED.frame || (!STONE_CANDLE.force && !due) || handAt) return
       if (!STONE_CANDLE.force && !mayGoOut({ open, closing, free: CAT_FEED.free && !CAT_FEED.coming, atFire: atHearth(),
-        onFire: OWNER_GRILL.over, onBoard: OWNER_GRILL.onBoard, sinceOpen: now - SHOP.openedAt, overdue: late })) return
+        onFire: OWNER_GRILL.over, onBoard: OWNER_GRILL.onBoard, sinceOpen, overdue: late })) return
       const boss = scene.getObjectByName('BossFollow')
       if (!boss) return
       // (his way: from where he stands at his place, out the way he goes to a cat at the door, to where he stands at the window)
