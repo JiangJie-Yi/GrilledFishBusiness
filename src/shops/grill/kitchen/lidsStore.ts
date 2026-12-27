@@ -7,6 +7,7 @@ import { SHOP } from '@/game/world/shopState'
 import { VIEW_NOW } from '@/scene/kit/viewNow'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { OWNER_GRILL, SELF_GRILL } from '@/shops/grill/bar'
+import { atHearth } from '@/shops/grill/kitchen/hearthHands'
 import { counterSound } from '@/shops/grill/sounds/counterSound'
 
 export const LIDS = keep(import.meta.hot, 'LIDS', {
@@ -68,7 +69,7 @@ export function lidsTick(dt: number) {
   const now = minutesNow()
   if (LIDS.minute >= 0 && Math.abs(now - LIDS.minute) > SKIPPED_MIN) LIDS.skippedAt = LIDS.clock
   LIDS.minute = now
-  const there = VIEW_NOW.id === 'grill', at = LIDS.at = OWNER_GRILL.over > 0 || SELF_GRILL.on || (!SHOP.open && there && OWNER_GRILL.lit) || LIDS.clock - LIDS.touchAt < 0.25
+  const there = atHearth(), at = LIDS.at = OWNER_GRILL.over > 0 || SELF_GRILL.on || (!SHOP.open && there && OWNER_GRILL.lit) || LIDS.clock - LIDS.touchAt < 0.25
   if (at) LIDS.usedAt = LIDS.clock
   const skippedS = LIDS.clock - LIDS.skippedAt
   const want = lidsWanted({ open: SHOP.open, leaving: SHOP.leaving, lit: OWNER_GRILL.lit, used: lidsUsed({ at, there, leftS: LIDS.clock - LIDS.usedAt, skippedS }), minute: getClock().minute })
