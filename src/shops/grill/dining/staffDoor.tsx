@@ -1,4 +1,4 @@
-import { slideDoorSound, wheelDoorSound } from '@/shops/grill/sounds/restroomSound'
+import { slideDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { createPortal, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -29,8 +29,8 @@ export const STAFF_W = 0.82
  * its own (blender/wcdoor.py's StaffDoorPanel, 4 cm wider than the doorway each side), sliding aside over the plaster before what hangs flat
  * there (the beauty scroll, 2 cm deep; the shrine's shelf, 33 cm, now past where it reaches: edit.ts's SHRINE_X). (Item 1200 had it slide into
  * the wall, cut at the post, for the shrine then hung just beside the doorway.) (Item 1968, the owner's 「滑輪統一改在地板」: it hung from a dark
- * rail under the frieze, 1.8 long, out over the scroll; it runs on wheels on a rail in the floor now, as the toilets' doors do: wc.tsx's
- * DOOR_OUT, DOOR_LIFT.)
+ * rail under the frieze, 1.8 long, out over the scroll. Item 2018: it runs in a groove down a sill in the floor and one under its head now, as
+ * the toilets' doors do: wc.tsx's DOOR_OUT, DOOR_LIFT.)
  */
 /** how far it slides open: its edge with the pull 4 cm in over the doorway, its other 5 cm short of the shrine's shelf */
 const STAFF_SLIDE = 0.82
@@ -594,12 +594,12 @@ export function StaffDoor() {
     const s = st.current
     // (open as one of the staff goes up or comes down the stair, shut again after, its runners heard either way)
     const held = performance.now() < STAFF_DOOR_HOLD.until
-    if (held !== heldWas.current) { heldWas.current = held; if (!s.open) wheelDoorSound(held, Math.max(0, 1 - (g.current ? g.current.getWorldPosition(STAFF_EYE2).distanceTo(camera.position) : 8) / 8)) }
+    if (held !== heldWas.current) { heldWas.current = held; if (!s.open) slideDoorSound(held, Math.max(0, 1 - (g.current ? g.current.getWorldPosition(STAFF_EYE2).distanceTo(camera.position) : 8) / 8)) }
     const want = s.open || held ? 1 : 0
     s.k += Math.sign(want - s.k) * Math.min(Math.abs(want - s.k), Math.min(dt, 0.1) * 1.8)
     STAFF_DOOR_HOLD.k = s.k
     const ss = (a: number, b: number) => { const t = Math.min(1, Math.max(0, (s.k - a) / (b - a))); return t * t * (3 - 2 * t) }
-    // (item 1815: over the wall; item 1968: along its rail in the floor)
+    // (item 1815: over the wall; item 2018: along its groove)
     if (g.current) g.current.position.z = ss(0, 1) * STAFF_SLIDE
   })
   const says = () => (st.current.open ? '點一下關上（員工休息室）' : '點一下打開（員工休息室）')
@@ -640,7 +640,7 @@ export function StaffDoor() {
         ev.stopPropagation()
         if (getEdit().on || !inFront(ev)) return
         st.current.open = !st.current.open
-        wheelDoorSound(st.current.open, Math.max(0, 1 - ev.distance / 8))
+        slideDoorSound(st.current.open, Math.max(0, 1 - ev.distance / 8))
         setTip({ title: '員工專用門', hint: says() })
       }}
         onPointerOver={(ev) => { if (getEdit().on || !inFront(ev)) return; tipOver('員工專用門', says()).onPointerOver(ev) }}

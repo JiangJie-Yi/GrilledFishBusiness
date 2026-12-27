@@ -706,6 +706,9 @@ const RELAIDS: [string, string[]][] = [
   ['jgs-edit-relaid-2012', [0, 5].flatMap((s) => [0, 1, 2, 3].map((j) => `condiments${s}-${j}`)).concat(Array.from({ length: 10 }, (_, n) => `soydish${n}`))],
   // (item 1964, the owner's 「元寶往左移，然後增加一疊menu，總共12份」: the ingot over by the money tree, the menus where it stood: what was kept for it there dropped once)
   ['jgs-edit-relaid-1964', ['till-ingot', 'till-menus']],
+  // (item 2011, the owner's 「把側邊的紙箱與種菜區對調」: the cats' box out in the yard, the pots and the hose where it stood by the building's side: what was kept for each,
+  // counted from where it stood, dropped once)
+  ['jgs-edit-relaid-2011', ['catbox', 'yardpots', 'yardhose']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length

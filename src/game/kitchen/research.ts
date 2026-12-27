@@ -34,6 +34,21 @@ export function trialIdeas(d: Dish): Idea[] {
   return ideas
 }
 
+/**
+ * (Item 2028, the owner's 「這個有BUG，假設是我手動key字，他不會有反應。」) The ideas still new to the shop (`known`: what the dishes tried or on the menu are called, `nameOf` telling an idea's), each dish
+ * once, the first of a name kept. Black cod with miso and soy was told from the same with soy and miso (and the one with miso and salt is called the same, 味噌烤銀鱈), so the second cook went on
+ * recommending what the menu had already, and made it, and nothing came of it.
+ */
+export function freshIdeas<T extends { id: string; dabs: Seasoning[] }>(ideas: readonly T[], known: ReadonlySet<string>, nameOf: (x: T) => string): T[] {
+  const seen = new Set(known)
+  return ideas.filter((x) => {
+    const n = nameOf(x)
+    if (seen.has(n)) return false
+    seen.add(n)
+    return true
+  })
+}
+
 const STAGE_WORD: Record<Lang, Record<Stage, string>> = {
   zh: { before: '上火前', early: '烤到一半時', late: '起鍋前', after: '起鍋後' },
   ja: { before: '焼く前に', early: '焼いている途中で', late: '焼き上がり直前に', after: '焼き上がってから' },

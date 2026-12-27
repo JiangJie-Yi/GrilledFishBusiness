@@ -7,11 +7,10 @@
  * front flap, rolling about on its back so the box rocks, its tail up out over the rim and flicking), from twenty seconds to two minutes;
  * sits up and looks out, hops out, stretches and goes on its way.
  *
- * Not every one, nor at every time: about one in three passing it, none for a while after one has (BOX_REST), none come to be fed (it has
+ * (Item 2010) One of the things the one that lives in the yard does (game/world/catHome's nextHome says how often); not at every time: none for a while after one has (BOX_REST), none come to be fed (it has
  * the door on its mind), none in the rain unless the box stands under the eave, none while the shop's shutting (the staff going out past
  * it), none with someone close to it. In it, someone coming close has it duck down in it (not off: it feels safe in a box); rain coming on
- * has it out and away to cover (unless it's under the eave); the owner free to come out to it (the shop shut and him done) has it out and
- * to the door to be fed. While it's in it no one comes to stroke it.
+ * has it out and away to cover (unless it's under the eave). While it's in it no one comes to stroke it.
  *
  * All of it here in the box's own frame (the street's units): x along its length, z out from its front (toward the street), y up from its
  * foot; the box as its model has it.
@@ -26,10 +25,10 @@ export const BOX_IN = { x: BOX.L / 2 - BOX.T, z: BOX.D / 2 - BOX.T } as const
 
 // ---- whether one goes to it
 
-/** of the cats passing it, how many go to it; after one has, how long before another does (the game's minutes); how near anyone (the
+/** after one has been in it, how long before one does again (the game's minutes); how near anyone (the
  * street's units, from the box's middle) keeps one from going to it (a takeaway customer waiting before it, 0.49 off; not the customers
  * going up and down the steps, 0.6 off), and in it has it duck down (those too) */
-export const BOX_SHARE = 0.35, BOX_REST = 120, BOX_CLEAR = 0.55, BOX_DUCK = 0.68
+export const BOX_REST = 120, BOX_CLEAR = 0.55, BOX_DUCK = 0.68
 /** the eave over the door (the street's frame: along the front from x0 to x1, out to the drip line z): what's under it stays dry */
 export type Eave = { x: readonly [number, number]; z: number }
 /** whether the box stands out of the rain: its middle under the eave */
@@ -41,8 +40,6 @@ export type BoxWhen = { beg: boolean; wet: boolean; sheltered: boolean; shutting
 /** whether a cat may go to the box now (as it plans its visit, and again as it comes to it) */
 export const boxOk = (o: BoxWhen) =>
   !o.beg && !(o.wet && !o.sheltered) && !o.shutting && !o.plate && !o.petting && o.since >= BOX_REST && !o.near
-/** whether this one goes to it (`draw` 0..1 its own), as it plans its visit */
-export const boxGoes = (o: BoxWhen, draw: number) => boxOk(o) && draw < BOX_SHARE
 
 // ---- its play in it
 
@@ -146,12 +143,10 @@ export const rollMay = (o: RollNow) =>
   o.beat === 'roll' && !o.duck && !o.poke && !o.perched && !o.turning && o.there && !o.over && !o.rolled && o.left >= ROLL_MIN
 
 /** in it, what it does about what's going on: plays on; ducks down in it (someone near it, or a clap of thunder: it doesn't run, a box is
- * safe); hops out (its time's up, or rain on it); hops out to be fed (the owner come free to come out to it since it got in: the shop shut
- * and him done) */
-export type BoxNow = { t: number; stay: number; wet: boolean; sheltered: boolean; near: boolean; fright: boolean; free: boolean; freeBefore: boolean }
-export function boxLeave(o: BoxNow): 'play' | 'duck' | 'out' | 'beg' {
+ * safe); hops out (its time's up, or rain on it) */
+export type BoxNow = { t: number; stay: number; wet: boolean; sheltered: boolean; near: boolean; fright: boolean }
+export function boxLeave(o: BoxNow): 'play' | 'duck' | 'out' {
   if (o.wet && !o.sheltered) return 'out'
-  if (o.free && !o.freeBefore) return 'beg'
   if (o.near || o.fright) return 'duck'
   return o.t >= o.stay ? 'out' : 'play'
 }
@@ -252,17 +247,6 @@ export function boxRejoin(pts: readonly BoxPt[], s0: number, p: BoxPt): number {
   const cum = lengthsOf(pts), total = cum[cum.length - 1]
   const { s } = nearestOn(pts, cum, p, s0)
   return Math.min(total, (s ?? s0) + REJOIN_ON)
-}
-/** (item 1816) from the box (`p`) to a spot on the front's line (called to be fed by the door): straight there from before the front; from a
- * side strip along it and round the corner first (`round`, as its ways take it: straight there went through the bamboo's pot) */
-export function boxToFront(p: BoxPt, to: BoxPt, line: BoxLine, laneZ: number, round: number): BoxPt[] {
-  if (typeof line === 'number') return [p, to]
-  const k = Math.sign(to.x - line.x) || 1, out: BoxPt[] = [p, { x: line.x, z: Math.min(p.z + 0.15, laneZ - round) }]
-  for (let i = 0; i <= 4; i++) {
-    const a = (i / 4) * (Math.PI / 2)
-    out.push({ x: line.x + k * round * (1 - Math.cos(a)), z: laneZ - round + round * Math.sin(a) })
-  }
-  return [...out, to]
 }
 
 // ---- its hops in and out

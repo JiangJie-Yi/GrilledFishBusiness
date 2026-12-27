@@ -1,70 +1,40 @@
 /**
  * What's paved round the shop (item 1976, the owner's 「將垃圾桶往後院移動，所以門前與門後的深度須拉高」): the road before it, past the strip of earth
  * along the gravel bed's curb: an old lane of the kind such a shop stands on, asphalt gone grey, its concrete gutter along this side, the white line
- * that keeps the walkers' side of it, worn, a patch where the pipe was dug up, a cast lid with a fish in the flames; behind it the yard's slab of
+ * that keeps the walkers' side of it, worn, a patch where the pipe was dug up, a cast lid (RoadLid); behind it the yard's slab of
  * trowelled concrete, its joints, stained where the bins have stood and dripped, and past the yard's low wall a strip of the back lane.
  *
  * One mesh and one picture (its long side 1024), laid in the room floor's frame from game/world/yard's plan and the ground's own square: the
- * asphalt a few millimetres over the earth and round its corners with it, its cut edge showing over the earth's (guestbar/ground's side), the slab
+ * asphalt a few millimetres over the earth and round its corners with it, its cut edge showing over the earth's (guestbar/groundCut), the slab
  * over it. All of it in the sun and the lamp's light (receiveShadow); darker as the ground's wet (GROUND_WET). Made once, at load.
  */
-import { memo, useEffect, useMemo, useRef } from 'react'
+import { memo, Suspense, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { outlineOf, type Rect } from '@/game/world/groundLayout'
-import { ROAD_GUTTER, ROAD_Y, SLAB_Y, type YardPlan } from '@/game/world/yard'
+import { ROAD_GUTTER, ROAD_Y, SLAB_Y, roofOver, type YardPlan } from '@/game/world/yard'
 import { normalFromHeight } from '@/scene/render/normalFromHeight'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { EARTH_Y } from './fixedSizes'
 import { GROUND_WET } from './ground'
+import { FILM } from './rainFilm'
 
 /** the picture's size; the asphalt's thickness as it's cut at the ground's edge, and how far proud of the earth's side it stands there */
 const W = 1024, H = 512, CUT = 0.026, PROUD = 0.002
 /** the relief's repeat (the asphalt's stones, the concrete's grain) */
 const GRAIN = 0.3
+/** the lid's place on the road, how wide its frame is (blender/manhole.py's RADIUS) */
+export const ROAD_LID = { x: -0.52, out: 0.64, r: 0.158 } as const
+const LID_URL = import.meta.env.BASE_URL + 'models/manhole.glb'
+useGLTF.preload(LID_URL)
 const seeded = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
 type G = CanvasRenderingContext2D
 /** a piece of the ground on the picture: its corner there (px), the place on the ground it's from, its size */
 interface Sheet { u: number; v: number; x: number; z: number; w: number; h: number }
 
-/** a cast lid: a fish leaping through flames, a ring of studs round it (the shop's street's own, no town's) */
-function lid(g: G, cx: number, cy: number, r: number) {
-  const IRON = '#4b4a48', LIT = '#77746e', LOW = '#2c2b2a'
-  g.save(); g.translate(cx, cy)
-  g.fillStyle = '#3a3937'; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill()
-  g.fillStyle = IRON; g.beginPath(); g.arc(0, 0, r * 0.93, 0, Math.PI * 2); g.fill()
-  g.strokeStyle = LOW; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, r * 0.8, 0, Math.PI * 2); g.stroke()
-  for (let i = 0; i < 28; i++) {
-    const a = (i / 28) * Math.PI * 2, x = Math.cos(a) * r * 0.865, y = Math.sin(a) * r * 0.865
-    g.fillStyle = LOW; g.beginPath(); g.arc(x + 0.8, y + 1, 2.4, 0, Math.PI * 2); g.fill()
-    g.fillStyle = LIT; g.beginPath(); g.arc(x, y, 2.1, 0, Math.PI * 2); g.fill()
-  }
-  g.beginPath(); g.arc(0, 0, r * 0.77, 0, Math.PI * 2); g.clip()
-  // (the flames up from its foot, two rows, the near one lower)
-  for (const [n, h, col, edge] of [[7, 0.62, '#5b5853', LOW], [9, 0.36, '#6b6861', LOW]] as const) {
-    g.fillStyle = col; g.strokeStyle = edge; g.lineWidth = 1.6
-    for (let i = 0; i < n; i++) {
-      const x = ((i + 0.5) / n - 0.5) * r * 1.62, w = (r * 1.9) / n, top = r * 0.8 - r * h * (0.75 + 0.35 * Math.sin(i * 2.3 + n))
-      g.beginPath(); g.moveTo(x - w * 0.55, r * 0.85)
-      g.bezierCurveTo(x - w * 0.6, r * 0.45, x - w * 0.02, top + w * 0.9, x + w * 0.12, top)
-      g.bezierCurveTo(x + w * 0.2, top + w * 0.8, x + w * 0.66, r * 0.5, x + w * 0.5, r * 0.85)
-      g.closePath(); g.fill(); g.stroke()
-    }
-  }
-  // (the fish, bent as it leaps, over them)
-  g.save(); g.translate(0, -r * 0.16); g.rotate(-0.42); g.scale(r * 0.66, r * 0.66)
-  g.lineJoin = 'round'; g.lineWidth = 0.045; g.strokeStyle = LOW; g.fillStyle = '#8b877e'
-  g.beginPath(); g.moveTo(0.92, 0.1); g.bezierCurveTo(0.6, -0.42, -0.05, -0.5, -0.62, -0.02); g.lineTo(-1.02, -0.36); g.lineTo(-0.9, 0.06); g.lineTo(-1.0, 0.42)
-  g.lineTo(-0.6, 0.14); g.bezierCurveTo(-0.05, 0.3, 0.58, 0.42, 0.92, 0.1); g.closePath(); g.fill(); g.stroke()
-  g.beginPath(); g.moveTo(0.28, -0.33); g.lineTo(-0.02, -0.66); g.lineTo(-0.22, -0.3); g.closePath(); g.fill(); g.stroke()
-  g.beginPath(); g.arc(0.62, 0.0, 0.05, 0, Math.PI * 2); g.fillStyle = LOW; g.fill()
-  g.beginPath(); g.arc(0.34, 0.02, 0.26, -0.9, 0.9); g.stroke()
-  for (const x of [0.12, -0.08, -0.28]) { g.beginPath(); g.arc(x, 0.0, 0.13, -0.8, 0.8); g.stroke() }
-  g.restore(); g.restore()
-}
-
-/** the whole picture: the road, the back lane and the slab side by side on it, the lid at its own scale, two plain patches for the cut edges */
-function paint(road: Sheet, lane: Sheet, slab: Sheet, lidAt: { u: number; v: number; r: number }, K: number, plan: YardPlan, front: { gutter: number; line: number }, more: Rect[]) {
+/** the whole picture: the road, the back lane and the slab side by side on it, two plain patches for the cut edges */
+function paint(road: Sheet, lane: Sheet, slab: Sheet, K: number, plan: YardPlan, front: { gutter: number; line: number }, more: Rect[]) {
   const c = document.createElement('canvas')
   c.width = W; c.height = H
   const g = c.getContext('2d')!
@@ -144,7 +114,7 @@ function paint(road: Sheet, lane: Sheet, slab: Sheet, lidAt: { u: number; v: num
     const D = plan.boxes.dumpster, F = plan.boxes.drum
     g.fillStyle = 'rgba(84,76,62,0.34)'; g.beginPath(); g.ellipse(X((D[0] + D[2]) / 2), Z(D[1] + 0.12), 0.44 * K, 0.2 * K, 0, 0, Math.PI * 2); g.fill()
     g.fillStyle = 'rgba(88,78,56,0.36)'; g.beginPath(); g.ellipse(X((F[0] + F[2]) / 2), Z(F[1] + 0.02), 0.2 * K, 0.16 * K, 0, 0, Math.PI * 2); g.fill()
-    g.fillStyle = 'rgba(96,92,82,0.28)'; g.fillRect(X(plan.green.x[1] - 0.5), Z(plan.wall.z[1]), 0.6 * K, 0.9 * K)
+    g.fillStyle = 'rgba(96,92,82,0.28)'; g.fillRect(X(plan.paper.x[1] - 0.5), Z(plan.wall.z[1]), 0.6 * K, 0.9 * K)
     g.restore()
     for (let i = 0; i < (w * h) / 26; i++) {
       const k = rnd()
@@ -193,9 +163,14 @@ function paint(road: Sheet, lane: Sheet, slab: Sheet, lidAt: { u: number; v: num
     g.save(); g.filter = `blur(${Math.round(0.05 * K)}px)`; g.globalAlpha = 0.5; g.drawImage(dark, 0, 0); g.restore()
     leaves(g, rnd, slab, K, 12, (s) => Z(plan.wall.z[1]) + 2 + s * 0.16 * K)
   })
-  // ---- the lid, and what the cut edges are drawn with
-  g.fillStyle = '#6d6c68'; g.fillRect(lidAt.u - lidAt.r - 4, lidAt.v - lidAt.r - 4, 2 * lidAt.r + 8, 2 * lidAt.r + 8)
-  lid(g, lidAt.u, lidAt.v, lidAt.r)
+  // ---- where the lid's let into the road: the asphalt cut out round its frame and filled again, smoother and darker, tar along the cut
+  {
+    const u = road.u + (ROAD_LID.x - road.x) * K, v = road.v + ROAD_LID.out * K, r = ROAD_LID.r * K
+    const s = g.createRadialGradient(u, v, r * 0.98, u, v, r * 1.26)
+    s.addColorStop(0, 'rgba(34,33,31,0.80)'); s.addColorStop(0.22, 'rgba(48,47,45,0.42)'); s.addColorStop(0.72, 'rgba(48,47,45,0.34)'); s.addColorStop(1, 'rgba(48,47,45,0)')
+    g.save(); g.beginPath(); g.arc(u, v, r * 1.26, 0, Math.PI * 2); g.fillStyle = s; g.fill(); g.restore()
+  }
+  // ---- what the cut edges are drawn with
   g.fillStyle = '#4b4a48'; g.fillRect(W - 60, H - 60, 28, 60)
   g.fillStyle = '#8f8b7f'; g.fillRect(W - 30, H - 60, 30, 60)
   return c
@@ -244,9 +219,10 @@ class Mesh {
   }
 }
 
-/** the lid's place on the road, how wide; the white line, this far past the gutter */
-export const ROAD_LID = { x: -0.52, out: 0.64, r: 0.158 } as const
+/** the white line, this far past the gutter */
 const LINE_OUT = 0.075
+/** (item 2011) how far in under the roof's edges it's wet all the same */
+const DRY_IN = 0.05
 
 /** `all` the ground's square and how round its corners are; `from` where the road starts (its z); `more` what else stands on the slab (darker under it) */
 export const Paving = memo(function Paving({ all, round, from, plan, more }: { all: Rect; round: number; from: number; plan: YardPlan; more: Rect[] }) {
@@ -260,9 +236,7 @@ export const Paving = memo(function Paving({ all, round, from, plan, more }: { a
     const road: Sheet = { u: 6, v: 6, x: x0, z: from, w: x1 - x0, h: z1 - from }
     const lane: Sheet = { u: 6, v: Math.ceil(road.v + road.h * K + 8), x: x0, z: z0, w: x1 - x0, h: laneIn - z0 }
     const slab: Sheet = { u: 6, v: Math.ceil(lane.v + lane.h * K + 8), x: sx0, z: sz0, w: sx1 - sx0, h: sz1 - sz0 }
-    const lidTop = Math.ceil(slab.v + slab.h * K + 8), lidR = Math.min(74, Math.floor((H - lidTop - 6) / 2))
-    const lidAt = { u: 6 + lidR + 6, v: lidTop + lidR, r: lidR }
-    const c = paint(road, lane, slab, lidAt, K, plan, { gutter: from, line: from + ROAD_GUTTER + LINE_OUT }, more)
+    const c = paint(road, lane, slab, K, plan, { gutter: from, line: from + ROAD_GUTTER + LINE_OUT }, more)
     const uv = (s: Sheet, x: number, z: number): [number, number] => [s.u + (x - s.x) * K, s.v + (z - s.z) * K]
     const m = new Mesh(), UP = [0, 1, 0]
     // ---- the asphalt: strips across, their outer ends round the ground's corners; `dir` 1 the road's, -1 the lane's
@@ -299,18 +273,6 @@ export const Paving = memo(function Paving({ all, round, from, plan, more }: { a
     }
     asphalt(road, from, z1, 1)
     asphalt(lane, laneIn, z0, -1)
-    // ---- the lid, a hair over the road: a disc in steps across it (never a fan)
-    {
-      const n = 20, cx = ROAD_LID.x, cz = from + ROAD_LID.out, y = ROAD_Y + 0.0012, r = ROAD_LID.r
-      const at = (i: number): [number[], [number, number]] => {
-        const a = (i / n) * Math.PI * 2
-        return [[cx + Math.cos(a) * r, y, cz + Math.sin(a) * r], [lidAt.u + Math.cos(a) * lidR, lidAt.v + Math.sin(a) * lidR]]
-      }
-      const T = (i: number, j: number, k: number) => { const [A, B, C] = [at(i), at(j), at(k)]; m.tri(A[0], B[0], C[0], UP, [A[1], B[1], C[1]]) }
-      T(0, n - 1, 1)
-      for (let k = 1; k < n / 2 - 1; k++) { T(k, n - k, n - k - 1); T(k, n - k - 1, k + 1) }
-      T(n / 2 - 1, n / 2 + 1, n / 2)
-    }
     // ---- the slab: its top, its sides down to the earth
     const o = outlineOf(plan.slab)
     for (const [ax, az, bx, bz] of o.cells) m.quad([ax, SLAB_Y, bz], [bx, SLAB_Y, bz], [bx, SLAB_Y, az], [ax, SLAB_Y, az], UP, [uv(slab, ax, bz), uv(slab, bx, bz), uv(slab, bx, az), uv(slab, ax, az)])
@@ -329,18 +291,61 @@ export const Paving = memo(function Paving({ all, round, from, plan, more }: { a
     const mat = new THREE.MeshToonMaterial({ color: '#ffffff', map: tex, normalMap: nrm, vertexColors: true })
     mat.normalScale.set(0.55, 0.55)
     mat.name = 'ShopPaving'
-    return { geo: m.done(), mat, tex, nrm }
+    // (item 2011) the slab under the roof over the recycling, a hair over it, as it is dry: shown while the rest is wet; the drops off the roof's edge wet it a hand in
+    const [rx0, rz0, rx1] = roofOver(plan), back = Math.min(...plan.slab.map((r) => r[3])) - 0.002, d: Rect = [rx0 + DRY_IN, rz0 + DRY_IN, rx1 - DRY_IN, back], y = SLAB_Y + 0.0012
+    const under = new Mesh()
+    under.quad([d[0], y, d[3]], [d[2], y, d[3]], [d[2], y, d[1]], [d[0], y, d[1]], UP, [uv(slab, d[0], d[3]), uv(slab, d[2], d[3]), uv(slab, d[2], d[1]), uv(slab, d[0], d[1])])
+    const dryMat = mat.clone()
+    dryMat.polygonOffset = true; dryMat.polygonOffsetFactor = dryMat.polygonOffsetUnits = -1
+    return { geo: m.done(), mat, tex, nrm, dryGeo: under.done(), dryMat }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
-  useEffect(() => () => { if (made) { made.geo.dispose(); made.mat.dispose(); made.tex.dispose(); made.nrm.dispose() } }, [made])
+  useEffect(() => () => { if (made) { made.geo.dispose(); made.mat.dispose(); made.tex.dispose(); made.nrm.dispose(); made.dryGeo.dispose(); made.dryMat.dispose() } }, [made])
   // (darker as it's wet, as the earth and the gravel are)
-  const wet = useRef(-1)
+  // (item 2011: but for what's under the roof over the recycling: dry whatever the weather)
+  const wet = useRef(-1), dry = useRef<THREE.Mesh>(null)
   useFrame(() => {
     if (!made || Math.abs(GROUND_WET.k - wet.current) < 1e-3) return
     wet.current = GROUND_WET.k
     const k = GROUND_WET.k
     made.mat.color.setRGB(1 - 0.36 * k, 1 - 0.35 * k, 1 - 0.32 * k)
+    if (dry.current) dry.current.visible = k > 0.01
   })
   if (!made) return null
-  return <mesh name="shop-paving" geometry={made.geo} material={made.mat} receiveShadow raycast={NO_RAY} />
+  return (
+    <>
+      <mesh name="shop-paving" geometry={made.geo} material={made.mat} receiveShadow raycast={NO_RAY} />
+      <mesh ref={dry} name="paving-dry" visible={false} geometry={made.dryGeo} material={made.dryMat} receiveShadow raycast={NO_RAY} />
+      <Suspense fallback={null}><RoadLid at={[ROAD_LID.x, ROAD_Y, from + ROAD_LID.out]} /></Suspense>
+    </>
+  )
+})
+
+/**
+ * The lid in the road (item 2005, the owner's 「馬路人孔蓋，要細緻、真實一些」: it was a circle of the road's own picture, 148 texels across, flat): cast
+ * iron, its frame let into the asphalt, the slot round it, the lane's name and a bream leaping out of the waves cast up on it, all from a height
+ * map (blender/manhole.py: 214 triangles; its colours, its relief, what it gives back of the sky). Its name reads from the road. Drawn as the road
+ * is, so it's as light as the road at any hour (as bare metal it shone at dusk, and was a hole in the road by night). In the rain darker as the road
+ * is, and the water lying in its hollows gives back the sky's light (guestbar/rainFilm's glint, by the hour).
+ */
+const RoadLid = memo(function RoadLid({ at }: { at: [number, number, number] }) {
+  const { scene } = useGLTF(LID_URL)
+  const made = useMemo(() => {
+    const src = scene.getObjectByName('Manhole') as THREE.Mesh, { map, normalMap, emissiveMap } = src.material as THREE.MeshStandardMaterial
+    const mat = new THREE.MeshToonMaterial({ map, normalMap, emissiveMap, emissive: '#000000' })
+    mat.name = 'RoadLid'
+    for (const t of [map, normalMap, emissiveMap]) if (t) t.anisotropy = 8
+    return { geo: src.geometry, mat }
+  }, [scene])
+  useEffect(() => () => made.mat.dispose(), [made])
+  const wet = useRef(-1), glint = useRef(new THREE.Color())
+  useFrame(() => {
+    const k = GROUND_WET.k, sky = FILM.uGlint.value
+    if (Math.abs(k - wet.current) < 1e-3 && (k < 1e-3 || sky.equals(glint.current))) return
+    wet.current = k
+    glint.current.copy(sky)
+    made.mat.color.setRGB(1 - 0.36 * k, 1 - 0.35 * k, 1 - 0.32 * k)
+    made.mat.emissive.copy(sky).multiplyScalar(0.42 * k)
+  })
+  return <mesh name="shop-lid" position={at} geometry={made.geo} material={made.mat} receiveShadow raycast={NO_RAY} />
 })

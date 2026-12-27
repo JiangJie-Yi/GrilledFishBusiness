@@ -48,6 +48,7 @@ import { SOFT_DOT } from '@/scene/effects/softDot'
 import { inkModel } from '@/scene/render/inkHull'
 import { warmLater } from '@/scene/render/Prewarm'
 import { tick } from '@/scene/kit/speed'
+import { VIEW_NOW } from '@/scene/kit/viewNow'
 import { sayTip } from '@/scene/interact/hoverTip'
 import { atHisFire, ALONG, COOK_NOTCH, FETCHER, FIRE_FLARE, FIRE_SHIFT, HELPER_OUT, IN_USE, LAY, OWNER_DUE, OWNER_GRILL, PLATER_OUT, SEATS_TAKEN, SEEN, seenLately, SINK_BIN, SUPPLIES, tipOver } from '@/shops/grill/bar'
 import { isDue } from '@/game/staff/ownerDue'
@@ -72,6 +73,10 @@ export const TORCH_K = 1.15
 /** how it lies (the Roasting frame's turn about the upright): along the table, its nozzle away from the notch (-ALONG; +x turned by y is
  * (cos, 0, -sin)) */
 const REST_YAW = Math.atan2(ALONG.z, -ALONG.x)
+/** (item 2000) from any view but the hearth's own it's a thin tube and a can a few pixels big: the pointer this near its length (px on the page) is on it */
+const NEAR_PX = 10
+const NEAR_GEO = new THREE.PlaneGeometry(0.002, 0.002)
+const END_A = new THREE.Vector3(), END_B = new THREE.Vector3(), NEAR_AT = new THREE.Vector3()
 /** (the Roasting frame) its user's place: the owner's in the notch, on its step (as Roasting's carry has it) */
 const HOME = CHEF_AT.clone().setY(CHEF_AT.y + NOTCH_STEP.h)
 /** (the Roasting frame) where its flame's played with no stick still black in its reach (game/kitchen/torch's coldSpot finds none): the
@@ -360,6 +365,18 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
   // ---- (item 1867) the player's hand on it
   const camera = useThree((s) => s.camera), gl = useThree((s) => s.gl)
   const controls = useThree((s) => s.controls) as unknown as { enabled: boolean } | null
+  /** (item 2000) the pointer by its length, from its can's end to its mouth, as wide on the page whatever it's looked at from (NEAR_PX) */
+  const page = useThree((s) => s.get)
+  const near = useRef<THREE.Mesh>(null)
+  const nearRay = useMemo(() => (caster: THREE.Raycaster, hits: THREE.Intersection[]) => {
+    const o = near.current, cam = caster.camera as THREE.PerspectiveCamera
+    if (!o || VIEW_NOW.id === 'grill' || TORCH.player.held || getEdit().on || !cam?.isPerspectiveCamera) return
+    END_A.set(tail - grip.x, 0, 0).applyMatrix4(o.matrixWorld)
+    END_B.copy(tipAt).applyMatrix4(o.matrixWorld)
+    const off = Math.sqrt(caster.ray.distanceSqToSegment(END_A, END_B, NEAR_AT)), distance = caster.ray.origin.distanceTo(NEAR_AT)
+    if (distance > caster.far || off > (NEAR_PX * 2 * distance * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))) / (cam.zoom * page().size.height)) return
+    hits.push({ distance, point: NEAR_AT.clone(), object: o })
+  }, [grip, page, tail, tipAt])
   /** where the pointer has it (the Roasting frame, over the table), and how far it's come to that from its place, and over the coals */
   const mine = useRef({ to: new THREE.Vector3(), now: new THREE.Vector3(), k: 0, over: 0, letGo: null as null | (() => void), said: false })
   const aimAt = (x: number, y: number) => {
@@ -929,6 +946,7 @@ export const Torch = memo(function Torch({ fire, heat, lang }: { fire?: RefObjec
         <group ref={place} rotation-y={REST_YAW} name="torch" onPointerOver={(e) => tipOver(words.title, tipNow()).onPointerOver(e)} onPointerOut={tipOver(words.title, words.hint).onPointerOut} onPointerDown={onDown}>
           <group ref={body} scale={TORCH_K} position={restGrip}>
             <primitive object={model} position={[-grip.x, -grip.y, -grip.z]} />
+            <mesh ref={near} geometry={NEAR_GEO} visible={false} raycast={nearRay} />
             <group position={tipAt} quaternion={flameQ}>
               <mesh ref={flame} geometry={FLAME_GEO} material={FLAME_MAT} visible={false} raycast={() => {}} frustumCulled={false} />
             </group>

@@ -87,7 +87,8 @@ function lexicon(d: Dish) {
       if (w.length > 1) out.push({ word: w, id: it.id, dabs })
     }
   }
-  return out.sort((a, b) => b.word.length - a.word.length)
+  // (item 2028: of the recipes one name stands for (味噌烤銀鱈, with salt or with soy), the one that ought to come out best)
+  return out.sort((a, b) => b.word.length - a.word.length || expectedTaste(d, b.id, b.dabs ?? []) - expectedTaste(d, a.id, a.dabs ?? []))
 }
 
 /** what the owner wants, from what they typed */
