@@ -468,7 +468,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
         // (item 1645: past nought, on the suppliers' credit down to the line where it closes)
         // (item 1977: put down with the suppliers, by how fast each good goes: only what won't last till a van could come, or at the last call tomorrow's)
         const plan = buyPlan(c.minute)
-        const { buy, cost, fuel } = plan ? restockOrder(d, entriesOf(d.id), withOrders(stock), stockBudget(savings), 60, undefined, pricesOn(marketDay(c)), { ...plan, pace: ON_ORDER.pace }, savings)
+        const { buy, cost, fuel } = plan ? restockOrder(d, entriesOf(d.id), withOrders(stock), stockBudget(savings), 60, undefined, pricesOn(marketDay(c)), { ...plan, pace: ON_ORDER.pace })
           : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
         if (cost || fuel) {
           book('bought', cost)
@@ -534,7 +534,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     // (item 1977: put down with the suppliers from after lunch, what's wanting for the night (most of it ordered as it closed, last night), in at three; with what's on
     // its way counted, so nothing's ordered twice while it waits)
     const budget = stockBudget(savings), plan = buyPlan(clk.minute), due = withOrders(stock)
-    const order = plan ? autoOpeningOrder(d, entriesOf(d.id), due, budget, mix.ok, pricesOn(marketDay(clk)), { ...plan, phase: 'day', pace: ON_ORDER.pace }, savings)
+    const order = plan ? autoOpeningOrder(d, entriesOf(d.id), due, budget, mix.ok, pricesOn(marketDay(clk)), { ...plan, phase: 'day', pace: ON_ORDER.pace })
       : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
     if (order.cost + order.fuel > 0) {
       book('bought', order.cost)
@@ -552,7 +552,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     if (ready || foodComing() || !inHours(clk.minute) || offTries.current.day !== bd) offTries.current = { day: bd, n: 0 }
     else offTries.current.n++
     if (callsNightOff({ minute: clk.minute, ready, tries: offTries.current.n })) {
-      if (creditGone(autoOpeningOrder(d, entriesOf(d.id), stock, Infinity, mix.ok, pricesOn(marketDay(clk)), undefined, 0).cost, budget)) { goBust('credit'); return }
+      if (creditGone(autoOpeningOrder(d, entriesOf(d.id), stock, Infinity, mix.ok, pricesOn(marketDay(clk))).cost, budget)) { goBust('credit'); return }
       // (only a night it hasn't opened on: opened tonight already and shut since (sold out), those who worked it went home at its close,
       // none kept waiting; it goes on trying to open again, as before)
       if (lastOpenDay.current < bd) { callOff(bd); return }

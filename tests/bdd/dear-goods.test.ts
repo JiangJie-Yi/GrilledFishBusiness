@@ -6,7 +6,7 @@ import { yen } from '@/data/osaka'
 import { findItem, HOUSE_DISHES, type Entry } from '@/data/recipes'
 import { understand } from '@/game/kitchen/chefChat'
 import { netFree } from '@/game/kitchen/netSpots'
-import { autoOpeningOrder, averageOrder, buyAllCost, costOf, DEAR_COST, DEAR_HAND, dearGood, eachOrder, goodsOf, parOf, plainGoods, restockOrder, SIDE_PAR, topUpOrder, type Stock } from '@/game/money/economy'
+import { autoOpeningOrder, averageOrder, buyAllCost, costOf, DEAR_COST, DEAR_HAND, dearGood, eachOrder, goodsOf, parOf, plainGoods, restockOrder, SIDE_PAR, stockBudget, topUpOrder, type Stock } from '@/game/money/economy'
 import { consumablesStart } from '@/game/stock/consumables'
 import { keepsFor, stalestOf } from '@/game/stock/freshness'
 
@@ -37,13 +37,16 @@ feature('貴的食材一次買一尾，不會自己跟著買進來（第 2024 �
 
   scenario('倉儲自動補：菜單上有、冰箱沒有、手上的錢有成本的十倍，才補一尾', ({ given, then, and, but }) => {
     const full: Stock = { ...SIDE_PAR, ...consumablesStart() }
-    given('菜單上有伊勢龍蝦與喜知次', (w) => { w.menu = DEAR.map(entryOf); w.buys = (stock: Stock, cash: number, own = cash) => none(restockOrder(grill, w.menu, { ...full, ...stock }, cash, 60, undefined, costOf, undefined, own).buy) })
+    given('菜單上有伊勢龍蝦與喜知次', (w) => { w.menu = DEAR.map(entryOf); w.buys = (stock: Stock, savings: number) => none(restockOrder(grill, w.menu, { ...full, ...stock }, stockBudget(savings), 60).buy) })
     then('手上夠兩種的十倍：各補一尾', (w) => {
       expect(w.buys({}, DEAR_HAND * lobster + 1)).toEqual(DEAR)
       expect(restockOrder(grill, w.menu, full, 1e6, 60).buy.IseEbi).toBe(1)
     })
     and('只夠喜知次的十倍：只補喜知次', (w) => { expect(w.buys({}, DEAR_HAND * lobster - 1)).toEqual(['Kinki']) })
-    and('都不夠：都不補；向供應商賒的額度不算自己的錢', (w) => { expect(w.buys({}, DEAR_HAND * kinki - 1)).toEqual([]); expect(w.buys({}, 1e6, 5000)).toEqual([]) })
+    and('都不夠：都不補；向供應商賒的額度不算自己的錢', (w) => { 
+      for (const savings of [DEAR_HAND * kinki - 1, 5000, 0, -20_000]) expect(w.buys({}, savings), `${savings}`).toEqual([])
+    })
+    and('只問開店最少要花多少的時候（錢沒有上限），不算這兩種', (w) => { expect(none(autoOpeningOrder(grill, w.menu, full, Infinity).buy)).toEqual([]) })
     but('冰箱還有一尾就不補；菜單上沒有的從來不補', (w) => {
       expect(w.buys({ IseEbi: 1, Kinki: 1 }, 1e6)).toEqual([])
       expect(none(restockOrder(grill, [entryOf('Saury')], full, 1e6, 60).buy)).toEqual([])

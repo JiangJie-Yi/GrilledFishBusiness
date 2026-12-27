@@ -99,7 +99,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   useEffect(() => {
     const id = window.setInterval(() => {
       if (paused()) return
-      const { budget, savings, menuBy, hired, active, lang } = restockRef.current
+      const { budget, menuBy, hired, active, lang } = restockRef.current
       // (item 1645: past nought, on the suppliers' credit down to the line where it closes (game/money/economy's stockBudget))
       let money = budget
       for (const d of DISHES) {
@@ -132,7 +132,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         // (item 787: nothing bought from six in the morning on, half gone by the opening and out the morning after; item 1977: what's ordered comes in a van: by how
         // fast each good goes, with what's on its way counted in)
         const { buy, cost, fuel } = plan
-          ? restockOrder(d, menuBy[d.id] ?? [], withOrders(stockRef.current), money, effective(buyer, fatigue, LATE.on) * 100, undefined, pricesOn(marketDay(clock)), { ...plan, pace: ON_ORDER.pace }, savings)
+          ? restockOrder(d, menuBy[d.id] ?? [], withOrders(stockRef.current), money, effective(buyer, fatigue, LATE.on) * 100, undefined, pricesOn(marketDay(clock)), { ...plan, pace: ON_ORDER.pace })
           : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
         if (!cost && !fuel) continue
         money -= cost + fuel

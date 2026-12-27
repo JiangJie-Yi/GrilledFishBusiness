@@ -64,6 +64,9 @@ export const warningsDue = (savings: number, said: readonly number[]) => BANKRUP
  * cash in hand, as before
  */
 export const stockBudget = (savings: number) => Math.max(0, savings - BANKRUPT_AT - 1)
+/** (item 2024) the shop's own money in what may be spent on its stock (`budget`, stockBudget's): without the suppliers' credit, under nought while it's buying on it; none in one without end
+ * (asked only what an order would come to) */
+export const ownMoney = (budget: number) => (Number.isFinite(budget) ? budget + BANKRUPT_AT + 1 : 0)
 /** the shop's savings: the money in hand and what's in the till's drawer not yet taken out (cashInHand leaves the drawer out till it's
  * taken: a shop with its takings in the drawer isn't broke for that) */
 export const savingsOf = (cash: number, b: Pick<CashBooks, 'tillIn' | 'till'>) => cash + Math.max(0, (b.tillIn ?? 0) - (b.till ?? 0))
@@ -353,10 +356,10 @@ export type BuyPlan = { pace: Pace; phase: BuyPhase; hours: number; lead: number
  * What a stock keeper orders in for a shop: everything its menu uses that's running low, topped back up to PAR (more
  * for what a dish takes several of). Only what there's cash for is ordered, cheapest first left out last. (Item 1977) `plan`: what's ordered comes in a van later, so
  * it's ordered by how fast it goes (`stock` with what's coming in it); without it, in stock the moment it's ordered, as it was.
- * (Item 2024) `own`: the shop's own money in hand, without the credit in `cash`: what a dear one's (isDear) bought by
+ * (Item 2024: a dear one (isDear) by the shop's own money, without the credit in `cash`)
  */
-export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number, skill: number, use?: Stock, price: PriceOf = costOf, plan?: BuyPlan, own = cash) {
-  const per: Stock = {}
+export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number, skill: number, use?: Stock, price: PriceOf = costOf, plan?: BuyPlan) {
+  const per: Stock = {}, own = ownMoney(cash)
   // (item 1362: what's cut, as the whole ones it's cut from: the tempura's slices ordered as sweet potatoes)
   for (const e of menu) for (const [k, q] of Object.entries(asBought(needOf(e)))) per[k] = Math.max(per[k] ?? 0, q)
   // (and the sides' rice and soup, whatever's on the menu, once there's a menu at all)
@@ -492,8 +495,8 @@ export function topUpOrder(d: Dish, stock: Stock, par = PAR, price: PriceOf = co
  * stock the moment they're ordered), not every good the shop sells topped up to PAR (topUpOrder: on the menu or not, and the chilled and the
  * ambient went off before they were used)
  */
-export function autoOpeningOrder(d: Dish, menu: Entry[], stock: Stock, cash: number, menuReady = true, price: PriceOf = costOf, plan?: BuyPlan, own = cash) {
-  if (menuReady) return restockOrder(d, menu, stock, cash, 60, undefined, price, plan, own)
+export function autoOpeningOrder(d: Dish, menu: Entry[], stock: Stock, cash: number, menuReady = true, price: PriceOf = costOf, plan?: BuyPlan) {
+  if (menuReady) return restockOrder(d, menu, stock, cash, 60, undefined, price, plan)
   // (no menu yet, a new shop's: what its cooks can make one from (App's makeMenu puts up only what's in stock), each good it sells a lean few,
   // the chilled three portions, the ambient two (item 343's), the frozen three (item 787: to PAR, what the menu didn't take went off), what
   // keeps (the rice, the soup) to PAR; the menu's own ordered once it's made. With the menu's alone, there was nothing to make one from, and
