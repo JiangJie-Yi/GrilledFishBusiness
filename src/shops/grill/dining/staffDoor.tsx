@@ -30,8 +30,8 @@ export const STAFF_W = 0.82
  * its own (blender/wcdoor.py's StaffDoorPanel, 4 cm wider than the doorway each side), sliding aside over the plaster before what hangs flat
  * there (the beauty scroll, 2 cm deep; the shrine's shelf, 33 cm, now past where it reaches: edit.ts's SHRINE_X). (Item 1200 had it slide into
  * the wall, cut at the post, for the shrine then hung just beside the doorway.) (Item 1968, the owner's 「滑輪統一改在地板」: it hung from a dark
- * rail under the frieze, 1.8 long, out over the scroll; it runs on wheels on a rail in the floor now, as the toilets' doors do: wc.tsx's
- * DOOR_OUT, DOOR_LIFT.)
+ * rail under the frieze, 1.8 long, out over the scroll. Item 2018: it runs in a groove down a sill in the floor and one under its head now, as
+ * the toilets' doors do: wc.tsx's DOOR_OUT, DOOR_LIFT.)
  */
 /** how far it slides open: its edge with the pull 4 cm in over the doorway, its other 5 cm short of the shrine's shelf */
 const STAFF_SLIDE = 0.82

@@ -7,6 +7,18 @@ export type Pt = { x: number; z: number }
 
 /** the room: its walls' inner faces and its open front, where the mats end and the landing's boards begin, the floor's top */
 export const ROOM = { x0: -1.8, x1: 1.8, z0: -1.35, z1: 1.35, mats: 0.9, floor: 0.055 } as const
+/** (item 2015, the owner's 「且要曬衣服，二樓得有個陽台吧!」) the balcony outside the landing's wall, as high as the mats: that wall's outer face, its rails' inner ones; and the way out to it, the
+ * glass door's opening in the wall (its leaf slides off toward -z) */
+export const BALCONY = { x0: 1.9, x1: 3.005, z0: -1.303, z1: 1.303 } as const
+export const DOORWAY = { x0: ROOM.x1, x1: BALCONY.x0, z0: -0.7, z1: -0.1 } as const
+/** (item 2015) a basketful of washing: five to wear, four towels */
+export const CLOTHES = 5, TOWELS = 4, WASH_ALL = CLOTHES + TOWELS
+/** the balcony's pole for it (blender/dorm.py's LINE_X, LINE_Y), along it from end to end, over the heads of those living there; where along it the n-th piece hangs: the clothes from the front end on, each
+ * across the pole on its hanger, then the towels as far as past the door, pegged along it */
+export const LINE = { x: 2.7, y: 0.8 } as const
+export const alongLine = (n: number) => (n < CLOTHES ? 1.06 - 0.235 * n : -0.13 - 0.27 * (n - CLOTHES))
+/** which of the model's shapes it is (blender/dormlife.py) */
+export const dryShape = (n: number) => (n < CLOTHES ? `DryShirt${n % 4}` : `DryTowel${n - CLOTHES}`)
 /** one of them as they stand: their round body's half width, and with their hands at their sides */
 export const BODY_R = 0.216
 export const HANDS_R = 0.3
@@ -53,7 +65,7 @@ export const SPOTS = {
   /** at the vacuum's dock */
   dock: { x: -1.44, z: -0.6, yaw: -2.1 },
   /** on the open mat, to the room's front */
-  mat: { x: 0.12, z: 0.86, yaw: 0 },
+  mat: { x: 0.12, z: 0.86, yaw: 1.1 },
   /** lying on the open mat with a comic: the feet end (clear of whoever's at the wastebasket), the head off to the left and to the front */
   lie: { x: 0.31, z: 0.92, yaw: -1.37 },
   /** the same, on their back: turned about, so their head's at the same end */
@@ -66,9 +78,38 @@ export const SPOTS = {
   bin: { x: 0.68, z: 0.72, yaw: 0.05 },
   /** by the stair's head, seeing someone off or in */
   stair: { x: 0.98, z: -0.52, yaw: Math.PI / 2 },
+  /** (item 2015) out on the balcony, at its front rail over the street */
+  rail: { x: 2.22, z: 1, yaw: 0 },
 } as const
-export type SpotId = keyof typeof SPOTS | 'seat0' | 'seat1' | 'seat2' | 'seat3'
-export const spotAt = (s: SpotId): Pt & { yaw: number } => (s === 'seat0' ? seatOf(0) : s === 'seat1' ? seatOf(1) : s === 'seat2' ? seatOf(2) : s === 'seat3' ? seatOf(3) : SPOTS[s])
+/** (item 2015) before the n-th piece of the washing's place on the balcony's pole, turned to it: far enough from the clothes on their hangers, across the pole, for them to come down before one; the
+ * towels, pegged along it, nearer */
+export type LineId = `line${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`
+export const lineAt = (n: number): Pt & { yaw: number } => ({ x: LINE.x - (n < CLOTHES ? 0.39 : 0.31), z: alongLine(n), yaw: Math.PI / 2 })
+export type SpotId = keyof typeof SPOTS | 'seat0' | 'seat1' | 'seat2' | 'seat3' | LineId
+export const spotAt = (s: SpotId): Pt & { yaw: number } => (s === 'seat0' ? seatOf(0) : s === 'seat1' ? seatOf(1) : s === 'seat2' ? seatOf(2) : s === 'seat3' ? seatOf(3) : s in SPOTS ? SPOTS[s as keyof typeof SPOTS] : lineAt(+s.slice(4)))
+
+// ---------------------------------------------------------------- which way they're turned
+/** (item 2014, the owner's 「這邊不曉得為何會面著牆壁」: those sat side by side on the mat looked the way the view comes in, 40 cm from the room's front wall) nearer than this straight before one's eyes, a
+ * wall's stared at (m) */
+export const WALL_NEAR = 0.6
+/** how far off the wall is, straight ahead of one at `p` turned `yaw` (m): the front one like the others, though it's not drawn with the view come in past it (item 2015: out on the balcony, the house's
+ * own; over its rails it's the street and the sky) */
+export function wallAhead(p: Pt, yaw: number): number {
+  const s = Math.sin(yaw), c = Math.cos(yaw), e = 1e-6
+  if (p.x > DOORWAY.x1) return s < -e ? (BALCONY.x0 - p.x) / s : Infinity
+  return Math.min(s > e ? (ROOM.x1 - p.x) / s : s < -e ? (ROOM.x0 - p.x) / s : Infinity, c > e ? (ROOM.z1 - p.z) / c : c < -e ? (ROOM.z0 - p.z) / c : Infinity)
+}
+/** the places at something that stands against a wall, or by it: turned to that, whatever's behind it */
+export const AT_A_WALL: ReadonlySet<string> = new Set(['shelf', 'shelfL', 'dock', 'fold', 'rack', 'bin'])
+/** across the room, three quarters to its front: how one with nothing particular to look at stands on the open mat (their face still seen as the view comes in) */
+export const ACROSS = 1.2
+export const across = (p: Pt) => (p.x > 0.45 ? -ACROSS : ACROSS)
+/** as near as can be to the way they're turned, but not at a wall */
+export function offWall(p: Pt, yaw: number): number {
+  if (wallAhead(p, yaw) >= WALL_NEAR) return yaw
+  for (let by = 0.15; by < Math.PI; by += 0.15) for (const to of [yaw + by, yaw - by]) if (wallAhead(p, to) >= WALL_NEAR + 0.2) return to
+  return across(p)
+}
 
 /** the vacuum's rounds of the open mat: along before the table and back, turned at its ends (the nozzle's 0.6 m ahead of them) */
 export const VACUUM_WAY: readonly Pt[] = [{ x: -1.42, z: 0.72 }, { x: -0.98, z: 0.76 }, { x: 0.0, z: 0.76 }, { x: 0.08, z: 0.8 }, { x: 0.0, z: 0.84 }, { x: -0.62, z: 0.82 }]
@@ -82,16 +123,20 @@ const BOXES: readonly Box[] = [
   // (the stair's well and its rail; the wall between the television and the bathroom's door)
   { x0: 0.92, x1: 1.8, z0: -0.1, z1: 1.35 }, { x0: 0.88, x1: 0.97, z0: -1.35, z1: -1.28 },
   RACK, { x0: PILE.x - 0.11, x1: PILE.x + 0.11, z0: PILE.z - 0.1, z1: PILE.z + 0.1 }, { x0: -1.8, x1: -1.62, z0: -0.86, z1: -0.66 },
+  // (item 2015: the landing's wall either side of the balcony's door, its trims; the balcony's two ends; the air conditioner's box out there)
+  { x0: DOORWAY.x0, x1: DOORWAY.x1 + 0.03, z0: ROOM.z0 - 0.01, z1: DOORWAY.z0 }, { x0: DOORWAY.x0, x1: DOORWAY.x1 + 0.03, z0: DOORWAY.z1, z1: ROOM.z1 + 0.01 },
+  { x0: BALCONY.x0, x1: BALCONY.x1, z0: ROOM.z0 - 0.01, z1: BALCONY.z0 }, { x0: BALCONY.x0, x1: BALCONY.x1, z0: BALCONY.z1, z1: ROOM.z1 + 0.01 }, { x0: 2.63, x1: 2.98, z0: BALCONY.z0, z1: -1.11 },
 ]
-const ROUNDS: readonly Round[] = [TABLE, { x: 0.7, z: 1.15, r: 0.136 }, BASKET]
+// (item 2015: and the pot in the balcony's front corner)
+const ROUNDS: readonly Round[] = [TABLE, { x: 0.7, z: 1.15, r: 0.136 }, BASKET, { x: 2.86, z: 1.14, r: 0.1 }]
 
 const intoBox = (b: Box, x: number, z: number) => {
   const dx = Math.max(b.x0 - x, 0, x - b.x1), dz = Math.max(b.z0 - z, 0, z - b.z1)
   return dx || dz ? Math.hypot(dx, dz) : -Math.min(x - b.x0, b.x1 - x, z - b.z0, b.z1 - z)
 }
-/** how far a point is from the nearest thing standing in the room, or its walls and its open front (under 0: in it) */
+/** how far a point is from the nearest thing standing in the room or on its balcony, or their walls and their open front (under 0: in it) */
 export function clearAt(x: number, z: number): number {
-  let d = Math.min(x - ROOM.x0, ROOM.x1 - x, z - ROOM.z0, ROOM.z1 - z)
+  let d = Math.min(x - ROOM.x0, BALCONY.x1 - x, z - ROOM.z0, ROOM.z1 - z)
   for (const b of BOXES) d = Math.min(d, intoBox(b, x, z))
   for (const r of ROUNDS) d = Math.min(d, Math.hypot(x - r.x, z - r.z) - r.r)
   return d
@@ -110,13 +155,16 @@ export function footOver(x: number, z: number): number {
 
 // ---------------------------------------------------------------- the way there
 const STEP = 0.06
-const NX = Math.round((ROOM.x1 - ROOM.x0) / STEP) + 1, NZ = Math.round((ROOM.z1 - ROOM.z0) / STEP) + 1
-/** what a cell costs to go through beside its length: past what's too near a thing, over a cushion (nobody treads on one if there's a way round) */
+const NX = Math.round((BALCONY.x1 - ROOM.x0) / STEP) + 1, NZ = Math.round((ROOM.z1 - ROOM.z0) / STEP) + 1
+/** (item 2015) in under the balcony's pole from here on, among what hangs from it (it comes down to the middle of them) */
+const UNDER_LINE = LINE.x - 0.25
+/** what a cell costs to go through beside its length: past what's too near a thing, over a cushion or through the washing (nobody treads on one if there's a way round) */
 function costOf(x: number, z: number): number {
   const d = clearAt(x, z)
   if (d < BODY_R - 0.07) return Infinity
   let c = d < BODY_R ? 7 : d < HANDS_R ? 1.25 : 1
   for (const q of CUSHIONS) if (Math.abs(x - q.x) < CUSHION.hx + 0.08 && Math.abs(z - q.z) < CUSHION.hz + 0.08) c = Math.max(c, 5)
+  if (x > UNDER_LINE) c = Math.max(c, 5)
   return c
 }
 let GRID: Float32Array | null = null
@@ -150,11 +198,14 @@ export function wayBetween(from: Pt, to: Pt, others: readonly Pt[] = []): Pt[] {
   const cell = (p: Pt) => Math.max(0, Math.min(NZ - 1, Math.round((p.z - ROOM.z0) / STEP))) * NX + Math.max(0, Math.min(NX - 1, Math.round((p.x - ROOM.x0) / STEP)))
   const s = cell(from), e = cell(to)
   const cost = new Float32Array(N)
+  // (item 2015: from one place in the room to another the balcony's doorway is the wall it's in: stepping round somebody on the landing they went into it, its door slid open for nobody)
+  const within = from.x <= DOORWAY.x0 && to.x <= DOORWAY.x0
   for (let c = 0; c < N; c++) {
     const x = ROOM.x0 + (c % NX) * STEP, z = ROOM.z0 + Math.floor(c / NX) * STEP
     // (a place itself, and a step round it, may be nearer a thing than they'd walk: let through, dear)
     const own = Math.min(Math.hypot(x - from.x, z - from.z), Math.hypot(x - to.x, z - to.z)) < 0.2
-    cost[c] = (Number.isFinite(g[c]) ? g[c] : own ? 12 : Infinity) + nearCost(others, x, z)
+    const wall = within ? DOORWAY.x0 - x : Infinity
+    cost[c] = (Number.isFinite(g[c]) && wall >= BODY_R - 0.07 ? (wall < BODY_R ? Math.max(g[c], 7) : g[c]) : own ? 12 : Infinity) + nearCost(others, x, z)
   }
   const dist = new Float32Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N)
   const ex = e % NX, ez = Math.floor(e / NX), ahead = (c: number) => Math.hypot((c % NX) - ex, Math.floor(c / NX) - ez)

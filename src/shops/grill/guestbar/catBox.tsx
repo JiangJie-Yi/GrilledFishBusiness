@@ -1,4 +1,4 @@
-// The cardboard box beside the way in (item 1786, the owner's 「cardboard_box__psx_style.glb，幫我放門口旁，偶爾小貓會進去玩耍。」): his model
+// The cardboard box (item 1786, in the yard among the cardboard to be collected since item 2011; the owner's 「cardboard_box__psx_style.glb，幫我放門口旁，偶爾小貓會進去玩耍。」): his model
 // made again low (blender/cardboardbox.py → cardboardBox.glb: 76 triangles, its four flaps each its own to swing about its hinge, its
 // picture painted again in the room's flat colours), on the gravel to the right of the steps before the door's bamboo, its flaps open: the
 // front one hung down over its front, the back one stood up, the ends out. A stray kitten now and then plays in it (game/world/catBox has
@@ -42,7 +42,7 @@ function toon(made: THREE.Material) {
 }
 
 const NAME = '紙箱'
-const IDLE = '門口旁的空紙箱，附近的小貓偶爾會鑽進來玩'
+const IDLE = '後院的空紙箱，貓偶爾會鑽進來玩'
 const WITH_CAT = '小貓在紙箱裡玩｜點一下，牠會探出頭來看你'
 
 /** its flaps (blender/cardboardbox.py's), and which way about its hinge each opens further (its axis: x the front's and the back's, z the

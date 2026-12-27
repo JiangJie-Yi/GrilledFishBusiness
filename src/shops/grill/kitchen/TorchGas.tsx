@@ -8,6 +8,7 @@ import { tl } from '@/data/i18n'
 import { CAN_WEAK, gasSaid } from '@/game/kitchen/torchGas'
 import { Html } from '@/scene/interact/Html'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
+import { VIEW_NOW } from '@/scene/kit/viewNow'
 import { IN_USE } from '@/shops/grill/bar'
 import { TORCH } from './torchJob'
 
@@ -25,6 +26,8 @@ export const GasLeft = memo(function GasLeft({ lang, over }: { lang: Lang; over:
     el.style.setProperty('--left-share', String(n / 100))
     el.classList.toggle('is-low', n > 0 && IN_USE.can <= CAN_WEAK)
     el.classList.toggle('is-out', n === 0)
+    // (item 2000: from any view but the hearth's own the whole of it's no bigger than this: higher up, clear of the coals)
+    el.classList.toggle('is-far', VIEW_NOW.id !== 'grill')
     const text = changing ? tl(lang, '換瓦斯罐', 'ガス缶を交換', 'New gas can') : `${tl(lang, '瓦斯', 'ガス', 'Gas')} ${n}%`
     if (w.textContent !== text) w.textContent = text
   }

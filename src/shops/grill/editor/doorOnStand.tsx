@@ -1,4 +1,4 @@
-// (item 2026) A real door on the character viewer's stage for the motions done at one: a toilet's own (dining/wc: its frame, its leaf, the rail it runs on), stood before the figure as it
+// (item 2026) A real door on the character viewer's stage for the motions done at one: a toilet's own (dining/wc: its frame, its leaf, the timbers it runs in), stood before the figure as it
 // stands in the shop, opened or shut by the motion being played just as it is there (game/world/doorHands): the leaf wherever the hand has it, let go of to roll the last of its way; their
 // feet and their shoulder after it. Only in the motion editor.
 import { useEffect, useMemo, useRef } from 'react'
@@ -40,8 +40,8 @@ function TheDoor({ door: which, does, shove, boss, figure, feet, turn, home }: O
   const { frame, leaf, rail } = useMemo(() => {
     const leaf = made.panel()
     leaf.add(inkBoxes(leaf, [[leaf]], 0.0026))
-    return { frame: made.frame(), leaf, rail: made.rail() }
-  }, [made])
+    return { frame: made.frame(), leaf, rail: made.rail(which === 'wcM' ? 'm' : 'f') }
+  }, [made, which])
   // (its own shapes and stuffs, not its ink's (the shop's too))
   useEffect(() => () => {
     for (const o of [frame, leaf, rail]) o.traverse((q) => {
@@ -107,7 +107,7 @@ function TheDoor({ door: which, does, shove, boss, figure, feet, turn, home }: O
   return (
     <group ref={root} rotation-y={-Math.PI / 2} name="door-on-stand">
       <primitive object={frame} />
-      <group position-x={men ? -2 * DOOR_OUT : 0} rotation-y={men ? Math.PI : 0}><primitive object={rail} /></group>
+      <primitive object={rail} />
       <group ref={slid}><group position={[-DOOR_OUT, DOOR_LIFT, 0]} scale={[1, 1, men ? 1 : -1]}><primitive object={leaf} /></group></group>
       {/* (a boarded sill under it and the way it runs, past the turntable's edge) */}
       <mesh position={[-0.03, -0.045, d.opens * d.run * 0.5]} receiveShadow>
