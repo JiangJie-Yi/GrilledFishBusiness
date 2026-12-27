@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { CAT_KEY, lockSeen, offPage, onPage, showLock } from '@/shops/grill/guestbar/catKeyRun'
 import { catKeyOf, TREASURE_KEY_URL } from '@/shops/grill/guestbar/catKey'
 import { CHEST_DOOR, clickCatDoor, dropCatKey, takeCatKey, touchCatLock } from '@/game/play/catLock'
+import { SCOOTER } from '@/shops/grill/guestbar/scooterNow'
 import { eatClick } from '@/scene/interact/eatClick'
 import { dropGlow, glowLeave, glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { dropTip, FIGURE_CURSOR, TIP_AIM } from '@/scene/interact/hoverTip'
@@ -24,7 +25,7 @@ export type FanKey = 'till' | 'cat' | 'bike' | 'door' | 'store' | 'dorm' | 'staf
 const KEYS: readonly { id: FanKey; node: string; tip: { title: string; hint: string } }[] = [
   { id: 'till', node: 'TillKeyDoor', tip: { title: '備用金抽屜的鑰匙', hint: '按住拖到抽屜的鎖上開鎖' } },
   { id: 'cat', node: 'CatKey', tip: { title: '招財貓拉門的鑰匙', hint: '拖到拉門的鎖上｜點一下它自己去開' } },
-  { id: 'bike', node: 'TillKeyBike', tip: { title: '機車的鑰匙', hint: '車還沒牽回來，先掛著' } },
+  { id: 'bike', node: 'TillKeyBike', tip: { title: '機車的鑰匙', hint: '老闆去市集時帶著它' } },
   { id: 'door', node: 'TillKeySetKey1', tip: { title: '店門的鑰匙', hint: '開店、打烊時老闆用的' } },
   { id: 'store', node: 'TillKeySetKey2', tip: { title: '儲藏室的鑰匙', hint: '平常不鎖，備著' } },
   { id: 'dorm', node: 'TillKeySetKey3', tip: { title: '二樓宿舍的鑰匙', hint: '員工各有一把，這是備用的' } },
@@ -250,7 +251,7 @@ export function TillKeyFan({ base, held, material, editing }: { base: THREE.Obje
       // (the one pointed at a little out of the others, before them)
       const up = (g.userData.up = (g.userData.up ?? 0) + ((FAN.i === i ? 1 : 0) - (g.userData.up ?? 0)) * (1 - Math.exp(-18 * dt)))
       place(g, at, 0.0016 * (i + 1) + 0.014 * up, s * (1 + 0.1 * up), C, INV, RING_R * 0.96 * s)
-      g.visible = KEYS[i].id !== 'cat' || run.key === 'ring'
+      g.visible = KEYS[i].id === 'cat' ? run.key === 'ring' : KEYS[i].id !== 'bike' || !SCOOTER.keyOut
     })
     made.pad.position.copy(V.copy(P).applyMatrix4(INV))
     made.pad.quaternion.copy(Q.setFromRotationMatrix(M2.copy(INV))).multiply(C)

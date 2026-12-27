@@ -1,0 +1,631 @@
+// (item 2032, the owner's 「老闆騎車出門與回來」) What he does at his scooter, moment by moment, from his standing by it to his gone down the road, and from the road's end to its box shut again
+// with the fish in his arms: where it and he are, how each is held, where his hands are, what's on his head. guestbar/marketRide walks him to it and from it, and says who's in his way; the order
+// of it all, how long each step takes and every way it goes are game/stock/scooterRide's. Nothing of the shop's asked for here (`env` has it), so it can be run through without a picture.
+//
+// Everything's in the room floor's frame and units (scooterRide's); his own lengths as he's drawn: 0.905 tall, his face to his front. Stood on its street side he faces it across: his left hand's
+// toward its bars, his right toward its box. His arms are short: he steps in to a thing or tosses it, they don't grow.
+import * as THREE from 'three'
+import {
+  AT_BOX, AT_HELMET, AT_LIFT, BESIDE, BIKE, CATCHES, DOFF, HOLDS, KICKS, LEANT, RIDE, SAT, TAKES, TOSS, WAITS, follow, heave, jolt, leanOf, lengthOf, nextOf, newPose, nodOf, onBike, rollTo, steerOf,
+  thrown, wheelUp, type Pose, type RideStep, type Roll, type Ways,
+} from '@/game/stock/scooterRide'
+import { smooth } from '@/game/stock/vanRun'
+import { BARS_PARKED, hold, homeOf, newStance, PARKED, putBack, shows, type Scooter, type ScooterPart, type Stance } from './scooterModel'
+
+/** what's heard of it, where it is */
+export type RideSound = 'strap' | 'toss' | 'pok' | 'upright' | 'stand' | 'bump' | 'hop' | 'key' | 'kick' | 'catch' | 'off' | 'heave' | 'open' | 'shut' | 'crate' | 'hair'
+export type RideEnv = {
+  /** the room floor's frame, and the scooter's stand in it (guestbar/scooter's); his figure, the frame it's moved in, and how big it's drawn (his own lengths over it: the figure's) */
+  floor: THREE.Object3D; stand: THREE.Object3D; o: THREE.Object3D; par: THREE.Object3D; size: number
+  /** his head's bone (where it rests, where it nods from: Boss's `nod`), once he's drawn */
+  head: THREE.Object3D | null
+  /** how high the ground is at a place, and how high his round bottom has him stand there */
+  top: (x: number, z: number) => number; stands: (x: number, z: number) => number
+  /** how far on it may go along the way it's on for whoever's in it (Infinity: all of it); whether the road's not his just now (a van on the move) */
+  clear: (m: Moves, way: 'ride' | 'home') => number; busy: () => boolean
+  hear: (what: RideSound, at: THREE.Vector3, k?: number) => void
+  /** a puff at its silencer, that big */
+  smoke: (at: THREE.Vector3, yaw: number, size: number) => void
+}
+
+/** a place his hand's at: in the frame of the scooter as it leans, of its bars, its lid, the helmet, the box of fish, or his own (x to the left, y up, z ahead) */
+export type Grip = { on: 'bike' | 'bars' | 'lid' | 'helmet' | 'crate' | 'him'; x: number; y: number; z: number }
+const grip = (on: Grip['on'], x: number, y: number, z: number): Grip => ({ on, x, y, z })
+const held = (h: { along: number; left: number; up: number }, on: Grip['on'] = 'bike') => grip(on, h.left, h.up, h.along)
+/** its near grip and its far one, the seat's near edge, its lock; its box's lid by its hind corner on the street's side */
+const BAR_L = held(HOLDS.grip, 'bars'), BAR_R = grip('bars', -HOLDS.grip.left, HOLDS.grip.up, HOLDS.grip.along), SEAT = held(HOLDS.seat), LOCK = held(HOLDS.key, 'bars')
+const LID_R = held(HOLDS.lid, 'lid'), LID_L = grip('lid', 0.158, 0.6, -0.25)
+/** the helmet's rim nearest him as it hangs, by each hand (worked out as he comes to it); his own: both hands thrown up after it, on its sides, at his chin, held out for it, up at his band */
+const RIM_L = grip('helmet', 0, 0, 0), RIM_R = grip('helmet', 0, 0, 0)
+const UP_L = grip('him', 0.17, 0.7, 0.2), UP_R = grip('him', -0.17, 0.7, 0.2), PAT_L = grip('him', 0.25, 0.745, 0.03), PAT_R = grip('him', -0.25, 0.745, 0.03)
+const CHIN_L = grip('him', 0.052, 0.468, 0.222), CHIN_R = grip('him', -0.052, 0.468, 0.222), CATCH_L = grip('him', 0.13, 0.62, 0.29), CATCH_R = grip('him', -0.13, 0.62, 0.29)
+const BAND_L = grip('him', 0.25, 0.71, 0), BAND_R = grip('him', -0.25, 0.71, 0), KNOT_L = grip('him', 0.2, 0.68, -0.14), KNOT_R = grip('him', -0.2, 0.68, -0.14)
+/** the box of fish by its near end as he lifts it, by its two ends in his arms, and on one hand under it */
+const BOX_L = grip('crate', 0.09, 0.07, 0.096), BOX_R = grip('crate', 0.09, 0.07, -0.096), END_L = grip('crate', 0.152, 0.052, 0.01), END_R = grip('crate', -0.152, 0.052, 0.01), HUG_R = grip('crate', -0.05, -0.012, -0.01)
+export const CRATE_GRIPS = { left: END_L, right: END_R, under: HUG_R } as const
+
+/** him, this frame: where he stands (`up` how high his round bottom is), which way he faces; leant forward, his head bowed and turned to his left (radians), pressed down (+) or stretched up (-); on
+ * the seat, held as it is */
+export type Him = { x: number; z: number; up: number; yaw: number; lean: number; bow: number; look: number; press: number; sat: boolean }
+type HandAt = { grip: Grip | null; k: number; from: THREE.Vector3; at: THREE.Vector3 }
+export type Moves = {
+  step: RideStep; t: number; ways: Ways; bike: Scooter
+  /** the scooter: where, how far along its way and how fast, how it's held, its rear wheel lifted; its engine on, how it's revving (1 ticking over) */
+  at: Pose; roll: Roll; q: Stance; rear: number; engine: boolean; revs: number
+  him: Him; l: Grip | null; r: Grip | null; hands: readonly [HandAt, HandAt]
+  /** the helmet: on its mirror, in the air, on his head; what's on his head besides: his headband, his own hair, as tall as it's pressed */
+  hat: 'mirror' | 'air' | 'head'; band: number; hair: number; bandUp: number
+  /** the box of fish: in its box behind the seat, in his arms */
+  crate: 'none' | 'box' | 'arms'
+  waited: number; done: Set<string>; p0: THREE.Vector3; q0: THREE.Quaternion; p1: THREE.Vector3; q1: THREE.Quaternion
+}
+
+const V = new THREE.Vector3(), W = new THREE.Vector3(), C0 = new THREE.Vector3(), C1 = new THREE.Vector3(), UPWARD = new THREE.Vector3(0, 1, 0), ACROSS = new THREE.Vector3()
+const Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), M = new THREE.Matrix4()
+const newHand = (): HandAt => ({ grip: null, k: 1, from: new THREE.Vector3(), at: new THREE.Vector3() })
+
+/** eased from 0 at `a` to 1 at `b`; up from `a` to `b`, held, and down from `c` to `d`; a knock from `at` on, dying away in about `s` */
+const seg = (t: number, a: number, b: number) => smooth((t - a) / (b - a))
+const hump = (t: number, a: number, b: number, c: number, d: number) => seg(t, a, b) * (1 - seg(t, c, d))
+const knock = (t: number, at: number, hz: number, s: number) => (t < at ? 0 : (1 - Math.exp((at - t) * 40)) * Math.exp((-3 * (t - at)) / s) * Math.cos(2 * Math.PI * hz * (t - at)))
+const mix = (a: number, b: number, k: number) => a + (b - a) * k
+/** the short way round, `k` of it */
+const round = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k
+/** turned toward `to` a frame, no faster than anyone in the shop turns (staff/commuteWalk's turnEase) */
+const turnOn = (cur: number, to: number, dt: number, rate = 11) => { const d = Math.atan2(Math.sin(to - cur), Math.cos(to - cur)), most = 6 * dt; return cur + Math.max(-most, Math.min(most, d * (1 - Math.exp(-dt * rate)))) }
+
+/** facing it from its street side; a little toward the way it goes as he wheels it */
+const FACE = -Math.PI / 2, WHEELING = 0.3
+/** how much of a hop it is up onto the seat, and down off it; how long a hand takes from one place to the next (s) */
+const HOP = 0.13, HAND_S = 0.17
+/** the helmet's middle, about which it turns in the air; tipped so far toward him as it's lifted off its mirror; its rim on his head, over where he stands */
+const HAT_MID = new THREE.Vector3(0, 0.05, 0), TIPPED = 0.35, HAT_UP = 0.805
+/** the box of fish in his arms: its foot so high, its middle so far before him */
+export const IN_ARMS = { up: 0.335, ahead: 0.315 } as const
+/** kicked: his foot up over the lever and down with it */
+const KICK_S = 0.4
+
+export function newMoves(bike: Scooter, ways: Ways): Moves {
+  return {
+    step: 'helmet', t: 0, ways, bike, at: newPose(ways.stand), roll: { s: 0, v: 0, a: 0 }, q: newStance(), rear: 0, engine: false, revs: 0,
+    him: { x: 0, z: 0, up: 0, yaw: 0, lean: 0, bow: 0, look: 0, press: 0, sat: false }, l: null, r: null, hands: [newHand(), newHand()],
+    hat: 'mirror', band: 1, hair: 0, bandUp: 0, crate: 'none', waited: 0, done: new Set(),
+    p0: new THREE.Vector3(), q0: new THREE.Quaternion(), p1: new THREE.Vector3(), q1: new THREE.Quaternion(),
+  }
+}
+/** at the moment `at` of a step, once */
+function once(m: Moves, key: string, at = 0) {
+  if (m.t < at || m.done.has(key)) return false
+  m.done.add(key)
+  return true
+}
+/** on to the next thing he does */
+export function goOn(m: Moves, step: RideStep) { m.step = step; m.t = m.waited = 0; m.roll.s = m.roll.v = m.roll.a = 0; m.done.clear() }
+
+/** he's stood by it, `along` it and to its `left` */
+function by(m: Moves, along: number, left: number) { const [x, z] = onBike(m.at, along, left); m.him.x = x; m.him.z = z }
+/** a part's place in the world, for its sound */
+const placeOf = (m: Moves, key: ScooterPart) => m.bike.part[key].getWorldPosition(new THREE.Vector3())
+
+// ---- the helmet
+/** where the helmet hangs over its mirror (the floor's frame), as the scooter's held now */
+function hungAt(m: Moves, env: RideEnv, p: THREE.Vector3, q: THREE.Quaternion) {
+  const h = homeOf(m.bike, 'helmet')
+  h.on.updateWorldMatrix(true, false); env.floor.updateWorldMatrix(true, false)
+  M.compose(h.at, h.turn, V.set(1, 1, 1)).premultiply(h.on.matrixWorld).premultiply(M2.copy(env.floor.matrixWorld).invert())
+  M.decompose(p, q, V)
+}
+const M2 = new THREE.Matrix4()
+/** the two places on its rim his hands take, stood as he is before it hung there */
+function rims(m: Moves, env: RideEnv) {
+  hungAt(m, env, C0, Q)
+  const { yaw } = m.him, inv = Q.invert()
+  for (const [g, s] of [[RIM_L, 0.115], [RIM_R, -0.115]] as const) {
+    // (across him by `s`, and the rim's as much nearer him as it's round there)
+    const near = Math.sqrt(0.212 * 0.212 - s * s)
+    W.set(Math.cos(yaw) * s - Math.sin(yaw) * near, 0.012, -Math.sin(yaw) * s - Math.cos(yaw) * near).applyQuaternion(inv)
+    g.x = W.x; g.y = W.y; g.z = W.z
+  }
+}
+/** loose, held or flying: a part of its own in the floor's frame, where it was */
+function loose(m: Moves, env: RideEnv, key: ScooterPart) {
+  const p = m.bike.part[key]
+  p.updateWorldMatrix(true, false); env.floor.updateWorldMatrix(true, false)
+  env.floor.attach(p)
+  m.p0.copy(p.position); m.q0.copy(p.quaternion)
+}
+/** on his head, its rim level, `tip` forward */
+export function hatOn(m: Moves, env: RideEnv, tip = 0) {
+  const p = m.bike.part.helmet, n = env.head?.userData.nod as { rest: number[] } | undefined
+  m.hat = 'head'
+  if (!env.head || !n) return
+  if (p.parent !== env.head) env.head.add(p)
+  // (his figure's drawn at DRAWN of its model's size, its parts at the floor's: made up for)
+  p.scale.setScalar(1 / DRAWN)
+  p.position.set(-n.rest[0], HAT_UP / DRAWN - n.rest[1], -n.rest[2])
+  p.rotation.set(tip, 0, 0)
+}
+/** as big as his model's drawn on the floor (Roasting's BOSS_SCALE, over the floor's own) */
+export const DRAWN = 0.84
+/** through the air from m.p0, m.q0 to m.p1, m.q1, turning right over once: `k` of the way, `way` -1 toward him, 1 away from him; `lead` how far round it already is. Level again as it comes
+ * down on his head, and not over till it's clear of it */
+function fly(m: Moves, k: number, way: 1 | -1, over: number, lead = 0) {
+  const p = m.bike.part.helmet, { yaw } = m.him
+  ACROSS.set(Math.cos(yaw), 0, -Math.sin(yaw))
+  const turn = way < 0 ? 1 - (1 - Math.min(1, k / 0.86)) ** 1.5 : Math.max(0, (k - 0.2) / 0.8) ** 1.2
+  Q.setFromAxisAngle(ACROSS, way * mix(lead, 2 * Math.PI, turn))
+  Q2.slerpQuaternions(m.q0, m.q1, smooth(k)).premultiply(Q)
+  C0.copy(HAT_MID).applyQuaternion(Q.setFromAxisAngle(ACROSS, way * lead).multiply(m.q0)).add(m.p0)
+  C1.copy(HAT_MID).applyQuaternion(m.q1).add(m.p1)
+  V.set(mix(C0.x, C1.x, k), thrown(C0.y, C1.y, over, k), mix(C0.z, C1.z, k))
+  p.quaternion.copy(Q2)
+  p.position.copy(V).sub(W.copy(HAT_MID).applyQuaternion(Q2))
+}
+
+// ---- each thing he does (true: done)
+type Does = (m: Moves, env: RideEnv, dt: number) => boolean
+const kickAt = (t: number, i: number) => { const u = t - KICKS[i]; return u < 0 || u > KICK_S ? 0 : hump(u, 0.12, 0.2, 0.24, 0.38) }
+
+const helmet: Does = (m, env, dt) => {
+  const { him: h, q } = m, face = m.at.yaw + FACE, t0 = m.t
+  // (a last half step in to it as he comes: walked right up to there, his ear would brush its rim as he turned)
+  by(m, AT_HELMET.along, mix(AT_HELMET.from, AT_HELMET.left, seg(t0, 0, 0.2)))
+  h.yaw = turnOn(h.yaw, face, dt)
+  // (turned to it first)
+  if (m.hat === 'mirror' && t0 >= TOSS.hold * 0.5 && Math.abs(Math.atan2(Math.sin(face - h.yaw), Math.cos(face - h.yaw))) > 0.12) m.t = Math.min(t0, TOSS.hold * 0.5)
+  const t = m.t
+  h.press = 0.09 * hump(t, 0.26, 0.38, 0.4, 0.46) - 0.06 * hump(t, 0.42, 0.5, 0.56, 0.72) + 0.13 * knock(t, TOSS.land, 2.7, 0.42)
+  h.lean = 0.07 * hump(t, 0, 0.2, 0.36, 0.5) - 0.05 * hump(t, 0.46, 0.56, 0.7, 0.86)
+  h.bow = 0.16 * hump(t, 0, 0.18, 0.32, 0.42) - 0.3 * hump(t, 0.42, 0.52, 0.68, 0.84) + 0.12 * knock(t, TOSS.land, 2.4, 0.4)
+  Object.assign(q, PARKED)
+  q.lean = LEANT + 0.012 * jolt(t - TOSS.hold - 0.1, 3.2, 0.4)
+  if (once(m, 'rims')) rims(m, env)
+  if (t < TOSS.go) { m.l = RIM_L; m.r = RIM_R } else if (t < TOSS.land - 0.06) { m.l = UP_L; m.r = UP_R } else if (t < TOSS.strap - 0.28) { m.l = PAT_L; m.r = PAT_R }
+  else if (t < TAKES.helmet - 0.1) { m.l = CHIN_L; m.r = CHIN_R } else { m.l = BAR_L; m.r = null }
+  if (once(m, 'hold', TOSS.hold)) { loose(m, env, 'helmet'); m.hat = 'air' }
+  if (once(m, 'toss', TOSS.go)) env.hear('toss', placeOf(m, 'helmet'))
+  if (m.hat === 'air') {
+    // (his head as it is to be when it lands on him)
+    m.p1.set(h.x, h.up + HAT_UP, h.z); m.q1.setFromAxisAngle(UPWARD, h.yaw)
+    if (t < TOSS.go) {
+      const up = 0.035 * seg(t, TOSS.hold, 0.34) + 0.075 * Math.min(1, Math.max(0, (t - 0.38) / (TOSS.go - 0.38))) ** 2, tip = TIPPED * seg(t, TOSS.hold, TOSS.go - 0.04), p = m.bike.part.helmet
+      ACROSS.set(Math.cos(h.yaw), 0, -Math.sin(h.yaw))
+      Q.setFromAxisAngle(ACROSS, -tip)
+      p.quaternion.copy(m.q0).premultiply(Q)
+      p.position.copy(HAT_MID).applyQuaternion(m.q0).add(m.p0).setY(m.p0.y + HAT_MID.y + up).sub(W.copy(HAT_MID).applyQuaternion(p.quaternion))
+    } else {
+      if (once(m, 'gone')) { const p = m.bike.part.helmet; ACROSS.set(Math.cos(h.yaw), 0, -Math.sin(h.yaw)); m.p0.copy(p.position); m.q0.copy(p.quaternion).premultiply(Q.setFromAxisAngle(ACROSS, TIPPED)) }
+      fly(m, Math.min(1, (t - TOSS.go) / (TOSS.land - TOSS.go)), -1, TOSS.over, TIPPED)
+      if (t >= TOSS.land) { hatOn(m, env); m.band = 0; m.hair = 1; env.hear('pok', placeOf(m, 'helmet')) }
+    }
+  } else if (m.hat === 'head') hatOn(m, env, 0.1 * knock(t, TOSS.land, 3.1, 0.3))
+  if (once(m, 'strap', TOSS.strap)) { shows(m.bike, 'strap', true); env.hear('strap', placeOf(m, 'helmet')) }
+  return t >= TAKES.helmet
+}
+
+const upright: Does = (m, env) => {
+  const { him: h, q, t } = m, k = seg(t, 0, 0.36)
+  by(m, mix(AT_HELMET.along, BESIDE.along, k), mix(AT_HELMET.left, BESIDE.left, k))
+  h.yaw = m.at.yaw + FACE + WHEELING * seg(t, 0.55, TAKES.upright)
+  h.lean = 0.04 * seg(t, 0.2, 0.4) + 0.05 * hump(t, 0.36, 0.48, 0.66, 0.84)
+  h.bow = 0.1 * hump(t, 0.1, 0.3, 0.7, 0.9); h.press = 0.07 * hump(t, 0.28, 0.38, 0.4, 0.52); h.look = 0
+  m.l = t > 0.18 ? BAR_L : null; m.r = t > 0.27 ? SEAT : null
+  const up = seg(t, 0.4, 0.72)
+  Object.assign(q, PARKED)
+  q.lean = LEANT * (1 - up) - 0.022 * jolt(t - 0.7, 2.6, 0.3); q.steer = BARS_PARKED * (1 - up)
+  q.stand = 1 - seg(t, 0.62, 0.8)
+  if (once(m, 'up', 0.42)) env.hear('upright', placeOf(m, 'body'))
+  if (once(m, 'stand', 0.76)) env.hear('stand', placeOf(m, 'stand'), 0.7)
+  return t >= TAKES.upright
+}
+
+/** as it's wheeled: his hands and his lean, and its wheels over the curb heard */
+function wheeled(m: Moves, env: RideEnv, effort: number) {
+  const h = m.him
+  by(m, BESIDE.along, BESIDE.left)
+  h.yaw = m.at.yaw + FACE + WHEELING
+  h.lean = 0.04 + 0.05 * effort; h.bow = 0.06; h.press = 0; h.look = 0.25
+  m.l = BAR_L; m.r = SEAT
+  const { sin, cos } = ahead(m), f = env.top(m.at.x + sin * BIKE.base, m.at.z + cos * BIKE.base), r = env.top(m.at.x, m.at.z)
+  bumps(m, env, f, r, 0.5)
+}
+const ahead = (m: Moves) => ({ sin: Math.sin(m.at.yaw), cos: Math.cos(m.at.yaw) })
+/** up a curb's edge or down it, each wheel's once (`f`, `r`: how high the ground is under them) */
+function bumps(m: Moves, env: RideEnv, f: number, r: number, k: number) {
+  if (f > CURB && !m.done.has('curbF')) { m.done.add('curbF'); m.p1.x = m.t; env.hear('bump', placeOf(m, 'wheelF'), k) }
+  if (r > CURB && !m.done.has('curbR')) { m.done.add('curbR'); m.p1.y = m.t; env.hear('bump', placeOf(m, 'wheelR'), k * 0.8) }
+}
+/** higher than this it's the curb under a wheel, not the gravel or the earth; how fast he goes up a curb himself, or down it (units/s) */
+const CURB = -0.43, STEP_UP = 0.55
+
+const push: Does = (m, env, dt) => {
+  const { q, ways: w } = m
+  // (a van on the move there: stood with it till that's by)
+  if (m.roll.s === 0 && m.waited < WAITS.van && env.busy()) { m.waited += dt; m.t = 0; wheeled(m, env, 0); m.him.look = 0.7 * Math.sin(m.waited * 1.3); return false }
+  const s0 = m.roll.s, done = rollTo(m.roll, lengthOf(w.push), RIDE.hand, dt, 1.1, 1.1)
+  follow(w.stand, w.push, m.roll.s, m.at)
+  Object.assign(q, { lean: 0.02, steer: 0.5 * hump(m.roll.s, 0, 0.12, lengthOf(w.push) - 0.12, lengthOf(w.push)), stand: 0, kick: 0, lid: 0, shake: 0 })
+  q.rolled += m.roll.s - s0
+  q.nod = 0.03 * jolt(m.t - (m.done.has('curbF') ? m.p1.x : 1e9), 3.4, 0.4) - 0.03 * jolt(m.t - (m.done.has('curbR') ? m.p1.y : 1e9), 3.4, 0.4)
+  wheeled(m, env, Math.min(1, m.roll.v / RIDE.hand))
+  return done
+}
+
+/** between the ground beside it and its seat, `k` of the way up onto it (0 stood .. 1 sat), in a hop */
+function hopping(m: Moves, env: RideEnv, k: number) {
+  const h = m.him, [x, z] = onBike(m.at, BESIDE.along, BESIDE.left), e = smooth(k), low = env.stands(x, z), [sx, sz] = onBike(m.at, SAT.along, 0)
+  h.sat = k >= 1
+  h.x = mix(x, sx, e); h.z = mix(z, sz, e)
+  h.up = mix(low, rootUp(m, env) + SAT.up, k) + HOP * 4 * k * (1 - k)
+  h.yaw = round(m.at.yaw + FACE + WHEELING, m.at.yaw, e)
+  // (his legs over it as he comes down on the seat)
+  for (const key of ['legL', 'legR'] as const) m.bike.part[key].scale.setScalar(seg(k, 0.5, 0.86))
+}
+/** how high the ground is under its rear wheel */
+const rootUp = (m: Moves, env: RideEnv) => { const { sin, cos } = ahead(m); return wheelUp(env.top, m.at.x, m.at.z, sin, cos) }
+
+const mount: Does = (m, env) => {
+  const { him: h, q, t } = m, k = Math.min(1, Math.max(0, (t - 0.18) / 0.36))
+  Object.assign(q, { lean: 0.02 * (1 - k) + 0.03 * knock(t, 0.54, 2.6, 0.35), steer: 0, stand: 0 })
+  q.nod = -0.02 * knock(t, 0.54, 3, 0.4); q.shake = -0.012 * hump(t, 0.52, 0.58, 0.6, 0.74)
+  hopping(m, env, k)
+  h.lean = 0.05; h.look = 0.25 * (1 - k); h.bow = 0.06
+  h.press = 0.11 * hump(t, 0, 0.14, 0.16, 0.24) - 0.07 * hump(t, 0.2, 0.28, 0.4, 0.54) + 0.12 * knock(t, 0.54, 2.8, 0.34)
+  m.l = BAR_L; m.r = t < 0.26 ? SEAT : t < 0.42 ? null : BAR_R
+  if (once(m, 'land', 0.54)) env.hear('hop', placeOf(m, 'body'))
+  return t >= TAKES.mount
+}
+
+/** sat on it: hands on the grips */
+function riding(m: Moves) { const h = m.him; h.sat = true; h.yaw = m.at.yaw; h.press = 0; m.l = BAR_L; m.r = BAR_R }
+/** its engine ticking over: a shiver */
+const idle = (m: Moves) => (m.engine ? 0.0011 * Math.sin(m.t * 71) : 0)
+
+const start: Does = (m, env) => {
+  const { him: h, q, t } = m
+  riding(m)
+  if (t < 0.34) m.r = LOCK
+  if (once(m, 'key', 0.18)) { putBack(m.bike, 'key'); shows(m.bike, 'key', true); env.hear('key', placeOf(m, 'key')) }
+  const up = KICKS.map((at) => hump(t, at - 0.1, at + 0.06, at + 0.1, at + 0.2)), down = KICKS.map((_, i) => kickAt(t, i))
+  m.bike.part.legR.rotation.x = -0.5 * (up[0] + up[1]) + 0.12 * (down[0] + down[1])
+  Object.assign(q, { lean: 0.02 * (down[0] + down[1]) - 0.012 * (up[0] + up[1]), steer: 0, stand: 0 })
+  q.kick = Math.min(1, down[0] + down[1])
+  q.nod = -0.018 * (down[0] + down[1])
+  h.bow = 0.26 * hump(t, 0, 0.14, 0.26, 0.42) + 0.1 * (down[0] + down[1]); h.lean = 0.04; h.look = -0.18 * (down[0] + down[1])
+  h.press = -0.05 * (up[0] + up[1]) + 0.08 * (down[0] + down[1])
+  KICKS.forEach((at, i) => { if (once(m, `kick${i}`, at + 0.13)) env.hear('kick', placeOf(m, 'kick'), i) })
+  if (once(m, 'catch', CATCHES)) { m.engine = true; shows(m.bike, 'lampHead', true); shows(m.bike, 'lampTail', true); env.hear('catch', placeOf(m, 'body')) }
+  const on = t - CATCHES
+  // (it catches with a jolt; a twist of his wrist)
+  q.shake = m.engine ? 0.013 * jolt(on, 11, 0.4) + idle(m) : 0
+  m.revs = m.engine ? 1 + 2.2 * hump(on, 0.02, 0.12, 0.2, 0.42) + 1.5 * hump(on, 0.44, 0.52, 0.58, 0.76) : 0
+  if (once(m, 'puff1', CATCHES + 0.05) || once(m, 'puff2', CATCHES + 0.24) || once(m, 'puff3', CATCHES + 0.5)) smoke(m, env, 0.085)
+  return t >= TAKES.start
+}
+const smoke = (m: Moves, env: RideEnv, size: number) => env.smoke(m.bike.lean.localToWorld(new THREE.Vector3(-0.085, 0.137, -0.17)), m.at.yaw, size)
+
+/** a look right, a look left, and round to the front: over and over while he's kept there */
+const looks = (t: number) => { const u = t % TAKES.look; return -0.72 * hump(u, 0, 0.16, 0.34, 0.48) + 0.85 * hump(u, 0.46, 0.62, 0.8, 1.0) }
+const look: Does = (m, env, dt) => {
+  riding(m)
+  m.him.look = looks(m.t); m.him.bow = 0; m.him.lean = 0.02
+  Object.assign(m.q, { lean: 0, steer: 0, nod: 0, kick: 0, shake: idle(m) })
+  m.bike.part.legR.rotation.x = 0
+  m.revs = 1
+  if (m.t < TAKES.look) return false
+  m.waited += dt
+  // (off as he's looked, unless there's someone in his way right there, or a van coming)
+  return (env.clear(m, 'ride') > 0.4 && !env.busy()) || m.waited > WAITS.van
+}
+
+/** ridden: how it's held for how fast and how tight it goes */
+function underWay(m: Moves, k: number, s0: number, dt: number) {
+  const { q, him: h, roll } = m, soft = 1 - Math.exp(-dt * 9)
+  riding(m)
+  q.rolled += roll.s - s0
+  q.lean += (leanOf(roll.v, k) - q.lean) * soft
+  q.steer += (steerOf(k) * (roll.v > 0.05 ? 1 : 0.4) - q.steer) * soft
+  q.nod += (nodOf(roll.a) - q.nod) * (1 - Math.exp(-dt * 11))
+  q.stand = 0; q.kick = 0; q.lid = 0
+  q.shake = idle(m) * (1 - Math.min(0.6, roll.v * 0.3)) + 0.0025 * Math.sin(roll.s * 21) * Math.min(1, roll.v)
+  h.lean = 0.03 + 0.05 * Math.min(1, roll.v / RIDE.road) + roll.a * 0.012; h.bow = 0
+  h.look += ((roll.v < 0.08 ? looks(m.waited) : Math.max(-0.5, Math.min(0.5, k * 0.45))) - h.look) * (1 - Math.exp(-dt * 7))
+}
+/** kept waiting on the road for someone, too long: on by them, slowly */
+function onTo(m: Moves, env: RideEnv, way: 'ride' | 'home', end: number, dt: number): [to: number, slow: boolean] {
+  const to = env.clear(m, way)
+  if (to >= end) { if (m.roll.v > 0.1) m.waited = 0; return [end, false] }
+  if (m.roll.v < 0.06) m.waited += dt
+  return m.waited > WAITS.cross ? [end, true] : [Math.max(m.roll.s, to), false]
+}
+
+const ride: Does = (m, env, dt) => {
+  const { ways: w, roll } = m, end = w.gone, [to, slow] = onTo(m, env, 'ride', end, dt), s0 = roll.s
+  // (into second a moment after he's off: the engine drops, its nose with it)
+  if (roll.v > 1.5 && once(m, 'second')) m.p1.x = m.t
+  const shift = m.done.has('second') ? hump(m.t - m.p1.x, 0, 0.05, 0.13, 0.24) : 0
+  rollTo(roll, to, slow ? WAITS.by : RIDE.road, dt, RIDE.up * (1 - 0.8 * shift))
+  const k = follow(w.off, w.ride, roll.s, m.at)
+  underWay(m, k, s0, dt)
+  m.revs = 1 + roll.v * (m.done.has('second') ? 0.75 : 1.35) + Math.max(0, roll.a) * 0.35 - 0.7 * shift
+  if (once(m, 'puff', 0.12) || once(m, 'puffB', 0.34)) smoke(m, env, 0.075)
+  return roll.s >= end - 0.01
+}
+
+const heard: Does = (m, env, dt) => {
+  // (out past the ground's end: his engine coming nearer; a van on the move, or someone on the road there, let by first)
+  follow(m.ways.from, m.ways.home, 0, m.at)
+  riding(m)
+  m.engine = true
+  m.revs = 2.6
+  if (m.t < TAKES.heard) return false
+  m.waited += dt
+  return !env.busy() || m.waited > WAITS.van
+}
+
+const come: Does = (m, env, dt) => {
+  const { ways: w, roll } = m, end = lengthOf(w.home), [to, slow] = onTo(m, env, 'home', end, dt), s0 = roll.s
+  if (once(m, 'in')) roll.v = RIDE.road * 0.85
+  // (as fast as he can still roll in from where he shuts it off, its own weight the only brake)
+  const roll0 = 1.5, off = roll.s >= w.coast, top = off ? RIDE.road : Math.min(RIDE.road, Math.hypot(roll0, Math.sqrt(2 * 1.7 * Math.max(0, w.coast - roll.s))))
+  rollTo(roll, to, slow ? WAITS.by : top, dt, RIDE.up, off ? RIDE.roll : RIDE.brake)
+  const k = follow(w.from, w.home, roll.s, m.at)
+  if (off && m.engine && to >= end) { m.engine = false; shows(m.bike, 'lampHead', false); shows(m.bike, 'lampTail', false); env.hear('off', placeOf(m, 'body')) }
+  underWay(m, k, s0, dt)
+  m.revs = m.engine ? 1 + roll.v * 0.7 + Math.max(0, roll.a) * 0.3 : 0
+  const { sin, cos } = ahead(m)
+  bumps(m, env, env.top(m.at.x + sin * BIKE.base, m.at.z + cos * BIKE.base), -1, 1)
+  if (m.done.has('curbF')) m.q.nod += 0.012 * jolt(m.t - m.p1.x, 3.2, 0.5)
+  return roll.s >= end - 0.004
+}
+
+const off: Does = (m, env, dt) => {
+  const { him: h, q, t } = m, k = 1 - Math.min(1, Math.max(0, (t - 0.44) / 0.36))
+  riding(m)
+  // (its bars held as they came in, then over as it's wheeled; his key out of it)
+  q.steer += (0.05 - q.steer) * (1 - Math.exp(-dt * 8))
+  Object.assign(q, { lean: 0.03 * hump(t, 0.3, 0.44, 0.7, 0.9), nod: 0.02 * jolt(t, 2.4, 0.4), shake: 0 })
+  h.lean = 0.03; h.look = 0; h.bow = 0.2 * hump(t, 0.02, 0.14, 0.24, 0.36)
+  m.r = t < 0.28 ? LOCK : t < 0.46 ? BAR_R : t < 0.66 ? null : SEAT
+  if (once(m, 'key', 0.2)) { shows(m.bike, 'key', false); env.hear('key', placeOf(m, 'key')) }
+  hopping(m, env, k)
+  h.press = 0.09 * hump(t, 0.3, 0.42, 0.44, 0.52) - 0.05 * hump(t, 0.46, 0.54, 0.64, 0.78) + 0.12 * knock(t, 0.8, 2.8, 0.34)
+  if (once(m, 'land', 0.8)) env.hear('hop', V.set(h.x, h.up, h.z).applyMatrix4(env.floor.matrixWorld).clone(), 0.5)
+  return t >= TAKES.off
+}
+
+const swing: Does = (m, env) => {
+  const { him: h, q, t } = m, k = Math.min(1, t / (TAKES.heave - 0.06)), n = (k * 2) % 1
+  m.rear = heave(m.ways, k, m.at)
+  Object.assign(q, { lean: 0.02, nod: 0, stand: 0, shake: 0 })
+  q.steer = mix(0.05, BARS_PARKED, smooth(k))
+  by(m, BESIDE.along, BESIDE.left)
+  h.yaw = m.at.yaw + FACE + WHEELING * (1 - k)
+  // (each: gathered, up with it, set down)
+  h.press = 0.1 * hump(n, 0, 0.18, 0.22, 0.34) - 0.05 * hump(n, 0.24, 0.42, 0.6, 0.8); h.lean = 0.04 + 0.04 * hump(n, 0, 0.2, 0.5, 0.8); h.bow = 0.1; h.look = 0
+  m.l = BAR_L; m.r = SEAT
+  for (const i of [0, 1]) if (once(m, `down${i}`, ((i + 0.84) / 2) * (TAKES.heave - 0.06))) env.hear('heave', placeOf(m, 'wheelR'))
+  return t >= TAKES.heave
+}
+
+const stand: Does = (m, env) => {
+  const { him: h, q, t } = m
+  m.at.x = m.ways.stand.x; m.at.z = m.ways.stand.z; m.at.yaw = m.ways.stand.yaw; m.rear = 0
+  Object.assign(q, PARKED)
+  q.stand = seg(t, 0.02, 0.2)
+  q.lean = LEANT * seg(t, 0.2, 0.44) + 0.02 * jolt(t - 0.42, 3, 0.4)
+  by(m, BESIDE.along, BESIDE.left)
+  h.yaw = m.at.yaw + FACE; h.lean = 0.04 * (1 - seg(t, 0.3, 0.5)); h.bow = 0.14 * hump(t, 0, 0.12, 0.3, 0.5); h.press = 0.04 * hump(t, 0.18, 0.3, 0.36, 0.5); h.look = 0
+  m.l = BAR_L; m.r = t < 0.4 ? SEAT : null
+  if (once(m, 'stand', 0.18)) env.hear('stand', placeOf(m, 'stand'))
+  return t >= TAKES.stand
+}
+
+const doff: Does = (m, env, dt) => {
+  const { him: h, q, t } = m, k = seg(t, 0, 0.36)
+  by(m, mix(BESIDE.along, AT_HELMET.along, k), mix(BESIDE.left, AT_HELMET.left, k))
+  h.yaw = turnOn(h.yaw, m.at.yaw + FACE, dt)
+  h.lean = 0; h.look = 0
+  h.press = 0.05 * hump(t, 0.5, 0.6, 0.62, 0.7) + 0.05 * knock(t, DOFF.land, 2.8, 0.3)
+  h.bow = -0.16 * hump(t, 0.44, 0.56, 0.58, 0.64) + 0.46 * hump(t, 0.6, DOFF.go + 0.02, 0.76, 0.98) + 0.08 * hump(t, 0.98, 1.06, 1.12, 1.24)
+  Object.assign(q, PARKED)
+  q.lean = LEANT + 0.016 * jolt(t - DOFF.hung, 3, 0.5); q.steer = BARS_PARKED + 0.05 * jolt(t - DOFF.hung, 3.4, 0.45)
+  m.l = t < 0.4 ? CHIN_L : t < DOFF.land - 0.1 ? CATCH_L : t < DOFF.hung + 0.03 ? RIM_L : t < DOFF.band[1] ? BAND_L : t < TAKES.doff - 0.06 ? KNOT_L : null
+  m.r = t < 0.4 ? CHIN_R : t < DOFF.land - 0.1 ? CATCH_R : t < DOFF.hung + 0.03 ? RIM_R : t < DOFF.band[1] ? BAND_R : t < TAKES.doff - 0.06 ? KNOT_R : null
+  if (once(m, 'strap', DOFF.strap)) { shows(m.bike, 'strap', false); env.hear('strap', placeOf(m, 'helmet')) }
+  if (once(m, 'go', DOFF.go)) {
+    rims(m, env)
+    env.o.updateWorldMatrix(true, true)
+    loose(m, env, 'helmet')
+    m.hat = 'air'
+    env.hear('hair', placeOf(m, 'helmet'))
+  }
+  if (m.hat === 'air') {
+    hungAt(m, env, m.p1, m.q1)
+    const low = seg(t, DOFF.land, DOFF.hung), y = m.p1.y
+    m.p1.y += 0.055 * (1 - low)
+    fly(m, Math.min(1, (t - DOFF.go) / (DOFF.land - DOFF.go)), 1, DOFF.over)
+    m.p1.y = y
+    if (t >= DOFF.hung) { putBack(m.bike, 'helmet'); m.bike.part.helmet.scale.setScalar(1); m.hat = 'mirror'; env.hear('pok', placeOf(m, 'helmet'), 0.6) }
+  }
+  // (his hair flat from it, up again with a bounce; and his headband down over it, a little loose, settled)
+  const out = t - DOFF.go, [b0, b1] = DOFF.band
+  m.hair = t >= b1 ? 0 : 1 - (out < 0 ? 0 : 0.26 * Math.exp(-out * 5) * Math.cos(out * 21))
+  if (t > b0) m.hair *= 1 - 0.07 * seg(t, b0, b1)
+  m.band = t < b0 ? 0 : 1
+  m.bandUp = t < b0 ? 0 : 1 - seg(t, b0, b1)
+  if (t >= b1) m.hair = 0
+  return t >= TAKES.doff
+}
+
+const lid: Does = (m, env) => {
+  const { him: h, q, t } = m, k = seg(t, 0, 0.6), back = seg(t, 0.84, 1.1)
+  // (along beside it to its box, out round the helmet on its mirror)
+  const a = mix(mix(AT_HELMET.along, 0, k), mix(0, AT_BOX.along, k), k), l = mix(mix(AT_HELMET.left, 0.74, k), mix(0.74, AT_BOX.left, k), k)
+  by(m, mix(a, AT_LIFT.along, back), mix(l, AT_LIFT.left, back))
+  h.yaw = m.at.yaw + FACE - 0.7 * hump(t, 0, 0.24, 0.34, 0.62)
+  h.lean = 0.04 * hump(t, 0.5, 0.64, 0.74, 0.84); h.bow = 0.16 * hump(t, 0.4, 0.55, 0.72, 0.84) - 0.12 * hump(t, 0.8, 0.9, 0.98, 1.1); h.press = 0; h.look = 0
+  m.l = null; m.r = t > 0.48 && t < 0.86 ? LID_R : null
+  Object.assign(q, PARKED)
+  // (its corner up in his hand, then flipped right over by itself)
+  q.lid = 0.48 * seg(t, 0.68, 0.9) + 0.52 * seg(t, 0.86, 1.0) + 0.07 * jolt(t - 0.98, 3.2, 0.3)
+  if (once(m, 'in')) { putBack(m.bike, 'crate'); shows(m.bike, 'crate', true); shows(m.bike, 'crateLid', true); m.crate = 'box' }
+  if (once(m, 'open', 0.66)) env.hear('open', placeOf(m, 'lid'))
+  return t >= TAKES.lid
+}
+
+const lift: Does = (m, env) => {
+  const { him: h, q, t } = m, p = m.bike.part.crate
+  by(m, AT_LIFT.along, AT_LIFT.left)
+  h.yaw = m.at.yaw + FACE
+  h.lean = 0.06 * hump(t, 0, 0.2, 0.3, 0.5) - 0.05 * hump(t, 0.4, 0.55, 0.7, 0.95); h.bow = 0.22 * hump(t, 0, 0.16, 0.3, 0.44) - 0.18 * hump(t, 0.34, 0.46, 0.62, 0.8)
+  h.press = 0.07 * hump(t, 0.1, 0.24, 0.28, 0.4) + 0.04 * knock(t, 0.9, 2.6, 0.3); h.look = 0
+  m.l = t < 0.58 ? BOX_L : END_L; m.r = t < 0.72 ? BOX_R : END_R
+  Object.assign(q, PARKED)
+  q.lid = 1; q.lean = LEANT - 0.014 * jolt(t - 0.34, 2.8, 0.5)
+  if (once(m, 'hold', 0.28)) { loose(m, env, 'crate'); m.crate = 'arms'; env.hear('crate', placeOf(m, 'crate'), 0.6) }
+  if (m.crate === 'arms') {
+    // (up over the box's side, and in to his chest as it's turned, its long side across him)
+    inArms(h, C1, Q2)
+    const up = seg(t, 0.28, 0.54), over = seg(t, 0.46, 0.86), rise = m.p0.y + 0.15 * up
+    p.position.set(mix(m.p0.x, C1.x, over), mix(rise, C1.y, seg(t, 0.56, 0.9)), mix(m.p0.z, C1.z, over))
+    p.quaternion.slerpQuaternions(m.q0, Q2, seg(t, 0.5, 0.86))
+  }
+  return t >= TAKES.lift
+}
+/** where the box of fish is in his arms (the floor's frame): its long side across him, its label out */
+function inArms(h: Him, p: THREE.Vector3, q: THREE.Quaternion) {
+  p.set(h.x + Math.sin(h.yaw) * IN_ARMS.ahead, h.up + IN_ARMS.up, h.z + Math.cos(h.yaw) * IN_ARMS.ahead)
+  q.setFromAxisAngle(UPWARD, h.yaw)
+}
+/** in his arms for good: carried by his figure */
+export function hugs(m: Moves, env: RideEnv) {
+  const p = m.bike.part.crate
+  if (p.parent !== env.o) env.o.add(p)
+  p.scale.setScalar(1 / env.size)
+  p.position.set(0, IN_ARMS.up / env.size, IN_ARMS.ahead / env.size)
+  p.quaternion.identity()
+  m.crate = 'arms'
+}
+
+const shut: Does = (m, env) => {
+  const { him: h, q, t } = m
+  by(m, AT_LIFT.along, AT_LIFT.left)
+  h.yaw = m.at.yaw + FACE
+  h.lean = 0.05 * hump(t, 0, 0.16, 0.3, 0.46); h.bow = 0; h.press = 0.03 * hump(t, 0.2, 0.34, 0.36, 0.5); h.look = 0.3 * hump(t, 0, 0.14, 0.36, 0.5)
+  hugs(m, env)
+  // (his left hand over to its edge, pulled over and let fall)
+  m.l = t < 0.3 ? LID_L : END_L; m.r = t < 0.44 ? HUG_R : END_R
+  Object.assign(q, PARKED)
+  q.lid = 1 - 0.42 * seg(t, 0.18, 0.3) - 0.58 * Math.min(1, Math.max(0, (t - 0.28) / 0.12)) ** 2 + 0.05 * Math.max(0, jolt(t - 0.4, 4, 0.2))
+  if (once(m, 'shut', 0.4)) env.hear('shut', placeOf(m, 'lid'))
+  return t >= TAKES.shut
+}
+
+const DOES: Partial<Record<RideStep, Does>> = { helmet, upright, push, mount, start, look, ride, heard, come, off, heave: swing, stand, doff, lid, lift, shut }
+/** which steps are at the scooter (the rest he's walking, or away) */
+export const atIt = (s: RideStep) => s in DOES
+/** which have it off its stand, held up by him or ridden */
+const OUT_WITH_IT: ReadonlySet<RideStep> = new Set(['upright', 'push', 'mount', 'start', 'look', 'ride', 'heard', 'come', 'off', 'heave', 'stand'])
+export const hasIt = (s: RideStep) => OUT_WITH_IT.has(s)
+
+/** a frame of it: on by `dt` s at what he's at, the scooter and he put where that has them; the step after it, once it's done */
+export function moveOn(m: Moves, env: RideEnv, dt: number): RideStep | null {
+  const does = DOES[m.step]
+  if (!does) return null
+  m.t += dt
+  const h = m.him, done = does(m, env, dt)
+  // (up a curb and down it no quicker than a step takes)
+  if (!h.sat && m.step !== 'mount' && m.step !== 'off') h.up += Math.max(-STEP_UP * dt, Math.min(STEP_UP * dt, env.stands(h.x, h.z) - h.up))
+  placeBike(m, env)
+  placeHim(m, env)
+  return done ? nextOf(m.step) : null
+}
+/** the scooter where it is, its wheels on the ground under each */
+export function placeBike(m: Moves, env: RideEnv) {
+  const { bike, at } = m, { sin, cos } = ahead(m)
+  env.floor.updateWorldMatrix(true, false); env.stand.updateWorldMatrix(true, false)
+  env.stand.worldToLocal(env.floor.localToWorld(V.set(at.x, 0, at.z)))
+  bike.root.position.set(V.x, 0, V.z)
+  bike.root.rotation.set(0, at.yaw - m.ways.stand.yaw, 0)
+  const rear = wheelUp(env.top, at.x, at.z, sin, cos) + m.rear, front = wheelUp(env.top, at.x + sin * BIKE.base, at.z + cos * BIKE.base, sin, cos)
+  hold(bike, m.q, rear + V.y, front + V.y)
+  bike.root.updateWorldMatrix(true, true)
+}
+/** and he, on it or beside it */
+export function placeHim(m: Moves, env: RideEnv) {
+  const { o, par } = env, h = m.him, s = env.size
+  par.updateWorldMatrix(true, false)
+  if (h.sat) {
+    const [x, z] = onBike(m.at, SAT.along, 0)
+    h.x = x; h.z = z
+    par.worldToLocal(m.bike.lean.localToWorld(o.position.set(0, SAT.up, SAT.along)))
+    o.quaternion.copy(par.getWorldQuaternion(Q).invert()).multiply(m.bike.lean.getWorldQuaternion(Q2))
+  } else {
+    par.worldToLocal(env.floor.localToWorld(o.position.set(h.x, h.up, h.z)))
+    o.rotation.set(0, h.yaw, 0)
+  }
+  o.scale.set(s * (1 + h.press * 0.6), s * (1 - h.press), s * (1 + h.press * 0.6))
+  o.updateWorldMatrix(false, false)
+}
+
+// ---- his hands
+/** where a place to hold is, in the world */
+export function gripAt(m: Moves, env: RideEnv, g: Grip, out: THREE.Vector3): THREE.Vector3 {
+  const { part, lean } = m.bike
+  switch (g.on) {
+    case 'bike': return lean.localToWorld(out.set(g.x, g.y, g.z))
+    case 'bars': case 'lid': {
+      const p = part[g.on === 'bars' ? 'fork' : 'lid']
+      return p.localToWorld(out.set(g.x, g.y, g.z).sub(p.position))
+    }
+    case 'helmet': case 'crate': part[g.on].updateWorldMatrix(true, false); return part[g.on].localToWorld(out.set(g.x, g.y, g.z))
+    case 'him': {
+      // (leant over about his feet, as he is)
+      const a = m.him.lean, s = env.size
+      return env.o.localToWorld(out.set(g.x / s, (g.y * Math.cos(a) - g.z * Math.sin(a)) / s, (g.z * Math.cos(a) + g.y * Math.sin(a)) / s))
+    }
+  }
+}
+/** where each hand is now (the world's; null: let hang): there as what it holds goes, over from the last thing it held in a moment. `side` 0 his left, 1 his right */
+export function handAt(m: Moves, env: RideEnv, side: 0 | 1, dt: number): THREE.Vector3 | null {
+  const g = side ? m.r : m.l, h = m.hands[side]
+  if (!g) { h.grip = null; return null }
+  if (g !== h.grip) {
+    if (h.grip) { env.o.worldToLocal(h.from.copy(h.at)); h.k = 0 } else h.k = 1
+    h.grip = g
+  }
+  h.k = Math.min(1, h.k + dt / HAND_S)
+  gripAt(m, env, g, W)
+  if (h.k < 1) env.o.localToWorld(h.at.copy(h.from)).lerp(W, smooth(h.k)); else h.at.copy(W)
+  return h.at
+}
+
+/** taken up at the start of a step without those before it (the time skipped, the page loaded again): all of it as it would be there */
+export function setUp(m: Moves, env: RideEnv, step: RideStep) {
+  const { bike, ways: w, him: h, q } = m, part = bike.part, riding = step === 'heard'
+  goOn(m, step)
+  Object.assign(q, PARKED)
+  for (const key of ['helmet', 'strap', 'key', 'crate', 'crateLid'] as const) { putBack(bike, key); part[key].scale.setScalar(1) }
+  for (const key of ['strap', 'crate', 'crateLid', 'lampHead', 'lampTail', 'key', 'legL', 'legR'] as const) shows(bike, key, false)
+  part.legR.rotation.x = 0
+  m.hat = 'mirror'; m.band = 1; m.hair = 0; m.bandUp = 0; m.crate = 'none'; m.rear = 0; m.engine = false; m.revs = 0
+  m.l = m.r = null; m.hands[0].grip = m.hands[1].grip = null
+  Object.assign(m.at, w.stand)
+  Object.assign(h, { lean: 0, bow: 0, look: 0, press: 0, sat: false, yaw: w.stand.yaw + FACE })
+  if (riding || step === 'doff') { hatOn(m, env); shows(bike, 'strap', true); m.band = 0; m.hair = 1 }
+  if (riding) {
+    Object.assign(m.at, w.from)
+    Object.assign(q, { lean: 0, steer: 0, stand: 0 })
+    for (const key of ['lampHead', 'lampTail', 'key', 'legL', 'legR'] as const) shows(bike, key, true)
+    m.engine = true; h.sat = true
+  } else { const [x, z] = onBike(w.stand, BESIDE.along, BESIDE.left); h.x = x; h.z = z; h.up = env.stands(x, z) }
+}
+/** all of it back on the scooter as it stands parked: nothing of his on it, nothing of it with him */
+export function putAway(bike: Scooter) {
+  for (const key of ['helmet', 'strap', 'key', 'crate', 'crateLid'] as const) { putBack(bike, key); bike.part[key].scale.setScalar(1) }
+  for (const key of ['strap', 'crate', 'crateLid', 'lampHead', 'lampTail', 'key', 'legL', 'legR'] as const) shows(bike, key, false)
+  bike.part.legR.rotation.x = 0
+  bike.root.position.set(0, 0, 0); bike.root.rotation.set(0, 0, 0)
+  hold(bike, PARKED, 0, 0)
+}

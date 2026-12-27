@@ -9,6 +9,7 @@
 // road to the right, got on, and off to that end. In: from that end again along the shop's side of the road, leant in to the kerb so the front wheel's up on the gravel at its place, and,
 // got off, its tail swung round after it by hand in two heaves, as anyone parks one here.
 import type { Rect } from '@/game/world/groundLayout'
+import type { TripPhase } from './marketTrip'
 import { smooth } from './vanRun'
 
 /** the model's own measures (blender/scooter.py): its wheels, from axle to axle, how far it reaches before its rear axle and behind it (`low`: up to a cat's height only, 0.3), half as wide as
@@ -146,22 +147,53 @@ export function wheelUp(top: (x: number, z: number) => number, x: number, z: num
 }
 
 // ---- him with it (its own frame)
-/** where he stands to wheel it, and to its box; sat on it (his round bottom in the seat: so high his own ground is) */
-export const BESIDE = { along: 0.2, left: 0.42 } as const
-export const AT_BOX = { along: -0.24, left: 0.45 } as const
+/** where he stands to wheel it, and to its box (a little further back once its lid's up, his head clear of it); for the helmet on its mirror, his face clear of that (walked up to it as far as
+ * `from`, a half step short of there); sat on it (his round bottom in the seat: so high his own ground is) */
+export const BESIDE = { along: 0.1, left: 0.42 } as const
+export const AT_BOX = { along: -0.24, left: 0.5 } as const
+export const AT_LIFT = { along: -0.33, left: 0.5 } as const
+export const AT_HELMET = { along: 0.385, left: 0.69, from: 0.75 } as const
 export const SAT = { along: 0.1, up: 0.3 } as const
 /** where his hands are on it: its near grip (and either grip as he rides: `left` mirrored) and the seat's near edge, to wheel it; the helmet's rim on its mirror; its box's lid's hind corner; its lock */
 export const HOLDS = {
   grip: { along: 0.39, left: 0.155, up: 0.607 }, seat: { along: 0.02, left: 0.075, up: 0.372 }, lid: { along: -0.335, left: 0.165, up: 0.605 }, key: { along: 0.395, left: -0.036, up: 0.61 },
 } as const
 
-// ---- what he does, one thing after another, and how long each takes (s; wheeling and riding as far as they go: RIDE)
-export const OUT_S = { helmet: 1.5, upright: 0.7, mount: 0.7, key: 0.45, kick: 0.46, catch: 0.55, look: 1.0 } as const
-/** the kicks it takes to start it: the first one never does */
-export const KICKS = 2
-export const HOME_S = { settle: 0.25, off: 0.6, heave: 1.15, stand: 0.55, helmet: 1.5, lid: 0.55, lift: 0.95, shut: 0.5 } as const
-/** he waits for whoever's in his way so long (s), then comes on by, slowly */
-export const WAITS = { cross: 9, road: 12, van: 14 } as const
+// ---- what he does, one thing after another
+/** every step of it in its order, and which part of the trip it's in (game/stock/marketTrip): its key off the ring by the till, out to it, his helmet on, wheeled to the road, got on, started, a
+ * look either way, off; at the market; heard coming, ridden in, got off, its tail swung round, stood; his helmet off, its box opened, the fish lifted out and the box shut, in with it, the key
+ * hung back, the fish put down, and back to his place */
+const STEPS = [
+  ['till', 'leaving'], ['key', 'leaving'], ['out', 'leaving'], ['helmet', 'leaving'], ['upright', 'leaving'], ['push', 'leaving'], ['mount', 'leaving'], ['start', 'leaving'], ['look', 'leaving'], ['ride', 'leaving'],
+  ['away', 'away'],
+  ['heard', 'coming'], ['come', 'coming'], ['off', 'coming'], ['heave', 'coming'], ['stand', 'coming'],
+  ['doff', 'unloading'], ['lid', 'unloading'], ['lift', 'unloading'], ['shut', 'unloading'], ['in', 'unloading'], ['hang', 'unloading'], ['carry', 'unloading'], ['down', 'unloading'],
+  ['back', 'home'],
+] as const satisfies readonly (readonly [string, TripPhase])[]
+export type RideStep = (typeof STEPS)[number][0]
+const placeOf = (s: RideStep) => STEPS.findIndex(([x]) => x === s)
+export const partOf = (s: RideStep): TripPhase => STEPS[placeOf(s)][1]
+/** the step after it; null: done */
+export const nextOf = (s: RideStep): RideStep | null => STEPS[placeOf(s) + 1]?.[0] ?? null
+/** where he's taken up on it again in a part of the trip come to without him (the time skipped over, the page loaded again): from the start of it; null: he's at home */
+export const landsOn = (p: TripPhase): RideStep | null => (p === 'home' ? null : STEPS.find(([, x]) => x === p)![0])
+/** how long each takes (s; walking, wheeling and riding as far as they go). It's kicked twice to start it: the first never does. Its engine `catches` so far into that */
+export const TAKES = {
+  key: 0.95, helmet: 1.6, upright: 0.9, mount: 0.78, start: 1.95, look: 1.05, heard: 1.1, off: 1.05, heave: 1.25, stand: 0.6, doff: 1.65, lid: 1.15, lift: 1.0, shut: 0.55, hang: 0.85, down: 1.5,
+} as const
+export const KICKS = [0.5, 0.96] as const, CATCHES = KICKS[1] + 0.2
+/** he waits for whoever's in his way so long (s), then comes on by, slowly (`by`: so fast) */
+export const WAITS = { cross: 9, road: 12, van: 14, by: 0.6 } as const
+
+/** his helmet, tossed from the mirror up over and onto his head, and off it again onto the mirror (his short arms don't go up over his head): when he has hold of it, lets it go, it lands and his
+ * strap's done up; undone, off his head, caught, hung (s into each); how high its middle goes over where it's let go and where it's caught, the higher of the two */
+export const TOSS = { hold: 0.24, go: 0.48, land: 0.88, strap: 1.32, over: 0.23 } as const
+export const DOFF = { strap: 0.38, go: 0.66, land: 0.98, hung: 1.12, band: [1.2, 1.45], over: 0.2 } as const
+/** thrown from `from` high to `to` high, `k` of the way through the air: how high it is (its fall as anything's; `over` the higher of the two at the top of it) */
+export function thrown(from: number, to: number, over: number, k: number): number {
+  const top = Math.max(from, to) + over, a = Math.sqrt(top - from), b = Math.sqrt(top - to), at = (a + b) * Math.min(1, Math.max(0, k)) - a
+  return top - at * at
+}
 
 /** a small see-saw that dies away: `t` s after a jolt (the engine catching, the stand taking its weight), `hz` a second, gone in about `s` */
 export const jolt = (t: number, hz: number, s: number) => (t < 0 || t > s * 3 ? 0 : Math.exp((-3 * t) / s) * Math.sin(2 * Math.PI * hz * t))

@@ -58,6 +58,7 @@ export type Scooter = { root: THREE.Group; lean: THREE.Group; part: Record<Scoot
 /** each part's place on what carries it as it's made (where it's put back to) */
 type Home = { on: THREE.Object3D; at: THREE.Vector3; turn: THREE.Quaternion }
 const HOMES = new WeakMap<THREE.Object3D, Home>()
+export const homeOf = (s: Scooter, key: ScooterPart) => HOMES.get(s.part[key])!
 /** a part put back where it belongs (the helmet over its mirror, the box of fish in its box) */
 export function putBack(s: Scooter, key: ScooterPart) {
   const p = s.part[key], h = HOMES.get(p)

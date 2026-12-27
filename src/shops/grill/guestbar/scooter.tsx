@@ -1,6 +1,7 @@
 // (item 2032, the owner's 「然後這邊新增一台摩托車(紅框)，好天氣時，老闆會騎著機車外出採買生鮮食」) The owner's scooter, parked on the gravel beside the menu board: a piece of the shop's like any
 // other (moved in the developer mode, where it's always there to be seen), wet in the rain, gone round by those who walk by outside; pointed at, it says whether he'd go to the market today, and
-// a click is the market's (scooterNow's `click`). While he's out on it its place is empty but for the marks of its tyres, and says when he's back.
+// a click is the market's (scooterNow's `click`). While he's out on it its place is empty but for the marks of its tyres, and says when he's back; while he has it in hand before the shop,
+// guestbar/marketRide moves it.
 import { useGLTF } from '@react-three/drei'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { memo, useEffect, useMemo, useRef } from 'react'
@@ -18,9 +19,11 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { langNow } from '@/shops/grill/staff/Boss'
 import { MARKET } from '@/shops/grill/stock/marketNow'
 import { GRAVEL_Y } from './fixedSizes'
+import { dropMarketRide } from './marketRide'
+import { putAway } from './rideMoves'
 import { besideIt, SCOOTER } from './scooterNow'
 import { tyreMarks } from './scooterMarks'
-import { hold, PARKED, scooterModel, SCOOTER_URL } from './scooterModel'
+import { scooterModel, SCOOTER_URL } from './scooterModel'
 import { RAIN_NOW } from './shopFront'
 import { layRoad } from './vanModel'
 import { barToFloor, YARD_PLACE } from './yardPlace'
@@ -31,6 +34,8 @@ useGLTF.preload(SCOOTER_URL)
 const LIT = { glowK: 0.3 }
 /** how it stands, turned (its nose to the shop's far end); the bed's curb's near side, short of its street side by so much; how long the marks in the gravel take to be smoothed over (s) */
 const TURNED = -Math.PI / 2, CURB_W = 0.05, SMOOTHED = 2.5
+/** the shop's front (the floor's z): this far in from it, all of it's between who's listening in there and the street */
+const FRONT = 3.9, INSIDE = 1.4
 /** where the pointer finds it: all of its place, a little to spare (its own frame: its middle to its left and along it, how wide, how high, how long); empty, only the ground of it */
 const PLACE = { left: (STOOD.left[0] + STOOD.left[1]) / 2, along: (STOOD.along[0] + STOOD.along[1]) / 2, w: STOOD.left[1] - STOOD.left[0] + 0.03, h: 0.8, l: STOOD.along[1] - STOOD.along[0] + 0.03, bare: 0.2 } as const
 /** the minutes he takes from turning for home till he's at the door, for the time it says he's back */
@@ -44,7 +49,7 @@ export const OwnerScooter = memo(function OwnerScooter() {
   const gltf = useGLTF(SCOOTER_URL) as unknown as { scene: THREE.Group }
   const bike = useMemo(() => scooterModel(gltf.scene), [gltf]), marks = useMemo(() => tyreMarks(), []), door = useMemo(doorPlace, [])
   const floor = useRef<THREE.Group>(null), stand = useRef<THREE.Group>(null), hit = useRef<THREE.Group>(null)
-  const now = useRef({ road: false, looked: -1e9, told: 0, marks: 0 })
+  const now = useRef({ road: false, looked: -1e9, told: 0, marks: 0, wall: 0, wallAt: -1e9, editing: false })
   /** pointed at: what the pointer went over, for its glow to go with it as he takes it out */
   const pointed = useRef<{ nativeEvent: Event; eventObject?: THREE.Object3D } | null>(null)
 
@@ -83,27 +88,33 @@ export const OwnerScooter = memo(function OwnerScooter() {
     const at: Pose = { x: V.x, z: V.z, yaw: Math.atan2(W.x - V.x, W.z - V.z) }
     return waysOf(at, park.road - ROAD_FROM, [ground[0], ground[2]], door.lane)
   }
+  const lay = () => { const w = waysNow(); if (w) marks.lay(w, YARD_PLACE.park!.road - ROAD_FROM - CURB_W) }
   useEffect(() => {
+    SCOOTER.own = { bike, floor: floor.current!, stand: stand.current!, marks, door: door.lane, ways: waysNow, lay, wall: () => now.current.wall }
     if (import.meta.env.DEV) Object.assign(window, { __scooter: { bike, now: SCOOTER, marks, ways: waysNow, floor, stand } })
-    return () => { leave(); SCOOTER.stood = false; SCOOTER.at = SCOOTER.on = null; SCOOTER.by.length = 0 }
+    return () => { leave(); dropMarketRide(); SCOOTER.own = null; SCOOTER.stood = false; SCOOTER.at = SCOOTER.on = null; SCOOTER.by.length = 0 }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bike])
 
-  useFrame((_, dt) => {
+  useFrame(({ camera }, dt) => {
     const f = floor.current, st = stand.current, n = now.current, ms = performance.now(), g = YARD_PLACE.ground
     if (!f || !st) return
     // (what of it's past the ground's ends isn't drawn, as the suppliers' truck isn't: where they are, said once)
     if (!n.road && g) { layRoad(f, g[0], g[2]); n.road = true }
-    const editing = getEdit().on, home = MARKET.trip.phase === 'home' || MARKET.trip.phase === 'unloading', here = editing || home
+    if (ms - n.wallAt > 300) { n.wallAt = ms; n.wall = Math.min(1, Math.max(0, (FRONT - f.worldToLocal(V.copy(camera.position)).z) / INSIDE)) }
+    // (nobody's out on it in the developer mode: stood there, to be moved; after it, he's taken up from the start of whatever part of it he's at)
+    const editing = getEdit().on
+    if (editing && !n.editing) { dropMarketRide(); putAway(bike) }
+    n.editing = editing
+    // (in his hands: where it is and how it's held is marketRide's)
+    const { phase } = MARKET.trip, had = !!SCOOTER.at, home = !had && phase !== 'away' && phase !== 'coming', here = editing || home
     if (SCOOTER.stood !== home) {
       SCOOTER.stood = home
       n.looked = -1e9
-      if (!home) { const w = waysNow(); if (w) { marks.lay(w, YARD_PLACE.park!.road - ROAD_FROM - CURB_W); marks.upTo(Infinity) } }
+      // (gone with nobody there to see him go: its marks all there at once)
+      if (!home && !had) { lay(); marks.upTo(Infinity) }
     }
-    if (bike.root.visible !== here) {
-      bike.root.visible = here
-      if (here) { bike.root.position.set(0, 0, 0); bike.root.rotation.set(0, 0, 0); hold(bike, PARKED, 0, 0) }
-    }
+    if (!had && bike.root.visible !== here) { bike.root.visible = here; if (here) putAway(bike) }
     bike.wet.visible = here
     // (the developer mode picks it by its own shape, the game by its place)
     bike.wet.raycast = editing ? THREE.Mesh.prototype.raycast : NO_RAY

@@ -5,9 +5,10 @@ import { groundTop } from '@/game/world/doorGround'
 import { parking } from '@/game/world/yard'
 import { KEEPS, PACE, roadOf, TRUCK } from '@/game/stock/vanRun'
 import {
-  AT_BOX, BESIDE, BIKE, CROSS, HEAVED, HEAVES, HOLDS, OUTLINE, RIDE, SAT, STAND_AT, STOOD, TURN, follow, heave, leanOf, lengthOf, newPose, nodOf, onBike, rollTo, standIn, steerOf, waysOf, wheelUp,
-  type Pose, type Roll, type Ways,
+  AT_BOX, AT_HELMET, AT_LIFT, BESIDE, BIKE, CATCHES, CROSS, DOFF, HEAVED, HEAVES, HOLDS, KICKS, OUTLINE, RIDE, SAT, STAND_AT, STOOD, TAKES, TOSS, TURN, WAITS, follow, heave, landsOn, leanOf, lengthOf,
+  newPose, nextOf, nodOf, onBike, partOf, rollTo, standIn, steerOf, thrown, waysOf, wheelUp, type Pose, type RideStep, type Roll, type Ways,
 } from '@/game/stock/scooterRide'
+import { PHASES } from '@/game/stock/marketTrip'
 
 // (as the shop's front lies in the room floor's frame: tests/e2e/_2032pos.mjs)
 const FRONT = 3.9164, CURB = 4.7964, ENDS = [-5, 2.9] as const, DOOR = 1.3014
@@ -176,7 +177,7 @@ feature('門口的機車：停著、牽出去、騎回來（第 2032 項）', ()
     and('他不會站進車裡，也不會站到緣石外的車道上', (w) => {
       const v = ways()
       w.v = v
-      for (const spot of [BESIDE, AT_BOX]) {
+      for (const spot of [BESIDE, AT_BOX, AT_LIFT, AT_HELMET]) {
         const [, z] = onBike(v.stand, spot.along, spot.left)
         expect(z).toBeLessThan(PARK.truck[1] - 0.2)
         const hits = OUTLINE.filter(([a, b]) => spot.along > a - 0.1 && spot.along < b + 0.1).map(([, , h]) => spot.left - h)
@@ -204,6 +205,54 @@ feature('門口的機車：停著、牽出去、騎回來（第 2032 項）', ()
       const run = (len: number, top_: number) => { const r: Roll = { s: 0, v: 0, a: 0 }; let t = 0; while (!rollTo(r, len, top_, 1 / 60) && t < 60) t += 1 / 60; return t }
       expect(run(lengthOf(w.w.push), RIDE.hand) + run(w.w.gone, RIDE.road)).toBeLessThan(8)
       expect(run(lengthOf(w.w.home), RIDE.road)).toBeLessThan(8)
+    })
+  })
+
+  scenario('一步接一步：拿鑰匙、戴安全帽、牽車、發動、騎走；回來停好、抱魚箱進門、掛鑰匙', ({ given, then, and }) => {
+    const inOrder = () => { const all: RideStep[] = ['till']; for (let s = nextOf('till'); s; s = nextOf(s)) all.push(s); return all }
+    given('從離開爐台那一步數起', (w) => { w.all = inOrder() })
+    then('每一步剛好一次，最後回到爐台', (w) => {
+      expect(new Set(w.all).size).toBe(w.all.length)
+      expect(w.all[w.all.length - 1]).toBe('back')
+      const at = (s: RideStep) => w.all.indexOf(s)
+      for (const [a, b] of [['key', 'out'], ['helmet', 'push'], ['mount', 'start'], ['start', 'ride'], ['come', 'off'], ['stand', 'doff'], ['lid', 'lift'], ['lift', 'shut'], ['shut', 'in'], ['hang', 'down']] as const) expect(at(a)).toBeLessThan(at(b))
+    })
+    and('跟市集那趟的階段對得上：出門、不在、回來、搬進來、到家', (w) => {
+      const parts = (w.all as RideStep[]).map(partOf).filter((p, i, a) => p !== a[i - 1])
+      expect(parts).toEqual(['leaving', 'away', 'coming', 'unloading', 'home'])
+    })
+    and('跳過時間或重新整理，從那個階段的開頭接著做；已經到家就不用做', () => {
+      expect(PHASES.map(landsOn)).toEqual([null, 'till', 'away', 'heard', 'doff'])
+    })
+    and('在車旁邊做的事不拖：出門到看左右不到九秒，回來下車到抱起魚箱不到八秒', () => {
+      const sum = (steps: readonly (keyof typeof TAKES)[]) => steps.reduce((n, s) => n + TAKES[s], 0)
+      expect(sum(['helmet', 'upright', 'mount', 'start', 'look']) + (TURN.out * TURN.round) / RIDE.hand).toBeLessThan(9)
+      expect(sum(['off', 'heave', 'stand', 'doff', 'lid', 'lift', 'shut'])).toBeLessThan(8)
+    })
+    and('被擋住時等一下就慢慢過去，不會卡住', () => {
+      for (const s of [WAITS.cross, WAITS.van]) expect(s).toBeLessThan(20)
+      expect(WAITS.by).toBeGreaterThan(0)
+      expect(WAITS.by).toBeLessThan(RIDE.road / 2)
+    })
+  })
+
+  scenario('踩兩下才發動；安全帽拋起來剛好落在頭上，脫下來拋回後照鏡', ({ given, then, and }) => {
+    given('短手舉不過頭：安全帽用拋的', () => {})
+    then('第一下沒著，第二下踩完才著，著了還催兩下油門才走', () => {
+      expect(KICKS.length).toBe(2)
+      expect(CATCHES).toBeGreaterThan(KICKS[1])
+      expect(TAKES.start - CATCHES).toBeGreaterThan(0.6)
+    })
+    and('拋上去：從手上出發，先飛過頭頂再落下，落點就是頭的高度', () => {
+      expect(thrown(0.7, 0.8, TOSS.over, 0)).toBeCloseTo(0.7, 9)
+      expect(thrown(0.7, 0.8, TOSS.over, 1)).toBeCloseTo(0.8, 9)
+      const most = Math.max(...Array.from({ length: 101 }, (_, i) => thrown(0.7, 0.8, TOSS.over, i / 100)))
+      expect(most).toBeCloseTo(0.8 + TOSS.over, 2)
+      expect(thrown(0.7, 0.8, TOSS.over, 0.95)).toBeGreaterThan(0.8)
+    })
+    and('先抓住、拋出、落在頭上、才扣帶子；脫的時候先解帶子', () => {
+      const up = [0, TOSS.hold, TOSS.go, TOSS.land, TOSS.strap, TAKES.helmet], off = [0, DOFF.strap, DOFF.go, DOFF.land, DOFF.hung, ...DOFF.band, TAKES.doff]
+      for (const a of [up, off]) for (let i = 1; i < a.length; i++) expect(a[i]).toBeGreaterThan(a[i - 1])
     })
   })
 
