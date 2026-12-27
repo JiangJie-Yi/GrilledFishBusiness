@@ -247,9 +247,9 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
         <RoofRain />
         {/* (item 1368, the owner's 「紅色圈裝一台監視器，黃色裝一盞照明燈，照往垃圾桶的區域」: on the shop front, each its own piece, going with it as
             its lanterns do: the security camera under the eave's right end (his red circle), the floodlight on its top at its left end, the
-            nearest of it to the bins, throwing the light on them (frontWatch.tsx)) */}
+            nearest of it to where the bins were (item 1976: in the yard behind now, under the street lamp there), lighting the gravel (frontWatch.tsx)) */}
         <Movable id="doorcam" label="監視器"><DoorCam /></Movable>
-        <Movable id="binflood" label="垃圾區照明燈"><BinFlood /></Movable>
+        <Movable id="binflood" label="門前照明燈"><BinFlood /></Movable>
         {/* (item 1590, the owner's 「燈籠都拿掉，除了魚燈改放中間」: the red, the grill's and the big lanterns taken away, the fish lantern moved
             from beside the north wall to the doorway's middle, where the big one hung, its eye screwed up into the eave's middle rafter (item
             1621, the owner's 「這拿掉，你誤會了」: the two item 1590 hung either side of the doorway, under little roofs of their own, taken away);

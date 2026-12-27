@@ -12,6 +12,9 @@
  *   curb, fallen leaves, a few weeds, faded out over EARTH_FADE;
  * - tufts of mondo grass (竜のひげ) along the plinth's foot and the curb, and at their corners.
  *
+ * (item 1976, the owner's 「門前與門後的深度須拉高」: the ground's square runs on past that strip of earth before the shop and behind it, under the road
+ * and the yard laid there: guestbar/paving.tsx)
+ *
  * All of it in the room floor's frame (x = -lay, z = along), laid from the building's footprint (its rects: game/world/groundLayout's
  * groundPlan and curbStones, BDD ground). Four draws (the gravel, the stones, the tufts, the earth), none casting a shadow, all taking the
  * sun's (out of doors); made once, at load.
@@ -21,6 +24,7 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { curbStones, earthSquare, frontBed, groundPlan, type PlinthPlan, type Rect, type Run } from '@/game/world/groundLayout'
+import { DEEPER } from '@/game/world/yard'
 import { groundWet, inWater, PUDDLE_POOLS, puddleLine, puddleWater, ringsFor, ringsStep, splashes, type PuddleWater } from '@/game/world/puddles'
 import { signTexture } from '@/scene/props/signFont'
 import { getClock } from '@/ui/kit/clockStore'
@@ -35,6 +39,8 @@ import { GRANITE_TILE, graniteDetail } from './castleWall'
 import { skyNow } from '@/shops/grill/dining/ambient'
 import { GROUND_AREA } from './onGround'
 import { earthDeep } from './earthDeep'
+import { BIN_LIT } from './binLamp'
+import { YARD_PLACE } from './yardPlace'
 
 // (item 1524: the earth's and the gravel's levels are in fixedSizes, which imports nothing; handed on from here as they were)
 export { EARTH_Y, GRAVEL_Y }
@@ -90,12 +96,14 @@ export const STREET_PLAN = { apronOut: APRON_OUT, curbW: CURB_W, earthReach: EAR
  * (item 1548) the gravel bed before the shop and the earth's square round it all, in the floor's frame, from the building's footprint, its
  * plinth's reach, the doorway's x range and the front's z: the bed from the building's corner along the front past the doorway and on past
  * the door's bamboo's pot (game/world/groundLayout's frontBed); the earth EARTH_REACH past the curb or the plinth, whichever's outermost, on
- * every side (earthSquare). The ground's and the cats' street's (guestbar/floors), one way of working them out; and the pot's box
+ * every side (earthSquare). The ground's and the cats' street's (guestbar/floors), one way of working them out; and the pot's box.
+ * (item 1976: `sq` still that square, the strip of earth the cats walk, the puddles and the tufts lie on; `all` the whole ground, as much
+ * deeper before and behind as game/world/yard's DEEPER)
  */
 export function streetGround(building: readonly Rect[], plinthOut: number, door: readonly [number, number], front: number) {
   const pot: Rect = [door[1] + DOOR_POT.x[0], front + DOOR_POT.z[0], door[1] + DOOR_POT.x[1], front + DOOR_POT.z[1]]
   const bed = frontBed(building, plinthOut, door, front, APRON_OUT, APRON_SIDE, [pot], POT_PAD)
-  return { bed, pot, sq: earthSquare(building, plinthOut, bed, CURB_W, EARTH_REACH) }
+  return { bed, pot, sq: earthSquare(building, plinthOut, bed, CURB_W, EARTH_REACH), all: earthSquare(building, plinthOut, bed, CURB_W, EARTH_REACH, DEEPER) }
 }
 
 /**
@@ -225,27 +233,32 @@ const PUDDLE_TEX = (() => {
 export const PUDDLE_LAMPS = 4, PUDDLE_STEPS = 4
 const v3s = (n: number) => Array.from({ length: n }, () => new THREE.Vector4())
 const PUDDLE_U = {
-  uMap: { value: PUDDLE_TEX }, uEye: { value: new THREE.Vector3(0, 3, 3) }, uT: { value: 0 }, uWaterY: { value: 0 },
+  uMap: { value: PUDDLE_TEX }, uEye: { value: new THREE.Vector3(0, 3, 3) }, uT: { value: 0 },
   uSkyTop: { value: new THREE.Color() }, uSkyLow: { value: new THREE.Color() }, uBody: { value: new THREE.Color() }, uRim: { value: new THREE.Color('#2a2018') },
   uSun: { value: new THREE.Vector3(-0.35, 0.75, 0.55).normalize() }, uSunCol: { value: new THREE.Color(0, 0, 0) },
   uLamp: { value: v3s(PUDDLE_LAMPS) }, uLampCol: { value: v3s(PUDDLE_LAMPS) }, uStep: { value: v3s(PUDDLE_STEPS) },
   uDrops: { value: 0 }, uStir: { value: 0 }, uFoam: { value: new THREE.Color('#dfe6ea') },
   // (item 1767) the shop's own warm light seen in the water wherever it lies, and the light the rings' crests catch
   uGlow: { value: new THREE.Color(0, 0, 0) }, uGlint: { value: new THREE.Color(0, 0, 0) },
+  // (item 1976) the wet asphalt under those on the road, the wet concrete under those in the yard; the street lamp over them (as uLamp's), its light
+  uRoad: { value: new THREE.Color() }, uSlab: { value: new THREE.Color() }, uStreet: { value: new THREE.Vector4() }, uStreetCol: { value: new THREE.Vector4() },
 }
 // (unlit, as before (item 1341): a puddle shows what it mirrors, however the light falls on the earth round it; one program, made at load
 // with the rest (its mesh's in the scene from the start, hidden while the ground's dry: Prewarm compiles the hidden too))
 const PUDDLE_MAT = new THREE.ShaderMaterial({
   uniforms: PUDDLE_U, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
-  vertexShader: `varying vec2 vUv;
-varying vec3 vP;
-void main() { vUv = uv; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform sampler2D uMap;
-uniform vec3 uEye, uSun, uSunCol, uSkyTop, uSkyLow, uBody, uRim, uFoam, uGlow, uGlint;
-uniform vec4 uLamp[${PUDDLE_LAMPS}], uLampCol[${PUDDLE_LAMPS}], uStep[${PUDDLE_STEPS}];
-uniform float uT, uWaterY, uDrops, uStir;
+  vertexShader: `attribute float lies;
 varying vec2 vUv;
 varying vec3 vP;
+varying float vLies;
+void main() { vUv = uv; vP = position; vLies = lies; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform sampler2D uMap;
+uniform vec3 uEye, uSun, uSunCol, uSkyTop, uSkyLow, uBody, uRim, uFoam, uGlow, uGlint, uRoad, uSlab;
+uniform vec4 uLamp[${PUDDLE_LAMPS}], uLampCol[${PUDDLE_LAMPS}], uStep[${PUDDLE_STEPS}], uStreet, uStreetCol;
+uniform float uT, uDrops, uStir;
+varying vec2 vUv;
+varying vec3 vP;
+varying float vLies;
 float pHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // (the clouds mirrored in it: soft lighter and darker patches across the sky, for the rings to bend: a flat sky shows nothing of them)
 float pCloud(vec2 p) {
@@ -273,10 +286,30 @@ vec2 drops(vec2 p, float cell, float seed, float rate) {
   }
   return g;
 }
+// (a lamp in the water: where its mirror image is met on the water's plane, from the eye; a streak about it drawn out toward the eye (the lower
+// the eye, the longer), as wide as the lamp is seen; pw the point, bent by the rings)
+vec3 lampIn(vec4 L, vec4 C, vec2 pw, float f) {
+  vec3 m = vec3(L.x, 2.0 * vP.y - L.y, L.z), e2m = m - uEye;
+  float tq = (uEye.y - vP.y) / max(uEye.y - m.y, 1e-3);
+  vec3 q = uEye + e2m * tq;
+  vec2 fw = q.xz - uEye.xz;
+  float fl = length(fw);
+  fw = fl > 1e-4 ? fw / fl : vec2(0.0, 1.0);
+  vec2 dq = pw - q.xz;
+  float across = dot(dq, vec2(-fw.y, fw.x)), along = dot(dq, fw);
+  float dist = length(q - uEye), elev = max((uEye.y - vP.y) / max(dist, 1e-3), 0.12);
+  float wa = C.w * tq * 0.55 + 0.003, wl = wa / elev * 2.2;
+  float a2 = across * across, l2 = along * along;
+  float k = exp(-a2 / (wa * wa) - l2 / (wl * wl)) * 0.55 + exp(-a2 / (0.12 * wa * wa) - l2 / (0.3 * wl * wl)) * 1.3;
+  return C.rgb * L.w * k * (0.45 + 0.55 * f);
+}
 void main() {
   vec4 tx = texture2D(uMap, vUv);
   if (tx.a < 0.004) discard;
   vec2 p = vP.xz;
+  // (item 1976: what it lies on: the earth, the road before the shop (hard) or the yard's concrete (hard and yard), away from the shop's lights and
+  // under the street lamp)
+  float hard = step(0.5, vLies), yard = step(1.5, vLies);
   // (the surface: rain's rings in two sizes, crossing; the wind's stir; the footsteps' rings, and their splash's crown)
   vec2 g = vec2(0.0);
   if (uDrops > 0.002) g += drops(p, 0.075, 1.7, 0.85) + drops(p + 0.031, 0.11, 9.2, 0.62) * 0.8;
@@ -303,45 +336,32 @@ void main() {
     foam += 1.6 * s.w * exp(-age * 3.0) * exp(-cr * cr);
   }
   vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
-  vec3 at = vec3(p.x, uWaterY, p.y), v = normalize(uEye - at), r = reflect(-v, n);
+  vec3 v = normalize(uEye - vP), r = reflect(-v, n);
   float facing = max(dot(n, v), 0.0), f = 0.16 + 0.84 * pow(1.0 - facing, 3.0);
   // (the sky in it: lighter toward its horizon; the sun's or the moon's glint, and the broad sheen round it)
   vec3 sky = mix(uSkyLow, uSkyTop, smoothstep(-0.05, 0.75, r.y)) * (0.72 + 0.56 * pCloud(r.xz / max(r.y, 0.2) * 1.3 + uT * 0.015));
   float sd = max(dot(r, uSun), 0.0);
   vec3 lit = sky * f + uSunCol * (pow(sd, 380.0) * 2.5 + pow(sd, 18.0) * 0.18);
-  // (each warm light at the door: where its mirror image is met on the water's plane, from the eye; a streak about it drawn out toward the
-  // eye (the lower the eye, the longer), as wide as the light is seen; bent by the rings)
+  // (each warm light at the door, those on the earth and the road; the street lamp, those in the yard)
   vec2 pw = p + g * 0.18;
-  for (int i = 0; i < ${PUDDLE_LAMPS}; i++) {
-    vec4 L = uLamp[i], C = uLampCol[i];
-    if (L.w < 0.01) continue;
-    vec3 m = vec3(L.x, 2.0 * uWaterY - L.y, L.z), e2m = m - uEye;
-    float tq = (uEye.y - uWaterY) / max(uEye.y - m.y, 1e-3);
-    vec3 q = uEye + e2m * tq;
-    vec2 fw = q.xz - uEye.xz;
-    float fl = length(fw);
-    fw = fl > 1e-4 ? fw / fl : vec2(0.0, 1.0);
-    vec2 dq = pw - q.xz;
-    float across = dot(dq, vec2(-fw.y, fw.x)), along = dot(dq, fw);
-    float dist = length(q - uEye), elev = max((uEye.y - uWaterY) / max(dist, 1e-3), 0.12);
-    float wa = C.w * tq * 0.55 + 0.003, wl = wa / elev * 2.2;
-    float a2 = across * across, l2 = along * along;
-    float k = exp(-a2 / (wa * wa) - l2 / (wl * wl)) * 0.55 + exp(-a2 / (0.12 * wa * wa) - l2 / (0.3 * wl * wl)) * 1.3;
-    lit += C.rgb * L.w * k * (0.45 + 0.55 * f);
-  }
+  if (yard > 0.5) { if (uStreet.w > 0.01) lit += lampIn(uStreet, uStreetCol, pw, f); }
+  else for (int i = 0; i < ${PUDDLE_LAMPS}; i++) if (uLamp[i].w > 0.01) lit += lampIn(uLamp[i], uLampCol[i], pw, f);
   // (item 1767, the owner's 「水坑應有反光」: a puddle away from the door's lights (behind the shop, by the bins) was a black patch by night.
   // Every one shows now the shop's warm light, broad and soft as it's mirrored from its windows and eaves, more the lower it's seen; and
   // each ring's crest catches the light as it passes, a fine bright line on the dark water, as the puddles by the door's do)
-  lit += uGlow * (0.35 + 0.65 * f) * (0.75 + 0.5 * pCloud(p * 3.1 + g * 0.6));
+  // (item 1976: less of it on the black road, where it read as mud; none in the yard, whose rings catch the street lamp's white)
+  lit += uGlow * (1.0 - 0.6 * hard) * (1.0 - yard) * (0.35 + 0.65 * f) * (0.75 + 0.5 * pCloud(p * 3.1 + g * 0.6));
   float slope = length(g);
-  lit += uGlint * smoothstep(0.18, 0.75, slope);
+  lit += mix(uGlint, uStreetCol.rgb * uStreet.w * 0.3 + uSkyLow * 0.3, yard) * smoothstep(0.18, 0.75, slope);
   float deep = smoothstep(0.0, 0.05, tx.r);
-  vec3 water = uBody * (0.8 + 0.35 * tx.b) * (1.0 - f) + lit;
+  // (a film of water on asphalt or concrete: what shows through it is that, wet)
+  vec3 under = mix(mix(uBody, uRoad, hard), uSlab, yard);
+  vec3 water = under * (0.8 + 0.35 * tx.b) * (1.0 - f) + lit;
   // (a wet shine round its line, where the bank meets it)
   water += sky * (1.0 - smoothstep(0.0, 0.3, tx.r)) * deep * 0.12;
   water += uFoam * min(foam, 1.0) * 0.8;
-  // (the soaked earth's rim outside it: dark, a little of the sky's sheen on it)
-  vec3 rim = uRim + sky * 0.1 * f * tx.g;
+  // (the soaked earth's rim outside it, or the wet asphalt's or concrete's: dark, a little of the sky's sheen on it)
+  vec3 rim = mix(mix(uRim, uRoad, hard), uSlab * 1.2, yard) + sky * 0.1 * f * tx.g;
   gl_FragColor = vec4(mix(rim, water, deep), tx.a);
   #include <colorspace_fragment>
 }`,
@@ -360,6 +380,9 @@ const PUDDLE_SKY: Record<string, { top: THREE.Color; low: THREE.Color; body: THR
 const PUDDLE_RAIN_DIM = 0.3
 /** the soaked earth's rim round them, by day, and how lit it is by the time of day */
 const SOAK_RIM = new THREE.Color('#2a2018'), RIM_LIT: Record<string, number> = { day: 1, dawn: 0.6, dusk: 0.6, night: 0.28 }
+/** (item 1976) the wet asphalt and the wet concrete under those on the road and in the yard, by day; the street lamp in the yard's: its white, how big its
+ * globe's seen, how light the wet concrete is under it by night */
+const WET_ROAD = new THREE.Color('#33353a'), WET_SLAB = new THREE.Color('#5d5c57'), STREET_WHITE = new THREE.Color('#e4f2ea'), STREET_SEEN = 0.06, STREET_LITS = 0.62
 /** the warm lights the puddles mirror: their colour (red, green, blue) and how big each's seen (world units, its half width) */
 const LAMP_LOOKS: readonly (readonly [string, number])[] = [['#ffc27a', 0.09], ['#ffb25e', 0.16], ['#ffb25e', 0.16], ['#ffd9a0', 0.14]]
 /** (item 1767) the shop's light mirrored in the puddles by night, and the light on the rings' crests by day and by night */
@@ -371,7 +394,10 @@ const FLASH_WHITE = new THREE.Color('#dfe8ff'), LAMP_TMP = new THREE.Color(), SP
 export const PUDDLE_HOLD = { fill: -1 }
 export const PUDDLE_WADERS = { guests: null as ReadonlyMap<number, THREE.Object3D> | null, more: new Set<THREE.Object3D>() }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __puddleHold: PUDDLE_HOLD, __puddleWaders: PUDDLE_WADERS })
-type Puddle = { x: number; z: number; r: number; turn: number; long: number }
+/** (`y`: what it lies on, the earth if not said: item 1976's on the road and the yard's concrete) */
+type Puddle = { x: number; z: number; r: number; turn: number; long: number; y?: number }
+/** (item 1976) what more there is on the ground out to its new edges: clumps of weeds (x, z, how many in it, how big) and puddles */
+export interface GroundMore { tufts: [number, number, number, number][]; puddles: Puddle[] }
 /** the puddles' mesh laid `s` as full as they get (1 full): each the shape stretched `long` along its turn and `r` across, flat on the earth */
 function layPuddles(g: THREE.BufferGeometry, puddles: readonly Puddle[], s: number) {
   const base = PUDDLE_GEO.attributes.position.array as Float32Array, n = base.length / 3
@@ -381,7 +407,7 @@ function layPuddles(g: THREE.BufferGeometry, puddles: readonly Puddle[], s: numb
     for (let v = 0; v < n; v++) {
       const x = base[v * 3] * sx, z = base[v * 3 + 2] * sz, o = (i * n + v) * 3
       a[o] = q.x + x * c + z * sn
-      a[o + 1] = EARTH_Y + 0.0022
+      a[o + 1] = (q.y ?? EARTH_Y) + 0.0022
       a[o + 2] = q.z - x * sn + z * c
     }
   })
@@ -710,7 +736,7 @@ class Faces {
   }
 }
 
-export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut, door, front, stepsFoot, keep, bare }: {
+export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut, door, front, stepsFoot, keep, bare, more }: {
   /** the building's footprint on the ground: its rects, [x0, z0, x1, z1] in the floor's frame */
   building: Rect[]
   /** its stone plinth (item 744, ShopBase's): the ring it stands proud of the footprint, and its face's runs; how far proud */
@@ -719,10 +745,12 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
   door: [number, number]; front: number; stepsFoot: number
   /** places on the earth no tuft, moss or leaf is put in (what stands there: the toilets' drain's basin and its damp, item 755) */
   keep?: Rect[]
-  /** (item 1816) where the cats' cardboard box stands, and just before it: the tufts there taken away (after all's laid: the rest stay put) */
-  bare?: Rect
+  /** (item 1816) where the cats' cardboard box stands, and just before it; (item 1976) the yard's concrete: the tufts there taken away (after
+   * all's laid: the rest stay put) */
+  bare?: Rect[]
+  more?: GroundMore
 }) {
-  const key = JSON.stringify([building, plinth, plinthOut, door, front, stepsFoot, keep, bare])
+  const key = JSON.stringify([building, plinth, plinthOut, door, front, stepsFoot, keep, bare, more])
   const made = useMemo(() => {
     if (typeof document === 'undefined') return null
     const rnd = seeded(726)
@@ -734,7 +762,7 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     // past the curb or the plinth, whichever's outermost, on every side: item 1049 had it that far past the building's footprint at the sides
     // and back (under the plinth: 32 past it to see), 27 past the curb at the bed's end by the dumpster, 42 before the bed (the last stepping
     // stone, 28 cm past the curb, within its full colour), and 56 past the pot at the other end (20 past where it had stood before item 1074))
-    const { bed: apron, pot, sq } = streetGround(building, plinthOut, door, front)
+    const { bed: apron, pot, sq, all } = streetGround(building, plinthOut, door, front)
     // (the bed before the door only (item 741): none round the building; its edge round the plinth (its ledge), its curb's end against the
     // plinth's side where it's laid on past the building's corner (item 1548))
     const plan = groundPlan([...building, ...plinth.ledge], 0, apron)
@@ -857,11 +885,14 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     // past it for its last stepping stone. Item 1049 (the owner's 「沒分佈均勻」): one square (sq), as far past the curb along the whole
     // front. The square and that band put together smoothly bulged out past both where they shared a side (the far one: eased 5 cm out), past
     // the picture's edge there, cut hard (the 「有的地方硬」 beside the bamboo: its fade 3 cm wide there, 10 everywhere else))
-    const shapes: Rect[] = [sq]
+    // (item 1976: out to the whole ground's own edge now; its picture as far as the road before the shop, which lies over the rest)
+    const shapes: Rect[] = [all]
     const X0 = Math.min(...shapes.map((r) => r[0])) - EARTH_FADE, X1 = Math.max(...shapes.map((r) => r[2])) + EARTH_FADE
-    const Z0 = Math.min(...shapes.map((r) => r[1])) - EARTH_FADE, Z1 = Math.max(...shapes.map((r) => r[3])) + EARTH_FADE
+    const Z0 = Math.min(...shapes.map((r) => r[1])) - EARTH_FADE, Z1 = sq[3] + 2 * EARTH_FADE
     const W = X1 - X0, H = Z1 - Z0
-    const cw = Math.min(1600, Math.round(W * EARTH_PX)), ch = Math.min(1600, Math.round(H * EARTH_PX))
+    // (item 1976: as fine as its 1024 across let it be: 83 to a unit)
+    const fine = Math.min(EARTH_PX, 1024 / Math.max(W, H))
+    const cw = Math.round(W * fine), ch = Math.round(H * fine)
     const sx = cw / W, sz = ch / H
     const px = (v: number) => (v - X0) * sx, pz = (v: number) => (v - Z0) * sz
     const c = document.createElement('canvas')
@@ -937,7 +968,7 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
       g.restore()
     }
     // (a few weeds where it thins out)
-    for (const r of shapes) {
+    for (const r of [sq]) {
       const per = 2 * ((r[2] - r[0]) + (r[3] - r[1]))
       for (let i = 0; i < per * 2.2; i++) {
         const t = rnd() * per, w = r[2] - r[0], h = r[3] - r[1], o = 0.02 + rnd() * 0.12
@@ -1078,14 +1109,24 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
       const s = s0 + 0.25 + rnd() * (s1 - s0 - 0.5), size = 0.07 + rnd() * 0.08, out = off + size + 0.05 + rnd() * (EARTH_REACH - 2 * size - 0.12)
       const edge = alongX ? r.a[1] : r.a[0], x = alongX ? s : edge + r.out[0] * out, z = alongX ? edge + r.out[1] * out : s
       if (!clearOfWay(x, z) || puddles.some((q) => Math.hypot(q.x - x, q.z - z) < q.r * q.long + size + 0.25)) continue
+      if (bare?.some((b) => x > b[0] - size && x < b[2] + size && z > b[1] - size && z < b[3] + size)) continue
       puddles.push({ x, z, r: size, turn: rnd() * Math.PI, long: 1.2 + rnd() * 0.5 })
       n++
     }
     for (const [x0, , x1, z1] of (keep ?? []).slice(0, 1)) puddles.push({ x: (x0 + x1) / 2, z: z1 + 0.11, r: 0.095, turn: 0.3, long: 1.5 })
+    // (item 1976: weeds and puddles out to the new edges, of a draw of their own: all the others stay as they were)
+    if (more) {
+      const r2 = seeded(19760)
+      for (const [cx, cz, n, big] of more.tufts) for (let k = 0; k < n; k++) {
+        const a = r2() * Math.PI * 2, d = k ? 0.035 + r2() * 0.045 : 0
+        tufts.push([cx + Math.cos(a) * d, cz + Math.sin(a) * d, r2() * Math.PI * 2, big * (k ? 0.55 + r2() * 0.35 : 1), Math.floor(r2() * TUFT_KINDS)])
+      }
+      puddles.push(...more.puddles)
+    }
     // (no tuft stands in one: where the water stands the earth's bare, trodden and washed)
     for (let i = tufts.length - 1; i >= 0; i--) {
       const [x, z] = tufts[i]
-      if (bare && x > bare[0] && x < bare[2] && z > bare[1] && z < bare[3]) { tufts.splice(i, 1); continue }
+      if (bare?.some((b) => x > b[0] && x < b[2] && z > b[1] && z < b[3])) { tufts.splice(i, 1); continue }
       if (puddles.some((q) => {
         const c = Math.cos(q.turn), sn = Math.sin(q.turn), dx = x - q.x, dz = z - q.z
         const lx = (dx * c - dz * sn) / (q.r * q.long * PUDDLE_OUT + 0.04), lz = (dx * sn + dz * c) / (q.r * PUDDLE_OUT + 0.04)
@@ -1093,11 +1134,11 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
       })) tufts.splice(i, 1)
     }
     // (item 1083) its side down from its outline, all round
-    const side = earthSide(sq, Math.min(EARTH_ROUND, (sq[2] - sq[0]) / 2, (sq[3] - sq[1]) / 2), seeded(1083))
+    const side = earthSide(all, Math.min(EARTH_ROUND, (all[2] - all[0]) / 2, (all[3] - all[1]) / 2), seeded(1083))
     const area = puddles.reduce((t, q) => t + q.r * q.r * q.long, 0)
     // (item 1341: each one's water where it stands as full as it's laid (WATER_GROUND), one kept for each)
     const water: PuddleWater[] = puddles.map(() => ({ x: 0, z: 0, hx: 0, hz: 0, turn: 0 }))
-    return { gravel, stones, tufts, tex, earthMat, earth, side, ex: (X0 + X1) / 2, ez: (Z0 + Z1) / 2, puddles, area, water, walkable, sq }
+    return { gravel, stones, tufts, tex, earthMat, earth, side, ex: (X0 + X1) / 2, ez: (Z0 + Z1) / 2, puddles, area, water, walkable, sq: all }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   useEffect(() => () => { if (!made) return; made.gravel.dispose(); made.stones.dispose(); made.tex.dispose(); made.earthMat.dispose(); made.earth.dispose(); made.side.dispose() }, [made])
@@ -1163,6 +1204,10 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(k * n * 3), 3))
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+    // (item 1976: what each lies on: 0 the earth, 1 the road before the shop, 2 the yard's concrete)
+    const lies = new Float32Array(k * n)
+    made.puddles.forEach((q, i) => { if (q.y !== undefined) lies.fill(q.z < 0 ? 2 : 1, i * n, (i + 1) * n) })
+    g.setAttribute('lies', new THREE.BufferAttribute(lies, 1))
     // (its bounds as full as they get, so it's culled right however full; then laid dry, as nothing, till the clock says)
     layPuddles(g, made.puddles, 1)
     g.computeBoundingSphere()
@@ -1248,7 +1293,6 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     // ---- (item 1709) the water's look this frame
     const U = PUDDLE_U, t = state.clock.elapsedTime
     U.uT.value = t
-    U.uWaterY.value = EARTH_Y + 0.0022
     frame.inv.copy(pm.matrixWorld).invert()
     WATER_GROUND.inv.copy(frame.inv)
     U.uEye.value.copy(state.camera.position).applyMatrix4(frame.inv)
@@ -1259,7 +1303,14 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     U.uSkyLow.value.copy(look.low).multiplyScalar(dim).lerp(FLASH_WHITE, fl)
     U.uBody.value.copy(look.body).multiplyScalar(dim)
     // (the soaked earth round it as dark as the earth's lit: an unlit colour a halo lighter than the earth by night)
-    U.uRim.value.copy(SOAK_RIM).multiplyScalar(dim * (RIM_LIT[sk] ?? 1))
+    const rimLit = RIM_LIT[sk] ?? 1, street = BIN_LIT.k
+    U.uRim.value.copy(SOAK_RIM).multiplyScalar(dim * rimLit)
+    U.uRoad.value.copy(WET_ROAD).multiplyScalar(dim * rimLit)
+    // (item 1976: the yard's under the street lamp, its light on the wet concrete and its globe in the water)
+    U.uSlab.value.copy(WET_SLAB).multiplyScalar(Math.max(dim * rimLit, STREET_LITS * street))
+    const head = YARD_PLACE.plan?.lamp.head
+    if (head) U.uStreet.value.set(head[0], head[1], head[2], street * (sk === 'night' ? 1.4 : 0.8))
+    U.uStreetCol.value.set(STREET_WHITE.r, STREET_WHITE.g, STREET_WHITE.b, STREET_SEEN)
     U.uSunCol.value.copy(look.sun).multiplyScalar(Math.max(0, 1 - 1.6 * RAIN_NOW.k) * (sk === 'night' ? 0.55 : 0.8))
     // (item 1767: the shop's warm light in every puddle, the more the darker it is out and with its lights on; the crests' glint, the sky's
     // own light by day, the lamps' warm by night)

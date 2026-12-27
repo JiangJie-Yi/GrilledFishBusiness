@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { dirtyPlaces, GRIME_OK, grimeOf, legLift, legSwing, pestsOf, pestStep, type Mess } from '@/game/world/pests'
+import { dirtyPlaces, GRIME_OK, grimeOf, legLift, legSwing, pestsOf, pestStep, yardRat, type Mess } from '@/game/world/pests'
 import { GRIPE_COST, satisfaction, type Visit } from '@/game/guests/reputation'
 
 // (item 1181, the owner's, 2026-12-05: 「增加一些要素，如果環境太髒亂可以會有蟑螂+老鼠，會影響評價。」)
@@ -40,6 +40,16 @@ feature('店裡太髒亂會有蟑螂與老鼠，客人看到會扣評價（第 1
     when('過了一個小時（遊戲時間）', (w) => { w.p1 = run(0, w.g, 60) })
     then('出現蟑螂', (w) => { expect(pestsOf(w.p1).roaches).toBeGreaterThan(0) })
     and('再過兩個小時，老鼠也來了', (w) => { expect(pestsOf(run(w.p1, w.g, 120)).rats).toBeGreaterThan(0) })
+  })
+  // (item 1976, the owner's 「將垃圾桶往後院移動」)
+  scenario('夜裡，後院的垃圾桶邊先看得到老鼠，比跑進店裡早', ({ given, then, and }) => {
+    given('店裡髒亂了一陣子，老鼠還沒進店', (w) => { w.p = 0.4; expect(pestsOf(w.p).rats).toBe(0) })
+    then('後院已經有一隻', (w) => { expect(yardRat(w.p, true, false)).toBe(true) })
+    and('白天沒有；有貓在，或有人去倒垃圾，就躲起來', (w) => {
+      expect(yardRat(w.p, false, false)).toBe(false)
+      expect(yardRat(w.p, true, true)).toBe(false)
+    })
+    and('乾淨的店，後院也沒有', () => { expect(yardRat(run(0, grimeOf(clean), 720), true, false)).toBe(false) })
   })
   scenario('打掃乾淨後，牠們會離開', ({ given, when, then }) => {
     given('蟑螂老鼠都有了', (w) => { w.p = 0.95; expect(pestsOf(w.p).rats).toBeGreaterThan(0) })

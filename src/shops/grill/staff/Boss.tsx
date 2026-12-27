@@ -7321,7 +7321,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
               : <span ref={floatEl} className="boss-zz" aria-hidden="true"><i>Z</i><i>z</i><i>z</i></span>}
           </Html>
         )}
-        <group ref={drinkRef} name="boss-drink-held" visible={false}>{drinkId && <DrinkBottle id={drinkId} wet />}</group>
+        <group ref={drinkRef} name="boss-drink-held" visible={false}>{drinkId && <DrinkBottle id={drinkId} wet open />}</group>
         <group ref={phoneRef} name="boss-phone" visible={false}>
           <primitive object={bossPhone()} />
         </group>
