@@ -98,6 +98,9 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   sipAt?: number; sipNext?: number; drunk?: number
   /** (item 1947) this sip's gone down: what's left of their drink's told already */
   sipHad?: boolean
+  /** (item 1947) opening the bottle they came back with (guestbar/uncapping): begun at (the bar's clock; none, shut still, or a drink with nothing to open), over, heard; stood back
+   * at its place after, for a toast; or the first sip taken up straight from before them */
+  capAt?: number; capDone?: boolean; capHeard?: boolean; capBack?: boolean; capFront?: boolean
   /** (item 1529) this sip a toast with the one they came with (paused for it as the drink's up: game/guests/motionCues), toasted already this
    * visit, its word said; when they began a stretch before getting up, done eating (-1: they don't) */
   toast?: boolean; toasted?: boolean; toastSaid?: boolean; stretchAt?: number

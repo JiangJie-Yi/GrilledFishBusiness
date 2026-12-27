@@ -1199,7 +1199,7 @@ export const FRIDGE_STOCK = keep(import.meta.hot, 'FRIDGE_STOCK', {
   // never put back nor taken up off the floor: drunk, and its empty thrown away (drinkGone))
   out: [] as { id: DrinkId; unit: number; x: number; z: number; w?: [number, number, number]; fy?: number; vy?: number; fell?: number; tip?: number; roll?: number; tipped?: boolean; lift?: number; hit?: boolean
     base?: number; vx?: number; vz?: number; spin?: number; ang?: number; ax?: number; az?: number
-    uid?: number; from?: [number, number]; by?: number; held?: boolean; drag?: boolean; sip?: boolean }[],
+    uid?: number; from?: [number, number]; by?: number; held?: boolean; drag?: boolean; sip?: boolean; /** (item 1947) opened, its cap off */ open?: boolean }[],
   ver: 0,
 })
 /** (items 1299, 1303) the next drink out's own number (FRIDGE_STOCK.out's `uid`) */
