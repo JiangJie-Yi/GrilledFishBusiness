@@ -72,6 +72,12 @@ export const CALM_FLOOR = keep(import.meta.hot, 'CALM_FLOOR', {
   dish: (_guest: number): { at: 'made' | 'set' | 'out'; by?: string | null } | null => null,
 })
 
+/** what the cook (GuestBar3D's platerRun) turns from for a dish on the house, nothing in his hands yet and nobody waiting on it: the way home, or off to an odd job (the low rack, the skewers, the
+ * grater, the rice balls, a stir of the soup) */
+export const LEAVES_OFF: ReadonlySet<string> = new Set(['home', 'toRackLow', 'toSkTray', 'toGrate', 'toShape', 'toSoup'])
+/** how far on he is with one being made (calmServe's treatDue), by what he's at */
+export const TREAT_AT: Readonly<Partial<Record<string, 'to' | 'made' | 'over' | 'down'>>> = { toStation: 'to', cookStation: 'made', toDishPass: 'over', dishPut: 'down' }
+
 /** the owner, from where he stands at his fire: a hand up and a nod to them (`greet`), or a bow (`sorry`), from when (performance.now()'s) and where they are (the world's). staff/Boss moves him by it */
 export const OWNER_CALM = keep(import.meta.hot, 'OWNER_CALM', { kind: null as 'greet' | 'sorry' | null, guest: -1, at: -1e9, x: 0, z: 0 })
 /** (s) round to them before he bows; in to his fire again after; how long a hand's up to them */

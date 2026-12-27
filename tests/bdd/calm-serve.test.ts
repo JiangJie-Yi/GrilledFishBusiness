@@ -1,8 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { CALM, type CalmKind } from '@/game/guests/calm'
-import { CALM_HOLD, CALM_STEPS, EASED_STEPS, GIVEN, backInQueue, calmedBy, carryOut, easedFace, handOver, letGo, newTreat, queueTreat, setOut, sorryBy, staysFor, takeUp, treatOn, treatStep, whoGreets,
-  type Free, type Treat } from '@/game/guests/calmServe'
+import { CALM_HOLD, CALM_STEPS, EASED_STEPS, GIVEN, STANDS_BY, backInQueue, calmedBy, carryOut, easedFace, handOver, letGo, newTreat, queueTreat, setOut, sorryBy, standsBy, staysFor, takeUp, treatDue,
+  treatOn, treatStep, whoGreets, type Free, type Treat } from '@/game/guests/calmServe'
 import { BOW, BOW_LEN, BOW_OVER, BOW_TAKEN, bowAt, claspAt } from '@/game/staff/bow'
 import { ticketHead, ticketTitle } from '@/ui/kit/ticketWords'
 import type { Ticket } from '@/game/kitchen/orderTickets'
@@ -127,6 +127,25 @@ feature('誰去招呼（第 2023 項：離他最近、手上有空的人）', ()
     but('老闆手上正忙：換最近有空的人', () => { expect(who([{ id: 'owner', far: 1, free: false }, { id: 'ren', far: 4, free: true }])).toBe('ren') })
     and('大家都在忙：最近的那位一邊做一邊應一聲', () => { expect(who([{ id: 'owner', far: 3, free: false }, { id: 'ren', far: 1.2, free: false }])).toBe('ren') })
     and('店裡一個人都沒有：沒有人', () => { expect(whoGreets([])).toBeNull() })
+  })
+})
+
+feature('招待那一盤端得快（第 2023 項：快做好的時候，手上沒事的外場先等著它）', () => {
+  const now = { due: 5 as number | null, waited: false, taken: false }
+  scenario('一位外場忙完手上的事，廚房正在做招待的那一盤', ({ then, and, but }) => {
+    then('再 5 秒就好、手邊只剩洗碗收桌：站著等它', () => { expect(standsBy(now)).toBe(true) })
+    and('已經放在出餐檯上：馬上去端，不先做別的', () => { expect(standsBy({ ...now, due: 0 })).toBe(true) })
+    but('還要很久，或還沒有人開始做：先去忙自己的', () => { expect(standsBy({ ...now, due: STANDS_BY.chores + 1 })).toBe(false); expect(standsBy({ ...now, due: null })).toBe(false) })
+    and('別的客人的菜等著端：先端那一盤', () => { expect(standsBy({ ...now, waited: true })).toBe(false) })
+    but('招待的只差兩秒：等一下再一起忙', () => { expect(standsBy({ ...now, due: 2, waited: true })).toBe(true) })
+    and('另一位外場手上也空著：一個人等就好', () => { expect(standsBy({ ...now, taken: true })).toBe(false) })
+  })
+  scenario('大約還要幾秒，看廚房走到哪一步', ({ then, and }) => {
+    then('走過去、做、端到出餐檯、放下，一步比一步近', () => {
+      const all = [treatDue('to', 2, 6), treatDue('made', 0, 6), treatDue('made', 0, 1), treatDue('over', 1, 0), treatDue('down', 0, 0)] as number[]
+      for (let k = 1; k < all.length; k++) expect(all[k]).toBeLessThan(all[k - 1])
+    })
+    and('還沒有人動手：不知道', () => { expect(treatDue(null, 0, 0)).toBeNull() })
   })
 })
 

@@ -118,6 +118,21 @@ export function backInQueue(t: Treat, found: boolean): boolean {
   return true
 }
 
+/** (s) over to the serving counter from a station, and set down there */
+const OVER_S = 1.4, PUT_S = 0.5
+/** (s, the game's) about how long till one being made is down on the serving counter: its cook still on the way to its station, at it, over to the counter with it, or setting it down;
+ * `walk` what's left of the way they're on, `cook` of the making. Null, nobody's as far as that with it */
+export function treatDue(at: 'to' | 'made' | 'over' | 'down' | null, walk: number, cook: number): number | null {
+  if (at === null) return null
+  return at === 'down' ? PUT_S : at === 'over' ? walk + PUT_S : (at === 'to' ? walk : 0) + cook + OVER_S + PUT_S
+}
+/** (s) how much longer one of the floor with nothing in hand stands ready for it: with something else waited on out there too (food to carry, the till), and with only their own chores, any of which
+ * they'd be at till well after it was down; never longer than `most` in one go */
+export const STANDS_BY = { waited: 3, chores: 10, most: 12 }
+/** whether one of the floor done with what they were at stands ready for one nearly made (`due`, treatDue's; 0 on the counter already), sooner than off on something else: `waited`, something else
+ * is waited on out there; `taken`, another of them's free for it */
+export const standsBy = (s: { due: number | null; waited: boolean; taken: boolean }) => s.due !== null && !s.taken && s.due <= (s.waited ? STANDS_BY.waited : STANDS_BY.chores)
+
 /** (ms) an apology waits this long for one of the floor's to come free before the owner makes it from his place, none of them free not at all; and this long at the most for anyone, said
  * then by whoever's nearest from where they are */
 export const OWNER_AFTER = 2500, SORRY_MOST = 14000
