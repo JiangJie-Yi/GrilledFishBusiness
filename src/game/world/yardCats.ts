@@ -7,7 +7,7 @@
  */
 import type { Rect } from './groundLayout'
 import type { PuddleWater } from './puddles'
-import { CRATES, SLAB_Y, paperRects, type YardPlan } from './yard'
+import { CRATES, PAPER_PUT, SLAB_Y, movedPaper, paperRects, type PaperMove, type YardPlan } from './yard'
 import { lidAt, type LidModel } from './catPlay'
 import type { CatStreet } from './strayCats'
 
@@ -23,14 +23,14 @@ const KEEP = 0.03, STRIP = 0.13
 
 /** the yard's street: `sides` the lines along the earth by the building's two ends (the floor's x, its left end's first: the front street's sideX), `all` the
  * whole ground's square, `meter` the water meter's ground, the dumpster's lids as its model has them at `scale`, the earth's height, how far round along the strips its ways go to the
- * front (`front`, this street's z; none: a little way in from the house's back) */
-export function yardStreet(p: YardPlan, o: { sides: readonly [number, number]; all: Rect; meter: Rect | null; lids: LidModel; scale: number; earth: number; front?: number }): YardStreet {
+ * front (`front`, this street's z; none: a little way in from the house's back); (item 2010) where the cardboard's been moved to in the shop's editor (`paper`) */
+export function yardStreet(p: YardPlan, o: { sides: readonly [number, number]; all: Rect; meter: Rect | null; lids: LidModel; scale: number; earth: number; front?: number; paper?: PaperMove }): YardStreet {
   const { dumpster: D, cart: C, drum: F } = p.boxes, edge = p.steps.edges[p.steps.edges.length - 1], front = -D[1]
-  const pole = p.lamp.pole, [w0, w1] = p.wall.z, paper = paperRects(p)
+  const pole = p.lamp.pole, [w0, w1] = p.wall.z, paper = paperRects(p), put = o.paper ?? PAPER_PUT
   const nose = (b: Rect, share: number): YardNose => ({ x: [-b[2] + NOSE_IN, -b[0] - NOSE_IN], front: -b[1], share })
   const stuff: Rect[] = [[p.steps.x[0], edge, p.steps.x[1], 0], D, C, F, [p.crates.x[0], p.crates.back - CRATES.deep, p.crates.x[1], 0],
     // (item 2011: the cardboard's corner and the roof's posts, where the pots stood)
-    paper.pile, paper.box, paper.den, ...paper.posts, ...(o.meter ? [o.meter] : []), ...p.wall.runs.map(([a, b]) => [a, w0, b, w1] as Rect),
+    movedPaper(p, paper.pile, put), paper.box, movedPaper(p, paper.den, put), ...paper.posts, ...(o.meter ? [o.meter] : []), ...p.wall.runs.map(([a, b]) => [a, w0, b, w1] as Rect),
     [pole[0] - 0.05, pole[1] - 0.05, pole[0] + 0.05, pole[1] + 0.05]]
   const backZ = -p.door.outside - 1.0, foot = -p.foot.back
   return {

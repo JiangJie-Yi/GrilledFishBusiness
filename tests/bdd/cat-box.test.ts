@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { BEAT_S, BOX, BOX_IN, BOX_REST, BOX_SPOT, BOX_STAY, BOX_TURN, CAT_REACH, PAT_S, PERCH_S, REJOIN_ON, ROLL_MIN, SWAY, boxBeatAt,
-  boxHop, boxHopAt, boxLeave, boxLine, boxOk, boxRejoin, boxSheltered, boxStay, boxToFront, boxTurnOff, duckDown, duckStep, patDown, patsBy, perchStep, planBoxBeats,
+  boxHop, boxHopAt, boxLeave, boxLine, boxOk, boxRejoin, boxSheltered, boxStay, boxTurnOff, duckDown, duckStep, patDown, patsBy, perchStep, planBoxBeats,
   rockTilt, rollMay, springStep, type BoxHop, type BoxPerch, type BoxWhen, type PerchStage, type RollNow } from '@/game/world/catBox'
 
 // (item 1786, the owner's 「C:\...\cardboard_box__psx_style.glb，幫我放門口旁，偶爾小貓會進去玩耍。」)
@@ -133,7 +133,7 @@ feature('紙箱，偶爾有小貓進去玩（第 1786 項；第 2011 項起放�
   })
   scenario('在箱子裡玩的時候：有人靠近或打雷，縮進箱子裡，不逃走', ({ then }) => {
     then('縮進去', () => {
-      const o = { t: 10, stay: 60, wet: false, sheltered: false, near: true, fright: false, free: false, freeBefore: false }
+      const o = { t: 10, stay: 60, wet: false, sheltered: false, near: true, fright: false }
       expect(boxLeave(o)).toBe('duck')
       expect(boxLeave({ ...o, near: false, fright: true })).toBe('duck')
       expect(boxLeave({ ...o, near: false })).toBe('play')
@@ -157,21 +157,14 @@ feature('紙箱，偶爾有小貓進去玩（第 1786 項；第 2011 項起放�
   })
   scenario('在箱子裡玩的時候下雨：箱子在屋簷外就出來去躲雨，在屋簷下就待著', ({ then }) => {
     then('屋簷外出來、屋簷下照玩', () => {
-      const o = { t: 10, stay: 60, wet: true, sheltered: false, near: false, fright: false, free: false, freeBefore: false }
+      const o = { t: 10, stay: 60, wet: true, sheltered: false, near: false, fright: false }
       expect(boxLeave(o)).toBe('out')
       expect(boxLeave({ ...o, sheltered: true })).toBe('play')
     })
   })
-  scenario('玩到一半老闆有空了（打烊、忙完）：出來到門口討魚；一進去老闆就有空的，照樣玩', ({ then }) => {
-    then('有空的那一刻出來討魚', () => {
-      const o = { t: 10, stay: 60, wet: false, sheltered: false, near: false, fright: false, free: true, freeBefore: false }
-      expect(boxLeave(o)).toBe('beg')
-      expect(boxLeave({ ...o, freeBefore: true })).toBe('play')
-    })
-  })
   scenario('玩夠了就出來', ({ then }) => {
     then('時間到出來', () => {
-      const o = { t: 60, stay: 60, wet: false, sheltered: false, near: false, fright: false, free: false, freeBefore: false }
+      const o = { t: 60, stay: 60, wet: false, sheltered: false, near: false, fright: false }
       expect(boxLeave(o)).toBe('out')
       expect(boxLeave({ ...o, t: 59.9 })).toBe('play')
     })
@@ -285,24 +278,15 @@ feature('紙箱，偶爾有小貓進去玩（第 1786 項；第 2011 項起放�
       expect(boxTurnOff(near, { x: 2.5, z: 4.66 }, LANE, [], 0.35)).toBeNull()
     })
   })
-  scenario('紙箱靠在側牆腳邊（第 1816 項，店主：「紙箱移到這位置」）：貓從側邊那條土地走過來，轉過去玩；被叫去門口吃飯時沿著側邊、繞過轉角過去', ({ given, then, and }) => {
+  scenario('紙箱靠在側牆腳邊（第 1816 項，店主：「紙箱移到這位置」）：貓從側邊那條土地走過來，轉過去玩', ({ given, then, and }) => {
     // (as the shop has it: the side strip's line, a cat in from 1.3 back along it, round the corner, along the front)
-    const SIDE = 2.422, IN = 2.616, ROUND = 0.2, BOX_AT = { x: 1.95, z: 3.64 }, POT = { x: [1.775, 2.022], z: [3.966, 4.259] }
+    const SIDE = 2.422, IN = 2.616, ROUND = 0.2, BOX_AT = { x: 1.95, z: 3.64 }
     const at = (p: { x: number; z: number }) => ({ x: BOX_AT.x + p.z, z: BOX_AT.z - p.x })
     const way = [{ x: SIDE, z: IN }, { x: SIDE, z: LANE - ROUND }, { x: SIDE - ROUND, z: LANE }, { x: -4.7, z: LANE }, { x: -4.9, z: IN }]
     given('紙箱正面朝外（轉了 90 度），貓走的是側邊那條線', (w) => { w.line = boxLine(Math.PI / 2, LANE, [-4.909, SIDE]); expect(w.line).toEqual({ x: SIDE }); expect(boxLine(0, LANE, [-4.909, SIDE])).toBe(LANE) })
     then('從側邊走進來的，在紙箱前轉過去', (w) => { w.at = boxTurnOff(way, at(BOX_SPOT.sniff), w.line, [], 0.35); expect(w.at).toBeCloseTo(at(BOX_SPOT.sniff).z - IN - BOX_TURN.lead, 3) })
     and('從另一頭走過來、要從這邊離開的，也會轉過去', (w) => { expect(boxTurnOff([...way].reverse(), at(BOX_SPOT.sniff), w.line, [], 0.35)).not.toBeNull() })
     and('只在店門口走動、不經過側邊的，不去', (w) => { expect(boxTurnOff([{ x: 1.5, z: LANE }, { x: -4.7, z: LANE }], at(BOX_SPOT.sniff), w.line, [], 0.35)).toBeNull() })
-    and('從紙箱去門口吃飯的路沒有穿過竹子盆，最後走到門口的線上', (w) => {
-      const pts = boxToFront(at(BOX_SPOT.out), { x: 1.4, z: LANE }, w.line, LANE, ROUND)
-      expect(pts[pts.length - 1]).toEqual({ x: 1.4, z: LANE })
-      for (let i = 1; i < pts.length; i++) for (let k = 0; k <= 20; k++) {
-        const x = pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k / 20, z = pts[i - 1].z + (pts[i].z - pts[i - 1].z) * k / 20
-        expect(x > POT.x[0] - 0.08 && x < POT.x[1] + 0.08 && z > POT.z[0] - 0.08 && z < POT.z[1] + 0.08).toBe(false)
-      }
-    })
-    and('紙箱在門口前面的時候照舊直接走過去', () => { expect(boxToFront({ x: 1, z: 4.6 }, { x: 0.5, z: LANE }, LANE, LANE, ROUND)).toEqual([{ x: 1, z: 4.6 }, { x: 0.5, z: LANE }]) })
   })
   scenario('跳出來以後回到原來的路上，接著往前走，不往回走', ({ given, then, and }) => {
     given('在紙箱前跳出來的地方，原來從門口的線上轉出去的那一點', (w) => {

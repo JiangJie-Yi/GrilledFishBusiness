@@ -13,8 +13,8 @@
 import type { Rect } from './groundLayout'
 import { BOX_SPOT } from './catBox'
 import { PERCH, perchSpots } from './catPlay'
-import { PAPER, SLAB_Y, YARD_WALL, paperRects, roofOver, type YardPlan } from './yard'
-import { STOP_SECS, THIRD, shelterYaw, stopReach, type CatHop, type CatPoint, type CatStopKind } from './strayCats'
+import { PAPER, PAPER_PUT, SLAB_Y, YARD_WALL, movedPaper, paperRects, roofOver, type PaperMove, type YardPlan } from './yard'
+import { RUN_NEAR, STOP_SECS, THIRD, WAIT_AHEAD, WAIT_SIDE, shelterYaw, stopReach, type CatHop, type CatPoint, type CatStopKind } from './strayCats'
 import { NOSE_OUT, type YardNose, type YardStreet } from './yardCats'
 
 // ---- what it does, and for how long
@@ -79,8 +79,10 @@ export const hides = (p: HomePlace) => p === 'den'
 
 /** the yard as it lives in it: the lane's line and the two sides', how round it takes their corners, how far round along them a visit to the front begins; the big carton (its
  * mouth, how far in it lies), the box, the stack (its top's height, where it springs up to it from and lands, where it sleeps), the drum's middle and its rim on the stack's side, the
- * wall (its line, its top, its runs), dry spots under the roof, the bins it sniffs at, the lids' spots, the steps' stretch, the slab's height; what's under the roof */
+ * wall (its line, its top, its runs), dry spots under the roof, the bins it sniffs at, the lids' spots, the steps' stretch, the slab's height; what's under the roof; which of the
+ * cardboard it can get to where it stands now (`there`: the carton, the stack, the stack beside the drum) */
 export type HomeMap = {
+  there: { den: boolean; pile: boolean; drum: boolean }
   lane: number; round: number; sides: readonly [number, number]; front: number; slab: number; roof: Rect
   den: { x: number; mouth: number; deep: number }; box: number; drum: CatPoint
   pile: { x: readonly [number, number]; z: readonly [number, number]; top: number; off: number; on: number; nest: CatPoint }; rim: CatPoint
@@ -90,23 +92,40 @@ export type HomeMap = {
 const SPRING = 0.17, LAND_IN = 0.1, TAKE_OFF = 0.07
 /** its body's middle this far short of the drum's rim as it's up at it, its forepaws on it (guestbar/strayCat's boxPerch: 0.115 from the box's front) */
 export const RIM_REACH = 0.118
-export function homeMap(p: YardPlan, st: YardStreet, front: number): HomeMap {
-  const { pile, den } = paperRects(p), D = p.boxes.drum, C = p.boxes.cart, r = roofOver(p), mouth = -den[1]
+/** how square the cardboard's still to stand for it to live in it, moved in the shop's editor (radians; its size; off the slab); how far before the carton's mouth it turns in to it;
+ * how far from the plan's place the stack may be for the drum's rim to be in reach of it */
+const SQUARE = { turn: 0.05, size: 0.03, up: 0.03 } as const, TURN_IN = 0.2, BY_DRUM = 0.04
+/** `st` the yard's street with the cardboard stood as `by` has it (null: there's none): its home goes with it, as far as it can get to it: stood square on the slab with its front to
+ * the lane, short of it, and nothing between */
+export function homeMap(p: YardPlan, st: YardStreet, front: number, by: PaperMove | null = PAPER_PUT): HomeMap {
+  const R = paperRects(p), put = by ?? PAPER_PUT, pile = movedPaper(p, R.pile, put), den = movedPaper(p, R.den, put), D = p.boxes.drum, C = p.boxes.cart, r = roofOver(p), mouth = -den[1]
   const z = [-pile[1] - (PAPER.pile.z[1] - PAPER.pile.z[0]), -pile[1]] as const, x = [-pile[2], -pile[0]] as const, mid = (x[0] + x[1]) / 2
   // (the drum's round, its rim's middle over its box's: its box is out to its bails across, to its pedal before and its lid's loop behind)
   const cx = -(D[0] + D[2]) / 2, rimR = 0.157, nz = -(D[1] + D[3]) / 2 + 0.018
+  // (in from the lane to `to`, and clear on as far as `edge`)
+  const square = !!by && Math.abs(by.turn) < SQUARE.turn && Math.abs(by.size - 1) < SQUARE.size && Math.abs(by.up) < SQUARE.up, denX = -(den[0] + den[2]) / 2
+  const reached = (at: number, to: number, edge: number) => {
+    if (!square || to > st.laneZ || at < st.sideX[0] + st.round + CUT || at > st.sideX[1] - st.round - CUT) return false
+    for (let q = st.laneZ; q > edge; q -= 0.04) for (const o of [-0.06, 0, 0.06]) if (!st.walkable(at + o, q)) return false
+    return true
+  }
+  const onPile = reached(mid, z[1] + SPRING, z[1] + 0.05)
+  const under = [{ x: -(R.pile[0] + R.pile[2]) / 2, z: -r[1] - 0.13 }, { x: -(C[0] + C[2]) / 2 - 0.2, z: -r[1] - 0.14 }, { x: -(C[0] + C[2]) / 2 + 0.25, z: -r[1] - 0.14 }], open = under.filter((u) => st.walkable(u.x, u.z))
   return {
+    there: { den: reached(denX, mouth + TURN_IN, mouth + 0.05), pile: onPile, drum: onPile && Math.abs(put.x) < BY_DRUM && Math.abs(put.z) < BY_DRUM },
     lane: st.laneZ, round: st.round, sides: st.sideX, front, slab: SLAB_Y, roof: [-r[2], -r[3], -r[0], -r[1]],
-    den: { x: -(den[0] + den[2]) / 2, mouth, deep: mouth - 0.278 }, box: -(p.paper.x[0] + PAPER.box[0]), drum: { x: cx, z: nz - 0.018 },
+    den: { x: denX, mouth, deep: mouth - 0.278 }, box: -(p.paper.x[0] + PAPER.box[0]), drum: { x: cx, z: nz - 0.018 },
     pile: { x, z, top: SLAB_Y + PAPER.pile.top, off: z[1] + SPRING, on: z[1] - LAND_IN, nest: { x: mid, z: z[1] - 0.17 } },
     rim: { x: cx - Math.sqrt(rimR * rimR - 0.018 * 0.018), z: nz },
     wall: { z: -(p.wall.z[0] + p.wall.z[1]) / 2, top: SLAB_Y + YARD_WALL.high, x: p.wall.runs.map(([a, b]) => [-b, -a] as const) },
-    under: [{ x: mid, z: -r[1] - 0.13 }, { x: -(C[0] + C[2]) / 2 - 0.2, z: -r[1] - 0.14 }, { x: -(C[0] + C[2]) / 2 + 0.25, z: -r[1] - 0.14 }],
+    under: open.length ? open : under,
     noses: st.noses, lids: st.lid ? perchSpots(st.lid) : [], lidZ: st.lid ? st.lid.front + PERCH.from : st.laneZ, steps: st.door,
   }
 }
 /** under the roof over the recycling (in from its edges by the drops off them) */
 export const underRoof = (m: HomeMap, x: number, z: number) => x > m.roof[0] + 0.05 && x < m.roof[2] - 0.05 && z > m.roof[1] && z < m.roof[3] - 0.05
+/** whether it's in the dry at a place: the stack only while it stands under the roof */
+export const dryAt = (m: HomeMap, p: HomePlace) => dryPlace(p) && (p !== 'pile' || underRoof(m, m.pile.nest.x, m.pile.nest.z))
 /** in the yard at all: past the house's back line (what's tallied) */
 export const inTheYard = (st: YardStreet, z: number) => z > (st.front ?? 0)
 
@@ -144,8 +163,8 @@ export function errandTo(rnd: () => number, m: HomeMap, place: HomePlace, side: 
 export type HomeAt = CatPoint & { on: 'ground' | 'pile' | 'wall' | 'den'; face?: 1 | -1 }
 /** what it's on there */
 export function homeOn(m: HomeMap, x: number, z: number): HomeAt['on'] {
-  if (Math.abs(x - m.den.x) < 0.2 && z < m.den.mouth) return 'den'
-  if (x > m.pile.x[0] - TOP_OVER && x < m.pile.x[1] + TOP_OVER && z > m.pile.z[0] && z < m.pile.z[1]) return 'pile'
+  if (m.there.den && Math.abs(x - m.den.x) < 0.2 && z < m.den.mouth) return 'den'
+  if (m.there.pile && x > m.pile.x[0] - TOP_OVER && x < m.pile.x[1] + TOP_OVER && z > m.pile.z[0] && z < m.pile.z[1]) return 'pile'
   return Math.abs(z - m.wall.z) < 0.06 && m.wall.x.some(([a, b]) => x > a && x < b) ? 'wall' : 'ground'
 }
 /** how far over the stack's edges its top's taken to go on (its hind paws right on the edge as it's up at the drum's rim) */
@@ -189,7 +208,7 @@ export function homeWay(m: HomeMap, from: HomeAt, to: Errand): HomeWay {
     let k = from.face ?? dir(from.x, goal.x)
     if (from.x + k * 0.3 > run[1] - 0.05 || from.x + k * 0.3 < run[0] + 0.05) k = -k as 1 | -1
     go(from.x + k * 0.05, m.wall.z); hop(from.x + k * 0.2, m.lane, m.wall.top, m.slab)
-  } else if (from.on === 'den') go(m.den.x, m.den.mouth + 0.2)
+  } else if (from.on === 'den') go(m.den.x, m.den.mouth + TURN_IN)
   const s0 = from.on === 'ground' ? sideOf(from) : null
   if (s0 !== null) {
     // (along the building's side: on along it, if that's where it's going)
@@ -219,7 +238,7 @@ export function homeWay(m: HomeMap, from: HomeAt, to: Errand): HomeWay {
     go(to.x - k * 0.22, m.lane + 0.05); hop(to.x - k * 0.14, m.wall.z, m.slab, m.wall.top); go(to.x, m.wall.z)
   } else if (to.place === 'den') {
     if (!near) go(to.x - k * CUT, m.lane)
-    go(to.x, m.den.mouth + 0.2); go(to.x, to.z)
+    go(to.x, m.den.mouth + TURN_IN); go(to.x, to.z)
   } else if (to.z < m.lane - 0.02) {
     if (!near) go(to.x - k * CUT, m.lane)
     go(to.x, to.z)
@@ -243,11 +262,60 @@ export function jogAt(jogs: readonly (readonly [number, number])[], s: number) {
 
 /** which way along the back it lies or sits there: along the stack, along the wall as it came, along the bins (turned out to the lane a little) */
 export const homeYaw = (place: HomePlace, along: 1 | -1) => (place === 'pile' ? along * (Math.PI / 2 - 0.35) : place === 'under' ? shelterYaw(along) : place === 'rummage' ? Math.PI / 2 : null)
-/** someone come too close to it in the yard (`near`): where it's off to, away from them: into the carton if they're not between it and that, else round the corner on its
- * other side (0, 1) */
-export function fleeTo(m: HomeMap, at: CatPoint, near: CatPoint, denOk: boolean): 'den' | 0 | 1 {
-  const clear = Math.hypot(near.x - m.den.x, near.z - m.den.mouth) > 1.1 && (near.x - at.x) * (m.den.x - at.x) <= 0
-  return denOk && clear ? 'den' : near.x > at.x ? 0 : 1
+/** how near its way someone stood is in it (the floor's units: half a person's width, its own, and a little) */
+export const BARRED = 0.3
+/** whether anyone's in its way along `pts`, from where it is at their start: not one behind it, nor beside it */
+export function wayBarred(pts: readonly CatPoint[], people: readonly CatPoint[]): boolean {
+  for (const q of people) for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], dx = pts[i].x - a.x, dz = pts[i].z - a.z, u = ((q.x - a.x) * dx + (q.z - a.z) * dz) / (dx * dx + dz * dz || 1e-9)
+    if (i === 1 && u <= 0) continue
+    const k = Math.min(1, Math.max(0, u))
+    if (Math.hypot(q.x - a.x - dx * k, q.z - a.z - dz * k) < BARRED) return true
+  }
+  return false
+}
+/** whether someone's right before it, the way it's going (`dir`, of length one): it stops there, whatever it was off to or from */
+export const headOn = (at: CatPoint, dir: CatPoint, people: readonly CatPoint[]) => people.some((q) => {
+  const dx = q.x - at.x, dz = q.z - at.z, along = dx * dir.x + dz * dir.z
+  return along > 0 && along < RUN_NEAR && Math.abs(dx * dir.z - dz * dir.x) < BARRED
+})
+/** its way on into the carton from where it is */
+export const wayIn = (m: HomeMap, at: HomeAt): CatPoint[] => homeWay(m, at, { place: 'den', x: m.den.x, z: m.den.deep, kind: 'den', secs: 0 }).pts
+/** which way along the back is away from someone near it; on a side's strip, round into the yard (they're on the front's side of it) or back out along it to the front */
+export function awayFrom(m: HomeMap, at: HomeAt, near: CatPoint): 1 | -1 {
+  if (at.on === 'ground' && at.z < m.lane - m.round) for (const s of [0, 1] as const) if (Math.abs(at.x - m.sides[s]) < ON_SIDE) return near.z > at.z === (s === 0) ? -1 : 1
+  return near.x > at.x ? -1 : 1
+}
+/** someone come too close to it in the yard (`near`): where it's off to, away from them: into the carton if neither they nor anyone (`people`) is between it and that, else round the
+ * corner on its other side (0, 1) */
+export function fleeTo(m: HomeMap, at: HomeAt, near: CatPoint, people: readonly CatPoint[], denOk: boolean): 'den' | 0 | 1 {
+  if (denOk && Math.hypot(near.x - m.den.x, near.z - m.den.mouth) > 1.1 && !wayBarred(wayIn(m, at), people)) return 'den'
+  return awayFrom(m, at, near) === -1 ? 0 : 1
+}
+/** nowhere to run to that way (`away`): up onto the low wall a little way off, out of the lane, for them to go by; null, none of it there */
+const ASIDE = { off: 0.45, least: -0.06, most: 1, in: 0.1 } as const
+export function asideAt(m: HomeMap, at: CatPoint, away: 1 | -1): number | null {
+  let best: number | null = null
+  for (const [a, b] of m.wall.x) {
+    const x = Math.min(b - ASIDE.in, Math.max(a + ASIDE.in, at.x + away * ASIDE.off)), off = (x - at.x) * away
+    if (off > ASIDE.least && off < ASIDE.most && (best === null || off < (best - at.x) * away)) best = x
+  }
+  return best
+}
+/** one trotting home round the house to the carton (the two that fought: `dir`, the way on along its way, of length one): on; stood still for someone in its way ahead; back off the way it
+ * came from them as they come on, till they're `SHY_OFF` away (someone that way too: stood between them) */
+export type HomeYield = 'go' | 'wait' | 'back'
+export const SHY_OFF = 1.15
+export function homeYield(at: CatPoint, dir: CatPoint, people: readonly CatPoint[], was: HomeYield): HomeYield {
+  let out: HomeYield = 'go'
+  for (const p of people) {
+    const dx = p.x - at.x, dz = p.z - at.z, d = Math.hypot(dx, dz), along = dx * dir.x + dz * dir.z
+    if (was === 'back' && d < SHY_OFF) { out = 'back'; break }
+    if (along <= 0 || Math.abs(dx * dir.z - dz * dir.x) > WAIT_SIDE) continue
+    if (d < RUN_NEAR) { out = 'back'; break }
+    if (along < WAIT_AHEAD) out = 'wait'
+  }
+  return out === 'back' && headOn(at, { x: -dir.x, z: -dir.z }, people) ? 'wait' : out
 }
 /** how near someone comes before it's off (the floor's units): busy at the leftovers it knows it shouldn't be at, from well off; lying up, only right by it */
 export const HOME_NEAR: Partial<Record<HomePlace, number>> = { rummage: 1.05, pile: 0.3, under: 0.3, wall: 0.24, den: 0 }
@@ -288,6 +356,9 @@ export const rumLen = RUM_STAGES.reduce((s, k) => s + RUM_S[k], 0)
  * leftover sardine there is none of as it's pulled out (its tail's left: guestbar/catFish's bites, from the head); how far up the lid is on its paw and on its back
  * (radians); how far round from the lane it eats */
 export const RUM = { step: 0.085, back: 0.22, hip: 0.056, over: 0.114, short: 0.038, fish: 0.5, lip: 0.36, lid: 0.8, turn: 0.35 } as const
+/** the fish it has in its mouth: how long what's left of it takes to eat (`gone` of it: from there, not from the half it came out as), and how much is gone with `left` (s) of that to go */
+export const eatSecs = (gone: number) => (RUM_S.eat * (1 - gone)) / (1 - RUM.fish)
+export const goneBy = (left: number) => 1 - ((1 - RUM.fish) * Math.max(0, left)) / RUM_S.eat
 const ease = (u: number) => { const k = Math.min(1, Math.max(0, u)); return k * k * (3 - 2 * k) }
 /** how far in over the rim it is, each 0 stood at it .. 1 in to its waist: its hips up first (`y`), then on over it (`a`), its body tipped from up to down (`b`) */
 export function rumIn(stage: RumStage, k: number, out = { y: 0, a: 0, b: 0 }) {
