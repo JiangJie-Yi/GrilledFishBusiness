@@ -9,7 +9,7 @@ const between = (kind: string) => [0, 5].flatMap((first) => Array.from({ length:
 export const AREAS: Record<string, readonly string[]> = {
   // (the cook table, what's within the owner's reach of it (the vegetables on his left, the charcoal's sack, the low rack of plates), the two bars round it)
   grill: ['hearthlamp', 'hoodcord', 'crate', 'coalsack', 'fan', 'tongsrest', 'torch', 'lantern', 'sakestand', 'seasoning', 'knives', 'cutboard', 'basket', 'ricedish', 'tastebowl', 'orderprinter', 'trash',
-    'notchstep', 'soustep', 'produce', 'vegbasket', 'vegcrate', 'vegcrate2', 'lowrack', 'bucket', 'barlamp0', 'barlamp1', 'barlamp2', 'barlamp3', 'sidelamp0', 'sidelamp1', 'sidelamp2', 'sidelamp3',
+    'notchstep', 'soustep', 'produce', 'vegbasket', 'vegcrate', 'vegcrate2', 'lowrack', 'bucket', 'icebox', 'barlamp0', 'barlamp1', 'barlamp2', 'barlamp3', 'sidelamp0', 'sidelamp1', 'sidelamp2', 'sidelamp3',
     ...each('chopsticks'), ...each('chopstickpair'), ...each('soydish'), ...between('condiments'), ...between('tablebasket')],
   // (the till, the boxes under it, the takeaway's table by it)
   till: ['grp-till', 'till-omamori', 'till-box-bags', 'till-box-napkins', 'till-box-rolls', 'till-box-coasters', 'till-box-chopsticks', 'takeoutstand', 'willow'],

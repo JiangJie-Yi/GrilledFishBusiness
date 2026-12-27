@@ -136,7 +136,9 @@ export const marketCards = (lang: Lang) => {
     crate: t('箱子', '箱', 'Crate'), least: t('少一份', '一つ減らす', 'One less'), more: t('多一份', '一つ増やす', 'One more'),
     these: t('就買這些', 'これで頼む', 'Buy these'), none: t('都不買', '買わない', 'Buy nothing'), all: t('都買', '全部', 'All of it'), his: t('讓老闆決定', 'おまかせ', 'Let him choose'),
     // ---- the ice box
-    ice: t('冰盒', '氷の箱', 'Ice box'), empty: t('今天沒有特殊的魚', '今日は珍しい魚なし', 'No rare fish today'),
+    ice: t('冰盒', '氷の箱', 'Ice box'), fresh: t('今天到貨', '本日入荷', 'In today'),
+    boxHint: t('點一下決定怎麼用', 'クリックで使い道を決める', 'Click to choose what it’s for'), bookHint: t('點一下看魚拓帖', 'クリックで魚拓帖を見る', 'Click for the fish prints'),
+    empty: t('今天沒有特殊的魚', '今日は珍しい魚なし', 'No rare fish today'),
     use: { self: t('自己吃', '自分で食べる', 'For himself'), treat: t('犒賞員工', 'みんなに', 'For the crew'), special: t('當日限定', '本日限定', 'Today’s special') },
     does: {
       self: (was: number, now: number) => (now > was ? t(`最大精神 ${was} → ${now}`, `気力の上限 ${was} → ${now}`, `Most energy ${was} → ${now}`) : t(`最大精神已經滿了 ${now}`, `気力の上限はもう最大 ${now}`, `Most energy full: ${now}`)),
