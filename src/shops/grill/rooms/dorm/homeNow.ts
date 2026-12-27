@@ -169,7 +169,7 @@ const fetching = (h: Home): string | null => { for (const p of h.who.values()) i
 /** whether a word of theirs is being said over their head just now */
 const saying = (id: string, now: number) => { for (const w of STAFF_TALK) if (w.id === id && now >= w.at && now < w.out + 250) return true; return false }
 
-const IN: PoseIn = { pose: 'idle', t: 0, s: 0, hold: null, seed: 0, r: 0, seat: 0, pt: -1, side: 0, places: null, way: null, says: false, hears: false, steer: 0, tense: 0, end: 0, ended: 0, hand: null }
+const IN: PoseIn = { pose: 'idle', t: 0, s: 0, hold: null, seed: 0, r: 0, seat: 0, pt: -1, side: 0, places: null, way: null, says: false, hears: false, steer: 0, tense: 0, end: 0, ended: 0, hand: null, takes: null }
 /** (item 2031) where the thing their hand goes to is, in their own frame (their figure as big as in the room: DormRoom's FIG_SCALE; its floor) */
 const HAND = { x: 0, y: 0, z: 0 }, FIG = 0.823, FLOOR = 0.055
 function handTo(p: HomePerson, to: readonly [number, number, number]) {
@@ -187,7 +187,7 @@ function poseOf(h: Home, p: HomePerson, dt: number, now: number): Drawn {
   IN.after = !!p.beats[p.n - 1]?.main; IN.hold = p.hold; IN.seed = p.seed; IN.r = p.pair ? p.pair.seed : p.r; IN.seat = p.seat < 0 ? 3 : p.seat
   IN.pt = p.pair?.on ? p.pair.t : -1; IN.side = p.side; IN.places = p.pair?.places ?? null; IN.way = p.pair?.way ?? null
   IN.piece = b?.piece
-  IN.hand = b?.to && !walking ? handTo(p, b.to) : null
+  IN.hand = b?.to && !walking ? handTo(p, b.to) : null; IN.takes = b?.takes ?? null
   IN.says = saying(p.id, now); IN.hears = !!p.pair && p.pair.ids.some((id) => id !== p.id && saying(id, now))
   // (at the game: how the match has them)
   const m = b?.pose === 'game' ? AT_HOME.match : null, i = m && AT_HOME.players[1] === p.id ? 1 : 0

@@ -59,12 +59,12 @@ function slide(q: PoseIn, h: At) {
 }
 /** something taken off where it stands, or put back on it (what's in the hand comes and goes with it) */
 function fetch(q: PoseIn, h: At) {
-  const { t, s, hold } = q, up = h.y > HOPS, k = up ? bump(t, s * 0.5 - 0.24, s * 0.5 - 0.05, s * 0.5 + 0.04, s * 0.5 + 0.26) : bump(t, 0.06, s * 0.46, s * 0.6, s - 0.05), two = !!hold && TWO.has(hold)
+  const { t, s, hold } = q, up = h.y > HOPS, k = up ? bump(t, s * 0.5 - 0.24, s * 0.5 - 0.05, s * 0.5 + 0.04, s * 0.5 + 0.26) : bump(t, 0.06, s * 0.46, s * 0.6, s - 0.05), what = hold ?? q.takes ?? null, two = !!what && TWO.has(what)
   carry(hold, 0)
   // (up on a shelf over their head: a look up at it, down on their knees, had at the top of a hop)
   if (up) { hop(t, [s * 0.5 - 0.26, s * 0.5 + 0.28]); O.a.hn = -0.2 * bump(t, 0, 0.25, s * 0.5, s * 0.5 + 0.3); O.a.bend = 0.42 * k; if (!two) O.a.twist = 0.42 * k } else lean(h, k, two ? 0 : -1)
   if (hold) { const p = O.p; p.x = mix(p.x, h.x, k); p.y = mix(p.y, h.y, k); p.z = mix(p.z, h.z, k); p.rx *= 1 - k; p.ry *= 1 - k; p.on = k }
-  if (two) { to(O.l, k, h.x - 0.055, h.y + 0.02, h.z - 0.03, -0.9); to(O.r, k, h.x + 0.055, h.y + 0.02, h.z - 0.03, -0.9); O.l.on = O.r.on = k; O.l.arm = max(O.l.arm, armOut(O.l, -1) * k); O.r.arm = max(O.r.arm, armOut(O.r, 1) * k) }
+  if (two) { out(O.l, -1, k, h.x - 0.055, h.y + 0.02, h.z - 0.03); out(O.r, 1, k, h.x + 0.055, h.y + 0.02, h.z - 0.03) }
   else out(O.l, -1, k, h.x, h.y + 0.01, h.z - 0.015)
   O.a.squash += 0.03 * bump(t, 0, 0.16, 0.2, 0.42)
 }
