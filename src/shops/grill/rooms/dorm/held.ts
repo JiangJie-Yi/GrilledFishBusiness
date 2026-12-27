@@ -4,10 +4,14 @@
 import * as THREE from 'three'
 import { HANGS, HANG_S, FOLD_S } from '@/game/staff/dormActs'
 import { HANG, VAC, type HomePose, type Lie } from '@/game/staff/dormPoses'
-import type { HomePerson } from '@/game/staff/dormHome'
+import { armful, type HomePerson } from '@/game/staff/dormHome'
+import { WASH_ALL, dryShape } from '@/game/staff/dormPlaces'
 import { toDorm } from '@/scene/props/floors'
+import { AT_HOME } from './homeNow'
 import type { Life } from './life'
 
+/** (item 2015) the washing out on the balcony's as big as it hangs there: the room's metres, in a figure's own (DormRoom's FIG_SCALE) */
+const HUNG = 1 / 0.823
 const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ')
 const P2 = new THREE.Vector3(), Q2 = new THREE.Quaternion(), S2 = new THREE.Vector3(), M = new THREE.Matrix4(), LEAF = new THREE.Matrix4(), W = new THREE.Vector3()
 /** where a thing is in the frame they stand in, as their body (`body`, its matrix in it) is now */
@@ -101,6 +105,13 @@ export function makeHeld(life: Life, mat: THREE.Material): Held {
           break
         }
         case 'bundle': {
+          // (item 2015: the washing on its way out to the balcony or in: what there is of it over their arm, and the piece in their hands, crumpled as it comes, or shaken out)
+          if (p.act === 'air' || p.act === 'bringIn') {
+            const n = beat?.piece ?? 0, piece = there === 'air' || there === 'bringIn' ? pose.v : 0, arms = armful(AT_HOME.h) - (piece > 0 ? 1 : 0)
+            if (arms > 0) show('HeldHeap', at, 0.5 + (0.5 * arms) / WASH_ALL)
+            if (piece > 0) { lieAt(pose.q, b, other); if (piece < 1) show('HeldHeap', other, 0.5); else show(dryShape(n), other, HUNG) }
+            break
+          }
           const left = there === 'towels' ? pose.w : 1
           if (left > 0.02) show('HeldHeap', at, 0.55 + 0.45 * left)
           if (there === 'towels') {

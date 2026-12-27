@@ -67,6 +67,9 @@ export const HOME_TALK: Readonly<Record<HomeTopic, readonly HomeLine[]>> = {
 /** said to nobody, now and then, over a comic: a laugh got out of them */
 export const HOME_LAUGH: Readonly<Record<Lang, readonly string[]>> = { zh: ['噗。', '噗哈哈！', '也太好笑。'], ja: ['ぷっ。', 'あはは！', 'なにこれ。'], en: ['Pfft.', 'Haha!', 'Oh, come on.'] }
 
+/** (item 2015) off to fetch the washing in off the balcony, the rain on it */
+export const HOME_RAIN: Readonly<Record<Lang, readonly string[]>> = { zh: ['下雨了，衣服！', '啊，衣服還在外面！', '下雨了，快收衣服！'], ja: ['雨だ、洗濯物！', 'あ、洗濯物まだ外！', '降ってきた、取り込まなきゃ！'], en: ['Rain! The washing!', "Oh no, the washing's still out!", "It's raining, get the washing in!"] }
+
 /** and at the game by themselves, as it ends */
 export const HOME_ALONE: Readonly<Record<'won' | 'lost', Readonly<Record<Lang, readonly string[]>>>> = {
   won: { zh: ['好耶！', '新紀錄！', '等一下找人來比。'], ja: ['よっしゃ！', '新記録！', 'あとで誰か誘おう。'], en: ['Yes!', 'New record!', "I'm ready for a rival."] },

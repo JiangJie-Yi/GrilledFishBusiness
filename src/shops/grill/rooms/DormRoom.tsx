@@ -70,6 +70,7 @@ import { askView } from './askView'
 import { LIFE_URL, lifeOf, spareCushion, type Life } from './dorm/life'
 import { makeHeld } from './dorm/held'
 import { AT_HOME, HOME_CTX, stepAtHome, walkerAt, type HomeJob } from './dorm/homeNow'
+import { Balcony } from './dorm/Balcony'
 import { LooseThings } from './dorm/LooseThings'
 import { OwnerVisit } from './dorm/OwnerVisit'
 
@@ -479,6 +480,29 @@ function planar(geo: THREE.BufferGeometry) {
   for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) - b.min.x) / w; uv[i * 2 + 1] = (p.getY(i) - b.min.y) / h }
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
 }
+/** (item 2015) the light lying across the balcony's glass door, added over what's seen through it (a halo's kind of material, its program): next to nothing all over, a broad streak and a thin one slanting down it */
+function sheenTexture() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 64
+  const g = c.getContext('2d')!
+  g.fillStyle = '#15191c'; g.fillRect(0, 0, 64, 64)
+  g.translate(32, 32); g.rotate(0.62)
+  for (const [x, w, a] of [[-11, 17, 0.75], [7, 5, 0.5]] as const) {
+    const s = g.createLinearGradient(x - w / 2, 0, x + w / 2, 0)
+    s.addColorStop(0, 'rgba(226,238,244,0)'); s.addColorStop(0.35, `rgba(226,238,244,${a})`); s.addColorStop(0.75, `rgba(226,238,244,${a * 0.8})`); s.addColorStop(1, 'rgba(226,238,244,0)')
+    g.fillStyle = s; g.fillRect(x - w / 2, -64, w, 128)
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+/** its two leaves, each laid out for that by its z and its y */
+function glassUv(geo: THREE.BufferGeometry) {
+  geo.computeBoundingBox()
+  const b = geo.boundingBox!, p = geo.attributes.position, uv = new Float32Array(p.count * 2)
+  for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getZ(i) - b.min.z) / (b.max.z - b.min.z || 1); uv[i * 2 + 1] = (p.getY(i) - b.min.y) / (b.max.y - b.min.y || 1) }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+}
 /** the glow round the set as its picture's lit (its plane this much the screen's width and height) */
 const HALO_W = 1.7, HALO_H = 1.9
 /** that glow's picture: a soft rim out from the screen's edge, clear over the screen itself (the picture not washed over), white (its
@@ -534,6 +558,9 @@ const HomeDriver = memo(function HomeDriver({ living, open, offs, going }: { liv
       a.here = upNow(id, open, isOff).here
       a.bath = offs[k] === '2' ? null : isOff ? offBath(ck.day, ck.minute, k, off[k]) : bathOf(BATH_NIGHT, id, nowS)
     }
+    // (item 2015: anybody up here for the day, their washing out till the evening)
+    AT_HOME.stays = offs.includes('1')
+    AT_HOME.lodged = AT_HOME.stays || offs.includes('0')
     stepAtHome(dt, nowS, all, NIGHT_WITH.id ? 0 : undefined)
   })
   return null
@@ -1697,7 +1724,7 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
   // (item 1244: the yukatas they're in after their bath, loaded with the room (none fetched as the first of them comes out of the tub))
   useGLTF(YUKATA_URLS[0])
   useGLTF(YUKATA_URLS[1])
-  const { root, look, marks, pieces, quilts, cuts, leftX, bathDoor, bathX, faces, bathWin, mats, tv, led, binAt, lid: tubLid, safe, life, lifeMat, shade, lampAt } = useMemo(() => {
+  const { root, look, marks, pieces, quilts, cuts, leftX, balconyDoor, glass, bathDoor, bathX, faces, bathWin, mats, tv, led, binAt, lid: tubLid, safe, life, lifeMat, shade, lampAt } = useMemo(() => {
     const r = (gltf.scene.getObjectByName('DormRoot') ?? gltf.scene).clone(true)
     r.position.set(0, 0, 0)
     // (the wastebasket (item 1163): its own model stood on the room's mark, one of the room's things from here on: its toon with the room's
@@ -1722,8 +1749,6 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
       for (const c of theirs) table.attach(c)
       if (spare) table.add(spare)
     }
-    // (the table folded away stood 30 cm further back along its wall, short of the bathroom's doorway: the box half packed by the stair's head has its place there)
-    r.getObjectByName('DormTableAway')?.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).name === 'DormWood') m.position.z -= 0.3 })
     const made = new Map<THREE.Material, THREE.Material>()
     // (the television's screen (items 612, 613): its own small canvas, what's on drawn into it (dormTvShows); unlit, as the drink fridges'
     // thermostats' displays are (the one shader for both, made with theirs as the shop loads: none made going up the stair))
@@ -1753,6 +1778,8 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
           : src.name === 'DormLed' ? new THREE.MeshBasicMaterial({ color: '#8affb4' })
           : src.name === 'DormNightView' ? new THREE.MeshBasicMaterial({ visible: false })
             : src.name === 'DormScreen' ? new THREE.MeshBasicMaterial({ map: tvTex, toneMapped: false })
+              // (item 2015: the balcony's glass door: only the light on it, over what's out there)
+              : src.name === 'DormGlass' ? new THREE.MeshBasicMaterial({ map: sheenTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.36, toneMapped: false })
               : src.name === 'TrashCanMesh' ? new THREE.MeshToonMaterial({ map: src.map ?? null, emissive: new THREE.Color('#2a1f14'), emissiveIntensity: 1, ...BIN_WIRE })
                 : new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null, emissive: new THREE.Color('#2a1f14'), emissiveIntensity: 1 })
         t.name = src.name
@@ -1765,12 +1792,13 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
         planar(m.geometry)
         screen = m
       }
-      m.castShadow = src.name !== 'DormLampShade' && src.name !== 'DormNightView' && src.name !== 'TrashCanMesh' && src.name !== 'DormLed'
-      m.receiveShadow = src.name !== 'DormScreen'
+      if (src.name === 'DormGlass') { m.geometry = m.geometry.clone(); glassUv(m.geometry) }
+      m.castShadow = src.name !== 'DormLampShade' && src.name !== 'DormNightView' && src.name !== 'TrashCanMesh' && src.name !== 'DormLed' && src.name !== 'DormGlass'
+      m.receiveShadow = src.name !== 'DormScreen' && src.name !== 'DormGlass'
     })
     // (the room's line, in its own metres: the dining room's 0.0016 a metre; none round the glow, the night, the screen)
     // (nor round the bathroom's water, its mirror, its frosted panes (items 427, 456), nor the wastebasket's mesh (item 1163: its rims are))
-    inkModel(r, (m) => /DormLampShade|DormNightView|DormScreen|DormLed|DormStbFace|DormTvMark|DormBathWater|DormMirror|DormFrosted|DormBathWindow|TrashCanMesh|LifeLed/.test((m.material as THREE.Material).name), { width: 0.0016, weld: true })
+    inkModel(r, (m) => /DormLampShade|DormNightView|DormScreen|DormLed|DormStbFace|DormTvMark|DormBathWater|DormMirror|DormFrosted|DormBathWindow|DormGlass|TrashCanMesh|LifeLed/.test((m.material as THREE.Material).name), { width: 0.0016, weld: true })
     // (the left wall, its trims and the closet's shell, a piece of their own (blender/dorm.py's DormLeftCut), not merged: the view turned round
     // to that side (item 426), they're taken away as a doll's house's near wall is, the closet's floor, shelf and what's in it left; the
     // wall's inner face's x (the piece's furthest in less its trims' 2.2 cm))
@@ -1794,10 +1822,12 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
     // DormFrontCut)
     const rightCut = r.getObjectByName('DormRightCut') ?? new THREE.Group(), frontCut = r.getObjectByName('DormFrontCut') ?? new THREE.Group()
     const cuts = { left: leftCut, right: rightCut, back: backCut, front: frontCut, bath: bathCut }, walls = Object.values(cuts)
-    mergeByMaterial(r, (o) => PIECES.test(o.name) || walls.includes(o) || o === bathDoor || o === tubLid || o === safeDoor || o === safeCash)
+    // (item 2015, the owner's 「且要曬衣服，二樓得有個陽台吧!」: and the leaf of the balcony's glass door in it, which slides (dorm/Balcony))
+    const balconyDoor = r.getObjectByName('DormBalconyDoor') ?? null
+    mergeByMaterial(r, (o) => PIECES.test(o.name) || walls.includes(o) || o === balconyDoor || o === bathDoor || o === tubLid || o === safeDoor || o === safeCash)
     // (item 1640: each cut piece's ink lines one draw, not one for each of its materials (its meshes by material are one each already))
     // (item 1960: and the table's, with the cushions)
-    for (const cut of [...walls, ...(table ? [table] : []), ...(safeCash ? [safeCash] : [])]) mergeByMaterial(cut)
+    for (const cut of [...walls, ...(balconyDoor ? [balconyDoor] : []), ...(table ? [table] : []), ...(safeCash ? [safeCash] : [])]) mergeByMaterial(cut)
     // (the screen, alone in its material, left as it was by the merge: where it is, how big)
     const tvBox = screen ? new THREE.Box3().setFromObject(screen) : null
     const at = (n: string, d: THREE.Vector3) => r.getObjectByName(n)?.position.clone() ?? d
@@ -1815,7 +1845,7 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
     // (the glow round the set (its colour and how strong set each frame), let go with the room's own materials)
     const halo = new THREE.MeshBasicMaterial({ map: haloTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false })
     return { root: r, look: lk ? lk.position.clone() : new THREE.Vector3(0.15, 0.6, 0.1), marks: mk, pieces: ps, quilts: quiltsOf(byName),
-      cuts, leftX, bathDoor, bathX: bathDoor?.position.x ?? 0, faces: { ...FACES, left: leftX, back: backZ, bath: bathCutX }, bathWin: byName('DormBathWindow') as THREE.MeshToonMaterial | null,
+      cuts, leftX, balconyDoor, glass: byName('DormGlass'), bathDoor, bathX: bathDoor?.position.x ?? 0, faces: { ...FACES, left: leftX, back: backZ, bath: bathCutX }, bathWin: byName('DormBathWindow') as THREE.MeshToonMaterial | null,
       mats: [...made.values(), halo, led],
       tv: { g: tvCanvas.getContext('2d')!, tex: tvTex, box: tvBox, halo, last: -1, dark: false, left: 0, game: null as GameId | null, heard: heardNone() }, led, binAt,
       lid: tubLid ? { o: tubLid, at: tubLid.position.clone() } : null, safe: { door: safeDoor, dial: safeDial, lever: safeLever, cash: safeCash } satisfies SafeNodes,
@@ -1910,7 +1940,7 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
     const away = wallsAway(CAM_IN.x, CAM_IN.z, faces, AWAY)
     const stand = (o: THREE.Object3D | null, on: boolean) => { if (o && o.visible !== on) o.visible = on }
     stand(cuts.left, !away.left); stand(cuts.right, !away.right); stand(cuts.back, !away.back); stand(cuts.front, !away.front); stand(cuts.bath, !away.bath)
-    stand(bathDoor, !away.back); stand(backHung.current, !away.back); stand(alley.current, !away.back)
+    stand(bathDoor, !away.back); stand(backHung.current, !away.back); stand(alley.current, !away.back); stand(balconyDoor, !away.right)
     // (the bathroom's door sliding (item 427): a little pull the other way first, along into the wall's pocket, a few millimetres past and
     // back as it stops)
     if (bathDoor && BATH_STATE.t0 >= 0) {
@@ -2079,6 +2109,8 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
       <OwnerVisit top={marks.top} foot={marks.foot} living={living.length} fig={BOSS_FIG} life={life} lifeMat={lifeMat} />
       {[...living, ...going].slice(0, LIVE_IN).map((m, k) => <Resident key={m.id} m={m} k={k} marks={marks} open={open} quilt={quilts[k % 2]} off={offToday(m.id) || isGuest(m.id)} guest={isGuest(m.id)} life={life} lifeMat={lifeMat} out={k >= living.length ? goneDown : undefined} />)}
       <LooseThings life={life} mat={lifeMat} living={living} />
+      {/* (item 2015: the balcony off the landing, its door, the washing out on it) */}
+      <Balcony life={life} mat={lifeMat} door={balconyDoor} glass={glass} view={ALLEY?.mat ?? null} thing={roomThing} />
       {/* (the owner's turn in the bath up here, and across to her after it (item 1244): before OwnerBeside, which takes him from there) */}
       <OwnerBath living={living} marks={marks} wallX={leftX} />
       {/* (the night the owner's up here with one of them (item 637)) */}

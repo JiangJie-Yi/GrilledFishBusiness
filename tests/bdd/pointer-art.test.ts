@@ -10,7 +10,9 @@ import { feature, scenario } from './bdd'
 const SRC = join(__dirname, '../../src')
 const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true })
   .flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : []))
-const usedIn = (word: RegExp) => files(SRC).filter((f) => word.test(readFileSync(f, 'utf8'))).map((f) => relative(SRC, f).replace(/\\/g, '/')).sort()
+// (every file read the once, however many words are looked for: three times over, it ran past its time on a busy disk)
+let all: [string, string][] | null = null
+const usedIn = (word: RegExp) => (all ??= files(SRC).map((f) => [relative(SRC, f).replace(/\\/g, '/'), readFileSync(f, 'utf8')])).filter(([, t]) => word.test(t)).map(([f]) => f).sort()
 
 feature('留下來的兩支游標：放大鏡與對話', () => {
   scenario('放大鏡只出現在點得開、可以細看或尋寶的東西上', ({ given, then, and }) => {
