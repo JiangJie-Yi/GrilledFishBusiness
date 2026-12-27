@@ -3,7 +3,7 @@
 // owner on his, who makes way himself), where there's floor (the shop's map his own ways are made on: nothing standing there) and their way as
 // it lies in the world.
 import * as THREE from 'three'
-import { DOOR_IN, easeOff, newPassing, PASS, passStep, straightOn, type Passing } from '@/game/staff/passBy'
+import { DOOR_IN, EACH, easeOff, newPassing, PASS, passStep, straightOn, type Passing } from '@/game/staff/passBy'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { BOSS_BED, FIGURES, FIRE_SHIFT, GRILL_COUNTERS, ROAST_OFFSET, GRILL_SCALE, inGenkan, toGrillScene } from '@/shops/grill/bar'
 import type { OnWay } from '@/shops/grill/guestbar/walking'
@@ -180,6 +180,20 @@ function toDoor(_role: unknown, o: THREE.Object3D) {
     a += (w.back ? -DOOR_STEP : DOOR_STEP) / perM
     if (a > len) { if (i >= w.path.length - 1) return; a -= len; i++ } else if (a < 0) { if (i <= 1) return; i--; a += w.path[i].distanceTo(w.path[i - 1]) }
   }
+}
+/**
+ * (item 1977) Whether anyone about (but those `skip` says) is walking along the stretch from (x0, z0) to (x1, z1) (the world's), no further than `half` to either side of it, toward
+ * its start: for one about to set out along it with his arms full, no room for the two of them in it
+ */
+export function comingAlong(x0: number, z0: number, x1: number, z1: number, half: number, skip: (id: string) => boolean) {
+  const L = aboutNow(skip), len = Math.hypot(x1 - x0, z1 - z0) || 1, ux = (x1 - x0) / len, uz = (z1 - z0) / len
+  for (let i = 0; i + EACH <= L.length; i += EACH) {
+    if (!L[i]) continue
+    const x = L[i + 1] - x0, z = L[i + 2] - z0, s = x * ux + z * uz, end = i + EACH - 2
+    if (s < 0 || s > len || Math.abs(x * uz - z * ux) > half) continue
+    if ((L[end] - L[i + 1]) * ux + (L[end + 1] - L[i + 2]) * uz < -0.3) return true
+  }
+  return false
 }
 /** before the door, coming in (goBy's just been asked): someone in the way on from it yet, going through it or coming at them */
 export const waitsOutside = (g: Ground) => g.pass.wantK < 1 || g.pass.side !== 0

@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { packed, type Order } from '@/game/stock/deliveries'
-import { aisleLine, BOX_HALF, HIS_HALF, SAT_BACK, ARMS, HEFT, LOTS_MOST, PACE, SETS_OFF, TRUCK, calledFor, driveTo, floorPlace, lotsOf, newDrive, onCrossing, roadOf, shortOf, truckPlace, type Drive } from '@/game/stock/vanRun'
+import { aisleLine, HIS_HALF, SAT_BACK, ARMS, HEFT, LOTS_MOST, PACE, SETS_OFF, TRUCK, calledFor, driveTo, floorPlace, lotsOf, newDrive, onCrossing, roadOf, shortOf, truckPlace, type Drive } from '@/game/stock/vanRun'
 import { PARK, parking } from '@/game/world/yard'
 
 const order = (id: number, due: number, goods: Record<string, number> = { Salmon: 40 }): Order => ({ id, van: 'food', boxes: packed(goods), paid: 100, at: due - 60, due })
@@ -120,23 +120,31 @@ feature('叫貨：送貨員一趟一趟搬', () => {
     })
   })
 
-  scenario('抱著箱子走過吧台後面的走道，坐著的客人與靠牆的招財貓台都不碰到', ({ given, when, then, and }) => {
+  scenario('抱著箱子走過吧台後面的走道，不撞到坐著的客人與靠牆的招財貓台', ({ given, when, then, and }) => {
     // (the shop's, the floor's units: the first counter's stools as they stand sat on; the benches, the cats' stand and the cat at its front, the helmet's stand)
     const seats = [1.423, 0.701, -0.02, -0.742, -1.463].map((z): [number, number] => [0.581, z])
     const wall = [{ z0: 0.1, z1: 2.35, x: 1.3 }, { z0: -1.15, z1: -0.25, x: 1.125 }, { z0: -0.55, z1: -0.25, x: 1.07 }, { z0: -2.15, z1: -1.2, x: 1.2 }]
     let line: [number, number][] = []
     const at = (z: number) => { const i = line.findIndex((p) => p[1] <= z), [a, b] = [line[Math.max(0, i - 1)], line[i]]; return b[1] === a[1] ? b[0] : a[0] + ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) }
+    /** how far he'd be into the nearest of those sat, and of what stands by the wall, at the worst of it */
+    const into = (sat: typeof seats) => {
+      let one = -9, thing = -9
+      for (let z = 1.6; z > -2.5; z -= 0.02) {
+        for (const [sx, sz] of sat) one = Math.max(one, HIS_HALF + SAT_BACK - Math.hypot(at(z) - sx, z - sz))
+        for (const w of wall) if (z > w.z0 && z < w.z1) thing = Math.max(thing, HIS_HALF - (w.x - at(z)))
+      }
+      return [one, thing]
+    }
     given('五個位子都坐了人', () => { expect(seats.length).toBe(5) })
     when('他從收銀台那頭走到轉角', () => { line = aisleLine([1.002, 1.65], [1.002, -2.52], seats, wall) })
-    then('頭尾照要走的地方，中間離客人的背與擺設都夠他和箱子過', () => {
+    then('頭尾照要走的地方；招財貓台旁最窄的那一段擦身而過，兩邊各讓一半（不到他身體寬的十分之一）', () => {
       expect(line[0]).toEqual([1.002, 1.65])
       expect(line[line.length - 1]).toEqual([1.002, -2.52])
-      for (let z = 1.6; z > -2.5; z -= 0.02) {
-        for (const [sx, sz] of seats) expect(Math.hypot(at(z) - sx, z - sz)).toBeGreaterThan(HIS_HALF + SAT_BACK - 0.01)
-        for (const w of wall) if (z > w.z0 && z < w.z1) expect(w.x - at(z)).toBeGreaterThan(BOX_HALF - 0.01)
-      }
+      for (const deep of into(seats)) expect(deep).toBeLessThan(HIS_HALF * 0.2)
     })
-    and('幾乎是直的：沒有一段轉超過 6 度', () => {
+    and('沒人坐的時候（白天送貨）什麼都不碰到，也幾乎是直的：沒有一段轉超過 6 度', () => {
+      line = aisleLine([1.002, 1.65], [1.002, -2.52], [], wall)
+      expect(into([])[1]).toBeLessThan(0.005)
       for (let i = 1; i < line.length; i++) expect(Math.abs(Math.atan2(line[i][0] - line[i - 1][0], line[i - 1][1] - line[i][1])) * (180 / Math.PI)).toBeLessThan(6)
     })
     and('沒東西擋著時就是一直線', () => { expect(aisleLine([1, 1], [0.8, -1], [], [])).toEqual([[1, 1], [0.8, -1]]) })

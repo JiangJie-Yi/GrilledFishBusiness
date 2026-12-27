@@ -25,7 +25,8 @@ const PICK_UP = 7, BRAKE = 9
 /** how far before a place he's asked to wait at it's looked at */
 const LOOK = 0.8
 const ME = { p: new THREE.Vector3(), dir: new THREE.Vector3(), was: new THREE.Vector3(), go: new THREE.Vector3(), to: new THREE.Vector3() }
-const onTrip = (id: string) => !!COMMUTERS.get(id)?.trip
+/** those on such a way themselves: they keep behind one another */
+export const onTrip = (id: string) => !!COMMUTERS.get(id)?.trip
 
 /** where he's got to along it, and the way's direction there (into ME) */
 function along(w: Walk) {

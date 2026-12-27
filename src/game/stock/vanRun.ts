@@ -80,12 +80,12 @@ export const truckPlace = (lot: number): [across: number, along: number] => [lot
 /** a lot's place on the stock room's floor: along the wall from the back door's middle, and in from the back wall's face */
 export const floorPlace = (lot: number): [along: number, off: number] => [lot % 2 ? -0.17 : 0.17, lot < 2 ? 0.115 : 0.345]
 
-/** half as wide as he is, and as his boxes are; how far back from their middle one sat on a stool comes (the floor's units) */
-export const HIS_HALF = 0.173, BOX_HALF = 0.16, SAT_BACK = 0.16
+/** half as wide as he is round his middle (his boxes less); how far back from their middle one sat on a stool comes (the floor's units) */
+export const HIS_HALF = 0.216, SAT_BACK = 0.16
 /**
  * His line down the first aisle from one place in it to another further in (x across it, the wall's side the greater; z along it, less further in): as straight as it goes between
- * those sat at the counter (`seats`, where each stool stands sat on) and what stands against the wall (`wall`, from where to where along it, and how far out it comes; the lucky
- * cats' stand furthest, no higher than his knees: his boxes clear of it), as a string's pulled taut between them; with no room, half way. Its bends, in turn, both ends in
+ * those sat at the counter (`seats`, where each of their stools stands sat on) and what stands against the wall (`wall`, from where to where along it, and how far out it comes;
+ * the lucky cats' stand furthest), as a string's pulled taut between them; with no room (one sat by the cats' stand: 5 cm of it wanting), half way. Its bends, in turn, both ends in
  */
 export function aisleLine(from: readonly [number, number], to: readonly [number, number], seats: readonly (readonly [number, number])[], wall: readonly { z0: number; z1: number; x: number }[]): [number, number][] {
   const n = Math.max(2, Math.round((from[1] - to[1]) / 0.05)), z = (i: number) => from[1] + ((to[1] - from[1]) * i) / n, near = HIS_HALF + SAT_BACK
@@ -93,7 +93,7 @@ export function aisleLine(from: readonly [number, number], to: readonly [number,
   for (let i = 0; i <= n; i++) {
     let l = -Infinity, h = Infinity
     for (const [sx, sz] of seats) { const d = z(i) - sz; if (Math.abs(d) < near) l = Math.max(l, sx + Math.sqrt(near * near - d * d)) }
-    for (const w of wall) { const d = Math.max(w.z0 - z(i), z(i) - w.z1, 0); if (d < BOX_HALF) h = Math.min(h, w.x - Math.sqrt(BOX_HALF * BOX_HALF - d * d)) }
+    for (const w of wall) { const d = Math.max(w.z0 - z(i), z(i) - w.z1, 0); if (d < HIS_HALF) h = Math.min(h, w.x - Math.sqrt(HIS_HALF * HIS_HALF - d * d)) }
     if (l > h) l = h = (l + h) / 2
     lo.push(l); hi.push(h)
     x.push(put(i, from[0] + ((to[0] - from[0]) * i) / n))
