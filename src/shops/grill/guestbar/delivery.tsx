@@ -73,7 +73,7 @@ const WIDE = 0.23
 /** how far in from the customers' lines his are (the floor's units; his boxes nearly as wide as he is): along the aisles, between those sat at the counter and what stands by the wall or
  * those at the drink fridges; and through the front door: up its steps, through the middle of its opening, and on through the genkan between the shoe cabinet and the shoes those on
  * the bench left there */
-const ASIDE = { aisle: 0.07, steps: 0.05, door: 0.075, genkan: 0.121 } as const
+const ASIDE = { aisle: 0.07, steps: 0.05, door: 0.075, genkan: 0.13 } as const
 /** the last of his way with a stack, faced square to the wall it goes down by (the floor's units); how far short of the places by the cartons he stands, and reaches */
 const SQUARE = 0.45, REACH_OVER = 0.135
 const HIS_LOOK = { female: false, age: 'young' } as const
@@ -181,7 +181,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     const sat = seatsOf(counters).flatMap((s, n): [number, number][] => { if (s.counter !== 0 || !STOOLS_HELD.has(n)) return []; const p = F(s.stool); return [[p.x, p.z]] })
     const aisle = aisleLine([x, SIGN.line], [x, y + 0.55], sat, things).map(([a, b]) => at(a, b))
     const homeAisle = F(c1.at.clone().addScaledVector(c1.along, from.sub(c1.at).dot(c1.along) / c1.along.lengthSq()).addScaledVector(c1.lay, -AISLE))
-    const inside = [at(genkan, inAt), at(genkan, inAt - 0.45), at(x, SIGN.z), ...aisle, at(x - 0.5, y), homeAisle]
+    const inside = [at(genkan, inAt + 0.15), at(genkan, inAt - 0.45), at(x, SIGN.z), ...aisle, at(x - 0.5, y), homeAisle]
     const yard = [at(X - 0.78, z - 0.6), at(X - 0.22, z - 0.75), at(road.cross[0] - 0.36, z - 0.8), at(steps.x - 0.12, steps.z + 0.2)]
     // (in through its doorway and round to its back wall, clear of the low shelf behind the fridges, and what he's holding of the water rack's bottles)
     const pts = [...yard, steps, sill, ...inside, F(store.at(store.mid, -0.42)), F(store.at(store.mid + 0.127, 0.221)), F(store.at(store.mid + 0.272, 0.421))]

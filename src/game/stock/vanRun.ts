@@ -85,21 +85,36 @@ export const HIS_HALF = 0.216, SAT_BACK = 0.16
 /**
  * His line down the first aisle from one place in it to another further in (x across it, the wall's side the greater; z along it, less further in): as straight as it goes between
  * those sat at the counter (`seats`, where each of their stools stands sat on) and what stands against the wall (`wall`, from where to where along it, and how far out it comes;
- * the lucky cats' stand furthest), as a string's pulled taut between them; with no room (one sat by the cats' stand: 5 cm of it wanting), half way. Its bends, in turn, both ends in
+ * the lucky cats' stand furthest), as a string's pulled taut between them; with no room, half way. Its bends, in turn, both ends in
  */
 export function aisleLine(from: readonly [number, number], to: readonly [number, number], seats: readonly (readonly [number, number])[], wall: readonly { z0: number; z1: number; x: number }[]): [number, number][] {
   const n = Math.max(2, Math.round((from[1] - to[1]) / 0.05)), z = (i: number) => from[1] + ((to[1] - from[1]) * i) / n, near = HIS_HALF + SAT_BACK
-  const lo: number[] = [], hi: number[] = [], x: number[] = [], put = (i: number, v: number) => Math.min(hi[i], Math.max(lo[i], v))
+  const lo: number[] = [], hi: number[] = []
   for (let i = 0; i <= n; i++) {
     let l = -Infinity, h = Infinity
     for (const [sx, sz] of seats) { const d = z(i) - sz; if (Math.abs(d) < near) l = Math.max(l, sx + Math.sqrt(near * near - d * d)) }
     for (const w of wall) { const d = Math.max(w.z0 - z(i), z(i) - w.z1, 0); if (d < HIS_HALF) h = Math.min(h, w.x - Math.sqrt(HIS_HALF * HIS_HALF - d * d)) }
     if (l > h) l = h = (l + h) / 2
     lo.push(l); hi.push(h)
-    x.push(put(i, from[0] + ((to[0] - from[0]) * i) / n))
   }
-  for (let k = 0; k < 400; k++) for (let i = 1; i < n; i++) x[i] = put(i, (x[i - 1] + x[i + 1]) / 2)
-  return x.flatMap((v, i): [number, number][] => (i > 0 && i < n && Math.abs(x[i - 1] - 2 * v + x[i + 1]) < 2e-3 ? [] : [[v, z(i)]]))
+  const put = (i: number, v: number) => Math.min(hi[i], Math.max(lo[i], v)), first = put(0, from[0])
+  lo[n] = hi[n] = put(n, to[0])
+  // (from each bend as far straight on as there's room; where there's none, round the one that's in its way first)
+  const line: [number, number][] = [[first, z(0)]]
+  for (let a = 0, at = first; a < n; ) {
+    let least = -Infinity, most = Infinity, low = n, high = n, next = n
+    for (let j = a + 1; j <= n; j++) {
+      const l = (lo[j] - at) / (j - a), h = (hi[j] - at) / (j - a)
+      if (l > most) { next = high; break }
+      if (h < least) { next = low; break }
+      if (l >= least) { least = l; low = j }
+      if (h <= most) { most = h; high = j }
+    }
+    at = next === high ? hi[next] : lo[next]
+    a = next
+    line.push([at, z(a)])
+  }
+  return line
 }
 
 /** about how long he still has at it (s), for whoever's waiting: a lot's there and back, and his seeing to the doors at the end */
