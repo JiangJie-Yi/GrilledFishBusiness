@@ -6,6 +6,7 @@ import type { PairLine } from './lines'
  * or `{ t, when }`, said only when `when` is met (game/guests/talkPick's `fits`): wet (raining, or a storm), (item 1821, by how hard: before, one
  * said it was pouring in a drizzle, and that it had stopped while it rained) pour (hard, 60 % or more), light (raining, under 40 %), cleared (not
  * raining, but it was within the hour), storm (thunder or a typhoon),
+ * (and 'hot', 'fried', 'cold' for what comes from the stove, the fryer and the small cold plates: game/guests/talkPick's talkDish)
  * late (midnight to five), early (before seven in the evening), busy, calm, regular (a day of regulars), the dish's kind ('fish', 'sea',
  * 'meat', 'veg'). `{l}` in an order's line is what's ordered. The shop's in Taiwan (the owner's, item 1526): its customers and staff talk
  * Taiwanese Mandarin on the Chinese page; the Japanese page is Japanese throughout, the English page English. The first lines of each are
@@ -176,15 +177,24 @@ export const SERVE_WARM: SaidPool = {
   en: ['Thank you for waiting. I picked the best one for you.', 'Busy tonight, thank you for bearing with us. Eat it hot!', 'Take your time, just call me if you need anything.', "Long day? Here's something warm."],
 }
 export const SERVE: SaidPool = {
-  zh: ['久等了，請慢用。', '小心燙，請慢用。', '烤魚來了，趁熱吃喔。', '剛烤好的，請慢用～', '幫您放這邊喔。', '熱騰騰的來了！',
+  zh: ['久等了，請慢用。', '小心燙，請慢用。', w('烤魚來了，趁熱吃喔。', { dish: 'fish' }), '剛烤好的，請慢用～', '幫您放這邊喔。', '熱騰騰的來了！',
     w('魚皮最脆的時候，趁熱！', { dish: 'fish' }), w('魚刺小心一點喔。', { dish: 'fish' }), w('肉剛起鍋，小心燙。', { dish: 'meat' }), w('烤蔬菜來了，甜甜的喔。', { dish: 'veg' }),
     w('海鮮趁熱吃最鮮！', { dish: 'sea' }), w('讓您久等了，今天比較忙，不好意思！', { busy: true }), w('外面下雨，吃點熱的暖暖身子。', { wet: true }), w('這麼晚了，慢慢吃不急喔。', { late: true })],
-  ja: ['お待たせしました、ごゆっくりどうぞ。', '熱いのでお気をつけて。', '焼き魚です、熱いうちにどうぞ。', '焼きたてです、ごゆっくり～', 'こちらに置きますね。', 'アツアツです！',
+  ja: ['お待たせしました、ごゆっくりどうぞ。', '熱いのでお気をつけて。', w('焼き魚です、熱いうちにどうぞ。', { dish: 'fish' }), '焼きたてです、ごゆっくり～', 'こちらに置きますね。', 'アツアツです！',
     w('皮が一番パリッとしてるうちに！', { dish: 'fish' }), w('小骨にお気をつけください。', { dish: 'fish' }), w('お肉、焼きたてで熱いです。', { dish: 'meat' }), w('焼き野菜です、甘いですよ。', { dish: 'veg' }),
     w('海鮮は熱いうちが一番です！', { dish: 'sea' }), w('お待たせしてすみません、今日は混んでて！', { busy: true }), w('外は雨ですね、温かいうちにどうぞ。', { wet: true }), w('遅い時間ですし、ごゆっくり。', { late: true })],
-  en: ['Thanks for waiting, enjoy!', 'Careful, it is hot. Enjoy!', 'Grilled fish, best while hot!', 'Fresh off the grill, enjoy~', 'I will put it here.', 'Piping hot!',
+  en: ['Thanks for waiting, enjoy!', 'Careful, it is hot. Enjoy!', w('Grilled fish, best while hot!', { dish: 'fish' }), 'Fresh off the grill, enjoy~', 'I will put it here.', 'Piping hot!',
     w('Eat it while the skin is crisp!', { dish: 'fish' }), w('Mind the little bones.', { dish: 'fish' }), w('Straight off the grill, it is hot.', { dish: 'meat' }), w('Grilled veg, nice and sweet.', { dish: 'veg' }),
     w('Seafood is best piping hot!', { dish: 'sea' }), w('Sorry for the wait, busy night!', { busy: true }), w('Raining out, something hot to warm you.', { wet: true }), w('No rush at this hour, take your time.', { late: true })],
+}
+/** a dish from the stove, the fryer or the board (`{l}`, its name) set at their place: they'd said it was the miso soup */
+export const SIDE_DISH: SaidPool = {
+  zh: ['{l}來了，請慢用。', '您的{l}，請慢用。', '{l}幫您放這邊喔。', '久等了，這份{l}給您。',
+    w('剛做好的{l}，小心燙。', { dish: 'hot' }), w('剛炸好的{l}，趁熱吃最脆！', { dish: 'fried' }), w('先來點{l}，清爽開胃喔。', { dish: 'cold' })],
+  ja: ['{l}です、どうぞ。', 'お待たせしました、{l}です。', '{l}、こちらに置きますね。', 'ご注文の{l}です。',
+    w('できたての{l}です、熱いですよ。', { dish: 'hot' }), w('揚げたての{l}です、サクサクのうちに！', { dish: 'fried' }), w('まずは{l}で、さっぱりどうぞ。', { dish: 'cold' })],
+  en: ['Your {l}. Enjoy.', 'Here is your {l}.', 'I will put the {l} here.', 'Thanks for waiting, your {l}.',
+    w('Your {l}, just made. Careful, hot.', { dish: 'hot' }), w('Your {l}, just fried: best while crisp!', { dish: 'fried' }), w('Start with the {l}, nice and light.', { dish: 'cold' })],
 }
 /** a customer's rice, their miso soup, or both, set at their place by the server who carried them out (data/lines' sideServe) */
 export const SIDE_RICE: SaidPool = {

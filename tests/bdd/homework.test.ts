@@ -3,7 +3,7 @@ import { feature, scenario } from './bdd'
 import { KINDS, type GuestKind } from '@/data/guests'
 import { HOMEWORK_ASKS } from '@/data/homeworkLines'
 import { roomBeside } from '@/game/service/placeSetting'
-import { BEAT_S, PAGE_LINES, STAY_ON, WORK_AWAY_S, WORK_OUT_S, bringsHomework, linesOf, newHomework, pageSeen, staysOn, stepHomework, workDone, type Homework, type WorkBeat } from '@/game/guests/homework'
+import { BEAT_S, PAGE_LINES, STAY_ON, WORK_AWAY_S, WORK_OUT_S, bringsHomework, linesOf, newHomework, pageSeen, staysOn, stepHomework, workDone, writesHere, type Homework, type WorkBeat } from '@/game/guests/homework'
 
 /** one child's whole homework, 20 frames a second of the shop's, nothing to eat: every beat they were at, in order, and how long it all took */
 function whole(id: number, alone = false) {
@@ -70,6 +70,13 @@ feature('小學生帶功課來店裡寫（第 1961 項，店主：「有的小�
     and('右邊放了灶上的菜：放左邊；左邊也放了飯：沒有位子', () => { expect(roomBeside('round', 1, false, true)).toBe(1); expect(roomBeside('round', 1, true, true)).toBe(0) })
     and('醬油碟在另一邊的位子（飯在右、菜在左）：反過來', () => { expect(roomBeside('round', -1, true, false)).toBe(1); expect(roomBeside('round', -1, false, true)).toBe(-1) })
     and('大長盤兩頭都佔滿了：沒有位子', () => { expect(roomBeside('wide', 1, false, false)).toBe(0) })
+  })
+
+  scenario('寫到一半去上廁所：作業留在吧台上，人不會在馬桶上接著寫', ({ given, then, and, but }) => {
+    given('寫到一半的小學生', (w) => { w.h = { ...newHomework(5), at: 'on', lines: 3 } as Homework })
+    then('坐在自己的位子上才在寫', (w) => { expect(writesHere(w.h, true)).toBe(true) })
+    but('離開位子就不寫了', (w) => { expect(writesHere(w.h, false)).toBe(false) })
+    and('本子還沒拿出來時，坐著也不算在寫', () => { expect(writesHere(newHomework(5), true)).toBe(false) })
   })
 
   scenario('問大人的話三種語言都有，一樣多則', ({ then }) => {

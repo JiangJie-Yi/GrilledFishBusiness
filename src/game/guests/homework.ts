@@ -43,6 +43,9 @@ export type Homework = {
 }
 export const newHomework = (id: number): Homework => ({ at: 'in', side: 0, k: 0, beat: 'write', len: 1, n: 0, lines: 0, all: linesOf(id), page: 0, asked: false })
 export const workDone = (h: Homework) => h.lines >= h.all
+/** whether they're writing at it where they are: only sat at their place. Off it (the toilet, the fridge), it's left open on the bar and their hands are their own: sat on the toilet they
+ * went on writing, their arms reaching for the bar */
+export const writesHere = (h: Homework, sat: boolean) => sat && h.at !== 'in'
 /** how much of the page before them is written (in lines, 0 to PAGE_LINES), as it's seen: the line they're at as far as it's got; one being rubbed out going */
 export function pageSeen(h: Homework): number {
   const now = h.at !== 'on' ? 0 : h.beat === 'write' ? h.k : h.beat === 'rub' ? -Math.min(1, h.k * 1.25) : 0

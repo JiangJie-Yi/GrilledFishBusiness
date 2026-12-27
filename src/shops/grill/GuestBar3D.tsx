@@ -1,9 +1,10 @@
 import { backFromTill, TILL_CALLS, TILL_COOK, TILL_FLOOR, TILL_LEFT, toTheTill } from '@/game/staff/tillHelp'
 import { batchSeconds, finishS, kitchenBatch, leftToCook, LOAD_S, prepSeconds, putBy, stationOf } from '@/game/kitchen/station'
 import { nerveBy, servedBy, steadyNow, STRAIN } from '@/game/staff/nerve'
-import { ASK_CARRIER, CARRIER_NO, CARRIER_YES, CLOSE_ASK, ITADAKI, KANPAI, PAY_GO, PAY_THANKS, SEE_OFF, SEE_OFF_SHORT, SERVE, SERVE_CURT, SERVE_WARM, SIDE_BOTH, SIDE_RICE, SIDE_SOUP, TILL_CALL, TILL_MONEY, WASABI_HOT } from '@/data/talkLines'
+import { ASK_CARRIER, CARRIER_NO, CARRIER_YES, CLOSE_ASK, ITADAKI, KANPAI, PAY_GO, PAY_THANKS, SEE_OFF, SEE_OFF_SHORT, SERVE, SERVE_CURT, SERVE_WARM, SIDE_BOTH, SIDE_DISH, SIDE_RICE, SIDE_SOUP, TILL_CALL, TILL_MONEY, WASABI_HOT } from '@/data/talkLines'
+import { fill } from '@/game/guests/talkPick'
 import { pickNow, sayNow } from './staff/talkNow'
-import { KITCHEN_IDS, type Station } from '@/data/kitchenDishes'
+import { KITCHEN_IDS, kitchenDish, type Station } from '@/data/kitchenDishes'
 import { isDish } from '@/game/kitchen/sides'
 import { easeBusy, handsPace, rushPace, shopBusy } from '@/game/staff/rushPace'
 import { KitchenDishes, dishOnTray } from '@/shops/grill/kitchen/Stove'
@@ -87,6 +88,11 @@ const THANKS_AFTER = 150
 const TISSUE_DOWN_MS = WIPE_MOUTH_MS - 90
 /** (item 1565) how far over the bar's top a place's rice is in its bowl, and a stove dish's food on its plate, for the chopsticks (the bar's) */
 const SIDE_RICE_UP = 0.055, SIDE_DISH_UP = 0.02
+/** what a server says setting a dish from the stove, the fryer or the board down before its customer: by its name, not the miso soup's */
+const dishSay = (lang: Lang, id: string) => {
+  const d = kitchenDish(id)
+  return fill(sayNow(SIDE_DISH[lang], id), { l: (lang === 'ja' ? d?.ja : lang === 'en' ? d?.en : undefined) ?? d?.name ?? '' })
+}
 /** (item 1529) each of a pair as far as a toast goes (game/guests/motionCues' toastsNow), filled in each frame */
 const TOAST_A: ToastSide = { drink: false, toasted: false, sipping: false, busy: false }, TOAST_B: ToastSide = { ...TOAST_A }
 const toastSide = (o: ToastSide, s: Shown, nowMs: number) => {
@@ -14080,7 +14086,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.phase = 'bowlSet'
         faceBar(w, b.seat)
         const id = ownerServes ? 'owner' : crewAt(wi)?.id
-        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, b.refill ? LINES[lang].againServe(b.guest) : sayNow((b.rice && b.soup ? SIDE_BOTH : b.rice ? SIDE_RICE : SIDE_SOUP)[lang]), 2600))
+        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, b.refill ? LINES[lang].againServe(b.guest) : b.dish ? dishSay(lang, b.dish) : sayNow((b.rice && b.soup ? SIDE_BOTH : b.rice ? SIDE_RICE : SIDE_SOUP)[lang]), 2600))
         lookUpAt(b.seat, w.pos)
       })
       else if (w.phase === 'bowlSet') {
@@ -14241,7 +14247,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1914: short with them, rattled; a kind word with the shop busy, one with the nerve for it)
         const strained = id ? STRAIN.of.get(id) : undefined
         const words = strained?.rattled ? SERVE_CURT : id && CREW_LOAD.value > 0.35 && steadyNow(nerveBy(id), strained) ? SERVE_WARM : SERVE
-        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, sayNow(words[lang]), 2600))
+        if (id) STAFF_TALK.push(crewWord(performance.now() + wi, id, sayNow(words[lang], run()?.dishes?.[0]), 2600))
         lookUpAt(w.seat, w.pos)
       })
       else if (w.phase === 'set' && w.t > 0.4) {

@@ -3,7 +3,7 @@ import { feature, scenario } from './bdd'
 import { CREW_CHAT_MOMENT, CREW_PRAISED, CREW_THANKS, CREW_WELCOME } from '@/data/crewLines'
 import { LINES } from '@/data/lines'
 import {
-  ASK_CARRIER, CARRIER_NO, CARRIER_YES, ITADAKI, KANPAI, OFF_BENCH, ON_BENCH, ORDER, PAIR_MORE, PAY_GO, PAY_THANKS, SEE_OFF, SEE_OFF_SHORT, SERVE, SIDE_BOTH, SIDE_RICE, SIDE_SOUP, VERDICT,
+  ASK_CARRIER, CARRIER_NO, CARRIER_YES, ITADAKI, KANPAI, OFF_BENCH, ON_BENCH, ORDER, PAIR_MORE, PAY_GO, PAY_THANKS, SEE_OFF, SEE_OFF_SHORT, SERVE, SIDE_BOTH, SIDE_DISH, SIDE_RICE, SIDE_SOUP, VERDICT,
   type Said, type SaidPool,
 } from '@/data/talkLines'
 import { fill, fits, FRESH_MIN, heard, pickSaid, talkDish, textOf, WET_AT } from '@/game/guests/talkPick'
@@ -25,7 +25,7 @@ function night(pool: readonly Said[], n: number, c: Parameters<typeof pickSaid>[
   return { said, different: count.size, most: Math.max(...count.values()) }
 }
 const POOLS: [string, SaidPool][] = [['點菜', ORDER], ['排隊', ON_BENCH], ['等不到走了', OFF_BENCH], ['要結帳', PAY_GO], ['結帳道謝', PAY_THANKS], ['開動', ITADAKI],
-  ['乾杯', KANPAI], ['有載具', CARRIER_YES], ['沒載具', CARRIER_NO], ['上菜', SERVE], ['端白飯', SIDE_RICE], ['端味噌湯', SIDE_SOUP], ['端飯和湯', SIDE_BOTH], ['問載具', ASK_CARRIER], ['送客', SEE_OFF], ['後面有人等的送客', SEE_OFF_SHORT],
+  ['乾杯', KANPAI], ['有載具', CARRIER_YES], ['沒載具', CARRIER_NO], ['上菜', SERVE], ['端白飯', SIDE_RICE], ['端味噌湯', SIDE_SOUP], ['端飯和湯', SIDE_BOTH], ['端小菜', SIDE_DISH], ['問載具', ASK_CARRIER], ['送客', SEE_OFF], ['後面有人等的送客', SEE_OFF_SHORT],
   ...([1, 2, 3, 4, 5] as const).map((s): [string, SaidPool] => [`${s} 星評語`, VERDICT[s]])]
 
 feature('對話更豐富：同一句不一直重說，也看當下的情況', () => {
@@ -71,6 +71,21 @@ feature('對話更豐富：同一句不一直重說，也看當下的情況', ()
       const said = night(VERDICT[4].zh, 30, { hour: 20, dish: 'meat' }).said
       expect(said.some((t) => t.includes('魚'))).toBe(false)
       expect(said.some((t) => t.includes('肉'))).toBe(true)
+    })
+  })
+
+  scenario('端上桌時說的話對得上端來的是什麼', ({ then, and }) => {
+    then('端肉、端蔬菜時不會說烤魚來了，端魚才說', () => {
+      for (const dish of ['meat', 'veg', undefined]) expect(night(SERVE.zh, 60, { hour: 20, dish }).said.some((t) => t.includes('魚')), String(dish)).toBe(false)
+      expect(night(SERVE.zh, 60, { hour: 20, dish: 'fish' }).said.some((t) => t.includes('烤魚來了'))).toBe(true)
+    })
+    and('爐灶、炸台與小菜各有自己的說法，每一句都叫得出菜名，不會說成味噌湯', () => {
+      expect([talkDish('Tamagoyaki'), talkDish('EggDropSoup'), talkDish('Fries'), talkDish('Edamame'), talkDish('HandRoll')]).toEqual(['hot', 'hot', 'fried', 'cold', undefined])
+      for (const lang of ['zh', 'ja', 'en'] as const) for (const s of SIDE_DISH[lang]) { expect(fill(textOf(s), { l: 'X' })).toContain('X'); expect(textOf(s)).not.toMatch(/味噌|miso/i) }
+    })
+    and('冷豆腐不會說小心燙，薯條會說趁熱', () => {
+      expect(night(SIDE_DISH.zh, 40, { hour: 20, dish: 'cold' }).said.some((t) => t.includes('燙') || t.includes('炸'))).toBe(false)
+      expect(night(SIDE_DISH.zh, 40, { hour: 20, dish: 'fried' }).said.some((t) => t.includes('剛炸好'))).toBe(true)
     })
   })
 

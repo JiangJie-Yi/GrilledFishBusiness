@@ -9,7 +9,7 @@ import { kindOf } from '@/data/guests'
 import { HOMEWORK_ASKS, type HomeworkAsk } from '@/data/homeworkLines'
 import type { Lang } from '@/data/i18n'
 import { hash } from '@/scene/people/Person3D'
-import { bringsHomework, newHomework, staysOn, stepHomework, type Homework } from '@/game/guests/homework'
+import { bringsHomework, newHomework, staysOn, stepHomework, writesHere, type Homework } from '@/game/guests/homework'
 import { DRINK_DUE } from '@/game/guests/chopHold'
 import { AT_IT, MENU_HANDS, examsNear, leavesMenu, readingOf, roundTheBar, varied, type Moment, type Pastime } from '@/game/guests/pastime'
 import { PHONES_AWAY } from '@/game/guests/seatDrawer'
@@ -99,6 +99,8 @@ export function passingFrame(shown: readonly Shown[], guests: readonly GuestView
     if (s.phase === 'leave' || s.phase === 'enter') { h.at = 'in'; WORKS.delete(s.id); continue }
     const g = find(guests, s.id), done = g?.state === 'done', clear = done || now.clear(s.id, s.seat)
     // (off at the toilet or the fridge: left open where it is, but for what's set down there meanwhile)
+    const out = WORKS.get(s.id)
+    if (out) out.off = !writesHere(h, s.phase === 'sit')
     if (s.phase !== 'sit') { if (!clear && h.at !== 'in') { h.at = 'in'; WORKS.delete(s.id) } continue }
     if (s.sipAt !== undefined || s.soupSipAt !== undefined) continue
     if (g?.state === 'eating') {

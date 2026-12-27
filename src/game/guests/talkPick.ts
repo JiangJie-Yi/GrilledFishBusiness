@@ -1,4 +1,5 @@
 import { FOOD_KINDS } from '@/data/foodKinds'
+import { SIDE_IDS, kitchenDish } from '@/data/kitchenDishes'
 import type { Said, TalkWhen } from '@/data/talkLines'
 import { REGULARS_DAY } from '@/game/guests/acquaint'
 import { keep } from '@/game/system/hotKeep'
@@ -104,11 +105,14 @@ export function heard(recent: Map<string, number>, text: string, nowMin: number)
 /** a line's `{name}` places filled in */
 export const fill = (t: string, by: Record<string, string>) => t.replace(/\{(\w+)\}/g, (m, k: string) => by[k] ?? m)
 
-/** what kind of thing a dish is, for the lines (data/foodKinds): fish, other seafood, meat, veg (mushrooms with it); undefined, other */
+/** what kind of thing a dish is, for the lines (data/foodKinds): fish, other seafood, meat, veg (mushrooms with it); from the kitchen's other stations (data/kitchenDishes), hot off the
+ * stove, fried, or a small cold plate; undefined, other */
 export function talkDish(id: string | undefined): string | undefined {
   if (!id) return undefined
   const base = id.replace(/[-_].*$/, '')
   const of = (w: string) => FOOD_KINDS.find((k) => k.words[0] === w)?.ids.includes(base)
+  const made = kitchenDish(base)
+  if (made) return SIDE_IDS.has(base) ? 'cold' : made.station === 'fryer' ? 'fried' : made.station === 'stove' ? 'hot' : undefined
   return of('魚') ? 'fish' : of('海鮮') ? 'sea' : of('肉') ? 'meat' : of('蔬菜') || of('菇') ? 'veg' : undefined
 }
 /** the shop's moment for the lines, at the game's `day` and `minute`: its hour, the rain, how busy, a day of regulars */

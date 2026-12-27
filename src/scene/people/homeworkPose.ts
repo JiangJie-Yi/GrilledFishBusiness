@@ -26,7 +26,9 @@ const BAG = { x: -0.15, y: -0.13, z: -0.31 } as const
 
 /** a child at theirs: the homework itself; their place's middle on the bar's top, which way it runs and which way's away from them (the world's, a metre of the bar's long: `s` of the
  * world's); which side who they came with sits (+1 their left, -1 their right, 0 nobody); whether the pencil's in their hand (the figure's to say: else it lies on the page) */
-export type WorkAt = { h: Homework; mid: THREE.Vector3; along: THREE.Vector3; lay: THREE.Vector3; s: number; mate: number; held: boolean }
+export type WorkAt = { h: Homework; mid: THREE.Vector3; along: THREE.Vector3; lay: THREE.Vector3; s: number; mate: number; held: boolean;
+  /** off their place just now (the toilet, the fridge): what's out stays on the bar, and it's not what they're at */
+  off?: boolean }
 export const WORKS = keep(import.meta.hot, 'WORKS', new Map<number, WorkAt>())
 
 const sm = (x: number) => { const k = x <= 0 ? 0 : x >= 1 ? 1 : x; return k * k * (3 - 2 * k) }

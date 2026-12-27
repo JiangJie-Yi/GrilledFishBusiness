@@ -2368,7 +2368,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     // (item 1961: at the bar, what the shop has them at (guestbar/passing): their own way, but by who's either side of them; a primary pupil at their homework (its
     // book on the bar), put away before anything else is done. A spell of theirs just over before the shop's told: the one it's due)
     const spellS = 12 + 18 * hash(id, 7), spellNow = Math.floor((t + id * 9) / spellS)
-    const atIt = walking || tread ? undefined : AT_IT.get(id), work = walking ? undefined : WORKS.get(id), over = !!atIt && atIt.spell !== spellNow
+    const atIt = walking || tread ? undefined : AT_IT.get(id), workOut = walking ? undefined : WORKS.get(id), work = workOut?.off ? undefined : workOut, over = !!atIt && atIt.spell !== spellNow
     const idleNow: Pastime = ringing ? (ringing.there ? 'phone' : 'look') : t - rungOff.current < 5 && t >= rungOff.current ? 'look'
       : work ? 'homework' : forced ?? (atIt ? (over ? atIt.next ?? atIt.what : atIt.what) : idle)
     const wasAt = forced ?? (atIt ? (over ? atIt.what : atIt.was) : null), nextAt = forced ?? (atIt && !over ? atIt.next : null)
