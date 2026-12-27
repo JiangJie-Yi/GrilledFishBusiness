@@ -96,7 +96,7 @@ import { safeClear, safeDropS, safeGo, safeLate, safeNext, safeRewind, safeStart
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { CUFF_PART, reachArm, sleeveCuff } from '@/scene/people/sleeves'
 import { applyReach, newFigureReach, undoReach, type FigureReach } from '@/scene/people/bodyReach'
-import { AT_THE_FIRE, AT_WORK, CARRYING, OVER_THE_LEDGE, POSED, SAT } from '@/game/staff/shortArm'
+import { AT_THE_DOOR, AT_THE_FIRE, AT_WORK, CARRYING, OVER_THE_LEDGE, POSED, SAT } from '@/game/staff/shortArm'
 import { strokeHand } from '@/game/world/catPet'
 import { LAY_TIP, layTurn } from '@/scene/people/layHand'
 import { hugAt } from '@/shops/grill/guestbar/catMoves'
@@ -6874,7 +6874,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // ---- (item 2012) his hands no further off than a short arm goes, his body after them; what's in them below, where they are now
     // (at the fire one hand's out over it, the other as he holds it before his chest: that's no reason to stay back)
     short.own[0] = grill && !moving && (tongsAim || act === 'dab' || act === 'tongs')
-    applyReach(short, dt, atCounter ? SAT : (OWN_POSES.has(act) && !tillHands) || Math.abs(b.rotation.x) > 0.9 ? POSED : moving ? CARRYING : grill && !bedOn ? (act === 'cord' || act === 'lids' ? OVER_THE_LEDGE : AT_THE_FIRE) : AT_WORK)
+    applyReach(short, dt, bedOn && (trip?.gate?.hand ?? 0) > 0.02 ? AT_THE_DOOR : atCounter ? SAT : (OWN_POSES.has(act) && !tillHands) || Math.abs(b.rotation.x) > 0.9 ? POSED : moving ? CARRYING : grill && !bedOn ? (act === 'cord' || act === 'lids' ? OVER_THE_LEDGE : AT_THE_FIRE) : AT_WORK)
     // (item 1213: his bag and the money in his hand at the till, where his palms now are; item 2012: as what he carries and seasons with is, his arm no longer than it is)
     tillHeld(tr, tillHands, s.yaw)
     if (grill && !fs.move) carriedAt()

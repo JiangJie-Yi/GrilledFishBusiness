@@ -110,7 +110,7 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
     low /= lows
     Object.assign(f.room, room)
     // (what they lean over eased as the hand comes up over it: their feet went back and forward with it)
-    f.room.edge = edgeFor(room, low); f.room.slow = room.slow; f.room.step = room.step; f.room.over = room.over; f.room.back = room.back; f.room.slide = room.slide; f.room.bend = room.bend
+    f.room.edge = edgeFor(room, low); f.room.slow = room.slow; f.room.step = room.step; f.room.over = room.over; f.room.back = room.back; f.room.slide = room.slide; f.room.bend = room.bend; f.room.flat = room.flat
     f.room.top = room.top > 0 ? room.top : topUnder(low)
     left = reachFor(SH, ON, e, unit, f.room, to)
   } else to.lx = to.lz = to.tall = to.up = to.held = to.turn = to.on = to.by = to.piv = 0

@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import * as THREE from 'three'
 import { feature, scenario } from './bdd'
-import { armsLength, AT_THE_FIRE, AT_THE_FREEZER, AT_WORK, BY_THE_BAR, CARRYING, easeReach, edgeFor, facing, FETCHING, headDown, JUMP, letGo, LIFTING, LOST, movedBy, newReach, newReachEase, overEdge, OVER_THE_LEDGE, POSED, reachFor, REACHING, SAT, SHORT_ARM, topUnder, UPRIGHT, WORKING, type BodyReach, type Room } from '@/game/staff/shortArm'
+import { armsLength, AT_THE_DOOR, AT_THE_FIRE, AT_THE_FREEZER, AT_WORK, BY_THE_BAR, CARRYING, easeReach, edgeFor, facing, FETCHING, headDown, JUMP, letGo, LIFTING, LOST, movedBy, newReach, newReachEase, overEdge, OVER_THE_LEDGE, POSED, reachFor, REACHING, SAT, SHORT_ARM, topUnder, UPRIGHT, WORKING, type BodyReach, type Room } from '@/game/staff/shortArm'
 import { applyReach, holdTaken, newFigureReach, undoReach } from '@/scene/people/bodyReach'
 import { FZ_TAKE } from '@/game/kitchen/freezerTake'
 
@@ -270,6 +270,17 @@ feature('手臂短短的：搆不到就用身體去搆', () => {
     })
     and('正前方吧台另一邊的盤子、水槽裡的碗，還是探身去拿', (w) => { expect(w.bar).toBe(0); expect(w.sink).toBe(0) })
     and('身體不再往背後倒，手垂在身邊', (w) => { expect(w.at.go).toBeLessThan(0.05); expect(w.at.hand).toBeLessThan(0.02) })
+  })
+
+  scenario<{ who: Record<string, { hand: P; right: boolean; face: number }>; got: Record<string, ReturnType<typeof after>> }>('開拉門：手扶在門框上，人沿著門跨過去，頭跟帽簷不會穿進門裡', ({ given, when, then, and }) => {
+    given('大人、小孩站在門前，門就在手前面一個手掌', (w) => {
+      // （手的位置照實測：門關著、拉到一半；門面在手前面 0.15（小孩的比例是 0.24））
+      w.who = { 大人剛扶上門: { hand: p(0.4, 0.78, 0.45), right: false, face: 0.6 }, 大人把門拉開: { hand: p(0.68, 0.78, 0.45), right: false, face: 0.6 }, 小孩剛扶上門: { hand: p(0.42, 0.78, 0.6), right: false, face: 0.84 }, 大人從裡面開: { hand: p(-0.31, 0.78, 0.35), right: true, face: 0.5 } }
+    })
+    when('伸手去扶門', (w) => { w.got = Object.fromEntries(Object.entries(w.who).map(([k, { hand, right }]) => [k, after(right ? hand : null, right ? null : hand, AT_THE_DOOR)])) })
+    then('手扶得到門', (w) => { for (const [k, r] of Object.entries(w.got)) expect(r.short, k).toBeLessThan(0.05) })
+    and('人不往門裡倒，頭離門還有空隙', (w) => { for (const [k, r] of Object.entries(w.got)) { expect(r.q.lz, k).toBe(0); expect(r.q.on + 0.28, k).toBeLessThan(w.who[k].face); expect(r.q.on + 0.42, k).toBeLessThan(w.who[k].face + 0.005) } })
+    and('門拉開的時候，人跟著往旁邊跨', (w) => { expect(w.got['大人把門拉開'].q.by).toBeGreaterThan(w.got['大人剛扶上門'].q.by) })
   })
 
   scenario('從飲料櫃拿瓶子：瓶子先從架上出來，再到拿它的那隻手裡，不會從櫃子旁邊穿出去', ({ given, when, then, and }) => {

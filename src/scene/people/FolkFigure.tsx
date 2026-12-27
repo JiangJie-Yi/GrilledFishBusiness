@@ -77,7 +77,7 @@ import { BOOK, CARDS, MENU, PAPER, cardHole, cardRing, coverOffset, leafHinge, p
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { addSleeves, armOf, bodyRound, PHONE_CUFF, reachArm, sleeveCuff, sleeveShare } from './sleeves'
 import { applyReach, holdTaken, newFigureReach, undoReach } from './bodyReach'
-import { atTill, AT_THE_LEAF, AT_WORK, CHILD_FETCHING, FETCHING, overEdge, POSED, REACHING, type Room } from '@/game/staff/shortArm'
+import { atTill, AT_THE_DOOR, AT_THE_LEAF, AT_WORK, CHILD_FETCHING, FETCHING, overEdge, POSED, REACHING, type Room } from '@/game/staff/shortArm'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { cloth, curls } from './patterns'
 import type { Mood } from './people'
@@ -91,6 +91,7 @@ import { hairUnderHelmet } from '@/game/guests/helmetHair'
 import { COTTON, DOWN, WEAVE_FN, feelOf, weaveNo, wornFeel, type ClothFeel } from './clothFeel'
 import { boxReach, endOf, keepOut, offFront, sideOf } from '@/game/guests/shoeHands'
 import { hoodFit, type HoodFit } from '@/game/guests/hoodFit'
+import { DOOR_HAND_UP } from '@/game/world/slideDoor'
 import { PAY_ARM_MOST, PAY_AT_X, PAY_COUNTER, PAY_STEP, PAY_TWIST, payNearer } from '@/game/world/payStep'
 import { COAT_SHOULDER, GEAR_SHOWN, ROD_TIP, TIP_END, canopyScale, coatPictures, gearFader, headOut, hoodShapes, kasaUp, poseHood, rainMats, useKasa, useRaincoat, type GearAt } from './rainGear3D'
 import { HANDS_DUE } from '@/game/guests/uncap'
@@ -3255,7 +3256,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
       // open by it, the hand on it as it runs)
       const onPull = (ga?.door?.k ?? 0) > 0
       if (onPull && ga?.door) {
-        fig.body.worldToLocal(GEAR_V.copy(ga.door.at))
+        fig.body.worldToLocal(GEAR_V.copy(ga.door.at)).y = Math.min(GEAR_V.y, DOOR_HAND_UP)
         if (ga.door.left) { rp.lerp(GEAR_V, ga.door.k); rr = -0.5 * ga.door.k } else { lp.lerp(GEAR_V, ga.door.k); lr = -0.5 * ga.door.k }
       }
       // (item 1931: at a drinks fridge: the one hand on its leaf, drawn open with it, the other in to the very drink and out with it, both all the way out on their
@@ -3485,8 +3486,8 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
       // (over the bar they're sat at, or the till's marble as they pay: how far off its edge is, how high its top, in their own measure)
       const atBar = !walking && !ground && seat === SEAT, own = fit * spec.size
       if (atBar) { overIt.bar.top = barNow; overIt.bar.edge = BAR_NEAR / own } else { overIt.till.top = TILL_OVER / own; overIt.till.edge = TILL_NEAR / own - payNearer(spec.size) / 1.3 / own }
-      reachBy.current = fe ? (fe.take < 0.02 && !fe.has && !(fe.rise > 0) ? AT_THE_LEAF : spec.size < 0.85 ? CHILD_FETCHING : FETCHING) : rk > 0 || eating || sipping || souping || chopMove || dashNow || workNow || gearOn || rice.k > 0 || onPull || poseNow === 'Wipe' || pose === 'Wash' ? (atBar ? overIt.bar : reachEasy?.() ? overIt.till : pose === 'Wash' ? AT_WORK : REACHING) : POSED
-      if (import.meta.env?.DEV) fig.body.userData.reachAct = fe ? 'fetch' : rk > 0 ? 'pay' : souping ? 'soup' : dashNow ? 'dash' : sipping ? 'sip' : chopMove ? 'chops' : workNow ? 'work' : gearOn ? 'gear' : rice.k > 0 ? 'rice' : onPull ? 'pull' : eating ? 'eat' : `as ${pose ?? '-'}`
+      reachBy.current = onPull ? AT_THE_DOOR : fe ? (fe.take < 0.02 && !fe.has && !(fe.rise > 0) ? AT_THE_LEAF : spec.size < 0.85 ? CHILD_FETCHING : FETCHING) : rk > 0 || eating || sipping || souping || chopMove || dashNow || workNow || gearOn || rice.k > 0 || onPull || poseNow === 'Wipe' || pose === 'Wash' ? (atBar ? overIt.bar : reachEasy?.() ? overIt.till : pose === 'Wash' ? AT_WORK : REACHING) : POSED
+      if (import.meta.env?.DEV) fig.body.userData.reachAct = fe ? 'fetch' : rk > 0 ? 'pay' : souping ? 'soup' : dashNow ? 'dash' : sipping ? 'sip' : chopMove ? 'chops' : workNow ? 'work' : onPull ? 'pull' : gearOn ? 'gear' : rice.k > 0 ? 'rice' : eating ? 'eat' : `as ${pose ?? '-'}`
       // (the bowl in their hands, from when they've hold of it till it's down again: midway between them, as they are, tipped with them)
       if (soupKey) {
         if (souping && soupK > 0.17 && soupK < 0.89) {
