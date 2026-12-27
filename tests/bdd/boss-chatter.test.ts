@@ -14,11 +14,11 @@ const at = (h: number, m = 0) => h * 60 + m
 
 feature('老闆一直碎碎念，說的話跟著時間', () => {
   scenario('開店時照營業的時段念：開店、晚餐尖峰、晚上、深夜、最後點餐', ({ then, and }) => {
-    then('17:00 開店、19:00 尖峰、22:30 晚上、01:00 深夜、04:10 最後點餐', () => {
-      expect([at(17), at(19), at(22, 30), at(1), at(4, 10)].map((m) => bossSituation(m, true))).toEqual(['openEarly', 'openPeak', 'openNight', 'openLate', 'openLast'])
+    then('17:00 開店、19:00 尖峰、22:30 晚上、01:00 深夜、02:10 最後點餐', () => {
+      expect([at(17), at(19), at(22, 30), at(1), at(2, 10)].map((m) => bossSituation(m, true))).toEqual(['openEarly', 'openPeak', 'openNight', 'openLate', 'openLast'])
     })
-    and('分界：16:30 開店、18:30 尖峰、21:30 晚上、00:00 深夜、03:30 最後點餐', () => {
-      expect([at(16, 30), at(18, 29), at(18, 30), at(21, 29), at(21, 30), at(23, 59), at(0), at(3, 29), at(3, 30)].map((m) => bossSituation(m, true)))
+    and('分界：16:30 開店、18:30 尖峰、21:30 晚上、00:00 深夜、01:30 最後點餐（第 2008 項：02:30 打烊）', () => {
+      expect([at(16, 30), at(18, 29), at(18, 30), at(21, 29), at(21, 30), at(23, 59), at(0), at(1, 29), at(1, 30)].map((m) => bossSituation(m, true)))
         .toEqual(['openEarly', 'openEarly', 'openPeak', 'openPeak', 'openNight', 'openNight', 'openLate', 'openLate', 'openLast'])
     })
   })
