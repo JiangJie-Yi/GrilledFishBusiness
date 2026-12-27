@@ -22,12 +22,14 @@ import { wareDesign } from '@/shops/grill/kitchen/wareDesigns'
 import { COND_AT, COND_MODEL, CONDIMENTS, heldKey, SOY_TURN, SPOON_IN, SPOON_REST } from '@/shops/grill/guestbar/condiments'
 import { CondimentsHeld } from '@/shops/grill/guestbar/condimentsHeld'
 import { ParcelHeld } from '@/shops/grill/guestbar/parcelHeld'
+import { TRAY } from '@/shops/grill/guestbar/seatTrays'
 import type { Condiment } from '@/game/guests/condiments'
 import { SEATS_SAT, DRAWER_KICK, TISSUE_REACH_MS, seatLabel, CHOPS_UP, CHOPS_OFF, CHOPS_LOOSE, LIP_H, PLACE, sharedAlong, seatAlong, tipOver, sauceSide, BAR_GATES, GRILL_COUNTERS, nameOver, SOY_DISH_AT, BASKETS, type Counter } from '@/shops/grill/bar'
 import { BAR_TOP } from './barPlaces'
 import { RAIL } from './lipPlan'
 import { ShikiPapers } from './placemats'
 import { BasketBalls, TableBasket } from './bins'
+import { SeatTray } from './seatTray'
 import { barBrassOf } from './common'
 
 /**
@@ -270,11 +272,28 @@ export const BarDrawers = memo(function BarDrawers({ c, first }: { c: Counter; f
         {Array.from({ length: c.seats }, (_, n) => (
           <group key={n} position={[seatAlong(c, n) + DRAWER.x, BAR_TOP - 0.06, DRAWER.z]} userData={{ batchPart: `d${n}` }}><BarPiece name="BarDrawer" grain={n} /></group>
         ))}
+        {/* (item 1966: and the shallow one at their other hand, for a menu and their phone (SeatTray): in the same batch, of the next board along) */}
+        {Array.from({ length: c.seats }, (_, n) => (
+          <group key={`t${n}`} position={[seatAlong(c, n) + TRAY.x, BAR_TOP + TRAY.y, TRAY.z]} userData={{ batchPart: `t${n}` }}><BarPiece name="BarTray" grain={n + 1} /></group>
+        ))}
       </StaticBatch>
       {Array.from({ length: c.seats }, (_, n) => <BarDrawer key={n} x={seatAlong(c, n) + DRAWER.x} seat={first + n} grain={n} batch={parts} part={`d${n}`} />)}
+      {Array.from({ length: c.seats }, (_, n) => <SeatTray key={`t${n}`} x={seatAlong(c, n) + TRAY.x} seat={first + n} grain={n + 1} batch={parts} part={`t${n}`} />)}
     </group>
   )
 })
+/** whether the pointer's ray reached a drawer (its slider: in the case's frame, in its counter's) through the top (the owner's, 2026-11-10: pointing at the bar top over a drawer lit it
+ * and named it, the drawer under the wood): it crossed the top's face behind its rounded front edge before it got to the drawer */
+export function underTop(e: { ray: THREE.Ray; point: THREE.Vector3 }, slider: THREE.Object3D | null) {
+  const frame = slider?.parent?.parent
+  if (!frame) return false
+  const inv = frame.matrixWorld.clone().invert()
+  const o = e.ray.origin.clone().applyMatrix4(inv)
+  const d = e.point.clone().applyMatrix4(inv).sub(o)
+  if (d.y >= 0) return false
+  const t = (BAR_TOP - o.y) / d.y
+  return t > 0 && t < 1 && o.z + d.z * t > BAR_EDGE + 0.004
+}
 /** a place's drawer (its seat's number among all the bars': while someone sits there it's pushed home and stays shut, or it'd go into them; and
  * which of the walnut's boards it's made of) */
 function BarDrawer({ x, seat, grain, batch, part }: { x: number; seat: number; grain: number; batch: RefObject<BatchParts | null>; part: string }) {
@@ -344,18 +363,7 @@ function BarDrawer({ x, seat, grain, batch, part }: { x: number; seat: number; g
     if (slider.current) slider.current.position.z = -DRAWER.out * s.at
     if (inside.current) inside.current.visible = s.at > 0.02
   })
-  /** whether the pointer's ray reached it through the top (the owner's, 2026-11-10: pointing at the bar top over a drawer lit it and named it,
-   * the drawer under the wood): it crossed the top's face behind its rounded front edge before it got to the drawer */
-  const topHides = (e: { ray: THREE.Ray; point: THREE.Vector3 }) => {
-    const frame = slider.current?.parent?.parent
-    if (!frame) return false
-    const inv = frame.matrixWorld.clone().invert()
-    const o = e.ray.origin.clone().applyMatrix4(inv)
-    const d = e.point.clone().applyMatrix4(inv).sub(o)
-    if (d.y >= 0) return false
-    const t = (BAR_TOP - o.y) / d.y
-    return t > 0 && t < 1 && o.z + d.z * t > BAR_EDGE + 0.004
-  }
+  const topHides = (e: { ray: THREE.Ray; point: THREE.Vector3 }) => underTop(e, slider.current)
   /** pointed at (not through the top): lit and named as the pointer moves over it (its name kept up to date: the drawer, or the tissues in
    * it); through the top, as if it weren't */
   const hover = (e: { ray: THREE.Ray; point: THREE.Vector3; stopPropagation: () => void }, title: string, hint: () => string) => {
@@ -415,8 +423,8 @@ function BarDrawer({ x, seat, grain, batch, part }: { x: number; seat: number; g
   )
 }
 
-/** the chopsticks' ink, drawn for each of their instances: BarPiece's hull (their back faces pushed out along their welded normals) */
-const CHOP_INK = new THREE.ShaderMaterial({
+/** the chopsticks' ink, drawn for each of their instances: BarPiece's hull (their back faces pushed out along their welded normals); the menus' too (guestbar/menuPile) */
+export const CHOP_INK = new THREE.ShaderMaterial({
   uniforms: { uWidth: { value: 0.0008 }, uColor: { value: new THREE.Color('#3b2a20') } },
   vertexShader: /* glsl */ `
     uniform float uWidth;

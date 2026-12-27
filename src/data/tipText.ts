@@ -127,6 +127,11 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   料理台: ['調理台', 'Cook counter'],
   菜單: ['お品書き', 'Menu'],
   點一下打開菜單: ['クリックでお品書きを開く', 'Click to open the menu'],
+  // (item 1966: the drawer under the bar at each place)
+  座位抽屜: ['席の引き出し', 'Drawer at this place'],
+  給客人放菜單或手機: ['お客さんのお品書きやスマホ用', 'For a customer’s menu or phone'],
+  客人忘了拿的手機: ['お客さんの忘れ物のスマホ', 'A phone somebody left'],
+  點一下收到櫃檯保管: ['クリックでレジに預かる', 'Click to keep it at the till'],
   魚骨: ['魚の骨', 'Fish bones'],
   吃剩的魚骨: ['食べ終えた魚の骨', 'All that’s left of the fish'],
   點一下丟進廚餘桶: ['クリックで生ゴミ入れへ', 'Click to put them in the food waste bin'],
@@ -920,6 +925,8 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^空了，開店前會換新的一盒$/, () => '空、開店前に新しい箱に替える', () => 'Empty: a new box goes in before opening'],
   [/^一個座位一盒衛生紙（(\d+)\/(\d+)）$/, (m) => `一席にティッシュ一箱（${m[1]}/${m[2]}）`, (m) => `A box of tissues to each place (${m[1]}/${m[2]})`],
   [/^點一下拉開$/, () => 'クリックで引き出す', () => 'Click to pull it out'],
+  // (item 1964: the pile of menus on the till)
+  [/^疊著 (\d+) 份，共 (\d+) 份$/, (m) => `ここに ${m[1]} 冊、全部で ${m[2]} 冊`, (m) => `${m[1]} here, ${m[2]} in all`],
   [/^衛生紙 (\d+)\/(\d+)$/, (m) => `ティッシュ ${m[1]}/${m[2]}`, (m) => `Tissues ${m[1]}/${m[2]}`],
   [/^點衛生紙抽一張$/, () => 'ティッシュをクリックで1枚', () => 'Click the tissues for one'],
   [/^一般垃圾 (\d+)%（竹籤、魚骨、衛生紙）$/, (m) => `燃えるゴミ ${m[1]}%（竹串・魚の骨・ティッシュ）`, (m) => `Rubbish ${m[1]}% (skewers, fish bones, tissues)`],

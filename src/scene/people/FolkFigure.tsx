@@ -8,6 +8,7 @@ import { PEST_SEEN } from '@/game/world/pests'
 import { PHONE_OUT_S, phoneBeat, unit2, type PhoneAt, type PhoneBeat } from '@/game/guests/phoneBeats'
 import { FOLK_STANCE, hungOn, thanksLean } from '@/game/world/doorGround'
 import { HANDS_BUSY, coverOf, handsBusy, pastimeOf, readBeat, readingOf, READ_OUT_S, type Pastime, type ReadAt, type Reading } from '@/game/guests/pastime'
+import { PHONES_AWAY } from '@/game/guests/seatDrawer'
 import { faceNow, gladShows, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { GAZE, LATE } from '@/game/world/shopState'
 import { GUEST_SAYING, guestVoice, mouthAt } from '@/game/world/speechPace'
@@ -2100,7 +2101,8 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
   // (item 1332, the owner's 「每個客人都拿手機有點固定，比方說學生或拿書或單字本看」: each kind its own way (game/guests/pastime): a student at
   // their word cards or a paperback, a salaryman or a grandfather at the newspaper, the phone for those it's like; it was look, phone, chin
   // for everyone, the phone a third of the time)
-  const pastimeAt = (s: number, r: Reading | null): Pastime => walking && phoneOften ? (s % 3 === 1 ? 'look' : 'phone') : pastimeOf(spec.kind, id, s, r)
+  // (item 1966: their phone in the drawer at their place, none in hand)
+  const pastimeAt = (s: number, r: Reading | null): Pastime => { const p = walking && phoneOften ? (s % 3 === 1 ? 'look' : 'phone') : pastimeOf(spec.kind, id, s, r); return p === 'phone' && PHONES_AWAY.has(id) ? 'look' : p }
   const idle = tread ? 'look' : pastimeAt(spell, spec.reading)
   const last = useRef<number | null>(null)
   const served = useRef<{ was: boolean; at: number; back: boolean }>({ was: eatingDrawn, at: -99, back: false })

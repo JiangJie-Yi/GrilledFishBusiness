@@ -1,22 +1,27 @@
 /**
  * (item 1957, the owner's 「並在下方增加QRCode，做為點餐用」) A customer sat at their place with their phone out: held to the card at the foot of the window before them till it beeps, what they'd
  * like tapped and sent (the slip's printed in the kitchen then, nobody called over); and, done, what they've had paid on it where they sit. Whose is out and where it is as it goes, worked
- * out from the bar's clock alone, so the hand (scene/people/FolkFigure's `dash`) and the phone (guestbar/qrPhones) are never apart.
+ * out from the bar's clock alone, so the hand (scene/people/FolkFigure's `dash`) and the phone (guestbar/qrPhones) are never apart. Item 1966: some put it in the drawer at their place once
+ * they've ordered, not back in their pocket (game/guests/seatDrawer), and have it out of that again to pay, or as they get up.
  */
 import * as THREE from 'three'
-import { hasPhoneOut, newQrBeat, QR_BEATS, QR_S, qrBeat, type QrAct, type QrBeat } from '@/game/guests/qrOrder'
+import { hasPhoneOut, newQrBeat, QR_BEATS, QR_S, QR_USE, qrBeat, type QrAct, type QrBeat } from '@/game/guests/qrOrder'
+import { newDrawerBeat, PHONE_IN_S, PHONE_OUT_S, phoneIn, phoneOut, PHONES_AWAY, stowsPhone, type DrawerBeat } from '@/game/guests/seatDrawer'
 import { keep } from '@/game/system/hotKeep'
 import type { DashHand } from '@/scene/people/FolkFigure'
 import { approveSound, scanSound } from '@/shops/grill/till/tillSounds'
 import type { Shown } from './seats'
+import { holdTray, intoTray, inTray, SEAT_TRAYS, type PlaceAt } from './seatTrays'
+import { phoneLeft } from './lostPhones'
 
 /** a customer's place as the bar has it (its frame): their place's middle, the way along the bar (their left) and over it (to the kitchen), its top; where its card is from that middle
- * (along, up, over: roasting/lipPlan's cardAt) */
-export type QrSeat = { frame: THREE.Object3D; mid: THREE.Vector3; along: THREE.Vector3; lay: THREE.Vector3; top: number; card: readonly [number, number, number] }
-type Act = { id: number; what: QrAct; t0: number; seat: QrSeat; read: boolean; sent: boolean; beat: QrBeat }
-/** those out now, by whose; how many of each there've been; `on`, `cards` (item 1965: those who'd have paid by card, paysByPhone): put off by hand to measure a night without them
- * (tests/e2e/_night1965.mjs, outside git) */
-export const QR = keep(import.meta.hot, 'QR', { on: true, cards: true, acts: new Map<number, Act>(), done: { order: 0, pay: 0, bill: 0 } })
+ * (along, up, over: roasting/lipPlan's cardAt); which place it is */
+export type QrSeat = PlaceAt & { card: readonly [number, number, number]; n: number }
+/** `from`, `into`: out of the drawer at their place to begin with, into it at the end (else their pocket) */
+type Act = { id: number; what: QrAct; t0: number; seat: QrSeat; read: boolean; sent: boolean; beat: QrBeat; from: boolean; into: boolean; drawer: DrawerBeat }
+/** those out now, by whose; how many of each there've been; `order`, `pay`: what the card's used for (QR_USE); `cards` (item 1965: those who'd have paid by card, paysByPhone): each put off
+ * by hand to measure a night without it (tests/e2e/_night1965.mjs, outside git) */
+export const QR = keep(import.meta.hot, 'QR', { ...QR_USE, cards: true, acts: new Map<number, Act>(), done: { order: 0, pay: 0, bill: 0, take: 0 } })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __qr: QR })
 /** as many as are drawn at once (QrPhones): one more's taken out as another's put away */
 export const QR_MOST = 4
@@ -26,11 +31,40 @@ export const QR_MOST = 4
 const POCKET = [-0.13, -0.09, -0.47] as const, EYES = [-0.045, 0.165, -0.335] as const, OFF = 0.125, LEAN = 0.5
 /** a mitten's middle on it: under its foot and behind it, so that it stands up out of the hand */
 const GRIP = [-0.004, -0.062, 0.02] as const
+/** (item 1966) lying in the drawer (across it, up off its felt or off the menu there, back from its front), its glass up, its head to the kitchen; half as long as it is; and a hand's middle on
+ * it there, at its foot */
+const IN_DRAWER = [0.012, 0.0125, 0.083] as const, HALF = 0.066, FOOT = [0, -0.074, -0.012] as const
 const P = new THREE.Vector3(), Q = new THREE.Quaternion(), T = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), M = new THREE.Matrix4(), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0)
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
+/** how far an act is: which part of it (up out of the drawer, the act itself, into the drawer), so far into that (s) and into the act (0 .. 1); all of it done, over */
+const AT = { stage: 'act' as 'up' | 'act' | 'in', t: 0, k: 0, over: false }
+function actAt(a: Act, now: number) {
+  const B = QR_BEATS[a.what], S = QR_S[a.what], k0 = a.from ? B.up : 0, k1 = a.into ? B.away : 1, before = a.from ? PHONE_OUT_S : 0, main = (k1 - k0) * S, t = Math.max(0, now - a.t0)
+  AT.stage = t < before ? 'up' : t < before + main || !a.into ? 'act' : 'in'
+  AT.t = AT.stage === 'in' ? t - before - main : t
+  AT.k = AT.stage === 'up' ? k0 : AT.stage === 'in' ? k1 : Math.min(1, k0 + (t - before) / S)
+  AT.over = t >= before + main + (a.into ? PHONE_IN_S : 0)
+  return AT
+}
+/** (item 1966) a phone lying in the drawer at `seat`, as that stands now: its frame, the bar's */
+export function phoneInTray(st: PlaceAt, seat: number, m: THREE.Matrix4) {
+  inTray(st, seat, IN_DRAWER, P)
+  return m.compose(P, Q.setFromAxisAngle(Y, Math.atan2(st.lay.x, st.lay.z)).multiply(T.setFromAxisAngle(X, Math.PI / 2)), S)
+}
 /** its frame (the bar's: up it, its face to -z) as it is `now`, into `m`; how big it's drawn as it comes out of their pocket */
 export function qrPhoneAt(a: Act, now: number, m: THREE.Matrix4) {
-  const b = qrBeat(a.what, Math.min(1, Math.max(0, (now - a.t0) / QR_S[a.what])), a.beat), c = a.seat.card
+  const at = actAt(a, now), b = qrBeat(a.what, at.k, a.beat), c = a.seat.card
+  if (at.stage !== 'act') {
+    // (item 1966: between their eyes and the drawer)
+    const d = at.stage === 'up' ? phoneOut(at.t, a.drawer) : phoneIn(at.t, a.drawer)
+    if (d.way >= 1) phoneInTray(a.seat, a.seat.n, m)
+    else {
+      const tip = intoTray(a.seat, a.seat.n, HALF, IN_DRAWER, [EYES[0], EYES[1], EYES[2], 0], d.way, P), flat = Math.min(1, d.way * 1.9)
+      m.compose(P, Q.setFromAxisAngle(Y, Math.atan2(a.seat.lay.x, a.seat.lay.z)).multiply(T.setFromAxisAngle(X, mix(LEAN, Math.PI / 2 + tip, flat * flat * (3 - 2 * flat)))), S)
+    }
+    if (at.stage === 'up') b.page = 'off'
+    return b
+  }
   // (up out of the pocket clear of the bar's edge first, then in over it)
   const rise = Math.min(1, b.up * 1.35), over = Math.max(0, b.up * 1.35 - 0.35)
   const w = (i: 0 | 1 | 2) => mix(mix(POCKET[i], EYES[i], i === 2 ? over : rise), i === 2 ? c[2] - OFF : i === 1 ? c[1] + 0.012 : c[0], b.over)
@@ -44,7 +78,8 @@ export function qrPhoneAt(a: Act, now: number, m: THREE.Matrix4) {
 export function qrBegin(id: number, what: QrAct, seat: QrSeat, now: number) {
   if (QR.acts.has(id)) return true
   if (QR.acts.size >= QR_MOST) return false
-  QR.acts.set(id, { id, what, t0: now, seat, read: false, sent: false, beat: newQrBeat() })
+  const from = SEAT_TRAYS.phones.get(seat.n) === id
+  QR.acts.set(id, { id, what, t0: now, seat, read: false, sent: false, beat: newQrBeat(), from, into: what === 'order' && !SEAT_TRAYS.phones.has(seat.n) && stowsPhone(id), drawer: newDrawerBeat() })
   return true
 }
 const HEARD = new THREE.Vector3()
@@ -53,10 +88,13 @@ const heard = (a: Act) => a.seat.frame.localToWorld(HEARD.copy(a.seat.mid).addSc
 export function qrTurn(id: number, now: number): 'sent' | 'over' | null {
   const a = QR.acts.get(id)
   if (!a) return 'over'
-  const k = (now - a.t0) / QR_S[a.what], B = QR_BEATS[a.what]
-  if (!a.read && k >= B.read) { a.read = true; scanSound(heard(a)) }
-  if (!a.sent && k >= B.sent) { a.sent = true; QR.done[a.what]++; if (a.what !== 'order') approveSound(heard(a)); return 'sent' }
-  if (k < 1) return null
+  const at = actAt(a, now), k = at.k, B = QR_BEATS[a.what], n = a.seat.n
+  // (item 1966: the drawer at their place out for it, and home again; the phone out of it, in it)
+  if (at.stage === 'up') { const d = phoneOut(now - a.t0, a.drawer); if (d.out > 0) holdTray(n, d.out); if (d.way < 1) { SEAT_TRAYS.phones.delete(n); PHONES_AWAY.delete(id) } }
+  if (at.stage === 'in') { const d = phoneIn(at.t, a.drawer); if (d.out > 0) holdTray(n, d.out); if (d.way >= 1) { SEAT_TRAYS.phones.set(n, id); PHONES_AWAY.add(id) } }
+  if (!a.read && k >= B.read && a.what !== 'take') { a.read = true; if (a.what !== 'pay') scanSound(heard(a)) }
+  if (!a.sent && k >= B.sent) { a.sent = true; QR.done[a.what]++; if (a.what === 'pay' || a.what === 'bill') approveSound(heard(a)); return 'sent' }
+  if (!at.over) return null
   QR.acts.delete(id)
   return 'over'
 }
@@ -66,12 +104,44 @@ export function qrSweep(shown: readonly Shown[], now: number) {
     const s = shown.find((x) => x.id === a.id)
     if (!s || s.phase !== 'sit' || now < a.t0) QR.acts.delete(a.id)
   }
+  // (item 1966: up to go, their phone in the drawer yet: left behind (guestbar/lostPhones))
+  for (const [seat, id] of SEAT_TRAYS.phones) {
+    const s = shown.find((x) => x.id === id)
+    if (s && s.phase !== 'leave') continue
+    PHONES_AWAY.delete(id)
+    phoneLeft(id, seat)
+  }
+}
+/** (item 1966) both hands of it, the drawer's part: the phone's in the right, the left on the drawer's pull, off the bar's edge (EDGE, along from the place's middle either way) and back to it */
+const EDGE = [0.14, 0.02, -0.33] as const, L = new THREE.Vector3()
+const atEdge = (s: QrSeat, sd: number, v: THREE.Vector3) => v.copy(s.mid).addScaledVector(s.along, sd * EDGE[0]).addScaledVector(s.lay, EDGE[2]).setY(s.top + EDGE[1])
+const BOTH = { at: new THREE.Vector3(), bow: 0, face: 0 }, TWO: DashHand = { out: 0, held: false, tip: 0, at: new THREE.Vector3(), look: new THREE.Vector3(), both: BOTH }
+function drawerHands(a: Act): DashHand {
+  const s = a.seat, d = a.drawer, f = s.frame
+  inTray(s, s.n, null, P).addScaledVector(s.lay, -0.012)
+  // (the left: from the bar's edge over to the pull, and back)
+  atEdge(s, 1, L).lerp(P, d.left)
+  f.localToWorld(BOTH.at.copy(L))
+  if (d.right === 'pull') f.localToWorld(TWO.at.copy(P))
+  else {
+    // (on the phone: behind it as it's before their eyes, at its foot in the drawer)
+    const k = Math.min(1, d.way * 1.6)
+    f.localToWorld(TWO.at.set(mix(GRIP[0], FOOT[0], k), mix(GRIP[1], FOOT[1], k), mix(GRIP[2], FOOT[2], k)).applyMatrix4(M))
+    // (come to it from the pull)
+    if (AT.stage === 'up' && AT.t < 1) { f.localToWorld(P); TWO.at.lerp(P, 1 - (AT.t - 0.8) / 0.2) }
+    if (d.back > 0) TWO.at.lerp(f.localToWorld(atEdge(s, -1, L)), d.back)
+  }
+  f.localToWorld(TWO.look.setFromMatrixPosition(M))
+  TWO.out = d.on
+  TWO.held = d.on > 0.95 && d.back < 0.05 && (d.right === 'phone' || d.out > 0.02)
+  return TWO
 }
 /** their hand's part of it for their figure this frame: null, theirs isn't out */
 export function qrHand(id: number, now: number, out: DashHand): DashHand | null {
   const a = QR.acts.get(id)
   if (!a || !hasPhoneOut(id)) return null
   const b = qrPhoneAt(a, now, M)
+  if (AT.stage !== 'act') return drawerHands(a)
   a.seat.frame.localToWorld(out.at.set(GRIP[0], GRIP[1], GRIP[2]).applyMatrix4(M))
   // (their eyes on it; on the card while it's held to that)
   a.seat.frame.localToWorld(b.over > 0.5 ? out.look.copy(a.seat.mid).addScaledVector(a.seat.along, a.seat.card[0]).addScaledVector(a.seat.lay, a.seat.card[2]).setY(a.seat.top + a.seat.card[1]) : out.look.setFromMatrixPosition(M))

@@ -49,6 +49,7 @@ import { getClock } from '@/ui/kit/clockStore'
 import { dateAt } from '@/game/world/clock'
 import { tl } from '@/data/i18n'
 import { FOLK_FIT } from './decorTex'
+import { MenuPile } from './menuPile'
 import { PEOPLE_SCALE } from './fixedSizes'
 
 /** the boxes on the till's low shelf, each its own piece, and its name in the developer panel */
@@ -254,10 +255,17 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       </Movable>
       <Movable id="till-ingot" label="元寶"><StaticBatch plain>
       <group position={at} rotation-y={yaw}>
-      {/* a gold ingot (元寶) on its red stand, for wealth, between the bell and the cat (blender/tilldesk.py) */}
-      <group position={[-0.3, top, -0.34]} rotation-y={0.3} scale={1.5}><TillDeskPiece name="TillIngot" /></group>
+      {/* a gold ingot (元寶) on its red stand, for wealth, by the money tree (blender/tilldesk.py); item 1964, the owner's 「元寶往左移」: 21 cm along to it, the menus where it stood */}
+      <group position={[-0.09, top, -0.34]} rotation-y={0.3} scale={1.5}><TillDeskPiece name="TillIngot" /></group>
       </group>
       </StaticBatch></Movable>
+      <Movable id="till-menus" label="菜單（一疊）">
+      <group position={at} rotation-y={yaw}>
+      {/* (item 1964, the owner's 「然後增加一疊menu，總共12份」) the shop's twelve menus in a pile (guestbar/menuPile), at the till's corner by the gate, their covers read from the
+          customers' side; fewer of them as they're taken along the bar */}
+      <group position={[-0.417, top, -0.32]} rotation-y={Math.PI + 0.07}><MenuPile /></group>
+      </group>
+      </Movable>
       <Movable id="till-tree" label="招財樹"><StaticBatch plain>
       <group position={at} rotation-y={yaw}>
       {/* a money tree (pachira) in its red pot, by the cat (blender/tilldesk.py) */}

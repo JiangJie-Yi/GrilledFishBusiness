@@ -15,8 +15,9 @@
   used, the flat one before; the owner's: a box that's been pulled from shows it). The case's and
   the drawer's origin is the middle of the case's front edge along its top (the top's underside): the case runs back into +z and down, the
   drawer slides out toward -z.
-- "BarTrayCase", "BarTray": the shallow drawer beside it (item 1966, the owner's 「座位底下新增一個抽屜，供客人放置menu或是手機」): 32 cm across, 4 deep, 24 back, right under the top
-  before the customer, for the menu lying across it and their phone beside that; the same walnut, a small brass bar to pull it by; the same origin and way as the other's.
+- "BarTrayCase", "BarTray": the shallow drawer beside it (item 1966, the owner's 「座位底下新增一個抽屜，供客人放置menu或是手機」): 19 cm across, 4 deep, 26 back, right under the
+  top at the customer's right hand, for a menu lying in it with their phone on it; the same walnut, a small brass bar to pull it by; the same origin and way as the other's;
+  "BarTrayFelt": the red felt its floor's lined with, by itself (nothing's to be seen of it while it's shut).
 - "BarTissuePull": a tissue as it's pulled out of the box: a soft sheet hanging from where it's held (its top edge at the origin).
 - "BarWalnutSwatch0".."3": four little hidden squares, each in one of the walnut's four boards (BarWalnut0..3: chocolate cathedral figure, a
   darker straight-grained one, a warmer one with a pale streak of sapwood, a cooler wavy one), for the game to give each place's drawer
@@ -527,8 +528,9 @@ def drawer_pull(name, segs=10, h=DH):
     return o
 
 
-# (item 1966: the shallow drawer for a menu and a phone: across, down, back, a board's thickness)
-TW, TH, TD, TT = 0.32, 0.042, 0.24, 0.007
+# (item 1966: the shallow drawer for a menu and a phone, a menu lying in it head to the back: across, down, back, a board's thickness; to the other side of the place from the tissues'
+# drawer, out past the customer sat there, not into them)
+TW, TH, TD, TT = 0.186, 0.042, 0.262, 0.007
 
 
 def tray_case(name):
@@ -547,6 +549,15 @@ def tray_body(name):
                          board(f"{name}L", -fx + 0.001, -ix, by + 0.004, -0.012, 0.011, TD - 0.016, ease=0),
                          board(f"{name}R", ix, fx - 0.001, by + 0.004, -0.012, 0.011, TD - 0.016, ease=0),
                          board(f"{name}Back", -ix, ix, by + 0.004, -0.012, TD - 0.021, TD - 0.016, ease=0)])
+
+
+def tray_felt(name):
+    """the felt on its floor, half a millimetre over the wood"""
+    ix, y = TW / 2 - TT - 0.009, -TH + TT + 0.0065
+    bm = bmesh.new()
+    vs = [bm.verts.new(P(x, y, z)) for (x, z) in ((-ix, 0.013), (ix, 0.013), (ix, TD - 0.023), (-ix, TD - 0.023))]
+    bm.faces.new(list(reversed(vs)))
+    return mesh_obj(name, bm, smooth_shade=False)
 
 
 def tissue_pull(name):
@@ -1071,6 +1082,7 @@ M = {
     "paper": pbr("BarTissuePaper", (0.97, 0.96, 0.94), rough=0.9),
     "slot": pbr("BarTissueSlot", (0.05, 0.04, 0.03), rough=0.9),
     "brass": pbr("BarDrawerBrass", (0.78, 0.6, 0.3), rough=0.35, metal=0.8),
+    "felt": pbr("BarTrayFelt", (0.27, 0.035, 0.025), rough=1.0),
 }
 roots, allparts = [], []
 for name, build, offset in (
@@ -1088,6 +1100,7 @@ for name, build, offset in (
         ("BarDrawer", lambda ps: [fin(drawer_body("BarDrawerBody"), M["walnut"], ps), fin(drawer_pull("BarDrawerPull"), M["brass"], ps)], (0.5, 0.2, 0.3)),
         ("BarTrayCase", lambda ps: [fin(tray_case("BarTrayCaseBody"), M["walnut"], ps)], (0.1, 0.2, 0.7)),
         ("BarTray", lambda ps: [fin(tray_body("BarTrayBody"), M["walnut"], ps), fin(drawer_pull("BarTrayPull", segs=6, h=TH - 0.003), M["brass"], ps)], (0.5, 0.2, 0.7)),
+        ("BarTrayFelt", lambda ps: [fin(tray_felt("BarTrayFeltSheet"), M["felt"], ps)], (0.75, 0.2, 0.7)),
         ("BarShoyu", lambda ps: soy_pitcher("BarShoyu", M, ps), (0.3, 0, -0.3)),
         ("BarShichimi", lambda ps: spice_gourd("BarShichimi", M, ps), (0.4, 0, -0.3)),
         ("BarWasabi", lambda ps: wasabi_pot("BarWasabi", M, ps), (0.5, 0, -0.3)),

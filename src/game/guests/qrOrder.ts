@@ -5,6 +5,12 @@ import { isChild, kindOf, type GuestKind } from '@/data/guests'
 import { paysByCard } from '@/game/money/till'
 import { unit2 } from '@/game/staff/commute'
 
+/**
+ * What the card's used for, each to be put off by itself: ordering by it (the owner's own word for it: 「做為點餐用」), and paying by it at the place (ours: with it off everyone goes up to the
+ * till as before, and whoever's on the floor is called to it for them; item 1965's night has what that costs)
+ */
+export const QR_USE = { order: true, pay: true }
+
 /** how many of a kind order by their phone: the young nearly all, the old hardly any (they call it out, as ever), the rest about half. Over an evening, one customer in two */
 const SHARE: Partial<Record<GuestKind, number>> = {
   collegeStudent: 0.9, gyaru: 0.9, schoolgirl: 0.85, schoolboy: 0.85, maidCoser: 0.85, officeLady: 0.8, cabinCrew: 0.8, foreignTourist: 0.8, bandman: 0.75, nurse: 0.75,
@@ -32,23 +38,24 @@ export function paysByPhone(id: number, mate?: number, manned = true): boolean {
 /** (a child's got none of their own out: it's on the grown-up's) */
 export const hasPhoneOut = (id: number) => !isChild(id)
 
-/** (item 1965: `bill`, paying of one who called their order out: the card read first, for what they've had) */
-export type QrAct = 'order' | 'pay' | 'bill'
+/** (item 1965: `bill`, paying of one who called their order out: the card read first, for what they've had; item 1966: `take`, theirs out of the drawer at their place as they get up to go) */
+export type QrAct = 'order' | 'pay' | 'bill' | 'take'
 /**
  * How long each takes (the bar's clock, s) and its beats, as shares of it: the hand down for the phone and it up before their eyes (`up`), out to the card (`over`), read (`read`: the
  * beep), back (`back`), a tap or two on what they'd like (`taps`), sent (`sent`: the slip's printed in the kitchen; paid: the money's in), looked at a moment, put away from `away` on.
  * To pay there's nothing to read: what they've had is on it already
  */
-export const QR_S: Readonly<Record<QrAct, number>> = { order: 4.4, pay: 3, bill: 4 }
+export const QR_S: Readonly<Record<QrAct, number>> = { order: 4.4, pay: 3, bill: 4, take: 1.3 }
 type Beats = { up: number; over: readonly [number, number]; read: number; back: readonly [number, number]; taps: readonly number[]; sent: number; away: number }
 export const QR_BEATS: Readonly<Record<QrAct, Beats>> = {
   order: { up: 0.15, over: [0.16, 0.28], read: 0.4, back: [0.44, 0.55], taps: [0.61, 0.69, 0.79], sent: 0.8, away: 0.88 },
   pay: { up: 0.2, over: [1, 1], read: 1, back: [1, 1], taps: [0.36, 0.52], sent: 0.54, away: 0.8 },
   bill: { up: 0.165, over: [0.175, 0.31], read: 0.44, back: [0.485, 0.605], taps: [0.67, 0.77], sent: 0.78, away: 0.87 },
+  take: { up: 0.2, over: [1, 1], read: 1, back: [1, 1], taps: [], sent: 1, away: 0.55 },
 }
 const ss = (x: number, a: number, b: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
-/** what's on its screen: the camera, the card found, the menu (what they've had), done */
-export type QrPage = 'camera' | 'found' | 'menu' | 'done'
+/** what's on its screen: the camera, the card found, the menu (what they've had), done; nothing, put away */
+export type QrPage = 'camera' | 'found' | 'menu' | 'done' | 'off'
 /** where it is: up from their pocket (`up`, 0 .. 1 before their eyes), over to the card (`over`, 0 .. 1 before it), its thumb's tap (`tap`, 0 .. 1 down) */
 export type QrBeat = { up: number; over: number; tap: number; page: QrPage }
 export const newQrBeat = (): QrBeat => ({ up: 0, over: 0, tap: 0, page: 'menu' })
@@ -57,9 +64,9 @@ const TAP = 0.05
 export function qrBeat(what: QrAct, k: number, o: QrBeat): QrBeat {
   const B = QR_BEATS[what]
   o.up = ss(k, 0, B.up) * (1 - ss(k, B.away, 1))
-  o.over = what === 'pay' ? 0 : ss(k, B.over[0], B.over[1]) * (1 - ss(k, B.back[0], B.back[1]))
+  o.over = what === 'pay' || what === 'take' ? 0 : ss(k, B.over[0], B.over[1]) * (1 - ss(k, B.back[0], B.back[1]))
   o.tap = 0
   for (const at of B.taps) if (k > at - TAP / 2 && k < at + TAP / 2) o.tap = 1 - Math.abs((k - at) / (TAP / 2))
-  o.page = k >= B.sent ? 'done' : what === 'pay' || k >= B.back[0] + 0.04 ? 'menu' : k >= B.read ? 'found' : 'camera'
+  o.page = what === 'take' ? 'off' : k >= B.sent ? 'done' : what === 'pay' || k >= B.back[0] + 0.04 ? 'menu' : k >= B.read ? 'found' : 'camera'
   return o
 }

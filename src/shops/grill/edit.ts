@@ -109,7 +109,7 @@ const DEFAULT_GROUPS: Record<string, { zh: string; ja: string; members: string[]
   'grp-altar': { zh: '小神龕組', ja: '神棚', members: ['altar', 'altarfittings'], t: [SHRINE_698[0] + SHRINE_GO * WALL_X[0], SHRINE_Y, SHRINE_698[2] + SHRINE_GO * WALL_X[2]] },
   // (the till and all of it: the counter, what stands on it and in it, its two seats, to be moved, turned and sized as one)
   'grp-till': { zh: '收銀櫃組', ja: 'レジ一式', members: ['till-counter', 'till-register', 'till-card', 'till-printer', 'till-tray', 'till-scanner', 'till-phone', 'till-pens', 'till-bell',
-    'till-mat', 'till-ingot', 'till-tree', 'till-cat', 'till-manual', 'till-ipad', 'till-stool-hi', 'till-stool-lo',
+    'till-mat', 'till-ingot', 'till-menus', 'till-tree', 'till-cat', 'till-manual', 'till-ipad', 'till-stool-hi', 'till-stool-lo',
     'till-keyring', 'till-redbook', 'till-tvremote'] },
   // (the customers' stools, the length of the bars: the views' cameras each see a few of them, so left out of their areas and kept together)
   'grp-stools': { zh: '吧台座椅', ja: 'カウンター席', members: Array.from({ length: GRILL_SEATS.length }, (_, n) => `stool${n}`), spans: true },
@@ -683,6 +683,8 @@ const RELAIDS: [string, string[]][] = [
       ['barlamp', 'sidelamp'].flatMap((k) => [0, 1, 2, 3].map((j) => `${k}${j}`)))],
   // (item 1967, the owner's 「很少有用掛的」: the sauces off the hung shelves and up on their trays on the lip's rail: what was kept for the shelves dropped once)
   ['jgs-edit-relaid-1967', [0, 5].flatMap((s) => [0, 1, 2, 3].map((j) => `condiments${s}-${j}`))],
+  // (item 1964, the owner's 「元寶往左移，然後增加一疊menu，總共12份」: the ingot over by the money tree, the menus where it stood: what was kept for it there dropped once)
+  ['jgs-edit-relaid-1964', ['till-ingot', 'till-menus']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
