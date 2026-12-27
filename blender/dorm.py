@@ -25,7 +25,9 @@ low table with tea and mandarins, three cushions round it; a washi lamp over it.
   stair, out of sight, where one coming up starts).
 - the walls the game takes away as the view's turned round past them, as a doll's house's are (items 426, 447, 1640): "DormLeftCut" (the
   left wall and the closet's shell), "DormBathCut" (the bathroom's right wall and the wall across it), "DormBackCut" (the back wall and the
-  bathroom's back and left walls, with all on them; empty "DormBackFace" on the back wall's inner face, where it's taken away from).
+  bathroom's back and left walls, with all on them; empty "DormBackFace" on the back wall's inner face, where it's taken away from); and
+  (item 2016, the owner's 「然後2樓視角要跟一樓一樣可以360度轉。」) "DormRightCut" (the low right wall) and "DormFrontCut" (the front wall, there only with the
+  view on some other side of the room: from behind or beside it it was open to nothing at its front).
 
 Low-poly: boxes (soft ones bevelled two steps), 8 to 24-round lathes with ladder caps; its pictures drawn here.
 
@@ -378,6 +380,9 @@ LEFT_CUT = "DormLeftCut"
 # the paper on the back wall's far face): a piece of their own (item 1640, the owner's 「2樓也能全視角轉」), for the game to take away while
 # the view's turned round behind the room, as the left wall is beside it; the floors and what stands on them stay)
 BACK_CUT = "DormBackCut"
+# (item 2016, the owner's 「然後2樓視角要跟一樓一樣可以360度轉。」: the low right wall, in the way of those sat in the room with the view turned low to that side; and the front wall, which the room never
+# had: the view comes in past it, and turned round behind the room or beside it there was nothing there, the page's own colour beyond the mats)
+RIGHT_CUT, FRONT_CUT = "DormRightCut", "DormFrontCut"
 
 # ---------------------------------------------------------------------------------------------------- the walls
 # (the back wall round its window; the left round the closet; the right low over the board strip; skirting and a rail high round them)
@@ -394,8 +399,8 @@ OZ0, OZ1, OY1 = Z0 + 0.75, Z0 + 2.55, 1.8
 block("DormWallLeftB", (X0 - WALL, 0.0, Z0), (X0, H, OZ0), "plaster", 1.2, group=LEFT_CUT)
 block("DormWallLeftF", (X0 - WALL, 0.0, OZ1), (X0, H, Z1), "plaster", 1.2, group=LEFT_CUT)
 block("DormWallLeftT", (X0 - WALL, OY1, OZ0), (X0, H, OZ1), "plaster", 1.2, group=LEFT_CUT)
-block("DormWallRight", (X1, 0.0, Z0), (X1 + WALL, 0.9, Z1), "plaster", 1.2)
-block("DormRightCap", (X1 - 0.004, 0.9, Z0 - 0.004), (X1 + WALL + 0.004, 0.94, Z1), "wood", 0.6)
+block("DormWallRight", (X1, 0.0, Z0), (X1 + WALL, 0.9, Z1), "plaster", 1.2, group=RIGHT_CUT)
+block("DormRightCap", (X1 - 0.004, 0.9, Z0 - 0.004), (X1 + WALL + 0.004, 0.94, Z1), "wood", 0.6, group=RIGHT_CUT)
 for nm, lo, hi in (("BackL", (X0, 0.0, Z0), (WX0, 0.12, Z0 + 0.012)), ("BackR", (WX1, 0.0, Z0), (BD0 - 0.045, 0.12, Z0 + 0.012)),
                    ("BackRR", (BD1 + 0.045, 0.0, Z0), (X1, 0.12, Z0 + 0.012)),
                    ("LeftB", (X0, 0.0, Z0 + 0.012), (X0 + 0.012, 0.12, OZ0)), ("LeftF", (X0, 0.0, OZ1), (X0 + 0.012, 0.12, Z1)),
@@ -403,11 +408,37 @@ for nm, lo, hi in (("BackL", (X0, 0.0, Z0), (WX0, 0.12, Z0 + 0.012)), ("BackR", 
     block(f"DormTrim{nm}", lo, hi, "wood", 0.6, group=LEFT_CUT if nm.startswith("Left") else BACK_CUT)
 # (the cut walls' edges, toward the viewer: a dark core between the plaster's faces, as a doll's house is cut)
 block("DormCutLeft", (X0 - WALL, 0.0, Z1), (X0, H, Z1 + 0.004), "dark", 1.0, group=LEFT_CUT)
-block("DormCutRight", (X1, 0.0, Z1), (X1 + WALL, 0.9, Z1 + 0.004), "dark", 1.0)
+block("DormCutRight", (X1, 0.0, Z1), (X1 + WALL, 0.9, Z1 + 0.004), "dark", 1.0, group=RIGHT_CUT)
 # (and their back ends, cut too as the back wall's taken away (item 1640): the same dark core, in the back wall (inside its faces, a millimetre
 # off the wall's end before it: out of sight while it stands, no face in another's plane); the left one away with the left wall)
 block("DormCutLeftBack", (X0 - WALL + 0.002, 0.002, Z0 - 0.005), (X0 - 0.002, H - 0.002, Z0 - 0.001), "dark", 1.0, group=LEFT_CUT)
-block("DormCutRightBack", (X1 + 0.002, 0.002, Z0 - 0.005), (X1 + WALL - 0.002, 0.898, Z0 - 0.001), "dark", 1.0)
+block("DormCutRightBack", (X1 + 0.002, 0.002, Z0 - 0.005), (X1 + WALL - 0.002, 0.898, Z0 - 0.001), "dark", 1.0, group=RIGHT_CUT)
+# (item 2016: the front wall: a wide low window in it, its four shoji shut, the day through their paper; the skirting to the stair's rail and the rail high along it as the other walls have them; its two ends
+# cut dark as theirs are, seen with the wall beside it taken away. Its far face, never looked at, plain)
+FX0, FX1, FP = -1.2, 0.52, Z1 + 0.03
+for nm, lo, hi in (("L", (X0 - WALL, 0.0, Z1), (FX0, H, Z1 + WALL)), ("R", (FX1, 0.0, Z1), (X1 + WALL, H, Z1 + WALL)),
+                   ("B", (FX0, 0.0, Z1), (FX1, WY0, Z1 + WALL)), ("T", (FX0, WY1, Z1), (FX1, H, Z1 + WALL))):
+    block(f"DormWallFront{nm}", lo, hi, "plaster", 1.2, group=FRONT_CUT)
+for nm, lo, hi in (("Foot", (X0, 0.0, Z1 - 0.012), (SX0 - 0.065, 0.12, Z1)), ("Rail", (X0, H - 0.42, Z1 - 0.022), (X1, H - 0.36, Z1)),
+                   ("WinT", (FX0 - 0.05, WY1, Z1 - 0.03), (FX1 + 0.05, WY1 + 0.05, Z1 + WALL - 0.01)), ("WinL", (FX0 - 0.05, WY0, Z1 - 0.03), (FX0, WY1, Z1 + WALL - 0.01)),
+                   ("WinR", (FX1, WY0, Z1 - 0.03), (FX1 + 0.05, WY1, Z1 + WALL - 0.01)), ("WinSill", (FX0 - 0.07, WY0 - 0.035, Z1 - 0.06), (FX1 + 0.07, WY0, Z1 + WALL - 0.01))):
+    block(f"DormFront{nm}", lo, hi, "wood", 0.6, group=FRONT_CUT)
+block("DormFrontPaper", (FX0, WY0, FP), (FX1, WY1, FP + 0.004), "paper", 1.0, group=FRONT_CUT)
+for nm, lo, hi in (("T", (FX0, WY1 - 0.026, FP - 0.02), (FX1, WY1, FP - 0.0005)), ("B", (FX0, WY0, FP - 0.02), (FX1, WY0 + 0.032, FP - 0.0005))):
+    block(f"DormFrontShoji{nm}", lo, hi, "wood", 0.5, group=FRONT_CUT)
+FPW = (FX1 - FX0) / 4
+for k in range(5):
+    # (where two meet, the stiles of both; the outermost ones one each)
+    x, a, c_ = FX0 + FPW * k, 0.0 if k == 0 else 0.024, 0.0 if k == 4 else 0.024
+    block(f"DormFrontStile{k}", (x - a, WY0 + 0.032, FP - 0.0185), (x + c_, WY1 - 0.026, FP - 0.0005), "wood", 0.5, group=FRONT_CUT)
+for k in range(4):
+    x = FX0 + FPW * (k + 0.5)
+    block(f"DormFrontBarV{k}", (x - 0.005, WY0 + 0.032, FP - 0.0105), (x + 0.005, WY1 - 0.026, FP - 0.0005), "wood", 0.5, group=FRONT_CUT)
+for j in range(1, 5):
+    y = WY0 + (WY1 - WY0) * j / 5
+    block(f"DormFrontBarH{j}", (FX0, y - 0.005, FP - 0.0095), (FX1, y + 0.005, FP - 0.0005), "wood", 0.5, group=FRONT_CUT)
+for nm, a, c_ in (("L", X0 - WALL - 0.004, X0 - WALL), ("R", X1 + WALL, X1 + WALL + 0.004)):
+    block(f"DormCutFront{nm}", (a, 0.002, Z1 + 0.002), (c_, H - 0.002, Z1 + WALL - 0.002), "dark", 1.0, group=FRONT_CUT)
 
 # ---------------------------------------------------------------------------------------------------- the window
 # (the night outside, a little back in the wall; the frame and sill; two shoji panels on their tracks, the right slid behind the left: half open)

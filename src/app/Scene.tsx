@@ -56,7 +56,8 @@ import { helperOf, platerOf } from '@/game/kitchen/kitchenCrew'
 import { Steam } from '@/scene/effects/Steam'
 import { DISHES, type Dish as DishInfo } from '@/data/menu'
 import { FREE_ROOM, SHOP_FLOOR_Y, SHOP_MIDDLE, SHOP_OUTLINE, VIEW_SPOTS, type ViewId } from '@/data/views'
-import { DormRoom } from '@/shops/grill/rooms/DormRoom'
+import { DORM_AT, DORM_SCALE, DormRoom } from '@/shops/grill/rooms/DormRoom'
+import { UP_LINE, UP_MIDDLE, UP_PAN } from '@/game/staff/dormView'
 import { CrewGreet } from '@/shops/grill/staff/CrewGreet'
 import { DoorGreet } from '@/shops/grill/staff/DoorGreet'
 import { IdleLife } from '@/shops/grill/staff/IdleLife'
@@ -183,6 +184,10 @@ const PIV_TAIL = 700
 const OUTLINE = SHOP_OUTLINE.map(([x, y, z]) => new THREE.Vector3(x, y, z))
 /** (item 1758) the whole shop's middle (data/views' SHOP_MIDDLE), which the free view's framed about; and scratch: the wheel's point */
 const MIDDLE = new THREE.Vector3(...SHOP_MIDDLE), ZOOM_P = new THREE.Vector3()
+/** (item 2016, the owner's 「然後2樓視角要跟一樓一樣可以360度轉。」) the same for the room upstairs (game/staff/dormView, in its own metres): its outline, its middle, which it's turned and zoomed round as
+ * the shop is round its own, and where the view may be slid to by hand up there */
+const upAt = ([x, y, z]: readonly [number, number, number]) => new THREE.Vector3(x, y, z).multiplyScalar(DORM_SCALE).add(DORM_AT)
+const UP_OUTLINE = UP_LINE.map(upAt), UP_MID = upAt(UP_MIDDLE), UP_BOX = new THREE.Box3(upAt(UP_PAN[0]), upAt(UP_PAN[1]))
 /** (item 1758) the most of the camera's own time one frame moves it on (s): as the frame pacer's own steps (scene/render/FramePacer) */
 const CAM_STEP_MAX = 0.1
 /** (item 1809) a pinch on a trackpad (developer mode) moves it this much more than the wheel for each px of it */
@@ -199,6 +204,8 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   /** (item 1492) how far the orbit controls and the wheel let the camera stand off what it looks at: a little past where the free view
    * stands to have the whole shop in, as the stage's shape has it; LOOK_FAR at the least */
   const farLook = useRef(LOOK_FAR)
+  /** (item 2016) and off the room upstairs, looking at it */
+  const farUp = useRef(LOOK_FAR)
   // (what the walls fade for: the view's target, asked each time; the same function from one redraw to the next (item 374))
   const occluderTarget = useCallback(() => controls.current?.target, [])
   // (in development, the view can be set from the console: __ctl.target, __cam.position)
@@ -213,7 +220,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   lockRef.current = lockView
   // (every view but the free one is fixed where it's set: no turning, sliding or zooming it; the developer mode leaves them all free; a drag
   // or the wheel on one lets it go into the free view where the camera is (item 1641, below))
-  // (but upstairs (item 426, the owner's 「2F也可以轉視角」): turned round it within its open front's side, kept by the controls' bounds below)
+  // (but upstairs (items 426, 1640, 2016, the owner's 「2樓視角要跟一樓一樣可以360度轉」): turned, slid and zoomed just as the free view is, about that room)
   const spotLock = !editing && !lockView && view !== 'free' && view !== 'upstairs' && !(import.meta.env.DEV && (window as unknown as { __freeCam?: boolean }).__freeCam)
   const spotRef = useRef(spotLock)
   spotRef.current = spotLock
@@ -559,7 +566,10 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     // data/views' SHOP_OUTLINE and FREE_ROOM): it stood 23.1 off what it looked at, on the line through its camera's place (held there by
     // the cap below), and at 1920x911 the plot's front, the entrance's eaves and the back wall's top were out of the frame; now 35.3. The
     // orbit controls and the wheel let it stand that far off and a little further)
-    if (def && lens && !editing && view === 'free') {
+    // (item 2016: and the room upstairs, about its own middle, by the same rule: it had been looked at as a fixed view is, on the stage's line (30% across the window with no board out), and turned round
+    // whatever lay under the middle of the window, metres to its right: a drag swung it off the page)
+    const about = view === 'free' ? { line: OUTLINE, mid: MIDDLE, far: farLook } : view === 'upstairs' ? { line: UP_OUTLINE, mid: UP_MID, far: farUp } : null
+    if (def && lens && !editing && about) {
       const fwd = aimTarget.clone().sub(aimPos.current).normalize()
       // (item 1515, the owner's 「1515鏡頭應該是這樣」, their picture at 05:00, shut: the shop in the middle of the whole window with room above
       // and below, set so by hand; the view had put it in the stage's 60% at the left and the rest of the window stood empty: the board at the
@@ -575,9 +585,10 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       // turned and 201 px more as the wheel brought it in. Item 1809, the owner's 「按數字鍵1的時候，模型可以置中些」: the shop's outline as far
       // from the one side as from the other (its middle itself dead in the middle, the shop stood 79 px right of it at 1920x911))
       const share = frame.h > 0 ? frame.h / size.height : 1
-      const off = fitAll(OUTLINE, fwd, lens, wide, FREE_ROOM, share, aimPos.current, aimTarget, shift, MIDDLE)
-      farLook.current = Math.max(LOOK_FAR, off * FAR_SPARE)
-      framed.current = { off, yaw: yawOf(aimPos.current, aimTarget), lean: leanOf(OUTLINE, MIDDLE, fwd, off, Math.tan(THREE.MathUtils.degToRad(lens) / 2) * share * shift) }
+      const off = fitAll(about.line, fwd, lens, wide, FREE_ROOM, share, aimPos.current, aimTarget, shift, about.mid)
+      about.far.current = Math.max(LOOK_FAR, off * FAR_SPARE)
+      framed.current = { off, yaw: yawOf(aimPos.current, aimTarget), lean: leanOf(about.line, about.mid, fwd, off, Math.tan(THREE.MathUtils.degToRad(lens) / 2) * share * shift),
+        ...(view === 'upstairs' ? { at: UP_MID } : {}) }
       centre = true
     } else if (def && view === 'free' && editing && camera instanceof THREE.PerspectiveCamera) {
       // (item 1758: the developer mode's overview (not fitted: as it's framed there, its camera as placed) slid across so the shop's middle is
@@ -624,8 +635,6 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
   const camWas = useRef(0)
   /** (item 1641) where the orbit's pivot was the frame before: a pivot slid by hand off the shop is kept from going further off than that */
   const pivotWas = useMemo(() => new THREE.Vector3(), [])
-  /** whether upstairs' bounds are on the controls now (item 426) */
-  const upBounds = useRef(false)
   /** how near the grill's held view is drawn (1: camera 1 as it is; LOCK_NEAR, the nearest), by the wheel */
   const lockGlide = useRef(newGlide())
   const lockZoomNow = useRef(1)
@@ -682,7 +691,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
         if (centred.current && !standing(framed.current, camera.position, c.target, camera.projectionMatrix, seenNow.current)) centred.current = false
         zoomSeen.current = seenMiddle(el, stageRight.current)
       }
-      // (item 1809: each notch a push, the frame below carries it on, within the controls' own bounds: upstairs' nearer and further (item 426))
+      // (item 1809: each notch a push, the frame below carries it on, within the controls' own bounds)
       if (how === 'pinch') pushGlide(glide.current, e.deltaY, PINCH)
       else pushGlide(glide.current, wheelPx(e as WheelEvent & { wheelDeltaY?: number }))
     }
@@ -949,49 +958,24 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     }
 
     const c = controls.current
-    // (upstairs, the view turned by hand (item 426, the owner's 「2F也可以轉視角」): all the way round it (item 1640, 「2樓也能全視角轉」: the
-    // walls between the view and the room taken away by the room as the view goes round past them, DormRoom's cuts), never under its floor
-    // nor straight down on it, nearer and further within reason, not slid off it; the shop's own bounds back as it's left)
+    // (item 2016, the owner's 「然後2樓視角要跟一樓一樣可以360度轉。」: upstairs within just the bounds the shop has (the controls' own, below), only as far off as that room's framing is. Items 426 and 1640
+    // had let it go all the way round, but no lower than 18 degrees nor steeper than 73, no nearer than 5 nor further than 19, and never slid)
     if (c) {
-      const up = view === 'upstairs' && !editing
-      if (up && !upBounds.current) {
-        if (scene.getObjectByName('look-dorm')) {
-          c.minAzimuthAngle = -Infinity
-          c.maxAzimuthAngle = Infinity
-          c.minPolarAngle = 0.3
-          c.maxPolarAngle = 1.25
-          c.minDistance = 5
-          c.maxDistance = 19
-          c.enablePan = false
-          upBounds.current = true
-        }
-      } else if (!up && upBounds.current) {
-        c.minAzimuthAngle = -Infinity
-        c.maxAzimuthAngle = Infinity
-        c.minPolarAngle = 0
-        c.maxPolarAngle = Math.PI * 0.45
-        c.minDistance = 1.8
-        c.maxDistance = farLook.current
-        c.enablePan = true
-        upBounds.current = false
-      }
-      // (item 1492: as far off as the free view stands to have the whole shop in, and a little further; upstairs, its own bounds)
-      if (!upBounds.current) c.maxDistance = farLook.current
+      // (item 1492: as far off as the free view stands to have the whole shop in, and a little further)
+      c.maxDistance = view === 'upstairs' ? farUp.current : farLook.current
       // (item 1758: the free view's target as deep as the shop's middle, 3.36 under the shop's floor (data/views' SHOP_FLOOR_Y): brought in by
       // the wheel or the controls, or turned low, the camera's kept over the floor as it was with the middle on it, 1.8 past where its line to
       // the target comes up through the floor (orbitGuard's nearOver; the target slid out over the street or the yard, where there's no floor
       // over it, as near as ever: underShop); not while it flies to a view, and other views as ever)
-      if (!upBounds.current) {
-        c.minDistance = view === 'free' && !homing.current
-          ? nearOver(1.8, camera.position.distanceTo(c.target), camera.position.y - c.target.y, (SHOP_FLOOR_Y - c.target.y) * underShop(c.target.x, c.target.z)) : 1.8
-      }
+      c.minDistance = view === 'free' && !homing.current
+        ? nearOver(1.8, camera.position.distanceTo(c.target), camera.position.y - c.target.y, (SHOP_FLOOR_Y - c.target.y) * underShop(c.target.x, c.target.z)) : 1.8
       // (item 1809: how near and how far the wheel's glide goes: these; the controls, which hold the camera to them each frame, a hair wider while
       // it's going, for the give at its ends)
       const r = reach.current
-      r.near = Math.max(1.8, upBounds.current ? 5 : c.minDistance)
-      r.far = Math.max(r.near, upBounds.current ? 19 : c.maxDistance)
+      r.near = Math.max(1.8, c.minDistance)
+      r.far = Math.max(r.near, c.maxDistance)
       const give = glide.current.on ? Math.exp(GLIDE.give + 0.01) : 1
-      c.minDistance = (upBounds.current ? 5 : c.minDistance) / give
+      c.minDistance /= give
       c.maxDistance = r.far * give
     }
     // (item 1641: a fixed view's controls on, turning, sliding and zooming nothing till a drag on it lets it go into the free view (above);
@@ -1161,7 +1145,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
     // from going further off), nor in the developer mode)
     if (c) {
       if (!editing && !lockView && !homing.current && !centred.current && c.enabled && c.enablePan) {
-        keepPivot(pivotWas, c.target, PAN_BOX, PIVOT_TO)
+        keepPivot(pivotWas, c.target, view === 'upstairs' ? UP_BOX : PAN_BOX, PIVOT_TO)
         if (PIVOT_TO.distanceToSquared(c.target) > 0) {
           PIVOT_BY.subVectors(PIVOT_TO, c.target)
           c.target.add(PIVOT_BY)

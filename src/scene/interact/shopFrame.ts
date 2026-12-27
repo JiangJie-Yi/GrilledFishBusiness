@@ -18,6 +18,7 @@ export type Framed = {
   /** how far off it stood, framed */ off: number
   /** which way it looked round the upright then (radians) */ yaw: number
   /** how far right of the middle of what's seen the point was drawn then (a tangent; minus, left of it) */ lean: number
+  /** (item 2016) the point itself, if it's not the shop that's framed: the middle of the room upstairs, the same however near it's brought in */ at?: THREE.Vector3
 }
 
 /** brought in to this much of how far off the framing stood, the point's all the way up, and in the middle; and how high over the shop's floor
@@ -32,7 +33,7 @@ export const yawOf = (pos: THREE.Vector3, target: THREE.Vector3) => Math.atan2(t
 export const outness = (f: Framed, off: number) => THREE.MathUtils.clamp(1 - Math.log(off / f.off) / Math.log(NEAR), 0, 1)
 /** the point it's turned and zoomed round, `off` from it, into `out` */
 export const pointAt = (f: Framed, off: number, out: THREE.Vector3) =>
-  out.set(SHOP_MIDDLE[0], THREE.MathUtils.lerp(SHOP_FLOOR_Y + OVER, SHOP_MIDDLE[1], outness(f, off)), SHOP_MIDDLE[2])
+  f.at ? out.copy(f.at) : out.set(SHOP_MIDDLE[0], THREE.MathUtils.lerp(SHOP_FLOOR_Y + OVER, SHOP_MIDDLE[1], outness(f, off)), SHOP_MIDDLE[2])
 /** how far right of the middle of what's seen it's drawn (a tangent), `off` from it and looking `yaw` round */
 export function leanAt(f: Framed, off: number, yaw: number) {
   const by = yaw - f.yaw
