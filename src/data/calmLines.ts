@@ -78,6 +78,12 @@ export const CALM_STEP: Record<Lang, Record<'word' | 'walk' | 'bow' | 'make' | '
   ja: { word: '声かけ', walk: '席へ', bow: 'お詫び', make: '調理', carry: '運ぶ', there: 'お届け', fetch: '冷蔵庫へ', got: '受取済み' },
   en: { word: 'A word', walk: 'Going over', bow: 'Sorry', make: 'Making', carry: 'Carrying', there: 'Served', fetch: 'To the fridge', got: 'Got it' },
 }
+/** and an apology's to one off their seat just now, at the fridge or the toilet: gone over to as they're back on it; the same pointed at */
+export const CALM_AWAY: Record<Lang, readonly [string, string]> = {
+  zh: ['等他回座', '他一回座位，就有人過去道歉'],
+  ja: ['お戻り待ち', '席に戻られたら、お詫びに伺います'],
+  en: ['Not at their seat', "Someone goes over as soon as they're back at their seat"],
+}
 export const CALM_BY: Record<Lang, Record<'word' | 'walk' | 'bow' | 'make' | 'carry' | 'there' | 'fetch' | 'got', (who: string, dish: string) => string>> = {
   zh: {
     word: (w) => `${w}正在招呼`, walk: (w) => (w ? `${w}正走過來` : '等一位有空的外場'), bow: (w) => `${w}鞠躬道歉`,

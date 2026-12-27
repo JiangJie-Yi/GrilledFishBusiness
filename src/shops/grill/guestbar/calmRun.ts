@@ -15,7 +15,7 @@ import { CALM_GUEST, CALM_OWNER, CALM_SOLD_OUT, CALM_STAFF, calmPromise, calmSid
 import type { CalmKind } from '@/game/guests/calm'
 import type { CalmSide } from '@/game/guests/calmSide'
 import {
-  backInQueue, CALM_STEPS, carryOut, GIVEN, handOver, letGo, newTreat, queueTreat, setOut, takeUp, treatOn, treatStep, whoGreets, type Free, type Treat,
+  backInQueue, CALM_STEPS, carryOut, GIVEN, handOver, letGo, newTreat, queueTreat, setOut, sorryBy, takeUp, treatOn, treatStep, whoGreets, type Free, type Treat,
 } from '@/game/guests/calmServe'
 import { BOW_LEN, BOW_TAKEN } from '@/game/staff/bow'
 import { keep } from '@/game/system/hotKeep'
@@ -24,15 +24,15 @@ import { CREW_ROLES, CREW_SPOTS, GAZE, OWNER_AT, STAFF_GAZE, STAFF_SAY } from '@
 import { getClock } from '@/ui/kit/clockStore'
 import { ticketCross, ticketDown, ticketDraft, ticketSend } from '@/ui/kit/ticketStore'
 import { calmDoneSound, calmTapSound } from '@/ui/kit/uiSound'
-import { CALM_ASK, FUMING, KITCHEN, OWNER_GRILL, OWNER_OUT, seatLabel } from '@/shops/grill/bar'
+import { CALM_ASK, FUMING, KITCHEN, OWNER_GRILL, OWNER_OUT, SAY_SEATED, seatLabel } from '@/shops/grill/bar'
 
 type Pool = Parameters<typeof STAFF_SAY.say>[1]
 
 /** one being seen to: which way, how far on (`step` of calmServe's CALM_STEPS), who's at it (one of the staff, 'owner'; null: nobody yet), since when (performance.now()'s: `at` the press,
- * `stepAt` this step), when it was done (0: not yet; it's told of a moment longer) or let go of (`off`); the last of their patience given back, when, and how far gone it was till then (FUMING's); the dish's names. Never changed in
- * place: another each time, so the strip's drawn again only as it changes */
+ * `stepAt` this step), when it was done (0: not yet; it's told of a moment longer) or let go of (`off`); the last of their patience given back, when, and how far gone it was till then (FUMING's); the dish's names;
+ * an apology's to one off their seat just now (`away`: at the fridge, the toilet), gone over to once they're back on it. Never changed in place: another each time, so the strip's drawn again only as it changes */
 export type CalmRun = { id: number; kind: CalmKind; seat: number; step: number; by: string | null; at: number; stepAt: number; doneAt: number; off: boolean; gave: number; gaveAt: number; was: number
-  names: CalmSide['names'] | null }
+  names: CalmSide['names'] | null; away: boolean }
 
 const S = keep(import.meta.hot, 'CALM_RUNS', {
   runs: new Map<number, CalmRun>(), treats: new Map<number, Treat>(), subs: new Set<() => void>(),
@@ -42,6 +42,8 @@ const S = keep(import.meta.hot, 'CALM_RUNS', {
   bows: new Map<number, { said: boolean; given: boolean }>(),
   /** when a dish on its way was last seen nowhere at all */
   lost: new Map<number, number>(),
+  /** when one to be said sorry to was last off their seat */
+  awayAt: new Map<number, number>(),
   /** how many lines have been said (`says`) */
   said: 0,
 })
@@ -57,7 +59,7 @@ export function calmKind(id: number): CalmKind | null {
   return r && !r.doneAt && !r.off ? r.kind : null
 }
 
-/** what GuestBar3D knows of the floor and the kitchen: a customer's place (-1: none), where it is (the world's), whether they're still at their visit (at their place, or off it at the toilet, the
+/** what GuestBar3D knows of the floor and the kitchen: a customer's place (-1: none), where they are (the world's), whether they're still at their visit (at their place, or off it at the toilet, the
  * fridge); whether one of the floor's or the one at the till has their hands free now, and whether any of the floor's could go over; whether somebody's on their way to `guest` to say sorry; where the
  * dish for them is, once it's out of the queue (being made, on the serving counter, in somebody's hands: whose; null, nowhere) */
 export const CALM_FLOOR = keep(import.meta.hot, 'CALM_FLOOR', {
@@ -83,9 +85,6 @@ export const ownerCalmT = (kind: 'greet' | 'sorry', now = performance.now()) => 
 
 /** (ms) seen somewhere this lately, one of the shop's is there; a word said, heard, and the patience back; one done stays told of this long; a customer's answer after what's said to them */
 const STALE = 1500, GREET_MS = 1500, DONE_MS = 1700, ANSWER_MS = 1500, TICKET_MS = 500
-/** (ms) an apology waits this long for one of the floor's to come free before the owner makes it from his place, none of them free as it's asked for not at all; and this long at the most for anyone,
- * said then by whoever's nearest from where they are */
-const OWNER_AFTER = 2500, SORRY_MOST = 14000
 /** (ms) a dish on its way found nowhere for this long is put in the queue again; a child not back from the fridge with a drink in this long, nothing more's shown of it */
 const LOST_MS = 1500, DRINK_MOST = 90000
 /** what the owner has in his hands that he doesn't look up from to call over to a customer; and that he can't bow with (his tongs put a hand by his side, no more) */
@@ -151,7 +150,7 @@ export function pressCalm(id: number, kind: CalmKind): boolean {
   const now = performance.now(), p = CALM_FLOOR.spot(id) ?? { x: 0, z: 0 }
   CALM_ASK.used.set(id, [...used, kind])
   calmTapSound()
-  let r = put({ id, kind, seat, step: 0, by: null, at: now, stepAt: now, doneAt: 0, off: false, gave: 0, gaveAt: 0, was: 0, names: side?.names ?? null }, {})
+  let r = put({ id, kind, seat, step: 0, by: null, at: now, stepAt: now, doneAt: 0, off: false, gave: 0, gaveAt: 0, was: 0, names: side?.names ?? null, away: false }, {})
   if (kind === 'sorry') { S.bows.delete(id); return true }
   // (the word of it, whichever way: the owner's own promise of a dish or a drink, if he's in to give it)
   const by = (kind !== 'greet' && ownerIn(now) ? 'owner' : whoGreets(near(p, now))?.id) ?? 'owner', own = by === 'owner'
@@ -200,8 +199,8 @@ function soldOut(r: CalmRun, by: string) {
   CALM_ASK.used.set(r.id, (CALM_ASK.used.get(r.id) ?? []).filter((k) => k !== 'side'))
   letOff(r)
 }
-/** `by`, come up beside `guest` with a dish on the house for them, says what it is and that it's theirs */
-export function treatSaid(guest: number, by: string) { const n = S.runs.get(guest)?.names; if (n) says(by, calmSideLines(n)) }
+/** `by`, come up beside `guest` with a dish on the house for them, says what it is and that it's theirs (to their empty seat, nothing) */
+export function treatSaid(guest: number, by: string) { const n = S.runs.get(guest)?.names; if (n && !SAY_SEATED.away(guest)) says(by, calmSideLines(n)) }
 /** a dish on the house set before `guest` by `by` */
 export function treatServed(guest: number, by: string | null) {
   const t = S.treats.get(guest), r = S.runs.get(guest), now = performance.now()
@@ -216,7 +215,7 @@ export function treatServed(guest: number, by: string | null) {
 /** the next to be gone over to and bowed to, the longest asked for first; null, none */
 export function sorryNext(): CalmRun | null {
   let best: CalmRun | null = null
-  for (const r of S.runs.values()) if (r.kind === 'sorry' && !r.doneAt && !r.off && r.by === null && (!best || r.at < best.at)) best = r
+  for (const r of S.runs.values()) if (r.kind === 'sorry' && !r.doneAt && !r.off && r.by === null && !SAY_SEATED.away(r.id) && (!best || r.at < best.at)) best = r
   return best
 }
 /** `by` is off to them */
@@ -249,13 +248,14 @@ function letOff(r: CalmRun) {
   CALM_ASK.treats.delete(r.id)
   drop(r.id)
 }
-function drop(id: number) { S.runs.delete(id); S.treats.delete(id); S.bows.delete(id); S.lost.delete(id); tell() }
+function drop(id: number) { S.runs.delete(id); S.treats.delete(id); S.bows.delete(id); S.lost.delete(id); S.awayAt.delete(id); tell() }
 
 /** a frame on: each of them where they've got to (nothing to see to, nothing done) */
 export function calmRound(now = performance.now()) {
   for (let i = S.answers.length - 1; i >= 0; i--) {
     const a = S.answers[i]
-    if (now < a.at) continue
+    // (off their seat as the dish was set down: their thanks for it once they're back and see it)
+    if (now < a.at || (a.kind === 'side' && a.pool === CALM_GUEST.side && SAY_SEATED.away(a.id))) continue
     S.answers.splice(i, 1)
     if (CALM_FLOOR.here(a.id)) CALM_ASK.give?.(a.id, 0, a.kind, a.pool)
   }
@@ -273,16 +273,20 @@ function sorryRound(r: CalmRun, now: number) {
   // (somebody off to them, or before them bowing: GuestBar3D's sorryGo, sorryAt)
   if (CALM_FLOOR.going(r.id)) return
   const t = r.by === 'owner' && OWNER_CALM.guest === r.id ? ownerCalmT('sorry', now) : -1
-  if (t >= 0 && ownerIn(now)) { if (t >= OWNER_TURN_S) sorryBow(r.id, 'owner', t - OWNER_TURN_S) }
-  // (whoever was isn't any more)
-  else if (r.by !== null) put(r, { by: null, step: 0 })
-  else {
+  if (t >= 0 && ownerIn(now)) { if (t >= OWNER_TURN_S) sorryBow(r.id, 'owner', t - OWNER_TURN_S); return }
+  // (nobody bows to an empty stool: gone over to once they're back on it, the time anyone's waited for counted from then)
+  const away = SAY_SEATED.away(r.id)
+  if (away) S.awayAt.set(r.id, now)
+  // (whoever was off to them isn't any more)
+  if (r.by !== null || away !== r.away) { S.bows.delete(r.id); put(r, { by: null, step: 0, away }) }
+  else if (!away) {
     const p = CALM_FLOOR.spot(r.id)
-    if (p && ownerIdle(now) && ownerCalmT('sorry', now) < 0 && (now - r.at > OWNER_AFTER || !CALM_FLOOR.anyFree())) {
+    const who = sorryBy({ away, waited: now - Math.max(r.at, S.awayAt.get(r.id) ?? 0), ownerIdle: !!p && ownerIdle(now) && ownerCalmT('sorry', now) < 0, anyFree: CALM_FLOOR.anyFree() })
+    if (who === 'owner' && p) {
       Object.assign(OWNER_CALM, { kind: 'sorry', guest: r.id, at: now, x: p.x, z: p.z })
       GAZE.set(r.id, { x: OWNER_AT.x, z: OWNER_AT.z, from: now + 200, until: now + (OWNER_TURN_S + BOW_LEN) * 1000 })
       put(r, { by: 'owner' })
-    } else if (now - r.at > SORRY_MOST) {
+    } else if (who === 'call') {
       const by = (p && whoGreets(near(p, now))?.id) ?? 'owner'
       calls(r.id, by, (by === 'owner' ? CALM_OWNER : CALM_STAFF).sorry, now)
       ends(r, { ...gives(r, GIVEN.sorry.done, now), by }, now)

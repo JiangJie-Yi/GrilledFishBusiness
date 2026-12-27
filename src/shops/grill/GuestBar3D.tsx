@@ -3518,7 +3518,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       seat: guestSeat,
       spot: (id: number) => {
         const n = guestSeat(id), f = frame.current
-        return n >= 0 && f ? f.localToWorld(seats[n].stool.clone()) : null
+        if (n < 0 || !f) return null
+        // (off their seat, wherever they've got to)
+        const o = SAY_SEATED.away(id) ? groups.current.get(id) : undefined
+        return o ? o.getWorldPosition(new THREE.Vector3()) : f.localToWorld(seats[n].stool.clone())
       },
       here: (id: number) => { const n = guestSeat(id); return n >= 0 && guestSits(id, n) },
       free: (id: string) => { const wi = servers.findIndex((s) => s?.id === id); return wi >= 0 ? freeNow(wi) : TILL_STATE.k < 0 && !PHONE.at },
@@ -13357,7 +13360,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       // ---- (item 2023) come up beside one kept waiting: the words, a bow to them and up again (calmRun's sorryBow says and gives; the figure's by game/staff/bow); they gone
       // meanwhile, back
-      else if (w.phase === 'sorryGo') walk(() => { w.phase = 'sorryAt'; face(seats[w.seat].stool); lookUpAt(w.seat, w.pos) })
+      else if (w.phase === 'sorryGo') walk(() => {
+        // (they're off their seat by now, at the fridge or the toilet: back, and over to them again when they are)
+        if (w.sorry !== undefined && SAY_SEATED.away(w.sorry)) { w.sorry = undefined; go(backPath(wi, w.seat).slice(0, -2).concat(w.pos.clone()), 'back'); return }
+        w.phase = 'sorryAt'
+        face(seats[w.seat].stool)
+        lookUpAt(w.seat, w.pos)
+      })
       else if (w.phase === 'sorryAt') {
         const by = serverId(wi), on = w.sorry !== undefined && guestSits(w.sorry, w.seat)
         if (on && by) sorryBow(w.sorry!, by, w.t)

@@ -4,7 +4,7 @@
 import { Fragment, memo, useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Lang } from '@/data/i18n'
 import { tl } from '@/data/i18n'
-import { CALM_BY, CALM_STEP } from '@/data/calmLines'
+import { CALM_AWAY, CALM_BY, CALM_STEP } from '@/data/calmLines'
 import { money } from '@/data/currency'
 import { isChild } from '@/data/guests'
 import { CALM, calmLeft, canCalm, type CalmKind } from '@/game/guests/calm'
@@ -40,20 +40,20 @@ function Strip({ run, lang, left }: { run: CalmRun; lang: Lang; left: number }) 
   const steps = CALM_STEPS[run.kind], now = steps[run.step], done = run.doneAt > 0
   const who = run.by && run.by !== 'self' ? SPEAKERS.get(run.by) ?? '' : '', dish = run.names?.[lang] ?? ''
   return (
-    <span className={done ? 'calm-strip is-done' : 'calm-strip'} title={CALM_BY[lang][now](who, dish)}>
-      <Ring key={run.gaveAt} left={left} was={run.gave > 0 ? 1 - run.was : left} icon={run.kind === 'side' || run.kind === 'drink' ? CALM_ICON[run.kind] : 'heart'} />
+    <span className={done ? 'calm-strip is-done' : 'calm-strip'} title={run.away ? CALM_AWAY[lang][1] : CALM_BY[lang][now](who, dish)}>
+      <Ring key={`ring${run.gaveAt}`} left={left} was={run.gave > 0 ? 1 - run.was : left} icon={run.kind === 'side' || run.kind === 'drink' ? CALM_ICON[run.kind] : 'heart'} />
       {steps.map((s, i) => {
         const was = done || i < run.step
         return (
           <Fragment key={s}>
             {i > 0 && <Glyph id="chevR" size={7} className="calm-to" />}
             <b className={was ? 'is-was' : i === run.step ? 'is-now' : undefined}>{was && <Glyph id="check" size={9} />}
-              {s === 'word' && !done && who ? CALM_BY[lang].word(who.split(' ')[0], '') : CALM_STEP[lang][s]}</b>
+              {s === 'word' && !done && who ? CALM_BY[lang].word(who.split(' ')[0], '') : s === 'walk' && run.away ? CALM_AWAY[lang][0] : CALM_STEP[lang][s]}</b>
           </Fragment>
         )
       })}
       {/* (what came back, up off the ring and away; with nothing to give back any more (the first of their food had), a heart as it's done) */}
-      {run.gave > 0 ? <i key={run.gaveAt} className="calm-plus">+{Math.round(run.gave * 100)}%</i>
+      {run.gave > 0 ? <i key={`plus${run.gaveAt}`} className="calm-plus">+{Math.round(run.gave * 100)}%</i>
         : done && <i className="calm-plus"><Glyph id="heart" size={13} /></i>}
     </span>
   )

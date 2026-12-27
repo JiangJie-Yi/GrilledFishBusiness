@@ -118,6 +118,17 @@ export function backInQueue(t: Treat, found: boolean): boolean {
   return true
 }
 
+/** (ms) an apology waits this long for one of the floor's to come free before the owner makes it from his place, none of them free not at all; and this long at the most for anyone, said
+ * then by whoever's nearest from where they are */
+export const OWNER_AFTER = 2500, SORRY_MOST = 14000
+/** who makes an apology nobody's off to yet, `waited` since it was asked for (or since they were last off their seat): nobody while they're off it, at the fridge or the toilet (nobody bows
+ * to an empty stool); one of the floor's as they come free; the owner from his place; or a word of it called over by the nearest */
+export function sorryBy(s: { away: boolean; waited: number; ownerIdle: boolean; anyFree: boolean }): 'nobody' | 'floor' | 'owner' | 'call' {
+  if (s.away) return 'nobody'
+  if (s.ownerIdle && (s.waited > OWNER_AFTER || !s.anyFree)) return 'owner'
+  return s.waited > SORRY_MOST ? 'call' : 'floor'
+}
+
 /** one of the shop's who could see to them: how far off they are, whether their hands are free, and (the owner) worth coming that much further */
 export type Free = { id: string; far: number; free: boolean }
 /** the owner's word counts for more than the nearest server's: his from this much further off (m) */

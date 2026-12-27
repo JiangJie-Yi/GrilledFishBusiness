@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { CALM, type CalmKind } from '@/game/guests/calm'
-import { CALM_HOLD, CALM_STEPS, EASED_STEPS, GIVEN, backInQueue, calmedBy, carryOut, easedFace, handOver, letGo, newTreat, queueTreat, setOut, staysFor, takeUp, treatOn, treatStep, whoGreets,
+import { CALM_HOLD, CALM_STEPS, EASED_STEPS, GIVEN, backInQueue, calmedBy, carryOut, easedFace, handOver, letGo, newTreat, queueTreat, setOut, sorryBy, staysFor, takeUp, treatOn, treatStep, whoGreets,
   type Free, type Treat } from '@/game/guests/calmServe'
 import { BOW, BOW_LEN, BOW_OVER, BOW_TAKEN, bowAt, claspAt } from '@/game/staff/bow'
 import { ticketHead, ticketTitle } from '@/ui/kit/ticketWords'
@@ -131,6 +131,15 @@ feature('誰去招呼（第 2023 項：離他最近、手上有空的人）', ()
 })
 
 feature('安撫看得到（第 2023 項：臉色跟著好起來、鞠躬有節奏、單子寫招待）', () => {
+  scenario('道歉：外場過去；沒人有空由老闆在原位鞠躬；客人不在座位上就等他回來', ({ then, and, but }) => {
+    const now = { away: false, waited: 0, ownerIdle: true, anyFree: true }
+    then('有外場空著：外場過去', () => { expect(sorryBy(now)).toBe('floor') })
+    and('外場都在忙：老闆馬上在原位鞠躬', () => { expect(sorryBy({ ...now, anyFree: false })).toBe('owner') })
+    and('說有空卻三秒了還沒動身：也由老闆來', () => { expect(sorryBy({ ...now, waited: 3000 })).toBe('owner') })
+    and('老闆手上也放不下，等了 15 秒：最近的人喊一句', () => { expect(sorryBy({ ...now, ownerIdle: false, anyFree: false, waited: 15000 })).toBe('call') })
+    but('客人去拿飲料、上廁所：誰都不對空椅子鞠躬', () => { for (const waited of [0, 3000, 20000]) expect(sorryBy({ ...now, away: true, anyFree: false, waited })).toBe('nobody') })
+  })
+
   scenario('安撫完臉色真的變好', ({ then, and, but }) => {
     then('氣炸了的人被道歉：變成面無表情，不會一下子就笑', () => { expect(easedFace('rage', EASED_STEPS.sorry)).toBe('flat') })
     and('不高興的人被道歉、被送小菜：笑了', () => { expect(easedFace('cross', EASED_STEPS.sorry)).toBe('smile'); expect(easedFace('cross', EASED_STEPS.side)).toBe('smile') })
