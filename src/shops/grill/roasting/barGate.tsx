@@ -249,7 +249,7 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     GATE_PULL.out[idx] = Math.min(1, Math.max(0, (g.ang * end) / (out ?? GATE_OPEN)))
     open.current = GATE_SHOVE.k[idx] = Math.min(1, Math.abs(g.ang) / GATE_OPEN)
     if (leaf.current) turnLeaf(leaf.current, g.ang, end)
-    if (import.meta.env?.DEV && leaf.current) leaf.current.userData.by = { who, to, from, by, pull, held, inIt, pushed, went: S.at.went, draws }
+    if (import.meta.env?.DEV && leaf.current && who) leaf.current.userData.by = { who: who.name || (who.userData.staffId ?? '?'), to, from, by, pull, held, inIt, pushed, went: S.at.went, draws }
     // (item 2026: their hand on it, where it is now: shoving, the palm to its face; drawing, or keeping it open as they go in by it, over its top edge at its tip. Their body in it from as they reach for it)
     if (S.who && !at) {
       // (gone from it, or stood there, before their hand was off it)
