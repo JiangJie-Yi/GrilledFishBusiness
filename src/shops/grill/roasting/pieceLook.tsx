@@ -216,9 +216,7 @@ export function inkOneLine(p: Piece) {
     const geo = mergeGeometries(geos)
     if (!geo) continue
     const mat = (hulls[0].material as THREE.ShaderMaterial).clone()
-    mat.uniforms.uBites = p.bites.uBites
-    mat.uniforms.uBiteCount = p.bites.uBiteCount
-    mat.uniforms.uBiteIn = p.bites.uBiteIn
+    Object.assign(mat.uniforms, p.bites)
     const ink = new THREE.Mesh(geo, mat)
     ink.matrix.copy(ms[0].matrix)
     ink.matrixAutoUpdate = false

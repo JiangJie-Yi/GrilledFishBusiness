@@ -8,6 +8,7 @@ import { warmToEat } from '@/game/service/plates'
 import { layPlate, putKinds } from '@/game/service/plateKinds'
 import { BOWL_WIDE, TONG_S, TONG_TAKE_S, TRAY_WIDE, trayPlace } from '@/game/service/tray'
 import { CALM_ASK, CAT_FEED, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SEEN, SELF_GRILL, PLATE_DISHES, seenLately } from './bar'
+import { TEETH } from './roasting/foodLook'
 import { clearLay, eatLaid, laidPositions, planLay, stepLay } from './roasting/plateLay'
 import { asModel, drawRod, fitRod, holdRod, rodClear, rodIn, toPierce, turnOnRod } from './roasting/rod'
 import { atHolder, pushInTurn, readyByThemselves, toTheBoard } from './roasting/boardHands'
@@ -34,7 +35,7 @@ import { KINDLED } from '@/shops/grill/kitchen/kindled'
 import { type Along, isRed, kindleStep, litOf, litShare, quench, quickOf, RED, touchesOf, type Touch } from '@/game/kitchen/kindle'
 import { clinkSound, pierceSound } from '@/shops/grill/sounds/skewerSound'
 import { sizzleBurst } from '@/shops/grill/sounds/restroomSound'
-import { BONES_GEO, HEAD_GEO, BONE_MAT, BONE_HEAD_MAT } from '@/shops/grill/kitchen/fishBones'
+import { BONES_GEO, HEAD_GEO, BONE_MAT } from '@/shops/grill/kitchen/fishBones'
 import { SMOKE_GRIPE, WAIT_GRIPE_AT, type Gripe } from '@/game/guests/reputation'
 import { faceOf, nextWaitShare, type FaceIn } from '@/game/guests/guestFace'
 import { BASE_MATERIAL } from '@/scene/render/baseMaterial'
@@ -77,7 +78,9 @@ import { charmMore, charmSold, dishesWith, hasMore, passesBy, PULL } from '@/gam
 import { hasDish, isDish, sideChance } from '@/game/kitchen/sides'
 import { foodLeftOf, okawariChance, thinksOfOkawari } from '@/game/guests/okawari'
 import { leftOf as riceLeftOf } from './kitchen/SideBowls'
-import { ateAll, eatenAfter, gaveUpOnNext, holdsOn, overstayed, seenState } from '@/game/guests/stay'
+import { ateAll, eatenAfter, gaveUpOnNext, holdsOn, overstayed, seenState, sideTill, theirsToEat } from '@/game/guests/stay'
+import { MEALS, sidesLeft } from '@/game/guests/meal'
+import { beginMeal, clearBones, dropMorsel, eatPiece, offPlate, putDown, sweepMorsels } from './roasting/morsel'
 import { leftOf, quartersOf, saysLeft } from '@/game/guests/leftovers'
 import { CHOP_HOLDS, chopsMoving } from '@/game/guests/chopHold'
 import { RICE_SIDE, riceName } from '@/data/sides'
@@ -2064,6 +2067,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     c.setComponent(wide, mid.getComponent(wide) + (k % 2 ? 1 : -1) * size.getComponent(wide) * 0.22)
     // (the teeth take up to a seventh off its reach (foodLook's BITE_FRAGMENT): the far edge is .72 of its width off)
     ball.set(c.x, c.y, c.z, Math.max(len / BITES_PER_PIECE * 0.85, size.getComponent(wide) * 0.84))
+    // (item 1947: the teeth in from its far end, the upper row's above)
+    p.bites.uBiteTo.value[k].set(0, 0, 0, TEETH).setComponent(long, -1)
+    p.bites.uBiteUp.value[k].set(0, 0, 0, 0).setComponent(axes[2], 1)
   }
 
   // pointer: hovering food on the fire or the plate makes it glow and turns the cursor into a hand; a click (not
@@ -3725,6 +3731,12 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (f !== (g.face ?? null)) { g.face = f; faced = true }
     }
     if (faced) report()
+    // (item 1947: what's set at their place besides lasts them till they've had it (guestbar/eating), not twelve seconds by the clock)
+    for (const g of guests.current) if (g.sideAt !== undefined) {
+      const m = MEALS.get(g.id)
+      g.sideUntil = sideTill(m && sidesLeft(m), g.sideAt, now, SIDE_EAT_S)
+      if (g.sideUntil <= now) g.sideAt = undefined
+    }
     // someone who's finished (or walked out): once the last piece is eaten they get up and their plate is taken away
     // (GuestBar3D: it's told when they're done, after that last piece, and clears the plate a moment later), and
     // the bare sticks on it go with it
@@ -3787,6 +3799,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         p.eaten = true
         p.slot = null
       }
+      // (item 1947: and nothing of it in their tips; the bones on their plate are the plate's own from now)
+      dropMorsel(g.id)
+      clearBones(g.id)
       if (left > 0 && g.seat >= 0) SEAT_SCRAPS.set(g.seat, (SEAT_SCRAPS.get(g.seat) ?? 0) + left)
     }
     // (who has food before them: drawn eating only then (bar.ts's FED))
@@ -3798,7 +3813,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     for (const p of pieces.current) if (p.container === 'bar' && p.guest >= 0 && p.collected && p.flight >= 1 && !p.eaten && !p.stickOnly && !p.quit && p.via !== 'plated' && present(p)
       && stageOf(p.progress / roast.times[p.id]).key === 'done') {
       const g = guests.current.find((x) => x.id === p.guest)
-      if (g && g.orders.filter((o) => o === p.id).length > g.ate.filter((a) => a === p.id).length) FED.add(p.guest)
+      if (g && theirsToEat(p.eat > 0, g.orders.filter((o) => o === p.id).length, g.ate.filter((a) => a === p.id).length)) FED.add(p.guest)
     }
     // (item 1565: and those eating what was set at their place besides, for as long as it lasts them (sideUntil): drawn eating it; up to wipe
     // their mouth once it's done, as they're kept here till then (ateAll))
@@ -3886,6 +3901,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             g.lastAte = now
             g.eaten.push(Math.max(0, DISH_TASTE - (WC_GRUMBLE.get(g.id) ?? 0)))
             g.ate.push(got)
+            g.sideAt = now
             g.sideUntil = Math.max(g.sideUntil ?? 0, now + SIDE_EAT_S)
             g.state = g.eaten.length >= g.orders.length ? 'done' : 'eating'
             report()
@@ -3954,6 +3970,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           g.lastAte = now
           g.eaten.push(Math.max(0, SOUP_TASTE - (WC_GRUMBLE.get(g.id) ?? 0)))
           g.ate.push(got)
+          g.sideAt = now
           g.sideUntil = Math.max(g.sideUntil ?? 0, now + SIDE_EAT_S)
           g.state = g.eaten.length >= g.orders.length ? 'done' : 'eating'
           report()
@@ -5494,6 +5511,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (how far into their dish each customer is, kept afresh each frame below (bar.ts's EAT_PHASE))
     EAT_PHASE.clear()
     EAT_FEEL.clear()
+    sweepMorsels()
     const layNow = performance.now()
     noneDue()
     pieces.current.forEach((p, n) => {
@@ -6003,15 +6021,21 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         const atBar = p.container === 'bar' && !p.byBoss
         // (item 1565: nor while they're taking their chopsticks up off the rest or laying them down (game/guests/chopHold): a moment, the bite
         // taken once they're in the hand; item 1870: nor with the shared soy or seven spice in it)
-        p.eat = eatenAfter(p.eat, dt, atBar ? GUEST_EAT_SECONDS / (SHOP.hurry ? 4 : 1) : p.byBoss ? TASTE_S : EAT_SECONDS, atBar && p.guest >= 0 && (SAY_SEATED.away(p.guest) || chopsMoving(CHOP_HOLDS.get(p.guest)) || DASHING.has(p.guest)))
+        // (item 1947, the owner's 「明明是在喝飲品，但食物卻在減少」: a customer's by the mouthfuls they take of it (game/guests/meal), one portion after another, each
+        // up off the plate in their tips and bitten there (roasting/morsel); it was all gone in eight seconds from its first moment, whatever their hands were at)
+        const meal = atBar && bar && space === 'open' && p.guest >= 0 ? MEALS.get(p.guest) : undefined
+        if (meal && meal.piece !== p.key) beginMeal(p, meal)
+        const theirs = !!meal && meal.piece === p.key
+        if (theirs) p.eat = eatPiece(p, p.guest, meal!)
+        else if (!meal) p.eat = eatenAfter(p.eat, dt, atBar ? GUEST_EAT_SECONDS / (SHOP.hurry ? 4 : 1) : p.byBoss ? TASTE_S : EAT_SECONDS, atBar && p.guest >= 0 && (SAY_SEATED.away(p.guest) || chopsMoving(CHOP_HOLDS.get(p.guest)) || DASHING.has(p.guest)))
         // (item 1553) a customer who won't finish it: put down at the bite they stop at, what's left of it lying on the plate (game/guests/
         // leftovers) till they're up from their place (counted for it then, below)
-        const quits = atBar && p.stopAt !== undefined && p.eat >= p.stopAt
-        if (quits) p.eat = p.stopAt!
+        const quits = atBar && p.stopAt !== undefined && (meal ? theirs && p.eat < 1 && meal.of === null && p.eat >= p.stopAt - 1e-3 : p.eat >= p.stopAt)
+        if (quits) { if (meal) putDown(p, p.guest, meal); p.eat = p.stopAt! }
         const phase = p.eat * BITES_PER_PIECE
         const feel = feelOf(p.id, r > CHAR_START + 0.2)
-        if (p.container === 'bar' && p.guest >= 0 && !p.byBoss && phase >= (EAT_PHASE.get(p.guest) ?? 0)) { EAT_PHASE.set(p.guest, phase); EAT_FEEL.set(p.guest, feel) }
-        const wanted = p.byBoss ? tasteBites(p.eat, BITES_PER_PIECE) : Math.min(BITES_PER_PIECE, Math.floor(phase + 0.35))
+        if (p.container === 'bar' && p.guest >= 0 && !p.byBoss && (theirs || (!meal?.piece && phase >= (EAT_PHASE.get(p.guest) ?? 0)))) { EAT_PHASE.set(p.guest, phase); EAT_FEEL.set(p.guest, feel) }
+        const wanted = meal ? 0 : p.byBoss ? tasteBites(p.eat, BITES_PER_PIECE) : Math.min(BITES_PER_PIECE, Math.floor(phase + 0.35))
         while (p.bites.uBiteCount.value < wanted) {
           takeBite(p)
           // (the owner's own taste: bitten off at his mouth, and he's chewing)
@@ -6080,7 +6104,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // (item 1783: in a takeaway's box as big as the room its place there has, p.crowd: serveTo's)
         shrink *= (p.small ? plated : THREE.MathUtils.lerp(1, plated, THREE.MathUtils.smoothstep(flown, 0, 1))) * (p.container === 'takeout' ? TAKEOUT_FOOD * (p.crowd ?? 1) : 1)
       }
-      const unseen = !inSight(p, inHand, waiting(p) || inFridge.has(p))
+      // (item 1947: nor what's all up in a customer's hand, the last of it or a rice ball: drawn there)
+      const unseen = !inSight(p, inHand, waiting(p) || inFridge.has(p)) || offPlate(p)
       if (unseen) shrink = UNSEEN
       const bounce = bounces.current.get(p)
       if (bounce !== undefined) shrink *= 1 + BOUNCE * Math.sin(Math.PI * bounce)
@@ -6357,7 +6382,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         <group key={b.key} position={b.at} rotation-y={b.yaw} scale={BONE_SCALE} {...BONES_TIP}
           onClick={(e) => { e.stopPropagation(); if (locked) return; setBones((all) => all.filter((x) => x.key !== b.key)); trashedRef.current += 1; setTrashed(trashedRef.current); clinkSound() }}>
           <mesh geometry={BONES_GEO} material={BONE_MAT} />
-          <mesh geometry={HEAD_GEO} material={BONE_HEAD_MAT} />
+          <mesh geometry={HEAD_GEO} material={BONE_MAT} />
         </group>
       ))}
       {/* the takeaway box, while one's being packed (game/takeout) */}

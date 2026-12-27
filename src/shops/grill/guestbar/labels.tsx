@@ -14,12 +14,13 @@ import { useEsc } from '@/ui/kit/useEsc'
 import { FolkFigure, folkSpec, GRIP_SIDE, GULPS_AS, type DashHand } from '@/scene/people/FolkFigure'
 import { chewHeard } from '@/shops/grill/sounds/chewSound'
 import { feelOf } from '@/game/guests/chew'
+import { MEALS, toEat, type Meal } from '@/game/guests/meal'
 import { moodOf } from '@/scene/people/people'
 import type { Lang } from '@/data/i18n'
 import { DrinkBottle } from '@/shops/grill/dining/bottles'
 import { DrinkCup } from '@/shops/grill/dining/cups'
 import { cupped, sipWayOf } from '@/shops/grill/dining/drinkKinds'
-import { CALM_ASK, DRINKS, FUMING, EAT_FEEL, EAT_PHASE, FED, KITCHEN, RICE_SEATS, PAY_REACH, WASH_SPOT, WATER_DISP, kidTreat, type DrinkId } from '@/shops/grill/bar'
+import { CALM_ASK, DRINKS, FUMING, EAT_FEEL, FED, KITCHEN, RICE_SEATS, PAY_REACH, WASH_SPOT, WATER_DISP, kidTreat, type DrinkId } from '@/shops/grill/bar'
 import { isChild } from '@/data/guests'
 import { unitCost } from '@/game/stock/drinkStock'
 import { tl } from '@/data/i18n'
@@ -44,6 +45,8 @@ import { money } from '@/data/currency'
 
 /** (item 1933) where the one chewing's mouth is, worked out as each beat's heard */
 const MOUTH_AT = new THREE.Vector3()
+/** (item 1947) what the mouthful they're at is like between the teeth: what's off the fire as Roasting has it, their rice, or the very dish from the stove */
+const feelNow = (m: Meal, id: number) => (m.of === 'rice' ? 'soft' : m.of === 'side' ? feelOf(m.ids[m.dish] ?? '') : EAT_FEEL.get(id) ?? 'tender')
 
 /** the whole line (the owner's: said a piece at a time, each piece ended in …, it looked cut short), wrapping inside the bubble, laid out
  * whole and said a character at a time at their `pace`, stopping `breath` as long after a mark (item 1088, ui/kit/Typed; item 1099: their
@@ -246,6 +249,8 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
   // (item 1529: a toast's sip held as the drink's up for it (game/guests/motionCues))
   const sipK = () => (s.sipAt === undefined ? -1 : sipShare(toastSipK(clock.current - s.sipAt, SIP_S, !!s.toast)))
   const sat = s.phase === 'sit'
+  // (item 1947: something to eat before them as it is now, by their meal (game/guests/meal) or just set down: the bar isn't drawn again as a portion is)
+  const eats = () => s.phase === 'sit' && (FED.has(s.id) || toEat(MEALS.get(s.id)))
   const dashOut = useMemo<DashHand>(() => ({ out: 0, held: false, tip: 0, at: new THREE.Vector3(), look: new THREE.Vector3() }), [])
   // (and the empty taken along to the fridge for the next one (item 210))
   const refill = s.phase === 'wcGo' && s.wc?.who === 'drink'
@@ -264,7 +269,7 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
     </group>
   ) : undefined
   // (their own boundary: a customer still loading shows nothing a moment, never blanks the shop round them)
-  return <Suspense fallback={null}><FolkFigure id={s.id} eating={eating} walking={s.phase !== 'sit' && !s.wcSit} still={() => !!s.still} sat={() => s.phase === 'sit' || !!s.wcSit} clock={clock} talk={talk} partner={mate} gassho={() => s.gassho ?? -1} mood={mood}
+  return <Suspense fallback={null}><FolkFigure id={s.id} eating={eating} eats={eats} walking={s.phase !== 'sit' && !s.wcSit} still={() => !!s.still} sat={() => s.phase === 'sit' || !!s.wcSit} clock={clock} talk={talk} partner={mate} gassho={() => s.gassho ?? -1} mood={mood}
     toast={() => (s.phase === 'sit' && s.toast && s.sipAt !== undefined ? toastK(clock.current - s.sipAt, SIP_S) : -1)}
     gear={() => s.gearAt ?? null} gearScale={1 / (FOLK_FIT * folkSpec(s.id).size * PEOPLE_SCALE)}
     fade={() => s.fade ?? 1} slippers={() => s.slippers ?? true} pose={atFridge ? 'Fetch' : atWater ? WATER_POSE[beat ?? ''] : s.phase === 'wcWash' ? 'Wash' : s.phase === 'sit' && s.wipeAt && !s.gave && !((s.stretchAt ?? -1) >= 0) ? 'Wipe' : undefined} fit={FOLK_FIT}
@@ -277,10 +282,10 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
     gulpK={() => { const r = atWater && beat === 'drink' && s.wc?.run ? waterBeat(s.t, s.wc.run) : null; return r?.beat === 'drink' ? r.k : -1 }}
     // (item 1792: a cup of water by its side: open, looked down into, the hand was in the middle of it)
     heldBy={waterHeld ? GRIP_SIDE + HELD_CUP_R / (STAFF_SCALE * folkSpec(s.id).size) : 0}
-    // (item 1565: the dish off the grill's bites only while it's that they're eating (FED); their rice or a dish from the stove, their own pace)
-    sip={() => (s.phase === 'sit' && (s.drink || water) ? sipK() : -1)} drinkAt={() => (s.drink ? drinkOf(s.seat, cup) : water ? drinkOf(s.seat, false) : null)} bite={() => (FED.has(s.id) ? EAT_PHASE.get(s.id) : undefined)}
+    // (item 1947: their meal, a mouthful at a time (game/guests/meal): their hand, their jaw and what's on the plate all by its clock)
+    sip={() => (s.phase === 'sit' && (s.drink || water) ? sipK() : -1)} drinkAt={() => (s.drink ? drinkOf(s.seat, cup) : water ? drinkOf(s.seat, false) : null)} meal={() => MEALS.get(s.id)}
     // (item 1933: what their mouthful's like, the dish off the grill's as Roasting has it, else their rice's or the stove's dish's; and each beat of it heard)
-    feel={() => (FED.has(s.id) ? EAT_FEEL.get(s.id) ?? 'tender' : RICE_SEATS.has(s.seat) ? 'soft' : feelOf(KITCHEN.seats.get(s.seat)?.[0] ?? ''))}
+    feel={() => { const m = MEALS.get(s.id); return m ? feelNow(m, s.id) : FED.has(s.id) ? EAT_FEEL.get(s.id) ?? 'tender' : RICE_SEATS.has(s.seat) ? 'soft' : feelOf(KITCHEN.seats.get(s.seat)?.[0] ?? '') }}
     chew={(beat, feel, head) => chewHeard(s.id, beat, feel, head.getWorldPosition(MOUTH_AT), GULPER[GULPS_AS[folkSpec(s.id).face]].low)}
     // (item 1979: or both hands on their present for the owner)
     // (item 1957: or their phone, held to the card at their place)
@@ -289,7 +294,7 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
     soupKey={s.phase === 'sit' ? `soup:${s.seat}` : undefined} fume={() => FUMING.get(s.id) ?? 0}
     // (item 1565: the chopsticks to what they're eating: the plate off the grill; else their rice or a dish from the stove; and taken up off
     // their place's rest and laid back on it)
-    plate={() => (s.phase !== 'sit' ? null : FED.has(s.id) || !eating ? plateOf(s.seat) : sideOf?.(s.seat) ?? plateOf(s.seat))}
+    plate={() => (s.phase !== 'sit' ? null : FED.has(s.id) || !eats() ? plateOf(s.seat) : sideOf?.(s.seat) ?? plateOf(s.seat))}
     chops={chopsOf ? () => (s.phase === 'sit' ? chopsOf(s.seat) : null) : undefined}
     // (item 1744: or down to a cat out on the street, crouched by it, its head and along its back: guestbar/guestCat; item 1792: or up to the
     // paper cups' tube on the wall, or out over the bin's mouth)

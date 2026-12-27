@@ -36,12 +36,19 @@ export const EYE_LOOKS: Looks = { uChar: { value: 0 }, uSear: { value: 0 }, uSal
 const FLESH: Record<string, string> = {
   Saury: '#e9dcc6', Mackerel: '#e6d6c0', Aji: '#efe4d2', Iwashi: '#d9c8b2', ExtraFish: '#f3ead9', Shishamo: '#f0e2c8', Nodoguro: '#f6efe2',
   Hokke: '#f3e9d6', Salmon: '#f39a68', Buri: '#ead2bb', Gindara: '#f8f1e4', Squid: '#fbf6ec', ShrimpSkewer: '#fbdccb', Scallop: '#fbf1dc',
-  Yakitori: '#f4e2c9', PorkBelly: '#eccdb4', Sausage: '#e9a583', BloodCake: '#4a2a26', Onigiri: '#fdfaf0', NetMochi: '#fffdf6',
+  Yakitori: '#f4e2c9', PorkBelly: '#e4b08c', Sausage: '#e9a583', BloodCake: '#4a2a26', Onigiri: '#fdfaf0', NetMochi: '#fffdf6',
   GrilledShiitake: '#f3e6cd', KingOyster: '#f8efdd', GrilledCorn: '#f7dc86', Eggplant: '#e4dcae', Negi: '#eef0cf', Onion: '#f6eed6',
   Carrot: '#f29a4c', Gobo: '#e8d9ba', Daikon: '#f8f5ea', Tomato: '#ee6a4a', Cucumber: '#dce9b0', Okra: '#d5e2a0', Shishito: '#cfe093',
   Piman: '#c3dc8c', Paprika: '#f4a55c', Asparagus: '#dbe7a8', Potato: '#f6dd96', SweetPotato: '#f5cd6a',
 }
 const PLAIN_FLESH = '#f1e2c8'
+/** (item 1947) and how it's put together there: 0 smooth (a sausage, a potato); 1 muscle, strands of it side by side (chicken, a mushroom's stem); 2 a fish's, flake
+ * over flake; 3 grain by grain (rice, corn); 4 in layers (an onion's, pork belly's lean and fat); 5 wet, with seeds in it */
+const INSIDE: Record<string, number> = {
+  Yakitori: 1, ShrimpSkewer: 1, Scallop: 1, GrilledShiitake: 1, KingOyster: 1, Asparagus: 1, Gobo: 1, Squid: 1,
+  Saury: 2, Mackerel: 2, Aji: 2, Iwashi: 2, ExtraFish: 2, Shishamo: 2, Nodoguro: 2, Hokke: 2, Salmon: 2, Buri: 2, Gindara: 2,
+  Onigiri: 3, GrilledCorn: 3, Negi: 4, Onion: 4, PorkBelly: 4, Tomato: 5, Cucumber: 5, Okra: 5, Shishito: 5, Piman: 5, Paprika: 5, Eggplant: 5,
+}
 
 const VERTEX_HEAD = /* glsl */ `attribute vec3 aRaw;
 varying vec3 vCharN;
@@ -64,6 +71,7 @@ uniform float uCookB;
 uniform float uOil;
 uniform vec3 uSide;
 uniform vec3 uFlesh;
+uniform float uInside;
 uniform mat3 normalMatrix;
 varying vec3 vCharN;
 varying vec3 vRaw;
@@ -100,13 +108,17 @@ float foodGrain(vec3 p, float n, float share, float r) {
 /**
  * Seen through a bite, what's drawn there is the far skin from inside: its flesh put there instead, where the eye's ray comes out of the
  * bites' balls into what's left of it (the balls it goes through one into the next: the last one's far side), looking back into the ball. So a
- * bite is a hollow in something solid, not a hole in a shell
+ * bite is a hollow in something solid, not a hole in a shell. (item 1947) And on from there to where the teeth's own marks are (biteIn), the
+ * face turned as they left it: grooved by each tooth, a ridge between the upper row's and the lower's. What's broken off and up in the tips has
+ * its flesh as its own (a point's raw tint below nought: roasting/morsel)
  */
 const CUT = /* glsl */ `
-  if (!gl_FrontFacing && uBiteCount > 0) {
+  if (vRaw.x < -0.01) { fCut = true; fAt = vRest; fCutN = normalize(vCharN); fBehind = 1.0; }
+  else if (!gl_FrontFacing && uBiteCount > 0) {
     fCut = true;
     vec3 fD = normalize(vBitePos - vBiteEye), fC = vec3(0.0);
     float fIn = 1e9, fOut = -1.0;
+    int fBy = 0;
     float f0[MAX_BITES], f1[MAX_BITES];
     for (int i = 0; i < MAX_BITES; i++) {
       f0[i] = 1e9; f1[i] = -1e9;
@@ -115,13 +127,18 @@ const CUT = /* glsl */ `
       float fB = dot(fO, fD), fQ = fB * fB - dot(fO, fO) + uBites[i].w * uBites[i].w * 0.93;
       if (fQ <= 0.0) continue;
       f0[i] = -fB - sqrt(fQ); f1[i] = -fB + sqrt(fQ);
-      if (f0[i] < fIn) { fIn = f0[i]; fOut = f1[i]; fC = uBites[i].xyz; }
+      if (f0[i] < fIn) { fIn = f0[i]; fOut = f1[i]; fC = uBites[i].xyz; fBy = i; }
     }
     for (int k = 0; k < 3; k++) for (int i = 0; i < MAX_BITES; i++)
-      if (f0[i] <= fOut && f1[i] > fOut) { fOut = f1[i]; fC = uBites[i].xyz; }
+      if (f0[i] <= fOut && f1[i] > fOut) { fOut = f1[i]; fC = uBites[i].xyz; fBy = i; }
     float fFar = length(vBitePos - vBiteEye);
+    if (fOut > 0.0) for (int k = 0; k < 4; k++) fOut += 0.8 * biteIn(fBy, vBiteEye + fD * fOut);
     fAt = vBiteEye + fD * min(max(fOut, 0.0), fFar);
-    fCutN = fOut > 0.0 && fOut < fFar ? normalize(fC - fAt) : -fD;
+    if (fOut > 0.0 && fOut < fFar) {
+      float fE = uBites[fBy].w * 0.03, fG = biteIn(fBy, fAt);
+      vec3 fUp = vec3(biteIn(fBy, fAt + vec3(fE, 0, 0)), biteIn(fBy, fAt + vec3(0, fE, 0)), biteIn(fBy, fAt + vec3(0, 0, fE))) - fG;
+      fCutN = normalize(mix(normalize(fC - fAt), normalize(fUp + 1e-6), 0.8));
+    } else fCutN = -fD;
     fBehind = fFar - max(fOut, 0.0);
   }`
 
@@ -129,13 +146,53 @@ const COLOUR = /* glsl */ `#include <map_fragment>
   vec3 fCol = diffuseColor.rgb;
   float fCook = foodDone(mix(uCookB, uCookA, smoothstep(-0.35, 0.35, dot(normalize(vCharN), uSide))));
   if (fCut) {
-    float fFibre = foodNoise(fAt * vec3(34.0, 120.0, 120.0)) * 0.6 + foodNoise(fAt * 60.0) * 0.4;
+    // (item 1947) what it's like inside, by what it is (INSIDE)
+    float fGrain = foodNoise(fAt * 60.0), fJuice = 0.5, fMade = uInside;
+    fCol = uFlesh;
+    // (a dish from the stove, all of them in one material: its flesh's colour told by its points, and whether it's grain by grain (dishEaten's fleshRaw))
+    if (vRaw.x < -0.01 && vRaw.x > -1.5) {
+      fMade = vRaw.y < -2.0 ? 3.0 : 0.0;
+      fCol = (-vRaw - vec3(0.04, vRaw.y < -2.0 ? 2.04 : 0.04, 0.04)) / 1.4;
+    }
+    fCol *= 0.93 + 0.12 * fGrain;
+    if (fMade > 4.5) {
+      // (wet, paler round its seeds)
+      float fSeed = foodGrain(fAt, 42.0, 0.42, 0.24);
+      fCol = mix(fCol * (0.88 + 0.2 * foodNoise(fAt * 24.0)), vec3(0.93, 0.86, 0.55), fSeed);
+      fJuice = 0.85;
+    } else if (fMade > 3.5) {
+      // (a layer, and the thin line it comes away from the next by; pork's lean between its fat)
+      float fLay = fract(dot(fAt, vec3(5.0, 31.0, 9.0)) + 0.55 * foodNoise(fAt * 14.0));
+      fCol = mix(fCol, fCol * vec3(0.84, 0.58, 0.47), smoothstep(0.5, 0.62, fLay) * smoothstep(0.98, 0.9, fLay) * 0.75);
+      fJuice = 0.7;
+    } else if (fMade > 2.5) {
+      // (grain by grain, a shade between them)
+      vec3 fQ = fAt * 58.0, fC0 = floor(fQ - 0.5);
+      float fNear = 9.0;
+      for (int k = 0; k < 8; k++) {
+        vec3 c = fC0 + vec3(k & 1, (k >> 1) & 1, (k >> 2) & 1);
+        fNear = min(fNear, length(fQ - c - 0.25 - 0.5 * vec3(foodHash(c + 1.7), foodHash(c + 5.1), foodHash(c + 9.3))));
+      }
+      fCol *= mix(1.06, 0.72, smoothstep(0.34, 0.72, fNear));
+    } else if (fMade > 1.5) {
+      // (flake over flake: each paler toward its edge, a dark line where it lifts off the next)
+      float fLay = fract(dot(fAt, vec3(25.0, 11.0, 4.0)) + 0.9 * foodNoise(fAt * 17.0));
+      fCol *= 0.86 + 0.2 * fLay;
+      fCol = mix(fCol, fCol * vec3(0.66, 0.5, 0.38), smoothstep(0.13, 0.0, fLay));
+      fJuice = 0.62;
+    } else if (fMade > 0.5) {
+      // (its strands, running the way it was cut across; parted here and there)
+      float fStrand = foodNoise(fAt * vec3(24.0, 135.0, 135.0));
+      fCol *= 0.8 + 0.32 * fStrand;
+      fCol = mix(fCol, fCol * vec3(0.74, 0.55, 0.43), smoothstep(0.6, 0.78, foodNoise(fAt * vec3(9.0, 62.0, 62.0) + 4.0)) * 0.7);
+      fJuice = 0.6;
+    }
     // (its browned skin at the edge of the bite, where little's left behind it)
-    float fRind = 1.0 - smoothstep(0.004, 0.03, fBehind);
-    fCol = uFlesh * (0.86 + 0.24 * fFibre);
+    float fRind = 1.0 - smoothstep(0.004, 0.026, fBehind);
     fCol = mix(fCol, fCol * vec3(0.62, 0.4, 0.24), fRind * smoothstep(0.3, 1.0, fCook));
     fCol = mix(fCol, vec3(0.012, 0.01, 0.009), fRind * smoothstep(1.4, 2.4, fCook));
-    fRough = 0.42; fWet = 0.5; fTight = 26.0; fGloss = 0.16;
+    // (and its juice and its fat, shining where the teeth went through it)
+    fRough = 0.36 + 0.2 * fGrain; fWet = fJuice; fTight = 34.0; fGloss = 0.12 + 0.3 * fJuice * fGrain;
   } else if (uKind > 2.5) {
     // (a potato's foil: nothing on it browns; what it throws back of the room comes once its crinkles are known, below)
     fRough = 0.3; fWet = 1.0; fTight = 40.0; fGloss = 0.6;
@@ -206,6 +263,8 @@ const COLOUR = /* glsl */ `#include <map_fragment>
     fWet = max(fWet, 0.8 * milk) * (1.0 - smoothstep(0.96, 0.99, fMask.g));
     fTight = 1.1 / max(fRough * fRough * fRough * fRough, 0.001) + 3.0;
     fGloss = fWet * clamp(0.1 + (fTight + 8.0) / 150.0, 0.0, 1.0);
+    // (item 1947: its skin torn dark along a bite's edge, so that the teeth's marks are drawn from across the bar too)
+    fCol *= mix(vec3(1.0), vec3(0.42, 0.27, 0.18), smoothstep(-0.0075, -0.002, bEdge));
   } else {
     // (its iron: warmed a little as what's on it browns)
     float iron = smoothstep(0.3, 1.0, fCook) * mix(0.39, 1.0, smoothstep(0.55, 1.0, fCook));
@@ -248,32 +307,59 @@ const SHEEN = /* glsl */ `{
 
 /**
  * Bites taken out of food: up to MAX_BITES balls (centre + radius, in the piece's own space) where nothing is
- * drawn, their edges wobbled like tooth marks. Shared by a piece's materials and its ink outlines. `uBiteIn` takes a point of it, where it
+ * drawn. Shared by a piece's materials and its ink outlines. `uBiteIn` takes a point of it, where it
  * was made (aRest), into the box bitten into (its sides at 1): of a heap only the one chunk that's been begun (plateLay's eatLaid), not those
- * lying against it; all noughts, the whole of it
+ * lying against it; all noughts, the whole of it.
+ *
+ * (item 1947, the owner's 「被咬的感覺可以更真實、自然」: a ball with its edge wobbled by two sines was a hole of no particular kind) What took it: `uBiteTo` the way the
+ * teeth went in, and how many of them to a radian of their arch; with none, it was broken off with the chopsticks, its edge ragged, in
+ * flakes. `uBiteUp` which way the upper row is from the lower; and 1, everything beyond the arch gone with it (a mouthful bitten clean
+ * off the end of a piece no wider than the mouth), 0 the ball's own hollow only (a mouthful out of the side of something bigger)
  */
 export const MAX_BITES = 6
-export type Bites = { uBites: { value: THREE.Vector4[] }; uBiteCount: { value: number }; uBiteIn: { value: THREE.Matrix4 } }
-export const newBites = (): Bites => ({
-  uBites: { value: Array.from({ length: MAX_BITES }, () => new THREE.Vector4()) },
-  uBiteCount: { value: 0 },
-  uBiteIn: { value: new THREE.Matrix4().multiplyScalar(0) },
-})
+export type Bites = { uBites: { value: THREE.Vector4[] }; uBiteTo: { value: THREE.Vector4[] }; uBiteUp: { value: THREE.Vector4[] }; uBiteCount: { value: number }; uBiteIn: { value: THREE.Matrix4 } }
+const six = () => ({ value: Array.from({ length: MAX_BITES }, () => new THREE.Vector4()) })
+export const newBites = (): Bites => ({ uBites: six(), uBiteTo: six(), uBiteUp: six(), uBiteCount: { value: 0 }, uBiteIn: { value: new THREE.Matrix4().multiplyScalar(0) } })
+/** how many teeth to a radian of the arch: five or six marks across a mouthful, big enough to be made out */
+export const TEETH = 2.7
 const BITE_VERTEX = (src: string) => 'attribute vec3 aRest;\nvarying vec3 vBitePos;\nvarying vec3 vRest;\n' + src.replace('#include <begin_vertex>',
   '#include <begin_vertex>\n  vBitePos = transformed;\n  vRest = aRest;')
 const BITE_FRAGMENT = (src: string, inside = '') => /* glsl */ `varying vec3 vBitePos;
 varying vec3 vRest;
   #define MAX_BITES ${MAX_BITES}
   uniform vec4 uBites[MAX_BITES];
+  uniform vec4 uBiteTo[MAX_BITES];
+  uniform vec4 uBiteUp[MAX_BITES];
   uniform int uBiteCount;
   uniform mat4 uBiteIn;
+  // (the nearest bite's edge to this point of what's left, in its own units: 0 at it)
+  float bEdge = -1.0;
+  // how far inside the i-th bite p is (above 0: gone)
+  float biteIn(int i, vec3 p) {
+    vec3 d = p - uBites[i].xyz;
+    float r = uBites[i].w, l = length(d), n = uBiteTo[i].w;
+    vec3 a = uBiteTo[i].xyz, u = uBiteUp[i].xyz;
+    float f = dot(d, a);
+    if (uBiteUp[i].w > 0.5 && f < 0.0) return r;
+    if (l > r * 1.12 || r <= 0.0) return r - l;
+    if (n <= 0.0) {
+      // broken off: ragged, a flake standing here and gone there
+      vec3 w = d / r;
+      float rag = sin(w.x * 7.3 + w.z * 4.1 + float(i) * 2.3) * sin(w.y * 6.7 - w.x * 3.3 + 1.7) + 0.5 * sin(w.z * 15.1 + w.y * 11.3 + float(i));
+      return r * (0.9 + 0.075 * rag) - l;
+    }
+    float h = dot(d, u) / r, s = dot(d, cross(a, u));
+    // (each tooth's own scoop, a ridge left between it and the next; the upper row's half a tooth along from the lower's, a ridge where they met)
+    float tooth = abs(fract(atan(s, f) * n + (h > 0.0 ? 0.0 : 0.5)) * 2.0 - 1.0);
+    return r * (1.0 - 0.17 * tooth * tooth * tooth - 0.11 * exp(-h * h * 70.0) - 0.03 * sin(h * 23.0 + s / r * 9.0)) - l;
+  }
 ` + src.replace(/void main\(\)\s*\{/, /* glsl */ `void main() {
   bool bBegun = all(lessThan(abs((uBiteIn * vec4(vRest, 1.0)).xyz), vec3(1.02)));
   for (int i = 0; i < MAX_BITES; i++) {
     if (i >= uBiteCount || !bBegun) break;
-    vec3 d = vBitePos - uBites[i].xyz;
-    float teeth = 0.86 + 0.14 * sin(atan(d.y, d.x) * 9.0 + float(i) * 2.3) * sin(atan(d.z, d.x) * 7.0);
-    if (length(d) < uBites[i].w * teeth) discard;
+    float g = biteIn(i, vBitePos);
+    if (g > 0.0) discard;
+    bEdge = max(bEdge, g);
   }${inside}`)
 
 /** Let an ink outline (a ShaderMaterial from Dish) show the same bites as its food. */
@@ -284,9 +370,7 @@ export function biteOutline(outline: THREE.Mesh, bites: Bites) {
     mat.fragmentShader = BITE_FRAGMENT(mat.fragmentShader)
     mat.needsUpdate = true
   }
-  mat.uniforms.uBites = bites.uBites
-  mat.uniforms.uBiteCount = bites.uBiteCount
-  mat.uniforms.uBiteIn = bites.uBiteIn
+  Object.assign(mat.uniforms, bites)
 }
 
 /**
@@ -313,11 +397,12 @@ export const isFoil = (mat: THREE.Material) => /^(Foil|Wrapper)/.test(mat.name)
 export function addCharring(mat: THREE.MeshToonMaterial, looks: Looks, bites: Bites) {
   // (its iron, no food; or food, with its third picture or none (the white one scene/materialNormalize gives the rest doesn't count); or foil)
   const kind = mat.name.startsWith('BambooSkewer') ? 0 : isFoil(mat) ? 3 : mat.emissiveMap && !isDummyMap(mat.emissiveMap) ? 2 : 1
-  const flesh = new THREE.Color(FLESH[mat.name] ?? PLAIN_FLESH)
+  const flesh = new THREE.Color(FLESH[mat.name] ?? PLAIN_FLESH), insideOf = INSIDE[mat.name] ?? 0
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, looks, bites)
     shader.uniforms.uKind = { value: kind }
     shader.uniforms.uFlesh = { value: flesh }
+    shader.uniforms.uInside = { value: insideOf }
     shader.vertexShader = VERTEX_HEAD + BITE_VERTEX(shader.vertexShader)
       // (its own frame's normal passed on: which of its two sides a point's on (item 473))
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n  vCharN = objectNormal;')
