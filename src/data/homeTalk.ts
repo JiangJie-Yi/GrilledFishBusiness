@@ -70,6 +70,19 @@ export const HOME_LAUGH: Readonly<Record<Lang, readonly string[]>> = { zh: ['噗
 /** (item 2015) off to fetch the washing in off the balcony, the rain on it */
 export const HOME_RAIN: Readonly<Record<Lang, readonly string[]>> = { zh: ['下雨了，衣服！', '啊，衣服還在外面！', '下雨了，快收衣服！'], ja: ['雨だ、洗濯物！', 'あ、洗濯物まだ外！', '降ってきた、取り込まなきゃ！'], en: ['Rain! The washing!', "Oh no, the washing's still out!", "It's raining, get the washing in!"] }
 
+/** (item 2031) over what they've just done to one of the room's things (game/staff/dormThings' RoomWord): the light back on as it's been put out over their heads, the window shut on the rain, or
+ * opened, tea for everybody, their pudding gone from the fridge, off down the stair with the rubbish, the bath being run (those said to the others there) */
+export type RoomWord = 'dark' | 'rain' | 'air' | 'tea' | 'pudding' | 'bag' | 'bath'
+export const ROOM_WORDS: Readonly<Record<RoomWord, Readonly<Record<Lang, readonly string[]>>>> = {
+  dark: { zh: ['咦，怎麼暗了？', '我還沒要睡耶。', '燈怎麼關了？'], ja: ['あれ、真っ暗？', 'まだ寝ないよー。', '電気、なんで消えた？'], en: ['Hey, who hit the light?', "I'm not in bed yet!", 'Why is it dark?'] },
+  rain: { zh: ['雨潑進來了！', '窗戶沒關！', '啊，地板濕了。'], ja: ['雨、入ってきてる！', '窓、開けっぱなし！', 'あ、床がぬれてる。'], en: ["The rain's coming in!", 'The window was open!', "Oh no, the floor's wet."] },
+  air: { zh: ['開窗透透氣。', '換一下空氣。'], ja: ['ちょっと換気。', '空気、入れかえよう。'], en: ["Let's get some air in.", 'A bit of fresh air.'] },
+  tea: { zh: ['茶泡好了，來喝。', '我泡了茶，一人一杯。', '喝茶嗎？剛泡好。'], ja: ['お茶、入ったよ。', 'お茶いれたよ、どうぞ。', 'お茶飲む？いれたて。'], en: ["Tea's ready.", 'I made tea for everyone.', 'Tea? Freshly made.'] },
+  pudding: { zh: ['我的布丁呢？', '誰吃了我的布丁！', '蓋子上有我的名字耶。'], ja: ['私のプリンは？', '誰かプリン食べた？', 'ふたに名前書いたのに。'], en: ["Where's my pudding?", 'Who ate my pudding?', 'It had my name on the lid.'] },
+  bag: { zh: ['垃圾滿了，我拿下去倒。', '我去倒一下垃圾。'], ja: ['ゴミ、いっぱいだね。出してくる。', 'ちょっとゴミ出してくるね。'], en: ["The bin's full. I'll take it down.", 'Just taking the rubbish down.'] },
+  bath: { zh: ['我在放洗澡水囉。', '等一下可以泡澡。'], ja: ['お風呂、入れてるよ。', 'もうすぐお風呂わくよ。'], en: ["I'm running a bath.", 'Bath in a few minutes.'] },
+}
+
 /** and at the game by themselves, as it ends */
 export const HOME_ALONE: Readonly<Record<'won' | 'lost', Readonly<Record<Lang, readonly string[]>>>> = {
   won: { zh: ['好耶！', '新紀錄！', '等一下找人來比。'], ja: ['よっしゃ！', '新記録！', 'あとで誰か誘おう。'], en: ['Yes!', 'New record!', "I'm ready for a rival."] },

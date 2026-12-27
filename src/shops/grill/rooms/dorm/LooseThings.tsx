@@ -38,6 +38,8 @@ function lying(): { name: string; at: THREE.Matrix4 | null }[] {
   out.push({ name: 'LifeWashSleeve', at: null }, { name: 'LifeBox', at: null })
   return out
 }
+/** (item 2031) the vacuum as it stands in its dock, for its lit copy (rooms/dorm/lit): its shapes and where they are in the room */
+export const dockedVac = (life: Life) => lying().flatMap((t) => { const p = /^LifeVac/.test(t.name) ? life.part(t.name, true) : null; return p && t.at ? [{ geo: p.geo, at: t.at }] : [] })
 /** the box half packed, named when it's pointed at: what it means, and that there's something to be done about it yet */
 const BOX_TIP = nameOver('收到一半的私物箱', '有人在找房子了。點他們其中一個，找兩人談談')
 /** the washing's basket this full (of nine) shows each of its lumps, the lowest first, and the sleeve over its rim */

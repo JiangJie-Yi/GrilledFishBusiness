@@ -83,9 +83,10 @@ export const HEARTH: Pt = { x: -1.62, z: -0.62 }
 export const BRAZIER = { x0: -0.92, x1: -0.55, z0: 1.44, z1: 1.985 } as const
 export const SAFE = { x0: -2.56, x1: -2.14, z0: 1.3, z1: 1.67 } as const
 export const DESK = { x0: -1.81, x1: -1.07, z0: 1.98, z1: 2.24 } as const
-/** the washing machine; the plant by the window */
+/** the washing machine; the plant by the window, its can by it */
 export const WASHER = { x0: 1.37, x1: 1.79, z0: 1.42, z1: 1.86 } as const
 export const PLANT: Pt = { x: 0.25, z: 2.31 }
+export const CAN: Pt = { x: -0.02, z: 2.36 }
 
 /** where the things they do are done, and which way they face there */
 export const SPOTS = {
@@ -96,10 +97,11 @@ export const SPOTS = {
   dock: { x: -2.19, z: -0.71, yaw: -1.72 },
   /** on the open mat, to the room's front */
   mat: { x: 0.12, z: 0.86, yaw: 1.1 },
-  /** lying on the open mat with a comic: the feet end (clear of whoever's at the wastebasket), the head off to the left and to the front */
-  lie: { x: 0.31, z: 0.92, yaw: -1.37 },
+  /** lying on the open mat with a comic: the feet end (clear of whoever's at the wastebasket, and of the way past it to the room's front: item 2031, the washing machine and the brazier there
+   * now, they were walked over), the head off to the left and to the front */
+  lie: { x: 0.08, z: 0.82, yaw: -1.05 },
   /** the same, on their back: turned about, so their head's at the same end */
-  lieBack: { x: 0.27, z: 0.93, yaw: Math.PI - 1.37 },
+  lieBack: { x: 0.045, z: 0.84, yaw: Math.PI - 1.05 },
   /** folding the washing on the spare cushion, the basket and the pile before them */
   fold: { x: -1.18, z: 0.74, yaw: 0 },
   /** before the towels' rack */
@@ -130,6 +132,12 @@ export const SPOTS = {
   radio: { x: -1.92, z: 1.74, yaw: -2.15 },
   duty: { x: -2.2, z: -0.72, yaw: Math.PI + 0.16 },
   calendar: { x: 0.46, z: -0.66, yaw: Math.PI },
+  /** (item 2031) before the table's front edge: the lamp's cord over it, the basket and the mugs on it within reach; on the mat before the window, wet with the rain; at the bath's panel by its door;
+   * at the stair's head, to go down it */
+  front: { x: -0.3, z: 0.575, yaw: Math.PI },
+  mop: { x: -0.9, z: -2.36, yaw: Math.PI },
+  remote: { x: 1.06, z: -1.0, yaw: Math.PI + 0.36 },
+  head: { x: STAIR_TOP.x, z: STAIR_TOP.z, yaw: 0 },
 } as const
 /** (item 2015) before the n-th piece of the washing's place on the balcony's pole, turned to it: far enough from the clothes on their hangers, across the pole, for them to come down before one; the
  * towels, pegged along it, nearer */
@@ -160,7 +168,7 @@ const INNER: readonly { by: 'x' | 'z'; at: number; a: number; b: number }[] = [
   { by: 'z', at: MATS.z0, a: SLEEP.in1, b: ROOM.x1 }, { by: 'x', at: SLEEP.x1, a: ROOM.z0, b: SLEEP.z1 }, { by: 'x', at: SLEEP.x0, a: ROOM.z0, b: SLEEP.z1 },
 ]
 /** the places at something that stands against a wall, or by it: turned to that, whatever's behind it */
-export const AT_A_WALL: ReadonlySet<string> = new Set(['shelf', 'shelfL', 'dock', 'fold', 'rack', 'bin', 'kettle', 'sink', 'fridge', 'warm', 'washer', 'plant', 'closet', 'own0', 'own1', 'own2', 'radio', 'duty', 'calendar'])
+export const AT_A_WALL: ReadonlySet<string> = new Set(['shelf', 'shelfL', 'dock', 'fold', 'rack', 'bin', 'kettle', 'sink', 'fridge', 'warm', 'washer', 'plant', 'closet', 'own0', 'own1', 'own2', 'radio', 'duty', 'calendar', 'mop', 'remote'])
 /** across the room, three quarters to its front: how one with nothing particular to look at stands on the open mat (their face still seen as the view comes in) */
 export const ACROSS = 1.2
 export const across = (p: Pt) => (p.x > 0.45 ? -ACROSS : ACROSS)
@@ -195,7 +203,7 @@ const BOXES: readonly Box[] = [
 // (item 2015: and the pot in the balcony's front corner)
 const ROUNDS: readonly Round[] = [TABLE, { x: 0.7, z: 1.15, r: 0.136 }, BASKET, { x: 2.86, z: 1.14, r: 0.1 },
   // (item 2031: the rice in its bag, the stove or the fan, the plant, its can)
-  { x: -2.14, z: 1.145, r: 0.11 }, { ...HEARTH, r: 0.15 }, { ...PLANT, r: 0.11 }, { x: 0.49, z: 2.34, r: 0.07 }]
+  { x: -2.14, z: 1.145, r: 0.11 }, { ...HEARTH, r: 0.15 }, { ...PLANT, r: 0.15 }, { ...CAN, r: 0.08 }, { x: CAN.x - 0.12, z: CAN.z, r: 0.04 }]
 
 const intoBox = (b: Box, x: number, z: number) => {
   const dx = Math.max(b.x0 - x, 0, x - b.x1), dz = Math.max(b.z0 - z, 0, z - b.z1)

@@ -16,11 +16,13 @@ export type Piece<W extends string = string> = {
   readonly shapes: readonly { geo: THREE.BufferGeometry; mat: THREE.Material }[]
   /** where it is, as a matrix in the room */
   readonly matrix: THREE.Matrix4
+  /** moved by this instead, wherever it stands in the room, there while it's shown */
+  readonly like: THREE.Object3D | null
 }
 /** one draw: the points as made and as they are, which of them (and of the list of triangles) are each piece's */
 type Lot = { mesh: THREE.Mesh; pos0: Float32Array; nor0: Float32Array; pos: THREE.BufferAttribute; nor: THREE.BufferAttribute; list: Uint32Array; index: THREE.BufferAttribute
   parts: ({ v0: number; v1: number; i0: number; i1: number } | null)[] }
-const M3 = new THREE.Matrix3(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), P = new THREE.Vector3()
+const M3 = new THREE.Matrix3(), M4 = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), P = new THREE.Vector3()
 
 /** shapes put together as one, each `null` or what a piece has of it: `keep` the attributes */
 function lotOf(shapes: (THREE.BufferGeometry | null)[], keep: readonly string[], mat: THREE.Material): Lot {
@@ -59,8 +61,8 @@ export class Moving<W extends string = string> {
   private readonly all: { p: Piece<W>; key: number[]; shown: boolean }[] = []
   private readonly lots: Lot[] = []
   /** `nodes`: the pieces as the model has them, straight under the room's root (their own place their origin's), their meshes' materials the room's already; `inked`: whether one of their meshes has a line
-   * round it; `wallOf` which wall each is taken away with; `width` the lines' */
-  constructor(nodes: readonly THREE.Object3D[], wallOf: (name: string) => W | null, inked: (m: THREE.Mesh) => boolean, width: number) {
+   * round it; `wallOf` which wall each is taken away with; `width` the lines'; `likeOf` what somebody else moves it by, if they do */
+  constructor(nodes: readonly THREE.Object3D[], wallOf: (name: string) => W | null, inked: (m: THREE.Mesh) => boolean, width: number, likeOf: (name: string) => THREE.Object3D | null = () => null) {
     const lines: (THREE.BufferGeometry | null)[] = [], mats = new Map<THREE.Material, (THREE.BufferGeometry | null)[]>(), looks = new Map<THREE.Material, { cast: boolean; take: boolean }>()
     let ink: THREE.Material | null = null
     nodes.forEach((o, n) => {
@@ -75,7 +77,7 @@ export class Moving<W extends string = string> {
         const l = looks.get(mat) ?? looks.set(mat, { cast: false, take: false }).get(mat)!
         l.cast ||= m.castShadow; l.take ||= m.receiveShadow
       })
-      const p: Piece<W> = { name: o.name, home: o.position.clone(), at: new THREE.Vector3(), turn: new THREE.Euler(), size: new THREE.Vector3(1, 1, 1), on: true, wall: wallOf(o.name), shapes, matrix: new THREE.Matrix4() }
+      const p: Piece<W> = { name: o.name, home: o.position.clone(), at: new THREE.Vector3(), turn: new THREE.Euler(), size: new THREE.Vector3(1, 1, 1), on: true, wall: wallOf(o.name), shapes, matrix: new THREE.Matrix4(), like: likeOf(o.name) }
       this.pieces.set(o.name, p)
       this.all.push({ p, key: [], shown: false })
       for (const { mat } of shapes) if (!mats.has(mat)) mats.set(mat, new Array(n).fill(null))
@@ -99,13 +101,23 @@ export class Moving<W extends string = string> {
   draw(away: Readonly<Record<W, boolean>>) {
     let listed = false
     for (let n = 0; n < this.all.length; n++) {
-      const a = this.all[n], p = a.p, k = a.key, shown = p.on && !(p.wall !== null && away[p.wall])
+      const a = this.all[n], p = a.p, k = a.key, shown = p.on && !(p.wall !== null && away[p.wall]) && p.like?.visible !== false
       if (shown !== a.shown) { a.shown = shown; listed = true }
       if (!shown) continue
-      const { at, turn, size } = p
-      if (k.length && k[0] === at.x && k[1] === at.y && k[2] === at.z && k[3] === turn.x && k[4] === turn.y && k[5] === turn.z && k[6] === size.x && k[7] === size.y && k[8] === size.z) continue
-      k[0] = at.x; k[1] = at.y; k[2] = at.z; k[3] = turn.x; k[4] = turn.y; k[5] = turn.z; k[6] = size.x; k[7] = size.y; k[8] = size.z
-      p.matrix.compose(P.copy(p.home).add(at), Q.setFromEuler(turn), size)
+      if (p.like) {
+        // (its place in the room: its own, and what it's on)
+        p.like.updateMatrix()
+        M4.copy(p.like.matrix)
+        for (let q = p.like.parent; q && q !== this.root.parent; q = q.parent) M4.premultiply(q.matrix)
+        if (k.length && M4.equals(p.matrix)) continue
+        k[0] = 0
+        p.matrix.copy(M4)
+      } else {
+        const { at, turn, size } = p
+        if (k.length && k[0] === at.x && k[1] === at.y && k[2] === at.z && k[3] === turn.x && k[4] === turn.y && k[5] === turn.z && k[6] === size.x && k[7] === size.y && k[8] === size.z) continue
+        k[0] = at.x; k[1] = at.y; k[2] = at.z; k[3] = turn.x; k[4] = turn.y; k[5] = turn.z; k[6] = size.x; k[7] = size.y; k[8] = size.z
+        p.matrix.compose(P.copy(p.home).add(at), Q.setFromEuler(turn), size)
+      }
       M3.getNormalMatrix(p.matrix)
       for (const l of this.lots) {
         const s = l.parts[n]

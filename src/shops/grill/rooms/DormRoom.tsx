@@ -7,7 +7,7 @@ import type { Look, Role } from '@/data/staff'
 import { commuteOf, unit } from '@/game/staff/commute'
 import { CLIMB_S, SLEEP_TO, WAKE_SPREAD, WALK_MPS, dormDoing, upstairs, type SitsUp } from '@/game/staff/dormLife'
 import { BACK, BELLY, homePose, newPose, type PoseIn } from '@/game/staff/dormPoses'
-import { OWNER_AT_HOME, UP_S, callAway, canTalk, enterHome, leaveHome, onlyThose, wakeHome, wantsTv, wayOut, type HomePerson } from '@/game/staff/dormHome'
+import { OWNER_AT_HOME, UP_S, callAway, canTalk, enterHome, leaveHome, onErrand, onlyThose, wakeHome, wantsTv, wayOut, type HomePerson } from '@/game/staff/dormHome'
 import { FACES, wallsAway } from '@/game/staff/dormView'
 import { SLEEP, STAIR_TOP, footOver, lengthOfWay, onStair, stepAlong, wayBetween, type Pt } from '@/game/staff/dormPlaces'
 import { UP_FUTONS } from '@/game/staff/bossBedUp'
@@ -18,7 +18,10 @@ import { windowSlant } from '@/shops/grill/guestbar/windNow'
 import { cloudNow, rainPane } from '@/scene/effects/rainGlsl'
 import { skyUnder } from '@/game/world/rainLook'
 import { COMPANION, LATE_IN, SHOP, PREP_CREW, SPEAKERS } from '@/game/world/shopState'
-import { DORM_SAT } from '@/game/world/dormNow'
+import { DORM_SAT, REST_UP } from '@/game/world/dormNow'
+import { rested } from '@/game/staff/dormRest'
+import { lampK } from '@/game/staff/dormThings'
+import { ERRAND_DOWN } from '@/game/staff/dormChores'
 import { BATH_BEAT, OWNER_BATH, afterBath, bathBeat, bathDoor as doorBeat, bathOf, behindDoor, changePuff, inYukata, newBathNow, offBath,
   type AfterNow, type BathNow, type BathWay } from '@/game/staff/dormBath'
 import { GAME_SPEED } from '@/scene/kit/speed'
@@ -34,7 +37,7 @@ import { TV_LIST } from '@/data/tvChannels'
 import { showOn } from '@/game/world/doorTv'
 import { getClock, minutesNow, useClock } from '@/ui/kit/clockStore'
 import { dropInsAt } from '@/game/staff/dropIn'
-import { BATH_NIGHT, BOSS_BATH, DORM_FUTONS, DORM_LIFE, GRILL_OFFSET, HOME_VISIT, NIGHT_WITH, SAFE_EYES, SAFE_TRIP, SHOP_PURSE, TILL_CASH, TOSS_DEV, UP_WITH, nameOver } from '@/shops/grill/bar'
+import { BATH_NIGHT, BOSS_BATH, DORM_FUTONS, DORM_LIFE, GRILL_OFFSET, HOME_VISIT, NIGHT_WITH, SAFE_EYES, SAFE_TRIP, SHOP_PURSE, TILL_CASH, TOSS_DEV, UP_WITH } from '@/shops/grill/bar'
 import { LOOK_S, SAFE_DROP, crouchOf, dialOf, doorOf, leverOf, lookAt, reachOf, safeBeat, type SafeNow } from '@/game/staff/safeTrip'
 import { safeHolds } from '@/game/money/safeBox'
 import { AWAKE_BREATH, AWAKE_SAY, BankBag, BossModel, HAND_HANG_L, HAND_HANG_R, HAND_LIE, bossSpecs, counterRoll, inNightwear, langNow, nodHead, setBossYukata } from '@/shops/grill/staff/Boss'
@@ -65,9 +68,12 @@ import { askView } from './askView'
 import { BIN_WIRE, HALO_H, HALO_W, buildRoom, type Marks, type SafeNodes } from './dorm/build'
 import { LIFE_URL, type Life } from './dorm/life'
 import { makeHeld } from './dorm/held'
-import { AT_HOME, HOME_CTX, stepAtHome, walkerAt, type HomeJob } from './dorm/homeNow'
+import { AT_HOME, HOME_CTX, stepAtHome, walkerAt, type Folk, type HomeJob } from './dorm/homeNow'
 import { Balcony } from './dorm/Balcony'
+import { LITS, type LitId } from './dorm/lit'
 import { LooseThings } from './dorm/LooseThings'
+import { RoomThings } from './dorm/RoomThings'
+import { NAP, ROOM } from './dorm/roomState'
 import { drawThings, type RoomNow } from './dorm/things'
 import { OwnerVisit } from './dorm/OwnerVisit'
 
@@ -138,8 +144,6 @@ if (typeof document !== 'undefined') {
   w.receiveShadow = true
   warmLater(w)
 }
-/** pointed at, named (nothing to do with it) */
-const BIN_TIP = nameOver('網狀垃圾桶', '房間的垃圾丟這裡；滿了拿下樓，倒進後院的子母垃圾桶')
 /** where it stands in the world: off to the side of the shop, on its floor's level (the dining room's floor, the staff door's foot: bar.ts's
  * GRILL_OFFSET; -1.16 it was written, the floor's level till item 1085 brought the floors up 0.22 with the lowered bar) */
 export const DORM_AT = new THREE.Vector3(60, GRILL_OFFSET.y, -1.69)
@@ -181,14 +185,11 @@ const YU_ROD = new THREE.MeshToonMaterial({ color: '#d9b884' })
 const YU_BRACKET = new THREE.MeshToonMaterial({ color: '#3a2416' })
 /** (dev) the bathroom's door worked by hand */
 const BATH_STATE = { open: false, t0: -1, from: 0, cur: 0 }
-/** where the owner's clothes are kept, in the room's frame (blender/dorm.py): the closet's sliding doors (the bedroom's left side,
- * x = -2.12, from z -3.25 to -1.44, 1.8 high) and the chest of drawers at the bedroom's front (x -2.58 to -2.02, z -1.40 to -0.98, 0.97
- * high), each a box a little round it; pointed at, named; clicked, his clothes to choose (item 376) */
-const WARDROBE = [
-  { at: [-2.12, 0.92, -2.35], size: [0.07, 1.7, 1.8], zh: '押入（壁櫥）', ja: '押入れ', en: 'Closet' },
-  { at: [-2.3, 0.5, -1.19], size: [0.6, 0.96, 0.46], zh: '衣櫃', ja: '箪笥', en: 'Chest of drawers' },
-] as const
-const wardrobeTip = (w: (typeof WARDROBE)[number]) => {
+/** where the owner's clothes are kept, in the room's frame (blender/dorm.py): the chest of drawers at the bedroom's front (x -2.58 to -2.02, z -1.40 to -0.98, 0.97
+ * high), a box a little round it; pointed at, named; clicked, his clothes to choose (item 376). (Item 2031: the closet by the beds is slid open and shut now, his clothes its right button's:
+ * rooms/dorm/RoomThings) */
+const CHEST = { at: [-2.3, 0.5, -1.19], size: [0.6, 0.96, 0.46], zh: '衣櫃', ja: '箪笥', en: 'Chest of drawers' } as const
+const wardrobeTip = (w: typeof CHEST) => {
   const l = typeof document === 'undefined' ? 'zh' : document.documentElement.lang
   return l.startsWith('ja') ? { title: w.ja, hint: 'クリック：店主の服を着替える' } : l.startsWith('en') ? { title: w.en, hint: "Click: change the owner's clothes" }
     : { title: w.zh, hint: '點一下：換老闆的衣服' }
@@ -201,9 +202,9 @@ const CLICK_PX = 6
  * and the hand; clicked, `go`. Unless someone's in front of it (what the pointer meets first a person, scene/FigureHit): then it doesn't
  * answer at all, their own tag stays and a click on them isn't its (item 540, the owner's 「這BUG要記得修掉，它不是老闆」: pointed at the
  * cook sat before the chest, the tag said the chest's "click: change the owner's clothes", and a click on him opened them; a person's tag
- * lets what's behind them answer as well, and the chest's, set after, was the one shown)
+ * lets what's behind them answer as well, and the chest's, set after, was the one shown). `lit`: what's lit of it under the pointer (item 2031: rooms/dorm/lit)
  */
-function roomThing(tip: () => Parameters<typeof setTip>[0], go: () => void, alt?: () => void) {
+function roomThing(tip: () => Parameters<typeof setTip>[0], go: () => void, alt?: () => void, lit?: LitId) {
   let on = false
   const behindSomeone = (e: ThreeEvent<PointerEvent> | ThreeEvent<MouseEvent>) => isFigureHit(e.intersections[0]?.object)
   const point = (e: ThreeEvent<PointerEvent>) => {
@@ -213,13 +214,14 @@ function roomThing(tip: () => Parameters<typeof setTip>[0], go: () => void, alt?
     if (mine === on) return
     on = mine
     document.body.style.cursor = on ? 'pointer' : ''
+    if (lit) LITS.now?.point(lit, on)
     if (on) setTip(tip())
   }
   return {
     onPointerOver: point,
     onPointerMove: point,
-    onPointerOut: () => { if (!on) return; on = false; document.body.style.cursor = ''; setTip(null) },
-    onClick: (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); if (getEdit().on || behindSomeone(e) || e.delta > CLICK_PX) return; go() },
+    onPointerOut: () => { if (!on) return; on = false; document.body.style.cursor = ''; if (lit) LITS.now?.point(lit, false); setTip(null) },
+    onClick: (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); if (getEdit().on || behindSomeone(e) || e.delta > CLICK_PX) return; if (lit) LITS.now?.press(lit); go() },
     // (a right click, where it does something else (the television's next channel, items 612, 613))
     ...(alt ? { onContextMenu: (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); e.nativeEvent.preventDefault(); if (getEdit().on || behindSomeone(e) || e.delta > CLICK_PX) return; alt() } } : {}),
   }
@@ -470,6 +472,8 @@ const HomeDriver = memo(function HomeDriver({ living, open, offs, going }: { liv
   // (the room looked at anew)
   useLayoutEffect(() => { AT_HOME.table = true; AT_HOME.asleep = false }, [])
   const ids = useMemo(() => new Set<string>([OWNER_AT_HOME, ...living.map((m) => m.id), ...going.map((m) => m.id)]), [living, going])
+  // (item 2031: who's about, for the room's things: whose bed and shelf is whose, those only here for a few hours not among them)
+  const folk = useMemo<Folk>(() => ({ ids: living.map((m) => m.id), lodgers: living.filter((_, k) => offs[k] !== '2').map((m) => m.id), ownerUp: false, ownerAbed: false }), [living, offs])
   useFrame((_, dt) => {
     const nowS = smoothMinutes(), ck = getClock(), now = performance.now(), V = HOME_VISIT
     // (how long the player's been looking in on them: the owner's up to them too, by and by (game/staff/ownerVisit))
@@ -485,7 +489,8 @@ const HomeDriver = memo(function HomeDriver({ living, open, offs, going }: { liv
     // (item 2015: anybody up here for the day, their washing out till the evening)
     AT_HOME.stays = offs.includes('1')
     AT_HOME.lodged = AT_HOME.stays || offs.includes('0')
-    stepAtHome(dt, nowS, all, NIGHT_WITH.id ? 0 : undefined)
+    folk.ownerUp = OWNER_UP.walking || SAFE_TRIP.on; folk.ownerAbed = DORM_FUTONS.on && !OWNER_UP.walking
+    stepAtHome(dt, nowS, all, folk, NIGHT_WITH.id ? 0 : undefined)
   })
   return null
 })
@@ -616,6 +621,10 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
     /** up off wherever they were first; how long that took of `t`, and whether they're still at it */
     const upFirst = () => { const len = s.stance === 'stand' ? 0 : UP_S[s.stance] * s.low; if (s.t < len) placeAs(o, s.way[0].x, s.way[0].z, s.yaw, s.stance, s.low * (1 - s.t / len), marks.beds, floor); return len }
     let moving = false, asleep = false, playing = false, soak = false, shown = true, doing: DormDoing | null = null, person: HomePerson | null = null
+    // (how long till their turn in the bath, till they're wanted down at work (the clock's minutes); item 2031: till when they're to have a lie-down, the player having asked them to)
+    const bathIn = turn ? turn.from - nowS : Infinity, workIn = off ? Infinity : workAt(m.id) - nowS, soon = (bathIn > 0 && bathIn < CALL_MIN) || (workIn > -3 && workIn < CALL_MIN)
+    let nap = ROOM.naps.get(m.id)
+    if (nap !== undefined && (A.out || s.mode === 'gone' || s.mode === 'down' || s.mode === 'bath')) { ROOM.naps.delete(m.id); nap = undefined }
     if (s.mode !== 'home') { job.home = null; job.face = undefined }
     switch (s.mode) {
       case 'gone': shown = false; break
@@ -665,13 +674,22 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
       case 'home': {
         const p = person = H.who.get(m.id) ?? enterHome(H, m.id, k, STAIR_TOP, HOME_CTX)
         // (wanted shortly: what they're at put by)
-        const bathIn = turn ? turn.from - nowS : Infinity, workIn = off ? Infinity : workAt(m.id) - nowS
-        callAway(H, m.id, A.out || (bathIn > 0 && bathIn < CALL_MIN) || (workIn > -3 && workIn < CALL_MIN))
-        // (the light to go out: once they've put by what they had, one after the other)
-        if (A.out) { s.wait += dt; if (s.wait > k * 0.9 && ((!p.act && !p.way && !p.hold) || s.wait > PUT_BY_S)) { setOff({ x: spot.x, z: spot.z + TWO_STAND }, 'toBed'); break } }
-        placeAs(o, p.x, p.z, p.yaw, p.stance, p.low, marks.beds, floor)
-        s.yaw = p.yaw
-        moving = p.moving
+        const lie = nap !== undefined && nap > nowS && !soon
+        callAway(H, m.id, A.out || lie || soon)
+        // (the light to go out: once they've put by what they had, one after the other; or off for a lie-down)
+        if (A.out || lie) { s.wait += dt; if (s.wait > (lie ? 0 : k * 0.9) && ((!p.act && !p.way && !p.hold) || s.wait > PUT_BY_S)) { setOff({ x: spot.x, z: spot.z + TWO_STAND }, 'toBed'); break } } else s.wait = 0
+        // (item 2031: down the stair with the rubbish and up it again: a step at a time, gone at its foot)
+        const on = onErrand(p)
+        if (on !== null) {
+          onStair(on, o.position)
+          p.yaw = s.yaw = p.t < ERRAND_DOWN.s / 2 ? DOWN_YAW : UP_YAW
+          o.rotation.set(0, s.yaw, 0, 'YXZ')
+          moving = on < 1; shown = on > 0
+        } else {
+          placeAs(o, p.x, p.z, p.yaw, p.stance, p.low, marks.beds, floor)
+          s.yaw = p.yaw
+          moving = p.moving
+        }
         const at = !p.way && p.low >= 1 && !!p.beats[p.n]?.main
         playing = at && p.act === 'handheld'
         doing = !p.act ? 'idle' : p.act === 'tv' ? 'watch' : p.call ? 'call' : p.act
@@ -714,8 +732,9 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
         layAt(1, 1, 0, 1 + (TWO.extra + TWO.extraHer) / (KAKE_W * UP_FUTON.scale) * two, -TWO.sd * (TWO.extra - TWO.extraHer) / 2 * two / UP_FUTON.scale, 1 + (TWO_QUILT_UP - 1) * two)
         asleep = true
         zzNow.current = true
-        // (up in the morning each in their own time)
-        if (!A.out && (dormDoing(ck.minute) !== 'sleep' && (ck.minute >= SLEEP_TO + WAKE_SPREAD * unit(m.id, 'wake') || ck.minute < SLEEP_TO))) go('rise')
+        // (up in the morning each in their own time; item 2031: up again from a lie-down in the day once it's been long enough, or as they're called)
+        if (nap !== undefined) { if (nowS >= nap || soon) { if (nap && nowS > nap - NAP / 2) REST_UP.set(m.id, rested(REST_UP.get(m.id), 'nap', nowS)); ROOM.naps.delete(m.id); go('rise') } }
+        else if (!A.out && (dormDoing(ck.minute) !== 'sleep' && (ck.minute >= SLEEP_TO + WAKE_SPREAD * unit(m.id, 'wake') || ck.minute < SLEEP_TO))) go('rise')
         break
       }
       case 'rise': {
@@ -1567,8 +1586,10 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
   )
 })
 /** (item 2031) what the room's things are drawn by this frame (rooms/dorm/things) */
-const ROOM_NOW: RoomNow = { living: [], dark: false, up: false, laid: BEDS_LAID, lain: LAIN, screens: BEDS_NOW.screens }
-const NOW_IN = (living: readonly Living[], dark: boolean, up: boolean) => { ROOM_NOW.living = living; ROOM_NOW.dark = dark; ROOM_NOW.up = up; return ROOM_NOW }
+const ROOM_NOW: RoomNow = { living: [], laid: BEDS_LAID, lain: LAIN, screens: BEDS_NOW.screens }
+const NOW_IN = (living: readonly Living[]) => { ROOM_NOW.living = living; return ROOM_NOW }
+/** the lamp over the table lit by day: this much of it to be seen */
+const LAMP_BY_DAY = 0.4
 /** (item 1244) where the bath is heard from: its door's middle and the tub's water, in the world (the room's frame's, each frame) */
 const DOOR_W = new THREE.Vector3(), TUB_W = new THREE.Vector3(), LAMP_W = new THREE.Vector3()
 /** the tub's lid's back board and the one laid on it (blender/dorm.py's DormTubLid), off the tub onto its front board while someone's in
@@ -1605,7 +1626,7 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
   useGLTF(YUKATA_URLS[1])
   // (item 2031: put together from its models in rooms/dorm/build)
   const room = useMemo(() => buildRoom(gltf.scene, binGltf.scene, safeGltf.scene, lifeGltf.scene), [gltf, binGltf, safeGltf, lifeGltf])
-  const { root, look, marks, quilts, cuts, balconyDoor, glass, bathDoor, bathX, bathWin, warmed, tv, led, binAt, safe, life, lifeMat, shade, lampAt } = room
+  const { root, look, marks, quilts, balconyDoor, glass, bathDoor, bathX, bathWin, warmed, tv, led, safe, life, lifeMat, shade, lampAt } = room
   // (what's on the television heard low across the room while it's on (items 612, 613), let go as the room's gone down from)
   const hum = useMemo(() => tvMurmur(), []), gameHum = useMemo(() => gameSound(), [])
   useEffect(() => {
@@ -1642,6 +1663,8 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [residents, dropped, nobody, fallback])
   const isGuest = (id: string) => !residents.some((m) => m.id === id) && id !== fallback?.id
+  // (item 2031: whose the shelves and the beds are)
+  const lodgers = useMemo(() => living.filter((m) => residents.some((r) => r.id === m.id) || m.id === fallback?.id), [living, residents, fallback])
   // (one dropping in while the room's looked at comes up the stair; there from before, found at something)
   const wasIn = useRef<ReadonlySet<string> | null>(null)
   useLayoutEffect(() => {
@@ -1685,7 +1708,6 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
     root.worldToLocal(CAM_IN)
     const away = wallsAway(CAM_IN.x, CAM_IN.z, FACES, AWAY)
     const stand = (o: THREE.Object3D | null, on: boolean) => { if (o && o.visible !== on) o.visible = on }
-    stand(cuts.left, !away.left); stand(cuts.right, !away.right); stand(cuts.back, !away.back); stand(cuts.front, !away.front); stand(cuts.bath, !away.bath); stand(cuts.closet, !away.closet)
     stand(bathDoor, !away.back); stand(backHung.current, !away.back); stand(alley.current, !away.back); stand(balconyDoor, !away.right)
     // (the bathroom's door sliding (item 427): a little pull the other way first, along into the wall's pocket, a few millimetres past and
     // back as it stops)
@@ -1735,7 +1757,8 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
     lidOff.current = held ? lid : lidOff.current + (lid - lidOff.current) * Math.min(1, dt * 2.5)
     const tubLid = room.moving.get('DormTubLid'), lidT = THREE.MathUtils.smoothstep(lidOff.current, 0.02, 0.98)
     tubLid?.at.set(0, LID_ON.y * lidT + LID_ON.lift * Math.sin(Math.PI * lidT), LID_ON.z * lidT)
-    steamTub.current = lidOff.current
+    // (item 2031: and while it's being filled; full, a breath of it round its lid)
+    steamTub.current = Math.max(lidOff.current, ROOM.t.pour ? 0.5 : ROOM.t.tub >= 1 ? 0.2 : 0)
     steamMat.current = puff
     steamOut.current += (billow * 0.8 - steamOut.current) * Math.min(1, dt * (billow * 0.8 > steamOut.current ? 4 : 0.7))
     // (the window's view: the camera in its pane's frame, for the depth through it; its picture to the part of the day)
@@ -1761,10 +1784,11 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
     for (let k = 0; k < living.length; k++) AT_HOME.abed[k] = !!LAIN[k]
     AT_HOME.tvOff = DORM_TV.hold.manual === false
     if (!anyone) layBeds(marks, living)
-    const up = AT_HOME.h.who.size > 0 || living.some((m, k) => !LAIN[k] && AT_HOME.walkers.has(m.id)) || (OWNER_UP.walking || SAFE_TRIP.on)
-    const dark = document.documentElement.dataset.sky !== 'day'
-    AT_HOME.lamp += ((up && dark ? 1 : 0) - AT_HOME.lamp) * Math.min(1, dt * 5)
-    drawThings(room, dt, away, NOW_IN(residents.length ? residents : living, dark, up))
+    // (item 2031: as its cord has it: out, its small light, lit; by day there's not as much of it to be seen)
+    const lamp = lampK(ROOM.t) * (ROOM.a.dark ? 1 : LAMP_BY_DAY)
+    AT_HOME.lamp += (lamp - AT_HOME.lamp) * Math.min(1, dt * 12)
+    drawThings(room, dt, away, NOW_IN(lodgers))
+    LITS.now?.follow(away)
     if (shade) shade.color.copy(SHADE_OFF[document.documentElement.dataset.sky ?? 'day'] ?? SHADE_OFF.day).lerp(TV_GLOW.copy(SHADE).lerp(SHADE_TWO, TWO.k), AT_HOME.lamp)
     // (and the light it gives, one of the shop's lent to it (scene/props/floors' UP_LAMP): out from the foot of its shade)
     root.localToWorld(LAMP_W.copy(lampAt))
@@ -1814,20 +1838,20 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
   })
   // (the room's things the pointer can do something with, made once: each keeps whether it's showing its tag just now (item 540))
   const things = useMemo(() => ({
-    stair: roomThing(() => ({ title: '樓梯', hint: '點一下下樓，回到店裡' }), () => { setTip(null); askView('down') }),
+    stair: roomThing(() => ({ title: '樓梯', hint: '點一下下樓，回到店裡' }), () => { setTip(null); askView('down') }, undefined, 'stair'),
     // (the television (items 612, 613): a left click on or off, a right click the next channel; its tag what's on)
-    tv: roomThing(TV_TIP, () => { tvToggle(); setTip(TV_TIP()) }, () => { tvNext(); setTip(TV_TIP()) }),
+    tv: roomThing(TV_TIP, () => { tvToggle(); setTip(TV_TIP()) }, () => { tvNext(); setTip(TV_TIP()) }, 'tv'),
     bath: roomThing(() => BATH_TIP(BATH_STATE.open), () => {
       // (item 1244: someone in there, its door shut on them: knocked on, and an answer from inside)
       if (BATH_BUSY.who) { knockSound(heard(DOOR_W).near); setTip({ title: '衛浴', hint: `${BATH_BUSY.who}在裡面：「有人喔，馬上好。」` }); return }
       bathToggle(); setTip(BATH_TIP(BATH_STATE.open))
-    }),
+    }, undefined, 'bath'),
     // (item 1960: the game console on the shelf: a left click has two of them playing, or has them leave off; a right click the next of its games)
-    console: roomThing(consoleTip, () => { consoleGo(() => { DORM_TV.hold = TV_FREE }); setTip(consoleTip()) }, () => { consoleNext(); setTip(consoleTip()) }),
-    // (the closet and the chest: the owner's clothes opened, never shut by a second click (item 556: App's jgs-outfit, 'open'))
-    wardrobe: WARDROBE.map((w) => roomThing(() => wardrobeTip(w), () => { setTip(null); window.dispatchEvent(new CustomEvent('jgs-outfit', { detail: 'open' })) })),
+    console: roomThing(consoleTip, () => { consoleGo(() => { DORM_TV.hold = TV_FREE }); setTip(consoleTip()) }, () => { consoleNext(); setTip(consoleTip()) }, 'console'),
+    // (the chest: the owner's clothes opened, never shut by a second click (item 556: App's jgs-outfit, 'open'))
+    chest: roomThing(() => wardrobeTip(CHEST), () => { setTip(null); window.dispatchEvent(new CustomEvent('jgs-outfit', { detail: 'open' })) }, undefined, 'chest'),
     // (item 1639: the safe, named with what's in it; item 2013: a click opens it, its door first)
-    safe: roomThing(safeTip, () => { setTip(null); openSafe(safeHas()) }),
+    safe: roomThing(safeTip, () => { setTip(null); openSafe(safeHas()) }, undefined, 'safe'),
   }), [])
   const tvMid = marks.tv, tvSize = useMemo(() => tv.box?.getSize(new THREE.Vector3()) ?? new THREE.Vector3(), [tv])
   return (
@@ -1886,10 +1910,8 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
       <mesh position={[-0.165, 0.6, -1.215]} visible={false} {...things.console}>
         <boxGeometry args={[0.41, 0.3, 0.25]} />
       </mesh>
-      {/* (the wastebasket (item 1163): pointed at, named; its shape for the pointer, a little over the model's 26.8 cm) */}
-      <mesh position={[binAt.x, binAt.y + 0.134, binAt.z]} visible={false} {...BIN_TIP}>
-        <cylinderGeometry args={[0.136, 0.096, 0.27, 12]} />
-      </mesh>
+      {/* (item 2031: all the rest of the room's own things: the lamp's cord, the window, the kettle, the washing machine) */}
+      <RoomThings room={room} thing={roomThing} away={AWAY} />
       {/* (item 1640: on the back wall, away with it while the view's behind the room) */}
       <group ref={backHung}>
         {/* (the bathroom's door (item 427): pointed at, what's behind it; clicked, slid open or shut) */}
@@ -1910,12 +1932,10 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
           <planeGeometry args={[YU.w, YU.l]} />
         </mesh>
       </group>
-      {/* (the closet's doors and the chest: pointed at, named; clicked, the owner's clothes to choose (App's panel, as a click on him opens)) */}
-      {WARDROBE.map((w, i) => (
-        <mesh key={w.en} position={w.at as unknown as THREE.Vector3Tuple} visible={false} {...things.wardrobe[i]}>
-          <boxGeometry args={w.size as unknown as THREE.Vector3Tuple} />
-        </mesh>
-      ))}
+      {/* (the chest: pointed at, named; clicked, the owner's clothes to choose (App's panel, as a click on him opens)) */}
+      <mesh position={CHEST.at as unknown as THREE.Vector3Tuple} visible={false} {...things.chest}>
+        <boxGeometry args={CHEST.size as unknown as THREE.Vector3Tuple} />
+      </mesh>
       <mesh position={SAFE_BOX.at as unknown as THREE.Vector3Tuple} visible={false} {...things.safe}>
         <boxGeometry args={SAFE_BOX.size as unknown as THREE.Vector3Tuple} />
       </mesh>

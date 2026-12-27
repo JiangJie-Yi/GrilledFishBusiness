@@ -16,11 +16,14 @@ import { clothFlap, knockSound, slideDoorSound } from '@/shops/grill/sounds/rest
 import { Airing } from './Airing'
 import { AT_HOME, HOME_CTX } from './homeNow'
 import type { Life } from './life'
+import type { LitId } from './lit'
 
 /** the glass door: how far its leaf runs back over the fixed one, how long it takes (s), how high the two of them are; open or not, on its way since when, from where, where it is; whether it was opened by
  * somebody on their way through (shut behind them, then) */
 const DOOR = { slide: 0.6, s: 0.55, high: 1.8, from: -1.33 }
 const GLASS = { open: false, t0: -1, s: DOOR.s, was: 0, cur: 0, theirs: false }
+/** how far open it is (0..1), for what's heard of outside (item 2031) */
+export const balconyOpen = () => Math.max(0, Math.min(1, GLASS.cur / DOOR.slide))
 const DOOR_AT = new THREE.Vector3((DOORWAY.x0 + DOORWAY.x1) / 2, 1, (DOORWAY.z0 + DOORWAY.z1) / 2), DOOR_W = new THREE.Vector3(), EYE = new THREE.Vector3()
 function slide(open: boolean, near: number, s: number) {
   GLASS.was = GLASS.cur
@@ -54,7 +57,7 @@ const washTip = (): Tip => ({ title: '曬著的衣服', hint: '點一下請人�
 /** `thing`: one of the room's things for the pointer (DormRoom's roomThing); `door`: the glass door's leaf in the room's model; `glass`: its panes' material; `view`: the window's (its pictures as they're
  * painted, its rain and its flash set by the room each frame) */
 export function Balcony({ life, mat, door, glass, view, thing }: { life: Life; mat: THREE.Material; door: THREE.Object3D | null; glass: THREE.Material | null; view: THREE.ShaderMaterial | null
-  thing: (tip: () => Tip, go: () => void) => ThreeElements['mesh'] }) {
+  thing: (tip: () => Tip, go: () => void, alt?: () => void, lit?: LitId) => ThreeElements['mesh'] }) {
   const made = useMemo(() => ({
     doorZ: door?.position.z ?? 0, rail: railBox(),
     // (the same pictures, the same rain as the window's: its own uniforms, but for where the eye is from each)
@@ -71,12 +74,12 @@ export function Balcony({ life, mat, door, glass, view, thing }: { life: Life; m
         if (GLASS.open && doorway(AT_HOME.h, AT_HOME.walkers.values()) === 'through') return
         GLASS.theirs = false
         slide(!GLASS.open, 0.6, DOOR.s); setTip(doorTip())
-      }),
+      }, undefined, 'balcony'),
       rail: thing(railTip, () => {
         if (wet()) return
         knockSound(near(root) * 0.6)
         setTip({ title: '陽台', hint: askOut(AT_HOME.h, HOME_CTX) ? '有人要出來吹風了' : '現在沒有人有空出來' })
-      }),
+      }, undefined, 'rail'),
       washing: thing(washTip, () => { clothFlap(DOOR_W.copy(DOOR_AT).applyMatrix4(root.current!.matrixWorld), 0.4); setTip({ title: '曬著的衣服', hint: askIn(AT_HOME.h) ? '有人要去收了' : '現在沒有人在樓上' }) }),
     }
   }, [thing])

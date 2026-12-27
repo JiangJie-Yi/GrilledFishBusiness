@@ -27,8 +27,8 @@ feature('二樓的人不面著牆壁（第 2014 項）', () => {
       for (const s of ALL) if (!AT_A_WALL.has(s) && !/^lie/.test(s)) expect(wallAhead(spotAt(s), spotAt(s).yaw), s).toBeGreaterThan(WALL_NEAR)
     })
     // (item 2031: the kitchen along the left wall, each one's own shelf, the closet, the board, the calendar, the owner's radio, the washing machine and the plant by the window with them)
-    and('在牆邊做事的只有這些：拿書、收吸塵器、摺衣服、晾毛巾、丟垃圾，廚房、自己的架子、壁櫥、值日表、月曆、收音機、洗衣機、澆花、取暖', () => {
-      expect([...AT_A_WALL].sort()).toEqual(['bin', 'calendar', 'closet', 'dock', 'duty', 'fold', 'fridge', 'kettle', 'own0', 'own1', 'own2', 'plant', 'rack', 'radio', 'shelf', 'shelfL', 'sink', 'warm', 'washer'])
+    and('在牆邊做事的只有這些：拿書、收吸塵器、摺衣服、晾毛巾、丟垃圾，廚房、自己的架子、壁櫥、值日表、月曆、收音機、洗衣機、澆花、取暖、擦窗前的榻榻米、浴室的面板', () => {
+      expect([...AT_A_WALL].sort()).toEqual(['bin', 'calendar', 'closet', 'dock', 'duty', 'fold', 'fridge', 'kettle', 'mop', 'own0', 'own1', 'own2', 'plant', 'rack', 'radio', 'remote', 'shelf', 'shelfL', 'sink', 'warm', 'washer'])
     })
   })
 

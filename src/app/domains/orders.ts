@@ -17,6 +17,7 @@ import { FRY_PAPER, papersFor } from '@/game/stock/consumables'
 import { noteUses, USE_KEY } from '@/shops/grill/stock/inUse'
 import { TREASURES_KEY } from '@/ui/kit/treasureStore'
 import { GAS_TAP_KEY } from '@/shops/grill/kitchen/gasState'
+import { ROOM_KEY } from '@/shops/grill/rooms/dorm/roomState'
 import { RICE_KEY } from '@/game/kitchen/riceBin'
 import { ORDERS_KEY } from '@/shops/grill/stock/onOrder'
 import { startingSupplies } from '@/game/stock/supplies'
@@ -78,6 +79,8 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       localStorage.removeItem(USE_KEY)
       // (and the soup's gas cock, shut or not (item 2003))
       localStorage.removeItem(GAS_TAP_KEY)
+      // (and the things of the room upstairs: the lamp, the puddings, the bath (item 2031))
+      localStorage.removeItem(ROOM_KEY)
       // (and the treasures in the chest under the beckoning cats (item 1879))
       localStorage.removeItem(TREASURES_KEY)
       // (and the rice: the sacks still sewn up by the bin (item 1952))

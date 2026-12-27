@@ -87,7 +87,7 @@ for nm, band, tint, *sc in (
         ("keyaki", "wood", "#b26a3c"), ("hinoki", "wood", "#fff3d8"), ("paper", "paper", "#ffffff", 3), ("paper_w", "paper", "#f3e3c2", 3), ("bathwall", "tiles", "#ffffff"), ("splash", "tiles", "#eef3e6"),
         ("bathfloor", "mosaic", "#ffffff"), ("sheet", "cloth", "#fffcf4", 2), ("futon_b", "kasuri", "#ffffff"), ("futon_p", "blossom", "#ffffff"),
         ("zab_r", "cloth", "#a5483a"), ("zab_b", "cloth", "#3a4f80"), ("zab_o", "cloth", "#5a6b3f"), ("zab_y", "cloth", "#c99a3e"), ("happi", "cloth", "#2e4070"), ("apron", "cloth", "#f3eee2"),
-        ("towel", "cloth", "#ecdabc"), ("bathmat", "cloth", "#5a8ba8"), ("noren", "cloth", "#3d5484"), ("kotatsu", "cloth", "#b8583a"), ("kotatsu_h", "cloth", "#f1dfba"), ("linen", "cloth", "#e7dcc3"),
+        ("towel", "cloth", "#ecdabc"), ("bathmat", "cloth", "#5a8ba8"), ("noren", "cloth", "#3d5484"), ("kotatsu", "cloth", "#8a3a2e"), ("linen", "cloth", "#e7dcc3"),
         ("dark", "white", "#2a2420"), ("black", "white", "#050404"), ("iron", "white", "#33302f"), ("tea", "white", "#3f5446"), ("cup", "white", "#efe8da"), ("mikan", "white", "#f08a2a"),
         ("tv", "white", "#1c1d22"), ("stbface", "white", "#24565a"), ("mark", "white", "#8a8e96"), ("slipper", "cloth", "#9a7450"), ("flask", "white", "#c8463a"), ("box", "white", "#b8946a"),
         ("frp", "white", "#efeadd"), ("chrome", "white", "#c9ccd0"), ("steel", "white", "#b9c1c4"), ("steel_d", "white", "#8d979b"), ("copper", "white", "#b06a3c"), ("brass", "white", "#c39a4c"),
@@ -504,6 +504,11 @@ card("DormClockFace", "F", RZ0 + 0.0335, (0.45 - 0.074, 0.45 + 0.074), (1.86 - 0
 for nm, w, l, z in (("H", 0.006, 0.052, 0.0355), ("M", 0.0045, 0.082, 0.0385)):
     block(f"DormClockHand{nm}", (0.45 - w, 1.86 - 0.014, RZ0 + z), (0.45 + w, 1.86 + l, RZ0 + z + 0.002), "dark", group=f"MvClock{nm}")
 
+# (the bath's panel on the wall by its door: a picture of its buttons, its small screen lit as it runs (GlowRemote))
+block("DormRemoteBody", (0.892, 0.68, RZ0 + 0.0006), (0.954, 0.758, RZ0 + 0.0125), "bottle_w", group="TgRemote", no="B")
+card("DormRemoteFace", "F", RZ0 + 0.0131, (0.893, 0.953), (0.681, 0.757), "remote", group="TgRemote")
+block("DormRemoteLit", (0.9025, 0.7214, RZ0 + 0.0133), (0.9435, 0.7452, RZ0 + 0.0139), "glow", group="GlowRemote", no="B")
+
 # (the round low table in the middle of the mats: its top on four legs; a teapot with its spout and handle, three cups, a caddy; a bamboo basket of
 # mandarins and rice crackers, each a piece of its own (Sn: the game takes them away one by one as they're eaten))
 TCX, TCZ, TR, TH = -0.45, 0.0, 0.42, 0.34
@@ -520,7 +525,7 @@ pipe("DormTeaHandle", [(TCX - 0.12, TH + 0.066, TCZ - 0.125), (TCX - 0.12, TH + 
 for k, (dx, dz) in enumerate(((0.06, -0.2), (0.2, 0.02), (-0.16, 0.14))):
     lathe(f"DormCup{k}", TCX + dx, TH, TCZ + dz, [(0.022, 0.0), (0.032, 0.06), (0.027, 0.06), (0.02, 0.012)], "cup", 12, group="DormTable")
 BKX, BKZ = TCX + 0.04, TCZ + 0.17
-lathe("DormBasket", BKX, TH, BKZ, [(0.062, 0.0), (0.094, 0.018), (0.104, 0.052), (0.096, 0.052), (0.084, 0.02), (0.05, 0.008)], "straw", 16, group="DormTable")
+lathe("DormBasket", BKX, TH, BKZ, [(0.062, 0.0), (0.094, 0.018), (0.104, 0.052), (0.096, 0.052), (0.084, 0.02), (0.05, 0.008)], "straw", 16, group="TgBasket")
 MIKAN = [(0.01, 0.0), (0.028, 0.012), (0.026, 0.036), (0.01, 0.048)]
 for k in range(3):
     a = k * math.pi * 0.62 + 2.0
@@ -551,12 +556,9 @@ def quilt(a, b):
     return KX + math.cos(th) * r, y, KZ + math.sin(th) * r
 
 
-cloth("DormKotatsuQuilt", quilt, 54, 5, "kotatsu", group="DormKotatsu")
-cloth("DormKotatsuHem", lambda a, b: tuple(p + d for p, d in zip(quilt(a, 0.84 + 0.17 * b), (0, 0.003, 0))), 54, 1, "kotatsu_h", group="DormKotatsu")
-for k in range(24):
-    # (white crosses over it, as a kasuri quilt's are)
-    a0, b0 = (k % 12) / 12 + (0.04 if k < 12 else 0.082), 0.34 if k < 12 else 0.62
-    cloth(f"DormKotatsuX{k}", lambda a, b, a0=a0, b0=b0: tuple(p + d for p, d in zip(quilt(a0 + (a - 0.5) * 0.022, b0 + (b - 0.5) * 0.09), (0, 0.0035, 0))), 1, 1, "kotatsu_h", group="DormKotatsu")
+# (one quilt, a third of it at a time, each the whole of its picture: a deep red with a woven check, its edge bound; no patches laid on it: with a line round each they were black blots from across the room)
+for k in range(3):
+    cloth(f"DormKotatsuQuilt{k}", lambda a, b, k=k: quilt((k + a) / 3, b), 18, 5, "kotatsu", group="DormKotatsu", cell="kotatsu")
 
 # (three cushions round the table: on its left, its right and behind it, each turned to it; a tuft in each one's middle)
 def zabuton(name, sx, sz, m, group=None):
@@ -566,14 +568,16 @@ def zabuton(name, sx, sz, m, group=None):
 for k, (sx, sz, m) in enumerate(SEATS):
     zabuton(f"DormZabuton{k}", sx, sz, m, f"DormZabuton{k}")
 
-# (the lamp: a washi drum on a wooden ring top and bottom, on its cord; its string (Mv) hanging under it: a pull to the little light, a pull to the dark)
+# (the lamp: a washi drum on a black lacquered ring top and bottom (of a lighter wood its lid stood out bright orange over the lamp at night), on its cord; its string (Mv) hanging under it: a pull to the little light, a pull to the dark)
 LY = 1.62
 lathe("DormLampShade", TCX, LY, TCZ, [(0.2, 0.0), (0.21, 0.04), (0.21, 0.24), (0.2, 0.28)], "lamp", 16, group="DormLamp")
 for k, y in enumerate((LY - 0.005, LY + 0.275)):
-    lathe(f"DormLampRing{k}", TCX, y, TCZ, [(0.212, 0.0), (0.22, 0.004), (0.22, 0.016), (0.212, 0.02)], "lacquer", 16)
+    lathe(f"DormLampRing{k}", TCX, y, TCZ, [(0.212, 0.0), (0.22, 0.004), (0.22, 0.016), (0.212, 0.02)], "black", 16)
 block("DormLampCord", (TCX - 0.005, LY + 0.29, TCZ - 0.005), (TCX + 0.005, H, TCZ + 0.005), "dark", no="D")
-block("DormLampPull", (TCX + 0.1 - 0.003, LY - 0.42, TCZ - 0.003), (TCX + 0.1 + 0.003, LY, TCZ + 0.003), "linen", group="MvLampPull", no="U")
-lathe("DormLampPullEnd", TCX + 0.1, LY - 0.462, TCZ, [(0.011, 0.0), (0.016, 0.012), (0.013, 0.034), (0.005, 0.044)], "keyaki", 8, group="MvLampPull")
+# (from the ring's edge to the front, as low as the people here can hop to: item 2031, somebody has to be able to pull it)
+PLL = (TCX + 0.09, TCZ + 0.2)
+block("DormLampPull", (PLL[0] - 0.003, 0.89, PLL[1] - 0.003), (PLL[0] + 0.003, LY, PLL[1] + 0.003), "linen", group="MvLampPull", no="U")
+lathe("DormLampPullEnd", PLL[0], 0.85, PLL[1], [(0.011, 0.0), (0.016, 0.012), (0.013, 0.034), (0.005, 0.044)], "keyaki", 8, group="MvLampPull")
 
 # ---------------------------------------------------------------------------------------------------- the kitchen, along the left wall
 # (a little fridge, its door opening toward the back; the sink unit under its window, its top of steel; a ring of gas with the kettle on it; two boards on the
@@ -596,6 +600,8 @@ soft("DormFridgeTofu", (X0 + 0.17, 0.257, -0.45), (X0 + 0.28, 0.31, -0.36), "pal
 for k in range(6):
     soft(f"DormFridgeEgg{k}", (X0 + 0.16 + 0.036 * (k % 3), 0.257, -0.30 + 0.045 * (k // 3)), (X0 + 0.19 + 0.036 * (k % 3), 0.294, -0.268 + 0.045 * (k // 3)), "skin", r=0.013, no="D")
 block("DormFridgeButter", (X0 + 0.18, 0.257, -0.20), (X0 + 0.28, 0.29, -0.155), "zab_y", no="D")
+# (its little light, along the top at the back)
+block("DormFridgeLamp", (X0 + 0.0505, FT_ - 0.05, FZ0_ + 0.07), (X0 + 0.062, FT_ - 0.034, FZ1_ - 0.07), "glow", group="GlowFridge", no="L")
 # (whose pudding: a cup to each (Pd: gone once it's eaten), its name on its lid the game's)
 for k, z in enumerate((-0.42, -0.31, -0.20)):
     lathe(f"DormPudding{k}", X0 + 0.225, 0.417, z, [(0.026, 0.0), (0.034, 0.05), (0.036, 0.052)], "pale", 10, group=f"Pd{k}", bands=["caramel", "pale"])
@@ -636,6 +642,11 @@ for k in range(5):
     block(f"DormRackBar{k}", (X0 + 0.06, KY + 0.012, 0.556 + 0.042 * k), (KD - 0.06, KY + 0.034, 0.561 + 0.042 * k), "chrome", no="D")
 for k, (dx, dz) in enumerate(((0.10, 0.60), (0.17, 0.605), (0.12, 0.69))):
     lathe(f"DormRackCup{k}", X0 + dx, KY + 0.034, dz, [(0.032, 0.0), (0.03, 0.03), (0.022, 0.056)], ("cup", "terra", "zab_b")[k], 10, group=f"Cp{k}")
+# (and in the basin till somebody washes them (Dc): how many the game's)
+for k, (dx, dz, a, m) in enumerate(((0.245, 0.215, 0, "terra"), (0.12, 0.225, 0, "cup"), (0.24, 0.425, 78, "zab_b"))):
+    o = lathe(f"DormSinkCup{k}", X0 + dx, KY - 0.1295, dz, [(0.021, 0.0), (0.03, 0.026), (0.032, 0.056), (0.028, 0.0555), (0.02, 0.012)], m, 10, group=f"Dc{k}")
+    if a:
+        turned(o, (X0 + dx, KY - 0.1, dz), "x", a)
 soft("DormSponge", (X0 + 0.07, KY, 0.02), (X0 + 0.13, KY + 0.026, 0.08), "zab_y", r=0.006, segs=1, no="D")
 lathe("DormSoapBottle", X0 + 0.04, KY, 0.07, [(0.02, 0.0), (0.022, 0.07), (0.01, 0.09), (0.011, 0.105)], "bottle_g", 8, tint="#7fc48a")
 block("DormTowelRail", (KD - 0.008, KY - 0.056, -0.04), (KD + 0.012, KY - 0.05, 0.10), "chrome")
@@ -649,6 +660,8 @@ for k in range(4):
     x, z = GX - 0.01 + math.cos(a) * 0.06, GZ + math.sin(a) * 0.06
     block(f"DormGasProng{k}", (x - 0.016, KY + 0.05, z - 0.004), (x + 0.016, KY + 0.075, z + 0.004), "iron", group="TgKettle", no="D")
 tube("DormGasKnob", GX + 0.09, KY + 0.022, GZ + 0.144, GZ + 0.156, 0.014, "dark", 8, group="TgKettle")
+# (its flame: a ring of it, lit by the game (GlowGas))
+lathe("DormGasFlame", GX - 0.01, KY + 0.0585, GZ, [(0.05, 0.0), (0.057, 0.007), (0.043, 0.0165)], "glow", 14, group="GlowGas", open_=True)
 g = "MvKettle"
 lathe("DormKettleBody", GX - 0.01, KY + 0.076, GZ, [(0.062, 0.0), (0.082, 0.02), (0.078, 0.062), (0.05, 0.092), (0.03, 0.096)], "brass", 16, group=g)
 lathe("DormKettleLid", GX - 0.01, KY + 0.171, GZ, [(0.034, 0.0), (0.03, 0.008), (0.012, 0.012), (0.013, 0.026)], "brass", 12, group="MvKettleLid", tint="#d8b468")
@@ -667,10 +680,15 @@ def packed(nm, face_x, z0, z1, y0, h, d, cell_, side, group="TgNoodles"):
     card(f"Dorm{nm}Face", "R", face_x, (z1, z0), (y0, y0 + h), cell_, group=group)
 
 
-packed("Noodles", X0 + 0.155, 0.83, 1.02, 0.948, 0.127, 0.14, "noodles", "box")
-packed("NoodlesB", X0 + 0.15, 0.84, 1.01, 1.075, 0.102, 0.13, "noodles", "box")
-packed("Curry", X0 + 0.14, 1.05, 1.11, 0.948, 0.075, 0.025, "curry", "zab_y")
-packed("CurryB", X0 + 0.12, 1.06, 1.12, 0.948, 0.075, 0.018, "curry", "zab_y")
+# (six cups of them, two high, each a piece of its own (Nd: the game takes them away as they're eaten): their printed wrap round them, a lid)
+for k in range(6):
+    z, y = 0.845 + 0.084 * (k % 3), 0.948 + 0.0905 * (k // 3)
+    x = X0 + 0.121 - 0.006 * ((k * 2) % 3)
+    wrap = lambda a, b, x=x, y=y, z=z, k=k: (x + (0.033 + 0.006 * b) * math.cos(-2 * math.pi * (a - 0.5) + 0.3 * (k % 3 - 1)), y + 0.086 * b, z + (0.033 + 0.006 * b) * math.sin(-2 * math.pi * (a - 0.5) + 0.3 * (k % 3 - 1)))
+    cloth(f"DormCupNoodle{k}", wrap, 12, 1, "pale", group=f"Nd{k}", cell="cupA" if k in (0, 1, 5) else "cupB")
+    lathe(f"DormCupNoodleLid{k}", x, y + 0.086, z, [(0.0408, 0.0), (0.0408, 0.003)], "pale", 12, group=f"Nd{k}")
+packed("Curry", X0 + 0.14, 1.075, 1.135, 0.948, 0.075, 0.025, "curry", "zab_y")
+packed("CurryB", X0 + 0.11, 1.085, 1.145, 0.948, 0.075, 0.018, "curry", "zab_y")
 packed("Tea", X0 + 0.14, 0.84, 0.905, 1.208, 0.095, 0.05, "tea", "tea")
 packed("Soy", X0 + 0.14, 0.93, 0.985, 1.208, 0.08, 0.05, "soy", "caramel")
 lathe("DormLarderJar", X0 + 0.09, 1.208, 1.06, [(0.036, 0.0), (0.038, 0.075), (0.03, 0.085), (0.033, 0.087), (0.033, 0.1)], "bottle_b", 10, group="TgNoodles", tint="#c98a4a")
@@ -711,6 +729,8 @@ for k, (a, b, za, zb, c) in enumerate(((-2.588, -2.272, 1.232, 1.262, "slipsA"),
 RY0_ = FLOOR + 0.5
 soft("DormRadioBody", (-2.50, RY0_ + 0.004, 1.40), (-2.20, RY0_ + 0.188, 1.515), "keyaki", r=0.012, segs=1, group="TgRadio")
 card("DormRadioFace", "F", 1.5155, (-2.494, -2.206), (RY0_ + 0.009, RY0_ + 0.183), "radio", group="TgRadio")
+# (its dial, lit while it plays (GlowRadio))
+block("DormRadioLit", (-2.311, RY0_ + 0.104, 1.5157), (-2.227, RY0_ + 0.159, 1.5159), "glow", group="GlowRadio", no="LRDUB")
 for k, x in enumerate((-2.48, -2.24)):
     block(f"DormRadioFoot{k}", (x, RY0_, 1.42), (x + 0.02, RY0_ + 0.005, 1.5), "rubber", group="TgRadio", no="U")
 pipe("DormRadioAerial", [(-2.225, RY0_ + 0.186, 1.42), (-2.155, RY0_ + 0.36, 1.40)], 0.0028, "chrome", 5, "TgRadio")
@@ -883,10 +903,24 @@ for k in range(8):
         fo.petal(foot, (d * 0.62 + w * 0.78).normalized(), (d * 0.78 - w * 0.62).normalized(), 0.036, 0.017, leaf_lin("#f7c25a"), leaf_lin("#ee6a26"), n=2, cup=0.2)
 bloom = fo.done()
 g = "MvCan"
-lathe("DormCan", PLX + 0.24, FLOOR, PLZ + 0.03, [(0.058, 0.0), (0.062, 0.008), (0.058, 0.11), (0.05, 0.116)], "canblue", 14, group=g, open_=False)
-pipe("DormCanSpout", [(PLX + 0.19, FLOOR + 0.03, PLZ + 0.03), (PLX + 0.135, FLOOR + 0.09, PLZ + 0.03), (PLX + 0.118, FLOOR + 0.135, PLZ + 0.03)], 0.0095, "canblue", 6, g)
-lathe("DormCanRose", PLX + 0.114, FLOOR + 0.132, PLZ + 0.03, [(0.011, 0.0), (0.02, 0.016), (0.019, 0.02)], "canblue", 8, group=g)
-pipe("DormCanGrip", [(PLX + 0.21, FLOOR + 0.112, PLZ + 0.03), (PLX + 0.225, FLOOR + 0.168, PLZ + 0.03), (PLX + 0.285, FLOOR + 0.15, PLZ + 0.03), (PLX + 0.3, FLOOR + 0.05, PLZ + 0.03)], 0.006, "canblue", 6, g, tint="#3f728a")
+CNX, CNZ = -0.02, 2.36
+lathe("DormCan", CNX, FLOOR, CNZ, [(0.058, 0.0), (0.062, 0.008), (0.058, 0.11), (0.05, 0.116)], "canblue", 14, group=g, open_=False)
+pipe("DormCanSpout", [(CNX - 0.05, FLOOR + 0.03, CNZ), (CNX - 0.105, FLOOR + 0.09, CNZ), (CNX - 0.122, FLOOR + 0.135, CNZ)], 0.0095, "canblue", 6, g)
+lathe("DormCanRose", CNX - 0.126, FLOOR + 0.132, CNZ, [(0.011, 0.0), (0.02, 0.016), (0.019, 0.02)], "canblue", 8, group=g)
+pipe("DormCanGrip", [(CNX - 0.03, FLOOR + 0.112, CNZ), (CNX - 0.015, FLOOR + 0.168, CNZ), (CNX + 0.045, FLOOR + 0.15, CNZ), (CNX + 0.06, FLOOR + 0.05, CNZ)], 0.006, "canblue", 6, g, tint="#3f728a")
+
+# ---------------------------------------------------------------------------------------------------- what comes with being lived in
+# (the rain in at the window: a dark patch on the mat under it, a few drops round that, as big as it's got wet (Mv))
+for k, (dx, dz, r_, sx, sz) in enumerate(((0.0, 0.0, 0.125, 1.45, 0.62), (0.11, 0.035, 0.08, 1.5, 0.75), (-0.12, 0.03, 0.085, 1.3, 0.8), (0.02, -0.055, 0.09, 1.5, 0.6), (-0.03, 0.07, 0.075, 1.6, 0.7), (0.31, -0.03, 0.021, 1.2, 0.8), (-0.29, -0.055, 0.019, 1.1, 0.9), (0.13, 0.155, 0.024, 1.2, 0.8), (-0.17, 0.165, 0.016, 1, 1), (0.24, 0.12, 0.012, 1, 1))):
+    lathe(f"DormDrop{k}", -0.9 + dx, FLOOR + 0.0008, -2.72 + dz, [(r_, 0.0), (r_ * 0.94, 0.0014 + 0.0002 * k)], "tatami", 16 if k < 5 else 8, group="MvDrops", sx=sx, sz=sz, tint="#a08c5c")
+# (what's been thrown away, in the wastebasket: paper crumpled up, a packet, a cup (Mv: as full as it is))
+rnd = T._rand("trash")
+for k, (a, d, y, s_, m, t) in enumerate(((0.3, 0.048, 0.0, 0.068, "paper", None), (2.4, 0.05, 0.002, 0.064, "pale", None), (4.5, 0.046, 0.0, 0.07, "paper_w", None), (1.3, 0.044, 0.062, 0.066, "zab_y", "#e2a63a"), (3.5, 0.05, 0.058, 0.07, "paper", None),
+                                         (5.4, 0.045, 0.066, 0.062, "pale", None), (0.8, 0.04, 0.125, 0.064, "paper_w", None), (2.9, 0.045, 0.122, 0.068, "paper", None), (5.0, 0.04, 0.128, 0.06, "zab_r", "#c4543f"), (0.0, 0.0, 0.178, 0.07, "paper", None))):
+    x, z = 0.7 + math.cos(a) * d, 1.15 + math.sin(a) * d
+    o = soft(f"DormTrash{k}", (x - s_ / 2, FLOOR + 0.022 + y, z - s_ / 2), (x + s_ / 2, FLOOR + 0.022 + y + s_ * 0.94, z + s_ / 2), m, r=s_ * 0.3, segs=1, group="MvTrash", tint=t)
+    for ax in "xyz":
+        turned(o, (x, FLOOR + 0.022 + y + s_ * 0.47, z), ax, rnd.uniform(-38, 38))
 
 # ---------------------------------------------------------------------------------------------------- summer's fan, winter's stove: in the tea room's back left corner
 FNX, FNZ = -1.62, -0.62
@@ -1196,6 +1230,12 @@ g = "TgTub"
 pipe("DormTubTap", [(TX1 - 0.17, TT + 0.17, BZ0 + 0.003), (TX1 - 0.17, TT + 0.172, BZ0 + 0.06), (TX1 - 0.17, TT + 0.155, BZ0 + 0.10), (TX1 - 0.17, TT + 0.12, BZ0 + 0.105)], 0.011, "chrome", 8, BACK_CUT)
 lathe("DormTubTapKnob", TX1 - 0.17, TT + 0.178, BZ0 + 0.05, [(0.008, 0.0), (0.008, 0.014), (0.018, 0.016), (0.016, 0.03)], "chrome", 8, group=BACK_CUT)
 block("DormTubStream", (TX1 - 0.177, TT - 0.5, BZ0 + 0.099), (TX1 - 0.163, TT + 0.12, BZ0 + 0.112), "water", group="DormTapWater", no="UD")
+# (with something in it (the game's: which): yuzu bobbing on it, gold; cypress, green, balls of the wood; milk, white. In water like that nothing's seen through)
+for k, (t, b, bt) in enumerate((("#ecd57a", "zab_y", "#f2b62a"), ("#a9c79a", "hinoki", None), ("#f6f3ea", None, None))):
+    block(f"DormTubColour{k}", (TX0 + TW + 0.002, TT - 0.13, TZ0 + TW + 0.002), (TX1 - TW - 0.002, TT - 0.128, TZ1 - TW - 0.002), "bottle_w", group=f"DormTubWater{k + 1}", tint=t, no="LRDBF", cell=0.12)
+    for j, (u, v, r_) in enumerate(((0.17, 0.1, 0.03), (0.85, 0.29, 0.027), (0.6, 0.07, 0.029), (0.1, 0.33, 0.026)) if b else ()):
+        x, z = TX0 + TW + (TX1 - TX0 - 2 * TW) * u, TZ0 + TW + (TZ1 - TZ0 - 2 * TW) * v
+        lathe(f"DormTubBob{k}{j}", x, TT - 0.128 - r_ * 0.45, z, [(r_ * 0.86, 0.0), (r_, r_ * 0.5), (r_ * 0.86, r_), (r_ * 0.45, r_ * 1.35)], b, 10, group=f"DormTubWater{k + 1}", tint=bt)
 lathe("DormBathSalts", BWX0 + 0.09, BWY0 + 0.004, BZ0 - 0.012, [(0.026, 0.0), (0.026, 0.052), (0.028, 0.052), (0.028, 0.066)], "mint", 10, group=BACK_CUT, bands=["terra", "pale", "pale"])
 
 # ---------------------------------------------------------------------------------------------------- the balcony (item 2015)
@@ -1307,13 +1347,13 @@ for k, (nm, c) in enumerate((("DormFutonBlue", pbr("DormFutonBlue", (1, 1, 1), t
 print("PIECES", {g or "Dorm": len(o) for g, o in T.GROUPS.items()})
 # (what comes and goes throws none on what stays: it takes its own)
 T.shade(skip=("DormWell", "DormPrints", "Glow", "MvDrum", "DormTapWater", "DormSinkWater", "DormLamp", "DormKotatsu"),
-        alone=("Nk", "Sn", "Pd", "Cp", "DormFan", "MvFan", "DormHeater", "MvCurtain", "DormLedger", "DormPillowScreen", "MvKettle", "MvTetsubin", "MvCan", "MvLampPull", "DormTubLid", "MvShoji", "MvSash", "DormBathDoor", "DormBalconyDoor"))
+        alone=("Nk", "Nd", "Dc", "Sn", "Pd", "MvDrops", "MvTrash", "DormTubWater", "Cp", "DormFan", "MvFan", "DormHeater", "MvCurtain", "DormLedger", "DormPillowScreen", "MvKettle", "MvTetsubin", "MvCan", "MvLampPull", "DormTubLid", "MvShoji", "MvSash", "DormBathDoor", "DormBalconyDoor"))
 PIVOTS = {
     "MvCurtainL": (CX + 0.03, 1.765, CUZ), "MvCurtainR": (CX + 0.03 + 2 * CW, 1.765, CUZ), "MvClockH": (0.45, 1.86, RZ0 + 0.0355), "MvClockM": (0.45, 1.86, RZ0 + 0.0385),
-    "MvLampPull": (TCX + 0.1, LY, TCZ), "MvFridgeDoor": (FX + 0.004, FLOOR, FZ0_ + 0.004), "MvKettle": (GX - 0.01, KY + 0.076, GZ), "MvKettleLid": (GX - 0.01, KY + 0.171, GZ),
+    "MvLampPull": (PLL[0], LY, PLL[1]), "MvFridgeDoor": (FX + 0.004, FLOOR, FZ0_ + 0.004), "MvKettle": (GX - 0.01, KY + 0.076, GZ), "MvKettleLid": (GX - 0.01, KY + 0.171, GZ),
     "MvSinkKnob": (X0 + 0.05, 0.672, 0.32), "MvRadioDial": (-2.296, RY0_ + 0.13, 1.517), "MvTetsubin": (HCX, TY, HCZ), "MvTetsubinLid": (HCX, TY + 0.093, HCZ),
-    "MvWasherDoor": (DCX - 0.163, DCY, WMZ1 + 0.004), "MvDrum": (DCX, DCY, WMZ1), "MvCan": (PLX + 0.24, FLOOR, PLZ + 0.03), "MvFanHead": (FNX, FHY, FNZ - 0.035), "MvFanBlades": (FNX, FHY, FNZ - 0.035),
-    "DormTubWater": (TX0, TT - 0.128, TZ0), "TgPlantLeaves": (PLX, SOILY, PLZ), "TgPlantBloom": (PLX, SOILY, PLZ), "DormFan": (FNX, FLOOR, FNZ), "DormHeater": (FNX, FLOOR, FNZ),
+    "MvWasherDoor": (DCX - 0.163, DCY, WMZ1 + 0.004), "MvDrum": (DCX, DCY, WMZ1), "MvCan": (CNX, FLOOR, CNZ), "MvDrops": (-0.9, FLOOR, -2.72), "MvTrash": (0.7, FLOOR + 0.02, 1.15), "MvFanHead": (FNX, FHY, FNZ - 0.035), "MvFanBlades": (FNX, FHY, FNZ - 0.035),
+    "DormTubWater": (TX0, TT - 0.128, TZ0), **{f"DormTubWater{k}": (TX0, TT - 0.128, TZ0) for k in (1, 2, 3)}, "TgPlantLeaves": (PLX, SOILY, PLZ), "TgPlantBloom": (PLX, SOILY, PLZ), "DormFan": (FNX, FLOOR, FNZ), "DormHeater": (FNX, FLOOR, FNZ),
 }
 nodes = {}
 for g, objs in T.GROUPS.items():

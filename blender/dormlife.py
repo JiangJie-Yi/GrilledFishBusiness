@@ -58,7 +58,13 @@ def uv(cell, u, v):
     return ((x + 0.7 + u * (w - 1.4)) / SIDE, 1 - (y + 0.7 + (1 - v) * (h - 1.4)) / SIDE)
 
 
+# (item 2031: a third row of them, beside the first two)
+MORE = ["brass", "can", "lacquer", "water", "caramel", "custard", "bag", "bagshade", "senbei", "crust"]
+
+
 def plain(name):
+    if name in MORE:
+        return ((512 + MORE.index(name) * 32 + 16) / SIDE, 1 - (832 + 16) / SIDE)
     i = PLAIN.index(name)
     return (((i % 16) * 32 + 16) / SIDE, 1 - (832 + (i // 16) * 32 + 16) / SIDE)
 
@@ -824,6 +830,85 @@ q.box((-0.017, -0.148, -0.021), (0.017, -0.03, 0.021), "pink", ch=0.006, top="no
 q.box((-0.009, -0.078, 0.0195), (0.009, -0.052, 0.0245), "white", ch=0.002, back="none")
 q.m = Matrix.Identity(4)
 made.append(q.make())
+# ---------------------------------------------------------------- the room's own things in somebody's hands (item 2031): the kettle and the plant's can (as big as they stand there, blender/dorm.py's; from the top
+# of their handle, their spout to +z), what runs out of each (a unit long, from its top down), a pudding (whole, half of it, the empty cup) and its spoon (from the hand, its bowl to +z), a rice cracker
+# (whole, bitten, the last of it), the rubbish in its bag (from its tied top down)
+KET = 1 / 0.823
+q = Shape("HeldKettle")
+q.m = turn(ry=-math.pi / 2, s=KET) @ turn(0, -0.16, 0)
+q.turned([(0.062, 0.0), (0.082, 0.02), (0.078, 0.062), (0.05, 0.092), (0.03, 0.096)], 14, ["brass"] * 4, close=("brass", "brass"))
+q.turned([(0.034, 0.095), (0.03, 0.103), (0.012, 0.107), (0.013, 0.121)], 10, ["brass"] * 3, close=(False, "lacquer"))
+q.tube([(0.066, 0.034, 0), (0.102, 0.056, 0), (0.122, 0.09, 0)], [0.013, 0.011, 0.009], "brass", n=6, side=(0, 0, 1))
+q.tube([(-0.06, 0.074, 0), (-0.052, 0.139, 0), (0, 0.16, 0), (0.052, 0.139, 0), (0.06, 0.074, 0)], 0.0065, "lacquer", n=6, side=(0, 0, 1))
+made.append(q.make())
+q = Shape("HeldCan")
+q.m = turn(ry=math.pi / 2, s=KET) @ turn(0, -0.165, 0)
+q.turned([(0.058, 0.0), (0.062, 0.008), (0.058, 0.11), (0.05, 0.116), (0.046, 0.108), (0.05, 0.08)], 12, ["can"] * 5, close=("can", "water"))
+q.tube([(-0.05, 0.03, 0), (-0.105, 0.09, 0), (-0.122, 0.135, 0)], [0.012, 0.0095, 0.009], "can", n=6, side=(0, 0, 1))
+q.m = q.m @ turn(-0.126, 0.132, 0, rz=0.35)
+q.turned([(0.011, 0.0), (0.02, 0.016), (0.019, 0.02)], 8, ["can"] * 2, close=("can", "silver"))
+q.m = turn(ry=math.pi / 2, s=KET) @ turn(0, -0.165, 0)
+q.tube([(-0.03, 0.112, 0), (-0.015, 0.165, 0), (0.045, 0.15, 0), (0.06, 0.05, 0)], 0.006, "can", n=6, side=(0, 0, 1))
+made.append(q.make())
+q = Shape("HeldStream")
+q.tube([(0, 0, 0), (0, -0.5, 0.002), (0, -1, 0)], [0.0062, 0.005, 0.0038], "water", n=5, close=False)
+made.append(q.make())
+q = Shape("HeldShower")
+for k in range(7):
+    a, r_ = k * 2.399963, 0.006 + 0.0045 * k
+    x_, z_ = math.cos(a), math.sin(a)
+    q.tube([(x_ * r_ * 0.5, 0, z_ * r_ * 0.5), (x_ * r_ * 1.5, -0.5, z_ * r_ * 1.5), (x_ * r_ * 2, -1 + 0.05 * (k % 3), z_ * r_ * 2)], [0.0026, 0.0022, 0.0016], "water", n=4, close=False)
+made.append(q.make())
+for k in range(3):
+    # (its clear cup: what's seen of the pudding through it, the caramel at its foot; its top with the scoops out of it)
+    q = Shape(f"HeldPudding{k}")
+    n_ = 10
+    top_ = (0.049, 0.029, 0.006)[k]
+    q.turned([(0.0316, 0.0), (0.0345, 0.018), (0.0413, 0.0605), (0.0437, 0.063), (0.0405, 0.0628), (0.0325 + 0.0085 * top_ / 0.063, top_)], n_, ["caramel" if k < 2 else "pale", "custard" if k == 0 else "pale", "white", "white", "white"], close=("caramel", False))
+    q.cap([((0.0325 + 0.0085 * top_ / 0.063) * math.cos(2 * math.pi * i / n_), top_, -(0.0325 + 0.0085 * top_ / 0.063) * math.sin(2 * math.pi * i / n_)) for i in range(n_)], ("caramel", "custard", "caramel")[k], True)
+    if k == 1:
+        q.turned([(0.026, top_ - 0.001), (0.02, top_ + 0.013), (0.009, top_ + 0.018)], 8, ["custard", "custard"], close=(False, "caramel"))
+    made.append(q.make())
+q = Shape("HeldSpoon")
+q.box((-0.0035, -0.0015, -0.03), (0.0035, 0.0015, 0.062), "silver")
+q.m = turn(z=0.074) @ Matrix.Diagonal((1, 1, 1.45, 1))
+q.turned([(0.0075, -0.0035), (0.0125, 0.0015)], 8, ["silver"], close=("silver", "white"))
+q.m = Matrix.Identity(4)
+made.append(q.make())
+for k in range(3):
+    # (round, a band of seaweed over its middle; each bite out of its top, in rows across from its foot up)
+    q = Shape(f"HeldSnack{k}")
+    r_, cut, th = 0.044, (1.0, 0.35, -0.25)[k], 0.0065
+    ys = [r_ * v for v in (-0.98, -0.72, -0.3, 0.2, 0.62, 0.9, 0.995) if v < cut - 0.06] + ([r_ * cut] if k else [])
+    side = [(math.sqrt(max(0, r_ * r_ - y_ * y_)), y_) for y_ in ys]
+    ring = side + ([(side[-1][0] * 0.35, side[-1][1] - 0.007), (-side[-1][0] * 0.35, side[-1][1] - 0.007)] if k else []) + [(-x_, y_) for x_, y_ in side[::-1]]
+    for i, (p, q_) in enumerate(zip(ring, ring[1:] + ring[:1])):
+        bitten = k > 0 and len(side) - 1 <= i <= len(side) + 1
+        q.face([(p[0], p[1], -th), (q_[0], q_[1], -th), (q_[0], q_[1], th), (p[0], p[1], th)], "custard" if bitten else "crust", True)
+    for z_, up in ((th, True), (-th, False)):
+        for (x0, y0), (x1, y1) in zip(side, side[1:]):
+            put = lambda pts: q.face([(x_, y_, z_) for x_, y_ in (pts if up else pts[::-1])], "senbei")
+            if k and y1 == side[-1][1]:
+                d0, d1 = ring[len(side)], ring[len(side) + 1]
+                put([(-x0, y0), (x0, y0), d0, d1])
+                put([(x0, y0), (x1, y1), d0])
+                put([(-x0, y0), d1, (-x1, y1)])
+            else:
+                put([(-x0, y0), (x0, y0), (x1, y1), (-x1, y1)])
+    q.box((-0.024, -r_ * 0.985, -0.0082), (0.024, -0.017 if k < 2 else -0.022, 0.0082), "ink", ch=0.0015)
+    made.append(q.make())
+q = Shape("HeldBag")
+rows_ = [(0.055, -0.272), (0.098, -0.262), (0.122, -0.215), (0.125, -0.165), (0.106, -0.115), (0.066, -0.07), (0.026, -0.036), (0.016, -0.022), (0.03, -0.006), (0.044, 0.018), (0.03, 0.026)]
+nb = 12
+bag = [[(r_ * (1 + (0.07 * math.sin(3 * t_ + i) + 0.05 * math.sin(5 * t_ - 2 * i)) * (0.5 if i in (6, 7) else 1)) * math.cos(t_), y_, -r_ * (1 + (0.07 * math.sin(3 * t_ + i) + 0.05 * math.sin(5 * t_ - 2 * i)) * (0.5 if i in (6, 7) else 1)) * math.sin(t_)) for t_ in (2 * math.pi * j / nb for j in range(nb))] for i, (r_, y_) in enumerate(rows_)]
+for i in range(len(bag) - 1):
+    for j in range(nb):
+        k = (j + 1) % nb
+        q.face([bag[i][j], bag[i][k], bag[i + 1][k], bag[i + 1][j]], "red" if i == 6 else "bagshade" if (i * 5 + j * 3) % 7 == 0 else "bag", True)
+q.cap(bag[0], "bagshade", False)
+q.cap(bag[-1], "bagshade", True)
+made.append(q.make())
+
 # ---------------------------------------------------------------- the box half packed, by the wall at the back of the landing (out of everybody's way, and of the futons at night): open, a shirt and an
 # apron over what's in it, a frame stuck in at the side
 # (item 2015: against the balcony's door that stands still: it was by the stair's head, in the way out)

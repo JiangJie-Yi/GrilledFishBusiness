@@ -93,7 +93,8 @@ cell('radio', 364, 404, 160, 98, (w, h) => {
   for (let i = 0; i < 12; i++) s += rect(14 + i * 6.7, 14, 2.6, 70, '#a98a5c')
   s += rect(100, 12, 50, 34, '#f8e7bd') + rect(100, 12, 50, 34, 'none', 'stroke="#c9a458" stroke-width="2"')
   for (let i = 0; i < 9; i++) s += rect(104 + i * 5.2, 20, 1.2, i % 2 ? 6 : 10, '#6b4a2c')
-  return s + rect(126, 16, 1.8, 26, '#d23a2a') + text('FM', 110, 42, 9, '#6b4a2c', { font: LATIN }) + circ(113, 66, 10, '#3a2a20') + circ(138, 66, 10, '#3a2a20') + circ(113, 66, 6, '#b99a5e') + circ(138, 66, 6, '#b99a5e')
+  // (its needle a piece of its own: it moves along as another station's tuned to)
+  return s + text('FM', 110, 42, 9, '#6b4a2c', { font: LATIN }) + circ(113, 66, 10, '#3a2a20') + circ(138, 66, 10, '#3a2a20') + circ(113, 66, 6, '#b99a5e') + circ(138, 66, 6, '#b99a5e')
 })
 cell('abacus', 526, 404, 186, 72, (w, h) => {
   let s = rect(0, 0, w, h, '#5a3620') + rect(6, 6, w - 12, h - 12, '#e9d8b0') + rect(6, 24, w - 12, 4, '#5a3620')
@@ -167,6 +168,23 @@ cell('snackC', 492, 504, 60, 72, (w, h) => packet(w, h, '#d9584a', '#8a2620', '�
 cell('soap', 556, 504, 72, 88, (w, h) => rect(0, 0, w, h, '#3f86b8') + circ(20, 26, 11, '#dff1f7') + circ(38, 18, 7, '#dff1f7') + circ(52, 30, 9, '#dff1f7') + rect(6, 44, w - 12, 30, '#fbfdfb') + text('あわわ', 36, 66, 19, '#d8483a'))
 cell('curry', 632, 504, 60, 72, (w, h) => rect(0, 0, w, h, '#f0c23c') + rect(0, 48, w, 24, '#8a4a20') + `<ellipse cx="30" cy="40" rx="22" ry="11" fill="#fbf7ee"/><path d="M12,40Q30,56 48,38Q40,30 30,37T12,40Z" fill="#9a5a24"/>` + text('カレー', 30, 65, 14, '#fff3d2') + text('甘口', 30, 19, 13, '#a8281c'))
 cell('pudding', 632, 580, 60, 60, (w, h) => rect(0, 0, w, h, '#f6e3a4') + circ(30, 30, 27, '#fbf1cc') + path('M14,38L18,22H42L46,38Z', '#f0c24a') + path('M18,22H42L43,27H17Z', '#7a3d18') + circ(30, 16, 3.4, '#c8382c'))
+// ---- the wrap round a cup of noodles, two sorts (the front of it in the middle; its other side the ends); the bath's panel on the wall
+const wrap = (w, h, c, d, a, b) => rect(0, 0, w, h, c) + rect(0, 0, w, 9, '#fbf4e2') + rect(0, 11, w, 2, d) + rect(0, h - 12, w, 12, d) + [0, 64, 128].map((x) => `<ellipse cx="${x}" cy="38" rx="23" ry="17" fill="#fbf4e2"/>` + text(a, x, 41, 15, d, { font: BRUSH }) + text(b, x, 52, 7.5, d)).join('')
+cell('cupA', 716, 446, 128, 72, (w, h) => wrap(w, h, '#e8782c', '#a8281c', 'ヨフカシ', 'しょうゆ'))
+cell('cupB', 848, 446, 128, 72, (w, h) => wrap(w, h, '#3f8a62', '#1f5a3e', 'おあげ', 'うどん'))
+cell('remote', 716, 522, 64, 80, (w, h) => rect(0, 0, w, h, '#f4f4f0') + rect(0, 0, w, h, 'none', 'stroke="#c9cdc9" stroke-width="3"') + rect(9, 11, 46, 28, '#1f2b2c', 'rx="2"') + text('42℃', 32, 31, 14, '#54706a', { font: LATIN, weight: 600 }) + rect(8, 46, 22, 14, '#e8782c', 'rx="4"') + rect(34, 46, 22, 14, '#cfd6d4', 'rx="4"') + text('湯はり', 19, 71, 8, '#5c6660') + text('追焚', 45, 71, 8, '#5c6660'))
+// ---- the winter table's quilt (its kotatsu), a third of the way round it: one deep red, a woven check a shade or two lighter on it, a tuft of thread at every other crossing; its outer edge bound in a plain
+// tape (the cell's top: it's laid from the table's edge out). Nothing dark on it: from across the room it's a quilt
+cell('kotatsu', 0, 930, 440, 92, (w, h) => {
+  const N = 9, d = w / N, y0 = 9, e = (h - y0) / 3
+  let s = rect(0, 0, w, h, '#93322c')
+  for (let i = 0; i < N; i++) s += rect(i * d, 0, d / 2, h, '#c46a52', 'opacity="0.34"')
+  for (let j = 0; j < 3; j++) s += rect(0, y0 + j * e, w, e / 2, '#c46a52', 'opacity="0.34"')
+  for (let i = 0; i < N; i++) s += rect((i + 0.75) * d - 0.8, 0, 1.6, h, '#dba57e', 'opacity="0.42"')
+  for (let j = 0; j < 3; j++) s += rect(0, y0 + (j + 0.75) * e - 0.6, w, 1.2, '#dba57e', 'opacity="0.42"')
+  for (let i = 0; i < N; i++) for (let j = 0; j < 3; j++) if ((i + j) % 2 === 0) s += path(`M${f((i + 0.25) * d - 3)} ${f(y0 + (j + 0.25) * e)}h6M${f((i + 0.25) * d)} ${f(y0 + (j + 0.25) * e - 2)}v4`, 'none', 'stroke="#efd2a8" stroke-width="1.5" stroke-linecap="round" opacity="0.8"')
+  return s + rect(0, 0, w, y0 - 1.5, '#d5a87c') + rect(0, y0 - 1.5, w, 1.5, '#6f231f', 'opacity="0.55"')
+})
 cell('duty', 650, 866, 60, 60, (w, h) => rect(0, 0, w, h, '#f3ead3') + rect(0, 0, w, 12, '#3f6b52') + [0, 1, 2, 3].map((i) => rect(6, 18 + i * 10, 48, 1.4, '#b9ab8a')).join(''))
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}"><defs>${defs}</defs><rect width="${S}" height="${S}" fill="#d9cdb4"/>${body}</svg>`

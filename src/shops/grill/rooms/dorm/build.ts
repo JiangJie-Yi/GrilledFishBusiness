@@ -1,6 +1,6 @@
 // (item 2031, the owner's 「二樓需大改造，紅空這節不要，然後欠缺可互動元件。」) The room upstairs put together from its models (blender/dorm.py, dormsafe.py, dormlife.py, roomTrashCan.py) as DormRoom
-// draws it. Nearly all of it is one material (blender/roomtrim.py's one sheet, the tint and the shade in its points): the room itself one draw and its lines another, each wall the view takes away
-// the same, what moves or comes and goes another (rooms/dorm/moving), the small lights one (rooms/dorm/glows).
+// draws it. Nearly all of it is one material (blender/roomtrim.py's one sheet, the tint and the shade in its points): the room itself one draw and its lines another, what moves or comes and goes
+// another two, the walls the view takes away among it (rooms/dorm/moving), the small lights one (rooms/dorm/glows).
 import * as THREE from 'three'
 import type { GameId } from '@/data/dormGames'
 import { CUSHIONS } from '@/game/staff/dormPlaces'
@@ -12,6 +12,7 @@ import { TV_H, TV_PIX, TV_W } from '@/shops/grill/rooms/dormTvShows'
 import { Glows, type Glow } from './glows'
 import { lifeOf } from './life'
 import { Moving } from './moving'
+import { Writing } from './writing'
 
 /** the room's marks (blender/dorm.py's empties), in its own frame */
 // (item 1960: the seats round the table are game/staff/dormPlaces' now)
@@ -21,12 +22,18 @@ export type Marks = { beds: THREE.Vector3[]; top: THREE.Vector3
 /** the safe's own parts that move or come and go (blender/dormsafe.py's nodes) */
 export type SafeNodes = { door: THREE.Object3D | null; dial: THREE.Object3D | null; lever: THREE.Object3D | null; cash: THREE.Object3D | null }
 export type Wall = keyof Cuts
-/** the walls' pieces in the model, and what's made as a thing of its own but goes with one of them */
-const CUTS: Record<Wall, string> = { left: 'DormLeftCut', right: 'DormRightCut', back: 'DormBackCut', front: 'DormFrontCut', bath: 'DormBathCut', closet: 'DormClosetCut' }
-const HUNG: Record<string, Wall> = { TgNoodles: 'left', TgSink: 'left', TgDuty: 'closet', TgCalendar: 'back', TgClock: 'back' }
-const wallOf = (name: string): Wall | null => (/^Mv(Sash|Shoji|Clock)/.test(name) ? 'back' : /^MvFusuma/.test(name) ? 'closet' : /^(MvSinkKnob|DormSinkWater)/.test(name) ? 'left' : null)
-/** what moves, and what's there only some of the time: a year's half, one of them living here, a door open on it */
-const LOOSE = /^(Mv|Nk|Sn|Pd|Cp|DormSet\d|DormLedger|DormPillowScreen|DormKotatsu$|DormTable$|DormFan$|DormHeater$|DormTubLid$|DormTubWater$|DormTapWater$|DormSinkWater$)/
+/** the walls' pieces in the model, and what goes with one of them */
+const HUNG: Record<string, Wall> = {
+  DormLeftCut: 'left', DormRightCut: 'right', DormBackCut: 'back', DormFrontCut: 'front', DormBathCut: 'bath', DormClosetCut: 'closet', DormBalconyDoor: 'right', DormBathDoor: 'back',
+  TgNoodles: 'left', TgSink: 'left', TgDuty: 'closet', TgCalendar: 'back', TgClock: 'back', TgRemote: 'back',
+}
+const wallOf = (name: string): Wall | null => HUNG[name] ?? (/^Mv(Sash|Shoji|Clock)/.test(name) ? 'back' : /^MvFusuma/.test(name) ? 'closet' : /^(MvSinkKnob|DormSinkWater|Nd)/.test(name) ? 'left' : null)
+/** what moves, and what's there only some of the time: a year's half, one of them living here, a door open on it, the walls the view takes away and what hangs on them; the leaves (all the room's one draw) */
+const LOOSE = /^(Mv|Nk|Nd|Dc|Sn|Pd|Cp|DormSet\d|DormLedger|DormPillowScreen|DormKotatsu$|DormFan$|DormHeater$|DormTubLid$|DormTubWater\d?$|DormTapWater$|DormSinkWater$|TgPlant(Leaves|Bloom)$|DormDeckLeaves$|DormSafe(Door|Dial|Handle|Cash)$)/
+/** those somebody else moves by an object of the scene (the balcony's glass leaf, the bathroom's door, the safe's): a bare one in their place, what's drawn goes as it does */
+const LED = ['DormBalconyDoor', 'DormBathDoor', 'DormSafeDoor', 'DormSafeDial', 'DormSafeHandle', 'DormSafeCash'] as const
+/** what's lit under the pointer of those drawn with the room itself (rooms/dorm/lit): a copy of each kept as it came */
+const COPIED = /^(Tg|DormLamp$|DormSafe$|LifeShelf$|LifeConsole$|RoomTrashCan$)/
 /** no line round these: the light, what's on the screen, glass and mirrors, the wastebasket's mesh (item 1163: its rims are), the dark in the stair's opening */
 const BARE = /DormLampShade|DormScreen|DormLed|DormBathWater|DormMirror|DormFrosted|DormBathWindow|DormGlass|TrashCanMesh|LifeLed|DormVeil|DormShell|DormGlow|Foliage/
 /** the room's lines, in its own metres (the dining room's 0.0016 a metre) */
@@ -48,6 +55,11 @@ const GLOWS: readonly Glow[] = [
   { name: 'GlowDesk', color: '#ffc27a', pools: [{ x: -1.6, y: 0.3165, z: 2.1, w: 0.66, h: 0.5, to: 'y', k: 0.75 }, { x: -1.5, y: 0.0562, z: 1.94, w: 1.5, h: 1.1, to: 'y', k: 0.3 }] },
   { name: 'GlowHeater', color: '#ff7a34', pools: [{ x: -1.62, y: 0.0572, z: -0.62, w: 1.1, h: 1.1, to: 'y', k: 0.5 }] },
   { name: 'GlowEmber', color: '#ff5a26', pools: [{ x: -0.735, y: 0.3215, z: 1.62, w: 0.26, h: 0.28, to: 'y', k: 0.5 }] },
+  // (item 2031: the flame under the kettle; the light in the fridge, on what's in it and out over the boards before it; the radio's dial; the bath's panel)
+  { name: 'GlowGas', color: '#5aa8ff', pools: [{ x: -2.44, y: 0.5512, z: 0.93, w: 0.3, h: 0.3, to: 'y', k: 0.42 }] },
+  { name: 'GlowFridge', color: '#eaf4ff', pools: [{ x: -2.5485, y: 0.4, z: -0.31, w: 0.36, h: 0.62, to: 'x', k: 0.5 }, { x: -2.02, y: 0.0572, z: -0.31, w: 0.66, h: 0.56, to: 'y', k: 0.3 }] },
+  { name: 'GlowRadio', color: '#ffd38a', pools: [] },
+  { name: 'GlowRemote', color: '#ffb04a', pools: [] },
   { name: 'Led', color: '#8affb4', pools: [] },
 ]
 
@@ -126,17 +138,11 @@ function plain(g: THREE.BufferGeometry, c: THREE.Color) {
   if (g.index) out.setIndex(g.index)
   return out
 }
-/** everything under `root` but what `keep` has, one mesh to a material, their triangles by their lists as they came (scene/render/StaticBatch's mergeByMaterial writes each corner out: twice the points) */
-export function together(root: THREE.Object3D, keep: (o: THREE.Object3D) => boolean = () => false) {
+/** everything under `root`, one mesh to a material, their triangles by their lists as they came (scene/render/StaticBatch's mergeByMaterial writes each corner out: twice the points) */
+function together(root: THREE.Object3D) {
   root.updateWorldMatrix(true, true)
   const inv = root.matrixWorld.clone().invert(), by = new Map<THREE.Material, THREE.Mesh[]>(), m4 = new THREE.Matrix4(), m3 = new THREE.Matrix3(), v = new THREE.Vector3()
-  const walk = (o: THREE.Object3D) => {
-    if (o !== root && keep(o)) return
-    const m = o as THREE.Mesh
-    if (m.isMesh) { const mat = m.material as THREE.Material, l = by.get(mat); if (l) l.push(m); else by.set(mat, [m]) }
-    for (const c of o.children) walk(c)
-  }
-  walk(root)
+  root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const mat = m.material as THREE.Material, l = by.get(mat); if (l) l.push(m); else by.set(mat, [m]) } })
   for (const [mat, ms] of by) {
     let nv = 0, ni = 0
     for (const m of ms) { nv += m.geometry.attributes.position.count; ni += m.geometry.index?.count ?? m.geometry.attributes.position.count }
@@ -166,10 +172,18 @@ export function together(root: THREE.Object3D, keep: (o: THREE.Object3D) => bool
     mesh.castShadow = ms.some((m) => m.castShadow); mesh.receiveShadow = ms.some((m) => m.receiveShadow); mesh.renderOrder = one.renderOrder
     mesh.raycast = () => {}
     if (one.userData.inked) mesh.userData.inked = true
-    for (const m of ms) { for (const c of [...m.children]) if (keep(c)) root.attach(c); m.removeFromParent() }
+    for (const m of ms) m.removeFromParent()
     root.add(mesh)
   }
   return root
+}
+
+/** nothing on it, for a plain colour drawn by the glass's program (with a picture, no light on it) instead of one of its own */
+function blank() {
+  const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.needsUpdate = true
+  return t
 }
 
 export function buildRoom(rooms: THREE.Object3D, bins: THREE.Object3D, safes: THREE.Object3D, lives: THREE.Object3D) {
@@ -184,7 +198,6 @@ export function buildRoom(rooms: THREE.Object3D, bins: THREE.Object3D, safes: TH
   // money on its shelf (item 2013), there while it's any)
   r.add(safes.clone(true))
   const node = (n: string) => r.getObjectByName(n) ?? null
-  const safe: SafeNodes = { door: node('DormSafeDoor'), dial: node('DormSafeDial'), lever: node('DormSafeHandle'), cash: node('DormSafeCash') }
   // (item 1960: what those living up here have about them (blender/dormlife.py, built in the room's own frame): what stands there one of the room's things, merged with them; the rest taken up and put back)
   const life = lifeOf(lives)
   for (const p of life.stands) r.add(p)
@@ -216,7 +229,8 @@ export function buildRoom(rooms: THREE.Object3D, bins: THREE.Object3D, safes: TH
     const src = m.material as THREE.MeshStandardMaterial, name = src.name
     m.castShadow = !/DormLampShade|TrashCanMesh|DormGlass|DormVeil|DormShell/.test(name)
     m.receiveShadow = !/DormScreen|DormGlass|DormVeil|DormShell/.test(name)
-    if (BARE.test(name) || /ConsoleLight/.test(m.name)) m.userData.inked = true
+    // (nor round what lies flat: the wet on the mat, the bath's water with something in it)
+    if (BARE.test(name) || /ConsoleLight|^MvDrops|^DormTubWater/.test(m.name)) m.userData.inked = true
     if (leafed(m)) return
     // (what shines goes into the small lights' one draw, as it lies in the room)
     if (name === 'DormGlow' || name === 'DormLed') {
@@ -237,7 +251,7 @@ export function buildRoom(rooms: THREE.Object3D, bins: THREE.Object3D, safes: TH
           : name === 'DormGlass' ? new THREE.MeshBasicMaterial({ map: sheenTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.36, toneMapped: false })
             // (the dark down the stair's opening, a sheet of it at each step; and what's under the floor there, drawn as nothing, over whoever's on the stair below it: seen down the opening, never under
             // the room)
-            : name === 'DormVeil' ? new THREE.MeshBasicMaterial({ color: '#0c0806', transparent: true, depthWrite: false, opacity: 0.42 })
+            : name === 'DormVeil' ? new THREE.MeshBasicMaterial({ color: '#0c0806', map: blank(), transparent: true, depthWrite: false, opacity: 0.42, toneMapped: false })
               : name === 'DormShell' ? new THREE.MeshBasicMaterial({ colorWrite: false })
                 : name === 'TrashCanMesh' ? new THREE.MeshToonMaterial({ map: src.map ?? null, emissive: warm(), emissiveIntensity: 1, ...BIN_WIRE })
                   // (with a picture of its own, or lit by the day outside (the frosted panes, items 456 and 2031); any other a plain colour, one of the trim sheet's)
@@ -262,13 +276,23 @@ export function buildRoom(rooms: THREE.Object3D, bins: THREE.Object3D, safes: TH
   const byName = (n: string) => made.get(n) ?? null, quilts = quiltsOf(byName)
   node('DormPrints')?.removeFromParent()
 
-  // ---- a copy of each thing the pointer can do something with, as it came, to be lit under it (rooms/dorm/RoomThings)
+  // ---- (item 2031) those moved by an object of the scene: its place taken by a bare one, the thing itself out to the room's own frame with the rest of what moves (the dial and the lever on the
+  // safe's door go with it)
+  const led_ = new Map<string, THREE.Object3D>()
+  for (const n of LED) { const o = node(n); if (o) { const g = new THREE.Object3D(); g.name = `${n}At`; g.position.copy(o.position); g.quaternion.copy(o.quaternion); led_.set(n, g) } }
+  for (const n of LED) { const o = node(n), g = led_.get(n); if (o && g) (led_.get(o.parent?.name ?? '') ?? r).add(g) }
+  for (const n of LED) { const o = node(n); if (o) r.attach(o) }
+  const lead = (n: (typeof LED)[number]) => led_.get(n) ?? null
+  const safe: SafeNodes = { door: lead('DormSafeDoor'), dial: lead('DormSafeDial'), lever: lead('DormSafeHandle'), cash: lead('DormSafeCash') }
+
+  // ---- a copy of each thing the pointer can do something with, as it came, to be lit under it (rooms/dorm/RoomThings; of what moves, rooms/dorm/moving keeps the shapes)
   const own = new Map<string, { geo: THREE.BufferGeometry; mat: THREE.Material }[]>()
-  for (const o of r.children) if (/^Tg/.test(o.name)) {
+  r.traverse((o) => {
+    if (!COPIED.test(o.name) || LOOSE.test(o.name) || HUNG[o.name]) return
     const l: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = []
-    o.traverse((q) => { const m = q as THREE.Mesh; if (m.isMesh) l.push({ geo: m.geometry.clone().applyMatrix4(m.matrixWorld), mat: m.material as THREE.Material }) })
+    o.traverse((q) => { const m = q as THREE.Mesh; if (m.isMesh && !/DormScreen|LifeLed/.test((m.material as THREE.Material).name)) l.push({ geo: m.geometry.clone().applyMatrix4(m.matrixWorld), mat: m.material as THREE.Material }) })
     own.set(o.name, l)
-  }
+  })
 
   // ---- one of each of the things one may have on their shelf for each of the three (blender/dorm.py has them in the first one's), so two of them can both read
   for (const o of r.children.filter((q) => q.name.startsWith('Nk'))) {
@@ -276,22 +300,15 @@ export function buildRoom(rooms: THREE.Object3D, bins: THREE.Object3D, safes: TH
     o.name = `${o.name}0`
   }
 
-  // ---- what moves, or comes and goes, out of the rest and into its own (rooms/dorm/moving); what hangs on a wall with that wall
-  const loose = r.children.filter((o) => LOOSE.test(o.name))
-  const moving = new Moving<Wall>(loose, wallOf, (m) => !m.userData.inked, LINE)
+  // ---- what moves, or comes and goes, out of the rest and into its own (rooms/dorm/moving), each with the wall it hangs on; the walls the view takes away too (six draws and their lines' six, once)
+  const loose = r.children.filter((o) => LOOSE.test(o.name) || HUNG[o.name])
+  const moving = new Moving<Wall>(loose, wallOf, (m) => !m.userData.inked, LINE, (n) => led_.get(n) ?? null)
   for (const o of loose) o.removeFromParent()
-  for (const [n, w] of Object.entries(HUNG)) { const o = node(n), to = node(CUTS[w]); if (o && to) to.attach(o) }
-  const bloom = node('TgPlantBloom')
   // (the room's line, in its own metres)
   inkModel(r, () => false, { width: LINE, weld: true })
-  const cut = Object.fromEntries((Object.keys(CUTS) as Wall[]).map((k) => [k, node(CUTS[k]) ?? new THREE.Group()])) as Record<Wall, THREE.Object3D>
   // (item 2015: the leaf of the balcony's glass door, which slides (dorm/Balcony); the bathroom's door, which slides too (item 427))
-  const balconyDoor = node('DormBalconyDoor'), bathDoor = node('DormBathDoor'), walls = Object.values(cut)
-  const alone = new Set<THREE.Object3D>([...walls, balconyDoor, bathDoor, safe.door, safe.cash, bloom].filter((o): o is THREE.Object3D => !!o))
-  // (a node of several materials is a group in the file, of one a mesh: what's put together in either goes under it)
-  for (const o of alone) if (!(o as THREE.Mesh).isMesh) together(o, (q) => q === safe.dial || q === safe.lever)
-  for (const o of [safe.dial, safe.lever]) if (o && !(o as THREE.Mesh).isMesh) together(o)
-  together(r, (o) => alone.has(o))
+  const balconyDoor = lead('DormBalconyDoor'), bathDoor = lead('DormBathDoor')
+  together(r)
   const glows = new Glows(GLOWS, shells)
   r.add(moving.root, glows.mesh)
 
@@ -304,11 +321,14 @@ export function buildRoom(rooms: THREE.Object3D, bins: THREE.Object3D, safes: TH
   }
   // (the glow round the set (its colour and how strong set each frame), let go with the room's own materials)
   const halo = new THREE.MeshBasicMaterial({ map: haloTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false })
-  const mats: THREE.Material[] = [...made.values(), trimOf(null), halo, led]
+  // (item 2031: what's written up in it, rooms/dorm/writing)
+  const writing = new Writing(warm())
+  r.add(writing.mesh)
+  const mats: THREE.Material[] = [...made.values(), trimOf(null), halo, led, writing.mesh.material as THREE.Material]
   return {
-    root: r, look: node('DormLook')?.position.clone() ?? new THREE.Vector3(0.15, 0.6, 0.1), marks, quilts, cuts: cut, balconyDoor, glass: byName('DormGlass'), bathDoor, bathX: bathDoor?.position.x ?? 0,
-    bathWin: byName('DormBathWindow') as THREE.MeshToonMaterial | null, warmed: mats.filter((m) => m.name !== 'DormBathWindow'), led, binAt, safe, life, lifeMat: byName('LifeSheet') ?? new THREE.MeshToonMaterial({ color: white }),
-    shade: byName('DormLampShade') as THREE.MeshBasicMaterial | null, lampAt, moving, glows, bloom, own,
+    root: r, look: node('DormLook')?.position.clone() ?? new THREE.Vector3(0.15, 0.6, 0.1), marks, quilts, balconyDoor, glass: byName('DormGlass'), bathDoor, bathX: bathDoor?.position.x ?? 0,
+    bathWin: byName('DormBathWindow') as THREE.MeshToonMaterial | null, warmed: mats.filter((m) => m.name !== 'DormBathWindow'), led, safe, life, lifeMat: byName('LifeSheet') ?? new THREE.MeshToonMaterial({ color: white }),
+    shade: byName('DormLampShade') as THREE.MeshBasicMaterial | null, lampAt, moving, glows, own, writing,
     tv: { g: tvCanvas.getContext('2d')!, tex: tvTex, box: tvBox, halo, last: -1, dark: false, left: 0, game: null as GameId | null, heard: heardNone() },
     // (gone down from, the room let go of the GPU (item 457: the shop alone loaded downstairs): every geometry in it and its own materials and their pictures; not the ink's one material, nor
     // anything the shop shares)
@@ -319,7 +339,7 @@ export function buildRoom(rooms: THREE.Object3D, bins: THREE.Object3D, safes: TH
         for (const v of Object.values(mat)) if ((v as THREE.Texture | null)?.isTexture) (v as THREE.Texture).dispose()
         mat.dispose()
       }
-      glows.dispose(); moving.dispose(); life.dispose()
+      glows.dispose(); moving.dispose(); writing.dispose(); life.dispose()
     },
   }
 }
