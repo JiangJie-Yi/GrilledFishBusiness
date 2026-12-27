@@ -116,6 +116,8 @@ export type QuiltPose = {
   roll: number
   /** how far down off his face its edge has slipped (slipOf) */
   slip: number
+  /** how far short of the mattress its hems hang either side, of how high it is there (over two of them, with no room to let it out) */
+  short: number
   /** how long ago each of his last shakes was (s, the oldest first; Infinity: none) */
   shakes: number[]
 }
@@ -124,13 +126,13 @@ export type QuiltUnder = Omit<QuiltPose, 'up' | 'turned'>
 /** `p` as it lies drawn up by `cover`, the futon `fold` of the way folded up, over what's under it (`u`) */
 export function quiltAs(p: QuiltPose, cover: number, turned: number, fold: number, u: QuiltUnder) {
   p.up = cover * (1 - smooth(0, 1, fold)); p.turned = turned
-  p.sit = u.sit; p.heave = u.heave; p.face = u.face; p.roll = u.roll; p.slip = u.slip
+  p.sit = u.sit; p.heave = u.heave; p.face = u.face; p.roll = u.roll; p.slip = u.slip; p.short = u.short
   for (let i = 0; i < p.shakes.length; i++) p.shakes[i] = u.shakes[i]
   return p
 }
-export const newQuilt = (): QuiltPose => ({ up: 1, turned: 0, sit: 0, heave: 0, face: 0, roll: 0, slip: 0, shakes: [Infinity, Infinity, Infinity] })
+export const newQuilt = (): QuiltPose => ({ up: 1, turned: 0, sit: 0, heave: 0, face: 0, roll: 0, slip: 0, short: 0, shakes: [Infinity, Infinity, Infinity] })
 /** what's under it as he sleeps downstairs, from staff/Boss each frame */
-export const QUILT_UNDER: QuiltUnder = { sit: 0, heave: 0, face: 0, roll: 0, slip: 0, shakes: [Infinity, Infinity, Infinity] }
+export const QUILT_UNDER: QuiltUnder = { sit: 0, heave: 0, face: 0, roll: 0, slip: 0, short: 0, shakes: [Infinity, Infinity, Infinity] }
 /** how much higher his chest and his belly come by one of his breath as it's counted (staff/Boss's `br`: his size, so much of it), swelling as he lies there */
 export const CHEST_BY_BREATH = 0.85
 /** turned back at his lap: how far drawn up that is; how far along the cloth it's folded there; how much lower it lies over his feet with him sat up (`sat`
@@ -254,7 +256,8 @@ const CUT = { from: 0.3, to: 0.95, along: 0.5 }
 /** his face turned, his chin carries it round with him: so far across him for each rad (of its half width), none of it at its hems, all of it from so far along
  * (from .. by). (Its cut went across it after his face, what's printed on it leaning over with that) */
 const CARRIED = { by: 0.2, along: [0.25, 0.8] as const }
-/** slipped down off him, its foot goes off the mattress's end and hangs to the floor there: so far down, by so far past it, that much less far out for it */
+/** slipped down off him, its foot goes off the mattress's end and hangs to the floor there, its corners no lower than its middle: so far down, by so far past it, that
+ * much less far out for it */
 const HANG = { down: 0.062, by: 0.1, in: 0.03 }
 /** rolled over, his arm on the side away from where he faces comes up under it: by how much of each rad, from how far out, where along (up by .. down
  * from) */
@@ -273,13 +276,13 @@ export function layQuilt(p: QuiltPose, o: QuiltOver, V: ArrayLike<number>, A: Ar
       const v = V[j] - cut * smooth(CUT.from, CUT.to, Math.abs(a)) - dip * Math.exp(-(((at - nose) / NOSE.wide) ** 2)), k = clamp(v / L) * PARTS, k0 = Math.min(PARTS - 1, Math.floor(k))
       const w = lerp(FW[k0], FW[k0 + 1], k - k0)
       const q = onLine((w > foot ? foot + (w - foot) * gather : w) * fit + drawn - p.slip), f = fell(q.high / QUILT.half, t, q.snug)
-      const hung = q.z < 0 ? smooth(0, HANG.by, -q.z) : 0
+      const hung = q.z < 0 ? smooth(0, HANG.by, -q.z) : 0, down = f.down * (1 - p.short) * q.high
       let off = lerp(FO[k0], FO[k0 + 1], k - k0) + crease * (1 - t * t)
       if (p.roll * g < 0) off -= p.roll * g * arm * smooth(ROLLED.from, 0.45, t) * (1 - smooth(0.6, 0.9, t))
       const sn = Math.sin(f.slope) * g, cs = Math.cos(f.slope), l = Math.hypot(sn, cs * q.nz, cs * q.ny) || 1, x = g * f.out * QUILT.half + (sn / l) * off
       out[m] = x + sway * (1 - f.down)
-      out[m + 1] = q.y - Math.cos(q.turn) * f.down * q.high + ((cs * q.ny) / l) * off - QUILT.droop * smooth(0.27, 0.39, Math.abs(x)) * (1 - smooth(0, 0.4, q.turn)) - HANG.down * hung
-      out[m + 2] = q.z + HANG.in * hung + Math.sin(q.turn) * f.down * q.high + ((cs * q.nz) / l) * off
+      out[m + 1] = q.y - Math.cos(q.turn) * down + ((cs * q.ny) / l) * off - QUILT.droop * smooth(0.27, 0.39, Math.abs(x)) * (1 - smooth(0, 0.4, q.turn)) * (1 - hung) - HANG.down * hung
+      out[m + 2] = q.z + HANG.in * hung + Math.sin(q.turn) * down + ((cs * q.nz) / l) * off
     }
   }
 }
@@ -294,9 +297,11 @@ export const PASSES = 0.56
 /**
  * His hands at its edge: `a` out across it (of half its width), beside his cheeks; `off` a mitten's middle off the cloth's (the cloth between his thumb under
  * it and his fingers over it), so far in from its edge (`hold`); under it from beside him (`from`, of the way along it), out round its edge and over onto it, by
- * `round` (rad, from straight under its edge); `reach` s about it, `let` s back. At his lap: on what's turned back there, `lap` from its fold
+ * `round` (rad, from straight under its edge); `reach` s about it, `let` s back. As it's turned back off him (all of it by so far down, `crest`: up to .. from): on the crest of
+ * its fold, from his own side of it, `past` where it's turned back; pushed down there with them, and they lie on it at his lap. (Nowhere further from his shoulders than his short
+ * arms go, 0.3 of his own measure, as they're kept)
  */
-export const HANDS = { a: 0.47, off: 0.07, hold: 0.04, from: 0.5, round: 2.85, reach: 0.4, let: 0.5, lap: 0.05 }
+export const HANDS = { a: 0.47, off: 0.07, hold: 0.04, from: 0.5, round: 2.85, reach: 0.4, let: 0.5, crest: [0.84, 0.94], past: 0.03 }
 const HAND_V = [0, 0], HAND_A = [0, 0], FOUR = new Float64Array(12), HELD = { x: 0, y: 0, z: 0 }
 /** a point of the cloth `v` along it, `a` across it (`side` 1 or -1), and off it by `up` on its top's side and `on` further along it, into HELD */
 function offCloth(p: QuiltPose, o: QuiltOver, v: number, a: number, side: number, up: number, on: number) {
@@ -309,15 +314,19 @@ function offCloth(p: QuiltPose, o: QuiltOver, v: number, a: number, side: number
   HELD.x = FOUR[c] + (nx / nl) * up + (wx / wl) * on; HELD.y = FOUR[c + 1] + (ny / nl) * up + (wy / wl) * on; HELD.z = FOUR[c + 2] + (nz / nl) * up + (wz / wl) * on
   return HELD
 }
-/** where the middle of one of his hands is (`side`: 1 toward +x): `k` of its way from beside him under the quilt (0) out onto its edge (1), and `lap` of the way
- * from there to on top of what's turned back at his lap (1) */
-export function handOn(p: QuiltPose, o: QuiltOver, k: number, side: number, lap = 0) {
-  const L = QUILT.long, under = clamp(k / 0.55), out = clamp((k - 0.45) / 0.55), q = -Math.PI / 2 + HANDS.round * out * out * (3 - 2 * out)
+/** how far his hands are on the crest of what's turned back of it (1), not at its edge */
+export const crestOf = (up: number, turned: number) => turned * (1 - smooth(HANDS.crest[0], HANDS.crest[1], up))
+/** where the middle of one of his hands is (`side`: 1 toward +x): `k` of its way from beside him under the quilt (0) out onto its edge (1), or, turned back off him, to its fold */
+export function handOn(p: QuiltPose, o: QuiltOver, k: number, side: number) {
+  // (as it's turned back, under its edge and not round it: on the side of it that comes up, what's turned back never goes through them)
+  k = Math.min(k, 1 - 0.5 * p.turned * (1 - smooth(0.8, 1, p.up)))
+  const L = QUILT.long, lap = crestOf(p.up, p.turned), under = clamp(k / 0.55), out = clamp((k - 0.45) / 0.55), q = -Math.PI / 2 + HANDS.round * out * out * (3 - 2 * out)
   offCloth(p, o, lerp(HANDS.from * L, L - HANDS.hold, under * under * (3 - 2 * under)), HANDS.a, side, HANDS.off * Math.sin(q), (HANDS.off + HANDS.hold * Math.cos(q)) * Math.cos(q) * smooth(0.5, 1, under))
   if (lap > 0) {
     const { x, y, z } = HELD
     foldsOf(p)
-    offCloth(p, o, Math.min(L, FOLD.back) - HANDS.lap, HANDS.a, side, 2 * FOLD.loop + HANDS.off, 0)
+    // (what's turned back there has its underside up)
+    offCloth(p, o, Math.min(L, FOLD.back + HANDS.past), HANDS.a, side, -HANDS.off, 0)
     HELD.x = lerp(x, HELD.x, lap); HELD.y = lerp(y, HELD.y, lap); HELD.z = lerp(z, HELD.z, lap)
   }
   return HELD

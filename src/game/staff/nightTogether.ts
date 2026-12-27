@@ -52,10 +52,11 @@ export const afterTogether = (bond: number) => clamp(bond + TOGETHER_BOND)
  * Where on her futon the two of them lie, and how far the quilt's let out over them (the room upstairs draws it): he lies on the side with
  * the more room (the room's +x: sd 1), and the quilt's let out that way by as much as there's room (at most `most`), on her side by a little
  * (at most `her`), never over the wall, the stair's well or a futon laid beside it, with `gap` between; each lies `side` from the futon's
- * middle, the further apart the more it's let out. `half`: the quilt's half width; positions along the room's x.
+ * middle, the further apart the more it's let out. `half`: the quilt's half width; positions along the room's x. `lack` (item 2030): how much of the room she'd have on her side
+ * there isn't (0 .. 1: three futons side by side): both of them `over` his way by as much as that, their one quilt a little too small for the two
  */
 export function bedFit(x: number, half: number, wall: number, well: number, others: { x: number; laid: boolean }[],
-  { gap = 0.03, most = 0.36, her = 0.12, side = [0.14, 0.19] as readonly [number, number] } = {}) {
+  { gap = 0.03, most = 0.36, her = 0.12, side = [0.14, 0.19] as readonly [number, number], over = 0.062 } = {}) {
   let left = x - half - (wall + gap), right = well - gap - (x + half)
   for (const b of others) {
     if (!b.laid) continue
@@ -65,5 +66,6 @@ export function bedFit(x: number, half: number, wall: number, well: number, othe
   const sd: 1 | -1 = right >= left ? 1 : -1
   const extra = Math.max(0, Math.min(most, Math.max(left, right)))
   const extraHer = Math.max(0, Math.min(her, Math.min(left, right)))
-  return { sd, extra, extraHer, side: side[0] + (side[1] - side[0]) * (extra / most) }
+  const lack = her > 0 ? 1 - extraHer / her : 0
+  return { sd, extra, extraHer, side: side[0] + (side[1] - side[0]) * (extra / most), over: over * lack, lack }
 }

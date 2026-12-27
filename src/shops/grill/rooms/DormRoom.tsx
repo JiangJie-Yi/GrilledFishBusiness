@@ -44,7 +44,7 @@ import { drawFuton, useKeptFuton, type FutonParts, type QuiltPrint } from '@/sho
 import { putSpecs, specsAway, specsState, stepSpecs, type Specs } from '@/shops/grill/staff/specsAside'
 import { SPECS_S, type SpecsSay } from '@/game/staff/specsAside'
 import { lieTiltOf } from '@/game/staff/layFromHead'
-import { HANDS, LAP, OVER_STAFF, PASSES, coverSat, edgeShort, newQuilt, quiltAs, type QuiltOver, type QuiltUnder } from '@/game/staff/sleepQuilt'
+import { HANDS, LAP, OVER_STAFF, PASSES, coverSat, crestOf, edgeShort, newQuilt, quiltAs, type QuiltOver, type QuiltUnder } from '@/game/staff/sleepQuilt'
 import { reachArm } from '@/scene/people/sleeves'
 import { Html } from '@/scene/interact/Html'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
@@ -646,7 +646,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
       fb.position.set(spot.x, spot.y + UP_FUTON.y, spot.z + UP_FUTON.z)
       fb.rotation.set(0, Math.PI, 0)
       fb.scale.setScalar(UP_FUTON.scale)
-      RES_UNDER.slip = TWO_SLIP * two
+      RES_UNDER.slip = TWO_SLIP * two; RES_UNDER.short = (TWO_SHORT[0] + (TWO_SHORT[1] - TWO_SHORT[0]) * TWO.lack) * two
       drawFuton(fs, { fold, unroll: spread, cover: cv, turned, pillow: spread * (1 - fold), widen: 1 + (TWO.extra + TWO.extraHer) / (KAKE_W * UP_FUTON.scale) * two,
         shift: -TWO.sd * (TWO.extra - TWO.extraHer) / 2 * two / UP_FUTON.scale }, RES_UNDER)
     }
@@ -654,7 +654,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
      * her half of it, a little turned to him: OwnerBeside */
     const lieBack = (e: number) => {
       const len = 0.95 * FIG_SCALE / 0.823 - RES_ALONG, two = TWO.k * (NIGHT_WITH.id === m.id ? 1 : 0)
-      o.position.set(spot.x - TWO.sd * TWO.side * two, spot.y + 0.04 + 0.04 * e + lieRise(e), spot.z + len + (TWO_STAND - len) * (1 - e))
+      o.position.set(spot.x - TWO.sd * (TWO.side - TWO.over) * two, spot.y + 0.04 + 0.04 * e + lieRise(e), spot.z + len + (TWO_STAND - len) * (1 - e))
       o.rotation.set(-Math.PI / 2 * e, TWO.sd * TWO_ROLL * two, 0, 'XYZ')
     }
     const ownPose = (which: 'lay' | 'roll', t: number, len: number) => { OWN_IN.pose = which; OWN_IN.t = t; OWN_IN.s = len; job.home = homePose(OWN_IN, own) }
@@ -846,9 +846,12 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
  */
 const TWO_ROLL = 0.12
 /** the quilt over the two of them: let out toward his side by as much as there's room for (at most TWO_EXTRA: his broad shoulders under
- * it; at its own width his shoulder and arm came out at its side, as item 631's did through his own), drawn up a little less far (to their
- * chests: their heads and shoulders on the pillows, seen from the room's front over its top edge) */
-const TWO_EXTRA = 0.36, TWO_SLIP = 0.07
+ * it; at its own width his shoulder and arm came out at its side, as item 631's did through his own), drawn up to just under both their noses (item
+ * 2030; it was to their chests); its hems hanging short of the mattress either side (of how high it is: TWO_SHORT), over two; the more so with no room to let it
+ * out on her side (three futons side by side: her arm came out through it) */
+const TWO_EXTRA = 0.36, TWO_SLIP = 0.02, TWO_SHORT = [0.15, 0.5] as const
+/** (item 2030) how much further up beside her he lies than flat on his back from the same place as she does, for their noses to be side by side: the quilt's edge was over his */
+const TWO_ALONG = 0.08
 /** and on her side, as she's moved over toward its edge: as far again, if there's room (her hand came out at its edge; item 1674: the
  * owner's quilt up here is 13 cm narrower a side than the old one (0.78 to 1.04), and at 0.12 her hand came out again: 0.25 puts its
  * edge back where it was) */
@@ -856,8 +859,8 @@ const TWO_EXTRA_HER = 0.25
 /** how far each is from the futon's middle: apart as the quilt's let out, closer where it can't be */
 const TWO_SIDE = [0.14, 0.19] as const
 /** how far over to her half she is (0..1, eased as he comes and goes); the side he's on (+1 her right, the room's +x), how far each lies
- * from the futon's middle, how much the quilt's let out his way: the residents read it */
-const TWO = { k: 0, sd: 1, side: 0.19, extra: TWO_EXTRA, extraHer: TWO_EXTRA_HER }
+ * from the futon's middle, how much the quilt's let out his way, how far both are over his way for want of room on hers (bedFit): the residents read it */
+const TWO = { k: 0, sd: 1, side: 0.19, extra: TWO_EXTRA, extraHer: TWO_EXTRA_HER, over: 0, lack: 0 }
 const HEART_GEO = (() => {
   // (a heart's outline, two lobes and a point, a few steps a curve: flat, its triangles by earcut, not fanned from its middle)
   const s = new THREE.Shape()
@@ -887,7 +890,8 @@ const SHADE = new THREE.Color('#ffe6b8'), SHADE_TWO = new THREE.Color('#ffc9a0')
 const SHADE_OFF: Record<string, THREE.Color> = { dawn: new THREE.Color('#a9998a'), day: new THREE.Color('#e9dcc0'), dusk: new THREE.Color('#9c8468'), night: new THREE.Color('#4b4238') }
 const OwnerBeside = memo(function OwnerBeside({ living, marks, mats, wallX }: { living: readonly Living[]; marks: Marks; mats: THREE.Material[]; wallX: number }) {
   const g = useRef<THREE.Group>(null), hearts = useRef<THREE.Group>(null)
-  const st = useRef({ k: 0, shown: false, warm: -1 })
+  // (item 2030: his moustache pressed down under the quilt, as in his own bed)
+  const st = useRef({ k: 0, shown: false, warm: -1, tache: undefined as THREE.Object3D | undefined, tacheY: 0, tacheZ: 0, tacheAt: newTache() })
   useFrame(({ camera }, dt) => {
     const o = g.current, hs = hearts.current
     if (!o || !hs) return
@@ -915,14 +919,17 @@ const OwnerBeside = memo(function OwnerBeside({ living, marks, mats, wallX }: { 
     Object.assign(TWO, bedFit(spot.x, KAKE_W * UP_FUTON.scale / 2, wallX, STAIR.x - STAIR.w / 2, marks.beds.filter((_, j) => j !== k).map((b, j) => ({ x: b.x, laid: BEDS_LAID[j >= k ? j + 1 : j] })),
       { most: TWO_EXTRA, her: TWO_EXTRA_HER, side: TWO_SIDE }))
     // (on her futon's other half, lying as she does, turned a little to her; as he comes in under the quilt, a little low, rising to it)
-    const len = 0.95 * BOSS_FIG / 0.823
+    const len = 0.95 * BOSS_FIG / 0.823 - TWO_ALONG
     // (item 1244: come across the room from his bath (OwnerBath), stood at its foot turned from it: back he lies onto it, sliding up it
     // under the quilt as it's lifted over the two of them, his head to the pillow (no way round to its pillow's end: the chest and the
     // television's stand are 11 and 15 cm from it); the night he came straight up (item 637), there already)
     const lie = BOSS_BATH.up && BOSS_BATH.then === 'her' ? THREE.MathUtils.smoothstep(s.k, 0, 0.6) : 1
     // (stood on its quilt to begin with, as he came onto it: down onto the mattress under it as he lies back)
-    o.position.set(spot.x + TWO.sd * TWO.side, spot.y + 0.04 - 0.04 * (1 - TWO.k) + lieRise(lie), spot.z + len + (TWO_STAND - len) * (1 - lie))
+    // (item 2030: as high as she lies, his face as far out of it as hers: it was 4 cm lower, his nose under the quilt's edge)
+    o.position.set(spot.x + TWO.sd * (TWO.side + TWO.over), spot.y + 0.04 + 0.04 * lie - 0.04 * (1 - TWO.k) + lieRise(lie), spot.z + len + (TWO_STAND - len) * (1 - lie))
     o.rotation.set(-Math.PI / 2 * lie, -TWO.sd * TWO_ROLL * lie, 0)
+    if (!s.tache && (s.tache = o.getObjectByName('BossMoustache'))) { s.tacheY = s.tache.position.y; s.tacheZ = s.tache.position.z }
+    if (s.tache) { s.tache.position.y = s.tacheY; s.tache.position.z = s.tacheZ; pressTache(s.tache, s.tacheAt, lie > 0.9 && TWO.k > 0.6 ? TWO_SLIP : Infinity, dt) }
     // (a small heart now and then, rising from between them, swelling a little, fading as it goes; turned to the eye)
     const t = performance.now() / 1000
     hs.children.forEach((h, i) => {
@@ -1012,7 +1019,7 @@ const OwnerBath = memo(function OwnerBath({ living, marks, wallX }: { living: re
           // futons' feet, and up to its foot)
           const fit = alone ? null : bedFit(spot.x, KAKE_W * UP_FUTON.scale / 2, wallX, STAIR.x - STAIR.w / 2, marks.beds.filter((_, j) => j !== k).map((bd, j) => ({ x: bd.x, laid: BEDS_LAID[j >= k ? j + 1 : j] })),
             { most: TWO_EXTRA, her: TWO_EXTRA_HER, side: TWO_SIDE })
-          const x = fit ? spot.x + fit.sd * fit.side : spot.x, y = marks.top.y
+          const x = fit ? spot.x + fit.sd * (fit.side + fit.over) : spot.x, y = marks.top.y
           s.way = [BATH_AT.front, ...toFutons(marks.top), new THREE.Vector3(x, y, spot.z + TWO_STAND)]
           s.len = lengthOf(s.way); s.key = key
           // (the way he faces as he comes to it, turned round from that)
@@ -1589,11 +1596,11 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
     const holds = wq ? wq.phase !== 'open' || (1 - wq.k) * (DORM_FUTONS.rush ? WAKE_RUSH_S : WAKE_S).open < HANDS.reach : woke < 0 && !turned && f > PASSES && f < 1
     s.hold = THREE.MathUtils.clamp(s.hold + (holds ? dt / HANDS.reach : -dt / HANDS.let), 0, 1)
     if (s.hold > 0 && pr.hr && pr.hl && q) {
-      const k = s.hold * s.hold * (3 - 2 * s.hold), lap = turned ? lapOf(f) : 0, w = holdW(k, lap) * (1 - reach)
+      const k = s.hold * s.hold * (3 - 2 * s.hold), w = holdW(k, turned ? lapOf(f) : 0) * (1 - reach), arm = k * crestOf(f, turned ? 1 : 0) * (1 - reach)
       R.add(pr.hr0); L.add(pr.hl0)
-      palmOnQuilt(q, UP_QUILT, pr.hr, pr.palmR!, -1, k, lap, w, R); palmOnQuilt(q, UP_QUILT, pr.hl, pr.palmL!, 1, k, lap, w, L)
+      palmOnQuilt(q, UP_QUILT, pr.hr, pr.palmR!, -1, k, w, R); palmOnQuilt(q, UP_QUILT, pr.hl, pr.palmL!, 1, k, w, L)
       R.sub(pr.hr0); L.sub(pr.hl0)
-      reachArm(pr.hr, k * lap * (1 - reach)); reachArm(pr.hl, k * lap * (1 - reach))
+      reachArm(pr.hr, arm); reachArm(pr.hl, arm)
     } else { reachArm(pr.hr, 0); reachArm(pr.hl, 0) }
     pr.hr?.position.copy(pr.hr0).add(R)
     pr.hl?.position.copy(pr.hl0).add(L)

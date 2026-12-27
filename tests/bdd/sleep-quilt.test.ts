@@ -123,8 +123,8 @@ feature('老闆睡覺的棉被：蓋到鼻子下、看得到身體、搖醒時�
       const a = laid(), b = laid({ slip: 0.08 }), at = (P: Float64Array, j: number) => P[(j * C + MID) * 3 + 2]
       expect(at(a, 6) - at(b, 6)).toBeGreaterThan(0.05); expect(at(a, 0) - at(b, 0)).toBeGreaterThan(0.045)
       expect(b[MID * 3 + 1]).toBeLessThan(a[MID * 3 + 1] - 0.04)
-      expect(b[MID * 3 + 1]).toBeGreaterThan(0.015)
     })
+    and('兩個角也只垂到地上，不會陷進地板', () => { for (const slip of [0.04, 0.08, SHAKE.most]) { const P = laid({ slip }); for (let i = 0; i < C; i++) expect(P[i * 3 + 1], `滑 ${slip} 第 ${i} 欄`).toBeGreaterThan(0.015) } })
   })
 
   scenario('搖一下：肩膀先動，被子晚一點跟上，越靠腳越晚，越來越小，停得住', ({ given, then, and }) => {
@@ -214,6 +214,20 @@ feature('老闆睡覺的棉被：蓋到鼻子下、看得到身體、搖醒時�
     })
     and('越掀露出的白裡越多', () => { let was = 0; for (const up of [0.8, 0.65, 0.5, 0.35, LAP.up]) { foldsOf(pose({ up })); const over = QUILT.long - FOLD.back; expect(over).toBeGreaterThan(was); was = over } })
     and('坐好以後被子在腰以下，蓋著腿', (w) => { const { P } = w.at(1, 1); let far = 0; for (let i = 2; i < P.length; i += 3) far = Math.max(far, P[i]); expect(far).toBeLessThan(0.66); expect(far).toBeGreaterThan(OVER_OWNER.waist[0]) })
+    and('他的手扶著翻下來的那道摺一起往下，最後擱在腿上的摺上；一路都在他自己這一面，被子沒有穿過手', () => {
+      for (const side of [1, -1]) {
+        let was = null as null | [number, number, number]
+        for (let i = 0; i <= 60; i++) {
+          const up = Math.max(0, (i - 26) / 34), p = { up: coverSat(Math.min(1, i / 26), up), sit: LAP.sat * up }, P = laid(p), { x, y, z } = handOn(pose(p), OVER_OWNER, 1, side)
+          let least = 9
+          for (let j = 0; j < R * C; j++) least = Math.min(least, Math.hypot(P[j * 3] - x, P[j * 3 + 1] - y, P[j * 3 + 2] - z))
+          expect(least, `${side} ${i}`).toBeGreaterThan(HANDS.off * 0.7)
+          expect(least, `${side} ${i}`).toBeLessThan(HANDS.off * 1.5)
+          if (was) expect(Math.hypot(x - was[0], y - was[1], z - was[2]), `${side} ${i}`).toBeLessThan(0.08)
+          was = [x, y, z]
+        }
+      }
+    })
   })
 
   scenario('鋪開、蓋上、掀開、收起來，一路都連得起來，沒有突然跳一下', ({ then, and }) => {

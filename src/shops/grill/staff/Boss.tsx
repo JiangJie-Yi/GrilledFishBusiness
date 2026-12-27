@@ -39,7 +39,7 @@ import { notchStepY, type NotchStep } from '@/game/staff/notchStep'
 import { OWN_EYES, firstDt, ownPace, ownTurn, spinOf } from '@/game/staff/setOff'
 import { LEANT, RUN_FROM, WALK_SPEED, bobOf, footLift, gaitStep, handSwing, newGait, rockOf, squashOf, type Gait } from '@/game/staff/bossGait'
 import { OnTread } from '@/scene/people/tread'
-import { CHEST_BY_BREATH, HANDS, LAP, OVER_OWNER, PASSES, QUILT_UNDER, SHAKE, coverSat, edgeShort, handOn, holdsAfter, newQuilt, quiltAs, shoulderRock, slipOf, stirOf, type QuiltPose } from '@/game/staff/sleepQuilt'
+import { CHEST_BY_BREATH, HANDS, LAP, OVER_OWNER, PASSES, QUILT_UNDER, SHAKE, coverSat, crestOf, edgeShort, handOn, holdsAfter, newQuilt, quiltAs, shoulderRock, slipOf, stirOf, type QuiltPose } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { chewFace, emptyMouth, jawAt, TASTE_S, type ChewFace, type Jaw } from '@/game/guests/chew'
 import { gulpAt, GULPER, gulpsDown, SIP_BACK, SIP_TIP } from '@/game/guests/gulp'
@@ -903,10 +903,10 @@ function holdsQuilt(bd: BedTrip, cover: number) {
   return ph === 'awake' || ph === 'relie' || (ph === 'rise' && riseBeat(bd.t).phase === 'sit')
 }
 /** (item 2030) a palm of his put to its place on the quilt (`p`, as it lies on the futon `on`): `side` 1 toward the futon's +x (his left hand's: he lies on his back, his head at
- * its far end), `k` of the way out to it from under it, `lap` of the way to resting at his lap; what its bone's to be at into `out`, `w` of the way there from what it's at */
-export function palmOnQuilt(on: THREE.Object3D | null, p: QuiltPose, hand: THREE.Object3D, palm: THREE.Vector3, side: 1 | -1, k: number, lap: number, w: number, out: THREE.Vector3) {
+ * its far end), `k` of the way out to it from under it; what its bone's to be at into `out`, `w` of the way there from what it's at */
+export function palmOnQuilt(on: THREE.Object3D | null, p: QuiltPose, hand: THREE.Object3D, palm: THREE.Vector3, side: 1 | -1, k: number, w: number, out: THREE.Vector3) {
   if (!on) return
-  const h = handOn(p, OVER_OWNER, k, side, lap)
+  const h = handOn(p, OVER_OWNER, k, side)
   palmAt(hand, palm, on.localToWorld(QUILT_W.set(h.x, h.y, h.z)), QUILT_P)
   out.lerp(QUILT_P, w)
 }
@@ -6699,7 +6699,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const onQuilt = bd.hold = bedOn && ff.on ? THREE.MathUtils.clamp((bd.hold ?? 0) + (holdsQuilt(bd, ff.cover) ? dt / HANDS.reach : -dt / HANDS.let), 0, 1) : 0
     const atLap = onQuilt > 0 && ff.turned ? lapOf(ff.cover) : 0
     if (onQuilt > 0) { palm.current ??= drawnCentre(root, parts.handR!); palmL.current ??= drawnCentre(root, parts.handL!) }
-    const armsOut = bedOn && trip && bd.phase === 'cat' ? easeIO(crouchOf(trip.t, trip.order)) : onQuilt > 0 ? onQuilt * atLap : atCounter?.arm ?? 0
+    const armsOut = bedOn && trip && bd.phase === 'cat' ? easeIO(crouchOf(trip.t, trip.order)) : onQuilt > 0 ? onQuilt * crestOf(ff.cover, ff.turned ? 1 : 0) : atCounter?.arm ?? 0
     reachArm(parts.handR, act === 'lids' ? LIDS_LIE.R.k : armsOut); reachArm(parts.handL, act === 'lids' ? LIDS_LIE.L.k : armsOut)
     if (bd.phase !== 'cat') CAT_FEED.rubbing = false
     if (bedOn && trip && parts.handR && parts.handL && (bd.phase === 'toCat' || bd.phase === 'cat' || bd.phase === 'back')) {
@@ -6720,12 +6720,12 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (item 1364: his futon taken up and carried: his palms on its far end low down either side, on their way out to it round its side as
       // he takes it up (futonHeld), the bones put for them; nothing of his walk's swing, his hands are full)
       if (futonHands) { palmAt(parts.handR, palm.current, FH_R, R); palmAt(parts.handL, palmL.current, FH_L, L) }
-      // (item 2030: his hands on the quilt (holdsQuilt): out from under it round its edge and hold of it there, on what's turned back of it once that's at his lap; up
+      // (item 2030: his hands on the quilt (holdsQuilt): out from under it round its edge and hold of it there, on its fold as it's turned back off him; up
       // off it as he stretches)
       if (onQuilt > 0) {
         const k = onQuilt * onQuilt * (3 - 2 * onQuilt), wb = bd.phase === 'waking' ? wakeBeat(bd.t, !!bd.wakeRush) : null
         const w = holdW(k, atLap) * (wb?.phase === 'stretch' ? 1 - wakeStretchUp(wb.k) : 1), on = BOSS_BED.futon.obj
-        palmOnQuilt(on, QUILT_NOW, parts.handR, palm.current, -1, k, atLap, w, R); palmOnQuilt(on, QUILT_NOW, parts.handL, palmL.current, 1, k, atLap, w, L)
+        palmOnQuilt(on, QUILT_NOW, parts.handR, palm.current, -1, k, w, R); palmOnQuilt(on, QUILT_NOW, parts.handL, palmL.current, 1, k, w, L)
       }
     }
     // (item 1452: through the bar's gates, and by what stands at them, his empty hands drawn in round his belly to before it (staff/ownerHands);

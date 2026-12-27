@@ -41,19 +41,20 @@ export function makeQuiltCloth(flat: THREE.BufferGeometry, theirs = false) {
   g.deleteAttribute('uv1'); g.deleteAttribute('uv2')
   g.boundingBox = new THREE.Box3(); g.boundingSphere = new THREE.Sphere()
   return { g, A, S, C, R, at, half, pic, V: new Float64Array(R), mid: new Float64Array(many * 3), way: new Float64Array(many * 3), pts: new Float64Array(many * 6), nor: new Float64Array(many * 6),
-    uv: new Float64Array(many * 4), was: new Float64Array(10).fill(NaN), over: null as QuiltOver | null }
+    uv: new Float64Array(many * 4), was: new Float64Array(TELLS).fill(NaN), over: null as QuiltOver | null }
 }
 /** has how it lies changed from what it was last bent to (told down as it is now, if so)? */
 function changed(c: QuiltCloth, p: QuiltPose, over: QuiltOver) {
   const w = c.was, now = NOW, old = c.over !== over
-  now[0] = p.up; now[1] = p.turned; now[2] = p.sit; now[3] = p.heave; now[4] = p.face; now[5] = p.roll; now[6] = p.slip
+  now[0] = p.up; now[1] = p.turned; now[2] = p.sit; now[3] = p.heave; now[4] = p.face; now[5] = p.roll; now[6] = p.slip; now[10] = p.short
   for (let i = 0; i < 3; i++) now[7 + i] = p.shakes[i] < SHAKE.over ? p.shakes[i] : SHAKE.over
   let far = old
-  for (let i = 0; i < 10 && !far; i++) far = !(Math.abs(now[i] - w[i]) < TOLD)
+  for (let i = 0; i < TELLS && !far; i++) far = !(Math.abs(now[i] - w[i]) < TOLD)
   if (far) { w.set(now); c.over = over }
   return far
 }
-const NOW = new Float64Array(10)
+/** how many numbers how it lies is told by */
+const TELLS = 11, NOW = new Float64Array(TELLS)
 /** the way out of a grid of points `P` (from its `o`th on) at row j, column i: across its two neighbours' ways, into N there, `s` 1 or -1 */
 function outOf(P: Float64Array, N: Float64Array, o: number, C: number, R: number, j: number, i: number, s: number) {
   const m = o + (j * C + i) * 3, a = o + (j * C + Math.min(C - 1, i + 1)) * 3, b = o + (j * C + Math.max(0, i - 1)) * 3, c = o + (Math.min(R - 1, j + 1) * C + i) * 3, d = o + (Math.max(0, j - 1) * C + i) * 3

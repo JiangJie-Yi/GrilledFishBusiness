@@ -69,5 +69,13 @@ feature('住在二樓的女員工，睡覺時間有機率跟老闆恩愛（第 6
       expect(f.extra).toBeCloseTo(0.36, 5)
       expect(f.side).toBeCloseTo(0.19, 5)
     })
+    and('住滿三個人、她那邊一點空位都沒有：兩個人一起往老闆那邊挪一點，躺得一樣近，還在被子底下', () => {
+      // (item 2030: the three futons side by side as they are, their quilts 0.78 wide: her hand and her arm came out at its edge)
+      const f = bedFit(0.23, 0.39, wall, well, [{ x: -1.38, laid: true }, { x: -0.575, laid: true }], { most: 0.36, her: 0.25 }), roomy = bedFit(0.02, 0.39, wall, well, [{ x: -1.12, laid: true }], { most: 0.36, her: 0.25 })
+      expect(f.extraHer).toBe(0); expect(f.lack).toBe(1); expect(f.over).toBeGreaterThan(0.05)
+      expect(roomy.lack).toBe(0); expect(roomy.over).toBe(0)
+      // (where each lies from the middle: hers nearer, his further; no further apart for it, and neither past the quilt's own side)
+      expect(f.side - f.over).toBeGreaterThan(0); expect(f.side + f.over + 0.3).toBeLessThan(0.39 + f.extra)
+    })
   })
 })
