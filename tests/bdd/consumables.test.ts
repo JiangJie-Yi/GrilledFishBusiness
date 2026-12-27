@@ -8,6 +8,7 @@ import { canServe, restockOrder, SIDE_PAR, takeStock, type Stock } from '@/game/
 import { BENTO_BOX, BIN_BAG, boxMissing, CEDAR_BOX, FOIL, FRY_PAPER, GAS_CAN, inPlay, NAPKIN, PACKS, papersFor, PLACEMAT, PULP_BOX, SOUP_CUP, SPLIT_STICKS, SPONGE, SPONGE_PLATES, TAKE_BAG,
   consumablesStart, takeawayUses } from '@/game/stock/consumables'
 import { printSlip, RECEIPT, ROLL_SLIPS } from '@/game/money/receipts'
+import { BED_SALT } from '@/game/stock/bedSalt'
 import { CHARCOAL, FRYOIL, startingSupplies, supplyName } from '@/game/stock/supplies'
 import { about, newNights, nightCost, nightsLeft, nightsSaid, noteUse, NIGHTS_KEPT, packsOf, perNight, readNights, supplyRow, supplyRows, SUPPLY_GROUPS } from '@/game/stock/supplyTable'
 import { supplyTip } from '@/game/stock/supplyTips'
@@ -118,10 +119,12 @@ feature('耗材總表：剩多少、每晚用多少、還能撐幾晚、什麼�
     then('只訂瓦斯罐與袋子，各一包', (w) => { expect(w.o.buy[GAS_CAN]).toBe(PACKS[GAS_CAN].n); expect(w.o.buy[TAKE_BAG]).toBe(PACKS[TAKE_BAG].n); for (const id of NEW) if (id !== GAS_CAN && id !== TAKE_BAG) expect(w.o.buy[id], id).toBeUndefined() })
     and('花的錢不超過手上的', (w) => { const poor = restockOrder(grill, [entry('Saury')], w.stock, 20, 60); expect(poor.cost).toBeLessThanOrEqual(20) })
   })
-  scenario('一晚的耗材錢合理：不到一晚營收的百分之五', ({ when, then, and }) => {
-    when('照一般一晚的用量算', (w) => { w.all = nightCost(newNights()); w.added = NEW.reduce((n, id) => { const r = supplyRow(id)!; return n + (r.night * r.cost) / r.n }, 0) })
+  // (item 2025: the hearth's bed salt beside them, a cost of its own on the day's sheet)
+  scenario('一晚的耗材錢合理：不到一晚營收的百分之五，鋪鹽床的鹽另外算', ({ when, then, and }) => {
+    when('照一般一晚的用量算', (w) => { const s = supplyRow(BED_SALT)!; w.salt = (s.night * s.cost) / s.n; w.all = nightCost(newNights()) - w.salt; w.added = NEW.reduce((n, id) => { const r = supplyRow(id)!; return n + (r.night * r.cost) / r.n }, 0) })
     then('以前沒算的加起來一晚約 NT$140 到 200', (w) => { expect(w.added).toBeGreaterThan(120); expect(w.added).toBeLessThan(210) })
     and('連同原本就有算的，不到 NT$1,000（一晚營收約兩萬）', (w) => { expect(w.all).toBeLessThan(1000) })
+    and('鋪鹽床的鹽一晚約 NT$550（平均 1.2 袋），不到營收的百分之三', (w) => { expect(w.salt).toBeGreaterThan(450); expect(w.salt).toBeLessThan(600) })
   })
   scenario('廚房的點單也用掉紙，跟收據同一種紙捲：印完換一捲備用的', ({ given, when, then, and }) => {
     given('廚房的出單機剩 1 張，備用的有 5 捲', (w) => { w.roll = 1; w.spares = 5 })

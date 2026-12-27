@@ -3,6 +3,7 @@ import type { Lang } from '@/data/i18n'
 import { ROLL, SOAP, TOWEL } from '@/game/guests/washroom'
 import { CAN_S } from '@/game/kitchen/torchGas'
 import { RECEIPT } from '@/game/money/receipts'
+import { BED_BUSY, BED_DAY, BED_SALT } from './bedSalt'
 import { CANDLE, MATCH } from './candleStock'
 import { BENTO_BOX, BIN_BAG, CEDAR_BOX, FOIL, FRY_PAPER, GAS_CAN, NAPKIN, PLACEMAT, PULP_BOX, SOUP_CUP, SPLIT_STICKS, SPONGE, SPONGE_PLATES, TAKE_BAG } from './consumables'
 import { CUPS } from './cupStock'
@@ -17,6 +18,8 @@ const A_SECOND = Math.round(100 / CAN_S)
 
 const TIPS: Readonly<Record<string, readonly [string, string, string]>> = {
   [CHARCOAL]: ['桌上的炭箱空了，從地上的麻袋補滿；都空了就沒有炭可加', '卓上の炭箱が空になると床の袋から補充。袋も空なら炭は足せない', 'The crate on the table is filled from the sack; with both empty there is no charcoal to put on'],
+  [BED_SALT]: [`老闆每天下午鋪鹽床用 ${BED_DAY} 袋，前一晚客人多就用 ${BED_BUSY} 袋；沒有就把舊鹽篩過再鋪`, `店主が毎日午後の塩床づくりに ${BED_DAY} 袋、前の晩が忙しければ ${BED_BUSY} 袋。なければ古い塩をふるって敷き直す`,
+    `${BED_DAY} bag for the hearth’s bed each afternoon, ${BED_BUSY} after a busy night; with none, the old salt is sifted and laid again`],
   [GAS_CAN]: [`噴燈噴一秒用掉 ${A_SECOND}%；空了換一罐，沒有備用的就用火柴和報紙引火`, `トーチは1秒で${A_SECOND}%使う。空になったら缶を交換、予備がなければマッチと新聞紙で火を付ける`, `The torch burns ${A_SECOND}% a second; empty, its can is changed, and with no spare the fire is lit with a match and newspaper`],
   [MATCH]: ['點一次石燈籠用一根；噴燈沒瓦斯時也用它引火', '石灯籠を灯すたびに1本。トーチのガスが切れたときの火付けにも使う', 'One for each lighting of the stone lantern, and for the charcoal when the torch is out of gas'],
   [CANDLE]: ['石燈籠的蠟燭燒完換一根；沒有就點不了燈', '石灯籠のろうそくが燃え尽きたら1本。なければ灯せない', 'A new one in the stone lantern as the old one burns down; with none it stays dark'],

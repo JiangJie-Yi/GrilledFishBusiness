@@ -6,6 +6,7 @@
 // shops/grill/staff/bossLedger's
 import { tl, type Lang } from '@/data/i18n'
 import { FIRST_DAY } from '@/game/world/clock'
+import { BED_FIRST } from '@/game/stock/bedSalt'
 import { SHOP_COST } from './economy'
 import type { DayRecord } from './daySummary'
 
@@ -39,18 +40,19 @@ export const LEDGER_ROWS = [9, 10] as const
 
 /** what the shop cost to set up, as he wrote it down: [zh, ja, en, how many, NT$], in all SHOP_COST */
 export const SET_UP: readonly (readonly [string, string, string, string, number])[] = [
-  ['桌椅、吧台', '客席一式', 'Bar, stools', '1', 26000],
-  ['酒、調味料', '酒・調味料', 'Sake, sauces', '1', 15200],
+  ['桌椅、吧台', '客席一式', 'Bar, stools', '1', 24000],
+  ['招牌、暖簾', '看板・のれん', 'Sign, noren', '6', 21000],
   ['碗盤、酒杯', '食器・グラス', 'Plates, cups', '80', 14500],
-  ['暖簾、燈籠', 'のれん・提灯', 'Noren, lamps', '5', 12000],
-  ['木頭招牌', '木の看板', 'Wooden sign', '1', 9000],
+  ['酒、調味料', '酒・調味料', 'Sake, sauces', '1', 13500],
   ['備長炭', '備長炭', 'Binchotan', '5', 8500],
   ['鐵串', '鉄串', 'Iron skewers', '120', 6000],
+  // (item 2025: the hearth's bed filled for the first time: bedSalt's BED_FIRST bags)
+  ['鹽床用鹽', '塩床の塩', 'Bed salt', String(BED_FIRST), 3700],
   ['紙巾、清潔', '紙・掃除用品', 'Paper, soap', '1', 5000],
   ['神棚、御神酒', '神棚・お神酒', 'Shrine, sake', '1', 3800],
 ]
 /** which of them the receipt taped in is of: the charcoal */
-export const RECEIPT_OF = 5
+export const RECEIPT_OF = 4
 
 /** what of a new shop has been seen to: its dishes on the menu, its hands taken on, its stock in */
 export type Ready = { menu: boolean; crew: boolean; stock: boolean }
@@ -144,7 +146,7 @@ export function ledgerOf(o: { days: readonly DayRecord[]; lang: Lang; /** a sum 
     const known = wage + (w ? w.food + w.fuel + w.utility + w.rent + w.fees : 0)
     const out: [string, number, string?][] = [
       [t('食材、酒水', '食材・酒', 'Food, drinks'), w?.food ?? 0],
-      [t('木炭', '炭', 'Charcoal'), w?.fuel ?? 0],
+      [t('木炭、鹽', '炭・塩', 'Charcoal, salt'), w?.fuel ?? 0],
       [t('工資', '給料', 'Wages'), wage, w?.hands ? t(`${w.hands}人`, `${w.hands}人`, String(w.hands)) : undefined],
       [t('水電瓦斯', '光熱費', 'Power, gas'), w?.utility ?? 0],
       [t('房租', '家賃', 'Rent'), w?.rent ?? 0],

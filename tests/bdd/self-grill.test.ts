@@ -2,6 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { GRILL_AGAIN, GRILL_DAYS, GRILL_FROM, GRILL_LAST, GRILL_MOST, GRILL_SLIP, grillDue, grillFish, grillHad, grillOffAt, grillPlanAt,
   type GrillPlan } from '@/game/kitchen/selfGrill'
+import { PREP_FROM } from '@/game/kitchen/hearthPrep'
 import { shutAct, type ShutNow } from '@/game/staff/bossChores'
 import { GRILL_LINES, grillLineText } from '@/data/bossLines'
 
@@ -10,18 +11,18 @@ const DAY = 1440
 const at = (d: number, hh: number, mm = 0) => d * DAY + hh * 60 + mm
 
 feature('閉店時老闆偶爾自己烤一條魚試吃（第 1360 項）', () => {
-  scenario('多數的下午會烤一條，時間在開店前的下午', ({ given, then, and }) => {
+  scenario('多數的日子中午會烤一條當午餐', ({ given, then, and }) => {
     let plan: GrillPlan
     given('一天開始時排好今天的計畫：會烤的那幾天', () => { plan = grillPlanAt(undefined, at(3, 10), 0.1, 0.5) })
-    then('開始的時間在 13:00 到 14:40 之間，時間還沒到不烤', () => {
+    then('開始的時間在 11:00 到 12:00 之間，時間還沒到不烤', () => {
       expect(plan.next).toBeGreaterThanOrEqual(at(3, 0) + GRILL_FROM[0])
       expect(plan.next).toBeLessThanOrEqual(at(3, 0) + GRILL_FROM[1])
       expect(grillDue(plan, plan.next - 1)).toBe(false)
       expect(grillDue(plan, plan.next)).toBe(true)
     })
-    and('過了最後開始的時間（15:20）就不烤了：烤一條連吃完約一小時，來不及在 16:30 開店前吃完', () => {
+    and('過了最後開始的時間（13:00）就不烤了：烤一條連吃完約一小時，兩點要開始整理爐子（第 2025 項）', () => {
       expect(GRILL_FROM[1]).toBeLessThanOrEqual(GRILL_LAST)
-      expect(GRILL_LAST + 60).toBeLessThanOrEqual(16 * 60 + 30)
+      expect(GRILL_LAST + 60).toBeLessThanOrEqual(PREP_FROM)
       expect(grillDue(plan, at(3, 0) + GRILL_LAST)).toBe(true)
       expect(grillDue(plan, at(3, 0) + GRILL_LAST + 1)).toBe(false)
       expect(grillDue(plan, at(3, 20))).toBe(false)
@@ -40,12 +41,12 @@ feature('閉店時老闆偶爾自己烤一條魚試吃（第 1360 項）', () =>
       expect(grillDue(plan, at(5, 15))).toBe(false)
     })
     and('第一條烤得普通：過一會兒再烤一條', () => {
-      const p = grillHad(grillPlanAt(undefined, at(5, 10), 0, 0), at(5, 13), 'meh')
-      expect(grillDue(p, at(5, 13) + GRILL_AGAIN - 1)).toBe(false)
-      expect(grillDue(p, at(5, 13) + GRILL_AGAIN)).toBe(true)
+      const p = grillHad(grillPlanAt(undefined, at(5, 10), 0, 0), at(5, 12), 'meh')
+      expect(grillDue(p, at(5, 12) + GRILL_AGAIN - 1)).toBe(false)
+      expect(grillDue(p, at(5, 12) + GRILL_AGAIN)).toBe(true)
     })
     and('兩條都烤壞了也不會烤第三條', () => {
-      let p = grillHad(grillPlanAt(undefined, at(5, 10), 0, 0), at(5, 13), 'bad')
+      let p = grillHad(grillPlanAt(undefined, at(5, 10), 0, 0), at(5, 12), 'bad')
       p = grillHad(p, p.next, 'bad')
       expect(p.had).toBe(GRILL_MOST)
       expect(grillDue(p, p.next)).toBe(false)

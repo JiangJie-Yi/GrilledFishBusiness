@@ -34,7 +34,9 @@ export const KINDLING = 18
 /** ... and this many are enough: he doesn't go for another portion of it (six at the least: coalPile's COAL_PER_ADD) for the few that are short */
 export const KINDLED_BY = KINDLING - 4
 export type LightStep = 'none' | 'lay' | 'torch'
-export const lightStep = (s: { minute: number; crew: boolean; to: number; laid: number; red: number; more: boolean }): LightStep => {
+// (item 2025: `bed` false: the hearth's bed is being made for the day (./hearthPrep), dug up or not combed yet: none goes on it till it is)
+export const lightStep = (s: { minute: number; crew: boolean; to: number; laid: number; red: number; more: boolean; bed?: boolean }): LightStep => {
+  if (s.bed === false) return 'none'
   if (s.red > 0) return s.to && s.more ? 'lay' : 'none'
   if (!s.crew || s.minute < LIGHT_AT) return 'none'
   if (s.laid >= KINDLED_BY || (s.laid > 0 && !(s.to && s.more))) return s.to || s.minute < OPEN_AT ? 'torch' : 'none'

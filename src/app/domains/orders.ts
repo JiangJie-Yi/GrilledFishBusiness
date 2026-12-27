@@ -89,7 +89,7 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     } catch {
       // storage blocked
     }
-    saveRef.current = { ledger: { revenue: 0, food: 0, fuel: 0, wage: 0, bought: 0, offering: 0, promo: 0, till: 0, tillIn: 0, utility: 0, overtime: 0, night: 0, rent: 0, platform: 0, cardFee: 0, tossed: 0, refunds: 0, gift: 0 }, stock: startingSupplies(), hired: {}, notes: {}, owner: null, opened: {} }
+    saveRef.current = { ledger: { revenue: 0, food: 0, fuel: 0, wage: 0, bought: 0, offering: 0, promo: 0, till: 0, tillIn: 0, utility: 0, overtime: 0, night: 0, rent: 0, platform: 0, cardFee: 0, tossed: 0, refunds: 0, gift: 0, salt: 0, saltNight: 0 }, stock: startingSupplies(), hired: {}, notes: {}, owner: null, opened: {} }
     window.location.replace(window.location.pathname + '?v=' + Date.now())
   }, [saveRef])
   // (the owner taking money out of the register's drawer: it goes into the shop's cash)

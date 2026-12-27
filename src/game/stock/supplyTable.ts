@@ -5,6 +5,7 @@ import type { Lang } from '@/data/i18n'
 import type { Stock } from '@/game/money/economy'
 import { ROLL, SOAP, TOWEL, WASHROOM_LOW, WASHROOM_PACKS } from '@/game/guests/washroom'
 import { RECEIPT, RECEIPT_LOW, RECEIPT_PACK } from '@/game/money/receipts'
+import { BED_SALT } from './bedSalt'
 import { CANDLE, CANDLE_LOW, CANDLE_PACK, BOX_MATCHES, MATCH, MATCH_PACK } from './candleStock'
 import { CUPS, CUPS_LOW, CUP_CASE } from './cupStock'
 import { BENTO_BOX, BIN_BAG, CEDAR_BOX, FOIL, FRY_PAPER, GAS_CAN, inPlay, NAPKIN, PACKS, PLACEMAT, PULP_BOX, SOUP_CUP, SPLIT_STICKS, SPONGE, TAKE_BAG } from './consumables'
@@ -31,6 +32,8 @@ const STICKS: Says = ['根', '本', ''], BOXES: Says = ['盒', '箱', ''], PIECE
 const ours = (id: string, group: SupplyGroup, unit: Says, night: number): SupplyRow => ({ id, group, unit, n: PACKS[id].n, cost: PACKS[id].cost, low: PACKS[id].low, night })
 const ALL: readonly SupplyRow[] = [
   { id: CHARCOAL, group: 'fire', unit: STICKS, n: SACK_STICKS, cost: SACK_COST, low: CHARCOAL_LOW, night: 50 },
+  // (item 2025: a bag each afternoon, two after a busy night)
+  ours(BED_SALT, 'fire', ['袋', '袋', ''], 1.2),
   // (the owner's one lighting of the evening, three seconds of its twenty-five: measured over a whole night)
   ours(GAS_CAN, 'fire', ['罐', '本', ''], 0.12),
   { id: MATCH, group: 'fire', unit: STICKS, n: MATCH_PACK.boxes * BOX_MATCHES, cost: MATCH_PACK.cost, low: BOX_MATCHES + 1, night: 1 },

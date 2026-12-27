@@ -5,6 +5,8 @@
 import { memo, useEffect, useLayoutEffect, useRef } from 'react'
 import { hhmm, nextSky, skyAt, type Sky } from '@/game/world/clock'
 import { isLate } from '@/game/world/hours'
+import { DOORS_FROM, nextStop, skipsPrep } from '@/game/world/nextStop'
+import { PREP_FROM } from '@/game/kitchen/hearthPrep'
 import { RAIN_GEAR, businessDay, rainAt, rainPercent, rainWord, stormAt, weatherOf, type RainWord } from '@/game/world/weather'
 import { tl, type Lang } from '@/data/i18n'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -110,25 +112,30 @@ export const GameClock = memo(GameClockImpl)
 /**
  * The shop shut and its day done: on to the next business day's getting ready, a button under the clock (item 327, the owner's, 2026-11-18:
  * 「下班後就直接馬上轉到下一個上班日(做個button)作為切換使用」: putting away the day's sheet no longer moves the clock on by itself). Not in the
- * half hour of getting ready, when the shop's to be opened (there it would only skip the day); its label says where it goes
+ * last half hour, when the shop's to be opened (there it would only skip the day); its label says where it goes. (Item 2025: it sets it down
+ * as the owner starts on the hearth, and while he's at it goes on to that last half hour: game/world/nextStop)
  */
-function NextDayButtonImpl({ lang, shown, prepAt, openAt, onGo }: { lang: Lang; shown: boolean; prepAt: number; openAt: number; onGo: () => void }) {
-  const inPrep = useClock((c) => c.minute >= prepAt && c.minute < openAt)
-  const to = useClock((c) => (c.minute < prepAt ? c.day : c.day + 1))
+function NextDayButtonImpl({ lang, shown, onGo }: { lang: Lang; shown: boolean; onGo: () => void }) {
+  const nowhere = useClock((c) => nextStop(c) === null)
+  const to = useClock((c) => nextStop(c)?.day ?? c.day)
+  const past = useClock(skipsPrep)
   const hovered = useRef(false)
-  const tip = () => setTip({ title: tl(lang, `前往第 ${to} 天`, `${to} 日目へ`, `On to day ${to}`),
-    hint: tl(lang, `快轉到 ${hhmm(prepAt)} 開店準備｜員工這段時間休息`, `${hhmm(prepAt)} の開店準備まで進める｜その間スタッフは休む`,
-      `On to ${hhmm(prepAt)}, getting ready to open｜The staff rest till then`) })
-  const off = !shown || inPrep
+  const tip = () => setTip(past
+    ? { title: tl(lang, '直接到開店前', '開店前まで進める', 'On to opening'),
+      hint: tl(lang, `快轉到 ${hhmm(DOORS_FROM)}｜老闆把爐子整理好了`, `${hhmm(DOORS_FROM)} まで進める｜炉の支度は済んでいる`, `On to ${hhmm(DOORS_FROM)}｜The hearth will be ready`) }
+    : { title: tl(lang, `前往第 ${to} 天`, `${to} 日目へ`, `On to day ${to}`),
+      hint: tl(lang, `快轉到 ${hhmm(PREP_FROM)}，老闆開始整理爐子｜員工這段時間休息`, `${hhmm(PREP_FROM)}、店主が炉の支度を始める｜その間スタッフは休む`,
+        `On to ${hhmm(PREP_FROM)}, the hearth made ready｜The staff rest till then`) })
+  const off = !shown || nowhere
   useEffect(() => { if (hovered.current) { if (off) { hovered.current = false; setTip(null) } else tip() } })
   useEffect(() => () => { if (hovered.current) setTip(null) }, [])
   if (off) return null
   return (
     <button type="button" className="game-clock-next" onClick={onGo}
-      aria-label={tl(lang, `前往下一個營業日（第 ${to} 天）`, `次の営業日へ（${to} 日目）`, `To the next business day (day ${to})`)}
+      aria-label={past ? tl(lang, '直接到開店前', '開店前まで進める', 'On to opening') : tl(lang, `前往下一個營業日（第 ${to} 天）`, `次の営業日へ（${to} 日目）`, `To the next business day (day ${to})`)}
       onPointerEnter={() => { hovered.current = true; tip() }} onPointerLeave={() => { hovered.current = false; setTip(null) }}>
       <Glyph id="calendar" size="14px" />
-      <span>{tl(lang, '前往下一個營業日', '次の営業日へ', 'Next business day')}</span>
+      <span>{past ? tl(lang, '直接到開店前', '開店前まで進める', 'On to opening') : tl(lang, '前往下一個營業日', '次の営業日へ', 'Next business day')}</span>
       <Glyph id="chevR" size="11px" className="game-clock-next-go" />
     </button>
   )

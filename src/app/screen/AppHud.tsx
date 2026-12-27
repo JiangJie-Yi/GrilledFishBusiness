@@ -5,7 +5,7 @@ import { Glyph } from '@/ui/art/GameIcons'
 import { FridgeIcon } from '@/ui/art/FridgeIcon'
 import { menuMix, menuKindName } from '@/game/kitchen/menuMix'
 import { MENU_MIN } from '@/data/recipes'
-import { inHours, hoursText, OPEN_AT } from '@/game/world/hours'
+import { inHours, hoursText } from '@/game/world/hours'
 import { getClock } from '@/ui/kit/clockStore'
 import { useSafeOpen } from '@/ui/kit/safeStore'
 import { FloorCover } from '@/app/sceneParts'
@@ -13,7 +13,6 @@ import { GameClock, NextDayButton } from '@/ui/hud/GameClock'
 import { DayGoal } from '@/ui/hud/DayGoal'
 import { CrowdChip } from '@/ui/hud/CrowdChip'
 import { AutoSaveTag } from '@/ui/hud/AutoSaveTag'
-import { PREP_AT } from '@/app/timing'
 import { deliverySays } from '@/data/deliveryText'
 import { hhmm } from '@/game/world/clock'
 import { foodDue } from '@/shops/grill/stock/onOrder'
@@ -124,8 +123,7 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
         </button>
       )}
       {/* (the shop shut and its day done: on to the next business day, under the clock (item 327)) */}
-      <NextDayButton lang={lang} shown={!ai && !closing && !leaving && !daySum && !editOn && !guide && !bust} prepAt={PREP_AT} openAt={OPEN_AT}
-        onGo={onNextDay} />
+      <NextDayButton lang={lang} shown={!ai && !closing && !leaving && !daySum && !editOn && !guide && !bust} onGo={onNextDay} />
       {/* (a little fridge, top right, always there: opens and shuts the stock panel (the owner's); its picture on the button's own pixels,
           item 1586) */}
       {!!dish.roast && !editOn && (

@@ -23,7 +23,10 @@ export type Books = { revenue: number; food: number; fuel: number; wage: number;
   tossedNight?: number
   /** (item 1300) of the food, the drinks the shop's own had from the fridges (in `food` already); and of them, those had since the last
    * day's sheet (shopDay's books at opening have those had while the shop was shut before it: on this day's sheet, not lost between two) */
-  selfUse?: number; selfNight?: number }
+  selfUse?: number; selfNight?: number
+  /** (item 2025) the salt the hearth's bed was laid with (game/stock/bedSalt), at what it cost, on the day it's poured; and of it, that since the last day's sheet (of an afternoon, before
+   * the shop opened) */
+  salt?: number; saltNight?: number }
 export type DaySummary = {
   revenue: number; food: number; fuel: number; wage: number; utility: number
   /** of the wages, the overtime's extra (the owner's, 2026-11-15), and the night's (item 210) */
@@ -34,6 +37,8 @@ export type DaySummary = {
   tossed: number; refunds: number
   /** (item 1300) of the food, the drinks the shop's own had (those had while it was shut before it opened too) */
   selfUse: number
+  /** (item 2025) the salt the hearth's bed was laid with that afternoon (none: none was) */
+  salt?: number
   /** the wages over the takings (人件費率; null with none): with the food's, what a shop's run on (FL) */
   labour: number | null
   /** the reviews bought and the shrine's offerings (item 203) */
@@ -65,14 +70,15 @@ export function daySummary(from: Books, to: Books, visits: Visit[], sold: Record
   const revenue = d('revenue'), food = d('food') + before + threw, fuel = d('fuel'), wage = d('wage'), utility = d('utility'), overtime = d('overtime')
   const night = d('night'), rent = d('rent'), platform = d('platform'), cardFee = d('cardFee'), tossed = d('tossed') + threw, refunds = d('refunds')
   const selfUse = d('selfUse') + before
+  const salt = d('salt') + Math.max(0, from.saltNight ?? 0)
   const other = d('promo') + d('offering') + d('gift')
-  const profit = revenue - food - fuel - wage - utility - rent - platform - cardFee - other
+  const profit = revenue - food - fuel - salt - wage - utility - rent - platform - cardFee - other
   const ate = visits.filter((v) => !v.walkedOut)
   const stars = ate.length ? ate.reduce((a, v) => a + starsOf(satisfaction(v)), 0) / ate.length : null
   let best: DaySummary['best'] = null
   for (const [key, n] of Object.entries(sold)) if (n > 0 && (!best || n > best.n)) best = { key, n }
   return { revenue, food, fuel, wage, utility, overtime, night, rent, platform, cardFee, tossed, refunds, selfUse, labour: revenue > 0 ? wage / revenue : null, other, profit,
-    margin: revenue > 0 ? profit / revenue : null, guests: visits.length, walkedOut: visits.length - ate.length, stars, best, ...(crew ? { crew } : {}), ...(charm?.length ? { charm } : {}) }
+    margin: revenue > 0 ? profit / revenue : null, guests: visits.length, walkedOut: visits.length - ate.length, stars, best, ...(salt > 0 ? { salt } : {}), ...(crew ? { crew } : {}), ...(charm?.length ? { charm } : {}) }
 }
 
 /**
@@ -109,7 +115,7 @@ export type DayRecord = { day: number; revenue: number; profit: number; guests: 
   wage?: number
   /** its target for the takings and whether it was met (item 650: met days running bring more customers, game/dayGoal's goalStreak) */
   goal?: number; made?: boolean
-  /** (item 1949) what the rest of it went on, as the owner writes it up in his book (game/money/ledgerPage): the food and the drink, the charcoal, the power and
+  /** (item 1949) what the rest of it went on, as the owner writes it up in his book (game/money/ledgerPage): the food and the drink, the charcoal (and the salt of its bed, item 2025), the power and
    * water, the rent, the platform's cut and the card company's fee together; how many were in and paid; of the food what was thrown away, and what was
    * given back. None on a day kept before they were */
   went?: DayCosts }
@@ -138,7 +144,7 @@ export function addDay(days: DayRecord[], day: number, s: DaySummary, hours?: Da
   if (overtime > 0) rec.overtime = overtime
   if (wage > 0) rec.wage = wage
   const w = was?.went, hands = Math.max(w?.hands ?? 0, s.crew?.n ?? 0)
-  rec.went = { food: (w?.food ?? 0) + s.food, fuel: (w?.fuel ?? 0) + s.fuel, utility: (w?.utility ?? 0) + s.utility, rent: (w?.rent ?? 0) + s.rent, fees: (w?.fees ?? 0) + s.platform + s.cardFee,
+  rec.went = { food: (w?.food ?? 0) + s.food, fuel: (w?.fuel ?? 0) + s.fuel + (s.salt ?? 0), utility: (w?.utility ?? 0) + s.utility, rent: (w?.rent ?? 0) + s.rent, fees: (w?.fees ?? 0) + s.platform + s.cardFee,
     ...(hands ? { hands } : {}), tossed: (w?.tossed ?? 0) + s.tossed, refunds: (w?.refunds ?? 0) + s.refunds }
   // (its target, and met if it was met either time it was open that day)
   if (target) { rec.goal = target.goal; rec.made = target.made || !!was?.made }
