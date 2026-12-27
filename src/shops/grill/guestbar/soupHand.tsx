@@ -19,6 +19,8 @@ import { getEdit } from '@/shops/grill/edit'
 import { plateClink } from '@/shops/grill/sounds/restroomSound'
 import { tapPourSound } from '@/shops/grill/sounds/waterJugSound'
 import { fillSoup, heldLadle, ladleDip, ladleRest, useSoupStack, useSoupWan, type FillAt } from '@/shops/grill/kitchen/SideBowls'
+import { potInHand } from '@/shops/grill/kitchen/counterStore'
+import { POT_HELD_SAYS } from '@/shops/grill/kitchen/potEnd'
 
 /** who a bowl let go of at `p` (the bar's frame) would go to: whose place it's by, where theirs is set, whether they've asked for one and nobody's bringing it */
 export type SoupFor = { guest: number; seat: number; spot: THREE.Vector3; wants: boolean }
@@ -70,7 +72,8 @@ export const SoupHand = memo(function SoupHand({ fillAt, staffAt, near, give, lo
    * round tray (item 1970): out of the way of their hands, which come round the front of it */
   const find = (force = false) => {
     const now = performance.now(), P = places.current
-    if (!force && now - P.at < 900) return P
+    // (item 1989: nor while it's off its burner, being emptied)
+    if ((!force && now - P.at < 900) || (P.W && potInHand())) return P
     P.at = now
     const W = fillAt()
     P.W = W
@@ -136,6 +139,7 @@ export const SoupHand = memo(function SoupHand({ fillAt, staffAt, near, give, lo
   }
 
   const ladleSays = () => {
+    if (potInHand()) return POT_HELD_SAYS
     if (staffAt()) return '員工正在裝湯，等他裝好'
     if (SOUP.pot.state === 'heating') return '湯還在加熱'
     if (SOUP.pot.state === 'empty') return '鍋裡沒有湯'
@@ -152,7 +156,7 @@ export const SoupHand = memo(function SoupHand({ fillAt, staffAt, near, give, lo
   const takeLadle = (e: ThreeEvent<PointerEvent>) => {
     if (e.nativeEvent.button !== 0 || getEdit().on || ladle.current || carry.current) return
     e.stopPropagation()
-    if (staffAt() || SOUP.pot.state !== 'hot') { sayTip({ title: '湯杓', hint: ladleSays() }); return }
+    if (staffAt() || potInHand() || SOUP.pot.state !== 'hot') { sayTip({ title: '湯杓', hint: ladleSays() }); return }
     const P = find(true)
     if (!P.W || !P.rest) return
     SOUP_LID.open = true
@@ -261,7 +265,7 @@ export const SoupHand = memo(function SoupHand({ fillAt, staffAt, near, give, lo
     // ---- the stack: as many as are clean, up to STACK
     if (stackObj.current) { stackObj.current.position.copy(P.stack); stack.show(Math.min(STACK, WARE.cab.soup)) }
     // ---- the ladle's handle to be taken hold of, as it lies
-    if (ladleHit.current) { ladleHit.current.visible = !ladle.current; ladleHit.current.position.copy(P.rest.grip); ladleHit.current.quaternion.copy(P.rest.q) }
+    if (ladleHit.current) { const lies = SOUP_HAND.laid ?? P.rest; ladleHit.current.visible = !ladle.current; ladleHit.current.position.copy(lies.grip); ladleHit.current.quaternion.copy(lies.q) }
     const L = ladle.current, B = bowl.current, now = minutesNow()
     if (L) {
       const dip = ladleDip(W), rim = (W.rimTop ?? W.top.y) + OVER, r = (x: number, z: number) => Math.hypot(x - W.top.x, z - W.top.z)
