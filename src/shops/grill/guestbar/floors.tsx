@@ -30,7 +30,7 @@ import { CatBox } from './catBox'
 import { StrayCat, type CatBed, type CatStone } from './strayCat'
 import { CatFight } from './catFight'
 import { METER_K, WaterMeter } from '@/shops/grill/decor/meters'
-import { dryWays, type CatFront, type CatSteps, type CatStreet } from '@/game/world/strayCats'
+import { boardUnder, boardWays, dryWays, type CatFront, type CatSteps, type CatStreet } from '@/game/world/strayCats'
 import { yardStreet } from '@/game/world/yardCats'
 import { plinthWall, type WallAtlas, type WallPiece } from './castleWall'
 
@@ -835,6 +835,9 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       lantern: { x: [-gl - 0.375, -gl - 0.046], z: [a1 + 0.1355, a1 + 0.4645] }, pot: { x: [-l0 + 0.118, -l0 + 0.365], z: [a1 + 0.05, a1 + 0.343] } }
     street.steps = steps
     street.dry = dryWays(street, steps, front)
+    // (item 1974, the owner's 「貓咪除了會在階梯以外也會在菜單勘板下避雨」: and under the menu board)
+    street.board = boardUnder(front)
+    street.boards = boardWays(street, steps, front)
     const stone: CatStone = { x: (-gl - l0) / 2 + 0.04, z: curbZ + 0.03 + P.step.rz, rx: P.step.rx, rz: P.step.rz, turn: -0.1, top: P.step.top }
     // (the bed: from the building's corner (the dumpster's end, 6 cm in from it) along the front to just past the way in; item 1548: on past
     // the bamboo's pot)

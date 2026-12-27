@@ -18,7 +18,7 @@ import { type Folk, type Going, WALK_MOST, addFolk, crowdFrame, newCrowd, stepAs
 import { rattleSound } from '@/shops/grill/sounds/skewerSound'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { ticketSend } from '@/ui/kit/ticketStore'
-import { crewBehind, crewCall, crewHandOff, crewLent, crewPayGo, crewSoaked, crewThanks, crewToTill, crewWelcome, soakedWord, sayOver as crewSay } from '@/shops/grill/staff/crewTalk'
+import { crewBehind, crewCall, crewHandOff, crewLent, crewPayGo, crewSoaked, crewThanks, crewToTill, crewWelcome, eaveWord, soakedWord, sayOver as crewSay } from '@/shops/grill/staff/crewTalk'
 import { joinAt, leaveAt } from '@/game/staff/aisleCut'
 import { CROSS_S, LOOK_S, nextClean, sweeps, sweepStand, SWEEP_S, WIPE_S as FLOOR_WIPE_S, type FloorPt, type StoolAt, type SweepPart } from '@/game/service/spills'
 import { MOP_S, MOP_STRETCH_S, takesMop, wringAt, WRING_S } from '@/game/service/floorCare'
@@ -67,6 +67,7 @@ import { BUNCH, type BunchPhase } from '@/game/staff/skewerBunch'
 import { QUALITY } from '@/scene/render/quality'
 import type { GuestView } from '@/game/types'
 import { guestLabel, isChild, kindOf } from '@/data/guests'
+import { payNearer } from '@/game/world/payStep'
 import { folkTop, FolkFigure, FolkWarm, SEAT as FOLK_SEAT, BENCH_SEAT, folkSpec, FOLK_HAND_REST, GRIP_SIDE, GULPS_AS } from '@/scene/people/FolkFigure'
 import { delayOf, FADE_S, paceOf } from '@/game/staff/commute'
 import { abandoned, askew, leftAs, nextStool, standBehind, STOOL_TIDY_S, tidyAt, tidyBend, tidyGrip, TIDY_LEAN, type StoolRest } from '@/game/staff/stoolTidy'
@@ -230,6 +231,8 @@ import { HALF_STEP, SETS_OFF, STANDS_FREE, setOffPace, stillTurning } from '@/ga
 import { benchToFan, dropGuestFan, fanFrame, fanTurn, guestFanStep, passToFan, type GuestFanRun } from './guestbar/guestFan'
 import { CAT_ASK, benchBusy, catFrame, catWord, guestCat, othersComing } from './guestbar/guestCat'
 import { boardFrame, boardWait, boardWalks } from './guestbar/menuRead'
+import { eaveLead, eaveWait, eaveWalks, type EaveAt } from './guestbar/eaveWait'
+import { EAVE_STEPS } from '@/game/guests/eaveWait'
 import { BoardThoughts } from './guestbar/boardThought'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
 import { murmur } from '@/game/kitchen/fireSound'
@@ -247,7 +250,7 @@ import { BALL_SHEETS, BALLS_UP, BASKET_S, DISH_GRAB, DISH_S, PAIR_GRAB, PAIR_S, 
 import { BASKET_TOP, TISSUE_R } from './roasting/bins'
 import { laidOn } from './roasting/morsel'
 import { MOP_KIT, SWEEP_KIT, STORE_PASS, STORE_STATE } from './bar'
-import { LIP_H, STOOL_STEPPERS, STOOL_WAITS, STOOL_WAIT_MOST, GUESTS_AFOOT, FRIDGE_LEAVES, takeAt, bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, DASHING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_REST, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, READY_AT, PLATE_STACK_AT, type PlatingAt, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, fridgePick, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, crewAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack, TAKEOUT_NIGHT, SOUP_HAND, SOUP_LID } from './bar'
+import { LIP_H, STOOL_STEPPERS, STOOL_WAITS, STOOL_WAIT_MOST, GUESTS_AFOOT, FRIDGE_LEAVES, takeAt, bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, DASHING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_REST, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, SHOP_PURSE, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, READY_AT, PLATE_STACK_AT, type PlatingAt, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, DRINKS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, DRINK_BACK, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, fridgePick, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, doorOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, crewAway, ownerFree, ownerBack, DRINK_COMING, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack, TAKEOUT_NIGHT, SOUP_HAND, SOUP_LID, payYaw } from './bar'
 import { CAT_FEED, COAL_ROUND, SEEN, SELF_DRINK, drinkGone, emptyOf, pullOut, seenLately } from './bar'
 import { CALM_ASK, PREP_JOB, RICE_ERRAND, SIDE_EATING, kidTreat, seatAlong, WATER_DISP, UTILITY } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
@@ -308,7 +311,7 @@ import { PESTS, Pests } from './guestbar/pests'
 import { dirtyPlaces, PEST_SEEN, SEEN_WITHIN } from '@/game/world/pests'
 import { DOOR_BOUND, DOOR_INV, DOOR_OPEN, DOOR_PULL, DOOR_PULLERS, RAIN_NOW } from './guestbar/shopFront'
 import { DOOR_PULL_S, doorPullBeat } from '@/game/world/slideDoor'
-import { DOOR_STOPS, SHOE_ROW, thanksLean } from '@/game/world/doorGround'
+import { DOOR_STOPS, SHOE_ROW, SHOES_Y, thanksLean } from '@/game/world/doorGround'
 import { SOUP_AGAIN_S, eatingFrame, handEmpty, onlySoup, sipFits, soupFits, soupLeft } from './guestbar/eating'
 import { HomeworkOnBar } from './guestbar/homework'
 import { atHomework, passingFrame, staysForHomework, type PassingNow } from './guestbar/passing'
@@ -335,6 +338,7 @@ import { BENCH_MARKS, BENCH_A, BENCH_B } from './guestbar/benchMarks'
 import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_NONE, DRINK_NONE_SAY, FRIDGE_WAIT, waterRate, WATER_FILL, WATER_DRY_TRY, WATER_DRY_PUT, WATER_DRY_PRESS, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_GRIP_IN, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, NO_LATE_MS, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_AT, SPONGE_BACK_S, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL, foamOn, WORK_DIP, HAND_TURN, HAND_STOOD, PILE_SPOTS, SPONGE_PAST, DRYER_MARK, FLOOR_LONG, PAIR_ON_BONES, cornered, plateFloor } from './guestbar/service'
 import { Plate, PlateKinds, PlatingStack, smearsOf, pickupReady } from './guestbar/plates'
 import { coverPlate, setDesign, showKind } from '@/shops/grill/kitchen/plateWare'
+import { PayStep } from './guestbar/payStep'
 import { WaitingBench, KraftBag, TakeoutStandModel, STAND_TOP, HeldKraftBag, RiderHelmet, RiderPack, heldBagTurn } from './guestbar/takeoutStand'
 import { WarmBag } from './guestbar/warmBag'
 import { lidBy, lidJob, lidTaken, warmAt, warmGoes } from './guestbar/warmBagState'
@@ -798,7 +802,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (TAKEOUT_OUT_Z, TAKEOUT_OUT_X); the way in by it, how far along that it is and the door)
     const outside = pts.length ? doorAt(counters, DOOR_LANE.x + TAKEOUT_OUT_X, TAKEOUT_OUT_Z) : null
     const via = outside ? [pts[0], outside, ...pts.slice(1)] : pts
-    return { pts, len: pathLength(pts), start, waitD: pts.length ? pts[0].distanceTo(pts[1]) : 0,
+    // (item 1974: and, raining, up on the steps under the eave instead)
+    return { pts, len: pathLength(pts), start, waitD: pts.length ? pts[0].distanceTo(pts[1]) : 0, eave: pts.length ? eaveLead(counters, pts) : null,
       outside, via, outD: outside ? pts[0].distanceTo(outside) : 0, viaWaitD: outside ? pts[0].distanceTo(outside) + outside.distanceTo(pts[1]) : 0 }
   }, [counters, given])
   /** (item 1764's review) how far out from the doorway toward the street a point of the bar's frame is: its z in the doorway's own frame
@@ -816,9 +821,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const leavePaths = useMemo(() => seats.map((st) => {
     const base = pathTo(counters, st)
     if (!given) return { path: base, len: pathLength(base), payD: 0 }
-    const { spot, lane, aisle } = payOf(counters)
-    const path = [...doorLead.pts.map((v) => v.clone()), base[0], spot, lane, aisle, ...base.slice(1)]
-    return { path, len: pathLength(path), payD: pathLength([...doorLead.pts, base[0], spot]) }
+    // (item 1953: up on the small step before the till, and down it by its front (`foot`) before they turn for the door)
+    const { spot, foot, aisle } = payOf(counters)
+    const path = [...doorLead.pts.map((v) => v.clone()), base[0], foot, spot, aisle, ...base.slice(1)]
+    return { path, len: pathLength(path), payD: pathLength([...doorLead.pts, base[0], foot, spot]) }
   }), [counters, seats, given, doorLead])
   /** (item 1965) and for one with nothing to pay at the till (paid by phone at their place, or nothing owed): straight out, the way they came in. By the till they stood in its line
    * all the same, behind whoever was paying, and the server at it stayed for them: three quarters of the hours a server spent at the till one night, nobody was coming to pay */
@@ -2818,7 +2824,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   type Visitor = { id: number; rider: boolean; order: (typeof TAKEOUT.orders)[number]; phase: 'in' | 'wait' | 'toTill' | 'atTill' | 'out'; t: number; fade: number; fadeT: number; pos: THREE.Vector3; yaw: number
     /** where they wait: two side by side in the genkan, not in one another; where they look meanwhile; and where they come up to the till for their
      * bag from the cashier (item 1409: before it where those paying stand, at the counter's open end) */
-    wait: THREE.Vector3; side?: THREE.Vector3; till?: THREE.Vector3
+    // (item 1953: `up`: their way up to it from the corner, round the small step before it and up its front)
+    wait: THREE.Vector3; side?: THREE.Vector3; till?: THREE.Vector3; up?: THREE.Vector3[]
     /** (item 1409) where their hand goes for it there (the world): up over the counter to it, then back with it to their side (`home`, the till's frame) */
     takeAt?: THREE.Vector3; home?: readonly Pt[]
     /** (item 1764) what they've on against the rain: their raincoat worn the whole visit, come while it's raining or about to (rainGear's
@@ -2831,8 +2838,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     /** (item 1134) theirs the corner by the till's end (0), or next (1: out before the door till it's free); stepping to their place just
      * now; stood out before the door */
     slot: 0 | 1; moving?: boolean; outside?: boolean; via?: boolean
+    /** (item 1974) theirs out there up on the steps under the eave, it raining; and how they are there, or on their way to them or back */
+    eaves?: boolean; eave?: EaveAt
     /** (item 1403) let in out of turn, straight up to the till for theirs, packed while they waited out there (the corner kept by whoever's in it); and the
-     * way they go by the corner to it and back (cutBy) */
+     * way they go by to it and back (item 1953: the foot of the small step before the till, for all who've been up at it) */
     cut?: boolean; cutVia?: THREE.Vector3 | null
     /** (item 1134) their right hand out for the bag (0..1), their bow of thanks with it (0..1), and how long that takes (none if they go
      * without it); their own turn from the till as they wait, and when they'll stand another way */
@@ -2881,6 +2890,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     w.__visitors = visitors; w.__visitorObjs = visitorObjs
     return () => { if (w.__visitors === visitors) delete w.__visitors; if (w.__visitorObjs === visitorObjs) delete w.__visitorObjs }
   }, [])
+  /** (item 1974) a word of one waiting up on the steps out of the rain */
+  const eaveSay = (id: number, what: 'in' | 'dry') => onSay?.('guest', eaveWord(lang, what), id)
   /** (item 1764's review) a takeaway's folding umbrella out of their bag and opening, on by `step` (s): its pose, in their hand from FOLD_AT, its
    * opening heard once (if they're seen); going out, what they came for handed over to their other hand before it (from foldFrom) */
   const foldUp = (v: Visitor, step: number) => {
@@ -8515,7 +8526,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1133: turned to the till as they come up to it to pay, eased round to it, not snapped (they all swung square on to it in a
         // frame), and back to the way out as they go)
         const atTill = payD && raw >= payRaw && raw < payRaw + payHold
-        if (g) g.rotation.y = s.t < 0.8 ? st.yaw : turnToward(g.rotation.y, atTill ? Math.atan2(counters[0].lay.x, counters[0].lay.z) : Math.atan2(-dir.x, -dir.z), dt * 1.5)
+        if (g) g.rotation.y = s.t < 0.8 ? st.yaw : turnToward(g.rotation.y, atTill ? payYaw(counters) : Math.atan2(-dir.x, -dir.z), dt * 1.5)
+        // (item 1953: a child up on the step a little nearer the counter, eased in as they come to it and out as they go)
+        const nearer = atTill ? payNearer(folkSpec(s.id).size) : 0
+        if (g && (nearer > 0 || s.payNear)) {
+          s.payNear = (s.payNear ?? 0) + (nearer - (s.payNear ?? 0)) * (1 - Math.exp(-dt * 5))
+          if (!nearer && s.payNear < 1e-3) s.payNear = 0
+          g.position.addScaledVector(counters[0].lay, s.payNear)
+        }
         // (at the step on the way out: their shoes out of their cubby and on)
         // (item 1496: walked, and at the step at the end of it turned round to their way out)
         shoeStep(s, g, (raw - shoeRaw) / v, false, v, Math.atan2(-dir.x, -dir.z))
@@ -10565,6 +10583,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           gear: coat >= 0 ? { umb: -1, pose: newUmbPose(), standAt: null, coat, worn: true, coatPose: null, bundle: 0 } : null })
         changed = true
       }
+      let upThere = 0
       for (const v of visitors.current.values()) {
         v.t += step
         if (v.thanksAt !== undefined && performance.now() >= v.thanksAt) {
@@ -10590,22 +10609,26 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // past the bed (doorLead.outD), and stand there till it's free, their time held; then on in, the way they were going)
           // (the second in by the place to the side out there (`via`, theirs from the start, so they never jump from one way to another))
           v.via ??= v.slot === 1 && !!doorLead.outside
+          // (item 1974, the owner's 「下雨天的時候，人會在等待時候會在階梯避雨，而非外面」: raining as they come, theirs is up on the steps under the eave; it come on or over
+          // while they wait, over from the one to the other (guestbar/eaveWait))
+          v.eaves ??= v.via && wetNow(RAIN_NOW.k)
+          const lead = v.eaves && doorLead.eave ? doorLead.eave : doorLead
           // (item 1403: or, their bag waiting, let in out of turn: on in straight to the till, square on to it, the corner still the other's)
           if (v.slot === 1 && v.outside && !v.cut && cutIn(v)) {
             v.cut = true
-            v.wait = (v.till ??= payOf(counters).spot.setY(0)).clone()
+            v.wait = (v.till ??= payOf(counters).spot.addScaledVector(counters[0].lay, payNearer(folkSpec(v.id).size)).setY(0)).clone()
             v.side = v.wait.clone().add(counters[0].lay)
-            v.cutVia = cutBy(way.door, v.wait, way.wait)
+            v.cutVia = payOf(counters).foot.setY(0)
           }
           // (item 1764's review: stood where the rain caught them out past the eave while a folding one's opened (below): their walk held)
           if (v.late && (v.fold ?? 0) < catchHoldS(false)) v.t -= step
           const out = v.slot === 1 && v.via && !v.cut && !firstFree(v)
           if (v.slot === 1 && !out && !v.cut) v.slot = 0
-          if (out && v.t * sp > doorLead.outD) v.t = doorLead.outD / sp
-          v.outside = out && v.t * sp >= doorLead.outD - 1e-6
+          if (out && v.t * sp > lead.outD) v.t = lead.outD / sp
+          v.outside = out && v.t * sp >= lead.outD - 1e-6
           const by = v.cutVia ? [v.cutVia] : []
-          const path = doorLead.len ? [...(v.via ? doorLead.via : doorLead.pts), way.door, ...by, v.wait] : [way.door, ...by, v.wait]
-          const len = pathLength(path), raw = v.t * sp, doorD = v.via ? doorLead.viaWaitD : doorLead.waitD
+          const path = doorLead.len ? [...(v.via ? lead.via : doorLead.pts), way.door, ...by, v.wait] : [way.door, ...by, v.wait]
+          const len = pathLength(path), raw = v.t * sp, doorD = v.via ? lead.viaWaitD : doorLead.waitD
           // (item 1764's review: come up under a folding one, their moment at the door its closing and putting back in their bag (rainGear's
           // umbFoldAwayBeat, FOLD_AWAY_S): fixed before they're there, it's only put up out past the eave)
           const doorS = v.fold !== undefined ? Math.max(DOOR_STEP_IN_S, FOLD_AWAY_S) : DOOR_STEP_IN_S
@@ -10614,16 +10637,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1462: and whoever's on their way out through it)
           if (doorLead.len && raw >= doorD && raw < doorD + doorS * sp && (staffAtDoor() || doorWaits(false, v.doorWait ?? 0))) { v.t -= step; v.doorWait = (v.doorWait ?? 0) + step }
           const { p, dir } = alongPath(path, d)
-          onWay(visitorObjs.current.get(v.id), path, d, false, doorLead.len ? doorD : undefined, out ? doorLead.outD : undefined)
+          onWay(visitorObjs.current.get(v.id), path, d, false, doorLead.len ? doorD : undefined, out ? lead.outD : undefined)
           v.pos.copy(p).setY(0)
           // (stood out there, turned to the door they're waiting to go in at)
           v.yaw = v.outside ? Math.atan2(doorLead.pts[1].x - v.pos.x, doorLead.pts[1].z - v.pos.z) : Math.atan2(dir.x, dir.z)
           v.fade = Math.min(1, d / 0.6 + v.t / FADE_S)
           // (item 1781: stood out there with a while to wait, over to the menu board at the door to read it and back, or a turn of the head to it)
-          if (v.via) boardWait(v, visitors.current, doorLead, sp, step, visitorObjs.current.get(v.id))
+          if ((v.eaves && out) || v.eave) upThere++
+          if (v.via && !eaveWait(v, doorLead, doorLead.eave, sp, step, visitorObjs.current.get(v.id), counters, bareGear, eaveSay, doorZ)) boardWait(v, visitors.current, doorLead, sp, step, visitorObjs.current.get(v.id))
           // (item 1764's review: their folding one: opened where the rain caught them, held up over them on in, and at the door closed and put
           // away, gone from the hand)
-          if (v.fold !== undefined && v.gear) {
+          if (v.fold !== undefined && v.gear && v.eave?.stage !== 'on') {
             if (doorLead.len && raw >= doorD) {
               const k = (raw - doorD) / sp
               umbFoldAwayBeat(Math.min(k, FOLD_AWAY_S), v.gear.pose)
@@ -10649,11 +10673,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           v.fade = 1
           // (there, stood there: their time put back to nought on arriving, the walk from their place was walked again, from it (item 51:
           // up to the till, back a body's length at a step to where they'd waited, and up to the till again))
-          const to = (v.till ??= payOf(counters).spot.setY(0)), len = v.wait.distanceTo(to), d = v.phase === 'atTill' ? len : Math.min(len, v.t * sp)
-          v.pos.lerpVectors(v.wait, to, len ? d / len : 1)
-          if (v.phase === 'toTill' && len > 1e-3) v.yaw = Math.atan2(to.x - v.wait.x, to.z - v.wait.z)
+          // (item 1953: round the small step's corner and up its front, and down it the same way after; one let in out of turn is there already)
+          const to = (v.till ??= payOf(counters).spot.addScaledVector(counters[0].lay, payNearer(folkSpec(v.id).size)).setY(0))
+          const up = (v.up ??= v.wait.distanceTo(to) < 1e-3 ? [v.wait.clone(), to] : [v.wait.clone(), payOf(counters).round.setY(0), (v.cutVia = payOf(counters).foot.setY(0)), to])
+          const len = pathLength(up), d = v.phase === 'atTill' ? len : Math.min(len, v.t * sp), at = alongPath(up, d)
+          v.pos.copy(at.p)
+          if (v.phase === 'toTill' && len > 1e-3) v.yaw = Math.atan2(at.dir.x, at.dir.z)
           if (d >= len && v.phase === 'toTill') { v.phase = 'atTill'; v.t = 0 }
-          if (v.phase === 'atTill') v.yaw = Math.atan2(counters[0].lay.x, counters[0].lay.z)
+          if (v.phase === 'atTill') v.yaw = payYaw(counters)
           // (their hand up to it as it's held out to them, there as it is)
           const giving = bagGo.current?.id === v.id && reaches(bagGo.current.clock)
           v.reach = giving ? Math.min(1, v.reach + step / TAKE_S.out) : Math.max(0, v.reach - step / TAKE_S.out)
@@ -10778,10 +10805,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // stopped where they are, a folding one out of their bag and up (a rider's too), then on; one not seen yet has it up at once, unheard.
         // Under the eave they're dry, and a raincoat on is enough)
         if ((v.phase === 'in' || (v.phase === 'out' && v.t >= v.thankS)) && doorLead.len && v.fold === undefined) {
-          const c = rainCatch(doorZ(v.pos), RAIN_NOW.k, !!v.gear && v.gear.coat >= 0 && v.gear.worn, v.fade > UMB_SEEN)
+          const c = rainCatch(doorZ(v.pos), RAIN_NOW.k, !!v.gear && v.gear.coat >= 0 && v.gear.worn, v.fade > UMB_SEEN, v.eave?.stage === 'go')
           if (c) { v.gear ??= bareGear(); v.fold = c === 'stop' ? foldFrom(v.phase === 'out' && v.thankS > 0) : catchHoldS(false); v.foldC = foldOf(v.id); v.foldSaid = c === 'open' ? 1 : 0; v.late = c === 'stop' }
         }
       }
+      // (item 1974: how many are up on the steps out of the rain, or on their way there: a stray cat on them goes under the menu board)
+      EAVE_STEPS.n = upThere
       // (the stand: with someone at the counter, the first bag on it whose customer's waiting turned round for, taken up and brought round, and (its
       // customer called up to where those paying stand) held out at the counter's open end into their hand; nobody there, what's on it given out at once)
       // (item 1409: whose it is with two at the counter, its times and its ways: game/guests/bagGive)
@@ -10978,7 +11007,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (at0 > 0 && raw >= at0 + hold * 0.55 && !v.shoes) {
             // (the pair left where they stood, toes out, in their place in the row; item 1431: down on the genkan's rug, not as high as the room's floor, in the air)
             const spot = v.shoeAt ?? shoeSpotOf(v.spot, walk), r = shoeRow.current
-            if (spot) v.shoes = { at: spot.clone().setY(genkanY(counters, spot)), yaw: r ? Math.atan2(r.toes.x, r.toes.z) : v.yaw + Math.PI }
+            if (spot) v.shoes = { at: spot.clone().setY(Math.max(SHOES_Y, genkanY(counters, spot))), yaw: r ? Math.atan2(r.toes.x, r.toes.z) : v.yaw + Math.PI }
           }
           v.pos.copy(p)
           v.yaw = turnSmooth(v.yaw, Math.atan2(dir.x, dir.z), Math.min(step, 0.1))
@@ -17421,12 +17450,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (!c) visitorCalls.current.set(id, (c = {
       fade: () => visitors.current.get(id)?.fade ?? 0,
       // (item 1781: walking over to the menu board at the door and back, they walk)
-      still: () => { const v = visitors.current.get(id); return !!v && ((v.phase === 'wait' && !v.moving) || v.phase === 'atTill' || (v.phase === 'out' && v.t < v.thankS) || (v.phase === 'in' && !!v.outside && !boardWalks(id))
+      still: () => { const v = visitors.current.get(id); return !!v && ((v.phase === 'wait' && !v.moving) || v.phase === 'atTill' || (v.phase === 'out' && v.t < v.thankS) || (v.phase === 'in' && !!v.outside && !boardWalks(id) && !eaveWalks(v))
         // (item 1764's review: and while a folding one's opened over them out before the shop)
         || ((v.phase === 'in' || v.phase === 'out') && v.fold !== undefined && v.fold < FOLD_S)) },
       // (item 1403: and paying at the till, their hand where the payment has it (bar's PAY_REACH), as those sat in)
       reach: () => (PAY_REACH.id === id ? PAY_REACH.k : visitors.current.get(id)?.reach ?? 0),
       reachAt: () => (PAY_REACH.id === id ? PAY_REACH.at : visitors.current.get(id)?.takeAt ?? null),
+      reachEasy: () => PAY_REACH.id === id,
       reachHand: (at) => { if (PAY_REACH.id === id) { PAY_REACH.hand.copy(at); PAY_REACH.handAt = performance.now(); PAY_REACH.follow?.(at) } },
       bow: () => { const v = visitors.current.get(id); return v && !v.takeAt ? v.bow : 0 },
       nod: () => { const v = visitors.current.get(id); return PAY_REACH.nodId === id ? PAY_REACH.nod : v?.takeAt ? v.bow : 0 },
@@ -17466,6 +17496,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   ), [given])
   const benchPieces = useMemo(() => given && takeoutWay && (
     <>
+      {/* (item 1953: the small step before the till, for those paying) */}
+      <PayStep counters={counters} />
       <Movable id="bench" label="候位長凳">
         <group position={[takeoutWay.bench.x, BENCH_PLACE.y, takeoutWay.bench.z]} rotation-y={takeoutWay.benchYaw}>
           {/* (drawn at the customers' size, as the stools are, the same every way (it was squashed along and across to fit, its
@@ -17861,7 +17893,7 @@ const BenchSitter = memo(function BenchSitter({ id, sat, satNow, fanOf, clock, f
 /** (item 767) a takeaway customer or a rider waiting in the genkan, the bag in hand once it's been given */
 /** (item 1134) what a takeaway's figure reads frame by frame: how far they've faded in or out, whether they're stood still, their hand out for
  * the bag and their bow of thanks */
-type VisitorCalls = { fade: () => number; still: () => boolean; reach: () => number; reachAt: () => THREE.Vector3 | null; reachHand: (at: THREE.Vector3) => void; bow: () => number; nod: () => number
+type VisitorCalls = { fade: () => number; still: () => boolean; reach: () => number; reachAt: () => THREE.Vector3 | null; reachEasy: () => boolean; reachHand: (at: THREE.Vector3) => void; bow: () => number; nod: () => number
   gear: () => GearAt | null }
 /** (item 1827) given up waiting for their takeaway: off out of the door without it (`cross`: in a temper, as those at the bar walk out); not one come
  * too late for one or told sorry for theirs at the till (item 1837's `over`, `sorry`): nobody's cross at that */
@@ -17885,7 +17917,7 @@ const TakeoutVisitor = memo(function TakeoutVisitor({ id, rider, has, cross, clo
       <group scale={PEOPLE_SCALE}>
         <Suspense fallback={null}>
           <FolkFigure id={id} eating={false} walking still={calls.still} clock={clock} mood={cross ? 'mad' : null} fade={calls.fade} fit={FOLK_FIT} held={has ? bag : undefined} heldAt={bagAt}
-            reach={calls.reach} reachAt={calls.reachAt} reachHand={calls.reachHand} bow={calls.bow} nod={calls.nod} phoneOften={rider} hat={hat} pack={pack}
+            reach={calls.reach} reachAt={calls.reachAt} reachEasy={calls.reachEasy} reachHand={calls.reachHand} bow={calls.bow} nod={calls.nod} phoneOften={rider} hat={hat} pack={pack}
             gear={calls.gear} gearScale={1 / (FOLK_FIT * size * PEOPLE_SCALE)} />
         </Suspense>
       </group>
@@ -18453,9 +18485,10 @@ const WINDS = { open: false, leaving: false, last: false, closing: false }
 /** (item 1842) none of the first counter's places anyone else's at (onFirst) */
 const NO_TURNS: readonly number[] = []
 const INTO_SQUARE: ReadonlySet<string> = new Set(['clearGo', 'closeGo', 'prepGo'])
-/** (item 1964) where a server stands to the pile of menus on the till's corner (along the first counter from its middle, out from it), by the gate next to it; (item 1966) how much further
+/** (item 1964) where a server stands to the pile of menus on the till's corner (along the first counter from its middle, out from it), by the gate next to it, a body clear of the small
+ * step before the till (item 1953: from 2.67 along on); (item 1966) how much further
  * back from the bar than to clear a place they stand to its drawer */
-const PILE_STAND = [2.55, -0.42] as const, DRAWER_ROOM = 0.1
+const PILE_STAND = [2.46, -0.37] as const, DRAWER_ROOM = 0.1
 /** (item 1966) how long after the doors open a phone left the night before's come for (ms) */
 const PHONE_BACK_MS = 30_000
 /** (item 1406) stepping back from there to the aisle (0.39 to 0.48), turned to their way on as they go (pivotDir's first leg, longer than from
@@ -18710,19 +18743,6 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 const LOOK_UP_MS = 1800
 /** (item 1134) how far from the till's place a takeaway's gone before it's free for the next (a body's width and a little) */
 const TILL_CLEAR = 0.45
-/** (item 1403) how far one let in out of turn keeps off whoever's waiting in the corner, on their way from the door up to the till and back (guestbar/service's
- * TAKEOUT_WAIT: in and out down the door's side): straight from the door to it they went by 0.40 from them, their heads (a good 0.3 round) in each other */
-const CUT_CLEAR = 0.5
-/** (item 1403) the way round the corner for one let in out of turn: where the straight way from the door to the till comes nearest the corner, put out from it
- * to CUT_CLEAR (none if it's that far off already) */
-function cutBy(door: THREE.Vector3, to: THREE.Vector3, corner: THREE.Vector3) {
-  const d = to.clone().sub(door).setY(0), len = d.length()
-  if (len < 1e-6) return null
-  d.divideScalar(len)
-  const near = door.clone().addScaledVector(d, Math.max(0, Math.min(len, corner.clone().sub(door).setY(0).dot(d)))).setY(0)
-  const off = near.clone().sub(corner).setY(0), gap = off.length()
-  return gap >= CUT_CLEAR || gap < 1e-6 ? null : near.addScaledVector(off.divideScalar(gap), CUT_CLEAR - gap)
-}
 /** (item 1133) those in the till's line this frame (or on their way to it, the till busy), the line's order kept in tillLine */
 const LINE_NOW = new Set<number>()
 /** (item 1495) those first in the till's line who've set off down to the genkan's step for their shoes, the till soon free (game/guests/tillQueue's `going`) */

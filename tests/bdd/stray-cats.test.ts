@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { CAT_COATS, DOOR_CLEAR, DRY_S, FIRST_CAT, OUT_PACE, PEEK_S, PIVOT_BACK, RAIN_DRY, RAIN_WET, RUN_NEAR, SHAKE_S, SHELTER_NEAR, SHELTER_S,
-  STOP_GAP, TURN_S, WALL_OFF, catGap, catWay, catWet, catYield, dryWays, hopAt, hopLeap, planCatVisit, planRainVisit, rainCover, shelterMost,
+  STOP_GAP, TURN_S, WALL_OFF, boardUnder, boardWays, catGap, catWay, catWet, catYield, dryWays, underBoard, wayToShelter, hopAt, hopLeap, planCatVisit, planRainVisit, rainCover, shelterMost,
   shelterNext, shelterYaw, stepTop, stopReach, wayFromShelter, wayLen, wayOff, type CatFront, type CatSteps, type CatStreet, type CatVisit,
   type CatWay, type ShelterStage } from '@/game/world/strayCats'
 import { PERCH, lidAt, perchSpots } from '@/game/world/catPlay'
@@ -723,5 +723,76 @@ feature('貓咪躲雨跑到階梯上，沿著邊邊走（第 1615 項）', () =>
         for (const side of [0, 1] as const) clear(wayOff(st, st.dry![0].sit, side, shelterYaw(face)))
       }
     })
+  })
+})
+
+// (item 1974, the owner's 「貓咪除了會在階梯以外也會在菜單勘板下避雨」)
+const BRD: CatStreet = { ...WET, dry: WET.dry!.filter((d) => d.face === 1), board: boardUnder(FRONT), boards: boardWays(WET, STEPS, FRONT) }
+feature('下雨時，貓除了階梯，也會鑽到菜單看板下（第 1974 項）', () => {
+  scenario('鑽進看板兩片板子中間趴下，頭在看板的一頭往外看', ({ given, then, and, but }) => {
+    given('下雨時從兩頭來的、在門口路上的、在階梯上的貓，要去看板下', (w) => {
+      const r = seeded(19740)
+      w.ways = [...Array.from({ length: 40 }, () => planRainVisit(r, BRD, true)),
+        ...[-1.6, -0.9, -0.3, 0, 0.3, 0.8, 1.2, 1.6].map((x) => rainCover(BRD, { x, z: SHOP.laneZ }, 0, true)).filter((c) => c.under),
+        wayToShelter(BRD, BRD.dry![0].sit, true, shelterYaw(1))!]
+    })
+    then('每一條路都到看板下面，整隻貓在四隻腳中間，不碰到板子', (w) => {
+      expect(w.ways.length).toBeGreaterThan(44)
+      for (const c of w.ways) {
+        const p = c.pts[c.pts.length - 1], yaw = c.yaw as number
+        expect(c.board).toBe(true)
+        expect(underBoard(BRD, p)).toBe(true)
+        for (const s of [-LOW.rump, 0, NOSE - 0.03]) expect(Math.abs(onBoard(place(p, yaw, 0, s)).z) + HALF_W).toBeLessThan(STAYS)
+      }
+    })
+    and('鼻子剛好在看板的邊上（頭看得到），屁股還在裡面', (w) => {
+      for (const c of w.ways) {
+        const p = c.pts[c.pts.length - 1], yaw = c.yaw as number
+        expect(Math.abs(onBoard(place(p, yaw, 0, NOSE)).x)).toBeGreaterThan(0.22)
+        expect(Math.abs(onBoard(place(p, yaw, 0, -LOW.rump)).x)).toBeLessThan(FRONT.board.feet[0] - 0.05)
+      }
+    })
+    and('趴著的方向就是走進來的方向，不用在裡面轉身', (w) => {
+      for (const c of w.ways) {
+        const n = c.pts.length, a = c.pts[n - 2], b = c.pts[n - 1], d = Math.atan2(b.x - a.x, b.z - a.z) - (c.yaw as number)
+        expect(Math.abs(Math.atan2(Math.sin(d), Math.cos(d)))).toBeLessThan(0.02)
+      }
+    })
+    but('一路上不碰看板的腳、石燈籠、回收車、踏石、竹子的盆', (w) => {
+      let least = Infinity, tails = Infinity
+      for (const c of w.ways) {
+        for (const p of onGround(c)) least = Math.min(least, clearOf(p).things)
+        for (const { nose, rump, tail } of trotted(c.hops.length ? { ...c, pts: c.pts.slice(2), hops: [] } : c)) {
+          for (const b of [CART, FRONT.lantern, FRONT.pot]) expect(offBox(nose, b)).toBeGreaterThan(0.01)
+          for (const b of [CART, FRONT.lantern, FRONT.pot, STONE]) expect(offBox(rump, b) - HALF_W).toBeGreaterThan(0)
+          for (const f of FEET) expect(Math.hypot(rump.x - f.x, rump.z - f.z) - FRONT.board.foot - HALF_W).toBeGreaterThan(0)
+          for (const f of [...FEET, ...LEGS]) tails = Math.min(tails, Math.hypot(tail.x - f.x, tail.z - f.z) - FRONT.board.foot)
+        }
+      }
+      expect(least).toBeGreaterThan(0.02)
+      expect(tails).toBeGreaterThan(0.01)
+    })
+  })
+
+  scenario('雨停了，或有人走到跟前：從臉朝的那一頭出去，不在看板下掉頭', ({ given, then, and }) => {
+    given('趴在看板下、朝兩頭的貓', (w) => { w.lain = BRD.boards!.map((d) => ({ d, out: wayFromShelter(BRD, d.face, d.sit, d.yaw), off: [0, 1].map((s) => wayOff(BRD, d.sit, s as 0 | 1, d.yaw)) })) })
+    then('先往臉朝的方向走出來', (w) => {
+      for (const { d, out, off } of w.lain) for (const c of [out, ...off]) {
+        const a = c.pts[0], b = c.pts[1]
+        expect(Math.sign(b.x - a.x)).toBe(d.face)
+      }
+    })
+    and('走到路上再離開，不穿過看板的腳和石燈籠', (w) => {
+      for (const { out, off } of w.lain) for (const c of [out, ...off]) {
+        for (const p of onGround(c)) expect(clearOf(p).things).toBeGreaterThan(0.02)
+        const end = c.pts[c.pts.length - 1]
+        expect(Math.min(...SHOP.sideX.map((x) => Math.abs(end.x - x)))).toBeLessThan(1e-6)
+      }
+    })
+  })
+
+  scenario('沒有看板的街（或沒說要去看板下），照舊上階梯', ({ then, and }) => {
+    then('沒有看板：上階梯', () => expect(wayToShelter({ ...BRD, boards: null }, { x: -1.6, z: SHOP.laneZ }, true)!.board).toBeUndefined())
+    and('沒說要去看板下：上階梯', () => expect(wayToShelter(BRD, { x: -1.6, z: SHOP.laneZ })!.hops).toHaveLength(1))
   })
 })

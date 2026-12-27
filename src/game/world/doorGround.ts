@@ -6,6 +6,7 @@
 // The way in's own frame and units (shops/grill/bar's doorAt, half the world's): `x` along the front (the till at its -x end), `z` out to the
 // street, heights over the room's floor. Who's where in it: shops/grill/guestbar/doorStand.
 import { keep } from '@/game/system/hotKeep'
+import { PAY_STEP } from './payStep'
 
 /** something underfoot there: from where to where, how high one stands on it, and how high their soft shadow lies while their middle's over it */
 export type Slab = { x0: number; x1: number; z0: number; z1: number; top: number; shade: number }
@@ -24,7 +25,9 @@ export const TILL_EDGE = { x: -0.712, from: -0.834, to: 0.46 } as const
  */
 // (the shadows: all over the genkan as high as its rug, or the rail and the sill would be over them; all over the bed and its curb as high as the
 // stepping stone in it, as the owner's: on the curb, a quarter as wide as the shadow, most of it would hang in the air either side)
+// (item 1953: and the small step before the till over all of them, its treads)
 export const DOOR_GROUND: readonly Slab[] = [
+  ...PAY_STEP.treads.map((t) => slab(PAY_STEP.x0, t.x, PAY_STEP.z0, PAY_STEP.z1, t.top)),
   slab(-FAR, FAR, -0.889, -0.834, 0.002),
   slab(-FAR, FAR, -FAR, -0.889, 0),
   slab(-0.705, 0.24, -0.834, -0.11, -0.086),
@@ -212,4 +215,8 @@ export const DOOR_STOPS = { back: 0.07, aside: 0.5, street: 1.48, shoes: 0.26 } 
  * deep as they were (item 1356), drawn back off the edge with them: the one nearest those paying, 0.18 from them, the last place's, for a full bench (it
  * was the second's); the others', and their ways on to the bench, 0.21 from them and more (0.23 at the nearest before)
  */
-export const SHOE_ROW: readonly (readonly [number, number])[] = [[0.1, 0], [0.1, 0.18], [0.27, 0.18], [0.1, 0.36], [0.27, 0.36], [0.27, 0]]
+// (item 1953: laid out again about the small step before the till (PAY_STEP): a body clear of it, and the first three out of the way across to it, that
+// those paying go and come by (they walked over the first pair); the third and the fifth past the rug's edge, on the stone (SHOES_Y))
+export const SHOE_ROW: readonly (readonly [number, number])[] = [[0.074, 0.36], [0.24, 0.4], [0.074, 0.6], [0.1, 0.18], [0.24, 0.6], [0.1, 0]]
+/** how high a pair lies there at the least: on the genkan's stone, past its rug (bar's genkanY has it 0.01 lower than it's drawn) */
+export const SHOES_Y = -0.088
