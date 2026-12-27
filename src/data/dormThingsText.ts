@@ -17,7 +17,7 @@ export const THING_HINT: Readonly<Record<string, Three>> = {
   'lamp.2': ['亮著｜點一下換小夜燈', '点灯中｜クリック：豆電球', 'On｜Click for the night light'], 'lamp.1': ['小夜燈｜點一下關燈', '豆電球｜クリック：消す', 'Night light｜Click to turn off'], 'lamp.0': ['關著｜點一下開燈', '消灯中｜クリック：つける', 'Off｜Click to turn on'],
   'window.0': ['關著｜點一下拉開紙門', '閉まっている｜クリック：障子を開ける', 'Shut｜Click to slide the paper back'], 'window.1': ['紙門開著｜點一下開窗', '障子は開いている｜クリック：窓も', 'Paper open｜Click to open the glass'],
   'window.2': ['開著｜點一下關上', '開いている｜クリック：閉める', 'Open｜Click to shut'], 'window.wet': ['雨會潑進來｜點一下關上', '雨が吹き込む｜クリック：閉める', 'Rain coming in｜Click to shut'],
-  'curtain.0': ['點一下拉上，裡面好睡', 'クリック：閉めるとよく眠れる', 'Click to draw it: sounder sleep'], 'curtain.1': ['拉上了，睡得沉｜點一下拉開', '閉めてある｜クリック：開ける', 'Drawn, sounder sleep｜Click to open'],
+  'curtain.0': ['點一下拉上，裡面比較好睡', 'クリック：閉めるとよく眠れる', 'Click to draw it: sounder sleep'], 'curtain.1': ['拉上了，裡面睡得沉｜點一下拉開', '閉めてある｜クリック：開ける', 'Drawn, sounder sleep｜Click to open'],
   'closet.0': ['點一下拉開｜右鍵換老闆的衣服', 'クリック：開ける｜右：店主の着替え', "Click to open｜Right: owner's clothes"], 'closet.1': ['點一下關上｜右鍵換老闆的衣服', 'クリック：閉める｜右：店主の着替え', "Click to shut｜Right: owner's clothes"],
   'bed.here': ['點一下去小睡片刻', 'クリック：少し昼寝させる', 'Click: a short lie-down'], 'bed.nap': ['小睡中｜點一下叫起床', '昼寝中｜クリック：起こす', 'Napping｜Click to wake'], 'bed.abed': ['睡著了', '眠っている', 'Fast asleep'], 'bed.away': ['現在不在樓上', '今は二階にいない', 'Not upstairs just now'],
   'bed.ownerDown': ['老闆睡樓下｜點一下去睡，到隔天', '店主は一階で寝る｜クリック：翌日へ', 'The owner sleeps below｜Click: tomorrow'],
