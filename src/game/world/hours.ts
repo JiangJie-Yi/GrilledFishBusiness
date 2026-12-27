@@ -125,7 +125,9 @@ export function crewPay(crew: readonly { wage: number; since?: number; gone?: bo
 /** what one of the staff was paid and for how many of the shop's minutes; (item 1860, for their own sheet) of the pay, the two premiums, the
  * minutes each was for, when they came in to their place and the last minute they were paid for (the game's, from day 0); (item 1975) `rest`, the minutes out of the shop between
  * two of those paid, their break: not paid */
-export type Paid = { pay: number; min: number; over: number; night: number; overMin: number; nightMin: number; from: number; to: number; rest?: number }
+export type Paid = { pay: number; min: number; over: number; night: number; overMin: number; nightMin: number; from: number; to: number; rest?: number
+  /** (item 1992, game/staff/drinkTab) drinks of the shop's on their own account today, and what they come to, off this pay */
+  tabs?: number; tab?: number }
 const UNPAID: Paid = Object.freeze({ pay: 0, min: 0, over: 0, night: 0, overMin: 0, nightMin: 0, from: 0, to: 0 })
 /**
  * (item 1468, the owner's 「記得要當天上班才會支薪」, 2026-12-11: item 336's again) The day's pay kept one by one, as it's paid (crewPay's

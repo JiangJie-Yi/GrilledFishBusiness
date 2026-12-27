@@ -41,7 +41,8 @@ import { CUP_MUTTERS, CUP_SEAT_THANKS } from '@/data/waterLines'
 import { SIP_IN, SIP_OUT, benchSip, serveFull } from '@/game/service/waterServe'
 import { cupPullSound } from './sounds/paperCupSound'
 import { SETTING, SETTING_GAP, SETTING_R, drinkSpots, gapBetween, plateShape, riceSpots, sakeSpots as sakePlaces, soupSpot as soupPlace, toPlateFrame } from '@/game/service/placeSetting'
-import { SIP_FIZZ, SIP_MOST, ownerLate, sipAfterWork, sipBeat, sipChoice, sipDue, sipHad, sipPlanAt, sipTip, type SipBeat, type SipLook, type SipPlan, type SipWho } from '@/game/service/selfDrink'
+import { quietFor } from '@/game/staff/drinkTab'
+import { SIP_FIZZ, SIP_MOST, SIP_QUIET, ownerLate, sipAfterWork, sipBeat, sipChoice, sipDue, sipHad, sipPlanAt, sipTip, type SipBeat, type SipLook, type SipPlan, type SipWho } from '@/game/service/selfDrink'
 import { binOf, toss, type BinKind } from '@/game/service/bins'
 import { FigureHit } from '@/scene/people/FigureHit'
 import { PLACE_BUSY } from '@/scene/people/crewActing'
@@ -2723,7 +2724,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
      * about, when), landed */
     /** (item 1991) jumping for a place in the fridges over their reach: how high (the bar's units), how long up to the top of it (s; 0, no need) */
     up?: number; rise?: number
-    sip?: StrayDrink; sipTo?: [number, number, number]; sipN?: number; sipOwner?: boolean; sipSaid?: boolean; sipBin?: BinKind; sipOver?: THREE.Vector3
+    sip?: StrayDrink; sipTo?: [number, number, number]; sipN?: number; sipOwner?: boolean; sipSaid?: boolean; sipQuiet?: boolean; sipBin?: BinKind; sipOver?: THREE.Vector3
     sipDrop?: { from: THREE.Vector3; to: THREE.Vector3; q: THREE.Quaternion; axis: THREE.Vector3; t: number }; sipLanded?: boolean
     /** (item 1889) putting a load in the washer (game/service/washerLoad): the beat they're at and how long; the thing on its way in: one of the sink's plates (`k`th from the
      * bottom), or a bowl or the bunch of chopsticks and renge, and the place it goes to; where it is just now and how it's turned (the bar's frame); heard under the tap */
@@ -11974,13 +11975,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
        * along the aisle to stand before its fridge as to put a drink back in it. False: not now (nothing there for them: the owner looks again
        * in a while, a server not tonight)
        */
-      const sipStart = (after: boolean) => {
+      const sipStart = (after: boolean, quiet = false) => {
         if (OWN_SIP.by !== null || wi >= OWN_HANDS.length || wi === H) return false
         const crew = ownerServes ? null : crewAt(wi)
         if (!ownerServes && !crew) return false
         const key = crew ? crew.id : 'owner', mins = minutesNow(), plan = sipPlanAt(OWN_SIP.plans.get(key), mins, Math.random())
         OWN_SIP.plans.set(key, plan)
-        if (after ? !sipAfterWork(plan, OWN_SIP.staffNight) : !sipDue(plan, 'owner', mins, OWN_SIP.last)) return false
+        if (after ? !sipAfterWork(plan, OWN_SIP.staffNight) : !sipDue(plan, crew ? 'staff' : 'owner', mins, OWN_SIP.last) || (quiet && plan.roll >= SIP_QUIET)) return false
         const pick = sipPlace(crew ? 'staff' : 'owner', crew ? crew.look : null, ownerLate(getClock().minute))
         const stand = pick ? strayPutSpot(pick.to, STRAY_PUT_Z, crew ? PAIR_PUT_X : OWN_PUT_X) : null
         if (!pick || !stand) {
@@ -11992,7 +11993,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (after) OWN_SIP.staffNight = plan.night
         OWN_SIP.plans.set(key, sipHad(plan, mins, Math.random()))
         w.sip = undefined; w.sipTo = pick.to; w.sipN = Math.random() < 0.5 ? 2 : 3; w.sipOwner = ownerServes; w.sipSaid = false
-        w.sipBin = undefined; w.sipOver = undefined; w.sipDrop = undefined; w.sipLanded = undefined
+        w.sipBin = undefined; w.sipOver = undefined; w.sipDrop = undefined; w.sipLanded = undefined; w.sipQuiet = quiet
         // (item 1380: his hands' way as it is now, put back after (handsBack))
         if (ownerServes && sipHandsKept.current === undefined) sipHandsKept.current = OWNER_WAY.hands
         // (item 1380: the owner off the aisle to before it, out past its doors' swing (where he steps back to with it, too), to step in between
@@ -12001,6 +12002,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const front = doorsSpot(pick.to[0], PAIR_Z[ownerServes ? 'owner' : 'folk'].near)
         go(sipOut(nearestSeat(stand), front ?? stand), 'sipGo')
         return true
+      }
+      /** (item 1992, the owner's 「然後員工有機會也會喝飲料」) whether it's quiet enough, the doors open, for one of the floor's to have a drink (game/staff/drinkTab): nobody waiting for a
+       * seat, few enough sat for the others of the floor to see to */
+      const quietNow = () => {
+        let sat = 0, others = 0
+        for (const x of shownRef.current) if (x.phase === 'sit') sat++
+        waiters.current.forEach((x, j) => { if (j !== wi && j !== H && !x.out && crewAt(j)) others++ })
+        return quietFor({ sat, seats: seats.length, bench: BENCH.ids.length, others })
       }
       /** (item 1842) whether they're the one to have a drink before they go tonight (sipAfterWork), nobody else at one, and there's time for it (closing's sipsBeforeHome): early, or another of them at
        * something yet that will take them as long */
@@ -12018,7 +12027,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (sd && !OWN_BINNED.has(sd)) { const i = FRIDGE_STOCK.out.indexOf(sd); if (i >= 0) drinkGone(i) }
         if (OWN_SIP.by === wi) OWN_SIP.by = null
         const kind = w.sipBin
-        w.sip = undefined; w.sipTo = undefined; w.sipN = undefined; w.sipOwner = undefined; w.sipSaid = undefined; w.sipBin = undefined
+        w.sip = undefined; w.sipTo = undefined; w.sipN = undefined; w.sipOwner = undefined; w.sipSaid = undefined; w.sipBin = undefined; w.sipQuiet = undefined
         w.sipOver = undefined; w.sipDrop = undefined; w.sipLanded = undefined
         const b = how === 'done' && kind ? binSpot(kind, 0) : null
         if (b) {
@@ -13175,6 +13184,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (b) fillFor(b)
           } else if (!chore && open && !SHOP.leaving && !winding() && menuStart(false)) {
             // (item 1964: off for a menu, or round for those done with)
+          } else if (!chore && open && !SHOP.leaving && !winding() && given && !ownerServes && wi !== H && OWN_SIP.by === null && quietNow() && sipStart(false, true)) {
+            // (item 1992: nothing to do and few in: a drink out of the fridges, on their own account)
           } else if (!chore && waitsByStand(duty) && !w.waitAt) {
             // (item 722, the owner's 「她在幹嘛?如果是閒置狀態請在外帶位」: nothing to do a moment (WAIT_AFTER), the floor's server goes
             // down to the takeaway stand behind the cashier and waits there, facing out to the room and the door, where a takeaway's bag is
@@ -13817,6 +13828,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (w.phase === 'sipGo') {
         const n = w.sipTo?.[0] ?? 0
         if (w.sipOwner !== ownerServes) sipEnd('off')
+        // (item 1992: food up, or customers in, before they've got to it: not now after all, another in a while)
+        else if (w.sipQuiet && !SHOP.leaving && (readySlot() >= 0 || !quietNow())) {
+          const id = crewAt(wi)?.id, plan = id ? OWN_SIP.plans.get(id) : undefined
+          if (id && plan) OWN_SIP.plans.set(id, { ...plan, had: Math.max(0, plan.had - 1), next: minutesNow() + 20 })
+          sipEnd('off')
+        }
         else {
           if (fridgesHeld(w) && w.len - rampedAlong(w.t, w.len) < 0.45) w.t = Math.max(0, w.t - adv)
           walk(() => {
@@ -13887,7 +13904,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         }
       }
       else if (w.phase === 'sipDrink') {
-        const sd = w.sip, n = w.sipN ?? 2
+        const sd = w.sip
+        // (item 1992: food up to carry out: no more after this mouthful)
+        if (w.sipQuiet && OWN_BEAT_T.beat === 'rest' && w.t > 1 && readySlot() >= 0) w.sipN = Math.min(w.sipN ?? 2, OWN_BEAT_T.i + 1)
+        const n = w.sipN ?? 2
         if (!sd || w.sipOwner !== ownerServes) sipEnd('off')
         else {
           const b = sipBeat(w.t, n, OWN_BEAT_T), T = OWN_TICK[wi]
@@ -13899,7 +13919,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (b && b.i === 0 && b.beat === 'rest' && !w.sipSaid) {
             w.sipSaid = true
             const id = w.sipOwner ? 'owner' : crewAt(wi)?.id, L = LINES[lang]
-            const line = w.sipOwner ? (ownerLate(getClock().minute) ? L.sipOwnerLate(OWN_SAID.n++) : L.sipOwner(OWN_SAID.n++)) : L.sipStaff(OWN_SAID.n++)
+            const line = w.sipOwner ? (ownerLate(getClock().minute) ? L.sipOwnerLate(OWN_SAID.n++) : L.sipOwner(OWN_SAID.n++)) : w.sipQuiet ? L.sipQuiet(OWN_SAID.n++) : L.sipStaff(OWN_SAID.n++)
             if (id) STAFF_TALK.push({ ...crewWord(performance.now() + 0.2 + wi, id, line, 2600), soft: true })
           }
           if (!b) sipToBin()

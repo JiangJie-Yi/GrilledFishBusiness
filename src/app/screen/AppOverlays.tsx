@@ -149,7 +149,7 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
             urgeWait={w ? urgeWait(URGED.get(w.id), performance.now()) : 0}
             // (from the office, one not at work isn't there to be thanked or asked down)
             after={boss || resting || (off && staffPop?.sheet) ? 'away' : after}
-            onPraise={popEv.onPraise} onUrge={popEv.onUrge} onAfter={popEv.onAfter} onClose={closeStaffPop} />
+            onPraise={popEv.onPraise} onUrge={popEv.onUrge} onTreat={popEv.onTreat} onAfter={popEv.onAfter} onClose={closeStaffPop} />
         )
       })()}
       <TillPanel lang={lang} open={tillOpen} cash={cash} read={tillDrawer} locked={tillLocked} onTake={tillTake} onTakings={tillTakings} onAll={tillAll}

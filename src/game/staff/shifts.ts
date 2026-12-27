@@ -116,6 +116,8 @@ export type Rota = { fatigue: number; shift?: Shift; week?: Duty[]; own?: boolea
   /** (item 1694, game/staff/scold) the business days they were told off by the owner (the last SCOLD_KEEP of them), and the day of his last
    * word of thanks to them after a rush */
   scolds?: number[]; cheered?: number
+  /** (item 1992, game/staff/drinkTab) the business day of the last drink the owner stood them */
+  treated?: number
   /** (item 1860, game/staff/attendance) their last days' attendance and pay, the latest last (none: a game kept from before it, or taken on
    * since the last closing), and the month's so far */
   att?: DayWork[]; mon?: MonthWork }

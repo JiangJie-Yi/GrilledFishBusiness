@@ -66,6 +66,7 @@ const NOTE_WORDS: Record<string, [string, string, string]> = {
   heart: ['感情的事', '恋の行方', 'A matter of the heart'],
   chide: ['被老闆說了一句', '店主にひと言', 'A word from you'], scold: ['被老闆念', '店主に叱られた', 'Told off'],
   nag: ['同一天又被念', '同じ日にまた叱られた', 'Told off again'], cheer: ['撐過尖峰被謝', 'ピーク後のねぎらい', 'Thanked after a rush'],
+  treat: ['老闆請喝飲料', '飲み物をおごった', 'Stood a drink'],
 }
 const TASTE_WORDS: Record<Taste, [string, string, string]> = {
   love: ['很喜歡', '大好き', 'Loves it'], like: ['喜歡', '好き', 'Likes it'], meh: ['普通', 'ふつう', 'So-so'], dislike: ['不喜歡', '苦手', 'Not keen'],

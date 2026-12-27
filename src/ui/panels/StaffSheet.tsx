@@ -64,6 +64,8 @@ export function StaffSheet({ lang, of }: { lang: Lang; of: SheetOf }) {
                 <tr className={day.night ? '' : 'is-nil'}><th>{t('深夜加給', '深夜割増', 'Night pay')}</th><td>{hrs(day.nightMin!)} {t('小時', '時間', 'h')} +25%</td><td>{sum(day.night!)}</td></tr>
                 {/* (item 1975: their break, out of the shop and out of their pay) */}
                 {!!day.rest && <tr className="is-nil"><th>{t('休息', '休憩', 'Break')}</th><td>{day.rest} {t('分', '分', 'min')}</td><td>{t('不計薪', '無給', 'unpaid')}</td></tr>}
+                {/* (item 1992: drinks of the shop's on their own account) */}
+                {!!day.tab && <tr><th>{t('飲料記帳', '飲み物のツケ', 'Drinks on tab')}</th><td>{t(`${day.tabs} 瓶`, `${day.tabs} 本`, `${day.tabs}`)}</td><td>−{sum(day.tab)}</td></tr>}
                 <tr className="is-sum"><th>{day === live && !of.gone ? t('目前合計', 'ここまでの計', 'So far') : t('當天薪水', '当日の給与', 'Paid')}</th><td /><td>{sum(payOfDay(day))}</td></tr>
               </tbody></table>
             ) : <p className="sheet-none">{t(`開店 ${hrs(day.min!)} 小時`, `営業 ${hrs(day.min!)} 時間`, `Open ${hrs(day.min!)} h`)}</p>}
@@ -73,7 +75,7 @@ export function StaffSheet({ lang, of }: { lang: Lang; of: SheetOf }) {
       {!pay && <p className="sheet-none">{t('自己的店，不領薪水', '自分の店なので給料はなし', 'His own shop: no wages')}</p>}
       {pay && mon && mon.days > 0 && mon.m === monthOf(days[days.length - 1]?.d ?? 1) && (
         <p className="sheet-month"><span>{t('這個月累計', '今月の累計', 'This month')}</span>
-          <small>{t(`${mon.days} 天・${hrs(mon.min)} 小時`, `${mon.days} 日・${hrs(mon.min)} 時間`, `${mon.days} day${mon.days > 1 ? 's' : ''}, ${hrs(mon.min)} h`)}</small><b>{sum(mon.base + mon.over + mon.night)}</b></p>
+          <small>{t(`${mon.days} 天・${hrs(mon.min)} 小時`, `${mon.days} 日・${hrs(mon.min)} 時間`, `${mon.days} day${mon.days > 1 ? 's' : ''}, ${hrs(mon.min)} h`)}</small><b>{sum(payOfDay(mon))}</b></p>
       )}
       <h5 className="sheet-att-h"><Glyph id="calendar" size={12} className="is-lead" />{t('最近七天出缺勤', '直近 7 日の勤怠', 'Last seven days')}</h5>
       {days.length ? (

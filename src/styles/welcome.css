@@ -450,6 +450,7 @@
   cursor: pointer;
 }
 .staff-pop-acts > button + button { background: #c4612a; }
+.staff-pop-acts > button + button + button { background: #2f5d8a; }
 .staff-pop-acts > button:hover:not(:disabled) { filter: brightness(1.1); }
 .staff-pop-acts > button:disabled { opacity: 0.45; cursor: default; }
 /* (items 770, 796) off duty: a note, and after work's things, two a row, in the evening's indigo */
