@@ -35,8 +35,15 @@ export const RED_BOOK: BookPart[] = [
           { who: 'server', text: { zh: '客人一進門，老闆與外場一起喊「いらっしゃいませ！」。', ja: 'お客様が入ったら、大将とホールで「いらっしゃいませ！」。', en: 'As a guest walks in, the owner and the floor call out "Irasshaimase!"' } },
           { who: 'guest', text: { zh: '在玄關台階前脫鞋，放進自己座位那一格鞋櫃，關上櫃門。', ja: '上がり框で靴を脱ぎ、自分の席の下駄箱に入れて扉を閉める。', en: 'At the step they take off their shoes, put them in their seat\'s cubby and shut its door.' } },
           { who: 'guest', text: { zh: '客滿時，一個人來的客人脫了鞋坐上候位長凳等（兩張長凳共 6 位，鞋子排在石板上）；兩人同行的不等。', ja: '満席のとき、お一人様は靴を脱いで待合ベンチへ（ベンチ二脚で 6 名まで、靴は石畳に並べる）。お連れ様は待たない。', en: 'When the bar is full a guest on their own takes off their shoes and waits on the benches (six places on the two, shoes lined up on the stones); pairs don\'t wait.' } },
-          { who: 'guest', text: { zh: '有空位就叫長凳上的第一位：鞋子收進座位的鞋櫃，走到座位。等超過 90 分（店裡的時間）、到了最後點餐（打烊前半小時），或過了該回家的時間（小孩、老人家、高中生），就不等了。', ja: '席が空いたらベンチの先頭から案内：靴を席の下駄箱へ。90 分（店の時間）を過ぎるか、ラストオーダー（閉店 30 分前）になるか、帰る時間（子ども、お年寄り、高校生）を過ぎると帰る。', en: 'A free seat calls the first on the bench: shoes into the seat\'s cubby, off to the seat. After 90 minutes (the shop\'s time), at last orders (half an hour before closing), or past their time to be home (a child, the old folk, a high schooler), they give up.' } },
+          { who: 'guest', text: { zh: '有空位就叫長凳上的第一位：鞋子收進座位的鞋櫃，走到座位。等超過 90 分（店裡的時間）、到了最後點餐（打烊前一小時），或過了該回家的時間（小孩、老人家、高中生），就不等了。', ja: '席が空いたらベンチの先頭から案内：靴を席の下駄箱へ。90 分（店の時間）を過ぎるか、ラストオーダー（閉店 60 分前）になるか、帰る時間（子ども、お年寄り、高校生）を過ぎると帰る。', en: 'A free seat calls the first on the bench: shoes into the seat\'s cubby, off to the seat. After 90 minutes (the shop\'s time), at last orders (an hour before closing), or past their time to be home (a child, the old folk, a high schooler), they give up.' } },
           { who: 'guest', text: { zh: '走到自己的座位，拉出高腳椅坐上去，坐下時說出點的菜（廚房在客人進門時就已接單）。', ja: '自分の席でスツールを引いて座り、座ったところで注文を言う（厨房は入店時に受けている）。', en: 'At their seat they pull the stool out, sit, and say their order (the kitchen took it as they came in).' } },
+          // (items 1957, 1964, 1966: the code on the partition's foot, the pile of menus on the till, the drawers)
+          { who: 'guest', text: { zh: '用手機掃隔板腳下的 QR 碼就能點菜；想看紙本菜單的，外場到收銀台上那疊拿一份過去（共 12 份），點完收回來放回疊上。',
+            ja: '仕切りの足元の QR コードをスマホで読めば注文できる。紙のお品書きを見たい方にはホールがレジ台の束から一部お持ちし（全 12 部）、注文が済んだら束へ戻す。',
+            en: 'The QR code at the foot of the partition takes their order on their phone; whoever would rather have the menu on paper is brought one off the pile on the till (12 in all), and it goes back on it once they\'ve ordered.' } },
+          { who: 'guest', text: { zh: '座位底下有抽屜，手機、菜單可以先收進去。有人忘了拿走手機，外場收桌時會看到，先放收銀台保管，隔天來領。',
+            ja: '席の下に引き出しがあり、スマホやお品書きをしまえる。スマホの忘れ物は、下げのときにホールが見つけてレジで預かり、翌日お返しする。',
+            en: 'The drawer under each place takes their phone or the menu. A phone left behind is found as the place is cleared, kept at the till and fetched the next day.' } },
         ],
       },
       {
@@ -54,7 +61,9 @@ export const RED_BOOK: BookPart[] = [
       {
         title: { zh: '結帳與收桌', ja: 'お会計と片付け', en: 'Paying and clearing' },
         steps: [
-          { who: 'guest', text: { zh: '吃完（或用餐時間到）就起身，把椅子推回去，到收銀台前排隊。', ja: '食べ終えたら（時間になったら）立って椅子を戻し、レジ前に並ぶ。', en: 'Done (or out of time), they get up, push the stool back in and queue at the till.' } },
+          { who: 'guest', text: { zh: '吃完（或用餐時間到）就起身，把椅子推回去。用手機點的多半在座位上就付好了，手機亮出打勾的頁面便直接出門；付現、刷卡的到收銀台前排隊。',
+            ja: '食べ終えたら（時間になったら）立って椅子を戻す。スマホで頼んだ方の多くは席でスマホ払いを済ませ、チェックの画面が出たらそのままお帰り。現金とカードの方はレジ前に並ぶ。',
+            en: 'Done (or out of time), they get up and push the stool back in. Most who ordered on their phone have paid on it at their place, a tick up on its screen, and go straight out; cash and cards queue at the till.' } },
           { who: 'cashier', text: { zh: '客人一站過來就問「請問有載具嗎？」；有載具的把手機放到掃描器，嗶一聲就不印紙本發票。', ja: '前に立ったら「電子レシートはお使いですか？」。スマホをスキャナーにかざせば紙のレシートは出さない。', en: 'As they step up: "Do you have a receipt carrier?" A phone on the scanner, a beep, and no paper receipt.' } },
           { who: 'cashier', text: { zh: '付現在收銀機：照帳單按鍵，客人把錢放在找零盤上，收進抽屜、找零；發票撕下跟零錢一起放在盤上給客人。', ja: '現金はレジで：伝票どおり打ち、お預かりをトレーで受けて引き出しへ。お釣りとレシートをトレーで返す。', en: 'Cash at the register: rung up from the bill, their money taken on the change tray, into the drawer; change and receipt back on the tray.' } },
           { who: 'cashier', text: { zh: '刷卡只在平板那一區：在平板上結帳，客人把卡或手機放到刷卡機，發票從平板旁的出單機吐出。', ja: 'カードはタブレット側だけ：タブレットで会計、カードかスマホを端末へ。レシートは横のプリンターから。', en: 'Cards only at the tablet: settled on the tablet, card or phone on the reader, the receipt from the printer beside it.' } },
@@ -77,7 +86,7 @@ export const RED_BOOK: BookPart[] = [
           { who: 'kitchen', text: { zh: '做好在裝盤處裝進外帶盒、放進牛皮紙袋（包裝約 6 分）。', ja: '盛り場で折箱に詰めてクラフト袋へ（包装およそ 6 分）。', en: 'Packed at the plating place into a box and a kraft paper bag (about 6 minutes).' } },
           { who: 'server', text: { zh: '把紙袋拿到收銀員椅子正後方的外帶檯。', ja: '袋をレジ係の椅子の真後ろ、持ち帰り台へ置く。', en: 'Takes the bag to the takeaway stand right behind the cashier\'s chair.' } },
           { who: 'cashier', text: { zh: '「外帶好了，這邊先幫您結帳喔～」先結帳（現金或刷卡，一樣問載具），再轉身拿袋子遞給客人。', ja: '「お持ち帰りできました、お会計こちらです～」会計（現金かカード、レシートも同じ）、振り向いて袋を渡す。', en: '"Your takeaway\'s ready, I\'ll ring you up here!" Paid first (cash or card, the carrier asked the same), then the bag, turned round for and handed over.' } },
-          { who: 'rule', text: { zh: '等太久的客人會退款走人；快打烊時先估做不做得完，打烊後 30 分內包不好的當場說「今天收單了」、不接。接了的單，掌爐、裝盒、外場各留一個人，交到客人手上才下班。', ja: '待たせすぎると返金して帰る。閉店間際は間に合うか先に見積もり、閉店後 30 分までに包めない注文は「本日は受付終了です」とその場でお断り。受けた分は焼き手、盛り場、ホールが一人ずつ残り、渡してから上がる。', en: 'Kept waiting too long, they\'re refunded and go. Near closing it\'s reckoned first: one that can\'t be packed within 30 minutes of closing is told there and then that orders are over for today. For those taken, one at the fire, one packing and one on the floor stay till they\'re handed over.' } },
+          { who: 'rule', text: { zh: '等太久的客人會退款走人；快打烊時先估做不做得完，打烊後 20 分內包不好的當場說「今天收單了」、不接。接了的單，掌爐、裝盒、外場各留一個人，交到客人手上才下班。', ja: '待たせすぎると返金して帰る。閉店間際は間に合うか先に見積もり、閉店後 20 分までに包めない注文は「本日は受付終了です」とその場でお断り。受けた分は焼き手、盛り場、ホールが一人ずつ残り、渡してから上がる。', en: 'Kept waiting too long, they\'re refunded and go. Near closing it\'s reckoned first: one that can\'t be packed within 20 minutes of closing is told there and then that orders are over for today. For those taken, one at the fire, one packing and one on the floor stay till they\'re handed over.' } },
         ],
       },
       {
@@ -99,13 +108,13 @@ export const RED_BOOK: BookPart[] = [
       {
         title: { zh: '外送平台的單', ja: '配達アプリの注文', en: 'Orders from the delivery apps' },
         steps: [
-          { who: 'cashier', text: { zh: '外送平台的單響在收銀台的手機上（短短兩聲），螢幕上是平台名與幾道菜；在螢幕上按「接單」：「○○的單，2 道，接了！」', ja: 'アプリの注文はレジのスマホに（短く二回）。画面にアプリ名と品数。「受付」を押して「○○の注文、2 品、受けました！」', en: 'An app\'s order rings on the till\'s phone (two short beeps), the app and the dishes on its screen; "Accept" pressed: "An order from ..., 2 dishes, got it!"' } },
+          { who: 'cashier', text: { zh: '外送平台的單響在收銀台的手機上（短短兩聲），螢幕上是平台名與幾道菜；在螢幕上按「接單」：「○○的單，2 道，接了！」收銀台沒人時，響幾秒就自動接單，外場不用過去。', ja: 'アプリの注文はレジのスマホに（短く二回）。画面にアプリ名と品数。「受付」を押して「○○の注文、2 品、受けました！」。レジに誰もいなければ数秒で自動受付、ホールは行かなくてよい。', en: 'An app\'s order rings on the till\'s phone (two short beeps), the app and the dishes on its screen; "Accept" pressed: "An order from ..., 2 dishes, got it!" With nobody at the till it accepts itself after a few seconds; no one of the floor has to go.' } },
           { who: 'kitchen', text: { zh: '按下接單，單從廚房的出單機印出來，廚房應一聲「外送單收到！」；包好就從單架取下。', ja: '受付を押すと厨房のプリンターから伝票が出て、厨房が「デリバリー入りまーす！」。包み終えたらレールから外す。', en: 'Accepted, its ticket prints in the kitchen: "Delivery, heard!". Taken down once it\'s packed.' } },
           { who: 'kitchen', text: { zh: '接了就做；告訴平台幾點好：看最久的那串、包裝、備料與爐前排了幾串，最少 10 分。', ja: '受けたらすぐ調理。仕上がり時間は一番長い串、包装、仕込み、炉前の串の数で決める（最短 10 分）。', en: 'Cooked as soon as it\'s taken; the time given to the app counts the longest skewer, packing, prep and the queue at the fire, 10 minutes at least.' } },
           { who: 'server', text: { zh: '做好的紙袋放到外帶檯；外送員還沒到時就在那裡等。', ja: 'できた袋は持ち帰り台へ。配達員が来るまでそこで待つ。', en: 'The bag goes to the takeaway stand and waits there for the rider.' } },
           { who: 'rider', text: { zh: '在說好的時間或做好以後來，在角落或門外等；袋子已經好、角落那位的還沒好時，直接進來拿。', ja: '約束の時間か出来上がり後に来て、角か店の外で待つ。袋ができていて角の人のがまだなら、先に入って受け取る。', en: 'Comes at the time given or once it\'s ready, waits in the corner or outside; with their bag ready and the corner\'s not, they come straight in for it.' } },
           { who: 'cashier', text: { zh: '轉身從外帶檯拿袋子遞給外送員；外送員不在收銀台付錢，由平台結算，平台抽成記進當天的帳。', ja: '振り向いて袋を渡す。配達員はレジで払わない。アプリが精算し、手数料はその日の帳簿へ。', en: 'Turns for the bag and hands it over; riders don\'t pay at the till: the app settles, its cut in the day\'s books.' } },
-          { who: 'rule', text: { zh: '點手機打開「今天的手機訂單」看每一張到哪了；忙不過來時按「暫停接單」，只剩走進來點的外帶。打烊後 30 分內包不好的單，跟對方說今天收單了、不接；接了的都拿走了才關門。', ja: 'スマホを押すと「今日のスマホ注文」で各注文の状況。手が回らなければ「受付停止」（店頭の持ち帰りだけ）。閉店後 30 分までに包めない注文は「本日は受付終了です」とお断り。受けた分は全部渡してから店を閉める。', en: 'Click the phone for today\'s phone orders and where each is; swamped, "Pause orders" leaves only walk-ins. One that can\'t be packed within 30 minutes of closing is told orders are over for today; the shop shuts once every one it took has gone.' } },
+          { who: 'rule', text: { zh: '點手機打開「今天的手機訂單」看每一張到哪了；忙不過來時按「暫停接單」，只剩走進來點的外帶。打烊後 20 分內包不好的單，跟對方說今天收單了、不接；接了的都拿走了才關門。', ja: 'スマホを押すと「今日のスマホ注文」で各注文の状況。手が回らなければ「受付停止」（店頭の持ち帰りだけ）。閉店後 20 分までに包めない注文は「本日は受付終了です」とお断り。受けた分は全部渡してから店を閉める。', en: 'Click the phone for today\'s phone orders and where each is; swamped, "Pause orders" leaves only walk-ins. One that can\'t be packed within 20 minutes of closing is told orders are over for today; the shop shuts once every one it took has gone.' } },
         ],
       },
     ],

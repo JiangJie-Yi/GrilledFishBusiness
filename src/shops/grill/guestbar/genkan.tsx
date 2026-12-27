@@ -189,8 +189,8 @@ export const CAT_STAND_Z = -1.92, SHOE_CAB_Z = -0.62 - (0.56 * 1.27) / 2 + 0.9 /
 export const SHOE_CAB_X = 0.46 - 0.2 / 2
 /** the shoe cupboard's top (blender/shoecab.py's H): what stands on it stands there */
 const SHOE_TOP = 0.56
-/** its cubbies (two rows of four: one to each of the eight places) */
-export const SHOE_CUBBIES = 8
+/** its cubbies (two rows of five: one to each of the ten places; item 1965: eight, the ninth and tenth put theirs in on the first two's) */
+export const SHOE_CUBBIES = 10
 /** (item 1463) a cubby's door as one stands at it (SHOE_CAB_FORM): the door (it turns) and its record (`k` how far it's open, eased to its turn;
  * `s` the way it turns); shut, in the cupboard's own frame (its model's root's, unturned): its hinge's pivot, the way its free edge is from it
  * along x (+1, -1), its width out to that edge, its thickness (its pivot's on its back), its foot and top; its handle and the way out of its
@@ -215,8 +215,8 @@ export const SHOE_CAB_FORM: { root: THREE.Object3D | null; facing: number; face:
 const SHOE_URL = import.meta.env.BASE_URL + 'models/shoeCab.glb'
 useGLTF.preload(SHOE_URL)
 /**
- * The genkan's shoe cupboard (blender/shoecab.py; the owner's): a low, long walnut cabinet, two rows of four shoji-latticed doors over empty
- * cubbies, one to each place (the guests' own shoes go in them). Pointed at, it says what it is; a click swings all eight open 75 degrees or
+ * The genkan's shoe cupboard (blender/shoecab.py; the owner's): a low, long walnut cabinet, two rows of five shoji-latticed doors over empty
+ * cubbies, one to each place (the guests' own shoes go in them). Pointed at, it says what it is; a click swings all of them open 75 degrees or
  * shut, a wooden knock as they go.
  */
 /** the shoe cupboard's materials: its parts' colours on their points; its wood's grain (blender/shoecab.py's walnut: the owner's, 2026-11-10,
@@ -251,11 +251,13 @@ function useShoeShapes() {
 }
 /** one shoe, its pair's other side by side (half a pair's width apart, each turned out a little), as instances of their kind's mesh */
 const SHOE_SIDE = 0.042, SHOE_SPLAY = 0.06
+/** (item 1965) the same in a cubby, 0.164 wide inside since there are five across: a hair nearer each other, 8 mm off its sides */
+const CUBBY_SIDE = 0.038
 const SHOE_Q = new THREE.Quaternion(), SHOE_S = new THREE.Vector3(1, 1, 1), SHOE_V = new THREE.Vector3(), SHOE_Y = new THREE.Vector3(0, 1, 0)
 /** the pair's two shoes written into `m` from instance `k`: at `at` (its foot), toes along `yaw` (0: +z) */
-function putPair(m: THREE.InstancedMesh, k: number, at: THREE.Vector3, yaw: number, colour: THREE.Color, frame?: THREE.Matrix4) {
+function putPair(m: THREE.InstancedMesh, k: number, at: THREE.Vector3, yaw: number, colour: THREE.Color, frame?: THREE.Matrix4, side = SHOE_SIDE) {
   for (let sd = -1; sd <= 1; sd += 2) {
-    SHOE_V.set(sd * SHOE_SIDE, 0, 0).applyAxisAngle(SHOE_Y, yaw).add(at)
+    SHOE_V.set(sd * side, 0, 0).applyAxisAngle(SHOE_Y, yaw).add(at)
     SHOE_Q.setFromAxisAngle(SHOE_Y, yaw + sd * SHOE_SPLAY)
     SHOE_M.compose(SHOE_V, SHOE_Q, SHOE_S)
     if (frame) SHOE_M.premultiply(frame)
@@ -279,7 +281,7 @@ const SHOE_LINING_TEX = signTexture(128, 128, (g) => {
 })
 const SHOE_LINING_MAT = new THREE.MeshToonMaterial({ map: SHOE_LINING_TEX })
 /** how thick the lining is, and how far in from a cubby's sides and its front and back it lies */
-const LINING_T = 0.005, LINING_IN = 0.012
+const LINING_T = 0.005, LINING_IN = 0.004
 /** the dark veil behind its back's slats (item 497, the owner's 「然後雖然這邊能透視內容但要給與黑黑一層朦朧感」): the shoes in the cubbies seen
  * from behind between the slats, dim through it; the program the toilets' dark boxes' (a dark see-through basic); both its sides (its one
  * face's way round is the exporter's: from the front it's behind the cubbies' back board anyway) */
@@ -398,7 +400,7 @@ export function ShoeCupboard() {
     // (the veil left apart, a dark see-through, casting nothing)
     const veil = root.getObjectByName('ShoeVeil') as THREE.Mesh | undefined
     if (veil?.isMesh) { veil.material = SHOE_VEIL_MAT; veil.castShadow = veil.receiveShadow = false }
-    // (all eight shut, drawn as one with one ink line, two draws not eighteen; any of them swinging, each its own again)
+    // (all of them shut, drawn as one with one ink line, two draws not eighteen; any of them swinging, each its own again)
     const shut = homeCopy(root, doors.map((d) => d.o))
     // (item 1463: the doors themselves, as they swing, not counted in what stands against the wall that those walking keep off (aisle's
     // measureWall): shut, they're measured in that copy. It's measured again a minute on, and one caught open kept all going by 0.38 out from
@@ -522,7 +524,7 @@ export function ShoeCupboard() {
         if (!c || !at) return
         const s = readShoeKey(c), m = shoes[s.kind]
         SHOE_V2.set(at.x, at.y - 0.004 + LINING_T + 0.001, at.z)
-        n[s.kind] = putPair(m, n[s.kind], SHOE_V2, (model.floors[i]?.out ?? 1) > 0 ? 0 : Math.PI, SHOE_C.set(s.colour))
+        n[s.kind] = putPair(m, n[s.kind], SHOE_V2, (model.floors[i]?.out ?? 1) > 0 ? 0 : Math.PI, SHOE_C.set(s.colour), undefined, CUBBY_SIDE)
       })
       for (const k of SHOE_KINDS) {
         const m = shoes[k]

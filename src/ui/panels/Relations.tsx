@@ -18,7 +18,13 @@ import { NatureTag } from '@/ui/art/NatureTag'
 import { Glyph } from '@/ui/art/GameIcons'
 import { GLYPHS } from '@/ui/art/glyphs'
 import { FitLine } from '@/ui/kit/FitLine'
-import { partnerOf, ROOF_DELTA, DATE_AT, DATE_AFTER, type Ties } from '@/game/staff/romance'
+import { STATE_NAMES, STEP_NAMES } from '@/data/heartNews'
+import { OWNER, type Three } from '@/game/staff/courtship'
+import { mayTalk } from '@/game/staff/friction'
+import { OWNER_HEART, heartOf, mateOf } from '@/game/staff/heartDay'
+import { standOf, type Stand } from '@/game/staff/heartSay'
+import { keepOff, lineOf, placeMarks, standMark, STAND_LOOK, STAND_ORDER } from './relStand'
+import { partnerOf, ROOF_DELTA, type Ties } from '@/game/staff/romance'
 import { money } from '@/data/currency'
 
 /**
@@ -35,6 +41,10 @@ import { money } from '@/data/currency'
  *
  * (item 1969, the owner's 「增加性格系統…這會影響至面部表情，也多少跟EQ、人際關係」) What they're like is stamped by their name; the lines to the others stand out over the rest, and by
  * each other's face, how the two get on (game/staff/nature's fitOf): in tune, a note of music; sparks, a bolt; a strong one filled in. Under it, why, in a line.
+ *
+ * (item 1960, the owner's 「打情罵俏->曖昧->發展出戀情…三角關係…處不來，爭執的問題」) Where there's something between two of them (or one and the owner), their line has its stage's colour and mark
+ * (relStand), and the pointer on it says in a line under the chart how things stand and why; in the card, how far along the road the one picked is with whom, and what the owner can do: two who've
+ * had words sat down for a talk; his answer to the two of them after him.
  */
 const SIZE = 300, MID = SIZE / 2, RING = 112, FACE = 40
 const warmth = (b: number) => (b >= 65 ? 'var(--bond-warm, #3f9a5a)' : b >= 40 ? 'var(--bond-mid, #9a8f80)' : '#c0503a')
@@ -52,6 +62,8 @@ const NOTE_WORDS: Record<string, [string, string, string]> = {
   radio: ['一起聽棒球', '野球中継を聴いた', 'The ball game'], tea: ['一起喝茶', 'お茶を飲んだ', 'Tea together'], latebite: ['請吃宵夜', '夜食をご馳走', 'A late bite'],
   hometown: ['聊了家鄉', '故郷の話', 'Talked of home'],
   // (item 1694: told off by the owner, a word when worn out, a second time the same day; thanked after a rush got through)
+  // (item 1960: turned down by him, or chosen)
+  heart: ['感情的事', '恋の行方', 'A matter of the heart'],
   chide: ['被老闆說了一句', '店主にひと言', 'A word from you'], scold: ['被老闆念', '店主に叱られた', 'Told off'],
   nag: ['同一天又被念', '同じ日にまた叱られた', 'Told off again'], cheer: ['撐過尖峰被謝', 'ピーク後のねぎらい', 'Thanked after a rush'],
 }
@@ -66,14 +78,6 @@ const house = (x: number, y: number) => (
 )
 const heart = (x: number, y: number) => (
   <path className="rel-heart" transform={`translate(${x} ${y})`} d="M0 6 C-7 1 -7 -5 -3 -5.5 C-1.2 -5.7 -0.3 -4.6 0 -3.6 C0.3 -4.6 1.2 -5.7 3 -5.5 C7 -5 7 1 0 6 Z" />
-)
-/** (item 1684) two going out with each other: the line between them a solid rose, a heart (ui/art/glyphs') at its middle; at odds, the heart
- * cracked, the line broken. Drawn in the glyph's own 16 box, centred on the point */
-const LOVE = '#d0577a'
-const tieMark = (x: number, y: number, spat: boolean) => (
-  <g transform={`translate(${x - 8.8} ${y - 8.8}) scale(1.1)`} className={`rel-heart${spat ? ' is-spat' : ''}`}>
-    {(spat ? GLYPHS.heartBreak : GLYPHS.heart).map((p, k) => <path key={k} d={p.d} fillRule={p.eo ? 'evenodd' : undefined} />)}
-  </g>
 )
 /** (item 1694) one told off by the owner of late: a cross little face (ui/art/glyphs' crossFace) on the line from him to them, red told off
  * often (game/staff/scold's scoldedOften). Drawn in the glyph's own 16 box, centred on the point */
@@ -95,6 +99,10 @@ const fitMark = (x: number, y: number, fit: Fit) => {
     </g>
   )
 }
+/** (item 1960) the key's marks, and what each is called; those of the one picked listed at the most */
+const STAND_KEY: readonly [Stand, { zh: string; ja: string; en: string }][] = [['warm', STEP_NAMES[1]], ['tease', STEP_NAMES[2]], ['spark', STEP_NAMES[3]], ['dating', STEP_NAMES[4]],
+  ['spat', STATE_NAMES.spat], ['three', STATE_NAMES.three], ['row', STATE_NAMES.row], ['omen', STATE_NAMES.omen]]
+const HEARTS_SHOWN = 4
 /** (item 1969) those on each side listed at the most: the rest counted */
 const PALS_SHOWN = 4
 const bubble = (x: number, y: number) => (
@@ -104,7 +112,7 @@ const bubble = (x: number, y: number) => (
   </g>
 )
 
-export function Relations({ people, hired, pairs, ties = {}, atmos, today, night, lang, cash = 0, lodgers = 0, roleName = (r) => r, onGift, onStay }: {
+export function Relations({ people, hired, pairs, ties = {}, atmos, today, night, lang, cash = 0, lodgers = 0, roleName = (r) => r, onGift, onStay, three = null, onTalkTo, onChoose }: {
   people: Worker[]; hired: Record<string, Rota>; pairs: Record<string, number>; atmos: number; lang: Lang
   /** the business day by the count of them (a gift a day, a week's scoldings), and which of the rota's nights is tonight's (item 1948: the calendar's) */
   today: number; night: number
@@ -114,6 +122,8 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, night
   cash?: number; lodgers?: number; roleName?: (role: string) => string
   onGift?: (w: Worker, g: GiftId) => void
   onStay?: (w: Worker, act: 'yes' | 'no' | 'end') => void
+  /** (item 1960) three of them in it at once; two at odds sat down for a word; the owner's answer to the two after him (one's id, or 'none'), or his stepping back ('bow') */
+  three?: Three | null; onTalkTo?: (a: string, b: string) => void; onChoose?: (pick: string) => void
 }) {
   const t3 = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
   const staff = people.filter((w) => hired[w.id])
@@ -123,7 +133,7 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, night
   const [pick, setPick] = useState<{ id: string; at: number } | null>(null)
   const focusAt = useSyncExternalStore(onOfficeFocus, officeFocusAt)
   const fid = OFFICE_FOCUS.staff
-  const linked = OFFICE_FOCUS.ask === 'stay' && fid && (hired[fid]?.compAsk ?? -1) >= 0 && focusAt > (pick?.at ?? -1) ? fid : null
+  const linked = fid && focusAt > (pick?.at ?? -1) && (OFFICE_FOCUS.ask === 'stay' ? (hired[fid]?.compAsk ?? -1) >= 0 : (OFFICE_FOCUS.ask === 'row' || OFFICE_FOCUS.ask === 'three') && !!hired[fid]) ? fid : null
   const asking = staff.find((w) => (hired[w.id].compAsk ?? -1) >= 0)
   const sel = staff.find((w) => w.id === (linked ?? pick?.id)) ?? asking ?? staff[0]
   const at = (k: number) => {
@@ -134,6 +144,25 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, night
   const words = [t3('冷淡', 'ぎすぎす', 'Cold'), t3('生硬', 'ぎこちない', 'Stiff'), t3('普通', 'ふつう', 'As usual'), t3('融洽', 'なごやか', 'Good'), t3('熱絡', 'にぎやか', 'Warm')]
   const nm = (x: { zh: string; ja: string; en: string }) => t3(x.zh, x.ja, x.en)
   const colon = lang === 'en' ? ': ' : '：'
+  // (item 1960: how each two of them stand, the owner with each and they with one another: those whose line is drawn; and of those the ones with something to tell, the most telling first)
+  const [over, setOver] = useState<string | null>(null)
+  const nameBy = (id: string) => { const w = staff.find((x) => x.id === id); return w ? personName(w, lang) : id === OWNER ? t3('老闆', '店主', 'You') : id }
+  const hearts = new Map(staff.map((w) => [w.id, heartOf(mateOf(w, hired[w.id], bondOf(hired[w.id].bond), worksOn(hired[w.id], night)))]))
+  const lines = [
+    ...spots.map((s) => ({ key: pairKey(OWNER, s.w.id), a: OWNER, b: s.w.id, from: { x: MID, y: MID }, to: { x: s.x, y: s.y }, v: s.bond, on: s.on, always: true })),
+    ...spots.flatMap((a, i) => spots.slice(i + 1).map((b) => ({ key: pairKey(a.w.id, b.w.id), a: a.w.id, b: b.w.id, from: { x: a.x, y: a.y }, to: { x: b.x, y: b.y }, v: pairNow(pairs, a.w.id, b.w.id, natureOf(a.w), natureOf(b.w)), on: a.on && b.on,
+      // (only those who can be on the same day: a pair on different shifts never works together; and (item 1684) two living upstairs, under one roof whatever their shifts)
+      always: everTogether(hired[a.w.id], hired[b.w.id], night) || (!!hired[a.w.id].lives && !!hired[b.w.id].lives) }))),
+  ].map((l) => ({ ...l, is: standOf(l.a === OWNER ? OWNER_HEART : hearts.get(l.a)!, hearts.get(l.b)!, { t: ties[l.key], v: l.v, three, day: today, companion: l.a === OWNER && !!hired[l.b].companion, lang, name: nameBy }) }))
+    .map((l) => ({ ...l, look: STAND_LOOK[l.is.stand] })).filter((l) => l.always || l.look)
+  const telling = lines.filter((l) => l.look).sort((x, y) => STAND_ORDER.indexOf(x.is.stand) - STAND_ORDER.indexOf(y.is.stand) || y.v - x.v)
+  const marks = placeMarks(telling.map((l) => ({ a: l.from, b: l.to })),
+    keepOff({ x: MID, y: MID }, FACE, spots, spots.filter((s) => hired[s.w.id].lives), spots.filter((s) => scoldsWithin(hired[s.w.id].scolds, today) > 0)), { x: MID, y: MID })
+  const feel = (l: { key: string; a: string; b: string }) => ({ onPointerEnter: () => setOver(l.key), onPointerLeave: () => setOver((k) => (k === l.key ? null : k)),
+    onClick: () => setPick({ id: l.a === OWNER || l.b === sel?.id ? l.b : l.a, at: performance.now() }) })
+  const told = lines.find((l) => l.key === over) ?? telling.find((l) => l.a === sel?.id || l.b === sel?.id) ?? null
+  /** the owner's part in the three of them: his answer to give, or his to step back from */
+  const his = !three ? null : three.x === OWNER ? (three.k === 3 ? 'answer' : null) : three.a === OWNER || three.b === OWNER ? 'bow' : null
   return (
     <div className="rel">
       <div className="rel-mood">
@@ -144,24 +173,17 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, night
       {staff.length === 0 ? <p className="rel-none">{t3('還沒有員工', 'スタッフがいません', 'No staff yet')}</p> : (
         <div className="rel-chart" style={{ width: SIZE, height: SIZE }}>
           <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
-            {/* (between each two of them, fine; only those who can be on the same day: a pair on different shifts never works together) */}
-            {/* (item 1684: and two living upstairs, under one roof whatever their shifts; a couple's a solid rose, broken at odds) */}
-            {spots.flatMap((a, i) => spots.slice(i + 1).filter((b) => everTogether(hired[a.w.id], hired[b.w.id], night) || (hired[a.w.id].lives && hired[b.w.id].lives)
-              || !!ties[pairKey(a.w.id, b.w.id)]?.s).map((b) => {
-              const k = pairKey(a.w.id, b.w.id), v = pairNow(pairs, a.w.id, b.w.id, natureOf(a.w), natureOf(b.w)), s = ties[k]?.s
-              // (item 1969: the one picked's lines over the rest)
-              const theirs = sel?.id === a.w.id || sel?.id === b.w.id
-              if (s) return <line key={k} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={LOVE} strokeWidth={s === 'dating' ? 2.6 : 1.6}
-                strokeDasharray={s === 'spat' ? '6 4' : undefined} opacity={0.9} />
-              return <line key={k} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={warmth(v)} strokeWidth={width(v) * (theirs ? 0.6 : 0.4)}
-                strokeDasharray="3 3" opacity={theirs ? 0.95 : a.on && b.on ? 0.4 : 0.2} />
-            }))}
-            {spots.flatMap((a, i) => spots.slice(i + 1).map((b) => {
-              const s = ties[pairKey(a.w.id, b.w.id)]?.s
-              return s ? <g key={`t-${a.w.id}-${b.w.id}`}>{tieMark((a.x + b.x) / 2, (a.y + b.y) / 2, s === 'spat')}</g> : null
-            }))}
-            {/* (the owner to each) */}
-            {spots.map((s) => <line key={s.w.id} x1={MID} y1={MID} x2={s.x} y2={s.y} stroke={warmth(s.bond)} strokeWidth={width(s.bond)} opacity={s.on ? 0.95 : 0.35} />)}
+            {/* (between each two of them, fine and dashed; the owner to each, solid, both by their bond. Item 1969: the one picked's lines over the rest) */}
+            {lines.filter((l) => !l.look).map((l) => {
+              const theirs = l.a === sel?.id || l.b === sel?.id, own = l.a === OWNER
+              return <line key={l.key} x1={l.from.x} y1={l.from.y} x2={l.to.x} y2={l.to.y} stroke={warmth(l.v)} strokeWidth={width(l.v) * (own ? 1 : theirs ? 0.6 : 0.4)} strokeDasharray={own ? undefined : '3 3'}
+                opacity={own ? (l.on ? 0.95 : 0.35) : theirs || l.key === over ? 0.95 : l.on ? 0.4 : 0.2} />
+            })}
+            {/* (item 1960: something between them: their stage's colour, over the rest, and its mark; the pointer's anywhere near a line, not on its two pixels) */}
+            {telling.map((l, k) => <path key={l.key} d={lineOf(l.from, l.to, marks[k].q)} fill="none" stroke={l.look!.ink} strokeWidth={l.look!.w + (l.key === over ? 1 : 0)} strokeDasharray={l.look!.dash} strokeLinecap="round" />)}
+            {/* (those with something to tell felt over the rest where they cross, and their marks over those: a heart pointed at is what's told of) */}
+            {[...lines.filter((l) => !l.look), ...telling].map((l) => <path key={l.key} d={lineOf(l.from, l.to, l.look && marks[telling.indexOf(l)].q)} className="rel-feel" {...feel(l)} />)}
+            {telling.map((l, k) => <g key={l.key} className="rel-stand-at" {...feel(l)}>{standMark(marks[k].x, marks[k].y, l.look!)}</g>)}
             {/* (item 1694: and on it, a cross little face by each told off by him this past week) */}
             {spots.filter((s) => scoldsWithin(hired[s.w.id].scolds, today) > 0).map((s) => (
               <g key={`s-${s.w.id}`}>{scoldMark(s.x + (MID - s.x) * 0.36, s.y + (MID - s.y) * 0.36, scoldedOften(hired[s.w.id].scolds, today))}</g>
@@ -190,6 +212,26 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, night
               {spots.filter((s) => s.w.id !== sel.id).map((s) => <g key={s.w.id}>{fitMark(s.x + FACE * 0.52, s.y + FACE * 0.2, fitOf(natureOf(sel), natureOf(s.w)))}</g>)}
             </svg>
           )}
+        </div>
+      )}
+      {/* (item 1960: how the two stand whose line the pointer's on; else the one picked's most telling; one line, always there: nothing moves as it's read) */}
+      {staff.length > 0 && (
+        <p className="rel-says">
+          {told ? <><b style={{ color: told.look?.ink ?? warmth(told.v) }}>{nm(told.is.name)}</b><FitLine min={9}>{told.is.says}</FitLine></>
+            : <FitLine min={9}>{t3('指到兩個人之間的線，看他們現在怎麼了', '線を指すと、二人の今がわかる', 'Point at a line to see how the two of them stand')}</FitLine>}
+        </p>
+      )}
+      {/* (his answer to the two of them after him; or, one of the two himself, his stepping back) */}
+      {three && his && (
+        <div className="rel-ask is-three">
+          <p><FitLine min={9}>{his === 'answer' ? t3(`${nameBy(three.a)}和${nameBy(three.b)}都在等你的答案`, `${nameBy(three.a)}と${nameBy(three.b)}が返事を待っている`, `${nameBy(three.a)} and ${nameBy(three.b)} are waiting for your answer`)
+            : t3(`你和${nameBy(three.a === OWNER ? three.b : three.a)}都喜歡${nameBy(three.x)}`, `あなたも${nameBy(three.a === OWNER ? three.b : three.a)}も${nameBy(three.x)}が好き`, `Both you and ${nameBy(three.a === OWNER ? three.b : three.a)} like ${nameBy(three.x)}`)}</FitLine></p>
+          <span>
+            {his === 'answer' ? <>
+              {[three.a, three.b].map((id) => <button type="button" key={id} onClick={() => onChoose?.(id)}><Glyph id="heart" size={12} className="is-lead" />{t3(`選${nameBy(id)}`, `${nameBy(id)}を選ぶ`, `Choose ${nameBy(id)}`)}</button>)}
+              <button type="button" onClick={() => onChoose?.('none')} title={t3('兩個人都會很受傷，之後還是同事', '二人とも傷つくが、同僚のまま', 'Both will be hurt; colleagues as before')}><Glyph id="heartBreak" size={12} className="is-lead" />{t3('都不選', 'どちらも選ばない', 'Neither')}</button>
+            </> : <button type="button" onClick={() => onChoose?.('bow')} title={t3('你退一步，讓他們兩個在一起', '身を引いて、二人を応援する', 'Step aside for the two of them')}><Glyph id="heartBreak" size={12} className="is-lead" />{t3('退出，祝福他們', '身を引く', 'Step aside')}</button>}
+          </span>
         </div>
       )}
       {sel && (() => {
@@ -230,6 +272,29 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, night
               <em style={{ color: warmth(b) }}>{b}・{nm(st.stage)}</em>
             </div>
             <p className="rel-next"><span>{nm(st.stage.does)}</span>{st.next && <span>{t3(`再 ${st.toNext} 到「${st.next.zh}」`, `あと ${st.toNext} で「${st.next.ja}」`, `${st.toNext} more to ${st.next.en}`)}</span>}</p>
+            {/* (item 1960: what's between them and whom, how far along the road, how things stand and why; two who've had words, the owner's to sit down) */}
+            {(() => {
+              const mine = telling.filter((l) => l.a === sel.id || l.b === sel.id)
+              return mine.length > 0 && (
+                <ul className="rel-hearts">
+                  {mine.slice(0, HEARTS_SHOWN).map((l) => {
+                    const at = STEP_NAMES.slice(1), sore = l.is.stand === 'row' || l.is.stand === 'omen', may = mayTalk(ties[l.key], today)
+                    return (
+                      <li key={l.key}>
+                        <svg width="18" height="18" viewBox="-10 -10 20 20" aria-hidden="true">{standMark(0, 0, l.look!)}</svg>
+                        <b>{nameBy(l.a === sel.id ? l.b : l.a)}</b>
+                        {l.is.step > 0 && <ol className="rel-road">{at.map((s, k) => <li key={s.en} className={k + 1 <= l.is.step ? 'is-past' : ''} aria-current={k + 1 === l.is.step ? 'step' : undefined}>{nm(s)}</li>)}</ol>}
+                        {l.look!.sign && <em style={{ color: l.look!.ink }}>{nm(l.is.name)}</em>}
+                        {sore && onTalkTo && <button type="button" disabled={!may} onClick={() => { setPick({ id: sel.id, at: performance.now() }); onTalkTo(l.a, l.b) }}
+                          title={may ? t3('坐下來把話說開：越信任老闆、EQ 越高，越談得攏', '座って話し合う：店主を信頼し EQ が高いほどうまくいく', 'Sit them down: the more they trust you and the higher their EQ, the better it goes') : t3('今天談過了，明天再試', '今日はもう話した。また明日', 'Talked to today; try again tomorrow')}>
+                          <Glyph id="chat" size={12} className="is-lead" />{t3('找兩人談談', '二人と話す', 'Sit them down')}</button>}
+                        <small><FitLine min={9}>{l.is.says}</FitLine></small>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )
+            })()}
             {/* (item 1969: who of the others they get on with and who they don't, the strongest first, and why, in a line each; what's between them now at the end) */}
             {others.length > 0 && (
               <div className="rel-pals">
@@ -260,7 +325,7 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, night
               <div className="rel-ask">
                 <p>{name}{colon}{t3('「老闆……我可以住下來嗎？想離你近一點。」', '「店長……ここに住んでもいいですか？もっと近くにいたいんです。」', '"Boss... could I stay here? I\'d like to be closer to you."')}</p>
                 <span>
-                  <button type="button" disabled={!r.lives && !hasRoom(lodgers)} onClick={() => { setPick({ id: sel.id, at: performance.now() }); onStay?.(sel, 'yes') }}
+                  <button type="button" className="is-yes" disabled={!r.lives && !hasRoom(lodgers)} onClick={() => { setPick({ id: sel.id, at: performance.now() }); onStay?.(sel, 'yes') }}
                     title={!r.lives && !hasRoom(lodgers) ? t3('二樓已經住滿了', '二階は満室', 'No room upstairs') : t3('答應：她住進二樓，閉店時在一樓陪你，睡覺時一起上樓', '承諾：二階に住み、閉店中は一階で付き添い、寝る時は一緒に二階へ', 'Yes: she lives upstairs, keeps you company downstairs while shut, and goes up with you at night')}>
                     <Glyph id="check" size={12} className="is-lead" />{t3('答應', '承諾する', 'Yes')}</button>
                   <button type="button" onClick={() => { setPick({ id: sel.id, at: performance.now() }); onStay?.(sel, 'no') }} title={t3('她會有點受傷，一星期內不會再提', '少し傷つき、1週間は言わない', 'A little hurt; she won\'t ask again for a week')}>
@@ -316,12 +381,14 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, night
         <span><i style={{ background: '#c0503a' }} />{t3('差', '悪い', 'Cold')}</span>
         <span><svg width="14" height="14" viewBox="-8 -7 16 15" className="rel-dorm-key"><path d="M-7 1 L0 -6 L7 1 L5 1 L5 7 L-5 7 L-5 1 Z" /></svg>{t3('住宿', '住み込み', 'Lives in')}</span>
         <span><svg width="14" height="14" viewBox="-8 -7 16 15"><path className="rel-heart" d="M0 6 C-7 1 -7 -5 -3 -5.5 C-1.2 -5.7 -0.3 -4.6 0 -3.6 C0.3 -4.6 1.2 -5.7 3 -5.5 C7 -5 7 1 0 6 Z" /></svg>{t3('陪伴', '付き添い', 'Companion')}</span>
-        <span><svg width="14" height="14" viewBox="0 0 16 16">{tieMark(8, 8, false)}</svg>{t3('交往中', '交際中', 'Going out')}</span>
-        <span><svg width="14" height="14" viewBox="0 0 16 16">{tieMark(8, 8, true)}</svg>{t3('吵架中', 'けんか中', 'At odds')}</span>
         <span><svg width="14" height="14" viewBox="0 0 16 16">{scoldMark(8, 8, false)}</svg>{t3('這週被念過', '今週叱られた', 'Told off this week')}</span>
         <span><svg width="16" height="16" viewBox="-8 -8 16 16">{fitMark(0, 0, 2)}</svg>{t3('跟點選的人合得來', '選んだ人と気が合う', 'In tune with the one picked')}</span>
         <span><svg width="16" height="16" viewBox="-8 -8 16 16">{fitMark(0, 0, -2)}</svg>{t3('跟點選的人不合', '選んだ人と合わない', 'At odds with the one picked')}</span>
         <span>{t3('實線老闆、虛線同事；點頭像看詳細', '実線は店主、点線は同僚。顔を押すと詳しく', 'Solid: you · dashed: each other; click a face for more')}</span>
+      </p>
+      {/* (item 1960: how far it's gone between two of them, and what can come between them) */}
+      <p className="rel-key">
+        {STAND_KEY.map(([k, name]) => <span key={k}><svg width="16" height="16" viewBox="-10 -10 20 20" aria-hidden="true">{standMark(0, 0, STAND_LOOK[k]!)}</svg><b style={{ color: STAND_LOOK[k]!.ink }}>{nm(name)}</b></span>)}
       </p>
       {/* (what the numbers mean (item 359, the owner's 「關係系統有點看不懂」): the bond's four bands, and what the atmosphere is) */}
       <p className="rel-key rel-bands">
@@ -342,8 +409,10 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, night
       <p className="rel-key rel-bands">
         <span>{t3(`同住二樓：男女每晚好感 +${ROOF_DELTA.mixed}、同性 +${ROOF_DELTA.same}`, `二階で同居：男女は毎晩 +${ROOF_DELTA.mixed}、同性は +${ROOF_DELTA.same}`,
           `Under one roof: a man and a woman +${ROOF_DELTA.mixed} a night, two of a sex +${ROOF_DELTA.same}`)}</span>
-        <span>{t3(`男女好感 ${DATE_AT} 以上、相處 ${DATE_AFTER} 天以上可能交往`, `男女で好感度 ${DATE_AT} 以上、${DATE_AFTER} 日以上一緒なら交際することも`,
-          `A man and a woman at ${DATE_AT}+, ${DATE_AFTER}+ days shared, may start going out`)}</span>
+        {/* (item 1960) */}
+        <span>{t3('一起上班、在二樓一起打電動和吃宵夜，感情會一步一步來', '一緒に働き、二階で遊ぶほど、少しずつ仲が進む', 'Working together, and evenings upstairs, bring two closer a step at a time')}</span>
+        <span>{t3('魅力高容易讓人動心，EQ 高進展穩、少吵架', '魅力が高いと惹かれやすく、EQ が高いと穏やかに進む', 'Charm turns heads; a high EQ keeps it steady, with fewer quarrels')}</span>
+        <span>{t3('處不來放著不管，會有人搬走：找兩人談談', '不仲を放っておくと出て行く人も：二人と話そう', "Left alone, two who don't get on end with one moving out: sit them down")}</span>
         <span>{t3('交往中同一天上班做事快一點，吵架時慢一點', '交際中は同じ日の出勤で少し速く、けんか中は少し遅い', 'Going out: a little quicker on the same day; at odds, slower')}</span>
       </p>
       {/* (item 1694: the owner's telling-off and his thanks) */}

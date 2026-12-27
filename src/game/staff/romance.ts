@@ -12,6 +12,8 @@
  * - **Falling out**: a couple has a spat now and then (likelier on a day one of them went home worn out): a day or two of it, cooler each
  *   day; then they make it up, or, fallen under BREAK_UNDER, it's over (a blow to how they feel, and EX_WAIT days before either looks that
  *   way again).
+ * - **The road there** (item 1960): game/staff/courtship's, a step at a time; with how far they are along it known, they start going out only at the end of it (`h` ROAD_END),
+ *   and soon then (DATE_ROAD). A game from before it, or a pair with nothing of it known: by chance, as above.
  * - **At work**: a couple on the same day work a little quicker (TIE_PACE.dating), a little slower while they're at odds (TIE_PACE.spat).
  */
 import { ADULT } from './nightTogether'
@@ -20,7 +22,21 @@ import { BOND_START, levelOf, pairKey, pairNow, type Like } from './affinity'
 /** what's between two of them (beyond their bond): `n` the days they've shared (worked the same one, or slept under the same roof); `s`
  * going out, or at odds (a spat, going out still); `at` the business day they started going out; `till` the day a spat's over; `ex` the
  * day they broke up */
-export type Tie = { n: number; s?: 'dating' | 'spat'; at?: number; till?: number; ex?: number }
+export type Tie = {
+  n: number; s?: 'dating' | 'spat'; at?: number; till?: number; ex?: number
+  /** (item 1960) how far along the road to it they are (game/staff/courtship): 0..100 of it, the step it's come to, who fell first, the day it was last turned down, how many
+   * of the last days they'd something of their own together upstairs */
+  h?: number; r?: 1 | 2 | 3; by?: string; no?: number; w?: number
+  /** (item 1960) had out with a third and said: it's the two of them (whatever they'd have felt left to itself) */
+  y?: 1
+  /** (item 1960) how sore two under one roof are with each other (game/staff/friction): how much, the day and what of their last words, since when one of them's been looking for
+   * a room elsewhere, the day the owner last sat them down */
+  q?: number; row?: number; over?: RowOver; omen?: number; talked?: number
+  /** the day they last made it up (sorry said, or the owner's talk with them gone well) */
+  made?: number
+}
+/** (item 1960) what two under one roof have words over */
+export type RowOver = 'dishes' | 'light' | 'snore' | 'bath' | 'tv' | 'snack'
 export type Ties = Record<string, Tie>
 
 /** a night under the same roof, every two of those living upstairs: a man and a woman, two of the same */
@@ -40,6 +56,9 @@ export function roofDelta(a: Pick<Mate, 'female'> & Like, b: Pick<Mate, 'female'
 export const DATE_AT = 80
 export const DATE_AFTER = 7
 export const DATE_CHANCE = { roof: 0.3, work: 0.08 } as const
+/** (item 1960) all the way along the road to it (game/staff/courtship): then it's this likely a day */
+export const ROAD_END = 100
+export const DATE_ROAD = 0.5
 /** a day going out, and a day at odds */
 export const DATING_DAY = 1
 export const SPAT_DAY = -3
@@ -47,6 +66,11 @@ export const SPAT_DAY = -3
 export const SPAT_CHANCE = 0.07
 export const SPAT_WORN = 0.2
 export const SPAT_DAYS = [1, 2] as const
+/** (item 1960, the owner's 「這跟EQ也有關係，EQ會影響關係線譜」) by the shorter EQ of the two: how much oftener they've one, or the seldomer; and how likely one of them's the end of it, never with the EQ to
+ * get over it (theirs not known: as it was before this) */
+export const spatBy = (eq: number | undefined) => (eq === undefined ? 1 : Math.max(0.4, Math.min(1.8, 1 + (60 - eq) / 40)))
+export const endsBy = (eq: number | undefined) => (eq === undefined ? 0 : Math.max(0, Math.min(0.35, (66 - eq) / 80)))
+const shorterEq = (a: Like, b: Like) => (a.nerve === undefined || b.nerve === undefined ? undefined : Math.min(a.nerve, b.nerve))
 /** under this, going out or at the end of a spat, it's over: this much of a blow, and so many days before either looks that way again */
 export const BREAK_UNDER = 55
 export const BREAK_DELTA = -15
@@ -115,7 +139,7 @@ export function dayTies(pairs: Record<string, number>, ties: Ties | undefined, s
         v += BREAK_DELTA
         Object.assign(t, { s: undefined, at: undefined, till: undefined, ex: day })
         news.push({ k: 'break', a: a.id, b: b.id, bond: clamp(v) })
-      } else if (shared && roll(k, day, 1) < (a.worn || b.worn ? SPAT_WORN : SPAT_CHANCE)) {
+      } else if (shared && roll(k, day, 1) < (a.worn || b.worn ? SPAT_WORN : SPAT_CHANCE) * spatBy(shorterEq(a, b))) {
         t.s = 'spat'
         t.till = day + SPAT_DAYS[roll(k, day, 2) < 0.5 ? 0 : 1]
         news.push({ k: 'spat', a: a.id, b: b.id, bond: clamp(v) })
@@ -123,7 +147,7 @@ export function dayTies(pairs: Record<string, number>, ties: Ties | undefined, s
     } else if (t.s === 'spat') {
       v += SPAT_DAY
       if (day >= (t.till ?? day)) {
-        if (v < BREAK_UNDER || !mayDate(a, b)) {
+        if (v < BREAK_UNDER || !mayDate(a, b) || roll(k, day, 4) < endsBy(shorterEq(a, b))) {
           v += BREAK_DELTA
           Object.assign(t, { s: undefined, at: undefined, till: undefined, ex: day })
           news.push({ k: 'break', a: a.id, b: b.id, bond: clamp(v) })
@@ -134,7 +158,8 @@ export function dayTies(pairs: Record<string, number>, ties: Ties | undefined, s
         }
       }
     } else if (shared && mayDate(a, b) && !taken.has(a.id) && !taken.has(b.id) && v >= DATE_AT && t.n >= DATE_AFTER
-      && (t.ex === undefined || day - t.ex >= EX_WAIT) && roll(k, day, 3) < (roof ? DATE_CHANCE.roof : DATE_CHANCE.work)) {
+      && (t.ex === undefined || day - t.ex >= EX_WAIT) && (t.h === undefined || (t.r === 3 && t.h >= ROAD_END))
+      && roll(k, day, 3) < (t.h !== undefined ? DATE_ROAD : roof ? DATE_CHANCE.roof : DATE_CHANCE.work)) {
       t.s = 'dating'
       t.at = day
       taken.add(a.id).add(b.id)
@@ -156,11 +181,16 @@ export function tiePace(id: string, ties: Ties | undefined, onToday: (id: string
 }
 
 /** how two of them greet each other at work (shops/grill/staff/crewGreet): a couple, sweetly; good friends, warmly; at odds, one looks
- * away; anyone else, as they always have (nothing) */
-export type Greet = 'sweet' | 'warm' | 'snub'
+ * away; anyone else, as they always have (nothing). (Item 1960: by how far along the road they are: something between them, a look and both of them shy; teasing, a grin; and those sore
+ * with each other over the room upstairs look away too) */
+export type Greet = 'sweet' | 'shy' | 'tease' | 'warm' | 'snub'
+/** (item 1960) sore enough with each other that it shows: they've words when they're both about, or don't speak (game/staff/friction) */
+export const SHOWS_AT = 0.5
 export function greetOf(tie: Tie | undefined, bond: number | undefined): Greet | null {
-  if (tie?.s === 'spat') return 'snub'
+  if (tie?.s === 'spat' || (tie?.q ?? 0) >= SHOWS_AT) return 'snub'
   if (tie?.s === 'dating') return 'sweet'
+  if (tie?.r === 3) return 'shy'
+  if (tie?.r === 2) return 'tease'
   const v = bond ?? BOND_START
   return v >= CLOSE_AT ? 'warm' : v < SNUB_UNDER ? 'snub' : null
 }

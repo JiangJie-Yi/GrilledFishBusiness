@@ -37,6 +37,7 @@ import { crewChatTick } from '@/shops/grill/staff/crewTalk'
 import { goingHome } from '@/shops/grill/staff/commuteWalk'
 import { closedArrive, closedTick } from '@/shops/grill/staff/closedTalk'
 import { arrivalsOf, talkersOf } from '@/game/staff/commute'
+import { readiesKitchen } from '@/game/kitchen/kitchenCrew'
 import { atCounter, chairFirst, counterOrder } from '@/game/staff/counterCrew'
 import { COUNTER_CREW, PAYING } from '@/shops/grill/till/paying'
 import { comingAfter, comingLater, crewChange, dutyList, firstDay, gettingReady, seatCrew, type Where } from '@/game/staff/handover'
@@ -253,7 +254,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         const shiftDone = (id: string) => ON_DUTY.in.has(id) && wantedRef.current.some((w) => w.id === id) && !wanted.some((w) => w.id === id)
         const coming = !opened && businessDay(c.day, c.minute) > lastOpenDay.current
         // (item 1409: the counter's two, the one in the chair first; item 1549: its cashiers and the manager, as their places are given them)
-        const times = () => chairFirst(new Map([...arrivalsOf(wanted.map((w) => w.id), dutyDay(false), new Set(wanted.filter((w) => w.role === 'server').map((w) => w.id)))].map(([id, m]) => [id, c.day * 1440 + m])),
+        const times = () => chairFirst(new Map([...arrivalsOf(wanted.map((w) => w.id), dutyDay(false), new Set(wanted.filter((w) => w.role === 'server').map((w) => w.id)), readiesKitchen(wanted))].map(([id, m]) => [id, c.day * 1440 + m])),
           counterOrder(wanted))
         if (coming && c.minute >= 12 * 60 && PREP_CREW.day !== dutyDay(false)) {
           PREP_CREW.day = dutyDay(false)

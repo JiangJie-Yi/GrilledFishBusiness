@@ -16,8 +16,8 @@ feature('客人也會講電話，但偶爾才有一個（第 1951 項）', () =>
   scenario('小學生不拿手機，值勤的人很少拿', ({ given, then, and }) => {
     given('每一種客人各兩千段滑手機的時間', (w) => { w.share = (k: GuestKind) => Array.from({ length: 2000 }, (_, i) => ringsAt(k, i * 3 + 1, i % 17)).filter(Boolean).length / 2000 })
     then('小學生一次都沒有，也不會起身去接', (w) => { for (const k of ['kid', 'kidGirl'] as const) { expect(w.share(k)).toBe(0); expect(outRate(k)).toBe(0); expect(PASTIMES[k].phone).toBe(0) } })
-    and('警察、郵差、消防隊、和尚不到一成', (w) => { for (const k of ['policeOfficer', 'postman', 'fireCorps', 'monk'] as const) expect(w.share(k)).toBeLessThan(0.1) })
-    and('其他人五段裡大約一段是電話', (w) => { for (const k of ['salaryman', 'gyaru', 'housewife'] as const) { expect(w.share(k)).toBeGreaterThan(0.15); expect(w.share(k)).toBeLessThan(0.25) } })
+    and('警察、郵差、消防隊、和尚不到二十分之一', (w) => { for (const k of ['policeOfficer', 'postman', 'fireCorps', 'monk'] as const) expect(w.share(k)).toBeLessThan(0.05) })
+    and('其他人滑手機的十段裡大約一段是電話', (w) => { for (const k of ['salaryman', 'gyaru', 'housewife'] as const) { expect(w.share(k)).toBeGreaterThan(0.06); expect(w.share(k)).toBeLessThan(0.15) } })
   })
   scenario('整間店同時只有一個人在講，講完要隔一陣子', ({ given, when, then, and }) => {
     given('店裡沒有人在講電話', () => { fresh(); expect(lineFree()).toBe(true) })

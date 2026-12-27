@@ -11,5 +11,7 @@ import { FISH } from './foodKinds'
 /** how much a dish draws a customer's pick, by its food's id (an ordinary dish 1) */
 export const PULL: Readonly<Record<string, number>> = { ...Object.fromEntries(FISH.map((id) => [id, 1.3])), SweetPotato: 1.2, Potato: 1.2 }
 export const pullOf = (id: string) => PULL[id] ?? 1
+/** (item 1965) how many times over each fish draws one sat at the bar who's none ordered yet (game/kitchen/orderPick's mainPull) */
+export const MAIN_PULL = 4
 /** the foods a kitchen keeps a dish of on its menu, in the order they're put up */
 export const STANDARDS: readonly string[] = ['SweetPotato', 'Potato']

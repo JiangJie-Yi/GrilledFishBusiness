@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { afterPhase, CARRY_MAX, inSight, nextTrip, PREP_S, prepDone, PUSH_S, rodDue, seenStep, stillSeen, storeOf, tendOf } from '@/game/kitchen/chefFlow'
+import { afterPhase, CARRY_MAX, inSight, LOOK_S, looksSoon, nextTrip, PREP_S, prepDone, PUSH_S, rodDue, seenStep, stillSeen, storeOf, tendOf } from '@/game/kitchen/chefFlow'
 import { frameStep } from '@/game/system/framePace'
 
 feature('主廚取料、備料、上火', () => {
@@ -91,6 +91,15 @@ feature('主廚取料、備料、上火', () => {
       expect(after).toBeGreaterThan(900)
       expect(after).toBeLessThan(1200)
     })
+  })
+
+  // (item 1965)
+  scenario('老闆手一空下來，馬上看下一件，不用等下一次巡火', ({ given, when, then, but }) => {
+    const PACE = 0.8
+    given('他每 0.8 秒看一次火跟料理板，這一次才剛看過', (w) => { w.clock = 0.05 })
+    when('手上的東西放好了', (w) => { w.next = PACE - looksSoon(w.clock, PACE) })
+    then('一下子就看下一件', (w) => { expect(w.next).toBeCloseTo(LOOK_S, 5); expect(LOOK_S).toBeLessThan(0.2) })
+    but('本來就快到了的，不會因此變晚', () => { expect(PACE - looksSoon(0.78, PACE)).toBeCloseTo(0.02, 5) })
   })
 
   scenario('烤到一半：鹽烤的搧火，醬烤的刷醬', ({ then, and }) => {

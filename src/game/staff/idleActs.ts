@@ -104,6 +104,8 @@ export type CrewPhone = {
   call?: 'in' | 'out'; who?: number
   /** how they are at it, if not as they stand or sit (laid down upstairs: 'lie') */
   stance?: PhoneStance
+  /** sat at a table: how high a hand's middle has to be out over its top (their body's frame) */
+  over?: number
   /** off the shop's floor: at it whatever the shop has for them (upstairs; the owner's, his own figure's to say) */
   own?: boolean
   /** a page of his own first, read something out of (the owner's: phoneActs' ownAt) */

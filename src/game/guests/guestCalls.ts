@@ -20,9 +20,10 @@ export const CALLERS: Partial<Record<GuestKind, readonly CallerIs[]>> = {
   taxiDriver: ['parent', 'home', 'shifts'], nurse: ['child', 'home', 'shifts'], cabinCrew: ['child', 'shifts'], offShiftChef: ['child', 'home', 'shifts'], florist: GROWN, yukataLady: GROWN, wrestler: YOUNG, ballPlayer: GROWN,
   schoolboy: YOUNG, schoolgirl: YOUNG, collegeStudent: YOUNG, delinquent: YOUNG, bosozoku: YOUNG, maidCoser: YOUNG, gyaru: YOUNG, bandman: YOUNG, shrineMaiden: YOUNG, ama: ['gran', 'home'],
 }
-/** how many of a kind's spells at the phone are a call; the children's none, those in uniform and the monk next to none */
-const SHARE = 0.2, SELDOM: ReadonlySet<GuestKind> = new Set(['policeOfficer', 'postman', 'fireCorps', 'monk', 'shrineMaiden']), NEVER: ReadonlySet<GuestKind> = new Set(['kid', 'kidGirl'])
-export const callShare = (kind: GuestKind) => (NEVER.has(kind) ? 0 : SELDOM.has(kind) ? 0.04 : SHARE)
+/** how many of a kind's spells at the phone are a call; the children's none, those in uniform and the monk next to none. (item 1961: half of what it was: they're at their phones that
+ * much more, and there are about as many calls an evening as there were) */
+const SHARE = 0.1, SELDOM: ReadonlySet<GuestKind> = new Set(['policeOfficer', 'postman', 'fireCorps', 'monk', 'shrineMaiden']), NEVER: ReadonlySet<GuestKind> = new Set(['kid', 'kidGirl'])
+export const callShare = (kind: GuestKind) => (NEVER.has(kind) ? 0 : SELDOM.has(kind) ? 0.02 : SHARE)
 export const ringsAt = (kind: GuestKind, id: number, spell: number) => unit2(id * 7 + 3, 1960 + spell) < callShare(kind)
 /** how likely one waiting for their food gets up for one, a second of the shop's (about once in ten minutes of anyone's: a few a night) */
 const OUT_RATE = 1 / 620

@@ -8,12 +8,13 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { PHONE, PHONE_CASES, phonePieces } from '@/scene/people/phoneLook'
 import { useCarriedFrame } from './carried'
-import { QR, QR_MOST, qrPhoneAt } from './qrScan'
+import { phoneInTray, QR, QR_MOST, qrPhoneAt } from './qrScan'
+import { SEAT_TRAYS, type PlaceAt } from './seatTrays'
 
-/** how wide one's drawn (the bar's units), and what makes its model's so */
-const WIDE = 0.064, K = WIDE / PHONE.w
+/** how wide one's drawn (the bar's units: as big as in anyone's hand, item 1951's), and what makes its model's so */
+const WIDE = 0.085, K = WIDE / PHONE.w
 /** its screen's pages, side by side in one picture (px a page) */
-const PAGES: readonly QrPage[] = ['camera', 'found', 'menu', 'done'], PW = 128, PH = 256
+const PAGES: readonly QrPage[] = ['camera', 'found', 'menu', 'done', 'off'], PW = 128, PH = 256
 /** the pages: pictures only, nothing to read in one language or another */
 function paintPages(g: CanvasRenderingContext2D) {
   const rr = (x: number, y: number, w: number, h: number, r: number, c: string) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill() }
@@ -36,7 +37,11 @@ function paintPages(g: CanvasRenderingContext2D) {
     g.save()
     g.translate(i * PW, 0)
     g.beginPath(); g.rect(0, 0, PW, PH); g.clip()
-    if (page === 'camera' || page === 'found') {
+    if (page === 'off') {
+      // (item 1966: put away, its glass dark, the room's light a band across it)
+      g.fillStyle = '#15161b'; g.fillRect(0, 0, PW, PH)
+      g.fillStyle = 'rgba(150,165,190,.13)'; g.beginPath(); g.moveTo(PW * 0.62, 0); g.lineTo(PW, 0); g.lineTo(PW, PH * 0.3); g.lineTo(0, PH); g.lineTo(0, PH * 0.74); g.fill()
+    } else if (page === 'camera' || page === 'found') {
       g.fillStyle = '#3a2a1c'; g.fillRect(0, 0, PW, PH)
       g.fillStyle = '#c99a5c'; g.fillRect(0, 176, PW, 80)
       card(22, 70)
@@ -117,29 +122,37 @@ function partsOf() {
 if (typeof document !== 'undefined') warmLater(partsOf().made('#ffffff'))
 
 const M = new THREE.Matrix4(), INV = new THREE.Matrix4()
-/** (item 1957) The phones out over the bar, each in its customer's hand (guestbar/qrScan: where), its page as far as they've got. Drawn after the figures, by the same clock as their hands;
- * nothing's shown while none's out: no draw */
-export const QrPhones = memo(function QrPhones({ clock }: { clock: { current: number } }) {
+/** (item 1957) The phones out over the bar, each in its customer's hand (guestbar/qrScan: where), its page as far as they've got; (item 1966) and those lying in the drawers that are out just
+ * now, and one a server's found in one (`place`: a place by its number). Drawn after the figures, by the same clock as their hands; nothing's shown while none's out: no draw */
+export const QrPhones = memo(function QrPhones({ clock, place }: { clock: { current: number }; place: (seat: number) => PlaceAt | null }) {
   const root = useRef<THREE.Group>(null), was = useRef(0)
-  const pool = useMemo(() => Array.from({ length: QR_MOST }, () => { const g = partsOf().made('#ffffff'); g.visible = false; g.matrixAutoUpdate = false; return g }), [])
+  const pool = useMemo(() => Array.from({ length: QR_MOST + 2 }, () => { const g = partsOf().made('#ffffff'); g.visible = false; g.matrixAutoUpdate = false; return g }), [])
   useEffect(() => () => { for (const g of pool) ((g.children[0] as THREE.Mesh).material as THREE.Material).dispose() }, [pool])
   useCarriedFrame(() => {
     const r = root.current
-    if (!r || (!QR.acts.size && !was.current)) return
+    const found = SEAT_TRAYS.inHand
+    if (!r || (!QR.acts.size && !SEAT_TRAYS.phones.size && !found && !was.current)) return
     r.updateWorldMatrix(true, false)
     INV.copy(r.matrixWorld).invert()
     let n = 0
-    for (const a of QR.acts.values()) {
-      const g = pool[n], b = qrPhoneAt(a, clock.current, M)
-      if (!g || b.up <= 0.02) continue
+    const show = (id: number, page: QrPage, frame: THREE.Object3D) => {
+      const g = pool[n]
+      if (!g) return
       n++
       const body = g.children[0] as THREE.Mesh, screen = g.children[1] as THREE.Mesh
-      ;(body.material as THREE.MeshToonMaterial).color.set(PHONE_CASES[Math.floor(unit2(a.id, 53) * PHONE_CASES.length)])
-      screen.geometry = partsOf().pages[b.page]
-      g.matrix.multiplyMatrices(INV, a.seat.frame.matrixWorld).multiply(M)
+      ;(body.material as THREE.MeshToonMaterial).color.set(PHONE_CASES[Math.floor(unit2(id, 53) * PHONE_CASES.length)])
+      screen.geometry = partsOf().pages[page]
+      g.matrix.multiplyMatrices(INV, frame.matrixWorld).multiply(M)
       g.matrixWorldNeedsUpdate = true
       g.visible = true
     }
+    for (const a of QR.acts.values()) { const b = qrPhoneAt(a, clock.current, M); if (b.up > 0.02) show(a.id, b.page, a.seat.frame) }
+    for (const [seat, id] of SEAT_TRAYS.phones) {
+      const st = SEAT_TRAYS.at[seat] > 0.004 && !QR.acts.has(id) ? place(seat) : null
+      if (st) { phoneInTray(st, seat, M); show(id, 'off', st.frame) }
+    }
+    const by = found?.shown ? place(found.seat) : null
+    if (found && by) { M.copy(found.m); show(found.id, 'off', by.frame) }
     for (let i = n; i < was.current; i++) pool[i].visible = false
     was.current = n
   })

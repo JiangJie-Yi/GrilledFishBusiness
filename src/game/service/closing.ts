@@ -218,13 +218,15 @@ export function nextPlace(turns: readonly number[], counterOf: readonly number[]
 }
 
 /** whether one of the floor's servers may set off on a round of it (`others`, how many of the rest are on one; `hands`, how many servers there are): with anyone still to be served, a diner
- * or a takeaway, one of them's kept for that */
-export const mayWindUp = (toServe: boolean, others: number, hands: number) => !toServe || others + 1 < hands
+ * or a takeaway, one of them's kept for that. (Item 1965: the only one in, all the same, between one thing to carry and the next: nothing ready to go and nobody at the till just now (`waits`).
+ * He'd none of it done till the last of them was served and paid, at five in the morning, an hour and a half of it before him: the day's sheet at 06:33) */
+export const mayWindUp = (toServe: boolean, others: number, hands: number, waits = true) => !toServe || others + 1 < hands || (hands < 2 && !waits)
 /** whether the third cook lends a hand with it: from the last orders on, with nothing of their own to see to (`owed`: a dish of theirs to make or at its station, the fire calling), and to the end
  * of it with the shop left: off home with the rest of the kitchen, the floor's two had the best part of an hour of it still to do */
 export const cookHelps = ({ winds, leaving, owed }: { winds: boolean; leaving: boolean; owed: boolean }) => (winds || leaving) && !owed
-/** and with what: the plates and the settings, a tray's and the sink's after it, only with nothing to come off the fire or out of the kitchen for anyone (`toCome`); the rest he can leave for it */
-export const cookTakes = (r: Round, toCome: boolean) => !toCome || (r !== 'plates' && r !== 'sets')
+/** and with what: the plates and the settings, a tray's and the sink's after it, only with nothing for him to make for anyone yet (`toMake`; item 1965: what's made and only to be carried isn't
+ * that); the rest he can leave for it */
+export const cookTakes = (r: Round, toMake: boolean) => !toMake || (r !== 'plates' && r !== 'sets')
 /** whether a server who's just served someone takes up the plates they go by on the way back (item 53): closing up, not with something else done and `waiting` to be carried out. The last customer's
  * dish waited 24 minutes at the plating place, the one server clearing on the way back and the other out with bowls */
 export const clearsOnTheWay = (winds: boolean, waiting: boolean) => !winds || !waiting

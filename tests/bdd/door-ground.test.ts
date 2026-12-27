@@ -1,7 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { DOOR_TREADS } from '@/game/staff/doorSteps'
-import { type Body, DOOR_GROUND, DOOR_STOPS, LEAN_KEPT, SHOE_ROW, STEP_Y_RATE, TILL_EDGE, WALK_LEAN, atDoorGround, doorStandY, hungOn, hungStandY, settleTo, shadeAt, soleUp, tillOff } from '@/game/world/doorGround'
+import { type Body, DOOR_GROUND, DOOR_STOPS, LEAN_KEPT, SHOES_Y, SHOE_ROW, STEP_Y_RATE, TILL_EDGE, WALK_LEAN, atDoorGround, doorStandY, hungOn, hungStandY, settleTo, shadeAt, soleUp, tillOff } from '@/game/world/doorGround'
+import { PAY_AT_X, PAY_STEP, PAY_STEP_Z } from '@/game/world/payStep'
 import { ALONG, BENCH2_ALONG, BENCH_EACH, BENCH_PLACE, DOOR_LANE, GRILL_COUNTERS, doorAt, doorOf, genkanY } from '@/shops/grill/bar'
 
 // (item 1431: the customers and the staff over the door's two stone steps, the genkan's edges: up to 0.24 in the stone. The way in's own frame and
@@ -16,12 +17,16 @@ const RINGS: Record<Body, [number, number][]> = {
 }
 /** the ground as drawn (tests/e2e/_tops1431.mjs outside git): [from x, to x, from z, to z, how high], the highest first */
 const F = 99
+// (item 1953: the small step before the till over them: tests/bdd/pay-step holds its model to these)
 const DRAWN: [number, number, number, number, number][] = [
+  ...PAY_STEP.treads.map((t): [number, number, number, number, number] => [PAY_STEP.x0, t.x, PAY_STEP.z0, PAY_STEP.z1, t.top]),
   [-F, F, -0.889, -0.834, 0.006], [-F, -0.712, -0.834, 0.46, 0.006], [-F, F, -F, -0.889, 0.004], [-F, F, 0.386, 0.431, -0.0852], [-0.705, 0.24, -0.83, -0.11, -0.088],
   [-F, F, -0.834, 0.386, -0.0903], [-F, F, 0.431, 0.461, -0.096], [-F, F, 0.461, 0.471, -0.116], [-0.73, 0.505, 0.471, 0.671, -0.2283], [-0.73, 0.505, 0.671, 0.881, -0.3407],
   [-F, 0.585, 1.291, 1.341, -0.4163], [0.535, 0.585, 0.6, 1.341, -0.4163], [-0.265, 0.04, 0.975, 1.205, -0.4415], [-0.22, 0.075, 1.38, 1.605, -0.4415],
   [-F, 0.535, 0.471, 1.291, -0.4535], [-F, F, -F, F, -0.462],
 ]
+/** (item 1953) whether that's within so far of the small step before the till: only those paying go there, up it by its front and down it the same way */
+const byStep = (x: number, z: number, far: number) => Math.hypot(Math.max(0, x - PAY_STEP.treads[1].x), Math.max(0, PAY_STEP.z0 - z, z - PAY_STEP.z1)) < far
 const drawn = (x: number, z: number) => DRAWN.find((s) => x >= s[0] && x <= s[1] && z >= s[2] && z <= s[3])![4]
 /** a body's bottom on a net of points: how far out along x and z, how far up */
 const net = (body: Body, size: number) => {
@@ -62,7 +67,7 @@ const stood = (x: number, z: number, body: Body, size: number, leanX = 0, leanZ 
   return { x: at, y: doorStandY(at, z, body, size, leanX, leanZ) }
 }
 /** the takeaway waiting in the genkan's corner by the till, as they come up to it, and one paying (guestbar/service's TAKEOUT_WAIT, bar's payOf) */
-const TILL_PLACES: [string, number, number][] = [['等外帶的人', -0.58, 0.02], ['到收銀台前拿外帶的人', -0.66, 0.02], ['付錢的人', -0.58, -0.64]]
+const TILL_PLACES: [string, number, number][] = [['等外帶的人', -0.58, 0.02], ['到收銀台前拿外帶的人', -0.66, 0.02], ['付錢的人', PAY_AT_X, PAY_STEP_Z]]
 
 /**
  * What hangs low on some customers, its underside as modelled (tests/e2e/_hung1431.mjs outside git): whose, what, how big they're drawn, and a grown-up's at points
@@ -156,6 +161,7 @@ feature('客人與員工走門口的石階、上下玄關，身體都不吃進�
       for (const h of HANGS) for (let k = 0; k < 24; k++) for (const [lean, tip] of [[0, 0], [WALK_LEAN, 0], [0, 0.16], [0, 0.28]]) {
         const fx = Math.sin((k * Math.PI) / 12), fz = Math.cos((k * Math.PI) / 12), lx = lean * fx - tip * a.x, lz = lean * fz + tip * a.z
         for (let x = -0.3; x <= 0.2; x += 0.1) for (let z = -0.7; z <= 0.3; z += 0.02) {
+          if (byStep(x, z, 0.36)) continue
           const y = high(h, x, z, fx, fz, lx, lz, LEAN_KEPT * lean * fx - tip * a.x, LEAN_KEPT * lean * fz + tip * a.z)
           expect(hangClear(h, x, z, y, fx, fz, lx, lz, lean > 0), `${h[0]} 轉 ${k * 15} 度、前傾 ${lean}、彎 ${tip} x ${x.toFixed(1)} z ${z.toFixed(2)}`).toBeGreaterThanOrEqual(-HAIR)
         }
@@ -282,13 +288,14 @@ feature('客人與員工走門口的石階、上下玄關，身體都不吃進�
       PAIRS.forEach((p, k) => flat(`第 ${k + 1} 雙`, p.x, p.z, -0.086, [[0, 0], [-0.13, -0.1], [-0.16, 0], [0, -0.16]]))
     })
     and('脫了鞋走去長凳，不從付錢的人身上穿過去：最靠近的一雙留給第六位，長凳坐滿才用得到', () => {
-      const pay = { x: stood(-0.58, -0.64, 'guest', 1).x, z: -0.64 }
+      const pay = { x: stood(PAY_AT_X, PAY_STEP_Z, 'guest', 1).x, z: PAY_STEP_Z }
       PAIRS.forEach((p, k) => expect(passes(p, beforeBench(k), pay), `第 ${k + 1} 位`).toBeGreaterThan(k < 5 ? 0.21 : 0.17))
     })
-    and('六雙鞋（寬 0.16、長 0.17）都整雙放在地毯上，彼此不疊在一起', () => {
+    and('六雙鞋（寬 0.16、長 0.17）整雙放在地毯上或整雙放在石地上，彼此不疊在一起，也不碰到結帳的踏台', () => {
       for (const p of PAIRS) for (const [dx, dz] of [[-0.08, -0.085], [0.08, -0.085], [-0.08, 0.085], [0.08, 0.085]]) {
-        expect(genkanY(GRILL_COUNTERS, doorAt(GRILL_COUNTERS, p.x + dx, p.z + dz)) - drawn(p.x + dx, p.z + dz), `${p.x} ${p.z}`).toBeCloseTo(0.002, 3)
-        expect(drawn(p.x + dx, p.z + dz), `${p.x} ${p.z} 在地毯上`).toBe(-0.088)
+        expect(Math.max(SHOES_Y, genkanY(GRILL_COUNTERS, doorAt(GRILL_COUNTERS, p.x + dx, p.z + dz))) - drawn(p.x + dx, p.z + dz), `${p.x} ${p.z}`).toBeCloseTo(0.002, 3)
+        expect(drawn(p.x + dx, p.z + dz), `${p.x} ${p.z} 整雙在同一種地上`).toBe(drawn(p.x, p.z))
+        expect(drawn(p.x + dx, p.z + dz), `${p.x} ${p.z} 在玄關的地上`).toBeLessThan(-0.08)
       }
       SHOE_ROW.forEach(([a, b], i) => SHOE_ROW.slice(i + 1).forEach(([c, d], j) => expect(Math.abs(a - c) >= 0.165 || Math.abs(b - d) >= 0.175, `第 ${i + 1} 與第 ${i + j + 2} 雙`).toBe(true)))
     })
@@ -338,6 +345,8 @@ feature('客人與員工走門口的石階、上下玄關，身體都不吃進�
       const pts = net('staff', 1)
       for (const lean of [0, WALK_LEAN, 0.15, 0.21, 0.28]) for (const dir of [1, -1]) for (const z of [-1.1, -1, -0.92, -0.88, -0.858, -0.84]) {
         for (let x = -1.04; x < 0.3; x += 0.005) {
+          // (item 1953: the small step before the till's there now, against the counter: none of them goes by within a body of it (tests/bdd/pay-step))
+          if (byStep(x, z, 0.24)) continue
           const y = atDoorGround(x, z, 'staff') ? doorStandY(x, z, 'staff', 1, dir * lean, 0) : genkanY(GRILL_COUNTERS, doorAt(GRILL_COUNTERS, x, z)), at = `x ${x.toFixed(3)} z ${z} 傾 ${dir * lean}`
           expect(clear(pts, x, z, y, dir * lean, 0), at).toBeGreaterThan(-HAIR)
           expect(y, at).toBeLessThan(0.02)

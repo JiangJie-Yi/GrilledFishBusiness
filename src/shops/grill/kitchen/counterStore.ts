@@ -7,7 +7,7 @@ import { CARE_OWNER, careByItself, careFirst, careWho, counterWants, endsFor, LI
 import { careMan, carePlan, endBy, endPlan, type CarePlan } from '@/game/staff/counterRound'
 import { SHOP } from '@/game/world/shopState'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
-import { BOWLS, ONIGIRI_TRAY, PREP_TRAY, SOUP, SOUP_HAND, SOUP_LID } from '@/shops/grill/bar'
+import { bossAway, BOWLS, ONIGIRI_TRAY, PREP_TRAY, SOUP, SOUP_HAND, SOUP_LID } from '@/shops/grill/bar'
 import { counterSound } from '@/shops/grill/sounds/counterSound'
 import { GAS } from './gasState'
 import { soupLeft, soupStale, soupTick, tipsSoup } from './soupStore'
@@ -87,6 +87,9 @@ export function cookIn(id: string, third: boolean, free: boolean) {
   const c = CARE.cooks.get(id)
   if (c) { c.third = third; c.free = free; c.at = CARE.clock } else CARE.cooks.set(id, { id, third, free, at: CARE.clock })
 }
+/** (item 1965) the owner there to put it away as the shop closes, the only cook in out on the floor: not if he hasn't come to it in all this time (s) */
+const OWNER_COMES = 30
+const ownerCares = () => SHOP.open && !bossAway() && CARE.clock - CARE.since < OWNER_COMES
 const IN: CareCook[] = []
 const cooksIn = () => { IN.length = 0; for (const c of CARE.cooks.values()) if (lately(c.at)) IN.push(c); return IN }
 /** nothing more to come out of the kitchen tonight (GuestBar3D: whoever plates found nothing left to) */
@@ -101,12 +104,13 @@ export const careFor = (who: string) => CARE.to !== null && !CARE.plan && CARE.w
 export function careKeeps(id: string) {
   if (!SHOP.leaving || CARE.out === false) return false
   if (careAt()) return careAt() === id
-  const whose = careWho('away', cooksIn())
+  const whose = careWho('away', cooksIn(), ownerCares())
   return (whose === id || whose === CARE_OWNER) && lately(CARE.leftAt, KEEP_S)
 }
-/** (item 1989) it's for the only cook in (`who`) to put away first, the kitchen done, the floor's closing up after (GuestBar3D's closeBar, theirs only with nothing more to come) */
+/** (item 1989) it's for the only cook in (`who`) to put away first, the kitchen done, the floor's closing up after (GuestBar3D's closeBar, theirs only with nothing more to come); (item 1965) not with
+ * the owner to see to it, his fire done with: the floor's where they're wanted */
 export const counterFirst = (who: string) =>
-  careFirst({ out: CARE.out === true, taken: !!CARE.plan || (careAt() || who) !== who, soupAsked: soupAsked(), leaving: SHOP.leaving, kept: lately(CARE.leftAt, KEEP_S) })
+  careFirst({ out: CARE.out === true, taken: !!CARE.plan || (careAt() || who) !== who || (CARE.to === 'away' && CARE.whose === CARE_OWNER), soupAsked: soupAsked(), leaving: SHOP.leaving, kept: lately(CARE.leftAt, KEEP_S) })
 
 /** shut, his going up for the night waits for it, his to put away (no longer than it takes to be seen to by itself) */
 export const careHolds = () => CARE.to === 'away' && CARE.whose === CARE_OWNER && !SHOP.open
@@ -230,7 +234,7 @@ export function careTick(dt: number) {
   const done = lately(CARE.doneAt, DONE_S) && !soupAsked()
   const want = counterWants({ open, closing: SHOP.closing, leaving: SHOP.leaving, done, cooks: cooks.length, minute: getClock().minute })
   CARE.to = want === null || (want === 'out') === CARE.out ? null : want
-  CARE.whose = CARE.to ? careAt() || careWho(CARE.to, cooks) : ''
+  CARE.whose = CARE.to ? careAt() || careWho(CARE.to, cooks, ownerCares()) : ''
   if (!CARE.to || careAt()) CARE.since = CARE.clock
   // (the night's shutting waits for whoever's at it, as for one at a drink of their own)
   if (CARE.plan && SHOP.leaving) SHOP.sipAt = performance.now()

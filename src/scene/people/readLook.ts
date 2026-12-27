@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { whenDrawn } from '@/scene/render/flatGate'
 
 /*
  * (item 1332, the owner's 「每個客人都拿手機有點固定，比方說學生或拿書或單字本看」) What a customer reads while they wait, as they carry it
@@ -8,7 +9,8 @@ import * as THREE from 'three'
  *   spine, its outer half lagging behind as paper does; shut as it's put away (its right half closed onto its left);
  * - a ring of word cards (単語帳): a stack of cards with a metal ring through their corner, the front card flipped up over the ring and
  *   down behind the stack;
- * - a newspaper, folded in four, opened out to two quarters, a quarter turned over the fold as a page is.
+ * - a newspaper, folded in four, opened out to two quarters, a quarter turned over the fold as a page is;
+ * - (item 1961) the shop's own menu, an indigo cloth folder: one of those in the pile on the till (item 1964), its picture and its size.
  * In the figure's units (its hands a cartoon's, HAND_BIG: the things a size up on the real ones, as the phone is), each its own frame: x
  * across (+x the reader's left), y up the page, the pages to -z (toward the reader), its back to +z. A few flat faces each (36 triangles the
  * book, 76 the cards with their ring, 36 the newspaper), the print painted into one picture (printAtlas), no fan of triangles (MODELING.md).
@@ -22,6 +24,8 @@ export const BOOK = { w: 0.13, h: 0.19, t: 0.011, v: 0.2, gap: 0.0016 } as const
 export const CARDS = { w: 0.066, h: 0.13, t: 0.02, holeX: 0.015, holeY: 0.014, ring: 0.0148, wire: 0.0021, gap: 0.0012 } as const
 /** a newspaper folded in four and opened to two quarters: a quarter's width and height, its sheets' thickness, the V, the leaf's gap */
 export const PAPER = { w: 0.17, h: 0.24, t: 0.003, v: 0.1, gap: 0.001 } as const
+/** (item 1961) the shop's menu: a page's width and height (A5, a grown-up's), a half's thickness, the V, the leaf's gap */
+export const MENU = { w: 0.176, h: 0.25, t: 0.005, v: 0.15, gap: 0.0012 } as const
 
 /** a folding thing's hinge for its turning leaf (in its own frame): the leaf's mid-plane `gap` off the left half's page, at the spine */
 export function leafHinge(f: { v: number; gap: number }, out: THREE.Vector3) {
@@ -37,8 +41,9 @@ export function cardHole(out: THREE.Vector3) {
   return out.set(c.w / 2 - c.holeX, c.h / 2 - c.holeY, -(c.t / 2 + c.gap))
 }
 
-// ---- the picture: 512 x 512, its cells (x, y, w, h in px, y down the canvas; its UVs flipped as a canvas's are)
-const N = 512
+// ---- the picture: 1024 x 512 (what they carry on its left half, the menu's pages on its right), its cells (x, y, w, h in px, y down the canvas; its UVs flipped as a
+// canvas's are)
+const N = 512, WIDE = 1024
 type Cell = readonly [number, number, number, number]
 /** a book's cover spread, the front cover on the left (seen from behind the reader: the right half's), the back on the right; four of them,
  * the first here and the others COVER_STEP along */
@@ -47,16 +52,19 @@ const COVER_AT: readonly (readonly [number, number])[] = [[0, 0], [192, 0], [0, 
 const PAGE: Cell = [384, 0, 96, 136]
 const CARD: Cell = [384, 136, 64, 128]
 const NEWS = { inA: [0, 272, 128, 180], inB: [128, 272, 128, 180], front: [256, 272, 128, 180], back: [384, 272, 128, 180] } as const
+/** the menu's covers and pages (each squeezed into a square), what they're printed with (px of its picture, scripts/menu-art.mjs) and plain till that's here */
+const MENU_PRINT = 'barmenu.webp', PRINTED = { front: [0, 0, '#1b2c4a'], back: [361, 512, '#1b2c4a'], left: [361, 0, '#f1e8d3'], right: [0, 512, '#f1e8d3'], w: 361, h: 512 } as const
+const MENU_CELL = { front: [512, 0, 256, 256], back: [768, 0, 256, 256], right: [512, 256, 256, 256], left: [768, 256, 256, 256] } as const
 /** where cover `n`'s spread is from the first's, in UVs (the customers' material's `coverOffset`) */
 export function coverOffset(n: number, out: THREE.Vector2) {
   const [x, y] = COVER_AT[Math.max(0, Math.min(COVER_AT.length - 1, n))]
-  return out.set(x / N, -y / N)
+  return out.set(x / WIDE, -y / N)
 }
 type UV = readonly [number, number]
 /** a cell's corners' UVs: its foot's left and right, its top's right and left (as a face seen from in front, the left first) */
 function corners(c: Cell, u0 = 0, u1 = 1): [UV, UV, UV, UV] {
   const [x, y, w, h] = c
-  const l = (x + w * u0) / N, r = (x + w * u1) / N, b = 1 - (y + h) / N, t = 1 - y / N
+  const l = (x + w * u0) / WIDE, r = (x + w * u1) / WIDE, b = 1 - (y + h) / N, t = 1 - y / N
   return [[l, b], [r, b], [r, t], [l, t]]
 }
 
@@ -94,7 +102,7 @@ class Faces {
 /** a piece of a thing: the part that moves it, its shape in the thing's own frame, its colour, inked or not, how it's painted (the
  * customers' material's paint: 5 their own colour, 6 the print, 7 the cover's print, slid to theirs) */
 export type ReadPiece = { part: ReadPart; geo: THREE.BufferGeometry; colour: string; inked?: boolean; pic?: number }
-export type ReadPart = 'book' | 'bookR' | 'bookLeaf' | 'bookTip' | 'cards' | 'cardLeaf' | 'paper' | 'paperR' | 'paperLeaf' | 'paperTip'
+export type ReadPart = 'book' | 'bookR' | 'bookLeaf' | 'bookTip' | 'cards' | 'cardLeaf' | 'paper' | 'paperR' | 'paperLeaf' | 'paperTip' | 'menu' | 'menuR' | 'menuLeaf' | 'menuTip'
 
 /**
  * A thing that opens in two halves (a book, a folded newspaper): its left half (`base`, x from the spine out to +w) and its right (`right`,
@@ -170,7 +178,7 @@ function cards(): ReadPiece[] {
   return out
 }
 
-/** every piece of every thing, in each thing's own frame (scene/FolkFigure: every customer's figure has all three, each shown only while
+/** every piece of every thing, in each thing's own frame (scene/FolkFigure: every customer's figure has all of them, each shown only while
  * it's theirs and in their hands) */
 export function readPieces(): ReadPiece[] {
   return [
@@ -179,6 +187,8 @@ export function readPieces(): ReadPiece[] {
     ...cards(),
     ...folding(PAPER, { base: 'paper', right: 'paperR', leaf: 'paperLeaf', tip: 'paperTip' },
       { page: NEWS.inA, pageR: NEWS.inB, leafBack: NEWS.inB, back: NEWS.back, backR: NEWS.front, backPic: 6, spread: false, edge: '#e4dfd3', inked: true }),
+    ...folding(MENU, { base: 'menu', right: 'menuR', leaf: 'menuLeaf', tip: 'menuTip' },
+      { page: MENU_CELL.left, pageR: MENU_CELL.right, leafBack: MENU_CELL.right, back: MENU_CELL.back, backR: MENU_CELL.front, backPic: 6, spread: false, edge: '#e9dcc0', inked: true }),
   ]
 }
 
@@ -345,16 +355,23 @@ let ATLAS: THREE.CanvasTexture | null = null
 export function printAtlas() {
   if (ATLAS || typeof document === 'undefined') return ATLAS
   const cv = document.createElement('canvas')
-  cv.width = N; cv.height = N
+  cv.width = WIDE; cv.height = N
   const c = cv.getContext('2d')!
   c.fillStyle = '#f4ecd8'; c.fillRect(0, 0, N, N)
   drawCovers(c)
   drawPage(c, PAGE)
   drawCard(c, CARD)
   drawNews(c)
+  const sides = ['front', 'back', 'left', 'right'] as const, cell = (k: (typeof sides)[number]): Cell => MENU_CELL[k]
+  for (const k of sides) { c.fillStyle = PRINTED[k][2]; c.fillRect(...cell(k)) }
   const t = new THREE.CanvasTexture(cv)
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 4
+  whenDrawn(() => new THREE.ImageLoader().load(import.meta.env.BASE_URL + 'textures/' + MENU_PRINT, (img) => {
+    c.imageSmoothingQuality = 'high'
+    for (const k of sides) c.drawImage(img, PRINTED[k][0], PRINTED[k][1], PRINTED.w, PRINTED.h, ...cell(k))
+    t.needsUpdate = true
+  }))
   ATLAS = t
   return t
 }

@@ -29,8 +29,9 @@ import { priceLevel, priceTurn, repriced } from '@/game/money/autoPrice'
 import { EARLY_FEW, earlyOff } from '@/game/staff/earlyOff'
 import { lodgeDayBond, movesOut, asksToday, hasRoom, lodgeWhy } from '@/game/staff/lodging'
 import { companionDayBond, staysCompanion, type Mate, asksToStay } from '@/game/staff/companion'
-import { dayTies, partnerOf, type Mate as Housemate } from '@/game/staff/romance'
-import { TIE_NEWS } from '@/data/dormTalk'
+import { partnerOf } from '@/game/staff/romance'
+import { readyWith } from '@/game/staff/heartDay'
+import { endHearts, heartsOn, sayHearts } from './hearts'
 import { type Lodger, tonightWith, afterTogether, TOGETHER_BOND } from '@/game/staff/nightTogether'
 import { BENCH, NIGHT_WITH, payIn, TILL_CASH } from '@/shops/grill/bar'
 import { personName } from '@/data/people'
@@ -87,7 +88,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
   const { active, openFresh, sellable, stock } = kitchenCore
   const { dayLogNow, setDayLog, setDaySum } = dayLogPart
   const { closing, closingAt, commuters, leaving, sayStaff, setClosing, setLeaving } = shopDayPart
-  const { hire, hiredNow, pairsNow, setPairs, setTies, tiesNow } = staffPart
+  const { hire, hiredNow, pairsNow, setPairs, setThree, setTies, threeNow, tiesNow } = staffPart
   const { guestsRef } = guestsPart
   const { cashNow } = stockPart
   const { fromTill } = ownerTillPart
@@ -276,13 +277,24 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
           }
           // (item 1860: each one's attendance and pay for the day, as it was paid (game/staff/attendance), for their card in the office)
           const works = worksNow(Object.assign({}, ...Object.values(hiredNow.current)), dayStart.current)
+          // (item 1684: and what living under one roof does between them (game/staff/romance): those upstairs closer for the night, a man and
+          // a woman more so; some start going out, have a spat, make up, break up. Item 1960: and the road there a step at a time, three of them in it at once, two who don't get on
+          // having words, and one of them moving out over it (game/staff/heartDay); each said in the log)
+          const hearts = endHearts({ day, hired: hiredNow.current, pairs: dayPairs(pairsNow.current, crew), ties: tiesNow.current, three: threeNow.current, bond: (id) => res.get(id)?.bond,
+            leaving: new Set(quits.map((q) => q.w.id)), night: her })
+          pairsNow.current = hearts.pairs
+          tiesNow.current = hearts.ties
+          threeNow.current = hearts.three
+          setPairs(hearts.pairs)
+          setTies(hearts.ties)
+          setThree(hearts.three)
           // (and living upstairs (game/lodging, item 361): one who wants to and is fond enough asks; one fallen out with him moves out)
           const asks: Hand[] = [], leaves: Hand[] = [], stays: Hand[] = [], ends: Hand[] = [], nights: { w: Hand; id: AfterId }[] = []
           setHired((h) => {
             // (item 696: one asking to stay at a time; none while he has a companion)
             let taken = Object.values(h).some((ws) => Object.values(ws).some((r) => r.companion || (r.compAsk ?? -1) >= 0))
             return Object.fromEntries(Object.entries(h).map(([shop, ws]) => [shop, Object.fromEntries(Object.entries(ws)
-            .filter(([id]) => !quits.some((q) => q.shop === shop && q.w.id === id))
+            .filter(([id]) => !quits.some((q) => q.shop === shop && q.w.id === id) && !(hearts.goes?.quits && hearts.goes.id === id))
             .map(([id, r]) => {
               let next = { ...shutDay(r, day), ...(res.get(id) ?? {}) }
               // (item 1860: and their day's attendance and pay, for their card)
@@ -291,6 +303,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
               // (each one's day, its ups and downs together, in their log (item 696); and the night together's own)
               next = { ...next, bondLog: bondLogged(next.bondLog, { d: day, k: 'day', v: bondOf(next.bond) - bondOf(r.bond) }) }
               if (id === her) next = { ...next, bond: afterTogether(next.bond ?? 0), bondLog: bondLogged(next.bondLog, { d: day, k: 'night', v: TOGETHER_BOND }) }
+              // (item 1960: what's gone on between them, and the owner's part in it, on theirs; out of the room upstairs over a quarrel, they won't ask to be back in it for a while)
+              next = heartsOn(next, id, hearts, day)
               const w = CANDIDATES[shop]?.find((x) => x.id === id)
               // (items 770: one living upstairs, not hers tonight, comes to him of their own accord some nights (game/afterWork's nightBond))
               const nb = w && id !== her && next.lives ? nightBond({ id, female: w.look.female, lives: true, bond: bondOf(next.bond) }, day, next) : null
@@ -303,7 +317,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
               // (item 696: his companion fallen out of fondness, or moved out, his companion no longer; one this fond asks to stay)
               const mate: Mate | null = w ? { id, female: w.look.female, years: w.years, bond: bondOf(next.bond), lives: next.lives, companion: next.companion, compAsk: next.compAsk, compNo: next.compNo } : null
               if (w && mate && next.companion && !staysCompanion(mate)) { next = { ...next, companion: false }; if (!ends.includes(w)) ends.push(w) }
-              else if (w && mate && !partnerOf(id, tiesNow.current) && asksToStay(mate, day + 1, taken, hasRoom(Object.values(ws).filter((x) => x.lives).length))) {
+              // (item 1960: and it's come all the way to it between them)
+              else if (w && mate && !partnerOf(id, hearts.ties) && readyWith(hearts.ties, id) && asksToStay(mate, day + 1, taken, hasRoom(Object.values(ws).filter((x) => x.lives).length))) {
                 next = { ...next, compAsk: day + 1 }
                 taken = true
                 if (!stays.includes(w)) stays.push(w)
@@ -333,23 +348,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
               if (pool) talk('staff', `${lineOf(pool[lang], 0, day).replaceAll('{n}', personName(w, lang))}${tl(lang, '（好感上升）', '（好感度アップ）', ' (fonder)')}`)
             }
           }, 0)
-          // (item 1684: and what living under one roof does between them (game/staff/romance): those upstairs closer for the night, a man and
-          // a woman more so; some start going out, have a spat, make up, break up, each said in the log)
-          {
-            const mates: Housemate[] = []
-            for (const [shop, ws] of Object.entries(hiredNow.current)) for (const [id, r] of Object.entries(ws)) {
-              const w = CANDIDATES[shop]?.find((x) => x.id === id)
-              if (!w || quits.some((q) => q.w.id === id)) continue
-              mates.push({ id, female: w.look.female, years: w.years, lives: !!r.lives, companion: !!r.companion, on: r.last === day, worn: r.fatigue >= WORN_AT, nature: natureOf(w), nerve: nerveOf(w) })
-            }
-            const tr = dayTies(dayPairs(pairsNow.current, crew), tiesNow.current, mates, day)
-            pairsNow.current = tr.pairs
-            tiesNow.current = tr.ties
-            setPairs(tr.pairs)
-            setTies(tr.ties)
-            const nameOf = (id: string) => { const w = Object.values(CANDIDATES).flat().find((x) => x.id === id); return w ? personName(w, lang) : id }
-            for (const n of tr.news) talk('staff', TIE_NEWS[n.k][lang].replaceAll('{a}', nameOf(n.a)).replaceAll('{b}', nameOf(n.b)).replaceAll('{v}', String(Math.round(n.bond))))
-          }
+          sayHearts(hearts.news, lang, talk)
           for (const { w } of quits) talk('staff', quitText(w, lang))
           for (const w of warns) talk('staff', warnText(w, lang, unpaid), undefined, undefined, { staff: w.id, ask: 'mood' })
         }

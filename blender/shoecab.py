@@ -2,8 +2,8 @@
 paper panes with brass knobs): shoeCab.glb.
 
 A low, long cabinet of pale ash on a recessed plinth, its top board overhanging a little all round (a vase stands on it); inside, two
-rows of four empty cubbies (the owner's, 2026-11-09: lower and longer than the three by three it was, a third lower, one cubby to each of
-the eight places; the guests' own shoes go in them); each one's door a slim frame with a fine kumiko lattice (two uprights, two rails) over washi,
+rows of five empty cubbies (the owner's, 2026-11-09: lower and longer than the three by three it was, a third lower, one cubby to each
+place: four a row till item 1965's ten places; the guests' own shoes go in them); each one's door a slim frame with a fine kumiko lattice (two uprights, two rails) over washi,
 a little bronze ring pull at the top of its free edge. Calm and modern-Japanese (the owner's, 2026-11-17: "too much wood grain; 日和風,
 pasted with paper, not see-through"): the wood pale and its grain quiet, the doors' panes opaque washi with its fibres in the picture.
 One picture for all of it (an atlas: the wood's grain in its lower three quarters, the paper in a strip above), each face cropped
@@ -53,6 +53,7 @@ def P(x, y, z):
 
 W, D, H = 0.9, 0.2, 0.56          # across, deep, tall (top board included): long and low (the owner's); half as deep (2026-11-10)
 T = 0.022                          # the carcass's boards
+TD = 0.014                         # the upright dividers between the cubbies (item 1965: five across, a pair of shoes 15.8 cm wide in each)
 PLINTH = 0.06                     # the recessed plinth's height
 TOP = 0.035                        # the top board, overhanging
 # the atlas: wood in rows 0..WOOD_V (a metre across, its grain along u), washi from PAPER_V up (a strip)
@@ -183,14 +184,14 @@ carcass = []
 x0, x1 = -W / 2, W / 2
 z0, z1 = -D / 2, D / 2
 y_in0, y_in1 = PLINTH + T, H - TOP          # the compartments' floor and ceiling
-# (three columns and three rows of empty cubbies, for the guests' own shoes (the owner's: nothing in them, and more of them))
-COLS, ROWS = 4, 2
-xs = [x0 + T + (W - 2 * T + T) * c / COLS - (T / 2 if c else 0) for c in range(COLS + 1)]
+# (empty cubbies, for the guests' own shoes (the owner's: nothing in them, and more of them), one to each of the bar's places; item 1965: ten)
+COLS, ROWS = 5, 2
+xs = [x0 + T + (W - 2 * T + TD) * c / COLS - (TD / 2 if c else 0) for c in range(COLS + 1)]
 xs[-1] = x1 - T
 ys = [y_in0 + (y_in1 - y_in0 + T) * r / ROWS - (T / 2 if r else 0) for r in range(ROWS + 1)]
 ys[-1] = y_in1
 # (each cubby's span: from past one divider (or the side) to the next divider (or the other side))
-cells_x = [(xs[c] + (T / 2 if c else 0), xs[c + 1] - (T / 2 if c + 1 < COLS else 0)) for c in range(COLS)]
+cells_x = [(xs[c] + (TD / 2 if c else 0), xs[c + 1] - (TD / 2 if c + 1 < COLS else 0)) for c in range(COLS)]
 cells_y = [(ys[r] + (T / 2 if r else 0), ys[r + 1] - (T / 2 if r + 1 < ROWS else 0)) for r in range(ROWS)]
 # (the plinth, set back; the sides; the floor; the top, overhanging; the back; the dividers; the shelves)
 # (their backs closed now (item 497, the owner's 「背面看必須要實心的木條」: it was made to stand on a wall, its boards' backs left off, and
@@ -203,14 +204,14 @@ carcass.append(box("Floor", x0 + T, x1 - T, PLINTH, y_in0, z0, z1, "wood", drop=
 carcass.append(box("Top", x0 - 0.015, x1 + 0.015, H - TOP, H, z0, z1 + 0.018, "top", bevel=0.004))
 carcass.append(box("Back", x0 + T, x1 - T, y_in0, y_in1, z0, z0 + 0.008, "inside", drop=('-z', '-x', '+x', '-y', '+y')))
 for c in range(1, COLS):
-    carcass.append(box("Divider", xs[c] - T / 2, xs[c] + T / 2, y_in0, y_in1, z0, z1, "wood", drop=('-y', '+y')))
+    carcass.append(box("Divider", xs[c] - TD / 2, xs[c] + TD / 2, y_in0, y_in1, z0, z1, "wood", drop=('-y', '+y')))
 for r in range(1, ROWS):
     for sx0, sx1 in cells_x:
         carcass.append(box("Shelf", sx0, sx1, ys[r] - T / 2, ys[r] + T / 2, z0, z1, "wood", drop=('-x', '+x')))
-# (and each cubby's back a row of upright slats (縦格子), solid wood, 2 cm across, 1.2 cm through, five to a cubby with a gap of 1.6 cm
+# (and each cubby's back a row of upright slats (縦格子), solid wood, 2 cm across, 1.2 cm through, four to a cubby with a gap of 1.6 cm
 # between, their backs in the back's line; inside each cubby they stand 4 mm proud of its dark back board; the shoes seen between them
 # from behind, through the veil)
-SLATS, SLAT_D = 5, 0.012
+SLATS, SLAT_D = 4, 0.012
 for (cx0, cx1) in cells_x:
     gap = (cx1 - cx0 - SLATS * 0.02) / (SLATS + 1)
     for (cy0, cy1) in cells_y:

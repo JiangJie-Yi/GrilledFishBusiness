@@ -7,6 +7,7 @@ import { PACK_MIN, TAKEOUT_MAX } from '@/game/guests/takeout'
 import { RING_S } from '@/game/guests/phoneOrders'
 import { LAST_CALL_MIN } from '@/game/world/hours'
 import { STACK_LOW } from '@/game/service/plates'
+import { MENUS } from '@/game/service/menus'
 import { CASH } from '@/data/cash'
 import { CURRENCIES } from '@/data/currency'
 import { floatOf } from '@/game/money/till'
@@ -54,6 +55,7 @@ feature('紅皮書', () => {
       expect(w.zh).toContain(`包裝約 ${PACK_MIN} 分`)
       expect(w.ja).toContain(`閉店 ${LAST_CALL_MIN} 分前`)
     })
+    and('收銀台上那疊紙本菜單有幾份（第 1964 項）', (w) => { expect(w.zh).toContain(`共 ${MENUS} 份`); expect(w.ja).toContain(`全 ${MENUS} 部`) })
     and('手機響多久沒人接就算沒接到', (w) => { expect(w.zh).toContain(`響 ${RING_S} 分`) })
     and('裝盤處少於幾個盤子就補', (w) => { expect(w.zh).toContain(`少於 ${STACK_LOW} 個`) })
     and('抽屜每天留下找零用的錢：小鈔與每種硬幣各十枚（哪種幣別都是，書裡不寫金額，第 1978 項）', (w) => {

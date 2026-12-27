@@ -24,7 +24,7 @@ import { stampSound, tabSound } from '@/ui/kit/uiSound'
 import { entriesBySection } from '@/data/kitchenDishes'
 import { dutyDay, SHOP } from '@/game/world/shopState'
 import { rotaDay } from '@/app/core/rotaDay'
-import { MEAL_COST, MEAL_EVERY, TRIP_COST, TRIP_EVERY, canPraise, outingWait } from '@/game/staff/affinity'
+import { MEAL_COST, MEAL_EVERY, TRIP_COST, TRIP_EVERY, canPraise, outingWait, pairKey } from '@/game/staff/affinity'
 import { CANDIDATES, handsOf, wageOf } from '@/game/staff/hiring'
 import { nightCopied, weekPlanned } from '@/game/staff/rotaPlan'
 import { ownDuty } from '@/game/staff/shifts'
@@ -32,6 +32,8 @@ import { weatherOf } from '@/game/world/weather'
 import { ChatLog } from '@/app/chatLog'
 import { DishSwitcher } from '@/ui/hud/DishSwitcher'
 import { DISHES } from '@/data/menu'
+import { OWNER } from '@/game/staff/courtship'
+import { mayTalk } from '@/game/staff/friction'
 import { GameGuide } from '@/ui/screens/GameGuide'
 import { ViewToast } from '@/ui/hud/ViewToast'
 import { VIEW_SPOTS, viewKey, viewName } from '@/data/views'
@@ -71,7 +73,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   const { replayGuide } = guidePart
   const { dayLog } = dayLogPart
   const { clockDay, lateNow } = shopDayPart
-  const { atmosNow, bossFatigue, changePay, gift, giveMeal, giveTrip, hire, lodge, lodgerCount, mealDay, tripDay, pairs, ties, payOf, praise, rollApplicants, rolls, setStaffPop, stay } = staffPart
+  const { atmosNow, bossFatigue, changePay, gift, giveMeal, giveTrip, hire, lodge, lodgerCount, mealDay, tripDay, pairs, ties, payOf, praise, rollApplicants, rolls, setStaffPop, stay, three, hearts } = staffPart
   const { closeRating, onBuyReviews, openRating, reviewPop, toggleRating } = guestsPart
   const { ignite, openLedger, opened, owner, setAsking, setSpotOn, tillSum, toggleTill } = ownerTillPart
   const { menuByRef } = menuPart
@@ -83,7 +85,9 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   // tab's turning if it's open), their card brought into view and lit (ui/kit/officeFocus); answered, the button says so)
   const mine = hired[dish.id]
   const askLinked = useCallback((l: AskLink) => { if (office) tabSound(); setOffice(askTab(l.ask)); focusOffice(l) }, [office, setOffice])
-  const askWaiting = useCallback((l: AskLink) => askOpen(l, mine?.[l.staff]), [mine])
+  // (item 1960: two at odds, while the owner may still sit them down today; the two after him, while they're waiting for his answer)
+  const today = dutyDay(ai)
+  const askWaiting = useCallback((l: AskLink) => askOpen(l, mine?.[l.staff], { row: (a, b) => mayTalk(ties[pairKey(a, b)], today), three: three?.x === OWNER && three.k === 3 }), [mine, ties, three, today])
   // (the menu's own changes, from the kitchen's list of its dishes: its sets, a price, 上架, 下架; item 1917, the owner's 「營業期間，上架與下架及改價位是不允的」: with the shop shut only,
   // game/kitchen/menuEdit)
   const menuPut = (shop: string, change: (menu: Entry[]) => Entry[]) => setMenuBy((m) => {
@@ -265,7 +269,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
               return { ...h, [dish.id]: { ...rest, [w.id]: { fatigue: 0, shift: was?.shift, week: was?.week, own: was?.own } } }
             })}
             shopOpen={ai}
-            pairs={pairs} ties={ties} atmos={atmosNow} mealWait={outingWait(mealDay, dutyDay(ai), MEAL_EVERY)} mealCost={MEAL_COST * staffOf(dish.id).length}
+            pairs={pairs} ties={ties} three={three} onTalkTo={hearts.talkTo} onChoose={hearts.chooseThree} atmos={atmosNow} mealWait={outingWait(mealDay, dutyDay(ai), MEAL_EVERY)} mealCost={MEAL_COST * staffOf(dish.id).length}
             tripWait={outingWait(tripDay, dutyDay(ai), TRIP_EVERY)} tripCost={TRIP_COST * hiredOf(dish.id).length} onTrip={() => giveTrip(dish.id)}
             onPraise={(w) => praise(dish.id, w)} onMeal={() => giveMeal(dish.id)}
             praiseOk={(w) => canPraise(hoursToday(w.id), hired[dish.id]?.[w.id]?.praised === dutyDay(ai))} hoursOf={(w) => hoursToday(w.id)}

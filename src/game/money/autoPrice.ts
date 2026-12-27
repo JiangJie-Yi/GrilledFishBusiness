@@ -9,8 +9,8 @@ import type { DayRecord } from './daySummary'
 
 /** how much of the going price they go up or down in a day, and the most they go to */
 export const PRICE_STEP = 0.05, PRICE_MOST = 1.15
-/** customers a night: from this many the eight seats are full most of it; under this many they aren't */
-export const FULL_NIGHT = 28, QUIET_NIGHT = 18
+/** customers a night: from this many the ten seats are full most of it; under this many they aren't (item 1965: 28 and 18 with eight of them) */
+export const FULL_NIGHT = 32, QUIET_NIGHT = 20
 /** what a night leaves (NT$) with the shop doing well */
 export const DOING_WELL = 3000
 /** the nights gone by it goes by */

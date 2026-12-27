@@ -1,6 +1,6 @@
 // What's said into a phone (item 1951, the owner's 「客人、老闆、員工，都會有傳訊息、打電話的時候。」): one side of it, short, in a little bubble by whoever's talking: hello, a few things between
 // (what the other says is heard, not shown: game/people/phoneActs' callAt goes by turns), goodbye. A customer's at the bar or over by the wall, one of the crew's on their break (`crew`) or come in
-// as they stand by at work, soon done with (`duty`), the owner's to the fish market before the night's stock runs out. All of it made up; nothing in them of the weather or of how the shop's doing. `till`: only before that hour of the night (24 on
+// as they stand by at work, soon done with (`duty`), or home upstairs with the day to themselves (`home`), the owner's to the fish market before the night's stock runs out. All of it made up; nothing in them of the weather or of how the shop's doing. `till`: only before that hour of the night (24 on
 // past midnight), `from` only after it: nobody rings their mother at two in the morning, nor asks who's still up at five in the afternoon. `who`: the name on the screen (phoneActs' CALLED). `by`: whose it is
 // to say, of the customers (game/guests/guestCalls' CALLERS): homework's asked after by someone's father or mother, a shift swapped by one who works them; none, anyone's. A customer rings
 // while they wait: none says they've eaten, nor that someone's on their way here (nobody'd come). `seated`: only from a place at the bar, their order in (one waiting on the bench or for a bag to take home has
@@ -12,7 +12,7 @@ import type { Say3 } from './idleTalk'
 /** what a caller is, for a call that's not everybody's: a father or a mother, someone with a father and a mother to ring them, one with a home to get back to, at an office, working shifts, a grandmother */
 export type CallerIs = 'parent' | 'child' | 'home' | 'office' | 'shifts' | 'gran'
 export type CallScript = { who: 'family' | 'friend' | 'market'; from?: number; till?: number; by?: CallerIs; seated?: true; hello: Say3; says: readonly Say3[]; bye: Say3 }
-export type CallOf = 'guest' | 'crew' | 'duty' | 'market'
+export type CallOf = 'guest' | 'crew' | 'duty' | 'home' | 'market'
 type More = { from?: number; till?: number; by?: CallerIs; seated?: true }
 const c = (who: CallScript['who'], hello: Say3, says: readonly Say3[], bye: Say3, more: More = {}): CallScript => ({ who, hello, says, bye, ...more })
 
@@ -61,6 +61,21 @@ export const PHONE_CALLS: Readonly<Record<CallOf, readonly CallScript[]>> = {
     c('family', ['喂，姊，快說。', 'もしもし姉ちゃん、手短に。', 'Hello sis, make it quick.'], [['晾的衣服幫我收。', '洗濯物、取り込んどいて。', 'Bring my washing in for me.']], ['謝啦，回去請你。', 'ありがと、おごるね。', "Thanks, I owe you."], { till: 25 }),
     c('friend', ['喂，票搶到了？', 'もしもし、チケット取れた？', 'Hello, you got the tickets?'], [['太好了，我休那天。', 'やった、その日休むね。', "Great, I'll take the day off."]], ['先回去忙，晚點說！', '仕事に戻るね、またあとで！', 'Back to work. Talk later!'], { till: 26 }),
     c('family', ['喂，弟，我在店裡。', 'もしもし、今お店だよ。', "Hello, I'm at the shop."], [['冰箱第二格有飯。', '冷蔵庫の二段目にごはんある。', "There's rice on the second shelf."]], ['微波三分鐘，掰。', 'レンジで三分、じゃあね。', 'Three minutes in the microwave. Bye.'], { till: 25 }),
+  ],
+  // (item 1960: off duty, sat about the room upstairs: before the shop opens, or it's shut and the sky's getting light)
+  home: [
+    c('family', ['喂，媽，剛睡醒。', 'もしもし母さん、今起きた。', "Hello Mum, I've just got up."], [['中午煮麵吃。', 'お昼は麺でも作る。', "I'll make noodles for lunch."], ['棉被有拿去曬。', '布団も干したよ。', "I've aired my futon."], ['房間很乾淨啦。', '部屋はきれいだって。', 'The room is tidy, honest.']], ['好，禮拜天回去。', 'うん、日曜に帰るね。', "OK, I'll be home on Sunday."], { from: 12, till: 15 }),
+    c('family', ['喂，爸，怎麼了？', 'もしもし父さん、どうした？', "Hello Dad, what's up?"], [['遙控器在沙發底下。', 'リモコンならソファの下。', 'The remote is under the sofa.'], ['找到了吧？', 'ほら、あったでしょ。', 'See? There it is.']], ['好，晚點再打給你。', 'うん、またあとでかける。', "OK, I'll ring you later."], { from: 11, till: 22 }),
+    c('friend', ['喂，劇看到哪了？', 'もしもし、ドラマどこまで見た？', 'Hello, how far are you in the show?'], [['等等，先別爆雷！', '待って、ネタバレ禁止！', 'Wait, no spoilers!'], ['我才看到第三集。', 'まだ三話なんだから。', "I'm only on episode three."]], ['好，看完再打給你。', '見終わったら電話する。', "I'll ring when I've seen it."]),
+    c('friend', ['喂，住二樓很方便啊。', 'もしもし、二階暮らし？楽だよ。', 'Hello, living upstairs? So handy.'], [['下樓就是上班。', '階段を下りたら職場。', "Down the stairs and I'm at work."], ['有電視，還有漫畫。', 'テレビも漫画もある。', "There's a TV, and comics."]], ['下次拍照給你看。', '今度、写真送るね。', "I'll send you a photo."]),
+    c('family', ['喂，阿嬤，是我啦。', 'もしもし、おばあちゃん？', "Hello Gran, it's me."], [['有，有蓋被子睡。', 'うん、ちゃんと布団かけてる。', 'Yes, I sleep under my quilt.'], ['老闆有煮給我們吃。', '大将がまかない作ってくれる。', 'The boss cooks for us.'], ['下次帶魚回去。', '今度お魚持って帰るね。', "I'll bring you some fish."]], ['好，阿嬤掰掰。', 'うん、じゃあね、おばあちゃん。', 'All right. Bye, Gran.'], { from: 11, till: 20 }),
+    c('friend', ['喂，要寄東西給我？', 'もしもし、何か送ってくれるの？', "Hello, you're sending me something?"], [['地址寫火鉢二樓。', '宛名は「火鉢」の二階で。', 'Address it to Hibachi, upstairs.'], ['樓下有人會收。', '下で誰か受け取るから。', 'Somebody downstairs will take it.']], ['收到再跟你說。', '届いたら連絡するね。', "I'll tell you when it's here."], { from: 11, till: 22 }),
+    c('family', ['喂，姊，教我滷肉。', 'もしもし姉ちゃん、角煮教えて。', 'Hello sis, how do I stew pork?'], [['醬油先放，記住了。', '醤油が先ね、了解。', 'Soy sauce first. Got it.'], ['要滷多久？兩小時？', 'どのくらい？二時間？', 'How long? Two hours?']], ['成功了請你吃。', 'うまくできたらごちそうする。', 'If it works, you get some.'], { from: 11, till: 21 }),
+    c('friend', ['喂，剛下班，累癱。', 'もしもし、今上がった。くたくた。', "Hello, just finished. I'm worn out."], [['你也剛下班喔？', 'そっちも今終わり？', "You've just finished too?"], ['辛苦了，你我都是。', 'お互い、お疲れさま。', 'Well done, the both of us.']], ['好，各自去睡。', 'じゃ、お互い寝よう。', 'Right, bed for us both.'], { from: 28, till: 30.5 }),
+    c('family', ['喂，媽？這麼早起。', 'もしもし母さん？早起きだね。', "Hello Mum? You're up early."], [['我剛下班，要睡了。', '今上がったとこ、もう寝るよ。', "I've just finished. Off to bed."], ['有吃宵夜，別擔心。', '夜食も食べた、心配しないで。', "I've eaten, don't worry."]], ['好，妳慢慢去買菜。', 'うん、買い物、気をつけて。', 'OK, mind how you go to market.'], { from: 28.5, till: 31 }),
+    c('friend', ['喂，健身房？先不要。', 'もしもし、ジム？今はいいや。', 'Hello, the gym? Not now.'], [['我站一整晚了耶。', '一晩中立ちっぱなしだよ。', "I'm on my feet all night."], ['你去，我幫你加油。', '行っておいで、応援する。', "You go. I'll cheer."]], ['好啦，下次一定。', 'はいはい、次は必ず。', 'OK, next time, promise.'], { from: 11, till: 23 }),
+    c('friend', ['喂，睡過頭了？', 'もしもし、寝坊した？', 'Hello, you overslept?'], [['我也剛刷完牙。', 'こっちも歯磨き終わったとこ。', "I've only just brushed my teeth."], ['慢慢來，不用跑。', 'ゆっくりでいいよ、走らないで。', 'Take your time, no running.']], ['好，等你電話。', 'じゃ、電話待ってる。', "OK, I'll wait for your call."], { from: 11, till: 14 }),
+    c('family', ['喂，弟，借你漫畫？', 'もしもし、漫画貸してほしいって？', 'Hello, you want to borrow my comics?'], [['第幾集？我找找。', '何巻？探してみる。', "Which one? I'll look."], ['看完要還，別折到。', '読んだら返してね、折らないで。', 'Give it back, and no dog-ears.']], ['好，幫你留著。', 'うん、取っておくね。', "OK, I'll keep it for you."], { from: 11, till: 22 }),
   ],
   market: [
     c('market', ['喂，我火鉢啦。', 'もしもし、火鉢です。', 'Hello, Hibachi here.'], [['鯖魚留兩箱給我。', '鯖を二箱取っといて。', 'Keep me two boxes of mackerel.'], ['要肥一點的喔。', '脂ののったやつを頼む。', 'Good fat ones, please.'], ['冰多放一點。', '氷は多めに。', 'Plenty of ice.']], ['好，拜託你了。', 'じゃあ、よろしく。', 'Right, thank you.']),

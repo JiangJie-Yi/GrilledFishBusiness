@@ -14,6 +14,7 @@ import { FramePacer } from '@/scene/render/FramePacer'
 import { StillWhileMade } from '@/scene/render/FilesIn'
 import { DrawnProbe, SfxEar } from '@/app/sceneParts'
 import { Prewarm } from '@/scene/render/Prewarm'
+import { SteadyLoop } from '@/scene/render/steadyLoop'
 import '@/shops/grill/filesAhead'
 import { WorldBatch } from '@/scene/render/WorldBatch'
 import { DustPuffs } from '@/scene/effects/DustPuffs'
@@ -135,6 +136,8 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
           camera={{ position: CAMERA_POSITION, fov: CAMERA_FOV }}
           gl={makeRenderer}
         >
+          {/* (item 1990: one of these going wrong in a frame, and the rest of them going on) */}
+          <SteadyLoop>
           <FramePacer />
           <DrawnProbe />
           <SfxEar />
@@ -157,6 +160,7 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
             crewOf={(id) => (id === dish.id ? crewNow : [])} onGuests={setShopGuests}
             livingOf={(id) => (CANDIDATES[id] ?? []).filter((w) => hired[id]?.[w.id]?.lives).map((w) => ({ id: w.id, role: w.role, look: w.look }))}
             phone={phone} inUse={DISHES.map((d) => d.id).filter((id) => [ordersBy.closed[id], ordersBy.open[id]].some((o) => Object.values(o ?? {}).some((n) => n > 0)))} />}
+          </SteadyLoop>
         </Canvas></StillWhileMade>}
         </Crash>
       </div>

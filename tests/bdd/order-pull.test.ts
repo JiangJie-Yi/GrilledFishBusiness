@@ -1,13 +1,13 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { DISHES } from '@/data/menu'
-import { PULL, pullOf, STANDARDS } from '@/data/appeal'
+import { MAIN_PULL, PULL, pullOf, STANDARDS } from '@/data/appeal'
 import { FISH } from '@/data/foodKinds'
 import { findItem, partName, recipeKey, signature, type Entry, type Seasoning } from '@/data/recipes'
 import { menuPrice } from '@/game/money/economy'
-import { entryPull, pickOrders } from '@/game/kitchen/orderPick'
+import { entryPull, mainPull, pickOrders } from '@/game/kitchen/orderPick'
 import { sideAllowed } from '@/game/kitchen/station'
-import { FLOW_KINDS, wantOf } from '@/game/guests/flow'
+import { dishCap, FLOW_KINDS, wantOf } from '@/game/guests/flow'
 import { takeoutSize } from '@/game/guests/takeout'
 import { menuKindOf, menuMix, mixFirst, standardsDue, standardsFirst } from '@/game/kitchen/menuMix'
 import { trialIdeas } from '@/game/kitchen/research'
@@ -42,19 +42,21 @@ const MENU = [
   'Fries', 'Tempura', 'Tamagoyaki', 'Omurice', 'HandRoll',
 ].map(dish)
 type By = 'seat' | 'walk' | 'call' | 'app'
-/** `guests` customers order off `menu` as the shop's do (shops/grill/Roasting's placeOrders: how many they want, two at most; one dish off
- * the stove or the fryer a customer sat in, none to take away; stock enough), each dish's count */
+/** `guests` customers order off `menu` as the shop's do (shops/grill/Roasting's placeOrders: how many they want, dishCap at most; one dish off
+ * the stove or the fryer a customer sat in, none to take away; stock enough), each dish's count, how many of them had a fish (`withFish`) and what it came to (`bill`) */
 const evening = (menu: readonly Entry[], guests: number, by: By, rand: () => number) => {
   const n: Record<string, number> = {}
   for (let i = 0; i < guests; i++) {
     const flow = FLOW_KINDS[Math.floor(rand() * FLOW_KINDS.length)]
     const want = by === 'seat' ? Math.max(1, wantOf(flow, rand(), rand())) : takeoutSize(by === 'app', rand())
     const orders: string[] = []
-    pickOrders(menu, Math.min(want, 2), (e) => {
+    pickOrders(menu, Math.min(want, dishCap(false, by === 'seat')), (e) => {
       if (!sideAllowed(orders, e.parts.map((p) => p.id), by === 'seat')) return false
       orders.push(...e.parts.map((p) => p.id))
+      n.bill = (n.bill ?? 0) + e.price
       return true
-    }, rand, entryPull)
+    }, rand, (e) => entryPull(e) * (by === 'seat' ? mainPull(orders, e.parts) : 1))
+    if (orders.some((id) => FISH.includes(id))) n.withFish = (n.withFish ?? 0) + 1
     for (const id of orders) n[id] = (n[id] ?? 0) + 1
   }
   return n
@@ -101,6 +103,22 @@ feature('客人挑菜照人氣：烤地瓜、烤馬鈴薯常被點，但不比�
         expect(per100(w.all, 30000, t) * 3, t).toBeLessThan(fishOn.reduce((s, id) => s + per100(w.all, 30000, id), 0))
       }
     })
+  })
+  scenario('坐進吧台的客人先點一條魚，再照口味點別的（第 1965 項）', ({ given, when, then, and }) => {
+    given('同一份菜單', (w) => { w.menu = MENU })
+    when('坐下來 20,000 位，外帶也 20,000 位', (w) => {
+      const rand = rng(1965)
+      w.seat = evening(w.menu, 20000, 'seat', rand); w.walk = evening(w.menu, 20000, 'walk', rand)
+    })
+    then('坐下來的四位裡有三位以上點了魚，外帶的照舊各點各的', (w) => {
+      expect(per100(w.seat, 20000, 'withFish')).toBeGreaterThan(75)
+      expect(per100(w.walk, 20000, 'withFish')).toBeLessThan(60)
+    })
+    and('點過魚以後別的菜照人氣輪，不會人人點兩條魚', (w) => {
+      expect(fishOn.reduce((s, id) => s + per100(w.seat, 20000, id), 0)).toBeLessThan(1.6 * per100(w.seat, 20000, 'withFish'))
+      expect(mainPull(['Saury'], [{ id: 'Salmon' }])).toBe(1); expect(mainPull([], [{ id: 'Salmon' }])).toBe(MAIN_PULL); expect(mainPull([], [{ id: 'Okra' }])).toBe(1)
+    })
+    and('地瓜、馬鈴薯還是有人點', (w) => { for (const t of STANDARDS) expect(per100(w.seat, 20000, t), t).toBeGreaterThan(5) })
   })
   scenario('外帶、打電話來、外送平台的單也一樣', ({ given, when, then }) => {
     given('同一份菜單（外帶的不點爐灶與油炸的菜）', (w) => { w.menu = MENU })

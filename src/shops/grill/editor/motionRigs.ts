@@ -56,14 +56,14 @@ export const CREW_RIG: Rig = {
 const GUEST_NAMES: Record<MotionId, readonly [string, string, string]> = {
   gassho: ['合掌開動', 'いただきます', 'Give thanks'], cheers: ['乾杯', '乾杯', 'Cheers'], raise: ['舉手點菜', '手を挙げる', 'Hand up'], crane: ['探頭看廚房', '厨房をのぞく', 'Peek over'], stretch: ['伸懶腰', '伸びをする', 'Stretch'],
   bow: ['鞠躬', 'おじぎ', 'Bow'], wave: ['揮手再見', '手を振る', 'Wave'], nod: ['點頭', 'うなずく', 'Nod'],
-  laugh: ['大笑', '大笑い', 'Laugh'], hooray: ['歡呼', 'バンザイ', 'Hooray'], pump: ['握拳叫好', 'ガッツポーズ', 'Fist pump'], groan: ['唉一聲', 'ため息', 'Groan'], jolt: ['被雷嚇到', '雷に驚く', 'Jolt'],
+  laugh: ['大笑', '大笑い', 'Laugh'], hooray: ['歡呼', 'バンザイ', 'Hooray'], pump: ['握拳叫好', 'ガッツポーズ', 'Fist pump'], groan: ['唉一聲', 'ため息', 'Groan'], choke: ['嗆到', 'つーん', 'Wasabi!'], jolt: ['被雷嚇到', '雷に驚く', 'Jolt'],
   yawn: ['打呵欠', 'あくび', 'Yawn'], nodOff: ['打瞌睡', '舟を漕ぐ', 'Nod off'], nodDeep: ['睡著了', '眠り込む', 'Asleep'], startle: ['驚醒', '飛び起きる', 'Jolt awake'], comeTo: ['慢慢醒來', '目を覚ます', 'Come to'], nudgeR: ['推右邊的人', '右をつつく', 'Nudge right'], nudgeL: ['推左邊的人', '左をつつく', 'Nudge left'],
 }
 const some = (ids: readonly MotionId[]) => ids.filter((id) => MOTION_IDS.includes(id)).map((id) => ({ id, zh: GUEST_NAMES[id][0], ja: GUEST_NAMES[id][1], en: GUEST_NAMES[id][2] }))
 export const GUEST_RIG: Rig = {
   key: 'guest', first: 'wave', reach: GUEST_REACH, eases: false, hands: { right: 'r', left: 'l' },
   groups: [{ zh: '用餐', ja: '食事', en: 'At table', motions: some(['gassho', 'cheers', 'raise', 'crane', 'stretch']) }, { zh: '招呼', ja: 'あいさつ', en: 'Greeting', motions: some(['bow', 'wave', 'nod']) },
-    { zh: '情緒', ja: '気持ち', en: 'Feeling', motions: some(['laugh', 'hooray', 'pump', 'groan', 'jolt']) }, { zh: '想睡', ja: '眠い', en: 'Sleepy', motions: some(['yawn', 'nodOff', 'nodDeep', 'startle', 'comeTo', 'nudgeR', 'nudgeL']) }],
+    { zh: '情緒', ja: '気持ち', en: 'Feeling', motions: some(['laugh', 'hooray', 'pump', 'groan', 'choke', 'jolt']) }, { zh: '想睡', ja: '眠い', en: 'Sleepy', motions: some(['yawn', 'nodOff', 'nodDeep', 'startle', 'comeTo', 'nudgeR', 'nudgeL']) }],
   joints: [
     { hold: 'body', zh: '身體', ja: '体', en: 'Body', rows: [{ c: 'nod', zh: '前後傾', ja: '前後傾斜', en: 'Lean' }, { c: 'turn', zh: '轉身', ja: '体を回す', en: 'Turn' }, { c: 'up', zh: '起伏', ja: '上下', en: 'Rise' }] },
     { hold: 'head', zh: '頭', ja: '頭', en: 'Head', rows: [{ c: 'bend', zh: '低頭抬頭', ja: 'うなずき', en: 'Nod' }, { c: 'twist', zh: '轉頭', ja: '振り向く', en: 'Turn' }] },

@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import type { DayRecord } from '@/game/money/daySummary'
-import { breakEven, crewFor, hoursPay, expectGuests, FIRST, gapsIn, leavesEach, lateBy, MID_AT, NIGHTS_MOST, nightCopied, nightOf, planWeek, seatHours, tillNights, weekPlanned, type Hand } from '@/game/staff/rotaPlan'
+import { breakEven, crewFor, crewOn, hoursPay, expectGuests, FIRST, gapsIn, leavesEach, lateBy, MID_AT, NIGHTS_MOST, nightCopied, nightOf, planWeek, seatHours, STOCK_AT, tillNights, weekPlanned, type Hand } from '@/game/staff/rotaPlan'
 import { PEAK } from '@/game/staff/rotaView'
 import { DUTY_HOURS, dutyOf, hoursFor, ownDuty, WEEK_DAYS, weekSlot, type Duty, type Rota, type Span } from '@/game/staff/shifts'
 import { PREP_PAID } from '@/game/world/hours'
@@ -144,6 +144,28 @@ feature('照人潮排七天', () => {
       expect([...days].sort()).toEqual([5, 6])
     })
   })
+  // (item 1965: his two hours' work of the eight he's paid for)
+  scenario('倉儲一週四晚：不會連著兩晚沒有人補貨，客人多的晚上一定有', ({ when, then, and, but }) => {
+    let week: Record<string, Duty[]> = {}
+    const has = (from: number, come: readonly number[], days: DayRecord[] = [day(1, 38)]) => {
+      const mine = weekPlanned(none, hands, days, from, fine)
+      week = planWeek(hands, from, come)
+      return { plan: come.map((_, i) => hands.some((h) => h.role === 'stock' && week[h.id][weekSlot(from + i)] !== 'off')), auto: come.map((_, i) => hands.some((h) => h.role === 'stock' && dutyOf(mine[h.id], from + i) !== 'off')) }
+    }
+    const plain = Array<number>(WEEK_DAYS).fill(38), date = (d: number) => dateAt({ day: d, minute: 0 }).getDay()
+    let on: boolean[] = []
+    when('平常的一週，從任何一天開始排', () => { on = has(20, plain).plan })
+    then('都是同樣的四晚：週一、三、五、六', () => {
+      expect(on.filter(Boolean).length).toBe(4)
+      for (let from = 20; from < 27; from++) { const x = has(from, plain); for (const k of ['plan', 'auto'] as const) expect(x[k].flatMap((y, i) => (y ? [date(from + i)] : [])).sort()).toEqual([1, 3, 5, 6]) }
+    })
+    and('一週接一週，沒有連著兩晚沒有倉儲', () => { const two = [...on, ...on]; for (let i = 1; i < two.length; i++) expect(two[i] || two[i - 1]).toBe(true) })
+    but(`估到 ${MID_AT} 位以上的晚上，哪一天都有`, () => { for (let d = 20; d < 27; d++) expect(crewOn(d, MID_AT).some((n) => n.role === 'stock')).toBe(true) })
+    and('第一次開店，飲料櫃是空的，一定有', () => {
+      for (let from = 20; from < 27; from++) { const x = has(from, plain, []); expect(x.auto[0]).toBe(true) }
+    })
+    and('颱風夜客人很少，不叫', () => { for (let d = 20; d < 27; d++) expect(crewOn(d, STOCK_AT - 1).some((n) => n.role === 'stock')).toBe(false) })
+  })
   scenario('自動經營同一天再排一次，什麼都不改', ({ then, and }) => {
     const again = (some: Hand[]) => {
       const mine = Object.fromEntries(some.map((h) => [h.id, { fatigue: 0 }])) as Record<string, Rota>, sky = (d: number) => skies[d - 20] ?? 'clear'
@@ -183,7 +205,7 @@ feature('照人潮排七天', () => {
     given('今晚 s4 排整晚，其他人都休', () => { mine = Object.fromEntries(hands.map((h) => [h.id, { fatigue: 0, week: wk(h.id === 's4' ? 'all' : 'off') }])) })
     when('營業中按「照人潮排七天」', () => { after = weekPlanned(mine, hands, [], 20, fine, { open: true }) })
     then('今晚還是只有 s4', () => expect(hands.filter((h) => dutyOf(after[h.id], 20) !== 'off').map((h) => h.id)).toEqual(['s4']))
-    and('明晚排了一整組人', () => expect(hands.filter((h) => dutyOf(after[h.id], 21) !== 'off').length).toBeGreaterThanOrEqual(crewFor(FIRST.guests).length))
+    and('明晚排了一整組人', () => expect(hands.filter((h) => dutyOf(after[h.id], 21) !== 'off').length).toBeGreaterThanOrEqual(crewOn(21, FIRST.guests).length))
   })
   scenario('今晚的班抄到整週', ({ given, then }) => {
     let after: Record<string, Rota> = {}

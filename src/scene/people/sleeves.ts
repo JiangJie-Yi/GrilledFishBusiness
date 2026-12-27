@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { aimSleeve, capShare, newAim, SLEEVE, type BodyRound } from '@/game/staff/armReach'
+import { aimSleeve, capShare, elbowOf, newAim, newElbow, SLEEVE, type BodyRound } from '@/game/staff/armReach'
 
 /*
  * (items 1692, 1699, 1700, 1706: the owner's; item 1729, the owner's 「其他角色也跟老闆一樣長出肩膀，就照老闆的版型去做」: every figure's) the
@@ -21,7 +21,7 @@ export const SLEEVE_ARM = { T: [0.21, 0.475, 0] as const, W: [0.31, 0.322, 0.05]
 type ArmSpec = { side: number; T: number[]; W: number[]; Wh: number[]; a: number[]; q0: number[]; hand: string; rest: number[]; up: boolean; body: number[] }
 /** what a sleeve's part has found (its hand's part), when it was last turned, the wrist it turned toward then, and whether it had settled
  * there (nothing to do again while the wrist stays put) */
-type ArmState = { hand: THREE.Object3D | null; t: number; w: [number, number, number]; still: boolean; far: number; cuff: THREE.Object3D | null }
+type ArmState = { hand: THREE.Object3D | null; t: number; w: [number, number, number]; still: boolean; far: number; bend: number; cuff: THREE.Object3D | null }
 
 /**
  * (item 1851, the owner's shot of a cat being stroked by a hand with no arm to it) A hand reached far out to something (a cat on the ground) has its
@@ -33,11 +33,16 @@ type ArmState = { hand: THREE.Object3D | null; t: number; w: [number, number, nu
 const CUFF_IN = -0.045, SLIM = 0.75
 export const PHONE_CUFF = -0.027
 export const CUFF_PART = (arm: string) => `${arm}Cuff`
-export const reachArm = (hand: THREE.Object3D | null | undefined, k: number, inn?: number) => { if (hand) { hand.userData.armOut = k; hand.userData.armIn = inn } }
+/** (item 1953: `elbow`, bent there: that much of its way off the straight line, out to its side (`out`) and up, armReach's elbowOf; left out, straight. The sleeve's own two
+ * parts are its halves: its puffed ring, RING down it, the elbow, its cuff at the wrist) */
+export const reachArm = (hand: THREE.Object3D | null | undefined, k: number, inn?: number, elbow = 0, out = 0.55) => {
+  if (hand) { hand.userData.armOut = k; hand.userData.armIn = inn; hand.userData.armBend = elbow; hand.userData.armSide = out }
+}
+const RING = 0.05
 
 const W_AT = new THREE.Vector3(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), A = new THREE.Vector3(), D = new THREE.Vector3()
-const Q = new THREE.Quaternion(), Q0 = new THREE.Quaternion()
-const AIM = newAim()
+const Q = new THREE.Quaternion(), Q0 = new THREE.Quaternion(), Q2 = new THREE.Quaternion()
+const AIM = newAim(), ELBOW = newElbow(), FORE = new THREE.Vector3(), CUFF_AT = new THREE.Vector3(), CUFF_SCALE = new THREE.Vector3()
 
 /** the sleeve's hang as made (unit, its part's own -y down it) and its rest turn, in the figure's frame */
 export function armOf(side: number) {
@@ -60,7 +65,7 @@ export class ArmBone extends THREE.Group {
 function solveArm(o: ArmBone) {
   const spec = o.userData.arm as ArmSpec | undefined, p = o.parent
   if (!spec || !p) return
-  const st = (o.arm ??= { hand: (spec.up ? p.parent : p)?.getObjectByName(spec.hand) ?? null, t: -1, w: [NaN, 0, 0], still: false, far: 0, cuff: o.children.find((c) => c.name === CUFF_PART(o.name)) ?? null })
+  const st = (o.arm ??= { hand: (spec.up ? p.parent : p)?.getObjectByName(spec.hand) ?? null, t: -1, w: [NaN, 0, 0], still: false, far: 0, bend: 0, cuff: o.children.find((c) => c.name === CUFF_PART(o.name)) ?? null })
   const hand = st.hand
   if (!hand) return
   // (the wrist: its rest's carried as the hand is carried now, in the sleeve's parent's frame; the hand put away (scaled to nothing): the
@@ -73,8 +78,10 @@ function solveArm(o: ArmBone) {
   const moved = Math.abs(W_AT.x - st.w[0]) + Math.abs(W_AT.y - st.w[1]) + Math.abs(W_AT.z - st.w[2]) > 1e-6
   const now = performance.now() / 1000, first = st.t < 0, dt = first ? 1 : Math.min(0.1, now - st.t)
   st.t = now
-  const far = Math.min(1, Math.max(0, (hand.userData.armOut as number | undefined) ?? 0)), farMoved = Math.abs(far - st.far) > 1e-4
+  const far = Math.min(1, Math.max(0, (hand.userData.armOut as number | undefined) ?? 0)), bend = far * ((hand.userData.armBend as number | undefined) ?? 0)
+  const farMoved = Math.abs(far - st.far) > 1e-4 || Math.abs(bend - st.bend) > 1e-4
   st.far = far
+  st.bend = bend
   if (!moved && !farMoved && st.still) return
   st.w[0] = W_AT.x; st.w[1] = W_AT.y; st.w[2] = W_AT.z
   const [tx, ty, tz] = spec.T, [ax, ay, az] = spec.a
@@ -82,11 +89,22 @@ function solveArm(o: ArmBone) {
   A.fromArray(spec.a)
   Q0.fromArray(spec.q0)
   D.set(AIM.x, AIM.y, AIM.z)
-  let long = 1
+  let long = 1, bent = false
   if (far > 0) {
     // (item 1851: straight out to the wrist, its cuff on it)
-    const gone = Math.hypot(W_AT.x - tx, W_AT.y - ty, W_AT.z - tz)
-    if (gone > 1e-4) { A.set((W_AT.x - tx) / gone, (W_AT.y - ty) / gone, (W_AT.z - tz) / gone); D.lerp(A, far).normalize(); long = 1 + far * Math.max(0, (gone + ((hand.userData.armIn as number | undefined) ?? CUFF_IN)) / SLEEVE_ARM.len - 1) }
+    const gone = Math.hypot(W_AT.x - tx, W_AT.y - ty, W_AT.z - tz), to = gone + ((hand.userData.armIn as number | undefined) ?? CUFF_IN)
+    if (gone > 1e-4) {
+      A.set((W_AT.x - tx) / gone, (W_AT.y - ty) / gone, (W_AT.z - tz) / gone)
+      if (bend > 1e-3 && to > SLEEVE_ARM.len) {
+        // (item 1953: by its elbow: the ring there, the cuff on at the wrist by itself, below)
+        const e = elbowOf(A.x, A.y, A.z, to, bend, spec.side, (hand.userData.armSide as number | undefined) ?? 0.55, RING / (SLEEVE_ARM.len - RING), ELBOW)
+        FORE.set(e.fx, e.fy, e.fz).lerp(D, 1 - far).normalize()
+        CUFF_AT.copy(D).multiplyScalar(SLEEVE_ARM.len).lerp(A.multiplyScalar(to), far)
+        D.lerp(A.set(e.ex, e.ey, e.ez).multiplyScalar(1 / e.upper), far).normalize()
+        long = 1 + far * Math.max(0, e.upper / RING - 1)
+        bent = true
+      } else { D.lerp(A, far).normalize(); long = 1 + far * Math.max(0, to / SLEEVE_ARM.len - 1) }
+    }
     A.fromArray(spec.a)
   }
   Q.setFromUnitVectors(A, D).multiply(Q0)
@@ -100,7 +118,16 @@ function solveArm(o: ArmBone) {
   const slim = Math.max(SLIM, 1 - 0.35 * (long - 1))
   o.scale.set(slim, long, slim)
   // (its cuff put at its end whole: none of its length drawn out)
-  if (st.cuff) { st.cuff.position.set(0, (SLEEVE_ARM.len * (1 - long)) / long, 0); st.cuff.scale.set(1, 1 / long, 1) }
+  // (item 1953: bent, its end at the wrist the way the forearm goes, whichever way the upper arm's turned and however long)
+  if (st.cuff) {
+    st.cuff.matrixAutoUpdate = !bent
+    if (bent) {
+      Q2.setFromUnitVectors(A, FORE).multiply(Q0)
+      M.compose(o.position, o.quaternion, o.scale).invert()
+      M2.compose(CUFF_AT.addScaledVector(FORE, -SLEEVE_ARM.len).add(o.position), Q2, CUFF_SCALE.set(slim, 1, slim))
+      st.cuff.matrix.multiplyMatrices(M, M2)
+    } else { st.cuff.position.set(0, (SLEEVE_ARM.len * (1 - long)) / long, 0); st.cuff.scale.set(1, 1 / long, 1) }
+  }
   if (import.meta.env?.DEV) o.userData.reach = [AIM.turn, AIM.pushed, AIM.deep]
 }
 

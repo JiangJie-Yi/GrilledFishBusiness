@@ -256,8 +256,8 @@ export function TillBellLive({ tip, onRing }: { tip: Record<string, unknown>; on
   )
 }
 
-/** a drawer's runners: a soft wooden rumble as it's pulled or pushed, and the knock as it comes home (the bar's drawers make it too) */
-export function slide(closing: boolean) {
+/** a drawer's runners: a soft wooden rumble as it's pulled or pushed, and the knock as it comes home (the bar's drawers make it too; `loud`, a customer's own softer than the player's) */
+export function slide(closing: boolean, loud = 1) {
   try {
     audio ??= sharedAudio()
     const t = audio.currentTime
@@ -272,7 +272,7 @@ export function slide(closing: boolean) {
     n.buffer = buf
     f.type = 'lowpass'
     f.frequency.value = 900
-    g.gain.value = 0.09
+    g.gain.value = 0.09 * loud
     n.connect(f).connect(g).connect(audio.destination)
     n.start(t)
     if (closing) {
@@ -280,7 +280,7 @@ export function slide(closing: boolean) {
       o.type = 'sine'
       o.frequency.setValueAtTime(160, t + len)
       o.frequency.exponentialRampToValueAtTime(70, t + len + 0.08)
-      v.gain.setValueAtTime(0.12, t + len)
+      v.gain.setValueAtTime(0.12 * loud, t + len)
       v.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.12)
       o.connect(v).connect(audio.destination)
       o.start(t + len)

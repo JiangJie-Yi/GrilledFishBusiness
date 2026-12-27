@@ -90,6 +90,46 @@ feature('袖子抽長到手腕的時候，明暗不變淡（第 1951 項）', ()
     and('畫人物的程式用的就是這個算法', () => { expect(SKIN_NORMAL).toContain('cross( skinMatrix[ 1 ].xyz, skinMatrix[ 2 ].xyz )'); expect(SKIN_NORMAL).not.toContain('vec4( objectNormal, 0.0 )') })
   })
 
+  scenario('手伸過櫃檯付錢，手肘是彎的，不是一根直直的管子（第 1953 項）', ({ given, when, then, and }) => {
+    /** 袖子最寬的那一圈（手肘）與袖口（手腕），在人物身上的位置 */
+    const RING = 0.05, at = (o: THREE.Object3D, d: number) => new THREE.Vector3(0, -d, 0).applyMatrix4(o.matrixWorld)
+    given('客人的手伸到櫃檯上的零錢盤：比肩膀高、在前面', (w) => {
+      const f = (w.f = staff())
+      f.hands.L.position.set(-0.05, 0.86, 0.42)
+      reachArm(f.hands.L, 1, undefined, 0.18, 0.55)
+    })
+    when('袖子跟著手伸出去', (w) => {
+      const f = w.f as ReturnType<typeof staff>, arm = f.arms[0]
+      f.root.updateMatrixWorld(true)
+      w.shoulder = new THREE.Vector3().setFromMatrixPosition(arm.matrixWorld); w.elbow = at(arm, RING); w.cuff = at(arm.children[0], SLEEVE_ARM.len)
+      w.wrist = new THREE.Vector3(-0.05, 0.86 + 0.062, 0.42)
+    })
+    then('手肘在肩膀到手腕那條直線的外側偏上，離開大約兩成', (w) => {
+      const s = w.shoulder as THREE.Vector3, e = w.elbow as THREE.Vector3, c = w.cuff as THREE.Vector3
+      const u = c.clone().sub(s), d = u.length(), off = e.clone().sub(s).addScaledVector(u.normalize(), -e.clone().sub(s).dot(u))
+      expect(off.length() / d).toBeCloseTo(0.18, 2)
+      expect(off.x).toBeLessThan(0)
+      expect(off.y).toBeGreaterThan(0)
+    })
+    and('袖口還是接在手腕上，手臂的長度沒有因為彎而多多少', (w) => {
+      const s = w.shoulder as THREE.Vector3, e = w.elbow as THREE.Vector3, c = w.cuff as THREE.Vector3
+      expect(c.distanceTo(w.wrist as THREE.Vector3)).toBeCloseTo(0.045, 3)
+      expect((s.distanceTo(e) + e.distanceTo(c)) / s.distanceTo(c)).toBeLessThan(1.09)
+    })
+    and('上臂與前臂的長短跟袖子本來的一樣，布不會一段鬆一段緊', (w) => {
+      const s = w.shoulder as THREE.Vector3, e = w.elbow as THREE.Vector3, c = w.cuff as THREE.Vector3
+      expect(s.distanceTo(e) / e.distanceTo(c)).toBeCloseTo(RING / (SLEEVE_ARM.len - RING), 2)
+    })
+    and('手收回來，袖口回到袖子的尾端，跟沒伸過一樣', (w) => {
+      const f = w.f as ReturnType<typeof staff>, arm = f.arms[0]
+      reachArm(f.hands.L, 0)
+      f.hands.L.position.fromArray(REST.L)
+      for (let i = 0; i < 400; i++) f.root.updateMatrixWorld(true)
+      expect(arm.scale.y).toBe(1)
+      expect(at(arm.children[0], SLEEVE_ARM.len).distanceTo(at(arm, SLEEVE_ARM.len))).toBeLessThan(1e-6)
+    })
+  })
+
   scenario('格子襯衫的袖子抽長，格子還是原來的大小，不會拉成長條', ({ given, when, then, and }) => {
     given('袖子平常的長度', (w) => { w.len = SLEEVE_ARM.len })
     when('抽到三倍半長，一公釐一公釐往下量布在圖上的位置', (w) => { w.at = Array.from({ length: Math.round((w.len as number) * 3.5 * 1000) }, (_, i) => clothAt(i / 1000)) })

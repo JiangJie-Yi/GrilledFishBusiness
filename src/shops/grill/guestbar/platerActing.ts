@@ -18,6 +18,7 @@ import { holdsLid } from '@/shops/grill/kitchen/counterStore'
 import type { Cookware } from '@/data/kitchenDishes'
 import { SHAPE_EACH } from '@/game/kitchen/rice'
 import { prepSeconds } from '@/game/kitchen/station'
+import { passClash, passFree, passWide } from '@/game/service/passSpots'
 import { lowToBring, platesToBring } from '@/game/service/plates'
 import { PLATE_DIMS, plateHides, type PlateKind } from '@/game/service/plateSize'
 import { stackHeights, stackOf } from '@/game/service/plateKinds'
@@ -48,7 +49,6 @@ export type PlaterShop = {
   stackAt: THREE.Vector3
   pass: (row: number, out: THREE.Vector3) => THREE.Vector3
   free: (row: number) => boolean
-  rows: number
   lies: (seat: number) => number
   stack: THREE.Object3D | null
   ball: THREE.Object3D | null
@@ -181,9 +181,9 @@ export function platerRow(guest: number): number {
   for (let i = 0; i < portions; i++) if (PORTIONS[i].guest === guest && PORTIONS[i].k >= 1) return PORTIONS[i].row
   return -1
 }
-/** whether one of his is on its way down onto that row of it (nobody else's bowls to be set there) */
+/** whether one of his is on its way down onto that spot of it, or in the way there (nobody else's bowls to be set there) */
 export function platerHas(row: number): boolean {
-  for (let i = 0; i < portions; i++) if (PORTIONS[i].on && PORTIONS[i].row === row) return true
+  for (let i = 0; i < portions; i++) if (PORTIONS[i].on && passClash(PORTIONS[i].row, row)) return true
   return false
 }
 
@@ -279,7 +279,7 @@ function offIt(p: Portion, ware: Cookware, side: 1 | -1, out: THREE.Vector3) {
   const x = one ? -side * (Math.max(PALM, 0.86 * w) * (1 - e) + (w + 0.04) * e) : 0
   out.set(p.at.x + x, p.at.y - 0.058 + (PALM + 0.058) * e, p.at.z + (one ? -0.005 - 0.015 * e : -0.01 - (w + 0.02) * e))
 }
-/** stood at the counter, down on it: each in a row of its own as there's one free, the one in his right hand first */
+/** stood at the counter, down on it: each at a spot of its own as there's one free, the one in his right hand first */
 function setting(pl: PlaterRun, j: PlaterJob, ware: Cookware, dt: number, shop: PlaterShop) {
   const top = shop.pass(0, F).applyMatrix4(OF_BAR).y
   held(top + CLEAR, 1)
@@ -290,12 +290,8 @@ function setting(pl: PlaterRun, j: PlaterJob, ware: Cookware, dt: number, shop: 
     // (the one on his arm taken in his right hand once that's free)
     if (p.hand === 2 && !right && !(PORTIONS[0].on && PORTIONS[0].hand === 0)) { p.hand = 0; p.had = 0 }
     p.had += dt
-    if (p.row < 0 && p.had > SHIFT_S && last > DISH_NEXT_S / DISH_DOWN_S) for (let r = 0; r < shop.rows; r++) {
-      if (!shop.free(r)) continue
-      let mine = false
-      for (let k = 0; k < portions; k++) if (PORTIONS[k] !== p && PORTIONS[k].on && PORTIONS[k].row === r) mine = true
-      if (!mine) { p.row = r; break }
-    }
+    // (item 1965: a round plate beside another in a row, the omurice's oval the whole of one)
+    if (p.row < 0 && p.had > SHIFT_S && last > DISH_NEXT_S / DISH_DOWN_S) p.row = passFree(passWide(j.id), (r) => shop.free(r) && !platerHas(r))
     if (p.row >= 0) {
       p.k = Math.min(1, p.k + dt / DISH_DOWN_S)
       const e = soft(p.k)

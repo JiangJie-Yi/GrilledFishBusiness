@@ -20,4 +20,4 @@ export const ownEyes = () => VIEW_NOW.id === 'boss' && OWNER_VIEW.eyes
 /** and whether his head's folded away: then, and with the camera inside it */
 export const headAway = () => VIEW_NOW.id === 'boss' && (OWNER_VIEW.eyes || OWNER_VIEW.near)
 /** the owner's figures in the room upstairs (rooms/DormRoom's groups, one of them shown while he's up there) */
-export const OWNER_UPSTAIRS = ['owner-safe', 'owner-bath', 'owner-upstairs', 'owner-alone-upstairs'] as const
+export const OWNER_UPSTAIRS = ['owner-safe', 'owner-visit', 'owner-bath', 'owner-upstairs', 'owner-alone-upstairs'] as const

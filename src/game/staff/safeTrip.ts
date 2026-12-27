@@ -104,9 +104,13 @@ export type Watch = 'away' | 'asleep' | 'awake'
 /** one living in as the clock and the shop have them: up there (`here`), or on their way up from the shop (`coming`, walking out to the
  * staff's door); `minute` the clock's minute of the day, `now` the clock's minutes from day 0; their bath tonight (game/dormBath's turn); how
  * long since they set foot on the stair coming up (s; null: up since before); `walk` the room's metres from the stair's head to their place */
-export type LodgerNow = { here: boolean; coming?: boolean; minute: number; now: number; bath: { from: number; to: number } | null; upFor: number | null; walk?: number }
+export type LodgerNow = { here: boolean; coming?: boolean; minute: number; now: number; bath: { from: number; to: number } | null; upFor: number | null; walk?: number
+  /** (item 1960) when the light up there went out, all of them to bed at once (game/staff/dormLife's lightOutAt): null, not yet known; unset, each to bed on their own */
+  light?: number | null }
 /** lain down so long (the clock's minutes) before they're asleep, their eyes shut */
 export const SAFE_SETTLE_M = 3
+/** (item 1960) from the light going out to the last of them lying down: what they had put by, their futons laid (the clock's minutes) */
+export const SAFE_ABED_M = 14
 /** up the stair, across to their place and settled onto it, and a little more (s: game/dormLife's beats) */
 const upLength = (walk: number) => CLIMB_S + Math.max(0.01, walk) / WALK_MPS + SETTLE_S + 2
 export function lodgerWatch(l: LodgerNow): Watch {
@@ -119,6 +123,9 @@ export function lodgerWatch(l: LodgerNow): Watch {
   // (to bed as the clock came to SLEEP_FROM, or once back from their bath, then a moment to fall asleep)
   let lay = l.now - (m - SLEEP_FROM)
   if (l.bath && l.bath.to + walk / WALK_MPS + SETTLE_S > lay) lay = l.bath.to + walk / WALK_MPS + SETTLE_S
+  // (item 1960: not before the light's out, and they've all got to bed by it)
+  if (l.light === null) return 'awake'
+  if (l.light !== undefined) lay = Math.max(lay, l.light + SAFE_ABED_M)
   return l.now < lay + SAFE_SETTLE_M ? 'awake' : 'asleep'
 }
 /** none of them awake up there, or coming */
