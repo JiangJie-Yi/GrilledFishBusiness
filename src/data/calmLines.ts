@@ -33,9 +33,9 @@ export const CALM_STAFF: Record<'greet' | 'sorry' | 'drink', Pool> = {
     en: ['Your order is on its way, just a moment!', "Thanks for waiting, it won't be long!"],
   },
   sorry: {
-    zh: ['真的很抱歉讓您久等了！', '不好意思讓您久等，我馬上去廚房催！'],
-    ja: ['大変お待たせして申し訳ありません！', 'お待たせしてすみません、厨房を急がせます！'],
-    en: ["I'm so sorry for the wait!", "Sorry to keep you waiting, I'll hurry the kitchen along!"],
+    zh: ['真的很抱歉讓您久等了！', '不好意思讓您久等了，您點的廚房正在趕！'],
+    ja: ['大変お待たせして申し訳ありません！', 'お待たせしてすみません、ただいま厨房で急いでおります！'],
+    en: ["I'm so sorry for the wait!", "Sorry to keep you waiting, the kitchen's hurrying it along!"],
   },
   drink: {
     zh: ['小朋友，等很久了吧？冰箱的飲料自己挑一瓶，店裡請你！', '小朋友乖，去冰箱拿一瓶你喜歡的，不用錢喔！'],

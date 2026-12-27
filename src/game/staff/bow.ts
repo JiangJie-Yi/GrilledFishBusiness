@@ -17,8 +17,8 @@ export const BOW_LEN = BOW_TAKEN + BOW.up + BOW.after
 const ease = (k: number) => { const c = Math.min(1, Math.max(0, k)); return c * c * (3 - 2 * c) }
 /** how far over `t` seconds in */
 export const bowAt = (t: number) => (t <= BOW.from || t >= BOW_TAKEN + BOW.up ? 0 : t < BOW_TAKEN ? ease((t - BOW.from) / BOW.down) : 1 - ease((t - BOW_TAKEN) / BOW.up))
-/** their face at it: sorry as they say so, their eyes shut while they're down */
-export const bowFace = (t: number) => (bowAt(t) > 0.5 ? 'blink' as const : t < BOW_TAKEN + BOW.up ? 'sad' as const : 'idle' as const)
+/** their face at it: abashed as they say so, their eyes down (faceSheet's 'shy', the mouth going with the words; its 'sad' has tears), shut while they're bent over */
+export const bowFace = (t: number) => (bowAt(t) > 0.5 ? 'blink' as const : t < BOW_TAKEN + BOW.up ? 'shy' as const : 'idle' as const)
 /** how far the hands are together before them */
 export const claspAt = (t: number) => (t <= 0 || t >= BOW_LEN ? 0 : Math.min(ease(t / BOW.clasp), ease((BOW_LEN - t) / BOW.after)))
 /** where each hand is, together low before them (their own frame: x by its side, y up, z before them; the staff's figure's units, as scold's HANG_HANDS): on the front of the thighs,
