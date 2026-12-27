@@ -1,24 +1,32 @@
-import { memo, useMemo, useRef, type RefObject } from 'react'
+import { memo, useEffect, useMemo, useRef, type RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useCarriedFrame } from '@/shops/grill/guestbar/carried'
 import { AT_PAN, DISH_OUT, eggSpread, IN_PAN, landedBy, LIT, potFill, rollAlong, rolledUp } from '@/game/staff/platerActs'
-import { BASKET, basketLeft, basketNow, basketPlace, foodIn, ontoRack, PAN_TURN, panPlace, panSize, PANS, pansLeft, pansNow, PLACES, RACK_AT } from './stoveMoves'
+import { TIPPED } from '@/game/staff/prepWork'
+import { BASKET, basketHung, basketLeft, basketNow, basketPlace, foodIn, friedAt, PAN_TURN, panPlace, panSize, PANS, pansLeft, pansNow, PLACES } from './stoveMoves'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { inkModel } from '@/scene/render/inkHull'
-import { mergeByMaterial, plainColours } from '@/scene/render/StaticBatch'
+import { inkModel, inkTogether } from '@/scene/render/inkHull'
+import { homeCopy, mergeByMaterial, plainColours } from '@/scene/render/StaticBatch'
+import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { Steam } from '@/scene/effects/Steam'
-import { stepOf } from '@/game/kitchen/station'
+import { keep } from '@/game/system/hotKeep'
+import { getClock } from '@/ui/kit/clockStore'
+import { OIL_READY } from '@/game/kitchen/gas'
+import { finishS, stepOf } from '@/game/kitchen/station'
 import { ALONG, cookingAt, GRILL_OFFSET, KITCHEN_DROP, LAY, nameOver, WORK_TOP } from '@/shops/grill/bar'
 import { sizzleSound } from '@/shops/grill/sounds/chewSound'
+import { asPainted } from '@/shops/grill/roasting/foodLook'
+import { oilWork } from './fryerOil'
+import { GAS } from './gasState'
 import { useStoveFood, type Stacked } from './stoveFood'
 import { DISH_SCALE, SERVED_FOOD, courseNow, gonOf } from './dishEaten'
 import { LEFT } from '@/game/guests/meal'
 
 /**
  * The work counter's gas stove (item 461, the owner's, 2026-11-21: 「這邊要細修，電鍋往左移，右邊加一個瓦斯爐灶，用平底鍋來煎料。」;
- * blender/gasstove.py): a one-burner cassette stove right of the rice cooker (moved left up to the miso pot for it), its frying pan on it,
- * the square tamagoyaki pan hung on the rice-ball shelf's left post beside it. Its flame and its knob the game's (STOVE.on), the blue
+ * blender/gasstove.py): a one-burner stainless hob let into the counter right of the rice cooker (moved left up to the miso pot for it), on the shop's
+ * gas (item 1970: a cassette stove with its own can it was till then), its frying pan on it, the square tamagoyaki pan hung on the rice-ball shelf's left post beside it. Its flame and its knob the game's (STOVE.on), the blue
  * flames flickering while it's lit; in the scene from the first (its programs made at loading), the flames shrunk to nothing when it's off.
  * While the third cook makes a dish at it (bar.ts's KITCHEN.cooking): the burner lit, the beaten egg poured into the frying pan and spread
  * (the omurice's, the egg-drop soup's), or the square pan taken down onto the burner for a tamagoyaki, rolled up there layer by layer; a
@@ -30,8 +38,8 @@ useGLTF.preload(URL)
 
 /** where it stands on the counter (Decor's frame: along the counter (LAY), across it (ALONG)), how big (its model's metres to the bar's
  * units; a little under the cooker's 1.45: the counter's room between the cooker's rice bowl and the rice-ball things is 0.32); let into
- * the counter since item 513 (the owner's 「瓦斯爐與油炸的爐是鑲嵌在料理臺的」): its body down a hole in the top, cut by these numbers
- * (blender/warmer.py's STOVE_HOLE), its top plate 1.2 cm over the counter (blender/gasstove.py's SINK) */
+ * the counter since item 513 (the owner's 「瓦斯爐與油炸的爐是鑲嵌在料理臺的」): down a hole in the top, cut by these numbers
+ * (blender/warmer.py's STOVE_HOLE), its rim over the hole's edge */
 export const STOVE_AT = { along: 4.435, lay: -0.0835 }
 export const STOVE_SCALE = 0.95
 /** the counter's top (blender/warmer.py's H, bar.ts's WORK_TOP, as the cooker stands on it), and the kitchen's floor under it (item 1085:
@@ -55,11 +63,13 @@ const STAND_ALONG = 3.816 - 0.47
 export const STOVE = { on: false, flame: 0 }
 /** (his hand on what's placed: guestbar/platerActing's own to reckon) */
 const HAND = new THREE.Vector3()
+/** (out of the fryer's thermometer, toward him) */
+const TO_HIM = new THREE.Vector3(0, 0, 1), TURN = new THREE.Quaternion()
 
-const SAYS = nameOver('【廚具】卡式瓦斯爐', '煎玉子燒與蛋包飯的蛋皮、煮蛋花湯')
+const SAYS = nameOver('【廚具】瓦斯爐', '煎玉子燒與蛋包飯的蛋皮、煮蛋花湯')
 
-/** a model's materials made the shop's toon (those lit from within kept so), each once */
-function toToon(r: THREE.Object3D, lit: (name: string) => THREE.Material | null) {
+/** a model's materials made the shop's toon (those lit from within, and polished metal, `lit`'s own), each once */
+function toToon(r: THREE.Object3D, lit: (src: THREE.MeshStandardMaterial) => THREE.Material | null) {
   const made = new Map<THREE.Material, THREE.Material>()
   r.traverse((o) => {
     const m = o as THREE.Mesh
@@ -67,13 +77,27 @@ function toToon(r: THREE.Object3D, lit: (name: string) => THREE.Material | null)
     const src = m.material as THREE.MeshStandardMaterial
     let t = made.get(src)
     if (!t) {
-      t = lit(src.name) ?? new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null })
+      t = lit(src) ?? new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null })
       t.name = src.name
       made.set(src, t)
     }
     m.material = t
     m.receiveShadow = true
   })
+}
+/** (item 1970) a gas flame's picture (blender/gaspic.py's), lit from within: round its burner over and over, nothing past its tips */
+export function flameOf(src: THREE.MeshStandardMaterial) {
+  const map = src.map!.clone()
+  map.wrapS = THREE.RepeatWrapping
+  map.wrapT = THREE.ClampToEdgeWrapping
+  map.needsUpdate = true
+  return new THREE.MeshBasicMaterial({ map, transparent: true, side: THREE.DoubleSide, depthWrite: false })
+}
+/** ... and the kitchen's brushed stainless, the studio's lights in it (grey under them: a sheet of it any lighter was white enamel in the room's light) */
+export function steelOf(src: THREE.MeshStandardMaterial) {
+  const g = new THREE.MeshStandardMaterial({ map: src.map, color: '#b9bdc2', metalness: 0.88, roughness: 0.3, envMapIntensity: 0.68 })
+  reflectStudio(g)
+  return g
 }
 /** a marker the cooks go by (GuestBar3D's inBar, markOf), named, at a point of its parent's */
 const marker = (name: string, x: number, y: number, z: number) => {
@@ -84,13 +108,14 @@ const marker = (name: string, x: number, y: number, z: number) => {
 }
 
 export const GasStove = memo(function GasStove() {
+  useStudio()
   const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
   const food = useStoveFood()
   const parts = useMemo(() => {
     const r = (gltf.scene.getObjectByName('GasStoveRoot') ?? gltf.scene).clone(true)
     r.position.set(0, 0, 0)
-    // (the flames lit from within, seen from either side; the rest the shop's toon)
-    toToon(r, (n) => (n === 'StoveFlame' ? new THREE.MeshBasicMaterial({ color: '#6aa8ff', transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }) : null))
+    // (the flames lit from within, seen from either side, their picture round and round the burner; the hob brushed steel (item 1970); the rest the shop's toon)
+    toToon(r, (src) => (src.name === 'StoveFlame' ? flameOf(src) : src.name === 'HobMetal' ? steelOf(src) : null))
     r.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.castShadow = (m.material as THREE.Material).name !== 'StoveFlame' })
     const flame = r.getObjectByName('StoveFlame0')!, knob = r.getObjectByName('StoveKnob0')!
     const fry = r.getObjectByName('FryPan')!, egg = r.getObjectByName('EggPan')!, pot = r.getObjectByName('SoupPot')!
@@ -236,79 +261,133 @@ export const GasStove = memo(function GasStove() {
 /**
  * The frying station (item 469, the owner's, 2026-11-21: 「料理台在增加油炸台，可以炸薯條、天婦羅」; blender/fryer.py): on the work counter
  * beside the stove (item 494, the owner's 「做飯糰的區域減少至二分之一」, an arrow from the fryer over to the stove: the rice balls' place
- * halved, the hot work together; it stood on a stainless table of its own past the counter's right end), the tabletop fryer (its oil well,
- * its basket hung on its back rim, its control box with the knob and the lamp) and the draining tray with its rack at its right. While
- * the third cook fries (bar.ts's KITCHEN.cooking): the basket let down into the oil, the oil trembling and bubbling, a sizzle as it goes
- * in and the bubbling heard after; lifted out at the end, what's fried set on the rack to drain.
+ * halved, the hot work together; it stood on a stainless table of its own past the counter's right end), let into its top (item 513). Made anew for item 1971 (the owner's
+ * 「油炸台模型看起來太陽春簡陋，請重新做過。」): a shop's gas fryer, its oil in a deep tank, its panel before it (the thermostat's knob, the thermometer, a window on the
+ * burner, its lamps, the drain cock), its flue behind with two baskets hung on the bar across it, a draining tray with its rack at its right. While the third cook fries (bar.ts's
+ * KITCHEN.cooking): a basket off the bar and down into the oil, the oil boiling round it, a sizzle as it goes in and the bubbling heard after; lifted out at the end, shaken, hung up
+ * to drip, and what's fried turned out onto the rack.
  */
 const FRYER_URL = import.meta.env.BASE_URL + 'models/fryer.glb'
 useGLTF.preload(FRYER_URL)
-/** where it stands: the fryer's middle, on the counter 4 cm right of the stove's right side (the stove 0.34 across at its 0.95, the fryer
- * 0.3 at its 1.1), its draining tray past it to its right; 4 cm forward of the counter's middle (item 494); let into the counter there,
- * its body down a hole in the top (item 513: blender/fryer.py's SINK, blender/warmer.py's FRYER_HOLE, which is cut by these numbers) */
+/** where it stands: the hole in the counter's top it's let down (item 513: blender/warmer.py's FRYER_HOLE, which is cut by these numbers): its middle 4 cm forward of the
+ * counter's (item 494), right of the stove; its draining tray past it to its right */
 export const FRYER_AT = { along: 4.26, lay: STOVE_AT.lay + 0.17 * STOVE_SCALE + 0.04 + 0.15 * 1.1 }
 export const FRYER_SCALE = 1.1
-/** the fryer's state, the game's: frying (the basket down, the oil bubbling) */
-export const FRYER = { on: false, down: 0 }
+/** the fryer's state, the game's: frying (a basket down, the oil bubbling); how many basketfuls the oil's had in it since it was fresh */
+export const FRYER = keep(import.meta.hot, 'FRYER', { on: false, down: 0, fried: 0, day: -1 })
+/** the oil's colour, fresh and by the end of a busy evening (so many basketfuls) */
+const OIL_FRESH = new THREE.Color('#dc9f33'), OIL_USED = new THREE.Color('#6e3f14'), OIL_LASTS = 16
+/** what's in a basket before it's fried: how much paler (its picture's colours are as it's done) */
+const RAW: Record<'Fries' | 'Tempura', THREE.Color> = { Fries: new THREE.Color(1.05, 1.3, 2.1), Tempura: new THREE.Color(1.12, 1.3, 1.75) }, DONE = new THREE.Color(1, 1, 1)
+/** the thermometer's needle: straight up at so many degrees, a degree a degree (blender/fryer.py's p_dial) */
+const NEEDLE_UP = 120
 
-const FRYER_SAYS = nameOver('【廚具】油炸台', '炸薯條、天婦羅；炸好放上旁邊的瀝油架瀝油')
+const FRYER_SAYS = nameOver('【廚具】瓦斯油炸機', '左籃薯條、右籃天婦羅，炸好掛起來滴油')
 
 export const Fryer = memo(function Fryer() {
+  useStudio()
   const gltf = useGLTF(FRYER_URL) as unknown as { scene: THREE.Group }
   const food = useStoveFood()
   const parts = useMemo(() => {
     const r = (gltf.scene.getObjectByName('FryerRoot') ?? gltf.scene).clone(true)
     r.position.set(0, 0, 0)
-    // (the lamp lit from within; the rest the shop's toon)
-    toToon(r, (n) => (n === 'FryerLamp' ? new THREE.MeshBasicMaterial({ color: '#ff6a46' }) : null))
-    r.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.castShadow = !/FryerOil|FryerLamp/.test((m.material as THREE.Material).name) })
-    const basket = r.getObjectByName('FryerBasket')!, oil = r.getObjectByName('FryerOil')!
-    // (item 492: eleven draws, a part each colour: the plain colours one material, on their points, the still parts merged as one and the
-    // basket as one (it's let down and lifted); the oil (its face trembles) and the lamp (lit) their own)
-    plainColours(r)
-    mergeByMaterial(r, (o) => o === basket || o === oil)
-    mergeByMaterial(basket)
-    // (no line round the oil's face or the lamp: the oil known by itself now its colour's on its points)
-    inkModel(r, (m) => m === oil || /FryerLamp/.test((m.material as THREE.Material).name), { width: 0.0012, weld: true })
-    // (what's been fried, set on the rack to drain at the end: the chips, the tempura, without their plate's paper)
+    // (brushed steel and brass, the oil shining, the baskets' net seen through, the burner's window and the lamps lit from within; the rest the shop's toon)
+    toToon(r, (src) => {
+      if (src.name === 'FryMetal') return steelOf(src)
+      if (src.name === 'FryMesh') return new THREE.MeshToonMaterial({ map: src.map, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+      if (src.name === 'FryGlow') return new THREE.MeshBasicMaterial({ map: src.map })
+      if (src.name !== 'FryOil') return null
+      const oil = new THREE.MeshStandardMaterial({ color: OIL_FRESH, roughness: 0.16, metalness: 0.1, transparent: true, opacity: 0.86, envMapIntensity: 0.8 })
+      reflectStudio(oil)
+      return oil
+    })
+    const of = (name: string) => r.getObjectByName(name)!, meshes = (names: RegExp) => { const l: THREE.Mesh[] = []; r.traverse((o) => { if ((o as THREE.Mesh).isMesh && names.test(o.name)) l.push(o as THREE.Mesh) }); return l }
+    r.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.castShadow = !/FryOil|FryGlow|FryMesh/.test((m.material as THREE.Material).name) })
+    const oil = of('FryerOil') as THREE.Mesh, glow = of('FryerGlow') as THREE.Mesh, ready = of('FryerReady') as THREE.Mesh, needle = of('FryerNeedle'), baskets = [of('FryerBasketL'), of('FryerBasketR')]
+    oil.renderOrder = 1
+    ready.material = (ready.material as THREE.MeshBasicMaterial).clone()
+    baskets.forEach((b, i) => PLACES.baskets[i].copy(b.position))
+    // (a line round what's solid of it: none round a net's wires, the oil's face, the tank's inside)
+    const line = inkTogether(meshes(/^(FryDeck|FryFlue|FryPanel|FryKnob|FryBezel|FryDrain|FryLever|FryHang|FryTap|FryHose|FryRose|FryUnion|FryerRack)/), { width: 0.0011, weld: true })
+    const lines = ['L', 'R'].map((k) => inkTogether(meshes(new RegExp(`^FryBasket${k}`)), { width: 0.0009, weld: true }))
+    // (what stands still one mesh a material; a basket one, its net and its line; the two of them one while they hang there)
+    mergeByMaterial(r, (o) => o === oil || o === glow || o === ready || o === needle || baskets.includes(o))
+    baskets.forEach((b, i) => { mergeByMaterial(b); if (lines[i]) b.add(lines[i]) })
+    if (line) r.add(line)
+    r.traverse((o) => { if ((o as THREE.Mesh).isMesh && ((o as THREE.Mesh).material as THREE.Material).name === 'FryMesh') { o.renderOrder = 4; o.castShadow = false } })
+    const hung = homeCopy(r, baskets)
+    hung.home(true)
+    // (what's fried: the chips, the tempura, without their plate's paper; a look of its own, paler till it's done)
+    const own = asPainted(food.mat.clone())
     const fries = food.mesh('Fries'), tempura = food.mesh('Tempura')
-    for (const f of [fries, tempura]) { f.position.copy(RACK_AT); f.visible = false; r.add(f) }
+    for (const f of [fries, tempura]) { f.material = own; f.visible = false; r.add(f) }
+    const work = oilWork()
+    r.add(work.group)
     // (the marks the third cook goes by: the oil's middle, where he stands in the aisle)
-    r.add(marker('fryer-top', oil.position.x, oil.position.y, oil.position.z),
-      marker('fryer-front', 0, (FLOOR - TOP) / FRYER_SCALE, (FRYER_AT.along - STAND_ALONG) / FRYER_SCALE))
-    PLACES.basket.copy(basket.position)
-    return { r, basket, oil, oilY: oil.position.y, fries, tempura }
+    r.add(marker('fryer-top', 0, oil.position.y, 0), marker('fryer-front', 0, (FLOOR - TOP) / FRYER_SCALE, (FRYER_AT.along - STAND_ALONG) / FRYER_SCALE))
+    return { r, baskets, hung, oil, oilMat: oil.material as THREE.MeshStandardMaterial, oilY: oil.position.y, glow: glow.material as THREE.MeshBasicMaterial, ready: ready.material as THREE.MeshBasicMaterial,
+      needle, needleAt: needle.quaternion.clone(), own, fries, tempura, work }
   }, [gltf, food])
+  useEffect(() => () => { parts.work.letGo(); parts.own.dispose() }, [parts])
   const at = useMemo(() => new THREE.Vector3().addScaledVector(ALONG, FRYER_AT.along).addScaledVector(LAY, FRYER_AT.lay), [])
   // (item 1829: the basket in the third cook's hand (kitchen/stoveMoves), drawn as the pans are: let down into the oil by him before he goes off to
-  // something else, up out of it as he's back, shaken, tipped out onto the rack to drain; it went down once he'd gone and was up again before he
+  // something else, up out of it as he's back, shaken, hung up to drip, tipped out onto the rack; it went down once he'd gone and was up again before he
   // was there)
   useCarriedFrame(() => {
     const ck = cookingAt('fryer'), b = basketNow(ck)
     if (!ck) basketLeft()
-    basketPlace(b, parts.basket.position, parts.basket.quaternion, HAND)
-    const out = !!ck && b.out > 0 && ck.t < ck.of - DISH_OUT.basket
-    parts.fries.visible = out && ck.id === 'Fries'
-    parts.tempura.visible = out && ck.id === 'Tempura'
-    if (out) ontoRack(b, (parts.fries.visible ? parts.fries : parts.tempura).position)
+    const hung = basketHung(b)
+    parts.hung.home(hung)
+    for (let i = 0; i < 2; i++) {
+      const g = parts.baskets[i]
+      if (hung || (b.side > 0) !== (i > 0)) { g.position.copy(PLACES.baskets[i]); g.quaternion.identity() } else basketPlace(b, g.position, g.quaternion, HAND)
+    }
+    // (in the oil from when it's all in: till then it's still what he tipped in (platerActing); taken up off the rack onto its plates)
+    const on = !!ck && ck.t >= TIPPED.done && ck.t < ck.of - DISH_OUT.basket, f = ck?.id === 'Tempura' ? parts.tempura : parts.fries
+    parts.fries.visible = on && f === parts.fries
+    parts.tempura.visible = on && f === parts.tempura
+    if (!on) return
+    const g = parts.baskets[b.side > 0 ? 1 : 0]
+    friedAt(b, g.position, g.quaternion, f)
+    const done = Math.min(1, Math.max(0, (ck.t - 2) / Math.max(1, ck.of - finishS(ck.id) - 2)))
+    parts.own.color.copy(RAW[ck.id === 'Tempura' ? 'Tempura' : 'Fries']).lerp(DONE, Math.sqrt(done))
   })
-  const heard = useRef({ was: false, at: 0 })
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime
-    // (the oil's face trembling as it bubbles)
+  const heard = useRef({ was: false, at: 0, boil: 0, wet: 0, side: 0 })
+  const steam = useRef(0), steamOn = useRef<THREE.Group>(null)
+  useFrame(({ clock }, delta) => {
+    const t = clock.elapsedTime, h = heard.current, ck = cookingAt('fryer'), g = parts.baskets[BASKET.side > 0 ? 1 : 0]
+    // (the oil boiling round what's in it, less as it dries; a last few bubbles once it's out; its face trembling)
     FRYER.down = BASKET.down
     FRYER.on = FRYER.down > 0.5
-    parts.oil.position.y = parts.oilY + (FRYER.down > 0.05 ? 0.0015 * Math.sin(t * 31) * Math.sin(t * 13.7) * FRYER.down : 0)
-    const h = heard.current
+    const dry = ck ? Math.min(1, ck.t / Math.max(1, ck.of)) : 1, boil = FRYER.on && !!ck && ck.t > TIPPED.in ? 1 - 0.45 * dry : 0
+    h.boil += (boil - h.boil) * (1 - Math.exp(-(boil > h.boil ? 9 : 2.2) * delta))
+    if (FRYER.on && h.side !== BASKET.side) h.side = BASKET.side
+    parts.oil.position.y = parts.oilY + (h.boil > 0.02 ? 0.0011 * Math.sin(t * 31) * Math.sin(t * 13.7) * h.boil : 0)
+    // (dripping from when it's up out of it till it's turned out)
+    if (h.was && !FRYER.on) h.wet = 1
+    h.wet = FRYER.on || BASKET.over > 0.1 ? 0 : Math.max(0, h.wet - delta / 2.6)
+    parts.work.frame(t, h.boil, PLACES.baskets[h.side > 0 ? 1 : 0], h.wet, g.position, parts.oilY)
+    steam.current += ((FRYER.on ? 0.85 : 0) - steam.current) * 0.05
+    if (steamOn.current) { steamOn.current.visible = steam.current > 0.01; steamOn.current.position.x = PLACES.baskets[h.side > 0 ? 1 : 0].x }
+    // (the burner through its window and its lamp; the other as the oil's hot; the thermometer)
+    parts.glow.color.setScalar(GAS.oil.lit ? 0.94 + 0.06 * Math.sin(t * 17) * Math.sin(t * 6.1) : 0.1)
+    parts.ready.color.setScalar(GAS.fryer && GAS.oil.at >= OIL_READY ? 1 : 0.14)
+    parts.needle.quaternion.copy(parts.needleAt).multiply(TURN.setFromAxisAngle(TO_HIM, (-(GAS.oil.at - NEEDLE_UP) * Math.PI) / 180))
+    // (fresh oil a day, darker with every basketful)
+    const day = getClock().day
+    if (day !== FRYER.day) { FRYER.day = day; FRYER.fried = 0 }
+    parts.oilMat.color.lerpColors(OIL_FRESH, OIL_USED, Math.min(1, FRYER.fried / OIL_LASTS))
     if (FRYER.on && !h.was) { sizzleSound(2.2, 1, true); h.at = t }
     else if (FRYER.on && t - h.at > 1.8) { sizzleSound(2.6, 0.5, true); h.at = t }
+    if (h.was && !FRYER.on) FRYER.fried++
     h.was = FRYER.on
   })
   return (
     <group position={[at.x, TOP, at.z]} rotation-y={Math.atan2(-ALONG.x, -ALONG.z)} scale={FRYER_SCALE}>
       <primitive object={parts.r} />
-      {/* (what shows of it over the counter since it's let in (item 513): its rim, its control panel, the basket's handle, the rack) */}
-      <mesh visible={false} position={[0.13, 0.05, 0]} {...FRYER_SAYS}><boxGeometry args={[0.66, 0.14, 0.44]} /></mesh>
+      <group ref={steamOn} visible={false} position={[0, 0.02, -0.02]}><Steam width={0.17} height={0.34} opacity={0.3} layers={2} level={steam} face /></group>
+      {/* (what shows of it over the counter since it's let in (item 513): its deck and panel, the baskets and their handles, the flue, the rack) */}
+      <mesh visible={false} position={[0.13, 0.06, 0.03]} {...FRYER_SAYS}><boxGeometry args={[0.6, 0.16, 0.48]} /></mesh>
     </group>
   )
 })

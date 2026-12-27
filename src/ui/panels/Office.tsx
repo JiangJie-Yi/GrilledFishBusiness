@@ -1,4 +1,6 @@
 import { ownerName } from '@/data/owner'
+import { CHARM_WORD, charmDoes } from '@/data/charmLines'
+import { charmOf, SEEN } from '@/game/staff/charm'
 import { nerveOf } from '@/game/staff/nerve'
 import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { personName } from '@/data/people'
@@ -7,7 +9,7 @@ import { createPortal } from 'react-dom'
 import { useEffect, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
 import { OFFICE_FOCUS, officeFocusAt, onOfficeFocus } from '@/ui/kit/officeFocus'
 import { useDrag } from '@/ui/kit/useDrag'
-import type { Lang } from '@/data/i18n'
+import { tl, type Lang } from '@/data/i18n'
 import { peopleIn } from '@/data/peopleText'
 import type { Dish } from '@/data/menu'
 import { hireCap, isTired, ROLE_EN, ROLES, SKILLS, TIERS, type Role, type Worker } from '@/data/staff'
@@ -17,15 +19,22 @@ import { DiceIcon, Glyph, SkillIcon, StatusIcon } from '@/ui/art/GameIcons'
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { useEsc } from '@/ui/kit/useEsc'
 import { setTip } from '@/scene/interact/hoverTip'
-import { dutyOf, type Rota, WEEK_DAYS, worksOn } from '@/game/staff/shifts'
+import { lateBy, nightOf } from '@/game/staff/rotaPlan'
+import { hoursOn } from '@/game/staff/rotaView'
+import { dutyOf, type Rota, signedFor, WEEK_DAYS, worksOn } from '@/game/staff/shifts'
 import { DUTY_NAME, DUTY_WORD } from '@/data/dutyText'
-import { dayPay } from '@/game/world/hours'
 import { Avatar } from '@/ui/art/Avatar'
+import { CharmTag } from '@/ui/art/CharmTag'
+import { NatureTag } from '@/ui/art/NatureTag'
+import { natureWord } from '@/data/natures'
+import { bondWith, natureOf } from '@/game/staff/nature'
 import { Relations } from './Relations'
+import { FitLine } from '@/ui/kit/FitLine'
 import { WeekRota } from './WeekRota'
+import { WeekStrip } from './WeekStrip'
 import type { Ties } from '@/game/staff/romance'
-import { bondOf, CUT_MAX, moodWord, PRAISE_AFTER_H, RAISE_MAX, RAISE_STEP, stageOf } from '@/game/staff/affinity'
-import { DORM_CAP, lodgeWhy, wantsLodging } from '@/game/staff/lodging'
+import { BOND_DELTA, bondOf, CUT_BOND, CUT_MAX, moodWord, PRAISE_AFTER_H, RAISE_MAX, RAISE_STEP, raiseBond, stageOf } from '@/game/staff/affinity'
+import { DORM_CAP, lodgeWhy, NO_BOND, wantsLodging } from '@/game/staff/lodging'
 import type { GiftId } from '@/game/staff/gifts'
 import { money } from '@/data/currency'
 
@@ -41,7 +50,7 @@ type Props = {
   lang: Lang
   cash: number
   hired: Record<string, Rota>
-  /** the business day whose shift is on (game/shifts' dutyDay), and putting someone on a shift (the owner's: A, B or both) */
+  /** the business day by the count of them (game/world/shopState's dutyDay): what's done once a day done already or not */
   today: number
   /** `w` taken on in `out`'s place, their week theirs */
   onSwap: (w: Worker, out: Worker) => void
@@ -90,18 +99,20 @@ type Props = {
   onTab: (t: OfficeTab) => void
   book: ReactNode
   ledger: ReactNode
-  /** (item 1858) the week's rota, its own page: the nights gone by, and what's done on it */
-  rota: Pick<ComponentProps<typeof WeekRota>, 'days' | 'auto' | 'onDuty' | 'onPlan' | 'onCopy'>
+  /** (item 1858) the week's rota, its own page: the nights gone by, and what's done on it; (item 1948) `night`, which of its nights is tonight's, or the next: the calendar's
+   * (game/staff/rotaView's rotaNight; `today` counts those the shop's opened) */
+  rota: Pick<ComponentProps<typeof WeekRota>, 'days' | 'auto' | 'onDuty' | 'onPlan' | 'onCopy'> & { night: number }
   /** start the business over (wipes the save) */
   onReset: () => void
   owner: string
 }
 
 /** what moves the bond, in a line each way (items 359, 370, 361) */
+// (item 1969: what anyone makes of them; each takes some more to heart, some less, by their nature: the tag by their age says which)
 const BOND_HOW = {
-  zh: '↑ 稱讚（上班滿 4 小時，一天一次）+3｜員工聚餐 +6｜員工旅遊 +14｜休息夠 +1｜加薪 +5 起｜薪水高於行情 每天 +1｜住二樓（想住的人）每天 +1　↓ 超過 10 小時 -2｜累壞 -3｜發不出薪水 -8｜減薪 -8｜薪水低於行情 每天 -1｜拒絕住宿 -4',
-  ja: '↑ 褒める（4時間以上、1日1回）+3｜食事会 +6｜社員旅行 +14｜よく休む +1｜昇給 +5〜｜相場より高い 毎日 +1｜二階住み（希望者）毎日 +1　↓ 10時間超え -2｜疲労 -3｜給料未払い -8｜減給 -8｜相場より低い 毎日 -1｜住み込み拒否 -4',
-  en: 'Up: praise (after 4 h, once a day) +3 | staff dinner +6 | staff trip +14 | rested +1 | a raise +5 and down | pay over the going rate +1 a day | living upstairs (if wanted) +1 a day   Down: past 10 h -2 | worn out -3 | unpaid -8 | a cut -8 | pay under the going rate -1 a day | lodging refused -4',
+  zh: '每個人看性格多一點或少一點　↑ 稱讚（上班滿 4 小時，一天一次）+3｜員工聚餐 +6｜員工旅遊 +14｜休息夠 +1｜加薪 +5 起｜薪水高於行情 每天 +1｜住二樓（想住的人）每天 +1　↓ 超過 10 小時 -2｜累壞 -3｜發不出薪水 -8｜減薪 -8｜薪水低於行情 每天 -1｜拒絕住宿 -4',
+  ja: '性格によって多少ちがう　↑ 褒める（4時間以上、1日1回）+3｜食事会 +6｜社員旅行 +14｜よく休む +1｜昇給 +5〜｜相場より高い 毎日 +1｜二階住み（希望者）毎日 +1　↓ 10時間超え -2｜疲労 -3｜給料未払い -8｜減給 -8｜相場より低い 毎日 -1｜住み込み拒否 -4',
+  en: 'More or less for each, by their nature. Up: praise (after 4 h, once a day) +3 | staff dinner +6 | staff trip +14 | rested +1 | a raise +5 and down | pay over the going rate +1 a day | living upstairs (if wanted) +1 a day   Down: past 10 h -2 | worn out -3 | unpaid -8 | a cut -8 | pay under the going rate -1 a day | lodging refused -4',
 }
 /** a 1..100 rating as a short bar, with its number */
 const Stat = ({ label, v }: { label: string; v: number }) => (
@@ -111,6 +122,19 @@ const Stat = ({ label, v }: { label: string; v: number }) => (
     <em>{v}</em>
   </span>
 )
+/** (item 1945) how winning they are, as a bar as the rest are, and in a word whom it draws; most have some, so it's never drawn as low (as the rest are under 60); greyed for a job the customers
+ * never see, where it does nothing. Pointed at, what it does */
+const CharmStat = ({ w, lang }: { w: Worker; lang: Lang }) => {
+  const v = charmOf(w), seen = SEEN.has(w.role), word = CHARM_WORD[lang], hint = charmDoes(w.look.female, seen)[lang]
+  return <>
+    <span className={`ofc-stat is-charm${seen ? '' : ' is-idle'}`} aria-label={`${word} ${v}`} onPointerEnter={() => setTip({ title: `${word} ${v}`, hint })} onPointerLeave={() => setTip(null)}>
+      <span>{word}</span>
+      <i><b style={{ width: `${v}%` }} className={v >= 80 ? 'is-high' : ''} /></i>
+      <em>{v}</em>
+    </span>
+    <small className={`ofc-draws${seen ? '' : ' is-idle'}`}>{!seen ? tl(lang, '內場不受影響', '厨房では効果なし', 'none in the kitchen') : w.look.female ? tl(lang, '吸引男客', '男性客を呼ぶ', 'draws men in') : tl(lang, '吸引女客', '女性客を呼ぶ', 'draws women in')}</small>
+  </>
+}
 /** (item 444: the owner's; item 1666, the owner's 「精神統一像老闆那樣做在外圈」: everyone's, on the roster and on their card) one's spirit round their
  * face: a faint track and the spirit's arc from the top round, green, amber below half (`is-low` on the face's holder), red worn out (`is-worn`);
  * under them an ink rim, from inside the face's own inked edge to under the ring (item 1761, the owner's 「SVG頭像有白邊感，要處理掉」: the 38 px
@@ -131,7 +155,7 @@ const spiritCls = (fatigue: number) => (isTired(fatigue) ? ' is-worn' : spiritOf
  * two cooks, someone on the floor and at the till — each filled with a face, or open, with the people who could
  * fill it. (Buying in is done on the 試做 board itself, tag by tag.)
  */
-export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onReset, owner, tab, onTab, book, ledger, rota, shopOpen = false, rollsLeft, onRoll, today, onSwap,
+export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onReset, owner, tab, onTab, book, ledger, rota: { night, ...rota }, shopOpen = false, rollsLeft, onRoll, today, onSwap,
   pairs, ties, atmos, mealWait, mealCost, tripWait, tripCost, onPraise, onMeal, onTrip, praiseOk, hoursOf, payOf, marketOf, onPay, lodgers = 0,
   onLodge, onGift, onStay, bossFatigue = 0, onCard }: Props) {
   const roles = ROLES[dish.id] ?? []
@@ -141,7 +165,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
   const dot = lang === 'en' ? ', ' : '・'
   // (English for what has it; the rest falls back to the Chinese)
   const EN: Record<string, string> = { 一鍵徵人: 'Hire all', 人事: 'Staff', '大廚（你）': 'Head chef (you)', 女: 'F', 廚房: 'Kitchen', 手藝: 'Skill', 歲: ' yrs',
-    每個空缺各雇一位最划算的人: 'Fill every opening with the best-value hire', '營業中不能解雇，請先閉店': 'Can’t dismiss while open: close first', 現金: 'Cash',
+    '營業中不能解雇，請先閉店': 'Can’t dismiss while open: close first', 現金: 'Cash',
     男: 'M', 精神: 'Spirit', 經營: 'Office', 帳簿: 'Ledger', 老闆: 'Owner', 解雇: 'Dismiss', 速度: 'Speed', 重新開始遊戲: 'Start over', 雇用: 'Hire', 全: 'All', 班別: 'Shift', 疲勞: 'Tired', 空缺: 'Open', '能力減半・動作變慢': 'Half as able, slower', 替換: 'Swap in', '營業中不能替換，請先閉店': 'Not while open: close the shop first', 體力: 'Stamina', 點我徵人: 'Hiring',
     關閉: 'Close', 大廚: 'Head chef' }
   const roleOf = (r: { role: Role; zh: string; ja: string }, short = false) =>
@@ -160,10 +184,16 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
   // shift (game/staff/counterCrew's counterRoom); a shift's button, only one it has room on)
   const counterHands = people.filter((x) => atCounter(x.role) && hired[x.id]).map((x) => ({ id: x.id, role: x.role, shift: hired[x.id].shift }))
   const roomFor = (role: string) => !atCounter(role) || counterRoom(role, counterHands)
-  const counterFull = t3('櫃台兩班都滿了（收銀與掌櫃合計，一班最多兩位）', 'カウンターは両番とも満員（レジと番頭で 1 番 2 人まで）', 'The counter is full on both shifts (cashiers and manager, two a shift)')
-  const onToday = (w: Worker) => !!hired[w.id] && worksOn(hired[w.id], today)
-  // (what they're paid now, raises and cuts in (item 370))
-  const wages = people.filter(onToday).reduce((s, w) => s + (payOf ? payOf(w) : w.wage), 0)
+  // (item 1975: what an hour's pay is for, on an applicant's)
+  const hoursWord = (role: Role) => ((h) => t3(`一天 ${h} 小時（含備料與收店）；22:00–05:00 加 25%，超過 8 小時再加 25%`, `1日 ${h} 時間（仕込み・片付け込み）。22時～5時は 25% 増、8時間を超えた分も 25% 増`,
+    `${h} hours a day, getting ready and closing up included; +25% from 22:00 to 05:00, +25% past eight hours`))(signedFor(role))
+  const counterFull = t3('櫃台的人手滿了（收銀與掌櫃合計，同時最多坐兩位）', 'カウンターは満員（レジと番頭を合わせて、同時に 2 人まで）', 'The counter’s full (cashiers and the manager, two of them at a time)')
+  const onToday = (w: Worker) => !!hired[w.id] && worksOn(hired[w.id], night)
+  // (item 1948: each of the seven nights to come, who's in and when, for the strip on each one's card)
+  const crew = people.filter((w) => hired[w.id]), weekOn = Array.from({ length: WEEK_DAYS }, (_, i) => hoursOn(crew, hired, night + i))
+  // (what tonight's come to: each one's shift at what they're paid now, raises and cuts in (item 370), the premiums in and the break out (item 1975: the rota's own, rotaPlan's nightOf;
+  // it was the whole crew's hourly pay together, and twelve hours of it))
+  const tonight = nightOf(crew.map((w) => ({ id: w.id, role: w.role, wage: payOf ? payOf(w) : w.wage })), hired, night, lateBy(rota.days))
   // (taking someone on in a full job (替換): who they'd replace, chosen from those in it, the two compared side by side first (the owner's));
   // and a word as it's done
   const [swap, setSwap] = useState<{ w: Worker; out: string } | null>(null)
@@ -215,8 +245,8 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
         </div>
         <button type="button" className="panel-x" onClick={onClose} aria-label={t('關閉', '閉じる')}>×</button>
       </header>
-      {tab === 'book' ? book : tab === 'rota' ? <div className="ofc-staff"><WeekRota people={people} roles={roles} hired={hired} lang={lang} today={today} shopOpen={shopOpen} payOf={(w) => (payOf ? payOf(w) : w.wage)} {...rota} /></div> : tab === 'ledger' ? <div className="ofc-ledger ledger">{ledger}</div>
-        : tab === 'bonds' ? <div className="ofc-bonds"><Relations people={people} hired={hired} pairs={pairs} ties={ties} atmos={atmos} today={today} lang={lang}
+      {tab === 'book' ? book : tab === 'rota' ? <div className="ofc-staff"><WeekRota people={people} roles={roles} hired={hired} lang={lang} today={night} shopOpen={shopOpen} payOf={(w) => (payOf ? payOf(w) : w.wage)} {...rota} /></div> : tab === 'ledger' ? <div className="ofc-ledger ledger">{ledger}</div>
+        : tab === 'bonds' ? <div className="ofc-bonds"><Relations people={people} hired={hired} pairs={pairs} ties={ties} atmos={atmos} today={today} night={night} lang={lang}
           cash={cash} lodgers={lodgers} roleName={roleName} onGift={onGift} onStay={onStay} /></div> : (
         <div className="ofc-staff" onScroll={(e) => { e.currentTarget.querySelector('.ofc-roster-bar')?.classList.toggle('is-scrolled', e.currentTarget.scrollTop > 2) }}>
           {/* the team as it stands, a strip of seats by job (the owner's: the big cards took over half the panel): the owner, then each job's
@@ -257,7 +287,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                       const w = mine[i]
                       if (w) {
                         // (item 1666: their spirit round their face, as the owner's)
-                        const duty = dutyOf(hired[w.id], today), f = hired[w.id].fatigue
+                        const duty = dutyOf(hired[w.id], night), f = hired[w.id].fatigue
                         return (
                           <button key={i} type="button" className={`ofc-seat${spiritCls(f)}${onToday(w) ? '' : ' is-off'}`}
                             title={`${personName(w, lang)}${dot}${t('精神', '元気')} ${spiritOf(f)}${isTired(f) ? `${dot}${t('疲勞', '疲労')}` : ''}`}
@@ -298,16 +328,17 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                   {can.map((w) => (
                     <li key={w.id}>
                       <Avatar id={w.id} look={w.look} role={w.role} size={30} />
-                      <span className="ofc-pick-who">{personName(w, lang)}<small>{w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</small>
-                        {w.skills?.length ? <span className="ofc-pick-traits"><Traits w={w} lang={lang} /></span> : null}</span>
+                      <span className="ofc-pick-who"><FitLine>{personName(w, lang)}</FitLine><small>{w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</small>
+                        <span className="ofc-pick-traits"><NatureTag w={w} lang={lang} /><CharmTag w={w} lang={lang} /><Traits w={w} lang={lang} /></span></span>
                       {/* (their three, and their nerve (item 1914), as bars, as on their card below (the owner's: a glance shows the strong and the weak)) */}
                       <span className="ofc-pick-stats ofc-stars">
                         <Stat label={t('手藝', '腕')} v={w.skill} />
                         <Stat label={t('速度', '速さ')} v={w.speed} />
                         <Stat label={t('體力', '体力')} v={w.stamina} />
                         <Stat label="EQ" v={nerveOf(w)} />
+                        <CharmStat w={w} lang={lang} />
                       </span>
-                      <b className="money">{money(w.wage)}<small>/h</small></b>
+                      <b className="money" title={hoursWord(w.role)}>{money(w.wage)}<small>/h</small></b>
                       <button type="button" disabled={full} onClick={() => { onHire(w); setPicking(null) }}><Glyph id="hire" size={12} className="is-lead" />{t('雇用', '雇う')}</button>
                     </li>
                   ))}
@@ -316,7 +347,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
             )
           })()}
           </div>
-          <p className="ofc-today">{t3(`第 ${today} 營業日：${people.filter(onToday).length} 人上班`, `${today} 日目：${people.filter(onToday).length} 人出勤`, `Day ${today}: ${people.filter(onToday).length} on duty`)}</p>
+          <p className="ofc-today">{t3(`第 ${today} 營業日：${weekOn[0].size} 人上班`, `${today} 日目：${weekOn[0].size} 人出勤`, `Day ${today}: ${weekOn[0].size} on duty`)}</p>
           {/* (the staff meal (まかない) for those on today, once a day, paid from the cash; and the shop's air as it is (item 323)): a row of
               their own under the day's note (in the wages' row they ran over its words). Item 1247, the owner's 「這邊改成員工聚餐」: named a
               dinner together (員工聚餐, 食事会), what it does the same */}
@@ -343,21 +374,20 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
               {t3('氣氛', '空気', 'Mood')} {[t3('冷淡', 'ぎすぎす', 'cold'), t3('生硬', 'ぎこちない', 'stiff'), t3('普通', 'ふつう', 'usual'), t3('融洽', 'なごやか', 'good'), t3('熱絡', 'にぎやか', 'warm')][moodWord(atmos)]}</span>
           </div>
           <div className="ofc-wages">
-            {/* (and what a whole day of it comes to, the night's and the overtime's premiums in (game/hours' dayPay, item 210)) */}
-            {/* (two lines of their own, neither broken: the hour's, and the day's under it) */}
-            <span className="ofc-wages-sum" title={t3('營業時才計薪；一天照 16:30–04:30 算：22 點後加 25% 深夜加給，做滿 8 小時後再加 25%（日本勞動基準法）',
-              '営業中のみ。1 日は 16:30–04:30：22 時以降は深夜割増 25%、8 時間を超えるとさらに 25%（労働基準法）',
-              'Paid while open. A day is 16:30 to 04:30: 25% more after 22:00, 25% more again past 8 hours (the Labour Standards Act of Japan)')}>
-              <b>{t3(`今天這班的人事成本 ${money(wages)}/小時`, `本日の人件費 ${money(wages)}/時`, `This shift: ${money(wages)}/h`)}</b>
-              <small>{t3(`一天約 ${money(dayPay(wages))}（含深夜、加班加給）`, `1 日 約 ${money(dayPay(wages))}（深夜・残業割増込み）`,
-                `About ${money(dayPay(wages))} a day, night and overtime pay in`)}</small></span>
+            {/* (two lines of their own, neither broken: the night's, and how many of them it's for under it) */}
+            <span className="ofc-wages-sum" title={t3('從到班算到下班，休息不計薪。一班 8 小時：22 點後加 25% 深夜加給，超過 8 小時再加 25%（日本勞動基準法）',
+              '出勤から退勤まで、休憩は除く。一番 8 時間：22 時以降は深夜割増 25%、8 時間を超えるとさらに 25%（労働基準法）',
+              'From clocking in to going home, the break left out. A shift is 8 hours: 25% more after 22:00, 25% more again past 8 hours (the Labour Standards Act of Japan)')}>
+              <b>{t3(`今晚的人事成本約 ${money(tonight.pay)}`, `今夜の人件費 約 ${money(tonight.pay)}`, `Tonight’s wages: about ${money(tonight.pay)}`)}</b>
+              <small>{t3(`${weekOn[0].size} 位上班，含深夜、加班加給`, `${weekOn[0].size} 名出勤、深夜・残業割増込み`, `${weekOn[0].size} in, night and overtime pay with it`)}</small></span>
             {/* every open job filled at once, by who's the best value for their pay */}
             <button type="button" className="ofc-hireall" disabled={!openHires.length}
               onClick={() => { for (const w of openHires) onHire(w) }}
-              title={t('每個空缺各雇一位最划算的人', '空いている枠に一番お得な人を雇う')}><Glyph id="hire" size={13} className="is-lead" />{t('一鍵徵人', 'おまかせ採用')}</button>
+              title={t3('每個空缺各雇一位最划算的人', '空いている枠に一番お得な人を雇う', 'One of the best value for each empty place')}><Glyph id="hire" size={13} className="is-lead" />{t('一鍵徵人', 'おまかせ採用')}</button>
             {/* (the dice: the applicants drawn again, twice a day; a new lot comes each day by itself as well) */}
             <button type="button" className="ofc-roll" disabled={rollsLeft <= 0} onClick={onRoll}
-              title={t(`重新刷新應徵名單（每天 ${ROLLS_PER_DAY} 次，隔天重置；每天也會自動換一批）`, `応募者を引き直す（1 日 ${ROLLS_PER_DAY} 回、翌日リセット。毎日自動でも入れ替わる）`)}>
+              title={t3(`重新刷新應徵名單（每天 ${ROLLS_PER_DAY} 次，隔天重置；每天也會自動換一批）`, `応募者を引き直す（1 日 ${ROLLS_PER_DAY} 回、翌日リセット。毎日自動でも入れ替わる）`,
+                `Draw the applicants again (${ROLLS_PER_DAY} a day, back tomorrow; a new lot comes each day by itself too)`)}>
               <DiceIcon />{t3('刷新', '引き直し', 'Reroll')} {rollsLeft}/{ROLLS_PER_DAY}</button>
           </div>
           {roles.map((r) => {
@@ -375,8 +405,8 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                       <SpiritRing spirit={spiritOf(hired[w.id].fatigue)} />
                     </span>
                     <div className="ofc-who">
-                      <b>{personName(w, lang)}<span className={`ofc-tag-who${w.look.female ? ' is-f' : ''}`}>
-                        {w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</span><Traits w={w} lang={lang} /></b>
+                      <b className="ofc-name">{personName(w, lang)}<span className={`ofc-tag-who${w.look.female ? ' is-f' : ''}`}>
+                        {w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</span><NatureTag w={w} lang={lang} /><CharmTag w={w} lang={lang} /><Traits w={w} lang={lang} /></b>
                       <small>{t('精神', '元気')} {Math.round(100 - hired[w.id].fatigue)}{isTired(hired[w.id].fatigue) && <em className="ofc-tired" title={t('能力減半・動作變慢', '能力半減・動きが遅い')}>{t('疲勞', '疲労')}</em>}</small>
                       {/* (their feeling for the owner, and a word of praise, once a day (item 323)) */}
                       {(() => {
@@ -392,11 +422,11 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                       <span className="ofc-bond-acts">
                         {(() => {
                           const done = hired[w.id].praised === today, ok = praiseOk ? praiseOk(w) : !done
-                          const h = hoursOf?.(w) ?? 0
+                          const h = hoursOf?.(w) ?? 0, gain = bondWith(natureOf(w), 'praise', BOND_DELTA.praise)
                           return (
                             <button type="button" className="ofc-praise" disabled={!ok} onClick={() => onPraise(w)}
                               title={done ? t3('今天已經稱讚過了', '今日はもう褒めた', 'Already praised today')
-                                : ok ? t3(`今天上了 ${h.toFixed(1)} 小時的班，稱讚他（好感 +3，一天一次）`, `今日 ${h.toFixed(1)} 時間働いた。褒める（好感度 +3、1日1回）`, `On ${h.toFixed(1)} h today: praise them (bond +3, once a day)`)
+                                : ok ? t3(`今天上了 ${h.toFixed(1)} 小時的班，稱讚${w.look.female ? '她' : '他'}（好感 +${gain}，一天一次）`, `今日 ${h.toFixed(1)} 時間働いた。褒める（好感度 +${gain}、1日1回）`, `On ${h.toFixed(1)} h today: praise them (bond +${gain}, once a day)`)
                                   : t3(`今天還沒有值得稱讚的表現（上班滿 ${PRAISE_AFTER_H} 小時後才能稱讚）`, `まだ褒めるほどの働きがない（${PRAISE_AFTER_H} 時間働いてから）`, `Nothing to praise yet (after ${PRAISE_AFTER_H} hours on today)`)}>
                               {done ? <><Glyph id="check" size={11} className="is-lead" />{t3('已稱讚', '褒めた', 'Praised')}</> : <><Glyph id="thumb" size={11} className="is-lead" />{t3('稱讚', '褒める', 'Praise')}</>}</button>
                           )
@@ -405,28 +435,29 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                       {/* (their pay, a raise or a cut (item 370); living upstairs, asked for, offered, moving out (item 361)) */}
                       <span className="ofc-pay-row">
                         {(() => {
-                          const pay = payOf ? payOf(w) : w.wage, mk = marketOf?.(w) ?? w.wage, raised = pay - w.wage
+                          const pay = payOf ? payOf(w) : w.wage, mk = marketOf?.(w) ?? w.wage, raised = pay - w.wage, nat = natureOf(w)
+                          const up = bondWith(nat, 'raise', raiseBond(Math.max(0, raised))), down = bondWith(nat, 'cut', CUT_BOND)
                           const vs = pay >= mk * 1.1 ? t3('高於行情：每天好感 +1', '相場より高い：毎日好感度 +1', 'Over the going rate: bond +1 a day')
                             : pay < mk * 0.9 ? t3('低於行情：每天好感 -1', '相場より低い：毎日好感度 -1', 'Under the going rate: bond -1 a day') : t3('跟行情差不多', '相場並み', 'About the going rate')
                           return (<>
                             <span className="ofc-pay" title={t3(`時薪 ${money(pay)}（行情 ${money(mk)}）｜${vs}`, `時給 ${money(pay)}（相場 ${money(mk)}）｜${vs}`, `${money(pay)}/h (going rate ${money(mk)}) | ${vs}`)}>
                               {money(pay)}/h{raised !== 0 && <em className={raised > 0 ? 'is-up' : 'is-down'}>{raised > 0 ? `+${raised}` : raised}</em>}</span>
                             <button type="button" className="ofc-praise" disabled={raised >= RAISE_MAX} onClick={() => onPay?.(w, 1)}
-                              title={t3(`加薪 ${money(RAISE_STEP)}/時：好感上升（第一次 +5，之後遞減）`, `時給 ${money(RAISE_STEP)} 上げる：好感度アップ（初回 +5、以後減る）`, `A raise of ${money(RAISE_STEP)}/h: closer (+5 the first time, less after)`)}>
+                              title={t3(`加薪 ${money(RAISE_STEP)}/時：這次好感 +${up}，之後遞減`, `時給 ${money(RAISE_STEP)} 上げる：今回は好感度 +${up}、以後減る`, `A raise of ${money(RAISE_STEP)}/h: bond +${up} this time, less after`)}>
                               <Glyph id="raise" size={11} className="is-lead" />{t3('加薪', '昇給', 'Raise')}</button>
                             <button type="button" className="ofc-praise" disabled={raised <= -CUT_MAX} onClick={() => onPay?.(w, -1)}
-                              title={t3(`減薪 ${money(RAISE_STEP)}/時：好感 -8`, `時給 ${money(RAISE_STEP)} 下げる：好感度 -8`, `A cut of ${money(RAISE_STEP)}/h: bond -8`)}>
+                              title={t3(`減薪 ${money(RAISE_STEP)}/時：好感 ${down}`, `時給 ${money(RAISE_STEP)} 下げる：好感度 ${down}`, `A cut of ${money(RAISE_STEP)}/h: bond ${down}`)}>
                               <Glyph id="cut" size={11} className="is-lead" />{t3('減薪', '減給', 'Cut')}</button>
                           </>)
                         })()}
                         {(() => {
                           const r = hired[w.id], full = lodgers >= DORM_CAP
-                          const why = lodgeWhy(w.id), wy = t3(why.zh, why.ja, why.en)
+                          const why = lodgeWhy(w.id, w.role), wy = t3(why.zh, why.ja, why.en)
                           if (r.lives) return (<>
                             <em className="ofc-lodge is-in" title={t3('住在二樓：不用通勤；想住的人每天好感 +1', '二階に住む：通勤なし。住みたかった人は毎日好感度 +1', 'Lives upstairs: no commute; bond +1 a day if they wanted it')}>
                               {t3('住二樓', '二階住み', 'Upstairs')}</em>
                             <button type="button" className="ofc-praise" onClick={() => onLodge?.(w, 'out')}
-                              title={wantsLodging(w.id) ? t3('請他搬出（他想住，好感 -6）', '出てもらう（住みたいので好感度 -6）', 'Ask them to move out (they want to stay: bond -6)') : t3('請他搬出', '出てもらう', 'Ask them to move out')}>
+                              title={wantsLodging(w.id, w.role) ? t3('請他搬出（他想住，好感 -6）', '出てもらう（住みたいので好感度 -6）', 'Ask them to move out (they want to stay: bond -6)') : t3('請他搬出', '出てもらう', 'Ask them to move out')}>
                               <Glyph id="moveOut" size={11} className="is-lead" />{t3('請搬出', '退去', 'Move out')}</button>
                           </>)
                           // (their own asking (item 1158, the owner's 「我剛剛還沒請它邀住宿它就來了」: 「想住二樓 准」 read as nothing of theirs, the
@@ -436,7 +467,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                             <button type="button" className="ofc-praise" disabled={full} onClick={() => onLodge?.(w, 'yes')}
                               title={full ? t3(`二樓已住滿（${DORM_CAP} 人）`, `二階は満室（${DORM_CAP} 人）`, `Upstairs is full (${DORM_CAP})`) : t3(`答應${w.look.female ? '她' : '他'}自己提的：${wy}`, `許可：${wy}`, `Yes to their asking: ${wy}`)}><Glyph id="check" size={11} className="is-lead" />{t3('答應', '許可', 'Yes')}</button>
                             <button type="button" className="ofc-praise" onClick={() => onLodge?.(w, 'no')}
-                              title={t3('婉拒：好感 -4，一星期內不再提', '断る：好感度 -4、1週間は言わない', 'No: bond -4, won\'t ask for a week')}><Glyph id="ban" size={11} className="is-lead" />{t3('婉拒', '断る', 'No')}</button>
+                              title={t3(`婉拒：好感 ${bondWith(natureOf(w), 'lodgeNo', NO_BOND)}，一星期內不再提`, `断る：好感度 ${bondWith(natureOf(w), 'lodgeNo', NO_BOND)}、1週間は言わない`, `No: bond ${bondWith(natureOf(w), 'lodgeNo', NO_BOND)}, won't ask for a week`)}><Glyph id="ban" size={11} className="is-lead" />{t3('婉拒', '断る', 'No')}</button>
                           </>)
                           return (
                             <button type="button" className="ofc-praise" disabled={full} onClick={() => onLodge?.(w, 'offer')}
@@ -448,13 +479,10 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                         })()}
                       </span>
                     </div>
-                    {/* (item 1858: their next seven nights off the week's rota, tonight's first, instead of a shift of A or B; to the rota to change them) */}
-                    <button type="button" className="ofc-week" onClick={() => onTab('rota')} title={t3('這七天的班，點一下去班表改', '7 日分のシフト。クリックで変更', 'Their next seven nights: click to change them')}
-                      aria-label={t3('改班表', 'シフトを変更', 'Change their nights')}>
-                      {Array.from({ length: WEEK_DAYS }, (_, i) => <span key={i} className={`rota-cell is-${dutyOf(hired[w.id], today + i)}`}><i /></span>)}
-                    </button>
                     <button type="button" className="ofc-fire" disabled={!canDismiss(shopOpen)} onClick={() => { if (canDismiss(shopOpen)) onFire(w) }}
                       title={canDismiss(shopOpen) ? undefined : t('營業中不能解雇，請先閉店', '営業中は解雇できません。先に閉店してください')}><Glyph id="dismiss" size={12} className="is-lead" />{t('解雇', '解雇')}</button>
+                    {/* (items 1858, 1948: their next seven nights off the week's rota, tonight's first, along the foot of the card; to the rota to change them) */}
+                    <WeekStrip w={w} rota={hired[w.id]} on={weekOn} people={crew} today={night} lang={lang} onOpen={() => onTab('rota')} />
                   </div>
                 ))}
                 {/* (who could fill it, shown when the job's full too (the owner's: they went missing): only not hireable till a place opens) */}
@@ -464,19 +492,22 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                     onDragEnd={() => setDragRole(null)}>
                     <Avatar id={w.id} look={w.look} role={w.role} />
                     <div className="ofc-who">
-                      <b>{personName(w, lang)}<span className={`ofc-tag-who${w.look.female ? ' is-f' : ''}`}>
-                        {w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</span><Traits w={w} lang={lang} /></b>
+                      <b className="ofc-name">{personName(w, lang)}<span className={`ofc-tag-who${w.look.female ? ' is-f' : ''}`}>
+                        {w.look.female ? t('女', '女性') : t('男', '男性')}{dot}{w.years}{t('歲', '歳')}</span><NatureTag w={w} lang={lang} /><CharmTag w={w} lang={lang} /><Traits w={w} lang={lang} />
+                        {/* (item 1975, the owner's 「多半會要求主動住下來」: a manager who'll ask for it, known before they're taken on) */}
+                        {w.role === 'manager' && wantsLodging(w.id, w.role) && <em className="ofc-lodge is-ask" title={((why) => t3(`${why.zh}：上班兩晚後會問能不能住下來`, `${why.ja}：二晩働くと住み込みを願い出る`, `${why.en}: will ask to live in after two nights`))(lodgeWhy(w.id, w.role))}>{t3('希望供住', '住み込み希望', 'Wants to live in')}</em>}</b>
                       <span className="ofc-stars">
                         <Stat label={t('手藝', '腕')} v={w.skill} />
                         <Stat label={t('速度', '速さ')} v={w.speed} />
                         <Stat label={t('體力', '体力')} v={w.stamina} />
                         <Stat label="EQ" v={nerveOf(w)} />
+                        <CharmStat w={w} lang={lang} />
                       </span>
                       <small className="ofc-note">{peopleIn(w.note, lang)}</small>
                       <small className="ofc-intro">{lang === 'en' ? `“${peopleIn(w.intro, lang, true)}”` : `「${peopleIn(w.intro, lang, true)}」`}</small>
                     </div>
                     <div className="ofc-hire">
-                      <b className="money">{money(w.wage)}<small>/h</small></b>
+                      <b className="money" title={hoursWord(w.role)}>{money(w.wage)}<small>/h</small></b>
                       {mine.length < hireCap(r) && roomFor(r.role)
                         ? <button type="button" onClick={() => onHire(w)}><Glyph id="hire" size={12} className="is-lead" />{t('雇用', '雇う')}</button>
                         // (item 1549: the counter full on both shifts, none of this job there to swap: nobody taken on at it)
@@ -507,7 +538,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
       if (!o) return null
       const rows: [string, number, number, boolean][] = [
         [t('手藝', '腕'), o.skill, w.skill, false], [t('速度', '速さ'), o.speed, w.speed, false], [t('體力', '体力'), o.stamina, w.stamina, false],
-        ['EQ', nerveOf(o), nerveOf(w), false],
+        ['EQ', nerveOf(o), nerveOf(w), false], [CHARM_WORD[lang], charmOf(o), charmOf(w), false],
         [t3('時薪', '時給', 'Wage'), o.wage, w.wage, true],
       ]
       const confirm = () => {
@@ -530,7 +561,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                   <button type="button" aria-pressed={x.id === o.id} onClick={() => setSwap({ w, out: x.id })}>
                     <Avatar id={x.id} look={x.look} role={x.role} />
                     <span><small>{roleName(x.role)}</small>{personName(x, lang)}</span>
-                    <em>{t3(...DUTY_NAME[dutyOf(hired[x.id], today)])}</em>
+                    <em>{t3(...DUTY_NAME[dutyOf(hired[x.id], night)])}</em>
                   </button>
                 </li>
               ))}
@@ -539,6 +570,8 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
             <table className="ofc-swap-cmp">
               <thead><tr><th /><th>{personName(o, lang)}</th><th>{personName(w, lang)}</th><th>{t3('差異', '差', 'Change')}</th></tr></thead>
               <tbody>
+                {/* (item 1969: and what each is like) */}
+                <tr><th>{t3('性格', '性格', 'Nature')}</th><td>{natureWord(natureOf(o), o.look.female)[lang]}</td><td>{natureWord(natureOf(w), w.look.female)[lang]}</td><td /></tr>
                 {rows.map(([label, a, b, cost]) => {
                   const d = b - a, good = cost ? d < 0 : d > 0
                   return (

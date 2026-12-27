@@ -56,6 +56,9 @@ export type CrewMoodIn = {
   /** (item 1551) asleep on their feet, starting awake, or caught at it a moment after (game/staff/doze's phase; one come to of themselves
    * not caught: none) */
   doze?: 'doze' | 'startle' | 'sheepish'
+  /** (item 1969) how often they hum to themselves, times the usual; and short of temper (game/staff/nature's shortWith): pressed, cross with it a moment at a time, not in a sweat */
+  hums?: number
+  short?: boolean
 }
 
 /** what they carry from one frame to the next: whether they're feeling pressed (and since when the load's been up), their next hum or sigh;
@@ -176,7 +179,7 @@ export function crewMood(s: CrewMoodState, i: CrewMoodIn, seed: number): CrewMoo
   const cold = i.bond < COLD_BOND
   if (s.spell !== 'none' && now >= s.spellUntil) s.spell = 'none'
   if (now >= s.nextAt) {
-    s.nextAt = now + spellGap(seed, now / 1000)
+    s.nextAt = now + spellGap(seed, now / 1000) / (warm ? i.hums ?? 1 : 1)
     // (item 1654: a sigh not before its own while after the last)
     if (!s.pressed && !i.tired && !urged && (warm || (cold && now >= s.sighNext))) {
       s.spell = warm ? 'note' : 'gloom'
@@ -195,6 +198,7 @@ export function crewMood(s: CrewMoodState, i: CrewMoodIn, seed: number): CrewMoo
   if (feel?.face === 'mad') return { ...out, emote: 'anger', level: Math.max(0.6, left) }
   // (cold with the owner and pressed hard: cross with it, the anger mark, a little)
   if (cold && s.pressed && i.load >= 0.8) return { ...out, emote: 'anger', level: 0.6 }
+  if (i.short && !feel && !i.tired && s.pressed && now < s.burstUntil) return { ...out, emote: 'anger', level: 0.6 }
   if (feel?.face === 'shy') return { ...out, emote: 'shy', level: Math.max(0.6, left), bounce: 0.5 }
   if (feel?.face === 'happy' || feel?.face === 'proud') return { ...out, emote: 'sparkle', level: Math.max(0.6, left), bounce: 1 }
   if (i.tired) return now < s.tiredUntil ? { ...out, emote: 'gloom', level: 1 } : out

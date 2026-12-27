@@ -13,7 +13,7 @@ function night(crew: Record<string, Hand>, from: number, to: number, d = 1) {
   const sums = { wage: 0, overtime: 0, night: 0 }
   for (let m = from + 1; m <= to; m++) {
     const now = d * 1440 + m
-    const p = crewPay(ids.map((id) => ({ wage: crew[id].wage, since: crew[id].since === undefined ? undefined : d * 1440 + crew[id].since!, gone: crew[id].out !== undefined && m > crew[id].out! })), 1, now)
+    const p = crewPay(ids.map((id) => ({ wage: crew[id].wage, since: crew[id].since === undefined ? undefined : d * 1440 + crew[id].since!, gone: crew[id].out !== undefined && m > crew[id].out!, paid: book.each.get(id)?.min })), 1, now)
     sums.wage += p.pay; sums.overtime += p.over; sums.night += p.night
     tallyPay(book, d, ids, p.each)
   }
@@ -46,6 +46,20 @@ feature('員工的薪資明細與出缺勤（第 1860 項）', () => {
       expect(w.works[3].overMin).toBe(0)
       expect(w.works[0].overMin).toBeGreaterThan(4 * 60)
     })
+  })
+  // (item 1975: the break in the middle, not paid, on their sheet)
+  scenario('中間出去休息的，明細寫休息幾分、那段不計薪', ({ given, when, then, and }) => {
+    given('一位早班 15:45 到店，22:00 出去、22:45 回來，00:30 下班', (w) => {
+      const book = { day: -1, each: new Map<string, Paid>() }
+      for (let m = OPEN_AT + 1; m <= 24 * 60 + 30; m++) {
+        const out = m > 22 * 60 && m <= 22 * 60 + 45
+        tallyPay(book, 1, ['a'], crewPay([{ wage: 300, since: 1440 + (m > 22 * 60 + 45 ? 22 * 60 + 45 : 15 * 60 + 45), gone: out, paid: book.each.get('a')?.min }], 1, 1440 + m).each)
+      }
+      w.paid = book.each
+    })
+    when('打烊時記下來', (w) => { w.work = dayWorks({ a: rota() }, w.paid, 1, 1, 1440 + OPEN_AT, new Map()).get('a') })
+    then('上班 8 小時、休息 45 分、沒有加班', (w) => { expect(w.work).toMatchObject({ s: 'in', min: 480, rest: 45, overMin: 0 }) })
+    and('從 15:45 記到 00:30', (w) => { expect([w.work.from - 1440, w.work.to - 1440]).toEqual([15 * 60 + 45, 24 * 60 + 30]) })
   })
   scenario('分錢時不多不少', ({ then }) => {
     then('三個人各 33.4，總共 100：34、33、33', () => { expect(shareOut([33.4, 33.4, 33.4], 100)).toEqual([34, 33, 33]) })

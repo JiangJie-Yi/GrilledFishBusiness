@@ -30,7 +30,11 @@ feature('滑鼠指著東西時的標籤（日文、英文）', () => {
       expect(tipIn('現在 6℃（設定 4℃）', 'en')).toBe('Now 6℃ (set to 4℃)')
       expect(tipIn('食材 3/10｜點一下打開冷凍區', 'en')).toBe('3/10 on the board｜Click for the freezer')
       expect(tipIn('筷子 24/30 雙（10 雙一束，3 束）｜點一下關上', 'ja')).toBe('箸 24/30 膳（10 膳ずつ 3 束）｜クリックで閉める')
-      expect(tipIn('外型像盛白飯的木飯桶（おひつ），裡面保溫著打包好的外帶（2 份）｜點一下打開', 'en')).toBe('Shaped like a rice tub, keeping packed takeaways warm (2)｜Click to open')
+      expect(tipIn('外送用的保溫袋（とどけ丸）｜裡面有 2 袋打包好的外帶｜點一下打開', 'en')).toBe('A delivery rider’s warm bag (Todokemaru)｜2 packed takeaways in it｜Click to open')
+    })
+    and('白米桶與旁邊的米袋（第 1952 項）', () => {
+      for (const l of ['桶裡還有 29 合・旁邊 1 袋沒開｜煮飯從這裡量米，快沒了就再開一袋倒進來｜點一下開常溫區補貨', '桶裡沒有米了・旁邊沒有米袋了｜煮飯從這裡量米', '還有 1 袋沒開（一袋 5 公斤，33 合）｜米桶快沒了就剪開倒進去', '還有 0 袋沒開（一袋 5 公斤，33 合）｜都倒進米桶了', '外送用的保溫袋（とどけ丸）｜現在是空的｜點一下蓋上'])
+        for (const lang of ['ja', 'en'] as const) expect(tipIn(l, lang), l).not.toMatch(lang === 'en' ? /[\u3400-\u9fff]/ : /[裡邊倒]/)
     })
   })
   scenario('收銀機每個鍵的說明、說明書每一頁都有三種語言（第 1938 項）', ({ then, and }) => {

@@ -17,12 +17,14 @@ export const monthOf = (d: number) => Math.floor((Math.max(1, d) - 1) / MONTH_DA
 
 /** one day of theirs, `d` the day as the closing sheet numbers it: in and paid; off on the rota; or on it and never came in. In: when they came
  * and went (the game's minutes from day 0), the minutes paid, those over eight hours and at night, and the pay (NT$, whole): the hour's pay,
- * the overtime's extra, the night's; `late` how many minutes after they were due */
+ * the overtime's extra, the night's; `late` how many minutes after they were due; (item 1975) `rest`, the minutes of their break, not paid */
 export type DayWork = { d: number; s: 'in' | 'off' | 'none'; from?: number; to?: number; min?: number; overMin?: number; nightMin?: number
-  base?: number; over?: number; night?: number; late?: number }
+  base?: number; over?: number; night?: number; late?: number; rest?: number }
 /** a month's so far: the days they were in, the minutes, the pay in its three parts */
 export type MonthWork = { m: number; days: number; min: number; base: number; over: number; night: number }
 export const payOfDay = (w: Pick<DayWork, 'base' | 'over' | 'night'>) => (w.base ?? 0) + (w.over ?? 0) + (w.night ?? 0)
+/** (item 1975) how many nights one of them's worked, as far as it's kept: the month's, or, a month just begun, the last days' */
+export const nightsIn = (r: Pick<Rota, 'att' | 'mon'>) => Math.max(r.mon?.days ?? 0, (r.att ?? []).filter((x) => x.s === 'in').length)
 
 /** `parts` as whole numbers coming to `total` (a whole number near their sum): each its own rounded down, what's left a one each to those with
  * the most over */
@@ -50,7 +52,7 @@ export function dayWorks(hired: Readonly<Record<string, Pick<Rota, 'shift' | 'we
     const [base, over, night] = shareOut([p.pay - p.over - p.night, p.over, p.night], whole[ids.indexOf(id)])
     const late = Math.round(p.from - Math.max(opened, hours, due.get(id) ?? -Infinity))
     out.set(id, { d, s: 'in', from: Math.round(p.from), to: Math.round(p.to), min: Math.round(p.min), overMin: Math.round(p.overMin), nightMin: Math.round(p.nightMin),
-      base, over, night, ...(late > LATE_AFTER ? { late } : {}) })
+      base, over, night, ...(late > LATE_AFTER ? { late } : {}), ...(p.rest && p.rest >= 1 ? { rest: Math.round(p.rest) } : {}) })
   }
   return out
 }
@@ -59,8 +61,8 @@ export function dayWorks(hired: Readonly<Record<string, Pick<Rota, 'shift' | 'we
 function together(a: DayWork, b: DayWork): DayWork {
   if (a.s !== 'in') return b.s === 'off' && a.s === 'none' ? a : b
   if (b.s !== 'in') return a
-  const sum = (k: 'min' | 'overMin' | 'nightMin' | 'base' | 'over' | 'night') => (a[k] ?? 0) + (b[k] ?? 0)
-  return { ...a, to: b.to, min: sum('min'), overMin: sum('overMin'), nightMin: sum('nightMin'), base: sum('base'), over: sum('over'), night: sum('night') }
+  const sum = (k: 'min' | 'overMin' | 'nightMin' | 'base' | 'over' | 'night' | 'rest') => (a[k] ?? 0) + (b[k] ?? 0), rest = sum('rest')
+  return { ...a, to: b.to, min: sum('min'), overMin: sum('overMin'), nightMin: sum('nightMin'), base: sum('base'), over: sum('over'), night: sum('night'), ...(rest ? { rest } : {}) }
 }
 
 /** the month with a day's work added to it (begun afresh with a new month) */

@@ -1,11 +1,13 @@
 import { expect } from 'vitest'
+import * as THREE from 'three'
 import { feature, scenario } from './bdd'
+import { overFrom } from '@/shops/grill/roasting/crew'
 import { COME_GAP, comingAfter, comingLater, crewChange, dutyList, firstDay, FLOOR_HELD_MOST, floorHeld, floorPlaces, gettingReady, keptOutside, kitchenNow, seatCrew, type Hand, type Placed, type Where } from '@/game/staff/handover'
 import { helperOf, platerOf } from '@/game/kitchen/kitchenCrew'
 import { ARRIVE_LATE, comeInNow, dutyDay, LATE_IN, ON_WAY, PREP_CREW, SHOP, wayTaken } from '@/game/world/shopState'
 import { ARRIVE_FROM } from '@/game/staff/commute'
 import { CLOSE_AT, OPEN_AT } from '@/game/world/hours'
-import { LET_GO, NEW_HERE, NOT_OPENED, ROTA_OFF, STAND_IN_OFF } from '@/data/commuteLines'
+import { BREAK_BACK, BREAK_GO, LET_GO, NEW_HERE, NOT_OPENED, ROTA_OFF, STAND_IN_OFF, TAKES_OVER } from '@/data/commuteLines'
 
 // (item 1393, the owner's 「我發現到了開店時間沒開店，我再突然開店，原本一樓的兩位員工會突然消失在從門口走進。」: no one hired, the shop's own
 // server and second cook in for the getting ready; the moment others were hired in their place (by hand or by the auto-run) they were gone
@@ -261,7 +263,73 @@ feature('交班：已經在店裡的員工不會憑空消失，新來的從門�
     and('白天沒有人準備時，凌晨不會突然有人來', () => { expect(gettingReady(6, 60, opened(4), false)).toBe(false) })
   })
 
+  // (item 1975, the owner's 「基本工時為8H」: the second cook's shift ends at 00:30, the third's goes on to the shutting)
+  scenario('二廚下班或出去休息，三廚走過來接他的位置，不另外請人代班', ({ given, when, then, and }) => {
+    given('廚房有二廚與三廚，外場有人', (w) => { w.crew = seatCrew([D, E, A]); w.places = { d: 'in', e: 'in', a: 'in' }; w.where = (id: string) => w.places[id] ?? 'home' })
+    when('二廚的班結束了', (w) => {
+      w.want = dutyList([E, A], houseServer, houseChef)
+      w.crew = crewChange(w.crew, w.want, w.where, () => true).crew
+    })
+    then('名單上三廚做二廚的工作，沒有代班的人', (w) => { expect(w.want.map((m: Hand) => [m.id, m.role])).toEqual([['e', 'chef'], ['a', 'server']]) })
+    and('二廚還在位置上收尾，三廚照做自己的事，先不過去', (w) => { expect(one(w.crew, 'e')).toMatchObject({ m: E }); expect(one(w.crew, 'e')!.turns).toBeUndefined(); expect(one(w.crew, 'd')).toMatchObject({ off: true }) })
+    and('二廚往外走了，三廚不再接新的事，手上的做完才換過去', (w) => {
+      w.places.d = 'going'
+      w.crew = crewChange(w.crew, w.want, w.where, () => false).crew
+      expect(one(w.crew, 'e')).toMatchObject({ m: E, turns: true })
+      w.crew = crewChange(w.crew, w.want, w.where, () => true).crew
+      expect(one(w.crew, 'e')!.m.role).toBe('chef'); expect(one(w.crew, 'e')!.place).toBe(0); expect(one(w.crew, 'e')!.turns).toBeUndefined()
+    })
+  })
+  scenario('二廚休息回來，三廚還給他位置', ({ given, when, then, and }) => {
+    given('二廚在外面吃飯，三廚頂著', (w) => {
+      w.places = { d: 'gone', e: 'in', a: 'in' }; w.where = (id: string) => w.places[id] ?? 'home'
+      w.crew = seatCrew(dutyList([E, A], houseServer, houseChef))
+      expect(one(w.crew, 'e')!.m.role).toBe('chef')
+    })
+    when('他的休息時間到了，名單又有他，人還在門外等', (w) => {
+      w.want = dutyList([D, E, A], houseServer, houseChef)
+      w.look = (busy = false) => { w.crew = crewChange(w.crew, w.want, w.where, (_: string, relieved: boolean) => !busy || relieved).crew }
+      w.look(); w.places.d = 'home'; w.look()
+    })
+    // (item 1975: given back as he was due, or wanted at her own while she plated, carried and fetched all at once, nobody went for an order; and he never came in)
+    then('他已經在名單上；三廚還在備料台，照樣拿單、備料、裝盤', (w) => {
+      expect(w.crew.map((p: { m: Hand; place: number; late: boolean }) => [p.m.id, p.m.role, p.place, p.late]).sort()).toEqual([['a', 'server', 0, false], ['d', 'chef', 0, true], ['e', 'chef', 0, false]])
+      expect(one(w.crew, 'e')!.turns).toBeUndefined()
+      expect(platerOf(kitchenNow(drawn(w.crew)), houseChef)!.id).toBe('e'); expect(helperOf(kitchenNow(drawn(w.crew)))!.id).toBe('e')
+    })
+    and('他進了門，三廚手上還有一份：做完這一份，不再接新的', (w) => { w.places.d = 'coming'; w.look(true); expect(one(w.crew, 'e')).toMatchObject({ turns: true }); expect(one(w.crew, 'e')!.m.role).toBe('chef') })
+    and('他站到備料台，沒做完的他接著做，三廚退回自己的位置', (w) => {
+      w.places.d = 'in'; w.look(true)
+      expect(w.crew.map((p: { m: Hand; place: number; late: boolean }) => [p.m.id, p.m.role, p.late]).sort()).toEqual([['a', 'server', false], ['d', 'chef', false], ['e', 'sous', false]])
+      expect(one(w.crew, 'e')!.turns).toBeUndefined()
+    })
+  })
+  scenario('二廚回來時三廚正好閒著，他一進門就讓出備料台，不會兩個人站在同一個位置', ({ given, when, then }) => {
+    given('二廚走在回來的路上，三廚頂著', (w) => {
+      w.places = { d: 'gone', e: 'in' }; w.where = (id: string) => w.places[id] ?? 'home'
+      w.crew = crewChange(seatCrew(dutyList([E], houseServer, houseChef)).filter((p) => p.m.id === 'e'), dutyList([D, E], houseServer, houseChef).filter((m) => m.id !== 'house-server'), w.where).crew
+      expect(one(w.crew, 'd')).toMatchObject({ late: true })
+    })
+    when('他進了門', (w) => { w.places.d = 'coming'; w.crew = crewChange(w.crew, dutyList([D, E], houseServer, houseChef).filter((m) => m.id !== 'house-server'), w.where).crew })
+    then('三廚往自己的位置走', (w) => { expect(one(w.crew, 'e')!.m.role).toBe('sous') })
+  })
+  // (item 1975: a whole night's: back from his break at 23:51 and off home at 00:30, the third cook on her way back to her own place all that while, out plating in between: at the board the next frame)
+  scenario('走回自己位置的半路上又要去接他的位置：從走到的地方走回來，不會一下就站在備料台', ({ given, when, then, and }) => {
+    const board = new THREE.Vector3(0, 0, 0), bay = new THREE.Vector3(4, 0, 0)
+    given('三廚站在備料台，二廚回來了，她往自己的位置走到一半', (w) => {
+      expect(overFrom(null, board, board, board)).toBe(null)
+      w.over = overFrom(null, board, bay, board); w.over.gone = 2; w.at = new THREE.Vector3(2, 0, 0)
+      expect(overFrom(w.over, board, bay, w.at)).toBe(w.over)
+    })
+    when('二廚下班，備料台又是她的', (w) => { w.over = overFrom(w.over, board, board.clone(), w.at) })
+    then('她從走到的地方走回去', (w) => { expect(w.over.way[0].toArray()).toEqual([2, 0, 0]); expect(w.over.way.at(-1).toArray()).toEqual([0, 0, 0]); expect(w.over.len).toBeCloseTo(2, 5) })
+    and('到了就站著，不用再走', () => { expect(overFrom(null, board, board.clone(), board)).toBe(null) })
+  })
+  scenario('二廚與三廚都沒有，才請臨時的二廚', ({ then }) => {
+    then('名單上多一位代班的', () => { expect(dutyList([A], houseServer, houseChef).map((m) => m.id)).toEqual(['a', 'house-chef']) })
+  })
+
   scenario('走的人與新來的人各有話說，中日英都有', ({ then }) => {
-    then('每一種都不只一句', () => { for (const pool of [STAND_IN_OFF, ROTA_OFF, LET_GO, NOT_OPENED, NEW_HERE]) for (const l of ['zh', 'ja', 'en'] as const) expect(pool[l].length).toBeGreaterThan(1) })
+    then('每一種都不只一句', () => { for (const pool of [STAND_IN_OFF, ROTA_OFF, LET_GO, NOT_OPENED, NEW_HERE, BREAK_GO, BREAK_BACK, TAKES_OVER]) for (const l of ['zh', 'ja', 'en'] as const) expect(pool[l].length).toBeGreaterThan(1) })
   })
 })

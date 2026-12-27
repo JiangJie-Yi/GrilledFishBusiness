@@ -5,22 +5,23 @@ import { personName } from '@/data/people'
 import { bondOf, stageOf } from '@/game/staff/affinity'
 import type { DayWork } from '@/game/staff/attendance'
 import { weekFrom, type Rota } from '@/game/staff/shifts'
-import { dutyDay } from '@/game/world/shopState'
+import { rotaDay } from '@/app/core/rotaDay'
 import type { DayRecord } from '@/game/money/daySummary'
 import { minutesOf } from '@/game/world/hours'
 import { getClock } from '@/ui/kit/clockStore'
+import { charmOf } from '@/game/staff/charm'
 import { nerveOf } from '@/game/staff/nerve'
 import type { StaffPopWho } from '@/ui/panels/StaffPop'
 
 const spiritOf = (fatigue: number) => Math.round(100 - fatigue)
 
-export function staffCard(lang: Lang, w: Worker, r: Rota, job: Job | undefined, pay: { hour: number; market: number }, live: DayWork | null, gone: boolean): StaffPopWho {
-  const dot = lang === 'en' ? ', ' : '・', nights = weekFrom(r, dutyDay(false)).filter((d) => d !== 'off').length, { stage } = stageOf(r.bond)
+export function staffCard(lang: Lang, w: Worker, r: Rota, job: Job | undefined, pay: { hour: number; market: number }, live: DayWork | null, gone: boolean, resting = false): StaffPopWho {
+  const dot = lang === 'en' ? ', ' : '・', nights = weekFrom(r, rotaDay(false)).filter((d) => d !== 'off').length, { stage } = stageOf(r.bond)
   const role = job ? tl(lang, job.zh.split('（')[0], job.ja, ROLE_EN[job.role] ?? job.zh) : ''
   const about = [role, tl(lang, `一週 ${nights} 天`, `週 ${nights} 日`, `${nights} nights a week`), w.look.female ? tl(lang, '女', '女性', 'F') : tl(lang, '男', '男性', 'M'),
     tl(lang, `${w.years} 歲`, `${w.years} 歳`, `${w.years} yrs`)].join(dot)
-  return { id: w.id, name: personName(w, lang), look: w.look, role: w.role, about, sheet: { live, gone, att: r.att ?? [], mon: r.mon, pay: { ...pay, raise: pay.hour - w.wage }, spirit: spiritOf(r.fatigue), worn: isTired(r.fatigue),
-    bond: Math.round(bondOf(r.bond)), stage: tl(lang, stage.zh, stage.ja, stage.en), stats: { skill: w.skill, speed: w.speed, stamina: w.stamina, nerve: nerveOf(w) } } }
+  return { id: w.id, name: personName(w, lang), look: w.look, role: w.role, w, about, sheet: { live, gone, resting, att: r.att ?? [], mon: r.mon, pay: { ...pay, raise: pay.hour - w.wage }, spirit: spiritOf(r.fatigue), worn: isTired(r.fatigue),
+    bond: Math.round(bondOf(r.bond)), stage: tl(lang, stage.zh, stage.ja, stage.en), stats: { skill: w.skill, speed: w.speed, stamina: w.stamina, nerve: nerveOf(w), charm: charmOf(w) } } }
 }
 
 /** the owner's own: in every day the shop was open, by the books' days (their hours), and no pay */

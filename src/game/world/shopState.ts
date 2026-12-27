@@ -3,7 +3,8 @@ import type { ActMood } from '@/data/moodActs'
 import { keep } from '@/game/system/hotKeep'
 import { urgePace } from '@/game/staff/urge'
 import { dozePace } from '@/game/staff/doze'
-import { strainPace } from '@/game/staff/nerve'
+import { feltBy, natureBy } from '@/game/staff/nature'
+import { nerveBy, strainPace } from '@/game/staff/nerve'
 import { rushPace } from '@/game/staff/rushPace'
 import { nudgePace } from '@/game/staff/dozeNudge'
 import { SCOLD_NOW, stungPace } from '@/game/staff/scold'
@@ -37,13 +38,15 @@ export const LODGERS = keep(import.meta.hot, 'LODGERS', new Set<string>())
 /** (item 696, game/companion) the owner's companion, if he has one (App keeps it from the rotas): downstairs with him while the shop's shut by
  * day, up the stair with him at night */
 export const COMPANION = keep(import.meta.hot, 'COMPANION', { id: null as string | null, down: false })
-export const SHOP = keep(import.meta.hot, 'SHOP', { closing: false, leaving: false, openedAt: -1e9, day: 0, walking: new Set<string>(), inRoom: 0, toFetch: 0, counted: false, hurry: false, open: false, sipAt: -1e9, drawnAt: -1e9, late: -1, owed: 0, callers: 0, few: false })
-/** the business day whose shift is on (game/shifts): the one open (once counted), or the one coming; the same number either side of the
- * opening, so nobody's swapped for a frame as the shop opens */
+export const SHOP = keep(import.meta.hot, 'SHOP', { closing: false, leaving: false, openedAt: -1e9, day: 0, night: -1, walking: new Set<string>(), inRoom: 0, toFetch: 0, counted: false, hurry: false, open: false, sipAt: -1e9, drawnAt: -1e9, late: -1, owed: 0, callers: 0, few: false })
+/** the business day by the count of those opened: the one open (once counted), or the one coming; the same number either side of the opening. (Item 1948: whose shift it is goes by the
+ * calendar's, app/core/rotaDay: this count's behind it by every night gone by with the shop shut) */
 export const dutyDay = (open: boolean) => (open && SHOP.counted ? SHOP.day : SHOP.day + 1)
 /** (item 1468, the owner's 「記得要當天上班才會支薪」) each one's pay on the business day `day` (SHOP.day's) so far, as App pays it (game/hours'
  * tallyPay): the closing sheet's who was in and for how long */
 export const PAID = keep(import.meta.hot, 'PAID', { day: -1, each: new Map<string, Paid>() })
+/** (item 1975) how many hours one of them's worked on the business day so far, as they're paid for them: the getting ready with it, their break and the night after they've gone home not */
+export const workedToday = (id: string) => (PAID.day === SHOP.day ? (PAID.each.get(id)?.min ?? 0) / 60 : 0)
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __shop?: typeof SHOP }).__shop = SHOP
 /**
  * Who of the staff is clocked in (item 336): each one from when they're in at their place as the shop opens (the game's minutes from day 0;
@@ -175,6 +178,10 @@ export const GAZE = keep(import.meta.hot, 'GAZE', new Map<number, Gaze>())
 // stood free: a look of nobody's but their own, so any other (a word with a colleague, a customer come in) is taken over it)
 export type StaffGaze = { x: number; z: number; from: number; until: number; y?: number; turn?: number }
 export const STAFF_GAZE = keep(import.meta.hot, 'STAFF_GAZE', new Map<string, StaffGaze>())
+/** (item 1118) where each of the staff is (the world's x, z) and whether they're sweating just now, kept as they're drawn (StaffFigure; the one of them shown: the plater's two figures, the
+ * kitchen's and the floor's, one at a time; `seen` when, performance.now()'s, so one gone a moment counts for nothing): a customer's complaint heard by the nearest two of them (game/staff/crewMood's
+ * heardAt), the shop's sweat over no more than two at once (BURST_CROWD); (item 1945) a customer looking round at the one they're saying it to */
+export const CREW_SPOTS = keep(import.meta.hot, 'CREW_SPOTS', new Map<string, { x: number; z: number; sweat: boolean; seen: number }>())
 /** (item 1800) the TV over the way in, as it hangs (shops/grill/dining/doorTv keeps it, each frame it's on): whether it's on, where its screen's
  * middle is and which way that faces (the world's) */
 export const DOOR_TV = keep(import.meta.hot, 'DOOR_TV', { on: false, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 1 })
@@ -221,7 +228,11 @@ export const CREW_ROLES = keep(import.meta.hot, 'CREW_ROLES', new Map<string, Ro
 export const CREW_MOOD = keep(import.meta.hot, 'CREW_MOOD', new Map<string, { face: 'shy' | 'happy' | 'mad' | 'proud' | 'surprised'; until: number; act?: ActMood | null; size?: number }>())
 /** (item 1827: acted out too, game/staff/moodCues: as the face goes, or as `as` says: another feeling than the face's (praised, shy of face, they jump
  * for joy; a cut, sore of face, they're in tears), or smaller, `size` 0 their face alone) */
-export const moodFor = (id: string, face: 'shy' | 'happy' | 'mad' | 'proud' | 'surprised', ms = 3000, as?: { act?: ActMood | null; size?: number }) => { CREW_MOOD.set(id, { face, until: performance.now() + ms, ...as }) }
+/** (item 1969: how long it stays on them, and how much of a sore one they keep down, by what they're like and their EQ: game/staff/nature's feltBy) */
+export const moodFor = (id: string, face: 'shy' | 'happy' | 'mad' | 'proud' | 'surprised', ms = 3000, as?: { act?: ActMood | null; size?: number }) => {
+  const f = feltBy(natureBy(id), nerveBy(id), { ...as, face, ms })
+  CREW_MOOD.set(id, { face: f.face, until: performance.now() + f.ms, ...('act' in f ? { act: f.act } : {}), ...(f.size !== undefined ? { size: f.size } : {}) })
+}
 /** when a customer last complained of the wait (performance.now(), shops/grill/bar's gripe): the owner and the staff look alarmed a moment
  * (the owner's: Overcooked's panic as the orders pile up); and where (the world's x, z: their seat; NaN not known): only those near it hear
  * it (item 1118, game/staff/crewMood's heardAt) */

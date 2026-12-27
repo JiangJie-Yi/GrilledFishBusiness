@@ -4,6 +4,7 @@
 // their heads and in the log, their face, their head hung (SCOLD_NOW, StaffFigure)
 import { useEffect, type MutableRefObject } from 'react'
 import { bondAfter, bondLogged, bondOf, BOND_DELTA } from '@/game/staff/affinity'
+import { bondWith, natureBy } from '@/game/staff/nature'
 import { BOSS_TELL, cheerOk, HANG_AT, SCOLD_NOW, scoldGapOk, scoldKind, scoldsAfter, SORE_S, type BossSaw } from '@/game/staff/scold'
 import type { Rota } from '@/game/staff/shifts'
 import { dutyDay, moodFor, OWNER_AT, SHOP, STAFF_GAZE, STAFF_TIRED } from '@/game/world/shopState'
@@ -45,11 +46,12 @@ export function useBossTell(chatCore: ChatCore, shopCore: ShopCore, hiredNow: Mu
         const kind = scoldKind(e.why, STAFF_TIRED.has(e.id), today, r.scolds)
         if (!kind) return
         BOSS_TELL.last = now
-        const v = bondAfter(r.bond, kind) - bondOf(r.bond)
+        // (item 1969: the harder on one who takes it to heart: natureBy)
+        const v = bondAfter(r.bond, kind, natureBy(e.id)) - bondOf(r.bond)
         setHired((h) => {
           const x = h[shop]?.[e.id]
           if (!x) return h
-          const bond = bondAfter(x.bond, kind)
+          const bond = bondAfter(x.bond, kind, natureBy(e.id))
           return { ...h, [shop]: { ...h[shop], [e.id]: { ...x, bond, scolds: scoldsAfter(x.scolds, today),
             bondLog: bondLogged(x.bondLog, { d: today, k: kind, v: bond - bondOf(x.bond) }) } } }
         })
@@ -62,7 +64,8 @@ export function useBossTell(chatCore: ChatCore, shopCore: ShopCore, hiredNow: Mu
         later(HANG_AT * 1000, () => {
           sayStaff.current(e.id, STAFF_SCOLDED[kind], SHOP.day, k)
           // (sore after it, a telling-off; worn out and spoken to, sheepish)
-          moodFor(e.id, kind === 'chide' ? 'shy' : 'mad', SORE_S * 1000)
+          // (item 1969: the longer on their face, the harder they take it; past the crying (moodCues' TOLD_CRY) the face alone)
+          moodFor(e.id, kind === 'chide' ? 'shy' : 'mad', SORE_S * 1000, { act: null })
           talk('staff', scoldLog(lang, nameOf(shop, e.id, lang), e.why, signed(v)))
         })
         return
@@ -75,7 +78,7 @@ export function useBossTell(chatCore: ChatCore, shopCore: ShopCore, hiredNow: Mu
         for (const [id, [shop]] of who) {
           const x = out[shop]?.[id]
           if (!x) continue
-          const bond = bondAfter(x.bond, 'cheer')
+          const bond = bondAfter(x.bond, 'cheer', natureBy(id))
           out = { ...out, [shop]: { ...out[shop], [id]: { ...x, bond, cheered: today, bondLog: bondLogged(x.bondLog, { d: today, k: 'cheer', v: bond - bondOf(x.bond) }) } } }
         }
         return out
@@ -86,7 +89,8 @@ export function useBossTell(chatCore: ChatCore, shopCore: ShopCore, hiredNow: Mu
       const [first] = who[Math.floor(Math.random() * who.length)]
       later(1100, () => {
         sayStaff.current(first, STAFF_CHEERED, SHOP.day, k)
-        talk('staff', cheerLog(lang, who.map(([id, [s]]) => nameOf(s, id, lang)), signed(BOND_DELTA.cheer)))
+        const by = who.map(([id]) => bondWith(natureBy(id), 'cheer', BOND_DELTA.cheer)), lo = Math.min(...by), hi = Math.max(...by)
+        talk('staff', cheerLog(lang, who.map(([id, [s]]) => nameOf(s, id, lang)), lo === hi ? signed(lo) : `${signed(lo)}～${signed(hi)}`))
       })
     }
     // (in development, `__scold(id, 'pass')`, `__cheer()`: as if the owner had seen it just now, to try what follows)

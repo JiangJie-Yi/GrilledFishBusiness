@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import { expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
-import { batchSeconds, FINISH_S, LOAD_S, putBy } from '@/game/kitchen/station'
+import { batchSeconds, FINISH_S, finishS, LOAD_S, putBy } from '@/game/kitchen/station'
 import { SHAPE_EACH } from '@/game/kitchen/rice'
 import { basketAt, newBasket } from '@/game/staff/platerActs'
 import { TIPPED } from '@/game/staff/prepWork'
@@ -112,15 +112,15 @@ feature('等菜的客人走了', () => {
   const goes = (id: string, whole: number, from: number) => { const at = [from]; for (let t = from; t < whole; ) { t = putBy(id, t + FRAME, whole); at.push(t) } return at }
   scenario('切好的料已經端到炸台：先倒進炸籃，再撈起來收掉', ({ given, when, then, and }) => {
     const w = { at: [] as number[] }
-    given('他端著切好的薯條走到炸台，等的人剛走', () => { expect(of).toBeGreaterThan(LOAD_S + FINISH_S) })
+    given('他端著切好的薯條走到炸台，等的人剛走', () => { expect(of).toBeGreaterThan(LOAD_S + finishS('Fries')) })
     when('他做完這一份', () => { w.at = goes('Fries', of, 0) })
     then('倒料從頭到尾都看得到，一格都沒跳過', () => { const till = w.at.findIndex((t) => t >= TIPPED.rest); for (let i = 1; i <= till; i++) expect(w.at[i] - w.at[i - 1]).toBeCloseTo(FRAME, 6) })
-    and('下鍋以後不等它炸完，直接撈', () => { expect(w.at.length * FRAME).toBeLessThan(LOAD_S + FINISH_S + 0.1) })
-    and('炸籃沒有忽上忽下：跳過去的前後都在油裡同一個地方', () => { expect(basketAt(LOAD_S, of, newBasket())).toEqual(basketAt(of - FINISH_S, of, newBasket())) })
+    and('下鍋以後不等它炸完，直接撈', () => { expect(w.at.length * FRAME).toBeLessThan(LOAD_S + finishS('Fries') + 0.1) })
+    and('炸籃沒有忽上忽下：跳過去的前後都在油裡同一個地方', () => { expect(basketAt(LOAD_S, of, newBasket())).toEqual(basketAt(of - finishS('Fries'), of, newBasket())) })
   })
   scenario('已經在爐上煎的、在砧板上做的：照樣直接收尾', ({ then, and }) => {
     then('玉子燒做到一半，馬上跳到盛盤', () => { expect(putBy('Tamagoyaki', 4, 30)).toBe(30 - FINISH_S) })
     and('已經在盛盤的不倒退', () => { expect(putBy('Tamagoyaki', 29.2, 30)).toBe(29.2) })
-    and('炸籃裡已經在炸的也馬上撈', () => { expect(putBy('Fries', 6, 24)).toBe(24 - FINISH_S) })
+    and('炸籃裡已經在炸的也馬上撈', () => { expect(putBy('Fries', 6, 24)).toBe(24 - finishS('Fries')) })
   })
 })

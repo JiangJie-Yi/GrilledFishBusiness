@@ -23,6 +23,7 @@ import { MENU_MAX, type Entry } from '@/data/recipes'
 import { stampSound, tabSound } from '@/ui/kit/uiSound'
 import { entriesBySection } from '@/data/kitchenDishes'
 import { dutyDay, SHOP } from '@/game/world/shopState'
+import { rotaDay } from '@/app/core/rotaDay'
 import { MEAL_COST, MEAL_EVERY, TRIP_COST, TRIP_EVERY, canPraise, outingWait } from '@/game/staff/affinity'
 import { CANDIDATES, handsOf, wageOf } from '@/game/staff/hiring'
 import { nightCopied, weekPlanned } from '@/game/staff/rotaPlan'
@@ -251,9 +252,9 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
                 chef={(() => { const c = staffOf(dish.id, 'chef')[0]; return c ? personName(c, lang) : null })()}
                 talk={talkBy[dish.id] ?? []} onTalk={(text) => chefChat(dish, text)} {...menuOps} />
             )}
-            rota={{ days: dayLog, auto, onDuty: (id, day, duty) => setHired((h) => ({ ...h, [dish.id]: { ...(h[dish.id] ?? {}), [id]: ownDuty(h[dish.id][id], day, duty, dutyDay(ai)) } })),
-              onPlan: () => setHired((h) => ({ ...h, [dish.id]: weekPlanned(h[dish.id] ?? {}, handsOf(CANDIDATES[dish.id] ?? [], h[dish.id] ?? {}), dayLog, dutyDay(ai), (d) => weatherOf(d).sky, { open: !!ai }) })),
-              onCopy: () => setHired((h) => ({ ...h, [dish.id]: nightCopied(h[dish.id] ?? {}, dutyDay(ai)) })) }}
+            rota={{ night: rotaDay(ai), days: dayLog, auto, onDuty: (id, day, duty) => setHired((h) => ({ ...h, [dish.id]: { ...(h[dish.id] ?? {}), [id]: ownDuty(h[dish.id][id], day, duty, rotaDay(ai)) } })),
+              onPlan: () => setHired((h) => ({ ...h, [dish.id]: weekPlanned(h[dish.id] ?? {}, handsOf(CANDIDATES[dish.id] ?? [], h[dish.id] ?? {}), dayLog, rotaDay(ai), (d) => weatherOf(d).sky, { open: !!ai }) })),
+              onCopy: () => setHired((h) => ({ ...h, [dish.id]: nightCopied(h[dish.id] ?? {}, rotaDay(ai)) })) }}
             onReset={askStartOver}
             hired={hired[dish.id] ?? {}}
             rollsLeft={rolls.left} onRoll={rollApplicants}

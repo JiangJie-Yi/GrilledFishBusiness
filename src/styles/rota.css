@@ -1,8 +1,11 @@
-/* the week's rota (item 1858, ui/panels/WeekRota; each one's seven nights small in their row on the staff page: .ofc-week): a row each, a cell a night. A cell's the night from 16:30 to 04:30, its colours the sky's over it (dusk at the left, deep
-   night at the right), seen for as long as they're in: the early part its left two thirds, the late part its right */
-:is(.rota, .ofc-week) { --dusk: #e0913a; --ember: #b2503a; --evening: #57407f; --deep: #1f2b55; }
+/* the week's rota (item 1858, ui/panels/WeekRota) and each one's seven nights small on their card (ui/panels/WeekStrip). (Item 1948, the owner's 「看不太懂班表的排法，且避免漸層」) Every
+   shift one flat colour, the same as its badge's on the roster's faces (.ofc-shift-tag): the early one dusk's orange, the middle one (item 1975) pine green, the late one deep blue, the whole night gold; the busiest of the
+   night, 18:00 to 22:00, a faint tint behind them */
+:is(.rota, .ofc-week) { --early: #b8641c; --mid: #37704e; --late: #34407a; --all: #c9a227; --all-ink: #3b2a10; --rule: rgb(59 42 32 / 0.16); --rule-job: rgb(59 42 32 / 0.45); --peak: rgb(214 120 40 / 0.13); --short: #b0301f; }
 .rota { padding-top: 6px; }
 .rota-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 8px; }
+.rota-bar h3 { display: inline-flex; align-items: baseline; gap: 8px; margin: 0 auto 0 0; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.rota-bar h3 small { font-size: 12px; font-weight: 400; opacity: 0.75; font-variant-numeric: tabular-nums; }
 .rota-bar button {
   display: inline-flex;
   align-items: center;
@@ -18,81 +21,145 @@
   cursor: pointer;
 }
 .rota-bar button:hover { background: #f3e2c2; }
-.rota-legend { display: inline-flex; flex-wrap: wrap; gap: 3px 10px; margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; }
+.rota-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .rota-legend > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.rota-legend .rota-cell { width: 34px; height: 17px; font-size: 11px; font-style: normal; cursor: default; }
+.rota-legend .rota-cell { width: 54px; height: 20px; border: 1px solid var(--rule); border-radius: 3px; cursor: default; }
+.rota-legend .rota-bar-of { inset-block: 2px; }
+:is(.rota-key-peak, .rota-key-short) { width: 20px; height: 16px; border-radius: 3px; background: var(--peak); }
+.rota-key-peak { box-shadow: inset 0 0 0 1px rgb(214 120 40 / 0.3); }
+.rota-key-short { border: 1.5px dashed var(--short); background: none; }
+.rota-key-own { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .rota-none { margin: 18px 0; text-align: center; }
 
-.rota-grid { display: grid; grid-template-columns: minmax(112px, max-content) repeat(7, minmax(44px, 1fr)); gap: 4px; align-items: center; touch-action: pan-y; user-select: none; }
+/* (a sheet ruled for the week: a line under each of them, a stronger one between the jobs, the days ruled off down it; no gaps, so the busiest hours' tint runs all the way down) */
+.rota-grid { display: grid; grid-template-columns: var(--who) repeat(7, minmax(0, 1fr)); align-items: stretch; border-bottom: 1px solid var(--rule); touch-action: pan-y; user-select: none; }
 /* (the days and what each comes to, held at the top of the page as the people scroll by under them) */
-.rota-head { position: sticky; top: -6px; z-index: 2; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: 4px; align-items: center; padding: 6px 0; border-bottom: 1px solid rgb(59 42 32 / 0.25); background: var(--sheet); }
-.rota-day { display: grid; justify-items: center; gap: 1px; font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.rota-head { position: sticky; top: -6px; z-index: 2; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; row-gap: 3px; padding: 6px 0; background: var(--sheet); }
+.rota-day { display: grid; justify-items: center; gap: 1px; font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.rota-day small { font-size: 11px; font-weight: 400; opacity: 0.75; font-variant-numeric: tabular-nums; }
 .rota-day.is-today { color: #a8401f; }
-.rota-sky { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.rota-sky { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .rota-sky.is-clear circle { fill: currentColor; }
-.rota-who { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 28px; }
-.rota-who.is-first { margin-top: 5px; }
-.rota-who.is-foot { min-height: 20px; }
-.rota-name { display: grid; min-width: 0; font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.rota-row { display: contents; }
+.rota-who { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 34px; padding-right: 6px; border-top: 1px solid var(--rule); }
+.rota-who.is-foot { min-height: 20px; border-top: 0; }
+.rota-row.is-first > * { border-top-color: var(--rule-job); }
+.rota-name { display: grid; flex: 1; min-width: 0; font-size: 13px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
 .rota-name small { font-size: 11px; font-weight: 400; opacity: 0.75; }
+.rota-name.is-short { padding-left: 33px; color: var(--short); }
 .rota-who.is-foot .rota-name { display: inline-flex; align-items: baseline; gap: 4px; }
 
 .rota-cell {
   position: relative;
   display: block;
-  height: 26px;
   padding: 0;
-  overflow: hidden;
   border: 0;
-  border-radius: 7px;
-  background: rgb(59 42 32 / 0.1);
+  border-top: 1px solid var(--rule);
+  border-left: 1px solid var(--rule);
+  background: none;
   color: inherit;
   font: inherit;
-  font-size: 13px;
   cursor: pointer;
 }
-.rota-cell i { position: absolute; inset: 0; border-radius: 7px; background: linear-gradient(90deg, var(--dusk), var(--ember) 34%, var(--evening) 64%, var(--deep)); clip-path: inset(0); transition: clip-path 0.18s cubic-bezier(0.2, 0.8, 0.3, 1); }
-.rota-cell b { position: absolute; top: 50%; left: 50%; color: #fff; font-weight: 700; line-height: 1; white-space: nowrap; transform: translate(-50%, -50%); transition: left 0.18s cubic-bezier(0.2, 0.8, 0.3, 1); }
-.rota-cell.is-early i { clip-path: inset(0 33.4% 0 0 round 7px); }
-.rota-cell.is-late i { clip-path: inset(0 0 0 33.4% round 7px); }
-.rota-cell.is-off i { clip-path: inset(0 50%); }
-.rota-cell.is-early b { left: 33.3%; }
-.rota-cell.is-late b { left: 66.7%; }
-.rota-cell.is-off b { color: inherit; font-weight: 400; opacity: 0.6; }
-button.rota-cell:not(:disabled):hover { box-shadow: 0 0 0 2px rgb(168 64 31 / 0.55); }
-button.rota-cell:focus-visible { outline: 2px solid #a8401f; outline-offset: 1px; }
-.rota-cell:disabled { cursor: default; opacity: 0.8; }
-.rota-cell.is-over { box-shadow: 0 0 0 2px #c0392b; }
-.rota-cell.is-over i { opacity: 0.35; }
-.rota-cell.is-own::after { content: ''; position: absolute; right: 4px; bottom: 4px; width: 5px; height: 5px; border-radius: 50%; background: #ffd977; }
-
-.ofc-week {
-  display: inline-grid;
-  grid-template-columns: repeat(7, 13px);
-  flex: none;
-  gap: 2px;
-  padding: 4px 6px;
-  border: 1px solid rgb(59 42 32 / 0.25);
-  border-radius: 9px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
+.rota-cell::before { content: ''; position: absolute; inset-block: 0; left: var(--peak-from); width: var(--peak-wide); background: var(--peak); }
+.rota-cell > small { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; opacity: 0.5; }
+.rota-bar-of {
+  position: absolute;
+  inset-block: 6px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--early);
+  color: #fff;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transition: left 0.18s cubic-bezier(0.2, 0.8, 0.3, 1), width 0.18s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
-.ofc-week:hover { background: rgb(59 42 32 / 0.08); }
-.ofc-week .rota-cell { height: 13px; border-radius: 3px; cursor: pointer; }
-.ofc-week .rota-cell i { border-radius: 3px; }
+.rota-bar-of.is-mid { background: var(--mid); }
+.rota-bar-of.is-late { background: var(--late); }
+.rota-bar-of.is-all { background: var(--all); color: var(--all-ink); }
+/* (hours a job's short in: marked out, not filled: nobody's there) */
+.rota-short {
+  position: absolute;
+  inset-block: 6px;
+  display: grid;
+  place-items: center;
+  border: 1.5px dashed var(--short);
+  border-radius: 4px;
+  color: var(--short);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+}
+button.rota-cell:not(:disabled):hover { box-shadow: inset 0 0 0 2px rgb(168 64 31 / 0.55); }
+button.rota-cell:focus-visible { outline: 2px solid #a8401f; outline-offset: -2px; }
+.rota-cell:disabled { cursor: default; }
+.rota-cell:disabled .rota-bar-of { opacity: 0.8; }
+.rota-cell.is-over .rota-bar-of { opacity: 0.4; text-decoration: line-through; }
+.rota-cell.is-own::after { content: ''; position: absolute; right: 3px; top: 3px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 
 .rota-sum { font-size: 13px; font-weight: 700; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.rota-even { padding: 1px 0; border-radius: 999px; }
+.rota-even { justify-self: center; padding: 1px 10px; border-radius: 999px; }
 .rota-even.is-gain { background: rgb(47 138 76 / 0.2); color: #1d6b34; }
 .rota-even.is-loss { background: rgb(192 57 43 / 0.16); color: #a52f22; }
-.rota-temp { display: grid; justify-items: center; font-size: 11px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
-.rota-word { margin: 0 0 4px; font-size: 13px; }
+.rota-word { display: grid; margin: 0 0 3px; font-size: 13px; }
+.rota-word.is-short { color: var(--short); }
+.rota-word.is-note { opacity: 0.8; }
 
-:root[data-theme='dark'] :is(.rota-bar button) { background: #3a2f27; color: #f6e8cf; border-color: rgb(255 240 215 / 0.25); }
-:root[data-theme='dark'] .rota-cell { background: rgb(255 240 215 / 0.12); }
-:root[data-theme='dark'] .rota-head { border-bottom-color: rgb(255 240 215 / 0.25); }
+/* (one's own week along the foot of their card: today's hours in words, then a night a box, its day of the week over it: filled, they work it; hollow, they're off; today's framed) */
+.ofc-week {
+  grid-column: 2 / -1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  padding: 3px 6px 4px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ofc-week:hover { background: rgb(59 42 32 / 0.06); }
+.ofc-week-now { min-width: 104px; margin-right: 5px; font-size: 13px; font-weight: 700; text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ofc-day { display: grid; justify-items: center; gap: 2px; padding: 1px 2px 2px; border: 1.5px solid transparent; border-radius: 6px; }
+.ofc-day.is-today { border-color: #a8401f; }
+.ofc-day small { font-size: 11px; line-height: 1.1; white-space: nowrap; }
+.duty-box { display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 18px; border: 1.5px solid var(--early); border-radius: 4px; background: var(--early); color: #fff; font-size: 11px; font-style: normal; font-weight: 700; line-height: 1; white-space: nowrap; }
+.duty-box.is-mid { border-color: var(--mid); background: var(--mid); }
+.duty-box.is-late { border-color: var(--late); background: var(--late); }
+.duty-box.is-all { border-color: var(--all); background: var(--all); color: var(--all-ink); }
+.duty-box.is-off { border-color: rgb(59 42 32 / 0.35); background: none; color: inherit; font-weight: 400; opacity: 0.75; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) :is(.rota, .ofc-week) { --early: #c06a22; --mid: #43875f; --late: #5a6abf; --rule: rgb(255 240 215 / 0.18); --rule-job: rgb(255 240 215 / 0.45); --peak: rgb(255 176 96 / 0.13); --short: #ff9b8d; }
+  :root:not([data-theme='light']) .rota-bar button { background: #3a2f27; color: #f6e8cf; border-color: rgb(255 240 215 / 0.25); }
+  :root:not([data-theme='light']) .rota-day.is-today { color: #ffae7a; }
+  :root:not([data-theme='light']) .rota-even.is-gain { color: #7fe29b; }
+  :root:not([data-theme='light']) .rota-even.is-loss { color: #ff9b8d; }
+  :root:not([data-theme='light']) :is(.rota-name, .rota-word).is-short { color: var(--short); }
+  :root:not([data-theme='light']) .rota .rota-short { color: var(--short); }
+  :root:not([data-theme='light']) :is(.rota-bar-of, .duty-box).is-all { color: var(--all-ink); }
+  :root:not([data-theme='light']) .ofc-day.is-today { border-color: #ffae7a; }
+  :root:not([data-theme='light']) .duty-box.is-off { border-color: rgb(255 240 215 / 0.4); }
+  :root:not([data-theme='light']) .ofc-week:hover { background: rgb(255 240 215 / 0.08); }
+}
+:root[data-theme='dark'] :is(.rota, .ofc-week) { --early: #c06a22; --mid: #43875f; --late: #5a6abf; --rule: rgb(255 240 215 / 0.18); --rule-job: rgb(255 240 215 / 0.45); --peak: rgb(255 176 96 / 0.13); --short: #ff9b8d; }
+:root[data-theme='dark'] .rota-bar button { background: #3a2f27; color: #f6e8cf; border-color: rgb(255 240 215 / 0.25); }
 :root[data-theme='dark'] .rota-day.is-today { color: #ffae7a; }
 :root[data-theme='dark'] .rota-even.is-gain { color: #7fe29b; }
 :root[data-theme='dark'] .rota-even.is-loss { color: #ff9b8d; }
-@media (prefers-reduced-motion: reduce) { .rota-cell :is(i, b) { transition: none; } }
+:root[data-theme='dark'] :is(.rota-name, .rota-word).is-short { color: var(--short); }
+:root[data-theme='dark'] .rota .rota-short { color: var(--short); }
+:root[data-theme='dark'] :is(.rota-bar-of, .duty-box).is-all { color: var(--all-ink); }
+:root[data-theme='dark'] .ofc-day.is-today { border-color: #ffae7a; }
+:root[data-theme='dark'] .duty-box.is-off { border-color: rgb(255 240 215 / 0.4); }
+:root[data-theme='dark'] .ofc-week:hover { background: rgb(255 240 215 / 0.08); }
+@media (prefers-reduced-motion: reduce) { .rota-bar-of { transition: none; } }

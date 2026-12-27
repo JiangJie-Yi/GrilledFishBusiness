@@ -8,6 +8,7 @@ import { householdName, householdStart, isHousehold } from './household'
 import { CANDLE, CANDLE_START, MATCH, MATCH_START, isLanternSupply, lanternSupplyName } from './candleStock'
 import { JUG, JUG_START, isJugSupply, jugName } from './jugStock'
 import { CUPS, CUPS_START, cupName, isCupSupply } from './cupStock'
+import { FOIL, consumableName, consumablesStart } from './consumables'
 import { SEASONINGS, SEASON_COST, SEASON_NAME, type Seasoning } from '@/data/recipes'
 import type { Lang } from '@/data/i18n'
 import type { Stock } from '@/game/money/economy'
@@ -63,9 +64,11 @@ export const BATTER = 'supply:batter'
 export const BATTER_COST = yen(20)
 export const BATTER_PAR = 20
 /** what each dish uses beside its own food, a portion each (the onigiri's sheet of nori; the kitchen's dishes' eggs, oil and nori:
- * data/kitchenDishes) */
+ * data/kitchenDishes; item 1973: the sheet of foil a potato or a sweet potato's shut in, in the ash) */
 export const GARNISH: Record<string, Record<string, number>> = {
   Onigiri: { [NORI]: 1 },
+  Potato: { [FOIL]: 1 },
+  SweetPotato: { [FOIL]: 1 },
   ...Object.fromEntries(KITCHEN_DISHES.map((d) => [d.id, Object.fromEntries(([[EGG, d.eggs], [FRYOIL, d.oil], [NORI, d.nori], [SHISO, d.shiso ?? 0],
     [BATTER, d.batter ?? 0]] as [string, number][]).filter(([, n]) => n > 0))])),
 }
@@ -101,6 +104,8 @@ export const startingSupplies = (): Stock => ({
   [JUG]: JUG_START,
   // (item 1792: and the paper cups' spare sleeves for the tube by the dispenser: game/stock/cupStock; a save from before it is read over these)
   [CUPS]: CUPS_START,
+  // (item 1973: and what was used and never counted: game/stock/consumables; a save from before it is read over these)
+  ...consumablesStart(),
 })
 
 /** a dab of a seasoning taken from stock (null when there's none left: it can't go on) */
@@ -147,5 +152,7 @@ export function supplyName(id: string, lang: Lang): string | null {
   if (isLanternSupply(id)) return lanternSupplyName(id, lang)
   if (isJugSupply(id)) return jugName(lang)
   if (isCupSupply(id)) return cupName(lang)
+  const used = consumableName(id, lang)
+  if (used) return used
   return id === CHARCOAL ? (lang === 'ja' ? '備長炭' : lang === 'en' ? 'binchotan' : '備長炭') : null
 }

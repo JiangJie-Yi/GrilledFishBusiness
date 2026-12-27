@@ -10,10 +10,13 @@ import * as THREE from 'three'
 import type { Lang } from '@/data/i18n'
 import { dayPart, doorGreets, DOOR_GREETED, DOOR_NEAR, type DoorAct, type Mate } from '@/game/staff/doorGreet'
 import { doorLines } from '@/data/doorGreetLines'
-import { pairKey } from '@/game/staff/affinity'
+import { pairKey, pairNow } from '@/game/staff/affinity'
+import { natureBy } from '@/game/staff/nature'
 import { CREW_NOD, TIES_NOW } from '@/game/world/dormNow'
 import { CREW_ROLES, moodFor, ON_DUTY, OWNER_AT, STAFF_GAZE, STAFF_TALK } from '@/game/world/shopState'
-import { minutesNow } from '@/ui/kit/clockStore'
+import { backFromBreak, onBreak } from '@/game/staff/mealBreak'
+import { businessDay } from '@/game/world/weather'
+import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { COMMUTERS } from './commuteWalk'
 import { sayOver } from './crewTalk'
 import { chainShown } from './staffFigures'
@@ -96,12 +99,13 @@ export const DoorGreet = memo(function DoorGreet() {
       if (d > DOOR_NEAR) continue
       const k = pairKey(me, id)
       // (busy: walking somewhere. One stood at their work (their board, the till) nods and says hello as they work: head and voice only)
-      mates.push({ id, d, busy: (st.v.get(id) ?? 0) > MOVING, tie: ties[k], bond: pairs[k] })
+      mates.push({ id, d, busy: (st.v.get(id) ?? 0) > MOVING, tie: ties[k], bond: pairNow(pairs, me, id, natureBy(me), natureBy(id)) })
     }
     if (dir === 'in' && !mates.length) return false
     // (going home, their 「先走了」 said to the owner just now (closedTalk's goodbye) or he's there to say it to: not said again to the rest)
     const said = now - OWNER_AT.hereAt < 600 || STAFF_TALK.some((w) => w.id === me && now - w.at < SAID_MS)
-    const acts = doorGreets(dir, me, mates, Math.random(), said)
+    // (item 1975: off for their break, or in again from it: no 「辛苦了」 for the night)
+    const c = getClock(), acts = doorGreets(dir, me, mates, Math.random(), said, dir === 'out' ? onBreak(me) : backFromBreak(me, businessDay(c.day, c.minute)))
     if (import.meta.env?.DEV) { SEEN.push({ id: me, dir, mates: mates.length, all: st.figs.size, at: now }); if (SEEN.length > 40) SEEN.splice(0, 20) }
     if (!acts.length) return true
     LOG.push({ id: me, dir, acts, at: now, ...(import.meta.env?.DEV ? { p: [at.x, at.y, at.z].map((v) => Math.round(v * 100) / 100), shown: seen(me) } : {}) })

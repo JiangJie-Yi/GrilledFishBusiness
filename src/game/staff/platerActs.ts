@@ -6,12 +6,15 @@
 import type { Cookware } from '@/data/kitchenDishes'
 import { POUR_S, POUR_TOTAL } from '@/game/kitchen/sakePour'
 import { SHAPE_EACH } from '@/game/kitchen/rice'
+import { CASE_S } from './counterRound'
 import { RICE_BEATS, SOUP_BEATS, type Beats } from '@/game/kitchen/sides'
-import { FINISH_S, LOAD_S } from '@/game/kitchen/station'
+import { BASKET_FINISH_S, FINISH_S, LOAD_S } from '@/game/kitchen/station'
 import { trackAt, type Track } from './acting'
+import { beatAt } from './binRound'
 import type { Said } from './crewActs'
 import type { CrewMotionId } from './crewMotions'
 import type { PrepNow } from './prepWork'
+import { MEASURES, SCOOPS } from './riceBowl'
 import { BUNCH } from './skewerBunch'
 
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k))
@@ -23,7 +26,7 @@ export const TURN_EARLY = 0.28
 
 /** how far he stays bent over what he's at (radians: eased into and out of, platerActing's platerLeans): well down to the low rack's plates, bending to them as he comes up to
  * it, `near` s to go; at the fryer hardly at all, its basket's handle right before him */
-const BENDS: Record<string, number> = { cookStation: 0.12, prepCut: 0.05, put: 0.12, dishPut: 0.12, shape: 0.12, stir: 0.14, grate: 0.16, pourSake: 0.06, pulpPack: 0.06 }
+const BENDS: Record<string, number> = { cookStation: 0.12, prepCut: 0.05, scoopRaw: 0.2, put: 0.12, dishPut: 0.12, shape: 0.12, caseUp: 0.12, caseShut: 0.12, stir: 0.14, grate: 0.16, pourSake: 0.06, pulpPack: 0.06 }
 export function platerBends(phase: string, near: number, src: 'low' | 'rack' | undefined, fryer: boolean): number {
   if (phase === 'putLow' || (phase === 'take' && src === 'low') || (near < TURN_EARLY && (phase === 'toLow' || (phase === 'toRack' && src === 'low')))) return 0.3
   return phase === 'cookStation' && fryer ? 0.04 : BENDS[phase] ?? 0
@@ -60,13 +63,13 @@ type Turn = readonly [from: number, at: HandAt]
 /** ... each from when on: s into it, and s before its end */
 type Hand = { start: readonly Turn[]; end: readonly Turn[] }
 /** the pans, the pot and the basket: his left hand's the pan's, his right the chopsticks' and then the plate's (the square pan's got down off its hook, on his right, with
- * that one); at the fryer his right the basket's */
+ * that one); at the fryer his right the basket's (item 1971: off it while it hangs on its bar to drip, and back to it to turn it out) */
 export type Ware = Exclude<Cookware, 'board'>
 export const HANDS: Record<Ware, { right: Hand; left: Hand }> = {
   fry: { left: { start: [[0, 'grip']], end: [[-0.3, 'dish']] }, right: { start: [[0, 'crock'], [0.45, 'sticks']], end: [[-1.55, 'crock'], [-1.1, 'dish']] } },
   square: { left: { start: [[0, 'aside'], [0.75, 'grip']], end: [[-0.32, 'dish']] }, right: { start: [[0, 'grip'], [0.8, 'crock'], [1.25, 'sticks']], end: [[-2.2, 'crock'], [-1.75, 'dish']] } },
   pot: { left: { start: [[0, 'grip'], [0.95, 'edge']], end: [[-FINISH_S, 'grip'], [-0.16, 'dish']] }, right: { start: [[0, 'aside'], [0.6, 'knob'], [1.15, 'edge']], end: [[-1.24, 'dish']] } },
-  basket: { left: { start: [[0, 'edge']], end: [[-0.42, 'dish']] }, right: { start: [[0, 'grip'], [1.05, 'edge']], end: [[-FINISH_S, 'grip'], [-0.32, 'dish']] } },
+  basket: { left: { start: [[0, 'edge']], end: [[-0.42, 'dish']] }, right: { start: [[0, 'grip'], [1.22, 'edge']], end: [[-BASKET_FINISH_S, 'grip'], [1.02 - BASKET_FINISH_S, 'edge'], [1.62 - BASKET_FINISH_S, 'grip'], [-0.32, 'dish']] } },
 }
 /** how long a hand takes from one of them to the next (s) */
 export const SHIFT_S = 0.26
@@ -203,24 +206,46 @@ export function sticksAt(ware: 'fry' | 'square', t: number, s: SticksAt): Sticks
 
 // ---- the fryer's basket
 
-/** the basket just now: how far it's let down into the oil (0..1), up over it (m), out over the rack beside it and tipped (0..1); how far what was in it is out of it
- * and down on the rack (0..1) */
-export type BasketAt = { down: number; up: number; over: number; out: number }
-export const newBasket = (): BasketAt => ({ down: 0, up: 0, over: 0, out: 0 })
+/** the basket just now: how far it's let down into the oil (0..1), up over where it hangs (m), out over the rack beside it and tipped (0..1); how far what was in it is out of it
+ * and down on the rack (0..1); drawn forward off its hooks (0..1: they're over the bar behind it) and shaken across (m) (item 1971); which of the two it is, the left (-1) or the
+ * right, the rack's side */
+export type BasketAt = { down: number; up: number; over: number; out: number; off: number; jog: number; side: -1 | 1 }
+export const newBasket = (side: -1 | 1 = 1): BasketAt => ({ down: 0, up: 0, over: 0, out: 0, off: 0, jog: 0, side })
 /** what's on the rack taken up off it on its plates, so long before the dish's end (s) */
 const RACK_OUT = 0.26
 /**
- * ... `t` s into a dish's `of` at the fryer: let down by his hand while he's at it first (LOAD_S), left bubbling, and as he's back to it (FINISH_S from its end) up
- * out of the oil, shaken twice over it, tipped out onto the rack and hung back
+ * (item 1971) how it goes in, by s into it: up off its hooks and forward clear of the bar, down into the oil, shaken once across so nothing sticks to it; and how it comes out, by s from
+ * when he's back to it (BASKET_FINISH_S from its end): up out of the oil, shaken twice over it, hung back on the bar to drip while he lets go of it, off again, over the rack beside
+ * it, tipped out, and hung up. Off for the rack it's lifted no more than it has to be on the rack's side; the other over the one beside it, and its handle
  */
+const HOOKED_UP = 0.018, LIFTED = 0.055
+const LOADED: Record<'up' | 'off' | 'down', Track> = {
+  up: [{ t: 0.4, v: 0 }, { t: 0.48, v: HOOKED_UP }, { t: 0.56, v: HOOKED_UP }, { t: 0.64, v: 0 }],
+  off: [{ t: 0.46, v: 0 }, { t: 0.56, v: 1 }], down: [{ t: 0.56, v: 0 }, { t: 0.92, v: 1 }],
+}
+const risen = (high: number): Track => [{ t: 0.3, v: 0 }, { t: 0.52, v: LIFTED }, { t: 0.82, v: LIFTED }, { t: 0.92, v: HOOKED_UP }, { t: 0.99, v: 0 }, { t: 1.89, v: 0 }, { t: 1.95, v: HOOKED_UP }, { t: 2.06, v: high }, { t: 2.4, v: high },
+  { t: 2.5, v: HOOKED_UP }, { t: 2.56, v: 0 }]
+const DRAINED: Record<'down' | 'off' | 'over' | 'near' | 'far', Track> = {
+  down: [{ t: 0.27, v: 1 }, { t: 0.51, v: 0 }], near: risen(0.03), far: risen(0.135),
+  off: [{ t: 0.86, v: 1 }, { t: 0.94, v: 0 }, { t: 1.94, v: 0 }, { t: 2.02, v: 1 }, { t: 2.42, v: 1 }, { t: 2.5, v: 0 }],
+  over: [{ t: 2.04, v: 0 }, { t: 2.26, v: 1 }, { t: 2.29, v: 1 }, { t: 2.44, v: 0 }],
+}
+/** shaken across as it's gone in: from when till when (s), and once how long; and up and down over the oil as it's come out of it, as the `drain` motion has it */
+const JOG = { from: 0.94, to: 1.2, round: 0.13 }, SHOOK = { from: 0.54, to: 0.8 }
+/** `t` s into a dish's `of` at the fryer: let down by his hand while he's at it first (LOAD_S), left bubbling, and seen to as he's back to it */
 export function basketAt(t: number, of: number, b: BasketAt): BasketAt {
-  const e = t - (of - FINISH_S)
-  b.down = soft((t - 0.45) / 0.42) * (1 - soft((e - 0.27) / 0.24))
-  b.up = 0.055 * soft((e - 0.32) / 0.22) * (1 - soft((e - 1) / 0.16)) - (e > 0.54 && e < 0.8 ? 0.022 * Math.abs(Math.sin((2 * Math.PI * (e - 0.54)) / 0.26)) : 0)
-  b.over = soft((e - 0.78) / 0.18) * (1 - soft((e - 0.99) / 0.17))
-  b.out = clamp01((e - 0.92) / 0.14)
+  const e = t - (of - BASKET_FINISH_S)
+  b.jog = t > JOG.from && t < JOG.to ? 0.007 * Math.sin((2 * Math.PI * (t - JOG.from)) / JOG.round) : 0
+  if (e <= 0) { b.down = trackAt(LOADED.down, t); b.up = trackAt(LOADED.up, t); b.off = trackAt(LOADED.off, t); b.over = b.out = 0; return b }
+  b.down = trackAt(DRAINED.down, e)
+  b.up = trackAt(b.side < 0 ? DRAINED.far : DRAINED.near, e) - (e > SHOOK.from && e < SHOOK.to ? 0.022 * Math.abs(Math.sin((2 * Math.PI * (e - SHOOK.from)) / (SHOOK.to - SHOOK.from))) : 0)
+  b.off = trackAt(DRAINED.off, e)
+  b.over = trackAt(DRAINED.over, e)
+  b.out = clamp01((e - 2.2) / 0.14)
   return b
 }
+/** ... and how far on he is in the `drain` motion then (0..1): up with it and shaken, stood watching it drip, and over to the rack with it */
+const drainAt = (e: number) => (e < 0.82 ? e / FINISH_S : e < 2 ? 0.547 : clamp01(0.547 + (e - 2) * 0.5033))
 
 // ---- the dish he's made, from where it's done into his arms, and down on the serving counter
 
@@ -264,8 +289,8 @@ const SOUP = beatsOf(SOUP_BEATS, { bowl: ['take', 0.5], ladle: ['take', 0.4], di
 const SAKE: readonly Beat[] = [[0, POUR_S.jug, 'plate', 0.6], [POUR_S.jug, POUR_TOTAL - POUR_S.cup, 'pour', 0.9], [POUR_TOTAL - POUR_S.cup, POUR_TOTAL, 'plate', 0.5]]
 /** (a takeaway's clamshell set down open and the dish laid in, its lid swung over, its tab pressed in (kitchen/PulpBoxes' beats)) */
 const PULP: readonly Beat[] = [[0, 1.1, 'plate', 0.7], [1.1, 1.62, 'take', 0.4], [1.62, 2.06, 'press', 0.8]]
-/** (a rice ball, of the time it takes: his hand in the water, the motion's three presses as riceBall has them, the nori clapped on, down on the tray) */
-const BALL: readonly Beat[] = [[0, 0.18, 'take', 0.5], [0.265, 0.595, 'shape', 1], [0.666, 0.796, 'press', 0.6], [0.796, 1.074, 'plate', 0.6]]
+/** (a rice ball, of the time it takes: his hand in the water, the motion's three presses as riceBall has them, the nori clapped on, down in the case) */
+const BALL: readonly Beat[] = [[0, 0.18, 'take', 0.5], [0.258, 0.573, 'shape', 1], [0.64, 0.77, 'press', 0.6], [0.77, 1, 'plate', 0.6]]
 
 const say = (o: Said, id: CrewMotionId, t: number, amp = 1): Said => { o.id = id; o.t = t; o.amp = amp; o.free = 0; o.freeL = 0; o.side = 1; return o }
 const sayBeat = (o: Said, l: readonly Beat[], t: number): Said | null => {
@@ -295,7 +320,8 @@ export function platerSays(n: PlaterNow, out: Said): Said | null {
     case 'fillCrate': return say(out, 'pour', t / 0.9, 0.9)
     case 'scoopWater': return say(out, 'scoop', t / 0.8)
     case 'sprinkle': return say(out, 'splash', t / 0.8)
-    case 'scoopRaw': return say(out, 'scoop', t / 1.2)
+    // (the bin's lid off, its measure, three of it out of the rice, and both put back: game/staff/riceBowl)
+    case 'scoopRaw': { const b = beatAt(SCOOPS, t); return b.name === 'dips' ? say(out, 'scoop', (b.k * MEASURES) % 1, 0.7) : say(out, b.name === 'lid' ? 'heave' : b.name === 'hook' ? 'take' : 'plate', b.k, 0.5) }
     // (the rice swirled round in its bowl: a round of it as GuestBar3D turns the bowl)
     case 'wash': return say(out, 'wash', (t * 9) / (2 * Math.PI))
     case 'load': return say(out, 'pour', t / 0.8)
@@ -307,6 +333,9 @@ export function platerSays(n: PlaterNow, out: Said): Said | null {
     case 'pourSake': return sayBeat(out, SAKE, t)
     case 'pulpPack': return sayBeat(out, PULP, t)
     case 'shape': return sayBeat(out, BALL, t / SHAPE_EACH)
+    // (item 1972: the glass lid of the case they go in, over onto its roof; down again)
+    case 'caseUp': return say(out, 'take', t / CASE_S.up, 0.45)
+    case 'caseShut': return say(out, 'plate', t / CASE_S.shut, 0.4)
     case 'cookStation': return atStation(n.ware, t, of, out)
     case 'prepCut': {
       if (!n.prep) return null
@@ -325,7 +354,7 @@ const FETCH: Record<'fry' | 'square', readonly Beat[]> = { fry: [[0, AT_PAN.fry.
 function atStation(ware: Cookware | null, t: number, of: number, out: Said): Said | null {
   const e = t - of
   switch (ware) {
-    case 'basket': return e < -FINISH_S ? say(out, 'plate', clamp01(t / LOAD_S), 0.9) : say(out, 'drain', clamp01(1 + e / FINISH_S))
+    case 'basket': return e < -BASKET_FINISH_S ? say(out, 'plate', clamp01(t / LOAD_S), 0.9) : say(out, 'drain', drainAt(e + BASKET_FINISH_S))
     // (over the bowl in his other hand with it as it's poured)
     case 'pot': return e < -FINISH_S ? say(out, 'plate', clamp01((0.5 * t) / FETCHED[1]), 0.8) : say(out, 'pour', clamp01(1 + e / FINISH_S), 0.8)
     case 'fry': case 'square': {

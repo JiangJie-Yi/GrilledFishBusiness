@@ -1,5 +1,6 @@
-// The shop's water and electricity (the owner's: what keeping it open costs, worked out in as much detail as it can be; no gas, everything's
-// cooked over charcoal). What draws power, how much and when, piece by piece; what uses water, use by use; and the bills on Osaka's tariffs
+// The shop's water, electricity and gas (the owner's: what keeping it open costs, worked out in as much detail as it can be; item 1970: the soup, the
+// fryer and the pan stove are on town gas now, game/kitchen/gas: it said there was none, the fish being cooked over charcoal). What draws power, how much and when, piece by piece; what
+// uses water, use by use; and the bills on Osaka's tariffs
 // (item 210: the shop's in Tenma, data/story; they were Taiwan's), taken into the books' NT$ at data/osaka's rate, counted against the month so
 // far (a month being thirty opening days), so the tiers bite as they do on a real bill.
 //
@@ -7,6 +8,8 @@
 // to 300, ¥28.59 past it), each with the renewable energy surcharge on it (再エネ賦課金, ¥4.18 a kWh for 2026-27; the fuel cost adjustment,
 // up and down month by month, left out). 大阪市 water and sewerage (上下水道) as one rate a m³: the big cities' comparison's 20 m³ month
 // (water ¥2,112 and sewerage ¥1,276, tax in, 2025-10-01) over its 20 m³; the tiers of the city's own table not taken in.
+// 大阪ガス 一般料金 (item 1970; tax in, the raw material adjustment, up and down month by month, left out): ¥759 a month, then by the m³ (GAS_TIERS). Its own table has a basic charge and a rate
+// for each band of the month's use; at each band's edge the two come to the same bill, so it's the same as the first band's basic charge and each m³ at its own band's rate.
 
 import { yen } from '@/data/osaka'
 import { FAN_WATTS } from '@/game/world/wallFan'
@@ -34,7 +37,8 @@ export const LOADS: Load[] = [
   { id: 'wallfan', zh: '壁扇', ja: '壁掛け扇風機', en: 'Wall fan', watts: FAN_WATTS[2], when: 'fan' },
   // (a shop's packaged air conditioner, cooling against the fire and the room's people, its compressor's cycling averaged in (item 210))
   { id: 'aircon', zh: '冷暖氣（業務用）', ja: '業務用エアコン', en: 'Air conditioner', watts: 650, when: 'open' },
-  { id: 'warmer', zh: '味噌湯與飯的保溫', ja: '味噌汁・ご飯の保温', en: 'Soup and rice warmers', watts: 260, when: 'open' },
+  // (item 1970: the rice cooker's alone: the soup's on gas)
+  { id: 'warmer', zh: '電鍋保溫', ja: '炊飯器の保温', en: 'Rice cooker, keeping warm', watts: 90, when: 'open' },
   { id: 'pos', zh: '收銀機・平板・刷卡機・印表機', ja: 'レジ・タブレット・端末・プリンター', en: 'Till, tablet, card reader, printer', watts: 55, when: 'open' },
   { id: 'music', zh: '音箱', ja: 'スピーカー', en: 'Speaker', watts: 20, when: 'music' },
 ]
@@ -99,8 +103,12 @@ export const POWER_BASE = yen(522.58)
 export const WATER_TIERS: Tier[] = [{ upTo: Infinity, rate: yen((2112 + 1276) / 20) }]
 /** the water meter's basic charge a month (in the one rate above) */
 export const WATER_BASE = 0
-/** what a month's first day costs before anything's used: the electricity's minimum charge and the water's basic one */
-export const MONTH_BASE = POWER_BASE + WATER_BASE
+/** (item 1970) 大阪ガス 一般料金 (NT$ a m³), and its basic charge a month (its two bands past 500 m³ left out: a kitchen this size is nowhere near) */
+export const GAS_TIERS: Tier[] = [{ upTo: 20, rate: yen(174.81) }, { upTo: 50, rate: yen(144.52) }, { upTo: 100, rate: yen(139.1) }, { upTo: 200, rate: yen(134.71) },
+  { upTo: 350, rate: yen(127.55) }, { upTo: Infinity, rate: yen(126.62) }]
+export const GAS_BASE = yen(759)
+/** what a month's first day costs before anything's used: the electricity's minimum charge, the water's basic one and the gas's */
+export const MONTH_BASE = POWER_BASE + WATER_BASE + GAS_BASE
 /** a month of the shop's bills: thirty opening days */
 export const BILL_DAYS = 30
 
@@ -120,12 +128,16 @@ export function tierCost(tiers: Tier[], from: number, to: number) {
  * what the meters themselves have counted since the shop's first day (`read`, never back to nothing as the month's totals are: a save from
  * before them starts it from the month's), and the opening day's own so far (`today`: its kWh, m³ and what each cost) */
 export type Meter = { day: number; kwh: number; m3: number; power: Record<string, number>; water: Record<string, number>; cost: number
-  read?: { kwh: number; m3: number }; today?: DayUse
+  /** (item 1970) the gas (`m3` is the water's): the month's m³ and by what burnt it; none in a save from before it was laid on */
+  gasM3?: number; gas?: Record<string, number>
+  read?: { kwh: number; m3: number; gas?: number }; today?: DayUse
   /** (item 1874) the opening day before's, whole (none on the first, or in a save from before it was kept) */
   last?: DayUse }
 /** an opening day's power and water so far, and what each cost (the month's basic charges not in it); (item 1874) and by what: the kWh by
  * load, the litres by use (none in a day begun before it was kept) */
-export type DayUse = { kwh: number; m3: number; power: number; water: number; by?: { power: Record<string, number>; water: Record<string, number> } }
+export type DayUse = { kwh: number; m3: number; power: number; water: number; by?: { power: Record<string, number>; water: Record<string, number>; gas?: Record<string, number> }
+  /** (item 1970) the gas: its m³ and what it cost */
+  gasM3?: number; gas?: number }
 const noDay = (): DayUse => ({ kwh: 0, m3: 0, power: 0, water: 0 })
 export const freshMeter = (): Meter => ({ day: 0, kwh: 0, m3: 0, power: {}, water: {}, cost: 0 })
 /** a new opening day: the next day of the month, or the first of a new one (the totals back to nothing); and what that day's start costs
@@ -140,22 +152,24 @@ export function nextDay(m: Meter): { meter: Meter; charge: number } {
   return { meter: { ...m, day: m.day + 1, read, today, ...last }, charge: 0 }
 }
 /** what the meters have counted since the shop's first day (a save from before items 1715 and 1716: the month's so far) */
-export const readOf = (m: Meter) => ({ kwh: m.read?.kwh ?? m.kwh, m3: m.read?.m3 ?? m.m3 })
+export const readOf = (m: Meter) => ({ kwh: m.read?.kwh ?? m.kwh, m3: m.read?.m3 ?? m.m3, gas: m.read?.gas ?? m.gasM3 ?? 0 })
 /** (items 1715, 1716) what the meters on the wall and in the yard read: an old shop's, taken over with these on them, and what's been counted
  * since (kWh; m³) */
-export const METER_START = { kwh: 4817.6, m3: 1263.408 }
-export const dialOf = (m: Meter) => { const r = readOf(m); return { kwh: METER_START.kwh + r.kwh, m3: METER_START.m3 + r.m3 } }
+export const METER_START = { kwh: 4817.6, m3: 1263.408, gas: 2841.35 }
+export const dialOf = (m: Meter) => { const r = readOf(m); return { kwh: METER_START.kwh + r.kwh, m3: METER_START.m3 + r.m3, gas: METER_START.gas + r.gas } }
 /** the opening day's power and water so far (nothing yet before the first) */
 export const todayOf = (m: Meter): DayUse => m.today ?? noDay()
 /** the electricity meter's readout (its LCD: kWh to two places) and the water meter's (its black wheels, whole m³ to five places; its red
  * ones, the litres) */
 export const kwhText = (kwh: number) => kwh.toFixed(2).padStart(8, '0')
 export const m3Text = (m3: number) => { const l = Math.floor(m3 * 1000 + 1e-6); return { whole: String(Math.floor(l / 1000)).padStart(5, '0'), litres: String(l % 1000).padStart(3, '0') } }
-/** power drawn (kWh by load) and water used (litres by use, with the power heating it) added to the month: the new meter, and what it cost
- * (at the tiers the month's totals have reached) */
-export function meterAdd(m: Meter, kwhBy: Record<string, number>, uses: Partial<Record<Use, number>> = {}): { meter: Meter; cost: number } {
-  const power = { ...m.power }, water = { ...m.water }
-  const t = todayOf(m), by = { power: { ...t.by?.power }, water: { ...t.by?.water } }
+/** (item 1970) the gas meter's readout (its liquid crystal: m³, to the litre) */
+export const gasText = (m3: number) => (Math.floor(m3 * 1000 + 1e-6) / 1000).toFixed(3).padStart(9, '0')
+/** power drawn (kWh by load), water used (litres by use, with the power heating it) and gas burnt (m³ by burner: game/kitchen/gas' gasOver) added to the month: the new meter, and what it
+ * cost (at the tiers the month's totals have reached) */
+export function meterAdd(m: Meter, kwhBy: Record<string, number>, uses: Partial<Record<Use, number>> = {}, gasBy: Record<string, number> = {}): { meter: Meter; cost: number } {
+  const power = { ...m.power }, water = { ...m.water }, gas = { ...m.gas }
+  const t = todayOf(m), by = { power: { ...t.by?.power }, water: { ...t.by?.water }, gas: { ...t.by?.gas } }
   const add = (all: Record<string, number>, day: Record<string, number>, id: string, n: number) => { all[id] = (all[id] ?? 0) + n; day[id] = (day[id] ?? 0) + n }
   let kwh = 0, litres = 0
   for (const [id, k] of Object.entries(kwhBy)) { add(power, by.power, id, k); kwh += k }
@@ -168,19 +182,22 @@ export function meterAdd(m: Meter, kwhBy: Record<string, number>, uses: Partial<
     }
     if (spec.kwh) { add(power, by.power, `heat:${u}`, n * spec.kwh); kwh += n * spec.kwh }
   }
-  const m3 = litres / 1000
-  const pc = tierCost(POWER_TIERS, m.kwh, m.kwh + kwh), wc = tierCost(WATER_TIERS, m.m3, m.m3 + m3)
-  const cost = pc + wc
+  let burnt = 0
+  for (const [id, n] of Object.entries(gasBy)) { add(gas, by.gas, id, n); burnt += n }
+  const m3 = litres / 1000, had = m.gasM3 ?? 0
+  const pc = tierCost(POWER_TIERS, m.kwh, m.kwh + kwh), wc = tierCost(WATER_TIERS, m.m3, m.m3 + m3), gc = tierCost(GAS_TIERS, had, had + burnt)
+  const cost = pc + wc + gc
   const r = readOf(m)
-  return { meter: { ...m, kwh: m.kwh + kwh, m3: m.m3 + m3, power, water, cost: m.cost + cost, read: { kwh: r.kwh + kwh, m3: r.m3 + m3 },
-    today: { kwh: t.kwh + kwh, m3: t.m3 + m3, power: t.power + pc, water: t.water + wc, by } }, cost }
+  return { meter: { ...m, kwh: m.kwh + kwh, m3: m.m3 + m3, gasM3: had + burnt, power, water, gas, cost: m.cost + cost, read: { kwh: r.kwh + kwh, m3: r.m3 + m3, gas: r.gas + burnt },
+    today: { kwh: t.kwh + kwh, m3: t.m3 + m3, gasM3: (t.gasM3 ?? 0) + burnt, power: t.power + pc, water: t.water + wc, gas: (t.gas ?? 0) + gc, by } }, cost }
 }
 
 // ---- (item 1874, the owner's 「水錶與電錶都可以按，並觸發介面，可看細節。」) what the two meters' own panels work out (decor/MeterPanel)
-/** the month's bill apart: the electricity's (its minimum charge in it, once the month's begun) and the water's */
-export function monthBill(m: Meter): { power: number; water: number } {
+/** the month's bill apart: the electricity's (its minimum charge in it, once the month's begun), the water's and the gas's */
+export function monthBill(m: Meter): { power: number; water: number; gas: number } {
   const begun = m.day > 0
-  return { power: tierCost(POWER_TIERS, 0, m.kwh) + (begun ? POWER_BASE : 0), water: tierCost(WATER_TIERS, 0, m.m3) + (begun ? WATER_BASE : 0) }
+  return { power: tierCost(POWER_TIERS, 0, m.kwh) + (begun ? POWER_BASE : 0), water: tierCost(WATER_TIERS, 0, m.m3) + (begun ? WATER_BASE : 0),
+    gas: tierCost(GAS_TIERS, 0, m.gasM3 ?? 0) + (begun ? GAS_BASE : 0) }
 }
 /** the tier the next unit's billed in, the month's total at `used`: which, its rate, and how much is left in it */
 export function tierNow(tiers: Tier[], used: number): { i: number; rate: number; left: number } {

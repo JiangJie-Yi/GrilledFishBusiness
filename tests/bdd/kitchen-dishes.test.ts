@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { KITCHEN_DISHES, SECTIONS, bySection, sectionOf } from '@/data/kitchenDishes'
-import { batchSeconds, canCook, cookSeconds, extrasOf, FINISH_S, kitchenBatch, leftToCook, LOAD_S, sideAllowed, stationOf, stepOf } from '@/game/kitchen/station'
+import { batchSeconds, canCook, cookSeconds, extrasOf, finishS, kitchenBatch, leftToCook, LOAD_S, sideAllowed, stationOf, stepOf } from '@/game/kitchen/station'
 import { costOf } from '@/game/money/economy'
 import { BATTER, EGG, FRYOIL, GARNISH_GOODS, GARNISH_PAR, NORI, SHISO, startingSupplies } from '@/game/stock/supplies'
 import { dishOf, oneOfEach, partEn, partName } from '@/data/recipes'
@@ -168,7 +168,7 @@ feature('炸鍋與湯鍋下鍋後不用一直顧著（第 1006 項，Tester 第 
   })
   scenario('放著煮的菜，下鍋與起鍋各要他站一下，中間他不在', ({ then, and }) => {
     then('下鍋與起鍋加起來比整道菜短得多', () => {
-      for (const id of ['Fries', 'Tempura', 'EggDropSoup']) expect(LOAD_S + FINISH_S).toBeLessThan(cookSeconds(id) / 3)
+      for (const id of ['Fries', 'Tempura', 'EggDropSoup']) expect(LOAD_S + finishS(id)).toBeLessThan(cookSeconds(id) / 3)
     })
     and('不是廚房菜的東西不算', () => { expect(leftToCook('Saury')).toBe(false) })
   })

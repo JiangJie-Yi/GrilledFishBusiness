@@ -2,7 +2,8 @@
 import { useEffect, useRef } from 'react'
 import { DISHES } from '@/data/menu'
 import { entryEn } from '@/data/recipes'
-import { dutyDay, CROWD } from '@/game/world/shopState'
+import { CROWD } from '@/game/world/shopState'
+import { rotaDay } from '@/app/core/rotaDay'
 import { CANDIDATES } from '@/game/staff/hiring'
 import { worksOn } from '@/game/staff/shifts'
 import { crewFull } from '@/game/guests/crowdCap'
@@ -22,7 +23,7 @@ export function useMenuEntries(moneyCore: MoneyCore, shopCore: ShopCore, kitchen
   useEffect(() => {
     const id = DISHES[0]?.id
     if (!id) return
-    const day = dutyDay(ai), on = (CANDIDATES[id] ?? []).filter((w) => hired[id]?.[w.id] && worksOn(hired[id][w.id], day))
+    const day = rotaDay(ai), on = (CANDIDATES[id] ?? []).filter((w) => hired[id]?.[w.id] && worksOn(hired[id][w.id], day))
     CROWD.crewFull = crewFull(on)
     CROWD.menu = menuBy[id]?.length ?? 0
   }, [hired, ai, menuBy])

@@ -1,4 +1,5 @@
 import { NORI } from '@/game/stock/supplies'
+import { FOIL } from '@/game/stock/consumables'
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { canServe, entryCost, needOf, portionsLeft, takeStock } from '@/game/money/economy'
@@ -9,7 +10,7 @@ const ayuSet: Entry = { key: 'ayu', shop: 'grilledfish', name: '鹽烤香魚套�
 feature('庫存與出餐', () => {
   scenario('庫存足夠時可以出餐，並且扣掉庫存', ({ given, when, then, and }) => {
     given('倉庫有一份套餐要用的所有食材', (w) => {
-      w.stock = { ExtraFish: 1, Onigiri: 1, Shishito: 1, KingOyster: 1, Potato: 1, MisoSoup: 1, [NORI]: 1 }
+      w.stock = { ExtraFish: 1, Onigiri: 1, Shishito: 1, KingOyster: 1, Potato: 1, MisoSoup: 1, [NORI]: 1, [FOIL]: 1 }
     })
     when('客人點了鹽烤香魚套餐', (w) => { w.next = takeStock(ayuSet, w.stock) })
     then('可以出餐', (w) => { expect(w.next).not.toBeNull() })
@@ -17,7 +18,7 @@ feature('庫存與出餐', () => {
   })
 
   scenario('飯糰要包一片海苔，沒有海苔就做不出來', ({ given, then, and }) => {
-    given('白米、配菜都夠，海苔用完了', (w) => { w.stock = { ExtraFish: 5, Onigiri: 5, Shishito: 5, KingOyster: 5, Potato: 5, MisoSoup: 5 } })
+    given('白米、配菜都夠，海苔用完了', (w) => { w.stock = { ExtraFish: 5, Onigiri: 5, Shishito: 5, KingOyster: 5, Potato: 5, MisoSoup: 5, [FOIL]: 5 } })
     then('套餐（有飯糰）做不出來', (w) => { expect(canServe(ayuSet, w.stock)).toBe(false) })
     and('補一片海苔就可以，做完海苔少一片', (w) => {
       const next = takeStock(ayuSet, { ...w.stock, [NORI]: 3 })

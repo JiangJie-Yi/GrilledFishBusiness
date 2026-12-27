@@ -4,8 +4,9 @@ import { type Rota, hiredAmong, onDutyAmong } from '@/game/staff/shifts'
 import { SAVED } from '@/app/saved'
 import type { Role } from '@/data/staff'
 import { CANDIDATES } from '@/game/staff/hiring'
-import { dutyDay, ON_DUTY } from '@/game/world/shopState'
-import { minutesNow } from '@/ui/kit/clockStore'
+import { workedToday } from '@/game/world/shopState'
+import { rotaDay } from './rotaDay'
+import { useClock } from '@/ui/kit/clockStore'
 import { type Visit, reviewsOf, rateShop } from '@/game/guests/reputation'
 import { VISITS_KEY } from '@/app/keys'
 import { keptText } from '@/ui/kit/saveStore'
@@ -18,14 +19,15 @@ export function useShopCore() {
   const newDay = useRef<(day: number) => void>(() => {})
   // the staff hired at each shop (by worker id) and how tired each is
   const [hired, setHired] = useState<Record<string, Record<string, Rota>>>(() => SAVED?.hired ?? {})
-  // (only the shift on duty (game/shifts, the owner's): the business day open, or the one coming while it's shut)
+  // (only the shift on duty (game/shifts, the owner's): the business day open, or the one coming while it's shut; item 1948: the calendar's, drawn again as it turns with the shop shut)
+  useClock(() => rotaDay(ai))
   const staffOf = (dishId: string, role?: Role) =>
-    onDutyAmong(CANDIDATES[dishId] ?? [], hired[dishId], dutyDay(ai)).filter((w) => !role || w.role === role)
+    onDutyAmong(CANDIDATES[dishId] ?? [], hired[dishId], rotaDay(ai)).filter((w) => !role || w.role === role)
   /** (item 1164) every one of them hired, on today's shift or not: named over their heads, and the owner's after work's with them (one
    * living upstairs on their day off among them) */
   const hiredOf = (dishId: string) => hiredAmong(CANDIDATES[dishId] ?? [], hired[dishId])
   /** how many hours they've been on today (clocked in since the opening) */
-  const hoursToday = (id: string) => { const since = ON_DUTY.in.get(id); return since === undefined || !ai ? 0 : Math.max(0, (minutesNow() - since) / 60) }
+  const hoursToday = (id: string) => (ai ? workedToday(id) : 0)
   // the customers' visits, scored as they went (game/reputation): the shop's rating, shown from its sign (the owner's); kept in the browser
   const [shopVisits, setShopVisits] = useState<Visit[]>(() => {
     // (item 1671: as kept at the last save point, with the rest of the game; this tab's from a lost 3D view first)

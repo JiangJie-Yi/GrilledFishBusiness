@@ -82,6 +82,11 @@ export const isPupil = (id: number) => PUPILS.has(kindOf(id).kind)
  * Taiwan's age is 18, Japan's 20). The delinquent (ヤンキー) is taken as a young adult: he rides the deliveries */
 export const MINORS: ReadonlySet<GuestKind> = new Set([...CHILDREN, ...PUPILS])
 export const isMinor = (id: number) => MINORS.has(kindOf(id).kind)
+/** (item 1945) customer number `id`, a grown woman or a grown man; the young (the owner's 「小孩例外」), and the tourists, neither */
+export function sexOf(id: number): 'f' | 'm' | null {
+  const { kind } = kindOf(id)
+  return MINORS.has(kind) || kind === 'foreignTourist' ? null : WOMEN.has(kind) ? 'f' : 'm'
+}
 /** who's on duty and driving: no alcohol either (the taxi driver on his break, item 377; item 1946: nor anyone in the uniform they serve in: the constable, the
  * postman, the firefighters, the cabin attendant) */
 export const ON_DUTY: ReadonlySet<GuestKind> = new Set(['taxiDriver', 'policeOfficer', 'postman', 'fireCorps', 'cabinCrew'])

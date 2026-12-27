@@ -1,6 +1,6 @@
 // The kitchen's miso soup (the owner's, 2026-11-11: the soup and the rice empty when the day starts, the third cook makes them): the pot on the
-// warming counter's well starts the day empty; the third cook goes to it, puts in the water and the dashi and stirs the miso in (MAKE_S),
-// and it heats up in the well (HEAT_S); hot, it's kept so the rest of the day. Pure rules; GuestBar3D walks it, Decor draws it.
+// gas ring (item 1970: an electric plate let into the counter till then) starts the day empty; the third cook goes to it, puts in the water and the dashi and stirs the miso in (MAKE_S),
+// and it heats up over the ring (HEAT_S); hot, it's kept so the rest of the day. Pure rules; GuestBar3D walks it, Decor draws it, kitchen/SoupBurner its fire.
 
 /** how many bowls a pot gives (the owner's, 2026-11-11: the soup ordered, as it's on the menu); and how long after a customer's order
  * theirs is ladled out and set at their place (seconds of the shop's clock) */
@@ -15,7 +15,7 @@ export const takeBowl = (pot: SoupPot, left: number): { pot: SoupPot; left: numb
 /** whether a bowl can be ladled now: hot, some left */
 export const soupReady = (pot: SoupPot, left: number) => pot.state === 'hot' && left > 0
 
-/** the warming well's heat (the owner's, 2026-11-11: it glowed red all the time; to be turned by hand): left to itself ('auto') it's on low
+/** the soup's ring's heat (the owner's, 2026-11-11: it glowed red all the time; to be turned by hand): left to itself ('auto') it's on low
  * while there's soup in the pot and off while it's empty; turned by hand, off, low or high whatever's in it */
 export type Heat = 'auto' | 0 | 1 | 2
 export const HEATS: Heat[] = ['auto', 0, 1, 2]
@@ -26,7 +26,7 @@ export const heatRate = (n: 0 | 1 | 2) => [0, 1, 1.6][n]
 /** the next setting, a click on its knob turning it on round */
 export const nextHeat = (h: Heat): Heat => HEATS[(HEATS.indexOf(h) + 1) % HEATS.length]
 
-/** seconds: the third cook at the pot making it; the pot heating up in the well after */
+/** seconds: the third cook at the pot making it; the pot heating up over the ring after */
 export const MAKE_S = 5
 export const HEAT_S = 20
 
@@ -42,7 +42,7 @@ export const soupGoes = (p: SoupPot) => p.state === 'empty'
 export const SOUP_LOW = 4
 export const topUpGoes = (p: SoupPot, left: number) => p.state === 'hot' && left <= SOUP_LOW
 
-/** made, in the well: heating up */
+/** made, over its ring: heating up */
 export const setSoup = (): SoupPot => ({ state: 'heating', left: HEAT_S })
 
 /** time passing for the pot: heating up to hot (the moment it's hot, said) */

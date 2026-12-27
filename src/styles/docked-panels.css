@@ -12,10 +12,10 @@
   }
   .drink-stock { width: 460px; }
   .drink-stock.stock-panel.is-tucked { transform: translateX(calc(100% + 89px)); pointer-events: none; }
-  /* (its handle on its left edge (89 + its 526 with its border, from the right), its middle at the panel's (StockPanel sets top); tucked, at the screen's edge
+  /* (its handle on its left edge (89 + its width with its border, stock.css, from the right), its middle at the panel's (StockPanel sets top); tucked, at the screen's edge
      beside the upright 庫存, which then takes a click too) */
   .stock-handle {
-    display: grid; position: fixed; z-index: 31; right: 615px; transform: translateY(-50%);
+    display: grid; position: fixed; z-index: 31; right: calc(95px + var(--stock-w)); transform: translateY(-50%);
     background: #5a3d28; color: #f6ecd8; border-color: #3b2a20;
     transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }

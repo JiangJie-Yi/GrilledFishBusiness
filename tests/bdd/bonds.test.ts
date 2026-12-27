@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BOND_STAGES, CUT_BOND, LOW_BOND, PRAISE_AFTER_H, RAISE_STEP, canPraise, payBond, raiseBond, stageOf } from '@/game/staff/affinity'
-import { ASK_AGAIN, DORM_CAP, MOVE_OUT_BOND, asksToday, hasRoom, lodgeDayBond, movesOut, takesOffer, wantsLodging } from '@/game/staff/lodging'
+import { BOND_STAGES, CUT_BOND, LOW_BOND, PRAISE_AFTER_H, RAISE_STEP, canPraise, dayBond, payBond, raiseBond, stageOf } from '@/game/staff/affinity'
+import { ASK_AGAIN, DORM_CAP, MOVE_OUT_BOND, asksToday, hasRoom, lodgeDayBond, lodgeWhy, movesOut, takesOffer, wantsLodging } from '@/game/staff/lodging'
 
 // (two ids found by their own hash: one who wants to live in, one who doesn't)
 const ids = Array.from({ length: 200 }, (_, k) => `grilledfish-w${k}`)
@@ -30,6 +30,14 @@ feature('好感度看得懂、加薪、稱讚的條件（第 359、370 項）', 
     and('低於行情一成：-1', () => { expect(payBond(980, 1100)).toBe(-1) })
   })
 
+  // (item 1975, the owner's 「基本工時為8H」)
+  scenario('比簽約的工時多做兩小時以上，那天才算過勞', ({ then, and, but }) => {
+    const after = (hours: number, signed?: number) => dayBond(50, { hours, fatigue: 50, signed }).bond
+    then('8 小時的人做 8 小時、9 小時半都不扣好感', () => { expect(after(8)).toBe(50); expect(after(9.5)).toBe(50) })
+    and('做到 12 小時就扣', () => { expect(after(12)).toBeLessThan(50) })
+    but('掌櫃簽的就是 12 小時，做 12 小時不扣', () => { expect(after(12, 12)).toBe(50) })
+  })
+
   scenario('稱讚要有理由：今天上班滿 4 小時才能稱讚，一天一次', ({ then, and }) => {
     then('剛上班：不能', () => { expect(canPraise(1, false)).toBe(false) })
     and('滿 4 小時：可以', () => { expect(canPraise(PRAISE_AFTER_H, false)).toBe(true) })
@@ -47,6 +55,16 @@ feature('住宿：員工申請、老闆邀請，最多 3 人（第 361 項）', 
       expect(asksToday(wanter, { bond: 60, lodgeNo: 10 }, 10 + ASK_AGAIN - 1)).toBe(false)
       expect(asksToday(wanter, { bond: 60, lodgeNo: 10 }, 10 + ASK_AGAIN)).toBe(true)
     })
+  })
+
+  // (item 1975, the owner's 「掌櫃的上班時間會比一般員工多4H，所以多半會要求主動住下來。」)
+  scenario('掌櫃一晚 12 小時，多半做個兩晚就主動問能不能住下來', ({ then, and, but }) => {
+    const keen = ids.filter((id) => wantsLodging(id, 'manager'))
+    then('掌櫃十個有八個以上想住，其他工作約三個', () => { expect(keen.length / ids.length).toBeGreaterThan(0.75); expect(ids.filter((id) => wantsLodging(id, 'server')).length / ids.length).toBeLessThan(0.5) })
+    and('做滿兩晚才開口', () => { expect(asksToday(keen[0], { bond: 50 }, 5, 'manager', 1)).toBe(false); expect(asksToday(keen[0], { bond: 50 }, 5, 'manager', 2)).toBe(true) })
+    and('理由是工時長、沒有電車', () => { for (const l of ['zh', 'ja', 'en'] as const) expect(lodgeWhy(keen[0], 'manager')[l]).toMatch(/12|Twelve/) })
+    and('老闆邀請也一定答應', () => { expect(takesOffer(keen[0], 10, 0.99, 'manager')).toBe(true) })
+    but('少數家在附近或要照顧家人的不會提', () => { const home = ids.find((id) => !wantsLodging(id, 'manager'))!; expect(asksToday(home, { bond: 90 }, 5, 'manager', 9)).toBe(false) })
   })
 
   scenario('老闆邀請：想住的一定答應；不想住的看好感，越喜歡越可能', ({ then, and }) => {

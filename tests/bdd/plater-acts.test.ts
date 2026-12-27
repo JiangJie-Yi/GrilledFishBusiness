@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { KITCHEN_DISHES } from '@/data/kitchenDishes'
-import { batchSeconds, FINISH_S, kitchenBatch, leftToCook, LOAD_S, prepSeconds } from '@/game/kitchen/station'
+import { BASKET_FINISH_S, batchSeconds, finishS, kitchenBatch, leftToCook, LOAD_S, prepSeconds } from '@/game/kitchen/station'
 import { CREW_MOTIONS } from '@/game/staff/crewMotions'
 import type { Said } from '@/game/staff/crewActs'
 import { trackAt } from '@/game/staff/acting'
@@ -19,10 +19,10 @@ const BASKETS = MADE.filter((m) => m.ware === 'basket')
 const STEP = 1 / 30
 /** the seconds of a dish he's stood at it for, a frame at a time: not while it's left to cook by itself */
 const thereFor = (id: string, of: number, each: (t: number) => void) => {
-  for (let t = 0; t <= of + 1e-9; t += STEP) if (!leftToCook(id) || t < LOAD_S || t >= of - FINISH_S) each(Math.min(t, of))
+  for (let t = 0; t <= of + 1e-9; t += STEP) if (!leftToCook(id) || t < LOAD_S || t >= of - finishS(id)) each(Math.min(t, of))
 }
 const PAN_KEYS = ['slide', 'up', 'tip', 'roll', 'fly', 'on'] as const
-const BASKET_KEYS = ['down', 'up', 'over'] as const
+const BASKET_KEYS = ['down', 'up', 'over', 'off', 'jog'] as const
 
 feature('三廚在爐子、油炸台、碗盤架前的動作', () => {
   scenario('盤子等手扶到了才離開架子，放到底了手才離開', ({ given, when, then, and }) => {
@@ -100,18 +100,36 @@ feature('三廚在爐子、油炸台、碗盤架前的動作', () => {
         let on = fryPanOn(ware, 0, false)
         if (ware !== 'fry') thereFor(id, of, (t) => { const n = fryPanOn(ware, t, false); if (Math.abs(n - on) > 1e-4 && !holds(ware, 'aside', t, of) && !holds(ware, 'aside', t - STEP, of)) w.loose.push(`${id} aside ${t.toFixed(2)}`); on = n })
       }
-      for (const { id, of } of BASKETS) {
+      for (const { id, of } of BASKETS) for (const side of [-1, 1] as const) {
         let was: BasketAt | null = null
-        thereFor(id, of, (t) => { const b = basketAt(t, of, newBasket()); if (was && BASKET_KEYS.some((k) => Math.abs(b[k] - was![k]) > 1e-4) && !holds('basket', 'grip', t, of) && !holds('basket', 'grip', t - STEP, of)) w.loose.push(`${id} ${t.toFixed(2)}`); was = b })
+        thereFor(id, of, (t) => { const b = basketAt(t, of, newBasket(side)); if (was && BASKET_KEYS.some((k) => Math.abs(b[k] - was![k]) > 1e-4) && !holds('basket', 'grip', t, of) && !holds('basket', 'grip', t - STEP, of)) w.loose.push(`${id} ${t.toFixed(2)}`); was = b })
       }
     })
     then('他的手都握在把手上', () => { expect(w.loose).toEqual([]) })
     and('走開去做別的時候，籃子一直泡在油裡不動', () => {
-      for (const { of } of BASKETS) for (let t = LOAD_S; t < of - FINISH_S; t += STEP) { const b = basketAt(t, of, newBasket()); expect([b.down, b.up, b.over, b.out]).toEqual([1, 0, 0, 0]) }
+      for (const { of } of BASKETS) for (let t = LOAD_S; t < of - BASKET_FINISH_S; t += STEP) { const b = basketAt(t, of, newBasket()); expect([b.down, b.up, b.over, b.out, b.jog]).toEqual([1, 0, 0, 0, 0]) }
     })
     and('最後起鍋、甩兩下油、倒在架上，籃子掛回去才走', () => {
-      for (const { of } of BASKETS) { const b = basketAt(of, of, newBasket()); expect(b.down).toBe(0); expect(Math.abs(b.up)).toBeLessThan(0.002); expect(b.over).toBe(0); expect(b.out).toBe(1) }
+      for (const { of } of BASKETS) for (const side of [-1, 1] as const) { const b = basketAt(of, of, newBasket(side)); expect([b.down, b.up, b.over, b.off, b.jog, b.out]).toEqual([0, 0, 0, 0, 0, 1]) }
     })
+  })
+
+  // (item 1971, the owner's 「油炸台模型看起來太陽春簡陋，請重新做過。」: two baskets on a bar at the back of a gas fryer)
+  scenario('炸籃起鍋以後掛在後面的橫桿上滴油，再倒到瀝油架', ({ given, when, then, and }) => {
+    const of = BASKETS[0].of, at = (e: number, side: -1 | 1 = 1) => basketAt(of - BASKET_FINISH_S + e, of, newBasket(side)), hung = (b: BasketAt) => !b.down && !b.up && !b.over && !b.off
+    const w = { hung: 0, before: true, free: 0 }
+    given('一籃炸好了，三廚回到油炸機前', () => { expect(at(0).down).toBe(1) })
+    when('他把籃子提出油面', () => {
+      for (let e = 0; e < BASKET_FINISH_S; e += 0.02) {
+        const b = at(e), hand = handAt(HANDS.basket.right, of - BASKET_FINISH_S + e, of, newShift())
+        if (b.out > 0 && !w.hung) w.before = false
+        if (hung(b) && b.out < 1) { w.hung += 0.02; if (hand.at === 'edge' || hand.k < 1) w.free += 0.02 }
+      }
+    })
+    then('先掛上去滴油，半秒以上，手放開來', () => { expect(w.hung).toBeGreaterThan(0.7); expect(w.free).toBeGreaterThan(0.5) })
+    and('滴過油才倒出來', () => { expect(w.before).toBe(true) })
+    and('掛鉤離開橫桿以前籃子先提起來，不會穿過桿子', () => { for (const side of [-1, 1] as const) for (let t = 0; t <= of; t += 0.01) { const b = basketAt(t, of, newBasket(side)); if (b.off > 0.05 && b.off < 0.95) expect(b.up, `${side} ${t.toFixed(2)}`).toBeGreaterThan(0.012) } })
+    and('左邊的籃子要先提得比右邊的把手高，才橫過去', () => { for (let e = 0; e < BASKET_FINISH_S; e += 0.01) { const b = at(e, -1); if (b.over > 0.2) expect(b.up, e.toFixed(2)).toBeGreaterThan(0.12) } })
   })
 
   scenario('爐口一次只有一個鍋子', ({ given, when, then, and }) => {
