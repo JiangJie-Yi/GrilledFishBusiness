@@ -1,5 +1,6 @@
 import { offering, POUR_S } from '@/game/play/omiki'
-import { blessingChime, pourSake } from '@/shops/grill/sounds/shrineSound'
+import { blessingChime, bottleDown, pourSakeAt } from '@/shops/grill/sounds/shrineSound'
+import { drinkOpenSound } from '@/shops/grill/sounds/restroomSound'
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -12,6 +13,10 @@ import { Movable } from '@/shops/grill/editor/Movable'
 import { getEdit } from '@/shops/grill/edit'
 import { setTip } from '@/scene/interact/hoverTip'
 import { canvasTex, ROOM_K } from './base'
+import { DrinkBottle } from './bottles'
+import { FILL } from './bottleGeometry'
+import { offeringBottles } from './offeringBottle'
+import { BOTTLE_H, DOWN_S, newPour, pourLasts, pourMoves, pourNow, type Held, type Into, type Place, type PourPlaces } from './offeringPour'
 import { KAMIDANA_URL, kamidanaOf, KamiCopy, OrangePlate, SANBO_FLOOR, SanboPart, Sanbo, KamidanaModel, ContactShadow, BLESSING, SHRINE_OPEN, RIPPLE, SPARKS, MOTES, pointsEach, STAR, easeOut, ShrineDoors, SHRINE_LIFT, Kamidana, KAMI_SC, SHRINE_BACK, CUP_DZ_ALTAR, CUP_FLOOR, CUP_FULL, cupInnerR, GLOW } from './shrine'
 
 /**
@@ -106,19 +111,44 @@ function Sutra() {
     <group position={[-0.073, 0.001, -0.351]} rotation-y={-Math.PI / 2} scale={0.85}><KamidanaModel part="sutra" /></group>
   )
 }
-/** (where the flask pours from, worked out in the cups' frame and taken into the flask's own: kept, not made each frame) */
-const POUR_AT = new THREE.Vector3(), REST_AT = new THREE.Vector3()
+/** (item 2027) where the bottle of sake offered stands while the blessing does: the shelf's front right corner, before the lantern and the flask, the only floor on it with room for one
+ * (4 mm in from the lip, 1.2 cm off the lantern, 5 off the flask: measured off the models, tests/bdd/omiki); its label turned to the room and to the shrine's own view of it */
+const BOTTLE_AT: [number, number, number] = [-0.018, 0, 0.334], BOTTLE_TURN = -1.2
+/** how high the bottle is as it comes to the flask, when it's heard opened (s from the click); a sound that much late (the page away meanwhile) isn't made at all */
+const OPENED_S = 0.1, LATE_S = 0.3
+/** (the offering as it's played, and where things stand, in the shelf's frame: kept, not made each frame) */
+const POUR = newPour(), STANDS: PourPlaces = { flask: { x: 0, y: 0, z: 0 }, bottle: { x: 0, y: 0, z: 0 }, cup: { x: 0, y: 0, z: 0 }, apart: CUP_DZ_ALTAR }
+const AT = new THREE.Vector3(), HEARD = new THREE.Vector3(), PROXY = { proxy: true }
+/** a place in `from`'s own frame, in `to`'s: through the world (each thing on the shelf is a piece of its own, moved as the owner's set it (items 21, 58)) */
+const across = (x: number, y: number, z: number, from: THREE.Object3D, to: THREE.Object3D) => to.worldToLocal(from.localToWorld(AT.set(x, y, z)))
+const noted = (p: Place, v: THREE.Vector3) => { p.x = v.x; p.y = v.y; p.z = v.z }
+/** something's shadow, left on the board where it stood: fading and spreading as it's lifted off (`o` where it is now, `at` where it stands), not carried up with it */
+function shadeLeft(sh: THREE.Object3D | null, o: Held, at: Place) {
+  if (!sh) return
+  const k = o.size > 0 ? THREE.MathUtils.smoothstep(Math.hypot(o.x - at.x, o.y - at.y, o.z - at.z), 0, 0.06) : 1
+  sh.scale.setScalar(1 + 0.6 * k)
+  sh.visible = k < 0.99
+  sh.traverse((m) => { const mat = (m as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined; if (mat) mat.opacity = 1 - k })
+}
+/** what the flask, and the bottle by it, say when they're pointed at (item 2027): what a click does, and how many bottles there are for it */
+const offerHint = () => {
+  if (BLESSING.on) return '已經供上了，祝福還在'
+  const n = offeringBottles()
+  return n > 0 ? `點一下供清酒（用 1 瓶，剩 ${n} 瓶）` : '清酒沒有了，點一下去補貨'
+}
 export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: () => void; onLight?: () => void } }) {
-  // (the offering: one flask pours clear sake into the three cups in turn, the stream and the cups filling; then it's set back)
+  // (the offering (item 2027, ./offeringPour): a bottle of the shop's sake fills the flask, the flask the three cups in turn; then it's set back, the bottle left standing while the blessing does)
   const flaskRef = useRef<THREE.Group>(null)
   const flaskShadow = useRef<THREE.Group>(null)
+  const bottleRef = useRef<THREE.Group>(null)
+  const bottleShadow = useRef<THREE.Group>(null)
   const streamRef = useRef<THREE.Mesh>(null)
-  /** whether a cup was being poured into last frame: its sound starts as the stream does */
-  const wasPouring = useRef(false)
+  /** how it stood last frame: offered or not, when the last one was over (0: none yet), whether any of it still moved (yes, to begin with: put once as it stands, should the room be drawn afresh with a
+   * blessing on), how long since the click, what was being poured into (its sound starts as the stream does) */
+  const was = useRef({ on: false, over: 0, moves: true, t: 99, into: null as Into })
   const liquid = useRef<(THREE.Mesh | null)[]>([null, null, null])
-  // (the cups as they stand, moved by hand or not: the pour, the stream, the sake in them and the sparks all go where they are)
+  // (the cups as they stand, moved by hand or not: the pour, the stream and the sake in them all go where they are)
   const cupsRef = useRef<THREE.Group>(null)
-  const cupsOff = useMemo(() => new THREE.Vector3(), [])
   // (the motes: while the offering stands, faint glowing ones drift up from the shrine)
   const burning = useRef(false)
   const motes = useRef<THREE.Points>(null)
@@ -285,94 +315,68 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
       }
     }
     if (lamp.current) lamp.current.intensity = 0.3 * BLESSING.k * pulse
-    // (pouring: a few seconds from the moment it's offered; the cups stay full while the offering stands)
-    const since = at === null ? 99 : (performance.now() - at) / 1000
-    // (how far the cups have been moved from where they were made to stand, in this frame: the middle cup's place as it is now)
-    const host = streamRef.current?.parent
-    if (cupsRef.current && host) {
-      const w = cupsRef.current.localToWorld(new THREE.Vector3(-0.3, 0.03, 0))
-      const l = host.worldToLocal(w)
-      cupsOff.set(l.x - (ALTAR_D / 2 - 0.375 + CUPS_SHIFT), l.y - 0.03 * KAMI_SC, l.z)
-    }
-    const CUP_X = ALTAR_D / 2 - 0.375 + CUPS_SHIFT + cupsOff.x, CUP_TOP = 0.05 + cupsOff.y, POUR_Y = 0.085 + cupsOff.y
-    const cupZ = [-CUP_DZ_ALTAR, 0, CUP_DZ_ALTAR].map((z) => z + cupsOff.z)
-    const rest = { x: FLASK_X, y: 0, z: 0.3 }
-    const f = flaskRef.current
-    // (one cup after another: 1.1 s each from 0.7 s in, the first quarter second gliding over from the last cup, tipped back a little so
-    // nothing spills between, then pouring; all of it eased, nothing jumps)
-    const GLIDE = 0.28, EACH = 1.1
-    const tt = since - 0.7
-    const which = on && tt >= 0 && tt < 3 * EACH ? Math.min(2, Math.floor(tt / EACH)) : on && tt >= 3 * EACH ? 2 : -1
-    const inSeg = which >= 0 ? tt - which * EACH : 0
-    // (the move to the last cup goes over the top: a little longer)
-    const glideT = which === 2 ? 0.45 : GLIDE
-    const glide = which > 0 ? THREE.MathUtils.smootherstep(inSeg, 0, glideT) : 1
-    const pourK = which >= 0 && tt < 3 * EACH ? THREE.MathUtils.smoothstep(inSeg, which > 0 ? glideT : 0.05, (which > 0 ? glideT : 0.05) + 0.15) * (1 - THREE.MathUtils.smoothstep(inSeg, EACH - 0.12, EACH)) : 0
-    // (lifted out and tipped in over the first 0.7 s, set back down over the last 0.6)
-    const k = on && since < 4.6 ? THREE.MathUtils.smootherstep(since, 0, 0.7) * (1 - THREE.MathUtils.smootherstep(since, 4.0, 4.6)) : 0
-    if (f) {
-      // (it pours from beside each cup, on the side away from the oranges: the first two from the near side, the last from the far one,
-      // lifted up over the cups to get there, turning upright on the way and tipping the other way)
-      const side = (i: number) => (i === 2 ? 1 : -1)
-      const zAt = (i: number) => cupZ[i] + side(i) * 0.1337
-      const z = which <= 0 ? zAt(0) : THREE.MathUtils.lerp(zAt(which - 1), zAt(which), glide)
-      const tipSide = which <= 0 ? -1 : THREE.MathUtils.lerp(side(which - 1), side(which), glide)
-      const hop = which > 0 ? Math.sin(Math.PI * glide) * (side(which) !== side(which - 1) ? 0.16 : 0.025) : 0
-      // (held well above the cups and their stand, and arcing up as it's lifted across, so it never passes through them or the oranges)
-      const arc = Math.sin(Math.PI * k) * 0.06
-      // (where it pours is the cups' frame's (the shelf's); the flask's own frame is its piece's, moved as the owner set it (item 21: X 0.0425,
-      // Z -0.15): set there as it was, it poured that far off the cups, out of sight behind the shrine, nothing in them (item 58). So taken
-      // through the world into its own frame)
-      POUR_AT.set(CUP_X, POUR_Y + hop, z)
-      if (host && f.parent) { host.updateWorldMatrix(true, false); f.parent.updateWorldMatrix(true, false); f.parent.worldToLocal(host.localToWorld(POUR_AT)) }
-      f.position.lerpVectors(REST_AT.set(rest.x, rest.y, rest.z), POUR_AT, k)
-      f.position.y += arc
-      f.rotation.x = -tipSide * (k * (0.85 + 0.25 * pourK) + Math.sin(since * 9) * 0.01 * pourK)
-    }
-    const sh = flaskShadow.current
-    if (sh) {
-      const lift = THREE.MathUtils.smoothstep(k, 0, 0.35)
-      sh.scale.setScalar(1 + 0.6 * lift)
-      sh.visible = lift < 0.99
-      sh.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined; if (m) m.opacity = 1 - lift })
-    }
-    const pouring = pourK > 0.01
-    // (each cup's pour heard as its stream starts (the owner's): as loud as the camera's near, from the side of the picture it's on)
-    if (pouring && !wasPouring.current && f) {
-      const at = f.getWorldPosition(new THREE.Vector3())
-      const d = camera.position.distanceTo(at)
-      const ndc = at.clone().project(camera)
-      pourSake(EACH - 0.2, Math.min(1, 1.8 / (d + 0.6)), ndc.x)
-    }
-    wasPouring.current = pouring
-    if (streamRef.current) {
-      streamRef.current.visible = pouring
-      if (pouring) {
-        const z = cupZ[which]
-        const a = POUR_Y + 0.068, b = CUP_TOP
-        // (the stream thins in as it starts and out as it stops, wavering a little)
-        streamRef.current.position.set(CUP_X, (a + b) / 2, z)
-        streamRef.current.scale.set(pourK * (0.85 + 0.15 * Math.sin(since * 23)), a - b, pourK * (0.85 + 0.15 * Math.cos(since * 19)))
+    // (item 2027: the offering as it's played, while any of it moves; the cups stay full and the bottle stands till the blessing's over, then it's taken away. In edit mode the bottle's shown at its
+    // place, to be moved like the rest)
+    const now = performance.now(), w = was.current, editing = getEdit().on
+    if (on) w.over = 0
+    else if (w.on) w.over = now
+    w.on = on
+    const since = on && at !== null ? (now - at) / 1000 : 99, gone = on ? -1 : w.over ? (now - w.over) / 1000 : 99
+    const moves = editing || pourMoves(since, gone)
+    const host = streamRef.current?.parent, f = flaskRef.current, b = bottleRef.current, cups = cupsRef.current, stream = streamRef.current
+    if ((moves || w.moves) && host && f?.parent && b?.parent && cups && stream) {
+      w.moves = moves
+      for (const o of [host, f.parent, b.parent, cups]) o.updateWorldMatrix(true, false)
+      noted(STANDS.flask, across(FLASK_X, 0, 0.3, f.parent, host))
+      noted(STANDS.bottle, across(...BOTTLE_AT, b.parent, host))
+      // (the middle cup's rim)
+      noted(STANDS.cup, across(-0.3, 0.03, 0, cups, host))
+      STANDS.cup.y += 0.05 - 0.03 * KAMI_SC
+      const p = pourNow(since, gone, STANDS, POUR)
+      if (moves) f.position.copy(across(p.flask.x, p.flask.y, p.flask.z, host, f.parent))
+      else f.position.set(FLASK_X, 0, 0.3)
+      f.rotation.x = p.flask.tip
+      shadeLeft(flaskShadow.current, p.flask, STANDS.flask)
+      if (editing && p.bottle.size <= 0) { p.bottle.x = STANDS.bottle.x; p.bottle.y = STANDS.bottle.y; p.bottle.z = STANDS.bottle.z; p.bottle.tip = 0; p.bottle.size = 1 }
+      // (put away, it's next to nothing as well as hidden: a hidden thing still answers the pointer)
+      b.visible = p.bottle.size > 0
+      b.scale.setScalar(Math.max(1e-4, p.bottle.size))
+      b.position.copy(across(p.bottle.x, p.bottle.y, p.bottle.z, host, b.parent))
+      b.rotation.x = p.bottle.tip
+      b.traverse((o) => { if ((o as THREE.Mesh).material === FILL) o.scale.y = p.level })
+      shadeLeft(bottleShadow.current, p.bottle, STANDS.bottle)
+      // (the stream thins in as it starts and out as it stops, wavering a little; twice as thick out of the bottle)
+      stream.visible = p.flow > 0.01
+      if (stream.visible) {
+        const wide = p.flow * (p.into === 'flask' ? 1.9 : 1)
+        stream.position.set(p.stream.x, (p.stream.top + p.stream.foot) / 2, p.stream.z)
+        stream.scale.set(wide * (0.85 + 0.15 * Math.sin(since * 23)), p.stream.top - p.stream.foot, wide * (0.85 + 0.15 * Math.cos(since * 19)))
       }
+      // (what shows in a cup is the sake's surface, rising from the cup's floor and always just inside its wall at that height (the cup's walls are solid, so the rest of it is hidden), never
+      // through it)
+      for (let i = 0; i < 3; i++) {
+        const m = liquid.current[i]
+        if (!m) continue
+        m.visible = p.cups[i] > 0
+        const h = CUP_FLOOR + (CUP_FULL - CUP_FLOOR) * p.cups[i]
+        m.position.set(STANDS.cup.x, KAMI_SC * (0.03 - 0.0125 + h) + STANDS.cup.y - 0.05, STANDS.cup.z + (i - 1) * CUP_DZ_ALTAR)
+        m.scale.setScalar(Math.max(0.0001, KAMI_SC * cupInnerR(h) * 0.96))
+      }
+      // (heard: the bottle opened as it comes, each pour as its stream starts (the owner's), the bottle set down)
+      const due = (s: number) => w.t < s && since >= s && since - s < LATE_S
+      if (due(OPENED_S)) drinkOpenSound('glass', b.getWorldPosition(HEARD), false)
+      if (due(DOWN_S - 0.04)) bottleDown(b.getWorldPosition(HEARD), camera)
+      if (p.into !== null && p.into !== w.into) pourSakeAt(pourLasts(p.into) - 0.05, f.getWorldPosition(HEARD), camera, p.into === 'flask' ? 0.6 : 1)
+      w.into = p.into
     }
-    for (let i = 0; i < 3; i++) {
-      const m = liquid.current[i]
-      if (!m) continue
-      // (each cup fills as the stream is on it: 1.1 s each from 0.7 s in; what shows is the sake's surface, rising from the cup's floor and
-      // always just inside its wall at that height (the cup's walls are solid, so the rest of it is hidden), never through it)
-      const fill = !on ? 0 : THREE.MathUtils.smoothstep(since - 0.7 - i * 1.1, i ? 0.32 : 0.1, 1.0)
-      m.visible = fill > 0
-      const h = CUP_FLOOR + (CUP_FULL - CUP_FLOOR) * fill
-      m.position.set(ALTAR_D / 2 - 0.375 + CUPS_SHIFT + cupsOff.x, KAMI_SC * (0.03 - 0.0125 + h) + cupsOff.y, [-CUP_DZ_ALTAR, 0, CUP_DZ_ALTAR][i] + cupsOff.z)
-      m.scale.setScalar(Math.max(0.0001, KAMI_SC * cupInnerR(h) * 0.96))
-    }
+    w.t = on ? since : -1
   })
-  const offer = (e: { stopPropagation: () => void }) => { e.stopPropagation(); if (getEdit().on) return; omiki?.onPour() }
+  const offer = (e: { stopPropagation: () => void }) => { e.stopPropagation(); if (getEdit().on) return; setTip(null); omiki?.onPour() }
   // (the shrine's front, in the altar's frame: its doors' plane, and the roof's)
   const SC = KAMI_SC
   // (the flask (blender/kamidana.py): clicked, it's lifted and pours the offering; a box round it to point at)
   const flask = (z: number, key: string) => (
-    <group key={key} position={[0, 0, z]} onClick={offer} {...tipOver('御神酒', '點一下供清酒')}>
+    <group key={key} position={[0, 0, z]} onClick={offer} {...tipOver('御神酒', offerHint)}>
       <KamidanaModel part="flask" />
       <mesh position={[0, 0.075, 0]} visible={false}><boxGeometry args={[0.09, 0.16, 0.09]} /></mesh>
     </group>
@@ -446,8 +450,15 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
           sutra here, 般若心經, a Buddhist one, which is read before a Buddhist altar, not a shrine) */}
       <Movable id="sutra" label="祝詞本"><group {...nameOver('祝詞本', '大祓詞，神道的祝詞，供在神前')}><Sutra /></group></Movable>
       <Movable id="flask" label="御神酒壺"><group ref={flaskRef} position={[FLASK_X, 0, 0.3]}>{flask(0, 'f')}</group>
-        {/* (its shadow stays on the stand where it stood: fading and spreading as it's lifted off, not carried up with it) */}
         <group ref={flaskShadow} position={[FLASK_X, 0, 0.3]}><ContactShadow r={0.055} /></group></Movable>
+      {/* (item 2027: the bottle of the shop's sake it's filled from, there while the offering stands (the frames above put it where it is), its size the fridges' own; what the editor measures of it, there or not) */}
+      <Movable id="offerbottle" label="供酒的清酒瓶">
+        <group ref={bottleRef} position={BOTTLE_AT} scale={1e-4} visible={false} onClick={offer} {...tipOver('御神酒', offerHint)}>
+          <group rotation-y={BOTTLE_TURN} scale={1 / ALTAR_SCALE}><DrinkBottle id="sake" wet open /></group>
+        </group>
+        <group ref={bottleShadow} position={BOTTLE_AT} visible={false}><ContactShadow r={0.045} /></group>
+        <mesh visible={false} userData={PROXY} raycast={NO_RAY} position={[BOTTLE_AT[0], BOTTLE_H / 2, BOTTLE_AT[2]]}><boxGeometry args={[0.062, BOTTLE_H, 0.062]} /></mesh>
+      </Movable>
       {/* (the clear sake: a thin stream down into the cup, and the cups, each filling with it) */}
       <mesh ref={streamRef} visible={false}>
         <cylinderGeometry args={[0.0012, 0.0012, 1, 6]} /><meshBasicMaterial color="#e6f4ff" transparent opacity={0.55} depthWrite={false} />

@@ -7,7 +7,8 @@ import { setFireGauge } from '@/shops/grill/kitchen/FireControl'
 import { FIRE_BURN_PER_TICK } from '@/app/timing'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { withComing } from '@/game/stock/deliveries'
-import { useOrders } from '@/shops/grill/stock/onOrder'
+import { riceBuy, useOrders } from '@/shops/grill/stock/onOrder'
+import { useSacks } from '@/shops/grill/kitchen/riceStore'
 import { canAddCharcoal, STICKS_PER_PORTION, coalCharge, afterCharcoal, portionsLeft, averageOrder, eachOrder, topUpOrder } from '@/game/money/economy'
 import { marketDay, pricesOn } from '@/game/money/market'
 import { getClock, useClock } from '@/ui/kit/clockStore'
@@ -164,10 +165,13 @@ export function useStage(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   const day = useClock(marketDay)
   // (item 1977: over what's on its way as well, as chef's restock orders)
   const onOrder = useOrders()
+  // (item 2021: the rice by the bag, of the one that's bought as a rule: drawn again as that's changed, or a bag's opened)
+  const sacksNow = useSacks()
   const restockCostNow = useMemo(() => {
-    const price = pricesOn(day), due = withComing(stock, onOrder)
-    return { avg: averageOrder(dish, due, price).cost, each: eachOrder(dish, 5, due, price).cost, full: topUpOrder(dish, due, undefined, price).cost }
-  }, [dish, stock, day, onOrder])
+    void sacksNow
+    const price = pricesOn(day), due = withComing(stock, onOrder), rice = riceBuy()
+    return { avg: averageOrder(dish, due, price, rice).cost, each: eachOrder(dish, 5, due, price, rice).cost, full: topUpOrder(dish, due, undefined, price, rice).cost }
+  }, [dish, stock, day, onOrder, sacksNow])
   // dev only: mirror what's on screen into the open Blender (vite.config.ts -> blender/open_live.py)
   useEffect(() => {
     if (!import.meta.env.DEV) return

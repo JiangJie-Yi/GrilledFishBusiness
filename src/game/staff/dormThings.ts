@@ -25,7 +25,7 @@ const BY_NATURE: Readonly<Record<NatureId, readonly Nook[]>> = {
   cool: ['Books', 'Player', 'Postcard'], bold: ['Bells', 'Ball', 'Cup', 'Pennant'], sunny: ['Ball', 'Postcard', 'Player'], gentle: ['BooksB', 'Cat', 'Shirts'],
   shy: ['Books', 'Handheld', 'Cat'], hasty: ['BooksB', 'Bag', 'Goal'], dreamy: ['BooksB', 'Player', 'Postcard', 'Bear'], sharp: ['Books', 'Goal', 'Bag'],
 }
-const BY_ROLE: Partial<Record<Role, readonly Nook[]>> = { chef: ['Knives', 'Sake'], sous: ['Knives', 'Goal'], stock: ['Bells'], server: ['Bag'] }
+const BY_ROLE: Partial<Record<Role, readonly Nook[]>> = { chef: ['Knives', 'Sake'], sous: ['Knives', 'Goal'], stock: ['Bells'], server: ['Bag'], part: ['Handheld', 'Shirts'] }
 const slotOf = (n: Nook) => (Object.keys(NOOKS) as (keyof typeof NOOKS)[]).find((s) => (NOOKS[s] as readonly string[]).includes(n))!
 /** what one living in has on theirs: never two in the one place, always something to read and something on its top, the same however often it's asked */
 export function shelfOf(who: { id: string; role: Role; female?: boolean; nature?: NatureId }): Nook[] {

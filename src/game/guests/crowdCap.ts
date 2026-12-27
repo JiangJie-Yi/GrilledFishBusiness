@@ -14,7 +14,8 @@ export type CrowdBuff = 'stars' | 'streak' | 'blessed' | 'music' | 'crew' | 'men
 export const CROWD_BUFFS: readonly { id: CrowdBuff; pct: number; sky: boolean }[] = [
   { id: 'stars', pct: 10, sky: false },
   { id: 'streak', pct: 10, sky: false },
-  { id: 'blessed', pct: 10, sky: false },
+  // (item 2027, the owner's 「福度是微微的」: ten before; a little more of them, what they spend and how they like it here the more of it (game/play/blessing))
+  { id: 'blessed', pct: 5, sky: false },
   { id: 'music', pct: 10, sky: false },
   { id: 'crew', pct: 10, sky: false },
   { id: 'menu', pct: 10, sky: false },

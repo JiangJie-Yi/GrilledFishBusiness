@@ -84,6 +84,8 @@ const bondOf = (id: string) => CREW_BONDS.get(id) ?? 50
 const inNow = (id: string) => ON_DUTY.in.has(id) && !ON_DUTY.out.has(id)
 /** the bar wiped all along and every place's paper laid (game/service/barPrep's) */
 const barLaid = () => barReady({ seats: GRILL_SEATS.length, away: SHIKI.away, wiped: SHIKI.wiped })
+/** (item 2029) the aisle swept all along, behind every place */
+const aisleSwept = () => SHIKI.swept.size >= GRILL_SEATS.length
 /** the name he calls one of them by */
 function callOf(id: string, ctx: ClosedCtx) {
   const w = (CANDIDATES[ctx.shop] ?? []).find((x) => x.id === id) ?? HOUSE_STAFF.get(id)
@@ -227,6 +229,8 @@ export function closedTick(ctx: ClosedCtx, prep: boolean, day: number, crew: num
       continue
     }
     if (now < d.at) continue
+    // (item 2029: the sweeping he asked of a part-timer: told him once it's really done)
+    if (CREW_ROLES.get(id) === 'part' && !aisleSwept()) continue
     S.done.delete(id)
     const role = CREW_ROLES.get(id)
     if (!role || role === 'server' || !inNow(id)) continue
@@ -245,7 +249,7 @@ export function closedTick(ctx: ClosedCtx, prep: boolean, day: number, crew: num
       // theirs still to come)
       if (role && (!prepJobOf(role, 0) || (PREP_JOB.want === null && platesCan()))) present.push({ id, role })
     }
-    const id = nextAsk(present, S.asked, ready)
+    const id = nextAsk(present, S.asked, ready, aisleSwept())
     const role = id ? CREW_ROLES.get(id) : undefined
     if (id && role) {
       S.asked.add(id)

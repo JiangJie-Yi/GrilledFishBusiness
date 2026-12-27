@@ -1,6 +1,7 @@
 import type { PairLine } from '@/data/lines'
 import { MOTIONS } from '@/data/motions'
 import { echoAfter } from '@/game/world/speechPace'
+import { BLESS_TALK } from '@/game/play/blessing'
 
 /**
  * (item 1526, the owner's 「客人的互動要更真實一點」) Two who came in together (a couple, or a grown-up with a child: Roasting's `partner`),
@@ -24,8 +25,10 @@ export const PAIR_MOST = 4
 export const REPLY_LATE = 3000
 
 export const newPairChat = (bothSat: number, r: number): PairChat => ({ next: bothSat + PAIR_FIRST[0] + r * (PAIR_FIRST[1] - PAIR_FIRST[0]), count: 0, last: -1 })
-/** whether they're to open one at `clockS` (game seconds): its time's come, not too many yet, and the last one answered */
-export const pairDue = (c: PairChat, clockS: number) => c.count < PAIR_MOST && !c.reply && clockS >= c.next
+/** whether they're to open one at `clockS` (game seconds): its time's come, not too many yet, and the last one answered. (item 2027: `glad`, with Ebisu's blessing on the shop, sooner after
+ * the last, and more of them) */
+export const pairDue = (c: PairChat, clockS: number, glad = false) =>
+  c.count < PAIR_MOST + (glad ? BLESS_TALK.more : 0) && !c.reply && clockS >= c.next - (glad ? PAIR_GAP[0] * (1 - BLESS_TALK.gap) : 0)
 
 /** which of `lines` they say next (its index, -1 none): one for them (a couple's or a family's; about their food once it's come), not the
  * one they said last, by `r` (0 to 1); (item 1723) and only those `ok` lets through (the moment's, not said lately). `who`: which of them they are

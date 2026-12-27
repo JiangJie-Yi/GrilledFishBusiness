@@ -4,7 +4,9 @@ import { DISHES, type Dish as DishInfo } from '@/data/menu'
 import { startingSupplies, isSupply } from '@/game/stock/supplies'
 import { SAVED } from '@/app/saved'
 import { type Lot, lotsFrom, stalest } from '@/game/stock/lots'
-import { keepsDry, canServe, costOf, retire, RETIRED, takeNeed, CUTS } from '@/game/money/economy'
+import { keepsDry, canServe, bowlCost, bowlPrice, partCost, plus, retire, RETIRED, takeNeed, usedBy, CUTS } from '@/game/money/economy'
+import { riceIn } from '@/game/kitchen/riceKinds'
+import { riceNow } from '@/shops/grill/kitchen/riceStore'
 import { type OrderSaid, orderSaid, withOrder } from '@/game/kitchen/orderTally'
 import { emptyTable, openedFresh, type OrderTables } from '@/game/kitchen/dayOrders'
 import { tallyNames } from '@/data/lines'
@@ -71,10 +73,10 @@ export function useKitchenCore(chatCore: ChatCore, moneyCore: MoneyCore, shopCor
   const shiftStock = (delta: Record<string, number>) => {
     noteUses(delta)
     stockRef.current = { ...stockRef.current }
-    for (const [k, q] of Object.entries(delta)) stockRef.current[k] = (stockRef.current[k] ?? 0) + q
+    for (const [k, q] of Object.entries(delta)) stockRef.current[k] = plus(k, stockRef.current[k] ?? 0, q)
     setStock((st) => {
       const next = { ...st }
-      for (const [k, q] of Object.entries(delta)) next[k] = (next[k] ?? 0) + q
+      for (const [k, q] of Object.entries(delta)) next[k] = plus(k, next[k] ?? 0, q)
       return next
     })
   }
@@ -108,14 +110,12 @@ export function useKitchenCore(chatCore: ChatCore, moneyCore: MoneyCore, shopCor
     const sell = (n: number) => {
       if (!priced || !n) return
       if (ai) book('revenue', priced.price * n, 'item')
-      book('food', costOf(priced) * n, ai ? 'item' : 'tasting')
+      // (item 2021: its rice by what's in the pot)
+      book('food', partCost(dish, { id, dabs: [], name: '', ja: '' }, riceNow()) * n, ai ? 'item' : 'tasting')
     }
     // what it uses up from stock: a set takes its parts, anything else one portion of itself (item 1362: or what it's made of, the fries
-    // their potato, the tempura its prawn and sweet potato)
-    const uses = (x: string): [string, number][] => {
-      const b = dish.bases.find((bb) => bb.id === x), m = dish.items.find((it) => it.id === x)?.madeOf
-      return b?.includes ? Object.entries(b.includes) : m ? Object.entries(m) : [[x, 1]]
-    }
+    // their potato, the tempura its prawn and sweet potato; item 2021: what has rice in it, the weight of it)
+    const uses = (x: string): [string, number][] => Object.entries(usedBy(dish, x))
     const take = (x: string, n: number) => {
       const need = uses(x), want = Object.fromEntries(need.map(([k, q]) => [k, q * n]))
       if (n > 0 && !takeNeed(stock, want)) {
@@ -130,7 +130,7 @@ export function useKitchenCore(chatCore: ChatCore, moneyCore: MoneyCore, shopCor
         // (a cut thing cut from a whole one as it's wanted; one put back (n < 0) goes back as it was taken)
         if (n > 0) { const next = takeNeed(st, want); if (next) return next }
         const next = { ...st }
-        for (const [k, q] of need) next[k] = (next[k] ?? 0) - q * n
+        for (const [k, q] of need) next[k] = plus(k, next[k] ?? 0, -q * n)
         return next
       })
       return true
@@ -175,16 +175,17 @@ export function useKitchenCore(chatCore: ChatCore, moneyCore: MoneyCore, shopCor
   }
   /** a bowl of rice ordered with their dishes (item 205, the owner's: 「我看客人都沒叫白飯跟味噌湯」): a portion of the rice cooked for the
    * rice balls off the stock, its price on their bill (paid at the till as the soup's is), its cost the rice's; said with their order.
-   * False: no rice to be had */
+   * (Item 2021: the rice by its weight; a dearer one's bowl costs more, and is asked more for (economy's bowlPrice).) False: no rice to be had */
   const sellSide = (id: string, guest: number) => {
-    if (id !== RICE_SIDE.id || !ai || (stockRef.current[RICE_SIDE.stock] ?? 0) < 1) return false
-    shiftStock({ [RICE_SIDE.stock]: -1 })
-    book('revenue', RICE_SIDE.price, 'rice')
-    book('food', costOf(ALL_ITEMS.get(RICE_SIDE.stock) ?? { price: 0 }), 'rice')
+    const one = riceIn(RICE_SIDE.id), rice = riceNow(), price = bowlPrice(rice)
+    if (id !== RICE_SIDE.id || !ai || (stockRef.current[RICE_SIDE.stock] ?? 0) < one) return false
+    shiftStock({ [RICE_SIDE.stock]: -one })
+    book('revenue', price, 'rice')
+    book('food', bowlCost(rice), 'rice')
     const tabs = (bills.current[dish.id] ??= {})
     let t = tabs[guest]
     if (!t) { t = tabs[guest] = { paid: 0, parts: 0, atTill: true }; owing.current.add(t) }
-    ;(t.side ??= []).push({ id: RICE_SIDE.id, price: RICE_SIDE.price })
+    ;(t.side ??= []).push({ id: RICE_SIDE.id, price })
     sayOrder(guest, RICE_SIDE.id, riceName(lang))
     return true
   }

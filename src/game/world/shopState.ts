@@ -9,6 +9,7 @@ import { rushPace } from '@/game/staff/rushPace'
 import { nudgePace } from '@/game/staff/dozeNudge'
 import { SCOLD_NOW, stungPace } from '@/game/staff/scold'
 import { musicBuffs } from '@/game/world/music'
+import { blessBuffs, type BlessSpan } from '@/game/play/blessing'
 import type { Paid } from '@/game/world/hours'
 
 /**
@@ -55,6 +56,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * shop opens
  */
 export const ON_DUTY = keep(import.meta.hot, 'ON_DUTY', { in: new Map<string, number>(), out: new Set<string>(), coming: new Set<string>() })
+/** (item 1999) till when the stock keeper's at it tonight (the night's minutes, on past 24:00; null: none's down for it): the evening's last van goes by it (game/stock/usePace), told by app/domains/shopSim */
+export const STOCK_TILL = keep(import.meta.hot, 'STOCK_TILL', { at: null as number | null })
 /** in at their place (the first time since the opening counts) */
 export const clockIn = (id: string, at: number) => { if (!ON_DUTY.in.has(id)) ON_DUTY.in.set(id, at); ON_DUTY.coming.delete(id) }
 /** gone home */
@@ -142,6 +145,10 @@ export const STAFF_BOND = keep(import.meta.hot, 'STAFF_BOND', new Map<string, nu
 export const ATMOS = keep(import.meta.hot, 'ATMOS', { value: 50, pace: 1 })
 /** (item 1058) whether the shop's music is playing (the speaker on the wall's, shops/grill/dining/speaker): game/world/music's buffs */
 export const MUSIC = keep(import.meta.hot, 'MUSIC', { on: false })
+/** (item 2027) Ebisu's blessing on the shop, its buffs game/play/blessing's: whether it stands (App's shopDay keeps it, from the golden light on) and since when (performance.now()); the
+ * stretches of the shop's clock it's been on for, for what of the customers' waits isn't felt (shops/grill/roasting/blessRound keeps them, and whether it was `was` a round ago) */
+export const BLESS = keep(import.meta.hot, 'BLESS', { on: false, at: -1e9, was: false, spans: [] as BlessSpan[] })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __bless: BLESS })
 /** when each of the staff was last urged on (performance.now(); game/urge, item 348): quicker a while after */
 export const URGED = keep(import.meta.hot, 'URGED', new Map<string, number>())
 /** (item 1858) how much is waiting on the staff just now (0..1, game/staff/rushPace's shopBusy, eased; GuestBar3D keeps it) */
@@ -151,6 +158,8 @@ export const SENT_HOME = keep(import.meta.hot, 'SENT_HOME', new Map<string, numb
 export const paceOfStaff = (id: string | null | undefined) =>
   !id ? 1 : paceOf(STAFF_TIRED.has(id) ? TIRED_AT : 0, paceBoost({ skills: STAFF_SKILLS.get(id) }, LATE.on)) * (STAFF_BOND.get(id) ?? 1) * ATMOS.pace
     * musicBuffs(MUSIC.on).pace
+    // (item 2027: lighter on their feet with the blessing on the shop)
+    * blessBuffs(BLESS.on).pace
     * urgePace(URGED.get(id), typeof performance === 'undefined' ? 0 : performance.now())
     // (item 1551: asleep at their post, their work waits; coming to, slow; caught at it, a little quick)
     * dozePace(id)

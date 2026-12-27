@@ -8,6 +8,8 @@ What each has is read off ui/art/Avatar.tsx (its 48-unit picture: 1 unit = 2.18 
   red comb before that. The cap's and the band's gathered low, the tail forward over her left shoulder, tied in red (TAIL)
 - a man: two points of hair down in front of each ear (SIDES); with a band or bare-headed, his crown's locks and their points along his brow
   (CROWN)
+- (item 2029) a part-timer: a dotted bandana folded into a band; a young man's hair standing up behind, as he slept on it, a young woman's in a high tail behind,
+  tied in yellow (portraits' TUFT, HIGH_TAIL)
 
 Shapes: each a few quads, no fan into a point of more than four; a lock is a blade thick at its middle, thin at its edges, shut underneath
 where it hangs free, standing a little off what it lies on, so the game's ink goes round it as the portrait's line does. All of it is painted
@@ -407,6 +409,49 @@ def band_picture(twist):
     return (np.clip(s, 0, 1)[..., None] * np.array([0.965, 0.955, 0.915])).astype(np.float32)
 
 
+#: (item 2029) the part-timers' bandana: a deep leaf's green, for its dots to show on
+BANDANA = (0.24, 0.4, 0.2)
+
+
+def bandana_picture():
+    """a bandana folded over and over into a band (512 by 32, laid 1.88 m round by 5 cm: its dots drawn as narrow as that makes them round): white dots in
+    two rows, half a step apart, and the fold down its middle"""
+    w, h, long, high = 512, 32, 1.88, 0.05
+    x, y = np.meshgrid((np.arange(w) + 0.5) / w, (np.arange(h) + 0.5) / h)
+    n, r = 38, 0.0062
+    dots = np.zeros((h, w))
+    for row, off in ((0.27, 0.0), (0.73, 0.5)):
+        dx = ((x * n + off) % 1.0 - 0.5) * long / n
+        dots = np.maximum(dots, np.clip((r - np.hypot(dx, (y - row) * high)) / 0.0026 + 0.5, 0, 1))
+    s = 1 - 0.22 * np.exp(-(((y - 0.5) / 0.035) ** 2)) - 0.14 * np.exp(-(((y - 0.06) / 0.05) ** 2))
+    c = np.array(BANDANA)[None, None, :] * s[..., None]
+    return (c * (1 - dots[..., None]) + np.array([0.96, 0.95, 0.9]) * dots[..., None]).clip(0, 1).astype(np.float32)
+
+
+def highTail(H):
+    """(item 2029) her hair in a high tail behind her crown: up out of its tie, over, and down behind her to under her nape, clear of the band's knot, two shorter
+    locks in it either side; the tie a full ring of cloth round it"""
+    bm = bmesh.new()
+    H.lock(bm, [Vector((0, 0.232, -0.186)), Vector((0, 0.292, -0.262)), Vector((0.002, 0.272, -0.352)), Vector((0.006, 0.165, -0.418)), Vector((0.012, 0.03, -0.43)),
+                Vector((0.03, -0.095, -0.395))], [0.062, 0.092, 0.118, 0.12, 0.092], [0.052, 0.07, 0.082, 0.076, 0.058], 4, v=(0.9, 0.08))
+    for s, k in ((-1, 7), (1, 2)):
+        H.lock(bm, [Vector((s * 0.022, 0.226, -0.188)), Vector((s * 0.045, 0.262, -0.262)), Vector((s * 0.066, 0.212, -0.344)), Vector((s * 0.068, 0.108, -0.388)),
+                    Vector((s * 0.05, 0.004 + 0.02 * s, -0.398))], [0.05, 0.066, 0.072, 0.056], [0.044, 0.052, 0.054, 0.044], k, v=(0.86, 0.12), face=Vector((s, 0.15, -0.5)))
+    H._mesh('BossHairTail', bm, 'hair')
+    # (the tie: a plump ring, eight round)
+    bm = bmesh.new()
+    q, t = Vector((0, 0.251, -0.211)), Vector((0, 0.6, -0.8)).normalized()
+    s, o = Vector((1, 0, 0)), Vector((1, 0, 0)).cross(t).normalized()
+    rings = [[H._v(bm, q + t * d + (s * math.cos(2 * math.pi * i / 8) + o * math.sin(2 * math.pi * i / 8)) * r) for i in range(8)] for d, r in ((-0.02, 0.036), (-0.008, 0.056), (0.01, 0.056), (0.022, 0.038))]
+    for a, b in zip(rings, rings[1:]):
+        for i in range(8):
+            bm.faces.new((a[i], b[i], b[(i + 1) % 8], a[(i + 1) % 8]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if sum((f.calc_center_median() - Vector(H.P(*(H.C + q)))).dot(f.normal) for f in bm.faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    H._mesh('BossHairCord', bm, 'cord')
+
+
 def tail(H):
     """her hair gathered low and brought forward over her left shoulder, tied in red: out from under the long lock, full below the tie, to two points
     on her chest (further round to her side, her sleeve went through it with her hand up at the board)"""
@@ -527,6 +572,15 @@ def ahoge(H, bm):
     H.lock(bm, [Vector((0.012, 0.275, 0.0)), Vector((0.024, 0.312, 0.006)), Vector((0.056, 0.328, 0.018))], [0.036, 0.03], [0.02, 0.018], 5, v=(0.5, 0.2), face=f)
 
 
+def sleptOn(H, bm):
+    """(item 2029) a part-timer's (寝ぐせ): a tuft standing up off the whorl at the back of his crown, three locks of it from the one place, the longest bent over
+    toward his left, a shorter one up, the last the other way"""
+    H.lock(bm, [Vector((0.03, 0.258, -0.085)), Vector((0.062, 0.315, -0.098)), Vector((0.108, 0.345, -0.11)), Vector((0.152, 0.338, -0.118))], [0.072, 0.064, 0.044], [0.036, 0.036, 0.028], 3,
+           v=(0.5, 0.15), face=Vector((-0.2, 0.9, 0.35)))
+    H.lock(bm, [Vector((0.004, 0.26, -0.095)), Vector((0.012, 0.322, -0.118)), Vector((0.046, 0.372, -0.138))], [0.062, 0.05], [0.034, 0.03], 5, v=(0.5, 0.18), face=Vector((0, 0.3, 1)))
+    H.lock(bm, [Vector((-0.022, 0.254, -0.1)), Vector((-0.05, 0.294, -0.128)), Vector((-0.092, 0.304, -0.146))], [0.054, 0.042], [0.03, 0.026], 8, v=(0.5, 0.18), face=Vector((0.2, 0.9, 0.3)))
+
+
 def dress(kind, C, R, P, fin, mats, ring_ball=None, ribbon=None):
     """the hair of one of the crew (`kind`: boss.py's CREW), put on a head with none (a man's short back and sides, boss.py's own BossHair, kept),
     and the cap or the band over it, tied behind (with boss.py's `ring_ball` and `ribbon`)"""
@@ -544,17 +598,20 @@ def dress(kind, C, R, P, fin, mats, ring_ball=None, ribbon=None):
         cap(H, edge_cap)
         band(H, edge_cap, 0.013, 0.030)
         peak(H, edge_cap)
-    elif kind in ('server', 'stock', 'stockF'):
+    elif kind in ('server', 'stock', 'stockF', 'part', 'partF'):
         band(H, edge_band, 0.024, 0.037)
-        if ribbon:
+        # (item 2029: hers tied at the nape, under her hair)
+        if ribbon and kind != 'partF':
             knot(H, edge_band, 0.037, behind, ring_ball, ribbon)
     if kind.endswith('F'):
-        capped, banded = kind == 'chefF', kind == 'stockF'
+        capped, banded = kind == 'chefF', kind in ('stockF', 'partF')
         mane(H, capped, 0.018 if banded else 0.024, 30 if banded else 0)
         bm = bmesh.new()
         strays(H, bm)
         H._mesh('BossHairLocks', bm, 'hair')
-        if capped or banded:
+        if kind == 'partF':
+            highTail(H)
+        elif capped or banded:
             tail(H)
         else:
             bun(H)
@@ -563,6 +620,8 @@ def dress(kind, C, R, P, fin, mats, ring_ball=None, ribbon=None):
     points(H, bm)
     if kind == 'server':
         ahoge(H, bm)
+    if kind == 'part':
+        sleptOn(H, bm)
     H._mesh('BossHairLocks', bm, 'hair')
     if kind not in ('chef', 'courier'):
         crown(H, PART_M, edge_m, 0.018, 0.004)

@@ -11,7 +11,7 @@ import type { SpecialBuff, Stamp } from '@/game/guests/buffStamps'
 export const WORDS: Record<CrowdBuff, { name: [string, string, string]; how: [string, string, string] }> = {
   stars: { name: ['口碑', '評判', 'Word of mouth'], how: [`開店時評價 ${STARS_FOR} 星以上`, `開店時の評価が星 ${STARS_FOR} つ以上`, `Rated ${STARS_FOR} stars or more as the shop opened`] },
   streak: { name: ['連續達標', '連続達成', 'Target streak'], how: ['前一個營業日達成今日目標', '前の営業日に今日の目標を達成', "Met the last day's target"] },
-  blessed: { name: ['惠比壽的祝福', '恵比寿様のご加護', "Ebisu's blessing"], how: ['在神龕供一杯御神酒（三分鐘）', '神棚にお神酒をお供え（三分間）', 'Offer sake at the shrine (3 min)'] },
+  blessed: { name: ['惠比壽的祝福', '恵比寿様のご加護', "Ebisu's blessing"], how: ['在神龕供一瓶清酒（三分鐘）', '神棚に日本酒を1本お供え（三分間）', 'Offer a bottle of sake at the shrine (3 min)'] },
   music: { name: ['店內音樂', '店内の音楽', 'Music'], how: ['打開喇叭的音樂', 'スピーカーの音楽をつける', "Turn the speaker's music on"] },
   crew: { name: ['人手齊全', '人手が揃う', 'Full crew'], how: ['每個職位今天都有人上班', 'どの持ち場にも今日の出勤者がいる', 'Someone on today in every job'] },
   menu: { name: ['菜單豐富', '品書きが豊富', 'Full menu'], how: [`菜單上架 ${MENU_FOR} 道以上`, `品書きに ${MENU_FOR} 品以上`, `${MENU_FOR} or more dishes on the menu`] },
@@ -19,6 +19,9 @@ export const WORDS: Record<CrowdBuff, { name: [string, string, string]; how: [st
   dry: { name: ['天氣好', '晴れ', 'Fine weather'], how: ['沒有下雨（天時）', '雨が降っていない（天の時）', 'No rain (luck of the day)'] },
   busyDay: { name: ['熱鬧日子', '賑わいの日', 'Busy day'], how: ['今天是祭典、觀光團或下班人潮（天時）', '今日は祭り、観光ツアー、帰宅ラッシュ（天の時）', 'A festival, a tour bus or the evening rush today (luck of the day)'] },
 }
+/** (item 2027) what the shrine's does, briefly, more coming in only one of it (game/play/blessing): on its card as it comes up (BlessingCard), and under it in the chip's list */
+const BLESS_DOES: readonly [string, string, string][] = [['客人多一點', '客足アップ', 'More guests'], ['點得更多', '注文アップ', 'Bigger orders'], ['氣氛更好', '雰囲気アップ', 'Merrier room'], ['好評更多', '好評アップ', 'Better reviews']]
+export const blessDoes = (lang: Lang) => BLESS_DOES.map(([zh, ja, en]) => tl(lang, zh, ja, en))
 /** a buff's name in `lang` */
 export const buffName = (id: CrowdBuff, lang: Lang) => tl(lang, WORDS[id].name[0], WORDS[id].name[1], WORDS[id].name[2])
 

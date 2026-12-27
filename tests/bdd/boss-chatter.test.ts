@@ -200,7 +200,7 @@ feature('老闆說的話跟他當下的情況對得上（店主說的：「然�
     })
   })
 
-  scenario('看進貨簿說的米就是倉庫的米袋數：米袋空了不說「米還有好幾袋」（第 1656 項：電鍋說米袋沒米了，老闆卻說米還有好幾袋，這個月夠了）', ({ given, when, then }) => {
+  scenario('看進貨簿說的米就是倉庫的公斤數：米袋空了不說「米還有好幾袋」（第 1656 項：電鍋說米袋沒米了，老闆卻說米還有好幾袋，這個月夠了；第 2021 項起一袋有 2、5、10 公斤，改說公斤）', ({ given, when, then }) => {
     const rice = (n: number) => {
       const out = new Set<string>()
       for (let i = 0; i < 400; i++) out.add(bookSay((i + 0.5) / 400, {}, { Onigiri: n, [CHARCOAL]: SACK_STICKS }, []).zh)
@@ -209,14 +209,16 @@ feature('老闆說的話跟他當下的情況對得上（店主說的：「然�
     let lines: string[] = []
     given('倉庫裡一粒米都沒有', () => { lines = rice(0) })
     then('說米桶空了、得先叫米（第 1952 項起米存在桶裡），不說還有好幾袋', () => { expect(lines).toEqual(['米桶空了，今天得先叫米。']) })
-    when('米剩半袋', () => { lines = rice(PACK.Onigiri / 2) })
-    then('說剩不到一袋了', () => { expect(lines).toEqual(['米剩不到一袋了，記得叫。']) })
+    when('米剩半公斤', () => { lines = rice(6) })
+    then('說剩不到一公斤了', () => { expect(lines).toEqual(['米剩不到一公斤了，記得叫。']) })
+    when('5 公斤的米剩半袋', () => { lines = rice(PACK.Onigiri / 2) })
+    then('說只剩兩公斤多', () => { expect(lines).toEqual(['米只剩兩公斤多，記得叫。']) })
     when('米一袋多', () => { lines = rice(PACK.Onigiri + 10) })
-    then('說還剩一袋多', () => { expect(lines).toEqual(['米還剩一袋多，記一下。']) })
+    then('說還剩五公斤多', () => { expect(lines).toEqual(['米還剩五公斤多，記一下。']) })
     when('米剛好兩袋', () => { lines = rice(2 * PACK.Onigiri) })
-    then('說還剩兩袋', () => { expect(lines).toEqual(['米還剩兩袋，記一下。']) })
+    then('說還剩十公斤', () => { expect(lines).toEqual(['米還剩十公斤，記一下。']) })
     when('米還有四袋', () => { lines = rice(4 * PACK.Onigiri) })
-    then('這時才說還有好幾袋，也不說「這個月夠了」', () => { expect(lines).toEqual(['米還有好幾袋，這幾天夠了。']) })
+    then('這時才說這幾天夠了，也不說「這個月夠了」', () => { expect(lines).toEqual(['米還有二十公斤，這幾天夠了。']) })
   })
   scenario('手機上看到明天下雨，只在明天真的是雨天時說；放晴也一樣；有客人來過才有人稱讚烤魚（第 1516 項）', ({ then, and }) => {
     const said = (now: BossNow) => [...new Set(Array.from({ length: 300 }, (_, i) => phoneLine((i + 0.5) / 300, now).zh))]

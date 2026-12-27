@@ -14,15 +14,19 @@ import * as THREE from 'three'
 import { PATH_MAP, type PathRoute } from '@/shops/grill/bar'
 import { editWords, pieceLabel, useEditSel } from '@/shops/grill/edit'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
+import { FIRST_PART } from '@/shops/grill/guestbar/partTurn'
 
-/** each person's colour on the map (item 189): the servers blue, violet, teal; the owner amber; the plater pink; the customers green */
+/** each person's colour on the map (item 189): the servers blue and violet, (item 2029) the part-timers teal and pale blue; the owner amber; the plater pink; the customers green */
 const WHO_COLOR: Record<string, string> = { 'server-0': '#3d9bff', 'server-1': '#a970ff', 'server-2': '#2ec4c4', 'server-3': '#7fb2ff', owner: '#ff9f1c',
   plater: '#ff5fa2', guest: '#4fd26e' }
 export const whoColor = (who: string) => WHO_COLOR[who] ?? '#ffd23c'
 /** a person's name on the map, in the edit panel's language */
 export function whoName(who: string) {
   const T = editWords()
-  return who.startsWith('server-') ? T.pathServer(Number(who.slice(7)) + 1) : T.pathWho[who] ?? who
+  if (!who.startsWith('server-')) return T.pathWho[who] ?? who
+  // (item 2029: the floor's list goes on with the part-timers after its servers)
+  const k = Number(who.slice(7))
+  return k >= FIRST_PART ? T.pathPart(k - FIRST_PART + 1) : T.pathServer(k + 1)
 }
 /** a place's name on the map (a person's own place is named for them) */
 export function placeName(key: string) {

@@ -28,7 +28,7 @@ import { CANDIDATES } from '@/game/staff/hiring'
 import type { Rota } from '@/game/staff/shifts'
 import { DORM_SAT, TIES_NOW } from '@/game/world/dormNow'
 import { SMALL } from '@/game/staff/moodCues'
-import { moodFor, SHOP, STAFF_TALK } from '@/game/world/shopState'
+import { CREW_ROLES, moodFor, SHOP, STAFF_TALK } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import type { Visit } from '@/game/guests/reputation'
@@ -135,11 +135,14 @@ export function useDormTalk(chatCore: ChatCore, hiredNow: { current: Record<stri
     const over = (w: HomeSay): boolean => {
       if (w.topic === 'private') return false
       if (w.a === OWNER_AT_HOME || w.b === OWNER_AT_HOME) return withBoss(w.topic, w.a === OWNER_AT_HOME ? w.b : w.a, w.topic === 'won' ? (w.a === OWNER_AT_HOME ? 'owner' : 'them') : null, w.game)
-      const pool = HOME_TALK[w.topic], ok = pool.map((_, i) => i).filter((i) => fits(pool[i], w.game))
+      // (item 2029: a line that's a part-timer's, only with one of them in it, and said by them)
+      const parts = [w.a, w.b].filter((id) => CREW_ROLES.get(id) === 'part')
+      const pool = HOME_TALK[w.topic], ok = pool.map((_, i) => i).filter((i) => fits(pool[i], w.game) && (!pool[i].by || parts.length > 0))
       if (!ok.length) return false
       const lang = langRef.current, nameOf = AT_HOME.nameOf!
       // (at the housework it's the one not at it who speaks first; else either)
-      const [a, b] = w.topic === 'chore' || w.topic === 'won' || Math.random() < 0.5 ? [w.a, w.b] : [w.b, w.a], [said, answer] = pool[fresh(w.topic, ok)][lang]
+      const l = pool[fresh(w.topic, ok)], [said, answer] = l[lang], first = l.by ? parts[Math.floor(Math.random() * parts.length)] : null
+      const [a, b] = first ? [first, first === w.a ? w.b : w.a] : w.topic === 'chore' || w.topic === 'won' || Math.random() < 0.5 ? [w.a, w.b] : [w.b, w.a]
       exchange(a, b, w.topic, said.replaceAll('{n}', nameOf(b)), answer.replaceAll('{n}', nameOf(a)), w.topic === 'won' || w.topic === 'both' ? 'happy' : null)
       return true
     }
