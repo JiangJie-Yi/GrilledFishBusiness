@@ -58,6 +58,7 @@ import { FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, HEAD_GEO, HEAD_MAT, MATCH_LEN, ST
 import type { OwnerPose } from './doorStand'
 import { along, facing, onFloor, runOf } from './ownerTrip'
 import { boxRound, dropBoxRound } from './boxRound'
+import { atStacks, byLantern } from './doorBoxes'
 import { dropFanRound, fanRound } from './fanRound'
 import { dropOwnerCare, ownerCare } from './ownerCare'
 import { OwnerWalker, type StoopShape } from './ownerWalker'
@@ -442,6 +443,7 @@ export const LanternRound = memo(function LanternRound() {
     if (r && r.gen !== STONE_CANDLE.letGo) { dropRound(o); r = null }
     if (r) {
       r.age += dt
+      atStacks(WALKER_ID, o.getWorldPosition(W_AT))
       // (item 1782: the player's hand at it while he's on his way out to it: he turns back)
       // (item 1811: only as it lights it: its door opened to look in, or to see the burnt-down candle he's bringing a new one for, he comes on)
       if (STONE_CANDLE.recall || (STONE_CANDLE.hand.t >= 0 && STONE_CANDLE.hand.beats === HAND_LIGHT && stageOf(r) === 'way')) turnBack(r, now)
@@ -483,7 +485,7 @@ export const LanternRound = memo(function LanternRound() {
       const due = (dueNow && !!plan?.ok) || !!asked, late = overdue(c.minute) || !!asked
       // (free to go but for his fire: its window and his way out known, at his place, on nothing else)
       const canGo = STONE_CANDLE.win.ok && !!BOSS_BED.cat && !!BOSS_BED.frame && ownerFree('lantern') && OWNER_OUT.by === null && !bossAway()
-        && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600 && !HOOD_DUTY.wait
+        && !BOSS_TASTE.at && !BOSS_DRINK.at && now - OWNER_AT.hereAt <= 600 && !HOOD_DUTY.wait && !byLantern()
       // (item 1383: kept waiting too long with the doors open, his fire's let clear for him to go, nothing more put on it; never for longer
       // than HOLD_MS at a stretch, then let be a while)
       const hold = holdsFire({ open, closing, due, overdue: late, canGo, out: false }) && now >= holdRest.current

@@ -4,11 +4,11 @@ import { expect } from 'vitest'
 import * as THREE from 'three'
 import { feature, scenario } from './bdd'
 import { packed, type Order } from '@/game/stock/deliveries'
-import { placesFor } from '@/game/stock/doorStack'
+import { placesFor, whoSigns, type Porter } from '@/game/stock/doorStack'
 import { lotsOf } from '@/game/stock/vanRun'
 import { SHOP } from '@/game/world/shopState'
 import { BOSS_BODY } from '@/game/staff/bossStamina'
-import { BEFORE, COL, DOOR, drawDoor, IN_BY, MEET, onStand, onStep, ROUND, standMine, stepMine } from '@/shops/grill/guestbar/doorBoxes'
+import { atStacks, BEFORE, byLantern, COL, DOOR, drawDoor, IN_BY, MEET, onStand, onStep, ROUND, signersNow, standMine, stepMine } from '@/shops/grill/guestbar/doorBoxes'
 import { newPort, portAsHeComes, portStep, portWanted, type PortTrip } from '@/shops/grill/guestbar/porter'
 import { comersIn, holdAt, newWalk, offHisFeet, stoodAt, walkedAll, walkOn, type Walk } from '@/shops/grill/guestbar/courierWalk'
 import { YARD_PLACE } from '@/shops/grill/guestbar/yardPlace'
@@ -169,6 +169,33 @@ feature('一起把門口的貨搬進倉庫（第 1999 項）', () => {
       expect(r.after.aim).toBe('meet'); expect(r.after.held).toBe(0); expect(r.after.v).toBeGreaterThan(r.v0 * 0.6); expect(r.after.step).toBeLessThan(0.08)
     })
     and('幾秒內就站到簽名的位置', () => { expect(r.s).toBeLessThan(4); expect(Math.hypot(r.at.x - MEET.signer.x, r.at.z - MEET.signer.z)).toBeLessThan(0.05) })
+  })
+  scenario('老闆正抱著一疊在倉庫：空著手的倉儲來簽，不用等老闆', ({ then, and }) => {
+    const asks = (arms: Porter[]) => inTheShop([order(1, 'food', FOOD)], ({ at: clock }) => {
+      HANDS(clock(), true, true)
+      for (const who of arms) DOOR.held.set(who, { by: who, who, up: true })
+      return whoSigns(signersNow())
+    })
+    then('兩個人手上都空著，照順序是老闆', () => { expect(asks([])).toBe('owner') })
+    and('老闆抱著箱子，換倉儲簽', () => { expect(asks(['owner'])).toBe('stock') })
+    and('兩個人都抱著，等一下', () => { expect(asks(['owner', 'stock'])).toBe('wait') })
+  })
+  scenario('石燈籠前面那一欄還有貨：老闆先不去點燈；他在點燈時，搬貨的人等他', ({ then, and }) => {
+    const all = [order(1, 'food', FOOD), order(2, 'drinks', DRINKS)]
+    then('一台車的貨疊在左邊兩欄，照樣點得到燈；第三欄也放了箱子就先不去', () => {
+      const r = inTheShop(all, ({ put }) => { const none = byLantern(); put(all[0]); const one = byLantern(); put(all[1]); return [none, one, byLantern()] })
+      expect(r).toEqual([false, false, true])
+    })
+    and('他站在貨前面，那塊地就是他的', () => {
+      const r = inTheShop(all, ({ at: clock, frame }) => {
+        clock(1000)
+        atStacks('the-owner', frame.localToWorld(P(0.55, 4.9))); const taken = standMine('driver')
+        clock(1000)
+        atStacks('the-owner', frame.localToWorld(P(1.2, 2.4)))
+        return [taken, standMine('driver')]
+      })
+      expect(r).toEqual([false, true])
+    })
   })
   scenario('簽收的兩個人不擋著搬貨的人', ({ then, and }) => {
     then('送貨員與簽收的人站在貨前一步外，搬貨的人從中間過得去', () => {

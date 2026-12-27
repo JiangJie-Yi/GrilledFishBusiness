@@ -79,11 +79,12 @@ export function handsNow(): Hands {
     stock: now - DOOR.stockAt < FRESH ? DOOR.stock : gone,
   }
 }
-/** ... and for putting their name to it: one with a stack in his arms, or down to one, isn't free to till that's put down (the owner's waited for, not the stock keeper called out past him); on
- * his way out for one, his hands empty, he is: his name first, the driver not kept there till he's been in with it and out again */
+/** ... and for putting their name to it: one with a stack in his arms, or down to one, isn't free to till that's put down (the owner in the stock room with
+ * one and the stock keeper's hands empty, it's the stock keeper: waited for, and off again once he'd signed, the last of it stood there a quarter of an hour of the shop's, in after the doors
+ * opened); on his way out for one, his hands empty, he is: his name first, the driver not kept there till he's been in with it and out again */
 export function signersNow(): Hands {
-  const h = handsNow(), has = (who: Porter) => [...DOOR.held.values()].some((x) => x.who === who && (x.up || x.at)), carries = has('owner')
-  return { ...h, owner: { ...h.owner, free: h.owner.free && !carries }, stock: { ...h.stock, free: h.stock.free && !carries && !has('stock') } }
+  const h = handsNow(), has = (who: Porter) => [...DOOR.held.values()].some((x) => x.who === who && (x.up || x.at))
+  return { ...h, owner: { ...h.owner, free: h.owner.free && !has('owner') }, stock: { ...h.stock, free: h.stock.free && !has('stock') } }
 }
 /** whether the ground before the stacks is `by`'s just now, or nobody's and so his from now on: asked again each frame he's on his way on to it, and while he's there */
 export function standMine(by: string): boolean {
@@ -102,6 +103,14 @@ export function stepMine(by: string, out: boolean): boolean {
 /** on them (the floor's z): kept his while he's there */
 export const onStep = (z: number) => z > 2.5 && z < 4.75
 export const onStand = (x: number, z: number) => x > BEFORE.x[0] && x < BEFORE.x[1] && z > BEFORE.z[0] && z < BEFORE.z[1]
+/** whether there's a stack in the third column, up against where the owner stands to the stone lantern's window behind them: lit once it's carried in */
+export const byLantern = () => stacksNow().some((s) => columnOf(s.place) === COLS.length - 1)
+const AT_THEM = new THREE.Vector3()
+/** he's out there at something else of his (`at`, the world's: the stone lantern), before the stacks: the ground there his meanwhile, whoever has one to put down or to take up a step off till he's done */
+export function atStacks(by: string, at: THREE.Vector3) {
+  const f = DOOR.scene?.frame
+  if (f && onStand(f.worldToLocal(AT_THEM.copy(at)).x, AT_THEM.z)) standMine(by)
+}
 /** the keys of the stacks spoken for; of those, the ones off their pile */
 export const heldKeys = () => new Set(DOOR.held.keys())
 export const upKeys = () => new Set([...DOOR.held].filter(([, h]) => h.up).map(([k]) => k))
