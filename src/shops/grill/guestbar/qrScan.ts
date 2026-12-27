@@ -14,8 +14,9 @@ import type { Shown } from './seats'
  * (along, up, over: roasting/lipPlan's cardAt) */
 export type QrSeat = { frame: THREE.Object3D; mid: THREE.Vector3; along: THREE.Vector3; lay: THREE.Vector3; top: number; card: readonly [number, number, number] }
 type Act = { id: number; what: QrAct; t0: number; seat: QrSeat; read: boolean; sent: boolean; beat: QrBeat }
-/** those out now, by whose; how many of each there've been; `on`: put off by hand to measure a night without them (tests/e2e/_night1965.mjs, outside git) */
-export const QR = keep(import.meta.hot, 'QR', { on: true, acts: new Map<number, Act>(), done: { order: 0, pay: 0 } })
+/** those out now, by whose; how many of each there've been; `on`, `cards` (item 1965: those who'd have paid by card, paysByPhone): put off by hand to measure a night without them
+ * (tests/e2e/_night1965.mjs, outside git) */
+export const QR = keep(import.meta.hot, 'QR', { on: true, cards: true, acts: new Map<number, Act>(), done: { order: 0, pay: 0, bill: 0 } })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __qr: QR })
 /** as many as are drawn at once (QrPhones): one more's taken out as another's put away */
 export const QR_MOST = 4
@@ -54,7 +55,7 @@ export function qrTurn(id: number, now: number): 'sent' | 'over' | null {
   if (!a) return 'over'
   const k = (now - a.t0) / QR_S[a.what], B = QR_BEATS[a.what]
   if (!a.read && k >= B.read) { a.read = true; scanSound(heard(a)) }
-  if (!a.sent && k >= B.sent) { a.sent = true; QR.done[a.what]++; if (a.what === 'pay') approveSound(heard(a)); return 'sent' }
+  if (!a.sent && k >= B.sent) { a.sent = true; QR.done[a.what]++; if (a.what !== 'order') approveSound(heard(a)); return 'sent' }
   if (k < 1) return null
   QR.acts.delete(id)
   return 'over'

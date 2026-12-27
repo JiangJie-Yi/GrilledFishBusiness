@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { fetchSays, fetchTurn, freeHand, ordersForCook, platerFree, platerOf, seatsFirst } from '@/game/kitchen/kitchenCrew'
+import { fetchSays, fetchTurn, freeHand, ordersForCook, platerFree, platerOf, seatsFirst, carriesFirst, HELP_AFTER } from '@/game/kitchen/kitchenCrew'
 
 const HOUSE = { id: 'house-chef', role: 'chef' }
 /** (item 1844) an evening's moment for the second cook on his own: orders in their stores, nothing raw on the board, plates enough, food on the fire */
@@ -54,6 +54,18 @@ feature('內場分工：老闆掌爐、二廚取料穿串、三廚擺盤顧火',
     then('兩趟料、一件別的', (w) => { expect(w.did.join('')).toBe('料料別料料別料料別') })
     but('只剩兩張時，一趟就換別的事', () => { expect(fetchTurn({ ...LONE, waiting: 2, trips: 1 })).toBe('after') })
   })
+  // (item 1965: the only cook in seven hours of the twelve; a dish at the stove taken up after every second trip, nine orders in their stores)
+  scenario('積到六張以上時，一直拿到剩五張以下，別的事最多等四趟', ({ given, when, then, and }) => {
+    given('九張單子在等，一趟拿兩張', (w) => { w.did = []; w.trips = 0; w.left = 9 })
+    when('他連做六件', (w) => {
+      for (let i = 0; i < 6; i++) {
+        const goes = fetchTurn({ ...LONE, waiting: w.left, trips: w.trips }) === 'first'
+        w.did.push(goes ? '料' : '別'); w.trips = goes ? w.trips + 1 : 0; if (goes) w.left = Math.max(1, w.left - 2)
+      }
+    })
+    then('前兩趟就把單子拿到五張', (w) => { expect(w.did.slice(0, 2).join('')).toBe('料料') })
+    and('單子一直積著也不會一直跑，第五件換別人在等的', () => { expect(fetchTurn({ ...LONE, waiting: 12, trips: 3 })).toBe('first'); expect(fetchTurn({ ...LONE, waiting: 12, trips: 4 })).toBe('after') })
+  })
   // (measured on a busy night with the orders before the pots too: the rice 20 of the game's minutes later than before, the soup 16)
   scenario('飯鍋、湯鍋空著有人在等，或酒等很久了，先做這些再去拿料', ({ then, but, and }) => {
     then('鍋子先開', () => { expect(fetchTurn({ ...LONE, pots: true })).toBe('after') })
@@ -86,6 +98,14 @@ feature('內場分工：老闆掌爐、二廚取料穿串、三廚擺盤顧火',
     and('沒有人在等、沒有髒的位子、或外場有人有空，照平常的順序', () => {
       expect([seatsFirst({ ...NIGHT, bench: 0 }), seatsFirst({ ...NIGHT, dirty: 0 }), seatsFirst({ ...NIGHT, serversBusy: false })]).toEqual([false, false, false])
     })
+  })
+  // (item 1965, measured over four nights: ten plates side by side at three in the morning, the oldest there an hour and a half, the one server walking all the time and her washing skewers and filling the low rack)
+  scenario('廚房只剩一位、外場都走不開，做好的菜擺了十分鐘沒人端：先端出去，再做下一件', ({ then, but, and }) => {
+    const NIGHT = { wait: HELP_AFTER, plated: 1, serversBusy: true, owed: false, carried: 0 }
+    then('沒有別的事在等，一盤一盤端到沒有為止', () => { expect([0, 1, 5].map((carried) => carriesFirst({ ...NIGHT, carried }))).toEqual([true, true, true]) })
+    and('自己也有單子要拿，就一盤、一趟輪流', () => { expect([0, 1].map((carried) => carriesFirst({ ...NIGHT, owed: true, carried }))).toEqual([true, false]) })
+    and('排了一長排，連端兩盤再回來', () => { expect([0, 1, 2].map((carried) => carriesFirst({ ...NIGHT, owed: true, plated: 4, carried }))).toEqual([true, true, false]) })
+    but('才剛擺好、或外場有人有空，讓外場端', () => { expect([carriesFirst({ ...NIGHT, wait: HELP_AFTER - 1 }), carriesFirst({ ...NIGHT, wait: -1 }), carriesFirst({ ...NIGHT, serversBusy: false })]).toEqual([false, false, false]) })
   })
   scenario('剛進門、還沒走到位置上的外場，不算有空的人手', ({ then, but }) => {
     then('走進來的路上、下班了或正在結帳的都不算', () => { expect([freeHand('idle', false, false), freeHand('idle', true, true), freeHand('tillAt', true, false)]).toEqual([false, false, false]) })

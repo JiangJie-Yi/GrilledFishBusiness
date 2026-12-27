@@ -61,7 +61,7 @@ import { steady } from '@/scene/kit/steadyProps'
 import { PLACE_BUSY } from '@/scene/people/crewActing'
 import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
 import { coalAwaited, coalPace, coalStep, coalTakesRound, FIRE_LOW, fireCall, ownersCoal, coalMarkOf, FIRE_COLD, KINDLED_BY, KINDLING, laidBy, lightStep, lightTo, LIT, LIGHT_AT, HOT_AT, keptRate, roastRate } from '@/game/kitchen/fireTend'
-import { inSight, nextTrip, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kitchen/chefFlow'
+import { inSight, looksSoon, nextTrip, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kitchen/chefFlow'
 import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
 import { boardColumn, boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { fetchSays, ordersForCook } from '@/game/kitchen/kitchenCrew'
@@ -2318,6 +2318,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ai])
   const chefClock = useRef(0)
+  /** (item 1965) whether he'd something in his hands the frame before (looksSoon) */
+  const chefFull = useRef(false)
   const guests = useRef<Guest[]>([])
   /** the shop's seconds since the last takeaway order (game/takeout) */
   const takeoutClock = useRef(0)
@@ -6227,6 +6229,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       chefClock.current += dt
       // (item 1829: his hands free, at once for one that can't wait)
       // (item 1858: his next thing sooner with a lot waiting, as his hands are)
+      // (item 1965: and his hands come free of what was in them, his next look soon after)
+      const full = CHEF_CARRY.key !== null || turnsFirst()
+      if (chefFull.current && !full) chefClock.current = looksSoon(chefClock.current, chef.pace * hurry())
+      chefFull.current = full
       if (chefClock.current > chef.pace * hurry() || (OWNER_GRILL.late && CHEF_CARRY.key === null && !turnsFirst())) {
         chefClock.current = 0
         runChef()

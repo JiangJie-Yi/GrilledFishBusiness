@@ -166,6 +166,12 @@ feature('炸鍋與湯鍋下鍋後不用一直顧著（第 1006 項，Tester 第 
       for (const id of ['Tamagoyaki', 'Omurice', 'HandRoll']) expect(leftToCook(id)).toBe(false)
     })
   })
+  // (item 1965: the only cook in, 27 minutes at a rolled omelette, nine orders for the fire waiting in their stores)
+  scenario('要一直顧著的菜，做一份跟烤一條魚差不多久，廚房只剩一個人時不會被一道菜綁住', ({ then }) => {
+    then('玉子燒、蛋包飯、手卷、小菜都不到 20 秒', () => {
+      for (const d of KITCHEN_DISHES) if (!leftToCook(d.id)) expect(cookSeconds(d.id), d.id).toBeLessThan(20)
+    })
+  })
   scenario('放著煮的菜，下鍋與起鍋各要他站一下，中間他不在', ({ then, and }) => {
     then('下鍋與起鍋加起來比整道菜短得多', () => {
       for (const id of ['Fries', 'Tempura', 'EggDropSoup']) expect(LOAD_S + finishS(id)).toBeLessThan(cookSeconds(id) / 3)

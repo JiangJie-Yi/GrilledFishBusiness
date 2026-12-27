@@ -183,7 +183,7 @@ feature('收店分給還在的人同時做，從最後點餐就開始收（第 1
     but('還有他的菜要做、火要顧，先顧廚房', () => { expect(cookHelps({ winds: true, leaving: false, owed: true })).toBe(false) })
     and('平常營業的時候不算收店', () => { expect(cookHelps({ winds: false, leaving: false, owed: false })).toBe(false) })
     and('客人都走了，跟外場一起收完才下班', () => { expect(cookHelps({ winds: false, leaving: true, owed: false })).toBe(true) })
-    and('廚房還有東西要出的時候，他只做放得下手的（椅子、掃地、墊紙）；都出完了，盤子、筷子碟子也收', () => {
+    and('廚房還有東西要做的時候，他只做放得下手的（椅子、掃地、墊紙）；都做完了、只剩端的，盤子、筷子碟子也收', () => {
       expect(ROUNDS.filter((r) => cookTakes(r, true))).toEqual(['stools', 'sweep', 'papers']); expect(ROUNDS.every((r) => cookTakes(r, false))).toBe(true)
     })
   })
@@ -194,8 +194,11 @@ feature('收店分給還在的人同時做，從最後點餐就開始收（第 1
   })
   scenario('還有人沒吃到，永遠留一位外場招呼', ({ then, and, but }) => {
     then('兩位外場，一位去收，另一位留著', () => { expect(mayWindUp(true, 0, 2)).toBe(true); expect(mayWindUp(true, 1, 2)).toBe(false) })
-    and('只有一位外場，先招呼完再收', () => { expect(mayWindUp(true, 0, 1)).toBe(false) })
-    but('都上齊了，大家一起收', () => { expect(mayWindUp(false, 1, 2)).toBe(true); expect(mayWindUp(false, 0, 1)).toBe(true) })
+    and('只有一位外場，有菜要端、櫃台有人等的時候先招呼', () => { expect(mayWindUp(true, 0, 1, true)).toBe(false) })
+    // (item 1965: he did none of it till the last of them had eaten and paid, at five: two rounds of plates, the settings, the stools and the sweep all still to do, done at half past six)
+    but('中間沒有東西可以端的空檔，就先收走了的位子，不等到最後才開始', () => { expect(mayWindUp(true, 0, 1, false)).toBe(true) })
+    and('兩位外場就不用趕這個空檔，照樣留一位', () => { expect(mayWindUp(true, 1, 2, false)).toBe(false) })
+    and('都上齊了，大家一起收', () => { expect(mayWindUp(false, 1, 2)).toBe(true); expect(mayWindUp(false, 0, 1)).toBe(true) })
   })
   scenario('離用餐的人兩個位子以外先掃', ({ then, and, but }) => {
     then('有人坐的位子不掃，隔壁在吃的也不掃', () => { expect(keepsSweepOff(0, false)).toBe(true); expect(keepsSweepOff(SWEEP_OFF - 1, true)).toBe(true) })

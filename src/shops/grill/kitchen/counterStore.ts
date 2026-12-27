@@ -7,7 +7,7 @@ import { CARE_OWNER, careByItself, careWho, counterWants, SETTLE_S, type CareCoo
 import { carePlan, type CarePlan } from '@/game/staff/counterRound'
 import { SHOP } from '@/game/world/shopState'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
-import { ONIGIRI_TRAY, PREP_TRAY } from '@/shops/grill/bar'
+import { bossAway, ONIGIRI_TRAY, PREP_TRAY } from '@/shops/grill/bar'
 import { counterSound } from '@/shops/grill/sounds/counterSound'
 
 export const CARE = keep(import.meta.hot, 'CARE', {
@@ -79,6 +79,9 @@ export function cookIn(id: string, third: boolean, free: boolean) {
   const c = CARE.cooks.get(id)
   if (c) { c.third = third; c.free = free; c.at = CARE.clock } else CARE.cooks.set(id, { id, third, free, at: CARE.clock })
 }
+/** (item 1965) the owner there to put it away as the shop closes, the only cook in out on the floor: not if he hasn't come to it in all this time (s) */
+const OWNER_COMES = 30
+const ownerCares = () => SHOP.open && !bossAway() && CARE.clock - CARE.since < OWNER_COMES
 const IN: CareCook[] = []
 const cooksIn = () => { IN.length = 0; for (const c of CARE.cooks.values()) if (lately(c.at)) IN.push(c); return IN }
 /** nothing more to come out of the kitchen tonight (GuestBar3D: whoever plates found nothing left to) */
@@ -87,7 +90,7 @@ export const kitchenDone = () => { CARE.doneAt = CARE.clock }
 /** whether it's `who`'s to see to just now, and nobody else at it */
 export const careFor = (who: string) => CARE.to !== null && !CARE.plan && CARE.whose === who && (careAt() || who) === who
 /** the shop being left with it not put away yet: whoever's at it, or whose job it is, stays for it */
-export const careKeeps = (id: string) => SHOP.leaving && CARE.out !== false && (careAt() === id || (!careAt() && careWho('away', cooksIn()) === id && lately(CARE.leftAt, KEEP_S)))
+export const careKeeps = (id: string) => SHOP.leaving && CARE.out !== false && (careAt() === id || (!careAt() && careWho('away', cooksIn(), ownerCares()) === id && lately(CARE.leftAt, KEEP_S)))
 
 /** shut, his going up for the night waits for it, his to put away (no longer than it takes to be seen to by itself) */
 export const careHolds = () => CARE.to === 'away' && CARE.whose === CARE_OWNER && !SHOP.open
@@ -152,7 +155,7 @@ export function careTick(dt: number) {
   if (CARE.plan && (skipped || !careAt())) settled(CARE.plan.away ? 'away' : 'out')
   const want = counterWants({ open, closing: SHOP.closing, leaving: SHOP.leaving, done: lately(CARE.doneAt, DONE_S), cooks: cooks.length, minute: getClock().minute })
   CARE.to = want === null || (want === 'out') === CARE.out ? null : want
-  CARE.whose = CARE.to ? careAt() || careWho(CARE.to, cooks) : ''
+  CARE.whose = CARE.to ? careAt() || careWho(CARE.to, cooks, ownerCares()) : ''
   if (!CARE.to || careAt()) CARE.since = CARE.clock
   // (the night's shutting waits for whoever's at it, as for one at a drink of their own)
   if (CARE.plan && SHOP.leaving) SHOP.sipAt = performance.now()

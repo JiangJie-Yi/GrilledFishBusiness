@@ -25,9 +25,10 @@ export function counterWants(s: CounterSeen): CounterState | null {
 export type CareCook = { id: string; third: boolean; free: boolean }
 export const CARE_OWNER = 'owner'
 /** whose job it is, of the cooks in: putting it away the third's, setting it out the second's; the other's with that one busy, or not in; nobody's yet ('') with both of them busy; the
- * owner's with neither in */
-export function careWho(to: CounterState, cooks: readonly CareCook[]): string {
-  if (!cooks.length) return CARE_OWNER
+ * owner's with neither in. (Item 1965: and putting it away as the shop closes his with only the one cook in, his own fire out (`owner`, he's there to): it's half an hour's work, and the floor's
+ * short of a hand just then) */
+export function careWho(to: CounterState, cooks: readonly CareCook[], owner = false): string {
+  if (!cooks.length || (owner && to === 'away' && cooks.length < 2)) return CARE_OWNER
   const free = cooks.filter((c) => c.free)
   return (free.find((c) => c.third === (to === 'away')) ?? free[0])?.id ?? ''
 }

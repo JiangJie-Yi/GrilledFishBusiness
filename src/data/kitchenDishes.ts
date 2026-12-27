@@ -15,7 +15,9 @@ export type KitchenDish = MenuItem & {
   station: Station
   ware: Cookware
   /** how long it takes at its station, the game's seconds (a middling cook's; in the grill's time, as its fish are: the first evening's
-   * times, a real kitchen's, kept those waiting for one at their places long after their fish was eaten, the bench 4.3 deep) */
+   * times, a real kitchen's, kept those waiting for one at their places long after their fish was eaten, the bench 4.3 deep. Item 1965: the
+   * two pans', stood over from first to last, now about a mackerel's on the fire, from 30 and 35: with one cook in, as for more than seven
+   * hours of a night, nine orders lay in their stores the 27 minutes he was at one of them) */
   cookS: number
   /** what it uses besides its own food, a portion each: eggs, frying oil (a portion's share of the fryer's), sheets of nori */
   eggs: number
@@ -31,9 +33,9 @@ export type KitchenDish = MenuItem & {
 
 export const KITCHEN_DISHES: KitchenDish[] = [
   // (玉子料理: the rolled omelette, three eggs beaten with dashi, rolled up layer on layer in the square pan)
-  { id: 'Tamagoyaki', name: '玉子燒', ja: '玉子焼き', en: 'Tamagoyaki', price: yen(640), kcal: 180, station: 'stove', ware: 'square', cookS: 30, eggs: 3, oil: 0, nori: 0 },
+  { id: 'Tamagoyaki', name: '玉子燒', ja: '玉子焼き', en: 'Tamagoyaki', price: yen(640), kcal: 180, station: 'stove', ware: 'square', cookS: 16, eggs: 3, oil: 0, nori: 0 },
   // (ご飯もの: omurice, the fried chicken rice wrapped in two eggs' omelette in the frying pan, ketchup over it; the hand roll at the board)
-  { id: 'Omurice', name: '蛋包飯', ja: 'オムライス', en: 'Omurice', price: yen(880), kcal: 650, station: 'stove', ware: 'fry', cookS: 35, eggs: 2, oil: 0, nori: 0 },
+  { id: 'Omurice', name: '蛋包飯', ja: 'オムライス', en: 'Omurice', price: yen(880), kcal: 650, station: 'stove', ware: 'fry', cookS: 18, eggs: 2, oil: 0, nori: 0 },
   { id: 'HandRoll', name: '手卷', ja: '手巻き寿司', en: 'Hand Roll', price: yen(380), kcal: 200, station: 'board', ware: 'board', cookS: 12, eggs: 1, oil: 0, nori: 1 },
   // (汁物: egg-drop soup, dashi brought up in the little pot and an egg drizzled in)
   { id: 'EggDropSoup', name: '蛋花湯', ja: 'かき玉汁', en: 'Egg-drop Soup', price: yen(300), kcal: 60, station: 'stove', ware: 'pot', cookS: 15, eggs: 1, oil: 0, nori: 0 },

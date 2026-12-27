@@ -33,15 +33,12 @@ export const BOWL_PASS = { rice: new THREE.Vector3(-0.42, SERVE_TOP, -0.035), so
 export const RICE_LEN = beatsLength(RICE_BEATS), SOUP_LEN = beatsLength(SOUP_BEATS)
 /** seconds: the bowls set down at the counter; taken up onto a tray; set down at a place */
 export const BOWL_PUT_S = 0.5, BOWL_UP_S = 0.45, BOWL_SET_S = 0.6
-/** (item 207) how many customers' bowls wait at the counter at most (in rows at its left end: the counter's frame, z of each), and how many
- * sets a server takes out on one tray (the second to a seat along the same counter after the first): one at a time, the plater waited for
- * each customer's to be carried out before he could fill the next, and in a rush those who'd asked for rice and soup sat on half an hour
- * after their fish, waiting for them */
-export const PASS_MAX = 2
+/** (item 207) how many sets a server takes out on one tray (the second to a seat along the same counter after the first): one at a time, the plater waited for
+ * each customer's to be carried out before he could fill the next, and in a rush those who'd asked for rice and soup sat on half an hour after their fish, waiting
+ * for them (where they wait at the counter, two rows at its left end: game/service/passSpots) */
+export const TRAY_SETS = 2
 /** (item 207) how long (the shop's minutes) customers' bowls wait at the counter before they're taken ahead of food ready at the plating place */
 export const BOWLS_LATE = 6
-export const PASS_Z = [-0.07, 0.08]
-export const TRAY_SETS = 2
 export const SAKE_TRAY = new THREE.Vector3()
 export const SAKE_TRAY_YAW = { v: 0 }
 export const OWNER_BONE = new THREE.Vector3()

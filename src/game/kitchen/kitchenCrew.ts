@@ -27,15 +27,17 @@ export function fetchSays(s: { trip: boolean; out: boolean; on: boolean; lone: b
   if (s.out || s.on || (s.lone && !s.called)) return s.on || s.onBoard > BOARD_LOW ? 'some' : 'bare'
   return 'go'
 }
-/** (item 1844) how many times running he goes for them while this many still wait, before one of the other things (else the once) */
-const TRIPS_RUN = 2, TRIPS_WAIT = 3
+/** (item 1844) how many times running he goes for them while this many still wait, before one of the other things (else the once); (item 1965) and with two trips' worth and more waiting, on
+ * till they're down to fewer: a trip brings two or three customers theirs in half the time a dish at the stove takes for one, and all but five hours of a night there's only the one cook in */
+const TRIPS_RUN = 2, TRIPS_WAIT = 3, MANY_RUN = 4, MANY_WAIT = 6
+const tripsRun = (waiting: number) => (waiting >= MANY_WAIT ? MANY_RUN : waiting >= TRIPS_WAIT ? TRIPS_RUN : 1)
 /**
  * (item 1844) with no third cook, the second both plates and fetches: when he's to go for the orders waiting in their stores, among all else there
  * is for him. They weren't among what he picked from at all: he went only if the grill happened to look while he stood with nothing on, and
  * turning round at his place used that moment up. At x2 he went for them 3 of the 12 times he was free, eight orders in their stores and the
  * board and the fire bare for as long as 43 s, a stir of the soup and the daikon before them.
  * With the board run down (`bare`) they come `first`, before what else somebody's waiting on, and turn about with it: back from them (`trips`, how
- * many times running), one of those; or once more for them first, TRIPS_WAIT or more still `waiting` (a trip's soon made, and two or three
+ * many times running), one of those; or once more for them first, TRIPS_WAIT or more still `waiting` (tripsRun: a trip's soon made, and two or three
  * customers' at a time; a dish at the stove is one's, and takes more than twice as long). Otherwise `after` those, before the odd jobs of a quiet
  * moment. `plates`: the plating place bare with food on the fire, plates for it before he goes. A pot to be put on (`pots`: the day's first of rice
  * and of soup, one empty with somebody sat waiting on it, a tokkuri long asked for) goes before them all the same: soon done, seldom, and the whole
@@ -46,7 +48,7 @@ export function fetchTurn(s: { lone: boolean; due: null | 'some' | 'bare'; trips
   /** clean plates at the plating place or on their way to it, those in the racks, and what's on the fire */
   plates: number; racks: number; onFire: number }): 'plates' | 'first' | 'after' | null {
   if (!s.lone || !s.due) return null
-  if (s.due === 'some' || s.pots || s.trips >= (s.waiting >= TRIPS_WAIT ? TRIPS_RUN : 1)) return 'after'
+  if (s.due === 'some' || s.pots || s.trips >= tripsRun(s.waiting)) return 'after'
   return s.plates <= 0 && s.racks > 0 && s.onFire > 0 ? 'plates' : 'first'
 }
 
@@ -86,6 +88,16 @@ export const seatsFirst = (s: { bench: number; dirty: number; serversBusy: boole
 
 /** (item 842) how long a customer's bowls or tokkuri wait on the busy third cook before a free hand fills or pours them (the game's minutes) */
 export const HELP_AFTER = 10
+/** (item 1965) this many plates side by side at the plating place: a long row of it */
+const MANY_PLATED = 4
+/**
+ * (item 1965) whether the only cook in carries what's plated out before her own next job, the oldest of it having stood `wait` minutes, the floor all at something. With orders or a dish of hers
+ * somebody waits on (`owed`) turn about with those (`carried`, how many she's taken out since), two running with a long row of it. Over four nights with one server in and her the only cook, what
+ * came off the fire stood there 33 minutes on average and 96 at the most, ten plates at three in the morning, while she washed skewers, filled the low rack and put the next pot of rice on: a dish
+ * there's ten minutes from its customer, one still in its store three quarters of an hour
+ */
+export const carriesFirst = (s: { wait: number; plated: number; serversBusy: boolean; owed: boolean; carried: number }) =>
+  s.serversBusy && s.wait >= HELP_AFTER && (!s.owed || s.carried < (s.plated >= MANY_PLATED ? 2 : 1))
 /** (item 1037, the Tester window's 890) how long a customer's bowls wait on the busy third cook before the second cook leaves his board to
  * fill them himself (the game's minutes; the servers lend a hand at HELP_AFTER): at HELP_AFTER he was out for them 34 to 47 times an
  * evening, the orders waiting on him to be fetched and skewered meanwhile, every grilled dish the later to the plating place (from the
