@@ -98,6 +98,11 @@ export const BOWL_R = 0.4
 export const FATTY = /^(Saury|saury|Mackerel|mackerel|Salmon|Buri|Gindara|Hokke|Nodoguro|Iwashi|Aji|ayu|Shishamo|ExtraFish|PorkBelly|Sausage|Yakitori|Kinki|OdoriAyu|ToroIwashi|EbiMaki)$/
 /** (item 2024, 「炎と煙が立ち上る」: 強火快烤，油滴到炭上竄火) how many times as often as the others' fat flares up on the coals: the opened sardines', their skin down to a high flame; the kinki's */
 export const FLARES: Readonly<Record<string, number>> = { ToroIwashi: 5, Kinki: 3, EbiMaki: 1.5 }
+/** (item 2024) how much of its own colour what's white and lies face up on the net has there, right under the hood's lamp (a metre up, enough to light the coals and what's dark
+ * by them): a lobster's meat was a blank white block in it, its miso as pale, none of their browning to be seen. The whole of its colour by the time it's clear of the lamp, `off`
+ * from the net's middle on */
+export const UNDER_LAMP: Readonly<Record<string, number>> = { IseEbi: 0.55 }
+export const LAMP_CLEAR = { from: 0.3, off: 1 }
 export const TRAY_REST = 0.03 + 0.023
 export const TRAY_YAW = Math.atan2(0.59, 0.81)
 /** which way along the table the plating place is from the bowl (+1 or -1 along STACK_DIR); the tray stands 13 cm that way from the bowl's

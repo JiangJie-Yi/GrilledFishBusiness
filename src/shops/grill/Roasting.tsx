@@ -144,7 +144,7 @@ import { loadOf } from '@/game/staff/crewMood'
 import { atHisFire, fireLeft, KITCHEN_SLID, DASHING, FED, SIDE_EATING, OWNER_DUE, CARRIED_NODES, OWNER_OUT, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, EAT_FEEL, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel, LOW_RACK, PLATE_RACK } from './bar'
 import { freshFactor, sickChance, stalestOf } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
-import { GAZE_AT, baseName, SIDE_LEAD, SIDE_MOST, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, FLARES, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH, BALL_OVER, IN_FRONT } from './roasting/tuning'
+import { GAZE_AT, baseName, SIDE_LEAD, SIDE_MOST, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, FLARES, UNDER_LAMP, LAMP_CLEAR, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH, BALL_OVER, IN_FRONT } from './roasting/tuning'
 import { type Guest, MAX_SEATED, COUPLE_HIM, COUPLE_HER, PATIENCE } from './roasting/guests'
 import { tvEased, tvRound } from './roasting/tvRound'
 import { BAR_SEATS, BAR_AT_SCENE, BAR_FOOD_SCALE, PLATING_FRAME, SKEWER_SCALE, SKEWER_DROP, skewerHolderAt, skewerUsedAt, PLATING_DIR, readyFoodAt, TURN_Q, LOW_AT, REST_RAY, REST_STALE, TRAY_SPOT, TRAY_REST_MS, REST_SIDE, REST_ACROSS, REST_LONG, REST_ROLL, REST_BOX, drawnUp, seatFoodAt, HOVER_GLOW, PLATE_MIDDLE } from './roasting/barPlaces'
@@ -159,6 +159,7 @@ import { CHEF_TRIP, CHEF_CARRY, toRingPlace, crewPlaces } from './roasting/crew'
 import { hurry } from './roasting/rush'
 import { alongOf, carryInTongs, dropIt, homeward, leaveOff, takeUp, teethNow } from './roasting/tongsCarry'
 import { CHEF_TURN, glance, leaveTurn, lookIn, nextTurn, noneDue, turnDue, turning, turnLate, turnsFirst, turnWay } from './roasting/turnOver'
+import { SALT_SNOW, SaltSnow } from './roasting/saltSnow'
 import { SHOWN, DABBING, dabFrom, dabTop, handDabs, inHisHand, putOn, type Spice } from './roasting/handDabs'
 import { dabOn, dabWaits, inAir, letUp, type DabLot } from '@/game/staff/dabs'
 import { BOUT, busyOf, flankLead, offFirst } from '@/game/staff/fireActs'
@@ -4379,7 +4380,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   // (round grains and drops, crisp-edged (item 242: they were squares))
   const grainMaterial = useMemo(() => new THREE.PointsMaterial({ size: 0.024, sizeAttenuation: true, vertexColors: true, map: SOFT_DOT, alphaTest: 0.5 }), [])
   /** (`onto`, item 1829: off the owner's fingers onto a piece, all along what's on its rod: most of them stay on it, the rest go on past) */
-  const emit = (kind: Seasoning, from: THREE.Vector3, count: number, onto?: Piece, snow = false) => {
+  const emit = (kind: Seasoning, from: THREE.Vector3, count: number, onto?: Piece) => {
     const { pos, col, vel, life } = grains
     const c = GRAIN_COLORS[kind]
     for (let n = 0; n < count; n++) {
@@ -4393,7 +4394,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       life[i] = 0.9
       if (!onto) continue
       alongOf(onto, 0.15 + 0.75 * Math.random(), GRAIN_TO)
-      const dx = GRAIN_TO.x + (Math.random() - 0.5) * 0.08 - pos[i * 3], dz = GRAIN_TO.z + (Math.random() - 0.5) * 0.08 - pos[i * 3 + 2], t = snow ? Math.sqrt((2 * Math.max(0.1, from.y - GRAIN_TO.y)) / GRAIN_FALL) * (0.85 + 0.3 * Math.random()) : inAir(Math.hypot(dx, dz))
+      const dx = GRAIN_TO.x + (Math.random() - 0.5) * 0.08 - pos[i * 3], dz = GRAIN_TO.z + (Math.random() - 0.5) * 0.08 - pos[i * 3 + 2], t = inAir(Math.hypot(dx, dz))
       vel[i * 3] = dx / t; vel[i * 3 + 1] = letUp(from.y - GRAIN_TO.y, t, GRAIN_FALL); vel[i * 3 + 2] = dz / t
       if (Math.random() < 0.7) life[i] = t
     }
@@ -4411,9 +4412,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (byHand && fr) dabFrom(fr, LOT_AT); else { dabTop(p, LOT_AT); LOT_AT.y += 0.16 }
     for (const k of one.kinds) {
       coat(p, k, DAB * share)
-      // (item 2024: from up high, twice as much of it, falling by itself)
-      const snow = byHand && k === 'salt' && SHOWN.has(p.id)
-      emit(k, LOT_AT, Math.round((snow ? 120 : byHand && (one.how === 'spoon' || k === 'salt') ? 54 : 30) * share), p, snow)
+      // (item 2024: from up high, by the handful, falling by itself (roasting/saltSnow))
+      if (byHand && k === 'salt' && SHOWN.has(p.id)) SALT_SNOW.fling?.(LOT_AT, p, share)
+      else emit(k, LOT_AT, Math.round((byHand && (one.how === 'spoon' || k === 'salt') ? 54 : 30) * share), p)
       if (first) seasonSound(k)
     }
     // (item 1866: off a brush a drop or two runs down past it onto the coals: they hiss, a wisp of smoke goes up)
@@ -6175,6 +6176,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (raw to done its sides' own colour now, the shader's; past done the whole of it darkening as before)
       if (r < 1) tint.copy(DONE_TINT)
       else tint.copy(DONE_TINT).lerp(BURNT_TINT, charred * 0.6)
+      const under = UNDER_LAMP[p.id]
+      if (under) tint.multiplyScalar(under + (1 - under) * THREE.MathUtils.smoothstep(Math.hypot(p.node.position.x, p.node.position.z), LAMP_CLEAR.from, LAMP_CLEAR.off))
       const glow = hovered.current === p || (flashUntil.current.get(p.key) ?? 0) > performance.now()
       // potatoes keep their foil in the ash, and in the basket till they're clicked. (item 1831: and set on its plate for a customer, it's opened
       // there: they were served, and eaten, shut in it, a grey lump on a plate.) Opened, the sheet's folded back and stays cupped round its foot
@@ -6664,6 +6667,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         </group>
       )}
       <points geometry={grains.geometry} material={grainMaterial} frustumCulled={false} renderOrder={3} />
+      <SaltSnow />
       {Array.from({ length: RINGS }, (_, k) => (
         <mesh key={`ring${k}`} ref={(m) => { ringObjs.current[k] = m }} visible={false} rotation-x={-Math.PI / 2} renderOrder={4}>
           <ringGeometry args={[0.07, 0.085, 32]} />

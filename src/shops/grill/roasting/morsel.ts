@@ -11,7 +11,7 @@ import { keep } from '@/game/system/hotKeep'
 import { MEALS, PICK_K, TEETH_K, beginPiece, cutsOf, endPiece, pieceDone, pieceEaten, stopsAt, tipsOf, type Meal } from '@/game/guests/meal'
 import { TIPS, TIP_Y, type Tips } from '@/scene/people/tips'
 import { nowAndThen } from '@/scene/render/steadyLoop'
-import { EYE_LOOKS, MAX_BITES, TEETH, addCharring, newBites, type Bites, type Looks } from './foodLook'
+import { EYE_LOOKS, MAX_BITES, SHELLED, TEETH, addCharring, newBites, staysStill, type Bites, type Looks } from './foodLook'
 import { laidOut, laySettles, leaveLaid } from './plateLay'
 import type { Piece } from './piece'
 import { FISH_HEADS, headOn, spinesOf, type HeadPart } from '@/shops/grill/kitchen/fishBones'
@@ -136,12 +136,11 @@ function endOf(orig: THREE.BufferGeometry, cut: Cut) {
   const pos = orig.attributes.position as THREE.BufferAttribute, near = (i: number) => V.fromBufferAttribute(pos, i).sub(cut.at).dot(cut.a!) > cut.r * 0.6
   return some(orig, (a, b, c) => near(a) || near(b) || near(c))
 }
-/** (item 2024) and a lobster's, but for its meat: that's what of it swells in the heat (its model's own shape key) */
+/** (item 2024) and a lobster's, but for its meat; a few scraps scraped at in it (`left`), so where it was made is told as it is again */
 function shellOf(orig: THREE.BufferGeometry) {
-  const grown = orig.morphAttributes.position?.[0], pos = orig.attributes.position, rel = orig.morphTargetsRelative
-  if (!grown) return some(orig, () => true)
-  const still = (i: number) => Math.hypot(grown.getX(i) - (rel ? 0 : pos.getX(i)), grown.getY(i) - (rel ? 0 : pos.getY(i)), grown.getZ(i) - (rel ? 0 : pos.getZ(i))) < 1e-4
-  return some(orig, (a, b, c) => still(a) && still(b) && still(c))
+  const still = staysStill(orig), geo = some(orig, (a, b, c) => still(a) && still(b) && still(c))
+  geo?.setAttribute('aRest', orig.attributes.position)
+  return geo
 }
 function some(orig: THREE.BufferGeometry, keeps: (a: number, b: number, c: number) => boolean): THREE.BufferGeometry | null {
   const pos = orig.attributes.position, idx = orig.index, at: number[] = []
@@ -210,12 +209,12 @@ function chunksOf(orig: THREE.BufferGeometry, labels: Uint8Array, n: number): Ch
 /** one mouthful out of it: the hollow it leaves (a ball; `a`, the way in: everything beyond it gone too, off an end) */
 type Cut = { at: THREE.Vector3; r: number; a: THREE.Vector3 | null }
 /** all of them, the last (what's left then) having none; where on its skin each is picked at, and what's in the tips of it; and how what's left on the plate of it once the last is had
- * is cut (a fish's head; a lobster's shell) */
-type Whole = { box: THREE.Box3; cuts: Cut[]; tops: THREE.Vector3[]; lumps: THREE.BufferGeometry[]; left: Cut[] }
+ * is cut (a fish's head; a lobster's shell). (item 2024) `so`, what's gone after each mouthful and where, if that isn't each one's hollow on top of those before it */
+type Whole = { box: THREE.Box3; cuts: Cut[]; tops: THREE.Vector3[]; lumps: THREE.BufferGeometry[]; left: Cut[]; so?: { box: THREE.Box3; cuts: Cut[] }[] }
 const WHOLES = new WeakMap<THREE.BufferGeometry, Map<string, Whole>>()
 const FISH = new Set(['Aji', 'ExtraFish', 'Hokke', 'Mackerel', 'Nodoguro', 'Saury', 'Kinki'])
 /** (item 2024) what leaves bones, a fish or the two ayu on their skewers; and what leaves its shell, empty, only as the last of it goes */
-const BONY = new Set([...FISH, 'OdoriAyu']), SHELLS = new Set(['IseEbi'])
+const BONY = new Set([...FISH, 'OdoriAyu']), SHELLS = SHELLED
 
 /** the skin of a food where a straight line down through it (`x`, `z` across `u` and `v` from its middle) meets it from above, and from below */
 const RAY = new THREE.Raycaster(), PROBE = new THREE.Mesh(NONE, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))
@@ -265,14 +264,14 @@ function wholeOf(id: string, geo: THREE.BufferGeometry, up: THREE.Vector3, cuts:
     const r = Math.max(((half * half + d * d) / (2 * d)) * 1.08, half * 0.9)
     out.push({ at: top.clone().addScaledVector(up, r / 1.08 - d), r, a: null }); tops.push(top)
   }
-  /** all of it past `x` along it, broken off a little aslant (`turn`), what's there picked at `from` further on */
-  const offPast = (x: number, turn: number, r = 0.2): Cut => {
+  /** all of it past `x` along it (its middle there at `z`), broken off a little aslant (`turn`), what's there picked at `from` further on */
+  const offPast = (x: number, turn: number, r = 0.2, z = 0): Cut => {
     const a = new THREE.Vector3().copy(X).multiplyScalar(-Math.cos(turn)).addScaledVector(Z, Math.sin(turn))
-    return { at: on(x, 0).addScaledVector(a, -r * 0.9), r, a }
+    return { at: on(x, z).addScaledVector(a, -r * 0.9), r, a }
   }
   const past = (x: number, turn: number, from: number) => { out.push(offPast(x, turn)); tops.push(topAt(x + from, 0)) }
   const h = lx / 2, n = cuts - 1
-  let left: Cut[] = []
+  let left: Cut[] = [], so: Whole['so']
   if (FISH.has(id)) {
     // (three flakes off the fillet uppermost, from behind the head on; then the tail's half off its bones, and the belly's, the head left to last)
     for (const x of [-0.18, -0.03, 0.12]) { const [p, q] = across(x * lx, 0.03); hollow(x * lx, (p + q) / 2, 0.55, Math.min(0.37 * (q - p), 0.1) + 0.012) }
@@ -291,10 +290,17 @@ function wholeOf(id: string, geo: THREE.BufferGeometry, up: THREE.Vector3, cuts:
     for (const [x, z, half] of [[0, -0.043, 0.072], [0.1, -0.032, 0.072], [0.195, -0.017, 0.06], [-0.315, 0, 0.072], [-0.215, 0.012, 0.072], [-0.12, 0.027, 0.06]]) hollow(x - mid.x, z - mid.dot(Z), 0.8, half)
     tops.push(topAt(0.29 - mid.x, 0.02 - mid.dot(Z)))
   } else if (id === 'IseEbi') {
-    // (item 2024: the lobster's tail meat out of its shell, three mouthfuls from each half, from its fan's end up; the last its miso out of its head)
+    // (item 2024: the lobster's tail meat out of its shell, three mouthfuls from each half, from its fan's end up; the last its miso out of its head. What's left of the meat is broken off
+    // straight across, a third of it at a time: hollows in it one by one left thorns of it standing between them along its back)
     for (const sd of [1, -1]) for (const [x, z, half] of [[0.216, 0.051, 0.056], [0.119, 0.06, 0.063], [0.022, 0.067, 0.067]]) hollow(x - mid.x, sd * z - mid.dot(Z), 0.6, half)
     tops.push(topAt(-0.184 - mid.x, 0.081 - mid.dot(Z)))
     left = [...out]
+    const whole = box.clone().expandByScalar(0.06), near = whole.clone(), at = [0.152, 0.05, -0.2]
+    near.min.addScaledVector(Z, -near.min.dot(Z))
+    // (the half nearer them, by itself; then all of that gone, to the plane between the two (a ball as good as none), and the other)
+    const gone: Cut = { at: on(0, -mid.dot(Z)), r: 0.004, a: Z.clone().negate() }
+    const broken = (x: number, turn: number, sd: number) => offPast(x - mid.x, turn, 0.2, sd * 0.055 - mid.dot(Z))
+    so = [...at.map((x, i) => ({ box: near, cuts: [broken(x, i ? -0.14 : 0.18, 1)] })), ...at.map((x, i) => ({ box: whole, cuts: [gone, broken(x, i ? 0.16 : -0.12, -1)] }))]
   } else if (id === 'NetMochi') {
     // (one rice cake, the half of it nearer them and the rest, then the other)
     const half = (sd: number) => { out.push({ at: on(sd * h * 0.56, lz * 0.42), r: 0.07, a: null }); tops.push(topAt(sd * h * 0.52, lz * 0.26)) }
@@ -308,7 +314,7 @@ function wholeOf(id: string, geo: THREE.BufferGeometry, up: THREE.Vector3, cuts:
     for (let i = 0; i < n; i++) past(h - step * (i + 1), (i % 2 ? -1 : 1) * 0.2, step * 0.5)
     tops.push(topAt((-h + (h - step * n)) / 2, 0))
   }
-  w = { box: box.clone().expandByScalar(0.06), cuts: out, left, tops, lumps: tops.map((c, i) => lumpAt(geo, c, up, i)) }
+  w = { box: box.clone().expandByScalar(0.06), cuts: out, left, so, tops, lumps: tops.map((c, i) => lumpAt(geo, c, up, i)) }
   kinds.set(key, w)
   return w
 }
@@ -611,12 +617,12 @@ const W3 = new THREE.Box3()
 function flaky(p: Piece, id: number, m: Meal, food: THREE.Mesh, tips: Tips | undefined) {
   const t = tipsOf(m), up = t.to > t.from, whole = wholeOf(p.id, food.geometry, upIn(food), m.cuts), h = heldOf(id)
   // (hollows: one for each mouthful had, and for the one in the tips)
-  const off = Math.min(whole.cuts.length, MAX_BITES, m.done + (up ? 1 : 0)), b = p.bites
-  if (b.uBiteCount.value !== off || h.shares !== off) {
+  const off = Math.min(whole.cuts.length, MAX_BITES, m.done + (up ? 1 : 0)), b = p.bites, so = off > 0 ? whole.so?.[off - 1] : undefined, cuts = so?.cuts ?? whole.cuts, n = so ? cuts.length : off
+  if (b.uBiteCount.value !== n || h.shares !== off) {
     h.shares = off
-    if (off > 0) within(b, whole.box)
-    for (let i = 0; i < off; i++) { const c = whole.cuts[i]; ball(b, i, c.at, c.r, c.a, 0, null, !!c.a) }
-    b.uBiteCount.value = off
+    if (off > 0) within(b, so?.box ?? whole.box)
+    for (let i = 0; i < n; i++) { const c = cuts[i]; ball(b, i, c.at, c.r, c.a, 0, null, !!c.a) }
+    b.uBiteCount.value = n
   }
   const last = m.done >= whole.cuts.length, top = whole.tops[Math.min(m.done, whole.tops.length - 1)]
   // (the last of it: all that was left up off the plate, bones and all but them)

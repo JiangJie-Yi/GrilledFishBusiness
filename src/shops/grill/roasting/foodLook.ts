@@ -378,16 +378,33 @@ export function biteOutline(outline: THREE.Mesh, bites: Bites) {
 /**
  * A food's shape made ready for its look, once (warmCharring's, as the page loads: every portion of it shares it): where each point of it
  * was made, under a name of its own (the very same numbers as its place: a chunk laid out on a plate gets places of its own (plateLay), a
- * rice cake swells, and what the fire's done to it stays where it was on it); and its raw tint, which the model brings as its points' colour
+ * rice cake swells, and what the fire's done to it stays where it was on it); and its raw tint, which the model brings as its points' colour.
+ *
+ * (item 2024) `shelled`, a lobster in its shell: that's told as made ten off, out of the box that's bitten into (uBiteIn), so its meat is eaten out of it and none
+ * of the shell with it
  */
-export function foodGeometry(g: THREE.BufferGeometry) {
+export function foodGeometry(g: THREE.BufferGeometry, shelled = false) {
   if (g.attributes.aRest) return
-  g.setAttribute('aRest', g.attributes.position)
+  g.setAttribute('aRest', shelled ? madeOff(g) : g.attributes.position)
   if (g.attributes.color) {
     g.setAttribute('aRaw', g.attributes.color)
     g.deleteAttribute('color')
   }
 }
+
+const madeOff = (g: THREE.BufferGeometry) => {
+  const at = g.attributes.position, rest = new Float32Array(at.count * 3), still = staysStill(g)
+  for (let i = 0; i < at.count; i++) for (let c = 0; c < 3; c++) rest[i * 3 + c] = at.getComponent(i, c) + (still(i) ? 10 : 0)
+  return new THREE.BufferAttribute(rest, 3)
+}
+/** (item 2024) what of a food doesn't swell in the heat (its model's own shape key): a lobster's shell, round its meat */
+export function staysStill(g: THREE.BufferGeometry): (i: number) => boolean {
+  const grown = g.morphAttributes.position?.[0], at = g.attributes.position, by = g.morphTargetsRelative ? 0 : 1
+  if (!grown) return () => false
+  return (i) => Math.hypot(grown.getX(i) - by * at.getX(i), grown.getY(i) - by * at.getY(i), grown.getZ(i) - by * at.getZ(i)) < 1e-4
+}
+/** (item 2024) the grilled ones in their shells */
+export const SHELLED: ReadonlySet<string> = new Set(['IseEbi'])
 
 /** whether it's a potato's foil: shut round it (`Foil…`), or the same sheet opened (`Wrapper…`) */
 export const isFoil = (mat: THREE.Material) => /^(Foil|Wrapper)/.test(mat.name)
