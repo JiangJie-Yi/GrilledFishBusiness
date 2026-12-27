@@ -128,7 +128,7 @@ function iNow(T: PortTrip) {
 function go(T: PortTrip, w: Way, aim: PortTrip['aim'], to: THREE.Vector3, i: number) {
   const { out, ks } = along(w, T.i, i), inward = T.i < i, holds: Hold[] = [], door = ks.includes(w.door) && ks.includes(w.far)
   // (the owner, setting out from in there: by the counter's end first, while there's no room out there for him, or somebody's on their way in; where he is, on his way out from in there already: they go in by there for him)
-  const waits = !inward && door && !ks.includes(w.cut) && (staysIn(T) || !stepMine(T.id, true)), inside = T.did.has('in'), aside = waits && !inside, n = (k: number) => ks.indexOf(k) + (aside ? 2 : 1)
+  const waits = !inward && door && !ks.includes(w.cut) && (staysIn(T) || comersIn(DOOR.scene!.frame) || !stepMine(T.id, true)), inside = T.did.has('in'), aside = waits && !inside, n = (k: number) => ks.indexOf(k) + (aside ? 2 : 1)
   T.ks = [T.i, ...(aside ? [LET_BY.i] : []), ...ks, i]
   if (aside) out.unshift(new THREE.Vector3(LET_BY.x, 0, LET_BY.z))
   if (waits) { holds.push(holdAt(aside ? 1 : 0, WAITS.out, (t) => staysIn(T) || DOOR_ASK.waits(true, t) || comersIn(DOOR.scene!.frame) || !stepMine(T.id, true))) }
