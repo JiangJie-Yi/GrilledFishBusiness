@@ -143,6 +143,13 @@ export function skinInkShape(pieces: SkinPiece[]) {
   return w
 }
 
+/**
+ * (item 1951) Which way a face of a part drawn out one way (a sleeve out to a hand at a phone or a cat: ./sleeves) looks: square to it still. three's own line takes a normal along as it takes
+ * the points, so along a sleeve three times its length they all leant over to its end, and the whole of it was as pale as the soft rim where a surface turns from the eye (Person3D's airbrush)
+ */
+export const SKIN_NORMAL = THREE.ShaderChunk.skinnormal_vertex.replace('objectNormal = vec4( skinMatrix * vec4( objectNormal, 0.0 ) ).xyz;',
+  'objectNormal = mat3( cross( skinMatrix[ 1 ].xyz, skinMatrix[ 2 ].xyz ), cross( skinMatrix[ 2 ].xyz, skinMatrix[ 0 ].xyz ), cross( skinMatrix[ 0 ].xyz, skinMatrix[ 1 ].xyz ) ) * objectNormal;')
+
 /** the shop's ink (as scene/inkHull's, the same colour), bending with the figure's parts: its back faces pushed out along their skinned normals */
 const SKIN_HULLS = new Map<number, THREE.ShaderMaterial>()
 export function skinHull(width: number) {
@@ -157,7 +164,7 @@ export function skinHull(width: number) {
         void main() {
           #include <skinbase_vertex>
           #include <beginnormal_vertex>
-          #include <skinnormal_vertex>
+          ${SKIN_NORMAL}
           #include <begin_vertex>
           #include <skinning_vertex>
           // (a part scaled to nothing (put away) has no normal left: it stays nothing, not pushed out to nowhere)
@@ -186,7 +193,7 @@ export function paintable<M extends THREE.Material>(m: M, { decal = false }: { d
   m.onBeforeCompile = (sh, r) => {
     before.call(m, sh, r)
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 paint;\nvarying vec3 vPaint;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPaint = paint;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPaint = paint;').replace('#include <skinnormal_vertex>', SKIN_NORMAL)
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPaint;')
       // (a decal vertex (paint x 2): the picture over the vertex's colour by the picture's alpha, the whole of it there (the face drawn on the
       // head itself: where nothing's drawn, the skin))
