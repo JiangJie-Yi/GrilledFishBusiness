@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { HEAD_MID, roundHim } from '@/game/staff/handWay'
-import { armsLength, easeReach, edgeFor, facing, headDown, letGo, LOST, newReach, newReachEase, POSED, reachFor, REACH_KEYS, SHORT_ARM, topUnder, type BodyReach, type ReachEase, type Room } from '@/game/staff/shortArm'
+import { armsLength, easeReach, edgeFor, facing, headDown, letGo, LOST, newReach, newReachEase, POSED, reachFor, REACH_KEYS, SHORT_ARM, tellsOf, topUnder, type BodyReach, type ReachEase, type Room } from '@/game/staff/shortArm'
 
 /*
  * (item 2012, the owner's 「人物手會伸長的BUG要修掉，手臂短短的是本遊戲的風格取向，如果遇到東西太高或太遠，看要不要拉長身子or跳躍來拿」) The last thing done to every figure in a
@@ -99,8 +99,7 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
     // (one within an arm of its shoulder's at nothing it can't get to: it stays where it is, and goes along with the body only as far as an arm has it)
     const at = f.far[i] * (1 - f.loose[i])
     if (d > SHORT_ARM.most * unit && at > 0.02) {
-      // (what's before them is by the one with the further to go: a hand up at the rice cooker's lid, the other down at the shelf under it and all but there: they'd bent down into the cooker)
-      const by = d / unit - SHORT_ARM.most + 1e-6
+      const by = tellsOf(WR[i].y / unit, d / unit - SHORT_ARM.most)
       any = true; low += (WR[i].y / unit) * by; lows += by
       if (at < 1) WR[i].lerp(V.lerp(WR[i], (SHORT_ARM.most * unit) / d), 1 - at)
     } else ON[i] = null

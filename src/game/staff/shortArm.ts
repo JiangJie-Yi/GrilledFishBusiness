@@ -139,7 +139,10 @@ export function armsLength(f: P3, dx: number, dy: number, dz: number, g: P3 = f)
 const ON_TOP = [0.38, 0.98] as const
 /** the edge they go up to and over: the one that's known, or the one taken for granted (a room with no top of its own: at work) for what's as high as something on a counter only */
 export const edgeFor = (room: Room, y: number) => (room.top > 0 || (y >= ON_TOP[0] && y <= ON_TOP[1]) ? room.edge : undefined)
-/** how high what they lean over comes, by the lowest of the hands out past an arm (its wrist's height, their measure): a thing's on something, just under the hand; one on the
+/** how much a hand `y` up, `over` past an arm, tells of what's before them: one at something on a counter does; one over their head, or down at the floor, only with no other to go by; and more the further
+ * it has to go (one up at the rice cooker's lid, the other down at the shelf under it and all but there: gone by the lower, they'd bent down into the cooker) */
+export const tellsOf = (y: number, over: number) => (over + 1e-6) * (0.02 + ramp(y, ON_TOP[0] - 0.04, ON_TOP[0] + 0.04) * (1 - ramp(y, ON_TOP[1] - 0.08, ON_TOP[1])))
+/** how high what they lean over comes, by the hands out past an arm (its wrist's height, their measure): a thing's on something, just under the hand; one on the
  * floor, or over their head (on a wall, a hook), isn't */
 export const topUnder = (y: number) => (y < 0.25 ? 0 : y < 0.4 ? (y - 0.25) / 0.15 * 0.31 : y < 0.75 ? y - 0.09 : Math.max(0.45, 0.66 - (y - 0.75)))
 
