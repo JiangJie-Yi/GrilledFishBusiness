@@ -9,13 +9,13 @@ import { RICE_KINDS } from '@/data/rice'
 import { sackHolds } from '@/game/kitchen/riceKinds'
 import { newSackOpen, OPEN_CREW_S, sackOpenAt } from '@/game/kitchen/sackOpen'
 import { ease, startOf, type Beats } from '@/game/staff/binRound'
-import { newRicePour, POUR_WALKS, pourAt, pourBeats, pourLasts, type PourBeat, type PourPlan, type RicePour } from '@/game/staff/ricePour'
+import { newRicePour, POUR_WALKS, pourAt, pourBeats, pourLasts, riceRuns, type PourBeat, type PourPlan, type RicePour } from '@/game/staff/ricePour'
 import { GRILL_COUNTERS } from '@/shops/grill/bar'
 import { BIN, LID, lidPose, riceHigh } from '@/shops/grill/dining/riceBin'
-import { measureIn, measureSize, newSackShape, SACK, sackSize, shapeAtRest, type SackSize } from '@/shops/grill/dining/riceSackShape'
+import { heightOn, lowOf, measureIn, measureSize, newSackShape, SACK, sackSize, shapeAtRest, slackOf, type SackSize } from '@/shops/grill/dining/riceSackShape'
 import { alongYaw, RICE_SPOTS, standsAt } from '@/shops/grill/dining/riceSpots'
 import {
-  bagHas, claimsSack, leavesBin, nextBag, opensSack, pourRuns, RICE_BIN, sackDown, sackIn, sackToOpen, slidesSack, takesBin, takesSack, type Bag,
+  claimsSack, foretells, leavesBin, nextBag, opensSack, pourRuns, RICE_BIN, sackDown, sackIn, sackToOpen, slidesSack, takesBin, takesSack, type Bag,
 } from '@/shops/grill/kitchen/riceStore'
 import { riceSound } from '@/shops/grill/sounds/riceSound'
 import { LEAN_WAIST } from '@/scene/people/StaffFigure'
@@ -84,7 +84,8 @@ export function pourBegins(who: string, frame: THREE.Object3D | null): PourRun |
   // (none open: one's opened there first)
   const opens = bag.at === 'pile'
   if (!opens) claimsSack(bag)
-  const plan: PourPlan = { drag: !opens && bag.place === 1, opens, amount: Math.min(60, bagHas(bag)), left: false, again: 0, shove: false, none: false }, beats = pourBeats(plan)
+  // (all of it as it looks from here: how far on they are is told over their head. Seen to again as each of it comes)
+  const { amount, left, alone, again } = foretells(bag), plan: PourPlan = { drag: !opens && bag.place === 1, opens, amount, left, again: again ? 2 : 0, shove: alone, none: false }, beats = pourBeats(plan)
   return {
     who, t: 0, plan, beats, lasts: pourLasts(beats), now: newRicePour(), begun: '', frame, lid: { at: place.at, yaw: place.yaw }, bin: place.bin,
     bag, next: null, size: sackSize(bag.kind), had: 1, goes: 1, stood: { at: new THREE.Vector3(), turn: new THREE.Quaternion() }, way: null, pos: place.at.clone(), yaw: place.yaw,
@@ -232,7 +233,7 @@ function packed(run: PourRun, o: THREE.Object3D, lean: number, fold = 1, hung = 
   const parts = run.bag.parts
   if (!parts) return
   SHAPE.stood = SHAPE.pulled = SHAPE.open = SHAPE.rolled = SHAPE.empty = 1
-  SHAPE.over = SHAPE.squash = SHAPE.cup = SHAPE.full = 0
+  SHAPE.over = SHAPE.squash = SHAPE.cup = SHAPE.full = SHAPE.low = 0
   SHAPE.folded = fold
   if (run.given) { parts.shape(SHAPE); return }
   if (hung) atHisHip(lean)
@@ -298,7 +299,7 @@ export function pourHolds(run: PourRun, o: THREE.Object3D, frame: THREE.Object3D
   RICE_STREAM.run = 0
   run.reach = 0
   if (!bin) return false
-  for (let i = 0; i < SOUNDS.length; i++) if (!(run.heard & (1 << i)) && beat === SOUNDS[i][0] && n.k >= SOUNDS[i][1]) { run.heard |= 1 << i; bin.root.getWorldPosition(W); riceSound(W, SOUNDS[i][2], !!RICE_KINDS[run.bag.kind].bag.jute) }
+  for (let i = 0; i < SOUNDS.length; i++) if (!(run.heard & (1 << i)) && beat === SOUNDS[i][0] && n.k >= SOUNDS[i][1]) { run.heard |= 1 << i; bin.root.getWorldPosition(W); riceSound(W, SOUNDS[i][2], !!RICE_KINDS[run.bag.kind].bag.jute, 1, riceRuns(run.beats)[1] - t) }
   o.updateWorldMatrix(true, false)
   OWN.copy(o.matrixWorld).invert()
   bin.root.updateWorldMatrix(true, false)
@@ -321,14 +322,16 @@ export function pourHolds(run: PourRun, o: THREE.Object3D, frame: THREE.Object3D
     const { w, l } = run.size, body = SACK.body * w * OF_THEM, neck = SACK.mouth * l * OF_THEM, foot = SACK.foot * l * OF_THEM, full = run.had - run.goes * n.out
     sackAt(run, o, parts.all)
     if (n.lift <= 0) { parts.all.position.copy(run.stood.at); parts.all.quaternion.copy(run.stood.turn) } else placed(parts.all, o, P, QP)
+    // (its rim, turned down as the rice in it went, drawn up again as it's lifted by that; slack where there's nothing in it; turned down to what's left as it's stood back)
+    const up = ease((n.lift - 0.12) / 0.5), half = 1 - 0.5 * ease(n.fold / 0.42)
     shapeAtRest(SHAPE, true, false, full)
+    SHAPE.low *= 1 - up; SHAPE.empty = slackOf(full) * up
     SHAPE.folded = n.fold
     // (drawn long as it's pulled at and as it comes up; pressed down on its foot as it's stood back)
     SHAPE.squash = beat === 'heave' ? -0.3 * Math.sin(Math.PI * (n.k < 0.3 ? n.k / 0.3 : (n.k - 0.3) / 0.7)) : beat === 'set' ? 0.55 * Math.sin(Math.PI * Math.min(1, Math.max(0, (n.k - 0.66) / 0.34))) : 0
     // (his hands: by its sides as it stands; as it comes up its foot in the right one, the left under its neck, the side it's tipped to; at its two ends as it's folded)
-    const up = ease((n.lift - 0.12) / 0.5), half = 1 - 0.5 * ease(n.fold / 0.42)
     R.set(-body - GRIP, 0.45 * foot, 0.05).lerp(H.set(-0.05, foot * half - GRIP - 0.01, 0.045), up).applyQuaternion(QT).add(P)
-    L.set(body + GRIP, -0.03 * l * OF_THEM, 0.05).lerp(H.set(0.02, neck * half + GRIP, 0.045), ease(n.fold / 0.2)).applyQuaternion(QT).add(P)
+    L.set(body + GRIP, heightOn(-0.03, SHAPE.low) * l * OF_THEM, 0.05).lerp(H.set(0.02, neck * half + GRIP, 0.045), ease(n.fold / 0.2)).applyQuaternion(QT).add(P)
     if (n.cup > 0 || atCup) {
       SHAPE.cup = 0
       inRice(parts.all, o, run.size, full, 1)
@@ -336,7 +339,7 @@ export function pourHolds(run: PourRun, o: THREE.Object3D, frame: THREE.Object3D
       // (one he's opened and picked up straight away never had it in: it's been at his waist)
       parts.shape(SHAPE, measured(parts.all, o, measureSize(run.size) * (run.plan.opens && beat === 'bend' ? ease(n.k / 0.5) : 1)))
       // (its neck steadied by the left meanwhile)
-      if (atCup) { R.copy(CUP_AT); R.y += ON_CUP; L.set(0.8, 0, -0.6).multiplyScalar(SACK.cuff * w * OF_THEM + GRIP).add(P); L.y += 0.11 * l * OF_THEM }
+      if (atCup) { R.copy(CUP_AT); R.y += ON_CUP; L.set(0.8, 0, -0.6).multiplyScalar(SACK.cuff * w * OF_THEM + GRIP).add(P); L.y += heightOn(0.11, SHAPE.low) * l * OF_THEM }
     } else parts.shape(SHAPE)
     if (atCup) { on = 'cup'; run.reach = n.onCup } else if (n.onSack > 0) { on = 'sack'; run.reach = n.onSack }
     // ---- what's running out of it: over its lower lip and down onto the rice (guestbar/riceStream)
@@ -367,7 +370,7 @@ export function pourHolds(run: PourRun, o: THREE.Object3D, frame: THREE.Object3D
     if (b.parts) {
       const z = sackSize(b.kind), r = SACK.cuff * z.w * OF_THEM + GRIP
       b.parts.all.updateWorldMatrix(true, false)
-      P.setFromMatrixPosition(M.multiplyMatrices(OWN, b.parts.all.matrixWorld)); P.y += 0.1 * z.l * OF_THEM
+      P.setFromMatrixPosition(M.multiplyMatrices(OWN, b.parts.all.matrixWorld)); P.y += heightOn(0.1, lowOf(b.full)) * z.l * OF_THEM
       R.set(-0.8 * r, 0, -0.6 * r).add(P); L.set(0.8 * r, 0, -0.6 * r).add(P)
       on = 'neck'; run.reach = n.onSack
     }

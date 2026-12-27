@@ -16,11 +16,8 @@ function ctx() {
   return ac?.state === 'running' ? ac : null
 }
 const AT = new THREE.Vector3()
-/** how long a sack takes to run out (s: game/staff/ricePour's, at a walker's ordinary pace) */
-const RUNS = 2.75
-
-/** `jute`: of a sack woven of it, not of paper; `loud`: so much of how loud it is as a rule */
-export function riceSound(at: THREE.Vector3, kind: RiceSound, jute = false, loud = 1) {
+/** `jute`: of a sack woven of it, not of paper; `loud`: so much of how loud it is as a rule; `runs`: how long its rice takes to run out (s, to the half: game/staff/ricePour's) */
+export function riceSound(at: THREE.Vector3, kind: RiceSound, jute = false, loud = 1, runs = 2.5) {
   const a = ctx()
   const { near, pan } = heard(AT.copy(at))
   if (!a || near < 0.02 || !gate(`rice-${kind}`, 120)) return
@@ -73,9 +70,10 @@ export function riceSound(at: THREE.Vector3, kind: RiceSound, jute = false, loud
     burst('rice-turn', 0.16, (x) => (1 - x) * (0.5 + 0.5 * Math.random()), jute ? 0.4 : 0.16, 'bandpass', f * 1.25, 0.7, 0.07, 0.19)
   } else if (kind === 'pour') {
     // (hollow over the bottom, the note of it going up as the bin fills under it)
-    const low = burst('rice-body', RUNS, (x) => Math.min(1, x * 14) * Math.min(1, (1 - x) * 7) * (0.86 + 0.14 * Math.random()), 0.55, 'bandpass', 620, 0.9, 0.3, 0.12)
+    const RUNS = Math.max(1, Math.round(runs * 2) / 2)
+    const low = burst(`rice-body-${RUNS}`, RUNS, (x) => Math.min(1, x * 14) * Math.min(1, (1 - x) * 7) * (0.86 + 0.14 * Math.random()), 0.55, 'bandpass', 620, 0.9, 0.3, 0.12)
     low.frequency.linearRampToValueAtTime(1250, t + RUNS)
-    const high = burst('rice-hiss', RUNS, (x) => Math.min(1, x * 12) * Math.min(1, (1 - x) * 8) * (0.7 + 0.3 * Math.random()), 0.05, 'highpass', 3600, 0.3, 0.075, 0.12)
+    const high = burst(`rice-hiss-${RUNS}`, RUNS, (x) => Math.min(1, x * 12) * Math.min(1, (1 - x) * 8) * (0.7 + 0.3 * Math.random()), 0.05, 'highpass', 3600, 0.3, 0.075, 0.12)
     high.frequency.linearRampToValueAtTime(4800, t + RUNS)
   } else if (kind === 'paper') { for (const l of [0, 0.17, 0.36]) burst('rice-shake', 0.1, (x) => Math.sin(Math.PI * Math.min(1, x * 1.6)) * (1 - x), 0.2, 'highpass', 1700, 0.5, 0.12, l) }
   else if (kind === 'fold') { for (const l of [0, 0.3, 0.55]) burst('rice-fold', 0.16, (x) => (1 - x) * (0.35 + 0.65 * Math.random()), 0.15, 'bandpass', 2300, 0.7, 0.09, l) }

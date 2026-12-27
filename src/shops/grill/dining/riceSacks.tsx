@@ -16,8 +16,9 @@ import { getEdit } from '@/shops/grill/edit'
 import { bagHas, eachBag, opensSack, RICE_BIN, useSacks, type Bag, type SackParts, type SackShape } from '@/shops/grill/kitchen/riceStore'
 import { riceSound } from '@/shops/grill/sounds/riceSound'
 import { openSackCard } from '@/shops/grill/stock/SackCard'
-import { newSackShape, SACK_PARTS, sackPoints, sackSize, shapeAtRest, type SackModel, type SackPart, type SackSize } from './riceSackShape'
+import { newSackShape, sackPoints, sackSize, shapeAtRest, type SackModel, type SackSize } from './riceSackShape'
 import { liesAt, sackGoes, slidesTo, standsAt } from './riceSpots'
+import { RICE_URL, sackCloth } from './sewnSack'
 
 /**
  * The sacks of rice by the bin (items 1952, 2021, the owner's 「米袋要這樣放(圖1)，然後可以通過觸發來打開米袋…也用不同的包裝袋」; blender/ricesacks.py): those sewn up lie one on another at the back,
@@ -25,17 +26,7 @@ import { liesAt, sackGoes, slidesTo, standsAt } from './riceSpots'
  * it's opened: its thread pulled out, stood at the front, its mouth turned down (two there already: those first); one that stands there clicked, its card (stock/SackCard). Whoever pours one into the
  * bin has it in their own hands (guestbar/ricePour). Where they are is dining/riceSpots', what they look like dining/riceSackShape's
  */
-const RICE_URL = import.meta.env.BASE_URL + 'models/riceSacks.glb'
 useGLTF.preload(RICE_URL)
-
-/** the model's parts, as the numbers they're made of */
-function modelOf(scene: THREE.Object3D): SackModel {
-  return Object.fromEntries(SACK_PARTS.map((name): [string, SackPart] => {
-    const m = scene.getObjectByName(name) as THREE.Mesh, g = m.geometry, to: SackPart['to'] = {}
-    for (const [key, i] of Object.entries(m.morphTargetDictionary ?? {})) to[key as keyof SackPart['to']] = { p: g.morphAttributes.position![i].array, n: g.morphAttributes.normal![i].array }
-    return [name, { p: g.attributes.position.array, n: g.attributes.normal.array, uv: g.attributes.uv.array, index: g.index!.array, to }]
-  })) as SackModel
-}
 
 /** one of them as it's drawn just now, whatever's happening to it */
 type Life = {
@@ -67,10 +58,10 @@ const says = (b: Bag, kind: 'heave' | 'set' | 'rip' | 'roll', loud = 1) => { if 
 const Sack = memo(function Sack({ bag, model, mat, press }: { bag: Bag; model: SackModel; mat: THREE.Material; press: (b: Bag) => void }) {
   const made = useMemo(() => {
     const s = sackPoints(model, bag.kind), size = sackSize(bag.kind), all = new THREE.Group()
-    const at = new THREE.BufferAttribute(s.p, 3), faces = new THREE.BufferAttribute(s.n, 3), out = new THREE.BufferAttribute(s.line, 3)
+    const at = new THREE.BufferAttribute(s.p, 3), faces = new THREE.BufferAttribute(s.n, 3), out = new THREE.BufferAttribute(s.line, 3), print = new THREE.BufferAttribute(s.uv, 2)
     for (const a of [at, faces, out]) a.setUsage(THREE.DynamicDrawUsage)
     const g = new THREE.BufferGeometry(), line = new THREE.BufferGeometry()
-    g.setAttribute('position', at); g.setAttribute('normal', faces); g.setAttribute('uv', new THREE.BufferAttribute(s.uv, 2)); g.setIndex(s.index)
+    g.setAttribute('position', at); g.setAttribute('normal', faces); g.setAttribute('uv', print); g.setIndex(s.index)
     line.setAttribute('position', at); line.setAttribute('normal', out); line.setIndex(s.inked)
     // (however it's made up, never measured again for it)
     g.boundingSphere = line.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0.62)
@@ -79,7 +70,7 @@ const Sack = memo(function Sack({ bag, model, mat, press }: { bag: Bag; model: S
     inkModel(inked, undefined, { width: 0.004 })
     all.add(cloth, inked.children[0])
     all.name = `rice-sack-${bag.kind}`
-    const parts: SackParts = { all, wide: size.w, long: size.l, shape: (x, cup = null) => { s.shape(x, cup); at.needsUpdate = faces.needsUpdate = out.needsUpdate = true } }
+    const parts: SackParts = { all, wide: size.w, long: size.l, shape: (x, cup = null) => { if (s.shape(x, cup)) print.needsUpdate = true; at.needsUpdate = faces.needsUpdate = out.needsUpdate = true } }
     return { parts, g, line }
   }, [bag.kind, model, mat])
   useEffect(() => {
@@ -101,16 +92,9 @@ const Sack = memo(function Sack({ bag, model, mat, press }: { bag: Bag; model: S
 export const RiceSacks = memo(function RiceSacks({ c }: { c: Counter }) {
   useSacks()
   const gltf = useGLTF(RICE_URL) as unknown as { scene: THREE.Group }
-  const made = useMemo(() => {
-    const src = (gltf.scene.getObjectByName('RiceSack') as THREE.Mesh).material as THREE.MeshStandardMaterial
-    // (its inside seen down its mouth, open)
-    const mat = new THREE.MeshToonMaterial({ color: '#ffffff', map: src.map, normalMap: src.normalMap, side: THREE.DoubleSide })
-    mat.name = 'RiceSackCloth'
-    mat.normalScale.copy(src.normalScale)
-    return { model: modelOf(gltf.scene), mat, cloth: (gltf.scene.getObjectByName('RiceSack') as THREE.Mesh).geometry }
-  }, [gltf])
+  const made = sackCloth(gltf.scene)
   // (none there as the shop loads: the first one that comes in isn't what makes its program)
-  useEffect(() => { warmLater(new THREE.Mesh(made.cloth, made.mat)); return () => made.mat.dispose() }, [made])
+  useEffect(() => { warmLater(new THREE.Mesh((gltf.scene.getObjectByName('RiceSack') as THREE.Mesh).geometry, made.mat)) }, [gltf, made])
   const lives = useRef(new Map<number, Life>()), sizes = useRef({ of: null as readonly Bag[] | null, are: [] as SackSize[] })
 
   /** one that lies there: over its place on the pile, or falling onto it */
@@ -153,7 +137,7 @@ export const RiceSacks = memo(function RiceSacks({ c }: { c: Counter }) {
     const k = Math.min(1, b.t / (b.by ? OPEN_CREW_S : OPEN_S)), o = sackOpenAt(k, OPENS), s = L.shape
     standsAt(c, b.place, sackSize(b.kind), AT, TURN)
     s.stood = sackGoes(o, c, b.under, L.from, L.fromTurn, AT, TURN, L.at, L.turn, !!b.by)
-    s.pulled = o.pulled; s.open = o.open; s.rolled = o.rolled; s.cup = o.cup; s.full = b.full; s.empty = s.folded = 0
+    s.pulled = o.pulled; s.open = o.open; s.rolled = o.rolled; s.cup = o.cup; s.full = b.full; s.low = s.empty = s.folded = 0
     s.squash = b.under && o.go < 1 ? 0 : o.squash
     draws(b, L, false)
     while (L.heard < OPEN_HEARD.length && k >= OPEN_HEARD[L.heard][0]) says(b, OPEN_HEARD[L.heard++][1])

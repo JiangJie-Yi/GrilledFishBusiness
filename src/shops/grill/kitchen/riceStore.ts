@@ -23,9 +23,9 @@ import { getClock } from '@/ui/kit/clockStore'
 import { SHOP } from '@/game/world/shopState'
 import { batchOf, ONIGIRI_TRAY, RICE, SUPPLIES } from '@/shops/grill/bar'
 
-/** how a sack's made up (each 0..1 unless said): stood on its foot, from lying on its back; its seam pulled off; its mouth open, and its neck rolled down outside; its rice gone out of it;
- * flat and folded up; pressed down on itself as it lands (less than 0: drawn up) */
-export type SackShape = { stood: number; pulled: number; open: number; rolled: number; empty: number; folded: number; squash: number
+/** how a sack's made up (each 0..1 unless said): stood on its foot, from lying on its back; its seam pulled off; its mouth open, and its neck rolled down outside; that turned on
+ * down as what's in it goes (how far, on the model); its rice gone out of it; flat and folded up; pressed down on itself as it lands (less than 0: drawn up) */
+export type SackShape = { stood: number; pulled: number; open: number; rolled: number; low: number; empty: number; folded: number; squash: number
   /** lying, hung down round the one it's on (1) */
   over: number
   /** the wooden measure stood in its rice: down in it (1), up over it, not there (0); and how much rice there is in it */
@@ -173,6 +173,11 @@ export function sackToOpen(): Bag | null {
   if (asked && RICE_BIN.pile.includes(asked)) return asked
   const b = RICE_BIN.pile[nextSewn(h, sacksBy(), RICE_BIN.usual)]
   return b?.kind === RICE_BIN.usual ? b : null
+}
+/** as it looks before `b` is poured: how much of it goes in; whether that leaves some in it; whether it's the only one there; and whether another's to be opened once it's empty */
+export function foretells(b: Bag): { amount: number; left: boolean; alone: boolean; again: boolean } {
+  const h = RICE_BIN.held, amount = h ? pourOf(h, riceOut()) : 0, alone = !RICE_BIN.front.some((x) => x !== b), left = bagHas(b) - amount >= CRUMBS
+  return { amount, left, alone, again: alone && !left && RICE_BIN.pile.some((x) => x !== b && (x.kind === RICE_BIN.usual || x === RICE_BIN.wants)) }
 }
 /** all of them, for whoever draws them */
 export function eachBag(f: (b: Bag) => void) {

@@ -330,9 +330,15 @@ def smoothed(s):
         s.nors[k] = [tuple(n[i] / (np.linalg.norm(n[i]) or 1)) if np.linalg.norm(n[i]) > 0 else (0, 1, 0) for i in f]
 
 
+BARE = (0.162, 0.198)                              # (between the letters and the foot's bands: nothing printed there on any of the seven)
+
+
 def cloth(name, rows, up_of, out, rest=None):
     """some of the tube's rows, front and back: every point by its row and its column, kept apart even where they fall together (the roll's on the mouth till it's turned down); `up_of` where each row
-    is on the picture; `out`: which side of it's the outside (the roll's turned over); `rest`: the shape it's made in, if not the lying one (that's then one of its keys, Lying)"""
+    is on the picture; `out`: which side of it's the outside (the roll's turned over); `rest`: the shape it's made in, if not the lying one (that's then one of its keys, Lying)
+
+    printed on its front: its back's the bare cloth (the strip of the face under its letters, laid up it, there and back from column to column). It's what's seen of its inside, looked down into
+    from in front, half of it gone: with the print there too, that'd be read the wrong way round through the cloth"""
     s, ids = Shape(), {}
 
     def at(i, j):
@@ -348,7 +354,7 @@ def cloth(name, rows, up_of, out, rest=None):
                 cs = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]
                 cs = cs if out else cs[::-1]
                 s.faces.append([at(*c) for c in cs])
-                s.uvs.append([page.uv("hino", (c[1] - j0) / 7, up_of[c[0]]) for c in cs])
+                s.uvs.append([page.uv("hino", 0.04 + 0.92 * up_of[c[0]], BARE[(c[1] - j0) % 2]) if out and j0 == 3 else page.uv("hino", (c[1] - j0) / 7, up_of[c[0]]) for c in cs])
                 s.nors.append([(0, 0, 1)] * 4)
                 s.mats.append(0)
     smoothed(s)

@@ -112,6 +112,12 @@ const COMES = 0.66, GONE = 0.94
 const LEAN: Record<PourBeat, number> = { lid: 0, to: 0, drag: 0.22, open: 0.08, cup: 0.26, bend: 0.44, heave: -0.1, back: -0.09, tip: -0.06, run: -0.03, shake: -0.03, fold: 0, level: -0.09, carry: -0.08, set: 0.4, uncup: 0, go: 0, next: 0.02, shove: 0, round: 0, shut: 0 }
 const DIPS: Partial<Record<PourBeat, number>> = { lid: 0.2, shut: 0.2, drag: 0.3, open: 0.14, next: 0.14, shove: 0.34 }
 
+/** when its rice begins to run, and when it's all out (s) */
+export const riceRuns = (beats: Beats<PourBeat>): [number, number] => {
+  const tip = startOf(beats, 'tip'), run = startOf(beats, 'run')
+  return [tip + COMES * (run - tip), run + GONE * ((beats.find((x) => x[0] === 'run')?.[2] ?? 1) - run)]
+}
+
 /** `t` seconds into it */
 export function pourAt(beats: Beats<PourBeat>, t: number, o: RicePour): RicePour {
   const b = beatAt(beats, t), k = b.k, is = (n: PourBeat) => b.name === n, i = Math.max(0, beats.findIndex((x) => x[0] === b.name && t < x[2])), last = t >= endOf(beats) ? beats.length - 1 : i
@@ -134,7 +140,7 @@ export function pourAt(beats: Beats<PourBeat>, t: number, o: RicePour): RicePour
   o.onSack = is('drag') ? held(k, 0, 0.26, 0.74, 1) : is('shove') ? held(k, 0, 0.26, 0.74, 1) : is('bend') ? ease((k - 0.4) / 0.6) : is('set') ? 1 - ease((k - 0.8) / 0.2) : inArms ? 1 : 0
   o.lift = is('heave') ? (k < 0.3 ? 0.035 * Math.sin((Math.PI * k) / 0.3) : ease((k - 0.3) / 0.7)) : is('set') ? 1 - ease((k - 0.08) / 0.62) : inArms || past('fold') ? 1 : 0
   // ---- up over the rim, its foot swung up after it; running till it's out, steeper as it goes; drawn back across them as it's folded, or upright with what's left in it
-  const runs = startOf(beats, 'tip') + COMES * (startOf(beats, 'run') - startOf(beats, 'tip')), dry = startOf(beats, 'run') + GONE * ((beats.find((x) => x[0] === 'run')?.[2] ?? 1) - startOf(beats, 'run')), p = past('tip') ? (t - runs) / (dry - runs) : 0
+  const [runs, dry] = riceRuns(beats), p = past('tip') ? (t - runs) / (dry - runs) : 0
   o.out = p <= 0 ? 0 : p >= 1 ? 1 : 0.8 * p + 0.2 * ease(p)
   o.run = held(p, 0, 0.07, 0.86, 1)
   const steep = TIP.over + (steepest - TIP.over) * ease((o.out - 0.15) / 0.85)

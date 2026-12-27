@@ -7,6 +7,7 @@ import { bagsHold, gramsOf, mainRice, pure, RICE_LEAST, riceGood, riceIn, suits 
 import { newSackOpen, OPEN_AT, OPEN_CREW_S, OPEN_HEARD, OPEN_S, sackOpenAt, type SackOpen } from '@/game/kitchen/sackOpen'
 import { boxesLeft, carryIn, coming, place, withComing, type Orders } from '@/game/stock/deliveries'
 import { ONIGIRI_TRAY, RICE, SUPPLIES } from '@/shops/grill/bar'
+import { heightOn, lowOf, riceDown, SACK } from '@/shops/grill/dining/riceSackShape'
 import { ballInCase, ballsFromCase, dishUp, riceDoes, riceWord } from '@/shops/grill/kitchen/riceServed'
 import {
   binMix, claimsSack, leavesBin, nextBag, opensSack, potIn, potOn, measured, pourRuns, RICE_BIN, riceInBin, riceNow, riceTick, sackBusy, sackDown, sackIn, sacksIn, sackToOpen, setUsual, sackNext, slidesSack, takesBin, takesSack,
@@ -40,6 +41,20 @@ feature('打開一袋米（第 2021 項，店主：「可以通過觸發來打�
       }
     })
     and('員工用手開，慢一點，動作一樣；聲音按順序', () => { expect(OPEN_CREW_S).toBeGreaterThan(OPEN_S); expect(OPEN_HEARD.map(([, s]) => s)).toEqual(['heave', 'set', 'rip', 'roll']); expect(OPEN_HEARD.every(([k]) => k > 0 && k < 1)).toBe(true) })
+  })
+})
+
+feature('開著的米袋看得出剩多少（第 2021 項，店主的圖 1：「袋緣往外捲、看得到米」）', () => {
+  scenario('米少了，袋口跟著往下捲', ({ then, and }) => {
+    const lip = (full: number) => heightOn(SACK.mouth, lowOf(full)), rice = (full: number) => SACK.heap - riceDown(full)
+    then('不管剩多少，米面都在袋口下面一點點：看得到米，也不會滿出來', () => { for (let f = 0; f <= 1.0001; f += 0.05) { expect(lip(f) - rice(f)).toBeGreaterThan(0.03); expect(lip(f) - rice(f)).toBeLessThan(0.075) } })
+    and('剩一半的矮了三成；快用完的矮一半以上；滿的跟剛開的一樣高', () => {
+      const high = (f: number) => lip(f) + SACK.stands
+      expect(high(1)).toBeCloseTo(SACK.mouth + SACK.stands, 6)
+      expect(high(0.5) / high(1)).toBeGreaterThan(0.6); expect(high(0.5) / high(1)).toBeLessThan(0.75)
+      expect(high(0.05) / high(1)).toBeLessThan(0.5)
+    })
+    and('往上愈來愈高，沒有哪一段疊回去', () => { for (const f of [0, 0.3, 0.7, 1]) for (let y = SACK.foot; y < SACK.mouth; y += 0.01) expect(heightOn(y + 0.01, lowOf(f))).toBeGreaterThan(heightOn(y, lowOf(f))) })
   })
 })
 

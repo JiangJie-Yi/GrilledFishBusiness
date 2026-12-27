@@ -24,26 +24,33 @@ export const SACK = { stands: 0.21, under: 0.05, top: 0.148, sag: 0.02, mouth: 0
 export type SackSize = { w: number; l: number; t: number }
 const SIZES: Record<number, SackSize> = { 2: { w: 0.76, l: 0.76, t: 0.78 }, 5: { w: 0.96, l: 0.96, t: 0.97 }, 10: { w: 1.03, l: 1.08, t: 1.22 } }
 export const sackSize = (kind: RiceId): SackSize => SIZES[RICE_KINDS[kind].kg]
-/** the rice's as low as it goes in one stood open: how far down from full */
-const DOWN = 0.27
+/** the rice's as low as it goes in one stood open: how far down from full; how far its rim's turned down after it as it goes, so the rice in it's always to be seen; from how high off the ground up
+ * that's the roll, moved down whole (what's under it's drawn closer); and the row of the cloth its foot ends at, how much of it there is to one of those heights */
+const DOWN = 0.27, TURNS = 0.235, NECK = 0.27, FOOT_ROW = 0.15, ROW = 0.409
 
-export const newSackShape = (): SackShape => ({ stood: 0, over: 0, pulled: 0, open: 0, rolled: 0, empty: 0, folded: 0, squash: 0, cup: 0, full: 1 })
-/** one stood open with so much left in it (0..1): slack as it's near its end */
+export const newSackShape = (): SackShape => ({ stood: 0, over: 0, pulled: 0, open: 0, rolled: 0, low: 0, empty: 0, folded: 0, squash: 0, cup: 0, full: 1 })
+/** one picked up with so much left in it (0..1): slack as it's near its end */
 export const slackOf = (full: number) => ease((0.42 - full) / 0.42)
+/** one stood open with so much left in it: how far its rim's been turned on down */
+export const lowOf = (full: number) => (TURNS / DOWN) * riceDown(full)
 /** as one of them is with nobody at it: lying on the mat or on the ones under it, or stood open with `full` of it left */
 export function shapeAtRest(out: SackShape, stands: boolean, over: boolean, full: number): SackShape {
   out.stood = out.pulled = out.open = out.rolled = out.cup = stands ? 1 : 0
   out.over = over ? 1 : 0
-  out.empty = stands ? slackOf(full) : 0
-  out.full = full; out.folded = out.squash = 0
+  out.low = stands ? lowOf(full) : 0
+  out.full = full; out.empty = out.folded = out.squash = 0
   return out
 }
+/** how far down from full the rice in it is */
+export const riceDown = (full: number) => DOWN * (1 - Math.min(1, Math.max(0, full)))
+/** how high off its middle a place on it is, `y` up it with it full, its rim turned down by `low` */
+export const heightOn = (y: number, low: number) => { const up = y + SACK.stands; return (up < NECK ? (up * (NECK - low)) / NECK : up - low) - SACK.stands }
 
 /** how big the measure in one is beside the model's: the one measure for them all, but a small one in the little sack's mouth */
 export const measureSize = (size: SackSize) => Math.min(1, 0.2 + 0.8 * size.w)
 /** where the measure's middle is in one's own frame, and how it's turned, so far let down into its rice (0 over it, 1 stood in it), `full` of that left in it: one put in it comes so, whoever by */
 export function measureIn(size: SackSize, full: number, down: number, at: THREE.Vector3, turn: THREE.Quaternion) {
-  const up = 1 - down, fall = (1 - smooth3(full)) * DOWN
+  const up = 1 - down, fall = riceDown(full)
   at.set(SACK.masu[0] * size.w, (SACK.masu[1] - fall) * size.l + 0.2 * up, SACK.masu[2] * size.w + 0.05 * up)
   turn.setFromEuler(E.set(0.5 * up, 0, -0.4 * up))
 }
@@ -78,6 +85,10 @@ export function sackPoints(model: SackModel, kind: RiceId) {
     return out
   }
   const corners = [null, null, null, null, round(model.RiceMasu), round(model.RiceFold)]
+  // (the picture up the cloth, from its foot to its mouth; how far down its rim's turned as it's laid on it now)
+  const tube = parts[0].uv.length, laid = uv.slice(0, tube)
+  let sole = -Infinity, lip = Infinity, turned = 0
+  for (let j = 1; j < tube; j += 2) { sole = Math.max(sole, laid[j]); lip = Math.min(lip, laid[j]) }
   const size = sackSize(kind), cupSize = measureSize(size)
   /** a part all drawn up at one point (nothing of it seen) */
   const gone = (i: number, x: number, y: number, z: number) => { for (let j = starts[i] * 3, e = j + parts[i].p.length; j < e; j += 3) { p[j] = x; p[j + 1] = y; p[j + 2] = z } }
@@ -90,6 +101,18 @@ export function sackPoints(model: SackModel, kind: RiceId) {
       if (soft) V.set(soft[j], soft[j + 1], soft[j + 2]).transformDirection(M)
       line[at + j] = V.x; line[at + j + 1] = V.y; line[at + j + 2] = V.z
     }
+  }
+  /** its rim turned on down by `low`: the roll down whole, the cloth between that and its foot drawn closer */
+  const lowered = (i: number, low: number) => { if (low) for (let j = starts[i] * 3 + 1, e = starts[i] * 3 + parts[i].p.length; j < e; j += 3) p[j] = heightOn(p[j], low) }
+  /** the picture as it's then on what's left to be seen of it: what's turned in is off the top of it, what stands is as it was, not pressed together. True: laid anew */
+  const relaid = (low: number) => {
+    if (Math.abs(low - turned) < 1e-4) return false
+    turned = low
+    for (let j = 1; j < tube; j += 2) {
+      const up = (sole - laid[j]) / (sole - lip)
+      uv[j] = sole - (sole - lip) * (up <= FOOT_ROW ? up : up < 0.72 ? FOOT_ROW + ((up - FOOT_ROW) * (NECK - low)) / NECK : up - low / ROW)
+    }
+    return true
   }
   /** a part of the cloth in the shapes it's in just now */
   const mixed = (i: number) => {
@@ -106,9 +129,9 @@ export function sackPoints(model: SackModel, kind: RiceId) {
     }
   }
 
-  /** made up as `s` says; the measure's middle where `cup` has it (and turned and sized so), in the sack's own frame, when somebody's got it */
+  /** made up as `s` says; the measure's middle where `cup` has it (and turned and sized so), in the sack's own frame, when somebody's got it. True: its picture's laid anew too */
   const shape = (s: Readonly<SackShape>, cup: THREE.Matrix4 | null = null) => {
-    const lie = 1 - s.stood, open = s.stood * s.open, rolled = open * s.rolled
+    const lie = 1 - s.stood, open = s.stood * s.open, rolled = open * s.rolled, low = rolled * s.low
     W.Lying = lie * (1 - s.over); W.Over = lie * s.over
     W.Shut = s.stood * (1 - s.open); W.Open = open * (1 - s.rolled)
     W.Rolled = rolled * (1 - s.empty); W.Empty = rolled * s.empty
@@ -126,7 +149,7 @@ export function sackPoints(model: SackModel, kind: RiceId) {
         p[j + 2] = z > -under ? (z + under) * c - under : z
       }
     }
-    if (packed) { gone(0, 0, 0, 0); gone(1, 0, 0, 0) } else { mixed(0); mixed(1); pressed(0); pressed(1) }
+    if (packed) { gone(0, 0, 0, 0); gone(1, 0, 0, 0) } else { mixed(0); mixed(1); lowered(0, low); lowered(1, low); pressed(0); pressed(1) }
     // ---- the thread: drawn out of its mouth to one side, stitch after stitch, its end flung off
     if (s.pulled >= 1 || packed) gone(2, 0, 0, 0)
     else {
@@ -141,7 +164,7 @@ export function sackPoints(model: SackModel, kind: RiceId) {
       }
     }
     // ---- the rice in it: seen as its mouth opens, down in it as it goes; the measure stood in that
-    const seen = smooth3(s.open), fall = (1 - smooth3(s.full)) * DOWN + (1 - seen) * 0.09
+    const seen = smooth3(s.open), fall = riceDown(s.full) + (1 - seen) * 0.09
     if (seen < 0.05 || s.full < 0.02 || s.empty > 0.85 || s.stood < 0.5 || packed) gone(3, 0, packed ? 0 : -0.1, 0)
     else { const r = 0.42 + 0.58 * seen - 0.12 * smooth3(fall / DOWN); M.makeScale(r * wide, long, r * wide * (1 - 0.45 * s.empty)).setPosition(0, -fall * long, 0); moved(3) }
     if (cup) { M.copy(cup).multiply(MASU_IN); moved(4) } else if (s.cup <= 0.02 || packed) gone(4, 0, packed ? 0 : -0.1, 0)
@@ -154,6 +177,7 @@ export function sackPoints(model: SackModel, kind: RiceId) {
     // ---- the packet it's folded to
     if (!packed) gone(5, 0, -0.1, 0)
     else { const g = (1 + 0.25 * (1 - ease((s.folded - 0.42) / 0.12))) * Math.min(1, wide); M.makeScale(g, g, g); moved(5) }
+    return relaid(low)
   }
   return { p, n, line, uv, index, inked, shape }
 }
