@@ -15,6 +15,7 @@ import { boxDown } from '@/shops/grill/sounds/vanSound'
 import { COMMUTERS, turnToward } from '@/shops/grill/staff/commuteWalk'
 import { boxIn, goodsSaid, ON_ORDER } from '@/shops/grill/stock/onOrder'
 import { comersIn, comingOut, holdAt, newWalk, offHisFeet, stoodAt, walkedAll, walkOn, type Hold, type Walk } from './courierWalk'
+import { aisleTurn } from './aisleTurn'
 import { BEFORE, carryPose, COL, COL_YAW, colX, DOOR, dropFloor, footOf, gripAt, handsNow, heightOf, heldKeys, IN_BY, keepFloor, layStack, leftOut, MEET, onStand, onStep, oneInside, slotsFor, standMine, stepMine, TO_SHOP, upKeys, type Pose, type Way } from './doorBoxes'
 import { STONE_CANDLE } from './candleParts'
 import { DOOR_BOUND } from './shopFront'
@@ -255,7 +256,9 @@ export function portStep(T: PortTrip, o: THREE.Object3D, dt: number, now: number
   const stand = (x: number, z: number, yaw: number) => { T.at.set(x, 0, z); T.yaw = turnToward(T.yaw, yaw, dt); stoodAt(T.id, sc.frame, x, z); mark(T) }
   switch (T.phase) {
     case 'walk': {
-      const q = T.walk!, on = walkOn(q, T.id, dt, sc.frame, sc.room, OUT), left = q.len - q.d
+      const q = T.walk!
+      aisleTurn(q, T.id, sc.frame, dt)
+      const on = walkOn(q, T.id, dt, sc.frame, sc.room, OUT), left = q.len - q.d
       mark(T)
       T.at.set(OUT.x, 0, OUT.z)
       // (asked for his name on his way out for a stack, his arms empty: that first, on from where he is)

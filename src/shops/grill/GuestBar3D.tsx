@@ -240,6 +240,7 @@ import { onBreak } from '@/game/staff/mealBreak'
 import { calledBack, dutyBeside, stockBy, SWEEP_EVERY, sweepsNow } from '@/game/staff/partTime'
 import { FIRST_PART, PART_STANDS, PART_ROUND, partTurn, SINK_WAY, sinkWants, WALKERS } from './guestbar/partTurn'
 import { offOnStock, PART_STOCK, stockAtIt, stockDue, stockLent } from './guestbar/partStock'
+import { AISLE } from './guestbar/aisleTurn'
 import { boxBegin, boxesDue, boxesTo, boxStep, boxWaits, PART_PORT, partHands } from './guestbar/partPort'
 import { HALF_STEP, SETS_OFF, STANDS_FREE, setOffPace, stillTurning } from '@/game/staff/setOff'
 import { benchToFan, dropGuestFan, fanFrame, fanTurn, guestFanStep, passToFan, type GuestFanRun } from './guestbar/guestFan'
@@ -10594,6 +10595,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (item 2029: the part-timers in and at it: the floor's servers leave the sink to them, the seating and the serving first (partTime's dutyBeside))
     const partIn = (x: { arrived?: boolean; out?: unknown }, i: number) => isPart(i) && !!servers[i] && !!x.arrived && !x.out && !offToday(i)
     const partsIn = waiters.current.reduce((n, x, i) => n + (partIn(x, i) ? 1 : 0), 0)
+    // (and the aisle's narrow stretches, for whoever's carrying in what's by the front door to take his turn at: aisleTurn)
+    { const k = narrowNow(); AISLE.in = frame.current; AISLE.f = k.f; AISLE.list = k.list }
     partHands(partsIn > 0 && !SHOP.leaving, waiters.current.some((x, i) => partIn(x, i) && (x.phase === 'idle' || x.phase === 'back')), waiters.current.some((x) => x.phase === 'boxGo' || x.phase === 'boxOut'))
     /** a server's walk in or out a step on: their place and facing, how much of them shows, their stretch and nod */
     const walkCommute = (o: THREE.Group, tr: Trip, w: { pos: THREE.Vector3; yaw: number }) => {

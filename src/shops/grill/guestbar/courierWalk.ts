@@ -15,6 +15,9 @@ export type Walk = {
   /** the points of it between which he's in the doorway: nobody gone round there */
   door: readonly [number, number] | null
   ground: Ground | null
+  /** (item 2029) how far along it he's to stand for now, the aisle before him somebody else's; how much of his pace he has there behind one of the staff (aisleTurn) */
+  stop?: number
+  ease?: number
 }
 export function newWalk(way: THREE.Vector3[], top: number, holds: Hold[] = [], door: readonly [number, number] | null = null): Walk {
   const at = [0]
@@ -60,13 +63,14 @@ export function walkOn(w: Walk, id: string, dt: number, floor: THREE.Object3D, r
     if (left < -1e-3 || left > LOOK) continue
     if (h.waited < h.most && h.wait(h.waited)) { end = w.at[h.at]; if (left < 0.03) h.waited += dt; break }
   }
+  if (w.stop !== undefined) end = Math.min(end, Math.max(w.d, w.stop))
   // (behind one of the staff on their way ahead of him)
   along(w)
   floor.localToWorld(offOf(g, ME.p))
   let c = COMMUTERS.get(id)
   const seen = !!c
   if (!c) COMMUTERS.set(id, (c = { p: new THREE.Vector3(), go: new THREE.Vector3(), trip: true }))
-  let slow = 1
+  let slow = w.ease ?? 1
   AT_HIM.length = 0
   if (seen && w.v > 0.05 && ME.go.copy(ME.p).sub(c.p).setY(0).lengthSq() > 1e-10) {
     ME.go.normalize()

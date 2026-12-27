@@ -12,6 +12,8 @@ import { atStacks, BEFORE, byLantern, COL, DOOR, drawDoor, IN_BY, keeperAbout, M
 import { boxBegin, boxesDue, boxesTo, boxStep, boxWaits, PART_PORT, partHands } from '@/shops/grill/guestbar/partPort'
 import { carrying, newPort, portAsHeComes, portStep, portWanted, roomOut, type PortTrip } from '@/shops/grill/guestbar/porter'
 import { ownerMayGo } from '@/shops/grill/guestbar/ownerThrough'
+import { AISLE } from '@/shops/grill/guestbar/aisleTurn'
+import { narrowGo, narrowStand, NARROW_TURNS } from '@/game/staff/narrowTurn'
 import { LANTERN_WALKER, STONE_CANDLE } from '@/shops/grill/guestbar/candleParts'
 import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
 import { comersIn, holdAt, newWalk, offHisFeet, stoodAt, walkedAll, walkOn, type Walk } from '@/shops/grill/guestbar/courierWalk'
@@ -174,6 +176,44 @@ function fromTheFloor(others: readonly Porter[], { open = true, from = 0, call =
     return { lit: boss.back, stood: boss.held, near, at, leap, waited, sets, ended, seconds, home, left: ON_ORDER.orders.list.reduce((n, x) => n + x.boxes.filter((b) => !b.in).length, 0), held: DOOR.held.size, trip: PART_PORT.id }
   })
 }
+/** (item 2029) those carrying (`who`), and a server going down the first counter's aisle and back out of it again `every` so many seconds, stopping at a place along it on the way, each by the turns
+ * the floor takes in there: how near one of them and she ever came in it, and how long till the last of it's in */
+function alongTheAisle(who: readonly Porter[], every: number) {
+  const all = [order(1, 'food', FOOD), order(2, 'drinks', DRINKS)]
+  return inTheShop(all, ({ at: clock, frame, put }) => {
+    for (const o of all) { put(o); signBy(o.id, 'driver') }
+    AISLE.in = frame; AISLE.f = { x: 0, z: 0, ax: 0, az: 1, lx: 1, lz: 0 }; AISLE.list = [{ a0: -2.2, a1: 1.6, l0: 0.5, l1: 1.5 }]
+    NARROW_TURNS.length = 0
+    const down = [P(0.35, 2.26), P(1, 1.86), P(1, 0.6), P(1, -2.5), P(1, -2.9)], trips: Partial<Record<Porter, PortTrip>> = {}, figure = { owner: new THREE.Group(), stock: new THREE.Group(), part: new THREE.Group() }
+    const she = { way: down, d: 0, rest: 0, p: down[0].clone(), stood: 0, waited: 0, rounds: 0, stopped: false }
+    let near = 9, at = '', seconds = 0
+    for (let i = 0; i < 60 * 240; i++) {
+      const t = clock(1000 / 60); seconds += 1 / 60
+      HANDS(t, who.includes('stock'), who.includes('owner'), who.includes('part'))
+      const len = pathLen(she.way), half = she.way === down ? 3.2 : 1.9, going = she.way === down ? -1 : 1
+      // (and behind one of them on his way before her, as the floor's own are: followHold)
+      const after = who.some((k) => { const T = trips[k], on = T ? (T.at.z - she.p.z) * going : 0; return !!T && (T.aim === 'store') === (going < 0) && on > 0 && on < 0.5 && Math.abs(T.at.x - she.p.x) < 0.3 })
+      if (she.stood > 0) { she.stood -= 1 / 60; narrowStand(NARROW_TURNS, 'the-server', she.p, AISLE.f, AISLE.list, t / 1000) }
+      else if (she.d >= len) { if ((she.rest += 1 / 60) > every) { she.way = she.way === down ? [...down].reverse() : down; she.d = 0; she.rest = 0; she.rounds++; she.stopped = false } }
+      else if (narrowGo(NARROW_TURNS, 'the-server', she.way, AISLE.f, AISLE.list, she.d, t / 1000, 1 / 60)) {
+        if (!after) she.d = Math.min(len, she.d + 1.9 / 60); she.p.copy(alongPath(she.way, she.d))
+        if (!she.stopped && she.d > half) { she.stopped = true; she.stood = 2; she.p.x = 0.66 }
+      } else she.waited += 1 / 60
+      if (who.includes('owner') && !trips.owner && portWanted('owner') && roomOut(t, 'owner')) trips.owner = newPort('owner', 'the-owner', P(IN_BY.x, IN_BY.z), 0, IN_BY.i, null)
+      if (who.includes('part') && !trips.part && portWanted('part') && roomOut(t, 'part')) trips.part = newPort('part', 'the-part-timer', P(IN_BY.x, IN_BY.z), 0, IN_BY.i, null)
+      if (who.includes('stock') && !trips.stock && portWanted('stock')) trips.stock = newPort('stock', 'the-stock-keeper', HOME.clone(), 0, 17.5, { p: HOME.clone(), i: 17.5 })
+      for (const k of who) {
+        if (trips[k] && !portStep(trips[k]!, figure[k], 1 / 60, t)) trips[k] = undefined
+        const T = trips[k], d = T ? Math.hypot(T.at.x - she.p.x, T.at.z - she.p.z) : 9
+        if (T && d < near && T.at.z < 1.3 && T.at.z > -2 && she.p.z < 1.3 && she.p.z > -2) { near = d; at = `${T.who} ${T.phase}>${T.aim} (${T.at.x.toFixed(2)}, ${T.at.z.toFixed(2)}) / she (${she.p.x.toFixed(2)}, ${she.p.z.toFixed(2)}) ${seconds.toFixed(1)} s` }
+      }
+      drawDoor(1 / 60, null)
+      if (!ON_ORDER.orders.list.length && !trips.owner && !trips.part && !trips.stock) break
+    }
+    AISLE.in = null; AISLE.f = null; AISLE.list = []; NARROW_TURNS.length = 0
+    return { near, at, seconds, waited: she.waited, rounds: she.rounds, left: ON_ORDER.orders.list.length }
+  })
+}
 /** the driver signed for at the till and off out again as the stock keeper carries in what he's put down: how near the two of them came, and how long till the last of it's in */
 function throughTheDoor() {
   const all = [order(1, 'food', FOOD)]
@@ -257,6 +297,15 @@ feature('一起把門口的貨搬進倉庫（第 1999 項）', () => {
     })
     then('燈籠點了，貨也全部進倉庫，路上沒有誰走進誰身上', (w) => { apart(w.runs as Turn[]) })
     and('玩家點了石燈籠，要他馬上去換蠟燭：抱貨的人先過，他再出去', () => { apart([1, 4, 8, 12].map((lamp) => fromTheFloor([], { lamp, asked: true, vans: 1, open: false }))) })
+  })
+  // (a part-timer with a stack in his arms and a server on her way out met in there, where there's room for one: less than half a body between them in the game)
+  scenario('第一段走道窄的地方一次只過一個人：搬貨的人跟外場照同一個規則輪流', ({ when, then, and }) => {
+    type Aisle = ReturnType<typeof alongTheAisle>
+    when('外場在走道來來回回，半路停下來收一個位子，工讀生、倉儲照樣搬', (w) => {
+      w.runs = [0.4, 1.6, 3.4, 5.8].flatMap((every) => [alongTheAisle(['part'], every), alongTheAisle(['part', 'stock'], every)])
+    })
+    then('在走道裡沒有誰走進誰身上', (w) => { for (const r of w.runs as Aisle[]) expect(r.near, r.at).toBeGreaterThan(BODY) })
+    and('誰也沒有等到卡住：貨照樣全部搬進去，她也照樣來來回回', (w) => { for (const r of w.runs as Aisle[]) { expect(r.left).toBe(0); expect(r.seconds).toBeLessThan(110); expect(r.rounds).toBeGreaterThan(3); expect(r.waited).toBeLessThan(12) } })
   })
   scenario('只有老闆一個人在，也搬得完', ({ when, then }) => {
     when('老闆自己來', (w) => { w.run = runIt(['owner']) })
