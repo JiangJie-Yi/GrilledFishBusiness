@@ -111,6 +111,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** (item 1529) this sip a toast with the one they came with (paused for it as the drink's up: game/guests/motionCues), toasted already this
    * visit, its word said; when they began a stretch before getting up, done eating (-1: they don't) */
   toast?: boolean; toasted?: boolean; toastSaid?: boolean; stretchAt?: number
+  /** (item 2027) which of Ebisu's blessings they've lifted their drinks to each other again for (when it came, shopState's BLESS.at) */
+  cheeredAt?: number
   /** (a mouthful of their miso soup under way since (the bar's clock), and when the next is due (item 345)) */
   soupSipAt?: number; soupNext?: number
   /** (item 1870) what they do with the shared soy, seven spice and wasabi this meal, in turn (undefined not thought of yet), how many of them they have; since when
@@ -328,6 +330,8 @@ export const TRAY_ERRANDS = new Set(['tidyGo', 'tidy', 'washGo', 'wash', 'handGo
   'mopTo', 'mopTake', 'mopGo', 'mop', 'mopTidyGo', 'mopTidy', 'wring', 'mopPut',
   // (item 1407: with the floor's cloth; and their own for the bar washed at the sink, hung up on the stock room's hooks, a dry one taken)
   'kitCloth', 'kitHang', 'clothSinkGo', 'clothWash', 'clothGo', 'clothWait', 'clothIn', 'clothHook',
+  // (item 2029: a part-timer off on the stock keeper's round)
+  'stockGo', 'stockWait', 'lent',
   // (items 1299, 1303: to a drink lying on the floor, taken up, carried to its fridge in the right hand and put back; or, no room in either
   // fridge, into the stock room with it, item 1299)
   'strayGo', 'strayUp', 'strayCarry', 'strayPull', 'strayPut', 'strayOff', 'strayStowGo', 'strayStowWait', 'strayStowIn', 'strayStow',

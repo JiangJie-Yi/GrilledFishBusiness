@@ -44,6 +44,12 @@ export const IN_SAY: Record<Role, Lines> = {
     ja: ['お疲れさまです、先に今日の入荷を確かめておきます。', 'お疲れさまです。昨日の帳簿、先に合わせておきます。'],
     en: ["Evening, boss. I'll check today's deliveries first.", "Evening. I'll go over yesterday's books first."],
   },
+  // (item 2029: the part-timers: the sweeping's theirs in the getting ready, and the washing up after)
+  part: {
+    zh: ['老闆好！我先去把地掃一掃。', '辛苦了～掃地、洗碗都交給我！'],
+    ja: ['お疲れさまです！先に床、掃いてきます。', 'お疲れさまです～掃除も洗い物も任せてください！'],
+    en: ["Hi, boss! I'll give the floor a sweep first.", 'Evening~ Leave the sweeping and the washing up to me!'],
+  },
 }
 /** come in, cold with him (their bond low): a word, no more */
 export const IN_COOL: Lines = {
@@ -112,6 +118,12 @@ export const PREP_ASK: Record<Role, Lines> = {
     ja: ['{n}、今夜の在庫見て、足りなきゃ発注頼む。', '{n}、持ち帰りと出前の注文、見といてくれ。'],
     en: ["{n}, see if we've enough in for tonight, and order what we haven't.", '{n}, keep an eye on the takeaway and delivery orders for me.'],
   },
+  // (item 2029: asked only while the aisle's still to be swept, and reported done once it is: the sweep's really theirs to do)
+  part: {
+    zh: ['{n}，開店前把走道掃一掃。', '{n}，地就麻煩你掃了，角落也要喔。'],
+    ja: ['{n}、開ける前に通路、掃いといてくれ。', '{n}、床の掃除頼むな。隅っこもな。'],
+    en: ['{n}, give the aisle a sweep before we open.', "{n}, the floor's yours to sweep. The corners too, mind."],
+  },
 }
 /** (each the same place in its list as what was asked of them in PREP_ASK's) a while after, back to him with it done; the floor's their
  * bar reported ready (READY_SAY) */
@@ -140,6 +152,11 @@ export const PREP_DONE: Record<Exclude<Role, 'server'>, Lines> = {
     zh: ['老闆，貨都看過了，缺的已經叫了。', '老闆，外帶跟外送我會盯著。'],
     ja: ['店長、在庫見ました。足りないのは発注済みです。', '店長、持ち帰りと出前、見ておきます。'],
     en: ["Boss, I've been through the stock and ordered what was short.", "Boss, I'll keep an eye on the takeaways and deliveries."],
+  },
+  part: {
+    zh: ['老闆，走道掃好了！', '老闆，地掃好了，角落也掃了。'],
+    ja: ['店長、通路、掃き終わりました！', '店長、床、掃きました。隅っこもばっちりです。'],
+    en: ['Boss, the aisle is swept!', "Boss, the floor's done, corners and all."],
   },
 }
 export const DONE_THANKS: Lines = {

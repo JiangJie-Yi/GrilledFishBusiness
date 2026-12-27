@@ -2,6 +2,7 @@
  * A quiet night under the auto-run (item 1858, the owner's 「精打細算一些」): paid by the hour with hardly anyone to see to, one of the crew's sent home early, then another if it stays so.
  * A cook and a server always stay, and whoever keeps the till. (Item 1975) Of two who can do for each other the one whose shift's done the sooner goes: it was the third cook and the second
  * server, down to close it, and a temp at a fifth more for the last four hours
+ * (Item 2029) a part-timer after the second server, who's the dearer of the two: the last on the floor has a hand with the dishes till it's as quiet as that
  */
 import type { Role } from '@/data/staff'
 
@@ -19,6 +20,6 @@ export function earlyOff({ minute, quiet, crew }: { minute: number; quiet: numbe
   const of = (...roles: Role[]) => roles.flatMap((r) => crew.filter((w) => w.role === r))
   // (the one done the soonest; the last of them, all alike)
   const soonest = (on: readonly In[]) => on.reduce((a, b) => ((b.to ?? Infinity) <= (a.to ?? Infinity) ? b : a)).id
-  const stock = of('stock'), servers = of('server'), cooks = of('chef', 'sous')
-  return stock.length ? soonest(stock) : servers.length > 1 ? soonest(servers) : cooks.length > 1 ? soonest(cooks) : null
+  const stock = of('stock'), servers = of('server'), parts = of('part'), cooks = of('chef', 'sous')
+  return stock.length ? soonest(stock) : servers.length > 1 ? soonest(servers) : parts.length ? soonest(parts) : cooks.length > 1 ? soonest(cooks) : null
 }

@@ -420,7 +420,7 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * the washed ones back himself, the owner's: nothing flies), washing up at the sink, the third cook's rounds with none hired; out to the
  * stone lantern before the way in to light its candle (item 1365, guestbar/lanternRound); round to the crate to put charcoal on his fire (item
  * 1832); to the rice-ball counter, to put it away or set it out with no cook in to (item 1972, guestbar/ownerCare) */
-export type OwnerJob = 'serve' | 'wash' | 'plate' | 'lantern' | 'coal' | 'fan' | 'care' | 'fish'
+export type OwnerJob = 'serve' | 'wash' | 'plate' | 'lantern' | 'coal' | 'fan' | 'care' | 'fish' | 'boxes'
 /**
  * The owner off his place at the fire, and what for: GuestBar3D walks a figure of him for that job; Roasting's (Boss), at his place in the
  * kitchen, is hidden meanwhile. `by`: the one job that has him (item 216, the owner's 「老闆會引分身」: the three each set and cleared the one
@@ -624,7 +624,7 @@ export function ownerAway(by: OwnerJob, on: boolean) {
 export const ownerFree = (by: OwnerJob) => OWNER_OUT.by === null || OWNER_OUT.by === by
 /** the day put away (the shop shut): whatever job has him lets him go, its round dropped with it. (Item 1836) but not out at the stone lantern, nor
  * washing up, nor (item 1884) at the wall fan: those rounds go on by themselves and let him go as they end; let go of here as well there were two of him till he was back */
-export const ownerBack = () => { if (OWNER_OUT.by && OWNER_OUT.by !== 'lantern' && OWNER_OUT.by !== 'wash' && OWNER_OUT.by !== 'fan' && OWNER_OUT.by !== 'care') ownerAway(OWNER_OUT.by, false) }
+export const ownerBack = () => { if (OWNER_OUT.by && OWNER_OUT.by !== 'lantern' && OWNER_OUT.by !== 'wash' && OWNER_OUT.by !== 'fan' && OWNER_OUT.by !== 'care' && OWNER_OUT.by !== 'boxes') ownerAway(OWNER_OUT.by, false) }
 /** (item 1843) which of the floor's jobs wants him off his fire just now (game/staff/ownerDue): his hands empty first, his tongs put down on their rest (`clear`,
  * Boss's each frame). They stayed up in the air where he'd stood */
 export const OWNER_DUE = keep(import.meta.hot, 'OWNER_DUE', newDue<OwnerJob>())
@@ -637,7 +637,7 @@ export const ownerWaited = (by: OwnerJob) => stillDue(OWNER_DUE, by, SEEN.ms)
 export const atHisFire = () => seenLately(OWNER_GRILL.seenAt) && !OWNER_OUT.on
 /** (item 1843) his fire left for him to come back to: he's off on a job that asked for him first, back in a minute. (Not one serving or seeing to the plates by
  * himself: open, the shop has a server and a second cook of its own where none's hired (game/staff/handover's dutyList), so it's for the last of them not in yet) */
-export const fireLeft = () => OWNER_OUT.on && (OWNER_OUT.by === 'wash' || OWNER_OUT.by === 'coal' || OWNER_OUT.by === 'lantern' || OWNER_OUT.by === 'fan' || OWNER_OUT.by === 'care')
+export const fireLeft = () => OWNER_OUT.on && (OWNER_OUT.by === 'wash' || OWNER_OUT.by === 'coal' || OWNER_OUT.by === 'lantern' || OWNER_OUT.by === 'fan' || OWNER_OUT.by === 'care' || OWNER_OUT.by === 'boxes')
 /** (item 1836) asked every frame by a job with a round of its own (washing up; his rice of an afternoon, item 1580, on the plater's way): its round under way,
  * it has him if nobody else does; none under way, it hasn't. Its round gone with the bar it was begun in (put in the scene afresh by a hot update), he'd be put
  * away for good */
@@ -831,9 +831,10 @@ export const nameOver = (title: string, hint: string) => ({
   onPointerOver: (e: { stopPropagation: () => void; eventObject?: THREE.Object3D; camera?: THREE.Camera; nativeEvent?: Event }) => { e.stopPropagation(); if (HOVER.paused) return; aimTip(e); setTip({ title, hint }) },
   onPointerOut: () => { if (HOVER.paused) return; setTip(null) },
 })
-/** `handOver` (or `over`: lensOver) that also names the thing and says what to do with it, in a tag by the pointer */
-export const tipOver = (title: string, hint: string, over: typeof handOver = handOver) => ({
-  onPointerOver: (e: Parameters<typeof handOver.onPointerOver>[0]) => { over.onPointerOver(e); setTip({ title, hint }) },
+/** `handOver` (or `over`: lensOver) that also names the thing and says what to do with it, in a tag by the pointer (`hint` a function: as it stands
+ * when it's pointed at, how many are left) */
+export const tipOver = (title: string, hint: string | (() => string), over: typeof handOver = handOver) => ({
+  onPointerOver: (e: Parameters<typeof handOver.onPointerOver>[0]) => { over.onPointerOver(e); setTip({ title, hint: typeof hint === 'string' ? hint : hint() }) },
   onPointerOut: (e: Parameters<typeof handOver.onPointerOut>[0]) => { over.onPointerOut(e); setTip(null) },
 })
 /** each toilet's door's width, and how far one's reckoned to slide open where the toilets are set along the wall (toiletsOf); how far their panels

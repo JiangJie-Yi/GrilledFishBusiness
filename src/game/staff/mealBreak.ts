@@ -12,9 +12,10 @@ import { WALK_IN, type Span } from './shifts'
 
 /** how long a break hours of that length are due: none up to six hours, 45 minutes over them, an hour over eight */
 export const breakFor = ([from, to]: Span) => (to - from > 8 * 60 ? 60 : to - from > 6 * 60 ? 45 : 0)
-/** whose place who can stand in for: the kitchen's two each other's, the floor's two; the stock room and the till do without for the while (the floor rings up) */
-type Side = 'kitchen' | 'floor' | 'stock' | 'till'
-const SIDE: Readonly<Record<Role, Side>> = { chef: 'kitchen', sous: 'kitchen', server: 'floor', stock: 'stock', cashier: 'till', manager: 'till' }
+/** whose place who can stand in for: the kitchen's two each other's, the floor's two; the stock room and the till do without for the while (the floor rings up), (item 2029) and the odd jobs
+ * without a part-timer, as on a night with none. (He's nobody's to stand in for: he carries the food out with a server away, but there'd be none on the floor to seat them and ring them up) */
+type Side = 'kitchen' | 'floor' | 'stock' | 'till' | 'odd'
+const SIDE: Readonly<Record<Role, Side>> = { chef: 'kitchen', sous: 'kitchen', server: 'floor', part: 'odd', stock: 'stock', cashier: 'till', manager: 'till' }
 const NEEDS_COVER: ReadonlySet<Side> = new Set<Side>(['kitchen', 'floor'])
 /** not before the busiest of the night's over (22:00, rotaView's PEAK), but for the stock keeper, whom no customer waits for: from nine, back before the first of the others' (there's the
  * one way in and out: him coming in as a cook would go kept the cook 20 minutes); two hours at least of their work first, and an hour of it after; no more than so many out at once,
@@ -35,7 +36,7 @@ const FLOOR_SWAP = 45, BACK_LATE = 10
 function startsOf(h: On, on: readonly On[], hours: ReadonlyMap<string, Span>): number[] {
   const s = hours.get(h.id), len = s ? breakFor(s) : 0, side = SIDE[h.role], out: number[] = []
   const cover = on.flatMap((o) => { const c = o.id !== h.id && SIDE[o.role] === side ? hours.get(o.id) : undefined; return c ? [c] : [] })
-  const from = Math.max(side === 'stock' ? STOCK_FROM : BREAKS_FROM, (s?.[0] ?? 0) + WORKED_FIRST)
+  const from = Math.max(side === 'stock' || side === 'odd' ? STOCK_FROM : BREAKS_FROM, (s?.[0] ?? 0) + WORKED_FIRST)
   if (s && len) for (let t = from; t + len <= backBy(s); t += 5) if (!NEEDS_COVER.has(side) || cover.some((c) => c[0] <= t && c[1] >= t + len + BACK_LATE)) out.push(t)
   return out
 }
@@ -48,17 +49,23 @@ function startsOf(h: On, on: readonly On[], hours: ReadonlyMap<string, Span>): n
  * a server off together, twice over, and from half past ten till one there was one on the floor, four or five waiting for a seat and as many places dirty. The third server's put after the
  * third cook, whose night's the longer, and there was no time left for his with the two of them in the way of the shift's change at half past twelve: he'd gone at 23:30, the second cook
  * was back at 00:21 to go home at half past, and nobody sat down for an hour)
+ *
+ * (Item 2029) A part-timer's as the stock keeper's, from nine; with no time left that's nobody else's, at the same time as a cook's (the kitchen's two and the stock keeper's fill the night up
+ * till his last hour), never a server's or the other part-timer's: somebody's there to clear the places
  */
 export function breakPlan(on: readonly On[], hours: ReadonlyMap<string, Span>): Map<string, Span> {
-  const out = new Map<string, Span>()
+  const out = new Map<string, Span>(), cooks: Span[] = []
   const taken = on.flatMap((o): Span[] => { const s = hours.get(o.id); return SIDE[o.role] === 'floor' && s && s[0] > BREAKS_FROM ? [[s[0], s[0] + FLOOR_SWAP]] : [] })
   const due = on.flatMap((h, k) => { const s = hours.get(h.id), from = startsOf(h, on, hours); return s && from.length ? [{ id: h.id, k, from, last: from[from.length - 1], end: s[1], len: breakFor(s), side: SIDE[h.role] }] : [] })
     .sort((a, b) => a.last - b.last || b.end - a.end || Number(b.side === 'kitchen') - Number(a.side === 'kitchen') || a.k - b.k)
   for (const h of due) {
-    const t = h.from.find((x) => !taken.some((b) => over([x, x + h.len], b)))
+    const clear = (x: number, but?: readonly Span[]) => !taken.some((b) => !but?.includes(b) && over([x, x + h.len], b))
+    const t = h.from.find((x) => clear(x)) ?? (h.side === 'odd' ? h.from.find((x) => clear(x, cooks)) : undefined)
     if (t === undefined) continue
-    taken.push([t, t + h.len])
-    out.set(h.id, [t, t + h.len])
+    const its: Span = [t, t + h.len]
+    taken.push(its)
+    if (h.side === 'kitchen') cooks.push(its)
+    out.set(h.id, its)
   }
   return out
 }
@@ -139,7 +146,8 @@ export function breaksNow(book: BreakBook, on: readonly On[], hours: ReadonlyMap
     const others = on.filter((o) => o.id !== id)
     if (at(id) !== 'in' || book.out.size >= AWAY_MOST || others.some((o) => SIDE[o.role] === SIDE[who.role] && away(o)) || !covered(who, now + wind + len)) continue
     const last = from0 + (startsOf(who, on, hours).at(-1) ?? from) - wind
-    if (now < last + LAST_WAIT && others.some((o) => missed(o) && !(wind && at(o.id) === 'coming'))) continue
+    // (item 2029: a part-timer with one of the cooks out, as his time may be planned)
+    if (now < last + LAST_WAIT && others.some((o) => missed(o) && !(wind && at(o.id) === 'coming') && !(SIDE[who.role] === 'odd' && SIDE[o.role] === 'kitchen'))) continue
     book.had.add(id); book.out.set(id, { due: now, len }); changed = true
   }
   return changed

@@ -9,8 +9,9 @@ import { deliverySays } from '@/data/deliveryText'
 import type { Lang } from '@/data/i18n'
 import { costOf, goodsOf } from '@/game/money/economy'
 import {
-  carryIn, drinkGoods, drinkIn, goodsOfOrder, nextOf, noOrders, ordersText, overdue, place, readOrders, skippedTo, stageOf, withComing, type Goods, type Order, type Orders, type Stage, type Van,
+  boxesDown, carryIn, drinkGoods, drinkIn, goodsOfOrder, nextOf, noOrders, ordersText, overdue, place, readOrders, skippedTo, stageOf, withComing, type Goods, type Order, type Orders, type Signer, type Stage, type Van,
 } from '@/game/stock/deliveries'
+import { setDown, signFor } from '@/game/stock/doorStack'
 import { CASE_SIZE, caseCost, unitCost } from '@/game/stock/drinkStock'
 import { GARNISH_GOODS, SEASON_GOODS, supplyName } from '@/game/stock/supplies'
 import { supplyRow } from '@/game/stock/supplyTable'
@@ -30,8 +31,10 @@ export const ON_ORDER = keep(import.meta.hot, 'ON_ORDER', {
   orders: noOrders(), pace: {} as Pace, read: false, subs: new Set<() => void>(),
   /** a box's goods into the shop's stock (the app's: app/domains/supply); an order all in, for the log */
   stockIn: (goods: Goods) => { void goods }, came: (van: Van, goods: Goods) => { void van; void goods },
+  /** (item 1999) an order put down by the front door and signed for, by whom (its log line: app/domains/supply) */
+  signed: (() => {}) as (van: Van, n: number, who: Signer) => void,
   /** the last order in, for whoever's in to say a word about (`n` counts them) */
-  last: { n: 0, van: 'food' as Van, goods: {} as Goods },
+  last: { n: 0, van: 'food' as Van, goods: {} as Goods, signed: undefined as Signer | undefined },
   /** the last frame the van's place was drawn (ms): while it is, it's the driver who carries the boxes in; whose van's stood at the door there (an order's id; null: none's) */
   seenAt: -Infinity, atDoor: null as number | null,
   /** what's been thrown out since the stock was last looked over: gone, but not used (app/domains/supply) */
@@ -63,8 +66,8 @@ export function useStages() {
   const at = useSyncExternalStore(subscribe, () => ON_ORDER.atDoor)
   return (o: Order, now: number): Seen => {
     const s = stageOf(o, now)
-    if (performance.now() - ON_ORDER.seenAt > SEEN_MS) return s
-    return o.id === at || o.boxes.some((b) => b.in) ? 'door' : s === 'door' ? 'soon' : s
+    if (s === 'sign' || s === 'carry' || performance.now() - ON_ORDER.seenAt > SEEN_MS) return s
+    return o.id === at || boxesDown(o) > 0 ? 'door' : s === 'door' ? 'soon' : s
   }
 }
 /** a stock with what's coming in it: what more to order goes by it, and what there's room for */
@@ -73,6 +76,18 @@ export const withOrders = (stock: Goods) => (ON_ORDER.orders.list.length ? withC
 export const foodComing = () => ON_ORDER.orders.list.some((o) => o.van === 'food')
 /** the soonest any food is at the door (absolute minutes; null: none's coming) */
 export const foodDue = () => ON_ORDER.orders.list.find((o) => o.van === 'food')?.due ?? null
+/** where what's ordered of it has got to: on the road, due when; its time come, and nothing of it down yet; or put down by the front door, to be carried in (null: none's ordered) */
+export function foodWhere(now = minutesNow()): { due: number } | 'soon' | 'door' | null {
+  const due = foodDue()
+  if (due === null) return null
+  if (ON_ORDER.orders.list.some((o) => o.van === 'food' && o.boxes.some((b) => !b.in && b.door !== undefined))) return 'door'
+  return due <= now ? 'soon' : { due }
+}
+/** pressed to open with nothing in to sell, the food for it ordered: what's said of it (null: none's ordered) */
+export function foodWait(lang: Lang): string | null {
+  const at = foodWhere(), T = deliverySays(lang)
+  return at === null ? null : at === 'door' ? T.waitDoor : at === 'soon' ? T.waitSoon : T.wait(hhmm(at.due % 1440))
+}
 
 const PRICED = new Map([...DISHES.flatMap((d) => goodsOf(d)), ...SEASON_GOODS, ...GARNISH_GOODS].map((g) => [g.id, costOf(g)]))
 /** what one of a good's worth, for what each van's load came to */
@@ -117,10 +132,17 @@ export function boxIn(id: number, k: number) {
   if (o && !r.orders.list.some((x) => x.id === id)) allOf(o)
   tell()
 }
+/** (item 1999) an armful put down by the front door, at `at` there; and all of it signed for */
+const changedTo = (orders: Orders) => { if (orders === ON_ORDER.orders) return false; ON_ORDER.orders = orders; tell(); return true }
+export const downBy = (id: number, ks: readonly number[], at: number) => changedTo(setDown(ON_ORDER.orders, id, ks, at))
+export function signBy(id: number, who: Signer) {
+  const o = ON_ORDER.orders.list.find((x) => x.id === id)
+  if (changedTo(signFor(ON_ORDER.orders, id, who)) && o) ON_ORDER.signed(o.van, o.boxes.length, who)
+}
 /** an order all in: put down in the log, and for whoever's in to say so */
 function allOf(o: Order) {
   const goods = goodsOfOrder(o)
-  ON_ORDER.last = { n: ON_ORDER.last.n + 1, van: o.van, goods }
+  ON_ORDER.last = { n: ON_ORDER.last.n + 1, van: o.van, goods, signed: o.signed }
   ON_ORDER.came(o.van, goods)
 }
 function settled(r: { orders: Orders; goods: Record<string, number>; vans: Van[] }) {
@@ -131,10 +153,14 @@ function settled(r: { orders: Orders; goods: Record<string, number>; vans: Van[]
   for (const o of gone) allOf(o)
   tell()
 }
-/** a van that's been and gone with nobody there to see it, or stood far too long: its boxes in (once a second, the app's) */
-export const lookOver = () => settled(overdue(ON_ORDER.orders, minutesNow(), performance.now() - ON_ORDER.seenAt < SEEN_MS))
+/** a van that's been and gone with nobody there to see it, or stood far too long: its boxes in (once a second, the app's). (Item 1999) What's by the front door stays there while the shop's
+ * drawn anew: a page only just opened, its scene still loading, or the scene made again (a minute's grace) */
+export function lookOver() {
+  const now = performance.now(), gone = now - ON_ORDER.seenAt
+  settled(overdue(ON_ORDER.orders, minutesNow(), gone < SEEN_MS, ON_ORDER.seenAt < 0 ? now < LOAD_MS : gone < AGAIN_MS))
+}
 /** the van's place not drawn for so long: nobody's seeing to its boxes */
-const SEEN_MS = 4000
+const SEEN_MS = 4000, LOAD_MS = 180_000, AGAIN_MS = 60_000
 /** everything ordered brought in at once (dev and the tests) */
 export const allIn = () => settled(skippedTo(ON_ORDER.orders, Infinity))
 

@@ -16,11 +16,12 @@ import { useState, useRef } from 'react'
 import type { Talk } from '@/game/types'
 import { ALL_ITEMS } from '@/app/dishes'
 import { dayPrice, marketDay, pricesOn } from '@/game/money/market'
-import { getClock } from '@/ui/kit/clockStore'
+import { getClock, minutesNow } from '@/ui/kit/clockStore'
+import { hhmm } from '@/game/world/clock'
 import { SEASON_GOODS, GARNISH_GOODS } from '@/game/stock/supplies'
 import { tossSpoiled } from '@/game/stock/lots'
 import type { Restock } from '@/ui/panels/Menu'
-import { ON_ORDER, orderIn, withOrders } from '@/shops/grill/stock/onOrder'
+import { foodWhere, ON_ORDER, orderIn, withOrders } from '@/shops/grill/stock/onOrder'
 import { JUG } from '@/game/stock/jugStock'
 import { packsOf } from '@/game/stock/supplyTable'
 import { rackFits } from '@/game/stock/jugRack'
@@ -196,7 +197,9 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
         const room = MENU_MAX - entriesOf(d.id).length
         if (room <= 0) { reply = T.menuFull(MENU_MAX); break }
         const { up, who } = makeMenu(d, Math.min(intent.n, room))
-        reply = up.length ? T.menuMade(up.map((m) => m.name), who) : T.menuNone()
+        // (item 1999: what's short ordered already, on its way or by the front door: when it's in, not to order it)
+        const min = minutesNow(), at = foodWhere(min), day = (due: number) => (Math.floor(due / 1440) > Math.floor(min / 1440) ? tl(lang, '明天 ', '明日', 'tomorrow at ') : tl(lang, '', '', 'at '))
+        reply = up.length ? T.menuMade(up.map((m) => m.name), who) : at === null ? T.menuNone() : T.menuWaits(typeof at === 'string' ? at : { when: day(at.due) + hhmm(at.due % 1440) })
         break
       }
       case 'advise': {
