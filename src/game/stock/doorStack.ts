@@ -82,13 +82,14 @@ export function whoSigns(h: Hands, waited = 0): Asked | 'wait' | null {
 }
 /** with the doors not open yet and as many stacks as this left, the owner carries along with the stock keeper */
 export const TOGETHER = 2
-/** who carries them in just now (`left` stacks signed for and not in anyone's arms): the stock keeper; the owner while there's none in, or with him before the doors open (and for the last
- * one, if the stock keeper's at something else of his). None: they stay where they are till somebody can */
-export function whoCarries(h: Hands, left: number, open: boolean): Porter[] {
+/** who carries them in just now (`left` stacks signed for and spoken for by nobody, `going` in somebody's arms or about to be): the stock keeper; the owner while there's none in, or with him
+ * before the doors open (the last one too, the stock keeper in there with the one before it, or at something else of his: he doesn't walk in past it with his hands empty). None: they stay
+ * where they are till somebody can */
+export function whoCarries(h: Hands, left: number, open: boolean, going = 0): Porter[] {
   if (left <= 0) return []
   const owner = about(h.owner) && h.owner.free
   if (!about(h.stock)) return owner ? ['owner'] : []
-  return owner && !open && (left >= TOGETHER || !h.stock.free) ? ['stock', 'owner'] : ['stock']
+  return owner && !open && (left + going >= TOGETHER || !h.stock.free) ? ['stock', 'owner'] : ['stock']
 }
 /** a van come: whether it's put down by the door (there's someone in to carry it from there: before the doors open, the owner with something else in hand just now comes to it as he's done), or
  * its driver takes it all the way in himself as before (the manager to sign, or nobody) */

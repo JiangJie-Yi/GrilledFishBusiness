@@ -33,6 +33,8 @@ export const MEET = { driver: { x: 0.08, z: 5.38 }, signer: { x: 0.78, z: 5.36, 
 /** the ground right before the stacks (the floor's x and z, from and to): one at a time on it, the driver putting his down or one of the shop's own taking one up (from the counter's end on it's
  * his); and where the driver waits for it, a step off to his own side */
 export const BEFORE = { x: [-0.46, 0.88], z: [4.62, 5.2], driver: { x: -0.52, z: 4.98 } } as const
+/** ... and the way by that ground, at the road's edge, for the driver out from the till to his truck: past whoever's at the stacks, not through them; in again before the truck's side */
+export const ROUND = [[0.7, 5.33], [-0.55, 5.33], [-0.9, 5.02]] as const
 /** in the shop, a few steps in from the genkan: where the owner comes to it from his fire, and goes home from */
 export const IN_BY = { x: 1.03, z: 2.3, i: 7.5 } as const
 
@@ -50,8 +52,8 @@ export const DOOR = keep(import.meta.hot, 'DOOR_BOXES', {
   scene: null as DoorScene | null, cargo: null as Cargo | null,
   /** which of the drawn boxes each is, by its order and its place in it */
   slots: new Map<string, number>(),
-  /** the stacks somebody's on their way to, or has (doorStack's stackKey): whose, and whether it's off its pile, in their arms */
-  held: new Map<string, { by: string; who: Porter; up: boolean }>(),
+  /** the stacks somebody's on their way to, or has (doorStack's stackKey): whose, whether they're down to it by now, and whether it's off its pile, in their arms */
+  held: new Map<string, { by: string; who: Porter; at?: boolean; up: boolean }>(),
   floor: [] as Pile[],
   /** the stock keeper as his own frame last had him; whether the owner could leave what he's at for it, as guestbar/boxRound last had it */
   stock: { in: false, rest: false, free: false } as Hand, stockAt: -1e9,
@@ -60,6 +62,8 @@ export const DOOR = keep(import.meta.hot, 'DOOR_BOXES', {
   inside: '', insideAt: -1e9,
   /** (ms) and who's on the ground before the stacks (BEFORE); the owner about to come out past the bar's gate to them */
   stand: '', standAt: -1e9, comingAt: -1e9,
+  /** (ms) who's in the front doorway or on its steps, on their way out or in */
+  step: '', stepOut: false, stepAt: -1e9,
 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __door: DOOR })
 const FRESH = 500
@@ -75,9 +79,10 @@ export function handsNow(): Hands {
     stock: now - DOOR.stockAt < FRESH ? DOOR.stock : gone,
   }
 }
-/** ... and for putting their name to it: one with a stack in his arms, or on his way to one, isn't free to till that's put down (the owner's waited for, not the stock keeper called out past him) */
+/** ... and for putting their name to it: one with a stack in his arms, or down to one, isn't free to till that's put down (the owner's waited for, not the stock keeper called out past him); on
+ * his way out for one, his hands empty, he is: his name first, the driver not kept there till he's been in with it and out again */
 export function signersNow(): Hands {
-  const h = handsNow(), has = (who: Porter) => [...DOOR.held.values()].some((x) => x.who === who), carries = has('owner')
+  const h = handsNow(), has = (who: Porter) => [...DOOR.held.values()].some((x) => x.who === who && (x.up || x.at)), carries = has('owner')
   return { ...h, owner: { ...h.owner, free: h.owner.free && !carries }, stock: { ...h.stock, free: h.stock.free && !carries && !has('stock') } }
 }
 /** whether the ground before the stacks is `by`'s just now, or nobody's and so his from now on: asked again each frame he's on his way on to it, and while he's there */
@@ -87,6 +92,15 @@ export function standMine(by: string): boolean {
   DOOR.stand = by; DOOR.standAt = now
   return true
 }
+/** ... and the front doorway with its steps, for `by` to go through (`out`: from inside): one way at a time for those with boxes and the driver, the same way behind one another */
+export function stepMine(by: string, out: boolean): boolean {
+  const now = performance.now()
+  if (DOOR.step !== by && DOOR.stepOut !== out && now - DOOR.stepAt < 300) return false
+  DOOR.step = by; DOOR.stepOut = out; DOOR.stepAt = now
+  return true
+}
+/** on them (the floor's z): kept his while he's there */
+export const onStep = (z: number) => z > 2.5 && z < 4.75
 export const onStand = (x: number, z: number) => x > BEFORE.x[0] && x < BEFORE.x[1] && z > BEFORE.z[0] && z < BEFORE.z[1]
 /** the keys of the stacks spoken for; of those, the ones off their pile */
 export const heldKeys = () => new Set(DOOR.held.keys())

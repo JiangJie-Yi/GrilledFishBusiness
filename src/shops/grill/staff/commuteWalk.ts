@@ -13,12 +13,12 @@ import { getLights, pressLightSwitch } from '@/scene/render/lightsStore'
 import { LIGHTS_ON } from '@/data/commuteLines'
 import type { Lang } from '@/data/i18n'
 import { lightSwitchSound } from '@/shops/grill/sounds/restroomSound'
-import { doorGoers, faceBy, goBy, goOn, groundOf, offBy, offOf, waitsOutside, type Ground } from './goBy'
+import { alsoToDoor, byItsFirst, doorGoers, faceBy, goBy, goOn, groundOf, offBy, offOf, waitsOutside, type Ground } from './goBy'
 import { GATE_LINES, GATE_TURN, GATE_TURNS, gatesGo } from '@/game/staff/gateTurn'
 
 /** where everyone on their way is just now (the world), and which way they're going, by id (item 1393: `trip`, one of the staff's walk in or out;
- * not the owner's round of the lanterns; `port`, item 1999: one of them carrying in what's by the front door, at their work: come in long since; `way`, `at`: their way and how far along it they are, the world's, for those stood in it to stand aside) */
-export const COMMUTERS = new Map<string, { p: THREE.Vector3; go: THREE.Vector3; trip?: boolean; way?: THREE.Vector3[]; at?: number; dir?: 'in' | 'out'; port?: boolean; aside?: boolean }>()
+ * not the owner's round of the lanterns; `port`, item 1999: one of them carrying in what's by the front door, at their work: come in long since; `foot`: one of those, or a supplier's driver, how fast they're going just now (the world's); `way`, `at`: their way and how far along it they are, the world's, for those stood in it to stand aside) */
+export const COMMUTERS = new Map<string, { p: THREE.Vector3; go: THREE.Vector3; trip?: boolean; way?: THREE.Vector3[]; at?: number; dir?: 'in' | 'out'; port?: boolean; aside?: boolean; foot?: number }>()
 /** (item 1975) whether one of the staff has set off out, what they were at done: clocked off from then, their walk to the door no part of the day's work (a quarter of an hour of the game's
  * clock, and three quarters of it for the last of them as the whole shop goes out one after another at closing time) */
 export const goingHome = (id: string) => { const c = COMMUTERS.get(id); return !!c?.trip && c.dir === 'out' }
@@ -144,11 +144,22 @@ export const turnClear = (cur: number, want: number, shut: number, dt: number) =
 
 /** (item 1393) the last of them to set off in through the front door, and when; how near it (the world's) one's at it (shopState's staffAtDoor) */
 const LAST_IN = { tr: null as Trip | null, at: 0 }, DOOR_NEAR = 2.2
+/** (item 1999) how far one with a van's boxes, or its driver, has to go to the front door, on his way through it just now, or about the first of this way on from it (after doorGoers); Infinity: none */
+function boxesThere(g: Ground) {
+  let far = Infinity
+  for (const c of COMMUTERS.values()) {
+    if (c.foot === undefined) continue
+    if (c.way) far = Math.min(far, alsoToDoor(c.way, c.at ?? 0, c.foot))
+    if (far > DOOR_IN.first && byItsFirst(g, c.p.x, c.p.z, c.foot > 0.3 ? c.go : null, DOOR_IN.first, DOOR_IN.by)) far = DOOR_IN.first
+  }
+  return far
+}
 /** (item 1393) outside the front door, unseen: whether it's their turn to come in (passBy's doorFree), nobody in their way on from it */
 function mayComeIn(tr: Trip, ground: Ground, speed: number, dt: number) {
   const l = LAST_IN.tr, now = performance.now(), waited = tr.held ?? 0
   const before = l && l !== tr && !l.done && l.ground && COMMUTERS.has(l.id) && now - LAST_IN.at < 8000 ? l.d * l.ground.perM : Infinity
-  if (!doorFree(doorGoers(ground, inLine), before, waited)) return false
+  const goers = doorGoers(ground, inLine), boxes = boxesThere(ground)
+  if (!doorFree(goers, before, waited, boxes)) return false
   goBy(ground, 0, tr.len, speed * tr.pace, dt, inLine)
   if (waitsOutside(ground) && waited < DOOR_IN.most) return false
   LAST_IN.tr = tr; LAST_IN.at = now

@@ -45,7 +45,7 @@ import { FOOD_DRUM_LID, pourIn } from './foodDrum'
 import { SCRAPS, SCRAP_ROUND, GARNISH_MAT } from './service'
 import { DOOR } from './doorBoxes'
 import { standStaff } from './doorStand'
-import { carriedBy, endPort, newPort, portStep, portWanted, type PortTrip } from './porter'
+import { carriedBy, endPort, newPort, portAsHeComes, portSoon, portStep, portWanted, type PortTrip } from './porter'
 import { StockerLoad, STOCKER_LOAD, holdHands, inArms, loadDone, loadUp, putStep, stepIn, unload } from './stockerLoad'
 import { tick } from '@/scene/kit/speed'
 import { onWay } from './walking'
@@ -1855,7 +1855,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
           const how = comeInNow(who.id, minutesNow())
           // (item 1304: not in yet: none of his to meet in the stock room)
           if (how === 'wait') { o.visible = false; STORE_PASS.clear = STORE_PASS.stay = true; return }
-          if (how === 'walk') c.trip = makeTrip(who.id, 'in', wayFrom(home).reverse(), SHOP.open && !LATE_IN.has(who.id) ? delayOf(who.id, SHOP.day + 0.5) * 0.8 + 1.2 : 0.2, paceOf(who.id))
+          // (item 1999: a van's stacks stood by the door as he comes, the doors not open yet: one of them in with him)
+          const sc = DOOR.scene, w = how === 'walk' && storeWay ? sc?.way() : null, T = sc && w ? portAsHeComes(who.id, { p: sc.frame.worldToLocal(o.parent!.localToWorld(home.clone())).setY(0), i: w.lane + 1.5 }) : null
+          if (T) { port.current = T; c.arrived = true; clockIn(who.id, minutesNow()); o.visible = true }
+          else if (how === 'walk') c.trip = makeTrip(who.id, 'in', wayFrom(home).reverse(), SHOP.open && !LATE_IN.has(who.id) ? delayOf(who.id, SHOP.day + 0.5) * 0.8 + 1.2 : 0.2, paceOf(who.id))
           else { c.arrived = true; clockIn(who.id, minutesNow()); o.visible = true }
         }
         if (c.trip) {
@@ -2034,7 +2037,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         s.face = s.yaw
         if (g.current) g.current.userData.lean = 0
       }
-      if (wanted || aw.k > 0 || performance.now() < STORE_PASS.boss) s.check = 0
+      // (item 1999: nor with a van's stack by the front door for him, somebody else in the way of it just now)
+      if (wanted || aw.k > 0 || performance.now() < STORE_PASS.boss || (!SHOP.leaving && portSoon('stock'))) s.check = 0
       // (item 1814: asked for at the drinks' panel, sooner)
       const asked = fridges.map((f) => askedLeft(f.n))
       if (s.check > (asked.some((n) => n > 0) ? 0.25 : 1)) {

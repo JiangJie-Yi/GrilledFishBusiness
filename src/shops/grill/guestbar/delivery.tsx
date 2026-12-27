@@ -29,14 +29,14 @@ import { holdPacer } from '@/scene/render/FramePacer'
 import { AISLE, aisleCornerOf, askPantry, CARRIED, doorOf, doorOutOf, FIGURES, genkanY, handOver, seatsOf, setDrinkPanel, STORE_PASS, STORE_STATE, storeOf, TILL_STATE, type Counter } from '@/shops/grill/bar'
 import { bagRustle } from '@/shops/grill/sounds/restroomSound'
 import { backingBeep, boxDown, engineRunning, vanDoor, vanHorn } from '@/shops/grill/sounds/vanSound'
-import { inLine, turnToward } from '@/shops/grill/staff/commuteWalk'
-import { comingAlong, floorAt } from '@/shops/grill/staff/goBy'
+import { turnToward } from '@/shops/grill/staff/commuteWalk'
+import { floorAt } from '@/shops/grill/staff/goBy'
 import { boxIn, downBy, goodsSaid, ON_ORDER, signBy, vanAt } from '@/shops/grill/stock/onOrder'
 import { managerSat } from '@/shops/grill/till/paying'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { measureWall, type WallKeep } from './aisle'
-import { holdAt, newWalk, offHisFeet, stoodAt, walkedAll, walkOn, type Walk } from './courierWalk'
-import { BEFORE, carryPose, COL, COL_YAW, colX, DOOR, drawDoor, dropFloor, footOf, gripAt, handsNow, keepFloor, layStack, MEET, onStand, PILED, signersNow, slotsFor, stacksNow, standMine, TO_SHOP, type DoorScene, type Pose, type Way } from './doorBoxes'
+import { comersIn, comingOut, holdAt, newWalk, offHisFeet, stoodAt, walkedAll, walkOn, type Walk } from './courierWalk'
+import { BEFORE, carryPose, COL, COL_YAW, colX, DOOR, drawDoor, dropFloor, footOf, gripAt, handsNow, keepFloor, layStack, MEET, onStand, onStep, PILED, ROUND, signersNow, slotsFor, stacksNow, standMine, stepMine, TO_SHOP, type DoorScene, type Pose, type Way } from './doorBoxes'
 import { drawTarp, LAYS, layTarp, makeTarp, TARP, WET } from './doorTarp'
 import { RAIN_NOW } from './shopFront'
 import { standStaff } from './doorStand'
@@ -334,13 +334,13 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
   const toDoor = (v: Visit, w: Way, lot: number): Walk => newWalk([newBy(v, truckPlace(lot)[0], REAR.stand), ...w.pts.slice(0, w.front + 1).map((p) => p.clone()), new THREE.Vector3(colX(v.places![lot]), 0, COL.stand)], HIS.out,
     [holdAt(w.front + 1, WAITS.stand, () => !standMine(courierId(v.van)))], null)
   // (from where it was signed for, out on the road's edge: in again before his truck's side)
-  const fromDoor = (v: Visit, w: Way, across: number): Walk => newWalk([v.at.clone(), ...(v.at.z > BEFORE.z[1] ? [new THREE.Vector3(-0.9, 0, 5.02)] : []), w.pts[1].clone(), w.pts[0].clone(), newBy(v, across, REAR.stand)], HIS.back, [], null)
-  /** out from the till by the front door, along the way as far as its place `last`, and to `to` */
-  const fromTill = (v: Visit, w: Way, last: number, to: THREE.Vector3): Walk => newWalk([v.at.clone(), ...w.pts.slice(last, w.door + 2).reverse().map((p) => p.clone()), to], HIS.empty,
-    [holdAt(1, WAITS.door, (t) => DOOR_ASK.waits(true, t))], [2, 2 + w.door - w.far])
+  const fromDoor = (v: Visit, w: Way, across: number): Walk => newWalk([v.at.clone(), ...(v.at.z > BEFORE.z[1] ? [new THREE.Vector3(ROUND[2][0], 0, ROUND[2][1])] : []), w.pts[1].clone(), w.pts[0].clone(), newBy(v, across, REAR.stand)], HIS.back, [], null)
+  /** out from the till by the front door and down the steps, round by the road's edge from there: to `to`, the first `round` of its points on the way */
+  const fromTill = (v: Visit, w: Way, round: number, ...to: THREE.Vector3[]): Walk => newWalk([v.at.clone(), ...w.pts.slice(w.far - 1, w.door + 2).reverse().map((p) => p.clone()), ...ROUND.slice(0, round).map(([x, z]) => new THREE.Vector3(x, 0, z)), ...to], HIS.empty,
+    [holdAt(0, WAITS.door, (t) => DOOR_ASK.waits(true, t) || comersIn(DOOR.scene!.frame) || !stepMine(courierId(v.van), true))], [2, 2 + w.door - w.far])
   /** over to whoever signs: before the stacks (from the till, should it be another after all), or in to the till */
-  const toSigner = (v: Visit, w: Way): Walk => (!v.till ? (v.at.z < w.pts[w.door].z ? fromTill(v, w, w.far - 1, new THREE.Vector3(MEET.driver.x, 0, MEET.driver.z)) : newWalk([v.at.clone(), new THREE.Vector3(MEET.driver.x, 0, MEET.driver.z)], HIS.near, [], null))
-    : newWalk([v.at.clone(), ...w.pts.slice(w.far - 1, w.door + 2).map((p) => p.clone()), new THREE.Vector3(MEET.till.x, 0, MEET.till.z)], HIS.near, [holdAt(1, WAITS.door, (t) => DOOR_ASK.waits(false, t))], [2, 2 + w.door - w.far]))
+  const toSigner = (v: Visit, w: Way): Walk => (!v.till ? (v.at.z < w.pts[w.door].z ? fromTill(v, w, 1, new THREE.Vector3(MEET.driver.x, 0, MEET.driver.z)) : newWalk([v.at.clone(), new THREE.Vector3(MEET.driver.x, 0, MEET.driver.z)], HIS.near, [], null))
+    : newWalk([v.at.clone(), ...w.pts.slice(w.far - 1, w.door + 2).map((p) => p.clone()), new THREE.Vector3(MEET.till.x, 0, MEET.till.z)], HIS.near, [holdAt(0, WAITS.door, (t) => DOOR_ASK.waits(false, t) || !stepMine(courierId(v.van), false))], [2, 2 + w.door - w.far]))
   /** whoever's to sign asked to, a little before he has the last of it down: they're there as he turns to them */
   const ask = (v: Visit, now: number) => {
     if (SIGNING.ask?.id === v.id) return
@@ -361,11 +361,6 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
   }
   const inward = (v: Visit, w: Way, lot: number): Walk => newWalk([newBy(v, truckPlace(lot)[0], REAR.stand), ...w.pts.map((p) => p.clone()), w.stands[v.spot].clone()], HIS.loaded,
     [holdAt(w.front + 1, WAITS.stand, (t) => DOOR_ASK.waits(false, t) || !standMine(courierId(v.van))), holdAt(w.lane + 1, WAITS.lane, () => !laneFree())], [w.far + 1, w.door + 1])
-  /** whether anyone's coming out along the first aisle */
-  const comingOut = (w: Way, fl: THREE.Object3D) => {
-    const a = fl.localToWorld(P.copy(w.pts[w.cut])), b = fl.localToWorld(BY.copy(w.pts[w.lane - 3]))
-    return comingAlong(a.x, a.z, b.x, b.z, 0.8, inLine)
-  }
   /** and someone is, as he comes to it with boxes in his arms: in by the counter's end till they're by, and on from there */
   const letBy = (v: Visit, w: Way, fl: THREE.Object3D): Walk => newWalk([v.at.clone(), new THREE.Vector3(LET_BY.x, 0, LET_BY.z), ...w.pts.slice(w.cut + 1).map((p) => p.clone()), w.stands[v.spot].clone()], HIS.loaded,
     [holdAt(1, WAITS.aisle, () => comingOut(w, fl)), holdAt(w.lane - w.cut + 1, WAITS.lane, () => !laneFree())])
@@ -398,6 +393,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     if (q.door) {
       const a = q.at[q.door[0]], b = q.at[q.door[1]]
       if (q.v > 0.05 && q.d > a - 1.1 && q.d < b + 1.1) ON_WAY.door = now
+      if (q.v > 0.05 && onStep(v.at.z)) stepMine(courierId(v.van), q.way[0].z < q.way[q.way.length - 1].z)
       if (o) { if (q.d > a - 0.9 && q.d < b + 0.1) DOOR_BOUND.add(o); else DOOR_BOUND.delete(o) }
       if (carrying && !v.said && q.d > b - 0.3) { v.said = true; say(v, courierSays(v.van, langNow()).hello(minutesNow() % 1440)) }
     }
@@ -517,7 +513,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
       }
       case 'meet': if (walk(0.3, v.till ? TILL_YAW : Math.PI / 2)) next(v, 'ask'); break
       case 'ask': {
-        const place = v.till ? MEET.till : MEET.driver, a = SIGNING.ask?.id === v.id ? SIGNING.ask : null, off = () => next(v, 'home', v.till ? fromTill(v, w, 0, newBy(v, 0, REAR.stand)) : fromDoor(v, w, 0))
+        const place = v.till ? MEET.till : MEET.driver, a = SIGNING.ask?.id === v.id ? SIGNING.ask : null, off = () => next(v, 'home', v.till ? fromTill(v, w, ROUND.length, w.pts[1].clone(), w.pts[0].clone(), newBy(v, 0, REAR.stand)) : fromDoor(v, w, 0))
         stand(P.set(place.x, 0, place.z), v.till ? TILL_YAW : Math.PI / 2)
         if (v.done.has('left')) { if (v.t > v.waited) off(); break }
         if (!a) {

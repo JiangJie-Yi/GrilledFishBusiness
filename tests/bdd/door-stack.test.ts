@@ -88,6 +88,7 @@ feature('貨送到門口（第 1999 項）', () => {
   scenario('誰搬進儲藏室：倉儲；他不在就老闆搬；掌櫃顧著收銀台，不搬', ({ then, and }) => {
     then('倉儲在班就是他', () => { expect(whoCarries(about({}, { free: false }, {}), 3, true)).toEqual(['stock']); expect(whoCarries(about({}, {}, {}), 3, true)).toEqual(['stock']) })
     and('還沒開店、還有好幾疊，老闆一起搬；剩一疊就倉儲自己來', () => { expect(whoCarries(about(null, {}, {}), TOGETHER, false)).toEqual(['stock', 'owner']); expect(whoCarries(about(null, {}, {}), TOGETHER - 1, false)).toEqual(['stock']) })
+    and('還沒開店，倉儲正抱著前一疊進去：老闆在門口簽完最後一疊，順手抱進去，不空著手走過去', () => { expect(whoCarries(about(null, {}, {}), 1, false, 1)).toEqual(['stock', 'owner']); expect(whoCarries(about(null, {}, {}), 1, true, 1)).toEqual(['stock']) })
     and('還沒開店，倉儲手上有別的事：剩一疊老闆也去搬', () => { expect(whoCarries(about(null, {}, { free: false }), 1, false)).toEqual(['stock', 'owner']) })
     and('倉儲沒來、去休息，老闆搬；他來了就換他接著搬', () => {
       expect(whoCarries(about(null, {}, null), 4, false)).toEqual(['owner'])
