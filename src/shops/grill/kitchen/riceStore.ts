@@ -198,8 +198,8 @@ export function eachBag(f: (b: Bag) => void) {
   if (arms && !front.includes(arms)) f(arms)
 }
 export const bagBy = (id: number): Bag | null => { let at: Bag | null = null; eachBag((b) => { if (b.id === id) at = b }); return at }
-/** what's in one, in portions */
-export const bagHas = (b: Bag) => tidy(b.full * sackHolds(b.kind))
+/** what's in one, in portions (going down as it runs out of the one that's being poured) */
+export const bagHas = (b: Bag) => tidy(b.full * sackHolds(b.kind) - (RICE_BIN.pouring && b === RICE_BIN.arms ? RICE_BIN.ran * RICE_BIN.amount : 0))
 
 /**
  * (item 2021, 「通過觸發來打開米袋」) One of those lying there opened, `by` whom ('': the player's click): its seam pulled off, stood at the front, its neck rolled down (dining/riceSacks plays

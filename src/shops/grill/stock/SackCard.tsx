@@ -6,7 +6,7 @@ import { tl, type Lang } from '@/data/i18n'
 import { BITE_NAMES, BITES, RICE_GRAMS, RICE_KINDS } from '@/data/rice'
 import { riceBestFor, SACK_HINTS, sackCardUi } from '@/data/riceText'
 import { poursAt } from '@/game/kitchen/riceBin'
-import { gramCostOf, hundredCost, riceSaid } from '@/game/kitchen/riceKinds'
+import { gramCostOf, hundredCost, riceSaid, sackHolds } from '@/game/kitchen/riceKinds'
 import { keep } from '@/game/system/hotKeep'
 import { Glyph } from '@/ui/art/GameIcons'
 import { RiceSackArt } from '@/ui/art/RiceSackArt'
@@ -47,7 +47,7 @@ function Card({ lang, bag, onClose }: { lang: Lang; bag: Bag; onClose: () => voi
           <RiceSackArt id={bag.kind} open />
           <div><FitLine className="sack-about" min={11}>{r.about[lang]}</FitLine><ul>{BITES.map((b) => <Scale key={b} name={BITE_NAMES[b][lang]} n={r.bite[b]} />)}</ul></div>
         </div>
-        <span className="sack-left" aria-hidden="true"><i style={{ width: `${(bag.full * 100).toFixed(1)}%` }} /></span>
+        <span className="sack-left" aria-hidden="true"><i style={{ width: `${((bagHas(bag) / sackHolds(bag.kind)) * 100).toFixed(1)}%` }} /></span>
         <div className="sack-figures">
           <Figure label={ui.left} value={riceSaid(bagHas(bag))} sub={ui.of(r.kg)} />
           <Figure label={ui.bowl(RICE_GRAMS.Rice)} value={moneyFine(gramCostOf(bag.kind) * RICE_GRAMS.Rice)} sub={`100 g ${moneyFine(hundredCost(bag.kind))}`} />

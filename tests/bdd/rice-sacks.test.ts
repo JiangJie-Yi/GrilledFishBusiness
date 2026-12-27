@@ -10,7 +10,7 @@ import { ONIGIRI_TRAY, RICE, SUPPLIES } from '@/shops/grill/bar'
 import { heightOn, lowOf, riceDown, SACK } from '@/shops/grill/dining/riceSackShape'
 import { ballInCase, ballsFromCase, dishUp, riceDoes, riceWord } from '@/shops/grill/kitchen/riceServed'
 import {
-  binMix, claimsSack, leavesBin, nextBag, opensSack, potIn, potOn, measured, pourRuns, RICE_BIN, riceInBin, riceNow, riceTick, riceWhere, sackBusy, sackDown, sackIn, sacksIn, sackToOpen, setUsual, sackNext, slidesSack, takesBin, takesSack,
+  bagHas, binMix, claimsSack, leavesBin, nextBag, opensSack, potIn, potOn, measured, pourRuns, RICE_BIN, riceInBin, riceNow, riceTick, riceWhere, sackBusy, sackDown, sackIn, sacksIn, sackToOpen, setUsual, sackNext, slidesSack, takesBin, takesSack,
 } from '@/shops/grill/kitchen/riceStore'
 
 const at = (day: number, h: number, m = 0) => day * 1440 + h * 60 + m
@@ -95,9 +95,9 @@ feature('草蓆上的每一袋（第 2021 項）', () => {
   scenario('正在倒的那兩秒，貨架上的數字加起來還是一樣多', ({ given, when, then }) => {
     given('桶裡剩 20 份，開著一袋 10 公斤的絹光，後面一袋日之光', () => { begin(['kinukyo', 'hino'], 20); opensSack(RICE_BIN.pile[0]); riceTick(0.016) })
     when('抱起來開始倒', (w) => { w.b = nextBag(); RICE_BIN.arms = w.b; w.b.at = 'arms'; pourRuns() })
-    then('倒到一半，開著的少多少，桶裡就多多少', () => {
+    then('倒到一半，開著的少多少，桶裡就多多少；那一袋的小卡也是同一個數字', (w) => {
       let last = riceWhere().bin
-      for (const ran of [0.2, 0.5, 0.8, 1]) { RICE_BIN.ran = ran; const at = riceWhere(); expect(at.sewn + at.open + at.bin).toBeCloseTo(shop.stock, 6); expect(at.bin).toBeGreaterThan(last); last = at.bin }
+      for (const ran of [0.2, 0.5, 0.8, 1]) { RICE_BIN.ran = ran; const at = riceWhere(); expect(at.sewn + at.open + at.bin).toBeCloseTo(shop.stock, 6); expect(at.bin).toBeGreaterThan(last); expect(bagHas(w.b)).toBeCloseTo(at.open, 6); last = at.bin }
       sackIn(); sackDown(); const at = riceWhere(); expect(at.sewn + at.open + at.bin).toBeCloseTo(shop.stock, 6); expect(at.bin).toBeCloseTo(last, 6)
     })
   })
