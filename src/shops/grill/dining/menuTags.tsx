@@ -127,8 +127,10 @@ function paintTags(g: CanvasRenderingContext2D, rows: TagRow[]) {
       : r.name.indexOf('焼き') > 1 ? [...r.name.slice(0, r.name.indexOf('焼き'))].length : Math.ceil(chars.length / 2)
     const cols = at >= chars.length ? [chars] : [chars.slice(0, at), chars.slice(at)]
     const most = Math.max(...cols.map((c) => c.length))
-    const size = Math.min(cols.length > 1 ? 24 : 40, Math.floor(150 / Math.max(1, most)))
-    const ps = Math.min(22, Math.floor(70 / Math.max(1, price.length)))
+    // (item 2024: a long price, the lobster's 四千一百五十八, no smaller than the others' are: the name over it that much shorter)
+    const foot = Math.max(70, 14 * price.length)
+    const size = Math.min(cols.length > 1 ? 24 : 40, Math.floor((220 - foot) / Math.max(1, most)))
+    const ps = Math.min(22, Math.floor(foot / Math.max(1, price.length)))
     g.fillStyle = '#1b120a'
     g.textAlign = 'center'
     g.textBaseline = 'middle'
