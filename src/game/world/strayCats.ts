@@ -36,6 +36,8 @@ export const CAT_COATS: readonly CatCoat[] = ['chatora', 'kijitora', 'mike', 'ha
  * where it stands glaring after the one it's chased off: game/world/catFight; item 1367: 'perch', up on the dumpster's lids (its x where it
  * sits up there), 'play', a leaf played with (its x where it's done: it begins catPlay's PLAY_RUN short of it), 'roll', a roll in the dust) */
 export type CatStopKind = 'sniff' | 'sit' | 'groom' | 'look' | 'beg' | 'fight' | 'glare' | 'perch' | 'play' | 'roll'
+  // (item 2010, at home in the yard behind (game/world/catHome): asleep on the flat cardboard, sat looking out (on the low wall, under the roof), in the food drum, shut in the carton)
+  | 'nap' | 'watch' | 'rummage' | 'den'
 
 /**
  * The street before the shop as a cat walks it (the floor's frame: x along the front, toward the door; z out to the street): the line along
@@ -78,7 +80,9 @@ export function catGap(minute: number, rnd: () => number) {
  * (item 1367) sat up on the dumpster's lids (the leaps up and down besides), its play with a leaf (catPlay's beats), its roll (its wriggle
  * on its back the most of it: catPlay's rollAt) */
 export const STOP_SECS: Record<CatStopKind, [number, number]> = { sniff: [3, 6], sit: [6, 10], groom: [6, 10], look: [1.5, 3], beg: [BEG_WAIT, BEG_WAIT],
-  fight: [0, 0], glare: [0, 0], perch: [10, 18], play: [PLAY_S, PLAY_S], roll: [6, 8] }
+  fight: [0, 0], glare: [0, 0], perch: [10, 18], play: [PLAY_S, PLAY_S], roll: [6, 8],
+  // (item 2010: at home, each place's own: catHome's HOME_SECS, its rummage's beats)
+  nap: [35, 95], watch: [14, 36], rummage: [0, 0], den: [0, 0] }
 export const DOOR_CLEAR = 0.38
 /** (item 1367) of the visits that'd sniff at the dumpster, how many jump up onto its lids instead; of the ones stopping a third time (a
  * groom or a look round, before), how many play or roll instead (the draw's shares: groom, look, play, the rest roll), and of each, how
