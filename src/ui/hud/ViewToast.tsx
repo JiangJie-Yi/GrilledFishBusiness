@@ -21,9 +21,13 @@ export const ViewToast = memo(function ViewToast({ view, lang, quiet, said, said
     was.current = view; wasK.current = saidK
     if (quiet) return
     setShown({ id: view, k: Date.now(), from, said: told ? said : null })
-    const t = window.setTimeout(() => setShown(null), told ? SAID_MS : SHOW_MS)
-    return () => window.clearTimeout(t)
   }, [view, quiet, said, saidK])
+  // (its time its own: the language changed, or the developer mode begun, with it up doesn't leave it there)
+  useEffect(() => {
+    if (!shown) return
+    const t = window.setTimeout(() => setShown(null), shown.said === null ? SHOW_MS : SAID_MS)
+    return () => window.clearTimeout(t)
+  }, [shown])
   if (!shown) return null
   const i = indexOf(shown.id)
   if (i < 0) return null
