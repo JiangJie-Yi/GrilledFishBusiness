@@ -28,8 +28,17 @@ const two = (n: number) => String(n).padStart(2, '0')
 const hm = (at: number) => { const m = ((at % 1440) + 1440) % 1440; return `${two(Math.floor(m / 60))}:${two(m % 60)}` }
 const hrs = (min: number) => (min / 60).toFixed(1)
 
-const Bar = ({ label, v, cls }: { label: string; v: number; cls?: string }) => (
-  <span className={`sheet-bar${cls ? ` ${cls}` : ''}`}><span>{label}</span><i><b style={{ width: `${v}%` }} /></i><em>{v}</em></span>
+/**
+ * (item 2001, the owner's 「這邊介面要優化，且要layout好畫面」: `shots/2001/owner.png`, seven bars run together in two columns, no two of them beginning in line, the bond's word alone in the last
+ * place) How they are and what they can do, apart: what changes from day to day a line each, its name, its bar, its number and it in a word, the four in line down the two; and
+ * what they were taken on for five alike in a row, as their seven days are over them: its number to be read, its bar to be measured against the next one's
+ */
+const State = ({ label, v, word, cls }: { label: string; v: number; word: string; cls: string }) => (
+  <span className={cls}><span>{label}</span><i><b style={{ width: `${v}%` }} /></i><em>{v}</em><small>{word}</small></span>
+)
+/** red from 80, grey under 60, as on the applicants' cards (Office's Stat); their charm never low, as there */
+const Skill = ({ label, v, charm }: { label: string; v: number; charm?: boolean }) => (
+  <li className={v >= 80 ? 'is-high' : v < 60 && !charm ? 'is-low' : ''}><small>{label}</small><b>{v}</b><i><s style={{ width: `${v}%` }} /></i></li>
 )
 
 export function StaffSheet({ lang, of }: { lang: Lang; of: SheetOf }) {
@@ -88,14 +97,20 @@ export function StaffSheet({ lang, of }: { lang: Lang; of: SheetOf }) {
         </ul>
       ) : <p className="sheet-none">{t('還沒有紀錄', 'まだ記録がない', 'No record yet')}</p>}
       <div className="sheet-how">
-        <Bar label={t('精神', '元気', 'Spirit')} v={of.spirit} cls={of.worn ? 'is-worn' : of.spirit < 50 ? 'is-low' : 'is-spirit'} />
-        {of.bond !== undefined && <Bar label={t('好感', '好感度', 'Bond')} v={of.bond} cls="is-bond" />}
-        {of.stats && <><Bar label={t('手藝', '腕', 'Skill')} v={of.stats.skill} /><Bar label={t('速度', '速さ', 'Speed')} v={of.stats.speed} /><Bar label={t('體力', '体力', 'Stamina')} v={of.stats.stamina} />
-          {/* (item 1914: how they stand up to a busy night) */}
-          <Bar label="EQ" v={of.stats.nerve} />
-          {/* (item 1945: how winning they are) */}
-          <Bar label={CHARM_WORD[lang]} v={of.stats.charm} /></>}
-        {of.stage && <span className="sheet-stage"><Glyph id="heart" size={11} className="is-lead" />{of.stage}</span>}
+        <h5><Glyph id="person" size={12} className="is-lead" />{t('現在的狀態', '今の様子', 'How they are')}</h5>
+        <div className="sheet-state">
+          <State label={t('精神', '元気', 'Spirit')} v={of.spirit} cls={of.worn ? 'is-worn' : of.spirit < 50 ? 'is-low' : 'is-spirit'}
+            word={of.worn ? t('疲勞', '疲労', 'Worn out') : of.spirit < 50 ? t('有點累', '疲れ気味', 'Flagging') : of.spirit < 80 ? t('還好', 'まずまず', 'Fine') : t('飽滿', '絶好調', 'Fresh')} />
+          {of.bond !== undefined && <State label={t('好感', '好感度', 'Bond')} v={of.bond} cls="is-bond" word={of.stage ?? ''} />}
+        </div>
+        {of.stats && (<>
+          <h5><Glyph id="star" size={12} className="is-lead" />{t('本事', '腕前', 'What they can do')}</h5>
+          <ul className="sheet-skills">
+            <Skill label={t('手藝', '腕', 'Skill')} v={of.stats.skill} /><Skill label={t('速度', '速さ', 'Speed')} v={of.stats.speed} /><Skill label={t('體力', '体力', 'Stamina')} v={of.stats.stamina} />
+            {/* (items 1914, 1945: how they stand up to a busy night; how winning they are) */}
+            <Skill label="EQ" v={of.stats.nerve} /><Skill label={CHARM_WORD[lang]} v={of.stats.charm} charm />
+          </ul>
+        </>)}
       </div>
     </div>
   )

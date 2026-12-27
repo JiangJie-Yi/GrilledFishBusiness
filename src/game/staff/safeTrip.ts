@@ -64,6 +64,26 @@ export function doorOf(b: SafeNow): number {
     default: return 0
   }
 }
+/** (item 2013) the lever's turn, 0 hanging as it's locked, 1 turned over: thrown before the door's drawn, back as it's shut to */
+export function leverOf(b: SafeNow): number {
+  switch (b.phase) {
+    case 'open': return easeIO(b.k / 0.2)
+    case 'put': return 1
+    case 'shut': return b.k < 0.8 ? 1 : 1 - easeIO((b.k - 0.8) / 0.2)
+    default: return 0
+  }
+}
+/** (item 2013, the owner's 「保險箱要做的跟藏寶箱一樣」) opened by a click to look into: `t` s since (counted back down as it's shut again), its dial turned
+ * to its number (turns), its lever thrown (0 to 1), its door swung out (0 to 1, a little past and back); what's in it is shown once it's `LOOK_S` */
+export const LOOK_S = 1.25
+export function lookAt(t: number): { dial: number; lever: number; door: number } {
+  const k = Math.min(1, Math.max(0, t / LOOK_S))
+  return {
+    dial: k < 0.24 ? easeIO(k / 0.24) : 1 - 0.55 * easeIO((k - 0.24) / 0.18),
+    lever: easeIO((k - 0.42) / 0.14),
+    door: k < 0.56 ? 0 : overshoot((k - 0.56) / 0.44, 0.05),
+  }
+}
 /** the dial's turn (turns, + to the right): to its number right a turn and a quarter, back left three quarters, right again to a stop (each
  * slowing onto its number); spun off it once round as it's locked */
 export function dialOf(b: SafeNow): number {

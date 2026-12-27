@@ -80,6 +80,37 @@
   white-space: nowrap;
   cursor: help;
 }
+/* (item 2007) what they are to the owner, right after their name (ui/art/MateTag), on the office's cards, their own and the relations chart's: a lozenge in deep rose, no other mark that shape or as
+   deep; and by their face on the strip of them all, its picture alone */
+.mate-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 8px 0 6px;
+  border-radius: 999px;
+  background: #b02a4c;
+  color: #fff6f3;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.7;
+  white-space: nowrap;
+  cursor: help;
+}
+.mate-tag.is-married { background: #7e1a38; }
+.ofc-seat-mate {
+  position: absolute;
+  bottom: -4px;
+  left: -5px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid #3b2a20;
+  border-radius: 50%;
+  background: #b02a4c;
+  color: #fff6f3;
+}
 /* (and in the bars: whom it draws, a word; greyed for a job the customers never see) */
 .ofc-stat.is-charm { cursor: help; }
 .ofc-stat.is-charm b { background: #cf6a8f; }
