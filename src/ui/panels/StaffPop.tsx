@@ -31,7 +31,7 @@ export type StaffPopAt = { id: string; x: number; y: number; sheet?: boolean
 /** (item 1860) whose card it is: their name, their picture, their job and shift in a line, and what their sheet shows; (item 1969) what they're like (none: the owner, that's you) */
 export type StaffPopWho = { id: string; name: string; look: Look; role: Role | 'owner'; about: string; sheet: SheetOf; w?: Natured & { role: Role } }
 /** how wide the card is with the sheet out, and the room left for it down the screen */
-const SHEET_W = 336, SHEET_H = 560
+const SHEET_W = 336, SHEET_H = 630
 export type AfterButton = { id: string; label: string; hint: string; why: string | null }
 /** (item 1610) after work's things, each its picture before its word: thanks a heart, a beer two glasses, shogi a piece, the ball game a ball,
  * tea a cup, a late bite a bowl, home town a house */

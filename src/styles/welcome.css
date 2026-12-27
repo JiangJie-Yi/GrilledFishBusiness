@@ -439,7 +439,9 @@
 .staff-pop-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: #6a4a2a; white-space: nowrap; }
 .staff-pop-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .staff-pop-acts { display: flex; gap: 6px; }
+/* (item 2001: sharing the card's whole width between them, two of them or three) */
 .staff-pop-acts > button {
+  flex: 1 1 auto;
   padding: 6px 12px;
   border: 0;
   border-radius: 8px;
@@ -510,16 +512,27 @@
 .sheet-att .is-none { background: rgb(196 68 47 / 0.14); color: #a5331f; }
 .sheet-att button:hover { border-color: rgb(90 61 40 / 0.4); }
 .sheet-att button[aria-pressed='true'] { border-color: currentcolor; }
-.sheet-how { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; padding-top: 7px; border-top: 1px dashed rgb(90 61 40 / 0.3); }
-.sheet-bar { display: grid; grid-template-columns: auto 1fr 20px; align-items: center; gap: 6px; font-size: 12px; }
-.sheet-bar i { height: 5px; border-radius: 3px; background: rgb(90 61 40 / 0.16); overflow: hidden; }
-.sheet-bar b { display: block; height: 100%; background: #b08a4e; }
-.sheet-bar.is-spirit b { background: #5fa040; }
-.sheet-bar.is-low b { background: #d49a2a; }
-.sheet-bar.is-worn b { background: #c4442f; }
-.sheet-bar.is-bond b { background: #d0607a; }
-.sheet-bar em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
-.sheet-stage { display: inline-flex; align-items: center; gap: 4px; color: #b0405c; font-size: 12px; }
+/* (item 2001) how they are: the two a line each, name, bar, number and word in the same four columns; what they can do: five alike in a row, on the ground their days are on */
+.sheet-how { display: grid; gap: 6px; padding-top: 8px; border-top: 1px dashed rgb(90 61 40 / 0.3); }
+.sheet-state { display: grid; grid-template-columns: auto 1fr auto auto; gap: 5px 9px; margin-bottom: 3px; }
+.sheet-state > span { --st: #5fa040; --st-ink: #3d7426; display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; line-height: 1.2; }
+.sheet-state > .is-low { --st: #d49a2a; --st-ink: #875c0a; }
+.sheet-state > .is-worn { --st: #c4442f; --st-ink: #a5331f; }
+.sheet-state > .is-bond { --st: #d0607a; --st-ink: #a83a56; }
+.sheet-state i, .sheet-skills i { height: 6px; border-radius: 3px; background: rgb(90 61 40 / 0.16); overflow: hidden; }
+.sheet-state i b { display: block; height: 100%; background: var(--st); }
+.sheet-state em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.sheet-state small { color: var(--st-ink); }
+.sheet-skills { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; padding: 0; list-style: none; }
+.sheet-skills li { --sk: #b08a4e; display: grid; justify-items: center; gap: 2px; padding: 4px 7px 7px; border-radius: 6px; background: rgb(90 61 40 / 0.08); }
+.sheet-skills li.is-high { --sk: #c4442f; }
+.sheet-skills li.is-low { --sk: #a9a093; }
+.sheet-skills small { font-size: 11px; }
+.sheet-skills b { font-size: 16px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sheet-skills .is-high b { color: #a8351f; }
+.sheet-skills .is-low b { color: #7a6c5e; }
+.sheet-skills i { width: 100%; height: 5px; margin-top: 2px; }
+.sheet-skills s { display: block; height: 100%; background: var(--sk); }
 
 .g3-label .mood-face {
   width: 22px;
