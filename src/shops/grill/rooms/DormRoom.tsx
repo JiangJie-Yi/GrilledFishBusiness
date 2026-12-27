@@ -603,9 +603,11 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
   const [zzUp, setZzUp] = useState(false)
   // (item 2030: of the same print as the room's own, the blue or the pink, put on the cloth of the owner's set by blender/futon.py)
   const print = quilt?.[0].name === 'DormFutonPink' ? 'Pink' : 'Blue'
+  /** (item 2030) how she lies the night the owner's beside her (armIn) */
+  const inBed = useMemo(() => newPose(), [])
   const [pose, setPose] = useState(POSE_REST)
   /** (item 1960) what their figure's told of how they hold themselves, and what's in their hands */
-  const job = useMemo<HomeJob>(() => ({ home: null }), []), own = useMemo(() => newPose(), []), inBed = useMemo(() => newPose(), []), held = useMemo(() => makeHeld(life, lifeMat), [life, lifeMat])
+  const job = useMemo<HomeJob>(() => ({ home: null }), []), own = useMemo(() => newPose(), []), held = useMemo(() => makeHeld(life, lifeMat), [life, lifeMat])
   useLayoutEffect(() => {
     if (inner.current) inner.current.userData = job
     AT_HOME.jobs.set(m.id, job)
