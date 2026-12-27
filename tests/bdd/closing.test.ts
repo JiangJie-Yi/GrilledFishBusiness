@@ -91,7 +91,7 @@ feature('收店分給還在的人同時做，從最後點餐就開始收（第 1
   const at = { open: true, leaving: false, last: false, closing: false }
   scenario('最後點餐以後，空下來的位子先收，不等全部的人走光', ({ then, and, but }) => {
     then('平常營業不收', () => { expect(windsUp(at)).toBe(false) })
-    and('04:00 最後點餐、04:30 打烊以後、提早打烊，客人還在就開始收', () => { expect(windsUp({ ...at, last: true })).toBe(true); expect(windsUp({ ...at, closing: true })).toBe(true) })
+    and('02:00 最後點餐、02:30 打烊以後、提早打烊，客人還在就開始收', () => { expect(windsUp({ ...at, last: true })).toBe(true); expect(windsUp({ ...at, closing: true })).toBe(true) })
     but('最後點餐之前又按回營業，就不收了', () => { expect(windsUp({ ...at, closing: false })).toBe(false) })
     and('沒開店、大家已經在下班，都不算', () => { expect(windsUp({ ...at, open: false, last: true })).toBe(false); expect(windsUp({ ...at, leaving: true, closing: true })).toBe(false) })
   })

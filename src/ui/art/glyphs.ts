@@ -15,7 +15,7 @@ export type GlyphId =
   | 'ledger' | 'staff' | 'bonds' | 'pot' | 'book' | 'snow' | 'fridge' | 'sack' | 'bottle' | 'bowl' | 'star' | 'info' | 'restart'
   | 'hire' | 'dismiss' | 'swap' | 'cheers' | 'raise' | 'cut' | 'home' | 'moveOut' | 'clock' | 'arrowD' | 'spark' | 'image' | 'coins'
   | 'heartBreak' | 'gift' | 'send' | 'chat' | 'cart' | 'play' | 'skip' | 'lantern' | 'chef' | 'flag' | 'delivery' | 'shogi' | 'baseball'
-  | 'tea' | 'sorry' | 'autoplay' | 'autosave' | 'trip' | 'volume' | 'back' | 'tidy' | 'truck'
+  | 'tea' | 'sorry' | 'autoplay' | 'autosave' | 'trip' | 'volume' | 'back' | 'tidy' | 'truck' | 'rings'
 
 const S = 1.6
 export const GLYPHS: Record<GlyphId, GlyphPart[]> = {
@@ -137,6 +137,8 @@ export const GLYPHS: Record<GlyphId, GlyphPart[]> = {
   note: [{ d: 'M5.4 13.6c-1.5.4-2.8-.2-2.8-1.3s1.1-2 2.6-2.3c.6-.1 1.1-.1 1.6.1V2.2h1.6c.4 1.8 1.6 2.9 3.4 3.8.9.5 1.4 1.4 1.3 2.6-.6-1.3-2-2-3.5-2.4v5.6c0 1-.9 1.6-2.2 1.8Z' }],
   notes: [{ d: 'M4.4 14.2c-1.4.3-2.6-.2-2.6-1.2s1-1.8 2.4-2c.4-.1.8 0 1.2.1V3.6l8-1.8v8.8c0 .9-.9 1.6-2.2 1.8-1.4.3-2.6-.2-2.6-1.2s1-1.8 2.4-2c.4-.1.8 0 1.2.1V5.2l-5.2 1.2v6c0 .9-.9 1.6-2.6 1.8Z' }],
   heart: [{ d: 'M8 14.2 2.3 8.6A3.4 3.4 0 0 1 8 4.1a3.4 3.4 0 0 1 5.7 4.5Z' }],
+  // (item 2007: a married couple's two rings, one through the other, a stone on the one)
+  rings: [{ d: 'M5.8 6.2a3.9 3.9 0 1 1 0 7.8A3.9 3.9 0 1 1 5.8 6.2ZM10.6 6.2a3.9 3.9 0 1 1 0 7.8A3.9 3.9 0 1 1 10.6 6.2Z', stroke: 1.5 }, { d: 'M9.2 1.4h2.8l1.2 1.6-2.6 2.7L8 3Z' }],
   // (an old coin, a square hole through it)
   coin: [{ d: 'M8 1.6a6.4 6.4 0 1 1 0 12.8A6.4 6.4 0 1 1 8 1.6Z' }, { d: 'M8 3.4a4.6 4.6 0 1 1 0 9.2A4.6 4.6 0 1 1 8 3.4Z', stroke: 0.8, cut: true },
     { d: 'M6.6 6.6h2.8v2.8H6.6Z', cut: true }],

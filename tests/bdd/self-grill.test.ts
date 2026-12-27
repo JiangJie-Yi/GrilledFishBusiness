@@ -51,7 +51,7 @@ feature('閉店時老闆偶爾自己烤一條魚試吃（第 1360 項）', () =>
       expect(grillDue(p, p.next)).toBe(false)
     })
   })
-  scenario('過了收店的 04:30 是新的一天，重新排', ({ given, then }) => {
+  scenario('過了收店的 02:30 是新的一天，重新排', ({ given, then }) => {
     let plan: GrillPlan
     given('昨天烤過了', () => { plan = grillHad(grillPlanAt(undefined, at(6, 10), 0, 0), at(6, 13), 'good') })
     then('今天又能烤，計畫是新的', () => {

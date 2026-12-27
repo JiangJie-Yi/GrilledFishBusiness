@@ -225,7 +225,7 @@ import { kitchenPath, kitchenPathThrough, midNarrowsAt, outOfPieces, reachSpot, 
 import { PER_RACK } from '@/shops/grill/kitchen/PlateRack'
 import { RICE_FULL, RICE_GO_AFTER_MS, SCOOP_S, SHAPE_EACH, TRAY_MAX, WASH_S, emptyKama, kamaTick, riceErrandDue, riceGoes, riceKeptAtOpen, setOn, takeRice, trayWants } from '@/game/kitchen/rice'
 import { businessDay, dryAhead, weatherOf } from '@/game/world/weather'
-import { MAKE_S, SOUP_BOWLS, heatNow, heatRate, potTick, setSoup, soupGoes, soupReady, takeBowl, topUpGoes } from '@/game/kitchen/soup'
+import { MAKE_S, SOUP_BOWLS, potTick, setSoup, soupGoes, soupReady, takeBowl, topUpGoes } from '@/game/kitchen/soup'
 import { SoupHand, type SoupFor, type SoupHandProps } from './guestbar/soupHand'
 import { LADLE_CUP, SeatBowls, fillRice, fillSoup, ladleRest, leftOf, riceFillPose, soupFillPose, useSideProps, type FillAt, type FillPose, type WareAt } from '@/shops/grill/kitchen/SideBowls'
 import { addWares, bowlCount, canFill, layPlace, leftAdded, noWares, takeForFill, wareCount, wareIntoWasher, wareOut, wareTrip, wareUrgent, wareWashNow, type Wares } from '@/game/service/ware'
@@ -303,6 +303,7 @@ import { POT_LID } from './guestbar/riceBowl'
 import { binPlace } from './guestbar/ricePour'
 import { RiceStream } from './guestbar/riceStream'
 import { binHolds, pourOf, pourOn, pourOver, pourPosed, pourStarts, PUT_BY_S } from './guestbar/pourRound'
+import { soupRate } from '@/shops/grill/kitchen/gasState'
 import { AT_PREP, careAt, counterFirst, counterReady, fryerOpen, kitchenDone, platesAt, potInHand, potOpen } from '@/shops/grill/kitchen/counterStore'
 import { soupToday, tipsSoup } from './kitchen/soupStore'
 import { CASE_S } from '@/game/staff/counterRound'
@@ -685,7 +686,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     /** the shop's open: shut, nobody's in the room and the plates are back where they started */
     open?: boolean
     /** the omiki (御神酒) offered at the shrine by the door (poured when, and offering it again) */
-    omiki?: { pouredAt: number | null; onPour: () => void }
+    omiki?: { pouredAt: number | null; onPour: () => void; onLight?: () => void }
     /** the servers on the floor: they carry what's plated at the plating place to the customers, clear the plates done with, and wash them.
      * (Item 1393: by their place (game/staff/handover's floorPlaces), null one with nobody at it; `off`, here and below: no longer wanted
      * today, what they're at finished and then home) */
@@ -9495,8 +9496,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         RICE.kama = r.kama
         if (r.cooked) { RICE.rice = RICE.batch; onSay?.('chef', LINES[lang].riceDone) }
         // (the soup's pot heating up in its well, the same)
-        // (as fast as the well's heat has it: not at all with it off)
-        const s = potTick(SOUP.pot, step * heatRate(heatNow(SOUP.heat, SOUP.pot)))
+        // (as fast as its ring's heat has it: not at all with it off, or its gas shut off in the cupboard under it (item 2003))
+        const s = potTick(SOUP.pot, step * soupRate())
         SOUP.pot = s.pot
         if (s.hot) { SOUP.left = SOUP.batch; onSay?.('chef', LINES[lang].soupDone) }
       }

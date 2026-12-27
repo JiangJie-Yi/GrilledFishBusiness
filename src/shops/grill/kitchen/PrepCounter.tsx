@@ -250,7 +250,7 @@ export function PrepCounter({ at, face, front }: { at: THREE.Vector3; face: numb
     /** everything where whoever's at it (`o`) has it now: called by who walks them as they've moved, so what's in a hand is in it in the same frame */
     const pose = (o: THREE.Object3D) => {
       const p = CARE.plan, t = CARE.t, g = frame.current
-      if (!p || !g) return
+      if (!p || p.aside || !g) return
       if (now.as !== 'round') as('round')
       for (const th of THINGS) {
         careThing(p, t, th, ROW)
@@ -285,18 +285,19 @@ export function PrepCounter({ at, face, front }: { at: THREE.Vector3; face: numb
       CARE.group = g
       CARE.pose = pose
       careTick(dt)
-      const to = CARE.plan ? 'round' : CARE.out === false ? 'away' : 'out'
+      // (item 2003: whoever's only at the gas cock in the soup's cupboard is at none of it)
+      const round = !!CARE.plan && !CARE.plan.aside, to = round ? 'round' : CARE.out === false ? 'away' : 'out'
       // (a round's laid as whoever's at it has it from its first frame: `pose`)
       if (to !== 'round' && to !== now.as) as(to)
       // ---- last night's rice balls on the back of whoever has them, till they're off home
-      const tied = CARE.tied, who = tied && !CARE.plan ? figureOf(tied.who) : null
-      if (tied && !CARE.plan) {
+      const tied = CARE.tied, who = tied && !round ? figureOf(tied.who) : null
+      if (tied && !round) {
         now.unseen = who ? 0 : now.unseen + dt
         things.bundle.visible = !!who
         if (who) onBack(who, g, 1, now.tied)
         // (off his back as he lies down for the night: how upright he is, from the turn it's just been given)
         if (now.unseen > 6 || (who && 1 - 2 * (Q.x * Q.x + Q.z * Q.z) < 0.6)) CARE.tied = null
-      } else if (!CARE.plan) things.bundle.visible = false
+      } else if (!round) things.bundle.visible = false
       // ---- the case's lid in a hand while the shop's open, let down if it's let go of
       if (to === 'out') {
         now.lid = lidHeld() ? CARE.lid : Math.max(0, now.lid - dt / 0.35)
@@ -343,7 +344,7 @@ export function PrepCounter({ at, face, front }: { at: THREE.Vector3; face: numb
     const [working, laid, putBy, away, out] = [
       '白飯從電鍋取，三廚捏成飯糰，放進有蓋的木盒', '砧板、小菜都擺好了，等開店', '收好了：小菜和蘿蔔在下面的冷藏櫃，檯面只留工具', '正在收檯：小菜、蘿蔔放進冷藏櫃，檯面擦乾淨', '正在準備開店：小菜、砧板拿出來擺好',
     ].map((hint) => nameOver('料理台', hint))
-    const now = () => (CARE.plan ? (CARE.plan.away ? away : out) : CARE.out === false ? putBy : SHOP.open ? working : laid)
+    const now = () => (CARE.plan && !CARE.plan.aside ? (CARE.plan.away ? away : out) : CARE.out === false ? putBy : SHOP.open ? working : laid)
     return { onPointerOver: (e: Parameters<typeof working.onPointerOver>[0]) => now().onPointerOver(e), onPointerOut: working.onPointerOut }
   }, [])
   return (
