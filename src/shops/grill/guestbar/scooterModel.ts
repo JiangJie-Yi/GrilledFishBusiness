@@ -45,7 +45,7 @@ export const BARS_PARKED = 0.18
 const HEAD = new THREE.Vector3(0, 1, -0.3953).normalize()
 /** its side stand's leg, down and folded up along it; how far its springs give; the kick lever trodden right down, the box's lid thrown right open (radians) */
 const FOLD = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0.078, -0.074, 0.026).normalize(), new THREE.Vector3(0.026, 0.02, -0.105).normalize()), DOWN = new THREE.Quaternion()
-const SPRING = 0.022, KICK_DOWN = 1.35, LID_OPEN = 1.66
+const SPRING = 0.022, KICK_DOWN = 1.35, LID_OPEN = 1.72
 
 /** how it's held just now, in its own frame: leant to its left, its bars turned to its left, its nose up on its springs (radians); how far it's rolled (the floor's units); its stand down (1) or
  * folded up (0), its kick lever down, its lid open (0..1); its engine's shiver (the floor's units) */

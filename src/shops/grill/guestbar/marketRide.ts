@@ -47,11 +47,17 @@ const OPEN_SETTLE_MS = 9000, TRY_MS = 500
  * longer than this is over (s of the game); home, the longest he's turned for */
 const HANDS_BUSY = 25, PATIENCE = 60, LONGEST = 45, HOME_TURN = 1.2
 /** no further from his way than this (the way in's units) the key's ring is in his reach; the half step he takes to it, how far he leans; the fish in his arms, how fast he walks with it */
-const KEY_FAR = 0.68, KEY_IN = 0.1, KEY_LEAN = 0.13, LADEN = 0.86
+const KEY_FAR = 0.68, KEY_IN = 0.14, KEY_LEAN = 0.13, LADEN = 0.86
 /** from under his arm round to before him as he comes away from the scooter with it (s) */
 const ROUND_S = 0.55
 /** how far his body goes after his hands of itself as he's at his scooter (guestbar/ownerWalker's, his arms no longer than they are): rideMoves has him jump and stretch for things already */
-const AT_SCOOTER = { top: 0, lean: 0.15, tall: 0.12, squat: 0.03, toes: 0.05, hop: 0, turn: 0.3, step: 0.05, own: 0.1 } as const
+const AT_SCOOTER = { top: 0, lean: 0.1, tall: 0.12, squat: 0.03, toes: 0.05, hop: 0, turn: 0.12, step: 0.1, own: 0.1 } as const
+/** and up at the key's ring over the till, its marble as high as his chest: on his toes, that shoulder first. With the fish in his arms, brought round before him, tipped in, put down: hardly at all,
+ * it's his arms that go with it */
+const AT_RING = { top: 0, lean: 0.3, tall: 0.28, squat: 0, toes: 0.07, hop: 0, turn: 0.6, step: 0.1, own: 0.1 } as const
+/** (the key taken by its lower end, from his side of it: his mitt's middle that far short of it) */
+const KEY_LOW = 0.05, KEY_NEAR = 0.03
+const WITH_BOX = { top: 0, lean: 0.08, tall: 0.05, squat: 0.05, toes: 0.02, hop: 0, turn: 0.2, step: 0.03, own: 0.1 } as const
 /** the door's steps, where they have him (lanternRound's) */
 const STEPS = { from: -1.08, over: 0.18 }
 /** the engine heard from down the road as he comes, and after he's gone (s; the floor's units a second) */
@@ -293,7 +299,9 @@ function atRing(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, sha
   const key = keyAt(scene, KEY), w = r.way!
   along(w.pts, w.cum, w.d, o.position, GO)
   if (key) {
-    par.worldToLocal(W.copy(key)).sub(o.position).setY(0).normalize()
+    W.copy(par.worldToLocal(key)).sub(o.position).setY(0).normalize()
+    key.addScaledVector(W, -KEY_NEAR).setY(key.y - KEY_LOW)
+    par.localToWorld(key)
     r.yaw = turnEase(r.yaw, Math.atan2(W.x, W.z), dt)
     o.position.addScaledVector(W, KEY_IN * k)
   }
@@ -418,7 +426,7 @@ function ashore(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now
   ud.riding = false
   // (bareheaded since his helmet's off, till his headcloth's on again)
   ud.after = m.band < 1 || m.bandUp > 0 ? wears : undefined
-  ud.reachRoom = undefined
+  ud.reachRoom = r.step === 'key' || r.step === 'hang' ? AT_RING : r.step === 'tip' || r.step === 'aside' || r.step === 'down' || (t < ROUND_S * 2 && r.step !== 'till' && r.step !== 'out') ? WITH_BOX : undefined
   ud.leanBy = ud.sipHead = 0
   m.him.look = m.him.lean = 0
   /** the fish in his arms: both hands on it, or his left under it, his right at something else; `hip` of the way still under his left arm */
@@ -427,7 +435,8 @@ function ashore(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now
     gripAt(m, env, free ? CRATE_GRIPS.under : CRATE_GRIPS.left, HOLD_L)
     if (hip > 0) HOLD_L.lerp(gripAt(m, env, CRATE_GRIPS.hip, AT), hip)
     ud.holdR = HOLD_L
-    ud.holdL = free ? HOLD_R.copy(free) : gripAt(m, env, CRATE_GRIPS.right, HOLD_R)
+    // (his right's to its end once that's round where it can be)
+    ud.holdL = free ? HOLD_R.copy(free) : hip > 0.45 ? undefined : gripAt(m, env, CRATE_GRIPS.right, HOLD_R)
     ud.armR = ud.armL = 1
   }
   /** his way in: to the ring (or straight on, none in his reach) */
@@ -454,10 +463,10 @@ function ashore(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now
     }
     case 'key': {
       // (his hand to it, off its ring, out before him)
-      const key = atRing(r, o, par, dt, shade, scene, smooth(t / 0.3) * (1 - smooth((t - 0.6) / 0.32)))
-      ud.holdL = key && t < 0.58 ? HOLD_R.copy(key) : undefined
+      const key = atRing(r, o, par, dt, shade, scene, smooth(t / 0.3) * (1 - smooth((t - 0.66) / 0.32)))
+      ud.holdL = key && t < 0.6 ? HOLD_R.copy(key) : undefined
       ud.armL = 1
-      if (once('taken', 0.44)) { SCOOTER.keyOut = true; keyInHand(r, o, true); keysSound(o.getWorldPosition(AT), 4, 0.4) }
+      if (once('taken', 0.48)) { SCOOTER.keyOut = true; keyInHand(r, o, true); keysSound(o.getWorldPosition(AT), 4, 0.4) }
       if (t >= TAKES.key) { ud.holdL = undefined; on() }
       return
     }
@@ -535,13 +544,15 @@ function tipsIn(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, sha
   return t >= TAKES.tip
 }
 /** got down with the box, onto the floor before him, and up again (no ice box there for a rare one: its lid up, the cold coming off it, proud of it). True: done */
-const SQUAT = { bend: 0.42, squat: 0.24, back: 0.06, nod: 0.2 }, PROUD_S = 0.55
+const SQUAT = { bend: 0.56, squat: 0.32, back: 0.07, nod: 0.12 }, PROUD_S = 0.55
 function putsDown(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, shade: THREE.Object3D | null, once: (key: string, at?: number) => boolean, carries: () => void) {
   const { t, m, env, own } = r, ud = o.userData, { crate, crateLid } = own.bike.part
   if (once('rare') && MARKET.trip.crate?.special) r.done.add('proud')
-  const special = r.done.has('proud')
+  const special = r.done.has('proud'), off = r.downYaw - r.yaw
   r.yaw = turnEase(r.yaw, r.downYaw, dt)
   stood(r, o, par, dt, shade)
+  // (turned to where it's to go with it still in his arms)
+  if (!r.done.has('go') && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > 0.2) { r.t = 0; carries(); return false }
   if (once('go')) { carries(); par.updateWorldMatrix(true, false); par.attach(crate); m.p0.copy(crate.position); m.q0.copy(crate.quaternion) }
   ud.stoop = t > 0.12 && t < 0.78 ? SQUAT : false
   // (down and out before him; its long side along what it stands by)
@@ -549,8 +560,10 @@ function putsDown(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, s
   crate.position.lerpVectors(m.p0, r.down, k)
   crate.quaternion.slerpQuaternions(m.q0, Q.setFromAxisAngle(UP, r.downYaw), k)
   crate.updateWorldMatrix(true, true)
-  ud.holdR = held ? gripAt(m, env, CRATE_GRIPS.left, HOLD_L) : undefined
-  ud.holdL = held ? gripAt(m, env, CRATE_GRIPS.right, HOLD_R) : undefined
+  // (his hands up its ends as it goes down: let go of by its top edge)
+  const higher = 0.055 * k * env.floor.getWorldScale(W).y
+  ud.holdR = held ? gripAt(m, env, CRATE_GRIPS.left, HOLD_L).setY(HOLD_L.y + higher) : undefined
+  ud.holdL = held ? gripAt(m, env, CRATE_GRIPS.right, HOLD_R).setY(HOLD_R.y + higher) : undefined
   ud.armR = ud.armL = 1
   if (once('down', 0.6)) { boxDown('foam', crate.getWorldPosition(AT), 0); unpacked() }
   if (special) {

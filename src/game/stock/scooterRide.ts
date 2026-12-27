@@ -150,7 +150,7 @@ export function wheelUp(top: (x: number, z: number) => number, x: number, z: num
 /** where he stands to wheel it, and to its box; to that with his helmet over it, or on his head to be thrown there, his face clear of it (walked up to it as far as `from`, a half step short of
  * there); sat on it (his round bottom in the seat: so high his own ground is) */
 export const BESIDE = { along: 0.06, left: 0.42 } as const
-export const AT_BOX = { along: -0.175, left: 0.515 } as const
+export const AT_BOX = { along: -0.185, left: 0.515 } as const
 export const AT_HELMET = { along: -0.2, left: 0.55, from: 0.68 } as const
 export const SAT = { along: 0.1, up: 0.3 } as const
 /** where his hands are on it: its near grip (and either grip as he rides: `left` mirrored) and the seat's near edge, to wheel it; the near rim of the helmet over its box; its box's lid by its fore
@@ -182,7 +182,7 @@ export const nextOf = (s: RideStep): RideStep | null => STEPS[placeOf(s) + 1]?.[
 export const landsOn = (p: TripPhase): RideStep | null => (p === 'home' ? null : STEPS.find(([, x]) => x === p)![0])
 /** how long each takes (s; walking, wheeling and riding as far as they go). It's kicked twice to start it: the first never does. Its engine `catches` so far into that */
 export const TAKES = {
-  key: 0.95, helmet: 1.6, upright: 0.9, mount: 0.78, start: 1.95, look: 1.05, heard: 1.1, off: 1.05, heave: 1.25, stand: 0.95, lid: 0.86, lift: 1.0, shut: 0.6, doff: 1.1, hang: 0.85, tip: 1.55, down: 1.5,
+  key: 1.0, helmet: 1.6, upright: 0.9, mount: 0.78, start: 1.95, look: 1.05, heard: 1.1, off: 1.05, heave: 1.25, stand: 0.95, lid: 0.86, lift: 1.0, shut: 0.6, doff: 1.1, hang: 0.85, tip: 1.55, down: 1.5,
 } as const
 /** the market's empty box, on the shop's floor since `put` (minutes from day 0): out with the night's rubbish, once the shop's been through a night since (at four, nobody in it) */
 const RUBBISH = 4 * 60

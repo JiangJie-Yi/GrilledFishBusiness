@@ -36,9 +36,9 @@ const held = (h: { along: number; left: number; up: number }, on: Grip['on'] = '
 /** its near grip and its far one (and the near one as he's stood beside it: by its end, from under), the seat's near edge, its lock; its box's lid by its fore corner on his side, and by that side */
 const BAR_L = held(HOLDS.grip, 'bars'), BESIDE_L = grip('bars', HOLDS.grip.left + 0.025, HOLDS.grip.up - 0.02, HOLDS.grip.along), BAR_R = grip('bars', -HOLDS.grip.left, HOLDS.grip.up, HOLDS.grip.along), SEAT = held(HOLDS.seat), LOCK = held(HOLDS.key, 'bars')
 const LID_L = held(HOLDS.lid, 'lid'), LID_R = held(HOLDS.shut, 'lid')
-/** the helmet's rim nearest him as it sits on the box, by each hand (worked out as he comes to it); his own (his arms go up as far as his cheeks): both hands thrown up after it, at his ears
+/** the helmet's rim nearest him as it sits on the box, by each hand (worked out as he comes to it: `TO` up before him till then); his own (his arms go up as far as his cheeks): both hands thrown up after it, at his ears
  * pulling it down on him, at his chin, up at his band, at the back of his neck; his right hand out to his side as he hops with his left arm full, and on its way round to the box after it */
-const RIM_L = grip('helmet', 0, 0, 0), RIM_R = grip('helmet', 0, 0, 0)
+const RIM_L = grip('helmet', 0, 0, 0), RIM_R = grip('helmet', 0, 0, 0), TO_L = grip('him', 0.16, 0.5, 0.24), TO_R = grip('him', -0.16, 0.5, 0.24)
 const UP_L = grip('him', 0.24, 0.565, 0.16), UP_R = grip('him', -0.24, 0.565, 0.16), PAT_L = grip('him', 0.255, 0.62, 0.03), PAT_R = grip('him', -0.255, 0.62, 0.03)
 const CHIN_L = grip('him', 0.052, 0.468, 0.222), CHIN_R = grip('him', -0.052, 0.468, 0.222)
 const BAND_L = grip('him', 0.255, 0.62, 0), BAND_R = grip('him', -0.255, 0.62, 0), KNOT_L = grip('him', 0.215, 0.575, -0.11), KNOT_R = grip('him', -0.215, 0.575, -0.11), OUT_R = grip('him', -0.38, 0.47, 0.06), NEAR_R = grip('him', -0.25, 0.5, 0.2)
@@ -127,7 +127,7 @@ const M2 = new THREE.Matrix4()
 function rims(m: Moves, env: RideEnv) {
   sitsAt(m, env, C0, Q)
   const { yaw } = m.him, inv = Q.invert()
-  for (const [g, s] of [[RIM_L, 0.115], [RIM_R, -0.115]] as const) {
+  for (const [g, s] of [[RIM_L, 0.105], [RIM_R, -0.105]] as const) {
     // (across him by `s`, and the rim's as much nearer him as it's round there)
     const near = Math.sqrt(0.212 * 0.212 - s * s)
     W.set(Math.cos(yaw) * s - Math.sin(yaw) * near, 0.012, -Math.sin(yaw) * s - Math.cos(yaw) * near).applyQuaternion(inv)
@@ -185,15 +185,14 @@ const helmet: Does = (m, env, dt) => {
   const t = m.t
   // (both hands to its rim, down a little under it, and up with a hop, it flung on over him from the top of that; down again, and there it is on him)
   h.air = leap(t, LEAP.from, LEAP.to, LEAP.high)
-  h.press = 0.08 * hump(t, 0.16, 0.3, 0.33, LEAP.from + 0.03) - 0.09 * hump(t, LEAP.from, LEAP.from + 0.08, TOSS.go, LEAP.to) + 0.06 * knock(t, LEAP.to, 3, 0.2) + 0.13 * knock(t, TOSS.land, 2.7, 0.42)
+  h.press = 0.04 * hump(t, 0.16, 0.3, 0.33, LEAP.from + 0.03) - 0.09 * hump(t, LEAP.from, LEAP.from + 0.08, TOSS.go, LEAP.to) + 0.06 * knock(t, LEAP.to, 3, 0.2) + 0.13 * knock(t, TOSS.land, 2.7, 0.42)
   h.lean = 0.045 * hump(t, 0.1, 0.24, 0.3, 0.4) - 0.05 * hump(t, 0.52, 0.62, 0.74, 0.88)
   h.bow = 0.12 * hump(t, 0.04, 0.18, 0.28, 0.4) - 0.3 * hump(t, 0.44, 0.54, 0.7, 0.86) + 0.12 * knock(t, TOSS.land, 2.4, 0.4)
   Object.assign(q, PARKED)
   q.lean = LEANT + 0.012 * jolt(t - TOSS.hold - 0.06, 3.2, 0.4)
   // (the two places on its rim, once he's turned square to it)
   if (once(m, 'rims', TURNED_AT + 0.01)) rims(m, env)
-  if (t < TURNED_AT + 0.02) m.l = m.r = null
-  else if (t < TOSS.go) { m.l = RIM_L; m.r = RIM_R } else if (t < TOSS.land - 0.06) { m.l = UP_L; m.r = UP_R } else if (t < TOSS.strap - 0.24) { m.l = PAT_L; m.r = PAT_R }
+  if (t < TURNED_AT + 0.02) { m.l = TO_L; m.r = TO_R } else if (t < TOSS.go) { m.l = RIM_L; m.r = RIM_R } else if (t < TOSS.land - 0.06) { m.l = UP_L; m.r = UP_R } else if (t < TOSS.strap - 0.24) { m.l = PAT_L; m.r = PAT_R }
   else if (t < TAKES.helmet - 0.14) { m.l = CHIN_L; m.r = CHIN_R } else m.l = m.r = null
   if (once(m, 'hold', TOSS.hold)) { loose(m, env, 'helmet'); m.hat = 'air' }
   if (once(m, 'toss', TOSS.go)) env.hear('toss', placeOf(m, 'helmet'))
@@ -401,7 +400,7 @@ const off: Does = (m, env, dt) => {
   Object.assign(q, { lean: 0.03 * hump(t, 0.3, 0.44, 0.7, 0.9), nod: 0.02 * jolt(t, 2.4, 0.4), shake: 0 })
   h.lean = 0.03 + 0.09 * (1 - k); h.look = 0; h.bow = 0.2 * hump(t, 0.02, 0.14, 0.24, 0.36)
   m.r = t < 0.28 ? LOCK : t < 0.46 ? BAR_R : t < 0.66 ? null : SEAT
-  if (t > 0.6) m.l = BESIDE_L
+  if (t > 0.7) m.l = BESIDE_L
   if (once(m, 'key', 0.2)) { shows(m.bike, 'key', false); env.hear('key', placeOf(m, 'key')) }
   hopping(m, env, k)
   h.press = 0.09 * hump(t, 0.3, 0.42, 0.44, 0.52) - 0.05 * hump(t, 0.46, 0.54, 0.64, 0.78) + 0.03 * knock(t, 0.8, 2.8, 0.34)
@@ -446,7 +445,7 @@ const lid: Does = (m, env) => {
   h.yaw = m.at.yaw + FACE
   h.lean = 0.07 * hump(t, 0.12, 0.27, 0.31, 0.4) - 0.05 * hump(t, 0.34, 0.46, 0.56, 0.78); h.bow = 0.1 * hump(t, 0.06, 0.22, 0.29, 0.38) - 0.1 * hump(t, 0.34, 0.46, 0.6, 0.8); h.look = 0
   h.press = 0.035 * hump(t, 0.18, 0.3, 0.33, 0.38) - 0.07 * hump(t, 0.34, 0.46, 0.54, 0.72)
-  m.l = t > 0.15 && t < 0.49 ? LID_L : null; m.r = null
+  m.l = t > 0.12 && t < 0.43 ? LID_L : null; m.r = null
   Object.assign(q, PARKED)
   q.lid = 0.3 * seg(t, 0.33, 0.5) + 0.7 * seg(t, 0.43, 0.66) + 0.045 * jolt(t - 0.66, 3.2, 0.3)
   q.lean = LEANT - 0.01 * jolt(t - 0.68, 3, 0.35)
@@ -461,9 +460,9 @@ const lift: Does = (m, env) => {
   by(m, AT_BOX.along, AT_BOX.left)
   // (his shoulders go round with it)
   h.yaw = m.at.yaw + FACE + 0.2 * hump(t, 0.42, 0.62, 0.72, 0.96)
-  h.lean = 0.07 * hump(t, 0, 0.18, 0.28, 0.44) - 0.06 * hump(t, 0.4, 0.54, 0.76, 0.96); h.bow = 0.1 * hump(t, 0, 0.16, 0.26, 0.4) - 0.14 * hump(t, 0.36, 0.5, 0.62, 0.8); h.look = 0.3 * hump(t, 0.4, 0.58, 0.7, 0.92)
+  h.lean = 0.04 * hump(t, 0, 0.18, 0.22, 0.34) - 0.06 * hump(t, 0.4, 0.54, 0.76, 0.96); h.bow = 0.05 * hump(t, 0, 0.14, 0.18, 0.28) - 0.14 * hump(t, 0.3, 0.46, 0.62, 0.8); h.look = 0.3 * hump(t, 0.4, 0.58, 0.7, 0.92)
   h.press = 0.05 * hump(t, 0.12, 0.24, 0.27, 0.34) - 0.1 * hump(t, 0.3, 0.46, 0.6, 0.8) + 0.055 * knock(t, 0.84, 2.6, 0.3); h.air = 0.04 * hump(t, 0.32, 0.46, 0.6, 0.78)
-  m.l = t < 0.3 ? TOP_L : t < 0.6 ? BOX_L : HIP_L; m.r = t < 0.3 ? TOP_R : t < 0.58 ? BOX_R : null
+  m.l = t < 0.3 ? TOP_L : t < 0.6 ? BOX_L : HIP_L; m.r = t < 0.3 ? TOP_R : t < 0.54 ? BOX_R : null
   Object.assign(q, PARKED)
   q.lid = 1; q.lean = LEANT - 0.014 * jolt(t - 0.34, 2.8, 0.5)
   if (once(m, 'hold', 0.26)) { loose(m, env, 'crate'); m.crate = 'arms'; env.hear('crate', placeOf(m, 'crate'), 0.6) }
@@ -521,7 +520,7 @@ const doff: Does = (m, env) => {
   h.yaw = m.at.yaw + FACE; h.look = 0; h.lean = 0
   h.air = leap(t, DOFF.go - 0.1, hop, 0.06)
   h.press = 0.07 * hump(t, 0.16, 0.27, 0.29, 0.36) + 0.05 * knock(t, hop, 2.8, 0.3)
-  h.bow = -0.16 * hump(t, 0.16, 0.29, 0.32, 0.38) + 0.46 * hump(t, 0.34, DOFF.go + 0.02, DOFF.go + 0.1, DOFF.go + 0.32) + 0.1 * hump(t, 0.8, 0.9, 0.98, TAKES.doff)
+  h.bow = -0.16 * hump(t, 0.16, 0.29, 0.32, 0.38) + 0.46 * hump(t, 0.34, DOFF.go + 0.02, DOFF.go + 0.09, DOFF.go + 0.27) + 0.1 * hump(t, 0.8, 0.9, 0.98, TAKES.doff)
   hugs(m, env, 1)
   m.l = HIP_L; m.r = t < 0.18 || t > DOFF.still + 0.1 ? null : t < DOFF.go + 0.08 ? OUT_R : t < DOFF.land - 0.06 ? NEAR_R : RIM_R
   Object.assign(q, PARKED)

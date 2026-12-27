@@ -47,7 +47,7 @@ type Place = { along: number; left: number; up: number }
 /** a place on it as it's leant on its stand, to his side */
 const leant = ({ along, left, up }: Place): Place => ({ along, left: left * Math.cos(LEANT) + up * Math.sin(LEANT), up: up * Math.cos(LEANT) - left * Math.sin(LEANT) })
 /** his helmet: so far from its middle to its rim; the box's lid, open: its hinge so far behind the rear axle, its top edge so far behind that and so high */
-const HAT = 0.218, LID = { hinge: 0.347, back: 0.065, up: 0.8, half: 0.167 }
+const HAT = 0.218, LID = { hinge: 0.347, back: 0.077, up: 0.8, half: 0.167 }
 /** how much of his arm's length his hand has to go to it, stood in the bike's frame facing it (`turn`: from square to it toward its front, `lean`: so far forward, radians; `off` the stone, on his toes;
  * `tall`: drawn up by so much) */
 const reach = (at: { along: number; left: number }, hand: 1 | -1, to: Place, { turn = 0, lean = 0, off = 0, tall = 0 }) => {
