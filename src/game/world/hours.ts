@@ -1,10 +1,10 @@
 /**
- * The shop's hours (the owner's: fixed, 16:30 to 04:30 the next morning, twelve hours, over midnight): opened by hand or by the
+ * The shop's hours (the owner's: fixed, 16:30 to 02:30 the next morning, ten hours, over midnight; item 2008, his 「營業時間調整至 16:30 ~ 02:30，營業時間共計10小時」: it was twelve, to 04:30): opened by hand or by the
  * auto-run only within them; at their end the shop's shut up as by hand (last orders, those here finish and walk out, the staff go home, the day's sheet).
  * Minutes from midnight, as the game's clock (game/clock) keeps them.
  */
 export const OPEN_AT = 16 * 60 + 30
-export const CLOSE_AT = 4 * 60 + 30
+export const CLOSE_AT = 2 * 60 + 30
 /** whether the shop may be open at this minute of the day */
 export const inHours = (minute: number) => {
   const m = ((Math.floor(minute) % 1440) + 1440) % 1440
@@ -30,7 +30,7 @@ export const hoursBegin = (was: number, now: number) => !inHours(was) && inHours
 export const hoursEnd = (was: number, now: number) => inHours(was) && !inHours(now)
 /** (item 1791) the hours over by a tick of the shop's clock: from the minute this tick began at to now, or from the minute the last tick
  * left the clock at (`seen`; null before the first). The clock set on between two ticks (the sky's button on the clock jumps to the next
- * dawn at night, the back office's jump, the dev __clock.set) is read already past 04:30 as the tick begins: only the last tick's minute
+ * dawn at night, the back office's jump, the dev __clock.set) is read already past 02:30 as the tick begins: only the last tick's minute
  * shows it was crossed, and the shop went on open all day */
 export const hoursEndBy = (seen: number | null, was: number, now: number) => hoursEnd(was, now) || (seen !== null && hoursEnd(seen, now))
 /**
@@ -44,19 +44,19 @@ export const isLate = (minute: number) => {
   const m = ((Math.floor(minute) % 1440) + 1440) % 1440
   return m >= LATE_FROM && m < LATE_TO
 }
-/** how long before closing nobody more's sat down to eat in, only takeaways and deliveries from then. (Item 1965: an hour, 03:30; it was the last half hour, the owner's of 2026-11-08: from coming in
- * to going out is two hours of the night, so the last of them were up and off at six, the crew at a quarter more for the night and a quarter for the overtime) */
+/** (item 2008, the owner's 「營業結束前1H會禁止內用」) how long before closing nobody more's sat down to eat in, only takeaways and deliveries from then: 01:30, the shop run by hand or on its own
+ * alike (on its own it had stopped half an hour sooner since item 1965: from coming in to going out is two hours of the night) */
 export const LAST_CALL_MIN = 60
-/** (item 1858) the same under the auto-run, sooner: those sat down in the last hour before it waited over an hour for their first dish, five of the crew kept two hours and a half past closing for
- * them at a quarter more for the night and a quarter for the overtime: more than what they left. (Item 1965: 03:00, it was 03:15: on three nights in nine one or two were sat down between the two
- * of them, and the crew was half an hour longer over it for the 280 NT$ each leaves) */
-export const AUTO_CALL_MIN = 90
-/** the last half hour before closing, when those come for a takeaway or a delivery come the more often (the owner's; game/guests/takeout) */
-export const LATE_TAKE_MIN = 30
+/** (item 2008, his 「營業結束前0.5H會禁止外帶or外送餐點服務」) and how long before it nothing more's taken at all, to take away or to deliver: 02:00 */
+export const TAKE_STOP_MIN = 30
 export const lastCall = (minute: number, lead = LAST_CALL_MIN) => {
   const m = ((Math.floor(minute) % 1440) + 1440) % 1440
   return inHours(m) && ((CLOSE_AT - m + 1440) % 1440) <= lead
 }
+/** whether an order to take away, or a delivery, is still taken at this minute */
+export const takesAway = (minute: number) => inHours(minute) && !lastCall(minute, TAKE_STOP_MIN)
+/** the half hour between the two, with nothing else to be had: those come for a takeaway or a delivery come the more often in it (the owner's; game/guests/takeout) */
+export const onlyAway = (minute: number) => lastCall(minute) && takesAway(minute)
 /** whether a customer's let in to sit down and eat at this minute: in the hours, before the last orders */
 export const seatsOpen = (minute: number) => inHours(minute) && !lastCall(minute)
 /** how many minutes after its hour something happened (the shop opened after OPEN_AT, shut after CLOSE_AT; before it, less than 0), the
@@ -70,7 +70,7 @@ export const minutesOf = (hhmm: string) => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm)
   return m ? Number(m[1]) * 60 + Number(m[2]) : null
 }
-/** the hours as they read: 16:30–04:30 */
+/** the hours as they read: 16:30–02:30 */
 export const hoursText = () => `${hm(OPEN_AT)}–${hm(CLOSE_AT)}`
 const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 /**
@@ -125,7 +125,9 @@ export function crewPay(crew: readonly { wage: number; since?: number; gone?: bo
 /** what one of the staff was paid and for how many of the shop's minutes; (item 1860, for their own sheet) of the pay, the two premiums, the
  * minutes each was for, when they came in to their place and the last minute they were paid for (the game's, from day 0); (item 1975) `rest`, the minutes out of the shop between
  * two of those paid, their break: not paid */
-export type Paid = { pay: number; min: number; over: number; night: number; overMin: number; nightMin: number; from: number; to: number; rest?: number }
+export type Paid = { pay: number; min: number; over: number; night: number; overMin: number; nightMin: number; from: number; to: number; rest?: number
+  /** (item 1992, game/staff/drinkTab) drinks of the shop's on their own account today, and what they come to, off this pay */
+  tabs?: number; tab?: number }
 const UNPAID: Paid = Object.freeze({ pay: 0, min: 0, over: 0, night: 0, overMin: 0, nightMin: 0, from: 0, to: 0 })
 /**
  * (item 1468, the owner's 「記得要當天上班才會支薪」, 2026-12-11: item 336's again) The day's pay kept one by one, as it's paid (crewPay's

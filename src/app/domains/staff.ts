@@ -24,6 +24,7 @@ import { AT_HOME, sitDown } from '@/shops/grill/rooms/dorm/homeNow'
 import { useDormTalk } from './dormTalk'
 import { useNerveTell } from '@/app/domains/nerveTell'
 import { useBossTell } from './bossTell'
+import { useDrinkTab } from './drinkTab'
 import { type SkillId, type Worker as Hand, type Role, effective } from '@/data/staff'
 import { personName } from '@/data/people'
 import { urgeOk, URGE_BOND } from '@/game/staff/urge'
@@ -122,6 +123,8 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
   useDormTalk(chatCore, hiredNow, pairsNow, tiesNow, shopCore.visitsNow)
   // (item 1694: the owner tells one off as he sees them let the shop down, and thanks them after a rush got through)
   useBossTell(chatCore, shopCore, hiredNow, sayStaff)
+  // (item 1992: a drink of the shop's had by one of them, on their account or the owner's treat)
+  const treat = useDrinkTab(chatCore, moneyCore, shopCore, sayStaff)
   useNerveTell(shopCore.ai, sayStaff)
   // (in development, each hand's feeling for the owner set by hand, to try what follows from it: __setBond(id, 90))
   if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, {
@@ -453,6 +456,6 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
       pullAt: pullAtOf(best.e), seasonChance: Math.min(1, 0.25 + best.e * 0.8),
       wagePerHour: staffOf(dishId).reduce((n, w) => n + payOf(dishId, w), 0), skill: best.e, cooks: all.length + 1 }
   }
-  return { afterWith, atmosNow, bossFatigue, changePay, chefOf, closeStaffPop, gift, giveMeal, giveTrip, hire, hiredNow, lodge, lodgerCount, mealDay, tripDay, pairs, pairsNow, ties, tiesNow, setTies, three, threeNow, setThree, hearts, payOf, praise, rollApplicants, rolls, setBossFatigue, setPairs, setStaffPop, staffPop, stay, urge }
+  return { afterWith, atmosNow, bossFatigue, changePay, chefOf, closeStaffPop, gift, giveMeal, giveTrip, hire, hiredNow, lodge, lodgerCount, mealDay, tripDay, pairs, pairsNow, ties, tiesNow, setTies, three, threeNow, setThree, hearts, payOf, praise, rollApplicants, rolls, setBossFatigue, setPairs, setStaffPop, staffPop, stay, treat, urge }
 }
 export type StaffPart = ReturnType<typeof useStaff>

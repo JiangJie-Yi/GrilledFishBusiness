@@ -1296,19 +1296,28 @@ FRAME = (13.9, 8.98)                     # what's in the picture, across and dow
 MID = 0.12                               # (its middle a little under the picture's: the name's plate stands over its rim)
 
 
-def chest():
+def safe():
+    """(item 2013, the owner's 「保險箱要做的跟藏寶箱一樣」) the safe upstairs seen into, as the chest is: the same squares, in steel painted as it is, its dial where the
+    chest's keyhole is (blender/dormsafe.py's colours)"""
+    chest(True)
+
+
+def chest(steel=False):
     W, H = 12.0, 7.0
     z = DEEP
-    lining = mat(img="cloth", rough=0.92, sheen=0.25, bump="cloth_h", bump_k=0.9, bump_d=0.035)
+    sewn = "baize" if steel else "cloth"
+    lining = mat(img=sewn, rough=0.92, sheen=0.25, bump=sewn + "_h", bump_k=0.9, bump_d=0.035)
     o = mesh("lining", [(-W / 2 - 0.2, -H / 2 - 0.2, 0), (W / 2 + 0.2, -H / 2 - 0.2, 0), (W / 2 + 0.2, H / 2 + 0.2, 0), (-W / 2 - 0.2, H / 2 + 0.2, 0)], [(0, 1, 2, 3)], lining)
     front_uv(o, -W / 2, W / 2, -H / 2, H / 2, (0, 1))
     along, down = (dict(rough=0.36, coat=0.35, grain=("#8a5330", "#4a2612", 1.0, s), noise=0.05, noise_s=6, bump_d=0.03) for s in ((0.16, 2.2, 2.2), (2.2, 0.16, 2.2)))
+    if steel:
+        along = down = dict(colour="#54685e", rough=0.34, metal=0.35, coat=0.3, noise=0.1, noise_s=5, bump_d=0.012)
     a, b = W / 2 + 0.14, H / 2 + 0.14     # (inside its walls)
     for s in (-1, 1):
         box("long", 2 * a + 2 * RIM, RIM, z, mat(**along), 0.05, (0, s * (b + RIM / 2), z / 2))
         box("side", RIM, 2 * b - 0.01, z - 0.012, mat(**down), 0.05, (s * (a + RIM / 2), 0, z / 2 - 0.006))
-    iron = mat("#46413c", 0.46, 0.75, noise=0.5, noise_s=7, bump_d=0.03)
-    stud = mat("#d3a24a", 0.3, 1)
+    iron = mat("#8f9592", 0.3, 0.9, noise=0.12, noise_s=6, bump_d=0.012) if steel else mat("#46413c", 0.46, 0.75, noise=0.5, noise_s=7, bump_d=0.03)
+    stud = mat("#d9dcd8", 0.22, 1) if steel else mat("#d3a24a", 0.3, 1)
     def plate(x0, x1, y0, y1, t=0.05):
         box("plate", x1 - x0, y1 - y0, t, iron, 0.02, ((x0 + x1) / 2, (y0 + y1) / 2, z + t / 2 - 0.005))
     def nail(x, y, r=0.085):
@@ -1335,9 +1344,18 @@ def chest():
         ball("screw", 0.075, (x, b + RIM / 2 + 0.05, z + 0.125), stud, (1, 1, 0.5), 20)
     y = -(b + RIM / 2)
     plate(-0.62, 0.62, y - RIM / 2 - 0.02, y + RIM / 2 + 0.02, 0.07)
-    lathe("boss", [(0.0, 0.0), (0.24, 0.0), (0.24, 0.05), (0.18, 0.1), (0.0, 0.1)], stud, 48, at=(0, y, z + 0.06))
-    lathe("hole", [(0.0, 0.0), (0.07, 0.0), (0.07, 0.012), (0.0, 0.012)], mat("#0c0805", 0.9), 24, at=(0, y + 0.03, z + 0.155))
-    box("slot", 0.055, 0.15, 0.012, mat("#0c0805", 0.9), 0, (0, y - 0.05, z + 0.161))
+    if steel:
+        # (its dial: the ring, its marks, the knob to turn it by)
+        lathe("boss", [(0.0, 0.0), (0.27, 0.0), (0.27, 0.05), (0.24, 0.08), (0.0, 0.08)], mat("#23282a", 0.4, 0.3), 64, at=(0, y, z + 0.06))
+        for i in range(20):
+            t = TAU * i / 20
+            o = box("mark", 0.012, 0.05 if i % 5 else 0.075, 0.006, stud, 0, (0, 0.205, z + 0.143))
+            o.location, o.rotation_euler = (0, y, 0), (0, 0, -t)
+        lathe("knob", [(0.0, 0.0), (0.125, 0.0), (0.115, 0.1), (0.09, 0.125), (0.0, 0.125)], stud, 48, at=(0, y, z + 0.14))
+    else:
+        lathe("boss", [(0.0, 0.0), (0.24, 0.0), (0.24, 0.05), (0.18, 0.1), (0.0, 0.1)], stud, 48, at=(0, y, z + 0.06))
+        lathe("hole", [(0.0, 0.0), (0.07, 0.0), (0.07, 0.012), (0.0, 0.012)], mat("#0c0805", 0.9), 24, at=(0, y + 0.03, z + 0.155))
+        box("slot", 0.055, 0.15, 0.012, mat("#0c0805", 0.9), 0, (0, y - 0.05, z + 0.161))
     for x in (-0.46, 0.46):
         nail(x, y, 0.075)
     # (lit from its top left, warm; the soft light of a room round it)
@@ -1363,7 +1381,7 @@ def chest():
     sc.render.film_transparent = True
     sc.view_settings.view_transform = "Standard"
     sc.render.image_settings.file_format, sc.render.image_settings.quality, sc.render.image_settings.color_mode = "WEBP", 95, "RGBA"
-    sc.render.filepath = os.path.join(OUT, "chest.webp")
+    sc.render.filepath = os.path.join(OUT, "safe.webp" if steel else "chest.webp")
     bpy.ops.render.render(write_still=True)
     k = (HIGH - DEEP) / HIGH            # (a square of the lining in the picture's units)
     print("SHOT chest: in squares of its lining, the picture", [round(v / k, 4) for v in FRAME], "its lining's top left at", [round((FRAME[0] / k - 12) / 2, 4), round((FRAME[1] / k - 7) / 2 + MID / k, 4)])
@@ -1371,7 +1389,7 @@ def chest():
 
 THINGS = {k: v for k, v in list(globals().items()) if callable(v) and k in (
     "koban", "omamori", "ooiri", "daruma", "hundred", "thousand", "soroban", "stars", "choko", "kokeshi", "ledger", "ticket", "coaster", "capsule", "feltcat",
-    "postcard", "keyring", "bear", "knife", "bag", "chime", "crane", "marble", "hidariuma", "matchbox", "harmonica", "owner", "photo", "chest")}
+    "postcard", "keyring", "bear", "knife", "bag", "chime", "crane", "marble", "hidariuma", "matchbox", "harmonica", "owner", "photo", "chest", "safe")}
 THINGS["float"] = float_
 for name, make in THINGS.items():
     if ONLY and name not in ONLY:

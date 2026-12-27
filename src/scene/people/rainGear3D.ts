@@ -61,8 +61,10 @@ export function kasaUp(on: THREE.Object3D, fade = 1) {
 /** (item 1931) one at a drinks fridge this frame, for their figure's hands: the leaf of its doors one has hold of (its pivot), where on it (the leaf's own frame), how
  * far out to it that hand is (`pull`, 0..1) and whether it's their left; the drink the other goes in to (the world's: that hand's middle, on it), how far out it is
  * (`take`), and whether it has it (`has`); one taken in the left, how far across to the right before them it's been passed (`pass`); `look`, their eyes on it */
-export type FetchAt = { on: boolean; leaf: THREE.Object3D | null; grip: THREE.Vector3; pull: number; left: boolean; at: THREE.Vector3; take: number; has: boolean; pass: number; look: number }
-export const newFetch = (): FetchAt => ({ on: false, leaf: null, grip: new THREE.Vector3(), pull: 0, left: true, at: new THREE.Vector3(), take: 0, has: false, pass: 0, look: 0 })
+export type FetchAt = { on: boolean; leaf: THREE.Object3D | null; grip: THREE.Vector3; pull: number; left: boolean; at: THREE.Vector3; take: number; has: boolean; pass: number; look: number
+  /** (item 1991) jumping for it: how high off the floor (their own measure), and how tall they are by it (squashed before and after, drawn out on the way: 1, neither) */
+  rise: number; tall: number }
+export const newFetch = (): FetchAt => ({ on: false, leaf: null, grip: new THREE.Vector3(), pull: 0, left: true, at: new THREE.Vector3(), take: 0, has: false, pass: 0, look: 0, rise: 0, tall: 1 })
 /** (item 1929) those out in it with a raincoat on (`vinyl`), or with nothing over them, for the rain to come down on as well: the top of their head or
  * its hood, a dome `r` out and `drop` down to their shoulders, all the world's, told each frame they're drawn (`at`, ms); how wet the coat is, to
  * drip (doorRain's); by their head's group (`on`). It fell through them */

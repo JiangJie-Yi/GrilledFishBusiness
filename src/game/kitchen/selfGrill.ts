@@ -27,7 +27,7 @@ export type GrillPlan = { night: number; had: number; next: number; roll: number
 const between = (r: readonly [number, number], u: number) => r[0] + (r[1] - r[0]) * u
 
 /** his plan as it stands at `minutes` (the game's, from the first day's midnight; `u`, `v` random 0..1): a new night (from one closing at
- * 04:30 to the next, selfDrink's sipNight), a new plan, its afternoon's time rolled */
+ * 02:30 to the next, selfDrink's sipNight), a new plan, its afternoon's time rolled */
 export function grillPlanAt(plan: GrillPlan | undefined, minutes: number, u: number, v: number): GrillPlan {
   const night = sipNight(minutes)
   return plan && plan.night === night ? plan : { night, had: 0, next: night * 1440 + between(GRILL_FROM, v), roll: u, last: null }

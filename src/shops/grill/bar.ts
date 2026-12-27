@@ -60,6 +60,7 @@ import { PAY_AT_X, PAY_FOOT_X, PAY_ROUND, PAY_STEP_Z, PAY_TURN } from '@/game/wo
 import { currencyNow, moneyFigure, onCurrency } from '@/data/currency'
 import { unitsOf } from '@/data/cash'
 import { replaces } from '@/scene/kit/hot'
+import { CAT_FISH, type MealKit, type MealStep } from '@/game/world/catMeal'
 /** (item 1096, the owner's 「看到畫面中的紅線，我需要等比例均減，已符合角色人物的比例尺」, a red line up the wall from its top to the floor)
  * the room's heights in the people's measure: its walls and all on them, its doorways, the lamps hung in it and the drinks fridges (item
  * 1097, 「最後飲料櫃也得調整」) this much of what they were, what's hung on them this much the size: the walls stood 4.6 in the world over the
@@ -419,7 +420,7 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * the washed ones back himself, the owner's: nothing flies), washing up at the sink, the third cook's rounds with none hired; out to the
  * stone lantern before the way in to light its candle (item 1365, guestbar/lanternRound); round to the crate to put charcoal on his fire (item
  * 1832); to the rice-ball counter, to put it away or set it out with no cook in to (item 1972, guestbar/ownerCare) */
-export type OwnerJob = 'serve' | 'wash' | 'plate' | 'lantern' | 'coal' | 'fan' | 'care'
+export type OwnerJob = 'serve' | 'wash' | 'plate' | 'lantern' | 'coal' | 'fan' | 'care' | 'fish'
 /**
  * The owner off his place at the fire, and what for: GuestBar3D walks a figure of him for that job; Roasting's (Boss), at his place in the
  * kitchen, is hidden meanwhile. `by`: the one job that has him (item 216, the owner's 「老闆會引分身」: the three each set and cleared the one
@@ -572,6 +573,16 @@ CAT_FEED.rubbed ??= false
 // (and from before item 1893)
 CAT_FEED.street ??= new THREE.Vector3(0, 0, 1)
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __catFeed?: typeof CAT_FEED }).__catFeed = CAT_FEED
+/**
+ * (item 1995, the owner's 「然後老闆會現烤一隻給牠。(會真從冷凍庫拿) 需符合實際」) the cat's fish on its way from the freezer to its plate (game/world/catMeal's steps): asked for by staff/Boss as he hears
+ * it, fetched by guestbar/fishRun, put on the board, over the fire and onto the plate by Roasting (its runSelfGrill), taken out by staff/Boss. `id` which fish; `kit` what the kitchen has for it, as
+ * Roasting last looked; `forS`, how long he's been at it (his pace's seconds); `done`, how done it came off; `visit`, `told`: the cat's call (CAT_FEED.since) it's for, and the one he's told there's
+ * none; `foot`, `turn`: the cat's plate on his table (the world's: its foot's middle, its turn); `plate`, out there: where the fish lies on it (its middle, its turn in guestbar/catFish's frame)
+ */
+export const CAT_MEAL = keep(import.meta.hot, 'CAT_MEAL', { step: 'no' as MealStep, id: CAT_FISH[0] as string, forS: 0, done: 0,
+  kit: { fire: false, rod: false, clear: false, fish: null } as MealKit, visit: 0, told: 0, foot: new THREE.Vector3(), turn: new THREE.Quaternion(),
+  plate: { on: false, at: new THREE.Vector3(), q: new THREE.Quaternion() } })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __catMeal: CAT_MEAL })
 /**
  * (item 1680, the owner's 「如果老闆出門有看到貓，記得摸一下貓。」) a stray cat out on the street (guestbar/strayCat's) and the owner out on his
  * round to the stone lantern (guestbar/lanternRound's) going over to it to stroke it (game/world/catPet), between them; the world's points.
@@ -1840,9 +1851,9 @@ const TURN_A = new THREE.Vector3(), TURN_B = new THREE.Vector3()
  */
 export const TAKEOUT = keep(import.meta.hot, 'TAKEOUT', { orders: [] as TakeoutOrder[] })
 /** (item 1837, game/guests/lastOrders) for the takeaways of the business night `day`: how long the kitchen took to get to each of the last skewers put on the fire
- * (`gaps`, its pace) and when the last one was (`on`, the game's minutes from day 0), how many have been told at the till it's too late for one, and the one coming
+ * (`gaps`, its pace) and when the last one was (`on`, the game's minutes from day 0), how many have been told at the till it's too late for one (`seats`: to sit down and eat, item 2008), and the one coming
  * in to ask (Roasting's; GuestBar3D walks them in, has them told and sees them off) */
-export const TAKEOUT_NIGHT = keep(import.meta.hot, 'TAKEOUT_NIGHT', { day: -1, gaps: [] as number[], on: -1, turned: 0, ask: null as TakeoutOrder | null })
+export const TAKEOUT_NIGHT = keep(import.meta.hot, 'TAKEOUT_NIGHT', { day: -1, gaps: [] as number[], on: -1, turned: 0, seats: 0, ask: null as TakeoutOrder | null })
 /** the numbers of the delivery riders' orders still about (item 210): their food's ordered through the platform they ride for, which keeps its
  * cut of it (App's orderEntry, game/costs' platformCut); put in as the order's placed, let go as it's gone */
 export const RIDERS = keep(import.meta.hot, 'RIDERS', new Set<number>())

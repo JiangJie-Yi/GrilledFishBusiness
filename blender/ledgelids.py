@@ -1,15 +1,18 @@
 """The lids on the seasonings by the fire (item 1972, the owner's 「都沒人在，食材就這樣裸露」): ledgeLids.glb.
 
 Nine vessels of them stand open in a row on the hearth's ledge (blender/seasonings.py), a brush or a spoon standing in most. Each has a cap of bent
-sugi now (曲げわっぱ), what's under it burnt into its top, a notch from its far edge to its middle for the handle that stands there: on their vessels
+sugi now (曲げわっぱ), its top left plain, a notch from its far edge to its middle for the handle that stands there: on their vessels
 while the shop's shut, each hung by its rim over a brass tongue under the ledge's front edge, below its own vessel, while they're in use.
+(Item 2009, the owner's 「我知道是醬料碟的蓋子，但不用寫上名稱，hover會顯示即可。」: each had its name burnt into it, a letter either side of the notch, cut by it and by
+the tongue it hangs on. Nothing's written on them now: the board's own grain, the bent band's edge round it with the seam between, and the band's lap sewn with
+cherry bark. What's under it is said by pointing at it (kitchen/LedgeLids).)
 
 The ledge's own frame (the game's: x along it from the fan's end to the lemon's, y up from its top, z out to the cook), its middle the origin.
 - Lid0..Lid8: the caps, salt first, each lying as on its vessel: its origin its middle, its top's underside.
 - LedgeTongues: the nine tongues.
 Where each lies and hangs is printed (LIDS): game/service/ledgeLids.ts goes by the same.
 
-Run (after grilledfish.py and node scripts/care-art.mjs):
+Run (after grilledfish.py):
     blender -b --factory-startup --python blender/ledgelids.py -- <project path> [preview.png]
 """
 import math
@@ -23,14 +26,12 @@ from mathutils.geometry import tessellate_polygon
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
-import ricekit as R  # noqa: E402
 from ricekit import *  # noqa: E402,F403
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREVIEW = argv[1] if len(argv) > 1 else None
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-R.ART = os.path.join(HERE, "shots", "care-art")
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 seed(1972)
@@ -95,21 +96,28 @@ TONGUE_Y, TONGUE_T = -0.0335, 0.004
 # ---- the picture
 HI, LO, LN = (0.90, 0.74, 0.50), (0.82, 0.63, 0.38), (0.66, 0.45, 0.25)
 pg = Page(512, 512, HI)
-prints = art("lids")
 for i, (key, *_rest) in enumerate(LIDS):
     a = grain_wood(124, 124, HI, LO, LN, up=False, close=6.5, seed_cells=3 + i % 3)
     # (each off its own board: a touch lighter or darker, redder or yellower)
     a = np.roll(a, i * 37, 0) * np.array(((1.0, 0.98, 0.95), (0.95, 0.93, 0.9), (1.03, 1.0, 0.96))[i % 3], np.float32)
     v, u = np.mgrid[0:124, 0:124].astype(np.float32)
-    d = np.hypot(u - 61.5, v - 61.5) / 62
-    a = a * (1 - 0.3 * smooth(0.86, 1.0, d))[..., None] * (1 - 0.18 * smooth(0.90, 0.93, d) * smooth(0.97, 0.94, d))[..., None]
+    d, way = np.hypot(u - 61.5, v - 61.5) / 62, np.arctan2(v - 61.5, u - 61.5)
+    # (the board let into its band: a seam round it, a hair of light where the board's edge is taken off; outside that the band's own edge, paler, its grain running
+    # round, its corner rubbed off by the hand)
+    edge = np.array((0.93, 0.78, 0.55), np.float32) * (0.95 + 0.05 * np.sin(way * 23 + i) * np.sin(way * 7 + 2.0 * i))[..., None] * (1 - 0.09 * smooth(0.0, 1.0, np.abs(np.sin(d * 150))))[..., None]
+    a = a * (1 - 0.1 * smooth(0.6, 0.9, d))[..., None]
+    a = np.where((d > 0.912)[..., None], edge, a)
+    a = a * (1 - 0.5 * np.exp(-((d - 0.905) / 0.011) ** 2))[..., None] * (1 + 0.13 * np.exp(-((d - 0.872) / 0.013) ** 2))[..., None] * (1 - 0.3 * smooth(0.965, 1.0, d))[..., None]
     r, c = i // 3, i % 3
-    cell = prints[768 - (r + 1) * 256:768 - r * 256, c * 256:(c + 1) * 256]
-    # (burnt in: brown at its edges, near black where the iron lay)
-    ink = np.concatenate([np.ones_like(cell[..., :3]) * np.array((0.17, 0.085, 0.04), np.float32), cell[..., 3:]], -1)
-    lay(a, ink, 0, 0, 124, 124, 0.93)
     pg.put(f"top{i}", 2 + c * 128, 2 + r * 128, np.clip(a, 0, 1))
 band = grain_wood(56, 500, HI, LO, LN, up=False, close=3.4) * 0.93
+# (its lap: the end of the bent strip laid over its beginning, sewn with cherry bark: two rows of stitches either side of the edge)
+bv, bu = np.mgrid[0:56, 0:500].astype(np.float32)
+band = band * (1 - 0.45 * np.exp(-((bu - 150) / 1.1) ** 2))[..., None] * (1 + 0.1 * np.exp(-((bu - 153) / 1.4) ** 2))[..., None]
+for sx_ in (138, 144):
+    for sy_ in range(6, 52, 9):
+        k = smooth(1.0, 0.35, np.maximum(np.abs(bu - sx_ - (bv - sy_) * 0.12) / 1.7, np.abs(bv - sy_ - (4.5 if sx_ == 144 else 0)) / 3.6))
+        band = mix(band, np.array((0.36, 0.16, 0.09), np.float32), k * 0.92)
 pg.put("band", 2, 388, np.clip(band, 0, 1))
 inn = grain_wood(40, 300, HI, LO, LN, up=False, close=3.0) * 0.66
 pg.put("in", 2, 450, np.clip(inn, 0, 1))
@@ -191,7 +199,7 @@ for i, (key, sx, rin, under, deep, tool) in enumerate(LIDS):
         s.face([(a[0], -deep, a[1]), (b[0], -deep, b[1]), (c[0], -deep, c[1]), (d[0], -deep, d[1])], [pg.uv("rim", 0.5, 0.5)] * 4)
     lid = s.make(f"Lid{i}", MATS)
     parts.append(lid)
-    # (hung: its band's inside on the tongue, its label to the cook: its middle so far under the tongue, its top so far out from the ledge's front)
+    # (hung: its band's inside on the tongue, its top to the cook: its middle so far under the tongue, its top so far out from the ledge's front)
     hung = TONGUE_Y + TONGUE_T / 2 - rin
     SPOTS.append((key, round(sx, 4), round(under, 4), round(hung, 4), round(0.1025 + deep, 4), round(r, 4), round(float(end), 4), round(float(xm), 4), round(float(half), 4)))
 

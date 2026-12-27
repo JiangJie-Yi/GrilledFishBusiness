@@ -30,7 +30,8 @@ import { hhmm } from '@/game/world/clock'
 import { linesFor, OPEN_DORM, OPEN_HOME, type Spoken } from '@/data/commuteLines'
 import { heardBy, staffIn } from '@/game/staff/hearers'
 import { BOSS_BODY } from '@/game/staff/bossStamina'
-import { OMIKI_MS, OFFERING_COST } from '@/app/dishes'
+import { OFFERING_COST } from '@/app/dishes'
+import { BLESS_MS, offering, POUR_S } from '@/game/play/omiki'
 import type { DayLogPart } from './dayLog'
 import type { ShopCore } from '@/app/core/shop'
 import type { ChatCore } from '@/app/core/chat'
@@ -47,6 +48,8 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   // the omiki (御神酒) offered at the shrine by the door: for a while more come in and they order more
   const [omikiAt, setOmikiAt] = useState<number | null>(null)
   const [blessed, setBlessed] = useState(false)
+  /** (item 2020) the offering made last: when, and whether its light's been up */
+  const pour = useRef({ at: -1, lit: false })
   // closing: shut by the owner, the last customers finishing; leaving: they've gone and the staff are walking out
   // (past midnight: the sign's 深夜 stamp (the owner's: only then, not all evening))
   const lateNow = useClock((c) => isLate(c.minute))
@@ -88,11 +91,12 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   useEffect(() => { if (!ai) SHOP.counted = false }, [ai])
   // (open again: the night upstairs over with (item 637); the owner, wanted, comes down for it if he's still up there)
   useEffect(() => { if (ai) NIGHT_WITH.id = null }, [ai])
-  /** the last half hour begun: said in the kitchen's log (the current language and shop: the clock's timer is made once) */
-  const lastCallSay = useRef(() => {})
+  /** the last hour begun, no one more sat down (`take`, item 2008: the last half hour, nothing more taken to go either): said in the kitchen's log (the current language and shop: the clock's
+   * timer is made once) */
+  const lastCallSay = useRef((_take?: boolean) => {})
   // (into the day's log, where the shop's going on is told (talk): it went into the chat with the second cook (addTalk), unseen while the shop's
-  // open, and the last half hour began without a word (the owner's item 39, a whole day's log: only the owner's closing words at 04:30))
-  lastCallSay.current = () => talk('chef', LINES[lang].lastCall)
+  // open, and the last half hour began without a word (the owner's item 39, a whole day's log: only the owner's closing words at 02:30))
+  lastCallSay.current = (take = false) => talk('chef', take ? LINES[lang].lastTake : LINES[lang].lastCall)
   /** a new part of the night begun while the shop's open: who's coming in now, said in the day's log (item 377, data/guests' crowdPart) */
   const crowdSay = useRef((_p: CrowdPart) => {})
   crowdSay.current = (p) => talk('chef', LINES[lang].crowd[p])
@@ -192,8 +196,11 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   const offerOmiki = () => {
     // (offered already and its blessing on: said so, how long it has left (item 58: a click then did nothing at all, and read as the sake
     // gone from the shrine))
-    if (omikiAt !== null && performance.now() - omikiAt < OMIKI_MS) {
-      const s = Math.ceil((OMIKI_MS - (performance.now() - omikiAt)) / 1000)
+    const stands = offering(omikiAt === null ? null : performance.now() - omikiAt)
+    // (item 2020: still being poured, its light not up yet: there's nothing to say, it's on its way)
+    if (stands.on && !stands.lit) return
+    if (stands.lit) {
+      const s = Math.ceil(stands.left / 1000)
       say(tl(lang, `御神酒已經供上了：加持還有 ${s} 秒`, `お神酒はお供え済みです：ご加護はあと ${s} 秒`, `The sake's offered already: its blessing has ${s} s left`))
       return
     }
@@ -202,16 +209,27 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       return
     }
     book('offering', OFFERING_COST)
-    setOmikiAt(performance.now())
+    const now = performance.now()
+    pour.current = { at: now, lit: false }
+    setOmikiAt(now)
+    // (item 2020: the blessing itself as the golden light springs out of the shrine, told by it (onLight); with nothing of it drawn (the page behind another), a moment after it would have)
+    window.setTimeout(() => lightRef.current(now), POUR_S * 1000 + 500)
+    say(tl(lang, `供了一杯清酒（花費 ${money(1_000)}）`, `お神酒をお供えしました（${money(1_000)}）`, `Sake offered (${money(1_000)})`))
+  }
+  /** (item 2020, the owner's 「神龕的效果觸發，必須要特效金光跳出的瞬間。」) the golden light springs out of the shrine: Ebisu's blessing begins with it, that very moment (its card, its sounds, the
+   * customers), for its three minutes; once for each offering (`at`, when it was made) */
+  const light = (at: number) => {
+    if (pour.current.at !== at || pour.current.lit) return
+    pour.current.lit = true
     setBlessed(true)
-    window.setTimeout(() => setBlessed(false), OMIKI_MS)
-    say(tl(lang, `供了一杯清酒（花費 ${money(1_000)}）：這三分鐘客人會變多，也點得比較多`, `お神酒をお供えしました（${money(1_000)}）：三分間、お客さんが増えて、よく注文してくれます`, `Sake offered (${money(1_000)}): for three minutes more customers come, and order more`))
+    window.setTimeout(() => { if (pour.current.at === at) setBlessed(false) }, BLESS_MS)
+    say(tl(lang, '惠比壽收下了御神酒：這三分鐘客人會變多，也點得比較多', '恵比寿様がお神酒を召し上がりました：三分間、お客さんが増えて、よく注文してくれます', 'Ebisu has taken the sake: for three minutes more customers come, and order more'))
   }
   // (the shrine's offering as the room is given it: the same object until it's offered again, its handler always the latest (it reads the
   // cash), so the wall it hangs on isn't drawn again with every redraw of the app)
-  const offerRef = useRef(offerOmiki)
-  offerRef.current = offerOmiki
-  const omikiProp = useMemo(() => ({ pouredAt: omikiAt, onPour: () => offerRef.current() }), [omikiAt])
+  const offerRef = useRef(offerOmiki), lightRef = useRef(light)
+  offerRef.current = offerOmiki; lightRef.current = light
+  const omikiProp = useMemo(() => ({ pouredAt: omikiAt, onPour: () => offerRef.current(), onLight: () => { if (omikiAt !== null) lightRef.current(omikiAt) } }), [omikiAt])
   // (a new day on the clock (midnight) starts today's count of guests over)
   const clockDay = useClock((c) => c.day)
   useEffect(() => {

@@ -26,7 +26,7 @@ export function useBoard(moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: 
   const { changeQty, dish, stock } = kitchenCore
   const { hand, setFridgeOpen } = panelsPart
   const { guide, guideHours } = guidePart
-  const { afterWith, praise, setStaffPop, staffPop, urge } = staffPart
+  const { afterWith, praise, setStaffPop, staffPop, treat, urge } = staffPart
   const { buyIn, cooksNow, putAllBack, restock } = chefPart
   const { menuDish } = stagePart
   // (item 804: what the menu board, the first day's guide and the staff's pop-up are handed, held steady from one drawing of the page to the
@@ -52,6 +52,7 @@ export function useBoard(moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: 
   const popEv = useSteady({
     onPraise: () => { const w = popWho(); if (w) praise(dish.id, w); setStaffPop(null) },
     onUrge: () => { const w = popWho(); if (w) urge(dish.id, w); setStaffPop(null) },
+    onTreat: () => { const w = popWho(); if (w) treat(w.id); setStaffPop(null) },
     onAfter: (id: string) => { const w = popWho(); if (w) afterWith(dish.id, w, id as AfterId); setStaffPop(null) },
   })
   return { guideEv, guideShop, menuBoard, menuCost, menuEv, menuLayout, popEv }

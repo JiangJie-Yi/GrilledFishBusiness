@@ -19,10 +19,12 @@ export const monthOf = (d: number) => Math.floor((Math.max(1, d) - 1) / MONTH_DA
  * and went (the game's minutes from day 0), the minutes paid, those over eight hours and at night, and the pay (NT$, whole): the hour's pay,
  * the overtime's extra, the night's; `late` how many minutes after they were due; (item 1975) `rest`, the minutes of their break, not paid */
 export type DayWork = { d: number; s: 'in' | 'off' | 'none'; from?: number; to?: number; min?: number; overMin?: number; nightMin?: number
-  base?: number; over?: number; night?: number; late?: number; rest?: number }
+  base?: number; over?: number; night?: number; late?: number; rest?: number
+  /** (item 1992) drinks of the shop's on their own account (how many, NT$), off the day's pay */
+  tabs?: number; tab?: number }
 /** a month's so far: the days they were in, the minutes, the pay in its three parts */
-export type MonthWork = { m: number; days: number; min: number; base: number; over: number; night: number }
-export const payOfDay = (w: Pick<DayWork, 'base' | 'over' | 'night'>) => (w.base ?? 0) + (w.over ?? 0) + (w.night ?? 0)
+export type MonthWork = { m: number; days: number; min: number; base: number; over: number; night: number; tab?: number }
+export const payOfDay = (w: Pick<DayWork, 'base' | 'over' | 'night' | 'tab'>) => (w.base ?? 0) + (w.over ?? 0) + (w.night ?? 0) - (w.tab ?? 0)
 /** (item 1975) how many nights one of them's worked, as far as it's kept: the month's, or, a month just begun, the last days' */
 export const nightsIn = (r: Pick<Rota, 'att' | 'mon'>) => Math.max(r.mon?.days ?? 0, (r.att ?? []).filter((x) => x.s === 'in').length)
 
@@ -52,7 +54,7 @@ export function dayWorks(hired: Readonly<Record<string, Pick<Rota, 'shift' | 'we
     const [base, over, night] = shareOut([p.pay - p.over - p.night, p.over, p.night], whole[ids.indexOf(id)])
     const late = Math.round(p.from - Math.max(opened, hours, due.get(id) ?? -Infinity))
     out.set(id, { d, s: 'in', from: Math.round(p.from), to: Math.round(p.to), min: Math.round(p.min), overMin: Math.round(p.overMin), nightMin: Math.round(p.nightMin),
-      base, over, night, ...(late > LATE_AFTER ? { late } : {}), ...(p.rest && p.rest >= 1 ? { rest: Math.round(p.rest) } : {}) })
+      base, over, night, ...(late > LATE_AFTER ? { late } : {}), ...(p.rest && p.rest >= 1 ? { rest: Math.round(p.rest) } : {}), ...(p.tab ? { tab: p.tab, tabs: p.tabs } : {}) })
   }
   return out
 }
@@ -61,15 +63,16 @@ export function dayWorks(hired: Readonly<Record<string, Pick<Rota, 'shift' | 'we
 function together(a: DayWork, b: DayWork): DayWork {
   if (a.s !== 'in') return b.s === 'off' && a.s === 'none' ? a : b
   if (b.s !== 'in') return a
-  const sum = (k: 'min' | 'overMin' | 'nightMin' | 'base' | 'over' | 'night' | 'rest') => (a[k] ?? 0) + (b[k] ?? 0), rest = sum('rest')
-  return { ...a, to: b.to, min: sum('min'), overMin: sum('overMin'), nightMin: sum('nightMin'), base: sum('base'), over: sum('over'), night: sum('night'), ...(rest ? { rest } : {}) }
+  const sum = (k: 'min' | 'overMin' | 'nightMin' | 'base' | 'over' | 'night' | 'rest' | 'tab' | 'tabs') => (a[k] ?? 0) + (b[k] ?? 0), rest = sum('rest'), tab = sum('tab')
+  return { ...a, to: b.to, min: sum('min'), overMin: sum('overMin'), nightMin: sum('nightMin'), base: sum('base'), over: sum('over'), night: sum('night'), ...(rest ? { rest } : {}), ...(tab ? { tab, tabs: sum('tabs') } : {}) }
 }
 
 /** the month with a day's work added to it (begun afresh with a new month) */
 export function monthWith(mon: MonthWork | undefined, w: DayWork, again = false): MonthWork {
   const m = monthOf(w.d), was = mon?.m === m ? mon : { m, days: 0, min: 0, base: 0, over: 0, night: 0 }
   if (w.s !== 'in') return was
-  return { m, days: was.days + (again ? 0 : 1), min: was.min + (w.min ?? 0), base: was.base + (w.base ?? 0), over: was.over + (w.over ?? 0), night: was.night + (w.night ?? 0) }
+  const tab = (was.tab ?? 0) + (w.tab ?? 0)
+  return { m, days: was.days + (again ? 0 : 1), min: was.min + (w.min ?? 0), base: was.base + (w.base ?? 0), over: was.over + (w.over ?? 0), night: was.night + (w.night ?? 0), ...(tab ? { tab } : {}) }
 }
 
 /** a rota with the day just closed put on it: the last ATT_DAYS kept, and the month's */

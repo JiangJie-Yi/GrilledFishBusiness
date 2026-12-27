@@ -28,6 +28,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
+from foliage import Foliage, lin as leaf_lin, mixed  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -58,15 +59,10 @@ M = {
     "bronze": pbr("WcdBronze", lin("#7a5a2a"), rough=0.35, metal=0.8),
     "paper": pbr("WcLanternPaper", lin("#fff1cc"), rough=0.9),
     "moss": pbr("WcdMoss", (1, 1, 1), tex=image("wcd_moss", np.clip(moss, 0, 1).astype(np.float32)), rough=0.95),
-    "fern": pbr("WcdFern", lin("#5e8f3a"), rough=0.6),
     "dish": pbr("WcdDish", (1, 1, 1), tex=image("wcd_glaze", np.clip(glaze, 0, 1).astype(np.float32)), rough=0.25),
     "bamboo": pbr("WcdBamboo", (1, 1, 1), tex=image("wcd_bamboo", np.clip(bamboo, 0, 1).astype(np.float32)), rough=0.45),
     "node": pbr("WcdNode", lin("#8a7a3a"), rough=0.5),
     "twig": pbr("WcdTwig", lin("#3a2a1a"), rough=0.7),
-    "leaf": pbr("WcdLeaf", lin("#2f6a34"), rough=0.25),
-    "petal": pbr("WcdPetal", lin("#c41f38"), rough=0.4),
-    "stamen": pbr("WcdStamen", lin("#f2c230"), rough=0.6),
-    "bud": pbr("WcdBud", lin("#8a1a2a"), rough=0.4),
 }
 parts = []
 
@@ -151,29 +147,6 @@ def join(objs, name):
         if o_ in parts:
             parts.remove(o_)
     return o
-
-
-def leaf(name, at, along, up, length, width, mat, cup=0.25):
-    """a leaf: an ellipse two quads across and four long, folded a little along its midrib, cupped up at its edges; from `at`, pointing
-    `along`, its face toward `up`"""
-    along, up = Vector(along).normalized(), Vector(up).normalized()
-    side = along.cross(up).normalized()
-    up = side.cross(along).normalized()
-    bm = bmesh.new()
-    rows = []
-    for i in range(5):
-        t = i / 4
-        w = width * math.sin(math.pi * min(1.0, max(0.0, t * 0.92 + 0.04))) * (1.0 if t < 0.95 else 0.4)
-        c = Vector(at) + along * (length * t)
-        row = []
-        for j, sj in enumerate((-1, 0, 1)):
-            p = c + side * (sj * w / 2) + up * (abs(sj) * cup * w * 0.5 - (0.12 * w if sj == 0 else 0)) + up * (0.15 * length * math.sin(math.pi * t))
-            row.append(bm.verts.new(P(p.x, p.y, p.z)))
-        rows.append(row)
-    for i in range(4):
-        for j in range(2):
-            bm.faces.new((rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]))
-    return finish_obj(name, bm, mat)
 
 
 # ---------------------------------------------------------------------------------------------------- the lantern
@@ -361,43 +334,58 @@ for f in bm.faces:
         c = lp.vert.co
         lp[uvl].uv = (math.atan2(c.y, c.x) / (2 * math.pi) + 0.5, c.z * 8)
 ball = finish_obj("KokedamaBall", bm, "moss")
-ferns = []
+# (item 2006: its fern in fronds, each a stalk with its leaflets in pairs up it, smaller to its tip: blender/foliage.py. They were one
+# long leaf each)
+fern = Foliage("KokedamaFern", to=P)
 for k, (a, tilt, ln) in enumerate(((0.3, 0.55, 0.1), (1.6, 0.3, 0.12), (2.9, 0.6, 0.09), (4.2, 0.4, 0.11), (5.3, 0.7, 0.08))):
-    base = Vector((0.01 * math.cos(a), 0.09, 0.01 * math.sin(a)))
-    along = Vector((math.cos(a) * math.sin(tilt), math.cos(tilt), math.sin(a) * math.sin(tilt)))
-    ferns.append(leaf(f"fern{k}", base, along, Vector((math.cos(a), 0.0, math.sin(a))).cross(Vector((0, 1, 0))) if False else Vector((-math.sin(a), 0.0, math.cos(a))).cross(along),
-                      ln, 0.018, "fern", cup=0.1))
-kokedama = join([dish, ball] + ferns, "Kokedama")
+    out_ = Vector((math.cos(a), 0.0, math.sin(a)))
+    base = Vector((0.01 * math.cos(a), 0.088, 0.01 * math.sin(a)))
+    line = [base + (out_ * math.sin(tilt * (0.7 + 0.8 * s)) + Vector((0, math.cos(tilt * (0.7 + 0.8 * s)), 0))) * ln * s for s in (0, 0.33, 0.67, 1.0)]
+    across = out_.cross(Vector((0, 1, 0)))
+    dark, fresh = leaf_lin("#2f5e22"), leaf_lin("#8fbe54")
+    fern.thread(line, 0.0022, 0.0, leaf_lin("#4a5a24"), leaf_lin("#7fa04a"), side=across)
+    for m in range(6):
+        s = 0.2 + 0.13 * m
+        i0 = min(2, int(s * 3))
+        q, d = line[i0].lerp(line[i0 + 1], s * 3 - i0), (line[i0 + 1] - line[i0]).normalized()
+        g = mixed(dark, fresh, 0.15 + 0.75 * m / 5)
+        for sd in (-1, 1):
+            fern.leaf(q, q + (across * sd * 0.92 + d * 0.5 + Vector((0, -0.12, 0))) * (0.027 * (1 - 0.11 * m) * ln / 0.1), 0.0085 * (1 - 0.07 * m), g, mixed(g, fresh, 0.5), at=0.4, fold=0.15)
+kokedama = join([dish, ball], "Kokedama")
+fern = fern.done()
+fern.parent = kokedama
+parts.append(fern)
 
 # ---------------------------------------------------------------------------------------------------- the camellia in its bamboo vase
 vase = lathe("CamelliaVase", [(0.028, 0.0), (0.029, 0.03), (0.03, 0.07), (0.031, 0.1)], 12, "bamboo", cap_foot=True)
 nodes = [lathe(f"node{k}", [(0.031 + 0.001 * k, y - 0.003), (0.034 + 0.001 * k, y), (0.031 + 0.001 * k, y + 0.003)], 12, "node") for k, y in enumerate((0.025, 0.065))]
 inside = lathe("CamelliaWater", [(0.027, 0.085), (0.0275, 0.0855)], 12, "node", cap_top=True)
 twig = tube("CamelliaTwig", [(0.0, 0.06, 0.0), (0.008, 0.14, 0.004), (0.02, 0.21, 0.006), (0.026, 0.25, 0.006)], 0.0028, "twig")
-leaves = []
+# (item 2006: its leaves, its petals and its bud each a piece of its own, blender/foliage.py)
+bloom = Foliage("CamelliaBloom", to=P)
 for k, (t, a, ln) in enumerate(((0.12, 0.6, 0.06), (0.15, 2.6, 0.065), (0.18, 4.2, 0.055), (0.2, 1.4, 0.05), (0.22, 3.6, 0.05))):
     base = Vector((0.006 + 0.08 * (t - 0.12), t, 0.004))
-    along = Vector((math.cos(a) * 0.8, 0.45, math.sin(a) * 0.8))
-    leaves.append(leaf(f"leaf{k}", base, along, Vector((0, 1, 0)), ln, 0.03, "leaf", cup=0.2))
-# (the flower: five cupped petals round, opening outward and up, the stamens' crown in the middle)
+    along = Vector((math.cos(a) * 0.8, 0.3, math.sin(a) * 0.8)).normalized()
+    bloom.leaf(base, base + along * ln, 0.029, leaf_lin("#1f4f26"), leaf_lin("#4f9448"), n=8, at=0.46, fold=0.14, arch=0.1)
+# (the flower: five cupped petals round, opening outward and up, three smaller inside them, more upright, the stamens' crown in the middle)
 fc = Vector((0.028, 0.255, 0.006))
-petals = []
+for n_, ph, lean, L, W, c0, c1 in ((5, 0.3, 1.0, 0.042, 0.04, "#8e1226", "#d8304a"), (3, 1.0, 0.42, 0.031, 0.031, "#a5182e", "#e2475c")):
+    for k in range(n_):
+        a = 2 * math.pi * k / n_ + ph
+        o = Vector((math.cos(a), 0, math.sin(a)))
+        bloom.petal(fc, o * math.sin(lean) + Vector((0, math.cos(lean), 0)), Vector((0, math.sin(lean), 0)) - o * math.cos(lean), L, W, leaf_lin(c0), leaf_lin(c1), n=4, cup=0.3, blunt=0.62)
 for k in range(5):
-    a = 2 * math.pi * k / 5 + 0.3
-    along = Vector((math.cos(a) * 0.7, 0.75, math.sin(a) * 0.7))
-    petals.append(leaf(f"petal{k}", fc, along, Vector((0, 1, 0)), 0.042, 0.04, "petal", cup=0.6))
-# (and three smaller inside them, more upright, round the stamens)
-for k in range(3):
-    a = 2 * math.pi * k / 3 + 1.0
-    along = Vector((math.cos(a) * 0.35, 0.95, math.sin(a) * 0.35))
-    petals.append(leaf(f"petalIn{k}", fc, along, Vector((math.cos(a), 0, math.sin(a))), 0.03, 0.03, "petal", cup=0.6))
-stamen = lathe("stamen", [(0.008, -0.002), (0.009, 0.012), (0.006, 0.016)], 8, "stamen", at=tuple(fc), cap_top=True)
-bm = bmesh.new()
-bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.011)
-for vt in bm.verts:
-    vt.co = P(-0.012 + vt.co.x, 0.19 + vt.co.z * 1.4, 0.01 - vt.co.y)
-bud = finish_obj("bud", bm, "bud")
-camellia = join([vase] + nodes + [inside, twig] + leaves + petals + [stamen, bud], "Camellia")
+    a = 2 * math.pi * k / 5
+    q = fc + Vector((math.cos(a) * 0.004, 0.004, math.sin(a) * 0.004))
+    bloom.leaf(q, q + Vector((math.cos(a) * 0.004, 0.02, math.sin(a) * 0.004)), 0.0055, leaf_lin("#f6e6a0"), leaf_lin("#f0b21e"), at=0.75, fold=0.2, row="plain")
+bloom.berry((-0.012, 0.19, 0.01), 0.009, leaf_lin("#c02a40"), leaf_lin("#5c7a34"), tall=1.55)
+# (the green cup the flower sits in, on the twig's end; the bud's own stalk off the twig: they were stuck on nothing)
+bloom.berry(fc - Vector((0.001, 0.001, 0)), 0.0075, leaf_lin("#6f9a44"), leaf_lin("#3f5a26"), tall=1.1)
+bloom.thread([(0.012, 0.166, 0.0045), (-0.004, 0.172, 0.008), (-0.012, 0.18, 0.01)], 0.003, 0.0022, leaf_lin("#3f3020"), leaf_lin("#5c7a34"))
+camellia = join([vase] + nodes + [inside, twig], "Camellia")
+bloom = bloom.done()
+bloom.parent = camellia
+parts.append(bloom)
 
 kokedama.location = P(0.3, 0, 0)
 camellia.location = P(0.5, 0, 0)

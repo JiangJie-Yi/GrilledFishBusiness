@@ -134,7 +134,7 @@ export function tillNights(from: number, come: readonly number[]): ReadonlySet<n
   return new Set(come.map((n, i) => ({ n, day: from + i })).filter((x) => x.n >= TILL_GUESTS).sort((a, b) => b.n - a.n || weekday(b.day) - weekday(a.day))
     .slice(0, TILL_NIGHTS).map((x) => x.day))
 }
-/** how many customers a night is worth a third on the floor for, the middle shift (and so two of them from 18:00 till 02:00, not from 20:30 till 00:30), and a stock keeper of its own.
+/** how many customers a night is worth a third on the floor for, the middle shift (and so two of them from 17:30 till 01:30, not from 18:30 till 00:30), and a stock keeper of its own.
  * (Item 1965: a full night's, no ordinary one's (it was 32): two nights alike but for that, 36 customers each, 88 dishes without a third and 79 with, 1,500 NT$ more in wages) */
 export const MID_AT = 44, STOCK_AT = 16
 /** (item 1965, the owner's 「每位員工的效益最大化，盡可能不有閒置狀況」 (1902) and a night that pays its way) which nights of the week those are, by the calendar: Monday, Wednesday, Friday and Saturday,
@@ -146,8 +146,8 @@ export const stockNight = (day: number, guests: number, first = false) =>
   guests >= STOCK_AT && (first || guests >= MID_AT || STOCK_DAYS.has(dateAt({ day, minute: 0 }).getDay()))
 /**
  * The crew a night of so many customers is worth, the ones it can least do without first; `till`: one of the nights with someone at the till. (Item 1975) Two halves of eight hours:
- * the second cook and a server open it, the third cook and the second server close it, the four of them in together from 20:30 till 00:30, and the stock keeper in the middle, the
- * busiest of it in his hours; the manager the whole of it, twelve hours, on hers. (Item 1858's, whole nights measured: a second on the floor from the opening brought in no more than
+ * the second cook and a server open it, the third cook and the second server close it, the four of them in together from 18:30 till 00:30 (item 2008's hours; 20:30 before them), and the stock keeper in the middle, the
+ * busiest of it in his hours; the manager the whole of it, twelve hours, on hers. (Item 1858's, whole nights of twelve hours measured: a second on the floor from the opening brought in no more than
  * one from 20:30, 23,445 against 23,425; the owner's own at the fire, the third cook's hands were the ones worth having.) An ordinary night's six against the four of them alone,
  * measured too: the two halves' four cost 3,600 less, had 29 customers and 62 dishes against 33 and 84, somebody waiting three hours for their first bite, and left the shop much the same
  */

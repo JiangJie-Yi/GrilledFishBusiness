@@ -781,6 +781,19 @@ export function latchSound(at: THREE.Vector3) {
   ping(a, t, 1900, 0.18, 0.07, o)
 }
 
+/** (item 2013) the safe's dial spun to its number and back, heard at `at`: the wheel's ticks close together, slower onto each number */
+export function safeDialSound(at: THREE.Vector3) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('safe-dial', 200)) return
+  const t = a.currentTime, o = out(a, 0.16 * near, pan)
+  for (const dt of [0.03, 0.07, 0.1, 0.13, 0.165, 0.21, 0.28, 0.35, 0.39, 0.43, 0.48]) {
+    const k = noise(a, 0.005, (x) => 1 - x, 0.1)
+    const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 4100; bp.Q.value = 3
+    k.connect(bp).connect(o); k.start(t + dt)
+  }
+}
+
 /** (item 1201) a clap of the hands before the shrine (柏手): a sharp slap of noise, its body low under it, the room's answer a moment on */
 export function clapSound(at: THREE.Vector3) {
   const a = ctx()
@@ -882,6 +895,16 @@ export function plateDownSound(at: THREE.Vector3) {
   ping(a, t, 2650, 0.22, 0.09, o)
   ping(a, t, 4100, 0.08, 0.05, o)
   ping(a, t, 210, 0.3, 0.06, o)
+}
+/** (item 1991) landing from a jump on the boards: a soft low thump, both feet */
+export function landSound(at: THREE.Vector3) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate(`land${at.x.toFixed(1)}${at.z.toFixed(1)}`)) return
+  const t = a.currentTime, o = out(a, 0.3 * near, pan)
+  ping(a, t, 92, 0.5, 0.1, o)
+  ping(a, t + 0.018, 118, 0.3, 0.07, o)
+  ping(a, t, 240, 0.08, 0.035, o)
 }
 /** a bar stool pulled out over the boards: a short wooden scrape, low, its feet's rub dying away */
 export function stoolSound(at: THREE.Vector3) {

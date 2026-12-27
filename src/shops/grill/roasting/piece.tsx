@@ -132,6 +132,8 @@ export type Piece = {
   byBoss?: boolean
   /** (item 1360) the fish he's grilled himself to try (Roasting's runSelfGrill): what he thinks of it isn't the player's tasting's */
   selfGrill?: boolean
+  /** (item 1995) the fish he's grilling the cat at the door: how much smaller it's drawn than the others of its kind (as long as in his hand from the freezer, and on the cat's plate) */
+  forCat?: number
   /** once served: the plate, dish or basket it's on (plate-n, dish-n, basket-n), and where on it */
   container: string | null
   local: THREE.Vector3
@@ -258,6 +260,8 @@ export type RoastingProps = {
   ai?: boolean
   /** the shop's shut and being worked by hand (see game/mode) */
   research?: boolean
+  /** (item 2000) the hearth worked by the player's hand: the shop shut, in any view it's seen from (game/kitchen/mode's canCookByHand) */
+  byHand?: boolean
   /** the AI customers order from the menu, and the chef adds charcoal, through the app */
   /** order something; false if it couldn't be (the fire or the basket is full) */
   /** `reuse`: made from a portion already put out and eaten (Roasting's revived it): paid for, but no new portion put out */

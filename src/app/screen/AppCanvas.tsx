@@ -91,7 +91,7 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
             the fire); not the free view or the owner's own eyes, nor in the editor; in the canvas's own layer, under everything drawn over the
             view) */}
         {!!dish.roast && !editOn && !phone && view !== 'free' && !VIEW_SPOTS.find((v) => v.id === view)?.follow && (
-          <div className={`grill-focus${hand ? '' : ' is-centered'}`} aria-hidden="true"><i /><b /></div>
+          <div className={`grill-focus${research ? '' : ' is-centered'}`} aria-hidden="true"><i /><b /></div>
         )}
         <Crash inline onCaught={setGlBroke}>
         {/* (a phone: no 3D view at all, a card in its place (PhoneClosed)) */}
@@ -153,12 +153,13 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
           {!NO_SCENE && <Scene active={active} orders={orders} theme={theme} sky={sky} reducedMotion={reducedMotion}
             fire={fire} heat={heat} frame={frame} menuFolded={menuFolded} onOffFire={sceneOffFire}
             onEat={onEat} onNotice={sceneNotice}
-            resetView={resetView} pins={viewMenu} view={view} onView={(v) => goView(v)} dorm={dorm} onDormDrawn={onDormDrawn} ai={ai} prep={prep} research={research} onOrder={sceneOrder} onAddCharcoal={addCharcoal} onSay={talk}
+            resetView={resetView} pins={viewMenu} view={view} onView={(v) => goView(v)} dorm={dorm} onDormDrawn={onDormDrawn} ai={ai} prep={prep} research={research} hand={hand} onOrder={sceneOrder} onAddCharcoal={addCharcoal} onSay={talk}
             lang={lang} notes={notes} spotOn={spotOn && !opened[dish.id]} chefOf={chefOf} crowdOf={(id) => (staffOf(id, 'cashier').length || staffOf(id, 'manager').length ? 1 : 1.8) * (blessed ? 0.65 : 1) / treasureLuck()} blessed={blessed}
             omiki={omikiProp} onDrink={onDrink} onWalkOut={refund} onVisit={treasuresPart.onVisit} entriesOf={entriesOf} onOrderEntry={onOrderEntry}
             guestsBy={guestsBy}
             crewOf={(id) => (id === dish.id ? crewNow : [])} onGuests={setShopGuests}
             livingOf={(id) => (CANDIDATES[id] ?? []).filter((w) => hired[id]?.[w.id]?.lives).map((w) => ({ id: w.id, role: w.role, look: w.look }))}
+            othersOf={(id) => (CANDIDATES[id] ?? []).filter((w) => hired[id]?.[w.id] && !hired[id][w.id].lives).map((w) => ({ id: w.id, role: w.role, look: w.look, bond: hired[id][w.id].bond ?? 50 }))}
             phone={phone} inUse={DISHES.map((d) => d.id).filter((id) => [ordersBy.closed[id], ordersBy.open[id]].some((o) => Object.values(o ?? {}).some((n) => n > 0)))} />}
           </SteadyLoop>
         </Canvas></StillWhileMade>}

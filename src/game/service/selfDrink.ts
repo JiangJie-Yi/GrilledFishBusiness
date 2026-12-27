@@ -4,9 +4,9 @@ import { CLOSE_AT } from '@/game/world/hours'
  * (item 1300, the owner's 「在閉店時，會隨機觸發去拿飲料喝」) With the shop shut, those in it now and then fetch themselves something to
  * drink from the fridges and drink it there: the owner while the floor's his (no server on), now and then, at no set time; the floor's
  * servers some nights once their night's work is done, before they go home (in the getting ready before the doors open they're at work to
- * the last minute). Never two at the fridge together, nor one straight after another; at most twice a night for him, once for each of
- * them and one of them a night. What each likes, of what's in the fridges. Taken out of the stock and booked as the shop's own use, at what
- * the bottle cost (app/domains/orders).
+ * the last minute); (item 1992) and in a quiet moment with the doors open (game/staff/drinkTab's quietFor), some nights. Never two at the fridge together, nor one straight after another; at most twice a night for him, once for each of
+ * them. What each likes, of what's in the fridges. Taken out of the stock and booked at what the bottle cost: his as the shop's own use, theirs
+ * on their own account (app/domains/drinkTab).
  */
 
 /** who's having it */
@@ -22,7 +22,7 @@ export const SIP_AGAIN: readonly [number, number] = [150, 330]
 /** the game's minutes at the least from one person's to the next's: never two at the fridge together, nor one straight after another */
 export const SIP_APART = 50
 
-/** the shop's night it is: from one closing (04:30) to the next (the game's minutes, from the first day's midnight) */
+/** the shop's night it is: from one closing (02:30) to the next (the game's minutes, from the first day's midnight) */
 export const sipNight = (minutes: number) => Math.floor((minutes - CLOSE_AT) / 1440)
 /** the owner's hours after closing (till ten in the morning: his night's done, a can of beer); the rest of the day tea */
 export const ownerLate = (minuteOfDay: number) => minuteOfDay >= CLOSE_AT && minuteOfDay < 10 * 60
@@ -46,7 +46,9 @@ export const sipHad = (plan: SipPlan, minutes: number, u: number): SipPlan => ({
 /** (the staff) their night's work done and the shop shut, a drink before they go home: some nights (SIP_AFTER_WORK of them, by their roll
  * for the night), none had tonight, and none of the others had one tonight (`staffNight`: the night one of them last did): one of them at
  * the fridge while the rest go */
-export const SIP_AFTER_WORK = 0.4
+export const SIP_AFTER_WORK = 0.55
+/** (item 1992) and in a quiet moment while it's open: this many of their nights, by the same roll */
+export const SIP_QUIET = 0.75
 export const sipAfterWork = (plan: SipPlan, staffNight: number) => plan.had < SIP_MOST.staff && plan.roll < SIP_AFTER_WORK && plan.night !== staffNight
 
 /** the drinking's beats (their pace's seconds): up to the mouth, held there tipped up drinking, down again before the chest, and a rest
@@ -86,8 +88,8 @@ export const sipTip = (i: number, n: number) => (i === n - 1 ? 1.62 : 0.95 + 0.3
 /** the drinks that hiss as they're opened (a can's tab, a soda's cap, the ramune's marble) */
 export const SIP_FIZZ: ReadonlySet<string> = new Set(['beerCan', 'highball', 'chuhai', 'cola', 'ramune', 'yuzuSoda', 'lacticSoda'])
 
-/** what each likes, the first liked best: the owner after closing a can of beer or a highball, if he could reach them (they stand on the
- * alcohol's top shelf, over anyone's reach: GuestBar3D's sipPlace offers only what's in reach), else a ramune, or tea; in the day tea or
+/** what each likes, the first liked best: the owner after closing a can of beer or a highball (on the alcohol's top shelf: item 1991,
+ * he jumps for it), else a ramune, or tea; in the day tea or
  * coffee; the young a soda (the young women a cultured soda, a yuzu soda, juice), the others coffee or tea, the old tea */
 export const SIP_LIKES = {
   ownerLate: ['beerCan', 'highball', 'ramune', 'oolong'],

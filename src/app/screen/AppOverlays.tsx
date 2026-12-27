@@ -15,6 +15,7 @@ import { PhoneOrders } from '@/ui/panels/PhoneOrders'
 import { KitchenTickets } from '@/ui/panels/KitchenTickets'
 import { RegisterManual } from '@/ui/panels/RegisterManual'
 import { RedBook } from '@/ui/panels/RedBook'
+import { SafeBox } from '@/ui/panels/SafeBox'
 import { TreasureBox } from '@/ui/panels/TreasureBox'
 import { TreasureFound } from '@/ui/hud/TreasureFound'
 import { MeterPanel } from '@/shops/grill/decor/MeterPanel'
@@ -111,6 +112,7 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
       {/* (item 1874: the electricity and the water meters', by a click on either; item 1879: the chest's under the beckoning cats) */}
       <MeterPanel lang={lang} />
       <TreasureBox lang={lang} />
+      <SafeBox lang={lang} />
       <TreasureFound lang={lang} />
       {/* (另起爐灶's card (item 1588), asked from the rating drawer's own tab for it (item 1610) and the office's foot) */}
       <StartOver lang={lang} onConfirm={startOver} />
@@ -149,7 +151,7 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
             urgeWait={w ? urgeWait(URGED.get(w.id), performance.now()) : 0}
             // (from the office, one not at work isn't there to be thanked or asked down)
             after={boss || resting || (off && staffPop?.sheet) ? 'away' : after}
-            onPraise={popEv.onPraise} onUrge={popEv.onUrge} onAfter={popEv.onAfter} onClose={closeStaffPop} />
+            onPraise={popEv.onPraise} onUrge={popEv.onUrge} onTreat={popEv.onTreat} onAfter={popEv.onAfter} onClose={closeStaffPop} />
         )
       })()}
       <TillPanel lang={lang} open={tillOpen} cash={cash} read={tillDrawer} locked={tillLocked} onTake={tillTake} onTakings={tillTakings} onAll={tillAll}

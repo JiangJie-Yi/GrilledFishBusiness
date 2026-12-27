@@ -9,10 +9,13 @@ import { Glyph } from '@/ui/art/GameIcons'
 import type { GlyphId } from '@/ui/art/glyphs'
 import { Avatar } from '@/ui/art/Avatar'
 import { CharmTag } from '@/ui/art/CharmTag'
+import { MateTag } from '@/ui/art/MateTag'
 import { NatureTag } from '@/ui/art/NatureTag'
+import type { OwnerTie } from '@/game/staff/companion'
 import type { Natured } from '@/game/staff/nature'
 import { FitLine } from '@/ui/kit/FitLine'
 import type { Look, Role } from '@/data/staff'
+import { money } from '@/data/currency'
 import { StaffSheet, type SheetOf } from './StaffSheet'
 
 /**
@@ -27,16 +30,16 @@ import { StaffSheet, type SheetOf } from './StaffSheet'
 export type StaffPopAt = { id: string; x: number; y: number; sheet?: boolean
   /** the office's panel, across: the card stood beside it (it covered the faces next to the one clicked), and the roster's foot, under which it's put with no room beside */
   by?: { left: number; right: number; foot: number } }
-/** (item 1860) whose card it is: their name, their picture, their job and shift in a line, and what their sheet shows; (item 1969) what they're like (none: the owner, that's you) */
-export type StaffPopWho = { id: string; name: string; look: Look; role: Role | 'owner'; about: string; sheet: SheetOf; w?: Natured & { role: Role } }
+/** (item 1860) whose card it is: their name, their picture, their job and shift in a line, and what their sheet shows; (item 1969) what they're like (none: the owner, that's you); (item 2007) and what they are to him */
+export type StaffPopWho = { id: string; name: string; look: Look; role: Role | 'owner'; about: string; sheet: SheetOf; w?: Natured & { role: Role }; tie?: OwnerTie | null }
 /** how wide the card is with the sheet out, and the room left for it down the screen */
-const SHEET_W = 336, SHEET_H = 560
+const SHEET_W = 336, SHEET_H = 630
 export type AfterButton = { id: string; label: string; hint: string; why: string | null }
 /** (item 1610) after work's things, each its picture before its word: thanks a heart, a beer two glasses, shogi a piece, the ball game a ball,
  * tea a cup, a late bite a bowl, home town a house */
 const AFTER_ICON: Partial<Record<string, GlyphId>> = { thanks: 'heart', beer: 'cheers', shogi: 'shogi', radio: 'baseball', tea: 'tea', latebite: 'bowl', hometown: 'home' }
 
-export const StaffPop = memo(function StaffPop({ lang, at, name, who, praiseOk, praiseWhy, urgeWait, after, onPraise, onUrge, onAfter, onClose }: {
+export const StaffPop = memo(function StaffPop({ lang, at, name, who, praiseOk, praiseWhy, urgeWait, after, onPraise, onUrge, onTreat, onAfter, onClose }: {
   lang: Lang; at: StaffPopAt | null; name: string
   who: StaffPopWho | null
   praiseOk: boolean; praiseWhy: string
@@ -44,7 +47,9 @@ export const StaffPop = memo(function StaffPop({ lang, at, name, who, praiseOk, 
   urgeWait: number
   /** off duty: what can be done with them now (null: on duty, praise and hurry) */
   after: AfterButton[] | null | 'away'
-  onPraise: () => void; onUrge: () => void; onAfter: (id: string) => void; onClose: () => void
+  onPraise: () => void; onUrge: () => void
+  /** (item 1992) the drinks they've put down to themselves today on the owner after all */
+  onTreat: () => void; onAfter: (id: string) => void; onClose: () => void
 }) {
   usePanelSound(!!at)
   useEsc(!!at, onClose)
@@ -60,6 +65,7 @@ export const StaffPop = memo(function StaffPop({ lang, at, name, who, praiseOk, 
   if (!at) return null
   const out = turned?.at === at ? turned.out : !!at.sheet
   const t3 = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
+  const tab = who?.sheet.live?.tab ?? 0
   // (by the pointer, kept on the screen)
   const W = window.innerWidth, by = at.by
   const beside = !by ? null : by.left - SHEET_W - 10 >= 12 ? by.left - SHEET_W - 10 : by.right + 10 + SHEET_W + 12 <= W ? by.right + 10 : null
@@ -67,7 +73,7 @@ export const StaffPop = memo(function StaffPop({ lang, at, name, who, praiseOk, 
   const top = Math.max(12, Math.min(window.innerHeight - (out ? SHEET_H : after ? 206 : 166), by && beside === null ? by.foot + 6 : at.y - 20))
   const fast = Math.round((URGE_PACE - 1) * 100)
   // (items 1969, 1945: what they're like and their charm, in a line of their own: after a long name the two ran under the card's ×)
-  const tags = who?.w && <span className="staff-pop-tags"><NatureTag w={who.w} lang={lang} /><CharmTag w={who.w} lang={lang} /></span>
+  const tags = who?.w && <span className="staff-pop-tags"><MateTag tie={who.tie} female={who.look.female} lang={lang} /><NatureTag w={who.w} lang={lang} /><CharmTag w={who.w} lang={lang} /></span>
   // (on the page itself, over the office)
   return createPortal(
     <div className={`staff-pop${out ? ' is-sheet' : ''}`} role="dialog" aria-label={name} style={{ left, top }}>
@@ -92,6 +98,8 @@ export const StaffPop = memo(function StaffPop({ lang, at, name, who, praiseOk, 
           title={urgeWait > 0 ? t3(`剛催過了：${urgeWait} 秒後才能再催`, `さっき急かした：あと ${urgeWait} 秒`, `Just hurried: again in ${urgeWait} s`)
             : t3(`催促：${URGE_S} 秒內快 ${fast}%，好感 -1`, `急かす：${URGE_S} 秒間 ${fast}% 速い、好感度 -1`, `Hurry them: ${fast}% quicker for ${URGE_S} s, bond -1`)}>
           <Glyph id="fast" size={12} className="is-lead" />{urgeWait > 0 ? t3(`催促（${urgeWait}）`, `急かす（${urgeWait}）`, `Hurry (${urgeWait})`) : t3('催促', '急かす', 'Hurry')}</button>
+        {!!tab && <button type="button" onClick={onTreat} title={t3(`今天記在帳上的飲料 ${money(tab)}，改由店裡出（好感 +1）`, `今日のツケ ${money(tab)} を店で持つ（好感度 +1）`, `Today's drinks on their tab, ${money(tab)}: on the shop instead (bond +1)`)}>
+          <Glyph id="cheers" size={12} className="is-lead" />{t3('飲料我請', 'おごる', 'My treat')}</button>}
       </div>
       )}
       {out && who && <StaffSheet key={at.id} lang={lang} of={who.sheet} />}

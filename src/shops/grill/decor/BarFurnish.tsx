@@ -8,6 +8,7 @@ import { leafFar, leafPace } from '@/game/world/rainLook'
 import { reflectStudio } from '@/scene/render/studio'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
+import { FOLIAGE, leafed } from '@/scene/props/foliage'
 import { inkModel } from '@/scene/render/inkHull'
 
 /**
@@ -51,6 +52,8 @@ function toonOf(url: string, scene: THREE.Group) {
   root.traverse((o) => {
     const m = o as THREE.Mesh
     if (!m.isMesh) return
+    // (the bamboos' leaves: item 2006, the one material every plant's have)
+    if (leafed(m)) { m.castShadow = false; m.receiveShadow = true; return }
     const src = m.material as THREE.MeshStandardMaterial
     let t = mats.get(src)
     if (!t) {
@@ -58,11 +61,10 @@ function toonOf(url: string, scene: THREE.Group) {
         // (the washroom's mirror kept a mirror: nearly smooth (the rest a little softened))
         ? new THREE.MeshPhysicalMaterial({ color: src.color.clone(), map: src.map, metalness: src.metalness, roughness: src.name === 'WashMirror' ? 0.04 : Math.max(0.2, src.roughness), clearcoat: 0.5,
           ...(FINISH[src.name] ? { ...FINISH[src.name], color: FINISH[src.name].color ? new THREE.Color(FINISH[src.name].color) : src.color.clone() } : {}) })
-        // (the chair back's kumiko, and the bamboo's leaves (each a card, item 154): one picture, its gaps cut out by its alpha (tested, not
-        // blended), seen from either side)
-        : src.name === 'TillKumiko' || /Cutout/.test(src.name)
+        // (the chair back's kumiko: one picture, its gaps cut out by its alpha (tested, not blended), seen from either side)
+        : src.name === 'TillKumiko'
           ? new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map, alphaTest: 0.5, side: THREE.DoubleSide })
-          : new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map, side: /Leaves/.test(m.name) ? THREE.DoubleSide : THREE.FrontSide })
+          : new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map })
       mats.set(src, t)
     }
     // (chrome real metal, the studio in it: with nothing to reflect it drew black (the cistern's spout, the owner saw))
@@ -119,7 +121,7 @@ export function DoorBambooModel() {
   const obj = useMemo(() => {
     const o = toonOf(DOOR_BAMBOO_URL, gltf.scene)
     // (item 737, the owner's 「然後陰影要算出來」: out under the eave, in the sun, it casts and takes shadows: its culms, its box and its
-    // leaves, these cut out by their picture (alphaTest: toonOf's Cutout), so the sun's map has them leaf shaped, not as cards; its batch
+    // leaves, each its own shape in the sun's map; its batch
     // carries the flag on (StaticBatch))
     o.traverse((m) => { if ((m as THREE.Mesh).isMesh) { m.castShadow = true; m.receiveShadow = true } })
     return o
@@ -176,7 +178,7 @@ export function DoorBambooSway() {
       const geo = me.geometry, attr = geo.attributes.position as THREE.BufferAttribute, n = attr.count
       const base = Float32Array.from(attr.array as ArrayLike<number>)
       const k = new Float32Array(n), band = new Uint8Array(n)
-      const leaf = /Cutout/.test((me.material as THREE.Material).name) || /Leaves/.test(me.name)
+      const leaf = me.material === FOLIAGE
       const ph = leaf ? new Float32Array(n) : null
       for (let i = 0; i < n; i++) {
         const x = base[3 * i], y = base[3 * i + 1], z = base[3 * i + 2]
