@@ -115,6 +115,18 @@ export function leafRolls(l: Leaf, dt: number): boolean {
 }
 /** how far open it's drawn: with its knock, a little back off its end and home */
 export const leafShown = (l: Leaf) => (l.knock > 0 ? Math.min(1, Math.max(0, l.k + (l.end ? -1 : 1) * KNOCK * Math.sin(Math.PI * (l.knock / KNOCK_S)))) : l.k)
+const ALONE = newLeaf()
+/** how far open the leaf is `t` on in a motion done by itself (0..1, and on past its end), opening it from shut or shutting it from right open: where the hand has it, and let go of, rolled on home by then
+ * (the motion editor's stage, stopped or drawn along at any moment of it) */
+export function leafAlone(m: Motion, t: number, does: 'open' | 'shut'): number {
+  const g = gripsOf(m), open = does === 'open', at = (k: number) => (open ? k : 1 - k)
+  if (g.off <= g.on || t <= g.on) return at(0)
+  if (t < g.off) return at(gripAt(m, t, HAND).drawn)
+  ALONE.k = at(g.far); ALONE.knock = 0; ALONE.v = 0
+  leafLet(ALONE, open ? 1 : 0, g.v)
+  for (let s = Math.min(6, (t - g.off) * m.s); s > 1e-6; s -= 1 / 60) leafRolls(ALONE, Math.min(s, 1 / 60))
+  return leafShown(ALONE)
+}
 
 // ---- one going through it
 

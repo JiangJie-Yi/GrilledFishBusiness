@@ -39,9 +39,11 @@ import { Glyph } from '@/ui/art/GameIcons'
 import { getCharHidden, onCharHidden, setCharHidden, toggleEdit } from '@/shops/grill/edit'
 import { CreatureOnStand, creatureSpeed, type Creature, type CreatureAct } from './creatures'
 import { exportFigure, setExportStand } from './exportModel'
+import { DoorOnStand } from './doorOnStand'
 import { MotionEditor } from './MotionEditor'
+import { MotionList } from './MotionList'
 import { MotionClock, playedActing, playedMix, PoseHolds } from './motionPlayer'
-import { CREW_RIG, GUEST_RIG } from './motionRigs'
+import { CREW_RIG, GUEST_RIG, type Rig } from './motionRigs'
 
 type Entry = { key: string; zh: string; ja: string; en: string; group: 'boss' | 'staff' | 'guest' | 'cat' | 'pest'; role?: Role; female?: boolean; kind?: GuestKind
   /** (item 1865) one of the shop's animals */
@@ -237,18 +239,20 @@ function stance() {
  * off), settled by its height alone (a walk's swing doesn't count) and then left; the camera aimed on the axis, so the disc's in the
  * canvas's middle.)
  */
-function Fitted({ children, onStats, spin, walk, pace, still: held, look, normals, home, holds, beast }: { children: (stepping: boolean) => React.ReactNode; onStats: (s: Stats) => void; spin: boolean; look: Look; normals: boolean
+function Fitted({ children, onStats, spin, walk, pace, still: held, look, normals, home, holds, boss, beast }: { children: (stepping: boolean) => React.ReactNode; onStats: (s: Stats) => void; spin: boolean; look: Look; normals: boolean
   /** (item 1963) set walking over the stand's floor, at `pace` (paceOf's; `children` are told whether they're at it: till they've come to a stand again), and
    * kept still for the motion editor */
   walk: boolean; pace: number; still: boolean
-  /** (item 1828) the points to take hold of it by (the motion editor's) */
-  holds: boolean
+  /** (item 1828) the points to take hold of it by (the motion editor's), whose motions those are; (item 2026) the owner's figure, a little smaller made than the rest */
+  holds: Rig | null; boss: boolean
   /** (item 1865) an animal, fitted by its length */
   beast: boolean
   /** (item 1826) set to put the stand and the camera back as they were when the figure was fitted */
   home: React.RefObject<(() => void) | null> }) {
   const inner = useRef<THREE.Group>(null)
   const outer = useRef<THREE.Group>(null)
+  // (item 2026: what they stand in, moved along with a door as they draw it (doorOnStand))
+  const feet = useRef<THREE.Group>(null)
   // (measured until it's held the same height and the same points for a while: a model loads, and grows, some frames after it's mounted,
   // and on a long session or with the panel tucked away that's well past the first forty frames; frames with nothing in them yet don't count)
   const still = useRef(0)
@@ -326,9 +330,11 @@ function Fitted({ children, onStats, spin, walk, pace, still: held, look, normal
   return (
     <>
       <group ref={outer} rotation-y={beast ? BEAST.turn : 0}>
-        <OnTread value={tread}><group ref={inner}>{children(stepping)}</group></OnTread>
+        <OnTread value={tread}><group ref={feet}><group ref={inner}>{children(stepping)}</group></group></OnTread>
         <Deck tread={tread} />
         <LookOver root={inner} look={look} normals={normals && ready} />{holds && ready && <HoldsInRoom root={inner} />}
+        {/* (item 2026: and the door they're at, in a motion done at one: after the figure, their hand put on it last) */}
+        {holds && ready && <Suspense fallback={null}><DoorOnStand rig={holds} boss={boss} figure={inner} feet={feet} turn={outer} home={home} /></Suspense>}
       </group>
       <DustPuffs dust={tread.dust} by={tread} rim={TOP_R} />
     </>
@@ -835,9 +841,11 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
   // (item 1865: what an animal's doing on the stand)
   const [act, setAct] = useState<CreatureAct>('stand')
   const home = useRef<(() => void) | null>(null)
-  // (item 1828: the motion editor along the foot of the screen; the stage held still for it, front on)
-  const [editingNow, setEditing] = useState(false)
-  const editing = editingNow && !e.beast
+  // (item 2026, the owner's 「不會只有表情也含動作」: their expressions and their motions beside each other, two pages of the one place: the motions were behind a grey button by the name. Item
+  // 1828: on the motions, the editor along the foot of the screen, the stage held still for it, front on)
+  const [page, setPage] = useState<'face' | 'move'>('face')
+  const editing = page === 'move' && !e.beast, rig = e.kind ? GUEST_RIG : CREW_RIG
+  const turnTo = (p: 'face' | 'move') => { if (p === page) return; setPage(p); if (p === 'move') { setSpin(false); home.current?.() } }
   /** the word at the end of a section's title: what's picked in it, or what the pointer's over */
   const [overFace, setOverFace] = useState<string | null>(null)
   const [overLook, setOverLook] = useState<string | null>(null)
@@ -905,7 +913,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
                     children of one key, and as the next figure was picked React took out only the old warming (it keeps the old children by key,
                     one to a key): the old figure was left in the scene, drawn, its frames and effects still running, and every figure picked
                     stood on the stand one inside another) */}
-                <Fitted key={`figure:${fit}`} onStats={setStats} spin={spin && !editing} walk={e.beast ? nowAct[0] === 'walk' : walk} pace={paceOf(e)} still={editing} look={look} normals={normals} home={home} holds={editing} beast={!!e.beast}>
+                <Fitted key={`figure:${fit}`} onStats={setStats} spin={spin && !editing} walk={e.beast ? nowAct[0] === 'walk' : walk} pace={paceOf(e)} still={editing} look={look} normals={normals} home={home} holds={editing ? rig : null} boss={e.group === 'boss'} beast={!!e.beast}>
                   {(stepping) => <>
                     {e.group === 'boss' && <BossModel face={face} waistFan acting={playedActing} />}
                     {e.group === 'staff' && <StaffFigure id={`viewer-${e.key}`} role={e.role!} look={{ female: !!e.female, age: 'young' }} moving={stepping} face={face} acting={editing ? playedActing : undefined} />}
@@ -934,7 +942,6 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
           </div>
           <div className="char-who">
             <FitLine className="char-who-name" min={10}>{shortOf(e, lang)}</FitLine>
-            {!e.beast && <button type="button" className={`char-btn${editing ? ' is-on' : ''}`} aria-pressed={editing} onClick={() => { setEditing((v) => !v); if (!editing) { setSpin(false); home.current?.() } }}>{tl(lang, '編輯動作', '動き編集', 'Motion')}</button>}
             {e.kind && (
               <button type="button" className="char-btn" title={tl(lang, `編號 ${gid}`, `番号 ${gid}`, `No. ${gid}`)} onClick={() => setPick((p) => ({ ...p, n: p.n + 1 }))}>
                 {tl(lang, '換一位', '別の人', 'Another')}<i>{(pick.n % ids.length) + 1}/{ids.length}</i>
@@ -954,8 +961,14 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
               </div>
             </section>
           )}
-          {!e.beast && <Tension lang={lang} felts={e.group === 'guest' ? mood && MOOD_FELT[mood] : FACE_FELT(face)} name={nowFace} />}
-          {!e.beast && <section className="char-sec char-sec-face">
+          {!e.beast && <div className="char-pages" role="tablist">
+            {([['face', '表情', '表情', 'Expressions'], ['move', '動作', '動き', 'Motions']] as const).map(([p, zh, ja, en]) => (
+              <button key={p} type="button" role="tab" aria-selected={page === p} className={page === p ? 'is-on' : ''} onClick={() => turnTo(p)}>{tl(lang, zh, ja, en)}</button>
+            ))}
+          </div>}
+          {editing && <section className="char-sec char-sec-moves"><MotionList key={rig.key} lang={lang} rig={rig} /></section>}
+          {!e.beast && !editing && <Tension lang={lang} felts={e.group === 'guest' ? mood && MOOD_FELT[mood] : FACE_FELT(face)} name={nowFace} />}
+          {!e.beast && !editing && <section className="char-sec char-sec-face">
             <h4>{tl(lang, '表情', '表情', 'Expression')}<span>{overFace ?? nowFace}</span></h4>
             <div className={`char-faces${e.group === 'guest' ? ' is-few' : ''}`}>
               {e.group !== 'guest' && faces.map(([f, label]) => (
@@ -988,7 +1001,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
       </div>
     </section>
     <div className="char-view-grip" onPointerDown={dragH} title={tl(lang, '拖曳調整高度', 'ドラッグで高さを変える', 'Drag to resize')} />
-    {editing && !tucked && <MotionEditor key={e.kind ? 'guest' : 'crew'} lang={lang} rig={e.kind ? GUEST_RIG : CREW_RIG} close={() => setEditing(false)} />}
+    {editing && !tucked && <MotionEditor key={rig.key} lang={lang} rig={rig} close={() => setPage('face')} />}
     </div>,
     document.body,
   )

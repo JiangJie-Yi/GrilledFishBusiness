@@ -3,10 +3,10 @@
 import { MOTION_IDS, type MotionId } from '@/data/motions'
 import { GUEST_REACH, handAsked } from '@/game/guests/clipSheet'
 import { CLIPS } from '@/game/guests/motion'
-import { REACH, type Channel, type Motion } from '@/game/staff/acting'
-import { CREW_MOTION_NAMES, type CrewMotionId, type MotionName } from '@/game/staff/crewMotions'
-import { changedMotions, editedMotion, motionChanged, oldMotion, onMotions, setMotion } from '@/scene/people/crewMotionStore'
-import { changedClips, guestChanged, guestSheet, onGuestMotions, setGuestSheet } from '@/scene/people/guestMotionStore'
+import { REACH, type Channel, type Motion, type TrackId } from '@/game/staff/acting'
+import { CREW_MOTION_NAMES, OWN_LENGTH, type CrewMotionId, type MotionName } from '@/game/staff/crewMotions'
+import { changedMotions, editedMotion, motionChanged, oldMotion, onMotions, setMotion, shopMotion } from '@/scene/people/crewMotionStore'
+import { changedClips, guestChanged, guestSheet, onGuestMotions, setGuestSheet, shopSheet } from '@/scene/people/guestMotionStore'
 
 type Said = { zh: string; ja: string; en: string }
 /** what on the figure's taken hold of (motionPlayer's PoseHolds), and the group of joints it moves; a hand by whose it is, their own right the one
@@ -25,6 +25,8 @@ export type Rig = {
   eases: boolean
   first: string
   of: (id: string) => Motion
+  /** the shop's own */
+  own: (id: string) => Motion
   changed: (id: string) => boolean
   /** one changed before the shop's own was made over, that doesn't go with it any more: kept, not played */
   old: (id: string) => Motion | null
@@ -34,12 +36,19 @@ export type Rig = {
   fixed: (id: string, h: Hold) => boolean
   /** how long it is, the editor's to change (some are timed by the shop) */
   timed: (id: string) => boolean
+  /** (item 2026) a hand of theirs put on something the shop has somewhere (a door's pull, a plate): where on it's the editor's to change */
+  touches: (id: string) => boolean
 }
+/** what a motion at a door has besides: their hand on it, and how far they've drawn it by then */
+export const DOOR_JOINTS: Said & { rows: readonly (Said & { c: TrackId })[] } = { zh: '門', ja: '戸', en: 'Door', rows: [{ c: 'grip', zh: '手扣門把', ja: '手をかける', en: 'Hand on it' }, { c: 'door', zh: '門拉開多少', ja: '戸の動き', en: 'Drawn' }] }
+export const atDoor = (rig: Rig, id: string) => !!rig.own(id).tracks.door
 const HAND = (h: 'r' | 'l'): (Said & { c: Channel })[] => [
   { c: `${h}y`, zh: '高低', ja: '高さ', en: 'Height' }, { c: `${h}x`, zh: '往外', ja: '外へ', en: 'Out' }, { c: `${h}z`, zh: '往前', ja: '前へ', en: 'Forward' }, { c: `${h}w`, zh: '手腕', ja: '手首', en: 'Wrist' }]
 const RIGHT = { hold: 'right', zh: '右手', ja: '右手', en: 'Right hand' } as const, LEFT = { hold: 'left', zh: '左手', ja: '左手', en: 'Left hand' } as const
 
 const at = (k: MotionName['at']) => CREW_MOTION_NAMES.filter((x) => x.at === k)
+/** (the motions whose hands the shop puts on something) */
+const HANDS_AT: ReadonlySet<string> = new Set<CrewMotionId>(['slideOpen', 'slideShut', 'serve', 'clear'])
 export const CREW_RIG: Rig = {
   key: 'crew', first: 'turn', reach: REACH, eases: true, hands: { right: 'l', left: 'r' },
   groups: [{ zh: '燒烤', ja: '焼き場', en: 'Grill', motions: at('fire') }, { zh: '廚房', ja: '厨房', en: 'Kitchen', motions: at('kitchen') }, { zh: '外場', ja: 'ホール', en: 'Floor', motions: at('floor') }, { zh: '開門', ja: '戸', en: 'Doors', motions: at('door') }, { zh: '平常', ja: 'ふだん', en: 'Any time', motions: at('any') }, { zh: '空檔', ja: '合間', en: 'Breaks', motions: at('break') }],
@@ -49,8 +58,8 @@ export const CREW_RIG: Rig = {
       { c: 'squash', zh: '壓扁', ja: 'つぶれる', en: 'Squash' }, { c: 'bend', zh: '彎腰', ja: '腰曲げ', en: 'Bend' }, { c: 'twist', zh: '扭腰', ja: '腰ひねり', en: 'Twist' }] },
     { hold: 'head', zh: '頭', ja: '頭', en: 'Head', rows: [{ c: 'hn', zh: '低頭抬頭', ja: 'うなずき', en: 'Nod' }, { c: 'ht', zh: '轉頭', ja: '振り向く', en: 'Turn' }, { c: 'hs', zh: '歪頭', ja: '首かしげ', en: 'Tilt' }] },
     { ...LEFT, rows: HAND('r') }, { ...RIGHT, rows: HAND('l') }],
-  of: (id) => editedMotion(id as CrewMotionId), changed: (id) => motionChanged(id as CrewMotionId), old: (id) => oldMotion(id as CrewMotionId), set: (id, m, keep) => setMotion(id as CrewMotionId, m, keep), on: onMotions,
-  fixed: () => false, timed: () => true,
+  of: (id) => editedMotion(id as CrewMotionId), own: (id) => shopMotion(id as CrewMotionId), changed: (id) => motionChanged(id as CrewMotionId), old: (id) => oldMotion(id as CrewMotionId), set: (id, m, keep) => setMotion(id as CrewMotionId, m, keep), on: onMotions,
+  fixed: () => false, timed: (id) => OWN_LENGTH.has(id as CrewMotionId), touches: (id) => HANDS_AT.has(id),
 }
 
 const GUEST_NAMES: Record<MotionId, readonly [string, string, string]> = {
@@ -69,8 +78,8 @@ export const GUEST_RIG: Rig = {
     { hold: 'body', zh: '身體', ja: '体', en: 'Body', rows: [{ c: 'nod', zh: '前後傾', ja: '前後傾斜', en: 'Lean' }, { c: 'turn', zh: '轉身', ja: '体を回す', en: 'Turn' }, { c: 'up', zh: '起伏', ja: '上下', en: 'Rise' }] },
     { hold: 'head', zh: '頭', ja: '頭', en: 'Head', rows: [{ c: 'bend', zh: '低頭抬頭', ja: 'うなずき', en: 'Nod' }, { c: 'twist', zh: '轉頭', ja: '振り向く', en: 'Turn' }] },
     { ...RIGHT, rows: HAND('r') }, { ...LEFT, rows: HAND('l') }],
-  of: (id) => guestSheet(id as MotionId), changed: (id) => guestChanged(id as MotionId), old: () => null, set: (id, m, keep) => setGuestSheet(id as MotionId, m, keep), on: onGuestMotions,
-  fixed: (id, h) => (h === 'right' || h === 'left') && handAsked(CLIPS[id as MotionId], h), timed: (id) => id !== 'gassho' && id !== 'cheers',
+  of: (id) => guestSheet(id as MotionId), own: (id) => shopSheet(id as MotionId), changed: (id) => guestChanged(id as MotionId), old: () => null, set: (id, m, keep) => setGuestSheet(id as MotionId, m, keep), on: onGuestMotions,
+  fixed: (id, h) => (h === 'right' || h === 'left') && handAsked(CLIPS[id as MotionId], h), timed: (id) => id !== 'gassho' && id !== 'cheers', touches: (id) => id === 'slideOpen' || id === 'slideShut',
 }
 /** everything that's been changed, the staff's and the customers', as it'd be written into the shop's own */
 export const allChanges = () => { const crew = changedMotions(), guests = changedClips(); return { ...(Object.keys(crew).length ? { crewMotions: crew } : {}), ...(Object.keys(guests).length ? { guestMotions: guests } : {}) } }

@@ -60,6 +60,9 @@ export const CREW_MOTION_NAMES: readonly MotionName[] = [
   { id: 'reachUp', at: 'break', zh: '伸展', ja: '伸び', en: 'Stretch up' },
 ]
 
+/** (item 2026) those that take as long as they're made to (their `s`): the rest go with the job they're part of, as long as that takes */
+export const OWN_LENGTH: ReadonlySet<CrewMotionId> = new Set(['slideOpen', 'slideShut', 'shoveDoor', 'stand', 'sit', 'watch', 'rush', 'wipe', 'sweat', 'neck', 'swap', 'clack', 'peer', 'nodTo', 'reachUp'])
+
 export const CREW_MOTIONS: Record<CrewMotionId, Motion> = {
   // (item 2026: a sliding door drawn open with the right hand on its pull, to their left (the other hand: the other way about). `grip`, the hand on it; `door`, how much of its way it's drawn by then:
   // let go of on the go, it rolls the rest of it by itself (game/world/doorHands). Out to the pull; the fingers hooked in it, a give at the knees; drawn, slow and then quick, their weight going over

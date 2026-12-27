@@ -248,7 +248,13 @@ export function goThrough(was: DoorWalk | null | undefined, door: DoorId, inward
   root.getWorldQuaternion(Q)
   OUT.set(l.out, 0, 0).applyQuaternion(Q); ALONG.set(0, 0, 1).applyQuaternion(Q)
   // (none of it with both full)
-  if (!full && r.grip > 0) { w.grip = r.grip; w.at.set(l.out * HAND.out, d.pull.up, HAND.along); root.localToWorld(w.at) }
+  if (!full && r.grip > 0) {
+    // (and as far off that as the motion's own has their hand: along to the side the leaf's going, up, and out)
+    const off = (does === 'open' ? open : shut).touch
+    w.grip = r.grip; w.at.set(l.out * HAND.out, d.pull.up, HAND.along)
+    if (off) { w.at.x += l.out * off[2]; w.at.y += off[1]; w.at.z += d.opens * (does === 'open' ? 1 : -1) * off[0] }
+    root.localToWorld(w.at)
+  }
   if (r.u >= 0) { const a = w.said; a.id = r.does === 'open' ? (full ? 'shoveDoor' : 'slideOpen') : full ? 'shoveDoor' : 'slideShut'; a.t = r.u; a.side = w.side; a.amp = d.weight; w.act = a }
   // (square to it before it and in the way through it; turned back round to it to shut it by the side it's slid off to, its pull coming into their sight; and on round to where they're going)
   const on = inward ? -1 : 1
