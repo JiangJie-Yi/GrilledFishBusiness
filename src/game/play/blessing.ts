@@ -15,8 +15,8 @@ export const BLESS_MORE = 1.2
 // ── they spend more ──
 /** how likely each has a dish more than they'd have had, one at the most (game/guests/flow's dishCap), sat in or to take away */
 export const BLESS_DISH = 0.18
-/** how much more the dearer dish draws them: its price to this power, times its own pull (as game/guests/tastes' `pay` has it for those who don't mind the price); less for a takeaway, no fish
- * before anything else on that one (game/kitchen/orderPick's mainPull) to hold it down */
+/** how much more the dearer dish draws them: its price (no more than it's worth, game/money/economy's fairPrice) to this power, times its own pull (as game/guests/tastes' `pay` has it for those
+ * who don't mind the price); less for a takeaway, no fish before anything else on that one (game/kitchen/orderPick's mainPull) to hold it down */
 export const BLESS_DEAR = 0.4, BLESS_DEAR_AWAY = 0.22
 export const blessPull = (on: boolean, price: number, seated = true) => (on && price > 0 ? (price / 100) ** (seated ? BLESS_DEAR : BLESS_DEAR_AWAY) : 1)
 /** a dish more or none, by a roll (0..1) */

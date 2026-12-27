@@ -3303,8 +3303,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const theirs = (e: { parts: readonly { id: string }[]; price: number }) => entryPull(e) * likes(kind, e.parts, e.price) * main(e.parts), food = (x: string) => foodPull(x) * likes(kind, [{ id: x }]) * main([{ id: x }])
       // (item 1945: what they'd have had anyway, and on top of it the one more they're drawn to)
       const usual = seated ? appetite(id, want, cap) : Math.min(want, cap)
-      // (item 2027: and with Ebisu's blessing on the shop, the dearer the more they'd have it)
-      const drawn = (e: Parameters<typeof theirs>[0]) => theirs(e) * blessPull(blessed, e.price, seated)
+      // (item 2027: and with Ebisu's blessing on the shop, the dearer the more they'd have it; one marked up past what it's worth, no more tempting for that)
+      const drawn = (e: NonNullable<typeof entries>[number]) => theirs(e) * blessPull(blessed, Math.min(e.price, fairPrice(e)), seated)
       let lastPrice = 0
       if (pool) pickOrders(pool, dishesWith(usual, charmer), (e) => {
         // a dish (or a set) off the menu, made the way it's listed
