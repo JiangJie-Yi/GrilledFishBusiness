@@ -4,10 +4,12 @@ import { TISSUE, TISSUE_LOW, tissueOrder } from '@/game/stock/tissues'
 import { ROLL, SOAP, TOWEL, WASHROOM_LOW, washroomOrder } from '@/game/guests/washroom'
 import { RECEIPT, RECEIPT_LOW, receiptOrder } from './receipts'
 import { HOUSEHOLD, HOUSEHOLD_LOW, householdOrder } from '@/game/stock/household'
-import { consumableRestock } from '@/game/stock/consumables'
+import { consumableRestock, PACKS } from '@/game/stock/consumables'
+import { likely, MARGIN_CALL, MARGIN_SHORT, PACE_NEW, WORTH_A_VAN, type BuyPhase, type Pace } from '@/game/stock/usePace'
 import { lanternOrder } from '@/game/stock/candleStock'
-import { jugRestock } from '@/game/stock/jugStock'
-import { cupRestock } from '@/game/stock/cupStock'
+import { jugRestock, JUG_LOW } from '@/game/stock/jugStock'
+import { cupRestock, CUPS_LOW } from '@/game/stock/cupStock'
+import { supplyRow } from '@/game/stock/supplyTable'
 import { DISHES, type Dish } from '@/data/menu'
 import { findItem, SEASON_COST, suggestPrice, type Entry, type Part, type Seasoning } from '@/data/recipes'
 import { CHARCOAL, CHARCOAL_LOW, charcoalOrder, FRYOIL, GARNISH, GARNISH_GOODS, GARNISH_PAR, NORI, SEASON_GOODS, SEASON_PAR, seasonId, isSeasonId } from '@/game/stock/supplies'
@@ -325,11 +327,15 @@ export const parOf = (id: string) => Math.max(PAR, SIDE_PAR[id] ?? 0)
 /** how much off the suppliers' price a stock keeper gets: nothing for a beginner, up to 5% for a skilled one */
 export const supplierDiscount = (skill: number) => Math.max(0, Math.min(0.05, (skill - 60) / 800))
 
+/** (item 1977) how an order's planned: how fast each good goes (portions an hour), what it's for (usePace's buyPhase), the hours it's to last once it's in, and how
+ * long before it is */
+export type BuyPlan = { pace: Pace; phase: BuyPhase; hours: number; lead: number }
 /**
  * What a stock keeper orders in for a shop: everything its menu uses that's running low, topped back up to PAR (more
- * for what a dish takes several of). Only what there's cash for is ordered, cheapest first left out last.
+ * for what a dish takes several of). Only what there's cash for is ordered, cheapest first left out last. (Item 1977) `plan`: what's ordered comes in a van later, so
+ * it's ordered by how fast it goes (`stock` with what's coming in it); without it, in stock the moment it's ordered, as it was.
  */
-export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number, skill: number, use?: Stock, price: PriceOf = costOf) {
+export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number, skill: number, use?: Stock, price: PriceOf = costOf, plan?: BuyPlan) {
   const per: Stock = {}
   // (item 1362: what's cut, as the whole ones it's cut from: the tempura's slices ordered as sweet potatoes)
   for (const e of menu) for (const [k, q] of Object.entries(asBought(needOf(e)))) per[k] = Math.max(per[k] ?? 0, q)
@@ -339,7 +345,13 @@ export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number,
   const off = 1 - supplierDiscount(skill)
   const buy: Stock = {}
   let cost = 0
-  for (const [id, q] of Object.entries(per)) {
+  // (item 1977: with a plan, by how fast each goes. With the shop open, only once one of them won't last till a van's been, and then with it whatever won't last the
+  // night; before it opens, or at closing time for tomorrow, what the night will take)
+  const goes = (id: string, q: number, hours: number, margin?: number) => likely(plan!.pace[id] ?? PACE_NEW * q, hours, q, margin)
+  const wants = Object.entries(per).filter(([id]) => goods.has(id)), short = (id: string, q: number, hours: number) => (plan!.pace[id] ?? PACE_NEW * q) * hours - (stock[id] ?? 0)
+  const waits = plan?.phase === 'night' && !(wants.some(([id, q]) => (stock[id] ?? 0) < goes(id, q, plan.lead, MARGIN_CALL))
+    && wants.reduce((t, [id, q]) => t + Math.max(0, short(id, q, plan.lead + plan.hours)) / q, 0) >= WORTH_A_VAN)
+  for (const [id, q] of waits ? [] : Object.entries(per)) {
     const g = goods.get(id)
     const have = stock[id] ?? 0
     // (a seasoning, counted in doses, is kept at its own usual stock: ordered once it's down to a third of it)
@@ -349,9 +361,12 @@ export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number,
     const where = storageOf(id)
     // (and enough of it for one and a half of what went since the last round, where that's known (`use`), so what sells fast doesn't run out
     // before the next; never more than PAR)
-    const want = lean ? Math.min(PAR * q, Math.max(LEAN_PAR[where === 'ambient' ? 'ambient' : 'chilled'] * q, Math.ceil((use?.[id] ?? 0) * 1.5))) : 0
-    const par = kept || (lean ? want : Math.max(PAR * q, SIDE_PAR[id] ?? 0))
-    if (!g || have > (kept ? kept / 3 : lean ? Math.max(LEAN_LOW * q, Math.ceil((use?.[id] ?? 0) * 0.5)) : Math.max(REORDER_AT * q, (SIDE_LOW[id] ?? 0) - 1))) continue
+    // (item 1977: planned, what'll go in the hours it's to last and the wait before it comes, never under the few portions a dish wants on hand)
+    const lasts = plan ? goes(id, q, plan.lead + plan.hours, lean && where === 'ambient' ? MARGIN_SHORT : undefined) : Math.ceil((use?.[id] ?? 0) * 1.5)
+    const want = lean ? Math.min((plan ? 2 : 1) * PAR * q, Math.max(LEAN_PAR[where === 'ambient' ? 'ambient' : 'chilled'] * q, lasts)) : 0
+    const par = kept ? Math.max(kept, plan ? lasts : 0) : lean ? want : Math.max(PAR * q, SIDE_PAR[id] ?? 0, plan ? Math.min(2 * PAR * q, lasts) : 0)
+    const low = kept ? kept / 3 : lean ? Math.max(LEAN_LOW * q, Math.ceil((use?.[id] ?? 0) * 0.5)) : Math.max(REORDER_AT * q, (SIDE_LOW[id] ?? 0) - 1)
+    if (!g || have > (plan ? Math.max(low, Math.min(par, lasts) - 1) : low)) continue
     const n = Math.min(inPacks(id, par - have), roomFor(id, have))
     if (n <= 0) continue
     const c = Math.round(price(g) * n * off)
@@ -359,55 +374,61 @@ export function restockOrder(d: Dish, menu: Entry[], stock: Stock, cash: number,
     buy[id] = n
     cost += c
   }
+  // (item 1977: what's used up besides the food, ordered with the shop open only once there's next to none of it: the rest waits for the day's order)
+  const spare = (id: string, low: number) => (stock[id] ?? 0) >= (plan?.phase === 'night' ? Math.ceil(low / 3) : low)
   // (and a pack of tissue boxes once the spares are low)
-  if (menu.length && (stock[TISSUE] ?? 0) < TISSUE_LOW) {
+  if (menu.length && !spare(TISSUE, TISSUE_LOW)) {
     const t = tissueOrder(1)
     const c = Math.round(t.cost * off)
     if (cost + c <= cash) { buy[TISSUE] = t.boxes; cost += c }
   }
   // (and the washrooms' spares, a pack of each once it's low: toilet rolls, paper towels, hand soap)
   if (menu.length) for (const id of [ROLL, TOWEL, SOAP]) {
-    if ((stock[id] ?? 0) >= WASHROOM_LOW[id]) continue
+    if (spare(id, WASHROOM_LOW[id])) continue
     const o = washroomOrder(id, 1)
     const c = Math.round(o.cost * off)
     if (cost + c <= cash) { buy[id] = o.n; cost += c }
   }
   // (and the dish soap and the toilet cleaner, a pack of each once the spare bottles are low: used now (item 203))
   if (menu.length) for (const id of HOUSEHOLD) {
-    if ((stock[id] ?? 0) >= HOUSEHOLD_LOW[id]) continue
+    if (spare(id, HOUSEHOLD_LOW[id])) continue
     const o = householdOrder(id, 1)
     const c = Math.round(o.cost * off)
     if (cost + c <= cash) { buy[id] = o.bottles; cost += c }
   }
   // (and a pack of receipt paper once the spare rolls are low)
-  if (menu.length && (stock[RECEIPT] ?? 0) < RECEIPT_LOW) {
+  if (menu.length && !spare(RECEIPT, RECEIPT_LOW)) {
     const r = receiptOrder(1)
     const c = Math.round(r.cost * off)
     if (cost + c <= cash) { buy[RECEIPT] = r.rolls; cost += c }
   }
   // (item 1652: and the stone lantern's candles and matches, a pack of each once it's low: spare candles under two, no unopened box of matches)
   if (menu.length) for (const o of lanternOrder(stock)) {
+    if (spare(o.id, supplyRow(o.id)!.low)) continue
     const c = Math.round(o.cost * off)
     if (cost + c <= cash) { buy[o.id] = o.n; cost += c }
   }
   // (item 1777: and the water dispenser's bottles, a pack of two once there are fewer than two spares)
   if (menu.length) for (const o of jugRestock(stock)) {
+    if (spare(o.id, JUG_LOW)) continue
     const c = Math.round(o.cost * off)
     if (cost + c <= cash) { buy[o.id] = o.n; cost += c }
   }
   // (item 1792: and the paper cups for the tube by the dispenser, a case (CUP_CASE: forty sleeves) once there are fewer than CUPS_LOW (three) spare)
   if (menu.length) for (const o of cupRestock(stock)) {
+    if (spare(o.id, CUPS_LOW)) continue
     const c = Math.round(o.cost * off)
     if (cost + c <= cash) { buy[o.id] = o.n; cost += c }
   }
   // (item 1973: and what was used and never counted: the torch's gas, the foil, the takeaways' boxes, bags and chopsticks, the sponges, the bin bags: a pack of each that's low)
   if (menu.length) for (const o of consumableRestock(stock)) {
+    if (spare(o.id, PACKS[o.id].low)) continue
     const c = Math.round(o.cost * off)
     if (cost + c <= cash) { buy[o.id] = o.n; cost += c }
   }
   // (and the charcoal, a sack at a time, once the sack's running low: paid as fuel)
   let fuel = 0
-  if ((stock[CHARCOAL] ?? 0) < CHARCOAL_LOW) {
+  if (!spare(CHARCOAL, CHARCOAL_LOW)) {
     const sacks = charcoalOrder(2)
     const c = Math.round(sacks.cost * off)
     if (cost + c <= cash) { buy[CHARCOAL] = sacks.sticks; fuel = c }
@@ -442,8 +463,8 @@ export function topUpOrder(d: Dish, stock: Stock, par = PAR, price: PriceOf = co
  * stock the moment they're ordered), not every good the shop sells topped up to PAR (topUpOrder: on the menu or not, and the chilled and the
  * ambient went off before they were used)
  */
-export function autoOpeningOrder(d: Dish, menu: Entry[], stock: Stock, cash: number, menuReady = true, price: PriceOf = costOf) {
-  if (menuReady) return restockOrder(d, menu, stock, cash, 60, undefined, price)
+export function autoOpeningOrder(d: Dish, menu: Entry[], stock: Stock, cash: number, menuReady = true, price: PriceOf = costOf, plan?: BuyPlan) {
+  if (menuReady) return restockOrder(d, menu, stock, cash, 60, undefined, price, plan)
   // (no menu yet, a new shop's: what its cooks can make one from (App's makeMenu puts up only what's in stock), each good it sells a lean few,
   // the chilled three portions, the ambient two (item 343's), the frozen three (item 787: to PAR, what the menu didn't take went off), what
   // keeps (the rice, the soup) to PAR; the menu's own ordered once it's made. With the menu's alone, there was nothing to make one from, and

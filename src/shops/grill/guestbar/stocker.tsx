@@ -23,8 +23,10 @@ import { activityOf, type Look as StaffLook } from '@/data/staff'
 import { useBinBags } from '@/shops/grill/kitchen/Sink'
 import { LATE_IN, LODGERS, SHOP, STAFF_SAY, clockIn, comeInNow, goneHome } from '@/game/world/shopState'
 import { newRoll } from '@/game/guests/restroom'
-import { GRILL_SCALE, bathAfterWork, FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE, STOCKER_WC, SUPPLIES, setTissues, tissuesAt, KITCHEN_ROUTE, SINK_BIN, AISLE, SEATS_TAKEN, BAR_GATES, TOILETS, DRINK_BACK, FRIDGE, FRIDGE_STATE, FRIDGE_REARS, placesOf, FRIDGE_UNITS, farOf, fridgesOf, storeOf, STORE_STATE, gateOf, toiletsOf, alongPath, doorOf, doorOutOf, pathLength, seatsOf, type Counter, genkanY, DRINK_COMING, FRIDGE_GAP } from '@/shops/grill/bar'
-import { caseCost, emptyFillable, emptyGaps, orderCase } from '@/game/stock/drinkStock'
+import { GRILL_SCALE, bathAfterWork, FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE, STOCKER_WC, SUPPLIES, setTissues, tissuesAt, KITCHEN_ROUTE, SINK_BIN, AISLE, SEATS_TAKEN, BAR_GATES, TOILETS, DRINK_BACK, FRIDGE, FRIDGE_STATE, FRIDGE_REARS, placesOf, FRIDGE_UNITS, farOf, fridgesOf, storeOf, STORE_STATE, gateOf, toiletsOf, alongPath, doorOf, doorOutOf, pathLength, seatsOf, type Counter, genkanY, FRIDGE_GAP } from '@/shops/grill/bar'
+import { caseCost, emptyFillable, emptyGaps } from '@/game/stock/drinkStock'
+import { buyPhase } from '@/game/stock/usePace'
+import { drinksComing, orderDrink } from '@/shops/grill/stock/onOrder'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
 import { DOOR_BOUND } from './shopFront'
 import { WINDING } from './closing'
@@ -1990,13 +1992,16 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       if (s.check > (asked.some((n) => n > 0) ? 0.25 : 1)) {
         s.check = 0
         // (a case ordered from the liquor shop of whatever the back, with what's on its way, is running out of, one a look (item 243: it came
-        // that moment); brought round DELIVERY_MIN later, paid for then)
+        // that moment))
         const ids = FRIDGE_UNITS.flatMap((u) => u.shelves.flatMap((sh) => sh.ids))
-        const want = drinksToOrder(DRINK_BACK.back, ids, DRINK_COMING.list)[0]
         // (item 1117: ordered once the shop's open, the day's books begun: not before it, in its getting ready)
         // (item 1645: past nought on the suppliers' credit, SHOP_PURSE's budget)
-        if (want && SHOP.open && SHOP_PURSE.budget() >= caseCost(want)) {
-          DRINK_COMING.list = orderCase(DRINK_COMING.list, want, getClock().day * 1440 + getClock().minute)
+        // (item 1977: put down with everything else that's ordered, and paid for with it: a drink nearly out at once, the rest at closing time for the day after)
+        const phase = SHOP.open ? (SHOP.closing ? 'close' : buyPhase(getClock().minute)) : null
+        const want = phase && drinksToOrder(DRINK_BACK.back, ids, drinksComing(), phase !== 'close')[0]
+        if (want && SHOP_PURSE.budget() >= caseCost(want)) {
+          SHOP_PURSE.spend(caseCost(want))
+          orderDrink(want, 1, SHOP.closing)
           DRINK_BACK.ver++
         }
         const busy = (w: 'm' | 'f') => TOILETS[w].passing > 0 || TOILETS[w].inside > 0

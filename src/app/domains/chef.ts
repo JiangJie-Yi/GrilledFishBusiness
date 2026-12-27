@@ -20,7 +20,7 @@ import { getClock } from '@/ui/kit/clockStore'
 import { SEASON_GOODS, GARNISH_GOODS } from '@/game/stock/supplies'
 import { tossSpoiled } from '@/game/stock/lots'
 import type { Restock } from '@/ui/panels/Menu'
-import { boxesSound } from '@/ui/kit/uiSound'
+import { ON_ORDER, orderIn, withOrders } from '@/shops/grill/stock/onOrder'
 import { JUG } from '@/game/stock/jugStock'
 import { packsOf } from '@/game/stock/supplyTable'
 import { rackFits } from '@/game/stock/jugRack'
@@ -38,7 +38,7 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   /** (item 1645) what may be spent on the stock: the cash, and past nought the suppliers' credit, down to the line where it closes */
   const budget = stockBudget(savings)
   const { ai, hired, staffOf } = shopCore
-  const { active, dish, orders, setLots, setOrders, setStock, shiftStock, shiftStockRef, stock } = kitchenCore
+  const { active, dish, orders, setLots, setOrders, setStock, shiftStockRef, stock } = kitchenCore
   const { notes, setNotes } = tastingPart
   const { guestsBy } = guestsPart
   const { lotsNow } = stockPart
@@ -101,7 +101,8 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     if (SHOP.open) return { up: [], who: '' }
     const cooks = cooksNow(d)
     const listed = new Set(entriesOf(d.id).map((e) => e.key))
-    const pool = trialIdeas(d).filter((x) => !listed.has(recipeKey(x.id, x.dabs)) && hasFood(d, stock, x.id))
+    // (item 1977: and what's ordered counted with it: a new shop's menu is made up while its first van's still unloading)
+    const pool = trialIdeas(d).filter((x) => !listed.has(recipeKey(x.id, x.dabs)) && hasFood(d, withOrders(stock), x.id))
       .map((x) => ({ ...x, pick: x.taste + Math.random() * 18 })).sort((a, b) => b.pick - a.pick)
     // (the menu's every section with something in it (item 470, the owner's 「菜單在整合一下」): the dishes off the fire (the fried, the egg's,
     // the rice's, the soup's) put up first, one each that's in stock; the grill's after them, the best first)
@@ -263,16 +264,16 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     window.setTimeout(() => addTalk(d.id, 'chef', reply), 350 + Math.random() * 300)
   }
   /** buy in n of something (paid from the cash in hand, at the day's market price (item 1737, game/money/market)); what was paid, nought
-   * if nothing was bought (the stock panel's float of what it cost, or its button's shake) */
+   * if nothing was bought (the stock panel's float of what it cost, or its button's shake). (Item 1977) Ordered: stock once its van's come and it's carried in */
   const buyIn = (d: DishInfo, id: string, want: number): number => {
     const it = ALL_ITEMS.get(id) ?? d.bases.find((b) => b.id === id) ?? SEASON_GOODS.find((g) => g.id === id) ?? GARNISH_GOODS.find((g) => g.id === id)
     // (no more than there's room for (economy's STOCK_CAP): the rest isn't bought)
-    const n = Math.min(want, roomFor(id, stock[id] ?? 0))
+    const n = Math.min(want, roomFor(id, withOrders(stock)[id] ?? 0))
     if (n <= 0) return 0
     const cost = dayPrice(it ?? { price: 0 }, marketDay(getClock())) * n
     if (cost > budget) return 0
     book('bought', cost)
-    setStock((st) => ({ ...st, [id]: (st[id] ?? 0) + n }))
+    orderIn({ [id]: n }, cost)
     return cost
   }
   /** a food's portions gone off past eating thrown out (item 203: spoiled stock couldn't be got rid of; it was counted as stock, never
@@ -284,6 +285,7 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     const it = ALL_ITEMS.get(id) ?? DISHES.flatMap((d) => d.bases).find((b) => b.id === id)
     lotsNow.current = { ...lotsNow.current, [id]: r.lots }
     setLots((all) => ({ ...all, [id]: r.lots }))
+    ON_ORDER.tossed[id] = (ON_ORDER.tossed[id] ?? 0) + r.n
     shiftStockRef.current({ [id]: -r.n })
     book('food', costOf(it ?? { price: 0 }) * r.n, 'tossed')
     // (and kept apart, for the day's sheet: what was thrown away (item 329))
@@ -295,8 +297,8 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   /** the three ways to restock all at once: 補到平均 (whatever's under the average, up to it), 各補 5, 補滿 (everything up to PAR) */
   // (item 1737: at the day's market prices, as the buttons show them (stage's restockCostNow))
   const restockOf = (d: DishInfo, how: Restock) => {
-    const price = pricesOn(marketDay(getClock()))
-    return how === 'avg' ? averageOrder(d, stock, price) : how === 'each' ? eachOrder(d, 5, stock, price) : topUpOrder(d, stock, undefined, price)
+    const price = pricesOn(marketDay(getClock())), due = withOrders(stock)
+    return how === 'avg' ? averageOrder(d, due, price) : how === 'each' ? eachOrder(d, 5, due, price) : topUpOrder(d, due, undefined, price)
   }
   /** everything out on the board to try put back: refunded (nothing was made) */
   const putAllBack = () => {
@@ -318,13 +320,7 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     const { buy, cost } = restockOf(d, how)
     if (!cost || cost > budget) return 0
     book('bought', cost)
-    // (the boxes heard set down as they come in (item 320))
-    boxesSound()
-    setStock((st) => {
-      const next = { ...st }
-      for (const [k, n] of Object.entries(buy)) next[k] = (next[k] ?? 0) + n
-      return next
-    })
+    orderIn(buy, cost)
     return cost
   }
   /**
@@ -333,9 +329,9 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
    */
   const buySupply = (id: string, packs: number): number => {
     const o = packsOf(id, packs)
-    if (!o || o.cost > budget || (id === JUG && !rackFits(stock[JUG] ?? 0, packs))) return 0
+    if (!o || o.cost > budget || (id === JUG && !rackFits(withOrders(stock)[JUG] ?? 0, packs))) return 0
     book(o.fuel ? 'fuel' : 'bought', o.cost)
-    shiftStock({ [id]: o.n })
+    orderIn({ [id]: o.n }, o.cost)
     return o.cost
   }
   return { addTalk, buyIn, buySupply, chefChat, cooksNow, makeMenu, putAllBack, restock, talkBy, tossFood, tossRef }

@@ -13,6 +13,9 @@ import { DayGoal } from '@/ui/hud/DayGoal'
 import { CrowdChip } from '@/ui/hud/CrowdChip'
 import { AutoSaveTag } from '@/ui/hud/AutoSaveTag'
 import { PREP_AT } from '@/app/timing'
+import { deliverySays } from '@/data/deliveryText'
+import { hhmm } from '@/game/world/clock'
+import { foodDue } from '@/shops/grill/stock/onOrder'
 import { pauseTagShown } from '@/game/world/pause'
 import { TOOL_PAGE } from '@/scene/interact/toolPage'
 import type { ChatCore } from '@/app/core/chat'
@@ -66,7 +69,9 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
           return
         }
         if (!ai && !sellable(dish)) {
-          say(UI[lang].cantOpen)
+          // (item 1977: the food ordered and still on its way: when it's in)
+          const due = foodDue()
+          say(due !== null ? deliverySays(lang).wait(hhmm(due % 1440)) : UI[lang].cantOpen)
           return
         }
         // (at the grill the owner is the head chef: with no cooks hired, it's all theirs to do)

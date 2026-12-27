@@ -18,6 +18,8 @@ export function setClock(c: Clock) {
   dressFor(c.day, c.minute)
   CLOCK_NOW.subs.forEach((f) => f())
 }
+/** (item 1977) told each time the clock moves on or is set, at once (what the time skipped over brings: the vans) */
+export const onClock = subscribe
 /** the game's minutes from day 0 just now (the staff's clocking in, item 336) */
 export const minutesNow = () => CLOCK_NOW.clock.day * 1440 + CLOCK_NOW.clock.minute
 /** on by so many real seconds (already sped up by the game's speed) */

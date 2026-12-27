@@ -78,10 +78,12 @@ export function stockerChore({ rolls, wcBusy, fridgeShort, fridgeGaps, boxes, se
   return null
 }
 
-/** the drinks (of those the fridges are stocked with) a case of is ordered in: those the back, with what's on its way, is down to under a
- * case of (half a case once, when it came the moment it was bought; it takes the liquor shop DELIVERY_MIN to bring it now, item 243) */
-export const drinksToOrder = (back: Record<string, number>, ids: string[], coming: readonly { id: string }[] = []) =>
-  [...new Set(ids)].filter((id) => (back[id] ?? 0) + coming.filter((d) => d.id === id).length * (CASE_SIZE[id] ?? 24) < (CASE_SIZE[id] ?? 24))
+/** (item 1977) of a case: what the back's down to before a van's called out for it with the shop open; the rest are ordered at closing time, for the day after */
+const DRINKS_NOW = 0.3
+/** the drinks (of those the fridges are stocked with) a case of is ordered in: those the back, with what's on its way (`coming`, bottles), is down to under a
+ * case of (half a case once, when it came the moment it was bought; it takes the liquor shop a while to bring it, item 243); `now`, the shop open: only what's nearly out */
+export const drinksToOrder = (back: Record<string, number>, ids: string[], coming: Readonly<Record<string, number>> = {}, now = false) =>
+  [...new Set(ids)].filter((id) => (back[id] ?? 0) + (coming[id] ?? 0) < (CASE_SIZE[id] ?? 24) * (now ? DRINKS_NOW : 1))
 
 /**
  * Of the hired (`hired`: the shop's hires by id), the stock keeper in the shop just now: the shop open (`open`: its staff are drawn only

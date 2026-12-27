@@ -41,7 +41,7 @@ import type { Flower } from '@/game/world/shrineFlowers'
 import { freshRoom } from '@/game/guests/restroom'
 import { emptyBasin } from '@/game/service/basin'
 import { SOAP_FULL, TOWEL_FULL } from '@/game/guests/washroom'
-import { emptyFridge, moveBetween, putInPlace, readDrinks, startBack, takeFromPlace, writeDrinks, type Back, type Places, type Delivery } from '@/game/stock/drinkStock'
+import { emptyFridge, moveBetween, putInPlace, readDrinks, startBack, takeFromPlace, writeDrinks, type Back, type Places } from '@/game/stock/drinkStock'
 import { askedHome, askFor, askLeft, askNotFor, type DrinkAsk } from '@/game/stock/drinkAsk'
 import { emptyBins, type BinKind, type Bins } from '@/game/service/bins'
 import { keepsInSave } from '@/game/system/savePoint'
@@ -1169,9 +1169,6 @@ const DRINK_HOMES = FRIDGE_UNITS.map((u) => u.shelves.map((sh) => [...sh.ids] as
 const keptDrinks = (() => { try { return readDrinks(keptText(DRINKS_KEY), DRINK_HOMES) } catch { return null } })()
 /** the drinks kept in the back (the crates and cartons by the fridges, game/drinkStock): what's carried out to the fridges, bought by the case */
 export const DRINK_BACK: { back: Back; ver: number } = keep(import.meta.hot, 'DRINK_BACK', { back: keptDrinks?.back ?? startBack(), ver: 0 })
-/** the cases ordered from the liquor shop on their way (game/drinkStock's Delivery, item 243): the stocker's orders and the fridge panel's;
- * brought in, paid for and put in the back as each comes (GuestBar3D) */
-export const DRINK_COMING: { list: Delivery[] } = keep(import.meta.hot, 'DRINK_COMING', { list: [] })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __drinkBack?: typeof DRINK_BACK }).__drinkBack = DRINK_BACK
 /** (item 1814) what's been asked for from the back at the drinks' panel, fridge by fridge (game/stock/drinkAsk), till it's put in; `keeper`: the
  * stock keeper's in the shop to see to it (guestbar/stocker's, frame by frame), `said`: he's answered to it */

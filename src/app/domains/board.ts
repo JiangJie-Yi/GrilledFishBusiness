@@ -3,6 +3,8 @@ import { useSteady, useAlike } from '@/scene/kit/steadyProps'
 import type { Restock } from '@/ui/panels/Menu'
 import { useMemo, useCallback } from 'react'
 import { costOf, hasFood } from '@/game/money/economy'
+import { withComing } from '@/game/stock/deliveries'
+import { useOrders } from '@/shops/grill/stock/onOrder'
 import { ALL_ITEMS } from '@/app/dishes'
 import { menuMix } from '@/game/kitchen/menuMix'
 import { MENU_MIN } from '@/data/recipes'
@@ -38,7 +40,9 @@ export function useBoard(moneyCore: MoneyCore, shopCore: ShopCore, kitchenCore: 
     [hand, dish])
   const menuCost = useCallback((id: string) => costOf(ALL_ITEMS.get(id) ?? dish.bases.find((b) => b.id === id) ?? { price: 0 }), [dish])
   // (the guide's count of the steps done: worked out only while it's up)
-  const guideShop = useAlike(guide ? { kinds: dish.items.filter((it) => hasFood(dish, stock, it.id)).length, cooks: cooksNow(dish).length,
+  // (item 1977: what's ordered is ordered: on to the next step while its van comes)
+  const onOrder = useOrders()
+  const guideShop = useAlike(guide ? { kinds: dish.items.filter((it) => hasFood(dish, withComing(stock, onOrder), it.id)).length, cooks: cooksNow(dish).length,
     // (the menu's step done when the menu can open (item 617): twenty counted and each kind its share)
     menu: ((m) => (m.ok ? m.min : Math.min(m.n, m.min - 1)))(menuMix(entriesOf(dish.id), MENU_MIN[dish.id] ?? 1)),
     menuMin: MENU_MIN[dish.id] ?? 1, open: ai, inHours: guideHours, sold: ledger.revenue > 0 } : null)

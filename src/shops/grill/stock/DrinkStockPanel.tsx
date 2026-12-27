@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { tl, type Lang } from '@/data/i18n'
-import { caseCost, CASE_SIZE, comingOf, drinkCounts, orderCase } from '@/game/stock/drinkStock'
+import { caseCost, CASE_SIZE, drinkCounts } from '@/game/stock/drinkStock'
+import { drinkGoods } from '@/game/stock/deliveries'
+import { comingSaid, drinksComing, orderDrink, useOrders } from './onOrder'
 import { askCovers } from '@/game/stock/drinkAsk'
-import { getClock } from '@/ui/kit/clockStore'
 import { FitLine } from '@/ui/kit/FitLine'
 import { setTip } from '@/scene/interact/hoverTip'
-import { askDrinks, askedLeft, DRINK_ASK, DRINK_BACK, DRINK_COMING, DRINK_FRIDGE_TEMP, DRINKS, FRIDGE_STOCK, FRIDGE_UNITS, placesOf, pressDrinkTemp, SHOP_PURSE, type DrinkId } from '@/shops/grill/bar'
+import { askDrinks, askedLeft, DRINK_ASK, DRINK_BACK, DRINK_FRIDGE_TEMP, DRINKS, FRIDGE_STOCK, FRIDGE_UNITS, placesOf, pressDrinkTemp, SHOP_PURSE, type DrinkId } from '@/shops/grill/bar'
 import { DRINK_MAX, DRINK_MIN, servedWarm } from '@/game/stock/fridgeTemp'
 import { drinksAt } from '@/shops/grill/dining/drinkChill'
 import { Glyph } from '@/ui/art/GameIcons'
@@ -110,10 +111,12 @@ export function DrinkStockBody({ lang }: { lang: Lang }) {
   // (item 1645: what may be spent on stock, past nought on the suppliers' credit)
   const budget = SHOP_PURSE.budget()
   const changed = () => { FRIDGE_STOCK.ver++; DRINK_BACK.ver++; tick((n) => n + 1) }
-  // (ordered from the liquor shop, brought round DELIVERY_MIN later and paid for then (item 243: a case came the moment it was bought))
+  // (ordered from the liquor shop and paid for, in its van with the rest of what's ordered of them (item 243: a case came the moment it was bought; item 1977: ./onOrder))
+  const orders = useOrders(), due = drinksComing(orders)
   const buy = (id: DrinkId) => {
     if (SHOP_PURSE.budget() < caseCost(id)) return
-    DRINK_COMING.list = orderCase(DRINK_COMING.list, id, getClock().day * 1440 + getClock().minute)
+    SHOP_PURSE.spend(caseCost(id))
+    orderDrink(id)
     changed()
   }
   // (item 1814, the owner's 「我點補滿後，冷藏櫃瞬間補滿? 應該需要由後場來補」: only asked for (bar's DRINK_ASK); pressed again, called off)
@@ -123,7 +126,7 @@ export function DrinkStockBody({ lang }: { lang: Lang }) {
   const total = (id: DrinkId) => counts.reduce((t, c) => ({ have: t.have + (c[id]?.have ?? 0), places: t.places + (c[id]?.places ?? 0) }), { have: 0, places: 0 })
   useEffect(() => () => setTip(null), [])
   /** the drinks the back can't fill their empty places from: a case of each of those is what the foot's button orders */
-  const short = UNIT_DRINKS.flat().filter((id) => { const t = total(id); return (DRINK_BACK.back[id] ?? 0) + comingOf(DRINK_COMING.list, id) * CASE_SIZE[id] < t.places - t.have })
+  const short = UNIT_DRINKS.flat().filter((id) => { const t = total(id); return (DRINK_BACK.back[id] ?? 0) + (due[id] ?? 0) < t.places - t.have })
   const shortCost = short.reduce((n, id) => n + caseCost(id), 0)
   /** what's been asked for: how many are still to come, this drink among them, any at all */
   const asking = FRIDGE_STOCK.units.reduce((n, _, u) => n + askedLeft(u), 0), anyAsked = asking > 0
@@ -159,8 +162,8 @@ export function DrinkStockBody({ lang }: { lang: Lang }) {
                           onPointerLeave={() => setTip(null)}>+{c.astray}</i>
                         )}
                       </b>
-                      <small>{tl(lang, '後場', 'バック', 'Back')} <em>{back}</em>{comingOf(DRINK_COMING.list, id) > 0 && (
-                        <i className="drink-coming" title={tl(lang, '酒屋送貨中', '配達待ち', 'On its way from the liquor shop')}> +{comingOf(DRINK_COMING.list, id) * CASE_SIZE[id]}</i>)}</small>
+                      <small>{tl(lang, '後場', 'バック', 'Back')} <em>{back}</em>{(due[id] ?? 0) > 0 && (
+                        <i className="drink-coming" title={comingSaid(orders, drinkGoods(id), due[id], lang)}> +{due[id]}</i>)}</small>
                     </span>
                     <span className="chiller-buy drink-bin-buy">
                       <span role="button" tabIndex={0} className={`chiller-btn${budget >= cost ? '' : ' is-off'}`}

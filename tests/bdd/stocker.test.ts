@@ -73,7 +73,7 @@ feature('倉儲員工：自己進貨、補貨，走去補飲料、吧台的衛�
     then('啤酒剩 5 瓶（一箱 20）：叫', () => { expect(drinksToOrder({ beer: 5, cola: 30 }, ['beer', 'cola'])).toEqual(['beer']) })
     and(`可樂半箱（${CASE_SIZE.cola / 2}）：也叫（送來要時間）`, () => { expect(drinksToOrder({ cola: CASE_SIZE.cola / 2 }, ['cola'])).toEqual(['cola']) })
     and(`可樂剛好一箱（${CASE_SIZE.cola}）：不叫`, () => { expect(drinksToOrder({ cola: CASE_SIZE.cola }, ['cola'])).toEqual([]) })
-    and('啤酒剩 5 瓶但已經叫了一箱在路上：不再叫', () => { expect(drinksToOrder({ beer: 5 }, ['beer'], [{ id: 'beer' }])).toEqual([]) })
+    and('啤酒剩 5 瓶但已經叫了一箱在路上：不再叫', () => { expect(drinksToOrder({ beer: 5 }, ['beer'], { beer: 20 })).toEqual([]) })
     and('同一種在櫃子裡好幾格，只叫一次', () => { expect(drinksToOrder({ beer: 0 }, ['beer', 'beer', 'beer'])).toEqual(['beer']) })
   })
 })

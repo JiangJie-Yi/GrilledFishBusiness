@@ -17,6 +17,7 @@ import { useShopDay } from '@/app/domains/shopDay'
 import { useStaff } from '@/app/domains/staff'
 import { useGuests } from '@/app/domains/guests'
 import { useStock } from '@/app/domains/stock'
+import { useSupply } from '@/app/domains/supply'
 import { useOwnerTill } from '@/app/domains/ownerTill'
 import { useMenuEntries } from '@/app/domains/menu'
 import { useChef } from '@/app/domains/chef'
@@ -56,6 +57,7 @@ export default function App() {
   const staffPart = useStaff(chatCore, moneyCore, shopCore, shopDayPart)
   const guestsPart = useGuests(chatCore, viewCore, moneyCore, shopCore)
   const stockPart = useStock(moneyCore, kitchenCore)
+  useSupply(chatCore, moneyCore, kitchenCore)
   const ownerTillPart = useOwnerTill(viewCore, moneyCore, shopCore, kitchenCore, tastingPart, panelsPart, shopDayPart, staffPart)
   const menuPart = useMenuEntries(moneyCore, shopCore, kitchenCore, stockPart)
   const chefPart = useChef(chatCore, moneyCore, shopCore, kitchenCore, tastingPart, guestsPart, stockPart)

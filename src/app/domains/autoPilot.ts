@@ -5,7 +5,10 @@ import { marketDay, pricesOn } from '@/game/money/market'
 import { tl, UI, type Lang } from '@/data/i18n'
 import { rotaDay } from '@/app/core/rotaDay'
 import { dutyDay, SHOP, ON_DUTY, PAID, NIGHT_OFF, PREP_CREW, SENT_HOME, workedToday } from '@/game/world/shopState'
-import { usePanelSound, boxesSound } from '@/ui/kit/uiSound'
+import { usePanelSound } from '@/ui/kit/uiSound'
+import { buyPlan } from '@/game/stock/usePace'
+import { deliverySays } from '@/data/deliveryText'
+import { dueSaid, foodComing, ON_ORDER, orderIn, withOrders } from '@/shops/grill/stock/onOrder'
 import { LAST_ORDER, CLOSE_HOME, CLOSE_DORM, NIGHT_OFF_CALL } from '@/data/commuteLines'
 import { gameMinutes, CLOSE_HURRY } from '@/app/timing'
 import { staysOn } from '@/game/guests/lastOrders'
@@ -41,7 +44,7 @@ import { daySummary, soldBetween, addDay } from '@/game/money/daySummary'
 import { nightsIn, workDone } from '@/game/staff/attendance'
 import { worksNow } from '@/app/core/worksNow'
 import { hhmm } from '@/game/world/clock'
-import { inHours, lateBy, CLOSE_AT, buyingNow, paidSheet } from '@/game/world/hours'
+import { inHours, lateBy, CLOSE_AT, paidSheet } from '@/game/world/hours'
 import { REGISTER } from '@/shops/grill/till/cashRegister'
 import { buyerIn } from '@/game/stock/stocker'
 import { menuMix, standardsDue } from '@/game/kitchen/menuMix'
@@ -81,7 +84,7 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
   const { lang, say, talk } = chatCore
   const { bills, book, cash, dayStart, entriesOf, entryCountNow, ledgerNow, owing, savings, setMenuBy } = moneyCore
   const { ai, auto, hired, lastOpenDay, setAi, setAuto, setHired, staffOf, visitsNow } = shopCore
-  const { active, openFresh, sellable, setStock, stock } = kitchenCore
+  const { active, openFresh, sellable, stock } = kitchenCore
   const { dayLogNow, setDayLog, setDaySum } = dayLogPart
   const { closing, closingAt, commuters, leaving, sayStaff, setClosing, setLeaving } = shopDayPart
   const { hire, hiredNow, pairsNow, setPairs, setTies, tiesNow } = staffPart
@@ -464,19 +467,18 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       const buyer = buyerIn(CANDIDATES[d.id] ?? [], mine, ON_DUTY, ai)
       if (!buyer) {
         // (item 1645: past nought, on the suppliers' credit down to the line where it closes)
-        const { buy, cost, fuel } = restockOrder(d, entriesOf(d.id), stock, stockBudget(savings), 60, undefined, pricesOn(marketDay(getClock())))
+        // (item 1977: put down with the suppliers, by how fast each good goes: only what won't last till a van could come, or at the last call tomorrow's)
+        const plan = buyPlan(c.minute)
+        const { buy, cost, fuel } = plan ? restockOrder(d, entriesOf(d.id), withOrders(stock), stockBudget(savings), 60, undefined, pricesOn(marketDay(c)), { ...plan, pace: ON_ORDER.pace })
+          : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
         if (cost || fuel) {
           book('bought', cost)
           if (fuel) book('fuel', fuel)
+          const vans = orderIn(buy, cost + fuel)
           if (auto && cost + fuel >= 300 && performance.now() - autoSaid.current.bought > 60000) {
             autoSaid.current.bought = performance.now()
-            say(T.autoRestock(cost + fuel, autoK(), who))
+            say(T.autoRestock(cost + fuel, autoK(), who) + (vans.length ? deliverySays(lang).due(dueSaid(vans[0].due, lang)) : ''))
           }
-          setStock((st) => {
-            const next = { ...st }
-            for (const [k, q] of Object.entries(buy)) next[k] = (next[k] ?? 0) + q
-            return next
-          })
         }
       }
       return
@@ -530,18 +532,16 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     // (item 787: bought only from an hour and a half before the hours (game/hours' buyingNow): after a night's close it bought at once, ten
     // hours early, and what goes off was half gone by the opening)
     // (item 1645: past nought, on the suppliers' credit down to the line where it closes (economy's stockBudget))
-    const budget = stockBudget(savings)
-    const order = buyingNow(getClock().minute) ? autoOpeningOrder(d, entriesOf(d.id), stock, budget, mix.ok, pricesOn(marketDay(getClock()))) : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
+    // (item 1977: put down with the suppliers from after lunch, what's wanting for the night (most of it ordered as it closed, last night), in at three; with what's on
+    // its way counted, so nothing's ordered twice while it waits)
+    const budget = stockBudget(savings), plan = buyPlan(clk.minute), due = withOrders(stock)
+    const order = plan ? autoOpeningOrder(d, entriesOf(d.id), due, budget, mix.ok, pricesOn(marketDay(clk)), { ...plan, phase: 'day', pace: ON_ORDER.pace })
+      : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
     if (order.cost + order.fuel > 0) {
       book('bought', order.cost)
       if (order.fuel) book('fuel', order.fuel)
-      boxesSound()
-      setStock((st) => {
-        const next = { ...st }
-        for (const [k, q] of Object.entries(order.buy)) next[k] = (next[k] ?? 0) + q
-        return next
-      })
-      say(T.autoRestock(order.cost + order.fuel, autoK(), who))
+      const vans = orderIn(order.buy, order.cost + order.fuel)
+      say(T.autoRestock(order.cost + order.fuel, autoK(), who) + (vans.length ? deliverySays(lang).due(dueSaid(vans[0].due, lang)) : ''))
       return
     }
     // (item 1645, the owner's 「這邊有bug，事件就是當營運資金已經見底了，員工都會瞎等? 老闆還是再說一樣的話。這邊要怎安排?」: they came in
@@ -549,7 +549,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     // come in for it sent home (game/staff/nightOff); and with the suppliers' credit run out, what it needs to open more than they'll let
     // it have, it closes for good (no next night would be different)
     const ready = mix.ok && sellable(d)
-    if (ready || !inHours(clk.minute) || offTries.current.day !== bd) offTries.current = { day: bd, n: 0 }
+    // (item 1977: nor while the food's on its way)
+    if (ready || foodComing() || !inHours(clk.minute) || offTries.current.day !== bd) offTries.current = { day: bd, n: 0 }
     else offTries.current.n++
     if (callsNightOff({ minute: clk.minute, ready, tries: offTries.current.n })) {
       if (creditGone(autoOpeningOrder(d, entriesOf(d.id), stock, Infinity, mix.ok, pricesOn(marketDay(clk))).cost, budget)) { goBust('credit'); return }
@@ -565,9 +566,9 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     }
     // (item 1594, the owner's 「我發現都沒人點烤地瓜跟馬鈴薯?」: a menu made without them was kept so for good) the standards it hasn't a dish of
     // (game/kitchen/menuMix's standardsDue) put up by the cooks before opening, those there's the food for, while the menu has room
-    const due = mix.ok ? standardsDue(entriesOf(d.id)).filter((id) => hasFood(d, stock, id)).slice(0, Math.max(0, MENU_MAX - entriesOf(d.id).length)) : []
-    if (due.length && cooksNow(d).length) {
-      const { up, who } = makeMenu(d, due.length)
+    const wanting = mix.ok ? standardsDue(entriesOf(d.id)).filter((id) => hasFood(d, due, id)).slice(0, Math.max(0, MENU_MAX - entriesOf(d.id).length)) : []
+    if (wanting.length && cooksNow(d).length) {
+      const { up, who } = makeMenu(d, wanting.length)
       if (up.length) {
         addTalk(d.id, 'chef', CHEF_TALK[lang].menuMade(up.map((m) => m.name), who))
         return

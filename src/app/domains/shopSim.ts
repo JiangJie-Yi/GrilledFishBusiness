@@ -17,7 +17,7 @@ import { UI } from '@/data/i18n'
 import { ingredientName } from '@/data/storage'
 import { personName } from '@/data/people'
 import { ALL_ITEMS } from '@/app/dishes'
-import { buyingNow, isLate, AUTO_CALL_MIN, LAST_CALL_MIN, lastCall, hoursEndBy, crewPay, tallyPay } from '@/game/world/hours'
+import { isLate, AUTO_CALL_MIN, LAST_CALL_MIN, lastCall, hoursEndBy, crewPay, tallyPay } from '@/game/world/hours'
 import { getClock, advanceClock } from '@/ui/kit/clockStore'
 import { effective, workFatigue, tireNow, activityOf, restPerHour, isTired } from '@/data/staff'
 import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
@@ -43,6 +43,9 @@ import { comingAfter, comingLater, crewChange, dutyList, firstDay, gettingReady,
 import { HOUSE_CHEF, HOUSE_SERVER } from '@/shops/grill/roasting/kitchen'
 import { lastCrew } from '@/game/guests/lastOrders'
 import { businessDay } from '@/game/world/weather'
+import { buyPlan } from '@/game/stock/usePace'
+import { deliverySays } from '@/data/deliveryText'
+import { dueSaid, foodComing, ON_ORDER, orderIn, withOrders } from '@/shops/grill/stock/onOrder'
 import { BREAK_BACK, BREAK_GO, FEW_OFF, FEW_TIDY, LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, SHIFT_IN, STAND_IN_OFF, TAKES_OVER, owedLines } from '@/data/commuteLines'
 import { crowdPart } from '@/data/guests'
 import { pour } from '@/game/world/drain'
@@ -77,17 +80,19 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   autoOn.current = shopCore.auto
   /** (item 1970) whether the gas has been looked at yet since the page was opened */
   const gasSeen = useRef(false)
-  const { active, sellable, setActive, setStock, shiftStockRef, stock, stockRef } = kitchenCore
+  const { active, sellable, setActive, shiftStockRef, stock, stockRef } = kitchenCore
   const { closing, crowdSay, crowdWas, hoursOver, lastCallSay, sayStaff, setClosing } = shopDayPart
   const { pairsNow, setBossFatigue } = staffPart
   const { guestsBy, guestsRef, meterRef, meterTick, setMeterShown } = guestsPart
   const { opened } = ownerTillPart
   const { tossRef } = chefPart
   const { fire } = stagePart
-  const { aiRef, crewDayRef, lastRound, prepJoined, prepRef, prepSaid, restockRef, roundLeft, setCrewDay, setPrep, wantedRef } = prepPart
+  const { aiRef, crewDayRef, lastRound, prepJoined, prepRef, prepSaid, restockRef, setCrewDay, setPrep, wantedRef } = prepPart
   /** (item 1393) what those off today have still to say as they go, one a second, not all at once; and the clock a second ago (the game's minutes
    * from day 0), to tell the time skipped over from its going by */
   const offWords = useRef<{ id: string; pool: typeof OPEN_HOME }[]>([])
+  /** (item 1977) the business day tomorrow's order was last put through on */
+  const closingOrder = useRef(-1)
   const clockWas = useRef(Infinity)
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -104,47 +109,41 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         // what's bought as he'd judge it, said in his name over his head at the counter; what's gone off thrown out by the stock keeper if he's in, else by
         // him. Neither in, as before)
         const keeper = keeperIn(CANDIDATES[d.id] ?? [], hired[d.id], ON_DUTY, SHOP.open), buyer = buyerIn(CANDIDATES[d.id] ?? [], hired[d.id], ON_DUTY, SHOP.open)
-        if (!buyer) { delete roundLeft.current[d.id]; continue }
+        if (!buyer) continue
         const fatigue = hired[d.id][buyer.id].fatigue
         const now = Date.now()
+        // (item 1977: at the last call, or as the shop shuts up early, tomorrow's put through, once a night whenever their last round was: the vans bring it before the next
+        // opening; the rest of the night only what won't last till one could come (game/stock/usePace's buyPlan))
+        const clock = getClock(), plan = buyPlan(clock.minute, SHOP.closing), tonight = businessDay(clock.day, clock.minute)
+        const tomorrows = plan?.phase === 'close' && closingOrder.current !== tonight
         // (their pace in the shop's own time (item 630: by the clock on the wall, at x2 one round in an hour and a half of the shop's))
-        if (now - (lastRound.current[d.id] ?? 0) < keeperEvery(buyer.speed, fatigue, GAME_SPEED.value) * 1000) continue
+        if (!tomorrows && now - (lastRound.current[d.id] ?? 0) < keeperEvery(buyer.speed, fatigue, GAME_SPEED.value) * 1000) continue
+        if (tomorrows) closingOrder.current = tonight
         lastRound.current[d.id] = now
         // (what's gone off past eating thrown out first (item 203): counted as stock, it was never reordered, and went on the fire)
-        // (how much of each went since the last round, before anything gone off's thrown out (item 343): what to have for the next)
-        const seen = stockRef.current, last = roundLeft.current[d.id]
-        const use = last ? Object.fromEntries(Object.entries(last).map(([k, n]) => [k, Math.max(0, (n as number) - (seen[k] ?? 0))])) : undefined
         const tossed = Object.keys(stockRef.current).filter((k) => !isSupply(k) && !keepsDry(k)).map((k) => [k, tossRef.current(k)] as const).filter(([, n]) => n > 0)
         if (tossed.length && DISHES[active].id === d.id) talk('stock', UI[lang].tossed(personName(keeper ?? buyer, lang), tossed.map(([k, n]) => {
           const it = ALL_ITEMS.get(k) ?? d.bases.find((b) => b.id === k)
           return `${(it ? ingredientName(it, lang) : null) ?? k} ${n}`
         }).join('、')))
-        // (item 787: bought only from an hour and a half before the hours (game/hours' buyingNow); the rest of the day what's gone off is thrown
-        // out and nothing bought: from six in the morning on the chilled was bought at once, half gone by the opening and out the morning after)
-        const { buy, cost, fuel } = buyingNow(getClock().minute)
-          ? restockOrder(d, menuBy[d.id] ?? [], stockRef.current, money, effective(buyer, fatigue, LATE.on) * 100, use, pricesOn(marketDay(getClock())))
+        // (item 787: nothing bought from six in the morning on, half gone by the opening and out the morning after; item 1977: what's ordered comes in a van: by how
+        // fast each good goes, with what's on its way counted in)
+        const { buy, cost, fuel } = plan
+          ? restockOrder(d, menuBy[d.id] ?? [], withOrders(stockRef.current), money, effective(buyer, fatigue, LATE.on) * 100, undefined, pricesOn(marketDay(clock)), { ...plan, pace: ON_ORDER.pace })
           : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
-        roundLeft.current[d.id] = { ...stockRef.current }
-        for (const [k, n] of Object.entries(buy)) roundLeft.current[d.id][k] = (roundLeft.current[d.id][k] ?? 0) + n
         if (!cost && !fuel) continue
         money -= cost + fuel
         book('bought', cost)
         // (the charcoal's sacks are fuel)
         if (fuel) book('fuel', fuel)
-        stockRef.current = { ...stockRef.current }
-        for (const [k, n] of Object.entries(buy)) stockRef.current[k] = (stockRef.current[k] ?? 0) + n
-        setStock((st) => {
-          const next = { ...st }
-          for (const [k, n] of Object.entries(buy)) next[k] = (next[k] ?? 0) + n
-          return next
-        })
+        const vans = orderIn(buy, cost + fuel, SHOP.closing)
         if (DISHES[active].id === d.id) {
           // (item 1665: what's ordered in, as the stock's cards name it: the ingredient, 鮮蝦 not 蝦串)
           const names = Object.entries(buy).map(([k, n]) => {
             const it = ALL_ITEMS.get(k) ?? d.bases.find((b) => b.id === k)
             return `${(it ? ingredientName(it, lang) : null) ?? supplyName(k, lang) ?? k} ${n}`
           })
-          talk('stock', UI[lang].restocked(personName(buyer, lang), names.join('、')))
+          talk('stock', UI[lang].restocked(personName(buyer, lang), names.join('、')) + (vans.length ? deliverySays(lang).due(dueSaid(vans[0].due, lang)) : ''))
           // (the manager's put through from the counter: said over his head, the stool's tablet to it at once (guestbar/register))
           if (buyer.role === 'manager') {
             STAFF_TALK.push(crewWord(performance.now() + 0.7, buyer.id, LINES[lang].orderedIn(names.slice(0, 3).join('、'), names.length > 3), 3600))
@@ -157,7 +156,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
     return () => window.clearInterval(id)
     // (everything it reads is in restockRef; book and talk only set state)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restockRef, roundLeft, lastRound, stockRef, tossRef, setStock])
+  }, [restockRef, lastRound, stockRef, tossRef])
   // tiredness: the open shop's staff tire as they work (the less stamina, the faster), everyone else rests; and wages
   // (the clock, the meter and what's counted by the second still tick every second; the staff's tiredness and the wage and the water and
   // power booked to the ledger every fifth, as five seconds' worth: each of those is a redraw of the whole page, and at one a second, with the
@@ -550,7 +549,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       setAi(false)
       return
     }
-    if (sellable(d) || closing) return
+    // (item 1977: nor with food on its way: they wait for it)
+    if (sellable(d) || closing || foodComing()) return
     // (sold out: shut up as by hand, those here finishing and walking out first)
     setAuto(false)
     setClosing(true)
