@@ -72,8 +72,8 @@ export const OVER_OWNER: QuiltOver = {
 }
 /** one of those living in, slimmer than he is and none of a moustache to them: over their front and up over their chin, to just under their nose as well */
 export const OVER_STAFF: QuiltOver = {
-  line: [[0, 0.085], [0.05, 0.098], [0.1, 0.155], [0.15, 0.255], [0.2, 0.335], [0.27, 0.382], [0.35, 0.408], [0.43, 0.412], [0.52, 0.4], [0.6, 0.388],
-    [0.67, 0.397], [0.72, 0.403], [0.76, 0.405], [0.8, 0.41], [0.93, 0.415]],
+  line: [[0, 0.085], [0.05, 0.098], [0.1, 0.155], [0.15, 0.255], [0.2, 0.335], [0.27, 0.382], [0.35, 0.408], [0.43, 0.412], [0.52, 0.4], [0.6, 0.384],
+    [0.67, 0.385], [0.72, 0.39], [0.76, 0.392], [0.8, 0.397], [0.93, 0.402]],
   edge: 0.778, nose: 0, waist: [0.483, 0.2],
 }
 /** a smooth line through those points */

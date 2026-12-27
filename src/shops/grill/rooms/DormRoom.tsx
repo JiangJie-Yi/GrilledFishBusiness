@@ -673,7 +673,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
       fb.position.set(spot.x, spot.y + UP_FUTON.y, spot.z + UP_FUTON.z)
       fb.rotation.set(0, Math.PI, 0)
       fb.scale.setScalar(UP_FUTON.scale)
-      RES_UNDER.slip = TWO_SLIP * two; RES_UNDER.short = (TWO_SHORT[0] + (TWO_SHORT[1] - TWO_SHORT[0]) * TWO.lack) * two
+      RES_UNDER.heave = TWO_HIGH * two; RES_UNDER.slip = TWO_SLIP * two; RES_UNDER.short = (TWO_SHORT[0] + (TWO_SHORT[1] - TWO_SHORT[0]) * TWO.lack) * two
       drawFuton(fs, { fold, unroll: spread, cover: cv, turned, pillow: spread * (1 - fold), widen: 1 + (TWO.extra + TWO.extraHer) / (KAKE_W * UP_FUTON.scale) * two,
         shift: -TWO.sd * (TWO.extra - TWO.extraHer) / 2 * two / UP_FUTON.scale }, RES_UNDER)
     }
@@ -875,8 +875,8 @@ const TWO_ROLL = 0.12
 /** the quilt over the two of them: let out toward his side by as much as there's room for (at most TWO_EXTRA: his broad shoulders under
  * it; at its own width his shoulder and arm came out at its side, as item 631's did through his own), drawn up to just under both their noses (item
  * 2030; it was to their chests); its hems hanging short of the mattress either side (of how high it is: TWO_SHORT), over two; the more so with no room to let it
- * out on her side (three futons side by side: her arm came out through it) */
-const TWO_EXTRA = 0.36, TWO_SLIP = 0.02, TWO_SHORT = [0.15, 0.5] as const
+ * out on her side (three futons side by side: her arm came out through it); and it's that much higher over the two of them (TWO_HIGH: her cheek came out at its side) */
+const TWO_EXTRA = 0.36, TWO_HIGH = 0.016, TWO_SLIP = 0.02, TWO_SHORT = [0.15, 0.5] as const
 /** (item 2030) how much further up beside her he lies than flat on his back from the same place as she does, for their noses to be side by side: the quilt's edge was over his */
 const TWO_ALONG = 0.08
 /** and on her side, as she's moved over toward its edge: as far again, if there's room (her hand came out at its edge; item 1674: the
