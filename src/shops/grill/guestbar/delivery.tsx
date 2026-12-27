@@ -62,9 +62,10 @@ const ARM = { out: 0.296, up: 0.17, tall: 0.1, over: 0.035 } as const
 const WAITS = { door: 6, lane: 9, road: 14 } as const
 /** the place on the aisle just past the kitchen's gate by the till (the floor's z): where he waits going out, and has it signed for, out of the servers' way and the customers' */
 const CUT_Z = 1.62
-/** how far in from the customers' line along the wall his is (the floor's units): down the middle, between those on the stools and what stands by the wall (the benches; the lucky
- * cats' stand, which comes a little over that line); and through the front door, down the middle of its opening, not by the shoe cabinet (his boxes as wide as he is) */
-const ASIDE = { aisle: 0.3, door: 0.075 } as const
+/** how far in from the customers' lines his are (the floor's units; his boxes nearly as wide as he is): down the middle of the aisle, between those on the stools and what stands by the
+ * wall (the benches; the lucky cats' stand, which comes a little over their line); and off their line through the front door: up its steps, through the middle of its opening, and on
+ * through the genkan between the shoe cabinet and the shoes those on the bench left there */
+const ASIDE = { aisle: 0.3, steps: 0.05, door: 0.075, genkan: 0.11 } as const
 /** the last of his way with a stack, faced square to the wall it goes down by (the floor's units); how far short of the places by the cartons he stands, and reaches */
 const SQUARE = 0.45, REACH_OVER = 0.135
 const HIS_LOOK = { female: false, age: 'young' } as const
@@ -142,20 +143,21 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     if (!c1 || !store || backAt === null) return null
     const F = (p: THREE.Vector3) => { const [x, y] = barToFloor(c0, p); return new THREE.Vector3(x, 0, y) }
     const at = (x: number, y: number) => new THREE.Vector3(x, 0, y)
-    const X = road.stop, out = doorOutOf(counters).map(F), from = store.at(store.mid - 0.25, 0)
-    for (const p of out) p.x -= ASIDE.door
+    const X = road.stop, [sill, steps] = doorOutOf(counters).map(F), from = store.at(store.mid - 0.25, 0), genkan = sill.x - ASIDE.genkan, inAt = F(doorOf(counters)).z
+    sill.x -= ASIDE.door
+    steps.x -= ASIDE.steps
     const corner = F(aisleCornerOf(counters, c1)), x = corner.x - ASIDE.aisle
     const homeAisle = F(c1.at.clone().addScaledVector(c1.along, from.sub(c1.at).dot(c1.along) / c1.along.lengthSq()).addScaledVector(c1.lay, -AISLE))
-    const inside = [F(doorOf(counters)), at(x, CUT_Z), at(x, corner.z + 0.62), at(x - 0.5, corner.z), homeAisle]
-    const yard = [at(X - 0.78, z - 0.6), at(X - 0.22, z - 0.75), at(road.cross[0] - 0.36, z - 0.8), at(out[1].x - 0.12, out[1].z + 0.2)]
+    const inside = [at(genkan, inAt), at(genkan, inAt - 0.45), at(x, CUT_Z), at(x, corner.z + 0.62), at(x - 0.5, corner.z), homeAisle]
+    const yard = [at(X - 0.78, z - 0.6), at(X - 0.22, z - 0.75), at(road.cross[0] - 0.36, z - 0.8), at(steps.x - 0.12, steps.z + 0.2)]
     // (in through its doorway and round to its back wall, clear of the low shelf behind the fridges, and what he's holding of the water rack's bottles)
-    const pts = [...yard, out[1], out[0], ...inside, F(store.at(store.mid, -0.42)), F(store.at(store.mid + 0.14, 0.16)), F(store.at(store.mid + 0.28, 0.4))]
+    const pts = [...yard, steps, sill, ...inside, F(store.at(store.mid, -0.42)), F(store.at(store.mid + 0.14, 0.16)), F(store.at(store.mid + 0.28, 0.4))]
     const door = yard.length + 2
     const back = F(store.at(backAt, store.deep)), along = F(store.at(backAt + 1, store.deep)).sub(back)
     const spots = Array.from({ length: LOTS_MOST }, (_, lot) => { const [a, off] = floorPlace(lot), p = back.clone().addScaledVector(along, a); p.z += off; return p })
     // (those by the cartons put down a little over from before him: the rest of him with room to turn)
     const stands = spots.map((p, lot) => at(p.x - (floorPlace(lot)[0] > 0 ? REACH_OVER : 0), p.z + ARM.out))
-    return { pts, front: 2, far: yard.length, door, cut: door + 1, lane: door + inside.length, gate: F(store.at(store.mid + 0.08, 0)), back: back.z, spots, stands }
+    return { pts, front: 2, far: yard.length, door, cut: door + 2, lane: door + inside.length, gate: F(store.at(store.mid + 0.08, 0)), back: back.z, spots, stands }
   }
 
   /** a van sets off for the shop with what's ordered; null before the ground's laid */
