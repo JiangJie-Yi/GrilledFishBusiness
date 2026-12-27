@@ -10,7 +10,6 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   // ---- names
   '2F 員工休息室／倉庫': ['2F 休憩室／倉庫', '2F staff room / store'],
   '【下駄箱】': ['【下駄箱】', '[Shoe cupboard]'],
-
   '【廊燈】神前廊燈': ['【灯籠】神前灯籠', '[Lantern] Shrine lantern'],
   // (item 1260: the stone lantern before the way in, its paper lit with the door's lanterns)
   '【門口】石燈籠': ['【入口】石灯籠', '[Entrance] Stone lantern'],
@@ -592,7 +591,6 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   點一下看庫存: ['クリックで在庫', 'Click for the stock'],
   做飯糰的主食: ['おにぎりのご飯', 'The rice for the rice balls'],
   煮飯的米: ['ご飯を炊く米', 'The rice for the cooker'],
-
   點一下開常溫區補貨: ['クリックで常温を補充', 'Click to restock in the larder'],
   白米已耗盡: ['白米が切れた', 'Out of rice'],
   點一下開常溫區進貨: ['クリックで常温から仕入れ', 'Click to buy in the larder'],

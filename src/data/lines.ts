@@ -193,7 +193,7 @@ const ZH = {
   sipQuiet: (k: number) => ['呼，活過來了。', '冰冰涼涼的，真舒服。', '好，繼續忙！', '趁現在有空，喝一口。'][Math.abs(k) % 4],
   sipStaff: (k: number) => ['今天也辛苦了。', '呼，活過來了。', '冰冰涼涼的，真舒服。', '喝完這瓶就回家。'][Math.abs(k) % 4],
   // (item 2021: whichever rice is in the pot; it was always a Koshihikari out of Niigata)
-  riceDone: (rice: string) => `[內場] 呼～${rice}剛炊熟！粒粒分明、米香撲鼻！`,
+  riceDone: (rice: string) => `[內場] 呼～${rice}的白飯剛炊熟！粒粒分明、米香撲鼻！`,
   soupDone: '[內場] 味噌湯煮好了，豆腐、海帶芽都下鍋，保溫中！',
   soupLow: '[內場] 味噌湯剩沒幾碗了，等一下再加一鍋！',
   fullHouse: '大入！今晚滿座，謝謝大家捧場！',

@@ -13,7 +13,7 @@ import { keptText } from '@/ui/kit/saveStore'
 import { RICE_PLAIN, type RiceId } from '@/data/rice'
 import { RICE_FULL, setOn, type Kama } from '@/game/kitchen/rice'
 import {
-  asKept, asNext, BIN_MOST, CRUMBS, heldNow, inBinPouring, LYING_MOST, nextOpen, nextSewn, OPEN_MOST, oneOpen, onMat, opened, openIn, pouredIn, pourOf, readUsual, RICE_KEY, riceText, sacksCame, sewnIn, tippedOut, wantsPour,
+  asKept, asNext, BIN_MOST, CRUMBS, heldNow, inBin, inBinPouring, LYING_MOST, nextOpen, nextSewn, OPEN_MOST, oneOpen, onMat, opened, openIn, pouredIn, pourOf, readUsual, RICE_KEY, riceText, sacksCame, sewnIn, tippedOut, wantsPour,
   type RiceHeld,
 } from '@/game/kitchen/riceBin'
 import { pure, riceIn, RICE_LEAST, RICE_STOCK, sackHolds, tidy, type RiceMix } from '@/game/kitchen/riceKinds'
@@ -103,7 +103,7 @@ export function sacksKept(kind: RiceId) {
 /** out of the bin already, of the stock: in the washing bowl, in the cooker, in the rice balls' case (each of them by its weight) */
 export const riceOut = () => tidy(RICE_BIN.out + (RICE.kama.state === 'cooking' ? RICE.batch : RICE.kama.state === 'done' ? RICE.rice : 0) + ONIGIRI_TRAY.n * riceIn(RICE_STOCK))
 /** what's in the bin (portions) */
-export const riceInBin = () => (RICE_BIN.held ? (RICE_BIN.pouring ? inBinPouring(RICE_BIN.held, riceOut(), RICE_BIN.ran, RICE_BIN.amount) : inBinPouring(RICE_BIN.held, riceOut(), 0)) : 0)
+export const riceInBin = () => (RICE_BIN.held ? (RICE_BIN.pouring ? inBinPouring(RICE_BIN.held, riceOut(), RICE_BIN.ran, RICE_BIN.amount) : inBin(RICE_BIN.held, riceOut())) : 0)
 /** the sacks still sewn up; how many of them lie by the bin; the rest, in the warming counter's cupboard */
 export const sacksSewn = () => RICE_BIN.held?.sacks ?? 0
 export const sacksBy = () => Math.min(sacksSewn(), RICE_BIN.mat < 0 ? LYING_MOST : RICE_BIN.mat)
@@ -144,7 +144,9 @@ function matched(had: readonly Bag[], kinds: readonly RiceId[], make: (kind: Ric
 }
 /** the sacks seen made to agree with those kept (each frame; nothing's done while they do): whether there was anything to do */
 function seesTo(h: RiceHeld): boolean {
-  const B = RICE_BIN, lying = sewnIn(h).slice(0, sacksBy()), open = openIn(h), first = B.next === 1
+  const B = RICE_BIN, by = sacksBy(), S = AGREED
+  if (S.held === h && S.by === by && S.pile === B.pile && S.front === B.front && S.arms === B.arms && S.pouring === B.pouring) return false
+  const lying = sewnIn(h).slice(0, by), open = openIn(h), first = B.next === 1
   let news = false
   if (B.pile.length !== lying.length || B.pile.some((b, i) => b.kind !== lying[i])) { news = true; B.pile = matched(B.pile, lying, (kind) => bagOf(kind, 'pile', 0, !first)) }
   B.pile.forEach((b, i) => { b.at = 'pile'; b.place = i; b.full = 1 })
@@ -157,8 +159,11 @@ function seesTo(h: RiceHeld): boolean {
   const i = nextOpen(h)
   if (B.front.length > 1) B.front.forEach((b, k) => { b.place = k === i ? 0 : 1 })
   else if (B.front.length && B.front[0].place < 0) B.front[0].place = 1
+  S.held = h; S.by = by; S.pile = B.pile; S.front = B.front; S.arms = B.arms; S.pouring = B.pouring
   return news
 }
+/** what they were as they last agreed */
+const AGREED = { held: null as RiceHeld | null, by: -1, pile: null as Bag[] | null, front: null as Bag[] | null, arms: null as Bag | null, pouring: false }
 /** the sack that's to be used next: at the front, or, none opened, the one that'll be (null: there's none) */
 export function nextBag(): Bag | null {
   const h = RICE_BIN.held

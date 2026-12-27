@@ -191,12 +191,14 @@ export const RiceSacks = memo(function RiceSacks({ c }: { c: Counter }) {
     p.shape(L.shape)
     L.still = rests && !L.give && !L.gives
   }
+  const lifeOf = (b: Bag) => { let L = lives.current.get(b.id); if (!L) lives.current.set(b.id, (L = newLife())); return L }
   useFrame((_, real) => {
     const dt = Math.min(real, 0.05), { pile, front, arms } = RICE_BIN, all = lives.current, z = sizes.current
     if (z.of !== pile) { z.of = pile; z.are = pile.map((b) => sackSize(b.kind)) }
-    const lifeOf = (b: Bag) => { let L = all.get(b.id); if (!L) all.set(b.id, (L = newLife())); return L }
     // (one coming up from under others: they stay on it till it does)
-    const rises = front.find((b) => b.t >= 0 && b.under > 0), first = rises ? pile.length - rises.under : Infinity, waits = !!rises && goesOf(rises) < SACK_HOP.at
+    let rises: Bag | null = null
+    for (const b of front) if (b.t >= 0 && b.under > 0) { rises = b; break }
+    const first = rises ? pile.length - rises.under : Infinity, waits = !!rises && goesOf(rises) < SACK_HOP.at
     for (const b of pile) if (b.parts) lying(b, lifeOf(b), dt, waits && b.place >= first, rises && b.place >= first ? b.place - first : -1)
     for (const b of front) {
       if (!b.parts) continue

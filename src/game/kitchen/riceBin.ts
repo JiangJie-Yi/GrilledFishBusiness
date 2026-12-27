@@ -34,10 +34,13 @@ export type OpenSack = { kind: RiceId; left: number }
  * the plain one), those opened, the one of them the player's said to use next, and how much of what's in the bin is which */
 export type RiceHeld = { sacks: number; stock: number; sewn?: readonly RiceId[]; open?: readonly OpenSack[]; chosen?: number; mix?: RiceMix }
 
-export const sewnIn = (h: RiceHeld): readonly RiceId[] => h.sewn ?? Array.from({ length: h.sacks }, () => RICE_PLAIN)
-export const openIn = (h: RiceHeld): readonly OpenSack[] => h.open ?? []
-const sewnHold = (sewn: readonly RiceId[]) => sewn.reduce((n, id) => n + sackHolds(id), 0)
-const openHold = (open: readonly OpenSack[]) => open.reduce((n, s) => n + s.left, 0)
+// (asked every frame: nothing made anew for it)
+const ALL_PLAIN: (readonly RiceId[])[] = [], NONE_OPEN: readonly OpenSack[] = []
+export const sewnIn = (h: RiceHeld): readonly RiceId[] => h.sewn ?? (ALL_PLAIN[h.sacks] ??= Array.from({ length: h.sacks }, () => RICE_PLAIN))
+export const openIn = (h: RiceHeld): readonly OpenSack[] => h.open ?? NONE_OPEN
+const andSewn = (n: number, id: RiceId) => n + sackHolds(id), andLeft = (n: number, s: OpenSack) => n + s.left
+const sewnHold = (sewn: readonly RiceId[]) => sewn.reduce(andSewn, 0)
+const openHold = (open: readonly OpenSack[]) => open.reduce(andLeft, 0)
 /** put together, what's as it always was left unsaid */
 function heldOf(stock: number, sewn: readonly RiceId[], open: readonly OpenSack[] = [], mix?: RiceMix, chosen?: number): RiceHeld {
   const h: RiceHeld = { sacks: sewn.length, stock }
@@ -111,7 +114,7 @@ export function onMat(was: number, before: number, sacks: number, quiet: boolean
 }
 
 /** what's in the bin (portions); with the next sack being poured in, `ran` of it (0..1) so far, `n` portions of it in all */
-export const inBin = (h: RiceHeld, out: number) => inBinPouring(h, out, 0)
+export const inBin = (h: RiceHeld, out: number) => inBinPouring(h, out, 0, 0)
 export const inBinPouring = (h: RiceHeld, out: number, ran: number, n = pourOf(h, out)) => Math.max(0, tidy(rawBin(h, out) + ran * n))
 /** the same, less what's owed out of it (ordered and not cooked yet, the bin empty) */
 const rawBin = (h: RiceHeld, out: number) => h.stock - sewnHold(sewnIn(h)) - openHold(openIn(h)) - out
