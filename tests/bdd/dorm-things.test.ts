@@ -58,6 +58,12 @@ feature('二樓的東西：點了有變化、有人來用', () => {
     })
   })
 
+  scenario('杯子、布丁剩一個的時候，英文不寫成複數', ({ given, then }) => {
+    const { t, a } = room(at(15)), name = (x: string) => x
+    given('水槽裡一個杯子，冰箱裡一個布丁', () => { t.cups = 1; t.door = true; t.puddings = ['a'] })
+    then('one cup、one pudding', () => { expect(thingTip('sink', t, a, 0, 'en', name).hint).toMatch(/^1 cup to/); expect(thingTip('fridge', t, a, 0, 'en', name).hint).toMatch(/^1 pudding｜/) })
+  })
+
   scenario('請人做的事，每一件都有地方站、走得到、手構得到', ({ given, then, and }) => {
     const beats = ROOM_ACTS.flatMap((act) => [0, 1, 2].flatMap((k) => roomBeats(act, { r: 0.3, k, hot: false }).map((b) => ({ act, b }))))
     given('所有新的家事與活動', () => { expect(ROOM_ACTS.length).toBeGreaterThanOrEqual(15) })

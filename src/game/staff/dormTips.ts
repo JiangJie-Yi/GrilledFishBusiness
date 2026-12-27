@@ -8,7 +8,7 @@ import { sinceTen } from './dormWash'
 
 export type Tip = { title: string; hint: string }
 const K: Readonly<Record<Lang, 0 | 1 | 2>> = { zh: 0, ja: 1, en: 2 }
-const say = (w: Three, l: Lang, of: Readonly<Record<string, string | number>> = {}) => w[K[l]].replace(/\{(\w+)\}/g, (_, k: string) => String(of[k] ?? ''))
+const say = (w: Three, l: Lang, of: Readonly<Record<string, string | number>> = {}) => { const s = w[K[l]].replace(/\{(\w+)\}/g, (_, k: string) => String(of[k] ?? '')); return l === 'en' ? s.replace(/\b1 (cup|pudding)s\b/, '1 $1') : s }
 const clockOf = (m: number) => `${Math.floor(((m % 1440) + 1440) % 1440 / 60)}:${String(Math.floor(((m % 60) + 60) % 60)).padStart(2, '0')}`
 function longOf(min: number, l: Lang) { const h = Math.floor(min / 60), m = Math.round(min % 60); return say(h && m ? LONG.hm : h ? LONG.h : LONG.m, l, { h, m }) }
 const left = (n: number) => Math.max(1, Math.ceil(n))
