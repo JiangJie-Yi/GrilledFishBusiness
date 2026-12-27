@@ -45,6 +45,7 @@ export const signerSays = (who: 'manager' | 'owner' | 'stock', lang: Lang) => in
   stock: ['辛苦了！數量對，我來搬。', 'お疲れさまです！数は合ってます、あとは運びますね。', "Thanks! That's the lot, I'll take them in."],
 } as const)[who], lang)
 /** ... and as they're named in the log */
+const boxesEn = (n: number) => `${n} ${n === 1 ? 'box' : 'boxes'}`
 const SIGNED_BY: Readonly<Record<'manager' | 'owner' | 'stock', Says>> = { manager: ['掌櫃', '店長', 'the manager'], owner: ['老闆', '大将', 'the owner'], stock: ['倉儲', '倉庫係', 'the stock keeper'] }
 
 export const deliverySays = (lang: Lang) => {
@@ -84,11 +85,14 @@ export const deliverySays = (lang: Lang) => {
     /** pressed with nothing to add: what's wanting is on its way already */
     allComing: t('缺的都訂了，在路上', '足りない分は注文済みです', 'Everything short is on its way'),
     /** opening with nothing in yet */
-    wait: (hhmm: string) => t(`貨還在路上，${hhmm} 到，搬進來就能開店`, `荷物は配送中、${hhmm}着。届いたら開店できます`, `The food's on its way, due ${hhmm}: you can open once it's in`),
+    wait: (hhmm: string) => t(`食材 ${hhmm} 送到，搬進倉庫就能開店`, `食材は${hhmm}に届きます。倉庫に運べば開店できます`, `The food's due at ${hhmm}: once it's moved in, you can open`),
+    /** ... (item 1999) its time come and nothing of it down yet; put down by the front door already */
+    waitSoon: t('貨就快到了，搬進倉庫就能開店', 'まもなく荷物が届きます。倉庫に運べば開店できます', "The food's nearly here: once it's moved in, you can open"),
+    waitDoor: t('貨在門口，搬進倉庫就能開店', '荷物は店先に届いています。倉庫に運べば開店できます', "The food's at the front door: once it's moved in, you can open"),
     /** the log: an order put down by the front door and signed for (item 1999); all of it in the stock room */
     signed: (van: 'food' | 'drinks' | 'goods', n: number, who: 'manager' | 'owner' | 'stock' | 'driver') => (who === 'driver'
-      ? t(`${VAN_NAME[van][0]}送到門口：${n} 箱，單子夾在箱子上`, `${VAN_NAME[van][1]}が店先に届きました：${n}箱、伝票は箱に`, `${VAN_NAME[van][2]} left ${n} by the front door, the slip with them`)
-      : t(`${VAN_NAME[van][0]}送到門口：${n} 箱，${SIGNED_BY[who][0]}簽收`, `${VAN_NAME[van][1]}が店先に届きました：${n}箱、${SIGNED_BY[who][1]}が受け取り`, `${VAN_NAME[van][2]} brought ${n} to the front door, signed for by ${SIGNED_BY[who][2]}`)),
+      ? t(`${VAN_NAME[van][0]}送到門口：${n} 箱，單子夾在箱子上`, `${VAN_NAME[van][1]}が店先に届きました：${n}箱、伝票は箱に`, `${VAN_NAME[van][2]} left ${boxesEn(n)} by the front door, the slip with ${n === 1 ? 'it' : 'them'}`)
+      : t(`${VAN_NAME[van][0]}送到門口：${n} 箱，${SIGNED_BY[who][0]}簽收`, `${VAN_NAME[van][1]}が店先に届きました：${n}箱、${SIGNED_BY[who][1]}が受け取り`, `${VAN_NAME[van][2]} brought ${boxesEn(n)} to the front door, signed for by ${SIGNED_BY[who][2]}`)),
     came: (van: 'food' | 'drinks' | 'goods', what: string) => t(`${VAN_NAME[van][0]}的貨進倉庫了：${what}`, `${VAN_NAME[van][1]}の荷物が倉庫に入りました：${what}`, `${VAN_NAME[van][2]}'s delivery is in the stock room: ${what}`),
     /** said by the auto-run after what it ordered */
     due: (when: string) => t(`，${when}`, `（${when}）`, `, ${when.charAt(0).toLowerCase()}${when.slice(1)}`),

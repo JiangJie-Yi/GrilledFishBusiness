@@ -55,6 +55,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * shop opens
  */
 export const ON_DUTY = keep(import.meta.hot, 'ON_DUTY', { in: new Map<string, number>(), out: new Set<string>(), coming: new Set<string>() })
+/** (item 1999) till when the stock keeper's at it tonight (the night's minutes, on past 24:00; null: none's down for it): the evening's last van goes by it (game/stock/usePace), told by app/domains/shopSim */
+export const STOCK_TILL = keep(import.meta.hot, 'STOCK_TILL', { at: null as number | null })
 /** in at their place (the first time since the opening counts) */
 export const clockIn = (id: string, at: number) => { if (!ON_DUTY.in.has(id)) ON_DUTY.in.set(id, at); ON_DUTY.coming.delete(id) }
 /** gone home */

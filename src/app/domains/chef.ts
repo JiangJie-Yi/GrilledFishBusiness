@@ -21,7 +21,7 @@ import { hhmm } from '@/game/world/clock'
 import { SEASON_GOODS, GARNISH_GOODS } from '@/game/stock/supplies'
 import { tossSpoiled } from '@/game/stock/lots'
 import type { Restock } from '@/ui/panels/Menu'
-import { foodDue, ON_ORDER, orderIn, withOrders } from '@/shops/grill/stock/onOrder'
+import { foodWhere, ON_ORDER, orderIn, withOrders } from '@/shops/grill/stock/onOrder'
 import { JUG } from '@/game/stock/jugStock'
 import { packsOf } from '@/game/stock/supplyTable'
 import { rackFits } from '@/game/stock/jugRack'
@@ -198,8 +198,8 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
         if (room <= 0) { reply = T.menuFull(MENU_MAX); break }
         const { up, who } = makeMenu(d, Math.min(intent.n, room))
         // (item 1999: what's short ordered already, on its way or by the front door: when it's in, not to order it)
-        const due = foodDue(), min = minutesNow(), when = due === null || due <= min ? null : `${Math.floor(due / 1440) > Math.floor(min / 1440) ? tl(lang, '明天 ', '明日', 'tomorrow at ') : tl(lang, '', '', 'at ')}${hhmm(due % 1440)}`
-        reply = up.length ? T.menuMade(up.map((m) => m.name), who) : due === null ? T.menuNone() : T.menuWaits(when)
+        const min = minutesNow(), at = foodWhere(min), day = (due: number) => (Math.floor(due / 1440) > Math.floor(min / 1440) ? tl(lang, '明天 ', '明日', 'tomorrow at ') : tl(lang, '', '', 'at '))
+        reply = up.length ? T.menuMade(up.map((m) => m.name), who) : at === null ? T.menuNone() : T.menuWaits(typeof at === 'string' ? at : { when: day(at.due) + hhmm(at.due % 1440) })
         break
       }
       case 'advise': {

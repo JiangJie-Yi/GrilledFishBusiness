@@ -16,7 +16,7 @@ import { COMMUTERS, turnToward } from '@/shops/grill/staff/commuteWalk'
 import { leaveDoor, newPin, workingDoor, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 import { boxIn, goodsSaid, ON_ORDER } from '@/shops/grill/stock/onOrder'
 import { byFront, comersIn, comingOut, holdAt, newWalk, offHisFeet, stoodAt, stoodBy, walkedAll, walkOn, type Hold, type Walk } from './courierWalk'
-import { BEFORE, carryPose, COL, COL_YAW, colX, DOOR, dropFloor, footOf, gripAt, handsNow, heightOf, heldKeys, IN_BY, keepFloor, layStack, leftOut, MEET, onStand, onStep, slotsFor, standMine, stepMine, TO_SHOP, upKeys, type Pose, type Way } from './doorBoxes'
+import { BEFORE, carryPose, COL, COL_YAW, colX, DOOR, dropFloor, footOf, gripAt, handsNow, heightOf, heldKeys, IN_BY, keepFloor, layStack, leftOut, MEET, onStand, onStep, oneInside, slotsFor, standMine, stepMine, TO_SHOP, upKeys, type Pose, type Way } from './doorBoxes'
 import { DOOR_BOUND } from './shopFront'
 import { BOX } from './vanModel'
 import { DOOR_ASK, laneOthers, SIGNING, VAN_NOW } from './vanNow'
@@ -77,11 +77,10 @@ const carriers = () => whoCarries(handsNow(), leftOut(), SHOP.open, DOOR.held.si
 
 /** whether there's anything of it for him just now: his name to be put, or a stack to be carried in */
 export function portWanted(who: Porter): boolean {
-  if (!DOOR.scene) return false
+  // (the stock keeper doesn't set out along the aisle against one coming in along it with their arms full, for a stack or to sign: he walked through the owner on his way in with one)
+  if (!DOOR.scene || (who === 'stock' && oneInside())) return false
   if (asked(who)) return true
-  if (!leftOut()) return false
-  // (the stock keeper doesn't set out along the aisle against one coming in along it with their arms full)
-  return carriers().includes(who) && (who !== 'stock' || performance.now() - DOOR.insideAt > 300) && !!nextStack(ON_ORDER.orders.list, heldKeys(), upKeys())
+  return !!leftOut() && carriers().includes(who) && !!nextStack(ON_ORDER.orders.list, heldKeys(), upKeys())
 }
 /** the same, and only somebody else in the way of it just now: he stays by for it, nothing else begun meanwhile (a fridge filled first, he was at it in the owner's way with the stacks stood out there) */
 export const portSoon = (who: Porter) => !!DOOR.scene && (!!asked(who) || carriers().includes(who))
