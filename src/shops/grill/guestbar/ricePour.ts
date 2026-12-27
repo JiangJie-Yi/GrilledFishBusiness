@@ -292,7 +292,7 @@ function sackAt(run: PourRun, o: THREE.Object3D, all: THREE.Object3D, sunk: numb
 
 /** what each beat's heard as: the lid lifted off, stood; the measure drawn out of the rice; the sack heaved up; its rice; it shaken, folded; set down again; the lid down on it; what's not
  * empty turned down */
-const SOUNDS = [['lid', 0.24, 'lift'], ['lid', 0.74, 'stand'], ['cup', 0.34, 'dip'], ['heave', 0.32, 'heave'], ['tip', 0.7, 'pour'], ['shake', 0.05, 'paper'], ['fold', 0.3, 'fold'], ['set', 0.7, 'set'], ['uncup', 0.72, 'dip'], ['shut', 0.78, 'shut'], ['carry', 0.02, 'roll']] as const
+const SOUNDS = [['lid', 0.24, 'lift'], ['lid', 0.74, 'stand'], ['cup', 0.34, 'dip'], ['heave', 0.32, 'heave'], ['tip', 0.7, 'pour'], ['shake', 0.05, 'paper'], ['fold', 0.3, 'fold'], ['set', 0.7, 'set'], ['uncup', 0.72, 'dip'], ['shut', 0.78, 'shut'], ['level', 0.46, 'roll']] as const
 
 /** a frame of it with him stood there (`o`, his walker, placed): the lid, the sack and what's running out of it; his hands on them into `hands` (the world's; `left` his right one, as the
  * figure's own hands are named) and how far his sleeves are drawn out to them (`run.reach`). False when his hands are his own */
@@ -321,7 +321,7 @@ export function pourHolds(run: PourRun, o: THREE.Object3D, frame: THREE.Object3D
   // ---- the sack: from where it stood into his arms, its mouth over the rim, tipped, shaken, drawn back; the measure out of it and at his waist
   const parts = run.bag.parts, mine = RICE_BIN.arms === run.bag && !!parts, atCup = beat === 'cup' || beat === 'uncup'
   if (mine && !run.tucked && n.fold < 0.42) {
-    const sunk = run.plan.left ? ease((t - startOf(run.beats, 'level') - 0.4) / 0.5) : 0
+    const sunk = run.plan.left ? ease((t - startOf(run.beats, 'level') - 0.28) / 0.36) : 0
     const { w, l } = run.size, body = SACK.body * w * OF_THEM, neck = SACK.mouth * l * OF_THEM, foot = SACK.foot * l * OF_THEM, full = run.had - run.goes * n.out
     sackAt(run, o, parts.all, sunk)
     if (n.lift <= 0) { parts.all.position.copy(run.stood.at); parts.all.quaternion.copy(run.stood.turn) } else placed(parts.all, o, P, QP)
