@@ -38,7 +38,7 @@ type Live = {
   back: THREE.Object3D | null; since: number
 }
 const fresh = (id: DoorId): Live => ({ id, leaf: newLeaf(), kept: false, at: [], root: null, out: -1, frame: 0, held: false, alone: 0, other: false, heardTo: 0, back: null, since: 0 })
-const LIVE = keep(import.meta.hot, 'DOORS_LIVE', Object.fromEntries((Object.keys(DOORS) as DoorId[]).map((id) => [id, fresh(id)])) as Record<DoorId, Live>)
+export const LIVE = keep(import.meta.hot, 'DOORS_LIVE', Object.fromEntries((Object.keys(DOORS) as DoorId[]).map((id) => [id, fresh(id)])) as Record<DoorId, Live>)
 /** (in development: the doors as they are, and each time one's taken hold of or let go of, or shut by nobody) */
 export const DOOR_LOG = keep(import.meta.hot, 'DOOR_LOG', { on: false, rows: [] as { door: DoorId; what: string; k: number; at: number }[] })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __doorRun: LIVE, __doorLog: DOOR_LOG })
@@ -86,7 +86,8 @@ export function slideDoor(id: DoorId): boolean {
 
 /** (s) stood open with no one at it and not by the player: whoever was to shut it was called off or gone (a day skipped, a trip turned back); it's slid to */
 const ALONE_S = 2.5
-function runDoor(l: Live, dt: number) {
+/** (its own component's hook's, useDoorRun; and tests/bdd/door-run's) */
+export function runDoor(l: Live, dt: number) {
   l.frame++
   // (not heard from: gone, and what they had in their hand let go of)
   for (let i = l.at.length - 1; i >= 0; i--) if (l.at[i].seen < l.frame - 2) leaveDoor(l.at[i])
@@ -142,12 +143,12 @@ export type DoorWalk = AtDoor & {
   seen: number
   sees: PassSees
   does: PassDoes
-  /** where they stand for it, in the door's own frame (along the wall from its middle, eased; out of it), and how much of the way there from their own way they are (`by`, 0..1, eased): how far that
-   * has them off it (the world's), and how much of that's this frame's */
-  slide: number; stand: number; by: number; there: boolean
+  /** where they stand for it, in the door's own frame (along the wall from its middle, eased; out of it), or not (`there`: they're on their own way); how much of the way over to that they are from
+   * how far off their way they were as it changed (`by`, 0..1, eased; `rest`): how far that has them off it now (`off`; the world's), and how much of that's this frame's */
+  slide: number; stand: number; by: number; there: boolean; rest: THREE.Vector3
   off: THREE.Vector3; slid: number
-  /** how far open it was as they let go of it */
-  last: number
+  /** how far open it was as they let go of it; how much nearer it than where they stop they are, a shoulder or an elbow to it (the figures' measure, eased) */
+  last: number; near: number
   /** no further on along their way than this (the figures' measure; Infinity: as they like) */
   hold: number
   /** their hand on it: which (1: their right), how far it's out to it (0..1), where it is (the world's) */
@@ -163,7 +164,7 @@ export type DoorWalk = AtDoor & {
   per: number
 }
 const newWalk = (door: DoorId, inward: boolean, who: THREE.Object3D): DoorWalk => ({
-  door, inward, who, pass: newPass(), toStop: 0, toPast: 0, seen: 0, sees: newSees(), does: newDoes(), slide: 0, stand: 0, by: 0, there: false, off: new THREE.Vector3(), slid: 0, last: 0, hold: Infinity, side: 1, grip: 0, at: new THREE.Vector3(),
+  door, inward, who, pass: newPass(), toStop: 0, toPast: 0, seen: 0, sees: newSees(), does: newDoes(), slide: 0, stand: 0, by: 1, there: false, rest: new THREE.Vector3(), off: new THREE.Vector3(), slid: 0, last: 0, near: 0, hold: Infinity, side: 1, grip: 0, at: new THREE.Vector3(),
   turns: false, face: new THREE.Vector3(), act: null, said: { id: 'slideOpen', t: 0 }, pin: null, per: 1,
 })
 /** gone from it: what they had of it let go of; shut after them, if they've left it open with no one else there and it wasn't theirs to leave */
@@ -182,9 +183,16 @@ export function leaveDoor(w: DoorWalk | null | undefined) {
 }
 /** this far off (the figures' measure), they're not at it yet */
 export const DOOR_FROM = 2.4
+/** (stood before it, or on their own way again: from wherever they are now) */
+function stood(w: DoorWalk, there: boolean, dt: number) {
+  if (there !== w.there) { w.there = there; w.rest.copy(w.off); w.by = 0; w.slide = 0 }
+  w.by = stepTo(w.by, 1, there ? dt : dt * 0.6)
+}
 /** how far aside one stands for someone coming out; a load's front this far off it as it's stood before it; how near where they stop they're turned square to it; how far before its middle one's
  * still in the way through it */
 const ASIDE = 0.55, LOAD_GAP = 0.012, SQUARE = 0.3
+/** how quick they step back off it from a shoulder or an elbow to it (the figures' measure a second) */
+const NEAR_V = 0.6
 const HAND = { along: 0, out: 0 }, OUT = new THREE.Vector3(), ALONG = new THREE.Vector3(), Q = new THREE.Quaternion()
 /**
  * A frame of someone's way through a door: `toPane` how far on along their way its plane is (the figures' measure; under 0: past it), `dt` the game's. `was`: what this gave them the frame before
@@ -195,7 +203,7 @@ export function goThrough(was: DoorWalk | null | undefined, door: DoorId, inward
   let w = was
   if (w && (w.door !== door || w.inward !== inward || w.who !== who || (w.pass.step === 'done' && toPane > 0.2))) { leaveDoor(w); w = null }
   w ??= newWalk(door, inward, who)
-  if (w.pass.step === 'done') { leaveDoor(w); return w }
+  if (w.pass.step === 'done') { leaveDoor(w); stood(w, false, dt); return w }
   if (!l.at.includes(w)) l.at.push(w)
   w.seen = l.frame
   if (how.back) { l.back = who; l.since = 0 } else if (l.back === who) l.back = null
@@ -226,20 +234,21 @@ export function goThrough(was: DoorWalk | null | undefined, door: DoorId, inward
   // (which hand: on the pull's side of them, or the one with nothing in it)
   const near = handFor(d, within, does)
   w.side = full ? near : how.free ?? near
-  const stands = p.step === 'wait' ? (r.aside ? -d.opens * ASIDE : standFor(d, within, 'open', HAND.along, w.side)) : p.step === 'open' || p.step === 'shut' || p.step === 'turn'
+  const line = p.step === 'come' && r.aside
+  const stands = line ? -d.opens * ASIDE : p.step === 'wait' ? (r.aside ? -d.opens * ASIDE : standFor(d, within, 'open', HAND.along, w.side)) : p.step === 'open' || p.step === 'shut' || p.step === 'turn'
     ? standFor(d, within, does, HAND.along, w.side) : 0
   // (what they carry's front, swung along with it, does it for them: they're stood where they are; shutting it, their elbow at its edge)
   const swung = full && p.step === 'shut' ? ELBOW.round * r.grip : 0
   const wants = full && p.step === 'open' && load ? 0 : full && p.step === 'shut' && within ? elbowed(door, k, Math.cos(ELBOW.round)) : stands
   // (stood there from the moment they stop before it, wherever their way has bent off to: to the side for the pull, a shoulder's or an elbow's breadth nearer)
-  w.there = p.step === 'wait' || p.step === 'open' || p.step === 'turn' || p.step === 'shut' || (p.step === 'away' && Number.isFinite(w.hold))
+  stood(w, line || p.step === 'wait' || p.step === 'open' || p.step === 'turn' || p.step === 'shut' || (p.step === 'away' && Number.isFinite(w.hold)), dt)
   if (w.there) {
-    w.slide = w.by < 0.02 ? 0 : w.slide
-    const back = before ? (load ? load + d.pull.out + LOAD_GAP : inward ? d.stop.out : d.stop.in) : inward ? d.past.in : d.past.out
-    w.stand = (within ? -1 : 1) * (back - (full && !load && p.step === 'open' ? SHOULDERED.near * r.grip : swung ? ELBOW.near * r.grip : 0))
+    const back = before ? (load ? load + d.pull.out + LOAD_GAP : inward ? d.stop.out : d.stop.in) + (line ? w.toStop : 0) : inward ? d.past.in : d.past.out
+    const nearer = full && !load && p.step === 'open' ? SHOULDERED.near * r.grip : swung ? ELBOW.near * r.grip : 0
+    w.near = nearer > w.near ? nearer : Math.max(nearer, w.near - dt * NEAR_V)
+    w.stand = (within ? -1 : 1) * (back - w.near)
     w.slide = stepTo(w.slide, wants, dt)
   }
-  w.by = stepTo(w.by, w.there ? 1 : 0, dt)
 
   const root = l.root
   w.act = null; w.grip = 0; w.turns = false
@@ -347,12 +356,12 @@ const V = new THREE.Vector3(), O = new THREE.Vector3()
 export function doorPlace(w: DoorWalk | null | undefined, par: THREE.Object3D, p: THREE.Vector3) {
   const root = w && LIVE[w.door].root
   if (!w || !root) return p
-  if (w.by < 1e-3) { w.slid = 0; w.off.set(0, 0, 0); return p }
+  if (!w.there && w.by > 0.999) { w.slid = 0; w.off.set(0, 0, 0); return p }
   const l = LIVE[w.door], y = p.y
   par.localToWorld(O.copy(p))
-  root.worldToLocal(V.copy(O))
-  V.x += (l.out * w.stand - V.x) * w.by; V.z += (w.slide - V.z) * w.by
-  root.localToWorld(V).sub(O).setY(0)
+  V.set(0, 0, 0)
+  if (w.there) { root.worldToLocal(V.copy(O)); V.x = l.out * w.stand; V.z = w.slide; root.localToWorld(V).sub(O).setY(0).multiplyScalar(w.by) }
+  V.addScaledVector(w.rest, 1 - w.by)
   w.slid = V.distanceTo(w.off); w.off.copy(V)
   p.copy(par.worldToLocal(O.add(V))); p.y = y
   return p
