@@ -1,0 +1,128 @@
+import { expect } from 'vitest'
+import { feature, scenario } from './bdd'
+import { CALM, type CalmKind } from '@/game/guests/calm'
+import { CALM_HOLD, CALM_STEPS, GIVEN, backInQueue, calmedBy, carryOut, handOver, letGo, newTreat, queueTreat, setOut, staysFor, takeUp, treatOn, treatStep, whoGreets,
+  type Free, type Treat } from '@/game/guests/calmServe'
+
+/** a kitchen's order waiting to be made */
+type Want = { guest: number; id: string; treat?: boolean }
+/** what the shop's books and its stock say of one dish on the house */
+type Books = { cost: number; stock: number }
+/** the cook taking it up, as the game does (guestbar/calmRun): booked and out of stock only when takeUp says so */
+const cook = (t: Treat, b: Books) => { if (takeUp(t, 'sous')) { b.cost += 8; b.stock -= 1 } }
+
+feature('送小菜是一張真的招待單（第 2023 項，店主 12-27：「這邊給個回饋感不夠，如果送小菜會真的有人料理有人端去送。」）', () => {
+  scenario('招待的單插在最前面，兩張招待照先後', ({ given, when, then }) => {
+    given('廚房排著兩張點的單', (w) => { w.want = [{ guest: 1, id: 'Omurice' }, { guest: 2, id: 'Fries' }] as Want[] })
+    when('先招待 7 號客人冷豆腐，再招待 9 號客人毛豆', (w) => {
+      queueTreat(w.want as Want[], { guest: 7, id: 'Hiyayakko', treat: true })
+      queueTreat(w.want as Want[], { guest: 9, id: 'Edamame', treat: true })
+    })
+    then('先做 7 號的，再 9 號的，然後才是點的', (w) => { expect((w.want as Want[]).map((x) => x.guest)).toEqual([7, 9, 1, 2]) })
+  })
+
+  scenario('製作、端過去、送到：三格跟著那盤真的走到哪', ({ given, when, then, and }) => {
+    given('剛答應送', (w) => { w.t = newTreat(7, 2, 'Hiyayakko'); w.b = { cost: 0, stock: 5 }; w.at = [treatStep(w.t.stage)] })
+    when('廚師拿料、放到出餐口、外場端起、放到客人面前', (w) => {
+      cook(w.t, w.b); w.at.push(treatStep(w.t.stage)); w.cook = w.t.by
+      setOut(w.t); w.at.push(treatStep(w.t.stage)); w.waits = w.t.by
+      carryOut(w.t, 'ren'); w.at.push(treatStep(w.t.stage)); w.server = w.t.by
+      handOver(w.t); w.at.push(treatStep(w.t.stage))
+    })
+    then('格子是 製作、製作、端過去、端過去、送到', (w) => { expect(w.at.map((k: number) => CALM_STEPS.side[k])).toEqual(['make', 'make', 'carry', 'carry', 'there']) })
+    and('誰在做：先是廚師，放在出餐口時沒有人，再來是端的那位', (w) => { expect([w.cook, w.waits, w.server]).toEqual(['sous', null, 'ren']) })
+    and('成本記一次、庫存少一份', (w) => { expect(w.b).toEqual({ cost: 8, stock: 4 }) })
+  })
+
+  scenario('耐心分兩段：答應時一半，端到再一半，加起來跟以前一樣 50%', ({ given, when, then, and }) => {
+    given('客人的耐心是 150 秒，已經等了 120 秒', (w) => { w.limit = 150; w.now = 1000; w.since = 880 })
+    when('答應送小菜', (w) => { w.since = calmedBy(w.since, w.now, w.limit, GIVEN.side.told) })
+    then('先補 25%：等待的起點退 37.5 秒', (w) => { expect(w.since).toBeCloseTo(917.5) })
+    when('20 秒後端到面前', (w) => { w.now = 1020; w.t = { ...newTreat(7, 2, 'Edamame'), stage: 'carried' as const }; w.since = calmedBy(w.since, w.now, w.limit, handOver(w.t)) })
+    then('再補 25%', (w) => { expect(w.since).toBeCloseTo(955) })
+    and('兩段合起來是 50%，招呼 15%、道歉 25%、給飲料 50% 也都沒變', () => {
+      for (const k of ['greet', 'sorry', 'side', 'drink'] as CalmKind[]) expect(GIVEN[k].told + GIVEN[k].done, k).toBeCloseTo(CALM[k].back)
+    })
+    and('給飲料照舊，答應的當下就全給', () => { expect(GIVEN.drink).toEqual({ told: 0.5, done: 0 }) })
+  })
+
+  scenario('等招待的時候不會走掉，但也不會無限等', ({ then, and, but }) => {
+    then('耐心剛用完，小菜還在路上：留下來', () => { expect(staysFor(5, 'side')).toBe(true) })
+    and('正在被道歉、被招呼也留下來', () => { expect(staysFor(5, 'sorry')).toBe(true); expect(staysFor(5, 'greet')).toBe(true) })
+    but(`廚房卡住超過 ${CALM_HOLD.side} 秒：還是會走`, () => { expect(staysFor(CALM_HOLD.side + 1, 'side')).toBe(false) })
+    and('沒有人在安撫他：照平常，用完就走', () => { expect(staysFor(0.1, null)).toBe(false) })
+  })
+
+  scenario('端到以前客人走了：還沒動手的不扣，動手了的只扣一次', ({ given, when, then, and }) => {
+    given('兩張招待單，一張還排著，一張廚師已經在裝盤', (w) => {
+      w.b = { cost: 0, stock: 5 }
+      w.queued = newTreat(7, 2, 'Hiyayakko'); w.making = newTreat(8, 3, 'Hiyayakko')
+      cook(w.making, w.b)
+    })
+    when('兩位客人都走了', (w) => { letGo(w.queued); letGo(w.making) })
+    then('只有動手的那一份算成本、扣庫存', (w) => { expect(w.b).toEqual({ cost: 8, stock: 4 }) })
+    and('兩張單都結束，不會再端出去', (w) => { expect(treatOn(w.queued)).toBe(false); expect(treatOn(w.making)).toBe(false) })
+    and('就算那盤還在別人手上，也不會再補耐心、再扣一次', (w) => {
+      cook(w.making, w.b); setOut(w.making); carryOut(w.making, 'ren')
+      expect(handOver(w.making)).toBe(0)
+      expect(w.b).toEqual({ cost: 8, stock: 4 })
+    })
+  })
+
+  scenario('做到一半單子不見了（廚師下班、畫面重新載入模組）：放回去重做，不再扣一次', ({ given, when, then, and }) => {
+    given('廚師拿了料正在做', (w) => { w.b = { cost: 0, stock: 5 }; w.t = newTreat(7, 2, 'Tsukemono'); cook(w.t, w.b) })
+    when('廚房裡找不到這一盤', (w) => { w.put = backInQueue(w.t, false) })
+    then('回到排隊', (w) => { expect(w.put).toBe(true); expect(w.t.stage).toBe('asked') })
+    when('另一位廚師重新做、端到', (w) => { cook(w.t, w.b); setOut(w.t); carryOut(w.t, 'ren'); w.back = handOver(w.t) })
+    then('照樣送到', (w) => { expect(w.t.stage).toBe('served'); expect(w.back).toBeCloseTo(0.25) })
+    and('成本與庫存還是只算一次', (w) => { expect(w.b).toEqual({ cost: 8, stock: 4 }) })
+    and('好好地在廚房裡的單，不會被放回去', (w) => { const t = newTreat(9, 1, 'Edamame'); cook(t, w.b); expect(backInQueue(t, true)).toBe(false) })
+  })
+
+  scenario('一倍速、兩倍速、三倍速：都只做一次、只扣一次、只補一次', ({ given, when, then, and }) => {
+    given('一格 0.05 秒的遊戲，招待單走到哪由時間決定：2 秒後拿料、9 秒放到出餐口、12 秒端起、19 秒放下', (w) => {
+      // (each frame asks again for whatever its time has come, as the game's loops do)
+      w.play = (speed: number) => {
+        const t = newTreat(7, 2, 'Hiyayakko'), b: Books = { cost: 0, stock: 5 }
+        let back = GIVEN.side.told, frames = 0
+        for (let at = 0; at < 30; at += 0.05 * speed) {
+          frames++
+          if (at >= 2) cook(t, b)
+          if (at >= 9) setOut(t)
+          if (at >= 12) carryOut(t, 'ren')
+          if (at >= 19) back += handOver(t)
+        }
+        return { back, ...b, stage: t.stage, frames }
+      }
+    })
+    when('各跑一遍', (w) => { w.runs = [1, 2, 3].map((s) => w.play(s)) })
+    then('都送到', (w) => { for (const r of w.runs) expect(r.stage).toBe('served') })
+    and('耐心都剛好補 50%', (w) => { for (const r of w.runs) expect(r.back).toBeCloseTo(0.5) })
+    and('成本都只記一次', (w) => { for (const r of w.runs) expect([r.cost, r.stock]).toEqual([8, 4]) })
+  })
+
+  scenario('打烊時還沒送到的單全部收掉，還沒動手的不扣錢', ({ given, when, then, and }) => {
+    given('打烊前三張招待單：排著的、在出餐口的、已經送到的', (w) => {
+      w.b = { cost: 0, stock: 5 }
+      const queued = newTreat(7, 2, 'Hiyayakko'), ready = newTreat(8, 3, 'Edamame'), served = newTreat(9, 4, 'Tsukemono')
+      cook(ready, w.b); setOut(ready)
+      cook(served, w.b); setOut(served); carryOut(served, 'ren'); handOver(served)
+      w.all = [queued, ready, served]
+    })
+    when('關店', (w) => { w.dropped = w.all.map((t: Treat) => letGo(t)) })
+    then('收掉的是還沒送到的兩張', (w) => { expect(w.dropped).toEqual([true, true, false]) })
+    and('成本只算動過手的兩份', (w) => { expect(w.b).toEqual({ cost: 16, stock: 3 }) })
+    and('隔天一張也不剩', (w) => { expect(w.all.some((t: Treat) => treatOn(t))).toBe(false) })
+  })
+})
+
+feature('誰去招呼（第 2023 項：離他最近、手上有空的人）', () => {
+  const who = (list: Free[]) => whoGreets(list)?.id
+  scenario('最近、手上有空的那一位', ({ then, and, but }) => {
+    then('外場就在旁邊、手上空著：外場', () => { expect(who([{ id: 'owner', far: 3, free: true }, { id: 'ren', far: 1, free: true }])).toBe('ren') })
+    and('差不多遠時是老闆', () => { expect(who([{ id: 'owner', far: 2.4, free: true }, { id: 'ren', far: 1.8, free: true }])).toBe('owner') })
+    but('老闆手上正忙：換最近有空的人', () => { expect(who([{ id: 'owner', far: 1, free: false }, { id: 'ren', far: 4, free: true }])).toBe('ren') })
+    and('大家都在忙：最近的那位一邊做一邊應一聲', () => { expect(who([{ id: 'owner', far: 3, free: false }, { id: 'ren', far: 1.2, free: false }])).toBe('ren') })
+    and('店裡一個人都沒有：沒有人', () => { expect(whoGreets([])).toBeNull() })
+  })
+})
