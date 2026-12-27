@@ -26,8 +26,8 @@ export const OCCASION_OF: Partial<Record<GuestKind, readonly [occasion: Occasion
 }
 /** the most of a night, whoever comes in */
 export const TREATS_MOST = 2
-/** how much a treat draws one with an occasion for it, against an ordinary dish's 1: they've come for it */
-export const TREAT_PULL = 400
+/** how much a treat draws one with an occasion for it, against an ordinary dish's 1: they've come for it, and it's what they ask for first (its platter holds nothing else: service/plateSize's platterHolds) */
+export const TREAT_PULL = 10000
 
 /** how far a shop's name goes with them (its stars, null: none have written of it yet): under three, nobody would; at three four in ten of them, more the better it is, from 3.6 on all who might; over 4.6, a few more */
 export const nameFor = (stars: number | null) => (stars === null || stars < 3 ? 0 : stars >= 4.6 ? 1.25 : Math.min(1, 0.4 + (stars - 3)))

@@ -51,10 +51,10 @@ export function readGlb(file) {
 }
 
 /**
- * Each food's size and outline (servedShapes.ts's), `ids` the menu's grilled ones and `loose` those on no stick: as it lies on its plate, seen
- * from above, its length left to right before its customer
+ * Each food's size and outline (servedShapes.ts's), `ids` the menu's grilled ones and `loose` those on no stick (`asOne`: on one, and laid on its plate as it lay on
+ * it): as it lies on its plate, seen from above, its length left to right before its customer
  */
-export function shapesOf(file, ids, loose) {
+export function shapesOf(file, ids, loose, asOne = []) {
   const { doc, read } = readGlb(file), out = {}
   for (const id of ids) {
     const node = doc.nodes.find((n) => n.name === id)
@@ -71,7 +71,7 @@ export function shapesOf(file, ids, loose) {
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]
     for (const { pos } of meshes) for (let i = 0; i < pos.length; i++) { lo[i % 3] = Math.min(lo[i % 3], pos[i]); hi[i % 3] = Math.max(hi[i % 3], pos[i]) }
     const mm = (v) => Math.round(v * TO_BAR * 1000), size = [hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1]].map(mm)
-    const n = flat ? 1 : chunkLabels(meshes, [1, 0, 0]).n
+    const n = flat || asOne.includes(id) ? 1 : chunkLabels(meshes, [1, 0, 0]).n
     if (n > 1) { out[id] = { size, chunks: n }; continue }
     // (how far it reaches either way across, over each of STEPS equal lengths of it: its triangles cut there)
     const back = new Array(STEPS).fill(0), front = new Array(STEPS).fill(0), mid = (lo[2] + hi[2]) / 2, w = (hi[0] - lo[0]) / STEPS
@@ -103,7 +103,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   })
   const { DISHES } = await import('../src/data/menu.ts')
   const file = process.argv[2] ?? path.join(HERE, '../public/models/grilledFish.glb'), roast = DISHES[0].roast
-  const shapes = shapesOf(file, Object.keys(roast.times), roast.loose)
+  const shapes = shapesOf(file, Object.keys(roast.times), roast.loose, roast.asOne)
   const row = ([id, s]) => `  ${id}: { size: [${s.size.join(', ')}], chunks: ${s.chunks}${s.back ? `,\n    back: [${s.back.join(', ')}],\n    front: [${s.front.join(', ')}]` : ''} },`
   fs.writeFileSync(path.join(HERE, '../src/data/servedShapes.ts'), `// Made by scripts/served-shapes.mjs from public/models/grilledFish.glb: not edited by hand (run it again when the models are made again).
 

@@ -67,8 +67,8 @@ export const LEAF_AT: GarnishAt = ['Sasa', -2.6, 2.7, 7]
 export const GARNISH_OF: Readonly<Record<string, GarnishName>> = {
   Saury: 'sanma', Aji: 'sudachi', Iwashi: 'sudachi', Shishamo: 'mayo', Mackerel: 'lemon', Salmon: 'lemon', ExtraFish: 'shoot', Nodoguro: 'shootDaikon', Buri: 'shootDaikon',
   Gindara: 'shootLeaf', Hokke: 'hokke', Squid: 'mayo', ShrimpSkewer: 'saltLemon', Scallop: 'leafSudachi',
-  // (item 2024: the opened sardines their lemon and grated daikon; the prawn rolls salt and lemon)
-  IseEbi: 'saltLemon', Kinki: 'shootDaikon', OdoriAyu: 'shoot', ToroIwashi: 'lemon', EbiMaki: 'saltLemon',
+  // (item 2024: the kinki, a rich one, the great mound of daikon, its sudachi and a pickled shoot; the opened sardines their lemon and grated daikon; the prawn rolls salt and lemon)
+  IseEbi: 'saltLemon', Kinki: 'sanma', OdoriAyu: 'shoot', ToroIwashi: 'lemon', EbiMaki: 'saltLemon',
   Yakitori: 'cabbage', PorkBelly: 'cabbageMustard', Sausage: 'lettuce', BloodCake: 'peanut',
   GrilledShiitake: 'daikonScallion', KingOyster: 'saltSudachi', GrilledCorn: 'butter', Eggplant: 'bonito', Negi: 'shichimiSalt', Onion: 'bonito', Carrot: 'butter', Gobo: 'sesame',
   Daikon: 'mustardScallion', Tomato: 'leafSudachi', Cucumber: 'mustardScallion', Okra: 'bonito', Shishito: 'saltSudachi', Piman: 'shichimiSalt', Paprika: 'saltSudachi', Asparagus: 'mayo',

@@ -6,7 +6,7 @@ import numpy as np
 
 from foodkit import (F32, TAU, Food, Lathe, Part, across, askew, cells, crc, curve, cushion, fbm, finish, lens, loft, mix, noise, ramp, round_rod, smooth, squircle, tube, turned,
                      unit, xyz)
-from foodfish import AWAY, AYU, Fish, ayu_skin, fin
+from foodfish import AYU, Fish, ayu_skin, fin
 
 
 # =====================================================================
@@ -294,7 +294,8 @@ SHELL_RAW = (0.26, 0.35, 0.58)
 
 
 def ise_ebi():
-    return Food("IseEbi", LobsterHalf(1).parts(turned("y", -1.6, (0.004, 0, 0.005))) + LobsterHalf(-1).parts(turned("y", 2.2, (-0.006, 0, -0.005))))
+    # (as big as the great platter holds)
+    return Food("IseEbi", LobsterHalf(1).parts(turned("y", -1.6, (0.004, 0, 0.005), 1.08)) + LobsterHalf(-1).parts(turned("y", 2.2, (-0.006, 0, -0.005), 1.08)))
 
 
 # =====================================================================
@@ -365,7 +366,7 @@ class Rockfish(Fish):
 
 
 KINKI = dict(
-    name="Kinki", length=0.79, height=0.268, thick=0.186, side=0.0365,
+    name="Kinki", length=0.79, height=0.28, thick=0.186, side=0.0365,
     top=[(0, 0.2), (0.05, 0.44), (0.13, 0.76), (0.24, 0.98), (0.33, 1.0), (0.5, 0.87), (0.68, 0.58), (0.84, 0.32), (1, 0.21)],
     under=[(0, 0.22), (0.05, 0.42), (0.14, 0.66), (0.28, 0.92), (0.42, 1.0), (0.56, 0.87), (0.7, 0.6), (0.85, 0.33), (1, 0.21)],
     wide=[(0, 0.32), (0.05, 0.56), (0.14, 0.87), (0.27, 1.0), (0.4, 0.97), (0.56, 0.8), (0.72, 0.52), (0.88, 0.28), (1, 0.06)],
@@ -378,7 +379,8 @@ KINKI = dict(
 
 
 def kinki():
-    return Rockfish(**KINKI).food()
+    # (as long as the great platter holds)
+    return Food("Kinki", Rockfish(**KINKI).parts(turned("x", 180, scale=1.03)))
 
 
 # =====================================================================
@@ -479,7 +481,8 @@ def dancing_skin(fish, q, w, k, over, who):
 
 def odori_ayu():
     parts = []
-    for i, (at, up, on, size) in enumerate(((0.105, 0.012, -0.026, 1.0), (-0.105, -0.012, 0.026, 0.97))):
+    # (one a head's length behind the other, each tipped a little toward the customer: the back fin of the near one over the far one's belly, not into it)
+    for i, (at, up, on, size) in enumerate(((0.102, 0.004, -0.083, 1.0), (-0.102, 0.002, 0.083, 0.97))):
         s = dict(AYU, name="OdoriAyu", seed=crc("OdoriAyu") + 131 * i, skin=dancing_skin, cuts=(), wave=0.0, salt=0.5, char=0.05, blistered=1.4, blister=60)
         for k in ("length", "height", "thick", "root"):
             s[k] = AYU[k] * 0.84 * size
@@ -487,7 +490,7 @@ def odori_ayu():
         s["eye"], s["scale"], s["pectoral"] = (0.105, 0.07, 0.0165), 0.0078, (0.262, -0.42, 0.082, 0.038, 14)
         s["fins"] = [(f[0], (*f[1][:3], f[1][3] * 1.0), f[2]) for f in AYU["fins"]]
         f = Dancing(swing=0.6, waves=1.36, at=0.015 + 0.03 * i, lift=0.024, **s)
-        parts += f.parts(turned("x", 180, (on, up, at)), str(i))
+        parts += f.parts(turned("x", 190, (on, up, at), 1.07), str(i))
     return Food("OdoriAyu", parts)
 
 
@@ -609,9 +612,10 @@ class Laid:
 
 
 def toro_iwashi():
-    # (across the stick, their tails one way: one its skin out, blistered, the other its flesh)
-    a = Laid(0).parts(turned([("x", 180), ("y", 90 - 7)], 0, (-0.108, 0.004, 0.0)))
-    b = Laid(1, length=0.375, width=0.222).parts(turned([("y", 90 + 8)], 0, (0.108, 0.004, 0.004)))
+    # (side by side down the plate, both aslant the one way, each tipped up on the last like tiles: the first its skin out, blistered, its tail out from under the
+    # other, that one its flesh up)
+    a = Laid(0, length=0.385, width=0.224).parts(turned([("x", 180), ("z", -5.5), ("y", -13)], 0, (-0.197, 0.0075, 0.0225)))
+    b = Laid(1, length=0.38, width=0.22).parts(turned([("z", -5.5), ("y", -13)], 0, (0.113, -0.0075, -0.0225)))
     return Food("ToroIwashi", a + b)
 
 

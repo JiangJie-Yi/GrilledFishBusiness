@@ -135,7 +135,7 @@ import { coalLayer, HEARTH_HEAT, lieOf, lieTo, rollOf, slipOff, slipOn, stickLoo
 import { offsetOf, positionOf, settleOffset, useEditSel } from './edit'
 import { figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { EditBlock } from '@/shops/grill/editor/Movable'
-import { crowdFor, plateFor, plateSpotFor, servedBoost, type PlateSpot } from '@/game/service/plateSize'
+import { crowdFor, plateFor, plateSpotFor, platterHolds, servedBoost, takenAway, type PlateSpot } from '@/game/service/plateSize'
 import { CREW_LOAD, CREW_SPOTS, GAZE, ON_DUTY, paceOfStaff, SHOP, STAFF_SAY, LATE, LAST_CALL, RATING_FLOW, STAFF_TALK, MUSIC, CROWD } from '@/game/world/shopState'
 import { crewWord, echoAfter, guestBreath, guestPace } from '@/game/world/speechPace'
 import { askMotion } from '@/game/guests/motion'
@@ -3318,7 +3318,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // takeaway with one was never ready before, 'cooking' 228 shop minutes: its box was packed only with what's grilled))
         if (!sideAllowed(orders, e.parts.map((pt) => pt.id), seated)) return false
         const treat = isTreat(fairPrice(e))
-        if (treat && !devNext && !treatFor()) return false
+        // (and what fills the great platter by itself has nothing else on it, and no box to go out in (game/plateSize))
+        const ids = e.parts.map((pt) => pt.id)
+        if ((treat && !devNext && !treatFor()) || !(seated ? platterHolds(orders, ids) : takenAway(ids))) return false
         // (item 1973: to take away, only what there's a box and a bag for)
         if (by && !boxed(e.parts.map((pt) => pt.id))) return false
         // (to take away, only what can be grilled and packed in time, with all they've asked for so far (game/guests/lastOrders' takesOrder; item

@@ -111,8 +111,8 @@ export const BONE_MAT = new THREE.MeshToonMaterial({ vertexColors: true })
 export type HeadPart = { geo: THREE.BufferGeometry; mat: THREE.Material; on: THREE.Matrix4 }
 export const FISH_HEADS = keep(import.meta.hot, 'FISH_HEADS', new Map<string, HeadPart[]>())
 /** (item 2024) where the spines lie of what isn't one fish down its middle (x along it, its head to -x, z across: the bones' own frame), how far round each is and how big: two ayu side by
- * side; none under a lobster, what's left of it all its shell (FISH_HEADS' own, for its) */
-const SPINES: Readonly<Record<string, readonly (readonly [number, number, number, number])[]>> = { IseEbi: [], OdoriAyu: [[-0.0067, -0.0269, 0, 0.83], [0.0067, 0.0269, 0, 0.8]] }
+ * side, the far one a head further on; none under a lobster, what's left of it all its shell (FISH_HEADS' own, for its) */
+const SPINES: Readonly<Record<string, readonly (readonly [number, number, number, number])[]>> = { IseEbi: [], OdoriAyu: [[-0.0146, 0.0218, -0.12, 0.83], [0.0266, -0.0295, -0.12, 0.8]] }
 const ONE_SPINE = [[0, 0, 0, 1]] as const
 /** a kind's bones without its head */
 export function spinesOf(id: string | undefined): THREE.Group {

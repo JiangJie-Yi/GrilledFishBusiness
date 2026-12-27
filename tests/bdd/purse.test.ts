@@ -11,6 +11,7 @@ import { likes, worthTo } from '@/game/guests/tastes'
 import { entryPull, mainPull, pickOrders, takesAt } from '@/game/kitchen/orderPick'
 import { sideAllowed } from '@/game/kitchen/station'
 import { trialIdeas } from '@/game/kitchen/research'
+import { platterHolds } from '@/game/service/plateSize'
 import { mixFirst, standardsFirst } from '@/game/kitchen/menuMix'
 import { costOf, DEAR_HAND, dearGood, fairPrice, menuPrice, partCost } from '@/game/money/economy'
 import { ageFresh, INEDIBLE } from '@/game/stock/freshness'
@@ -57,6 +58,7 @@ const night = (menu: readonly Entry[], ids: readonly number[], day: number, star
     pickOrders(menu, want, (e) => {
       const dear = isTreat(fairPrice(e))
       if (dear && (!treat() || !(have[e.parts[0].id] > 0))) return false
+      if (!platterHolds(orders, e.parts.map((p) => p.id))) return false
       if (!sideAllowed(orders, e.parts.map((p) => p.id), true)) return false
       if (rand() > takesAt(e.price, worthTo(id, fairPrice(e)))) return false
       orders.push(...e.parts.map((p) => p.id))

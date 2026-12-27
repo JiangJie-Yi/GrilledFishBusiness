@@ -122,6 +122,8 @@ export type Roast = {
   netSpots?: [number, number][]
   /** (item 2024) of the net's, what takes the whole of it, on its middle: nothing else there with it (game/kitchen/netSpots) */
   netWhole?: string[]
+  /** (item 2024) on a stick, but laid on its plate as it lay on the fire, the two of it side by side, not taken off in pieces (game/service/offSkewer) */
+  asOne?: string[]
   /** skewers that turn on their stick to face the camera (flat food, seen side-on otherwise) */
   faceCamera?: string[]
   /** soups set on the table (not roasted): clicked a few times to drink */
@@ -254,6 +256,7 @@ export const DISHES: Dish[] = [
       net: ['NetMochi', 'Onigiri', 'Onion', 'Daikon', 'IseEbi'],
       // (item 2024: the lobster, split, its two halves side by side: the whole of the net to itself)
       netWhole: ['IseEbi'],
+      asOne: ['ToroIwashi'],
       faceCamera: ['ShrimpSkewer', 'EbiMaki'],
       drinks: ['MisoSoup', 'Sake'],
       // the net's three spots (x, z); the model's mochi sits on the first, its onigiri on the second. In a row across the net as the grill's
