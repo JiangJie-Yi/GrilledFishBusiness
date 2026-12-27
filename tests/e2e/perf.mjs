@@ -92,7 +92,8 @@ const r = await p.evaluate(async (subs) => {
   const times = new Map()
   const undo = []
   if (subs) for (const s of st.internal.subscribers) {
-    const f = s.ref.current, key = f.toString().slice(0, 90).replace(/\s+/g, ' ')
+    // (each run by a guard of its own, item 1990: whose it is by the callback inside)
+    const f = s.ref.current, key = (s.ref.raw ?? s.ref).current.toString().slice(0, 90).replace(/\s+/g, ' ')
     s.ref.current = (...a) => { const t = performance.now(); const r = f(...a); times.set(key, (times.get(key) ?? 0) + performance.now() - t); return r }
     undo.push(() => { s.ref.current = f })
   }

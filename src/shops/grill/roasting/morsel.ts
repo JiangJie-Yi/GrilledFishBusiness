@@ -10,6 +10,7 @@ import * as THREE from 'three'
 import { keep } from '@/game/system/hotKeep'
 import { MEALS, PICK_K, TEETH_K, beginPiece, cutsOf, endPiece, pieceDone, pieceEaten, stopsAt, tipsOf, type Meal } from '@/game/guests/meal'
 import { TIPS, TIP_Y, type Tips } from '@/scene/people/tips'
+import { nowAndThen } from '@/scene/render/steadyLoop'
 import { EYE_LOOKS, MAX_BITES, TEETH, addCharring, newBites, type Bites, type Looks } from './foodLook'
 import { laidOut, laySettles, leaveLaid } from './plateLay'
 import type { Piece } from './piece'
@@ -445,6 +446,11 @@ export function beginMeal(p: Piece, m: Meal): boolean {
  * mouthful's to be picked up from, told their figure (scene/people/tips). `eat` of it gone given back (0..1); 1 as the last of it's had
  */
 export function eatPiece(p: Piece, id: number, m: Meal): number {
+  // (item 1990: something amiss with how it lies there: had all at once, and on with whatever's next (a skewer marked in more chunks than it lay in: they'd sat before it all night, and the shop with them))
+  try { return mouthfuls(p, id, m) } catch (e) { amiss(e); dropMorsel(id); lift(p, false); endPiece(m); return 1 }
+}
+const amiss = nowAndThen()
+function mouthfuls(p: Piece, id: number, m: Meal): number {
   const t = tipsOf(m), tips = TIPS.get(id), food = foodOf(p), lay = laidOut(p)
   if (pieceDone(m)) { lift(p, false); dropMorsel(id); endPiece(m); return 1 }
   const h = heldOf(id)
