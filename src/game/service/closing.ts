@@ -169,9 +169,11 @@ export const roundDue = (r: Round, { ready, toCome }: RoundNow, waited: number) 
 /** since when (the game's minute) there's been a place ready for each, at a counter */
 export type RoundSince = Partial<Record<Round, number>>
 /** the round to set off on now and at which counter: of those due and they `can`, the first of ROUNDS, at the counter they're by (`near`) before another; `since`, a counter's each, kept up as
- * it's asked; null, none yet */
-export function nextRound(bars: readonly BarNow[], since: readonly RoundSince[], now: number, near: number, can: (r: Round, c: number) => boolean): { r: Round; c: number } | null {
+ * it's asked; null, none yet. Item 1996, the owner's 「有廚師打掃時會一直忙上忙下來回瞎忙」: nor once there's no `time` for more of it (closeUp's closeUpHolds): the aisle not all swept an hour and a
+ * half after the last customer, the cook was sent for the broom, had to put it back, no more to be swept then, and was sent for it again, in and out of the stock room till the day was over */
+export function nextRound(bars: readonly BarNow[], since: readonly RoundSince[], now: number, near: number, can: (r: Round, c: number) => boolean, time = true): { r: Round; c: number } | null {
   for (let c = 0; c < bars.length; c++) for (const r of ROUNDS) { if (bars[c][r].ready <= 0) since[c][r] = undefined; else since[c][r] ??= now }
+  if (!time) return null
   for (const r of ROUNDS) for (let k = 0; k < bars.length; k++) {
     const c = k === 0 ? near : k <= near ? k - 1 : k
     if (roundDue(r, bars[c][r], now - (since[c][r] ?? now)) && can(r, c)) return { r, c }

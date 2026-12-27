@@ -12182,7 +12182,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const roundNext = (from?: OnFloor): { r: Round; n: number } | null => {
         let n = -1
         const near = from ? from.c : nearGate(w.pos)
-        const due = nextRound(barNow(wi), roundSince, minutesNow(), near, (r, c) => (n = canRound(r, c, from)) >= 0)
+        const due = nextRound(barNow(wi), roundSince, minutesNow(), near, (r, c) => (n = canRound(r, c, from)) >= 0, closeTime())
         return due && { r: due.r, n }
       }
       /** (item 1842) the plates left along the counter from place `n` on, the nearest the way they go along it first, as many as go on the one tray (clearFor) */
@@ -12398,8 +12398,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
       /** (item 1238) the next stretch to sweep on from the one they're at; item 1842: closing up, on along the way round the bar */
       const sweepNext = () => (!floorOn() ? -1 : closesUp(wi) ? nextOn(wi, 'sweep', w.seat) : offToday(wi) ? -1 : tidyNext(wi))
-      /** (item 1304) in from before the doorway along the lane to the stand */
-      const kitIn = () => { const kw = kitWay(); if (kw) go(kw.lane, 'kitIn'); else kitDrop() }
+      /** (item 1304) in from before the doorway along the lane to the stand. Item 1996: not for the aisle's sweep with no time left for any more of it as they get there: home, not in for the broom
+       * to put it straight back */
+      const kitIn = () => { const kw = kitWay(); if (kw && (w.kitNext !== 'tidy' || floorOn())) go(kw.lane, 'kitIn'); else kitDrop() }
       /** (item 1710) from where the sets hang over to the mop's bucket (a step along the wall), to take it out or wring it */
       const mopOver = () => {
         const f = frame.current
