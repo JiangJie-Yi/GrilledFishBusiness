@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { NARROW_RAMP, kitchenPath, kitchenPathThrough, midNarrows, outOfPieces, reachableNear, type Rect } from '@/game/kitchen/kitchenPath'
+import { NARROW_RAMP, kitchenPath, kitchenPathThrough, legIn, midNarrows, outOfPieces, reachableNear, roundCounter, type Rect } from '@/game/kitchen/kitchenPath'
 
 // (item 333, the owner's, 2026-11-18: 「外場路線有問題，可否設置碰撞點?」)
 const MARGIN = 0.13
@@ -120,5 +120,31 @@ feature('廚房的窄走道走正中間（第 1031、1034 項）', () => {
     then('每一點離那件擺設都不比原本近，或還留著 0.13', (w) => {
       for (const p of pointsOf(w.out)) expect(offOf(p, w.third)).toBeGreaterThanOrEqual(Math.min(0.14, ROOM) - 1e-6)
     })
+  })
+})
+
+// (item 2004, the owner's 「注意角色穿牆」: one of the staff in the bar between two customers)
+feature('店員不從吧台裡穿過去（第 2004 項）', () => {
+  // (the bar along x, its gate past its far end, the kitchen's floor behind it)
+  type At = [number, number]
+  const bar: Rect = { x0: 0, z0: -0.28, x1: 10, z1: 0.24 }, kitchen: Rect = { x0: -1, z0: 0.28, x1: 11, z1: 5 }
+  const through = (a: At, b: At) => legIn(a, b, bar) > 0.05
+  const inside = (p: At) => p[1] > kitchen.z0
+  const byGate = (inner: At, outer: At): At[] => [inner, [10.5, 1], [10.5, -1], [outer[0], -1], outer]
+  const clear = (way: At[]) => way.every((p, i) => i === 0 || !through(way[i - 1], p))
+  scenario('在客人旁邊時差事取消了，走回自己的位置', ({ given, when, then, and }) => {
+    given('她在客人旁邊，回去的路卻當作她在廚房裡排的，穿過吧台', (w) => { w.home = [9, 2]; w.at = [4, -0.7]; w.laid = [w.home, [6, 3], w.at]; expect(clear(w.laid)).toBe(false) })
+    when('走這條路以前', (w) => { w.way = roundCounter<At>(w.laid, through, inside, byGate) })
+    then('改從門繞出去，兩頭不變，沒有一段穿過吧台', (w) => { expect(clear(w.way)).toBe(true); expect(w.way[0]).toEqual(w.home); expect(w.way.at(-1)).toEqual(w.at) })
+    and('從客人那側往廚房裡的路也一樣', (w) => { const way = roundCounter<At>([...w.laid].reverse(), through, inside, byGate); expect(clear(way)).toBe(true); expect(way[0]).toEqual(w.at); expect(way.at(-1)).toEqual(w.home) })
+  })
+  scenario('本來就從門走的路一點都不動', ({ given, then }) => {
+    given('一條從門出去的路', (w) => { w.way = byGate([9, 2], [4, -0.7]) })
+    then('還是同一條', (w) => { expect(roundCounter<At>(w.way, through, inside, byGate)).toBe(w.way) })
+  })
+  scenario('要去的地方在貼著吧台的檯子裡，不停在檯子跟吧台中間', ({ given, when, then }) => {
+    given('檯子離吧台只有一個手掌，要去的地方在它靠吧台的那半邊', (w) => { w.table = { x0: 3 - MARGIN, z0: 0.33 - MARGIN, x1: 6 + MARGIN, z1: 2.4 + MARGIN }; w.to = [4.5, 0.6] })
+    when('把要去的地方移出檯子', (w) => { w.at = outOfPieces(w.to, [w.table], MARGIN, undefined, kitchen); w.was = outOfPieces(w.to, [w.table], MARGIN) })
+    then('站到有地板的那一邊，不在夾縫裡', (w) => { expect(w.was[1]).toBeLessThan(0.33); expect(w.at[1] > 2.4 || w.at[0] < 3 || w.at[0] > 6).toBe(true) })
   })
 })

@@ -22,13 +22,17 @@ function clear(a: P, b: P, blocks: Rect[], step: number) {
  * into the room round it (`gap` past the side): where one going to it stands, up against it, not in it (item 333, the owner's, 2026-11-18:
  * 「外場路線有問題，可否設置碰撞點?」: a place set inside a piece (a server's under the warmer, the plater's at the low rack, a spot on the
  * cook table) had every way to or from it walk straight through that piece). A place in the room round it, or clear, is as it was.
+ * `room` (item 2004): not past a side with no room there to pass by (the cook table's toward the bar, a piece's against the wall), if it has another.
  */
-export function outOfPieces(p: P, blocks: Rect[], margin: number, gap = 0.03): P {
+export function outOfPieces(p: P, blocks: Rect[], margin: number, gap = 0.03, room?: Rect): P {
   let q = p
   for (const r of blocks) {
     const core = { x0: r.x0 + margin, z0: r.z0 + margin, x1: r.x1 - margin, z1: r.z1 - margin }
     if (!inside(core, q[0], q[1])) continue
-    const d = [q[0] - core.x0, core.x1 - q[0], q[1] - core.z0, core.z1 - q[1]], m = Math.min(...d)
+    const d = [q[0] - core.x0, core.x1 - q[0], q[1] - core.z0, core.z1 - q[1]]
+    const shut = room ? [r.x0 < room.x0, r.x1 > room.x1, r.z0 < room.z0, r.z1 > room.z1] : []
+    if (shut.includes(false)) shut.forEach((s, i) => { if (s) d[i] = Infinity })
+    const m = Math.min(...d)
     q = m === d[0] ? [core.x0 - gap, q[1]] : m === d[1] ? [core.x1 + gap, q[1]] : m === d[2] ? [q[0], core.z0 - gap] : [q[0], core.z1 + gap]
   }
   return q
@@ -367,3 +371,29 @@ export function midNarrowsAt(way: P[], solids: Rect[], rooms: readonly number[],
 /** (items 1031, 1034) midNarrowsAt's way alone: the way as it was if it goes along nothing narrow */
 export const midNarrows = (way: P[], solids: Rect[], rooms: readonly number[], narrow: number, ramp = NARROW_RAMP): P[] =>
   midNarrowsAt(way, solids, rooms, narrow, ramp)?.pts ?? way
+
+/** (item 2004) how much of the way straight from `a` to `b` is inside `r` */
+export function legIn(a: P, b: P, r: Rect): number {
+  let t0 = 0, t1 = 1
+  for (const k of [0, 1] as const) {
+    const e = b[k] - a[k], lo = k ? r.z0 : r.x0, hi = k ? r.z1 : r.x1
+    if (Math.abs(e) < 1e-9) { if (a[k] <= lo || a[k] >= hi) return 0; continue }
+    const u = (lo - a[k]) / e, v = (hi - a[k]) / e
+    t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v))
+    if (t0 >= t1) return 0
+  }
+  return (t1 - t0) * Math.hypot(b[0] - a[0], b[1] - a[1])
+}
+
+/**
+ * (item 2004, the owner's 「注意角色穿牆」) a way with a leg through a counter (`through`), from the kitchen's floor (`inside`) to the customers' or back: a job called off out beside a customer, the
+ * way home laid as from the kitchen's floor went straight through the bar. By the gate instead (`byGate`: from a place in the kitchen out to one on the customers' floor), the kitchen's
+ * corners up to that leg left out, there only to come up to the counter. The same array if no leg does.
+ */
+export function roundCounter<T>(way: T[], through: (a: T, b: T) => boolean, inside: (p: T) => boolean, byGate: (inner: T, outer: T) => T[]): T[] {
+  const i = way.findIndex((p, k) => k > 0 && through(way[k - 1], p)), end = way.length - 1
+  if (i < 0 || inside(way[i - 1]) === inside(way[i])) return way
+  if (!inside(way[i])) { const from = inside(way[0]) ? 0 : i - 1; return [...way.slice(0, from), ...byGate(way[from], way[i]), ...way.slice(i + 1)] }
+  const to = inside(way[end]) ? end : i
+  return [...way.slice(0, i - 1), ...byGate(way[to], way[i - 1]).reverse(), ...way.slice(to + 1)]
+}
