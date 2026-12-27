@@ -106,7 +106,7 @@ import { phoneList, phoneMark, phonePaused, phoneRung } from '@/ui/kit/phoneStor
 import { ticketCross, ticketDown, ticketDraft, ticketIn, ticketKeep, ticketSend } from '@/ui/kit/ticketStore'
 import { PHONE } from '@/shops/grill/till/phoneState'
 import { tabTotal } from '@/game/money/till'
-import { CLOSE_AT, OPEN_AT } from '@/game/world/hours'
+import { CLOSE_AT, LATE_TAKE_MIN, OPEN_AT, lastCall as inLast } from '@/game/world/hours'
 import { hhmm } from '@/game/world/clock'
 import { DISHES, type Seasoning, PULL_LEAST } from '@/data/menu'
 import { findItem, partName, type Seasoning as Dab } from '@/data/recipes'
@@ -3373,7 +3373,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // neither on it nor counted as sat, one more let in at the door than the cap has room for; item 1775, told by tellCrowd, above)
     tellCrowd()
     const crowdIn = CROWD_TOLD.n, crowdMost = CROWD_TOLD.cap
-    // (no one more sat down in the last half hour before closing (game/hours' lastCall): takeaways only then, below)
+    // (no one more sat down from the last orders on (game/hours' lastCall): takeaways only then, below)
     // (every stool taken, still one comes in if there's room on the bench to wait)
     const crowdArrive = onOrder && !SHOP.closing && !LAST_CALL.on && comesIn(mood) && (seated.length < MAX_SEATED || (bar && BENCH.ids.length < BENCH_SEATS)) && guestClock.current > (7 + Math.random() * 6) * crowd * fl.gap(dayK) * hourGap(getClock().minute) * showerGap(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) / (RATING_FLOW.more * charmMore(PULL))
     // (one at the door: in if the crowd's cap lets them, a roll of their own for the place it may reach (crowdCap's mayComeIn); else they
@@ -3513,7 +3513,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (item 1837: one come in too late for one, told so at the till, counted till they're out again: no more than two stood in the genkan)
     if (onOrder && bar && !SHOP.closing && comesIn(mood) && TAKEOUT.orders.filter((o) => !o.gone).length + (PHONE.ring || PHONE.take ? 1 : 0) + (TAKEOUT_NIGHT.ask ? 1 : 0) < TAKEOUT_MAX &&
       // (item 1707: more of them while a thunderstorm's on, those kept in by it ringing or on the apps)
-      (takeoutClock.current > takeoutGap(LAST_CALL.on, crowd) * stormTakeaway(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) * (0.6 + Math.random() * 0.8)
+      (takeoutClock.current > takeoutGap(inLast(getClock().minute, LATE_TAKE_MIN), crowd) * stormTakeaway(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) * (0.6 + Math.random() * 0.8)
         || (import.meta.env.DEV && TAKEOUT_NEXT_DEV.dishes.length > 0 && takeoutClock.current > 3))) {
       takeoutClock.current = 0
       // (through an app, rung in or walked in for; nothing on the menu to be made in time any more, they walk in)

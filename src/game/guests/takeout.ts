@@ -1,6 +1,6 @@
 /**
  * Takeaways and deliveries (the owner's): now and then someone comes to the till for a takeaway, or a delivery rider for an order placed
- * with them; in the last half hour before closing (game/hours' lastCall) they're all that's taken, and they come several times as often
+ * with them; from the last orders on (game/hours' lastCall) they're all that's taken, and in the last half hour (LATE_TAKE_MIN) they come several times as often
  * (that half hour's thirty of the shop's seconds: two or three of them in it). Their food
  * is cooked like anyone's, packed into a box at the plating place instead of plated, carried out to them at the till by a server, and off
  * they go with it.

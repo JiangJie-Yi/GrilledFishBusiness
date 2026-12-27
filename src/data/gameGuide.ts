@@ -48,7 +48,7 @@ export const GAME_GUIDE: GuidePage[] = [
       { icon: 'coin', head: t('成本與定價', '原価と値段', 'Cost and price'),
         text: t('每道菜有食材成本，售價自己定。賣得越多、評價越好，就越賺。', '料理ごとに原価があり、値段は自分で決める。', 'Each dish costs its ingredients; you set the price.') },
       { icon: 'calendar', head: t('深夜與收店', '深夜と閉店', 'Late and closing'),
-        text: t('過了午夜是深夜。04:00 最後點餐，客人走光、員工下班後，結算這一天。', '零時を過ぎたら深夜。04:00 ラストオーダー、客が帰りスタッフが上がると一日の締め。', 'Past midnight it\'s late night. Last orders at 04:00; once everyone\'s gone home, the day is totted up.') },
+        text: t('過了午夜是深夜。03:30 最後點餐，客人走光、員工下班後，結算這一天。', '零時を過ぎたら深夜。03:30 ラストオーダー、客が帰りスタッフが上がると一日の締め。', 'Past midnight it\'s late night. Last orders at 03:30; once everyone\'s gone home, the day is totted up.') },
       { icon: 'fast', head: t('加速', '早送り', 'Faster'),
         text: t('右上的快轉鍵是兩倍速；閉店時「前往下一個營業日」可以跳過等待。', '右上の早送りで2倍速。閉店中は「次の営業日へ」で待ち時間を飛ばせる。', 'Fast-forward top right doubles the speed; while shut, "Next business day" skips the wait.') },
     ],
