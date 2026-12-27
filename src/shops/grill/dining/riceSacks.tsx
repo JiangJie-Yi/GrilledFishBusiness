@@ -86,10 +86,10 @@ const Sack = memo(function Sack({ bag, model, mat, press }: { bag: Bag; model: S
     const lang = pageLang(), open = bag.at !== 'pile'
     return tipOver(sackTitle(bag.kind, lang, open ? riceSaid(bagHas(bag)) : undefined), `｜${open ? SACK_HINTS.look[lang] : SACK_HINTS.open[lang]}`)
   }
+  // (moved over it too: one that's let go of as it went, and is under the pointer yet, isn't come upon again)
+  const over = (e: Parameters<ReturnType<typeof tipOver>['onPointerOver']>[0]) => { if (on.current || getEdit().on) return; on.current = e.nativeEvent; names().onPointerOver(e) }
   return (
-    <primitive object={made.parts.all}
-      onPointerOver={(e: Parameters<ReturnType<typeof tipOver>['onPointerOver']>[0]) => { if (getEdit().on) return; on.current = e.nativeEvent; names().onPointerOver(e) }}
-      onPointerOut={made.parts.leaves}
+    <primitive object={made.parts.all} onPointerOver={over} onPointerMove={over} onPointerOut={made.parts.leaves}
       onClick={(e: { stopPropagation: () => void }) => { e.stopPropagation(); if (getEdit().on) return; press(bag) }} />
   )
 })
