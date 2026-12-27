@@ -381,6 +381,7 @@ PIECES_EN['圓窗'] = 'Round window'
 /** (item 678, the owner's 「這甚麼?」 on 「穿過家具（4 條路）」) what stands on the floor that isn't one of the editor's pieces, by its name in the
  * scene, for the map of the ways to say what a way goes through: the skewer buckets by the cook table */
 PIECES_JA['草蓆'] = 'ござ'
+PIECES_JA['和式小隔板'] = '和風の衝立'
 // (item 1068: the stock room's noren and the toilets' door noren, pieces of their own)
 PIECES_JA['倉庫門簾'] = '倉庫ののれん'
 PIECES_EN['倉庫門簾'] = 'Stock room noren'
@@ -389,6 +390,7 @@ PIECES_JA['門口暖簾（女廁）'] = '入口ののれん（女性用）'
 PIECES_EN['門口暖簾（男廁）'] = 'Door noren (men’s)'
 PIECES_EN['門口暖簾（女廁）'] = 'Door noren (women’s)'
 PIECES_EN['草蓆'] = 'Rush mat'
+PIECES_EN['和式小隔板'] = 'Rice store screen'
 // (item 1114: the cart's bins the owner's wheelie bins)
 PIECES_JA['分類回收桶'] = '分別リサイクルごみ箱'
 PIECES_EN['分類回收桶'] = 'Recycling bins'

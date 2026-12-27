@@ -1,10 +1,11 @@
-"""The rice corner's screen (item 2019, the owner's 「這邊增加日式合式小隔板，看起來像是小儲藏間」, his red box along the straw mat's edge toward the willow, from the
-outer wall to the mat's outer corner): the back of a little store for the rice and the sake. A square post at its outer corner, a tie through the post's
-head back to the wall (its nose out past the post, wedged), and between them, breast high, a low screen: a sill, a wainscot of upright cedar boards, a
-rail, an upright lattice (千本格子) that lets what's behind it through, and a top rail; from the tie hangs a tag of pale wood: 「米・酒」. The way in stays open.
+"""The rice corner's screen (item 2019, the owner's 「這邊增加日式合式小隔板，看起來像是小儲藏間」, his red box along the straw mat's edge toward the willow, from
+the mat's corner by the kitchen out to the floor's open edge, where the house is cut away): the back of a little store for the rice and the sake. Two
+square posts with a lintel over their heads, and between them, breast high, a low screen: a sill, a wainscot of upright cedar boards, a rail, an upright
+lattice (千本格子) that lets what's behind it through, and a top rail; from the lintel hangs a tag of pale wood: 「米・酒」. The way in, along the mat's
+long side, stays open.
 
-In the bar's units (y up; the game stands it: src/shops/grill/dining/riceScreen.tsx): x = 0 the post's middle, x = LONG the wall's face, z = 0 the
-screen's middle, +z the store's side (what's seen from the whole shop's view). One mesh, one picture with its relief.
+In the bar's units (y up; the game stands it: src/shops/grill/dining/riceScreen.tsx): x = 0 the kitchen's post's middle, x = LONG the outer one's, z = 0
+the screen's middle, +z the store's side (what's seen from the whole shop's view). One mesh, one picture with its relief.
 
 Run:
     blender -b --factory-startup --python blender/ricescreen.py -- <project path> [preview.png]
@@ -28,12 +29,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RNG = np.random.default_rng(2019)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
-LONG = float(os.environ.get("LONG", "1.262"))      # from the post's middle to the wall's face (game: RICE_SCREEN)
-POST_W, POST_H = 0.046, 0.94
-TIE = (0.846, 0.88)                                # the tie's foot and top
+LONG = float(os.environ.get("LONG", "1.222"))      # from the one post's middle to the other's
+POST_W = 0.046
+LINTEL = (0.86, 0.9)                               # its foot and its top
 SILL, WAIST, RAIL, TOP = 0.032, 0.2, 0.222, (0.43, 0.456)
-BARS = 19
-TAG = (0.215, 0.108, 0.61, 0.818)                  # the tag's middle along, its width, its foot and its top
+BARS = 14
+TAG = (0.2, 0.108, 0.62, 0.828)                    # the tag's middle along, its width, its foot and its top
 
 NW, NH = 1024, 512
 COL = np.zeros((NH, NW, 3), np.float32) + 0.2
@@ -93,7 +94,7 @@ BOARDS = (0, 120, 1024, 192)                               # the wainscot, whole
 POSTS = [(0, 312 + i * 25, 512, 25) for i in range(4)]     # along u from its foot to its head: the post's four faces
 LATS = [(i * 128, 412, 128, 24) for i in range(4)]         # along u from their foot
 FACE, SIDE, CORD = (512, 312, 104, 200), (616, 312, 12, 200), (628, 312, 12, 60)
-ZELKOVA, SHADE = (0.47, 0.25, 0.128), (0.21, 0.098, 0.056)
+ZELKOVA, SHADE = (0.6, 0.345, 0.185), (0.33, 0.165, 0.092)
 CEDAR, UMBER = (0.67, 0.42, 0.225), (0.45, 0.255, 0.13)
 
 for i, c in enumerate(RAILS):
@@ -109,7 +110,7 @@ for i, c in enumerate(POSTS):
     col = col * (1 + 0.5 * np.exp(-((1 - e) / 0.12) ** 2))[None, :, None] * (0.62 + 0.38 * smooth(0.0, 0.07, up))[:, None, None]
     put(c, col.transpose(1, 0, 2), h.T, 0.9)
 for i, c in enumerate(LATS):
-    col, h = timber(c[3], c[2], (0.56, 0.32, 0.165), (0.33, 0.17, 0.09), 3, 0.3 + i, True)
+    col, h = timber(c[3], c[2], (0.72, 0.45, 0.245), (0.47, 0.265, 0.142), 3, 0.3 + i, True)
     up = (np.arange(c[2]) + 0.5) / c[2]
     col = col * (0.55 + 0.45 * smooth(0.0, 0.1, up) * (1 - smooth(0.86, 1.0, up)))[:, None, None]
     put(c, col.transpose(1, 0, 2), h.T, 0.8)
@@ -226,33 +227,22 @@ def beam(x0, x1, y0, y1, z, cells, long="x", faces="+z -z +y", span=None):
 
 
 hw = POST_W / 2
-beam(-hw, hw, 0, POST_H, hw, POSTS, "y", "+z -z +x -x")
-# (its head: cut to a low point, so rain never sat on such a one)
-tip = 0.012
-for a, b in (((-hw, hw), (hw, hw)), ((hw, hw), (hw, -hw)), ((hw, -hw), (-hw, -hw)), ((-hw, -hw), (-hw, hw))):
-    quad([(a[0], POST_H, a[1]), (b[0], POST_H, b[1]), (b[0] * 0.3, POST_H + tip, b[1] * 0.3), (a[0] * 0.3, POST_H + tip, a[1] * 0.3)], POSTS[0], ((0.9, 0), (0.9, 1), (0.99, 1), (0.99, 0)))
-quad([(-hw * 0.3, POST_H + tip, hw * 0.3), (hw * 0.3, POST_H + tip, hw * 0.3), (hw * 0.3, POST_H + tip, -hw * 0.3), (-hw * 0.3, POST_H + tip, -hw * 0.3)], POSTS[1], ((0.9, 0.2), (0.9, 0.8), (0.95, 0.8), (0.95, 0.2)))
-# the tie: from the wall to the post, and its nose out past it
-beam(hw, LONG, TIE[0], TIE[1], 0.012, [RAILS[0], RAILS[1], RAILS[2], RAILS[1]], "x", "+z -z +y -y")
-beam(-hw - 0.034, -hw, TIE[0] + 0.003, TIE[1] - 0.003, 0.009, [RAILS[0], RAILS[1], RAILS[2], RAILS[1], RAILS[0]], "x", "+z -z +y -y -x", (0.0, 0.03))
-# the screen: sill, rail, top rail, the boards, the stiles
-beam(hw, LONG, 0.001, SILL, 0.019, RAILS, "x", "+z -z +y")
-beam(hw, LONG, WAIST, RAIL, 0.015, [RAILS[1], RAILS[2], RAILS[0], RAILS[2]], "x", "+z -z +y -y")
-beam(hw, LONG, TOP[0], TOP[1], 0.021, [RAILS[2], RAILS[0], RAILS[1], RAILS[0]], "x", "+z -z +y -y")
-quad([(hw, SILL, 0.007), (LONG, SILL, 0.007), (LONG, WAIST, 0.007), (hw, WAIST, 0.007)], BOARDS)
-quad([(LONG, SILL, -0.007), (hw, SILL, -0.007), (hw, WAIST, -0.007), (LONG, WAIST, -0.007)], BOARDS)
-mid = (hw + LONG) / 2
-beam(mid - 0.011, mid + 0.011, RAIL, TOP[0], 0.012, LATS, "y", "+z -z +x -x")
-beam(LONG - 0.022, LONG, RAIL, TOP[0], 0.012, LATS, "y", "+z -z -x")
-# the lattice
-half = (BARS - 1) // 2
-for sd, (a, b) in enumerate(((hw, mid - 0.011), (mid + 0.011, LONG - 0.022))):
-    for i in range(half):
-        x = a + (b - a) * (i + 1) / (half + 1)
-        beam(x - 0.0062, x + 0.0062, RAIL, TOP[0], 0.0075, [LATS[(i * 3 + sd + j) % 4] for j in range(4)], "y", "+z -z +x -x")
-# (and a slip of wood through them all, half way up)
-mid_y = (RAIL + TOP[0]) / 2
-beam(hw, LONG - 0.022, mid_y - 0.0045, mid_y + 0.0045, 0.0045, [RAILS[1], RAILS[0], RAILS[2]], "x", "+z -z +y")
+BW = 0.0085                                        # half a lattice bar's face
+# two posts, and a lintel laid over their heads, a little out past each (冠木)
+for x, c in ((0, POSTS), (LONG, POSTS[2:] + POSTS[:2])):
+    beam(x - hw, x + hw, 0.001, LINTEL[0], hw, c, "y", "+z -z +x -x")
+beam(-hw - 0.02, LONG + hw + 0.012, LINTEL[0], LINTEL[1], hw + 0.005, [RAILS[0], RAILS[1], RAILS[2], RAILS[1], RAILS[0], RAILS[2]], "x", "+z -z +y -y +x -x")
+# between them, breast high: sill, rail, top rail, the boards
+a, b = hw, LONG - hw
+beam(a, b, 0.001, SILL, 0.011, RAILS, "x", "+z -z +y")
+beam(a, b, WAIST, RAIL, 0.0102, [RAILS[1], RAILS[2], RAILS[0], RAILS[2]], "x", "+z -z +y -y")
+beam(a, b, TOP[0], TOP[1], 0.0115, [RAILS[2], RAILS[0], RAILS[1], RAILS[0]], "x", "+z -z +y -y")
+quad([(a, SILL, 0.0045), (b, SILL, 0.0045), (b, WAIST, 0.0045), (a, WAIST, 0.0045)], BOARDS)
+quad([(b, SILL, -0.0045), (a, SILL, -0.0045), (a, WAIST, -0.0045), (b, WAIST, -0.0045)], BOARDS)
+# the lattice (千本格子): each bar from the rail to the top rail
+for i in range(BARS):
+    x = a + (b - a) * (i + 1) / (BARS + 1)
+    beam(x - BW, x + BW, RAIL, TOP[0], 0.006, [LATS[(i * 3 + j) % 4] for j in range(4)], "y", "+z -z +x -x")
 # the tag on its two cords
 tx, tw_, t0, t1 = TAG
 for z, fl in ((0.0055, 1), (-0.0055, -1)):
@@ -264,7 +254,7 @@ quad([(tx - tw_ / 2, t1, 0.0055), (tx + tw_ / 2, t1, 0.0055), (tx + tw_ / 2, t1,
 quad([(tx - tw_ / 2, t0, -0.0055), (tx + tw_ / 2, t0, -0.0055), (tx + tw_ / 2, t0, 0.0055), (tx - tw_ / 2, t0, 0.0055)], SIDE, ((0, 0), (0, 1), (1, 1), (1, 0)))
 for x in (tx - 0.036, tx + 0.036):
     for z, fl in ((0.0022, 1), (-0.0022, -1)):
-        quad([(x - 0.0022 * fl, t1, z), (x + 0.0022 * fl, t1, z), (x + 0.0022 * fl, TIE[0], z), (x - 0.0022 * fl, TIE[0], z)], CORD)
+        quad([(x - 0.0022 * fl, t1, z), (x + 0.0022 * fl, t1, z), (x + 0.0022 * fl, LINTEL[0], z), (x - 0.0022 * fl, LINTEL[0], z)], CORD)
 me = bpy.data.meshes.new("RiceScreen")
 bm.to_mesh(me)
 bm.free()
@@ -284,7 +274,7 @@ if PREVIEW:
         o.scale, o.location = (x1 - x0, z1 - z0, y1 - y0), P((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
         o.data.materials.append(pbr("Slab", rgb, rough=0.8))
         return o
-    shown = [slab(-0.8, LONG, -0.02, 0, -1, 1.6, (0.16, 0.09, 0.06)), slab(0.03, LONG, 0, 0.006, 0.06, 1.6, (0.62, 0.56, 0.3)), slab(LONG, LONG + 0.1, 0, 1.1, -1, 1.6, (0.55, 0.45, 0.34))]
+    shown = [slab(-0.8, LONG, -0.02, 0, -1, 1.6, (0.16, 0.09, 0.06)), slab(0.03, LONG, 0, 0.006, 0.06, 1.6, (0.62, 0.56, 0.3))]
     bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.235, depth=0.46, location=P(0.43, 0.23, 0.32))
     shown.append(bpy.context.active_object)
     shown[-1].data.materials.append(pbr("Tub", (0.75, 0.5, 0.3), rough=0.7))
@@ -309,7 +299,7 @@ if PREVIEW:
             continue
     sc.view_settings.view_transform = "Standard"
     sc.render.resolution_x, sc.render.resolution_y = 760, 620
-    for i, (eye, to, lens) in enumerate(((P(-0.35, 1.25, 2.3), P(0.55, 0.42, 0), 44), (P(-0.6, 0.75, -1.6), P(0.55, 0.42, 0), 36))):
+    for i, (eye, to, lens) in enumerate(((P(2.6, 2.1, 2.3), P(0.6, 0.42, 0), 58), (P(-0.6, 0.75, -1.6), P(0.55, 0.42, 0), 36))):
         cam.location, cam.data.lens = eye, lens
         cam.rotation_euler = (to - eye).to_track_quat("-Z", "Y").to_euler()
         sc.render.filepath = PREVIEW.replace(".png", f"{i}.png")

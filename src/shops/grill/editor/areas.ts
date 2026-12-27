@@ -21,7 +21,7 @@ export const AREAS: Record<string, readonly string[]> = {
   drinks: ['drinkfridge0', 'drinkfridge1', 'waterdisp', 'cuptube', 'cupbin'],
   toilet: ['grp-wc-m', 'grp-wc-f', 'wc2-m-doornoren', 'wc2-f-doornoren', 'wcswitch', 'art-2.2_0.84', 'art-2.2_3.52', 'speaker', 'bamboo', 'elecmeter', 'gasmeter'],
   // (the sink and the cold chest along the kitchen's back, the rice station over against the till, the rice and the sake in the corner)
-  back: ['grp-sink', 'grp-racks', 'freezer', 'servecounter', 'grp-ricestation', 'grp-ricecorner', 'ricemat', 'sake'],
+  back: ['grp-sink', 'grp-racks', 'freezer', 'servecounter', 'grp-ricestation', 'grp-ricecorner', 'ricemat', 'ricescreen', 'sake'],
   store: ['storenoren', 'storemat', 'storetv', 'grp-coolposters', 'crates', 'supplies', 'jugrack', 'sweepkit', 'clothhooks'],
   // (item 1976: out behind the shop: the bins, the crates by the back door's steps, the wall and its lamp, what stands by the tap)
   yard: ['dumpster', 'recyclecart', 'fooddrum', 'yardcrates', 'yardwall', 'streetlamp', 'yardpots', 'yardhose', 'watermeter', 'gutter'],

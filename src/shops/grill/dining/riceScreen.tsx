@@ -5,14 +5,17 @@ import { inkTogether } from '@/scene/render/inkHull'
 
 const SCREEN_URL = import.meta.env.BASE_URL + 'models/riceScreen.glb'
 useGLTF.preload(SCREEN_URL)
-/** its middle's lay and its post's middle along, in the room floor's frame (bar.ts's RICE_MAT, before `slid`): between the mat (from lay 2.68) and the willow's pot (to 2.545) */
-const RICE_SCREEN = { lay: 2.62, along: 2.433 }
+/** its middle's lay and its kitchen post's middle along, in the room floor's frame (bar.ts's RICE_MAT, before `slid`): between the rice (the sack that leans there from lay
+ * 2.598, the mat from 2.678) and the willow (its leaves to 2.559), nothing of either within 6 mm of it (tests/e2e/_2019.mjs, outside git: at 2.568 its leaves
+ * are in the lattice, at 2.588 the sack's seam), the store as wide as can be; its post level with the mat's side, its other post 1.222 on (blender/ricescreen.py's
+ * LONG), inside the floor's dark edging (from 3.88) */
+const RICE_SCREEN = { lay: 2.58, along: 2.433 }
 
 /**
- * The rice corner's screen (item 2019, the owner's 「這邊增加日式合式小隔板，看起來像是小儲藏間」, his red box along the straw mat's edge toward the willow): the back of a little store
- * for the rice and the sake, from the outer wall to the mat's outer corner: a post, a tie through its head back to the wall with a tag hung from it, 「米・酒」, and
- * between them, breast high, boards with a lattice over them that lets what's behind it through (blender/ricescreen.py). The mat's other long side is the way in,
- * open. Stood in the room floor's frame, as the mat is . One picture, one draw and its line.
+ * The rice corner's screen (item 2019, the owner's 「這邊增加日式合式小隔板，看起來像是小儲藏間」, his red box along the straw mat's edge toward the willow): the back of a little
+ * store for the rice and the sake, from the mat's corner by the kitchen out to the floor's open edge: two posts and a lintel with a tag hung from it, 「米・酒」, and between them,
+ * breast high, boards with a lattice over them that lets what's behind it through (blender/ricescreen.py). The mat's long side is the way in, open. Stood in the room floor's
+ * frame, as the mat is. One picture, one draw and its line.
  */
 export const RiceScreen = memo(function RiceScreen({ slid }: { slid: number }) {
   const gltf = useGLTF(SCREEN_URL)
