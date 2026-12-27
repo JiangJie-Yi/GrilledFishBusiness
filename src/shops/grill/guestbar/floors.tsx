@@ -10,15 +10,17 @@ import { WC_W, WC_ROOM, roomEnd, kitchenOf, kitchenGatesOf, FLOOR_FAR, FLOOR_NEA
 import { WC_BACK_LINE, WC_CAP } from '@/shops/grill/dining/wc'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { setShell } from '@/shops/grill/edit'
+import type { CutGround } from '@/game/world/groundCut'
 import { drainSpot, outlineOf, plinthPlan, runAt, type PlinthPlan, type Rect, type Run } from '@/game/world/groundLayout'
 import { normalFromHeight } from '@/scene/render/normalFromHeight'
 import type { WallFace } from '@/game/world/stoneWall'
 import { seigaiha } from '@/scene/props/edoPatterns'
 import { GROUND_WET, STREET_PLAN, ShopGround, streetGround, type GroundMore } from './ground'
 import { EARTH_Y, GRAVEL_Y } from './fixedSizes'
+import { GroundCut } from './groundCut'
 import { ROAD_FROM, ROAD_Y, SLAB_Y, backWay, parking, yardPlan } from '@/game/world/yard'
 import { YARD_PLACE } from './yardPlace'
-import { Paving } from './paving'
+import { Paving, ROAD_LID } from './paving'
 import { Backyard, FrontGarden, yardFeet } from './backyard'
 import { YardLamp } from './yardLamp'
 import { FloodPool } from './floodPool'
@@ -152,6 +154,8 @@ function laid(part: THREE.Object3D, made: [number, number, number], [x0, y0, z0]
 // 然後要有點深度」: it stood 1.8 cm proud, its top a strip like a sheet of paper; 6 cm now, its top a ledge, the doorway's steps out with it)
 // (item 1077, the owner's 「且傾斜度不夠」: its foot out 10 cm, its lean 8 cm (about 15 degrees; 6 out and 3 in, some 6, before))
 const PLINTH_OUT = 0.1, PLINTH_SUNK = 0.015
+/** (item 2017) where the gas meter hangs along the side wall (z; DiningRoom's gasmeter, measured in this frame): its pipe comes in under it */
+const GAS_Z = -5.075
 // (item 1001, the owner's 「石階上面也需要有貼材質，且石階應該是要斜的。」 with the face circled: its face battered back as a castle's stone wall's
 // is (its picture's), its foot where it was (what stands on the ground by it laid out from there: the bamboo's planter, the toilets' drain
 // and its basin, the gravel), its top PLINTH_LEAN in, some 6 degrees; its top a ledge of the face's own stones over the edge (it was the
@@ -773,6 +777,12 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   }, [yard, ground, a1, gl])
   /** where the road before the shop starts */
   const roadFrom = ground.bed[3] + STREET_PLAN.curbW + ROAD_FROM
+  /** (item 2017) the ground's cut side: its outline, where it's road, lane and the shop's own ground, and where the pipes in it come to */
+  const cut = useMemo<CutGround>(() => {
+    const slabBack = yard ? Math.min(...yard.plan.slab.map((r) => r[1])) : ground.all[1]
+    return { all: ground.all, round: STREET_PLAN.earthRound, road: yard ? roadFrom : 1e9, lane: slabBack + 0.01, shop: [Math.min(...footprint.map((r) => r[1])) - PLINTH_OUT, a1 + PLINTH_OUT], sewer: ROAD_LID.x, gas: GAS_Z,
+      water: gutter?.meter[0] ?? 0, power: yard?.plan.lamp.pole[1] ?? 0, bamboo: ground.pot[0] + 0.2 }
+  }, [ground, yard, roadFrom, footprint, a1, gutter])
   // (what grows and where the rain stands out there: weeds about the lamp's pole, along the slab's end and by the stones at the front; puddles on the
   // slab before the bins, by the wall's foot and before the pots, and on the road by its gutter)
   const more = useMemo<GroundMore>(() => {
@@ -905,6 +915,7 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       {yard && <group name="look-yard" position={[-1.3, 0, -6.1]} rotation-y={Math.PI} />}
       {/* (the back door as a way out into the rain: game/world/yard's backWay, for the stock keeper's umbrella) */}
       {yard && <group name="look-back-door" position={[backWay(yard.plan).x, 0, backWay(yard.plan).z]} rotation-y={Math.PI} />}
+      <Suspense fallback={null}><GroundCut ground={cut} /></Suspense>
       {yard && <Paving all={ground.all} round={STREET_PLAN.earthRound} from={roadFrom} plan={yard.plan} more={yard.feet} />}
       {yard && back && <Suspense fallback={null}>
         <Backyard plan={yard.plan} />

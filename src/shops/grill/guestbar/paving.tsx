@@ -5,7 +5,7 @@
  * trowelled concrete, its joints, stained where the bins have stood and dripped, and past the yard's low wall a strip of the back lane.
  *
  * One mesh and one picture (its long side 1024), laid in the room floor's frame from game/world/yard's plan and the ground's own square: the
- * asphalt a few millimetres over the earth and round its corners with it, its cut edge showing over the earth's (guestbar/ground's side), the slab
+ * asphalt a few millimetres over the earth and round its corners with it, its cut edge showing over the earth's (guestbar/groundCut), the slab
  * over it. All of it in the sun and the lamp's light (receiveShadow); darker as the ground's wet (GROUND_WET). Made once, at load.
  */
 import { memo, useEffect, useMemo, useRef } from 'react'
