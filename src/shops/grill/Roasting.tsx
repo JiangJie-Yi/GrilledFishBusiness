@@ -2647,6 +2647,19 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     p.trash = 0
     p.node.userData.onPlate = true
   }
+  /** (item 2032) the tasting bowl put by for a rare fish's platter, his tongs coming to its place and no further: the sticks and bones left in it into the bin first; not with food in it
+   * still. After closing the square tray, what's left on it with it: nobody's now, the crew's */
+  useEffect(() => {
+    MEAL.bowlBy = () => {
+      const left = pieces.current.filter((p) => present(p) && p.container === 'bowl-0' && p.collected && !p.eaten && p.trash < 0), food = left.filter((p) => !p.stickOnly)
+      if (food.length && space !== 'open') return false
+      for (const p of food) { p.eaten = true; p.keepWarm = false; p.slot = null }
+      for (const p of left) if (!p.eaten) { p.trashFrom.copy(p.node.position); p.trash = 0 }
+      setBones((all) => (all.length ? [] : all))
+      return true
+    }
+    return () => { MEAL.bowlBy = null }
+  })
   /** (item 2032) the rare fish on for a meal: his alone, nothing the open shop's cooks see to */
   const mealFish = (id: string) => !!selfGrill.current.meal && selfGrill.current.id === id
   const runSelfGrill = () => {

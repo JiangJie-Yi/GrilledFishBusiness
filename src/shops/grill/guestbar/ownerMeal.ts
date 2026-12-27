@@ -33,9 +33,10 @@ import { FISH_HALF } from './catFish'
 import { rareK } from './rareFish'
 import { SPEED } from './walking'
 
-/** where the platter's put out on the cook table (its corner by the aisle, behind the tasting dish) and where he stands to it, on the fire's own lines (ALONG and LAY in roasting's frame: his
- * figure's is the way in's, turned another way): his belly clear of the table's edge */
-const TABLE = { along: 2.022, lay: 1.828, stand: 2.608 } as const
+/** where the platter's put out on the cook table, on the fire's own lines (ALONG and LAY in roasting's frame: his figure's is the way in's, turned another way): in the tasting bowl's place, as
+ * far as his tongs come from his fire, that put by for it (`near`: MEAL.bowlBy); put down again beyond the bowl, by the aisle (`far`), and out there too with food in the bowl. After closing
+ * it's the square tray's place, the server's tongs beyond it, and it goes back there: they're done with for the night. And where he stands to it, his belly clear of the table's edge */
+const TABLE = { near: 1.1, far: 2.022, lay: 1.828, stand: 2.608 } as const
 /** where he has it in his hands (the bar's metres): on before him clear of his belly, up off his feet; his palms at its ends, under its rim */
 const HOLD = { out: 0.365, up: 0.42, half: 0.2, under: 0.016 } as const
 /** taken up, set down (s); looked at whether he may set out so often (ms); no longer out than this (s, the game's) */
@@ -51,10 +52,10 @@ type Phase = 'toTable' | 'take' | 'toSeat' | StoolStep | 'set' | 'wait' | 'eat' 
 type Trip = {
   phase: Phase; meal: number; crew: boolean; seat: number; t: number; age: number; d: number; yaw: number; homeYaw: number; turned: number
   pts: THREE.Vector3[]; cum: number[]
-  /** his ways out: to the table's corner, and on from there to his stool */
-  first: THREE.Vector3[]; then: THREE.Vector3[]
-  /** where the platter stands on his table (the world's), and the way he faces to it */
-  rest: THREE.Vector3; tableYaw: number
+  /** his ways: to the platter on his table, and on from there to his stool; back to the table with it, and to his place from there */
+  first: THREE.Vector3[]; then: THREE.Vector3[]; back: THREE.Vector3[]; last: THREE.Vector3[]
+  /** where the platter stands on his table (the world's), where it goes back to (null: there again), and the way he faces to it */
+  rest: THREE.Vector3; goes: THREE.Vector3 | null; tableYaw: number
   course: Course; beat: string; took: number
 }
 const TRIP = keep(import.meta.hot, 'ownerMeal', { current: null as Trip | null, last: -1 })
@@ -77,7 +78,7 @@ export function dropOwnerMeal(o?: THREE.Object3D) {
   COMMUTERS.delete(LANTERN_WALKER)
   gatesLeft(GATE_TURNS, LANTERN_WALKER)
   if (r.phase !== 'toTable' && r.phase !== 'take' && r.phase !== 'home' && r.seat >= 0) stoolHome(r.seat)
-  if (r.phase !== 'toTable' && r.phase !== 'home') { MEAL.plate.on = MEAL.over = false; MEAL.fish = null }
+  if (r.phase !== 'toTable' && r.phase !== 'home') { MEAL.plate.on = MEAL.over = MEAL.near = false; MEAL.fish = null }
   cleared('owner')
   MEAL.t = -1
   STONE_CANDLE.holdFire = false
@@ -91,15 +92,16 @@ function yawIn(par: THREE.Object3D, from: THREE.Object3D, x: number, z: number) 
   DIR.set(x, 0, z).transformDirection(from.matrixWorld).applyQuaternion(par.getWorldQuaternion(PQ).invert())
   return Math.atan2(DIR.x, DIR.z)
 }
-/** by his table so far out from the fire (roasting's frame) */
-const byTable = (lay: number, out: THREE.Vector3) => out.set(0, 0, 0).addScaledVector(ALONG, TABLE.along).addScaledVector(LAY, lay)
+/** by his table, so far along it and so far out from the fire (roasting's frame) */
+const byTable = (at: number, lay: number, out: THREE.Vector3) => out.set(0, 0, 0).addScaledVector(ALONG, at).addScaledVector(LAY, lay)
 
 /** the platter out on his table for the fish to come off the fire onto */
 function putOut(par: THREE.Object3D) {
   const p = MEAL.plate, fr = BOSS_BED.frame
   if (!fr || (p.on && !MEAL.over)) return
   fr.updateWorldMatrix(true, false); par.updateWorldMatrix(true, false)
-  fr.localToWorld(byTable(TABLE.lay, p.at)).y = OWNER_GRILL.top
+  MEAL.near = !!MEAL.bowlBy?.()
+  fr.localToWorld(byTable(MEAL.near ? TABLE.near : TABLE.far, TABLE.lay, p.at)).y = OWNER_GRILL.top
   faced(yawIn(par, fr, -LAY.x, -LAY.z), par, p.q)
   p.on = true; p.k = 1
   MEAL.over = false; MEAL.fish = null; MEAL.had = 0; MEAL.r = 0
@@ -124,22 +126,24 @@ function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THRE
   if (!boss || seat < 0) return false
   fr.updateWorldMatrix(true, false); par.updateWorldMatrix(true, false); boss.updateWorldMatrix(true, false); bar.frame.updateWorldMatrix(true, false)
   const at = boss.getWorldPosition(new THREE.Vector3()), homeAt = fr.worldToLocal(at.clone())
-  // (his ways home, the other way about: from the table's corner to his place, from his stool to the table's corner)
-  const spot = byTable(TABLE.stand, new THREE.Vector3()).setY(homeAt.y)
-  const stool = fr.worldToLocal(bar.frame.localToWorld(standAt(bar.seats, seat, bar.frame, new THREE.Vector3())))
-  const a = home(spot.clone(), homeAt.clone()), b = home(stool.clone(), spot.clone())
-  if (!a || a.length < 2 || !b || b.length < 2) return false
-  a[0].y = a[1].y; a[a.length - 1].y = homeAt.y
-  b[0].y = b[1].y; b[b.length - 1].y = a[0].y
-  if (!ownerReady('meal')) { waits = true; return false }
-  const own = (way: THREE.Vector3[]) => way.map((p) => par.worldToLocal(fr.localToWorld(p.clone()))).reverse()
-  const first = own(a), then = own(b), homeYaw = facing(boss, par), crew = m.kind !== 'self'
   putOut(par)
+  // (his ways home, those out the other way about: from the table to his place, from his stool to the table; off to the platter by the fire, back to the table's far end with it)
+  const stays = MEAL.near && SHOP.open, by = (at: number) => byTable(at, TABLE.stand, new THREE.Vector3()).setY(homeAt.y), spot = by(MEAL.near ? TABLE.near : TABLE.far), end = stays ? spot : by(TABLE.far)
+  const stool = fr.worldToLocal(bar.frame.localToWorld(standAt(bar.seats, seat, bar.frame, new THREE.Vector3())))
+  const ways = [[spot, homeAt], [stool, spot], [stool, end], [end, homeAt]].map(([from, to]) => home(from.clone(), to.clone()))
+  if (ways.some((w) => !w || w.length < 2)) return false
+  const [a, b, c, d] = ways as THREE.Vector3[][]
+  for (const w of [a, d]) { w[0].y = w[1].y; w[w.length - 1].y = homeAt.y }
+  for (const [w, on] of [[b, a], [c, d]]) { w[0].y = w[1].y; w[w.length - 1].y = on[0].y }
+  if (!ownerReady('meal')) { waits = true; return false }
+  const own = (way: THREE.Vector3[]) => way.map((p) => par.worldToLocal(fr.localToWorld(p.clone())))
+  const first = own(a).reverse(), then = own(b).reverse(), homeYaw = facing(boss, par), crew = m.kind !== 'self'
   MEAL.fish ??= m.fish.id as SpecialId
   MEAL.t = -1
   TRIP.last = m.began
-  TRIP.current = { phase: 'toTable', meal: m.began, crew, seat, t: 0, age: 0, d: 0, yaw: homeYaw, homeYaw, turned: 0, pts: first, cum: runOf(first), first, then, rest: MEAL.plate.at.clone(),
-    tableYaw: yawIn(par, fr, -LAY.x, -LAY.z), course: hisCourse(), beat: '', took: 0 }
+  TRIP.current = { phase: 'toTable', meal: m.began, crew, seat, t: 0, age: 0, d: 0, yaw: homeYaw, homeYaw, turned: 0, pts: first, cum: runOf(first), first, then, back: own(c), last: own(d),
+    rest: MEAL.plate.at.clone(), goes: stays ? null : fr.localToWorld(byTable(TABLE.far, TABLE.lay, new THREE.Vector3())).setY(OWNER_GRILL.top), tableYaw: yawIn(par, fr, -LAY.x, -LAY.z),
+    course: hisCourse(), beat: '', took: 0 }
   ownerAway('meal', true)
   STONE_CANDLE.holdFire = SHOP.open
   o.position.copy(first[0])
@@ -248,7 +252,7 @@ export function ownerMeal(o: THREE.Object3D, par: THREE.Object3D, dt: number, no
       if (!taking && u >= 0.6 && clinked !== r.meal) { clinked = r.meal; plateClink(REST) }
       if (u < 1) return true
       clear(o)
-      if (taking) { clinked = -1; next('toSeat', r.then) } else { MEAL.over = true; next('home', r.first.slice().reverse()) }
+      if (taking) { clinked = -1; next('toSeat', r.then) } else { MEAL.over = true; next('home', MEAL.near ? r.first.slice().reverse() : r.last) }
       return true
     }
     case 'toSeat': case 'toPut': {
@@ -260,7 +264,10 @@ export function ownerMeal(o: THREE.Object3D, par: THREE.Object3D, dt: number, no
       if (r.phase === 'toPut') { if (there) next('put'); return true }
       // (over with on his way out with it: back to his table with it)
       if (!live) { const came = r.pts.filter((_, i) => r!.cum[i] < r!.d - 1e-4).reverse(); next('toPut', [o.position.clone(), ...(came.length ? came : [r.pts[0].clone()])]); return true }
-      if (there) next('pull')
+      if (!there) return true
+      next('pull')
+      // (the tasting bowl back in its place: the platter's to go beyond it)
+      if (r.goes) { MEAL.near = false; r.rest.copy(r.goes) }
       return true
     }
     case 'pull': case 'step': case 'slide': case 'slideOut': case 'stepDown': case 'push': {
@@ -281,7 +288,7 @@ export function ownerMeal(o: THREE.Object3D, par: THREE.Object3D, dt: number, no
       else if (r.phase === 'slide') next('set')
       else if (r.phase === 'slideOut') next('stepDown')
       else if (r.phase === 'stepDown') next('push')
-      else next('toPut', r.then.slice().reverse())
+      else next('toPut', r.back)
       return true
     }
     case 'set': case 'lift': {

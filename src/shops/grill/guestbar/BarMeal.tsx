@@ -61,7 +61,7 @@ function halfOf(scene: THREE.Object3D, id: SpecialId) {
 }
 
 export const BarMeal = memo(function BarMeal({ seats }: { seats: readonly Seat[] }) {
-  const { scene } = useGLTF(FISH_URL), kit = useMemo(() => newKit(), []), cup = useRef<THREE.Group>(null), wisp = useRef<THREE.Group>(null), steam = useRef(0)
+  const { scene } = useGLTF(FISH_URL), kit = useMemo(() => newKit(), []), cup = useRef<THREE.Group>(null), wisp = useRef<THREE.Group>(null), steam = useRef(0), night = useRef(false)
   usePlateWare()
   useEffect(() => () => { MEAL.bar = null }, [])
   useFrame(({ camera }) => {
@@ -70,11 +70,13 @@ export const BarMeal = memo(function BarMeal({ seats }: { seats: readonly Seat[]
     if (MEAL.bar?.frame !== frame || MEAL.bar.seats !== seats) MEAL.bar = { frame, seats }
     SPECIAL.seenAt = performance.now()
     const { plate, lie, sets } = MEAL, id = MEAL.fish, put = (o: THREE.Object3D, t: Thing, k: number) => { o.visible = t.on; if (t.on) placeIn(o, kit.root, t.at, t.q, k * t.k, k * t.k, k * t.k) }
-    // (back on his table, all of it had: put away once nobody's looking, or as the doors open)
+    // (back on his table, all of it had: put away once nobody's looking, as the doors open, or with the night over)
+    const late = SHOP.open && SHOP.closing, shuts = night.current && !late
+    night.current = late
     if (MEAL.over && plate.on) {
       SEEN.setFromProjectionMatrix(PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
       BALL.center.copy(plate.at); BALL.radius = 0.24 * GRILL_SCALE
-      if (SHOP.open || !SEEN.intersectsSphere(BALL)) { plate.on = MEAL.over = false; MEAL.fish = null }
+      if ((SHOP.open && !late) || shuts || !SEEN.intersectsSphere(BALL)) { plate.on = MEAL.over = MEAL.near = false; MEAL.fish = null }
     }
     if (plate.on && kit.platter.geometry !== plateShape('wide', PLATTER)) kit.platter.geometry = plateShape('wide', PLATTER)
     put(kit.platter, plate, GRILL_SCALE)

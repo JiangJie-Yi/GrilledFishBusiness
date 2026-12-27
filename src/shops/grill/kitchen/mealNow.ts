@@ -28,6 +28,9 @@ export const MEAL = keep(import.meta.hot, 'MEAL_NOW', {
   coming: 0, sat: 0,
   /** all of it had, the platter back on his table: gone from there once nobody's looking (BarMeal) */
   over: false,
+  /** the platter in the tasting bowl's place by the fire (after closing the square tray's), where his tongs come to, that put by for it (roasting/serving); whether it may be, what's been
+   * eaten out of it cleared (Roasting) */
+  near: false, bowlBy: null as (() => boolean) | null,
 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __barMeal: MEAL })
 /** (as many as are drawn (guestbar/BarMeal): those of people long gone from the shop let go of first) */
