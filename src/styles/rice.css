@@ -55,7 +55,8 @@
 .sack-card > header .fit-line { flex: 1; min-width: 0; font-size: 13px; }
 .sack-card > header .panel-x { align-self: center; }
 .sack-bites { display: grid; grid-template-columns: 138px minmax(0, 1fr); align-items: end; gap: 16px; padding: 12px 18px 10px 14px; }
-.sack-bites .rice-sack-art { width: 138px; filter: drop-shadow(0 4px 4px rgb(40 24 10 / 0.35)); }
+/* (the picture's as tall as a sewn one: an open one's lower, the room over it taken in) */
+.sack-bites .rice-sack-art { width: 138px; margin-top: -24px; filter: drop-shadow(0 4px 4px rgb(40 24 10 / 0.35)); }
 .sack-about { margin-bottom: 8px; font-size: 17px; font-weight: 700; }
 .sack-bites ul { display: grid; gap: 7px; margin: 0 0 4px; padding: 0; list-style: none; }
 .sack-bites li { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 13px; line-height: 16px; }
