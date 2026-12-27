@@ -123,10 +123,11 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
   const T = CHEF_TALK[lang]
   const [hello] = useState(() => T.hello())
   const log = useRef<HTMLOListElement>(null)
-  // (the latest line in view)
+  // (the latest line in view: by its id (item 2028), as the talk's kept to its last forty and its length then stays the same; and as the chat's opened again)
+  const latest = talk[talk.length - 1]
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight, behavior: 'smooth' })
-  }, [talk.length])
+  }, [latest?.id, view])
   const send = (text: string) => {
     if (!text.trim()) return
     onTalk(text)
@@ -159,7 +160,7 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
           <nav className="nb-views" role="tablist">
             {([['menu', t(lang, '菜單', 'メニュー', 'Menu'), entries.length], ['off', t(lang, '未上架', '未掲載', 'Off menu'), off], ['chef', t(lang, '料理研製', '料理研究', 'Test kitchen'), null]] as const).map(([k, label, n]) => (
               <button key={k} type="button" role="tab" data-view={k} aria-selected={view === k} onClick={() => setView(k)}>
-                <Glyph id={k === 'menu' ? 'list' : k === 'off' ? 'book' : 'chef'} size={13} className="is-lead" />{label}{n !== null && <em>{n}</em>}
+                <Glyph id={k === 'menu' ? 'list' : k === 'off' ? 'book' : 'chef'} size={13} className="is-lead" />{label}{n !== null && <em key={n}>{n}</em>}
               </button>
             ))}
           </nav>
@@ -223,6 +224,8 @@ export function Notebook({ dish, lang, notes, entries, onPublish, onUnpublish, o
                     {talk.map((m) => (
                       <li key={m.id} className={`from-${m.from}`}>{m.from === 'chef' && <b>{chef}</b>}{m.text}</li>
                     ))}
+                    {/* (item 2028: he's heard, at once: three dots till he's answered) */}
+                    {latest?.from === 'me' && <li className="from-chef is-thinking" aria-hidden="true"><b>{chef}</b><i /><i /><i /></li>}
                   </ol>
                   <form className="nb-chat-form" onSubmit={(e) => {
                     e.preventDefault()

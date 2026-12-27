@@ -2,10 +2,10 @@
  * The yard behind the shop (item 1976, the owner's 「將垃圾桶往後院移動，所以門前與門後的深度須拉高，並在後院追加路燈，路燈電費不算本店，晚上會自動亮。」):
  * the stock room's back door, a sliding door on wheels as the shop's others are (item 1968), its frosted panes warm with the stock room's bulb after dark; its concrete
  * steps with their handrail down to the slab (guestbar/paving); the low wall of concrete blocks along the back lane, open before the dumpster for the
- * truck that empties it; the beer and milk crates by the steps, out where the liquor shop's man leaves them (they stood where the door is now); by the
- * water meter's tap its hose and a bucket, and the kitchen's own spring onions, shiso and an aloe in what came to hand. The bins themselves are
- * guestbar/floors' (their pieces as they were at the front, turned to the lane), the street lamp guestbar/yardLamp's. And at the front, in the corner the
- * bins left, three mossy stones and a nandina.
+ * truck that empties it; the beer and milk crates by the steps, out where the liquor shop's man leaves them (they stood where the door is now). The bins
+ * themselves are guestbar/floors' (their pieces as they were at the front, turned to the lane), the street lamp guestbar/yardLamp's, the cardboard and the roof over
+ * the recycling guestbar/paperArea's. And at the front, in the corner the bins left, three mossy stones and a nandina; along the building's side by the door the
+ * hose and a bucket, and the kitchen's own spring onions, shiso and an aloe in what came to hand (item 2011: by the water meter's tap in the yard till then).
  *
  * All of it one model with one picture and one relief (blender/backyard.py: its colours and what shades it on its points), drawn as the rush mat is (one
  * program with it); laid out by game/world/yard's plan, in the room floor's frame.
@@ -14,8 +14,9 @@ import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
+import type { Rect } from '@/game/world/groundLayout'
 import { FOLIAGE, isFoliage } from '@/scene/props/foliage'
-import { BACK_DOOR, CRATES, SLAB_Y, type YardPlan } from '@/game/world/yard'
+import { BACK_DOOR, CRATES, PAPER, SIDE_PLOT, SLAB_Y, paperRects, type YardPlan } from '@/game/world/yard'
 import { lightOn } from '@/game/world/roomLights'
 import { closedInkShape, inkBoxes, inkModel, inkTogether } from '@/scene/render/inkHull'
 import { StaticBatch } from '@/scene/render/StaticBatch'
@@ -27,7 +28,7 @@ import { skyNow } from '@/shops/grill/dining/ambient'
 import { getEdit } from '@/shops/grill/edit'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { wheelDoorSound } from '@/shops/grill/sounds/restroomSound'
-import { GRAVEL_Y } from './fixedSizes'
+import { EARTH_Y, GRAVEL_Y } from './fixedSizes'
 import { BACK_LEAF } from './yardPlace'
 
 export const YARD_URL = import.meta.env.BASE_URL + 'models/backyard.glb'
@@ -203,16 +204,31 @@ function YardCrates({ plan }: { plan: YardPlan }) {
   )
 }
 
-// ---- what grows and stands by the tap
+// ---- what grows by the building's side
 
-const POTS_SAY = nameOver('後院盆栽', '青蔥、紫蘇與蘆薈，拿保麗龍箱和舊盆子種的')
-const HOSE_SAY = nameOver('水管與水桶', '沖洗後院、澆花用，接在水表旁的水龍頭')
-/** where each stands along the green's stretch from its left end, and how far out from its line its middle is */
-const GREEN = { onions: [0.185, 0.115], aloe: [0.475, 0.11], shiso: [0.7, 0.13], hose: [1.075, 0.14], bucket: [0.93, 0.4] } as const
+const POTS_SAY = nameOver('種菜區', '青蔥、紫蘇與蘆薈，拿保麗龍箱和舊盆子種的')
+const HOSE_SAY = nameOver('水管與水桶', '澆花、沖洗門口用，用完盤好收在牆邊')
+/** the kitchen's pots, the bucket and the hose along the foot of the building's side by the door, where the cats' box was, each turned out to the side (`foot` the
+ * plinth's foot, `front` where the strip starts) */
+export const SideGarden = memo(function SideGarden({ foot, front }: { foot: number; front: number }) {
+  const at = (q: readonly [number, number]): [number, number, number] => [foot + q[1], EARTH_Y, front - q[0]]
+  return (
+    <>
+      <Movable id="yardpots" label="種菜區" ground={EARTH_Y}><StaticBatch plain><group {...POTS_SAY}>
+        <group position={at(SIDE_PLOT.onions)} rotation-y={Math.PI / 2}><YardPart name="YardOnions" leafy /></group>
+        <group position={at(SIDE_PLOT.aloe)} rotation-y={0.93}><YardPart name="YardAloe" leafy /></group>
+        <group position={at(SIDE_PLOT.shiso)} rotation-y={-0.97}><YardPart name="YardShiso" leafy /></group>
+      </group></StaticBatch></Movable>
+      <Movable id="yardhose" label="水管與水桶" ground={EARTH_Y}><StaticBatch plain><group {...HOSE_SAY}>
+        <group position={at(SIDE_PLOT.hose)} rotation-y={Math.PI / 2}><YardPart name="YardHose" /></group>
+        <group position={at(SIDE_PLOT.bucket)} rotation-y={0.9}><YardPart name="YardBucket" /></group>
+      </group></StaticBatch></Movable>
+    </>
+  )
+})
 
 export const Backyard = memo(function Backyard({ plan }: { plan: YardPlan }) {
-  const { wall, green, door } = plan
-  const at = (q: readonly [number, number]): [number, number, number] => [green.x[0] + q[0], SLAB_Y, green.back - q[1]]
+  const { wall, door } = plan
   return (
     <>
       <group userData={RAINED_STEPS}><StaticBatch plain><group position={[door.x, 0, door.outside]}><YardPart name="BackSteps" /></group></StaticBatch></group>
@@ -222,26 +238,13 @@ export const Backyard = memo(function Backyard({ plan }: { plan: YardPlan }) {
         <group position={[wall.runs[1][0], SLAB_Y, wall.z[1]]}><YardPart name="YardWallB" /></group>
       </StaticBatch></Movable>
       <YardCrates plan={plan} />
-      <Movable id="yardpots" label="後院盆栽" ground={SLAB_Y}><StaticBatch plain><group {...POTS_SAY}>
-        <group position={at(GREEN.onions)} rotation-y={Math.PI}><YardPart name="YardOnions" leafy /></group>
-        <group position={at(GREEN.aloe)} rotation-y={2.5}><YardPart name="YardAloe" leafy /></group>
-        <group position={at(GREEN.shiso)} rotation-y={0.6}><YardPart name="YardShiso" leafy /></group>
-      </group></StaticBatch></Movable>
-      <Movable id="yardhose" label="水管與水桶" ground={SLAB_Y}><StaticBatch plain><group {...HOSE_SAY}>
-        <group position={at(GREEN.hose)}><YardPart name="YardHose" /></group>
-        <group position={at(GREEN.bucket)} rotation-y={0.9}><YardPart name="YardBucket" /></group>
-      </group></StaticBatch></Movable>
     </>
   )
 })
-/** the pots', the bucket's and the crates' feet on the slab, darker under them (guestbar/paving) */
-export const yardFeet = (p: YardPlan): [number, number, number, number][] => {
-  const f = (q: readonly [number, number], w: number, d: number): [number, number, number, number] => {
-    const x = p.green.x[0] + q[0], z = p.green.back - q[1]
-    return [x - w / 2, z - d / 2, x + w / 2, z + d / 2]
-  }
-  return [f(GREEN.onions, 0.33, 0.17), f(GREEN.aloe, 0.12, 0.12), f(GREEN.shiso, 0.15, 0.15), f(GREEN.bucket, 0.13, 0.13), f(GREEN.hose, 0.2, 0.17),
-    [p.crates.x[0], p.crates.back - CRATES.deep, p.crates.x[1], p.crates.back]]
+/** the cardboard's, the roof's posts' and the crates' feet on the slab, darker under them (guestbar/paving): the box's its walls', not its flaps' */
+export const yardFeet = (p: YardPlan): Rect[] => {
+  const { pile, den, posts } = paperRects(p), bx = p.paper.x[0] + PAPER.box[0], bz = p.paper.back + PAPER.box[1]
+  return [pile, den, ...posts, [bx - 0.19, bz - 0.15, bx + 0.19, bz + 0.15], [p.crates.x[0], p.crates.back - CRATES.deep, p.crates.x[1], p.crates.back]]
 }
 
 // ---- the front's corner, where the bins stood

@@ -184,7 +184,8 @@ export function slideDoorSound(opening: boolean, near = 1, seconds = 0.55) {
 }
 
 /**
- * (item 1968, the owner's 「滑輪統一改在地板」) A door on wheels (戸車) run along a rail in the floor: the staff's, the toilets', the way in's. No wood
+ * (item 1968, the owner's 「滑輪統一改在地板」) A door on wheels (戸車) run along a rail in the floor: the back door's (item 2018: the staff's, the
+ * toilets' and the way in's run in wooden grooves now, slideDoorSound theirs again). No wood
  * drawn over wood: the wheels' low roll (ゴロゴロ), beating as they turn, quicker as the door gets going and slower as it comes up; the brass
  * rail singing faintly under them; a light tick as they're set going; and at the end the panel against its stop or its post, a soft knock and a
  * smaller one as it rocks back on its wheels (duller and firmer shutting). `seconds` how long it runs, `near` how loud (0..1) for how near the
@@ -1453,6 +1454,17 @@ export function bagRustle(at: THREE.Vector3, k = 1) {
   const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = seen ? 1800 + Math.random() * 600 : 700
   const pk = a.createBiquadFilter(); pk.type = seen ? 'peaking' : 'lowpass'; pk.frequency.value = seen ? 4200 : 1600; if (seen) pk.gain.value = 6
   n.connect(hp).connect(pk).connect(o); n.start(t)
+}
+/** (item 2015) a piece of washing heard at `at`: shaken out (`k` 1, one snap of it), over the pole or off it (under a half): a short slap of air in wet cotton */
+export function clothFlap(at: THREE.Vector3, k = 1) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('clothFlap', 90)) return
+  const t = a.currentTime, o = out(a, 0.26 * near * k, pan)
+  const n = noise(a, 0.17, (x) => Math.min(1, x * 16) * (1 - x) ** 2.8 * (0.75 + 0.25 * Math.sin(x * 40)), 0.32, { key: 'cloth-flap', ways: 4 })
+  const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.7; bp.frequency.value = 480 + 460 * k + Math.random() * 130
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1300 + 1700 * k
+  n.connect(bp).connect(lp).connect(o); n.start(t)
 }
 /** (item 1466) how near (the shop's units) a bin bag's rustle is heard with the one handling it out of the view, and how loud then */
 const UNSEEN_REACH = 5, UNSEEN_GAIN = 0.45

@@ -218,12 +218,14 @@
   background: rgb(246 238 224 / 0.96);
   box-shadow: 0 6px 10px -8px rgb(59 42 32 / 0.4);
 }
+/* (item 2029, the owner's 「這邊介面間距要排好」: eight places across, each face in a column of its own on both lines, its ring and its shift's mark clear of the next; each job's name over a
+   line in its colour as long as its places. They were as wide as what was in them, the rings side by side touching, the second line's under none of the first's) */
 .ofc-roster {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 14px 0;
   margin: 4px 2px 4px;
-  padding: 8px 10px;
+  padding: 10px 2px 12px 12px;
   border: 1px solid rgb(59 42 32 / 0.12);
   border-radius: 10px;
   background: rgb(255 255 255 / 0.45);
@@ -252,13 +254,16 @@
 .ofc-pick li button:disabled { opacity: 0.4; cursor: default; }
 .ofc-person[draggable='true'] { cursor: grab; }
 .ofc-roster-group {
+  grid-column: span var(--seats, 1);
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 8px;
+  min-width: 0;
 }
 .ofc-roster-role {
-  padding-left: 6px;
-  border-left: 3px solid var(--role, #a08a5c);
+  margin-right: 14px;
+  padding-bottom: 3px;
+  border-bottom: 2px solid var(--role, #a08a5c);
   color: #6b5442;
   font-size: 11px;
   font-weight: 700;
@@ -272,8 +277,8 @@
 .ofc-roster-group.is-stock { --role: #a08a5c; }
 .ofc-roster-group.is-manager { --role: #8a6aa0; }
 .ofc-roster-seats {
-  display: flex;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(var(--seats, 1), minmax(0, 1fr));
 }
 .ofc-seat {
   position: relative;
@@ -281,6 +286,8 @@
   place-items: center;
   width: 40px;
   height: 40px;
+  /* (its ring, 2 px out all round, starts where the job's line does) */
+  margin: 2px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -309,12 +316,14 @@
 .ofc-seat-zz { position: absolute; right: -6px; top: -6px; padding: 0 4px; border-radius: 8px; background: #2f3e63; color: #f4efe4; font-size: 10px; line-height: 15px; white-space: nowrap; box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); }
 /* (not on today's shift: the face greyed) */
 .ofc-seat.is-off .avatar { filter: grayscale(0.8); opacity: 0.55; }
-.ofc-seat.is-open { display: flex; flex-direction: column; gap: 1px; width: 40px; height: auto; }
+/* (item 2029: an open place as big as a face, the word inside its ring) */
 .ofc-seat-ring {
   display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
+  place-content: center;
+  justify-items: center;
+  gap: 1px;
+  width: 40px;
+  height: 40px;
   /* (item 1063, the owner's 「這邊的虛線圓圈怎消失了」: by night (the office dark, office.css) its ring the night's (--seat-ring there);
      the ink's was lost on the dark) */
   border: 1.5px dashed var(--seat-ring, rgb(59 42 32 / 0.4));
@@ -562,6 +571,27 @@
   display: block;
   font-size: 11px;
   color: #c4442f;
+}
+
+/* (item 2028) he's heard: three dots, one after the other, till he answers */
+.nb-chat .is-thinking i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 5px 4px 3px 0;
+  border-radius: 50%;
+  background: currentcolor;
+  opacity: 0.3;
+  animation: nb-thinking 0.9s infinite;
+}
+.nb-chat .is-thinking i:nth-of-type(2) { animation-delay: 0.15s; }
+.nb-chat .is-thinking i:nth-of-type(3) { animation-delay: 0.3s; }
+@keyframes nb-thinking {
+  30% { opacity: 1; transform: translateY(-2px); }
+  60% { opacity: 0.3; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nb-chat .is-thinking i { animation: none; opacity: 0.6; }
 }
 
 .nb-chat .from-me {

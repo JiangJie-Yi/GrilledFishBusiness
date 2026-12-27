@@ -569,9 +569,9 @@ for i, cell in enumerate(("tee", "stripe", "apron", "dots")):
     made.append(q.make())
 
 
-def drape(sh, w, front, back, cell, nx=3, wave=0.006, thick=0.013):
+def drape(sh, w, front, back, cell, nx=3, wave=0.006, thick=0.013, top=0.0125):
     """a cloth hung over a rod (its middle at the origin): down before it and behind it, a soft fold or two in it, closed at its sides"""
-    prof = [(-front, thick * 0.55), (-front * 0.66, thick * 0.8), (-front * 0.3, thick), (0.002, thick * 0.95), (0.0125, 0.0), (0.002, -thick * 0.95), (-back * 0.35, -thick), (-back * 0.7, -thick * 0.8), (-back, -thick * 0.55)]
+    prof = [(-front, thick * 0.55), (-front * 0.66, thick * 0.8), (-front * 0.3, thick), (0.002, thick * 0.95), (top, 0.0), (0.002, -thick * 0.95), (-back * 0.35, -thick), (-back * 0.7, -thick * 0.8), (-back, -thick * 0.55)]
     L = [0]
     for a, b in zip(prof, prof[1:]):
         L.append(L[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
@@ -818,10 +818,10 @@ q.box((-0.017, -0.148, -0.021), (0.017, -0.03, 0.021), "pink", ch=0.006, top="no
 q.box((-0.009, -0.078, 0.0195), (0.009, -0.052, 0.0245), "white", ch=0.002, back="none")
 q.m = Matrix.Identity(4)
 made.append(q.make())
-# ---------------------------------------------------------------- the box half packed, by the wall at the stair's head (out of everybody's way, of the futons at night and of the table folded
-# away along that wall, which DormRoom stands so far back for it): open, a shirt and an
+# ---------------------------------------------------------------- the box half packed, by the wall at the back of the landing (out of everybody's way, and of the futons at night): open, a shirt and an
 # apron over what's in it, a frame stuck in at the side
-BX, BZ = 1.68, -0.285
+# (item 2015: against the balcony's door that stands still: it was by the stair's head, in the way out)
+BX, BZ = 1.68, -1.0
 q = Shape("LifeBox", (BX, FLOOR, BZ))
 W2, HB, D2, TH = 0.095, 0.24, 0.14, 0.006
 q.m = turn(BX, FLOOR, BZ, ry=-0.06)
@@ -840,6 +840,60 @@ q.m = base @ turn(0.03, HB - 0.05, 0.1, rx=-0.16, rz=0.1)
 q.box((-0.045, 0, -0.006), (0.045, 0.12, 0.006), "wood", ch=0.002, front=("photo",))
 q.m = Matrix.Identity(4)
 made.append(q.make())
+
+# ---------------------------------------------------------------- (item 2015, the owner's 「且要曬衣服，二樓得有個陽台吧!」) the washing hung out: a shirt on its hanger, a towel pegged over the
+# pole; the pole's middle at the origin, their front to +z
+def garment(sh, cell, sleeves):
+    back, edge = {"tee": "linen", "stripe": "stripe", "apron": "slate", "dots": "dots"}[cell], {"tee": "linen", "stripe": "pale", "apron": "slate", "dots": "yellow"}[cell]
+    N_, S_, A_, T_, B_ = (0.04, -0.06), (0.106, -0.078) if sleeves else (0.074, -0.068), (0.1, -0.148) if sleeves else (0.098, -0.14), (0.174, -0.15), (0.143, -0.194)
+    CF, CB, HEM, HX_ = -0.09, -0.068, -0.385, 0.112
+    # (how far out from its middle: full at the chest, drawn in at the hem's sides and the cuffs, a fold or two along the hem)
+    D = {N_: 0.012, S_: 0.012, A_: 0.019, T_: 0.009, B_: 0.011}
+
+    def pt(p, sd, d=None):
+        x, y = p
+        d = (D.get((abs(x), y)) if d is None else d) or 0.02
+        return (x, y, sd * d + (0.012 * math.sin(x * 46 + 0.8) if y <= HEM + 1e-6 else 0))
+
+    def at_(p):
+        return (min(0.98, max(0.02, 0.5 + p[0] / 0.25)), min(1, max(0, (p[1] - HEM) / (-0.06 - HEM))))
+
+    def put(ps, sd, look):
+        pts = [pt(p, sd) for p in ps]
+        us = [uv(look, *at_(p)) for p in ps] if look in C else [plain(look)] * len(ps)
+        sh.face(pts if sd > 0 else pts[::-1], us if sd > 0 else us[::-1], True)
+    for sd, look, neck in ((1, cell, CF), (-1, back, CB)):
+        for m in (1, -1):
+            def f(*ps):
+                ps = [(p[0] * m, p[1]) for p in ps]
+                put(ps if m > 0 else ps[::-1], sd, look)
+            f((0, A_[1]), (0.04, A_[1]), N_, (0, neck))
+            f((0.04, A_[1]), A_, S_, N_)
+            f((0, HEM), (0.052, HEM), (0.04, A_[1]), (0, A_[1]))
+            f((0.052, HEM), (HX_, HEM), A_, (0.04, A_[1]))
+            if sleeves:
+                f(A_, B_, T_, S_)
+    rim = [(0, None), N_, S_, *([T_, B_] if sleeves else []), A_, (HX_, HEM), (0.052, HEM), (0, HEM)]
+    for m in (1, -1):
+        for p, q_ in zip(rim, rim[1:]):
+            a1, a0 = (pt((0, CF), 1), pt((0, CB), -1)) if p[1] is None else (pt((p[0] * m, p[1]), 1), pt((p[0] * m, p[1]), -1))
+            b1, b0 = pt((q_[0] * m, q_[1]), 1), pt((q_[0] * m, q_[1]), -1)
+            pts = [a1, b1, b0, a0]
+            sh.face(pts if m > 0 else pts[::-1], edge, False)
+    sh.tube([(-0.024, -0.002, 0), (0, 0.0245, 0), (0.024, -0.002, 0), (0.002, -0.034, 0), (0, -0.07, 0)], 0.0042, "silver", n=4, side=(0, 0, 1))
+    sh.tube([(-0.052, -0.074, 0), (0, -0.058, 0), (0.052, -0.074, 0)], 0.0042, "silver", n=4, side=(0, 0, 1))
+
+
+for i, cell in enumerate(("tee", "stripe", "apron", "dots")):
+    q = Shape(f"DryShirt{i}")
+    garment(q, cell, cell != "apron")
+    made.append(q.make())
+for i, peg in enumerate(("red", "yellow", "teal", "blue")):
+    q = Shape(f"DryTowel{i}")
+    drape(q, 0.235, 0.3, 0.25, f"towel{i}", wave=0.011, thick=0.022, top=0.0205)
+    for x in (-0.09, 0.09):
+        q.box((x - 0.008, -0.034, -0.027), (x + 0.008, 0.032, 0.027), peg, under="none")
+    made.append(q.make())
 
 # ---------------------------------------------------------------- out
 root = bpy.data.objects.new("LifeRoot", None)

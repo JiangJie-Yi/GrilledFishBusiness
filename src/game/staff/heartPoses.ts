@@ -2,10 +2,9 @@
 // where they stand and for how long): each by the clock they share, so what one does the other answers to there and then. A place on the other (a cheek, a hand) is theirs put into one's own
 // frame, so a hand that's to touch touches. Written with poseKit's words; pure numbers, as dormPoses.
 import type { Pt } from './dormPlaces'
-import { sceneLong, type SceneAct } from './heartScenes'
+import { sceneLong, type Place, type SceneAct } from './heartScenes'
 import { O, PI, abs, armOut, at, both, bump, cos, floor, laugh, max, min, mix, put, seg, sin, to, type HandLie, type HomePose, type PoseIn } from './poseKit'
 
-type Place = Pt & { yaw: number }
 /** a figure's own measure in the room's metres (DormRoom's FIG_SCALE) */
 const FIG = 0.823
 const HERE: Place = { x: 0, z: 0, yaw: 0 }
@@ -40,7 +39,8 @@ export function heartPose(q: PoseIn) {
   YOU = pl.length > 2 ? (q.side === 2 ? pl[0] : pl[2]) : pl[1 - q.side]
   SG = lookTo(YOU) >= 0 ? 1 : -1
   // (the hand to the room's front: of one turned to their own left (+x), the one to their -x; else the other)
-  S = ME.yaw > 0 ? -1 : 1; NEAR = S < 0 ? O.l : O.r; FAR = S < 0 ? O.r : O.l
+  // (item 2014: by the way the whole of it's turned, not the room's)
+  S = wrap(ME.yaw - (ME.base ?? 0)) > 1e-6 ? -1 : 1; NEAR = S < 0 ? O.l : O.r; FAR = S < 0 ? O.r : O.l
   if (q.pt < 0) {
     // (there first: hands before them, a look about for the other)
     both(0.1, 0.33, 0.29, -0.5)
