@@ -222,7 +222,7 @@ throughPaper(LANTERN_SHADE_TATEWAKU, PENDANT_PAPER_LIT, 'pendant-paper-1712')
 const PENDANT_LIGHT = 4
 // (item 1473: its strength and reach by the part of the day (game/world/indoorTone's pendantByHour): weak by day beside the daylight, its
 // orange had the day looking like evening; by night a little stronger and reaching further, the tables between the lamps out of the dark)
-function PendantLight({ y }: { y: number }) {
+function PendantLight({ y, z = 0 }: { y: number; z?: number }) {
   const lamp = useRef<THREE.PointLight | null>(null)
   useFrame(() => {
     const l = lamp.current
@@ -233,7 +233,7 @@ function PendantLight({ y }: { y: number }) {
     if (l.distance !== hour.reach) l.distance = hour.reach
   })
   const first = pendantByHour(skyNow())
-  return <AnchoredLight light={lamp} position={[0, y, 0]} color="#ffb46a" intensity={getLights().on ? PENDANT_LIGHT * first.share : 0} distance={first.reach} decay={2} />
+  return <AnchoredLight light={lamp} position={[0, y, z]} color="#ffb46a" intensity={getLights().on ? PENDANT_LIGHT * first.share : 0} distance={first.reach} decay={2} />
 }
 /** (item 492) the pendant lamps' own parts made once for them all (each lamp made its own of every one: six of each the same), and their
  * rings and loop drawn as one (StaticBatch plain): nine draws a lamp were six. (Item 1270) Their cords drawn all at once with their light
@@ -378,9 +378,11 @@ function lampLight(scene: THREE.Scene, eye: () => THREE.Camera) {
 const roomLit = () => (getLights().on ? 1 : 0)
 /** a pendant lamp, an oval washi lantern, its band 鱗 or 立涌 (`band` 0 or 1; the owner's: every one the plain lantern again, the round
  * one with 日式烤魚 and the fish taken down) */
-export function Pendant({ z, drop, pool, band = 0, hang = 0 }: { z: number; drop: number; pool: number; band?: number
+export function Pendant({ z, drop, pool, band = 0, hang = 0, light = 0 }: { z: number; drop: number; pool: number; band?: number
   /** how far under the room's top its cord starts (the shelf over the bar's foot, item 450: the lamps hang from it) */
-  hang?: number }) {
+  hang?: number
+  /** (item 1965) how far along from it (in the room) its light shines from; null: none of its own (bar's lampLightsAlong: three to a counter, however many the lamps) */
+  light?: number | null }) {
   const top = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), shade = useRef<THREE.Mesh>(null)
   // (item 1712: its glow and star to the eye, with the room's lights)
   useFlare(body, FLARE.pendant, roomLit)
@@ -416,7 +418,7 @@ export function Pendant({ z, drop, pool, band = 0, hang = 0 }: { z: number; drop
         {/* (its ink line, its halo and by night a wide soft bloom round it are drawn with the other lamps', from here (lampLight); light, not
             the lamp: the pointer goes through them (they took clicks meant for the drinks behind, 3.6 m of bloom there by day too)) */}
         {/* (and its own light, a little under the lantern's middle (item 194)) */}
-        {QUALITY.tier !== 'low' && <PendantLight y={-0.12} />}
+        {QUALITY.tier !== 'low' && light !== null && <PendantLight y={-0.12} z={light / (ROOM_K * LANTERN_K)} />}
       </group>
       </group>
     </group>

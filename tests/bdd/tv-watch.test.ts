@@ -61,7 +61,7 @@ feature('一樓的電視開著：客人與閒下來的店員會抬頭看，看�
       w.under = tvView(w.tv.x + w.tv.nx * 0.6, GRILL_OFFSET.y + EYES.stood, w.tv.z + w.tv.nz * 0.6, 0, w.tv, newView())
       w.behind = tvView(w.tv.x - w.tv.nx * 3, w.tv.y, w.tv.z - w.tv.nz * 3, 0, w.tv, newView())
     })
-    then('吧台八個座位都看得到', (w) => { expect(w.seats.length).toBe(8); expect(w.seats.map((v) => v.can)).toEqual(w.seats.map(() => true)) })
+    then('吧台十個座位都看得到', (w) => { expect(w.seats.length).toBe(10); expect(w.seats.map((v) => v.can)).toEqual(w.seats.map(() => true)) })
     and('長凳上的人也看得到', (w) => { expect(w.bench.can).toBe(true) })
     and('都要抬頭，不用仰過頭（45 度以內）', (w) => { for (const v of [...w.seats, w.bench]) { expect(v.up).toBeGreaterThan(0.05); expect(v.up).toBeLessThan(Math.PI / 4) } })
     but('站在電視正下方（玄關等外帶的人）太陡，看不到', (w) => { expect(w.under.can).toBe(false) })

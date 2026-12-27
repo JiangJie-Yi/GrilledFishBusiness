@@ -11,6 +11,7 @@ import { chopsOut, CHOP_HOLDS, DRINK_DUE } from '@/game/guests/chopHold'
 import { HANDS_BUSY } from '@/game/guests/pastime'
 import { gasshoOn } from '@/game/guests/pairTalk'
 import { keep } from '@/game/system/hotKeep'
+import { shareOf } from '@/game/service/closeUp'
 import { SHOP } from '@/game/world/shopState'
 import { DASHING, EAT_PHASE, FED, GRILL_COUNTERS, SIDE_EATING, SOY_DISH_AT } from '@/shops/grill/bar'
 import type { DashHand } from '@/scene/people/FolkFigure'
@@ -32,9 +33,9 @@ const POURS: Readonly<Record<Condiment, { from: THREE.Vector3; tip: number; over
 /** the hand on each: how far up it, how far out from its middle (a mitten's a good deal bigger than either: its face just on it, the vessel seen by it) */
 const GRIP: Readonly<Record<Condiment, readonly [number, number]>> = { soy: [0.05, 0.07], spice: [0.044, 0.063] }
 
-/** which shelf a place reaches: its pair's first place (every shelf's key; barTableware's `base + 2 * j`) */
+/** which shelf a place reaches: the one in the gap it shares (closeUp's shareOf), known by the gap's first place (every shelf's key; barTableware's `base + j`) */
 const SHELF_OF: number[] = []
-{ let first = 0; for (const c of GRILL_COUNTERS) { for (let n = 0; n < c.seats; n++) SHELF_OF.push(first + n - (n % 2)); first += c.seats } }
+{ let first = 0; for (const c of GRILL_COUNTERS) { for (let n = 0; n < c.seats; n++) SHELF_OF.push(first + shareOf(c.seats, n)); first += c.seats } }
 export const shelfOf = (seat: number) => SHELF_OF[seat] ?? 0
 
 type Held = { id: number; seat: number; shelf: number; plan: Dash; t0: number; k: number; /** where it's poured, in its shelf's frame */ to: THREE.Vector3

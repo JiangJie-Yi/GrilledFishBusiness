@@ -7,6 +7,7 @@
 // for GuestBar3D's dev toggle; each place wiped stood square to it, and on to the next they turn to their way). Pure: GuestBar3D says where
 // the bar is and draws them.
 import type { BarRound } from './barPrep'
+import { LAY_MAT, MAT_OUT } from './placemat'
 
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k))
 const ease = (k: number) => { const c = clamp01(k); return c * c * (3 - 2 * c) }
@@ -60,26 +61,33 @@ export const holdBehind = (ahead: number, inLine: number, waited: number) =>
  * lifted over onto the bar before them and down there by `down`; the hand off it and back to where it was by `off` (the other on the used
  * paper meanwhile, or by the tray). The paper's crumpled up after (CRUMPLE_S) and its ball set on the plates (BALL_UP_S) */
 export const DISH_OFF = { up: 0.25, down: 0.6, off: 0.75 }
-/** (item 1186's crumpled paper, guestbar/paperBall) how long the used paper takes to crumple up in the hand, and its ball to be set over onto
- * the plates on the tray */
-export const CRUMPLE_S = 0.3, BALL_UP_S = 0.2
-/** (item 1482) how far in the used paper's crumpled (crumpleAt's smoothed `k`) before it's lifted off the bar and turned in the hands */
-export const CRUMPLE_FLAT = 0.6
+/** (item 1186's crumpled paper, guestbar/paperBall) how long the used paper takes to crumple up in the hands, and its ball to be set over onto
+ * the plates on the tray (item 1957: 0.3, it was a ball before it was seen being made one) */
+export const CRUMPLE_S = 0.5, BALL_UP_S = 0.22
+/** (item 1482) how far in the used paper's crumpled (crumpleAt's `k`) before it's lifted off the bar and turned in the hands */
+export const CRUMPLE_FLAT = 0.5
+/** (item 1957) gathered in from its sides till this far through it, to so much of its length and its width, folds standing up all over it; its edges then over its middle, a ball from
+ * `from` on (roasting/placemats draws it by these) */
+export const GATHER = { by: 0.5, x: 0.36, z: 0.44, from: 0.36 } as const
+/** the ball it's made into, of its length and its width */
+const BALLED = { x: 0.12, z: 0.2 } as const
 export interface Crumple { sx: number; sz: number; lift: number; turn: number }
 export const newCrumple = (): Crumple => ({ sx: 1, sz: 1, lift: 0, turn: 0 })
 /**
- * (item 1186's crumpling, roasting/barTableware's ShikiPapers) the used paper as it's crumpled up, `k` 0..1 (bar's SHIKI.swap off): how much
- * of its length (`sx`) and its width (`sz`) are left, gathered in toward its middle, one way faster than the other and crinkling as it goes;
+ * (item 1186's crumpling, roasting/placemats' ShikiPapers) the used paper as it's crumpled up, `k` 0..1 (bar's SHIKI.swap off): how much
+ * of its length (`sx`) and its width (`sz`) are left, gathered in toward its middle, one way faster than the other, then made a ball;
  * how high it's lifted (`lift`, its own measure) and how far it's turned in the hands (`turn`, radians: the place's way).
  * (item 1482) Gathered in flat on the bar first, and only lifted and turned once it's in past CRUMPLE_FLAT (its length and width each half
  * of what they were, or less): lifted and turned from the start, its customer's side rose into the chopstick rest that stands on it a hand's
  * width in from its edge, 3 times in 7 (item 1421's measuring), and its corners swept out past where it lay
  */
 export function crumpleAt(k: number, out: Crumple): Crumple {
-  const e = ease(k)
-  out.sx = Math.max(0.03, 1 - 0.92 * e + 0.05 * Math.sin(k * 31) * e)
-  out.sz = Math.max(0.03, 1 - 0.85 * e + 0.06 * Math.sin(k * 23 + 1) * e)
-  const up = ease((e - CRUMPLE_FLAT) / (1 - CRUMPLE_FLAT))
+  const g = ease(k / GATHER.by), b = ease((k - GATHER.from) / (0.96 - GATHER.from))
+  out.sx = 1 - (1 - GATHER.x) * g
+  out.sz = 1 - (1 - GATHER.z) * g
+  out.sx += (BALLED.x - out.sx) * b
+  out.sz += (BALLED.z - out.sz) * b
+  const up = ease((k - CRUMPLE_FLAT) / (1 - CRUMPLE_FLAT))
   out.lift = 0.03 * up
   out.turn = 0.6 * up * up
   return out
@@ -96,7 +104,7 @@ export const DISH_BACK = { up: 0.25, down: 0.6 }
  * laid; the dish set back on it where it stood (DISH_BACK); the clean pair set on its rest (that and the paper went down while the cloth was
  * still going over the place)
  */
-export const CLEAR_BEAT = { reach: 0.3, lift: 0.35, set: 0.25, dish: DISH_OFF.off + CRUMPLE_S + BALL_UP_S, cloth: 0.62, wipe: 1.1, paper: 0.7, back: 0.8, lay: 0.6 }
+export const CLEAR_BEAT = { reach: 0.3, lift: 0.35, set: 0.25, dish: DISH_OFF.off + CRUMPLE_S + BALL_UP_S, cloth: 0.62, wipe: 1.06, paper: 1.04, back: 0.76, lay: 0.6 }
 export type ClearStep = keyof typeof CLEAR_BEAT
 const CLEAR_STEPS = Object.keys(CLEAR_BEAT) as ClearStep[]
 /** when a step of it begins */
@@ -108,7 +116,7 @@ export function clearStart(step: ClearStep): number {
 /** (item 1421) when the used paper begins to crumple up (its dish down before them, the hand that took it back), and when its ball's set on the
  * plates on the tray */
 export const CRUMPLE_AT = clearStart('dish') + DISH_OFF.off, BALL_UP_AT = CRUMPLE_AT + CRUMPLE_S
-const DISH_AT = clearStart('dish'), CLOTH_AT = clearStart('cloth'), BACK_AT = clearStart('back'), LAY_AT = clearStart('lay')
+const DISH_AT = clearStart('dish'), CLOTH_AT = clearStart('cloth'), PAPER_AT = clearStart('paper'), BACK_AT = clearStart('back'), LAY_AT = clearStart('lay')
 /** (item 1421) how far a place's soy dish is from its place (0) to down on the bar before them (1), `t` into it all: taken off as DISH_OFF has it,
  * set back as DISH_BACK has it (to be eased) */
 export function dishAway(t: number) {
@@ -121,10 +129,13 @@ export function dishAway(t: number) {
  * `paper` changed (its paper new, not eaten off since it was laid), the crumpling and its ball too, on to the cloth. (Item 1608) Only `lift`ing
  * what they took up onto the tray (clearWay), done once it's down on it: all the rest of it gone by. (Item 1842) Closing up (`strip`: `dish`, anything of the place's own to take up), done once
  * the paper's ball is on it */
-export function clearSkip(t: number, dish: boolean, paper: boolean, way: ClearWay = 'full') {
+export function clearSkip(t: number, dish: boolean, paper: boolean, way: ClearWay = 'full', mat = true) {
   if (way === 'lift') return t >= DISH_AT ? CLEAR_LEN : t
   if (way === 'strip' && t >= (paper ? CLOTH_AT : dish ? CRUMPLE_AT : DISH_AT)) return CLEAR_LEN
-  if (dish) return t
+  // (item 1957: no new paper to lay, the shop out of them (`mat`): the cloth tucked in and on to what's next)
+  if (!mat && t >= PAPER_AT + CLEAR_BEAT.paper * CLOTH_IN && t < BACK_AT) return dish ? BACK_AT : LAY_AT
+  // (nor a used one there, the place having gone without: the dish out of the new one's way, and on to the cloth)
+  if (dish) return !paper && t >= CRUMPLE_AT && t < CLOTH_AT ? CLOTH_AT : t
   if (t >= DISH_AT && t < (paper ? CRUMPLE_AT : CLOTH_AT)) return paper ? CRUMPLE_AT : CLOTH_AT
   if (t >= BACK_AT && t < LAY_AT) return LAY_AT
   return t
@@ -160,10 +171,12 @@ export const STRIP = { restUp: 0.8, restIn: 1.1, ballsUp: 1.35, ballsDown: 1.62 
 export const paperOff = (t: number, way: ClearWay) => (way === 'lift' ? 0 : clamp01((t - CRUMPLE_AT) / CRUMPLE_S))
 /** the cloth's step: their right hand at it at their waist by then, out on the place with it at the end */
 export const CLOTH_OUT = 0.48
-/** the paper's step: the cloth tucked in at their waist by the first of it, the new paper down on the place by the third (from the second: the other hand
- * has it there, this one back to it), the hands then drawn back off it; the pair's: the hand at it on the tray by the first of it, it on its rest by the
+/** the paper's step: the cloth tucked in at their waist by the first of it, the new paper let down on the place from the second to the third (the other hand
+ * has it there, this one back to it), smoothed out then (placemat's LAY_MAT) and the hands drawn back off it; the pair's: the hand at it on the tray by the first of it, it on its rest by the
  * second, the hand back at the tray after */
-export const CLOTH_IN = 0.43, PAPER_FROM = 0.48, PAPER_BY = 0.93, PAIR_FROM = 0.2, PAIR_BY = 0.72
+export const CLOTH_IN = 0.29, PAPER_FROM = LAY_MAT.down[0], PAPER_BY = LAY_MAT.down[1], PAIR_FROM = 0.2, PAIR_BY = 0.72
+/** (item 1957) when the left hand's at the apron's pocket for the new one, the right still wiping */
+export const MAT_AT = clearStart('paper') - MAT_OUT.s * (1 - MAT_OUT.at)
 /** whether the cloth's in their hand, `t` into it all: from its being taken at their waist till it's tucked in there again */
 export const clothInHand = (t: number) => clearAt(t, 'cloth') >= CLOTH_OUT && clearAt(t, 'paper') < CLOTH_IN
 /** how far the new paper's down on the place, `t` into it all: 0 not begun */

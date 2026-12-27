@@ -215,7 +215,7 @@ export const WIPE_IN = 0.39
  * place, it read as going in and out) */
 export const PAPER_LEAN = 0.2, LEAN_FROM = 0.75, LEAN_FULL = 1.5
 /** a folded paper's thickness in the stack, and how high one's lifted off its place taken up (or carried over it to be laid); in from its
- * near edge where it's held (the paper's own units, barTableware's SHIKI_W and SHIKI_D) */
+ * near edge where it's held (the paper's own units, placemats' SHIKI_W and SHIKI_D) */
 export const STACK_EACH = 0.0025, PAPER_LIFT = 0.05, PAPER_GRIP_IN = 0.03
 /** the cloth's middle under the middle of the hand that holds it (the bar's units): under the palm, the hand pressed most of a centimetre into it as it
  * wipes (item 1406: 1.8 cm, and it was inside the hand, the hand through it into the bar's top) */

@@ -83,14 +83,15 @@ feature('客人會用吧台上共用的醬油與七味', () => {
     })
   })
 
-  scenario('兩位客人共用一座，都伸手拿得到', ({ then, and }) => {
-    then('同一座的兩個座位記同一瓶，隔壁一對用另一座', () => {
+  scenario('每兩位客人中間一座，都伸手拿得到', ({ then, and }) => {
+    // (item 1965: one in every gap, five places to a counter)
+    then('每個座位用自己左手邊那一座，最後一個座位跟旁邊那位共用', () => {
       let first = 0
-      for (const c of GRILL_COUNTERS) { for (let n = 0; n < c.seats; n++) expect(shelfOf(first + n)).toBe(first + 2 * Math.floor(n / 2)); first += c.seats }
+      for (const c of GRILL_COUNTERS) { for (let n = 0; n < c.seats; n++) expect(shelfOf(first + n)).toBe(first + Math.min(n, c.seats - 2)); first += c.seats }
     })
     and('從座位中間到瓶子不超過 75 公分', () => {
       for (const c of GRILL_COUNTERS) sharedAlong(c).forEach((x, j) => {
-        for (const n of [2 * j, 2 * j + 1]) if (n < c.seats) for (const at of Object.values(COND_AT)) {
+        for (const n of [j, j + 1]) for (const at of Object.values(COND_AT)) {
           const d = new THREE.Vector2(x + at[0] - seatAlong(c, n), PLACE.rack + at[2] - PLACE.chop).length()
           expect(d, `${j} ${n}`).toBeLessThan(0.75)
         }
