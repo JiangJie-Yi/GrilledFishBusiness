@@ -74,8 +74,8 @@ import { netFree } from '@/game/kitchen/netSpots'
 import { boardColumn, boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { fetchSays, ordersForCook } from '@/game/kitchen/kitchenCrew'
 import { entryPull, mainPull, pickOrders, takesAt, tooDear } from '@/game/kitchen/orderPick'
-import { occasionOf, TREAT_IDS, treatIn, treatPull, treatsOf } from '@/game/guests/purse'
-import { treatServed } from './guestbar/treatServed'
+import { occasionOf, TREAT_IDS, treatIn, treatPull, TREATS, treatsOf } from '@/game/guests/purse'
+import { sayRare, treatServed } from './guestbar/treatServed'
 import { pullOf as foodPull } from '@/data/appeal'
 import { CALLED_IN_MS, WALK_SEND_MS, type TicketKind, type TicketLine } from '@/game/kitchen/orderTickets'
 import { addWares, leftBehind, noWares, wareCount } from '@/game/service/ware'
@@ -2392,7 +2392,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const takeoutClock = useRef(0)
   if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __roastGuests: guests, __okawari: OKAWARI_DEV, __takeoutNext: TAKEOUT_NEXT_DEV, __seatedNext: SEATED_NEXT_DEV })
   SAY_SEATED.say = (id, text) => {
-    onSay?.('guest', text, id)
+    // (item 2024: what one who's come for the lobster or the kinki has to say as they order it (data/treatLines' TREAT_ORDER), before the shop's other talk)
+    if (TREATS.by.has(id) && SAY_SEATED.echo.has(id)) sayRare(id, text)
+    else onSay?.('guest', text, id)
     // (item 1526: their order said back once they've said it all, a beat after (game/world/speechPace's echoAfter); their verdict, answered)
     const after = echoAfter(text, guestPace(id), guestBreath(id)), said = SAY_SEATED.echo.get(id), stars = SAY_SEATED.praise.get(id), more = SAY_SEATED.more.get(id)
     if (said !== undefined) {

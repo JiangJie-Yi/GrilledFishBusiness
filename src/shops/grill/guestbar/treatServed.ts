@@ -17,8 +17,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 
 // (their bubbles' own numbers: apart from the shop's talk (app/core/chat's, from 1 up) and the phone calls' (GuestCalls, from -1 down))
 let key = -1_000_000
-/** up over them till it's read, before anyone else's */
-function say(id: number, text: string) {
+/** a customer's line seldom said, up over them till it's read, before anyone else's (their order of one, too: Roasting's SAY_SEATED.say) */
+export function sayRare(id: number, text: string) {
   const k = key--, ms = holdFor(text, 4500, guestPace(id), guestBreath(id))
   sayOver(id, { key: k, text, ms, rare: true })
   window.setTimeout(() => unsayOver(id, k), ms)
@@ -29,7 +29,7 @@ export function treatServed(o: { dish: string; name: string; guest: number; seat
   const place = (id: number, seat: number) => { const s = GRILL_SEATS[seat]?.stool; return s ? [{ id, x: s.x, z: s.z }] : [] }, [mine] = place(o.guest, o.seat)
   const looks = mine ? whoLooks(mine, o.guest, o.near.flatMap((g) => place(g.id, g.seat))).filter((l) => o.here(l.id)) : [], { x, y, z } = o.at, said: [number, string][] = []
   if (import.meta.env?.DEV) { TREAT_SEEN_BY.push({ dish: o.dish, guest: o.guest, by: looks.map((l) => l.id), at: performance.now(), said }); if (TREAT_SEEN_BY.length > 20) TREAT_SEEN_BY.shift() }
-  const tell = (id: number, text: string) => { said.push([id, text]); say(id, text) }
+  const tell = (id: number, text: string) => { said.push([id, text]); sayRare(id, text) }
   for (const l of looks) window.setTimeout(() => { if (o.here(l.id)) GAZE.set(l.id, { x, y, z, until: performance.now() + LOOK_FOR }) }, l.after)
   window.setTimeout(() => { if (o.here(o.guest)) tell(o.guest, sayNow(TREAT_SERVED[o.lang])) }, SERVED_SAYS)
   window.setTimeout(() => {
