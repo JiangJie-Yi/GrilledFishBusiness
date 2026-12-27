@@ -829,8 +829,9 @@ function folkMaterial(outfit: THREE.Texture | null, face: THREE.Texture | null, 
     before.call(m, sh, r)
     Object.assign(sh.uniforms, u)
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${WET_FN}uniform sampler2D faceMap;\nuniform vec3 glossTint;\nuniform vec3 clothFeel;\nuniform vec3 clothOn;\nuniform vec2 faceOffset;\nuniform sampler2D knitMap;\nuniform vec2 knitRepeat;\nuniform sampler2D screenMap;\nuniform vec3 phoneGlow;\nuniform vec3 phoneFrom;\n${PHONE_UNIFORMS}${PHONE_SCREEN.replaceAll('PHONE_PIC', 'screenMap')}uniform vec3 caseTint;\nuniform sampler2D printMap;\nuniform vec2 coverOffset;\nuniform sampler2D hairMap;\nuniform sampler2D capMap;`)
-      // (item 1946: the weaves after the clothes' own place on their picture is declared (vMapUv: three's uv_pars_fragment, further on than common))
-      .replace('#include <uv_pars_fragment>', `#include <uv_pars_fragment>\n#ifdef USE_MAP\n${WEAVE_FN}#endif`)
+      // (item 1946: the weaves after the clothes' own place on their picture is declared (vMapUv: three's uv_pars_fragment, further on than common); item 1951: and where that is on a
+      // sleeve drawn out (rigidSkin's DRAWN))
+      .replace('#include <map_pars_fragment>', `#ifdef USE_MAP\n${WEAVE_FN}#endif\n#include <map_pars_fragment>`)
       // (item 1251: the phone's screen (its paint 4) from the apps' picture; its case (5) their colour)
       // (item 1332: what they read (6) from its print, a book's cover (7) slid to theirs; the word cards' backs their colour, as the case)
       .replace('#include <map_fragment>', `#ifdef USE_MAP
@@ -1539,7 +1540,7 @@ function template(scene: THREE.Group, hair: string, acc: string[], inCase: boole
     const down = arm ? downArm(arm) : null
     const trim = arm && src.name === 'FolkRibRed'
     ;(pieceOf(n)?.end === 'HandR' ? round : pieces).push({ geo, bone: FOLK_BONES.indexOf(trim ? (arm < 0 ? 'trimL' : 'trimR') : part), inked: !UNINKED.test(src.name) && !UNINKED.test(named) && !plainPiece(n, src.name), pic, tint, shadowless: part === 'head',
-      flat: FLAT.test(src.name), sleeve: !!arm || (pic === PIC.outfit && n !== 'FolkBody'), ...(trim ? {} : arm ? { blend: { bone: FOLK_BONES.indexOf('body'), w: sleeveShare(arm) },
+      flat: FLAT.test(src.name), sleeve: !!arm || (pic === PIC.outfit && n !== 'FolkBody'), ...(trim ? {} : arm ? { arm: plainArm || n.startsWith('Folk_acc_yukata') ? arm : 0, blend: { bone: FOLK_BONES.indexOf('body'), w: sleeveShare(arm) },
         cuff: { bone: FOLK_BONES.indexOf(`${part as 'armL' | 'armR'}Cuff`), w: plainArm && !wide ? sleeveCuff(geo.attributes.position, arm) : (x: number, y: number, z: number) => (down!(x, y, z) > WIDE_CUFF ? 1 : 0) } }
       : n === 'Folk_hair_hime' ? { cuff: { bone: FOLK_BONES.indexOf('tail'), w: (_x: number, y: number, z: number) => (y < TAIL_FROM && z < -0.2 ? 1 : 0) } } : {}) })
   })

@@ -176,6 +176,12 @@ export function sleeveCuff(pos: THREE.BufferAttribute | THREE.InterleavedBufferA
   return (x: number, y: number, z: number) => (mine.has(key(x, y, z)) ? 1 : 0)
 }
 
+/**
+ * (item 1951: a hand out to a phone, everyone's sleeves drawn out to it: a plaid's checks three times as long as they're wide, the grain of a log) Where on its picture the cloth `d` down
+ * a sleeve is, however long that's drawn out: its own length of it over and over, to and fro, so its checks stay their own size (rigidSkin has the figures' program do the same)
+ */
+export const clothAt = (d: number) => (d <= SLEEVE_ARM.len ? d : SLEEVE_ARM.len * Math.abs((((d - SLEEVE_ARM.len) / SLEEVE_ARM.len) % 2) - 1))
+
 export function sleeveShare(side: number, unit = 1) {
   const { T, a } = armOf(side)
   return (x: number, y: number, z: number) => capShare(((x - T[0]) * a[0] + (y - T[1]) * a[1] + (z - T[2]) * a[2]) / unit)

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { SKIN_NORMAL } from '@/scene/people/rigidSkin'
-import { addSleeves, armOf, reachArm, SLEEVE_ARM } from '@/scene/people/sleeves'
+import { addSleeves, armOf, clothAt, reachArm, SLEEVE_ARM } from '@/scene/people/sleeves'
 
 /** the figures' body round (boss.py's and folk.py's PROFILE, its heights x 1.24), as scene/people/sleeves' bodyRound gives it */
 const BODY = [0, 0, 0.0099, 0.08, 0.0372, 0.155, 0.0868, 0.21, 0.2108, 0.2546, 0.2976, 0.262, 0.4836, 0.225, 0.5456, 0.19, 0.5828, 0.14]
@@ -88,5 +88,16 @@ feature('袖子抽長到手腕的時候，明暗不變淡（第 1951 項）', ()
       expect(Math.abs(moved(normal).normalize().dot(to))).toBeGreaterThan(0.4)
     })
     and('畫人物的程式用的就是這個算法', () => { expect(SKIN_NORMAL).toContain('cross( skinMatrix[ 1 ].xyz, skinMatrix[ 2 ].xyz )'); expect(SKIN_NORMAL).not.toContain('vec4( objectNormal, 0.0 )') })
+  })
+
+  scenario('格子襯衫的袖子抽長，格子還是原來的大小，不會拉成長條', ({ given, when, then, and }) => {
+    given('袖子平常的長度', (w) => { w.len = SLEEVE_ARM.len })
+    when('抽到三倍半長，一公釐一公釐往下量布在圖上的位置', (w) => { w.at = Array.from({ length: Math.round((w.len as number) * 3.5 * 1000) }, (_, i) => clothAt(i / 1000)) })
+    then('每往下一公釐，圖上也剛好走一公釐（來回重複，折返的那一格除外）', (w) => {
+      const at = w.at as number[], steps = at.slice(1).map((v, i) => Math.abs(v - at[i]))
+      expect(steps.filter((d) => Math.abs(d - 0.001) > 1e-6).length).toBeLessThanOrEqual(3)
+    })
+    and('一直用袖子自己那一段布，不會跑到腰帶或裙子的圖上', (w) => { for (const v of w.at as number[]) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual((w.len as number) + 1e-9) } })
+    and('沒有抽長的那一段跟以前一樣', () => { for (const d of [-0.02, 0, 0.05, 0.115]) expect(clothAt(d)).toBe(d) })
   })
 })

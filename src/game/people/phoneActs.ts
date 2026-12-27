@@ -100,8 +100,9 @@ const swipes = (len: number) => Math.max(1, Math.round((len - OVER_S) / SWIPE_S)
 export const BOARD = { x: 0.9256, top: 0.5714, foot: -0.3175, gems: 7 } as const
 const MOVE_S = 1.2, MOVE = { on: 0.28, off: 0.48, met: 0.5, down: 0.9 } as const
 const moves = (len: number) => Math.max(1, Math.round((len - OVER_S) / MOVE_S))
-/** the column of move `n`'s gem: over the board and back over it, one after another (phoneScreen reckons by the same which columns have come down, and how often) */
-export const moveColumn = (n: number) => (n * 3) % BOARD.gems
+/** the column of move `n`'s gem, the middle one of the three that go (never the board's edge: one of the three was off it): over the board and back over it, one after another (phoneScreen
+ * reckons by the same which columns have come down, and how often) */
+export const moveColumn = (n: number) => 1 + ((n * 3) % (BOARD.gems - 2))
 /** where a gem's middle is on the glass, `col` across and `row` down */
 export const gemAt = (col: number, row: number) => ({ x: BOARD.x * ((2 * col + 1) / BOARD.gems - 1), y: BOARD.top + ((BOARD.foot - BOARD.top) * (row + 0.5)) / BOARD.gems })
 export const SWIPE = { drag: 0.425, glide: 0.3 } as const

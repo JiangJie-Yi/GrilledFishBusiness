@@ -129,6 +129,11 @@ feature('手指動了，螢幕也跟著動（第 1951 項「要有點回饋感�
       }
       expect(n).toBeGreaterThan(300)
     })
+    and('一起消掉的三顆都在棋盤上，不會有一顆在棋盤外；每一排都輪得到', () => {
+      const hit = new Set<number>()
+      for (let n = 0; n < 20; n++) for (const c of [-1, 0, 1]) { const at = moveColumn(n) + c; expect(at).toBeGreaterThanOrEqual(0); expect(at).toBeLessThan(BOARD.gems); hit.add(at) }
+      expect(hit.size).toBe(BOARD.gems)
+    })
     and('手指還在玻璃上的時候什麼都不掉；放開以後才掉，一次一格', (w) => {
       let fell = 0
       for (const f of w.all as ReturnType<typeof seen>[]) for (let i = 1; i < f.length; i++) {

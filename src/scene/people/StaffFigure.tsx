@@ -717,6 +717,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
     bones[BONES.indexOf('armLCuff')] = arms[0].children[0]
     bones[BONES.indexOf('armRCuff')] = arms[1].children[0]
     for (const p of pieces) for (const [n, s] of [['armL', -1], ['armR', 1]] as const) if (p.bone === BONES.indexOf(n)) {
+      p.arm = s
       p.blend = { bone: wb, w: sleeveShare(s) }
       p.cuff = { bone: BONES.indexOf(`${n}Cuff`), w: sleeveCuff(p.geo.attributes.position, s) }
     }

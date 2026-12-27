@@ -143,8 +143,8 @@ vec3 phPage(vec2 p) {
     else if (b.x > 0.0 && b.x < ${f(GEM * GEMS)} && b.y > 0.0 && b.y < ${f(GEM * GEMS)}) {
       // (a move of theirs at a time (phoneActs' moveColumn): the three it brings together white, and gone; what was over them down a place, with a little bounce. Each column's
       // as far down as moves have met in it)
-      float n = floor(b.x / ${f(GEM)}), i = floor(gone + 0.001), k = gone - i, d = clamp((k - 0.35) / 0.65, 0.0, 1.0), here = step(abs(n - mod(3.0 * i, ${f(GEMS)})), 1.5), fell = here * d * d * (1.0 + 0.6 * (1.0 - d));
-      for (int j = 0; j < ${GEMS}; j++) fell += step(abs(n - mod(3.0 * float(j), ${f(GEMS)})), 1.5) * (floor(i / ${f(GEMS)}) + step(float(j) + 0.5, mod(i, ${f(GEMS)})));
+      float n = floor(b.x / ${f(GEM)}), i = floor(gone + 0.001), k = gone - i, d = clamp((k - 0.35) / 0.65, 0.0, 1.0), here = step(abs(n - 1.0 - mod(3.0 * i, ${f(GEMS - 2)})), 1.5), fell = here * d * d * (1.0 + 0.6 * (1.0 - d));
+      for (int j = 0; j < ${GEMS - 2}; j++) fell += step(abs(n - 1.0 - mod(3.0 * float(j), ${f(GEMS - 2)})), 1.5) * (floor(i / ${f(GEMS - 2)}) + step(float(j) + 0.5, mod(i, ${f(GEMS - 2)})));
       c = ${part('gameBoard', 'b.x', `mod(b.y - ${f(GEM)} * fell, ${f(GEM * GEMS)})`)};
       c = mix(c, vec3(1.0, 0.97, 0.85), 0.9 * here * step(abs(b.y - ${f(GEM)} * (phoneA.z + 0.5)), ${f(GEM / 2)}) * smoothstep(0.0, 0.1, k) * (1.0 - smoothstep(0.25, 0.4, k)));
     } else {
