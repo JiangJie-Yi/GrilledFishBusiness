@@ -53,7 +53,7 @@ function pull(q: PoseIn, h: At) {
 function slide(q: PoseIn, h: At) {
   const { t, s } = q, k = bump(t, 0.05, 0.5, s - 0.45, s - 0.05), go = seg(t, 0.55, s - 0.5), dx = mix(-0.09, 0.07, go)
   lean(h, k)
-  out(O.l, -1, k, h.x + dx - 0.08, h.y, h.z, -1); out(O.r, 1, k, h.x + dx + 0.07, h.y - 0.02, h.z, -1)
+  out(O.l, -1, k, h.x + dx - 0.08, h.y, h.z - 0.02, -1); out(O.r, 1, k, h.x + dx + 0.07, h.y - 0.02, h.z - 0.02, -1)
   O.a.bend += 0.14 * k; O.a.sway = -0.14 * k * (go - 0.4); O.a.twist = 0.3 * k * (go - 0.4); O.a.squash += 0.03 * bump(t, 0.5, 0.62, 0.7, 0.9)
   O.face = go > 0 && go < 1 ? 'focused' : null
 }
@@ -140,11 +140,11 @@ function drum(q: PoseIn, h: At) {
   carry(q.hold, 0)
   if (q.pose === 'gather') {
     // (along the bar, one after another over their arm)
-    const g = bump(t, 0.05, 0.45, s - 0.5, s - 0.05), x = mix(-0.13, 0.13, seg(t, 0.4, s - 0.5))
+    const g = bump(t, 0.05, 0.45, s - 0.5, s - 0.05), x = mix(-0.1, 0.1, seg(t, 0.4, s - 0.5))
     lean(h, g)
-    to(O.l, g, x - 0.05, h.y + 0.06, h.z - 0.02, -0.8); if (!O.l.k) out(O.l, -1, g, x - 0.05, h.y + 0.06, h.z - 0.02)
-    out(O.r, 1, g, x + 0.06, h.y + 0.05, h.z - 0.03)
-    O.l.arm = O.r.arm = 0.8 * g; O.a.twist = 1.6 * x * g; O.a.hn = -0.06 * g
+    to(O.l, g, x - 0.07, h.y + 0.04, h.z - 0.02, -0.8); if (!O.l.k) out(O.l, -1, g, x - 0.07, h.y + 0.04, h.z - 0.02)
+    out(O.r, 1, g, x + 0.07, h.y + 0.03, h.z - 0.03)
+    O.l.arm = O.r.arm = 0.8 * g; O.a.twist = 2.6 * x * g; O.a.hn = -0.06 * g
     return
   }
   lean(h, k)
