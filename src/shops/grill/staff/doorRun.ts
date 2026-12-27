@@ -8,7 +8,7 @@ import type { Motion } from '@/game/staff/acting'
 import type { CrewMotionId } from '@/game/staff/crewMotions'
 import type { Said } from '@/game/staff/crewActs'
 import { keep } from '@/game/system/hotKeep'
-import { DOORS, doorFor, edgeAlong, gripsOf, handFor, handOn, leafHeld, leafLet, leafRolls, leafShown, letGo, newDoes, newLeaf, newPass, newSees, othersAt, passStep, roundTo, SIDE_V, sidle, standFor,
+import { DOORS, doorFor, edgeAlong, gripsOf, handFor, handOn, leafHeld, leafLet, leafRolls, leafShown, letGo, newDoes, newLeaf, newPass, newSees, othersAt, passStep, roundTo, SHOULDERED, SIDE_V, sidle, standFor,
   type AtDoor, type DoorId, type Hands, type Leaf, type PassDoes, type PassSees } from '@/game/world/doorHands'
 import { hookStep } from '@/scene/kit/sceneHook'
 import { GAME_SPEED, tick } from '@/scene/kit/speed'
@@ -388,9 +388,9 @@ export function doorOnWay(was: DoorWalk | null | undefined, doors: readonly Door
   leaveDoor(was)
   return null
 }
-/** one with both hands full: how far side on to it (radians) and how far from its face they are (the middle of them, their weight on their feet), a shoulder to it; and to shut it, in through it,
- * their elbow back at its edge: how far round, how far from it, how far out their elbow is from the middle of them, the furthest they go along with it (the figures' measure) */
-const SHOULDERED = { round: 1.15, from: 0.245 }, ELBOW = { round: 0.8, from: 0.2, out: 0.3, room: 0.19 }
+/** one with both hands full, in through it, their elbow back at its edge to shut it: how far round (radians), how far from its face the middle of them is (their weight on their feet), how far out
+ * their elbow is from that, the furthest they go along with it (the figures' measure) */
+const ELBOW = { round: 0.8, from: 0.2, out: 0.3, room: 0.19 }
 /** where along the wall they are with their elbow at its edge, `k` of its way open */
 const elbowed = (door: DoorId, k: number, c: number) => {
   const d = DOORS[door], at = edgeAlong(d) + d.opens * (d.run * k - ELBOW.out * c)

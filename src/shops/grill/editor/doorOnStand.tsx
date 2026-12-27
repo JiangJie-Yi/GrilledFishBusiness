@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { DOORS, gripAt, gripsOf, handFor, handOn, leafAlone, roundTo, standFor, type DoorId } from '@/game/world/doorHands'
+import { DOORS, gripAt, gripsOf, handFor, handOn, leafAlone, roundTo, SHOULDERED, standFor, type DoorId } from '@/game/world/doorHands'
 import { SHOVE, shoved, shovedAt } from '@/game/staff/gateShove'
 import { GATE_LEAF, leafAt } from '@/game/staff/gateSwing'
 import { pinHand, type Pin } from '@/scene/people/pinnedHand'
@@ -19,8 +19,6 @@ import type { Rig } from './motionRigs'
 
 /** how tall a grown-up is, in a door's measure and in their own figure's (the owner's a little less): how big the door is to them */
 const TALL = { door: 1.07, crew: 0.97, boss: 0.95 }
-/** shoved open with a shoulder: how far side on they are to it and how much nearer (staff/doorRun's SHOULDERED) */
-const SHOVED = { round: 1.15, near: 0.1 }
 /** the stage turned for it: seen from behind them, on the side of the hand that does it; the camera this much further back, aimed this much higher and up over that */
 const TURNED = Math.PI - 0.82, BACK = 1.5, AIMED = 0.16, OVER = 0.75
 /** back to where it began for another go, this long before that (of the rest after it) */
@@ -137,13 +135,13 @@ function TheDoor({ door: which, does, shove, boss, figure, feet, turn, home }: O
     // (their hand where it's on it, or was as they let it go)
     const on = t <= grips.off ? alone : leafAlone(m, grips.off - 1e-6, does), side = handFor(d, false, does)
     handOn(d, false, on, HAND, does)
-    const slide = shove ? 0 : standFor(d, false, does, HAND.along, side), near = shove ? SHOVED.near * now.grip : 0
+    const slide = shove ? 0 : standFor(d, false, does, HAND.along, side), near = shove ? (d.stop.out - d.pull.out - SHOULDERED.from) * now.grip : 0
     r.position.set(0, 0, d.stop.out * u)
     // (along the wall is off to their right as they face it)
     const s0 = shove ? 0 : (handOn(d, false, start, BEGAN, does), standFor(d, false, does, BEGAN.along, side))
     const stood = slide + (s0 - slide) * again
     f.position.set(-stood * u, 0, near * u)
-    f.rotation.y = shove ? -d.opens * SHOVED.round * now.grip : -roundTo(false, side, true, HAND.along, stood) * now.grip
+    f.rotation.y = shove ? -d.opens * SHOULDERED.round * now.grip : -roundTo(false, side, true, HAND.along, stood) * now.grip
     if (shove || now.grip <= 0) return
     const off = m.touch
     r.updateWorldMatrix(true, false)

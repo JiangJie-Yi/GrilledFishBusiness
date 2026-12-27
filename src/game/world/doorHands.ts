@@ -365,6 +365,8 @@ export function standFor(d: DoorSpec, within: boolean, does: 'open' | 'shut', al
   const at = (along - hand * right * SHOULDER * (far ? Math.cos(ACROSS) : 1)) * way
   return way * Math.max(-room, Math.min(most, at))
 }
+/** one with both hands full, a shoulder to it: how far side on to it (radians), and how far from its face the middle of them is (their weight on their feet, their head leant off it) */
+export const SHOULDERED = { round: 1.15, from: 0.245 }
 /** the shadow on the paper of a shut door of someone behind it, the lamp behind them: how far behind it (the figures' measure) it first shows, and is at its darkest; how much bigger than themselves it is as
  * it first shows */
 export const SHADE = { from: 1.8, full: 0.45, big: 0.4 }
