@@ -9,7 +9,7 @@ export type CrewMotionId =
   | 'chop' | 'straighten' | 'gather' | 'press' | 'stir' | 'toss' | 'grate' | 'shape' | 'scoop' | 'pour' | 'splash' | 'drain' | 'heave'
   | 'serve' | 'clear' | 'wipe' | 'wash' | 'till'
   | 'carry' | 'sweep' | 'mop' | 'change' | 'fromHigh' | 'fromLow' | 'setDown' | 'bow' | 'wave' | 'climb' | 'descend' | 'call' | 'swipe' | 'feed'
-  | 'slideOpen' | 'slideShut' | 'shoveDoor' | 'openLid'
+  | 'slideOpen' | 'slideShut' | 'shoveDoor' | 'pushDoor' | 'openLid'
   | 'sweat' | 'neck' | 'clack' | 'swap' | 'peer' | 'nodTo' | 'reachUp'
 /** a motion's names, and whose it is: by the fire, at the board and the kitchen's counter, about the floor, at a door or a lid, anyone's, one of the small things between jobs */
 export type MotionName = { id: CrewMotionId; at: 'fire' | 'kitchen' | 'floor' | 'door' | 'any' | 'break'; zh: string; ja: string; en: string }
@@ -55,6 +55,7 @@ export const CREW_MOTION_NAMES: readonly MotionName[] = [
   { id: 'slideOpen', at: 'door', zh: '開拉門', ja: '引き戸を開ける', en: 'Slide a door open' },
   { id: 'slideShut', at: 'door', zh: '關拉門', ja: '引き戸を閉める', en: 'Slide a door shut' },
   { id: 'shoveDoor', at: 'door', zh: '頂門', ja: '肩で開ける', en: 'Shoulder a door' },
+  { id: 'pushDoor', at: 'door', zh: '推門', ja: '押し戸を開ける', en: 'Push a door' },
   { id: 'openLid', at: 'door', zh: '開櫃門', ja: '扉を開ける', en: 'Open a cupboard' },
   { id: 'stand', at: 'any', zh: '站著', ja: '立つ', en: 'Stand' },
   { id: 'sit', at: 'floor', zh: '坐著', ja: '座る', en: 'Sit' },
@@ -77,7 +78,7 @@ export const CREW_MOTION_NAMES: readonly MotionName[] = [
 ]
 
 /** (item 2026) those that take as long as they're made to (their `s`): the rest go with the job they're part of, as long as that takes */
-export const OWN_LENGTH: ReadonlySet<CrewMotionId> = new Set(['slideOpen', 'slideShut', 'shoveDoor', 'stand', 'sit', 'watch', 'rush', 'wipe', 'call', 'swipe', 'feed', 'sweat', 'neck', 'swap', 'clack', 'peer', 'nodTo', 'reachUp'])
+export const OWN_LENGTH: ReadonlySet<CrewMotionId> = new Set(['slideOpen', 'slideShut', 'shoveDoor', 'pushDoor', 'stand', 'sit', 'watch', 'rush', 'wipe', 'call', 'swipe', 'feed', 'sweat', 'neck', 'swap', 'clack', 'peer', 'nodTo', 'reachUp'])
 /** (item 2026) those done from the waist up: the rest of them stays as it is under their hands (on a seat, on a stair, at the broom, down at the floor: crewActs' `rooted`). The editor has only
  * the joints that show */
 export const FROM_WAIST: ReadonlySet<CrewMotionId> = new Set(['sit', 'till', 'change', 'sweep', 'mop', 'climb', 'descend', 'setDown'])
@@ -107,6 +108,12 @@ export const CREW_MOTIONS: Record<CrewMotionId, Motion> = {
     nod: [{ t: 0, v: 0 }, { t: 0.24, v: -0.03 }, { t: 0.35, v: 0.03 }, { t: 0.62, v: 0.13 }, { t: 0.86, v: 0.01 }, { t: 1, v: 0 }], squash: [{ t: 0, v: 0 }, { t: 0.2, v: -0.01 }, { t: 0.35, v: 0.09 }, { t: 0.62, v: -0.02 }, { t: 0.86, v: 0.02 }, { t: 1, v: 0 }],
     sway: [{ t: 0, v: 0 }, { t: 0.26, v: 0.1 }, { t: 0.36, v: 0.14 }, { t: 0.64, v: 0.12 }, { t: 0.88, v: -0.01 }, { t: 1, v: 0 }], up: [{ t: 0, v: 0 }, { t: 0.42, v: 0.012 }, { t: 0.5, v: 0 }, { t: 0.58, v: 0.014 }, { t: 0.68, v: 0 }, { t: 1, v: 0 }],
     hn: [{ t: 0, v: 0 }, { t: 0.2, v: 0.06 }, { t: 0.36, v: 0.14 }, { t: 0.66, v: 0.04 }, { t: 1, v: 0 }], ht: [{ t: 0, v: 0 }, { t: 0.18, v: -0.25 }, { t: 0.4, v: -0.18 }, { t: 0.7, v: 0.05 }, { t: 1, v: 0 }], hs: [{ t: 0, v: 0 }, { t: 0.34, v: -0.07 }, { t: 0.66, v: -0.04 }, { t: 1, v: 0 }] } },
+  // (a swing door as they walk up to it (the bar's gates: game/staff/gateShove): a palm on it (`grip`), a give at the knees, their weight and that shoulder after it; let go of, it swings on, and up again)
+  pushDoor: { s: 0.65, tracks: {
+    grip: [{ t: 0, v: 0 }, { t: 0.2, v: 1 }, { t: 0.48, v: 1 }, { t: 0.72, v: 0 }], door: [{ t: 0.2, v: 0 }, { t: 0.48, v: 0.42, e: 'hit' }],
+    nod: [{ t: 0, v: 0 }, { t: 0.18, v: -0.02 }, { t: 0.42, v: 0.12 }, { t: 0.72, v: 0.02 }, { t: 1, v: 0 }], squash: [{ t: 0, v: 0 }, { t: 0.18, v: 0.05 }, { t: 0.42, v: -0.025 }, { t: 0.72, v: 0.015 }, { t: 1, v: 0 }],
+    sway: [{ t: 0, v: 0 }, { t: 0.2, v: -0.02 }, { t: 0.44, v: 0.05 }, { t: 0.76, v: -0.01 }, { t: 1, v: 0 }], twist: [{ t: 0, v: 0 }, { t: 0.18, v: -0.08 }, { t: 0.44, v: 0.2 }, { t: 0.76, v: 0.02 }, { t: 1, v: 0 }],
+    hn: [{ t: 0, v: 0 }, { t: 0.2, v: 0.08 }, { t: 0.5, v: 0.02 }, { t: 1, v: 0 }], ht: [{ t: 0, v: 0 }, { t: 0.2, v: -0.08 }, { t: 0.5, v: -0.04 }, { t: 1, v: 0 }] } },
   // (weight going from one foot to the other, a breath, a look round now and then: never quite still)
   stand: { s: 5.2, loop: true, tracks: {
     up: [{ t: 0.2, v: 0.004 }, { t: 0.7, v: -0.004 }], squash: [{ t: 0.08, v: -0.01 }, { t: 0.32, v: 0.016 }, { t: 0.58, v: -0.01 }, { t: 0.84, v: 0.016 }], sway: [{ t: 0.06, v: 0.045 }, { t: 0.34, v: 0.05 }, { t: 0.5, v: -0.04 }, { t: 0.88, v: -0.045 }], twist: [{ t: 0.14, v: 0.06 }, { t: 0.36, v: 0.05 }, { t: 0.58, v: -0.06 }, { t: 0.86, v: -0.04 }],

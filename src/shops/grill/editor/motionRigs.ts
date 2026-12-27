@@ -50,7 +50,7 @@ const RIGHT = { hold: 'right', zh: '右手', ja: '右手', en: 'Right hand' } as
 
 const at = (k: MotionName['at']) => CREW_MOTION_NAMES.filter((x) => x.at === k)
 /** (the motions whose hands the shop puts on something) */
-const HANDS_AT: ReadonlySet<string> = new Set<CrewMotionId>(['slideOpen', 'slideShut', 'openLid', 'serve', 'clear', 'change'])
+const HANDS_AT: ReadonlySet<string> = new Set<CrewMotionId>(['slideOpen', 'slideShut', 'pushDoor', 'openLid', 'serve', 'clear', 'change'])
 /** (item 2026: those the shop has both hands in, all the way: on a tray, a broom, a box, a phone) */
 const HANDS_FULL: ReadonlySet<string> = new Set<CrewMotionId>(['carry', 'change', 'sweep', 'mop', 'fromHigh', 'fromLow', 'setDown', 'openLid', 'shoveDoor', 'climb', 'descend', 'call', 'swipe', 'feed'])
 /** (what's moved of them whole; and the customers' whose hands, and whose time, are the shop's: on a stool, a leaf, the chopsticks) */

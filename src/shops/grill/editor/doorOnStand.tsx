@@ -1,13 +1,18 @@
 // (item 2026) A real door on the character viewer's stage for the motions done at one: a toilet's own (dining/wc: its frame, its leaf, the timbers it runs in), stood before the figure as it
 // stands in the shop, opened or shut by the motion being played just as it is there (game/world/doorHands): the leaf wherever the hand has it, let go of to roll the last of its way; their
-// feet and their shoulder after it. Only in the motion editor.
+// feet and their shoulder after it. And one of the bar's swing doors (roasting/barGate's own) for the one they're pushed at. Only in the motion editor.
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { DOORS, gripAt, gripsOf, handFor, handOn, leafAlone, standFor, type DoorId } from '@/game/world/doorHands'
+import { SHOVE, shoved, shovedAt } from '@/game/staff/gateShove'
+import { GATE_LEAF, leafAt } from '@/game/staff/gateSwing'
 import { pinHand, type Pin } from '@/scene/people/pinnedHand'
 import { inkBoxes } from '@/scene/render/inkHull'
+import { BAR_GATES } from '@/shops/grill/bar'
 import { DOOR_LIFT, DOOR_OUT, useWcDoor } from '@/shops/grill/dining/wc'
+import { STAFF_SCALE } from '@/shops/grill/guestbar/fixedSizes'
+import { LeafOf, PostOf } from '@/shops/grill/roasting/barGate'
 import { drawnCentre } from '@/shops/grill/staff/Boss'
 import { PLAY, REST, usePlayed } from './motionPlayer'
 import type { Rig } from './motionRigs'
@@ -25,14 +30,78 @@ const soft = (k: number) => { const x = Math.min(1, Math.max(0, k)); return x * 
 /** which of the motions are done at a door, and which door: the one their right hand does it at */
 const AT: Record<string, { door: Extract<DoorId, 'wcM' | 'wcF'>; does: 'open' | 'shut'; shove?: boolean }> = {
   slideOpen: { door: 'wcM', does: 'open' }, slideShut: { door: 'wcF', does: 'shut' }, shoveDoor: { door: 'wcM', does: 'open', shove: true } }
-export const doneAtDoor = (id: string) => id in AT
+/** (and the one that's done at the bar's swing door) */
+const PUSHED = 'pushDoor'
 
 type Group = React.RefObject<THREE.Group | null>
 /** `figure`: who's on the stand (scaled to it); `feet`: what they stand in, moved with them; `turn`: the turntable; `home`: the stage put back as it was fitted (the viewer's) */
 type OnStand = { boss: boolean; figure: Group; feet: Group; turn: Group; home: React.RefObject<(() => void) | null> }
 export function DoorOnStand({ rig, ...on }: OnStand & { rig: Rig }) {
   const id = usePlayed(rig), at = AT[id]
+  if (id === PUSHED) return <TheGate {...on} />
   return at ? <TheDoor key={id} {...at} {...on} /> : null
+}
+
+/** the stage turned about and stood back from, for them and the door both to be seen (its 回正 too); put back as it was after */
+function useTurned({ feet, turn, home }: Pick<OnStand, 'feet' | 'turn' | 'home'>) {
+  const camera = useThree((s) => s.camera), controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3; update: () => void } | null
+  useEffect(() => {
+    const t = turn.current, f = feet.current, own = home.current
+    if (!t || !controls) return
+    const place = () => {
+      own?.()
+      t.rotation.y = TURNED
+      camera.position.sub(controls.target).multiplyScalar(BACK).add(controls.target)
+      controls.target.y += AIMED
+      camera.position.y += OVER
+      controls.update()
+    }
+    home.current = place
+    place()
+    return () => { home.current = own; own?.(); f?.position.set(0, 0, 0); f?.rotation.set(0, 0, 0) }
+  }, [camera, controls, feet, turn, home])
+}
+
+/** the bar's swing door as it's hung by the drinks' fridges, its tip to their right: how far open it goes (rad); how far short of being at it they are to begin with, and how far in after it they step
+ * (the bar's measure) */
+const GATE = { G: BAR_GATES[1].leaf, open: 1.4, from: 0.16, step: 0.17 }, SWUNG = { ang: 0, vel: 0 }
+function TheGate({ boss, figure, feet, turn, home }: OnStand) {
+  const root = useRef<THREE.Group>(null), leaf = useRef<THREE.Group>(null)
+  const pin = useMemo<Pin>(() => ({ side: -1, at: new THREE.Vector3(), k: 0, palm: null }), [])
+  useTurned({ feet, turn, home })
+  useFrame(() => {
+    const g = figure.current, f = feet.current, r = root.current, l = leaf.current
+    if (!g || !f || !r || !l) return
+    // (as big to them as it is in the shop)
+    const u = g.scale.x / STAFF_SCALE
+    r.scale.setScalar(u)
+    r.position.set((GATE.G / 2) * u, 0, (boss ? SHOVE.belly : SHOVE.hand) * u)
+    const m = PLAY.rig.of(PLAY.id), t = PLAY.t, now = gripAt(m, Math.min(t, 1), HELD), { on, off, v } = gripsOf(m)
+    const again = m.loop || !PLAY.again ? 0 : soft((t - (1 + REST - AGAIN)) / AGAIN)
+    // (in their hand; let go of, on by itself)
+    SWUNG.ang = now.drawn * GATE.open; SWUNG.vel = v * GATE.open
+    if (t > off) shoved(SWUNG, GATE.open, (t - off) * m.s)
+    const ang = SWUNG.ang * (1 - again), [x, z] = leafAt(ang, 1)
+    l.position.set(x, 0, z)
+    l.rotation.y = ang
+    const at = -GATE.from * (1 - soft(t / Math.max(0.01, on))) + GATE.step * soft((t - on) / Math.max(0.01, off - on))
+    f.position.set(0, 0, (at + (-GATE.from - at) * again) * u)
+    // (the owner's belly's at it before his hands are)
+    if (boss || now.grip <= 0) return
+    const touch = m.touch, hand = g.getObjectByName('handL')
+    if (!hand) return
+    l.updateWorldMatrix(true, false)
+    l.localToWorld(pin.at.set(shovedAt(GATE.G / 2, GATE.G) + (touch?.[0] ?? 0), SHOVE.up + (touch?.[1] ?? 0), GATE_LEAF.thick / 2 + SHOVE.palm - (touch?.[2] ?? 0)))
+    pin.k = now.grip
+    g.updateWorldMatrix(true, true)
+    pinHand(hand, pin)
+  })
+  return (
+    <group ref={root} rotation-y={Math.PI} name="door-on-stand">
+      <group ref={leaf}><LeafOf end={1} G={GATE.G} /></group>
+      <PostOf end={1} />
+    </group>
+  )
 }
 
 function TheDoor({ door: which, does, shove, boss, figure, feet, turn, home }: OnStand & (typeof AT)[string]) {
@@ -53,23 +122,7 @@ function TheDoor({ door: which, does, shove, boss, figure, feet, turn, home }: O
   }, [frame, leaf, rail])
   const root = useRef<THREE.Group>(null), slid = useRef<THREE.Group>(null)
   const pin = useMemo<Pin>(() => ({ side: -1, at: new THREE.Vector3(), k: 0, palm: null }), [])
-  const camera = useThree((s) => s.camera), controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3; update: () => void } | null
-  // (turned about and stood back from, for them and the door both to be seen (its 回正 too); put back as it was after)
-  useEffect(() => {
-    const t = turn.current, f = feet.current, own = home.current
-    if (!t || !controls) return
-    const place = () => {
-      own?.()
-      t.rotation.y = TURNED
-      camera.position.sub(controls.target).multiplyScalar(BACK).add(controls.target)
-      controls.target.y += AIMED
-      camera.position.y += OVER
-      controls.update()
-    }
-    home.current = place
-    place()
-    return () => { home.current = own; own?.(); f?.position.set(0, 0, 0); f?.rotation.set(0, 0, 0) }
-  }, [camera, controls, feet, turn, home])
+  useTurned({ feet, turn, home })
   useFrame(() => {
     const g = figure.current, f = feet.current, r = root.current, l = slid.current
     if (!g || !f || !r || !l) return

@@ -38,7 +38,7 @@ feature('編輯器裡列出來的動作（第 2026 項）', () => {
     and('客人的每一個也是', () => { expect(MOTION_IDS.filter((id) => !doneIn(id).length)).toEqual([]) })
     and('店主說的細節動作都在裡面', () => {
       const crew = new Set<string>(CREW_MOTION_NAMES.map((x) => x.id)), guests = new Set<string>(MOTION_IDS)
-      for (const id of ['slideOpen', 'slideShut', 'shoveDoor', 'openLid', 'fromHigh', 'fromLow', 'carry', 'serve', 'clear', 'heave', 'setDown', 'wipe', 'sweep', 'mop', 'wash', 'till', 'change', 'bow', 'wave', 'call', 'swipe',
+      for (const id of ['slideOpen', 'slideShut', 'shoveDoor', 'pushDoor', 'openLid', 'fromHigh', 'fromLow', 'carry', 'serve', 'clear', 'heave', 'setDown', 'wipe', 'sweep', 'mop', 'wash', 'till', 'change', 'bow', 'wave', 'call', 'swipe',
         'fan', 'season', 'turn', 'skewer', 'feed', 'climb', 'descend']) expect(crew.has(id), `店員 ${id}`).toBe(true)
       for (const id of ['slideOpen', 'slideShut', 'shoes', 'sitDown', 'standUp', 'raise', 'gassho', 'bite', 'sip', 'pay', 'fridge']) expect(guests.has(id), `客人 ${id}`).toBe(true)
     })
@@ -47,7 +47,7 @@ feature('編輯器裡列出來的動作（第 2026 項）', () => {
   scenario('用平常會說的話就找得到動作', ({ then, and }) => {
     const staff = (word: string) => CREW_MOTION_NAMES.filter((x) => foundBy(word, x, x.id)).map((x) => x.id)
     then('店主說的每一種都找得到那一個', () => {
-      for (const [word, id] of [['開門', 'slideOpen'], ['關門', 'slideShut'], ['開門', 'shoveDoor'], ['開櫃', 'openLid'], ['墊腳', 'fromHigh'], ['彎腰', 'fromLow'], ['端盤', 'carry'], ['放盤', 'serve'], ['收盤', 'clear'], ['抱箱', 'heave'], ['放箱', 'setDown'], ['擦桌', 'wipe'], ['掃地', 'sweep'],
+      for (const [word, id] of [['開門', 'slideOpen'], ['關門', 'slideShut'], ['開門', 'shoveDoor'], ['開門', 'pushDoor'], ['閘門', 'pushDoor'], ['開櫃', 'openLid'], ['墊腳', 'fromHigh'], ['彎腰', 'fromLow'], ['端盤', 'carry'], ['放盤', 'serve'], ['收盤', 'clear'], ['抱箱', 'heave'], ['放箱', 'setDown'], ['擦桌', 'wipe'], ['掃地', 'sweep'],
         ['洗碗', 'wash'], ['按收銀', 'till'], ['找零', 'change'], ['鞠躬', 'bow'], ['招手', 'wave'], ['接電話', 'call'], ['划手機', 'swipe'], ['搧火', 'fan'], ['撒鹽', 'season'], ['翻面', 'turn'], ['穿串', 'skewer'], ['餵貓', 'feed'], ['樓梯', 'climb'], ['door', 'slideOpen'], ['引き戸', 'slideShut']] as const)
         expect(staff(word), word).toContain(id)
     })

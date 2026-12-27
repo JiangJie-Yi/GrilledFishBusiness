@@ -263,7 +263,7 @@ import { BALL_SHEETS, BALLS_UP, BASKET_S, DISH_GRAB, DISH_S, PAIR_GRAB, PAIR_S, 
 import { BASKET_TOP, TISSUE_R } from './roasting/bins'
 import { laidOn } from './roasting/morsel'
 import { MOP_KIT, SWEEP_KIT, STORE_PASS, STORE_STATE } from './bar'
-import { gateCut, LIP_H, STOOL_STEPPERS, STOOL_WAITS, STOOL_WAIT_MOST, GUESTS_AFOOT, FRIDGE_LEAVES, takeAt, bossAway, GATE_PULL, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, BENCH_COMING, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, DASHING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_REST, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, READY_AT, PLATE_STACK_AT, type PlatingAt, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, fridgePick, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, crewOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, crewAway, ownerFree, ownerBack, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack, TAKEOUT_NIGHT, SOUP_HAND, SOUP_LID, payYaw } from './bar'
+import { gateCut, LIP_H, STOOL_STEPPERS, STOOL_WAITS, STOOL_WAIT_MOST, GUESTS_AFOOT, FRIDGE_LEAVES, takeAt, bossAway, GATE_PULL, GATE_SHOVE, OWNER_GRILL, CARRIED_NODES, BOSS_BENCH, BENCH_COMING, DRAIN_KINDS, PLATE_FACES, SEATS_SAT, DRAWER_KICK, seatTurn, GRATING, DASHING, ONIGIRI_TRAY, HAND_WASH, FIGURES, CARRIED, SOY_DISH_AT, FETCHER, FIRE_TEND, SKEWERS, SEAT_PULL, STOOL_REST, STOOL_TUCK, SHOE_CELLS, aisleCornerOf, aisleOf, STOCKER_WC, SUPPLIES, CHOPS_UP, FED, ON_ITS_WAY, IN_HAND, BENCH, BENCH_SEATS, BENCH_EACH, BENCH_PLACE, BENCH2_ALONG, TAKEOUT_STAND, STAND_AT, cashierIn, gripe, setTissues, tissuesAt, meterWater, OWNER_OUT, OWNER_SPOT, OWNER_YAW, FIRE_SHIFT, KITCHEN_ROUTE, PATH_MAP, type PathRoute, SERVE_COUNTER, PLACE, SICK, SHRINE_FLOWERS, PLATING, READY_SLOTS, READY_AT, PLATE_STACK_AT, type PlatingAt, PLATES_OUT, PLATER_OUT, DRYER, DRAIN, PLATE_COUNT, SINK_BIN, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, RICE, SOUP, SOUP_SEATS, SAKE, SAKE_SEATS, SAKE_AT, SAKE_MIN, HELPER_OUT, LOW_RACK, takeDrink, KITCHEN_DROP, kitchenOf, FLOOR_FAR, FLOOR_NEAR, PLATES_SET, SINK, PILE, KITCHEN_FOLK, GENKAN, inGenkan, sauceSide, SEATS_TAKEN, SERVICE, BAR_GATES, TILL, TILL_CASH, anyInStock, batchOf, payIn, TILL_STATE, PLATE_RACK, GUEST_BILLS, yen, payOf, TAKEOUT, takeoutOf, tipOver, TOILETS, WC_GRUMBLE, FRIDGE, FRIDGE_AT, FRIDGE_STATE, isCan, drinkFor, fridgePick, farOf, fridgesOf, storeOf, fridgeUnitOf, gateOf, toiletsOf, type DrinkId, platingOf, alongPath, doorOf, wayInOf, doorAt, crewOutOf, DOOR_LANE, pathLength, pathTo, seatsOf, singleCounter, type Counter, SPILLS, type Spill, genkanY, soapPlate, scrubDose, SAY_SEATED, BOWLS, RICE_SEATS, sakeLeft, ownerAway, crewAway, ownerFree, ownerBack, KITCHEN, DRINK_FRIDGE_TEMP, BAG_HANDS, PAY_HANDS, PAY_REACH, SHIKI, SHIKI_MID, bathAfterWork, FRIDGE_STOCK, FRIDGE_UNITS, STRAY, placesOf, putBack as putDrinkBack, stowBack, TAKEOUT_NIGHT, SOUP_HAND, SOUP_LID, payYaw } from './bar'
 import { CAT_FEED, CAT_MEAL, COAL_ROUND, FRIDGE_MODEL, SEEN, SELF_DRINK, drinkGone, emptyOf, pullOut, seenLately } from './bar'
 import { CALM_ASK, PREP_JOB, RICE_ERRAND, SIDE_EATING, kidTreat, seatAlong, WATER_DISP, UTILITY } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
@@ -372,6 +372,7 @@ import { GATE_LINES, GATE_SWITCH, GATE_TURN, GATE_TURNS, crossingAhead, gatesGo,
 import { headOnStep as stepHeadOn, type HeadRoom, type HeadState, type HeadTune } from '@/game/staff/headOn'
 import { NARROW, NARROW_SWITCH, NARROW_TURNS, narrowGo, narrowStand, narrowStretches, narrowWaiting, type AisleFrame, type Stretch } from '@/game/staff/narrowTurn'
 import { GATE_SWING, squeezeAt } from '@/game/staff/gateSwing'
+import { DRAW, drawsOpen, easesOff, newDrawing } from '@/game/staff/gateShove'
 import { binLidTurn, binPedalTurn } from '@/shops/grill/kitchen/Sink'
 import { lipOf } from '@/scene/kit/lidLip'
 import { ASIDE_FROM, ASIDE_S, BIN_LIFT_IN, BIN_LIFT_OUT, EMPTY_IN, EMPTY_TAKE, HOLE_IN, HOLE_OVER, LID_TOP, SCRAPE_FALL, SCRAPE_TAKE, TOSS_ALONG, TOSS_ARC, TOSS_BIN_HALF, TOSS_ON, TOSS_OUT, TOSS_OVER, TOSS_TOE,
@@ -5084,19 +5085,40 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (!gateLines.length) return 0
     const ease = gateEase.current
     if (!gatesGo(GATE_TURNS, crewAt(wi)?.id ?? WAITER_KEYS[wi] ?? 'waiter', path, null, gateLines, d, scale, performance.now() / 1000, step, back)) { ease.set(wi, GATE_TURN.ease); return 1 }
-    // (item 1508: coming in from the floor through a gate that swings out only (the one by the drinks' fridges): it's pulled open toward them
-    // as they come up to it (roasting/barGate), and they stand off its swing (GATE_SWING.stand short of its line) till it's out of their way)
-    if (crossingAhead(path, null, gateLines, d, 1, PULL_CROSS, back) && PULL_CROSS.side < 0 && BAR_GATES[PULL_CROSS.gate]?.out !== undefined) {
-      const gi = PULL_CROSS.gate, to = PULL_CROSS.to
-      if (to > 0 && to < GATE_SWING.call) GATE_PULL.call[gi] = performance.now()
-      if (Math.abs(to - GATE_SWING.stand) < PULL_AT && GATE_PULL.out[gi] < GATE_SWING.open) { ease.set(wi, GATE_TURN.ease); return 1 }
+    // (item 2026: its leaf's by whoever's coming up to it (roasting/barGate has their hand on it): shoved open ahead of them, eased off for that)
+    let eased = 0, stepped = 0
+    if (crossingAhead(path, null, gateLines, d, 1, PULL_CROSS, back)) {
+      const gi = PULL_CROSS.gate, to = PULL_CROSS.to, now = performance.now(), c = GATE_SHOVE.comes[gi]
+      if (to <= -0.3) { if (c.wi === wi) c.at = -1e9 } else if (c.wi === wi || now - c.at > GATE_SAID || to < c.to) { c.wi = wi; c.to = to; c.side = PULL_CROSS.side; c.at = now }
+      if (PULL_CROSS.side >= 0 || BAR_GATES[gi]?.out === undefined) eased = easesOff(to, GATE_SHOVE.k[gi])
+      // (item 1508: coming in from the floor through a gate that swings out only (the one by the drinks' fridges): they stand off its swing (GATE_SWING.stand short of its line) till it's out of their
+      // way; item 2026: drawn open toward them by their own hand, a step up to it for that and back again with it; one found open's kept so by them)
+      else if (to > 0) {
+        const dr = GATE_SHOVE.draws[gi], open = GATE_PULL.out[gi] >= GATE_SWING.open, hers = dr.wi === wi && now - dr.at < GATE_SAID
+        if (hers || (!open && to <= GATE_SWING.stand + GATE_STOOD && GATE_PULL.out[gi] < 0.5 && now - dr.at > GATE_SAID)) {
+          if (!hers) { dr.wi = wi; dr.t = 0; dr.from = to }
+          dr.t += step; dr.at = now
+          stepped = dr.t < DRAW.off ? to - drawsOpen(dr.t, dr.from, GATE_DRAWN).short : to - Math.max(to, GATE_SWING.stand)
+          if (open && dr.t >= DRAW.off) dr.at = -1e9
+        }
+        if (GATE_PULL.out[gi] >= 0.5 ? to < GATE_KEPT : dr.wi === wi && dr.t >= DRAW.lets) GATE_PULL.call[gi] = now
+        if (!open && to <= GATE_SWING.stand + GATE_STOOD && to > 0.3) { ease.set(wi, GATE_TURN.ease); gateSteps.current.set(wi, stepped); return 1 }
+      }
     }
+    // (back from that step onto their way as they go on)
+    const was = gateSteps.current.get(wi)
+    if (was !== undefined) { const v = Math.sign(was) * Math.max(0, Math.abs(was) - step * GATE_STEP_V); if (v) gateSteps.current.set(wi, v); else gateSteps.current.delete(wi) }
     // (let on after waiting: up to their pace again over a fifth of a second)
     const e = ease.get(wi) ?? 0
-    if (e <= 0) return 0
+    if (e <= 0) return eased
     const left = Math.max(0, e - step)
     ease.set(wi, left)
-    return left / GATE_TURN.ease
+    return Math.max(eased, left / GATE_TURN.ease)
+  }
+  /** (item 2026) and stood where that has them, `p` on their way, `dir` the way they're going */
+  const gateStepped = (wi: number, p: THREE.Vector3, dir: THREE.Vector3) => {
+    const v = gateSteps.current.get(wi), len = v ? Math.hypot(dir.x, dir.z) : 0
+    if (v && len > 1e-6) { p.x += (dir.x / len) * v; p.z += (dir.z / len) * v }
   }
   /** (item 1508) how far the owner's drawn in (0 to 1) at `p` (the bar's frame) for the narrow way in through a gate that swings out only
    * (game/staff/gateSwing's squeezeAt: through its doorway and on between the plate rack and the root sacks inside it) */
@@ -5111,6 +5133,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** (item 1459) how much of a fifth of a second's getting going again each server has left after waiting at a gate */
   const gateEase = useRef(new Map<number, number>())
+  /** (item 2026) how far on from their way each of them's stepped up to the leaf they're drawing open (less than 0: back from it) */
+  const gateSteps = useRef(new Map<number, number>())
   /** (item 1528) the first counter's aisle's narrow stretches (game/staff/narrowTurn: by the waiting benches and the cats' stand room for one
    * body), made again as what stands against its wall is measured again (wallKeep's `full`); the counter's frame they're in */
   const narrowKeep = useRef<{ full: number; boxes: number; list: Stretch[]; f: AisleFrame }>({ full: -1, boxes: -1, list: [], f: { x: 0, z: 0, ax: 1, az: 0, lx: 0, lz: 1 } })
@@ -11758,6 +11782,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1528: stood waiting short of a narrow stretch, the whole of it, as at a gate)
           const ho = headOnStep(p, dir, d, w.len, wi, step, (gateWait >= 1 && GATE_SWITCH.wait) || narrowWait >= 1)
           p.x += ho.x; p.z += ho.z
+          gateStepped(wi, p, dir)
         }
         w.pos.copy(p)
         // (item 1145: a short first leg off a sharp turn (stepping back out from beside a customer to the aisle) walked turning to the next)
@@ -14494,6 +14519,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           p.x += po.x; p.z += po.z
           const ho = headOnStep(p, BACK_DIR, d, w.len, wi, step, (gateWait >= 1 && GATE_SWITCH.wait) || narrowWait >= 1)
           p.x += ho.x; p.z += ho.z
+          gateStepped(wi, p, BACK_DIR)
         }
         w.pos.copy(p)
         // (item 1145: stepping back out from beside the customer to the aisle, turned to the way on as they go: pivotDir)
@@ -15621,7 +15647,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const told = FLOOR_TOLD[wi]
         const n = w.phase === 'set' ? w.seat : w.phase === 'bowlSet' ? passQ.current.find((b) => b.server === wi)?.seat ?? -1 : w.phase === 'sakeSet' ? sakeJob.current?.seat ?? -1 : -1
         if (n >= 0 && frame.current) frame.current.localToWorld(BOW_TO[wi].copy(seats[n].stool).setY(FACE_UP))
-        o.userData.act = floorSays(told, w.phase, w.t, adv) ?? undefined
+        // (item 2026: and shoving one of the bar's gates open on their way: roasting/barGate)
+        o.userData.act = floorSays(told, w.phase, w.t, adv) ?? o.userData.gateAct ?? undefined
         o.userData.look = told.looks ? BOW_TO[wi] : undefined
       }
       if (o) o.userData.trayHeld = w.phase === 'toss' || TRAY_HELD.has(w.phase) || loadT(w) !== null || !!w.put || undefined
@@ -16699,6 +16726,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       }
     }
     SERVICE.walkers = waiters.current.map((w) => w.pos)
+    SERVICE.figures = waiterObjs.current
     // (which seats have their plate down, for what's being served to them; and which have it out, down or on its way)
     PLATES_SET.clear()
     PLATES_OUT.clear()
@@ -18208,10 +18236,11 @@ const STAFF_FOLLOW = { on: true }
 /** (item 1459) a hand's breadth more than a gate's doorway's half width counted in it (the bar's measure); the servers' names in the gates' turns
  * when they've none of their own (the owner serving) */
 const GATE_HALF_MORE = 0.05
-/** (item 1508) where a way crosses a gate that swings out only (crossingAhead's); how near GATE_SWING.stand short of its line one coming in from
- * the floor counts as there to stand (the bar's measure); how much of the owner's pace he keeps, squeezed through the narrow way in by it */
-const PULL_CROSS: Crossing = { gate: -1, to: 0, side: 0 }
-const PULL_AT = 0.2, SQUEEZE_SLOW = 0.45
+/** (item 1508) where a way crosses a gate (crossingAhead's); how much of the owner's pace he keeps, squeezed through the narrow way in by the one that swings out only */
+const PULL_CROSS: Crossing = { gate: -1, to: 0, side: 0 }, SQUEEZE_SLOW = 0.45
+/** (item 2026) at that one, from the floor: how near GATE_SWING.stand short of its line counts as there to stand (the bar's measure); one found open's kept so from this near it; how long (ms) one's
+ * word of being at it holds; how quick they're back on their way off the step up to it (the bar's measure a second) */
+const GATE_STOOD = 0.04, GATE_KEPT = 0.95, GATE_SAID = 250, GATE_STEP_V = 1.4, GATE_DRAWN = newDrawing()
 const WAITER_KEYS = Array.from({ length: 16 }, (_, i) => `waiter ${i}`)
 const GL_P = new THREE.Vector3(), GL_D = new THREE.Vector3()
 /** (item 1459) the bar's gates' lines (its frame's) put into GATE_LINES as they are in the world (`m` the frame's world matrix); nothing made */
