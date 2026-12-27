@@ -4,20 +4,25 @@ floor by the staff's door the nights he's too tired for the stair, gets into, an
 Nodes, each its own (the game unrolls, unfolds and folds them, each from its foot end):
 - "FutonShiki": the mattress (shikibuton), a cotton-wadded slab with its edges rounded over, its cover pale ecru with a fine blue stripe
   along it; its foot end's middle at its origin, its length along +z.
-- "FutonKake": the quilt (kakebuton), thicker, in indigo with a white kasuri cross scattered over it (item 1384: the white fish of item
-  1357 put back to them), white all round its edges (a hem down its sides and across its foot, a white collar, the eri, at its head: item
-  1357); its middle swelling over the one lying under it, its sides falling to the mattress, its head's end at his neck; its foot end's
-  middle at its origin.
+- "FutonKake": the quilt (kakebuton), in indigo with a white kasuri cross scattered over it (item 1384: the white fish of item 1357 put
+  back to them), white all round its edges (a hem down its sides and across its foot, a white collar, the eri, at its head: item 1357) and
+  under it (its lining). Item 2030: a cloth laid out flat here, cut to lie over him (futon_quilt.json, worked out from the game's own rules
+  by scripts/quilt-flat.mjs: narrow at his feet, wide over his chest, its edge round), puffed up a little, its collar a plump roll; the
+  game bends it (src/shops/grill/roasting/quiltCloth.ts), reading off each point of it where on the cloth it is ("Cloth", its second UV
+  layer; its third, "Staff", is where each is in the pictures of theirs upstairs, who are slimmer: cut narrower). It was a solid slab
+  swelling over him, a white wall of it standing before his chin; its foot end's middle at its origin.
 - "FutonMakura": the buckwheat pillow (item 1351, the owner's 「枕頭要方的」: it was a round-ended roll), a soft oblong box, its corners and
   its edges rounded and its sides puffed out a little, flat on top, in white with a blue band across its middle; its foot's middle at its
   origin.
 
 The game's frame, in the bar's units (the owner stands about 1.0 tall in them): y up, z along the futon from its foot to its head.
-Low-poly: rounded quads, every cap a ladder, about 560 triangles all told (the quilt 354 of them, the pillow 92).
+Low-poly: rounded quads, every cap a ladder, about 1,020 triangles all told (the quilt 816 of them: 13 points across by 18 along, top and lining,
+enough for it to be folded in three and turned back without corners; the pillow 92).
 
 Run:
     blender -b --factory-startup --python blender/futon.py -- <project path> [preview.png]
 """
+import json
 import math
 import os
 import sys
@@ -41,55 +46,44 @@ def P(x, y, z):
     return Vector((x, -z, y))
 
 
-# (sizes: the mattress, the quilt (from the foot to his neck, a little wider), its swell over him, the pillow. Item 1352, the owner's
-# 「避免棉被穿過身體」: 0.95 long, its head's end stood over his face and through it; 0.74, it stops 1.2 cm short of his chin)
+# (sizes: the mattress, the pillow; the quilt's are its own, below)
 SW, SL, ST = 0.62, 1.25, 0.07
-KW, KL, KT, HUMP = 0.78, 0.74, 0.035, 0.44
 MW, MD, MH = 0.30, 0.17, 0.085
 
 
-# ---------------------------------------------------------------- the quilt's shape (its picture's laid out by its surface: first)
-def kake_top(x, z):
-    # (across: a rounded swell over his body, its sides down to the mattress's top; along: up from the foot, highest at his belly, easing
-    # to his shoulders at its head end, down by a fifth there (by a third, it's 0.4 cm off his chest at 0.74 long; by a fifth, 4.1 cm))
-    a = max(0.0, 1 - (abs(x) / (KW / 2)) ** 2) ** 0.6
-    t = z / KL
-    along = math.sin(min(1.0, t / 0.6) * math.pi / 2) * (1 - 0.2 * max(0.0, (t - 0.6) / 0.4))
-    return ST + 0.004 + KT + HUMP * a * along
+# ---------------------------------------------------------------- the quilt, laid out flat (its picture's laid out by it: first)
+# (item 2030, the owner's 「棉被會蓋到鬍子以上一點」「應該會看到身體」「棉被被拉動的樣子很怪」: its columns from its middle to its hem, its rows from its
+# foot to its edge, and where each is on the flat, from futon_quilt.json: cut so that what's printed on it is as little stretched or squeezed as it
+# can be as he sleeps under it, whatever shape it's bent to; and for theirs upstairs, slimmer than he is)
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "futon_quilt.json"), encoding="utf-8") as fh:
+    FLAT = json.load(fh)
+Q_ACROSS, Q_ALONG = FLAT["across"], FLAT["along"]
+OWNERS, STAFFS = [(np.array(FLAT[who]["x"]), np.array(FLAT[who]["z"])) for who in ("owner", "staff")]
+Q_X, Q_Z = OWNERS
+Q_LONG = float(Q_Z[-1][0])
+K_HEM, K_COLLAR = 0.045, 0.10
+# (how puffed up it is: half its thickness over its middle, its collar's roll that much more, thinner by its hems; none at its very edge)
+K_PUFF, K_ROLL, K_THIN = 0.019, 0.011, 0.35
 
 
-def kake_arc(z, n=400):
-    """over the quilt's top at z, from its middle to n + 1 points out to its edge (x 0 .. KW / 2): (x, how far over its surface)"""
-    xs = np.linspace(0.0, KW / 2, n + 1)
-    ys = np.array([kake_top(x, z) for x in xs])
-    return xs, np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(xs), np.diff(ys)))])
+def step(a, b, x):
+    t = min(1.0, max(0.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
 
 
-# (its rows along it: across its foot's hem, six over its middle, across its collar; across each: ten quads over its middle, two down each
-# side for its hem, each placed by how far over its surface it is (the hem an even width of cloth, steep where the swell falls), so the
-# white's edge is an edge of the mesh, wherever it is: (x, how far over its surface from its middle, how far to its edge))
-K_HEM, K_COLLAR, K_IN = 0.045, 0.10, 10
-K_ROWS = [0.0, K_HEM] + [K_HEM + (KL - K_COLLAR - K_HEM) * k / 6 for k in range(1, 7)] + [KL]
-K_WALL = KT + 0.001
+def quilt_puff(j, i):
+    """half its thickness at row j, column i (from its middle)"""
+    if j in (0, len(Q_ALONG) - 1) or i == len(Q_ACROSS) - 1:
+        return 0.0
+    foot, edge = Q_ALONG[j] * Q_LONG, (1 - Q_ALONG[j]) * Q_LONG
+    round_of = lambda d, r: math.sqrt(1 - (1 - d / r) ** 2) if d < r else 1.0
+    return (K_PUFF + K_ROLL * step(0.13, 0.055, edge)) * round_of(edge, 0.055) * round_of(foot, K_HEM) * (1 - K_THIN * step(0.7, 1, Q_ACROSS[i]))
 
 
-def kake_cols(z):
-    xs, s = kake_arc(z)
-    edge = float(s[-1])
-    mid = edge - K_HEM
-    ss = [-edge, -(edge - K_HEM / 2)] + [-mid + 2 * mid * i / K_IN for i in range(K_IN + 1)] + [edge - K_HEM / 2, edge]
-    return [(math.copysign(float(np.interp(abs(q), s, xs)), q), q, edge) for q in ss]
-
-
-K_COLS = [kake_cols(z) for z in K_ROWS]
-# (its picture in metres: across, how far over its surface from its middle, as far as its middle reaches at its highest (S_IN), white past
-# that down both sides; along, from its foot. The game shows of it what's unfolded, from its foot (bossBed.tsx: the map's repeat and offset
-# by how far it's pulled up), so a white drawn across it (a collar, a hem) would come and go as it's pulled up: its collar, its foot's hem
-# and its edges are laid in the white down its sides instead, white at any length)
-S_IN = max(row[0][2] for row in K_COLS) - K_HEM
-UW = 2 * (S_IN + K_HEM + K_WALL + 0.012)
-V0 = 0.01
-VL = V0 + KL - K_COLLAR + 0.02
+# (its picture: one half of it, from its middle out (its crosses are the same either side of it), Q_PAD under its foot, KUW across by KVH up; white
+# past its edges, its lining out there where there's room for it (Q_LINING: from where, how much across and along), small: plain white cotton)
+KUW, KVH, Q_PAD = 0.74, 1.12, 0.03
+Q_LINING = (0.52, 0.0, 0.19, 0.19)
 
 # ---------------------------------------------------------------- pictures
 N = 512
@@ -100,33 +94,96 @@ eggshell = mix((0.90, 0.87, 0.80), (0.84, 0.81, 0.74), fbm(N, 6, 6, 4))
 shiki = mix(eggshell, (0.36, 0.48, 0.66), stripe * 0.85)
 shiki = shiki * (0.95 + 0.06 * fbm(N, 64, 64, 2))[..., None]
 SHIKI_TEX = image("futon_shiki", np.clip(shiki, 0, 1).astype(np.float32))
-# (the quilt: indigo, a white kasuri cross every 8 cm in a staggered grid, each a little ragged; white down its sides (its hems, collar and
-# walls, item 1357). Item 1384, the owner's 「棉被花紋改回原本樣式」: item 1357 (「棉被應該都是白邊，然後棉被是"魚"的花紋。」) had white fish
-# printed over it; the crosses it had before are back, drawn as they were (ten across its width, a row every 8 cm, every other row half a
-# cross on), now in metres over its surface (across by arc length, as its picture's laid out since item 1357), its white edges kept.
-# 1024 across, 512 along (about 7 to the cm each way); the hems' edge drawn at twice that and halved for a soft edge)
-KTW, KTH = 1024, 512
-ks = np.tile(((np.arange(KTW * 2) + 0.5) / (KTW * 2) - 0.5) * UW, (KTH * 2, 1))
-kz = np.tile(((np.arange(KTH * 2) + 0.5) / (KTH * 2) * VL - V0)[:, None], (1, KTW * 2))
-hem = (np.abs(ks) >= S_IN).astype(np.float32).reshape(KTH, 2, KTW, 2).mean(axis=(1, 3))
-X_ACROSS, X_ALONG = KW / 10, 0.08
-gx, gy = ks[::2, ::2] / X_ACROSS, kz[::2, ::2] / X_ALONG
+# (the quilt: indigo, a white kasuri cross every 8 cm in a staggered grid, each a little ragged (item 1384, the owner's 「棉被花紋改回原本樣式」:
+# item 1357 (「棉被應該都是白邊，然後棉被是"魚"的花紋。」) had white fish printed over it; ten across its width, a row every 8 cm, every other row
+# half a cross on), white all round its edges: K_HEM down its sides and across its foot, K_COLLAR over its head's, an even width of cloth all along.
+# 768 across, 1024 up (10 to the cm across, 9 up); the white's edge drawn at twice that and halved for a soft edge)
+KTW, KTH = 768, 1024
+
+
+def quilt_white(cut, n, w, h):
+    """where it's white, cut as `cut` is, for a picture w by h, drawn `n` times as fine and brought down (0 .. 1)"""
+    x = np.tile((np.arange(w * n) + 0.5) / (w * n) * KUW, (h * n, 1))
+    z = np.tile(((np.arange(h * n) + 0.5) / (h * n) * KVH - Q_PAD)[:, None], (1, w * n))
+
+    def off(px, pz):
+        """how far each place is from the line through these points"""
+        far = np.full(x.shape, 9.0)
+        for a in range(len(px) - 1):
+            dx, dz = px[a + 1] - px[a], pz[a + 1] - pz[a]
+            t = np.clip(((x - px[a]) * dx + (z - pz[a]) * dz) / (dx * dx + dz * dz), 0, 1)
+            far = np.minimum(far, np.hypot(x - px[a] - t * dx, z - pz[a] - t * dz))
+        return far
+
+    side, sidez, head, headz = cut[0][:, -1], cut[1][:, -1], cut[0][-1], cut[1][-1]
+    out = ((z < sidez[-1]) & (x > np.interp(z, sidez, side))) | (z > np.interp(x, head, headz))
+    white = out | (off(side, sidez) < K_HEM) | (off(head, headz) < K_COLLAR) | (z < K_HEM)
+    return white.astype(np.float32).reshape(h, n, w, n).mean(axis=(1, 3))
+
+
+K_WHITE = (0.94, 0.93, 0.90)
+hem = quilt_white(OWNERS, 2, KTW, KTH)
+X_ACROSS, X_ALONG = 0.078, 0.08
+gx = np.tile((np.arange(KTW) + 0.5) / KTW * KUW, (KTH, 1)) / X_ACROSS
+gy = np.tile(((np.arange(KTH) + 0.5) / KTH * KVH - Q_PAD)[:, None], (1, KTW)) / X_ALONG - 0.5
 row = np.floor(gy)
 cx = (gx + (row % 2) * 0.5) % 1.0 - 0.5
 cy = gy % 1.0 - 0.5
+# (none of them cut by the white: each only where the middle of it and the end of each of its arms are clear of it)
+whole = np.ones((KTH, KTW), dtype=bool)
+for ax, ay in ((0, 0), (0.27, 0), (-0.27, 0), (0, 0.27), (0, -0.27)):
+    px = np.clip(np.abs((gx - cx + ax) * X_ACROSS) / KUW * KTW, 0, KTW - 1).astype(np.int32)
+    py = np.clip(((gy - cy + ay + 0.5) * X_ALONG + Q_PAD) / KVH * KTH, 0, KTH - 1).astype(np.int32)
+    whole &= hem[py, px] < 0.01
 # (their raggedness from a generator of their own: the pictures after this one (the pillow's) come out as they did)
 import common  # noqa: E402
 _rng, common.rng = common.rng, np.random.default_rng(1384)
-rag = (fbm(KTW, 40, 40, 3)[:KTH] - 0.5) * 0.05
+rag = (fbm(KTH, 40, 40, 3)[:, :KTW] - 0.5) * 0.05
 common.rng = _rng
 cross = np.maximum(smooth(0.06 + rag, 0.03 + rag, np.abs(cx)) * smooth(0.22, 0.18, np.abs(cy)),
-                   smooth(0.06 + rag, 0.03 + rag, np.abs(cy)) * smooth(0.22, 0.18, np.abs(cx)))
-ind = mix((0.10, 0.16, 0.33), (0.14, 0.21, 0.40), fbm(KTW, 5, 5, 4)[:KTH])
+                   smooth(0.06 + rag, 0.03 + rag, np.abs(cy)) * smooth(0.22, 0.18, np.abs(cx))) * whole
+ind = mix((0.10, 0.16, 0.33), (0.14, 0.21, 0.40), fbm(KTH, 5, 5, 4)[:, :KTW])
 kake = mix(ind, (0.88, 0.88, 0.84), cross * 0.9)
-kake = mix(kake, (0.94, 0.93, 0.90), hem)
-kake = kake * (0.94 + 0.08 * fbm(KTW, 48, 48, 2)[:KTH])[..., None]
+kake = mix(kake, K_WHITE, hem)
+kake = kake * (1 - (0.06 - 0.045 * hem) + (0.08 - 0.06 * hem) * fbm(KTH, 48, 48, 2)[:, :KTW])[..., None]
 KAKE_TEX = image("futon_kake", np.clip(kake, 0, 1).astype(np.float32))
-del ks, kz, gx, gy, row, cx, cy, rag, cross
+del gx, gy, row, cx, cy, rag, cross, hem, whole, px, py
+
+
+
+def living_in():
+    """(item 2030) and the quilts of those living in upstairs (src/shops/grill/rooms/DormRoom.tsx), blue and pink: cut from the same cloth, their own prints
+    on it (blender/dorm.py's, off its model as it's exported, at the repeat they have on the ones laid out and folded in the closet there: its Q_TILE),
+    white all round its edges and its lining as his is (it was the print's whole picture squeezed over it, none of its edges white). Smaller pictures than
+    his: flecks and little flowers, as fine as they are there"""
+    w, h, tile = 576, 768, 0.8
+    kinds = [bpy.data.objects, bpy.data.meshes, bpy.data.materials, bpy.data.images, bpy.data.collections, bpy.data.lights, bpy.data.cameras]
+    was = [set(kind) for kind in kinds]
+    bpy.ops.import_scene.gltf(filepath=os.path.join(PROJECT, "public", "models", "dorm.glb"))
+    room = [set(kind) - had for kind, had in zip(kinds, was)]
+    x = np.tile((np.arange(w) + 0.5) / w * KUW, (h, 1)) / tile
+    z = np.tile(((np.arange(h) + 0.5) / h * KVH - Q_PAD)[:, None], (1, w)) / tile
+    white, out = quilt_white(STAFFS, 2, w, h), {}
+    for name, of in (("Blue", "dorm_futon_b"), ("Pink", "dorm_futon_p")):
+        im = next(i for i in bpy.data.images if i.name.startswith(of))
+        iw, ih = im.size
+        px = np.empty(iw * ih * 4, dtype=np.float32)
+        im.pixels.foreach_get(px)
+        px = px.reshape(ih, iw, 4)[:, :, :3]
+        # (each place between its four nearest points of the print, on round past its ends)
+        fx, fz = (x % 1) * iw - 0.5, (z % 1) * ih - 0.5
+        x0, z0 = np.floor(fx).astype(np.int32), np.floor(fz).astype(np.int32)
+        tx, tz = (fx - x0)[..., None], (fz - z0)[..., None]
+        at = lambda i, j: px[(z0 + j) % ih, (x0 + i) % iw]
+        cloth = (at(0, 0) * (1 - tx) + at(1, 0) * tx) * (1 - tz) + (at(0, 1) * (1 - tx) + at(1, 1) * tx) * tz
+        out[name] = image("futon_kake_" + name.lower(), np.clip(mix(cloth, K_WHITE, white), 0, 1).astype(np.float32))
+    for kind, came in zip(kinds, room):
+        for d in came:
+            kind.remove(d)
+    return out
+
+
+PRINTS = living_in()
 # (the pillow: white cotton, a blue band round its middle)
 pil = mix((0.93, 0.92, 0.88), (0.86, 0.85, 0.80), fbm(N, 8, 8, 3))
 pil = mix(pil, (0.30, 0.44, 0.66), smooth(0.0, 0.01, 0.1 - np.abs(u - 0.5)))
@@ -134,6 +191,8 @@ PIL_TEX = image("futon_pillow", np.clip(pil, 0, 1).astype(np.float32))
 M = {"shiki": pbr("FutonShiki", (1, 1, 1), tex=SHIKI_TEX, rough=0.9),
      "kake": pbr("FutonKake", (1, 1, 1), tex=KAKE_TEX, rough=0.9),
      "pillow": pbr("FutonMakura", (1, 1, 1), tex=PIL_TEX, rough=0.85)}
+for _name, _tex in PRINTS.items():
+    M["kake" + _name] = pbr("FutonKake" + _name, (1, 1, 1), tex=_tex, rough=0.9)
 parts = []
 
 
@@ -197,87 +256,57 @@ make("FutonShiki", "shiki", lambda bm, uvl: grid_slab(bm, uvl, SW, SL, shiki_top
                                                      lambda x, along, h: ((x + SW / 2) / SW, along / SL)))
 
 
-# ---------------------------------------------------------------- the quilt: its middle swelling over him, its sides falling to the mattress
-# (each face's picture by what it is (item 474, the owner's 「棉被被拉開的時候破圖了」: laid on from above, the picture was drawn out over the
-# swell's steep sides; it's laid by how far over the surface each point is): its middle, the picture as it is; a side's hem and edge, down
-# the white past S_IN, by how far past its middle's end; its collar, its foot's hem, its ends and its underside, across that white, by how
-# far in from its middle's end (d) and how far across (s), squeezed into it; white, whatever's shown of the quilt as it's pulled up)
-def kake_uv_mid(s, z):
-    return (0.5 + s / UW, (V0 + z) / VL)
+# ---------------------------------------------------------------- the quilt: its top and its lining, joined round its edges
+def quilt(bm, uvl):
+    """laid out flat, puffed up: its rows by its columns either side of its middle, its lining under it, one line of points round its edge.
+    "Cloth": where on the cloth each point is (across: 0 its one hem .. 1 the other, its lining's 2 more; up: 0 its foot .. 1 its edge); "Staff":
+    where each is in the pictures of theirs upstairs"""
+    layers = bm.loops.layers.uv
+    for name in ("Cloth", "Staff"):
+        layers.new(name)
+    uvl, cloth, staff = (layers[name] for name in ("UVMap", "Cloth", "Staff"))
+    last, half = len(Q_ALONG) - 1, len(Q_ACROSS) - 1
+    cols = [(-1, i) for i in range(half, 0, -1)] + [(1, i) for i in range(half + 1)]
+    where = {}
+
+    def points(side):
+        rows = []
+        for j in range(last + 1):
+            line = []
+            for k, (sg, i) in enumerate(cols):
+                h = quilt_puff(j, i)
+                if side < 0 and h == 0:
+                    line.append(tops[j][k])
+                    continue
+                vt = bm.verts.new(P(sg * Q_X[j][i], side * h, Q_Z[j][i]))
+                where[vt] = (sg, i, j)
+                line.append(vt)
+            rows.append(line)
+        return rows
+
+    tops = points(1)
+    unders = points(-1)
+    faces = []
+    for grid, side in ((tops, 1), (unders, -1)):
+        for j in range(last):
+            for k in range(len(cols) - 1):
+                q = (grid[j][k], grid[j][k + 1], grid[j + 1][k + 1], grid[j + 1][k])
+                f = bm.faces.new(q[::-1] if side > 0 else q)
+                for lp in f.loops:
+                    sg, i, jj = where[lp.vert]
+                    for layer, (cx, cz) in ((uvl, OWNERS), (staff, STAFFS)):
+                        x, z = float(cx[jj][i]), float(cz[jj][i])
+                        if side > 0:
+                            lp[layer].uv = (x / KUW, (z + Q_PAD) / KVH)
+                        else:
+                            lx, lz, w, l = Q_LINING
+                            lp[layer].uv = ((lx + w * x / float(cx.max())) / KUW, (lz + l * z / float(cz.max()) + Q_PAD) / KVH)
+                    lp[cloth].uv = (0.5 + sg * Q_ACROSS[i] / 2 + (0 if side > 0 else 2), Q_ALONG[jj])
+                faces.append(f)
+    return faces
 
 
-def kake_uv_side(s, past, z):
-    return (0.5 + math.copysign(S_IN + 0.004 + past, s) / UW, min(0.99, (V0 + z) / VL))
-
-
-def kake_uv_band(s, d):
-    return (0.5 + (S_IN + 0.006 + 0.17 * d) / UW, 0.5 + 0.5 * s / VL)
-
-
-def kake_slab(bm, uvl):
-    """the quilt: its top over its swell (K_ROWS by K_COLS), its edges straight down to just over the mattress, its underside a ladder;
-    normals out"""
-    nz, nx = len(K_ROWS) - 1, len(K_COLS[0]) - 1
-    bottom = ST + 0.003
-    at = {}
-    vt = []
-    for j, (z, row) in enumerate(zip(K_ROWS, K_COLS)):
-        line = []
-        for i, (x, s, e) in enumerate(row):
-            v = bm.verts.new(P(x, kake_top(x, z), z))
-            at[v] = (j, s, e, 0.0)
-            line.append(v)
-        vt.append(line)
-    tops = [(bm.faces.new((vt[j][i], vt[j][i + 1], vt[j + 1][i + 1], vt[j + 1][i])), i, j) for j in range(nz) for i in range(nx)]
-    # (the ring round its foot, straight down to just over the mattress)
-    ring = [vt[0][i] for i in range(nx + 1)] + [vt[j][nx] for j in range(1, nz + 1)] + [vt[nz][i] for i in range(nx - 1, -1, -1)] + [vt[j][0] for j in range(nz - 1, 0, -1)]
-    foot = []
-    for c in ring:
-        j, s, e, _ = at[c]
-        f = bm.verts.new(P(c.co.x, bottom, -c.co.y))
-        at[f] = (j, s, e, c.co.z - bottom)
-        foot.append(f)
-    n = len(ring)
-    walls = []
-    for k in range(n):
-        a, b = ring[k], ring[(k + 1) % n]
-        ja, jb = at[a][0], at[b][0]
-        walls.append((bm.faces.new((a, foot[k], foot[(k + 1) % n], b)), "foot" if ja == jb == 0 else "head" if ja == jb == nz else "side"))
-    unders = ladder_fill(bm, foot[::-1])
-    mid = Vector(P(0, bottom, KL / 2))
-    for f in [t[0] for t in tops] + [w[0] for w in walls] + unders:
-        f.normal_update()
-        c = f.calc_center_median()
-        want = f.normal.dot(c - mid) > 0 if abs(f.normal.z) < 0.6 else (f.normal.z > 0) == (c.z > bottom + 0.004)
-        if not want:
-            f.normal_flip()
-    for f, i, j in tops:
-        for lp in f.loops:
-            jv, s, e, _ = at[lp.vert]
-            z = K_ROWS[jv]
-            if j == 0:
-                uv = kake_uv_band(s, K_HEM - z)
-            elif j == nz - 1:
-                uv = kake_uv_band(s, z - (KL - K_COLLAR))
-            elif i < 2 or i >= nx - 2:
-                uv = kake_uv_side(s, abs(s) - (e - K_HEM), z)
-            else:
-                uv = kake_uv_mid(s, z)
-            lp[uvl].uv = uv
-    for f, kind in walls:
-        for lp in f.loops:
-            jv, s, e, drop = at[lp.vert]
-            if kind == "side":
-                lp[uvl].uv = kake_uv_side(s, K_HEM + drop, K_ROWS[jv])
-            else:
-                lp[uvl].uv = kake_uv_band(s, (K_HEM if kind == "foot" else K_COLLAR) + drop)
-    for f in unders:
-        for lp in f.loops:
-            lp[uvl].uv = kake_uv_band(at[lp.vert][1], 0.3)
-    return [t[0] for t in tops] + [w[0] for w in walls] + unders
-
-
-make("FutonKake", "kake", kake_slab)
+make("FutonKake", "kake", quilt)
 
 
 # ---------------------------------------------------------------- the pillow: a soft oblong box
@@ -337,6 +366,18 @@ def pillow(bm, uvl):
 
 make("FutonMakura", "pillow", pillow)
 
+
+def swatch(bm, uvl):
+    """a scrap of one of their prints, a centimetre of it, to carry it in the file (taken off it as it's loaded: roasting/bossBed.tsx's makeFuton)"""
+    vs = [bm.verts.new(P(x, 0.03, 0.6 + z)) for x, z in ((-0.005, -0.005), (-0.005, 0.005), (0.005, 0.005), (0.005, -0.005))]
+    f = bm.faces.new(vs)
+    for lp, uv in zip(f.loops, ((0, 0), (0, 1), (1, 1), (1, 0))):
+        lp[uvl].uv = uv
+
+
+for _name in PRINTS:
+    make("FutonPrint" + _name, "kake" + _name, swatch)
+
 root = bpy.data.objects.new("FutonRoot", None)
 bpy.context.collection.objects.link(root)
 for o in parts:
@@ -347,7 +388,7 @@ parts[1].location = P(0, 0, 0)
 # all along), tests/e2e/_pillowlaid1351.mjs)
 PIL_SINK = 0.008
 parts[2].location = P(0, ST - PIL_SINK, SL - 0.16)
-print("FUTON_TRIS", sum(len(p.vertices) - 2 for o in parts for p in o.data.polygons))
+print("FUTON_TRIS", sum(len(p.vertices) - 2 for o in parts for p in o.data.polygons if not o.name.startswith("FutonPrint")))
 if PREVIEW:
     target = P(0, 0.15, 0.6)
     cam = bpy.data.objects.new("PreviewCam", bpy.data.cameras.new("PreviewCam"))
