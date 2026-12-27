@@ -9,7 +9,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { courierName, courierSays, inLang, VAN_NAME } from '@/data/deliveryText'
 import type { Lang } from '@/data/i18n'
-import { aisleLine, calledFor, driveTo, floorPlace, LOTS_MOST, lotsOf, newDrive, onCrossing, PACE, roadOf, shortOf, smooth, truckPlace, TRUCK, type Drive, type Road } from '@/game/stock/vanRun'
+import { aisleLine, calledFor, driveTo, floorPlace, HIS_HALF, LOTS_MOST, lotsOf, newDrive, onCrossing, PACE, roadOf, SAT_BACK, shortOf, smooth, truckPlace, TRUCK, type Drive, type Road } from '@/game/stock/vanRun'
 import type { BoxKind, Goods, Order, Van } from '@/game/stock/deliveries'
 import { groundTop } from '@/game/world/doorGround'
 import { GROUND_FADE } from '@/game/world/groundEdge'
@@ -70,6 +70,9 @@ const SIGN = { x: 0.7, z: 1.86, line: 1.65 } as const
 const LET_BY = { x: 0.66, z: 2.2 } as const
 /** how far from him it's to be clear for a step aside (the world's): his boxes and all */
 const WIDE = 0.23
+/** how far in on someone sat at the counter he may step, letting another by in the aisle behind them, a body's width short of room for the two (the floor's units; stepped
+ * through offline: any further and he's longer into those sat than he's spared the other) */
+const BRUSH = 0.08
 /** how far in from the customers' lines his are (the floor's units; his boxes nearly as wide as he is): along the aisles, between those sat at the counter and what stands by the wall or
  * those at the drink fridges; and through the front door: up its steps, through the middle of its opening, and on through the genkan between the shoe cabinet and the shoes those on
  * the bench left there */
@@ -129,6 +132,8 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
   const [van, setVan] = useState<Van | null>(null)
   const [floats, setFloats] = useState<{ key: number; text: string; slot: number }[]>([])
   const place = useMemo(() => ({ at: floorToBar(c0, 0, 0, 0), yaw: floorYaw(c0), door: barToFloor(c0, doorOf(counters)) }), [c0, counters])
+  /** where the counters' stools stand sat on (the floor's frame), by seat */
+  const stools = useMemo(() => seatsOf(counters).map((s) => barToFloor(c0, s.stool)), [c0, counters])
 
   const leftOf = (v: Visit) => v.lots.reduce((n, l) => n + (l.at === 'floor' ? 0 : l.boxes.length), 0)
   const say = (v: Visit, text: string) => { STAFF_TALK.push(crewWord(performance.now() + 0.4, courierId(v.van), text, 2600)) }
@@ -290,13 +295,18 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
   }
   /** there in the stock room's lane: it's his till he's out of it */
   const inLane = (now: number) => { VAN_NOW.laneAt = now; STORE_PASS.until = now + 600 }
-  /** where there's room for him to step aside: the shop's own floor; out before it, the pavement and the road this side of the truck */
+  /** not in on any of those sat at the counters: a brush of their back at most */
+  const offSat = (x: number, z: number) => {
+    for (let n = 0; n < stools.length; n++) if (STOOLS_HELD.has(n) && Math.hypot(x - stools[n][0], z - stools[n][1]) < HIS_HALF + SAT_BACK - BRUSH) return false
+    return true
+  }
+  /** where there's room for him to step aside: the shop's own floor, clear of those sat there; out before it, the pavement and the road this side of the truck */
   const room = (x: number, z: number) => {
     const v = visit.current, g = YARD_PLACE.ground
     W.set(x, 0, z).applyMatrix4(INV)
     // (between what stands in the genkan he goes by his own line; in the room, with room for his boxes)
     if (v && way.current && W.z > 2.4 && W.z < 3.9) return Math.abs(W.x - way.current.pts[way.current.door].x) < 0.03
-    if (!v || !g || W.z < 3.9) return floorAt(x, z) && floorAt(x + WIDE, z) && floorAt(x - WIDE, z) && floorAt(x, z + WIDE) && floorAt(x, z - WIDE)
+    if (!v || !g || W.z < 3.9) return offSat(W.x, W.z) && floorAt(x, z) && floorAt(x + WIDE, z) && floorAt(x - WIDE, z) && floorAt(x, z + WIDE) && floorAt(x, z - WIDE)
     const by = W.x > v.drive.x - TRUCK.tail - 0.1 && W.x < v.drive.x + TRUCK.nose + 0.1
     return W.x > g[0] + 0.25 && W.x < g[2] - 0.25 && W.z > 4.72 && W.z < (by ? v.z - TRUCK.half - 0.26 : g[3] - 0.25)
   }
