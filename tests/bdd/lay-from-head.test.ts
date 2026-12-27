@@ -4,7 +4,6 @@ import { BREATH_UP, LIE_BARE, LIE_FROM, LIE_TILT, LIE_UP, STOP_S, STRAIGHT_S, WA
 import { soleUp } from '@/game/staff/doorSteps'
 import { LAY_S, layBeat } from '@/game/staff/bossStamina'
 import { FUTON } from '@/shops/grill/bar'
-import { QUILT_RISE, quiltRiseBy } from '@/game/staff/sleepQuilt'
 
 // (item 1475, the owner's 「不准穿模」 after item 1378's) stepping onto his futon from its foot, over the quilt folded there, his hips went 16 cm
 // through it; turned to its foot and sat down there, his legs and hips 15.7 cm into it. Laid out from its head now, he walks on from there
@@ -23,21 +22,12 @@ const LYING: [number, number][] = [[0, 0.7], [0.2, 0.8], [0.4, 0.8], [0.45, 0.3]
   [0.75, -5], [0.8, -5.6], [0.85, -6.2], [0.9, -6.7], [0.95, -7], [1, -7.3]]
 /** asleep, his head's lowest over the pillow (cm) at his breath's `br` (the worst of him), lain up by LIE_UP */
 const BREATHING: [number, number][] = [[-0.02, 2.6], [0, 1.1], [0.02, -1.2]]
-// (measured, tests/e2e/_lay1475.mjs's STIRSWEEP: the quilt as it lay over him (none of quiltRiseBy), his breath at STIR_BR; shaken asleep,
-// `k` of the way through his stir (Boss's stirUp: lifted sin(πk) of the way), the nearest of his chin and of his chest under the quilt's top,
-// cm (his chin past its end: null))
-const STIRRING: [number, number | null, number][] = [[0, 5.8, 6.5], [0.05, 4.9, 6.4], [0.1, 3.2, 6.5], [0.125, 1.9, 6.3], [0.15, 0.7, 6.1],
-  [0.175, null, 5.9], [0.25, null, 5.4], [0.3, null, 3.4], [0.35, null, 1.5], [0.375, null, 5], [0.5, null, 4.9], [0.625, null, 1.4],
-  [0.65, null, 2.3], [0.7, null, 4.3], [0.8, null, 5.8], [0.825, 0.5, 6], [0.85, 1.4, 6.2], [0.9, 3.7, 6.5], [1, 5.9, 6.5]]
 // (item 1616) as LYING, bare-headed in his nightwear (item 1568: his tenugui off), short of flat by LIE_BARE's tilt: the least of him (his
 // body over the futon, the hair at the back of his head over the pillow), cm, with none of lieLift (tests/e2e/_head1616c.mjs's LIE sweep:
 // the game stopped as he lies back, his beat's time stepped by 0.02 s)
 const LYING_BARE: [number, number][] = [[0, 0.7], [0.204, 0.7], [0.394, 0.7], [0.445, 0.2], [0.497, -0.8], [0.549, -1.8], [0.6, -2.7],
   [0.65, -3.5], [0.699, -4.2], [0.746, -4.8], [0.791, -5.3], [0.833, -5.7], [0.871, -6], [0.905, -6.2], [0.935, -6.4], [0.959, -6.5],
   [0.979, -6.6], [0.999, -6.7], [1, -6.9]]
-/** his breath (Boss's br) STIRRING was measured at; how much nearer the quilt's top his chin and his chest come for each of br (cm: 2.9 and
- * 3.4 for 0.02, tests/e2e/_lie1475.mjs); how much of QUILT_RISE's `up` there is over his chin (its end) and over his chest */
-const STIR_BR = -0.0118, CHIN_BY_BR = 145, CHEST_BY_BR = 170, AT_CHIN = 1, AT_CHEST = 0.9
 
 feature('老闆晚上從被子頭那端鋪被、走上去坐下（第 1475 項）', () => {
   scenario('走上去：起步慢慢加速、中間照走路的速度、到坐的地方慢慢停下', ({ given, then, and }) => {
@@ -112,22 +102,6 @@ feature('老闆晚上從被子頭那端鋪被、走上去坐下（第 1475 項�
 
   scenario('睡著呼吸時，身體脹起來頭也不會壓進枕頭', ({ then }) => {
     then('吸飽、吐完，頭都在枕頭上面', () => { for (const [br, cm] of BREATHING) expect(cm + BREATH_UP * br * CM).toBeGreaterThan(0.3) })
-  })
-
-  scenario('睡著呼吸、被搖得抬起頭肩，被子中間跟著起伏，下巴和胸口都在被子底下', ({ then, and }) => {
-    then('躺著不動時被子照原本的樣子', () => { expect(quiltRiseBy({ breath: 0, stir: 0 })).toBe(1) })
-    and('吸氣、被搖得抬起來時鼓起來，吐氣時落下', () => {
-      expect(quiltRiseBy({ breath: 0.02, stir: 0 })).toBeGreaterThan(1)
-      expect(quiltRiseBy({ breath: -0.02, stir: 0 })).toBeLessThan(1)
-      expect(quiltRiseBy({ breath: 0, stir: 1 })).toBeGreaterThan(quiltRiseBy({ breath: 0, stir: 0.5 }))
-    })
-    and('吸飽、吐完，被搖的每一刻，下巴和胸口離被子頂都還有距離', () => {
-      for (const br of [-0.02, 0, 0.02]) for (const [k, chin, chest] of STIRRING) {
-        const more = (quiltRiseBy({ breath: br, stir: Math.sin(Math.PI * k) }) - 1) * QUILT_RISE.up * CM
-        if (chin !== null) expect(chin - CHIN_BY_BR * (br - STIR_BR) + more * AT_CHIN).toBeGreaterThan(0.3)
-        expect(chest - CHEST_BY_BR * (br - STIR_BR) + more * AT_CHEST).toBeGreaterThan(0.3)
-      }
-    })
   })
 
   scenario('穿睡衣、沒綁頭巾時躺平一點、低一點，後腦勺的頭髮靠在枕頭上（第 1616 項，店主「老闆的頭有點浮空」）', ({ then, and }) => {

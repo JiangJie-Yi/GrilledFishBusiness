@@ -28,7 +28,7 @@ function Tile({ lang, van, list, now }: { lang: Lang; van: Van; list: readonly O
   const tag = stage === 'door' ? says.door(done, all) : stage === 'sign' ? says.sign : stage === 'carry' ? says.carry(done, all) : stage === 'soon' ? says.soon : stage === 'road' ? says.road : stage === 'ordered' ? says.ordered : null
   const tip = o && {
     title: `${name}：${dueSaid(o.due, lang, now)}`,
-    hint: `${goodsSaid(goodsOfOrder(o, true), lang, 5)}，${says.paid(money(o.paid))}${list.length > 1 ? `。${says.next(dueSaid(list[1].due, lang, now))}` : ''}`,
+    hint: `${goodsSaid(goodsOfOrder(o, true, true), lang, 5)}，${says.paid(money(o.paid))}${list.length > 1 ? `。${says.next(dueSaid(list[1].due, lang, now))}` : ''}`,
   }
   return (
     <li className={`way-van is-${van}${stage ? ` is-${stage}` : ''}`} onPointerEnter={tip ? () => setTip(tip) : undefined} onPointerLeave={tip ? () => setTip(null) : undefined}>

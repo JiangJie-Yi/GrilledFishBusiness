@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { FUTON_AT, FUTON_REST, LAY_S, LAY_TOTAL, RISE_S, RISE_TOTAL, WAKE_AT, bossRest, bossTire, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp } from '@/game/staff/bossStamina'
+import { BOSS_BODY, FUTON_AT, FUTON_REST, LAY_S, LAY_TOTAL, RISE_S, RISE_TOTAL, WAKE_AT, bossRest, bossTire, bossWorn, dayOn, layBeat, riseBeat, sleepsDown, wakesUp } from '@/game/staff/bossStamina'
 import { restPerHour } from '@/data/staff'
 
 feature('老闆的體力：營業時會累、休息會回來，累了在一樓打地舖睡', () => {
@@ -37,6 +37,12 @@ feature('老闆的體力：營業時會累、休息會回來，累了在一樓�
   })
 
   // (item 1475: laid out from its head, he walks on along it from there (the pillow's put down behind him as he goes): no beat of its own)
+  scenario('按「前往下一個營業日」跳到 16:00：他也睡飽了，不會還躺著（第 1999 項）', ({ given, when, then, and }) => {
+    given('收店時累到打地舖', (w) => { BOSS_BODY.fatigue = 85; w.n = BOSS_BODY.dayOn; expect(sleepsDown(BOSS_BODY.fatigue)).toBe(true) })
+    when('時鐘從 02:45 跳到 16:00', () => { dayOn(13.25) })
+    then('體力回滿，不用等開店才起來，也不會又去睡', () => { expect(wakesUp(BOSS_BODY.fatigue, false)).toBe(true); expect(sleepsDown(BOSS_BODY.fatigue)).toBe(false); expect(BOSS_BODY.fatigue).toBeLessThan(1) })
+    and('畫面上的他知道要站回自己的位置', (w) => { expect(BOSS_BODY.dayOn).toBe(w.n + 1) })
+  })
   scenario('打地舖的順序：攤開墊被、走上去、躺下、蓋被，然後睡著', ({ then, and }) => {
     then('一開始在攤墊被', () => { expect(layBeat(0.2).phase).toBe('unroll') })
     and('依序走上去、躺下、蓋被', () => {

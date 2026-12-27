@@ -158,5 +158,12 @@ export function tieBeat(k: number): { phase: TiePhase; u: number; apart: number 
 /** the owner's body, shared by the page and the 3D: his fatigue (App ticks it), and where he is with his futon (Boss: 'off' up and about,
  * 'going' to its place, 'laying' it down and getting in, 'asleep', 'rising' and putting it away), since when (performance.now), and how far
  * through the walk there he is (0..1) */
-export const BOSS_BODY = { fatigue: 0, bed: 'off' as 'off' | 'going' | 'laying' | 'asleep' | 'rising', since: 0 }
+// (`dayOn`, item 1999: the clock set on so often to a next day's getting ready (dayOn()): he's up and at his place at once, wherever that found him)
+export const BOSS_BODY = { fatigue: 0, bed: 'off' as 'off' | 'going' | 'laying' | 'asleep' | 'rising', since: 0, dayOn: 0 }
+/** (item 1999) the clock set on by `hours` to a next day's getting ready (the button): he's slept it off as his staff have, and been up a while. Left as tired as the night had him, he lay
+ * asleep past 16:00 till the shop opened, or went off to bed then, with a van at the door and nobody to sign for it. (A hair of it left: the next tick's rest takes it, and tells the office) */
+export function dayOn(hours: number) {
+  BOSS_BODY.fatigue = Math.max(0.05, bossRest(BOSS_BODY.fatigue, hours, true))
+  BOSS_BODY.dayOn++
+}
 export { TIRED_AT }

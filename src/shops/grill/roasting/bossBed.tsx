@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { NAMED_PIECES } from '@/data/editText'
-import { BOSS_BED, FLOOR_CHECK, FUTON, SEATS_SAT, seatsOf } from '@/shops/grill/bar'
+import { BOSS_BED, FLOOR_CHECK, FUTON, FUTON_ROOM, SEATS_SAT, seatsOf } from '@/shops/grill/bar'
 import { useGLTF } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { keepOut } from '@/game/kitchen/hearthGuard'
@@ -23,8 +23,9 @@ import { takenBy } from '@/game/staff/keptOff'
 import { roundClear } from '@/game/staff/roundClear'
 import { BED, doorStepY, soleUp } from '@/game/staff/doorSteps'
 import { FOLD_BACK } from '@/game/staff/futonBow'
-import { QUILT_OVER, QUILT_RISE, QUILT_UNDER, overAcross, overBy, overLift, overReach, quiltLength, quiltRiseBy } from '@/game/staff/sleepQuilt'
+import { OVER_OWNER, QUILT, QUILT_UNDER, newQuilt, quiltAs, type QuiltOver, type QuiltUnder } from '@/game/staff/sleepQuilt'
 import { CASHIER_TURN, counterStand } from './crew'
+import { bendQuilt, makeQuiltCloth } from './quiltCloth'
 
 /**
  * Where the owner lays his futon down, the nights he's too tired for the stair (item 444, the owner's, 2026-11-21: 「老闆也有體力值，累了也會
@@ -219,53 +220,38 @@ function floorMap(meshes: THREE.Mesh[], g: THREE.Object3D, c0: THREE.Vector3, fl
   return r.value
 }
 type FloorMap = ReturnType<typeof floorMap>
-/** (item 1287) how far round the step he stands on at the futon's foot is kept clear (the maps', the world's): his reach standing and turning
+/** (item 1287) how far round the step he stands on off the futon's head is kept clear (the maps', the world's): his reach standing and turning
  * there and walking up to it (his big head, his elbows and sleeves: 0.6 round his feet, the walk's map keeps only 0.26 of it clear) and a
  * little; 0.5 left the kabuto's stand 0.59 off, in his side from his knee to his shoulder as he came to it */
 const STAND_CLEAR = 0.66
 /** where the futon lies clear on a map, its middle at (u, v) and its length's way (du, dv) one of the room's four: the futon and a hand's
- * margin clear and in the shop on the one floor, and the spot before its foot he steps up from; and nothing of it in `keepOut` (the map's
- * rectangles: before a door) */
+ * margin clear and in the shop on the one floor, and the spot off its head he lays it out and folds it from; and nothing of it in `keepOut`
+ * (the map's rectangles: before a door) */
 function futonFits(f: FloorMap, u: number, v: number, du: number, dv: number, keepOut: [number, number, number, number][] = [], tall: FloorMap | null = null) {
   // (item 1557, the owner's 「記得睡覺的時候要選對地方，勿穿模」: as wide as its quilt lies over it, out past the mattress either side 16 cm
-  // in the air, not the mattress's width (the quilt's corner over the kabuto's stand beside it))
-  const half = FUTON.L * GRILL_SCALE / 2, wide = Math.max(FUTON.W, FUTON.quiltW) * GRILL_SCALE / 2 + 0.06
-  const eu = du ? half + 0.06 : wide, ev = dv ? half + 0.06 : wide
+  // in the air, not the mattress's width (the quilt's corner over the kabuto's stand beside it); item 2030: bar.ts's FUTON_ROOM)
+  const half = FUTON.L * GRILL_SCALE / 2, wide = FUTON_ROOM.wide * GRILL_SCALE, long = FUTON_ROOM.long * GRILL_SCALE
+  const eu = du ? long : wide, ev = dv ? long : wide
   if (f.taken(u - eu, u + eu, v - ev, v + ev)) return null
   if (keepOut.some(([u0, u1, v0, v1]) => u + eu > u0 && u - eu < u1 && v + ev > v0 && v - ev < v1)) return null
-  const bu = u + du * (half + 0.8), bv = v + dv * (half + 0.8)
-  if (f.taken(bu - 0.15, bu + 0.15, bv - 0.15, bv + 0.15)) return null
-  // (item 1287: and the step off its foot's end he stands on to lay it out and to fold it (Boss's `off`, 0.14 on), as far round it as he
-  // reaches: laid by the corner, the red kabuto's stand there was 0.49 from where he stood, in his arm and his side as he came to it and as he
-  // got up)
-  const ou = u + du * (half + 0.14 * GRILL_SCALE), ov = v + dv * (half + 0.14 * GRILL_SCALE)
-  if (f.taken(ou - STAND_CLEAR, ou + STAND_CLEAR, ov - STAND_CLEAR, ov + STAND_CLEAR)) return null
-  // (item 1378: and as far round where he stands to lay it out now, a step further back (FOLD_BACK, where item 1364 has him fold it); his
-  // way onto it is over the step he stood on before)
-  const nu = u + du * (half + FOLD_BACK * GRILL_SCALE), nv = v + dv * (half + FOLD_BACK * GRILL_SCALE)
-  if (f.taken(nu - STAND_CLEAR, nu + STAND_CLEAR, nv - STAND_CLEAR, nv + STAND_CLEAR)) return null
-  // (item 1475, the owner's 「不准穿模」: and as far round where he stands off its head, the same step back (FOLD_BACK): he lays it out from
-  // there of a night and steps on there (game/staff/layFromHead); its foot's spots are where he gets off and folds it of a morning)
+  // (item 1475, the owner's 「不准穿模」: and as far round as he reaches where he stands off its head, a step back (FOLD_BACK): he lays it out
+  // from there of a night and steps on there (game/staff/layFromHead), and gets off and folds it there of a morning (item 1489). Item 2030:
+  // the three spots past its foot he did that from before then (items 537, 1287, 1378) were still asked for, and nowhere in the shop had them
+  // clear as well: no place ever found, it was laid where it's laid out to be whatever stood there, its foot 25 cm into the kabuto's stand)
   const hu = u - du * (half + FOLD_BACK * GRILL_SCALE), hv = v - dv * (half + FOLD_BACK * GRILL_SCALE)
   if (f.taken(hu - STAND_CLEAR, hu + STAND_CLEAR, hv - STAND_CLEAR, hv + STAND_CLEAR)) return null
-  const m = f.at(u, v), before = f.at(bu, bv), off = f.at(hu, hv)
+  const m = f.at(u, v), off = f.at(hu, hv)
   // (and that spot clear up to his height (the shop's map, his: item 652, the Tester window's: laid by the side counter, he stood up to fold it
-  // under its top, 1.2 m up, and through a stool's seat going back); item 1287: and where he stands, as far round)
+  // under its top, 1.2 m up, and through a stool's seat going back))
   if (tall) {
-    const q = before.clone().sub(tall.at(0, 0)), tu = q.dot(tall.U), tv = q.dot(tall.V)
-    if (tall.taken(tu - 0.15, tu + 0.15, tv - 0.15, tv + 0.15)) return null
-    const o = f.at(ou, ov).sub(tall.at(0, 0)), su = o.dot(tall.U), sv = o.dot(tall.V)
-    if (tall.taken(su - STAND_CLEAR, su + STAND_CLEAR, sv - STAND_CLEAR, sv + STAND_CLEAR)) return null
-    const n = f.at(nu, nv).sub(tall.at(0, 0)), nu2 = n.dot(tall.U), nv2 = n.dot(tall.V)
-    if (tall.taken(nu2 - STAND_CLEAR, nu2 + STAND_CLEAR, nv2 - STAND_CLEAR, nv2 + STAND_CLEAR)) return null
     const h = off.clone().sub(tall.at(0, 0)), hu2 = h.dot(tall.U), hv2 = h.dot(tall.V)
     if (tall.taken(hu2 - STAND_CLEAR, hu2 + STAND_CLEAR, hv2 - STAND_CLEAR, hv2 + STAND_CLEAR)) return null
   }
   const corners = [-1, 1].flatMap((su) => [-1, 1].map((sv) => f.at(u + su * eu, v + sv * ev)))
-  if (![m, ...corners, before, off].every(f.inRoom)) return null
+  if (![m, ...corners, off].every(f.inRoom)) return null
   const lv = f.level(m)
-  if (!corners.every((q) => f.level(q) === lv) || f.level(before) !== lv || f.level(off) !== lv) return null
-  return { foot: f.at(u + du * half, v + dv * half), head: f.at(u - du * half, v - dv * half), before }
+  if (!corners.every((q) => f.level(q) === lv) || f.level(off) !== lv) return null
+  return { foot: f.at(u + du * half, v + dv * half), head: f.at(u - du * half, v - dv * half) }
 }
 /** what the boss's way to bed goes by, found in one walk round the scene (item 543: a walk round it for each, eight thousand things a walk) */
 type BedFinds = { door: THREE.Object3D | null; fridge: THREE.Object3D | null
@@ -1231,98 +1217,69 @@ export const BossBedWays = memo(function BossBedWays({ open, research }: { open:
  * then (Boss's, `held`), its quilt pressed in at its sides as he hugs it. Toon-lit as the room; unseen while it's put away.
  */
 /** (item 1364) the pillow onto the folded stack: how far in from the quilt's fold's end it sits, how far it presses into it (the model's own
- * units); the quilt's height as folded (of as it lies over him); up by this far through the fold, over onto it from this far on */
-const PILLOW_FOLD = { inset: 0.01, sink: 0.003, squash: 0.35, upBy: 0.5, overFrom: 0.4 }
-/** (item 1475) the quilt's raised middle (game/staff/sleepQuilt's QUILT_RISE) and (item 1557) its end over his chin and mouth (QUILT_OVER) as
- * two morphs of its shape (its own frame: up its y, along it its z from its foot, across it its x): raised (as far as he's under it:
- * quiltRiseBy), over his face (as far as it's drawn up over him: overBy) */
-function quiltRise(g: THREE.BufferGeometry, q = QUILT_RISE, o = QUILT_OVER) {
-  const p = g.attributes.position, box = new THREE.Box3().setFromBufferAttribute(p as THREE.BufferAttribute)
-  const half = Math.max(-box.min.x, box.max.x) || 1, len = box.max.z - box.min.z || 1
-  const up = new Float32Array(p.count * 3), over = new Float32Array(p.count * 3)
-  for (let i = 0; i < p.count; i++) {
-    const along = (p.getZ(i) - box.min.z) / len, across = Math.abs(p.getX(i)) / half
-    up[i * 3 + 1] = q.up * THREE.MathUtils.smoothstep(along, q.from, q.full) * (1 - THREE.MathUtils.smoothstep(across, q.flat, q.edge))
-    const face = overAcross(across, o)
-    over[i * 3 + 1] = overLift(along, o) * face
-    over[i * 3 + 2] = overReach(along, o) * face
-  }
-  return [new THREE.Float32BufferAttribute(up, 3), new THREE.Float32BufferAttribute(over, 3)]
-}
+ * units); up by this far through the fold, over onto it from this far on */
+const PILLOW_FOLD = { inset: 0.01, sink: 0.003, upBy: 0.5, overFrom: 0.4 }
 const FUTON_URL = import.meta.env.BASE_URL + 'models/futon.glb'
 useGLTF.preload(FUTON_URL)
-/** (item 1674, the owner's 「老闆的寢具是固定的，在二樓也得一樣」) a set of it of its own, out of the loaded model: its parts, toon-lit, its quilt's
- * shapes made (quiltRise), and where its parts are as made; one for his bed downstairs (BossFuton), one for him up in the room upstairs
- * (rooms/DormRoom's OwnerAlone). `print`, (item 1674) another quilt's picture for its quilt (one living in's) */
+/** (item 1674, the owner's 「老闆的寢具是固定的，在二樓也得一樣」) a set of it of its own, out of the loaded model: its parts, toon-lit, its quilt a cloth
+ * (item 2030: quiltCloth), and where its parts are as made; one for his bed downstairs (BossFuton), one for him up in the room upstairs
+ * (rooms/DormRoom's OwnerAlone). `print`, (items 1674, 2030) one living in's print on its quilt (blender/futon.py's: a scrap of each comes with the
+ * model, taken off it here); `over`, (item 2030) who's under it */
+export type QuiltPrint = '' | 'Blue' | 'Pink'
 export type FutonParts = ReturnType<typeof makeFuton>
-export function makeFuton(scene: THREE.Object3D, print: THREE.Texture | null = null) {
+export function makeFuton(scene: THREE.Object3D, print: QuiltPrint = '', over: QuiltOver = OVER_OWNER) {
   const r = (scene.getObjectByName('FutonRoot') ?? scene).clone(true)
   r.position.set(0, 0, 0)
-  const made = new Map<THREE.Material, THREE.Material>()
+  const scraps = r.children.filter((o) => o.name.startsWith('FutonPrint')), theirs = scraps.find((o) => o.name === 'FutonPrint' + print) as THREE.Mesh | undefined
+  for (const o of scraps) r.remove(o)
+  const kake = r.getObjectByName('FutonKake') as THREE.Mesh, shiki = r.getObjectByName('FutonShiki')!, pillow = r.getObjectByName('FutonMakura')!
+  const flat = kake.geometry, made = new Map<THREE.Material, THREE.Material>()
   r.traverse((o) => {
     const m = o as THREE.Mesh
     if (!m.isMesh) return
     const src = m.material as THREE.MeshStandardMaterial
     let t = made.get(src)
-    if (!t) {
-      // (its own copy of its picture, for its repeat and offset as its quilt's pulled up (drawFuton); each set its own)
-      const map = (src.name === 'FutonKake' && print) || src.map
-      t = new THREE.MeshToonMaterial({ color: '#ffffff', map: map ? map.clone() : null }); t.name = src.name; made.set(src, t)
-    }
+    if (!t) { t = new THREE.MeshToonMaterial({ color: '#ffffff', map: ((m === kake && theirs?.material as THREE.MeshStandardMaterial) || src).map }); t.name = src.name; made.set(src, t) }
     m.material = t
     m.receiveShadow = true
   })
-  // (item 1475: the quilt's raised middle and its end drawn back, shapes of its own (the loaded model's left as it is), there before its ink
-  // line's made, to bend it)
-  const km = r.getObjectByName('FutonKake') as THREE.Mesh
-  km.geometry = km.geometry.clone()
-  km.geometry.morphAttributes.position = quiltRise(km.geometry)
-  km.geometry.morphTargetsRelative = true
-  km.updateMorphTargets()
-  inkModel(r, () => false, { width: 0.0009, weld: true })
-  const kake = r.getObjectByName('FutonKake')!, shiki = r.getObjectByName('FutonShiki')!
+  // (item 2030: its quilt a cloth of its own, folded up at its foot as it comes (what's measured off it below is as it's folded), its ink line on the
+  // very same points, to bend as one with it; never merged into the room's, it moves)
+  const cloth = makeQuiltCloth(flat, !!theirs), pose = newQuilt()
+  kake.geometry = cloth.g
+  pose.up = 0
+  bendQuilt(cloth, pose, over)
+  inkModel(r, (m) => m === kake, { width: 0.0009, weld: true })
+  inkModel(kake, () => false, { width: 0.0009 })
+  kake.traverse((o) => { o.userData.noWorld = true })
   // (item 1364: hugged, the quilt's fold pressed in at its sides to the mattress's width (it hangs out past them): carried through the staff's
   // doorway the stack was wider than what's clear of it open)
   r.updateMatrixWorld(true)
   const halfX = (o: THREE.Object3D) => { const bb = new THREE.Box3().setFromObject(o); return bb.isEmpty() ? 1 : Math.max(-bb.min.x, bb.max.x) }
   const hugX = Math.min(1, halfX(shiki) / halfX(kake))
   // (item 1364: the pillow on the folded stack: on the quilt's fold, not past its end (put at its head's place shortened with the mattress,
-  // it was past the quilt's fold over the bare mattress, 11 cm of air under it (22 in the room) as he carried it, the quilt 0.74 long now):
-  // its middle `stackZ` along, its bottom on the fold's top under it, `stackY` its own place up (the quilt as folded, a third its length and
-  // PILLOW_FOLD.squash its height, risen as the mattress thickens under it))
-  const pillow = r.getObjectByName('FutonMakura')!, pBox = new THREE.Box3().setFromObject(pillow)
-  const kBox = new THREE.Box3().setFromObject(kake)
+  // it was past the quilt's fold over the bare mattress, 11 cm of air under it (22 in the room) as he carried it):
+  // its middle `stackZ` along, its bottom on the fold's top under it, `stackY` its own place up (risen as the mattress thickens under it))
+  const pBox = new THREE.Box3().setFromObject(pillow), kBox = cloth.g.boundingBox!.clone()
   const pHalfZ = (pBox.max.z - pBox.min.z) / 2, pHalfX = (pBox.max.x - pBox.min.x) / 2, pDown = pillow.position.y - pBox.min.y
-  const stackZ = Math.max(pHalfZ, kBox.max.z / 3 - pHalfZ - PILLOW_FOLD.inset)
-  const kp = ((kake as THREE.Mesh).geometry?.attributes.position as THREE.BufferAttribute | undefined)
-  let under = kBox.max.y
-  if (kp) {
-    under = -Infinity
-    const v = new THREE.Vector3()
-    for (let i = 0; i < kp.count; i++) {
-      v.fromBufferAttribute(kp, i).applyMatrix4(kake.matrix)
-      if (Math.abs(v.x - pillow.position.x) <= pHalfX && Math.abs(v.z / 3 - stackZ) <= pHalfZ && v.y > under) under = v.y
-    }
-    if (!Number.isFinite(under)) under = kBox.max.y
-  }
-  const stackY = under * PILLOW_FOLD.squash + (2 / 3) * FUTON.top * 1.6 + pDown - PILLOW_FOLD.sink
-  // (item 1475: laid out from its head, how long the mattress is spread out and the quilt folded (a third of it, sleepQuilt's quiltLength
-  // uncovered), the model's own units)
-  const sBox = new THREE.Box3().setFromObject(shiki), mLen = sBox.max.z - shiki.position.z, qLen = quiltLength(0) * kBox.max.z
-  return { r, shiki, kake, pillow, hugX, stackZ, stackY, shikiZ: shiki.position.z, mLen, qLen, print,
-    pillowAt: pillow.position.clone(), kakeMap: ((kake as THREE.Mesh).material as THREE.MeshToonMaterial)?.map ?? null }
+  const stackZ = Math.max(pHalfZ, kBox.max.z - QUILT.loop - pHalfZ - PILLOW_FOLD.inset), kp = cloth.g.attributes.position
+  let top = -Infinity
+  for (let i = 0; i < kp.count; i++) if (Math.abs(kp.getX(i) - pillow.position.x) <= pHalfX && Math.abs(kp.getZ(i) - stackZ) <= pHalfZ && kp.getY(i) > top) top = kp.getY(i)
+  if (!Number.isFinite(top)) top = kBox.max.y
+  const stackY = top + (2 / 3) * FUTON.top * 1.6 + pDown - PILLOW_FOLD.sink
+  // (item 1475: laid out from its head, how long the mattress is spread out and the quilt folded, the model's own units)
+  const sBox = new THREE.Box3().setFromObject(shiki), mLen = sBox.max.z - shiki.position.z, qLen = kBox.max.z
+  return { r, shiki, kake, pillow, hugX, stackZ, stackY, shikiZ: shiki.position.z, mLen, qLen, print, over, cloth, pose, pillowAt: pillow.position.clone() }
 }
 /** how far along a set of it is (BOSS_BED.futon's, or the room upstairs' own): folded at its foot, unrolled, its quilt drawn up over the one in
  * it, its pillow down, its quilt hugged in (held), laid out from its head */
 export type FutonDraw = { fold: number; unroll: number; cover: number; pillow: number; hug?: number; head?: boolean
-  /** (item 1674) its quilt as much longer (as far up the one in it as their chin), wider (let out over two), across its middle by (its own
-   * units) */
-  reach?: number; widen?: number; shift?: number
-  /** (item 1674) how much of its swell over the one under it (its rise morph: the owner's belly; the staff slimmer), and of its end lifted
-   * over their chin and mouth (its over morph; 1 as it is over him) */
-  swell?: number; over?: number }
-/** a set of it drawn as far along as `f` is, its quilt's middle up and down with what's under it (`under`: game/staff/sleepQuilt's) */
-export function drawFuton(parts: FutonParts, f: FutonDraw, under: { breath: number; stir: number } = QUILT_UNDER) {
+  /** (item 2030) which way its quilt goes between folded and drawn up: out of its fold in three (0), turned back over itself (1: sleepQuilt's QuiltPose) */
+  turned?: number
+  /** (item 1674) its quilt wider (let out over two), across its middle by (its own units) */
+  widen?: number; shift?: number }
+/** a set of it drawn as far along as `f` is, its quilt over what's under it (`under`: game/staff/sleepQuilt's) */
+export function drawFuton(parts: FutonParts, f: FutonDraw, under: QuiltUnder = QUILT_UNDER) {
   // (folded in three at its foot as it comes; unrolled to its head; folded up again in the morning)
   const ease = (k: number) => k * k * (3 - 2 * k)
   const fold = ease(Math.min(1, f.fold))
@@ -1333,24 +1290,10 @@ export function drawFuton(parts: FutonParts, f: FutonDraw, under: { breath: numb
   // fold going along with the spreading end, from the near end of the stack as it comes to lie at its foot)
   const from = f.head ? 1 - len : 0
   parts.shiki.position.z = parts.shikiZ + from * parts.mLen
-  // (the quilt: folded at its foot on the mattress till it's pulled up over him (cover), its swell rising as it goes; back to its fold in
-  // the morning as he throws it back)
-  const cv = ease(f.cover) * (1 - fold)
-  const kl = 1 / 3 + (2 / 3) * cv
-  // (its swell up to his full height as soon as it's being pulled over him (item 631, the owner's 「睡覺動畫有破綻」: risen with its
-  // length, half pulled up it was half his height, and his shirt and his hands came out through its top)
-  // (item 1398, the owner's 「睡覺棉被可蓋住下巴」: and as long as it comes up over his chin (game/staff/sleepQuilt), its foot where it was:
-  // at its own length it stopped at his neck, the mattress seen between it and his chin from over him)
-  const opened = ease(Math.min(1, cv / 0.2))
-  parts.kake.scale.set((1 - (1 - parts.hugX) * (f.hug ?? 0)) * (f.widen ?? 1), PILLOW_FOLD.squash + (1 - PILLOW_FOLD.squash) * opened, quiltLength(cv) * (f.reach ?? 1))
-  // (item 1475: its middle raised over him as it's opened out (QUILT_RISE); folded, none of it (the pillow's put on its fold); its middle up
-  // and down with his breath and his stirring under it (quiltRiseBy). Item 1557: its end over his chin and mouth as it comes up over them
-  // (QUILT_OVER), with his breath; slipping back off them as he stirs (the cover drawn down: stirCover))
-  const km = parts.kake as THREE.Mesh
-  if (km.morphTargetInfluences) { km.morphTargetInfluences[0] = opened * quiltRiseBy(under) * (f.swell ?? 1); km.morphTargetInfluences[1] = opened * overBy(cv, under.breath) * (f.over ?? 1) }
-  // (its picture as long as what's shown of it, its head's band at its head (item 474, the owner's 「棉被被拉開的時候破圖了」: shortened, the
-  // whole picture was squeezed into it, the crosses a third their size and running, as it was pulled up over him))
-  if (parts.kakeMap) { parts.kakeMap.repeat.set(1, kl); parts.kakeMap.offset.set(0, 1 - kl) }
+  // (item 2030: the quilt, a cloth: folded in three at its foot on the mattress till it's drawn up over the one in it (cover), turned back over itself
+  // as it's put back in the morning; its length never changes, so neither does its picture: bent, not squeezed)
+  bendQuilt(parts.cloth, quiltAs(parts.pose, f.cover, f.turned ?? 0, Math.min(1, f.fold), under), parts.over, f.widen)
+  parts.kake.scale.x = (1 - (1 - parts.hugX) * (f.hug ?? 0)) * (f.widen ?? 1)
   parts.kake.position.set(f.shift ?? 0, (1 - len) * FUTON.top * 1.6, f.head ? (parts.mLen - parts.qLen) * Math.min(1, from * 1.5) : 0)
   // (the pillow: dropped at its head, a little bounce; on the folded stack in the morning: item 1364, up first, then over onto the quilt's
   // fold (along it at once it went in through the fold's end))
@@ -1361,17 +1304,18 @@ export function drawFuton(parts: FutonParts, f: FutonDraw, under: { breath: numb
   parts.pillow.position.set(parts.pillowAt.x, parts.pillowAt.y + (1 - pk) * 0.25 + Math.sin(pk * Math.PI) * 0.03 + (parts.stackY - parts.pillowAt.y) * up, pz)
 }
 /** (item 1674) the sets up in the room upstairs (rooms/DormRoom's: the owner's, each living in's with their quilt's print): each made once and
- * kept by `key` (the room comes and goes as it's looked at; made again each time, its quilt's shapes and ink line were left behind) */
+ * kept by `key` (the room comes and goes as it's looked at; made again each time, its quilt's shape and ink line were left behind) */
 const KEPT = new Map<string, FutonParts>()
-export function useKeptFuton(key: string, print: THREE.Texture | null = null): FutonParts {
+export function useKeptFuton(key: string, print: QuiltPrint = '', over: QuiltOver = OVER_OWNER): FutonParts {
   const gltf = useGLTF(FUTON_URL) as unknown as { scene: THREE.Group }
   return useMemo(() => {
     const was = KEPT.get(key)
-    if (was && was.print === print) return was
-    const made = makeFuton(gltf.scene, print)
+    if (was && was.print === print && was.over === over) return was
+    was?.cloth.g.dispose()
+    const made = makeFuton(gltf.scene, print, over)
     KEPT.set(key, made)
     return made
-  }, [gltf, key, print])
+  }, [gltf, key, print, over])
 }
 export const BossFuton = memo(function BossFuton() {
   const gltf = useGLTF(FUTON_URL) as unknown as { scene: THREE.Group }
