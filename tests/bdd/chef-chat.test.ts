@@ -1,10 +1,14 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { understand } from '@/game/kitchen/chefChat'
+import { dishName, understand } from '@/game/kitchen/chefChat'
+import { freshIdeas, trialIdeas, type Idea } from '@/game/kitchen/research'
+import { CHEF_TALK } from '@/data/chefTalk'
 import { DISHES } from '@/data/menu'
-import { MENU_MAX } from '@/data/recipes'
+import { MENU_MAX, signature, type Seasoning } from '@/data/recipes'
 
 const shop = DISHES.find((d) => d.id === 'grilledfish')!
+/** what a dish is called, whichever order its seasonings come in */
+const called = (x: { id: string; dabs: Seasoning[] }) => dishName(shop, x.id, signature(x.dabs), 'zh')
 
 feature('跟二廚說話（中、日、英都聽得懂）', () => {
   scenario('快捷鈕的三種語言意思一樣', ({ then, and }) => {
@@ -51,6 +55,31 @@ feature('跟二廚說話（中、日、英都聽得懂）', () => {
     })
     but('「都好吃」是在誇他，不是叫他做', () => {
       expect(understand('都好吃', shop)).toEqual({ kind: 'chat', topic: 'praise' })
+    })
+  })
+  // (item 2028, the owner's 「這個有BUG，假設是我手動key字，他不會有反應。」: 味噌烤銀鱈 was on the menu, and he went on recommending it, made it, and nothing came of it)
+  scenario('問他還有什麼推薦的：不推薦已經在菜單上或試過的菜', ({ given, when, then, and }) => {
+    given('菜單上有味噌烤銀鱈（味噌加醬油兩種調味）', (w) => {
+      w.known = new Set([called({ id: 'Gindara', dabs: ['miso', 'soy'] })])
+      expect([...(w.known as Set<string>)]).toEqual(['味噌烤銀鱈'])
+    })
+    when('他想還能推薦什麼', (w) => { w.ideas = freshIdeas(trialIdeas(shop), w.known as Set<string>, called) })
+    then('沒有味噌烤銀鱈，不管兩種調味先放哪一種、加的是鹽還是醬油', (w) => {
+      expect((w.ideas as Idea[]).map((x) => dishName(shop, x.id, x.dabs, 'zh'))).not.toContain('味噌烤銀鱈')
+    })
+    and('同一個名字只出現一次，其他沒做過的都還在', (w) => {
+      const names = (w.ideas as Idea[]).map(called)
+      expect(new Set(names).size).toBe(names.length)
+      expect(names.length).toBe(new Set(trialIdeas(shop).map(called)).size - 1)
+    })
+  })
+  scenario('做好以後說的話是真的：已經在菜單上的，不說記在「未上架」', ({ then, and }) => {
+    then('菜單上沒有的：記在「未上架」', () => { expect(CHEF_TALK.zh.made('味噌烤銀鱈', 90, false)).toContain('已經記在「未上架」了') })
+    and('菜單上有的：說菜單上已經有了（三種語言）', () => {
+      expect(CHEF_TALK.zh.made('味噌烤銀鱈', 90, false, true)).toContain('菜單上已經有了')
+      expect(CHEF_TALK.zh.made('味噌烤銀鱈', 90, false, true)).not.toContain('未上架')
+      expect(CHEF_TALK.ja.made('銀だら', 90, false, true)).not.toContain('未掲載')
+      expect(CHEF_TALK.en.made('black cod', 90, false, true)).not.toContain('Off menu')
     })
   })
 })

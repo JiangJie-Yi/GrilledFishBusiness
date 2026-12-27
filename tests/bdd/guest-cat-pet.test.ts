@@ -1,7 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { GUEST_PET_GAP_S, GUEST_PET_NEAR, GUEST_PET_NIGHT_MOST, GUEST_PET_P, GUEST_PET_VISIT_MOST, guestMayPet, guestPetWanted, type GuestPetAsk } from '@/game/guests/catPet'
-import { catGap } from '@/game/world/strayCats'
 import { OPEN_AT, CLOSE_AT } from '@/game/world/hours'
 
 // (item 1744, the owner's, 2026-12-20: 「其他客人看到看到貓咪有機率會去嚕貓」)
@@ -20,8 +19,8 @@ function seeded(seed: number) {
 }
 
 /**
- * A night's business as the shop has it (the game's seconds: a minute a second at x1): the cats come as game/world/strayCats' catGap has them
- * (at night 150..270 minutes apart), each out on the front's strip where it may be stroked for `okS` of its visit (item 1744's probe, a
+ * A night's business as the shop has it (the game's seconds: a minute a second at x1): the cat that lives in the yard is round at the front as game/world/catHome has it
+ * (five or six times a day and night: 190..300 minutes apart), each time out on the front's strip where it may be stroked for `okS` of its visit (item 1744's probe, a
  * first night: 27 s of the night in all, about 9 a visit, mostly walking through; one that stops there, sitting or grooming, 20 and more),
  * and near enough a customer's way `nearShare` of that; `guests` customers in, each passing it twice (in and out), at times through the night; of those coming
  * in, `queued` with others waiting for a seat; of those going, `angry` in a huff. Each pass while the cat's out there and near asks
@@ -30,7 +29,7 @@ function seeded(seed: number) {
 function night(rnd: () => number, m = { guests: 48, okS: 20, nearShare: 0.9, queued: 0.4, angry: 0.1, petS: 12 }) {
   const open = OPEN_AT, len = ((CLOSE_AT - OPEN_AT + 1440) % 1440)
   const visits: { at: number; v: number }[] = []
-  for (let t = open + 20 + rnd() * 40, v = 1; t < open + len; t += catGap(t % 1440, rnd), v++) visits.push({ at: t, v })
+  for (let t = open + 20 + rnd() * 40, v = 1; t < open + len; t += 190 + rnd() * 110, v++) visits.push({ at: t, v })
   const passes: { t: number; way: 'enter' | 'leave' }[] = []
   for (let i = 0; i < m.guests; i++) {
     const t = open + rnd() * (len - 60)
