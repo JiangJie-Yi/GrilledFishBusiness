@@ -1,4 +1,5 @@
 import { _roots, type RenderCallback } from '@react-three/fiber'
+import { steadyRef } from './steadyLoop'
 
 /**
  * (item 1913) Which of the shop's own workings take a frame's time, for the FPS panel: each useFrame timed, and told by the component it's in. On the dev
@@ -33,7 +34,7 @@ function name() {
     for (let f: Fiber | null = top ?? null; f; ) {
       if (typeof f.type === 'function' || (typeof f.type === 'object' && f.type !== null)) {
         for (let h = f.memoizedState as Hook | null; h && typeof h === 'object' && 'next' in h; h = h.next) {
-          const row = rows.get(h.memoizedState as Ref)
+          const row = rows.get(steadyRef(h.memoizedState) ?? (h.memoizedState as Ref))
           if (row && !row.name) row.name = nameOf(f.type) || '?'
         }
       }
