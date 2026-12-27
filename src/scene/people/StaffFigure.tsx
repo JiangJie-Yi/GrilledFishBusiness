@@ -848,7 +848,7 @@ function talkOf(id: string) {
 }
 /** (item 1245) what one of those upstairs is doing (DormRoom's residents), said by the hint over them, [zh, ja, en]; item 1960: each thing they do there, over the hired as
  * well (what a click opens after it) */
-const HOME_HINT: Record<DormDoing, readonly [string, string, string]> = {
+export const HOME_HINT: Record<DormDoing, readonly [string, string, string]> = {
   watch: ['在看電視', 'テレビを見ている', 'Watching TV'],
   handheld: ['在玩掌機', '携帯ゲーム中', 'On their handheld'],
   table: ['在喝茶', 'お茶を飲んでいる', 'Having tea'],

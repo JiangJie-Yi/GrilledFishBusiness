@@ -30,7 +30,7 @@ export type At3 = readonly [x: number, y: number, z: number]
 export const HANDS = {
   cord: [-0.36, 0.87, 0.2], sash: [-0.91, 0.81, -3.2], mat: [-0.9, 0.075, -2.72], ring: [-2.31, 0.56, 0.93], kettle: [-2.42, 0.73, 0.93], cups: [-2.46, 0.92, 0.96], basket: [-0.395, 0.42, 0.17], mugs: [-0.3, 0.44, 0.2],
   door: [-2.25, 0.52, -0.16], pudding: [-2.36, 0.46, -0.3], bin: [0.7, 0.3, 1.15], dial: [-2.296, 0.69, 1.52], tap: [-2.47, 0.7, 0.32], bowl: [-2.44, 0.67, 0.32], drum: [1.572, 0.29, 1.8], rack: [1.68, 0.6, 2.19],
-  bath: [0.93, 0.72, -1.33], can: [-0.02, 0.24, 2.36], leaves: [0.21, 0.5, 2.28], coals: [-0.74, 0.46, 1.7], coalsF: [-0.74, 0.46, 1.8], stove: [-1.62, 0.36, -0.62],
+  bath: [0.93, 0.72, -1.33], can: [0.4, 0.24, 2.36], leaves: [0.63, 0.5, 2.28], coals: [-0.74, 0.46, 1.7], coalsF: [-0.74, 0.46, 1.8], stove: [-1.62, 0.36, -0.62],
 } as const satisfies Record<string, At3>
 /** each one's own shelf at the head of their bed: its middle board */
 export const OWN_X = [-1.717, -0.91, -0.103] as const

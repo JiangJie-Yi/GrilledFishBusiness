@@ -11,9 +11,11 @@ import type { HandLie } from '@/game/staff/dormPoses'
 import { visitSeat } from '@/game/staff/ownerVisit'
 import { DORM_SAT } from '@/game/world/dormNow'
 import type { CrewFace } from '@/scene/people/faceSheet'
+import { FigureHit } from '@/scene/people/FigureHit'
+import { HOME_HINT } from '@/scene/people/StaffFigure'
 import { makeEmote, type Emote } from '@/scene/people/crewEmote'
 import { toDorm } from '@/scene/props/floors'
-import { BossModel, HAND_HANG_L, HAND_HANG_R } from '@/shops/grill/staff/Boss'
+import { BossModel, HAND_HANG_L, HAND_HANG_R, langNow } from '@/shops/grill/staff/Boss'
 import { HOME_VISIT } from '@/shops/grill/bar'
 import { makeHeld } from './held'
 import { AT_HOME, HOME_CTX, type HomeJob } from './homeNow'
@@ -37,6 +39,10 @@ function handTo(o: THREE.Object3D | undefined, h: HandLie, hang: THREE.Vector3, 
   o.rotation.set(h.rx * h.k, h.ry * h.k, h.rz * h.k)
   o.position.copy(P).sub(HANG.copy(hang).applyEuler(o.rotation))
 }
+
+/** (item 2031) his name over him and what he's at, as the others have theirs: what's behind him isn't pointed at through him */
+const hisName = () => AT_HOME.nameOf?.(ID) ?? ''
+const hisHint = () => { const act = AT_HOME.h.who.get(ID)?.act, l = langNow(); return act ? HOME_HINT[act === 'tv' ? 'watch' : act][l === 'ja' ? 1 : l === 'en' ? 2 : 0] : '' }
 
 export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lifeMat }: {
   /** the stair's head; how many live in; his figure's size in the room */
@@ -133,7 +139,7 @@ export const OwnerVisit = memo(function OwnerVisit({ top, living, fig, life, lif
   return (
     <group ref={g} visible={false}>
       <group name="owner-visit" scale={fig}>
-        <group ref={body}><BossModel face="idle" faceOf={faceOf} acting={acting} /></group>
+        <group ref={body}><BossModel face="idle" faceOf={faceOf} acting={acting} /><FigureHit title={hisName} hint={hisHint} own /></group>
         <primitive object={held.root} />
       </group>
     </group>

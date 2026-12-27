@@ -64,6 +64,26 @@ feature('二樓的東西：點了有變化、有人來用', () => {
     then('one cup、one pudding', () => { expect(thingTip('sink', t, a, 0, 'en', name).hint).toMatch(/^1 cup to/); expect(thingTip('fridge', t, a, 0, 'en', name).hint).toMatch(/^1 pudding｜/) })
   })
 
+  scenario('還沒有人住下來的時候，每一樣都說得出話、點得動，冰箱裡沒有布丁', ({ given, then, and }) => {
+    const { t, a } = room(at(15)), known = (x: string) => { if (!x) throw new Error('nobody has no name'); return x }
+    given('樓上沒有人住', () => { a.living = []; a.here = []; a.up = 0; t.duty = ''; t.puddings = [] })
+    then('三種語言指到、點下去都有話說', () => {
+      for (const l of ['zh', 'ja', 'en'] as const) for (const id of THINGS) {
+        expect(thingTip(id, t, a, 0, l, known).hint.length).toBeGreaterThan(1)
+        const p = press(t, id, a)
+        expect(pressTip(id, p, t, a, p.act ? null : '', l, known).title.length).toBeGreaterThan(0)
+      }
+    })
+    and('打開的冰箱說的是沒有布丁', () => { t.door = true; expect(thingTip('fridge', t, a, 0, 'zh', known).hint).toContain('沒有布丁') })
+  })
+
+  scenario('老闆的床：開店前的白天是補眠到四點，收店後才是睡到隔天', ({ given, then, and }) => {
+    const { t, a } = room(at(14)), name = (x: string) => x
+    given('樓上沒有人住，老闆睡樓上', () => { a.living = [] })
+    then('下午兩點說的是補眠到 16:00', () => expect(thingTip('bed0', t, a, 0, 'zh', name).hint).toContain('16:00'))
+    and('凌晨三點、早上八點說的是睡到隔天', () => { for (const h of [3, 8]) expect(thingTip('bed0', t, { ...a, now: at(h) }, 0, 'zh', name).hint).toContain('隔天') })
+  })
+
   scenario('請人做的事，每一件都有地方站、走得到、手構得到', ({ given, then, and }) => {
     const beats = ROOM_ACTS.flatMap((act) => [0, 1, 2].flatMap((k) => roomBeats(act, { r: 0.3, k, hot: false }).map((b) => ({ act, b }))))
     given('所有新的家事與活動', () => { expect(ROOM_ACTS.length).toBeGreaterThanOrEqual(15) })

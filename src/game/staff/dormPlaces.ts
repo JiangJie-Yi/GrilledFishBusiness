@@ -85,8 +85,8 @@ export const SAFE = { x0: -2.56, x1: -2.14, z0: 1.3, z1: 1.67 } as const
 export const DESK = { x0: -1.81, x1: -1.07, z0: 1.98, z1: 2.24 } as const
 /** the washing machine; the plant by the window, its can by it */
 export const WASHER = { x0: 1.37, x1: 1.79, z0: 1.42, z1: 1.86 } as const
-export const PLANT: Pt = { x: 0.25, z: 2.31 }
-export const CAN: Pt = { x: -0.02, z: 2.36 }
+export const PLANT: Pt = { x: 0.67, z: 2.31 }
+export const CAN: Pt = { x: 0.4, z: 2.36 }
 
 /** where the things they do are done, and which way they face there */
 export const SPOTS = {
@@ -122,7 +122,7 @@ export const SPOTS = {
   warm: { x: -1.24, z: -0.5, yaw: -1.88 },
   /** at the washing machine's door; at the plant with the can */
   washer: { x: 1.36, z: 2.14, yaw: 2.56 },
-  plant: { x: -0.05, z: 2.06, yaw: 0.87 },
+  plant: { x: 0.37, z: 2.06, yaw: 0.87 },
   /** before the closet's doors; before each one's own shelf at the head of their bed */
   closet: { x: -1.78, z: -1.68, yaw: -Math.PI / 2 },
   own0: { x: -1.717, z: -2.72, yaw: Math.PI },

@@ -221,6 +221,8 @@ function roomThing(tip: () => Parameters<typeof setTip>[0], go: () => void, alt?
     onPointerOver: point,
     onPointerMove: point,
     onPointerOut: () => { if (!on) return; on = false; document.body.style.cursor = ''; if (lit) LITS.now?.point(lit, false); setTip(null) },
+    // (pressed, not on through it to whoever's behind it: their card came up with the radio switched on before them)
+    onPointerDown: (e: ThreeEvent<PointerEvent>) => { if (!getEdit().on && !behindSomeone(e)) e.stopPropagation() },
     onClick: (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); if (getEdit().on || behindSomeone(e) || e.delta > CLICK_PX) return; if (lit) LITS.now?.press(lit); go() },
     // (a right click, where it does something else (the television's next channel, items 612, 613))
     ...(alt ? { onContextMenu: (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); e.nativeEvent.preventDefault(); if (getEdit().on || behindSomeone(e) || e.delta > CLICK_PX) return; alt() } } : {}),

@@ -460,16 +460,25 @@ def pipe(name, pts, r, mat, segs=8, group=None, tint=None):
     return _link(name, bm, ["trim"], group, None)
 
 
-def cloth(name, at, nu, nv, mat, group=None, tint=None, cell=None):
-    """a cloth as a grid: `at(i/nu, j/nv)` its point; seen from both sides (its back faces its own); `cell` a cell of the printed sheet over it"""
+def cloth(name, at, nu, nv, mat, group=None, tint=None, cell=None, thick=0.003):
+    """a cloth as a grid: `at(i/nu, j/nv)` its point; seen from both sides: its back its own, `thick` behind it, a hem all round between the two (none: its back's never seen); `cell` a cell of
+    the printed sheet over it. (Its back laid on its very face, the ink the game puts round it had no side to go out to and came through the cloth in black blots)"""
     bm = bmesh.new()
     uvl, cl = _layers(bm)
     band, col, scale = LOOK[mat]
     if tint:
         col = lin(tint)
     v0, v1, bh = BAND[band]
-    for back in (False, True):
-        g = [[bm.verts.new(P(*at(i / nu, j / nv))) for i in range(nu + 1)] for j in range(nv + 1)]
+    e = 1e-3
+
+    def out(i, j):
+        a, b0, b1 = i / nu, max(0.0, j / nv - e), min(1.0, j / nv + e)
+        return (P(*at(a + e, j / nv)) - P(*at(a - e, j / nv))).cross(P(*at(a, b1)) - P(*at(a, b0))).normalized()
+
+    face = [[P(*at(i / nu, j / nv)) for i in range(nu + 1)] for j in range(nv + 1)]
+    under = [[face[j][i] - out(i, j) * (thick or 0) for i in range(nu + 1)] for j in range(nv + 1)]
+    for back in ((False, True) if thick else (False,)):
+        g = [[bm.verts.new(c) for c in row] for row in (under if back else face)]
         for j in range(nv):
             for i in range(nu):
                 q = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
@@ -483,6 +492,17 @@ def cloth(name, at, nu, nv, mat, group=None, tint=None, cell=None):
                         lp[uvl].uv = (a / nu * 0.2 + 0.1, v0 + (v1 - v0) * t)
                     lp[cl] = (*(((1, 1, 1)) if cell and not back else col), 1.0)
                 f.material_index = 1 if cell and not back else 0
+    # (the hem: round the four sides, face to back)
+    n, m = nu, nv
+    way = [[(i, 0) for i in range(n + 1)], [(n, j) for j in range(m + 1)], [(n - i, m) for i in range(n + 1)], [(0, m - j) for j in range(m + 1)]]
+    for side in (way if thick else ()):
+        if all((face[j][i] - face[side[0][1]][side[0][0]]).length < 1e-6 for i, j in side):
+            continue
+        for (i, j), (i2, j2) in zip(side, side[1:]):
+            f = bm.faces.new([bm.verts.new(c) for c in (face[j2][i2], face[j][i], under[j][i], under[j2][i2])])
+            for lp, (a, t) in zip(f.loops, (((i2 + j2) / 9, 0.6), ((i + j) / 9, 0.6), ((i + j) / 9, 0.4), ((i2 + j2) / 9, 0.4))):
+                lp[uvl].uv = (a * 0.2 + 0.1, v0 + (v1 - v0) * t)
+                lp[cl] = (*col, 1.0)
     return _link(name, bm, ["trim", "print"] if cell else ["trim"], group, None)
 
 

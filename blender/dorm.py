@@ -559,7 +559,7 @@ def quilt(a, b):
 
 # (one quilt, a third of it at a time, each the whole of its picture: a deep red with a woven check, its edge bound; no patches laid on it: with a line round each they were black blots from across the room)
 for k in range(3):
-    cloth(f"DormKotatsuQuilt{k}", lambda a, b, k=k: quilt((k + a) / 3, b), 18, 5, "kotatsu", group="DormKotatsu", cell="kotatsu")
+    cloth(f"DormKotatsuQuilt{k}", lambda a, b, k=k: quilt((k + a) / 3, b), 18, 5, "kotatsu", group="DormKotatsu", cell="kotatsu", thick=0.009)
 
 # (three cushions round the table: on its left, its right and behind it, each turned to it; a tuft in each one's middle)
 def zabuton(name, sx, sz, m, group=None):
@@ -686,7 +686,7 @@ for k in range(6):
     z, y = 0.845 + 0.084 * (k % 3), 0.948 + 0.0905 * (k // 3)
     x = X0 + 0.121 - 0.006 * ((k * 2) % 3)
     wrap = lambda a, b, x=x, y=y, z=z, k=k: (x + (0.033 + 0.006 * b) * math.cos(-2 * math.pi * (a - 0.5) + 0.3 * (k % 3 - 1)), y + 0.086 * b, z + (0.033 + 0.006 * b) * math.sin(-2 * math.pi * (a - 0.5) + 0.3 * (k % 3 - 1)))
-    cloth(f"DormCupNoodle{k}", wrap, 12, 1, "pale", group=f"Nd{k}", cell="cupA" if k in (0, 1, 5) else "cupB")
+    cloth(f"DormCupNoodle{k}", wrap, 12, 1, "pale", group=f"Nd{k}", cell="cupA" if k in (0, 1, 5) else "cupB", thick=None)
     lathe(f"DormCupNoodleLid{k}", x, y + 0.086, z, [(0.0408, 0.0), (0.0408, 0.003)], "pale", 12, group=f"Nd{k}")
 packed("Curry", X0 + 0.14, 1.075, 1.135, 0.948, 0.075, 0.025, "curry", "zab_y")
 packed("CurryB", X0 + 0.11, 1.085, 1.145, 0.948, 0.075, 0.018, "curry", "zab_y")
@@ -814,7 +814,7 @@ for nm, lo, hi, s in (("L", (HX0 + 0.026, HY - 0.07, HZ0 + 0.026), (HX0 + 0.034,
                       ("B", (HX0 + 0.034, HY - 0.07, HZ0 + 0.026), (HX1 - 0.034, HY - 0.004, HZ0 + 0.034), "UF"), ("F", (HX0 + 0.034, HY - 0.07, HB - 0.008), (HX1 - 0.034, HY - 0.004, HB), "UB")):
     block(f"DormHibachiCu{nm}", lo, hi, "copper", group=g, no="".join(q for q in "LRDUBF" if q not in s))
 HCX, HCZ = (HX0 + HX1) / 2, (HZ0 + HB) / 2 + 0.008
-cloth("DormHibachiAsh", lambda a, b: (HX0 + 0.034 + (HX1 - HX0 - 0.068) * a, HY - 0.06 + 0.022 * math.exp(-((a - 0.5) ** 2 + (b - 0.5) ** 2) * 14) + 0.004 * math.sin(a * 31 + b * 17), HB - 0.008 - (HB - HZ0 - 0.042) * b), 8, 8, "ash", group=g)
+cloth("DormHibachiAsh", lambda a, b: (HX0 + 0.034 + (HX1 - HX0 - 0.068) * a, HY - 0.06 + 0.022 * math.exp(-((a - 0.5) ** 2 + (b - 0.5) ** 2) * 14) + 0.004 * math.sin(a * 31 + b * 17), HB - 0.008 - (HB - HZ0 - 0.042) * b), 8, 8, "ash", group=g, thick=None)
 for k in range(3):
     y = FLOOR + 0.045 + 0.075 * k
     block(f"DormHibachiDrawer{k}", (HX1, y, HB + 0.018), (HX1 + 0.006, y + 0.066, HZ1 - 0.018), "wood", no="L", group=g)
@@ -872,7 +872,8 @@ for k, m in enumerate(("towel", "bathmat", "sheet")):
 # ---------------------------------------------------------------------------------------------------- the plant by the window
 # (a kaffir lily (君子蘭), as many an old house has by its window: strap leaves in a fan either side; its flowers a piece of their own, out when it's been cared for. Its leaves
 # one by one (blender/foliage.py), the game's one material for every plant; the can by it (Mv))
-PLX, PLZ = 0.25, 2.31
+# (to the right of the page's own button at the foot of the view, which had its pot behind it)
+PLX, PLZ = 0.67, 2.31
 g = "TgPlant"
 lathe("DormPotSaucer", PLX, FLOOR, PLZ, [(0.085, 0.0), (0.105, 0.014), (0.098, 0.014), (0.08, 0.005)], "terra", 16, group=g)
 lathe("DormPot", PLX, FLOOR + 0.005, PLZ, [(0.066, 0.0), (0.09, 0.115), (0.099, 0.117), (0.101, 0.145), (0.088, 0.145), (0.084, 0.122)], "bottle_b", 16, group=g, tint="#5f86a6")
@@ -904,7 +905,7 @@ for k in range(8):
         fo.petal(foot, (d * 0.62 + w * 0.78).normalized(), (d * 0.78 - w * 0.62).normalized(), 0.036, 0.017, leaf_lin("#f7c25a"), leaf_lin("#ee6a26"), n=2, cup=0.2)
 bloom = fo.done()
 g = "MvCan"
-CNX, CNZ = -0.02, 2.36
+CNX, CNZ = 0.40, 2.36
 lathe("DormCan", CNX, FLOOR, CNZ, [(0.058, 0.0), (0.062, 0.008), (0.058, 0.11), (0.05, 0.116)], "canblue", 14, group=g, open_=False)
 pipe("DormCanSpout", [(CNX - 0.05, FLOOR + 0.03, CNZ), (CNX - 0.105, FLOOR + 0.09, CNZ), (CNX - 0.122, FLOOR + 0.135, CNZ)], 0.0095, "canblue", 6, g)
 lathe("DormCanRose", CNX - 0.126, FLOOR + 0.132, CNZ, [(0.011, 0.0), (0.02, 0.016), (0.019, 0.02)], "canblue", 8, group=g)
@@ -956,7 +957,7 @@ for j in range(3):
         w = (a - 0.5) * (0.5 + 0.9 * b)
         return FNX + math.cos(b0 + w) * r_, FHY + math.sin(b0 + w) * r_, FNZ + 0.018 + (a - 0.5) * 0.03
 
-    cloth(f"DormFanBlade{j}", blade, 3, 2, "bathmat", group="MvFanBlades", tint="#7fb6cc")
+    cloth(f"DormFanBlade{j}", blade, 3, 2, "bathmat", group="MvFanBlades", tint="#7fb6cc", thick=0.0015)
 fan_("DormFanHub", [(0.024, 0.004), (0.024, 0.034), (0.012, 0.04)], "bathmat", 10, "MvFanBlades", tint="#7fb6cc")
 g = "DormHeater"
 # (the old round oil stove: its tank a tray's width, the chimney burning in the middle of its wires, seen from every side; a kettle's ring for a top)

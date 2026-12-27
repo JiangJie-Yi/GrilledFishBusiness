@@ -2,7 +2,8 @@
 // winter's table and the summer's): each a node of blender/dorm.py's with its origin where it turns or slides from. All of it one draw for each of their materials and one for their lines, however
 // many there are: their shapes put together once, a piece's own points written again as it moves, the list of what's drawn as one comes or goes. Nothing's written while nothing changes.
 import * as THREE from 'three'
-import { inkTogether } from '@/scene/render/inkHull'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { inkTogether, sheetInkShape } from '@/scene/render/inkHull'
 
 /** one of them as it is just now: how far from where it's made, turned and sized about its own origin; there or not; which of the room's walls it's taken away with */
 export type Piece<W extends string = string> = {
@@ -61,19 +62,21 @@ export class Moving<W extends string = string> {
   private readonly all: { p: Piece<W>; key: number[]; shown: boolean }[] = []
   private readonly lots: Lot[] = []
   /** `nodes`: the pieces as the model has them, straight under the room's root (their own place their origin's), their meshes' materials the room's already; `inked`: whether one of their meshes has a line
-   * round it; `wallOf` which wall each is taken away with; `width` the lines'; `likeOf` what somebody else moves it by, if they do */
-  constructor(nodes: readonly THREE.Object3D[], wallOf: (name: string) => W | null, inked: (m: THREE.Mesh) => boolean, width: number, likeOf: (name: string) => THREE.Object3D | null = () => null) {
+   * round it, 'sheet' that it's a cloth's own face (the line along its edges; pushed out along its faces it has none there); `wallOf` which wall each is taken away with; `width` the lines'; `likeOf` what
+   * somebody else moves it by, if they do */
+  constructor(nodes: readonly THREE.Object3D[], wallOf: (name: string) => W | null, inked: (m: THREE.Mesh, name: string) => boolean | 'sheet', width: number, likeOf: (name: string) => THREE.Object3D | null = () => null) {
     const lines: (THREE.BufferGeometry | null)[] = [], mats = new Map<THREE.Material, (THREE.BufferGeometry | null)[]>(), looks = new Map<THREE.Material, { cast: boolean; take: boolean }>()
     let ink: THREE.Material | null = null
     nodes.forEach((o, n) => {
       o.updateMatrixWorld(true)
-      const inv = o.matrixWorld.clone().invert(), shapes: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = [], own: THREE.Mesh[] = []
+      const inv = o.matrixWorld.clone().invert(), shapes: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = [], own: THREE.Mesh[] = [], sheets: THREE.Mesh[] = []
       o.traverse((q) => {
         const m = q as THREE.Mesh
         if (!m.isMesh) return
         const mat = m.material as THREE.Material, geo = m === o ? m.geometry : m.geometry.clone().applyMatrix4(inv.clone().multiply(m.matrixWorld))
         shapes.push({ geo, mat })
-        if (inked(m)) own.push(new THREE.Mesh(geo))
+        const line = inked(m, o.name)
+        if (line) (line === 'sheet' ? sheets : own).push(new THREE.Mesh(line === 'sheet' ? sheetInkShape(geo) : geo))
         const l = looks.get(mat) ?? looks.set(mat, { cast: false, take: false }).get(mat)!
         l.cast ||= m.castShadow; l.take ||= m.receiveShadow
       })
@@ -82,9 +85,9 @@ export class Moving<W extends string = string> {
       this.all.push({ p, key: [], shown: false })
       for (const { mat } of shapes) if (!mats.has(mat)) mats.set(mat, new Array(n).fill(null))
       for (const [mat, l] of mats) l.push(shapes.find((s) => s.mat === mat)?.geo ?? null)
-      const hull = own.length ? inkTogether(own, { width, weld: true }) : null
-      ink ??= (hull?.material as THREE.Material | undefined) ?? null
-      lines.push(hull?.geometry ?? null)
+      const hulls = [own.length ? inkTogether(own, { width, weld: true }) : null, sheets.length ? inkTogether(sheets, { width }) : null].filter((h) => h !== null)
+      ink ??= (hulls[0]?.material as THREE.Material | undefined) ?? null
+      lines.push(hulls.length > 1 ? mergeGeometries(hulls.map((h) => (h.geometry.index ? h.geometry.toNonIndexed() : h.geometry))) : hulls[0]?.geometry ?? null)
     })
     for (const [mat, l] of mats) {
       const lot = lotOf(l, (mat as THREE.MeshToonMaterial).vertexColors ? ['position', 'normal', 'uv', 'color'] : ['position', 'normal', 'uv'], mat), look = looks.get(mat)!

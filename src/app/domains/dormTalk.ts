@@ -218,7 +218,7 @@ export function useDormTalk(chatCore: ChatCore, hiredNow: { current: Record<stri
       const up = [...DORM_SAT.keys()]
       if (up.length > 1) inPrivate(up[0], up[1], true)
     }
-    AT_HOME.nameOf = (id) => { const lang = langRef.current; return id === OWNER_AT_HOME ? (lang === 'ja' ? '店長' : lang === 'en' ? 'Boss' : '老闆') : callName(personName(someone(id)?.w ?? ({ id } as Worker), lang), lang) }
+    AT_HOME.nameOf = (id) => { const lang = langRef.current, w = someone(id)?.w; return id === OWNER_AT_HOME ? (lang === 'ja' ? '店長' : lang === 'en' ? 'Boss' : '老闆') : w ? callName(personName(w, lang), lang) : '' }
     AT_HOME.ended = (id, won) => { const l = HOME_ALONE[won ? 'won' : 'lost'][langRef.current]; if (performance.now() > st.current.roomAt) sayOver(id, l[Math.floor(Math.random() * l.length)], 500, 1800) }
     AT_HOME.laughed = (id) => { const l = HOME_LAUGH[langRef.current]; if (Math.random() < 0.55 && performance.now() > st.current.roomAt) sayOver(id, l[Math.floor(Math.random() * l.length)], 0, 1200) }
     // (item 2015: said whoever's speaking: it won't wait)
