@@ -76,6 +76,18 @@ export const withOrders = (stock: Goods) => (ON_ORDER.orders.list.length ? withC
 export const foodComing = () => ON_ORDER.orders.list.some((o) => o.van === 'food')
 /** the soonest any food is at the door (absolute minutes; null: none's coming) */
 export const foodDue = () => ON_ORDER.orders.list.find((o) => o.van === 'food')?.due ?? null
+/** where what's ordered of it has got to: on the road, due when; its time come, and nothing of it down yet; or put down by the front door, to be carried in (null: none's ordered) */
+export function foodWhere(now = minutesNow()): { due: number } | 'soon' | 'door' | null {
+  const due = foodDue()
+  if (due === null) return null
+  if (ON_ORDER.orders.list.some((o) => o.van === 'food' && o.boxes.some((b) => !b.in && b.door !== undefined))) return 'door'
+  return due <= now ? 'soon' : { due }
+}
+/** pressed to open with nothing in to sell, the food for it ordered: what's said of it (null: none's ordered) */
+export function foodWait(lang: Lang): string | null {
+  const at = foodWhere(), T = deliverySays(lang)
+  return at === null ? null : at === 'door' ? T.waitDoor : at === 'soon' ? T.waitSoon : T.wait(hhmm(at.due % 1440))
+}
 
 const PRICED = new Map([...DISHES.flatMap((d) => goodsOf(d)), ...SEASON_GOODS, ...GARNISH_GOODS].map((g) => [g.id, costOf(g)]))
 /** what one of a good's worth, for what each van's load came to */
