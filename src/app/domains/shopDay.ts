@@ -29,7 +29,7 @@ import { openDay } from '@/game/staff/shifts'
 import { hhmm } from '@/game/world/clock'
 import { linesFor, OPEN_DORM, OPEN_HOME, type Spoken } from '@/data/commuteLines'
 import { heardBy, staffIn } from '@/game/staff/hearers'
-import { BOSS_BODY } from '@/game/staff/bossStamina'
+import { BOSS_BODY, dayOn } from '@/game/staff/bossStamina'
 import { BLESS_MS, offering, POUR_S } from '@/game/play/omiki'
 import { takeOffering } from '@/shops/grill/dining/offeringBottle'
 import type { DayLogPart } from './dayLog'
@@ -75,6 +75,7 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
     if (next.day !== c.day) newDay.current(next.day)
     setHired((h) => Object.fromEntries(Object.entries(h).map(([shop, ws]) => [shop, Object.fromEntries(Object.entries(ws).map(([id, st]) =>
       [id, { ...st, fatigue: Math.max(Math.min(st.fatigue, st.floor ?? 0), st.fatigue - restPerHour * hours) }]))])))
+    dayOn(hours)
     dayTurnSound()
   }
   // (one function for the button through every redraw of the app: it doesn't redraw with it)

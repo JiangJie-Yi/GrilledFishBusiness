@@ -9,9 +9,9 @@ import { deliverySays } from '@/data/deliveryText'
 import type { Lang } from '@/data/i18n'
 import { costOf, goodsOf } from '@/game/money/economy'
 import {
-  boxesDown, carryIn, drinkGoods, drinkIn, goodsOfOrder, nextOf, noOrders, ordersText, overdue, place, readOrders, skippedTo, stageOf, withComing, type Goods, type Order, type Orders, type Signer, type Stage, type Van,
+  boxesDown, carryIn, drinkGoods, drinkIn, goodsOfOrder, nextOf, noOrders, ordersText, overdue, place, readOrders, skippedTo, stageOf, toCome, withComing, type Goods, type Order, type Orders, type Signer, type Stage, type Van,
 } from '@/game/stock/deliveries'
-import { setDown, signFor } from '@/game/stock/doorStack'
+import { setDown, signFor, skippedToDay } from '@/game/stock/doorStack'
 import { CASE_SIZE, caseCost, unitCost } from '@/game/stock/drinkStock'
 import { GARNISH_GOODS, SEASON_GOODS, supplyName } from '@/game/stock/supplies'
 import { supplyRow } from '@/game/stock/supplyTable'
@@ -29,8 +29,8 @@ import { DRINK_BACK, DRINKS } from '@/shops/grill/bar'
 export const ORDERS_KEY = 'jgs-deliveries-1'
 export const ON_ORDER = keep(import.meta.hot, 'ON_ORDER', {
   orders: noOrders(), pace: {} as Pace, read: false, subs: new Set<() => void>(),
-  /** a box's goods into the shop's stock (the app's: app/domains/supply); an order all in, for the log */
-  stockIn: (goods: Goods) => { void goods }, came: (van: Van, goods: Goods) => { void van; void goods },
+  /** a box's goods into the shop's stock (the app's: app/domains/supply); how much of a good's in it now; an order all in, for the log */
+  stockIn: (goods: Goods) => { void goods }, have: ((): number => Infinity) as (id: string) => number, came: (van: Van, goods: Goods) => { void van; void goods },
   /** (item 1999) an order put down by the front door and signed for, by whom (its log line: app/domains/supply) */
   signed: (() => {}) as (van: Van, n: number, who: Signer) => void,
   /** the last order in, for whoever's in to say a word about (`n` counts them) */
@@ -73,14 +73,14 @@ export function useStages() {
 /** a stock with what's coming in it: what more to order goes by it, and what there's room for */
 export const withOrders = (stock: Goods) => (ON_ORDER.orders.list.length ? withComing(stock, ON_ORDER.orders) : (stock as Record<string, number>))
 /** whether any food's on its way (the shop waits for it rather than shutting for want of it) */
-export const foodComing = () => ON_ORDER.orders.list.some((o) => o.van === 'food')
+export const foodComing = () => ON_ORDER.orders.list.some((o) => o.van === 'food' && toCome(o))
 /** the soonest any food is at the door (absolute minutes; null: none's coming) */
-export const foodDue = () => ON_ORDER.orders.list.find((o) => o.van === 'food')?.due ?? null
+export const foodDue = () => ON_ORDER.orders.list.find((o) => o.van === 'food' && toCome(o))?.due ?? null
 /** where what's ordered of it has got to: on the road, due when; its time come, and nothing of it down yet; or put down by the front door, to be carried in (null: none's ordered) */
 export function foodWhere(now = minutesNow()): { due: number } | 'soon' | 'door' | null {
   const due = foodDue()
   if (due === null) return null
-  if (ON_ORDER.orders.list.some((o) => o.van === 'food' && o.boxes.some((b) => !b.in && b.door !== undefined))) return 'door'
+  if (ON_ORDER.orders.list.some((o) => o.van === 'food' && o.boxes.some((b) => !b.in && !b.had && b.door !== undefined))) return 'door'
   return due <= now ? 'soon' : { due }
 }
 /** pressed to open with nothing in to sell, the food for it ordered: what's said of it (null: none's ordered) */
@@ -164,13 +164,16 @@ const SEEN_MS = 4000, LOAD_MS = 180_000, AGAIN_MS = 60_000
 /** everything ordered brought in at once (dev and the tests) */
 export const allIn = () => settled(skippedTo(ON_ORDER.orders, Infinity))
 
-/** (the clock set on by more than this between two of its ticks: time skipped over, every van due in it been) */
+/** what the shop couldn't open its doors without, too little of it left for the first of the evening (a third of what a night takes, one at the least): in the stock at once, whatever's still to
+ * be seen of its box (skippedToDay). The food always is; a drink out for five minutes more is only that */
+const needed = (id: string) => !drinkIn(id) && ON_ORDER.have(id) < Math.max(1, (supplyRow(id)?.night ?? 3) / 3)
+/** (the clock set on by more than this between two of its ticks: time skipped over, every van due in it been, but the last of the afternoon's to be seen) */
 const SKIP = 20
 let was = minutesNow()
 const off = onClock(() => {
   const now = minutesNow(), by = now - was
   was = now
-  if (by > SKIP) settled(skippedTo(ON_ORDER.orders, now))
+  if (by > SKIP) settled(skippedToDay(ON_ORDER.orders, now, needed))
 })
 replaces(import.meta.hot, off)
 

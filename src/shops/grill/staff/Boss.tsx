@@ -2965,6 +2965,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   const bathWait = useRef<{ then: 'bed' | 'her' | 'up'; travel: number; since: number } | null>(null)
   // (item 1358) his night as the editor opened on him in his futon (when he fell asleep, whether in his nightwear): back in it as it shuts
   const editSlept = useRef<{ since: number; nightwear: boolean } | null>(null)
+  /** (item 1999) the last next day he's been put at his place for (BOSS_BODY.dayOn) */
+  const dayOnSeen = useRef(BOSS_BODY.dayOn)
   /** (item 770) whether tonight's hour together at the bar was still to come last frame: just over, he's off to his futon if worn out */
   const hourWasDue = useRef(false)
   /** (item 635, the owner's 「老闆可以用滑鼠左鍵拖曳」) him carried by the pointer: where it is, where he was taken from (his parent's frame);
@@ -3698,6 +3700,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         for (let i = 0; i < 16; i++) if (Math.abs(was[i] - now[i]) > 1e-5) { edit = true; break }
       }
     }
+    // (item 1999: the clock set on to the next day's getting ready: up for hours by then, at his place, dressed, his futon away: this one frame as out of the editor with his place moved)
+    const nextDay = dayOnSeen.current !== BOSS_BODY.dayOn
+    if (nextDay) { dayOnSeen.current = BOSS_BODY.dayOn; edit = true }
     DAIS_ON.on = false
     // (the shop opening or shutting: he starts his round over, from his place)
     const shutting = SHOP_WAS.open && !open
@@ -3780,6 +3785,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = was.since; setAsleep(true)
       }
     }
+    if (nextDay) { editSlept.current = null; DORM_FUTONS.on = false; DORM_FUTONS.wake = 0; bd.upAlone = false }
     // (item 1244: the editor: none of his bath kept, back in his clothes; and in them whenever the shop's open)
     if (edit && (BOSS_BATH.up || bathWait.current)) { BOSS_BATH.up = false; bathWait.current = null }
     if ((edit || open) && bd.phase === 'off') setBossYukata(false)
