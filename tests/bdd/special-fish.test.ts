@@ -7,7 +7,7 @@ import { inSeason, isSpecial, portionsOf, priceWhole, SPECIAL_FISH, SPECIAL_IDS,
 import { eatenSo, isFull, pagesOf, readBook, rubbed, type RubbingBook } from '@/game/play/fishRubbings'
 import { afterClosing, boxed, chosen, emptyBox, NEEDS, portionsIn, readBox, takenOut, whenOf, whyNot, type ShopThen } from '@/game/stock/specialCatch'
 
-const AFTERNOON: ShopThen = { open: false, minute: 15 * 60 + 15, opensAt: 16 * 60 + 30, crew: 3, treated: false }
+const AFTERNOON: ShopThen = { open: false, minute: 14 * 60 + 30, opensAt: 16 * 60 + 30, crew: 3, treated: false }
 
 feature('特殊的魚：八種、各有季節、帶回來之後怎麼用（第 2032 項）', () => {
   scenario('八種，跟店裡原本賣的都不重複，每一種該有的都有', ({ then, and }) => {
@@ -58,7 +58,7 @@ feature('特殊的魚：八種、各有季節、帶回來之後怎麼用（第 2
       expect(portionsIn(w.box)).toBe(3)
       for (const u of ['self', 'treat', 'special'] as const) expect(whyNot(w.box, u, AFTERNOON)).toBeNull()
     })
-    and('離開店還有一小時多：自己吃、犒賞員工現在就做', () => { expect(whenOf('self', AFTERNOON)).toBe('now'); expect(whenOf('treat', AFTERNOON)).toBe('now') })
+    and('離開店還有兩小時：自己吃、犒賞員工現在就做', () => { expect(whenOf('self', AFTERNOON)).toBe('now'); expect(whenOf('treat', AFTERNOON)).toBe('now') })
     and('四點十分才回來，趕不及：收店後再吃；掛牌現在就掛', () => {
       const late = { ...AFTERNOON, minute: 16 * 60 + 10 }
       expect(late.opensAt - late.minute).toBeLessThan(NEEDS.self)

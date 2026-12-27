@@ -141,9 +141,9 @@ export const marketCards = (lang: Lang) => {
     empty: t('今天沒有特殊的魚', '今日は珍しい魚なし', 'No rare fish today'),
     use: { self: t('自己吃', '自分で食べる', 'For himself'), treat: t('犒賞員工', 'みんなに', 'For the crew'), special: t('當日限定', '本日限定', 'Today’s special') },
     does: {
-      self: (was: number, now: number) => (now > was ? t(`最大精神 ${was} → ${now}`, `気力の上限 ${was} → ${now}`, `Most energy ${was} → ${now}`) : t(`最大精神已經滿了 ${now}`, `気力の上限はもう最大 ${now}`, `Most energy full: ${now}`)),
-      treat: (bond: number, pair: number) => t(`在場的人好感 +${bond}，彼此 +${pair}`, `みんなの好感度 +${bond}、互いに +${pair}`, `Everyone fonder by ${bond}, of each other ${pair}`),
-      special: (n: number, price: string) => t(`${n} 份，一份 ${price}`, `${n}食、一食 ${price}`, `${n} portions at ${price}`),
+      self: (was: number, now: number) => (now > was ? t(`最大精神 ${was} → ${now}`, `気力上限 ${was} → ${now}`, `Most energy ${was} → ${now}`) : t(`最大精神已滿 ${now}`, `気力上限は最大 ${now}`, `Most energy: ${now}`)),
+      treat: (bond: number, pair: number) => t(`好感 +${bond}，彼此 +${pair}`, `好感度 +${bond}、互いに +${pair}`, `Fonder +${bond}, each other +${pair}`),
+      special: (n: number, price: string) => t(`${n} 份，一份 ${price}`, `${n}食、一食 ${price}`, `${n} at ${price} each`),
     },
     when: { now: t('現在烤', '今焼く', 'Now'), after: t('收店後烤', '閉店後に', 'After closing'), wall: t('馬上掛出去', 'すぐ掲示', 'Up at once') },
     not: { open: t('營業中不能掛', '営業中は出せない', 'Not while open'), selling: t('正在賣', '販売中', 'On sale'), treated: t('今天請過了', '今日はもう', 'Once a day'), gone: t('已經拿去烤了', 'もう焼いている', 'On the fire') },

@@ -16,7 +16,7 @@ import { reflectStudio } from '@/scene/render/studio'
 import { tipOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
 import { FISH_URL } from '@/shops/grill/guestbar/catFish'
-import { makeRareFish, rareK } from '@/shops/grill/guestbar/rareFish'
+import { LAID, makeRareFish, ON_ICE, rareK } from '@/shops/grill/guestbar/rareFish'
 import { openBoxCard, SPECIAL } from '@/shops/grill/stock/specialNow'
 import { BOX, ICE_BOX } from './iceBoxNow'
 
@@ -32,8 +32,8 @@ useGLTF.preload(URL)
 const { stand: STAND, rim: RIM, ice: ICE } = BOX, LID_D = 0.302
 /** its lid open: stood on the tub's back rim, leant so far back against the stove's end (radians) */
 const LEAN = 0.17, LID_BACK = -0.24
-/** a fish on the ice drawn so much bigger than over the fire; how far it's sunk in it (of its half thickness) */
-const GROW = 1.1, SUNK = 0.35
+/** how far a fish is sunk in the ice (of its half thickness) */
+const SUNK = 0.35
 /** its lid up or down, the fish let down on the ice: how long (s) */
 const LID_S = 0.55, DROP_S = 0.32
 
@@ -77,8 +77,6 @@ function write(name: string, under: string) {
 const PAPER_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: TEX })
 PAPER_MAT.name = 'IceBoxPaper'
 
-/** a fish on its side on the ice: its head to the left of whoever's before the box, its belly to them */
-const LAID = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, -1, 0)))
 const TURN = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0)
 const outBack = (x: number) => 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2
 
@@ -152,7 +150,7 @@ export const IceBox = memo(function IceBox() {
     if (here && s.lid > 0.7) s.drop = Math.min(1, s.drop + step / DROP_S)
     parts.fish.g.visible = here && !!s.id && s.lid > 0.7
     if (parts.fish.g.visible) {
-      const id = s.id as SpecialId, q = rareK(id) * GROW, body = (parts.fish.g.children[0] as THREE.Mesh).geometry, half = (body.boundingBox?.max.z ?? 0.05) * q
+      const id = s.id as SpecialId, q = rareK(id) * ON_ICE, body = (parts.fish.g.children[0] as THREE.Mesh).geometry, half = (body.boundingBox?.max.z ?? 0.05) * q
       const land = outBack(s.drop)
       parts.fish.g.position.set(0, STAND + ICE + half * (1 - SUNK) + 0.3 * (1 - land), 0.03)
       parts.fish.g.quaternion.copy(TURN.setFromAxisAngle(UP, 0.05 + 0.03 * (SPECIAL_IDS.indexOf(id) % 3))).multiply(LAID)

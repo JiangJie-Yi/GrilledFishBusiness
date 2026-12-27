@@ -42,6 +42,8 @@ export type AppSide = {
   lastOut: () => void
   /** a meal of it done with: what comes of it */
   eaten: (m: Meal) => void
+  /** its fish off the ice and home to the fire: one of them for the fire to have */
+  cooks: (m: Meal) => void
 }
 type Kept = {
   box: IceBox; up: DaySpecial | null
@@ -64,6 +66,8 @@ export const SPECIAL = keep(import.meta.hot, 'SPECIAL', {
   app: null as AppSide | null,
   /** the last frame its 3D was drawn (ms): the meal's moved on by what's seen to be done, not by the clock */
   seenAt: -Infinity,
+  /** those who've been at one on their way back from the bar, till then (ms): told each frame by who walks them (guestbar/ownerMeal, staff/crewGather); `crewUp` some of the crew among them */
+  upTill: 0, crewUp: 0,
 })
 const num = (n: unknown, or = 0) => (typeof n === 'number' && Number.isFinite(n) ? n : or)
 if (!SPECIAL.read && typeof localStorage !== 'undefined') {
@@ -170,27 +174,38 @@ export function leftNow(n: number): boolean {
 export const fishName = (id: string, lang: Lang) => (isSpecial(id) ? SPECIAL_FISH[id].name[lang] : id)
 
 // ---- the meal
-/** the longest each part of it may take by the clock (minutes); with nobody there to see, that's what it takes */
-export const MEAL_MOST: Readonly<Record<Exclude<MealStep, 'done'>, number>> = { fetch: 6, grill: 40, carry: 8, eat: 16 }
-/** the night's last customer gone (autoPilot's closing): what's to be eaten after it begun; whether the crew stay for it */
+/** the longest each part of it may take by the clock (minutes), seen to be done: past it, it's moved on all the same (nobody left waiting for a way that isn't there) */
+export const MEAL_MOST: Readonly<Record<Exclude<MealStep, 'done'>, number>> = { fetch: 60, grill: 90, carry: 40, eat: 60 }
+/** the night's last customer gone (autoPilot's closing): what's to be eaten after it begun; whether the crew stay for it, and till they're back from the bar */
 export function mealAfter() {
   SPECIAL.app?.lastOut()
   const m = SPECIAL.meal
-  return !!m && m.kind !== 'self' && m.step !== 'done'
+  return (!!m && m.kind !== 'self' && m.step !== 'done') || performance.now() < (SPECIAL.crewUp ?? 0)
 }
 /** one of these meals going on: the crew's off the clock at theirs, and the night isn't over while he's at his */
-export const atMeal = () => { const m = SPECIAL.meal; return !!m && m.step !== 'done' }
-export const crewAtMeal = () => atMeal() && SPECIAL.meal!.kind !== 'self'
+const going = () => { const m = SPECIAL.meal; return !!m && m.step !== 'done' }
+/** ... or somebody's still on the way back from the bar */
+export const atMeal = () => going() || performance.now() < (SPECIAL.upTill ?? 0)
+export const crewAtMeal = () => going() && SPECIAL.meal!.kind !== 'self'
 /** on to the next part of it (only from the one it's at) */
 export function mealOn(from: MealStep, to: MealStep, now: number) {
   const m = SPECIAL.meal
   if (!m || m.step !== from) return false
   SPECIAL.meal = { ...m, step: to, since: now }
   // (out of its box as he's off to the fire with it)
-  if (from === 'fetch' && SPECIAL.kept.box.fish) SPECIAL.kept = { ...SPECIAL.kept, box: emptyBox() }
+  if (from === 'fetch') {
+    if (SPECIAL.kept.box.fish) SPECIAL.kept = { ...SPECIAL.kept, box: emptyBox() }
+    SPECIAL.app?.cooks(SPECIAL.meal)
+  }
   tellSpecial()
   if (to === 'done') SPECIAL.app?.eaten(SPECIAL.meal)
   return true
+}
+/** the doors opened with his own meal still going on: not off the ice yet, it waits for after closing; off it, he's had it, quicker than he'd meant to */
+export function mealHurried() {
+  const m = SPECIAL.meal
+  if (!m || m.night) return
+  if (m.step === 'fetch') { SPECIAL.meal = null; tellSpecial() } else mealOn(m.step, 'done', minutesNow())
 }
 /** with nobody there to see it (the page behind another, the second floor on screen, the time skipped over): so long each part of it by the clock */
 const BY_CLOCK: Readonly<Record<Exclude<MealStep, 'done'>, number>> = { fetch: 2, grill: 12, carry: 2, eat: 10 }

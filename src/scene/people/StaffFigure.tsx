@@ -1232,7 +1232,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       }
       WATCH.cam = st.camera.position.distanceTo(at)
       const jb = o.parent?.userData as { carry?: boolean; prep?: boolean; fanNow?: boolean; wipe?: number; sweep?: number; floorWipe?: number; broom?: boolean; mop?: boolean; mopping?: number
-        stoop?: boolean; handsAt?: unknown; rest?: boolean; reachR?: unknown; stretch?: boolean; walking?: boolean; trayEmpty?: boolean; trayDown?: boolean } | undefined
+        stoop?: boolean; handsAt?: unknown; rest?: boolean; reachR?: unknown; stretch?: boolean; walking?: boolean; trayEmpty?: boolean; trayDown?: boolean; home?: unknown } | undefined
       DOZE_IN.now = t
       DOZE_IN.dt = dt
       DOZE_IN.tired = STAFF_TIRED.has(id)
@@ -1241,7 +1241,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       // till, and _doze1551h found none of them could while sat): not walking, carrying, or at a job with their hands)
       // (item 1613: at a job of theirs, walking or not, kept for a colleague's eyes too: one taken up by theirs doesn't go over to wake anyone)
       const busy = moving || !!jb?.walking || !!jb?.carry || !!jb?.prep || !!jb?.fanNow || jb?.wipe !== undefined || jb?.sweep !== undefined
-        || jb?.floorWipe !== undefined || !!jb?.broom || !!jb?.mop || jb?.mopping !== undefined || !!jb?.stoop || (!!jb?.handsAt && !jb?.rest) || !!jb?.reachR || !!jb?.stretch
+        || jb?.floorWipe !== undefined || !!jb?.broom || !!jb?.mop || jb?.mopping !== undefined || !!jb?.stoop || (!!jb?.handsAt && !jb?.rest) || !!jb?.reachR || !!jb?.stretch || !!jb?.home
       DOZE_IN.still = walk < 0.12 && !busy
       DOZE_IN.late = LATE.on
       const heardAgo = nowMs - heard.current.t

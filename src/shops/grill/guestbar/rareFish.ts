@@ -51,6 +51,11 @@ function partsOf(scene: THREE.Object3D, id: SpecialId, look: RareLook): FishPart
   return parts
 }
 
+/** on its side as it's laid before someone, in a frame whose +z is toward them: its head to their left, its belly to them */
+export const LAID = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, -1, 0)))
+/** a fish drawn so much bigger on the ice and in his arms than over the fire */
+export const ON_ICE = 1.1
+
 export type RareFish = { g: THREE.Group; id: SpecialId | null; dress: (scene: THREE.Object3D, id: SpecialId) => boolean }
 /** one of them to be shown somewhere, `look` of it: dressed as whichever's wanted (false: not in yet), at its own units */
 export function makeRareFish(look: RareLook, name: string): RareFish {

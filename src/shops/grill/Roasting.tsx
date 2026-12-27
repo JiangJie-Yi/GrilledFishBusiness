@@ -73,6 +73,9 @@ import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
 import { boardColumn, boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { fetchSays, ordersForCook } from '@/game/kitchen/kitchenCrew'
 import { isSpecialEntry, specialNames, specialPull } from '@/game/kitchen/daySpecial'
+import { SPECIAL_FISH, type SpecialId } from '@/data/specialFish'
+import { mealOn, SPECIAL } from './stock/specialNow'
+import { MEAL } from './kitchen/mealNow'
 import { entryPull, mainPull, pickOrders, takesAt, tooDear } from '@/game/kitchen/orderPick'
 import { pullOf as foodPull } from '@/data/appeal'
 import { CALLED_IN_MS, WALK_SEND_MS, type TicketKind, type TicketLine } from '@/game/kitchen/orderTickets'
@@ -258,15 +261,15 @@ function foodLong(p: Piece, home: THREE.Vector3 | undefined) {
  * (item 1995) `p` lying on the cat's plate as the cat's copy of it will (guestbar/catFish, which it's swapped for there): its food's middle and turn CAT_MEAL.plate's; into CAT_SPOT its origin's place, `q` its
  * turn, in the fire's frame. The dish's fish lies along its rod head first to its own -x; catFish's frame has it to +x: half a turn about its height
  */
-function layForCat(p: Piece, home: THREE.Vector3 | undefined, q: THREE.Quaternion) {
+function layForCat(p: Piece, home: THREE.Vector3 | undefined, q: THREE.Quaternion, plate: { on: boolean; at: THREE.Vector3; q: THREE.Quaternion } = CAT_MEAL.plate) {
   const m = p.food[0], f = p.node.parent
-  if (!m?.geometry || !f || !CAT_MEAL.plate.on) return false
+  if (!m?.geometry || !f || !plate.on) return false
   if (!foodLong(p, home)) return false
   m.geometry.boundingBox!.getCenter(CAT_C).multiply(CAT_FS).applyQuaternion(CAT_FQ).add(CAT_FP)
   // (its node's turn in the world, then its origin off its food's middle by that)
-  CAT_NQ.copy(CAT_MEAL.plate.q).multiply(q.setFromAxisAngle(UP, Math.PI)).multiply(CAT_FQ.invert())
+  CAT_NQ.copy(plate.q).multiply(q.setFromAxisAngle(UP, Math.PI)).multiply(CAT_FQ.invert())
   CAT_C.multiplyScalar((home?.x ?? 1) * CAT_PS.x * (p.forCat ?? 1)).applyQuaternion(CAT_NQ)
-  f.worldToLocal(CAT_SPOT.copy(CAT_MEAL.plate.at).sub(CAT_C))
+  f.worldToLocal(CAT_SPOT.copy(plate.at).sub(CAT_C))
   q.copy(f.getWorldQuaternion(CAT_FQ).invert()).multiply(CAT_NQ)
   return true
 }
@@ -1994,9 +1997,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (!basket && !dish) flatQ(p, p.toQ)
   }
 
-  /** (item 1995) the cat's fish off the fire onto the cat's plate on his table, in his tongs as onto any other */
-  const collectCat = (p: Piece) => {
-    if (p.collected || !layForCat(p, (p.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s, p.toQ)) return
+  /** (item 1995) the cat's fish off the fire onto the cat's plate on his table, in his tongs as onto any other; (item 2032) a rare one's for a meal onto the platter there (`plate`) */
+  const collectCat = (p: Piece, plate = CAT_MEAL.plate) => {
+    if (p.collected || !layForCat(p, (p.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s, p.toQ, plate)) return
     p.slot = 0; p.collected = true; p.container = 'cat'
     p.node.userData.onPlate = true
     p.flight = instant ? 1 : 0
@@ -2516,15 +2519,17 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   // and eaten as a taste is, he come over to it with his bowl and chopsticks; binned if it's burnt. SELF_GRILL tells staff/Boss: he's at his
   // fire meanwhile, his hands on it as through business, nothing else asked of him
   const selfGrill = useRef<{ plan?: GrillPlan; key: string | null; id: string; step: 'ask' | 'skewer' | 'on' | 'salt' | 'cook' | 'eat'; at: number
-    began: number; offAt: number; fanned: boolean; coalAt: number; r: number; cat?: boolean }>({ key: null, id: '', step: 'ask', at: 0, began: 0, offAt: 1.2, fanned: false, coalAt: 0, r: 0 })
+    began: number; offAt: number; fanned: boolean; coalAt: number; r: number; cat?: boolean; meal?: boolean }>({ key: null, id: '', step: 'ask', at: 0, began: 0, offAt: 1.2, fanned: false, coalAt: 0, r: 0 })
   const selfClock = useRef(0)
   /** done with it: how it came out (for whether he'll have another), or, left off (taken away by the player, the shop opened), none more today:
    * each one's a fish out of the stock */
   const endSelfGrill = (verdict?: TasteVerdict) => {
     const G = selfGrill.current
     SELF_GRILL.on = false; SELF_GRILL.phone = false
+    // (item 2032: a rare one's for a meal: on with it, the fish on its platter or as good as)
+    if (G.meal) { G.meal = G.cat = false; mealOn('grill', 'carry', minutesNow()) }
     // (item 1995: the cat's, not one of his own: no more of it, unless it's on its plate)
-    if (G.cat) { G.cat = false; if (CAT_MEAL.step === 'grill') { CAT_MEAL.step = 'no'; CAT_FEED.coming = false } }
+    else if (G.cat) { G.cat = false; if (CAT_MEAL.step === 'grill') { CAT_MEAL.step = 'no'; CAT_FEED.coming = false } }
     else if (G.plan && G.key !== null) G.plan = verdict ? grillHad(G.plan, minutesNow(), verdict) : { ...G.plan, had: GRILL_MOST }
     G.key = null; G.step = 'ask'
     // (item 1832: nor any charcoal wanted for it: on his way for some, he turns back)
@@ -2642,14 +2647,28 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     p.trash = 0
     p.node.userData.onPlate = true
   }
+  /** (item 2032) the rare fish on for a meal: his alone, nothing the open shop's cooks see to */
+  const mealFish = (id: string) => !!selfGrill.current.meal && selfGrill.current.id === id
   const runSelfGrill = () => {
-    const G = selfGrill.current, S = SELF_GRILL, now = performance.now()
+    const G = selfGrill.current, S = SELF_GRILL, now = performance.now(), mins = minutesNow()
+    // (item 2032: a rare fish for a meal of his own or the crew's, off its ice just now: as his own are, by day or with the night's last customer gone. Moved on without him, it's done with)
+    const feast = SPECIAL.meal?.step === 'grill' ? SPECIAL.meal : null
+    if (S.on && G.meal && !feast) { const q = G.key !== null ? pieceByKey(pieces.current, G.key) : undefined; if (q) { q.eaten = true; q.slot = null } endSelfGrill(); return }
     // (the shop open meanwhile: whatever's left of it is the kitchen's now)
-    if (space === 'open' || ai) { if (S.on) endSelfGrill(); return }
-    const mins = minutesNow()
+    if ((space === 'open' || ai) && !(feast && (G.meal || !S.on))) { if (S.on) endSelfGrill(); return }
     // (item 1832: off at the crate for the charcoal it wants: it waits for him, the time not counted; item 1843: or off washing up, or at the stone lantern: it
     // was taken off the fire by nobody)
     if (S.on && fireLeft()) { G.began = mins; return }
+    if (!S.on && feast) {
+      const id = feast.fish.id as SpecialId
+      // (one of it out of the stock onto the board, as soon as it's in it (specialNow's `cooks`); not to be had, on without)
+      if (!onOrder?.(id)) { if (mins - feast.since > 12) mealOn('grill', 'carry', mins); return }
+      S.fish = { ...SPECIAL_FISH[id].name }
+      S.on = true; S.phone = false
+      G.key = null; G.id = id; G.step = 'ask'; G.at = now; G.began = mins; G.offAt = 1.1; G.fanned = false; G.cat = G.meal = true
+      return
+    }
+    if (!S.on && (space === 'open' || ai)) return
     // (item 1995, the owner's 「然後老闆會現烤一隻給牠。(會真從冷凍庫拿)」: a cat calling at the door: what there is for grilling it a fish told him (staff/Boss); and the one he's come back from the
     // freezer with (guestbar/fishRun) out of the stock onto the board, over the fire as his own are: no salt on it, off just done, the rod out of it on the cat's plate)
     const M = CAT_MEAL
@@ -2669,7 +2688,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       return
     }
     // (it's gone off meanwhile: his own now, eaten as those are)
-    if (G.cat && M.step !== 'grill' && M.step !== 'ready') G.cat = false
+    if (G.cat && !G.meal && M.step !== 'grill' && M.step !== 'ready') G.cat = false
     if (!S.on) {
       G.plan = grillPlanAt(G.plan, mins, Math.random(), Math.random())
       if (!grillDue(G.plan, mins)) return
@@ -2705,7 +2724,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       for (const q of pieces.current) if (q.id === G.id && present(q) && q.staged && !q.eaten && q.trash < 0 && !q.selfGrill && (!got || q.stagedAt > got.stagedAt)) got = q
       if (!got) { if (now - G.at > 3000) { endSelfGrill(); if (G.plan) G.plan = { ...G.plan, had: GRILL_MOST } } return }
       got.selfGrill = true
-      if (G.cat) got.forCat = FISH_WORLD / (foodLong(got, (got.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s) || FISH_WORLD)
+      if (G.cat && !G.meal) got.forCat = FISH_WORLD / (foodLong(got, (got.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s) || FISH_WORLD)
       G.key = got.key; G.step = got.sticks.length ? 'skewer' : 'on'; G.at = now
       return
     }
@@ -2713,10 +2732,15 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (gone meanwhile: binned or put back by the player, or eaten before it was his to eat)
     if (!p || !present(p) || p.trash >= 0 || (p.eaten && G.step !== 'eat')) { endSelfGrill(); return }
     const r = G.r = p.progress / roast.times[p.id]
+    if (G.meal) MEAL.r = r
     if (G.step === 'skewer') {
+      // (item 2032: at the board already, the open kitchen's)
+      if (p.skewerAt !== undefined) { G.step = 'on'; G.at = now; return }
       // (a breath to look it over first, then his rod through it, turned to it (staff/Boss's pierce, as with the player's by hand))
       if (now - G.at < 1200) return
-      const t = takeSkewer(SKEWERS.s)
+      let t = takeSkewer(SKEWERS.s)
+      // (item 2032: none clean for it all this while: he washes them up himself)
+      if (!t && G.meal && now - G.at > 5000) { SKEWERS.s = washAll(SKEWERS.s); t = takeSkewer(SKEWERS.s) }
       if (!t) return
       SKEWERS.s = t
       p.skewerAt = now
@@ -2729,7 +2753,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (G.step === 'on') {
       if (now < OWNER_GRILL.pierceUntil + 300 || CHEF_CARRY.key !== null) return
       // (his fire out: lit first, a handful of charcoal on it, the torch to that (item 1943), and a moment for it to catch)
-      if (fire && heatOf() < 0.16) { if (!lightIt() && fire.current < 0.25) selfCoal(); return }
+      if (fire && heatOf() < 0.16) { if ((space !== 'open' || now - G.at > 9000) && !lightIt() && fire.current < 0.25) selfCoal(); return }
       if (!p.staged) { G.step = 'salt'; return }
       // (a place of its own round the fire, else it waits on the board (putOnFire would tell the player the fire's full))
       if (!p.loose) {
@@ -2745,8 +2769,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (G.step === 'salt') {
       // (in its place, out of his hands: a pinch of salt rubbed off his fingers over it, as a fish is salted going on (none in stock: plain))
       if (p.homeFlight < 1 || CHEF_CARRY.key !== null) return
-      const taste = !G.cat && !p.collected && !p.staged ? season(p, 'salt', true) : null
-      if (taste !== null) putOn(p, 'salt', taste)
+      // (item 2032: a rare one's as it's best had)
+      const what = G.meal ? SPECIAL_FISH[p.id as SpecialId].dabs[0] ?? 'salt' : 'salt', taste = (!G.cat || G.meal) && !p.collected && !p.staged ? season(p, what, true) : null
+      if (taste !== null) putOn(p, what, taste)
       G.step = 'cook'; G.at = now
       return
     }
@@ -2778,7 +2803,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         return
       }
       // (item 1995: the cat's onto its plate; that not out on his table (its model not in yet), onto his own: not left on the fire to burn)
-      if (G.cat && (M.plate.on || r < 1.35)) collectCat(p); else collect(p)
+      // (item 2032: a rare one's onto the platter put out on his table for it; none there, nobody's to see it carried)
+      if (G.meal && !MEAL.lie.on) { if (r >= 1.35) { p.eaten = true; p.slot = null; endSelfGrill() } return }
+      if (G.meal) collectCat(p, MEAL.lie); else if (G.cat && (M.plate.on || r < 1.35)) collectCat(p); else collect(p)
       if (!p.collected) return
       if (G.offAt > 1.6) S.say = 'slip'
       if (atHisFire() && !inBasket(p) && !!p.container) takeUp(p, 'toPlate')
@@ -2789,6 +2816,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (item 1995: on the cat's plate, the rod pulled out of it: the cat's now, its own copy of it there from here on (staff/Boss, this frame: this one's gone the next))
       if (M.step === 'ready') { p.eaten = true; p.slot = null; endSelfGrill(); return }
       if (p.flight < 1 || CHEF_CARRY.key === p.key || (p.skewerAt !== undefined && (p.pullAt === undefined || now - p.pullAt < PULL_MS + 150))) return
+      // (item 2032: on the platter: guestbar/BarMeal's from here on)
+      if (G.meal) { MEAL.fish = p.id as SpecialId; MEAL.had = 0; p.eaten = true; p.slot = null; endSelfGrill(); return }
       if (M.step === 'grill') { M.done = r; M.step = 'ready' } else { p.eaten = true; p.slot = null; endSelfGrill() }
       return
     }
@@ -2964,7 +2993,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         }
       }
     }
-    const live = pieces.current.filter((p) => present(p) && !p.eaten && p.trash < 0 && !p.carried)
+    const live = pieces.current.filter((p) => present(p) && !p.eaten && p.trash < 0 && !p.carried && !mealFish(p.id))
     const stageOfP = (p: Piece) => stageOf(p.progress / roast.times[p.id]).key
     const scrapIt = live.find((p) => p.stickOnly || (!p.collected && !p.staged && stageOfP(p) === 'burnt'))
     if (scrapIt && roast.trash && (hasSous || !hasChef)) {
@@ -5720,7 +5749,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           p.tended = false
           p.prepUntil = undefined
           // (in the open shop the chef goes and gets it: it stays where it's kept till he brings it; else it's out on the board at once)
-          p.fetching = fetchLive
+          p.fetching = fetchLive && !mealFish(p.id)
           p.node.userData.onPlate = true
         }
       }

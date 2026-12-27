@@ -7,6 +7,7 @@ import { feltBy, natureBy } from '@/game/staff/nature'
 import { nerveBy, strainPace } from '@/game/staff/nerve'
 import { rushPace } from '@/game/staff/rushPace'
 import { nudgePace } from '@/game/staff/dozeNudge'
+import { mealPace } from '@/game/staff/mealBeats'
 import { SCOLD_NOW, stungPace } from '@/game/staff/scold'
 import { musicBuffs } from '@/game/world/music'
 import type { Paid } from '@/game/world/hours'
@@ -160,6 +161,8 @@ export const paceOfStaff = (id: string | null | undefined) =>
     * rushPace(SHOP_BUSY.value)
     // (item 1613: over waking a colleague asleep at theirs, and on the way back, theirs waits too)
     * nudgePace(id)
+    // (item 2032: at the bar over a rare fish of the owner's, theirs waits)
+    * mealPace(id)
     // (item 1694: just told off by the owner, they mind their work a while)
     * (SCOLD_NOW.size ? stungPace(SCOLD_NOW.get(id)?.at, typeof performance === 'undefined' ? 0 : performance.now()) : 1)
 /** a customer looking at something in the room a while (item 348: the shrine, the round window, the fridge, the lucky cat, as they say a word

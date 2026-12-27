@@ -30,7 +30,7 @@ import { paused } from '@/scene/kit/speed'
 import { CAT_FEED, OWNER_OUT, PANTRY, SELF_GRILL } from '@/shops/grill/bar'
 import { atMarket, MARKET, sendOff, gone } from '@/shops/grill/stock/marketNow'
 import { goodsSaid, ON_ORDER, withOrders } from '@/shops/grill/stock/onOrder'
-import { answer, canUse, crewIn, fishName, keeps, leftNow, mealTick, openBoxCard, shopThen, SPECIAL, tellSpecial, tidy, today, type Meal } from '@/shops/grill/stock/specialNow'
+import { answer, canUse, crewIn, fishName, keeps, leftNow, mealHurried, mealTick, openBoxCard, shopThen, SPECIAL, tellSpecial, tidy, today, type Meal } from '@/shops/grill/stock/specialNow'
 import { getClock, minutesNow, onClock } from '@/ui/kit/clockStore'
 import { boxesSound, joySound, tabSound } from '@/ui/kit/uiSound'
 import { PREP_AT } from '@/app/timing'
@@ -170,18 +170,21 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
       if (SPECIAL.meal) return
       const up = SPECIAL.kept.up, crew = down()
       if (up) {
-        if (crew > 0) log(M.marketSays(now.current.lang).down(crew))
-        keeps({ box: emptyBox() })
-        if (crew > 0 && crewIn().length) begins('crew', true, { id: up.id, kg: up.kg, n: crew })
+        // (what's left of it still on its ice: off it as he comes for it (specialNow's mealOn))
+        if (crew > 0) { log(M.marketSays(now.current.lang).down(crew)); begins(crewIn().length ? 'crew' : 'self', true, { id: up.id, kg: up.kg, n: crew }) } else keeps({ box: emptyBox() })
         return
       }
       const kind = afterClosing(SPECIAL.kept.box)
       // (nobody in to share it: it's his own supper)
       if (kind && kind !== 'special') begins(kind === 'self' || crewIn().length ? kind : 'self', true)
     }
+    // (one of them in the stock for the fire to have, the whole fish as it's grilled; not taken up by it (nobody there to see it done), out again)
+    const cooks = (m: Meal) => shiftStockRef.current({ [m.fish.id]: 1 })
     const eaten = (m: Meal) => {
       const id = m.fish.id as SpecialId, f = SPECIAL_FISH[id], { lang } = now.current, says = M.marketSays(lang), kept = SPECIAL.kept, name = f.name[lang]
       SPECIAL.meal = null
+      const still = SPECIAL.kept.up ? 0 : stockRef.current[id] ?? 0
+      if (still > 0) shiftStockRef.current({ [id]: -still })
       // (what it was made of is the shop's own use, as its people's drinks are: paid for at the market already)
       const cost = (specialItem(id)?.cost ?? 0) * (m.n || portionsOf(id, m.fish.kg))
       book('food', cost, 'market')
@@ -214,13 +217,14 @@ export function useMarket(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sh
 
     /** another day's put away: a special of it off the stock with it */
     const tidies = () => { if (SPECIAL.kept.up && SPECIAL.kept.up.day !== today()) down(); tidy() }
-    SPECIAL.app = { why, send: () => { if (!why()) goes() }, use, lastOut, eaten }
+    SPECIAL.app = { why, send: () => { if (!why()) goes() }, use, lastOut, eaten, cooks }
     tidies()
 
     // ---- every second: off he goes, the picture comes, he makes up his own mind, the shop opens with him in
     const tick = window.setInterval(() => {
       if (paused()) return
       const c = getClock(), at = minutesNow(), trip = MARKET.trip, ask = SPECIAL.ask
+      if (SHOP.open) mealHurried()
       mealTick()
       if (trip.phase === 'home' && c.minute >= goesAt(c.day) && c.minute <= LATEST && !SHOP.open && !SPECIAL.opens && MARKET.trip.day < c.day && goesToday(c.day) && !why()) goes()
       if (ask && trip.phase === 'away' && at >= ask.at) {

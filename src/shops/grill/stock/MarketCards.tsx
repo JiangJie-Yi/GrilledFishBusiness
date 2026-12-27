@@ -45,7 +45,7 @@ function Photo({ ask, lang, stock }: { ask: Ask; lang: Lang; stock: Readonly<Rec
           disabled={!picks.special && withRare(offer, picks, true, cash) === picks} title={!picks.special && withRare(offer, picks, true, cash) === picks ? w.dear : SPECIAL_FISH[rare.id].about[lang]}>
           <span className="mkt-stamp">{w.rare}</span>
           <FoodArt id={rare.id} store={STORE} size={112} band />
-          <span className="mkt-what"><b><FitLine min={11}>{SPECIAL_FISH[rare.id].name[lang]}</FitLine></b><small>{w.whole(weightSaid(rare.kg), rare.n)}</small></span>
+          <span className="mkt-what"><b><FitLine min={11}>{SPECIAL_FISH[rare.id].name[lang]}</FitLine></b><small><FitLine min={10}>{w.whole(weightSaid(rare.kg), rare.n)}</FitLine></small></span>
           <span className="mkt-price"><b>{money(rare.price)}</b><small>{picks.special ? <><Glyph id="check" size={11} />{w.taken}</> : w.take}</small></span>
         </button>
       )}

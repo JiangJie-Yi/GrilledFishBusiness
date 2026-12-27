@@ -13,8 +13,8 @@ export const emptyBox = (): IceBox => ({ fish: null, day: -1, use: null, eating:
 /** put down in the shop, in its ice */
 export const boxed = (fish: Catch, day: number): IceBox => ({ fish, day, use: null, eating: null })
 
-/** the time he wants for it before opening (minutes): himself, or the crew round him */
-export const NEEDS: Readonly<Record<'self' | 'treat', number>> = { self: 60, treat: 65 }
+/** the time he wants for it before opening (minutes): himself, or the crew round him (off the ice, over the fire, round to the bar with it, had, and back: about eighty of them) */
+export const NEEDS: Readonly<Record<'self' | 'treat', number>> = { self: 90, treat: 95 }
 /** the shop as it bears on what may be done: `open` its customers in (or being seen out), `minute` the clock's, `opensAt` when it opens, `crew` how many of the staff are in,
  * `treated` they've been treated today already */
 export type ShopThen = { open: boolean; minute: number; opensAt: number; crew: number; treated: boolean }

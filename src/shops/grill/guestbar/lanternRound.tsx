@@ -58,6 +58,7 @@ import { FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, HEAD_GEO, HEAD_MAT, MATCH_LEN, ST
 import type { OwnerPose } from './doorStand'
 import { along, facing, onFloor, runOf } from './ownerTrip'
 import { dropFanRound, fanRound } from './fanRound'
+import { dropOwnerMeal, ownerMeal } from './ownerMeal'
 import { dropOwnerCare, ownerCare } from './ownerCare'
 import { OwnerWalker, type StoopShape } from './ownerWalker'
 import { STAFF_SCALE } from './fixedSizes'
@@ -338,6 +339,7 @@ export const LanternRound = memo(function LanternRound() {
     return () => queueMicrotask(() => { if (ROUND.mounts === mine) letGoAll() })
   }, [])
   const letGoAll = () => {
+    dropOwnerMeal()
     dropFanRound()
     dropOwnerCare()
     if (ROUND.current) { ownerAway('lantern', false); STONE_CANDLE.beatT = -1; STONE_CANDLE.fresh = false; STONE_CANDLE.beats = LIGHT_BEATS; CAT_PET.coming = false }
@@ -430,6 +432,8 @@ export const LanternRound = memo(function LanternRound() {
     if (ROUND.current) STONE_CANDLE.roundFrame = STONE_CANDLE.frames
     if (getEdit().on) return
     let r = ROUND.current
+    // (item 2032: a rare fish off his fire carried round to the bar, and had there)
+    if (!r && ownerMeal(o, par, dt, now, scene, shade.current)) return
     // (item 1884: his round to the wall fan, this figure of him out for it: none to the lantern meanwhile)
     if (!r && fanRound(o, par, dt, now, scene, shade.current)) return
     // (item 1972: and his round to the rice-ball counter, with no cook in to see to it)
