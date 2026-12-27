@@ -9,7 +9,7 @@ import { DISHES } from '@/data/menu'
 import { storageOf } from '@/data/storage'
 import { yen } from '@/data/osaka'
 import { findItem } from '@/data/recipes'
-import { inSeason, portionsOf, priceWhole, SPECIAL_FISH, type SpecialId } from '@/data/specialFish'
+import { inSeason, portionsOf, priceWhole, SPECIAL_FISH, SPECIAL_IDS, type SpecialId } from '@/data/specialFish'
 import { costOf } from '@/game/money/economy'
 import { dayFactor, FARM_GOODS, SEA_GOODS } from '@/game/money/market'
 import { portPrices, SAURY_MONTHS } from '@/game/staff/bossPhone'
@@ -89,6 +89,8 @@ export const OFF = [0.15, 0.4] as const, UNDER_DAY = [0.15, 0.35] as const
 export const ON_STALL = [4, 8] as const
 /** how often there's a rare fish; after so many trips without one there always is (never having had any, after the first: a new player's to meet one within the week) */
 export const RARE = 0.3, RARE_SURE = 3, FIRST_SURE = 1
+/** with all eight in his book the fish lady keeps him one: never more than so many trips without */
+export const KEPT_SURE = 2
 const SHELLS: ReadonlySet<string> = new Set(['ShrimpSkewer', 'Scallop', 'Squid'])
 const MEATS: ReadonlySet<string> = new Set(['Yakitori', 'PorkBelly'])
 /** what the market has, by kind: the fish, the shellfish, what's grown (its butcher's shut by then) */
@@ -132,7 +134,8 @@ export function offerOf(day: number, month: number, misses: number, known: reado
 }
 /** the day's rare fish, or none */
 export function rareOf(day: number, month: number, misses: number, known: readonly string[] = []): Rare | null {
-  if (misses < (known.length ? RARE_SURE : FIRST_SURE) && unit2(day, 41) >= RARE) return null
+  const sure = !known.length ? FIRST_SURE : known.length >= SPECIAL_IDS.length ? KEPT_SURE : RARE_SURE
+  if (misses < sure && unit2(day, 41) >= RARE) return null
   const id = drawn(inSeason(month), (x) => SPECIAL_FISH[x].odds * (known.includes(x) ? 1 : 2.2), unit2(day, 42))
   const { kg: [light, heavy] } = SPECIAL_FISH[id]
   // (most of them middling or under, a big one seldom)

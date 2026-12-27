@@ -31,7 +31,7 @@ export const MEAL = keep(import.meta.hot, 'MEAL_NOW', {
 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __barMeal: MEAL })
 /** (as many as are drawn (guestbar/BarMeal): those of people long gone from the shop let go of first) */
-export const PLACES = 9
+export const PLACES = 12
 export function settingOf(who: string) {
   let s = MEAL.sets.get(who)
   if (s) return s

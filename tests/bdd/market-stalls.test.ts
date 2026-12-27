@@ -125,6 +125,12 @@ feature('老闆去市集：什麼時候去、攤上有什麼、買什麼回來�
       for (const { day, offer } of w.t as { day: number; offer: Offer }[]) if (offer.special) { got.add(offer.special.id); expect(SPECIAL_FISH[offer.special.id].months).toContain(monthOf(day)) }
       expect([...got].sort()).toEqual([...SPECIAL_IDS].sort())
     })
+    and('八種都集滿以後，老闆娘會先留給他：連兩趟沒有，第三趟一定有', () => {
+      const lean = Array.from({ length: 60 }, (_, i) => i + 1).filter((day) => !offerOf(day, 12, 0, SPECIAL_IDS).special)
+      expect(lean.length).toBeGreaterThan(20)
+      for (const day of lean) { expect(offerOf(day, 12, 1, SPECIAL_IDS).special).toBeNull(); expect(offerOf(day, 12, 2, SPECIAL_IDS).special).not.toBeNull() }
+      expect(lean.some((day) => !offerOf(day, 12, 2, ['Kue']).special)).toBe(true)
+    })
   })
 
   scenario('買什麼：箱子裝得下、花不超過現金的一成；缺的先買，買得起才帶特殊的魚', ({ given, then, and }) => {

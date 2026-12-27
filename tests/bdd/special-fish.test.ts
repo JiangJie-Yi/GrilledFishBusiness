@@ -23,11 +23,11 @@ feature('特殊的魚：八種、各有季節、帶回來之後怎麼用（第 2
       const sold = new Set(DISHES.flatMap((d) => d.items.flatMap((x) => [x.id, x.name, x.ja])))
       for (const id of SPECIAL_IDS) { expect(sold.has(id)).toBe(false); expect(sold.has(SPECIAL_FISH[id].name.zh)).toBe(false); expect(id).not.toMatch(/\d$/) }
     })
-    and('一份 ¥3,800～9,800，成本是售價的五六成', () => {
+    and('一份 ¥3,800～9,800，成本是售價的四到五成', () => {
       for (const id of SPECIAL_IDS) {
         const it = specialItem(id)!
         expect(it.price).toBeGreaterThanOrEqual(yen(3800)); expect(it.price).toBeLessThanOrEqual(yen(9800))
-        expect(it.cost / it.price).toBeGreaterThan(0.5); expect(it.cost / it.price).toBeLessThan(0.7)
+        expect(it.cost / it.price).toBeGreaterThan(0.4); expect(it.cost / it.price).toBeLessThanOrEqual(0.5)
       }
     })
     and('越重份數越多，都在範圍裡', () => {

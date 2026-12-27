@@ -2,6 +2,7 @@
 // dish beside the menu's own, not one of its forty; those who sit at the bar with a deep purse and a liking for it have one each, whatever else they have after it; sold out,
 // its strip's struck through; at closing it comes down, and what's left is the crew's. Pure.
 import type { GuestKind } from '@/data/guests'
+import { yen } from '@/data/osaka'
 import type { Entry } from '@/data/recipes'
 import { isSpecial, portionsOf, SPECIAL_FISH, type SpecialId } from '@/data/specialFish'
 import type { Catch } from '@/game/stock/marketTrip'
@@ -32,22 +33,27 @@ export function specialEntry(s: DaySpecial, shop: string): Entry {
   return { key: SPECIAL_KEY + s.id, shop, name: f.dish.zh, ja: f.dish.ja, price: s.price, parts: [{ id: s.id, dabs: [...f.dabs], name: f.name.zh, ja: f.name.ja }] }
 }
 
-/** who'd have it: of a hundred of each kind sat at the bar, so many (none of the children, nor the pupils on their pocket money, nor the monk) */
+/**
+ * who'd have one at WOULD_AT, today's only and gone tomorrow: of a hundred of each kind sat at the bar, so many (none of the children, nor the pupils on their pocket money, nor the monk);
+ * the dearer the fewer. So that on a night of 28 at the bar four out of five of its portions go, and six specials in ten are sold out before closing (played over 180 nights of each: up on
+ * the wall, a fish makes about NT$1,150 more of the night than without it; with a third of these, five portions sold two and he'd have lost by it)
+ */
 export const WOULD: Partial<Record<GuestKind, number>> = {
-  foreignTourist: 0.26, cabinCrew: 0.24, offShiftChef: 0.24, salaryman: 0.17, uncle: 0.17, yukataLady: 0.17, grandpa: 0.14, officeLady: 0.13, ama: 0.12, grandma: 0.12,
-  marketWorker: 0.1, housewife: 0.1, civilServant: 0.08, fireCorps: 0.08, wrestler: 0.2,
+  foreignTourist: 0.66, cabinCrew: 0.62, offShiftChef: 0.6, wrestler: 0.5, salaryman: 0.44, uncle: 0.44, yukataLady: 0.44, grandpa: 0.36, officeLady: 0.34, ama: 0.31, grandma: 0.31,
+  marketWorker: 0.26, housewife: 0.26, civilServant: 0.2, fireCorps: 0.2,
 }
+export const WOULD_AT = yen(4000)
 /** out for a treat tonight anyway (item 2024's purse, where a customer has one): twice as likely */
 export const TREAT_TIMES = 2
 /** how it draws a customer's pick against everything else on the menu (their other dishes are a few each: data/appeal): past them all, or not at all */
 export const SPECIAL_PULL = 400
 /**
- * What the day's special is to customer `guest` of a kind: SPECIAL_PULL if they'd have it, 0 if not; always the same for the one customer that day. `had`: they've ordered one
- * already (one each); `occasion`: out for a treat (item 2024's, once it's in the shop)
+ * What the day's special at `price` is to customer `guest` of a kind: SPECIAL_PULL if they'd have it, 0 if not; always the same for the one customer that day. `had`: they've ordered
+ * one already (one each); `occasion`: out for a treat (item 2024's, once it's in the shop)
  */
-export function specialPull(guest: number, kind: GuestKind, day: number, had: boolean, occasion = false): number {
-  if (had) return 0
-  const would = Math.min(0.9, (WOULD[kind] ?? 0) * (occasion ? TREAT_TIMES : 1))
+export function specialPull(guest: number, kind: GuestKind, day: number, had: boolean, price: number, occasion = false): number {
+  if (had || !(price > 0)) return 0
+  const would = Math.min(0.85, (WOULD[kind] ?? 0) * Math.sqrt(WOULD_AT / price) * (occasion ? TREAT_TIMES : 1))
   return unit2(guest * 31 + day, 2032) < would ? SPECIAL_PULL : 0
 }
 

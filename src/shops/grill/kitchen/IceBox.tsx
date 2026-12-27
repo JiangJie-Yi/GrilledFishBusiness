@@ -18,6 +18,7 @@ import { getEdit } from '@/shops/grill/edit'
 import { FISH_URL } from '@/shops/grill/guestbar/catFish'
 import { LAID, makeRareFish, ON_ICE, rareK } from '@/shops/grill/guestbar/rareFish'
 import { openBoxCard, SPECIAL } from '@/shops/grill/stock/specialNow'
+import { makeFlag } from './bigCatchFlag'
 import { BOX, ICE_BOX } from './iceBoxNow'
 
 /**
@@ -120,14 +121,19 @@ export const IceBox = memo(function IceBox() {
     if (line) g.add(line)
     const fish = makeRareFish('raw', 'ice-box-fish')
     g.add(fish.g)
-    return { g, lid, paper, fish, mine: [shell, sheet, foam, ice, line?.geometry, lidLine?.geometry] }
+    // (all eight brought home: the market lady's flag at its back corner, clear of its lid)
+    const flag = makeFlag()
+    flag.g.position.set(0.53, 0, -0.33)
+    g.add(flag.g)
+    return { g, lid, paper, fish, flag, mine: [shell, sheet, foam, ice, line?.geometry, lidLine?.geometry, ...flag.mine] }
   }, [gltf])
   useEffect(() => () => { for (const x of parts.mine) x?.dispose() }, [parts])
   useEffect(() => { ICE_BOX.at = parts.g; return () => { if (ICE_BOX.at === parts.g) ICE_BOX.at = null } }, [parts])
   /** how far up its lid is (0 on .. 1 stood behind), how far down the fish is; as it was when the page was opened, with nothing let fall */
   const now = useRef({ first: true, lid: 0, drop: 0, id: '' })
-  useFrame((_, dt) => {
+  useFrame(({ clock }, dt) => {
     const s = now.current, step = tick(dt), f = SPECIAL.kept.box.fish, here = !!f && !ICE_BOX.taken, lang = langNow()
+    if ((parts.flag.g.visible = SPECIAL.kept.flag)) parts.flag.stir(clock.elapsedTime)
     if (f && f.id !== s.id && parts.fish.dress(dish, f.id as SpecialId)) { s.id = f.id; s.drop = s.first ? 1 : 0 }
     if (!f) s.id = ''
     if (f) {

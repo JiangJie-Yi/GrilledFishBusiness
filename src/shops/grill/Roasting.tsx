@@ -3327,7 +3327,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (item 1965: and sat at the bar, their fish first)
       const main = (parts: readonly { id: string }[]) => (seated ? mainPull(orders, parts) : 1)
       // (item 2032: the day's special off the wall: theirs, sat at the bar, or not at all)
-      const theirs = (e: { key: string; parts: readonly { id: string }[]; price: number }) => isSpecialEntry(e) ? (seated ? specialPull(id, kind, SHOP.day, orders.includes(e.parts[0].id)) : 0) : entryPull(e) * likes(kind, e.parts, e.price) * main(e.parts), food = (x: string) => foodPull(x) * likes(kind, [{ id: x }]) * main([{ id: x }])
+      const theirs = (e: { key: string; parts: readonly { id: string }[]; price: number }) => isSpecialEntry(e) ? (seated ? specialPull(id, kind, SHOP.day, orders.includes(e.parts[0].id), e.price) : 0) : entryPull(e) * likes(kind, e.parts, e.price) * main(e.parts), food = (x: string) => foodPull(x) * likes(kind, [{ id: x }]) * main([{ id: x }])
       // (item 1945: what they'd have had anyway, and on top of it the one more they're drawn to)
       const usual = seated ? appetite(id, want, cap) : Math.min(want, cap)
       let lastPrice = 0

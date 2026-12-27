@@ -14,6 +14,8 @@ import { newPose, type HomePose } from '@/game/staff/poseKit'
 import { keep } from '@/game/system/hotKeep'
 import { STAFF_SAY } from '@/game/world/shopState'
 import { tick } from '@/scene/kit/speed'
+import { shadeSize } from '@/game/staff/doorSteps'
+import { blobOf, layBlob } from '@/scene/effects/BlobShadow'
 import { SHOWN_WALKERS } from '@/scene/people/staffWalkers'
 import { BOSS_BED, GRILL_COUNTERS, GRILL_SCALE, inKitchen, OWNER_GRILL, type Seat } from '@/shops/grill/bar'
 import { barYaw, DISH_FLOOR, DISH_ON, eased, freeSeat, onStool, standAt, sticksTo, stoolHome, type StoolStep } from '@/shops/grill/guestbar/barSeat'
@@ -142,10 +144,16 @@ function letGo(v: Come) {
   COMMUTERS.delete(`meal:${v.id}`)
   AT_BAR.delete(v.id)
   cleared(v.id)
+  under(v.o, 0)
   if (v.phase !== 'go' && v.phase !== 'back' && v.phase !== 'turn') stoolHome(v.seat)
   COMES.delete(v.id)
 }
 
+/** their soft shadow on the floor `h` under them (the world's), smaller for it, with them up on a stool */
+function under(o: THREE.Object3D, h: number) {
+  const blob = blobOf(o)
+  if (blob) layBlob(blob, h / (o.getWorldScale(HAND).y || 1), shadeSize(h / GRILL_SCALE))
+}
 /** along their way this frame; whether they're there */
 function walk(v: Come, quick: number): boolean {
   const len = v.cum[v.cum.length - 1]
@@ -230,6 +238,7 @@ function step(v: Come) {
   }
   o.position.copy(p.worldToLocal(W_AT.copy(v.at)))
   o.rotation.y = v.yaw - pYaw
+  if (v.phase !== 'go' && v.phase !== 'back' && v.phase !== 'turn') under(o, Math.max(0, v.at.y - bar.frame.localToWorld(W_AT.set(0, 0, 0)).y))
   o.updateMatrixWorld(true)
 }
 

@@ -3,8 +3,8 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { KINDS, kindOf } from '@/data/guests'
 import { MENU_MAX } from '@/data/recipes'
-import { SPECIAL_FISH } from '@/data/specialFish'
-import { counted, isSpecialEntry, putUp, readSpecial, sold, soldOut, SPECIAL_PULL, specialEntry, specialPull, takenDown, WOULD } from '@/game/kitchen/daySpecial'
+import { portionsOf, priceWhole, SPECIAL_FISH, SPECIAL_IDS, type SpecialId } from '@/data/specialFish'
+import { counted, isSpecialEntry, putUp, readSpecial, sold, soldOut, SPECIAL_PULL, specialEntry, specialPull, takenDown, WOULD, WOULD_AT } from '@/game/kitchen/daySpecial'
 
 const FISH = { id: 'Sakuradai', kg: 1.9 }
 
@@ -28,24 +28,47 @@ feature('當日限定：開店前寫上牆，賣完畫線，打烊撤下（第 2
 
   scenario('荷包深的客人才點，一人一份', ({ given, then, and }) => {
     given('來過的一萬個客人', (w) => { w.ids = Array.from({ length: 10000 }, (_, i) => i + 1) })
-    then('大約一成上下的人會點；同一個人同一天問幾次都一樣', (w) => {
-      const n = w.ids.filter((id: number) => specialPull(id, kindOf(id).kind, 100, false) > 0).length / w.ids.length
-      expect(n).toBeGreaterThan(0.05); expect(n).toBeLessThan(0.14)
-      expect(specialPull(7, 'salaryman', 100, false)).toBe(specialPull(7, 'salaryman', 100, false))
+    then('便宜的那幾種，大約五、六個人有一個會點；最貴的十個人一個；同一個人同一天問幾次都一樣', (w) => {
+      const share = (price: number) => w.ids.filter((id: number) => specialPull(id, kindOf(id).kind, 100, false, price) > 0).length / w.ids.length
+      expect(share(WOULD_AT)).toBeGreaterThan(0.15); expect(share(WOULD_AT)).toBeLessThan(0.22)
+      expect(share(SPECIAL_FISH.Kue.price)).toBeGreaterThan(0.09); expect(share(SPECIAL_FISH.Kue.price)).toBeLessThan(share(WOULD_AT) * 0.75)
+      expect(specialPull(7, 'salaryman', 100, false, WOULD_AT)).toBe(specialPull(7, 'salaryman', 100, false, WOULD_AT))
     })
     and('小孩、拿零用錢的學生、和尚不點', () => {
-      for (const k of ['kid', 'kidGirl', 'schoolboy', 'schoolgirl', 'collegeStudent', 'monk'] as const) for (let id = 0; id < 300; id++) expect(specialPull(id, k, 100, false)).toBe(0)
+      for (const k of ['kid', 'kidGirl', 'schoolboy', 'schoolgirl', 'collegeStudent', 'monk'] as const) for (let id = 0; id < 300; id++) expect(specialPull(id, k, 100, false, WOULD_AT)).toBe(0)
     })
     and('想點的人一定先點它；點過一份就不再點', () => {
-      const id = Array.from({ length: 200 }, (_, i) => i).find((i) => specialPull(i, 'foreignTourist', 100, false))!
-      expect(specialPull(id, 'foreignTourist', 100, false)).toBe(SPECIAL_PULL)
-      expect(specialPull(id, 'foreignTourist', 100, true)).toBe(0)
+      const id = Array.from({ length: 200 }, (_, i) => i).find((i) => specialPull(i, 'foreignTourist', 100, false, WOULD_AT))!
+      expect(specialPull(id, 'foreignTourist', 100, false, WOULD_AT)).toBe(SPECIAL_PULL)
+      expect(specialPull(id, 'foreignTourist', 100, true, WOULD_AT)).toBe(0)
     })
     and('今天出來犒賞自己的（第 2024 項的荷包）更可能點', () => {
-      const many = (occasion: boolean) => Array.from({ length: 4000 }, (_, i) => i).filter((i) => specialPull(i, 'salaryman', 100, false, occasion)).length
+      const many = (occasion: boolean) => Array.from({ length: 4000 }, (_, i) => i).filter((i) => specialPull(i, 'salaryman', 100, false, WOULD_AT, occasion)).length
       expect(many(true)).toBeGreaterThan(many(false) * 1.6)
     })
     and('會點的都是遊戲裡真的有的客人', () => { for (const k of Object.keys(WOULD)) expect(KINDS.some((x) => x.kind === k), k).toBe(true) })
+  })
+
+  scenario('掛上去划得來：平常的一晚（28 位內用），大半賣得掉，扣掉買魚的錢還多賺', ({ given, then, and }) => {
+    given('每一種魚各掛 300 個晚上；點了它的人，本來會點的那道菜就不點了（一道賺 130 元）', (w) => {
+      w.by = SPECIAL_IDS.map((id: SpecialId) => {
+        const f = SPECIAL_FISH[id]
+        let net = 0, went = 0, put = 0
+        for (let night = 0; night < 300; night++) {
+          const kg = f.kg[0] + (f.kg[1] - f.kg[0]) * (((night * 37) % 100) / 100), n = portionsOf(id, kg)
+          let left = n
+          for (let g = 0; g < 28 && left > 0; g++) { const who = night * 28 + g + 1; if (specialPull(who, kindOf(who).kind, night, false, f.price)) { left--; net += f.price - 130 } }
+          net -= priceWhole(id, kg); went += n - left; put += n
+        }
+        return { id, net: net / 300, share: went / put }
+      })
+    })
+    then('平均一晚多賺一千上下，沒有一種是賠的', (w) => {
+      for (const x of w.by) expect(x.net, x.id).toBeGreaterThan(600)
+      const mean = w.by.reduce((n: number, x: { net: number }) => n + x.net, 0) / w.by.length
+      expect(mean).toBeGreaterThan(800); expect(mean).toBeLessThan(1500)
+    })
+    and('份數大半賣得掉', (w) => { for (const x of w.by) expect(x.share, x.id).toBeGreaterThan(0.5) })
   })
 
   scenario('賣完畫線「完售」，不會賣出沒有的', ({ given, when, then, and }) => {

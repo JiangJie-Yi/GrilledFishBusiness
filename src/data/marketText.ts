@@ -93,7 +93,7 @@ export const marketSays = (lang: Lang) => {
       : t(`老闆吃了${fish}，精神上限已經是最高的 ${now}`, `店主が${fish}を食べた。気力の上限はもう最大の ${now}`, `The owner had the ${fish.toLowerCase()}: his energy is at its most, ${now}`)),
     treat: (fish: string, n: number, v: number) => t(`老闆烤${fish}請大家吃，${n} 人好感 +${v}`, `店主が${fish}をみんなに、${n}人の好感度 +${v}`, `The owner grilled the ${fish.toLowerCase()} for the crew: ${n} fonder by ${v}`),
     supper: (fish: string, n: number, v: number) => t(`收店後一起吃了${fish}，${n} 人好感 +${v}`, `店じまいのあと${fish}をみんなで、${n}人の好感度 +${v}`, `${fish} shared after closing: ${n} fonder by ${v}`),
-    full: t('八種都集滿了！市集魚攤的老闆娘送來一面大漁旗', '八種すべてそろった！市場の魚屋のおかみさんが大漁旗をくれた', "All eight! The market's fish lady sends a big-catch flag"),
+    full: t('八種都集滿了！魚攤老闆娘送來一面大漁旗，以後好魚先留給你', '八種そろった！魚屋のおかみさんが大漁旗をくれた。これからはいい魚を取っておいてくれる', "All eight! The fish lady sends a big-catch flag, and she'll keep the good ones for you"),
     /** wanted to open with him on the road */
     opens: t('老闆馬上回來，等他進門就開店', '店主がもうすぐ戻る。着いたら開店', "The owner's on his way back. Opening as he's in"),
   }
@@ -153,7 +153,7 @@ export const marketCards = (lang: Lang) => {
     // ---- the book of rubbings
     book: t('魚拓帖', '魚拓帖', 'Fish prints'), page: (d: number) => t(`第 ${d} 天`, `${d}日目`, `Day ${d}`), times: (n: number) => t(`共 ${n} 尾`, `${n}尾`, `${n} so far`),
     how: { self: t('自己吃', '自分で', 'His own supper'), treat: t('犒賞員工', 'みんなに', 'For the crew'), special: t('當日限定', '本日限定', 'Day’s special'), crew: t('收店後分著吃', '閉店後みんなで', 'Shared at closing') },
-    flag: t('八種都集滿了，大漁旗掛在店裡', '八種そろった記念の大漁旗', 'All eight: the big-catch flag hangs in the shop'),
+    flag: t('八種都集滿了：大漁旗插在冰盒邊，好魚先留給你', '八種そろった記念の大漁旗。いい魚は取っておいてくれる', 'All eight: the big-catch flag is yours, and the best fish kept for you'),
     goal: t('集滿八種，市集的老闆娘有禮物', '八種そろうと、おかみさんから贈り物', 'All eight, and the fish lady has a gift'),
   }
 }
