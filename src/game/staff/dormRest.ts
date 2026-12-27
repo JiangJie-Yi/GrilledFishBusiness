@@ -12,5 +12,7 @@ export function restGain(r: RestUp | undefined, now: number): number {
   for (const w of ['tea', 'bath', 'nap'] as const) if ((r[w] ?? -1) > now) k += REST_BY[w]
   return k
 }
-/** one more thing that's done them good */
-export const rested = (r: RestUp | undefined, what: keyof RestUp, now: number): RestUp => ({ ...r, [what]: now + REST_FOR[what] })
+/** asleep behind the drawn curtain, the light and the talk at the table kept out: it does them good this many times as long */
+export const BEHIND_CURTAIN = 2
+/** one more thing that's done them good (`k` times as long as ever) */
+export const rested = (r: RestUp | undefined, what: keyof RestUp, now: number, k = 1): RestUp => ({ ...r, [what]: now + REST_FOR[what] * k })

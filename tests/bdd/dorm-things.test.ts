@@ -7,7 +7,7 @@ import { ROOM_ACTS, roomBeats } from '@/game/staff/dormChores'
 import { SOLO_ACTS, weightOf, type HomeAct, type HomeNow } from '@/game/staff/dormActs'
 import { askFor, enterHome, newDay, newHome, stepHome, type Home, type HomeCtx } from '@/game/staff/dormHome'
 import { BODY_R, SPOTS, WASH_ALL, clearAt, spotAt, wayBetween, type SpotId } from '@/game/staff/dormPlaces'
-import { restGain } from '@/game/staff/dormRest'
+import { BEHIND_CURTAIN, restGain, rested } from '@/game/staff/dormRest'
 import { homePose, newPose, type HomePose, type PoseIn } from '@/game/staff/dormPoses'
 import { pressTip, thingTip } from '@/game/staff/dormTips'
 
@@ -151,7 +151,16 @@ feature('二樓的東西：點了有變化、有人來用', () => {
     and('全關時有人會去開小夜燈', () => { const p = press(t, 'lamp', a); expect(p.did).toBe('out'); expect(p.act).toBe('lampLow'); expect(lampK(t)).toBe(0) })
     and('玩家拉過的燈，當晚不會自己變回去', () => { deed(t, 'low', 'a', a); go(t, a, 30); expect(t.lamp).toBe(1) })
     and('隔天晚上又照平常的來', () => { passTime(t, { ...a, now: at(3) + 1440 }); expect(t.lamp).toBe(2) })
-    and('大家都睡了，剩小夜燈', () => { const n = room(at(3), { dark: true }); go(n.t, Object.assign(n.a, { up: 0, abed: 3 }), 2); expect(n.t.lamp).toBe(1); expect(n.t.curtain).toBe(true) })
+    and('大家都睡了，剩小夜燈', () => { const n = room(at(3), { dark: true }); go(n.t, Object.assign(n.a, { up: 0, abed: 3 }), 2); expect(n.t.lamp).toBe(1) })
+  })
+
+  scenario('隔簾：平常收在兩邊，看得到睡著的人；玩家拉上，裡面的人睡得沉', ({ given, when, then, and }) => {
+    const { t, a } = room(at(3), { dark: true })
+    given('大家都睡了，簾子還收在兩邊', () => { go(t, Object.assign(a, { up: 0, abed: 3 }), 30); expect(t.curtain).toBe(false) })
+    when('玩家拉上', () => { expect(press(t, 'curtain', a).did).toBe('drawn') })
+    then('整晚都是拉上的，早上還有人在睡也一樣', () => { go(t, a, 60); passTime(t, { ...a, now: at(3) + 421, abed: 1, up: 2 }); expect(t.curtain).toBe(true) })
+    and('都起來了才收回去', () => { passTime(t, { ...a, now: at(3) + 424, abed: 0, up: 3 }); expect(t.curtain).toBe(false) })
+    and('在簾子後面睡過的人，恢復得快的時間加倍', () => { expect(rested(undefined, 'nap', 100, BEHIND_CURTAIN).nap! - 100).toBe(2 * (rested(undefined, 'nap', 100).nap! - 100)) })
   })
 
   scenario('洗澡水：按下去放水，滿了會唱歌，放入浴劑的那晚睡得更好', ({ given, when, then, and }) => {

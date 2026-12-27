@@ -17,7 +17,7 @@ export const THING_HINT: Readonly<Record<string, Three>> = {
   'lamp.2': ['亮著｜點一下換小夜燈', '点灯中｜クリック：豆電球', 'On｜Click for the night light'], 'lamp.1': ['小夜燈｜點一下關燈', '豆電球｜クリック：消す', 'Night light｜Click to turn off'], 'lamp.0': ['關著｜點一下開燈', '消灯中｜クリック：つける', 'Off｜Click to turn on'],
   'window.0': ['關著｜點一下拉開紙門', '閉まっている｜クリック：障子を開ける', 'Shut｜Click to slide the paper back'], 'window.1': ['紙門開著｜點一下開窗', '障子は開いている｜クリック：窓も', 'Paper open｜Click to open the glass'],
   'window.2': ['開著｜點一下關上', '開いている｜クリック：閉める', 'Open｜Click to shut'], 'window.wet': ['雨會潑進來｜點一下關上', '雨が吹き込む｜クリック：閉める', 'Rain coming in｜Click to shut'],
-  'curtain.0': ['點一下拉上', 'クリック：閉める', 'Click to draw it'], 'curtain.1': ['點一下拉開', 'クリック：開ける', 'Click to open it'],
+  'curtain.0': ['點一下拉上，裡面好睡', 'クリック：閉めるとよく眠れる', 'Click to draw it: sounder sleep'], 'curtain.1': ['拉上了，睡得沉｜點一下拉開', '閉めてある｜クリック：開ける', 'Drawn, sounder sleep｜Click to open'],
   'closet.0': ['點一下拉開｜右鍵換老闆的衣服', 'クリック：開ける｜右：店主の着替え', "Click to open｜Right: owner's clothes"], 'closet.1': ['點一下關上｜右鍵換老闆的衣服', 'クリック：閉める｜右：店主の着替え', "Click to shut｜Right: owner's clothes"],
   'bed.here': ['點一下去小睡片刻', 'クリック：少し昼寝させる', 'Click: a short lie-down'], 'bed.nap': ['小睡中｜點一下叫起床', '昼寝中｜クリック：起こす', 'Napping｜Click to wake'], 'bed.abed': ['睡著了', '眠っている', 'Fast asleep'], 'bed.away': ['現在不在樓上', '今は二階にいない', 'Not upstairs just now'],
   'bed.ownerDown': ['老闆睡樓下｜點一下去睡，到隔天', '店主は一階で寝る｜クリック：翌日へ', 'The owner sleeps below｜Click: tomorrow'],
@@ -46,7 +46,7 @@ export const THING_HINT: Readonly<Record<string, Three>> = {
 export const THING_DONE: Readonly<Record<string, Three>> = {
   'lamp.lit': ['亮了', 'ついた', 'On'], 'lamp.small': ['換成小夜燈了', '豆電球にした', 'Night light'], 'lamp.out': ['關燈了', '消した', 'Off'], 'lamp.out!': ['關了，{who}去摸拉繩', '消した。{who}が紐を探している', 'Off. {who} is feeling for the cord'],
   'window.paper': ['紙門拉開了', '障子を開けた', 'Paper open'], 'window.open': ['窗也開了，聽得到外面', '窓も開けた。外の音が入る', 'Open. You can hear outside'], 'window.shut': ['關好了', '閉めた', 'Shut'],
-  'curtain.drawn': ['拉上了', '閉めた', 'Drawn'], 'curtain.back': ['拉開了', '開けた', 'Open'], 'closet.open': ['棉被都收在裡面', '布団はこの中', 'The bedding lives here'], 'closet.shut': ['關上了', '閉めた', 'Shut'],
+  'curtain.drawn': ['拉上了，裡面安靜多了', '閉めた。中は静か', 'Drawn. Quieter in there'], 'curtain.back': ['拉開了', '開けた', 'Open'], 'closet.open': ['棉被都收在裡面', '布団はこの中', 'The bedding lives here'], 'closet.shut': ['關上了', '閉めた', 'Shut'],
   'bed.nap': ['{who}去躺一下', '{who}は少し横になる', '{who} is off for a lie-down'], 'bed.wake': ['{who}起來了', '{who}が起きた', '{who} is getting up'], 'bed.away': ['現在不在樓上', '今は二階にいない', 'Not upstairs just now'], 'bed.owner': ['老闆去睡了，明天見', '店主はもう寝る。また明日', 'Good night. See you tomorrow'], 'bed.ownerNo': ['還沒收店，先忙完吧', 'まだ閉店前。終わってから', "The shop's still open"],
   'kettle.lit': ['開火了，九分鐘就滾', '火をつけた。九分で沸く', 'On. Nine minutes to the boil'], 'kettle.doused': ['火關了', '火を消した', 'Off'], 'kettle.brew': ['{who}去泡茶', '{who}がお茶をいれる', '{who} is making tea'],
   'snacks.snack': ['{who}過來拿了', '{who}が取りに来る', '{who} is coming for one'], 'snacks.none': ['{who}去拿新的來補', '{who}が足しに行く', '{who} is fetching more'], 'noodles.cup': ['{who}來泡麵了', '{who}がお湯を注ぐ', '{who} is making a cup'], 'noodles.none': ['吃完了，明天補', '売り切れ、明日補充', 'All gone till tomorrow'],

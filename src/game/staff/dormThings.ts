@@ -62,6 +62,7 @@ export type Things = {
   lamp: 0 | 1 | 2; held: boolean; fuss: number; late: number
   /** shut, its paper slid open, the glass too; for how long it's been that; how wet the mat before it is (0..1); aired this morning */
   window: 0 | 1 | 2; open: number; wet: number; aired: boolean
+  /** drawn by the player (gathered at its two sides else, so that those asleep behind it are seen); tonight */
   curtain: boolean; curtainHeld: boolean
   closet: boolean
   /** the gas under the kettle; how hot it is (0..1), for how long it's been on the boil; how often tea's been made today */
@@ -149,8 +150,8 @@ export function passTime(t: Things, a: Around): readonly Rang[] {
     t.late += gap
     if (all ? !t.held || t.late > LATE_LIT / 2 : !want || !a.up || t.late > LATE_LIT) { t.lamp = all ? 1 : want; t.late = 0 }
   } else t.late = 0
-  // (drawn as the first of them lies down, back in the morning)
-  if (!t.curtainHeld) t.curtain = a.abed > 0
+  // (drawn last night: back once they're all up)
+  if (t.curtain && !t.curtainHeld && !a.abed) t.curtain = false
   // (rain in at the open window, onto the mat)
   t.open += gap
   if (t.window === 2 && a.rain >= WET) { const was = t.wet; t.wet = clamp(t.wet + (gap / 16) * (0.35 + a.rain)); if (was < 0.05 && t.wet >= 0.05) ring('splash') } else t.wet = clamp(t.wet - gap / DRIES)
@@ -190,7 +191,7 @@ function settle(t: Things, a: Around, gap: number) {
   if (!t.held) t.lamp = lampFor(a)
   if (a.rain >= WET || a.dark || gap > 180) t.window = 0
   t.wet = 0; t.ring = false; t.boiling = 0; t.heat = Math.max(m < 420 && a.up ? 0.45 : 0, t.heat - gap / COLD); t.door = false; t.tap = false; t.doorFor = t.tapFor = 0; t.embers = COALS; t.radio = 0
-  t.curtain = t.curtainHeld ? t.curtain : a.abed > 0
+  t.curtain = t.curtain && (t.curtainHeld || a.abed > 0)
   t.spin = a.drum ? clamp(m - TIMER, 0, SPIN) : 0
   // (run before the first of them's in it, kept hot under its lid for the rest of the night)
   t.pour = false

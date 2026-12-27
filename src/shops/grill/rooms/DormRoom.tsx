@@ -19,7 +19,7 @@ import { cloudNow, rainPane } from '@/scene/effects/rainGlsl'
 import { skyUnder } from '@/game/world/rainLook'
 import { COMPANION, LATE_IN, SHOP, PREP_CREW, SPEAKERS } from '@/game/world/shopState'
 import { DORM_SAT, REST_UP } from '@/game/world/dormNow'
-import { rested } from '@/game/staff/dormRest'
+import { BEHIND_CURTAIN, rested } from '@/game/staff/dormRest'
 import { lampK } from '@/game/staff/dormThings'
 import { ERRAND_DOWN } from '@/game/staff/dormChores'
 import { BATH_BEAT, OWNER_BATH, afterBath, bathBeat, bathDoor as doorBeat, bathOf, behindDoor, changePuff, inYukata, newBathNow, offBath,
@@ -733,8 +733,8 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
         asleep = true
         zzNow.current = true
         // (up in the morning each in their own time; item 2031: up again from a lie-down in the day once it's been long enough, or as they're called)
-        if (nap !== undefined) { if (nowS >= nap || soon) { if (nap && nowS > nap - NAP / 2) REST_UP.set(m.id, rested(REST_UP.get(m.id), 'nap', nowS)); ROOM.naps.delete(m.id); go('rise') } }
-        else if (!A.out && (dormDoing(ck.minute) !== 'sleep' && (ck.minute >= SLEEP_TO + WAKE_SPREAD * unit(m.id, 'wake') || ck.minute < SLEEP_TO))) go('rise')
+        if (nap !== undefined) { if (nowS >= nap || soon) { if (nap && nowS > nap - NAP / 2) REST_UP.set(m.id, rested(REST_UP.get(m.id), 'nap', nowS, ROOM.t.curtain ? BEHIND_CURTAIN : 1)); ROOM.naps.delete(m.id); go('rise') } }
+        else if (!A.out && (dormDoing(ck.minute) !== 'sleep' && (ck.minute >= SLEEP_TO + WAKE_SPREAD * unit(m.id, 'wake') || ck.minute < SLEEP_TO))) { if (ROOM.t.curtain) REST_UP.set(m.id, rested(REST_UP.get(m.id), 'nap', nowS, BEHIND_CURTAIN)); go('rise') }
         break
       }
       case 'rise': {
