@@ -10,6 +10,7 @@ import { crewPartGoes } from '@/shops/grill/staff/crewTalk'
 import { DOOR, handsNow, IN_BY } from './doorBoxes'
 import { standStaff } from './doorStand'
 import { groundShowOf } from './onGround'
+import { ownerAhead } from './ownerThrough'
 import { carriedBy, comesOutBy, endPort, GATE, langNow, newPort, portStep, portWanted, roomOut, type PortTrip } from './porter'
 
 export const PART_PORT = keep(import.meta.hot, 'PART_PORT', {
@@ -52,7 +53,7 @@ export function boxWaits(left: number, dt: number): boolean {
   if (left > GATE.from) return false
   const now = performance.now()
   if (left < GATE.short - STANDS) { comesOutBy('part', now); return false }
-  if (roomOut(now, 'part') || PART_PORT.stood > GATE_WAIT || left > GATE.short + STANDS) return false
+  if ((!ownerAhead() && roomOut(now, 'part')) || PART_PORT.stood > GATE_WAIT || left > GATE.short + STANDS) return false
   PART_PORT.stood += dt
   return true
 }

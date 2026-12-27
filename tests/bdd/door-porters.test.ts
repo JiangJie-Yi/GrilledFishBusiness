@@ -10,7 +10,10 @@ import { SHOP } from '@/game/world/shopState'
 import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { atStacks, BEFORE, byLantern, COL, DOOR, drawDoor, IN_BY, keeperAbout, MEET, onStand, onStep, ROUND, signersNow, standMine, stepMine } from '@/shops/grill/guestbar/doorBoxes'
 import { boxBegin, boxesDue, boxesTo, boxStep, boxWaits, PART_PORT, partHands } from '@/shops/grill/guestbar/partPort'
-import { newPort, portAsHeComes, portStep, portWanted, roomOut, type PortTrip } from '@/shops/grill/guestbar/porter'
+import { carrying, newPort, portAsHeComes, portStep, portWanted, roomOut, type PortTrip } from '@/shops/grill/guestbar/porter'
+import { ownerMayGo } from '@/shops/grill/guestbar/ownerThrough'
+import { LANTERN_WALKER, STONE_CANDLE } from '@/shops/grill/guestbar/candleParts'
+import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
 import { comersIn, holdAt, newWalk, offHisFeet, stoodAt, walkedAll, walkOn, type Walk } from '@/shops/grill/guestbar/courierWalk'
 import { YARD_PLACE } from '@/shops/grill/guestbar/yardPlace'
 import { SIGNING, SIGNS } from '@/shops/grill/guestbar/vanNow'
@@ -92,15 +95,42 @@ function runIt(who: readonly Porter[], { after = 0, open = false }: { after?: nu
     return { near, at, left: ON_ORDER.orders.list.length + DOOR.held.size + DOOR.floor.length, seconds, inside, signedBy }
   })
 }
+const pathLen = (way: THREE.Vector3[]) => way.slice(1).reduce((s, p, i) => s + p.distanceTo(way[i]), 0)
+const alongPath = (way: THREE.Vector3[], d: number) => {
+  let i = 1
+  for (; i < way.length - 1 && d > way[i].distanceTo(way[i - 1]); i++) d -= way[i].distanceTo(way[i - 1])
+  return way[i - 1].clone().lerp(way[i], Math.min(1, d / Math.max(1e-6, way[i].distanceTo(way[i - 1]))))
+}
 /** (item 2029) the part-timer as the floor's own loop has them (guestbar/partPort): from their place in the kitchen by the bar's gate to the door, the porter's from there on, and back in again; with the
- * stock keeper or the owner at it too. `from`: their hands free only so many seconds in; `call`: wanted on the floor from then on; `off`: their hours up then */
-function fromTheFloor(others: readonly Porter[], { open = true, from = 0, call = 1e9, off = 1e9 }: { open?: boolean; from?: number; call?: number; off?: number } = {}) {
-  const all = [order(1, 'food', FOOD), order(2, 'drinks', DRINKS)], me = 'the-part-timer', GATE = [P(-2.75, 2.43), P(-1, 1.96), P(-0.57, 2.26), P(0.35, 2.26)], STEP = 1 / 60
+ * stock keeper or the owner at it too. `from`: their hands free only so many seconds in; `call`: wanted on the floor from then on; `off`: their hours up then; `lamp`: the owner off from his fire to
+ * light the stone lantern (lanternRound), so many seconds in, as soon as nobody's carrying (`asked`: at once, the player having asked him to) */
+function fromTheFloor(others: readonly Porter[], { open = true, from = 0, call = 1e9, off = 1e9, lamp = 1e9, asked = false, vans = 2 }: { open?: boolean; from?: number; call?: number; off?: number; lamp?: number; asked?: boolean; vans?: number } = {}) {
+  const all = [order(1, 'food', FOOD), order(2, 'drinks', DRINKS)].slice(0, vans), me = 'the-part-timer', GATE = [P(-2.75, 2.43), P(-1, 1.96), P(-0.57, 2.26), P(0.35, 2.26)], STEP = 1 / 60
   return inTheShop(all, ({ at: clock, frame, put }) => {
     for (const o of all) { put(o); signBy(o.id, 'driver') }
     SHOP.open = open
     const w = { pos: GATE[0].clone(), yaw: 0, look: 0, path: [GATE[0].clone()], len: 0, t: 0 }, o = new THREE.Group(), was = new THREE.Vector3(), figure = { owner: new THREE.Group(), stock: new THREE.Group() }
     const trips: Partial<Record<Porter, PortTrip>> = {}
+    // (his way out to it: from the fire by the bar's gate, over to the front door and out of it, to beside the lantern)
+    const LIT = 6, wayOut = [P(-1.9, 1.2), P(-1, 1.96), P(-0.57, 2.26), P(0.35, 2.26), P(1.17, 3.01), P(1.17, 3.61), P(1.23, 3.76), P(1.25, 4.41), P(0.76, 4.9)], boss = { way: wayOut, d: 0, lit: -1, p: wayOut[0].clone(), held: 0, back: 0 }
+    const meet = (p: THREE.Vector3, his: string) => {
+      const far = Math.hypot(p.x - w.pos.x, p.z - w.pos.z)
+      if (far < near) { near = far; at = `${phase} ${PART_PORT.trip?.phase ?? ''}>${PART_PORT.trip?.aim ?? ''} (${w.pos.x.toFixed(2)}, ${w.pos.z.toFixed(2)}) / ${his} (${p.x.toFixed(2)}, ${p.z.toFixed(2)}) ${seconds.toFixed(1)} s` }
+    }
+    const lampRound = () => {
+      const was = boss.p.clone(), end = pathLen(boss.way)
+      if (boss.d < end) {
+        STONE_CANDLE.round = boss.lit < 0 ? 'way' : 'back'
+        if (ownerMayGo(frame.localToWorld(boss.p.clone()), boss.d, STEP)) boss.d = Math.min(end, boss.d + 1.4 * STEP); else boss.held += STEP
+        boss.p.copy(alongPath(boss.way, boss.d))
+        const c = COMMUTERS.get(LANTERN_WALKER) ?? { p: P(0, 0), go: P(0, 0) }
+        frame.localToWorld(c.p.copy(boss.p)); if (boss.p.distanceTo(was) > 1e-6) c.go.copy(boss.p).sub(was).normalize()
+        COMMUTERS.set(LANTERN_WALKER, c)
+      } else { STONE_CANDLE.round = 'at'; COMMUTERS.delete(LANTERN_WALKER); if (boss.lit < 0 || (boss.lit += STEP) > LIT) { if (boss.lit < 0) boss.lit = 0; else if (boss.way === wayOut) { boss.way = [...wayOut].reverse(); boss.d = 0 } else { boss.back = seconds; STONE_CANDLE.round = 'none' } } }
+      atStacks(LANTERN_WALKER, frame.localToWorld(boss.p.clone()))
+      // (at the gate itself it's its turns that keep them apart: staff/gateTurn)
+      if (boss.p.x > 0.25) meet(boss.p, `lamp ${STONE_CANDLE.round}`)
+    }
     frame.add(o); o.position.copy(w.pos)
     let phase: 'idle' | 'boxGo' | 'boxOut' | 'back' = 'idle', d = 0, near = 9, at = '', leap = 0, waited = 0, sets = 0, had = false, ended: string[] = [], seconds = 0, home = 0
     const go = (path: THREE.Vector3[], to: typeof phase) => { w.path = path; w.len = path.slice(1).reduce((s, p, i) => s + p.distanceTo(path[i]), 0); d = 0; phase = to }
@@ -133,15 +163,15 @@ function fromTheFloor(others: readonly Porter[], { open = true, from = 0, call =
       for (const k of ['owner', 'stock'] as const) {
         if (trips[k] && !portStep(trips[k]!, figure[k], STEP, t)) trips[k] = undefined
         const T = trips[k]
-        if (!T) continue
-        const far = Math.hypot(T.at.x - w.pos.x, T.at.z - w.pos.z)
-        if (far < near) { near = far; at = `${phase} ${PART_PORT.trip?.phase ?? ''}>${PART_PORT.trip?.aim ?? ''} (${w.pos.x.toFixed(2)}, ${w.pos.z.toFixed(2)}) / ${T.who} ${T.phase}>${T.aim} (${T.at.x.toFixed(2)}, ${T.at.z.toFixed(2)})` }
+        if (T) meet(T.at, `${T.who} ${T.phase}>${T.aim}`)
       }
+      if (boss.d > 0 ? !boss.back : seconds >= lamp && !byLantern() && (asked || !carrying())) lampRound()
       drawDoor(STEP, null)
-      if (phase === 'idle' && !trips.owner && !trips.stock && (!ON_ORDER.orders.list.length || seconds > off + 30)) break
+      if (phase === 'idle' && !trips.owner && !trips.stock && !(lamp < 1e9 && !boss.back) && (!ON_ORDER.orders.list.length || seconds > off + 30)) break
     }
     partHands(false, false, false)
-    return { near, at, leap, waited, sets, ended, seconds, home, left: ON_ORDER.orders.list.reduce((n, x) => n + x.boxes.filter((b) => !b.in).length, 0), held: DOOR.held.size, trip: PART_PORT.id }
+    COMMUTERS.delete(LANTERN_WALKER); STONE_CANDLE.round = 'none'
+    return { lit: boss.back, stood: boss.held, near, at, leap, waited, sets, ended, seconds, home, left: ON_ORDER.orders.list.reduce((n, x) => n + x.boxes.filter((b) => !b.in).length, 0), held: DOOR.held.size, trip: PART_PORT.id }
   })
 }
 /** the driver signed for at the till and off out again as the stock keeper carries in what he's put down: how near the two of them came, and how long till the last of it's in */
@@ -217,6 +247,16 @@ feature('一起把門口的貨搬進倉庫（第 1999 項）', () => {
       w.runs = [5, 9, 15, 22, 41].flatMap((after) => [runIt(['part', 'owner', 'stock'], { after }), runIt(['part', 'stock'], { after, open: true })])
     })
     then('全部進倉庫，沒有人從另一個人身上走過去', (w) => { for (const r of w.runs as Run[]) { expect(r.left).toBe(0); expect(r.inside).toBe(0); expect(r.near, r.at).toBeGreaterThan(BODY) } })
+  })
+  // (as it got dark a part-timer set out for the last of them by the bar's gate right behind the owner, on his way to light the stone lantern: a quarter of a body apart in the game)
+  scenario('天黑了，老闆要去點門口的石燈籠：跟搬貨的人一個等一個', ({ when, then, and }) => {
+    type Turn = ReturnType<typeof fromTheFloor>
+    const apart = (runs: Turn[]) => { for (const r of runs) { expect(r.left).toBe(0); expect(r.lit).toBeGreaterThan(0); expect(r.near, r.at).toBeGreaterThan(BODY) } }
+    when('工讀生先搬了，他等搬完再去；他先出門，工讀生等他回來再搬', (w) => {
+      w.runs = [{ lamp: 2, from: 0 }, { lamp: 9, from: 0 }, { lamp: 0, from: 1.5 }, { lamp: 0, from: 6 }].flatMap((o) => [fromTheFloor([], { ...o, vans: 1, open: false }), fromTheFloor(['stock'], { ...o, vans: 1, open: false })])
+    })
+    then('燈籠點了，貨也全部進倉庫，路上沒有誰走進誰身上', (w) => { apart(w.runs as Turn[]) })
+    and('玩家點了石燈籠，要他馬上去換蠟燭：抱貨的人先過，他再出去', () => { apart([1, 4, 8, 12].map((lamp) => fromTheFloor([], { lamp, asked: true, vans: 1, open: false }))) })
   })
   scenario('只有老闆一個人在，也搬得完', ({ when, then }) => {
     when('老闆自己來', (w) => { w.run = runIt(['owner']) })

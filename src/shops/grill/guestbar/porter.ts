@@ -16,6 +16,7 @@ import { COMMUTERS, turnToward } from '@/shops/grill/staff/commuteWalk'
 import { boxIn, goodsSaid, ON_ORDER } from '@/shops/grill/stock/onOrder'
 import { comersIn, comingOut, holdAt, newWalk, offHisFeet, stoodAt, walkedAll, walkOn, type Hold, type Walk } from './courierWalk'
 import { BEFORE, carryPose, COL, COL_YAW, colX, DOOR, dropFloor, footOf, gripAt, handsNow, heightOf, heldKeys, IN_BY, keepFloor, layStack, leftOut, MEET, onStand, onStep, oneInside, slotsFor, standMine, stepMine, TO_SHOP, upKeys, type Pose, type Way } from './doorBoxes'
+import { STONE_CANDLE } from './candleParts'
 import { DOOR_BOUND } from './shopFront'
 import { DOOR_ASK, laneOthers, SIGNING, VAN_NOW } from './vanNow'
 import { LANE_TAKEN, ownerInLane } from './walking'
@@ -38,7 +39,7 @@ const LET_BY = { x: 0.66, z: 2.2, i: 7.6 } as const, INSIDE_Z = 1.76, OUT_Z = 2.
  * them at it, two stood on the one spot) */
 const MOUTH = { x: 0.34, z: 2.26 } as const
 /** out on the steps (the floor's z), the ground before the stacks somebody's yet: to one side of them, the way in and whoever signs left room, till it's his */
-const OFF = { from: 4.1, x: 1.32, z: 5.12 } as const
+const OFF = { from: 4.1, x: 1.32, z: 5.12, next: 0.44 } as const
 /** the owner on his way out to them, how far short of IN_BY (the floor's units) he's by the bar's gate, clear of whoever goes by there; and from how far the stock keeper lets him out before him */
 export const GATE = { short: 0.72, from: 1.9 } as const
 /** (item 2029) those who come out by it: the owner and a part-timer, from the kitchen; the stock keeper's out of the stock room */
@@ -77,11 +78,15 @@ const carriers = () => whoCarries(handsNow(), leftOut(), SHOP.open, DOOR.held.si
 /** whether there's anything of it for him just now: his name to be put, or a stack to be carried in (`inside`: he'd set out from in by the stock room, not from the kitchen) */
 export function portWanted(who: Porter, inside = !byGate(who)): boolean {
   if (!DOOR.scene) return false
+  // (nor set out for one with the owner out to the stone lantern, before them: once he's home. Item 2029: he and a part-timer went out of the same gate and through the same door)
+  if (who !== 'owner' && !TRIPS.has(who) && STONE_CANDLE.round !== 'none' && !asked(who)) return false
   // (from in there not along the aisle against one coming in along it with their arms full, for a stack or to sign (he walked through the owner on his way in with one), nor with one stood by the
   // counter's end with his, next in: item 2029, a part-timer carrying too)
   if (inside && (oneInside() || [...TRIPS.values()].some(nextIn))) return false
   return !!asked(who) || (leftOut() > 0 && carriers().includes(who) && !!nextStack(ON_ORDER.orders.list, heldKeys(), upKeys()))
 }
+/** somebody's at it just now: the owner's not off to the stone lantern meanwhile, unless it won't wait */
+export const carrying = () => TRIPS.size > 0
 const nextIn = (o: PortTrip) => o.aim === 'store' && o.did.has('by') && o.at.z > INSIDE_Z
 /** ... or to be: at the stacks taking his up, or on his way in with it */
 const comesNext = (o: PortTrip) => o.phase === 'take' || (o.aim === 'store' && o.at.z > INSIDE_Z)
@@ -214,6 +219,8 @@ const goesIn = (o: PortTrip) => o.aim === 'store' && o.phase === 'walk' && o.wal
 /** another of them before him at the door: on his way out through it, or in with a stack */
 const atIt = (o: PortTrip) => (o.aim === 'stack' && o.phase === 'walk' && o.at.z > 1.6 && o.at.z < 4.75 && (o.walk?.v ?? 0) > 0.05) || (o.aim === 'store' && o.at.z > 3.3)
 const otherBy = (T: PortTrip) => another(T, atIt)
+/** another of them stood off to the side out there yet, before him: he's next along from him, and goes to them after him (item 2029: the owner at the stone lantern before them, two of them were on the one spot) */
+const offYet = (T: PortTrip) => another(T, (o) => o.aim === 'stack' && o.phase === 'walk' && o.did.has('off') && o.walk!.d < o.walk!.at[1] + 0.02 && (!T.did.has('off') || o.at.x < T.at.x - 0.1))
 
 /** by the front door and the stock room's doorway: known to those who'd go through them */
 function atDoors(T: PortTrip, w: Way, o: THREE.Object3D, now: number) {
@@ -257,7 +264,10 @@ export function portStep(T: PortTrip, o: THREE.Object3D, dt: number, now: number
       // (out for a stack and somebody at them yet, one with his in his arms waiting for him to be out: to one side, and to it from there as they're by)
       if (T.aim === 'stack' && T.did.has('off')) { if (q.d > q.at[1] + 0.02) standMine(T.id) }
       else if (T.aim === 'stack' && q.door && T.at.z > OFF.from && !standMine(T.id) && once(T, 'off')) {
-        T.walk = newWalk([T.at.clone(), new THREE.Vector3(OFF.x, 0, OFF.z), q.way[q.way.length - 1].clone()], paceOf(T), [holdAt(1, WAITS.out, () => !standMine(T.id))])
+        T.did.delete('off')
+        const x = OFF.x + (offYet(T) ? OFF.next : 0)
+        T.did.add('off')
+        T.walk = newWalk([T.at.clone(), new THREE.Vector3(x, 0, OFF.z), q.way[q.way.length - 1].clone()], paceOf(T), [holdAt(1, WAITS.out, () => offYet(T) || !standMine(T.id))])
         T.walk.v = q.v; T.ks = [iNow(T), T.i, T.i]
         break
       }
