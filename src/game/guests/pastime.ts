@@ -205,7 +205,11 @@ export function leavesMenu(a: Pick<AtIt, 'what' | 'next'>) {
 }
 /** (item 1966) those with the shop's menu in their hands, or at the drawer at their place for it (FolkFigure says: how far out they have that, 0 .. 1; whether it's in their hands, not the
  * drawer): the one drawer there, and one of the shop's twelve menus (guestbar/passing, guestbar/barMenus) */
-export const MENU_HANDS = keep(import.meta.hot, 'MENU_HANDS', new Map<number, { out: number; has: boolean; back: number }>())
+export type MenuHeld = { out: number; has: boolean; back: number; taking: boolean }
+export const MENU_HANDS = keep(import.meta.hot, 'MENU_HANDS', new Map<number, MenuHeld>())
+/** (item 1966) their hands wanted for something else, what they do with it: put it back in the drawer; with it half way out, that done first (it was before them, open, in a frame); nothing, if it
+ * isn't in them yet */
+export const menuPutsBy = (h: MenuHeld | undefined): 'away' | 'first' | 'none' => (!h?.has ? 'none' : h.taking ? 'first' : 'away')
 
 /** a paperback's covers (scene/people/readLook's): a bookstore's kraft paper cover, a novel's own (a picture and its band), an illustrated
  * one (a light novel, a picture book), a travel guide */
