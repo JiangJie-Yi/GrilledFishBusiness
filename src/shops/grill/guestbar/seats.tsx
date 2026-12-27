@@ -96,6 +96,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** their drink, sipped now and then as they sit (the bar's clock): when this sip began (none under way: undefined), when the next is
    * due; how much of it's gone (0 to 1) */
   sipAt?: number; sipNext?: number; drunk?: number
+  /** (item 1947) this sip's gone down: what's left of their drink's told already */
+  sipHad?: boolean
   /** (item 1529) this sip a toast with the one they came with (paused for it as the drink's up: game/guests/motionCues), toasted already this
    * visit, its word said; when they began a stretch before getting up, done eating (-1: they don't) */
   toast?: boolean; toasted?: boolean; toastSaid?: boolean; stretchAt?: number

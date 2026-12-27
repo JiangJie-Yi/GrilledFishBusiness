@@ -12,7 +12,7 @@
  * they've had the question put already this visit (`asked`), a takeout, last orders past */
 export type RiceAgain = { hadRice: boolean; riceLeft: number; foodLeft: number; before: number; asked: boolean; takeout: boolean; lastOrders: boolean }
 
-/** the bowl's down to its last grains: SideBowls' leftOf leaves 0.12 in it at the end */
+/** the bowl's down to its last grains */
 export const OKAWARI_LEFT = 0.15
 /** with less than this of their food left they'll finish without (a last bite or two) */
 export const OKAWARI_FOOD_MIN = 0.2

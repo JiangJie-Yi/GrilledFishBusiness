@@ -45,8 +45,16 @@ export const atMeal = (state: GuestView['state']) => state === 'waiting' || stat
  * `dt` more of a whole piece's `secs`
  */
 export const eatenAfter = (eat: number, dt: number, secs: number, away: boolean) => (away ? eat : Math.min(1, eat + dt / secs))
-/** (item 1530) and their rice and soup, eaten down by the real time since each was set at their place (`at`, the page's ms; SideBowls'
- * leftOf, at the game's speed): that time held while they're away, the bowl's set down as much later each frame they are. A frame's step
- * (`dt`, s) is the game's (the scene's clock runs at the game's `speed`): that over the speed of the real (at x2 it was held twice as long
- * as they were away, the bowls filled up again), none while the game stands still */
-export const heldSince = (at: number, dt: number, speed: number) => (speed > 0 ? at + (dt * 1000) / speed : at)
+/**
+ * (item 1947) Whether a portion set before a customer's theirs to eat: one they've begun on, till it's gone; or one still owed them (`ordered` of it, `had` so far).
+ * It counts as had from its first mouthful, so all the while they ate it they were told of as having nothing before them: their hands stayed in their lap
+ */
+export const theirsToEat = (begun: boolean, ordered: number, had: number) => begun || ordered > had
+/**
+ * (item 1947) Till when what was last set at their place besides (their rice, their soup, a dish from the stove, at `setAt`) lasts them, reckoned at `now` (the
+ * shop's seconds): till they've eaten it (`left`: some of it still to have, game/guests/meal's sidesLeft), SIDE_MOST at most; with nothing known of their meal
+ * (undefined), `secs`. It was twelve seconds by the clock, whatever they'd had of it
+ */
+export const SIDE_MOST = 60
+export const sideTill = (left: boolean | undefined, setAt: number, now: number, secs: number) =>
+  left === undefined ? setAt + secs : now - setAt < 1 || (left && now - setAt < SIDE_MOST) ? now + 1 : now

@@ -17,6 +17,8 @@ export type Guest = { id: number; orders: string[]; ate: string[]; eaten: number
   /** (shop clock) till when they're eating their bowl of rice or soup (item 205: set down, it was eaten that moment, and one whose last it
    * was got up and went, the bowl there a second): not up before then */
   sideUntil?: number
+  /** (item 1947; shop clock) when the last of what they're eating so was set down: till it's eaten (game/guests/stay's sideTill) */
+  sideAt?: number
   /** (shop clock) when they ate their first piece: how long they waited for it */
   firstAte?: number
   /** when they last began a piece off the fire (the soup or sake don't count: item 203): waiting on the rest of their order from then */
