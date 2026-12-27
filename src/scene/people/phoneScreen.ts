@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import type { Lang } from '@/data/i18n'
-import { type PhoneApp, type PhoneDoes, VIDEOS } from '@/game/people/phoneActs'
+import { BOARD as BOARD_AT, type PhoneApp, type PhoneDoes, VIDEOS } from '@/game/people/phoneActs'
 import {
-  ACTOR, APP_H, APP_W, ATLAS, BOARD_BG, CALLS_H, CALL_BG, CALL_BTN, CHAT_BAR, CHAT_BG, CLIP, FIELD, GAME_BG, GEM, GEMS, KEYS_H, LAST_H, MAP_H, MAP_YOU, NAME_H, NEWS_H, NOTE, type PartId, PARTS, POST_H,
+  ACTOR, APP_H, APP_W, ATLAS, BOARD_BG, CALLS_H, CALL_BG, CALL_BTN, CHAT_BAR, CHAT_BG, CLIP, FIELD, GAME_BG, GEM, GEMS, KEYS_H, LAST_H, LIST_BG, LIST_NAME, MAP_H, MAP_YOU, NAME_H, NEWS_H, NOTE, type PartId, PARTS, POST_H,
   ROW_H, SIDE, SPOTS, TYPED_AT, paintApps,
 } from './phoneApps'
 import { pageLang } from './phoneDraw'
@@ -60,8 +60,8 @@ const part = (id: PartId, x: string, y: string) => `phPart(${spot(id)}, vec2(${x
 export const APP_NO: Readonly<Record<PhoneApp, number>> = { feed: 0, chat: 1, short: 2, game: 3, map: 4, news: 5, cam: 6, call: 7 }
 const N = VIDEOS.length
 const HEAD = PARTS.feedHead.h, FOOT = APP_H - PARTS.feedFoot.h
-/** the game's board: where it is on the screen, its goal under it; how far the short videos' actor is across the screen, and down it; their words and marks */
-const BOARD = { x: (APP_W - GEM * GEMS) / 2, y: 108 }, GOAL = BOARD.y + GEM * GEMS + 14, SHOWN = { s: 218, y: 250 }, WORDS_Y = 446, SIDE_AT = { x: APP_W - SIDE.w - 6, y: 236 }
+/** the game's board: where it is on the screen (phoneActs' BOARD, in its pixels), its goal under it; how far the short videos' actor is across the screen, and down it; their words and marks */
+const BOARD = { x: (APP_W * (1 - BOARD_AT.x)) / 2, y: Math.round((APP_H * (1 - BOARD_AT.top)) / 2) }, GOAL = BOARD.y + GEM * GEMS + 14, SHOWN = { s: 218, y: 250 }, WORDS_Y = 446, SIDE_AT = { x: APP_W - SIDE.w - 6, y: 236 }
 /** the camera's window; what it sees is the first post's fish */
 const SEES = { y: 76, h: 296 }
 
@@ -103,7 +103,7 @@ vec3 phVideo(float page, vec2 p, float t, float liked) {
   if (w.x > 0.0 && w.x < ${f(CLIP.w)} && w.y > 0.0 && w.y < ${f(CLIP.h)}) c = mix(c, vec3(1.0), phAt(phClip(i), w, 1.0).g);
   if (m.x > 0.0 && m.x < ${f(SIDE.w)} && m.y > 0.0 && m.y < ${f(SIDE.h)}) {
     vec3 mark = phAt(${spot('sideIcons')}, m, 1.0);
-    c = m.y < 40.0 ? mix(c, mark, step(0.02, max(mark.r, max(mark.g, mark.b)))) : mix(c, m.y < 74.0 ? mix(vec3(1.0), vec3(1.0, 0.03, 0.09), liked) : vec3(1.0), mark.g);
+    c = m.y < 40.0 ? mix(c, mark, phIn(length(m - 20.0) - 15.4)) : mix(c, m.y < 74.0 ? mix(vec3(1.0), vec3(1.0, 0.03, 0.09), liked) : vec3(1.0), mark.g);
   }
   if (p.y > 480.0 && p.y < 482.4) c = p.x < fract(t * 0.11) * ${f(APP_W)} ? vec3(1.0) : mix(c, vec3(1.0), 0.3);
   return c;
@@ -141,10 +141,12 @@ vec3 phPage(vec2 p) {
     vec2 b = p - vec2(${f(BOARD.x)}, ${f(BOARD.y)});
     if (p.y < 98.0) c = ${part('gameHead', 'p.x', 'p.y')};
     else if (b.x > 0.0 && b.x < ${f(GEM * GEMS)} && b.y > 0.0 && b.y < ${f(GEM * GEMS)}) {
-      // (each column falls by a gem or two at its own moments, quick and with a little bounce)
-      float n = floor(b.x / ${f(GEM)}), at = gone * 1.7 + phHash(n + 3.0), k = fract(at) / 0.22, fell = k < 1.0 ? k * k * (1.0 + 0.6 * (1.0 - k)) : 1.0;
-      c = ${part('gameBoard', 'b.x', `mod(b.y - ${f(GEM)} * (floor(at) + fell), ${f(GEM * GEMS)})`)};
-      c += 0.35 * exp(-6.0 * max(0.0, k - 1.0)) * step(1.0, k) * vec3(1.0, 0.95, 0.7) * step(b.y, ${f(GEM * 2)});
+      // (a move of theirs at a time (phoneActs' moveColumn): the three it brings together white, and gone; what was over them down a place, with a little bounce. Each column's
+      // as far down as moves have met in it)
+      float n = floor(b.x / ${f(GEM)}), i = floor(gone + 0.001), k = gone - i, d = clamp((k - 0.35) / 0.65, 0.0, 1.0), here = step(abs(n - mod(3.0 * i, ${f(GEMS)})), 1.5), fell = here * d * d * (1.0 + 0.6 * (1.0 - d));
+      for (int j = 0; j < ${GEMS}; j++) fell += step(abs(n - mod(3.0 * float(j), ${f(GEMS)})), 1.5) * (floor(i / ${f(GEMS)}) + step(float(j) + 0.5, mod(i, ${f(GEMS)})));
+      c = ${part('gameBoard', 'b.x', `mod(b.y - ${f(GEM)} * fell, ${f(GEM * GEMS)})`)};
+      c = mix(c, vec3(1.0, 0.97, 0.85), 0.9 * here * step(abs(b.y - ${f(GEM)} * (phoneA.z + 0.5)), ${f(GEM / 2)}) * smoothstep(0.0, 0.1, k) * (1.0 - smoothstep(0.25, 0.4, k)));
     } else {
       c = mix(${rgb(GAME_BG[0])}, ${rgb(GAME_BG[1])}, p.y / ${f(APP_H)});
       c = mix(c, ${rgb(BOARD_BG)}, phIn(phBox(p, vec2(${f(APP_W / 2)}, ${f(BOARD.y + (GEM * GEMS) / 2)}), vec2(${f((GEM * GEMS) / 2 + 5)}), 10.0)));
@@ -174,7 +176,13 @@ vec3 phPage(vec2 p) {
     c = mix(c, vec3(1.0), phoneD.x * step(${f(SEES.y)}, p.y) * step(p.y, ${f(SEES.y + SEES.h)}));
   } else if (phoneD.z > 3.5) {
     // (the calls before it, to pick one from)
-    if (p.y < 60.0) c = p.y < 24.0 ? ${rgb('#0e3a34')} : ${rgb('#145a50')}; else c = ${part('lastCalls', 'p.x', `mod(p.y - 60.0 + body, ${f(LAST_H * 3)})`)};
+    if (p.y < 60.0) {
+      // (its name on its bar; over it the time and the rest, the news' in white)
+      vec3 bar = ${part('newsHead', 'p.x', 'p.y')};
+      c = ${rgb(LIST_BG)};
+      if (p.y < 22.0) c = mix(c * smoothstep(0.02, 0.3, bar.r), vec3(1.0), bar.g);
+      else if (p.x > 14.0 && p.x < ${f(14 + LIST_NAME.w)} && p.y > 28.0 && p.y < ${f(28 + LIST_NAME.h)}) c = ${part('listName', 'p.x - 14.0', 'p.y - 28.0')};
+    } else c = ${part('lastCalls', 'p.x', `mod(p.y - 60.0 + body, ${f(LAST_H * 3)})`)};
   } else {
     // (a call: rung, ringing them, talking, over)
     float at = phoneD.z, y = p.y - ${f(CALL_BTN.y - CALL_BTN.h / 2)};

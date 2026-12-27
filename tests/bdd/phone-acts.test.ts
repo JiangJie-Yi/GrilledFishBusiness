@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { CALL_END, CALL_IN, CALL_LEAST, CALL_OUT, HABIT_APPS, OWN_READ_S, PHONE_AWAY_S, PHONE_KINDS, PHONE_OUT_S, callAt, callsMarket, newPhoneDoes, newPhoneFlow, newPhoneSpan, onEar, ownAt, phoneAt, phoneDoes, phoneFlows, phoneHabit,
+import { BOARD, CALL_END, CALL_IN, CALL_LEAST, CALL_OUT, HABIT_APPS, OWN_READ_S, PHONE_AWAY_S, PHONE_KINDS, PHONE_OUT_S, callAt, callsMarket, gemAt, moveColumn, newPhoneDoes, newPhoneFlow, newPhoneSpan, onEar, ownAt, phoneAt, phoneDoes, phoneFlows, phoneHabit,
   spellApp, type PhoneBeat, type PhoneDoes, type PhoneHabit, type PhoneSpan } from '@/game/people/phoneActs'
 import { ANSWERED_AT, DOWN_AT, phoneEnd, tillCall } from '@/game/guests/phoneOrders'
 import { ATLAS, SPOTS } from '@/scene/people/phoneApps'
@@ -113,13 +113,41 @@ feature('手指動了，螢幕也跟著動（第 1951 項「要有點回饋感�
     })
   })
 
+  scenario('玩手遊：手指按住一顆寶石撥過去、放開，連成的三顆才消掉，上面的掉下來', ({ given, then, and }) => {
+    given('一百位，各玩一段 40 秒的每一格', (w) => {
+      w.all = Array.from({ length: 100 }, (_, i) => seen((t) => phoneAt(i * 7 + 2, t, 40, 'game'), i * 7 + 2, 40).filter((x) => x.s.beat === 'play'))
+    })
+    then('每一下都按在棋盤上某一顆寶石的正中間，撥到旁邊那一格，都沒有離開棋盤', (w) => {
+      let n = 0
+      for (const f of w.all as ReturnType<typeof seen>[]) for (let i = 1; i < f.length; i++) {
+        const a = f[i - 1], b = f[i]
+        if (b.d.lift < 0.05) { expect(Math.abs(b.d.x)).toBeLessThan(BOARD.x); expect(b.d.y).toBeLessThan(BOARD.top); expect(b.d.y).toBeGreaterThan(BOARD.foot) }
+        if (!(b.d.ring >= 0 && (a.d.ring < 0 || b.d.ring < a.d.ring))) continue
+        n++
+        const col = moveColumn(Math.floor(b.d.gone + 1e-6)), row = Math.round(b.d.gonex)
+        expect(b.d.rx).toBeCloseTo(gemAt(col, row).x, 5); expect(b.d.ry).toBeCloseTo(gemAt(col, row).y, 5)
+      }
+      expect(n).toBeGreaterThan(300)
+    })
+    and('手指還在玻璃上的時候什麼都不掉；放開以後才掉，一次一格', (w) => {
+      let fell = 0
+      for (const f of w.all as ReturnType<typeof seen>[]) for (let i = 1; i < f.length; i++) {
+        const a = f[i - 1], b = f[i]
+        if (a.s.n !== b.s.n) { expect(Math.abs(b.d.gone - Math.round(b.d.gone))).toBeLessThan(1e-6); continue }
+        if (a.d.lift < 0.05 && b.d.lift < 0.05) expect(b.d.gone).toBe(a.d.gone)
+        if (b.d.gone > a.d.gone) { fell++; expect(b.d.lift).toBeGreaterThan(0) }
+      }
+      expect(fell).toBeGreaterThan(1000)
+    })
+  })
+
   scenario('點下去：手指碰到玻璃的那一刻，那個位置冒出一圈漣漪', ({ given, then }) => {
     given('五十位，各滑一段 30 秒的每一格', (w) => { w.all = Array.from({ length: 50 }, (_, i) => seen((t) => phoneAt(i * 7 + 2, t, 30), i * 7 + 2, 30)) })
     then('漣漪開始的時候，手指就在那裡、貼著玻璃', (w) => {
       let n = 0
       for (const f of w.all as ReturnType<typeof seen>[]) for (let i = 1; i < f.length; i++) {
         const a = f[i - 1].d, b = f[i].d
-        if (!(b.ring >= 0 && (a.ring < 0 || b.ring < a.ring)) || f[i].s.beat === 'play') continue
+        if (!(b.ring >= 0 && (a.ring < 0 || b.ring < a.ring))) continue
         n++
         expect(Math.hypot(b.x - b.rx, b.y - b.ry), `${f[i].s.beat}`).toBeLessThan(0.12)
         expect(b.lift, `${f[i].s.beat}`).toBeLessThan(0.2)

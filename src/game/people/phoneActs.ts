@@ -93,10 +93,21 @@ const SWIPE_S = 1.15
 /** the other hand over to the glass from beside the phone, before a beat's first touch (s) */
 export const OVER_S = 0.3
 const swipes = (len: number) => Math.max(1, Math.round((len - OVER_S) / SWIPE_S))
+/**
+ * The game: a gem taken a place over to where three of them meet, those gone, what was over them down into their place. Its board on the glass as they see it (`x` either side of the middle, `top`,
+ * `foot`: scene/people/phoneScreen's), how many gems each way; how long a move of theirs takes (s), the finger on the glass and off it again in it (parts of the move)
+ */
+export const BOARD = { x: 0.9256, top: 0.5714, foot: -0.3175, gems: 7 } as const
+const MOVE_S = 1.2, MOVE = { on: 0.28, off: 0.48, met: 0.5, down: 0.9 } as const
+const moves = (len: number) => Math.max(1, Math.round((len - OVER_S) / MOVE_S))
+/** the column of move `n`'s gem: over the board and back over it, one after another (phoneScreen reckons by the same which columns have come down, and how often) */
+export const moveColumn = (n: number) => (n * 3) % BOARD.gems
+/** where a gem's middle is on the glass, `col` across and `row` down */
+export const gemAt = (col: number, row: number) => ({ x: BOARD.x * ((2 * col + 1) / BOARD.gems - 1), y: BOARD.top + ((BOARD.foot - BOARD.top) * (row + 0.5)) / BOARD.gems })
 export const SWIPE = { drag: 0.425, glide: 0.3 } as const
 /** how far a beat takes its app's page on in all; how many of the chat's messages it adds */
 const goesOn = (beat: PhoneBeat, len: number) =>
-  beat === 'scroll' ? swipes(len) * (SWIPE.drag + SWIPE.glide) : beat === 'short' ? 1 : beat === 'read' ? 0.08 : beat === 'play' ? len * 0.42 : 0
+  beat === 'scroll' ? swipes(len) * (SWIPE.drag + SWIPE.glide) : beat === 'short' ? 1 : beat === 'read' ? 0.08 : beat === 'play' ? moves(len) : 0
 const adds = (beat: PhoneBeat) => (beat === 'type' ? 2 : 0)
 
 /** the beat `at` seconds into a spell of `len` seconds at the phone (written into `out`, if given: none made each frame) */
@@ -224,7 +235,7 @@ export const CALL_PAGE = { rung: 0, dials: 1, talks: 2, over: 3, list: 4 } as co
  *   (`buzz`, -1 to 1).
  * - The finger: where its hand is (`at`: 0 where it is with nothing to do, 0.75 beside the phone, 1 at the screen), where on it as they see it (`x` -1 left to 1 right, `y` -1 its foot to 1 its
  *   top), and off the glass (`lift`: 0 on it).
- * - The screen: its app and how far it's gone (`gone` up, `gonex` across, for the game and the map; `page`: a call's CALL_PAGE), a touch's ring (`ring` 0 to 1 spreading at `rx`, `ry`; -1 none),
+ * - The screen: its app and how far it's gone (`gone` up, `gonex` across, for the map; in the game, how many moves of it, and the row of this one; `page`: a call's CALL_PAGE), a touch's ring (`ring` 0 to 1 spreading at `rx`, `ry`; -1 none),
  *   lit (`lit`), a message's banner down (`banner`), the picture's flash (`flash`); in the chat the keyboard up (`keys`), how much is typed (`typed`), the other's three dots (`dots`).
  * - The rest of them: leant in over it (`lean`), the head bowed to it (`bow`), a nod (`nod`), their shoulders shaking (`shake`, -1 to 1), a step to one side and back as they talk (`pace`, -1 to 1; `step` 0 to 1,
  *   up on it), smiling at it (`smile`), their mouth at a word (`says`).
@@ -309,6 +320,7 @@ export function phoneDoes(s: PhoneSpan, seed: number, o: PhoneDoes = newPhoneDoe
     case 'tap':
       // (a heart given: a short video's twice, quick; a photo's its button)
       if (s.app === 'short') { const twice = t > 0.62 ? 0.7 : 0.45; touch(o, t, twice, 0, 0.05, 0.06); o.smile = 1 }
+      else if (s.app === 'game') { const g = gemAt(Math.floor(own * BOARD.gems), Math.floor(side * BOARD.gems)); touch(o, t, 0.45, g.x, g.y) }
       else touch(o, t, 0.45, s.app === 'feed' ? -0.78 : (own - 0.5) * 1.1, s.app === 'feed' ? -0.18 : 0.1 - side * 0.5)
       break
     case 'short': {
@@ -348,12 +360,16 @@ export function phoneDoes(s: PhoneSpan, seed: number, o: PhoneDoes = newPhoneDoe
       break
     }
     case 'play': {
-      // (the finger down on it, left and right, the one on the screen after it; a press now and then as it lands)
-      const a = t * 2.3 + own * 6, x = 0.62 * Math.sin(a) + 0.18 * Math.sin(a * 2.3)
-      o.at = comesOver(t); o.x = x; o.y = -0.62 + 0.05 * Math.sin(a * 1.7); o.lift = Math.max(1 - ease(span(0.1, OVER_S, t)), 0.12 * Math.max(0, Math.sin(a * 2.6)))
-      o.gonex = x; o.gone += t * 0.42; o.lean = 0.85
-      const c = (t * 1.3) % 1
-      if (c < 0.5 && t > OVER_S) { o.ring = c * 2; o.rx = x; o.ry = -0.6 }
+      // (a gem looked for, the finger down on it and a place over with it, off; the three that meet there gone, and only then what's over them comes down: it slid about under the board, on nothing)
+      const n = moves(len), long = (len - OVER_S) / n, q = Math.max(0, t - OVER_S) / long, i = Math.min(n - 1, Math.floor(q)), u = q - i
+      const row = (m: number) => Math.floor(unit2(seed + m * 13, 1956) * BOARD.gems), its = (m: number) => gemAt(moveColumn(m), row(m)), goes = (m: number) => (moveColumn(m) > 2 ? -1 : 1) * ((2 * BOARD.x) / BOARD.gems)
+      const m = Math.round(s.gone) + i, g = its(m), was = i ? its(m - 1) : REST, x0 = i ? was.x + goes(m - 1) : REST.x
+      const go = ease(span(0, MOVE.on - 0.04, u)), over = ease(span(MOVE.on + 0.03, MOVE.off, u))
+      o.at = comesOver(t); o.x = x0 + (g.x - x0) * go + goes(m) * over; o.y = was.y + (g.y - was.y) * go
+      o.lift = 1 - ease(span(MOVE.on - 0.08, MOVE.on, u)) * (1 - ease(span(MOVE.off, MOVE.off + 0.1, u)))
+      const since = (u - MOVE.on) * long
+      if (since >= 0 && since < RING_S) { o.ring = since / RING_S; o.rx = g.x; o.ry = g.y }
+      o.gone += i + span(MOVE.met, MOVE.down, u); o.gonex = row(m); o.lean = 0.85
       break
     }
     case 'snap':

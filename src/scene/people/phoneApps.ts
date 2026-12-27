@@ -27,7 +27,7 @@ const T = {
     find: '搜尋這裡', street: '天神橋筋', station: '南森町', park: '扇町公園', river: '大川', shrine: '天滿宮',
     news: '每日新聞', tabs: ['焦點', '生活', '國際', '財經', '運動'], lead: '商店街老舖傳承三代　炭火的味道不變', leadMeta: '生活・2 小時前',
     h2: '研究：每天散步三十分鐘有助睡眠', meta2: '健康・4 小時前', h3: '週末去哪？博物館新展開幕', meta3: '生活・5 小時前', h4: '今年秋刀魚肥美　漁港清晨就排隊', meta4: '漁港・6 小時前',
-    names: ['媽媽', '小美', '魚市場'], calls: ['來電', '撥號中…', '通話中', '通話結束'], last: [['媽媽', '昨天 21:10'], ['小美', '星期三'], ['魚市場', '今天 05:40']] as const,
+    names: ['媽媽', '小美', '魚市場'], recent: '通話紀錄', calls: ['來電', '撥號中…', '通話中', '通話結束'], last: [['媽媽', '昨天 21:10'], ['小美', '星期三'], ['魚市場', '今天 05:40']] as const,
     note: ['小美', '你下班了沒？跟你說一件事'],
     clips: ['@neko.room　又在推我的杯子', '@dance.tenma　副歌換新動作', '@late.ramen　這碗加了三次麵', '@mochi_inu　滑板特訓第七天', '@harbor_dad　今天終於上鉤', '@sweet.lab　切開的瞬間'],
   },
@@ -39,8 +39,8 @@ const T = {
     space: '空白', enter: '改行', level: 'ステージ 23', moves: '残り', goal: '目標', score: 'スコア',
     find: 'ここで検索', street: '天神橋筋', station: '南森町', park: '扇町公園', river: '大川', shrine: '天満宮',
     news: '毎日ニュース', tabs: ['トップ', '生活', '国際', '経済', 'スポーツ'], lead: '商店街の老舗、三代続く炭火の味', leadMeta: '生活・2時間前',
-    h2: '1日30分の散歩で睡眠の質が向上　新研究', meta2: '健康・4時間前', h3: '週末どこ行く？博物館で新しい展示', meta3: '生活・5時間前', h4: '今年のサンマは脂のり良し　港に朝から列', meta4: '漁港・6時間前',
-    names: ['お母さん', 'ゆき', '魚市場'], calls: ['着信中', '発信中…', '通話中', '通話終了'], last: [['お母さん', '昨日 21:10'], ['ゆき', '水曜日'], ['魚市場', '今日 05:40']] as const,
+    h2: '毎日30分の散歩で　ぐっすり眠れる', meta2: '健康・4時間前', h3: '週末どこ行く？博物館で新しい展示', meta3: '生活・5時間前', h4: '今年のサンマは脂のり良し　港に朝から列', meta4: '漁港・6時間前',
+    names: ['お母さん', 'ゆき', '魚市場'], recent: '履歴', calls: ['着信中', '発信中…', '通話中', '通話終了'], last: [['お母さん', '昨日 21:10'], ['ゆき', '水曜日'], ['魚市場', '今日 05:40']] as const,
     note: ['ゆき', 'もう仕事終わった？聞いてほしい'],
     clips: ['@neko.room　またコップ落とす気', '@dance.tenma　サビの新しい振り', '@late.ramen　替え玉三回目', '@mochi_inu　スケボー特訓七日目', '@harbor_dad　今日やっと釣れた', '@sweet.lab　切った瞬間'],
   },
@@ -53,9 +53,9 @@ const T = {
     find: 'Search here', street: 'Tenjinbashi-suji', station: 'Minami-morimachi', park: 'Ogimachi Park', river: 'Okawa River', shrine: 'Tenmangu',
     news: 'Daily News', tabs: ['Top', 'Life', 'World', 'Business', 'Sports'], lead: "The arcade's oldest shop: three generations over charcoal", leadMeta: 'Life · 2 hours ago',
     h2: 'Study: a 30-minute daily walk helps you sleep', meta2: 'Health · 4 hours ago', h3: 'New museum show opens for the weekend', meta3: 'Life · 5 hours ago', h4: 'Fat saury this year: queues at the port by dawn', meta4: 'Harbour · 6 hours ago',
-    names: ['Mum', 'Mia', 'Fish market'], calls: ['Incoming call', 'Calling…', 'On the call', 'Call ended'], last: [['Mum', 'Yesterday 21:10'], ['Mia', 'Wednesday'], ['Fish market', 'Today 05:40']] as const,
+    names: ['Mum', 'Mia', 'Fish market'], recent: 'Recents', calls: ['Incoming call', 'Calling…', 'On the call', 'Call ended'], last: [['Mum', 'Yesterday 21:10'], ['Mia', 'Wednesday'], ['Fish market', 'Today 05:40']] as const,
     note: ['Mia', 'Off work yet? I have to tell you'],
-    clips: ['@neko.room  He is after my cup again', '@dance.tenma  New steps for the chorus', '@late.ramen  Third helping of noodles', '@mochi_inu  Skateboard, day seven', '@harbor_dad  Got one at last', '@sweet.lab  The moment it is cut'],
+    clips: ['@neko.room  He is after my cup again', '@dance.tenma  New chorus steps', '@late.ramen  Third helping of noodles', '@mochi_inu  Skateboard, day seven', '@harbor_dad  Got one at last', '@sweet.lab  The moment it is cut'],
   },
 } satisfies Record<Lang, unknown>
 type Words = (typeof T)['zh'] | (typeof T)['ja'] | (typeof T)['en']
@@ -395,6 +395,12 @@ function callWords(c: C, t: Words) {
   c.fillStyle = CALL_BG; c.fillRect(0, 0, W, CALLS_H * 4)
   t.calls.forEach((s, i) => text(c, s, W / 2, CALLS_H * (i + 0.5), 12, '#a9d6cf', { align: 'center', weight: 500, max: 200 }))
 }
+/** the calls before it: its bar's ground, its name on it */
+export const LIST_BG = '#145a50', LIST_NAME = { w: 150, h: 26 } as const
+function listName(c: C, t: Words) {
+  c.fillStyle = LIST_BG; c.fillRect(0, 0, LIST_NAME.w, LIST_NAME.h)
+  text(c, t.recent, 0, LIST_NAME.h / 2, 15, '#ffffff', { weight: 700, max: LIST_NAME.w })
+}
 const receiver = (c: C, x: number, y: number, down: boolean) => { c.save(); c.translate(x, y); if (down) c.rotate((Math.PI * 3) / 4); phoneIcon(c, 0, 0, 24, '#ffffff'); c.restore() }
 function callRung(c: C) {
   c.fillStyle = CALL_BG; c.fillRect(0, 0, W, 60)
@@ -537,7 +543,7 @@ export const PARTS = {
   gameBoard: { col: 1, w: GEM * GEMS, h: GEM * GEMS, draw: gameBoard }, clip1: { col: 1, w: CLIP.w, h: CLIP.h, draw: clip(1) },
   newsHead: { col: 2, w: W, h: 88, draw: newsHead }, newsBody: { col: 2, w: W, h: NEWS_H, draw: newsBody }, mapHead: { col: 2, w: W, h: 60, draw: mapHead },
   callNames: { col: 2, w: W, h: NAME_H * 3, draw: callNames }, callWords: { col: 2, w: W, h: CALLS_H * 4, draw: callWords }, lastCalls: { col: 2, w: W, h: LAST_H * 3, draw: lastCalls },
-  note: { col: 2, w: NOTE.w, h: NOTE.h, draw: note }, clip2: { col: 2, w: CLIP.w, h: CLIP.h, draw: clip(2) }, clip3: { col: 2, w: CLIP.w, h: CLIP.h, draw: clip(3) },
+  note: { col: 2, w: NOTE.w, h: NOTE.h, draw: note }, clip2: { col: 2, w: CLIP.w, h: CLIP.h, draw: clip(2) }, clip3: { col: 2, w: CLIP.w, h: CLIP.h, draw: clip(3) }, listName: { col: 2, w: LIST_NAME.w, h: LIST_NAME.h, draw: listName },
   actor0: { col: 3, w: ACTOR * 2, h: ACTOR, draw: actor(0) }, actor1: { col: 3, w: ACTOR * 2, h: ACTOR, draw: actor(1) }, actor2: { col: 3, w: ACTOR * 2, h: ACTOR, draw: actor(2) },
   actor3: { col: 3, w: ACTOR * 2, h: ACTOR, draw: actor(3) }, actor4: { col: 3, w: ACTOR * 2, h: ACTOR, draw: actor(4) }, actor5: { col: 3, w: ACTOR * 2, h: ACTOR, draw: actor(5) },
   mapBody: { col: 3, w: W, h: MAP_H, k: 0.75, draw: mapBody }, clip4: { col: 3, w: CLIP.w, h: CLIP.h, draw: clip(4) }, clip5: { col: 3, w: CLIP.w, h: CLIP.h, draw: clip(5) },
