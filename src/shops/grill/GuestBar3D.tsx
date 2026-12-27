@@ -8948,11 +8948,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // has looked it over (item 1549), the stock keeper puts it away)
     // (item 1977: after its driver's had it signed for, if he's here)
     if (deliveryLook.current !== ON_ORDER.last.n && !VAN_NOW.toSign) {
-      const first = deliveryLook.current < 0, { van, goods } = ON_ORDER.last
+      const first = deliveryLook.current < 0, { van, goods, signed } = ON_ORDER.last
       deliveryLook.current = ON_ORDER.last.n
       if (!first && SHOP.open) {
         const what = goodsSaid(goods, lang, 2), from = inLang(VAN_NAME[van], lang), mgr = managerSat()
-        if (mgr) STAFF_TALK.push(crewWord(performance.now() + 0.2, mgr, LINES[lang].deliveryChecked(from, what), 3400))
+        // (item 1999: signed for by the door, or at the till: she's had her look at it then)
+        if (mgr && !signed) STAFF_TALK.push(crewWord(performance.now() + 0.2, mgr, LINES[lang].deliveryChecked(from, what), 3400))
         if (stocker) STAFF_TALK.push(crewWord(performance.now() + 0.3, stocker.id, LINES[lang].deliveryIn(from, what), 3200))
       }
     }

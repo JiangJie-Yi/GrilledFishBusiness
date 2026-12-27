@@ -57,6 +57,7 @@ import { boxSetSound, lanternDoorSound, matchStrikeSound } from '@/shops/grill/s
 import { FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, HEAD_GEO, HEAD_MAT, MATCH_LEN, STICK_GEO, STICK_MAT, STONE_CANDLE, flicker, setCandle } from './candleParts'
 import type { OwnerPose } from './doorStand'
 import { along, facing, onFloor, runOf } from './ownerTrip'
+import { boxRound, dropBoxRound } from './boxRound'
 import { dropFanRound, fanRound } from './fanRound'
 import { dropOwnerCare, ownerCare } from './ownerCare'
 import { OwnerWalker, type StoopShape } from './ownerWalker'
@@ -339,6 +340,7 @@ export const LanternRound = memo(function LanternRound() {
   }, [])
   const letGoAll = () => {
     dropFanRound()
+    dropBoxRound()
     dropOwnerCare()
     if (ROUND.current) { ownerAway('lantern', false); STONE_CANDLE.beatT = -1; STONE_CANDLE.fresh = false; STONE_CANDLE.beats = LIGHT_BEATS; CAT_PET.coming = false }
     COMMUTERS.delete(WALKER_ID)
@@ -432,6 +434,8 @@ export const LanternRound = memo(function LanternRound() {
     let r = ROUND.current
     // (item 1884: his round to the wall fan, this figure of him out for it: none to the lantern meanwhile)
     if (!r && fanRound(o, par, dt, now, scene, shade.current)) return
+    // (item 1999: and out to what a van's brought, to sign for it and carry it in)
+    if (!r && boxRound(o, par, dt, now, scene, shade.current)) return
     // (item 1972: and his round to the rice-ball counter, with no cook in to see to it)
     if (!r && ownerCare(o, par, dt, now, scene, shade.current)) return
     // (item 1782: let go of from outside it (the lantern found nothing of it going): dropped where it is)

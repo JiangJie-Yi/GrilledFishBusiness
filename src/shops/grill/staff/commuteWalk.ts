@@ -17,8 +17,8 @@ import { doorGoers, faceBy, goBy, goOn, groundOf, offBy, offOf, waitsOutside, ty
 import { GATE_LINES, GATE_TURN, GATE_TURNS, gatesGo } from '@/game/staff/gateTurn'
 
 /** where everyone on their way is just now (the world), and which way they're going, by id (item 1393: `trip`, one of the staff's walk in or out;
- * not the owner's round of the lanterns; `way`, `at`: their way and how far along it they are, the world's, for those stood in it to stand aside) */
-export const COMMUTERS = new Map<string, { p: THREE.Vector3; go: THREE.Vector3; trip?: boolean; way?: THREE.Vector3[]; at?: number; dir?: 'in' | 'out' }>()
+ * not the owner's round of the lanterns; `port`, item 1999: one of them carrying in what's by the front door, at their work: come in long since; `way`, `at`: their way and how far along it they are, the world's, for those stood in it to stand aside) */
+export const COMMUTERS = new Map<string, { p: THREE.Vector3; go: THREE.Vector3; trip?: boolean; way?: THREE.Vector3[]; at?: number; dir?: 'in' | 'out'; port?: boolean }>()
 /** (item 1975) whether one of the staff has set off out, what they were at done: clocked off from then, their walk to the door no part of the day's work (a quarter of an hour of the game's
  * clock, and three quarters of it for the last of them as the whole shop goes out one after another at closing time) */
 export const goingHome = (id: string) => { const c = COMMUTERS.get(id); return !!c?.trip && c.dir === 'out' }

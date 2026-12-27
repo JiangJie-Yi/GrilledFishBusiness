@@ -146,14 +146,14 @@ export const stockNight = (day: number, guests: number, first = false) =>
   guests >= STOCK_AT && (first || guests >= MID_AT || STOCK_DAYS.has(dateAt({ day, minute: 0 }).getDay()))
 /**
  * The crew a night of so many customers is worth, the ones it can least do without first; `till`: one of the nights with someone at the till. (Item 1975) Two halves of eight hours:
- * the second cook and a server open it, the third cook and the second server close it, the four of them in together from 20:30 till 00:30, and the stock keeper in the middle, the
- * busiest of it in his hours; the manager the whole of it, twelve hours, on hers. (Item 1858's, whole nights measured: a second on the floor from the opening brought in no more than
+ * the second cook and a server open it, the third cook and the second server close it, the four of them in together from 20:30 till 00:30; the stock keeper with those who open it (item
+ * 1999: from 15:45, for what the vans have put down by the front door that afternoon; he was in the middle, from 17:30); the manager the whole of it, twelve hours, on hers. (Item 1858's, whole nights measured: a second on the floor from the opening brought in no more than
  * one from 20:30, 23,445 against 23,425; the owner's own at the fire, the third cook's hands were the ones worth having.) An ordinary night's six against the four of them alone,
  * measured too: the two halves' four cost 3,600 less, had 29 customers and 62 dishes against 33 and 84, somebody waiting three hours for their first bite, and left the shop much the same
  */
 export function crewFor(guests: number, till = false, stock = true): Need[] {
   const out: Need[] = [{ role: 'chef', duty: 'early' }, { role: 'server', duty: 'early' }, { role: 'sous', duty: 'late' }, { role: 'server', duty: 'late' }]
-  if (stock && guests >= STOCK_AT) out.push({ role: 'stock', duty: 'mid' })
+  if (stock && guests >= STOCK_AT) out.push({ role: 'stock', duty: 'early' })
   if (guests >= MID_AT) out.push({ role: 'server', duty: 'mid' })
   if (till) out.push({ role: 'manager', duty: 'all' })
   return out
