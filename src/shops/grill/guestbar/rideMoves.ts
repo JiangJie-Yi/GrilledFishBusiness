@@ -7,7 +7,7 @@
 // left: what he carries off it he has on that side.
 import * as THREE from 'three'
 import {
-  AT_BOX, AT_HELMET, BESIDE, BIKE, CATCHES, DOFF, HOLDS, KICKS, LEANT, LEAP, RIDE, SAT, TAKES, TOSS, WAITS, follow, heave, jolt, leanOf, lengthOf, nextOf, newPose, nodOf, onBike, rollTo, steerOf,
+  AT_BOX, AT_HELMET, BESIDE, BIKE, CATCHES, DOFF, HOLDS, KICKS, LEANT, LEAP, RIDE, SAT, TAKES, TOSS, WAITS, follow, heave, jolt, leanOf, lengthOf, nextOf, newPose, nodOf, onAfter, onBike, rollTo, steerOf,
   thrown, wheelUp, type Pose, type RideStep, type Roll, type Ways,
 } from '@/game/stock/scooterRide'
 import { smooth } from '@/game/stock/vanRun'
@@ -23,7 +23,7 @@ export type RideEnv = {
   /** how high the ground is at a place, and how high his round bottom has him stand there */
   top: (x: number, z: number) => number; stands: (x: number, z: number) => number
   /** how far on it may go along the way it's on for whoever's in it (Infinity: all of it); whether the road's not his just now (a van on the move) */
-  clear: (m: Moves, way: 'ride' | 'home') => number; busy: () => boolean
+  clear: (m: Moves, way: 'ride' | 'home', near?: number) => number; busy: () => boolean
   hear: (what: RideSound, at: THREE.Vector3, k?: number) => void
   /** a puff at its silencer, that big */
   smoke: (at: THREE.Vector3, yaw: number, size: number) => void
@@ -344,12 +344,11 @@ function underWay(m: Moves, k: number, s0: number, dt: number) {
   h.lean = 0.03 + 0.05 * Math.min(1, roll.v / RIDE.road) + roll.a * 0.012; h.bow = 0
   h.look += ((roll.v < 0.08 ? looks(m.waited) : Math.max(-0.5, Math.min(0.5, k * 0.45))) - h.look) * (1 - Math.exp(-dt * 7))
 }
-/** kept waiting on the road for someone, too long: on by them, slowly */
+/** kept waiting on the road for someone (scooterRide's onAfter) */
 function onTo(m: Moves, env: RideEnv, way: 'ride' | 'home', end: number, dt: number): [to: number, slow: boolean] {
-  const to = env.clear(m, way)
-  if (to >= end) { if (m.roll.v > 0.1) m.waited = 0; return [end, false] }
-  if (m.roll.v < 0.06) m.waited += dt
-  return m.waited > WAITS.cross ? [end, true] : [Math.max(m.roll.s, to), false]
+  const wide = env.clear(m, way)
+  if (wide >= end) { if (m.roll.v > 0.1) m.waited = 0 } else if (m.roll.v < 0.06) m.waited += dt
+  return onAfter(m.waited, m.roll.s, end, wide, () => env.clear(m, way, WAITS.near))
 }
 
 const ride: Does = (m, env, dt) => {

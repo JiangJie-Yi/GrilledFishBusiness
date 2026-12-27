@@ -188,8 +188,12 @@ export const TAKES = {
 const RUBBISH = 4 * 60
 export const boxGone = (put: number, now: number) => Math.floor((now - RUBBISH) / 1440) !== Math.floor((put - RUBBISH) / 1440)
 export const KICKS = [0.5, 0.96] as const, CATCHES = KICKS[1] + 0.2
-/** he waits for whoever's in his way so long (s), then comes on by, slowly (`by`: so fast) */
-export const WAITS = { cross: 9, road: 12, van: 14, by: 0.6 } as const
+/** he waits for whoever's in his way so long (s; `van`: for a van on the move), then comes on by, slowly (`by`: so fast), short of anyone nearer than `near` to it still (a driver at his boxes before
+ * the door, one of the shop's signing for them: item 1999); and by them all after `most` */
+export const WAITS = { cross: 9, most: 30, van: 14, by: 0.6, near: 0.34 } as const
+/** kept waiting `waited` s at `s` of its way to `end`, that clear as far as `wide` for those about, as far as `tight` for whoever's right in it: how far on it may go, and whether slowly */
+export const onAfter = (waited: number, s: number, end: number, wide: number, tight: () => number): [to: number, slow: boolean] =>
+  wide >= end ? [end, false] : waited <= WAITS.cross ? [Math.max(s, wide), false] : [waited > WAITS.most ? end : Math.min(end, Math.max(s, tight())), true]
 
 /** his helmet, tossed off the box up over and onto his head, with a hop (his short arms don't go up over his head), and with a nod off it again, right over and onto the box, his arms full of fish:
  * when he has hold of it, lets it go, it lands and its strap's done up; off his head, down on the box, still there (s into each: `undone`, its strap, into `stand`); how high its middle goes over

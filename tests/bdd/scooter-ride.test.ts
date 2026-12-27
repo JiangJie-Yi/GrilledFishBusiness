@@ -6,7 +6,7 @@ import { parking } from '@/game/world/yard'
 import { KEEPS, PACE, roadOf, TRUCK } from '@/game/stock/vanRun'
 import {
   AT_BOX, AT_HELMET, BESIDE, BIKE, CATCHES, CROSS, DOFF, HEAVED, HEAVES, HOLDS, KICKS, LEANT, LEAP, OUTLINE, RIDE, SAT, STAND_AT, STOOD, TAKES, TIES, TOSS, TURN, WAITS, boxGone, fits, follow, heave, landsOn, leanOf, lengthOf,
-  newPose, nextOf, nodOf, onBike, partOf, rollTo, standIn, steerOf, thrown, waysOf, wheelUp, type Pose, type RideStep, type Roll, type Ways,
+  newPose, nextOf, nodOf, onAfter, onBike, partOf, rollTo, standIn, steerOf, thrown, waysOf, wheelUp, type Pose, type RideStep, type Roll, type Ways,
 } from '@/game/stock/scooterRide'
 import { PHASES } from '@/game/stock/marketTrip'
 
@@ -261,10 +261,17 @@ feature('門口的機車：停著、牽出去、騎回來（第 2032 項）', ()
       expect(sum(['helmet', 'upright', 'mount', 'start', 'look']) + (TURN.out * TURN.round) / RIDE.hand).toBeLessThan(9)
       expect(sum(['off', 'heave', 'stand', 'lid', 'lift', 'shut', 'doff'])).toBeLessThan(8)
     })
-    and('被擋住時等一下就慢慢過去，不會卡住', () => {
+    and('被擋住時等一下就慢慢過去；人就在輪子前面時再等，最多半分鐘，不會卡住', () => {
       for (const s of [WAITS.cross, WAITS.van]) expect(s).toBeLessThan(20)
       expect(WAITS.by).toBeGreaterThan(0)
       expect(WAITS.by).toBeLessThan(RIDE.road / 2)
+      expect(onAfter(0, 1, 9, Infinity, () => 0)).toEqual([9, false])
+      expect(onAfter(3, 1, 9, 2, () => 9)).toEqual([2, false])
+      expect(onAfter(WAITS.cross + 1, 1, 9, 2, () => Infinity)).toEqual([9, true])
+      expect(onAfter(WAITS.cross + 1, 1, 9, 2, () => 0.5)).toEqual([1, true])
+      expect(onAfter(WAITS.most + 1, 1, 9, 2, () => 0.5)).toEqual([9, true])
+      expect(WAITS.most).toBeLessThanOrEqual(30)
+      expect(WAITS.near).toBeGreaterThan(BIKE.half)
     })
   })
 

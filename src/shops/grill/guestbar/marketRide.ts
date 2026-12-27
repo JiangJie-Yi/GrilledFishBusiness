@@ -123,8 +123,8 @@ function vanMoves() {
 const shown = (o: THREE.Object3D | null) => { for (; o; o = o.parent) if (!o.visible) return false; return true }
 /** how near someone may be to the way it goes, how far short of them it stops; the street before the shop's front (the floor's z), and no higher than this: upstairs */
 const NEAR = 0.5, SHORT = 1.1, STREET = 4.15, HIGH = 0.6
-/** how far along its way it may go for whoever's in it */
-function clearTo(m: Moves, way: 'ride' | 'home', env: RideEnv): number {
+/** how far along its way it may go for whoever's in it; `near` given, for those that near it only, not for who's in the doorway */
+function clearTo(m: Moves, way: 'ride' | 'home', env: RideEnv, near?: number): number {
   const w = m.ways, [from, path, hold] = way === 'ride' ? [w.off, w.ride, w.hold] : [w.from, w.home, w.homeHold], { s, v } = m.roll, door = SCOOTER.own?.door ?? 0
   // (a van coming, or backing in, along the road: that first)
   let far = v < 0.05 && vanMoves() && s < hold ? Math.max(s, way === 'ride' ? 0 : hold) : Infinity
@@ -132,10 +132,10 @@ function clearTo(m: Moves, way: 'ride' | 'home', env: RideEnv): number {
     if (o === env.o || !shown(o)) continue
     env.floor.worldToLocal(o.getWorldPosition(P))
     if (P.z < STREET || P.y > HIGH) continue
-    if (s < hold + 0.05 && Math.abs(P.x - door) < CROSS.half + 0.12) far = Math.min(far, hold)
+    if (!near && s < hold + 0.05 && Math.abs(P.x - door) < CROSS.half + 0.12) far = Math.min(far, hold)
     for (let a = s + SHORT - 0.35; a < s + SHORT + 1.5; a += 0.2) {
       follow(from, path, a, T)
-      if (Math.hypot(P.x - T.x, P.z - T.z) < NEAR) { far = Math.min(far, a - SHORT); break }
+      if (Math.hypot(P.x - T.x, P.z - T.z) < (near ?? NEAR)) { far = Math.min(far, a - SHORT); break }
     }
   }
   return far
@@ -146,7 +146,7 @@ function envOf(o: THREE.Object3D, par: THREE.Object3D, own: ScooterOwn): RideEnv
   const { floor, stand } = own, at = floor.position
   const top = (x: number, z: number) => Math.max(groundTop(x + at.x, z + at.z), YARD_PLACE.park && z > YARD_PLACE.park.road ? ROAD_Y : -9)
   const env: RideEnv = {
-    o, par, floor, stand, size: STAFF_SCALE, head: o.getObjectByName('BossHeadBone') ?? null, top, busy: vanMoves, clear: (m, way) => clearTo(m, way, env),
+    o, par, floor, stand, size: STAFF_SCALE, head: o.getObjectByName('BossHeadBone') ?? null, top, busy: vanMoves, clear: (m, way, near) => clearTo(m, way, env, near),
     stands: (x, z) => {
       let y = top(x, z) - soleUp(0)
       for (const d of [0.04, 0.08, 0.12]) { const u = soleUp(d); y = Math.max(y, top(x + d, z) - u, top(x - d, z) - u, top(x, z + d) - u, top(x, z - d) - u) }
