@@ -1124,7 +1124,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // (walking or not: by how far they've gone since the last frame. Item 1963: or the floor under them: on the stand they went nowhere, and stood there
     // with the walk on)
     const at = goneOver(o.getWorldPosition(AT_NOW), tread)
-    const step = last.current ? Math.hypot(at.x - last.current.x, at.z - last.current.z) / Math.max(dt, 1e-3) : 0
+    // (item 1977: nor at the wheel of a truck, carried along by it)
+    const step = last.current && !o.parent?.userData.riding ? Math.hypot(at.x - last.current.x, at.z - last.current.z) / Math.max(dt, 1e-3) : 0
     ;(last.current ??= new THREE.Vector3()).copy(at)
     pace.current += (Math.min(1, step / 0.6) - pace.current) * Math.min(1, dt * 8)
     const walk = pace.current
