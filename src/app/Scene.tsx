@@ -64,7 +64,8 @@ import { IdleLife } from '@/shops/grill/staff/IdleLife'
 import { GuestCalls } from '@/shops/grill/guestbar/GuestCalls'
 import { BossScold } from '@/shops/grill/staff/BossScold'
 import { type Sky } from '@/game/world/clock'
-import { SPACING, ITEM_IDS, slot, servings, onTable, orderedBase, type Frame } from '@/app/dishes'
+import { ALL_ITEMS, RARE_FISH, SPACING, TABLE_IDS, slot, servings, onTable, orderedBase, type Frame } from '@/app/dishes'
+import { useSpecial, withSpecial } from '@/shops/grill/stock/specialNow'
 import { IS_TOUCH } from '@/app/renderer'
 import { CAMERA_POSITION, OVERVIEW_TARGET, TOP_AT, TOP_UP, TOP_OPEN, OVERVIEW_POSITION, CAMERA_FOV, WIDE_FOV, OWNER_FACING, cameraDistanceScale, LOOK_FAR, FAR_SPARE } from '@/app/camera'
 import { type Theme, LIGHTING, SPOT_POSITION, SPOT_SOFTNESS } from '@/app/lighting'
@@ -201,6 +202,8 @@ const LOCK_NEAR = 0.75
 const KITCHEN_AT = FIRE_SHIFT.clone().add(KITCHEN_SLID)
 export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, heat, frame, menuFolded = false, onOffFire, onEat, onNotice, resetView, pins = false, view, onView, ai, prep = false, research, hand, lang, spotOn, chefOf, crowdOf, crewOf, livingOf, othersOf, guestsBy, onWalkOut, onVisit, onGuests, notes, inUse, phone, entriesOf, onOrderEntry,
   onOrder, onAddCharcoal, onSay, blessed = false, onDrink, dorm = false, onDormDrawn }: SceneProps) {
+  // (item 2032: drawn again as the day's special goes up, comes down, or its last portion's gone)
+  useSpecial((s) => (s.kept.up?.left ? s.kept.up.id : null))
   const groups = useRef<(THREE.Group | null)[]>([])
   const controls = useRef<OrbitControlsImpl>(null)
   /** (item 1492) how far the orbit controls and the wheel let the camera stand off what it looks at: a little past where the free view
@@ -1232,20 +1235,21 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
           <group position={dish.roast ? KITCHEN_AT : undefined}>
               {/* (looked at by edit mode's pointer: the hearth's frame and stones in it stand in its way (item 162), nothing else of it) */}
               <EditBlock whole={false}>
-              <Dish url={url} itemIds={ITEM_IDS[dish.id]} quantities={onTable(dish, orders[dish.id], ai)}
+              <Dish url={url} itemIds={TABLE_IDS[dish.id]} also={dish.roast ? RARE_FISH : undefined} quantities={onTable(dish, orders[dish.id], ai)}
                 hidden={hidden} layout={dish.layout}
                 instant={reducedMotion} />
               </EditBlock>
               {/* after <Dish>, so its transforms win over the pop-in each frame */}
               {dish.roast && (
-                <Roasting url={url} roast={dish.roast} itemIds={ITEM_IDS[dish.id]} quantities={servings(dish, orders[dish.id])}
+                <Roasting url={url} roast={dish.roast} itemIds={TABLE_IDS[dish.id]} quantities={servings(dish, orders[dish.id])}
                   active={i === active} instant={reducedMotion} fire={fire} heat={heat} onOffFire={onOffFire} onEat={onEat}
                   onNotice={onNotice} smoke={grillSmoke} blackSmoke={grillBlackSmoke}
                   ai={ai} research={research} byHand={hand} onOrder={onOrder} onAddCharcoal={onAddCharcoal} onSay={onSay} chef={chefOf(dish.id)} onGuests={(g) => onGuests(dish.id, g)} crowd={crowdOf(dish.id)} blessed={blessed} onDrink={onDrink}
                   crew={crewOf(dish.id)} bar={!phone}
                   onWalkOut={(ids, g, why) => onWalkOut(ids, dish, g, why)} onVisit={onVisit} lang={lang}
-                  entries={ai ? entriesOf(dish.id) : undefined} onOrderEntry={onOrderEntry}
-                  names={Object.fromEntries(dish.items.map((x) => [x.id, nameIn(lang, x)]))}
+                  // (item 2032: and the day's special before them, off the wall)
+                  entries={ai ? withSpecial(entriesOf(dish.id), dish.id) : undefined} onOrderEntry={onOrderEntry}
+                  names={Object.fromEntries([...ALL_ITEMS.values()].map((x) => [x.id, nameIn(lang, x)]))}
                   space={ai ? 'open' : 'closed'} crewIn={prep} locked={editing}
                   notes={Object.fromEntries(Object.entries(notes).map(([k, n]) => [k, bestOf(n)]))} />
               )}

@@ -3,6 +3,7 @@ import { OUTFIT_KEY, readOutfit, setOutfit } from '@/game/staff/bossOutfit'
 import { QUALITY } from '@/scene/render/quality'
 import { PhoneClosed } from '@/ui/screens/PhoneClosed'
 import { DISHES } from '@/data/menu'
+import { RARE_FISH } from '@/app/dishes'
 import { getClock, setClock } from '@/ui/kit/clockStore'
 import { useChatCore } from '@/app/core/chat'
 import { useViewCore } from '@/app/core/view'
@@ -109,3 +110,4 @@ export default function App() {
 for (const d of QUALITY.allDishes ? DISHES : []) {
   useGLTF.preload(d.model)
 }
+useGLTF.preload(RARE_FISH.url)

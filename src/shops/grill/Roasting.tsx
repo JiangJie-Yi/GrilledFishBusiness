@@ -72,6 +72,7 @@ import { inSight, looksSoon, nextTrip, seenStep, TEND_AT, tendOf, UNSEEN } from 
 import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
 import { boardColumn, boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { fetchSays, ordersForCook } from '@/game/kitchen/kitchenCrew'
+import { isSpecialEntry, specialNames, specialPull } from '@/game/kitchen/daySpecial'
 import { entryPull, mainPull, pickOrders, takesAt, tooDear } from '@/game/kitchen/orderPick'
 import { pullOf as foodPull } from '@/data/appeal'
 import { CALLED_IN_MS, WALK_SEND_MS, type TicketKind, type TicketLine } from '@/game/kitchen/orderTickets'
@@ -3296,7 +3297,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const kind = kindOf(id).kind, cap = dishCap(blessed, seated)
       // (item 1965: and sat at the bar, their fish first)
       const main = (parts: readonly { id: string }[]) => (seated ? mainPull(orders, parts) : 1)
-      const theirs = (e: { parts: readonly { id: string }[]; price: number }) => entryPull(e) * likes(kind, e.parts, e.price) * main(e.parts), food = (x: string) => foodPull(x) * likes(kind, [{ id: x }]) * main([{ id: x }])
+      // (item 2032: the day's special off the wall: theirs, sat at the bar, or not at all)
+      const theirs = (e: { key: string; parts: readonly { id: string }[]; price: number }) => isSpecialEntry(e) ? (seated ? specialPull(id, kind, SHOP.day, orders.includes(e.parts[0].id)) : 0) : entryPull(e) * likes(kind, e.parts, e.price) * main(e.parts), food = (x: string) => foodPull(x) * likes(kind, [{ id: x }]) * main([{ id: x }])
       // (item 1945: what they'd have had anyway, and on top of it the one more they're drawn to)
       const usual = seated ? appetite(id, want, cap) : Math.min(want, cap)
       let lastPrice = 0
@@ -3319,7 +3321,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // through tonight: taken at 02:15, one was packed at 04:19)), each part's time on the fire as it burns now; the soup's ladled)
         if (by && !takesOrder([...mins, ...cookMin(e.parts)], toClosing(), fire || onTheFire(e.parts) ? ahead : 0, each)) { late++; return false }
         // (a probe's never passed over for its price)
-        if (!devNext && Math.random() > takesAt(e.price, worthTo(id, fairPrice(e)))) { dear++; return tooDear(orders.length, Math.random()) }
+        // (item 2032: nor is the day's special, by who's had their mind set on it)
+        const own = specialNames(e.key)
+        if (!devNext && !own && Math.random() > takesAt(e.price, worthTo(id, fairPrice(e)))) { dear++; return tooDear(orders.length, Math.random()) }
         wants.current.push(...e.parts)
         // (its parts: one kept warm in the bowl, where there is; else made from portions already used and cleared, where there are any)
         const again: Piece[] = [], warm: Piece[] = []
@@ -3342,8 +3346,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           // (the bowl's held for them: carried over to them from there (the stray's way, next))
           for (const q of warm) { q.guest = id; q.keepWarm = false }
           orders.push(...e.parts.map((pt) => pt.id))
-          said.push(lang === 'ja' ? e.ja ?? e.name : lang === 'en' ? e.parts.map((pt) => partName({ name: pt.name, en: nameOf(pt.id) }, nameOf(pt.id), pt.id, pt.dabs as Dab[], 'en')).join(' & ') : e.name)
-          const name = { zh: e.name, ja: e.ja ?? e.name, en: e.parts.map((pt) => { const en = named(pt.id).en; return partName({ name: pt.name, en }, en, pt.id, pt.dabs as Dab[], 'en') }).join(' & ') }
+          said.push(own ? own[lang] : lang === 'ja' ? e.ja ?? e.name : lang === 'en' ? e.parts.map((pt) => partName({ name: pt.name, en: nameOf(pt.id) }, nameOf(pt.id), pt.id, pt.dabs as Dab[], 'en')).join(' & ') : e.name)
+          const name = own ?? { zh: e.name, ja: e.ja ?? e.name, en: e.parts.map((pt) => { const en = named(pt.id).en; return partName({ name: pt.name, en }, en, pt.id, pt.dabs as Dab[], 'en') }).join(' & ') }
           lines.push({ ...name, ids: e.parts.map((pt) => pt.id) })
           lastPrice = e.price
           if (by) {

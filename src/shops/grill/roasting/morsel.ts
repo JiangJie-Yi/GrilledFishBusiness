@@ -200,7 +200,7 @@ type Cut = { at: THREE.Vector3; r: number; a: THREE.Vector3 | null }
 /** all of them, the last (what's left then) having none; where on its skin each is picked at, and what's in the tips of it */
 type Whole = { box: THREE.Box3; cuts: Cut[]; tops: THREE.Vector3[]; lumps: THREE.BufferGeometry[] }
 const WHOLES = new WeakMap<THREE.BufferGeometry, Map<string, Whole>>()
-const FISH = new Set(['Aji', 'ExtraFish', 'Hokke', 'Mackerel', 'Nodoguro', 'Saury'])
+const FISH = new Set(['Aji', 'ExtraFish', 'Hokke', 'Mackerel', 'Nodoguro', 'Saury', 'Threadfin', 'Tachiuo', 'Sakuradai', 'Amadai', 'Kue'])
 
 /** the skin of a food where a straight line down through it (`x`, `z` across `u` and `v` from its middle) meets it from above, and from below */
 const RAY = new THREE.Raycaster(), PROBE = new THREE.Mesh(NONE, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))

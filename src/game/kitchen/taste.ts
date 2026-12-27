@@ -39,6 +39,15 @@ export const PAIRING: Record<Exclude<Seasoning, 'water'>, Record<string, number>
   milk: { Onion: -10, Negi: -14, Carrot: -6, Gobo: -12, Daikon: -12, Tomato: -12, Cucumber: -14, Eggplant: -12, Piman: -14, Paprika: -8, Salmon: -12, Buri: -14, Gindara: -12, Hokke: -14, Aji: -16, Iwashi: -16, Shishamo: -14, Nodoguro: -16, NetMochi: 18, SweetPotato: 15, GrilledCorn: 6, Potato: -8, BloodCake: -10 },
   peanut: { NetMochi: 18, BloodCake: 18, SweetPotato: 8, GrilledCorn: 4, Sausage: 6 },
 }
+// (item 2032) the market's rare fish: salt before anything, but for the eel, whose tare is what it's grilled for
+const RARE: Partial<typeof PAIRING> = {
+  salt: { Threadfin: 20, Tachiuo: 20, Karasumi: 18, Sakuradai: 20, Amadai: 20, TunaKama: 20, Unagi: 4, Kue: 20 },
+  soy: { Threadfin: 6, Tachiuo: 6, Karasumi: 6, Sakuradai: 6, Amadai: 6, TunaKama: 12, Unagi: 20, Kue: 8 },
+  wasabi: { Karasumi: 4, TunaKama: 12, Unagi: 10, Kue: 8 },
+  yuzu: { Threadfin: 8, Sakuradai: 10, Amadai: 10, TunaKama: 8, Kue: 12 },
+  lemon: { Threadfin: 14, Tachiuo: 16, Karasumi: 6, Sakuradai: 10, Amadai: 10, TunaKama: 12, Unagi: -4, Kue: 8 },
+}
+for (const k of Object.keys(RARE) as (keyof typeof PAIRING)[]) Object.assign(PAIRING[k], RARE[k])
 /** what a seasoning does to a food the table doesn't list (condensed milk on a fish…) */
 export const PAIRING_DEFAULT: Record<Exclude<Seasoning, 'water'>, number> = { salt: 4, soy: 3, milk: -18, peanut: -12, miso: 2,
   wasabi: -2, shichimi: 0, yuzu: -2, lemon: 0 }

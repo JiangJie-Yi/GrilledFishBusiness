@@ -150,7 +150,7 @@ export const fishNow = (): { id: SpecialId; kg: number } | null => {
 type Entries = Parameters<typeof withSpecialOf>[0]
 let mixed: { of: Entries; id: string; out: Entries } | null = null
 const withSpecialOf = (menu: ReturnType<typeof specialEntry>[], up: DaySpecial | null, shop: string) => {
-  if (!up) return menu
+  if (!up?.left) return menu
   if (mixed?.of !== menu || mixed.id !== up.id) mixed = { of: menu, id: up.id, out: [specialEntry(up, shop), ...menu] }
   return mixed.out
 }

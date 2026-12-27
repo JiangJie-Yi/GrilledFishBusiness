@@ -10,6 +10,8 @@ export const FIRE_CAPACITY = RING_SLOTS
 export const ITEM_IDS = Object.fromEntries(DISHES.map((d) => [d.id, d.items.map((it) => it.id)]))
 /** (item 2032) and what may be on the cook's table and the fire: those, and the market's rare fish */
 export const TABLE_IDS = Object.fromEntries(DISHES.map((d) => [d.id, d.roast ? [...ITEM_IDS[d.id], ...SPECIAL_IDS] : ITEM_IDS[d.id]]))
+/** the rare fish's model, taken into the grill's own (scene/props/Dish's `also`), each standing at the fire as the mackerel does */
+export const RARE_FISH = { url: import.meta.env.BASE_URL + 'models/marketFish.glb', like: 'Mackerel' }
 /** every menu item by id (for its calories when it's eaten), the market's rare fish with them */
 export const ALL_ITEMS = new Map([...DISHES.flatMap((d) => d.items), ...SPECIAL_IDS.map((id) => specialItem(id)! as DishInfo['items'][number])].map((it) => [it.id, it] as const))
 /** a comfortably full adult meal, and how fast it settles */
