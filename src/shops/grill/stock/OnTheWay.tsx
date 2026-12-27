@@ -18,6 +18,8 @@ const useMinute = () => useClock((c) => c.day * 1440 + Math.floor(c.minute))
 
 function Tile({ lang, van, list, now }: { lang: Lang; van: Van; list: readonly Order[]; now: number }) {
   const says = deliverySays(lang), o = list[0], name = inLang(VAN_NAME[van], lang), stageOf = useStages()
+  // (in English its first word: with what it sells after it, it ran out over the next one's card)
+  const called = lang === 'en' ? name.split(' ')[0] : name
   const stage = o ? stageOf(o, now) : null, all = o?.boxes.length ?? 0, done = o ? all - boxesLeft(o) : 0
   // (its road's the last stretch, from when it's loaded up; till then it stands at its own end; nearly here, a little short of the shop)
   const along = !o || stage === 'ordered' ? 0 : stage === 'door' ? 1 : stage === 'soon' ? 0.92 : Math.min(0.92, 1 - Math.max(0, o.due - now) / LOADS)
@@ -28,7 +30,7 @@ function Tile({ lang, van, list, now }: { lang: Lang; van: Van; list: readonly O
   }
   return (
     <li className={`way-van is-${van}${stage ? ` is-${stage}` : ''}`} onPointerEnter={tip ? () => setTip(tip) : undefined} onPointerLeave={tip ? () => setTip(null) : undefined}>
-      <span className="way-head"><FitLine className="way-name">{name}</FitLine>{tag && <i>{tag}{list.length > 1 && <b>+{list.length - 1}</b>}</i>}</span>
+      <span className="way-head"><FitLine className="way-name">{called}</FitLine>{tag && <i>{tag}{list.length > 1 && <b>+{list.length - 1}</b>}</i>}</span>
       <span className="way-road" aria-hidden="true">
         <span className="way-line"><i style={{ width: `${along * 100}%` }} /></span>
         <span className="way-truck" style={{ transform: `translateX(calc(${(along * 100).toFixed(1)}% - ${(along * 38).toFixed(1)}px))` }}><VanArt van={van} /></span>
