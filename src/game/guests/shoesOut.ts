@@ -1,6 +1,6 @@
 // The way out past the shoe cupboard (item 1501, the main window's, measuring item 1462 at closing: those going out walked up to the sliding
 // door's inner stop, stood there a moment, then slid back 0.3 to 0.75 to the genkan's step in 0.1 to 0.3 s, and only then queued for the
-// till). It was their shoes: each seat has its own of the cupboard's eight cubbies down the genkan's side, from the step out to the door, and
+// till). It was their shoes: each seat has its own of the cupboard's cubbies (eight then, ten since item 1965) down the genkan's side, from the step out to the door, and
 // at the step on their way out they were drawn over to theirs and back (item 1496 had them walk it); six of the eight are stood to by the
 // door (0.14 to 0.39 from its inner stop), so they went to the door before they'd paid and came back for the till. Now one whose cubby's
 // nearer the door than the step pays first and takes their shoes out on their way to the door, from the point of the way out after the till

@@ -7,7 +7,7 @@ import { newStepTurn, stepFrame, waitsForStep } from '@/game/guests/genkanStep'
 // tests/e2e/_paths1501.mjs, _genkan1501.mjs): one seat's way out, its points from the door end as the shop lays its walks out: out in the
 // street, just in from the door, the way in at the genkan's top, the till's spot, back to the aisle at the step's foot, along the room to
 // the stool's side, the stool; the step's edge across it at z -0.875; the stop just in from the door to slide it open; where one stands to
-// each of the eight cubbies down the genkan's side (0 and 4 by the step, 2 and 6 by the door)
+// each of the eight cubbies it had then down the genkan's side (0 and 4 by the step, 2 and 6 by the door; ten since item 1965)
 const PATH: Pt[] = [{ x: 0.149, z: 2.15 }, { x: 0.149, z: 0.3 }, { x: -0.08, z: 0 }, { x: -0.581, z: -0.631 }, { x: -0.581, z: -0.631 },
   { x: -0.08, z: -0.601 }, { x: -0.08, z: -2.789 }, { x: -0.571, z: -2.789 }]
 const LEN = PATH.reduce((s, p, i) => (i ? s + Math.hypot(p.x - PATH[i - 1].x, p.z - PATH[i - 1].z) : 0), 0)
