@@ -68,3 +68,14 @@ export const PEST_SEEN = keep(import.meta.hot, 'PEST_SEEN', new Map<number, numb
  * far up off the floor (0 on it, 1 at its highest), `phase` into its stride (radians) */
 export const legSwing = (phase: number, three: number) => -Math.cos(phase + three * Math.PI)
 export const legLift = (phase: number, three: number) => Math.max(0, Math.sin(phase + three * Math.PI))
+/** (item 1997, the owner's 「老鼠模型太過簡陋」) a rat that's stopped for `stop` seconds, `t` of them in: its nose goes down to the floor to sniff about; one stopped as
+ * long as RAT_UP_FROM is up on its haunches after that, its nose in the air, and down on all fours again before it's off (each 0..1) */
+export const RAT_UP_FROM = 1.3
+export function ratStop(t: number, stop: number): { sniff: number; up: number } {
+  const ease = (a: number, b: number) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k) }
+  if (t <= 0 || t >= stop) return { sniff: 0, up: 0 }
+  const off = 1 - ease(stop - 0.16, stop)
+  if (stop < RAT_UP_FROM) return { sniff: ease(0, 0.18) * off, up: 0 }
+  const up = ease(0.5, 0.86) * (1 - ease(stop - 0.4, stop - 0.08))
+  return { sniff: ease(0, 0.18) * off * (1 - up), up }
+}
