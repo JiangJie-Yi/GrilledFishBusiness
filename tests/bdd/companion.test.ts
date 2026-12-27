@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { COMPANION_AT, COMPANION_ASK_AGAIN, COMPANION_KEEP, answerStay, asksToStay, keepsHimCompany, staysCompanion, type Mate } from '@/game/staff/companion'
+import { COMPANION_AT, COMPANION_ASK_AGAIN, COMPANION_KEEP, answerStay, asksToStay, keepsHimCompany, ownerTie, staysCompanion, type Mate } from '@/game/staff/companion'
+import { OWNER_TIES } from '@/data/heartNews'
 import { tonightWith, type Lodger } from '@/game/staff/nightTogether'
 
 const her: Mate = { id: 'a', female: true, years: 26, bond: COMPANION_AT }
@@ -60,6 +61,24 @@ feature('好感夠高的女員工問能不能住下來，閉店時陪老闆、�
     and('沒有陪伴的話照舊看機率', () => {
       expect(tonightWith(lodgers, 1, () => 0.99, null)).toBe(null)
       expect(tonightWith(lodgers, 1, () => 0, null)).toBe('b')
+    })
+  })
+})
+
+feature('與老闆是情侶或夫妻的員工，名字旁有標註（第 2007 項）', () => {
+  scenario('誰有標註、標的是什麼', ({ then, and }) => {
+    then('老闆的伴標交往中', () => { expect(ownerTie({ companion: true })).toBe('dating') })
+    and('結了婚的標夫妻，不再標交往', () => { expect(ownerTie({ companion: true, wed: 12 })).toBe('married') })
+    and('一般同事、分開了的、還沒雇用的都沒有標註', () => {
+      expect(ownerTie({})).toBe(null)
+      expect(ownerTie({ companion: false })).toBe(null)
+      expect(ownerTie(undefined)).toBe(null)
+    })
+  })
+  scenario('標註的字分男女，三種語言都有', ({ then }) => {
+    then('女朋友與男朋友、太太與先生', () => {
+      expect([OWNER_TIES.dating.f.zh, OWNER_TIES.dating.m.zh, OWNER_TIES.married.f.zh, OWNER_TIES.married.m.zh]).toEqual(['女朋友', '男朋友', '太太', '先生'])
+      for (const t of Object.values(OWNER_TIES)) for (const s of [t.f, t.m, t.says]) for (const l of ['zh', 'ja', 'en'] as const) expect(s[l].length).toBeGreaterThan(0)
     })
   })
 })

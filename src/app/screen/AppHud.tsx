@@ -7,6 +7,7 @@ import { menuMix, menuKindName } from '@/game/kitchen/menuMix'
 import { MENU_MIN } from '@/data/recipes'
 import { inHours, hoursText, OPEN_AT } from '@/game/world/hours'
 import { getClock } from '@/ui/kit/clockStore'
+import { useSafeOpen } from '@/ui/kit/safeStore'
 import { FloorCover } from '@/app/sceneParts'
 import { GameClock, NextDayButton } from '@/ui/hud/GameClock'
 import { DayGoal } from '@/ui/hud/DayGoal'
@@ -35,6 +36,7 @@ import type { DevicePart } from '@/app/domains/device'
 import type { AutoPilotPart } from '@/app/domains/autoPilot'
 
 export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, panelsPart, guidePart, dayLogPart, shopDayPart, ownerTillPart, chatLogPart, skyPart, devicePart, autoPilotPart }: { chatCore: ChatCore; viewCore: ViewCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; panelsPart: PanelsPart; guidePart: GuidePart; dayLogPart: DayLogPart; shopDayPart: ShopDayPart; ownerTillPart: OwnerTillPart; chatLogPart: ChatLogPart; skyPart: SkyPart; devicePart: DevicePart; autoPilotPart: AutoPilotPart }) {
+  const safeOpen = useSafeOpen()
   const { lang, say } = chatCore
   const { floorGo, goView, setOffice, setToolsOpen, toolsOpen, view } = viewCore
   const { dayStart, entriesOf, ledger } = moneyCore
@@ -115,8 +117,8 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
       )}
       {/* (how many customers the shop takes in at once and what brings more, under the day's target (ui/hud/CrowdChip, item 1084)) */}
       {ai && !editOn && dayStart.current && !daySum && <CrowdChip lang={lang} />}
-      {/* (upstairs: the way down to the shop (item 325)) */}
-      {view === 'upstairs' && !editOn && (
+      {/* (upstairs: the way down to the shop (item 325); put away while the safe's looked into, its panel's tags hang there (item 2013)) */}
+      {view === 'upstairs' && !editOn && !safeOpen && (
         <button type="button" className="dorm-down" onClick={() => goView('down')}>
           <Glyph id="arrowU" size="14px" className="dorm-down-arrow" />{tl(lang, '下樓回店裡', '店に下りる', 'Back down to the shop')}
         </button>

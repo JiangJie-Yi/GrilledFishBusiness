@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
+import { leafed } from '@/scene/props/foliage'
 import { homeCopy, mergeByMaterial, plainColours } from '@/scene/render/StaticBatch'
 import { inkModel } from '@/scene/render/inkHull'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
@@ -125,6 +126,8 @@ function piecesOf(scene: THREE.Group) {
   root.traverse((o) => {
     const m = o as THREE.Mesh
     if (!m.isMesh) return
+    // (the money tree's leaflets: item 2006, the one material every plant's leaves have)
+    if (leafed(m)) { m.receiveShadow = true; return }
     const src = m.material as THREE.MeshStandardMaterial
     let t = mats.get(src)
     if (!t) {
@@ -139,15 +142,12 @@ function piecesOf(scene: THREE.Group) {
           // (the service bell: nickel plate, a cool grey, satin rather than mirror)
           ? new THREE.MeshPhysicalMaterial({ color: '#cfd4d9', metalness: 1, roughness: 0.26, clearcoat: 0.4, clearcoatRoughness: 0.25, envMapIntensity: 0.95 })
           : new THREE.MeshPhysicalMaterial({ color: src.color.clone(), metalness: 0.9, roughness: src.name === 'DeskChrome' ? 0.12 : 0.3, envMapIntensity: 0.8 })
-        : /Cutout/.test(src.name)
-        // (the money tree's leaflets: flat cards, each one's oval its picture's alpha, seen from both sides (item 99))
-        ? new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map, alphaTest: 0.5, side: THREE.DoubleSide })
         : new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map })
       // (the tray's thanks: a little picture (TrayThanksPrint) on a quad a hair proud of it, its letters the picture's alpha, blended; the
       // printer's label and the money tree's paper (TillDeskPrint) cut out by theirs (alphaTest), not blended, so the room's merge draws the
       // two together (item 574's till region: their alpha's all but on or off, the close shots alike). The tray's gold letters, a few pixels
       // high, came out as specks cut out, and it's alone in its picture: nothing to merge it with)
-      if (src.transparent && !/Cutout/.test(src.name)) {
+      if (src.transparent) {
         Object.assign(t, { side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })
         if (/TrayThanks/.test(src.name) || /TrayThanks/.test(src.map?.name ?? '')) Object.assign(t, { transparent: true, depthWrite: false })
         else t.alphaTest = 0.5
@@ -163,7 +163,7 @@ function piecesOf(scene: THREE.Group) {
   })
   // (not the leaflets' cards: an outline round a card is its square (item 99); their edge is darkened in their picture)
   // (item 1830: the bell's plunger, its knob and its stem, too: it's what a click presses)
-  inkModel(root, (m) => (UNINKED.test(m.name) && !/^Bell(Knob|Stem)$/.test(m.name)) || /^TreeLeaf/.test(m.name), { width: 0.0012, weld: true })
+  inkModel(root, (m) => (UNINKED.test(m.name) && !/^Bell(Knob|Stem)$/.test(m.name)) || /^TreeLeaves/.test(m.name), { width: 0.0012, weld: true })
   const get = (n: DeskPiece) => { const o = root.getObjectByName(n)!; o.removeFromParent(); return o }
   // (their plain colours one material, the colour on the points; then each piece drawn in as few meshes as its materials allow, all but
   // what moves on its own (the bell's plunger; the stand's drawers, merged round in TillMat): the pens were fifteen draws, the card reader

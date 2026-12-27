@@ -12,12 +12,13 @@ import { ALONG, GRILL_OFFSET, handOver, KITCHEN_DROP, LAY, SOUP, WORK_TOP } from
 import { getEdit } from '@/shops/grill/edit'
 import { lightSwitchSound } from '@/shops/grill/sounds/restroomSound'
 import { ringLights } from '@/shops/grill/sounds/torchSound'
+import { GasTap } from './GasTap'
 import { GAS, soupFlame } from './gasState'
 import { flameOf, steelOf } from './Stove'
 
 /**
  * (item 1970, the owner's 「將湯鍋改成瓦斯爐」 over a picture of the pot on a flat grey electric plate) The miso soup's burner (blender/soupburner.py): a cast-iron double ring on a round stainless tray,
- * the pot standing on its six claws, two brass cocks with wing handles at its front, a short ribbed hose to the gas tap at the counter's front corner. Low, its outer ring alone burns, short; high, both, their
+ * the pot standing on its six claws, two brass cocks with wing handles at its front, a ribbed hose down through the counter to the gas cock in the cupboard under it (item 2003, kitchen/GasTap). Low, its outer ring alone burns, short; high, both, their
  * flames up under the pot; out, nothing's drawn of them. Its cocks are turned by a click on them, their wings along the pipe open, across it shut (game/kitchen/soup's heat, as the plate's knob was).
  */
 const URL = import.meta.env.BASE_URL + 'models/soupBurner.glb'
@@ -35,7 +36,7 @@ const TIP = '湯鍋的瓦斯開關'
 /** what its cocks are set to, and why it's lit or not */
 const says = () => {
   const h = SOUP.heat
-  return `${!GAS.main ? '瓦斯總開關關著' : h !== 'auto' ? ['關', '弱火', '強火'][h] : soupFlame() ? '自動（有湯，弱火）' : SOUP.pot.state === 'empty' ? '自動（鍋子空的，不加熱）' : '自動（打烊，火關著）'}｜點一下切換：自動、關、弱、強`
+  return `${!GAS.tap ? '櫃子裡的瓦斯栓關著' : !GAS.main ? '瓦斯總開關關著' : h !== 'auto' ? ['關', '弱火', '強火'][h] : soupFlame() ? '自動（有湯，弱火）' : SOUP.pot.state === 'empty' ? '自動（鍋子空的，不加熱）' : '自動（打烊，火關著）'}｜點一下切換：自動、關、弱、強`
 }
 
 export const SoupBurner = memo(function SoupBurner() {
@@ -44,6 +45,8 @@ export const SoupBurner = memo(function SoupBurner() {
   const parts = useMemo(() => {
     const r = (gltf.scene.getObjectByName('SoupBurner') ?? gltf.scene).clone(true)
     r.position.set(0, 0, 0)
+    // (the cock in the cupboard: its own)
+    r.getObjectByName('GasTap')?.removeFromParent()
     const made = new Map<THREE.Material, THREE.Material>()
     const flames = [0, 1].map((i) => r.getObjectByName(`BurnerFlame${i}`) as THREE.Mesh | undefined)
     const wings = [0, 1].map((i) => r.getObjectByName(`BurnerWing${i}`))
@@ -103,6 +106,8 @@ export const SoupBurner = memo(function SoupBurner() {
   return (
     <group ref={stands} name="soup-burner" position={AT} rotation-y={FACE}>
       <primitive object={parts.r} />
+      {/* (a page kept open since before the tap was made has the model without it) */}
+      {gltf.scene.getObjectByName('GasTap') && <GasTap scene={gltf.scene} />}
       {/* (its two cocks, both turned by a click on either) */}
       <group onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; SOUP.heat = nextHeat(SOUP.heat); lightSwitchSound(SOUP.heat !== 0); setTip({ title: TIP, hint: says() }) }}
         onPointerOver={(e) => { handOver.onPointerOver(e); if (getEdit().on) return; now.current.over = true }}

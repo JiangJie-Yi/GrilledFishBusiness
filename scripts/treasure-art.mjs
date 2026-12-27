@@ -4,6 +4,7 @@
 //
 //   node scripts/treasure-art.mjs decals [name …]   → shots/treasure-art/*.png (made again whenever they're wanted: not kept in git)
 //   (then blender/treasures.py → blender/treasures/<id>.webp, <id>-line.webp)
+//   node scripts/treasure-art.mjs safe     → public/textures/safe-box.webp (item 2013: the safe upstairs seen into, blender/treasures.py's `safe`)
 //   node scripts/treasure-art.mjs pack     → public/textures/treasures.webp and treasure-chest.webp, src/ui/art/treasureSheet.ts (where each is on it)
 //
 // The letters are the machine's own fonts (Windows') and the brush font in blender/fonts; run where they're missing, they come out in others.
@@ -252,8 +253,11 @@ const DECALS = {
   },
 }
 
-/** the chest's lining: indigo cotton, twelve squares by seven sewn on it in running stitch (刺し子), cream thread; how it's raised, grey (`h`) */
-DECALS.cloth = async () => {
+/** the chest's lining: indigo cotton, twelve squares by seven sewn on it in running stitch (刺し子), cream thread; how it's raised, grey (`h`); and the
+ * same in green, the safe's (item 2013) */
+DECALS.cloth = () => lining('cloth', [36, 58, 98])
+DECALS.baize = () => lining('baize', [38, 74, 60])
+async function lining(name, dye) {
   const S = 128, W = 12 * S, H = 7 * S, col = Buffer.alloc(W * H * 3), up = Buffer.alloc(W * H * 3)
   let seed = 1979
   const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296 }
@@ -282,19 +286,22 @@ DECALS.cloth = async () => {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x, over = ((x >> 1) + (y >> 1)) & 1, t = 1 + (over ? warp[x] : weft[y]) * 0.2 + patch(x, y) * 0.3 + (over ? 0.05 : -0.05), s = st[i]
     // (the cloth drawn in a little either side of a stitch)
-    const base = [36 * t, 58 * t, 98 * t], thread = [236, 224, 196]
+    const base = dye.map((v) => v * t), thread = [236, 224, 196]
     for (let c = 0; c < 3; c++) { col[i * 3 + c] = Math.max(0, Math.min(255, Math.round(base[c] * (1 - Math.min(1, s * 1.5)) + thread[c] * (0.82 + 0.18 * s) * Math.min(1, s * 1.5)))); up[i * 3 + c] = Math.round(110 + (over ? 7 : -7) + (over ? warp[x] : weft[y]) * 14 + s * 120) }
   }
   const raw = { raw: { width: W, height: H, channels: 3 } }
-  await sharp(col, raw).png().toFile(join(OUT, 'cloth.png'))
-  await sharp(up, raw).png().toFile(join(OUT, 'cloth_h.png'))
-  console.log('cloth')
+  await sharp(col, raw).png().toFile(join(OUT, `${name}.png`))
+  await sharp(up, raw).png().toFile(join(OUT, `${name}_h.png`))
+  console.log(name)
 }
 
 if (MODE === 'decals') {
   const only = process.argv.slice(3)
   for (const [k, f] of Object.entries(DECALS)) if (!only.length || only.includes(k)) await f()
 }
+
+// (item 2013: the safe seen into, on its own: none of the chest's things made again for it)
+if (MODE === 'safe') await sharp(join(SHOTS, 'safe.webp')).resize(1344).webp({ quality: 88, alphaQuality: 92, effort: 6 }).toFile(join(ROOT, 'public', 'textures', 'safe-box.webp'))
 
 // ---------------------------------------------------------------- the renders on one picture
 /** a render inked as the shop's things are: a line round it, and finer ones where its faces turn or one stands before another (its `-line` picture: which way

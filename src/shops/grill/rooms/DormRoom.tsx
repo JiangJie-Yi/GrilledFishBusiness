@@ -27,6 +27,7 @@ import { UP_LAMP, toDorm } from '@/scene/props/floors'
 import { inkModel } from '@/scene/render/inkHull'
 import { mergeByMaterial } from '@/scene/render/StaticBatch'
 import { setTip } from '@/scene/interact/hoverTip'
+import { openSafe, safeHeld, safeNow, safeOpened, shutSafe } from '@/ui/kit/safeStore'
 import { heard } from '@/scene/interact/sfx'
 import { SIGN_FONT, signTexture } from '@/scene/props/signFont'
 import { StaffFigure, YUKATA_URLS } from '@/scene/people/StaffFigure'
@@ -36,7 +37,7 @@ import { showOn } from '@/game/world/doorTv'
 import { getClock, minutesNow, useClock } from '@/ui/kit/clockStore'
 import { dropInsAt } from '@/game/staff/dropIn'
 import { BATH_NIGHT, BOSS_BATH, DORM_FUTONS, DORM_LIFE, GRILL_OFFSET, HOME_VISIT, NIGHT_WITH, SAFE_EYES, SAFE_TRIP, SHOP_PURSE, TILL_CASH, TOSS_DEV, UP_WITH, nameOver } from '@/shops/grill/bar'
-import { SAFE_DROP, crouchOf, dialOf, doorOf, reachOf, safeBeat, type SafeNow } from '@/game/staff/safeTrip'
+import { LOOK_S, SAFE_DROP, crouchOf, dialOf, doorOf, leverOf, lookAt, reachOf, safeBeat, type SafeNow } from '@/game/staff/safeTrip'
 import { safeHolds } from '@/game/money/safeBox'
 import { AWAKE_BREATH, AWAKE_SAY, BankBag, BossModel, HAND_HANG_L, HAND_HANG_R, HAND_LIE, bossSpecs, counterRoll, inNightwear, langNow, nodHead, setBossYukata } from '@/shops/grill/staff/Boss'
 import { drawFuton, useKeptFuton, type FutonParts } from '@/shops/grill/roasting/bossBed'
@@ -51,7 +52,7 @@ import { WAKE_SIT, WAKE_SPECS, gather as wakeGather, quiltBack, sitUp, stretchUp
 import { SLEEP_TALK, TOSS, faceTurn, heaveAt, rollAt, talkOn, tossOn, tossStart, type TossNow } from '@/game/staff/sleepTurn'
 import { BOSS_RESTLESS, RESTLESS_TOSS, SIGH, WORRY, elbowsPose, restlessFace, sighBreath } from '@/game/staff/bossWorry'
 import { typeTimes } from '@/game/world/speechPace'
-import { coolerDoorSound, knockSound, latchSound, plipSound, slideDoorSound, tvChannelSound, tvMurmur, tvSwitchSound, washSplash } from '@/shops/grill/sounds/restroomSound'
+import { coolerDoorSound, knockSound, latchSound, plipSound, safeDialSound, slideDoorSound, tvChannelSound, tvMurmur, tvSwitchSound, washSplash } from '@/shops/grill/sounds/restroomSound'
 import type { GameId } from '@/data/dormGames'
 import { gameSound, heardNone, heardOf } from '@/shops/grill/sounds/gameSound'
 import { consoleGo, consoleNext, consoleTip } from './dorm/gameConsole'
@@ -121,12 +122,14 @@ const SAFE_URL = import.meta.env.BASE_URL + 'models/dormSafe.glb'
 const SAFE_BOX = { at: [-0.97, 0.31, -1.13], size: [0.46, 0.54, 0.44] } as const
 // (item 1639: what's in it (game/money/safeBox: what he's put in of the shop's cash, never more than that cash), and the money in his bag
 // on its way up)
+// (item 2013, the owner's 「保險箱要做的跟藏寶箱一樣」: and that a click opens it (ui/panels/SafeBox); when the money goes in is said in there)
+const safeHas = () => safeHolds(TILL_CASH.box, SHOP_PURSE.cash())
 const safeTip = () => {
   const l = typeof document === 'undefined' ? 'zh' : document.documentElement.lang
-  const box = TILL_CASH.box, n = safeHolds(box, SHOP_PURSE.cash()).toLocaleString(), bag = box.bag > 0 ? box.bag.toLocaleString() : ''
-  return l.startsWith('ja') ? { title: '金庫', hint: bag ? `中に ${money(n)}・店主が ${money(bag)} を持って上がってくる` : `中に ${money(n)}・閉店後に店主が売上をしまう` }
-    : l.startsWith('en') ? { title: 'Safe', hint: bag ? `${money(n)} in it. The owner's bringing up ${money(bag)}` : `${money(n)} in it. The owner puts the takings in after closing` }
-      : { title: '保險箱', hint: bag ? `裡面 ${money(n)}・老闆正拿著 ${money(bag)} 上樓` : `裡面 ${money(n)}・打烊後老闆把營收收進這裡` }
+  const box = TILL_CASH.box, n = safeHas().toLocaleString(), bag = box.bag > 0 ? box.bag.toLocaleString() : ''
+  return l.startsWith('ja') ? { title: '金庫', hint: bag ? `中に ${money(n)}・店主が ${money(bag)} を持って上がってくる` : `中に ${money(n)}・クリックで開ける` }
+    : l.startsWith('en') ? { title: 'Safe', hint: bag ? `${money(n)} in it. The owner's bringing up ${money(bag)}` : `${money(n)} in it. Click to open` }
+      : { title: '保險箱', hint: bag ? `裡面 ${money(n)}・老闆正拿著 ${money(bag)} 上樓` : `裡面 ${money(n)}・點一下打開` }
 }
 /** where it stands if the room's model hasn't its mark (blender/dorm.py's DormBinSpot: on the mats, 20 cm in from their right and front) */
 const BIN_SPOT = new THREE.Vector3(0.7, 0.055, 1.15)
@@ -1067,6 +1070,8 @@ const SAFE_AT = {
   /** how far its door swings open (rad, about its hinge): out over the mats; or, the futon before it laid, short of its pillow (whose
    * corner the door's edge meets at 1.0) */
   open: 1.7, openLaid: 0.85,
+  /** (item 2013) how far its lever's turned over as it's thrown (rad) */
+  lever: 0.95,
   /** his lean at his waist and how much of his hips' height he gives up, down on his haunches (as by the cat: CAT_LEAN, CAT_SQUAT) */
   lean: 0.42, squat: 0.3,
   /** where his mittens go (the room's frame; their middles, off the steel by half a mitten): the dial, the handle (the door's own frame,
@@ -1082,7 +1087,11 @@ const SAFE_BAG = new THREE.Vector3(0, -0.07, 0.03)
 const SAFE_W = new THREE.Vector3(), SAFE_T = new THREE.Vector3(), SAFE_U = new THREE.Vector3(), SAFE_V = new THREE.Vector3()
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __safeAt: SAFE_AT })
 type SafeParts = { hr?: THREE.Object3D; hl?: THREE.Object3D; hips?: THREE.Object3D; hr0: THREE.Vector3; hl0: THREE.Vector3; hipJ: THREE.Vector3 }
-const OwnerSafe = memo(function OwnerSafe({ marks, door, dial }: { marks: Marks; door: THREE.Object3D | null; dial: THREE.Object3D | null }) {
+/** the safe's own parts that move or come and go (blender/dormsafe.py's nodes) */
+type SafeNodes = { door: THREE.Object3D | null; dial: THREE.Object3D | null; lever: THREE.Object3D | null; cash: THREE.Object3D | null }
+/** (item 2013) opened by a click to look into: how long since (s), counted back as it's shut */
+const SAFE_LOOK = { t: 0 }, SAFE_SHUT = lookAt(0)
+const OwnerSafe = memo(function OwnerSafe({ marks, safe: { door, dial, lever, cash } }: { marks: Marks; safe: SafeNodes }) {
   const g = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), bag = useRef<THREE.Group>(null)
   const st = useRef({ ph: 0, parts: null as SafeParts | null, was: '' as string, latched: false, round: false })
   const ways = useMemo(() => {
@@ -1097,6 +1106,8 @@ const OwnerSafe = memo(function OwnerSafe({ marks, door, dial }: { marks: Marks;
       faceYaw: Math.atan2(SAFE_AT.face.x - at.x, SAFE_AT.face.z - at.z),
     }
   }, [marks])
+  // (gone down from with it open: shut)
+  useEffect(() => () => { shutSafe(); SAFE_LOOK.t = 0 }, [])
   useFrame((_, dt) => {
     const o = g.current, b = body.current, bg = bag.current, s = st.current, room = o?.parent
     if (!o || !b || !bg || !room) return
@@ -1109,11 +1120,33 @@ const OwnerSafe = memo(function OwnerSafe({ marks, door, dial }: { marks: Marks;
     const bt = on ? safeBeat(SAFE_TRIP.t, way.len, SAFE_NOW) : null
     const shown = !!bt && bt.phase !== 'done'
     if (o.visible !== shown) o.visible = shown
+    // (item 2013: opened by a click to look into: its dial, its lever, its door, then what's in it (ui/panels/SafeBox); that put away, back the way it came; heard
+    // as each goes, unless the owner's at it himself)
+    const lk = SAFE_LOOK, want = safeNow().step !== 'shut', from = lk.t, his = shown && reachOf(bt!) > 0
+    if (want || lk.t > 0) {
+      lk.t = Math.min(LOOK_S, Math.max(0, lk.t + Math.min(dt, 0.1) * (want ? 1 : -1.3)))
+      if (!his && door) {
+        const past = (k: number) => (from < k * LOOK_S) !== (lk.t < k * LOOK_S), at = door.getWorldPosition(SAFE_W)
+        if (want && from === 0) safeDialSound(at)
+        if (past(0.44)) latchSound(at)
+        if (past(0.57)) coolerDoorSound(want, heard(at).near * (want ? 0.8 : 1), true)
+      }
+      if (want && lk.t > LOOK_S * 0.94) safeOpened()
+    }
+    const peek = lk.t > 0 ? lookAt(lk.t) : SAFE_SHUT
     // (the door and the dial as they are: shut, its number off, with nobody at it)
-    const open = bt ? doorOf(bt) * (BEDS_LAID[0] ? SAFE_AT.openLaid : SAFE_AT.open) : 0
+    const ajar = Math.max(peek.door, bt ? doorOf(bt) : 0), open = ajar * (BEDS_LAID[0] ? SAFE_AT.openLaid : SAFE_AT.open)
     if (door && door.rotation.y !== -open) { door.rotation.y = -open; door.updateWorldMatrix(false, true) }
-    const turn = bt ? dialOf(bt) * Math.PI * 2 : 0
+    const turn = (his ? dialOf(bt!) : peek.dial) * Math.PI * 2
     if (dial && dial.rotation.z !== -turn) dial.rotation.z = -turn
+    const thrown = Math.max(peek.lever, bt ? leverOf(bt) : 0) * SAFE_AT.lever
+    if (lever && lever.rotation.z !== thrown) lever.rotation.z = thrown
+    // (what's in it as it stands open: the notes on its shelf while there's any, the panel's figure)
+    if (ajar > 0) {
+      const has = safeHas()
+      if (cash && cash.visible !== has > 0) cash.visible = has > 0
+      if (want) safeHeld(has)
+    }
     if (!bt || !shown) { s.was = ''; return }
     // (heard where it is: the door's seal let go and its knock home, the bolt thrown as it's locked)
     // (item 1741: going back over it, one come in on him: its door knocked home as it comes back shut (open played backward), none of the
@@ -1642,10 +1675,11 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
     const bin = binGltf.scene.clone(true)
     bin.position.copy(binAt)
     r.add(bin)
-    // (item 1639: the safe, built where it stands in the room's frame; the room's toon, its line, merged with the rest but its door and the
-    // dial on it, which the owner opens and turns (OwnerSafe))
+    // (item 1639: the safe, built where it stands in the room's frame; the room's toon, its line, merged with the rest but its door, the dial and
+    // the lever on it, which the owner opens and turns (OwnerSafe), and the money on its shelf (item 2013), there while it's any)
     r.add(safeGltf.scene.clone(true))
     const safeDoor = r.getObjectByName('DormSafeDoor') ?? null, safeDial = r.getObjectByName('DormSafeDial') ?? null
+    const safeLever = r.getObjectByName('DormSafeHandle') ?? null, safeCash = r.getObjectByName('DormSafeCash') ?? null
     // (item 1960: what those living up here have about them (blender/dormlife.py, built in the room's own frame): what stands there one of the room's things, merged with
     // them; the rest taken up and put back (rooms/dorm). The cushions with the table, put away with it as the futons are laid, and a fourth, the spare one)
     const life = lifeOf(lifeGltf.scene)
@@ -1729,10 +1763,10 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
     // DormFrontCut)
     const rightCut = r.getObjectByName('DormRightCut') ?? new THREE.Group(), frontCut = r.getObjectByName('DormFrontCut') ?? new THREE.Group()
     const cuts = { left: leftCut, right: rightCut, back: backCut, front: frontCut, bath: bathCut }, walls = Object.values(cuts)
-    mergeByMaterial(r, (o) => PIECES.test(o.name) || walls.includes(o) || o === bathDoor || o === tubLid || o === safeDoor)
+    mergeByMaterial(r, (o) => PIECES.test(o.name) || walls.includes(o) || o === bathDoor || o === tubLid || o === safeDoor || o === safeCash)
     // (item 1640: each cut piece's ink lines one draw, not one for each of its materials (its meshes by material are one each already))
     // (item 1960: and the table's, with the cushions)
-    for (const cut of [...walls, ...(table ? [table] : [])]) mergeByMaterial(cut)
+    for (const cut of [...walls, ...(table ? [table] : []), ...(safeCash ? [safeCash] : [])]) mergeByMaterial(cut)
     // (the screen, alone in its material, left as it was by the merge: where it is, how big)
     const tvBox = screen ? new THREE.Box3().setFromObject(screen) : null
     const at = (n: string, d: THREE.Vector3) => r.getObjectByName(n)?.position.clone() ?? d
@@ -1753,7 +1787,7 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
       cuts, leftX, bathDoor, bathX: bathDoor?.position.x ?? 0, faces: { ...FACES, left: leftX, back: backZ, bath: bathCutX }, bathWin: byName('DormBathWindow') as THREE.MeshToonMaterial | null,
       mats: [...made.values(), halo, led],
       tv: { g: tvCanvas.getContext('2d')!, tex: tvTex, box: tvBox, halo, last: -1, dark: false, left: 0, game: null as GameId | null, heard: heardNone() }, led, binAt,
-      lid: tubLid ? { o: tubLid, at: tubLid.position.clone() } : null, safe: { door: safeDoor, dial: safeDial },
+      lid: tubLid ? { o: tubLid, at: tubLid.position.clone() } : null, safe: { door: safeDoor, dial: safeDial, lever: safeLever, cash: safeCash } satisfies SafeNodes,
       life, lifeMat: byName('LifeSheet') ?? new THREE.MeshToonMaterial(), shade: byName('DormLampShade') as THREE.MeshBasicMaterial | null, lampAt }
   }, [gltf, binGltf, safeGltf, lifeGltf])
   // (what's on the television heard low across the room while it's on (items 612, 613), let go as the room's gone down from)
@@ -2001,8 +2035,8 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
     console: roomThing(consoleTip, () => { consoleGo(() => { DORM_TV.hold = TV_FREE }); setTip(consoleTip()) }, () => { consoleNext(); setTip(consoleTip()) }),
     // (the closet and the chest: the owner's clothes opened, never shut by a second click (item 556: App's jgs-outfit, 'open'))
     wardrobe: WARDROBE.map((w) => roomThing(() => wardrobeTip(w), () => { setTip(null); window.dispatchEvent(new CustomEvent('jgs-outfit', { detail: 'open' })) })),
-    // (item 1639: the safe, named with what's in it; a click says it again)
-    safe: roomThing(safeTip, () => setTip(safeTip())),
+    // (item 1639: the safe, named with what's in it; item 2013: a click opens it, its door first)
+    safe: roomThing(safeTip, () => { setTip(null); openSafe(safeHas()) }),
   }), [])
   const tvMid = marks.tv, tvSize = useMemo(() => tv.box?.getSize(new THREE.Vector3()) ?? new THREE.Vector3(), [tv])
   return (
@@ -2021,7 +2055,7 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
       {/* (item 1557: the owner up here alone, on the free futon) */}
       <OwnerAlone living={living} marks={marks} />
       {/* (item 1639: the owner up here with the night's money, putting it in the safe) */}
-      <OwnerSafe marks={marks} door={safe.door} dial={safe.dial} />
+      <OwnerSafe marks={marks} safe={safe} />
       {/* (item 1244: the bath's steam: off the tub's water while its lid's off; a puff on the mat as one goes in and comes out; rolling out of
           its doorway after one coming out) */}
       <Steam position={[BATH_AT.tub.x, WATER_Y, -2.78]} width={0.6} height={0.9} layers={3} opacity={0.3} speed={0.05} level={steamTub} face />
