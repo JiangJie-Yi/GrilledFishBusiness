@@ -105,6 +105,9 @@ const JUG_AT = new THREE.Vector3(), HUG_HANDS = { left: [0, 0, 0] as Out3, right
 const PUT_AFTER_S = 0.15
 /** (item 2026) his body in it as he shoves the fridge's back door along with his back, a case in his arms (SHOVES_S from the shove's start, so he pushes as it goes), and as he takes something
  * up off the floor (game/staff/crewMotions') */
+/** (item 2026) a seat's drawer as he puts a new box in it: his hand goes out to its front (`reach`), it slides out with it (`open`), let go of (`off`); the box in (`put`); his hand to it again
+ * and it's pushed home (`again`, `shut`); done (s). Where on its front (barTableware's BarDrawer, the drawer's own frame) */
+const DRAWER_S = { reach: 0.08, open: 0.42, off: 1, put: 1.35, again: 1.5, shut: 1.82, end: 2.4 }, DRAWER_FRONT = new THREE.Vector3(0, -0.055, -0.03), DRAWER_AT = new THREE.Vector3()
 const SHOVES: Said = { id: 'shoveDoor', t: 0, amp: 0.7, free: 0 }, SHOVES_S = 1.65, LOWS: Said = { id: 'fromLow', t: 0, amp: 0.8, free: 0 }
 /** (item 1792) the paper cups' sleeve carried before his chest (its middle, his own frame; item 1808: to his +x side, by the fridge as he stands
  * to the tube, clear of the dispenser's drip tray), his hands either side of it that far out; his
@@ -448,6 +451,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   // (item 1602: his toilet roll and box of tissues are his figure's now, told by his group's `holds`)
   const held = useRef<{ bag: THREE.Group | null }>({ bag: null })
   const scene = useThree((st3) => st3.scene)
+  const drawerOf = useRef<{ seat: number; o: THREE.Object3D | null } | null>(null)
   // (a bin's bag tied up and carried out, and the new one brought back (item 208): copies of the sink's own)
   const bags = useBinBags()
   /** (item 1381) his hands and the bag through a bin's round (binPose): the bins by the sink, their lids (each one's lip in its own frame)
@@ -2590,12 +2594,17 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         const seat = seats[c.seat]
         const at = seat.mid
         s.yaw = Math.atan2(at.x - s.pos.x, at.z - s.pos.z)
-        if (!SEATS_TAKEN.has(c.seat)) DRAWER_HELD.add(c.seat)
-        if (s.t > 1.3 && !s.done) {
+        // (item 2026: his hand out to its front first, and it slid out with that; the box in; his hand to it again and it pushed home: it slid out by itself as he came up to it)
+        const D = DRAWER_S, can = !SEATS_TAKEN.has(c.seat)
+        if (can && s.t > D.open && s.t < D.shut) DRAWER_HELD.add(c.seat); else DRAWER_HELD.delete(c.seat)
+        if (s.t > D.put && !s.done) {
           s.done = true
           if (SUPPLIES.take(TISSUE, 1)) setTissues(c.seat, BOX_SHEETS)
         }
-        if (s.t > 2.0) { DRAWER_HELD.delete(c.seat); s.phase = 'back' }
+        const on = can && ((s.t > D.reach && s.t < D.off) || (s.t > D.again && s.t < D.end - 0.15))
+        if (on && drawerOf.current?.seat !== c.seat) drawerOf.current = { seat: c.seat, o: scene.getObjectByName(`drawer-slider-${c.seat}`) ?? null }
+        if (g.current) g.current.userData.reachR = on && drawerOf.current?.o ? drawerOf.current.o.localToWorld(DRAWER_AT.copy(DRAWER_FRONT)) : undefined
+        if (s.t > D.end) { DRAWER_HELD.delete(c.seat); s.phase = 'back'; if (g.current) g.current.userData.reachR = undefined }
       }
       if (s.phase === 'back') { s.d = 0 }
     } else if (s.phase === 'back') {
