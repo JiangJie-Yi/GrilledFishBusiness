@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { createPortal, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { lampLit, streetLampAt } from '@/game/world/yard'
+import { FAR_PLANE, LIT_SIDE } from '@/scene/render/cellRuns'
 import { QUALITY } from '@/scene/render/quality'
 import { skyNow } from '@/shops/grill/dining/ambient'
 
@@ -23,6 +24,8 @@ const SOFT = 1, REACH = 14, LED = '#e4f2ea'
 /** its shadows (item 1477; only where the page draws shadows at all, QUALITY.shadows): its map, its camera's near (past its own globe and shade, which
  * cast none on what's under them) and how far a surface is held off its own shadow (no stripes on the dumpster's lid or the slab) */
 const MAP = 1024, NEAR = 0.6, BIAS = -0.0006, NORMAL_BIAS = 0.03
+/** how far in from the house's back something's indoors, for its shadows (the room floor's units) */
+const INDOORS = 0.12
 /** lit from dusk to dawn (a light-sensing lamp's: on as the day goes, off as it comes) */
 export const litNow = () => lampLit(skyNow())
 /** how lit it is now, 0 out to 1 on: its lamp's globe, the glow round it and the moths go with it */
@@ -41,6 +44,19 @@ export function BinLamp({ from, to, lit }: { from: THREE.Vector3Tuple; to: THREE
     scene.add(target)
     return () => { scene.remove(target) }
   }, [scene, target])
+  /** the house's back in the world, facing the yard (`lit`'s near side): what's all of it indoors is left out of its shadows' map, as none of its light gets
+   * in there. The lamp's beam is wide, and half the shop, the customers with it, was drawn into its map one frame in three */
+  const house = useMemo(() => new THREE.Plane(), [])
+  useEffect(() => {
+    const s = light.current?.shadow
+    if (!s) return
+    const own = s.updateMatrices
+    s.updateMatrices = function (...a) { own.apply(this, a); this.getFrustum().planes[FAR_PLANE].copy(house) }
+    LIT_SIDE.set(s.camera, house)
+    // (dev: `__lampWall.constant = 1e9` has everything drawn into the map again, to set one against the other)
+    if (import.meta.env?.DEV) Object.assign(window, { __lampWall: house })
+    return () => { s.updateMatrices = own; LIT_SIDE.delete(s.camera) }
+  }, [house])
   /** its light cell: whether it's switched on, how long since, how lit it was as it went out (as the page is at its first frame: a game loaded by night
    * has it on from the start) */
   const cell = useRef<{ on: boolean | null; t: number; was: number }>({ on: null, t: 0, was: 1 })
@@ -61,6 +77,8 @@ export function BinLamp({ from, to, lit }: { from: THREE.Vector3Tuple; to: THREE
       const box = new THREE.Box3(), v = new THREE.Vector3()
       for (let i = 0; i < 8; i++) box.expandByPoint(v.set(i & 1 ? lit.max.x : lit.min.x, i & 2 ? lit.max.y : lit.min.y, i & 4 ? lit.max.z : lit.min.z).applyMatrix4(m))
       l.userData.litBox = box
+      // (a hand's breadth in from the house's back: the unseen slabs in the line of it, the back door and whoever's in it still in)
+      house.setComponents(0, 0, -1, lit.max.z + INDOORS).applyMatrix4(f.parent.matrixWorld)
     }
     const c = cell.current, on = litNow()
     if (c.on === null) { c.on = on; c.t = 1e3 } else if (c.on !== on) { c.on = on; c.t = 0; c.was = BIN_LIT.k }
