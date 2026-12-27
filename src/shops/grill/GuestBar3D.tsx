@@ -195,7 +195,7 @@ import { CHAIR_ON, CHAIR_SIDE, chairBody, chairHop, chairOffYaw, newChairBody, s
 import { BAG_GRIP, BAG_S, TAKE_AT, TAKE_S, alongWay, bagFrom, bagPose, bagReady, bagStep, carriedAt, ease as eased, newBagClock, newBagPose, reaches, takeWay, type BagClock, type BagFrom, type Giver, type Pt } from '@/game/guests/bagGive'
 import { BAG_OVER, TILL_FRAME, bagDone, bagSeat, bagsIn, seatIn } from '@/shops/grill/till/bagOver'
 import { changingOver, COUNTER_WHO, holdChair, managerSat, paceAtTill, payAt as payingAt, PAYING, stepUp, stoolIn, takesPay } from '@/shops/grill/till/paying'
-import { PHONE, phoneFirst, phoneHoldsPay, phoneSeat, phoneStep, phoneStop } from '@/shops/grill/till/phoneState'
+import { PHONE, phoneCalls, phoneFirst, phoneHoldsPay, phoneSeat, phoneStep, phoneStop } from '@/shops/grill/till/phoneState'
 import { spareFirst, spareLeft } from '@/shops/grill/till/spareHands'
 import { platformOf } from '@/data/platforms'
 import { ANSWER_S, hasCome, phoneEnd } from '@/game/guests/phoneOrders'
@@ -8806,7 +8806,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       TILL_STATE.tray = false
     }
     // (item 1403, the owner's 「收銀員還有任務就是接電話外帶及外送平台的訂單。」: what rings on the shop's phone taken by whoever's at the counter, between one
-    // payment or bag and the next (till/phoneState); nobody there, one of the servers or the third cook called round to it, as to someone waiting to pay)
+    // payment or bag and the next (till/phoneState); nobody there, one of the servers or the third cook called round to it, as to someone waiting to pay; item 1965: to a call, an app's
+    // order goes through by itself then)
     {
       const tc = tillCall.current, rung = PHONE.ring
       if (!open || (SHOP.closing && !PHONE.at)) phoneStop()
@@ -8815,7 +8816,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const by = !tc.there ? '' : tc.staff === TILL_BY_PLATER ? plater?.id ?? '' : ownerServes ? 'owner' : servers[tc.staff]?.id ?? ''
         if (phoneStep(tick(dt), !up, by) === 'missed' && rung) onSay?.('chef', LINES[lang].phoneMissed(rung.by === 'app' ? platformOf(rung.id).name : ''))
       }
-      const call = !!PHONE.ring && !phoneSeat()
+      const call = phoneCalls()
       if (call && tc.who < 0) { tc.who = PHONE_CALL; tc.since = clock.current; tc.there = false }
       else if (!call && tc.who === PHONE_CALL) tc.who = -1
       // (item 1936: whoever'd set off to it taken off it on their way (sent home, something else): somebody else goes)

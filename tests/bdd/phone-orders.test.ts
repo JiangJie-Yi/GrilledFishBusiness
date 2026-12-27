@@ -5,7 +5,7 @@ import { PLATFORMS, platformOf } from '@/data/platforms'
 import { PACK_MIN, RIDER_SHARE } from '@/game/guests/takeout'
 import { PACK_BY, takesOrder } from '@/game/guests/lastOrders'
 import {
-  AHEAD_MIN, ANSWER_S, answers, BACK_AT, CALL_ABOUT, CALL_SHARE, dishCount, fetchedAt, hasCome, HELLO_AT, keyedAt, marked, newKeyedNow, newPhoneNow, orderBy, phoneAt, phoneEnd, PHONE_KEEPS, phoneTally, PREP_MIN, readyIn, RIDE, rungIn, RING_S, SENT_S, stateAs, TAKEN_AT,
+  AHEAD_MIN, ANSWER_S, answers, BACK_AT, CALL_ABOUT, CALL_SHARE, dishCount, fetchedAt, hasCome, HELLO_AT, keyedAt, marked, newKeyedNow, newPhoneNow, orderBy, phoneAt, phoneEnd, PHONE_KEEPS, phoneTally, PREP_MIN, readyIn, RIDE, rungIn, RING_S, SELF_S, SENT_S, stateAs, takesItself, TAKEN_AT,
   type PhoneOrder,
 } from '@/game/guests/phoneOrders'
 
@@ -31,6 +31,13 @@ feature('收銀台的接單手機（第 1403 項）', () => {
     but('一響就接不會', () => { expect(answers(ANSWER_S * 0.5, true)).toBe(false) })
     but('正在收錢、遞袋子就先不接', () => { expect(answers(10, false)).toBe(false) })
     and('收完一個客人再接還來得及', () => { expect(RING_S).toBeGreaterThan(ANSWER_S + 12) })
+  })
+  // (item 1965)
+  scenario('櫃台沒人的時候，外送平台的單自己接，不用外場跑一趟；電話還是要有人去接', ({ then, but, and }) => {
+    then('平台的單響了幾秒沒人在，就自動接了', () => { expect(takesItself('app', SELF_S, false)).toBe(true) })
+    but('剛響還來得及自己點', () => { expect(SELF_S).toBeGreaterThan(ANSWER_S); expect(takesItself('app', SELF_S - 0.5, false)).toBe(false) })
+    but('櫃台有人就等他接，手上有事也一樣', () => { expect(takesItself('app', RING_S - 1, true)).toBe(false) })
+    and('電話沒有人聽不行', () => { expect(takesItself('call', RING_S - 1, false)).toBe(false) })
   })
   scenario('外送單：手機平放著，按一下就接了', ({ given, then, and }) => {
     given('從伸手到收手', (w) => { const end = phoneEnd('app'); w.end = end; w.all = many(200, (r) => ({ t: r * end, ...phoneAt('app', r * end, newPhoneNow()) })) })

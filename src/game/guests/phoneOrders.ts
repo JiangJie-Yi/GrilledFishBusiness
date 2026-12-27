@@ -10,6 +10,13 @@ export const orderBy = (r: number): OrderBy => (r < RIDER_SHARE ? 'app' : r < RI
 
 /** how long it rings before whoever it is gives up, and how long before someone sat at the counter takes it (the shop's seconds): a ring or two */
 export const RING_S = 30, ANSWER_S = 1.5
+/**
+ * (item 1965, the owner's 「把每位員工的效益最大化，盡可能不有閒置狀況」 (1902)) an app's order with nobody at the counter (`manned`: anyone there, busy or not): taken by itself once it's rung
+ * SELF_S, as those apps can be set to; a call wants somebody's ear. One of the floor's two was walked round to the till, up onto its chair and back for the one touch on the glass, a
+ * quarter of an hour of the game's each, five times a night, their plates stood waiting
+ */
+export const SELF_S = 4
+export const takesItself = (by: 'call' | 'app', rung: number, manned: boolean) => by === 'app' && !manned && rung >= SELF_S
 /** whether one at the counter goes to it now: it's rung long enough, and they're free */
 export const answers = (rung: number, free: boolean) => free && rung >= ANSWER_S
 

@@ -108,7 +108,7 @@ export const RED_BOOK: BookPart[] = [
       {
         title: { zh: '外送平台的單', ja: '配達アプリの注文', en: 'Orders from the delivery apps' },
         steps: [
-          { who: 'cashier', text: { zh: '外送平台的單響在收銀台的手機上（短短兩聲），螢幕上是平台名與幾道菜；在螢幕上按「接單」：「○○的單，2 道，接了！」', ja: 'アプリの注文はレジのスマホに（短く二回）。画面にアプリ名と品数。「受付」を押して「○○の注文、2 品、受けました！」', en: 'An app\'s order rings on the till\'s phone (two short beeps), the app and the dishes on its screen; "Accept" pressed: "An order from ..., 2 dishes, got it!"' } },
+          { who: 'cashier', text: { zh: '外送平台的單響在收銀台的手機上（短短兩聲），螢幕上是平台名與幾道菜；在螢幕上按「接單」：「○○的單，2 道，接了！」收銀台沒人時，響幾秒就自動接單，外場不用過去。', ja: 'アプリの注文はレジのスマホに（短く二回）。画面にアプリ名と品数。「受付」を押して「○○の注文、2 品、受けました！」。レジに誰もいなければ数秒で自動受付、ホールは行かなくてよい。', en: 'An app\'s order rings on the till\'s phone (two short beeps), the app and the dishes on its screen; "Accept" pressed: "An order from ..., 2 dishes, got it!" With nobody at the till it accepts itself after a few seconds; no one of the floor has to go.' } },
           { who: 'kitchen', text: { zh: '按下接單，單從廚房的出單機印出來，廚房應一聲「外送單收到！」；包好就從單架取下。', ja: '受付を押すと厨房のプリンターから伝票が出て、厨房が「デリバリー入りまーす！」。包み終えたらレールから外す。', en: 'Accepted, its ticket prints in the kitchen: "Delivery, heard!". Taken down once it\'s packed.' } },
           { who: 'kitchen', text: { zh: '接了就做；告訴平台幾點好：看最久的那串、包裝、備料與爐前排了幾串，最少 10 分。', ja: '受けたらすぐ調理。仕上がり時間は一番長い串、包装、仕込み、炉前の串の数で決める（最短 10 分）。', en: 'Cooked as soon as it\'s taken; the time given to the app counts the longest skewer, packing, prep and the queue at the fire, 10 minutes at least.' } },
           { who: 'server', text: { zh: '做好的紙袋放到外帶檯；外送員還沒到時就在那裡等。', ja: 'できた袋は持ち帰り台へ。配達員が来るまでそこで待つ。', en: 'The bag goes to the takeaway stand and waits there for the rider.' } },
