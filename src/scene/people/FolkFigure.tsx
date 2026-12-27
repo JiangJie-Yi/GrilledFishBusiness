@@ -2625,7 +2625,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     const turn = (lookMs >= 0 ? round : !walking && talk && !eating ? talk * (saying || hearing ? 0.55 : 0.35) : 0) + mx.turn + DASH_TURN * dashFar.current.want
     // (item 1929: shaking the rain off, twisted to and fro, on top of whichever way they're turned)
     b.rotation.y -= shook.current + twisted.current
-    b.rotation.y += (turn - b.rotation.y) * follow(dt, lookMs >= 0 ? 3 : 4)
+    b.rotation.y += (turn - b.rotation.y) * (acting ? 1 : follow(dt, lookMs >= 0 ? 3 : 4))
     shook.current = SHAKE_TURN * (wetNow?.twist ?? 0) + STRIDE_TURN * walk * Math.sin(ph)
     // (item 1953: paying, their right shoulder forward after their hand as it goes out to the tray)
     twisted.current = reachEasy?.() ? PAY_TWIST * Math.min(1, reachOut?.() ?? 0) : 0
@@ -3346,8 +3346,9 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
       const kL = Math.max(swapK, feL, dashNow?.held ? 1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.12, 0.25) : 0, grip * (1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.03, 0.06)),
         // (item 1951: and on their phone's glass, the finger where the ring is; the other hand with it)
         pb ? 1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.05, 0.14) : 0,
-        follow(dt, tillHand ? 30 : wp ? 26 : eating || sipping || chopMove ? 24 : rb && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
-      const kR = Math.max(swapK, feR, riceGrip, bothK * (1 - THREE.MathUtils.smoothstep(Rh.position.distanceTo(rp), 0.12, 0.25)), pb ? 1 - THREE.MathUtils.smoothstep(Rh.position.distanceTo(rp), 0.05, 0.14) : 0, follow(dt, souping ? 24 : rb && (rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || wp || onPull ? 28 : gearOn ? 16 : 10))
+        // (item 2026: on the motion editor's stage just where the motion has them: the stand's clock stands still there (item 1963), and their hands stayed at whatever they'd been at as it was opened)
+        acting ? 1 : follow(dt, tillHand ? 30 : wp ? 26 : eating || sipping || chopMove ? 24 : rb && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
+      const kR = Math.max(swapK, feR, riceGrip, bothK * (1 - THREE.MathUtils.smoothstep(Rh.position.distanceTo(rp), 0.12, 0.25)), pb ? 1 - THREE.MathUtils.smoothstep(Rh.position.distanceTo(rp), 0.05, 0.14) : 0, acting ? 1 : follow(dt, souping ? 24 : rb && (rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || wp || onPull ? 28 : gearOn ? 16 : 10))
       // (item 676, the owner's 「客人會穿越」: the hand on a side that's up against something as they walk by it drawn in to their side, as one does
       // squeezing past (whoever moves them says which, on their group: tuckL / tuckR); coming in by the cats' stand at the door, the passage
       // narrower than their arms, their hands went 13 to 19 cm into it)
