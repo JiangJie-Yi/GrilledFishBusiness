@@ -17,6 +17,8 @@ export const VAN_NOW = keep(import.meta.hot, 'VAN_NOW', {
   boxes: 0,
   /** the last box is down and he hasn't had it signed for yet: whoever's in for it says so after him (GuestBar3D) */
   toSign: false,
+  /** (item 1999) he's putting it down by the front door just now, to be signed for in a moment */
+  bringing: false,
 })
 /** (item 1999) the driver's board held out to be signed: whose order's, who's asked, whether they're there; how far through it is (s; -1: not begun) and whether it's done; since when they've
  * been asked (ms); where the pen's tip is as they sign (the world's), and how far their hand has come to it (0..1) */
