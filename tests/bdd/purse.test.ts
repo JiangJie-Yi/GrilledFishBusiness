@@ -6,7 +6,7 @@ import { yen } from '@/data/osaka'
 import { besidesWay, findItem, HOUSE_DISHES, MENU_MIN, partName, recipeKey, signature, type Entry, type Seasoning } from '@/data/recipes'
 import { TREAT_ORDER, TREAT_SEEN, TREAT_SERVED } from '@/data/treatLines'
 import { dishCap, FLOW_KINDS, wantOf } from '@/game/guests/flow'
-import { nameFor, isTreat, LOOK_PLACES, OCCASION_OF, occasionOf, SEEN_SAYS, SERVED_SAYS, TREAT_IDS, treatIn, treatPull, TREATS_MOST, treatsOf, whoLooks, whoSpeaks, type Occasion } from '@/game/guests/purse'
+import { nameFor, isTreat, LOOK_WITHIN, OCCASION_OF, occasionOf, SEEN_SAYS, SERVED_SAYS, TREAT_IDS, treatIn, treatPull, TREATS_MOST, treatsOf, whoLooks, whoSpeaks, type Occasion } from '@/game/guests/purse'
 import { likes, worthTo } from '@/game/guests/tastes'
 import { entryPull, mainPull, pickOrders, takesAt } from '@/game/kitchen/orderPick'
 import { sideAllowed } from '@/game/kitchen/station'
@@ -14,6 +14,7 @@ import { trialIdeas } from '@/game/kitchen/research'
 import { platterHolds } from '@/game/service/plateSize'
 import { mixFirst, standardsFirst } from '@/game/kitchen/menuMix'
 import { costOf, DEAR_HAND, dearGood, fairPrice, menuPrice, partCost } from '@/game/money/economy'
+import { GRILL_SEATS } from '@/shops/grill/bar'
 import { treatServed } from '@/shops/grill/guestbar/treatServed'
 import { sayingNow, sayOver } from '@/ui/kit/speechStore'
 import { ageFresh, INEDIBLE } from '@/game/stock/freshness'
@@ -167,15 +168,24 @@ feature('伊勢龍蝦、喜知次是誰點的（第 2024 項）', () => {
   }, 60000)
 
   scenario('上桌時旁邊的人轉頭看', ({ then, and }) => {
-    then('左右三個位子以內的，最近的先看，也是他開口', () => {
-      const near = [{ id: 1, seat: 0 }, { id: 2, seat: 3 }, { id: 3, seat: 4 }, { id: 4, seat: 6 }, { id: 5, seat: 9 }, { id: 6, seat: -1 }]
-      const l = whoLooks(4, 3, near)
-      expect(l.map((x) => x.id)).toEqual([2, 4])
+    const stools = GRILL_SEATS.map((s, seat) => ({ id: seat, x: s.stool.x, z: s.stool.z })), round = (seat: number) => whoLooks(stools[seat], seat, stools)
+    then('左右三個位子以內的，最近的先看', () => {
+      const l = round(2)
+      expect(l.map((x) => x.id).slice(0, 2).sort()).toEqual([1, 3])
       expect(l[0].after).toBeLessThan(l[1].after)
-      expect(LOOK_PLACES).toBe(3)
+      expect(l.length).toBeGreaterThanOrEqual(4)
+      const gap = Math.hypot(stools[1].x - stools[0].x, stools[1].z - stools[0].z)
+      expect(LOOK_WITHIN / gap).toBeGreaterThan(3)
+      expect(LOOK_WITHIN / gap).toBeLessThan(4)
+    })
+    and('照椅子的位置算，不照號碼：5 號與 6 號隔著廚房，10 號與 1 號在轉角是鄰座', () => {
+      expect(round(4).map((x) => x.id)).not.toContain(5)
+      expect(round(5).map((x) => x.id)).not.toContain(4)
+      expect(round(9).map((x) => x.id)).toContain(0)
+      expect(round(0).map((x) => x.id)).toContain(9)
     })
     and('點的人先說，旁邊的人都轉過頭了才有一個開口；正在講別的話的不搶著說', () => {
-      const l = whoLooks(4, 0, Array.from({ length: 11 }, (_, seat) => ({ id: seat + 1, seat })))
+      const l = GRILL_SEATS.map((_, seat) => round(seat)).sort((a, b) => b.length - a.length)[0]
       expect(SERVED_SAYS).toBeLessThan(l[0].after + 100)
       expect(SEEN_SAYS).toBeGreaterThan(l.at(-1)!.after)
       expect(whoSpeaks([2, 4, 6], (id) => id === 2)).toBe(4)
@@ -191,16 +201,16 @@ feature('伊勢龍蝦、喜知次是誰點的（第 2024 項）', () => {
   })
   // (seen in the shop: neither line ever was. The one it's for had begun their last dish, so counted as done with it and not asked; and the neighbour's was put away for the staff's six)
   scenario('這兩句話真的看得到', ({ given, when, then, and }) => {
-    given('一位客人的喜知次端到面前，左右坐了兩位，最近的那位正在講別的事', (w) => {
+    given('一位客人的喜知次端到面前，同一邊坐了兩位，隔壁那位正在講別的事', (w) => {
       vi.useFakeTimers()
       vi.stubGlobal('window', globalThis)
       w.up = []
       sayOver(702, { key: 1, text: '今天好熱', ms: 9000 })
     })
     when('放下來', async (w) => {
-      const here = new Set([701, 702, 703])
-      treatServed({ dish: 'Kinki', name: '喜知次', guest: 701, seat: 4, at: { x: 0, y: 1, z: 0 }, near: [{ id: 701, seat: 4 }, { id: 702, seat: 5 }, { id: 703, seat: 2 }], lang: 'zh', here: (id) => here.has(id) })
-      for (const ms of [SERVED_SAYS + 50, SEEN_SAYS]) { await vi.advanceTimersByTimeAsync(ms); w.up = [701, 703].flatMap((id) => { const s = sayingNow(id); return s ? [{ id, text: s.text, rare: !!s.rare }] : [] }) }
+      const here = new Set([701, 702, 703, 704, 705])
+      treatServed({ dish: 'Kinki', name: '喜知次', guest: 701, seat: 4, at: { x: 0, y: 1, z: 0 }, near: [{ id: 701, seat: 4 }, { id: 702, seat: 3 }, { id: 703, seat: 2 }, { id: 704, seat: 5 }, { id: 705, seat: -1 }], lang: 'zh', here: (id) => here.has(id) })
+      for (const ms of [SERVED_SAYS + 50, SEEN_SAYS]) { await vi.advanceTimersByTimeAsync(ms); w.up = [701, 703, 704, 705].flatMap((id) => { const s = sayingNow(id); return s ? [{ id, text: s.text, rare: !!s.rare }] : [] }) }
     })
     then('點的人與另一位各說一句，後者說得出是哪一道', (w) => {
       expect(w.up.map((x: { id: number }) => x.id)).toEqual([701, 703])

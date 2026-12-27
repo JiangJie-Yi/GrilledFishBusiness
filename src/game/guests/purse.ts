@@ -45,12 +45,15 @@ export function occasionOf(id: number, day: number, stars: number | null): Occas
 export const treatPull = (o: { id: number; day: number; stars: number | null; seated: boolean; treated: boolean; had: number }) =>
   (o.seated && !o.treated && o.had < TREATS_MOST && occasionOf(o.id, o.day, o.stars) ? TREAT_PULL : 0)
 
-/** as one's set down, those sat within so many places of it look round at it, and how long for (ms) */
-export const LOOK_PLACES = 3, LOOK_FOR = 2600
-/** who looks round, the nearest first, each a little after the one before them */
-export const whoLooks = (seat: number, guest: number, near: readonly { id: number; seat: number }[]) =>
-  near.filter((g) => g.id !== guest && g.seat >= 0 && Math.abs(g.seat - seat) <= LOOK_PLACES)
-    .sort((a, b) => Math.abs(a.seat - seat) - Math.abs(b.seat - seat) || a.id - b.id)
+/** as one's set down, those sat this near whoever it's for look round at it (three stools along, 0.72 each, in the room's units), and how long for (ms) */
+export const LOOK_WITHIN = 2.2, LOOK_FOR = 2600
+/**
+ * Who looks round, the nearest first, each a little after the one before them. By where their stools are, not by the seats' numbers: the fifth and the sixth are across the kitchen from each other, the tenth and the
+ * first side by side round the corner
+ */
+export const whoLooks = (at: { x: number; z: number }, guest: number, near: readonly { id: number; x: number; z: number }[]) =>
+  near.filter((g) => g.id !== guest).map((g) => ({ id: g.id, d: Math.hypot(g.x - at.x, g.z - at.z) })).filter((g) => g.d <= LOOK_WITHIN)
+    .sort((a, b) => a.d - b.d || a.id - b.id)
     .map((g, i) => ({ id: g.id, after: 250 + 180 * i }))
 
 /** as it's set down (ms after): the one it's for has their word first, before the first mouthful (what they think of it comes three seconds after that); then, once they've all looked round, somebody by them */

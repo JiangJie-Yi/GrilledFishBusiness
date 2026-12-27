@@ -7,6 +7,7 @@ import { LOOK_FOR, SEEN_SAYS, SERVED_SAYS, whoLooks, whoSpeaks } from '@/game/gu
 import { fill } from '@/game/guests/talkPick'
 import { GAZE } from '@/game/world/shopState'
 import { guestBreath, guestPace, holdFor } from '@/game/world/speechPace'
+import { GRILL_SEATS } from '@/shops/grill/bar'
 import { sayNow } from '@/shops/grill/staff/talkNow'
 import { sayingNow, sayOver, unsayOver } from '@/ui/kit/speechStore'
 
@@ -23,9 +24,10 @@ function say(id: number, text: string) {
   window.setTimeout(() => unsayOver(id, k), ms)
 }
 
-/** `at`: where it's set down (the world's); `name`: what it's called; `near`: all sat at the bar just now; `here`: whether a customer's still sat at their meal */
+/** `at`: where it's set down (the world's); `name`: what it's called; `near`: all the customers just now, by their seats (none, under 0); `here`: whether one's still sat at their meal */
 export function treatServed(o: { dish: string; name: string; guest: number; seat: number; at: { x: number; y: number; z: number }; near: readonly { id: number; seat: number }[]; lang: Lang; here: (id: number) => boolean }) {
-  const looks = whoLooks(o.seat, o.guest, o.near).filter((l) => o.here(l.id)), { x, y, z } = o.at, said: [number, string][] = []
+  const place = (id: number, seat: number) => { const s = GRILL_SEATS[seat]?.stool; return s ? [{ id, x: s.x, z: s.z }] : [] }, [mine] = place(o.guest, o.seat)
+  const looks = mine ? whoLooks(mine, o.guest, o.near.flatMap((g) => place(g.id, g.seat))).filter((l) => o.here(l.id)) : [], { x, y, z } = o.at, said: [number, string][] = []
   if (import.meta.env?.DEV) { TREAT_SEEN_BY.push({ dish: o.dish, guest: o.guest, by: looks.map((l) => l.id), at: performance.now(), said }); if (TREAT_SEEN_BY.length > 20) TREAT_SEEN_BY.shift() }
   const tell = (id: number, text: string) => { said.push([id, text]); say(id, text) }
   for (const l of looks) window.setTimeout(() => { if (o.here(l.id)) GAZE.set(l.id, { x, y, z, until: performance.now() + LOOK_FOR }) }, l.after)
