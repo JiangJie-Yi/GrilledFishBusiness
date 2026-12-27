@@ -51,9 +51,9 @@ const REMARK: Record<Remark, [string, string, string][]> = {
   // (item 2027: in while Ebisu's blessing was on the shop: how good it was to be there)
   lively: [
     ['氣氛很好，坐著就開心', 'いい雰囲気で、いるだけで楽しい', 'Such a good mood in there, a joy just to sit'],
-    ['大家有說有笑，吃得好開心', 'みんな笑顔で、楽しく食べられた', 'Everyone laughing and chatting. A lovely time'],
+    ['店裡的人都笑咪咪的，吃得好開心', 'お店の人もみんな笑顔で、楽しく食べられた', 'Smiles all round from the staff. A lovely time'],
     ['整間店暖洋洋的，捨不得走', '店じゅうが温かくて、帰りたくなかった', 'The whole place felt warm. Didn’t want to leave'],
-    ['熱熱鬧鬧的，東西也特別好吃', 'にぎやかで、料理もいつもよりうまい', 'So lively that even the food tasted better'],
+    ['心情一好，東西也特別好吃', '気分がいいと、料理もいつもよりうまい', 'In a mood like that, even the food tastes better'],
     ['氣氛和味道都沒話說', '雰囲気も味も言うことなし', 'Atmosphere and food, nothing to fault'],
   ],
   curt: [
