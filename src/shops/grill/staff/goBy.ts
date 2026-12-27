@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { DOOR_IN, EACH, easeOff, newPassing, PASS, passStep, straightOn, type Passing } from '@/game/staff/passBy'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { BOSS_BED, FIGURES, FIRE_SHIFT, GRILL_COUNTERS, ROAST_OFFSET, GRILL_SCALE, inGenkan, toGrillScene } from '@/shops/grill/bar'
-import { SCOOTER } from '@/shops/grill/guestbar/scooterNow'
+import { goneRound } from '@/shops/grill/guestbar/scooterNow'
 import type { OnWay } from '@/shops/grill/guestbar/walking'
 
 /** a way as it lies in the world: each of its points (and as plain x, z) and how far along it is (the way's own measure); its measure in metres; its
@@ -58,6 +58,8 @@ function note(_role: unknown, o: THREE.Object3D) {
   // where the stock keeper had stopped for them, was taken to be going straight on by, and walked through, 0.08 off (the bar's))
   if (!alongTheirs(o, g)) straightOn(g.x, g.z, g.vx, g.vz, ABOUT.list)
 }
+/** ... and something stood there, or as good as */
+const thereToo = (x: number, z: number) => straightOn(x, z, 0, 0, ABOUT.list)
 /** one of those about seen on along the way they're on (walking's onWay, this frame's or the last's) at the pace they're going; whether they're on one */
 function alongTheirs(o: THREE.Object3D, g: Going) {
   const w = o.userData.onWay as OnWay | undefined, v = Math.hypot(g.vx, g.vz)
@@ -92,8 +94,8 @@ function aboutNow(skip: (id: string) => boolean) {
   if (t !== ABOUT.stamp) {
     ABOUT.stamp = t; ABOUT.f++; ABOUT.skip = skip; ABOUT.list.length = 0
     FIGURES.forEach(note)
-    // (item 2032: and the owner's scooter on its stand outside, gone round as someone stood there is)
-    for (let i = 0; i + 1 < SCOOTER.by.length; i += 2) straightOn(SCOOTER.by[i], SCOOTER.by[i + 1], 0, 0, ABOUT.list)
+    // (item 2032: and the owner's scooter outside, on its stand or with him, gone round as someone stood there is)
+    goneRound(thereToo)
     if ((ABOUT.f & 127) === 0) for (const [o, g] of GOING) if (g.f < ABOUT.f - 120) GOING.delete(o)
   }
   return ABOUT.list

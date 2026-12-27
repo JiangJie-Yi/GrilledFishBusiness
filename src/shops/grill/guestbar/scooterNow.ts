@@ -1,6 +1,6 @@
 // (item 2032) The owner's scooter for those outside its own component (guestbar/scooter): what a click on it does and what it says of itself (the market's, that sets both), whether it's on its
 // stand or he has it out, and the places along it that those walking by outside, and the cats, go round. No React.
-import type { Object3D } from 'three'
+import { Vector3, type Object3D } from 'three'
 import type { Lang } from '@/data/i18n'
 import type { Rect } from '@/game/world/groundLayout'
 import { keep } from '@/game/system/hotKeep'
@@ -36,8 +36,15 @@ const ALONG = 0.3, OUT = 0.33
 export function besideIt(p: Readonly<Pose>, put: (x: number, z: number) => void) {
   for (let a = STOOD.along[0] + 0.11; a < STOOD.along[1]; a += ALONG) put(...onBike(p, a, OUT))
 }
+const ON_IT = [-0.1, 0.25, 0.6] as const, V = new Vector3()
 /** places on it as people stood there, for the cats, as he has it out: they get out of its way as they do of anyone's (`put`: x, z of the floor's). On its stand it's a thing like any other */
 export function alongScooter(put: (x: number, z: number) => void) {
   const p = SCOOTER.at
-  if (p) for (const a of [-0.1, 0.25, 0.6]) put(...onBike(p, a, 0))
+  if (p) for (const a of ON_IT) put(...onBike(p, a, 0))
+}
+/** ... and for those walking by outside (the world's x, z): a supplier's driver with his boxes, one of the staff on their way in: along its street side as it stands, or wherever he has it just now */
+export function goneRound(put: (x: number, z: number) => void) {
+  const p = SCOOTER.at, floor = SCOOTER.own?.floor
+  if (p && floor) for (const a of ON_IT) { const [x, z] = onBike(p, a, 0); floor.localToWorld(V.set(x, 0, z)); put(V.x, V.z) }
+  else for (let i = 0; i + 1 < SCOOTER.by.length; i += 2) put(SCOOTER.by[i], SCOOTER.by[i + 1])
 }
