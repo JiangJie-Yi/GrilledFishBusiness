@@ -332,6 +332,56 @@ def band(H, edge, half, out):
     H._mesh('BossTenuguiBand', bm, 'band')
 
 
+def peak(H, edge):
+    """(item 1977) a peaked cap's: its peak out from the band before his brow, a curved board of cloth bent down at its sides, and the cream patch
+    on the dome's front over it"""
+    cols, half = 8, 64
+    bm = bmesh.new()
+    L = bm.loops.layers.uv.new()
+    top, foot = [], []
+    for i in range(cols + 1):
+        b = -half + 2 * half * i / cols
+        k = math.cos(math.radians(b * 90 / half * 0.96))                  # (1 in the middle, 0 at its ends)
+        y = edge(b) - 0.012
+        r0 = H.ball(y, 0.028)
+        rows = []
+        for j, t in enumerate((0.0, 0.55, 1.0)):
+            r = r0 + 0.112 * t * (0.12 + 0.88 * k ** 0.6)
+            q = H.at(b * (1 - 0.13 * t), y - 0.010 * t * k - 0.030 * t * (1 - k) + 0.008 * math.sin(math.pi * t), r)
+            rows.append(q)
+        top.append([H._v(bm, q) for q in rows])
+        foot.append([H._v(bm, q + Vector((0, -0.011, 0))) for q in rows])
+    def put(vs, u, v):
+        f = bm.faces.new(vs)
+        for lp in f.loops:
+            lp[L].uv = (u, v)
+    for i in range(cols):
+        for j in range(2):
+            put((top[i][j], top[i + 1][j], top[i + 1][j + 1], top[i][j + 1]), 0.52, 0.5)
+            put((foot[i][j], foot[i][j + 1], foot[i + 1][j + 1], foot[i + 1][j]), 0.52, 0.5)
+        put((top[i][2], top[i + 1][2], foot[i + 1][2], foot[i][2]), 0.52, 0.5)
+        put((top[i][0], foot[i][0], foot[i + 1][0], top[i + 1][0]), 0.52, 0.5)
+    for i in (0, cols):
+        for j in range(2):
+            put((top[i][j], top[i][j + 1], foot[i][j + 1], foot[i][j]), 0.52, 0.5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    H._mesh('BossCapPeak', bm, 'cap', crisp=0.9)
+    # (the patch: a rounded panel lying 3 mm off the dome's front)
+    bm = bmesh.new()
+    L = bm.loops.layers.uv.new()
+    ring = []
+    for i in range(12):
+        t = 2 * math.pi * i / 12
+        x, y = 0.062 * math.copysign(abs(math.cos(t)) ** 0.7, math.cos(t)), 0.196 + 0.036 * math.copysign(abs(math.sin(t)) ** 0.7, math.sin(t))
+        z = math.sqrt(max(0.0, (H.R + 0.028) ** 2 - x * x - y * y))
+        ring.append(H._v(bm, Vector((x, y, z))))
+    for f in ladder_fill(bm, ring):
+        for lp in f.loops:
+            lp[L].uv = (0.5, 0.5)
+    _outward(H, bm)
+    H._mesh('BossCapPatch', bm, 'band')
+
+
 def knot(H, edge, out, hair, ring_ball, ribbon):
     """what the cloth's tied with behind: a knot on its band (`edge`, `out` off the head) and its two ends straight down from under it, a little
     apart, lying on the hair (`hair`: how far from the axis that is, at a height)"""
@@ -489,6 +539,11 @@ def dress(kind, C, R, P, fin, mats, ring_ball=None, ribbon=None):
         band(H, edge, 0.024, 0.035)
         if ribbon:
             knot(H, edge, 0.035, behind, ring_ball, ribbon)
+    elif kind == 'courier':
+        # (item 1977: a peaked cap: the dome, a narrow band round its edge, the peak before it)
+        cap(H, edge_cap)
+        band(H, edge_cap, 0.013, 0.030)
+        peak(H, edge_cap)
     elif kind in ('server', 'stock', 'stockF'):
         band(H, edge_band, 0.024, 0.037)
         if ribbon:
@@ -509,6 +564,6 @@ def dress(kind, C, R, P, fin, mats, ring_ball=None, ribbon=None):
     if kind == 'server':
         ahoge(H, bm)
     H._mesh('BossHairLocks', bm, 'hair')
-    if kind != 'chef':
+    if kind not in ('chef', 'courier'):
         crown(H, PART_M, edge_m, 0.018, 0.004)
 

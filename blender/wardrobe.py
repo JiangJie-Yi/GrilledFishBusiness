@@ -59,7 +59,8 @@ def _crew(crew_, img, g):
     over_y = 0.43 + DY - 0.19 * (0.1 - bx) / 0.24
     under, under_t = seg_f((-0.1, 0.43 + DY), (0.0, 0.32 + DY))
     under = np.where(Y > over_y, under, 9.0)
-    for d, t, hw in ((over, over_t, 0.0275), (under, under_t, 0.025)):
+    # (item 1977: `zip`: a jacket zipped up the front, no bands crossed on it)
+    for d, t, hw in ((over, over_t, 0.0275), (under, under_t, 0.025)) if not g.get("zip") else ():
         d = np.where(front, d, 9.0)
         T.stitch(img, np.abs(d - (hw - 0.0045)), t, px, th if not kimono else _thread_for(coat, 0.2), every=0.006)
         dh += 0.5 * np.exp(-((d - hw + 0.0015) / 0.003) ** 2) * front

@@ -28,6 +28,9 @@ names, so the game moves them as it moves him), no moustache, pencil or gold pin
 - manager: the manager (掌櫃, 番頭, item 1549): a merchant's striped kimono (唐桟: pale tan and indigo lines in pairs down a dark brown) to the
   ankles, a black collar over a pale under-collar, a narrow dark kaku-obi, the navy 前掛け with 日式烤魚 on it, no band (the hair over the crown)
 - managerF: the same for a woman, her hair in a bun high at the back with the comb, her obi a little wider, in mustard
+- courier: whoever brings a supplier's boxes (item 1977): a work jacket, its shoulders a shade deeper over a white piping, trousers darker still, a
+  peaked cap with a cream patch on its front, a white towel round his neck and white cotton gloves; his cloth and his cap painted in greys, for the
+  game to colour as his firm's van is (its pieces' names: BossBody, BossArm*, BossTenugui, BossTenuguiBand, BossCapPeak)
 Their hair, lock by lock as their portraits have it, and what's tied round it are crewhair.py's (item 1924); his own is here.
 Hair and skin are painted light (CrewHair, CrewSkin) for the game to tint per person; the glasses are kept for it to show or hide.
 """
@@ -50,12 +53,12 @@ PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(_
 PREVIEW = argv[1] if len(argv) > 1 else None
 CREW = os.environ.get("CREW")
 WEAR = {None: "boss", "chef": "cap", "chefF": "cap", "server": "band", "serverF": "bun", "stock": "band", "stockF": "band", "yukata": "hair", "yukataF": "bun",
-        "manager": "hair", "managerF": "bun"}[CREW]
+        "manager": "hair", "managerF": "bun", "courier": "cap"}[CREW]
 FEMALE = CREW in ("chefF", "serverF", "stockF", "yukataF", "managerF")
 # (whose clothes: a woman stock keeper's his (item 1924: both sexes were one figure, a man's))
 WEARS = "stock" if CREW == "stockF" else CREW
 CAPPED = WEAR in ("boss", "cap")
-NOAPRON = WEARS in ("serverF", "stock", "yukata", "yukataF")
+NOAPRON = WEARS in ("serverF", "stock", "yukata", "yukataF", "courier")
 YUKATA = CREW in ("yukata", "yukataF")
 # (item 1549: the manager's kimono, to his ankles as a yukata is, the trousers its cloth, no hem at the waist; his apron over it)
 MANAGER = CREW in ("manager", "managerF")
@@ -195,7 +198,7 @@ _tgCap = _tg.copy()
 M["tenugui"] = pbr("BossTenugui", (1, 1, 1), tex=image("boss_tenugui", _tg.astype(np.float32)), rough=0.8)
 # (the kappōgi's cotton: white with its weave, a faint shade down the folds)
 COAT = {"server": (0.2, 0.25, 0.4), "serverF": (0.42, 0.14, 0.24), "stock": (0.42, 0.44, 0.3), "yukata": (0.17, 0.23, 0.35), "yukataF": (0.17, 0.23, 0.35),
-        "manager": (0.3, 0.22, 0.17), "managerF": (0.3, 0.22, 0.17)}.get(WEARS, (0.96, 0.94, 0.9))
+        "manager": (0.3, 0.22, 0.17), "managerF": (0.3, 0.22, 0.17), "courier": (0.86, 0.86, 0.86)}.get(WEARS, (0.96, 0.94, 0.9))
 _ct = _weave(COAT, 0.06)
 # (item 793, the owner's 「這些花紋可以加入到員工或是客人的衣服上」 with his sheet of the Edo patterns: the kimono 七宝 (cream rings a quarter
 # over each other, a four-petalled flower in each, on the plum: it had little pink sakura), the samue the striped blocks (pale lines in their
@@ -278,13 +281,17 @@ if CREW:
     # (the cap's tenugui white, a band's white; the collar a shade of the coat, the kimono's white)
     _tg = _weave((0.95, 0.94, 0.9), 0.06)
     _tgCap = _tg.copy()
+    if CREW == "courier":
+        # (item 1977: his cap's six panels sewn, a darker line down each seam; grey, for the game's colour)
+        _cs = np.abs(np.mod((np.arange(256) + 0.5) / 256 * 6, 1.0) - 0.5) / 6 * 256
+        _tgCap = _weave((0.9, 0.9, 0.9), 0.05) * (1 - 0.32 * np.clip(1.6 - _cs, 0, 1))[None, :, None]
     M["tenugui"] = pbr("BossTenugui", (1, 1, 1), tex=image(f"{CREW}_tenugui", _tg.astype(np.float32)), rough=0.8)
     M["collar"] = pbr("BossCollar", lin({"serverF": "#f4efe2", "server": "#2a3350", "stock": "#5a5c40", "yukata": "#e6e1d2", "yukataF": "#e6e1d2", "manager": "#231d19",
-                                         "managerF": "#231d19"}.get(WEARS, "#d8cfbd")), rough=0.7)
+                                         "managerF": "#231d19", "courier": "#8d8d8d"}.get(WEARS, "#d8cfbd")), rough=0.7)
     M["skin"] = pbr("CrewSkin", lin("#f0d8c4"), rough=0.6)
 # (indigo cloth for the trousers and a deeper navy for the apron, both dyed a touch unevenly)
 PANTS = {"server": (0.17, 0.21, 0.35), "serverF": (0.36, 0.11, 0.2), "stock": (0.2, 0.2, 0.18), "yukata": (0.17, 0.23, 0.35), "yukataF": (0.17, 0.23, 0.35),
-         "manager": (0.3, 0.22, 0.17), "managerF": (0.3, 0.22, 0.17)}.get(WEARS, (0.2, 0.25, 0.4))
+         "manager": (0.3, 0.22, 0.17), "managerF": (0.3, 0.22, 0.17), "courier": (0.4, 0.4, 0.42)}.get(WEARS, (0.2, 0.25, 0.4))
 APRON = {"server": (0.16, 0.1, 0.07)}.get(CREW, (0.12, 0.16, 0.28))
 _pt = _weave(PANTS, 0.1)
 if KIMONO:
@@ -1090,7 +1097,7 @@ if CREW:
     for o in [x for x in parts[_before_bits:] if x.name.startswith(("BossPin", "BossPencil")) or (WEARS not in ("chef", "chefF", "stock") and x.name.startswith("BossTowel"))]:
         parts.remove(o); bpy.data.objects.remove(o)
 
-if WEARS in ("stock", "yukata", "yukataF"):
+if WEARS in ("stock", "yukata", "yukataF", "courier"):
     # (a towel round the neck, its two ends down his front)
     M["towel"] = pbr("BossTowel", lin("#f4f1e8"), rough=0.8)
     NY = 0.575
@@ -1116,14 +1123,15 @@ for sd, at in HAND_AT.items():
         v.co += Vector(P(0, 0, cz))
     h.location = P(*at)
     h.rotation_euler = (0, -sd * 0.25, 0)
-    if WEARS == "stock" and "glove" not in M:
+    GLOVED = WEARS in ("stock", "courier")
+    if GLOVED and "glove" not in M:
         M["glove"] = pbr("CrewGlove", lin("#e6e1d2"), rough=0.9)
-    hn = fin(h, f"BossHand{'L' if sd < 0 else 'R'}Mitt", M["glove"] if WEARS == "stock" else M["skin"])
+    hn = fin(h, f"BossHand{'L' if sd < 0 else 'R'}Mitt", M["glove"] if GLOVED else M["skin"])
     # (the thumb: a short rounded stub out from the side of the palm, toward the front)
     ring_ball(radius=1, segs=4, rings=3, location=P(*(at + Vector((-sd * 0.036, 0.014, 0.024)))))
     th = active(); th.scale = (0.019, 0.019, 0.03)
     th.rotation_euler = (0.5, 0, -sd * 0.6)
-    th = fin(th, f"BossHand{'L' if sd < 0 else 'R'}Thumb", M["glove"] if WEARS == "stock" else M["skin"])
+    th = fin(th, f"BossHand{'L' if sd < 0 else 'R'}Thumb", M["glove"] if GLOVED else M["skin"])
     e = bpy.data.objects.new(f"BossHand{'L' if sd < 0 else 'R'}", None)
     bpy.context.collection.objects.link(e)
     bpy.context.view_layer.update()
@@ -1274,11 +1282,13 @@ _cc = tuple(float(c) ** (1 / 2.2) for c in _cc)
 # shoulder, +x, down to his right, as a kappōgi's, a samue's, a kimono's and a yukata's is; item 1412: it was drawn the other way round, 左前, how
 # the dead are dressed. game/staff/bossOutfit.ts paints his nightwear's on the same lines)
 # (item 1549: the manager's under-collar a pale grey, his black collar over it)
-_body = _band(_body, np.minimum(_seg(_bx, _by_, (-0.08, 0.44 + DY), (0.0, 0.385 + DY)), _seg(_bx, _by_, (0.0, 0.385 + DY), (0.08, 0.44 + DY))), 0.03,
-              (0.81, 0.78, 0.72) if MANAGER else PANTS)
-_over_y = 0.43 + DY - 0.19 * (0.1 - _bx) / 0.24
-_body = _band(_body, np.where(_by_ > _over_y, _seg(_bx, _by_, (-0.1, 0.43 + DY), (0.0, 0.32 + DY)), 9.0), 0.05, _cc)
-_body = _band(_body, _seg(_bx, _by_, (0.1, 0.43 + DY), (-0.14, 0.24 + DY)), 0.055, _cc)
+# (item 1977: a courier's jacket zipped up the front instead, no collar crossed over)
+if CREW != "courier":
+    _body = _band(_body, np.minimum(_seg(_bx, _by_, (-0.08, 0.44 + DY), (0.0, 0.385 + DY)), _seg(_bx, _by_, (0.0, 0.385 + DY), (0.08, 0.44 + DY))), 0.03,
+                  (0.81, 0.78, 0.72) if MANAGER else PANTS)
+    _over_y = 0.43 + DY - 0.19 * (0.1 - _bx) / 0.24
+    _body = _band(_body, np.where(_by_ > _over_y, _seg(_bx, _by_, (-0.1, 0.43 + DY), (0.0, 0.32 + DY)), 9.0), 0.05, _cc)
+    _body = _band(_body, _seg(_bx, _by_, (0.1, 0.43 + DY), (-0.14, 0.24 + DY)), 0.055, _cc)
 if MANAGER:
     # (item 1549: the manager's obi painted round the waist, under his apron at the front: a man's narrow kaku-obi in a dark navy, a woman's a
     # little wider in mustard, a darker edge each side; the apron's cord over it)
@@ -1287,7 +1297,22 @@ if MANAGER:
     _og = np.array(_oc, np.float32) * (0.93 + 0.07 * np.sin(_bu * 2 * math.pi * 90))[..., None]
     _body = np.where(_ob[..., None], _og, _body)
     _body = np.where(((np.abs(np.abs(_by_ - BELT) - (_hw - 0.002)) < 0.004) & ~_ain)[..., None], _body * 0.72, _body)
-if CREW not in ("serverF", "yukata", "yukataF"):
+if CREW == "courier":
+    # (item 1977: his jacket's shoulders a shade deeper, a white piping round him where they end; a dark belt, its steel buckle)
+    _yk = _by_ > 0.415
+    _body = np.where(_yk[..., None], _body * 0.72, _body)
+    _pp = np.clip((0.0065 - np.abs(_by_ - 0.415)) / 0.0015, 0, 1)[..., None]
+    _body = _body * (1 - _pp) + np.array((1.0, 1.0, 1.0), np.float32) * _pp
+    _zp = _front & (_by_ > HEM + 0.004) & (np.abs(_bx) < 0.0075)
+    _body = np.where(_zp[..., None], _body * 0.8, _body)
+    _zp = _front & (_by_ > HEM + 0.004) & (np.abs(_bx) < 0.0025)
+    _body = np.where(_zp[..., None], np.array((0.34, 0.34, 0.36), np.float32) * (0.8 + 0.4 * (np.mod(_by_ / 0.006, 1.0) < 0.5))[..., None], _body)
+    _be = np.abs(_by_ - BELT) < 0.0125
+    _body = np.where(_be[..., None], np.array((0.2, 0.2, 0.2), np.float32), _body)
+    _bk = _front & (np.abs(_bx) < 0.021) & (np.abs(_by_ - BELT) < 0.0145)
+    _body = np.where(_bk[..., None], np.array((0.95, 0.95, 0.95), np.float32), _body)
+    _body = np.where((_bk & (np.abs(_bx) < 0.011) & (np.abs(_by_ - BELT) < 0.0062))[..., None], np.array((0.25, 0.25, 0.25), np.float32), _body)
+if CREW not in ("serverF", "yukata", "yukataF", "courier"):
     # (the apron's cord round the waist, and its bow at his left side with two short tails)
     CORD = (0.91, 0.86, 0.75)
     _cord = np.abs(_by_ - BELT) < 0.009
@@ -1335,8 +1360,8 @@ if YUKATA:
 # stitched down, the back seam and the yoke, the side seams, the hem; a breast pocket (a thermometer and a marker in a cook's, a name tag and
 # a pen over the stock clerk's, cargo pockets on his trousers), the samue's ties, the obi's 献上 weave, the obi-age; and their edges and seams
 # as a height for the normal map below)
-_wd = wardrobe.crew(WEARS, _body, dict(aw=_aw, rb=_rb, by=_by_, bx=_bx, front=_front, DY=DY, BELT=BELT, HEM=HEM, apron=None if NOAPRON else _ain,
-                                     coat=COAT, pants=PANTS, collar=_cc, kimono=KIMONO))
+_wd = wardrobe.crew("stock" if WEARS == "courier" else WEARS, _body, dict(aw=_aw, rb=_rb, by=_by_, bx=_bx, front=_front, DY=DY, BELT=BELT, HEM=HEM, apron=None if NOAPRON else _ain,
+                                     coat=COAT, pants=PANTS, collar=_cc, kimono=KIMONO, zip=CREW == "courier"))
 
 
 def _body_height():
