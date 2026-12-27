@@ -29,9 +29,12 @@ import { dockedVac } from './LooseThings'
 import { NAP, ROOM } from './roomState'
 
 type Box = readonly [x0: number, x1: number, y0: number, y1: number, z0: number, z1: number]
-/** one of them for the pointer: where it is (the room's metres), which wall it goes away with, when it's there at all; `one`: which of several (the puddings'); `alt`: what the right button does */
-type Spot = { id: ThingId; lit: LitId; boxes: readonly Box[]; wall?: Wall; there?: () => boolean; one?: () => number; alt?: (at: THREE.Vector3) => Tip | null }
+/** one of them for the pointer: where it is (the room's metres), which wall it goes away with, when it's there at all; `one`: which of several (the puddings'); `side`: its front's to the room's right, not to be pointed at
+ * from where it's seen edge on (the closet's doors from the front: a line of them, and nothing to be seen of their opening); `alt`: what the right button does */
+type Spot = { id: ThingId; lit: LitId; boxes: readonly Box[]; wall?: Wall; there?: () => boolean; one?: () => number; side?: true; alt?: (at: THREE.Vector3) => Tip | null }
 
+/** how far round to its front the eye has to be (the sine of the angle) */
+const EDGE_ON = 0.17
 const B = new THREE.Box3(), ALL = new THREE.Box3()
 /** the box round some of the room's pieces, a little larger; null: none of them in the model */
 function around(room: Room, names: readonly string[], d = 0.012): Box[] {
@@ -75,7 +78,7 @@ function spotsOf(room: Room, away: Readonly<Cuts>): Spot[] {
     // (gathered at its two sides; the way in between them only while it's drawn)
     { id: 'curtain', lit: 'curtain', boxes: [[-2.1, -1.77, 0.19, 1.775, -1.43, -1.37], [-0.06, 0.27, 0.19, 1.775, -1.43, -1.37]] },
     { id: 'curtain', lit: 'curtain', there: () => t().curtain, boxes: [[-1.77, -0.06, 0.19, 1.775, -1.43, -1.37]] },
-    { id: 'closet', lit: 'closet', wall: 'closet', boxes: [[-2.2, -2.105, 0.07, 1.82, -3.24, -1.45]], alt: outfit },
+    { id: 'closet', lit: 'closet', wall: 'closet', side: true, boxes: [[-2.2, -2.105, 0.07, 1.82, -3.24, -1.45]], alt: outfit },
     ...seat(),
     { id: 'kettle', lit: 'kettle', boxes: own('TgKettle', 'MvKettle', 'MvKettleLid') },
     { id: 'noodles', lit: 'noodles', wall: 'left', boxes: own('TgNoodles') },
@@ -115,7 +118,7 @@ export function pointedAt(room: Room, away: Readonly<Cuts>) {
   const list = spotsOf(room, away).filter((s) => s.boxes.length).map((s, k) => ({
     s, key: `${s.id}${k}`, geo: boxesOf(s.boxes),
     felt(this: THREE.Mesh, r: THREE.Raycaster, hits: THREE.Intersection[]) {
-      if ((s.wall && away[s.wall]) || (s.there && !s.there())) return
+      if ((s.wall && away[s.wall]) || (s.there && !s.there()) || (s.side && Math.abs(r.ray.direction.x) < EDGE_ON)) return
       const n = hits.length
       THREE.Mesh.prototype.raycast.call(this, r, hits)
       if (hits.length === n) return

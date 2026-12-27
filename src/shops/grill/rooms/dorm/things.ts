@@ -5,6 +5,7 @@ import type { Look, Role } from '@/data/staff'
 import { natureBy } from '@/game/staff/nature'
 import type { Cuts } from '@/game/staff/dormView'
 import { NOODLES, SALTS, SNACKS, SPIN, roomSeason, shelfOf } from '@/game/staff/dormThings'
+import { FLOOR } from '@/scene/props/floors'
 import { langNow } from '@/shops/grill/staff/Boss'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import type { Room } from './build'
@@ -34,8 +35,8 @@ const FANS = ['DormFan', 'MvFanHead', 'MvFanBlades'], CURTAINS = ['MvCurtainL', 
   UNWASHED = of('Dc', 3), BAGS = of('Sn', SNACKS), NOODLE_CUPS = of('Nd', NOODLES), WATERS = ['DormTubWater', ...of('DormTubWater', SALTS).slice(1)], BED_GLOWS = of('GlowBed', 3)
 
 /** how the room's drawn, eased: of the room mounted now */
-const DRAWN = { room: null as Room | null, curtain: 0, spin: 0, blades: 0, fanT: 0, whose: [] as string[], set: [] as string[], paper: 0, sash: 0, closet: 0, fridge: 0, tap: 0, hatch: 0, drum: 0, droop: 0, dial: 0, wet: 0, bin: 0, readAt: 0 }
-type Eased = 'curtain' | 'spin' | 'paper' | 'sash' | 'closet' | 'fridge' | 'tap' | 'hatch' | 'droop' | 'dial' | 'wet' | 'bin'
+const DRAWN = { room: null as Room | null, curtain: 0, spin: 0, blades: 0, fanT: 0, whose: [] as string[], set: [] as string[], paper: 0, sash: 0, closet: 0, fridge: 0, tap: 0, hatch: 0, drum: 0, droop: 0, dial: 0, wet: 0, bin: 0, draught: 0, readAt: 0 }
+type Eased = 'curtain' | 'spin' | 'paper' | 'sash' | 'closet' | 'fridge' | 'tap' | 'hatch' | 'droop' | 'dial' | 'wet' | 'bin' | 'draught'
 
 export function drawThings(room: Room, dt: number, away: Readonly<Cuts>, now: RoomNow) {
   const D = DRAWN, M = room.moving, G = room.glows, c = getClock(), P = (n: string) => M.get(n), t = ROOM.t, a = ROOM.a, up = a.up > 0, pf = performance.now()
@@ -87,7 +88,14 @@ export function drawThings(room: Room, dt: number, away: Readonly<Cuts>, now: Ro
   P('MvShoji0')?.at.setX(paper); P('MvSash0')?.at.setX(glass); P('MvFusumaA')?.at.setZ(closet * SLID.closet)
   // (their bedding rolled up in there but while it's laid: seen with its doors gone (game/staff/dormView), or one of them slid open)
   for (let k = 0; k < 4; k++) show(SETS[k], (away.closet || closet > 0.01) && !now.laid[k])
-  for (const n of CURTAINS) P(n)?.size.set(GATHERED.w + (1 - GATHERED.w) * drawn, 1, GATHERED.d + (1 - GATHERED.d) * drawn)
+  // (stirring in the draught while the room's open to outside, its window or the balcony's door: in towards the beds, clear of what stands on the other side)
+  const draught = to('draught', FLOOR.open, 1.6)
+  for (let k = 0; k < 2; k++) {
+    const p = P(CURTAINS[k])
+    if (!p) continue
+    p.size.set(GATHERED.w + (1 - GATHERED.w) * drawn, 1, GATHERED.d + (1 - GATHERED.d) * drawn)
+    p.turn.set(draught * (0.04 + 0.034 * Math.sin(pf / 700 + k * 1.9)), 0, draught * 0.012 * Math.sin(pf / 520 + k * 2.4))
+  }
   const cool = to('fridge', t.door ? 1 : 0, 8)
   P('MvFridgeDoor')?.turn.set(0, cool * SLID.fridge, 0)
   let lids = 0
