@@ -171,7 +171,9 @@ function pencil() {
 function lines() {
   const f = new Faces(), y = BOOK_ON.t + 0.0003, top = BOOK_ON.h / 2 - GRID.top
   for (let i = 0; i < PAGE_LINES; i++) { const x = -(BOOK_ON.w - GRID.side) + i * LINE_W; f.quad([[x + LINE_W, y, top], [x, y, top], [x, y, top], [x + LINE_W, y, top]], CELL.done) }
-  const g = f.geo()
+  const g = f.geo(), N = g.attributes.normal as THREE.BufferAttribute
+  // (up, as the page: begun with no height, their corners don't say which way they face, and they'd be drawn black)
+  for (let i = 0; i < N.count; i++) N.setXYZ(i, 0, 1, 0)
   g.computeBoundingSphere(); g.boundingSphere!.set(new THREE.Vector3(-BOOK_ON.w / 2, y, 0), BOOK_ON.h)
   return g
 }
