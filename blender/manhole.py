@@ -315,10 +315,11 @@ c = mix(c, hexc("#1b1815"), smooth(-2.0, -4.5, H))
 c = c * (1 + 0.035 * grain + 0.030 * wide * top)[..., None]
 c = c * (0.36 + 0.64 * sky)[..., None]
 c = c * np.clip(1 + 0.30 * (-0.45 * nx + 0.65 * ny), 0.72, 1.3)[..., None]                               # (a little of the light from over the shop)
-# (how much of the sky it gives back wet: the water lying in its hollows, in patches as it lies; its worn faces a film, their edges most; more toward
-# the light)
-wetness = ((1 - top) * smooth(-0.9, 0.7, wide + 0.4 * (sky - 0.6)) * 0.62 * sky + 0.30 * top + 0.42 * crest) * smooth(-4.0, -1.0, H)
-wetness = np.clip(wetness * np.clip(1 + 0.8 * (-0.45 * nx + 0.65 * ny), 0.3, 1.8), 0, 1)
+# (how much of the sky it gives back wet, as light: a film all over it, more where the water lies in its hollows, deeper here and shallower there
+# with no edge to it; its worn faces a little, their edges most; more toward the light)
+pool = 0.10 + 0.17 * smooth(-2.0, 2.0, wide + 0.6 * blur(white, 0.12) / blur(white, 0.12).std())
+wetness = (pool * (1 - top) * sky + 0.15 * top + 0.34 * crest) * smooth(-4.0, -1.0, H)
+wetness = np.clip(wetness * np.clip(1 + 1.1 * (-0.45 * nx + 0.65 * ny), 0.25, 2.2), 0, 1)
 
 
 def shrink(a):
@@ -329,7 +330,7 @@ def shrink(a):
 C3 = np.clip(shrink(np.clip(c, 0, 1) ** 2.2) ** (1 / 2.2), 0, 1)
 nn = shrink(np.dstack([nx, ny, nz]))
 nn /= np.linalg.norm(nn, axis=2, keepdims=True)
-WET = np.repeat(shrink(wetness), 3, axis=2)
+WET = np.repeat(shrink(wetness), 3, axis=2) ** (1 / 2.2)     # (written as a colour is: read back as light)
 mat = bpy.data.materials.new("Manhole")
 mat.use_nodes = True
 nt, bsdf = mat.node_tree, mat.node_tree.nodes["Principled BSDF"]
@@ -386,7 +387,9 @@ sc.collection.objects.link(o)
 print("MANHOLE_TRIS", tris)
 if LOOK:
     os.makedirs(LOOK, exist_ok=True)
-    pics = np.hstack([C3, nn * 0.5 + 0.5])
+    # (as it is dry, in the rain at dusk, in the rain by night, as the game puts them together; its relief)
+    wet = lambda day, glint: np.clip(C3 ** 2.2 * 0.41 * day + WET ** 2.2 * np.array(glint) * 0.42, 0, 1) ** (1 / 2.2)
+    pics = np.hstack([C3, wet(0.22, (0.35, 0.46, 0.60)), wet(0.04, (0.07, 0.10, 0.16)), nn * 0.5 + 0.5])
     im = bpy.data.images.new("look", pics.shape[1], pics.shape[0])
     im.pixels.foreach_set(np.dstack([pics, np.ones(pics.shape[:2], np.float32)])[::-1].astype(np.float32).ravel())
     im.filepath_raw = os.path.join(LOOK, "manhole.png")
