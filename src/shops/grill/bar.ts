@@ -2040,8 +2040,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 /**
  * (item 1157, the owner's 「白色的紙客人走後就換一張新的」) each place's paper (敷紙): `used`, the places whose paper's been eaten over (spotted
  * with soy and grease once their plate's empty); `swap`, a place's paper being changed as its plate's cleared: how far the old one's been
- * taken up with the plate (`off`, 0..1) and the new one laid as the wipe ends (`lay`, 0..1), and when that was last said (performance.now():
- * a clearing broken off leaves no place bare: the barTableware's ShikiPapers lays it new after a while)
+ * crumpled up (`off`, 0..1), whether its new one's been taken out for it (`taken`, item 1957), and when that was last said (performance.now():
+ * a clearing broken off leaves no place bare: roasting/placemats' ShikiPapers lays it new after a while)
  */
 /** (item 1210, the owner's 「下班時候的紙要收掉，且墊紙放桌上還用手擦很怪」) `away`, the places whose paper's been taken up (by the floor's servers
  * as the shop shuts, before they go home: the bar bare overnight). (Item 1216, the owner's 「這過程還是不太OK，擦桌子記得要有抹布」) `bare`, a
@@ -2051,14 +2051,19 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * getting ready (all of them first, each laid only once it's wiped: game/service/barPrep); `fresh`, the page just opened (a new page's
  * papers are all down: GuestBar3D takes them all up at once if the shop's shut) */
 export const SHIKI = keep(import.meta.hot, 'SHIKI', { used: new Set<number>(), away: new Set<number>(),
-  swap: new Map<number, { off: number; lay: number; at: number; bare?: boolean }>(), wiped: new Set<number>(), fresh: true, swept: new Set<number>(),
+  swap: new Map<number, { off: number; at: number; bare?: boolean; taken?: boolean }>(), wiped: new Set<number>(), fresh: true, swept: new Set<number>(),
   /** (item 1710) the places whose stretch of the aisle is mopped */
-  mopped: new Set<number>() })
+  mopped: new Set<number>(),
+  /** (item 1957) which of the prints each place's paper has (game/service/placemat); the places that have none, the shop out of them; how many taken up unused as it shut, laid again first */
+  print: [] as number[], none: new Set<number>(), kept: 0 })
 SHIKI.wiped ??= new Set()
 // (item 1238: the places whose stretch of the aisle's been swept in this getting ready: GuestBar3D's servers, once the bar's ready)
 SHIKI.swept ??= new Set()
 SHIKI.fresh ??= false
-/** (item 1186) each place's paper's middle in the world, by place (barTableware's ShikiPapers keeps it): where it's crumpled into a ball as
+SHIKI.print ??= []
+SHIKI.none ??= new Set()
+SHIKI.kept ??= 0
+/** (item 1186) each place's paper's middle in the world, by place (roasting/placemats' ShikiPapers keeps it): where it's crumpled into a ball as
  * it's taken up (GuestBar3D's paper balls; `off` above is the crumpling's own progress now). (Item 1216) and which way it lies there, its own
  * x along the bar and z across it (the world's, each of length 1), and how many of the world's units one of its own is: for a server's hand
  * to take it up by its near edge and fold it */

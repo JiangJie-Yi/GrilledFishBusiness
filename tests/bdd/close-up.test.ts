@@ -104,15 +104,15 @@ feature('下班時筷子洗好收好、桌上的垃圾桶清掉（第 1349 項�
   // (item 1392, the owner's 「碟子跟筷架都沒收，直接蓋下去?」: the pair's no longer drawn out from under the papers as each is laid; the rest,
   // the pair and the soy dish are brought out on a tray once the papers are all down: tests/bdd/bar-set)
   scenario('隔天備料：鋪紙那一趟只鋪紙，筷子跟筷架、醬油碟等紙全鋪好再一起端出來擺（第 1392 項）', ({ then, and }) => {
-    then('鋪紙的順序是：上前、拿紙、移過去攤開、放下、退回', () => {
-      expect(paperSteps(false, true, false)).toEqual(['in', 'take', 'carry', 'lay', 'out'])
+    then('鋪紙的順序是：上前、拿紙、移過去攤開、放下、抹平、退回', () => {
+      expect(paperSteps(false, true, false)).toEqual(['in', 'take', 'carry', 'lay', 'smooth', 'out'])
     })
     and('退回的時候紙已經鋪在桌上，左手那疊少一張', () => {
       const mid = paperStart('out', false, true, false) + 0.1
       expect(paperWhere(mid, false, true, false)).toEqual({ at: 'down', fold: 0 })
       expect(paperStackDelta(mid, false, true, false)).toBe(-1)
     })
-    and('一個座位鋪紙 1.3 秒（第 1406 項：站在原地鋪，不再湊進去又退出來）', () => { expect(paperLen(false, true, false)).toBeCloseTo(1.3, 5) })
+    and('一個座位鋪紙 1.77 秒（第 1406 項：站在原地鋪，不再湊進去又退出來；第 1957 項：用手掌往兩邊抹平，多 0.47 秒）', () => { expect(paperLen(false, true, false)).toBeCloseTo(1.77, 5) })
   })
 
   scenario('倉儲下班時把一般垃圾那一袋帶出去，丟進門外的大垃圾桶再回家', ({ then, and, but }) => {

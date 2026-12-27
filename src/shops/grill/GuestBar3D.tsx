@@ -146,21 +146,22 @@ import { ServeCounter } from '@/shops/grill/kitchen/ServeCounter'
 import { PathVias, PathZones } from '@/shops/grill/editor/PathZone'
 import { StaffFigure, TRAY_AT as HELD_AT, OBON_AT, OBON_HAND_Y, HUG_SIDE, TRAY_FLOOR, TRAY_FOOT, SWEEP_TIP, ownerSweepPose, CARRY_FRONT, HOLD_AIR } from '@/scene/people/StaffFigure'
 import { COOK_TABLE } from './roasting/kitchen'
-import { SHIKI_MAT, SHIKI_QUARTERS, SHIKI_STACK_GEO, SHIKI_W, SHIKI_D, SHIKI_Z, SHIKI_ALONG, heldShikiSide } from './roasting/barTableware'
+import { NEAR_UP, SHIKI_MAT, SHIKI_W, SHIKI_D, SHIKI_Z, SHIKI_ALONG, crumpleTurn, matsLeft, pressOf, printOf, sheetGeometry, stackGeometry, takeMat, tellSheet } from './roasting/placemats'
 import { DISHES_ASIDE } from './guestbar/dishAside'
 import { BOWL_ACROSS, CLEAR_MOST, OBON_OUT, bowlWithPlate, bowlsGoWith, carriedBy, clearLay, clearLoad, roomFor, homeBowlSpot, homeRengeSpot, obonDown, offObon, obonOffTable, pairSpot, PAIR_SIDE, plateSpot, setSpot, withDish, type ClearLay } from '@/game/service/obon'
 import { paperAt, paperLen, paperStackDelta, paperStart, paperWhere, paperWipe } from '@/game/service/barPaper'
-import { BAR_APART, CLEAR_BEAT, CLEAR_LEN, DISH_BACK, DISH_OFF, HAND_UP, PAIR_BY, PAIR_FROM, PAPER_BY, PAPER_FROM, PASS, PUT, SQUARE_BACK, STRIP, clearAt, clearSkip, clearStart, clearWay, clothInHand, crumpleAt, dishAway, handLow,
-  holdBehind, newClothAt, newCrumple, pairOut, paperDown, paperOff, passHand, passNext, passSpeed, passStart, passStroke, putAt, putOver, putUp, roundUp, sidePace, slowIn, slowOut,
+import { BAR_APART, CLEAR_BEAT, CLEAR_LEN, CLOTH_IN, DISH_BACK, DISH_OFF, HAND_UP, MAT_AT, PAIR_BY, PAIR_FROM, PASS, PUT, SQUARE_BACK, STRIP, clearAt, clearSkip, clearStart, clearWay, clothInHand, crumpleAt, dishAway, handLow,
+  holdBehind, newClothAt, newCrumple, pairOut, paperOff, passHand, passNext, passSpeed, passStart, passStroke, putAt, putOver, putUp, roundUp, sidePace, slowIn, slowOut,
   strokeAt, trayFrom, type WipePass } from '@/game/service/barWipe'
+import { LAY_MAT, MAT_OUT, PALM, RIDGES, matAt, newMatNow, newOutNow, newPalmNow, outAt, palmAt, palmOut } from '@/game/service/placemat'
 import { barReady, layJob, papersToLay, prepStart, sweepJob, TIDY_S, wipeJob, type BarRound } from '@/game/service/barPrep'
 import { SET_DOWN, SET_UP, setAt, setAwayAt, setDown, setJob, setLen, setLoadIndex, setLoadS, setLoaded, setReach, setSteps, wantsSet, type SetRound, type SetStep,
   type SettingOff } from '@/game/service/barSet'
 import { CLOTH_WASH, CLOTH_WASH_S, HOOK_BEAT, WAIST_BEAT, WAIST_S, clothAny, clothLift, clothNeed, clothOf, clothPick, clothRoll, clothWashed, clothWet, clothsHeld, hookAt, hookLen, newHookAt,
   ragTurn, waistMoved, waistReach, type ClothNeed, type Rag } from '@/game/service/barCloth'
 import { CLOTHS, CLOTH_HOOKS, HOOKS, drawRack, heldOf } from './guestbar/cloths'
-import { foldEase, foldQuarter, gripOf, paperFrame, quarterMid } from './guestbar/paperFold'
-import { PAPER_BALL_GEO, BALL_NONE, BALL_R, BALL_REST, BALL_TURN, BALL_UP_AT, BALL_UP_S, CRUMPLE_AT, CRUMPLE_S, TOSS_S, ballSqueeze, inkBalls } from './guestbar/paperBall'
+import { foldEase, gripOf, paperFrame, quarterMid } from './guestbar/paperFold'
+import { PAPER_BALL_GEO, BALL_NONE, BALL_R, BALL_REST, BALL_TURN, BALL_UP_AT, BALL_UP_S, CRUMPLE_AT, CRUMPLE_S, TOSS_S, inkBalls } from './guestbar/paperBall'
 import { CRATE, CRATE_FULL, takeFromCrate } from '@/shops/grill/decor/Decor'
 import { COAL_PER_ADD } from '@/game/kitchen/coalPile'
 import { moodOf, walkSpeedOf } from '@/scene/people/people'
@@ -311,7 +312,7 @@ import { GENKAN_SUNK, DiningFloor, RoomFloor } from './guestbar/floors'
 import { FoodDrumYard } from './guestbar/foodDrum'
 import { LOAN, loanIn, STOOL_STAND, STOOL_OUT, STOOL_LEAVE, STOOL_TOP, STOOL_TRAY_NEAR, STOOL_TRAY_EASE, SEAT_MARKS, SEAT_SHIFT, BENCH_AT, STOOL_PULL_S, STOOL_STEP_S, STOOL_SLIDE_S, STOOL_HOME_AT, backOf, type Shown, shoesS, shoesOutS, DOOR_STEP_IN_S, DOOR_SLIDE_S, NO_SHOES, PayFloat, PAY_S, PAY_HURRY, QUEUE_GAP, STEP_TURN, billFor, TRAY_ERRANDS, placedOnce, withPause, UMB_STAND, standGrip, COAT_RACK, hookGrip, hookTurn, freeHook, gearFor, gearAtOf, COAT_POSE, GEAR_P, GEAR_Q, shoeStep, SeatBits, Fridges, Stools, shoeStandFor } from './guestbar/seats'
 import { BENCH_MARKS, BENCH_A, BENCH_B } from './guestbar/benchMarks'
-import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_NONE, DRINK_NONE_SAY, FRIDGE_WAIT, waterRate, WATER_FILL, WATER_DRY_TRY, WATER_DRY_PUT, WATER_DRY_PRESS, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, NO_LATE_MS, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_AT, SPONGE_BACK_S, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL, foamOn, WORK_DIP, HAND_TURN, HAND_STOOD, PILE_SPOTS, SPONGE_PAST, DRYER_MARK, FLOOR_LONG, PAIR_ON_BONES, cornered, plateFloor } from './guestbar/service'
+import { HER, DOOR_PULL_BACK, WC_TO_SEAT, WC_SIT_LIFT, wcStayOf, HAND_S, HAND_DRY_S, REFILL_RATE, DRINKS_MAX, drinkRate, wcRate, DRINK_NONE, DRINK_NONE_SAY, FRIDGE_WAIT, waterRate, WATER_FILL, WATER_DRY_TRY, WATER_DRY_PUT, WATER_DRY_PRESS, type PlateRun, STACK_GAP, NEST_GAP, SURFACE_RAY, SURFACE_HITS, TOP_FROM, DOWN_Y, UP_Y, binThrow, SERVE_S, CLEAR_S, CLEAR_DELAY, FLY_PER, HOME_S, READY_S, X_AXIS, COAL_STICK_GEO, COAL_STICK_MAT, DIPPER_CUP_GEO, DIPPER_HANDLE_GEO, DIPPER_MAT, DIPPER_WATER_GEO, DIPPER_WATER_MAT, SOUP_EVERY, STIR_S, GRATE_EVERY, GRATE_S, DIP_NEAR, DIP_REACH, RICE_BOWL_GEO, BOWL_HOLD, PAPER_HANDS, STACK_ON, WIPE_IN, PAPER_LEAN, LEAN_FROM, LEAN_FULL, STACK_EACH, PAPER_GRIP_IN, PAPER_LIFT, CLOTH_UNDER, RAG_UP, ROUND_SHOW, CHOP_ON, WARE_LEFT, WARE_RINSE, SINK_BOWLS_SHOWN, POT_PAIRS_SHOWN, POT_RENGE_SHOWN, BOWL_NEST, CLEAR_HANDS, SINK_HANDS, CLEAR_SIDE, HAND_DOWN, IN_SINK, SINK_SHOWN, IN_DRAIN, WASH_EACH, frontOf, KITCHEN_BLOCKS, PASS_ROOM, HEAD_HIGH, NAMED_BLOCKS, HEAD_ROOM, BELLY_ROOM, HOME_ROOM, NARROW_SOLIDS, TRAY_REACH, SINK_BACK, TILL_BY_PLATER, TAKEOUT_WAIT, TAKEOUT_OUT_Z, TAKEOUT_OUT_X, TAKE_REACH_S, NO_LATE_MS, THANK_S, WAIT_TURN_S, WAIT_LEANS, SHOE_OFF_S, SHOES_BACK, STOOL_HALF, STOOL_STEP, STOOL_CLIMB, DISH_ALONG, DISH_STEP, DISH_LAY, DISH_HALF_ROUND, DISH_HALF, DISH_TRAY_TURN, turnBy, PASS_YAW, FOAM_AT, FOAM_GEO, FOAM_MAT, DRIP_GEO, DRIP_MAT, WASH_SHIFT, WORK_IN, WORK_BELOW, WASH_FWD, SPOUT_AT, STREAM_W, HAND_TO, HAND_TO_BASKET_S, STATION_POUR_AT, HAND_STREAM, HAND_NDC, HAND_PLANE, HAND_HIT, HAND_TOP, HAND_W, HAND_BOX, UNDER_MAX, PILE_AT, SPONGE_BACK_S, RUB_C, CARRY_UP, CARRY_CLEAR, CARRY_RAY, CARRY_FROM, CARRY_DOWN, DRIP_LOW, smearOpacity, WIPE_MOUTH_MS, SIP_S, SOUP_SIP_S, SIP_GAP, SIPS, PHONE_CALL, foamOn, WORK_DIP, HAND_TURN, HAND_STOOD, PILE_SPOTS, SPONGE_PAST, DRYER_MARK, FLOOR_LONG, PAIR_ON_BONES, cornered, plateFloor } from './guestbar/service'
 import { Plate, PlateKinds, PlatingStack, smearsOf, pickupReady } from './guestbar/plates'
 import { coverPlate, setDesign, showKind } from '@/shops/grill/kitchen/plateWare'
 import { WaitingBench, KraftBag, TakeoutStandModel, STAND_TOP, HeldKraftBag, RiderHelmet, RiderPack, heldBagTurn } from './guestbar/takeoutStand'
@@ -1391,7 +1392,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       p.left = leftAt(s) > 0; p.free = false; p.clearing = clearingAt(s)
       p.dish = dishHere(s); p.things = p.dish || pairHere(s) || restHere(s)
       p.basket = basketOf(seatsPer, s) === s && (BASKETS.n.get(s) ?? 0) > 0
-      p.paper = !SHIKI.away.has(s); p.stool = askew(STOOL_REST.get(s), STOOL_TUCK); p.swept = SHIKI.swept.has(s); p.mopped = SHIKI.mopped.has(s); p.on = null
+      p.paper = !SHIKI.away.has(s) && !SHIKI.none.has(s); p.stool = askew(STOOL_REST.get(s), STOOL_TUCK); p.swept = SHIKI.swept.has(s); p.mopped = SHIKI.mopped.has(s); p.on = null
     }
     const ws = waiters.current
     for (const r of runs.current) {
@@ -2662,6 +2663,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     /** (item 1210) whether the place being wiped in the getting ready had its paper down (taken up first); (item 1237) whether they're on
      * their way to a place to lay its new paper (else to wipe it) */
     prepTake?: boolean; prepLay?: boolean
+    /** (item 1957) clearing a place: whether its used paper's crumpled up this time; and a new one laid (undefined: one's still to be drawn out for it; false: none, or none left) */
+    rePaper?: boolean; newPaper?: boolean
     /** (item 1693) the stool they're putting away: where it was as they took hold of it, and how many they've put away this round */
     stoolFrom?: StoolRest; stools?: number
     /** (item 1406) going along the bar wiping it (prepPass): which way along it, how fast they're going, how long since they began, how long
@@ -3555,8 +3558,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1608: what they took up only lifted onto the tray, none of it: done once it's on it)
       // (item 1842: nor with the place bared as the bar's closed up: its dish goes onto the tray, stripStep)
       const sp = w.strip
-      w.dishGo ??= sp || w.liftOnly || !SHIKI.used.has(w.seat) ? -2 : !SETTING_OFF.dish.has(w.seat) && !DISHES_ASIDE.has(w.seat) && !!setPiece('dish', w.seat) ? w.seat : -1
-      w.t = sp ? clearSkip(w.t, sp.dish || sp.basket >= 0, sp.paper, 'strip') : clearSkip(w.t, w.dishGo === w.seat, w.dishGo !== -2, w.liftOnly ? 'lift' : 'full')
+      // (item 1957: or a new paper to go under it, the place having gone without)
+      w.dishGo ??= sp || w.liftOnly || (!w.rePaper && w.newPaper === false) ? -2 : !SETTING_OFF.dish.has(w.seat) && !DISHES_ASIDE.has(w.seat) && !!setPiece('dish', w.seat) ? w.seat : -1
+      // (item 1957: the new one out of the apron's pocket as the last of the wipe's done, one fewer of them in stock; none left, the place goes without)
+      if (w.newPaper === undefined && w.t >= MAT_AT) { SHIKI.used.delete(w.seat); w.newPaper = takeMat(w.seat) }
+      w.t = sp ? clearSkip(w.t, sp.dish || sp.basket >= 0, sp.paper, 'strip') : clearSkip(w.t, w.dishGo === w.seat, !!w.rePaper, w.liftOnly ? 'lift' : 'full', w.newPaper !== false)
     }
     const off = clearing && w.dishGo === w.seat && dishAway(w.t) > 0 ? w.seat : undefined
     if (off === w.dishOff) return
@@ -3581,7 +3587,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const r = run()
       if (r) r.sheets = BALL_SHEETS * sp.balls
     }
-    if (sp.paper && !(sp.got & 8) && w.t >= CRUMPLE_AT + 0.3 * CRUMPLE_S) { sp.got |= 8; const r = run(); if (r) r.balled = true }
+    if (sp.paper && !(sp.got & 8) && w.t >= CRUMPLE_AT + ROUND_BALLS * CRUMPLE_S) { sp.got |= 8; const r = run(); if (r) r.balled = true }
   }
   /** (item 1842) a chopstick rest laid across its place's soy dish, as that is (`dish`), turned with it: into `out`, its scale and its own part `like`'s */
   const poseInDish = (dish: SetPose, like: SetPose, out: SetPose) => {
@@ -3997,7 +4003,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (item 1842: and closing up, those in the basket by the place being bared: up out of it in the hand, over onto the used paper, and there till that's gathered in round them (barWipe's STRIP))
     waiters.current.forEach((w, wi) => {
       const sp = w.phase === 'clearTake' ? w.strip : undefined, b = sp && sp.balls > 0 ? BASKETS.at.get(sp.basket) : undefined, mid = SHIKI_MID.at[w.seat]
-      if (!sp || !b || !mid || w.t >= CRUMPLE_AT + 0.3 * CRUMPLE_S) return
+      if (!sp || !b || !mid || w.t >= CRUMPLE_AT + ROUND_BALLS * CRUMPLE_S) return
       const k = ez((w.t - STRIP.ballsUp) / (STRIP.ballsDown - STRIP.ballsUp)), up = TISSUE_R * 0.88 * ballSize()
       for (let j = 0; j < Math.min(CH_BALLS_SHOWN, sp.balls); j++) {
         WT.pw.copy(mid)
@@ -5439,7 +5445,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     // (item 1157: eaten clean, the place's paper spotted with soy and grease; changed for a new one as the plate's cleared)
     // (and the place's used paper taken up with it, into the rubbish (item 1178))
-    if (waiters.current.length) { r.phase = 'dirty'; r.t = 0; SHIKI.used.add(r.seat); r.paper = true } else { r.phase = 'clear'; r.t = -CLEAR_DELAY }
+    if (waiters.current.length) { r.phase = 'dirty'; r.t = 0; if (!SHIKI.none.has(r.seat)) { SHIKI.used.add(r.seat); r.paper = true } } else { r.phase = 'clear'; r.t = -CLEAR_DELAY }
   }
   /** (item 600) a plate's customer still sat at it (finishing their rice or soup, a tissue to their mouth): it's left till they're up and gone,
    * cleared then with their bowls and chopsticks in one trip (taken while they sat, the chopsticks after them were a second trip, and the
@@ -6601,10 +6607,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   }
   /** each server's stack of dried plates, drawn on their tray while they carry it to the racks */
   const stackObjs = useRef<(THREE.Group | null)[]>([])
-  /** (item 1216) a paper in a floor server's hand (its four quarters to fold it by: one of each for each server) and the stack of them on their
+  /** (item 1216) a paper in a floor server's hand (one for each server) and the stack of them on their
    * left hand; for each server, how many frames more the one in hand is drawn where it's been laid (till the bar's papers have it), and
    * whether one's in hand, or a stack on it, this frame */
-  const paperQuarters = useRef<(THREE.InstancedMesh | null)[]>([])
+  const heldPapers = useRef<THREE.InstancedMesh | null>(null)
   const paperStacks = useRef<THREE.InstancedMesh | null>(null)
   const heldLinger = useRef<number[]>([])
   /** (item 1237) whether the shop was open, or its night's leaving on, last frame (as both are over, the bar's left bare) */
@@ -6646,7 +6652,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (x.chUnload && x.ware) x.ware = { ...x.ware, chops: 0 }
       if (x.chX) x.chX = { pair: false, basket: x.chX.basket, rest: false, dish: false }
     }
-    for (const s of [...SHIKI.used]) if (!keptBy(s) && leftAt(s) === 0 && !clearingAt(s)) SHIKI.used.delete(s)
+    for (const s of [...SHIKI.used]) if (!keptBy(s) && leftAt(s) === 0 && !clearingAt(s)) { SHIKI.used.delete(s); takeMat(s) }
   }
   // (item 1210: opened before the getting ready reached every place (no floor server in yet, or opened early): a paper down on each place
   // still bare, as the doors open, no one sat at a bare one. Item 1237: but for one a server's at or on their way to: they finish it, a
@@ -6654,7 +6660,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   // (item 1842: and as the closing's taken back by hand, the bar wound up already. The aisle swept and mopped in the getting ready wants it again by the night)
   const barOpened = () => {
     for (const s of [...SHIKI.away]) {
-      if (!waiters.current.some((x) => x.seat === s && (x.phase === 'prepGo' || x.phase === 'prepWipe' || x.phase === 'prepPass' || x.phase === 'prepLay'))) SHIKI.away.delete(s)
+      if (!waiters.current.some((x) => x.seat === s && (x.phase === 'prepGo' || x.phase === 'prepWipe' || x.phase === 'prepPass' || x.phase === 'prepLay'))) { SHIKI.away.delete(s); takeMat(s) }
     }
     // (item 1392: and each of those set at once, its rest, its pair on it and its soy dish, but for those on a server's tray still (they set
     // them as they go); item 1349: and a clean pair on any other place opened bare)
@@ -11101,7 +11107,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     const on = open || SHOP.leaving
     if (seats.length && (SHIKI.fresh || (shikiOn.current && !on))) {
       if (!on) {
-        for (let s = 0; s < seats.length; s++) SHIKI.away.add(s)
+        // (item 1957: any still down unused kept with the rest of them, laid again first; the page's own, only just there, not)
+        for (let s = 0; s < seats.length; s++) { if (!SHIKI.fresh && !SHIKI.away.has(s) && !SHIKI.none.has(s) && !SHIKI.used.has(s)) SHIKI.kept++; SHIKI.away.add(s) }
+        SHIKI.none.clear()
         SHIKI.wiped.clear()
         SHIKI.swept.clear()
         SHIKI.mopped.clear()
@@ -11342,11 +11350,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1842: closing up, the place bared with the last of it: its rest and soy dish, the tissues in the basket by it, its paper (barWipe's STRIP); a pair on that rest nobody'd used, on the
         // plate as a used one is)
         const s = r ? r.seat : w.seat, way = s >= 0 ? clearWay(leftAt(s), baresNow()) : 'full'
-        const dish = dishHere(s) && !!setPiece('dish', s), paper = !SHIKI.away.has(s)
+        const dish = dishHere(s) && !!setPiece('dish', s), paper = !SHIKI.away.has(s) && !SHIKI.none.has(s)
         w.strip = way === 'strip' && r ? { dish, rest: dish && restHere(s) && !!setPiece('rest', s), basket: paper ? basketHere(s, wi) : -1, paper, got: 0, balls: 0 } : undefined
         if (r && w.strip?.rest && pairHere(s)) { r.ware = addWares(r.ware ?? noWares(), { ...noWares(), chops: 1 }); CHOPS_OFF.add(s); WARE.ver++ }
         w.liftOnly = way !== 'full' && !w.strip
-        if (r) r.paper = w.strip ? w.strip.paper : !w.liftOnly && SHIKI.used.has(s)
+        // (item 1957: whether its paper's crumpled up this time, and a new one laid (undecided till one's drawn out: `newPaper`), the used one's place or one with none on it)
+        w.rePaper = w.strip ? w.strip.paper : !w.liftOnly && paper && SHIKI.used.has(s)
+        w.newPaper = w.strip || w.liftOnly || (paper && !w.rePaper) ? false : undefined
+        if (r) r.paper = w.rePaper
         looseFor(w)
         w.lay = undefined
         w.phase = 'clearTake'
@@ -11463,7 +11474,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         SHIKI.wiped.add(w.seat)
         wore()
         // (the doors opened meanwhile: its paper down and its setting out at once, as the others' were as they opened)
-        if (open) { SHIKI.away.delete(w.seat); setNow(w.seat) }
+        if (open) { SHIKI.away.delete(w.seat); takeMat(w.seat); setNow(w.seat) }
         if (ps.next >= 0) { w.seat = ps.next; ps.next = passNext(prepAs(wi), seatsPer, passable, w.seat, ps.dir) }
         else { ps.done = 0; ps.more = !open && !SHOP.leaving && !offToday(wi) && wipeNext(wi) >= 0 }
       }
@@ -12660,6 +12671,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // owner's 「這裡放掛勾，掛幾條抹布，都從這拿」: the cloth fetched off the stock room's hooks first, and on from there to the bar with it)
           if (!open && !SHOP.leaving && given && !ownerServes && wi !== H) {
             const has = ragLeft(wi), way = has ? null : clothWay()
+            // (item 1957: out of them altogether: the places wiped go without, the bar no less ready for it)
+            if (matsLeft() <= 0) for (const s of [...SHIKI.away]) if (SHIKI.wiped.has(s) && !waiters.current.some((x) => x.seat === s && x.phase === 'prepLay')) { SHIKI.away.delete(s); SHIKI.none.add(s) }
             const what = prepStart(prepAs(wi), has, !way || kitLaneFree(wi),
               waiters.current.some((x, j) => j !== wi && (x.phase === 'prepPass' || x.phase === 'prepWipe' || (x.phase === 'prepGo' && !x.prepLay))))
             if (what === 'cloth' && way) { clothStart(); return }
@@ -12669,7 +12682,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             if (n >= 0) {
               w.round = 'prep'; w.roundT = 0
               w.prepLay = what === 'papers'
-              w.papers = w.prepLay ? papersToLay(barRound.r, satAt) : 0
+              w.papers = w.prepLay ? Math.min(papersToLay(barRound.r, satAt), matsLeft()) : 0
               if (w.prepLay) w.pass = undefined
               w.seat = n
               go(upToBar(backPath(wi, n), n, w.pass ? wipeSpot(n, w.pass.dir) : squareAt(n)), 'prepGo')
@@ -13900,12 +13913,13 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (w.strip.dish) (w.pile ??= []).push({ seat: w.seat, rest: w.strip.rest })
           SHIKI.used.delete(w.seat)
           SHIKI.swap.delete(w.seat)
-          if (!baresNow() && open) setNow(w.seat)
-          else if (w.strip.paper) SHIKI.away.add(w.seat)
+          if (!baresNow() && open) { setNow(w.seat); if (w.strip.paper) takeMat(w.seat) }
+          else { SHIKI.away.add(w.seat); SHIKI.none.delete(w.seat) }
           w.strip = undefined
         // (item 1608: none of it with what they took up only lifted onto the tray, the place's paper as it was)
         } else if (!w.liftOnly) {
           wore()
+          if (w.newPaper === undefined) takeMat(w.seat)
           // (item 1157: its new paper down)
           SHIKI.used.delete(w.seat)
           SHIKI.swap.delete(w.seat)
@@ -13953,9 +13967,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.t = 0
         // (item 1237: there to lay its new paper, or to wipe it (its paper taken up first if one's still down))
         // (item 1406: or the first of a stretch of them, wiped going along)
-        if (w.prepLay) w.phase = 'prepLay'
+        // (item 1957: its new one off the stock's count as they come to it; the last of them gone to another place meanwhile, done with it as it is)
+        if (w.prepLay) { w.phase = 'prepLay'; if (!takeMat(w.seat)) w.t = paperLen(false, true, false) }
         else if (w.pass) { w.phase = 'prepPass'; w.pass.v = 0; w.pass.t = 0; w.pass.done = -1; w.pass.next = passNext(prepAs(wi), seatsPer, passable, w.seat, w.pass.dir) }
-        else { w.phase = 'prepWipe'; w.prepTake = !SHIKI.away.has(w.seat) }
+        else { w.phase = 'prepWipe'; w.prepTake = !SHIKI.away.has(w.seat) && !SHIKI.none.has(w.seat) }
       })
       // (item 1407, the owner's 「有需要洗滌再從流理台洗完再拿回來晾乾」: their cloth worn, or done with for the day: at the sink, out of their waist and rubbed
       // under the tap, wrung out over the basin (StaffFigure's scrub and wring), and on to the hooks with it held before them; kept, wet as it is, with
@@ -14048,6 +14063,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1842: the closing taken back by hand as they reached for it, the bar laid again: left down)
         if (!SHIKI.away.has(w.seat) && (closesUp(wi) || !open)) {
           w.papers = (w.papers ?? 0) + 1
+          // (item 1957: nobody ate off it: laid again the next day, before any new one)
+          if (!SHIKI.used.has(w.seat)) SHIKI.kept++
           SHIKI.away.add(w.seat)
           SHIKI.swap.delete(w.seat)
           SHIKI.used.delete(w.seat)
@@ -14203,7 +14220,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const from = w.seat
         if (w.phase === 'prepWipe') {
           // (item 1237: wiped bare; yesterday's paper, if one was still down, onto those on their left hand first)
-          if (w.prepTake) { w.papers = (w.papers ?? 0) + 1; SHIKI.away.add(from); SHIKI.used.delete(from) }
+          if (w.prepTake) { w.papers = (w.papers ?? 0) + 1; if (!SHIKI.used.has(from)) SHIKI.kept++; SHIKI.used.delete(from) }
+          SHIKI.away.add(from); SHIKI.none.delete(from)
           SHIKI.wiped.add(from)
           wore()
         } else {
@@ -14211,14 +14229,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           w.papers = Math.max(0, (w.papers ?? 0) - 1)
           SHIKI.away.delete(from)
           // (the one in hand drawn on a frame or two more where it's laid, till the bar's papers have it again: none missing between)
-          heldLinger.current[wi] = 2
+          if (!SHIKI.none.has(from)) heldLinger.current[wi] = 2
           // (item 1349 set its clean pair on its rest here, drawn out from under the papers. Item 1392: its rest, its pair and its soy dish set
           // once the papers are all down, brought out on a tray (setGo))
         }
         SHIKI.swap.delete(from)
         // (the doors opened meanwhile: a place just wiped has its paper down as the others still bare had theirs as they opened (no one sat at a
         // bare place). Item 1392: and its setting out on it at once with its paper, as the others' were (setBare))
-        if (open) { if (w.phase === 'prepWipe' && SHIKI.away.has(from)) SHIKI.away.delete(from); if (!SHIKI.away.has(from)) setNow(from) }
+        if (open) { if (w.phase === 'prepWipe' && SHIKI.away.has(from)) { SHIKI.away.delete(from); takeMat(from) } if (!SHIKI.away.has(from)) setNow(from) }
         prepOn(from)
       } else if (w.phase === 'prepPass') passOn()
       else if (w.phase === 'drop' && w.t > 0.5) {
@@ -14610,21 +14628,24 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           B.q.copy(BALL_TURN[seat])
           B.s.set(1, 1, 1)
           if (w.phase === 'clearTake' && w.seat === seat) {
-            const c = Math.min(1, Math.max(0, (w.t - CRUMPLE_AT) / CRUMPLE_S))
-            if (c > 0.3) r.balled = true
-            if (!r.balled) continue
+            // (item 1957: the sheet itself till it's all made (roasting/placemats' ShikiPapers), and that very shape from there on, the way round it was)
+            const c = Math.min(1, Math.max(0, (w.t - CRUMPLE_AT) / CRUMPLE_S)), st = seats[seat]
+            if (c <= 0) continue
             const mid = SHIKI_MID.at[seat]
             if (mid && frame.current) frame.current.worldToLocal(B.mid.copy(mid))
             else B.mid.copy(r.from)
-            ballSqueeze(c, B.s)
             // (on the paper, lifted as it is: item 1482, not till it's gathered in flat, barWipe's crumpleAt)
-            B.p.copy(B.mid).setY(B.mid.y + crumpleAt(c, B.crumple).lift + BALL_R * 0.86 * B.s.y)
-            // (turned over in the hands as it's made)
-            B.q.multiply(B.spin.setFromAxisAngle(UP_Y, 2.4 * c))
-            const u = Math.min(1, Math.max(0, (w.t - BALL_UP_AT) / BALL_UP_S))
-            if (u > 0) { const sm = u * u * (3 - 2 * u); B.p.lerp(B.top, sm); B.p.y += Math.sin(Math.PI * sm) * 0.04 }
+            const cr = crumpleAt(c, B.crumple)
+            B.p.copy(B.mid).setY(B.mid.y + cr.lift + BALL_R * 0.86)
+            B.spin.setFromAxisAngle(UP_Y, Math.atan2(-st.along.z, st.along.x) + crumpleTurn(seat, cr.turn))
+            const u = Math.min(1, Math.max(0, (w.t - BALL_UP_AT) / BALL_UP_S)), sm = u * u * (3 - 2 * u)
+            B.q.copy(B.spin.slerp(B.q, sm))
+            if (u > 0) { B.p.lerp(B.top, sm); B.p.y += Math.sin(Math.PI * sm) * 0.04 }
             // (item 1406: the hand on it: clearHands)
             if (wi < BALL_HANDS.length) BALL_HANDS[wi].copy(B.p)
+            if (c < 1) continue
+            if (!B.shown[seat] && !B.was[seat]) tellSheet(PAPER_BALL_GEO, seat, { print: printOf(seat), used: 1 })
+            r.balled = true
           } else if (w.phase === 'drop') {
             const u = w.t / TOSS_S
             if (!r.balled || r.ballIn || u >= 1) continue
@@ -14806,16 +14827,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const posed = inRound && (seq || rag.out || rag.t < WAIST_S || (w.papers ?? 0) > 0)
       if (seq) {
         if (takeUp && w.t < paperStart('lift', takeUp, layNew, wipes)) SHIKI.swap.delete(w.seat)
-        else SHIKI.swap.set(w.seat, { off: 0, lay: 0, at: performance.now(), bare: true })
+        else SHIKI.swap.set(w.seat, { off: 0, at: performance.now(), bare: true, taken: layNew })
       }
       // (item 1157: a place's used paper taken up with its plate (as it's lifted off), a new one laid once it's wiped (item 1406: it was over the
-      // wipe's last stroke, the cloth still on it), before the clean chopsticks are (laid with them, it came down through them): barTableware's
-      // ShikiPapers draws it)
+      // wipe's last stroke, the cloth still on it), before the clean chopsticks are (laid with them, it came down through them): roasting/placemats'
+      // ShikiPapers draws the one crumpled up; item 1957: the new one's in their hands from its being drawn out till it's smoothed down (below))
       // (item 1608: not with what they took up only lifted onto the tray: the paper left as it is under the rest of what's on it)
       // (item 1842: closing up, no new one laid: the bar bare of them for the night)
-      if (w.phase === 'clearTake' && w.seat >= 0 && (w.strip ? w.strip.paper : SHIKI.used.has(w.seat) && !w.liftOnly)) {
+      if (w.phase === 'clearTake' && w.seat >= 0 && (w.rePaper || w.newPaper)) {
         // (item 1186: `off` the crumpling's own progress, as the plate's lifted off it (guestbar/paperBall's CRUMPLE_AT, CRUMPLE_S))
-        SHIKI.swap.set(w.seat, { off: paperOff(w.t, w.strip ? 'strip' : 'full'), lay: w.strip ? 0 : paperDown(w.t), at: performance.now() })
+        const off = w.rePaper ? paperOff(w.t, w.strip ? 'strip' : 'full') : 0
+        if (w.newPaper && w.t >= clearStart('back') + MAT_ON) SHIKI.swap.delete(w.seat)
+        else SHIKI.swap.set(w.seat, { off, at: performance.now(), bare: off >= 1 || !!w.newPaper, taken: !!w.newPaper })
       }
       // (item 1406: the cloth out as a place is cleared, from their taking it to the new paper; StaffFigure's told they're wiping then, at a place
       // in the getting ready, and going along the bar)
@@ -15008,9 +15031,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         else {
           /** a point at the place: along the bar toward the tray, back from its middle line toward them, up from its top */
           const at = (out: THREE.Vector3, along: number, back: number, up: number) => out.copy(st.mid).addScaledVector(st.along, along * S).addScaledVector(st.lay, -back).setY(top + up)
-          // (the new paper's near corners as it comes down (ShikiPapers: from 4 cm up and 5 cm toward them), the hands then drawn back off it)
-          const q = clearAt(t, 'paper'), left = (1 - paperDown(t)) ** 2, away = foldEase((q - PAPER_BY) / (1 - PAPER_BY))
-          const edge = (out: THREE.Vector3, sd: number) => at(out, 0.24 * sd, 0.12 + 0.05 * (left + away), HAND_UP + 0.04 * left + 0.02 * away)
+          // (by the new paper's near corners, drawn back off it (item 1957: its laying itself, below, over these))
+          const q = clearAt(t, 'paper'), toMat = foldEase(q / LAY_MAT.down[0])
+          const edge = (out: THREE.Vector3, sd: number) => at(out, 0.24 * sd, 0.17, HAND_UP + 0.02)
           const po = r ? runObjs.current.get(r.key) : undefined
           /** the plate's rim on their side, where it is now (none on it: before the place) */
           const grip = (out: THREE.Vector3) => {
@@ -15033,7 +15056,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               hand.lerp(onCloth(V.c, 0), foldEase(k))
               hand.y += Math.sin(Math.PI * k) * 0.03
             } else if (q <= 0) onCloth(hand, clearAt(t, 'wipe'))
-            else onCloth(hand, 1).lerp(edge(V.c, sd), foldEase(q / PAPER_FROM))
+            else onCloth(hand, 1).lerp(edge(V.c, sd), toMat)
             clothTurn = STROKE.turn
           }
           // (the hand on the tray's side; from the tray's far rim and back to it round their side of what's on it, the bottle stood on a plate among it;
@@ -15051,7 +15074,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             grip(V.a)
             V.a.lerp(rest(V.c), foldEase(clearAt(t, 'set')))
             if (R > 0 && t >= clearStart('cloth')) withCloth(V.a, 1)
-            else if (q > 0) V.a.lerp(edge(V.c, 1), foldEase(q / PAPER_FROM))
+            else if (q > 0) V.a.lerp(edge(V.c, 1), toMat)
           } else {
             edge(V.a, 1)
             const lt = t - (w.layT ?? clearStart('lay')), k = lt / CLEAR_BEAT.lay, tn = trayNow.current.get(wi)
@@ -15067,8 +15090,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           const ball = !!r?.paper && !!r.balled && wi < BALL_HANDS.length
           if (t < clearStart('lift')) V.b.lerpVectors(V.near, at(V.b, -0.04, 0.17, 0.05), foldEase(clearAt(t, 'reach')))
           else if (t < clearStart('cloth')) {
-            at(V.b, -0.04, 0.17, 0.05).lerp(at(V.c, 0, -0.06, 0.045), foldEase((t - clearStart('lift')) / 0.18))
-            if (ball) V.b.lerp(V.c.copy(BALL_HANDS[wi]).setY(BALL_HANDS[wi].y + 0.025), foldEase((t - CRUMPLE_AT) / (CRUMPLE_S * 0.6)))
+            at(V.b, -0.04, 0.17, 0.05).lerp(at(V.c, -0.2, -0.04, 0.045), foldEase((t - clearStart('lift')) / 0.18))
+            // (item 1957, the owner's 「店員再鋪或收墊紙的時候，樣子可以再更流暢」: both hands at the used paper as it's crumpled up, on its two ends and in over it with them, its folds standing up between
+            // them, round it as it's pressed into a ball; the one by the tray back there then, the other over onto the tray with the ball. It was made under the one hand)
+            if (r?.paper && t >= CRUMPLE_AT - GATHER_IN) {
+              const c = clamp01((t - CRUMPLE_AT) / CRUMPLE_S), cr = crumpleAt(c, CRUMPLING), wide = Math.max(0.046, (SHIKI_W / 2) * 0.92 * cr.sx) + 0.02 * pressOf(c)
+              const on = foldEase((t - CRUMPLE_AT + GATHER_IN) / (GATHER_IN * 1.5)), off = foldEase((t - BALL_UP_AT) / 0.16)
+              /** at the sheet's end on that side, over it and over the folds */
+              const by = (out: THREE.Vector3, sd: number) => at(out, SHIKI_ALONG * S + wide * sd, 0.02 - SHIKI_Z, HAND_UP + cr.lift + 0.012 * Math.sin(Math.PI * c))
+              V.a.lerp(by(V.c, 1), on * (1 - off))
+              V.b.lerp(by(V.c, -1), on)
+              if (ball && off > 0) V.b.lerp(V.c.copy(BALL_HANDS[wi]).setY(BALL_HANDS[wi].y + 0.025), foldEase((t - BALL_UP_AT) / 0.08))
+            }
           } else if (t < clearStart('lay')) {
             if (ball) V.b.copy(BALL_HANDS[wi]).setY(BALL_HANDS[wi].y + 0.025); else at(V.b, 0, -0.06, 0.045)
             if (R < 0) withCloth(V.b, -1)
@@ -15077,7 +15110,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               const k = clearAt(t, 'cloth')
               V.b.lerp(at(V.c, -0.3, 0.2, HAND_UP), foldEase(k))
               V.b.y += Math.sin(Math.PI * k) * 0.03
-              if (q > 0) V.b.lerp(edge(V.c, -1), foldEase(q / PAPER_FROM))
+              if (q > 0) V.b.lerp(edge(V.c, -1), toMat)
             }
           } else { const k = foldEase(clearAt(t, 'lay') / 0.8); edge(V.b, -1).lerp(V.near, k); V.b.y += Math.sin(Math.PI * k) * 0.04 }
           // (item 1421: the hand on the soy dish's side, toward the tray or not, out to it before the used paper's crumpled up (from by the
@@ -15804,13 +15837,57 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (item 1216, the owner's 「這過程還是不太OK，擦桌子記得要有抹布」: on a round along the bar (as the shop shuts, or in the getting ready),
       // the cloth in the right hand and the papers stacked on the left, before them as they walk, up over the bar's top as they come up to
       // it; at a place, the right hand on its paper as it's lifted and folded onto the stack, on the cloth as the bar's wiped, on a new one off
-      // the stack as it's carried over the place and laid (game/service/barPaper's beats): the paper in hand drawn here, its four quarters
-      // turned about its folds (guestbar/paperFold), and the stack; the hands put where they are (StaffFigure's handsAt). After the figure's
+      // the stack as it's carried over the place and laid (game/service/barPaper's beats): the paper in hand drawn here, folded as
+      // it's carried (roasting/placemats' tellSheet), and the stack; the hands put where they are (StaffFigure's handsAt). After the figure's
       // put where it's drawn this frame, for them to go with it)
       {
-        const f = frame.current, Q = paperQuarters.current, St = paperStacks.current, sh = paperShown.current
+        const f = frame.current, Hp = heldPapers.current, St = paperStacks.current, sh = paperShown.current
         let held = false, stacked = false
-        if (posed && o && f && St && Q.length === 4 && Q.every(Boolean) && wi < St.count) {
+        // (item 1957, the owner's 「店員再鋪或收墊紙的時候，樣子可以再更流暢」: a new paper laid at a place they've cleared: out of the apron's pocket in the left hand as the last of the wipe's done, the right with
+        // the cloth yet; carried over the place, opening out; its far edge down first, the near one let down after it; both palms to its middle and out over it to its two sides, its folds gone flat
+        // behind them (game/service/placemat's beats). It came down onto the bar by itself, a hand at each of its corners)
+        const matT = w.t - clearStart('paper') + MAT_OUT.s
+        if (w.phase === 'clearTake' && w.put && w.newPaper !== false && o && f && Hp && wi < Hp.count && matT >= 0 && w.t < clearStart('back') + MAT_ON) {
+          const O0 = SHIKI_MID.at[w.seat], X = SHIKI_MID.ax[w.seat], Z = SHIKI_MID.az[w.seat]
+          if (O0 && X && Z) {
+            o.updateWorldMatrix(true, false)
+            PR.inv.copy(f.matrixWorld).invert()
+            o.getWorldPosition(PR.me)
+            PR.ax.setFromMatrixColumn(o.matrixWorld, 0).normalize()
+            const s = SHIKI_MID.s || 1, H = CLEAR_HANDS[wi], up = HAND_UP * f.matrixWorld.getMaxScaleOnAxis()
+            const out = outAt(matT / MAT_OUT.s, MAT_OUT_NOW), q = clearAt(w.t, 'paper'), m = matAt(q, MAT_NOW)
+            // (which way along it their right is, across it away from them: the half on their right folded over onto the one on their left, the left hand on that, its far half over onto the near)
+            const R1 = PR.ax.x * X.x + PR.ax.z * X.z >= 0 ? 1 : -1, F = (O0.x - PR.me.x) * Z.x + (O0.z - PR.me.z) * Z.z >= 0 ? 1 : -1
+            // (where it's held: in the pocket; before them; by its near edge over the place)
+            o.localToWorld(PR.a.copy(MAT_HAND.pocket))
+            PR.g.lerpVectors(PR.a, o.localToWorld(PR.b.copy(MAT_HAND.out)), out.up)
+            gripOf(PR.b, PR.lifted.copy(O0).addScaledVector(UP_Y, PAPER_LIFT * s * m.up), X, Z, s, R1, F)
+            PR.g.lerp(PR.b, m.over).addScaledVector(UP_Y, 0.03 * s * Math.sin(Math.PI * m.over))
+            // (the left hand: down to the pocket, then where it's held; its palm out over it)
+            const palm = (at: THREE.Vector3, sd: number) => at.copy(O0).addScaledVector(X, R1 * sd * palmOut(m.smooth) * (SHIKI_W / 2) * s).addScaledVector(Z, -F * 0.018 * s).addScaledVector(UP_Y, up)
+            PR.o.copy(PR.g).addScaledVector(UP_Y, up * m.over + NEAR_UP * 0.88 * m.air * s)
+            if (m.mid > 0) PR.o.lerp(palm(PR.c, -1), m.mid)
+            H.left.lerp(PR.o, out.reach * (1 - m.off))
+            // (the right: from the waist straight to the middle of it, down on it from over it)
+            const r = foldEase((q - CLOTH_IN) / (LAY_MAT.mid[1] - CLOTH_IN))
+            if (r > 0) H.right.lerp(palm(PR.c, 1).addScaledVector(UP_Y, 0.05 * s * Math.sin(Math.PI * r)), r * (1 - m.off))
+            const far = Math.max(Math.hypot(H.left.x - PR.me.x, H.left.z - PR.me.z), Math.hypot(H.right.x - PR.me.x, H.right.z - PR.me.z))
+            o.userData.lean = PAPER_LEAN * foldEase((far - LEAN_FROM) / (LEAN_FULL - LEAN_FROM))
+            if (w.newPaper) {
+              // (stood up from the hand as it comes out of the pocket, from inside their front, and leant out over the bar)
+              const a = 1.48 * out.stood, c = Math.cos(a) * F, n = Math.sin(a)
+              PR.az.copy(Z).multiplyScalar(c).addScaledVector(UP_Y, n)
+              PR.o.copy(PR.g).addScaledVector(X, R1 * (SHIKI_W / 4) * s).addScaledVector(PR.az, (SHIKI_D / 2 - PAPER_GRIP_IN) * s).addScaledVector(Z, -F * MAT_HAND.slip * (1 - out.up) * s)
+              PR.az.multiplyScalar(F)
+              PR.m.makeBasis(X, PR.c.crossVectors(PR.az, X), PR.az).scale(PR.sc.set(s, s, s)).setPosition(PR.o)
+              Hp.setMatrixAt(wi, PR.out.multiplyMatrices(PR.inv, PR.m))
+              const flat = m.smooth > 0 ? palmOut(m.smooth) : PALM.from * m.mid
+              tellSheet(Hp.geometry, wi, { print: printOf(w.seat), fold: m.fold, sideX: R1, sideZ: F, air: m.air, ridges: RIDGES.fresh * (1 - m.fold), left: flat, right: flat })
+              held = true
+            }
+          }
+        }
+        if (posed && o && f && St && Hp && wi < St.count) {
           o.updateWorldMatrix(true, false)
           PR.inv.copy(f.matrixWorld).invert()
           const s = SHIKI_MID.s || 1, fs = f.matrixWorld.getMaxScaleOnAxis(), H = CLEAR_HANDS[wi], each = STACK_EACH * s
@@ -15831,8 +15908,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           H.right.copy(PR.ready)
           const O0 = seq ? SHIKI_MID.at[w.seat] : undefined, X = seq ? SHIKI_MID.ax[w.seat] : undefined, Z = seq ? SHIKI_MID.az[w.seat] : undefined
           if (seq && O0 && X && Z) {
-            // (item 1239: the paper in hand the print of the place it's off or for, as the places alternate)
-            heldShikiSide(wi, w.seat)
             const st = seats[w.seat], right = barRight(w.seat), up = HAND_UP * fs
             o.getWorldPosition(PR.me)
             // (its half on their left over onto the one on their right, then its far half across the bar over onto the near: a quarter, nearest
@@ -15852,11 +15927,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               if (step === 'stow') return out.lerpVectors(PR.lifted, onStack(tq, PR.b), e).addScaledVector(UP_Y, 0.03 * s * Math.sin(Math.PI * k))
               if (step === 'take') return onStack(tq, out)
               if (step === 'carry') return out.lerpVectors(onStack(tq, PR.b), PR.lifted, e).addScaledVector(UP_Y, 0.03 * s * Math.sin(Math.PI * k))
-              if (step === 'lay') return out.copy(PR.lifted).addScaledVector(UP_Y, -PAPER_LIFT * s * e)
+              // (item 1957: its far edge down on the bar first, the near one in the hand yet (airAt))
+              if (step === 'lay') return out.copy(PR.lifted).addScaledVector(UP_Y, -PAPER_LIFT * s * foldEase(k / 0.6))
               return out.copy(O0)
             }
+            /** (item 1957) how far its near edge is held up over the rest of it: as it opens out over the place, till it's let down */
+            const airAt = (tq: number) => { const { step, k } = paperAt(tq, takeUp, layNew, wipes); return step === 'carry' ? 1 - paperWhere(tq, takeUp, layNew, wipes).fold : step === 'lay' ? 1 - foldEase(k) : 0 }
             /** the hand on the paper in hand, by its near edge */
-            const grip = (tq: number, out: THREE.Vector3) => gripOf(out, paperO(tq, PR.o), X, Z, s, s1, s2).addScaledVector(UP_Y, up)
+            const grip = (tq: number, out: THREE.Vector3) => gripOf(out, paperO(tq, PR.o), X, Z, s, s1, s2).addScaledVector(UP_Y, up + NEAR_UP * 0.88 * s * airAt(tq))
             /** the hand on the cloth as the bar's wiped (the stroke's `p`): from side to side over the place (barWipe's strokeAt), from their
              * right, where it's held */
             const ragHand = (p: number, out: THREE.Vector3) => {
@@ -15883,6 +15961,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
                 gripOf(PR.g, onStack(tq, PR.c), X, Z, s, s1, s2).addScaledVector(UP_Y, up)
                 return out.lerpVectors(PR.a, PR.g, e)
               }
+              // (item 1957: smoothed flat with the palm: from its near edge to its middle, out over it to their right, up off it and over to the other side)
+              if (step === 'smooth') {
+                const pm = palmAt(k, PALM_NOW)
+                PR.g.copy(O0).addScaledVector(X, -s1 * pm.along * (SHIKI_W / 2) * s).addScaledVector(Z, -s2 * 0.018 * s).addScaledVector(UP_Y, up + 0.035 * s * pm.up)
+                return grip(tq, out).lerp(PR.g, pm.mid)
+              }
               // (back off the place to before them before they go on)
               if (step === 'out') return out.lerpVectors(was('out'), PR.ready, e)
               return grip(tq, out)
@@ -15896,9 +15980,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             // (the paper in hand: from its being lifted to its being put on the stack; from its being taken off it to its being laid, and
             // where it's been laid till they're done at the place)
             const where = paperWhere(w.t, takeUp, layNew, wipes)
-            if (where.at === 'hand' || (layNew && w.t >= paperStart('lay', takeUp, layNew, wipes))) {
-              paperFrame(PR.m, paperO(w.t, PR.o), X, Z, s).premultiply(PR.inv)
-              for (let q = 0; q < 4; q++) Q[q]!.setMatrixAt(wi, PR.out.multiplyMatrices(PR.m, foldQuarter(PR.fq, q, where.fold, s1, s2)))
+            if ((where.at === 'hand' || (layNew && w.t >= paperStart('lay', takeUp, layNew, wipes))) && !SHIKI.none.has(w.seat)) {
+              Hp.setMatrixAt(wi, paperFrame(PR.m, paperO(w.t, PR.o), X, Z, s).premultiply(PR.inv))
+              // (item 1239: the print of the place it's off or for; item 1957: folded as it's carried, its creases gone flat behind the palm as it's smoothed)
+              const st1 = paperAt(w.t, takeUp, layNew, wipes), pm = palmAt(st1.step === 'smooth' ? st1.k : st1.step === 'out' ? 1 : 0, PALM_NOW), used = SHIKI.used.has(w.seat)
+              const flat = (k: number) => (k > 0 ? palmOut(k) : PALM.from * pm.mid)
+              // (their right the way the half that stays put is: -s1)
+              tellSheet(Hp.geometry, wi, { print: printOf(w.seat), used: used ? 1 : 0, fold: where.fold, sideX: s1, sideZ: s2, air: airAt(w.t), ridges: (layNew ? RIDGES.fresh : used ? RIDGES.used : 0) * (1 - where.fold),
+                left: flat(s1 > 0 ? pm.right : pm.left), right: flat(s1 > 0 ? pm.left : pm.right) })
               held = true
             }
           }
@@ -15922,7 +16011,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (!held) {
           const l = heldLinger.current[wi] ?? 0
           if (l > 0) { heldLinger.current[wi] = l - 1; held = true }
-          else if (sh.held[wi]) for (const q of Q) q?.setMatrixAt(wi, HIDE_M)
+          else if (sh.held[wi]) Hp?.setMatrixAt(wi, HIDE_M)
         }
         if (!stacked && sh.stack[wi]) St?.setMatrixAt(wi, HIDE_M)
         sh.held[wi] = held
@@ -15934,7 +16023,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (item 1216: the papers in hand and the stacks shown only while someone has one; their copies sent again as they move)
     {
       const sh = paperShown.current, anyHeld = sh.held.some(Boolean), anyStack = sh.stack.some(Boolean)
-      if (anyHeld || sh.heldWas) for (const q of paperQuarters.current) if (q) { q.visible = anyHeld; q.instanceMatrix.needsUpdate = true }
+      if (heldPapers.current && (anyHeld || sh.heldWas)) { heldPapers.current.visible = anyHeld; heldPapers.current.instanceMatrix.needsUpdate = true }
       if (paperStacks.current && (anyStack || sh.stackWas)) { paperStacks.current.visible = anyStack; paperStacks.current.instanceMatrix.needsUpdate = true }
       sh.heldWas = anyHeld
       sh.stackWas = anyStack
@@ -16980,6 +17069,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   // shop shut and they went home, and grown again the next day with nothing drawn again, the second server's cloth, papers and stack of
   // plates weren't there to show (none in their hand all the getting ready, the papers laid by nobody's hand). Those not out are hidden)
   const waiterCount = Math.max(waiters.current.length, CLEAR_HANDS.length)
+  // (item 1957: each one's paper in hand and their stack told by themselves how they lie: as many of either as there may be servers)
+  const heldGeo = useMemo(() => ({ paper: sheetGeometry(waiterCount), stack: stackGeometry(waiterCount) }), [waiterCount])
+  useEffect(() => () => { heldGeo.paper.dispose(); heldGeo.stack.dispose() }, [heldGeo])
   const waiterKit = useMemo(() => (
     <>
       {/* (a server's stack of dried plates, on their tray on the way from the dryer back to the racks) */}
@@ -16988,16 +17080,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           {Array.from({ length: UNLOAD_CARRY }, (_, i) => <group key={i} position={[0, i * NEST_GAP * IN_SINK, 0]} rotation-y={i * 1.1} scale={IN_SINK} name={`stack-plate-${i}`}><PlateKinds design={i + 3} /></group>)}
         </group>
       ))}
-      {/* (item 1216: a paper in a floor server's hand as they take the bar's papers up or lay new ones, its four quarters to fold it by, one of
-          each for each server; the stack of them on their left hand. Shown only then; the bar's papers' own program) */}
-      {SHIKI_QUARTERS.map((g, q) => (
-        <instancedMesh key={`held-paper-${q}`} name={`held-paper-${q}`} args={[g, SHIKI_MAT, waiterCount]} receiveShadow frustumCulled={false} visible={false}
-          raycast={() => {}} ref={(m) => { paperQuarters.current[q] = m; if (m) hideAll(m) }} />
-      ))}
-      <instancedMesh name="held-paper-stacks" args={[SHIKI_STACK_GEO, SHIKI_MAT, waiterCount]} receiveShadow frustumCulled={false} visible={false}
+      {/* (item 1216: a paper in a floor server's hand as they take the bar's papers up or lay new ones, one
+          for each server; the stack of them on their left hand. Shown only then; the bar's papers' own program) */}
+      <instancedMesh name="held-papers" args={[heldGeo.paper, SHIKI_MAT, waiterCount]} receiveShadow frustumCulled={false} visible={false}
+        raycast={() => {}} ref={(m) => { heldPapers.current = m; if (m) hideAll(m) }} />
+      <instancedMesh name="held-paper-stacks" args={[heldGeo.stack, SHIKI_MAT, waiterCount]} receiveShadow frustumCulled={false} visible={false}
         raycast={() => {}} ref={(m) => { paperStacks.current = m; if (m) hideAll(m) }} />
     </>
-  ), [waiterCount])
+  ), [waiterCount, heldGeo])
   return (
     <group ref={frame} name="bar-frame" scale={scale} position={offset}>
       {/* (the walking paths' map, in edit mode when asked for (item 168)) */}
@@ -17898,7 +17988,7 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
 /** (item 1216) scratch for a round along the bar's hands, cloth and papers (none made anew each frame) */
 const PR = { ready: new THREE.Vector3(), stackAt: new THREE.Vector3(), ax: new THREE.Vector3(), az: new THREE.Vector3(), me: new THREE.Vector3(),
   o: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), g: new THREE.Vector3(), lifted: new THREE.Vector3(),
-  qm: new THREE.Vector3(), rag: new THREE.Vector3(), sc: new THREE.Vector3(), m: new THREE.Matrix4(), fq: new THREE.Matrix4(), inv: new THREE.Matrix4(),
+  qm: new THREE.Vector3(), rag: new THREE.Vector3(), sc: new THREE.Vector3(), m: new THREE.Matrix4(), inv: new THREE.Matrix4(),
   out: new THREE.Matrix4() }
 const HIDE_M = new THREE.Matrix4().makeScale(0, 0, 0)
 /** (item 1349) the round for the pairs and the baskets as the shop shuts: the hand out over a basket's mouth (CH_DIP, its fingers in by
@@ -17950,17 +18040,23 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * come up to the place from close by, or on from the last one, it isn't up at once). (Item 1420: where it goes, putFor's) */
 const PUT_RATE = 8
 /** (item 1420) where each counter's top is flat from, before a place's middle line (its near edge, the bar's units: tests/e2e/_edge1420.mjs, rays
- * straight down; item 1965: the long counter's as the side one's), and its places' papers (barTableware's SHIKI_HOMES): from the place's
+ * straight down; item 1965: the long counter's as the side one's), and its places' papers (placemats' SHIKI_HOMES): from the place's
  * middle along the counter, their two ends; their near edge */
 const COUNTER_EDGE = [-0.338, -0.338]
 /** (item 1421) where a place's soy dish is set down as its paper's changed (the bar's units, from the place's middle: along it, and back toward
- * the server, as PLACE has them), and how much lower than it stood (it stood 0.5 mm over the paper, the paper 0.5 mm over the bar: barTableware's).
+ * the server, as PLACE has them), and how much lower than it stood (it stood 0.5 mm over the paper, the paper 0.5 mm over the bar: placemats').
  * Before the place's middle, past its pair's rest: 9 cm across, 3.8 cm clear of the pair, 2.3 cm in from the long counter's edge (COUNTER_EDGE),
  * 6 cm and more from the tray's end put down before the papers (obonDown), clear of both hands at the new paper's near corners */
 const DISH_ASIDE = { along: 0, lay: -0.23, down: 0.0005 }
 /** (item 1421) the hand on a soy dish as it's moved: on its rim on their side (out from its middle, the bar's units: 0.8 of its 4.5 cm), half a hand
  * over its foot as on a plate's rim (clearHands' low) */
 const DISH_GRIP = { out: 0.036, up: HAND_UP }
+/** (item 1957) laying a new paper at a place cleared: the left hand in the apron's pocket, and up out of it before them, over the bar (their own frame); how far in the sheet is from the hand as it's
+ * in there yet (the bar's units); (s) how long the one in hand's drawn on for as they go on to the next step, till the place's own is; how long before the used one's crumpled up their hands go to it;
+ * and how far into that what's crumpled up in it (the basket's tissues, closing up) is out of sight in the ball */
+const MAT_HAND = { pocket: new THREE.Vector3(-0.06, 0.3, 0.3), out: new THREE.Vector3(-0.15, 0.66, 0.4), slip: 0.16 }
+const MAT_ON = 0.04, GATHER_IN = 0.14, ROUND_BALLS = 0.6
+const MAT_NOW = newMatNow(), MAT_OUT_NOW = newOutNow(), PALM_NOW = newPalmNow(), CRUMPLING = newCrumple()
 const PAPER_SPAN = [SHIKI_ALONG - SHIKI_W / 2, SHIKI_ALONG + SHIKI_W / 2] as const, PAPER_NEAR = SHIKI_Z - SHIKI_D / 2
 /** (item 1420) a pair lying on a tray's floor: over what's put on it (+0.006), its sticks' roots (their undersides) 1.5 mm over the floor as on a
  * place's rest; and turned this far from the tray, lying out along it (pairFlat lays them along its turn's x, the tray's across) */

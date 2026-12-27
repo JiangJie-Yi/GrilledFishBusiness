@@ -91,7 +91,7 @@ feature('耗材總表：剩多少、每晚用多少、還能撐幾晚、什麼�
     and('三種語言都有名稱與說明', (w) => { for (const r of w.rows) for (const l of ['zh', 'ja', 'en'] as const) { expect(supplyName(r.id, l), `${r.id} ${l}`).toBeTruthy(); expect(supplyTip(r.id, l), `${r.id} ${l}`).toBeTruthy() } })
     and('每一樣都買得到，而且便宜得起', (w) => { for (const r of w.rows) { expect(r.n).toBeGreaterThan(0); expect(r.cost).toBeGreaterThan(0); expect(packsOf(r.id, 2)).toEqual({ n: 2 * r.n, cost: 2 * r.cost, fuel: r.id === CHARCOAL }) } })
     and('每一類都有東西', (w) => { for (const g of SUPPLY_GROUPS) expect(w.rows.some((r: { group: string }) => r.group === g.id), g.id).toBe(true) })
-    and('還沒有人用的（吧台的餐墊紙）先不列、也不自動訂', (w) => { expect(inPlay(PLACEMAT)).toBe(false); expect(w.rows.some((r: { id: string }) => r.id === PLACEMAT)).toBe(false) })
+    and('吧台的餐墊紙也在表上（第 1957 項起，一位客人用一張）', (w) => { expect(inPlay(PLACEMAT)).toBe(true); expect(w.rows.some((r: { id: string }) => r.id === PLACEMAT)).toBe(true) })
   })
   scenario('每晚用多少：剛開始照一般的量，過幾晚就照自己店裡的', ({ given, when, then, and }) => {
     given('一間新的店', (w) => { w.b = newNights(); w.row = supplyRow(TAKE_BAG) })
