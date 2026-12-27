@@ -6,6 +6,8 @@ import { CALM_HOLD, CALM_STEPS, EASED_STEPS, GIVEN, PLACE_WAIT, STANDS_BY, backI
 import { BOW, BOW_LEN, BOW_OVER, BOW_TAKEN, bowAt, claspAt } from '@/game/staff/bow'
 import { HASTE_MOST, HASTE_PACE, hasteOf, hastePace } from '@/game/staff/rushPace'
 import { ticketHead, ticketTitle } from '@/ui/kit/ticketWords'
+import { CALM_ASK } from '@/shops/grill/bar'
+import { CALM_FLOOR, calmGot, calmKind, calmRound, pressCalm } from '@/shops/grill/guestbar/calmRun'
 import type { Ticket } from '@/game/kitchen/orderTickets'
 
 /** a kitchen's order waiting to be made */
@@ -117,6 +119,40 @@ feature('送小菜是一張真的招待單（第 2023 項，店主 12-27：「�
     then('收掉的是還沒送到的兩張', (w) => { expect(w.dropped).toEqual([true, true, false]) })
     and('成本只算動過手的兩份', (w) => { expect(w.b).toEqual({ cost: 16, stock: 3 }) })
     and('隔天一張也不剩', (w) => { expect(w.all.some((t: Treat) => treatOn(t))).toBe(false) })
+  })
+})
+
+feature('小孩的「給飲料」（第 1293 項的流程照舊，第 2023 項：按下去就有反應）', () => {
+  /** child 12 sat at the bar, told to take a drink: what's given back as it's pressed */
+  const told = (w: Record<string, any>) => {
+    w.back = 0
+    CALM_ASK.used.clear(); CALM_ASK.treats.clear()
+    CALM_ASK.give = (_id, share) => { w.back += share; return share }
+    Object.assign(CALM_FLOOR, { seat: (id: number) => (id === 12 ? 3 : -1), here: (id: number) => id === 12 && !w.left })
+    w.pressed = pressCalm(12, 'drink')
+  }
+  /** it, `ms` after now */
+  const later = (ms: number) => calmRound(performance.now() + ms)
+
+  scenario('按下去，去冰箱拿到', ({ given, when, then, and }) => {
+    given('小孩等得不耐煩，按「給飲料」', told)
+    then('當下就在進行，耐心補 50%，他等著起身去拿', (w) => { expect(w.pressed).toBe(true); expect(calmKind(12)).toBe('drink'); expect(w.back).toBeCloseTo(0.5); expect(CALM_ASK.treats.has(12)).toBe(true) })
+    and('再按一次沒有用，不會補兩次', (w) => { expect(pressCalm(12, 'drink')).toBe(false); expect(w.back).toBeCloseTo(0.5) })
+    when('走到冰箱的路上', () => { later(20000) })
+    then('還在進行', () => { expect(calmKind(12)).toBe('drink') })
+    when('拿到了', () => { calmGot(12); later(100) })
+    then('完成，等一下就收起來，耐心不再多補', (w) => { expect(calmKind(12)).toBeNull(); later(3000); expect(w.back).toBeCloseTo(0.5) })
+  })
+  scenario('走到冰箱才發現被拿光', ({ given, when, then }) => {
+    given('按了「給飲料」', told)
+    when('冰箱裡沒有小孩喝的了', () => { calmGot(12, false) })
+    then('馬上收起來，不會卡在那裡', () => { expect(calmKind(12)).toBeNull() })
+  })
+  scenario('還沒去拿就走了', ({ given, when, then, and }) => {
+    given('按了「給飲料」', told)
+    when('他跟家人先走了', (w) => { w.left = true; later(100) })
+    then('收起來', () => { expect(calmKind(12)).toBeNull() })
+    and('冰箱那一瓶不再留給他', () => { expect(CALM_ASK.treats.has(12)).toBe(false) })
   })
 })
 
