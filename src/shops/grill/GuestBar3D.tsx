@@ -13038,6 +13038,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             clothStart()
             return
           }
+          // (item 1964: the bar ready, the menus left in the drawers from the night before back on the pile, before the floor's swept: after it, the one server in by then never came to them
+          // before the doors opened, nor had she a hand free for it all evening: three or four a night went out, and in three nights there'd have been none on the pile)
+          if (!open && !SHOP.leaving && !offToday(wi) && menuStart(true)) return
           // (item 1238, the owner's 「閉店時，有人物在店內時，應該要找事做。」: the bar ready and the doors not open yet (they stood at their
           // places till then, seven seconds and more): the floor swept along behind the stools, a place's stretch of the aisle at a time, the
           // floor's servers off one list (game/service/barPrep's sweepJob), the hand broom and the pan out as for broken glass; out from their
@@ -13057,8 +13060,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
               return
             }
           }
-          // (item 1964: and the menus left in the drawers from the night before back on the pile)
-          if (!open && !SHOP.leaving && !offToday(wi) && menuStart(true)) return
           const slot = readySlot()
           const spoken = new Set(waiters.current.flatMap((x) => x.carry ?? []))
           // (not while its customer's still sat there with their rice or soup (item 600): their bowls and chopsticks cleared with it once

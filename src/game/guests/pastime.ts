@@ -237,11 +237,11 @@ export const READ_AWAY_S: Record<Reading, number> = { book: 0.85, cards: 0.55, p
 /**
  * (item 1966) The menu, `t` s into having it out of the drawer at their place and opened, or into shutting it and putting it back: how far out the drawer is (`out`); how far the menu is on
  * its way into it (`way`: 0 before them, 1 lying in it), whether it's in their hands (`has`); the right hand, `k` of the way `from` one thing `to` the next (their side, the drawer's pull,
- * the menu, its cover); how far the left's on its corner of it (`left`); how far it's shut (`shut`, 1 .. 0), how far their eyes are down at the drawer (`down`)
+ * the menu, its cover); how far the left's on its corner of it (`left`), whose it goes with (`by`: 0 the right's, 1 the left's: from one to the other only with both on it); how far it's shut (`shut`, 1 .. 0), how far their eyes are down at the drawer (`down`)
  */
-export type MenuHands = { out: number; way: number; has: boolean; from: MenuGrip; to: MenuGrip; k: number; left: number; shut: number; down: number; back: boolean }
+export type MenuHands = { out: number; way: number; has: boolean; from: MenuGrip; to: MenuGrip; k: number; left: number; by: number; shut: number; down: number; back: boolean }
 export type MenuGrip = 'side' | 'pull' | 'menu' | 'cover'
-export const newMenuHands = (): MenuHands => ({ out: 0, way: 1, has: false, from: 'side', to: 'side', k: 0, left: 0, shut: 1, down: 0, back: false })
+export const newMenuHands = (): MenuHands => ({ out: 0, way: 1, has: false, from: 'side', to: 'side', k: 0, left: 0, by: 0, shut: 1, down: 0, back: false })
 const st = (x: number, a: number, b: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
 /** what the right hand's at, from when: there by the next one's time less the way to it */
 const TAKES: readonly (readonly [number, number, MenuGrip])[] = [[0, 0.35, 'pull'], [0.7, 0.92, 'menu'], [1.6, 1.85, 'pull'], [2.12, 2.36, 'cover']]
@@ -257,7 +257,8 @@ export function menuHands(beat: 'out' | 'away', t: number, o: MenuHands): MenuHa
     o.out = st(t, 0.35, 0.7) * (1 - st(t, 1.85, 2.12))
     o.has = t >= 0.92
     o.way = 1 - st(t, 0.95, 1.6)
-    o.left = st(t, 1.15, 1.6)
+    o.left = st(t, 1.08, 1.48)
+    o.by = st(t, 1.48, 1.6)
     o.shut = 1 - st(t, 2.34, READ_OUT_S.menu)
     o.down = st(t, 0.1, 0.4) * (1 - st(t, 1.05, 1.5))
     o.back = t < 1.9
@@ -267,7 +268,8 @@ export function menuHands(beat: 'out' | 'away', t: number, o: MenuHands): MenuHa
   o.out = st(t, 0.67, 0.97) * (1 - st(t, 1.98, 2.24))
   o.has = t < 1.82
   o.way = st(t, 1.17, 1.8)
-  o.left = 1 - st(t, 1.17, 1.45)
+  o.left = 1 - st(t, 1.27, 1.55)
+  o.by = 1 - st(t, 1.17, 1.27)
   o.shut = st(t, 0.05, 0.42)
   o.down = st(t, 0.4, 0.7) * (1 - st(t, 2.1, 2.5))
   o.back = t > 0.3 && t < 2.05

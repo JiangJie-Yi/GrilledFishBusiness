@@ -214,15 +214,17 @@ feature('等餐時翻菜單：從座位抽屜拿出來，看完放回去（第 1
     given('一整段動作', () => { w.all = run('out') })
     then('抽屜全拉開了，菜單才離開抽屜', () => { for (const a of w.all) if (a.way < 1 && a.way > 0) expect(a.out, `${a.t}`).toBe(1) })
     and('手先搭在拉把上才拉，抽屜動的時候手一直在拉把上', () => { for (const a of w.all) if (a.out > 0 && a.out < 1) expect([a.from, a.to, a.k], `${a.t}`).toEqual([a.t < 1 ? 'side' : 'menu', 'pull', 1]) })
+    and('換手時一直有手拿著：左手搭上了才換過去，換好了右手才放', () => { for (const a of w.all) if (a.has) { if (a.by > 0) expect(a.left, `${a.t}`).toBe(1); if (a.by < 1) expect([a.to, a.k], `${a.t}`).toEqual(['menu', 1]) } })
     and('菜單到了面前、抽屜推回去了，才翻開', () => { for (const a of w.all) if (a.shut < 1) expect(a.way + a.out, `${a.t}`).toBe(0) })
-    and('最後兩手拿著、翻開了、抽屜關著', () => expect(w.all.at(-1)).toMatchObject({ out: 0, way: 0, has: true, left: 1, shut: 0, down: 0, to: 'cover' }))
+    and('最後兩手拿著、翻開了、抽屜關著', () => expect(w.all.at(-1)).toMatchObject({ out: 0, way: 0, has: true, left: 1, by: 1, shut: 0, down: 0, to: 'cover' }))
   })
   scenario('放回去：闔上、拉開抽屜、放好，再推回去', ({ given, then, and }) => {
     const w: { all: ReturnType<typeof run> } = { all: [] }
     given('一整段動作', () => { w.all = run('away') })
     then('闔好了才去拉抽屜', () => { for (const a of w.all) if (a.out > 0) expect(a.shut, `${a.t}`).toBe(1) })
     and('抽屜全拉開了，菜單才放進去；放好了才推', () => { for (const a of w.all) { if (a.way > 0 && a.way < 1) expect(a.out, `${a.t}`).toBe(1); if (a.t > 1.5 && a.out < 1) expect(a.way, `${a.t}`).toBe(1) } })
-    and('最後抽屜關著、菜單在裡面、兩手都空了', () => expect(w.all.at(-1)).toMatchObject({ out: 0, way: 1, has: false, left: 0, to: 'side', down: 0 }))
+    and('右手拿住了，左手才放開', () => { for (const a of w.all) if (a.has) { if (a.by > 0) expect(a.left, `${a.t}`).toBe(1); if (a.by < 1) expect([a.to, a.k], `${a.t}`).toEqual(['menu', 1]) } })
+    and('最後抽屜關著、菜單在裡面、兩手都空了', () => expect(w.all.at(-1)).toMatchObject({ out: 0, way: 1, has: false, left: 0, by: 0, to: 'side', down: 0 }))
   })
 })
 

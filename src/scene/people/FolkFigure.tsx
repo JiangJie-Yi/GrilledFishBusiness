@@ -1315,7 +1315,8 @@ function menuPose(beat: 'out' | 'away', t: number, hold: THREE.Vector3, lp: THRE
   }
   // (still seen as it's let go of in there: the one lying in the drawer drawn from then (guestbar/menuPile), never neither)
   r.shown = m.has || (beat === 'away' && t < 1.92) ? 1 : 0
-  r.free = 1 - m.left
+  // (the right hand's till the left's on it: half way between the two as the left came for it, it hung in the air with neither on it)
+  r.free = 1 - m.by
   roundFront(rp, REST.R, RD_FREE, m.left)
   r.rr = RD_HAND.menu * m.left
   const a = menuGrip(RD_V, m.from, bar, u, lean), b = menuGrip(RD_V2, m.to, bar, u, lean), near = (m.from === 'pull' && m.to === 'menu' && beat === 'out') || (m.from === 'menu' && m.to === 'pull' && beat === 'away')
