@@ -2,7 +2,7 @@
 // Osaka on the upper board, what's from next door on the lower with the shop's own bin, each in its own bag over its ticket (how much it holds, what a hundred grams of it is), what it's like,
 // what it's best for, how many there are; bought by the bag, ordered as everything else is (stock/onOrder), and one of them the rice that's bought in by itself. The bin's how much there
 // is in all and where: what's bought is what's used and what's left, all of it the stock's one number.
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import { money, moneyFine } from '@/data/currency'
 import { tl, type Lang } from '@/data/i18n'
 import { RICE_KINDS, RICE_SHELVES, type RiceId } from '@/data/rice'
@@ -39,9 +39,9 @@ export function RiceShelf({ lang, stock, cash, onBuy, taste }: {
             <h4>{s.says[lang]}</h4>
             <ul>
               {s.rices.map((id) => {
-                const cost = sackCost(id), room = bagsRoom(id, have, buys.sewn) > 0
-                return <Bay key={id} lang={lang} id={id} cost={cost} can={room && cash >= cost} room={room} usual={buys.kind === id} due={way[riceGood(id)] ?? 0}
-                  tip={comingSaid(orders, riceGood(id), way[riceGood(id)] ?? 0, lang)} onBuy={onBuy} />
+                const cost = sackCost(id), room = bagsRoom(id, have, buys.sewn) > 0, due = way[riceGood(id)] ?? 0, { sewn, open } = sacksKept(id)
+                return <Bay key={id} lang={lang} id={id} price={money(cost)} each={moneyFine(hundredCost(id))} can={room && cash >= cost} room={room} usual={buys.kind === id}
+                  sewn={sewn} open={open} due={due} tip={comingSaid(orders, riceGood(id), due, lang)} onBuy={onBuy} />
               })}
               {s.id === 'near' && <BinBay lang={lang} all={stock[RICE_STOCK] ?? 0} taste={taste} />}
             </ul>
@@ -52,26 +52,27 @@ export function RiceShelf({ lang, stock, cash, onBuy, taste }: {
   )
 }
 
-function Bay({ lang, id, cost, can, room, usual, due, tip, onBuy }: {
-  lang: Lang; id: RiceId; cost: number; can: boolean; room: boolean; usual: boolean; due: number; tip: string; onBuy: (id: string, n: number) => number | void
+/** one of them (drawn again only as something of its own changes: not for each bowl dished up, as the bin's is) */
+const Bay = memo(function Bay({ lang, id, price, each, can, room, usual, sewn, open, due, tip, onBuy }: {
+  lang: Lang; id: RiceId; price: string; each: string; can: boolean; room: boolean; usual: boolean; sewn: number; open: number; due: number; tip: string; onBuy: (id: string, n: number) => number | void
 }) {
-  const r = RICE_KINDS[id], ui = shelfUi(lang), { sewn, open } = sacksKept(id)
+  const r = RICE_KINDS[id], ui = shelfUi(lang)
   return (
     <li className={usual ? 'is-usual' : undefined}>
       <span className="rice-stand"><RiceSackArt id={id} /></span>
-      <span className="rice-ticket"><b>{r.kg} kg</b><FitLine min={8}>{`100 g ${moneyFine(hundredCost(id))}`}</FitLine></span>
+      <span className="rice-ticket"><b>{r.kg} kg</b><FitLine min={8}>{`100 g ${each}`}</FitLine></span>
       <FitLine className="rice-name" min={10}>{r[lang]}</FitLine>
       <FitLine className="rice-from" min={8}>{r.from[lang]}</FitLine>
       <FitLine min={9}>{r.about[lang]}</FitLine>
       <span className="rice-best" title={ui.best(id)}><Glyph id="bowl" size={12} /><FitLine min={8}>{riceBestFor(id, lang)}</FitLine></span>
       <FitLine className={sewn || open || due ? 'rice-have' : 'rice-have is-none'} min={8}>{ui.have(sewn, open)}{due > 0 && <em title={tip}>+{due}</em>}</FitLine>
-      <button type="button" className={`chiller-btn chiller-fill${can ? '' : ' is-off'}`} aria-disabled={!can} title={room ? ui.buyTip(id, money(cost)) : ui.full} onClick={(e) => spent(e, can && onBuy(riceGood(id), 1))}>
-        <FitLine min={9}>{ui.buy} {money(cost)}</FitLine>
+      <button type="button" className={`chiller-btn chiller-fill${can ? '' : ' is-off'}`} aria-disabled={!can} title={room ? ui.buyTip(id, price) : ui.full} onClick={(e) => spent(e, can && onBuy(riceGood(id), 1))}>
+        <FitLine min={9}>{`${ui.buy} ${price}`}</FitLine>
       </button>
       <label title={ui.usualTip}><input type="radio" name="rice-usual" checked={usual} onChange={() => { setUsual(id); tabSound() }} /><FitLine min={8}>{ui.usual}</FitLine></label>
     </li>
   )
-}
+})
 
 /** the bin: which rice there's most of in it, and where the rest is; researching, a click takes a rice ball out of it to try, a right click puts one back */
 function BinBay({ lang, all, taste }: { lang: Lang; all: number; taste: Taste }) {
