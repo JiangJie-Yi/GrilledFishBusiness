@@ -206,7 +206,7 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
     wrist(arm, hand, W).applyMatrix4(M2)
     W.y += DOWN[i]
     // (one at their own head's the pose's: a glass at their mouth, a hand up on their hat, further off than that)
-    const d = armsLength(facing(NOW, e, FACE), W.x - V.x, W.y - V.y, W.z - V.z, facing(TURNED, e, FACE0)), most = (SHORT_ARM.most + SHORT_ARM.slack) * (1 + (room.own ?? 0) * (1 - f.far[i])) * unit
+    const d = armsLength(facing(NOW, e, FACE), W.x - V.x, W.y - V.y, W.z - V.z, facing(TURNED, e, FACE0)), most = (SHORT_ARM.most + SHORT_ARM.slack) * (1 + own * (1 - f.far[i])) * unit
     if (d <= most && !f.loose[i]) {
       if (!DOWN[i]) continue
       BACK[i].y = DOWN[i]
@@ -228,8 +228,8 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
     for (let n = 0; n < 6; n++) {
       roundHim(P3, W3, W3, HEAD)
       const far = armsLength(AHEAD, P3.x - S3.x, P3.y - S3.y, P3.z - S3.z)
-      if (far <= SHORT_ARM.most + SHORT_ARM.slack) break
-      P3.sub(S3).multiplyScalar(SHORT_ARM.most / far).add(S3)
+      if (far <= most / unit + 1e-6) break
+      P3.sub(S3).multiplyScalar((most / unit - SHORT_ARM.slack) / far).add(S3)
     }
     // (and one let go of down to where it hangs)
     if (f.loose[i]) { P3.lerp(S3.fromArray(arm.Wh), f.loose[i]); hand.quaternion.slerp(QN.identity(), f.loose[i]) }
