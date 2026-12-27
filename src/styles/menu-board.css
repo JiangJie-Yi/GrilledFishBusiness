@@ -564,6 +564,27 @@
   color: #c4442f;
 }
 
+/* (item 2028) he's heard: three dots, one after the other, till he answers */
+.nb-chat .is-thinking i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 5px 4px 3px 0;
+  border-radius: 50%;
+  background: currentcolor;
+  opacity: 0.3;
+  animation: nb-thinking 0.9s infinite;
+}
+.nb-chat .is-thinking i:nth-of-type(2) { animation-delay: 0.15s; }
+.nb-chat .is-thinking i:nth-of-type(3) { animation-delay: 0.3s; }
+@keyframes nb-thinking {
+  30% { opacity: 1; transform: translateY(-2px); }
+  60% { opacity: 0.3; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nb-chat .is-thinking i { animation: none; opacity: 0.6; }
+}
+
 .nb-chat .from-me {
   align-self: flex-end;
   background: #c4442f;
