@@ -13,14 +13,15 @@ import { STATION_GO } from '@/game/kitchen/sakeStand'
 export const BLESS_MORE = 1.2
 
 // ── they spend more ──
-/** how likely each has a dish more than they'd have had, one at the most (game/guests/flow's dishCap), sat in or to take away */
-export const BLESS_DISH = 0.18
+/** how likely each has a dish more than they'd have had, one at the most: of those sat in, only who'll eat it up (game/guests/leftovers' eatsUp: a child's had enough, and it'd be scraped into the
+ * bin); less for a takeaway */
+export const BLESS_DISH = 0.4, BLESS_DISH_AWAY = 0.25
 /** how much more the dearer dish draws them: its price (no more than it's worth, game/money/economy's fairPrice) to this power, times its own pull (as game/guests/tastes' `pay` has it for those
  * who don't mind the price); less for a takeaway, no fish before anything else on that one (game/kitchen/orderPick's mainPull) to hold it down */
 export const BLESS_DEAR = 0.4, BLESS_DEAR_AWAY = 0.22
 export const blessPull = (on: boolean, price: number, seated = true) => (on && price > 0 ? (price / 100) ** (seated ? BLESS_DEAR : BLESS_DEAR_AWAY) : 1)
-/** a dish more or none, by a roll (0..1) */
-export const blessDish = (on: boolean, roll: number) => (on && roll < BLESS_DISH ? 1 : 0)
+/** a dish more or none, by a roll (0..1): `room`, whether they'll eat it up */
+export const blessDish = (on: boolean, roll: number, seated = true, room = true) => (on && (room || !seated) && roll < (seated ? BLESS_DISH : BLESS_DISH_AWAY) ? 1 : 0)
 /** how much likelier each is to ask for another bowl of rice, to have a tokkuri with it, and to be off to the fridge for a drink */
 export const BLESS_AGAIN = 1.5, BLESS_SAKE = 2, BLESS_THIRST = 1.5
 

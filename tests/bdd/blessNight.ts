@@ -6,6 +6,7 @@ import { comesAlone, drinksAlcohol, kindOf } from '@/data/guests'
 import { RICE_SIDE } from '@/data/sides'
 import { crowdCap, crowdMask, mayComeIn } from '@/game/guests/crowdCap'
 import { dishCap, FLOWS, hourGap, wantOf } from '@/game/guests/flow'
+import { eatsUp } from '@/game/guests/leftovers'
 import { okawariChance } from '@/game/guests/okawari'
 import { orderBy, readyIn } from '@/game/guests/phoneOrders'
 import { flowOf, visitStars, writesReview, type Visit } from '@/game/guests/reputation'
@@ -44,8 +45,8 @@ export function nightsOf(nights: number, blessed: boolean, stars = 4.2, seed = 2
     const spans: BlessSpan[] = [], hands: number[] = Array(KITCHEN.hands).fill(0), stools: number[] = Array(SEATS).fill(0), bench: { id: number; since: number }[] = []
     let door = 0, away = 0, was = false, sat: Sat[] = [], boxes: number[] = []
     const order = (who: number, want: number, seated: boolean, on: boolean, now: number) => {
-      const kind = kindOf(who).kind, cap = dishCap(on, seated), ids: string[] = [], dishes: Dish[] = []
-      pickOrders(MENU, seated ? appetite(who, want, cap) : Math.min(want, cap), (e) => {
+      const kind = kindOf(who).kind, cap = dishCap(false, seated), own = seated ? appetite(who, want, cap) : Math.min(want, cap), ids: string[] = [], dishes: Dish[] = []
+      pickOrders(MENU, own + blessDish(on, rnd(), seated, eatsUp(kind, own + 1)), (e) => {
         if (rnd() > takesAt(e.price, worthTo(who, e.price))) return tooDear(ids.length, rnd())
         ids.push(...e.parts.map((x) => x.id))
         dishes.push({ price: e.price, ready: 0 })
@@ -62,7 +63,7 @@ export function nightsOf(nights: number, blessed: boolean, stars = 4.2, seed = 2
       return { dishes, sides, rice }
     }
     const sit = (who: number, seat: number, now: number, on: boolean) => {
-      const { dishes, sides, rice } = order(who, Math.max(1, wantOf('steady', rnd(), rnd())) + blessDish(on, rnd()), true, on, now)
+      const { dishes, sides, rice } = order(who, Math.max(1, wantOf('steady', rnd(), rnd())), true, on, now)
       if (!dishes.length) return
       out.sat++; out.dishes += dishes.length; out.most = Math.max(out.most, dishes.length)
       stools[seat] = Infinity
@@ -92,7 +93,7 @@ export function nightsOf(nights: number, blessed: boolean, stars = 4.2, seed = 2
       if (now < 570 && boxes.length < TAKEOUT_MAX && away > takeoutGap(!open, crowd) * (0.6 + rnd() * 0.8)) {
         away = 0
         const ahead = hands.filter((h) => h > now).length / 2
-        const by = orderBy(rnd()), { dishes, sides } = order(someone(minute), takeoutSize(by === 'app', rnd()) + blessDish(on, rnd()), false, on, now)
+        const by = orderBy(rnd()), { dishes, sides } = order(someone(minute), takeoutSize(by === 'app', rnd()), false, on, now)
         if (dishes.length) { out[by]++; out.awaySpent += dishes.reduce((m, d) => m + d.price, sides); boxes.push(now + readyIn(dishes.map(() => FIRE_MIN), ahead) * brisk(on) + FETCHED) }
       }
       sat = sat.filter((g) => {

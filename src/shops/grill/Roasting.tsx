@@ -87,7 +87,7 @@ import { leftOf as riceLeftOf } from './kitchen/SideBowls'
 import { ateAll, eatenAfter, gaveUpOnNext, holdsOn, overstayed, seenState, sideTill, theirsToEat } from '@/game/guests/stay'
 import { MEALS, sidesLeft } from '@/game/guests/meal'
 import { beginMeal, clearBones, dropMorsel, eatPiece, offPlate, putDown, sweepMorsels } from './roasting/morsel'
-import { leftOf, quartersOf, saysLeft } from '@/game/guests/leftovers'
+import { eatsUp, leftOf, quartersOf, saysLeft } from '@/game/guests/leftovers'
 import { CHOP_HOLDS, chopsMoving } from '@/game/guests/chopHold'
 import { RICE_SIDE, riceName } from '@/data/sides'
 import { SOUP_SERVE_S, SOUP_SIDE, soupReady, takeBowl } from '@/game/kitchen/soup'
@@ -3297,12 +3297,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const devNext = import.meta.env.DEV && by === 'walk' && TAKEOUT_NEXT_DEV.dishes.length ? TAKEOUT_NEXT_DEV.dishes : null
       const pool = devNext && entries ? entries.filter((e) => e.parts.every((pt) => devNext.includes(pt.id)) && (!TAKEOUT_NEXT_DEV.sets || e.parts.length > 1)) : entries
       // (item 1946: and by what their kind goes for, how they look at a price, how much they eat (game/guests/tastes))
-      const kind = kindOf(id).kind, cap = dishCap(blessed, seated)
+      const kind = kindOf(id).kind, cap = dishCap(false, seated)
       // (item 1965: and sat at the bar, their fish first)
       const main = (parts: readonly { id: string }[]) => (seated ? mainPull(orders, parts) : 1)
       const theirs = (e: { parts: readonly { id: string }[]; price: number }) => entryPull(e) * likes(kind, e.parts, e.price) * main(e.parts), food = (x: string) => foodPull(x) * likes(kind, [{ id: x }]) * main([{ id: x }])
       // (item 1945: what they'd have had anyway, and on top of it the one more they're drawn to)
-      const usual = seated ? appetite(id, want, cap) : Math.min(want, cap)
+      // (item 2027: and with Ebisu's blessing on the shop another, for those sat in who'll eat it up)
+      const own = seated ? appetite(id, want, cap) : Math.min(want, cap), usual = own + blessDish(blessed, Math.random(), seated, eatsUp(kind, own + (charmer ? 2 : 1)))
       // (item 2027: and with Ebisu's blessing on the shop, the dearer the more they'd have it; one marked up past what it's worth, no more tempting for that)
       const drawn = (e: NonNullable<typeof entries>[number]) => theirs(e) * blessPull(blessed, Math.min(e.price, fairPrice(e)), seated)
       let lastPrice = 0
@@ -3451,7 +3452,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (seat !== undefined && BENCH.ids.length && onOrder && !SHOP.closing && !LAST_CALL.on && !wakeFirst(BENCH.ids[0], performance.now())) {
         const id = BENCH.ids.shift()!
         BENCH.since.delete(id)
-        const want = Math.max(1, wantOf(flow.current, Math.random(), Math.random())) + blessDish(blessed, Math.random()) + (LATE.on && Math.random() < LATE_MORE ? 1 : 0)
+        const want = Math.max(1, wantOf(flow.current, Math.random(), Math.random())) + (LATE.on && Math.random() < LATE_MORE ? 1 : 0)
         const { orders, said, lines, dear } = placeOrders(id, want, null, bar ? hasMore(id, PULL, Math.random()) : null)
         if (orders.length) {
           BENCH.up.add(id)
@@ -3543,7 +3544,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // (item 1781: and those coming in to a stool)
         boardLook(id)
         // (the deep night's crowd orders more (the owner's: a different class of customer then))
-        const want = Math.max(1, wantOf(flow.current, Math.random(), Math.random())) + blessDish(blessed, Math.random()) + (LATE.on && Math.random() < LATE_MORE ? 1 : 0)
+        const want = Math.max(1, wantOf(flow.current, Math.random(), Math.random())) + (LATE.on && Math.random() < LATE_MORE ? 1 : 0)
         // (item 1945: and one on their own, drawn by whoever's looking after them, maybe a dish more)
         const { orders, said, lines, dear } = placeOrders(id, want, null, bar && !couple ? hasMore(id, PULL, Math.random()) : null)
         guestSeq.current = Math.max(guestSeq.current, id)
@@ -3654,7 +3655,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (item 1685: nor a pupil come for a takeaway, or ringing one in, on their own (comesAlone))
       while ((rider ? !canRide(id) : !comesAlone(id, minute)) && id < guestSeq.current + 400) id++
       guestSeq.current = id
-      const want = dev ? TAKEOUT_NEXT_DEV.dishes.length : takeoutSize(rider, Math.random()) + blessDish(blessed, Math.random())
+      const want = dev ? TAKEOUT_NEXT_DEV.dishes.length : takeoutSize(rider, Math.random())
       if (by !== 'walk') {
         PHONE.ring = { id, by, want, t: 0 }
         phoneRung(id, by, minutesNow())

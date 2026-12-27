@@ -53,7 +53,8 @@ export const wantOf = (flow: FlowKind, r: number, r2: number) => 1 + Math.floor(
 
 /** (item 1738, balanced to Osaka's prices: a Tenma counter izakaya's bill is about ¥3,000 to ¥4,000 a head, a set and a skewer or two more
  * and their drinks) how many of the dishes they want a customer sat at the bar orders at once: three, four with the lucky cat's blessing
- * (two and three before, a bill of about ¥2,900 at the new prices, measured over a whole night, tests/e2e/_night1525); a takeaway as before */
+ * (two and three before, a bill of about ¥2,900 at the new prices, measured over a whole night, tests/e2e/_night1525); a takeaway as before.
+ * (Item 2027: that fourth is for those who'll eat it up now, on top of these (game/play/blessing's blessDish)) */
 export const DISH_CAP = 3
 export const dishCap = (blessed: boolean, seated = true) => (seated ? DISH_CAP : 2) + (blessed ? 1 : 0)
 /** (item 1738) how many dishes a customer sat at the bar orders on average on a day of `flow` (wantOf over its rolls, at least one, capped) */

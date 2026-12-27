@@ -1,6 +1,10 @@
 import { expect } from 'vitest'
 import { blessBuffs, blessDish, blessEased, blessPull, blessTick, blessedFor, BLESSED_AT, BLESS_EASE, BLESS_MORE, BLESS_WORTH, bottleFor, bottlesLeft, type BlessSpan } from '@/game/play/blessing'
 import { remarkOf, reviewChance, satisfaction, visitStars, type Visit } from '@/game/guests/reputation'
+import { kindOf } from '@/data/guests'
+import { dishCap, wantOf } from '@/game/guests/flow'
+import { eatsUp, leaveChance } from '@/game/guests/leftovers'
+import { appetite } from '@/game/guests/tastes'
 import { STATION_GO } from '@/game/kitchen/sakeStand'
 import { feature, scenario } from './bdd'
 import { nightsOf, toldOf } from './blessNight'
@@ -60,6 +64,30 @@ feature('供一杯清酒：客人多一點、點得更多、氣氛更好、好�
       expect(blessPull(true, 150)).toBeGreaterThan(1)
     })
     and('最多多點一道', () => { for (let r = 0; r <= 1; r += 0.05) expect(blessDish(true, r)).toBeLessThanOrEqual(1) })
+  })
+
+  scenario('多點的那一道只給還吃得下的人，不會點到吃不完', ({ given, when, then, and }) => {
+    given('兩萬位坐吧台的客人，各自本來就想點幾道', (w) => {
+      let s = 7
+      const rnd = () => ((s = (s * 48271) % 2147483647) / 2147483647)
+      w.guests = Array.from({ length: 20000 }, (_, i) => {
+        const own = appetite(i + 1, Math.max(1, wantOf('steady', rnd(), rnd())), dishCap(false))
+        return { kind: kindOf(i + 1).kind, own, roll: rnd() }
+      })
+    })
+    when('供酒時各自決定要不要再點一道', (w) => { for (const g of w.guests) g.dishes = g.own + blessDish(true, g.roll, true, eatsUp(g.kind, g.own + 1)) })
+    const sum = (l: { kind: Parameters<typeof eatsUp>[0]; own: number; dishes: number }[], f: (g: (typeof l)[number]) => number) => l.reduce((a, g) => a + f(g), 0) / l.length
+    then('平均每位多點 0.15 道以上，沒有人多兩道', (w) => {
+      expect(sum(w.guests, (g) => g.dishes - g.own)).toBeGreaterThan(0.15)
+      for (const g of w.guests) expect(g.dishes - g.own).toBeLessThanOrEqual(1)
+    })
+    and('多點的每一道都在自己的食量裡：小孩、阿嬤本來就夠了，不會多點', (w) => {
+      for (const g of w.guests) if (g.dishes > g.own) expect(eatsUp(g.kind, g.dishes)).toBe(true)
+    })
+    and('剩下沒吃完的跟沒供酒時差不多', (w) => {
+      const left = (g: { kind: Parameters<typeof eatsUp>[0] }, n: number) => { let p = 0; for (let nth = 0; nth < n; nth++) p += leaveChance({ kind: g.kind, nth, drinks: 1, hurry: false, gripes: 0, taste: 80, sick: false }); return p }
+      expect(sum(w.guests, (g) => left(g, g.dishes)) / sum(w.guests, (g) => left(g, g.own))).toBeLessThan(1.08)
+    })
   })
 
   scenario('等菜等得比較不煩：加持中的時間只算四分之三，開始和結束都不會跳', ({ given, when, then, and }) => {

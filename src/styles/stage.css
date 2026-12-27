@@ -446,6 +446,8 @@
   top: calc(var(--hud-top) + 84px);
   right: calc(28px + var(--clock-w, 163px));
 }
+/* (item 2027: its list open, over the menu's fold handle: that stood on the last of its lines, a line lower now) */
+.crowd-chip.is-open { z-index: 12; }
 .crowd-chip-pill {
   display: flex;
   align-items: center;
