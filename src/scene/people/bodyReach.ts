@@ -47,7 +47,7 @@ export const SHORT_DEV: { off: boolean; seen?: (f: FigureReach, s: THREE.Vector3
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __shortArm: SHORT_DEV })
 
 const B = new THREE.Matrix4(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), V = new THREE.Vector3(), W = new THREE.Vector3(), AX = new THREE.Vector3(), S3 = new THREE.Vector3(), W3 = new THREE.Vector3(), P3 = new THREE.Vector3()
-const AHEAD = new THREE.Vector3(0, 0, 1), OWNED = new THREE.Vector3(), PIV = new THREE.Vector3(), HEAD = new THREE.Vector3(), FACE = new THREE.Vector3(), FACE0 = new THREE.Vector3(), UPWARD = new THREE.Vector3(0, 1, 0), NONE = newReach(), TURNED = newReach()
+const OWNED = new THREE.Vector3(), PIV = new THREE.Vector3(), HEAD = new THREE.Vector3(), FACE = new THREE.Vector3(), FACE0 = new THREE.Vector3(), UPWARD = new THREE.Vector3(0, 1, 0), NONE = newReach(), TURNED = newReach()
 const Q = new THREE.Quaternion(), QO = new THREE.Quaternion(), QN = new THREE.Quaternion(), QH = new THREE.Quaternion(), M4 = new THREE.Matrix4()
 const SH = [new THREE.Vector3(), new THREE.Vector3()], WR = [new THREE.Vector3(), new THREE.Vector3()], ON: (THREE.Vector3 | null)[] = [null, null], NOW = newReach(), BACK = [new THREE.Vector3(), new THREE.Vector3()], DOWN = [0, 0]
 /** `o`'s own frame in `top`'s (above it): what's between them brought up to date */
@@ -227,9 +227,11 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
     S3.fromArray(arm.T)
     for (let n = 0; n < 6; n++) {
       roundHim(P3, W3, W3, HEAD)
-      const far = armsLength(AHEAD, P3.x - S3.x, P3.y - S3.y, P3.z - S3.z)
-      if (far <= most / unit + 1e-6) break
-      P3.sub(S3).multiplyScalar((most / unit - SHORT_ARM.slack) / far).add(S3)
+      // (in the room's measure: in their own, drawn out tall and thin, one out before them was a quarter further off than it is, and stopped that much short of its thing)
+      AX.copy(P3).applyMatrix4(M).sub(V)
+      const far = armsLength(FACE, AX.x, AX.y, AX.z, FACE0)
+      if (far <= most + 1e-6) break
+      P3.sub(S3).multiplyScalar((most - SHORT_ARM.slack * unit) / far).add(S3)
     }
     // (and one let go of down to where it hangs)
     if (f.loose[i]) { P3.lerp(S3.fromArray(arm.Wh), f.loose[i]); hand.quaternion.slerp(QN.identity(), f.loose[i]) }

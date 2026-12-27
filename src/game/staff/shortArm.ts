@@ -56,6 +56,9 @@ const OVER = { most: 1.05, up: 0.3 } as const
  * they were at it); at home upstairs or on their phone (`AT_HOME`), it's as much at their own head; by the bar, in between two of its customers (the way in to it straight before them, as far as that: GuestBar3D's besideSeat); and on their way with something held out before them */
 export const AT_WORK: Room = { top: 0, edge: 0.4, lean: 0.8, tall: 0.5, squat: 0.2, toes: 0.07, hop: 0.6, over: 0.3, slide: 0.2, bend: 0.95, turn: 0.7, step: 0.3, slow: 0.25 }
 export const WORKING: Room = { ...AT_WORK, hop: 0 }, AT_HOME: Room = { ...WORKING, own: AT_HEAD }, BY_THE_BAR: Room = { ...WORKING, top: 0.57, edge: 0.74, step: 0.12, slow: 0.4 }
+/** at the ingredient freezer, its rim as high as their mouth (crew's FZ_STAND before it): drawn up long, their head up over the rim and short of the lid their one hand holds up, their other in over
+ * the rim (bent over it as over a counter, their head was up through the lid) */
+export const AT_THE_FREEZER: Room = { ...WORKING, top: 0.77, edge: 0.5, lean: 0.2, bend: 0.2, squat: 0, over: 0.07, slide: 0 }
 /** the owner in his notch at the fire: the seasonings' ledge as high as his shoulder, the fire past it: stood up at it on his toes (bent over it he's no nearer, for all that it had him off the
  * floor and drawn out half as long again most of the night); the rest's his tongs' (bossTongs' tongsTo) */
 export const AT_THE_FIRE: Room = { top: 0.63, edge: 0.26, lean: 0.35, tall: 0.3, squat: 0, toes: 0.07, hop: 0, over: 0.07, turn: 0.7, step: 0.12, slow: 0.25, keeps: true }
@@ -155,7 +158,7 @@ function past(s: readonly P3[], w: readonly (P3 | null)[], b: Placed, unit: numb
 const ramp = (v: number, a: number, b: number) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
 /** what they're after: the way to it along the floor (a unit), how much of it is up or down (-1..1); a counter before them as high as their shoulder; which way round
  * they'd turn for it (one hand's thing before them: its shoulder forward; both hands' to a side of them: their chest to it; one out to that side: not at all); `most` they're to lean for it */
-const AT = { x: 0, z: 0, rise: 0, wall: false, turn: 0, tilt: 0, on: 0, most: 9 }
+const AT = { x: 0, z: 0, rise: 0, high: 0, wall: false, turn: 0, tilt: 0, on: 0, most: 9 }
 /** what the body does for it, `effort` 0..1: for something out before them it's leant first and drawn out then; for something high drawn out from the start and hardly leant; for
  * something low squat and leant; over a counter as high as their shoulder up first, or it's their chest against it */
 function posture(effort: number, room: Room, out: BodyReach) {
@@ -179,11 +182,12 @@ const BELLY = 0.2, HEAD = { neck: 0.5, up: 0.29, r: 0.27 } as const, OVER_IT = 0
 const AT_SHOULDER = 0.42, TALL = { rise: 0.3, lean: [0.35, 0.65] } as const
 /** (a counter whose edge is known) up to it, drawn out and up till their head and shoulder are over its top as they bend over it, their belly on its edge; and `more` (0 to 1) slid on over it, their feet in the air */
 function overIt(effort: number, room: Room, out: BodyReach, more = 0) {
-  const high = room.top > AT_SHOULDER, a = Math.max(0, Math.min(AT.most, room.lean + ((room.bend ?? room.lean) - room.lean) * more) - AT.tilt) * ramp(effort, high ? 0.2 : 0.1, high ? 1 : 0.9), c = Math.cos(a + AT.tilt), top = room.top, over = room.over ?? 0, slid = (room.slide ?? 0) * more
+  const high = room.top > AT_SHOULDER, a = Math.max(0, Math.min(AT.most, room.lean + ((room.bend ?? room.lean) - room.lean) * more) - AT.tilt) * ramp(effort, (high ? 0.2 : 0.1) + 0.3 * AT.high, high ? 1 : 0.9), c = Math.cos(a + AT.tilt), top = room.top, over = room.over ?? 0, slid = (room.slide ?? 0) * more
   out.turn = AT.turn * room.turn * ramp(effort, 0, 0.5)
   out.lx = AT.x * a; out.lz = AT.z * a
   out.tall = room.tall * (high ? ramp(effort, 0, 0.5) : ramp(effort, 0.1, 0.8))
-  out.on = AT.on * ramp(effort, 0, 0.35)
+  // (something up by their face, a pot's lid, a freezer's: drawn up to it from where they stand first, and only then a step nearer and leant in: up to it at once, their face was in it)
+  out.on = AT.on * ramp(effort, 0.5 * AT.high, 0.35 + 0.5 * AT.high)
   out.by = AT.x * (room.step ?? 0) * ramp(effort, 0.1, 0.7)
   out.piv = (room.edge! - AT.on) * Math.min(1, a / 0.3)
   // (turning over on its edge has them up by itself)
@@ -218,6 +222,7 @@ export function reachFor(s: readonly P3[], w: readonly (P3 | null)[], b: Placed,
   const m = Math.hypot(x, z)
   AT.x = m > 1e-9 ? x / m : 0; AT.z = m > 1e-9 ? z / m : 0
   AT.rise = y / (m + Math.abs(y) + 1e-9)
+  AT.high = ramp(AT.rise, TALL.rise, TALL.rise + 0.15)
   AT.wall = room.top > high - 0.05
   // (how far it's out before their chest, of the way to it)
   // (both hands' to a side of them: as far round as it is; crossed over to it, the hand from the other side was what couldn't get there)

@@ -30,7 +30,7 @@ import { airbrush, gradientMap } from './Person3D'
 import { cloneFigure, growParts, HAND_BIG, moreParts, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { addSleeves, bodyRound, reachArm, sleeveCuff, sleeveShare } from './sleeves'
 import { applyReach, newFigureReach, undoReach } from './bodyReach'
-import { AT_HOME, AT_WORK, BY_THE_BAR, CARRYING, LIFTING, POSED, SAT, WORKING } from '@/game/staff/shortArm'
+import { AT_HOME, AT_WORK, BY_THE_BAR, CARRYING, LIFTING, POSED, SAT, WORKING, type Room } from '@/game/staff/shortArm'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
@@ -1392,7 +1392,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       holds?: 'roll' | 'tissue' | null
       /** both hands where a job wants them, in the world (item 177: on the open sake bottle as it's poured, a tokkuri, a cup) */
       /** (item 1954: `arm`, how far their sleeves are drawn out to them (0 to 1)) */
-      handsAt?: { left: THREE.Vector3; right: THREE.Vector3; arm?: number }
+      /** (item 2012: `room`, how far their body may go for them there: game/staff/shortArm's) */
+      handsAt?: { left: THREE.Vector3; right: THREE.Vector3; arm?: number; room?: Room }
       /** (item 1654) sat at the till (roasting/crewWalk), and there with nothing to do just now: their hands where they rest on its counter
        * (handsAt), held there as they look about; nothing they're at */
       counter?: boolean
@@ -2411,7 +2412,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       fig.tray.matrixWorldNeedsUpdate = true
     }
     // (item 2012, last of all: their hands no further off than a short arm goes, their body after them; sat, from the waist up; at something of the shop's, off the floor for it if need be)
-    applyReach(reaching, dt, satK > 0.5 ? SAT : walk > 0.5 && !(job?.trayOff && !aside) ? ((job?.trayLift ?? 0) > 0.12 ? LIFTING : CARRYING) : job?.byBar ? BY_THE_BAR : reachK.current > 0.002 ? AT_WORK : home || phoning ? AT_HOME : holder || job?.prep || job?.shape !== undefined || job?.scrub !== undefined || job?.sweep !== undefined || job?.mopping !== undefined
+    applyReach(reaching, dt, satK > 0.5 ? SAT : walk > 0.5 && !(job?.trayOff && !aside) ? ((job?.trayLift ?? 0) > 0.12 ? LIFTING : CARRYING) : job?.byBar ? BY_THE_BAR : job?.handsAt?.room ? job.handsAt.room : reachK.current > 0.002 ? AT_WORK : home || phoning ? AT_HOME : holder || job?.prep || job?.shape !== undefined || job?.scrub !== undefined || job?.sweep !== undefined || job?.mopping !== undefined
       || job?.floorWipe !== undefined || job?.broom || job?.mop || oneK.current > 0.002 || toCloth > 0.001 ? WORKING : POSED)
   })
   // (clicked: the owner's ways with them (App's popover, item 348); the same handler from one redraw to the next (item 374: a new one each
