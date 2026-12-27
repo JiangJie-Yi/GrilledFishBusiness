@@ -5,7 +5,7 @@
  * trowelled concrete, its joints, stained where the bins have stood and dripped, and past the yard's low wall a strip of the back lane.
  *
  * One mesh and one picture (its long side 1024), laid in the room floor's frame from game/world/yard's plan and the ground's own square: the
- * asphalt a few millimetres over the earth and round its corners with it, its cut edge showing over the earth's (guestbar/ground's side), the slab
+ * asphalt a few millimetres over the earth and round its corners with it, its cut edge showing over the earth's (guestbar/groundCut), the slab
  * over it. All of it in the sun and the lamp's light (receiveShadow); darker as the ground's wet (GROUND_WET). Made once, at load.
  */
 import { memo, Suspense, useEffect, useMemo, useRef } from 'react'
@@ -25,7 +25,7 @@ const W = 1024, H = 512, CUT = 0.026, PROUD = 0.002
 /** the relief's repeat (the asphalt's stones, the concrete's grain) */
 const GRAIN = 0.3
 /** the lid's place on the road, how wide its frame is (blender/manhole.py's RADIUS) */
-const ROAD_LID = { x: -0.52, out: 0.64, r: 0.158 } as const
+export const ROAD_LID = { x: -0.52, out: 0.64, r: 0.158 } as const
 const LID_URL = import.meta.env.BASE_URL + 'models/manhole.glb'
 useGLTF.preload(LID_URL)
 const seeded = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
