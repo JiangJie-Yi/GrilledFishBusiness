@@ -22,7 +22,8 @@ export const THREE_SCENES: ReadonlySet<SceneAct> = new Set<SceneAct>(['vie', 'sh
 export type SweetId = 'hands' | 'lean' | 'feed' | 'dryer' | 'hug' | 'brow'
 export const SWEETS: readonly SweetId[] = ['hands', 'lean', 'feed', 'dryer', 'hug', 'brow']
 
-type Place = Pt & { yaw: number }
+/** where one of them is in it, and the way the whole of it's turned (`base`: 0, to the room's front) */
+export type Place = Pt & { yaw: number; base?: number }
 /** the middle of the open mat, where they're at it */
 const C: Pt = { x: -0.07, z: 0.93 }
 /** two either side of it, `d` apart, turned in to each other by `yaw` (a quarter turn: face to face; less, a little to the room's front, their faces seen) */
@@ -30,16 +31,25 @@ const pair = (d: number, yaw: number, z = C.z): readonly Place[] => [{ x: C.x - 
 const to = (a: Pt, b: Pt) => Math.atan2(b.x - a.x, b.z - a.z)
 /** one behind the other, a little to a side */
 const behind = (front: Pt, back: Pt): readonly Place[] => [{ ...front, yaw: 0 }, { ...back, yaw: to(back, front) }]
+/** (item 2014, the owner's 「這邊不曉得為何會面著牆壁」) the whole of it turned `by` round and stood about `mid`, nothing between them changed: those side by side, one behind the other, or three of them,
+ * all looking one way, looked straight at the room's front wall, 25 to 42 cm off; turned so, they look across the room to the stair's side with a metre and more before them, their faces three quarters
+ * seen as the view comes in */
+const turned = (ps: readonly Place[], by: number, mid: Pt): readonly Place[] => {
+  const x = ps.reduce((a, p) => a + p.x, 0) / ps.length, z = ps.reduce((a, p) => a + p.z, 0) / ps.length, c = Math.cos(by), s = Math.sin(by)
+  return ps.map((p) => ({ x: mid.x + (p.x - x) * c + (p.z - z) * s, z: mid.z - (p.x - x) * s + (p.z - z) * c, yaw: p.yaw + by, base: by }))
+}
+const SIDE = 1.12, THREE = 0.6
 /** where each of them stands in it: the left one, the right one, the one in the middle */
 const AT: Readonly<Record<Exclude<SceneAct, 'sweet'>, readonly Place[]>> = {
-  flirt: pair(0.64, 1.07), near: pair(0.58, 0.12), row: pair(0.74, 1.12), huff: pair(0.68, -0.62), amends: pair(0.68, 1.27),
-  vie: [{ x: -0.56, z: 0.86, yaw: 1.12 }, { x: 0.44, z: 0.86, yaw: -1.12 }, { x: -0.06, z: 1.02, yaw: 0 }],
-  showdown: [{ x: -0.55, z: 0.82, yaw: 1.12 }, { x: 0.45, z: 0.82, yaw: -1.12 }, { x: -0.05, z: 1.06, yaw: 0 }],
-  mediate: [{ x: -0.53, z: 1, yaw: -0.5 }, { x: 0.41, z: 1, yaw: 0.5 }, { x: -0.06, z: 0.72, yaw: 0 }],
+  flirt: pair(0.64, 1.07), near: turned(pair(0.58, 0.12), SIDE, { x: 0.27, z: 0.77 }), row: pair(0.74, 1.12), huff: pair(0.68, -1.2), amends: pair(0.68, 1.27),
+  vie: turned([{ x: -0.56, z: 0.86, yaw: 1.12 }, { x: 0.44, z: 0.86, yaw: -1.12 }, { x: -0.06, z: 1.02, yaw: 0 }], THREE, { x: 0.27, z: 0.46 }),
+  showdown: turned([{ x: -0.55, z: 0.82, yaw: 1.12 }, { x: 0.45, z: 0.82, yaw: -1.12 }, { x: -0.05, z: 1.06, yaw: 0 }], THREE, { x: 0.29, z: 0.43 }),
+  // (the owner between the two of them, a little behind; each turned well off to their own side: they'd both looked at the front wall, 40 cm off)
+  mediate: [{ x: -0.53, z: 0.84, yaw: -0.92 }, { x: 0.41, z: 0.84, yaw: 0.92 }, { x: -0.06, z: 0.56, yaw: 0 }],
 }
 const SWEET_AT: Readonly<Record<SweetId, readonly Place[]>> = {
-  hands: pair(0.56, 0.1), lean: pair(0.6, 0), feed: pair(0.63, 1.1), brow: pair(0.5, Math.PI / 2),
-  dryer: behind({ x: -0.04, z: 1.1 }, { x: 0.18, z: 0.68 }), hug: behind({ x: -0.12, z: 1.08 }, { x: 0.02, z: 0.67 }),
+  hands: turned(pair(0.56, 0.1), SIDE, { x: 0.27, z: 0.77 }), lean: turned(pair(0.6, 0), SIDE, { x: 0.36, z: 0.72 }), feed: pair(0.63, 1.1), brow: pair(0.5, Math.PI / 2),
+  dryer: turned(behind({ x: -0.04, z: 1.1 }, { x: 0.18, z: 0.68 }), SIDE, { x: 0.12, z: 0.76 }), hug: turned(behind({ x: -0.12, z: 1.08 }, { x: 0.02, z: 0.67 }), SIDE, { x: 0.02, z: 0.78 }),
 }
 export const placesOf = (act: SceneAct, way?: string | null): readonly Place[] => (act === 'sweet' ? SWEET_AT[(way as SweetId) ?? 'hands'] : AT[act])
 

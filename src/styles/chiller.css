@@ -83,10 +83,14 @@
   background: linear-gradient(180deg, #fff6f2, #fbe3dc);
 }
 
+/* (item 2033, the owner's 「這邊如果沒貨就純灰階，記得僅是食材圖片才這樣。」: the whole card was washed out by half, its red 0 and its button with it: now
+   it's the picture alone, all grey, and the rest of the card as it always is; its colours come back as it's in again) */
 .chiller-bin.is-out {
-  filter: saturate(0.5);
   background: linear-gradient(180deg, rgb(235 240 244 / 0.9), rgb(214 224 232 / 0.85));
 }
+.chiller-bin-head :is(.food-art, .food-art-band, .drink-icon) { transition: filter 0.6s ease; }
+.chiller-bin.is-out :is(.food-art-band, .drink-icon) { filter: grayscale(1); }
+.chiller-bin.is-out .food-art { filter: drop-shadow(0 2px 3px rgb(30 50 70 / 0.25)) grayscale(1); }
 
 /* (an empty bin clicked: a short shake, and its order buttons glow to say "buy some first") */
 /* (item 1737: a buy button that couldn't buy (short of money, nothing to fill) still takes the click, and shakes: ui/kit/spendFx's denyShake) */

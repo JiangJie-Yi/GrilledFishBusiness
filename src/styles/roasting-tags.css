@@ -138,6 +138,12 @@
 .gas-left.is-low { --gas: #ffb347; }
 .gas-left.is-out { --gas: transparent; color: #ff9d80; }
 
+/* (item 2000) lit from a view further off than the hearth's own: over the hearth, clear of its coals */
+.gas-left.is-far {
+  font-size: 12px;
+  transform: translateY(-40px);
+}
+
 .gas-left em { font-style: normal; }
 
 .gas-left i {

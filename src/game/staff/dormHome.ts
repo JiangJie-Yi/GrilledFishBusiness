@@ -2,7 +2,7 @@
 // another (game/staff/dormPlaces) to where it's done, down onto the cushion or the mat, at it, and up and away again; two of them at something together
 // begin it once both are there and leave off together. Run a frame at a time by shops/grill/rooms/DormRoom while the room's looked at (gone down from
 // and up to again, they're found in the middle of something). Pure numbers: the room draws them, dormPoses says how they hold themselves.
-import { BODY_R, CUSHIONS, STAIR_TOP, VACUUM_WAY, alongWay, clearAt, clearOfAll, facing, lengthOfWay, spotAt, stepAlong, wayBetween, TV_AT, type Pt, type SpotId } from './dormPlaces'
+import { across, offWall, BODY_R, CUSHIONS, STAIR_TOP, VACUUM_WAY, alongWay, clearAt, clearOfAll, facing, lengthOfWay, spotAt, stepAlong, wayBetween, TV_AT, type Pt, type SpotId } from './dormPlaces'
 import { OPENING, RESULT, gameOf } from './dormGame'
 import type { GameId } from '@/data/dormGames'
 import { CHORES, FOLD_S, HANG_S, LEAVES, ON_TABLE, PAIR_ACTS, PUT, SOLO_ACTS, TOO_LOUD, TOSS, beatsOf, isScene, needsOf, pairBeats, pairLong, pick, together, weightOf, type Beat, type HoldId, type HomeAct, type HomeNow, type HomeWho,
@@ -592,7 +592,7 @@ function stepOne(h: Home, p: HomePerson, dt: number, ctx: HomeCtx) {
   }
   // (there: round to the way it's done, down onto it)
   const q = p.pair ? h.who.get(otherOf(p.pair, p.side)) : undefined
-  const aim = b.turn === 'front' ? 0 : b.turn === 'tv' ? facing(p, TV_AT) : b.turn === 'them' && q ? facing(p, q) : at ? at.yaw : p.yaw
+  const aim = b.turn === 'front' ? across(p) : b.turn === 'tv' ? facing(p, TV_AT) : b.turn === 'them' && q ? facing(p, q) : at ? at.yaw : offWall(p, p.yaw)
   p.yaw += wrap(aim - p.yaw) * Math.min(1, dt * (p.stance === 'belly' || p.stance === 'back' ? 9 : 5))
   if (p.low < 1) {
     // (lying down, turned to it first)

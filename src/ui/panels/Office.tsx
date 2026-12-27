@@ -7,7 +7,7 @@ import { BOSS_BODY } from '@/game/staff/bossStamina'
 import { personName } from '@/data/people'
 import { canDismiss } from '@/game/staff/hiring'
 import { createPortal } from 'react-dom'
-import { useEffect, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react'
+import { useEffect, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
 import { askTab, OFFICE_FOCUS, officeFocusAt, onOfficeFocus } from '@/ui/kit/officeFocus'
 import { useDrag } from '@/ui/kit/useDrag'
 import { tl, type Lang } from '@/data/i18n'
@@ -143,6 +143,8 @@ const CharmStat = ({ w, lang }: { w: Worker; lang: Lang }) => {
     <small className={`ofc-draws${seen ? '' : ' is-idle'}`}>{!seen ? tl(lang, '內場不受影響', '厨房では効果なし', 'none in the kitchen') : w.look.female ? tl(lang, '吸引男客', '男性客を呼ぶ', 'draws men in') : tl(lang, '吸引女客', '女性客を呼ぶ', 'draws women in')}</small>
   </>
 }
+/** (item 2029) the staff strip's order after the owner: with him, the first line full of the kitchen's and the counter's eight places, the second the floor's and the stock room's */
+const STRIP: readonly Role[] = ['manager', 'chef', 'sous', 'cashier', 'server', 'stock']
 /** (item 444: the owner's; item 1666, the owner's 「精神統一像老闆那樣做在外圈」: everyone's, on the roster and on their card) one's spirit round their
  * face: a faint track and the spirit's arc from the top round, green, amber below half (`is-low` on the face's holder), red worn out (`is-worn`);
  * under them an ink rim, from inside the face's own inked edge to under the ring (item 1761, the owner's 「SVG頭像有白邊感，要處理掉」: the 38 px
@@ -263,7 +265,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
           <div className="ofc-roster-bar">
           <div className="ofc-roster">
             <div className="ofc-roster-group">
-              <span className="ofc-roster-role">{t('大廚', '大将')}</span>
+              <span className="ofc-roster-role"><FitLine>{t('大廚', '大将')}</FitLine></span>
               <span className="ofc-roster-seats">
                 {/* (his spirit round his face (item 444): green, amber as he tires, red worn out; asleep on his futon down in the shop, a 睡 by
                     it) */}
@@ -280,7 +282,8 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                 })()}
               </span>
             </div>
-            {roles.map((r) => {
+            {/* (item 2029: the kitchen's and the counter's on the first line, the floor's and the stock room's on the second: eight places to each) */}
+            {[...roles].sort((a, b) => STRIP.indexOf(a.role) - STRIP.indexOf(b.role)).map((r) => {
               const mine = people.filter((x) => x.role === r.role && hired[x.id])
               const best = pickHires(people.filter((x) => x.role === r.role && !hired[x.id]), [{ role: r.role, max: 1 }], {})[0]
               // (item 1982, the owner's 「這個可以Remove」: the open places only those someone can still be taken on for; the counter full, none, and a job with
@@ -288,8 +291,8 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
               const places = mine.length + openPlaces(r.role, hireCap(r) - mine.length, counterHands)
               if (!places) return null
               return (
-                <div key={r.role} className={`ofc-roster-group is-${r.role}`}>
-                  <span className="ofc-roster-role">{roleOf(r, true)}</span>
+                <div key={r.role} className={`ofc-roster-group is-${r.role}`} style={{ '--seats': places } as CSSProperties}>
+                  <span className="ofc-roster-role"><FitLine>{roleOf(r, true)}</FitLine></span>
                   <span className="ofc-roster-seats">
                     {Array.from({ length: places }, (_, i) => {
                       const w = mine[i]
@@ -315,8 +318,7 @@ export function Office({ dish, lang, cash, hired, onHire, onFire, onClose, onRes
                           onDragOver={(e) => { if (fits) e.preventDefault() }}
                           onDrop={(e) => { e.preventDefault(); const w = people.find((x) => x.id === e.dataTransfer.getData('text/plain')); if (w && w.role === r.role && !hired[w.id]) onHire(w); setDragRole(null) }}
                           title={best ? t3('點一下選人，或把應徵者拖到這裡', 'クリックで選ぶ／応募者をここへドラッグ', 'Click to choose, or drag an applicant here') : ''}>
-                          <span className="ofc-seat-ring"><Glyph id="plus" size={14} /></span>
-                          <small>{t('空缺', '空き')}</small>
+                          <span className="ofc-seat-ring"><Glyph id="plus" size={11} /><small>{t('空缺', '空き')}</small></span>
                         </button>
                       )
                     })}

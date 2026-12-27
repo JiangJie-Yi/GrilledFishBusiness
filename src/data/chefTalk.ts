@@ -43,8 +43,9 @@ export const CHEF_TALK = {
     no: () => pick(['好，那先這樣。', '沒問題，需要再叫我。', '了解，我去顧火。', '行，那我先備料。']),
     noStock: (dish: string) => pick([`${dish}的材料沒了，先進貨吧。`, `冰箱裡沒有做${dish}的料了，老闆要先叫貨。`, `欸，${dish}的料剛好用完了，要先補貨。`]),
     unknownFood: () => pick(['這個我們店裡沒有耶，換一樣吧。', '這個沒進貨喔，要不要看看別的？']),
-    made: (dish: string, taste: number, chose: boolean) =>
-      `${aside('zh', 0.25)}${chose ? pick([`我照我的方式做成${dish}了。`, `那我做成${dish}。`, `交給我就對了，${dish}，`]) : pick([`${dish}好了，`, `來，${dish}。`, `${dish}做好了，`, `${dish}出爐，小心燙。`])}${verdict.zh(taste)}已經記在「未上架」了。`,
+    // (item 2028: `on`, the menu has it already: not said to be put under 未上架, where it isn't)
+    made: (dish: string, taste: number, chose: boolean, on = false) =>
+      `${aside('zh', 0.25)}${chose ? pick([`我照我的方式做成${dish}了。`, `那我做成${dish}。`, `交給我就對了，${dish}，`]) : pick([`${dish}好了，`, `來，${dish}。`, `${dish}做好了，`, `${dish}出爐，小心燙。`])}${verdict.zh(taste)}${on ? '這道菜單上已經有了。' : '已經記在「未上架」了。'}`,
     warn: (dish: string) => pick([`${dish}？……這個搭配有點冒險，`, `老闆確定？${dish}我是沒做過，`, `${dish}啊……好吧，你是老闆，`]),
     batch: (dishes: string[]) => pick([`我試了${dishes.join('、')}，都記在廚房的「未上架」了，你看看哪些能上菜單。`,
       `好，一口氣做了${dishes.join('、')}，你挑挑看。`, `${dishes.join('、')}都做好了，評語記在「未上架」裡。`]),
@@ -96,7 +97,7 @@ export const CHEF_TALK = {
     no: () => pick(['分かりました。', 'じゃあ仕込みに戻ります。']),
     noStock: (dish: string) => `${dish}の材料が切れています。仕入れをお願いします。`,
     unknownFood: () => 'それはうちにはないですね。',
-    made: (dish: string, taste: number, chose: boolean) => `${aside('ja', 0.2)}${chose ? `私のやり方で${dish}にしました。` : `${dish}、できました。`}${verdict.ja(taste)}「未掲載」に書いておきました。`,
+    made: (dish: string, taste: number, chose: boolean, on = false) => `${aside('ja', 0.2)}${chose ? `私のやり方で${dish}にしました。` : `${dish}、できました。`}${verdict.ja(taste)}${on ? 'これはもうメニューに載っています。' : '「未掲載」に書いておきました。'}`,
     warn: (dish: string) => `${dish}ですか……ちょっと冒険ですね。`,
     batch: (dishes: string[]) => `${dishes.join('、')}を試作して「未掲載」に書きました。`,
     batchNone: () => '試せるものはもうないか、材料が足りません。',
@@ -143,8 +144,8 @@ export const CHEF_TALK = {
     no: () => pick(['Right, that’s it for now.', 'No problem, call me if you need.', 'Got it, I’ll mind the fire.']),
     noStock: (dish: string) => pick([`We’re out of what ${dish} needs, stock up first.`, `Nothing in the fridge for ${dish}, order some in.`]),
     unknownFood: () => pick(['We don’t have that here, try something else.', 'Not in stock, how about something else?']),
-    made: (dish: string, taste: number, chose: boolean) =>
-      `${aside('en', 0.25)}${chose ? pick([`I made it my way: ${dish}. `, `${dish} it is. `]) : pick([`${dish}, done. `, `Here, ${dish}. `, `${dish}, careful, it’s hot. `])}${verdict.en(taste)} It’s under “Off menu”.`,
+    made: (dish: string, taste: number, chose: boolean, on = false) =>
+      `${aside('en', 0.25)}${chose ? pick([`I made it my way: ${dish}. `, `${dish} it is. `]) : pick([`${dish}, done. `, `Here, ${dish}. `, `${dish}, careful, it’s hot. `])}${verdict.en(taste)} ${on ? 'It’s on the menu already.' : 'It’s under “Off menu”.'}`,
     warn: (dish: string) => pick([`${dish}? ...that’s a bit of a gamble, `, `Sure, boss? I’ve never made ${dish}, `]),
     batch: (dishes: string[]) => pick([`I tried ${dishes.join(', ')}, all under “Off menu”. See which can go on.`, `Made ${dishes.join(', ')} in one go, take your pick.`]),
     batchNone: () => pick(['Everything’s been tried, or we’re short of ingredients.']),

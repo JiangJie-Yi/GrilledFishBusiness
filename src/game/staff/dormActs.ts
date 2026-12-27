@@ -34,7 +34,7 @@ export type HoldId = 'book' | 'manga' | 'diary' | 'mug' | 'cloth' | 'vacuum' | '
 export type Stance = 'stand' | 'sit' | 'belly' | 'back'
 /** the look of what they're at (game/staff/dormPoses has each) */
 export type PoseId = SoloAct | PairAct | 'mangaBack' | 'phoneBack' | 'take' | 'put' | 'grab' | 'dock' | 'scoop' | 'pour' | 'toss' | 'idle' | 'wait' | 'beaten' | 'won' | 'lay' | 'roll'
-/** which way they turn: as the place has it, to the television, to whoever they're with, to the room's open front */
+/** which way they turn: as the place has it, to the television, to whoever they're with, three quarters to the room's front (item 2014: never straight at that wall) */
 export type TurnTo = 'spot' | 'tv' | 'them' | 'front'
 
 /** a stretch of what they're at: where, how they're down, what it looks like, how long (`gate`: till the two of them are done), with what in their hands,
