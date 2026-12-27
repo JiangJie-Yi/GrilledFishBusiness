@@ -13,7 +13,7 @@ import { partPlaces, seatCrew } from '@/game/staff/handover'
 import { APPLICANTS, fillHires, makeCandidates, pickHires, seeded, wageOf, withRoles } from '@/game/staff/hiring'
 import { asksToday, DORM_CAP, lodgeAtHiring, lodgeWhy, MANAGER_ASKS, NOT_WHY, PART_WHY, SAYS_FIRST, wantsLodging } from '@/game/staff/lodging'
 import { breakPlan } from '@/game/staff/mealBreak'
-import { dutyBeside, partJobs, type PartSees, SHORT_AFTER } from '@/game/staff/partTime'
+import { dutyBeside, partJobs, type PartSees, SHORT_AFTER, SWEEP_EVERY, SWEEP_WORTH, sweepsNow } from '@/game/staff/partTime'
 import { crewFor, PART_AT, PARTS_AT, planWeek, seatHours, type Hand } from '@/game/staff/rotaPlan'
 import type { Duty, Span } from '@/game/staff/shifts'
 
@@ -214,10 +214,16 @@ feature('工讀生先做哪一件（第 2029 項）', () => {
     and(`只剩一位外場（另一位去吃飯）：放了 ${SHORT_AFTER} 分鐘就去`, () => { expect(first({ servers: 1, free: false, food: SHORT_AFTER })).toBe('food') })
     but('外場有人有空，端菜是外場的事', () => { expect(first({ dirty: 1, food: 30 })).toBe('clear'); expect(partJobs({ ...quiet, food: 30 })).not.toContain('food') })
     and('兩位都在、菜才剛好，也先讓外場端', () => { expect(first({ dirty: 1, free: false, food: 3 })).toBe('clear') })
+    and('沒有髒位子、外場又都在忙：菜一好他就端，碗等一下再洗', () => { expect(first({ free: false, food: 0, sink: 'due' })).toBe('food'); expect(first({ free: false, box: 1, sink: 'due' })).toBe('box') })
   })
   scenario('貨到門口', ({ then, and }) => {
     then('倉儲不在：他先去搬，不用老闆放下烤爐', () => { expect(first({ boxes: 'theirs', dirty: 2, bench: true })).toBe('boxes') })
     and('倉儲在：位子收好了再去幫忙一起搬', () => { expect(first({ boxes: 'help', dirty: 1 })).toBe('clear'); expect(first({ boxes: 'help', sink: 'due' })).toBe('boxes') })
+  })
+  scenario('營業中掃走道', ({ then, but, and }) => {
+    then('一小時沒掃了、走道上空著的有幾段，就去拿掃把', () => { expect(sweepsNow(SWEEP_EVERY, SWEEP_WORTH)).toBe(true) })
+    but('一小時內才掃過，不再掃', () => { expect(sweepsNow(SWEEP_EVERY - 1, 9)).toBe(false) })
+    and('到處都有人在吃、只剩一兩段能掃，不為了那一點去倉庫拿掃把', () => { expect(sweepsNow(999, SWEEP_WORTH - 1)).toBe(false) })
   })
   scenario('什麼事都沒有', ({ then, and }) => {
     then('撿掉在地上的，再拿掃把掃走道', () => { expect(partJobs(quiet)).toEqual(['strays', 'sweep']) })

@@ -40,8 +40,8 @@ import { EAVE_SAY } from '@/data/eaveLines'
 export const inShop = () => ['owner', ...[...ON_DUTY.in.keys()].filter((id) => !ON_DUTY.out.has(id))]
 /** each one's job (App's CREW_ROLES), the owner his own */
 const roleOf = (id: string): Role | 'owner' | undefined => (id === 'owner' ? 'owner' : CREW_ROLES.get(id))
-/** who's out on the floor and sees the door (item 1549: the manager at the counter too), who's in the kitchen */
-const onFloor = (id: string) => { const r = roleOf(id); return r === 'server' || r === 'cashier' || r === 'manager' }
+/** who's out on the floor and sees the door (item 1549: the manager at the counter too; item 2029: and the part-timers), who's in the kitchen */
+const onFloor = (id: string) => { const r = roleOf(id); return r === 'server' || r === 'part' || r === 'cashier' || r === 'manager' }
 /** the person an id speaks as (the till's words go by its role, or the owner's with no cashier: StaffWords' `who`) */
 const speaker = (id: string) => SPEAKERS.get(id) ?? id
 const aCook = (id: string) => { const r = roleOf(id); return r === 'chef' || r === 'sous' }

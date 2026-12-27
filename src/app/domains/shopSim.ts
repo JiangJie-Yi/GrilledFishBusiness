@@ -254,7 +254,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         const shiftDone = (id: string) => ON_DUTY.in.has(id) && wantedRef.current.some((w) => w.id === id) && !wanted.some((w) => w.id === id)
         const coming = !opened && businessDay(c.day, c.minute) > lastOpenDay.current
         // (item 1409: the counter's two, the one in the chair first; item 1549: its cashiers and the manager, as their places are given them)
-        const times = () => chairFirst(new Map([...arrivalsOf(wanted.map((w) => w.id), dutyDay(false), new Set(wanted.filter((w) => w.role === 'server').map((w) => w.id)), readiesKitchen(wanted))].map(([id, m]) => [id, c.day * 1440 + m])),
+        const times = () => chairFirst(new Map([...arrivalsOf(wanted.map((w) => w.id), dutyDay(false), new Set(wanted.filter((w) => w.role === 'server' || w.role === 'part').map((w) => w.id)), readiesKitchen(wanted))].map(([id, m]) => [id, c.day * 1440 + m])),
           counterOrder(wanted))
         if (coming && c.minute >= 12 * 60 && PREP_CREW.day !== dutyDay(false)) {
           PREP_CREW.day = dutyDay(false)
@@ -321,7 +321,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
           }
           const hired = restockRef.current.hired[aiRef.current.shop] ?? {}, say = over || few ? talkersOf(next.off.map((m) => m.id), PREP_CREW.day) : null
           // (item 1975: one off for their break says so as they set off, what they were at done)
-          for (const m of next.off) if (!onBreak(m.id) && (!say || say.includes(m.id))) offWords.current.push({ id: m.id, pool: over ? NOT_OPENED : few ? (m.role === 'server' ? FEW_TIDY : FEW_OFF) : m.id.startsWith('house-') ? STAND_IN_OFF : shiftDone(m.id) ? SHIFT_DONE : hired[m.id] ? ROTA_OFF : LET_GO })
+          for (const m of next.off) if (!onBreak(m.id) && (!say || say.includes(m.id))) offWords.current.push({ id: m.id, pool: over ? NOT_OPENED : few ? (m.role === 'server' || m.role === 'part' ? FEW_TIDY : FEW_OFF) : m.id.startsWith('house-') ? STAND_IN_OFF : shiftDone(m.id) ? SHIFT_DONE : hired[m.id] ? ROTA_OFF : LET_GO })
           for (const [id, b] of BREAKS.out) if (b.left !== undefined && !b.said) { b.said = true; offWords.current.push({ id, pool: BREAK_GO }) }
         }
         if (crew !== was) { crewDayRef.current = crew; setCrewDay(crew) }

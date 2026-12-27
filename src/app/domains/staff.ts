@@ -432,13 +432,22 @@ export function useStaff(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Sho
     const hands = (CANDIDATES[dishId] ?? []).filter((x) => atCounter(x.role) && h[dishId]?.[x.id]).map((x) => ({ role: x.role, shift: h[dishId][x.id].shift }))
     return counterShift(role, hands, short) ?? short
   }
-  const hire = (dishId: string, ws: Hand[]) => setHired((h) => {
+  /** taken on; (item 2029) `lodged`, with a place upstairs there and then, as they'd said they'd like as they came for the job (lodging's lodgeAtHiring): as many as there are beds */
+  const hire = (dishId: string, ws: Hand[], lodged = false) => {
+    if (lodged) for (const w of ws.slice(0, Math.max(0, DORM_CAP - lodgerCount(dishId)))) {
+      const name = personName(w, lang)
+      talk('staff', tl(lang, `雇用了${name}，並答應供住二樓。${name}：「謝謝老闆！行李不多，今天就能搬進來。」`, `${name}を住み込みで雇った。${name}「ありがとうございます！荷物は少ないので、今日から入れます。」`,
+        `Took on ${name}, with a place upstairs. ${name}: "Thank you, boss! I haven't much, I can move in today."`))
+    }
+    setHired((h) => hiredWith(h, dishId, ws, lodged))
+  }
+  const hiredWith = (h: typeof hired, dishId: string, ws: Hand[], lodged: boolean) => {
     const next = { ...h, [dishId]: { ...(h[dishId] ?? {}) } }
-    for (const w of ws) next[dishId][w.id] = { fatigue: 0, shift: shiftFor(dishId, w.role, next) }
+    for (const w of ws) next[dishId][w.id] = { fatigue: 0, shift: shiftFor(dishId, w.role, next), ...(lodged && hasRoom(Object.values(next[dishId]).filter((r) => r.lives).length) ? { lives: true } : {}) }
     // (item 1858: their week made out among the rest of the crew's, where their job's short)
     next[dishId] = weekPlanned(next[dishId], handsOf(CANDIDATES[dishId] ?? [], next[dishId]), BOOK_DAYS.days, rotaDay(!!ai), (d) => weatherOf(d).sky, { open: !!ai, only: ws.map((w) => w.id) })
     return next
-  })
+  }
   /** the kitchen's cooking as the simulation needs it: the owner is the head chef; a hired chef (or, failing that,
    * the sous chef) is the hand that works alongside, and every cook in the kitchen speeds things up */
   const chefOf = (dishId: string): Chef => {

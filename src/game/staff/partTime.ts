@@ -38,8 +38,9 @@ export const SHORT_AFTER = HELPER_AFTER
 
 /**
  * What a part-timer goes to, the first of these that can be had first. Goods at the door with nobody else to carry them in, before the owner has to; the sink, with nothing clean to serve in
- * or no room for the next tray; a place somebody on the bench is waiting for; what's ready and nobody's come for, that which has waited the longest first; the other dirty places; a hand with
- * the boxes; the washing up; what's lying about; and with nothing at all to do, the broom
+ * or no room for the next tray; a place somebody on the bench is waiting for; what's ready and has waited too long for the servers, that which has waited the longest first; the other dirty
+ * places; a hand with the boxes; with those done, whatever's ready with no server free for it, however short a while; the washing up; what's lying about; and with nothing at all to do, the
+ * broom
  */
 export function partJobs(s: PartSees): PartJob[] {
   const out: PartJob[] = []
@@ -47,11 +48,12 @@ export function partJobs(s: PartSees): PartJob[] {
   if (s.sink === 'now') out.push('sink')
   if (s.dirty > 0 && s.bench) out.push('clear')
   const after = s.servers < 2 ? SHORT_AFTER : HELP_AFTER
-  const ready = ([['food', s.food], ['bowls', s.bowls], ['box', s.box]] as [PartJob, number][]).filter(([, m]) => !s.free && m >= after)
   // (stable: as long a wait, the food, then the bowls, then the box)
-  out.push(...ready.sort((a, b) => b[1] - a[1]).map(([j]) => j))
+  const ready = s.free ? [] : ([['food', s.food], ['bowls', s.bowls], ['box', s.box]] as [PartJob, number][]).filter(([, m]) => m >= 0).sort((a, b) => b[1] - a[1])
+  for (const [j, m] of ready) if (m >= after) out.push(j)
   if (s.dirty > 0 && !s.bench) out.push('clear')
   if (s.boxes === 'help') out.push('boxes')
+  for (const [j, m] of ready) if (m < after) out.push(j)
   if (s.sink === 'due') out.push('sink')
   out.push('strays', 'sweep')
   return out
@@ -63,5 +65,9 @@ export function partJobs(s: PartSees): PartJob[] {
  */
 export const dutyBeside = (k: number, servers: number, parts: number, sink: number): Duty => (parts > 0 && sink < SINK_FULL ? 'floor' : dutyOf(k, servers))
 
-/** from when they're given a broom with nothing else to do: so many of the game's minutes since the aisle was last swept (the getting ready's sweep, or one of theirs) */
-export const SWEEP_EVERY = 60
+/**
+ * With nothing else to do and customers in, whether they fetch the broom: so many of the game's minutes since the aisle was last swept (`since`: the getting ready's, or a round of theirs),
+ * and as many stretches of it at least with nobody at them nor eating near by (`ready`): not to the stock room and back for the one
+ */
+export const SWEEP_EVERY = 60, SWEEP_WORTH = 3
+export const sweepsNow = (since: number, ready: number) => since >= SWEEP_EVERY && ready >= SWEEP_WORTH

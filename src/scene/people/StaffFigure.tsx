@@ -921,8 +921,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   /** (item 1245) what they're doing upstairs (DormRoom), said by the hint over one of the shop's own */
   upstairs?: DormDoing | null }) {
   const own = featuresOf(id, who)
-  /** (a server's, or one carrying for the floor) the round tray before them */
-  const trays = role === 'server' || tray
+  /** (a server's, a part-timer's (item 2029), or one carrying for the floor) the round tray before them */
+  const onFloor = role === 'server' || role === 'part', trays = onFloor || tray
   const h = own.h
   const seed = h % 997
   // (sat at all: the till's chair (true) or a counter that far up (a number))
@@ -1155,7 +1155,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   const mop = useMemo(() => toolMesh(tools.scene, 'Mop'), [tools])
   useEffect(() => { fig.root.add(broom, pan, mop); return () => { fig.root.remove(broom, pan, mop) } }, [fig, broom, pan, mop])
   // (item 1407: a server's cloths, the bar's and the floor's, put away till they have one (in the scene from the first, hidden, as the broom is))
-  const cloths = useMemo(() => (role === 'server' ? { table: makeCloth('table'), floor: makeCloth('floor') } : null), [role])
+  const cloths = useMemo(() => (onFloor ? { table: makeCloth('table'), floor: makeCloth('floor') } : null), [onFloor])
   useEffect(() => {
     if (!cloths) return
     const { table, floor } = cloths

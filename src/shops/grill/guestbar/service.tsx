@@ -10,6 +10,7 @@ import { KIND_SCALE, PLATE_R } from '@/shops/grill/kitchen/plateWare'
 import { HAND_MS } from '@/shops/grill/rooms/Restroom'
 import { STACK_CAP } from '@/game/service/plates'
 import { type Wares } from '@/game/service/ware'
+import { WALKERS } from './partTurn'
 import { dollopAt } from '@/game/service/suds'
 import { TAP_OFF_S } from '@/game/service/handWash'
 import { DOOR_STOPS } from '@/game/world/doorGround'
@@ -236,10 +237,10 @@ export const SINK_BOWLS_SHOWN = 6, POT_PAIRS_SHOWN = 8, POT_RENGE_SHOWN = 5
 /** (item 600) a nested bowl's rise over the one under it */
 export const BOWL_NEST = 0.012
 /** each server's two hands while clearing (the world), and the scratch for finding them */
-export const CLEAR_HANDS = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
+export const CLEAR_HANDS = WALKERS.map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
 /** each server's hands as they put what they've cleared into the sink (item 590): down into the basin over the counter, not the tray held out
  * before them at their waist, through the curtain under the counter and into the cabinet */
-export const SINK_HANDS = [0, 1, 2, 3].map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
+export const SINK_HANDS = WALKERS.map(() => ({ left: new THREE.Vector3(), right: new THREE.Vector3() }))
 export const CLEAR_SIDE = new THREE.Vector3()
 /** the hands at their sides (StaffFigure's REST), their own frame: one with nothing in it as the other's at the stock room's hooks, or wiping the bar */
 export const HAND_DOWN = { L: new THREE.Vector3(-0.31, 0.26, 0.05), R: new THREE.Vector3(0.31, 0.26, 0.05) }
