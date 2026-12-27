@@ -145,9 +145,11 @@ function chunksOf(p: Piece, labels: Uint8Array[], n: number, frames: THREE.Matri
  * way that's `dir` turned a quarter to the right), in the bar's metres
  */
 export function planLay(p: Piece, q: THREE.Quaternion, s: THREE.Vector3 | undefined, dir: THREE.Vector3, unit: number, seed: string, room: LayRoom): readonly [number, number] | null {
-  const lab = labelsOf(p)
   const was = LAYS.get(p)
+  // (as the model has it first, its chunks told from that: one left on the counter by a customer gone and given to the next is laid again while it's still drawn laid out (serveTo's `stray`),
+  // and told from its moved copy, some of it eaten, it was in fewer chunks than its points were marked with: the next customer's first bite of it threw, every frame, and the shop stood still)
   if (was?.shown) showLay(p, was, false)
+  const lab = labelsOf(p)
   if (was) { was.planned = false; was.t = 0 }
   if (!lab || !(unit > 0)) return null
   const frames = plateFrames(p, q, s, dir)
