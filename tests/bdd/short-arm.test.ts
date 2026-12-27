@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import * as THREE from 'three'
 import { feature, scenario } from './bdd'
-import { armsLength, AT_A_FRONT, AT_THE_DOOR, AT_THE_FIRE, AT_THE_FREEZER, AT_WORK, BY_THE_BAR, byTheBar, CARRYING, easeReach, edgeFor, facing, FETCHING, headDown, inBelly, JUMP, letGo, LIFTING, LOST, movedBy, newReach, newReachEase, overEdge, OVER_THE_LEDGE, POSED, reachFor, REACHING, SAT, trayPast, SHORT_ARM, topUnder, UPRIGHT, WORKING, type BodyReach, type Room } from '@/game/staff/shortArm'
+import { armsLength, AT_A_FRONT, AT_THE_DOOR, AT_THE_FIRE, AT_THE_FREEZER, AT_THE_POT, AT_WORK, BY_THE_BAR, byTheBar, CARRYING, easeReach, edgeFor, facing, FETCHING, headDown, inBelly, JUMP, letGo, LIFTING, LOST, movedBy, newReach, newReachEase, overEdge, OVER_THE_LEDGE, POSED, reachFor, REACHING, SAT, trayPast, SHORT_ARM, topUnder, UPRIGHT, WORKING, type BodyReach, type Room } from '@/game/staff/shortArm'
 import { applyReach, holdTaken, newFigureReach, undoReach } from '@/scene/people/bodyReach'
 import { FZ_TAKE } from '@/game/kitchen/freezerTake'
 
@@ -191,6 +191,18 @@ feature('手臂短短的：搆不到就用身體去搆', () => {
       expect(longest / 60).toBeGreaterThan(JUMP.rest * 0.9)
     })
   })
+  scenario<{ q: ReturnType<typeof newReach>; left: number; head: { x: number; y: number; z: number } }>('湯鍋的鍋緣跟他額頭一樣高：攪湯時踮腳、把身子拉長，頭不會伸到鍋子上面', ({ given, when, then, and }) => {
+    given('一手扶著鍋緣，一手拿著勺子在靠近自己的鍋緣上', (w) => { w.q = newReach(); w.head = { x: 0, y: 0, z: 0 } })
+    when('照規則算身體怎麼過去', (w) => {
+      const s = [{ x: -0.21, y: 0.475, z: 0 }, { x: 0.21, y: 0.475, z: 0 }], hands = [{ x: -0.18, y: 0.97, z: 0.28 }, { x: 0, y: 1.03, z: 0.34 }]
+      w.left = reachFor(s, hands, UPRIGHT, 1, AT_THE_POT, w.q)
+      movedBy(w.q, AT_THE_POT.top, UPRIGHT, 1, 0, 0.5, 0, w.head)
+    })
+    then('兩隻手都搆得到，差不到兩公分半', (w) => { expect(w.left).toBeLessThan(0.03) })
+    and('身子拉長、踮著腳，幾乎不往前彎', (w) => { expect(w.q.tall).toBeGreaterThan(0.4); expect(w.q.up).toBeGreaterThan(0.05); expect(w.q.up).toBeLessThan(0.11); expect(w.q.lz).toBeLessThan(0.15) })
+    and('在鍋緣的高度，臉還在鍋緣外面', (w) => { expect(w.head.z + Math.sqrt(0.27 ** 2 - (w.head.y + 0.29 - 0.957) ** 2)).toBeLessThan(0.34) })
+  })
+
   scenario('人已經走開，手還留在原來的檯子那裡：手回到身邊', ({ given, when, then, and }) => {
     given('一個人走開了，他的手還擺在很遠的砧板上', (w) => {
       const root = new THREE.Group(), body = new THREE.Group(); root.add(body)

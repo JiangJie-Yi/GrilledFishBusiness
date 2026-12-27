@@ -73,6 +73,8 @@ export function byTheBar(edge: number, room: Room): Room {
 /** at the ingredient freezer, its rim as high as their mouth (crew's FZ_STAND before it): drawn up long, their head up over the rim and short of the lid their one hand holds up, their other in over
  * the rim (bent over it as over a counter, their head was up through the lid) */
 export const AT_THE_FREEZER: Room = { ...WORKING, top: 0.77, edge: 0.5, lean: 0.2, bend: 0.2, squat: 0, over: 0.07, slide: 0 }
+/** at the soup's pot, stirring it: its rim up at their brow: drawn up long at it on their toes, short of the rim (leant after the ladle, their head was over the pot and its lid through their hair) */
+export const AT_THE_POT: Room = { ...WORKING, top: 0.9, edge: 0.32, lean: 0.12, bend: 0.12, squat: 0, over: 0.1, slide: 0 }
 /** the owner in his notch at the fire: the seasonings' ledge as high as his shoulder, the fire past it: stood up at it on his toes (bent over it he's no nearer, for all that it had him off the
  * floor and drawn out half as long again most of the night); the rest's his tongs' (bossTongs' tongsTo) */
 export const AT_THE_FIRE: Room = { top: 0.63, edge: 0.26, lean: 0.35, tall: 0.3, squat: 0, toes: 0.07, hop: 0, over: 0.07, turn: 0.7, step: 0.12, slow: 0.25, keeps: true }

@@ -4,6 +4,7 @@ import { rimmedOblong } from '@/scene/people/trayGeometry'
 import { OBON_FIG } from '@/game/service/obon'
 import { SERVE_TOP, newStationPose } from '@/shops/grill/kitchen/SakeStation'
 import { RICE_BEATS, SOUP_BEATS, beatsLength } from '@/game/kitchen/sides'
+import { AT_THE_POT } from '@/game/staff/shortArm'
 
 // (item 1524: the people's and the staff's scales are in fixedSizes, which imports nothing; handed on from here as they were)
 export { OWNER_IN_STAFF, PEOPLE_SCALE, STAFF_SCALE }
@@ -16,8 +17,8 @@ export const SAKE_HANDS_ON = { v: false }
 /** the hands of the one filling a bowl of rice or of soup (items 205, 206: SideBowls' poses), in the world, and whether one's filling now */
 export const BOWL_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }
 export const BOWL_HANDS_ON = { v: false }
-/** (item 387) the plater's hands stirring the soup (the world's): the right on the dipper over the pot's near half, the left on its rim */
-export const STIR_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3() }
+/** (item 387) the plater's hands stirring the soup (the world's): the right on the dipper over the pot's near rim, the left on its rim (item 2012: how they come to it) */
+export const STIR_HANDS = { left: new THREE.Vector3(), right: new THREE.Vector3(), room: AT_THE_POT }
 export const STIR_HANDS_ON = { v: false }
 /** (item 392) the plater's hands grating daikon at the rice-ball counter's grater (the world's): the right on the daikon, up and down the
  * grater, the left holding the grater's near end */

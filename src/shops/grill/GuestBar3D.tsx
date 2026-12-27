@@ -10569,13 +10569,14 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
             // (round and round in the pot: the dipper and the hands up over its near half, over the counter's top (item 387: at the hands' rest,
             // under the top, they went into the counter's front); the left on its rim)
             const W = (pl.stirAt ??= soupFillAt()), fr = frame.current
-            const over = W.top.clone().addScaledVector(W.face, -0.7 * W.r).setY((W.rimTop ?? W.top.y) + 0.06)
+            // (item 2012: his hand no further in than its near rim, the dipper's handle on over it: out over the pot, his head came after it)
+            const nearR = W.rimR ? W.rimR(W.face.clone().negate()) : W.r
+            const over = W.top.clone().addScaledVector(W.face, -nearR).setY((W.rimTop ?? W.top.y) + 0.06)
             const turn = new THREE.Vector3(Math.sin(pl.t * 5) * 0.04, 0, Math.cos(pl.t * 5) * 0.04)
-            at = over.clone().lerp(W.top.clone().setY(over.y), 0.45).add(turn).add(new THREE.Vector3(0, -0.04, 0))
+            at = over.clone().addScaledVector(W.face, 0.06).add(turn).add(new THREE.Vector3(0, -0.04, 0))
             tip = 0.6
             if (fr) {
               fr.localToWorld(STIR_HANDS.right.copy(over).add(turn))
-              const nearR = W.rimR ? W.rimR(W.face.clone().negate()) : W.r
               fr.localToWorld(STIR_HANDS.left.copy(W.top).addScaledVector(W.face, -(nearR + 0.05)).addScaledVector(W.right, 0.12).setY((W.rimTop ?? W.top.y) + 0.01))
               STIR_HANDS_ON.v = true
             }
