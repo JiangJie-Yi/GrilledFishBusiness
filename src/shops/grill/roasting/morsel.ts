@@ -11,7 +11,7 @@ import { keep } from '@/game/system/hotKeep'
 import { MEALS, PICK_K, TEETH_K, beginPiece, cutsOf, endPiece, pieceDone, pieceEaten, stopsAt, tipsOf, type Meal } from '@/game/guests/meal'
 import { TIPS, TIP_Y, type Tips } from '@/scene/people/tips'
 import { nowAndThen } from '@/scene/render/steadyLoop'
-import { EYE_LOOKS, MAX_BITES, SHELLED, TEETH, addCharring, newBites, staysStill, type Bites, type Looks } from './foodLook'
+import { EYE_LOOKS, MAX_BITES, SHELLED, TEETH, addCharring, biteOnly as within, newBites, staysStill, type Bites, type Looks } from './foodLook'
 import { laidOut, laySettles, leaveLaid } from './plateLay'
 import type { Piece } from './piece'
 import { FISH_HEADS, headOn, spinesOf, type HeadPart } from '@/shops/grill/kitchen/fishBones'
@@ -387,11 +387,6 @@ function lumpAt(geo: THREE.BufferGeometry, top: THREE.Vector3, up: THREE.Vector3
 
 // ---- its bites
 
-/** the box bitten into, for the shader: its sides at 1 */
-export function within(b: Bites, box: THREE.Box3) {
-  box.getCenter(V); box.getSize(W).multiplyScalar(0.5)
-  b.uBiteIn.value.makeScale(1 / W.x, 1 / W.y, 1 / W.z).multiply(M1.makeTranslation(-V.x, -V.y, -V.z))
-}
 /** the first bite of a piece drawn from both its sides from then on, its inside behind it (warmCharring has both programs ready) */
 function openUp(p: Piece) {
   for (const { mat, foil } of p.mats) if (!foil && mat.side !== THREE.DoubleSide) { mat.side = THREE.DoubleSide; mat.needsUpdate = true }

@@ -322,6 +322,12 @@ export const MAX_BITES = 6
 export type Bites = { uBites: { value: THREE.Vector4[] }; uBiteTo: { value: THREE.Vector4[] }; uBiteUp: { value: THREE.Vector4[] }; uBiteCount: { value: number }; uBiteIn: { value: THREE.Matrix4 } }
 const six = () => ({ value: Array.from({ length: MAX_BITES }, () => new THREE.Vector4()) })
 export const newBites = (): Bites => ({ uBites: six(), uBiteTo: six(), uBiteUp: six(), uBiteCount: { value: 0 }, uBiteIn: { value: new THREE.Matrix4().multiplyScalar(0) } })
+/** only what's in this box of it bitten into (uBiteIn): where it was made, the box's sides at 1 */
+const BOX_AT = new THREE.Vector3(), BOX_BY = new THREE.Vector3(), BOX_TO = new THREE.Matrix4()
+export function biteOnly(b: Bites, box: THREE.Box3) {
+  box.getCenter(BOX_AT); box.getSize(BOX_BY).multiplyScalar(0.5)
+  b.uBiteIn.value.makeScale(1 / BOX_BY.x, 1 / BOX_BY.y, 1 / BOX_BY.z).multiply(BOX_TO.makeTranslation(-BOX_AT.x, -BOX_AT.y, -BOX_AT.z))
+}
 /** how many teeth to a radian of the arch: five or six marks across a mouthful, big enough to be made out */
 export const TEETH = 2.7
 const BITE_VERTEX = (src: string) => 'attribute vec3 aRest;\nvarying vec3 vBitePos;\nvarying vec3 vRest;\n' + src.replace('#include <begin_vertex>',
