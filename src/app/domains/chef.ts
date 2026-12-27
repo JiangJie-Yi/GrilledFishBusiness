@@ -1,6 +1,6 @@
 // (item 1140: out of App.tsx) the chef: cooking, the menu he makes, his talk; buying in and restocking
 import { type Dish as DishInfo, DISHES } from '@/data/menu'
-import { type Seasoning, findItem, signature, recipeKey, MENU_MIN, MENU_MAX, partName, SEASON_NAME, HOUSE_DISHES, withWay } from '@/data/recipes'
+import { type Seasoning, findItem, signature, recipeKey, MENU_MIN, MENU_MAX, partName, SEASON_NAME, houseLeft, withWay } from '@/data/recipes'
 import { money as sumSaid } from '@/data/currency'
 import { takesOf, partCost, menuPrice, goodsOf, roomFor, costOf, averageOrder, eachOrder, topUpOrder, hasFood, takeNeed, stockBudget, dearGood } from '@/game/money/economy'
 import { dishName, understand, bestDabs, expectedTaste, cookable } from '@/game/kitchen/chefChat'
@@ -190,7 +190,7 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
       }
       case 'fresh': {
         // (item 2024) the house's new dishes not tried yet, each made its own way, those there's food for; the rest, what to buy in first and for how much
-        const left = HOUSE_DISHES.filter((id) => !notes[id]?.tries.length), can = left.filter((id) => hasFood(d, stock, id))
+        const left = houseLeft(notes), can = left.filter((id) => hasFood(d, stock, id))
         const made = chefCook(d, can.map((id) => { const dabs = withWay(id, []); return { id, dabs, taste: expectedTaste(d, id, dabs) } }), can.length, skill)
         const short = left.filter((id) => !can.includes(id)).flatMap((id) => Object.keys(takesOf(d, id)).filter((k) => !(stock[k] > 0)))
           .filter((k, i, all) => all.indexOf(k) === i).map((k) => { const g = findItem(d, k)!; return `${ingredientName(g, lang)} ${sumSaid(dayPrice(g, marketDay(getClock())))}` })

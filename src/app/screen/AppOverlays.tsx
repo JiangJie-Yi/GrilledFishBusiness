@@ -58,6 +58,8 @@ import type { StagePart } from '@/app/domains/stage'
 import type { AutoPilotPart } from '@/app/domains/autoPilot'
 import type { OrdersPart } from '@/app/domains/orders'
 import type { BoardPart } from '@/app/domains/board'
+import type { TastingPart } from '@/app/domains/tasting'
+import { houseLeft } from '@/data/recipes'
 import { money } from '@/data/currency'
 
 // (item 804: with the shop open the page is drawn again two or three times a second (the ledger, the talk, the customers), and the menu board
@@ -69,7 +71,7 @@ import { money } from '@/data/currency'
 // (the menu board's memo is with its chunk, in app/lazyPanels: item 800)
 const FirstDayGuideM = memo(FirstDayGuide)
 
-export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, panelsPart, guidePart, dayLogPart, shopDayPart, staffPart, ownerTillPart, menuPart, navigationPart, devicePart, stagePart, autoPilotPart, ordersPart, boardPart }: { chatCore: ChatCore; viewCore: ViewCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; panelsPart: PanelsPart; guidePart: GuidePart; dayLogPart: DayLogPart; shopDayPart: ShopDayPart; staffPart: StaffPart; ownerTillPart: OwnerTillPart; menuPart: MenuPart; navigationPart: NavigationPart; devicePart: DevicePart; stagePart: StagePart; autoPilotPart: AutoPilotPart; ordersPart: OrdersPart; boardPart: BoardPart }) {
+export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, panelsPart, guidePart, dayLogPart, shopDayPart, staffPart, ownerTillPart, menuPart, navigationPart, devicePart, stagePart, autoPilotPart, ordersPart, boardPart, tastingPart }: { chatCore: ChatCore; viewCore: ViewCore; moneyCore: MoneyCore; shopCore: ShopCore; kitchenCore: KitchenCore; panelsPart: PanelsPart; guidePart: GuidePart; dayLogPart: DayLogPart; shopDayPart: ShopDayPart; staffPart: StaffPart; ownerTillPart: OwnerTillPart; menuPart: MenuPart; navigationPart: NavigationPart; devicePart: DevicePart; stagePart: StagePart; autoPilotPart: AutoPilotPart; ordersPart: OrdersPart; boardPart: BoardPart; tastingPart: TastingPart }) {
   const { lang } = chatCore
   const { tillOpen } = viewCore
   const { cash, dayStart, ledger } = moneyCore
@@ -103,7 +105,7 @@ export function AppOverlays({ chatCore, viewCore, moneyCore, shopCore, kitchenCo
       )}
       {/* (something to try today, from the second day, while the shop's shut (ui/DayTip, item 175)) */}
       {(() => {
-        const tip = tipFor(clockDay, tipsSeen)
+        const tip = tipFor(clockDay, tipsSeen, !houseLeft(tastingPart.notes).length)
         return tip && tipShown({ tip, open: ai || closing || leaving, dismissedDay: tipPut, day: clockDay, busy: guide || !!daySum || editOn || !!bust })
           ? <DayTip lang={lang} tip={tip} onGo={tipGo} onLater={tipLater} /> : null
       })()}

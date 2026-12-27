@@ -4,6 +4,7 @@ import { VIEW_NOW } from '@/scene/kit/viewNow'
 import type { TipId } from '@/game/play/dailyTip'
 import { TIPS_KEY } from '@/app/keys'
 import { getClock } from '@/ui/kit/clockStore'
+import { bookAt } from '@/ui/kit/officeFocus'
 import { FLY_S } from '@/app/camera'
 import { type ViewId, VIEW_SPOTS } from '@/data/views'
 import type { ViewCore } from '@/app/core/view'
@@ -24,6 +25,8 @@ export function useNavigation(viewCore: ViewCore, guidePart: GuidePart) {
     if (t === 'grill' || t === 'altar' || t === 'window') goView(t)
     else if (t === 'rating') setShowRating(true)
     else if (t === 'recipe') setOffice('book')
+    // (item 2024: at the second chef's, where 試做新菜 is the first thing to ask him)
+    else if (t === 'dishes') { bookAt('chef'); setOffice('book') }
   }, [goView, tipsSeen, setTipsSeen, setTipPut, setShowRating, setOffice])
   // (the room upstairs in and drawn: the camera up to it behind the cover, the cover off once it's there)
   const onDormDrawn = useCallback(() => {

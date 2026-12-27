@@ -83,6 +83,8 @@ export const HOUSE_WAY: Readonly<Record<string, { way: Seasoning; else?: { zh: s
 }
 /** (item 2024) the five of them, for the second chef to be asked to try (data/chefTalk's `newChip`) */
 export const HOUSE_DISHES = Object.keys(HOUSE_WAY)
+/** those of them the kitchen's not tried yet, by its notes */
+export const houseLeft = (notes: Readonly<Record<string, { tries: readonly unknown[] } | undefined>>) => HOUSE_DISHES.filter((id) => !notes[id]?.tries.length)
 /** what's put on after, at the table: a dish named for its own way keeps its name with these (大肥沙丁魚佐檸檬); with soy or miso on it it's another dish */
 const AT_TABLE: ReadonlySet<Seasoning> = new Set(['wasabi', 'shichimi', 'yuzu', 'lemon'])
 /** of one made its own way, what else is on it (none: just its name); null: it isn't one of them, or isn't made so */
