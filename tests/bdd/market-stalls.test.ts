@@ -7,9 +7,11 @@ import { SPECIAL_FISH, SPECIAL_IDS } from '@/data/specialFish'
 import { costOf } from '@/game/money/economy'
 import { dayPrice } from '@/game/money/market'
 import {
-  allOf, cheapDay, crateOf, FISH_STALLS, goesAt, hisPicks, HOME_BEFORE, LATEST, missesAfter, NO_PICKS, OFF, offerOf, picksCost, picksRoom, picksSave, RARE_ROOM, rideable, ROOM, spendMost,
+  allOf, cheapDay, crateOf, FISH_STALLS, freshWants, goesAt, hisPicks, HOME_BEFORE, LATEST, LOW_KINDS, missesAfter, NO_PICKS, OFF, offerOf, picksCost, picksRoom, picksSave, RARE_ROOM, rideable, ROOM, spendMost,
   TRIP, wantsToGo, whyNoTrip, withGood, withPicks, withRare, type Offer,
 } from '@/game/stock/marketStalls'
+import { ageFresh, AGE_PER_GAME_MIN, fresherBy } from '@/game/stock/freshness'
+import { lotGrades, settleLots, stalest, takeLots } from '@/game/stock/lots'
 import { dateAt } from '@/game/world/clock'
 import { OPEN_AT } from '@/game/world/hours'
 import { weatherOf, type Weather } from '@/game/world/weather'
@@ -162,6 +164,33 @@ feature('老闆去市集：什麼時候去、攤上有什麼、買什麼回來�
       expect(c).toEqual({ goods: { Aji: 6 }, special: { id: 'Threadfin', kg: 1 }, paid: 38 * 6 + 1317 })
       expect(picksSave(w.o, p)).toBe(16 * 6)
     })
+    and('他自己買回來的，比貨車送的新鮮一天：看起來一樣新鮮，放一天才跟貨車剛送到的一樣', () => {
+      for (const id of ['Aji', 'Tomato', 'Shishito']) {
+        const { lots } = settleLots([], 4, 3, fresherBy(id, 1))
+        expect(stalest(lots)).toBe(100)
+        expect(lotGrades(lots).fresh).toBe(4)
+        expect(ageFresh(id, lots[0].fresh, 1440 * AGE_PER_GAME_MIN)).toBeCloseTo(100, 6)
+        expect(takeLots(lots, 2).fresh).toBe(100)
+      }
+    })
     and('他正在買的算進庫存，貨車不會再送一次', () => { expect(withPicks({ Aji: 2, Buri: 1 }, { Aji: 6, Tomato: 3 })).toEqual({ Aji: 8, Buri: 1, Tomato: 3 }) })
+  })
+})
+
+feature('缺什麼就先買什麼', () => {
+  scenario('照菜單和賣的速度，算出今晚缺幾份、多買幾份也用得完', ({ given, then, and }) => {
+    given('菜單有竹筴魚、鮭魚、番茄；竹筴魚一小時賣一份，只剩兩份', (w) => {
+      w.wants = freshWants(['Aji', 'Aji', 'Salmon', 'Tomato', 'MisoSoup'], { Aji: 2, Salmon: 12, Tomato: 0 }, { Aji: 1, Salmon: 0.3, Tomato: 0.4 })
+    })
+    then('竹筴魚缺九份、番茄缺五份；鮭魚夠了不缺', (w) => { expect(w.wants.short).toEqual({ Aji: 9, Tomato: 5 }) })
+    and('不會多到放壞：夠了的不再多買', (w) => {
+      expect(w.wants.spare.Salmon).toBe(0)
+      expect(w.wants.spare.Aji).toBeGreaterThan(0)
+      expect(w.wants.spare.MisoSoup).toBeUndefined()
+    })
+    and('快用完的有兩種，還不到為了缺貨連著兩天去', (w) => {
+      expect(w.wants.low).toBe(2)
+      expect(w.wants.low).toBeLessThan(LOW_KINDS)
+    })
   })
 })

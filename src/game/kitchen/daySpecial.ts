@@ -25,6 +25,8 @@ export const takenDown = (s: DaySpecial | null): { special: null; crew: number }
 /** it as something on the menu: a dish beside the menu's own (its key says so), its one part the fish as it's seasoned */
 export const SPECIAL_KEY = 'special:'
 export const isSpecialEntry = (e: { key: string }) => e.key.startsWith(SPECIAL_KEY)
+/** a special by its key, whatever day's it was: its dish's names, for the day's sheet and the log */
+export const specialNames = (key: string) => { const id = key.slice(SPECIAL_KEY.length); return isSpecialEntry({ key }) && isSpecial(id) ? SPECIAL_FISH[id].dish : null }
 export function specialEntry(s: DaySpecial, shop: string): Entry {
   const f = SPECIAL_FISH[s.id]
   return { key: SPECIAL_KEY + s.id, shop, name: f.dish.zh, ja: f.dish.ja, price: s.price, parts: [{ id: s.id, dabs: [...f.dabs], name: f.name.zh, ja: f.name.ja }] }

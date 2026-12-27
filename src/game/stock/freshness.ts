@@ -28,6 +28,8 @@ export const ageFresh = (id: string, fresh: number, mins: number, temp = -20) =>
   return Math.max(0, fresh - STALE_PER_MIN[where] * (where === 'frozen' ? frozenRate(temp) : 1) * mins)
 }
 
+/** (item 2032) how fresh what's so many days fresher than the vans' comes in: over 100, down to it as they'd be the day after */
+export const fresherBy = (id: string, days: number) => 100 + STALE_PER_MIN[storageOf(id)] * AGE_PER_GAME_MIN * 1440 * days
 /** how long food fresh in (100) keeps fit to eat where it's kept (the frozen in a freezer at `temp`), in the game's hours */
 export const keepsFor = (id: string, temp = -20) => {
   const where = storageOf(id)

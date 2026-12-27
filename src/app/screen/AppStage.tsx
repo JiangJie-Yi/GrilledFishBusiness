@@ -3,6 +3,8 @@
 import { menuChanged } from '@/game/kitchen/menuEdit'
 import { Brand } from '@/ui/art/Brand'
 import { Suspense, useCallback } from 'react'
+import { specialNames } from '@/game/kitchen/daySpecial'
+import { useSpecial } from '@/shops/grill/stock/specialNow'
 import { askOpen, askTab, focusOffice, type AskLink } from '@/ui/kit/officeFocus'
 import { Reputation, Office } from '@/app/lazyPanels'
 import { ReviewPop } from '@/ui/panels/ReviewPop'
@@ -73,6 +75,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
   const { replayGuide } = guidePart
   const { dayLog } = dayLogPart
   const { clockDay, lateNow } = shopDayPart
+  const vigor = useSpecial((s) => s.kept.vigor)
   const { atmosNow, bossFatigue, changePay, gift, giveMeal, giveTrip, hire, lodge, lodgerCount, mealDay, tripDay, pairs, ties, payOf, praise, rollApplicants, rolls, setStaffPop, stay, three, hearts } = staffPart
   const { closeRating, onBuyReviews, openRating, reviewPop, toggleRating } = guestsPart
   const { ignite, openLedger, opened, owner, setAsking, setSpotOn, tillSum, toggleTill } = ownerTillPart
@@ -193,6 +196,8 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
                 <p className="ledger-cash"><span>{tl(lang, '現金', '現金', 'Cash')}</span><b className="money">{money(cash)}</b></p>
                 <p><span>{tl(lang, '開業費用', '開業費', 'Opening cost')}</span><b className="money">−{moneyFigure(ledger.setup ?? 0)}</b></p>
                 <p><span>{tl(lang, '採買支出', '仕入れ', 'Purchasing')}</span><b className="money">−{moneyFigure(ledger.bought)}</b></p>
+                {/* (item 2032: of it, what the owner paid at the market himself) */}
+                {!!ledger.market && <p className="ledger-of"><span>{tl(lang, '其中市集採買', 'うち市場', 'At the market')}</span><b className="money">−{moneyFigure(ledger.market)}</b></p>}
                 <p><span>{tl(lang, '收銀機取款', 'レジから取り出し', 'Taken from till')}</span><b className="money">+{moneyFigure(ledger.till ?? 0)}</b></p>
                 {/* (and what's in its drawer, the float and the cash customers' bills, not in the cash till it's taken out (item 195)) */}
                 <p><span>{tl(lang, '收銀機裡（還沒取出）', 'レジの中（未回収）', 'In the till, not taken')}</span>
@@ -228,7 +233,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
                             <thead><tr><th>{tl(lang, '天', '日', 'Day')}</th><th>{tl(lang, '營業時間', '営業時間', 'Hours')}</th><th>{tl(lang, '營業額', '売上', 'Takings')}</th><th>{UI[lang].profit}</th><th>{UI[lang].labour}</th><th>{tl(lang, '加班費', '残業代', 'Overtime')}</th><th>{tl(lang, '來客', '来客', 'Guests')}</th><th aria-label={tl(lang, '星數', '星', 'Stars')}><StarIcon size={12} /></th></tr></thead>
                             <tbody>
                               {[...dayLog].reverse().map((d) => (
-                                <tr key={d.day} title={d.best ? `${tl(lang, '最暢銷', '一番人気', 'Best seller')}${lang === 'en' ? ': ' : '：'}${(() => { const e = Object.values(menuByRef.current).flat().find((x) => x.key === d.best!.key); return e ? nameIn(lang, e) : d.best.key })()} ×${d.best.n}` : undefined}>
+                                <tr key={d.day} title={d.best ? `${tl(lang, '最暢銷', '一番人気', 'Best seller')}${lang === 'en' ? ': ' : '：'}${(() => { const e = Object.values(menuByRef.current).flat().find((x) => x.key === d.best!.key); return e ? nameIn(lang, e) : specialNames(d.best.key)?.[lang] ?? d.best.key })()} ×${d.best.n}` : undefined}>
                                   <td>{tl(lang, `第 ${d.day} 天`, `${d.day} 日目`, `${d.day}`)}</td>
                                   {/* (when it opened and shut, the shutting red when it was past the hours' end, how late on pointing) */}
                                   <td className={d.late ? 'is-loss' : undefined} title={d.late ? tl(lang, `晚 ${Math.floor(d.late / 60)} 小時 ${d.late % 60} 分收店`, `${Math.floor(d.late / 60)}時間${d.late % 60}分遅れて閉店`, `Shut ${Math.floor(d.late / 60)} h ${d.late % 60} min late`) : undefined}>
@@ -273,7 +278,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             tripWait={outingWait(tripDay, dutyDay(ai), TRIP_EVERY)} tripCost={TRIP_COST * hiredOf(dish.id).length} onTrip={() => giveTrip(dish.id)}
             onPraise={(w) => praise(dish.id, w)} onMeal={() => giveMeal(dish.id)}
             praiseOk={(w) => canPraise(hoursToday(w.id), hired[dish.id]?.[w.id]?.praised === dutyDay(ai))} hoursOf={(w) => hoursToday(w.id)}
-            bossFatigue={bossFatigue}
+            bossFatigue={bossFatigue} vigor={vigor}
             onCard={(id, x, y, by) => setStaffPop({ id, x, y, by, sheet: true })}
             payOf={(w) => payOf(dish.id, w)} marketOf={(w) => wageOf(w.role, w)} onPay={(w, dir) => changePay(dish.id, w, dir)}
             lodgers={lodgerCount(dish.id)} onLodge={(w, act) => lodge(dish.id, w, act)}

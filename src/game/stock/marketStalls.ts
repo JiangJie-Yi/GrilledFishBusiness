@@ -6,6 +6,7 @@
 //   (data/specialFish), about three trips in ten, and always on the fourth after three without.
 // - What he brings has to go in the crate, and he spends a tenth of the shop's cash at the most. Pure: the days' stalls are always the same for the same day.
 import { DISHES } from '@/data/menu'
+import { storageOf } from '@/data/storage'
 import { yen } from '@/data/osaka'
 import { findItem } from '@/data/recipes'
 import { inSeason, portionsOf, priceWhole, SPECIAL_FISH, type SpecialId } from '@/data/specialFish'
@@ -16,6 +17,7 @@ import { unit2 } from '@/game/staff/commute'
 import { OPEN_AT } from '@/game/world/hours'
 import { dryAhead, type Weather } from '@/game/world/weather'
 import { MOST, STAY, type Crate } from './marketTrip'
+import { PACE_NEW } from './usePace'
 
 // ---- when he goes
 /** the market's hours (the day's minutes) */
@@ -43,6 +45,24 @@ export function wantsToGo({ day, last, short, cheap, run = 0 }: { day: number; l
   if (day < FIRST_TRIP || day <= last) return false
   return last < 0 || day - last >= EVERY || short || (cheap && run < 2)
 }
+/** the fresh goods on the menu (`menu`, what it's cooked from) against how fast each goes (`pace`, portions an hour): how many the night will want and the shop hasn't, how many
+ * more would still be used before they went off, and how many kinds of them it's next to out of */
+export function freshWants(menu: Iterable<string>, have: Readonly<Record<string, number>>, pace: Readonly<Record<string, number>>, hours = 10) {
+  const short: Record<string, number> = {}, spare: Record<string, number> = {}
+  let low = 0
+  for (const id of new Set(menu)) {
+    if (!SEA_GOODS.has(id) && !FARM_GOODS.has(id)) continue
+    const goes = (pace[id] ?? PACE_NEW) * hours, n = have[id] ?? 0, where = storageOf(id), want = Math.min(12, Math.max(2, Math.ceil(goes * 1.1)))
+    if (want > n) short[id] = want - n
+    const more = where === 'frozen' ? Math.min(6, Math.ceil(goes * 1.5)) : where === 'chilled' ? Math.min(2, Math.ceil(goes / 2)) : 1
+    spare[id] = Math.max(0, more - Math.max(0, n - want))
+    if (n < Math.max(1, goes * 0.4)) low++
+  }
+  return { short, spare, low }
+}
+/** short of so many kinds of them, he goes for that alone; the least cash he'd go with */
+export const LOW_KINDS = 3, CASH_LEAST = 3000
+
 /** why he can't go now: null, he can */
 export type NoTrip = 'open' | 'away' | 'been' | 'rain' | 'early' | 'shut' | 'tired' | 'busy'
 export function whyNoTrip(p: { minute: number; weather: Weather; open: boolean; away: boolean; been: boolean; fatigue: number; busy: boolean }): NoTrip | null {

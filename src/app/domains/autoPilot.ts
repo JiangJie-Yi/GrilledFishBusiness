@@ -9,6 +9,8 @@ import { usePanelSound } from '@/ui/kit/uiSound'
 import { buyPlan } from '@/game/stock/usePace'
 import { deliverySays } from '@/data/deliveryText'
 import { dueSaid, foodComing, ON_ORDER, orderIn, withOrders } from '@/shops/grill/stock/onOrder'
+import { atMarket, callBack } from '@/shops/grill/stock/marketNow'
+import { atMeal, mealAfter } from '@/shops/grill/stock/specialNow'
 import { LAST_ORDER, CLOSE_HOME, CLOSE_DORM, NIGHT_OFF_CALL } from '@/data/commuteLines'
 import { gameMinutes, CLOSE_HURRY } from '@/app/timing'
 import { staysOn } from '@/game/guests/lastOrders'
@@ -161,6 +163,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
       const stay = staysOn({ eating, diners: SHOP.inRoom - SHOP.callers, callers: SHOP.callers, toGo: SHOP.owed + SHOP.toFetch, late, seen })
       if (stay === 'few') SHOP.few = true
       if (stay !== 'none') return
+      // (item 2032: the last of them gone, a rare fish kept for after closing's grilled now; the crew wait for theirs)
+      if (mealAfter()) return
       window.clearInterval(wait)
       setLeaving(true)
     }, 300)
@@ -195,6 +199,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     let setOff = gameMinutes(), awayFrom = setOff, bareFrom = setOff
     const poll = window.setInterval(() => {
       const nowM = gameMinutes(), seen = seenNow(performance.now(), SHOP.drawnAt)
+      // (item 2032: the owner at a rare fish of his own: the night's not over till he's had it)
+      if (atMeal()) { bare.again(); away.again(); setOff = awayFrom = bareFrom = nowM; return }
       if (SHOP.walking.size > 0 || (seen && SHOP.inRoom > 0)) { bare.again(); bareFrom = nowM }
       // (item 1300: one of them at a drink of their own before they go (GuestBar3D's sipStart, half a minute and more): the cut-offs below
       // counted from when they're done, the walk home after it not cut short (they vanished on the way, the shop shut behind them))
@@ -575,6 +581,8 @@ export function useAutoPilot(chatCore: ChatCore, moneyCore: MoneyCore, shopCore:
     }
     // (opened only in the shop's hours (16:30 to 02:30, the owner's): ready before, it waits for them)
     if (mix.ok && sellable(d) && inHours(getClock().minute)) {
+      // (item 2032: the owner on his way home from the market: once he's in)
+      if (atMarket()) { callBack(); return }
       // (item 1187: with the customers' order table empty, as by hand)
       openFresh()
       setAi(true)

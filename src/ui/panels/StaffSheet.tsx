@@ -18,6 +18,8 @@ export type SheetOf = {
   /** their pay an hour now, the going rate, and how much of it is raises (or cuts); none: the owner, who draws none */
   pay?: { hour: number; market: number; raise: number }
   spirit: number; worn: boolean
+  /** (item 2032) the most spirit the owner can have, over a hundred once he's eaten well (game/staff/bossVigor) */
+  most?: number
   /** (the staff's) their feeling for the owner, its band's name, the three they were taken on for, how they stand up to a busy night and how winning they are */
   bond?: number; stage?: string
   stats?: { skill: number; speed: number; stamina: number; nerve: number; charm: number }
@@ -33,8 +35,8 @@ const hrs = (min: number) => (min / 60).toFixed(1)
  * place) How they are and what they can do, apart: what changes from day to day a line each, its name, its bar, its number and it in a word, the four in line down the two; and
  * what they were taken on for five alike in a row, as their seven days are over them: its number to be read, its bar to be measured against the next one's
  */
-const State = ({ label, v, word, cls }: { label: string; v: number; word: string; cls: string }) => (
-  <span className={cls}><span>{label}</span><i><b style={{ width: `${v}%` }} /></i><em>{v}</em><small>{word}</small></span>
+const State = ({ label, v, word, cls, most = 100 }: { label: string; v: number; word: string; cls: string; most?: number }) => (
+  <span className={cls}><span>{label}</span><i><b style={{ width: `${(v / most) * 100}%` }} /></i><em>{v}{most > 100 && <s>/{most}</s>}</em><small>{word}</small></span>
 )
 /** red from 80, grey under 60, as on the applicants' cards (Office's Stat); their charm never low, as there */
 const Skill = ({ label, v, charm }: { label: string; v: number; charm?: boolean }) => (
@@ -99,7 +101,7 @@ export function StaffSheet({ lang, of }: { lang: Lang; of: SheetOf }) {
       <div className="sheet-how">
         <h5><Glyph id="person" size={12} className="is-lead" />{t('現在的狀態', '今の様子', 'How they are')}</h5>
         <div className="sheet-state">
-          <State label={t('精神', '元気', 'Spirit')} v={of.spirit} cls={of.worn ? 'is-worn' : of.spirit < 50 ? 'is-low' : 'is-spirit'}
+          <State label={t('精神', '元気', 'Spirit')} v={of.spirit} most={of.most} cls={of.worn ? 'is-worn' : of.spirit < 50 ? 'is-low' : 'is-spirit'}
             word={of.worn ? t('疲勞', '疲労', 'Worn out') : of.spirit < 50 ? t('有點累', '疲れ気味', 'Flagging') : of.spirit < 80 ? t('還好', 'まずまず', 'Fine') : t('飽滿', '絶好調', 'Fresh')} />
           {of.bond !== undefined && <State label={t('好感', '好感度', 'Bond')} v={of.bond} cls="is-bond" word={of.stage ?? ''} />}
         </div>

@@ -257,7 +257,9 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 /** how fresh each food in the pantry is just now (0..100, game/freshness), kept by the App, read when a dish is tasted */
 export const PANTRY = keep(import.meta.hot, 'PANTRY', { fresh: {} as Record<string, number>,
   /** how fresh the portions last used of each food were (game/lots: the stalest lot first): what a dish made of it tastes of */
-  used: {} as Record<string, number> })
+  used: {} as Record<string, number>,
+  /** (item 2032) the goods just put into the stock out of the owner's crate from the market, and how many days fresher they are than the vans' (app/domains/stock takes it) */
+  fresher: {} as Record<string, number> })
 /** water (and the power heating it) used about the shop since App last metered it (game/utilities' uses: a plate washed, a flush, the
  * washlet, hands washed, the dipper...): App drains it every second into the month's meter */
 export const UTILITY: { uses: Partial<Record<Use, number>> } = keep(import.meta.hot, 'UTILITY', { uses: {} })

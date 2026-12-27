@@ -47,6 +47,8 @@ import { businessDay } from '@/game/world/weather'
 import { buyPlan } from '@/game/stock/usePace'
 import { deliverySays } from '@/data/deliveryText'
 import { dueSaid, foodComing, ON_ORDER, orderIn, withOrders } from '@/shops/grill/stock/onOrder'
+import { crewAtMeal, SPECIAL } from '@/shops/grill/stock/specialNow'
+import { tiredBy } from '@/game/staff/bossVigor'
 import { BREAK_BACK, BREAK_GO, FEW_OFF, FEW_TIDY, LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, SHIFT_IN, STAND_IN_OFF, TAKES_OVER, owedLines } from '@/data/commuteLines'
 import { crowdPart } from '@/data/guests'
 import { pour } from '@/game/world/drain'
@@ -175,7 +177,9 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       if (fifth) {
         const hours = GAME_SPEED.value * 5 / 60
         const busy = (guestsRef.current[aiRef.current.shop] ?? []).some((g) => g.state === 'waiting')
-        const f = aiRef.current.ai ? bossTire(BOSS_BODY.fatigue, hours, busy, LATE.on) : bossRest(BOSS_BODY.fatigue, hours, BOSS_BODY.bed === 'asleep')
+        // (item 2032: having eaten well, there's more of him to tire: the same work takes less out of him)
+        const was = BOSS_BODY.fatigue
+        const f = aiRef.current.ai ? was + tiredBy(bossTire(was, hours, busy, LATE.on) - was, SPECIAL.kept.vigor) : bossRest(was, hours, BOSS_BODY.bed === 'asleep')
         // (item 1671: kept at the save points with the rest of the game (device's), not as it changes)
         if (Math.abs(f - BOSS_BODY.fatigue) > 1e-6) {
           BOSS_BODY.fatigue = f
@@ -392,7 +396,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         const now = getClock(), sofar = PAID.day === SHOP.day ? PAID.each : null, m = now.day * 1440 + now.minute
         const p = crewPay(aiRef.current.crew.map((w) => {
           const owed = paidAgain(w.id, m)
-          return { wage: w.wage, since: owed ?? ON_DUTY.in.get(w.id), gone: owed === undefined && (ON_DUTY.out.has(w.id) || resting(w.id) || goingHome(w.id)), paid: sofar?.get(w.id)?.min }
+          // (item 2032: nor their supper round the owner's fish after closing)
+          return { wage: w.wage, since: owed ?? ON_DUTY.in.get(w.id), gone: owed === undefined && (ON_DUTY.out.has(w.id) || resting(w.id) || goingHome(w.id) || crewAtMeal()), paid: sofar?.get(w.id)?.min }
         }), GAME_SPEED.value, m)
         st5.wage += p.pay
         st5.overtime += p.over
