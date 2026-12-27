@@ -7,8 +7,8 @@ const SCREEN_URL = import.meta.env.BASE_URL + 'models/riceScreen.glb'
 useGLTF.preload(SCREEN_URL)
 /** its middle's lay and its kitchen post's middle along, in the room floor's frame (bar.ts's RICE_MAT, before `slid`): between the rice (the sack that leans there from lay
  * 2.598, the mat from 2.678) and the willow (its leaves to 2.559), nothing of either within 6 mm of it (tests/e2e/_2019.mjs, outside git: at 2.568 its leaves
- * are in the lattice, at 2.588 the sack's seam), the store as wide as can be; its post level with the mat's side, its other post 1.222 on (blender/ricescreen.py's
- * LONG), inside the floor's dark edging (from 3.88) */
+ * are in the lattice, at 2.588 the sack's seam), the store as wide as can be; its post level with the mat's side, its other post 1.145 on (blender/ricescreen.py's
+ * LONG), its end within the room's light indoors (to 3.62 along: app/sceneParts' SHOP_INDOORS; past it the post stood in the sun, orange over 0.25 and dark under it) */
 const RICE_SCREEN = { lay: 2.58, along: 2.433 }
 
 /**

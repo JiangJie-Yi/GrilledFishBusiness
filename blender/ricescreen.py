@@ -29,7 +29,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RNG = np.random.default_rng(2019)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
-LONG = float(os.environ.get("LONG", "1.222"))      # from the one post's middle to the other's
+# (1.145, not the mat's whole length: the room's light indoors ends at 3.62 along (app/sceneParts' SHOP_INDOORS, the facade's depth), and its outer post past that stood
+# in the sun over 0.25 and in the shade under it, half orange and half dark)
+LONG = float(os.environ.get("LONG", "1.145"))      # from the one post's middle to the other's
 POST_W = 0.046
 LINTEL = (0.86, 0.9)                               # its foot and its top
 SILL, WAIST, RAIL, TOP = 0.032, 0.2, 0.222, (0.43, 0.456)
@@ -94,8 +96,9 @@ BOARDS = (0, 120, 1024, 192)                               # the wainscot, whole
 POSTS = [(0, 312 + i * 25, 512, 25) for i in range(4)]     # along u from its foot to its head: the post's four faces
 LATS = [(i * 128, 412, 128, 24) for i in range(4)]         # along u from their foot
 FACE, SIDE, CORD = (512, 312, 104, 200), (616, 312, 12, 200), (628, 312, 12, 60)
-ZELKOVA, SHADE = (0.6, 0.345, 0.185), (0.33, 0.165, 0.092)
-CEDAR, UMBER = (0.67, 0.42, 0.225), (0.45, 0.255, 0.13)
+# (the rice bin's own tone beside it, a little lighter: darker, it was lost against the floorboards from over the whole shop)
+ZELKOVA, SHADE = (0.74, 0.465, 0.275), (0.44, 0.24, 0.13)
+CEDAR, UMBER = (0.84, 0.6, 0.375), (0.6, 0.375, 0.21)
 
 for i, c in enumerate(RAILS):
     col, h = timber(c[3], c[2], ZELKOVA, SHADE, 5, 1.7 + i, True)
@@ -110,7 +113,7 @@ for i, c in enumerate(POSTS):
     col = col * (1 + 0.5 * np.exp(-((1 - e) / 0.12) ** 2))[None, :, None] * (0.62 + 0.38 * smooth(0.0, 0.07, up))[:, None, None]
     put(c, col.transpose(1, 0, 2), h.T, 0.9)
 for i, c in enumerate(LATS):
-    col, h = timber(c[3], c[2], (0.72, 0.45, 0.245), (0.47, 0.265, 0.142), 3, 0.3 + i, True)
+    col, h = timber(c[3], c[2], (0.82, 0.56, 0.335), (0.56, 0.335, 0.185), 3, 0.3 + i, True)
     up = (np.arange(c[2]) + 0.5) / c[2]
     col = col * (0.55 + 0.45 * smooth(0.0, 0.1, up) * (1 - smooth(0.86, 1.0, up)))[:, None, None]
     put(c, col.transpose(1, 0, 2), h.T, 0.8)
