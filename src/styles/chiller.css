@@ -323,10 +323,11 @@
   font-size: 11px;
 }
 
+/* (item 2024: 12px in the line's 11, and set smaller with it where the card's narrow: in English, the day's price at its own 12, 漲 or 跌 after it was cut off by the line's end) */
 .chiller-stock-foot small em {
   font-style: normal;
   font-weight: 700;
-  font-size: 12px;
+  font-size: 1.09em;
 }
 
 .chiller-buy {

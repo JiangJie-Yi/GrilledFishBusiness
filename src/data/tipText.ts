@@ -156,6 +156,9 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   點一下收到櫃檯保管: ['クリックでレジに預かる', 'Click to keep it at the till'],
   魚骨: ['魚の骨', 'Fish bones'],
   吃剩的魚骨: ['食べ終えた魚の骨', 'All that’s left of the fish'],
+  // (item 2024: a lobster's, in the tasting bowl)
+  蝦殼: ['海老の殻', 'Lobster shell'],
+  吃剩的蝦殼: ['食べ終えた海老の殻', 'All that’s left of the lobster'],
   點一下丟進廚餘桶: ['クリックで生ゴミ入れへ', 'Click to put them in the food waste bin'],
   候位長凳: ['待合ベンチ', 'Waiting bench'],
   // (item 1180: the step stool before the sink, named when pointed at)

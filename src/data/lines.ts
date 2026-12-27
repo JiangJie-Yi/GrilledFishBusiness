@@ -69,6 +69,8 @@ const ZH = {
   onFire: (n: string) => `${n}上烤架。`,
   fanned: (n: string) => `${n}火力全開！啪嗒啪嗒搧起炭香！`,
   stickAway: '燙燙燙！竹籤俐落收掉！',
+  // (item 2024: what's left of a lobster)
+  shellAway: '蝦殼收掉，碗空出來！',
   noSkewer: '燒烤串用光了！得先把髒的燒烤串洗好！',
   skewerWash: '把燒烤串刷得亮晶晶！',
   // (item 1977: from whichever of the three suppliers (`from`), the driver having carried it in)
@@ -317,6 +319,7 @@ const JA: typeof ZH = {
   onFire: (n: string) => `${n}を焼き台へ。`,
   fanned: (n: string) => `${n}、パタパタ扇いで炭火の火力を引き上げる！`,
   stickAway: 'アチチッ！串を手早く片付けるぞ！',
+  shellAway: '海老の殻を下げて、器を空けるぞ！',
   noSkewer: '焼き串が切れた！使った串を先に洗わないと！',
   skewerWash: '焼き串をピカピカに磨くぞ！',
   deliveryIn: (from: string, what: string) => `${from}さんの荷物、全部入りました：${what}。しまっておきます！`,
@@ -521,6 +524,7 @@ const EN: typeof ZH = {
   onFire: (n: string) => `${n} on the grill.`,
   fanned: (n: string) => `Fanning the embers for ${n}! Fanning up the aroma!`,
   stickAway: 'Hot skewers cleared with chef speed!',
+  shellAway: 'Shell cleared away, bowl’s free!',
   noSkewer: 'Out of skewers! The used ones need washing first!',
   skewerWash: 'Scrubbing the skewers till they shine!',
   deliveryIn: (from: string, what: string) => `${from}'s all in: ${what}. I'll put it away!`,

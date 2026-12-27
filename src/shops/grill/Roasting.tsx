@@ -6,9 +6,9 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyn
 import { SKEWER_POOL, skewerTotal, takeSkewer, usedSkewer, washAll } from '@/game/kitchen/skewers'
 import { warmToEat } from '@/game/service/plates'
 import { layPlate, putKinds } from '@/game/service/plateKinds'
-import { BOWL_WIDE, TONG_S, TONG_TAKE_S, TRAY_WIDE, trayPlace } from '@/game/service/tray'
+import { BOWL_WIDE, bowlRest, TONG_S, TONG_TAKE_S, TRAY_WIDE, trayPlace } from '@/game/service/tray'
 import { CALM_ASK, CAT_FEED, CAT_MEAL, KITCHEN, FIRE_FLARE, FUMING, KAKUBAT, SEEN, SELF_GRILL, PLATE_DISHES, seenLately } from './bar'
-import { TEETH } from './roasting/foodLook'
+import { SHELLED, TEETH } from './roasting/foodLook'
 import { clearLay, eatLaid, laidPositions, planLay, stepLay } from './roasting/plateLay'
 import { asModel, drawRod, fitRod, holdRod, rodClear, rodIn, toPierce, turnOnRod } from './roasting/rod'
 import { atHolder, pushInTurn, readyByThemselves, toTheBoard } from './roasting/boardHands'
@@ -21,6 +21,7 @@ import { tasteVerdict, type TasteVerdict } from '@/data/bossLines'
 import { calmedSince } from '@/game/guests/calm'
 import { servedSince } from '@/game/service/waterServe'
 import { WATER_SERVE } from './decor/waterServeState'
+import { HEARTH_LAMP } from './decor/hearthLamp'
 import { musicBuffs } from '@/game/world/music'
 import { feltWait } from '@/game/world/tvWatch'
 import { careGot } from '@/game/staff/nerve'
@@ -89,7 +90,7 @@ import { foodLeftOf, okawariChance, thinksOfOkawari } from '@/game/guests/okawar
 import { leftOf as riceLeftOf } from './kitchen/SideBowls'
 import { ateAll, atMeal, eatenAfter, gaveUpOnNext, holdsOn, overstayed, seenState, sideTill, theirsToEat } from '@/game/guests/stay'
 import { MEALS, sidesLeft } from '@/game/guests/meal'
-import { beginMeal, clearBones, dropMorsel, eatPiece, offPlate, putDown, sweepMorsels } from './roasting/morsel'
+import { beginMeal, clearBones, dropMorsel, eatPiece, offPlate, putDown, sweepMorsels, within as biteOnly } from './roasting/morsel'
 import { leftOf, quartersOf, saysLeft } from '@/game/guests/leftovers'
 import { CHOP_HOLDS, chopsMoving } from '@/game/guests/chopHold'
 import { RICE_SIDE, riceName } from '@/data/sides'
@@ -135,7 +136,7 @@ import { coalLayer, HEARTH_HEAT, lieOf, lieTo, rollOf, slipOff, slipOn, stickLoo
 import { offsetOf, positionOf, settleOffset, useEditSel } from './edit'
 import { figureCursorOn, setTip } from '@/scene/interact/hoverTip'
 import { EditBlock } from '@/shops/grill/editor/Movable'
-import { crowdFor, plateFor, plateSpotFor, platterHolds, servedBoost, takenAway, type PlateSpot } from '@/game/service/plateSize'
+import { crowdFor, fillsPlatter, plateFor, plateSpotFor, platterHolds, servedBoost, takenAway, type PlateSpot } from '@/game/service/plateSize'
 import { CREW_LOAD, CREW_SPOTS, GAZE, ON_DUTY, paceOfStaff, SHOP, STAFF_SAY, LATE, LAST_CALL, RATING_FLOW, STAFF_TALK, MUSIC, CROWD } from '@/game/world/shopState'
 import { crewWord, echoAfter, guestBreath, guestPace } from '@/game/world/speechPace'
 import { askMotion } from '@/game/guests/motion'
@@ -144,7 +145,7 @@ import { loadOf } from '@/game/staff/crewMood'
 import { atHisFire, fireLeft, KITCHEN_SLID, DASHING, FED, SIDE_EATING, OWNER_DUE, CARRIED_NODES, OWNER_OUT, SEATS_SAT, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, EAT_FEEL, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel, LOW_RACK, PLATE_RACK } from './bar'
 import { freshFactor, sickChance, stalestOf } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
-import { GAZE_AT, baseName, SIDE_LEAD, SIDE_MOST, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, FLARES, UNDER_LAMP, LAMP_CLEAR, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH, BALL_OVER, IN_FRONT } from './roasting/tuning'
+import { GAZE_AT, baseName, SIDE_LEAD, SIDE_MOST, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, FLARES, underLamp, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, SHELL_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH, BALL_OVER, IN_FRONT } from './roasting/tuning'
 import { type Guest, MAX_SEATED, COUPLE_HIM, COUPLE_HER, PATIENCE } from './roasting/guests'
 import { tvEased, tvRound } from './roasting/tvRound'
 import { BAR_SEATS, BAR_AT_SCENE, BAR_FOOD_SCALE, PLATING_FRAME, SKEWER_SCALE, SKEWER_DROP, skewerHolderAt, skewerUsedAt, PLATING_DIR, readyFoodAt, TURN_Q, LOW_AT, REST_RAY, REST_STALE, TRAY_SPOT, TRAY_REST_MS, REST_SIDE, REST_ACROSS, REST_LONG, REST_ROLL, REST_BOX, drawnUp, seatFoodAt, HOVER_GLOW, PLATE_MIDDLE } from './roasting/barPlaces'
@@ -390,8 +391,8 @@ function lieBox(n: number) {
 }
 /** (item 1831) each piece's place in the row on the open shop's tray, or in the tasting bowl: its food's middle across it (where it is and where
  * it's to be), how wide its food is there, and its middle off its origin across the row and along itself (the fire's metres); how fast one's
- * moved along for another (a second's) */
-type RowAt = { x: number; to: number; w: number; across: number; along: number }
+ * moved along for another (a second's); (item 2024) how high over the bowl's foot what's too long for it and on no stick lies, and at which place of its */
+type RowAt = { x: number; to: number; w: number; across: number; along: number; up?: number; upAt?: number }
 const IN_ROW = new WeakMap<Piece, RowAt>()
 const ROW_Q = new THREE.Quaternion(), ROW_SLIDE = 0.6
 const HELD_Q = new THREE.Quaternion(), HELD_AT = new THREE.Vector3()
@@ -772,6 +773,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   // (where each thing stands, kept off the hearth's frame as it's dragged and as it's first set out: the hearth grew, and things set out
   // round the old one would sit on its frame)
   const trayAt = () => { const v = new THREE.Vector3(...(roast.tray ?? [0, 0, 0])).add(nudge('tray')); clearOfHearth(v, 0.04, TRAY_W, TRAY_D); return v }
+  /** (item 2024) whether it waits raw on the board in its columns, among the skewers: on one, or as big as a fish and on none (the split lobster: in the rice cakes' row along the board's back it hung 12 cm out over
+   * the back of it, the fish before it lying half on it) */
+  const inColumn = (p: Piece) => !p.loose || !!roast.netWhole?.includes(p.id)
   /**
    * What waits raw on the board (`sticks`, at most TRAY_CAP, along it in two columns, the left one filled first, each from its back to its front;
    * `loose`, rice cakes, in a row along its back), each one's place on it and its turn (ON_BOARD_AT): worked out as what's on it changes (item
@@ -1649,7 +1653,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const r = trayPlace(there.map((q) => { const o = IN_ROW.get(q); return { x: o?.to ?? 0, w: o?.w ?? 0.2 } }), w, warm.map((q) => there.indexOf(q)), space === 'open' ? TRAY_WIDE : BOWL_WIDE)
     if (!r) return null
     there.forEach((q, i) => { const o = IN_ROW.get(q); if (o) o.to = r.there[i] })
-    IN_ROW.set(p, { x: r.x, to: r.x, w, across: n ? (SB[4] + SB[5]) / 2 : 0, along: n ? -(SB[0] + SB[1]) / 2 : 0 })
+    // (item 2024: what takes a platter to itself lies over the middle of the bowl, by itself in it)
+    const x = space !== 'open' && !there.length && fillsPlatter(p.id) ? 0 : r.x
+    IN_ROW.set(p, { x, to: x, w, across: n ? (SB[4] + SB[5]) / 2 : 0, along: n ? -(SB[0] + SB[1]) / 2 : 0 })
     return r.eat.map((i) => there[i])
   }
   /** and where its origin goes for its food's middle to be at that place: on the tray's rack, or in the bowl */
@@ -1658,6 +1664,14 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     out.copy(b)
     if (space === 'open') out.add(TRAY_OFF)
     if (o) out.addScaledVector(STACK_DIR, o.x - o.across).addScaledVector(LAY_DIR, -o.along)
+    // (item 2024: the lobster's as long as the bowl's wide, and on no stick to lie across its rim by: none of it through the bowl's side (its tail was, at a rice cake's height))
+    if (o && space !== 'open' && p.loose && fillsPlatter(p.id)) {
+      if (o.upAt !== o.to) {
+        const n = lieOut(p, flatQ(p, ROW_Q), (p.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s ?? ONE, BAR_FOOD_SCALE)
+        o.upAt = o.to; o.up = n ? bowlRest(LIE_PTS, n, o.along, o.to - o.across, BOWL_R) + 0.004 : BOWL_RIM
+      }
+      return out.setY(b.y + o.up!)
+    }
     return out.setY(b.y + (space === 'open' ? TRAY_REST : p.loose ? 0.07 : BOWL_RIM + 0.02))
   }
   /**
@@ -2059,6 +2073,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (p.stickOnly) {
       p.eaten = true
       p.slot = null
+      // (item 2024: a shell into the bin, as the bones are)
+      if (SHELLED.has(p.id)) { trashedRef.current += 1; setTrashed(trashedRef.current); clinkSound() }
       return
     }
     if (p.eat > 0) return
@@ -2123,6 +2139,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (item 1947: the teeth in from its far end, the upper row's above)
     p.bites.uBiteTo.value[k].set(0, 0, 0, TEETH).setComponent(long, -1)
     p.bites.uBiteUp.value[k].set(0, 0, 0, 0).setComponent(axes[2], 1)
+    // (item 2024: a lobster's meat out of its shell (foodGeometry's), none of the shell; the last of them all that's left of it)
+    if (SHELLED.has(p.id)) { biteOnly(p.bites, box); p.bites.uBiteUp.value[k].w = k === BITES_PER_PIECE - 1 ? 1 : 0 }
   }
 
   // pointer: hovering food on the fire or the plate makes it glow and turns the cursor into a hand; a click (not
@@ -2829,7 +2847,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (no more than the board has room for (game/fireSlots): its raw skewers waiting there counted; full, he waits by it. Item 1844: whether
     // it's run down goes by all that's raw on it, the rice balls and the mochi lying loose along its back too: as much there to be put on)
     let onBoard = 0, raw = 0
-    for (const p of pieces.current) if (p.staged && !p.fetching && present(p) && !p.eaten && !roast.rawDish?.items.includes(p.id)) { raw++; if (!p.loose) onBoard++ }
+    for (const p of pieces.current) if (p.staged && !p.fetching && present(p) && !p.eaten && !roast.rawDish?.items.includes(p.id)) { raw++; if (inColumn(p)) onBoard++ }
     const mine = (p: Piece) => on && T.keys.includes(p.key)
     const inStores = pieces.current.filter((p) => p.fetching && present(p) && !mine(p))
     FETCHER.waiting = inStores.length
@@ -2860,7 +2878,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     for (const p of pieces.current) {
       if (!present(p)) continue
       if (p.fetching) queued++
-      else if (p.staged && !p.eaten && !p.loose && !roast.rawDish?.items.includes(p.id)) onBoard++
+      else if (p.staged && !p.eaten && inColumn(p) && !roast.rawDish?.items.includes(p.id)) onBoard++
     }
     HELPER_OUT.queued = queued
     HELPER_OUT.due = ordersForCook(queued, boardRoom(onBoard, CHEF_TRIP.phase === 'idle' ? 0 : CHEF_TRIP.keys.length))
@@ -2979,7 +2997,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       scrapIt.trashFrom.copy(scrapIt.node.position)
       scrapIt.trash = 0
       scrapIt.node.userData.onPlate = true
-      say(scrapIt.stickOnly ? L().stickAway : L().burntAway)
+      say(!scrapIt.stickOnly ? L().burntAway : SHELLED.has(scrapIt.id) ? L().shellAway : L().stickAway)
       return
     }
     // (cooked for someone who's since gone: left on the cook's table with no one to go to, or out on the plating place for a customer who's left;
@@ -4654,7 +4672,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       if (lit || ownGlow) { glowOnly(lit); ownGlow = !!lit }
       // (what's under the pointer, named by a tag, for what isn't food or a tool (those have their own): a dish or the table's boxes, dragged about)
       // (only its own tag is cleared here: the scene's other things set theirs through the pointer events)
-      if (!tool && !p && !soup && !dec && cont) { setTip(CONTAINER_TIP(cont, TRAY_SWAP.k > 0.5)); ownTip = true } else if (ownTip) { setTip(null); ownTip = false }
+      const shell = !tool && p?.stickOnly && SHELLED.has(p.id)
+      if (!tool && !p && !soup && !dec && cont) { setTip(CONTAINER_TIP(cont, TRAY_SWAP.k > 0.5)); ownTip = true } else if (shell) { setTip(SHELL_TIP); ownTip = true } else if (ownTip) { setTip(null); ownTip = false }
       // (a person under the pointer keeps their own (FigureHit, item 643: the owner's hand over him asleep, put back here on the next move))
       if (!figureCursorOn(el)) el.style.cursor = tool || dec ? 'grab' : p || soup ? 'pointer' : pickContainer() ? 'grab' : hintCursor()
     }
@@ -5625,7 +5644,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const onDish = (p: Piece) => !!roast.rawDish?.items.includes(p.id) && !BROUGHT.has(p)
     const onBoard = onTray.filter((p) => !onDish(p) && !isTuber(p))
     // (the tray takes so many: the rest wait in the fridge, unseen, until there's room)
-    const boardSticks = onBoard.filter((q) => !q.loose), boardLoose = onBoard.filter((q) => q.loose)
+    const boardSticks = onBoard.filter(inColumn), boardLoose = onBoard.filter((q) => !inColumn(q))
     // (and the rice balls' little dish takes three, round it: the rest wait in the fridge too (the fourth and after stood in a column over
     // its middle, one on another: the owner's "heaped like a mountain", 2026-11-13))
     const onRawDish = onTray.filter(onDish)
@@ -6180,8 +6199,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       // (raw to done its sides' own colour now, the shader's; past done the whole of it darkening as before)
       if (r < 1) tint.copy(DONE_TINT)
       else tint.copy(DONE_TINT).lerp(BURNT_TINT, charred * 0.6)
-      const under = UNDER_LAMP[p.id]
-      if (under) tint.multiplyScalar(under + (1 - under) * THREE.MathUtils.smoothstep(Math.hypot(p.node.position.x, p.node.position.z), LAMP_CLEAR.from, LAMP_CLEAR.off))
+      tint.multiplyScalar(underLamp(p.id, Math.hypot(p.node.position.x, p.node.position.z), HEARTH_LAMP.k))
       const glow = hovered.current === p || (flashUntil.current.get(p.key) ?? 0) > performance.now()
       // potatoes keep their foil in the ash, and in the basket till they're clicked. (item 1831: and set on its plate for a customer, it's opened
       // there: they were served, and eaten, shut in it, a grey lump on a plate.) Opened, the sheet's folded back and stays cupped round its foot
@@ -6259,7 +6277,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         const hand = p.byBoss && !BOSS_TASTE.tipOn ? room.getObjectByName('BossHandR') : null
         if (p.byBoss && p.node.parent && (BOSS_TASTE.tipOn || hand)) {
           const to = p.node.parent.worldToLocal(BOSS_TASTE.tipOn ? BOSS_TASTE.tip.clone() : hand!.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.08, 0)))
-          p.node.position.lerp(to, THREE.MathUtils.smoothstep(p.eat, 0, 0.15))
+          // (item 2024: an empty shell's put back down in it once the last of its meat's in his mouth)
+          p.node.position.lerp(to, THREE.MathUtils.smoothstep(p.eat, 0, 0.15) * (SHELLED.has(p.id) ? 1 - THREE.MathUtils.smoothstep(p.eat, 0.76, 0.94) : 1))
         }
         if (quits) {
           p.quit = true
@@ -6268,6 +6287,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           if (p.guest >= 0 && !SAY_SEATED.away(p.guest) && saysLeft(why, Math.random())) onSay?.('guest', leftLine(lang, p.guest, why), p.guest)
         } else if (p.eat >= 1) {
           // (he's had it: what he thinks of it, then off back to his round)
+          const shell = SHELLED.has(p.id) && p.guest < 0 && !!p.container?.startsWith('bowl')
           if (p.byBoss) { BOSS_TASTE.verdict = tasteOf(p); BOSS_TASTE.chewing = false; BOSS_TASTE.lift = 0 }
           // (a whole fish eaten off its bones: they're left in the bowl, a few lying about it one over another)
           if (p.byBoss && WHOLE_FISH.has(p.id)) {
@@ -6280,7 +6300,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
           // (what an AI customer eats fills their stomach, not yours)
           // (item 1360: nor what the owner grilled himself to try: his, not the player's tasting)
           if (!p.node.userData.byGuest && !p.selfGrill) onEat?.(p.id, tasteOf(p), { doneness: p.progress / roast.times[p.id], dabs: { ...p.dabs }, steps: [...p.steps] })
-          if (p.sticks.length && p.pullAt === undefined) {
+          // (item 2024: a lobster's shell's left in the bowl, with nothing in it, as a stick is)
+          if (shell) p.stickOnly = true
+          else if (p.sticks.length && p.pullAt === undefined) {
             p.stickOnly = true
             for (const m of p.food) m.visible = false
           } else {

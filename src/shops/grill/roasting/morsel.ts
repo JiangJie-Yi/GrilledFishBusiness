@@ -388,7 +388,7 @@ function lumpAt(geo: THREE.BufferGeometry, top: THREE.Vector3, up: THREE.Vector3
 // ---- its bites
 
 /** the box bitten into, for the shader: its sides at 1 */
-function within(b: Bites, box: THREE.Box3) {
+export function within(b: Bites, box: THREE.Box3) {
   box.getCenter(V); box.getSize(W).multiplyScalar(0.5)
   b.uBiteIn.value.makeScale(1 / W.x, 1 / W.y, 1 / W.z).multiply(M1.makeTranslation(-V.x, -V.y, -V.z))
 }
