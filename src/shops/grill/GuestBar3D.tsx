@@ -264,7 +264,7 @@ import { gateCut, LIP_H, STOOL_STEPPERS, STOOL_WAITS, STOOL_WAIT_MOST, GUESTS_AF
 import { CAT_FEED, CAT_MEAL, COAL_ROUND, FRIDGE_MODEL, SEEN, SELF_DRINK, drinkGone, emptyOf, pullOut, seenLately } from './bar'
 import { CALM_ASK, PREP_JOB, RICE_ERRAND, SIDE_EATING, kidTreat, seatAlong, WATER_DISP, UTILITY } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
-import { CALM_FLOOR, calmGot, calmRound, calmShut, hastens, isServer, LEAVES_OFF, sorryBow, sorryNext, sorryTake, TREAT_AT, treatSaid, treatServed, treatTake } from './guestbar/calmRun'
+import { CALM_FLOOR, calmGot, calmRound, calmShut, hastens, isServer, LEAVES_OFF, sorryBow, sorryNext, sorryTake, TREAT_AT, treatSaid, treatServed, treatsOn, treatTake } from './guestbar/calmRun'
 import { BOW_LEN, BOW_OVER, bowAt, bowFace, claspAt } from '@/game/staff/bow'
 import { floorBow } from './staff/ownerBow'
 import { HANDS_BUSY, MENU_HANDS } from '@/game/guests/pastime'
@@ -9325,7 +9325,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     sweep.current += step
     SHOP_BUSY.value = easeBusy(SHOP_BUSY.value, busyTo.current, step)
     // (item 2023: and those with a dish on the house on their hands brisker about it than the rest)
-    hastens(atTreat(), step)
+    if (treatsOn()) hastens(atTreat(), step)
     if (sweep.current > 1) {
       sweep.current = 0
       // (item 1858: how much there is waiting on the staff (rushPace's shopBusy), looked at once a second)

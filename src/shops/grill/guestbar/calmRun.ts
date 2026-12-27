@@ -83,6 +83,8 @@ export const LEAVES_OFF: ReadonlySet<string> = new Set(['home', 'settle', 'toRac
 /** how far on he is with one being made (calmServe's treatDue), by what he's at */
 export const TREAT_AT: Readonly<Partial<Record<string, 'to' | 'made' | 'over' | 'down'>>> = { toStation: 'to', cookStation: 'made', toDishPass: 'over', dishPut: 'down' }
 
+/** whether there's one on its way to anybody, or somebody still hurrying from one (no need to look who's at it else) */
+export const treatsOn = () => S.treats.size > 0 || HASTE.size > 0
 /** those with a dish on the house on their hands (`at`) so much brisker about it (shopState's paceOfStaff, by HASTE), the rest back to the shop's pace: `dt` on */
 export function hastens(at: ReadonlySet<string>, dt: number) {
   for (const id of at) if (!HASTE.has(id)) HASTE.set(id, 0)
