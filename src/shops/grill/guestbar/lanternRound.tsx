@@ -42,12 +42,13 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
 import { getClock } from '@/ui/kit/clockStore'
 import { BOSS_BED, CAT_FEED, CAT_PET, FIGURES, KITCHEN_FOLK, OWNER_GRILL, OWNER_OUT, SEATS_TAKEN, STORE_PASS, STORE_STATE, SUPPLIES, bossAway, ownerAway,
-  ownerFree, ownerReady, ownerWaited } from '@/shops/grill/bar'
+  GRILL_SCALE, ownerFree, ownerReady, ownerWaited } from '@/shops/grill/bar'
 import { PET_STROKES, petBeat, petCrouch, petLen, petWanted, strokeHand } from '@/game/world/catPet'
 import { CAT_PET_SAY } from '@/data/catPetLines'
 import { getEdit } from '@/shops/grill/edit'
 import { COMMUTERS, turnEase } from '@/shops/grill/staff/commuteWalk'
 import { setOffPace } from '@/game/staff/setOff'
+import { atGate, stepsBack } from '@/shops/grill/staff/gateWay'
 import { FIRST_LINE, SECOND_LINE, firstLineIn, secondLineIn, waitLag } from '@/shops/grill/staff/ownerHands'
 import { BOSS_TURN, FIRST_GATE, turnPace } from '@/game/staff/firstGate'
 import { GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
@@ -132,6 +133,8 @@ const TURN_CROSS: Crossing = { gate: -1, to: 0, side: 0 }, TURN_WS = new THREE.V
 /** (item 2026) the front door on his way: how he comes to it, what holds his hand on it */
 const FRONT = ['front'] as const, DOOR_HOW: How = { hands: 'free' }, DOOR_PIN = newPin()
 type Round = {
+  /** (item 2026) stepped on from his way at the second gate, drawing it open */
+  step?: number
   /** (item 2026) at the front door, opened and shut by his own hand (staff/doorRun) */
   front: DoorWalk | null
   /** (item 1680: 'toPet' on his way over to a cat out on the street, 'pet' crouched beside it stroking it; item 1811: 'fetch' on his way to the
@@ -616,13 +619,15 @@ export const LanternRound = memo(function LanternRound() {
       // FIRST_GATE.hold short of its line till they're by, out of the swing of the leaf they push open toward him; they wait for him; item 1687:
       // and a body behind any of them waiting for it before him on his side, ownerHands' waitLag)
       const wsc = par.getWorldScale(TURN_WS).x || 1
-      let pace = 1, hold = Infinity
+      let pace = 1, hold = Infinity, step: number | null = null
       if (firstLineIn(par, wsc) && crossingAhead(r.pts, r.cum, FIRST_LINE, r.d, wsc, TURN_CROSS)) {
         const to = TURN_CROSS.to - waitLag(TURN_CROSS.side, TURN_CROSS.to)
         if (!gateGo(GATE_TURNS[0], WALKER_ID, to, TURN_CROSS.side, now / 1000, dt, BOSS_TURN)) { pace = turnPace(to); hold = r.d + (to - FIRST_GATE.hold) / wsc }
       // (item 1811: at the side counter's, on his way to the stock room, as any of the crew at it (guestbar's gatesGo): stood where he is till it's his)
       } else if (secondLineIn(par, wsc) && crossingAhead(r.pts, r.cum, SECOND_LINE, r.d, wsc, TURN_CROSS)) {
         if (!gateGo(GATE_TURNS[1], WALKER_ID, TURN_CROSS.to, TURN_CROSS.side, now / 1000, dt)) hold = r.d
+        // (item 2026: from the floor he draws it open, a step up to it and back again)
+        else { const at = atGate(1, o, TURN_CROSS.to / GRILL_SCALE, TURN_CROSS.side, dt); if (at.hold) { hold = r.d; step = at.step } else pace = 1 - at.ease }
       } else gatesLeft(GATE_TURNS, WALKER_ID)
       // (item 1811: the stock room's doorway his to go in at: waited for just out of the gate, the stock keeper asked to stay in at his place meanwhile; his
       // till he's out of it again)
@@ -648,7 +653,8 @@ export const LanternRound = memo(function LanternRound() {
       const d0 = r.d
       r.d = Math.min(len, r.d + SPEED * dt * pace)
       if (d0 <= hold) r.d = Math.min(r.d, hold)
-      along(r.pts, r.cum, r.d, o.position, W_GO)
+      r.step = step ?? stepsBack(r.step ?? 0, dt)
+      along(r.pts, r.cum, r.d + (r.step * GRILL_SCALE) / wsc, o.position, W_GO)
       doorPlace(r.front, par, o.position)
       // (its noren aside as he goes in under it, and out)
       const norenAt = f ? f.door : onAgain ? r.cum[1] : Infinity

@@ -7,13 +7,14 @@ import { GAME_SPEED } from '@/scene/kit/speed'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { AxisGizmo, focusCamera, useEditBox } from '@/shops/grill/editor/Movable'
 import { beginChange, commitOffsets, getEdit, moveTo, offsetOf, positionOf, registerMovable, useEditSel } from '@/shops/grill/edit'
-import { SERVICE, BAR_GATES, BOSS_BED, FIGURES, GATE_PULL, GATE_SHOVE, KITCHEN_FOLK, gateOf, type Gate, BAR_BASE_Z, type Counter } from '@/shops/grill/bar'
-import { GATE_LEAF, GATE_SWING, capSwing, inLeafWay, leafAt, leafTo, springShut } from '@/game/staff/gateSwing'
+import { BAR_GATES, BOSS_BED, FIGURES, GATE_PULL, GATE_SHOVE, KITCHEN_FOLK, gateOf, type Gate, BAR_BASE_Z, type Counter } from '@/shops/grill/bar'
+import { GATE_LEAF, capSwing, inLeafWay, leafAt, leafTo, springShut } from '@/game/staff/gateSwing'
 import { DRAW, NEARING, SHOVE, comesUp, drawsOpen, goesOpen, keepsOn, newDrawing, newNearing, newShoving, shovedAt, shoves, type Nearing, type ShovedBy, type Shoving } from '@/game/staff/gateShove'
 import { openFor } from '@/game/staff/firstGate'
 import type { Said } from '@/game/staff/crewActs'
 import { motionOf } from '@/scene/people/crewMotionStore'
 import type { Pin } from '@/scene/people/pinnedHand'
+import { drawnCentre } from '@/shops/grill/staff/Boss'
 import { BAR_TOP } from './barPlaces'
 import { TRAY_WOOD } from './common'
 
@@ -27,10 +28,8 @@ const GATE_K = 64
 const GATE_C = 8
 const GATE_AT = new THREE.Vector3()
 const DRIVEN_AT = new THREE.Vector3(), HINGE_AT = new THREE.Vector3()
-/** (item 1508) one that swings out only: called for this recently (ms), it's pulled open; the owner walked by the keys pulls it open coming at it
- * from no further to either side of its doorway than this (the bar's units), this much nearer its line than the frame before */
-const CALL_MS = 250
-const DRIVEN_SIDE = 0.15, DRIVEN_IN = 1e-4
+/** (item 1508) one that swings out only: called for this recently (ms), it's held open; and what's before its doorway, this much more to either side of it (the bar's units) */
+const CALL_MS = 250, DRIVEN_SIDE = 0.15
 /** (item 2026) who's going through a gate: how far into shoving it they are (game/staff/gateShove), which face of it they're at, where that has their hand (scene/people/pinnedHand) and their body
  * (crewMotions' pushDoor; openLid, drawing it); `along`, how far from its hinge their hand is on it */
 type Shove = { who: THREE.Object3D | null; at: Shoving; face: 1 | -1; along: number; pin: Pin; said: Said; seen: WeakMap<THREE.Object3D, Nearing> }
@@ -155,9 +154,6 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up, { once: true })
   }
-  // (item 1508: the owner walked by the player's keys, how far along the way in through it he was the frame before (from the floor's side, a
-  // gate that swings out only pulled open toward him as he comes in), and whether he was in front of it then)
-  const drivenWas = useRef<number | null>(null)
   useFrame((_, dt0) => {
     const dt = Math.min(dt0, 0.05)
     const out = gate.out
@@ -170,16 +166,9 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     const across = (w: THREE.Vector3) => (w.x - middle.x) * lx + (w.z - middle.z) * lz
     const inWidth = (w: THREE.Vector3) => Math.abs((w.x - middle.x) * ax + (w.z - middle.z) * az) < gate.w / 2 + DRIVEN_SIDE
     const g = swing.current
-    // (item 1508, one that swings out only: pulled open toward one coming in from the floor (GuestBar3D calls for it as they come up to it, and
-    // they stand off its swing till it's open); the owner walked by the keys as he comes at it from the floor's side, in front of it)
-    let pull = false
-    if (out !== undefined) {
-      pull = performance.now() - GATE_PULL.call[idx] < CALL_MS
-      const s = driven ? (driven.x - middle.x) * lx + (driven.z - middle.z) * lz : null
-      const before = driven && s !== null && s < 0 && s > -GATE_SWING.call && Math.abs((driven.x - middle.x) * ax + (driven.z - middle.z) * az) < gate.w / 2 + DRIVEN_SIDE
-      if (before && drivenWas.current !== null && s! > drivenWas.current + DRIVEN_IN) pull = true
-      drivenWas.current = before ? s : null
-    }
+    // (item 1508, one that swings out only: open for one coming in from the floor (staff/gateWay calls for it as it's been drawn open, item 2026, and they stand off its swing till it is); it flew open for
+    // the owner from 1.3 off as he was walked at it, with nobody's hand on it)
+    const pull = out !== undefined && performance.now() - GATE_PULL.call[idx] < CALL_MS
     // (item 1508, one that swings out only: held open while anyone's still in its way back, on the side it's open to (game/staff/gateSwing):
     // let go of as soon as they were half a metre past its middle, it sprang back shut through the owner on his way out to the fridges.
     // Item 1493: the first gate too, whichever way it's open: the owner drawn in past the till counter beside its leaf, it sprang back into him)
@@ -202,7 +191,7 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     const S = (shove.current ??= { who: null, at: newShoving(), face: 1, along: 0, pin: { side: 1, at: new THREE.Vector3(), k: 0, palm: null }, said: { id: 'pushDoor', t: 0, free: 0 }, seen: new WeakMap() })
     const now = performance.now(), came = GATE_SHOVE.comes[idx], dr = GATE_SHOVE.draws[idx], step = dt * GAME_SPEED.value
     let who: THREE.Object3D | null = null, to = Infinity, from = 0, inIt = false, inSide = 0
-    if (now - came.at < CALL_MS) { who = SERVICE.figures[came.wi] ?? null; to = came.to; from = came.side }
+    if (now - came.at < CALL_MS) { who = came.who; to = came.to; from = came.side }
     const told = who
     if (par) BAR_INV.copy(par.matrixWorld).invert()
     if (par) for (const o of FIGURES.keys()) {
@@ -225,7 +214,7 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     if (S.who !== who && S.pin.k <= 0) { letGoOf(S); S.who = who }
     const at = S.who === who
     // (from the floor's side of one that swings out only it's drawn toward them)
-    const draws = out !== undefined && from < 0 && now - dr.at < CALL_MS && dr.wi === came.wi && dr.t < DRAW.off, toward = out !== undefined && from < 0
+    const draws = out !== undefined && from < 0 && now - dr.at < CALL_MS && dr.who === who && dr.t < DRAW.off, toward = out !== undefined && from < 0
     if (draws) drawsOpen(dr.t, dr.from, DRAWN)
     const by = who ? shovesWith(who) : 'hand'
     if (who && at && !toward) shoves(S.at, motionOf('pushDoor'), to, by, GATE_SHOVE.k[idx], step)
@@ -261,7 +250,7 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
       S.pin.k = Math.max(0, S.pin.k - step * HAND_V)
       if (S.pin.k <= 0) letGoOf(S)
     } else if (who && par && leaf.current && body.current) {
-      const u = who.userData, m = motionOf('pushDoor'), want = !handed(who) ? 0 : draws ? DRAWN.hand : toward ? keepsOn(to, GATE_SHOVE.k[idx]) : S.at.grip
+      const u = who.userData, m = motionOf('pushDoor'), want = draws ? DRAWN.hand : !handed(who) ? 0 : toward ? keepsOn(to, GATE_SHOVE.k[idx]) : S.at.grip
       const reach = Math.max(S.pin.k - step * HAND_V, Math.min(S.pin.k + step * HAND_V, want))
       if (reach > 0.001 && (u.pin === undefined || u.pin === S.pin)) {
         leaf.current.updateWorldMatrix(true, false)
@@ -271,7 +260,11 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
         if (toward) S.pin.at.set(end * (G - SHOVE.tip), GATE_LEAF.top + 0.01, 0)
         else S.pin.at.set(end * (S.along + (m.touch?.[0] ?? 0)), SHOVE.up + (m.touch?.[1] ?? 0), S.face * (GATE_LEAF.thick / 2 + SHOVE.palm - (m.touch?.[2] ?? 0)))
         leaf.current.localToWorld(S.pin.at)
-        if (fresh) S.pin.side = who.worldToLocal(WHO_AT.copy(S.pin.at)).x > 0 ? 1 : -1
+        if (fresh) {
+          S.pin.side = who.worldToLocal(WHO_AT.copy(S.pin.at)).x > 0 ? 1 : -1
+          const his = who.getObjectByName(S.pin.side > 0 ? 'BossHandR' : 'BossHandL')
+          S.pin.palm = his ? drawnCentre(who, his) : null
+        }
         S.pin.k = reach
         u.pin = S.pin
       } else { S.pin.k = 0; if (u.pin === S.pin) u.pin = undefined }

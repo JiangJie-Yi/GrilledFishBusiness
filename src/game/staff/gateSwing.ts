@@ -14,10 +14,10 @@ export const GATE_SWING = {
   /** half a body (the bar's units): this far past a leaf's reach from its hinge, or across its line on the other side, one's still in its way
    * as it swings back shut */
   body: 0.25,
-  /** a gate that swings out only, come at from the floor along a way through it (the bar's units, along that way, short of its line): called
-   * for (pulled open toward them) from this far, and stood at this far while it opens (past its leaf's reach from its middle and half a body),
-   * till it's this much of the way open */
-  call: 1.3, stand: 0.8, open: 0.95,
+  /** a gate that swings out only, come at from the floor along a way through it (the bar's units, along that way, short of its line): stood at
+   * this far while it opens (past its leaf's reach from its middle and half a body; item 2026: drawn open by their own hand from there,
+   * game/staff/gateShove's DRAW), till it's this much of the way open */
+  stand: 0.8, open: 0.95,
   /** how much of its speed a leaf keeps bouncing off the stop on its kitchen's side */
   bounce: 0.3,
 } as const

@@ -342,9 +342,11 @@ import { turnRoom, type TakenAt } from '@/game/staff/turnRoom'
 import { GATE_SQUEEZE, steppingAside } from '@/shops/grill/roasting/hearthGuard'
 import { counterStand } from '@/shops/grill/roasting/crew'
 import { closeOn, gateHands, waddleLeft } from '@/game/staff/gateHands'
-import { FIRST_LINE, atGates, doorLane, drawIn, firstGateLane, firstLineIn, sideGateLane, waitLag } from './ownerHands'
+import { atGate, stepsBack } from './gateWay'
+import { FIRST_LINE, SECOND_LINE, atGates, doorLane, drawIn, firstGateLane, firstLineIn, secondLineIn, sideGateLane, waitLag } from './ownerHands'
 import { BOSS_TURN, BOSS_TURN_ID, FIRST_GATE, SIDE_SQUEEZE, alongWay, doorIn, firstGateIn, headingThrough, keptOn, keptTo, suckStep, throughIn, turnPace, turnedAlong } from '@/game/staff/firstGate'
 import { GATE_LINES, GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
+import { comesUp, newNearing } from '@/game/staff/gateShove'
 import { ownerWay, sideLine } from './ownerWay'
 import { fromBar, toBar } from '@/shops/grill/roasting/kitchen'
 import { OWNER_BOTTOM, daisNeed, overDais, type Dais, type Stance } from '@/game/world/daisEdge'
@@ -2962,6 +2964,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   /** (item 1493) walked by the keys: the side of the first gate he took his turn at it from (+1 the kitchen's, -1 the floor's; 0 none); whether
    * he was on a turn at it the frame before (his own way through it, or the keys) */
   const keysTurn = useRef({ side: 0 }), turnHeld = useRef(false)
+  /** (item 2026) the second gate drawn open by his own hand as he comes in by it from the floor (staff/gateWay): how far on from his way he's stepped for it (the bar's units); and walked by the keys, how
+   * he's coming at it, how far short of its line and where along it he was as he began, when (performance.now(): 0, not at it) */
+  const gateStep = useRef(0), keysDraw = useRef({ near: newNearing(0, 0), to: 0, along: 0, at: 0 })
   /** (item 1950) walked by the keys at what he can't get by, held still at it */
   const keysHeld = useRef(notHeld())
   /** (item 1244) his turn in the bath booked, waited for at his round: where he goes after it, and how long his way up to it takes (the
@@ -4632,6 +4637,14 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
             turnHold = bd.d + (to - FIRST_GATE.hold) / wsc
           }
         }
+        // (item 2026: the second swings out only: in by it from the floor he stands off its swing, draws it open by hand, a step up to it for that and back again along with it; out by it he eases off for it)
+        let stepped: number | null = null
+        if (m.parent && secondLineIn(m.parent, wsc) && crossingAhead(bd.pts, null, SECOND_LINE, bd.d, wsc, TURN_CROSS)) {
+          const at = atGate(1, m, TURN_CROSS.to / GRILL_SCALE, TURN_CROSS.side, wdt)
+          if (at.hold) { turnHold = Math.min(turnHold, bd.d); stepped = at.step } else if (bedSpeed > 0) bedSpeed *= 1 - at.ease
+        }
+        const stepWas = gateStep.current
+        gateStep.current = stepped ?? stepsBack(stepWas, wdt)
         const d0 = bd.d
         // (item 1476: under 0, backing along it to let one by, nowhere to step aside to)
         bd.d = Math.max(0, Math.min(bd.len, bd.d + bedSpeed * wdt))
@@ -4647,6 +4660,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         // (item 2026: nor past where he stops before the stair's door, his futon's front end short of it, nor where he turns back to it, till he's done there)
         if (atDoor) bd.d = Math.min(bd.d, Math.max(d0, d0 + atDoor.hold / doorPer))
         const p = keptThrough(alongPts(bd.pts, bd.d, new THREE.Vector3()), m.parent)
+        if (stepped !== null) bedSpeed = (Math.abs(gateStep.current - stepWas) * GRILL_SCALE) / wsc / Math.max(dt, 1e-4)
+        if (gateStep.current) { const L = SECOND_LINE[0], v = (gateStep.current * GRILL_SCALE) / wsc; p.x += L.lx * v; p.z += L.lz * v }
         // (item 1366: on the stair behind the staff's door: as high as he stands there, a hop a tread (his round foot on each), his waddle's
         // steps as far as he goes along, not up)
         if (dr?.stair && m.parent) {
@@ -5641,6 +5656,20 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           }
           if (!GATE_TURNS[0].by.has(BOSS_TURN_ID) && !GATE_TURNS[0].waits.has(BOSS_TURN_ID)) kt.side = 0
         }
+      }
+      // (item 2026: and at the second, which swings out only, come at from the floor: drawn open by his own hand, a step up to it for that and back again along with it, the keys waiting on it meanwhile)
+      const L1 = GATE_LINES[1], kd = keysDraw.current
+      if (L1) {
+        const b = par.localToWorld(SUCK_B.set(nx, 0, nz)), out = -((b.x - L1.x) * L1.lx + (b.z - L1.z) * L1.lz) / GRILL_SCALE, u = ((b.x - L1.x) * L1.ax + (b.z - L1.z) * L1.az) / GRILL_SCALE
+        const now = performance.now(), on = kd.at > 0 && now - kd.at < 250, coming = comesUp(kd.near, -out, u, dt) && out > 0 && Math.abs(u) * GRILL_SCALE <= L1.half
+        const at = on || coming ? atGate(1, m, on ? kd.to : out, -1, dt) : null
+        if (at?.hold) {
+          if (!on) { kd.to = out; kd.along = u }
+          kd.at = now
+          const short = (kd.to - at.step) * GRILL_SCALE, by = kd.along * GRILL_SCALE
+          par.worldToLocal(b.set(L1.x + L1.ax * by - L1.lx * short, 0, L1.z + L1.az * by - L1.lz * short))
+          nx = b.x; nz = b.z
+        } else kd.at = 0
       }
       // (item 1950: at what he can't get by, stood still at it)
       if (heldStill(stopped, nx, nz, r.dx || r.dz ? Math.atan2(r.dx, r.dz) : NaN, dt) || still) { nx = stopped.x; nz = stopped.z }
@@ -6763,6 +6792,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       DOOR_PIN.at.copy(onDoor.at); DOOR_PIN.k = onDoor.grip; DOOR_PIN.palm = his ? palm.current : palmL.current
       pinHand(his ? parts.handR : parts.handL, DOOR_PIN)
     }
+    // (and on the second gate's leaf as he draws it open: roasting/barGate has where)
+    const leafPin = onDoor ? undefined : (m.userData.pin as Pin | undefined)
+    if (leafPin && leafPin.k > 0) pinHand((leafPin.side > 0) === (REST.R.x > 0) ? parts.handR : parts.handL, leafPin)
     // (item 1233: the cloth on the board under his hand as he wipes it down (where his rounds have his hand going), its long side along the
     // board's, turned a little to and fro as it goes round; left lying there folded after, till the shop opens or something's put on it)
     // (item 1238: wiped as the shop's shut up too, the night's leaving (`open` true all through it): it was taken away with the shop open, his

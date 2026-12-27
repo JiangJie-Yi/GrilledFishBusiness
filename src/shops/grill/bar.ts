@@ -707,8 +707,6 @@ export const SERVICE = keep(import.meta.hot, 'SERVICE', {
   delivered: new Set<string>(),
   /** where the staff walking about are just now, in the bar's own frame (the gates in the bar open for them) */
   walkers: [] as THREE.Vector3[],
-  /** (item 2026) and their figures, in the same order */
-  figures: [] as (THREE.Object3D | null)[],
   /** what a server has gone to fetch from the pass (no longer waiting there for another to take) */
   claimed: new Set<string>(),
   /** how far the plate under each piece being carried has been turned from the way it stood at the plating place (radians about up), as the
@@ -746,9 +744,9 @@ export const BAR_GATES: Gate[] = [{ end: 1, w: 0.43, leaf: 0.47 + KITCHEN_SLIDE 
  * roasting/barGate); and when (performance.now()) someone coming in from the floor last called for one that swings out only (GuestBar3D walks
  * them up to it: they stand off its swing till it's open) */
 export const GATE_PULL = keep(import.meta.hot, 'GATE_PULL', { out: [0, 0], call: [-1e9, -1e9] })
-/** (item 2026, game/staff/gateShove) how far open each gate's leaf is, either way (0..1); which of the servers is coming up to it to go through (GuestBar3D: how far short of its line, from which side of it (+ the
- * kitchen's), and when: performance.now()); which of them is drawing it open toward them from the floor (how long into it (s), from how far short of its line, when) */
-export const GATE_SHOVE = keep(import.meta.hot, 'GATE_SHOVE', { k: [0, 0], comes: [0, 1].map(() => ({ wi: -1, to: 9, side: 0, at: -1e9 })), draws: [0, 1].map(() => ({ wi: -1, t: 0, from: 0, at: -1e9 })) })
+/** (item 2026, game/staff/gateShove; put there by staff/gateWay) how far open each gate's leaf is, either way (0..1); whose figure's coming up to it on a way through it (how far short of its line, from which side of
+ * it (+ the kitchen's), and when: performance.now()); whose is drawing it open toward them from the floor (how long into it (s), from how far short of its line, when) */
+export const GATE_SHOVE = keep(import.meta.hot, 'GATE_SHOVE', { k: [0, 0], comes: [0, 1].map(() => ({ who: null as THREE.Object3D | null, to: 9, side: 0, at: -1e9 })), draws: [0, 1].map(() => ({ who: null as THREE.Object3D | null, t: 0, from: 0, at: -1e9 })) })
 /** how far the counter's base and top stop short of its end for a gate: its width, less however far the gate's been slid toward the end */
 export const gateCut = (g: { w: number; shift?: number }) => g.w - (g.shift ?? 0)
 /** a gate's hinge (along its counter, from the middle), and the middle of its doorway, in the bar's frame */
