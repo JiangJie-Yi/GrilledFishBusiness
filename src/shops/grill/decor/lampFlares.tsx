@@ -26,6 +26,8 @@ export const FLARE = {
   // (item 1648: the round lantern over the fish, a flame behind its cream washi: the red one's size and the outdoor star (item 1726's half),
   // the fish's warm white)
   top: { colour: '#ffd9a8', halo: 0.24, haloK: 0.32, core: 0.28, star: 0.08, arm: 0.21, thin: 0.55, twinkle: 1 },
+  // (item 1976: the street lamp's globe over the yard behind: a cool white, broad and soft, its star an outdoor lamp's)
+  street: { colour: '#dff3ea', halo: 0.5, haloK: 0.32, core: 0.55, star: 0.22, arm: 0.42, thin: 0.3, twinkle: 0.25 },
   bulb: { colour: '#ffe2b4', halo: 0.16, haloK: 0.4, core: 0.7, star: 0, arm: 0, thin: 0.2, twinkle: 0.7 },
 } satisfies Record<string, FlareLook>
 

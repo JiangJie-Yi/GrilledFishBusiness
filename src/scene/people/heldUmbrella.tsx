@@ -1,5 +1,5 @@
 // (item 1764, the owner's 「下雨天人在外面應該要撐傘」) The shop's own umbrella over the shoulder of one of its people out before the shop in
-// the rain: the stock keeper out to the bins at the front, the owner out to light the stone lantern and to the cats at the door. Taken up furled
+// the rain: the stock keeper out to the bins (at the front; since item 1976 in the yard, by the stock room's back door), the owner out to light the stone lantern and to the cats at the door. Taken up furled
 // from beside the door as they come out past it, opened as they head out from under the eave (all the way as they pass its edge), furled as they
 // come back under it, put back as they step in: by where they are and the rain (game/staff/rainTrip), never by what they're out for, the same for
 // every figure it's on (StaffFigure's stock keeper, guestbar/ownerWalker's and staff/Boss's owner).
@@ -24,7 +24,7 @@ import { GEAR_SHOWN, OPEN_DROP, OPEN_R, ROD_TIP, gearFader, kasaUp, rainMats, us
 import { UMB_COLOURS } from '@/game/guests/rainGear'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { tick } from '@/scene/kit/speed'
-import { AWAY, OUT_RAIN, awayStep, brollyStep, newBrolly, openAt, roomAt, type Brolly, type BrollyAt, type PropBox } from '@/game/staff/rainTrip'
+import { AWAY, OUT_RAIN, awayStep, brollyStep, newBrolly, openAt, outFront, roomAt, type Brolly, type BrollyAt, type PropBox } from '@/game/staff/rainTrip'
 
 /**
  * Where it rests in the figures' own frame (boss.py's base shape, every one of them alike: the head's crown at 1.06, its sides ±0.27, the ears
@@ -52,6 +52,11 @@ const COLOUR = Math.max(0, UMB_COLOURS.findIndex((c) => c.name === 'navy'))
  * measured by bands of their height this deep (the bamboo's branches spread wider up by the eave than at a canopy's height) */
 const OUT_PROPS = new Set(['stonelantern', 'doorbamboo', 'menuboard'])
 const BAND = 0.1
+/** (item 1976, the bins moved to the yard behind the shop) the two ways out into the rain: the front's, and the stock room's back door, the same measures out from
+ * the house (guestbar/floors mounts its frame, game/world/yard's backWay); the tall things out there, looked for under the frame itself or what it stands on */
+const WAYS: readonly { name: string; props: ReadonlySet<string>; within: (o: THREE.Object3D) => THREE.Object3D }[] = [
+  { name: 'look-door', props: OUT_PROPS, within: (o) => o }, { name: 'look-back-door', props: new Set(['streetlamp']), within: (o) => o.parent ?? o },
+]
 /** (ms) how often the way in is looked for while it isn't found; how often those things' places are measured again while one's out */
 const DOOR_LOOK_MS = 2000, PROPS_MS = 20000
 
@@ -94,21 +99,21 @@ function putAway(follow: THREE.Object3D, b: Brolly) {
   follow.visible = false
 }
 
-/** the way in's frame (scene's look-door) in each scene, found once (looked for again only now and then while it isn't: the viewer's has none) */
-const DOORS = new WeakMap<THREE.Object3D, { o: THREE.Object3D | null; looked: number }>()
-function doorOf(scene: THREE.Object3D, now: number) {
+/** the ways out's frames (WAYS) in each scene, found once (looked for again only now and then while one isn't: the viewer's has none) */
+const DOORS = new WeakMap<THREE.Object3D, { o: (THREE.Object3D | null)[]; looked: number }>()
+function doorsOf(scene: THREE.Object3D, now: number) {
   let d = DOORS.get(scene)
-  if (!d) DOORS.set(scene, (d = { o: null, looked: -Infinity }))
-  if ((!d.o || !d.o.parent) && now - d.looked > DOOR_LOOK_MS) { d.looked = now; d.o = scene.getObjectByName('look-door') ?? null }
+  if (!d) DOORS.set(scene, (d = { o: WAYS.map(() => null), looked: -Infinity }))
+  if (d.o.some((o) => !o?.parent) && now - d.looked > DOOR_LOOK_MS) { d.looked = now; for (let i = 0; i < WAYS.length; i++) if (!d.o[i]?.parent) d.o[i] = scene.getObjectByName(WAYS[i].name) ?? null }
   return d.o
 }
 
 /** the tall things' bands in the way in's frame, from their shown meshes' points as they stand (moved in the editor, the bamboo swaying):
  * each mesh's own, BAND deep (not their hit boxes, hidden; their shadows on the ground are under any canopy) */
-function measureProps(door: THREE.Object3D, inv: THREE.Matrix4, out: PropBox[]) {
+function measureProps(root: THREE.Object3D, tall: ReadonlySet<string>, inv: THREE.Matrix4, out: PropBox[]) {
   out.length = 0
-  door.traverse((o) => {
-    if (!OUT_PROPS.has(o.userData.editId as string)) return
+  root.traverse((o) => {
+    if (!tall.has(o.userData.editId as string)) return
     o.traverseVisible((q) => {
       const m = q as THREE.Mesh, pos = m.isMesh ? m.geometry?.attributes?.position : undefined
       if (!pos) return
@@ -162,8 +167,8 @@ export const HeldUmbrella = memo(function HeldUmbrella({ carry }: { carry: Carri
     const dt = tick(dt0), now = performance.now(), { follow, anchor, tilt, pivot, b, at } = u
     const p = carry.on()
     // (nobody it's on, or they're not drawn: none in hand, nothing of it on them)
-    const door = p && shown(p) ? doorOf(scene, now) : null
-    if (!p || !door) { putAway(follow, b); return }
+    const doors = p && shown(p) ? doorsOf(scene, now) : null
+    if (!p || !doors?.[0]) { putAway(follow, b); return }
     // (where they are this frame, in the way in's frame, and how far forward they're leant: the part it's on placed afresh (what's over it
     // may have been hidden or kept still a while, its matrices then kept as they were: scene/render/hiddenMatrices), the chain's places (each
     // one's own transform) composed onto it. Not read off its own group, hidden while it's not in hand and so kept as it was as much as
@@ -179,9 +184,11 @@ export const HeldUmbrella = memo(function HeldUmbrella({ carry }: { carry: Carri
       }
       F.multiply(C)
     }
-    INV.copy(door.matrixWorld).invert()
     const e = F.elements
-    AT.set(e[12], e[13], e[14]).applyMatrix4(INV)
+    // (out by the front, or by the back door (item 1976); in, the front's)
+    let way = 1, door = doors[1]
+    if (door) AT.set(e[12], e[13], e[14]).applyMatrix4(INV.copy(door.matrixWorld).invert())
+    if (!door || !outFront(AT.x, AT.y, AT.z)) { way = 0; door = doors[0]; AT.set(e[12], e[13], e[14]).applyMatrix4(INV.copy(door.matrixWorld).invert()) }
     const ys = norm3(e, 4), zh = Math.hypot(e[8], e[10]) || 1
     const lean = Math.atan2((e[4] * e[8] + e[6] * e[10]) / (ys * zh), e[5] / ys)
     const base = carry.base, by = base ? base[1] : 0
@@ -204,7 +211,7 @@ export const HeldUmbrella = memo(function HeldUmbrella({ carry }: { carry: Carri
     // (the room round its canopy as it's leant; and out in the rain, how far back off a tall thing before them leaves it more: AWAY)
     let room = 1, away = 0
     if (b.held || AT.z > 0) {
-      if (b.held && now - measured.current > PROPS_MS) { measured.current = now; measureProps(door, INV, u.props) }
+      if (b.held && now - measured.current > PROPS_MS) { measured.current = now; measureProps(WAYS[way].within(door), WAYS[way].props, INV, u.props) }
       room = roomLeant(anchor, back, b.held ? u.props : NONE)
       if (b.held && openAt(AT.x, AT.z) >= 1) {
         for (let i = 0; i <= AWAY.steps; i++) ROOMS[i] = roomLeant(anchor, Math.min(BACK_MOST, up + (i / AWAY.steps) * AWAY.most), u.props)

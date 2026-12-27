@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { applyGroup, areasOf, chainOf, leavesOf, ROOM_TURN, undoGroup, viewOf, within, type ViewCam } from '@/game/system/editGroups'
+import { applyGroup, areasOf, chainOf, leavesOf, letGo, ROOM_TURN, undoGroup, viewOf, within, type ViewCam } from '@/game/system/editGroups'
 import { ALONG } from '@/shops/grill/bar'
 import { clickPick, dissolveGroup, getEdit, groupByViews, isPicked, makeGroup, pickToggle, registerMovable, select, setViewCams } from '@/shops/grill/edit'
 
@@ -32,6 +32,20 @@ feature('開發者模式依視角攝影機自動分組', () => {
     and('另一件照攝影機歸灶台', (w) => { expect(w.areas.grill).toEqual(['fan']) })
   })
 
+  // (item 1976, the owner's 「將垃圾桶往後院移動」: his browser may have the bins in a group of his, moved out front)
+  scenario('垃圾桶改放到後院以後，不會被以前移過的群組帶歪', ({ given, when, then, and }) => {
+    given('舊存檔裡，子母車跟石燈籠編在一組、往旁邊移過；回收桶和廚餘桶自己一組', (w) => {
+      w.g = { 門前: { members: ['dumpster', 'stonelantern'], t: [0.5, 0, 0] }, 桶子: { members: ['recyclecart', 'fooddrum'], t: [0, 0, 1] }, 吧台: { members: ['bench'], t: [0, 0, 0] } }
+    })
+    when('換成新的擺法', (w) => { w.out = letGo(w.g, ['dumpster', 'recyclecart', 'fooddrum']) })
+    then('桶子都不在任何一組裡', (w) => { for (const id of ['dumpster', 'recyclecart', 'fooddrum']) expect(chainOf(w.out, id)).toEqual([]) })
+    and('石燈籠還在移過的那一組，只剩桶子的那一組收掉，別組不動', (w) => {
+      expect(w.out['門前']).toEqual({ members: ['stonelantern'], t: [0.5, 0, 0] })
+      expect(w.out['桶子']).toBeUndefined()
+      expect(w.out['吧台']).toBe(w.g['吧台'])
+    })
+  })
+
   scenario('掛在高處的東西照它下面的地方分', ({ given, when, then }) => {
     given('同樣兩台攝影機', (w) => { w.cams = [GRILL, TILL] })
     when('一盞燈掛在櫃檯上方，比攝影機還高', (w) => { w.v = viewOf([5, 3.2, 0], w.cams) })
@@ -48,6 +62,16 @@ feature('開發者模式依視角攝影機自動分組', () => {
     given('灶台的攝影機站在 (0, 2, 3) 看 (0, 0, 0)', (w) => { w.cams = [cam('grill', [0, 2, 3], [0, 0, 0])] })
     then('攝影機背後 4 遠的東西還是歸灶台', (w) => { expect(viewOf([0, 0, 4], w.cams)).toBe('grill') })
     and('背後 7 遠的不歸任何一區', (w) => { expect(viewOf([0, 0, 7], w.cams)).toBeNull() })
+  })
+
+  // (item 1976: the yard's camera stands out behind the shop and sees the whole of it through)
+  scenario('後院的鏡頭從屋後看穿整間店，只認後院附近的東西', ({ given, when, then, and }) => {
+    given('灶台的攝影機站在 (0, 2, 3) 看 (0, 0, 0)；後院的站在 (0, 3, -30) 看 (0, 0, -12)，只認離後院 8 以內的', (w) => {
+      w.cams = [cam('grill', [0, 2, 3], [0, 0, 0]), { ...cam('yard', [0, 3, -30], [0, 0, -12]), sight: 8 }]
+    })
+    when('自己圈的一組擺設在店門口 (0, 0, 4)：只有後院的鏡頭裡看得到它', (w) => { w.v = viewOf([0, 0, 4], w.cams) })
+    then('它歸最近的灶台，不歸後院', (w) => { expect(w.v).toBe('grill') })
+    and('桶子在後院 (3, 0, -13)，歸後院', (w) => { expect(viewOf([3, 0, -13], w.cams)).toBe('yard') })
   })
 
   scenario('移動過的群組裡，一個點放進去再拿回來還是同一個點', ({ given, then }) => {

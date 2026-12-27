@@ -61,6 +61,20 @@ export const BOTTLE_SHAPE = {
     [0.028, 0.2], [0.017, 0.225], [0.0135, 0.236], [0.0135, 0.246], [0, 0.246]]), label: new THREE.CylinderGeometry(0.0326, 0.0326, 0.1, 8, 1, true),
     labelY: 0.1, cap: ribbedCap(0.0145, 0.014), capY: 0.252, foil: null as THREE.BufferGeometry | null, foilY: 0 },
 }
+/**
+ * (item 1947) The mouth of a bottle (`body` its glass) with its cap off, looked down into: its lip, and the inside of it, a ladder of faces across it (none turned round a point). Both a hair
+ * over the glass's own top, which is see-through: the inside of the ink line's hull showed there, a black lid on every one opened
+ */
+export function mouthOf(body: THREE.BufferGeometry): { lip: THREE.BufferGeometry; inside: THREE.BufferGeometry } {
+  const pts = (body as THREE.LatheGeometry).parameters.points, { x: r, y } = pts[pts.length - 2], at: number[] = [], up: number[] = [], idx: number[] = []
+  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; at.push(Math.sin(a) * r * 0.74, y + 0.0002, Math.cos(a) * r * 0.74); up.push(0, 1, 0) }
+  for (let lo = 0, hi = 7; hi - lo > 1;) { idx.push(lo, lo + 1, hi); lo++; if (hi - lo > 1) { idx.push(lo, hi - 1, hi); hi-- } }
+  const inside = new THREE.BufferGeometry()
+  inside.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
+  inside.setAttribute('normal', new THREE.Float32BufferAttribute(up, 3))
+  inside.setIndex(idx)
+  return { lip: new THREE.LatheGeometry([new THREE.Vector2(r, y + 0.0006), new THREE.Vector2(r * 0.7, y + 0.0006)], 8), inside }
+}
 /** what's in each shaped bottle, and how full: the tea and the sports drink near the top, the sake a little lower, the milk to the neck */
 export const BOTTLE_DRINK = {
   beer: liquidOf([[0, 0], [0.024, 0], [0.0275, 0.005], [0.0275, 0.12], [0.0235, 0.145], [0.0145, 0.17], [0.0125, 0.2], [0, 0.21]], 0.8),

@@ -45,7 +45,7 @@ const LID = CART_LID, LIFT = CART_LIFT, PUSH = CART_PUSH
 /** the row's size (made in metres, its foot's middle at its origin, its fronts toward +z): how far it reaches each way along x and z, and
  * the metre's length in the floor's frame it stands in (as tall as item 1114's bins stood, 1.13 at 0.52: two thirds of a person, by the
  * sake's barrels; these 1.054 tall) */
-export const RECYCLE_CART = { x: [-(1.5 * BIN_W + BIN_GAP), 1.5 * BIN_W + BIN_GAP], z: [BIN_BACK, BIN_FRONT], scale: 0.52 * 1.131 / 1.054 }
+export const RECYCLE_CART = { x: [-(1.5 * BIN_W + BIN_GAP), 1.5 * BIN_W + BIN_GAP] as const, z: [BIN_BACK, BIN_FRONT] as const, scale: 0.52 * 1.131 / 1.054 }
 
 /** a lid's state: open or shut as last asked, its angle (up from shut, negative) and turn; the hand's move under way (from, to, the turn it
  * starts and ends with, how far through and how long), and whether it's hit its rim or stop since it was last clicked */

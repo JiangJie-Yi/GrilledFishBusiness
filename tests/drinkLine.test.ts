@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { depthOf } from '@/game/stock/drinkStock'
 import { DRINKS, FRIDGE_UNITS, type DrinkId } from '@/shops/grill/bar'
 import { DRINK_INK, DRINK_LINE, drinkLine } from '@/shops/grill/dining/drinkLine'
+import { BOTTLE_GEO, BOTTLE_SHAPE, mouthOf } from '@/shops/grill/dining/bottleGeometry'
 import { rankStep, shelfLayout, shelfSize, shelfTall } from '@/shops/grill/dining/shelves'
 
 const IDS = DRINKS.map((d) => d.id as DrinkId)
@@ -29,7 +30,7 @@ describe('the ink line round the drinks', () => {
       const over = [(b.max.x - b.min.x - w) / 2, (b.max.z - b.min.z - d) / 2, b.max.y - shelfTall(id)]
       // (its lid or its label is a little wider than what its place is reckoned by: a couple of millimetres more at the most)
       for (const o of over) { expect(o, id).toBeGreaterThan(DRINK_LINE * 0.9); expect(o, id).toBeLessThan(DRINK_LINE * 2) }
-      for (const of of ['front', 'back', 'full'] as const) {
+      for (const of of ['front', 'back', 'full', 'open'] as const) {
         const g = drinkLine(id, of)
         expect(boxOf(g).min.y, `${id} ${of}: none of it under what it stands on`).toBeGreaterThan(0)
         expect(g.index!.count / 3, `${id} ${of}: its triangles`).toBeLessThanOrEqual(480)
@@ -37,12 +38,35 @@ describe('the ink line round the drinks', () => {
     }
   })
   it('has its hull facing out and what\'s seen through facing in, so what\'s drawn of it is the line alone', () => {
-    for (const id of IDS) for (const of of ['front', 'back', 'full'] as const) {
+    for (const id of IDS) for (const of of ['front', 'back', 'full', 'open'] as const) {
       const g = drinkLine(id, of), n = new THREE.Vector3(), m = new THREE.Vector3()
       const outward = (t: THREE.Triangle) => { t.getNormal(n); t.getMidpoint(m); return Math.hypot(n.x, n.z) < 0.35 ? 0 : Math.sign(n.x * m.x + n.z * m.z) }
       expect(faces(g, true).filter((t) => outward(t) < 0).length, `${id} ${of}: hull faces turned in`).toBe(0)
       expect(faces(g, false).filter((t) => outward(t) > 0).length, `${id} ${of}: its own faces turned out`).toBe(0)
       expect(g.attributes.normal.array.some(Number.isNaN)).toBe(false)
+    }
+  })
+  it('(item 1947) stops at the mouth of one that\'s been opened, its cap off', () => {
+    const top = (id: DrinkId, of: 'full' | 'open') => boxOf(drinkLine(id, of)).max.y
+    for (const id of IDS) expect(top(id, 'open'), id).toBeLessThanOrEqual(top(id, 'full') + 1e-6)
+    for (const id of ['sports', 'greenTea', 'cola', 'ramune', 'milk'] as DrinkId[]) expect(top(id, 'full') - top(id, 'open'), id).toBeGreaterThan(0.004)
+  })
+  it('(item 1947) and the mouth of an open one is covered from side to side, facing up, a hair over its glass: the line\'s inside isn\'t seen down it as a black lid', () => {
+    for (const body of [...Object.values(BOTTLE_SHAPE).map((b) => b.body), BOTTLE_GEO.ramune]) {
+      const pts = (body as THREE.LatheGeometry).parameters.points, { x: r, y } = pts[pts.length - 2], { lip, inside } = mouthOf(body), n = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0), ray = new THREE.Raycaster()
+      const both = new THREE.Group()
+      for (const g of [lip, inside]) {
+        const p = g.attributes.position, idx = g.index!
+        for (let i = 0; i < idx.count; i += 3) expect(new THREE.Triangle(...([0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(p, idx.getX(i + k))) as [THREE.Vector3, THREE.Vector3, THREE.Vector3])).getNormal(n).y).toBeGreaterThan(0.99)
+        expect(boxOf(g).min.y).toBeGreaterThan(y)
+        expect(boxOf(g).max.y).toBeLessThan(y + DRINK_LINE / 2)
+        both.add(new THREE.Mesh(g))
+      }
+      // (`at` how far out, of the way to the middle of one of its eight sides)
+      for (let a = 0.05; a < 6.2; a += 0.31) for (const at of [0.02, 0.3, 0.66, 0.72, 0.9]) {
+        ray.set(new THREE.Vector3(Math.sin(a) * r * at, y + 0.05, Math.cos(a) * r * at), down)
+        expect(ray.intersectObject(both).length, `${r} ${a} ${at}`).toBeGreaterThan(0)
+      }
     }
   })
   it('leaves room between one drink\'s line and the next\'s, along the shelf and back into it', () => {

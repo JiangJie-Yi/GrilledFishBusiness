@@ -184,6 +184,42 @@ export function slideDoorSound(opening: boolean, near = 1, seconds = 0.55) {
 }
 
 /**
+ * (item 1968, the owner's 「滑輪統一改在地板」) A door on wheels (戸車) run along a rail in the floor: the staff's, the toilets', the way in's. No wood
+ * drawn over wood: the wheels' low roll (ゴロゴロ), beating as they turn, quicker as the door gets going and slower as it comes up; the brass
+ * rail singing faintly under them; a light tick as they're set going; and at the end the panel against its stop or its post, a soft knock and a
+ * smaller one as it rocks back on its wheels (duller and firmer shutting). `seconds` how long it runs, `near` how loud (0..1) for how near the
+ * view is.
+ */
+export function wheelDoorSound(opening: boolean, near = 1, seconds = 0.55) {
+  const a = ctx()
+  // (not twice within 0.3 s for one door, as slideDoorSound)
+  if (!a || near < 0.02 || !gate(`wheel${opening}${near.toFixed(2)}`)) return
+  const t = a.currentTime
+  // (how fast it goes at x through its run, 1 at its quickest; how far it has gone, in its wheels' turns: some eleven, 1.1 cm wheels over 0.75)
+  const pace = (x: number) => 4 * x * (1 - x), gone = (x: number) => 11 * x * x * (3 - 2 * x)
+  const roll = noise(a, seconds, (x) => pace(x) * (0.62 + 0.38 * Math.sin(2 * Math.PI * gone(x))), 0.9, { key: `wheel-roll-${seconds}`, ways: 4 })
+  const lo = a.createBiquadFilter(); lo.type = 'bandpass'; lo.frequency.value = 165; lo.Q.value = 0.8
+  roll.connect(lo).connect(out(a, 0.62 * near))
+  roll.start(t)
+  const sing = noise(a, seconds, (x) => pace(x) ** 1.4 * (0.8 + 0.2 * Math.sin(4 * Math.PI * gone(x))), 0.15, { key: `wheel-sing-${seconds}`, ways: 4 })
+  const hi = a.createBiquadFilter(); hi.type = 'bandpass'; hi.frequency.value = 2350; hi.Q.value = 5
+  sing.connect(hi).connect(out(a, 0.05 * near))
+  sing.start(t)
+  ping(a, t + 0.012, 980, 0.03 * near, 0.045, a.destination, 'triangle')
+  const knock = (at: number, f0: number, f1: number, gain: number) => {
+    const o = a.createOscillator(), g = a.createGain()
+    o.type = 'triangle'
+    o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(f1, at + 0.08)
+    g.gain.setValueAtTime(gain * near, at); g.gain.exponentialRampToValueAtTime(0.0005, at + 0.12)
+    o.connect(g).connect(a.destination)
+    o.start(at); o.stop(at + 0.13)
+  }
+  const end = t + seconds * 0.95
+  knock(end, opening ? 190 : 140, opening ? 125 : 82, opening ? 0.16 : 0.34)
+  knock(end + 0.07, opening ? 230 : 170, opening ? 150 : 105, opening ? 0.05 : 0.09)
+}
+
+/**
  * A hanging shoji (掛障子) lifted off its two nails and hung on the two beside them, or back (item 1176, the stock room's window): the paper's
  * light rustle as it's taken up and carried across, and as it's let down, its two iron eyes settling on the nails (a light double tick) and
  * its frame's soft tap. `seconds` how long the move takes, `near` how loud (0..1) for how near the view is

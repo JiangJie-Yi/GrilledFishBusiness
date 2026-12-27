@@ -53,6 +53,11 @@ export function pestStep(p: number, grime: number, minutes: number) {
 export function pestsOf(p: number): { roaches: number; rats: number } {
   return { roaches: p >= 0.75 ? 3 : p >= 0.5 ? 2 : p >= 0.25 ? 1 : 0, rats: p >= 0.9 ? 2 : p >= 0.65 ? 1 : 0 }
 }
+/** (item 1976, the owner's 「將垃圾桶往後院移動」) the pressure a rat's about the bins in the yard behind from: the first sign of them, well before one's in among
+ * the customers (none of whom sees it out there) */
+export const YARD_RAT = 0.3
+/** whether it's out there: by night, with no cat about the bins nor anyone at them (`busy`) */
+export const yardRat = (p: number, night: boolean, busy: boolean) => night && !busy && p >= YARD_RAT
 /** how near a running pest has to come to a customer to be seen by them (the bar's units) */
 export const SEEN_WITHIN = 2.2
 /** (item 1827) when each customer who's seen one saw it (performance.now(), by their id): their figure's in a flurry over it (scene/people/

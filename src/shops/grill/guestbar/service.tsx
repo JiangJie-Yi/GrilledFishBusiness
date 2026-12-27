@@ -17,6 +17,7 @@ import { TISSUE_REACH_MS, SINK_BIN, emptyOf, type DrinkId, platingOf } from '@/s
 import { SEAT } from '@/scene/people/FolkFigure'
 import { PEOPLE_SCALE, STAFF_SCALE } from './fixedSizes'
 import { BONES_GEO, BONE_MAT } from '@/shops/grill/kitchen/fishBones'
+import type { Laid } from '@/shops/grill/roasting/morsel'
 
 /** the women's kinds, who use the women's toilet */
 export const HER = WOMEN
@@ -84,8 +85,12 @@ export type PlateRun = { key: number; seat: number; guest: number; phase: 'ready
   waterAt?: [number, number, number]
   /** (done with) the whole fish eaten off it, their bones left on it; and the customer's emptied glass beside it, cleared with it */
   bones?: number; glass?: [number, number, number]
+  /** (item 1947) where those bones lie on it (roasting/morsel's laidOn): as they lay when it was done with */
+  laid?: readonly Laid[]
   /** (item 1689) its cup's (a sake's, a beer's) from the glass, in the plate's frame as `glass` */
   glassCup?: [number, number, number]
+  /** (item 1947) its cap's, laid where a cup would stand (a bottle they opened themselves), from it as `glassCup` */
+  glassCap?: [number, number, number]
   /** (done with) what they drank, its bottle or can left where it stood (and a sake's cup), and how much was left in it */
   drink?: DrinkId; level?: number
   /** (done with, item 1178) the empties of the drinks they'd had before that one, and whether the place's used paper was taken up with it:

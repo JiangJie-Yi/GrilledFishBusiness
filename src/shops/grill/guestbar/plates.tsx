@@ -1,9 +1,10 @@
-import { memo, useMemo } from 'react'
+import { memo, useLayoutEffect, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { type PlateKind } from '@/game/service/plateSize'
 import { PLATE_MAT, platePiles, plateShape, tellPlates, usePlateWare } from '@/shops/grill/kitchen/plateWare'
-import { DrinkBottle } from '@/shops/grill/dining/bottles'
+import { DrinkBottle, DrinkCap } from '@/shops/grill/dining/bottles'
+import { capIs } from '@/game/guests/uncap'
 import { DrinkCup } from '@/shops/grill/dining/cups'
 import { cupped } from '@/shops/grill/dining/drinkKinds'
 import { CLEAN_AT, STACK_CAP } from '@/game/service/plates'
@@ -11,6 +12,7 @@ import { PLATE_KINDS } from '@/game/service/plateKinds'
 import { plateGoes } from '@/game/service/tray'
 import { PLATING, WHOLE_FISH, type DrinkId } from '@/shops/grill/bar'
 import { BONES_GEO, BONE_MAT, headOn } from '@/shops/grill/kitchen/fishBones'
+import type { Laid } from '@/shops/grill/roasting/morsel'
 import { inkModel } from '@/scene/render/inkHull'
 import { HeldCup } from '@/shops/grill/decor/cupTube'
 import { PlateGarnish, useGarnish } from './garnish'
@@ -27,8 +29,20 @@ function FishHead({ id }: { id?: string }) {
   const head = useMemo(() => headOn(id), [id])
   return <primitive object={head} />
 }
+/** (item 1947) and the bones of what was eaten off it, where the chopsticks left them: the ones that lay there while it was being eaten gone as these come */
+function LaidBones({ laid }: { laid: readonly Laid[] }) {
+  useLayoutEffect(() => { for (const b of laid) b.from.removeFromParent() }, [laid])
+  return laid.map((b, i) => (
+    <group key={i} name="plate-bones" position={b.at} rotation-y={b.yaw} scale={b.size}>
+      <mesh geometry={BONES_GEO} material={BONE_MAT} />
+      <FishHead id={b.fish} />
+    </group>
+  ))
+}
 
-function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks = 1, bones = 0, glass, glassCup, tissue, drink, level = 0, dishes, garnish, scraps = 0, water, wet = 0, cast = true }: { cast?: boolean; dirty?: boolean; dirt?: number; design?: number; sticks?: number; bones?: number
+function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks = 1, bones = 0, laid, glass, glassCup, glassCap, cleared = false, tissue, drink, level = 0, dishes, garnish, scraps = 0, water, wet = 0, cast = true }: { cast?: boolean; dirty?: boolean; dirt?: number; design?: number; sticks?: number; bones?: number
+  /** (item 1947) those of them that lie where they were eaten (roasting/morsel's laidOn); the rest of them by its kind */
+  laid?: readonly Laid[]
   /** (item 1717) a cup of water from the dispenser riding on it to the sink, from its middle; (item 1792) as much left in it (0..1) */
   water?: readonly [number, number, number]
   wet?: number
@@ -46,6 +60,9 @@ function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks
   glass?: readonly [number, number, number]
   /** (item 1689) its cup from it (a sake's, a beer's), as it stood at the place; on the tray, as it rides there */
   glassCup?: readonly [number, number, number]
+  /** (item 1947) its cap from it, laid by it on the bar (a bottle its customer opened); `cleared`: taken away with the plate, a screw cap back on it */
+  glassCap?: readonly [number, number, number]
+  cleared?: boolean
   drink?: DrinkId
   level?: number
   /** the crumpled tissue left by it, from its middle (on the bar, or on the plate being cleared) */
@@ -79,7 +96,7 @@ function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks
             </mesh>
           ))}
           {/* (the bones of each fish eaten off it, picked clean, the head browned) */}
-          {BONES_ON[kind].slice(0, Math.min(2, little ? bones * 2 : bones)).map(([x, z, yaw, size], i) => (
+          {BONES_ON[kind].slice(laid?.length ?? 0, Math.min(2, little ? bones * 2 : bones)).map(([x, z, yaw, size], i) => (
             <group key={`b${i}`} name="plate-bones" position={[x, floor + 0.005 + i * 0.005, z]} rotation-y={yaw} scale={little ? SMALL_BONES.size : size}>
               <mesh geometry={BONES_GEO} material={BONE_MAT} />
               <FishHead id={fish?.[i]} />
@@ -88,6 +105,7 @@ function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks
         </>
       )}
       </group>
+      {dirty && laid && <LaidBones laid={laid} />}
       {garnish && dishes && dishes.length > 0 && <PlateGarnish scene={garnishes} kind={kind} dishes={dishes} left={garnish === 'left'} />}
       {dirty && (
         <>
@@ -97,8 +115,9 @@ function PlateImpl({ kind = 'round', dirty = false, dirt = 1, design = 0, sticks
           {/* (what they drank, its bottle or can left, drunk down (and a sake's cup by it)) */}
           {glass && drink && (
             <group name="plate-glass" position={[glass[0], glass[1], glass[2]]}>
-              <DrinkBottle id={drink} level={level} />
+              <DrinkBottle id={drink} level={level} open={capIs(drink, cupped(drink), cleared ? 'cleared' : 'left', !!glassCap) !== 'on'} />
               {cupped(drink) && <group name="plate-cup" position={glassCup ?? [0.05, 0, -0.03]}><DrinkCup id={drink} level={0} /></group>}
+              {glassCap && !cleared && <group position={glassCap}><DrinkCap id={drink} /></group>}
             </group>
           )}
         </>

@@ -8,6 +8,9 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 /** the shop's outline as measured (data/views), and the way the free view looks (its camera as the owner turned it, measured in the game;
  * item 1515, as their picture has it) */
 const SHOP = SHOP_OUTLINE.map(([x, y, z]) => V(x, y, z))
+/** the shop as it stood in the owner's picture (item 1515): the ground's corners where they were before item 1976 ran it out before and behind the
+ * shop and put the street lamp up (SHOP_OUTLINE's first seven) */
+const SHOP_1515 = [...[[13.677, -1.864, -1.188], [12.529, -1.861, -0.08], [-4.116, -1.861, 12.044], [-4.423, -1.864, 11.995], [-13.332, -1.864, -0.235], [4.768, -1.864, -13.419]].map(([x, y, z]) => V(x, y, z)), ...SHOP.slice(7)]
 const FWD = V(-0.785, -0.6178, 0.0465).normalize()
 /** a box of a shop: 12 by 9 and 3.5 high, turned 36 degrees round as the room is */
 const BOX = (() => {
@@ -49,9 +52,9 @@ feature('自由視角看得到整間店（第 1492 項）', () => {
       expect(Math.max(n.top, n.bottom)).toBeCloseTo(1, 5)
       expect(Math.abs(n.left - n.right)).toBeLessThan(0.08)
     })
-    and('鏡頭退到 35 左右（原本 23.1，切掉了店的前面、門口的屋簷和後牆的頂）', () => {
-      expect(f.off).toBeGreaterThan(33)
-      expect(f.off).toBeLessThan(38)
+    and('鏡頭退到 38 左右（第 1492 項那時 35、更早 23.1，切掉了店的前面、門口的屋簷和後牆的頂；第 1976 項門前與後院的地加深，再退 3）', () => {
+      expect(f.off).toBeGreaterThan(35)
+      expect(f.off).toBeLessThan(40)
     })
   })
 
@@ -59,14 +62,15 @@ feature('自由視角看得到整間店（第 1492 項）', () => {
     // (the canvas 1920x911, the stage its left 1152 (60%): the lens's middle at the stage's, x 576)
     const SHIFT = (960 - 576) / (911 / 2)
     let f = fit(SHOP, 1920 / 911, FREE_ROOM, 1, FWD, SHIFT)
-    const onScreen = () => {
+    const onScreen = (f0 = f, shop = SHOP) => {
+      const f = f0
       const cam = new THREE.PerspectiveCamera(35, 1920 / 911, 0.1, 1000)
       cam.setViewOffset(1920, 911, 960 - 576, 0, 1920, 911)
       cam.updateProjectionMatrix()
       cam.position.copy(f.eye)
       cam.lookAt(f.target)
       cam.updateMatrixWorld()
-      const ps = SHOP.map((p) => p.clone().project(cam))
+      const ps = shop.map((p) => p.clone().project(cam))
       return { l: Math.min(...ps.map((p) => p.x)), r: Math.max(...ps.map((p) => p.x)), b: Math.min(...ps.map((p) => p.y)), t: Math.max(...ps.map((p) => p.y)) }
     }
     given('畫布 1920×911、舞台是左邊的 1152、右邊沒有菜單板', () => { f = fit(SHOP, 1920 / 911, FREE_ROOM, 1, FWD, SHIFT) })
@@ -81,8 +85,8 @@ feature('自由視角看得到整間店（第 1492 項）', () => {
       const s = onScreen()
       expect((s.l + s.r) / 2).toBeCloseTo(-FREE_ROOM.lean, 2)
     })
-    and('跟店主擺的那張差不到畫面的 1%（那張：左 -0.611、右 0.563、下 -0.940、上 0.904）', () => {
-      const s = onScreen()
+    and('那張照片裡的店（門前與後院的地還沒加深）用同一套規則框，跟店主擺的差不到畫面的 1%（左 -0.611、右 0.563、下 -0.940、上 0.904）', () => {
+      const s = onScreen(fit(SHOP_1515, 1920 / 911, FREE_ROOM, 1, FWD, SHIFT), SHOP_1515)
       expect(Math.abs(s.l - -0.611)).toBeLessThan(0.01)
       expect(Math.abs(s.r - 0.563)).toBeLessThan(0.01)
       expect(Math.abs(s.b - -0.94)).toBeLessThan(0.01)

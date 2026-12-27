@@ -10,20 +10,26 @@
  * into one mesh each frame, its legs and feelers where they are in its stride (roachSwarm), one draw for them all and none while none's about
  * (it was one draw each, 196 triangles of plain shapes, its legs stuck out still). A rat: a few plain shapes, the colours on their points,
  * four draws (item 1963: its feet go, two and two; they were stuck on under it, and it slid along bobbing), hidden while it's away. All made as the
- * shop's loaded (no program to compile in the evening: warmLater).
+ * shop's loaded (no program to compile in the evening: warmLater). (Item 1976, the owner's 「將垃圾桶往後院移動」) A third rat, the first sign of them, by the
+ * bins in the yard behind by night (game/world/pests' yardRat): out from under the dumpster along the bins' feet to the pots and back, in again from a cat or
+ * anyone at the bins; out there no customer sees it.
  */
 import { memo, Suspense, useContext, useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { grimeOf, legLift, legSwing, pestsOf, pestStep } from '@/game/world/pests'
+import { grimeOf, legLift, legSwing, pestsOf, pestStep, yardRat } from '@/game/world/pests'
+import { isNight } from '@/game/world/clock'
+import { SLAB_Y } from '@/game/world/yard'
 import { SEATS_DIRTY, SINK, SINK_BIN, SPILLS, TOILETS, seatsOf, type Counter } from '@/shops/grill/bar'
 import { getClock } from '@/ui/kit/clockStore'
 import { warmLater } from '@/scene/render/Prewarm'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { tick } from '@/scene/kit/speed'
 import { OnTread } from '@/scene/people/tread'
+import { CATS_OUT } from './strayCat'
+import { BACK_LEAF, YARD_PLACE, floorToBar } from './yardPlace'
 
 export type PestKind = 'roach' | 'rat'
 /** the pests' pressure (0..1), the shop's grime last worked out, and where each one out is just now (the bar's frame, on the floor; `shown`:
@@ -160,7 +166,8 @@ const ratFeet = () => RAT_FEET.map((pair) => {
 })
 function tailGeometry() {
   // (from its root at the origin back along -z, tapering, a little down to the floor)
-  return tinted(placed(new THREE.CylinderGeometry(0.0025, 0.007, 0.16, 5, 1), 0, 0, -0.08, Math.PI / 2, 0, 0), '#c99a92')
+  // (item 1976: its thick end was the far one, and it stuck straight out)
+  return tinted(placed(new THREE.CylinderGeometry(0.007, 0.0025, 0.16, 5, 1), 0, -0.012, -0.079, Math.PI / 2 - 0.15, 0, 0), '#c99a92')
 }
 const MAT = new THREE.MeshToonMaterial({ vertexColors: true })
 MAT.name = 'PestColours'
@@ -232,6 +239,15 @@ const STEP_TO = new THREE.Vector3()
 /** which of the runs each one out takes, in the order they come: the cockroaches the sink's two then the counter's; the rats the sink's then
  * the counter's */
 const RUN_OF: Record<PestKind, number[]> = { roach: [0, 1, 2], rat: [1, 2] }
+/** (item 1976) the yard's run among them, once the yard's laid */
+const YARD_RUN = 3
+/** the yard's (the bar's frame): its hole under the dumpster, out at its end by the recycling bins, along the bins' feet to the pots */
+function yardRun(c: Counter): Run | null {
+  const p = YARD_PLACE.plan
+  if (!p) return null
+  const { dumpster: D, cart: C, drum: F } = p.boxes, at = (x: number, z: number) => floorToBar(c, x, z).setY(0)
+  return { hole: at((D[0] + D[2]) / 2, D[1] + 0.2), way: [at(D[2] - 0.05, D[1] - 0.07), at((C[0] + C[2]) / 2, C[1] - 0.08), at((F[0] + F[2]) / 2, F[1] - 0.09), at(F[2] + 0.3, F[1] + 0.02)] }
+}
 
 export const Pests = memo(function Pests({ counters }: { counters: Counter[] }) {
   const scene = useThree((s) => s.scene)
@@ -244,12 +260,12 @@ export const Pests = memo(function Pests({ counters }: { counters: Counter[] }) 
       if (x.rat) x.rat.obj.visible = false
       return x
     }
-    const of = { roach: Array.from({ length: ROACHES }, () => make('roach')), rat: [make('rat'), make('rat')] }
-    return { of, list: [...of.roach, ...of.rat], shapes }
+    const of = { roach: Array.from({ length: ROACHES }, () => make('roach')), rat: [make('rat'), make('rat')] }, yard = make('rat')
+    return { of, yard, rats: [...of.rat, yard], list: [...of.roach, ...of.rat, yard], shapes }
   }, [])
   useEffect(() => () => doneWith(pool.shapes), [pool])
   // (made as the shop's loaded: their program compiled then, not the evening the first one shows)
-  useEffect(() => { for (const x of pool.of.rat) warmLater(x.rat!.obj) }, [pool])
+  useEffect(() => { for (const x of pool.rats) warmLater(x.rat!.obj) }, [pool])
   const seats = useMemo(() => seatsOf(counters), [counters])
   /** the runs (the bar's frame), found once the sink and its bins are there (looked for again every few seconds till they are) */
   const runs = useRef<{ list: Run[]; y: number[]; looked: number } | null>(null)
@@ -306,6 +322,14 @@ export const Pests = memo(function Pests({ counters }: { counters: Counter[] }) 
     }
     const rs = runs.current
     if (!rs) return
+    if (!rs.list[YARD_RUN]) { const run = yardRun(counters[0]); if (run) { rs.list[YARD_RUN] = run; rs.y[YARD_RUN] = counters[0].at.y + SLAB_Y } }
+    const setOff = (x: Pest, n: number) => {
+      const run = rs.list[n]
+      x.run = n
+      x.on = true; x.leaving = false; x.at = 0; x.dir = 1; x.pause = 0; x.k = 0
+      x.pos.copy(run.hole).setY(rs.y[n])
+      x.yaw = Math.atan2(run.way[0].x - x.pos.x, run.way[0].z - x.pos.z)
+    }
     // (as many out as the pressure has, each kind: one more set off from its hole, or the last one out sent back into it)
     for (let w = 0; w < 2; w++) {
       const kind: PestKind = w ? 'rat' : 'roach', want = w ? PESTS.counts.rats : PESTS.counts.roaches, mine = pool.of[kind]
@@ -313,14 +337,14 @@ export const Pests = memo(function Pests({ counters }: { counters: Counter[] }) 
       for (let n = 0; n < mine.length; n++) {
         if (!mine[n].on) { if (free < 0) free = n } else if (!mine[n].leaving) { out++; last = n }
       }
-      if (out < want && free >= 0) {
-        const x = mine[free]
-        x.run = RUN_OF[kind][free] ?? 0
-        const run = rs.list[x.run]
-        x.on = true; x.leaving = false; x.at = 0; x.dir = 1; x.pause = 0; x.k = 0
-        x.pos.copy(run.hole).setY(rs.y[x.run])
-        x.yaw = Math.atan2(run.way[0].x - x.pos.x, run.way[0].z - x.pos.z)
-      } else if (out > want && last >= 0) mine[last].leaving = true
+      if (out < want && free >= 0) setOff(mine[free], RUN_OF[kind][free] ?? 0)
+      else if (out > want && last >= 0) mine[last].leaving = true
+    }
+    // (item 1976: the yard's)
+    if (rs.list[YARD_RUN]) {
+      const x = pool.yard, want = yardRat(PESTS.p, isNight(getClock().minute), (CATS_OUT.visit && CATS_OUT.yard) || BACK_LEAF.busy)
+      if (want && !x.on) setOff(x, YARD_RUN)
+      else if (!want && x.on) x.leaving = true
     }
     // (each one out: along its way, a stop now and then, back the other way at its ends; one going back, along its way back to its hole)
     PESTS.out.length = 0
@@ -361,14 +385,14 @@ export const Pests = memo(function Pests({ counters }: { counters: Counter[] }) 
         ratGoes(x.rat, x.went, running, x.wig, dt)
       }
       // (out in the open once it's past its hole's mouth)
-      if (x.k >= 1 || x.pos.distanceTo(run.hole) > 0.12) PESTS.out.push({ kind: x.kind, x: x.pos.x, z: x.pos.z })
+      if (x !== pool.yard && (x.k >= 1 || x.pos.distanceTo(run.hole) > 0.12)) PESTS.out.push({ kind: x.kind, x: x.pos.x, z: x.pos.z })
     }
     swarm.current?.show(roaches)
   })
   return (
     <group ref={root} name="pests">
       <Suspense fallback={null}><Roaches to={swarm} /></Suspense>
-      {pool.of.rat.map((x, i) => <primitive key={i} object={x.rat!.obj} />)}
+      {pool.rats.map((x, i) => <primitive key={i} object={x.rat!.obj} />)}
     </group>
   )
 })

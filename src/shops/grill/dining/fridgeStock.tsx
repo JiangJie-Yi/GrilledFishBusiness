@@ -537,7 +537,7 @@ function FridgeStockImpl({ n = 0 }: { n?: number }) {
         <group key={o.uid ?? `o${i}-${o.id}`} ref={(g) => { if (g) STRAY.drawn.set(o, g); else if (!FRIDGE_STOCK.out.includes(o)) STRAY.drawn.delete(o) }}
           name={`drink-out-${n}-${i}`} position={[o.x, 0, o.z]} onPointerDown={(ev) => begin({ kind: 'out', i: FRIDGE_STOCK.out.indexOf(o) }, ev)}
           onPointerOver={(ev) => { document.body.style.cursor = 'grab'; glowOnly(ev.eventObject); aimTip(ev); setTip({ title: drinkName(o.id), hint: '拖曳移動，放回櫃子或遞給客人' }) }} onPointerOut={(ev) => { document.body.style.cursor = ''; glowLeave(ev.eventObject); setTip(null) }}>
-          <DrinkBottle id={o.id} wet />
+          <DrinkBottle id={o.id} wet open={!!o.open} />
         </group>
       ))}
     </group>

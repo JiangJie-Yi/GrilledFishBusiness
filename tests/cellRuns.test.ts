@@ -4,7 +4,7 @@
 // shadow pacer leaves out such a mesh, and the furniture's stretch (item 1581)
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { CELLS, cellDrawing } from '@/scene/render/cellRuns'
+import { CELLS, LIT_SIDE, cellDrawing } from '@/scene/render/cellRuns'
 import { SUN_MAP, SUN_ROOM, setIndoorBox, sunLeavesOutMesh } from '@/scene/render/indoorSun'
 
 type Call = [string, ...unknown[]]
@@ -107,6 +107,24 @@ describe('the room merge drawn by its stretches in view', () => {
     expect(calls).toEqual([['multi', [0, 12], [6, 6]]])
     setIndoorBox(0, null)
     SUN_MAP.camera = null
+  })
+  it('leaves a stretch all of it behind the wall that stops a lamp\'s light out of that lamp\'s map, and of nothing else', () => {
+    // (item 1976: the yard's street lamp, the house's back between it and the shop; here a wall across x = 9, the lamp's side past it)
+    const { r, calls } = renderer(true)
+    const m = look(), lamp = camera(-5, 30)
+    LIT_SIDE.set(lamp, new THREE.Plane(new THREE.Vector3(1, 0, 0), -9))
+    r.renderBufferDirect(lamp, null, m.geometry, m.material as THREE.Material, m, null)
+    expect(calls).toEqual([['multi', [6], [12]]])
+    // (one the wall goes through is drawn)
+    LIT_SIDE.set(lamp, new THREE.Plane(new THREE.Vector3(1, 0, 0), -10.5))
+    calls.length = 0
+    r.renderBufferDirect(lamp, null, m.geometry, m.material as THREE.Material, m, null)
+    expect(calls).toEqual([['multi', [6], [12]]])
+    // (the view through the same camera, and another lamp's map: all of it)
+    calls.length = 0
+    r.renderBufferDirect(lamp, scene, m.geometry, m.material as THREE.Material, m, null)
+    r.renderBufferDirect(camera(-5, 30), null, m.geometry, m.material as THREE.Material, m, null)
+    expect(calls).toEqual([['drawArrays', 0, 18], ['drawArrays', 0, 18]])
   })
   it('leaves the furniture\'s stretch out of the sun\'s map whatever its sphere, and draws it in the view\'s and a lamp\'s', () => {
     // (item 1581: the middle stretch the pieces the sun's map leaves out each by its own sphere; its sphere a six-across stretch of the room's,

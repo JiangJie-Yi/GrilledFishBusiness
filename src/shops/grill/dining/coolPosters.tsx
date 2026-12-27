@@ -16,9 +16,9 @@ import { ATLAS_H, ATLAS_W, CH, CW, PH, POSTER_ART, PW, paintPosterAtlas } from '
  * In a row along the plaster over the wainscot (its rail at 0.9, the wall's top 1.65): the notice by the window, then the three posters */
 const COOL_POSTERS = [
   { id: 'poster-kakigori', label: '告示（かき氷はじめました）', art: 'kakigori', w: 0.25, back: 0.77, up: 1.27, tilt: 2 },
-  { id: 'poster-nagisa', label: '清涼海報（なぎさ生ビール）', art: 'nagisa', w: 0.375, back: 1.15, up: 1.29, tilt: -1.5 },
-  { id: 'poster-kamome', label: '清涼海報（かもめハイボール）', art: 'kamome', w: 0.375, back: 1.6, up: 1.28, tilt: 1.2 },
-  { id: 'poster-aozora', label: '清涼海報（青空レモンサワー）', art: 'aozora', w: 0.375, back: 2.05, up: 1.29, tilt: -0.8 },
+  { id: 'poster-nagisa', label: '清涼海報（なぎさ生ビール）', art: 'nagisa', w: 0.375, back: 1.113, up: 1.29, tilt: -1.5 },
+  { id: 'poster-kamome', label: '清涼海報（かもめハイボール）', art: 'kamome', w: 0.375, back: null, end: 0.832, up: 1.28, tilt: 1.2 },
+  { id: 'poster-aozora', label: '清涼海報（青空レモンサワー）', art: 'aozora', w: 0.375, back: 2.167, up: 1.29, tilt: -0.8 },
 ] as const
 const POSTERS_TEX = canvasTex(ATLAS_W, ATLAS_H, paintPosterAtlas)
 const POSTERS_MAT = new THREE.MeshToonMaterial({ color: '#ffffff', map: POSTERS_TEX, alphaTest: 0.5 })
@@ -50,7 +50,8 @@ export function CoolPosters({ x, zEnd }: { x: number; zEnd: number }) {
     <>
       {COOL_POSTERS.map((p, k) => (
         <Movable key={p.id} id={p.id} label={p.label}>
-          <primitive object={meshes[k]} position={[x - 0.002 - k * 0.0004, p.up, zEnd - p.back]} rotation-x={(p.tilt * Math.PI) / 180} {...nameOver(...POSTER_TIP)} />
+          <primitive object={meshes[k]} position={p.back === null ? [p.end, p.up, zEnd - 0.0084] : [x - 0.002 - k * 0.0004, p.up, zEnd - p.back]}
+            rotation={[(p.tilt * Math.PI) / 180, p.back === null ? -Math.PI / 2 : 0, 0, 'YXZ']} {...nameOver(...POSTER_TIP)} />
         </Movable>
       ))}
     </>

@@ -77,5 +77,6 @@ export const GASSHO_LEAD = 1000
 export const GASSHO_SAY = 300
 /** hands still full this long after their food came (a drink, their phone, a book going away): none */
 export const GASSHO_WAIT = 4000
-/** whether their hands are together for their food (or about to be) at `nowMs`: `gassho` as GuestBar3D keeps it */
+/** whether their hands are together for their food (or about to be) at `nowMs`: `gassho` as GuestBar3D keeps it. (item 1947: by the shop's clock, in ms, as
+ * their meal is: nothing's eaten meanwhile, and in a shop run at four times the pace the food had stood before them ten of its seconds) */
 export const gasshoOn = (gassho: number | undefined, nowMs: number) => gassho !== undefined && gassho >= 0 && nowMs < gassho + GASSHO_MS

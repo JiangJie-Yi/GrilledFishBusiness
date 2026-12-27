@@ -1,18 +1,22 @@
-"""The toilets' sliding doors (引き戸), in cedar, and the staff's: wcDoor.glb, four nodes.
+"""The toilets' sliding doors (引き戸), in cedar, and the staff's: wcDoor.glb, five nodes.
 
 - "WcDoorPanel": one sliding panel, a waist-high board shoji (腰高障子): a frame of straight-grained cedar (two stiles, a top rail, a deep bottom
   rail, a rail across at the waist), below it a board of figured cedar (板目, its grain in arches across it) and above a lattice of fine
   kumiko (four upright and four rows across, item 1113) over washi; on the board near the free edge a small brass plate for the lock's little
   window (the game lays 使用中 / 空き on it) and under it a sunk oval pull (引手), black lacquer in a brass rim. Its origin the middle of its
-  foot, in the middle of its thickness; its face toward -x (the room), z across it, y up: 0.80 wide and 1.83 x K tall.
-- "WcDoorFrame": the doorway round it, dark cedar: two posts, the head over them and the sill, in the doorway's frame (its middle at z = 0,
+  foot, in the middle of its thickness; its face toward -x (the room), z across it, y up. In its foot two wheels (戸車), their lower halves
+  showing under it.
+- "StaffDoorPanel" (item 1815, the owner's 「拉門應該朝外」): the staff's door's, the same, lapping its doorway's posts further.
+- "WcDoorFrame": the doorway round either, dark cedar: two posts, the head over them and the sill, in the doorway's frame (its middle at z = 0,
   the wall's face at x = 0, the room toward -x).
+- "WcDoorRail", "StaffDoorRail": what each runs on, on the floor in the doorway's frame: a strip of cedar let into the boards (敷居), a brass
+  rail along its middle, from the doorway along the wall as far as the panel slides (toward +z), a low stop at its end.
 
-- "StaffDoorPanel" (item 1815, the owner's 「拉門應該朝外」): the staff's door's, hung on the room's side of the wall (アウトセット引戸): the same
-  panel made OVER wider than the doorway each side, so it laps its posts, and up into its rail's groove: 0.90 wide, 1.431 tall.
-- "StaffDoorRail": what it hangs in and runs along, in the doorway's frame: a dark cedar rail (外付け鴨居) under the frieze, before the doorway's
-  head and on along the wall as far as the panel slides, a lid over the gap behind it, a stop at its end; on the floor under it a brass
-  rail (Vレール).
+(Item 1968, the owner's 「滑輪統一改在地板，廁所也是，不用做的太明顯。」, his red box round the dark rail out over the wall past the staff's door,
+over the beauty scroll: item 1815 had hung that door from it. It's gone. All three doors one way now (下荷重のアウトセット引戸): they stand on
+wheels in their feet on that rail in the floor, before the doorway's posts, lapping them; over them only a shallow groove (鴨居溝) in the
+underside of the doorway's own head, deeper than it was so it's over them, their tops running in it. The toilets' had no rail at all: their
+panels stood in the doorway and came out of it before they slid.)
 
 Every member's grain runs along it (its own UVs), the board's arches across the board. Run:
     blender -b --factory-startup --python blender/wcdoor.py -- <project path> [preview.png]
@@ -40,8 +44,19 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 # What has a height of its own kept as it was seen (K of it); the pull round)
 K = 0.75
 OW, OH = 0.82, 1.85 * K
-DW, DH = 0.80, 1.83 * K
 TILE = 0.4
+# (item 1968) where the three doors run, in the doorway's frame: the middle of a panel's thickness out from the wall (its back 7 mm before the
+# posts' faces); the boards' top over the frame's floor; the cedar strip let into them, a millimetre and a half over them; the brass rail's top
+# (3 mm over the strip); a panel's foot; its wheels, a V in their rims astride the rail (their feet 2 mm down it). dining/wc.tsx's DOOR_OUT, DOOR_LIFT
+RUN_X, BOARDS = 0.081, 0.004
+STRIP_Y, RAIL_Y, FOOT_Y = BOARDS + 0.0015, BOARDS + 0.0045, BOARDS + 0.008
+WHEEL_R, WHEEL_T, WHEEL_IN = 0.011, 0.008, 0.09
+# the groove in the head's underside: how deep, how much wider than a panel each side; how far the panels' tops go up into it
+GROOVE, GROOVE_BY, UP = 0.008, 0.0025, 0.005
+# how wide the toilets' panel is and the staff's (each side of the doorway 2 and 4 cm over its posts), and as tall as takes their tops into the groove
+DW, STAFF_W, DH = OW + 0.04, OW + 0.08, OH + UP - FOOT_Y
+# how far each slides (dining/wc.tsx's PANEL_SLIDE, dining/staffDoor.tsx's STAFF_SLIDE)
+WC_GO, STAFF_GO = 0.75, 0.82
 
 
 def P(x, y, z):
@@ -152,6 +167,52 @@ def beam(name, x, y, z, mat, parts, fit=False, along=None):
     return o
 
 
+def beam_grooved(name, x, y, z, groove, deep, mat, parts):
+    """(item 1968) a beam along z as beam()'s, a groove `deep` up into its underside from groove[0] to groove[1] across it (x), open at both its
+    ends. Laid out as the cells of its section (three across, two up, the groove's left out), so its corners are all shared: no face lies against
+    another, and none has a corner in the middle of its edge"""
+    xs, ys = [x[0], groove[0], groove[1], x[1]], [y[0], y[0] + deep, y[1]]
+    cells = [(i, j) for i in range(3) for j in range(2) if (i, j) != (1, 0)]
+    off = (zlib.crc32(name.encode()) % 97) / 97
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new()
+    vs = {}
+
+    def corner(i, j, k):
+        if (i, j, k) not in vs:
+            vs[(i, j, k)] = bm.verts.new(P(xs[i], ys[j], z[k]))
+        return vs[(i, j, k)]
+
+    def face(keys, uv):
+        f = bm.faces.new([corner(*k) for k in keys])
+        for lp, k in zip(f.loops, keys):
+            lp[uvl].uv = uv(xs[k[0]], ys[k[1]], z[k[2]])
+
+    for i, j in cells:
+        # (its ends)
+        for k in (0, 1):
+            face([(i, j, k), (i + 1, j, k), (i + 1, j + 1, k), (i, j + 1, k)], lambda a, b, c: (a / TILE + off, b / TILE))
+        # (each side of the cell with none of the beam past it: a face the beam's length, its grain along it)
+        for (di, dj), (p, q) in (((-1, 0), ((i, j), (i, j + 1))), ((1, 0), ((i + 1, j), (i + 1, j + 1))), ((0, -1), ((i, j), (i + 1, j))), ((0, 1), ((i, j + 1), (i + 1, j + 1)))):
+            if (i + di, j + dj) in cells:
+                continue
+            face([(*p, 0), (*q, 0), (*q, 1), (*p, 1)], (lambda a, b, c: (b / TILE + off, c / TILE)) if di else (lambda a, b, c: (a / TILE + off, c / TILE)))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.data.materials.append(mat)
+    m = o.modifiers.new("b", "BEVEL"); m.width = 0.002; m.segments = 1; m.limit_method = "ANGLE"
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.modifier_apply(modifier="b")
+    o.select_set(False)
+    parts.append(o)
+    return o
+
+
 def join(objs, name):
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
@@ -232,6 +293,15 @@ def panel(root_name, DW, DH, tag=""):
     well.name = tag + "WcPullWell"
     well.data.materials.append(M["lacquer"])
     pp.append(well)
+    # (item 1968: its two wheels (戸車) let into its foot, turning about x, only their lower halves under it to be seen)
+    for sd in (-1, 1):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=WHEEL_R, depth=WHEEL_T, location=P(0.0, RAIL_Y - 0.002 + WHEEL_R - FOOT_Y, sd * (DW / 2 - WHEEL_IN)))
+        wheel = bpy.context.view_layer.objects.active
+        wheel.rotation_euler = (0, math.pi / 2, 0)
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        wheel.name = f"{tag}WcWheel{sd}"
+        wheel.data.materials.append(M["brass"])
+        pp.append(wheel)
     for o in pp:
         for f in o.data.polygons:
             f.use_smooth = False
@@ -243,9 +313,7 @@ def panel(root_name, DW, DH, tag=""):
 
 
 pp, panel_root = panel("WcDoorPanel", DW, DH)
-# (item 1815: the staff's: STAFF_OVER lapping each post, its top 4 mm up in its rail's groove (dining/staffDoor.tsx hangs it, 6 mm off the floor))
-STAFF_W, STAFF_H = OW + 0.08, 1.431
-sp, staff_root = panel("StaffDoorPanel", STAFF_W, STAFF_H, "S")
+sp, staff_root = panel("StaffDoorPanel", STAFF_W, DH, "S")
 
 # =====================================================================
 # The doorway's frame
@@ -254,7 +322,10 @@ fp = []
 for sd in (-1, 1):
     zc = sd * (OW / 2 + 0.03)
     beam(f"WcPost{sd}", (-0.06, 0.0), (0.0, OH + 0.06 * K), (zc - 0.03, zc + 0.03), M["frame"], fp)
-beam("WcHead", (-0.07, 0.0), (OH, OH + 0.07 * K), (-(OW / 2 + 0.06), OW / 2 + 0.06), M["frame"], fp)
+# (item 1968: the head out over the panels, 7 cm deep before, a shallow groove along its underside for their tops, open at its ends where they
+# run out of it)
+beam_grooved("WcHead", (-RUN_X - T - 0.014, 0.0), (OH, OH + 0.07 * K), (-(OW / 2 + 0.06), OW / 2 + 0.06), (-RUN_X - T - GROOVE_BY, -RUN_X + T + GROOVE_BY), GROOVE,
+             M["frame"], fp)
 beam("WcSill", (-0.055, 0.0), (0.0, 0.025 * K), (-(OW / 2 + 0.06), OW / 2 + 0.06), M["frame"], fp)
 frame_root = bpy.data.objects.new("WcDoorFrame", None)
 bpy.context.collection.objects.link(frame_root)
@@ -262,22 +333,25 @@ for o in fp:
     o.parent = frame_root
 
 # =====================================================================
-# (item 1815) The staff's door's rail, over the doorway's head and on along the wall: x out from the wall as dining/staffDoor.tsx's STAFF_OUT
+# (item 1968) What each runs on: the strip let into the boards, the brass rail, the stop at its end; from the doorway's far post's side (the
+# toilets' two meet midway between their doors, a hair apart) to past the panel slid open
 # =====================================================================
-RAIL_X, RAIL_Y, RAIL_Z = (-0.125, -0.0705), (1.433, 1.4805), (-0.475, 1.305)
-rp = []
-beam("SRail", RAIL_X, RAIL_Y, RAIL_Z, M["frame"], rp)
-# (the lid over the gap between it and the wall past the doorway's head, and the block closing its end)
-beam("SRailLid", (RAIL_X[1], 0.0), (1.456, 1.4795), (OW / 2 + 0.062, RAIL_Z[1] - 0.004), M["frame"], rp)
-beam("SRailEnd", (RAIL_X[1], 0.0), (1.4335, 1.456), (RAIL_Z[1] - 0.03, RAIL_Z[1] - 0.004), M["frame"], rp)
-# (the brass rail on the floor)
-beam("SFloorRail", (-0.0945, -0.0875), (0.0, 0.004), (RAIL_Z[0] + 0.01, RAIL_Z[1] - 0.01), M["brass"], rp)
-rail_root = bpy.data.objects.new("StaffDoorRail", None)
-bpy.context.collection.objects.link(rail_root)
-for o in rp:
-    for f in o.data.polygons:
-        f.use_smooth = False
-    o.parent = rail_root
+def floor_rail(root_name, z0, z1, tag):
+    rp = []
+    beam(tag + "Strip", (-RUN_X - 0.0145, -RUN_X + 0.0145), (0.0, STRIP_Y), (z0, z1), M["cedar"], rp)
+    beam(tag + "Rail", (-RUN_X - 0.0025, -RUN_X + 0.0025), (STRIP_Y - 0.001, RAIL_Y), (z0 + 0.002, z1 - 0.012), M["brass"], rp)
+    beam(tag + "Stop", (-RUN_X - 0.0115, -RUN_X + 0.0115), (STRIP_Y - 0.001, BOARDS + 0.02), (z1 - 0.011, z1 - 0.001), M["frame"], rp)
+    r = bpy.data.objects.new(root_name, None)
+    bpy.context.collection.objects.link(r)
+    for o in rp:
+        for f in o.data.polygons:
+            f.use_smooth = False
+        o.parent = r
+    return rp, r
+
+
+rp, rail_root = floor_rail("StaffDoorRail", -STAFF_W / 2 - 0.01, STAFF_GO + STAFF_W / 2 + 0.014, "S")
+wp, wc_rail_root = floor_rail("WcDoorRail", -(OW / 2 + 0.06), WC_GO + DW / 2 + 0.014, "W")
 
 if PREVIEW:
     cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
@@ -301,6 +375,7 @@ panel_root.parent = root
 frame_root.parent = root
 staff_root.parent = root
 rail_root.parent = root
-export_dish(root, pp + fp + sp + rp + [panel_root, frame_root, staff_root, rail_root, root], os.path.join(PROJECT, "public", "models", "wcDoor.glb"),
+wc_rail_root.parent = root
+export_dish(root, pp + fp + sp + rp + wp + [panel_root, frame_root, staff_root, rail_root, wc_rail_root, root], os.path.join(PROJECT, "public", "models", "wcDoor.glb"),
             os.path.join(PROJECT, "blender", "wcdoor.blend"), PREVIEW)
-print("WCDOOR_DONE", *(sum(len(p.vertices) - 2 for o in objs for p in o.data.polygons) for objs in (pp, fp, sp, rp)))
+print("WCDOOR_DONE", *(sum(len(p.vertices) - 2 for o in objs for p in o.data.polygons) for objs in (pp, fp, sp, rp, wp)))
