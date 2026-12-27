@@ -9,6 +9,7 @@ import { COUNTER } from '@/game/staff/counterRound'
 import { ONIGIRI_TRAY, PREP_TRAY } from '@/shops/grill/bar'
 import { CARE, counterReady, holdsBalls, holdsLid, leavesCounter, takesCounter } from '@/shops/grill/kitchen/counterStore'
 import { standsBy } from '@/shops/grill/kitchen/counterWork'
+import { ballsFromCase } from '@/shops/grill/kitchen/riceServed'
 import type { CHEF_TRIP } from './crew'
 import { floorAt } from './kitchen'
 
@@ -41,7 +42,7 @@ export function caseTakes(o: THREE.Object3D, id: string, T: typeof CHEF_TRIP, dt
   const C = CASE_TRIP, g = CARE.group, ud = o.userData
   // (the counter not his after all: shaped where he is, as any are that aren't to be had out of the case)
   if (!g || !takesCounter(id)) { C.on = false; return true }
-  if (!C.plan) { C.plan = takeOutPlan(T.keys.length, ONIGIRI_TRAY.n, PREP_TRAY); C.t = C.got = 0; T.shape = 0 }
+  if (!C.plan) { C.plan = takeOutPlan(T.keys.length, ONIGIRI_TRAY.n, PREP_TRAY); C.t = C.got = 0; T.shape = 0; ballsFromCase(T.keys) }
   C.t += dt
   const p = C.plan
   takeOut(p, C.t, NOW)

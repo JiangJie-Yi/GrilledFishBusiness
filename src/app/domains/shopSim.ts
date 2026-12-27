@@ -47,7 +47,8 @@ import { lastCrew } from '@/game/guests/lastOrders'
 import { businessDay } from '@/game/world/weather'
 import { buyPlan } from '@/game/stock/usePace'
 import { deliverySays } from '@/data/deliveryText'
-import { dueSaid, foodComing, ON_ORDER, orderIn, withOrders } from '@/shops/grill/stock/onOrder'
+import { bagsSaid, dueSaid, foodComing, goodsName, ON_ORDER, orderIn, riceBuy, withOrders } from '@/shops/grill/stock/onOrder'
+import { riceGoodIn } from '@/game/kitchen/riceKinds'
 import { BREAK_BACK, BREAK_GO, FEW_OFF, FEW_TIDY, LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, SHIFT_IN, STAND_IN_OFF, TAKES_OVER, owedLines } from '@/data/commuteLines'
 import { crowdPart } from '@/data/guests'
 import { pour } from '@/game/world/drain'
@@ -133,7 +134,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         // (item 787: nothing bought from six in the morning on, half gone by the opening and out the morning after; item 1977: what's ordered comes in a van: by how
         // fast each good goes, with what's on its way counted in)
         const { buy, cost, fuel } = plan
-          ? restockOrder(d, menuBy[d.id] ?? [], withOrders(stockRef.current), money, effective(buyer, fatigue, LATE.on) * 100, undefined, pricesOn(marketDay(clock)), { ...plan, pace: ON_ORDER.pace })
+          ? restockOrder(d, menuBy[d.id] ?? [], withOrders(stockRef.current), money, effective(buyer, fatigue, LATE.on) * 100, undefined, pricesOn(marketDay(clock)), { ...plan, pace: ON_ORDER.pace }, riceBuy())
           : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
         if (!cost && !fuel) continue
         money -= cost + fuel
@@ -144,6 +145,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         if (DISHES[active].id === d.id) {
           // (item 1665: what's ordered in, as the stock's cards name it: the ingredient, 鮮蝦 not 蝦串)
           const names = Object.entries(buy).map(([k, n]) => {
+            // (item 2021: the rice by the bag, which one it is)
+            if (riceGoodIn(k)) return `${goodsName(k, lang)} ${bagsSaid(n, lang)}`
             const it = ALL_ITEMS.get(k) ?? d.bases.find((b) => b.id === k)
             return `${(it ? ingredientName(it, lang) : null) ?? supplyName(k, lang) ?? k} ${n}`
           })

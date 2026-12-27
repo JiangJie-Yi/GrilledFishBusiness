@@ -224,7 +224,7 @@ import { paysAtTill } from '@/game/money/till'
 import { CARRY, RACK_FULL, dryerPhase, DRY_S, DRYER_CAP, LOW_FULL, PLATES_ALL, STACK_CAP, dryerTick, leftOnPlace, lowGoes, lowToBring, nextChore, nextToTake, CLEARS_ON, clearedNext, plateSource, platerGoes, platesBeforeDish, platesToBring, playerLoad, START_DRAIN, unload, UNLOAD_CARRY, DRAIN_BAYS, DRAIN_CAP, drainBay, drainRow, drainSays, drainTick, handOne, unbasket, CLEAN_AT, DIRT_BASE, plateDirt, soakStep, waitsBy, washerBusy, washerCalls, fitsWasher, sinkFirst, sinkSplit, stackSink } from '@/game/service/plates'
 import { roundCounter, legIn, kitchenPath, kitchenPathThrough, midNarrowsAt, outOfPieces, reachSpot, reachableNear, standClear, type Rect } from '@/game/kitchen/kitchenPath'
 import { PER_RACK } from '@/shops/grill/kitchen/PlateRack'
-import { RICE_FULL, RICE_GO_AFTER_MS, SCOOP_S, SHAPE_EACH, TRAY_MAX, WASH_S, emptyKama, kamaTick, riceErrandDue, riceGoes, riceKeptAtOpen, setOn, takeRice, trayWants } from '@/game/kitchen/rice'
+import { RICE_GO_AFTER_MS, SCOOP_S, SHAPE_EACH, WASH_S, emptyKama, kamaTick, riceErrandDue, riceGoes, riceKeptAtOpen, setOn, trayWants } from '@/game/kitchen/rice'
 import { businessDay, dryAhead, weatherOf } from '@/game/world/weather'
 import { MAKE_S, SOUP_BOWLS, potTick, setSoup, soupGoes, soupReady, takeBowl, topUpGoes } from '@/game/kitchen/soup'
 import { SoupHand, type SoupFor, type SoupHandProps } from './guestbar/soupHand'
@@ -311,7 +311,10 @@ import { soupRate } from '@/shops/grill/kitchen/gasState'
 import { AT_PREP, careAt, counterFirst, counterReady, fryerOpen, kitchenDone, platesAt, potInHand, potOpen } from '@/shops/grill/kitchen/counterStore'
 import { soupToday, tipsSoup } from './kitchen/soupStore'
 import { CASE_S } from '@/game/staff/counterRound'
-import { comesWithSack, potIn, potToday, potWantsSack, sackComing, tipsPot } from './kitchen/riceStore'
+import { comesWithSack, potIn, potOn, potToday, potWantsSack, riceNow, sackComing, tipsPot } from './kitchen/riceStore'
+import { ballInCase, dishUp } from './kitchen/riceServed'
+import { mainRice } from '@/game/kitchen/riceKinds'
+import { riceKindName } from '@/data/rice'
 import { RICE_FIRST } from '@/data/riceLines'
 import { skewersGo } from './guestbar/skewersGo'
 import { layPlateAt, platerActs, platerBegins, platerDishes, platerHas, platerLeans, platerLeansAt, platerRow, platerStops, type PlaterShop } from './guestbar/platerActing'
@@ -9557,7 +9560,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       {
         const r = kamaTick(RICE.kama, step)
         RICE.kama = r.kama
-        if (r.cooked) { RICE.rice = RICE.batch; onSay?.('chef', LINES[lang].riceDone) }
+        if (r.cooked) { RICE.rice = RICE.batch; onSay?.('chef', LINES[lang].riceDone(riceKindName(mainRice(riceNow()), lang))) }
         // (the soup's pot heating up in its well, the same)
         // (as fast as its ring's heat has it: not at all with it off, or its gas shut off in the cupboard under it (item 2003))
         const s = potTick(SOUP.pot, step * soupRate())
@@ -9810,7 +9813,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (src.n > 0) putKinds(PLATING.clean, takeKinds(src, pickKinds(1, src.kinds, PLATING.clean.kinds, platesDue())))
         }
         // (a pot set on only with rice (or the soup's makings) in stock, and only as much as there is (item 199: made full from nothing))
-        if (open && riceGoes(RICE.kama) && anyInStock(['Onigiri'])) { RICE.kama = setOn(); RICE.batch = batchOf('Onigiri', RICE_FULL) }
+        if (open && riceGoes(RICE.kama) && anyInStock(['Onigiri'])) RICE.kama = potOn()
         if (open && soupGoes(SOUP.pot) && soupMore() && anyInStock(['MisoSoup'])) { SOUP.pot = setSoup(); SOUP.batch = batchOf('MisoSoup', SOUP_BOWLS) }
         if (open && washGoes(SKEWERS.s)) SKEWERS.s = washAll(SKEWERS.s)
         // (item 1832: the plater's round standing still from here on: the irons not left in the air with it, nor the fire waiting for them)
@@ -10131,8 +10134,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         else {
           j.t = Math.min(RICE_LEN, pl.t)
           if (pl.t >= RICE_LEN) {
-            const r = takeRice(RICE.rice, RICE.kama)
-            RICE.rice = r.rice; RICE.kama = r.kama; RICE.lid = 0
+            dishUp('Rice', [j.guest])
+            RICE.lid = 0
             j.riceFill = 1
             if (j.soup) { j.stage = 'soup'; setOff(soupFillAt().stand, 'toSoupBowl') }
             else { j.stage = 'toPass'; setOff(passSpot(), 'toBowlPass') }
@@ -10193,6 +10196,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         pl.phase = 'cookStation'
         // (item 1006: back to one left cooking: on from how far it's got, to see to its end)
         if (j?.back) pl.t = Math.max(j.t0 ?? 0, j.of - finishS(j.id))
+        // (item 2021: begun: the omurice's rice, the hand roll's, out of the cooker by it)
+        else if (j) dishUp(j.id, [j.guest, ...j.more.map((x) => x.guest)])
         if (j) faceTo(j.station === 'board' ? inBar('prep-board', pl.pos) : inBar(`${j.station}-top`, pl.pos))
       })
       else if (pl.phase === 'cookStation') {
@@ -10413,10 +10418,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       else if (pl.phase === 'grate' && (pl.t > GRATE_S || (FIRE_TEND.want && !FIRE_TEND.done) || SAKE.want.length)) setOff(home(), 'home')
       else if (pl.phase === 'shape' && pl.t > SHAPE_EACH) {
         // (one shaped, its rice out of the cooker, set in the case; another while it wants more and nothing's called them, else that shut and back)
-        const r = takeRice(RICE.rice, RICE.kama)
-        RICE.rice = r.rice
-        RICE.kama = r.kama
-        ONIGIRI_TRAY.n = Math.min(TRAY_MAX, ONIGIRI_TRAY.n + 1)
+        ballInCase()
         if (open && !SHOP.leaving && trayWants(ONIGIRI_TRAY.n, RICE.rice, RICE.kama) && !(FIRE_TEND.want && !FIRE_TEND.done) && !SAKE.want.length) pl.t = 0
         else { pl.phase = 'caseShut'; pl.t = 0 }
       }
@@ -14292,8 +14294,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         else {
           j.t = Math.min(RICE_LEN, w.t)
           if (w.t >= RICE_LEN) {
-            const r = takeRice(RICE.rice, RICE.kama)
-            RICE.rice = r.rice; RICE.kama = r.kama; RICE.lid = 0
+            dishUp('Rice', [j.guest])
+            RICE.lid = 0
             j.riceFill = 1
             if (j.soup) { j.stage = 'soup'; const to = soupFillAt().stand, path = kitchenRoute(w.pos, to); if (!path.length || path[path.length - 1].distanceTo(to) > 0.02) path.push(to.clone()); go(path, 'toSoupFill') }
             else filledOut(j)
