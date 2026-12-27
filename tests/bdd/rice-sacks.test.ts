@@ -101,6 +101,17 @@ feature('草蓆上的每一袋（第 2021 項）', () => {
       sackIn(); sackDown(); const at = riceWhere(); expect(at.sewn + at.open + at.bin).toBeCloseTo(shop.stock, 6); expect(at.bin).toBeCloseTo(last, 6)
     })
   })
+  scenario('盛出去一碗，貨架與小卡上的公斤數馬上跟著改，不會慢一碗', ({ given, when, then, and }) => {
+    /** what a screen that's drawn again whenever it's told so shows; how many times it was; how many times whoever draws the sacks themselves was */
+    const seen = { sum: 0, times: 0, sacks: 0 }, one = 0.016, frames = (n: number) => { for (let i = 0; i < n; i++) riceTick(one) }
+    const drawn = () => { const at = riceWhere(); seen.sum = at.sewn + at.open + at.bin; seen.times++ }, sacks = () => { seen.sacks++ }
+    given('貨架開著，桶裡 40 份、一袋日之光', () => { begin(['hino'], 40); frames(30); RICE_BIN.readers.add(drawn); RICE_BIN.subs.add(sacks); drawn(); expect(seen.sum).toBeCloseTo(shop.stock, 6) })
+    when('盛一碗白飯（80 公克）', () => { seen.times = 0; shop.stock -= riceIn('Rice'); frames(1) })
+    then('下一格就改好，跟庫存一樣多', () => { expect(seen.times).toBe(1); expect(seen.sum).toBeCloseTo(shop.stock, 6) })
+    and('沒有人用米的時候不重畫；袋子沒變，草蓆上的也不重畫', () => { frames(120); expect(seen.times).toBe(1); expect(seen.sacks).toBe(0) })
+    when('一秒裡一直在變', () => { seen.times = 0; for (let i = 0; i < 60; i++) { shop.stock -= 0.05; riceTick(one) } })
+    then('一秒改五次左右，不是每一格都改；停下來以後一克不差', () => { expect(seen.times).toBeGreaterThan(3); expect(seen.times).toBeLessThan(7); frames(20); expect(seen.sum).toBeCloseTo(shop.stock, 6); RICE_BIN.readers.delete(drawn); RICE_BIN.subs.delete(sacks) })
+  })
   scenario('有人正要倒前面那一袋，這時點越光：不會開到他腳邊，倒完換它', ({ given, when, then, and }) => {
     given('前面開著一袋日之光，倉儲過來要倒它', (w) => {
       begin(['hino', 'koshi', 'hino'], 10); opensSack(RICE_BIN.pile[2]); riceTick(0.016)

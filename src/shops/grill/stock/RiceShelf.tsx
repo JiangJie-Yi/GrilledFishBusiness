@@ -15,7 +15,7 @@ import { Glyph } from '@/ui/art/GameIcons'
 import { FitLine } from '@/ui/kit/FitLine'
 import { denyShake, spent } from '@/ui/kit/spend'
 import { tabSound } from '@/ui/kit/uiSound'
-import { binMix, riceWhere, sacksKept, setUsual, useSacks } from '@/shops/grill/kitchen/riceStore'
+import { binMix, riceWhere, sacksKept, setUsual, useRiceLeft } from '@/shops/grill/kitchen/riceStore'
 import { comingSaid, riceBuy, useOrders, withOrders } from './onOrder'
 
 /** researching at the grill: how many rice balls are out to try; one more, one put back */
@@ -27,7 +27,7 @@ export function RiceShelf({ lang, stock, cash, onBuy, taste }: {
   onBuy: (id: string, n: number) => number | void
   taste: Taste
 }) {
-  useSacks()
+  useRiceLeft()
   const orders = useOrders(), way = useMemo(() => coming(orders), [orders]), ui = shelfUi(lang)
   const buys = riceBuy(), have = withOrders(stock)[RICE_STOCK] ?? 0
   return (

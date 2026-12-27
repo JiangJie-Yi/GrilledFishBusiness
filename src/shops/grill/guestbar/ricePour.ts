@@ -257,14 +257,15 @@ function holds(h: Hand, t: number, on: string, to: THREE.Vector3) {
   return to.copy(h.at.lerpVectors(h.from, to, ease((t - h.since) / OVER_S)))
 }
 
-/** the sack's middle in his frame (`P`) and how it's turned (`QP`); and as it's tipped alone, not as it's turned about (`QT`: +x the side it's tipped to, +y to its mouth) */
-function sackAt(run: PourRun, o: THREE.Object3D, all: THREE.Object3D) {
+/** the sack's middle in his frame (`P`) and how it's turned (`QP`); and as it's tipped alone, not as it's turned about (`QT`: +x the side it's tipped to, +y to its mouth). `sunk`: how far its
+ * rim's been turned down again, to where he has it before his belly */
+function sackAt(run: PourRun, o: THREE.Object3D, all: THREE.Object3D, sunk: number) {
   const n = run.now, { w, l } = run.size, cuff = SACK.cuff * w * OF_THEM
   if (n.beat === 'fold') { set(P, FOLD); P.y += TUCK.up * Math.sin(Math.PI * Math.min(1, n.k / 0.44)) * n.up }
   else {
     // (before him; more to his right as he comes by the bin with it, or has it there)
     const beside = n.beat === 'back' ? ease((n.k - 0.45) / 0.55) : n.beat === 'carry' ? 1 - ease(n.k / 0.55) : n.beat === 'heave' || n.beat === 'set' ? 0 : 1
-    P.set((HUG.left - cuff) * beside, HUG.off - SACK.foot * l * OF_THEM, HUG.out + SACK.body * w * OF_THEM)
+    P.set((HUG.left - cuff) * beside, HUG.off - SACK.foot * l * OF_THEM, HUG.out + mix(SACK.body, SACK.cuff, sunk) * w * OF_THEM)
   }
   QT.setFromAxisAngle(Z, -n.tip)
   if (n.up > 0) {
@@ -289,8 +290,9 @@ function sackAt(run: PourRun, o: THREE.Object3D, all: THREE.Object3D) {
   QP.copy(QA).slerp(UPRIGHT, ease(n.lift))
 }
 
-/** what each beat's heard as: the lid lifted off, stood; the measure drawn out of the rice; the sack heaved up; its rice; it shaken, folded; set down again; the lid down on it */
-const SOUNDS = [['lid', 0.24, 'lift'], ['lid', 0.74, 'stand'], ['cup', 0.34, 'dip'], ['heave', 0.32, 'heave'], ['tip', 0.7, 'pour'], ['shake', 0.05, 'paper'], ['fold', 0.3, 'fold'], ['set', 0.7, 'set'], ['uncup', 0.72, 'dip'], ['shut', 0.78, 'shut']] as const
+/** what each beat's heard as: the lid lifted off, stood; the measure drawn out of the rice; the sack heaved up; its rice; it shaken, folded; set down again; the lid down on it; what's not
+ * empty turned down */
+const SOUNDS = [['lid', 0.24, 'lift'], ['lid', 0.74, 'stand'], ['cup', 0.34, 'dip'], ['heave', 0.32, 'heave'], ['tip', 0.7, 'pour'], ['shake', 0.05, 'paper'], ['fold', 0.3, 'fold'], ['set', 0.7, 'set'], ['uncup', 0.72, 'dip'], ['shut', 0.78, 'shut'], ['carry', 0.02, 'roll']] as const
 
 /** a frame of it with him stood there (`o`, his walker, placed): the lid, the sack and what's running out of it; his hands on them into `hands` (the world's; `left` his right one, as the
  * figure's own hands are named) and how far his sleeves are drawn out to them (`run.reach`). False when his hands are his own */
@@ -319,13 +321,14 @@ export function pourHolds(run: PourRun, o: THREE.Object3D, frame: THREE.Object3D
   // ---- the sack: from where it stood into his arms, its mouth over the rim, tipped, shaken, drawn back; the measure out of it and at his waist
   const parts = run.bag.parts, mine = RICE_BIN.arms === run.bag && !!parts, atCup = beat === 'cup' || beat === 'uncup'
   if (mine && !run.tucked && n.fold < 0.42) {
+    const sunk = run.plan.left ? ease((t - startOf(run.beats, 'level') - 0.4) / 0.5) : 0
     const { w, l } = run.size, body = SACK.body * w * OF_THEM, neck = SACK.mouth * l * OF_THEM, foot = SACK.foot * l * OF_THEM, full = run.had - run.goes * n.out
-    sackAt(run, o, parts.all)
+    sackAt(run, o, parts.all, sunk)
     if (n.lift <= 0) { parts.all.position.copy(run.stood.at); parts.all.quaternion.copy(run.stood.turn) } else placed(parts.all, o, P, QP)
-    // (its rim, turned down as the rice in it went, drawn up again as it's lifted by that; slack where there's nothing in it; turned down to what's left as it's stood back)
-    const up = ease((n.lift - 0.12) / 0.5), half = 1 - 0.5 * ease(n.fold / 0.42)
+    // (its rim, turned down as the rice in it went, drawn up again as it's lifted by that; slack where there's nothing in it; turned down to what's left as he rights it to take it back)
+    const up = ease((n.lift - 0.12) / 0.5), half = 1 - 0.5 * ease(n.fold / 0.42), long = up * (1 - sunk)
     shapeAtRest(SHAPE, true, false, full)
-    SHAPE.low *= 1 - up; SHAPE.empty = slackOf(full) * up
+    SHAPE.low *= 1 - long; SHAPE.empty = slackOf(full) * long
     SHAPE.folded = n.fold
     // (drawn long as it's pulled at and as it comes up; pressed down on its foot as it's stood back)
     SHAPE.squash = beat === 'heave' ? -0.3 * Math.sin(Math.PI * (n.k < 0.3 ? n.k / 0.3 : (n.k - 0.3) / 0.7)) : beat === 'set' ? 0.55 * Math.sin(Math.PI * Math.min(1, Math.max(0, (n.k - 0.66) / 0.34))) : 0

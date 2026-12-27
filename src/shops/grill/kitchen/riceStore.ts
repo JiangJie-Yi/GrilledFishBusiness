@@ -34,7 +34,9 @@ export type SackShape = { stood: number; pulled: number; open: number; rolled: n
  * dining/riceSackShape's SACK) */
 export type SackParts = { all: THREE.Object3D; wide: number; long: number
   /** made up so, this frame; the measure where `cup` has it (its own middle, in the sack's frame), when it's in somebody's hand */
-  shape: (s: Readonly<SackShape>, cup?: THREE.Matrix4 | null) => void }
+  shape: (s: Readonly<SackShape>, cup?: THREE.Matrix4 | null) => void
+  /** gone from under the pointer that was on it, if it was: no longer lit, nor named */
+  leaves: () => void }
 /** (item 2021) one of the sacks that's seen */
 export type Bag = { id: number; kind: RiceId; at: 'pile' | 'front' | 'arms'
   /** which place of those there it has: from the bottom of the pile up; at the front, from the bin (less than 0: not given one yet) */
@@ -81,8 +83,8 @@ export const RICE_BIN = keep(import.meta.hot, 'RICE_BIN', {
   potDay: -1, onTip: null as ((n: number, mix: RiceMix | undefined) => void) | null,
   /** how many sacks have been poured in, and opened, since the page opened (a dev's, a probe's) */
   poured: 0, opens: 0,
-  /** up by one each time the sacks change (opened, poured, brought in, used next), and who's told */
-  ver: 0, subs: new Set<() => void>(),
+  /** up by one each time the sacks change (opened, poured, brought in, used next), and who's told; as how much there is of any of it does as well (a bowl dished up, a measure out of the bin) */
+  ver: 0, subs: new Set<() => void>(), left: 0, readers: new Set<() => void>(),
 })
 if (!RICE_BIN.read && typeof localStorage !== 'undefined') {
   RICE_BIN.read = true
@@ -245,11 +247,18 @@ export function sackNext(b: Bag) {
   return true
 }
 
-/** told when the sacks change (opened, poured, brought in, used next): the stock's shelf, a sack's own card */
-function tell() { RICE_BIN.ver++; RICE_BIN.subs.forEach((f) => f()) }
+/** told when the sacks change (opened, poured, brought in, used next) */
+function tell() { RICE_BIN.ver++; RICE_BIN.subs.forEach((f) => f()); tellLeft() }
+/** told how much there is of it: the stock's shelf, a sack's own card (their figures all of one moment, and the same as the stock's) */
+function tellLeft() { TOLD.at = RICE_BIN.clock; TOLD.stale = false; RICE_BIN.left++; RICE_BIN.readers.forEach((f) => f()) }
+/** when that was last told (by the store's clock), and whether it's changed since; no oftener than this (s) */
+const TOLD = { at: -1, stale: false }, TELLS_S = 0.2
 const onSacks = (f: () => void) => { RICE_BIN.subs.add(f); return () => { RICE_BIN.subs.delete(f) } }
+const onLeft = (f: () => void) => { RICE_BIN.readers.add(f); return () => { RICE_BIN.readers.delete(f) } }
 /** drawn again as they do */
 export const useSacks = () => useSyncExternalStore(onSacks, () => RICE_BIN.ver)
+/** drawn again as they do, and as any of the rice is used */
+export const useRiceLeft = () => useSyncExternalStore(onLeft, () => RICE_BIN.left)
 
 /** gone without a word: this long (s of its clock) since they last said they're at it */
 const LET_GO_S = 0.7
@@ -351,12 +360,13 @@ export function riceTick(dt: number) {
   if (stock < 0) return
   const out = riceOut(), was = RICE_BIN.held
   // (not while one's being poured: it's still counted a sack till it's all in; what's come or gone meanwhile's seen after)
-  if (RICE_BIN.pouring) SEEN.stock = NaN
-  else if (!was || stock !== SEEN.stock || out !== SEEN.out) { SEEN.stock = stock; SEEN.out = out; const h = heldNow(was, stock, out); RICE_BIN.held = was ? h : oneOpen(h) }
+  if (RICE_BIN.pouring) { SEEN.stock = NaN; TOLD.stale = true }
+  else if (!was || stock !== SEEN.stock || out !== SEEN.out) { SEEN.stock = stock; SEEN.out = out; TOLD.stale = true; const h = heldNow(was, stock, out); RICE_BIN.held = was ? h : oneOpen(h) }
   const sewn = sacksSewn()
   RICE_BIN.mat = onMat(RICE_BIN.mat, SEEN.sacks, sewn, !SHOP.open, LYING_MOST)
   SEEN.sacks = sewn
   if (seesTo(RICE_BIN.held!)) tell()
+  else if (TOLD.stale && RICE_BIN.clock - TOLD.at >= TELLS_S) tellLeft()
   // (the one the player's asked for while somebody was at the front, and hasn't been opened by them: now they're done)
   if (RICE_BIN.wants && !atBin()) { const b = RICE_BIN.wants; RICE_BIN.wants = null; if (RICE_BIN.front.length < OPEN_MOST) opensSack(b) }
   const want = Math.min(BIN_MOST, riceInBin())

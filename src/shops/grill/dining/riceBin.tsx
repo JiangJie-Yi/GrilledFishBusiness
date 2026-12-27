@@ -136,7 +136,7 @@ export function RiceBin() {
     if (glass.visible !== any) glass.visible = any
   })
   return (
-    <group onPointerOver={(e) => { if (getEdit().on) return; tells().onPointerOver(e) }} onPointerOut={(e) => { if (getEdit().on) return; tells().onPointerOut(e) }}
+    <group onPointerOver={(e) => { if (getEdit().on) return; tells().onPointerOver(e) }} onPointerOut={(e) => tells().onPointerOut(e)}
       onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; askPantry('ambient', 'sack', undefined, RICE_STOCK) }}>
       <primitive object={made.root} />
       {/* (where whoever's at it goes to and turns to: GuestBar3D's marks) */}

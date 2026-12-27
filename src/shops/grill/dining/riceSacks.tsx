@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { useGLTF } from '@react-three/drei'
 import { inkModel } from '@/scene/render/inkHull'
 import { warmLater } from '@/scene/render/Prewarm'
-import { sayTip, setTip } from '@/scene/interact/hoverTip'
+import { sayTip } from '@/scene/interact/hoverTip'
 import { pageLang } from '@/scene/people/phoneDraw'
 import { RICE_KINDS } from '@/data/rice'
 import { SACK_HINTS, sackTitle } from '@/data/riceText'
@@ -56,6 +56,8 @@ const says = (b: Bag, kind: 'heave' | 'set' | 'rip' | 'roll', loud = 1) => { if 
 
 /** (item 1810's 「只要是可以互動的物件，均有邊線」) one's cloth, its thread, its rice and its measure in one piece, and the line round it on the very same points */
 const Sack = memo(function Sack({ bag, model, mat, press }: { bag: Bag; model: SackModel; mat: THREE.Material; press: (b: Bag) => void }) {
+  /** the pointer's come on it (its event), till it's off it: moved away, or the sack gone from under it (opened, taken up, used up), which nothing else would tell */
+  const on = useRef<Event | null>(null)
   const made = useMemo(() => {
     const s = sackPoints(model, bag.kind), size = sackSize(bag.kind), all = new THREE.Group()
     const at = new THREE.BufferAttribute(s.p, 3), faces = new THREE.BufferAttribute(s.n, 3), out = new THREE.BufferAttribute(s.line, 3), print = new THREE.BufferAttribute(s.uv, 2)
@@ -70,12 +72,15 @@ const Sack = memo(function Sack({ bag, model, mat, press }: { bag: Bag; model: S
     inkModel(inked, undefined, { width: 0.004 })
     all.add(cloth, inked.children[0])
     all.name = `rice-sack-${bag.kind}`
-    const parts: SackParts = { all, wide: size.w, long: size.l, shape: (x, cup = null) => { if (s.shape(x, cup)) print.needsUpdate = true; at.needsUpdate = faces.needsUpdate = out.needsUpdate = true } }
+    const parts: SackParts = {
+      all, wide: size.w, long: size.l, shape: (x, cup = null) => { if (s.shape(x, cup)) print.needsUpdate = true; at.needsUpdate = faces.needsUpdate = out.needsUpdate = true },
+      leaves: () => { const e = on.current; on.current = null; if (e) tipOver('', '').onPointerOut({ nativeEvent: e, eventObject: all }) },
+    }
     return { parts, g, line }
   }, [bag.kind, model, mat])
   useEffect(() => {
     bag.parts = made.parts
-    return () => { if (bag.parts === made.parts) bag.parts = null; made.g.dispose(); made.line.dispose() }
+    return () => { made.parts.leaves(); if (bag.parts === made.parts) bag.parts = null; made.g.dispose(); made.line.dispose() }
   }, [bag, made])
   const names = () => {
     const lang = pageLang(), open = bag.at !== 'pile'
@@ -83,8 +88,8 @@ const Sack = memo(function Sack({ bag, model, mat, press }: { bag: Bag; model: S
   }
   return (
     <primitive object={made.parts.all}
-      onPointerOver={(e: Parameters<ReturnType<typeof tipOver>['onPointerOver']>[0]) => { if (getEdit().on) return; names().onPointerOver(e) }}
-      onPointerOut={(e: Parameters<ReturnType<typeof tipOver>['onPointerOut']>[0]) => { if (getEdit().on) return; names().onPointerOut(e) }}
+      onPointerOver={(e: Parameters<ReturnType<typeof tipOver>['onPointerOver']>[0]) => { if (getEdit().on) return; on.current = e.nativeEvent; names().onPointerOver(e) }}
+      onPointerOut={made.parts.leaves}
       onClick={(e: { stopPropagation: () => void }) => { e.stopPropagation(); if (getEdit().on) return; press(bag) }} />
   )
 })
@@ -129,12 +134,15 @@ export const RiceSacks = memo(function RiceSacks({ c }: { c: Counter }) {
   /** one that's being opened: off the pile to its place at the front (sackOpen's, by the time its opener says; the player's click by the clock) */
   const opening = (b: Bag, L: Life, dt: number) => {
     if (!L.on) { L.on = true; L.was = 'front'; L.place = b.place; L.trade = -1; L.from.copy(L.at); L.fromTurn.copy(L.turn); L.heard = L.hung = 0; L.t = -1; L.give = L.gives = 0 }
+    const was = L.t
     if (!b.by) b.t += dt
     // (whoever had it is gone from it: it finishes by itself)
     else if (b.t !== L.t) L.hung = 0
     else if ((L.hung += dt) > 0.6) { b.t *= OPEN_S / OPEN_CREW_S; b.by = '' }
     L.t = b.t
-    const k = Math.min(1, b.t / (b.by ? OPEN_CREW_S : OPEN_S)), o = sackOpenAt(k, OPENS), s = L.shape
+    const lasts = b.by ? OPEN_CREW_S : OPEN_S, k = Math.min(1, b.t / lasts), o = sackOpenAt(k, OPENS), s = L.shape
+    // (off from under the pointer that's clicked it: it goes in its own colours)
+    if (was < OPEN_AT.up * lasts && k >= OPEN_AT.up) b.parts?.leaves()
     standsAt(c, b.place, sackSize(b.kind), AT, TURN)
     s.stood = sackGoes(o, c, b.under, L.from, L.fromTurn, AT, TURN, L.at, L.turn, !!b.by)
     s.pulled = o.pulled; s.open = o.open; s.rolled = o.rolled; s.cup = o.cup; s.full = b.full; s.low = s.empty = s.folded = 0
@@ -203,7 +211,7 @@ export const RiceSacks = memo(function RiceSacks({ c }: { c: Counter }) {
     for (const b of front) {
       if (!b.parts) continue
       const L = lifeOf(b)
-      if (b === arms || b.at === 'arms') { L.was = 'arms'; L.still = false; L.at.copy(b.parts.all.position); L.turn.copy(b.parts.all.quaternion) } else if (b.t >= 0) opening(b, L, dt)
+      if (b === arms || b.at === 'arms') { if (L.was !== 'arms') b.parts.leaves(); L.was = 'arms'; L.still = false; L.at.copy(b.parts.all.position); L.turn.copy(b.parts.all.quaternion) } else if (b.t >= 0) opening(b, L, dt)
       else standing(b, L, dt)
     }
     if (all.size > pile.length + front.length + 1) for (const id of all.keys()) if (arms?.id !== id && !pile.some((b) => b.id === id) && !front.some((b) => b.id === id)) all.delete(id)
@@ -215,7 +223,7 @@ export const RiceSacks = memo(function RiceSacks({ c }: { c: Counter }) {
     if (b.at === 'front') { openSackCard(b.id); return }
     // (of ones alike it's the top one that goes)
     const same = RICE_BIN.pile.filter((x) => x.kind === b.kind), top = same[same.length - 1] ?? b
-    if (opensSack(top)) { setTip({ title: name(), hint: '' }); return }
+    if (opensSack(top)) return
     const gives = (x: Bag) => { const L = lives.current.get(x.id); if (L) { L.gives += 8; L.still = false; says(x, 'heave', 0.5) } }
     // (somebody's at the one there is: it's opened by them, or as they've gone from it; it gives under the hand meanwhile)
     if (RICE_BIN.wants === top) { gives(top); sayTip({ title: name(), hint: SACK_HINTS.after[lang] }); return }
