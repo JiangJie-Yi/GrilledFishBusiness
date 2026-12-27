@@ -10,6 +10,7 @@ import { FOLK_STANCE, hungOn, thanksLean } from '@/game/world/doorGround'
 import { GUEST_CALLS, lineFree, ringGuest, ringsAt } from '@/game/guests/guestCalls'
 import { AT_DRAWER, AT_IT, HANDS_BUSY, coverOf, handsBusy, pastimeOf, readBeat, readingOf, READ_OUT_S, type Pastime, type ReadAt, type Reading } from '@/game/guests/pastime'
 import { PENCIL, WORKS, workPose, type WorkPose } from './homeworkPose'
+import { eaveHands, eaveStoop } from './eavePose'
 import { faceNow, gladShows, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { GAZE, LATE } from '@/game/world/shopState'
 import { GUEST_SAYING, guestVoice, mouthAt } from '@/game/world/speechPace'
@@ -2523,7 +2524,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     eatLean.current += (((eating || chopMove || dashNow || workNow) && !walking ? leanWant.current : 0) - eatLean.current) * follow(dt, chopMove ? 9 : 4)
     // (item 1134: and a little bow of thanks, when asked (a takeaway's bag in hand): down, a beat, up)
     const thanks = thanksLean(bow?.() ?? 0)
-    b.rotation.x = walk * 0.08 + eatLean.current + phoneLean.current + thanks + (stoop?.() ?? 0) + mx.lean - SIP_LEAN * gulpBig * drinks * (0.4 + 0.6 * gulpNow.tip)
+    b.rotation.x = walk * 0.08 + eatLean.current + phoneLean.current + thanks + (stoop?.() ?? 0) + (wetNow?.eave ? eaveStoop(wetNow.eave) : 0) + mx.lean - SIP_LEAN * gulpBig * drinks * (0.4 + 0.6 * gulpNow.tip)
     stance.tilt = b.rotation.x
     // (talking to the one they came with: turned toward them)
     // (item 1526: further round while a word's said between them)
@@ -3129,6 +3130,11 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
           else h.set(side * (BRUSH_FROM.x + (BRUSH_TO.x - BRUSH_FROM.x) * brush), BRUSH_FROM.y + (BRUSH_TO.y - BRUSH_FROM.y) * brush, BRUSH_FROM.z + (BRUSH_TO.z - BRUSH_FROM.z) * brush)
           if (side < 0) lr = -1.3 * cover; else rr = -1.3 * cover
         }
+      }
+      // (item 1974: up on the steps out of the rain: their hands rubbed, one held out into it and shaken dry, their arms round them)
+      if (ga?.eave) {
+        const et = eaveHands(ga.eave, lp, rp, !spec.briefcase)
+        lr += (et.r - lr) * et.rk; rr += (et.l - rr) * et.lk
       }
       // (item 1823: the hood put up or pushed back out of the coat's own beats (the rain come on or stopped as they walk, a takeaway's customer in
       // under the eave or on out): the hands up to its rim and over (or back) with it; not one with a takeaway's bag or a briefcase in it)

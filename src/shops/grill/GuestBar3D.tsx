@@ -18,7 +18,7 @@ import { type Folk, type Going, WALK_MOST, addFolk, crowdFrame, newCrowd, stepAs
 import { rattleSound } from '@/shops/grill/sounds/skewerSound'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { ticketSend } from '@/ui/kit/ticketStore'
-import { crewBehind, crewCall, crewHandOff, crewLent, crewPayGo, crewSoaked, crewThanks, crewToTill, crewWelcome, soakedWord, sayOver as crewSay } from '@/shops/grill/staff/crewTalk'
+import { crewBehind, crewCall, crewHandOff, crewLent, crewPayGo, crewSoaked, crewThanks, crewToTill, crewWelcome, eaveWord, soakedWord, sayOver as crewSay } from '@/shops/grill/staff/crewTalk'
 import { joinAt, leaveAt } from '@/game/staff/aisleCut'
 import { CROSS_S, LOOK_S, nextClean, sweeps, sweepStand, SWEEP_S, WIPE_S as FLOOR_WIPE_S, type FloorPt, type StoolAt, type SweepPart } from '@/game/service/spills'
 import { MOP_S, MOP_STRETCH_S, takesMop, wringAt, WRING_S } from '@/game/service/floorCare'
@@ -230,6 +230,8 @@ import { HALF_STEP, SETS_OFF, STANDS_FREE, setOffPace, stillTurning } from '@/ga
 import { benchToFan, dropGuestFan, fanFrame, fanTurn, guestFanStep, passToFan, type GuestFanRun } from './guestbar/guestFan'
 import { CAT_ASK, benchBusy, catFrame, catWord, guestCat, othersComing } from './guestbar/guestCat'
 import { boardFrame, boardWait, boardWalks } from './guestbar/menuRead'
+import { eaveLead, eaveWait, eaveWalks, type EaveAt } from './guestbar/eaveWait'
+import { EAVE_STEPS } from '@/game/guests/eaveWait'
 import { BoardThoughts } from './guestbar/boardThought'
 import { flowerBuffs } from '@/game/world/shrineFlowers'
 import { murmur } from '@/game/kitchen/fireSound'
@@ -792,7 +794,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (TAKEOUT_OUT_Z, TAKEOUT_OUT_X); the way in by it, how far along that it is and the door)
     const outside = pts.length ? doorAt(counters, DOOR_LANE.x + TAKEOUT_OUT_X, TAKEOUT_OUT_Z) : null
     const via = outside ? [pts[0], outside, ...pts.slice(1)] : pts
-    return { pts, len: pathLength(pts), start, waitD: pts.length ? pts[0].distanceTo(pts[1]) : 0,
+    // (item 1974: and, raining, up on the steps under the eave instead)
+    return { pts, len: pathLength(pts), start, waitD: pts.length ? pts[0].distanceTo(pts[1]) : 0, eave: pts.length ? eaveLead(counters, pts) : null,
       outside, via, outD: outside ? pts[0].distanceTo(outside) : 0, viaWaitD: outside ? pts[0].distanceTo(outside) + outside.distanceTo(pts[1]) : 0 }
   }, [counters, given])
   /** (item 1764's review) how far out from the doorway toward the street a point of the bar's frame is: its z in the doorway's own frame
@@ -2805,6 +2808,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     /** (item 1134) theirs the corner by the till's end (0), or next (1: out before the door till it's free); stepping to their place just
      * now; stood out before the door */
     slot: 0 | 1; moving?: boolean; outside?: boolean; via?: boolean
+    /** (item 1974) theirs out there up on the steps under the eave, it raining; and how they are there, or on their way to them or back */
+    eaves?: boolean; eave?: EaveAt
     /** (item 1403) let in out of turn, straight up to the till for theirs, packed while they waited out there (the corner kept by whoever's in it); and the
      * way they go by to it and back (item 1953: the foot of the small step before the till, for all who've been up at it) */
     cut?: boolean; cutVia?: THREE.Vector3 | null
@@ -2855,6 +2860,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     w.__visitors = visitors; w.__visitorObjs = visitorObjs
     return () => { if (w.__visitors === visitors) delete w.__visitors; if (w.__visitorObjs === visitorObjs) delete w.__visitorObjs }
   }, [])
+  /** (item 1974) a word of one waiting up on the steps out of the rain */
+  const eaveSay = (id: number, what: 'in' | 'dry') => onSay?.('guest', eaveWord(lang, what), id)
   /** (item 1764's review) a takeaway's folding umbrella out of their bag and opening, on by `step` (s): its pose, in their hand from FOLD_AT, its
    * opening heard once (if they're seen); going out, what they came for handed over to their other hand before it (from foldFrom) */
   const foldUp = (v: Visitor, step: number) => {
@@ -10423,6 +10430,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           gear: coat >= 0 ? { umb: -1, pose: newUmbPose(), standAt: null, coat, worn: true, coatPose: null, bundle: 0 } : null })
         changed = true
       }
+      let upThere = 0
       for (const v of visitors.current.values()) {
         v.t += step
         if (v.thanksAt !== undefined && performance.now() >= v.thanksAt) {
@@ -10448,6 +10456,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // past the bed (doorLead.outD), and stand there till it's free, their time held; then on in, the way they were going)
           // (the second in by the place to the side out there (`via`, theirs from the start, so they never jump from one way to another))
           v.via ??= v.slot === 1 && !!doorLead.outside
+          // (item 1974, the owner's 「下雨天的時候，人會在等待時候會在階梯避雨，而非外面」: raining as they come, theirs is up on the steps under the eave; it come on or over
+          // while they wait, over from the one to the other (guestbar/eaveWait))
+          v.eaves ??= v.via && wetNow(RAIN_NOW.k)
+          const lead = v.eaves && doorLead.eave ? doorLead.eave : doorLead
           // (item 1403: or, their bag waiting, let in out of turn: on in straight to the till, square on to it, the corner still the other's)
           if (v.slot === 1 && v.outside && !v.cut && cutIn(v)) {
             v.cut = true
@@ -10459,11 +10471,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           if (v.late && (v.fold ?? 0) < catchHoldS(false)) v.t -= step
           const out = v.slot === 1 && v.via && !v.cut && !firstFree(v)
           if (v.slot === 1 && !out && !v.cut) v.slot = 0
-          if (out && v.t * sp > doorLead.outD) v.t = doorLead.outD / sp
-          v.outside = out && v.t * sp >= doorLead.outD - 1e-6
+          if (out && v.t * sp > lead.outD) v.t = lead.outD / sp
+          v.outside = out && v.t * sp >= lead.outD - 1e-6
           const by = v.cutVia ? [v.cutVia] : []
-          const path = doorLead.len ? [...(v.via ? doorLead.via : doorLead.pts), way.door, ...by, v.wait] : [way.door, ...by, v.wait]
-          const len = pathLength(path), raw = v.t * sp, doorD = v.via ? doorLead.viaWaitD : doorLead.waitD
+          const path = doorLead.len ? [...(v.via ? lead.via : doorLead.pts), way.door, ...by, v.wait] : [way.door, ...by, v.wait]
+          const len = pathLength(path), raw = v.t * sp, doorD = v.via ? lead.viaWaitD : doorLead.waitD
           // (item 1764's review: come up under a folding one, their moment at the door its closing and putting back in their bag (rainGear's
           // umbFoldAwayBeat, FOLD_AWAY_S): fixed before they're there, it's only put up out past the eave)
           const doorS = v.fold !== undefined ? Math.max(DOOR_STEP_IN_S, FOLD_AWAY_S) : DOOR_STEP_IN_S
@@ -10472,16 +10484,17 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           // (item 1462: and whoever's on their way out through it)
           if (doorLead.len && raw >= doorD && raw < doorD + doorS * sp && (staffAtDoor() || doorWaits(false, v.doorWait ?? 0))) { v.t -= step; v.doorWait = (v.doorWait ?? 0) + step }
           const { p, dir } = alongPath(path, d)
-          onWay(visitorObjs.current.get(v.id), path, d, false, doorLead.len ? doorD : undefined, out ? doorLead.outD : undefined)
+          onWay(visitorObjs.current.get(v.id), path, d, false, doorLead.len ? doorD : undefined, out ? lead.outD : undefined)
           v.pos.copy(p).setY(0)
           // (stood out there, turned to the door they're waiting to go in at)
           v.yaw = v.outside ? Math.atan2(doorLead.pts[1].x - v.pos.x, doorLead.pts[1].z - v.pos.z) : Math.atan2(dir.x, dir.z)
           v.fade = Math.min(1, d / 0.6 + v.t / FADE_S)
           // (item 1781: stood out there with a while to wait, over to the menu board at the door to read it and back, or a turn of the head to it)
-          if (v.via) boardWait(v, visitors.current, doorLead, sp, step, visitorObjs.current.get(v.id))
+          if ((v.eaves && out) || v.eave) upThere++
+          if (v.via && !eaveWait(v, doorLead, doorLead.eave, sp, step, visitorObjs.current.get(v.id), counters, bareGear, eaveSay, doorZ)) boardWait(v, visitors.current, doorLead, sp, step, visitorObjs.current.get(v.id))
           // (item 1764's review: their folding one: opened where the rain caught them, held up over them on in, and at the door closed and put
           // away, gone from the hand)
-          if (v.fold !== undefined && v.gear) {
+          if (v.fold !== undefined && v.gear && v.eave?.stage !== 'on') {
             if (doorLead.len && raw >= doorD) {
               const k = (raw - doorD) / sp
               umbFoldAwayBeat(Math.min(k, FOLD_AWAY_S), v.gear.pose)
@@ -10639,10 +10652,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // stopped where they are, a folding one out of their bag and up (a rider's too), then on; one not seen yet has it up at once, unheard.
         // Under the eave they're dry, and a raincoat on is enough)
         if ((v.phase === 'in' || (v.phase === 'out' && v.t >= v.thankS)) && doorLead.len && v.fold === undefined) {
-          const c = rainCatch(doorZ(v.pos), RAIN_NOW.k, !!v.gear && v.gear.coat >= 0 && v.gear.worn, v.fade > UMB_SEEN)
+          const c = rainCatch(doorZ(v.pos), RAIN_NOW.k, !!v.gear && v.gear.coat >= 0 && v.gear.worn, v.fade > UMB_SEEN, v.eave?.stage === 'go')
           if (c) { v.gear ??= bareGear(); v.fold = c === 'stop' ? foldFrom(v.phase === 'out' && v.thankS > 0) : catchHoldS(false); v.foldC = foldOf(v.id); v.foldSaid = c === 'open' ? 1 : 0; v.late = c === 'stop' }
         }
       }
+      // (item 1974: how many are up on the steps out of the rain, or on their way there: a stray cat on them goes under the menu board)
+      EAVE_STEPS.n = upThere
       // (the stand: with someone at the counter, the first bag on it whose customer's waiting turned round for, taken up and brought round, and (its
       // customer called up to where those paying stand) held out at the counter's open end into their hand; nobody there, what's on it given out at once)
       // (item 1409: whose it is with two at the counter, its times and its ways: game/guests/bagGive)
@@ -17085,7 +17100,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     if (!c) visitorCalls.current.set(id, (c = {
       fade: () => visitors.current.get(id)?.fade ?? 0,
       // (item 1781: walking over to the menu board at the door and back, they walk)
-      still: () => { const v = visitors.current.get(id); return !!v && ((v.phase === 'wait' && !v.moving) || v.phase === 'atTill' || (v.phase === 'out' && v.t < v.thankS) || (v.phase === 'in' && !!v.outside && !boardWalks(id))
+      still: () => { const v = visitors.current.get(id); return !!v && ((v.phase === 'wait' && !v.moving) || v.phase === 'atTill' || (v.phase === 'out' && v.t < v.thankS) || (v.phase === 'in' && !!v.outside && !boardWalks(id) && !eaveWalks(v))
         // (item 1764's review: and while a folding one's opened over them out before the shop)
         || ((v.phase === 'in' || v.phase === 'out') && v.fold !== undefined && v.fold < FOLD_S)) },
       // (item 1403: and paying at the till, their hand where the payment has it (bar's PAY_REACH), as those sat in)

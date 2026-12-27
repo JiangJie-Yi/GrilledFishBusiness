@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { useGLTF } from '@react-three/drei'
 import { COAT_COLOURS, UMB_COLOURS, VINYL, type CoatPose, type HoodAt, type UmbPose } from '@/game/guests/rainGear'
 import type { HoodFit } from '@/game/guests/hoodFit'
+import type { EavePose } from './eavePose'
 import { reflectStudio } from '@/scene/render/studio'
 
 export const KASA_URL = import.meta.env.BASE_URL + 'models/kasatate.glb'
@@ -110,7 +111,9 @@ export type GearAt = { umb: number; pose: UmbPose; standAt: THREE.Vector3 | null
   /** (item 1929) out in the rain with nothing over them: how wet they are (0 dry .. 1 wet through, drying in the shop: game/guests/soak); a hand held over
    * their head as they run in (0..1); shaking it off at the door, how far they're turned to and fro (-1..1), and how far down their front their hands
    * are brushing it off (0..1; -1 not) */
-  soak?: number; cover?: number; twist?: number; brush?: number }
+  soak?: number; cover?: number; twist?: number; brush?: number
+  /** (item 1974) up on the steps out of the rain, waiting their turn: what they're at there (scene/people/eavePose); none, not there */
+  eave?: EavePose | null }
 
 /** the shapes, shared (the model's own, never let go); their colours three plain floats a point, as the shop's other pieces have theirs (the
  * glTF's come as four shorts a point: the room's merging of like pieces (WorldBatch) failed on the jar's, again and again) */
