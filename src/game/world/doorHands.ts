@@ -8,7 +8,7 @@
 import { trackAt, type Motion } from '@/game/staff/acting'
 
 /** the doors there are, each one's own few numbers: another door's another line here */
-export type DoorId = 'stair' | 'wcM' | 'wcF' | 'front' | 'dormBath'
+export type DoorId = 'stair' | 'wcM' | 'wcF' | 'front' | 'dormBath' | 'balcony'
 /** In a door's own frame: `along` the wall from the middle of the way through it, `out` of the wall on the side its pull's on (its outside), up from its foot; the figures' measure (a grown-up
  * 1.07 tall). */
 export type DoorSpec = {
@@ -39,6 +39,9 @@ export const DOORS: Record<DoorId, DoorSpec> = {
     stop: { out: 0.43, in: 0.427 }, past: { out: 0.44, in: 0.43 }, room: { out: 0.22, in: 0.14 }, weight: 1, by: ['guest', 'crew', 'owner'] },
   dormBath: { zh: '二樓浴室的門', ja: '二階の浴室の戸', en: 'Bathroom door', way: 0.72, leaf: 0.72, opens: 1, run: 0.7, pull: { up: 0.61, in: 0.08, out: 0.05 }, back: 0.05,
     stop: { out: 0.42, in: 0.36 }, past: { out: 0.42, in: 0.36 }, room: { out: 0.15, in: 0.12 }, weight: 0.9, by: ['owner', 'crew'] },
+  // (item 2015's glass one: its outside's the landing here, its leaf the one on that side of the two, its iron by the post it shuts to; the stair's well close by on their right as they stop before it)
+  balcony: { zh: '陽台的玻璃門', ja: 'ベランダのガラス戸', en: 'Balcony door', way: 0.732, leaf: 0.783, opens: -1, run: 0.732, pull: { up: 0.61, in: 0.052, out: 0.022 }, back: -0.016,
+    stop: { out: 0.42, in: 0.42 }, past: { out: 0.44, in: 0.42 }, room: { out: 0.12, in: 0.18 }, weight: 0.95, by: ['crew'] },
 }
 /** where along the wall its pull is with it shut, and the edge it shuts with */
 export const pullAlong = (d: DoorSpec) => -d.opens * (d.leaf / 2 - d.pull.in)

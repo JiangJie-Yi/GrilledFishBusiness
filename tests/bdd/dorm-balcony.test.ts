@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { sinceTen, washAt, washDay } from '@/game/staff/dormWash'
 import { BALCONY, BODY_R, CUSHIONS, DOORWAY, SPOTS, STAIR_TOP, WASH_ALL, alongLine, clearAt, lengthOfWay, lineAt, spotAt, stepAlong, wayBetween, type Pt, type SpotId } from '@/game/staff/dormPlaces'
-import { armful, askIn, askOut, callAway, doorway, enterHome, leaveHome, newDay, newHome, setAct, stepHome, type Home, type HomeCtx } from '@/game/staff/dormHome'
+import { armful, askIn, askOut, callAway, enterHome, leaveHome, newDay, newHome, setAct, stepHome, throughDoor, type Home, type HomeCtx } from '@/game/staff/dormHome'
 import { AIR, BRING, SOLO_ACTS, weightOf, type HomeNow } from '@/game/staff/dormActs'
 import { POLE, homePose, newPose, type PoseIn } from '@/game/staff/dormPoses'
 
@@ -46,14 +46,9 @@ feature('二樓的陽台與曬衣服（第 2015 項）', () => {
     const ends: Pt[] = [...CUSHIONS, SPOTS.mat, SPOTS.shelf, SPOTS.lie, SPOTS.rack, SPOTS.bin, { x: 1.335, z: -1.12 }]
     const each = (f: (way: Pt[]) => void) => { for (const to of ends) for (const by of landing) { f(wayBetween(STAIR_TOP, to, [by])); f(wayBetween(to, STAIR_TOP, [by])) } }
     then('從樓梯口到房裡每個地方、從每個地方到樓梯口，都離那道牆夠遠', () => { let most = 0; each((w) => { for (const p of w) most = Math.max(most, p.x) }); expect(most).toBeLessThan(DOORWAY.x0 - 0.14) })
-    and('走在那些路上，門都不必開', () => {
-      const ctx = ctxOf(), h = homeOf(1, ctx, ['a']), p = h.who.get('a')!
-      each((w) => { p.way = w; p.len = lengthOfWay(w); for (p.s = 0; p.s < p.len; p.s += 0.1) { const q = stepAlong(w, p.len, p.s, { x: 0, z: 0, yaw: 0 }); p.x = q.x; p.z = q.z; expect(doorway(h)).toBeNull() } })
-    })
-    and('真的要出去、要進來的，人還沒到門就開了', () => {
-      const ctx = ctxOf(), h = homeOf(1, ctx, ['a']), p = h.who.get('a')!
-      for (const [a, b, x0, x1] of [[STAIR_TOP, SPOTS.rail, 1.5, 2], [SPOTS.rail, STAIR_TOP, 1.65, 2.2]] as const) { const w = (p.way = wayBetween(a, b)); p.len = lengthOfWay(w); for (p.s = 0; p.s < p.len; p.s += 0.05) { const q = stepAlong(w, p.len, p.s, { x: 0, z: 0, yaw: 0 }); p.x = q.x; p.z = q.z; if (p.x > x0 && p.x < x1) expect(doorway(h)).toBe('through') } }
-    })
+    // (item 2026: whoever goes through it slides it open: nobody else has anything to do with it)
+    and('走在那些路上，都不用去開那扇門', () => { each((w) => expect(throughDoor(w)).toBe(false)) })
+    and('真的要出去、要進來的，才走到門前去開', () => { expect(throughDoor(wayBetween(STAIR_TOP, SPOTS.rail))).toBe(true); expect(throughDoor(wayBetween(SPOTS.rail, STAIR_TOP))).toBe(true); expect(throughDoor(wayBetween(SPOTS.rail, spotAt('line3')))).toBe(false) })
   })
 
   scenario('沒下雨的一天：有人把洗好的衣服拿到陽台一件一件掛上，下午收進來摺好', ({ given, when, then, and }) => {
@@ -62,7 +57,7 @@ feature('二樓的陽台與曬衣服（第 2015 項）', () => {
       w.bad = new Set<string>(); w.log = []
       for (const { ctx, h } of w.days) {
         const was = new Map<string, { x: number; z: number }>(), log = { full: 0, empty: 0, folded: 0, steps: new Set<number>(), who: new Set<string>() }
-        let out = 0, came = -1e9
+        let out = 0
         run(h, ctx, 300, DRY, () => {
           const n = armful(h), l = h.line, carrying = [...h.who.values()].filter((p) => p.hold === 'bundle' && (p.act === 'air' || p.act === 'bringIn'))
           if (inBasket(h) + h.wash.piled + h.wash.hung + l.out + n !== WASH_ALL) w.bad.add(`數量不對 ${inBasket(h)}+${l.out}+${n}`)
@@ -74,23 +69,19 @@ feature('二樓的陽台與曬衣服（第 2015 項）', () => {
           if (log.full && !log.empty && l.out === 0) log.empty = ctx.minute
           if (h.wash.piled === 5 && !log.folded) log.folded = ctx.minute
           for (const p of carrying) log.who.add(p.id)
-          const door = doorway(h)
           for (const p of h.who.values()) {
             const q = was.get(p.id)
             if (q && Math.hypot(p.x - q.x, p.z - q.z) > 0.09) w.bad.add(`${p.id} 一格走了 ${Math.hypot(p.x - q.x, p.z - q.z).toFixed(2)}`)
             was.set(p.id, { x: p.x, z: p.z })
             if (p.x > 1.7 && clearAt(p.x, p.z) < BODY_R - 0.09) w.bad.add(`碰到 (${p.x.toFixed(2)}, ${p.z.toFixed(2)}) ${clearAt(p.x, p.z).toFixed(2)}`)
-            if (p.x > DOORWAY.x0 - 0.05 && p.x < DOORWAY.x1 + 0.05 && door !== 'through') w.bad.add(`門關著穿過去 ${p.x.toFixed(2)}`)
           }
-          if (door !== 'through') came = ctx.minute
-          else if ([...h.who.values()].some((p) => p.x > DOORWAY.x0 - 0.12 && p.x < DOORWAY.x0) && ctx.minute - came < 0.5) w.bad.add('門才剛要開，人就到了')
         })
         w.log.push(log)
       }
     })
     then('中午以前到十二點半之間九件都掛上了，一次一件', (w) => { for (const l of w.log) { expect(l.full).toBeGreaterThan(11 * 60 + 25); expect(l.full).toBeLessThan(12 * 60 + 45); expect(l.steps.size).toBe(10) } })
     and('三點十五分以前全收進來，接著五件衣服都摺好', (w) => { for (const l of w.log) { expect(l.empty).toBeGreaterThan(14 * 60 + 40); expect(l.empty).toBeLessThan(15 * 60 + 15); expect(l.folded).toBeGreaterThan(l.empty); expect(l.folded).toBeLessThan(16 * 60) } })
-    and('九件一件都不少；不碰牆、不碰欄杆、不瞬移；門先拉開，人才過', (w) => { expect([...w.bad]).toEqual([]) })
+    and('九件一件都不少；不碰牆、不碰欄杆、不瞬移', (w) => { expect([...w.bad]).toEqual([]) })
   }, 60000)
 
   scenario('曬到一半下雨了：有人放下手上的事去收，濕的回到室內晾', ({ given, when, then, and }) => {

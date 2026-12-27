@@ -70,6 +70,7 @@ import { makeHeld } from './dorm/held'
 import { AT_HOME, HOME_CTX, stepAtHome, walkerAt, type HomeJob } from './dorm/homeNow'
 import type { Acting } from '@/game/staff/acting'
 import { bathActing, bathHand, bathLeaf, lowerPull, newBathHand, pinOwner } from './dorm/bathHand'
+import { BALCONY_PULL, atBalcony, newAtBalcony } from './dorm/balconyHand'
 import { Balcony } from './dorm/Balcony'
 import { LooseThings } from './dorm/LooseThings'
 import { OwnerVisit } from './dorm/OwnerVisit'
@@ -604,7 +605,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
   const print = ((quilt?.[0] as THREE.MeshToonMaterial | undefined)?.map) ?? null
   const [pose, setPose] = useState(POSE_REST)
   /** (item 1960) what their figure's told of how they hold themselves, and what's in their hands */
-  const job = useMemo<HomeJob>(() => ({ home: null }), []), hand = useMemo(() => newBathHand(), []), own = useMemo(() => newPose(), []), held = useMemo(() => makeHeld(life, lifeMat), [life, lifeMat])
+  const job = useMemo<HomeJob>(() => ({ home: null }), []), hand = useMemo(() => newBathHand(), []), glass = useMemo(() => newAtBalcony(), []), own = useMemo(() => newPose(), []), held = useMemo(() => makeHeld(life, lifeMat), [life, lifeMat])
   useLayoutEffect(() => {
     if (inner.current) inner.current.userData = job
     AT_HOME.jobs.set(m.id, job)
@@ -612,7 +613,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
   }, [job, m.id])
   /** (item 1960) which of it they're in, for how long (s); the way they're on, its length; as they were when they set off (down on a cushion or the mat, how far); which way they're turned;
    * and how long they've been waited for, the light to go out */
-  const st = useRef({ mode: null as ResMode | null, t: 0, way: [] as Pt[], len: 0, path: [] as THREE.Vector3[], stance: 'stand' as HomePerson['stance'], low: 0, yaw: 0, wait: 0, laidAt: -1 })
+  const st = useRef({ mode: null as ResMode | null, t: 0, way: [] as Pt[], len: 0, path: [] as THREE.Vector3[], stance: 'stand' as HomePerson['stance'], low: 0, yaw: 0, wait: 0, laidAt: -1, most: Infinity })
   const bathWay = useRef<BathWay>({ from: 'seat', walk: 1 }), offTurn = useRef({ from: 0, to: 0 })
   useFrame((_, dt) => {
     // (item 1769: none unless this frame finds them lying asleep (below): not while they're in the bath, getting up, not up here)
@@ -628,7 +629,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
     // (item 1741: whether they could see the owner at the safe (staff/Boss asks rooms/safeWatch): up here and not lying asleep)
     const eye = SAFE_EYES.get(m.id) ?? SAFE_EYES.set(m.id, { sees: false, at: 0 }).get(m.id)!
     eye.at = performance.now(); eye.sees = here && s.mode !== 'bed'
-    const go = (mode: ResMode) => { s.mode = mode; s.t = 0; s.wait = 0 }
+    const go = (mode: ResMode) => { s.mode = mode; s.t = 0; s.wait = 0; s.most = Infinity }
     /** set off for somewhere from wherever they are, on foot from then on */
     const setOff = (to: Pt, mode: ResMode) => {
       const p = H.who.get(m.id), foot = { x: spot.x, z: spot.z + TWO_STAND }
@@ -682,12 +683,16 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
       o.rotation.set(-Math.PI / 2 * e, TWO.sd * TWO_ROLL * two, 0, 'XYZ')
     }
     const ownPose = (which: 'lay' | 'roll', t: number, len: number) => { OWN_IN.pose = which; OWN_IN.t = t; OWN_IN.s = len; job.home = homePose(OWN_IN, own) }
-    /** along the way they're on, `d` metres in; whether there's any left */
-    const walkOn = (d: number) => {
+    /** along the way they're on, `d` metres in; whether they're stepping (item 2026: not stood at the balcony's door, called in from out there: slid open by them first; `waits`: they
+     * can be held there) */
+    const walkOn = (d: number, waits = true) => {
+      const held = waits && d > s.most
+      if (held) { s.t -= (d - s.most) / WALK_MPS; d = s.most }
       stepAlong(s.way, s.len, Math.min(d, s.len), STEP_AT)
       s.yaw += wrapPi(STEP_AT.yaw - s.yaw) * Math.min(1, dt * 9)
       placeAs(o, STEP_AT.x, STEP_AT.z, s.yaw, 'stand', 0, marks.beds, floor)
-      return d < s.len
+      s.most = atBalcony(glass, o, inner.current!, s.way, Math.min(d, s.len), s.len, false, s.yaw, dt)
+      return !held
     }
     /** up off wherever they were first; how long that took of `t`, and whether they're still at it */
     const upFirst = () => { const len = s.stance === 'stand' ? 0 : UP_S[s.stance] * s.low; if (s.t < len) placeAs(o, s.way[0].x, s.way[0].z, s.yaw, s.stance, s.low * (1 - s.t / len), marks.beds, floor); return len }
@@ -702,7 +707,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
         if (s.mode === 'down') {
           const lead = upFirst(), walk = s.len / WALK_MPS
           if (s.t < lead) { doing = 'down'; break }
-          if (s.t < lead + walk) { walkOn((s.t - lead) * WALK_MPS); moving = true; doing = 'down'; break }
+          if (s.t < lead + walk) { moving = walkOn((s.t - lead) * WALK_MPS); doing = 'down'; break }
           c = 1 - (s.t - lead - walk) / CLIMB_S
           if (c <= 0) { go('gone'); shown = false; out?.(m.id); break }
           if (c < 0.55) yukata = false
@@ -729,7 +734,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
         if (s.path.length !== 1) s.path = [new THREE.Vector3()]
         s.path[0].set(s.way[0].x, floor, s.way[0].z)
         if (b.phase === 'rise') placeAs(o, s.way[0].x, s.way[0].z, s.yaw, s.stance, s.low * (1 - b.k), marks.beds, floor)
-        else if (b.phase === 'walk') { walkOn(b.k * s.len); moving = true }
+        else if (b.phase === 'walk') moving = walkOn(b.k * s.len, false)
         else {
           bathPlace(b, s.path, WATER_Y + CHIN_OVER - CREW_CHIN * FIG_SCALE, AT, DIR, -SIDE_ON)
           o.position.copy(AT)
@@ -752,6 +757,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
         // (the light to go out: once they've put by what they had, one after the other)
         if (A.out) { s.wait += dt; if (s.wait > k * 0.9 && ((!p.act && !p.way && !p.hold) || s.wait > PUT_BY_S)) { setOff({ x: spot.x, z: spot.z + TWO_STAND }, 'toBed'); break } }
         placeAs(o, p.x, p.z, p.yaw, p.stance, p.low, marks.beds, floor)
+        p.most = atBalcony(glass, o, inner.current!, p.way, p.s, p.len, p.hold !== null, p.yaw, dt)
         s.yaw = p.yaw
         moving = p.moving
         const at = !p.way && p.low >= 1 && !!p.beats[p.n]?.main
@@ -765,7 +771,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
         let u = s.t - lead
         doing = 'bed'
         if (u < 0) break
-        if (u < walk) { walkOn(u * WALK_MPS); moving = true; break }
+        if (u < walk) { moving = walkOn(u * WALK_MPS); break }
         u -= walk
         const foot = s.way.at(-1)!
         if (u < TO_BED.lay) {
@@ -1775,8 +1781,9 @@ export function DormRoom({ crew = [], others = NO_OTHERS, open = false, fallback
       m.castShadow = src.name !== 'DormLampShade' && src.name !== 'DormNightView' && src.name !== 'TrashCanMesh' && src.name !== 'DormLed' && src.name !== 'DormGlass'
       m.receiveShadow = src.name !== 'DormScreen' && src.name !== 'DormGlass'
     })
-    // (item 2026: the pull of the bathroom's door at the height of a hand)
+    // (item 2026: the pulls of the bathroom's door and the balcony's at the height of a hand)
     lowerPull(r.getObjectByName('DormBathDoor') ?? null)
+    lowerPull(r.getObjectByName('DormBalconyDoor') ?? null, BALCONY_PULL, /DormIron/)
     // (the room's line, in its own metres: the dining room's 0.0016 a metre; none round the glow, the night, the screen)
     // (nor round the bathroom's water, its mirror, its frosted panes (items 427, 456), nor the wastebasket's mesh (item 1163: its rims are))
     inkModel(r, (m) => /DormLampShade|DormNightView|DormScreen|DormLed|DormStbFace|DormTvMark|DormBathWater|DormMirror|DormFrosted|DormBathWindow|DormGlass|TrashCanMesh|LifeLed/.test((m.material as THREE.Material).name), { width: 0.0016, weld: true })

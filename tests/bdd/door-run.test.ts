@@ -2,6 +2,10 @@ import * as THREE from 'three'
 import { beforeEach, expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { DOORS, type DoorId } from '@/game/world/doorHands'
+import { enterHome, newDay, newHome, setAct, stepHome, type HomeCtx } from '@/game/staff/dormHome'
+import { DOORWAY, WASH_ALL } from '@/game/staff/dormPlaces'
+import { washDay } from '@/game/staff/dormWash'
+import { BALCONY_DOOR, atBalcony, newAtBalcony } from '@/shops/grill/rooms/dorm/balconyHand'
 import { DOOR_LOG, LIVE, doorHands, doorOnWay, doorPlace, doorYaw, newPin, runDoor, runFront, slideDoor, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 
 // (item 2026: the doors as the shop runs them (staff/doorRun), figures walked along their own way through each, whatever way the door's turned in the room; what's measured is what's drawn)
@@ -61,13 +65,13 @@ function run(w: World, s: number, h = 1 / 60) {
   }
 }
 const log = () => DOOR_LOG.rows.map((r) => r.what)
-const IDS: DoorId[] = ['stair', 'wcM', 'wcF', 'front']
+const IDS: DoorId[] = ['stair', 'wcM', 'wcF', 'front', 'balcony']
 
 feature('店裡的門真的照手走', () => {
   beforeEach(() => { for (const id of IDS) { LIVE[id].at.length = 0; LIVE[id].root = null } })
   scenario('每一扇門，進去、出來，空手、一隻手有東西、兩手抱著：都是人到了門前、手搭上去，門才動', ({ given, when, then, and }) => {
     const all: { name: string; w: World; m: Man; full: boolean; rows: string[] }[] = []
-    given('四扇拉門，每一種各走一次', () => {
+    given('每一扇拉門，每一種各走一次', () => {
       for (const id of IDS) for (const inward of [true, false]) for (const [name, how] of [['空手', undefined], ['一隻手有東西', { hands: 'one', free: 1 }], ['抱箱', { hands: 'full', load: 0.42 }]] as [string, How | undefined][]) {
         const w = world(id), m = comes(w, inward, 0, how)
         run(w, 10)
@@ -118,5 +122,38 @@ feature('店裡的門真的照手走', () => {
     when('員工走進去', (w) => { w.m = comes(w.w, true, w.w.t); run(w.w, 7) })
     then('他直接走過去，門還開著', (w) => { expect(w.m.d).toBe(w.m.len); expect(LIVE.stair.leaf.k).toBe(1) })
     and('再點一次就關上', (w) => { expect(slideDoor('stair')).toBe(false); run(w.w, 2); expect(LIVE.stair.leaf.k).toBe(0) })
+  })
+  scenario('二樓的人抱著衣服出去陽台曬、曬完進來：都在玻璃門前停下，自己拉開，過去以後自己拉上', ({ given, when, then, and }) => {
+    given('早上有一籃洗好的衣服，一個人去曬', (w) => {
+      const ctx: HomeCtx = { minute: 11 * 60, of: () => ({ nature: 'gentle', worn: false }), bond: () => 60, tvOff: false, table: true, asleep: false, rain: 0 }, h = newHome(8), dry = () => 0
+      newDay(h, 3, ctx.minute, washDay(3, dry), ctx.stays); enterHome(h, 'a', 0, null, ctx); setAct(h, 'a', 'air', null, ctx, false)
+      const v = world('balcony'), l = LIVE.balcony
+      v.root.position.set(BALCONY_DOOR.x, BALCONY_DOOR.floor, BALCONY_DOOR.z); v.root.rotation.y = 0; v.root.scale.setScalar(BALCONY_DOOR.scale)
+      const o = new THREE.Group(), fig = new THREE.Group(); fig.scale.setScalar(BALCONY_DOOR.scale); o.add(fig); v.room.add(o)
+      for (const [name, x] of [['handL', -HANDS.side], ['handR', HANDS.side]] as const) { const g = new THREE.Group(); g.name = name; fig.add(g); g.position.set(x, HANDS.up, 0.05) }
+      v.room.updateMatrixWorld(true)
+      const at = newAtBalcony(), was = new THREE.Vector3(NaN, 0, 0), dt = 1 / 60
+      Object.assign(w, { quick: 0, shutThrough: 0, off: 0, full: 0, stood: 0, turn: 0, h, l })
+      let yaw = NaN
+      for (let t = 0; t < 110; t += dt) {
+        ctx.minute += dt; stepHome(h, dt, ctx)
+        const p = h.who.get('a')!
+        for (const [name, x] of [['handL', -HANDS.side], ['handR', HANDS.side]] as const) fig.getObjectByName(name)!.position.set(x, HANDS.up, 0.05)
+        o.position.set(p.x, BALCONY_DOOR.floor, p.z); o.rotation.y = p.yaw
+        p.most = atBalcony(at, o, fig, p.way, p.s, p.len, p.hold !== null, p.yaw, dt)
+        o.updateMatrixWorld(true); runDoor(l, dt)
+        if (!Number.isNaN(was.x)) w.quick = Math.max(w.quick, o.position.distanceTo(was) / dt)
+        if (!Number.isNaN(yaw)) w.turn = Math.max(w.turn, Math.abs(Math.atan2(Math.sin(o.rotation.y - yaw), Math.cos(o.rotation.y - yaw))) / dt)
+        was.copy(o.position); yaw = o.rotation.y
+        // (in the doorway: the leaf's edge past them)
+        if (o.position.x > DOORWAY.x0 && o.position.x < DOORWAY.x1 && DOORWAY.z1 - l.leaf.k * BALCONY_DOOR.slide > o.position.z - BODY * BALCONY_DOOR.scale) w.shutThrough++
+        if (at.w && at.w.grip > 0.99) { w.off = Math.max(w.off, fig.getObjectByName(at.w.side > 0 ? 'handL' : 'handR')!.getWorldPosition(Q).distanceTo(at.w.at)); w.stood++ }
+        if (at.w?.act?.id === 'shoveDoor') w.full++
+      }
+    })
+    when('全部曬好、回到房裡', (w) => { expect(w.h.line.out).toBe(WASH_ALL); expect(w.h.who.get('a')!.x).toBeLessThan(DOORWAY.x0) })
+    then('門開了兩次、關了兩次，都是他自己做的', () => { expect(log()).toEqual([1, 2].flatMap(() => ['open in hand', 'open let go', 'shut in hand', 'shut let go'])) })
+    and('抱著衣服出去是用肩膀頂，空手進來是手拉，手沒有離開門把', (w) => { expect(w.full).toBeGreaterThan(20); expect(w.stood).toBeGreaterThan(20); expect(w.off).toBeLessThan(0.02) })
+    and('門板讓開了才過，也沒有一格瞬移、一格轉過頭', (w) => { expect(w.shutThrough).toBe(0); expect(w.quick).toBeLessThan(1.8); expect(w.turn).toBeLessThan(30); expect(w.l.leaf.k).toBe(0) })
   })
 })

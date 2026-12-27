@@ -32,6 +32,8 @@ export type HomePerson = {
   /** which stretch they're in, how long they've been in it, once there */
   n: number; t: number
   way: Pt[] | null; len: number; s: number
+  /** (item 2026) no further along it than this yet: at a door they've to open first, or to shut after them (rooms/dorm/balconyHand's) */
+  most?: number
   /** the place they're at or on their way to (nobody else goes to it meanwhile) */
   goal: SpotId | 'scene' | null
   moving: boolean
@@ -190,23 +192,9 @@ export function askOut(h: Home, ctx: HomeCtx): string | null {
   for (const q of h.who.values()) if (q.id !== OWNER_AT_HOME && !q.due && !q.wish && !q.next && (!q.act || askable(q))) { q.wish = 'breeze'; closeUp(q); return q.id }
   return null
 }
-/** whether the balcony's door's to be open for them: somebody in its doorway or nearly at it on their way through (`through`; `others`, those the room moves itself: down to work, to the bath), or out there with
- * it shut or open as it is (`out`) */
-export function doorway(h: Home, others: Iterable<Pt> = []): 'through' | 'out' | null {
-  let out = false
+/** (item 2026: whoever goes through it slides it open: rooms/dorm/balconyHand) whether a way goes through the balcony's door */
+export function throughDoor(way: readonly Pt[]): boolean {
   const mid = (DOORWAY.x0 + DOORWAY.x1) / 2
-  for (const q of h.who.values()) {
-    if (Math.abs(q.x - mid) < IN_DOOR) return 'through'
-    if (q.x > mid) out = true
-    if (q.way && crosses(q.way, mid)) for (let s = 0; s <= DOOR_AHEAD; s += 0.15) { alongWay(q.way, Math.min(q.len, q.s + s), A); if (Math.abs(A.x - mid) < DOOR_NEAR) return 'through' }
-  }
-  for (const o of others) { if (o.x > mid - 0.1 && o.x < mid + 0.6) return 'through'; if (o.x > mid) out = true }
-  return out ? 'out' : null
-}
-/** in the doorway: this near its middle; at it on a way through, and how far ahead along it that's looked for (m) */
-const IN_DOOR = 0.15, DOOR_NEAR = 0.24, DOOR_AHEAD = 0.9
-/** whether a way goes from one side of the doorway to the other */
-function crosses(way: readonly Pt[], mid: number) {
   let by = 0
   for (const p of way) by |= p.x > mid ? 1 : 2
   return by === 3
@@ -640,15 +628,16 @@ function walk(h: Home, p: HomePerson, dt: number) {
   const b = p.beats[p.n], round = !!b?.round
   // (gathering way as they set off, slowing as they come to it; held back behind someone right before them)
   const top = round ? ROUNDS : p.hold === 'vacuum' ? WITH_VACUUM : WALK
-  let v = top * Math.min(1, 0.35 + p.s / 0.25, 0.3 + (p.len - p.s) / 0.22)
+  const to = Math.min(p.len, p.most ?? Infinity), from = p.s
+  let v = top * Math.min(1, 0.35 + p.s / 0.25, 0.3 + (to - p.s) / 0.22)
   for (const q of h.who.values()) {
     if (q === p) continue
     const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz)
     if (q.moving && d < 0.62 && (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / Math.max(1e-6, d) > 0.35 && p.id > q.id) v *= Math.max(0.05, (d - 0.42) / 0.2)
   }
   for (const g of h.guests) { const dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz); if (d < 0.75 && (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / Math.max(1e-6, d) > 0.2) v *= Math.max(0, (d - 0.5) / 0.25) }
-  p.s += v * dt
-  p.moving = v > 0.02
+  p.s = Math.max(p.s, Math.min(p.s + v * dt, p.most ?? Infinity))
+  p.moving = p.s - from > 0.02 * dt
   STEP_TO.yaw = p.yaw
   stepAlong(p.way!, p.len, p.s, STEP_TO)
   // (someone met on the way: each a step to their own left, where there's room for it; `l` how far to their left they'd step for whoever's on their right, `r` to their right)
