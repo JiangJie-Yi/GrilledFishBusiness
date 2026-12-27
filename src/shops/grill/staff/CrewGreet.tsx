@@ -91,7 +91,7 @@ export const CrewGreet = memo(function CrewGreet() {
       const look = (x: string, to: THREE.Vector3, away = false) => {
         const me = at.get(x)!.p
         const tx = away ? me.x * 2 - to.x : to.x, tz = away ? me.z * 2 - to.z : to.z
-        STAFF_GAZE.set(x, { x: tx, z: tz, from: now, until: now + LOOK_S * 1000 })
+        STAFF_GAZE.set(x, { x: tx, z: tz, from: now, until: now + LOOK_S * 1000, crew: true })
       }
       if (how === 'comfort') {
         const sore = sa ? a : b, mate = sore === a ? b : a

@@ -31,6 +31,7 @@ import { onPhone, PHONE } from '@/shops/grill/till/phoneState'
 import { keepsHands, tillReach } from '@/game/staff/tillHands'
 import { jobsOf, lookK, newQuiet, quietStep, tillHour, type LookTo } from '@/game/staff/quietTill'
 import { STAFF_DOZE } from '@/game/staff/doze'
+import { IDLE_NOW } from '@/game/staff/idleActs'
 /** (item 1382) the cashier rocked forward in her chair as she leans out to the change tray, bent low about her middle and not at a standing
  * figure's waist: where she's bent, of her height from her seat (StaffFigure's leanAt: its LEAN_WAIST, 0.55, otherwise), how far she's
  * lifted for her bottom's front tipped down into the seat (the world's measure: StaffFigure tips her about her seat, sat back SAT_TIP), and
@@ -890,7 +891,10 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
               || sat.current < 1 || STAFF_DOZE.has(id) || (!SHOP.open && !SHOP.leaving && !SHOP.closing)
             const otherAct = QUIET_TILL[chair ? 'stool' : 'chair'].q.act
             TILL_NOW.job = atWork; TILL_NOW.calls = TILL_STATE.queue > 0 || !!PHONE.ring; TILL_NOW.guests = SHOP.inRoom + TAKEOUT.orders.length
-            quietStep(qs.q, tick(dt), tillHour(TILL_NOW), jobsOf(qn), Math.random, otherAct === 'rest' ? null : otherAct)
+            // (item 1959: at their phone, or in the middle of a talk (staff/IdleLife), the next small job waits till that's done, and is what they do first after it; begun regardless, the
+            // phone was away again seconds after it was out, all night long)
+            const own = IDLE_NOW.get(id)
+            quietStep(qs.q, tick(dt), tillHour(TILL_NOW), jobsOf(qn), Math.random, otherAct === 'rest' ? null : otherAct, own === 'phone' || own === 'talk')
             // (a look about: turned in their seat to it (StaffFigure's, as far as one sat turns), not over someone else's look at them just now (the
             // welcome as a customer comes in); what they look at eased round from before them to it and back (quietTill's lookK), so the turn
             // starts and stops softly, not at once)

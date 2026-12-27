@@ -86,8 +86,11 @@ export const TV_SPELL = { look: [4, 10], off: [4, 11] } as const
 /** the staff's: idle this long first; theirs a little shorter, the gaps longer (an eye on the room); how far round from the way they stand the
  * whole of them turns to it (radians: the server by the till's gate, the second cook at the board and the manager on the till's stool have it a
  * quarter turn off or less; the server at the side counter's gate and the third cook in his bay have it behind them, and the cashier on the
- * till's chair sees its screen all but edge on, and don't) */
-export const STAFF_TV = { after: 5, look: [4, 9], off: [6, 15], turn: 1.3 } as const
+ * till's chair sees its screen all but edge on, and don't). (Item 1959) On their feet with nothing in their hands, all the way round to it, as the
+ * owner is at his fire (`round`): the server by the till's gate stands facing the room, and never once saw it */
+export const STAFF_TV = { after: 5, look: [4, 9], off: [6, 15], turn: 1.3, round: Math.PI } as const
+/** how far round one of them turns to it: stood free, all the way */
+export const staffTurn = (standing: boolean, free: boolean) => (standing && free ? STAFF_TV.round : STAFF_TV.turn)
 /** those of them who wait out of sight of it: the stock keeper, in the stock room (item 481), its wall between; it's its own set he has */
 export const OUT_OF_SIGHT: ReadonlySet<Role> = new Set<Role>(['stock'])
 /** at it or not, and till when (the shop's clock) */
