@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import * as THREE from 'three'
 import { feature, scenario } from './bdd'
-import { armsLength, AT_THE_DOOR, AT_THE_FIRE, AT_THE_FREEZER, AT_WORK, BY_THE_BAR, CARRYING, easeReach, edgeFor, facing, FETCHING, headDown, JUMP, letGo, LIFTING, LOST, movedBy, newReach, newReachEase, overEdge, OVER_THE_LEDGE, POSED, reachFor, REACHING, SAT, SHORT_ARM, topUnder, UPRIGHT, WORKING, type BodyReach, type Room } from '@/game/staff/shortArm'
+import { armsLength, AT_THE_DOOR, AT_THE_FIRE, AT_THE_HOOK, AT_THE_FREEZER, AT_WORK, BY_THE_BAR, CARRYING, easeReach, edgeFor, facing, FETCHING, headDown, JUMP, letGo, LIFTING, LOST, movedBy, newReach, newReachEase, overEdge, OVER_THE_LEDGE, POSED, reachFor, REACHING, SAT, SHORT_ARM, topUnder, UPRIGHT, WORKING, type BodyReach, type Room } from '@/game/staff/shortArm'
 import { applyReach, holdTaken, newFigureReach, undoReach } from '@/scene/people/bodyReach'
 import { FZ_TAKE } from '@/game/kitchen/freezerTake'
 
@@ -281,6 +281,14 @@ feature('手臂短短的：搆不到就用身體去搆', () => {
     then('手扶得到門', (w) => { for (const [k, r] of Object.entries(w.got)) expect(r.short, k).toBeLessThan(0.05) })
     and('人不往門裡倒，頭離門還有空隙', (w) => { for (const [k, r] of Object.entries(w.got)) { expect(r.q.lz, k).toBe(0); expect(r.q.on + 0.28, k).toBeLessThan(w.who[k].face); expect(r.q.on + 0.42, k).toBeLessThan(w.who[k].face + 0.005) } })
     and('門拉開的時候，人跟著往旁邊跨', (w) => { expect(w.got['大人把門拉開'].q.by).toBeGreaterThan(w.got['大人剛扶上門'].q.by) })
+  })
+
+  scenario<{ hang: P[]; got: ReturnType<typeof after> }>('外套掛上牆上的鉤子：站直踮腳、跳起來，不彎過去撞牆', ({ given, when, then, and }) => {
+    given('兩手把外套舉到牆上的鉤子，比頭還高', (w) => { w.hang = [p(-0.04, 1.08, 0.34), p(0.04, 1.08, 0.34)] })
+    when('照手的位置算身體', (w) => { w.got = after(w.hang[0], w.hang[1], AT_THE_HOOK) })
+    then('掛得到', (w) => { expect(w.got.short).toBeLessThan(0.02) })
+    and('身體站直，臉沒有穿過舉在前面的外套', (w) => { expect(w.got.q.lz).toBe(0); expect(w.got.q.on).toBeLessThan(0.06) })
+    and('夠不到的那一截是跳起來補的', (w) => { expect(w.got.q.up).toBeGreaterThan(0.1) })
   })
 
   scenario('從飲料櫃拿瓶子：瓶子先從架上出來，再到拿它的那隻手裡，不會從櫃子旁邊穿出去', ({ given, when, then, and }) => {
