@@ -330,6 +330,15 @@ export function standFor(d: DoorSpec, within: boolean, does: 'open' | 'shut', al
   const at = (along - hand * right * SHOULDER * (far ? Math.cos(ACROSS) : 1)) * way
   return way * Math.max(-room, Math.min(most, at))
 }
+/** the shadow on the paper of a shut door of someone behind it, the lamp behind them: how far behind it (the figures' measure) it first shows, and is at its darkest; how much bigger than themselves it is as
+ * it first shows */
+export const SHADE = { from: 1.8, full: 0.45, big: 0.4 }
+/** how dark it is (0..1) and how big (1: as they are), them `behind` it (not behind it: nothing of it) */
+export function shadeOf(behind: number, out: { dark: number; big: number }) {
+  const k = behind <= 0.02 ? 0 : soft((SHADE.from - behind) / (SHADE.from - SHADE.full))
+  out.dark = k; out.big = 1 + SHADE.big * (1 - k)
+  return out
+}
 /** their feet eased there, `dt` s on (over STEP_S, about) */
 const STEP_S = 0.11
 export const stepTo = (was: number, want: number, dt: number) => was + (want - was) * (1 - Math.exp(-dt / STEP_S))

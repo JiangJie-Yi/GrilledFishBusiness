@@ -22,6 +22,7 @@ import { LENS_CURSOR } from '@/scene/interact/pointerArt'
 import { skyNow } from './ambient'
 import { canvasTex, WC_H, plankBoard, ROOM_K } from './base'
 import { DOOR_LIFT, DOOR_OUT, useWcDoor } from './wc'
+import { DoorShade } from './doorShade'
 
 /** the staff's door, its width along the wall (the toilets' own: the owner found it too narrow at 0.66) */
 export const STAFF_W = 0.82
@@ -641,6 +642,8 @@ export function StaffDoor() {
         onPointerOver={(ev) => { if (getEdit().on || !inFront(ev)) return; tipOver('員工專用門', says()).onPointerOver(ev) }}
         onPointerOut={(ev) => { tipOver('員工專用門', '').onPointerOut(ev) }}>
         <group position={[-DOOR_OUT, DOOR_LIFT, 0]} scale={[1, 1, -1]}><primitive object={panel} /></group>
+        {/* (item 2026: whoever's coming down to it, their shadow on its washi before it's opened) */}
+        <DoorShade door="stair" wide={0.81} foot={0.778 + DOOR_LIFT} top={1.359 + DOOR_LIFT} out={DOOR_OUT + 0.002} />
         {/* (on the board's face, a little above its middle, just clear of it) */}
         <primitive object={sign} />
       </group>

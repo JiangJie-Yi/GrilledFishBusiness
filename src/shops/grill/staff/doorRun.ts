@@ -53,6 +53,16 @@ export const doorBusy = (id: DoorId) => LIVE[id].at.length > 0
 export const doorKept = (id: DoorId) => LIVE[id].kept
 /** whether someone here has a hand on it, or is opening it just now */
 export const doorTaken = (id: DoorId) => { for (const w of LIVE[id].at) if (w.pass.has || w.pass.step === 'open') return true; return false }
+/** whoever's nearest behind a door (come to it from its inside, or gone in through it), where they stand in the frame of `pane` (on its leaf, facing the room), into `out`; false: no one */
+export function behindDoor(id: DoorId, pane: THREE.Object3D, out: THREE.Vector3): boolean {
+  let near = Infinity
+  for (const w of LIVE[id].at) {
+    pane.worldToLocal(w.who.getWorldPosition(BEHIND))
+    if (-BEHIND.z > 0.02 && -BEHIND.z < near) { near = -BEHIND.z; out.copy(BEHIND) }
+  }
+  return near < Infinity
+}
+const BEHIND = new THREE.Vector3()
 /** whether it's this one's to open and shut: they're at it, or in the way through it */
 export const atDoor = (id: DoorId, o: THREE.Object3D) => { for (const w of LIVE[id].at) if (w.who === o) return true; return false }
 

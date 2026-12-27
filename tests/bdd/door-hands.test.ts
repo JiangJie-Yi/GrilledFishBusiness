@@ -2,7 +2,7 @@ import { feature, scenario } from './bdd'
 import { expect } from 'vitest'
 import { CREW_MOTIONS } from '@/game/staff/crewMotions'
 import type { Motion } from '@/game/staff/acting'
-import { ACROSS, DOORS, GO, OPEN, gripAt, gripsOf, handFor, handOn, leafHeld, leafLet, leafRolls, leafShown, letGo, newDoes, newLeaf, newPass, newSees, othersAt, passStep, pullAlong, standFor, type AtDoor, type DoorId, type DoorSpec, type Leaf, type PassDoes } from '@/game/world/doorHands'
+import { ACROSS, DOORS, GO, OPEN, gripAt, gripsOf, handFor, handOn, leafHeld, leafLet, leafRolls, leafShown, letGo, newDoes, newLeaf, newPass, newSees, othersAt, passStep, pullAlong, shadeOf, standFor, type AtDoor, type DoorId, type DoorSpec, type Leaf, type PassDoes } from '@/game/world/doorHands'
 
 // (item 2026, the owner's 「老闆下來前門就開了，很不合邏輯，請製作開門的動作」: a door on its own, the people at it walking up to it, through it and on, as the shop has them)
 const WALK = 0.95, BODY = 0.24
@@ -190,6 +190,16 @@ feature('每一扇門都要有人用手開', () => {
       for (const id of ['stair', 'wcM', 'wcF'] as DoorId[]) { const d = DOORS[id]; expect(handFor(d, false, 'open')).toBe(Math.sign(pullAlong(d))); expect(handFor(d, true, 'open')).toBe(-Math.sign(pullAlong(d))) }
     })
     and('從裡面關上時，手一直在門口裡，不會伸進門柱', () => { const at = { along: 0, out: 0 }; for (const id of ['stair', 'wcM', 'wcF'] as DoorId[]) for (let k = 0; k <= 1; k += 0.05) { handOn(DOORS[id], true, k, at); expect(Math.abs(at.along), `${id} ${k}`).toBeLessThan(DOORS[id].way / 2 + 0.03) } })
+  })
+  scenario('從樓上下來：門還關著，紙上先看得到人影', ({ given, when, then, and }) => {
+    given('有人從遠處走到門後面', (w) => { w.at = [2.4, 1.9, 1.5, 1.1, 0.8, 0.45] })
+    when('一步一步走近', (w) => { w.seen = w.at.map((x: number) => ({ ...shadeOf(x, { dark: 0, big: 0 }) })) })
+    then('還在樓上時什麼都看不到', (w) => expect(w.seen[0].dark).toBe(0))
+    and('越近越深、越小、越清楚，到門後面最深，跟人一樣大', (w) => {
+      for (let i = 2; i < w.seen.length; i++) { expect(w.seen[i].dark).toBeGreaterThan(w.seen[i - 1].dark); expect(w.seen[i].big).toBeLessThan(w.seen[i - 1].big) }
+      expect(w.seen.at(-1).dark).toBe(1); expect(w.seen.at(-1).big).toBe(1)
+    })
+    and('站在門前面的人、沒有人的時候，沒有影子', () => { expect(shadeOf(-0.4, { dark: 1, big: 0 }).dark).toBe(0); expect(shadeOf(Infinity, { dark: 1, big: 0 }).dark).toBe(0) })
   })
   scenario('每一扇門都是一筆資料：多一扇門多一筆，就有開門的動作', ({ given, then, and }) => {
     given('門的清單', () => {})

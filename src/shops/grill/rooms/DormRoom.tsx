@@ -604,7 +604,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, guest =
   const print = ((quilt?.[0] as THREE.MeshToonMaterial | undefined)?.map) ?? null
   const [pose, setPose] = useState(POSE_REST)
   /** (item 1960) what their figure's told of how they hold themselves, and what's in their hands */
-  const job = useMemo<HomeJob>(() => ({ home: null }), []), hand = useMemo(newBathHand, []), own = useMemo(() => newPose(), []), held = useMemo(() => makeHeld(life, lifeMat), [life, lifeMat])
+  const job = useMemo<HomeJob>(() => ({ home: null }), []), hand = useMemo(() => newBathHand(), []), own = useMemo(() => newPose(), []), held = useMemo(() => makeHeld(life, lifeMat), [life, lifeMat])
   useLayoutEffect(() => {
     if (inner.current) inner.current.userData = job
     AT_HOME.jobs.set(m.id, job)
@@ -1003,7 +1003,7 @@ const OwnerBath = memo(function OwnerBath({ living, marks, wallX }: { living: re
   const [soak, setSoak] = useState(false)
   const st = useRef({ ph: 0, key: '', way: [] as THREE.Vector3[], len: 0, endYaw: Math.PI })
   const after = useRef<AfterNow>({ phase: 'walk', k: 0 })
-  const hand = useMemo(newBathHand, []), does = useRef<Acting | null>(null), acting = useCallback(() => does.current, [])
+  const hand = useMemo(() => newBathHand(), []), does = useRef<Acting | null>(null), acting = useCallback(() => does.current, [])
   // (his ways up here: from the stair's head to the bathroom's door (and back from it, to bed downstairs); up the stair and down it)
   const ways = useMemo(() => {
     const there = [marks.top, BATH_AT.front], len = lengthOf(there)

@@ -1,6 +1,7 @@
 import { doorClick, LOCK_TEX, ToiletLive, WashstandLive, WcBin, WcBrush, WcDryer, WcMarks, WcOtohime, WcPads, WcPaper, WcRemote, WcTowelBox } from '@/shops/grill/rooms/Restroom'
 import { latchSound } from '@/shops/grill/sounds/restroomSound'
 import { doorOpen, useDoorRun } from '@/shops/grill/staff/doorRun'
+import { DoorShade } from './doorShade'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -1345,6 +1346,8 @@ export function ToiletPanel({ who }: { who: 'm' | 'f' }) {
           {/* (item 1096: ROOM_K as high with the room, as wide; made so in blender/wcdoor.py since item 1131: drawn squashed to it, its
               round pull was an oval) */}
           <group scale={[1, 1, pullSide(who)]}><primitive object={panel} /></group>
+          {/* (item 2026: whoever's about to come out, their shadow on its washi) */}
+          <DoorShade door={who === 'm' ? 'wcM' : 'wcF'} wide={0.77} foot={0.778} top={1.359} out={0.002} />
           {/* the lock's little window on its brass plate, over the pull: 使用中 in red while someone's in, 空き in blue */}
           <LockWindow who={who} />
         </group>
