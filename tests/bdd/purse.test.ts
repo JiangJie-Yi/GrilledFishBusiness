@@ -15,10 +15,10 @@ import { platterHolds } from '@/game/service/plateSize'
 import { mixFirst, standardsFirst } from '@/game/kitchen/menuMix'
 import { costOf, DEAR_HAND, dearGood, fairPrice, menuPrice, partCost } from '@/game/money/economy'
 import { GRILL_SEATS } from '@/shops/grill/bar'
-import { treatServed } from '@/shops/grill/guestbar/treatServed'
-import { sayingNow, sayOver } from '@/ui/kit/speechStore'
-import { ageFresh, INEDIBLE } from '@/game/stock/freshness'
-import { AGE_PER_GAME_MIN } from '@/game/stock/freshness'
+import { treatServed, type Whereabouts } from '@/shops/grill/guestbar/treatServed'
+import { sayingNow, sayOver, unsayOver } from '@/ui/kit/speechStore'
+import { AGE_PER_GAME_MIN, ageFresh, INEDIBLE } from '@/game/stock/freshness'
+import { GAZE } from '@/game/world/shopState'
 
 // (item 2024, the owner's 「這邊的品項加入一下，價格也參考下」: the lobster at ¥19,800 and the kinki at ¥14,300: who has one, how often, and what the shop makes of it)
 
@@ -208,8 +208,7 @@ feature('伊勢龍蝦、喜知次是誰點的（第 2024 項）', () => {
       sayOver(702, { key: 1, text: '今天好熱', ms: 9000 })
     })
     when('放下來', async (w) => {
-      const here = new Set([701, 702, 703, 704, 705])
-      treatServed({ dish: 'Kinki', name: '喜知次', guest: 701, seat: 4, at: { x: 0, y: 1, z: 0 }, near: [{ id: 701, seat: 4 }, { id: 702, seat: 3 }, { id: 703, seat: 2 }, { id: 704, seat: 5 }, { id: 705, seat: -1 }], lang: 'zh', here: (id) => here.has(id) })
+      treatServed({ dish: 'Kinki', name: '喜知次', guest: 701, seat: 4, at: { x: 0, y: 1, z: 0 }, near: [{ id: 701, seat: 4 }, { id: 702, seat: 3 }, { id: 703, seat: 2 }, { id: 704, seat: 5 }, { id: 705, seat: -1 }], lang: 'zh', where: () => 'here', whole: () => true })
       for (const ms of [SERVED_SAYS + 50, SEEN_SAYS]) { await vi.advanceTimersByTimeAsync(ms); w.up = [701, 703, 704, 705].flatMap((id) => { const s = sayingNow(id); return s ? [{ id, text: s.text, rare: !!s.rare }] : [] }) }
     })
     then('點的人與另一位各說一句，後者說得出是哪一道', (w) => {
@@ -222,6 +221,30 @@ feature('伊勢龍蝦、喜知次是誰點的（第 2024 項）', () => {
       expect(w.up.every((x: { rare: boolean }) => x.rare)).toBe(true)
       await vi.advanceTimersByTimeAsync(12000)
       expect([sayingNow(701), sayingNow(703)]).toEqual([undefined, undefined])
+      unsayOver(702, 1)
+    })
+    // (seen in the shop, three servings of four: up for a drink, or out of the toilet, as it was set down, and nothing said of it at all)
+    and('端來的時候兩個人都去拿飲料了：先不說，回到位子上才看、才說', async (w) => {
+      w.off = new Set([711, 712])
+      treatServed({ dish: 'IseEbi', name: '伊勢龍蝦', guest: 711, seat: 4, at: { x: 0, y: 1, z: 0 }, near: [{ id: 711, seat: 4 }, { id: 712, seat: 3 }], lang: 'zh', where: (id) => (w.off.has(id) ? 'off' : 'here'), whole: () => true })
+      await vi.advanceTimersByTimeAsync(6000)
+      expect([sayingNow(711), sayingNow(712), GAZE.has(712)]).toEqual([undefined, undefined, false])
+      w.off.clear()
+      await vi.advanceTimersByTimeAsync(300)
+      expect(TREAT_SERVED.zh).toContain(sayingNow(711)?.text)
+      expect([sayingNow(712), GAZE.has(712)]).toEqual([undefined, true])
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(sayingNow(712)?.text).toContain('伊勢龍蝦')
+      await vi.advanceTimersByTimeAsync(12000)
+    })
+    and('已經吃掉一截、或人走了，就不說了', async () => {
+      const how = { eaten: false }, serve = (guest: number, by: number, where: (id: number) => Whereabouts) =>
+        treatServed({ dish: 'IseEbi', name: '伊勢龍蝦', guest, seat: 4, at: { x: 0, y: 1, z: 0 }, near: [{ id: guest, seat: 4 }, { id: by, seat: 3 }], lang: 'zh', where, whole: () => !how.eaten })
+      serve(721, 722, (id) => (id === 721 ? 'gone' : 'off'))
+      await vi.advanceTimersByTimeAsync(3000)
+      how.eaten = true
+      await vi.advanceTimersByTimeAsync(70000)
+      expect([sayingNow(721), sayingNow(722), vi.getTimerCount()]).toEqual([undefined, undefined, 0])
       vi.unstubAllGlobals()
       vi.useRealTimers()
     })
