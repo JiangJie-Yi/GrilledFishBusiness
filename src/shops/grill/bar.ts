@@ -2604,7 +2604,7 @@ export const wayInOf = (cs: Counter[]) => doorOf(cs).addScaledVector(cs[0].lay, 
 // (item 1976: `street` 3.15 (2.15 before): the ground before the shop runs a road's width further out (game/world/yard's DEEPER); they come in
 // from past its edge as they did, over the road and the strip of earth to the steps)
 // (item 2026: `nod`, where the staff stop before it to slide it open on their way home (its line less game/world/doorHands' stop); `gone`, where they come into sight and go out of it)
-export const DOOR_LANE = { x: 0.149, in: 0.3, line: 0.407, wait: 0.81, far: 0.95, street: 3.15, nod: -0.02, gone: 1.95 }
+export const DOOR_LANE = { x: 0.149, in: 0.3, line: 0.407, wait: 0.81, far: 0.95, street: 3.15, nod: 0.022, gone: 1.95 }
 /** a point in the doorway's own frame (x along the front, z out to the street, as DOOR_LANE's) in the bar's frame: at doorOf, turned as the
  * look-door group is (its z the first counter's along, ALONG) */
 export function doorAt(cs: Counter[], x: number, z: number, y = 0) {
