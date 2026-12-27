@@ -1558,3 +1558,4 @@
 - 12-28 第 1998 項 燈的光暈（合併 `45de109c4`）：`game/world/lensLook.ts`、`scene/effects/lightFlare.tsx`、`decor/lampFlares.tsx`；招牌紅燈籠的光以前透到牌子背面，一併修掉。
 - 12-28 第 2028 項第一步 跟二廚打字（合併 `45de109c4`）：`research.ts` 的 `freshIdeas` 用菜名判斷是不是同一道，`chef.ts` 的 `untriedIdeas`、`onMenu`，`chefTalk.ts` 的 `made` 加「菜單上已經有了」，`Notebook.tsx` 送出後立刻有三個點、捲到最新一句（以前超過 40 句就不捲了）。
 - 12-28 第 2029 項的間距（合併 `45de109c4`）：人事頁那排頭像改成八欄的格線（`Office.tsx` 的 `STRIP` 排順序、`menu-board.css` 的 `.ofc-roster`），職位名稱下面一條線、跟它的位子一樣長；空缺的圈跟頭像一樣大、字放在圈裡。
+- 12-28 第 2033 項（合併 `a42dc955b`）：庫存卡缺貨時只有圖片純灰階（`src/styles/chiller.css`：濾鏡從整張卡移到 `.food-art`、`.food-art-band`、`.drink-icon`），字與按鈕照原本的顏色。第 2029 項記的頭像間距更正為 20.5 px。
