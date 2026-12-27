@@ -87,8 +87,14 @@ import { THUNDER_JOLT } from '@/scene/effects/lightning'
 // (item 1244, the owner's 「老闆跟員工下班時候也會利用時間去洗澡」: and out of the bath upstairs, a yukata (blender/boss.py's CREW=yukata, a
 // man's indigo with pale pinstripes and a narrow obi; yukataF, a woman's with white 麻の葉 and a wide coral obi): loaded with the room
 // upstairs, not with the shop)
-type Variant = CrewVariant | 'yukata' | 'yukataF'
+// (item 1977: and none of the staff, the man who brings what's ordered: work clothes and a cap painted a pale grey, to be coloured as his firm's (blender/boss.py's CREW=courier))
+type Variant = CrewVariant | 'yukata' | 'yukataF' | 'courier'
 const url = (v: Variant) => import.meta.env.BASE_URL + `models/crew${v[0].toUpperCase()}${v.slice(1)}.glb`
+/** (item 1977) the deliveries' man's model, and the parts of it that are his firm's colour */
+export const COURIER_URL = url('courier')
+const FIRMS_CLOTH = /^Boss(Body|Arm[LR]|Tenugui|TenuguiBand|CapPeak)$/
+/** (item 1977) one of the suppliers' drivers (guestbar/delivery moves him): his firm's colour, what's said over him as the pointer's on him, and what a click on him does */
+export type Courier = { cloth: string; tag: () => string; hint: () => string; onHit: () => void }
 const VARIANTS: CrewVariant[] = ['chef', 'chefF', 'server', 'serverF', 'stock', 'stockF', 'manager', 'managerF']
 /** the yukatas' models (a man's, a woman's), for the room upstairs to load with itself */
 export const YUKATA_URLS = [url('yukata'), url('yukataF')] as const
@@ -489,7 +495,7 @@ type Part = (typeof BONES)[number]
 /** where in a part's mesh the skin or the hair is (its vertices from `start`, `count` of them), coloured for each person; `head`: the head's
  * (its skin, face and nose shaded as they're worn out, item 1087) */
 // (item 1951: and their phone's case, one of a dozen)
-type Tint = { start: number; count: number; tint: 'skin' | 'hair' | 'nose' | 'case'; head?: boolean }
+type Tint = { start: number; count: number; tint: 'skin' | 'hair' | 'nose' | 'case' | 'cloth'; head?: boolean }
 const made = new Map<string, Built>()
 /** (item 1829) what the third cook makes at the board before the fryer (boardFood), a part each of his own mesh: his variant's figure with them put to it, one more in `made` */
 const ON_BOARD = '|board', boardPart = (i: number) => `board${i}`
@@ -588,7 +594,7 @@ function heldPieces(): { geo: THREE.BufferGeometry; part: Part; inked?: boolean 
 // (a yukata built once for each face it's worn with (their job's: `look`), nothing in its hands)
 function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVariant = v as CrewVariant): Built {
   // (item 1842: a cook's tray too, the third cook lending the floor a hand: what he carried out, and what he cleared, was drawn on nothing before his hands)
-  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'chef' || v === 'chefF' ? ['fan', 'knife', 'tray', 'sticks'] : v === 'stock' || v === 'stockF' ? ['clip', 'roll', 'tissue'] : ['tray']
+  const holds: Part[] = v === 'yukata' || v === 'yukataF' ? [] : v === 'courier' ? ['clip'] : v === 'chef' || v === 'chefF' ? ['fan', 'knife', 'tray', 'sticks'] : v === 'stock' || v === 'stockF' ? ['clip', 'roll', 'tissue'] : ['tray']
   const s = scene.clone(true)
   // (a cook's uchiwa the shop's own (item 511): the fan from its holder by the seasonings (scene/uchiwa), its size there, for the little
   // round of plain paper on a stick boss.py made: that one out of their one mesh, the shop's put on the fan's node once it's made (below);
@@ -602,7 +608,7 @@ function build(scene: THREE.Group, v: Variant, fan: THREE.Object3D, look: CrewVa
     if (!m.isMesh || Array.isArray(m.material)) return
     const n = (m.material as THREE.Material).name
     m.userData.flat = /White|Dark/.test(n)
-    m.userData.tint = /CrewSkin|CrewFace/.test(n) ? 'skin' : /CrewHair/.test(n) ? 'hair' : /CrewNose/.test(n) ? 'nose' : undefined
+    m.userData.tint = /CrewSkin|CrewFace/.test(n) ? 'skin' : /CrewHair/.test(n) ? 'hair' : /CrewNose/.test(n) ? 'nose' : v === 'courier' && FIRMS_CLOTH.test(m.name) ? 'cloth' : undefined
     if (m.userData.tint === 'hair') hairSheen(m)
     // (the face's sheet of expressions and the glasses' frames painted, for the atlas to take in)
     // (the face is the head's own front: its sheet over each person's skin (their tint), where nothing's drawn the skin)
@@ -839,7 +845,9 @@ const OFF_HINT: Record<DormDoing | 'off', readonly [string, string, string]> = {
   soak: ['下班了・泡澡中', '退勤後・湯船につかっている', 'Off duty · Soaking in the bath'],
   off: ['下班了', '退勤後', 'Off duty'],
 }
-function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, asleep = false, upstairs = null, yukata = false, acting, board = false, swaps = false }: { id: string; role: Role; look: StaffLook; moving?: boolean
+function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, face: faceAsked, playing = false, offDuty = false, tray = false, asleep = false, upstairs = null, yukata = false, acting, board = false, swaps = false, courier }: { id: string; role: Role; look: StaffLook; moving?: boolean
+  /** (item 1977) none of the shop's: a supplier's driver, in his firm's colour. Nothing of the staff's comes over him (their moods, their naps, their phone): whoever moves him says what he's at */
+  courier?: Courier
   /** (item 1828) the acting over their pose, frame by frame, in place of their job's (the motion editor's, on its stage) */
   acting?: () => Acting | null
   /** (item 1829) the third cook's out from his place: what he cuts at the board before the fryer is of his own mesh (boardFood; where: their parent's `board`) */
@@ -875,8 +883,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
   // (sat at all: the till's chair (true) or a counter that far up (a number))
   const sat = seated === true || typeof seated === 'number'
   const cook = role === 'chef' || role === 'sous'
-  const work = variantOf(role, who.female)
-  const v: Variant = yukata ? (who.female ? 'yukataF' : 'yukata') : work
+  const isCourier = !!courier, courierCloth = courier?.cloth
+  const work = isCourier ? 'server' : variantOf(role, who.female)
+  const v: Variant = isCourier ? 'courier' : yukata ? (who.female ? 'yukataF' : 'yukata') : work
   const builtAs = yukata ? `${v}:${work}` : v
   const gltf = useGLTF(url(v)) as unknown as { scene: THREE.Group }
   const fan = useGLTF(UCHIWA_URL) as unknown as { scene: THREE.Group }
@@ -918,6 +927,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const nose = skin.clone().multiply(new THREE.Color('#ffd2c4'))
     // (item 1951: their phone's case)
     const shell = new THREE.Color(PHONE_CASES[(h >> 4) % PHONE_CASES.length])
+    // (item 1977: a driver's clothes, his firm's colour over the pale cloth they're painted)
+    const cloth = courierCloth ? new THREE.Color(courierCloth) : null
     // (their face their own too: its UVs, slid from one expression to the next (scene/faceSheet))
     faceTint.current = []
     wash.current = newWash()
@@ -927,7 +938,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       for (const t of tints) {
         // (their hair's by how much of its light is there: hairSheen's share, what the shape's own colours are)
         if (t.tint === 'hair') for (let i = t.start; i < t.start + t.count; i++) { lock.lerpColors(hair, light, col.getX(i)); col.setXYZ(i, lock.r, lock.g, lock.b) }
-        const c = t.tint === 'skin' ? skin : t.tint === 'nose' ? nose : t.tint === 'case' ? shell : null
+        const c = t.tint === 'skin' ? skin : t.tint === 'nose' ? nose : t.tint === 'case' ? shell : t.tint === 'cloth' ? cloth : null
         if (c) for (let i = t.start; i < t.start + t.count; i++) col.setXYZ(i, c.r, c.g, c.b)
       }
       // (the head's skin and nose kept with their colours, to shade as they're worn out (item 1087): all of it, the face patch being the
@@ -940,7 +951,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       for (const t of head) faceTint.current.push({ col, start: t.start, count: t.count, base: t.tint === 'nose' ? nose : skin, h: heightsOn(pos, t.start, t.count, lo, hi), lit: litFrom(pos, t.start, t.count, lo, hi) })
       return true
     })
-  }, [fig, own.skin, own.hair, h])
+  }, [fig, own.skin, own.hair, h, courierCloth])
   // (their name tag's words (App keeps who's who); their role alone before it's known)
   const nameTag = useMemo(() => () => SPEAKERS.get(id) ?? ROLE_TAG[role], [id, role])
   /** (what a click on them does, in the page's language (item 348); one of the hired off duty (out of the door, up the stair, or not on
@@ -977,12 +988,12 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
    * shoulder from the door out and back (scene/people/heldUmbrella, by where he is and the rain), on his waist (it goes over with him as he
    * stoops), the waist's own place in his figure as it rests; his hands to see whether one's up over his head; faded with him (his walk home along the front at closing) */
   const brolly = useMemo<Carrier | null>(() => {
-    if (role !== 'stock') return null
+    if (role !== 'stock' || isCourier) return null
     const hands = [fig.handL, fig.handR] as const, at = fig.waist?.position
     // (his fade: on the group round his outer one (fig.root's in that, drawn as its child))
     return { on: () => fig.waist, base: [at?.x ?? 0, at?.y ?? 0, at?.z ?? 0], hands: () => hands,
       fade: () => (fig.root.parent?.parent?.userData as { fade?: number } | undefined)?.fade ?? 1 }
-  }, [role, fig])
+  }, [role, fig, isCourier])
   /** (item 1555) how much of squeezing past they can take now, eased: turned and the hands in, leant, drawn in */
   const passGate = useRef(new Float32Array(4))
   const last = useRef<THREE.Vector3 | null>(null)
@@ -1134,7 +1145,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     if (tall.current && o.visible && (tread || !id.startsWith('viewer-')) && !job0?.onStair) footDust(steps.current, at, walk, tall.current, dt, 'staff', Math.floor(stepPh.current / Math.PI), job0?.fade ?? 1, tread?.dust)
     // (how they feel (item 381): not the character viewer's turntable, nor while they come and go through the door (faded))
     const nowMs = performance.now()
-    const viewer = id.startsWith('viewer-')
+    // (item 1977: nor a supplier's driver, none of the staff)
+    const viewer = isCourier || id.startsWith('viewer-')
     // (item 1612: the room's camera, for the Zz to rise in its picture's plane (crewEmote); not the character viewer's own)
     if (!viewer) EMOTE_VIEW.cam = st.camera
     // (item 1551: the figure seen, not the copy kept hidden at its stand meanwhile: only it nods off, only it is where the others see it)
@@ -1369,6 +1381,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       walking?: boolean
       /** (item 854) the stock keeper's hands down at his sides, holding nothing, not held out before him */
       handsDown?: boolean
+      /** (item 1977) a supplier's driver's delivery note on its board in his hands, to be signed */
+      note?: boolean
       /** (item 676) the hand on that side up against something as they go by it: drawn in to their side (0 .. 1) */
       tuckL?: number; tuckR?: number
       /** (items 1828, 1829) the motion they're in, if their job has one for it (game/staff/crewActs' Said): how far on, how big, how free their hands are
@@ -1512,7 +1526,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // till's keys, their hands stay at it; bent to the floor, on the stair, only the head. How they're drawn alone: their work goes on)
     // (a cook who helps out on the floor has a figure there too, one of the two hidden: that one at whatever the one that's seen is at (moodPose's `as`))
     const A = (actor.current ??= newActor(seed, viewer ? null : id))
-    if (viewer) { CUE.mood = faceAsked && !acting ? ACT_OF_FACE[faceAsked] ?? null : null; CUE.size = sizeOfFace(faceAsked); if (!faceOnly) { pressed(A, faceAsked ?? null, now / 1000); ON_STAND.c = crewFaceSheet(...CREW_LOOK[work]).image as HTMLCanvasElement } }
+    if (isCourier) CUE.mood = null
+    else if (viewer) { CUE.mood = faceAsked && !acting ? ACT_OF_FACE[faceAsked] ?? null : null; CUE.size = sizeOfFace(faceAsked); if (!faceOnly) { pressed(A, faceAsked ?? null, now / 1000); ON_STAND.c = crewFaceSheet(...CREW_LOOK[work]).image as HTMLCanvasElement } }
     else if (asked || !inRoom || asleep || nap === 'doze') CUE.mood = null
     else {
       const told = SCOLD_NOW.size ? SCOLD_NOW.get(id) : undefined
@@ -1706,7 +1721,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     // motion for what they're at (crewActing). Here, before a place in the world is taken into their own frame for a hand: laid on after, it took the
     // hands off what they're at. Nodded about where their work's lean bends them; their round foot kept out of the floor as they go over)
     // (where the rest of them stays as it is under their hands: sat, down at the floor, something long carried upright: what they have there's drawn from where they stand)
-    const rooted = satK > 0 || stooped || down > 0.02 || !!job0?.onStair || !!job?.stretch || !!job?.broom || !!job?.mop, dead = (viewer && !(tread && walk > 0.02)) || faceOnly || asleep || nap !== 'awake' || slack
+    const rooted = satK > 0 || stooped || down > 0.02 || !!job0?.onStair || !!job?.stretch || !!job?.broom || !!job?.mop, dead = (viewer && !isCourier && !(tread && walk > 0.02)) || faceOnly || asleep || nap !== 'awake' || slack
     N.said = job?.act ?? null
     N.off = dead || offDuty || (rooted && satK < 1); N.rooted = rooted; N.sat = satK >= 1
     N.walk = walk; N.step = ph / (Math.PI * 2)
@@ -2216,7 +2231,8 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     }
     // (the stock keeper's clipboard, held up while they stand; item 1820: not with something else in their hands, or their hands at it: stood still at
     // the water bottles' rack, it came out before him, in the bottle he'd just taken in his arms)
-    fig.clip?.scale.setScalar(role === 'stock' && !offDuty && !going && !slack && !reach && !job?.carry ? 1 : 0)
+    // (item 1977: a driver's, his delivery note, only as he has it signed)
+    fig.clip?.scale.setScalar(role === 'stock' && !offDuty && !going && !slack && !reach && !job?.carry && (!isCourier || !!job?.note) ? 1 : 0)
     // (item 1951: tucked under his arm while he's at his phone)
     if (fig.clip && (cell.tuck > 0 || fig.clip.userData.under)) {
       const k = smooth01(cell.tuck)
@@ -2314,11 +2330,18 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     clicked.current = true
     window.dispatchEvent(new CustomEvent('jgs-staff', { detail: { id, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY } }))
   }, [id, asleep])
+  const askCourier = courier?.onHit
+  const onCourier = useCallback((e: ThreeEvent<PointerEvent>) => {
+    if ((e.nativeEvent as PointerEvent).button !== 0) return
+    e.stopPropagation()
+    askCourier?.()
+  }, [askCourier])
   return (
-    <group ref={outer} userData={{ staffRole: role, staffId: id }}>
+    <group ref={outer} userData={isCourier ? { staffId: id } : { staffRole: role, staffId: id }}>
       {/* (named as the pointer's over them: their role and name; never to be dragged, they keep to their work. Not in the viewer) */}
       {/* (and clicked: the owner's ways with them, praise or a push (App's popover, item 348)) */}
-      {!id.startsWith('viewer-') && <FigureHit title={nameTag} hint={staffHint} onPointerDown={onHit} cursor={hitCursor} own />}
+      {courier ? <FigureHit title={courier.tag} hint={courier.hint} onPointerDown={onCourier} own />
+        : !id.startsWith('viewer-') && <FigureHit title={nameTag} hint={staffHint} onPointerDown={onHit} cursor={hitCursor} own />}
       {/* (a server's tray with a cup of tea on it, the stock keeper's clipboard: parts of the one mesh, shown as they're held) */}
       <primitive object={fig.root} />
       {brolly && <Suspense fallback={null}><HeldUmbrella carry={brolly} /></Suspense>}
@@ -2327,6 +2350,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
 }
 
 for (const v of VARIANTS) useGLTF.preload(url(v))
+useGLTF.preload(COURIER_URL)
 useGLTF.preload(CLEAN_URL)
 
 /**
@@ -2343,8 +2367,10 @@ export const StaffWarm = memo(function StaffWarm() {
     useGLTF(url('manager')), useGLTF(url('managerF'))] as unknown as { scene: THREE.Group }[]
   if (import.meta.env.DEV && VARIANTS.join() !== 'chef,chefF,server,serverF,stock,stockF,manager,managerF') console.error('[StaffWarm] VARIANTS changed: write its calls out again')
   const fan = useGLTF(UCHIWA_URL) as unknown as { scene: THREE.Group }
-  const roots = useMemo(() => VARIANTS.map((v, i) => {
-    if (!made.has(v)) made.set(v, build(gltfs[i].scene, v, fan.scene))
+  // (item 1977: and the deliveries' man's, who comes as the shop's open or before it)
+  const driver = useGLTF(COURIER_URL) as unknown as { scene: THREE.Group }
+  const roots = useMemo(() => [...VARIANTS, 'courier' as const].map((v, i) => {
+    if (!made.has(v)) made.set(v, v === 'courier' ? build(driver.scene, v, fan.scene, 'server') : build(gltfs[i].scene, v, fan.scene))
     const r = cloneFigure(made.get(v)!.root) as THREE.Group
     warmLater(r)
     // (drawn into the shadows' picture too, wherever the shadows' camera looks (item 589: under the floor, out of its view, it never was,
