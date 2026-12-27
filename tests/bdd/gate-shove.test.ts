@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { DRAW, NEARING, SHOVE, armFor, comesUp, drawsOpen, easesOff, goesOpen, newDrawing, newNearing, newShoving, shoved, shovedAt, shoves, type ShovedBy } from '@/game/staff/gateShove'
-import { GATE_LEAF, GATE_SWING, inLeafWay, leafPoint, toLeaf } from '@/game/staff/gateSwing'
+import { GATE_LEAF, GATE_SWING, inLeafWay, leafPoint } from '@/game/staff/gateSwing'
 import { CREW_MOTIONS } from '@/game/staff/crewMotions'
 import type { Motion } from '@/game/staff/acting'
 import { newShove, shouldersAt } from './gateArms'
@@ -110,10 +110,10 @@ feature('吧台的擺動門：碰到了才開（第 2026 項）', () => {
     then('先上前一步，手抓住了門才開始動', (w) => { const f = w.rows.find((r: { drawn: number }) => r.drawn >= 0); expect(f.hand).toBeGreaterThan(0.99); expect(f.drawn).toBeLessThan(0.02); expect(f.short).toBeCloseTo(DRAW.near, 1) })
     and('門先慢後快，跟著他往後退', (w) => { const r = w.rows.filter((x: { drawn: number }) => x.drawn >= 0); expect(r[7].drawn - r[0].drawn).toBeLessThan(r.at(-1).drawn - r.at(-8).drawn); expect(r.at(-1).short).toBeGreaterThan(DRAW.back - 0.03) })
     and('門板掃過來的時候一直沒有碰到他，放手以後也沒有', (w) => {
-      for (const { short, ang } of w.rows) for (let u = 0; u <= LEAF; u += LEAF / 24) { const [a, c] = leafPoint(u, 0, ang, 1); expect(Math.hypot(a - LEAF / 2, Math.abs(c) - toLeaf(short, -1)), `${ang.toFixed(2)} ${u.toFixed(2)}`).toBeGreaterThan(HALF - 0.01) }
+      for (const { short, ang } of w.rows) for (let u = 0; u <= LEAF; u += LEAF / 24) { const [a, c] = leafPoint(u, 0, ang, 1); expect(Math.hypot(a - LEAF / 2, Math.abs(c) - short), `${ang.toFixed(2)} ${u.toFixed(2)}`).toBeGreaterThan(HALF - 0.01) }
     })
     and('手離肩膀一直是一條短手臂，沒有拉長', (w) => {
-      for (const { short, drawn, ang } of w.rows) if (drawn >= 0) { const [a, c] = leafPoint(LEAF - SHOVE.tip, 0, ang, 1); expect(armTo(Math.abs(a - LEAF / 2), GATE_LEAF.top + 0.01, toLeaf(short, -1) - Math.abs(c)), drawn.toFixed(2)).toBeLessThan(ARM + 0.006) }
+      for (const { short, drawn, ang } of w.rows) if (drawn >= 0) { const [a, c] = leafPoint(LEAF - SHOVE.tip, 0, ang, 1); expect(armTo(Math.abs(a - LEAF / 2), GATE_LEAF.top + 0.01, short - Math.abs(c)), drawn.toFixed(2)).toBeLessThan(ARM + 0.006) }
     })
     and('一秒以內門就全開，讓他進去', (w) => expect(w.rows.find((r: { ang: number }) => r.ang > (Math.PI / 2) * GATE_SWING.open)?.t).toBeLessThan(1))
     and('放手以後站的地方，門板全開也掃不到', () => expect(inLeafWay(LEAF / 2, GATE_SWING.stand, 1.2, LEAF)).toBe(false))

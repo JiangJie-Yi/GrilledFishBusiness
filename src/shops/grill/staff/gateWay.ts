@@ -15,7 +15,7 @@ export type ByLine = { off: number; along: number; turn: number }
 /** how far off their way one's stood by it, or still is after (its line's own frame and measure) */
 export type OffWay = { x: number; z: number }
 const AT: AtGate = { ease: 0, hold: false, short: 0, aside: 1 }, DRAWN = newDrawing(), BY: ByLine = { off: 0, along: 0, turn: 0 }
-/** how near GATE_SWING.stand short of its line counts as there to stand (the bar's units); one found open's kept so from this near it; how long (ms) one's word of being at it holds; how quick they're back
+/** how near GATE_SWING.stand short of its leaf counts as there to stand (the bar's units); one found open's kept so from this near it; how long (ms) one's word of being at it holds; how quick they're back
  * on their way off a step of theirs (the bar's units a second) */
 const STOOD = 0.04, KEPT = 0.95, SAID = 250, BACK_V = 1.4
 
@@ -33,19 +33,19 @@ export function byLine(p: { x: number; z: number }, yaw: number, L: GateLine, pe
 export function atGate(gi: number, who: THREE.Object3D | null | undefined, to: number, side: number, dt: number, by?: Readonly<ByLine>): AtGate {
   AT.ease = 0; AT.hold = false; AT.short = by?.off ?? to; AT.aside = 1
   if (!who) return AT
-  const now = performance.now(), c = GATE_SHOVE.comes[gi], dr = GATE_SHOVE.draws[gi]
+  const now = performance.now(), c = GATE_SHOVE.comes[gi], dr = GATE_SHOVE.draws[gi], hung = GATE_SHOVE.hung[gi], stand = GATE_SWING.stand + hung
   if (to <= -0.3) { if (c.who === who) { c.who = null; c.at = -1e9 } }
   else if (c.who === who || now - c.at > SAID || to < c.to) { c.who = who; c.to = to; c.side = side; c.at = now }
-  if (side >= 0 || BAR_GATES[gi]?.out === undefined) AT.ease = easesOff(toLeaf(to, side), GATE_SHOVE.k[gi])
+  if (side >= 0 || BAR_GATES[gi]?.out === undefined) AT.ease = easesOff(toLeaf(to, side, hung), GATE_SHOVE.k[gi])
   // (item 1508: coming in from the floor through a gate that swings out only (the one by the drinks' fridges): they stand off its swing till it's out of their way; item 2026: drawn open toward them by their
   // own hand, a step up to it for that and back again with it; one found open's kept so by them)
   else if (to > 0) {
-    const open = GATE_PULL.out[gi] >= GATE_SWING.open, near = !open && to <= GATE_SWING.stand + STOOD, theirs = dr.who === who && now - dr.at < SAID
+    const open = GATE_PULL.out[gi] >= GATE_SWING.open, near = !open && to <= stand + STOOD, theirs = dr.who === who && now - dr.at < SAID
     if (theirs || (near && GATE_PULL.out[gi] < 0.5 && now - dr.at > SAID)) {
-      if (!theirs) { dr.who = who; dr.t = 0; dr.from = AT.short; dr.over = Math.hypot(AT.short - DRAW.near, by?.along ?? 0) }
+      if (!theirs) { dr.who = who; dr.t = 0; dr.from = AT.short - hung; dr.over = Math.hypot(dr.from - DRAW.near, by?.along ?? 0) }
       // (up to it and turned to it before it's in their hand)
       dr.t += dt * (dr.t < DRAW.on ? readyFor(dr.over, by?.turn ?? 0) : 1); dr.at = now
-      if (dr.t < DRAW.off) { AT.short = drawsOpen(dr.t, dr.from, DRAWN).short; AT.aside = Math.max(0, 1 - dr.t / DRAW.up) } else { AT.short = Math.max(AT.short, GATE_SWING.stand); AT.aside = 0 }
+      if (dr.t < DRAW.off) { AT.short = drawsOpen(dr.t, dr.from, DRAWN).short + hung; AT.aside = Math.max(0, 1 - dr.t / DRAW.up) } else { AT.short = Math.max(AT.short, stand); AT.aside = 0 }
       if (open && dr.t >= DRAW.off) { dr.who = null; dr.at = -1e9 }
     }
     if (GATE_PULL.out[gi] >= 0.5 ? to < KEPT : dr.who === who && dr.t >= DRAW.lets) GATE_PULL.call[gi] = now

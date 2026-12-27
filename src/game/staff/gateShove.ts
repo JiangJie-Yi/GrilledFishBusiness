@@ -139,17 +139,17 @@ export function goesOpen(g: { ang: number; vel: number }, full: number, pushed: 
   g.vel = dt > 0 ? (g.ang - was) / dt : 0
 }
 
-/** one drawing it open toward them from the floor's side (s): up to it by `up`, hold of it from `on` to `lets`; how near its line they step for it, how far they're back by the time they let go; how much
- * of its way it's come by then */
-export const DRAW = { up: 0.24, on: 0.28, lets: 0.62, off: 0.81, near: 0.35, back: 0.73, drawn: 0.53 } as const
+/** one drawing it open toward them from the floor's side (s): up to it by `up`, hold of it from `on` to `lets`; how near where the leaf hangs they step for it, how far they're back from there by the time
+ * they let go; how much of its way it's come by then */
+export const DRAW = { up: 0.24, on: 0.28, lets: 0.62, off: 0.81, near: 0.28, back: 0.66, drawn: 0.53 } as const
 /** (up to it from where they stand no quicker than so (the bar's units a second); and turned to it first: this near square to it (rad), and hardly reaching for it at all turned that much further off) */
 const UP_V = 2.2, SQUARE = 0.35, SIDEWAYS = 0.6
 /** how quick they are to have hold of it, by how far they've to go to where it's drawn from (`over`, the bar's units) and how far off square to it they're turned still (rad): 1, in DRAW.on */
 export const readyFor = (over: number, turn: number) => Math.min(1, (DRAW.up * UP_V) / Math.max(1e-6, over)) * (1 - 0.9 * soft((Math.abs(turn) - SQUARE) / SIDEWAYS))
-/** where they are (`short` of its line), how far out to it their hand is (`hand`), and how much of its way it's drawn (`drawn`: -1, not in their hand) */
+/** where they are (`short` of where it hangs), how far out to it their hand is (`hand`), and how much of its way it's drawn (`drawn`: -1, not in their hand) */
 export type Drawing = { short: number; hand: number; drawn: number }
 export const newDrawing = (): Drawing => ({ short: 0, hand: 0, drawn: -1 })
-/** `t` into it, from where they stood (`from` short of its line), into `out` */
+/** `t` into it, from where they stood (`from` short of where it hangs), into `out` */
 export function drawsOpen(t: number, from: number, out: Drawing) {
   const k = Math.min(1, Math.max(0, (t - DRAW.on) / (DRAW.lets - DRAW.on))), near = Math.min(from, DRAW.near)
   // (back as it comes: clear of its way round all along; and on back to where one stands off it)

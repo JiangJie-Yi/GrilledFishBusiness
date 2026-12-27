@@ -187,7 +187,9 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     // (the owner walked by the player's keys (item 802, the owner's 「當我控制老闆時，過不了閘門」): it swung for the crew alone)
     const par = frame.current?.parent
     const driven = par && BOSS_BED.drivenAt ? par.worldToLocal(DRIVEN_AT.copy(BOSS_BED.drivenAt)) : null
-    const across = (w: THREE.Vector3) => (w.x - middle.x) * lx + (w.z - middle.z) * lz
+    // (off where the leaf hangs, + the kitchen's side: the gate as it's been put, in toward the kitchen past its line. A hand was held out for it a third of a metre short of where it was)
+    const put = positionOf(`gate${idx}`), hung = (GATE_SHOVE.hung[idx] = LEAF_OUT - put[2])
+    const across = (w: THREE.Vector3) => (w.x - middle.x) * lx + (w.z - middle.z) * lz + hung
     const inWidth = (w: THREE.Vector3) => Math.abs((w.x - middle.x) * ax + (w.z - middle.z) * az) < gate.w / 2 + DRIVEN_SIDE
     const g = swing.current
     // (item 1508, one that swings out only: open for one coming in from the floor (staff/gateWay calls for it as it's been drawn open, item 2026, and they stand off its swing till it is); it flew open for
@@ -218,9 +220,9 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     if (par) BAR_INV.copy(par.matrixWorld).invert()
     // (how far from the leaf they are; straight before it, by where they're stood: on their way (a long frame's stride of it) they were counted nearer it than they'd been let come)
     if (now - came.at < CALL_MS && came.who) {
-      who = came.who; to = toLeaf(came.to, came.side); from = came.side
+      who = came.who; to = toLeaf(came.to, came.side, hung); from = came.side
       const w = who.getWorldPosition(GATE_AT).applyMatrix4(BAR_INV)
-      if (Math.abs((w.x - middle.x) * ax + (w.z - middle.z) * az) < gate.w / 2 + DRIVEN_SIDE) to = toLeaf(from * across(w), from)
+      if (Math.abs((w.x - middle.x) * ax + (w.z - middle.z) * az) < gate.w / 2 + DRIVEN_SIDE) to = from * across(w)
     }
     const told = who
     if (par) for (const o of FIGURES.keys()) {
@@ -233,9 +235,9 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
       if (!n) S.seen.set(o, (n = newNearing(s, a)))
       const coming = comesUp(n, s, a, step)
       if (Math.abs(a) > gate.w / 2 + DRIVEN_SIDE) continue
-      if (!inIt && Math.abs(s + LEAF_OUT) < SHOVE.within) { inIt = true; inSide = s + LEAF_OUT }
+      if (!inIt && Math.abs(s) < SHOVE.within) { inIt = true; inSide = s }
       if (o === told) continue
-      const at = across(o.getWorldPosition(GATE_AT).applyMatrix4(BAR_INV)), way = coming ? Math.sign(s) : -Math.sign(s), short = toLeaf(way * at, way)
+      const at = across(o.getWorldPosition(GATE_AT).applyMatrix4(BAR_INV)), way = coming ? Math.sign(s) : -Math.sign(s), short = way * at
       if (short > SHOVE.out || short >= to || (!coming && (o !== S.who || !S.at.went || short < -0.3))) continue
       who = o; to = short; from = way
     }
@@ -252,7 +254,7 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
       shoves(S.at, motionOf('pushDoor'), by === 'hand' && !S.at.went ? to + Math.min(HANDS_ON.nearer, S.hand.gone) : to, by, GATE_SHOVE.k[idx], step)
     }
     // (in the line of it already, however they came there: out of their way; the owner's belly before the rest of him)
-    if (driven && inWidth(driven) && Math.abs(across(driven) + LEAF_OUT) < (out !== undefined && across(driven) < 0 ? SHOVE.within : SHOVE.belly)) { inIt = true; inSide = across(driven) + LEAF_OUT }
+    if (driven && inWidth(driven) && Math.abs(across(driven)) < (out !== undefined && across(driven) < 0 ? SHOVE.within : SHOVE.belly)) { inIt = true; inSide = across(driven) }
     const side = S.at.went || !inIt ? from : inSide
     const pushed = draws ? DRAWN.drawn : S.at.went ? S.at.pushed : -1
     if (pushed >= 0 || S.at.went || inIt || pull || held) {
@@ -277,7 +279,8 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     GATE_PULL.out[idx] = Math.min(1, Math.max(0, (g.ang * end) / (out ?? GATE_OPEN)))
     open.current = GATE_SHOVE.k[idx] = Math.min(1, Math.abs(g.ang) / GATE_OPEN)
     if (leaf.current) turnLeaf(leaf.current, g.ang, end)
-    if (import.meta.env?.DEV && leaf.current && who) leaf.current.userData.by = { who: who.name || (who.userData.staffId ?? '?'), to, from, by, pull, held, inIt, pushed, went: S.at.went, draws, side: S.hand.side, along: S.hand.along, arm: S.hand.arm, gone: S.hand.gone, hand: S.pin.k, u: (SHOULDERS[0].u + SHOULDERS[1].u) / 2, v: (SHOULDERS[0].v + SHOULDERS[1].v) / 2, fu: SHOULDERS[0].fu, fv: SHOULDERS[0].fv }
+    if (import.meta.env?.DEV && leaf.current) leaf.current.userData.why = draws ? 'drawn' : S.at.went ? 'shoved' : inIt ? 'in it' : held ? 'held' : pull ? 'called' : ''
+    if (import.meta.env?.DEV && leaf.current && who) leaf.current.userData.by = { at: now, who: who.name || (who.userData.staffId ?? '?'), to, from, by, pull, held, inIt, pushed, went: S.at.went, draws, side: S.hand.side, along: S.hand.along, arm: S.hand.arm, gone: S.hand.gone, hand: S.pin.k, u: (SHOULDERS[0].u + SHOULDERS[1].u) / 2, v: (SHOULDERS[0].v + SHOULDERS[1].v) / 2, fu: SHOULDERS[0].fu, fv: SHOULDERS[0].fv }
     // (item 2026: their hand on it, where it is now: shoving, the palm to its face; drawing, or keeping it open as they go in by it, over its top edge at its tip. Their body in it from as they reach for it)
     if (S.who && !at) {
       // (gone from it, or stood there, before their hand was off it)
@@ -321,10 +324,7 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
       } else { if (u.act === S.said) u.act = undefined; if (u.gateAct === S.said) u.gateAct = undefined }
     }
     // (the whole gate where it's been put, the moment it's moved)
-    if (body.current) {
-      const n = positionOf(`gate${idx}`)
-      body.current.position.set(n[0], n[1], n[2])
-    }
+    if (body.current) body.current.position.set(put[0], put[1], put[2])
   })
   const H = BAR_TOP - 0.02
   return (
