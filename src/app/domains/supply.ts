@@ -23,10 +23,11 @@ export function useSupply(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
   now.current = { lang, talk, menu: menuBy[DISHES[active].id] ?? [] }
   useEffect(() => {
     ON_ORDER.stockIn = (goods) => { shiftStockRef.current(goods); boxesSound() }
+    ON_ORDER.have = (id) => stockRef.current[id] ?? 0
     ON_ORDER.came = (van, goods) => { const { lang, talk } = now.current; talk('stock', deliverySays(lang).came(van, goodsSaid(goods, lang, 6))) }
     ON_ORDER.signed = (van, n, who) => { const { lang, talk } = now.current; talk('stock', deliverySays(lang).signed(van, n, who)) }
-    return () => { ON_ORDER.stockIn = () => {}; ON_ORDER.came = () => {}; ON_ORDER.signed = () => {} }
-  }, [shiftStockRef])
+    return () => { ON_ORDER.stockIn = () => {}; ON_ORDER.have = () => Infinity; ON_ORDER.came = () => {}; ON_ORDER.signed = () => {} }
+  }, [shiftStockRef, stockRef])
   // (what's gone since the last look, a second ago; those thrown out aren't used (chef's tossFood puts them down in `tossed`))
   const seen = useRef<Record<string, number> | null>(null), used = useRef<Record<string, number>>({}), from = useRef(minutesNow())
   useEffect(() => {

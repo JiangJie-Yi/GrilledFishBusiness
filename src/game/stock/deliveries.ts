@@ -17,8 +17,9 @@ export type Van = 'food' | 'drinks' | 'goods'
 export const VANS: readonly Van[] = ['food', 'drinks', 'goods']
 /** what a box is, to look at: a foam box with ice in it, a carton, a crate of bottles, a carton of charcoal, a bottle of water in its box */
 export type BoxKind = 'foam' | 'carton' | 'crate' | 'coal' | 'jug'
-/** (`in`: in the stock room, its goods in the stock; item 1999, `door`: put down by the front door, at this place there (doorStack), till then) */
-export type Box = { kind: BoxKind; goods: Record<string, number>; in?: true; door?: number }
+/** (`in`: in the stock room, its goods in the stock; item 1999, `door`: put down by the front door, at this place there (doorStack), till then; `had`: its goods in the stock already, the
+ * afternoon it came in skipped over (doorStack's skippedToDay): the box itself still to be carried in) */
+export type Box = { kind: BoxKind; goods: Record<string, number>; in?: true; door?: number; had?: true }
 /** (item 1999) who's signed for an order: the manager at the till, the owner, the stock keeper; nobody there to, its driver, who's taken it in himself */
 export type Signer = 'manager' | 'owner' | 'stock' | 'driver'
 const SIGNERS: readonly Signer[] = ['manager', 'owner', 'stock', 'driver']
@@ -93,10 +94,10 @@ export function packed(goods: Goods): Box[] {
     return boxes
   })
 }
-/** all that's in an order's boxes, or in those not carried in yet */
-export function goodsOfOrder(o: Order, left = false): Record<string, number> {
+/** all that's in an order's boxes, or in those not carried in yet: what's still to come into the stock of them, or (`seen`) what's in them to look at */
+export function goodsOfOrder(o: Order, left = false, seen = false): Record<string, number> {
   const all: Record<string, number> = {}
-  for (const b of o.boxes) if (!left || !b.in) for (const [id, n] of Object.entries(b.goods)) all[id] = (all[id] ?? 0) + n
+  for (const b of o.boxes) if (!left || (!b.in && (seen || !b.had))) for (const [id, n] of Object.entries(b.goods)) all[id] = (all[id] ?? 0) + n
   return all
 }
 export const boxesLeft = (o: Order) => o.boxes.reduce((n, b) => n + (b.in ? 0 : 1), 0)
@@ -147,7 +148,7 @@ function clearOf(list: readonly Order[], due: number) {
 /** what's ordered and not in yet, all together: what ordering more of it, and what there's room for, goes by (drinks by their own ids, `drink:...`) */
 export function coming(orders: Orders): Record<string, number> {
   const all: Record<string, number> = {}
-  for (const o of orders.list) for (const b of o.boxes) if (!b.in) for (const [id, n] of Object.entries(b.goods)) all[id] = (all[id] ?? 0) + n
+  for (const o of orders.list) for (const b of o.boxes) if (!b.in && !b.had) for (const [id, n] of Object.entries(b.goods)) all[id] = (all[id] ?? 0) + n
   return all
 }
 /** the stock as it'll be with what's coming in it */
@@ -157,7 +158,9 @@ export function withComing(stock: Goods, orders: Orders): Record<string, number>
   return all
 }
 /** when the next of a good comes (null: none's ordered) */
-export const nextOf = (orders: Orders, id: string) => orders.list.find((o) => o.boxes.some((b) => !b.in && (b.goods[id] ?? 0) > 0))?.due ?? null
+export const nextOf = (orders: Orders, id: string) => orders.list.find((o) => o.boxes.some((b) => !b.in && !b.had && (b.goods[id] ?? 0) > 0))?.due ?? null
+/** (item 1999) whether anything of an order's still to come into the stock */
+export const toCome = (o: Order) => o.boxes.some((b) => !b.in && !b.had)
 
 /** where an order's got to at `now`: put down; its van on the road; at the shop, being put down by its door; (item 1999) all there, to be signed for; signed for, being carried in */
 export type Stage = 'ordered' | 'road' | 'door' | 'sign' | 'carry'
@@ -175,7 +178,7 @@ export function carryIn(orders: Orders, id: number, k: number): { orders: Orders
   if (!o || !b || b.in) return { orders, goods: {} }
   const boxes = o.boxes.map((x, i): Box => (i === k ? { kind: x.kind, goods: x.goods, in: true } : x))
   const list = boxes.every((x) => x.in) ? orders.list.filter((x) => x !== o) : orders.list.map((x) => (x === o ? { ...o, boxes } : x))
-  return { orders: { ...orders, list }, goods: { ...b.goods } }
+  return { orders: { ...orders, list }, goods: b.had ? {} : { ...b.goods } }
 }
 /** those whose time's gone by, all their boxes in at once: with nobody to see it (`seen` false: the time skipped over, the page shut or behind another) a van's
  * unloading after it was due; else only one that's stood at the door far too long. (Item 1999) `stood`: whether what's by the door already is still to be seen there: not while
@@ -214,7 +217,7 @@ export function readOrders(text: string | null): Orders {
       if (Object.keys(goods).length) {
         const by = b.door, there = !b.in && num(by) && Number.isInteger(by) && by >= 0 && by < DOOR_PLACES && (stood.get(by) ?? raw.id) === raw.id
         if (there) stood.set(by, raw.id)
-        boxes.push({ kind: KINDS.includes(b.kind as BoxKind) ? b.kind! : 'carton', goods, ...(b.in ? { in: true as const } : {}), ...(there ? { door: by } : {}) })
+        boxes.push({ kind: KINDS.includes(b.kind as BoxKind) ? b.kind! : 'carton', goods, ...(b.in ? { in: true as const } : {}), ...(there ? { door: by } : {}), ...(b.had && !b.in ? { had: true as const } : {}) })
       }
     }
     // (signed for only with all of it there)

@@ -4,7 +4,8 @@
 //
 // Three columns beside the way in, two armfuls high: an order's own on its own, never another firm's on top; the upper one off before the lower. Pure: the stacks are the orders' own
 // boxes (Box.door, Order.signed), so they're kept, skipped over and counted with them. Where the places are is guestbar/doorBoxes'.
-import { DOOR_COLUMNS as COLUMNS, DOOR_PLACES as PLACES, type Box, type Order, type Orders, type Signer, type Van } from './deliveries'
+import { OPEN_AT } from '@/game/world/hours'
+import { DOOR_COLUMNS as COLUMNS, DOOR_PLACES as PLACES, skippedTo, type Box, type Order, type Orders, type Signer, type Van } from './deliveries'
 import { lotsOf, SETS_OFF } from './vanRun'
 
 /** which column a place is in; how many armfuls up it is (0: on the ground) */
@@ -59,6 +60,39 @@ export const allDown = (o: Order) => o.boxes.every((b) => b.in || b.door !== und
 export function signFor(orders: Orders, id: number, who: Signer): Orders {
   const o = orders.list.find((x) => x.id === id)
   return !o || o.signed || !allDown(o) ? orders : withOrder(orders, id, (x) => ({ ...x, signed: who }))
+}
+
+// ---- the clock set on past the afternoon
+/** the button on to the next day has it 16:00 at once, every van been and gone by then: nobody who plays so ever saw one come (item 1999). So the clock set on to between these, the last
+ * thing that came that afternoon is still to be seen to: `due`, how long after it its van turns in; `van`, `food`, as many armfuls of it at most: put down, signed for and in the stock room
+ * by about 16:35, two off a van ten minutes later; two of the food left by the door by 16:20 */
+export const SKIP_SEES = { from: OPEN_AT - 60, to: OPEN_AT - 20, due: 3, van: 1, food: 2 } as const
+/**
+ * The clock set on to `now` (deliveries' skippedTo): every van due by then has been, its boxes in; but of the last getting ready before the shop opens, one of them is still to be seen: the
+ * supplies' van, or else the drinks', turns in only now; with nothing but food come, an armful or two of it is still stood by the door, signed for. All the food's in the stock whichever way
+ * (the getting ready goes by it), and so is whatever else the shop couldn't open without (`needed`): only the box itself is carried in then (`had`). One with a van still to come before the
+ * doors open has something to see as it is.
+ */
+export function skippedToDay(orders: Orders, now: number, needed: (id: string) => boolean = () => false): { orders: Orders; goods: Record<string, number>; vans: Van[] } {
+  const minute = now % 1440, been = orders.list.filter((o) => o.due <= now)
+  const o = been.filter((x) => x.van === 'goods').at(-1) ?? been.filter((x) => x.van === 'drinks').at(-1) ?? been.at(-1)
+  if (!o || minute < SKIP_SEES.from || minute > SKIP_SEES.to || orders.list.some((x) => x.due > now && x.due < now - minute + OPEN_AT)) return skippedTo(orders, now)
+  const r = skippedTo({ ...orders, list: orders.list.filter((x) => x !== o) }, now), goods = { ...r.goods }
+  const counted = (b: Box) => { if (!b.in && !b.had) for (const [id, n] of Object.entries(b.goods)) goods[id] = (goods[id] ?? 0) + n }
+  // (one begun on already, its van at the door or some of it down there: left as it is; else an armful of it, what the shop can do without before any other, or two of the food, what isn't kept
+  // cold first)
+  const food = o.van === 'food', begun = o.boxes.some((b) => b.in || b.door !== undefined), lots = lotsOf(o.boxes)
+  const last = (ks: readonly number[]) => ks.some((k) => o.boxes[k].kind === 'foam' || (!food && Object.keys(o.boxes[k].goods).some(needed)))
+  lots.sort((a, b) => Number(last(b)) - Number(last(a)) || a.length - b.length)
+  const kept = new Map(lots.slice(food ? -SKIP_SEES.food : -SKIP_SEES.van).flatMap((ks, i) => ks.map((k) => [k, i] as const)))
+  const boxes = o.boxes.map((b, k): Box => {
+    if (b.in || (!begun && !kept.has(k))) { counted(b); return { kind: b.kind, goods: b.goods, in: true } }
+    const had = food || b.had || Object.keys(b.goods).some(needed)
+    if (had) counted(b)
+    return { ...b, ...(had ? { had: true as const } : {}), ...(food && !begun ? { door: kept.get(k)! } : {}) }
+  })
+  const left: Order = { ...o, boxes, ...(begun || food ? {} : { due: now + SKIP_SEES.due }), ...(food && allDown({ ...o, boxes }) ? { signed: o.signed ?? 'owner' } : {}) }
+  return { orders: { ...orders, list: [...r.orders.list, left].sort((a, b) => a.due - b.due || a.id - b.id) }, goods, vans: r.vans }
 }
 
 // ---- who sees to it

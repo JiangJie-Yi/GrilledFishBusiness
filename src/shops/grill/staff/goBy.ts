@@ -224,6 +224,19 @@ export function comingAlong(x0: number, z0: number, x1: number, z1: number, half
   }
   return false
 }
+/** (item 1999) how far on before (x, z), going along (ux, uz) (all the world's), the nearest of those about is, `from` on at the least, no further than `half` to either side of that line;
+ * Infinity, nobody is. Those `skip` says left out, and of those `but` says (by id) */
+export function nextAhead(x: number, z: number, ux: number, uz: number, from: number, half: number, skip: (id: string) => boolean, but: (id: string) => boolean) {
+  const L = aboutNow(skip)
+  let near = Infinity
+  for (let i = 0; i + EACH <= L.length; i += EACH) {
+    const id = ABOUT.ids[i / EACH]
+    if (id !== undefined && but(id)) continue
+    const dx = L[i + 1] - x, dz = L[i + 2] - z, s = dx * ux + dz * uz
+    if (s > from && s < near && Math.abs(dx * uz - dz * ux) < half) near = s
+  }
+  return near
+}
 /** before the door, coming in (goBy's just been asked): someone in the way on from it yet, going through it or coming at them */
 export const waitsOutside = (g: Ground) => g.pass.wantK < 1 || g.pass.side !== 0
 /** how far off their way they are just now (the world's) */
