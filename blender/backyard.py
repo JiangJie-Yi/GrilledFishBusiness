@@ -3,9 +3,9 @@
 
 backyard.glb (three's frame, y up, in the room floor's own units: 0.59 of them a metre of the people's; built at the size it's drawn):
 - "BackDoorFrame" (the stock room's back door's frame, its origin the middle of the doorway at the floor's level on the line of the house's
-  base, +z into the room: two posts, the head with the groove the leaf's top runs in out to where it stands open, the sill with its rail and its
-  brackets, the boards over the head and a small canopy of corrugated sheet on two arms), "BackDoorLeaf" (the sliding leaf, its origin the middle
-  of its foot: a framed door, planks below with a galvanised kick plate, six panes over a rail; its two wheels showing at its foot),
+  base, +z into the room: two posts, the head (鴨居) over the doorway and the sill (敷居) out to where the leaf stands open, two grooves cut down
+  each (item 2018, doorrail.py), the sill's brackets, the boards over the head and a small canopy of corrugated sheet on two arms), "BackDoorLeaf" (the sliding leaf, its origin the middle
+  of its foot: a framed door, planks below with a galvanised kick plate, six panes over a rail; its foot goes on 7.5 mm under that, down in the sill's groove),
   "BackDoorGlass" (its panes, both sides: a material of its own, lit from the room by night)
 - "BackSteps" (the landing and its three treads in cast concrete with steel nosings, a galvanised handrail on the dumpster's side; the origin the
   door's), made for the plan's own measure (game/world/yard.ts's BACK_STEPS, SLAB_Y)
@@ -34,6 +34,7 @@ from mathutils import Vector, noise
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
 from common import *  # noqa: E402,F403
+from doorrail import rail_sheet, section, timber  # noqa: E402
 from foliage import Foliage  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -54,7 +55,7 @@ CELLS = {  # x, y (from its foot), w, h in pixels
     "pole": (832, 0, 192, 1024), "wood": (0, 512, 256, 512), "conc": (256, 512, 256, 256), "block": (512, 512, 256, 256),
     "grunge": (256, 768, 256, 256), "zinc": (512, 768, 256, 256), "terra": (0, 256, 256, 256), "leaf": (256, 256, 128, 256),
     "styro": (384, 256, 128, 128), "hazard": (384, 384, 64, 128), "soil": (512, 256, 128, 128), "moss": (512, 384, 128, 128),
-    "granite": (0, 0, 256, 256), "white": (768, 768, 64, 64),
+    "granite": (0, 0, 256, 256), "rail": (256, 0, 256, 256), "white": (768, 768, 64, 64),
 }
 rgb = np.full((A, A, 3), 0.5, np.float32)
 hgt = np.zeros((A, A), np.float32)
@@ -141,6 +142,8 @@ gf = np.tile(fbm(256, 64, 5, 3), (2, 1))
 wd = mix((0.61, 0.58, 0.54), (0.81, 0.77, 0.715), smooth(0.1, 0.9, gr)) * (0.92 + 0.15 * gf)[..., None]
 chk = smooth(0.985, 1.0, np.take_along_axis(np.repeat(vnoise(256, 60, 1)[:1], 512, 0), cols, 1)) * smooth(0.45, 0.7, np.tile(fbm(256, 2, 5, 2), (2, 1)))
 put("wood", wd * (1 - 0.5 * chk)[..., None], 0.35 * gr + 0.2 * gf - 0.9 * chk)
+# (the same timber as the back door's sill and head have it, a strip for each face of a groove: a rail_sheet's right half)
+put("rail", rail_sheet(np.concatenate([(wd * (1 - 0.5 * chk)[..., None])[:256]] * 2, 1))[:, 256:])
 
 # paint gone a little dull, near white: scratches, a cloud (tinted: the transformer's grey-green, the bucket's blue, the rail)
 seed(19764)
@@ -318,6 +321,15 @@ class Piece:
             tri = [(pX, Y1, pz), (px, Y1, pZ), (pX, y1, pZ)]
             self.face(tri if sx * sz > 0 else [tri[1], tri[0], tri[2]], cell, lit)
 
+    def rail(self, outline, x0, x1, tint, caps=(True, True)):
+        """a sliding door's timber, grooved, along x from `x0` to `x1` (doorrail.py: `outline` across it in z, all its kinds the sheet's strips)"""
+        cx, cy, cw, ch = CELLS["rail"]
+        for f_ in timber(self.bm, self.uv, outline, x0, x1, lambda z, y, x: P((x, y, z)), tile=1.0, caps=caps):
+            for lp in f_.loops:
+                u, x = lp[self.uv].uv[0], lp.vert.co.x
+                lp[self.uv].uv = ((cx + (2 * u - 1) * cw) / A, (cy + 3 + (x - x0) / (x1 - x0) * (ch - 6)) / A)
+                lp[self.col] = (*lin(tint), 1.0)
+
     def ring(self, c, r, n, axis="y", start=0.0, ry=None):
         """n points round `c`, counter-clockwise seen from the axis's far end"""
         out = []
@@ -492,24 +504,31 @@ parts = []
 # the back door
 # =====================================================================
 hc = CLEAR / 2
+# the leaf: how wide, high and thick, its middle shut and how far it slides (backyard.tsx's, yard.ts's door.slide), where it runs out from the base and
+# how high it stands (backyard.tsx's RAIL); its foot, under its origin
+LW, LH, LT = CLEAR + 0.03, 1.372, 0.026
+LEAF_AT, SLIDE, LEAF_Z, LEAF_Y = 0.0, CLEAR + POST, -0.054, 0.0105
+LEAF_TOP, FOOT = LEAF_Y + LH, 0.003 - LEAF_Y
 f = Piece("BackDoorFrame", seed_=3)
 # its posts: through the wall, 6 mm proud of its inside face; on up outside to carry the canopy
 for s in (-1, 1):
     a, b_ = (hc, hc + POST) if s > 0 else (-hc - POST, -hc)
     f.box(a, b_, 0.0, TOP, -0.032, WALL_IN + 0.006, "wood", DARK, bev=0.004, skip="d")
     f.box(a, b_, TOP - 0.002, 1.56, -0.032, 0.022, "wood", DARK, bev=0.004, skip="d")
-# the head, and outside it the beam the leaf's top runs up into, on to where it stands open
+# the head between them
 f.box(-hc - 0.001, hc + 0.001, HEAD, TOP, -0.031, WALL_IN + 0.005, "wood", DARK, skip="lr")
-GX1 = hc + POST + CLEAR + 0.05
-f.box(-hc - POST - 0.005, GX1, HEAD, TOP + 0.004, -0.078, -0.030, "wood", DARK, bev=0.004, skip="f")
-# (its lip's shadow line, the groove's mouth seen from under)
-f.box(-hc, GX1 - 0.01, HEAD - 0.0012, HEAD + 0.002, -0.064, -0.044, "white", (0.05, 0.04, 0.035), skip="lrufb")
-# a short post at the far end of the beam, down to the sill
-f.box(GX1 - 0.026, GX1, 0.0, HEAD + 0.002, -0.030, -0.004, "wood", DARK, bev=0.003, skip="u")
-# the sill: across the doorway between the posts and out over the plinth's top as far as the beam, the rail let into it
+# (item 2018, the owner's 「目前的拉門滑軌不太像」 with a photo of a real head from under: the beam with a black line for its groove, the zinc rail and
+# the leaf's two wheels are gone.) Outside it what the leaf runs in, of the leaf's own cedar: the head over the doorway and 11 cm on past its post, no
+# further over the wall; the sill, out over the plinth's top, as long as the leaf's run, a piece across each end. In each a groove for the leaf,
+# 1.5 mm clear of it each side, and before it a narrow one, a screen door's (網戸)
+GX1 = LEAF_AT + SLIDE + LW / 2 + 0.030
+CUTS = [(-0.0885, -0.0745), (LEAF_Z - LT / 2 - 0.0015, LEAF_Z + LT / 2 + 0.0015)]
+f.rail(section(-0.094, -0.0312, CUTS, HEAD, LEAF_TOP + 0.003, TOP + 0.004, bevel=0.003, deep=True, whole=True, skin="lip"), -hc - POST - 0.005, hc + POST + 0.11, LEAF)
+# the threshold across the doorway between the posts, and before it the sill
 f.box(-hc, hc, -0.004, 0.012, -0.030, WALL_IN + 0.004, "wood", DARK, skip="lrd")
-f.box(-hc - POST - 0.005, GX1, -0.022, 0.007, -0.094, -0.030, "wood", DARK, bev=0.003, skip="f")
-f.box(-hc - 0.01, GX1 - 0.02, 0.006, 0.0105, -0.057, -0.051, "zinc", ZINC, skip="d", rot=True)
+f.rail(section(-0.094, -0.0295, CUTS, 0.007, 0.0015, -0.022, bevel=0.003, whole=True, skin="lip"), -LW / 2 - 0.014, GX1 - 0.016, LEAF, caps=(False, False))
+for a, b_ in ((-LW / 2 - 0.030, -LW / 2 - 0.004), (GX1 - 0.026, GX1)):
+    f.box(a, b_, -0.023, 0.013, -0.0955, -0.031, "wood", LEAF, bev=0.002)
 for x in (0.5, GX1 - 0.1):
     f.box(x, x + 0.03, -0.10, -0.021, -0.05, -0.032, "zinc", (0.6, 0.62, 0.63), skip="u")
     f.box(x, x + 0.03, -0.036, -0.021, -0.088, -0.05, "zinc", (0.6, 0.62, 0.63), skip="uf")
@@ -538,14 +557,13 @@ for i in range(NW * 4):
 f.box(-0.452, 0.452, YB + 0.001, YB + 0.022, -0.05, 0.0, "zinc", (0.55, 0.57, 0.57), bev=0.003, rot=True)
 parts.append(f.done())
 
-LW, LH, LT = CLEAR + 0.03, 1.372, 0.026
 l_ = Piece("BackDoorLeaf", seed_=5)
 z0, z1 = -LT / 2, LT / 2
 ST = 0.052
 for s in (-1, 1):
     a, b_ = (LW / 2 - ST, LW / 2) if s > 0 else (-LW / 2, -LW / 2 + ST)
-    l_.box(a, b_, 0.012, LH, z0, z1, "wood", LEAF, bev=0.003, skip="u")
-RAILS = [(0.012, 0.095), (0.640, 0.694), (LH - 0.055, LH)]
+    l_.box(a, b_, FOOT, LH, z0, z1, "wood", LEAF, bev=0.003, skip="u")
+RAILS = [(FOOT, 0.095), (0.640, 0.694), (LH - 0.055, LH)]
 for y0, y1 in RAILS:
     l_.box(-LW / 2 + ST, LW / 2 - ST, y0, y1, z0 + 0.001, z1 - 0.001, "wood", LEAF, bev=0.002, skip="lr")
 # the planks below, three of them, set back; the kick plate over their foot and the rail's, outside and in, its screws
@@ -581,9 +599,6 @@ for s in (-1, 1):
         l_.face(q if s > 0 else q[::-1], "zinc", (0.78, 0.76, 0.70))
     c = [(*p, z + s * 0.0006) for p in inn]
     l_.cap(c if s > 0 else c[::-1], "white", (0.09, 0.085, 0.08))
-# its two wheels, their lower halves out under its foot, on the rail
-for x in (-0.2, 0.2):
-    l_.lathe([(0.0125, -0.003), (0.0125, 0.003)], 12, "zinc", (0.55, 0.56, 0.57), at=(x, 0.0125, 0), axis="z", cap0=True, cap1=True, sm=False)
 parts.append(l_.done())
 gl = Piece("BackDoorGlass", mat="glass", seed_=6)
 for s in (-1, 1):

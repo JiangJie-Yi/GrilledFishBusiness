@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect } from 'vitest'
+import { BACK_DOOR } from '@/game/world/yard'
 import { feature, scenario } from './bdd'
 
 // (item 1968, the owner's 「圖5，滑輪統一改在地板，廁所也是，不用做的太明顯。」: his red box round the thick dark rail out over the wall past the staff's door)
@@ -129,6 +130,31 @@ feature('拉門走木料裡刻出來的溝（第 1968、2018 項）', () => {
         const back = all(w.parts.get(panel), 0)[1] - w.out
         for (const q of posts) expect(q.min[0] - back, `${who} 離柱子`).toBeGreaterThan(0.004)
       }
+    })
+  })
+  scenario('後門走在敷居與鴨居的溝裡，門檻跨過去的高度跟原來一樣', ({ given, then, and }) => {
+    given('做好的後門，和店裡擺它的地方', (w) => {
+      const file = 'public/models/backyard.glb', src = readFileSync('src/shops/grill/guestbar/backyard.tsx', 'utf8').match(/RAIL = \{ y: ([\d.]+), out: ([\d.]+) \}/)!
+      w.y = Number(src[1]); w.z = -Number(src[2]); w.slide = BACK_DOOR.clear + BACK_DOOR.post
+      w.frame = cornersOf(file, 'BackDoorFrame'); w.leaf = cornersOf(file, 'BackDoorLeaf').map(([x, y, z]) => [x, y + w.y, z + w.z])
+      w.foot = Math.min(...w.leaf.map((c: number[]) => c[1])); w.top = Math.max(...w.leaf.map((c: number[]) => c[1]))
+      w.sill = groovesAt(w.frame, w.foot - 0.0015, 2); w.head = groovesAt(w.frame, w.top + 0.003, 2)
+      w.at = (y: number) => w.frame.filter((c: number[]) => Math.abs(c[1] - y) < 2e-4 && c[2] < -0.03)
+    })
+    then('敷居與鴨居各刻兩道溝，中間留一條細細的脊', (w) => { for (const g of [w.sill, w.head]) { expect(g).toHaveLength(2); expect(g[1][0] - g[0][1]).toBeGreaterThan(0.005); expect(g[1][0] - g[0][1]).toBeLessThan(0.014) } })
+    and('門走裡面那道，不碰溝邊', (w) => {
+      const wood = w.leaf.filter((c: number[]) => c[1] < 0.007 || c[1] > BACK_DOOR.head).map((c: number[]) => c[2])
+      for (const g of [w.sill[1], w.head[1]]) { expect(Math.min(...wood) - g[0]).toBeGreaterThan(0.001); expect(g[1] - Math.max(...wood)).toBeGreaterThan(0.001) }
+      expect(w.top - BACK_DOOR.head).toBeGreaterThan(0.01)
+    })
+    and('鴨居過了門洞再多一小段就收，敷居跟門走的路一樣長', (w) => {
+      const half = Math.max(...w.leaf.map((c: number[]) => c[0])), far = Math.max(...w.at(w.top + 0.003).map((c: number[]) => c[0]))
+      expect(far).toBeLessThan(BACK_DOOR.clear / 2 + BACK_DOOR.post + 0.12); expect((far - (w.slide - half)) / (2 * half)).toBeGreaterThan(0.2)
+      expect(Math.max(...w.at(w.foot - 0.0015).map((c: number[]) => c[0]))).toBeGreaterThan(w.slide + half)
+    })
+    and('門洞裡最高還是 1.2 公分的門檻', (w) => {
+      const way = w.frame.filter((c: number[]) => Math.abs(c[0]) < BACK_DOOR.clear / 2 + 1e-4 && c[1] < 0.3).map((c: number[]) => c[1])
+      expect(Math.max(...way)).toBeCloseTo(0.012, 4)
     })
   })
   scenario('大門的兩扇各走一道溝', ({ given, then, and }) => {
