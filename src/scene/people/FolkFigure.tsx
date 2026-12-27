@@ -86,6 +86,7 @@ import { hairUnderHelmet } from '@/game/guests/helmetHair'
 import { COTTON, DOWN, WEAVE_FN, feelOf, weaveNo, wornFeel, type ClothFeel } from './clothFeel'
 import { boxReach, endOf, keepOut, offFront, sideOf } from '@/game/guests/shoeHands'
 import { hoodFit, type HoodFit } from '@/game/guests/hoodFit'
+import { PAY_ARM_MOST, PAY_TWIST } from '@/game/world/payStep'
 import { COAT_SHOULDER, GEAR_SHOWN, ROD_TIP, TIP_END, canopyScale, coatPictures, gearFader, headOut, hoodShapes, kasaUp, poseHood, rainMats, useKasa, useRaincoat, type GearAt } from './rainGear3D'
 import { HANDS_DUE } from '@/game/guests/uncap'
 import { CHOP_HOLDS, DRINK_DUE, actFirst, chopStep, chopsDown, newChopHold, wantsChops } from '@/game/guests/chopHold'
@@ -329,7 +330,13 @@ const CH_SETTLE = 0.82
 // (both with the tray where it was at first, on the marble at the till's bell end (item 1356's first go); on the walnut stand behind the
 // partition (item 1382), their hand up over the partition and down to it (guestbar/register's PAYER_LIFT): a grown-up's hand comes to
 // within 4 mm of its middle, a child's 2 to 3 cm off it (7 at most), tests/e2e/_tray1382.mjs)
-const ARM_TILL = 1.45, TILL_RISE = 0.07, TILL_STRETCH = 0.03, TILL_PAST = 0.3
+// (item 1953, the owner's 「我看客人都要身很長的手來結帳」: up on the small step before the till now (game/world/payStep), nearer it and higher, their right
+// shoulder round after their hand as it goes (PAY_TWIST), the hand at the tray's near edge: a grown-up's goes 0.59 to 0.71 of it from their shoulder, about
+// what it goes for their food (`reachEasy`: flat on their feet to ARM_MOST), a child's 0.83 to 0.88; 1.2 before, a child's 1.45)
+const ARM_TILL = PAY_ARM_MOST, TILL_RISE = 0.07, TILL_STRETCH = 0.03, TILL_PAST = 0.3
+/** (item 1953) and how their arm bends at the elbow on its way up over the counter's edge (./sleeves' reachArm: how much, how far out to their side), a
+ * grown-up's, and a child's, their shoulder lower under it: more, and up */
+const PAY_ELBOW = [0.18, 0.55] as const, PAY_ELBOW_LOW = [0.24, 0.4] as const, PAY_LOW = 0.86
 /** (item 1744) how high in the body's frame a reach's place is at least for them to go up on their toes for it (their middle: the till's counter is up past it) */
 const LOW_REACH = 0.3
 /** (item 1356) how far their head nods with their thanks at the till (radians: the head alone; bowed from their feet (`bow`), it went
@@ -1713,7 +1720,7 @@ export type DashHand = { out: number; held: boolean; tip: number; at: THREE.Vect
   /** (item 1947) the hand turned about its own up (a bottle's cap twisted off) */
   turn?: number }
 const DASH_AT = new THREE.Vector3(), DASH_FROM = new THREE.Vector3()
-function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, clock, talk = 0, partner, gassho, toast, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, chops, sip, sipWay, gulpK, drinkAt, heldShown, heldBy = 0, cup = false, meal, feel, chew, dash, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack, acting, reachLong }: {
+function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, clock, talk = 0, partner, gassho, toast, mood = null, fade, pose, washAt, away, held, fit = 1, ground = false, seat = SEAT, plate, chops, sip, sipWay, gulpK, drinkAt, heldShown, heldBy = 0, cup = false, meal, feel, chew, dash, soup, soupAt, soupKey, fume, gear, gearScale = 1, reach: reachOut, reachAt, reachHand, heldAt, bow, nod, stoop, phoneOften = false, hat, pack, acting, reachLong, reachEasy }: {
   id: number; eating: boolean; /** (item 1947) whether they've something to eat before them just now, read each frame: `eating` is told a drawing of the bar late, or not at all */ eats?: () => boolean; walking: boolean; still?: () => boolean; /** (item 1853) whether they're up on their seat just now, read each frame: `walking` is told a drawing of the bar late */ sat?: () => boolean; clock?: { current: number }; talk?: number; mood?: Mood | null
   /** (item 1565, sat at the bar) where their chopsticks lie on their rest: the world's matrix of their place's pair (BarTableware's
    * `chop-pair-<place>`), for the right hand to take them up off it before they eat and lay them back on it after, or before a sip or their
@@ -1782,6 +1789,8 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
   reachAt?: () => THREE.Vector3 | null
   /** (item 1884) whether that reach is so far off that their arm's drawn out to their hand (item 1851's), as it is down to a cat: up to a cord on the wall */
   reachLong?: () => boolean
+  /** (item 1953) whether they stand flat for a reach as far as they'd go for their food (up on the step before the till), only then up on their toes */
+  reachEasy?: () => boolean
   /** (item 1133) told where that hand is (the world) every frame it's out: what's held in it drawn there */
   reachHand?: (at: THREE.Vector3) => void
   /** (item 1409) where that hand is as they go about with what they hold, their own measure (a takeaway's bag, hung clear of their robe); none: a drink's,
@@ -1907,6 +1916,8 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
   const packRef = useRef<THREE.Group>(null)
   /** (item 1929) how far round their body's twisted shaking the rain off, as it was put on it the frame before; how much further their feet have gone, running in */
   const shook = useRef(0)
+  /** (item 1953) and round after their hand as they pay */
+  const twisted = useRef(0)
   const dashFeet = useRef(0)
   /** (item 623, part three) their material and their clothes' picture (the raincoat's put in its place while they wear one) */
   const clothes = useRef<{ mat: THREE.MeshToonMaterial; outfit: THREE.Texture | null; soak: { value: THREE.Vector4 }; wear: (feel: ClothFeel) => void } | null>(null)
@@ -2527,10 +2538,12 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     if (import.meta.env?.DEV) fig.root.userData.lookMs = lookMs
     const turn = (lookMs >= 0 ? round : !walking && talk && !eating ? talk * (saying || hearing ? 0.55 : 0.35) : 0) + mx.turn
     // (item 1929: shaking the rain off, twisted to and fro, on top of whichever way they're turned)
-    b.rotation.y -= shook.current
+    b.rotation.y -= shook.current + twisted.current
     b.rotation.y += (turn - b.rotation.y) * follow(dt, lookMs >= 0 ? 3 : 4)
     shook.current = SHAKE_TURN * (wetNow?.twist ?? 0) + STRIDE_TURN * walk * Math.sin(ph)
-    b.rotation.y += shook.current
+    // (item 1953: paying, their right shoulder forward after their hand as it goes out to the tray)
+    twisted.current = reachEasy?.() ? PAY_TWIST * Math.min(1, reachOut?.() ?? 0) : 0
+    b.rotation.y += shook.current + twisted.current
     b.scale.y = 1 + (walking ? sk * STAND_BREATH : 0.008) * Math.sin(t * 1.7 + id) + squash + TILL_STRETCH * tillRise.current
     b.scale.x = b.scale.z = 1 - squash * 0.5
     const low = STRIDE_SQUASH * walk * Math.abs(Math.cos(ph))
@@ -2672,7 +2685,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
       const tipped = drinks * (SIP_BACK[way][0] + (SIP_BACK[way][1] - SIP_BACK[way][0]) * gulpNow.tip - SIP_NOD * gulpBig * gulpNow.down), puff = SIP_PUFF * gulpBig * gulpNow.puff + (chewing ? CHEW_CHEEK * (jawNow.shut - 0.5) : 0)
       fig.head.scale.set(1 + puff, 1 - puff * 0.5, 1 + puff * 0.4)
       // (item 1933: a little down with each chew, and as it's swallowed: over the look as it's eased, or it was smoothed away)
-      fig.head.rotation.set(-look.current.pitch - mx.pitch - tipped + CHEW_NOD * jawNow.dip + (nk > 0 && nk < 1 ? Math.sin(Math.PI * nk) * NOD_PITCH : 0), look.current.yaw + mx.yaw - SHAKE_HEAD * shook.current, look.current.roll + 0.3 * shook.current, 'YXZ')
+      fig.head.rotation.set(-look.current.pitch - mx.pitch - tipped + CHEW_NOD * jawNow.dip + (nk > 0 && nk < 1 ? Math.sin(Math.PI * nk) * NOD_PITCH : 0), look.current.yaw + mx.yaw - SHAKE_HEAD * shook.current - twisted.current, look.current.roll + 0.3 * shook.current, 'YXZ')
       // (item 1800: looking up at it on the bench, their heads as near as their shoulders: tipped back about the head's own middle, not over the
       // neck onto the one beside them)
       const tuckTo = lookMs >= 0 && seat !== SEAT ? 1 : 0, tucked = tuckTo || tuck.current > 0
@@ -3010,10 +3023,11 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
           // first and then in over the counter's edge, coming back out first and then down)
           const d = REACH_AT.distanceTo(SHOULDER_R)
           // (item 1851: down to a cat on the street, their arm all the way out to their hand)
-          // (item 1884: and up to the wall fan's cord, over the benches' ends)
+          // (item 1884: and up to the wall fan's cord, over the benches' ends; item 1953: and over the till's counter)
           if (REACH_AT.y < LOW_REACH || reachLong?.()) reachArm(fig.handL, rk)
+          else if (reachEasy?.()) { const e = spec.size < PAY_LOW ? PAY_ELBOW_LOW : PAY_ELBOW; reachArm(fig.handL, rk, undefined, e[0], e[1]) }
           // (item 1744: not for a reach down below their middle (a cat on the street, bent down to it): up on their toes for that, they rose off it)
-          tillRiseWant.current = REACH_AT.y < LOW_REACH ? 0 : Math.min(1, Math.max(0, (d - ARM) / TILL_PAST)) * rk
+          tillRiseWant.current = REACH_AT.y < LOW_REACH ? 0 : Math.min(1, Math.max(0, (d - (reachEasy?.() ? ARM_MOST : ARM)) / TILL_PAST)) * rk
           // (past ARM_TILL, short of it across the counter at its height: drawn in along the line from the shoulder, a child's hand (the
           // till's top as high as their eyes) went down into the marble's edge short of the tray and grazed the bell's dome on its way back)
           if (d > ARM_TILL) {

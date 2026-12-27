@@ -165,6 +165,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** (item 1501) going out, where along their way they stop to take their shoes out of their cubby, settled as they set off: after the till, on
    * their way to the door (their cubby nearer the door than the step: game/guests/shoesOut); 0 at the genkan's step as before */
   shoesLate?: number
+  /** (item 1953) how much nearer the counter than a grown-up they are up on the step before the till just now (game/world/payStep's payNearer) */
+  payNear?: number
   /** how far along their way they'd come last frame, and whether they've stood still since (a pause: shoes, paying, getting up) */
   lastD?: number; still?: boolean
   /** (off to the toilet, or to the fridge for a drink) where, and the way there from their stool; told to go home
