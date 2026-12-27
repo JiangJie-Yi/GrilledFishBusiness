@@ -10447,8 +10447,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         RICE.rice = r.rice
         RICE.kama = r.kama
         ONIGIRI_TRAY.n = Math.min(TRAY_MAX, ONIGIRI_TRAY.n + 1)
-        if (open && !SHOP.leaving && trayWants(ONIGIRI_TRAY.n, RICE.rice, RICE.kama) && !(FIRE_TEND.want && !FIRE_TEND.done) && !SAKE.want.length && !treatNext()) pl.t = 0
+        if (open && !SHOP.leaving && trayWants(ONIGIRI_TRAY.n, RICE.rice, RICE.kama) && !(FIRE_TEND.want && !FIRE_TEND.done) && !SAKE.want.length) pl.t = 0
         else { pl.phase = 'caseShut'; pl.t = 0 }
+        // (item 2023: nor with a dish on the house to be made)
+        if (treatNext()) { pl.phase = 'caseShut'; pl.t = 0 }
       }
       // (item 1829: back to one left cooking: it cooks on till he's at it)
       KITCHEN.back = pl.phase === 'toStation' || (pl.phase === 'cookStation' && !KITCHEN.cooking) ? kitchenJob.current?.from ?? null : null
@@ -12866,6 +12868,27 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         w.phase = 'bowlUp'; w.t = b?.from ? 0 : BOWL_UP_S
         if (b && !b.from) b.up = 1
       }
+      /** (item 2023) those kept waiting who are being seen to, before anything else there is to carry: the one longest waiting for somebody to come and say sorry gone out to, nothing in
+       * hand; or a dish on the house taken out from the counter. Whether they went */
+      const seesTo = () => {
+        if (!open || SHOP.leaving || wi === H) return false
+        const r = sorryNext(), seat = r ? guestSeat(r.id) : -1, by = serverId(wi)
+        if (r && by && seat >= 0) {
+          sorryTake(r, by)
+          w.seat = seat
+          w.sorry = r.id
+          go([...outWay(wi, w.pos, seat).slice(0, -2), bowSpot(seat)], 'sorryGo')
+          return true
+        }
+        return !!STATION_OBJ.group && treatOut() && takeBowls()
+      }
+      /** (item 2023) free at their place with a dish on the house nearly made, nobody else free for it: stood ready for it (from the takeaway stand, back to their place), not for ever. Whether they do */
+      const standsReady = () => {
+        const on = wi !== H && (w.stood ?? 0) < STANDS_BY.most && standsFor(wi, carryWaits() || tillWants())
+        w.stood = on ? (w.stood ?? 0) + 0.25 : 0
+        if (on && w.waitAt) go(kitchenRoute(home.at, w.pos), 'back')
+        return on
+      }
       /** (item 207) customers' bowls waiting at the counter taken out: the oldest set, and one more for a seat at the same counter on the same
        * tray; over to the counter for them. Whether they went */
       /** (item 842, the Tester window's: in a rush the third cook alone couldn't keep up (of 54 who'd asked for rice or soup 43 had none, nine
@@ -12907,27 +12930,6 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (!path.length || path[path.length - 1].distanceTo(to) > 0.02) path.push(to.clone())
         go(path, 'toBowlPass')
         return true
-      }
-      /** (item 2023) those kept waiting who are being seen to, before anything else there is to carry: the one longest waiting for somebody to come and say sorry gone out to, nothing in
-       * hand; or a dish on the house taken out from the counter. Whether they went */
-      const seesTo = () => {
-        if (!open || SHOP.leaving || wi === H) return false
-        const r = sorryNext(), seat = r ? guestSeat(r.id) : -1, by = serverId(wi)
-        if (r && by && seat >= 0) {
-          sorryTake(r, by)
-          w.seat = seat
-          w.sorry = r.id
-          go([...outWay(wi, w.pos, seat).slice(0, -2), bowSpot(seat)], 'sorryGo')
-          return true
-        }
-        return !!STATION_OBJ.group && treatOut() && takeBowls()
-      }
-      /** (item 2023) free at their place with a dish on the house nearly made, nobody else free for it: stood ready for it (from the takeaway stand, back to their place), not for ever. Whether they do */
-      const standsReady = () => {
-        const on = wi !== H && (w.stood ?? 0) < STANDS_BY.most && standsFor(wi, carryWaits() || tillWants())
-        w.stood = on ? (w.stood ?? 0) + 0.25 : 0
-        if (on && w.waitAt) go(kitchenRoute(home.at, w.pos), 'back')
-        return on
       }
       if (w.phase === 'idle' && wi === H && aide) {
         // (item 845) back at his board from a trip for the floor: turned to it, and handed back to his own figure there (Roasting's)
@@ -15028,8 +15030,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         else if (L.t >= BEAT_S.press) {
           w.wl = undefined
           if (DRYER.left === null && (DRYER.n > 0 || wareCount(WARE.washer) > 0)) { DRYER.left = DRY_S; DRYER.manual = false }
+          // (item 2023: one on the house nearly made: back in for it, the rest of the washing up after)
+          if (standsFor(wi, true)) { go(kitchenRoute(home.at, w.pos), 'back'); return }
           // (more in the sink than went in: washed by hand while it runs, the food another's to carry; else back to their place)
-          if (open && !SHOP.leaving && !offToday(wi) && duty === 'dish' && washerBusy(DRYER) && staffSink(dirty.current, PILE.n) > 0 && DRAIN.n < DRAIN_CAP && !standsFor(wi, true)) go([w.pos.clone(), washSpot()], 'handGo')
+          if (open && !SHOP.leaving && !offToday(wi) && duty === 'dish' && washerBusy(DRYER) && staffSink(dirty.current, PILE.n) > 0 && DRAIN.n < DRAIN_CAP) go([w.pos.clone(), washSpot()], 'handGo')
           else go(kitchenRoute(home.at, w.pos), 'back')
         }
       }
@@ -18491,7 +18495,7 @@ const AT_SINK: ReadonlySet<string> = new Set(['washGo', 'wash', 'unloadGo', 'unl
   'clothSinkGo', 'clothWash'])
 /** (item 1842) back from the sink, or straight on from it to something else: their hands (and the tray) kept up over its top for the first of the way (GuestBar3D's fromSink); but not off to the
  * hooks with a wrung cloth in them */
-const FROM_SINK: ReadonlySet<string> = new Set(['back', 'askGo', 'sorryGo', 'clearGo', 'chGo', 'stoolGo', 'kitGo', 'tidyGo', 'closeGo'])
+const FROM_SINK: ReadonlySet<string> = new Set(['back', 'askGo', 'clearGo', 'chGo', 'stoolGo', 'kitGo', 'tidyGo', 'closeGo'])
 /**
  * (item 1407) a server's cloth (their pace's seconds): drawn out of their waist this far before where they begin to wipe, or to hang it up; how long they stand
  * before the stock room for its lane with customers in, with one of their own already, and with none (and, done for the day, for the sink or the lane); when the
