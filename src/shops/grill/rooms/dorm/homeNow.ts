@@ -11,7 +11,7 @@ import { SHOWS_AT, mayTalk } from '@/game/staff/friction'
 import { sceneFor, threeScene } from '@/game/staff/heartScenes'
 import { MEDIATE_AT, crossLook } from '@/game/staff/heartPoses'
 import { CANDIDATES } from '@/game/staff/hiring'
-import { lightsOut, type SitsUp } from '@/game/staff/dormLife'
+import { dormDoing, lightsOut, type SitsUp } from '@/game/staff/dormLife'
 import type { GameId } from '@/data/dormGames'
 import { matchAt, newMatch, type Match } from '@/game/staff/dormGame'
 import { OWNER_AT_HOME, endGame, gameAlone, gamePair, newDay, newHome, setAct, stepHome, type Home, type HomeCtx, type HomePerson } from '@/game/staff/dormHome'
@@ -184,7 +184,7 @@ export function stepAtHome(dt: number, nowS: number, all: readonly SitsUp[], sit
   const c = HOME_CTX
   c.minute = ck.minute; c.tvOff = A.tvOff; c.table = A.table; c.asleep = A.asleep
   // (once out, out till the morning, whoever goes down or comes up meanwhile)
-  const m = ck.minute, night = m >= 4 * 60 && m < 11 * 60
+  const m = ck.minute, night = dormDoing(m) === 'sleep'
   if (!night) A.out = false
   else if (!A.out) A.out = lightsOut(m, nowS, all, sit)
   h.guests.length = 0

@@ -2186,6 +2186,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       stacks: new Map(stackOn.current) }
   }
   const fresh = (p: Piece) => {
+    // (nor the owner's own any longer, or the cat's at its size: the same piece is the first customer's once the doors open)
+    p.selfGrill = undefined
+    p.forCat = undefined
     p.skewerAt = undefined
     p.pullAt = undefined
     p.trayAt = undefined
@@ -2325,6 +2328,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   }
   useLayoutEffect(() => {
     if (lastSpace.current === space) return
+    // (the doors opened with a fish of the owner's own, or the cat's, still at the fire: cleared away now. Kept with the shut shop's table it was back on the fire at closing, nobody's, and while
+    // it lay there he'd neither grill another nor go for the cat's)
+    if (lastSpace.current === 'closed') for (const p of pieces.current) if (p.selfGrill && !p.eaten) { p.eaten = true; p.slot = null }
     snaps.current.set(lastSpace.current, save())
     // (each opening a clean kitchen: the last day's leftovers (raw skewers set out, half-cooked ones, a plate nobody came for) aren't
     // brought back onto the table (the owner saw skewers there that nobody had ordered); the shut shop's table comes back as it was left.
@@ -2628,6 +2634,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     coldAsk.current = false
     onNotice?.('coldCoal')
   }
+  /** his own fish into the bin, the rod pulled out of it first */
+  const binHis = (p: Piece, now: number) => {
+    if (p.skewerAt !== undefined && p.pullAt === undefined) { p.pullAt = now; SKEWERS.s = usedSkewer(SKEWERS.s) }
+    p.trashFrom.copy(p.node.position)
+    p.trash = 0
+    p.node.userData.onPlate = true
+  }
   const runSelfGrill = () => {
     const G = selfGrill.current, S = SELF_GRILL, now = performance.now()
     // (the shop open meanwhile: whatever's left of it is the kitchen's now)
@@ -2677,8 +2690,14 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       G.key = null; G.id = id; G.step = 'ask'; G.at = now; G.began = mins; G.offAt = grillOffAt(Math.random()); G.fanned = false
       return
     }
-    // (never left at it: two of the game's hours on, whatever it's come to, he's done)
-    if (mins - G.began > 120) { endSelfGrill(); return }
+    // (never left at it: two of the game's hours on, whatever it's come to, he's done; what there is of it into the bin (on to the next day with it over the fire, it lay there raw, nobody's, and
+    // he'd neither grill another nor go for the cat's))
+    if (mins - G.began > 120) {
+      const q = G.key !== null ? pieceByKey(pieces.current, G.key) : undefined
+      if (q && present(q) && !q.eaten && q.trash < 0 && !q.collected) binHis(q, now)
+      endSelfGrill()
+      return
+    }
     // (its piece: the newest of that fish out on the board, once it's there)
     if (G.step === 'ask') {
       let got: Piece | undefined
@@ -2752,10 +2771,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       S.phone = false
       // (burnt: the rod pulled, into the bin, with a word; counted as one that came out badly)
       if (stageOf(r).key === 'burnt') {
-        if (p.skewerAt !== undefined && p.pullAt === undefined) { p.pullAt = now; SKEWERS.s = usedSkewer(SKEWERS.s) }
-        p.trashFrom.copy(p.node.position)
-        p.trash = 0
-        p.node.userData.onPlate = true
+        binHis(p, now)
         S.say = 'burnt'
         endSelfGrill('bad')
         return
@@ -5723,6 +5739,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // on what was being fetched), and wasn't skewered again at the board)
         p.skewerAt = undefined
         p.pullAt = undefined
+        // (nor anyone's but whoever orders it next: the owner's own mark kept, the player's taste of it told him nothing; the cat's, it came back half its size)
+        p.selfGrill = undefined
+        p.forCat = undefined
         p.homeFlight = 1
         p.unwrapped = false
         p.unwrapT = 0
