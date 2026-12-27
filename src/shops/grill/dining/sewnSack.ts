@@ -29,6 +29,8 @@ export function sackCloth(scene: THREE.Object3D): Cloth {
     const mat = new THREE.MeshToonMaterial({ color: '#ffffff', map: src.map, normalMap: src.normalMap, side: THREE.DoubleSide })
     mat.name = 'RiceSackCloth'
     mat.normalScale.copy(src.normalScale)
+    // (lit a little under the pointer, not at the whole of the glow, which leaves the pale ones one flat yellow: it's pointed at to see which rice it is, and that's printed on it)
+    mat.userData.glowK = 0.16
     CLOTHS.set(scene, (c = { model: modelOf(scene), mat, sewn: new Map() }))
   }
   return c
