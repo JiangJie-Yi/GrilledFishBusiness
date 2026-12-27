@@ -292,7 +292,8 @@ const SAID = new Set<string>()
 
 /** the frame's (HearthGuard's, before the stepping aside and its guard): those wanted at it called over, each of them moved on */
 export function crewGather() {
-  const m = SPECIAL.meal, on = crewAtMeal() && !!MEAL.bar && ((m!.step === 'grill' && MEAL.r >= CALLED_AT) || m!.step === 'carry' || m!.step === 'eat')
+  // (with the platter out for this one: how far done it is is this one's then, not the last one's)
+  const m = SPECIAL.meal, on = crewAtMeal() && !!MEAL.bar && ((m!.step === 'grill' && MEAL.plate.on && !MEAL.over && MEAL.r >= CALLED_AT) || m!.step === 'carry' || m!.step === 'eat')
   if (!COMES.size && !on) { if (MEAL.coming) MEAL.coming = MEAL.sat = 0; if (SAID.size) SAID.clear(); return }
   const ms = performance.now()
   FRAME.dt = FRAME.ms < 0 ? 0 : tick(Math.min(0.1, Math.max(0, (ms - FRAME.ms) / 1000)))
