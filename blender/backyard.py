@@ -34,6 +34,7 @@ from mathutils import Vector, noise
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common  # noqa: E402
 from common import *  # noqa: E402,F403
+from foliage import Foliage  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -960,14 +961,29 @@ for (x, z, rx, rz, hh, sd) in ((0.120, 0.105, 0.150, 0.060, 0.020, 4), (-0.140, 
     gs.cap(r1, "moss", (1.05, 1.08, 0.95))
 parts.append(gs.done())
 
-nd = Piece("GardenNandina", ao=(0.0, 0.16, 0.66), seed_=42)
-R = nd.rnd.random
+# (item 2006: the owner's own example of leaves done right. The same leaves where they were, in the one leaf material every plant has now
+# (blender/foliage.py): one face for both its sides, two made before)
+nd = Foliage("GardenNandina", to=lambda x, y, z: P((x, y, z)))
+R = np.random.default_rng(42).random
+
+
+def dim(p, c):
+    """its colour there: darker toward the ground"""
+    t = min(1.0, max(0.0, p[1] / 0.16))
+    return tuple(q * (0.66 + 0.34 * t * (2 - t)) for q in lin(c))
+
+
+def frond(a, b, w, c0, c1, **k):
+    nd.leaf(a, b, w, dim(a, c0), dim(b, c1), **k)
+
+
 for k in range(7):
     a = k * 0.9 + 0.3
     x0, z0_ = 0.034 * math.cos(a), 0.028 * math.sin(a)
     hh = (0.40, 0.31, 0.36, 0.25, 0.42, 0.29, 0.34)[k]
     tx, tz = x0 * 2.6 + 0.02 * (R() - 0.5), z0_ * 2.6
-    nd.tube([(x0, 0.0, z0_), ((x0 + tx) / 2, hh * 0.5, (z0_ + tz) / 2), (tx, hh, tz)], [0.0055, 0.0045, 0.0028], 4, "wood", (0.50, 0.40, 0.30), caps=False)
+    cane = [(x0, 0.0, z0_), ((x0 + tx) / 2, hh * 0.5, (z0_ + tz) / 2), (tx, hh, tz)]
+    nd.tube(cane, [0.0055, 0.0045, 0.0028], [dim(q, c) for q, c in zip(cane, ((0.36, 0.28, 0.21), (0.42, 0.33, 0.24), (0.46, 0.38, 0.24)))], sides=4)
     for j in range(5):
         # (its fronds, one over another round the cane, the lower ones longer and lying flatter, the top's own held up)
         t = 0.44 + 0.14 * j
@@ -981,30 +997,25 @@ for k in range(7):
         g0 = (0.22 + 0.10 * young, 0.40 + 0.10 * young, 0.18)
         g1 = (0.62, 0.30, 0.17) if (k * 3 + j) % 5 == 0 else (0.36 + 0.10 * young, 0.55, 0.23)
         # (its stalk, thin and red; a leaflet at its end, three pairs back along it)
-        nd.leaflet((cx_, y, cz_), (ex, ey, ez), 0.004, "white", (0.40, 0.22, 0.15), (0.46, 0.26, 0.17), fold=0)
+        nd.thread([(cx_, y, cz_), (ex, ey, ez)], 0.0028, 0.0014, dim((0, y, 0), (0.40, 0.22, 0.15)), dim((0, ey, 0), (0.46, 0.26, 0.17)))
         for m2, (t2, off) in enumerate(((1.0, 0.0), (0.78, 0.9), (0.78, -0.9), (0.55, 1.0), (0.55, -1.0), (0.32, 1.1), (0.32, -1.1))):
             px, py, pz = cx_ + (ex - cx_) * t2, y + (ey - y) * t2, cz_ + (ez - cz_) * t2
             c_ = b_ + off + 0.2 * (R() - 0.5)
             ll = (0.060 if m2 == 0 else 0.054 - 0.004 * (m2 // 2)) * (0.9 + 0.2 * R())
-            nd.leaflet((px, py, pz), (px + ll * math.cos(c_), py - 0.010 - 0.012 * R(), pz + ll * math.sin(c_)), 0.021, "leaf", g0, g1)
+            frond((px, py, pz), (px + ll * math.cos(c_), py - 0.010 - 0.012 * R(), pz + ll * math.sin(c_)), 0.021, g0, g1, fold=0.25)
     if k in (0, 2, 4):
         # (its berries: a loose cone of them standing out of the top, its stalk through it)
         lean = a + 0.6
         top_ = (tx + 0.035 * math.cos(lean), hh + 0.052, tz + 0.035 * math.sin(lean))
-        nd.leaflet((tx, hh - 0.01, tz), top_, 0.004, "white", (0.46, 0.30, 0.18), (0.50, 0.30, 0.18), fold=0)
+        nd.thread([(tx, hh - 0.01, tz), top_], 0.003, 0.0014, lin((0.46, 0.30, 0.18)), lin((0.50, 0.30, 0.18)))
         for m2 in range(11):
             t = m2 / 10
             w_ = 0.024 * (1 - 0.75 * t)
             bx = tx + (top_[0] - tx) * t + w_ * math.cos(m2 * 2.4)
             bz = tz + (top_[2] - tz) * t + w_ * math.sin(m2 * 2.4)
             by = hh + 0.002 + 0.052 * t
-            r = 0.0082
-            v6 = [(bx + r, by, bz), (bx, by, bz - r), (bx - r, by, bz), (bx, by, bz + r)]
-            for i in range(4):
-                j2 = (i + 1) % 4
-                nd.face([v6[i], v6[j2], (bx, by + r, bz)], "white", (0.84, 0.15, 0.10), smooth=True)
-                nd.face([v6[j2], v6[i], (bx, by - r, bz)], "white", (0.50, 0.07, 0.06), smooth=True)
-parts.append(nd.done(weld=False))
+            nd.berry((bx, by, bz), 0.0082, lin((0.86, 0.16, 0.10)), lin((0.50, 0.07, 0.06)))
+parts.append(nd.done())
 
 root = bpy.data.objects.new("BackyardRoot", None)
 bpy.context.collection.objects.link(root)

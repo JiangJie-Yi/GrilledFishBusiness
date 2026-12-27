@@ -7,7 +7,7 @@ DoorBambooModel casts, item 737) and its sway in the street's air (DoorBambooSwa
 
 - bamboo.glb, node "DoorBamboo": four culms of one clump (2.45, 2.2, 2.0 and 1.55 from the soil), a fresh green with the waxy bloom
   under each node, a step and a pale ring at every node, leaning a little away from the door; a side branch off each upper node, a twig of
-  narrow drooping leaves on it (cards: the potted bamboo's leaf, blender/barfurnish.py), a tuft at each culm's top; planted in a box of
+  narrow drooping leaves on it (each a folded leaf of its own, blender/foliage.py, item 2006), a tuft at each culm's top; planted in a box of
   charred cedar (yakisugi, black with its silver grain) with a rim of oiled cedar, its soil strewn with pale pebbles.
 
 Its own frame is the doorway's (look-door's: x along the front, + away from the door toward the north; y up; z out to the street), moved
@@ -29,6 +29,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *  # noqa: E402,F403
+from foliage import Foliage, lin as leaf_lin, mixed  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -85,21 +86,6 @@ def clear(p):
 
 # Pictures
 # =====================================================================
-def bamboo_leaf(N=256):
-    """a bamboo leaf (as the potted bamboo's, blender/barfurnish.py), along u from its stalk to its tip: narrow and long, widest a third of
-    the way, drawn out to a fine point; a fresh green, paler along its midrib, fine veins along it, a dark line round its edge; clear outside"""
-    u, v = grid01(N)
-    ac = np.abs(v - 0.5) * 2
-    prof = np.where(u < 0.12, u / 0.12 * 0.6, np.clip(np.sin(np.pi * np.clip((u - 0.04) / 0.96, 0, 1) ** 0.65), 0, 1)) * 0.95
-    prof = prof * np.clip((1.0 - u) / 0.35, 0, 1) ** 0.6
-    inn = prof - ac
-    col = mix((0.16, 0.42, 0.1), (0.3, 0.58, 0.16), np.clip(u * 0.4 + fbm(N, 6, 6, 3) * 0.4 + smooth(0.6, 1.0, ac) * 0.3, 0, 1))
-    rib = smooth(0.05, 0.0, ac)
-    veins = smooth(0.8, 1.0, np.cos(ac * np.pi * 9) * 0.5 + 0.5) * (1 - rib) * 0.25
-    col = mix(col, (0.62, 0.8, 0.38), np.clip(rib * 0.8 + veins, 0, 1))
-    col = mix(col, (0.06, 0.2, 0.04), smooth(0.08, 0.0, inn) * 0.85)
-    return col, smooth(-0.01, 0.015, inn)
-
 
 def culm_picture(N=256):
     """a length of culm between two nodes (u round it, v up it): a fresh green, finely streaked along, a little mottled; the waxy white bloom
@@ -205,16 +191,10 @@ def door_bamboo():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     seed(31)
     rng = random.Random(9)
-    # (item 705, the Optimization window's: the leaf's two tints side by side on one cut-out picture, the plain one left and the paler one
-    # right (the pale's tint, lin #d8f0b8, multiplied in as the material's colour did, in linear light): the leaves one material, one draw)
-    leaf_col, leaf_a = bamboo_leaf()
-    s2l = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
-    l2s = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(np.clip(c, 0, None), 1 / 2.4) - 0.055)
-    pale = l2s(s2l(leaf_col) * np.asarray(lin("#d8f0b8"), np.float32))
-    leaf_img = image("doorBambooLeaves", np.concatenate([leaf_col, pale], axis=1), alpha=np.concatenate([leaf_a, leaf_a], axis=1))
+    # (the draw the leaves' old picture took, so the pictures after it come out as they were)
+    fbm(256, 6, 6, 3)
     M = {"culm": pbr("BambooCulm", (1, 1, 1), tex=culm_picture(), rough=0.35, coat=0.3),
          "node": pbr("BambooNode", lin("#7d8f3e"), rough=0.5),
-         "leaf": pbr("BambooLeafCutout", (1, 1, 1), tex=leaf_img, rough=0.45, blend=True),
          "yaki": pbr("PlanterYakisugi", (1, 1, 1), tex=yakisugi_picture(), rough=0.85),
          "rim": pbr("PlanterCedar", (1, 1, 1), tex=cedar_picture(), rough=0.55),
          "soil": pbr("PlanterSoil", (1, 1, 1), tex=soil_picture(), rough=0.95),
@@ -240,33 +220,17 @@ def door_bamboo():
             if not clear(q):
                 print('CULM_NOT_CLEAR', k, round(t, 2), tuple(round(c, 3) for c in q))
                 break
-    leaf_bm = bmesh.new()
-    leaf_uv = leaf_bm.loops.layers.uv.new()
-    n_leaves = [0]
+    # (item 2006: each leaf two halves folded along its midrib, as the nandina's; where they were, their tints their own draw)
+    # The twigs they stand on, a few millimetres through, strips among them
+    leaves, tone = Foliage("BambooLeaves", to=P), random.Random(2006)
+    TWIG = (leaf_lin("#7d8f3e"), leaf_lin("#8fa84a"))
 
     def leaf_at(at, d0, L, twist, k):
-        """a leaf card from `at` along `d0` (this frame), L long, drooping toward its tip; False (and nothing made) if any of it isn't clear"""
-        side = d0.cross(Vector((0, 1, 0)))
-        if side.length < 1e-4:
-            side = Vector((1, 0, 0))
-        side.normalize()
-        side = (side * math.cos(twist) + d0.cross(side) * math.sin(twist)).normalized()
-        Wd = L * 0.24
-        pts = []
-        for r_ in range(3):
-            t_ = r_ / 2
-            c_ = at + d0 * (L * t_) + Vector((0, -0.035 * t_ * t_, 0))
-            pts.append((c_ - side * Wd / 2, c_ + side * Wd / 2))
-        if not all(clear(q) for pr in pts for q in pr):
-            return False
-        rows = [(leaf_bm.verts.new(Vector(P(*a))), leaf_bm.verts.new(Vector(P(*b)))) for a, b in pts]
-        for r_ in range(2):
-            f = leaf_bm.faces.new((rows[r_][0], rows[r_ + 1][0], rows[r_ + 1][1], rows[r_][1]))
-            for lp, uv in zip(f.loops, ((r_ / 2, 0), ((r_ + 1) / 2, 0), ((r_ + 1) / 2, 1), (r_ / 2, 1))):
-                lp[leaf_uv].uv = uv
-            f.material_index = k % 2
-        n_leaves[0] += 1
-        return True
+        """a leaf from `at` along `d0` (this frame), L long, hanging a little at its tip; False (and nothing made) if any of it isn't clear"""
+        g = tone.uniform(0.88, 1.12)
+        foot, end = (("#3c7a26", "#8fc24e"), ("#5b9634", "#b4d672"))[k % 2]
+        foot, end = (tuple(q * g for q in leaf_lin(c)) for c in (foot, end))
+        return leaves.leaf(at, at + d0 * L + Vector((0, -0.035, 0)), L * 0.2, foot, end, at=0.34, fold=0.2, twist=twist, row="blade", fit=clear)
 
     for k, ((bx, bz), h, (lx, lz), r0) in enumerate(culms):
         def pt(t, bx=bx, bz=bz, h=h, lx=lx, lz=lz):
@@ -319,7 +283,7 @@ def door_bamboo():
                 if not made:
                     continue
                 fin(tube(f"BambooBranch{k}_{i}", [base, tip], [0.0045, 0.003], 3, [0.0, 1.0], cap_bottom=False), f"BambooBranch{k}_{i}", M["node"], parts)
-                fin(tube(f"BambooBranchTwig{k}_{i}", [tip, tw_tip], [0.0028, 0.0018], 3, [0.0, 1.0], cap_bottom=False), f"BambooBranchTwig{k}_{i}", M["node"], parts)
+                leaves.thread([tip, tw_tip], 0.005, 0.0024, *TWIG)
                 # (the side twig off the branch's middle, the other way round, three leaves on it)
                 mid = (base + tip) / 2
                 sd = (dirv + Vector((-dirv.z, -0.2, dirv.x)) * 0.9).normalized()
@@ -332,7 +296,7 @@ def door_bamboo():
                         d0 = Vector((math.cos(la), -0.35 - 0.25 * rng.random(), math.sin(la))).normalized()
                         got += leaf_at(mid + sd * (0.03 + 0.02 * j), d0, 0.12 + rng.random() * 0.04, rng.uniform(-0.5, 0.5), i + k + j + 1)
                     if got:
-                        fin(tube(f"BambooBranchSide{k}_{i}", [mid, st_tip], [0.0022, 0.0015], 3, [0.0, 1.0], cap_bottom=False), f"BambooBranchSide{k}_{i}", M["node"], parts)
+                        leaves.thread([mid, st_tip], 0.004, 0.002, *TWIG)
                 break
         # (and a tuft at its top: six leaves fanned out and drooping off its tip, as a culm's top is)
         top = pt(1.0)
@@ -340,20 +304,7 @@ def door_bamboo():
             la = j * 1.05 + k * 0.6
             d0 = Vector((math.cos(la), 0.25 - 0.35 * rng.random(), math.sin(la))).normalized()
             leaf_at(top + Vector((0, -0.02, 0)), d0, 0.15 + rng.random() * 0.04, rng.uniform(-0.4, 0.4), j + k)
-    me = bpy.data.meshes.new("BambooLeaves")
-    leaf_bm.to_mesh(me)
-    leaf_bm.free()
-    lo = bpy.data.objects.new("BambooLeaves", me)
-    bpy.context.collection.objects.link(lo)
-    lo.data.materials.append(M["leaf"])
-    uvd = lo.data.uv_layers.active.data
-    for p_ in lo.data.polygons:
-        p_.use_smooth = True
-        half = 0.5 * p_.material_index
-        for li in p_.loop_indices:
-            uvd[li].uv = (half + uvd[li].uv[0] * 0.5, uvd[li].uv[1])
-        p_.material_index = 0
-    parts.append(lo)
+    parts.append(leaves.done())
     # ---- a few pebbles on the soil, clear of the culms' feet
     feet = [Vector((bx, SOIL, bz)) for (bx, bz), *_ in culms]
     placed = 0
@@ -370,7 +321,7 @@ def door_bamboo():
         placed += 1
     # (item 705: the culms' length, the charred cedar, the oiled rim, the soil, and the plain colours (the branches, the pebbles) packed on one
     # page (common.py's slot_atlas, as the shrine's area is (docs/BAKING.md stage B)): the opaque parts one material, one draw)
-    pages, cut = slot_atlas("DoorBambooAtlas", parts, 1024, 1024, skip=lambda m: "Cutout" in m.name, cell=272, pad=8, rough=0.6)
+    pages, cut = slot_atlas("DoorBambooAtlas", parts, 1024, 1024, skip=lambda m: m.name == "Foliage", cell=272, pad=8, rough=0.6)
     print("ATLAS pages", len(pages) if isinstance(pages, (list, tuple)) else 1, "faces cut", cut)
     root = bpy.data.objects.new("DoorBamboo", None)
     bpy.context.collection.objects.link(root)
@@ -395,7 +346,7 @@ def door_bamboo():
     for o in parts:
         o.data.calc_loop_triangles()
         tris += len(o.data.loop_triangles)
-    print("BAMBOO_DONE parts", len(parts), "leaves", n_leaves[0], "triangles", tris)
+    print("BAMBOO_DONE parts", len(parts), "leaves", leaves.leaves, "triangles", tris)
 
 
 door_bamboo()
