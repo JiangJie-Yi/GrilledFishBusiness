@@ -63,7 +63,7 @@ const STEPS = { from: -1.08, over: 0.18 }
 /** the engine heard from down the road as he comes, and after he's gone (s; the floor's units a second) */
 const HEARD_OFF = 2.8, OFF_FAST = 2.6
 
-type Walk = { pts: THREE.Vector3[]; cum: number[]; d: number; key: number }
+type Walk = { pts: THREE.Vector3[]; cum: number[]; d: number; key: number; /** how long he's stood for someone right in his way (s) */ held?: number }
 type Ride = {
   step: RideStep; t: number; yaw: number; m: Moves; env: RideEnv; own: ScooterOwn; way: Walk | null
   /** which way he faces at his fire; how long he's been turning back to it; where his box is put down (the way in's frame), which way he's turned to it, and to the ice; where he's stood to put it
@@ -260,6 +260,19 @@ function to(r: Ride, step: RideStep, cut = false) {
   if (!cut && step === 'helmet') { m.him.yaw = r.yaw; m.him.up = env.o.position.y }
 }
 
+/** out before the shop, someone right in his way (a driver at his boxes, one on their way in): stood for, no longer than `most` (s) */
+const FOLK = { near: 0.34, ahead: [0.22, 0.38, 0.54], most: 6 } as const
+function folkAhead(o: THREE.Object3D, par: THREE.Object3D, own: ScooterOwn, w: Walk): boolean {
+  const to = own.floor.position
+  if (o.position.z - to.z < STREET) return false
+  for (const k of FIGURES.keys()) {
+    if (k === o || !shown(k)) continue
+    par.worldToLocal(k.getWorldPosition(P))
+    if (P.y > HIGH || P.z - to.z < STREET || Math.hypot(P.x - o.position.x, P.z - o.position.z) > 1.2) continue
+    for (const a of FOLK.ahead) { along(w.pts, w.cum, Math.min(w.d + a, w.cum[w.cum.length - 1]), W, GO); if (Math.hypot(P.x - W.x, P.z - W.z) < FOLK.near) return true }
+  }
+  return false
+}
 /** walking on along his way, as far as `end` along it: the gates taken in turn, turned to his way first (lanternRound's); whether he's there */
 function walk(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now: number, shade: THREE.Object3D | null, end: number, fast = 1): boolean {
   const w = r.way!, k = par.getWorldScale(W).x || 1
@@ -270,6 +283,8 @@ function walk(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now: 
   } else if (secondLineIn(par, k) && crossingAhead(w.pts, w.cum, SECOND_LINE, w.d, k, CROSSING)) {
     if (!gateGo(GATE_TURNS[1], LANTERN_WALKER, CROSSING.to, CROSSING.side, now / 1000, dt)) hold = w.d
   } else gatesLeft(GATE_TURNS, LANTERN_WALKER)
+  if (!folkAhead(o, par, r.own, w)) w.held = Math.max(0, (w.held ?? 0) - dt)
+  else if ((w.held ?? 0) < FOLK.most) { w.held = (w.held ?? 0) + dt; hold = Math.min(hold, w.d) }
   along(w.pts, w.cum, w.d, AT, GO)
   if (GO.lengthSq() > 1e-10) pace *= setOffPace(Math.atan2(GO.x, GO.z) - r.yaw, w.d * k)
   const was = w.d
