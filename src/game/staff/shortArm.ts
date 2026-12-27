@@ -55,6 +55,8 @@ export const AT_THE_FIRE: Room = { top: 0.63, edge: 0.26, lean: 0.75, tall: 0.5,
 export const OVER_THE_LEDGE: Room = { ...AT_THE_FIRE, lean: 0.95, slide: 0.35, bend: 1.2 }
 /** (their chest turned to what they hold out to a side of them: a tray, by the bins) */
 export const CARRYING: Room = { top: 0, lean: 0.15, tall: 0.05, squat: 0, toes: 0, hop: 0, turn: 0.6 }
+/** and held up over something (the sink's top) on the way: drawn up tall under it */
+export const LIFTING: Room = { ...CARRYING, tall: 0.3, toes: 0.07 }
 /** drawing open or shutting a drinks fridge's door: after its handle as it comes round, a step with it */
 export const AT_THE_LEAF: Room = { ...REACHING, lean: 0.4, hop: 0, step: 0.35 }
 /** a hand put further off than this is at something where they aren't (gone home from their board, their hands left at it): it hangs at their side */

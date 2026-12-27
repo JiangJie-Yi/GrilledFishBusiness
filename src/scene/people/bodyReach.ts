@@ -66,6 +66,7 @@ const wrist = (arm: Arm, hand: THREE.Object3D, out: THREE.Vector3) => { hand.upd
 export function applyReach(f: FigureReach, dt: number, room: Room) {
   const { body, now, to } = f
   if (import.meta.env?.DEV && SHORT_DEV.off) return
+  if (import.meta.env?.DEV) for (const a of f.arms) if (a) a.userData.gap = 0
   body.updateMatrix()
   B.copy(body.matrix)
   const e = B.elements, size = Math.cbrt(Math.abs(B.determinant()))
@@ -194,6 +195,8 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
     }
     BACK[i].copy(P3.applyMatrix4(M)).sub(W)
     hand.position.applyMatrix4(M2).add(BACK[i]).applyMatrix4(M2.invert())
+    // (dev: how far it's left from what it's at)
+    if (import.meta.env?.DEV) ar.userData.gap = BACK[i].length() / unit
   }
   if (BACK[0].lengthSq() + BACK[1].lengthSq() < 1e-10) return
   for (let i = 0; i < f.n; i++) {
