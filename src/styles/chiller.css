@@ -50,10 +50,12 @@
   background: linear-gradient(180deg, #cdd5db, #46576a);
 }
 
+/* (item 2024: its one column as wide as the card is, and no wider: by its own a long line of it (Today NT$2,043 up) pushed the rest of it out through the card's side, the lines
+   in it that are set smaller to fit (FitLine) never having to) */
 .chiller-bin {
   position: relative;
   display: grid;
-  grid-template-rows: auto auto auto auto auto;
+  grid-template: auto auto auto auto auto / minmax(0, 1fr);
   gap: 3px;
   padding: 7px 8px 8px;
   border-radius: 8px;
