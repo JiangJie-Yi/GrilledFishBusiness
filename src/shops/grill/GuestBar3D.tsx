@@ -177,7 +177,7 @@ import { CRATE, CRATE_FULL, takeFromCrate } from '@/shops/grill/decor/Decor'
 import { COAL_PER_ADD } from '@/game/kitchen/coalPile'
 import { moodOf, walkSpeedOf } from '@/scene/people/people'
 import { hash as hashOf } from '@/scene/people/Person3D'
-import { BlobShadow, blobOf } from '@/scene/effects/BlobShadow'
+import { BlobShadow, blobOf, layBlob } from '@/scene/effects/BlobShadow'
 import { type Look as StaffLook } from '@/data/staff'
 import { tl as ofLang, type Lang } from '@/data/i18n'
 import { sayTip, setTip, shownOver } from '@/scene/interact/hoverTip'
@@ -1928,10 +1928,12 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       w.up = upS(w.rise * size * scale)
     }
     const up = to ? w.up ?? 0 : 0, b = fridgeBeat(s.t, leaf, FRIDGE_BEAT, up), hop = hopAt(s.t, hopTop(up), up, HOP_NOW)
-    if (up > 0 && fe.rise > 0 && hop.y <= 0) landSound(g.position)
+    if (up > 0 && fe.rise > 0 && hop.y <= 0) landSound(g.getWorldPosition(OWN_V))
     fe.rise = hop.y * (w.rise ?? 0)
     fe.tall = hopTall(hop)
-    blobOf(g)?.scale.setScalar(1 - 0.3 * hop.y)
+    // (the body goes up, not the group: their soft shadow stays on the floor, a little smaller)
+    const shade = up > 0 ? blobOf(g) : undefined
+    if (shade) layBlob(shade, 0, 1 - 0.3 * hop.y)
     const [sx] = feetAt(leaf, b.step), x = to?.x ?? sx
     fridgeStand(fr, leaf, to ? b.step : 0, g.position)
     if (w.from && b.turn < 1) g.position.lerpVectors(w.from, FRIDGE_FEET.copy(g.position), b.turn)
