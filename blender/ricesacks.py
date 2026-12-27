@@ -580,12 +580,12 @@ if PREVIEW:
         # (and the bin, its lid on)
         was = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=os.path.join(PROJECT, "public", "models", "riceBin.glb"))
-        size = 0.74
+        size = 0.68   # (its measure and its box out at either side of it, all of it within its own picture)
         foot = 0.235 * size * math.sin(math.radians(24))
         bin_ = [o for o in bpy.data.objects if o not in was]
         root_ = next(o for o in bin_ if o.name.startswith("RiceBin") and o.type == "EMPTY")
         root_.rotation_mode = "XYZ"
-        root_.matrix_world = Matrix.Translation(right * (3.5 * w - 0.03) + up * (0.5 * h - h / 2 + 0.03 + foot) - back * 64) @ Matrix.Rotation(math.radians(6), 4, "Z") @ Matrix.Scale(size, 4)
+        root_.matrix_world = Matrix.Translation(right * (3.5 * w - 0.01) + up * (0.5 * h - h / 2 + 0.03 + foot) - back * 64) @ Matrix.Rotation(math.radians(6), 4, "Z") @ Matrix.Scale(size, 4)
         bpy.context.view_layer.update()
         for o in bin_:
             if o.type == "MESH":

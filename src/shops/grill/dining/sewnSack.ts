@@ -30,7 +30,7 @@ export function sackCloth(scene: THREE.Object3D): Cloth {
     mat.name = 'RiceSackCloth'
     mat.normalScale.copy(src.normalScale)
     // (lit a little under the pointer, not at the whole of the glow, which leaves the pale ones one flat yellow: it's pointed at to see which rice it is, and that's printed on it)
-    mat.userData.glowK = 0.16
+    mat.userData.glowK = 0.06
     CLOTHS.set(scene, (c = { model: modelOf(scene), mat, sewn: new Map() }))
   }
   return c

@@ -3,7 +3,7 @@
 import type { CSSProperties } from 'react'
 import { RICE_IDS, type RiceId } from '@/data/rice'
 
-const SHEET = { file: 'food/rice-sacks.webp?v=7b8c4f48', cols: 8, rows: 2 }
+const SHEET = { file: 'food/rice-sacks.webp?v=de4466ee', cols: 8, rows: 2 }
 const PIC = `url(${import.meta.env.BASE_URL + SHEET.file})`
 const at = (col: number, row: number): CSSProperties => ({
   backgroundImage: PIC, backgroundSize: `${SHEET.cols * 100}% ${SHEET.rows * 100}%`, backgroundPosition: `${(col / (SHEET.cols - 1)) * 100}% ${(row / (SHEET.rows - 1)) * 100}%`,
