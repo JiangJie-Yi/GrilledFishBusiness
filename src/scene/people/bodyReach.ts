@@ -40,8 +40,8 @@ export function undoReach(f: FigureReach) {
   for (const w of f.whole) { w.o.scale.copy(w.s); w.o.quaternion.copy(w.q) }
 }
 
-/** (dev: `__shortArm.off` has every hand where it's put, as before item 2012, for a picture of the two; `sleeves` the most a sleeve's drawn out) */
-export const SHORT_DEV = { off: false }
+/** (dev: `__shortArm.off` has every hand where it's put, as before item 2012, for a picture of the two; `seen` told each figure's shoulders and far hands every frame) */
+export const SHORT_DEV: { off: boolean; seen?: (f: FigureReach, s: THREE.Vector3[], w: (THREE.Vector3 | null)[], b: ArrayLike<number>, unit: number, left: number) => void } = { off: false }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __shortArm: SHORT_DEV })
 
 const B = new THREE.Matrix4(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), V = new THREE.Vector3(), W = new THREE.Vector3(), AX = new THREE.Vector3(), S3 = new THREE.Vector3(), P3 = new THREE.Vector3()
@@ -87,6 +87,7 @@ export function applyReach(f: FigureReach, dt: number, room: Room) {
     f.room.top = room.top >= 0 && room.top > 0 ? room.top : topUnder(low)
     left = reachFor(SH, ON, e, unit, f.room, to)
   } else to.lx = to.lz = to.tall = to.up = to.held = to.turn = 0
+  if (import.meta.env?.DEV) SHORT_DEV.seen?.(f, SH, ON, e, unit, left)
   easeReach(f.ease, to, room.toes, dt, now)
   let still = true
   for (const k of REACH_KEYS) if (Math.abs(now[k]) > 1e-4) still = false

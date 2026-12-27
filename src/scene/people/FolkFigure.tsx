@@ -3503,6 +3503,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
       }
       // (item 2012: after something, or only as they're posed)
       reachBy.current = fe ? (spec.size < 0.85 ? CHILD_FETCHING : FETCHING) : rk > 0 || eating || sipping || souping || chopMove || dashNow || workNow || gearOn || rice.k > 0 || onPull ? (walking || ground || seat !== SEAT ? REACHING : SAT) : POSED
+      if (import.meta.env?.DEV) fig.body.userData.reachAct = fe ? 'fetch' : rk > 0 ? 'pay' : souping ? 'soup' : dashNow ? 'dash' : sipping ? 'sip' : chopMove ? 'chops' : workNow ? 'work' : gearOn ? 'gear' : rice.k > 0 ? 'rice' : onPull ? 'pull' : eating ? 'eat' : `as ${pose ?? '-'}`
       // (the bowl in their hands, from when they've hold of it till it's down again: midway between them, as they are, tipped with them)
       if (soupKey) {
         if (souping && soupK > 0.17 && soupK < 0.89) {
