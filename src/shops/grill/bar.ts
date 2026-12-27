@@ -824,7 +824,8 @@ export const tipOver = (title: string, hint: string, over: typeof handOver = han
   onPointerOver: (e: Parameters<typeof handOver.onPointerOver>[0]) => { over.onPointerOver(e); setTip({ title, hint }) },
   onPointerOut: (e: Parameters<typeof handOver.onPointerOut>[0]) => { over.onPointerOut(e); setTip(null) },
 })
-/** each toilet's door's width, and how far it slides open along the wall */
+/** each toilet's door's width, and how far one's reckoned to slide open where the toilets are set along the wall (toiletsOf); how far their panels
+ * run on their rails, dining/wc.tsx's PANEL_SLIDE (item 1968) */
 export const WC_W = 0.82
 export const WC_SLIDE = WC_W - 0.1
 /**
@@ -1210,7 +1211,7 @@ export const FRIDGE_STOCK = keep(import.meta.hot, 'FRIDGE_STOCK', {
   // never put back nor taken up off the floor: drunk, and its empty thrown away (drinkGone))
   out: [] as { id: DrinkId; unit: number; x: number; z: number; w?: [number, number, number]; fy?: number; vy?: number; fell?: number; tip?: number; roll?: number; tipped?: boolean; lift?: number; hit?: boolean
     base?: number; vx?: number; vz?: number; spin?: number; ang?: number; ax?: number; az?: number
-    uid?: number; from?: [number, number]; by?: number; held?: boolean; drag?: boolean; sip?: boolean }[],
+    uid?: number; from?: [number, number]; by?: number; held?: boolean; drag?: boolean; sip?: boolean; /** (item 1947) opened, its cap off */ open?: boolean }[],
   ver: 0,
 })
 /** (items 1299, 1303) the next drink out's own number (FRIDGE_STOCK.out's `uid`) */
@@ -2580,7 +2581,9 @@ export const wayInOf = (cs: Counter[]) => doorOf(cs).addScaledVector(cs[0].lay, 
 // (item 1219, the owner's 「這類爆模不能讓角色穿出木門模型」: `wait` 0.81 (0.72 before): stood there to slide it open, a rider's helmet and the
 // hands of those a good 0.3 round went into its leaves' outer face (0.428), and the second of two come up together, stood beside the first,
 // into the fixed leaf; still on the upper step)
-export const DOOR_LANE = { x: 0.149, in: 0.3, line: 0.407, wait: 0.81, far: 0.95, street: 2.15 }
+// (item 1976: `street` 3.15 (2.15 before): the ground before the shop runs a road's width further out (game/world/yard's DEEPER); they come in
+// from past its edge as they did, over the road and the strip of earth to the steps)
+export const DOOR_LANE = { x: 0.149, in: 0.3, line: 0.407, wait: 0.81, far: 0.95, street: 3.15 }
 /** a point in the doorway's own frame (x along the front, z out to the street, as DOOR_LANE's) in the bar's frame: at doorOf, turned as the
  * look-door group is (its z the first counter's along, ALONG) */
 export function doorAt(cs: Counter[], x: number, z: number, y = 0) {

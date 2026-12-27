@@ -5,10 +5,11 @@ import { warmLater } from '@/scene/render/Prewarm'
 import { WET_STEP } from '@/scene/effects/DustPuffs'
 import { BEAD_S, dripGap } from '@/game/world/roofRain'
 import {
-  CANOPY_DRY, CANOPY_WET, LAND_ODDS, STREAKS, canopyOver, landSize, raisesDust, rimDrips, stepDrops, stepHop, stepRing, streakLit, streakLong, streakPace, streakShare, streakWide,
+  CANOPY_DRY, CANOPY_WET, LAND_ODDS, canopyOver, landSize, raisesDust, rimDrips, stepDrops, stepHop, stepRing, streakLit, streakLong, streakPace, streakShare, streakWide,
   type Canopy,
 } from '@/game/world/rainLook'
 import { HITS, RIBS, beadsOf, eavesOf, hopOf, layFace, liftOff, overThem, patterOf, rainMap, ribAngle, ringOf, runsOf, squareAt, type Eave, type Rained } from '@/game/world/rainHit'
+import { FAR_SIDE, groundSizes, LAMP_RAIN, litByLamp, rainGround, rainedGround, streaksOver, type RainGround } from '@/game/world/rainGround'
 import { PATTERED, rainPatter } from '@/shops/grill/sounds/rainPatter'
 import { heard } from '@/scene/interact/sfx'
 import { HEADS_OUT, KASAS_UP, OPEN_DROP, OPEN_R, useKasa } from '@/scene/people/rainGear3D'
@@ -20,6 +21,9 @@ import { GROUND_WET, STREET_PLAN, WATER_GROUND } from './ground'
 import { FILM, ThingFilm, canopyFilm, filmOver, type FilmKind } from './rainFilm'
 import { BAMBOO_X, FLASHING_Z, frontDrips, roofTopAt } from './roofShape'
 import { WIND_NOW } from './windNow'
+import { GROUND_AREA } from './onGround'
+import { BIN_LIT } from './binLamp'
+import { BACK_LEAF, YARD_PLACE } from './yardPlace'
 import { EAVE_Z } from '@/game/guests/eaveRain'
 
 /**
@@ -47,6 +51,10 @@ import { EAVE_Z } from '@/game/guests/eaveRain'
  * a plastic lid, higher still off an iron one, crisply off an umbrella's taut cloth, low off a raincoat, breaks in a wide low crown on granite, and goes into someone with nothing
  * over them (game/guests/soak); and it runs off each at its edge, a lid's low side, the board's little eaves, an umbrella's rib tips. They're wet by
  * it, each in its own way, and dry off in a couple of minutes: a film over them (rainFilm))
+ * (Item 1976, the owner's 「將垃圾桶往後院移動，所以門前與門後的深度須拉高」: it falls out to the deeper ground's edge before the shop, over the road, and on the yard
+ * behind it, on the bins and the crates there, the low wall, the back door's sheet-iron canopy and its steps, as many streaks to a square of either as there
+ * were (game/world/rainGround). The two are the one mesh still; of whichever's out of the camera's sight none is moved nor drawn, of the one across the
+ * house from it half)
  * (The stones wet and darker, and the sun's shadows faint and soft under the cloud, are the ground's (ground.tsx's GROUND_WET, floors.tsx)
  * and the key light's (app/Scene, game/world/roomLights' shadowDepth))
  */
@@ -61,32 +69,53 @@ const GROUND_Y = -0.452
 // the ground's edge into nothing, and not at all along the front past x -2.3 to the recycling bins. Measured, tests/e2e/_rain1159.mjs: the
 // ground's top x -6.08 to 1.48, out to z 1.80; the gravel x -5.72 to 0.53, z 0.46 (the front's foot) to 1.29. So the whole strip before the
 // shop, a few centimetres in from the ground's edges, from the front's foot out; none under the eave nor through the door's bamboo (spot))
-const AREA = { x: [-5.6, 1.42] as const, z: [0.55, 1.74] as const, top: 3.3 - FACADE_DROP }
-/** (item 1821) and the ground's corner beside the door's bamboo, rounded (item 1002's; ground.tsx's STREET_PLAN): its middle, and how far out
- * from that the rain comes down, as far in from the edge as the area is: past it a streak fell by the earth and its splash hung over nothing */
-const CORNER = { x: 1.48 - STREET_PLAN.earthRound, z: 1.8 - STREET_PLAN.earthRound, r: STREET_PLAN.earthRound - 0.06 } as const
-const inArea = (x: number, z: number) =>
-  x > AREA.x[0] && x < AREA.x[1] && z < AREA.z[1] && (x < CORNER.x || z < CORNER.z || (x - CORNER.x) ** 2 + (z - CORNER.z) ** 2 < CORNER.r ** 2)
+// (item 1976: worked out from the ground as it's laid (layOut), as a shower starts; the plinth's foot along the front, and how high it's let fall from over
+// the way in; till the ground's laid, the strip as it was)
+const FRONT_FOOT = 0.55, TOP = 3.3 - FACADE_DROP
+let GROUND: RainGround = rainGround([-6.19, 0, 1.4, 1.8], STREET_PLAN.earthRound, [0, 0], FRONT_FOOT, null)
+/** (item 1976) anything further back than this is behind the house, in the yard */
+const BEHIND = -5
+const LAID = new THREE.Vector3()
+/** (item 1976) the yard's street lamp's globe, once it's there */
+let LAMP: THREE.Vector3 | null = null
+function layOut(g: THREE.Object3D) {
+  const { sq, round, frame } = GROUND_AREA
+  if (!sq || !frame?.parent) return
+  const o = g.worldToLocal(frame.localToWorld(LAID.set(0, 0, 0)))
+  const { foot = null, lamp = null } = YARD_PLACE.plan ?? {}
+  GROUND = rainGround(sq, round, [-o.x, -o.z], FRONT_FOOT - o.z, foot)
+  LAMP = lamp && new THREE.Vector3(...lamp.head).add(o)
+}
+/** whether it comes down there at all, before the shop or in the yard */
+const inArea = (x: number, z: number) => rainedGround(GROUND, x, z) > 0
 /** (the streaks: rainLook's STREAKS, item 1611: over the roof's tiles as over the ground, as many to a square metre) */
 const DROPS = 40, SPLASHES = 48
 /** (item 1929) what's out there for it to come down on, by its name in the developer mode, and what it's of; on the map (OVER) each is its place here + 1.
  * (The cats' box is card: as wood, the bounce taken out of it) */
-const THINGS: readonly { id: string; on: FilmKind; round?: boolean }[] = [
+// (item 1976: and in the yard, where the bins are now; the back door's canopy and its steps are no pieces of the developer mode's, but the house's own: found by
+// their group's own word (`userData.rained`); `above`: only what's of it over that height gets wet (the canopy, not the frame and the way in under it))
+const THINGS: readonly { id: string; on: FilmKind; round?: boolean; above?: number }[] = [
   { id: 'dumpster', on: 'plastic' }, { id: 'recyclecart', on: 'plastic' }, { id: 'fooddrum', on: 'metal', round: true }, { id: 'menuboard', on: 'wood' },
-  { id: 'stonelantern', on: 'stone' }, { id: 'catbox', on: 'wood' },
+  { id: 'stonelantern', on: 'stone' }, { id: 'catbox', on: 'wood' }, { id: 'yardcrates', on: 'plastic' }, { id: 'yardwall', on: 'stone' }, { id: 'backdoor', on: 'metal', above: 1.44 },
+  { id: 'backsteps', on: 'stone' },
 ]
-/** (item 1929) the strip seen from above, in 4 cm squares; and off each of them, where the water leaves it, how much of it the rain's on, how wet it is */
-const OVER = rainMap([AREA.x[0] - 0.1, 1.5], [0.4, 1.86], 0.04)
+/** (item 1976) the back door's canopy, on the map */
+const CANOPY = THINGS.findIndex((t) => t.id === 'backdoor') + 1
+/** (item 1929) the strip seen from above, in 4 cm squares (item 1976: and on through the house to the back lane); and off each of them, where the water leaves
+ * it, how much of it the rain's on, how wet it is */
+const OVER = rainMap([-6.3, 1.5], [-10.9, 2.86], 0.04)
 // (and how wet it looks (`look`), its film there or put away (`shown`), how long it's stood still (s))
 const RUNS: { eaves: Eave[]; area: number; wet: number; look: number; shown: number; still: number }[] = THINGS.map(() => ({ eaves: [], area: 0, wet: 0, look: 0, shown: 0, still: 0 }))
 // ---- (item 1929, 「雨滴打在雨衣、傘或著人身上的時候都會有不同的感覺」) and heard coming down on them, close by (sounds/rainPatter): each kind as loud as the nearest of it is
 /** (s) how often that's looked at; what's left of it in the shop, the door shut and slid open */
 const HEAR_S = 0.1, INDOORS = 0.12, BY_DOOR = 0.5
 const EAR = new THREE.Vector3(), HEARD = new THREE.Vector3(), NEAREST = PATTERED.map((on) => ({ on, loud: 0, x: 0, y: 0, z: 0 }))
+// (in the shop only what comes in by the door: the front's; item 1976: the back door's, of what's in the yard)
 const nearer = (on: Rained, k: number, x: number, y: number, z: number) => {
   const n = NEAREST.find((n) => n.on === on)
   if (!n) return
-  const loud = patterOf(on, k, Math.hypot(x - EAR.x, y - EAR.y, z - EAR.z))
+  const through = EAR.z > DOOR_ZONE.line || EAR.z < GROUND.back ? 1 : INDOORS + (BY_DOOR - INDOORS) * (z < BEHIND ? BACK_LEAF.k : DOOR_OPEN.k)
+  const loud = through * patterOf(on, k, Math.hypot(x - EAR.x, y - EAR.y, z - EAR.z))
   if (loud > n.loud) { n.loud = loud; n.x = x; n.y = y; n.z = z }
 }
 /** (s) how long it takes to be wet enough to run off them, and how long they go on dripping, less and less, once it's stopped */
@@ -106,21 +135,31 @@ const GLINT: Record<string, string> = { day: '#c3d2e0', dawn: '#b3bfcc', dusk: '
 /** (item 1821) the drops off the umbrellas' rims and off the walkers' heels, the most of them in the air at once (in the drips' mesh); how far out from
  * the door a rim's are let fall (nearer, it's the steps under them: no ring there); how long after an umbrella was last drawn up it's gone (ms) */
 // (item 1929: and the beads that hop off what it comes down on, and what runs off that: 64 before)
-const RIM_DROPS = 260, RIM_Z = 0.95, KASA_GONE = 250
+// (item 1976: and what's in the yard's: 260 before)
+const RIM_DROPS = 420, RIM_Z = 0.95, KASA_GONE = 250
 /** (item 1821) the streaks' own splashes besides the drips', the most of them at once (in the drips' mesh: no draw more), and how long one lasts
- * (s) and how far it spreads (the bar's units: some 7 cm across), quick and small beside a drip's */
-const LANDS = 560, LAND_S = 0.3, LAND_SPREAD = 0.034
+ * (s) and how far it spreads (the bar's units: some 7 cm across), quick and small beside a drip's (item 1976: over three times the ground: 560 before) */
+const LANDS = 2000, LAND_S = 0.3, LAND_SPREAD = 0.034
 /** (item 1686) a typhoon's rain: driven across by its wind, the streaks leant over as they fall (SLANT: how far across for a unit down in the
  * hardest gust, as much less as the wind is: between its gusts game/world/weather's WIND_BASE of it), half as many again as the hardest
  * rain's in a gust (GUST_MORE more of them, the pool made that much bigger: no draw more, the one instanced mesh's count), falling faster in
  * it (GUST_FALL more). Only what's over the strip before the shop is drawn (item 1159's red box): one blown in from past its end shows as it
  * comes over it */
 const SLANT = 0.85, GUST_MORE = 0.5, GUST_FALL = 0.35
-const STREAK_POOL = Math.ceil(STREAKS * (1 + GUST_MORE))
+// (item 1976: room for all the ground there is, both sides of the house: some 3300 in the hardest rain with nothing blowing)
+const STREAK_POOL = Math.ceil(streaksOver(31) * (1 + GUST_MORE))
+/** (item 1976) the rain over one side of the house: its streaks, how many of them in the hardest rain (`many`), whether the camera sees any of the ground they
+ * fall on (`seen`: none moved nor drawn while it doesn't) and how many of them for where it is (`near`, eased: rainGround's FAR_SIDE across the house) */
+type Side = { yard: boolean; st: Streak[]; many: number; seen: boolean; near: number; bounds: THREE.Sphere }
 /** (item 1821: up to a thousand and more copies on the move) the whole strip they fall over, this group's units, set as the streaks' and the
- * splashes' own bounds for the camera to cull them by: always the same strip. (Left never culled, their copies' sphere was worked out afresh
- * every frame as they moved: scene/render/materialNormalize's copiesSphere) */
-const STRIP = new THREE.Sphere(new THREE.Vector3((AREA.x[0] + AREA.x[1]) / 2, (GROUND_Y + AREA.top) / 2, 1.1), Math.hypot((AREA.x[1] - AREA.x[0]) / 2, (AREA.top - GROUND_Y) / 2, 0.8) + 0.3)
+ * splashes' own bounds for the camera to cull them by: always the same strip (item 1976: that of whichever side's seen). (Left never culled, their copies'
+ * sphere was worked out afresh every frame as they moved: scene/render/materialNormalize's copiesSphere) */
+function boundsOf(b: readonly [number, number, number, number], top: number, out: THREE.Sphere) {
+  out.center.set((b[0] + b[2]) / 2, (GROUND_Y + top) / 2, (b[1] + b[3]) / 2)
+  out.radius = Math.hypot(b[2] - b[0], top - GROUND_Y, b[3] - b[1]) / 2 + 0.3
+  return out
+}
+const VIEW = new THREE.Frustum(), VIEW_M = new THREE.Matrix4(), VIEW_S = new THREE.Sphere(), BOTH = new THREE.Sphere()
 /** the roof under the rain: from in front of the band's foot rail out to its edge's end tiles (in front of those, the eave's edge: no streak
  * ends there, as before) */
 const ROOF_Z = [FLASHING_Z, 1.05] as const
@@ -129,36 +168,51 @@ const ROOF_Z = [FLASHING_Z, 1.05] as const
  * out past the ground's end into nothing), from 1.2 m up; and from the gravel's left end in, not over the bare earth past it. (Item 1297:
  * the low front from the eave's end on, the front no longer over it there: it began 0.3 past the eave's end while the front ran on 0.58
  * past its post, over the low front) */
-const topAt = (x: number) => (x < EAVE.x[0] - 0.04 ? GROUND_Y + 1.2 : AREA.top)
+// (item 1976: over the road past the strip there was, over people's heads and umbrellas; in the yard as along the low front, its rooms open at the back as well,
+// but round the street lamp while it's lit: from over the lamp, down through its light)
+const topAt = (x: number, z: number) => (z < BEHIND || x < EAVE.x[0] - 0.04 ? GROUND_Y + (underLamp(x, z) ? LAMP_RAIN.top : 1.2) : z > 1.8 ? GROUND_Y + 2 : TOP)
+const underLamp = (x: number, z: number) => z < BEHIND && LAMP !== null && BIN_LIT.k > 0.3 && Math.hypot(x - LAMP.x, z - LAMP.z) < LAMP_RAIN.round
 type Streak = { x: number; y: number; z: number; v: number; floor: number; land: number; on: number }
 /** (item 1929) and over what's taller than that */
-const fromAt = (s: Streak) => Math.max(topAt(s.x), s.floor + 0.35)
+const fromAt = (s: Streak) => Math.max(topAt(s.x, s.z), s.floor + 0.35)
 /** (item 1929) whether the rain gets there at all: not under the front's eave */
-const rainedOn = (x: number, z: number) => !(x > EAVE.x[0] - 0.04 && x < EAVE.x[1] + 0.04 && z < EAVE.z + 0.06)
+const rainedOn = (x: number, z: number) => z < BEHIND || !(x > EAVE.x[0] - 0.04 && x < EAVE.x[1] + 0.04 && z < EAVE.z + 0.06)
+/** whether one there (their head, an umbrella's tip) is out in it: past the front's eave or either end of it; (item 1976) in the yard, out from under the back
+ * door's canopy */
+const outInIt = (x: number, y: number, z: number) => {
+  if (z > BEHIND) return z > EAVE.z - 0.1 || x < EAVE.x[0] || x > EAVE.x[1]
+  const q = squareAt(OVER, x, z)
+  return z < GROUND.back + 0.05 && !(q >= 0 && OVER.on[q] === CANOPY && OVER.top[q] > y)
+}
 /** a streak's place in the area (x, z) and where it ends (`floor`): the ground; over the eave its roof's tiles (item 1611: it was kept out of
  * the eave's whole column), not its edge; none in the door's bamboo (as far out as it reaches, 1.36: say 1.4). As many to a square metre
  * everywhere (picked from the roof's back to the area's front, those behind the area's front edge kept only over the roof) */
-function spot(s: Streak) {
+// (item 1976: `yard`: in the yard, onto its concrete and whatever stands on it)
+function spot(s: Streak, yard: boolean) {
   s.on = 0
-  for (let k = 0; k < 24; k++) {
-    const x = rnd(AREA.x[0], AREA.x[1]), eave = x > EAVE.x[0] - 0.04 && x < EAVE.x[1] + 0.04
-    const z = rnd(ROOF_Z[0], AREA.z[1])
-    if (!eave && z < AREA.z[0]) continue
-    if (x > BAMBOO_X[0] && x < BAMBOO_X[1] && z < 1.4) continue
+  const b = yard ? GROUND.yard : GROUND.front
+  for (let k = 0; b && k < 24; k++) {
+    const x = rnd(b[0], b[2]), eave = !yard && x > EAVE.x[0] - 0.04 && x < EAVE.x[1] + 0.04
+    const z = rnd(yard ? b[1] : ROOF_Z[0], b[3])
+    if (!yard) {
+      if (!eave && z < b[1]) continue
+      if (x > BAMBOO_X[0] && x < BAMBOO_X[1] && z < 1.4) continue
+    }
     if (eave && z < EAVE.z + 0.06) {
       const top = z < ROOF_Z[1] ? roofTopAt(x, z) : null
       if (top === null) continue
       s.x = s.land = x; s.z = z; s.floor = top - FACADE_DROP
       return
     }
-    if (!inArea(x, z)) continue
+    if (rainedGround(GROUND, x, z) !== (yard ? 2 : 1)) continue
     s.x = s.land = x; s.z = z; s.floor = GROUND_Y
     // (item 1929: onto the bins, the menu board, the stone lantern, where they stand)
     const q = squareAt(OVER, x, z)
     if (q >= 0 && OVER.on[q]) { s.on = OVER.on[q]; s.floor = OVER.top[q] }
     return
   }
-  s.x = s.land = AREA.x[0] + 0.3; s.z = AREA.z[1] - 0.1; s.floor = GROUND_Y
+  const f = b ?? GROUND.front
+  s.x = s.land = (f[0] + f[2]) / 2; s.z = yard ? f[1] + 0.2 : f[3] - 0.2; s.floor = GROUND_Y
 }
 /**
  * Where the drips let go (the doorway's frame), how much water comes to each (roofShape's share: 1 a plain trough's) and where its drops
@@ -258,14 +312,14 @@ function findThings(g: THREE.Object3D) {
   while (top.parent) top = top.parent
   for (let i = 0; i < THINGS.length; i++) FOUND[i] = null
   top.traverse((o) => {
-    const i = o.userData.editId ? THINGS.findIndex((t) => t.id === o.userData.editId) : -1
+    const id = (o.userData.editId ?? o.userData.rained) as string | undefined, i = id ? THINGS.findIndex((t) => t.id === id) : -1
     if (i >= 0) FOUND[i] ??= o
   })
 }
 /** the `i`-th of them laid on the map as it stands now (moved in the editor, a lid up), in the drips' frame (`g`'s), and under the rain's film */
 function measureThing(i: number, g: THREE.Object3D, film: ThingFilm) {
   liftOff(OVER, i + 1)
-  const root = FOUND[i], run = RUNS[i], still = STOOD[i], at: number[] = [], ways: number[] = []
+  const root = FOUND[i], run = RUNS[i], still = STOOD[i], at: number[] = [], ways: number[] = [], above = THINGS[i].above ?? -Infinity
   still.length = 0
   let top = GROUND_Y
   if (root?.parent) {
@@ -283,7 +337,7 @@ function measureThing(i: number, g: THREE.Object3D, film: ThingFilm) {
         // (and under the film: what faces the sky or out)
         const ux = c[b] - c[a], uy = c[b + 1] - c[a + 1], uz = c[b + 2] - c[a + 2], vx = c[d] - c[a], vy = c[d + 1] - c[a + 1], vz = c[d + 2] - c[a + 2]
         const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, n = Math.hypot(nx, ny, nz)
-        if (n < 1e-9 || ny < -0.35 * n) continue
+        if (n < 1e-9 || ny < -0.35 * n || Math.min(c[a + 1], c[b + 1], c[d + 1]) < above) continue
         top = Math.max(top, c[a + 1], c[b + 1], c[d + 1])
         for (const q of [a, b, d]) { at.push(c[q], c[q + 1], c[q + 2]); ways.push(Math.round((127 * nx) / n), Math.round((127 * ny) / n), Math.round((127 * nz) / n)) }
       }
@@ -294,7 +348,7 @@ function measureThing(i: number, g: THREE.Object3D, film: ThingFilm) {
   // (one all of it under the shop's eave, none)
   if (!off.area) at.length = ways.length = 0
   film.set(i, new Float32Array(at), new Int8Array(ways), top, THINGS[i].round)
-  filmOver(OVER, [EAVE.x[0] - 0.04, EAVE.x[1] + 0.04, EAVE.z + 0.06])
+  filmOver(OVER, [EAVE.x[0] - 0.04, EAVE.x[1] + 0.04, EAVE.z + 0.06, 0])
 }
 /** (item 1929) how wet each of them looks this frame, it raining `k` hard on them (0: not): soaked in some seconds, dry again in a couple of minutes; its
  * film put away while its lid's up or it's being moved, and laid afresh where it's come to stand */
@@ -385,6 +439,9 @@ const SPLASH_TEX = (() => {
 const SPLASH_GEO = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2)
 const STREAK_MAT = new THREE.MeshBasicMaterial({ color: '#d3dbe3', map: STREAK_TEX, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })
 STREAK_MAT.name = 'DoorRain'
+/** (item 1976) those falling through the street lamp's light by night, brighter as it's lit; how many at once (some 150 in the hardest rain) */
+const LAMP_MAT = STREAK_MAT.clone(), LAMP_WHITE = new THREE.Color('#f1fbf5'), LAMP_STREAKS = 400
+LAMP_MAT.name = 'LampRain'
 /** (the splashes added on: each one's colour its strength, black gone. (Item 1821) As THREE.AdditiveBlending has it but for the picture's own
  * alpha, left as it is: that adds the whole card's to it, so over the earth's edge, which fades out to the page behind, each was a black square) */
 const SPLASH_MAT = new THREE.MeshBasicMaterial({
@@ -455,8 +512,9 @@ const ribTip = (on: THREE.Object3D, i: number, inv: THREE.Matrix4, out: THREE.Ve
  * round it, `hard` how hard (0..1); set while the rain's drawn */
 export const FLUNG: { at: ((p: THREE.Vector3, n: number, hard: number) => void) | null } = { at: null }
 /** (item 1821) whether a foot there is down out before the shop: the earth, the gravel, the door's steps, from the door's own line out */
+// (item 1976: or out of the back door: its landing, its steps, the yard)
 const outThere = (x: number, y: number, z: number) =>
-  z > DOOR_ZONE.line && z < SHELTER.z && x > SHELTER.x[0] && x < SHELTER.x[1] && y > SHELTER.y[0] && y < SHELTER.y[1]
+  ((z > DOOR_ZONE.line && z < SHELTER.z) || (z < GROUND.back + 0.1 && z > GROUND.ground[1])) && x > SHELTER.x[0] && x < SHELTER.x[1] && y > SHELTER.y[0] && y < SHELTER.y[1]
 /** whether that place on the ground (the doorway's frame, `g`'s) is in a puddle's water: its own rings there; `at` to work in */
 function inPuddle(g: THREE.Object3D, at: THREE.Vector3, pools: typeof WATER_GROUND.water, x: number, z: number) {
   const p = g.localToWorld(at.set(x, GROUND_Y, z)).applyMatrix4(WATER_GROUND.inv)
@@ -497,11 +555,12 @@ export const DoorRain = memo(function DoorRain() {
   const made = useMemo(() => {
     const ALL = SPLASHES + LANDS
     const streaks = new THREE.InstancedMesh(STREAK_GEO, STREAK_MAT, STREAK_POOL)
+    const lamplit = new THREE.InstancedMesh(STREAK_GEO, LAMP_MAT, LAMP_STREAKS)
     // (the drops falling, and one gathering at each place)
     const drops = new THREE.InstancedMesh(DROP_GEO, STREAK_MAT, DROPS + RIM_DROPS + COLS.length)
     const splashes = new THREE.InstancedMesh(SPLASH_GEO, SPLASH_MAT, ALL)
-    for (const m of [streaks, drops, splashes]) {
-      if (m === drops) m.frustumCulled = false; else m.boundingSphere = STRIP
+    for (const m of [streaks, lamplit, drops, splashes]) {
+      if (m === drops) m.frustumCulled = false; else m.boundingSphere = m === lamplit ? new THREE.Sphere() : BOTH
       m.visible = false
       m.raycast = () => {}
       m.renderOrder = 3
@@ -511,7 +570,8 @@ export const DoorRain = memo(function DoorRain() {
     for (let i = 0; i < ALL; i++) splashes.setColorAt(i, black)
     // (the streaks: each its place, where it ends and its own pace a little; the drips' places: when the next drop starts to gather, how far
     // it's gathered (-1 none); the drops falling: from which, their height and speed; the splashes: where, how high, how big, how far through)
-    const st = Array.from({ length: STREAK_POOL }, () => { const s: Streak = { x: 0, y: 0, z: 0, v: rnd(0.85, 1.15), floor: GROUND_Y, land: 0, on: 0 }; spot(s); s.y = rnd(s.floor, topAt(s.x)); return s })
+    // (item 1976: each side of the house its own, as many as its ground's big, made as the first shower starts: raise)
+    const sides: Side[] = [false, true].map((yard) => ({ yard, st: [], many: 0, seen: true, near: 1, bounds: new THREE.Sphere() }))
     const cl = COLS.map(() => ({ next: rnd(0, 1.2), bead: -1, beadS: BEAD_S }))
     const dr = Array.from({ length: DROPS }, () => ({ col: -1, y: 0, v: 0 }))
     // (item 1821: those off the umbrellas' rims; the umbrellas up, in this frame: `caps`, as many of them as `up`)
@@ -525,12 +585,29 @@ export const DoorRain = memo(function DoorRain() {
     // COLS.length), onto `targets`)
     // (item 1929: the wet over what stands there, and over the umbrellas (KasaFilm); the rain heard on them, and how long till it's listened to again)
     const film = new ThingFilm(THINGS.map((t) => t.on)), wet: KasaWet = { kasas: null }
-    return { streaks, drops, splashes, st, cl, dr, sp, rim, caps, heads, film, wet, hear: 0, overAgain: 0, looked: false, laying: THINGS.length, inv: new THREE.Matrix4(), m4: new THREE.Matrix4(), col: new THREE.Color(), sky: '', landing: COLS.length, landAgain: 0, targets: [] as THREE.Object3D[], shear: new THREE.Matrix4(), next: 0, at: new THREE.Vector3(), heel: new THREE.Vector3(), back: new THREE.Vector3() }
+    return { streaks, lamplit, drops, splashes, sides, cl, dr, sp, rim, caps, heads, film, wet, hear: 0, overAgain: 0, looked: false, tries: 0, laying: THINGS.length, inv: new THREE.Matrix4(), m4: new THREE.Matrix4(), col: new THREE.Color(), sky: '', landing: COLS.length, landAgain: 0, targets: [] as THREE.Object3D[], shear: new THREE.Matrix4(), next: 0, at: new THREE.Vector3(), heel: new THREE.Vector3(), back: new THREE.Vector3() }
   }, [])
+  /** (item 1976) the ground as it is now, and each side's streaks as many as that takes */
+  const raise = (g: THREE.Object3D) => {
+    layOut(g)
+    const size = groundSizes(GROUND)
+    for (const q of made.sides) {
+      const b = q.yard ? GROUND.yard : GROUND.front
+      q.many = b ? streaksOver(q.yard ? size.yard : size.front) : 0
+      if (b) boundsOf(b, q.yard ? GROUND_Y + LAMP_RAIN.top : TOP, q.bounds)
+      for (const n = Math.ceil(q.many * (1 + GUST_MORE)); q.st.length < n;) {
+        const s: Streak = { x: 0, y: 0, z: 0, v: rnd(0.85, 1.15), floor: GROUND_Y, land: 0, on: 0 }
+        spot(s, q.yard); s.y = rnd(s.floor, topAt(s.x, s.z)); q.st.push(s)
+      }
+    }
+    BOTH.copy(made.sides[0].bounds)
+    if (made.sides[1].many) BOTH.union(made.sides[1].bounds)
+    if (LAMP) made.lamplit.boundingSphere!.set(LAMP, LAMP_RAIN.far + 0.4)
+  }
   const group = useRef<THREE.Group>(null)
   useEffect(() => {
     warmLater(new THREE.Mesh(made.film.geometry, made.film.mesh.material))
-    return () => { rainPatter.stop(); for (const m of [made.streaks, made.drops, made.splashes, made.film]) m.dispose() }
+    return () => { rainPatter.stop(); for (const m of [made.streaks, made.lamplit, made.drops, made.splashes, made.film]) m.dispose() }
   }, [made])
   // (item 1821: a foot down out there on wet ground: no dust off it; while it rains on it (not under the eave), a ring where it came down (a
   // puddle's water has its own: ground.tsx's) and a drop or a few hopping up behind it, fanned out; less at a walk than at a run)
@@ -540,9 +617,11 @@ export const DoorRain = memo(function DoorRain() {
       if (!g || raisesDust(k, GROUND_WET.k)) return false
       const p = made.heel.copy(heel).applyMatrix4(made.inv.copy(g.matrixWorld).invert())
       if (!outThere(p.x, p.y, p.z)) return false
-      if (!WET_STEP.falls || !inArea(p.x, p.z) || p.z < AREA.z[0] || (p.z < EAVE.z && p.x > EAVE.x[0] && p.x < EAVE.x[1])) return true
+      if (!WET_STEP.falls || !inArea(p.x, p.z) || !(p.z > BEHIND ? rainedOn(p.x, p.z) : outInIt(p.x, p.y, p.z))) return true
       const n = stepDrops(k, run), b = made.back.set(backX, 0, backZ).transformDirection(made.inv)
-      if (!inPuddle(g, made.at, WATER_GROUND.water, p.x, p.z)) ringAt(made.sp, p.x, GROUND_Y + 0.0155, p.z, stepRing(k, run))
+      // (item 1976: on the back door's steps, on the tread)
+      const tread = p.y > GROUND_Y + 0.06
+      if (tread || !inPuddle(g, made.at, WATER_GROUND.water, p.x, p.z)) ringAt(made.sp, p.x, tread ? p.y : GROUND_Y + 0.0155, p.z, stepRing(k, run))
       for (let i = 0; i < n; i++) {
         const out = rnd(0.4, 0.8), side = (n > 1 ? (2 * i) / (n - 1) - 1 : rnd(-0.5, 0.5)) * rnd(0.4, 0.7)
         letGo(made.rim, p.x, p.y, p.z, -stepHop(k, run) * rnd(0.75, 1.1), b.x * out - b.z * side, b.z * out + b.x * side, 1.3, 0.6)
@@ -566,7 +645,7 @@ export const DoorRain = memo(function DoorRain() {
   }, [made])
   useFrame(({ camera }, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05), k = RAIN_NOW.k
-    const { streaks, drops, splashes, st, cl, dr, sp, rim, caps, heads, m4, col } = made
+    const { streaks, lamplit, drops, splashes, sides, cl, dr, sp, rim, caps, heads, m4, col } = made
     // (the streaks while it rains; the drips while there's water to come off the roof, a while after it's stopped as well)
     const on = k > 0.02, runs = RAIN_NOW.left > 0.02
     WET_STEP.falls = on
@@ -583,7 +662,13 @@ export const DoorRain = memo(function DoorRain() {
     // (item 1929: the same for what's out there seen from above, a piece a frame: as a shower starts, and every LAND_AGAIN s while it rains)
     if (on && g) {
       made.overAgain -= dt
-      if (made.overAgain <= 0 && made.laying >= THINGS.length) { if (!made.looked || FOUND.some((o) => o && !o.parent)) { made.looked = true; findThings(g) } made.overAgain = LAND_AGAIN; made.laying = 0 }
+      if (made.overAgain <= 0 && made.laying >= THINGS.length) {
+        // (item 1976: and once the yard's laid, raining as the page loads; what isn't there yet looked for a few times more)
+        const first = !made.looked || (!GROUND.yard && !!YARD_PLACE.plan)
+        if (first) { raise(g); made.tries = 0 }
+        if (first || FOUND.some((o) => (o ? !o.parent : made.tries < 4))) { made.looked = true; made.tries++; findThings(g) }
+        made.overAgain = LAND_AGAIN; made.laying = 0
+      }
       // (only what's not as it was)
       if (made.laying < THINGS.length) { const i = made.laying++; if (!STOOD[i].length || !stillThere(i)) measureThing(i, g, made.film) }
     } else { made.overAgain = 0; made.looked = false }
@@ -596,6 +681,7 @@ export const DoorRain = memo(function DoorRain() {
     for (let i = 0; i < DROPS; i++) if (dr[i].col >= 0) { anyDrop = true; break }
     for (let i = 0; i < RIM_DROPS && !anyDrop; i++) if (rim[i].on) anyDrop = true
     streaks.visible = on
+    if (!on) lamplit.visible = false
     drops.visible = on || runs || anyDrop
     splashes.visible = on || anySplash
     if (!on) rainPatter.stop()
@@ -607,10 +693,21 @@ export const DoorRain = memo(function DoorRain() {
     // along that line, more of them and faster in a gust; any other day straight down as ever)
     const gust = WIND_NOW.gust, slant = WIND_NOW.dir * SLANT * WIND_NOW.k
     // (item 1821: each as long, as thick and as quick as the rain is hard)
-    const n = Math.min(STREAK_POOL, Math.round(STREAKS * streakShare(k) * (1 + GUST_MORE * gust))), fall = FALL * streakPace(k) * (1 + GUST_FALL * gust)
+    const share = streakShare(k) * (1 + GUST_MORE * gust), fall = FALL * streakPace(k) * (1 + GUST_FALL * gust)
     const sh = made.shear, long = streakLong(k), wide = streakWide(k), land = landSize(k), pools = WATER_GROUND.water
     // (a streak's top leant back up the wind: its points carried across by `slant` a unit up)
     sh.set(wide, -slant * long, 0, 0, 0, long, 0, 0, 0, 0, wide, 0, 0, 0, 0, 1)
+    // (item 1976: which side of the house's ground the camera sees, and which it's on)
+    if (g) {
+      VIEW.setFromProjectionMatrix(VIEW_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+      const at = made.at.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(made.inv.copy(g.matrixWorld).invert())
+      for (const q of sides) {
+        q.seen = q.many > 0 && VIEW.intersectsSphere(VIEW_S.copy(q.bounds).applyMatrix4(g.matrixWorld))
+        const to = at.z < BEHIND === q.yard ? 1 : FAR_SIDE
+        q.near = q.near < to ? Math.min(to, q.near + dt) : Math.max(to, q.near - dt)
+      }
+      streaks.boundingSphere = splashes.boundingSphere = sides[0].seen === sides[1].seen ? BOTH : sides[sides[0].seen ? 0 : 1].bounds
+    }
     // (item 1929: what's out there: as wet as it's raining, dripping off its low edges the more of it the rain's on, a while on after it's stopped)
     for (let i = 0; i < THINGS.length; i++) {
       const run = RUNS[i]
@@ -636,7 +733,7 @@ export const DoorRain = memo(function DoorRain() {
         const w = u.on.matrixWorld.elements, lean = made.back.set(w[4], w[5], w[6]).transformDirection(inv)
         c.ax = lean.x; c.az = lean.z
         up++
-        const away = c.z > EAVE.z - 0.1 || c.x < EAVE.x[0] || c.x > EAVE.x[1]
+        const away = outInIt(c.x, c.y, c.z)
         u.wet = away && k > u.wet ? Math.min(k, u.wet + dt / CANOPY_WET) : Math.max(away ? k : 0, u.wet - dt / CANOPY_DRY)
         // (item 1929: its cloth wet through in a few steps out in it, and wet till it's put up)
         if (away && on) u.look = Math.max(u.look, Math.min(soakedBy(k), u.look + (dt * soakedBy(k)) / CLOTH_WET))
@@ -647,7 +744,7 @@ export const DoorRain = memo(function DoorRain() {
         if (Math.random() >= rimDrips(u.wet) * dt) continue
         // (item 1929: down its ribs and off their tips, a string of drops at each: of two of them the lower, so leant over it's off its low side)
         const a = ribTip(u.on, Math.floor(Math.random() * RIBS), inv, made.at), b = ribTip(u.on, Math.floor(Math.random() * RIBS), inv, made.heel), low = a.y <= b.y ? a : b
-        if (low.z < RIM_Z) continue
+        if (low.z < RIM_Z && low.z > BEHIND) continue
         letGo(rim, low.x, low.y - DROP_H * 0.42, low.z, 0.3)
       }
     }
@@ -663,7 +760,7 @@ export const DoorRain = memo(function DoorRain() {
         const u = HEADS_OUT[q]
         if (now - u.at > KASA_GONE) { HEADS_OUT.splice(q, 1); continue }
         const p = made.at.set(u.x, u.y, u.z).applyMatrix4(inv), r = u.r * unit
-        const away = p.z < SHELTER.z && p.z > EAVE.z - 0.1 && p.y > SHELTER.y[0] && p.y < SHELTER.y[1] + 1.6
+        const away = p.z < SHELTER.z && (p.z > EAVE.z - 0.1 || (p.z < BEHIND && outInIt(p.x, p.y, p.z))) && p.y > SHELTER.y[0] && p.y < SHELTER.y[1] + 1.6
         u.wet = away && k > u.wet ? Math.min(k, u.wet + dt / CANOPY_WET) : Math.max(away ? k : 0, u.wet - dt / CANOPY_DRY)
         if (!away) continue
         const c = (heads[out] ??= { x: 0, y: 0, z: 0, r: 0, drop: 0, on: 'bare' })
@@ -682,49 +779,63 @@ export const DoorRain = memo(function DoorRain() {
       camera.getWorldPosition(EAR).applyMatrix4(made.inv.copy(g.matrixWorld).invert())
       for (const q of NEAREST) q.loud = 0
       for (let i = 0; i < THINGS.length; i++) { const e = RUNS[i].eaves; if (e.length) { const q = e[e.length >> 1]; nearer(THINGS[i].on, k, q.x, q.y, q.z) } }
-      for (let j = 0; j < up; j++) { const c = caps[j]; if (c.z > EAVE.z - 0.1 || c.x < EAVE.x[0] || c.x > EAVE.x[1]) nearer('cloth', k, c.x, c.y, c.z) }
+      for (let j = 0; j < up; j++) { const c = caps[j]; if (outInIt(c.x, c.y, c.z)) nearer('cloth', k, c.x, c.y, c.z) }
       for (let j = 0; j < out; j++) if (heads[j].on === 'vinyl') nearer('vinyl', k, heads[j].x, heads[j].y, heads[j].z)
-      const through = EAR.z > DOOR_ZONE.line ? 1 : INDOORS + (BY_DOOR - INDOORS) * DOOR_OPEN.k
-      for (const q of NEAREST) rainPatter.set(q.on, q.loud * through, q.loud > 0 ? heard(HEARD.set(q.x, q.y, q.z).applyMatrix4(g.matrixWorld)).pan : 0)
+      for (const q of NEAREST) rainPatter.set(q.on, q.loud, q.loud > 0 ? heard(HEARD.set(q.x, q.y, q.z).applyMatrix4(g.matrixWorld)).pan : 0)
     }
-    for (let i = 0; i < n; i++) {
-      const s = st[i]
-      s.y -= fall * s.v * dt
-      // (item 1821: onto an umbrella: none of it past its cloth, a small splash on it now and then)
-      for (let j = 0; j < up; j++) {
-        const h = canopyOver(caps[j], s.x, s.z)
-        if (h === null || s.y >= h) continue
-        // (item 1929: hopping crisply off its taut cloth)
-        if (s.y > h - 0.4) hits(made, 'cloth', s.x, h, s.z, k)
-        const over = Math.min(0.3, h - s.y)
-        spot(s); s.y = fromAt(s) - over
-        break
+    // (item 1976: those in the street lamp's light drawn brighter, as it is)
+    const lamp = sides[1].seen && BIN_LIT.k > 0.02 ? LAMP : null
+    if (lamp) { LAMP_MAT.color.copy(STREAK_MAT.color).lerp(LAMP_WHITE, BIN_LIT.k); LAMP_MAT.opacity = Math.min(1, STREAK_MAT.opacity * (1 + 0.9 * BIN_LIT.k)) }
+    let w = 0, lw = 0
+    for (const q of sides) {
+      if (!q.seen) continue
+      const n = Math.min(q.st.length, STREAK_POOL - w, Math.round(q.many * share * q.near))
+      for (let i = 0; i < n; i++) {
+        const s = q.st[i]
+        s.y -= fall * s.v * dt
+        // (item 1821: onto an umbrella: none of it past its cloth, a small splash on it now and then)
+        for (let j = 0; j < up; j++) {
+          const h = canopyOver(caps[j], s.x, s.z)
+          if (h === null || s.y >= h) continue
+          // (item 1929: hopping crisply off its taut cloth)
+          if (s.y > h - 0.4) hits(made, 'cloth', s.x, h, s.z, k)
+          const over = Math.min(0.3, h - s.y)
+          spot(s, q.yard); s.y = fromAt(s) - over
+          break
+        }
+        // (item 1929: onto someone with no umbrella: low off their raincoat, into them if they've nothing)
+        for (let j = 0; j < out; j++) {
+          const h = overThem(heads[j], s.x, s.z)
+          if (h === null || s.y >= h) continue
+          if (s.y > h - 0.4) hits(made, heads[j].on, s.x, h, s.z, k)
+          const over = Math.min(0.3, h - s.y)
+          spot(s, q.yard); s.y = fromAt(s) - over
+          break
+        }
+        if (s.y < s.floor) {
+          // (item 1929: onto a bin's lid, the menu board, the stone lantern)
+          if (s.on) hits(made, THINGS[s.on - 1].on, s.land, s.floor, s.z, k)
+          // (item 1821: down on open ground, some leave a splash; none in a puddle's water (the floor's frame), its own rings there)
+          else if (g && s.floor === GROUND_Y && Math.random() < LAND_ODDS && !inPuddle(g, made.at, pools, s.land, s.z))
+            plop(made, s.land, GROUND_Y + 0.0155, s.z, land * rnd(0.7, 1.3))
+          const over = s.floor - s.y
+          spot(s, q.yard); s.y = fromAt(s) - over
+        }
+        s.x = s.land - slant * (s.y - s.floor)
+        if (s.x < GROUND.ground[0] || s.x > GROUND.ground[2]) continue
+        m4.copy(sh); m4.elements[12] = s.x; m4.elements[13] = s.y; m4.elements[14] = s.z
+        if (lamp && q.yard && lw < LAMP_STREAKS && litByLamp(s.x - lamp.x, s.y - lamp.y, s.z - lamp.z, (s.v - 0.85) / 0.3)) lamplit.setMatrixAt(lw++, m4)
+        else streaks.setMatrixAt(w++, m4)
       }
-      // (item 1929: onto someone with no umbrella: low off their raincoat, into them if they've nothing)
-      for (let j = 0; j < out; j++) {
-        const h = overThem(heads[j], s.x, s.z)
-        if (h === null || s.y >= h) continue
-        if (s.y > h - 0.4) hits(made, heads[j].on, s.x, h, s.z, k)
-        const over = Math.min(0.3, h - s.y)
-        spot(s); s.y = fromAt(s) - over
-        break
-      }
-      if (s.y < s.floor) {
-        // (item 1929: onto a bin's lid, the menu board, the stone lantern)
-        if (s.on) hits(made, THINGS[s.on - 1].on, s.land, s.floor, s.z, k)
-        // (item 1821: down on open ground, some leave a splash; none in a puddle's water (the floor's frame), its own rings there)
-        else if (g && s.floor === GROUND_Y && Math.random() < LAND_ODDS && !inPuddle(g, made.at, pools, s.land, s.z))
-          plop(made, s.land, GROUND_Y + 0.0155, s.z, land * rnd(0.7, 1.3))
-        const over = s.floor - s.y
-        spot(s); s.y = fromAt(s) - over
-      }
-      s.x = s.land - slant * (s.y - s.floor)
-      if (s.x < AREA.x[0] || s.x > AREA.x[1]) m4.makeScale(0, 0, 0)
-      else { m4.copy(sh); m4.elements[12] = s.x; m4.elements[13] = s.y; m4.elements[14] = s.z }
-      streaks.setMatrixAt(i, m4)
     }
-    streaks.count = n
-    streaks.instanceMatrix.needsUpdate = true
+    lamplit.visible = lw > 0
+    lamplit.count = lw
+    lamplit.instanceMatrix.clearUpdateRanges()
+    if (lw) { lamplit.instanceMatrix.addUpdateRange(0, lw * 16); lamplit.instanceMatrix.needsUpdate = true }
+    streaks.count = w
+    // (only what's drawn of them sent)
+    streaks.instanceMatrix.clearUpdateRanges()
+    if (w) { streaks.instanceMatrix.addUpdateRange(0, w * 16); streaks.instanceMatrix.needsUpdate = true }
     // (the drips: at each place a drop gathers after a while (the more water comes there and the harder the rain, the sooner), swelling on
     // the edge, short and round; then lets go and falls, drawn out the faster it goes, and splashes where it lands)
     let dn = 0
@@ -803,12 +914,17 @@ export const DoorRain = memo(function DoorRain() {
       splashes.setColorAt(sn++, col.setScalar(a))
     }
     splashes.count = sn
-    splashes.instanceMatrix.needsUpdate = true
-    if (splashes.instanceColor) splashes.instanceColor.needsUpdate = true
+    const lit = splashes.instanceColor
+    splashes.instanceMatrix.clearUpdateRanges(); lit?.clearUpdateRanges()
+    if (sn) {
+      splashes.instanceMatrix.addUpdateRange(0, sn * 16); splashes.instanceMatrix.needsUpdate = true
+      if (lit) { lit.addUpdateRange(0, sn * 3); lit.needsUpdate = true }
+    }
   })
   return (
     <group name="door-rain" ref={group}>
       <primitive object={made.streaks} />
+      <primitive object={made.lamplit} />
       <primitive object={made.drops} />
       <primitive object={made.splashes} />
       <primitive object={made.film.mesh} />

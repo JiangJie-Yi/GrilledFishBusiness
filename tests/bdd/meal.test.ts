@@ -87,9 +87,9 @@ feature('客人吃東西：手上在吃哪一樣，少的就是哪一樣（第 1
         if (n <= 8) { expect(p.length).toBeGreaterThanOrEqual(4); expect(p.length).toBeLessThanOrEqual(5) }
       }
     })
-    and('一口最多兩塊；一份光是吃大約七秒，中間夾飯、喝一口、說句話，跟以前差不多', () => {
+    and('一口最多兩塊；一份光是吃六秒多，中間夾飯、喝一口、說句話，一餐跟以前差不多長', () => {
       for (let n = 2; n <= 12; n++) mouthfuls(n).forEach((x, i, p) => expect(x - (p[i - 1] ?? 0)).toBeLessThanOrEqual(2))
-      for (let n = 1; n <= 8; n++) { const c = mouthfuls(n).length; expect(c * mouthfulS(c)).toBeGreaterThan(6.5); expect(c * mouthfulS(c)).toBeLessThan(8) }
+      for (let n = 1; n <= 8; n++) { const c = mouthfuls(n).length; expect(c * mouthfulS(c)).toBeGreaterThan(6); expect(c * mouthfulS(c)).toBeLessThan(7) }
       expect(RICE_BITES * SMALL_S).toBeLessThan(12)
     })
     and('整塊的照大小：飯糰四口、魚排五口、整尾魚六口（用筷子一片一片剝），整尾魚也不超過九秒', () => {

@@ -129,7 +129,7 @@ export const GAME_GUIDE: GuidePage[] = [
     id: 'keys', tab: t('操作', '操作', 'Controls'), title: t('怎麼操作', '操作のしかた', 'How to play it'),
     lines: [
       { icon: 'eye', head: t('切換視角', '視点', 'Views'),
-        text: t('數字鍵 1～9、0 切換視角（0 是倉庫），左邊的 ` 鍵跟在老闆背後；也可以點左下的眼睛選。', '数字キー 1～9・0 で視点（0 は倉庫）、` キーで店主の後ろから。左下の目からも選べる。', 'Number keys 1-9 and 0 change the view (0 the stockroom), the ` key follows the owner; or pick one from the eye at the bottom left.') },
+        text: t('數字鍵 1～9、0 切換視角（0 是倉庫），右邊的 - 鍵看後院，左邊的 ` 鍵跟在老闆背後；也可以點左下的眼睛選。', '数字キー 1～9・0 で視点（0 は倉庫）、- キーで裏庭、` キーで店主の後ろから。左下の目からも選べる。', 'Number keys 1-9 and 0 change the view (0 the stockroom), the - key shows the back yard, the ` key follows the owner; or pick one from the eye at the bottom left.') },
       { icon: 'gamepad', head: t('轉動與縮放', '回転と拡大', 'Turn and zoom'),
         text: t('自由視角時，拖曳轉動，滾輪縮放。', '自由視点ではドラッグで回し、ホイールで拡大。', 'In the overview, drag to turn and use the wheel to zoom.') },
       { icon: 'search', head: t('點東西', 'クリック', 'Click things'),

@@ -177,10 +177,12 @@ export function dryVisit(v: CatVisit, st: CatStreet, water: readonly PuddleWater
   const stops: CatStop[] = []
   for (const s of v.stops) {
     if (s.kind === 'sniff') {
-      const x = dryStopX(s.x, st.sniffZ, water, st.bins[0] + 0.05, st.bins[1] - 0.05)
+      // (item 1976: at one thing of its own, its front where it is: there or not at all)
+      const x = s.z !== undefined ? (nearWater(water, s.x, s.z, SIT_REACH + WATER_KEEP) ? null : s.x) : dryStopX(s.x, st.sniffZ, water, st.bins[0] + 0.05, st.bins[1] - 0.05)
       if (x !== null) stops.push({ ...s, x })
     } else if (s.kind === 'sit' || s.kind === 'groom' || s.kind === 'look') {
-      const [lo, hi] = sideOf(s.x), x = dryStopX(s.x, st.laneZ, water, lo, hi)
+      // (item 1976: sat before the back door's steps, along them)
+      const [lo, hi] = v.yard && s.kind === 'sit' ? st.door : sideOf(s.x), x = dryStopX(s.x, st.laneZ, water, lo, hi)
       if (x !== null) stops.push({ ...s, x })
     } else if (s.kind === 'perch') {
       if (st.lid && !nearWater(water, s.x, st.lid.front + PERCH.from, SIT_REACH + WATER_KEEP)) stops.push(s)
@@ -201,6 +203,8 @@ export function dryVisit(v: CatVisit, st: CatStreet, water: readonly PuddleWater
   let turn = v.turn
   if (v.to === v.from) {
     if (kept.length) turn = kept[kept.length - 1].x
+    // (item 1976: in the yard, none to turn back from: through it and out)
+    else if (v.yard) return { ...v, stops: kept, to: v.from === 0 ? 1 : 0, turn: null }
     else if (turn !== null) {
       const [lo, hi] = sideOf(turn), t = dryStopX(turn, st.laneZ, water, lo, hi, TURN_REACH)
       // (nowhere dry to turn round on its side of the door's way: on past it, round the water, and out the other side)

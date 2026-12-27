@@ -10,7 +10,7 @@ import { RENDER_DEFAULT, type RenderPref } from '@/game/system/renderPrefs'
 import { EDIT_TEXT, NAMED_PIECES, pieceName } from '@/data/editText'
 import type { Lang } from '@/data/i18n'
 import { VIEW_SPOTS } from '@/data/views'
-import { applyGroup, AREA_REACH, areasOf, chainOf, isStill, leavesOf, parentOf, ROOM_TURN, undoGroup, viewOf, within, type ViewCam } from '@/game/system/editGroups'
+import { applyGroup, AREA_REACH, areasOf, chainOf, isStill, leavesOf, letGo, parentOf, ROOM_TURN, undoGroup, viewOf, within, type ViewCam } from '@/game/system/editGroups'
 import { dragStep, grown, indoors, outside, pushIn, type Hold, type Rect as FenceRect } from '@/game/system/editFence'
 import { glowOnly, HOVER } from '@/scene/interact/hoverGlow'
 import { setTip } from '@/scene/interact/hoverTip'
@@ -159,6 +159,8 @@ export const isArea = (id: string | null) => !!id && id.startsWith(AREA)
  * on one ring on the walnut stand's side now, a new piece); any group kept in the browser lets them go */
 const RETIRED = (id: string) => id === 'till-cashbox' || id === 'lightswitch' || /^lightswitch-wc-/.test(id) || /^wcswitch-[mf]$/.test(id) || /^(festoon|banners|nobori)/.test(id)
   || /^till-key-(set|door|tag|bike)$/.test(id)
+/** (item 1976) the mark of the bins having gone out to the yard behind (RELAIDS; loadGroups) */
+const BINS_OUT = 'jgs-edit-relaid-1976'
 const loadGroups = (): Record<string, Group> => {
   let g: Record<string, Group> = {}
   try { g = asRecord(JSON.parse(localStorage.getItem(KEY_G) ?? '{}')) as Record<string, Group> } catch { /* storage blocked */ }
@@ -250,6 +252,19 @@ const loadGroups = (): Record<string, Group> => {
       for (const [n, x] of Object.entries(g)) if (n !== 'grp-sink' && x.members.includes('sink-food-bin')) g[n] = { ...x, members: x.members.filter((m) => m !== 'sink-food-bin') }
       g['grp-sink'] = { ...g['grp-sink'], members: [...k.members, 'sink-food-bin'] }
     }
+  }
+  // (item 1976: the bins, out in the yard behind now: out of whatever group a browser kept them in, once (as their own places are: RELAIDS), so none that's been
+  // moved carries them off from there; into the yard's area with the rest as edit mode next opens (followAreas). The posters' group as it's made: their wall's
+  // laid out again about the back door, and moved from there one would hang across it)
+  if (relaidDue.some(([k]) => k === BINS_OUT)) {
+    g = letGo(g, ['dumpster', 'recyclecart', 'fooddrum'])
+    const p = g['grp-coolposters']
+    if (p) g['grp-coolposters'] = { ...p, t: [0, 0, 0], yaw: 0, s: 1, r: undefined }
+    try {
+      const done = new Set<string>(JSON.parse(localStorage.getItem('jgs-edit-group-foot-2') ?? '[]'))
+      if (done.delete('grp-coolposters')) localStorage.setItem('jgs-edit-group-foot-2', JSON.stringify([...done]))
+      localStorage.setItem(KEY_G, JSON.stringify(g))
+    } catch { /* storage blocked */ }
   }
   // (groups a browser kept from before their default place was moved: moved on by as much, once (its key marks it done))
   for (const [key, id] of GENKAN_SHIFT) {
@@ -674,6 +689,10 @@ const RELAIDS: [string, string[]][] = [
   ['jgs-edit-relaid-1878', ['waterdisp', 'cupbin']],
   // (item 1922, the owner's 「電風扇x調成0.35後，再Reset一次」: the wall's fan 0.35 on along the wall (DiningRoom's FAN_Z): what was kept for it dropped once)
   ['jgs-edit-relaid-1922', ['wallfan']],
+  // (item 1976, the owner's 「將垃圾桶往後院移動」: the dumpster, the recycling bins and the food drum out in the yard behind the shop, the cartons and the
+  // paper goods changed places by its new back door, three of the stock room's posters moved aside for it: what was kept for each, counted from where it
+  // stood (the bins' out front), dropped once, not every piece's with it)
+  [BINS_OUT, ['dumpster', 'recyclecart', 'fooddrum', 'crates', 'supplies', 'poster-nagisa', 'poster-kamome', 'poster-aozora']],
   // (item 1952, the owner's 「旁邊除了有米袋也有米桶」: the sacks laid out afresh round the rice bin: what was kept for the old ones dropped once)
   ['jgs-edit-relaid-1952', ['ricesacks', 'ricebin']],
   // (item 1965, the owner's 「座位看有沒有辦法騰出10個位置，座位要平均」: ten places where there were eight, each and the lamps between them somewhere else along the bar, the

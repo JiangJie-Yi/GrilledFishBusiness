@@ -51,12 +51,16 @@ export type CatStopKind = 'sniff' | 'sit' | 'groom' | 'look' | 'beg' | 'fight' |
 export type CatStreet = { laneZ: number; curbZ: number; sideX: [number, number]; backZ: number; round: number; door: [number, number]
   bins: [number, number]; sniffZ: number; steps?: CatSteps | null; dry?: CatDry[] | null; doorWay?: number; lid?: CatLid | null
   /** (item 1465) the building's front (its z): who's listening behind it hears the street through the wall */
-  front?: number }
-/** a stop on its way: what it does, where along the front (x), for how long (s of the game's pace) */
-export type CatStop = { kind: CatStopKind; x: number; secs: number; gap?: number }
+  front?: number
+  /** (item 1976) the ground's height under a point and whether a cat can stand there, where the street isn't the front's (the yard behind:
+   * game/world/yardCats) */
+  ground?: (x: number, z: number) => number; walkable?: (x: number, z: number) => boolean }
+/** a stop on its way: what it does, where along the front (x), for how long (s of the game's pace); (item 1976) how far out it stands to sniff at what's
+ * there (`z`: none, the street's sniffZ) */
+export type CatStop = { kind: CatStopKind; x: number; secs: number; gap?: number; z?: number }
 /** a visit: which cat; which side it comes in from and goes out by (0 the bins' end, 1 the door's); its stops in the order it comes to them;
- * turning back, where along the front it turns; (item 1204) whether it's come to be fed at the door */
-export type CatVisit = { coat: CatCoat; from: 0 | 1; to: 0 | 1; stops: CatStop[]; turn: number | null; beg?: boolean }
+ * turning back, where along the front it turns; (item 1204) whether it's come to be fed at the door; (item 1976) whether it's to the yard behind */
+export type CatVisit = { coat: CatCoat; from: 0 | 1; to: 0 | 1; stops: CatStop[]; turn: number | null; beg?: boolean; yard?: boolean }
 
 /** game minutes from the game's start to the first one (seen soon, the owner's way of looking at a thing), and between one and the next by
  * the light when the last went: oftener by night (the cats about, the fish on the grill), seldom by day */
@@ -173,7 +177,7 @@ export function catWay(v: CatVisit, st: CatStreet): { pts: CatPoint[]; stopAt: n
     if (s.kind === 'sniff' || (s.kind === 'perch' && st.lid)) {
       // (in toward the dumpster, its nose at its front, and back out to the line after; (item 1367) up onto its lids, in to where it springs
       // from, before it, and out from where it lands coming down)
-      const z = s.kind === 'perch' ? st.lid!.front + PERCH.from : st.sniffZ
+      const z = s.kind === 'perch' ? st.lid!.front + PERCH.from : s.z ?? st.sniffZ
       pts.push({ x: s.x - (v.from === 0 ? 0.12 : -0.12), z: st.laneZ }, { x: s.x, z })
       stopAt.push(len())
       pts.push({ x: s.x + (v.from === 0 ? 0.12 : -0.12), z: st.laneZ })

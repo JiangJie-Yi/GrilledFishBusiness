@@ -32,6 +32,11 @@ export const CELL_DRAW = { on: true }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __cellRuns: CELL_DRAW })
 /** (item 1833) set while only a part of the picture's drawn (scene/render/keptRoom): whether a stretch is in it */
 export const CELL_ONLY: { test: ((mesh: THREE.Object3D, k: number) => boolean) | null } = { test: null }
+/** (item 1976) a lamp's shadow camera whose light is stopped by a wall (the yard's street lamp's, by the house's back): the wall's plane in the world, its
+ * normal to the lit side. A stretch all of it behind it is left out of that lamp's map, as the lamp leaves out a mesh (guestbar/binLamp) */
+export const LIT_SIDE = new WeakMap<THREE.Camera, THREE.Plane>()
+/** which of a frustum's planes the wall's takes the place of: the far one (there's nothing past a lamp's reach) */
+export const FAR_PLANE = 4
 
 /** a stretch's box grown to take in a sphere (in the mesh's own frame): a piece moved along and put back where it stands */
 export function growCell(c: CellRuns, k: number, s: THREE.Sphere) {
@@ -80,7 +85,8 @@ export function cellDrawing(r: THREE.WebGLRenderer) {
     FRUSTUM.setFromProjectionMatrix(PV, camera.coordinateSystem, (camera as unknown as { reversedDepth?: boolean }).reversedDepth ?? false)
     const world = isIdentity(object.matrixWorld) ? null : object.matrixWorld
     // (a shadow's map: a stretch too small to cast left out, as the pacer turns such a mesh's castShadow off; the sun's: one indoors too)
-    const shadow = scene === null, sun = shadow && camera === SUN_MAP.camera
+    const shadow = scene === null, sun = shadow && camera === SUN_MAP.camera, wall = shadow ? LIT_SIDE.get(camera) : undefined
+    if (wall !== undefined) FRUSTUM.planes[FAR_PLANE].copy(wall)
     const n = c.first.length
     if (firsts.length < n) { firsts = new Int32Array(n); counts = new Int32Array(n) }
     runs = 0

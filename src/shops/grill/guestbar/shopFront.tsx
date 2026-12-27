@@ -13,7 +13,7 @@ import { inkModel } from '@/scene/render/inkHull'
 import { aimTip, setTip } from '@/scene/interact/hoverTip'
 import { getLights } from '@/scene/render/lightsStore'
 import { getEdit } from '@/shops/grill/edit'
-import { slideDoorSound } from '@/shops/grill/sounds/restroomSound'
+import { wheelDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { businessDay, rainAt, weatherOf } from '@/game/world/weather'
 import { runoff } from '@/game/world/roofRain'
 import { FIGURES, CARRIED, DOOR_LANE, ROOM_K } from '@/shops/grill/bar'
@@ -536,8 +536,9 @@ function GenkanDoorImpl() {
       }
     }
     // (a rumble as it starts to run either way, its knock home at the end of it shutting)
-    // (the shop's sliding doors' own sound (restroomSound's), as loud as it's near, as long as it runs)
-    if (now.opening !== was.opening && ref.current) slideDoorSound(now.opening, heard(ref.current.localToWorld(soundAt.set(DOOR_LANE.x, 1.0, DOOR_LANE.line))).near, now.opening ? DOOR_OPEN_S : DOOR_SHUT_S)
+    // (the shop's doors' on a rail in the floor own sound (restroomSound's; item 1968: these run on their sill's as the staff's and the toilets' do), as
+    // loud as it's near, as long as it runs)
+    if (now.opening !== was.opening && ref.current) wheelDoorSound(now.opening, heard(ref.current.localToWorld(soundAt.set(DOOR_LANE.x, 1.0, DOOR_LANE.line))).near, now.opening ? DOOR_OPEN_S : DOOR_SHUT_S)
   })
   // (the player's: pointed at, its leaves light up and the pointer's a hand, its tag says what a click does; clicked, it's slid open and kept
   // open, or let go (doorClicked); in edit mode nothing: the piece is picked as any other)

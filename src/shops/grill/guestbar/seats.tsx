@@ -103,6 +103,9 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   sipAt?: number; sipNext?: number; drunk?: number
   /** (item 1947) this sip's gone down: what's left of their drink's told already */
   sipHad?: boolean
+  /** (item 1947) opening the bottle they came back with (guestbar/uncapping): begun at (the bar's clock; none, shut still, or a drink with nothing to open), over, heard; stood back
+   * at its place after, for a toast; or the first sip taken up straight from before them */
+  capAt?: number; capDone?: boolean; capHeard?: boolean; capBack?: boolean; capFront?: boolean
   /** (item 1529) this sip a toast with the one they came with (paused for it as the drink's up: game/guests/motionCues), toasted already this
    * visit, its word said; when they began a stretch before getting up, done eating (-1: they don't) */
   toast?: boolean; toasted?: boolean; toastSaid?: boolean; stretchAt?: number
@@ -136,10 +139,10 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   talkFree?: number
   /** (item 1842) the speed the talk at the till goes by for them (game/money/payTalk's talkSpeed) */
   talkSpeed?: number
-  /** (item 1526) their food come, when their hands go together for it (ms, performance.now(): game/guests/pairTalk's saysItadaki); -1 they
+  /** (item 1526) their food come, when their hands go together for it (ms, the shop's clock: game/guests/pairTalk's saysItadaki); -1 they
    * don't; unset, not yet come */
   gassho?: number
-  /** (item 1526) when their food was first seen come (ms), and whether their 開動了 has been said */
+  /** (item 1526) when their food was first seen come (ms, the shop's clock), and whether their 開動了 has been said */
   fedAt?: number; gasshoSaid?: boolean
   /** (coming in) how long they've waited for the genkan's step, someone else on it (item 414) */
   stepHold?: number

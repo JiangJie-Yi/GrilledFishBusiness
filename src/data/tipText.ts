@@ -50,7 +50,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '開店就亮，告訴街上的人這裡是烤魚店': ['開店で灯り、焼き魚の店だと通りに知らせる', 'Lit at opening, telling the street: grilled fish here'],
   // (item 1368: the security camera under the head beam's right end beside the way in, and the floodlight on the shop front's top lighting the bins)
   '【門口】監視器': ['【入口】防犯カメラ', '[Entrance] Security camera'],
-  '照著門口與旁邊的垃圾區': ['入口と隣のゴミ置き場を映す', 'Watches the way in and the bins beside it'],
+  '照著門口與門前的空地': ['入口と店先の空き地を映す', 'Watches the way in and the ground before it'],
   // (items 1715-1717: the meters (what they've counted today: SHAPES) and the water dispenser)
   電表: ['電力量計', 'Electricity meter'],
   水表: ['水道メーター', 'Water meter'],
@@ -119,7 +119,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '左鍵打開，看門口的監視器': ['左クリックで入口の映像をつける', 'Left-click to watch the front door'],
   '天一暗，鏡頭旁那圈紅外線燈就亮起來': ['暗くなるとレンズの周りの赤外線ライトが点く', 'After dark the infrared ring round its lens comes on'],
   '【門口】照明燈': ['【入口】投光器', '[Entrance] Floodlight'],
-  'LED 投光燈，照著門外的垃圾區': ['LED投光器、表のゴミ置き場を照らす', 'An LED floodlight on the bins out front'],
+  'LED 投光燈，照著門前卸貨的空地': ['LED投光器、店先の荷下ろし場を照らす', 'An LED floodlight on the ground out front, where deliveries are set down'],
   '天一暗就自己亮起來，天亮熄': ['暗くなると自動で点き、夜明けに消える', 'On by itself at dusk, off at dawn'],
   '【掛軸】三味線美人圖': ['【掛軸】三味線美人図', '[Scroll] Beauty with shamisen'],
   '【觀賞盆栽】青竹': ['【観葉鉢】青竹', '[Potted plant] Green bamboo'],
@@ -530,6 +530,11 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '附近的虎斑貓，偶爾從店門口經過': ['近所のキジトラ。ときどき店の前を通っていく', 'A brown tabby from the neighbourhood, now and then passing the shop'],
   '附近的三花貓，偶爾從店門口經過': ['近所の三毛猫。ときどき店の前を通っていく', 'A calico from the neighbourhood, now and then passing the shop'],
   '附近的黑白賓士貓，偶爾從店門口經過': ['近所のハチワレ。ときどき店の前を通っていく', 'A black-and-white cat from the neighbourhood, now and then passing the shop'],
+  // (item 1976: one in the yard behind, by the bins)
+  '附近的茶虎貓，偶爾到後院的垃圾桶邊轉轉': ['近所の茶トラ。ときどき裏庭のゴミ箱のあたりをうろつく', 'A ginger tabby from the neighbourhood, now and then nosing about the bins out the back'],
+  '附近的虎斑貓，偶爾到後院的垃圾桶邊轉轉': ['近所のキジトラ。ときどき裏庭のゴミ箱のあたりをうろつく', 'A brown tabby from the neighbourhood, now and then nosing about the bins out the back'],
+  '附近的三花貓，偶爾到後院的垃圾桶邊轉轉': ['近所の三毛猫。ときどき裏庭のゴミ箱のあたりをうろつく', 'A calico from the neighbourhood, now and then nosing about the bins out the back'],
+  '附近的黑白賓士貓，偶爾到後院的垃圾桶邊轉轉': ['近所のハチワレ。ときどき裏庭のゴミ箱のあたりをうろつく', 'A black-and-white cat from the neighbourhood, now and then nosing about the bins out the back'],
   // (item 1204: one sat at the door calling to be fed)
   '附近的茶虎貓，在門口討魚吃': ['近所の茶トラ。店の前で魚をねだっている', 'A ginger tabby from the neighbourhood, at the door asking for a fish'],
   '附近的虎斑貓，在門口討魚吃': ['近所のキジトラ。店の前で魚をねだっている', 'A brown tabby from the neighbourhood, at the door asking for a fish'],
@@ -551,7 +556,20 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '點一下，牠會探出頭來看你': ['クリックすると顔を出してこちらを見る', 'Click: it pops its head out to look at you'],
   '店裡的可燃垃圾，綁好袋子丟這裡': ['店の燃えるゴミは袋を縛ってここへ', 'The shop’s burnable rubbish goes in here, bagged and tied'],
   '清運車來時整台吊起倒空，資源回收在旁邊的三個桶': ['収集車がまるごと持ち上げて空ける。資源ごみは隣の三つの箱へ', 'The collection truck lifts it whole to empty it; the recycling goes in the three bins beside it'],
-  '房間的垃圾丟這裡；滿了拿下樓，倒進門口的子母垃圾桶': ['部屋のゴミはここへ。いっぱいになったら下へ持って行き、店先のゴミ収集コンテナへ', 'The room’s rubbish goes in here; once it’s full it’s taken down to the waste container out front'],
+  '房間的垃圾丟這裡；滿了拿下樓，倒進後院的子母垃圾桶': ['部屋のゴミはここへ。いっぱいになったら下へ持って行き、裏庭のゴミ収集コンテナへ', 'The room’s rubbish goes in here; once it’s full it’s taken down to the waste container out in the yard'],
+  // (item 1976: the yard behind the shop: its door, what's kept by the tap, the town's street lamp; and the stones and the nandina at the front's corner)
+  後門: ['裏口', 'Back door'],
+  '通往後院：垃圾桶都在外面': ['裏庭へ：ゴミ箱はみな外にある', 'Out to the yard, where the bins are'],
+  '倉儲出去倒垃圾，回來會關上': ['倉庫係がゴミ出し中、戻ったら閉める', 'The stock keeper is out at the bins and will shut it after'],
+  後院盆栽: ['裏庭の鉢植え', 'Yard pots'],
+  '青蔥、紫蘇與蘆薈，拿保麗龍箱和舊盆子種的': ['青ねぎ、紫蘇、アロエ。発泡スチロールの箱や古い鉢で育てている', 'Spring onions, shiso and an aloe, in a fish box and old pots'],
+  水管與水桶: ['ホースとバケツ', 'Hose and bucket'],
+  '沖洗後院、澆花用，接在水表旁的水龍頭': ['裏庭の掃除と水やり用、水道メーター横の蛇口につないである', 'For washing the yard down and the pots, on the tap by the water meter'],
+  門前的石頭與南天竹: ['店先の石と南天', 'Stones and a nandina'],
+  '南天竹諧音「難轉」，日本人家種在門口擋厄運': ['南天は「難を転ずる」に通じ、厄除けに玄関先へ植える', 'Its name sounds like “turning trouble away”: planted by the door in Japan for luck'],
+  路燈: ['街灯', 'Street lamp'],
+  '公所設的，天一黑自己亮、天亮自己熄': ['役所が立てたもの。暗くなると自動で点き、夜明けに消える', 'The town’s: on by itself at dark, off at dawn'],
+  '電費公所付，不算在店裡': ['電気代は役所持ち、店の負担なし', 'The town pays for its power, not the shop'],
   '空的鐵罐、鋁罐丟這裡': ['空き缶（スチール・アルミ）はここへ', 'Empty cans go in here'],
   空的玻璃瓶丟這裡: ['空きびんはここへ', 'Empty glass bottles go in here'],
   點一下打開蓋子: ['クリックでふたを開ける', 'Click to open the lid'],
@@ -764,7 +782,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '用完了：到庫存訂洗碗精': ['空：在庫から洗剤を注文', 'Empty: order dish soap from the stock'],
   '黃的那面軟，綠的那面刷': ['黄色は柔らかい面、緑はこする面', 'Yellow side soft, green side scrubs'],
   按住拖到盤子上來回刷: ['皿の上へドラッグしてこする', 'Drag it over a plate to scrub'],
-  '倉儲拿到門外倒，等他換新袋子': ['倉庫係が表に出しに行っている、新しい袋を待つ', 'The stock keeper is taking it out front; a new bag to come'],
+  '倉儲拿到後院倒，等他換新袋子': ['倉庫係が裏庭へ出しに行っている、新しい袋を待つ', 'The stock keeper is taking it out to the yard; a new bag to come'],
   // (item 1938, the owner's 「菜單沒英語系」: what a sweep of the English page and of the source found still said in Chinese)
   // ---- the way in, the walls
   玄關拉門: ['玄関の引き戸', 'Sliding front door'],

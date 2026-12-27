@@ -93,6 +93,7 @@ function leaveBones(p: Piece, id: number, head: boolean, w: Whole) {
   g.add(m)
   g.name = 'plate-bones'
   g.userData.of = p.key
+  g.userData.fish = p.id
   // (along the fish, its head (-x) where the fish's was, down on the plate it lay on)
   V.set(1, 0, 0).applyQuaternion(p.node.quaternion)
   g.rotation.y = Math.atan2(-V.z, V.x)
@@ -141,7 +142,25 @@ function endOf(orig: THREE.BufferGeometry, x: number): THREE.BufferGeometry | nu
   geo.setIndex(at)
   return geo
 }
-/** their plate's left to be cleared, or they've gone: it has its own from then on */
+/**
+ * The bones of what a customer's finished, as they lie on their plate `on` (in its frame): the plate's own from when it's done with (guestbar/plates' LaidBones), each where it lay
+ * and as big, `from` taken away in the same frame. (With its own set laid out by kind there were two of them, not quite over each other, all the while they sat wiping their mouth; then
+ * the upper ribs went under the leaf as they left.)
+ */
+export type Laid = { fish: string; at: [number, number, number]; yaw: number; size: number; from: THREE.Object3D }
+export function laidOn(id: number, on: THREE.Object3D | undefined): readonly Laid[] | undefined {
+  const all = BONES.get(id)?.filter((g) => g.parent && g.children[1]?.visible)
+  if (!on || !all?.length) return undefined
+  on.updateWorldMatrix(true, false)
+  const inv = on.matrixWorld.clone().invert(), m = new THREE.Matrix4(), at = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3()
+  return all.map((g) => {
+    g.updateWorldMatrix(true, false)
+    m.multiplyMatrices(inv, g.matrixWorld).decompose(at, q, s)
+    V.set(1, 0, 0).applyQuaternion(q)
+    return { fish: g.userData.fish as string, at: at.toArray(), yaw: Math.atan2(-V.z, V.x), size: s.x, from: g }
+  })
+}
+/** they've gone: what's left of a fish they didn't finish goes with it */
 export function clearBones(id: number) {
   const all = BONES.get(id)
   if (!all) return

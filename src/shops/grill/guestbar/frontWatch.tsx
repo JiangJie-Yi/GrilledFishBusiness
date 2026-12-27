@@ -3,11 +3,12 @@
 // place ours to choose): blender/frontwatch.py's two models, each its own piece on the shop front (entrance.tsx, in the facade's frame:
 // moved, it takes them with it, as its lanterns go with it).
 // - DoorCam: a bullet camera (防犯カメラ) hung from the eave's underside at its front right corner, looking back down at the doorway and the way up to
-//   it, the bins at its picture's left; the ring of infrared lights round its lens a faint dull red from dusk to dawn, as a real one's are seen by
-//   night. Its picture's on the stock room's TV (item 1395, dining/storeTv).
-// - BinFlood: an LED floodlight (LED投光器) on its U bracket on top of the shop front's left end, the nearest of it to the bins, aimed down
-//   along the front at them: its lens lit from dusk to dawn, a soft glow round it seen from before it, and the light on the bins thrown
-//   from it (binLamp.tsx's: the light thrown from the old yard lamp's place moved into it, not one light more).
+//   it, the open gravel at the shop's left in its picture's left; the ring of infrared lights round its lens a faint dull red from dusk to dawn, as a
+//   real one's are seen by night. Its picture's on the stock room's TV (item 1395, dining/storeTv).
+// - BinFlood: an LED floodlight (LED投光器) on its U bracket on top of the shop front's left end, aimed down along the front: its lens lit from dusk to
+//   dawn, a soft glow round it seen from before it. (Item 1976, the owner's 「將垃圾桶往後院移動」: the bins it lit are in the yard behind, the light that
+//   was thrown from it theirs still, from the street lamp there (binLamp.tsx); it lights the gravel where the deliveries are set down, its pool on the
+//   ground laid there: floodPool.tsx)
 // Both drawn with the room's plain colours (on their points, merged), inked, casting no shadow; the camera's infrared ring and the
 // floodlight's lens a picture, unlit, as the lanterns' lit paper is (its program).
 import { useEffect, useMemo, useRef } from 'react'
@@ -19,8 +20,9 @@ import { inkModel } from '@/scene/render/inkHull'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { nameOver } from '@/shops/grill/bar'
 import { FLARE } from '@/shops/grill/decor/lampFlares'
-import { BIN_LIT, BinLamp, litNow } from './binLamp'
+import { litNow } from './binLamp'
 import { DOOR_EYE } from './doorEye'
+import { FLOOD_LIT } from './floodPool'
 
 const CAM_URL = import.meta.env.BASE_URL + 'models/securityCam.glb'
 const FLOOD_URL = import.meta.env.BASE_URL + 'models/floodLight.glb'
@@ -36,8 +38,8 @@ useGLTF.preload(FLOOD_URL)
  * band of the menu's lit boards (y 2.5342; half a millimetre off it) at its left end, nothing round its lamp */
 const CAM_AT: THREE.Vector3Tuple = [0.545, 1.805, 0.975]
 const FLOOD_AT: THREE.Vector3Tuple = [-0.936, 2.5342, 0.28]
-const CAM_SAYS = nameOver('【門口】監視器', '照著門口與旁邊的垃圾區｜天一暗，鏡頭旁那圈紅外線燈就亮起來')
-const FLOOD_SAYS = nameOver('【門口】照明燈', 'LED 投光燈，照著門外的垃圾區｜天一暗就自己亮起來，天亮熄')
+const CAM_SAYS = nameOver('【門口】監視器', '照著門口與門前的空地｜天一暗，鏡頭旁那圈紅外線燈就亮起來')
+const FLOOD_SAYS = nameOver('【門口】照明燈', 'LED 投光燈，照著門前卸貨的空地｜天一暗就自己亮起來，天亮熄')
 
 /** the models' plain colours as the room's toon ones (one each, for as long as the page is open) */
 const TOONS = new Map<string, THREE.MeshToonMaterial>()
@@ -89,7 +91,7 @@ const LENS_MAT = new THREE.MeshBasicMaterial({ map: BOARD, color: LENS_DAY, tone
 LENS_MAT.name = 'FloodLens'
 /** (item 1712, the owner's 「增加光源的擬真感」, his shot of it lit: one flat white) lit, the board as an LED floodlight's is to the eye: each
  * chip a white-hot point past white, the reflector's cup round it lit in the LED's colour, the board between them dimmer; all of it
- * brightest at its middle, falling to the LED's colour toward its edge. By day as drawn (dulled). How lit: BIN_LIT, each frame. Its program
+ * brightest at its middle, falling to the LED's colour toward its edge. By day as drawn (dulled). How lit: FLOOD_LIT, each frame. Its program
  * its own, made with the page (in the scene from the first) */
 const LENS_LIT = { value: 0 }
 LENS_MAT.onBeforeCompile = (s) => {
@@ -174,11 +176,13 @@ function lensOf(cam: THREE.Object3D) {
 const EYE_OUT = 0.0155
 const eyeRef = (o: THREE.Object3D | null) => { DOOR_EYE.o = o }
 
-const binLit = () => BIN_LIT.k
-/** the floodlight on the shop front's top (entrance.tsx's piece `binflood`), its glow, and the light on the bins thrown from it */
+const floodLit = () => FLOOD_LIT.k
+/** how fast the floodlight comes on and goes out (a little under half a second) */
+const FLOOD_FADE = 5
+/** the floodlight on the shop front's top (entrance.tsx's piece `binflood`) and its glow */
 export function BinFlood() {
   const gltf = useGLTF(FLOOD_URL) as unknown as { scene: THREE.Group }
-  const { model, from, to, glowAt } = useMemo(() => {
+  const { model, look, glowAt } = useMemo(() => {
     const r = gltf.scene.getObjectByName('FloodLight')!.clone(true)
     r.position.set(0, 0, 0)
     r.updateMatrixWorld(true)
@@ -196,20 +200,25 @@ export function BinFlood() {
     inkModel(r, (m) => m.material === LENS_MAT, { width: 0.0015, weld: true })
     // (its glow two centimetres before the lens's middle)
     const glowAt = from.clone().lerp(to, 0.02)
-    return { model: r, from: from.toArray(), to: to.toArray(), glowAt: glowAt.toArray() }
+    // (item 1712: its glow and star drawn with the other lamps' (decor/lampFlares' FLARE.flood), seen down its beam, less from its side, none
+    // from behind it; its lens lit as an LED board is)
+    return { model: r, look: { ...FLARE.flood, face: to.clone().sub(from).normalize().toArray() }, glowAt: glowAt.toArray() }
   }, [gltf])
   useEffect(() => () => letGo(gltf.scene, model), [gltf, model])
-  // (item 1712: its glow and star drawn with the other lamps' (decor/lampFlares' FLARE.flood), seen down its beam, less from its side, none
-  // from behind it; its lens lit as an LED board is)
   const glow = useRef<THREE.Object3D>(null)
-  const look = useMemo(() => ({ ...FLARE.flood, face: new THREE.Vector3(to[0] - from[0], to[1] - from[1], to[2] - from[2]).normalize().toArray() }), [from, to])
-  useFlare(glow, look, binLit)
-  useFrame(() => { LENS_LIT.value = BIN_LIT.k })
+  useFlare(glow, look, floodLit)
+  // (as the page is at its first frame: a game loaded by night has it on from the start)
+  const begun = useRef(false)
+  useFrame((_, dt) => {
+    const want = litNow() ? 1 : 0, k = FLOOD_LIT.k
+    if (!begun.current) { begun.current = true; FLOOD_LIT.k = want }
+    else if (k !== want) FLOOD_LIT.k = want > k ? Math.min(1, k + dt * FLOOD_FADE) : Math.max(0, k - dt * FLOOD_FADE)
+    LENS_LIT.value = FLOOD_LIT.k
+  })
   return (
     <group position={FLOOD_AT}>
       <StaticBatch plain><group {...FLOOD_SAYS}><primitive object={model} /></group></StaticBatch>
       <object3D ref={glow} position={glowAt} />
-      <BinLamp from={from} to={to} />
     </group>
   )
 }
