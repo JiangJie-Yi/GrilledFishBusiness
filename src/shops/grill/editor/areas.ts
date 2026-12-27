@@ -8,7 +8,7 @@ const each = (kind: string) => Array.from({ length: 10 }, (_, n) => `${kind}${n}
 const between = (kind: string) => [0, 5].flatMap((first) => Array.from({ length: 4 }, (_, j) => `${kind}${first}-${j}`))
 export const AREAS: Record<string, readonly string[]> = {
   // (the cook table, what's within the owner's reach of it (the vegetables on his left, the charcoal's sack, the low rack of plates), the two bars round it)
-  grill: ['hearthlamp', 'hoodcord', 'crate', 'coalsack', 'fan', 'tongsrest', 'torch', 'lantern', 'sakestand', 'seasoning', 'knives', 'cutboard', 'basket', 'ricedish', 'tastebowl', 'orderprinter', 'trash',
+  grill: ['hearthlamp', 'hoodcord', 'crate', 'coalsack', 'fan', 'tongsrest', 'torch', 'lantern', 'seasoning', 'knives', 'cutboard', 'basket', 'ricedish', 'tastebowl', 'orderprinter', 'trash',
     'notchstep', 'soustep', 'produce', 'vegbasket', 'vegcrate', 'vegcrate2', 'lowrack', 'bucket', 'barlamp0', 'barlamp1', 'barlamp2', 'barlamp3', 'sidelamp0', 'sidelamp1', 'sidelamp2', 'sidelamp3',
     ...each('chopsticks'), ...each('chopstickpair'), ...each('soydish'), ...between('condiments'), ...between('tablebasket')],
   // (the till, the boxes under it, the takeaway's table by it)
@@ -16,7 +16,8 @@ export const AREAS: Record<string, readonly string[]> = {
   // (the way in, the wall and the benches of those who wait, and all that's out of doors at the front)
   genkan: ['facade', 'genkandoor', 'noren', 'doortv', 'exitsign', 'lightswitch-room', 'lightswitch-door', 'shoecab', 'kasatate', 'coatrack', 'grp-signboard', 'grp-corkboard', 'outingphoto', 'wallfan',
     'menutags', 'bench', 'bench2', 'paystep', 'doorbamboo', 'stonelantern', 'menuboard', 'frontgarden', 'yardpots', 'yardhose'],
-  altar: ['grp-altar', 'art-4.5_-2.43', 'staffdoor'],
+  // (item 2025: the sake stand on its cabinet under the shrine)
+  altar: ['grp-altar', 'sakecabinet', 'sakestand', 'art-4.5_-2.43', 'staffdoor'],
   window: ['art-4.5_-1.07', 'grp-doorcats', 'grp-kabuto', 'catclock', 'digiclock'],
   drinks: ['drinkfridge0', 'drinkfridge1', 'waterdisp', 'cuptube', 'cupbin'],
   toilet: ['grp-wc-m', 'grp-wc-f', 'wc2-m-doornoren', 'wc2-f-doornoren', 'wcswitch', 'art-2.2_0.84', 'art-2.2_3.52', 'speaker', 'bamboo', 'elecmeter', 'gasmeter'],

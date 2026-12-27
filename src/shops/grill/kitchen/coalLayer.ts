@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { type Lay, SALT_FULL, SALT_REACH, SALT_TOP, type WayIn } from '@/game/kitchen/coalPile'
+import { type Lay, SALT_TOP, type WayIn } from '@/game/kitchen/coalPile'
 import { type Along, END_AT } from '@/game/kitchen/kindle'
 import { charcoalMaterial, COLD, MODEL_LEN, type BinchotanKit } from './binchotanModel'
 
@@ -89,7 +89,7 @@ vec2 toHeart = bedHeat.xy - vPit.xz;
 float away = length(toHeart), spent = vGlow.y, own = vGlow.z;
 // (item 1943: how far this bit of it has caught: by its foot, its middle and its head, between them in the order its seams and its bark take it, no ring round it)
 float upIt = clamp(vUpIt + 0.34 * (bark.g - 0.5) - 0.16 * (bark.r - 0.5), -1.0, 1.0), lit = upIt < 0.0 ? mix(vLit.y, vLit.x, -upIt) : mix(vLit.y, vLit.z, upIt);
-float salt = ${num(SALT_TOP)} * pow(max(0.0, 1.0 - dot(vPit.xz, vPit.xz) / ${num(SALT_REACH ** 2)}), ${num(SALT_FULL)});
+float salt = ${num(SALT_TOP)};
 // (where in the fire this bit of it is: how near its heart, how deep down in it, whether it looks in at it or up at the air)
 float core = 1.0 - ramp(0.10, 0.44, away), deep = 1.0 - ramp(0.02, 0.15, vPit.y - salt);
 float snug = clamp(0.42 - 0.52 * facing.y + 0.30 * dot(facing.xz, toHeart) / max(away, 0.02) + 0.25 * deep, 0.0, 1.0);

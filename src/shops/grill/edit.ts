@@ -707,6 +707,9 @@ const RELAIDS: [string, string[]][] = [
   // (item 2011, the owner's 「把側邊的紙箱與種菜區對調」: the cats' box out in the yard, the pots and the hose where it stood by the building's side: what was kept for each,
   // counted from where it stood, dropped once)
   ['jgs-edit-relaid-2011', ['catbox', 'yardpots', 'yardhose']],
+  // (item 2025, the owner's 「然後酒台移去其它地方，大改沒關係但功能要保留」: the sake stand under the shrine, the printer and the rice's dish out of the wider hearth's way: what was
+  // kept for each, counted from where it stood, dropped once)
+  ['jgs-edit-relaid-2025', ['sakestand', 'orderprinter', 'ricedish']],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length

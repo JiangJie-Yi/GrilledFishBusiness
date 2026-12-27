@@ -4,6 +4,7 @@
 // height y) so the pile can be worked out and tested apart from the drawing.
 
 import { CHARCOAL_BOOST, STICKS_PER_PORTION } from '@/game/money/economy'
+import { SALT } from './hearthBox'
 
 /** a stick lying in the pile: its middle in plan, the way it points (plan angle), its middle's height, and how steeply it rises along its length;
  * (item 1544) its own half length and radius (STICK_HALF, STICK_R if not given), and its place in the bed (bedStick's) */
@@ -11,20 +12,10 @@ export type Lay = { x: number; z: number; yaw: number; y: number; slope: number;
 /** half a stick's length, and its radius: as the sticks are drawn (about 0.3 long, 0.065 across), measured in the scene */
 export const STICK_HALF = 0.15
 export const STICK_R = 0.032
-/** the salt's mound, fitted to the fire pit's mesh as it is (its height in the middle, how far it reaches, how full its shoulder): there's
- * no heap on it any more, so nothing is raised over the middle and nothing lies in the air there. (Item 1090: the hearth six tenths as wide,
- * its mound narrower, drawn flatter and set up higher (hearth's SALT_BOOST, SALT_UP): as high as before under the net's trivet's feet
- * (0.190 at 0.4 out, 0.188 it was), its slope under 13° out to 0.5; measured again, tests/e2e/_salt1090, within 1.1 mm out to 0.6:
- * 0.212, 1.15, 0.85 it was) */
-export const SALT_TOP = 0.2225, SALT_REACH = 0.92, SALT_FULL = 0.75
-
-/** the salt's height by how far out (its square, of SALT_REACH's), a thousand steps: laying a stick asks for it some thousands of times */
-const SALT_AT = Array.from({ length: 1026 }, (_, i) => SALT_TOP * Math.max(0, 1 - i / 1024) ** SALT_FULL)
-/** the height of the bed's surface at a place in plan */
-export function surfaceY(x: number, z: number, lift = 0) {
-  const u = Math.min(1024, ((x * x + z * z) * 1024) / (SALT_REACH * SALT_REACH)), i = Math.floor(u)
-  return lift + SALT_AT[i] + (SALT_AT[i + 1] - SALT_AT[i]) * (u - i)
-}
+/** the salt's level: pressed flat from one side of the frame to the other (item 2025, ./hearthBox; a mound it was, high in the middle) */
+export const SALT_TOP = SALT.y
+/** the height of the bed's surface at a place in plan: the same all over it */
+export const surfaceY = (_x: number, _z: number, lift = 0) => lift + SALT_TOP
 
 /** how far a point is from a stick's axis in plan, and how far along the axis (from its middle) the nearest part is */
 function near(px: number, pz: number, o: Lay) {

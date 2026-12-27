@@ -280,7 +280,8 @@ export const DISHES: Dish[] = [
       // the rice balls come out on their own little dish
       // (item 1831: on the fire's left, between it and the order printer: at the table's front right, past the tray, the plates being plated,
       // bigger now, stand)
-      rawDish: { at: [-0.894, 0, 0.59], items: ['Onigiri'] },
+      // (item 2025: between the printer and the lantern, the hearth's frame where it stood)
+      rawDish: { at: [-2.04, 0, 0.12], items: ['Onigiri'] },
     },
     layout: {
       mode: 'ring',

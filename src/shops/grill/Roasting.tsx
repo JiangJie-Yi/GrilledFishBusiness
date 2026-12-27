@@ -149,7 +149,9 @@ import { coalClink } from './roasting/sounds'
 import { WhenHeld, type Piece, type TagState, stageOf, Plate, type RoastingProps } from './roasting/piece'
 import { FoodWasteBin } from './roasting/bins'
 import { TRAY_ROWS, TRAY_CAP, LOOSE_CAP, TRAY_COL, RAW_DISH_CAP, RAW_DISH_R, TRAY_W, TRAY_D, BOX_R, BOX_SPOT, LEDGE_L, FAN_PEG, FAN_DROP, FIXED, FIXED_ON_TOP, POP_FEED, WISP_FEED, STEAM_FROM, PopWords, Wisps } from './roasting/pops'
-import { PIT_SCALE, PIT_TALL, SALT_BOOST, SALT_UP, PIT_GROUND, scorchEarth, EmberBed, UP_AXIS, COAL_LAST_S, COAL_HOLD_S, PIT_SALT_RISE, PIT_LIFT, BED_TURN, PIT_PARTS, SIDE_SAY_MS, RING_CLEAR, HEARTH_LONG, clearOfHearth, overSousBay } from './roasting/hearth'
+import { PIT_SCALE, PIT_TALL, EmberBed, UP_AXIS, COAL_LAST_S, COAL_HOLD_S, PIT_LIFT, BED_TURN, OLD_HEARTH, PIT_PARTS, SIDE_SAY_MS, RING_CLEAR, clearOfHearth, overSousBay } from './roasting/hearth'
+import { HearthBed } from './roasting/hearthBed'
+import { SALT } from '@/game/kitchen/hearthBox'
 import { Bar } from './roasting/bar'
 import { BOARD_COOK_AT, COOK_TABLE, CHEF_AT, SOUS_STEP_AT, SOUS_STEP_YAW } from './roasting/kitchen'
 import { CHEF_TRIP, CHEF_CARRY, toRingPlace, crewPlaces } from './roasting/crew'
@@ -548,41 +550,23 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const root = scene.children[0]
   // (the water bucket's hoops are the model's own flat bands, blender/grilledfish.py's hoop_band. They used to be rebuilt here as round lathes,
   // found by the material 'BucketHoop'; it's been 'BucketBand' since the bucket was made again (7b573820), and nothing matched. Taken out, item 731)
-  // the fire pit drawn bigger than it was modelled (its stones further out, the coals heaped wider), the skewers
-  // still planted where they were, now well inside the ring
+  // the coals drawn bigger than they were modelled, the skewers still planted where they were, well inside the ring
   useMemo(() => {
+    // (item 2025: the model's own hearth isn't drawn: roasting/hearthBed's is)
+    for (const o of root.children.filter((c) => OLD_HEARTH.test(c.name))) o.removeFromParent()
     for (const o of root.children) {
-      // (the hearth's bed, frame and stones stand in edit mode's way: what's behind them isn't chosen or lit through them (item 162: the trash bin
-      // and the knives lit through the frame); App's EditBlock round the model looks at them)
-      if (/^(FirePit|Robuchi|Stone)/.test(o.name)) o.userData.editBlock = true
       if (!PIT_PARTS.test(o.name) || o.userData.pitScaled) continue
       o.userData.pitScaled = true
       o.position.x *= PIT_SCALE
       o.position.z *= PIT_SCALE
       o.position.y += PIT_LIFT
-      // (item 1090: across by PIT_SCALE, up by PIT_TALL: as wide as asked, as tall as it was; the bed drawn smaller both ways (PIT_GROUND),
-      // as it was)
-      const bed = o.name === 'FirePit', across = bed ? PIT_SCALE * PIT_GROUND : PIT_SCALE
-      o.scale.multiply(new THREE.Vector3(across, bed ? PIT_TALL * PIT_GROUND : PIT_TALL, across))
-      // (the square hearth (its bed, its frame and the stones round it) turned square to the table; the round things in it don't mind)
-      if (/^(FirePit|Robuchi|Stone)/.test(o.name)) {
-        // (the stones, set round the square, carried round with it about the fire's middle)
-        const turn = Math.atan2(-ALONG.z, ALONG.x)
-        if (/^Stone/.test(o.name)) o.position.applyAxisAngle(UP_AXIS, turn)
-        // (the bed drawn longer along the table: its own x is the table's length once turned. The frame's made that long already
-        // (blender/grilledfish.py's IRORI_LONG): stretched here, its bars along the table were wider than the others and its brass corner
-        // caps lopsided)
-        if (/^FirePit/.test(o.name)) o.scale.x *= HEARTH_LONG
-        o.rotateOnWorldAxis(UP_AXIS, turn)
-      }
-      // (the salt heaped higher, filling the ring)
-      if (o.name === 'FirePit') { o.scale.y *= PIT_SALT_RISE * SALT_BOOST; o.position.y += SALT_UP; scorchEarth(o as THREE.Mesh) }
+      // (item 1090: across by PIT_SCALE, up by PIT_TALL: as wide as asked, as tall as it was)
+      o.scale.multiply(new THREE.Vector3(PIT_SCALE, PIT_TALL, PIT_SCALE))
     }
-    // (no striped shadow acne on the salt and no lattice shadow of the net laid over the coals: the ground doesn't take shadows, the net casts none)
+    // (no lattice shadow of the net laid over the coals: it casts none)
     root.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
-      if (/^FirePit/.test(o.name)) m.receiveShadow = false
       if (/^GrillNet/.test(o.name) || /^GrillNet/.test(o.parent?.name ?? '')) m.castShadow = false
     })
     // (the net a hand's width higher too)
@@ -5311,15 +5295,13 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       })
       embers.current = [...found].map(([mat, base]) => ({ mat, base, color: mat.color.clone() }))
     }
-    // (Dish sets every mesh to cast and receive shadows as it loads, so the ground and net are put right here, once it has)
+    // (Dish sets every mesh to cast and receive shadows as it loads, so the net's put right here, once it has)
     if (!root.userData.shadowsFixed) {
-      const g = root.getObjectByName('FirePit') as THREE.Mesh | undefined
       const n = root.getObjectByName('GrillNet')
       // (the net a group of its meshes now (its wires a cut-out card of their own material beside the iron's, item 85): every one of them)
       let casts = false
       n?.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.castShadow) casts = true })
-      if (g && n && g.receiveShadow && casts) {
-        g.receiveShadow = false
+      if (n && casts) {
         n.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = false })
         root.userData.shadowsFixed = true
       }
@@ -6562,7 +6544,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       {/* the takeaway box, while one's being packed (game/takeout) */}
       {space === 'open' && <TakeoutBox at={() => containerAt('takeout')} />}
       {space === 'open' && <SetBoxes at={() => containerAt('takeout')} />}
-      <EmberBed fuel={fuel} root={root} />
+      {/* (item 2025: the iron frame, the salt in it, the air pipe, the guard) */}
+      <Suspense fallback={null}><EditBlock><HearthBed /></EditBlock></Suspense>
+      <EmberBed fuel={fuel} />
       {/* (the sticks on the fire, their ink, and the crumbs they break into: a few instanced meshes, written each frame) */}
       <primitive object={coalDraw.group} />
       {/* (round, both (item 242: squares they were, the ash 5 cm grey tiles): the sparks hot dots, the ash small soft flakes) */}
@@ -6633,7 +6617,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       {roast.trash && <FoodWasteBin container="trash" position={containerAt('trash').toArray() as [number, number, number]} />}
       {fireHint > 0 && (
         // where carried food can be set down: the fire bed glows
-        <mesh rotation-x={-Math.PI / 2} position-y={0.07}>
+        <mesh rotation-x={-Math.PI / 2} position-y={SALT.y + 0.012}>
           <ringGeometry args={[0.18, RING_CLEAR - 0.18, 64]} />
           <meshBasicMaterial color="#ff8a1e" transparent opacity={fireHint === 2 ? 0.5 : 0.22} depthWrite={false} />
         </mesh>

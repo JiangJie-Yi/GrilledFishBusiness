@@ -667,7 +667,7 @@ const IN_HAND_PHASES: ReadonlySet<string> = new Set(['go', 'set', 'bowlGo', 'bow
 const HUG_AHEAD = 0.45
 /** (item 1829) what the third cook turns to as he comes up to each of his places, its mark's name (the others': facesThere) */
 const PLATER_FACES: Readonly<Record<string, string>> = { toPrep: 'prep-board', toShape: 'prep-board', toGrate: 'prep-grater', toSkTray: 'skewer-tray', toHolder: 'skewer-holder',
-  toSink: 'SinkBasinFloor', toSkSink: 'SinkBasinFloor', toKama: 'cooker-top', toSack: 'rice-bin', toPour: 'rice-bin', toHearth: 'FirePit' }
+  toSink: 'SinkBasinFloor', toSkSink: 'SinkBasinFloor', toKama: 'cooker-top', toSack: 'rice-bin', toPour: 'rice-bin', toHearth: 'hearth-middle' }
 function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, top = 0.465, people = true, mark = '食堂', counters: given, scale = 1, offset,
   servers: serversNow = [], plater: platerNow = null, stocker = null, helper = null, omiki, onDrink, onSay, open = true }:
   { guests: GuestView[]; at: THREE.Vector3; length?: number; drawCounter?: boolean; lang: Lang
@@ -9579,7 +9579,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
        * its own; the pot stands further in on the counter than the cooker, and that put them in the counter to the chest, the top through
        * them (the owner's 「有個致命的問題動作都會深陷進模型去」) */
       const soupStand = () => frontOf(soupPot(), kamaSpot(), kamaTop())
-      const hearthAt = () => { marks.current.delete('FirePit'); return inBar('FirePit', home()) }
+      const hearthAt = () => { marks.current.delete('hearth-middle'); return inBar('hearth-middle', home()) }
       /** where the water's thrown from: his own bay at the table's far end (Roasting's SOUS_AT), facing in over the hearth's near side */
       const hearthSpot = () => home()
       /** (item 1832) where they stand to the irons and the crate: the bay by them, the third cook's own place, the second standing in for him gone

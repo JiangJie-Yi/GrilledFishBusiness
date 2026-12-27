@@ -1679,9 +1679,9 @@ const CAB_WARM = new THREE.Color('#fff0d6')
 const PREP_AT = { along: 4.3, lay: -0.5 + 0.7 + 0.02 + 0.002 + 0.02 + 1.5 - 0.937 }
 const PREP_PLACE = new THREE.Vector3().addScaledVector(ALONG, PREP_AT.along).addScaledVector(LAY, PREP_AT.lay).setY(GRILL_OFFSET.y - KITCHEN_DROP)
 /**
- * The sake stand on the cook table (blender/sakestand.py, item 73, the owner's: "a sake stand in the red box, a few bottles of sake on it"):
+ * The sake stand (blender/sakestand.py, item 73, the owner's: "a sake stand in the red box, a few bottles of sake on it"):
  * a two-stepped hinoki stand with three 1.8-litre bottles up at the back and two 720 ml ones at the front, on the table's wood between the
- * lantern and the coal crate, its front to the bar. Low-poly, all in its pictures: the bottles' glass shiny with the studio's reflection
+ * lantern and the coal crate, its front to the bar (item 2025: on a cabinet of its own under the shrine, SAKESTAND_AT). Low-poly, all in its pictures: the bottles' glass shiny with the studio's reflection
  * (standard, not toon: glass that didn't shine read as painted wood), the stand toon; the hang tag a card drawn both sides. Item 538: the
  * stand a low light box of keyaki and paper lit from within, no screen behind (seen from both sides), the tall bottles along its raised
  * middle, the short ones either side, the kitchen's turned to it.
@@ -1764,19 +1764,51 @@ export function dressSake(r: THREE.Object3D, made: Map<THREE.Material, THREE.Mat
 }
 const SAKESTAND_URL = import.meta.env.BASE_URL + 'models/sakeStand.glb'
 useGLTF.preload(SAKESTAND_URL)
-/** where it stands on the cook table (the scene's frame: the strip between the lantern and the crate, half way, as far from the bar's lip
- * as from the hearth's frame (measured, item 73)), its turn (along that strip, its front to the bar) and its size (a 1.8 l bottle as tall as
- * the lantern's shade: the room's things are drawn larger than life) */
-// (Decor's frame is the world's moved by (0.53, -0.38): the strip's middle measured at (-0.35, -1.79) in the world)
-const SAKESTAND_AT: [number, number, number] = [-0.88, 0, -1.41]
-const SAKESTAND_TURN = 3.75
+/** a place in the room by the cook table's measures (along it, across it from its middle), in this module's frame (the fire's) */
+const byTable = (along: number, lay: number, y: number): [number, number, number] => {
+  const p = new THREE.Vector3().addScaledVector(ALONG, along / ALONG.lengthSq()).addScaledVector(LAY, lay / LAY.lengthSq()).sub(FIRE_SHIFT)
+  return [p.x, y, p.z]
+}
+/** its size (a 1.8 l bottle as tall as the lantern's shade: the room's things are drawn larger than life) */
 const SAKESTAND_SCALE = 2.0
+/**
+ * Where it stands (item 2025, the owner's 「然後酒台移去其它地方，大改沒關係但功能要保留」: the hearth's salt goes right across the cook table, where it stood between the lantern and
+ * the crate): against the customers' wall under the shrine, before them as they come in and behind their stools, on a low cabinet of its own (blender/sakecabinet.py, the
+ * helmet's own's match beside it): between that and the staff door's way in, before the groove its leaf slides in (5 cm clear of its sill), its bottles' tops 0.28 under the
+ * shrine's shelf. Its front, lit from within, to the room; the shochu's tray at its left, so the stand itself is under the shrine
+ */
+const SAKE_ALONG = -2.51, SAKE_LAY = -5.42
+/** how high the cabinet is (blender/sakecabinet.py's H) */
+const SAKE_CABINET_H = 0.46
+const SAKESTAND_TURN = Math.atan2(LAY.x, LAY.z)
+const SAKESTAND_AT = byTable(SAKE_ALONG + 0.255, SAKE_LAY, GRILL_OFFSET.y + SAKE_CABINET_H)
+const SAKE_CABINET_AT = byTable(SAKE_ALONG, SAKE_LAY, GRILL_OFFSET.y)
+const SAKE_CABINET_URL = import.meta.env.BASE_URL + 'models/sakeCabinet.glb'
+useGLTF.preload(SAKE_CABINET_URL)
+/** the low cabinet under it */
+function SakeCabinet() {
+  const gltf = useGLTF(SAKE_CABINET_URL) as unknown as { scene: THREE.Group }
+  const obj = useMemo(() => {
+    const r = (gltf.scene.getObjectByName('SakeCabinet') ?? gltf.scene).clone(true)
+    r.position.set(0, 0, 0)
+    r.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (!m.isMesh) return
+      const src = m.material as THREE.MeshStandardMaterial
+      m.material = Object.assign(new THREE.MeshToonMaterial({ map: src.map ?? null, normalMap: src.normalMap ?? null, normalScale: src.normalScale.clone() }), { name: src.name })
+      m.castShadow = m.receiveShadow = true
+    })
+    inkModel(r, () => false, { width: 0.0035, weld: true })
+    return r
+  }, [gltf])
+  return <group position={SAKE_CABINET_AT} rotation-y={SAKESTAND_TURN}><StaticBatch><primitive object={obj} /></StaticBatch></group>
+}
 const SHOCHU_URL = import.meta.env.BASE_URL + 'models/shochu.glb'
 useGLTF.preload(SHOCHU_URL)
 /** the shochu's tray beside the stand, in the stand's frame: right of it, between it and the lantern (item 107, measured clear of both) */
 // (the stand 0.92 long now (item 285): its end board and brass to 0.483, the tray's middle 0.11 past them and a little; its plinth to
-// 0.511 since item 380, the tray moved along with it)
-const SHOCHU_AT = new THREE.Vector3(0.655, 0, 0)
+// 0.511 since item 380, the tray moved along with it; item 2025: at its left, on the cabinet under the shrine)
+const SHOCHU_AT = new THREE.Vector3(-0.655, 0, 0)
 /** the tokkuri, set on the stand's front step at its right-hand end, at the bottles' own size (item 107: it stood at half their size down
  * on the table under where a tipped bottle's mouth came, the stream long and the jug tiny) */
 // (item 285: the front step's last place, between the two bottles behind it, as the front's bottles are; item 380: on its coaster, the
@@ -2286,6 +2318,7 @@ function DecorImpl({ held, lanternAt, fanAt }: { held: RefObject<Held>; lanternA
       <Movable id="hearthlamp" label="抽油煙管"><HearthLamp /></Movable>
       {/* (item 1836: its pull cord by the owner's place, a piece of its own: in with the duct, their box's middle, where the duct's handles are, was off it) */}
       <Movable id="hoodcord" label="抽油煙機拉繩"><HoodCord /></Movable>
+      <Movable id="sakecabinet" label="酒台矮櫃" ground={GRILL_OFFSET.y}><SakeCabinet /></Movable>
       <Movable id="sakestand" label="酒台"><SakeStand /></Movable>
       <Movable id="warmer" label="料理台（湯鍋）"><Warmer /></Movable>
       <Movable id="prepcounter" label="料理台（飯糰）"><PrepCounter at={PREP_PLACE} face={WARMER_FACE} front={WARMER_D / 2 + STAND_OFF} /></Movable>

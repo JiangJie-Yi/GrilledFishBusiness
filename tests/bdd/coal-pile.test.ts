@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { afterCharcoal, canAddCharcoal } from '@/game/money/economy'
+import { HEARTH_BOX, SALT } from '@/game/kitchen/hearthBox'
 import { alongWay, bedStick, burntOn, CHUNK_R, COAL_MAX, COAL_PER_ADD, crateStick, crumble, FEET, gapBetween, gatherIn, glowingFor, heightOver, holdsOf, keepBurning, lastsFor, type Lay, MAX_LAYERS, NET_Y, OVER, pieceOf, placeStick, roomFor, settleBed, settlePieces, STICK_HALF, STICK_R, sunkOf, surfaceY, throwForce, topOf, trivetGap, wayOver } from '@/game/kitchen/coalPile'
 
 const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
@@ -143,13 +144,11 @@ feature('丟炭的力道', () => {
 })
 
 feature('炭貼著鹽床，不會浮空', () => {
-  scenario('鹽床的高度和模型量到的一致（中央沒有多出來的隆起）', ({ given, then }) => {
-    // (the salt as the fire pit's mesh has it, measured in the scene: radius → height of its top)
-    // (item 1090: the hearth six tenths as wide, measured again: tests/e2e/_salt1090)
-    given('模型實測的鹽床高度', (w) => { w.measured = [[0, 0.224], [0.2, 0.215], [0.3, 0.205], [0.4, 0.19], [0.5, 0.171], [0.6, 0.146]] })
-    then('每一處都在 1.5 公分以內', (w) => {
-      for (const [r, y] of w.measured as [number, number][]) expect(Math.abs(surfaceY(r, 0) - y)).toBeLessThan(0.015)
-    })
+  // (item 2025, the owner's 「整個照影片改」: the bed level from end to end, a little under its iron frame, no mound any more)
+  scenario('鹽床壓得平平的，低爐框一點點，炭擺在哪裡都是同一個高度（第 2025 項）', ({ given, then, and }) => {
+    given('從中間到爐邊的七個地方', (w) => { w.at = [[0, 0], [0.2, 0], [-0.4, 0.3], [0.6, -0.5], [0.9, 0.6], [-1.1, -1.9], [0, -1.2]] })
+    then('每一處都是壓平的鹽面', (w) => { for (const [x, z] of w.at as [number, number][]) expect(surfaceY(x, z)).toBe(SALT.y) })
+    and('比爐框的上緣低，不到三公分', () => { expect(HEARTH_BOX.top - SALT.y).toBeGreaterThan(0); expect(HEARTH_BOX.top - SALT.y).toBeLessThan(0.03) })
   })
 })
 
@@ -516,7 +515,8 @@ feature('炭照日式燒烤店真正的排法：粗的墊底，其他的斜靠�
     given(`四種擺法各兩堆，放滿 ${COAL_MAX} 根`, (w) => { w.beds = everyWay(COAL_MAX, 13) })
     then('每一根離五德的腳都有一隻腳的空間', (w) => {
       for (const bed of w.beds as Lay[][]) for (const l of bed) for (const [fx, fz] of FEET) {
-        const dx = Math.cos(l.yaw), dz = Math.sin(l.yaw), h = halfOf(l)
+        // (its ends worn round, as the heap has them: item 2025, the level bed lets one's end up to a foot's edge)
+        const dx = Math.cos(l.yaw), dz = Math.sin(l.yaw), h = halfOf(l) - rOf(l)
         const u = Math.max(-h, Math.min(h, (fx - l.x) * dx + (fz - l.z) * dz))
         // (its round clear of the foot's, a disc 2 cm round)
         expect(Math.hypot(fx - (l.x + dx * u), fz - (l.z + dz * u))).toBeGreaterThan(rOf(l) + 0.02)
@@ -542,8 +542,9 @@ feature('炭照日式燒烤店真正的排法：粗的墊底，其他的斜靠�
     then('第二塊停在第一塊旁邊或上面，沒有陷進去', (w) => {
       for (const { first, second } of w.pairs as { first: Lay; second: Lay }[]) expect(gapBetween(first, second)).toBeGreaterThan(-0.003)
     })
-    and('最遠的滾了四十公分', (w) => {
-      expect(Math.max(...(w.pairs as { from: Lay; first: Lay }[]).map(({ from, first }) => Math.hypot(first.x - from.x, first.z - from.z)))).toBeGreaterThan(0.4)
+    // (item 2025: forty down the old mound's side; on the level bed it stops sooner)
+    and('最遠的滾了二十五公分以上', (w) => {
+      expect(Math.max(...(w.pairs as { from: Lay; first: Lay }[]).map(({ from, first }) => Math.hypot(first.x - from.x, first.z - from.z)))).toBeGreaterThan(0.25)
     })
   })
 
