@@ -11,6 +11,7 @@
 import * as THREE from 'three'
 import { DOOR_INV, DOOR_OPEN, DOOR_PULL } from '@/shops/grill/guestbar/shopFront'
 import { DOOR_THROUGH, DOOR_ZONE, OWN_GO, ownerDoorBeat } from '@/game/world/slideDoor'
+import { doorTaken } from './doorRun'
 
 export type FrontGate = {
   /** the way it's for (Boss's bd.pts), going out (or in), where along it (its units) he stops before the door, and a step past it */
@@ -123,7 +124,7 @@ export function frontGateStep(g: FrontGate, me: THREE.Object3D, par: THREE.Objec
     if (d < g.stop - 1e-4) return NOW
     NOW.stop = true
     // (it's open already (someone else's going through, or he's in the doorway on his way back): through it; someone sliding it: waits)
-    if (DOOR_PULL.by && DOOR_PULL.by !== me) { g.step = 'wait'; g.t = 0 }
+    if ((DOOR_PULL.by && DOOR_PULL.by !== me) || doorTaken('front')) { g.step = 'wait'; g.t = 0 }
     else if (g.mine || DOOR_OPEN.k >= 0.15) { g.step = DOOR_OPEN.k >= OWN_GO || g.mine ? 'through' : 'wait'; g.t = g.mine ? 9 : 0 }
     else if (g.one >= 0.999 || !plate) { g.step = 'open'; g.t = 0; g.yaw0 = yaw }
     return NOW
@@ -132,7 +133,7 @@ export function frontGateStep(g: FrontGate, me: THREE.Object3D, par: THREE.Objec
     NOW.stop = true; NOW.dMax = g.stop
     g.t += dt
     if (DOOR_OPEN.k >= OWN_GO || g.t > WAIT_MOST) { g.step = 'through'; g.mine = false; g.t = 9 }
-    else if (!DOOR_PULL.by && DOOR_OPEN.k < 0.15) { g.step = 'open'; g.t = 0; g.yaw0 = yaw }
+    else if (!DOOR_PULL.by && !doorTaken('front') && DOOR_OPEN.k < 0.15) { g.step = 'open'; g.t = 0; g.yaw0 = yaw }
     return NOW
   }
   if (g.step === 'open' || g.step === 'through') {

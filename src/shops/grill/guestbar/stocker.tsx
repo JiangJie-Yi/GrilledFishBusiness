@@ -23,7 +23,7 @@ import { activityOf, type Look as StaffLook } from '@/data/staff'
 import { useBinBags } from '@/shops/grill/kitchen/Sink'
 import { LATE_IN, LODGERS, SHOP, STAFF_SAY, clockIn, comeInNow, goneHome } from '@/game/world/shopState'
 import { newRoll } from '@/game/guests/restroom'
-import { GRILL_SCALE, bathAfterWork, FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE, STOCKER_WC, SUPPLIES, setTissues, tissuesAt, KITCHEN_ROUTE, SINK_BIN, AISLE, SEATS_TAKEN, BAR_GATES, TOILETS, DRINK_BACK, FRIDGE, FRIDGE_STATE, FRIDGE_REARS, placesOf, FRIDGE_UNITS, farOf, fridgesOf, storeOf, STORE_STATE, gateOf, toiletsOf, alongPath, doorOf, doorOutOf, pathLength, seatsOf, type Counter, genkanY, FRIDGE_GAP } from '@/shops/grill/bar'
+import { GRILL_SCALE, bathAfterWork, FIGURES, aisleCornerOf, aisleOf, DRAWER_HELD, SHOP_PURSE, STOCKER_WC, SUPPLIES, setTissues, tissuesAt, KITCHEN_ROUTE, SINK_BIN, AISLE, SEATS_TAKEN, BAR_GATES, TOILETS, DRINK_BACK, FRIDGE, FRIDGE_STATE, FRIDGE_REARS, placesOf, FRIDGE_UNITS, farOf, fridgesOf, storeOf, STORE_STATE, gateOf, toiletsOf, alongPath, doorOf, crewOutOf, pathLength, seatsOf, type Counter, genkanY, FRIDGE_GAP } from '@/shops/grill/bar'
 import { caseCost, emptyFillable, emptyGaps } from '@/game/stock/drinkStock'
 import { buyPhase } from '@/game/stock/usePace'
 import { drinksComing, orderDrink } from '@/shops/grill/stock/onOrder'
@@ -44,6 +44,8 @@ import { RECYCLE_LIDS } from './recycleCart'
 import { FOOD_DRUM_LID, pourIn } from './foodDrum'
 import { SCRAPS, SCRAP_ROUND, GARNISH_MAT } from './service'
 import { standStaff } from './doorStand'
+import { DOOR_FROM, doorHands, doorPlace, doorYaw, goThrough, leaveDoor, newPin, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
+import { tripDoor, tripFaces, tripHands } from '@/shops/grill/staff/tripDoor'
 import { StockerLoad, STOCKER_LOAD, holdHands, inArms, loadDone, loadUp, putStep, stepIn, unload } from './stockerLoad'
 import { tick } from '@/scene/kit/speed'
 import { onWay } from './walking'
@@ -341,6 +343,8 @@ const FOOT_GEO = (() => {
   return g
 })()
 const FOOT_MAT = new THREE.MeshToonMaterial({ color: '#283246' })
+/** (item 2026) how far out of the wall a toilet's `front` is (bar's toiletsOf), and how he comes to its door: the roll in the one hand */
+const WC_FRONT_OUT = 0.45, WC_HOW: How = { hands: 'one' }
 /** (item 1542) the beats at the recycling bin he's at now (`sortI`): how many of its kind are in the bag, whether it's the bag's first bin and
  * its last, at the bag's pace */
 const sortBin = (s: { sort: number[]; sortI: number; load: { cans: number; pet: number; glass: number }; pace: number; n: number; beats: Beats<SortBeat> }) => {
@@ -1136,6 +1140,8 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   /** (item 1349) the bins taken out as the shop shuts: when the leaving began (item 1793: the game's minute, minutesNow(); -1 not leaving), the day it's of and how
    * many he's taken out so far that night */
   const closeBin = useRef({ from: -1, day: -1, n: 0 })
+  /** (item 2026) a toilet's door, going in with the new roll in one hand and out again: slid open and shut with the other (staff/doorRun) */
+  const wcDoor = useRef<DoorWalk | null>(null), wcPin = useRef(newPin()), wcOn = useRef(new THREE.Vector3())
   useEffect(() => () => { SHOP.walking.delete(who.id) }, [who.id])
   // (item 1381: a dumpster lid in his hand as he goes (the page changed, the shop shut) let go of, to fall shut)
   useEffect(() => () => { const B = bp.current; if (B.held >= 0) DUMPSTER_LIDS.hold?.(B.held, null); B.held = -1 }, [])
@@ -1820,13 +1826,15 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         // (on out through the sliding door's open way and down its steps (item 410: a step past the door, through its shut middle))
         // (out of the stock room first, from his place in it (item 481); item 1407: or from where he's stepped aside in it)
         // (item 857: bent in past the cats' stand along the first counter's aisle, as his chores' ways are (squeezed))
-        return squeezed([from.clone(), ...(from.distanceTo(home) < 0.05 || (storeWay && behindOf(from) > 0) ? outOfStore() : []), homeAisle.clone(), aisleCornerOf(counters, c1), doorOf(counters), ...doorOutOf(counters)])
+        return squeezed([from.clone(), ...(from.distanceTo(home) < 0.05 || (storeWay && behindOf(from) > 0) ? outOfStore() : []), homeAisle.clone(), aisleCornerOf(counters, c1), doorOf(counters), ...crewOutOf(counters)])
       }
       const apply = (tr: Trip) => {
+        // (item 2026: the front door by his own hand: staff/tripDoor)
+        tripDoor(o, tr, figDt)
         const pose = tripStep(tr, dtWalk, 1.0, (v) => (o.parent ? o.parent.localToWorld(v.clone()) : v.clone()))
         if (pose.door) DOOR_BOUND.add(o); else DOOR_BOUND.delete(o)
         s.pos.copy(pose.p)
-        if (pose.yaw !== null) s.yaw = turnToward(s.yaw, pose.yaw, dtWalk)
+        s.yaw = tripFaces(o, tr, pose, s.pos, s.yaw, figDt)
         o.position.copy(s.pos)
         // (down on the genkan's stone as he crosses it, as the customers are (item 203: a step's height over it); item 1349: out on the earth,
         // gone home from the dumpster)
@@ -1840,6 +1848,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         o.userData.fade = Math.min(tr.done ? 1 : pose.vis, onGround)
         o.userData.nod = pose.nod
         o.userData.stretch = pose.stretch
+        tripHands(o, tr)
       }
       // (item 1393: off today before he's in at his place: turned back the way he came)
       if (who.off && !c.arrived && c.trip?.dir === 'in' && mayTurnBack(who.id)) { c.trip = turnBack(c.trip); c.arrived = true }
@@ -1918,7 +1927,18 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
         if (dir.x || dir.z) pace = setOffPace(Math.atan2(-dir.x, -dir.z) - g.current.rotation.y, s.d * GRILL_SCALE)
       }
       // (item 1842: out with the night's bag at his own pace, as on his way home, not worn into the shift; and as briskly as the others go home (closing's BAG_STEP))
+      const was = s.d
       s.d = Math.min(s.len, s.d + (s.closing ? dtWalk * BAG_STEP : dt * pace))
+      // (item 2026, the owner's 「老闆下來前門就開了，很不合邏輯，請製作開門的動作」: a toilet's door by his own hand; the way in there ends in at its door, the turn, the stall)
+      if (s.chore?.kind === 'roll' && g.current?.parent && s.path.length > 5) {
+        const n = s.path.length, pane = s.len - pathLength(s.path.slice(n - 3)) - s.path[n - 3].distanceTo(s.path[n - 4]) + WC_FRONT_OUT, to = back ? s.len - was - pane : pane - was
+        if (Math.abs(to) < DOOR_FROM) {
+          const a = s.path[back ? n - 4 : n - 3], b = s.path[back ? n - 5 : n - 2]
+          WC_HOW.on = wcOn.current.subVectors(b, a).transformDirection(g.current.parent.matrixWorld).setY(0)
+          wcDoor.current = goThrough(wcDoor.current, s.chore.who === 'm' ? 'wcM' : 'wcF', !back, g.current, to, figDt, WC_HOW)
+          s.d = Math.min(s.d, was + wcDoor.current.hold)
+        } else if (wcDoor.current) { leaveDoor(wcDoor.current); wcDoor.current = null }
+      }
       const { p, dir } = alongPath(s.path, back ? s.len - s.d : s.d)
       // (item 1462: those stepping aside for him see him on round its corners)
       onWay(g.current, s.path, back ? s.len - s.d : s.d, back)
@@ -2672,8 +2692,11 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
     if (c?.kind === 'roll' && wcs) {
       const w = wcs[c.who]
       STOCKER_WC.near = s.pos.distanceTo(w.front) < 1.3 && !(s.phase === 'work')
-      STOCKER_WC.inside = s.phase === 'work'
+      // (item 2026: from its door shut behind him)
+      STOCKER_WC.inside = s.phase === 'work' || (s.phase === 'go' && wcDoor.current?.pass.step === 'done')
     } else { STOCKER_WC.near = false; STOCKER_WC.inside = false }
+    const atWc = c?.kind === 'roll' ? wcDoor.current : null
+    if (!atWc && wcDoor.current) { leaveDoor(wcDoor.current); wcDoor.current = null }
     if (g.current) {
       g.current.position.copy(s.pos)
       // (item 1808: up on his toes at the paper cups' tube, over the bin under it)
@@ -2681,7 +2704,10 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
       // (turned toward the way he's to face a frame at a time: set at once, he spun round at each corner and at the fridge, 130° in a frame)
       // (item 1820: from the water bottles' rack, one in his arms or just put back, round by the lane's mouth, not by the doorway's post)
       const byRack = c?.kind === 'jug' && !!storeWay && jug.current.rack.near && behindOf(s.pos) > -0.1 && !(s.phase === 'take' && s.t < RACK_STEP)
-      g.current.rotation.y = s.turnNow ? s.yaw : byRack ? turnClear(g.current.rotation.y, s.yaw, storeWay.side, dt) : turnToward(g.current.rotation.y, s.yaw, dt)
+      if (atWc && g.current.parent) doorPlace(atWc, g.current.parent, g.current.position)
+      const toDoor = atWc && g.current.parent ? doorYaw(atWc, g.current.parent) : null
+      g.current.rotation.y = toDoor !== null ? turnToward(g.current.rotation.y, toDoor, figDt) : s.turnNow ? s.yaw : byRack ? turnClear(g.current.rotation.y, s.yaw, storeWay.side, dt) : turnToward(g.current.rotation.y, s.yaw, dt)
+      doorHands(g.current, atWc, wcPin.current)
       // (item 1178: out of the front door with a bin's bag, down its steps and out on the earth: stood on the ground there, as the customers
       // and the crew are walking in and home (item 1431: clear of the steps: doorStand))
       if (c?.kind === 'bin' && s.ways) g.current.position.y += standStaff(counters, g.current, g.current.rotation.y, dt, s.ways.ground)
@@ -2765,6 +2791,7 @@ function StockerImpl({ counters, fridges, who }: { counters: Counter[]; fridges:
   })
   // (shut, nothing of his left about: no drawer held out, no toilet waiting on him)
   useEffect(() => () => {
+    leaveDoor(wcDoor.current); wcDoor.current = null
     STOCKER_WC.who = null; STOCKER_WC.near = false; STOCKER_WC.inside = false; DRAWER_HELD.clear(); for (const f of FRIDGE_STATE) { f.stocker = false; f.rearBy = null }
     // (item 1777: the water dispenser's bottle back on its seat as it was, its customers free to come to it)
     WATER_JUG.busy = false; WATER_JUG.off = false; WATER_JUG.out = 0

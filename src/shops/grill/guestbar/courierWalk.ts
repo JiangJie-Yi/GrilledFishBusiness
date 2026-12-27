@@ -13,6 +13,8 @@ export type Walk = {
   /** the points of it between which he's in the doorway: nobody gone round there */
   door: readonly [number, number] | null
   ground: Ground | null
+  /** (item 2026) no further along than this, this frame: at a door he's still to open, or to shut after him (staff/doorRun) */
+  most?: number
 }
 export function newWalk(way: THREE.Vector3[], top: number, holds: Hold[] = [], door: readonly [number, number] | null = null): Walk {
   const at = [0]
@@ -51,11 +53,11 @@ export function stoodAt(id: string, floor: THREE.Object3D, x: number, z: number)
 export function walkOn(w: Walk, id: string, dt: number, floor: THREE.Object3D, room: (x: number, z: number) => boolean, out: THREE.Vector3): number | null {
   const g = (w.ground ??= groundOf(w.way, (v) => floor.localToWorld(v.clone())))
   // (the first place before him he's to wait at just now)
-  let end = w.len
+  let end = Math.min(w.len, w.most ?? Infinity)
   for (const h of w.holds) {
     const left = w.at[h.at] - w.d
     if (left < -1e-3 || left > LOOK) continue
-    if (h.waited < h.most && h.wait(h.waited)) { end = w.at[h.at]; if (left < 0.03) h.waited += dt; break }
+    if (h.waited < h.most && h.wait(h.waited)) { end = Math.min(end, w.at[h.at]); if (left < 0.03) h.waited += dt; break }
   }
   // (behind one of the staff on their way ahead of him)
   along(w)

@@ -100,7 +100,9 @@ export type GearAt = { umb: number; pose: UmbPose; standAt: THREE.Vector3 | null
   shoe?: { at: THREE.Vector3; k: number; left?: boolean; face?: { at: THREE.Vector3; out: THREE.Vector3; on: boolean; ends?: [THREE.Vector3, THREE.Vector3]; endsOn?: boolean } }
   /** (item 1146) the genkan door's pull in a hand (the world's: its face toward them), how far that hand's out to it (0..1), and whether it's
    * their left (coming in, the pull's on their left; going out, the right) */
-  door?: { at: THREE.Vector3; k: number; left: boolean }
+  door?: { at: THREE.Vector3; k: number; left: boolean
+    /** (item 2026) and what their body does with it (data/motions' slideOpen, slideShut: how far on, 0..1), mirrored for their left hand */
+    act?: { id: 'slideOpen' | 'slideShut'; t: number } | null }
   /** (item 1931) at a drinks fridge (game/guests/fridgeHands), told by whoever stands them there */
   fetch?: FetchAt
   /** (item 1686) the way a typhoon's wind blows (the world's, level, unit), for an umbrella it's pulling at (UmbPose's pull) */

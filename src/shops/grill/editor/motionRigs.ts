@@ -42,7 +42,7 @@ const RIGHT = { hold: 'right', zh: '右手', ja: '右手', en: 'Right hand' } as
 const at = (k: MotionName['at']) => CREW_MOTION_NAMES.filter((x) => x.at === k)
 export const CREW_RIG: Rig = {
   key: 'crew', first: 'turn', reach: REACH, eases: true, hands: { right: 'l', left: 'r' },
-  groups: [{ zh: '燒烤', ja: '焼き場', en: 'Grill', motions: at('fire') }, { zh: '廚房', ja: '厨房', en: 'Kitchen', motions: at('kitchen') }, { zh: '外場', ja: 'ホール', en: 'Floor', motions: at('floor') }, { zh: '平常', ja: 'ふだん', en: 'Any time', motions: at('any') }, { zh: '空檔', ja: '合間', en: 'Breaks', motions: at('break') }],
+  groups: [{ zh: '燒烤', ja: '焼き場', en: 'Grill', motions: at('fire') }, { zh: '廚房', ja: '厨房', en: 'Kitchen', motions: at('kitchen') }, { zh: '外場', ja: 'ホール', en: 'Floor', motions: at('floor') }, { zh: '開門', ja: '戸', en: 'Doors', motions: at('door') }, { zh: '平常', ja: 'ふだん', en: 'Any time', motions: at('any') }, { zh: '空檔', ja: '合間', en: 'Breaks', motions: at('break') }],
   joints: [
     { hold: 'body', zh: '身體', ja: '体', en: 'Body', rows: [
       { c: 'nod', zh: '前後傾', ja: '前後傾斜', en: 'Lean' }, { c: 'sway', zh: '左右搖', ja: '横揺れ', en: 'Sway' }, { c: 'turn', zh: '轉身', ja: '体を回す', en: 'Turn' }, { c: 'up', zh: '起伏', ja: '上下', en: 'Rise' },
@@ -54,6 +54,7 @@ export const CREW_RIG: Rig = {
 }
 
 const GUEST_NAMES: Record<MotionId, readonly [string, string, string]> = {
+  slideOpen: ['開拉門', '戸を開ける', 'Slide open'], slideShut: ['關拉門', '戸を閉める', 'Slide shut'],
   gassho: ['合掌開動', 'いただきます', 'Give thanks'], cheers: ['乾杯', '乾杯', 'Cheers'], raise: ['舉手點菜', '手を挙げる', 'Hand up'], crane: ['探頭看廚房', '厨房をのぞく', 'Peek over'], stretch: ['伸懶腰', '伸びをする', 'Stretch'],
   bow: ['鞠躬', 'おじぎ', 'Bow'], wave: ['揮手再見', '手を振る', 'Wave'], nod: ['點頭', 'うなずく', 'Nod'],
   laugh: ['大笑', '大笑い', 'Laugh'], hooray: ['歡呼', 'バンザイ', 'Hooray'], pump: ['握拳叫好', 'ガッツポーズ', 'Fist pump'], groan: ['唉一聲', 'ため息', 'Groan'], choke: ['嗆到', 'つーん', 'Wasabi!'], jolt: ['被雷嚇到', '雷に驚く', 'Jolt'],
@@ -62,7 +63,7 @@ const GUEST_NAMES: Record<MotionId, readonly [string, string, string]> = {
 const some = (ids: readonly MotionId[]) => ids.filter((id) => MOTION_IDS.includes(id)).map((id) => ({ id, zh: GUEST_NAMES[id][0], ja: GUEST_NAMES[id][1], en: GUEST_NAMES[id][2] }))
 export const GUEST_RIG: Rig = {
   key: 'guest', first: 'wave', reach: GUEST_REACH, eases: false, hands: { right: 'r', left: 'l' },
-  groups: [{ zh: '用餐', ja: '食事', en: 'At table', motions: some(['gassho', 'cheers', 'raise', 'crane', 'stretch']) }, { zh: '招呼', ja: 'あいさつ', en: 'Greeting', motions: some(['bow', 'wave', 'nod']) },
+  groups: [{ zh: '用餐', ja: '食事', en: 'At table', motions: some(['gassho', 'cheers', 'raise', 'crane', 'stretch']) }, { zh: '招呼', ja: 'あいさつ', en: 'Greeting', motions: some(['bow', 'wave', 'nod']) }, { zh: '開門', ja: '戸', en: 'Doors', motions: some(['slideOpen', 'slideShut']) },
     { zh: '情緒', ja: '気持ち', en: 'Feeling', motions: some(['laugh', 'hooray', 'pump', 'groan', 'choke', 'jolt']) }, { zh: '想睡', ja: '眠い', en: 'Sleepy', motions: some(['yawn', 'nodOff', 'nodDeep', 'startle', 'comeTo', 'nudgeR', 'nudgeL']) }],
   joints: [
     { hold: 'body', zh: '身體', ja: '体', en: 'Body', rows: [{ c: 'nod', zh: '前後傾', ja: '前後傾斜', en: 'Lean' }, { c: 'turn', zh: '轉身', ja: '体を回す', en: 'Turn' }, { c: 'up', zh: '起伏', ja: '上下', en: 'Rise' }] },

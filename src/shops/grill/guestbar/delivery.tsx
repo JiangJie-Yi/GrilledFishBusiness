@@ -25,6 +25,7 @@ import { holdPacer } from '@/scene/render/FramePacer'
 import { AISLE, aisleCornerOf, askPantry, CARRIED, doorOf, doorOutOf, FIGURES, genkanY, handOver, seatsOf, setDrinkPanel, STORE_PASS, STORE_STATE, storeOf, type Counter } from '@/shops/grill/bar'
 import { backingBeep, boxDown, engineRunning, vanDoor, vanHorn } from '@/shops/grill/sounds/vanSound'
 import { turnToward } from '@/shops/grill/staff/commuteWalk'
+import { doorHands, doorOnWay, doorPlace, doorYaw, leaveDoor, newPin, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 import { comingAlong, floorAt } from '@/shops/grill/staff/goBy'
 import { boxIn, goodsSaid, ON_ORDER, vanAt } from '@/shops/grill/stock/onOrder'
 import { minutesNow } from '@/ui/kit/clockStore'
@@ -94,6 +95,8 @@ type Visit = {
    * waited there; how far behind the shop's front the view is (0 out on the street, 1 inside: what's heard of it), and when that was looked at */
   cab: number; rear: number; rock: number; rockV: number; beep: number; claim: number; held: number; wall: number; wallAt: number
   said: boolean
+  /** (item 2026) at the front door: opened by him (his arms full, shoved along with what's in them), left open while there's more to bring in, shut after him as he goes for good */
+  front: DoorWalk | null
 }
 /** his way in from beside the truck's tail (the floor's frame), and the places along it by their numbers: before the shop short of the door's way, on the steps, in the doorway, on the aisle, before
  * the stock room; the stock room's doorway; the back wall's face there, where each lot goes down, and where he stands to put it there */
@@ -101,6 +104,7 @@ type Way = { pts: THREE.Vector3[]; front: number; far: number; door: number; cut
 
 const AT = new THREE.Vector3(), W = new THREE.Vector3(), P = new THREE.Vector3(), OUT = new THREE.Vector3(), BY = new THREE.Vector3(), INV = new THREE.Matrix4()
 const ON: [number, number, number, number] = [0, 0, 0, 0]
+const FRONT = ['front'] as const, DOOR_HOW: How = { hands: 'free' }, DOOR_PIN = newPin(), AT_DOOR = new THREE.Vector3()
 const HOLDS = { left: new THREE.Vector3(), right: new THREE.Vector3(), arm: 0 }, REACH = new THREE.Vector3(), LIFT = { k: 0 }
 
 /** who's on the road: the nearest before the truck's nose, whether anyone's on the crossing or on their way out to it */
@@ -222,11 +226,12 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     truck.part.cooler.scale.setScalar(o.van === 'goods' ? 0 : 1)
     holdPacer()
     return { id: o.id, van: o.van, phase: 'in', t: 0, min: minutesNow(), road, z, drive: newDrive(road), lots, lot: 0, walk: null, done: new Set(),
-      at: new THREE.Vector3(), y: 0, lift: 0, yaw: Math.PI / 2, k: CAB.k, afoot: false, cab: 0, rear: 0, rock: 0, rockV: 0, beep: 0, claim: 0, held: 0, wall: 1, wallAt: 0, said: false }
+      at: new THREE.Vector3(), y: 0, lift: 0, yaw: Math.PI / 2, k: CAB.k, afoot: false, cab: 0, rear: 0, rock: 0, rockV: 0, beep: 0, claim: 0, held: 0, wall: 1, wallAt: 0, said: false, front: null }
   }
   /** it's all over: nothing of it to be seen */
   const over = (v: Visit) => {
     offHisFeet(courierId(v.van))
+    leaveDoor(v.front); v.front = null
     const o = him.current
     if (o) { FIGURES.delete(o); CARRIED.delete(o); DOOR_BOUND.delete(o); o.visible = false }
     visit.current = null; way.current = null
@@ -338,9 +343,22 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     }
     /** a step of his way (the last `square` of it faced to the back wall); true at its end */
     const walk = (square = 0) => {
-      const q = v.walk!, on = walkOn(q, id, dt, fl, room, OUT), face = q.len - q.d < square ? Math.PI : on
+      const q = v.walk!, o = him.current, bar = o?.parent
+      // (item 2026: through the front door by his own hand: it had slid open for him by itself)
+      if (o && bar) {
+        const lot = v.phase === 'carry' ? v.lots[v.lot] : null
+        DOOR_HOW.hands = lot ? 'full' : 'free'
+        DOOR_HOW.load = lot ? ARM.out + BOX[lot.kinds[0]].d / 2 : undefined
+        DOOR_HOW.back = v.phase === 'carry' || v.phase === 'empty'
+        v.front = doorOnWay(v.front, FRONT, o, q.way, q.d, dt, DOOR_HOW, 0, fl)
+        q.most = v.front ? q.d + v.front.hold / v.front.per : undefined
+      }
+      const on = walkOn(q, id, dt, fl, room, OUT), face = q.len - q.d < square ? Math.PI : on
       v.at.set(OUT.x, 0, OUT.z)
-      if (face !== null) v.yaw = turnToward(v.yaw, face, dt)
+      const toLeaf = v.front && bar ? doorYaw(v.front, bar) : null
+      if (v.front && bar) { const [x, z] = barToFloor(c0, doorPlace(v.front, bar, floorToBar(c0, OUT.x, OUT.z, 0, AT_DOOR))); v.at.set(x, 0, z) }
+      if (toLeaf !== null) v.yaw = turnToward(v.yaw, toLeaf - place.yaw, dt)
+      else if (face !== null) v.yaw = turnToward(v.yaw, face, dt)
       atDoors(v, q, w, now)
       return walkedAll(q)
     }
@@ -551,6 +569,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     u.handsDown = !held && !u.note
     u.handsAt = u.reachR = undefined
     o.updateWorldMatrix(true, false)
+    doorHands(o, v.front, DOOR_PIN)
     const { left, right } = HOLDS, p = truck.part
     if (seated) {
       const [wx, wy, wz] = CAB.wheel

@@ -13,6 +13,11 @@
  */
 export const CHANNELS = ['up', 'nod', 'sway', 'turn', 'squash', 'bend', 'twist', 'hn', 'ht', 'hs', 'rx', 'ry', 'rz', 'rw', 'lx', 'ly', 'lz', 'lw'] as const
 export type Channel = (typeof CHANNELS)[number]
+/** (item 2026) and in a motion at something that's opened or shut by it (a door, a lid): how far their hand's on it (`grip`: 1, holding it), and how much of its way it's drawn by then (`door`). Told
+ * to whoever moves the thing (game/world/doorHands), not laid on the figure */
+export const TOUCHES = ['grip', 'door'] as const
+export type TrackId = Channel | (typeof TOUCHES)[number]
+const isTouch = (c: TrackId): c is (typeof TOUCHES)[number] => c === 'grip' || c === 'door'
 /** how far each may go either way: past it a figure folds into itself, or its hand leaves its sleeve (a hand up as far as over the head: from the
  * hip, where it hangs, 0.75) */
 export const REACH: Record<Channel, number> = { up: 0.12, nod: 0.6, sway: 0.4, turn: 0.9, squash: 0.25, bend: 0.6, twist: 0.7, hn: 0.5, ht: 0.8, hs: 0.4, rx: 0.3, ry: 0.75, rz: 0.3, rw: 1.4, lx: 0.3, ly: 0.75, lz: 0.3, lw: 1.4 }
@@ -31,7 +36,7 @@ export type Key = { t: number; v: number; e?: Ease }
 export type Track = readonly Key[]
 /** a motion: how long it's played over (s, by itself in the editor; a job plays it over its own time), whether it goes round, its tracks; and, one that's
  * been changed, when the one it was changed from had its hand at what it touches (`at`, moments.ts) */
-export type Motion = { s: number; loop?: boolean; tracks: Partial<Record<Channel, Track>>; at?: readonly number[] }
+export type Motion = { s: number; loop?: boolean; tracks: Partial<Record<TrackId, Track>>; at?: readonly number[] }
 /** what a motion comes to at a moment: every channel's amount */
 export type Acting = Record<Channel, number>
 export const stillActing = (): Acting => Object.fromEntries(CHANNELS.map((c) => [c, 0])) as Acting
@@ -95,10 +100,10 @@ export function sizeOf(who: number, n: number) {
 }
 
 /** a track put in order and kept in bounds: by time, no two keys at one moment, no amount past the channel's reach */
-export function tidyTrack(c: Channel, keys: Track, reach: Record<Channel, number> = REACH): Key[] {
-  const out: Key[] = []
+export function tidyTrack(c: TrackId, keys: Track, reach: Record<Channel, number> = REACH): Key[] {
+  const out: Key[] = [], hi = isTouch(c) ? 1 : reach[c], lo = isTouch(c) ? 0 : -hi
   for (const k of [...keys].sort((a, b) => a.t - b.t)) {
-    const t = Math.min(1, Math.max(0, k.t)), v = Math.min(reach[c], Math.max(-reach[c], k.v))
+    const t = Math.min(1, Math.max(0, k.t)), v = Math.min(hi, Math.max(lo, k.v))
     if (!Number.isFinite(t) || !Number.isFinite(v)) continue
     const key: Key = k.e && k.e !== 'soft' ? { t, v, e: k.e } : { t, v }
     if (out.length && t - out[out.length - 1].t < 0.005) out[out.length - 1] = key
@@ -111,8 +116,8 @@ export function tidyTrack(c: Channel, keys: Track, reach: Record<Channel, number
 export function readMotion(x: unknown, reach: Record<Channel, number> = REACH): Motion | null {
   const o = x as { s?: unknown; loop?: unknown; tracks?: unknown } | null
   if (!o || typeof o !== 'object' || typeof o.s !== 'number' || !(o.s > 0) || !o.tracks || typeof o.tracks !== 'object') return null
-  const tracks: Partial<Record<Channel, Key[]>> = {}
-  for (const c of CHANNELS) {
+  const tracks: Partial<Record<TrackId, Key[]>> = {}
+  for (const c of [...CHANNELS, ...TOUCHES]) {
     const l = (o.tracks as Record<string, unknown>)[c]
     if (!Array.isArray(l)) continue
     const keys = tidyTrack(c, l.filter((k): k is Key => !!k && typeof k.t === 'number' && typeof k.v === 'number').map((k) => ({ t: k.t, v: k.v, e: EASES.includes(k.e as Ease) ? k.e : undefined })), reach)

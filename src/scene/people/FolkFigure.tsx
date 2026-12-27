@@ -20,7 +20,7 @@ import { faceTime } from '@/scene/kit/speed'
 import { GASSHO_MS, gasshoOn } from '@/game/guests/pairTalk'
 import { MOTIONS } from '@/data/motions'
 import { TO_SIGHT } from '@/data/moodActs'
-import { CUT_MS, addClip, askMotion, clampReach, clearMix, type Free, handOf, handsWanted, letGo, type Mix, mixPlays, newMix, type Play, prune, rollOf, takeAsks, turnOf, weightAt } from '@/game/guests/motion'
+import { CLIPS, CUT_MS, addClip, askMotion, clampReach, clearMix, type Free, handOf, handsWanted, letGo, type Mix, mixPlays, newMix, type Play, prune, rollOf, takeAsks, turnOf, weightAt } from '@/game/guests/motion'
 import { chewFace, emptyMouth, jawAt, lipsAt, munch, ownBite, OWN_MOUTH, type Beat, type Bite, type Jaw } from '@/game/guests/chew'
 import { CRUMBS, between, byHand, newMeal, nextOf, type Meal } from '@/game/guests/meal'
 import { eatBeat, newEatBeat } from '@/game/guests/eatBeat'
@@ -2264,6 +2264,9 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     if (import.meta.env?.DEV) DEV_PLAYS.set(id, plays)
     prune(plays, nowMs)
     mixPlays(plays, nowMs, mx)
+    // (item 2026: opening a door or shutting it, their body with their hand on it)
+    const atDoor = gear?.()?.door
+    if (atDoor?.act) addClip(mx, atDoor.act.id, atDoor.act.t, weightAt(CLIPS[atDoor.act.id], atDoor.act.t), atDoor.left)
     acting?.(mx)
     const tk = walking ? -1 : toast?.() ?? -1
     if (tk >= 0 && tk < 1) {

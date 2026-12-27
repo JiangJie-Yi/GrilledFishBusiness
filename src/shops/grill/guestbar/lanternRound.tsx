@@ -52,6 +52,7 @@ import { FIRST_LINE, SECOND_LINE, firstLineIn, secondLineIn, waitLag } from '@/s
 import { BOSS_TURN, FIRST_GATE, turnPace } from '@/game/staff/firstGate'
 import { GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { BOSS_DRINK, BOSS_TASTE, drawnCentre } from '@/shops/grill/staff/Boss'
+import { doorHands, doorOnWay, doorPlace, doorYaw, leaveDoor, newPin, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 import { floorWay } from '@/shops/grill/staff/daisFrame'
 import { boxSetSound, lanternDoorSound, matchStrikeSound } from '@/shops/grill/sounds/candleSound'
 import { FLAME_CORE_MAT, FLAME_GEO, FLAME_MAT, HEAD_GEO, HEAD_MAT, MATCH_LEN, STICK_GEO, STICK_MAT, STONE_CANDLE, flicker, setCandle } from './candleParts'
@@ -128,7 +129,11 @@ const ROUND = keep(import.meta.hot, 'lanternRound', { current: null as Round | n
 /** (item 1493) where his way crosses the first gate's line ahead of him (game/staff/gateTurn's crossingAhead); his frame's scale */
 const TURN_CROSS: Crossing = { gate: -1, to: 0, side: 0 }, TURN_WS = new THREE.Vector3()
 
+/** (item 2026) the front door on his way: how he comes to it, what holds his hand on it */
+const FRONT = ['front'] as const, DOOR_HOW: How = { hands: 'free' }, DOOR_PIN = newPin()
 type Round = {
+  /** (item 2026) at the front door, opened and shut by his own hand (staff/doorRun) */
+  front: DoorWalk | null
   /** (item 1680: 'toPet' on his way over to a cat out on the street, 'pet' crouched beside it stroking it; item 1811: 'fetch' on his way to the
    * stock room for a new candle, 'take' at its spares' shelf) */
   phase: 'fetch' | 'take' | 'go' | 'light' | 'back' | 'toPet' | 'pet'
@@ -340,6 +345,7 @@ export const LanternRound = memo(function LanternRound() {
   const letGoAll = () => {
     dropFanRound()
     dropOwnerCare()
+    leaveDoor(ROUND.current?.front)
     if (ROUND.current) { ownerAway('lantern', false); STONE_CANDLE.beatT = -1; STONE_CANDLE.fresh = false; STONE_CANDLE.beats = LIGHT_BEATS; CAT_PET.coming = false }
     COMMUTERS.delete(WALKER_ID)
     gatesLeft(GATE_TURNS, WALKER_ID)
@@ -351,6 +357,7 @@ export const LanternRound = memo(function LanternRound() {
   /** (item 1782) his round dropped where it is (let go of: candleParts' letGoRound, from outside it or held up too long): his figure out there
    * hidden (his own's back at his place), the bar's gate no longer swung for him, nothing in his hands */
   const dropRound = (o: THREE.Object3D) => {
+    leaveDoor(ROUND.current?.front)
     ROUND.current = null
     COMMUTERS.delete(WALKER_ID)
     gatesLeft(GATE_TURNS, WALKER_ID)
@@ -538,7 +545,7 @@ export const LanternRound = memo(function LanternRound() {
       // (item 1811: no way to the stock room (none in the shop): a new one in his hand from his place)
       r = ROUND.current = { phase: fetch ? 'fetch' : 'go', pts: first, cum, d: 0, t: 0, yaw: homeYaw, homeYaw, winYaw, feet: new THREE.Vector3(),
         fwd: new THREE.Vector3(), left: new THREE.Vector3(), said: false, lit: false, heard: 0, home: pts, homeFr: fr.worldToLocal(home.clone()), petted: false,
-        after: 'go', petLook: 0, petYaw: 0, stroke: -1, fetch, has: change && !fetch, spare: null, age: 0, gen: STONE_CANDLE.letGo }
+        after: 'go', petLook: 0, petYaw: 0, stroke: -1, fetch, has: change && !fetch, spare: null, front: null, age: 0, gen: STONE_CANDLE.letGo }
       STONE_CANDLE.force = false
       STONE_CANDLE.roundFetch = !!fetch
       // (item 1782: on his way out to it, as the lantern knows it from now)
@@ -632,12 +639,17 @@ export const LanternRound = memo(function LanternRound() {
       if (f?.inside || onAgain) { LANE_TAKEN.ownerAt = now; STORE_PASS.boss = now + 600 }
       // (item 1843: turned to his way first, and on along it as he comes round to it: how he's turned held to how fast anyone turns now (commuteWalk's
       // turnEase), and at full pace from the first frame he'd have set off backward)
+      // (item 2026: the front door by his own hand, there and back: it had slid open for him by itself. His candle in his left, it's his right that does it)
+      DOOR_HOW.free = r.has ? 1 : undefined
+      r.front = doorOnWay(r.front, FRONT, o, r.pts, r.d, dt, DOOR_HOW)
+      if (r.front) hold = Math.min(hold, r.d + r.front.hold / r.front.per)
       along(r.pts, r.cum, r.d, W_AT, W_GO)
       if (W_GO.lengthSq() > 1e-10) pace *= setOffPace(Math.atan2(W_GO.x, W_GO.z) - r.yaw, r.d * wsc)
       const d0 = r.d
       r.d = Math.min(len, r.d + SPEED * dt * pace)
       if (d0 <= hold) r.d = Math.min(r.d, hold)
       along(r.pts, r.cum, r.d, o.position, W_GO)
+      doorPlace(r.front, par, o.position)
       // (its noren aside as he goes in under it, and out)
       const norenAt = f ? f.door : onAgain ? r.cum[1] : Infinity
       if (Math.abs(r.d - norenAt) < STORE.noren) { STORE_STATE.owner = now; STORE_STATE.ownerDir = f ? 1 : -1 }
@@ -648,13 +660,15 @@ export const LanternRound = memo(function LanternRound() {
       // to be done, and stood there his job still 'lantern' (his fire waiting on him) till a frame a tenth of a second long turned him all
       // the way at once: 12 minutes shut, an hour open, tests/e2e/_candleflow1365.mjs)
       const there = r.d >= len - 1e-4
-      if (!there && W_GO.lengthSq() > 1e-10) r.yaw = turnEase(r.yaw, Math.atan2(W_GO.x, W_GO.z), dt)
+      const toLeaf = doorYaw(r.front, par)
+      if (!there && (toLeaf !== null || W_GO.lengthSq() > 1e-10)) r.yaw = turnEase(r.yaw, toLeaf ?? Math.atan2(W_GO.x, W_GO.z), dt)
       o.rotation.set(0, r.yaw, 0)
       // (item 1457: up onto the kitchen's dais and down off it as his round bottom has him, turned as he is now (onFloor); his soft shadow on the floor under
       // him while his middle's off it, as on the step under him by the door)
       const over = Math.max(overTread(o.position.z, o.position.y), onFloor(par, r, o.position, dt, ud.ownerPose as OwnerPose | undefined))
       if (shade.current) { shade.current.position.y = -over / STAFF_SCALE; shade.current.scale.setScalar(shadeSize(over)) }
       o.updateWorldMatrix(true, false)
+      doorHands(o, r.front, DOOR_PIN, drawnCentre)
       const me = o.getWorldPosition(W_AT), c = COMMUTERS.get(WALKER_ID)
       if (c) { c.go.copy(W_GO).transformDirection(par.matrixWorld).setY(0); c.p.copy(me) } else COMMUTERS.set(WALKER_ID, { p: me.clone(), go: new THREE.Vector3() })
       if (there) {

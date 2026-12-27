@@ -26,6 +26,8 @@ import { SHOE_CUBBIES } from './genkan'
 import { shoeKey } from '@/game/guests/shoes'
 import { LABEL_STYLE, LABEL_Z } from './labelStyle'
 import { SPEED, onWay } from './walking'
+import type { AtFront } from './guestDoor'
+import type { DoorWalk } from '@/shops/grill/staff/doorRun'
 import { keepShoeWay, legAlong, legFirst, legLast, legSpeed, offCab, shoeWalk, shoeWayOut, shoeWayS, spinOf, turnOf, type ShoeWalk, type ShoeWay, type ShoeWays } from '@/game/guests/shoeWalk'
 import { SHOE_BOW, shoeCabEnds, shoeDoorHand, shoeDoorOpen, shoeDoorSide, shoeStandAt, figScale } from './shoeStands'
 import { backFace, stepBack } from '@/game/guests/shoeHands'
@@ -131,9 +133,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   fromWay?: { path: THREE.Vector3[]; len: number }
   /** their shoes in a cubby of the cupboard; welcomed in */
   shoesIn?: boolean; welcomed?: boolean
-  /** (item 1146) whether they slide the genkan's door open themselves, coming in and going out (decided as they come up to it: shut, and no
-   * one else's hand on it) */
-  doorPull?: boolean; doorPullOut?: boolean
+  /** (item 2026) at the front door, coming in or going out (guestbar/guestDoor's frontStep) */
+  front?: AtFront
   /** (leaving) how long they've stood in the queue for the till, or for the genkan's step; what's been said on the way out (getting up,
    * paying, thanks) */
   hold?: number; said?: number
@@ -180,7 +181,7 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   // cup came out of the tube, whether the taps were dry, whether it's taken back to their seat), where they stand to the tube, the taps and
   // the bin and what they face at each (the bar's frame, worked out as they come to it), and the beat they're at, told to their figure)
   // (item 1951: or their phone gone in their pocket, taken over by the wall (./callTrip))
-  wc?: { who: 'm' | 'f' | 'drink' | 'water' | 'call'; path: THREE.Vector3[]; len: number; unit?: number; pick?: DrinkId; treat?: boolean; tap?: WaterTap
+  wc?: { who: 'm' | 'f' | 'drink' | 'water' | 'call'; path: THREE.Vector3[]; len: number; door?: DoorWalk | null; unit?: number; pick?: DrinkId; treat?: boolean; tap?: WaterTap
     run?: WaterRun; spots?: WaterSpots; beat?: string
     /** (item 1931) at the drinks fridge: the leaf of its doors what they're after is behind (game/guests/fridgeHands), the very one their hand goes in to (its shelf, its
      * place along it, that from the middle; null: nothing left there for them), and whether they've had it; where they were as they got there and how they faced; and,

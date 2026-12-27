@@ -3,6 +3,7 @@
 // room with a nod, and through it fading; coming in, through the door fading in, and on to their place. Each walker (Roasting's crew,
 // GuestBar3D's servers and stock keeper) steps its own along in its own frame; where they all are in the world is kept here, to keep apart.
 // (Item 1391: those who live upstairs, by the staff's door, not faded: on up the stair behind it past the nod, and down it coming in.)
+import type { TripDoor } from './tripDoor'
 import * as THREE from 'three'
 import { delayOf, FADE_S, NOD_S, paceOf, yieldTo } from '@/game/staff/commute'
 import { DOOR_IN, doorFree } from '@/game/staff/passBy'
@@ -40,6 +41,10 @@ export type Trip = {
   pace: number
   /** seconds into the nod at the door */
   nod: number
+  /** (item 2026) no further along than this this frame: at a door they've still to open, or to shut after them (staff/doorRun) */
+  most?: number
+  /** (staff/tripDoor) at one just now, not by it yet; and their hand on it */
+  atDoor?: boolean; hand?: TripDoor
   /** going out: how long (s) they've been in the doorway, fading */
   door?: number
   /** (item 1393) off today with others coming in (offTrip): not set off till those on their way in are in at their places; how long (s) they've
@@ -141,6 +146,8 @@ export const turnClear = (cur: number, want: number, shut: number, dt: number) =
   return d * s <= 0 || Math.abs(s) < SHUT_BY || Math.abs(d) < Math.abs(s) + SHUT_BY ? turnEase(cur, want, dt) : cur - Math.sign(d) * TURN_RATE * dt
 }
 
+/** (item 2026: the world's) how much of the way out there they fade over, going, and coming in */
+const FADE_OVER = 1
 /** (item 1393) the last of them to set off in through the front door, and when; how near it (the world's) one's at it (shopState's staffAtDoor) */
 const LAST_IN = { tr: null as Trip | null, at: 0 }, DOOR_NEAR = 2.2
 /** (item 1393) outside the front door, unseen: whether it's their turn to come in (passBy's doorFree), nobody in their way on from it */
@@ -237,17 +244,19 @@ export function tripStep(tr: Trip, dt: number, speed: number, world: (v: THREE.V
   if (!through) tr.gateEase = GATE_TURN.ease
   else if (tr.gateEase) tr.gateEase = Math.max(0, tr.gateEase - dt)
   const gate = through ? 1 - (tr.gateEase ?? 0) / GATE_TURN.ease : 0
-  tr.d = Math.min(tr.len, tr.d + dt * speed * tr.pace * slow * by * gate * (inDoor ? 0.7 : 1))
+  tr.d = Math.min(tr.len, Math.max(tr.d, Math.min(tr.most ?? Infinity, tr.d + dt * speed * tr.pace * slow * by * gate * (inDoor ? 0.7 : 1))))
   const { p, dir } = along(tr.way, tr.d)
   offOf(ground, p)
   let vis = 1
   if (tr.dir === 'out' && atDoor && st === undefined) {
     // (a fade no quicker than FADE_S, however short the doorway or quick the game: through it, they stand on there till they're gone (they
     // were let go at the doorway's far end half seen, a blink out of sight, the owner saw them vanish))
-    tr.door = (tr.door ?? 0) + dt
-    vis = Math.max(0, 1 - (tr.d - (tr.len - doorLen)) / Math.max(1e-4, doorLen), 1 - tr.door / FADE_S)
+    // (item 2026: only the last of the way, out past the door shut behind them: they'd faded out in the doorway, and into sight in it coming in)
+    const over = Math.min(doorLen, FADE_OVER / ground.perM), far = tr.d - (tr.len - over)
+    if (far > 0) tr.door = (tr.door ?? 0) + dt
+    vis = far > 0 ? Math.max(0, 1 - far / Math.max(1e-4, over), 1 - (tr.door ?? 0) / FADE_S) : 1
   }
-  if (tr.dir === 'in' && tr.d < inLen && st === undefined) vis = Math.min(1, tr.d / Math.max(1e-4, inLen))
+  if (tr.dir === 'in' && tr.d < inLen && st === undefined) vis = Math.min(1, (tr.d * ground.perM) / Math.max(1e-4, Math.min(inLen * ground.perM, FADE_OVER)))
   // (item 1393: in at their place itself, not stepped aside from it)
   if ((tr.d >= tr.len && (tr.dir !== 'out' ? offBy(ground) < 0.01 : vis <= 0 || st !== undefined)) || (tr.dir === 'out' && atDoor && st === undefined && (tr.door ?? 0) >= FADE_S && vis <= 0.02)) {
     tr.done = true
@@ -284,7 +293,8 @@ function lampStep(tr: Trip, dt: number, speed: number, world: (v: THREE.Vector3)
   const now = performance.now()
   if (!tr.lamp) {
     const S = SWITCH_SPOT
-    if (tr.dir !== 'in' || tr.done || tr.t < tr.wait || tr.d < inLen || !S.at || getLights().on) return null
+    // (item 2026: the door shut behind them first)
+    if (tr.dir !== 'in' || tr.done || tr.t < tr.wait || tr.d < inLen || tr.atDoor || !S.at || getLights().on) return null
     if (S.by && S.by !== tr.id && now - S.since < CLAIM_S * 1000) return null
     const here = along(tr.way, tr.d).p, me = world(here.clone())
     if (Math.hypot(me.x - S.at.x, me.z - S.at.z) > SWITCH_NEAR) return null

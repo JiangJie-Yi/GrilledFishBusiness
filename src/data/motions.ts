@@ -32,6 +32,9 @@ export type MotionKey = {
   readonly leftTurn?: number
   readonly rightRoll?: number
   readonly leftRoll?: number
+  /** (item 2026) at a door: how far their hand's out to it (1: on it), and how much of its way it's been drawn */
+  readonly grip?: number
+  readonly door?: number
 }
 
 export type Motion = {
@@ -387,6 +390,32 @@ export const MOTIONS = {
       { at: 0.64, left: [0.56, 0.5, 0.12] },
       { at: 0.82, left: [0.38, 0.4, 0.13], turn: 0.1, lean: 0.02, pitch: 0 },
       { at: 1, left: L0, leftTurn: 0, turn: 0, lean: 0 },
+    ],
+  },
+  /** (item 2026, the owner's 「請製作開門的動作」) a sliding door drawn open, for their right hand and to their left (the other hand, the other way about): over to its pull as the hand goes
+   * out to it, a give as the fingers hook in, the weight across with it, and up. `grip` and `door` are the door's own beat (game/world/doorHands): it moves by them, in the shop too */
+  slideOpen: {
+    ms: 1500, prio: 5, in: 0.02, out: 0.02, where: 'any', either: true,
+    keys: [
+      { at: 0, grip: 0, lean: 0, turn: 0, rise: 0, pitch: 0, yaw: 0 },
+      { at: 0.2, grip: 1, door: 0, lean: 0.07, turn: -0.1, rise: -0.004, pitch: -0.14, yaw: -0.2 },
+      { at: 0.31, door: 0, lean: 0.12, turn: -0.13, rise: -0.022, pitch: -0.16, yaw: -0.18 },
+      { at: 0.48, rise: 0.004 },
+      { at: 0.64, grip: 1, door: 0.5, lean: 0.03, turn: 0.17, rise: 0.01, pitch: -0.04, yaw: 0.1 },
+      { at: 0.84, grip: 0, lean: -0.02, turn: -0.03, rise: -0.004, pitch: 0.02, yaw: 0 },
+      { at: 1, lean: 0, turn: 0, rise: 0, pitch: 0, yaw: 0 },
+    ],
+  },
+  /** (item 2026) and drawn shut behind them, turned back round to it: softer, the last of it let run home by itself */
+  slideShut: {
+    ms: 1450, prio: 5, in: 0.02, out: 0.02, where: 'any', either: true,
+    keys: [
+      { at: 0, grip: 0, lean: 0, turn: 0, rise: 0, pitch: 0, yaw: 0 },
+      { at: 0.22, grip: 1, door: 0, lean: 0.06, turn: -0.12, rise: -0.003, pitch: -0.12, yaw: -0.18 },
+      { at: 0.31, door: 0, lean: 0.09, turn: -0.13, rise: -0.015, pitch: -0.13, yaw: -0.14 },
+      { at: 0.66, grip: 1, door: 0.52, lean: 0.05, turn: 0.15, rise: 0.007, pitch: -0.09, yaw: 0.12 },
+      { at: 0.86, grip: 0, lean: -0.01, turn: 0, rise: -0.005, pitch: -0.12, yaw: 0.02 },
+      { at: 1, lean: 0, turn: 0, rise: 0, pitch: 0, yaw: 0 },
     ],
   },
 } as const satisfies Record<string, Motion>

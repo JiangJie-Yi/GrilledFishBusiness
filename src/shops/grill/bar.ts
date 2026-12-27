@@ -291,9 +291,9 @@ export const CUBBY_OPEN = keep(import.meta.hot, 'CUBBY_OPEN', { left: false, rig
 export const CUBBY_HELD = keep(import.meta.hot, 'CUBBY_HELD', { left: { leaf: -1, k: 0, at: -1e9 }, right: { leaf: -1, k: 0, at: -1e9 } })
 /** how far a fridge under the cook table's door swings open (radians, a little past square: roasting/cookTable's doors) */
 export const CUBBY_SWING = 1.75
-/** the staff door held open till then (performance.now()): one of the staff going up or coming down the stair behind it; and (item 1287) how
- * far it's slid open now, 0 shut to 1 open (StaffDoor's own, each frame): the boss waits before it till it's open */
-export const STAFF_DOOR_HOLD = keep(import.meta.hot, 'STAFF_DOOR_HOLD', { until: -1e9, k: 0 })
+/** (item 1287) how far the staff's door to the stair is slid open now, 0 shut to 1 open (StaffDoor's own, each frame). Item 2026: opened by the hand of whoever goes through it (staff/doorRun),
+ * no more held open by anyone's being near it */
+export const STAFF_DOOR_HOLD = keep(import.meta.hot, 'STAFF_DOOR_HOLD', { k: 0 })
 /**
  * (item 637, the owner's 「交往中拿掉，是說只要住宿是女生，好感度達到一定程度，在睡覺時間上樓有機率會恩愛」) tonight's night together upstairs, as
  * App settled it as the shop shut (game/nightTogether): with whom (none: null) and the business day it was; whether the owner's up there now
@@ -2598,7 +2598,8 @@ export const wayInOf = (cs: Counter[]) => doorOf(cs).addScaledVector(cs[0].lay, 
 // into the fixed leaf; still on the upper step)
 // (item 1976: `street` 3.15 (2.15 before): the ground before the shop runs a road's width further out (game/world/yard's DEEPER); they come in
 // from past its edge as they did, over the road and the strip of earth to the steps)
-export const DOOR_LANE = { x: 0.149, in: 0.3, line: 0.407, wait: 0.81, far: 0.95, street: 3.15 }
+// (item 2026: `nod`, where the staff stop before it to slide it open on their way home (its line less game/world/doorHands' stop); `gone`, where they come into sight and go out of it)
+export const DOOR_LANE = { x: 0.149, in: 0.3, line: 0.407, wait: 0.81, far: 0.95, street: 3.15, nod: -0.02, gone: 1.95 }
 /** a point in the doorway's own frame (x along the front, z out to the street, as DOOR_LANE's) in the bar's frame: at doorOf, turned as the
  * look-door group is (its z the first counter's along, ALONG) */
 export function doorAt(cs: Counter[], x: number, z: number, y = 0) {
@@ -2608,6 +2609,9 @@ export function doorAt(cs: Counter[], x: number, z: number, y = 0) {
 /** out of the door from its place inside (doorOf): to its open way just in from it, and straight out through it, down its steps, gone (the
  * crew home: their walks end at the door; item 410: a step past it, they'd gone through the shut door's middle) */
 export const doorOutOf = (cs: Counter[]) => [doorAt(cs, DOOR_LANE.x, DOOR_LANE.in), doorAt(cs, DOOR_LANE.x, DOOR_LANE.far)]
+/** (item 2026) and the staff's: stopped before it, a nod back in, slid open by their own hand and shut after them out on the step (staff/doorRun), and gone further on, down on the stones, not in the
+ * doorway itself; in the same way about */
+export const crewOutOf = (cs: Counter[]) => [doorAt(cs, DOOR_LANE.x, DOOR_LANE.nod), doorAt(cs, DOOR_LANE.x, DOOR_LANE.gone)]
 
 /**
  * From the door to a stool: along the first counter's aisle, round the corner into another counter's aisle if

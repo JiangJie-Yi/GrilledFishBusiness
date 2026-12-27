@@ -41,9 +41,10 @@ const SEAT_BEND = 0.15, WAIST_BEND = 0.55, SAT_TIP = 0.07, SEAT_ROUND = 0.57, SE
 /** (item 1382) the cashier's figure's body (StaffFigure's, its tip and its squash as it's drawn this frame), found once */
 const FIG_BODY = new WeakMap<THREE.Object3D, THREE.Object3D>()
 import { LATE_IN, SHOP, STAFF_GAZE, clockIn, comeInNow, goneHome, idleTick, paceOfStaff } from '@/game/world/shopState'
-import { aisleCornerOf, aisleOf, CREW_OWN, FIGURES, STAFF_DOOR_HOLD, CUBBY_HELD, CUBBY_OPEN, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, staffWayOut, doorOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
+import { aisleCornerOf, aisleOf, CREW_OWN, FIGURES, CUBBY_HELD, CUBBY_OPEN, KITCHEN_ROUTE, PLATER_OUT, HELPER_OUT, FETCHER, RICE, staffWayOut, crewOutOf, alongPath, pathLength, KITCHEN_FOLK, BAR_GATES, gateOf, GRILL_COUNTERS, GRILL_SCALE, LAY } from '@/shops/grill/bar'
 import { CHEF_AT, CHEF_SCALE, DAIS_LEVELS, NOTCH_STEP, fromBar, toBar, floorAt } from './kitchen'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
+import { tripDoor, tripFaces, tripHands } from '@/shops/grill/staff/tripDoor'
 import { careTrip, dropCare, newCareTrip } from './careTrip'
 import { CASE_HANDS, CASE_MID, CASE_TRIP, caseHeld, caseIsHis, caseSpot, caseTakes } from './caseTake'
 import { careKeeps, cookIn } from '@/shops/grill/kitchen/counterStore'
@@ -54,6 +55,8 @@ import { CHEF_TRIP, CUBBY_REACH, cubbyPull, counterStand, prepOf, takeOf, inHand
  * behind its pane); drawn in turn with its pane from this far before it (the door's units), and wholly through it from this far behind (their
  * front's 0.3 to 0.38 of it out before their middle coming down, tests/e2e/_stairsize.mjs outside git, and a margin) */
 const ON_STAIR = { y: 0, back: 0 }
+/** (item 2026) where they nod to the room before the stair's door, out from its pane (the world's): a step short of where they stop to open it; and scratch */
+const NOD_OUT = 1.24
 /** (item 1562) the second cook at the torch: the owner's place in the notch, up on its step (where he's to stand just now, kitchen/torch's
  * TORCH.stand, along it from there); and scratch for where that is and what he's turned to */
 const TORCH_STAND = CHEF_AT.clone().setY(CHEF_AT.y + NOTCH_STEP.h)
@@ -682,7 +685,7 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
       // door they walked through the first counter's stools, a hair off the second one's middle (item 49, tests/e2e/_chefway.mjs))
       const c0 = GRILL_COUNTERS[0], gate = gateOf(c0, BAR_GATES[0]).mid
       const aisle = [gate.clone().addScaledVector(c0.lay, -aisleOf(c0)), aisleCornerOf(GRILL_COUNTERS, GRILL_COUNTERS[1])].map((v) => floor(fromBar(v)))
-      const toDoor = [...head.map((v, i) => (i ? floor(v) : v)), floor(fromBar(out[1])), ...aisle, here(dW.clone().addScaledVector(room, 1.6)), here(dW.clone().addScaledVector(room, 0.75)),
+      const toDoor = [...head.map((v, i) => (i ? floor(v) : v)), floor(fromBar(out[1])), ...aisle, here(dW.clone().addScaledVector(room, 1.6)), here(dW.clone().addScaledVector(room, NOD_OUT)),
         here(dW.clone()), here(dW.clone().addScaledVector(room, -0.6))]
       // (item 1391: their nod to the room a step before the door, out in the room: turned there from the room to the door and on through it
       // straight; nodded in the doorway, they turned there, and their sides swung into its jambs, 0.07 (tests/e2e/_stairs1391.mjs outside git))
@@ -691,16 +694,18 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     }
     const w = (toGate ? [...toGate, ...out.slice(1).map(fromBar)] : [from, ...way.slice(1)]).map((v, i) => (i ? floor(v) : v))
     // (on out through the sliding door's open way and down its steps (item 410: a step past the door, through its shut middle))
-    return [...w, ...doorOutOf(GRILL_COUNTERS).map((v) => floor(fromBar(v)))]
+    return [...w, ...crewOutOf(GRILL_COUNTERS).map((v) => floor(fromBar(v)))]
   }
-  /** a step along their walk: where they stand and face, how much of them shows, their stretch and nod; the stair's door slid open
-   * for them as they near it; whether it's done */
+  /** a step along their walk: where they stand and face, how much of them shows, their stretch and nod; whether it's done */
   const stepCommute = (o: THREE.Group, dt: number) => {
     const tr = commute.current!
+    // (item 2026, the owner's 「老闆下來前門就開了，很不合邏輯，請製作開門的動作」: the door to the stair, or the front door, opened and shut by their own hand as they go through it: staff/tripDoor.
+    // It slid open for anyone on their way to it, or on the stair behind it, before they were there)
+    tripDoor(o, tr, tick(dt))
     const pose = tripStep(tr, tick(dt), stayed.current && tr.dir === 'out' ? OFF_STEP : 1.6, (v) => (o.parent ? o.parent.localToWorld(v.clone()) : v.clone()))
     if (pose.door) DOOR_BOUND.add(o); else DOOR_BOUND.delete(o)
     o.position.copy(pose.p)
-    if (pose.yaw !== null) o.rotation.y = turnToward(o.rotation.y, pose.yaw, tick(dt))
+    o.rotation.y = tripFaces(o, tr, pose, o.position, o.rotation.y, tick(dt))
     // (down on the genkan's stone as they cross it, in or out by the front door (item 203: a step's height over it, in their shoes), and over the door's
     // steps, clear of them (item 1431: guestbar/doorStand, in the bar's frame))
     // (item 1457: on the floor's level, the customers' or the kitchen's dais's, up onto the dais and down off it as their round bottom has them, none of it
@@ -714,9 +719,9 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     shadeUnder(o, st, o.scale.x / GRILL_SCALE)
     // (item 1391: up the stair behind the staff's door or down it: as high as they stand there, a hop a tread (as the owner, with their own
     // bottom's gait), and how far behind its pane they are)
-    const door = tr.stair !== undefined && o.parent ? staffDoorOf(o) : null
-    if (door && o.parent) {
-      onStair(door, o.parent, o.position, ON_STAIR, STAIR_GAIT.crew)
+    const stairDoor = tr.stair !== undefined && o.parent ? staffDoorOf(o) : null
+    if (stairDoor && o.parent) {
+      onStair(stairDoor, o.parent, o.position, ON_STAIR, STAIR_GAIT.crew)
       stairBack.current = ON_STAIR.back
       if (ON_STAIR.back > 0) o.position.y = ON_STAIR.y
     }
@@ -724,10 +729,8 @@ export function CrewWalk({ id, role, at, yaw, way, seat, round, fetcher, helper,
     o.userData.fade = pose.vis
     o.userData.nod = pose.nod
     o.userData.stretch = pose.stretch
-    // (item 1391: and all the while they're up the stair behind it, or coming down it to the room: open from the top of it, not only once
-    // they were near their way's end a step behind it going out, nor ever coming in)
-    const nearDoor = tr.toDoor === undefined ? tr.len - tr.d < 1.6 : tr.dir === 'out' ? tr.d > tr.toDoor - 1.6 : tr.d < tr.toDoor + 1.6
-    if (commuteOf(role, id) === 'dorm' && nearDoor && tr.t > tr.wait && !tr.done) STAFF_DOOR_HOLD.until = performance.now() + 1500
+    // (their hand on it, last: where they are this frame)
+    tripHands(o, tr)
     if (tr.done) { o.userData.fade = 1; o.userData.nod = 0; o.userData.stretch = false }
     return tr.done
   }
