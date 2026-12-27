@@ -152,6 +152,9 @@ feature('拉門走木料裡刻出來的溝（第 1968、2018 項）', () => {
       expect(far).toBeLessThan(BACK_DOOR.clear / 2 + BACK_DOOR.post + 0.12); expect((far - (w.slide - half)) / (2 * half)).toBeGreaterThan(0.2)
       expect(Math.max(...w.at(w.foot - 0.0015).map((c: number[]) => c[0]))).toBeGreaterThan(w.slide + half)
     })
+    and('雨遮的斜撐撐在鴨居的正面，門走的路上沒有東西擋著', (w) => {
+      expect(w.frame.filter((c: number[]) => c[1] > 0.02 && c[1] < BACK_DOOR.head - 0.002 && c[2] < -0.0325)).toEqual([])
+    })
     and('門洞裡最高還是 1.2 公分的門檻', (w) => {
       const way = w.frame.filter((c: number[]) => Math.abs(c[0]) < BACK_DOOR.clear / 2 + 1e-4 && c[1] < 0.3).map((c: number[]) => c[1])
       expect(Math.max(...way)).toBeCloseTo(0.012, 4)
