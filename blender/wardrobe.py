@@ -69,7 +69,8 @@ def _crew(crew_, img, g):
     # (down the middle of the back, the back seam (背縫い), its two edges pressed open; a kimono's to its hem, a jacket's from its yoke)
     cb = np.abs(np.abs(aw) - math.pi) * rb
     top_b = 0.5 if work else 0.56
-    on = (Y < top_b) & (Y > (0.02 if kimono else HEM))
+    # (item 2029: a T-shirt has none)
+    on = (Y < top_b) & (Y > (0.02 if kimono else HEM)) & (crew_ != "part")
     T.seam(img, np.where(on, cb, 9.0), Y, px, th if work else None, double=crew_ == "stock", k=0.22)
     dh -= 0.45 * np.exp(-(cb / 0.0016) ** 2) * on
     if work:
@@ -146,6 +147,36 @@ def _crew(crew_, img, g):
             Xb = np.where(np.abs(Xb) > math.pi * rb, Xb - np.sign(Xb) * 2 * math.pi * rb, Xb)
             sdp = T.pocket(img, Xb, Y, px, 0.0, 0.135, 0.085, 0.09, thread=_thread_for(g["pants"]), r=0.008)
             dh += 0.5 * np.exp(-((sdp + 0.0012) / 0.0025) ** 2) * (np.abs(Xb) < 0.08)
+
+    if crew_ == "part":
+        bxf = np.where(front, bx, 9.0)
+        # (item 2029: the T-shirt's side seams and its hem, sewn twice round; the ribbed neck's edge raised)
+        for sd in (-1, 1):
+            ds = np.abs(aw - sd * math.pi / 2) * rb
+            T.seam(img, np.where((Y < 0.36) & (Y > HEM) & free, ds, 9.0), Y, px, th, k=0.14)
+        for up in (0.008, 0.013):
+            T.stitch(img, np.where(free, np.abs(Y - HEM - up), 9.0), X, px, th)
+        nk = np.hypot(bx / 0.098, (Y - 0.585) / 0.072)
+        dh += 0.5 * np.exp(-((nk - 0.93) / 0.06) ** 2) * front
+        # (their name card on the right of the chest, a beginner's 若葉 mark on it (yellow and green, a leaf folded down its middle), a line of print under)
+        cx, cy, w, h = -0.158, 0.425, 0.07, 0.056
+        card = T.box(bxf, Y, cx, cy, w / 2, h / 2, 0.005)
+        T.shade(img, T.inside(T.box(bxf, Y, cx + 0.002, cy - 0.003, w / 2, h / 2, 0.005), px) * front, 0.3)
+        T.paint(img, T.inside(card, px) * front, (0.98, 0.97, 0.94))
+        T.paint(img, T.cover(card, 0.0008, px) * front, (0.6, 0.6, 0.58))
+        T.paint(img, T.inside(T.box(bxf, Y, cx, cy + h / 2 + 0.003, 0.011, 0.005, 0.002), px) * front, (0.62, 0.64, 0.66))
+        mx, my, mw, mh = cx, cy + 0.006, 0.017, 0.018
+        t = np.clip(np.abs(bxf - mx) / mw, 0, 1)
+        leaf = (np.abs(bxf - mx) < mw) & (Y - my < mh * (0.35 + 0.65 * t)) & (Y - my > -mh * (1 - 0.62 * t))
+        T.paint(img, (leaf & (bxf >= mx)).astype(np.float32), (0.2, 0.6, 0.3))
+        T.paint(img, (leaf & (bxf < mx)).astype(np.float32), (0.98, 0.8, 0.16))
+        T.paint(img, T.inside(T.box(bxf, Y, cx, cy - 0.0205, 0.022, 0.0022, 0.001), px) * front, (0.35, 0.36, 0.36))
+        dh += 0.6 * np.exp(-((card + 0.0012) / 0.0025) ** 2) + 0.3 * (card < 0)
+        # (their jeans' twill, their orange stitching down the outside of the legs)
+        T.twill(img, X, Y, px, (Y < HEM) & (Y > 0.084) & free, 0.12, 0.0024, heather=0.06)
+        for sd in (-1, 1):
+            ds = np.abs(np.abs(aw - sd * math.pi / 2) * rb - 0.004)
+            T.stitch(img, np.where((Y < HEM - 0.004) & (Y > 0.086) & free, ds, 9.0), Y, px, (0.84, 0.58, 0.28))
 
     if crew_ == "serverF":
         # (her obi's 帯揚げ (a soft silk sash) showing pink over the top of the obi at the front, its folds; the kimono's collar line sewn)

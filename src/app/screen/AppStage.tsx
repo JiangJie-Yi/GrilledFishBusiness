@@ -262,7 +262,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             onReset={askStartOver}
             hired={hired[dish.id] ?? {}}
             rollsLeft={rolls.left} onRoll={rollApplicants}
-            onHire={(w) => hire(dish.id, [w])}
+            onHire={(w, lodged) => hire(dish.id, [w], lodged)}
             today={dutyDay(ai)}
             onSwap={(w, out) => setHired((h) => {
               const { [out.id]: was, ...rest } = h[dish.id] ?? {}

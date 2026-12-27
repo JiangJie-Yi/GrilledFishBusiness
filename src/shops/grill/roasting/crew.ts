@@ -908,8 +908,9 @@ export function crewPlaces(crew: CrewAt[]) {
     cashier: counter,
     // (item 1549: the manager at the counter's places with its cashiers, the stool his beside one: handover's places for the two of them together)
     manager: counter,
-    // (the servers are on the floor with the customers, and walk: GuestBar3D draws them)
+    // (the servers are on the floor with the customers, and walk: GuestBar3D draws them; item 2029: the part-timers with them)
     server: [],
+    part: [],
   }
   return crew.flatMap((m) => {
     const spot = spots[m.role][m.place]

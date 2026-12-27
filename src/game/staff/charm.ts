@@ -22,19 +22,21 @@ import { nerveOf } from './nerve'
 export const CHARMER = 80
 /** (u, charm) how it's spread, straight between: one in twelve under 20, two in three 20 to 50, one in twenty 80 and over */
 const SPREAD: readonly (readonly [number, number])[] = [[0, 8], [0.08, 20], [0.74, 50], [0.87, 64], [0.95, 79.4], [1, 97]]
+/** (item 2029, the owner's 「能力值不會太高(魅力除外)」) and of those who come for the part-timer's job: half of them over 54, one in five 80 and over */
+const PART_SPREAD: typeof SPREAD = [[0, 14], [0.05, 28], [0.5, 54], [0.8, 79.4], [1, 97]]
 /** a little either way, for what they're like */
 const LEAN: Readonly<Record<NatureId, number>> = { cool: 1, bold: 2, sunny: 5, gentle: 4, shy: -3, hasty: -4, dreamy: 3, sharp: -2 }
 export function charmOf(w: Natured): number {
-  const u = unit(`charm|${w.zh}|${w.years}|${w.speed}|${w.skill}|${w.stamina}`)
+  const u = unit(`charm|${w.zh}|${w.years}|${w.speed}|${w.skill}|${w.stamina}`), by = w.role === 'part' ? PART_SPREAD : SPREAD
   let i = 1
-  while (u > SPREAD[i][0]) i++
-  const [a, x] = SPREAD[i - 1], [b, y] = SPREAD[i], c = x + ((y - x) * (u - a)) / (b - a), n = c + LEAN[natureOf(w)]
+  while (u > by[i][0]) i++
+  const [a, x] = by[i - 1], [b, y] = by[i], c = x + ((y - x) * (u - a)) / (b - a), n = c + LEAN[natureOf(w)]
   // (what they're like never makes a charmer of one who isn't, nor the other way about)
   return Math.round(c >= CHARMER - 0.6 ? Math.max(CHARMER, Math.min(98, n)) : Math.max(5, Math.min(CHARMER - 1, n)))
 }
 
-/** those the customers see */
-export const SEEN: ReadonlySet<Role> = new Set<Role>(['server', 'cashier', 'manager'])
+/** those the customers see (item 2029: the part-timers too, at the places clearing them) */
+export const SEEN: ReadonlySet<Role> = new Set<Role>(['server', 'cashier', 'manager', 'part'])
 /** how much of a pull so much charm is (0..1): none up to CHARM_FROM, more than its share the more there is */
 const CHARM_FROM = 35
 export const charmOn = (charm: number) => Math.max(0, Math.min(1, (charm - CHARM_FROM) / (100 - CHARM_FROM))) ** 1.3
@@ -80,9 +82,10 @@ export function hasMore(id: number, p: Pull, r: number): string | null {
 /** how many dishes they're to have: what they'd have had anyway (`own`: their own appetite, game/guests/tastes, past the usual most for a wrestler), and `charmer`'s on top of it */
 export const dishesWith = (own: number, charmer: string | null) => own + (charmer ? 1 : 0)
 
-/** what one the customers see asks for it: times the hour's pay (a tenth more at the most); a cook's or the stock keeper's is as it was, nobody sees it */
+/** what one the customers see asks for it: times the hour's pay (a tenth more at the most); a cook's or the stock keeper's is as it was, nobody sees it; (item 2029) nor does a part-timer ask any
+ * more for theirs, the owner's 「薪水條件也不會太高」 */
 export const CHARM_ASKS = 0.1
-export const charmPay = (role: Role, charm: number) => 1 + (SEEN.has(role) ? CHARM_ASKS * charmOn(charm) : 0)
+export const charmPay = (role: Role, charm: number) => 1 + (SEEN.has(role) && role !== 'part' ? CHARM_ASKS * charmOn(charm) : 0)
 /** and what they're worth to the shop for it, as the one-click hiring and the auto-run weigh them up (hiring's valueOf): a little more than they ask */
 export const charmWorth = (role: Role, charm: number) => 1 + (SEEN.has(role) ? 1.3 * CHARM_ASKS * charmOn(charm) : 0)
 

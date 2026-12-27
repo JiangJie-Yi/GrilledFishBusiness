@@ -13,6 +13,7 @@ export const BOOK_WHO = {
   third: { zh: '三廚', ja: '追い回し', en: '3rd cook' },
   kitchen: { zh: '廚房', ja: '厨房', en: 'Kitchen' },
   server: { zh: '外場', ja: 'ホール', en: 'Floor' },
+  part: { zh: '工讀生', ja: 'アルバイト', en: 'Part-timer' },
   cashier: { zh: '收銀', ja: 'レジ', en: 'Cashier' },
   manager: { zh: '掌櫃', ja: '番頭', en: 'Manager' },
   rider: { zh: '外送員', ja: '配達員', en: 'Rider' },
@@ -69,6 +70,10 @@ export const RED_BOOK: BookPart[] = [
           { who: 'cashier', text: { zh: '刷卡只在平板那一區：在平板上結帳，客人把卡或手機放到刷卡機，發票從平板旁的出單機吐出。', ja: 'カードはタブレット側だけ：タブレットで会計、カードかスマホを端末へ。レシートは横のプリンターから。', en: 'Cards only at the tablet: settled on the tablet, card or phone on the reader, the receipt from the printer beside it.' } },
           { who: 'guest', text: { zh: '到玄關從鞋櫃拿出鞋子，穿上，出門。', ja: '玄関で下駄箱から靴を出して履き、店を出る。', en: 'Back at the entrance, shoes out of the cubby and on, and out of the door.' } },
           { who: 'server', text: { zh: '收盤：盤子拿上托盤、用過的紙揉掉，抹布從腰間拿出擦過座位，鋪新紙、擺上乾淨的筷子；髒盤送到水槽洗、烘乾，放回碗盤櫃。', ja: '下げ：皿を盆へ、敷き紙を丸め、腰の布巾で席を拭いて新しい紙と箸。皿は流しで洗い、乾かして棚へ。', en: 'Clearing: plates onto the tray, the used paper balled up, the cloth from their waist over the place, new paper and clean chopsticks; plates washed, dried and shelved.' } },
+          // (item 2029: the part-timers, game/staff/partTime)
+          { who: 'part', text: { zh: '工讀生在的時候，收桌、洗碗、掃地歸他，外場留在前面帶位、上菜；菜放太久、外場騰不出手時他也幫忙端。倉儲休息的晚上，補飲料櫃、換廁所的紙、倒垃圾也是他。火、穿串、收錢都不碰。',
+            ja: 'アルバイトがいる間は、下げ・洗い物・掃き掃除を受け持ち、ホールは席への案内と配膳に回る。料理が待たされてホールの手が空かないときは運ぶのも手伝う。仕入れ担当が休みの夜は、冷蔵庫の補充、トイレの紙の交換、ゴミ出しも。火、串打ち、会計はしない。',
+            en: 'With a part-timer in, the clearing, the washing-up and the sweeping are theirs, and the floor stays out front, seating and serving; food left standing with no server free, they carry it too. On the stock keeper\'s nights off they fill the fridges, change the toilet paper and take the bins out as well. Never the fire, the skewers or the till.' } },
         ],
       },
     ],
