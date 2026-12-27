@@ -47,11 +47,16 @@ export const treatPull = (o: { id: number; day: number; stars: number | null; se
 
 /** as one's set down, those sat within so many places of it look round at it, and how long for (ms) */
 export const LOOK_PLACES = 3, LOOK_FOR = 2600
-/** who looks round, the nearest first, each a little after the one before them; the nearest has something to say of it */
+/** who looks round, the nearest first, each a little after the one before them */
 export const whoLooks = (seat: number, guest: number, near: readonly { id: number; seat: number }[]) =>
   near.filter((g) => g.id !== guest && g.seat >= 0 && Math.abs(g.seat - seat) <= LOOK_PLACES)
     .sort((a, b) => Math.abs(a.seat - seat) - Math.abs(b.seat - seat) || a.id - b.id)
     .map((g, i) => ({ id: g.id, after: 250 + 180 * i }))
+
+/** as it's set down (ms after): the one it's for has their word first, before the first mouthful (what they think of it comes three seconds after that); then, once they've all looked round, somebody by them */
+export const SERVED_SAYS = 300, SEEN_SAYS = 1700
+/** which of those who've looked round (the nearest first) says something: the nearest with nothing else to say just now; all of them talking, the nearest */
+export const whoSpeaks = (looked: readonly number[], talking: (id: number) => boolean): number | undefined => looked.find((id) => !talking(id)) ?? looked[0]
 
 /** the night's: how many have been had, and by whom (the customer's number: what for); afresh with each business day (treatsOf) */
 export const TREATS = { day: -1, by: new Map<number, Occasion>() }

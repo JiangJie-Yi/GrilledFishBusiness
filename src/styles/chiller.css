@@ -236,6 +236,8 @@
   /* (its words a shade deeper than its bar by day: item 1861, 4.5 to 1 on the paper) */
   --meter-ink: #1f7038;
   display: grid;
+  /* (item 2024: no wider than its card: as wide as its own longest line, the day's price in English went out through the side, and its FitLine never knew) */
+  grid-template-columns: minmax(0, 1fr);
   gap: 3px;
 }
 

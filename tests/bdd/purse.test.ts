@@ -1,4 +1,4 @@
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 import { feature, scenario } from './bdd'
 import { comesAlone, comesAt, kindOf, KINDS, type GuestKind } from '@/data/guests'
 import { DISHES } from '@/data/menu'
@@ -6,7 +6,7 @@ import { yen } from '@/data/osaka'
 import { besidesWay, findItem, HOUSE_DISHES, MENU_MIN, partName, recipeKey, signature, type Entry, type Seasoning } from '@/data/recipes'
 import { TREAT_ORDER, TREAT_SEEN, TREAT_SERVED } from '@/data/treatLines'
 import { dishCap, FLOW_KINDS, wantOf } from '@/game/guests/flow'
-import { nameFor, isTreat, LOOK_PLACES, OCCASION_OF, occasionOf, TREAT_IDS, treatIn, treatPull, TREATS_MOST, treatsOf, whoLooks, type Occasion } from '@/game/guests/purse'
+import { nameFor, isTreat, LOOK_PLACES, OCCASION_OF, occasionOf, SEEN_SAYS, SERVED_SAYS, TREAT_IDS, treatIn, treatPull, TREATS_MOST, treatsOf, whoLooks, whoSpeaks, type Occasion } from '@/game/guests/purse'
 import { likes, worthTo } from '@/game/guests/tastes'
 import { entryPull, mainPull, pickOrders, takesAt } from '@/game/kitchen/orderPick'
 import { sideAllowed } from '@/game/kitchen/station'
@@ -14,6 +14,8 @@ import { trialIdeas } from '@/game/kitchen/research'
 import { platterHolds } from '@/game/service/plateSize'
 import { mixFirst, standardsFirst } from '@/game/kitchen/menuMix'
 import { costOf, DEAR_HAND, dearGood, fairPrice, menuPrice, partCost } from '@/game/money/economy'
+import { treatServed } from '@/shops/grill/guestbar/treatServed'
+import { sayingNow, sayOver } from '@/ui/kit/speechStore'
 import { ageFresh, INEDIBLE } from '@/game/stock/freshness'
 import { AGE_PER_GAME_MIN } from '@/game/stock/freshness'
 
@@ -172,11 +174,46 @@ feature('伊勢龍蝦、喜知次是誰點的（第 2024 項）', () => {
       expect(l[0].after).toBeLessThan(l[1].after)
       expect(LOOK_PLACES).toBe(3)
     })
+    and('點的人先說，旁邊的人都轉過頭了才有一個開口；正在講別的話的不搶著說', () => {
+      const l = whoLooks(4, 0, Array.from({ length: 11 }, (_, seat) => ({ id: seat + 1, seat })))
+      expect(SERVED_SAYS).toBeLessThan(l[0].after + 100)
+      expect(SEEN_SAYS).toBeGreaterThan(l.at(-1)!.after)
+      expect(whoSpeaks([2, 4, 6], (id) => id === 2)).toBe(4)
+      expect(whoSpeaks([2, 4, 6], () => true)).toBe(2)
+      expect(whoSpeaks([], () => false)).toBeUndefined()
+    })
     and('點的時候、看的時候、上桌的時候，三語各兩三句，該填的都填得到', () => {
       const pools = [...Object.values(TREAT_ORDER), TREAT_SEEN, TREAT_SERVED]
       for (const p of pools) for (const lang of ['zh', 'ja', 'en'] as const) { expect(p[lang].length).toBeGreaterThanOrEqual(2); expect(p[lang].length).toBeLessThanOrEqual(3) }
       for (const p of Object.values(TREAT_ORDER)) for (const l of [...p.zh, ...p.ja, ...p.en]) expect(l).toContain('{l}')
       for (const l of [...TREAT_SEEN.zh, ...TREAT_SEEN.ja, ...TREAT_SEEN.en]) expect(l).toContain('{d}')
+    })
+  })
+  // (seen in the shop: neither line ever was. The one it's for had begun their last dish, so counted as done with it and not asked; and the neighbour's was put away for the staff's six)
+  scenario('這兩句話真的看得到', ({ given, when, then, and }) => {
+    given('一位客人的喜知次端到面前，左右坐了兩位，最近的那位正在講別的事', (w) => {
+      vi.useFakeTimers()
+      vi.stubGlobal('window', globalThis)
+      w.up = []
+      sayOver(702, { key: 1, text: '今天好熱', ms: 9000 })
+    })
+    when('放下來', async (w) => {
+      const here = new Set([701, 702, 703])
+      treatServed({ dish: 'Kinki', name: '喜知次', guest: 701, seat: 4, at: { x: 0, y: 1, z: 0 }, near: [{ id: 701, seat: 4 }, { id: 702, seat: 5 }, { id: 703, seat: 2 }], lang: 'zh', here: (id) => here.has(id) })
+      for (const ms of [SERVED_SAYS + 50, SEEN_SAYS]) { await vi.advanceTimersByTimeAsync(ms); w.up = [701, 703].flatMap((id) => { const s = sayingNow(id); return s ? [{ id, text: s.text, rare: !!s.rare }] : [] }) }
+    })
+    then('點的人與另一位各說一句，後者說得出是哪一道', (w) => {
+      expect(w.up.map((x: { id: number }) => x.id)).toEqual([701, 703])
+      expect(TREAT_SERVED.zh).toContain(w.up[0].text)
+      expect(w.up[1].text).toContain('喜知次')
+      expect(sayingNow(702)?.text).toBe('今天好熱')
+    })
+    and('排在店裡其他人的話前面，讀完就收掉', async (w) => {
+      expect(w.up.every((x: { rare: boolean }) => x.rare)).toBe(true)
+      await vi.advanceTimersByTimeAsync(12000)
+      expect([sayingNow(701), sayingNow(703)]).toEqual([undefined, undefined])
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
     })
   })
   scenario('哪些算大菜：伊勢龍蝦與喜知次，別的都不是', ({ then, and }) => {

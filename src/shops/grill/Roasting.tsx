@@ -87,7 +87,7 @@ import { charmMore, charmSold, dishesWith, hasMore, passesBy, PULL } from '@/gam
 import { hasDish, isDish, sideChance } from '@/game/kitchen/sides'
 import { foodLeftOf, okawariChance, thinksOfOkawari } from '@/game/guests/okawari'
 import { leftOf as riceLeftOf } from './kitchen/SideBowls'
-import { ateAll, eatenAfter, gaveUpOnNext, holdsOn, overstayed, seenState, sideTill, theirsToEat } from '@/game/guests/stay'
+import { ateAll, atMeal, eatenAfter, gaveUpOnNext, holdsOn, overstayed, seenState, sideTill, theirsToEat } from '@/game/guests/stay'
 import { MEALS, sidesLeft } from '@/game/guests/meal'
 import { beginMeal, clearBones, dropMorsel, eatPiece, offPlate, putDown, sweepMorsels } from './roasting/morsel'
 import { leftOf, quartersOf, saysLeft } from '@/game/guests/leftovers'
@@ -5990,9 +5990,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             p.flight = 1
             // (and steaming, as its customer has it before them (item 1831: only at the plating place, before))
             WISP_FEED.to?.({ key: `seat-${p.key}`, at: [0, STEAM_FROM, 0], on: p.node })
-            // (item 2024: the lobster, the kinki: those by them look round at it (guestbar/treatServed))
+            // (item 2024: the lobster, the kinki: those by them look round at it (guestbar/treatServed); at their meal till it's eaten, not till the last of it's begun (seenState))
             if (TREAT_IDS.has(p.id)) treatServed({ dish: p.id, name: nameOf(p.id), guest: p.guest, seat: p.seat, at: p.node.getWorldPosition(SIZZLE_AT), near: guests.current, lang,
-              free: (id) => guests.current.some((g) => g.id === id && (g.state === 'waiting' || g.state === 'eating')) && !SAY_SEATED.away(id), say: (text, id) => onSay?.('guest', text, id) })
+              here: (id) => guests.current.some((g) => g.id === id && atMeal(seenState(g.state, g.leftAt !== undefined))) && !SAY_SEATED.away(id) })
           } else if (SERVICE.carried.has(p.key)) {
             // (on the server's tray, where they hold it: its spot moved with it, as above; the bar hands it in its own frame)
             // (item 1133: and noted, for the server's frame to move it on with its plate this frame (CARRIED_NODES))
