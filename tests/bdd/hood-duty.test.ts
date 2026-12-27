@@ -252,7 +252,7 @@ feature('老闆拉繩的動作（第 1836 項）', () => {
     })
   })
   scenario('有預備、有踮腳、有往下沉：先微微一蹲，伸手時踮高，拉下時往下沉，最後站回原來的高度', ({ given, then, and }) => {
-    given('每一刻他比平常高多少（動作表的「高處拿放」）', (w) => { w.tall = tallAt })
+    given('每一刻他比平常高多少（動作表的「從高處拿」）', (w) => { w.tall = tallAt })
     then('先蹲一點', (w) => { expect(Math.min(...Array.from({ length: 20 }, (_, k) => w.tall((k / 20) * PULL.reach * 0.35)))).toBeLessThan(-0.01) })
     and('伸到頂時比平常高', (w) => { expect(w.tall(PULL.reach + PULL.grip * 0.5)).toBeGreaterThan(0.02) })
     and('拉到底時比平常低', (w) => { expect(w.tall(PULL_CLICK)).toBeLessThan(-0.01) })
