@@ -143,8 +143,9 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
   const bottleRef = useRef<THREE.Group>(null)
   const bottleShadow = useRef<THREE.Group>(null)
   const streamRef = useRef<THREE.Mesh>(null)
-  /** how it stood last frame: offered or not, when the last one was over (0: none yet), whether any of it still moved, how long since the click, what was being poured into (its sound starts as the stream does) */
-  const was = useRef({ on: false, over: 0, moves: false, t: 99, into: null as Into })
+  /** how it stood last frame: offered or not, when the last one was over (0: none yet), whether any of it still moved (yes, to begin with: put once as it stands, should the room be drawn afresh with a
+   * blessing on), how long since the click, what was being poured into (its sound starts as the stream does) */
+  const was = useRef({ on: false, over: 0, moves: true, t: 99, into: null as Into })
   const liquid = useRef<(THREE.Mesh | null)[]>([null, null, null])
   // (the cups as they stand, moved by hand or not: the pour, the stream and the sake in them all go where they are)
   const cupsRef = useRef<THREE.Group>(null)
