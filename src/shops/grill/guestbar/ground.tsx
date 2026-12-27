@@ -23,6 +23,8 @@ import { EARTH_Y, GRAVEL_Y } from './fixedSizes'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { FOLIAGE } from '@/scene/props/foliage'
+import { TUFT_FOOT, TUFT_KINDS, TUFT_SIZE, grassGeometry } from './grass'
 import { curbStones, earthSquare, frontBed, groundPlan, type PlinthPlan, type Rect, type Run } from '@/game/world/groundLayout'
 import { DEEPER } from '@/game/world/yard'
 import { groundWet, inWater, PUDDLE_POOLS, puddleLine, puddleWater, ringsFor, ringsStep, splashes, type PuddleWater } from '@/game/world/puddles'
@@ -475,107 +477,11 @@ GRAVEL_MAT.name = 'ShopGravel'
  */
 const STONE_MAT = new THREE.MeshToonMaterial({ map: graniteDetail(), vertexColors: true })
 STONE_MAT.name = 'ShopCurb'
-/**
- * (item 1083, the owner's 「草可以細緻、自然、多元些」: one kind it was, mondo grass, its blades thick) the grass's kinds side by side, each a
- * quarter of the picture (TUFT_KINDS): 0 mondo grass (竜のひげ: narrow dark blades arching out, finer and more of them than before), 1 fine
- * wild grass (thin, paler, nearer upright, a few seed heads), 2 clover (シロツメクサ: round leaflets in threes on short stalks, a white
- * flower or two over them), 3 foxtail (エノコログサ: thin stems nodding under fuzzy seed heads, blades at their foot); clear between
- */
-const TUFT_KINDS = 4
-const TUFT_TEX = signTexture(512, 128, (g) => {
-  g.clearRect(0, 0, 512, 128)
-  const rnd = seeded(726)
-  const blade = (x0: number, base: number, lean: number, h: number, w0: number, c0: string, c1: string, c2: string) => {
-    const tipX = base + lean * h * 0.62, tipY = 128 - h, cx = base + lean * h * 0.2, cy = 128 - h * 0.72
-    const grad = g.createLinearGradient(0, 128, 0, tipY)
-    grad.addColorStop(0, c0); grad.addColorStop(0.55, c1); grad.addColorStop(1, c2)
-    g.fillStyle = grad
-    g.beginPath()
-    g.moveTo(x0 + base - w0 / 2, 128)
-    g.quadraticCurveTo(x0 + cx - w0 * 0.45, cy, x0 + tipX, tipY)
-    g.quadraticCurveTo(x0 + cx + w0 * 0.45, cy, x0 + base + w0 / 2, 128)
-    g.closePath(); g.fill()
-    return [x0 + tipX, tipY] as const
-  }
-  // (0: mondo grass)
-  for (let i = 0; i < 26; i++) blade(0, 64 + (rnd() - 0.5) * 22, (rnd() - 0.5) * 1.8, 58 + rnd() * 62, 2.2 + rnd() * 1.2, '#1b3317', '#2d5427', i % 3 ? '#4b7a3c' : '#6a9552')
-  // (1: fine wild grass, a seed head up the tip of every sixth blade)
-  for (let i = 0; i < 34; i++) {
-    const lean = (rnd() - 0.5) * 1.1
-    const [tx, ty] = blade(128, 64 + (rnd() - 0.5) * 30, lean, 40 + rnd() * 80, 1.3 + rnd() * 0.9, '#2f4a1f', '#5a7f35', i % 2 ? '#93ad5a' : '#7fa04a')
-    if (i % 6 === 0) {
-      g.fillStyle = '#b9b27a'
-      for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(tx - lean * k * 2.2, ty + k * 3, 1.3, 2, lean * 0.5, 0, Math.PI * 2); g.fill() }
-    }
-  }
-  // (2: clover: a few blades of grass behind, the leaflets on their stalks low, two flowers on taller ones)
-  for (let i = 0; i < 6; i++) blade(256, 64 + (rnd() - 0.5) * 40, (rnd() - 0.5) * 1.4, 26 + rnd() * 26, 1.6, '#2f4a1f', '#4f7432', '#6f9446')
-  const stalk = (x: number, top: number, bend: number) => {
-    g.strokeStyle = '#4c7a3a'; g.lineWidth = 1.4
-    g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x + bend, (128 + top) / 2, x + bend * 1.6, top); g.stroke()
-    return x + bend * 1.6
-  }
-  for (let i = 0; i < 9; i++) {
-    const x = 256 + 64 + (rnd() - 0.5) * 56, top = 128 - (22 + rnd() * 26), tx = stalk(x, top, (rnd() - 0.5) * 10)
-    for (let k = 0; k < 3; k++) {
-      const a = -Math.PI / 2 + (k - 1) * 2.1 + (rnd() - 0.5) * 0.3, r = 5.6 + rnd() * 1.4
-      const lx = tx + Math.cos(a) * r * 0.9, ly = top + Math.sin(a) * r * 0.55
-      g.fillStyle = i % 3 ? '#3f7a34' : '#4c8a3e'
-      g.beginPath(); g.ellipse(lx, ly, r, r * 0.62, a, 0, Math.PI * 2); g.fill()
-      g.strokeStyle = 'rgba(190,220,170,0.55)'; g.lineWidth = 1
-      g.beginPath(); g.arc(lx, ly, r * 0.45, a + 2.2, a + 4.1); g.stroke()
-    }
-  }
-  for (let i = 0; i < 2; i++) {
-    const x = 256 + 50 + i * 30 + (rnd() - 0.5) * 8, top = 128 - (58 + rnd() * 16), tx = stalk(x, top, (rnd() - 0.5) * 8)
-    g.fillStyle = '#e8dccb'; g.beginPath(); g.arc(tx, top + 2, 7.5, 0, Math.PI * 2); g.fill()
-    g.fillStyle = '#f7f5ee'; g.beginPath(); g.arc(tx, top, 6.6, 0, Math.PI * 2); g.fill()
-    g.fillStyle = 'rgba(200,190,170,0.8)'
-    for (let k = 0; k < 9; k++) { const a = rnd() * Math.PI * 2, r = rnd() * 5; g.fillRect(tx + Math.cos(a) * r, top + Math.sin(a) * r, 1, 1) }
-  }
-  // (3: foxtail: blades at its foot, then the stems, each nodding under its head)
-  for (let i = 0; i < 9; i++) blade(384, 64 + (rnd() - 0.5) * 30, (rnd() - 0.5) * 1.5, 30 + rnd() * 34, 2, '#2c4a1e', '#55793a', '#7d9c4c')
-  for (let i = 0; i < 5; i++) {
-    const x = 384 + 64 + (rnd() - 0.5) * 26, h = 82 + rnd() * 36, lean = (rnd() - 0.5) * 34
-    const tx = x + lean, ty = 128 - h
-    g.strokeStyle = '#5f8a3c'; g.lineWidth = 1.3
-    g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x + lean * 0.2, 128 - h * 0.7, tx, ty); g.stroke()
-    const nod = Math.sign(lean || 1) * (0.35 + rnd() * 0.35)
-    g.save(); g.translate(tx, ty); g.rotate(nod)
-    g.fillStyle = '#b8bf73'; g.beginPath(); g.ellipse(0, 9, 3.6, 10, 0, 0, Math.PI * 2); g.fill()
-    g.strokeStyle = 'rgba(214,214,150,0.9)'; g.lineWidth = 0.8
-    for (let k = 0; k < 14; k++) { const y = 1 + k * 1.3, sd = k % 2 ? 1 : -1; g.beginPath(); g.moveTo(sd * 2.6, y); g.lineTo(sd * 5.4, y - 2.2); g.stroke() }
-    g.restore()
-  }
-})
-const TUFT_MAT = new THREE.MeshToonMaterial({ map: TUFT_TEX, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true })
-TUFT_MAT.name = 'ShopTuft'
-/** each kind's shape: three cards crossed, so wide across and so high (each its quarter of the picture), their foot at 0 (their normals up:
- * lit as the ground round them is): mondo grass as it was; the fine grass a little taller, the clover low, the foxtail tallest */
-const TUFT_SIZE: readonly [number, number][] = [[0.15, 0.12], [0.15, 0.14], [0.13, 0.075], [0.15, 0.2]]
 /** (item 1292, the owner's 「花草穿過盤子?」: the plate put down for the cat stood in a tuft, its blades up through the plate) where the tufts
  * stand (the floor's frame, as the cat's street has it): each its root and how far round it its blades come up out of the ground (their feet
- * within the middle third of its cards: TUFT_FOOT of a card's width either way), for what's put down out there to keep clear of them
+ * within the middle third of it: grass.ts's TUFT_FOOT of its width either way), for what's put down out there to keep clear of them
  * (guestbar/strayCat's plate); laid out again with the ground */
 export const TUFT_ROOTS: { x: number; z: number; r: number }[] = []
-const TUFT_FOOT = 0.17
-const TUFT_GEOS = TUFT_SIZE.map(([w, h], kind) => {
-  const pos: number[] = [], uv: number[] = [], nor: number[] = [], idx: number[] = []
-  const u0 = kind / TUFT_KINDS + 0.002, u1 = (kind + 1) / TUFT_KINDS - 0.002
-  for (let k = 0; k < 3; k++) {
-    const a = (k * Math.PI) / 3, c = Math.cos(a) * w / 2, sn = Math.sin(a) * w / 2, n = pos.length / 3
-    pos.push(-c, 0, -sn, c, 0, sn, c, h, sn, -c, h, -sn)
-    uv.push(u0, 0, u1, 0, u1, 1, u0, 1)
-    for (let q = 0; q < 4; q++) nor.push(0, 1, 0)
-    idx.push(n, n + 1, n + 2, n, n + 2, n + 3)
-  }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-  g.setIndex(idx)
-  return g
-})
 /** (item 1083) the kinds' shares (mondo grass, fine grass, clover, foxtail): along the plinth's foot and the curb, at the corners, out over
  * the earth; a clump mostly the one kind */
 const EDGE_MIX = [0.5, 0.3, 0.15, 0.05], CORNER_MIX = [0.35, 0.25, 0.15, 0.25], OPEN_MIX = [0.15, 0.4, 0.3, 0.15]
@@ -1155,32 +1061,11 @@ export const ShopGround = memo(function ShopGround({ building, plinth, plinthOut
     TUFT_ROOTS.length = 0
     for (const [x, z, , k, kind] of made?.tufts ?? []) TUFT_ROOTS.push({ x, z, r: TUFT_FOOT * TUFT_SIZE[kind][0] * k })
   }, [made])
-  // (the tufts: every kind's in one mesh (one picture, one material), each tuft its place, turn, size and a little of its own green in its
-  // points' colour; nothing of them moves. Item 1083 had a mesh of copies for each kind, four draws: one now, each tuft as it was (its
-  // place, its height's share and its tint by its turn among its kind's))
+  // (the tufts: every kind's in one mesh, a blade at a time in the leaves' one material (item 2006: grass.ts, scene/props/foliage), so it goes in
+  // the one draw with the other plants that stand still; each tuft its place, turn, size and a little of its own green)
   const tuftMesh = useMemo(() => {
     if (!made || !made.tufts.length) return null
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color(), v = new THREE.Vector3()
-    const pos: number[] = [], uv: number[] = [], nor: number[] = [], rgb: number[] = [], idx: number[] = []
-    const turnOf = new Array(TUFT_KINDS).fill(0)
-    for (const [x, z, turn, k, kind] of made.tufts) {
-      const i = turnOf[kind]++, geo = TUFT_GEOS[kind], tints = TUFT_TINTS[kind]
-      m.compose(v.set(x, EARTH_Y, z), q.setFromAxisAngle(up, turn), new THREE.Vector3(k, k * (0.85 + ((i * 37) % 10) / 30), k))
-      col.set(tints[i % tints.length])
-      const p = geo.attributes.position, u = geo.attributes.uv, base = pos.length / 3
-      for (let j = 0; j < p.count; j++) {
-        v.fromBufferAttribute(p, j).applyMatrix4(m)
-        pos.push(v.x, v.y, v.z); uv.push(u.getX(j), u.getY(j)); nor.push(0, 1, 0); rgb.push(col.r, col.g, col.b)
-      }
-      for (const j of geo.index!.array) idx.push(base + j)
-    }
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-    g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3))
-    g.setIndex(idx)
-    const mesh = new THREE.Mesh(g, TUFT_MAT)
+    const mesh = new THREE.Mesh(grassGeometry(made.tufts, EARTH_Y, TUFT_TINTS), FOLIAGE)
     mesh.name = 'shop-tufts'
     mesh.receiveShadow = true
     mesh.raycast = () => null

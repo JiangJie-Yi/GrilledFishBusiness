@@ -782,6 +782,19 @@ export function latchSound(at: THREE.Vector3) {
   ping(a, t, 1900, 0.18, 0.07, o)
 }
 
+/** (item 2013) the safe's dial spun to its number and back, heard at `at`: the wheel's ticks close together, slower onto each number */
+export function safeDialSound(at: THREE.Vector3) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('safe-dial', 200)) return
+  const t = a.currentTime, o = out(a, 0.16 * near, pan)
+  for (const dt of [0.03, 0.07, 0.1, 0.13, 0.165, 0.21, 0.28, 0.35, 0.39, 0.43, 0.48]) {
+    const k = noise(a, 0.005, (x) => 1 - x, 0.1)
+    const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 4100; bp.Q.value = 3
+    k.connect(bp).connect(o); k.start(t + dt)
+  }
+}
+
 /** (item 1201) a clap of the hands before the shrine (柏手): a sharp slap of noise, its body low under it, the room's answer a moment on */
 export function clapSound(at: THREE.Vector3) {
   const a = ctx()

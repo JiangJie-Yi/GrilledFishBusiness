@@ -1,3 +1,4 @@
+import { offering, POUR_S } from '@/game/play/omiki'
 import { blessingChime, pourSake } from '@/shops/grill/sounds/shrineSound'
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -91,8 +92,6 @@ const SHRINE_LAMP_X = 0.0, SHRINE_LAMP_Z = 0.25, SHRINE_LAMP_SC = 0.75
 const FLASK_X = -0.04
 /** and its height: up over the beckoning cats' stand below it, by the door (item 1096: ROOM_K as high, with the room's walls) */
 export const ALTAR_Y = 1.42 * ROOM_K
-/** how long the omiki offered stands there, and the extra custom it brings (ms) */
-const OMIKI_MS = 180000
 /** the small shrine's offering table (blender/kamidana.py's KamiTable): three keyaki boards, a dark lip with a gold line inside it, gold front
  * corners, the arched apron below; in the altar's own frame (its top's surface at y = 0, its front at x = -D/2) */
 export function AltarTable() {
@@ -109,7 +108,7 @@ function Sutra() {
 }
 /** (where the flask pours from, worked out in the cups' frame and taken into the flask's own: kept, not made each frame) */
 const POUR_AT = new THREE.Vector3(), REST_AT = new THREE.Vector3()
-export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: () => void } }) {
+export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: () => void; onLight?: () => void } }) {
   // (the offering: one flask pours clear sake into the three cups in turn, the stream and the cups filling; then it's set back)
   const flaskRef = useRef<THREE.Group>(null)
   const flaskShadow = useRef<THREE.Group>(null)
@@ -211,13 +210,13 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
     }
     // (offered, the sake stands in its cup for a minute and the shrine glows, then goes quiet; then another can be offered)
     const at = omiki?.pouredAt ?? null
-    const left = at === null ? 0 : Math.max(0, 1 - (performance.now() - at) / OMIKI_MS)
-    const on = left > 0
+    const stands = offering(at === null ? null : performance.now() - at), on = stands.on
     burning.current = on
     // (the blessing's strength: up as the pour ends, a pulse while it stands, down at its end; the doors open for it)
-    const blessed = on && (performance.now() - (at ?? 0)) / 1000 > 3.6
+    const blessed = stands.lit
     // (as it comes down: the bowl's ring and the little bells)
-    if (blessed && !BLESSING.on) blessingChime()
+    // (item 2020: and the blessing itself, the shop told in the very frame the light springs out: its card, the customers and what they order)
+    if (blessed && !BLESSING.on) { blessingChime(); omiki?.onLight?.() }
     BLESSING.on = blessed
     BLESSING.k += ((BLESSING.on ? 1 : 0) - BLESSING.k) * Math.min(1, dt * 2.5)
     const pulse = 0.85 + 0.15 * Math.sin(t * 2.4)
@@ -244,7 +243,7 @@ export function Altar({ omiki }: { omiki?: { pouredAt: number | null; onPour: ()
     // after the other, thrown out round the mirror, easing as they spread, turning a little, fading as they go (item 1518: the mirror before the
     // doors now, they spread from it; laid on the shelf at its foot they were hidden under the cups' stand and the offerings, and where they were,
     // over the bay's floor, they'd have cut through it)
-    const since0 = on ? (performance.now() - (at ?? 0)) / 1000 - 3.6 : -1
+    const since0 = on ? (performance.now() - (at ?? 0)) / 1000 - POUR_S : -1
     for (const [r, delay, dur, size, peak] of [[ring.current, 0, 1.8, 0.34, 0.95], [ring2.current, 0.3, 2.2, 0.26, 0.7]] as const) {
       if (!r) continue
       const q = (since0 - delay) / dur

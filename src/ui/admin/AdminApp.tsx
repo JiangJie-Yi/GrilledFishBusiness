@@ -24,7 +24,7 @@ const PAGE_KEY = 'jgs-admin-page-1'
 const COSTS = ['bought', 'fuel', 'wage', 'overtime', 'utility', 'setup', 'offering', 'promo']
 const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.floor(m) % 60).padStart(2, '0')}`
 /** the clock's presets, as minutes of the day */
-const PRESETS: Record<string, number> = { morning: 600, prep: 960, opening: 990, late: 30, closing: 240 }
+const PRESETS: Record<string, number> = { morning: 600, prep: 960, opening: 990, late: 30, closing: 120 }
 
 function Stars({ n }: { n: number | null }) {
   if (n === null) return <span className="ad-dim">-</span>

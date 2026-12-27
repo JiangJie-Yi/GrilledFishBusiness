@@ -12,8 +12,8 @@ import { setTip } from '@/scene/interact/hoverTip'
 const NAMED: Record<Lang, number> = { zh: 4, ja: 4, en: 3 }
 
 /**
- * (Item 1948, the owner's 「看不太懂班表的排法，且避免漸層」 of the four little orange and blue blurs that stood here) one of the staff's nights to come, on their card: today's hours in words, then a
- * box a night with its day of the week over it, filled for one they work (the shift's word on it, in the colour its badge on their face has) and hollow for one off, today's framed. Pointed at,
+ * (Item 1948, the owner's 「看不太懂班表的排法，且避免漸層」 of the four little orange and blue blurs that stood here) one of the staff's nights to come, on their card: today's hours in words (item 2007: under the word for today,
+ * as a night's box is under its day), then a box a night with its day of the week over it, filled for one they work (the shift's word on it, in the colour its badge on their face has) and hollow for one off, today's framed. Pointed at,
  * a night says its hours and who else is in; clicked, to the whole shop's rota to change it. `on`: each night's crew with their hours (rotaView's hoursOn), today's first
  */
 export function WeekStrip({ w, rota, on, people, today, lang, onOpen }: {
@@ -35,7 +35,7 @@ export function WeekStrip({ w, rota, on, people, today, lang, onOpen }: {
   return (
     <button type="button" className="ofc-week" onClick={() => { setTip(null); onOpen() }} onPointerLeave={() => setTip(null)}
       aria-label={t3('這七天的班，點一下去班表改', '7 日分のシフト。クリックで変更', 'Their next seven nights: click to change them')}>
-      <span className="ofc-week-now">{t3('今天', '今日', 'Today')} {now ? spanText(now) : dutyOf(rota, today) === 'off' ? t3('休', '休み', 'off') : t3('人已滿', '満員', 'full')}</span>
+      <span className="ofc-week-now"><small>{t3('今天', '今日', 'Today')}</small><b>{now ? spanText(now) : dutyOf(rota, today) === 'off' ? t3('休假', '休み', 'Off') : t3('人已滿', '満員', 'Full')}</b></span>
       {on.map((_, i) => {
         const duty = dutyOf(rota, today + i)
         return (

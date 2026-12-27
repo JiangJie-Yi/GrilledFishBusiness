@@ -3,13 +3,14 @@
 // about by a cook from their own place (roasting/careTrip) or the owner with none in (guestbar/ownerCare). Not kept with the game: by the hour, it's plain how it is.
 import * as THREE from 'three'
 import { keep } from '@/game/system/hotKeep'
-import { CARE_OWNER, careByItself, careFirst, careWho, counterWants, endsFor, LIFTED_S, potShut, SETTLE_S, type CareCook, type CounterState } from '@/game/service/counterCare'
-import { careMan, carePlan, endBy, endPlan, type CarePlan } from '@/game/staff/counterRound'
+import { CARE_OWNER, careByItself, careFirst, CARE_WAITS, careWho, counterWants, endsFor, LIFTED_S, potShut, SETTLE_S, tapWanted, type CareCook, type CounterState } from '@/game/service/counterCare'
+import { careMan, carePlan, endBy, endPlan, tapPlan, type CarePlan } from '@/game/staff/counterRound'
+import { heatNow } from '@/game/kitchen/soup'
 import { SHOP } from '@/game/world/shopState'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { bossAway, BOWLS, ONIGIRI_TRAY, PREP_TRAY, SOUP, SOUP_HAND, SOUP_LID } from '@/shops/grill/bar'
 import { counterSound } from '@/shops/grill/sounds/counterSound'
-import { GAS } from './gasState'
+import { GAS, soupWants, turnsTap } from './gasState'
 import { soupLeft, soupStale, soupTick, tipsSoup } from './soupStore'
 
 export const CARE = keep(import.meta.hot, 'CARE', {
@@ -40,6 +41,8 @@ export const CARE = keep(import.meta.hot, 'CARE', {
   group: null as THREE.Object3D | null, pose: null as ((o: THREE.Object3D) => void) | null,
   /** how far the cold cupboard's door is in the hand that has hold of it (rad); -1: nobody's taken hold of it */
   door: -1,
+  /** (item 2003) the same of the left door of the soup's cupboard, the gas cock in it; and since when that's been shut with the soup to be on the fire */
+  gasDoor: -1, tapSince: 0,
   /** (item 1989) the fryer's oil covered just now, its cover on it or on its way (kitchen/Stove's Fryer says, each frame); since when that's been off it by a click of the player's in the shut shop
    * (its clock's; long ago: it isn't) */
   covered: false, liftedAt: -1e9,
@@ -50,7 +53,7 @@ export const CARE = keep(import.meta.hot, 'CARE', {
 })
 /** the two cupboards under it, the warming counter's (Decor's Warmer, which says all of it): how far each one's door is open (0..1), the cold one's door itself, for the hand on it in the
  * same moment, and their lamp's light on what's kept in them (none: it's off) */
-export const CUPBOARDS = keep(import.meta.hot, 'CUPBOARDS', { dry: 0, cold: 0, door: null as THREE.Object3D | null, glow: new THREE.Color(0, 0, 0) })
+export const CUPBOARDS = keep(import.meta.hot, 'CUPBOARDS', { dry: 0, cold: 0, /** (item 2003) the soup's, either door of it; its left one, the gas cock behind it */ soup: 0, gas: 0, gasDoor: null as THREE.Object3D | null, door: null as THREE.Object3D | null, glow: new THREE.Color(0, 0, 0) })
 /** how far its door's swung as the Warmer keeps it (0..1, eased at both ends as it's drawn), for so far open (its whole way 1) in the hand */
 export const swungFor = (open: number) => 0.5 - Math.sin(Math.asin(1 - 2 * Math.max(0, Math.min(1, open))) / 3)
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __care: CARE })
@@ -163,8 +166,10 @@ export function endNow(E: EndState, which: 'pot' | 'fryer', want: boolean): 0 | 
 }
 /** all there is to do at it just now, for whoever's to: the same for where they're to stand as they start on it (counterWork's careStart) */
 export const careNext = (): CarePlan => {
-  const away = CARE.to !== 'out'
-  return carePlan(away, ONIGIRI_TRAY.n, PREP_TRAY, endsFor(away, { soup: Math.ceil(soupLeft()), over: soupStale(), oil: GAS.oil.at, covered: CARE.covered, shut: potIsShut() }))
+  const away = CARE.to !== 'out', over = soupStale()
+  // (item 2003: set out already, there's only the soup's gas to open again)
+  if (!away && CARE.out) return tapPlan(CUPBOARDS.gas > 0.5)
+  return carePlan(away, ONIGIRI_TRAY.n, PREP_TRAY, endsFor(away, { soup: Math.ceil(soupLeft()), over, oil: GAS.oil.at, covered: CARE.covered, shut: potIsShut(), tap: GAS.tap, fire: !over && soupWants() }))
 }
 
 /** the rice balls left over taken by `who` (none said: nobody seen to) */
@@ -180,11 +185,13 @@ function settled(to: CounterState) {
   CARE.liftedAt = -1e9
   // (nor its ring left burning under an empty pot, turned on by hand)
   if (to === 'away' && soupLeft() <= 0) SOUP.heat = 'auto'
+  // (item 2003: the soup's gas with it: open for the evening, shut off for the night, but for a pot that's to be on the fire yet)
+  if (to === 'out' || !soupWants()) turnsTap(to === 'out')
   CARE.out = to === 'out'
   CARE.to = null
   CARE.plan = null
   CARE.by = ''
-  CARE.door = -1
+  CARE.door = CARE.gasDoor = -1
 }
 
 /** they're stood at it: all they're to do there; null with nothing to, or somebody else at it */
@@ -194,7 +201,7 @@ export function careBegins(who: string): CarePlan | null {
   CARE.tied = null
   CARE.plan = careNext()
   CARE.t = CARE.heard = 0
-  CARE.door = -1
+  CARE.door = CARE.gasDoor = -1
   CARE.rounds++
   return CARE.plan
 }
@@ -210,6 +217,7 @@ export function careGoes(who: string, dt: number): boolean {
   if (!had && potInHand()) { SOUP_HAND.clear++; SOUP_LID.open = false }
   if (CARE.t >= p.gas && SOUP.heat !== 0 && soupLeft() > 0) SOUP.heat = 0
   if (CARE.t >= p.soup[1] && soupLeft() > 0) { tipsSoup(); SOUP.heat = 'auto' }
+  if (CARE.t >= p.cock) turnsTap(!p.away)
   if (CARE.t < p.lasts) return true
   settled(p.away ? 'away' : 'out')
   return false
@@ -234,11 +242,16 @@ export function careTick(dt: number) {
   const done = lately(CARE.doneAt, DONE_S) && !soupAsked()
   const want = counterWants({ open, closing: SHOP.closing, leaving: SHOP.leaving, done, cooks: cooks.length, minute: getClock().minute })
   CARE.to = want === null || (want === 'out') === CARE.out ? null : want
+  // (item 2003: nothing to do with it, but the gas shut off under a soup that's to be on the fire: that's for whoever's free, and with nobody free opened all the same, the soup not kept waiting)
+  const tap = CARE.to === null && tapWanted({ open, leaving: SHOP.leaving, out: CARE.out, tap: GAS.tap, fire: heatNow(SOUP.heat, SOUP.pot) > 0 })
+  if (tap) CARE.to = 'out'
+  if (!tap || CARE.plan) CARE.tapSince = CARE.clock
+  else if (CARE.clock - CARE.tapSince > CARE_WAITS.tap) turnsTap(true)
   CARE.whose = CARE.to ? careAt() || careWho(CARE.to, cooks, ownerCares()) : ''
   if (!CARE.to || careAt()) CARE.since = CARE.clock
   // (the night's shutting waits for whoever's at it, as for one at a drink of their own)
   if (CARE.plan && SHOP.leaving) SHOP.sipAt = performance.now()
-  if (CARE.to && !CARE.plan && careByItself({ to: CARE.to, open, skipped: lately(CARE.skippedAt, SETTLE_S), hadCooks: CARE.hadCooks, waited: CARE.clock - CARE.since })) settled(CARE.to)
+  if (CARE.to && !tap && !CARE.plan && careByItself({ to: CARE.to, open, skipped: lately(CARE.skippedAt, SETTLE_S), hadCooks: CARE.hadCooks, waited: CARE.clock - CARE.since })) settled(CARE.to)
   // (a pot the owner put on for an evening the shop never opened for)
   if (!open && CARE.out === false && !CARE.plan && soupStale()) { tipsSoup(); SOUP.heat = 'auto' }
 }

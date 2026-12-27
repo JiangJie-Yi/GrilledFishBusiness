@@ -49,7 +49,7 @@ feature('什麼時候進貨：開店前一個半小時起，到收店為止', ()
     and('14:59 以前不進貨', () => { expect(buyingNow(14 * 60 + 59)).toBe(false); expect(buyingNow(11 * 60)).toBe(false) })
     and('營業中（深夜也是）照樣進貨', () => { expect(buyingNow(20 * 60)).toBe(true); expect(buyingNow(1 * 60)).toBe(true) })
     and('不收內用（01:30，第 2008 項起）以後不進貨（第 840 項：快打烊才叫的冷藏貨要放 12 小時）', () => { expect(buyingNow(1 * 60 + 30)).toBe(false); expect(buyingNow(2 * 60 + 21)).toBe(false); expect(buyingNow(1 * 60 + 29)).toBe(true) })
-    and('收店以後（04:30 起）到隔天下午都不進貨', () => { expect(buyingNow(4 * 60 + 30)).toBe(false); expect(buyingNow(6 * 60)).toBe(false) })
+    and('收店以後（02:30 起）到隔天下午都不進貨', () => { expect(buyingNow(2 * 60 + 30)).toBe(false); expect(buyingNow(6 * 60)).toBe(false) })
   })
 })
 

@@ -34,7 +34,7 @@ feature('閉店時店裡的人偶爾自己去冰箱拿飲料喝（第 1300 項�
       const p = sipHad(sipPlanAt(undefined, at(3, 14), 0), at(3, 15), 0)
       expect(sipDue(p, 'staff', at(3, 16, 20), -1e9)).toBe(false)
     })
-    and('過了收店的 04:30 是新的一晚，又能喝', () => {
+    and('過了收店的 02:30 是新的一晚，又能喝', () => {
       const next = sipPlanAt(plan, at(4, 5), 0)
       expect(next.night).toBe(plan.night + 1)
       expect(next.had).toBe(0)

@@ -54,3 +54,8 @@ export const companionDayBond = (m: Mate) => (staysCompanion(m) ? COMPANION_DAY_
  * sleeping hours): by day while the shop's shut and she's up and about; not while it's open (at work, or upstairs on her day off), not asleep
  */
 export const keepsHimCompany = (m: Mate, open: boolean, asleep: boolean) => staysCompanion(m) && !open && !asleep
+
+/** (item 2007, the owner's 「如果與老闆是女朋友or夫妻關係要標註一下」) what one of the staff is to him, to be marked by their name wherever it's shown: going out with him (his companion), or married to
+ * him; none, one of the staff */
+export type OwnerTie = 'dating' | 'married'
+export const ownerTie = (r: { companion?: boolean; wed?: number } | undefined): OwnerTie | null => (r?.wed !== undefined ? 'married' : r?.companion ? 'dating' : null)

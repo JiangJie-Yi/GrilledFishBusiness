@@ -127,6 +127,9 @@ export const EDIT_PIECES: Record<string, string> = { tray: 'cutboard', box: 'sea
 /** whether the table's pieces (the plates, the seasoning box, the cutting board, the bowl...) can be dragged about by hand: not any more, they
  * stay where they're set (the owner moves them in developer mode); only the food, the tools and the charcoal are picked up */
 export const DRAG_PIECES = false
+/** (item 2000) the hearth worked from another view: how far past the last of its things the pointer's still looked at as near it, and how far in front of what's pointed
+ * at something has to be to hide it (nearer, it's its own lid, its holder's rim) (the room's units) */
+export const BALL_OVER = 0.8, IN_FRONT = 0.3
 /** where the plates past the first start on the table's top, round the fire (the first is in the cubby under it) */
 export const PLATE_TOP: [number, number, number] = [1.45, 0.02, -1.24]
 /** seconds to eat one piece: a few bites, each taking a chunk out and chewed before the next (the owner's tasting) */

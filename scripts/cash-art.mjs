@@ -222,16 +222,16 @@ function packer() {
   }
 }
 /**
- * The till's panel's own little pictures (a sheet twice the size it's shown): a currency's notes down its left side, 216 by 104 to each, its coins down its
+ * The till's panel's and the safe's own little pictures (a sheet K times these sizes; item 2013: twice as big, the safe's looked at large): a currency's notes down its left side, 216 by 104 to each, its coins down its
  * right, 64 square to each from x 220, each as big beside the others as it is. The coins struck: their bumps lit from the upper left, a gleam across
  * their metal, what's outside them and in their holes clear.
  */
 async function sheet(cur, map, nrm, uv) {
-  const W = 288, H = 416, laid = [], page = { raw: { width: SIZE, height: SIZE, channels: 3 } }
+  const K = 2, W = 288 * K, H = 416 * K, laid = [], page = { raw: { width: SIZE, height: SIZE, channels: 3 } }
   for (const [i, [v, l, w]] of NOTES_MM[cur].entries()) {
-    const [x, y, pw, ph] = uv[`note${v}`], sw = Math.round(l * 1.35), sh = Math.round(w * 1.35)
+    const [x, y, pw, ph] = uv[`note${v}`], sw = Math.round(l * 1.35 * K), sh = Math.round(w * 1.35 * K)
     const input = await sharp(map, page).extract({ left: x, top: y, width: pw, height: ph }).resize(sw, sh, { fit: 'fill', kernel: 'lanczos3' }).sharpen({ sigma: 0.6 }).png().toBuffer()
-    laid.push({ input, left: (216 - sw) >> 1, top: i * 104 + ((104 - sh) >> 1) })
+    laid.push({ input, left: (216 * K - sw) >> 1, top: i * 104 * K + ((104 * K - sh) >> 1) })
   }
   const L = [-0.45, 0.62, 0.64], half = Math.hypot(L[0], L[1], L[2] + 1)
   for (const [i, [v, mm, hole]] of COINS_MM[cur].entries()) {
@@ -243,8 +243,8 @@ async function sheet(cur, map, nrm, uv) {
       for (let c = 0; c < 3; c++) px[t + c] = Math.min(255, (map[s + c] * (0.45 + 0.55 * lit) + 70 * gloss) * gleam)
       px[t + 3] = 255 * Math.min(1, Math.max(0, (0.492 - r) * w)) * Math.min(1, Math.max(0, clear ? (r - clear) * w : 1))
     }
-    const d = Math.round(mm * 2.25)
-    laid.push({ input: await sharp(px, { raw: { width: w, height: h, channels: 4 } }).resize(d, d, { kernel: 'lanczos3' }).png().toBuffer(), left: 220 + ((64 - d) >> 1), top: i * 64 + ((64 - d) >> 1) })
+    const d = Math.round(mm * 2.25 * K)
+    laid.push({ input: await sharp(px, { raw: { width: w, height: h, channels: 4 } }).resize(d, d, { kernel: 'lanczos3' }).png().toBuffer(), left: 220 * K + ((64 * K - d) >> 1), top: i * 64 * K + ((64 * K - d) >> 1) })
   }
   await sharp({ create: { width: W, height: H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(laid).webp({ quality: 88, effort: 6, smartSubsample: true })
     .toFile(join(ROOT, 'public', 'textures', `cash-${cur}.webp`))

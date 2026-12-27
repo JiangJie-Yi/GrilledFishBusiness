@@ -36,6 +36,7 @@ import { EggLid } from '@/shops/grill/kitchen/EggLid'
 import { useStoveFood } from '@/shops/grill/kitchen/stoveFood'
 import { PrepCounter, useColdPlate } from '@/shops/grill/kitchen/PrepCounter'
 import { CARE, CUPBOARDS, potInHand, swungFor } from '@/shops/grill/kitchen/counterStore'
+import { GAS } from '@/shops/grill/kitchen/gasState'
 import { POT_HELD_SAYS, potEnd } from '@/shops/grill/kitchen/potEnd'
 import { rawPile, useRawFood } from '@/shops/grill/kitchen/rawFood'
 import { COOK_S, RICE_FULL, riceGoes, setOn } from '@/game/kitchen/rice'
@@ -1069,6 +1070,8 @@ function MisoPot() {
   const say = () => {
     if (potInHand()) return POT_HELD_SAYS
     const st = SOUP.pot.state, lidSays = `點一下${SOUP_LID.open ? '蓋上' : '掀開鍋蓋'}`
+    // (item 2003: filled, and its gas shut off at the cock in the cupboard under it: it waits)
+    if (st === 'heating' && !GAS.tap) return `瓦斯栓關著，點不著火｜打開鍋子下面的櫃門轉開｜${lidSays}`
     if (st === 'heating') return `加熱中⋯⋯還要 ${Math.ceil(SOUP.pot.left)} 秒｜${lidSays}`
     if (st === 'hot') return `${topUpGoes(SOUP.pot, SOUP.left) ? '快沒了' : '熱騰騰的'}，還有 ${bowlsSaid(SOUP.left)}/${SOUP_BOWLS} 碗｜${lidSays}，拖湯杓自己裝`
     return SOUP_LID.open ? '空的｜點一下蓋上' : anyInStock(['MisoSoup']) ? '空的｜點一下煮一鍋味噌湯' : '空的｜味噌湯的料沒了，到庫存訂貨'
@@ -1572,6 +1575,8 @@ function Warmer() {
       if (!open.current[i] && k < 0.002) k = 0
       // (item 1972: the cold one in the hand of whoever's putting the food away, or getting it out)
       if (i === 5 && CARE.plan) { open.current[5] = false; if (CARE.door >= 0) k = swungFor(CARE.door / DOOR_OPEN) }
+      // (item 2003: the soup's left one in the hand of whoever's at the gas cock behind it, the other shut out of their way)
+      if (i < 2 && CARE.plan?.ends.tap) { open.current[i] = false; if (i === 0 && CARE.gasDoor >= 0) k = swungFor(CARE.gasDoor / DOOR_OPEN) }
       swing.current[i] = k
       d.rotation.y = (i % 2 === 0 ? -1 : 1) * DOOR_OPEN * k * k * (3 - 2 * k)
     })
@@ -1604,6 +1609,7 @@ function Warmer() {
       CUPBOARDS.glow.copy(CAB_WARM).multiplyScalar(CAB_GLOW.kept * lit)
     }
     CUPBOARDS.dry = swing.current[4] ?? 0; CUPBOARDS.cold = swing.current[5] ?? 0; CUPBOARDS.door = model.doors[5] ?? null
+    CUPBOARDS.gas = swing.current[0] ?? 0; CUPBOARDS.soup = Math.max(CUPBOARDS.gas, swing.current[1] ?? 0); CUPBOARDS.gasDoor = model.doors[0] ?? null
     // (the dry goods: each cupboard's drawn only while a door of it's open; how many of each there are, as the stock has it, every half second;
     // their print in the page's language)
     const P = model.pantry

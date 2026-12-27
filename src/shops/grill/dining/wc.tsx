@@ -3,6 +3,7 @@ import { latchSound, slideDoorSound } from '@/shops/grill/sounds/restroomSound'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { leafed } from '@/scene/props/foliage'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { plainColours, StaticBatch, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { glowLeave, glowOnly } from '@/scene/interact/hoverGlow'
@@ -780,7 +781,7 @@ function WcSlats({ x, z, y }: { x: [number, number]; z: [number, number]; y: num
 const WCDECOR_URL = import.meta.env.BASE_URL + 'models/wcDecor.glb'
 useGLTF.preload(WCDECOR_URL)
 const WCDECOR_MADE = new Map<string, THREE.Object3D>()
-const THIN = /Leaf|Petal|Fern|LanternPaper/
+const THIN = /Foliage|LanternPaper/
 /** the lamps (their paper left on its own: the game lights it), not folded together as the plants are */
 const WC_LAMPS = new Set(['WcLantern', 'WcAndon'])
 function useWcDecor(name: 'WcLantern' | 'WcAndon' | 'Kokedama' | 'Camellia') {
@@ -794,6 +795,9 @@ function useWcDecor(name: 'WcLantern' | 'WcAndon' | 'Kokedama' | 'Camellia') {
       r.traverse((o) => {
         const m = o as THREE.Mesh
         if (!m.isMesh) return
+        m.receiveShadow = true
+        // (the fern, the camellia: item 2006, the one material every plant's leaves have)
+        if (leafed(m)) return
         const src = m.material as THREE.MeshStandardMaterial
         let t = mats.get(src)
         if (!t) {
@@ -803,7 +807,6 @@ function useWcDecor(name: 'WcLantern' | 'WcAndon' | 'Kokedama' | 'Camellia') {
           mats.set(src, t)
         }
         m.material = t
-        m.receiveShadow = true
       })
       inkModel(r, (m) => THIN.test(((m as THREE.Mesh).material as THREE.Material | undefined)?.name ?? '') || /Paper/.test(m.name), { width: 0.0012, weld: true })
       // (a lamp's paper left on its own: the game lights it)

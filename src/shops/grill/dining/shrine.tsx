@@ -2,6 +2,7 @@ import { shrineDoor } from '@/shops/grill/sounds/shrineSound'
 import { useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { leafed } from '@/scene/props/foliage'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { homeCopy, plainColours, mergeByMaterial } from '@/scene/render/StaticBatch'
 import { inkModel } from '@/scene/render/inkHull'
@@ -42,27 +43,22 @@ function Bouquet({ variant = 0, spray = [1, 1, 1] }: { variant?: number; spray?:
     r.traverse((o) => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
+      m.castShadow = true
+      // (the flowers and leaves: each petal and leaf one of its own, in the one material every plant's have (item 2006))
+      if (leafed(m)) return
       const src = m.material as THREE.MeshStandardMaterial
       let t = mats.get(src)
       if (!t) {
-        // (the flowers and leaves: pictures on crossed cards, as the willow's (item 57): double-sided, cut out by their alpha, the picture
-        // not made smaller for the distance (averaged into the gaps round them, the leaves fell under the cut-off and the vase stood bare))
-        if (src.name === 'VaseCards' && src.map) { src.map.minFilter = THREE.LinearFilter; src.map.generateMipmaps = false; src.map.needsUpdate = true }
-        t = src.name === 'VaseCards'
-          ? new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map ?? null, side: THREE.DoubleSide, alphaTest: 0.5 })
-          : src.name === 'VasePorcelain'
+        t = src.name === 'VasePorcelain'
           ? new THREE.MeshPhysicalMaterial({ map: src.map, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.08 })
-          : src.name === 'VaseLeaf'
-            ? new THREE.MeshPhysicalMaterial({ color: src.color.clone(), roughness: 0.3, clearcoat: 0.6, clearcoatRoughness: 0.2, side: THREE.DoubleSide })
-            : new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map, side: THREE.DoubleSide })
+          : new THREE.MeshToonMaterial({ color: src.color.clone(), map: src.map, side: THREE.DoubleSide })
         t.name = src.name
         mats.set(src, t)
       }
       m.material = t
-      m.castShadow = true
     })
-    // (the porcelain alone inked: the flowers' cards are cut out by their picture, a hull round each card drew a black square (item 57))
-    inkModel(r, (m) => /Cards|Leaves|Mum|Stems|Stalk|Bud|Breath|Flower/.test(m.name), { width: 0.0008, weld: true })
+    // (the porcelain alone inked: the petals and leaves are flat sheets, they'd show their line all over them)
+    inkModel(r, (m) => /Cards/.test(m.name), { width: 0.0008, weld: true })
     plainColours(r)
     mergeByMaterial(r)
     // (its foot measured, the vase stood on it: at 0 here is the table's top (the owner's: the vases sat 3 mm up, and leaning, one side of
