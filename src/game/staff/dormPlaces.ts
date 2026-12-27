@@ -129,14 +129,14 @@ export const SPOTS = {
   own1: { x: -0.91, z: -2.72, yaw: Math.PI },
   own2: { x: -0.103, z: -2.72, yaw: Math.PI },
   /** at the radio on the safe; before the board of whose turn it is; before the calendar */
-  radio: { x: -1.92, z: 1.74, yaw: -2.15 },
+  radio: { x: -1.9, z: 1.53, yaw: -Math.PI / 2 },
   duty: { x: -2.2, z: -0.72, yaw: Math.PI + 0.16 },
   calendar: { x: 0.46, z: -0.66, yaw: Math.PI },
   /** (item 2031) before the table's front edge: the lamp's cord over it, the basket and the mugs on it within reach; on the mat before the window, wet with the rain; at the bath's panel by its door;
    * at the stair's head, to go down it */
   front: { x: -0.3, z: 0.575, yaw: Math.PI },
   mop: { x: -0.9, z: -2.36, yaw: Math.PI },
-  remote: { x: 1.06, z: -1.0, yaw: Math.PI + 0.36 },
+  remote: { x: 1.04, z: -1.02, yaw: Math.PI + 0.36 },
   head: { x: STAIR_TOP.x, z: STAIR_TOP.z, yaw: 0 },
 } as const
 /** (item 2015) before the n-th piece of the washing's place on the balcony's pole, turned to it: far enough from the clothes on their hangers, across the pole, for them to come down before one; the

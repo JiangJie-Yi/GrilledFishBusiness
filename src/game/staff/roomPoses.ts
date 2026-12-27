@@ -10,13 +10,17 @@ type At = { x: number; y: number; z: number }
 const AHEAD: At = { x: 0, y: 0.6, z: 0.42 }
 /** the hop to the cord: when they leave the floor and are down on it again, and how high */
 const JUMP = [0.5, 1.06] as const, HIGH = 0.27
+/** higher than this (their own measure) they hop for it */
+const HOPS = 0.98
 /** things of both hands' */
 const TWO: ReadonlySet<HoldId> = new Set<HoldId>(['noodle', 'mug', 'pudding', 'bag', 'bundle'])
 
-/** how much they lean to it, and up on their toes: by how far off an arm's length it is */
-function lean(h: At, k: number) {
-  const over = max(0, Math.hypot(h.x, h.y - 0.475, h.z) - 0.42)
-  O.a.bend += k * min(0.5, over * 1.3 + max(0, 0.42 - h.y) * 0.7); O.a.up += k * max(0, min(0.05, (h.y - 0.74) * 0.35)); O.a.hn += k * (h.y > 0.72 ? -0.05 : 0.12)
+/** how they get to it, by how far off an arm's length it is (their arms are short and stay so: item 2012, the owner's 「要不要拉長身子or跳躍來拿」): leant over to it, the shoulder of the hand that's after
+ * it put forward (`sd`: that hand's side; 0 the two of them), drawn up long and on their toes for what's high; still looking at it */
+function lean(h: At, k: number, sd: 1 | -1 | 0 = 0) {
+  const over = max(0, Math.hypot(h.x - sd * 0.12, h.y - 0.475, h.z) - 0.34), high = clamp((h.y - 0.6) / 0.35), turn = sd ? min(0.55, over * 2.4) : 0
+  O.a.bend += k * min(0.5, over * mix(1.7, 1.1, high) + max(0, 0.42 - h.y) * 0.7); O.a.up += k * 0.055 * clamp((h.y - 0.66) / 0.2); O.a.squash -= k * 0.12 * high
+  O.a.twist -= sd * turn * k; O.a.ht += sd * turn * 0.6 * k; O.a.hn += k * (h.y > 0.72 ? -0.12 : 0.08)
 }
 /** a hand that's free, `k` of the way out to it from where it hangs (let go to swing again as it's back) */
 function out(o: HandLie, sd: 1 | -1, k: number, x: number, y: number, z: number, rx = -0.9) {
@@ -31,7 +35,7 @@ const handFor = (h: At, hold: HoldId | null): [HandLie, 1 | -1] => ((hold === 'n
 function press(q: PoseIn, h: At) {
   const { t, s } = q, k = bump(t, 0.06, s * 0.4, s * 0.58, s - 0.06), dab = bump(t, s * 0.34, s * 0.43, s * 0.48, s * 0.62), [o, sd] = handFor(h, q.hold)
   carry(q.hold, 0)
-  lean(h, k)
+  lean(h, k, sd)
   out(o, sd, k, h.x, h.y, h.z - 0.03 + 0.03 * dab)
   O.a.nod += 0.03 * dab
   O.face = 'focused'
@@ -40,24 +44,25 @@ function press(q: PoseIn, h: At) {
 function pull(q: PoseIn, h: At) {
   const { t } = q, up = bump(t, 0.26, 0.72, 0.86, 1.25)
   hop(t, JUMP)
-  O.a.hn = -0.26 * bump(t, 0, 0.3, 1.2, 1.55); O.a.bend = 0.14 * up
+  O.a.hn = -0.26 * bump(t, 0, 0.3, 1.2, 1.55); O.a.bend = 0.24 * up; O.a.twist = 0.42 * up; O.a.ht = -0.25 * up
   out(O.l, -1, up, h.x, h.y - HIGH, h.z - 0.02); O.l.on = 0
   out(O.r, 1, 0.5 * up, 0.3, 0.42, 0.1); O.r.on = 0
   O.face = t < 0.85 ? 'focused' : 'happy'
 }
 /** the window slid over: both hands to its frame, their weight going with it */
 function slide(q: PoseIn, h: At) {
-  const { t, s } = q, k = bump(t, 0.05, 0.5, s - 0.45, s - 0.05), go = seg(t, 0.55, s - 0.5), dx = mix(-0.1, 0.16, go)
+  const { t, s } = q, k = bump(t, 0.05, 0.5, s - 0.45, s - 0.05), go = seg(t, 0.55, s - 0.5), dx = mix(-0.09, 0.07, go)
   lean(h, k)
-  out(O.l, -1, k, h.x + dx - 0.07, h.y, h.z, -1); out(O.r, 1, k, h.x + dx + 0.05, h.y - 0.02, h.z, -1)
-  O.a.sway = -0.12 * k * (go - 0.4); O.a.twist = -0.18 * k * (go - 0.4); O.a.squash = 0.03 * bump(t, 0.5, 0.62, 0.7, 0.9)
+  out(O.l, -1, k, h.x + dx - 0.08, h.y, h.z, -1); out(O.r, 1, k, h.x + dx + 0.07, h.y - 0.02, h.z, -1)
+  O.a.bend += 0.14 * k; O.a.sway = -0.14 * k * (go - 0.4); O.a.twist = 0.3 * k * (go - 0.4); O.a.squash += 0.03 * bump(t, 0.5, 0.62, 0.7, 0.9)
   O.face = go > 0 && go < 1 ? 'focused' : null
 }
 /** something taken off where it stands, or put back on it (what's in the hand comes and goes with it) */
 function fetch(q: PoseIn, h: At) {
-  const { t, s, hold } = q, k = bump(t, 0.06, s * 0.46, s * 0.6, s - 0.05), two = !!hold && TWO.has(hold)
+  const { t, s, hold } = q, up = h.y > HOPS, k = up ? bump(t, s * 0.5 - 0.24, s * 0.5 - 0.05, s * 0.5 + 0.04, s * 0.5 + 0.26) : bump(t, 0.06, s * 0.46, s * 0.6, s - 0.05), two = !!hold && TWO.has(hold)
   carry(hold, 0)
-  lean(h, k)
+  // (up on a shelf over their head: a look up at it, down on their knees, had at the top of a hop)
+  if (up) { hop(t, [s * 0.5 - 0.26, s * 0.5 + 0.28]); O.a.hn = -0.2 * bump(t, 0, 0.25, s * 0.5, s * 0.5 + 0.3); O.a.bend = 0.42 * k; if (!two) O.a.twist = 0.42 * k } else lean(h, k, two ? 0 : -1)
   if (hold) { const p = O.p; p.x = mix(p.x, h.x, k); p.y = mix(p.y, h.y, k); p.z = mix(p.z, h.z, k); p.rx *= 1 - k; p.ry *= 1 - k; p.on = k }
   if (two) { to(O.l, k, h.x - 0.055, h.y + 0.02, h.z - 0.03, -0.9); to(O.r, k, h.x + 0.055, h.y + 0.02, h.z - 0.03, -0.9); O.l.on = O.r.on = k; O.l.arm = max(O.l.arm, armOut(O.l, -1) * k); O.r.arm = max(O.r.arm, armOut(O.r, 1) * k) }
   else out(O.l, -1, k, h.x, h.y + 0.01, h.z - 0.015)
@@ -71,7 +76,7 @@ function pourOut(q: PoseIn, h: At) {
     // (a mug at a time: over it, tipped, up again; their other hand on its lid)
     const each = (s - 0.8) / 3, u = clamp((t - 0.4) / (s - 0.8)) * 3, n = min(2, floor(u)), v = (u - n) * each, on = bump(t, 0.05, 0.4, s - 0.4, s - 0.05), tip = bump(v, 0.12, 0.35, each - 0.3, each - 0.06) * on
     const x = h.x + mix(0.12, -0.12, clamp((n + seg(v, each - 0.15, each) * (n < 2 ? 1 : 0)) / 2)), y = h.y + 0.17 - 0.03 * tip, z = h.z - 0.1
-    lean(h, 0.8 * on)
+    lean(h, 0.8 * on, -1)
     to(O.l, on, x - 0.01, y + 0.015, z, -0.8); O.l.arm = armOut(O.l, -1) * on; O.l.on = on
     put(O.p, mix(O.p.x, x, on), mix(O.p.y, y, on), mix(O.p.z, z, on), 0.62 * tip, on)
     out(O.r, 1, on, x + 0.09, y - 0.07, z + 0.02)
@@ -89,7 +94,7 @@ function pourOut(q: PoseIn, h: At) {
 function sprinkle(q: PoseIn, h: At) {
   const { t, s } = q, on = bump(t, 0.05, 0.6, s - 0.55, s - 0.05), tip = bump(t, 0.5, 0.95, s - 0.9, s - 0.5), x = h.x + 0.05 * sin(t * 2.6) * tip
   carry(q.hold, 0)
-  lean(h, 0.6 * on)
+  lean(h, 0.6 * on, -1)
   put(O.p, mix(O.p.x, x - 0.03, on), mix(O.p.y, h.y + 0.12, on), mix(O.p.z, h.z - 0.17, on), 0.68 * tip, on, 0, 0)
   to(O.l, on, x - 0.03, h.y + 0.125, h.z - 0.18, -0.7); O.l.on = on; O.l.arm = armOut(O.l, -1) * on
   out(O.r, 1, 0.8 * on, x + 0.08, h.y + 0.03, h.z - 0.14)
@@ -113,7 +118,8 @@ function rinse(q: PoseIn, h: At) {
   lean(h, on)
   const x = h.x + mix(0, 0.2, away) + 0.012 * sin(w) * wash, y = h.y + 0.02 * sin(w * 0.7) * wash + 0.02 * sin(t * 30) * shake + 0.05 * shake, z = h.z - 0.02
   if (q.hold) put(O.p, mix(O.p.x, x, on), mix(O.p.y, y - 0.03, on), mix(O.p.z, z, on), 0.5 * wash, on, w * 0.35 * wash)
-  out(O.l, -1, on, x - 0.05, y, z - 0.03); out(O.r, 1, on, x + 0.045 + 0.02 * sin(w) * wash, y + 0.015 + 0.02 * cos(w) * wash, z - 0.02)
+  O.a.twist -= 0.35 * away * on
+  out(O.l, -1, on, h.x - 0.05, y - 0.04 * away, z - 0.03); out(O.r, 1, on, x + 0.045 + 0.02 * sin(w) * wash, y + 0.015 + 0.02 * cos(w) * wash, z - 0.02)
   O.a.sway = 0.02 * sin(w * 0.5) * wash; O.a.hs = 0.06 * sin(t * 2.2) * on; O.a.ht = 0.08 * sin(t * 1.1) * on
   O.face = shake > 0.4 || away > 0.5 ? 'happy' : 'focused'
 }
@@ -134,10 +140,11 @@ function drum(q: PoseIn, h: At) {
   carry(q.hold, 0)
   if (q.pose === 'gather') {
     // (along the bar, one after another over their arm)
-    const g = bump(t, 0.05, 0.45, s - 0.5, s - 0.05), x = mix(-0.17, 0.17, seg(t, 0.4, s - 0.5))
+    const g = bump(t, 0.05, 0.45, s - 0.5, s - 0.05), x = mix(-0.13, 0.13, seg(t, 0.4, s - 0.5))
+    lean(h, g)
     to(O.l, g, x - 0.05, h.y + 0.06, h.z - 0.02, -0.8); if (!O.l.k) out(O.l, -1, g, x - 0.05, h.y + 0.06, h.z - 0.02)
     out(O.r, 1, g, x + 0.06, h.y + 0.05, h.z - 0.03)
-    O.l.arm = O.r.arm = 0.8 * g; O.a.twist = 0.3 * x * g; O.a.hn = -0.06 * g
+    O.l.arm = O.r.arm = 0.8 * g; O.a.twist = 1.6 * x * g; O.a.hn = -0.06 * g
     return
   }
   lean(h, k)
@@ -198,7 +205,7 @@ function spoon(q: PoseIn) {
 function fill(q: PoseIn, h: At) {
   const { t, s } = q, take = seg(t, 0.05, 0.42), over = bump(t, 0.5, 0.85, s - 0.75, s - 0.45), tip = bump(t, 0.85, 1.1, s - 1, s - 0.75), back = seg(t, s - 0.4, s)
   carry('noodle', 0)
-  lean(h, 0.5 * (take - back))
+  lean(h, 0.7 * (take - back) * (1 - over), -1)
   O.p.x = 0.09; O.p.y = 0.4; at(O.r, 0.14, 0.41, 0.35, -0.6)
   const x = mix(h.x, -0.02, over), y = mix(h.y, 0.64, over), z = mix(h.z, 0.36, over)
   O.l.k = 0; out(O.l, -1, take * (1 - back), x, y + 0.01, z)
@@ -218,6 +225,7 @@ function steep(q: PoseIn) {
 function browse(q: PoseIn, h: At) {
   const { t, s, seed } = q, on = bump(t, 0.05, 0.6, s - 0.6, s - 0.1), T = 2.1, n = floor(t / T), u = t % T, touch = bump(u, 0.1, 0.5, 1.2, 1.7), x = h.x + 0.2 * (odd(seed, n) - 0.5), l = n % 2 === 0
   lean(h, 0.8 * on)
+  O.a.twist += (l ? 0.3 : -0.3) * touch * on; O.a.ht -= (l ? 0.18 : -0.18) * touch * on
   out(O.l, -1, on * (l ? mix(0.75, 1, touch) : 0.6), l ? x : -0.12, h.y - 0.02 + (l ? 0.05 * (1 - touch) : -0.06), h.z - (l ? 0.03 : 0.08))
   out(O.r, 1, on * (l ? 0.6 : mix(0.75, 1, touch)), l ? 0.12 : x, h.y - 0.02 + (l ? -0.06 : 0.05 * (1 - touch)), h.z - (l ? 0.08 : 0.03))
   O.a.ht = 0.16 * (x - h.x) * 5 * on; O.a.hs = 0.05 * sin(t * 1.2)

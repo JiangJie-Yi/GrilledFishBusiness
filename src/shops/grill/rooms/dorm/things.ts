@@ -28,9 +28,13 @@ const RUNNING = new THREE.Color('#ffb04a'), READY = new THREE.Color('#8affb4')
 /** how long the ledger lies open after it's been looked into (ms) */
 const OPEN_BOOK = 14000
 const HUB = new THREE.Vector3(), UP_AXIS = new THREE.Vector3(0, 1, 0)
+/** the pieces there are a few of, by their place (their names made once, not each frame) */
+const of = (n: string, many: number) => Array.from({ length: many }, (_, k) => `${n}${k}`)
+const FANS = ['DormFan', 'MvFanHead', 'MvFanBlades'], CURTAINS = ['MvCurtainL', 'MvCurtainR'], SCREENS = of('DormPillowScreen', 2), SETS = of('DormSet', 4), PUDDINGS = of('Pd', 3), WASHED = of('Cp', 3),
+  UNWASHED = of('Dc', 3), BAGS = of('Sn', SNACKS), NOODLE_CUPS = of('Nd', NOODLES), WATERS = ['DormTubWater', ...of('DormTubWater', SALTS).slice(1)], BED_GLOWS = of('GlowBed', 3)
 
 /** how the room's drawn, eased: of the room mounted now */
-const DRAWN = { room: null as Room | null, curtain: 0, spin: 0, blades: 0, fanT: 0, whose: '', set: [] as string[], paper: 0, sash: 0, closet: 0, fridge: 0, tap: 0, hatch: 0, drum: 0, droop: 0, dial: 0, wet: 0, bin: 0, readAt: 0 }
+const DRAWN = { room: null as Room | null, curtain: 0, spin: 0, blades: 0, fanT: 0, whose: [] as string[], set: [] as string[], paper: 0, sash: 0, closet: 0, fridge: 0, tap: 0, hatch: 0, drum: 0, droop: 0, dial: 0, wet: 0, bin: 0, readAt: 0 }
 type Eased = 'curtain' | 'spin' | 'paper' | 'sash' | 'closet' | 'fridge' | 'tap' | 'hatch' | 'droop' | 'dial' | 'wet' | 'bin'
 
 export function drawThings(room: Room, dt: number, away: Readonly<Cuts>, now: RoomNow) {
@@ -38,13 +42,13 @@ export function drawThings(room: Room, dt: number, away: Readonly<Cuts>, now: Ro
   const show = (n: string, on: boolean) => { const p = P(n); if (p) p.on = on }
   // (only now looked at: as it's been left, nothing on its way there)
   const first = D.room !== room
-  if (first) { D.room = room; D.whose = '-' }
+  if (first) D.room = room
   const to = (k: Eased, v: number, quick = 9) => { const d = v - D[k]; return (D[k] = first || Math.abs(d) < 0.0015 ? v : D[k] + d * Math.min(1, dt * quick)) }
 
   // ---- by the season: the quilt out from under the low table's top (its kotatsu), the stove; the fan
   const season = roomSeason(c.day, c.minute), cold = season === 'cold', hot = season === 'hot'
   show('DormKotatsu', cold); show('DormHeater', cold)
-  for (const n of ['DormFan', 'MvFanHead', 'MvFanBlades']) show(n, hot)
+  for (const n of FANS) show(n, hot)
   if (hot) {
     // (its head from side to side, its blades about the hub as it goes with it)
     const going = to('spin', t.air ? 1 : 0, 1.2)
@@ -55,15 +59,16 @@ export function drawThings(room: Room, dt: number, away: Readonly<Cuts>, now: Ro
   }
 
   // ---- each one's own things on the shelf at their bed's head, as they move in and out
-  const whose = now.living.map((m) => m.id).join()
-  if (whose !== D.whose) {
+  let same = !first && D.whose.length === now.living.length
+  for (let k = 0; same && k < now.living.length; k++) same = D.whose[k] === now.living[k].id
+  if (!same) {
     for (const n of D.set) show(n, false)
     D.set = now.living.flatMap((m, k) => shelfOf({ id: m.id, role: m.role, female: m.look.female, nature: natureBy(m.id) }).map((n) => `Nk${n}${k}`))
     for (const p of M.pieces.keys()) if (p.startsWith('Nk')) show(p, false)
     for (const n of D.set) show(n, true)
-    D.whose = whose
+    D.whose = now.living.map((m) => m.id)
   }
-  for (let k = 0; k < 2; k++) show(`DormPillowScreen${k}`, now.screens[k] !== false)
+  for (let k = 0; k < 2; k++) show(SCREENS[k], now.screens[k] !== false)
 
   // ---- what's in somebody's hands just now isn't where it stands; the tap run by whoever's washing up
   let kettle = false, can = false, washing = false, reaching = false
@@ -81,12 +86,12 @@ export function drawThings(room: Room, dt: number, away: Readonly<Cuts>, now: Ro
   const paper = to('paper', t.window ? 1 : 0) * SLID.pane, glass = to('sash', t.window === 2 ? 1 : 0) * SLID.pane, closet = to('closet', t.closet ? 1 : 0), drawn = to('curtain', t.curtain ? 1 : 0, 5)
   P('MvShoji0')?.at.setX(paper); P('MvSash0')?.at.setX(glass); P('MvFusumaA')?.at.setZ(closet * SLID.closet)
   // (their bedding rolled up in there but while it's laid: seen with its doors gone (game/staff/dormView), or one of them slid open)
-  for (let k = 0; k < 4; k++) show(`DormSet${k}`, (away.closet || closet > 0.01) && !now.laid[k])
-  for (const n of ['MvCurtainL', 'MvCurtainR']) P(n)?.size.set(GATHERED.w + (1 - GATHERED.w) * drawn, 1, GATHERED.d + (1 - GATHERED.d) * drawn)
+  for (let k = 0; k < 4; k++) show(SETS[k], (away.closet || closet > 0.01) && !now.laid[k])
+  for (const n of CURTAINS) P(n)?.size.set(GATHERED.w + (1 - GATHERED.w) * drawn, 1, GATHERED.d + (1 - GATHERED.d) * drawn)
   const cool = to('fridge', t.door ? 1 : 0, 8)
   P('MvFridgeDoor')?.turn.set(0, cool * SLID.fridge, 0)
   let lids = 0
-  for (let k = 0; k < 3; k++) { const there = cool > 0.01 && k < now.living.length && t.puddings.includes(now.living[k].id); show(`Pd${k}`, there); if (there) lids |= 1 << k }
+  for (let k = 0; k < 3; k++) { const there = cool > 0.01 && k < now.living.length && t.puddings.includes(now.living[k].id); show(PUDDINGS[k], there); if (there) lids |= 1 << k }
   room.writing.show(away, lids)
   // (what's written: looked at a few times a second)
   if (first || pf > D.readAt) {
@@ -104,9 +109,9 @@ export function drawThings(room: Room, dt: number, away: Readonly<Cuts>, now: Ro
 
   // ---- the kitchen: its cups to be washed, the noodles left, the tap; the kettle on the boil shaking its lid
   // (the mugs to be washed in the basin; those that have been upside down on the rack by it)
-  for (let k = 0; k < 3; k++) { show(`Dc${k}`, k < t.cups); show(`Cp${k}`, k < 3 - t.cups) }
-  for (let k = 0; k < SNACKS; k++) show(`Sn${k}`, k < t.snacks)
-  for (let k = 0; k < NOODLES; k++) show(`Nd${k}`, k < t.noodles)
+  for (let k = 0; k < 3; k++) { show(UNWASHED[k], k < t.cups); show(WASHED[k], k < 3 - t.cups) }
+  for (let k = 0; k < SNACKS; k++) show(BAGS[k], k < t.snacks)
+  for (let k = 0; k < NOODLES; k++) show(NOODLE_CUPS[k], k < t.noodles)
   show('DormSinkWater', t.tap || washing); P('MvSinkKnob')?.turn.set(0, to('tap', t.tap || washing ? 1 : 0, 12) * 1.5, 0)
   const boils = t.ring && t.heat >= 1, lid = P('MvKettleLid')
   if (lid) { lid.at.y = boils ? 0.0035 * Math.abs(Math.sin(pf / 27)) : 0; lid.turn.z = boils ? 0.05 * Math.sin(pf / 41) : 0 }
@@ -119,7 +124,7 @@ export function drawThings(room: Room, dt: number, away: Readonly<Cuts>, now: Ro
 
   // ---- the bath: its water as deep as it's run, whatever's been put in it; the tap's fall down to it
   const deep = -TUB_DEEP * (1 - t.tub), fall = P('DormTapWater')
-  for (let k = 0; k < SALTS; k++) { const w = P(k ? `DormTubWater${k}` : 'DormTubWater'); if (w) { w.on = t.tub > 0.02 && k === t.salts; w.at.y = deep } }
+  for (let k = 0; k < SALTS; k++) { const w = P(WATERS[k]); if (w) { w.on = t.tub > 0.02 && k === t.salts; w.at.y = deep } }
   if (fall) { fall.on = t.pour; fall.size.y = 1 - 0.58 * t.tub }
 
   // ---- and the rest: the wet on the mat, what's in the wastebasket, the plant hanging its leaves, the radio's needle, the owner's ledger
@@ -142,7 +147,7 @@ export function drawThings(room: Room, dt: number, away: Readonly<Cuts>, now: Ro
 
   // ---- the small lights: a lantern at each bed's head of those living here, low once they're abed; the owner's desk lamp; the stove; the embers in the long brazier, breathing; the gas under the
   // kettle, the light in the fridge, the radio's dial, the bath's panel, the washing machine's (blinking once it's done)
-  for (let k = 0; k < 3; k++) G.set(`GlowBed${k}`, !a.dark || k >= Math.max(1, now.living.length) ? 0 : now.lain[k] ? 0.14 : up && !a.bed ? 0.8 : 0.14)
+  for (let k = 0; k < 3; k++) G.set(BED_GLOWS[k], !a.dark || k >= Math.max(1, now.living.length) ? 0 : now.lain[k] ? 0.14 : up && !a.bed ? 0.8 : 0.14)
   G.set('GlowDesk', t.desk ? 0.85 : 0)
   G.set('GlowHeater', cold && t.air ? 0.85 : 0)
   G.set('GlowEmber', t.embers * (cold || a.dark ? 1 : 0.7) * (1 + 0.06 * Math.sin(pf / 900)))

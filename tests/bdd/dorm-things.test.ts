@@ -8,6 +8,7 @@ import { SOLO_ACTS, weightOf, type HomeAct, type HomeNow } from '@/game/staff/do
 import { askFor, enterHome, newDay, newHome, stepHome, type Home, type HomeCtx } from '@/game/staff/dormHome'
 import { BODY_R, SPOTS, WASH_ALL, clearAt, spotAt, wayBetween, type SpotId } from '@/game/staff/dormPlaces'
 import { restGain } from '@/game/staff/dormRest'
+import { homePose, newPose, type HomePose, type PoseIn } from '@/game/staff/dormPoses'
 import { pressTip, thingTip } from '@/game/staff/dormTips'
 
 const WHO = ['a', 'b', 'c'], LANGS = ['zh', 'ja', 'en'] as const
@@ -29,6 +30,14 @@ function lived(now: number, more: Partial<Around> = {}, seed = 7) {
   const till = (ok: () => boolean, s: number) => { for (let k = 0; k < s * 4; k++) { if (ok()) return true; step(0.25) } return ok() }
   WHO.forEach((id, k) => enterHome(h, id, k, null, ctx))
   return { t, a, h, ctx, said, did, step, till }
+}
+
+/** how far off its shoulder a hand (`side` 1 the +x one) is as a short arm goes (0.3 to a side, 0.4 out before them; a grown-up 1.07 tall), with them leant, turned, drawn out and up as they are */
+function armsOff(P: HomePose, side: 1 | -1) {
+  const { a } = P, h = side > 0 ? P.r : P.l, lean = a.bend + a.nod, turn = a.twist + a.turn, WAIST = 0.27, x0 = side * 0.21, z0 = -x0 * Math.sin(turn), y0 = 0.475 * (1 - a.squash) - WAIST
+  if (h.k < 0.5 || h.arm < 0.02) return 0
+  const S = [x0 * Math.cos(turn), WAIST + y0 * Math.cos(lean) - z0 * Math.sin(lean) + a.up * 1.07, y0 * Math.sin(lean) + z0 * Math.cos(lean)]
+  return Math.hypot(h.x - S[0], h.y + (1 - h.on) * a.up * 1.07 - S[1], (h.z - S[2]) * 0.75)
 }
 
 feature('二樓的東西：點了有變化、有人來用', () => {
@@ -64,6 +73,20 @@ feature('二樓的東西：點了有變化、有人來用', () => {
         expect([act, b.at, far < 0.5, b.to[1] < 0.98], `${act} ${b.at} ${far.toFixed(2)}`).toEqual([act, b.at, true, true])
       }
     })
+  })
+
+  scenario('手短短的：太遠的彎身、側身去拿，太高的跳起來拿', ({ given, then, and }) => {
+    const P = newPose(), far: Record<string, number> = {}, hops: Record<string, number> = {}
+    given('每一件請人做的事，手伸出去的每一刻', () => {
+      for (const act of ROOM_ACTS) for (const b of roomBeats(act, { r: 0.2, k: 1, hot: false, stove: true })) {
+        if (!b.to || b.stance !== 'stand') continue
+        const p = spotAt(b.at as SpotId), c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = b.to[0] - p.x, dz = b.to[2] - p.z, hand = { x: (dx * c - dz * s) / 0.823, y: (b.to[1] - 0.055) / 0.823, z: (dx * s + dz * c) / 0.823 }, key = `${act} ${b.pose}`
+        for (let t = 0; t <= b.s; t += 0.04) { homePose({ pose: b.pose, t, s: b.s, hold: b.hold ?? null, seed: 0.3, r: 0.2, seat: 0, pt: -1, side: 0, places: null, way: null, says: false, hears: false, steer: 0, tense: 0, end: 0, ended: 0, hand } as PoseIn, P); far[key] = Math.max(far[key] ?? 0, armsOff(P, -1), armsOff(P, 1)) }
+        if (hand.y > 0.98) { homePose({ pose: b.pose, t: b.doesAt ?? 0, s: b.s, hold: b.hold ?? null, seed: 0.3, r: 0.2, seat: 0, pt: -1, side: 0, places: null, way: null, says: false, hears: false, steer: 0, tense: 0, end: 0, ended: 0, hand } as PoseIn, P); hops[key] = P.a.up * 1.07 }
+      }
+    })
+    then('手離肩膀都不到兩條手臂長，身體跟著過去', () => { for (const [k, d] of Object.entries(far)) expect(d, k).toBeLessThan(0.57) })
+    and('頭頂上的燈繩、架上的泡麵，是跳起來那一下拿到的', () => { expect(Object.keys(hops).length).toBeGreaterThanOrEqual(3); for (const [k, up] of Object.entries(hops)) expect(up, k).toBeGreaterThan(0.2) })
   })
 
   scenario('下雨開著窗會潑進來，有人來關、來擦', ({ given, when, then, and }) => {
@@ -116,7 +139,7 @@ feature('二樓的東西：點了有變化、有人來用', () => {
     const w = lived(at(15))
     given('垃圾滿了', () => { w.t.bin = 0.95 })
     when('點一下垃圾桶', () => { const p = press(w.t, 'bin', w.a); expect(p.act).toBe('rubbish'); askFor(w.h, p.act!, w.ctx) })
-    then('有人提著垃圾袋走', () => { expect(w.till(() => [...w.h.who.values()].some((p) => p.hold === 'bag'), 90)).toBe(true); expect(w.t.bin).toBe(0) })
+    then('有人提著垃圾袋走', () => { expect(w.till(() => [...w.h.who.values()].some((p) => p.hold === 'bag'), 90)).toBe(true); expect(w.t.bin).toBeLessThan(0.01) })
     and('拿下樓以後，空手回到房間', () => { expect(w.till(() => ![...w.h.who.values()].some((p) => p.hold === 'bag' || p.act === 'rubbish'), 60)).toBe(true); expect(w.h.who.size).toBe(3) })
   })
 

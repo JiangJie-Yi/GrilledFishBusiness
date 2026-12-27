@@ -77,8 +77,8 @@ export type Home = { who: Map<string, HomePerson>; rnd: () => number; t: number
   /** which of heartScenes' has been seen today, and between whom */
   seen: Set<string>
   /** (item 2031) what the player's asked for that nobody's been free to do yet: what, by whom if it's to be a certain one of them, since when (`t`'s) ; how long something about the room's been waiting to be
-   * seen to with nobody at it (s) */
-  wants: { act: SoloAct; who?: string; at: number }[]; wait: number
+   * seen to with nobody at it (s), and since that was last looked into */
+  wants: { act: SoloAct; who?: string; at: number }[]; wait: number; tend: number
   /** the clock's minute of the day, as last told */
   minute: number }
 /** the owner's id in the room */
@@ -112,7 +112,7 @@ export function mulberry(seed: number) {
 const BASKET_FULL: Readonly<Wash> = { clothes: CLOTHES, towels: TOWELS, piled: 0, hung: 0, drum: 0 }
 /** (item 2031) all of it in the machine yet, of a morning */
 const DRUM_FULL: Readonly<Wash> = { clothes: 0, towels: 0, piled: 0, hung: 0, drum: WASH_ALL }
-export const newHome = (seed = 1): Home => ({ who: new Map(), rnd: mulberry(seed), t: 0, day: -1, done: {}, wash: { ...BASKET_FULL }, line: { out: 0, done: true, plan: null }, guests: [], kept: new Set(), picked: null, shared: [], seen: new Set(), wants: [], wait: 0, minute: 0 })
+export const newHome = (seed = 1): Home => ({ who: new Map(), rnd: mulberry(seed), t: 0, day: -1, done: {}, wash: { ...BASKET_FULL }, line: { out: 0, done: true, plan: null }, guests: [], kept: new Set(), picked: null, shared: [], seen: new Set(), wants: [], wait: 0, tend: 0, minute: 0 })
 /** another day up there: a new basket of washing, the housework to be done again (for when nobody's there to see it change). `minute`: the room first looked at
  * part of the way through one, what's likely done of it by then. (Item 2015) `plan`: the hours for the washing out on the balcony (dormWash's washDay; null: it dries indoors), `stays`: somebody's up here
  * for the day */
@@ -230,7 +230,11 @@ function freest(h: Home, act: SoloAct, who?: string, rush = false): HomePerson |
 }
 /** how long a thing to be seen to waits for the next of them who's done with what they're at (goOn), before whoever can leave theirs is asked away from it (s); what the player's asked for, till it's let go */
 const WAITS = 14, WANTED = 75
-function tendRoom(h: Home, dt: number, ctx: HomeCtx) {
+function tendRoom(h: Home, step: number, ctx: HomeCtx) {
+  // (looked over a few times a second)
+  if ((h.tend += step) < 0.2) return
+  const dt = h.tend
+  h.tend = 0
   if (h.wants.length) h.wants = h.wants.filter((x) => h.t - x.at < WANTED)
   const d = dueNow(h, ctx)
   if (!d || !able(d.act as SoloAct, ctx)) { h.wait = 0; return }
