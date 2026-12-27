@@ -100,7 +100,7 @@ feature('叫貨：送貨員一趟一趟搬', () => {
 
   scenario('每一疊在車上、在倉庫地上都有自己的位置，不疊在一起', ({ then, and }) => {
     const wide = 0.32, deep = 0.22
-    const apart = (a: readonly [number, number], b: readonly [number, number]) => Math.abs(a[0] - b[0]) >= wide - 0.01 || Math.abs(a[1] - b[1]) >= deep - 0.001
+    const apart = (a: readonly [number, number], b: readonly [number, number]) => Math.abs(a[0] - b[0]) > wide || Math.abs(a[1] - b[1]) > deep
     then('車上兩排兩列，都在車廂裡', () => {
       for (let i = 0; i < LOTS_MOST; i++) {
         const [x, z] = truckPlace(i)
@@ -109,9 +109,14 @@ feature('叫貨：送貨員一趟一趟搬', () => {
         for (let k = 0; k < i; k++) expect(apart(truckPlace(i), truckPlace(k))).toBe(true)
       }
     })
-    and('倉庫裡靠後門那面牆，先放裡面的再放外面的', () => {
+    and('倉庫裡靠後門那面牆，先放裡面的再放外面的，左右兩疊先放遠的那一邊', () => {
       for (let i = 0; i < LOTS_MOST; i++) for (let k = 0; k < i; k++) expect(apart(floorPlace(i), floorPlace(k))).toBe(true)
       expect(Math.max(floorPlace(0)[1], floorPlace(1)[1])).toBeLessThan(Math.min(floorPlace(2)[1], floorPlace(3)[1]))
+      // (he comes in at the wall's lower end, the water rack's side: the cartons' side first, so he never reaches past one already down)
+      for (const i of [0, 2]) expect(floorPlace(i)[0]).toBeGreaterThan(floorPlace(i + 1)[0])
+    })
+    and('最靠近的兩邊離水架與紙箱都有空隙（牆邊的空地 0.75 寬）', () => {
+      for (let i = 0; i < LOTS_MOST; i++) expect(Math.abs(floorPlace(i)[0]) + wide / 2).toBeLessThan(0.375 - 0.03)
     })
   })
 })

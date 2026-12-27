@@ -73,12 +73,12 @@ export function lotsOf(boxes: readonly Box[]): number[][] {
   return lots
 }
 /** the most lots a van ever has, and so how many places there are for them: in the truck, two abreast, those by its doors first; by the back door the same, the
- * far ones first (he never has to step over one) */
+ * far ones first (he never has to step over one), and of two abreast the one by the cartons (he comes in at the other side) */
 export const LOTS_MOST = 4
 /** a lot's place in the truck: across it (its left +) and along it from its rear axle */
 export const truckPlace = (lot: number): [across: number, along: number] => [lot % 2 ? -0.165 : 0.165, lot < 2 ? -0.27 : -0.035]
 /** a lot's place on the stock room's floor: along the wall from the back door's middle, and in from the back wall's face */
-export const floorPlace = (lot: number): [along: number, off: number] => [lot % 2 ? 0.158 : -0.158, lot < 2 ? 0.115 : 0.335]
+export const floorPlace = (lot: number): [along: number, off: number] => [lot % 2 ? -0.17 : 0.17, lot < 2 ? 0.115 : 0.345]
 
 /** about how long he still has at it (s), for whoever's waiting: a lot's there and back, and his seeing to the doors at the end */
 export const LOT_S = 16

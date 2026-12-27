@@ -22,7 +22,7 @@ import { NO_RAY } from '@/scene/interact/pickable'
 import { tick } from '@/scene/kit/speed'
 import { StaffFigure, type Courier } from '@/scene/people/StaffFigure'
 import { holdPacer } from '@/scene/render/FramePacer'
-import { AISLE, aisleCornerOf, askPantry, CARRIED, doorOf, doorOutOf, FIGURES, genkanY, handOver, KITCHEN_ROUTE, setDrinkPanel, STORE_PASS, STORE_STATE, storeOf, type Counter } from '@/shops/grill/bar'
+import { AISLE, aisleCornerOf, askPantry, CARRIED, doorOf, doorOutOf, FIGURES, genkanY, handOver, setDrinkPanel, STORE_PASS, STORE_STATE, storeOf, type Counter } from '@/shops/grill/bar'
 import { backingBeep, boxDown, engineRunning, vanDoor, vanHorn } from '@/shops/grill/sounds/vanSound'
 import { turnToward } from '@/shops/grill/staff/commuteWalk'
 import { floorAt } from '@/shops/grill/staff/goBy'
@@ -60,8 +60,13 @@ const hinge = (a: number) => (a < 2.3 ? 0 : a < Math.PI ? 0.034 * smooth((a - 2.
 const ARM = { out: 0.296, up: 0.17, tall: 0.1, over: 0.035 } as const
 /** the longest he waits (s): at the front door for those coming the other way, before the stock room for its lane; and the truck, for whoever's before it */
 const WAITS = { door: 6, lane: 9, road: 14 } as const
-/** the place on the aisle a step in from the genkan (the floor's z): where he waits going out, and has it signed for */
-const CUT_Z = 2.12
+/** the place on the aisle just past the kitchen's gate by the till (the floor's z): where he waits going out, and has it signed for, out of the servers' way and the customers' */
+const CUT_Z = 1.62
+/** how far in from the customers' line along the wall his is (the floor's units): down the middle, between those on the stools and what stands by the wall (the benches; the lucky
+ * cats' stand, which comes a little over that line); and through the front door, down the middle of its opening, not by the shoe cabinet (his boxes as wide as he is) */
+const ASIDE = { aisle: 0.3, door: 0.075 } as const
+/** the last of his way with a stack, faced square to the wall it goes down by (the floor's units); how far short of the places by the cartons he stands, and reaches */
+const SQUARE = 0.45, REACH_OVER = 0.135
 const HIS_LOOK = { female: false, age: 'young' } as const
 
 type Phase = 'in' | 'gear' | 'back' | 'stood' | 'out' | 'round' | 'open' | 'take' | 'carry' | 'set' | 'empty' | 'sign' | 'note' | 'home' | 'shut' | 'cab' | 'board' | 'start' | 'off' | 'put'
@@ -78,8 +83,8 @@ type Visit = {
   said: boolean
 }
 /** his way in from beside the truck's tail (the floor's frame), and the places along it by their numbers: before the shop short of the door's way, on the steps, in the doorway, on the aisle, before
- * the stock room and in its doorway; the back wall's face there, and where each lot goes down */
-type Way = { pts: THREE.Vector3[]; front: number; far: number; door: number; cut: number; lane: number; mid: number; back: number; spots: THREE.Vector3[] }
+ * the stock room; the stock room's doorway; the back wall's face there, where each lot goes down, and where he stands to put it there */
+type Way = { pts: THREE.Vector3[]; front: number; far: number; door: number; cut: number; lane: number; gate: THREE.Vector3; back: number; spots: THREE.Vector3[]; stands: THREE.Vector3[] }
 
 const AT = new THREE.Vector3(), W = new THREE.Vector3(), P = new THREE.Vector3(), OUT = new THREE.Vector3(), BY = new THREE.Vector3(), INV = new THREE.Matrix4()
 const ON: [number, number, number, number] = [0, 0, 0, 0]
@@ -136,24 +141,21 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     const c1 = counters[1], store = storeOf(counters), backAt = backDoorAlong(counters)
     if (!c1 || !store || backAt === null) return null
     const F = (p: THREE.Vector3) => { const [x, y] = barToFloor(c0, p); return new THREE.Vector3(x, 0, y) }
+    const at = (x: number, y: number) => new THREE.Vector3(x, 0, y)
     const X = road.stop, out = doorOutOf(counters).map(F), from = store.at(store.mid - 0.25, 0)
-    const homeAisle = c1.at.clone().addScaledVector(c1.along, from.sub(c1.at).dot(c1.along) / c1.along.lengthSq()).addScaledVector(c1.lay, -AISLE)
-    const narrow = KITCHEN_ROUTE.narrow ?? ((p: THREE.Vector3[]) => p)
-    const inside = narrow([doorOf(counters), aisleCornerOf(counters, c1), homeAisle]).map(F)
-    let cut = -1
-    for (let i = 1; i < inside.length && cut < 0; i++) {
-      const a = inside[i - 1], b = inside[i]
-      if (a.z > CUT_Z && b.z <= CUT_Z) { inside.splice(i, 0, a.clone().lerp(b, (a.z - CUT_Z) / (a.z - b.z))); cut = i }
-    }
-    const yard = [new THREE.Vector3(X - 0.78, 0, z - 0.6), new THREE.Vector3(X - 0.22, 0, z - 0.75), new THREE.Vector3(road.cross[0] - 0.36, 0, z - 0.8), new THREE.Vector3(out[1].x - 0.12, 0, out[1].z + 0.2)]
-    // (in through its doorway and round along its wall, what he's holding kept clear of the water rack's bottles before him, and of the cartons past where it goes down)
-    const pts = [...yard, out[1], out[0], ...inside, F(store.at(store.mid, -0.42)), F(store.at(store.mid, 0.1)), F(store.at(store.mid + 0.15, 0.32))]
-    const door = yard.length + 2, lane = door + inside.length
+    for (const p of out) p.x -= ASIDE.door
+    const corner = F(aisleCornerOf(counters, c1)), x = corner.x - ASIDE.aisle
+    const homeAisle = F(c1.at.clone().addScaledVector(c1.along, from.sub(c1.at).dot(c1.along) / c1.along.lengthSq()).addScaledVector(c1.lay, -AISLE))
+    const inside = [F(doorOf(counters)), at(x, CUT_Z), at(x, corner.z + 0.62), at(x - 0.5, corner.z), homeAisle]
+    const yard = [at(X - 0.78, z - 0.6), at(X - 0.22, z - 0.75), at(road.cross[0] - 0.36, z - 0.8), at(out[1].x - 0.12, out[1].z + 0.2)]
+    // (in through its doorway and round to its back wall, clear of the low shelf behind the fridges, and what he's holding of the water rack's bottles)
+    const pts = [...yard, out[1], out[0], ...inside, F(store.at(store.mid, -0.42)), F(store.at(store.mid + 0.14, 0.16)), F(store.at(store.mid + 0.28, 0.4))]
+    const door = yard.length + 2
     const back = F(store.at(backAt, store.deep)), along = F(store.at(backAt + 1, store.deep)).sub(back)
-    return {
-      pts, front: 2, far: yard.length, door, cut: cut < 0 ? door + 1 : door + cut, lane, mid: lane + 1, back: back.z,
-      spots: Array.from({ length: LOTS_MOST }, (_, lot) => { const [a, off] = floorPlace(lot), p = back.clone().addScaledVector(along, a); p.z += off; return p }),
-    }
+    const spots = Array.from({ length: LOTS_MOST }, (_, lot) => { const [a, off] = floorPlace(lot), p = back.clone().addScaledVector(along, a); p.z += off; return p })
+    // (those by the cartons put down a little over from before him: the rest of him with room to turn)
+    const stands = spots.map((p, lot) => at(p.x - (floorPlace(lot)[0] > 0 ? REACH_OVER : 0), p.z + ARM.out))
+    return { pts, front: 2, far: yard.length, door, cut: door + 1, lane: door + inside.length, gate: F(store.at(store.mid + 0.08, 0)), back: back.z, spots, stands }
   }
 
   /** a van sets off for the shop with what's ordered; null before the ground's laid */
@@ -232,11 +234,8 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     const s = STOCKER_FIG.o, inYard = !!s?.visible && !!way.current && barToFloor(c0, s.position)[1] < way.current.back + 0.05
     return (performance.now() - STORE_PASS.at > 400 || STORE_PASS.clear) && !ownerInLane() && !LANE_TAKEN.staff && !BACK_LEAF.busy && !inYard
   }
-  const inward = (v: Visit, w: Way, lot: number): Walk => {
-    const { x, z } = w.spots[lot]
-    return newWalk([newBy(v, truckPlace(lot)[0], REAR.stand), ...w.pts.map((p) => p.clone()), new THREE.Vector3(x - 0.1, 0, w.back + 0.79), new THREE.Vector3(x, 0, z + ARM.out)], HIS.loaded,
-      [holdAt(w.front + 1, WAITS.door, (t) => DOOR_ASK.waits(false, t)), holdAt(w.lane + 1, WAITS.lane, () => !laneFree())], [w.far + 1, w.door + 1])
-  }
+  const inward = (v: Visit, w: Way, lot: number): Walk => newWalk([newBy(v, truckPlace(lot)[0], REAR.stand), ...w.pts.map((p) => p.clone()), w.stands[lot].clone()], HIS.loaded,
+    [holdAt(w.front + 1, WAITS.door, (t) => DOOR_ASK.waits(false, t)), holdAt(w.lane + 1, WAITS.lane, () => !laneFree())], [w.far + 1, w.door + 1])
   /** and back out by it to behind the truck, from its place `since` on */
   const outward = (v: Visit, w: Way, top: number, across: number, since = w.pts.length - 1): Walk => {
     const rest = w.pts.slice(0, since + 1).reverse().map((p) => p.clone()), at = (i: number) => rest.length - i
@@ -266,8 +265,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
       if (left < 2.6 && left > -0.02) { VAN_NOW.wantsAt = now; STORE_PASS.until = now + 600 }
     }
     if (v.at.z < w.pts[w.lane].z - 0.03) inLane(now)
-    const mid = w.pts[w.mid]
-    if (Math.hypot(v.at.x - mid.x, v.at.z - mid.z) < 0.3) { STORE_STATE.owner = now; STORE_STATE.ownerDir = carrying ? 1 : -1 }
+    if (Math.hypot(v.at.x - w.gate.x, v.at.z - w.gate.z) < 0.3) { STORE_STATE.owner = now; STORE_STATE.ownerDir = carrying ? 1 : -1 }
   }
 
   // ---- what they're at: `dt` seconds of it
@@ -279,9 +277,9 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
       if (d.v < 0.06) v.held += dt
       return v.held > WAITS.road ? Infinity : Math.max(d.x, shortOf(ROAD_FOLK.near))
     }
-    /** a step of his way; true at its end */
-    const walk = () => {
-      const q = v.walk!, face = walkOn(q, id, dt, fl, room, OUT)
+    /** a step of his way (the last `square` of it faced to the back wall); true at its end */
+    const walk = (square = 0) => {
+      const q = v.walk!, on = walkOn(q, id, dt, fl, room, OUT), face = q.len - q.d < square ? Math.PI : on
       v.at.set(OUT.x, 0, OUT.z)
       if (face !== null) v.yaw = turnToward(v.yaw, face, dt)
       atDoors(v, q, w, now)
@@ -336,11 +334,10 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
         if (v.t > grab + TAKES.pull + more + TAKES.low) next(v, 'carry', inward(v, w, v.lot))
         break
       }
-      case 'carry': if (walk()) next(v, 'set'); break
+      case 'carry': if (walk(SQUARE)) next(v, 'set'); break
       case 'set': {
         const lot = v.lots[v.lot], spot = w.spots[v.lot], last = v.lot === v.lots.length - 1
-        P.copy(spot); P.z += ARM.out
-        stand(P, Math.PI)
+        stand(w.stands[v.lot], Math.PI)
         inLane(now)
         if (once(v, 'down', TAKES.set)) {
           lot.at = 'floor'
