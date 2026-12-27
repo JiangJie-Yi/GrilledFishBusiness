@@ -227,11 +227,11 @@ function lyingManga(q: PoseIn, front: boolean) {
   if (front) {
     // (propped up: a cheek in the hand to the room's open front, their face turned that way, the comic down on the mat before them, held open with the other hand. Held up in both, their
     // arms were two long planks out past their head)
-    const [py, pz] = ahead(0.04, 1.12), [hy, hz] = ahead(0.065, 1.1)
+    const [py, pz] = ahead(0.04, 1.06), [hy, hz] = ahead(0.065, 1.04)
     put(O.p, 0.13, py, pz, BELLY.tip - 1.3, 0, PI)
-    at(O.l, -0.01, hy, hz, -1.5, 0.85)
+    at(O.l, -0.01, hy, hz, -1.5, 0.9)
     O.a.hn = BELLY.head; O.a.ht = 0.48
-    at(O.r, 0.272, 0.64, 0.095, 0.5, 0.7)
+    at(O.r, 0.262, 0.66, 0.06, 0.5, 0.7)
   } else {
     // (over their chest, tipped to their eyes, their chin drawn in to it: held out over the face, the sleeves were drawn out as long as the body)
     put(O.p, 0, 0.635 + 0.006 * sin(w), 0.485, -0.66, 0, PI)

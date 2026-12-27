@@ -73,10 +73,9 @@ function matchNow(h: Home, now: number): Match | null {
   return null
 }
 
-const WHO = { nature: undefined as ReturnType<typeof natureBy>, worn: false }
 export const HOME_CTX: HomeCtx = {
   minute: 0, tvOff: false, table: true, asleep: false,
-  of: (id) => { WHO.nature = id === OWNER_AT_HOME ? 'sunny' : natureBy(id); WHO.worn = STAFF_TIRED.has(id); return WHO },
+  of: (id) => ({ nature: id === OWNER_AT_HOME ? 'sunny' : natureBy(id), worn: STAFF_TIRED.has(id) }),
   bond: (a, b) => (a === OWNER_AT_HOME ? CREW_BONDS.get(b) ?? 50 : b === OWNER_AT_HOME ? CREW_BONDS.get(a) ?? 50 : pairNow(TIES_NOW.pairs, a, b, natureBy(a), natureBy(b))),
 }
 /** whether a word of theirs is being said over their head just now */

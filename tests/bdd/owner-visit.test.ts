@@ -1,7 +1,7 @@
 // (item 1960, the owner's 「有時會跟老闆或是其他員工一起打遊戲」) the owner up to see those living upstairs now and then
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { VISIT_S, VISIT_TIMES, visitAt, visitDue, visitKey, visitLen, visitSeat } from '@/game/staff/ownerVisit'
+import { VISIT_S, VISIT_SEEN, VISIT_TIMES, visitAt, visitDue, visitKey, visitLen, visitSeat, visitSeen } from '@/game/staff/ownerVisit'
 import { OWNER_AT_HOME, enterHome, newHome, stepHome, callAway, type HomeCtx } from '@/game/staff/dormHome'
 import type { HomeAct } from '@/game/staff/dormActs'
 import { homeWords } from '@/game/staff/homeWords'
@@ -27,6 +27,25 @@ feature('老闆有時會上二樓，跟住在那裡的人一起坐坐', () => {
     s.then('時間到以前不去，到了就去', () => { expect(visitDue(day, noon - 1, '')).toBe(null); expect(visitDue(day, noon + 1, '')).toBe(visitKey(day, 'noon')) })
     s.and('去過了就不再去，晚上那次照樣去', () => { expect(visitDue(day, noon + 5, visitKey(day, 'noon'))).toBe(null); expect(visitDue(day, night + 1, visitKey(day, 'noon'))).toBe(visitKey(day, 'night')) })
     s.and('忙到兩點多才有空，那次就算了', () => expect(visitDue(day, VISIT_TIMES.noon.until - VISIT_S.least + 1, '')).toBe(null))
+  })
+  scenario('玩家正在看二樓的時候，老闆有空就也上來，不用剛好碰到他自己想去的時間', (s) => {
+    const T = 13 * 60, long = VISIT_SEEN.after + 1
+    s.given('玩家切到二樓看著他們', () => expect(visitSeen(3, T, 0, -1e9)).toBe(null))
+    s.when('看了幾秒', () => expect(VISIT_SEEN.after).toBeLessThan(10))
+    s.then('十天有七天以上他會上來', () => expect(DAYS.filter((d) => visitSeen(d, T, long, -1e9)).length / DAYS.length).toBeGreaterThan(0.7))
+    s.and('起床後、備料前，或公休的晚上才會；上班時間、睡覺時間不會', () => {
+      for (const m of [5 * 60, 11 * 60, 14 * 60 + 30, 16 * 60, 17 * 60, 23 * 60]) expect(DAYS.some((d) => visitSeen(d, m, long, -1e9)), String(m)).toBe(false)
+      for (const m of [11 * 60 + 40, 14 * 60, 18 * 60 + 20, 21 * 60]) expect(DAYS.some((d) => visitSeen(d, m, long, -1e9)), String(m)).toBe(true)
+    })
+    s.and('才剛下樓不會馬上又上來', () => { for (const d of DAYS) expect(visitSeen(d, T, long, d * 1440 + T - 20)).toBe(null) })
+    s.but('他自己那次就算去過了，也會在備料前回到樓下', () => {
+      for (const d of DAYS) for (let m = 11 * 60 + 30; m < 15 * 60; m += 7) {
+        const key = visitSeen(d, m, long, -1e9)
+        if (!key) continue
+        expect(visitDue(d, Math.max(m, visitAt(d, 'noon') ?? m) + 1, key)).toBe(null)
+        expect(m + visitLen(d, m, key)).toBeLessThanOrEqual(15 * 60)
+      }
+    })
   })
   scenario('他上來就跟大家一起：聊天、看電視、吃東西、打電動、喝茶，不做家事也不躺下來', (s) => {
     const h = newHome(7), did = new Map<HomeAct, number>(), said = new Set<string>()

@@ -1555,8 +1555,9 @@ SAFE_TRIP.back ??= 0
 /** (item 1960) the owner up in the room with those living in for a while (game/staff/ownerVisit): `on` from his foot on the stair till he's down it again (staff/Boss: not drawn
  * downstairs meanwhile; rooms/dorm/OwnerVisit draws him up there), `t` how long since (s, the game's), `len` how long he means to stay; `leave`, his time's up or he's wanted, for
  * `left` s now; `gone`, down out of sight on its steps again (the room's, while it's looked at: `seen`); `done` the last of the day's visits he made; `asked`, the player's asked him
- * up there; `at`, when he set off (performance.now()) */
-export const HOME_VISIT = keep(import.meta.hot, 'HOME_VISIT', { on: false, t: 0, len: 0, leave: false, left: 0, gone: false, seen: -1e9, done: '', asked: -1e9, at: -1e9, can: false, game: false })
+ * up there; `at`, when he set off (performance.now()), `last` the same by the clock (its minutes from day 0); the player looking in on them up there: `since` when, `eyes` last
+ * (performance.now()) */
+export const HOME_VISIT = keep(import.meta.hot, 'HOME_VISIT', { on: false, t: 0, len: 0, leave: false, left: 0, gone: false, seen: -1e9, done: '', asked: -1e9, at: -1e9, can: false, game: false, last: -1e9, eyes: -1e9, since: -1e9 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __homeVisit: HOME_VISIT })
 /** (item 1741) whether each of those living in could see the owner at the safe this frame, as the room upstairs draws them (rooms/DormRoom's
  * Resident, while it's drawn: `at`, performance.now()); rooms/safeWatch reckons it from the clock and the shop besides, the room or not */

@@ -33,7 +33,7 @@ import { isFigureHit } from '@/scene/people/FigureHit'
 import { TV_LIST } from '@/data/tvChannels'
 import { showOn } from '@/game/world/doorTv'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
-import { BATH_NIGHT, BOSS_BATH, DORM_FUTONS, DORM_LIFE, GRILL_OFFSET, NIGHT_WITH, SAFE_EYES, SAFE_TRIP, SHOP_PURSE, TILL_CASH, TOSS_DEV, UP_WITH, nameOver } from '@/shops/grill/bar'
+import { BATH_NIGHT, BOSS_BATH, DORM_FUTONS, DORM_LIFE, GRILL_OFFSET, HOME_VISIT, NIGHT_WITH, SAFE_EYES, SAFE_TRIP, SHOP_PURSE, TILL_CASH, TOSS_DEV, UP_WITH, nameOver } from '@/shops/grill/bar'
 import { SAFE_DROP, crouchOf, dialOf, doorOf, reachOf, safeBeat, type SafeNow } from '@/game/staff/safeTrip'
 import { safeHolds } from '@/game/money/safeBox'
 import { AWAKE_BREATH, AWAKE_SAY, BankBag, BossModel, HAND_HANG_L, HAND_HANG_R, HAND_LIE, bossSpecs, counterRoll, inNightwear, langNow, nodHead, setBossYukata } from '@/shops/grill/staff/Boss'
@@ -512,7 +512,10 @@ const HomeDriver = memo(function HomeDriver({ living, open, offs }: { living: re
   useLayoutEffect(() => { AT_HOME.table = !DORM_FUTONS.on; AT_HOME.asleep = false }, [])
   const ids = useMemo(() => new Set<string>([OWNER_AT_HOME, ...living.map((m) => m.id)]), [living])
   useFrame((_, dt) => {
-    const nowS = smoothMinutes(), ck = getClock()
+    const nowS = smoothMinutes(), ck = getClock(), now = performance.now(), V = HOME_VISIT
+    // (how long the player's been looking in on them: the owner's up to them too, by and by (game/staff/ownerVisit))
+    if (now - V.eyes > 1200) V.since = now
+    V.eyes = now
     // (somebody who doesn't live in any more: whoever they were at something with left to something else, not waiting for them)
     for (const id of AT_HOME.h.who.keys()) if (!ids.has(id)) { leaveHome(AT_HOME.h, id); DORM_SAT.delete(id) }
     for (let k = 0; k < living.length; k++) {
