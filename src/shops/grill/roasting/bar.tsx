@@ -3,7 +3,8 @@ import { StaticBatch } from '@/scene/render/StaticBatch'
 import { EditBlock } from '@/shops/grill/editor/Movable'
 import { BAR_GATES, GRILL_COUNTERS, ROAST_OFFSET, GRILL_SCALE } from '@/shops/grill/bar'
 import { BarGate } from './barGate'
-import { BarTop, LIP_TRIM, lipCorner, BarLip } from './barTop'
+import { BarTop, BarLip } from './barTop'
+import { lipCorner } from './lipPlan'
 import { BarCounter } from './barCounter'
 import { BarTableware, BarDrawers, BarChopsticks } from './barTableware'
 
@@ -23,9 +24,7 @@ function BarImpl() {
           behind (the owner's, 2026-11-15: the bar top beside a pair of chopsticks chose the charcoal sack)) */}
       <EditBlock>
         <StaticBatch plain>
-          {GRILL_COUNTERS.map((c, i) => <BarCounter key={i} c={c} first={GRILL_COUNTERS.slice(0, i).reduce((s, x) => s + x.seats, 0)}
-            trim={i === 0 && GRILL_COUNTERS.length > 1 ? LIP_TRIM : 0} butt={i > 0}
-            gate={BAR_GATES[i]} noTop={GRILL_COUNTERS.length > 1} noLip={!!lipCorner()} />)}
+          {GRILL_COUNTERS.map((c, i) => <BarCounter key={i} c={c} butt={i > 0} gate={BAR_GATES[i]} noTop={GRILL_COUNTERS.length > 1} />)}
           {GRILL_COUNTERS.length > 1 && <BarTop />}
           {lipCorner() && <BarLip />}
         </StaticBatch>

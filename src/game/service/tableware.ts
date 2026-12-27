@@ -2,13 +2,14 @@
  * What's kept in the two dish cabinets under the plate racks besides the plates (the owner's, 2026-11-11: the bowls in the cupboard, the
  * chopsticks and the spoons in the drawers, counted, in sensible proportion): each cabinet holds half. One guest's setting takes a rice
  * bowl, a soup bowl and its renge, and a pair of chopsticks; there are three settings' bowls and spoons for every seat (one in use, one in
- * the wash, one spare: two pots of miso soup's worth), and the chopsticks two and a half times that (they go out with the takeaways too).
+ * the wash, one spare: two pots of miso soup's worth), and the chopsticks two and a half times that and over (they go out with the takeaways too).
+ * (Item 1965: ten seats, thirty of each; they were twenty-four for eight, a stack of four grown to five.)
  */
 import { SOUP_BOWLS } from '@/game/kitchen/soup'
 import { SKEWER_POOL } from '@/game/kitchen/skewers'
 import { PLATES_ALL } from './plates'
 
-export const TABLEWARE = { riceBowls: 24, soupBowls: 24, spoons: 24, chopsticks: 60 }
+export const TABLEWARE = { riceBowls: 30, soupBowls: 30, spoons: 30, chopsticks: 80 }
 /**
  * The servers' trays (お盆, item 311, the owner's: 「有個餐盤概念會比較好，服務員可以用餐盤承食物，它也算在餐具內」): four, lacquered. Each server
  * on shift carries one (the food and the bowls out on it, the dirty plates back), the rest stand at the pass; two servers at the most

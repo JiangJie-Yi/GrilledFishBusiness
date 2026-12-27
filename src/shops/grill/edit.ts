@@ -676,6 +676,11 @@ const RELAIDS: [string, string[]][] = [
   ['jgs-edit-relaid-1922', ['wallfan']],
   // (item 1952, the owner's 「旁邊除了有米袋也有米桶」: the sacks laid out afresh round the rice bin: what was kept for the old ones dropped once)
   ['jgs-edit-relaid-1952', ['ricesacks', 'ricebin']],
+  // (item 1965, the owner's 「座位看有沒有辦法騰出10個位置，座位要平均」: ten places where there were eight, each and the lamps between them somewhere else along the bar, the
+  // side counter's numbered from 5 (from 4): what was kept for the pieces at the old places dropped once)
+  ['jgs-edit-relaid-1965', ['stool', 'chopsticks', 'chopstickpair', 'soydish'].flatMap((k) => Array.from({ length: 10 }, (_, n) => `${k}${n}`))
+    .concat(['condiments', 'tablebasket'].flatMap((k) => [0, 4, 5].flatMap((s) => [0, 1, 2, 3].map((j) => `${k}${s}-${j}`))),
+      ['barlamp', 'sidelamp'].flatMap((k) => [0, 1, 2, 3].map((j) => `${k}${j}`)))],
 ]
 const relaidDue = RELAIDS.filter(([k]) => { try { return !localStorage.getItem(k) } catch { return false } })
 const relaid = !relaidDue.length
@@ -771,7 +776,7 @@ export const BASES: Record<string, V3> = {
   // bar's, the corner place's set went off the bar's end, its place 0.19 from it)
   // (and every place's set moved where the owner put one (item 282, the owner's, 2026-11-17: 「每組筷子跟筷架幫我移到這位置」, X -0.325, Z 0.325
   // from the long bar's 0.3125): across its place's middle, at the back of the bar's top before the cook's ledge, both bars alike)
-  ...Object.fromEntries(Array.from({ length: 8 }, (_, n) => [[`chopsticks${n}`, [-0.0125, 0, 0.325]], [`chopstickpair${n}`, [-0.0125, 0, 0.325]]]).flat()) as Record<string, V3>,
+  ...Object.fromEntries(GRILL_SEATS.map((_, n) => [[`chopsticks${n}`, [-0.0125, 0, 0.325]], [`chopstickpair${n}`, [-0.0125, 0, 0.325]]]).flat()) as Record<string, V3>,
   // (the helmet's stand and the helmet on it moved along the wall from beside the staff's door to under the round window's left half, just
   // left of the lucky cats' red stand, 4 cm clear of it (item 92, the owner's, 2026-11-14, its arrow's end): 2.83 m along the wall, measured;
   // both their parents count two to one)

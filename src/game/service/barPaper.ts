@@ -5,7 +5,7 @@
 // from the bar's edge by itself. Now: up to the bar's edge first; the paper picked up by the right hand (the cloth in it), lifted and
 // folded small, put on those collected in the left hand; the bar wiped with the cloth under the right hand; in the getting ready, a new one
 // taken off those in the left hand, carried over its place opening out, and laid down flat. The cloth in the right hand the whole round,
-// those papers in the left. Pure timing; GuestBar3D puts the hands, the cloth and the papers, barTableware's ShikiPapers draws the paper.
+// those papers in the left. Pure timing; GuestBar3D puts the hands, the cloth and the papers, roasting/placemats' ShikiPapers draws the paper.
 // (Item 1237, the owner's 「外場在整理的時候是店一結束外場會把桌檯上的餐桌紙都收光，等到要開業時才會擦過一遍再全部鋪上。」: each place's paper
 // was taken up and the bar wiped under it as the shop shut, and in the getting ready each place in turn wiped and a new one laid on it at
 // once, one place after another as if swapping papers. Now as the shop shuts the papers are only taken up, every one; in the getting ready
@@ -24,8 +24,9 @@ export const PAPER_BEAT = {
   /** the bar wiped down with the cloth from side to side (barWipe's strokeAt) at a place whose paper was still down; the bare ones are wiped
    * going along the bar (barWipe's PASS) */
   wipe: 1.6,
-  /** a new one taken off those in the left hand; carried over its place, opening out; laid down flat, the hand drawn back off it */
-  take: 0.25, carry: 0.35, lay: 0.3,
+  /** a new one taken off those in the left hand; carried over its place, opening out; let down on it, its far edge first; and (item 1957, the owner's 「店員再鋪或收墊紙的時候，
+   * 樣子可以再更流暢」) smoothed flat with the palm, from its middle out to the one side, then to the other (placemat's palmAt) */
+  take: 0.25, carry: 0.35, lay: 0.25, smooth: 0.52,
 }
 // (item 1349 drew each place's pair out from under the papers in the left hand and set it on its rest as the paper was laid. Item 1392, the
 // owner's 「碟子跟筷架都沒收，直接蓋下去?」: the rest and the soy dish are washed and put away overnight with the pairs, so the papers are laid
@@ -37,7 +38,7 @@ export type PaperStep = keyof typeof PAPER_BEAT
  * getting ready's laying; the hand back */
 export function paperSteps(takeUp: boolean, layNew: boolean, wipe = true): PaperStep[] {
   return ['in', ...(takeUp ? (['reach', 'lift', 'stow'] as const) : []), ...(wipe ? (['wipe'] as const) : []),
-    ...(layNew ? (['take', 'carry', 'lay'] as const) : []), 'out']
+    ...(layNew ? (['take', 'carry', 'lay', 'smooth'] as const) : []), 'out']
 }
 /** how long the whole of it takes at a place */
 export const paperLen = (takeUp: boolean, layNew: boolean, wipe = true) => paperSteps(takeUp, layNew, wipe).reduce((a, s) => a + PAPER_BEAT[s], 0)
@@ -77,7 +78,7 @@ export function paperWhere(t: number, takeUp: boolean, layNew: boolean, wipe = t
   if (step === 'take') return { at: 'hand', fold: 1 }
   if (step === 'carry') return { at: 'hand', fold: 1 - ease(Math.min(1, k / 0.85)) }
   if (step === 'lay') return { at: k >= 1 ? 'down' : 'hand', fold: 0 }
-  if (step === 'out') return { at: 'down', fold: 0 }
+  if (step === 'smooth' || step === 'out') return { at: 'down', fold: 0 }
   return { at: 'gone', fold: 1 }
 }
 /** how many more (or fewer) papers are in the left hand `t` into it than when they came up to the place: one more once the one taken up's

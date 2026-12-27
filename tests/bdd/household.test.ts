@@ -46,7 +46,7 @@ feature('庫存的餐具與清潔用品（店主要的，第 83 項）', () => {
   })
   scenario('餐具分頁列出店裡自己的餐具，數量跟店裡實際的一樣', ({ given, then, and }) => {
     let list: ReturnType<typeof tablewareList> = []
-    given('8 個座位的店', () => { list = tablewareList(8) })
+    given('10 個座位的店', () => { list = tablewareList(10) })
     then('盤子是碗盤架上全部的，碗、湯匙、筷子是碗盤櫃裡的，鐵籤是鐵籤的總數', () => {
       const n = (id: string) => list.find((w) => w.id === id)!.n
       expect(n('plates')).toBe(PLATES_ALL)
@@ -54,8 +54,8 @@ feature('庫存的餐具與清潔用品（店主要的，第 83 項）', () => {
       expect(n('skewers')).toBe(SKEWER_POOL)
     })
     and('每個座位一個筷架、一個醬油碟', () => {
-      expect(list.find((w) => w.id === 'rests')!.n).toBe(8)
-      expect(list.find((w) => w.id === 'soyDishes')!.n).toBe(8)
+      expect(list.find((w) => w.id === 'rests')!.n).toBe(10)
+      expect(list.find((w) => w.id === 'soyDishes')!.n).toBe(10)
     })
   })
 })

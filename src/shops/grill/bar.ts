@@ -16,7 +16,8 @@ import { fullStand } from '@/game/kitchen/sakeStand'
 import { readTasted, taste } from '@/game/kitchen/sakeTasting'
 import type { Gripe } from '@/game/guests/reputation'
 import { DRINK_DEFAULT, DRINK_MAX, DRINK_MIN, stepDrinkTemp } from '@/game/stock/fridgeTemp'
-import { BOX_SHEETS } from '@/game/stock/tissues'
+import { BOX_SHEETS, keptBoxes } from '@/game/stock/tissues'
+import { sharesOf } from '@/game/service/closeUp'
 import { freshMeter, type Conditions, type HourLog, type Use } from '@/game/money/utilities'
 import { newDrain, pour } from '@/game/world/drain'
 import type { CoalPace } from '@/game/kitchen/fireTend'
@@ -86,7 +87,11 @@ export type Counter = { at: THREE.Vector3; along: THREE.Vector3; lay: THREE.Vect
   aisle?: number
   /** (item 1678) how far it was slid along -along with the kitchen, away from the till toward the drinks fridges (KITCHEN_SLIDE): what the room
    * round its end goes by (the till, the genkan, the door, the room's end) stays where it was laid out (roomEnd) */
-  slid?: number }
+  slid?: number
+  /** (item 1965) how far its top goes on past its own far end, into the other counter it runs on to: the corner the two share, there to set things down on */
+  joins?: number }
+/** (item 1965) how many places each counter has: the long one's, the side one's */
+export const SEATS_PER: readonly number[] = [5, 5]
 export type Seat = {
   /** the place's middle on the counter's line (y 0): what's laid there goes by it (PLACE) */
   mid: THREE.Vector3
@@ -115,12 +120,15 @@ export const AISLE = 1.15
  * of the plate from the soy: GuestBar3D's soupSpotOf); the drink and its cup there too, by drinkSpots, on the soup's side)
  */
 // (`rack`: the soy pot and wasabi each two places share hung on the lip's face over the counter (its customer side, the lip 0.28 and 0.06
-// thick), their little basket under it (`basket`) (item 334, the owner's, 2026-11-18: 「醬料用掛的、垃圾桶在它下面」))
-export const PLACE = { plate: SETTING.plate, chop: SETTING.chop, sauce: SETTING.sauce, soup: SETTING.soup[1], shared: 0.17, rack: 0.25, basket: 0.135 }
-/** along the counter, from its middle: where each pair of places' soy bottle and wasabi stand (between the two; an odd last place has its
- * own, on its right) */
-export const sharedAlong = (c: Counter) => Array.from({ length: Math.ceil(c.seats / 2) }, (_, k) =>
-  2 * k + 1 < c.seats ? (seatAlong(c, 2 * k) + seatAlong(c, 2 * k + 1)) / 2 : seatAlong(c, 2 * k) - 0.31)
+// thick), their little basket under it (`basket`: along from midway between the two, lay; item 334, the owner's, 2026-11-18: 「醬料用掛的、垃圾桶在它下面」; item 1965:
+// back by the lip, its foot in the strip of wood between the two's papers, clear of the one's soy dish and the other's soup and drink, the places nearer together))
+export const PLACE = { plate: SETTING.plate, chop: SETTING.chop, sauce: SETTING.sauce, soup: SETTING.soup[1], shared: 0.17, rack: 0.25, basket: [-0.0125, 0.172] as const }
+/** (item 1965, the owner's 「有必要可稍微調整模型寬」) where each counter's top begins on its customers' side, before its middle line (lay): the long one's 3 cm further out than it was,
+ * as deep as the side one's (whose edge is square with the long one's end): a server's tray put down before the papers, the places nearer together, stands most of the way on it */
+export const BAR_EDGE = -0.341
+/** along the counter, from its middle: where the soy bottle and the seven spice each two places share stand, midway between the two (item 1965: one between every two places
+ * next to each other, not at every second gap: game/service/closeUp's shareOf) */
+export const sharedAlong = (c: Counter) => Array.from({ length: sharesOf(c.seats) }, (_, k) => seatAlong(c, k) + (c.seats > 1 ? (seatAlong(c, k + 1) - seatAlong(c, k)) / 2 : -0.31))
 /** the customers' floor runs from this far toward the cook from a counter's middle line (under the bar, up to its
  * cook's edge's reach) back to the wall behind the aisle; the kitchen's floor starts where it stops */
 export const FLOOR_NEAR = 0.42
@@ -199,8 +207,10 @@ export const PLATE_FACES = keep(import.meta.hot, 'PLATE_FACES', new Set<THREE.Ob
 // answered, as they're sat again; `away`, GuestBar3D's: whether they're off their stool just now)
 // (`more`, item 1945: the dish more they'll have for whoever's looking after them (`by`), asked for once the rest's been said back, from `at` (performance.now()'s; Infinity: not said yet))
 export const SAY_SEATED: { lines: Map<number, string>; echo: Map<number, readonly string[]>; praise: Map<number, number>; more: Map<number, { text: string; by: string; at: number }>
-  say: (id: number, text: string) => void; away: (id: number) => boolean } = {
-  lines: new Map(), echo: new Map(), praise: new Map(), more: new Map(), say: () => {}, away: () => false }
+  say: (id: number, text: string) => void; away: (id: number) => boolean
+  /** (item 1957) their order sent from their phone, off the card at their place: nothing said, nor said back, its ticket printed at once; how many dishes it's of */
+  sent: (id: number) => number } = {
+  lines: new Map(), echo: new Map(), praise: new Map(), more: new Map(), say: () => {}, away: () => false, sent: () => 0 }
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __fed: FED, __sideEating: SIDE_EATING })
 /** the customers whose stomachs something spoiled has upset (game/freshness sickChance): off to the toilet as soon as they can be */
 export const SICK = keep(import.meta.hot, 'SICK', new Set<number>())
@@ -369,10 +379,11 @@ export const TISSUES_KEY = 'jgs-tissues-1'
  * drawer; swapped for a full box from the spares before each opening (App); kept in the browser (item 1671: at the save points, with the
  * rest of the game: game/system/savePoint) */
 export const TISSUES: { boxes: number[] } = keep(import.meta.hot, 'TISSUES', { boxes: (() => {
-  try { const v = JSON.parse(keptText(TISSUES_KEY) ?? 'null'); if (Array.isArray(v) && v.every((n) => typeof n === 'number')) return v as number[] } catch { /* (none kept) */ }
+  try { const v = JSON.parse(keptText(TISSUES_KEY) ?? 'null'); if (Array.isArray(v) && v.length && v.every((n) => typeof n === 'number')) return keptBoxes(v as number[], SEATS_PER) } catch { /* (none kept) */ }
   return []
 })() })
-keepsInSave(TISSUES_KEY, () => JSON.stringify(TISSUES.boxes))
+// (item 1965: every place's, however many have been pulled from: how many there are says which way the places were laid as it was kept)
+keepsInSave(TISSUES_KEY, () => JSON.stringify(SEATS_PER.flatMap((n) => Array.from({ length: n })).map((_, i) => tissuesAt(i))))
 /** a place's box (full, for a place never seen before) */
 export const tissuesAt = (seat: number) => TISSUES.boxes[seat] ?? BOX_SHEETS
 export function setTissues(seat: number, sheets: number) {
@@ -753,7 +764,7 @@ export function gateOf(c: Counter, g: Gate) {
  * right at a seat where the left would be off the top, by a gate. Its offset along the counter, given its seat's.
  */
 export function sauceSide(c: Counter, gate: { end: 1 | -1; w: number; shift?: number } | undefined, x: number) {
-  const topX1 = (c.length + 0.3) / 2 - (gate && gate.end > 0 ? gateCut(gate) : 0)
+  const topX1 = (c.length + 0.3) / 2 - (gate && gate.end > 0 ? gateCut(gate) : 0) + (c.joins ?? 0)
   return x + PLACE.sauce[0] + 0.06 > topX1 ? -PLACE.sauce[0] : PLACE.sauce[0]
 }
 /** things in the room that can be clicked (the toilets' doors, the shrine's omiki): how many are under the pointer; (item 1805) `lens`: how many
@@ -1523,7 +1534,7 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 // (item 1639: `box`, where the night's money is once he's taken it out (game/money/safeBox): in his bank bag up the stair, then in the safe
 // upstairs; only where it is, nothing booked by it)
 export const TILL_CASH: { drawer: DrawerCash; onTake: ((amount: number) => void) | null
-  onPaid: ((guest: number, amount: number, card: boolean) => void) | null; paid: Set<number>
+  onPaid: ((guest: number, amount: number, card: boolean, phone?: boolean) => void) | null; paid: Set<number>
   onSettle: ((step: number, done?: number) => void) | null; spare: Spare; trips: (0 | 1)[]; box: SafeBox } =
   keep(import.meta.hot, 'TILL_CASH', { drawer: openingFloat(), onTake: null, onPaid: null, paid: new Set(), onSettle: null, spare: spareStart(), trips: [], box: newSafeBox() })
 // (a page kept over a hot reload from before `box` was: an empty one; from before the money had its currency (item 1978): counted into it)
@@ -1589,7 +1600,8 @@ export const CALM_ASK = keep(import.meta.hot, 'CALM_ASK', { q: [] as { id: numbe
 /** a customer's bill paid at the till, once: cash into the drawer, and the shop's books told (GuestBar3D: as the cash key's pressed, or
  * as they're by the till if a frame went past that moment; item 195: the register put it in the drawer only on the frame the key went
  * down). (item 1978) `amount` is the bill as the books have it (NT$); `tender` what they hand over, in the money shown (data/cash's units) */
-export function payIn(guest: number, amount: number, card: boolean, tender = unitsOf(amount)) {
+// (item 1957: `phone`, paid on their phone at their place, as a card's: guestbar/qrScan)
+export function payIn(guest: number, amount: number, card: boolean, tender = unitsOf(amount), phone = false) {
   if (TILL_CASH.paid.has(guest)) return
   TILL_CASH.paid.add(guest)
   if (TILL_CASH.paid.size > 64) TILL_CASH.paid.delete(TILL_CASH.paid.values().next().value as number)
@@ -1606,7 +1618,7 @@ export function payIn(guest: number, amount: number, card: boolean, tender = uni
     TILL_CASH.spare = p.spare
     if (p.trips.length) (TILL_CASH.trips ??= []).push(...p.trips.slice(0, 4))
   }
-  TILL_CASH.onPaid?.(guest, amount, card)
+  TILL_CASH.onPaid?.(guest, amount, card, phone)
 }
 /** the dish racks' plates (game/plates): how many are on them (all the shop's but those out at the seats, in the sink, or being carried) */
 // (item 1890: how many of each kind, `n` in all of them: game/service/plateKinds)
@@ -2028,8 +2040,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 /**
  * (item 1157, the owner's 「白色的紙客人走後就換一張新的」) each place's paper (敷紙): `used`, the places whose paper's been eaten over (spotted
  * with soy and grease once their plate's empty); `swap`, a place's paper being changed as its plate's cleared: how far the old one's been
- * taken up with the plate (`off`, 0..1) and the new one laid as the wipe ends (`lay`, 0..1), and when that was last said (performance.now():
- * a clearing broken off leaves no place bare: the barTableware's ShikiPapers lays it new after a while)
+ * crumpled up (`off`, 0..1), whether its new one's been taken out for it (`taken`, item 1957), and when that was last said (performance.now():
+ * a clearing broken off leaves no place bare: roasting/placemats' ShikiPapers lays it new after a while)
  */
 /** (item 1210, the owner's 「下班時候的紙要收掉，且墊紙放桌上還用手擦很怪」) `away`, the places whose paper's been taken up (by the floor's servers
  * as the shop shuts, before they go home: the bar bare overnight). (Item 1216, the owner's 「這過程還是不太OK，擦桌子記得要有抹布」) `bare`, a
@@ -2039,14 +2051,19 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
  * getting ready (all of them first, each laid only once it's wiped: game/service/barPrep); `fresh`, the page just opened (a new page's
  * papers are all down: GuestBar3D takes them all up at once if the shop's shut) */
 export const SHIKI = keep(import.meta.hot, 'SHIKI', { used: new Set<number>(), away: new Set<number>(),
-  swap: new Map<number, { off: number; lay: number; at: number; bare?: boolean }>(), wiped: new Set<number>(), fresh: true, swept: new Set<number>(),
+  swap: new Map<number, { off: number; at: number; bare?: boolean; taken?: boolean }>(), wiped: new Set<number>(), fresh: true, swept: new Set<number>(),
   /** (item 1710) the places whose stretch of the aisle is mopped */
-  mopped: new Set<number>() })
+  mopped: new Set<number>(),
+  /** (item 1957) which of the prints each place's paper has (game/service/placemat); the places that have none, the shop out of them; how many taken up unused as it shut, laid again first */
+  print: [] as number[], none: new Set<number>(), kept: 0 })
 SHIKI.wiped ??= new Set()
 // (item 1238: the places whose stretch of the aisle's been swept in this getting ready: GuestBar3D's servers, once the bar's ready)
 SHIKI.swept ??= new Set()
 SHIKI.fresh ??= false
-/** (item 1186) each place's paper's middle in the world, by place (barTableware's ShikiPapers keeps it): where it's crumpled into a ball as
+SHIKI.print ??= []
+SHIKI.none ??= new Set()
+SHIKI.kept ??= 0
+/** (item 1186) each place's paper's middle in the world, by place (roasting/placemats' ShikiPapers keeps it): where it's crumpled into a ball as
  * it's taken up (GuestBar3D's paper balls; `off` above is the crumpling's own progress now). (Item 1216) and which way it lies there, its own
  * x along the bar and z across it (the world's, each of length 1), and how many of the world's units one of its own is: for a server's hand
  * to take it up by its near edge and fold it */
@@ -2431,10 +2448,34 @@ export const ALONG = new THREE.Vector3(0.81, 0, -0.59)
 export const OWNER_SPOT = new THREE.Vector3().addScaledVector(LAY, 2.62).addScaledVector(ALONG, 1.2)
 export const OWNER_YAW = (() => { const v = new THREE.Vector3().addScaledVector(LAY, 2.0).addScaledVector(ALONG, -0.4); return Math.atan2(-v.x, -v.z) })()
 
-/** a counter's places spread evenly from one end place to the other (along it, from its middle): its pitch and shift */
-const spread = (seats: number, from: number, to: number) => ({ pitch: (to - from) / (seats - 1), shift: (from + to) / 2 })
+/**
+ * (item 1965, the owner's 「座位看有沒有辦法騰出10個位置，座位要平均(有必要可稍微調整模型寬)。」) how far apart the places are, the same all round the bar: five to each counter (four and
+ * four before, 0.983 apart along the long one and 0.832 along the side one). The nearest two can be with one's soy dish, the next one's soup and the basket between them all clear
+ * of each other (game/service/placeSetting; tests/bdd/seats), a customer's head and the next one's 15 cm and more apart; five of them take up 2.88 of a counter
+ */
+export const SEAT_PITCH = 0.72
+/** a counter's places SEAT_PITCH apart from the one at `first` along it (from its middle): how many, their pitch and shift */
+const spread = (seats: number, first: number) => ({ seats, pitch: SEAT_PITCH, shift: first + (SEAT_PITCH * (seats - 1)) / 2 })
 /** where a counter's n-th place is along it, from its middle: what the stools, the places' settings and their drawers all go by */
 export const seatAlong = (c: Counter, n: number) => (n - (c.seats - 1) / 2) * (c.pitch ?? c.length / c.seats) + (c.shift ?? 0)
+/**
+ * (item 1965) where along a counter its pendants' light comes from, and which lamp each hangs in: three to a counter whatever the lamps are, as there were with four places to
+ * each (a light more in the room is paid for by every pixel of every thing in it, every frame), as far apart as they were then: spread evenly over the places. For each of its
+ * lamps, how far along from it (+ along) its light is; null: none
+ */
+export const PENDANT_LIGHTS = 3
+export function lampLightsAlong(c: Counter): (number | null)[] {
+  const lamps = lampsAlong(c), out: (number | null)[] = lamps.map(() => null)
+  if (lamps.length <= PENDANT_LIGHTS) return lamps.map(() => 0)
+  const from = seatAlong(c, 0), run = seatAlong(c, c.seats - 1) - from
+  for (let k = 0; k < PENDANT_LIGHTS; k++) {
+    const at = from + (run * (k + 0.5)) / PENDANT_LIGHTS
+    let near = -1
+    lamps.forEach((x, i) => { if (out[i] === null && (near < 0 || Math.abs(x - at) < Math.abs(lamps[near] - at) - 1e-6)) near = i })
+    out[near] = at - lamps[near]
+  }
+  return out
+}
 /** where a counter's pendant lamps hang along it, from its middle: one between each two places next to each other, midway (the owner's: a
  * lamp between one customer and the next) */
 export const lampsAlong = (c: Counter) => Array.from({ length: Math.max(0, c.seats - 1) }, (_, n) => (seatAlong(c, n) + seatAlong(c, n + 1)) / 2)
@@ -2609,24 +2650,23 @@ export const GRILL_COUNTERS: Counter[] = [
   // (its start drawn in to meet the side counter, which is drawn in from the wall by SIDE_PULL: the far end stays where it was)
   // (and its far end drawn in by BAR_TRIM: the strip of floor that was left between the kitchen and the till taken out, all past it closing up)
   // (its places drawn back a little from the gate's end: the last one's chopsticks reached the gap, its drawer the gate's post)
-  // (four places spread evenly over all the run there is (the owner's: the places moved along into the empty end and spread evenly): from one
-  // by the gate, drawn back from it (the owner's: place 1 was too near the genkan's door), to one by the corner end, where the run was left
-  // bare when that end's place went round to the side counter)
+  // (item 1965: five places, from one by the corner to one by the gate, drawn back from it (the owner's: place 1 was too near the genkan's door): 3 cm further from the gate
+  // than the four's last)
   // (its aisle walked 0.08 in from AISLE's line, toward the counter (item 193): the benches against its wall and the helmet's stand come out to
   // 0.19 behind that line (their fronts at -1.346, -1.352: tests/e2e/_wall193.mjs), as far as a customer's round body is wide from its middle
   // (GuestBar3D's R / 2), so those going by brushed their fronts (tests/e2e/paths.mjs: 9 clashes into the benches' legs, the stand's), and a
   // step aside toward the wall for anyone took them 0.11 to 0.24 into a bench's seat; drawn in, 0.08 clear of them going by, 0.09 clear of
   // the stools' backs (at -0.79); the wall stays where AISLE puts it)
   // (item 1678: and the whole of it slid KITCHEN_SLIDE away from the till, the room round its end left where it was)
-  { at: new THREE.Vector3().addScaledVector(LAY, -2.45).addScaledVector(ALONG, -0.35 + SIDE_PULL / 2 - BAR_TRIM / 2 - KITCHEN_SLIDE), along: ALONG, lay: LAY, length: 5.2 - SIDE_PULL - BAR_TRIM, seats: 4,
-    ...spread(4, -1.5, 1.45), aisle: AISLE - 0.08, slid: KITCHEN_SLIDE },
+  { at: new THREE.Vector3().addScaledVector(LAY, -2.45).addScaledVector(ALONG, -0.35 + SIDE_PULL / 2 - BAR_TRIM / 2 - KITCHEN_SLIDE), along: ALONG, lay: LAY, length: 5.2 - SIDE_PULL - BAR_TRIM,
+    ...spread(SEATS_PER[0], -1.46), aisle: AISLE - 0.08, slid: KITCHEN_SLIDE },
   // (the side counter drawn back from its wall by SIDE_PULL, so the fridges' doors swing clear of its stools)
-  // (four places (the long counter's by the corner brought round, four and four) spread evenly over its whole run (the owner's: the corner
-  // end was left bare): from the one by the gate, where it was, to one by the corner, its stool clear of the long counter's back)
+  // (item 1965: five places, from one by the gate (0.4 off its post) to one by the corner: that one's things on the part of the top the two counters share (`joins`), its knees
+  // and its drawer under it, the long counter's base stopping at this one's face (cornerOf))
   // (item 1678: slid with the long one toward its own wall (along its lay), the wall staying where it was (`far`), and its aisle drawn in as the
   // long counter's (AISLE - 0.08: 0.09 clear of the stools' backs), its walkers 0.39 off the drinks fridges' fronts, 0.5 before)
-  { at: new THREE.Vector3().addScaledVector(LAY, -0.42 + 0.25).addScaledVector(ALONG, -2.75 + SIDE_PULL - KITCHEN_SLIDE), along: LAY.clone().negate(), lay: ALONG, length: 3.14 + 0.5, seats: 4,
-    ...spread(4, -0.875, 1.62), aisle: AISLE - 0.08,
+  { at: new THREE.Vector3().addScaledVector(LAY, -0.42 + 0.25).addScaledVector(ALONG, -2.75 + SIDE_PULL - KITCHEN_SLIDE), along: LAY.clone().negate(), lay: ALONG, length: 3.14 + 0.5,
+    ...spread(SEATS_PER[1], -0.96), aisle: AISLE - 0.08, joins: 0.6,
     // (its wall set further back, for the drinks fridges by the toilets: where it was, the counter having moved off it)
     far: FLOOR_FAR - 0.45 - SIDE_PULL + KITCHEN_SLIDE },
 ]

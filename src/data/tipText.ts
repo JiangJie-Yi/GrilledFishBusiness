@@ -638,8 +638,8 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   盤子: ['皿', 'Plate'],
   // (each place's printed paper (item 310))
   敷紙: ['敷紙', 'Place paper'],
-  '和紙的餐墊，印著本店的木版畫': ['店の木版画を刷った和紙の敷紙', 'A washi place mat printed with the shop’s own woodblock picture'],
-  每個座位一張: ['一席に一枚', 'One at every place'],
+  // (item 1957: four prints of them)
+  '印著本店版畫的和紙餐墊，四款輪著換': ['店の版画を刷った和紙の敷紙、四柄を順に', 'Washi mats with the shop’s own prints, four in turn'],
   長角皿: ['長角皿', 'Long plate'],
   丸皿: ['丸皿', 'Round plate'],
   豆皿: ['豆皿', 'Little plate'],
@@ -865,7 +865,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   倉儲: ['倉庫係', 'Stock keeper'],
   掌櫃: ['番頭', 'Manager'],
   // ---- the bar's places
-  '每個座位一張，客人走後換新的': ['一席に一枚、帰ったら新しいものに', 'One to each place, changed when they leave'],
+  '每位客人一張，走後換新的': ['一人に一枚、帰ったら新しいものに', 'One to each customer, changed when they leave'],
   筷架: ['箸置き', 'Chopstick rest'],
   '靛藍釉的筷架，黑漆塗箸擱在上面': ['藍の釉薬の箸置き、黒塗りの箸をのせる', 'Indigo glaze, for the black lacquered chopsticks'],
   筷子: ['箸', 'Chopsticks'],

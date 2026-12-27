@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { CARRY, CLEAR_LATE, DRYER_CAP, ON_THE_WAY, nextToTake, onTheWay, DRY_S, STACK_CAP, STACK_LOW, RACK_FULL, WASH_AT, dryerStarts, dryerTick, dutyOf, nextChore, platerGoes, platesToBring,
+import { CARRY, CLEAR_LATE, CLEAR_ROUND, clearedNext, DRYER_CAP, ON_THE_WAY, nextToTake, onTheWay, DRY_S, STACK_CAP, STACK_LOW, RACK_FULL, WASH_AT, dryerStarts, dryerTick, dutyOf, nextChore, platerGoes, platesToBring,
   putBack, unload, washNow, washOne, type Dryer, canOpen, dryerPhase, playerLoad, shutStarts, DRAIN_CAP, DRAIN_S, drainTick, handNow, handOne,
   unbasket, washerBusy, START_DIRTY, START_DRAIN, rackAtStart, LOW_FULL, PLATES_ALL } from '@/game/service/plates'
 import { kitchenPath, reachSpot, standClear, type Rect } from '@/game/kitchen/kitchenPath'
@@ -91,6 +91,17 @@ feature('外場分工：一個端菜收盤，另一個洗碗、烘碗、搬回�
     then('只收同一條吧台的，近的先收', () => { expect(onTheWay(0, dirty).map((d) => d.seat)).toEqual([1, 2, 0]) })
     and(`一次最多 ${ON_THE_WAY} 個（托盤疊得下的）`, () => { expect(onTheWay(0, dirty)).toHaveLength(ON_THE_WAY) })
     but('另一條吧台沒有髒盤：不繞過去', () => { expect(onTheWay(1, dirty.filter((d) => d.counter === 0))).toEqual([]) })
+  })
+  scenario('（第 1965 項）十個座位兩條吧台：這條沒有髒位子，而長凳上有人在等位，就轉過轉角把另一條的收掉，不先走回廚房', ({ given, then, and, but }) => {
+    given('兩條吧台各有吃完的位子，剛放下菜的外場站在 0 號吧台', (w) => {
+      w.both = [{ seat: 2, counter: 0, far: 1.6, age: 2 }, { seat: 8, counter: 1, far: 3.1, age: 30 }]
+      w.other = [{ seat: 8, counter: 1, far: 3.1, age: 2 }, { seat: 6, counter: 1, far: 1.9, age: 1 }]
+    })
+    then('同一條有就先收同一條', (w) => { expect(clearedNext(0, w.both, { bench: true, corner: true }).map((d: { seat: number }) => d.seat)).toEqual([2]) })
+    and('同一條沒有、有人在等位：去另一條，近的先', (w) => { expect(clearedNext(0, w.other, { bench: true, corner: true }).map((d: { seat: number }) => d.seat)).toEqual([6, 8]) })
+    and(`沒有人在等位，放了 ${CLEAR_ROUND} 分鐘以上也去`, (w) => { expect(clearedNext(0, w.other.map((d: { age: number }) => ({ ...d, age: CLEAR_ROUND })), { bench: false, corner: true })).toHaveLength(2) })
+    but('沒有人在等、才剛空下來：不特地繞過去', (w) => { expect(clearedNext(0, w.other, { bench: false, corner: true })).toEqual([]) })
+    but('轉角的走道有人：不去擠', (w) => { expect(clearedNext(0, w.other, { bench: true, corner: false })).toEqual([]) })
   })
   scenario('一趟收三個位子：走到哪個位子，就收那個位子的盤子', ({ given, when, then, and }) => {
     given('先收放最久的 3 號位，再收近的 2 號、遠的 0 號；盤子當初上桌的順序是 0、2、3 號', (w) => {

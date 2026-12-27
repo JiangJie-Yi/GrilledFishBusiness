@@ -133,8 +133,8 @@ feature('擦吧台：抹布只左右平移，人不會湊進去又退出來', ()
       expect(pairOut(CLEAR_BEAT.lay * PAIR_BY)).toBeCloseTo(1, 9)
       expect(PAIR_FROM).toBeGreaterThan(0)
     })
-    and('每一步一個接一個，整段 5.97 秒（抹布從腰上拿、塞回去，比憑空出現多 0.57 秒；醬油碟移開、放回，紙等碟子拿開才揉，多 2.05 秒）', () => {
-      expect(CLEAR_LEN).toBeCloseTo(5.97, 9)
+    and('每一步一個接一個，整段 6.45 秒（抹布從腰上拿、塞回去，比憑空出現多 0.57 秒；醬油碟移開、放回，紙等碟子拿開才揉，多 2.05 秒；第 1957 項兩手揉紙、兩手抹平，再多 0.48 秒）', () => {
+      expect(CLEAR_LEN).toBeCloseTo(6.45, 9)
       expect(clearAt(clearStart('wipe') - 0.01, 'wipe')).toBe(0)
       expect(clearAt(clearStart('wipe') + CLEAR_BEAT.wipe / 2, 'wipe')).toBeCloseTo(0.5, 9)
       expect(clearAt(CLEAR_LEN, 'lay')).toBeCloseTo(1, 9)
@@ -199,8 +199,10 @@ feature('擦吧台：抹布只左右平移，人不會湊進去又退出來', ()
     then('走到拿碟子那一刻，直接接到拿抹布', () => {
       for (const t of [clearStart('dish'), clearStart('dish') + DISH_OFF.up, CRUMPLE_AT, BALL_UP_AT + 0.1]) expect(clearSkip(t, false, false)).toBeCloseTo(clearStart('cloth'), 9)
     })
-    and('整段跟還沒有移碟子以前一樣長（3.92 秒）', () => {
-      expect(CLEAR_LEN - CLEAR_BEAT.dish - CLEAR_BEAT.back).toBeCloseTo(3.92, 9)
+    and('紙不換就不做鋪紙的動作：擦完、抹布塞回腰上，接著擺筷子，整段 3.48 秒', () => {
+      const tucked = clearStart('paper') + CLEAR_BEAT.paper * CLOTH_IN
+      expect(clearSkip(tucked + 0.001, false, false, 'full', false)).toBeCloseTo(clearStart('lay'), 9); expect(clearSkip(tucked - 0.01, false, false, 'full', false)).toBeCloseTo(tucked - 0.01, 9)
+      expect(CLEAR_LEN - CLEAR_BEAT.dish - CLEAR_BEAT.back - CLEAR_BEAT.paper * (1 - CLOTH_IN)).toBeCloseTo(3.48, 2)
     })
   })
   scenario('走到吧台邊一次、離開一次：站的地方在椅子後面，托盤先舉過檯面再伸進去放下', ({ given, when, then, and }) => {
@@ -388,10 +390,10 @@ feature('擦吧台：抹布只左右平移，人不會湊進去又退出來', ()
         expect(Math.abs(x * Math.sin(c.turn) + z * Math.cos(c.turn))).toBeLessThanOrEqual(w.D / 2 + 1e-9)
       }
     })
-    and('一路越收越小，最後是一小團（長、寬都不到一成五），抬起來、轉過去', (w) => {
+    and('一路越收越小，最後是一小團（跟紙球一樣大，七公分），抬起來、轉過去', (w) => {
       for (let i = 1; i < w.at.length; i++) expect(w.at[i].sx * w.at[i].sz).toBeLessThanOrEqual(w.at[i - 1].sx * w.at[i - 1].sz + 0.02)
       const end = w.at[w.at.length - 1]
-      expect(end.sx).toBeLessThan(0.15); expect(end.sz).toBeLessThan(0.15)
+      expect(end.sx * w.W).toBeCloseTo(0.07, 2); expect(end.sz * w.D).toBeCloseTo(0.07, 2)
       expect(end.lift).toBeGreaterThan(0.02); expect(end.turn).toBeGreaterThan(0.4)
     })
   })

@@ -181,8 +181,8 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
         ? tl(langRef.current, `老闆收店：從收銀機收起 ${money(n)}，留下找零 ${left}`, `店主が閉店後にレジを締めました：${money(n)} を回収、釣り銭 ${left} を残す`, `Closing up, the owner took ${money(n)} from the till, leaving ${left} in change`)
         : tl(langRef.current, `老闆收店：收銀機的找零補到 ${left}（從現金放進 ${money(n)}）`, `店主が閉店後にレジの釣り銭を ${left} に補充（現金から ${money(n)}）`, `Closing up, the owner topped the till's change up to ${left} (${money(n)} from the cash)`))
     }
-    TILL_CASH.onPaid = (guest, amount, card) => {
-      for (const tabs of Object.values(bills.current)) { const t = tabs[guest]; if (t) { t.settled = true; owing.current.delete(t) } }
+    TILL_CASH.onPaid = (guest, amount, card, phone) => {
+      for (const tabs of Object.values(bills.current)) { const t = tabs[guest]; if (t) { t.settled = true; if (phone) t.byPhone = true; owing.current.delete(t) } }
       // (a card's money in the bank at once, less what the card company keeps of it (game/costs, item 210))
       if (card) { setPaidTick((n) => n + 1); book('cardFee', cardFee(amount)) }
       else book('tillIn', amount)
