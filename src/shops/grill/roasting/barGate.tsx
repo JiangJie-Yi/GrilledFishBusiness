@@ -5,12 +5,11 @@ import * as THREE from 'three'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { COMMUTERS } from '@/shops/grill/staff/commuteWalk'
 import { AxisGizmo, focusCamera, useEditBox } from '@/shops/grill/editor/Movable'
 import { beginChange, commitOffsets, getEdit, moveTo, offsetOf, positionOf, registerMovable, useEditSel } from '@/shops/grill/edit'
-import { SERVICE, BAR_GATES, BOSS_BED, FIGURES, GATE_PULL, GATE_SHOVE, gateOf, type Gate, BAR_BASE_Z, type Counter } from '@/shops/grill/bar'
+import { SERVICE, BAR_GATES, BOSS_BED, FIGURES, GATE_PULL, GATE_SHOVE, KITCHEN_FOLK, gateOf, type Gate, BAR_BASE_Z, type Counter } from '@/shops/grill/bar'
 import { GATE_LEAF, GATE_SWING, capSwing, inLeafWay, leafAt, leafTo, springShut } from '@/game/staff/gateSwing'
-import { DRAW, SHOVE, drawsOpen, goesOpen, keepsOn, newDrawing, newShoving, shovedAt, shoves, type ShovedBy, type Shoving } from '@/game/staff/gateShove'
+import { DRAW, NEARING, SHOVE, comesUp, drawsOpen, goesOpen, keepsOn, newDrawing, newNearing, newShoving, shovedAt, shoves, type Nearing, type ShovedBy, type Shoving } from '@/game/staff/gateShove'
 import { openFor } from '@/game/staff/firstGate'
 import type { Said } from '@/game/staff/crewActs'
 import { motionOf } from '@/scene/people/crewMotionStore'
@@ -34,23 +33,21 @@ const CALL_MS = 250
 const DRIVEN_SIDE = 0.15, DRIVEN_IN = 1e-4
 /** (item 2026) who's going through a gate: how far into shoving it they are (game/staff/gateShove), which face of it they're at, where that has their hand (scene/people/pinnedHand) and their body
  * (crewMotions' pushDoor; openLid, drawing it); `along`, how far from its hinge their hand is on it */
-type Shove = { who: THREE.Object3D | null; at: Shoving; face: 1 | -1; along: number; pin: Pin; said: Said }
-const DRAWN = newDrawing(), GO_AT = new THREE.Vector3(), WHO_AT = new THREE.Vector3(), NEAR_AT = new THREE.Vector3()
+type Shove = { who: THREE.Object3D | null; at: Shoving; face: 1 | -1; along: number; pin: Pin; said: Said; seen: WeakMap<THREE.Object3D, Nearing> }
+/** how quick a hand's out to it, or off it, at the most (its way a second) */
+const HAND_V = 8
+const DRAWN = newDrawing(), WHO_AT = new THREE.Vector3(), BAR_INV = new THREE.Matrix4()
 /** (the owner's hands stay before him: his belly's at it first) */
-const HANDED = new WeakSet<THREE.Object3D>()
-const handed = (o: THREE.Object3D) => { if (HANDED.has(o)) return true; const has = !!o.getObjectByName('handR'); if (has) HANDED.add(o); return has }
+const HANDED = new WeakMap<THREE.Object3D, boolean>()
+function handed(o: THREE.Object3D) {
+  const was = HANDED.get(o)
+  if (was !== undefined) return was
+  const has = !!o.getObjectByName('handR')
+  if (has || o.getObjectByName('BossHandR')) HANDED.set(o, has)
+  return has
+}
 /** what of theirs is at it first: a hand (off the tray, if there's one: it stays in the other), a hip with something in both arms */
 const shovesWith = (o: THREE.Object3D): ShovedBy => (!handed(o) ? 'belly' : o.userData.carry || o.userData.holding || (o.userData.handsAt && !o.userData.rest) ? 'hip' : 'hand')
-/** whose figure is at `p` (the world's), of those the shop knows of */
-function figureAt(p: THREE.Vector3): THREE.Object3D | null {
-  let best = 0.3, who: THREE.Object3D | null = null
-  for (const o of FIGURES.keys()) {
-    if (!o.visible || !o.parent) continue
-    const e = o.matrixWorld.elements, d = Math.hypot(e[12] - p.x, e[14] - p.z)
-    if (d < best) { best = d; who = o }
-  }
-  return who
-}
 /** let go of: their hand and their body their own again */
 function letGoOf(s: Shove) {
   const u = s.who?.userData
@@ -66,7 +63,7 @@ function turnLeaf(o: THREE.Object3D, ang: number, end: number) {
 /**
  * The swing door across a counter's gate: a framed leaf of planed wood under the bar top, hung on a double-acting hinge on the
  * post at the base's end (item 1609: it turns about a barrel on the face it swings toward, game/staff/gateSwing's GATE_LEAF). It
- * stands shut, in line with the bar, and is shoved open by whoever of the staff comes up to it (SERVICE.walkers, COMMUTERS; item 2026: by their hand, or a hip or a belly to it, and not before), or
+ * stands shut, in line with the bar, and is shoved open by whoever of the staff comes up to it (item 2026: by their hand, or a hip or a belly to it, and not before), or
  * drawn open toward them from the floor's side, springing shut again behind them.
  */
 function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
@@ -188,47 +185,53 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     // Item 1493: the first gate too, whichever way it's open: the owner drawn in past the till counter beside its leaf, it sprang back into him)
     let held = false
     // (item 1609: the hinge's line where the door's hung, not the leaf's own frame, which goes round with the barrel it turns about)
-    if (par && body.current && Math.abs(g.ang) > 0.05) {
-      const h = par.worldToLocal(body.current.getWorldPosition(HINGE_AT)), toFloor = g.ang * end > 0 ? -1 : 1
-      const inWay = (w: THREE.Vector3) => {
-        const dx = w.x - h.x, dz = w.z - h.z
-        return inLeafWay((dx * ax + dz * az) * end, (dx * lx + dz * lz) * toFloor, g.ang, G)
-      }
-      for (const w of SERVICE.walkers) if (!held && inWay(w)) held = true
-      if (!held && COMMUTERS.size) for (const { p } of COMMUTERS.values()) if (!held && inWay(par.worldToLocal(GATE_AT.copy(p)))) held = true
-      if (!held && driven && inWay(driven)) held = true
+    const turned = !!par && !!body.current && Math.abs(g.ang) > 0.05, toFloor = g.ang * end > 0 ? -1 : 1
+    if (turned) par.worldToLocal(body.current!.getWorldPosition(HINGE_AT))
+    const inWay = (w: THREE.Vector3) => {
+      const dx = w.x - HINGE_AT.x, dz = w.z - HINGE_AT.z
+      return inLeafWay((dx * ax + dz * az) * end, (dx * lx + dz * lz) * toFloor, g.ang, G)
     }
+    if (turned && driven) held = inWay(driven)
     // (item 1493: the first gate swung the wider (game/staff/firstGate's openFor), the owner drawn in through it: at 1.4 its tip was 3.4 cm into
     // his belly)
     const opens = openFor(GATE_OPEN, idx === 0)
     // (item 2026, the owner's 「老闆下來前門就開了，很不合邏輯，請製作開門的動作」: whoever's coming up to it to go through: how far short of its line, from which side (+ the kitchen's). The servers (and the
-    // owner serving) by the way they're on (GuestBar3D says), the staff walking out at the day's end or in at its start by where they are and which way they're going (commuteWalk's COMMUTERS, the
-    // world's, brought into the bar's frame). It goes once a hand of theirs is on it, a hip or a belly: it swung open by itself half a body before them, and for anyone only passing by it)
-    const S = (shove.current ??= { who: null, at: newShoving(), face: 1, along: 0, pin: { side: 1, at: new THREE.Vector3(), k: 0, palm: null }, said: { id: 'pushDoor', t: 0, free: 0 } })
+    // owner serving) by the way they're on (GuestBar3D says); any other of the staff by where they are, coming on toward it: it had known only of the servers, those on their way out or in and the owner
+    // walked by the keys, and the stocker went to and from the bins through it shut. It goes once a hand of theirs is on it, a hip or a belly: it swung open by itself half a body before them, and for
+    // anyone only passing by it)
+    const S = (shove.current ??= { who: null, at: newShoving(), face: 1, along: 0, pin: { side: 1, at: new THREE.Vector3(), k: 0, palm: null }, said: { id: 'pushDoor', t: 0, free: 0 }, seen: new WeakMap() })
     const now = performance.now(), came = GATE_SHOVE.comes[idx], dr = GATE_SHOVE.draws[idx], step = dt * GAME_SPEED.value
-    let who: THREE.Object3D | null = null, to = Infinity, from = 0
+    let who: THREE.Object3D | null = null, to = Infinity, from = 0, inIt = false, inSide = 0
     if (now - came.at < CALL_MS) { who = SERVICE.figures[came.wi] ?? null; to = came.to; from = came.side }
-    if (par && COMMUTERS.size) for (const { p, go } of COMMUTERS.values()) {
-      const w = par.worldToLocal(GATE_AT.copy(p)), s = across(w)
-      if (Math.abs(s) > SHOVE.out || !inWidth(w)) continue
-      const comes = (across(par.worldToLocal(GO_AT.copy(p).add(go))) - s) * s < 0, short = comes ? Math.abs(s) : -Math.abs(s)
-      if (short >= to || (!comes && (!S.who || short < -SHOVE.within))) continue
-      const o = figureAt(p)
-      if (!o || (!comes && o !== S.who)) continue
-      who = o; to = short; from = comes ? Math.sign(s) : -Math.sign(s)
+    const told = who
+    if (par) BAR_INV.copy(par.matrixWorld).invert()
+    if (par) for (const o of FIGURES.keys()) {
+      if (!o.visible || !o.parent || (o.userData.staffId === undefined && !KITCHEN_FOLK.has(o))) continue
+      const w = GATE_AT.setFromMatrixPosition(o.matrixWorld).applyMatrix4(BAR_INV), s = across(w), a = (w.x - middle.x) * ax + (w.z - middle.z) * az
+      // (nor those upstairs)
+      if (Math.abs(s) > NEARING.seen || Math.abs(a) > NEARING.seen || Math.abs(w.y) > 1) continue
+      if (turned && !held) held = inWay(w)
+      let n = S.seen.get(o)
+      if (!n) S.seen.set(o, (n = newNearing(s, a)))
+      const coming = comesUp(n, s, a, step)
+      if (Math.abs(a) > gate.w / 2 + DRIVEN_SIDE) continue
+      if (!inIt && Math.abs(s) < SHOVE.within) { inIt = true; inSide = s }
+      if (o === told) continue
+      const short = coming ? Math.abs(s) : -Math.abs(s)
+      if (short > SHOVE.out || short >= to || (!coming && (o !== S.who || !S.at.went || short < -0.3))) continue
+      who = o; to = short; from = coming ? Math.sign(s) : -Math.sign(s)
     }
-    if (S.who !== who) { letGoOf(S); S.who = who }
+    // (a hand on it's off it again before the next one's on)
+    if (S.who !== who && S.pin.k <= 0) { letGoOf(S); S.who = who }
+    const at = S.who === who
     // (from the floor's side of one that swings out only it's drawn toward them)
     const draws = out !== undefined && from < 0 && now - dr.at < CALL_MS && dr.wi === came.wi && dr.t < DRAW.off, toward = out !== undefined && from < 0
     if (draws) drawsOpen(dr.t, dr.from, DRAWN)
     const by = who ? shovesWith(who) : 'hand'
-    if (who && !toward) shoves(S.at, motionOf('pushDoor'), to, by, GATE_SHOVE.k[idx], step)
-    // (in the line of it already, however they came there: out of their way)
-    let inIt = !!driven && inWidth(driven) && Math.abs(across(driven)) < (out !== undefined && across(driven) < 0 ? SHOVE.within : SHOVE.belly), side = inIt ? across(driven!) : from
-    if (!inIt && !S.at.went) {
-      for (const w of SERVICE.walkers) if (!inIt && inWidth(w) && Math.abs(across(w)) < SHOVE.within) { inIt = true; side = across(w) }
-      if (par && !inIt && COMMUTERS.size) for (const { p } of COMMUTERS.values()) { const w = par.worldToLocal(NEAR_AT.copy(p)); if (!inIt && inWidth(w) && Math.abs(across(w)) < SHOVE.within) { inIt = true; side = across(w) } }
-    }
+    if (who && at && !toward) shoves(S.at, motionOf('pushDoor'), to, by, GATE_SHOVE.k[idx], step)
+    // (in the line of it already, however they came there: out of their way; the owner's belly before the rest of him)
+    if (driven && inWidth(driven) && Math.abs(across(driven)) < (out !== undefined && across(driven) < 0 ? SHOVE.within : SHOVE.belly)) { inIt = true; inSide = across(driven) }
+    const side = S.at.went || !inIt ? from : inSide
     const pushed = draws ? DRAWN.drawn : S.at.went ? S.at.pushed : -1
     if (pushed >= 0 || S.at.went || inIt || pull || held) {
       // (pushed open away from them: in toward the kitchen from the floor, out toward the floor from the kitchen; the way it was going
@@ -253,8 +256,13 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
     open.current = GATE_SHOVE.k[idx] = Math.min(1, Math.abs(g.ang) / GATE_OPEN)
     if (leaf.current) turnLeaf(leaf.current, g.ang, end)
     // (item 2026: their hand on it, where it is now: shoving, the palm to its face; drawing, or keeping it open as they go in by it, over its top edge at its tip. Their body in it from as they reach for it)
-    if (who && par && leaf.current && body.current) {
-      const u = who.userData, m = motionOf('pushDoor'), reach = draws ? DRAWN.hand : toward ? keepsOn(to, GATE_SHOVE.k[idx]) : S.at.grip
+    if (S.who && !at) {
+      // (gone from it, or stood there, before their hand was off it)
+      S.pin.k = Math.max(0, S.pin.k - step * HAND_V)
+      if (S.pin.k <= 0) letGoOf(S)
+    } else if (who && par && leaf.current && body.current) {
+      const u = who.userData, m = motionOf('pushDoor'), want = !handed(who) ? 0 : draws ? DRAWN.hand : toward ? keepsOn(to, GATE_SHOVE.k[idx]) : S.at.grip
+      const reach = Math.max(S.pin.k - step * HAND_V, Math.min(S.pin.k + step * HAND_V, want))
       if (reach > 0.001 && (u.pin === undefined || u.pin === S.pin)) {
         leaf.current.updateWorldMatrix(true, false)
         // (which face of it they're at, which of their hands is by it: as they reach for it, and that one all the way through)
@@ -269,7 +277,7 @@ function BarGateImpl({ c, gate }: { c: Counter; gate: Gate }) {
       } else { S.pin.k = 0; if (u.pin === S.pin) u.pin = undefined }
       const t = draws ? dr.t / DRAW.off : toward ? 1 : S.at.t
       if (t > 0 && t < 1) {
-        S.said.id = draws ? 'openLid' : 'pushDoor'; S.said.t = t; S.said.side = S.pin.side > 0 ? -1 : 1
+        S.said.id = draws ? 'openLid' : 'pushDoor'; S.said.t = t; S.said.side = S.pin.side > 0 ? -1 : 1; S.said.amp = by === 'hip' ? 1.5 : 1
         u.gateAct = S.said
         if (u.act === undefined || u.act === S.said) u.act = S.said
       } else { if (u.act === S.said) u.act = undefined; if (u.gateAct === S.said) u.gateAct = undefined }

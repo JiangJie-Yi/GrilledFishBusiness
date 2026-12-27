@@ -50,6 +50,22 @@ export function shoves(s: Shoving, m: Motion, to: number, by: ShovedBy, k: numbe
   return s
 }
 
+/** one of the staff by it the frame before: how far off its line (+ the kitchen's side), how far along it; how far they've come at it on end, how long since they last did (s) */
+export type Nearing = { s: number; a: number; run: number; still: number }
+export const newNearing = (s: number, a: number): Nearing => ({ s, a, run: 0, still: 0 })
+/** this far at it on end's coming up to it to go through; more along it than this many times that's going by; stood this long isn't coming (s); further than this in a frame's not walked; it's no matter to
+ * anyone further off than this */
+export const NEARING = { come: 0.1, slant: 1.7, still: 0.3, hop: 0.4, seen: 1.8 } as const
+/** a frame on (`dt` s), `s` off its line and `a` along it now: whether they're coming up to it to go through. Not one going along past it, nor one shifting from foot to foot before it */
+export function comesUp(n: Nearing, s: number, a: number, dt: number) {
+  const on = (n.s - s) * (n.s < 0 ? -1 : 1), by = Math.abs(a - n.a), hop = NEARING.hop + 4 * dt
+  if (Math.abs(on) > hop || by > hop) { n.run = 0; n.still = 0 }
+  else if (on > 1e-4 && by < NEARING.slant * on) { n.run += on; n.still = 0 }
+  else if (on < -1e-4 || (n.still += dt) > NEARING.still) n.run = 0
+  n.s = s; n.a = a
+  return n.run > NEARING.come
+}
+
 /** a leaf shoved toward `to` (rad) for `dt` (s) at `rate` (1/s): off from however it's moving, up to it and no further */
 export function shoved(g: { ang: number; vel: number }, to: number, dt: number, rate: number = SHOVE.rate) {
   const x = g.ang - to, b = g.vel + rate * x, e = Math.exp(-rate * dt)

@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { DRAW, SHOVE, drawsOpen, easesOff, goesOpen, newDrawing, newShoving, shoved, shovedAt, shoves, type ShovedBy } from '@/game/staff/gateShove'
+import { DRAW, NEARING, SHOVE, comesUp, drawsOpen, easesOff, goesOpen, newDrawing, newNearing, newShoving, shoved, shovedAt, shoves, type ShovedBy } from '@/game/staff/gateShove'
 import { GATE_SWING, inLeafWay, leafPoint } from '@/game/staff/gateSwing'
 import { CREW_MOTIONS } from '@/game/staff/crewMotions'
 import type { Motion } from '@/game/staff/acting'
@@ -12,6 +12,21 @@ const PUSH = CREW_MOTIONS.pushDoor
 /** how near the middle of one `to` short of its line (from the kitchen's side) a leaf comes along its length, turned `ang` */
 const nearLeaf = (to: number, ang: number) => { let d = Infinity; for (let u = 0; u <= LEAF; u += LEAF / 24) { const [a, c] = leafPoint(u, 0, ang, 1); d = Math.min(d, Math.hypot(a - LEAF / 2, c - to)) } return d }
 type Pass = { t: number; to: number; ang: number; hand: number; held: boolean; k: number; speed: number; clear: number; arm: number }
+/** one of the staff walked along `way` ([off its line, along it]) at `pace`, a frame `dt`: how far off its line they were as it knew they were coming up to it to go through (null: never), and whether it
+ * still thought so at the end */
+function comesAlong(way: [number, number][], dt: number, pace = EASY) {
+  const n = newNearing(way[0][0], way[0][1])
+  let knew: number | null = null, last = false
+  for (let i = 1; i < way.length; i++) {
+    const [s0, a0] = way[i - 1], [s1, a1] = way[i], len = Math.hypot(s1 - s0, a1 - a0), steps = Math.max(1, Math.ceil(len / (pace * dt)))
+    for (let k = 1; k <= steps; k++) {
+      const s = s0 + ((s1 - s0) * k) / steps, a = a0 + ((a1 - a0) * k) / steps
+      last = comesUp(n, s, a, dt)
+      if (last && knew === null) knew = Math.abs(s)
+    }
+  }
+  return { knew, last, n }
+}
 /** one of the staff walked up to a shut leaf and on through it, `by` what touches it first; from `ang` open already */
 function walks(by: ShovedBy, dt: number, m: Motion = PUSH, pace = PACE, ang = 0): Pass[] {
   const g = { ang, vel: 0 }, s = newShoving(), rows: Pass[] = []
@@ -68,6 +83,33 @@ feature('吧台的擺動門：碰到了才開（第 2026 項）', () => {
     })
     and('一秒以內門就全開，讓他進去', (w) => expect(w.rows.find((r: { ang: number }) => r.ang > (Math.PI / 2) * GATE_SWING.open)?.t).toBeLessThan(1))
     and('放手以後站的地方，門板全開也掃不到', () => expect(inLeafWay(LEAF / 2, GATE_SWING.stand, 1.2, LEAF)).toBe(false))
+  })
+  scenario('誰走過來門都知道：倉儲提垃圾袋、廚師下班；只是經過、站在門前的不算', ({ given, then, and }) => {
+    const FR = [1 / 60, 1 / 20, 3 / 60]
+    given('從走道轉進來（離門 1.15）、從廚房裡斜斜走過來', () => {})
+    then('手該伸出去以前就知道了', () => {
+      for (const dt of FR) for (const way of [[[-1.15, 1.6], [-1.15, 0], [0.4, 0]], [[1.5, 0.9], [0.45, 0], [-0.6, 0]], [[1.3, 0], [-0.6, 0]]] as [number, number][][]) {
+        const { knew } = comesAlong(way, dt)
+        expect(knew).not.toBeNull()
+        expect(knew!).toBeGreaterThan(SHOVE.out)
+      }
+    })
+    and('沿著走道走過去的，門不動', () => {
+      for (const dt of FR) for (const off of [-1.15, -0.7]) expect(comesAlong([[off, -1.7], [off, 1.7]], dt).knew).toBeNull()
+      // (stepping round somebody as they go by)
+      expect(comesAlong([[-0.9, -1.2], [-0.72, -0.6], [-0.72, 0.6], [-0.9, 1.2]], 1 / 60).knew).toBeNull()
+    })
+    and('站在門前換腳、晃身體的，門也不動', () => {
+      const n = newNearing(-0.6, 0)
+      for (let t = 0; t < 8; t += 1 / 60) expect(comesUp(n, -0.6 + 0.03 * Math.sin(t * 2.4), 0.02 * Math.sin(t * 1.7), 1 / 60)).toBe(false)
+    })
+    and('走到門前停下來不過的，過一下就不算了；一下子換了位置的也不算', () => {
+      const { n } = comesAlong([[-1.15, 0], [-0.6, 0]], 1 / 60)
+      let still = true
+      for (let t = 0; t < NEARING.still + 0.1; t += 1 / 60) still = comesUp(n, -0.6, 0, 1 / 60)
+      expect(still).toBe(false)
+      expect(comesUp(newNearing(-1.5, 0), -0.5, 0, 1 / 60)).toBe(false)
+    })
   })
   scenario('手推在門板上哪裡：靠門尾那一側的手，不推在合頁上', ({ then }) => {
     then('都在門板上，離合頁一段、離門尾一點', () => { for (let at = -0.1; at < 0.7; at += 0.05) { const u = shovedAt(at, LEAF); expect(u).toBeGreaterThanOrEqual(SHOVE.from); expect(u).toBeLessThanOrEqual(LEAF - SHOVE.tip) } })
