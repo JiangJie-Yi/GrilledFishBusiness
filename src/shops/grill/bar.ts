@@ -1913,6 +1913,8 @@ export const BENCH_PLACE = { x: -1.2697, z: -3.9993, y: 0, yaw: 0.6297, pitch: 0
 export const BENCH2_ALONG = -1.332
 export const BENCH_WAIT = 90
 export const BENCH = keep(import.meta.hot, 'BENCH', { ids: [] as number[], since: new Map<number, number>(), up: new Set<number>(), gone: new Set<number>() })
+/** (item 2026) those of them still on their way in from the street, not in at the front door yet (GuestBar3D's): not called to a stool from out there */
+export const BENCH_COMING = keep(import.meta.hot, 'BENCH_COMING', new Set<number>())
 /**
  * (item 1056, the owner's 「拖曳過去老闆也可以坐」) the waiting bench and the owner: the places those waiting on it are on (GuestBar3D's, as
  * they come and go), and the one he's been let down on and sits on (Boss's; -1 none), not given to those coming in meanwhile
