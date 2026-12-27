@@ -18,9 +18,11 @@ import { ingredientName } from '@/data/storage'
 import { personName } from '@/data/people'
 import { ALL_ITEMS } from '@/app/dishes'
 import { isLate, lastCall, takesAway, hoursEndBy, crewPay, tallyPay } from '@/game/world/hours'
-import { getClock, advanceClock } from '@/ui/kit/clockStore'
+import { getClock, advanceClock, minutesNow } from '@/ui/kit/clockStore'
 import { effective, workFatigue, tireNow, activityOf, restPerHour, isTired } from '@/data/staff'
 import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
+import { restGain } from '@/game/staff/dormRest'
+import { REST_UP } from '@/game/world/dormNow'
 import { atItFor, dutyOf, wantsAt, worksOn } from '@/game/staff/shifts'
 import { seatHours } from '@/game/staff/rotaPlan'
 import { PART_ENDS } from '@/game/staff/partWords'
@@ -47,7 +49,8 @@ import { lastCrew } from '@/game/guests/lastOrders'
 import { businessDay } from '@/game/world/weather'
 import { buyPlan } from '@/game/stock/usePace'
 import { deliverySays } from '@/data/deliveryText'
-import { dueSaid, foodComing, ON_ORDER, orderIn, withOrders } from '@/shops/grill/stock/onOrder'
+import { bagsSaid, dueSaid, foodComing, goodsName, ON_ORDER, orderIn, riceBuy, withOrders } from '@/shops/grill/stock/onOrder'
+import { riceGoodIn } from '@/game/kitchen/riceKinds'
 import { BREAK_BACK, BREAK_GO, FEW_OFF, FEW_TIDY, LET_GO, NEW_HERE, NOT_OPENED, OPEN_HOME, ROTA_OFF, SHIFT_DONE, SHIFT_IN, STAND_IN_OFF, TAKES_OVER, owedLines } from '@/data/commuteLines'
 import { crowdPart } from '@/data/guests'
 import { pour } from '@/game/world/drain'
@@ -133,7 +136,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         // (item 787: nothing bought from six in the morning on, half gone by the opening and out the morning after; item 1977: what's ordered comes in a van: by how
         // fast each good goes, with what's on its way counted in)
         const { buy, cost, fuel } = plan
-          ? restockOrder(d, menuBy[d.id] ?? [], withOrders(stockRef.current), money, effective(buyer, fatigue, LATE.on) * 100, undefined, pricesOn(marketDay(clock)), { ...plan, pace: ON_ORDER.pace })
+          ? restockOrder(d, menuBy[d.id] ?? [], withOrders(stockRef.current), money, effective(buyer, fatigue, LATE.on) * 100, undefined, pricesOn(marketDay(clock)), { ...plan, pace: ON_ORDER.pace }, riceBuy())
           : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
         if (!cost && !fuel) continue
         money -= cost + fuel
@@ -144,6 +147,8 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         if (DISHES[active].id === d.id) {
           // (item 1665: what's ordered in, as the stock's cards name it: the ingredient, 鮮蝦 not 蝦串)
           const names = Object.entries(buy).map(([k, n]) => {
+            // (item 2021: the rice by the bag, which one it is)
+            if (riceGoodIn(k)) return `${goodsName(k, lang)} ${bagsSaid(n, lang)}`
             const it = ALL_ITEMS.get(k) ?? d.bases.find((b) => b.id === k)
             return `${(it ? ingredientName(it, lang) : null) ?? supplyName(k, lang) ?? k} ${n}`
           })
@@ -198,13 +203,14 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
             // opening on, one for the early part till the shutting)
             const working = aiRef.current.ai && aiRef.current.shop === shop && worksOn(st, rotaDay(true)) && ON_DUTY.in.has(wid) && !ON_DUTY.out.has(wid)
             // (by the game's clock: a minute of it a second, sped up with the game)
-            // (faster in the deep night, and as their special skills make it (the owner's); resting, not below what a run of days leaves)
+            // (faster in the deep night, and as their special skills make it (the owner's); resting, not below what a run of days leaves; item 2031: quicker a while after a mug of tea, a bath with
+            // salts in it or a lie-down upstairs)
             // (at work, as they're about (the owner's): busy, tiring; standing by, hardly; slacking, getting a little back (data/staff's
             // workFatigue); the cashier idle while no one's paying)
             // (item 1409: with two there, while it isn't theirs)
             if (working && atCounter(w.role)) idleTick(wid, TILL_STATE.k < 0 || PAYING.seat !== (COUNTER_CREW.get(wid) ?? 'chair'), GAME_SPEED.value * 5)
             const fatigue = working ? workFatigue(st.fatigue, tireNow(w, LATE.on) * blessBuffs(BLESS.on).tire, activityOf(STAFF_IDLE.get(wid)), GAME_SPEED.value * 5 / 60)
-              : Math.max(Math.min(st.fatigue, st.floor ?? 0), st.fatigue - restPerHour / 60 * GAME_SPEED.value * 5)
+              : Math.max(Math.min(st.fatigue, st.floor ?? 0), st.fatigue - restPerHour / 60 * GAME_SPEED.value * 5 * restGain(REST_UP.get(wid), minutesNow()))
             if (w.skills?.length) STAFF_SKILLS.set(wid, w.skills)
             else STAFF_SKILLS.delete(wid)
             STRAIN.nerve.set(wid, nerveOf(w))

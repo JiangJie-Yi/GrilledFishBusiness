@@ -49,6 +49,8 @@ export const TOSS_OVER = 0.12
 /** (item 1956) the hand over the plates on the tray as it gathers (the bar's units, from the top one's foot): its points just on it (at 0.04 they were 3 cm down
  * into it); and how high a move's arc goes: over the lids shut between, what's in the hand under it, from a tray lower than they are */
 export const TOSS_ON = 0.065, TOSS_ARC = 0.08
+/** (item 2012) how far in from the tray's middle, toward them, the hand it's on is under it there (the bar's) */
+export const TOSS_NEAR = 0.11
 /** the hand with an empty over the recycling lid's hole (the bar's units, from the ring's top: blender/sink.py's SinkBinRecHole), the empty's foot clear of the ring
  * (it hangs 0.72 of its height under the hand); and come down onto the ring, the empty in through it under it: the hand's wider than the hole, it stops there and
  * only what it holds goes in. (Down in through the hole its points went 0.18 into the lid and the bin, tests/e2e/_toss1381.mjs) */

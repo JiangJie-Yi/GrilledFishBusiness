@@ -40,7 +40,7 @@ import { notchStepY, type NotchStep } from '@/game/staff/notchStep'
 import { OWN_EYES, firstDt, ownPace, ownTurn, spinOf } from '@/game/staff/setOff'
 import { LEANT, RUN_FROM, WALK_SPEED, bobOf, footLift, gaitStep, handSwing, newGait, rockOf, squashOf, type Gait } from '@/game/staff/bossGait'
 import { OnTread } from '@/scene/people/tread'
-import { QUILT_UNDER, stirCover } from '@/game/staff/sleepQuilt'
+import { CHEST_BY_BREATH, HANDS, LAP, OVER_OWNER, PASSES, QUILT_UNDER, SHAKE, coverSat, crestOf, edgeShort, handOn, holdsAfter, newQuilt, quiltAs, shoulderRock, slipOf, stirOf, type QuiltPose } from '@/game/staff/sleepQuilt'
 import { gulpSound } from '@/shops/grill/sounds/chewSound'
 import { chewFace, emptyMouth, jawAt, TASTE_S, type ChewFace, type Jaw } from '@/game/guests/chew'
 import { gulpAt, GULPER, gulpsDown, SIP_BACK, SIP_TIP } from '@/game/guests/gulp'
@@ -71,7 +71,7 @@ import { BOSS_BODY, bossWorn, layBeat, riseBeat, sleepsDown, wakesUp, shaken, sh
   behindDoorS, liftPose, LAY_S, type MorningBeat } from '@/game/staff/bossStamina'
 import { FOLD_BACK, FOLD_BOW, bowLift, bowOver, foldBowStep, layBowStep, unlayBowStep, type Ahead } from '@/game/staff/futonBow'
 import { bandOf } from '@/game/staff/bossBand'
-import { WAKE_SIT, WAKE_SPECS, WAKE_STRETCH, gather as wakeGather, quiltBack, sitUp, stretchUp as wakeStretchUp, wakeBeat, wakeFace, wakeTotal, WAKE_RUSH_S } from '@/game/staff/bossWake'
+import { WAKE_SIT, WAKE_SPECS, WAKE_STRETCH, gather as wakeGather, quiltBack, sitUp, stretchUp as wakeStretchUp, wakeBeat, wakeFace, wakeTotal, WAKE_RUSH_S, WAKE_S } from '@/game/staff/bossWake'
 import { SLEEP_TALK, TOSS, faceTurn, heaveAt, rollAt, talkOn, tossOn, tossStart, type TossNow } from '@/game/staff/sleepTurn'
 import { typeTimes } from '@/game/world/speechPace'
 import { BOSS_RESTLESS, RESTLESS_TOSS, SIGH, WORRY, debtWorry, elbowsPose, nervousLine, restlessFace, restlessOn, restlessStart, sighBreath,
@@ -96,6 +96,8 @@ import { VISIT_ASKED_S, VISIT_ASK_MS, visitDue, visitLen, visitSeen } from '@/ga
 import { safeClear, safeDropS, safeGo, safeLate, safeNext, safeRewind, safeStartS, safeTripS, safeTurnBack } from '@/game/staff/safeTrip'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { CUFF_PART, reachArm, sleeveCuff } from '@/scene/people/sleeves'
+import { applyReach, newFigureReach, undoReach, type FigureReach } from '@/scene/people/bodyReach'
+import { AT_THE_DOOR, AT_THE_FIRE, AT_WORK, CARRYING, OVER_THE_LEDGE, POSED, SAT } from '@/game/staff/shortArm'
 import { strokeHand } from '@/game/world/catPet'
 import { LAY_TIP, layTurn } from '@/scene/people/layHand'
 import { hugAt } from '@/shops/grill/guestbar/catMoves'
@@ -171,7 +173,7 @@ const WORRY_RECENT = 4, SIGH_RECENT = 3
 const remember = (list: number[], i: number, n: number) => { list.push(i); if (list.length > n) list.shift() }
 /** (item 1635) his face worn with a worry of the money a while after it's said (s); his words lying awake as he says them (scene's Typed: a
  * little slower than by day, a breath between, not as slow as in his sleep: 0.6, 1.6); how far down the quilt's slipped, up on his elbows
- * (BOSS_BED.futon.cover: his chest up out of it, its end at his belly; between the stir's top, 0.72, and sat up, COVER_SIT) */
+ * (BOSS_BED.futon.cover: his chest up out of it, turned back at his belly; between drawn up over him, 1, and sat up, COVER_SIT) */
 const WORRY_FACE_AFTER = 1.2
 export const AWAKE_SAY = { pace: 0.8, breath: 1.3 }
 const ELBOWS_COVER = 0.5
@@ -360,7 +362,7 @@ import { addArmParts, armOf, ARM_PARTS, bodyRound } from './bossArms'
 import { capShare } from '@/game/staff/armReach'
 import { keep } from '@/game/system/hotKeep'
 import { TORCH } from '@/shops/grill/kitchen/torchJob'
-import { TONGS_AIM, TONGS_HAND, TONGS_OFF, TONGS_TIP, handFor, holdTongs, openOn, lieAt, restTongs, turnTongs } from './bossTongs'
+import { TONGS_AIM, TONGS_HAND, TONGS_OFF, TONGS_TIP, handFor, holdTongs, tongsTo, openOn, lieAt, restTongs, turnTongs } from './bossTongs'
 import { bossActs, bossLooks, newBossActing, type BossActing, type FireNow } from './bossActing'
 import { DOOR_FROM, doneAtDoor, doorPlace, doorYaw, goThrough, leaveDoor, type DoorWalk, type How } from './doorRun'
 import { pinHand, type Pin } from '@/scene/people/pinnedHand'
@@ -741,6 +743,9 @@ type BedTrip = { phase: 'off' | 'go' | 'lay' | 'sleep' | 'waking' | 'rise' | 'aw
   /** (item 750) his face screwed up till when (shaken in his sleep); the shakes so far and when the last was; shaken enough to sit up (the
    * frame's to do); sat up only (not to get up); sat up awake since when */
   struggle?: number; shakes?: number; shakeAt?: number; wake?: boolean; sitOnly?: boolean; awakeAt?: number
+  /** (item 2030) when each of the last three shakes was, the oldest first (performance.now()); how far the quilt's slipped down off his face for them; how far
+   * his hands are to it (0 at his sides under it .. 1 on it), to draw it up or put it back */
+  shook?: number[]; slip?: number; hold?: number
   /** (item 1568) waking at the quick pace (wanted as he woke, or since): no stretch */
   wakeRush?: boolean
   /** (item 1569) his turning over and his words asleep (game/staff/sleepTurn), this night's; how far over he was as he woke (eased back
@@ -878,9 +883,62 @@ function shrineStand(scene: THREE.Object3D): { at: THREE.Vector3; face: THREE.Ve
   const off = c.clone().sub(o).setY(0).dot(out)
   return { at: c.addScaledVector(out, PRAY_OFF - off), face: out.negate() }
 }
-/** (item 624) how far he lifts, stirring (0 lying .. STIR_LIFT: a stir under the quilt, not a sit up through it, item 631): and down over STIR_MS */
+/** (item 624) how far he lifts, stirring (0 lying .. STIR_LIFT: a stir under the quilt, not a sit up through it, item 631): up as he's shaken, down again as he pulls
+ * the quilt up over himself (item 2030: game/staff/sleepQuilt's stirOf; it was one slow rise and fall over STIR_MS, begun again from lying at each shake) */
 const STIR_LIFT = 0.08
-const stirUp = (bd: BedTrip) => { const left = (bd.stir ?? 0) - performance.now(); if (left <= 0) return 0; const k = 1 - left / STIR_MS; return STIR_LIFT * Math.sin(Math.PI * k) }
+const stirUp = (bd: BedTrip) => (performance.now() < (bd.stir ?? 0) ? STIR_LIFT * stirOf(shookOf(bd)) : 0)
+/** (item 2030) how long ago each of the last three shakes of him was (s, the oldest first; none: Infinity), into SHOOK */
+const SHOOK = [Infinity, Infinity, Infinity]
+function shookOf(bd: BedTrip) {
+  const now = performance.now()
+  for (let i = 0; i < SHOOK.length; i++) SHOOK[i] = bd.shook ? (now - bd.shook[i]) / 1000 : Infinity
+  return SHOOK
+}
+/** (item 2030) his head behind his shoulders as he's rocked: so long (s), so much of their roll */
+const HEAD_LAG = { s: 0.055, of: 0.8 }
+/** (item 2030) the quilt as it lies over him this frame (as roasting/bossBed draws it), for his hands on it and for how much of his face it leaves bare; a hand's place
+ * on it, the world's */
+const QUILT_NOW = newQuilt(), QUILT_W = new THREE.Vector3()
+/** (item 2030) are his hands to be on it just now: drawing it up over himself, once its edge has come up past them; pulling it up again after he's shaken; putting it back
+ * as he sits up out of it; resting on it at his lap */
+function holdsQuilt(bd: BedTrip, cover: number) {
+  const ph = bd.phase
+  if (ph === 'lay') return cover > PASSES
+  if (ph === 'sleep') return holdsAfter(SHOOK[SHOOK.length - 1])
+  if (ph === 'waking') { const wb = wakeBeat(bd.t, !!bd.wakeRush); return wb.phase === 'open' ? (1 - wb.k) * (bd.wakeRush ? WAKE_RUSH_S : WAKE_S).open < HANDS.reach : wb.phase !== 'done' }
+  return ph === 'awake' || ph === 'relie' || (ph === 'rise' && riseBeat(bd.t).phase === 'sit')
+}
+/** (item 2030) a palm of his put to its place on the quilt (`p`, as it lies on the futon `on`): `side` 1 toward the futon's +x (his left hand's: he lies on his back, his head at
+ * its far end), `k` of the way out to it from under it; what its bone's to be at into `out`, `w` of the way there from what it's at */
+export function palmOnQuilt(on: THREE.Object3D | null, p: QuiltPose, hand: THREE.Object3D, palm: THREE.Vector3, side: 1 | -1, k: number, w: number, out: THREE.Vector3) {
+  if (!on) return
+  const h = handOn(p, OVER_OWNER, k, side)
+  palmAt(hand, palm, on.localToWorld(QUILT_W.set(h.x, h.y, h.z)), QUILT_P)
+  out.lerp(QUILT_P, w)
+}
+/** (item 2030) how far his hands are to resting at his lap, by how far the quilt's drawn up (turned back there: 1), and how much of the way there they're put as they're `hold` of
+ * the way to it */
+export const lapOf = (cover: number) => 1 - THREE.MathUtils.smoothstep(cover, 0.34, 0.66)
+export const holdW = (k: number, lap: number) => THREE.MathUtils.lerp(THREE.MathUtils.smoothstep(k, 0, 0.3), k, lap)
+const QUILT_P = new THREE.Vector3()
+/**
+ * (item 2030, the owner's 「棉被會蓋到鬍子以上一點，會比較有可愛感。」) his moustache under the quilt pressed down to `press` of its size, `down` toward his chin and `into` his face
+ * (his model's units: its ends turn up either side of his nose, past the quilt's edge; all of it in out of sight, a shake's slip of the quilt off it: a dark speck of it on his
+ * cheek otherwise), out at its own again as the quilt slips off it: sprung (`stiff`, `damp` a second), a
+ * touch past it and back. Its bone where it rests to begin with (put there each frame), before his head's turned. `short`, how far short of under his nose the quilt is (sleepQuilt's edgeShort; Infinity: none
+ * over him); `at`, its own (0 .. 1 and past it, and how fast)
+ */
+const TACHE = { press: 0.45, down: 0.035, into: 0.045, from: 0.045, to: 0.07, stiff: 260, damp: 17 }
+export const newTache = () => ({ k: 1, v: 0 })
+export function pressTache(tache: THREE.Object3D | undefined, at: { k: number; v: number }, short: number, dt: number) {
+  const to = TACHE.press + (1 - TACHE.press) * THREE.MathUtils.smoothstep(short, TACHE.from, TACHE.to)
+  if (!tache || (to === 1 && at.k === 1 && at.v === 0)) return
+  // (in steps short enough for it to settle, however long the frame)
+  for (let left = Math.min(0.1, dt); left > 1e-6; left -= 0.012) { const d = Math.min(0.012, left); at.v += ((to - at.k) * TACHE.stiff - at.v * TACHE.damp) * d; at.k += at.v * d }
+  if (to === 1 && Math.abs(at.k - 1) < 1e-3 && Math.abs(at.v) < 1e-2) { at.k = 1; at.v = 0 }
+  const k = (1 - at.k) / (1 - TACHE.press)
+  tache.scale.setScalar(Math.max(0.2, at.k)); tache.position.y -= TACHE.down * k; tache.position.z -= TACHE.into * k
+}
 /** scratch for his tongs in his hand (item 1732): where the old pair was held, in their parent's frame */
 const TONGS_POS = new THREE.Vector3(), TONGS_ROT = new THREE.Euler(), TONGS_Q = new THREE.Quaternion(),
   TONGS_ONE = new THREE.Vector3(1, 1, 1), TONGS_M = new THREE.Matrix4(),
@@ -940,6 +998,9 @@ const LIE_LIFT = 0.07 + 0.11
  * rest of him by 1.5, 28 cm over the mattress (tests/e2e/_lay1475.mjs outside git: HANDSWEEP)
  */
 export const HAND_LIE = { back: 0.14, out: 0.02 }
+/** (item 2030) how far out from his sides his hands are, lain back so far (0 stood or sat .. 1): out past them on his way down, in at them again once he's lain (his breath
+ * widens him: left out there, they came 4 cm up through the quilt's side at the top of it) */
+export const handsOut = (lie: number) => HAND_LIE.out * (THREE.MathUtils.smoothstep(lie, 0, 0.5) - THREE.MathUtils.smoothstep(lie, 0.8, 1))
 /** (item 1475) laid out from its head, how far from its foot (the bar's units) he's to be for the pillow to be put down behind him at its head
  * (his back as he stands 0.45 m behind his feet, the pillow 2.0 to 2.36 m from its foot, coming down from half a metre over it); and how
  * long it takes coming down (s: its beat of laying it down, item 1378's, before he stepped on) */
@@ -1040,9 +1101,9 @@ function morningBeatOf(bd: BedTrip): MorningBeat | null {
 /** (items 1110, 1111) sat up in his futon: how far back he leans (of lying flat, 0.38 it was, stood up about his feet), and how far up him the
  * quilt is (of pulled up to his chin: pushed down to his lap, his legs under it). (items 1352, 1357, the owner's 「避免棉被穿過身體」: at 0.5
  * its head end stood up through his belly and its swell was as high as his chest, as he sat and as he lay back down; this far down it's
- * over his legs to his lap, its swell lowered to his waist (bossBed.tsx's BossFuton lowers it pulled down under a fifth), and nothing of
- * him through it sat up or lying back: tests/e2e/_quiltsit1357.mjs) */
-const SIT_LIE = 0.1, COVER_SIT = 0.18
+ * over his legs to his lap, and nothing of him through it sat up or lying back: tests/e2e/_quiltsit1357.mjs; item 2030: turned back over itself
+ * there, its lining up: sleepQuilt's LAP) */
+const SIT_LIE = 0.1, COVER_SIT = LAP.up
 /** (dev) sent to bed now, however tired */
 const TO_BED = { now: false }
 /** (dev: `__bossAway.on = false`, as it was before item 659a's second follow-up: put down away from his place (or carried, or on his way
@@ -1999,6 +2060,8 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __bossFx?: typeof BOSS_FX }).__bossFx = BOSS_FX
 /** the parts of him that move on their own (his bones, after his body): his hands, what they hold, his moustache (bobbing as he talks
  * and breathes); his face is a painted patch, its expression a frame of its sheet (scene/faceSheet) */
+/** (item 2012) what he does with his hands at nothing: his arms are as long as they are, his body's not after them */
+const OWN_POSES = new Set(['', 'idle', 'walk', 'run', 'look', 'stretch', 'phone', 'drink', 'book', 'nod', 'sleep'])
 const BOSS_BONES = ['BossHandL', 'BossHandR', 'BossTongs', 'BossFan', 'BossMoustache', 'BossHeadBone', 'BossGlasses', 'BossHips', 'BossBand', 'BossNightHair',
   ...SPECS_FOLDS, ...ARM_PARTS]
 /** (items 1110, 1111, the owner's 「起來的樣子也很像不倒翁」) where his body bends at his waist (his hips' part, BossHips), of his body's height
@@ -2656,6 +2719,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   // (item 1843: one of those he's drawn by, the others the floor's (guestbar/ownerWalker): what's drawn goes from one to the next with nothing jumping)
   useEffect(() => joinFigures('owner', root, () => mover.current), [root])
   const body = useRef<THREE.Group>(null)
+  const shortReach = useRef<FigureReach | null>(null)
   const parts = useMemo(() => ({
     handR: root.getObjectByName('BossHandR'),
     handL: root.getObjectByName('BossHandL'),
@@ -2690,6 +2754,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   useEffect(() => () => bossSpecs('shop', null), [])
   // (his moustache at rest, to bob from)
   const tache = useMemo(() => parts.moustache?.position.clone() ?? new THREE.Vector3(), [parts])
+  const tacheAt = useRef(newTache())
   // (item 771, the owner's 「第一人稱看的到手」: through his own eyes the camera's at his eyes (app/Scene's BOSS_EYE), and his head (with his
   // moustache) folded to nothing for that view's own draw: the shadows drawn in it go without it; a washroom's mirror drawn within it (three's
   // Reflector draws the scene again, from its own camera, in the middle of the view's) has it back for its own picture, folded again after
@@ -2974,6 +3039,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
   const bathWait = useRef<{ then: 'bed' | 'her' | 'up'; travel: number; since: number } | null>(null)
   // (item 1358) his night as the editor opened on him in his futon (when he fell asleep, whether in his nightwear): back in it as it shuts
   const editSlept = useRef<{ since: number; nightwear: boolean } | null>(null)
+  /** (item 1999) the last next day he's been put at his place for (BOSS_BODY.dayOn) */
+  const dayOnSeen = useRef(BOSS_BODY.dayOn)
   /** (item 770) whether tonight's hour together at the bar was still to come last frame: just over, he's off to his futon if worn out */
   const hourWasDue = useRef(false)
   /** (item 635, the owner's 「老闆可以用滑鼠左鍵拖曳」) him carried by the pointer: where it is, where he was taken from (his parent's frame);
@@ -3297,6 +3364,17 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (leant in as far as his right hand's out from him: his left holds the bag down out to his left, no reaching in)
     const out = Math.hypot(r.x - feet.x, r.z - feet.z)
     return TILL_LEAN * THREE.MathUtils.clamp((out - TILL_REACH_FROM) / (TILL_REACH_FULL - TILL_REACH_FROM), 0, 1)
+  }
+  /** where his hands are, for what he carries: between his two palms as they're drawn (the hands' bones aren't on them: drawnCentre); and what he seasons with, in the right one */
+  const carriedAt = () => {
+    if (!parts.handR || !parts.handL) return
+    parts.handR.updateWorldMatrix(true, false); parts.handL.updateWorldMatrix(true, false)
+    palm.current ??= drawnCentre(root, parts.handR)
+    palmL.current ??= drawnCentre(root, parts.handL)
+    parts.handR.localToWorld(OWNER_GRILL.hand.copy(palm.current))
+    OWNER_GRILL.fingers.copy(OWNER_GRILL.hand)
+    OWNER_GRILL.holdTool?.()
+    OWNER_GRILL.hand.add(parts.handL.localToWorld(HAND_AT.copy(palmL.current))).multiplyScalar(0.5)
   }
   /**
    * (item 1213) his bank bag and the money in his hand at the till, where his palms are drawn: the bag in his left hand as it comes out of
@@ -3680,6 +3758,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (sleepSayUntil.current && performance.now() > sleepSayUntil.current) { sleepSayUntil.current = 0; setSleepSay(null) }
     const m = mover.current, b = body.current
     if (!m || !b) return
+    // (item 2012: his arms short, his body after his hands (scene/people/bodyReach): the last frame's off first)
+    const short = (shortReach.current ??= newFigureReach(b, [parts.handL, parts.handR], [root.getObjectByName('BossUpperL'), root.getObjectByName('BossUpperR')], [[() => parts.fan, 1]]))
+    undoReach(short)
     // (item 1949: his account book's pages, written out afresh as there's something new for them)
     keepBook(langNow())
     // (item 1493: on a turn at the first gate this frame, on his way through it or walked to it by the keys)
@@ -3707,6 +3788,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         for (let i = 0; i < 16; i++) if (Math.abs(was[i] - now[i]) > 1e-5) { edit = true; break }
       }
     }
+    // (item 1999: the clock set on to the next day's getting ready: up for hours by then, at his place, dressed, his futon away: this one frame as out of the editor with his place moved)
+    const nextDay = dayOnSeen.current !== BOSS_BODY.dayOn
+    if (nextDay) { dayOnSeen.current = BOSS_BODY.dayOn; edit = true }
     DAIS_ON.on = false
     // (the shop opening or shutting: he starts his round over, from his place)
     const shutting = SHOP_WAS.open && !open
@@ -3783,13 +3867,14 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       editSlept.current = null
       if (bd.phase === 'off' && m.parent) {
         const hd = Math.atan2(bd.head.x - bd.foot.x, bd.head.z - bd.foot.z)
-        bd.phase = 'sleep'; bd.toss = undefined; bd.wakeRoll = 0; bd.t = 0; bd.lie = 1; bd.legs = 1; bd.lean = 0; bd.specs = true; bd.sitOnly = false; bd.wake = false; bd.stir = 0
-        ff.on = true; ff.unroll = 1; ff.pillow = 1; ff.cover = 1; ff.fold = 0; ff.held = 0; ff.hug = 0; ff.head = false
+        bd.phase = 'sleep'; bd.toss = undefined; bd.wakeRoll = 0; bd.t = 0; bd.lie = 1; bd.legs = 1; bd.lean = 0; bd.specs = true; bd.sitOnly = false; bd.wake = false; bd.stir = 0; bd.shook = undefined; bd.hold = 0
+        ff.on = true; ff.unroll = 1; ff.pillow = 1; ff.cover = 1; ff.turned = 1; ff.fold = 0; ff.held = 0; ff.hug = 0; ff.head = false
         s.x = bd.feet.x; s.z = bd.feet.z; s.y = bd.off.y + FUTON.top * bd.bar; s.yaw = hd + Math.PI; s.vy = 0
         bd.nightwear = was.nightwear; setBossYukata(was.nightwear)
         BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = was.since; setAsleep(true)
       }
     }
+    if (nextDay) { editSlept.current = null; DORM_FUTONS.on = false; DORM_FUTONS.wake = 0; bd.upAlone = false }
     // (item 1244: the editor: none of his bath kept, back in his clothes; and in them whenever the shop's open)
     if (edit && (BOSS_BATH.up || bathWait.current)) { BOSS_BATH.up = false; bathWait.current = null }
     if ((edit || open) && bd.phase === 'off') setBossYukata(false)
@@ -4763,7 +4848,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           else if (bd.phase === 'go' || bd.phase === 'fromPray') {
             bd.phase = 'lay'; bd.t = 0; bd.bow = 0; bd.goPts = undefined; BOSS_BODY.bed = 'laying'; BOSS_BODY.since = performance.now(); ff.on = true
             // (item 1475: from its head)
-            ff.head = true; bd.onIt = false; bd.unlay = false; bd.pillowAt = undefined; bd.riseFrom = undefined; bd.bowFrom = undefined
+            ff.head = true; ff.turned = 0; bd.onIt = false; bd.unlay = false; bd.pillowAt = undefined; bd.riseFrom = undefined; bd.bowFrom = undefined
           }
           else if (bd.phase === 'toPray') { bd.phase = 'pray'; bd.t = 0; bd.claps = 0; bd.prayHold = undefined }
           // (item 1213: at the cashier's place behind the chair: up onto it)
@@ -5202,7 +5287,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           if (bd.lie > 0.3) bd.specs = true
         } else {
           ff.unroll = 1; ff.pillow = 1; bd.lie = 1; bd.legs = 1; bd.specs = true
-          ff.cover = beat.phase === 'cover' ? beat.k : 1
+          ff.cover = beat.phase === 'cover' ? easeIO(beat.k) : 1
           // (item 1287: asleep, the night's work behind him: none of its lines once he's up (bossLines' `worked`: 「收工的一杯最好喝。」 he said on his
           // way home to his fire woken at dawn, off his futon)
           if (beat.phase === 'asleep') {
@@ -5216,26 +5301,26 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       } else if (bd.phase === 'sleep') {
         // (item 624: shaken with nothing to get up for: he lifts a little and settles again, the quilt left over him (item 631: sat up
         // half way with it slid down, he came up through it))
-        // (item 1398, the owner's 「睡覺棉被可蓋住下巴」: the quilt over his chin, slipped down off it as he lifts stirring (game/staff/
-        // sleepQuilt), his chin up through it else)
-        bd.lie = 1; bd.legs = 1; ff.cover = stirCover(stirUp(bd) / STIR_LIFT)
+        // (item 2030, the owner's 「棉被會蓋到鬍子以上一點」: the quilt up to just under his nose; each shake slips it a little further down off his face, and he
+        // pulls it up there again (game/staff/sleepQuilt's slipOf). From here on turned back over itself as he comes up out of it)
+        bd.lie = 1; bd.legs = 1; ff.cover = 1; ff.turned = 1; bd.slip = slipOf(shookOf(bd))
         let wasOver = 0
         const lyingUp = !!BOSS_RESTLESS.now
         if (lyingUp) {
           // (item 1635, the owner's 「……且睡覺容易失眠。」: lying awake (game/staff/bossWorry, restlessTick): over onto his side and back far
           // more often than asleep, a sigh or a word of it where his Zz would rise, up on his elbows a while (the quilt slipped down off his
           // chest with him) and back down; asleep at last, on his back, his Zz from then)
-          const beat = restlessTick(dt, TOSS_DEV.off || stirUp(bd) > 0 || performance.now() < (bd.shake ?? 0))
+          const beat = restlessTick(dt, TOSS_DEV.off || performance.now() < Math.max(bd.stir ?? 0, bd.shake ?? 0))
           if (beat === 'sigh') { setSleepSay({ text: BOSS_RESTLESS.said.text, key: BOSS_RESTLESS.said.key }); sleepSayUntil.current = BOSS_RESTLESS.said.until }
           else if (beat === 'asleep') { BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now(); setLyingAwake(false); setAsleep(true); bd.toss = undefined }
-          if (BOSS_RESTLESS.now) ff.cover = Math.min(ff.cover, 1 - (1 - ELBOWS_COVER) * Math.min(1, elbowsPose(BOSS_RESTLESS.now, EL_POSE).up))
+          if (BOSS_RESTLESS.now) ff.cover = 1 - (1 - ELBOWS_COVER) * Math.min(1, elbowsPose(BOSS_RESTLESS.now, EL_POSE).up)
           const rt = BOSS_RESTLESS.toss
           if (rt) wasOver = rollAt(rt.from, rt.to, rt.t, RESTLESS_TOSS)
         } else {
           // (item 1569, the owner's 「然後老闆睡眠時，會翻身說夢話。」: now and then over onto his side and back, and a few words in his sleep
           // (game/staff/sleepTurn); not as he's shaken or stirs, nor a word as he's turning)
           const ts = bd.toss ??= tossStart(Math.random(), Math.random(), Math.random())
-          const still = !TOSS_DEV.off && stirUp(bd) === 0 && performance.now() >= (bd.shake ?? 0)
+          const still = !TOSS_DEV.off && performance.now() >= Math.max(bd.stir ?? 0, bd.shake ?? 0)
           if (TOSS_DEV.talk) { TOSS_DEV.talk = 0; ts.talk = 0; ts.t = Math.max(ts.t, TOSS.move) }
           tossOn(ts, dt, still, Math.random())
           const words = talkOn(ts, dt, still && ts.t >= TOSS.move, Math.random(), Math.random(), langNow())
@@ -5259,7 +5344,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       } else if (bd.phase === 'awake') {
         // (item 750: sat up, the quilt back, rubbing his eyes: asked (a click on him, the shop wanting him), up he gets and on with the rise
         // from its stand; asked nothing for AWAKE_WAIT_MS, he lies back down)
-        bd.lie = SIT_LIE; bd.legs = 1; ff.cover = COVER_SIT
+        bd.lie = SIT_LIE; bd.legs = 1; ff.cover = COVER_SIT; bd.slip = 0
         const nowA = performance.now(), asked = BOSS_BED.wanted || BOSS_BED.callAt > (bd.awakeAt ?? 0)
         if (asked) { bd.phase = 'rise'; bd.t = RISE_S.sit; bd.sitOnly = false }
         else if (sleepsAgain(bd.awakeAt ?? nowA, nowA, false)) {
@@ -5268,11 +5353,13 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         }
       } else if (bd.phase === 'relie') {
         // (item 750: back down onto his back, the quilt pulled up over him, and asleep again; wanted on the way down, up he sits again)
+        // (item 2030: with the quilt's fold in his hands all the way, as he sat up out of it (coverSat): left at his lap till he'd lain down, his arms were drawn out to it half as
+        // long again)
         bd.t += dt
         const beat = relieBeat(bd.t)
         if (BOSS_BED.wanted || BOSS_BED.callAt > BOSS_BODY.since) { bd.phase = 'rise'; bd.t = 0; bd.sitOnly = false }
-        else if (beat.phase === 'lie') { ff.cover = COVER_SIT; bd.legs = 1; bd.lie = SIT_LIE + (1 - SIT_LIE) * easeIO(beat.k) }
-        else if (beat.phase === 'cover') { bd.lie = 1; bd.legs = 1; ff.cover = COVER_SIT + (1 - COVER_SIT) * easeIO(beat.k) }
+        else if (beat.phase === 'lie') { const down = easeIO(beat.k); ff.cover = coverSat(1, 1 - down); bd.legs = 1; bd.lie = SIT_LIE + (1 - SIT_LIE) * down }
+        else if (beat.phase === 'cover') { bd.lie = 1; bd.legs = 1; ff.cover = coverSat(1 - easeIO(beat.k), 0) }
         else { bd.lie = 1; bd.legs = 1; ff.cover = 1; bd.phase = 'sleep'; bd.toss = undefined; bd.wakeRoll = 0; BOSS_BODY.bed = 'asleep'; BOSS_BODY.since = performance.now(); setAsleep(true) }
       } else if (bd.phase === 'waking') {
         // (item 1568, the owner's 「起床瞬間要有合適的動畫」: woken of a morning (it was the quilt thrown back and up he sat in 0.9 s, his eyes open
@@ -5287,10 +5374,10 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         }
         const wb = wakeBeat(bd.t, !!bd.wakeRush)
         bd.legs = 1; bd.lean = 0; bd.bow = 0
-        const slept = stirCover(stirUp(bd) / STIR_LIFT)
-        if (wb.phase === 'open') { bd.lie = 1; ff.cover = slept }
+        if (wb.phase === 'open') { bd.lie = 1; ff.cover = 1 }
         else if (wb.phase === 'sit') {
-          ff.cover = Math.min(1 - (1 - COVER_SIT) * quiltBack(wb.k), slept)
+          // (item 2030: turned back off his face to his chest, and falling to his lap as he comes up out of it)
+          ff.cover = coverSat(quiltBack(wb.k), sitUp(wb.k))
           bd.lie = 1 - (1 - SIT_LIE) * sitUp(wb.k)
         } else if (wb.phase === 'stretch') {
           bd.lie = SIT_LIE; ff.cover = COVER_SIT
@@ -5309,10 +5396,11 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           // (the quilt thrown back off him first, as he lies, then up he sits (item 631, the owner's 「睡覺動畫有破綻」: he sat up as it was
           // thrown back, through it, his arms and his shirt out through its top))
           // (items 1110, 1111: the quilt pushed down to his lap, then up he sits about his middle, his legs along the futon under it)
-          // (item 1398: up from his stir's top as he wakes (wakesUp leaves it be), the quilt not back up over his chin first)
-          ff.cover = Math.min(1 - (1 - COVER_SIT) * easeIO(Math.min(1, beat.k / 0.45)), stirCover(stirUp(bd) / STIR_LIFT))
+          // (item 2030: from as far down off his face as it had slipped (bd.slip, below), turned back to his chest, falling to his lap as he comes up)
+          const up = easeIO(Math.max(0, (beat.k - 0.45) / 0.55))
+          ff.cover = coverSat(easeIO(Math.min(1, beat.k / 0.45)), up)
           bd.legs = 1
-          bd.lie = 1 - (1 - SIT_LIE) * easeIO(Math.max(0, (beat.k - 0.45) / 0.55))
+          bd.lie = 1 - (1 - SIT_LIE) * up
         } else if (beat.phase === 'stand') {
           // (items 1110, 1111: the quilt thrown back, leant forward, his legs drawn in under him as he comes up off it, his glasses on again)
           // (item 1475: wanted as he got onto it, from where he was and as he was: `riseFrom`)
@@ -6127,7 +6215,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     // (item 1569: rolled about his length only as he's turned over asleep (below))
     b.rotation.y = 0
     // (item 1475: none of him under the quilt to lift it, but as he lies there (below))
-    QUILT_UNDER.breath = 0; QUILT_UNDER.stir = 0
+    const Q = QUILT_UNDER
+    Q.sit = 0; Q.heave = 0; Q.face = 0; Q.roll = 0; Q.slip = 0; Q.shakes.fill(Infinity)
     // (item 1616: bare-headed in his nightwear (item 1568), lain flatter and lower (layFromHead's LIE_BARE))
     const bare = DRESS.yukata, tilt = lieTiltOf(bare)
     // (item 1475: his breath asleep (below), eased in as he falls asleep and out as he wakes, 3 a second: put straight in and out, as he woke
@@ -6164,12 +6253,23 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         // (back on it by then: none left over for a rise later, from its start)
         if (bd.wakeRoll && bd.t >= 0.6 && (bd.phase === 'waking' || bd.phase === 'rise')) bd.wakeRoll = 0
         tossRoll = side * over * TOSS.roll * flat
-        b.rotation.y = tossRoll
+        // (item 2030, the owner's 「在搖醒老闆的時候，棉被被拉動的樣子很怪」: shaken, his shoulders rock over and back and settle (game/staff/sleepQuilt's
+        // shoulderRock), his head a moment behind them, the quilt after them; it was a tremble of all of him, 7 a second, on and off)
+        shookOf(bd)
+        let rocked = 0, behind = 0
+        for (const t of SHOOK) { rocked += shoulderRock(t); behind += shoulderRock(t - HEAD_LAG.s) }
+        b.rotation.y = tossRoll - SHAKE.roll * rocked
         turn = side * faceTurn(over, SLEEP_TURN) * flat - tossRoll
+        Q.sit = Math.max(0, Math.min(LAP.sat, Math.PI / 2 - lieTiltOf(true) - th))
+        Q.face = -(turn + tossRoll); Q.roll = -tossRoll
+        for (let i = 0; i < SHOOK.length; i++) Q.shakes[i] = SHOOK[i]
+        // (slipped down off his face, it's back with the rest of it as it's put back to his lap)
+        Q.slip = (bd.slip ?? 0) * THREE.MathUtils.clamp((ff.cover - COVER_SIT) / (1 - COVER_SIT), 0, 1)
+        turn += SHAKE.roll * HEAD_LAG.of * (rocked - behind)
         if (parts.hips) parts.hips.rotation.x = -(Math.PI / 2 - th) * legs
         const c = Math.cos(th), sn = Math.sin(th)
         b.position.z = legs * (-hipJ.y - (-hipJ.y * sn + hipJ.z * c))
-        b.rotation.z = performance.now() < (bd.shake ?? 0) ? Math.sin(T * 42) * 0.08 : 0
+        b.rotation.z = SHAKE.sway * rocked
         // (item 1475: and up off the futon by as much as has none of him in it, sitting down and lying back (layFromHead's lieLift); asleep,
         // by as much again as his breath swells him down into it)
         // (item 1569: and heaved up a little as he goes over, the quilt with him)
@@ -6206,8 +6306,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           b.scale.z *= 1 + WAKE_SIT.squash * 0.5 * g
           nod = WAKE_SIT.tuck * elbows.gather
         }
-        // (item 1475: what's under the quilt, for its middle to go up and down with (game/staff/sleepQuilt's quiltRiseBy))
-        QUILT_UNDER.breath = br; QUILT_UNDER.stir = bd.phase === 'sleep' ? stirUp(bd) / STIR_LIFT : 0
+        // (item 1475: what's under the quilt, for its middle to go up and down with)
+        Q.heave = CHEST_BY_BREATH * br
+        quiltAs(QUILT_NOW, ff.cover, ff.turned, ff.fold, Q)
       } else if (bend) {
         // (item 1455, the owner's 「不准穿模」: up on the front of his round foot as he's bowed, by as much as has it on the floor (bossGait's
         // footLift, as leant into his run, item 1441), his bob's if that's more: bowed about its middle, its front went 5.6 to 5.9 cm into the
@@ -6628,7 +6729,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (item 1475: lying back, down at his sides toward the mattress as he goes (his own frame's back) and out from them first (HAND_LIE):
       // as they hung, at his sides under the quilt's slope, they came up through its top; let straight down, into his round sides)
       if (bedOn && bd.lie > 0) {
-        const out = HAND_LIE.out * THREE.MathUtils.smoothstep(bd.lie, 0, 0.5), back = HAND_LIE.back * bd.lie
+        const out = handsOut(bd.lie), back = HAND_LIE.back * bd.lie
         R.x += out; L.x -= out; R.z -= back; L.z -= back
       }
       // (item 1568: waking, his hands pressed down by his hips as he comes up (propped on them), and up over his head as he stretches,
@@ -6665,8 +6766,14 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     PLATE_HELD.on = false
     // (item 1851: down by the cat, his arms reach all the way to his hands: scene/people/sleeves)
     // (item 1954: and at the till's phone, on its marble)
-    const armsOut = bedOn && trip && bd.phase === 'cat' ? easeIO(crouchOf(trip.t, trip.order)) : atCounter?.arm ?? 0
-    reachArm(parts.handR, act === 'lids' ? LIDS_LIE.R.k : armsOut); reachArm(parts.handL, act === 'lids' ? LIDS_LIE.L.k : armsOut)
+    // (item 2030: his hands to the quilt, and to it at his lap as he sits in it: his arms out to them there, under it as he lies)
+    const onQuilt = bd.hold = bedOn && ff.on ? THREE.MathUtils.clamp((bd.hold ?? 0) + (holdsQuilt(bd, ff.cover) ? dt / HANDS.reach : -dt / HANDS.let), 0, 1) : 0
+    const atLap = onQuilt > 0 && ff.turned ? lapOf(ff.cover) : 0
+    if (onQuilt > 0) { palm.current ??= drawnCentre(root, parts.handR!); palmL.current ??= drawnCentre(root, parts.handL!) }
+    const armsOut = bedOn && trip && bd.phase === 'cat' ? easeIO(crouchOf(trip.t, trip.order)) : onQuilt > 0 ? onQuilt * crestOf(ff.cover, ff.turned ? 1 : 0) : atCounter?.arm ?? 0
+    // (item 2012: and his right on the front door's leaf, a short arm to it as well)
+    const doorArm = bedOn ? easeIO(trip?.gate?.hand ?? 0) : 0
+    reachArm(parts.handR, act === 'lids' ? LIDS_LIE.R.k : Math.max(armsOut, doorArm)); reachArm(parts.handL, act === 'lids' ? LIDS_LIE.L.k : armsOut)
     if (bd.phase !== 'cat') CAT_FEED.rubbing = false
     if (bedOn && trip && parts.handR && parts.handL && (bd.phase === 'toCat' || bd.phase === 'cat' || bd.phase === 'back')) {
       palm.current ??= drawnCentre(root, parts.handR)
@@ -6686,11 +6793,18 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       // (item 1364: his futon taken up and carried: his palms on its far end low down either side, on their way out to it round its side as
       // he takes it up (futonHeld), the bones put for them; nothing of his walk's swing, his hands are full)
       if (futonHands) { palmAt(parts.handR, palm.current, FH_R, R); palmAt(parts.handL, palmL.current, FH_L, L) }
+      // (item 2030: his hands on the quilt (holdsQuilt): out from under it round its edge and hold of it there, on its fold as it's turned back off him; up
+      // off it as he stretches)
+      if (onQuilt > 0) {
+        const k = onQuilt * onQuilt * (3 - 2 * onQuilt), wb = bd.phase === 'waking' ? wakeBeat(bd.t, !!bd.wakeRush) : null
+        const w = holdW(k, atLap) * (wb?.phase === 'stretch' ? 1 - wakeStretchUp(wb.k) : 1), on = BOSS_BED.futon.obj
+        palmOnQuilt(on, QUILT_NOW, parts.handR, palm.current, -1, k, w, R); palmOnQuilt(on, QUILT_NOW, parts.handL, palmL.current, 1, k, w, L)
+      }
     }
     // (item 1452: through the bar's gates, and by what stands at them, his empty hands drawn in round his belly to before it (staff/ownerHands);
     // the plate, his futon, the till's bag: where those have them. Where he is this frame, and his right hand's side, the world's)
     const gh = gateHold.current, pw = m.parent?.matrixWorld.elements
-    if (catHands || futonHands) hang = false
+    if (catHands || futonHands || onQuilt > 0) hang = false
     if (pw) {
       const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), rx = pw[0] * cy - pw[8] * sy, rz = pw[2] * cy - pw[10] * sy, rl = Math.hypot(rx, rz) || 1
       // (item 1458: going over to his cook table for the cat's plate isn't on his way yet: drawn in before him, his hands were in it)
@@ -6739,7 +6853,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       overTo(R, reachFrom.current.r, reachT.current / reachS)
       overTo(L, reachFrom.current.l, reachT.current / reachS)
     }
-    const handRate = atCounter || reaching || act === 'lids' ? 1e3 : futonHands ? 1e3 : tieing ? (bd.t < 0.12 ? 20 : 1e3) : atTable && trip ? 22 + 38 * Math.min(1, (bd.phase === 'toCat' ? trip.grab : trip.stow) / 0.15) : catHands && PLATE_HELD.on ? 1e3 : tillHands || catHands ? 22 : 12
+    const handRate = atCounter || reaching || act === 'lids' ? 1e3 : futonHands || onQuilt > 0 ? 1e3 : tieing ? (bd.t < 0.12 ? 20 : 1e3) : atTable && trip ? 22 + 38 * Math.min(1, (bd.phase === 'toCat' ? trip.grab : trip.stow) / 0.15) : catHands && PLATE_HELD.on ? 1e3 : tillHands || catHands ? 22 : 12
     // (item 1452: a hand coming in, close on its way round his belly: eased after it at 12 it cut in through his side)
     const inR = hang ? 24 * closeOn(gh, true) : 0, inL = hang ? 24 * closeOn(gh, false) : 0
     // (item 1561: from where his act had it last frame, not from where his fan took it: kept apart (fanHand.own) while the fan has it)
@@ -6825,20 +6939,9 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
         if (act === 'wipe') { const k = Math.sin(wc.a * 2) * WIPE_WORK; cl.scale.x *= 1 + k; cl.scale.z *= 1 - k * 0.6 }
       }
     }
-    // (item 1213: his bag and the money in his hand at the till, where his palms now are)
-    tillHeld(tr, tillHands, s.yaw)
     // (item 1225: the plate in his hands, the fish on it; or put back on his table)
     catPlateHeld(camera, open)
-    // (where his hands are, for what he carries: between his two palms as they're drawn (the hands' bones aren't on them: drawnCentre))
-    if (grill && parts.handR && parts.handL) {
-      parts.handR.updateWorldMatrix(true, false); parts.handL.updateWorldMatrix(true, false)
-      palm.current ??= drawnCentre(root, parts.handR)
-      palmL.current ??= drawnCentre(root, parts.handL)
-      parts.handR.localToWorld(OWNER_GRILL.hand.copy(palm.current))
-      OWNER_GRILL.fingers.copy(OWNER_GRILL.hand)
-      OWNER_GRILL.holdTool?.()
-      OWNER_GRILL.hand.add(parts.handL.localToWorld(HAND_AT.copy(palmL.current))).multiplyScalar(0.5)
-    }
+    if (grill) carriedAt()
     // ---- (item 1561) his fan, at his waist, in his hand at the fire, or on its way between them and its holder, his right hand with it
     // on its way (staff/bossFanPose): after where his hands are for what he carries (OWNER_GRILL.hand) is taken, so a piece taken up off the
     // fire as he puts his fan down goes to where his hand's coming to, not off toward his waist
@@ -6918,6 +7021,13 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     rh.mv = ts.move; rh.mt = ts.t
     // ---- (item 1951) his phone in his right hand and his other's finger at its screen, over wherever they'd be otherwise; at his ear on a call
     if (phoning && parts.handR && parts.handL) cellHands(cell, cell.laid ? 'counter' : 'stand', parts.handR, parts.handL, parts.head, (parts.head?.userData.nod as { neck: number[] } | undefined)?.neck)
+    // ---- (item 2012) his hands no further off than a short arm goes, his body after them; what's in them below, where they are now
+    // (at the fire one hand's out over it, the other as he holds it before his chest: that's no reason to stay back)
+    short.own[0] = grill && !moving && (tongsAim || act === 'dab' || act === 'tongs')
+    applyReach(short, dt, (onDoor?.grip ?? 0) > 0 || (leafPin?.k ?? 0) > 0 ? AT_THE_DOOR : bedOn && (trip?.gate?.hand ?? 0) > 0.02 ? AT_THE_DOOR : atCounter ? SAT : (OWN_POSES.has(act) && !tillHands) || Math.abs(b.rotation.x) > 0.9 ? POSED : moving ? CARRYING : grill && !bedOn ? (act === 'cord' || act === 'lids' ? OVER_THE_LEDGE : AT_THE_FIRE) : AT_WORK)
+    // (item 1213: his bag and the money in his hand at the till, where his palms now are; item 2012: as what he carries and seasons with is, his arm no longer than it is)
+    tillHeld(tr, tillHands, s.yaw)
+    if (grill && !fs.move) carriedAt()
     // ---- what's in his hand: the tongs at the fire, the fan down the aisle; held at the right hand, swinging with it
     // (item 1829: its middle where its wrist, turned with what he acts out, has it)
     const hand = HAND_NOW.copy(REST.R)
@@ -7058,7 +7168,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
           TONGS_POS.lerp(TONGS_G, e).setY(TONGS_POS.y + TONGS_BY.toss * Math.sin(Math.PI * e))
           TONGS_Q.slerp(WRIST_Q.setFromEuler(TONGS_ROT.set(TONGS_BY.tip, TONGS_BY.round, 0)), e)
         }
-        holdTongs(parts.tongs.parent, TONGS_M.compose(TONGS_POS, TONGS_Q, TONGS_ONE), act === 'hold' && TONGS_AIM.holding ? openOn(TONGS_AIM.rod) : acts.open, g.over <= 0)
+        // (item 2012: his arm short, his hand's back from where their teeth would have been at what he's after: held out to it from where the hand is, by their end)
+        holdTongs(parts.tongs.parent, tongsTo(parts.tongs.parent, TONGS_POS, TONGS_Q, dt, tongsAim && g.over <= 0, TONGS_M), act === 'hold' && TONGS_AIM.holding ? openOn(TONGS_AIM.rod) : acts.open, g.over <= 0)
       } else { g.held = false; restTongs() }
     }
     // (his uchiwa the one from the holder on the table, fanning with it just now (his fan drawn above, item 1561); and while it's on its way
@@ -7154,6 +7265,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     if (parts.head && (puff || puffed.current)) { puffed.current = puff; parts.head.scale.set(1 + 0.045 * puff, 1 - 0.022 * puff, 1 + 0.018 * puff) }
     // (his moustache bobbing: with each breath, and up and down as he talks)
     if (parts.moustache) parts.moustache.position.set(tache.x, tache.y + Math.sin(T * 1.6) * 0.003 + (face === 'talk' ? 0.006 : face === 'talkWide' ? 0.012 : 0), tache.z)
+    // (item 2030: pressed down under the quilt, out again as it's off it)
+    pressTache(parts.moustache, tacheAt.current, bedOn && ff.on && bd.lie > 0.5 ? edgeShort(QUILT_NOW) : Infinity, dt)
     // (item 1274: his head nodded on his neck as he bows, his moustache with it; upright again otherwise)
     // (item 1827: thrown back, shaken and tipped with what he's acting out)
     // (item 1829: and round and down to what he's at, the most of it left out while he's acting something out; nodded and tipped with his work)
@@ -7178,6 +7291,8 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
     const bd = bed.current, now = performance.now()
     bd.shake = now + 380
     bd.struggle = now + 700
+    // (item 2030: each of the last three kept, for his shoulders and the quilt after them: shookOf)
+    bd.shook = [...(bd.shook ?? [-Infinity, -Infinity, -Infinity]).slice(1), now]
     if (BOSS_BED.wanted) { BOSS_BED.callAt = now; return }
     bd.shakes = shaken(bd.shakes ?? 0, bd.shakeAt ?? -1e9, now)
     bd.shakeAt = now

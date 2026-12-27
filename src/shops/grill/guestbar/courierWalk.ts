@@ -6,7 +6,7 @@ import { yieldTo } from '@/game/staff/commute'
 import { straightOn } from '@/game/staff/passBy'
 import { COMMUTERS, inLine } from '@/shops/grill/staff/commuteWalk'
 import { doorOnWay, doorPlace, doorYaw, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
-import { comingAlong, faceBy, goBy, goOn, groundOf, offOf, type Ground } from '@/shops/grill/staff/goBy'
+import { comingAlong, faceBy, goBy, goOn, groundOf, nextAhead, offOf, type Ground } from '@/shops/grill/staff/goBy'
 import type { Way } from './doorBoxes'
 
 /** a point of his way he may be kept at: whether he's to wait there still (asked with how long he has, s), and the longest he does */
@@ -18,11 +18,13 @@ export type Walk = {
   ground: Ground | null
   /** (item 2026) no further along than this, this frame: at a door he's still to open, or to shut after him (staff/doorRun) */
   most?: number
+  /** how long he's been kept behind somebody in it (s) */
+  behind: number
 }
 export function newWalk(way: THREE.Vector3[], top: number, holds: Hold[] = [], door: readonly [number, number] | null = null): Walk {
   const at = [0]
   for (let i = 1; i < way.length; i++) at.push(at[i - 1] + way[i].distanceTo(way[i - 1]))
-  return { way, at, len: at[at.length - 1], d: 0, v: 0, top, holds, door, ground: null }
+  return { way, at, len: at[at.length - 1], d: 0, v: 0, top, holds, door, ground: null, behind: 0 }
 }
 export const holdAt = (at: number, most: number, wait: Hold['wait']): Hold => ({ at, wait, most, waited: 0 })
 const FRONT = ['front'] as const
@@ -39,9 +41,15 @@ export function stoodBy(at: DoorWalk | null, floor: THREE.Object3D, p: THREE.Vec
 const PICK_UP = 7, BRAKE = 9
 /** how far before a place he's asked to wait at it's looked at */
 const LOOK = 0.8
+/** (item 1999) the doorway and its steps: nobody gone round there, so whoever's in it before him goes on first. From how far before it he looks, and going out how far before it they're in it, stood
+ * just in from it (the way's own measure); how far behind them he keeps, how much more he slows down over, how far to either side of his way they're in it (the world's); and how long he stands so before he's to come by after
+ * all, at that share of his pace */
+const BEHIND = { from: 1.4, in: 0.45, keep: 0.82, over: 1.5, half: 0.72, most: 8, by: 0.4 } as const
 /** those come in to work, coming at him: he makes room for them as they do for him, half of it each (their pace, the world's a second) */
 const AT_HIM: number[] = [], THEIRS = 2.6
-const ME = { p: new THREE.Vector3(), dir: new THREE.Vector3(), was: new THREE.Vector3(), go: new THREE.Vector3(), to: new THREE.Vector3() }
+const ME = { id: '', p: new THREE.Vector3(), dir: new THREE.Vector3(), was: new THREE.Vector3(), go: new THREE.Vector3(), to: new THREE.Vector3() }
+/** (himself, or another at the boxes: those have rules of their own between them, porter's) */
+const notHim = (id: string) => id === ME.id || !!COMMUTERS.get(id)?.port
 
 /** where he's got to along it, and the way's direction there (into ME) */
 function along(w: Walk) {
@@ -94,8 +102,20 @@ export function walkOn(w: Walk, id: string, dt: number, floor: THREE.Object3D, r
   c.p.copy(ME.p); c.go.copy(ME.go); c.trip = true; c.way = g.way; c.at = w.d * g.perM; c.foot = w.v * g.perM
   // (round those about, but in the doorway: straight through it)
   const inDoor = !!w.door && w.d > w.at[w.door[0]] - 0.05 && w.d < w.at[w.door[1]] + 0.02
+  // (item 1999: with a line at the door the stock keeper, off out to sign, walked through one of them stopped in it on their way out, 0.07 of the floor's apart; two bodies are 0.3)
+  let kept = false
+  if (w.door && w.d > w.at[w.door[0]] - BEHIND.from && w.d < w.at[w.door[1]] + 0.02 && ME.dir.lengthSq() > 1e-8) {
+    // (along his way, not as he's stepping aside of it)
+    ME.id = id
+    const to = ME.to.copy(ME.dir).transformDirection(floor.matrixWorld), outward = w.way[w.door[1]].z > w.way[w.door[0]].z
+    const from = Math.max(0.05, (w.at[w.door[0]] - (outward ? BEHIND.in : 0) - w.d) * g.perM)
+    const k = Math.min(1, Math.max(0, (nextAhead(ME.p.x, ME.p.z, to.x, to.z, from, BEHIND.half, inLine, notHim) - BEHIND.keep) / BEHIND.over))
+    kept = k < 1
+    w.behind = k < 0.12 ? w.behind + dt : Math.max(0, w.behind - 2 * dt)
+    slow = Math.min(slow, w.behind > BEHIND.most ? BEHIND.by : k)
+  }
   let by = 1
-  if (inDoor) goOn(g, dt)
+  if (inDoor || kept) goOn(g, dt)
   else by = goBy(g, w.d, end, w.top, dt, inLine, room, c.port ? id : undefined, AT_HIM)
   const left = Math.max(0, end - w.d), want = Math.min(w.top * slow * by * (inDoor ? 0.8 : 1), Math.sqrt(2 * BRAKE * 0.7 * left))
   w.v = want > w.v ? Math.min(want, w.v + PICK_UP * dt) : Math.max(want, w.v - BRAKE * 1.6 * dt)

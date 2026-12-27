@@ -10,6 +10,7 @@ import { stillSeen } from '@/game/kitchen/chefFlow'
 import { RUSH, goneHome } from '@/game/world/shopState'
 import { keep } from '@/game/system/hotKeep'
 import { emptyKama, type Kama } from '@/game/kitchen/rice'
+import type { RiceMix } from '@/game/kitchen/riceKinds'
 import type { PrepJob } from '@/game/staff/closedTalk'
 import { emptyPot, type Heat, type SoupPot } from '@/game/kitchen/soup'
 import { fullStand } from '@/game/kitchen/sakeStand'
@@ -446,12 +447,19 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * the staff's door its middle lies and how far along the wall toward the corner; his way there from his fire and where its foot and its head
  * lie (Roasting's BossBedWays, in the grill's frame: `frame` that frame's group); whether he's wanted (the shop open), when the player last
  * came to his fire; and how far through laying it down, getting in and folding it away it is (Boss writes it, BossFuton draws it). Where
- * it goes (item 561, the owner's box drawn on the floor, 「睡覺位置看要不要改在這」): its middle 0.42 into the room and 1.435 along the wall
+ * it goes (item 561, the owner's box drawn on the floor, 「睡覺位置看要不要改在這」): its middle 0.51 into the room and 1.2 along the wall
  * the other way from the corner (the open floor right of the door as one looks from the bar; it was 0.46 in and 0.1 toward the corner, by
  * the potted bamboo), searched round from there for the nearest place it lies clear (Roasting's floorMap). (item 1557) `quiltW` the quilt's
  * width laid out over him (blender/futon.py's KW): wider than the mattress, out past it either side in the air (the owner's shot: over the
- * kabuto's stand beside it), so the place is found clear as wide as that */
-export const FUTON = { W: 0.62, L: 1.25, top: 0.07, out: 0.42, along: -1.435, quiltW: 0.78 }
+ * kabuto's stand beside it), so the place is found clear as wide as that. (item 2030: 0.42 in and 1.435 along till then, its foot and the
+ * quilt's corner 25 cm into that stand all the same: midway between the door's strip and the stand now, and clear of the door's sill down the
+ * wall behind it and of its panel slid open there) */
+export const FUTON = { W: 0.62, L: 1.25, top: 0.07, out: 0.51, along: -1.2, quiltW: 0.78 }
+/** (item 2030) how far either way from its middle a place has to be clear for it (the bar's units; bossBed's futonFits): a hand past the
+ * mattress all round. Its quilt hangs out further at the sides, 9 cm over the floor: nearly to its hem, no hand's margin past that (the map's
+ * squares are 5 cm): the sill the staff's door runs in now (item 2018) is 22 cm out from the wall, the first stool's seat 1.81 m out where it's
+ * sat at, the quilt 1.56 m wide; with 6 cm past the hem as well, there was no room for it between them */
+export const FUTON_ROOM = { wide: Math.max(FUTON.W / 2 + 0.03, FUTON.quiltW / 2 - 0.02), long: FUTON.L / 2 + 0.03 }
 /** (item 1287) the owner's ways from his fire (Roasting's BossBedWays, in the grill's frame): `path` to where he stands at his futon's foot to
  * lay it out, `up` to the staff's door and through it (his bath, item 1244; the room upstairs, item 637), `down` from behind that door to where
  * he stands at his futon (down from his bath); where its foot and its head lie, the door (behind it, at the stair's foot) and the floor before
@@ -524,7 +532,7 @@ export const BOSS_BED = keep(import.meta.hot, 'BOSS_BED', {
    * (`obj`: BossFuton's group, the futon's own frame), not BossFuton where it lay. (Item 1475, the owner's 「不准穿模」) `head`: laid out
    * from its head end tonight (he stands off its head to spread it, and steps on there: game/staff/layFromHead), its mattress spread from
    * there along to its foot, the quilt's fold going with the spreading end (else from its foot, as it's folded of a morning) */
-  futon: { on: false, foot: new THREE.Vector3(), yaw: 0, unroll: 0, pillow: 0, cover: 0, fold: 0, held: 0, hug: 0, head: false, obj: null as THREE.Object3D | null },
+  futon: { on: false, foot: new THREE.Vector3(), yaw: 0, unroll: 0, pillow: 0, cover: 0, turned: 0, fold: 0, held: 0, hug: 0, head: false, obj: null as THREE.Object3D | null },
 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as { __bossBed?: typeof BOSS_BED }).__bossBed = BOSS_BED
 /**
@@ -2150,7 +2158,8 @@ export const GUEST_DRANK = keep(import.meta.hot, 'GUEST_DRANK', new Map<number, 
  */
 // (empty when the day starts, the third cook to cook it (the owner's, 2026-11-11): it opened with a pot's worth cooked)
 /** (`batch`: how many portions the pot on the stove was set on with, what it's full of once cooked (item 199)) */
-export const RICE: { rice: number; kama: Kama; washing: boolean; batch: number
+/** (item 2021) `mix`: which rices it's of, and how much of each (none said: the plain one); a portion of it's 83⅓ g of raw rice (riceKinds) */
+export const RICE: { rice: number; kama: Kama; washing: boolean; batch: number; mix?: RiceMix
   /** how far its lid's lifted off by the one scooping a bowl of rice from it (0..1, item 206: GuestBar3D's scoop; Decor draws it) */
   lid: number } = keep(import.meta.hot, 'RICE', { rice: 0, kama: emptyKama(), washing: false, batch: 20, lid: 0 })
 /**
@@ -2243,7 +2252,9 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window,
 /** the finished rice balls in their case at the rice-ball counter's end (game/rice, item 129; under its glass since item 1972, on a bamboo tray till then): the third cook shapes them ahead
  * (GuestBar3D's plater), the head chef's fetcher takes an order's out of it first (Roasting; with none in it, he shapes them); kitchen/PrepCounter shows as
  * many. Empty as the shop's first set out (item 229: three stood on it with no rice in stock or cooked; they're shaped from the cooker's) */
-export const ONIGIRI_TRAY = keep(import.meta.hot, 'ONIGIRI_TRAY', { n: 0 })
+export const ONIGIRI_TRAY: { n: number
+  /** (item 2021) what the rice of those in it is */
+  mix?: RiceMix } = keep(import.meta.hot, 'ONIGIRI_TRAY', { n: 0 })
 /** where they stand in it, in the counter's own frame (blender/prepcare.py's case: its middle, ONI_Z): each one's middle, 9.9 over the leaf it's on, and its turn */
 export const PREP_TRAY = { x: 0.865, up: WORK_TOP + 0.017 + 0.099, z: [0.01, 0.16, 0.31], turn: [-0.07, 0.05, -0.03] }
 /** (item 392) the third cook grating daikon at the rice-ball counter's grater (GuestBar3D): whether now, and in the world, where the hand holds

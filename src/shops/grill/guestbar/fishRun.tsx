@@ -5,6 +5,7 @@ import { useGLTF } from '@react-three/drei'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { FZ_TAKE, freezerGrabS, freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, freezerTakeS } from '@/game/kitchen/freezerTake'
+import { AT_THE_FREEZER } from '@/game/staff/shortArm'
 import { FREEZER, FREEZER_HELD } from '@/shops/grill/decor/Decor'
 import { BOSS_BED, CAT_FEED, CAT_MEAL } from '@/shops/grill/bar'
 import { freezerGrip, freezerLid, freezerWay, storeSpot } from '@/shops/grill/roasting/crew'
@@ -52,7 +53,7 @@ function inHand(o: THREE.Object3D, palm: THREE.Vector3 | null) {
 /** let go of whatever he has in hand */
 export function fishAway(o: THREE.Object3D | null) {
   if (held) held.visible = false
-  if (o) { o.userData.holdR = o.userData.holdL = undefined; o.userData.armOut = false; o.userData.stoop = false }
+  if (o) { o.userData.holdR = o.userData.holdL = undefined; o.userData.armOut = false; o.userData.stoop = false; o.userData.reachRoom = undefined }
 }
 
 /** his hands, the lid and the fish this frame (`b.t` into where he is with it), `o` his figure; whether he's done there */
@@ -78,6 +79,7 @@ export function fishHands(b: Take, o: THREE.Object3D, scene: THREE.Object3D, ste
     const right = b.right !== false, inn = freezerHoldAt(k, b.up), off = freezerLidHandAt(k, b.up)
     if (inn > 0) REACH_HAND.lerp(carryAt(o, right ? -1 : 1, A), inn)
     ud.armOut = true
+    ud.reachRoom = AT_THE_FREEZER
     ud.stoop = { bend: freezerLeanAt(k, b.up) * 1.2, squat: 0, back: 0, nod: -0.1 }
     // (the lid's hand off it once it's down, back to his side as it hangs)
     const onLid = off < 0.05 ? LID_HAND : undefined
@@ -90,7 +92,7 @@ export function fishHands(b: Take, o: THREE.Object3D, scene: THREE.Object3D, ste
   if (b.phase === 'back' && b.has) {
     const right = b.right !== false
     carryAt(o, right ? -1 : 1, REACH_HAND)
-    ud.armOut = false; ud.stoop = false
+    ud.armOut = false; ud.stoop = false; ud.reachRoom = undefined
     ud.holdR = right ? undefined : REACH_HAND
     ud.holdL = right ? REACH_HAND : undefined
     inHand(o, REACH_HAND)

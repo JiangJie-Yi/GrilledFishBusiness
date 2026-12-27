@@ -3,14 +3,12 @@
 import * as THREE from 'three'
 import { DOORWAY, type Pt } from '@/game/staff/dormPlaces'
 import { throughDoor } from '@/game/staff/dormHome'
-import { DOORS, type DoorId } from '@/game/world/doorHands'
+import type { DoorId } from '@/game/world/doorHands'
 import type { Pin } from '@/scene/people/pinnedHand'
 import { doorHands, doorOnWay, doorPlace, doorYaw, leaveDoor, newPin, type DoorWalk, type How } from '@/shops/grill/staff/doorRun'
 
 /** the room's metres: its leaf's own line, the middle of the way through it, the floor; how far it slides; a figure's own measure up here (DormRoom's FIG_SCALE) */
 export const BALCONY_DOOR = { x: 1.832, z: (DOORWAY.z0 + DOORWAY.z1) / 2, floor: 0.055, slide: 0.6, scale: 0.823 }
-/** how high its iron pull is to be for a hand of theirs (over their heads, as the model has it) */
-export const BALCONY_PULL = BALCONY_DOOR.floor + DOORS.balcony.pull.up * BALCONY_DOOR.scale
 
 const DOOR: readonly DoorId[] = ['balcony'], HOW: How = { hands: 'free' }
 /** how quick they're back on their own way, called off from it half way (metres a second); how quick they turn */

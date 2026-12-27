@@ -1,14 +1,14 @@
 // (item 1999, the owner's 「貨物運送改成送到門口即可，會由掌櫃簽收，如掌櫃不在由老闆，若老闆不在再由倉儲，然後最後是倉儲搬進儲藏室。」)
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { APART, boxesLeft, carryIn, DOOR_COLUMNS as COLUMNS, DOOR_PLACES as PLACES, goodsOfOrder, ordersText, packed, readOrders, skippedTo, stageOf, type Order, type Orders, type Van } from '@/game/stock/deliveries'
-import { allDown, allInBy, BETWEEN, calledFor, clearsFire, columnOf, freePlaces, hearthWaits, LEFT_LONG, levelOf, mayCarry, nextStack, placesFor, setDown, SIGN_WAIT, signFor, stacksOf, TOGETHER, toTheDoor, whoCarries, whoSigns, type AtHearth, type Hands } from '@/game/stock/doorStack'
+import { APART, boxesLeft, carryIn, coming, DOOR_COLUMNS as COLUMNS, DOOR_PLACES as PLACES, goodsOfOrder, ordersText, packed, readOrders, skippedTo, stageOf, type Order, type Orders, type Van } from '@/game/stock/deliveries'
+import { allDown, allInBy, BETWEEN, calledFor, clearsFire, columnOf, freePlaces, hearthWaits, LEFT_LONG, levelOf, mayCarry, nextStack, placesFor, setDown, SIGN_WAIT, signFor, SKIP_SEES, skippedToDay, stacksOf, TOGETHER, toTheDoor, whoCarries, whoSigns, type AtHearth, type Hands } from '@/game/stock/doorStack'
 import { WANTED_AT } from '@/game/stock/usePace'
 import { lotsOf } from '@/game/stock/vanRun'
 import { OPEN_AT } from '@/game/world/hours'
 
 const order = (id: number, van: Van, due: number, goods: Record<string, number>): Order => ({ id, van, boxes: packed(goods), paid: 100, at: due - 60, due })
-const FISH = { Salmon: 40, Aji: 40, Saury: 40, Rice: 40 }, BEER = { 'drink:beer': 48, 'drink:cola': 24 }
+const FISH = { Salmon: 40, Aji: 40, Saury: 40, Rice: 40 }, BEER = { 'drink:beer': 48, 'drink:cola': 24 }, PAPER = { Charcoal: 60, 'supply:napkin': 100 }
 const DUE = 15 * 60
 /** all of an order put down by the door, an armful at a time, as its driver does */
 const unload = (orders: Orders, id: number): Orders => {
@@ -187,6 +187,69 @@ feature('貨送到門口（第 1999 項）', () => {
       expect(stacksOf(two.list)).toHaveLength(1)
       expect(two.list[1].signed).toBeUndefined()
       expect(stacksOf(bad([99]).list)).toEqual([])
+    })
+  })
+
+  scenario('按「前往下一個營業日」跳到 16:00：看得到最後一台車來、簽收、搬進去，東西不會算兩次', ({ given, when, then, and }) => {
+    const NOW = 16 * 60, all = (o: Orders, van: Van) => goodsOfOrder(o.list.find((x) => x.van === van)!)
+    const sum = (...gs: Record<string, number>[]) => gs.reduce<Record<string, number>>((t, g) => { for (const [k, n] of Object.entries(g)) t[k] = (t[k] ?? 0) + n; return t }, {})
+    /** the rest of it carried in, and what that put in the stock */
+    const rest = (o: Orders, id: number) => { let a = o; const g: Record<string, number>[] = []; o.list.find((x) => x.id === id)!.boxes.forEach((_, k) => { const r = carryIn(a, id, k); a = r.orders; g.push(r.goods) }); return { goods: sum(...g), left: a.list.length } }
+    given('下午有食材、飲料、用品三台', (w) => { w.o = { next: 4, list: [order(1, 'food', DUE, FISH), order(2, 'drinks', DUE + APART, BEER), order(3, 'goods', DUE + 2 * APART, PAPER)] } })
+    when('時鐘一跳就到 16:00', (w) => { w.r = skippedToDay(w.o, NOW) })
+    then('食材與飲料已經在庫存裡；用品那台 16:03 才開到門口', (w) => {
+      expect(w.r.goods).toEqual(sum(all(w.o, 'food'), all(w.o, 'drinks')))
+      expect(w.r.vans).toEqual(['food', 'drinks'])
+      expect(w.r.orders.list.map((o) => [o.van, o.due % 1440])).toEqual([['goods', NOW + 3]])
+      expect(calledFor(w.r.orders.list, NOW)?.van).toBe('goods')
+    })
+    and('用品搬進倉庫才算庫存，加起來剛好是訂的那些；重新載入也一樣', (w) => {
+      const kept = readOrders(ordersText(w.r.orders))
+      expect(kept).toEqual(w.r.orders)
+      expect(rest(kept, 3)).toEqual({ goods: all(w.o, 'goods'), left: 0 })
+    })
+    and('沒有用品就換飲料那台', (w) => {
+      const r = skippedToDay({ ...w.o, list: w.o.list.slice(0, 2) }, NOW)
+      expect(r.orders.list.map((o) => o.van)).toEqual(['drinks'])
+      expect(r.goods).toEqual(all(w.o, 'food'))
+    })
+    and('開店少不了的（木炭只剩幾根）先算進庫存，箱子照樣搬，不會再加一次', (w) => {
+      const r = skippedToDay(w.o, NOW, (id) => id in PAPER)
+      expect(r.goods).toEqual(sum(all(w.o, 'food'), all(w.o, 'drinks'), all(w.o, 'goods')))
+      expect(coming(r.orders)).toEqual({})
+      expect(rest(readOrders(ordersText(r.orders)), 3)).toEqual({ goods: {}, left: 0 })
+    })
+    and('一台車裝得再多，也只留一趟（16:35 左右搬完），開店少不了的不留', () => {
+      const big = order(1, 'goods', DUE, Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`supply:x${i}`, 60]))), n = lotsOf(big.boxes).length
+      expect(n).toBeGreaterThan(SKIP_SEES.van)
+      const r = skippedToDay({ next: 2, list: [big] }, NOW), left = goodsOfOrder(r.orders.list[0], true)
+      expect(lotsOf(r.orders.list[0].boxes)).toHaveLength(SKIP_SEES.van)
+      expect(sum(r.goods, left)).toEqual(goodsOfOrder(big))
+      const q = skippedToDay({ next: 2, list: [big] }, NOW, (id) => id in left)
+      expect(Object.keys(coming(q.orders)).length).toBeGreaterThan(0)
+      expect(Object.keys(coming(q.orders)).some((id) => id in left)).toBe(false)
+    })
+    and('那天只有食材：門口留一兩疊簽收好的等人搬，裡面的東西已經算在庫存裡', (w) => {
+      const o = { ...w.o, list: w.o.list.slice(0, 1) }, r = skippedToDay(o, NOW)
+      expect(r.goods).toEqual(all(w.o, 'food'))
+      const there = stacksOf(r.orders.list)
+      expect(there.length).toBeGreaterThan(0)
+      expect(there.length).toBeLessThanOrEqual(SKIP_SEES.food)
+      expect(there.every((s) => s.signed && s.place < 3)).toBe(true)
+      expect(coming(r.orders)).toEqual({})
+      expect(rest(readOrders(ordersText(r.orders)), 1)).toEqual({ goods: {}, left: 0 })
+    })
+    and('後面還有車要來，或跳過了開店時間：到了的就是到了', (w) => {
+      const more = { next: 5, list: [...w.o.list, order(4, 'drinks', NOW + 10, BEER)] }
+      expect(skippedToDay(more, NOW).orders.list.map((o) => o.id)).toEqual([4])
+      expect(skippedToDay(w.o, 18 * 60).orders.list).toEqual([])
+      expect(skippedToDay(w.o, 18 * 60)).toEqual(skippedTo(w.o, 18 * 60))
+    })
+    and('那台車已經在門口搬到一半，就讓它接著搬', (w) => {
+      const [ks] = lotsOf(w.o.list[2].boxes), half = setDown({ ...w.o, list: [w.o.list[2]] }, 3, ks, 0)
+      const r = skippedToDay(half, NOW)
+      expect(r.orders.list).toEqual(half.list)
+      expect(r.goods).toEqual({})
     })
   })
 

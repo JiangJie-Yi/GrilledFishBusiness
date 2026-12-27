@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { signerSays } from '@/data/deliveryText'
 import type { Lang } from '@/data/i18n'
 import type { BoxKind } from '@/game/stock/deliveries'
-import { nextStack, whoCarries, type Porter } from '@/game/stock/doorStack'
+import { nextStack, SIGN_WAIT, whoCarries, whoSigns, type Porter } from '@/game/stock/doorStack'
 import { smooth } from '@/game/stock/vanRun'
 import { ON_WAY, SHOP, STAFF_TALK } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
@@ -33,7 +33,7 @@ const ARM: Readonly<Record<Porter, { out: number; up: number; tall: number }>> =
 const OVER = 0.035
 /** the longest he waits (s): at the front door for those coming the other way, by the counter's end for whoever's in there before him and for anyone else coming out along the aisle, before
  * the stock room for its lane; out there for the other of them to be by, or in the aisle for him to be stood out of the way; and (`one`) till the doorway's his way */
-const WAITS = { door: 5, one: 10, by: 14, aisle: 5, lane: 9, out: 14 } as const
+const WAITS = { door: 9, one: 10, by: 14, aisle: 5, lane: 9, out: 14 } as const
 /** in by the counter's end (the floor's x and z), out of the way of those coming out along the first aisle; past there one of them at a time */
 const LET_BY = { x: 0.66, z: 2.2, i: 7.6 } as const, INSIDE_Z = 1.76, OUT_Z = 2.45
 /** out on the steps (the floor's z), the ground before the stacks somebody's yet: to one side of them, the way in and whoever signs left room, till it's his */
@@ -82,8 +82,11 @@ export function portWanted(who: Porter): boolean {
   if (asked(who)) return true
   return !!leftOut() && carriers().includes(who) && !!nextStack(ON_ORDER.orders.list, heldKeys(), upKeys())
 }
-/** the same, and only somebody else in the way of it just now: he stays by for it, nothing else begun meanwhile (a fridge filled first, he was at it in the owner's way with the stacks stood out there) */
-export const portSoon = (who: Porter) => !!DOOR.scene && (!!asked(who) || carriers().includes(who))
+/** the driver's bringing it to the door just now, and it'll be the stock keeper's to sign for, were he free: nobody at the till, the owner at his fire */
+const signsNext = () => VAN_NOW.bringing && whoSigns({ ...handsNow(), stock: { ...DOOR.stock, free: true } }, SIGN_WAIT.manager) === 'stock'
+/** the same, and only somebody else in the way of it just now: he stays by for it, nothing else begun meanwhile (a fridge filled first, he was at it in the owner's way with the stacks stood out
+ * there; or, of an evening, as the driver's board was held out, and he drove off with the slip left on the boxes) */
+export const portSoon = (who: Porter) => !!DOOR.scene && (!!asked(who) || carriers().includes(who) || (who === 'stock' && signsNext()))
 /** the stock keeper come to work, the doors not open yet and what a van's brought stood there signed for: up to it along the pavement, and a stack of it in with him; null with none for him.
  * `home`: his own place in there */
 export function portAsHeComes(id: string, home: PortTrip['home']): PortTrip | null {

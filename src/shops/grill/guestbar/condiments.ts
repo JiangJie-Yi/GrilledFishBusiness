@@ -18,9 +18,12 @@ import { DASHING, EAT_PHASE, FED, GRILL_COUNTERS, SIDE_EATING, SOY_DISH_AT } fro
 import type { DashHand } from '@/scene/people/FolkFigure'
 import type { Shown } from './seats'
 
-/** (item 1967) the tray (blender/barsetting.py's TRAY): half as long and half as deep as it is, its floor's height; its own frame's origin its foot's middle, on the rail between
+/** (item 1967) the tray (blender/barsetting.py's TRAY): half as long and half as deep as it is, its floor's height; its own frame's origin its foot's middle, on the bar between
  * the two places (+x the customer's left, -z toward them) */
 export const TRAY = { hx: 0.1075, hz: 0.0375, floor: 0.0045 } as const
+/** (item 2012, the owner's picture of a customer's sleeve drawn out over the whole of their plate to the soy on the rail, 「手臂短短的是本遊戲的風格取向」) where the tray stands on the bar: between
+ * the two it's shared by, this side of what they eat and drink, how far up off the top (as the drawers' runners: clear of the wood) and its lay; a short arm from either of them */
+export const TRAY_AT = { up: 0.0008, lay: -0.29 } as const
 /** where each stands on it: the soy to the customer's left, the low pot of wasabi in the middle, the gourd to their right */
 export const COND_AT: Readonly<Record<Condiment, readonly [number, number, number]>> = { soy: [0.058, TRAY.floor, 0], wasabi: [0, TRAY.floor, 0], spice: [-0.058, TRAY.floor, 0] }
 /** the pitcher stood with its spout to the tray's near corner on its own side, its handle to the far one, clear of the pot next to it (its label then to the places and to the kitchen) */
@@ -30,7 +33,6 @@ const RESTS: Readonly<Record<Condiment, number>> = { soy: SOY_TURN, spice: 0, wa
 export const COND_MODEL: Readonly<Record<Condiment, string>> = { soy: 'BarShoyu', spice: 'BarShichimi', wasabi: 'BarWasabiSpoon' }
 export const CAP_OPEN = 1.95
 /** how far up off the tray before it goes anywhere; how high its way over arcs */
-// (over the neighbour's drink stood by the bar, the 2 l of tea 31 cm tall, a little over the rail: soonest at its highest)
 const LIFT = 0.07, ARC = 0.045
 /** where it pours from (its own frame), how far it's tipped for it, how high over what it's poured on, how much it's shaken */
 const POURS: Readonly<Record<'soy' | 'spice', { from: THREE.Vector3; tip: number; over: number; shake: number }>> = {
@@ -48,7 +50,7 @@ export const SPOON_IN = new THREE.Vector3(0.004, 0.0325, -0.004)
 const UP = new THREE.Vector3(0, 1, 0)
 const lean = (x: number, y: number, z: number) => new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(x, y, z).normalize())
 export const SPOON_REST = lean(0.22, 0.78, -0.58)
-const SPOON_UP = lean(-0.14, 0.93, -0.34), SPOON_DOWN = lean(-0.3, 0.8, -0.52)
+const SPOON_UP = [lean(-0.14, 0.93, -0.34), lean(0.14, 0.93, -0.34)] as const, SPOON_DOWN = [lean(-0.3, 0.8, -0.52), lean(0.3, 0.8, -0.52)] as const
 /** where the dab's let go of, from what it's let down on (the dish's middle: in by its rim; the food's: out by its side), and how big a round it's stirred in */
 export const DAB_AT: Readonly<Record<'dish' | 'plate', readonly [number, number]>> = { dish: [0.011, -0.007], plate: [-0.034, -0.018] }
 
@@ -57,7 +59,7 @@ const SHELF_OF: number[] = []
 { let first = 0; for (const c of GRILL_COUNTERS) { for (let n = 0; n < c.seats; n++) SHELF_OF.push(first + shareOf(c.seats, n)); first += c.seats } }
 export const shelfOf = (seat: number) => SHELF_OF[seat] ?? 0
 
-type Held = { id: number; seat: number; shelf: number; plan: Dash; t0: number; k: number; /** where it's poured, in its tray's frame */ to: THREE.Vector3
+type Held = { id: number; seat: number; shelf: number; plan: Dash; t0: number; k: number; /** in their left hand: the tray's on that side of them */ left: boolean; /** where it's poured, in its tray's frame */ to: THREE.Vector3
   /** its frame as it is (the tray's), its turn about its own up as it pours; where it pours from (its own frame) */ m: THREE.Matrix4; yaw: number; from: number; lip: THREE.Vector3
   hand: THREE.Vector3; beat: ReturnType<typeof newBeat> }
 export const CONDIMENTS = keep(import.meta.hot, 'CONDIMENTS', {
@@ -108,9 +110,11 @@ export function place(h: Held, k: number) {
   Q.setFromAxisAngle(Y, yaw).multiply(QT.setFromAxisAngle(X, -Math.min(tip, WRIST)))
   h.hand.set(0, gy, 0).applyMatrix4(h.m).add(V.set(Math.sin(side) * gr, 0, Math.cos(side) * gr).applyQuaternion(Q))
 }
-/** `V`: on the way over from its place on the tray (`x`, `y`, `z`) to `W`, `over` of it: down to it late, past what stands on the bar by then */
+const late = (k: number) => k * k
+/** `V`: on the way over from its place on the tray (`x`, `y`, `z`) to `W`, `over` of it: down to it late, past what stands on the bar by then (item 2012: along the bar before them first, and in over
+ * their food after: their drink stands just past the tray) */
 function overTo(x: number, y: number, z: number, over: number, tip: number) {
-  V.set(x, y, z).lerp(W, over)
+  V.set(x + (W.x - x) * (1 - late(1 - over)), y, z + (W.z - z) * late(over))
   V.y = y + (W.y - y) * over ** 3 + ARC * Math.sin(Math.PI * over ** 0.75) * (1 - tip)
 }
 /** (item 1967) the spoon: dug into the wasabi and turned, up out of it with a dab on it, over to their soy, let down in it by its rim and stirred round (or the dab wiped off by their food), and
@@ -124,17 +128,19 @@ function placeSpoon(h: Held) {
   W.set(h.to.x + dx * c - dz * s + wipe, h.to.y + 0.007 + 0.085 * (1 - b.tip), h.to.z + dx * s + dz * c)
   const x = home[0] + SPOON_IN.x + 0.006 * Math.sin(Math.PI * 2 * b.dig) * (1 - b.up), y = home[1] + SPOON_IN.y - 0.005 * dig + LIFT * b.up, z = home[2] + SPOON_IN.z + 0.004 * dig
   overTo(x, y, z, b.over, b.tip)
-  Q.copy(SPOON_REST).slerp(SPOON_UP, b.up).slerp(SPOON_DOWN, b.tip)
+  const own = h.left ? 1 : 0
+  Q.copy(SPOON_REST).slerp(SPOON_UP[own], b.up).slerp(SPOON_DOWN[own], b.tip)
   // (twisted in the fingers as it digs)
   Q.multiply(QT.setFromAxisAngle(Y, 0.7 * dig))
   h.m.compose(V, Q, ONE)
-  h.hand.set(0, GRIP.wasabi[0], 0).applyMatrix4(h.m).add(V.set(-0.35, 0.45, -0.8).multiplyScalar(GRIP.wasabi[1]))
+  h.hand.set(0, GRIP.wasabi[0], 0).applyMatrix4(h.m).add(V.set(h.left ? 0.35 : -0.35, 0.45, -0.8).multiplyScalar(GRIP.wasabi[1]))
 }
 /** one taken up, to be poured at `to` (its tray's frame) */
 export function newHeld(id: number, seat: number, shelf: number, plan: Dash, t0: number, to: THREE.Vector3): Held {
-  // (their right, and toward them: they're on the side of the tray it's poured at; +x the customer's left)
-  const take = TAKE * (to.x > COND_AT[plan.kind][0] ? 1 : -1), from = near(take - RESTS[plan.kind], 0), yaw = near(Math.atan2(-0.62, -0.78), RESTS[plan.kind] + from)
-  const h: Held = { id, seat, shelf, plan, t0, k: 0, to, m: new THREE.Matrix4(), yaw, from, lip: plan.kind === 'wasabi' ? new THREE.Vector3() : POURS[plan.kind].from, hand: new THREE.Vector3(), beat: newBeat() }
+  // (their own side of it, and toward them: they're on the side of the tray it's poured at; +x the customer's left. Item 2012: had with the hand on the tray's side of them)
+  const left = to.x < 0
+  const take = TAKE * (to.x > COND_AT[plan.kind][0] ? 1 : -1), from = near(take - RESTS[plan.kind], 0), yaw = near(Math.atan2(left ? 0.62 : -0.62, -0.78), RESTS[plan.kind] + from)
+  const h: Held = { id, seat, shelf, plan, t0, k: 0, left, to, m: new THREE.Matrix4(), yaw, from, lip: plan.kind === 'wasabi' ? new THREE.Vector3() : POURS[plan.kind].from, hand: new THREE.Vector3(), beat: newBeat() }
   place(h, 0)
   return h
 }
@@ -236,6 +242,7 @@ export function dashHand(id: number, now: number, out: DashHand): DashHand | nul
     out.held = h.beat.held
     out.tip = h.plan.kind === 'wasabi' ? 0.5 * h.beat.tip : h.beat.tip * (h.plan.kind === 'soy' ? 0.55 : 1)
     out.back = 0
+    out.left = h.left
     return out
   }
   return null

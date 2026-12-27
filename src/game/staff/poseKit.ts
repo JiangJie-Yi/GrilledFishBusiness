@@ -56,6 +56,10 @@ export type PoseIn = {
   after?: boolean
   /** which of the washing it is (game/staff/dormWash) */
   piece?: number
+  /** (item 2031) where the room's thing they're at is, in their own frame (dormChores' `to`) */
+  hand?: { x: number; y: number; z: number } | null
+  /** (item 2031) and what they're about to take there: both hands go out for some of them */
+  takes?: HoldId | null
   /** saying something out loud just now (a word over their head) */
   says: boolean; hears: boolean
   /** at the game (dormGame): how hard they're steering (-1..1), how tense it is (0..1), and how it's gone (1 won, -1 lost, 0 on), for how long (s) */

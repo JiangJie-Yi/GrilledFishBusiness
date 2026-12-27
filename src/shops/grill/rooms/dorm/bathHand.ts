@@ -8,19 +8,8 @@ import { DOORS, gripAt } from '@/game/world/doorHands'
 import { motionOf } from '@/scene/people/crewMotionStore'
 import { pinHand, type Pin } from '@/scene/people/pinnedHand'
 
-/** its pull with it shut (the room's metres): on its leading stile, at the height of a hand of theirs up here (0.88 off the bath's floor as the model has it: over their heads), how far their palm's off
- * the door's middle; how far the leaf slides */
+/** its pull with it shut (the room's metres, blender/dorm.py's): on its leading stile, at the height of a hand of theirs up here, how far their palm's off the door's middle; how far the leaf slides */
 const PULL = { x: 1.7, y: 0.6, z: -1.4, palm: 0.058, slide: 0.7 }
-/** the model's pull (its chrome plate and the dark of its hollow, the only ones of their materials on it; `of`, another door's) brought down to there (`y`), wherever the model has it */
-export function lowerPull(door: THREE.Object3D | null, y = PULL.y, of = /DormChrome|DormDark/) {
-  door?.traverse((o) => {
-    const m = o as THREE.Mesh
-    if (!m.isMesh || !of.test((m.material as THREE.Material).name)) return
-    m.geometry.computeBoundingBox()
-    const b = m.geometry.boundingBox!
-    m.position.y = y - door.position.y - (b.min.y + b.max.y) / 2
-  })
-}
 /** how far open it is as one is at this beat (0..1), by the motions as they are now */
 export const bathLeaf = (b: BathNow) => bathDoor(b, motionOf('slideOpen'), motionOf('slideShut'))
 

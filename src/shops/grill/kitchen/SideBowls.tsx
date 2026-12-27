@@ -500,9 +500,10 @@ export function soupFillPose(W: FillAt, t: number): FillPose {
       left = rim
       if (k < 0.5) right = keyed(k / 0.5, [[0, restR], [1, rest.grip]])
       else {
-        // (drawn straight up out of the soup off the pot's floor as it lay, then its handle laid back toward the one filling over the rim)
-        const kk = (k - 0.5) / 0.5, e = sm((kk - 0.45) / 0.55)
-        hold(keyed(kk, [[0, rest.cup], [0.55, above]]), rest.lift + (0.35 - rest.lift) * e, 0, rest.back.clone().lerp(BACK, e).normalize())
+        // (drawn up out of the soup off the pot's floor, its handle laid back toward the one filling over the rim as it comes (item 2012: straight up as it lay, laid back then, its grip went
+        // up to a third over their head: a long arm's work))
+        const kk = (k - 0.5) / 0.5, e = sm(kk / 0.8)
+        hold(keyed(kk, [[0, rest.cup], [0.8, above]]), rest.lift + (0.35 - rest.lift) * e, 0, rest.back.clone().lerp(BACK, e).normalize())
       }
       break
     case 'dip':
@@ -529,8 +530,8 @@ export function soupFillPose(W: FillAt, t: number): FillPose {
       bowl = k < 0.4 ? B.clone() : left.clone().addScaledVector(UP, -0.05).addScaledVector(r, 0.05)
       // (its handle turned out over the rim the way it lies, and down onto the pot's floor)
       if (k < 0.75) {
-        const kk = k / 0.75, e = sm(kk / 0.45)
-        hold(keyed(kk, [[0, above], [0.45, above], [1, rest.cup]]), 0.35 + (rest.lift - 0.35) * e, 0, BACK.clone().lerp(rest.back, e).normalize())
+        const kk = k / 0.75, e = sm((kk - 0.2) / 0.8)
+        hold(keyed(kk, [[0, above], [0.15, above], [1, rest.cup]]), 0.35 + (rest.lift - 0.35) * e, 0, BACK.clone().lerp(rest.back, e).normalize())
       } else right = rest.grip.clone()
       break
   }

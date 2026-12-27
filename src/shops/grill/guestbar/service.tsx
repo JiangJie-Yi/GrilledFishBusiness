@@ -271,7 +271,7 @@ export function frontOf(at: THREE.Vector3, stand: THREE.Vector3, thing: THREE.Ve
   return at.clone().setY(0).addScaledVector(into, -at.clone().sub(stand).setY(0).dot(into))
 }
 /** what stands on the kitchen's floor that a server crossing it to the racks goes round (with the cook's table) */
-export const KITCHEN_BLOCKS = new Set(['warmer', 'prepcounter', 'ricetub', 'misopot', 'denkinabe', 'fryer', 'freezer', 'platerack', 'platerack2', 'lowrack', 'sink', 'sink-bin', 'sink-food-bin', 'produce', 'vegcrate', 'vegcrate2', 'vegbasket', 'coalsack', 'servecounter'])
+export const KITCHEN_BLOCKS = new Set(['warmer', 'prepcounter', 'ricetub', 'misopot', 'denkinabe', 'fryer', 'freezer', 'platerack', 'platerack2', 'lowrack', 'sink', 'sink-bin', 'sink-food-bin', 'produce', 'vegcrate', 'vegcrate2', 'vegbasket', 'coalsack', 'servecounter', 'ricescreen'])
 /** how much room is left round each of them for a server to pass (the bar's units) */
 export const PASS_ROOM = 0.13
 /** what stands up off one of them as high as a head (by its name), and how much room is left round it (item 591): PASS_ROOM is room for a

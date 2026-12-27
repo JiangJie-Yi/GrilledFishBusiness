@@ -5,6 +5,7 @@
 import { AIR, BRING, DROP_AT, type HoldId } from './dormActs'
 import { CLOTHES } from './dormPlaces'
 import { heartPose } from './heartPoses'
+import { carryRoom, roomPose } from './roomPoses'
 import { MUG_AT, O, PI, TOP, abs, armOut, at, both, bump, clamp, cos, floor, laugh, max, min, mix, odd, put, rest, seg, sin, to, write, type HomePose, type PoseIn } from './poseKit'
 export { EDGE, MUG_AT, TOP, blendPose, copyPose, newPose, type HandLie, type HomeFace, type HomePose, type Lie, type PoseIn } from './poseKit'
 
@@ -19,8 +20,9 @@ export const BACK = { tip: -1.48, lift: 0.237 } as const
 const ahead = (h: number, d: number): [number, number] => { const u = h - BELLY.lift, c = cos(BELLY.tip), s = sin(BELLY.tip); return [u * c + d * s, -u * s + d * c] }
 
 /** how they carry what's in their hands as they walk */
-function carry(hold: HoldId | null, t: number, after = false) {
+export function carry(hold: HoldId | null, t: number, after = false) {
   const b = sin(t * 9) * 0.008
+  if (hold && carryRoom(hold, b)) return
   switch (hold) {
     case null: return
     // (upright, its head just off the mat)
@@ -94,7 +96,8 @@ export function homePose(q: PoseIn, out: HomePose): HomePose {
     case 'chat': chat(q); break
     case 'supper': supper(q); break
     case 'game': case 'won': case 'beaten': game(q, w); break
-    default: heartPose(q)
+    // (item 2031: at the room's own things)
+    default: if (!roomPose(q)) heartPose(q)
   }
   return O
 }
@@ -363,7 +366,7 @@ const hopAt = (t: number, h: readonly [number, number]) => { const f = clamp((t 
 /** what's left of the washing over their left arm */
 const overArm = () => { put(O.p, 0.235, 0.35, 0.215) }
 /** up off their feet by `up` of the hop: down on their knees before it, drawn out as they leave the floor, down on them again as they land */
-function hop(t: number, h: readonly [number, number]) {
+export function hop(t: number, h: readonly [number, number]) {
   const up = hopAt(t, h)
   O.a.up = (POLE.hop / TALL) * up
   O.a.squash = 0.1 * bump(t, h[0] - 0.32, h[0] - 0.08, h[0] - 0.05, h[0] + 0.03) - 0.06 * bump(t, h[0], h[0] + 0.07, h[0] + 0.1, h[0] + 0.2) + 0.09 * bump(t, h[1] - 0.02, h[1] + 0.07, h[1] + 0.1, h[1] + 0.32)
@@ -454,7 +457,7 @@ function chat(q: PoseIn) {
   if (c.funny && c.u > c.s - 1.5) laugh(c.u - (c.s - 1.5), 1.5, mine ? 0.7 : 1)
 }
 /** a late bite: noodles out of the cup with chopsticks, or a rice ball in both hands, between a word and the next */
-function supper(q: PoseIn) {
+export function supper(q: PoseIn) {
   const t = q.pt < 0 ? 0 : q.pt + q.seed * 3
   if (q.hold === 'onigiri') {
     const C = 3.8, u = t % C, n = floor(t / C), bite = q.pt < 0 ? 0 : bump(u, 0.6, 1.1, 1.35, 1.9), chew = u > 1.4 && u < 3.2 && q.pt >= 0

@@ -93,16 +93,17 @@ feature('袖子抽長到手腕的時候，明暗不變淡（第 1951 項）', ()
   scenario('手伸過櫃檯付錢，手肘是彎的，不是一根直直的管子（第 1953 項）', ({ given, when, then, and }) => {
     /** 袖子最寬的那一圈（手肘）與袖口（手腕），在人物身上的位置 */
     const RING = 0.05, at = (o: THREE.Object3D, d: number) => new THREE.Vector3(0, -d, 0).applyMatrix4(o.matrixWorld)
+    // (第 2012 項：手離肩膀不超過一條手臂長，其餘的是身體過去)
     given('客人的手伸到櫃檯上的零錢盤：比肩膀高、在前面', (w) => {
       const f = (w.f = staff())
-      f.hands.L.position.set(-0.05, 0.86, 0.42)
+      f.hands.L.position.set(-0.05, 0.6, 0.33)
       reachArm(f.hands.L, 1, undefined, 0.18, 0.55)
     })
     when('袖子跟著手伸出去', (w) => {
       const f = w.f as ReturnType<typeof staff>, arm = f.arms[0]
       f.root.updateMatrixWorld(true)
       w.shoulder = new THREE.Vector3().setFromMatrixPosition(arm.matrixWorld); w.elbow = at(arm, RING); w.cuff = at(arm.children[0], SLEEVE_ARM.len)
-      w.wrist = new THREE.Vector3(-0.05, 0.86 + 0.062, 0.42)
+      w.wrist = new THREE.Vector3(-0.05, 0.6 + 0.062, 0.33)
     })
     then('手肘在肩膀到手腕那條直線的外側偏上，離開大約兩成', (w) => {
       const s = w.shoulder as THREE.Vector3, e = w.elbow as THREE.Vector3, c = w.cuff as THREE.Vector3

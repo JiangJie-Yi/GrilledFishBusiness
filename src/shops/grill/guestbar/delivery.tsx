@@ -102,6 +102,8 @@ const LIT = { glowK: 0.18 }
 
 /** (item 1999: `bring`, `down`, `meet`, `ask`: to the front door with a stack, down with it, over to whoever signs, his board held out to them) */
 type Phase = 'in' | 'gear' | 'back' | 'stood' | 'out' | 'round' | 'open' | 'take' | 'bring' | 'down' | 'cover' | 'meet' | 'ask' | 'carry' | 'set' | 'empty' | 'sign' | 'note' | 'home' | 'shut' | 'cab' | 'board' | 'start' | 'off'
+/** from the first of it off the truck to his board held out: whoever's to sign for it stays by (VAN_NOW.bringing) */
+const BRINGS: ReadonlySet<Phase> = new Set(['take', 'bring', 'down', 'empty', 'cover', 'meet'])
 const ENGINE_ON: ReadonlySet<Phase> = new Set(['in', 'gear', 'back', 'start', 'off'])
 /** what he takes at a time: its boxes' places in the order, what they are and what's in them, their places among the truck's boxes; how high they stand together; where they are */
 type Lot = { boxes: number[]; kinds: BoxKind[]; goods: Goods[]; slots: number[]; h: number; at: 'truck' | 'arms' | 'floor' }
@@ -191,7 +193,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     if (v) offHisFeet(courierId(v.van))
     visit.current = null
     leave()
-    VAN_NOW.on = null; VAN_NOW.boxes = 0; VAN_NOW.toSign = false; VAN_NOW.stacks.length = 0
+    VAN_NOW.on = null; VAN_NOW.boxes = 0; VAN_NOW.toSign = VAN_NOW.bringing = false; VAN_NOW.stacks.length = 0
     SIGNING.ask = null
     DOOR.scene = null; DOOR.cargo = null; DOOR.slots.clear(); DOOR.held.clear(); DOOR.floor = []
     for (let i = 0; i < cargo.slots.length; i++) cargo.show(i, null)
@@ -283,7 +285,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
     if (o) { FIGURES.delete(o); CARRIED.delete(o); DOOR_BOUND.delete(o); o.visible = false }
     visit.current = null; way.current = null
     truck.root.visible = false
-    VAN_NOW.on = null; VAN_NOW.toSign = false
+    VAN_NOW.on = null; VAN_NOW.toSign = VAN_NOW.bringing = false
     if (hit.current) hit.current.raycast = NO_RAY
     leave()
     engineRunning(0, 0, AT)
@@ -638,6 +640,7 @@ export const Delivery = memo(function Delivery({ counters }: { counters: Counter
       }
     }
     if (v.afoot && onStand(v.at.x, v.at.z)) standMine(id)
+    VAN_NOW.bringing = !!v.places && BRINGS.has(v.phase)
     const g = YARD_PLACE.ground, x0 = d.x - TRUCK.tail, x1 = d.x + TRUCK.nose
     if (g && x1 > g[0] && x0 < g[2]) {
       ON[0] = Math.max(x0, g[0]); ON[1] = v.z - TRUCK.half; ON[2] = Math.min(x1, g[2]); ON[3] = v.z + TRUCK.half
