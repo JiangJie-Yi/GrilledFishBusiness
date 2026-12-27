@@ -102,9 +102,9 @@ const BEAST = { reach: 0.9, turn: 0.75, over: 0.42 }
 const SHOP_SCALE = 2
 const KEY_PICK = 'jgs-char-view-1'
 /** the viewer's height, as last dragged (its foot's grip; -2: item 1826's layout, the old one's heights cut its stage to nothing), and the least
- * and the usual it stands */
+ * and the usual it stands. (Item 2026: taller on its motions: the stage twice as high, or a hand on a door's pull was a few dots) */
 const KEY_H = 'jgs-char-view-h-2'
-const LOW_H = 520, USUAL_H = 760
+const LOW_H = 520, USUAL_H = 760, MOVES_H = 940
 /** how high each title in the list is (character-viewer.css) */
 const TITLE_H = 25
 
@@ -889,7 +889,7 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
     </Fragment>
   )
   return createPortal(
-    <div className={`char-dock${tucked ? ' is-tucked' : ''}`} style={{ height: height || USUAL_H }}>
+    <div className={`char-dock${tucked ? ' is-tucked' : ''}`} style={{ height: height || (editing ? MOVES_H : USUAL_H) }}>
     <section className="char-view" aria-label={tl(lang, '角色模型', 'キャラクター', 'Characters')} inert={tucked}>
       <header className="char-view-head">
         <b>{tl(lang, '角色模型', 'キャラクター', 'Characters')}</b>
@@ -949,11 +949,11 @@ export function CharacterViewer({ lang }: { lang: Lang }) {
               </button>
             )}
           </div>
-          <dl className="char-cost">
+          {!editing && <dl className="char-cost">
             <div><dt>{tl(lang, '三角面', '三角形', 'Triangles')}</dt><dd>{stats.tris.toLocaleString()}</dd></div>
             <div><dt>{tl(lang, '描線', '輪郭線', 'Outline')}</dt><dd>{stats.ink.toLocaleString()}</dd></div>
             <div><dt>{tl(lang, '繪製', '描画回数', 'Draw calls')}</dt><dd>{stats.draws}</dd></div>
-          </dl>
+          </dl>}
           {e.beast && (
             <section className="char-sec">
               <h4>{tl(lang, '動作', '動き', 'Doing')}<span>{nowAct[1]}</span></h4>

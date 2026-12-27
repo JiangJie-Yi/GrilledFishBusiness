@@ -10,6 +10,7 @@ import { PLAIN } from '@/data/moodActs'
 import { EASES, easeOf, isTouch, tidyTrack, TOUCH_MOST, trackAt, type Ease, type Key, type Motion, type Touch, type Track, type TrackId } from '@/game/staff/acting'
 import { Glyph } from '@/ui/art/GameIcons'
 import { FitLine } from '@/ui/kit/FitLine'
+import { typedInto } from '@/shops/grill/edit'
 import { usePanelSound } from '@/ui/kit/uiSound'
 import { anyChanged, HISTORY, HOLD_C, keepChange, NEAR, PLAY, playFrame, playMotion, reachOf, resetAll, stepBack, useGoing, usePlayed, withKey } from './motionPlayer'
 import { allChanges, atDoor, CREW_RIG, DOOR_JOINTS, GUEST_RIG, type Rig } from './motionRigs'
@@ -157,6 +158,24 @@ export function MotionEditor({ lang, rig, close }: { lang: Lang; rig: Rig; close
     resetAll([CREW_RIG, GUEST_RIG])
     again()
   }
+  // (Ctrl+Z, Ctrl+Y: whose they are goes by where the pointer was last pressed, here or in the room; the room's own, else, put a chair back that was moved
+  // before, for a point just dragged here)
+  useEffect(() => {
+    let ours = true
+    const down = (e: PointerEvent) => { ours = e.target instanceof Element && !!e.target.closest('.mo-dock, .char-view') }
+    const onKey = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase()
+      if (!ours || !(e.ctrlKey || e.metaKey) || (k !== 'z' && k !== 'y') || typedInto(e.target)) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      stepBack(k === 'y' || e.shiftKey)
+      setPicked(null)
+      again()
+    }
+    window.addEventListener('pointerdown', down, true)
+    window.addEventListener('keydown', onKey, true)
+    return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', onKey, true) }
+  }, [])
   const any = anyChanged([CREW_RIG, GUEST_RIG]), speed = own.s / m.s, amp = m.amp ?? PLAIN, touch: Touch = m.touch ?? [0, 0, 0], timed = rig.timed(id)
   const lane = (c: TrackId, color: string) => {
     const track = m.tracks[c] ?? NONE, h = wide === c ? WIDE : track.length ? LANE : BARE

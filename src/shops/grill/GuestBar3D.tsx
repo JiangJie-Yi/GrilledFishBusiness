@@ -599,9 +599,9 @@ const lateUp = (s: Shown) => !!s.late && (s.umbLeave ? (s.outT ?? 0) < catchHold
 /** (item 1929) someone run in out of the rain with nothing over them: how far they stoop as they run; the beat shaking it off, to work in; how many drops fly off
  * them a second at its hardest, and where their head's middle is over their feet (their group's units) */
 const BARE_STOOP = 0.15, SHAKE_NOW = newShakeOff(), FLUNG_RATE = 70, FLUNG_UP = 0.62, FLUNG_AT = new THREE.Vector3()
-/** (item 1764's review) a takeaway's things against the rain, none yet: made once, as a folding umbrella of theirs comes out */
 /** (item 2026) how long sitting down takes: the stool drawn out, up onto it, slid in on it */
 const SITS_S = STOOL_PULL_S + STOOL_STEP_S + STOOL_SLIDE_S
+/** (item 1764's review) a takeaway's things against the rain, none yet: made once, as a folding umbrella of theirs comes out */
 const bareGear = (): GearAt => ({ umb: -1, pose: newUmbPose(), standAt: null, coat: -1, worn: false, coatPose: null, bundle: 0 })
 function blowAlong(s: Shown, g: THREE.Group, ga: GearAt, pose: UmbPose, raw0: number, waitD: number, went: number) {
   const outside = raw0 < waitD
