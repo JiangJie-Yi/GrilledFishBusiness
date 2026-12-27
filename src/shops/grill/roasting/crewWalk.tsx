@@ -15,6 +15,7 @@ import { STAFF_W } from '@/shops/grill/dining/staffDoor'
 import { STAIR_GAIT } from '@/game/staff/stairWay'
 import { afterPhase, CHEF_PACE, prepDone, PUSH_S, TAKE_S } from '@/game/kitchen/chefFlow'
 import { freezerHoldAt, freezerLeanAt, freezerLidAt, freezerLidHandAt, freezerReachAt, FZ_TAKE, FZ_TAKE_UP } from '@/game/kitchen/freezerTake'
+import { AT_THE_FREEZER } from '@/game/staff/shortArm'
 import { CUBBY_TAKE, cubbyDoorAt, cubbyDoorHandAt, cubbyLeanAt, cubbyReachAt } from '@/game/kitchen/cubbyTake'
 import { minutesNow } from '@/ui/kit/clockStore'
 import { SHAPE_S } from '@/game/kitchen/rice'
@@ -63,7 +64,7 @@ const TORCH_TO = new THREE.Vector3(), TORCH_FACE = new THREE.Vector3()
 const CREW_STAIR_NEAR = 1, CREW_STAIR_DEEP = 0.45
 /** (item 1212) the second cook's hands taking something out of the freezer (the world): the one on the lid's edge, the one reaching in; and
  * the two as his figure's job has them (StaffFigure's handsAt), each to the hand on its side as he got there (handsKeep) */
-const FZ_LID_HAND = new THREE.Vector3(), FZ_REACH_HAND = new THREE.Vector3(), FZ_HANDS = { left: FZ_LID_HAND, right: FZ_REACH_HAND }
+const FZ_LID_HAND = new THREE.Vector3(), FZ_REACH_HAND = new THREE.Vector3(), FZ_HANDS = { left: FZ_LID_HAND, right: FZ_REACH_HAND, room: AT_THE_FREEZER }
 const FZ_A = new THREE.Vector3(), FZ_B = new THREE.Vector3()
 /** how far the lid hand's come in beside the other (game/freezerTake's freezerLidHandAt): what he's taken out goes from the hand that took
  * it to between the two as it does */
