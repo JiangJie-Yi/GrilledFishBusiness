@@ -6,7 +6,7 @@ import { tl, type Lang } from '@/data/i18n'
 import { LINES } from '@/data/lines'
 import { platformOf } from '@/data/platforms'
 import { BUSY_BACK_AT, BUSY_HELLO_AT, BUSY_SORRY_AT } from '@/game/guests/busyCall'
-import { BACK_AT, CALL, dishCount, HELLO_AT, TAKEN_AT, type PhoneOrder } from '@/game/guests/phoneOrders'
+import { ANSWERED_AT, BACK_AT, dishCount, DOWN_AT, HELLO_AT, TAKEN_AT, type PhoneOrder } from '@/game/guests/phoneOrders'
 import { hhmm } from '@/game/world/clock'
 import { SHOP, STAFF_TALK } from '@/game/world/shopState'
 import { crewWord } from '@/game/world/speechPace'
@@ -34,6 +34,8 @@ import { glassSound, laidSound, phoneSays, ringSound } from './tillSounds'
  * click lists the day's (ui/panels/PhoneOrders). In the frame its piece has it: its back's middle at the origin
  */
 const URL = import.meta.env.BASE_URL + 'models/orderPhone.glb'
+/** (item 1951, the owner's 「然後改大支一點」) how much bigger than its model it's drawn: as big in whoever's hand it's in as everybody's own (scene/people/phoneLook), 17.4 cm by 36 of the shop's */
+const SIZE = 1.115
 /** a soft round of light, for its glow on the marble */
 const GLOW = (() => {
   if (typeof document === 'undefined') return null
@@ -63,7 +65,7 @@ function sight(s: THREE.Mesh, camera: THREE.Camera, pageHeight: number): 0 | 1 |
   return d <= sphere.radius || (sphere.radius / d) * pageHeight / Math.tan(THREE.MathUtils.degToRad(fov) / 2) >= SEEN_PX ? 2 : 1
 }
 /** whether it's ringing: till its button's pressed, or it's taken up */
-const ringing = () => { const r = PHONE.ring, a = PHONE.at; return !!r && (!a || (!!a.seat && a.t < (r.by === 'app' ? TAKEN_AT.app : CALL.out + CALL.grip))) }
+const ringing = () => { const r = PHONE.ring, a = PHONE.at; return !!r && (!a || (!!a.seat && a.t < (r.by === 'app' ? TAKEN_AT.app : ANSWERED_AT))) }
 const FACE = newFace()
 function faceNow(now: number, lang: Lang): PhoneFace {
   const f = FACE, r = PHONE.ring, a = PHONE.at, got = PHONE.got, m = PHONE.missed
@@ -73,7 +75,7 @@ function faceNow(now: number, lang: Lang): PhoneFace {
   if (r) { f.by = r.by; f.id = r.id; f.n = r.want }
   const took = got && (r ? got.id === r.id : now - got.at < SHOWN_MS) ? got : null
   if (r && ringing()) f.kind = 'ring'
-  else if (r && r.by === 'call') { f.kind = 'talk'; f.sec = Math.max(0, Math.floor(a!.t - (a!.seat ? CALL.out + CALL.grip : 0))) }
+  else if (r && r.by === 'call') { f.kind = 'talk'; f.sec = Math.max(0, Math.floor(a!.t - (a!.seat ? ANSWERED_AT : 0))) }
   else if (took) { f.kind = took.dishes.length ? 'took' : took.late ? 'late' : 'none'; f.by = took.by; f.id = took.id; f.n = 0; f.dishes = took.dishes; f.told = took.told }
   else if (r) f.kind = 'took'
   else if (m && now - m.at < SHOWN_MS) { f.kind = 'missed'; f.by = m.by; f.id = m.id }
@@ -162,7 +164,7 @@ export function OrderPhone({ lang }: { lang: Lang }) {
       else if (a.said < 2 && a.t >= BACK_AT && (got || a.t > BACK_AT + 1)) { a.said = 2; say(got?.dishes.length ? L.phoneBack(dishCount(got.dishes), hhmm(got.told)) : got?.late ? L.phoneLate : L.phoneSorry, 2500) }
     }
     // (its button pressed, the order gone through, the phone laid down again, nobody come to it)
-    const taken = !!a?.taken, up = r?.by === 'call' && !!a?.seat && !a.stand && a.t > 1
+    const taken = !!a?.taken, up = r?.by === 'call' && !!a?.seat && !a.stand && a.t > 1 && (a.busy || a.t < DOWN_AT)
     if (taken && !w.taken && r?.by === 'app') { const p = lie.current!.getWorldPosition(AT); glassSound(p); phoneSays(p, true) }
     if (w.up && !up) laidSound(lie.current!.getWorldPosition(AT))
     if (PHONE.missed !== w.missed && PHONE.missed) phoneSays(lie.current!.getWorldPosition(AT), false)
@@ -187,7 +189,7 @@ export function OrderPhone({ lang }: { lang: Lang }) {
       <group ref={it}>
         <group ref={shake} onPointerOver={(e) => point(e, true)} onPointerOut={(e) => point(e, false)}
           onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; if (PHONE.ring && !PHONE.at) take(); else openPhone(true) }}>
-          <primitive object={root} />
+          <primitive object={root} scale={SIZE} />
         </group>
       </group>
       {tag && (

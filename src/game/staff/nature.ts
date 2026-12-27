@@ -63,9 +63,11 @@ export function natureOf(w: Natured): NatureId {
 /** each of those taken on, by id (the app keeps it with their voices: speechPace's setVoices), and their EQ (nerveBy: it was known of them only once they'd been in
  * the shop open); the shop's own hands' their own */
 export const CREW_NATURES = keep(import.meta.hot, 'CREW_NATURES_1969', new Map<string, NatureId>())
+/** (item 1958) the women among them, by id */
+export const CREW_WOMEN = keep(import.meta.hot, 'CREW_WOMEN_1958', new Set<string>())
 export function setNatures(crew: readonly (Natured & { id: string })[]) {
-  CREW_NATURES.clear()
-  for (const w of crew) { CREW_NATURES.set(w.id, natureOf(w)); STRAIN.nerve.set(w.id, nerveOf(w)) }
+  CREW_NATURES.clear(); CREW_WOMEN.clear()
+  for (const w of crew) { CREW_NATURES.set(w.id, natureOf(w)); STRAIN.nerve.set(w.id, nerveOf(w)); if (w.look.female) CREW_WOMEN.add(w.id) }
 }
 /** one's, by id; undefined: not one of them (the owner), as everyone was */
 export const natureBy = (id: string): NatureId | undefined => CREW_NATURES.get(id) ?? HOUSE[id]

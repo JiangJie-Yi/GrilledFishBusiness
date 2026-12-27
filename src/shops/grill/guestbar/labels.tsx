@@ -52,8 +52,8 @@ const feelNow = (m: Meal, id: number) => (m.of === 'rice' ? 'soft' : m.of === 's
  * whole and said a character at a time at their `pace`, stopping `breath` as long after a mark (item 1088, ui/kit/Typed; item 1099: their
  * own way of speaking, by their age and temper) */
 // (faded out over its last 0.3 s: `ms`, how long it's up)
-function Say({ text, who, heart, ms, pace, breath }: { text: string; who: string; heart?: boolean; ms: number; pace: number; breath: number }) {
-  return <span className="g3-bubble g3-say" style={{ '--out': `${Math.max(0, ms - 300)}ms` } as CSSProperties}><b className="say-who">{heart && <i className="say-heart"><Glyph id="heart" size="0.9em" /></i>}{who}</b><Typed text={text} pace={pace} breath={breath} /></span>
+function Say({ text, who, heart, ms, pace, breath, low }: { text: string; who: string; heart?: boolean; ms: number; pace: number; breath: number; low?: boolean }) {
+  return <span className={low ? 'g3-bubble g3-say is-mutter' : 'g3-bubble g3-say'} style={{ '--out': `${Math.max(0, ms - 300)}ms` } as CSSProperties}><b className="say-who">{heart && <i className="say-heart"><Glyph id="heart" size="0.9em" /></i>}{who}</b><Typed text={text} pace={pace} breath={breath} /></span>
 }
 
 /** what bursts out of their face as they love it (item 209; game/guests/guestFace's 'love') */
@@ -79,7 +79,7 @@ export const GuestLabel = memo(function GuestLabel({ id, y, dots, rating, angry,
       <div className="g3-label" data-who={`g${id}`} ref={(el) => onEl(id, el)}>
         {/* (a bubble only while there's something to say (the owner's): a line, or the dots of waiting to order; their kind over it in
             yellow, no number; nothing at all over someone just sitting there, not even their name) */}
-        {say ? <Say key={say.key} text={say.text} who={name} heart={partner} ms={say.ms} pace={guestPace(id)} breath={guestBreath(id)} />
+        {say ? <Say key={say.key} text={say.text} who={name} heart={partner} ms={say.ms} low={say.low} pace={guestPace(id)} breath={guestBreath(id)} />
           : dots && !atTv && <span className="g3-bubble"><b className="say-who">{partner && <i className="say-heart"><Glyph id="heart" size="0.9em" /></i>}{name}</b>…</span>}
         {face && <MoodFace key={face} face={face} />}
         {rating === null && !angry && <CalmButton id={id} lang={lang} />}
@@ -103,7 +103,7 @@ export const BenchSay = memo(function BenchSay({ id, y, name }: { id: number; y:
   return (
     <Html position={at} center zIndexRange={LABEL_Z} style={LABEL_STYLE}>
       <div className="g3-label" data-who={`g${id}`}>
-        <Say key={say.key} text={say.text} who={name} ms={say.ms} pace={guestPace(id)} breath={guestBreath(id)} />
+        <Say key={say.key} text={say.text} who={name} ms={say.ms} low={say.low} pace={guestPace(id)} breath={guestBreath(id)} />
       </div>
     </Html>
   )
@@ -263,7 +263,7 @@ function PersonClockImpl({ s, water, keepCup, beat, eating, clock, talk, mate, m
   const waterHeld = atWater || (s.phase === 'wcBack' && keepCup) || (sat && water && !s.drink)
   const inHand = waterHeld ? (
     <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(s.id).size)}><group position-y={-0.022}>{atWater ? <PulledCup turn={() => cupTurnOf(s)} full={() => cupFullOf(s, -1)} /> : <HeldCup full={() => cupFullOf(s, sipK())} />}</group></group>
-  ) : s.wc?.who === 'water' && !sat ? undefined : fetched || (s.drink && (s.phase === 'wcBack' || sat || refill)) ? (
+  ) : s.wc && s.wc.who !== 'drink' && !sat ? undefined : fetched || (s.drink && (s.phase === 'wcBack' || sat || refill)) ? (
     <group scale={1 / (1.1 * STAFF_SCALE * folkSpec(s.id).size)}>
       <group position-y={cup && sat ? (s.drink === 'beer' ? -0.04 : -0.012) : -0.07}>{cup && sat ? <DrinkCup id={s.drink!} level={0.8} /> : <DrinkBottle id={fetched ?? (s.drink as DrinkId)} wet level={fetched ? 1 : 1 - (s.drunk ?? 0)} />}</group>
     </group>
