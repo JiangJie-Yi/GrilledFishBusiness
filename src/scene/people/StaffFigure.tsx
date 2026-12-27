@@ -1465,7 +1465,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       /** (item 1300) their face as their errand has it (GuestBar3D's: drinking a drink of their own), over their own as the `face` asked is */
       face?: CrewFace
       /** (item 2023) bowing to a customer kept waiting (game/staff/bow): how far over they are at the waist (radians), how far their hands are together before them (0..1) */
-      bow?: number; clasp?: number
+      bowed?: number; clasp?: number
       /** (item 1960, the owner's 「看看書、看看漫畫或電視、幫忙打掃…整體很生活化」) upstairs, off duty: how they hold themselves at what they're doing there
        * (game/staff/dormPoses, worked out by rooms/dorm), over their own standing and breathing; and their body, set here, for what's in their hands to go
        * with it */
@@ -1708,7 +1708,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       if (u > 1.6) HANG_AGAIN.delete(id)
       else hang = Math.max(hang, 0.6 * hangOf(u, 1.6))
     }
-    fig.body.rotation.x += fig.waist ? sorry * (1 - hang) : Math.max(sorry, HANG_BOW * hang) + (job?.bow ?? 0)
+    fig.body.rotation.x += fig.waist ? sorry * (1 - hang) : Math.max(sorry, HANG_BOW * hang) + (job?.bowed ?? 0)
     // (item 2023: their hands together, bowing to a customer: straight to them, nothing of their own going on)
     const clasp = job?.clasp ?? 0
     // (and, standing free (not at a task that holds them: the till, a wipe, a sweep, a reach, the handheld), looking about now and then)
@@ -1777,7 +1777,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     const dz = dozeS.current
     const droopTo = !dz ? 0 : dz.phase === 'doze' ? nodDroop(t - dz.at, seed) : dz.phase === 'startle' && t - dz.at < 0.35 ? STARTLE_BACK / DOZE_BEND : 0
     droopK.current += (droopTo - droopK.current) * Math.min(1, dt * (dz?.phase === 'doze' ? 9 : 14))
-    if (fig.waist) fig.waist.rotation.x = bend.current + tip * down + DOZE_BEND * droopK.current + HANG_BOW * hang + (job?.bow ?? 0) - lookBack.current
+    if (fig.waist) fig.waist.rotation.x = bend.current + tip * down + DOZE_BEND * droopK.current + HANG_BOW * hang + (job?.bowed ?? 0) - lookBack.current
     // (item 1951: over their phone a little; their shoulders going as it makes them laugh; round to one side and the other, their weight with it, as they talk into it)
     if (phoneK > 0) {
       const d = cell.does
@@ -1810,8 +1810,9 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
     N.walk = walk; N.step = ph / (Math.PI * 2)
     N.prep = !!job?.prep; N.shape = job?.shape; N.scrub = job?.scrub
     N.hands = (!!job?.handsAt && !job.rest) || !!job?.reachR; N.holds = !!job?.carry || (heldAs.current && holdK.current > 0.05)
-    N.taken = !!showing || !!word || !!greet || hang > 0.01 || clasp > 0.01 || (!!gz && !glance) || phoning; N.greet = greet && !greet.hand && K.greets ? greetS : -1; N.waves = !!greet && (greet.wave || !!greet.pat); N.cook = cook; N.hurry = B.hurry
+    N.taken = !!showing || !!word || !!greet || hang > 0.01 || (!!gz && !glance) || phoning; N.greet = greet && !greet.hand && K.greets ? greetS : -1; N.waves = !!greet && (greet.wave || !!greet.pat); N.cook = cook; N.hurry = B.hurry
     N.room = (1 - Math.min(1, Math.max(0, job?.squeeze ?? 0))) * (1 - (job?.narrow ?? 0))
+    if (clasp > 0.01) N.taken = true
     if (!dead && !acting) {
       // (their body with their hands and their feet (game/staff/bodyFollow): the floor's staff's hands, a cook's have motions of their own; at the broom and the mop where they are on it)
       fig.root.updateWorldMatrix(true, false)
