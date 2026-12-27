@@ -24,6 +24,8 @@ export type RideEnv = {
   top: (x: number, z: number) => number; stands: (x: number, z: number) => number
   /** how far on it may go along the way it's on for whoever's in it (Infinity: all of it); whether the road's not his just now (a van on the move) */
   clear: (m: Moves, way: 'ride' | 'home', near?: number) => number; busy: () => boolean
+  /** whether someone's walking by just where he's about to wheel it out to */
+  passing: (m: Moves) => boolean
   hear: (what: RideSound, at: THREE.Vector3, k?: number) => void
   /** a puff at its silencer, that big */
   smoke: (at: THREE.Vector3, yaw: number, size: number) => void
@@ -258,7 +260,7 @@ const CURB = -0.43, STEP_UP = 0.55
 const push: Does = (m, env, dt) => {
   const { q, ways: w } = m
   // (a van on the move there: stood with it till that's by)
-  if (m.roll.s === 0 && m.waited < WAITS.van && env.busy()) { m.waited += dt; m.t = 0; wheeled(m, env, 0); m.him.look = 0.7 * Math.sin(m.waited * 1.3); return false }
+  if (m.roll.s === 0 && ((m.waited < WAITS.van && env.busy()) || (m.waited < WAITS.folk && env.passing(m)))) { m.waited += dt; m.t = 0; wheeled(m, env, 0); m.him.look = 0.7 * Math.sin(m.waited * 1.3); return false }
   const s0 = m.roll.s, done = rollTo(m.roll, lengthOf(w.push), RIDE.hand, dt, 1.1, 1.1)
   follow(w.stand, w.push, m.roll.s, m.at)
   Object.assign(q, { lean: 0.02, steer: 0.5 * hump(m.roll.s, 0, 0.12, lengthOf(w.push) - 0.12, lengthOf(w.push)), stand: 0, kick: 0, lid: 0, shake: 0 })

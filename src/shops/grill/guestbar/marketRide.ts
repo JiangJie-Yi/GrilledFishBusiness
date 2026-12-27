@@ -101,7 +101,7 @@ export function dropMarketRide(o?: THREE.Object3D) {
   if (r.view) { if (FOLLOW_STAND_IN.obj === r.view.at) FOLLOW_STAND_IN.obj = null; r.view.at.removeFromParent() }
   // (its box stays where he's put it down; the rest of it's back on the scooter)
   if (r.step !== 'back') { putAway(r.own.bike); SCOOTER.boxAt = null }
-  SCOOTER.at = SCOOTER.on = null
+  SCOOTER.at = SCOOTER.on = SCOOTER.him = null
   SCOOTER.keyOut = MARKET.trip.phase !== 'home' && MARKET.trip.phase !== 'leaving'
   ownerAway('market', false)
 }
@@ -125,6 +125,15 @@ function vanMoves() {
 const shown = (o: THREE.Object3D | null) => { for (; o; o = o.parent) if (!o.visible) return false; return true }
 /** how near someone may be to the way it goes, how far short of them it stops; the street before the shop's front (the floor's z), and no higher than this: upstairs */
 const NEAR = 0.5, SHORT = 1.1, STREET = 4.15, HIGH = 0.6
+/** stood there so long (s), they're letting it by: it needs no more than `near` of them; where each was last, and since when (`outFor`: how long he's been out on it, s) */
+const LETS = { after: 1.2, near: 0.36, moved: 0.04 } as const, STILL = new WeakMap<THREE.Object3D, { x: number; z: number; t: number }>()
+let outFor = 0
+function letsIt(o: THREE.Object3D, x: number, z: number) {
+  const was = STILL.get(o)
+  if (was && was.t <= outFor && Math.hypot(x - was.x, z - was.z) < LETS.moved) return outFor - was.t > LETS.after
+  STILL.set(o, { x, z, t: outFor })
+  return false
+}
 /** how far along its way it may go for whoever's in it; `near` given, for those that near it only, not for who's in the doorway */
 function clearTo(m: Moves, way: 'ride' | 'home', env: RideEnv, near?: number): number {
   const w = m.ways, [from, path, hold] = way === 'ride' ? [w.off, w.ride, w.hold] : [w.from, w.home, w.homeHold], { s, v } = m.roll, door = SCOOTER.own?.door ?? 0
@@ -134,13 +143,26 @@ function clearTo(m: Moves, way: 'ride' | 'home', env: RideEnv, near?: number): n
     if (o === env.o || !shown(o)) continue
     env.floor.worldToLocal(o.getWorldPosition(P))
     if (P.z < STREET || P.y > HIGH) continue
+    const room = near ?? (letsIt(o, P.x, P.z) ? LETS.near : NEAR)
     if (!near && s < hold + 0.05 && Math.abs(P.x - door) < CROSS.half + 0.12) far = Math.min(far, hold)
     for (let a = s + SHORT - 0.35; a < s + SHORT + 1.5; a += 0.2) {
       follow(from, path, a, T)
-      if (Math.hypot(P.x - T.x, P.z - T.z) < (near ?? NEAR)) { far = Math.min(far, a - SHORT); break }
+      if (Math.hypot(P.x - T.x, P.z - T.z) < room) { far = Math.min(far, a - SHORT); break }
     }
   }
   return far
+}
+
+/** whether someone's walking by just where it'd stand, wheeled out: so near its middle there */
+const PASSING = 1.1
+function passing(m: Moves, env: RideEnv): boolean {
+  const [x, z] = onBike(m.ways.off, 0.35, 0)
+  for (const o of FIGURES.keys()) {
+    if (o === env.o || !shown(o)) continue
+    env.floor.worldToLocal(o.getWorldPosition(P))
+    if (P.z > STREET && P.y < HIGH && !letsIt(o, P.x, P.z) && Math.hypot(P.x - x, P.z - z) < PASSING) return true
+  }
+  return false
 }
 
 /** a cough out of its silencer, the balls of it: each so big (of its size), so far behind it, to a side and over (in that size), blown back so fast (the floor's units a second) */
@@ -150,7 +172,7 @@ function envOf(o: THREE.Object3D, par: THREE.Object3D, own: ScooterOwn): RideEnv
   const { floor, stand } = own, at = floor.position
   const top = (x: number, z: number) => Math.max(groundTop(x + at.x, z + at.z), YARD_PLACE.park && z > YARD_PLACE.park.road ? ROAD_Y : -9)
   const env: RideEnv = {
-    o, par, floor, stand, size: STAFF_SCALE, head: o.getObjectByName('BossHeadBone') ?? null, top, busy: vanMoves, clear: (m, way, near) => clearTo(m, way, env, near),
+    o, par, floor, stand, size: STAFF_SCALE, head: o.getObjectByName('BossHeadBone') ?? null, top, busy: vanMoves, passing: (m) => passing(m, env), clear: (m, way, near) => clearTo(m, way, env, near),
     stands: (x, z) => {
       let y = top(x, z) - soleUp(0)
       for (const d of [0.04, 0.08, 0.12]) { const u = soleUp(d); y = Math.max(y, top(x + d, z) - u, top(x - d, z) - u, top(x, z + d) - u, top(x, z - d) - u) }
@@ -311,6 +333,7 @@ function goingBy(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, en
   const by = passStep(p, wayAt, (end - w.d) * k, SPEED * pace * k, OTHERS, roomOut, dt)
   return Math.abs(p.side) - Math.hypot(p.x, p.z) > SIDEWAYS.short ? Math.min(by, SIDEWAYS.pace) : by
 }
+const HIM = { x: 0, z: 0, vx: 0, vz: 0 }
 /** walking on along his way, as far as `end` along it: the gates taken in turn, turned to his way first (lanternRound's); whether he's there */
 function walk(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now: number, shade: THREE.Object3D | null, end: number, fast = 1): boolean {
   const w = r.way!, k = par.getWorldScale(W).x || 1
@@ -342,6 +365,13 @@ function walk(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now: 
   }
   if (!there && GO.lengthSq() > 1e-10) r.yaw = turnEase(r.yaw, Math.atan2(GO.x, GO.z), dt)
   stood(r, o, par, dt, shade)
+  // (told those out there: where he is, and how he's going)
+  r.own.floor.worldToLocal(par.localToWorld(W.copy(o.position)))
+  if (!there && W.z > STREET) {
+    const on = (SPEED * pace) / (Math.hypot(GO.x, GO.z) || 1)
+    HIM.x = W.x; HIM.z = W.z; HIM.vx = GO.x * on; HIM.vz = GO.z * on
+    SCOOTER.him = HIM
+  }
   if (there) { COMMUTERS.delete(LANTERN_WALKER); gatesLeft(GATE_TURNS, LANTERN_WALKER); return true }
   const me = o.getWorldPosition(AT), c = COMMUTERS.get(LANTERN_WALKER)
   if (c) { c.go.copy(GO).transformDirection(par.matrixWorld).setY(0); c.p.copy(me) } else COMMUTERS.set(LANTERN_WALKER, { p: me.clone(), go: new THREE.Vector3() })
@@ -418,6 +448,7 @@ export function marketRide(o: THREE.Object3D, par: THREE.Object3D, dt: number, n
   MARKET.seenAt = now
   STONE_CANDLE.holdFire = SHOP.open
   r.t += dt
+  outFor += dt
   const ud = o.userData, { m, env, own } = r, { bike } = own, away = r.step === 'away'
   env.head ??= o.getObjectByName('BossHeadBone') ?? null
   ud.trayDown = true
@@ -452,7 +483,7 @@ export function marketRide(o: THREE.Object3D, par: THREE.Object3D, dt: number, n
     }
   } else if (away) {
     // ---- gone: the last of him heard down the road
-    SCOOTER.at = null
+    SCOOTER.at = SCOOTER.him = null
     own.floor.localToWorld(HEAR.set(m.at.x + r.t * OFF_FAST, 0.2, m.at.z))
     scooterEngine(r.t < HEARD_OFF ? 2.8 : 0, HEAR, own.wall(), 1 - r.t / HEARD_OFF)
   } else ashore(r, o, par, dt, now, scene, shade)
@@ -472,6 +503,7 @@ const wears = (model: THREE.Object3D) => {
 function out(r: Ride) {
   const { m, own } = r
   SCOOTER.at = hasIt(r.step) ? m.at : null
+  SCOOTER.him = m.him.sat ? null : m.him
   // (its tracks behind it as he wheels it off; all of them there, taken up on it further on)
   if (SCOOTER.at && partOf(r.step) === 'leaving') {
     if (!r.done.has('laid')) { r.done.add('laid'); own.lay() }
@@ -489,7 +521,7 @@ function ashore(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now
   // (nothing bought: he's home once the key's back)
   const on = () => { const next = nextOf(r.step, m.bare)!; if (m.bare && next === 'back') unpacked(); to(r, next) }
   const once = (key: string, at = 0) => { if (t < at || r.done.has(key)) return false; r.done.add(key); return true }
-  SCOOTER.at = null
+  SCOOTER.at = SCOOTER.him = null
   ud.riding = false
   // (bareheaded since his helmet's off, till his headcloth's on again)
   ud.after = m.band < 1 || m.bandUp > 0 ? wears : undefined

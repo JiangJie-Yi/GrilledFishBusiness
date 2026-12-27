@@ -22,6 +22,8 @@ export const SCOOTER = keep(import.meta.hot, 'SCOOTER', {
   click: null as (() => void) | null, tip: null as ((lang: Lang) => string) | null,
   /** on its stand before the shop; the room floor's frame: where it is as he has it out there (null: stood, or away), and what it takes up then ([x0, z0, x1, z1]) */
   stood: true, at: null as Pose | null, on: null as Rect | null,
+  /** him on his feet out there (null: not), the room floor's: stood beside it, or on his way to it or from it at (`vx`, `vz`) a second */
+  him: null as Readonly<{ x: number; z: number; vx?: number; vz?: number }> | null,
   /** its component's own of it, while it's there; its key off its ring by the till: with him */
   own: null as ScooterOwn | null, keyOut: false,
   /** the market's empty box left on the shop's floor since then (minutesNow; null: none there) */
@@ -36,15 +38,31 @@ const ALONG = 0.3, OUT = 0.33
 export function besideIt(p: Readonly<Pose>, put: (x: number, z: number) => void) {
   for (let a = STOOD.along[0] + 0.11; a < STOOD.along[1]; a += ALONG) put(...onBike(p, a, OUT))
 }
-const ON_IT = [-0.1, 0.25, 0.6] as const, V = new Vector3()
+const ON_IT = [-0.22, 0.1, 0.42, 0.72] as const, V = new Vector3()
+/** how far behind him stood there, his back to the street, those walking by keep clear of too */
+const BEHIND = 0.12
+/** how long anyone so near it (the floor's units) is taken to have waited at most while he has it out there (s, passBy's): nobody squeezes by through it, or through its rider */
+const FOR_IT = 0.3, NEAR_IT = 1.8
+export function waitedFor(waited: number, x: number, z: number): number {
+  const p = SCOOTER.at, floor = SCOOTER.own?.floor
+  if (!p || !floor || waited <= FOR_IT) return waited
+  floor.worldToLocal(V.set(x, 0, z))
+  return Math.hypot(V.x - p.x, V.z - p.z) < NEAR_IT ? FOR_IT : waited
+}
 /** places on it as people stood there, for the cats, as he has it out: they get out of its way as they do of anyone's (`put`: x, z of the floor's). On its stand it's a thing like any other */
 export function alongScooter(put: (x: number, z: number) => void) {
   const p = SCOOTER.at
   if (p) for (const a of ON_IT) put(...onBike(p, a, 0))
 }
 /** ... and for those walking by outside (the world's x, z): a supplier's driver with his boxes, one of the staff on their way in: along its street side as it stands, or wherever he has it just now */
-export function goneRound(put: (x: number, z: number) => void) {
+export function goneRound(put: (x: number, z: number, vx?: number, vz?: number) => void) {
   const p = SCOOTER.at, floor = SCOOTER.own?.floor
+  if (SCOOTER.him && floor) {
+    const { x, z, vx, vz } = SCOOTER.him, walks = vx !== undefined && vz !== undefined
+    floor.localToWorld(V.set(x, 0, walks ? z : z + BEHIND))
+    const at = V.x, by = V.z
+    if (walks) { floor.localToWorld(V.set(x + vx, 0, z + vz)); put(at, by, V.x - at, V.z - by) } else put(at, by)
+  }
   if (p && floor) for (const a of ON_IT) { const [x, z] = onBike(p, a, 0); floor.localToWorld(V.set(x, 0, z)); put(V.x, V.z) }
   else for (let i = 0; i + 1 < SCOOTER.by.length; i += 2) put(SCOOTER.by[i], SCOOTER.by[i + 1])
 }

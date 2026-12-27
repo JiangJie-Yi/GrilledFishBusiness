@@ -191,9 +191,9 @@ export const TAKES = {
 const RUBBISH = 4 * 60
 export const boxGone = (put: number, now: number) => Math.floor((now - RUBBISH) / 1440) !== Math.floor((put - RUBBISH) / 1440)
 export const KICKS = [0.5, 0.96] as const, CATCHES = KICKS[1] + 0.2
-/** he waits for whoever's in his way so long (s; `van`: for a van on the move), then comes on by, slowly (`by`: so fast), short of anyone nearer than `near` to it still (a driver at his boxes before
+/** he waits for whoever's in his way so long (s; `van`: for a van on the move; `folk`: for whoever's walking by as he's about to wheel it out), then comes on by, slowly (`by`: so fast), short of anyone nearer than `near` to it still (a driver at his boxes before
  * the door, one of the shop's signing for them: item 1999); and by them all after `most` */
-export const WAITS = { cross: 9, most: 30, van: 14, by: 0.6, near: 0.3 } as const
+export const WAITS = { cross: 9, most: 30, van: 14, folk: 5, by: 0.6, near: 0.3 } as const
 /** kept waiting `waited` s at `s` of its way to `end`, that clear as far as `wide` for those about, as far as `tight` for whoever's right in it: how far on it may go, and whether slowly */
 export const onAfter = (waited: number, s: number, end: number, wide: number, tight: () => number): [to: number, slow: boolean] =>
   wide >= end ? [end, false] : waited <= WAITS.cross ? [Math.max(s, wide), false] : [waited > WAITS.most ? end : Math.min(end, Math.max(s, tight())), true]
