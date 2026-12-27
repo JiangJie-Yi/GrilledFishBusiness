@@ -105,8 +105,8 @@ export function stepRound(r: CoalRound, dt: number, s: { pace: CoalPace; stop?: 
 /** a point about whoever's at it: its bearing (radians, as a yaw is: atan2(x, z)), how far out from them, how high (the table's top 0) */
 export type Spot = { a: number; d: number; y: number }
 /** where a stick's let go of: `flick`, how fast (a second, their own pace's) the tips are to be going outward as they open, the rest of its way
- * its own (0: laid straight down) */
-export type Drop = Spot & { flick: number }
+ * its own (0: laid straight down); `above`: laid on from above, the tower's (item 2025), not brought in low under the net */
+export type Drop = Spot & { flick: number; above?: boolean }
 /**
  * Where the tongs and all with them are at a moment: the tips (a, d, y); how fast they're going out as they've just let go (`flick`); the way the
  * body faces (`yaw`); how high the hand is; `open` 0 closed on what's between them .. 1 wide; the wrist's `roll` and the stick in them (`over`)
@@ -167,6 +167,8 @@ export function stickTongs(k: number, each: number, from: Tongs, grip: Spot, lay
   const aG = nearest(grip.a, from.a), aL = nearest(lay.a, aG), over = grip.y + OVER_Y
   // (drawn in first, off whatever the last was let go by; the irons only just off the table, straight up beside the crate)
   const inFirst = Math.min(SWING_D, from.d)
+  // (item 2025: onto the tower it comes from above, over what's at the fire, and down; to the embers low, in under the net)
+  const high = lay.above ? Math.max(clear, lay.y + 0.12) : clear, [down, laid] = lay.above ? [0.88, 1] : [0.73, 0.96]
   // (round to the fire only as it's out over the crate's front: before, it went through the next one standing on that side of it)
   out.a = from.a + (aG - from.a) * span(k, 0.08, 0.39) + (aL - aG) * span(k, 0.6, 0.87)
   // (a stick flicked on: the tips gather speed out to the let-go, and go on a little after it as they're drawn back)
@@ -175,12 +177,12 @@ export function stickTongs(k: number, each: number, from: Tongs, grip: Spot, lay
   const on = k < 0.07 ? from.flick * each * k * (1 - k / 0.07) ** 2 : 0
   out.d = from.d + on + (inFirst - from.d) * span(k, 0, 0.17) + (grip.d - inFirst) * span(k, 0.21, 0.4) + (SWING_D - grip.d) * span(k, 0.54, 0.72) + go * ((1 - w) * ease(u) + w * u * u)
   // (out from under the net before they're up)
-  out.y = from.y + (over - from.y) * span(k, 0.04, 0.31) + (grip.y - over) * span(k, 0.36, 0.445) + (clear - grip.y) * span(k, 0.465, 0.59) + (lay.y - clear) * span(k, 0.73, 0.96)
+  out.y = from.y + (over - from.y) * span(k, 0.04, 0.31) + (grip.y - over) * span(k, 0.36, 0.445) + (high - grip.y) * span(k, 0.465, 0.59) + (lay.y - high) * span(k, down, laid)
   out.flick = k >= 1 ? lay.flick : 0
   const yG = nearest(aG + FACE.crate, from.yaw), yL = nearest(aL + FACE.fire, yG)
   // (the body a little ahead of the tongs both ways: it turns, and they come after)
   out.yaw = from.yaw + (yG - from.yaw) * span(k, 0, 0.35) + (yL - yG) * span(k, 0.5, 0.83)
-  const hG = Math.min(HAND_UP.most, grip.y + HAND_UP.crate), hL = Math.max(HAND_UP.least, lay.y + HAND_UP.fire)
+  const hG = Math.min(HAND_UP.most, grip.y + HAND_UP.crate), hL = Math.min(HAND_UP.most, Math.max(HAND_UP.least, lay.y + HAND_UP.fire))
   out.hand = from.hand + (hG - from.hand) * span(k, 0.04, 0.33) + (hL - hG) * span(k, 0.67, 0.93)
   // (a little to let go of it, wide on the way over to the next; drawn in as they go down among the others round it, then shut on it)
   out.open = k < GRIP_AT ? 0.35 * span(k, 0, 0.05) + 0.65 * span(k, 0.12, 0.24) - 0.8 * span(k, 0.33, 0.4) - 0.2 * span(k, 0.42, GRIP_AT) : 0

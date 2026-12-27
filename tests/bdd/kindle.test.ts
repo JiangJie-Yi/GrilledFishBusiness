@@ -1,17 +1,17 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { bedStick, crateStick, settleBed, type Lay } from '@/game/kitchen/coalPile'
-import { RED, heatNow, isRed, kindleStep, litOf, litShare, quench, touchesOf, type Along, type Flame, type Kin, type Touch } from '@/game/kitchen/kindle'
+import type { Lay } from '@/game/kitchen/coalPile'
+import { bedStick } from '@/game/kitchen/coalTower'
+import { RED, SPLASH_R, heatNow, isRed, kindleStep, litOf, litShare, quench, touchesOf, type Along, type Flame, type Kin, type Touch } from '@/game/kitchen/kindle'
 
 /** a bed laid as the game lays one (the same sticks every time): `n` more on what's there */
 let seed = 7
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
 const lay = (n: number, bed: Lay[] = []): Lay[] => {
   for (let i = 0; i < n; i++) {
-    const s = crateStick(rnd, bed.length), at = bedStick(bed, rnd, 0, 0, s)
+    const at = bedStick(bed, rnd, 0, 0)
     if (!at) break
-    bed.push({ x: at.x, z: at.z, yaw: at.yaw, y: at.rest.y, slope: at.rest.slope, half: s.half, r: s.r, slot: at.slot })
-    if (at.lifts) bed = settleBed(bed, 0, 0)
+    bed.push(at.lay)
   }
   return bed
 }
@@ -89,7 +89,8 @@ feature('木炭要有火才會燃：噴燈照到，或碰到已經燒紅的炭�
       given(`照遊戲的排法放 ${n} 支`, (w) => { seed = 100 + n; const bed = lay(n); w.kins = bed.map((l) => kin(l)); w.touch = touchesOf(w.kins, bed) })
       when('噴燈照最中間那支 4 秒', (w) => { const m = middleOf(w.kins); wait(w.kins, w.touch, 4, { x: m.x, z: m.z }); w.four = litShare(w.kins) })
       then('當下只有中間紅，外圍還是黑的', (w) => { expect((w.kins as Kin[]).some((k) => isRed(k.along))).toBe(true); expect(w.four).toBeLessThan(0.75) })
-      and('30 秒內九成都燒起來了', (w) => { wait(w.kins, w.touch, 26); expect(litShare(w.kins)).toBeGreaterThan(0.9) })
+      // (item 2025: the ones raked out under the net last, one from the next: 30 it was)
+      and('40 秒內九成都燒起來了', (w) => { wait(w.kins, w.touch, 36); expect(litShare(w.kins)).toBeGreaterThan(0.9) })
     })
   }
 
@@ -115,7 +116,7 @@ feature('木炭要有火才會燃：噴燈照到，或碰到已經燒紅的炭�
 
   scenario('潑水在炭上：潑到的那一片黑掉，邊上的還紅，會再把它們引回來', ({ given, when, then, and }) => {
     given('一床燒紅的炭（14 支）', (w) => { seed = 21; const bed = lay(14); w.kins = bed.map((l) => kin(l, 1)); w.touch = touchesOf(w.kins, bed) })
-    when('一瓢水潑在中間', (w) => { quench(w.kins, 0, 0, 0.16, 1); w.after = litShare(w.kins) })
+    when('一瓢水潑在中間', (w) => { quench(w.kins, 0, 0, SPLASH_R, 0.75); w.after = litShare(w.kins) })
     then('火力掉下來，但沒有全熄', (w) => { expect(w.after).toBeLessThan(0.85); expect(w.after).toBeGreaterThan(0.2) })
     and('半分鐘後燒回來', (w) => { wait(w.kins, w.touch, 30); expect(litShare(w.kins)).toBeGreaterThan(0.95) })
   })

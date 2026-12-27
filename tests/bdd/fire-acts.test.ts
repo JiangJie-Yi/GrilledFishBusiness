@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { beatsIn, BOUT, busyOf, CARRY_S, carryAt, carryFree, DAB_BEATS, flankLead, FLIP_S, flipAt, flipFree, handPace, OFF_FIRST, offFirst, paced, sprung, strokeSize, TURN_FIRST, TURN_LATE, turnsItself, type CarryPhase, type FlipPhase } from '@/game/staff/fireActs'
+import { beatsIn, BOUT, busyOf, CARRY_S, carryAt, carryFree, DAB_BEATS, flankLead, FLIP_S, flipAt, flipFree, handPace, LIFTED, liftAt, OFF_FIRST, offFirst, paced, roundAt, searS, sprung, strokeSize, TURN_FIRST, TURN_LATE, turnS, turnsItself, type CarryPhase, type FlipPhase } from '@/game/staff/fireActs'
 import { CREW_MOTIONS } from '@/game/staff/crewMotions'
 import { trackAt } from '@/game/staff/acting'
 import { newGo } from '@/game/staff/player'
@@ -70,6 +70,23 @@ feature('爐台前的動作怎麼疊在工作上', () => {
     when('老闆的手空下來，火上有好了的，托盤上也有要上盤的', () => {})
     then('剛好的時候照平常的順序，過了一點就先取下它', () => { expect(offFirst(1)).toBe(false); expect(offFirst(1.29)).toBe(false); expect(offFirst(1.3)).toBe(true); expect(offFirst(2)).toBe(true) })
     and('從那時候到烤焦，還夠他做完手上這一趟、再翻完一支', () => { expect(w.left).toBeGreaterThan(w.trip) })
+  })
+  // (item 2025, the owner's 「整個照影片改」「老闆的烤法…感覺變得很優雅」)
+  scenario('翻面：捏著籤尾從鹽裡拔起來，看一眼、翻過去，再插回原位（第 2025 項）', ({ given, when, then, and, but }) => {
+    const w = { up: [] as number[], round: [] as number[] }
+    given('一條魚一面烤好了，老闆有空', () => { expect(turnS(0)).toBeGreaterThan(1) })
+    when('看完整個動作', () => { for (let i = 0; i <= 100; i++) { w.up.push(liftAt(i / 100)); w.round.push(roundAt(i / 100)) } })
+    then('一開始和最後都插在鹽裡，中間拔到最高', () => { expect(w.up[0]).toBe(0); expect(w.up[100]).toBe(0); expect(Math.max(...w.up)).toBeCloseTo(LIFTED.turn) })
+    and('翻的時候籤在上面：轉到一半時是最高的，轉動的前一成和後一成以外都離開鹽了', () => { expect(w.up[50]).toBeCloseTo(LIFTED.turn); w.round.forEach((r, i) => { if (r > 0.1 && r < 0.9) expect(w.up[i]).toBeGreaterThan(LIFTED.turn * 0.6) }) })
+    and('剛好翻半圈，只往一個方向', () => { expect(w.round[0]).toBe(0); expect(w.round[100]).toBe(1); for (let i = 1; i <= 100; i++) expect(w.round[i]).toBeGreaterThanOrEqual(w.round[i - 1]) })
+    but('單子多的時候跟以前一樣快', () => { expect(turnS(1)).toBeCloseTo(FLIP_S.twist) })
+  })
+  scenario('上桌前在塔頂的火上燎一下，皮才脆：有空、火夠高才做（第 2025 項）', ({ given, when, then, but, and }) => {
+    given('一條魚烤好了，要離開爐子', () => {})
+    when('看店裡忙不忙、火有多高', () => {})
+    then('有空、火從塔頂冒出來：燎一秒左右', () => { expect(searS(0, 0.7)).toBeGreaterThan(1); expect(searS(0, 0.7)).toBeLessThan(1.5) })
+    and('越忙燎得越短', () => { expect(searS(0.5, 0.7)).toBeLessThan(searS(0.2, 0.7)); expect(searS(0.5, 0.7)).toBeGreaterThan(0.5) })
+    but('火上站滿的時候直接上盤；火小、塔矮的時候也不燎', () => { expect(searS(0.9, 0.7)).toBe(0); expect(searS(0, 0.2)).toBe(0) })
   })
   scenario('單子多的時候老闆手腳變快，清閒的時候照平常（第 1858 項）', ({ given, when, then, and }) => {
     const w = { calm: 0, rush: 0, all: [] as number[] }

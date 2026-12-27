@@ -9,7 +9,7 @@ function grill(round = false) {
   const run = (s: number, dt = 1 / 60) => {
     for (let k = 0; k < s - 1e-9; k += dt) {
       w.t += dt
-      if (stepDabs(d, dt, w.free, dabS(0), (on) => w.at[on] ?? 'here', (one, share, first, byHand) => w.lots.push({ on: one.on, kinds: one.kinds.join('+'), share, first, byHand, at: w.t }),
+      if (stepDabs(d, dt, w.free, (how) => dabS(0, how), (on) => w.at[on] ?? 'here', (one, share, first, byHand) => w.lots.push({ on: one.on, kinds: one.kinds.join('+'), share, first, byHand, at: w.t }),
         undefined, round ? roundOf(0) : undefined)) w.begun++
     }
   }
@@ -22,7 +22,7 @@ feature('用手把料放上去：撒鹽、刷醬、撒粉', () => {
   scenario('手有空就做，料照手的節拍一次一次落下，合起來剛好一份', ({ given, when, then, and }) => {
     const g = grill()
     given('一支秋刀魚要撒鹽，手空著', () => { g.ask('秋刀魚', 'salt') })
-    when('撒完一輪（0.9 秒）', () => { g.run(1) })
+    when('慢慢撒完一輪（2.3 秒）', () => { g.run(2.4) })
     then('鹽落三次，都是從手上落的', () => { expect(g.w.lots.length).toBe(3); expect(g.w.lots.every((l) => l.byHand)).toBe(true) })
     and('只有第一次會發出聲音、跳出美味的字', () => { expect(g.w.lots.map((l) => l.first)).toEqual([true, false, false]) })
     and('合起來剛好一份，之後不會再落', () => { expect(g.all('秋刀魚')).toBeCloseTo(1); g.run(3); expect(g.w.lots.length).toBe(3); expect(dabWaits(g.w.d, '秋刀魚')).toBe(false) })
@@ -32,7 +32,7 @@ feature('用手把料放上去：撒鹽、刷醬、撒粉', () => {
     given('決定撒鹽的時候，手上正拿著另一支', () => { g.w.free = false; g.ask('雞腿', 'salt') })
     when('過了 1.5 秒才放下那一支', () => { g.run(1.5) })
     then('這段時間什麼都沒落下，還在等', () => { expect(g.w.lots.length).toBe(0); expect(dabWaits(g.w.d, '雞腿')).toBe(true) })
-    and('手一空就撒，一份不少', () => { g.w.free = true; g.run(1); expect(g.w.begun).toBe(1); expect(g.all('雞腿')).toBeCloseTo(1); expect(g.w.lots[0].byHand).toBe(true) })
+    and('手一空就撒，一份不少', () => { g.w.free = true; g.run(2); expect(g.w.begun).toBe(1); expect(g.all('雞腿')).toBeCloseTo(1); expect(g.w.lots[0].byHand).toBe(true) })
   })
   scenario('一直沒空：最多等五秒，自己落上去，而且只落一次', ({ given, when, then, and }) => {
     const g = grill()
@@ -43,14 +43,14 @@ feature('用手把料放上去：撒鹽、刷醬、撒粉', () => {
   })
   scenario('撒到一半被叫去做別的：剩下的一次落完，不少也不重複', ({ given, when, then }) => {
     const g = grill()
-    given('正在撒，已經落了一下', () => { g.ask('鮭魚', 'salt'); g.run(0.4); expect(g.w.lots.length).toBe(1) })
+    given('正在撒，已經落了一下', () => { g.ask('鮭魚', 'salt'); g.run(1); expect(g.w.lots.length).toBe(1) })
     when('要去端另一支', () => { g.w.free = false; g.run(1) })
     then('還是剛好一份', () => { expect(g.all('鮭魚')).toBeCloseTo(1); expect(g.w.lots.length).toBe(2); expect(g.w.lots.filter((l) => l.first).length).toBe(1) })
   })
   scenario('同一支要放兩樣：還在等的併成一次，一起放', ({ given, when, then, and }) => {
     const g = grill()
     given('手正忙，同一支先決定撒七味粉，再決定擠檸檬；另一支要撒鹽', () => { g.w.free = false; g.ask('牛五花', 'shichimi', 'spoon'); g.ask('牛五花', 'lemon', 'spoon'); g.ask('玉米', 'salt') })
-    when('手空了三秒', () => { g.w.free = true; g.run(3) })
+    when('手空了四秒', () => { g.w.free = true; g.run(4) })
     then('牛五花只伸手一次，兩樣一起落；玉米另外一次', () => { expect(g.w.begun).toBe(2); expect(new Set(g.w.lots.filter((l) => l.on === '牛五花').map((l) => l.kinds))).toEqual(new Set(['shichimi+lemon'])) })
     and('先決定的先放，都剛好一份', () => { expect(g.w.lots[0].on).toBe('牛五花'); expect(g.all('牛五花')).toBeCloseTo(1); expect(g.all('玉米')).toBeCloseTo(1) })
   })
@@ -60,12 +60,12 @@ feature('用手把料放上去：撒鹽、刷醬、撒粉', () => {
     when('過了三秒', () => { g.run(3) })
     then('路上的不算等待時間，還在等它到', () => { expect(dabWaits(g.w.d, '路上')).toBe(true); expect(g.all('路上')).toBe(0) })
     and('手伸不到的自己落上去；丟掉的什麼都不落', () => { expect(g.all('盤子上')).toBe(1); expect(g.w.lots.find((l) => l.on === '盤子上')!.byHand).toBe(false); expect(g.all('丟掉')).toBe(0); expect(dabWaits(g.w.d, '丟掉')).toBe(false) })
-    and('到了就撒', () => { g.w.at.路上 = 'here'; g.run(1); expect(g.all('路上')).toBeCloseTo(1) })
+    and('到了就撒', () => { g.w.at.路上 = 'here'; g.run(2); expect(g.all('路上')).toBeCloseTo(1) })
   })
   scenario('刷醬：手先伸到那一碟、沾一下、拿到料上，刷完放回去（第 1866 項）', ({ given, when, then, and }) => {
     const g = grill(true), legs: string[] = [], before = ROUND.reach + ROUND.dip + ROUND.over
     given('一條鰻魚該刷醬了，手空著', () => { g.ask('鰻魚', 'soy', 'brush') })
-    when('做完一整輪', () => { for (let k = 0; k < 200; k++) { g.run(1 / 60); if (g.w.d.now) { const l = legOf(g.w.d, roundOf(0)).leg; if (legs[legs.length - 1] !== l) legs.push(l) } } })
+    when('做完一整輪', () => { for (let k = 0; k < 260; k++) { g.run(1 / 60); if (g.w.d.now) { const l = legOf(g.w.d, roundOf(0)).leg; if (legs[legs.length - 1] !== l) legs.push(l) } } })
     then('依序是伸手、沾醬、拿過去、刷、放回去', () => { expect(legs).toEqual(['reach', 'dip', 'over', 'on', 'back']) })
     and('刷子到了料上，醬才落上去，剛好一份', () => { expect(g.w.lots[0].at).toBeGreaterThan(before); expect(g.all('鰻魚')).toBeCloseTo(1); expect(g.w.lots.every((l) => l.byHand)).toBe(true) })
     and('做完手就空了', () => { expect(g.w.d.now).toBe(null) })
@@ -73,14 +73,14 @@ feature('用手把料放上去：撒鹽、刷醬、撒粉', () => {
   scenario('一排都要刷同一種醬：沾一次連刷三串，第四串再沾', ({ given, when, then, and }) => {
     const g = grill(true), rows: number[] = []
     given('四串雞肉都要刷醬，另一串要撒鹽', () => { for (const x of ['一', '二', '三']) g.ask(x, 'soy', 'brush', 20); g.ask('鹽', 'salt', 'pinch', 20); g.ask('四', 'soy', 'brush', 20) })
-    when('一直做到做完', () => { let was: unknown = null; for (let k = 0; k < 900; k++) { g.run(1 / 60); if (g.w.d.now && g.w.d.now !== was) rows.push(g.w.d.row); was = g.w.d.now } })
+    when('一直做到做完', () => { let was: unknown = null; for (let k = 0; k < 1200; k++) { g.run(1 / 60); if (g.w.d.now && g.w.d.now !== was) rows.push(g.w.d.row); was = g.w.d.now } })
     then(`連著的不超過 ${ROW} 串，之後重新伸手去沾`, () => { expect(rows).toEqual([1, 2, 3, 1, 1]) })
     and('每一串都剛好一份，都是手做的', () => { for (const x of ['一', '二', '三', '四', '鹽']) expect(g.all(x)).toBeCloseTo(1); expect(g.w.lots.every((l) => l.byHand)).toBe(true) })
   })
   scenario('幾串都在等調味：烤得最久的先做', ({ given, when, then }) => {
     const g = grill(true), far: Record<string, number> = { 剛上火: 0.1, 剛好熟: 1.1, 半熟: 0.9 }
     given('手正忙，三串先後該調味', () => { g.w.free = false; for (const x of Object.keys(far)) g.ask(x, 'salt', 'pinch', 20) })
-    when('手空了，照烤的程度排', () => { mostFirst(g.w.d, (x) => far[x]); g.w.free = true; g.run(8) })
+    when('手空了，照烤的程度排', () => { mostFirst(g.w.d, (x) => far[x]); g.w.free = true; g.run(14) })
     then('剛好熟的最先，剛上火的最後', () => { expect(g.w.lots.filter((l) => l.first).map((l) => l.on)).toEqual(['剛好熟', '半熟', '剛上火']) })
   })
   scenario('才伸手去拿刷子就有一串快焦了：先去救那一串，回來再刷', ({ given, when, then, and }) => {
@@ -89,6 +89,16 @@ feature('用手把料放上去：撒鹽、刷醬、撒粉', () => {
     when('被叫去做別的', () => { g.w.free = false; g.run(0.5) })
     then('醬還沒落上去，還在等他', () => { expect(g.w.lots.length).toBe(0); expect(dabWaits(g.w.d, '鮭魚')).toBe(true) })
     and('手空了再刷，剛好一份', () => { g.w.free = true; g.run(3); expect(g.all('鮭魚')).toBeCloseTo(1); expect(g.w.lots[0].byHand).toBe(true) })
+  })
+  // (item 2025, the owner's 「老闆的烤法與灑鹽、塗醬料方法。感覺變得很優雅」)
+  scenario('有空的時候慢慢撒、一筆一筆刷；單子多的時候照原本的快手腳（第 2025 項）', ({ given, when, then, and, but }) => {
+    const all = (busy: number, how: DabHow) => { const r = roundOf(busy); return r.reach + r.dip + r.over + r.back + dabS(busy, how) }
+    const w = { calm: {} as Record<string, number>, rush: {} as Record<string, number> }
+    given('老闆要撒一條魚的鹽、刷一串的醬', () => {})
+    when('一次店裡很閒，一次火上站滿', () => { for (const how of ['pinch', 'brush'] as const) { w.calm[how] = all(0, how); w.rush[how] = all(1, how) } })
+    then('閒的時候，鹽在手上搓兩秒以上，一筆醬從頭到尾超過半秒', () => { expect(dabS(0, 'pinch')).toBeGreaterThan(2); expect(dabS(0, 'brush') * 0.34).toBeGreaterThan(0.5) })
+    and('沾醬會在罐口停一下，把多的刮掉', () => { expect(ROUND.dip).toBeGreaterThan(ROUND.reach) })
+    but('忙的時候整套不超過一秒半，跟以前一樣，不拖慢出菜', () => { expect(w.rush.pinch).toBeLessThan(1.5); expect(w.rush.brush).toBeLessThan(1.5) })
   })
   scenario('一格的長短不影響落了多少（二倍速、掉幀）', ({ given, when, then }) => {
     const w = { sums: [] as number[] }

@@ -20,8 +20,11 @@ export const BY_TORCH = 0.42, BY_TOUCH = 0.13, BY_CREEP = 0.13, BY_ITSELF = 0.1
 /** and how fast one that hasn't caught cools; and any, on a fire that's put out */
 export const COOLS = 0.05, DOUSED = 0.035
 /** how far round where the torch's flame meets the bed it lights (the bed's units, flat: a stick's half length), and how near one another (round to round) two sticks are to
- * light: touching all of it, less out to there */
-export const FLAME_R = 0.17, NEAR = 0.03
+ * light: touching all of it, less out to there. (Item 2025: they're square, one leant on another touching it by a corner, out past the round it's reckoned as: TOUCHING, 0.03 it lit
+ * out to and the tower's leant ones stayed black) */
+export const FLAME_R = 0.17, NEAR = 0.075, TOUCHING = 0.045
+/** how far round where a splash comes down it wets the coals: it runs down the tower */
+export const SPLASH_R = 0.3
 
 /** a stick as it catches: its three places' heat, where it lies in plan, the way it points, half its length; `quick`, how readily it catches (1 as most: a thin one more, a
  * stout one less) */
@@ -53,7 +56,7 @@ export function touchesOf<K extends Kin>(kins: readonly K[], lays: readonly Lay[
       const p = lays[i], q = lays[j], far = (p.half ?? STICK_HALF) + (q.half ?? STICK_HALF) + NEAR
       if (Math.abs(p.x - q.x) > far || Math.abs(p.z - q.z) > far) continue
       const { gap, s, t } = nearest(p, q)
-      if (gap < NEAR) out.push({ a: kins[i], b: kins[j], at: s, bt: t, k: Math.min(1, 1 - gap / NEAR) })
+      if (gap < NEAR) out.push({ a: kins[i], b: kins[j], at: s, bt: t, k: Math.min(1, (NEAR - gap) / (NEAR - TOUCHING)) })
     }
   }
   return out

@@ -1,10 +1,11 @@
 import { memo, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { SALT_TOP, surfaceY } from '@/game/kitchen/coalPile'
+import { EMBERS_AT } from '@/game/kitchen/coalTower'
 import { offHearth } from '@/game/kitchen/hearthBox'
 import { ashMaterial, useBinchotan } from '@/shops/grill/kitchen/binchotanModel'
-import { HEARTH_HEAT } from '@/shops/grill/kitchen/coalLayer'
 import { HEARTH } from '@/shops/grill/kitchen/hearthStore'
 import { ALONG, FIRE_SHIFT, LAY, COOK_NOTCH, SOUS_NOTCH } from '@/shops/grill/bar'
 
@@ -29,8 +30,11 @@ const EMBER_GLOW = (() => {
   g.fillStyle = gr; g.fillRect(0, 0, 128, 128)
   return Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace })
 })()
-/** how wide that pool is */
-const POOL = 1.15
+/** two of them, flat on the salt: round the crib's foot, and (item 2025) a smaller one under the net, round the embers there */
+const POOLS = (() => {
+  const pool = (x: number, z: number, wide: number) => new THREE.PlaneGeometry(wide, wide).rotateX(-Math.PI / 2).translate(x, 0, z)
+  return mergeGeometries([pool(0, 0, 1.15), pool(EMBERS_AT.x, EMBERS_AT.z, 0.74)])!
+})()
 /**
  * What's lying on the salt between and under the sticks and out past their feet (item 1835): flakes of ash, pale and grey, lying flat on it
  * (blender/binchotan.py's BinAsh: none on a point, none in the air), and black bits of charcoal with a faint red in them while the fire's up;
@@ -73,8 +77,6 @@ function EmberBedImpl({ fuel }: { fuel: { current: number } }) {
     })
     if (pool.current) {
       pool.current.visible = f > 0.03
-      // (its middle where the fire's is: coalLayer's)
-      EMBER_GLOW?.offset.set(-HEARTH_HEAT.x / POOL, HEARTH_HEAT.y / POOL)
       ;(pool.current.material as THREE.MeshBasicMaterial).opacity = Math.min(0.95, 1.25 * f) * (0.94 + 0.06 * Math.sin(t * 3.1))
     }
   })
@@ -82,8 +84,7 @@ function EmberBedImpl({ fuel }: { fuel: { current: number } }) {
     <>
       {lumps.map((gr, i) => <instancedMesh key={i} ref={(m) => { refs.current[i] = m }} args={[bin.ash(i * 2), mats[i], gr.m.length]} frustumCulled={false} receiveShadow />)}
       {/* (just over the furrows' tops) */}
-      <mesh ref={pool} rotation-x={-Math.PI / 2} position-y={PIT_LIFT + SALT_TOP + 0.006} renderOrder={2}>
-        <planeGeometry args={[POOL, POOL]} />
+      <mesh ref={pool} geometry={POOLS} position-y={PIT_LIFT + SALT_TOP + 0.006} renderOrder={2}>
         <meshBasicMaterial map={EMBER_GLOW} transparent opacity={0} depthWrite={false} toneMapped={false} />
       </mesh>
     </>
@@ -101,12 +102,12 @@ export const PIT_PARTS = /^(Charcoal|BinchotanHeap)/
 export const OLD_HEARTH = /^(FirePit|Stone|Robuchi)/
 /**
  * (item 1090) where the skewers stand round the fire: their feet on a squared ring square to the hearth's frame (its length along ALONG, its
- * width across it, LAY), between the coal bed's edge (its sticks out to 0.51 each way, a layer turned a little) and the frame's inside
- * (0.751 along, 0.64 across): a superellipse, |u|^4 + |v|^4 the same all round, as the model's ring (blender/grilledfish.py's ring_at), which
- * was square to the model and not to the frame (turned 36° from it); and the potatoes in the ash as far out, just inside the frame
+ * width across it, LAY): a superellipse, |u|^4 + |v|^4 the same all round, as the model's ring (blender/grilledfish.py's ring_at), which
+ * was square to the model and not to the frame (turned 36° from it). (Item 2025: further out, a hand clear of the charcoal leant round the tower, its feet out to
+ * 0.52: 0.68 by 0.59 it was); and the potatoes in the ash between the two
  */
-export const RING_FOOT = { along: 0.68, across: 0.59 }
-export const TUBER_R = 0.55
+export const RING_FOOT = { along: 0.84, across: 0.74 }
+export const TUBER_R = 0.62
 /** the ring's distance from the fire's middle toward (x, z) (the dish's frame) */
 export function ringFootR(x: number, z: number) {
   const r = Math.hypot(x, z) || 1, u = (x * ALONG.x + z * ALONG.z) / r, v = (x * LAY.x + z * LAY.z) / r

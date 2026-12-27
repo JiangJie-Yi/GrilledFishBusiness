@@ -1,7 +1,8 @@
 import * as THREE from 'three'
-import { type Lay, SALT_TOP, type WayIn } from '@/game/kitchen/coalPile'
+import { type Lay, SALT_TOP } from '@/game/kitchen/coalPile'
+import { EMBERS_AT } from '@/game/kitchen/coalTower'
 import { type Along, END_AT } from '@/game/kitchen/kindle'
-import { charcoalMaterial, COLD, MODEL_LEN, type BinchotanKit } from './binchotanModel'
+import { charcoalMaterial, COLD, MODEL_LEN, MODEL_R, type BinchotanKit } from './binchotanModel'
 
 /**
  * The fire's charcoal drawn a few at a time: each of the kit's six stick shapes one instanced mesh for every stick of that shape on the fire
@@ -12,8 +13,8 @@ import { charcoalMaterial, COLD, MODEL_LEN, type BinchotanKit } from './binchota
  * in, the look it had where it lay). Each stick was a mesh and a material of its own and its ink another: a bed of twenty
  * sticks, forty draws; now a dozen at most, the crumbs six more.
  *
- * How it burns is worked out bit by bit as it's drawn (BURN, item 1835: 「就像燒烤店裡大廚正在燒烤時會有的樣子」), as a real bed of binchotan does
- * (docs/DETAILS.md 「備長炭的排法」): every stick was one flat red through its cracks, the same at the fire's heart and out at its edge.
+ * How it burns is worked out bit by bit as it's drawn (BURN, item 1835: 「就像燒烤店裡大廚正在燒烤時會有的樣子」), as the tower in the owner's video does (item 2025; docs/DETAILS.md
+ * 「備長炭的排法」): the sides that look in at the fire red-hot, the ones that look out gone to grey ash, the glow showing deep in the gaps between, a fresh one leant there black.
  */
 
 /** how a stick (or a crumb) is burning: `lit` how far it's caught (0 black .. 1 through; a crumb 2: red wherever it's fallen), `spent` how much of its life it's had (0 .. 1: its ash
@@ -37,8 +38,7 @@ const TAKES_S = 9
 const INK_OUT = new THREE.Matrix4().makeScale(1.07, 1, 1.07)
 
 const UP = new THREE.Vector3(0, 1, 0), DIR = new THREE.Vector3(), TOP = new THREE.Vector3(), SPIN = new THREE.Quaternion()
-/** how a stick lies pointing `yaw` (in plan) and rising `slope` along its length, turned `roll` about it: 0 has its model's +x side (a split
- * one's split face) uppermost */
+/** how a stick lies pointing `yaw` (in plan) and rising `slope` along its length, turned `roll` about it: 0 has its model's +x side uppermost */
 export function lieTo(out: THREE.Quaternion, yaw: number, slope: number, roll: number) {
   out.setFromUnitVectors(UP, DIR.set(Math.cos(yaw), slope, Math.sin(yaw)).normalize())
   TOP.copy(UP).applyQuaternion(SPIN.copy(out).invert())
@@ -57,70 +57,57 @@ export function lieOf(g: THREE.Object3D, as: Lay): Lay {
   return { ...as, x: g.position.x, y: g.position.y, z: g.position.z, yaw: Math.atan2(DIR.z, DIR.x), slope: DIR.y / Math.max(flat, 1e-6) }
 }
 
-/** something in the bed on its way from where it lay to where it lies now: from where, how far through it (0 .. 1; under 0 it's still waiting),
- * how long it takes (s), and, pushed in with the irons, the way it goes (coalPile's wayIn; without: it falls there) */
-export type Slip = { p: THREE.Vector3; q: THREE.Quaternion; t: number; s: number; way?: WayIn }
-export const slipOff = (g: THREE.Object3D, s: number, wait = 0, way?: WayIn): Slip => ({ p: g.position.clone(), q: g.quaternion.clone(), t: -wait / s, s, way })
-/** it moved on by `delta` seconds toward (x, y, z) turned `q`: a stick gives, slowly at first, then goes, and stops where it lies; one pushed in
- * is eased there; a broken piece (`drops`) goes out from where it was and falls. Whether it's there */
+/** something in the bed on its way from where it lay to where it lies now: from where, how far through it (0 .. 1; under 0 it's still waiting), and how long it takes (s) */
+export type Slip = { p: THREE.Vector3; q: THREE.Quaternion; t: number; s: number }
+export const slipOff = (g: THREE.Object3D, s: number, wait = 0): Slip => ({ p: g.position.clone(), q: g.quaternion.clone(), t: -wait / s, s })
+/** it moved on by `delta` seconds toward (x, y, z) turned `q`: a stick gives, slowly at first, then goes, and stops where it lies; a broken piece (`drops`) goes out from where it
+ * was and falls. Whether it's there */
 export function slipOn(g: THREE.Object3D, l: Slip, delta: number, x: number, y: number, z: number, q: THREE.Quaternion, drops = false) {
   l.t = Math.min(1, l.t + delta / l.s)
   const t = Math.max(0, l.t), down = drops ? t * t : t * t * (2.2 - 1.2 * t)
-  let over = drops ? 1 - (1 - t) ** 2 : down, h = l.p.y + (y - l.p.y) * down
-  if (l.way) {
-    const at = l.way.at, n = at.length - 1, k = t * t * (3 - 2 * t) * n, i = Math.min(n - 1, Math.floor(k)), a = at[i], b = at[i + 1]
-    over = a[0] + (b[0] - a[0]) * (k - i)
-    // (from where it is, should it have been on its way down there still)
-    h = a[1] + (b[1] - a[1]) * (k - i) + (l.p.y - at[0][1]) * (1 - over)
-  }
-  g.position.set(l.p.x + (x - l.p.x) * over, h, l.p.z + (z - l.p.z) * over)
+  const over = drops ? 1 - (1 - t) ** 2 : down
+  g.position.set(l.p.x + (x - l.p.x) * over, l.p.y + (y - l.p.y) * down, l.p.z + (z - l.p.z) * over)
   g.quaternion.slerpQuaternions(l.q, q, over)
   return l.t >= 1
 }
 
-/** where the fire's hottest and how it's blown on, the whole bed's: its heart (x, z in the bed's frame), the seconds, and the fan on it (0 .. 1) */
-export const HEARTH_HEAT = new THREE.Vector4(0, 0, 0, 0)
+/** the fire's own time (the seconds), and how the fan's on it (0 .. 1) */
+export const HEARTH_HEAT = new THREE.Vector2(0, 0)
+/** (item 2025) how high the charcoal burning in the crib stands over the salt (metres): the flames come up out of its top (Fire) */
+export const TOWER = { top: 0 }
 
 const num = (v: number) => v.toFixed(4)
-/** (kept line for line with the look worked out beforehand, item 1835: each number tuned beside photographs of real beds) */
+/** (tuned beside the frames of the owner's video) */
 const BURN = /* glsl */`
 vec3 bark = sqrt(texture2D(emissiveMap, vEmissiveMapUv).rgb), facing = normalize(vPitN);
-vec2 toHeart = bedHeat.xy - vPit.xz;
-float away = length(toHeart), spent = vGlow.y, own = vGlow.z;
+float spent = vGlow.y, own = vGlow.z, salt = ${num(SALT_TOP)};
 // (item 1943: how far this bit of it has caught: by its foot, its middle and its head, between them in the order its seams and its bark take it, no ring round it)
 float upIt = clamp(vUpIt + 0.34 * (bark.g - 0.5) - 0.16 * (bark.r - 0.5), -1.0, 1.0), lit = upIt < 0.0 ? mix(vLit.y, vLit.x, -upIt) : mix(vLit.y, vLit.z, upIt);
-float salt = ${num(SALT_TOP)};
-// (where in the fire this bit of it is: how near its heart, how deep down in it, whether it looks in at it or up at the air)
-float core = 1.0 - ramp(0.10, 0.44, away), deep = 1.0 - ramp(0.02, 0.15, vPit.y - salt);
-float snug = clamp(0.42 - 0.52 * facing.y + 0.30 * dot(facing.xz, toHeart) / max(away, 0.02) + 0.25 * deep, 0.0, 1.0);
-// (catching: from the fire's heart outward, its underside before its top, its seams and edges (bark.g) before the rest, the late parts of it
-// (bark.r) last; so one leant in burns at its head and is black at its foot, out where the fire doesn't reach, as long as it lasts)
-float by = lit * (0.80 + 0.45 * spent + 0.12 * own) - 0.26 * bark.r - 0.28 * (1.0 - snug) - (0.66 + 0.80 * spent) * (1.0 - core);
-// (its end: it goes out under the ash, black where that's flaked off; the last of it glows down its cracks and underneath, never over a whole
-// face of it: dull red patches in the white looked like meat on a bone)
+// (item 2025: how far in at the fire it is: the side of it toward the fire's middle, its underside and the hole through it 1, the side out in the air 0)
+float snug = max(clamp(0.42 + 0.46 * vDeep.x - 0.17 * facing.y + 0.10 * (1.0 - ramp(0.02, 0.30, vPit.y - salt)), 0.0, 1.0), vDeep.y);
+// (caught: its seams and edges (bark.g) before the rest, the late parts of it (bark.r) last)
+float by = lit * (0.80 + 0.45 * spent + 0.12 * own) - 0.26 * bark.r - 0.20 * (1.0 - snug);
+// (its end: it goes out under the ash; the last of it glows down its cracks and underneath)
 float old = ramp(0.68, 0.96, spent), dim = mix(-0.6, 0.75, ramp(0.60, 0.92, spent));
 float crack = ramp(dim, dim + 0.30, bark.g + 0.5 * (snug - 0.5));
 // (the glow: breathing slowly, a wave of it across the bed; blown on, brighter in gusts)
-float breath = 0.95 + 0.05 * sin(bedHeat.z * 1.9 + 17.0 * vPit.x + 6.3 * own) * sin(bedHeat.z * 1.1 + 13.0 * vPit.z)
-  + bedHeat.w * (0.18 + 0.12 * sin(bedHeat.z * 11.0 - 14.0 * vPit.x - 9.0 * vPit.z));
-// (item 1943: and none of it on what hasn't caught at all: its underside at the heart of a cold bed had a patch of red on it)
-float hot = ramp(-0.10, 0.08, by) * ramp(0.03, 0.22, lit) * mix(0.55, 1.0, core) * (0.36 + 0.72 * snug + 0.40 * bark.g) * crack * (1.0 - old * old) * breath;
-// (the ash: behind the burning edge, where it's in the open, crazed and flaked off (bark.b), the heat showing there: thicker on some than on
-// others, thinnest at the heart, where the draught takes it; going out, all of it under ash, dark down its cracks)
-float film = ramp(0.06, 0.30, by) * ramp(0.66, 0.30, snug) * ramp(0.34, 0.50, bark.b + 0.12 * spent - 0.16 * core + 0.40 * (own - 0.5));
+float breath = 0.95 + 0.05 * sin(bedHeat.x * 1.9 + 17.0 * vPit.x + 6.3 * own) * sin(bedHeat.x * 1.1 + 13.0 * vPit.z)
+  + bedHeat.y * (0.18 + 0.12 * sin(bedHeat.x * 11.0 - 14.0 * vPit.x - 9.0 * vPit.z));
+float hot = ramp(-0.05, 0.12, by) * ramp(0.03, 0.22, lit) * ramp(0.46, 0.90, snug + 0.20 * (bark.g - 0.30) + 0.10 * bedHeat.y) * (0.58 + 0.44 * snug) * crack * (1.0 - old * old) * breath;
+// (the ash: on what's out in the air, thicker the longer it's burnt, crazed, and flaked off in a few places (bark.b))
+float film = ramp(0.62, 0.36, snug + 0.10 * (bark.g - 0.30)) * ramp(0.30, 0.70, lit) * ramp(0.02, 0.24, spent + 0.16 * (bark.b - 0.5) + 0.08 * (own - 0.5)) * mix(0.52 + 0.5 * spent, 1.0, ramp(0.16, 0.40, bark.b));
 film = max(film, old * (0.18 + 0.82 * ramp(0.24, 0.56, bark.b + 0.12 * (own - 0.5))));
 hot *= 1.0 - film;
-// (item 1943: ahead of the glow, the edge of what's catching: a dark red down its seams, wherever in the fire it lies)
+// (item 1943: ahead of the glow, the edge of what's catching: a dark red down its seams)
 hot = max(hot, ramp(0.05, 0.24, lit) * ramp(0.86, 0.50, lit) * (0.12 + 0.46 * ramp(0.30, 0.72, bark.g)) * (1.0 - old) * breath);
 // (item 1883: laid on or in the irons, not caught yet: as it is in the crate (binchotanModel's COLD), going black as it's lit)
 float end = step(vEmissiveMapUv.y, ${num(COLD.ends)}), bloom = ramp(0.15, 0.85, bark.b) * mix(${num(COLD.ash)}, ${num(COLD.endAsh)}, end);
 vec3 cold = diffuseColor.rgb * mix(${num(COLD.bare)}, ${num(COLD.steel)}, end) * (1.0 - bloom) + vec3(${COLD.bloom.map(num).join(', ')}) * bloom;
 diffuseColor.rgb = mix(diffuseColor.rgb, cold, ramp(0.22, 0.02, lit) * ramp(0.10, 0.02, spent));
-diffuseColor.rgb = mix(diffuseColor.rgb * 1.05, vec3(0.60, 0.59, 0.58) * (0.70 + 0.38 * bark.b) * (1.0 - 0.22 * old), film);
+diffuseColor.rgb = mix(diffuseColor.rgb * 1.05, vec3(0.44, 0.41, 0.385) * (0.66 + 0.38 * bark.b - 0.20 * ramp(0.55, 0.85, bark.g)) * (0.86 + 0.28 * own) * (1.0 - 0.22 * old), film);
 diffuseColor.a *= vGlow.a;
-// (its colour: a deep red, orange through its middle, yellow only where it's hottest, down its seams: the ash bed round it is cream by the
-// fire's light, and what glowed as pale as that looked like cut wood)
-totalEmissiveRadiance = vec3(min(1.0, 1.55 * hot), 0.36 * pow(hot, 1.5), 0.05 * pow(hot, 3.0));`
+// (its colour: a deep red, orange where it's hotter, deep in)
+totalEmissiveRadiance = vec3(min(1.0, 1.55 * hot), 0.25 * pow(hot, 1.7), 0.035 * pow(hot, 3.0));`
 /** the light on it: held under what the lamp over the hearth gives (the fire's own light, a hand off, washed the sticks out to one flat orange),
  * and whiter on the ash; what's red-hot shows its own light, not the lamp's. (Item 1943: on the bark a redder, dimmer one than on the ash: black charcoal
  * looked moss green beside the red) */
@@ -137,14 +124,17 @@ const put = (src: string, at: string, to: string) => {
 function instanced<M extends THREE.Material>(m: M, burns = false): M {
   m.alphaHash = true
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = put(put(sh.vertexShader, '#include <common>', `#include <common>\nattribute vec4 instGlow;\nvarying vec4 vGlow;${burns ? '\nattribute vec3 instWas, instLit;\nvarying vec3 vPit, vPitN, vLit;\nvarying float vUpIt;' : ''}`),
+    sh.vertexShader = put(put(sh.vertexShader, '#include <common>', `#include <common>\nattribute vec4 instGlow;\nvarying vec4 vGlow;${burns ? '\nattribute vec3 instWas, instLit;\nvarying vec3 vPit, vPitN, vLit;\nvarying vec2 vDeep;\nvarying float vUpIt;' : ''}`),
       '#include <begin_vertex>', `#include <begin_vertex>\nvGlow = instGlow;${burns ? `
 { mat3 at = mat3(instanceMatrix); vPit = (instanceMatrix * vec4(position, 1.0)).xyz + instWas; vPitN = at * (objectNormal / vec3(dot(at[0], at[0]), dot(at[1], at[1]), dot(at[2], at[2]))); }
+{ vec2 net = vec2(${num(EMBERS_AT.x)}, ${num(EMBERS_AT.z)}), mid = instanceMatrix[3].xz + instWas.xz, in_ = (distance(mid, net) < 0.24 ? net : vec2(0.0)) - mid;
+  vDeep = vec2(dot((mat3(instanceMatrix) * vec3(position.x, 0.0, position.z)).xz, in_ / max(length(in_), 0.06)) / (${num(MODEL_R)} * length(instanceMatrix[0].xyz)), 1.0 - smoothstep(0.36, 0.70, length(position.xz) / ${num(MODEL_R)})); }
 vLit = instLit; vUpIt = position.y * ${num(2 / (MODEL_LEN * END_AT))};` : ''}`)
     let f = put(sh.fragmentShader, '#include <common>', `#include <common>\nvarying vec4 vGlow;${burns ? `
 varying vec3 vPit, vPitN, vLit;
+varying vec2 vDeep;
 varying float vUpIt;
-uniform vec4 bedHeat;
+uniform vec2 bedHeat;
 float ramp(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }` : ''}`)
     f = put(f, '#include <color_fragment>', `#include <color_fragment>\n${burns ? BURN : 'diffuseColor.a *= vGlow.a;'}`)
     if (burns) {
@@ -190,8 +180,6 @@ export function coalLayer(kit: BinchotanKit) {
   const crumbs = Array.from({ length: 6 }, (_, k) => batchOf(kit.chunkShape(k).g, CRUMBS_CAP, [body]))
   const all = [...sticks, ...crumbs]
   const m4 = new THREE.Matrix4(), s4 = new THREE.Matrix4()
-  /** whether any of it was burning, the last frame */
-  let burning = false
   const burnAt = (b: Batch, i: number, l: StickLook) => { b.glow.setXYZW(i, l.lit, Math.min(1, l.spent), l.own, l.left < 1 ? Math.max(0, l.left) : 1) }
   /** a stick's pose as it is now, and its ink's round it, as the `i`th of its shape */
   const poseAt = (b: Batch, i: number, c: CoalDrawn) => {
@@ -207,7 +195,7 @@ export function coalLayer(kit: BinchotanKit) {
     draw(coals: Iterable<CoalDrawn | undefined>, bits: Iterable<CrumbDrawn>, delta: number, fanned = false) {
       for (const b of all) b.n = 0
       const takes = 1 - Math.exp(-delta / TAKES_S)
-      let w = 0, x = 0, z = 0, most = 0
+      let top = 0
       for (const c of coals) {
         if (!c) continue
         c.inst = -1
@@ -224,21 +212,12 @@ export function coalLayer(kit: BinchotanKit) {
         b.was.setXYZ(i, at.x - p.x, at.y - p.y, at.z - p.z)
         const foot = c.along ? c.along[0] : c.look.lit, mid = c.along ? c.along[1] : c.look.lit, head = c.along ? c.along[2] : c.look.lit
         if (c.back) b.lit.setXYZ(i, head, mid, foot); else b.lit.setXYZ(i, foot, mid, head)
-        // (its heart's where they lie burning: one still in the crate, or on its way in the irons, isn't on it)
-        if (c.tongs) continue
-        // (item 1943: and where along it it's burning)
-        const k = c.wide * c.wide * c.long * (0.01 + c.look.lit) * Math.max(0, 1 - c.look.spent), off = (head - foot) / Math.max(0.05, foot + mid + head) * END_AT * 0.5 * MODEL_LEN * c.long * (c.back ? -1 : 1)
-        DIR.copy(UP).applyQuaternion(c.g.quaternion)
-        w += k; x += k * (p.x + DIR.x * off); z += k * (p.z + DIR.z * off)
-        most = Math.max(most, foot, mid, head)
+        // (how high the crib's burning: one still in the stack, or on its way in the irons, isn't in it)
+        if (!c.tongs && mid > 0.1 && Math.hypot(p.x, p.z) < 0.2) top = Math.max(top, p.y + MODEL_R * c.wide - SALT_TOP)
       }
-      // (its heart: where the most of it's burning, drifting there as sticks go on and burn away; item 1943: a cold hearth lit, there at once where the first of it catches)
-      const near = most > 0.04 && !burning ? 1 : 1 - Math.exp(-0.7 * delta)
-      burning = most > (burning ? 0.02 : 0.04)
-      HEARTH_HEAT.x += ((w ? x / w : 0) - HEARTH_HEAT.x) * near
-      HEARTH_HEAT.y += ((w ? z / w : 0) - HEARTH_HEAT.y) * near
-      HEARTH_HEAT.z += delta
-      HEARTH_HEAT.w += ((fanned ? 1 : 0) - HEARTH_HEAT.w) * (1 - Math.exp(-(fanned ? 5 : 1.4) * delta))
+      TOWER.top += (top - TOWER.top) * (1 - Math.exp(-2.5 * delta))
+      HEARTH_HEAT.x += delta
+      HEARTH_HEAT.y += ((fanned ? 1 : 0) - HEARTH_HEAT.y) * (1 - Math.exp(-(fanned ? 5 : 1.4) * delta))
       for (const k of bits) {
         const b = crumbs[k.shape]
         if (b.n >= CRUMBS_CAP) continue

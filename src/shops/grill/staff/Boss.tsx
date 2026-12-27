@@ -912,8 +912,8 @@ const HAND_W = 15, TURN_W = 8
 const DAB_W = 34
 /** (item 1829) seasoning: his hand out over the piece, no further from his middle than this (his own units), so far over its top by what he has
  * in his fingers, and at the least and the most over the table's top (the world's): the hood's mouth is 1.38 over it. One lying down (on the tray by the
- * fire: its top under DAB_LYING), no rack before it, with his hand as low as DAB_LOW */
-const DAB_REACH = 0.95, DAB_OVER = { pinch: 0.14, brush: -0.16, spoon: 0.1 } as const, DAB_UP = [0.45, 1.14] as const, DAB_LYING = 0.25, DAB_LOW = 0.24
+ * fire: its top under DAB_LYING), no rack before it, with his hand as low as DAB_LOW. (Item 2024: the third, salting from up high: his mitten's top just under the hood's mouth) */
+const DAB_REACH = 0.95, DAB_OVER = { pinch: 0.14, brush: -0.16, spoon: 0.1 } as const, DAB_UP = [0.45, 1.14, 1.27] as const, DAB_LYING = 0.25, DAB_LOW = 0.24
 /** (item 1829) scratch: where what he's seasoning is, in his own frame; the feeling's and the acting's, as his head has them together; what
  * staff/bossActing's to know of him this frame */
 const DAB_V = new THREE.Vector3(), HEAD_SUM = restPose(), ACTS_NOW: FireNow = { him: null!, duty: false, tongs: false, feels: false, fanning: false, clock: 0 }
@@ -6491,7 +6491,7 @@ export function Boss({ to = [0, 0], aside, aisle, open = false, lang = 'zh', chi
       if (told && parts.handR) {
         palm.current ??= drawnCentre(root, parts.handR)
         DAB_V.x *= out; DAB_V.z *= out
-        b.localToWorld(DAB_V).setY(THREE.MathUtils.clamp(OWNER_GRILL.dabHand.y, at(DAB_LOW), at(DAB_UP[1])))
+        b.localToWorld(DAB_V).setY(THREE.MathUtils.clamp(OWNER_GRILL.dabHand.y, at(DAB_LOW), at(DAB_UP[OWNER_GRILL.dabHigh ? 2 : 1])))
         palmAt(parts.handR, palm.current, DAB_V, R)
         wantR = NaN
       }

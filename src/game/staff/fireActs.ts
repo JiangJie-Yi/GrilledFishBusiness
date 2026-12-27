@@ -31,6 +31,19 @@ export function carryFree(phase: CarryPhase, k: number) {
   if (phase === 'place') return 0
   return phase === 'back' ? soft(k / 0.5) : 1
 }
+/**
+ * (Item 2025, the owner's 「整個照影片改」「老闆的烤法…感覺變得很優雅」) with the time for it he draws a skewer up out of the salt by its end, looks at it, turns it and stands it
+ * back where it was; it was spun round in its hole in half a second. How long that takes him (s; `busy` 0..1: pressed, as quick as it was); how high it's up `k`
+ * (0..1) of the way through (metres; `look`: one only looked at), and how far round it's come by then (0..1), most of it up there
+ */
+const TURN_EASY = 2.4
+export const turnS = (busy: number) => FLIP_S.twist * (TURN_EASY + (1 - TURN_EASY) * clamp(busy))
+export const LIFTED = { turn: 0.17, look: 0.1 } as const
+export const liftAt = (k: number, look = false) => (look ? LIFTED.look : LIFTED.turn) * soft(k / 0.3) * (1 - soft((k - 0.7) / 0.3))
+export const roundAt = (k: number) => soft((k - 0.14) / 0.72)
+/** (item 2025, off the same cook's: 「上桌前在塔頂的火上燎一下，皮才脆」) what's off the fire and has a skin's held a moment over the flames out of the tower's top on its way to its plate: how
+ * long (s; 0: straight there), with the fire burning up out of it (`top`, how high the tower's alight, metres) and the time for it */
+export const searS = (busy: number, top: number) => (top < 0.35 || busy > 0.6 ? 0 : 1.2 - 0.8 * clamp(busy))
 export const flipFree = (phase: FlipPhase, k: number) => (phase === 'reach' ? 1 - soft(k / 0.7) : phase === 'twist' ? 0 : phase === 'back' ? soft(k / 0.5) : 1)
 
 /**

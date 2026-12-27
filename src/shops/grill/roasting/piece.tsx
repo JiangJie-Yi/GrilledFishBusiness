@@ -84,6 +84,8 @@ export type Piece = {
   turnT: number
   /** (item 1829) which way about its rod (±1, roasting/rod's turnOnRod): as the owner's tongs go round with it */
   turnWay?: number
+  /** (item 2025) how high he has it up out of the salt just now, to look at or to turn (metres) */
+  up?: number
   sideSet: boolean
   wasDone: boolean
   /** (item 1843) done with the owner out: up out of the heat till he takes it off (game/staff/ownerDue) */

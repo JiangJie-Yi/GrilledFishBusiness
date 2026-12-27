@@ -3,7 +3,7 @@ import { useFrame, type ThreeElements } from '@react-three/fiber'
 import * as THREE from 'three'
 import { snoise } from '@/scene/shaders/noise'
 import { FIRE_FLARE } from '@/shops/grill/bar'
-import { HEARTH_HEAT } from './coalLayer'
+import { TOWER } from './coalLayer'
 import { crossedSheets } from '@/scene/effects/sheets'
 
 // (item 804: the flames' sheets in one geometry, drawn at once (scene/effects/sheets): each vertex with its sheet's seed (aSeed) and turn about
@@ -182,10 +182,10 @@ export const Fire = memo(function Fire({ layers = 4, width = 0.9, height = 0.75,
     if (flames.current) {
       flames.current.visible = alive > 0.01
       const w = (0.55 + 0.35 * lv) * (1 + 0.25 * flare) * alive
-      flames.current.scale.set(w, (0.1 + 0.26 * lv) * (1 + 2.6 * F.fat + 3.6 * F.catch) * alive, w)
-      // (item 1835: over where the most of the charcoal's burning: more of it lies to one side, and none stand on bare ash; up from the middle of
-      // the heap, licking out through the top of it (from the ash, the heap hid them))
-      flames.current.position.set(HEARTH_HEAT.x, 0.08, HEARTH_HEAT.y)
+      // (item 2025, the owner's 「整個照影片改」: up the crib's hollow as up a chimney, from half way up it (seen in at its gaps) and out of its top, however high it's laid)
+      const from = 0.45 * TOWER.top, up = TOWER.top - from + (0.26 + 0.42 * lv) * (1 + 0.7 * F.fat + 0.9 * F.catch)
+      flames.current.scale.set(w, (up / height) * alive, w)
+      flames.current.position.set(0, from, 0)
     }
     flameMaterial.uniforms.uAlpha.value = 0.55 + 0.4 * Math.min(1, flare)
     emberMaterial.uniforms.uLevel.value = alive
@@ -214,10 +214,10 @@ export const Fire = memo(function Fire({ layers = 4, width = 0.9, height = 0.75,
           continue
         }
         const a = Math.random() * Math.PI * 2
-        const r = Math.random() * (0.12 + 0.2 * lv)
-        pos[i * 3] = HEARTH_HEAT.x + Math.cos(a) * r
-        pos[i * 3 + 1] = 0.08 + Math.random() * 0.1
-        pos[i * 3 + 2] = HEARTH_HEAT.y + Math.sin(a) * r
+        const r = Math.random() * (0.08 + 0.08 * lv)
+        pos[i * 3] = Math.cos(a) * r
+        pos[i * 3 + 1] = TOWER.top * (0.7 + 0.35 * Math.random())
+        pos[i * 3 + 2] = Math.sin(a) * r
         const kick = 0.4 + 0.9 * lv
         vel[i * 3] = (Math.random() - 0.5) * 0.3 * kick
         vel[i * 3 + 1] = (0.35 + Math.random() * 0.6) * kick

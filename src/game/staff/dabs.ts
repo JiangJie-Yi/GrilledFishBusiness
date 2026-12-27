@@ -15,17 +15,20 @@ export type Dab<T, K> = { on: T; kinds: K[]; how: DabHow; taste: number; wait: n
 export type Dabs<T, K> = { line: Dab<T, K>[]; now: Dab<T, K> | null; t: number; s: number; beats: readonly number[]; lots: number; pre: number; post: number; row: number }
 export const newDabs = <T, K>(): Dabs<T, K> => ({ line: [], now: null, t: 0, s: 0.9, beats: [], lots: 0, pre: 0, post: 0, row: 0 })
 
-/** (s) how long he's at one: with little on the fire, with all he can do on it (`busy` 0..1, fireActs' busyOf) */
-const DAB_S = [0.9, 0.62] as const
-export const dabS = (busy: number) => DAB_S[0] + (DAB_S[1] - DAB_S[0]) * busy
+/** (s) how long he's at one, by how it's put on: with little on the fire, with all he can do on it (`busy` 0..1, fireActs' busyOf). (Item 2025, the owner's 「老闆的
+ * 烤法與灑鹽、塗醬料方法。感覺變得很優雅」, after a robata's cook: with the time for it the salt's rubbed off slowly from high over it, falling like snow, and the
+ * brush goes its whole length in one stroke, twice. It was 0.9 s of either: three flicks at it, four strokes to and fro. With a lot on he's as quick as he was) */
+const DAB_S: Record<DabHow, readonly [number, number]> = { pinch: [2.3, 0.7], brush: [1.9, 0.75], spoon: [1.1, 0.62] }
+export const dabS = (busy: number, how: DabHow) => DAB_S[how][0] + (DAB_S[how][1] - DAB_S[how][0]) * busy
 
 /** (item 1866; s) a seasoning's round: his hand out to its pot, a dip in it, over to the food with it (then what he does there: dabS), back to its pot. With a lot
  * on the fire each is as much quicker as BRISK has it. One after another wanting the same thing, no more than ROW of them, he does with the one dip, as a cook
  * brushes along a row */
-export const ROUND = { reach: 0.26, dip: 0.24, over: 0.26, back: 0.22 } as const
+/** (item 2025: at his ease he takes his time about it, the brush drained on its pot's mouth too; pressed, as quick as he was) */
+export const ROUND = { reach: 0.4, dip: 0.55, over: 0.46, back: 0.38 } as const
 export type DabLeg = keyof typeof ROUND | 'on'
 export type DabRound = Record<keyof typeof ROUND, number>
-export const BRISK = 0.4, ROW = 3
+export const BRISK = 0.65, ROW = 3
 export function roundOf(busy: number, out: DabRound = { ...ROUND }): DabRound {
   for (const k in ROUND) out[k as keyof typeof ROUND] = ROUND[k as keyof typeof ROUND] * (1 - BRISK * busy)
   return out
@@ -70,13 +73,13 @@ export type DabAt = 'here' | 'coming' | 'itself' | 'gone'
 export type DabLot<T, K> = (one: Dab<T, K>, share: number, first: boolean, byHand: boolean) => void
 
 /** a frame of it, `dt` s of the game's on: `free`, nothing else wants the hands; `s`, how long one begun this frame takes; `at`, how it stands with what
- * one goes on; `lot`, told of each lot as it lands; `beats`, when they do, by how it's put on; `round`, how long the ways to its pot, to the food and back take
+ * one goes on; (`s` by how it's put on: item 2025); `lot`, told of each lot as it lands; `beats`, when they do, by how it's put on; `round`, how long the ways to its pot, to the food and back take
  * (none: it's all in the hand already). True: one's begun */
-export function stepDabs<T, K>(d: Dabs<T, K>, dt: number, free: boolean, s: number, at: (on: T) => DabAt, lot: DabLot<T, K>, beats: Record<DabHow, readonly number[]> = DAB_BEATS,
+export function stepDabs<T, K>(d: Dabs<T, K>, dt: number, free: boolean, s: number | ((how: DabHow) => number), at: (on: T) => DabAt, lot: DabLot<T, K>, beats: Record<DabHow, readonly number[]> = DAB_BEATS,
   round?: DabRound) {
   let begun = false
   const begin = (one: Dab<T, K>, row: number) => {
-    d.now = one; d.t = 0; d.s = s; d.beats = beats[one.how]; d.lots = 0; d.row = row
+    d.now = one; d.t = 0; d.s = typeof s === 'number' ? s : s(one.how); d.beats = beats[one.how]; d.lots = 0; d.row = row
     d.pre = round ? (row > 1 ? 0 : round.reach + round.dip) + round.over : 0
     d.post = round ? round.back : 0
     begun = true
