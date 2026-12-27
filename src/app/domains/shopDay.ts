@@ -62,7 +62,7 @@ export function useShopDay(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
    */
   const dayDone = () => setDaySum(null)
   /**
-   * On to the next business day's getting ready (game/world/nextStop: two in the afternoon, as the hearth's made ready, item 2025; from there on
+   * On to the next business day's getting ready (game/world/nextStop: one in the afternoon, as the hearth's made ready, item 2025; from there on
    * to half an hour before opening), not the hours sat through (the owner's): the button
    * under the clock while the shop's shut (item 327); today's if it's still to come, else tomorrow's. The staff rested those hours as they
    * would have, no more than a run of days lets them (game/shifts' floor: the owner keeps that rule); past midnight, the new day's applicants

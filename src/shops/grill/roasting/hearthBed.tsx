@@ -1,15 +1,16 @@
-import { memo, useEffect, useMemo, useRef } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { GUARD, HEARTH_BOX, PIPE, SALT } from '@/game/kitchen/hearthBox'
 import { heightNear, paintSalt, SALT_H, SALT_W, type SaltField } from '@/game/kitchen/saltField'
+import { tick } from '@/scene/kit/speed'
 import { inkModel } from '@/scene/render/inkHull'
 import { colourVertices, StaticBatch } from '@/scene/render/StaticBatch'
 import { reflectStudio, useStudio } from '@/scene/render/studio'
 import { LAY } from '@/shops/grill/bar'
-import { bedField, HEARTH } from '@/shops/grill/kitchen/hearthStore'
+import { bedField, HEARTH, hearthTick } from '@/shops/grill/kitchen/hearthStore'
 
 /**
  * The hearth (item 2025, the owner's 「整個照影片改」「照他的擺法調整」: a robatayaki in Hakata): a low black iron frame a whole table's worth of white salt lies in, level with it and
@@ -64,28 +65,29 @@ function saltSheet(): SaltSheet {
   mesh.renderOrder = -2
   return (sheet = { mesh, colour, lean, sent: -1e9 })
 }
-/** what's been changed of it painted, and the sheet's heights there set, for the card to have */
-function sendSalt(s: SaltSheet, f: SaltField, now: number) {
+/** what's been changed of it painted, and the sheet's heights there set, for the card to have; `more`: the evening's wear, a few rows of it a frame, painted as they're done and sent once, when
+ * they all are */
+function sendSalt(s: SaltSheet, f: SaltField, now: number, more: boolean) {
   const [x0, y0, x1, y1] = f.dirty
-  if (x1 <= x0 || now - s.sent < SEND_MS) return
-  s.sent = now
-  // (a dot's shade takes in those a hand's breadth round it)
+  if (x1 <= x0 || (!more && now - s.sent < SEND_MS)) return
+  // (a dot's shade takes in those a hand's breadth round it: a few rows at a time, those that far behind)
   const by = 20
-  paintSalt(f, s.colour.image.data as Uint8Array, s.lean.image.data as Uint8Array, Math.max(0, x0 - by), Math.max(0, y0 - by), Math.min(SALT_W, x1 + by), Math.min(SALT_H, y1 + by))
+  paintSalt(f, s.colour.image.data as Uint8Array, s.lean.image.data as Uint8Array, Math.max(0, x0 - by), Math.max(0, y0 - by), Math.min(SALT_W, x1 + by), Math.min(SALT_H, more ? y1 - by : y1 + by))
   f.dirty[0] = f.dirty[1] = f.dirty[2] = f.dirty[3] = 0
-  s.colour.needsUpdate = s.lean.needsUpdate = true
   const p = s.mesh.geometry.attributes.position as THREE.BufferAttribute
   const k0 = Math.max(0, Math.floor((x0 / SALT_W) * NU) - 1), k1 = Math.min(NU, Math.ceil((x1 / SALT_W) * NU) + 1), j0 = Math.max(0, Math.floor((y0 / SALT_H) * NV) - 1), j1 = Math.min(NV, Math.ceil((y1 / SALT_H) * NV) + 1)
   for (let j = j0; j <= j1; j++) for (let k = k0; k <= k1; k++) { const i = j * (NU + 1) + k; p.setY(i, SALT.y + heightNear(f, p.getX(i), p.getZ(i))) }
-  p.needsUpdate = true
+  if (more) return
+  s.sent = now
+  s.colour.needsUpdate = s.lean.needsUpdate = p.needsUpdate = true
 }
 
 // ---- the iron
 /** the frame's: blackened iron, its worn edges catching the room's light; the guard's steel; its pane, all but clear */
 const IRON = new THREE.MeshStandardMaterial({ name: 'HearthIron', roughness: 0.42, metalness: 0.35 })
 const STEEL = new THREE.MeshStandardMaterial({ name: 'HearthSteel', color: '#c9ced4', roughness: 0.25, metalness: 0.85 })
-/** the pipe's, its colours in its points */
-const PIPE_MAT = new THREE.MeshToonMaterial({ vertexColors: true })
+/** the pipe's, its colours in its points; as black as the night's fire leaves it, over those */
+const PIPE_MAT = new THREE.MeshToonMaterial({ vertexColors: true }), CLEAN = new THREE.Color('#ffffff'), SOOTY = new THREE.Color('#8c8279')
 /** the pane's picture: a breath of a tint, two broad pale gleams across each half of it, its edges a cold line; and what the fire's spat on it since it was last wiped, wiped off from the bay's end */
 const PANE_W = 1024, PANE_H = 160
 const PANE_C = typeof document === 'undefined' ? null : Object.assign(document.createElement('canvas'), { width: PANE_W, height: PANE_H })
@@ -177,18 +179,29 @@ export const HearthBed = memo(function HearthBed() {
   }, [gltf])
   useEffect(() => () => pipe.geometry.dispose(), [pipe])
   const salt = useMemo(() => saltSheet(), [])
-  const posed = useRef(false)
-  useFrame(() => {
-    sendSalt(salt, bedField(), performance.now())
+  const own = useRef<THREE.Group>(null), at = useRef({ posed: false, soot: -1 })
+  // (whoever's to get it ready goes by where it is; the pipe where he has it, stood in its place again once he hasn't)
+  const show = useCallback(() => {
+    const p = HEARTH.pipe, a = at.current
+    if (Math.abs(a.soot - p.soot) > 0.01) { a.soot = p.soot; PIPE_MAT.color.lerpColors(CLEAN, SOOTY, p.soot) }
+    if (!p.held && a.posed) return
+    a.posed = !p.held
+    if (p.held) { pipe.position.fromArray(p.p); pipe.quaternion.fromArray(p.q) } else { pipe.position.set(0, PIPE_Y, 0); pipe.quaternion.identity() }
+  }, [pipe])
+  useEffect(() => {
+    const g = own.current
+    HEARTH.frame = g
+    HEARTH.shows.add(show)
+    return () => { HEARTH.shows.delete(show); if (HEARTH.frame === g) HEARTH.frame = null }
+  }, [show])
+  useFrame((_, delta) => {
+    hearthTick(tick(delta))
+    sendSalt(salt, bedField(), performance.now(), HEARTH.rows < SALT_H)
     paintPane(1 - HEARTH.guard, HEARTH.wiped)
-    const p = HEARTH.pipe
-    if (p.held || !posed.current) {
-      posed.current = !p.held
-      if (p.held) { pipe.position.set(p.u, p.y, p.v); pipe.rotation.set(0, p.turn, p.lean, 'YXZ') } else { pipe.position.set(0, PIPE_Y, 0); pipe.rotation.set(0, 0, 0) }
-    }
+    show()
   })
   return (
-    <group name="hearth" rotation-y={TABLE_YAW} userData={EDIT_BLOCK}>
+    <group ref={own} name="hearth" rotation-y={TABLE_YAW} userData={EDIT_BLOCK}>
       <StaticBatch><primitive object={iron} /></StaticBatch>
       <primitive object={salt.mesh} />
       <primitive object={pipe} />
@@ -198,6 +211,6 @@ export const HearthBed = memo(function HearthBed() {
   )
 })
 /** (it stands in edit mode's way: what's behind it isn't chosen or lit through it, item 162) */
-const EDIT_BLOCK = { editBlock: true }
+export const EDIT_BLOCK = { editBlock: true }
 /** the guard's top, over the table's (for what goes over it) */
 export const GUARD_TOP = HEARTH_BOX.top + GUARD.up

@@ -280,8 +280,9 @@ export const PASS_ROOM = 0.13
  * leaves the way between the counter's back and the freezer open (0.33 closed it: the fish fetched the long way round, a quarter slower) */
 export const HEAD_HIGH = ['sake-station-bottle']
 /** (item 678, the owner's 「這甚麼?」 on the map of the ways' 「穿過家具（4 條路）」) what stands on the kitchen's floor that isn't one of the editor's
- * pieces, found by its name: the skewer buckets by the cook table (kitchen/SkewerStore), the owner's ways went through the used one */
-export const NAMED_BLOCKS = ['skewer-tray', 'skewer-holder']
+ * pieces, found by its name: the skewer buckets by the cook table (kitchen/SkewerStore), the owner's ways went through the used one; (item 2025) the stand the hearth's tools and its salt
+ * are on, at the table's end by the third cook's bay (roasting/hearthTools) */
+export const NAMED_BLOCKS = ['skewer-tray', 'skewer-holder', 'hearth-rack']
 export const HEAD_ROOM = 0.27
 /** (item 1031, the Tester window's 884) what stands as high as a body's middle where they walk by it, by its piece, and how much room is left
  * round it: the freezer, up on its dais, its lid at the round of them where they're widest: the second server's way between the side gate

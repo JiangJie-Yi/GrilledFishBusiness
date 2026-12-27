@@ -8,6 +8,7 @@
 // long, and how the bed stands at any moment of it. How he moves, and the bed itself, are shops/grill's.
 import type { HearthStep } from '@/data/hearthText'
 import { OPEN_AT } from '@/game/world/hours'
+import { SALT } from './hearthBox'
 import { KINDLING, LIGHT_AT, STICK_EACH_S } from './fireTend'
 
 export type { HearthStep }
@@ -16,93 +17,117 @@ export const STEP_NO: Readonly<Record<HearthStep, number>> = { stubs: 1, dig: 2,
 export const STEPS = 9
 
 // ---- how long each takes (s: the game's minutes at its own speed)
-/** the tool fetched and put back (`both`), a stroke of it (`each`), and how many: as many as it's given, no fewer than `least` */
-type Work = { both: number; each: number; full: number; least: number }
+/** where he's stood: at the bed, in the third cook's bay (the irons, the little things on the tray and the sieve all to hand there); before the tools' stand by the bay's mouth, where what's on a
+ * pole is; round at its open side, where the sacks of salt lie */
+export type HearthSpot = 'bay' | 'stand' | 'sacks'
+/** from one of them to another (s) */
+const WALK_S = { 'bay stand': 0.9, 'bay sacks': 2, 'stand sacks': 1.6 } as const
+export const walkS = (a: HearthSpot, b: HearthSpot) => (a === b ? 0 : (WALK_S as Record<string, number>)[`${a} ${b}`] ?? (WALK_S as Record<string, number>)[`${b} ${a}`])
+/** the tool taken up and at the bed with it (`take`), a stroke of it (`each`), how many (as many as there's time for, no fewer than `least`), and the tool put back (`put`); `at`: where it's kept */
+type Work = { take: number; each: number; full: number; least: number; put: number; at: HearthSpot }
 export const WORK: Readonly<Record<Exclude<HearthStep, 'pour' | 'tower' | 'light' | 'last'>, Work>> = {
-  // (a stub at a time with the tongs, into the pot that puts them out)
-  stubs: { both: 1.6, each: 1.1, full: 5, least: 2 },
-  // (the shovel in and over, and the last two the lumps lifted out by hand)
-  dig: { both: 1.8, each: 1.5, full: 6, least: 3 },
-  // (pulled up out of the salt, knocked along with a mallet, turned in a cloth, and stood back in)
-  tube: { both: 2.6, each: 0.9, full: 6, least: 3 },
-  // (a shovelful into the sieve, shaken through)
-  sieve: { both: 2, each: 1.7, full: 4, least: 2 },
-  press: { both: 1.6, each: 0.95, full: 6, least: 3 },
+  // (a stub or two at a time with the tongs, into the pail)
+  stubs: { take: 1.6, each: 2.1, full: 4, least: 4, put: 1.9, at: 'bay' },
+  // (the shovel through it and over, out and back, and the last two the lumps lifted out on it)
+  dig: { take: 2.6, each: 2.2, full: 6, least: 6, put: 3.1, at: 'stand' },
+  // (pulled up out of the salt with the irons, knocked with a mallet over the pail, turned in a cloth, and stood back in)
+  tube: { take: 4.15, each: 1, full: 6, least: 3, put: 4.7, at: 'bay' },
+  // (a sieveful out of the bed, shaken through over it)
+  sieve: { take: 1.8, each: 1.9, full: 4, least: 2, put: 3.35, at: 'bay' },
+  // (the new salt pushed out to the edges, and then all of it pressed, a block's width at a time)
+  press: { take: 2.6, each: 1.6, full: 8, least: 7, put: 2.6, at: 'stand' },
   // (a ring at a time from the middle out: all of them, or the edge of it's left bare)
-  comb: { both: 1.6, each: 1.6, full: 5, least: 5 },
-  // (a squirt of water and a wipe along it, inside and out)
-  guard: { both: 1.4, each: 0.9, full: 4, least: 2 },
+  comb: { take: 2.6, each: 4.6, full: 5, least: 5, put: 2.6, at: 'stand' },
+  // (one long wipe along it, up and down as it goes)
+  guard: { take: 2.8, each: 1.3, full: 3, least: 2, put: 2.8, at: 'stand' },
 }
-/** the bag cut open, and each bag: tipped in, and spread out to the corners with both hands */
-export const POUR = { both: 2.4, each: 3.6 } as const
+/** a bag: taken up off the stand in both arms, laid on the frame, cut open and tipped in, and folded up and put back there */
+export const POUR = { take: 3.9, each: 6.1, put: 3.6 } as const
 /** of the digging's strokes, the lumps' */
 export const LUMPS = 2
+/** something lying on the bed for him to take out of it with the irons (the fire's frame, turned to the table): its middle, which way it points, how long, how thick (its half); `real`: one of the
+ * fire's own sticks, as it lies there, not one of last night's burnt short */
+export type Lying = { p: readonly [number, number, number]; way: readonly [number, number, number]; long: number; r: number; real?: boolean }
+/** last night's, burnt short, the first and the last of them side by side: he has them both at once */
+export const STUBS: readonly Lying[] = ([[0.42, 0.13, -0.25, 0.13], [0.34, -0.21, -0.1, 0.16], [0.2, 0.24, -0.5, 0.12], [0.2, -0.05, 0.1, 0.15], [0.4, 0.075, -0.2, 0.11]] as const).map(([x, z, a, long]) =>
+  ({ p: [x, SALT.y + 0.026, z], way: [Math.cos(a), 0, Math.sin(a)], long, r: 0.026 }))
+/** which of the steps' strokes has the `j`th of them */
+export const pickOf = (j: number, strokes: number) => (j < strokes ? j : j - (STUBS.length - 1))
 /** the handful of salt at the end: taken up, held high, let fall, his hands together */
 export const LAST_S = 4.2
 
-/** one step of it: from when to when (s since he began), its strokes */
-export type HearthPart = { id: HearthStep; from: number; to: number; strokes: number }
+/** one step of it: from when to when (s since he began), its strokes; so much of it at the start getting there with its tool, and at the end putting that back */
+export type HearthPart = { id: HearthStep; from: number; to: number; strokes: number; take: number; put: number }
 /** `s`: all of it; `kind`: the whole of it; only last night's charcoal out and combed over (`quick`); nothing on it since it was last made ready, and only combed over and the guard wiped
  * (`dust`); nothing at all; `bags` of new salt poured, of so many `wanted` */
-export type HearthPlan = { parts: HearthPart[]; s: number; bags: number; wanted: number; kind: 'full' | 'quick' | 'dust' | 'none' }
-const nothing = (wanted: number): HearthPlan => ({ parts: [], s: 0, bags: 0, wanted, kind: 'none' })
+export type HearthPlan = { parts: HearthPart[]; s: number; bags: number; wanted: number; kind: 'full' | 'quick' | 'dust' | 'none'
+  /** what's to be taken out of the bed, in order; how many sacks there are on the stand to begin with (else as many as he pours) */
+  lies: readonly Lying[]; pile?: number }
+const nothing = (wanted: number): HearthPlan => ({ parts: [], s: 0, bags: 0, wanted, kind: 'none', lies: [] })
 
-/** the hearth's the owner's to make ready from two in the afternoon: two and a half hours before the doors open */
-export const PREP_FROM = OPEN_AT - 150
+/** the hearth's the owner's to make ready from one in the afternoon: three hours and a half before the doors open */
+export const PREP_FROM = OPEN_AT - 210
 /** the bed's to be laid by the time the charcoal goes on it */
 export const BED_BY = LIGHT_AT
 /** building the charcoal up, lighting it and seeing it catch, and the last handful: what's still to come before the doors open */
 const AFTER_S = KINDLING * STICK_EACH_S + 16
-const strokesS = (w: Work, n: number) => w.both + n * w.each
-const pourS = (bags: number) => (bags > 0 ? POUR.both + bags * POUR.each : 0)
-const FULL: readonly (keyof typeof WORK)[] = ['stubs', 'dig', 'tube', 'sieve', 'press', 'comb', 'guard']
-const QUICK: readonly (keyof typeof WORK)[] = ['stubs', 'comb'], DUST: readonly (keyof typeof WORK)[] = ['comb', 'guard']
-const total = (ids: readonly (keyof typeof WORK)[], k: 'full' | 'least') => ids.reduce((t, id) => t + strokesS(WORK[id], WORK[id][k]), 0)
+type Id = keyof typeof WORK
+const FULL: readonly Id[] = ['stubs', 'dig', 'tube', 'sieve', 'press', 'comb', 'guard']
+const QUICK: readonly Id[] = ['stubs', 'comb'], DUST: readonly Id[] = ['comb', 'guard']
+/** the steps laid one after another, each its strokes; the new bags' before it's pressed; he starts wherever the first one's tool is */
+function lay(ids: readonly Id[], strokes: Readonly<Record<Id, number>>, bags: number) {
+  const parts: HearthPart[] = []
+  let at = 0, by: HearthSpot = WORK[ids[0]].at
+  const add = (id: HearthStep, w: { take: number; each: number; put: number }, n: number, place: HearthSpot) => {
+    const take = w.take + walkS(by, place), to = at + take + n * w.each + w.put
+    parts.push({ id, from: at, to, strokes: n, take, put: w.put })
+    at = to; by = place
+  }
+  for (const id of ids) {
+    if (id === 'press') for (let k = 0; k < bags; k++) add('pour', POUR, 1, 'sacks')
+    add(id, WORK[id], strokes[id], WORK[id].at)
+  }
+  return { parts, s: at }
+}
+const strokesOf = (k: 'full' | 'least') => Object.fromEntries(Object.entries(WORK).map(([id, w]) => [id, w[k]])) as Record<Id, number>
 /** no later than this for the whole of it (with fewest strokes, and two bags of salt), and for a comb over it */
-export const FULL_LAST = Math.floor(OPEN_AT - AFTER_S - total(FULL, 'least') - pourS(2))
-export const QUICK_LAST = Math.floor(OPEN_AT - AFTER_S - total(QUICK, 'least'))
+export const FULL_LAST = Math.floor(OPEN_AT - AFTER_S - lay(FULL, strokesOf('least'), 2).s)
+export const QUICK_LAST = Math.floor(OPEN_AT - AFTER_S - lay(QUICK, strokesOf('least'), 0).s)
 
 /**
  * What he does, begun at `minute` (of the day) with `bags` of new salt in the store of the `wanted`. All of it, in as many strokes as there's time for before the charcoal's to go on; begun
  * too late for that, only last night's charcoal out and the rings combed; later still, nothing (none of the bed's touched). No salt: none poured, the old's sifted and does again. `used`: a
- * fire's been on it since he last did it (usedBed)
+ * fire's been on it since he last did it (usedBed); `sticks`: the fire's own still on it, taken out first, one by one
  */
-export function planHearth(minute: number, bags: number, wanted = Math.max(1, bags), used = true): HearthPlan {
+export function planHearth(minute: number, bags: number, wanted = Math.max(1, bags), used = true, sticks: readonly Lying[] = []): HearthPlan {
   if (minute > QUICK_LAST) return nothing(wanted)
   const kind = !used ? 'dust' : minute > FULL_LAST ? 'quick' : 'full', ids = kind === 'dust' ? DUST : kind === 'quick' ? QUICK : FULL
   const poured = kind === 'full' ? Math.max(0, Math.min(bags, wanted)) : 0
-  const strokes = Object.fromEntries(ids.map((id) => [id, WORK[id].full])) as Record<keyof typeof WORK, number>
+  const strokes = strokesOf('full'), least = strokesOf('least')
+  strokes.stubs = least.stubs += sticks.length
   // (a stroke off whichever has most over its least, till it fits)
-  let s = total(ids, 'full') + pourS(poured)
+  let s = lay(ids, strokes, poured).s
   const room = Math.max(0, BED_BY - minute)
   while (s > room) {
-    const id = ids.reduce((a, b) => (strokes[b] / WORK[b].least > strokes[a] / WORK[a].least ? b : a))
-    if (strokes[id] <= WORK[id].least) break
+    const id = ids.reduce((a, b) => (strokes[b] / least[b] > strokes[a] / least[a] ? b : a))
+    if (strokes[id] <= least[id]) break
     strokes[id]--
     s -= WORK[id].each
   }
-  const parts: HearthPart[] = []
-  let at = 0
-  const add = (id: HearthStep, long: number, n: number) => { parts.push({ id, from: at, to: at + long, strokes: n }); at += long }
-  for (const id of ids) {
-    if (id === 'press' && poured) add('pour', pourS(poured), poured)
-    add(id, strokesS(WORK[id], strokes[id]), strokes[id])
-  }
-  return { parts, s: at, bags: poured, wanted, kind }
+  return { ...lay(ids, strokes, poured), bags: poured, wanted, kind, lies: kind === 'dust' ? [] : [...sticks, ...STUBS] }
 }
 
 // ---- where he's got to
 /** the step he's at, `t` s in: fetching what it takes, at the `stroke`th stroke of it (0 the first), or putting it back; `k` how far through that */
 export type HearthNow = { i: number; id: HearthStep | null; phase: 'take' | 'work' | 'put'; stroke: number; k: number }
 export const newHearthNow = (): HearthNow => ({ i: -1, id: null, phase: 'take', stroke: 0, k: 0 })
-const bothOf = (id: HearthStep) => (id === 'pour' ? POUR.both : (WORK as Record<string, Work | undefined>)[id]?.both ?? 0)
 export function hearthAt(plan: HearthPlan, t: number, out: HearthNow = newHearthNow()): HearthNow {
   const i = plan.parts.findIndex((p) => t < p.to)
   if (i < 0) { out.i = plan.parts.length; out.id = null; out.phase = 'put'; out.stroke = 0; out.k = 1; return out }
-  const p = plan.parts[i], half = bothOf(p.id) / 2, u = Math.max(0, t - p.from), long = p.to - p.from
+  const p = plan.parts[i], u = Math.max(0, t - p.from), long = p.to - p.from
   out.i = i; out.id = p.id
-  if (u < half) { out.phase = 'take'; out.stroke = 0; out.k = u / half } else if (u >= long - half) { out.phase = 'put'; out.stroke = p.strokes - 1; out.k = (u - long + half) / half } else {
-    const x = ((u - half) / (long - 2 * half)) * p.strokes
+  if (u < p.take) { out.phase = 'take'; out.stroke = 0; out.k = u / p.take } else if (u >= long - p.put) { out.phase = 'put'; out.stroke = p.strokes - 1; out.k = Math.min(1, (u - long + p.put) / p.put) } else {
+    const x = ((u - p.take) / (long - p.take - p.put)) * p.strokes
     out.phase = 'work'; out.stroke = Math.min(p.strokes - 1, Math.floor(x)); out.k = x - out.stroke
   }
   return out
@@ -121,12 +146,13 @@ export const TRIED = 0.35
 export const firstBed = (): Bed => wornBed(freshBed(), TRIED)
 /** whether there's been a fire on it since it was last made ready */
 export const usedBed = (b: Readonly<Bed>) => b.stubs > 0.02 || b.crust > 0.02
-/** how worn it is (0..1) with a fire on it these `lit` minutes of the game's, so many pieces cooked over it: his own fish at noon, a third of the way; a night's business, all of it */
-export const wearOf = (lit: number, cooked: number) => (lit <= 0 ? 0 : Math.min(1, 0.25 + lit / 1000 + cooked / 200))
+/** how worn it is (0..1) with a fire on it these `lit` minutes of the game's, so many pieces cooked over it: his own fish at noon, a third of the way, most of that in its first half hour; a
+ * night's business, all of it */
+export const wearOf = (lit: number, cooked: number) => (lit <= 0 ? 0 : Math.min(1, 0.25 * Math.min(1, lit / 25) + lit / 1000 + cooked / 200))
 /** how much of it goes out with the lumps; how rough it still lies sifted, not pressed yet; how low it may get with no new salt day after day */
 export const LUMPS_FILL = 0.3, SIFTED = 0.45, FILL_LEAST = 0.4
-/** how much of a bag's own time it's tipping out: the rest of it, it's being spread */
-export const TIP = 0.55
+/** how far through a bag's own time it's cut open and begins to tip out, and is empty: what's left of it, the heap settles where it's to be spread from */
+export const TIP = [0.53, 0.86] as const
 /** after so much of a night over it (0..1: a busy one's customers): its rings gone round the fire, the crust baked in it, soot in the pipe, the guard spattered */
 export const wornBed = (b: Readonly<Bed>, night: number): Bed => {
   const k = Math.min(1, Math.max(0, night))
@@ -148,14 +174,14 @@ function work(b: Bed, part: HearthPart, n: HearthNow, plan: HearthPlan) {
     case 'tube': b.tubeUp = n.phase === 'take' ? n.k : n.phase === 'put' ? 1 - n.k : 1; b.soot *= 1 - k; break
     case 'sieve': b.rough = mix(b.rough, SIFTED, k); break
     case 'pour': {
-      const up = n.phase === 'work' ? n.k : n.phase === 'put' ? 1 : 0, bag = LUMPS_FILL * (plan.bags / plan.wanted) / part.strokes, spread = Math.max(0, (up - TIP) / (1 - TIP))
-      b.heap = n.phase === 'work' ? Math.min(1, up / TIP) * (1 - spread) : 0
-      b.fill = Math.min(1, b.fill + bag * ((n.phase === 'take' ? 0 : n.stroke) + spread))
+      const up = n.phase === 'work' ? Math.min(1, Math.max(0, (n.k - TIP[0]) / (TIP[1] - TIP[0]))) : n.phase === 'put' ? 1 : 0
+      b.heap = mix(b.heap, 1, up / plan.bags)
+      b.fill = Math.min(1, b.fill + (LUMPS_FILL / plan.wanted) * up)
       break
     }
-    case 'press': b.rough *= 1 - k; break
-    // (and what he was called away from in the middle, cutShort's: the pipe back in, the heap levelled)
-    case 'comb': { const in_ = n.phase === 'take' ? n.k : 1; b.tubeUp *= 1 - in_; b.heap *= 1 - in_; b.rings = mix(b.rings, 1, k); b.rough *= 1 - k; break }
+    // (the heap out to the edges first, and then all of it down flat)
+    case 'press': b.heap *= Math.max(0, 1 - k * 2.2); b.rough *= 1 - k; break
+    case 'comb': b.rings = mix(b.rings, 1, k); b.rough *= 1 - k; break
     case 'guard': b.guard = mix(b.guard, 1, k); break
   }
 }
@@ -173,9 +199,9 @@ export function bedAt(plan: HearthPlan, t: number, from: Readonly<Bed>, out: Bed
 }
 /** how many of its bags have been tipped in by then: each comes off the stock as it's cut open */
 export function bagsBy(plan: HearthPlan, t: number) {
-  const p = plan.parts.find((x) => x.id === 'pour')
-  if (!p || t < p.from + POUR.both / 2) return 0
-  return Math.min(p.strokes, 1 + Math.floor((t - p.from - POUR.both / 2) / POUR.each))
+  let n = 0
+  for (const p of plan.parts) if (p.id === 'pour' && t >= p.from + p.take + POUR.each * TIP[0]) n++
+  return n
 }
 
 // ---- when
@@ -189,13 +215,6 @@ export function hearthDue(s: { minute: number; done: boolean; open: boolean; fre
 }
 /** the hours gone by in one go (on to the next day, the guide's skip), the clock at `minute` now: how far he'd have got, begun on time (s); past the plan's end, it's done */
 export const hearthBy = (minute: number) => Math.max(0, minute - PREP_FROM)
-/** the doors opened with him in the middle of it: the bed dug up isn't left so. He levels it and combs the rings, and no more; begun on nothing yet (its charcoal only out), it's as it was */
-export function cutShort(plan: HearthPlan, t: number): HearthPlan {
-  const n = hearthAt(plan, t), dug = plan.parts.findIndex((p) => p.id === 'dig'), comb = plan.parts.findIndex((p) => p.id === 'comb')
-  if (n.id === null || dug < 0 || n.i < dug || n.i > comb) return nothing(plan.wanted)
-  const s = strokesS(WORK.comb, WORK.comb.least)
-  return { parts: [{ id: 'comb', from: 0, to: s, strokes: WORK.comb.least }], s, bags: 0, wanted: plan.wanted, kind: 'quick' }
-}
 /** the last handful of salt: the fire caught (most of its charcoal red), the doors not open yet, nothing of anybody's on it, once a day */
 export const LIT_BY = 0.6
 export const lastDue = (s: { laid: number; red: number; open: boolean; done: boolean; food: boolean }) => !s.open && !s.done && !s.food && s.laid > 0 && s.red >= s.laid * LIT_BY

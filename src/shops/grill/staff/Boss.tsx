@@ -2077,6 +2077,18 @@ export function layOwnerActing(model: THREE.Object3D, a: Acting) {
   layActing(a, model, null, P.handR, P.handL, REST.R)
   if (P.head && n) layHeadActing(a, P.head, n.neck, n.neck[1], P.tache)
 }
+/** (item 2025) his head turned `a` to his left (radians) on a copy of him, about his neck, his moustache with it, over how both are set this frame (after layOwnerAct, which puts last frame's turn
+ * straight): he looks at what he's doing with a long pole though he's stood aside from it */
+export function turnOwnerHead(model: THREE.Object3D, a: number) {
+  const P = actParts(model), n = P.head?.userData.nod as { neck: number[] } | undefined
+  if (!n) return
+  NOD_Q.setFromEuler(NOD_E.set(0, a, 0, 'YXZ'))
+  for (const o of P.both) {
+    NOD_V.set(o.position.x - n.neck[0], o.position.y - n.neck[1], o.position.z - n.neck[2]).applyQuaternion(NOD_Q)
+    o.position.set(n.neck[0] + NOD_V.x, n.neck[1] + NOD_V.y, n.neck[2] + NOD_V.z)
+    o.quaternion.premultiply(NOD_Q)
+  }
+}
 /** the faces put on him that are a feeling of his (not the mouthful he's swallowing, nor the pleased one after it) */
 const FELT = new Set<CrewFace>(['mad', 'rage', 'sad', 'cry', 'surprised', 'panic'])
 /**

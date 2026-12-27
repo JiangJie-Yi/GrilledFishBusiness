@@ -151,6 +151,10 @@ import { FoodWasteBin } from './roasting/bins'
 import { TRAY_ROWS, TRAY_CAP, LOOSE_CAP, TRAY_COL, RAW_DISH_CAP, RAW_DISH_R, TRAY_W, TRAY_D, BOX_R, BOX_SPOT, LEDGE_L, FAN_PEG, FAN_DROP, FIXED, FIXED_ON_TOP, POP_FEED, WISP_FEED, STEAM_FROM, PopWords, Wisps } from './roasting/pops'
 import { PIT_SCALE, PIT_TALL, EmberBed, UP_AXIS, COAL_LAST_S, COAL_HOLD_S, PIT_LIFT, BED_TURN, OLD_HEARTH, PIT_PARTS, SIDE_SAY_MS, RING_CLEAR, clearOfHearth, overSousBay } from './roasting/hearth'
 import { HearthBed } from './roasting/hearthBed'
+import { HearthTools } from './roasting/hearthTools'
+import { bedReady, cookedOne, HEARTH, hearthHours } from './kitchen/hearthStore'
+import type { Lying } from '@/game/kitchen/hearthPrep'
+import type { Q4, V3 } from '@/game/staff/keyed'
 import { SALT } from '@/game/kitchen/hearthBox'
 import { Bar } from './roasting/bar'
 import { BOARD_COOK_AT, COOK_TABLE, CHEF_AT, SOUS_STEP_AT, SOUS_STEP_YAW } from './roasting/kitchen'
@@ -1280,6 +1284,51 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     CRATE.apart.left = 0
     if (left) restack()
   }
+  /** (item 2025, the owner's 「然後最重要的是前置作業」) last night's charcoal still on the hearth as he comes to make it ready (kitchen/hearthStore): the `most` of it that lies uppermost his to take out one by one in
+   * the irons, the rest, burnt through, crumbling where it lies; each told of in the hearth's own frame, and `own` how it was turned about its length as he took hold of it */
+  const hisLot = useRef<{ c: Coal; own: THREE.Quaternion | null }[]>([])
+  const hisSticks = (most: number): Lying[] => {
+    const F = HEARTH.frame, on = coals.current.filter((c) => c && !c.gone && !c.dying && !c.tongs).sort((a, b) => b.top - a.top), up = F ? on.slice(0, most) : []
+    for (const c of on.slice(up.length)) c.dying = true
+    if (up.length < on.length) restack()
+    if (fire) fire.current = Math.min(fire.current, up.length * coalCharge(1).boost)
+    hisLot.current = up.map((c) => ({ c, own: null }))
+    if (!F) return []
+    F.updateWorldMatrix(true, false); coalDraw.group.updateWorldMatrix(true, false)
+    const to = F.matrixWorld.clone().invert().multiply(coalDraw.group.matrixWorld)
+    return up.map((c) => {
+      const p = new THREE.Vector3(c.tx, c.top, c.tz).applyMatrix4(to), way = new THREE.Vector3(Math.cos(c.yaw), c.slope, Math.sin(c.yaw)).multiplyScalar(c.back ? -1 : 1).transformDirection(to)
+      return { p: [p.x, p.y, p.z], way: [way.x, way.y, way.z], long: c.long * MODEL_LEN, r: c.wide * MODEL_R, real: true }
+    })
+  }
+  const hisStickAt = (i: number, p: Readonly<V3>, q: Readonly<Q4>) => {
+    const h = hisLot.current[i], F = HEARTH.frame
+    if (!h || !F || h.c.gone) return
+    const c = h.c, back = coalDraw.group.matrixWorld.clone().invert().multiply(F.matrixWorld), held = new THREE.Quaternion().setFromRotationMatrix(back).multiply(new THREE.Quaternion(q[0], q[1], q[2], q[3]))
+    if (!h.own) {
+      h.own = held.clone().invert().multiply(c.g.quaternion)
+      c.tongs = c.lifted = true
+      c.slip = undefined
+      restack()
+    }
+    c.g.position.set(p[0], p[1], p[2]).applyMatrix4(back)
+    c.g.quaternion.copy(held.multiply(h.own))
+    c.x = c.g.position.x; c.y = c.g.position.y; c.z = c.g.position.z
+    coalDraw.moved(c)
+  }
+  const binHisStick = (i: number) => {
+    const h = hisLot.current[i]
+    if (!h || h.c.gone) return
+    const lay = !h.c.tongs
+    h.c.tongs = h.c.lifted = false
+    h.c.gone = true; h.c.g.visible = false
+    if (fire) fire.current = Math.min(fire.current, hisLot.current.filter((x) => !x.c.gone).length * coalCharge(1).boost)
+    if (lay) restack()
+  }
+  useEffect(() => {
+    HEARTH.sticks = { lie: hisSticks, move: hisStickAt, bin: binHisStick }
+    return () => { HEARTH.sticks = null }
+  })
   useEffect(() => {
     const S = COAL_STICKS
     S.frame = coalDraw.group
@@ -1908,6 +1957,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     }
     p.slot = slot
     p.collected = true
+    cookedOne()
     // (its place on the grill net goes to the next one waiting only once it's off the net (the release below): done, and waiting there for a
     // place at the plating place, it still lies on it, and the next one put on in its place lay in it (item 332, the owner's 「我又重現這個經典
     // 場面」: in a rush, the net's three places heaped with what had been done and what had gone on since))
@@ -1981,6 +2031,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const collectCat = (p: Piece) => {
     if (p.collected || !layForCat(p, (p.node.userData.home as { s?: THREE.Vector3 } | undefined)?.s, p.toQ)) return
     p.slot = 0; p.collected = true; p.container = 'cat'
+    cookedOne()
     p.node.userData.onPlate = true
     p.flight = instant ? 1 : 0
     p.fromP.copy(p.node.position); p.fromQ.copy(p.node.quaternion)
@@ -2568,6 +2619,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (charcoal just then on its way to it in somebody's irons: once it's down)
     if (hoursGone.current <= 0 || (COAL_ROUND.by !== null && space !== 'open')) return
     hoursGone.current = space === 'open' ? 0 : hoursGone.current - 1
+    // (item 2025: its bed first, as he'd have it by now)
+    if (space !== 'open') hearthHours(minute)
     if (!crew.length || minute < LIGHT_AT || minute >= OPEN_AT || space === 'open') return
     hoursGone.current = 0
     let want = laidBy(minute) - coalsThere(), laid = 0
@@ -2586,11 +2639,11 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   const lightUp = () => {
     // (item 1943: at it with the torch, he's let finish)
     TORCH.light = TORCH.who === 'owner' && TORCH.kindling
-    if (space === 'open' || ai || !fire) return false
+    if (space === 'open' || ai || !fire || HEARTH.on) return false
     if (TORCH.light) return true
     const mins = minutesNow(), day = Math.floor(mins / 1440), minute = mins % 1440, crewed = crew.length > 0
     const to = lightTo({ minute, crew: crewed, fire: fire.current, done: litDay.current === day }), step = lightStep({ minute, crew: crewed, to, laid: KINDLED.laid, red: KINDLED.red,
-      more: roomForCoal() && SUPPLIES.coal() + CRATE.left > 0 })
+      more: roomForCoal() && SUPPLIES.coal() + CRATE.left > 0, bed: bedReady() })
     if (step === 'none') {
       if (fire.current >= LIT && KINDLED.red > 0 && litDay.current !== day) { litDay.current = day; if (COAL_ROUND.by === null) COAL_ROUND.ask = 0 }
       return false
@@ -2654,6 +2707,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (it's gone off meanwhile: his own now, eaten as those are)
     if (G.cat && M.step !== 'grill' && M.step !== 'ready') G.cat = false
     if (!S.on) {
+      // (item 2025: nor on a hearth he's making ready)
+      if (HEARTH.on) return
       G.plan = grillPlanAt(G.plan, mins, Math.random(), Math.random())
       if (!grillDue(G.plan, mins)) return
       // (he's free at his place (staff/Boss's CAT_FEED.free: not abed, at the till, at a drink, out to a cat, the player not at the grill's
@@ -6546,6 +6601,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       {space === 'open' && <SetBoxes at={() => containerAt('takeout')} />}
       {/* (item 2025: the iron frame, the salt in it, the air pipe, the guard) */}
       <Suspense fallback={null}><EditBlock><HearthBed /></EditBlock></Suspense>
+      <Suspense fallback={null}><EditBlock><HearthTools /></EditBlock></Suspense>
       <EmberBed fuel={fuel} />
       {/* (the sticks on the fire, their ink, and the crumbs they break into: a few instanced meshes, written each frame) */}
       <primitive object={coalDraw.group} />

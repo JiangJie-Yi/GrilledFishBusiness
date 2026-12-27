@@ -1,5 +1,6 @@
 // (item 1140: out of App.tsx) the round buttons and what is under them: the menu's fold, the tools, opening and shutting, the language, the
 // floor cover, the clock, the day's goal, the crowd, the way down, the next day, the fridge, the axes, the speed
+import { useCallback } from 'react'
 import { UI, tl } from '@/data/i18n'
 import { Glyph } from '@/ui/art/GameIcons'
 import { FridgeIcon } from '@/ui/art/FridgeIcon'
@@ -12,6 +13,7 @@ import { FloorCover } from '@/app/sceneParts'
 import { GameClock, NextDayButton } from '@/ui/hud/GameClock'
 import { DayGoal } from '@/ui/hud/DayGoal'
 import { CrowdChip } from '@/ui/hud/CrowdChip'
+import { HearthNow } from './HearthNow'
 import { AutoSaveTag } from '@/ui/hud/AutoSaveTag'
 import { deliverySays } from '@/data/deliveryText'
 import { hhmm } from '@/game/world/clock'
@@ -50,6 +52,7 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
   const { menuFolded, setMenuFolded } = skyPart
   const { toggleLang } = devicePart
   const { bust } = autoPilotPart
+  const toHearth = useCallback(() => goView('grill'), [goView])
   return (
     <>
 {/* (the fold tab only for the open shop's menu: researching, the fridge button opens and shuts the panel) */}
@@ -116,6 +119,8 @@ export function AppHud({ chatCore, viewCore, moneyCore, shopCore, kitchenCore, p
       )}
       {/* (how many customers the shop takes in at once and what brings more, under the day's target (ui/hud/CrowdChip, item 1084)) */}
       {ai && !editOn && dayStart.current && !daySum && <CrowdChip lang={lang} />}
+      {/* (item 2025: the shop shut, the owner at the hearth, getting it ready: which step of it he's at; clicked, over there to see) */}
+      {!ai && !editOn && !guide && !daySum && <HearthNow lang={lang} onLook={toHearth} />}
       {/* (upstairs: the way down to the shop (item 325); put away while the safe's looked into, its panel's tags hang there (item 2013)) */}
       {view === 'upstairs' && !editOn && !safeOpen && (
         <button type="button" className="dorm-down" onClick={() => goView('down')}>
