@@ -1454,6 +1454,17 @@ export function bagRustle(at: THREE.Vector3, k = 1) {
   const pk = a.createBiquadFilter(); pk.type = seen ? 'peaking' : 'lowpass'; pk.frequency.value = seen ? 4200 : 1600; if (seen) pk.gain.value = 6
   n.connect(hp).connect(pk).connect(o); n.start(t)
 }
+/** (item 2015) a piece of washing heard at `at`: shaken out (`k` 1, one snap of it), over the pole or off it (under a half): a short slap of air in wet cotton */
+export function clothFlap(at: THREE.Vector3, k = 1) {
+  const a = ctx()
+  const { near, pan } = heard(at)
+  if (!a || near < 0.02 || !gate('clothFlap', 90)) return
+  const t = a.currentTime, o = out(a, 0.26 * near * k, pan)
+  const n = noise(a, 0.17, (x) => Math.min(1, x * 16) * (1 - x) ** 2.8 * (0.75 + 0.25 * Math.sin(x * 40)), 0.32, { key: 'cloth-flap', ways: 4 })
+  const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.7; bp.frequency.value = 480 + 460 * k + Math.random() * 130
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1300 + 1700 * k
+  n.connect(bp).connect(lp).connect(o); n.start(t)
+}
 /** (item 1466) how near (the shop's units) a bin bag's rustle is heard with the one handling it out of the view, and how loud then */
 const UNSEEN_REACH = 5, UNSEEN_GAIN = 0.45
 /** (item 1381) a full bin bag landing in the dumpster, heard at `at`: a soft heavy thump in its hollow steel, and what's in it settling */
