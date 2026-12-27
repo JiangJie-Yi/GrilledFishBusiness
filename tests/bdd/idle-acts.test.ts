@@ -4,8 +4,9 @@ import { NATURE_IDS, type NatureId } from '@/data/natures'
 import { BOSS_SEES, IDLE_TALK, IDLE_TOPICS, PHONE_CAUGHT, PHONE_MUTTER, TALK_ENDS, type Say3 } from '@/data/idleTalk'
 import { CALL_MORE, CALL_NODS, PHONE_CALLS } from '@/data/phoneCalls'
 import { phoneHabit } from '@/game/people/phoneActs'
-import { deal, drops, IDLE_S, idleFor, idlePick, idleTopic, mayTalk, newPack, nextTalk, OWNER_BY, settles, TALK_BY, talkRank, type IdleAct, type IdleWho, type Pack, type TalkMate } from '@/game/staff/idleActs'
+import { deal, drops, due, IDLE_S, idleFor, idlePick, idleTopic, kindOfTopic, mayTalk, newPack, nextTalk, OWNER_BY, settles, TALK_BY, talkRank, type IdleAct, type IdleWho, type Pack, type TalkKind, type TalkMate } from '@/game/staff/idleActs'
 import { jobsOf, newQuiet, quietStep, tillWants, type QuietState } from '@/game/staff/quietTill'
+import { STAFF_TV, staffTurn } from '@/game/world/tvWatch'
 
 /** a die that goes the same way each time */
 const dice = (seed: number) => { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296 } }
@@ -59,6 +60,10 @@ feature('員工沒事做的時候（第 1958、1959 項）', () => {
       expect(drops('phone', { ...calm, wanted: true })).toBe(true)
       expect(drops('phone', { ...calm, owner: OWNER_BY.away - 0.1 })).toBe(true)
     })
+    and('有客人進門要招呼，手機、電視當下就放下；聊到一半的先招呼，講完再接著聊', () => {
+      expect(drops('phone', { ...calm, greets: true })).toBe(true); expect(drops('tv', { ...calm, greets: true })).toBe(true)
+      expect(drops('talk', { ...calm, greets: true })).toBe(false)
+    })
     and('閒聊、看電視遇到工作也一樣停下，老闆在旁邊倒是可以聊', () => {
       expect(drops('talk', { ...calm, idle: false })).toBe(true); expect(drops('tv', { ...calm, wanted: true })).toBe(true)
       expect(drops('talk', { ...calm, owner: 1 })).toBe(false)
@@ -85,20 +90,38 @@ feature('員工沒事做的時候（第 1958、1959 項）', () => {
     then('最多站四秒就會做點什麼，但不是一放下工作就掏手機', () => { for (const s of w.s!) { expect(s).toBeLessThanOrEqual(4); expect(s).toBeGreaterThanOrEqual(1) } })
     and('兩件事之間只愣一下', () => { expect(IDLE_S.gap[1]).toBeLessThanOrEqual(4) })
   })
-  scenario('找誰聊：隔著吧台、隔著砧板都聊得到，先找一樣閒著的，再找手上有事但站著不走的', ({ given, then, and, but }) => {
-    const w = {} as { near: TalkMate; cook: TalkMate; far: TalkMate }
-    given('兩公尺外一個一樣閒著的、一公尺外一個正在切菜的、五公尺外一個閒著的', () => {
-      w.near = { d: 2, free: true, stays: true, atPost: true, quiet: true }; w.cook = { d: 1, free: false, stays: true, atPost: true, quiet: true }; w.far = { d: 5, free: true, stays: true, atPost: true, quiet: true }
+  scenario('找誰聊：隔著吧台、隔著砧板都聊得到，先找一樣閒著的，再找手上有事但站著不走的，最後是空著手經過的', ({ given, then, and, but }) => {
+    const w = {} as { near: TalkMate; cook: TalkMate; by: TalkMate; far: TalkMate }
+    given('兩公尺外一個一樣閒著的、一公尺外一個正在切菜的、空著手從旁邊走過的外場、六公尺外一個閒著的', () => {
+      const m = { free: false, stays: true, atPost: true, passing: false, quiet: true }
+      w.near = { ...m, d: 2, free: true }; w.cook = { ...m, d: 1 }; w.by = { ...m, d: 1, stays: false, atPost: false, passing: true }; w.far = { ...m, d: 6, free: true }
     })
-    then('閒著的那個先', () => { expect(mayTalk(w.near, false)).toBe(true); expect(talkRank(w.near)).toBeLessThan(talkRank(w.cook)) })
-    and('切菜的那個邊切邊回話', () => { expect(mayTalk(w.cook, false)).toBe(true) })
-    and('五公尺外的太遠了', () => { expect(mayTalk(w.far, false)).toBe(false); expect(TALK_BY.far).toBeGreaterThan(TALK_BY.near) })
-    but('店裡忙不過來時，不去吵手上有事的人', () => { expect(mayTalk(w.cook, true)).toBe(false); expect(mayTalk(w.near, true)).toBe(true) })
+    then('閒著的那個先，再來是切菜的，再來是經過的', () => { expect(mayTalk(w.near, false)).toBe(true); expect(talkRank(w.near)).toBeLessThan(talkRank(w.cook)); expect(talkRank(w.cook)).toBeLessThan(talkRank(w.by)) })
+    and('切菜的那個邊切邊回話，經過的邊走邊回', () => { expect(mayTalk(w.cook, false)).toBe(true); expect(mayTalk(w.by, false)).toBe(true); expect(mayTalk({ ...w.by, d: TALK_BY.pass }, false)).toBe(false) })
+    and('六公尺外的太遠了', () => { expect(mayTalk(w.far, false)).toBe(false); expect(TALK_BY.far).toBeGreaterThan(TALK_BY.near) })
+    and('坐在收銀台高椅上的，跟站著的算同一層樓', () => { expect(TALK_BY.level).toBeGreaterThan(0.9); expect(TALK_BY.level).toBeLessThan(2.5) })
+    but('店裡忙不過來時，不去吵手上有事的、走動的人', () => { expect(mayTalk(w.cook, true)).toBe(false); expect(mayTalk(w.by, true)).toBe(false); expect(mayTalk(w.near, true)).toBe(true) })
     and('端著東西走動的、在招呼客人的外場、正在說話的，都不找', () => {
       expect(mayTalk({ ...w.cook, stays: false }, false)).toBe(false)
       expect(mayTalk({ ...w.cook, atPost: false }, false)).toBe(false)
       expect(mayTalk({ ...w.near, quiet: false }, false)).toBe(false)
     })
+  })
+  scenario('站在爐前、砧板前手上還有事：不掏手機，抬頭看一眼電視、跟旁邊的人說兩句，手沒有停', ({ given, then, and }) => {
+    const got = new Set<IdleAct>(), r = dice(31)
+    given('兩件工作中間的廚師，看得到電視、旁邊有人', () => { for (let i = 0; i < 2000; i++) got.add(idlePick({ nature: 'gentle' }, { talk: true, tv: true, phone: false }, null, r())) })
+    then('只會看電視、說話、繼續手上的事', () => { expect([...got].sort()).toEqual(['stand', 'talk', 'tv']) })
+    and('抬頭只有幾秒，比閒著的人看電視短得多', () => { expect(IDLE_S.glance[1]).toBeLessThanOrEqual(5); expect(IDLE_S.glance[1]).toBeLessThan(IDLE_S.tv[0]) })
+  })
+  scenario('站著閒下來的外場會整個人轉過去看電視；手上有事的、坐著的只轉頭跟腰', ({ then, and }) => {
+    then('背對電視的外場轉得過去', () => { expect(staffTurn(true, true)).toBeGreaterThan(3) })
+    and('手上有事或坐著，最多轉不到四分之一圈', () => { for (const [stood, free] of [[true, false], [false, true], [false, false]] as const) { expect(staffTurn(stood, free)).toBe(STAFF_TV.turn); expect(STAFF_TV.turn).toBeLessThan(Math.PI / 2) } })
+  })
+  scenario('越久沒有人聊天、看電視，就越輪得到', ({ given, then, and }) => {
+    const share = (since: { talk: number; tv: number }, act: IdleAct) => { const r = dice(17); let n = 0; for (let i = 0; i < 4000; i++) if (idlePick({ nature: 'shy', female: true }, { talk: true, tv: true, phone: true }, null, r(), since) === act) n++; return n / 4000 }
+    given('剛剛才有人聊過的店裡，和已經安靜了一陣子的店裡', () => { expect(due('talk', 0)).toBe(1); expect(due('tv', 0)).toBe(1) })
+    then('安靜了一陣子之後，連害羞的女店員也比較會開口、會抬頭看電視', () => { expect(share({ talk: 60, tv: 0 }, 'talk')).toBeGreaterThan(share({ talk: 0, tv: 0 }, 'talk') * 2.5); expect(share({ talk: 0, tv: 90 }, 'tv')).toBeGreaterThan(share({ talk: 0, tv: 0 }, 'tv') * 1.8) })
+    and('她最常做的還是手機', () => { expect(share({ talk: 999, tv: 999 }, 'phone')).toBeGreaterThan(0.5) })
   })
   scenario('旁邊沒人就不會自言自語地聊天，電視沒開就不會盯著電視', ({ given, then }) => {
     const got = new Set<IdleAct>()
@@ -109,7 +132,10 @@ feature('員工沒事做的時候（第 1958、1959 項）', () => {
     const w: { on?: string[]; off?: string[] } = {}
     given('電視正在播球賽，兩個人都看得到', () => { const r = dice(5); w.on = Array.from({ length: 2000 }, () => idleTopic('baseball', r())) })
     and('另一次電視是關的', () => { const r = dice(6); w.off = Array.from({ length: 2000 }, () => idleTopic(null, r())) })
-    then('有球賽時大約一半在聊球賽，其餘是時事與閒話', () => { const n = w.on!.filter((t) => t === 'ball').length / 2000; expect(n).toBeGreaterThan(0.4); expect(n).toBeLessThan(0.6); expect(w.on).toContain('affairs'); expect(w.on).toContain('small') })
+    then('有球賽時球賽、時事、閒話三種都聊，差不多各三分之一', () => { for (const k of ['ball', 'affairs', 'small'] as const) { const n = w.on!.filter((t) => t === k).length / 2000; expect(n).toBeGreaterThan(0.27); expect(n).toBeLessThan(0.4) } })
+    and('哪一種最久沒聊，多半就輪到哪一種', () => {
+      for (const k of ['tv', 'affairs', 'small'] as TalkKind[]) { const r = dice(8), since = { tv: 20, affairs: 20, small: 20, [k]: 200 }; let n = 0; for (let i = 0; i < 1000; i++) if (kindOfTopic(idleTopic('baseball', r(), since)) === k) n++; expect(n / 1000).toBeGreaterThan(0.75) }
+    })
     and('關著時不會聊電視', () => { expect(new Set(w.off)).toEqual(new Set(['small', 'affairs'])) })
     and('鎖碼台不拿來聊', () => { const r = dice(9); for (let i = 0; i < 300; i++) expect(['small', 'affairs']).toContain(idleTopic('coded', r())) })
   })

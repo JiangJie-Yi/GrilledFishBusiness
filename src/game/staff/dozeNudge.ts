@@ -179,5 +179,5 @@ export function nudgePace(id: string): number {
  * which way whoever walks them has them face (the world's, atan2(x, z): before they turn to look at anything); (item 1959) `stays`: not going anywhere, whatever their hands are at (the
  * second at the board can answer one who's talking to them)
  */
-export type Seen = { x: number; y: number; z: number; tall: number; seen: number; awake: boolean; free: boolean; busy: boolean; stays: boolean; standing: boolean; napFor: number; seed: number; naps: number; facing: number }
+export type Seen = { x: number; y: number; z: number; tall: number; seen: number; awake: boolean; free: boolean; busy: boolean; stays: boolean; passing: boolean; standing: boolean; napFor: number; seed: number; naps: number; facing: number }
 export const DOZE_SEEN = keep(import.meta.hot, 'DOZE_SEEN_1613', new Map<string, Seen>())

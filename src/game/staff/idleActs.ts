@@ -7,6 +7,9 @@
  * sight), and seldom the same thing twice running. It's how they're drawn and no more: no work of theirs reads any of it, none of it is waited for. The moment there's something to do (or the
  * owner's by, or a customer wants them) it's over: `drops`, looked at every frame by whoever draws them (scene/people/StaffFigure), and their hands go to the work with the phone still on its way
  * to the pocket. Played by shops/grill/staff/IdleLife.
+ *
+ * A busy evening leaves the kitchen no more than a few seconds with their hands down, the floor and the till half a minute here and there: so it's between two jobs at their place too, their hands
+ * where they are (a glance up at the TV, a word across the counter); a word to one going by; and what nobody's been at the longest comes round first (`due`, `idleTopic`).
  */
 import { IDLE_TALK, type IdleTopic } from '@/data/idleTalk'
 import type { NatureId } from '@/data/natures'
@@ -28,10 +31,18 @@ const AGAIN = { phone: 0.45, talk: 0.3, tv: 0.35, stand: 0.15 } as const
 export type IdleWho = { nature?: NatureId; female?: boolean }
 /** what there is to turn to just now: someone near and free to talk to, the TV on and in sight, their phone (not with the owner close by) */
 export type IdleCan = { talk: boolean; tv: boolean; phone: boolean }
-/** what one turns to (`r` 0..1), what they were last at `last` */
-export function idlePick(who: IdleWho, can: IdleCan, last: IdleAct | null, r: number): IdleAct {
+/**
+ * How much likelier a thing gets the longer nobody in the shop's been at it (`since`, the shop's s): up to so many times (`most`), all of that by `by`. Left to chance alone, a whole evening went
+ * by with no two of them exchanging a word
+ */
+export const DUE = { talk: { by: 50, most: 5 }, tv: { by: 60, most: 3 } } as const
+export const due = (what: keyof typeof DUE, since: number) => 1 + (DUE[what].most - 1) * Math.min(1, Math.max(0, since) / DUE[what].by)
+export type IdleSince = { talk: number; tv: number }
+const NO_WAIT: IdleSince = { talk: 0, tv: 0 }
+/** what one turns to (`r` 0..1), what they were last at `last`; how long since anybody was at each (`since`) */
+export function idlePick(who: IdleWho, can: IdleCan, last: IdleAct | null, r: number, since: IdleSince = NO_WAIT): IdleAct {
   const like = who.nature ? IDLE_LIKES[who.nature] : PLAIN
-  const w = { phone: can.phone ? like.phone + (who.female ? HERS : 0) : 0, talk: can.talk ? like.talk : 0, tv: can.tv ? like.tv : 0, stand: like.stand }
+  const w = { phone: can.phone ? like.phone + (who.female ? HERS : 0) : 0, talk: can.talk ? like.talk * due('talk', since.talk) : 0, tv: can.tv ? like.tv * due('tv', since.tv) : 0, stand: like.stand }
   if (last) w[last] *= last === 'phone' && who.female ? 0.8 : AGAIN[last]
   let p = r * (w.phone + w.talk + w.tv + w.stand)
   for (const k of ['phone', 'talk', 'tv', 'stand'] as const) if ((p -= w[k]) < 0) return k
@@ -42,37 +53,51 @@ export function idlePick(who: IdleWho, can: IdleCan, last: IdleAct | null, r: nu
  * evening's idle moments are a few seconds long: at twice this, the whole of most of them went by just stood there) */
 const SETTLES: Partial<Record<NatureId, number>> = { hasty: 1.4, sunny: 1.8, bold: 2.2, shy: 3, cool: 4 }
 export const settles = (n?: NatureId) => SETTLES[n as NatureId] ?? 2.6
-/** how long they're at each (s): the phone, the TV, stood; between one thing and the next, a moment of nothing. A talk's as long as what's said */
-export const IDLE_S: Readonly<Record<'phone' | 'tv' | 'stand' | 'gap', readonly [number, number]>> = { phone: [16, 44], tv: [9, 20], stand: [4, 8], gap: [1.5, 4] }
+/** how long they're at each (s): the phone, the TV, stood; between one thing and the next, a moment of nothing. A talk's as long as what's said. `glance`: up at the TV with their hands still at
+ * what they have at their place, no longer than a cook takes their eyes off it */
+export const IDLE_S: Readonly<Record<'phone' | 'tv' | 'stand' | 'gap' | 'glance', readonly [number, number]>> = { phone: [16, 44], tv: [9, 20], stand: [4, 8], gap: [1.5, 4], glance: [2.6, 5] }
 /** an impatient one's soon done with it */
 export const idleFor = (what: keyof typeof IDLE_S, n: NatureId | undefined, r: number) => (IDLE_S[what][0] + (IDLE_S[what][1] - IDLE_S[what][0]) * r) * (n === 'hasty' ? 0.6 : 1)
 
 /** the owner this near (the world's m), the phone's put away; not taken out with him this near */
 export const OWNER_BY = { away: 1.6, out: 2.5 } as const
-/** whether what they're at is dropped this instant: something to do, not at ease where they stand, the owner by them (their phone), someone wanting them */
-export const drops = (what: IdleAct, now: { idle: boolean; free: boolean; owner: number; wanted: boolean }) =>
-  what !== 'stand' && (!now.idle || !now.free || now.wanted || (what === 'phone' && now.owner < OWNER_BY.away))
+/** whether what they're at is dropped this instant: something to do, not at ease where they stand, someone wanting them (`wanted`: the till, a colleague, the owner's word), the owner by them (their
+ * phone); a customer to greet (`greets`), but for a talk: that waits while they do, and goes on */
+export const drops = (what: IdleAct, now: { idle: boolean; free: boolean; owner: number; wanted: boolean; greets?: boolean }) =>
+  what !== 'stand' && (!now.idle || !now.free || now.wanted || (!!now.greets && what !== 'talk') || (what === 'phone' && now.owner < OWNER_BY.away))
 
 // ---------------------------------------------------------------------------------------------------- who two of them are
 /**
- * Who one with nothing to do has a few words with: across the counter or the board, the other end of the bar, as they do in a small shop (`near`, the world's m; the nearest first). One as free as
- * they are, or, the shop not pressed, one stood at a job of their hands in the kitchen or at the till with nobody at it: they answer as they work, their eyes and hands on it. Those out on the floor
- * at theirs are with the customers. Broken off with either gone further off than `far`
+ * Who one with nothing to do has a few words with: across the counter or the board, the till and the kitchen's near end, as they do in a small shop (`near`, the world's m; the nearest first). One as
+ * free as they are; or, the shop not flat out, one stood at a job of their hands in the kitchen or at the till with nobody at it (they answer as they work), or one going by with nothing in their
+ * hands (`pass`: over their shoulder as they go). Those stood at a customer's are with the customer. Broken off with either gone further off than `far`; `level`: on the same floor, the till's
+ * high chair a good 0.8 up from it (at 0.6, whoever sat there had nobody to talk to all night)
  */
-export const TALK_BY = { near: 4.6, far: 6.5, level: 0.6 } as const
-export type TalkMate = { d: number; free: boolean; stays: boolean; atPost: boolean; quiet: boolean }
-export const mayTalk = (m: TalkMate, pressed: boolean) => m.quiet && m.d < TALK_BY.near && (m.free || (m.stays && m.atPost && !pressed))
-/** one as free as they are before one at their work, else the nearest */
-export const talkRank = (m: TalkMate) => m.d + (m.free ? 0 : TALK_BY.near)
+export const TALK_BY = { near: 5.4, pass: 3.4, far: 8, level: 1.6 } as const
+/** the shop flat out from this load on (dozeNudge's CREW_LOAD: 0.55 is pressed): nobody with something in hand is talked to */
+export const TALK_LOAD = 0.85
+export type TalkMate = { d: number; free: boolean; stays: boolean; atPost: boolean; passing: boolean; quiet: boolean }
+export const mayTalk = (m: TalkMate, flatOut: boolean) =>
+  m.quiet && (m.free ? m.d < TALK_BY.near : !flatOut && ((m.stays && m.atPost && m.d < TALK_BY.near) || (m.passing && m.d < TALK_BY.pass)))
+/** one as free as they are before one at their work, one at their work before one going by; else the nearest */
+export const talkRank = (m: TalkMate) => m.d + (m.free ? 0 : m.passing ? 2 * TALK_BY.near : TALK_BY.near)
+/** a talk with a customer to greet in the middle of it: it waits this long for them (ms), and goes on; longer, it's left at that */
+export const TALK_WAITS = 7000
 
 // ---------------------------------------------------------------------------------------------------- what two talk of
 /** which of the talk's topics goes with what's on the TV (none: a coded channel) */
 export const TOPIC_ON: Readonly<Record<TvShow, IdleTopic | null>> = { baseball: 'ball', sports: 'ball', pregame: 'ball', weather: 'weather', news: 'news', cooking: 'cooking', ocean: 'ocean', coded: null }
-/** what two of them talk of: what's on, half the time, both with an eye on it; else what's going round, or nothing in particular */
-export function idleTopic(on: TvShow | null, r: number): IdleTopic {
-  const tv = on ? TOPIC_ON[on] : null
-  if (tv && r < 0.5) return tv
-  return (tv ? (r - 0.5) * 2 : r) < 0.45 ? 'affairs' : 'small'
+/** the three kinds of it: nothing in particular, what's going round, what's on */
+export type TalkKind = 'small' | 'affairs' | 'tv'
+export const kindOfTopic = (t: IdleTopic): TalkKind => (t === 'small' || t === 'affairs' ? t : 'tv')
+const NO_AGO: Readonly<Record<TalkKind, number>> = { small: 0, affairs: 0, tv: 0 }
+/** what two of them talk of (`r` 0..1): whichever of the three's been left the longest, more often than not (`since`, the shop's s; `on`, what's on where one of the two sees it: with something to
+ * say of it) */
+export function idleTopic(on: TvShow | null, r: number, since: Readonly<Record<TalkKind, number>> = NO_AGO): IdleTopic {
+  const tv = on ? TOPIC_ON[on] : null, w = (k: TalkKind) => (k === 'tv' && !tv ? 0 : (20 + Math.min(300, Math.max(0, since[k]))) ** 3)
+  let p = r * (w('tv') + w('affairs') + w('small'))
+  if ((p -= w('tv')) < 0) return tv!
+  return p < w('affairs') ? 'affairs' : 'small'
 }
 /** a pack dealt out a card at a time, each once before any comes round again (and never the same one twice as it's shuffled) */
 export type Pack = { left: number[]; last: number }
