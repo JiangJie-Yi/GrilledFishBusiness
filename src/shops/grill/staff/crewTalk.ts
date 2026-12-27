@@ -226,8 +226,8 @@ export function crewBehind(lang: Lang, id: string, cook?: string) {
   if (cook && cook !== id && Math.random() < 0.4) sayOver(cook, line(CREW_BEHIND_OK[lang], cook), 550, 1200)
 }
 /** (item 2029) what a part-timer says setting about a job, by the job; how often they do, and the least between two of theirs (ms) */
-const PART_SAYS: Partial<Record<PartJob | 'stock', keyof typeof PART_WORK>> = { clear: 'clear', sink: 'sink', sweep: 'sweep', food: 'food', bowls: 'food', boxes: 'boxes', stock: 'stock' }, PART_OFTEN = 0.45, PART_REST = 24000
-export function crewPartGoes(lang: Lang, id: string, job: PartJob | 'stock') {
+const PART_SAYS: Partial<Record<PartJob | 'lift', keyof typeof PART_WORK>> = { clear: 'clear', sink: 'sink', sweep: 'sweep', food: 'food', bowls: 'food', boxes: 'boxes', lift: 'lift', stock: 'stock' }, PART_OFTEN = 0.45, PART_REST = 24000
+export function crewPartGoes(lang: Lang, id: string, job: PartJob | 'lift') {
   const pool = PART_SAYS[job]
   if (!pool || Math.random() > PART_OFTEN || performance.now() - (spoke.get(id) ?? -1e9) < 6000 || !due(`part-${id}`, PART_REST)) return
   sayOver(id, line(PART_WORK[pool][lang], id), 0, 2200)

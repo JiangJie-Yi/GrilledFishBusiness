@@ -68,7 +68,7 @@ const twoHands = () => ({ left: new THREE.Vector3(), right: new THREE.Vector3(),
 const HANDS: Readonly<Record<Porter, ReturnType<typeof twoHands>>> = { stock: twoHands(), owner: twoHands(), part: twoHands() }
 const OUT = new THREE.Vector3(), P = new THREE.Vector3(), LIFT: Record<Porter, number> = { stock: 0, owner: 0, part: 0 }
 const IN_ARMS: Pose = { x: 0, y: 0, z: 0, yaw: 0 }, THERE: Pose = { x: 0, y: 0, z: 0, yaw: 0 }, NOW: Pose = { x: 0, y: 0, z: 0, yaw: 0 }
-const langNow = (): Lang => { const l = document.documentElement.lang; return l.startsWith('ja') ? 'ja' : l.startsWith('en') ? 'en' : 'zh' }
+export const langNow = (): Lang => { const l = document.documentElement.lang; return l.startsWith('ja') ? 'ja' : l.startsWith('en') ? 'en' : 'zh' }
 /** the driver's asked him, and hasn't had it signed yet */
 const asked = (who: Porter) => { const a = SIGNING.ask; return a && a.who === who && !a.done ? a : null }
 /** who carries just now, those in somebody's arms, or about to be, counted too */

@@ -6,10 +6,11 @@ import * as THREE from 'three'
 import type { PartSees } from '@/game/staff/partTime'
 import { keep } from '@/game/system/hotKeep'
 import { GROUND_FADE } from '@/game/world/groundEdge'
+import { crewPartGoes } from '@/shops/grill/staff/crewTalk'
 import { DOOR, handsNow, IN_BY } from './doorBoxes'
 import { standStaff } from './doorStand'
 import { groundShowOf } from './onGround'
-import { carriedBy, comesOutBy, endPort, GATE, newPort, portStep, portWanted, roomOut, type PortTrip } from './porter'
+import { carriedBy, comesOutBy, endPort, GATE, langNow, newPort, portStep, portWanted, roomOut, type PortTrip } from './porter'
 
 export const PART_PORT = keep(import.meta.hot, 'PART_PORT', {
   /** whose it is, on their way out to it or at it; null, nobody's */
@@ -17,6 +18,8 @@ export const PART_PORT = keep(import.meta.hot, 'PART_PORT', {
   trip: null as PortTrip | null,
   /** how long they've stood by the bar's gate (s); wanted back on the floor once what's in their arms is in; and their hours up, or the shop being left: no other of it for them */
   stood: 0, call: false, off: false,
+  /** which stack they last had a word as they took it up */
+  said: '',
 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __partPort: PART_PORT })
 /** (s) the longest they stand by the bar's gate for those on their way by; how far round the place to stand at a frame may leave them (the floor's units: x2 at a slow frame rate) */
@@ -81,6 +84,7 @@ export function boxStep(w: Walker, o: THREE.Object3D, y: number, dt: number): 'd
     u.handsAt = T.hands ?? undefined; u.handsDown = !T.hands
     u.fade = groundShowOf(o, GROUND_FADE.edge)
     carriedBy(T, o)
+    if (T.phase === 'take' && T.t > 0.2 && T.load && B.said !== T.load.key) { B.said = T.load.key; crewPartGoes(langNow(), T.id, 'lift') }
     return null
   }
   if (T) endPort(T, o)
