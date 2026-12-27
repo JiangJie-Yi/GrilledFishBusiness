@@ -189,7 +189,7 @@ feature('住在後院的貓（第 2010 項）', () => {
         if (!rumDeep(s.stage) && s.stage !== 'look') expect(up).toBeNull()
       }
     })
-    and('吃的地方在紙板堆上，沒有超出邊緣', () => { expect(homeOn(map, e.x + rumOff('eat', 0), e.z)).toBe('pile'); expect(e.x + rumOff('eat', 0) + 0.09).toBeLessThan(map.pile.x[1]); expect(RUM_S.dig).toBeGreaterThan(4); expect(RUM.lid).toBeLessThan(1.2) })
+    and('吃的地方在紙板堆上，沒有超出邊緣', () => { expect(homeOn(map, e.x + rumOff('eat', 0), e.z)).toBe('pile'); expect(e.x + rumOff('eat', 0) + 0.15).toBeLessThan(map.pile.x[1]); expect(e.x + rumOff('eat', 0) - 0.13).toBeGreaterThan(map.pile.x[0]); expect(RUM_S.dig).toBeGreaterThan(4); expect(RUM.lid).toBeLessThan(1.2) })
     and('有人走近，往遠離那個人的方向跑：能躲進大紙箱就躲進去', () => {
       expect(fleeTo(map, { x: 0.38, z: 5.8 }, { x: 1.2, z: 6.4 }, true)).toBe('den')
       expect(fleeTo(map, { x: 0.38, z: 5.8 }, { x: -0.5, z: 6.4 }, true)).toBe(1)

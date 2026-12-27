@@ -7,7 +7,7 @@
  * front flap, rolling about on its back so the box rocks, its tail up out over the rim and flicking), from twenty seconds to two minutes;
  * sits up and looks out, hops out, stretches and goes on its way.
  *
- * Not every one, nor at every time: about one in three passing it, none for a while after one has (BOX_REST), none come to be fed (it has
+ * (Item 2010) One of the things the one that lives in the yard does (game/world/catHome's nextHome says how often); not at every time: none for a while after one has (BOX_REST), none come to be fed (it has
  * the door on its mind), none in the rain unless the box stands under the eave, none while the shop's shutting (the staff going out past
  * it), none with someone close to it. In it, someone coming close has it duck down in it (not off: it feels safe in a box); rain coming on
  * has it out and away to cover (unless it's under the eave); the owner free to come out to it (the shop shut and him done) has it out and
@@ -26,10 +26,10 @@ export const BOX_IN = { x: BOX.L / 2 - BOX.T, z: BOX.D / 2 - BOX.T } as const
 
 // ---- whether one goes to it
 
-/** of the cats passing it, how many go to it; after one has, how long before another does (the game's minutes); how near anyone (the
+/** after one has been in it, how long before one does again (the game's minutes); how near anyone (the
  * street's units, from the box's middle) keeps one from going to it (a takeaway customer waiting before it, 0.49 off; not the customers
  * going up and down the steps, 0.6 off), and in it has it duck down (those too) */
-export const BOX_SHARE = 0.35, BOX_REST = 120, BOX_CLEAR = 0.55, BOX_DUCK = 0.68
+export const BOX_REST = 120, BOX_CLEAR = 0.55, BOX_DUCK = 0.68
 /** the eave over the door (the street's frame: along the front from x0 to x1, out to the drip line z): what's under it stays dry */
 export type Eave = { x: readonly [number, number]; z: number }
 /** whether the box stands out of the rain: its middle under the eave */
@@ -41,8 +41,6 @@ export type BoxWhen = { beg: boolean; wet: boolean; sheltered: boolean; shutting
 /** whether a cat may go to the box now (as it plans its visit, and again as it comes to it) */
 export const boxOk = (o: BoxWhen) =>
   !o.beg && !(o.wet && !o.sheltered) && !o.shutting && !o.plate && !o.petting && o.since >= BOX_REST && !o.near
-/** whether this one goes to it (`draw` 0..1 its own), as it plans its visit */
-export const boxGoes = (o: BoxWhen, draw: number) => boxOk(o) && draw < BOX_SHARE
 
 // ---- its play in it
 

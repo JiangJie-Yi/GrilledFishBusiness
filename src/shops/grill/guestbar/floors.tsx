@@ -34,6 +34,7 @@ import { CatFight } from './catFight'
 import { METER_K, WaterMeter } from '@/shops/grill/decor/meters'
 import { boardUnder, boardWays, dryWays, type CatFront, type CatSteps, type CatStreet } from '@/game/world/strayCats'
 import { yardStreet } from '@/game/world/yardCats'
+import { homeMap } from '@/game/world/catHome'
 import { plinthWall, type WallAtlas, type WallPiece } from './castleWall'
 
 /**
@@ -851,7 +852,9 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
   }, [ground, a1, gl, l0, D, baseDrop, counters, c])
   /** (item 1976) the yard as the cats go through it: in by the same strips of earth along the building's two ends */
   const catYard = useMemo(() => (yard ? yardStreet(yard.plan, { sides: catStreet.sideX, all: ground.all, meter: gutter?.keep[1] ?? null, lids: DUMPSTER.lid, scale: DUMPSTER.scale,
-    earth: EARTH_Y }) : null), [yard, catStreet, ground, gutter])
+    earth: EARTH_Y, front: -catStreet.backZ }) : null), [yard, catStreet, ground, gutter])
+  /** (item 2010) and as the one that lives there has it: where it sleeps, plays, rummages and sits, and round to where its way along the front begins */
+  const catHome = useMemo(() => (yard && catYard ? homeMap(yard.plan, catYard, -catStreet.backZ) : null), [yard, catYard, catStreet])
   // (item 1786, the owner's 「放門口旁，偶爾小貓會進去玩耍」: the cardboard box; item 1816, his 「紙箱移到這位置」, round to the earth at the foot of the
   // building's side wall; item 2011, his 「把側邊的紙箱與種菜區對調」: in the yard among the cardboard to be collected, its front to the lane, under the roof
   // over it (`eave`, as the yard's street has it, turned half round with it: a cat goes to it in the rain as well: game/world/catBox), and the kitchen's pots
@@ -940,10 +943,10 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       {catBoxAt && catEave && <Movable id="catbox" label="紙箱" ground={SLAB_Y}>
         <group position={catBoxAt} rotation-y={Math.PI}><CatBox eave={catEave} /></group>
       </Movable>}
-      {/* (item 1192: now and then a stray cat by on the street before the shop; item 1976: or through the yard behind) */}
-      <StrayCat street={catStreet} yard={catYard} ground={EARTH_Y} stone={catStone} bed={catBed} />
+      {/* (item 1192: now and then a stray cat by on the street before the shop; item 2010: the one that lives in the yard behind, round to the front) */}
+      <StrayCat street={catStreet} yard={catYard} home={catHome} ground={EARTH_Y} stone={catStone} bed={catBed} />
       {/* (item 1208: now and then by night two of them fighting out there) */}
-      <CatFight street={catStreet} ground={EARTH_Y} stone={catStone} />
+      <CatFight street={catStreet} yard={catYard} home={catHome} ground={EARTH_Y} stone={catStone} />
       {/* (item 1190's light over the bins, thrown from where item 1256 took its lamp away, is the floodlight's on the shop front's top since
           item 1368: entrance.tsx's binflood) */}
       {/* the genkan: its stones laid crazy-paving in pebble-wash, the shoe-off stone at the step, the threshold, the polished keyaki step

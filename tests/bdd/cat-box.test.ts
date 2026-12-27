@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { BEAT_S, BOX, BOX_IN, BOX_REST, BOX_SHARE, BOX_SPOT, BOX_STAY, BOX_TURN, CAT_REACH, PAT_S, PERCH_S, REJOIN_ON, ROLL_MIN, SWAY, boxBeatAt,
-  boxGoes, boxHop, boxHopAt, boxLeave, boxLine, boxOk, boxRejoin, boxSheltered, boxStay, boxToFront, boxTurnOff, duckDown, duckStep, patDown, patsBy, perchStep, planBoxBeats,
+import { BEAT_S, BOX, BOX_IN, BOX_REST, BOX_SPOT, BOX_STAY, BOX_TURN, CAT_REACH, PAT_S, PERCH_S, REJOIN_ON, ROLL_MIN, SWAY, boxBeatAt,
+  boxHop, boxHopAt, boxLeave, boxLine, boxOk, boxRejoin, boxSheltered, boxStay, boxToFront, boxTurnOff, duckDown, duckStep, patDown, patsBy, perchStep, planBoxBeats,
   rockTilt, rollMay, springStep, type BoxHop, type BoxPerch, type BoxWhen, type PerchStage, type RollNow } from '@/game/world/catBox'
 
 // (item 1786, the owner's 「C:\...\cardboard_box__psx_style.glb，幫我放門口旁，偶爾小貓會進去玩耍。」)
@@ -74,15 +74,6 @@ const unit = (a: { x: number; z: number }, b: { x: number; z: number }) => {
 }
 
 feature('紙箱，偶爾有小貓進去玩（第 1786 項；第 2011 項起放在後院的紙箱回收區）', () => {
-  scenario('路過的貓大約三成會去紙箱玩', ({ given, then }) => {
-    given('天氣好、附近沒人、好一陣子沒有貓玩過', (w) => { w.o = CLEAR })
-    then(`抽到 ${BOX_SHARE} 以下的會去，以上的不去`, (w) => {
-      expect(boxGoes(w.o, 0)).toBe(true)
-      expect(boxGoes(w.o, BOX_SHARE - 0.001)).toBe(true)
-      expect(boxGoes(w.o, BOX_SHARE)).toBe(false)
-      expect(boxGoes(w.o, 0.9)).toBe(false)
-    })
-  })
   scenario('來討魚的那一趟，一心想著門口，不去紙箱', ({ then }) => {
     then('不去', () => { expect(boxOk({ ...CLEAR, beg: true })).toBe(false) })
   })

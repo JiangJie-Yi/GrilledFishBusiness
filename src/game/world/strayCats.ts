@@ -1,10 +1,10 @@
 /**
- * Stray cats (item 1192, the owner's 「外面偶爾會有野貓經過」): now and then one of the neighbourhood's cats comes by on the street before the
+ * Stray cats (item 1192, the owner's 「外面偶爾會有野貓經過」; item 2010: the one that lives in the yard behind, round to the front now and then: game/world/catHome): one comes by on the street before the
  * shop, along the strip of earth past the gravel bed's curb: in round the building's corner from along its side, along the front, and on
  * round the other corner, or back the way it came. It stops now and then: to sniff at the bins (the rubbish's smell), to sit by the door
  * and look in (the grilled fish), to groom, or just to look round. Never into the shop nor onto its gravel; someone in its way (a customer
- * crossing to the door, the stock keeper out to the bins) it waits for, and one coming close sends it trotting off. Pure: when the next
- * one comes (catGap), its visit (planCatVisit), the way it walks (catWay) and whether it goes on, waits or runs (catYield).
+ * crossing to the door, the stock keeper out to the bins) it waits for, and one coming close sends it trotting off. Pure: its
+ * visit (planCatVisit), the way it walks (catWay) and whether it goes on, waits or runs (catYield).
  * (Item 1281, the owner's 「下雨時，貓咪會快速跑到屋內或是掩體處」) In the rain no cat strolls: caught out in it, one's off at a trot to the
  * nearest cover (rainCover): under the eave over the door, where it sits along the steps, shakes the wet off and sits watching it come down,
  * or round a corner of the building and away (home, under some house's floor); one that comes by while it's raining trots in straight to
@@ -24,7 +24,6 @@
  * again ('perch'); a leaf blown along the earth played with ('play'), or a roll on its back in the dust ('roll'), in place of a groom or
  * a look round.
  */
-import { skyAt } from './clock'
 import { RAIN_GEAR } from './weather'
 import { BEG_WAIT, begSpot } from './catFeed'
 import { LEAP_G, PERCH, PLAY_RUN, PLAY_S, ROLL_REACH, catLeap, perchSpots, type CatLid, type Leap } from './catPlay'
@@ -65,16 +64,6 @@ export type CatStop = { kind: CatStopKind; x: number; secs: number; gap?: number
 /** a visit: which cat; which side it comes in from and goes out by (0 the bins' end, 1 the door's); its stops in the order it comes to them;
  * turning back, where along the front it turns; (item 1204) whether it's come to be fed at the door; (item 1976) whether it's to the yard behind */
 export type CatVisit = { coat: CatCoat; from: 0 | 1; to: 0 | 1; stops: CatStop[]; turn: number | null; beg?: boolean; yard?: boolean }
-
-/** game minutes from the game's start to the first one (seen soon, the owner's way of looking at a thing), and between one and the next by
- * the light when the last went: oftener by night (the cats about, the fish on the grill), seldom by day */
-export const FIRST_CAT: [number, number] = [20, 60]
-const GAPS: Record<'night' | 'twilight' | 'day', [number, number]> = { night: [150, 270], twilight: [180, 300], day: [240, 420] }
-export function catGap(minute: number, rnd: () => number) {
-  const sky = skyAt(minute)
-  const [lo, hi] = GAPS[sky === 'night' ? 'night' : sky === 'day' ? 'day' : 'twilight']
-  return lo + rnd() * (hi - lo)
-}
 
 /** how long each stop lasts (s, at least and at most), and how far from the door's way a cat sits or grooms (clear of who comes and goes);
  * (item 1367) sat up on the dumpster's lids (the leaps up and down besides), its play with a leaf (catPlay's beats), its roll (its wriggle

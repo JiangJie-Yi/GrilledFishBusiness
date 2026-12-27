@@ -78,11 +78,11 @@ export const hides = (p: HomePlace) => p === 'den'
 // ---- where each is, and its ways there
 
 /** the yard as it lives in it: the lane's line and the two sides', how round it takes their corners, how far round along them a visit to the front begins; the big carton (its
- * mouth, how far in it lies), the box, the stack (its top's height, where it springs up to it from and lands, where it sleeps), the drum's rim on the stack's side, the
+ * mouth, how far in it lies), the box, the stack (its top's height, where it springs up to it from and lands, where it sleeps), the drum's middle and its rim on the stack's side, the
  * wall (its line, its top, its runs), dry spots under the roof, the bins it sniffs at, the lids' spots, the steps' stretch, the slab's height; what's under the roof */
 export type HomeMap = {
   lane: number; round: number; sides: readonly [number, number]; front: number; slab: number; roof: Rect
-  den: { x: number; mouth: number; deep: number }; box: number
+  den: { x: number; mouth: number; deep: number }; box: number; drum: CatPoint
   pile: { x: readonly [number, number]; z: readonly [number, number]; top: number; off: number; on: number; nest: CatPoint }; rim: CatPoint
   wall: { z: number; top: number; x: readonly (readonly [number, number])[] }; under: readonly CatPoint[]; noses: readonly YardNose[]; lids: readonly number[]; lidZ: number; steps: readonly [number, number]
 }
@@ -97,7 +97,7 @@ export function homeMap(p: YardPlan, st: YardStreet, front: number): HomeMap {
   const cx = -(D[0] + D[2]) / 2, rimR = 0.157, nz = -(D[1] + D[3]) / 2 + 0.018
   return {
     lane: st.laneZ, round: st.round, sides: st.sideX, front, slab: SLAB_Y, roof: [-r[2], -r[3], -r[0], -r[1]],
-    den: { x: -(den[0] + den[2]) / 2, mouth, deep: mouth - 0.278 }, box: -(p.paper.x[0] + PAPER.box[0]),
+    den: { x: -(den[0] + den[2]) / 2, mouth, deep: mouth - 0.278 }, box: -(p.paper.x[0] + PAPER.box[0]), drum: { x: cx, z: nz - 0.018 },
     pile: { x, z, top: SLAB_Y + PAPER.pile.top, off: z[1] + SPRING, on: z[1] - LAND_IN, nest: { x: mid, z: z[1] - 0.17 } },
     rim: { x: cx - Math.sqrt(rimR * rimR - 0.018 * 0.018), z: nz },
     wall: { z: -(p.wall.z[0] + p.wall.z[1]) / 2, top: SLAB_Y + YARD_WALL.high, x: p.wall.runs.map(([a, b]) => [-b, -a] as const) },
@@ -233,6 +233,14 @@ export function homeWay(m: HomeMap, from: HomeAt, to: Errand): HomeWay {
   return { pts, hops, stop, jogs }
 }
 
+/** along the house's long sides at a trot: how far up from its walk to its gallop (catPlay's rompPace, as its runs have it), eased into over so much of the stretch and out of it again */
+export const JOG = { pace: 0.3, ramp: 0.3 } as const
+/** how much of it it's at, `s` along its way (0..1) */
+export function jogAt(jogs: readonly (readonly [number, number])[], s: number) {
+  for (const [a, b] of jogs) if (s > a && s < b) return ease(Math.min(s - a, b - s) / JOG.ramp)
+  return 0
+}
+
 /** which way along the back it lies or sits there: along the stack, along the wall as it came, along the bins (turned out to the lane a little) */
 export const homeYaw = (place: HomePlace, along: 1 | -1) => (place === 'pile' ? along * (Math.PI / 2 - 0.35) : place === 'under' ? shelterYaw(along) : place === 'rummage' ? Math.PI / 2 : null)
 /** someone come too close to it in the yard (`near`): where it's off to, away from them: into the carton if they're not between it and that, else round the corner on its
@@ -276,10 +284,10 @@ export function rumAt(t: number, out: RumAt = { stage: 'rise', k: 0, t: 0 }) {
 export const rumFrom = (stage: RumStage) => RUM_STAGES.slice(0, RUM_STAGES.indexOf(stage)).reduce((s, k) => s + RUM_S[k], 0)
 export const rumLen = RUM_STAGES.reduce((s, k) => s + RUM_S[k], 0)
 /** its measures there (the floor's units, worked out from its own skin as it's posed: its belly over the rim, clear of it all the way in and out): how far on to the drum it
- * steps as it gets up at it, how far back from there it's down after; its hips' height as it stands up at it, and in it (over the rim, and short of it); how much of the
+ * steps as it gets up at it, how far back from there it's down after (all four of its paws on the cardboard); its hips' height as it stands up at it, and in it (over the rim, and short of it); how much of the
  * leftover sardine there is none of as it's pulled out (its tail's left: guestbar/catFish's bites, from the head); how far up the lid is on its paw and on its back
  * (radians); how far round from the lane it eats */
-export const RUM = { step: 0.085, back: 0.15, hip: 0.056, over: 0.114, short: 0.038, fish: 0.5, lip: 0.36, lid: 0.8, turn: 0.35 } as const
+export const RUM = { step: 0.085, back: 0.22, hip: 0.056, over: 0.114, short: 0.038, fish: 0.5, lip: 0.36, lid: 0.8, turn: 0.35 } as const
 const ease = (u: number) => { const k = Math.min(1, Math.max(0, u)); return k * k * (3 - 2 * k) }
 /** how far in over the rim it is, each 0 stood at it .. 1 in to its waist: its hips up first (`y`), then on over it (`a`), its body tipped from up to down (`b`) */
 export function rumIn(stage: RumStage, k: number, out = { y: 0, a: 0, b: 0 }) {

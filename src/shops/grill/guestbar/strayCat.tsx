@@ -44,15 +44,17 @@
  * in along the earth, stalked, pounced on, batted on ahead, pounced on again till the wind takes it off (playAt; the leaf a few faces of its
  * own); a roll on its back in the dust (rollAt: the whole of it turned over about its length, its lowest point of all on the ground). Fed,
  * it rolls over for him once it's eaten, its belly up, and lies so till he's rubbed it (CAT_FEED.roll, belly, rubbed: staff/Boss).
- * (Item 1976, the owner's 「將垃圾桶往後院移動」: game/world/yardCats) The bins and the dumpster's lids are in the yard behind now, and some of the
- * visits are there (oftener with the view on it): the same cat, on the yard's own street, all it's drawn in turned half round for as long as
- * it's there (`goTo`: as a visit begins, none out). Not fed, stroked or in the box there, and off round a corner in the rain.
+ * (Item 2010, the owner's 「貓咪不會從側邊出現或消失，然後因為垃圾桶移到後方，所以有6成比例的活動地點都在後院，有時候會翻找廚餘桶，並窩在紙箱內or紙箱回收區。」:
+ * game/world/catHome) It lives here now: at home in the yard behind (the yard's own street, all it's drawn in turned half round for as long as it's there: `goTo`),
+ * one thing after another there (`nextThing`: asleep on the flat cardboard, in the box, in the food drum from the stack beside it, on the low wall, the dumpster's lids),
+ * and round the house's side to the front and back again on its own feet (`legOver`: its visit there as ever), never faded in or out: out of sight only shut in the
+ * big carton among the cardboard, its lid hung to behind it (`putAway`), where another of the four may come out in its place (`comeOut`).
  */
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { CAT_COATS, FIRST_CAT, HOP_LAND, OUT_PACE, SHAKE_S, SHELTER_NEAR, catGap, catWay, catWet, catYield, hopAt, hopGather, hopLeap, planCatVisit,
+import { CAT_COATS, HOP_LAND, OUT_PACE, SHAKE_S, SHELTER_NEAR, catWay, catWet, catYield, hopAt, hopGather, hopLeap, planCatVisit,
   planRainVisit, rainCover, RUN_NEAR, shelterMost, shelterNext, shelterYaw, stepTop, wayFromShelter, wayOff, type CatCoat, type CatHop, type CatPivot,
   type CatPoint, type CatStop, type CatStreet, type CatVisit, type ShelterStage, type Sheltered, BOARD_SHARE, wayToShelter } from '@/game/world/strayCats'
 import { EAVE_STEPS } from '@/game/guests/eaveWait'
@@ -79,12 +81,16 @@ import { PET_STAND, PET_WAIT_MOST, petLen, petSide } from '@/game/world/catPet'
 import { SHOP } from '@/game/world/shopState'
 import { getEdit } from '@/shops/grill/edit'
 import { chirpSound, growlSound, meowSound } from '@/shops/grill/sounds/catSound'
-import { FISH_HALF, FISH_K, FISH_URL, biteFish, makeCatFish } from './catFish'
+import { FISH_HALF, FISH_K, FISH_URL, biteFish, makeCatFish, setCatFish } from './catFish'
 import { MAX_BITES } from '@/shops/grill/roasting/pieceLook'
 import { PLATE_FOOT_W, PLATE_R_W, PLATE_URL, fishOnPlate, makeCatPlate, placeIn, placePlate } from './catPlate'
 import { PUDDLE_WADERS, TUFT_ROOTS, WATER_GROUND } from './ground'
 import { CAT_HALF, WATER_KEEP, begDry, dodgeWay, dryVisit, nearWater } from '@/game/world/catPuddles'
-import { planYardVisit, toYard, turnedWater, yardGap, type YardStreet } from '@/game/world/yardCats'
+import { turnedWater, type YardStreet } from '@/game/world/yardCats'
+import { DEN_REST, DEN_SWAP, HOME_NEAR, JOG, RIM_REACH, RUM, RUM_S, denFlap, dryPlace, errandTo, fleeTo, goesOut, homeOn, homeTop, homeWay, homeYaw, inTheYard, jogAt, nextHome,
+  rumAt, rumDeep, rumFrom, rumIn, rumLid, rumOff, tallyOn, tripSide, underRoof, type Errand, type HomeAt, type HomeMap, type HomePlace, type HomeTally, type RumAt,
+  type RumStage } from '@/game/world/catHome'
+import { isNight } from '@/game/world/clock'
 import { HOLD_LOW, LIFT_ROOM, SWING_Z, besideRay, dropAt, holdAt, nearestSeen, onRay, rejoin, roomAt, swingStep, type CatRay, type HeldPoint, type Swing,
   type Unseen } from '@/game/world/catLift'
 import { RAIN_NOW } from './shopFront'
@@ -92,8 +98,10 @@ import { catHurry, catStay } from '@/game/world/rainLook'
 import { THUNDER_JOLT } from '@/scene/effects/lightning'
 import { FRIGHT, frightAt, frightCalmIn, frightRuns, type Fright } from '@/game/world/catFright'
 import { DUMPSTER_LIDS } from './dumpster'
+import { FOOD_DRUM_LID } from './foodDrum'
+import { CAT_DEN } from './paperArea'
 // (item 1786: the cardboard box by the steps, a kitten's to play in now and then)
-import { BOX, BOX_CLEAR, BOX_DUCK, BOX_IN, BOX_S, BOX_SPOT, boxBeatAt, boxGoes, boxHop, boxHopAt, boxLeave, boxLie, boxLine, boxOk, boxRejoin, boxSheltered, boxToFront,
+import { BOX, BOX_CLEAR, BOX_DUCK, BOX_IN, BOX_S, BOX_SPOT, boxBeatAt, boxHop, boxHopAt, boxLeave, boxLie, boxLine, boxOk, boxRejoin, boxSheltered, boxToFront,
   boxStay, boxTurnOff, duckDown, duckStep, headingOf, inBox, KICK, patDown, patsBy, perchStep, planBoxBeats, rockTilt, ROLL_MOST, rollMay,
   type BoxBeat, type BoxBeatAt, type BoxHop, type BoxHopAt, type BoxNow, type BoxPerch, type BoxPlan, type BoxStage, type BoxWhen,
   type PerchStage as BoxPerchStage, type RollNow } from '@/game/world/catBox'
@@ -123,8 +131,8 @@ export const GALLOP = 2.0 * CAT_SCALE, GALLOP_STRIDE = 0.6 * CAT_SCALE, CREEP_ST
  * head out, its tail low), quicker than one trotting off from someone (its legs' round as long, more of them a second: 3.3 to its 2.8) */
 // (item 1821: by how hard it rains, game/world/rainLook's catHurry of it)
 export const RAIN_TROT = 1.0 * CAT_SCALE
-/** how far along its way it fades in from where it comes in, and out to where it goes */
-export const FADE_LEN = 0.35
+/** how far in from its way's ends at the front (round the corners there) nothing's begun: a run, the owner come out to stroke it */
+const END_KEEP = 0.35
 // (item 1744b: the front's straight, reused each frame)
 const PET_ENDS: [number, number] = [0, 0]
 /** the longest it waits for someone in its way before it turns back (s) */
@@ -132,19 +140,24 @@ const WAIT_MOST = 9
 /** what it's called, by its coat */
 export const COAT_NAME: Record<CatCoat, string> = { chatora: '茶虎', kijitora: '虎斑', mike: '三花', hachiware: '黑白賓士' }
 export const CAT_TIP_TITLE = '野貓'
-const catTipHint = (coat: CatCoat, beg = false) => (beg ? `附近的${COAT_NAME[coat]}貓，在門口討魚吃` : `附近的${COAT_NAME[coat]}貓，偶爾從店門口經過`)
-/** (item 1976) in the yard behind, by the bins */
-const catTipYard = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，偶爾到後院的垃圾桶邊轉轉`
+/** (item 2010) it lives behind the shop: at the front, passing or asking for a fish */
+const catTipHint = (coat: CatCoat, beg = false) => (beg ? `後院的${COAT_NAME[coat]}貓，在門口討魚吃` : `後院的${COAT_NAME[coat]}貓，繞到店門口走走`)
+/** about the yard; what it's at there: asleep on the flat cardboard, in the food drum, on the low wall, under the roof out of the rain */
+const catTipYard = (coat: CatCoat) => `住在後院的${COAT_NAME[coat]}貓，正在巡地盤`
+const catTipNap = (coat: CatCoat) => `後院的${COAT_NAME[coat]}貓，窩在紙箱堆上睡覺`
+const catTipRummage = (coat: CatCoat) => `後院的${COAT_NAME[coat]}貓，在翻廚餘桶找吃的`
+const catTipWall = (coat: CatCoat) => `後院的${COAT_NAME[coat]}貓，坐在矮牆上看巷子`
+const catTipRoof = (coat: CatCoat) => `後院的${COAT_NAME[coat]}貓，在遮雨棚下躲雨`
 /** what a visit's cat is called, about its way */
 const catTipOf = (v: CatVisit) => (v.yard ? catTipYard(v.coat) : catTipHint(v.coat, !!v.beg))
 /** (item 1281) under the eave, keeping out of the rain */
-const catTipDry = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，在屋簷下躲雨`
+const catTipDry = (coat: CatCoat) => `後院的${COAT_NAME[coat]}貓，在屋簷下躲雨`
 /** (item 1974) and one under the menu board */
-const catTipBoard = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，鑽到菜單看板下躲雨`
+const catTipBoard = (coat: CatCoat) => `後院的${COAT_NAME[coat]}貓，鑽到菜單看板下躲雨`
 /** (item 1367) up on the dumpster's lids */
-const catTipPerch = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，跳到子母垃圾桶的蓋子上歇著`
+const catTipPerch = (coat: CatCoat) => `後院的${COAT_NAME[coat]}貓，跳到子母垃圾桶的蓋子上歇著`
 /** (item 1786) at play in the cardboard box by the steps (a press on it there has it look out) */
-const catTipBox = (coat: CatCoat) => `附近的${COAT_NAME[coat]}貓，鑽進後院的紙箱裡玩｜點一下，牠會探出頭來看你`
+const catTipBox = (coat: CatCoat) => `後院的${COAT_NAME[coat]}貓，鑽進後院的紙箱裡玩｜點一下，牠會探出頭來看你`
 /** (item 1376, the owner's 「野貓可以手動拖曳，cursor會呈現手的符號」「就是另外設計過的那種」「可以把貓拎起來」) what its tag adds while it
  * can be taken up; the pointer's own pictures over it: the open hand, and closed on its scruff as it's held (the owner's hands, as over him:
  * ui/art/glyphs) */
@@ -843,6 +856,31 @@ export function boardLie(p: Pose, s: number, t: number, face: 1 | -1) {
   tailTo(p, BOX_POSE.wrap, -face)
   p.t3y += -face * 0.2 * Math.sin(t * 1.3)
 }
+/** (item 2010) on the flat cardboard to sleep, `s` s now: a sniff at it, trodden down with its forepaws by turns, down on it, its paws under it, its chin down on them, its tail
+ * round its flank (`side` 1 round to its left), breathing slowly */
+const NAP = { sniff: 1.1, tread: 4.2 } as const
+function napPose(p: Pose, s: number, t: number, side: 1 | -1) {
+  if (s < NAP.sniff) { sniff(p, t); return }
+  if (s < NAP.tread) {
+    const w = Math.sin(t * 7)
+    Object.assign(p, zero())
+    lieAt(p, LIE.crouch, LIE.stand, 0.55)
+    p.fl2 -= 0.7 * Math.max(0, w); p.fl1 += 0.3 * Math.max(0, w); p.fr2 -= 0.7 * Math.max(0, -w); p.fr1 += 0.3 * Math.max(0, -w)
+    p.hx = 0.35; p.nx = 0.2; p.t1x = 0.5
+    return
+  }
+  Object.assign(p, zero())
+  lieAt(p, LIE.loaf, LIE.crouch, 0)
+  p.hx = 0.42; p.nx = 0.8; p.hy = 0.18 * side
+  p.br = Math.sin(t * 1.5)
+  tailTo(p, BOX_POSE.wrap, side)
+  p.t3y += side * 0.08 * Math.sin(t * 0.7)
+}
+/** (item 2010) sat on the low wall along it, looking out over the lane and round: its tail along its top behind it, its tip stirring (sat's lies round it, over the wall's edge) */
+function wallSit(p: Pose, t: number) {
+  sit(p, 0.75 * Math.sin(t * 0.33) + 0.2 * Math.sin(t * 1.1), t)
+  p.t1x = 0.2; p.t1y = 0; p.t2x = 0.02; p.t2y = 0.12 * Math.sin(t * 0.8); p.t3x = 0.15; p.t3y = 0.4 * Math.sin(t * 1.3)
+}
 export function boardEars(t: number) {
   const u = t % 3.7, a = u < 0.16 ? Math.sin((u / 0.16) * Math.PI) : 0, b = u > 0.24 && u < 0.38 ? Math.sin(((u - 0.24) / 0.14) * Math.PI) : 0
   return 0.6 * Math.max(a, b)
@@ -869,6 +907,30 @@ function boxPerch(p: Pose, st: BoxPerchStage, pat: number, t: number, side: numb
   else { p.fr1 = Q.raised[0] + (Q.rim[0] - Q.raised[0]) * pat; p.fr2 = Q.raised[1] + (Q.rim[1] - Q.raised[1]) * pat }
   p.hx = mine ? Q.patHx : Q.hx; p.nx = Q.nx; p.hy = look ?? 0
   tailTo(p, BOX_POSE.sitTail, side); p.t3y += side * 0.3 * Math.sin(t * 6)
+}
+/** (item 2010, the owner's 「有時候會翻找廚餘桶」) at the food drum (catHome's beats, `k` through this one): reared up at it from the stack beside it, its forepaws onto its rim, a sniff
+ * round it, its right paw under the lid's lip; in over the rim to its waist (its hips put there as it's drawn), its head down in it, its forepaws digging by turns, its hind
+ * legs hung outside, kicking, its tail up, lashing (`in`: worked out from its skin, its belly clear of the rim); out, and down on the stack */
+const RUM_POSE = { bx: 0.75, hx: 0.5, nx: 0.2, fl1: -0.65, fl2: -0.2, fr1: -1.05, fr2: 0.1, bl1: -0.4, bl2: 0.2, bl3: 0.1, br1: -0.65, br2: 0.35, br3: -0.1, t1x: 1.1, t2x: 0.2, t3x: 0.3,
+  t1y: 0, t2y: 0, t3y: 0, hy: 0 } as const
+const RUM_NOW: RumAt = { stage: 'rise', k: 0, t: 0 }, RUM_IN = { y: 0, a: 0, b: 0 }
+function rummagePose(p: Pose, { stage, k }: RumAt, t: number) {
+  if (stage === 'down') { landPose(p, k, t); return }
+  if (stage === 'turn') { stand(p, 0, t); p.hx = 0.12; return }
+  if (stage === 'eat') { eat(p, t); return }
+  if (stage === 'lick') { groom(p, t); return }
+  boxPerch(p, stage === 'rise' && k < 0.5 ? 'rise' : stage === 'look' && k > 0.5 ? 'reach' : 'pat', 1, t, 1, stage === 'look' && k > 0.5 ? null : 0.3 * Math.sin(t * 2.6))
+  if (stage === 'look') { p.nx += 0.12 * Math.sin(t * 9); if (k > 0.5) p.hx = 0.85 }
+  const w = rumIn(stage, k, RUM_IN).b
+  if (w <= 0) return
+  const D = RUM_POSE
+  for (const q of Object.keys(D) as (keyof typeof D)[]) p[q] += (D[q] - p[q]) * w
+  const dig = Math.sin(t * 8.5), kick = Math.sin(t * 6.1)
+  p.fl1 += 0.38 * w * dig; p.fr1 -= 0.38 * w * dig; p.fl2 -= 0.3 * w * Math.max(0, -dig); p.fr2 -= 0.3 * w * Math.max(0, dig)
+  p.hx += 0.14 * w * Math.sin(t * 5.3); p.hy += 0.32 * w * Math.sin(t * 2.7)
+  p.bl1 += 0.32 * w * Math.max(0, kick); p.bl2 -= 0.25 * w * Math.max(0, kick); p.br1 += 0.32 * w * Math.max(0, -kick); p.br2 -= 0.25 * w * Math.max(0, -kick)
+  p.bz += 0.05 * w * dig
+  p.t1y += 0.35 * w * Math.sin(t * 3.4); p.t2y += 0.35 * w * Math.sin(t * 3.4 - 0.7); p.t3y += 0.5 * w * Math.sin(t * 3.4 - 1.4)
 }
 /** crouched in it nosing about its floor, its tail up out over the rim (lain, its tail's root is too low for more than its tip to show),
  * swung slowly and its tip flicking */
@@ -934,7 +996,9 @@ function boxStretch(p: Pose, k: number, t: number) {
  * own material (its coat's offset, its fade); (item 1222) what of it can touch the ground (its paws' soles, its rump, chest and hocks: each in
  * its part's frame; the lowest is grounded), the top of its head (in its head's frame) and of its back (its body's), where he strokes it */
 export type Figure = { face: FaceMoves | null; root: THREE.Group; bones: Record<BoneName, THREE.Object3D>; rest: Record<BoneName, THREE.Vector3>; mat: THREE.MeshToonMaterial
-  ink: THREE.Mesh | null; hit: THREE.Mesh; blob: THREE.Group; soles: { bone: BoneName; at: THREE.Vector3 }[]; crown: THREE.Vector3; back: THREE.Vector3
+  ink: THREE.Mesh | null; hit: THREE.Mesh; blob: THREE.Group; soles: { bone: BoneName; at: THREE.Vector3 }[]
+  /** (item 2010) its mouth (its head's own frame) */
+  mouth: THREE.Vector3; crown: THREE.Vector3; back: THREE.Vector3
   /** (item 1367) what of its body and head can come down to the ground turned over or pitched (each in its part's frame), and the middle of
    * its belly (its body's), where he rubs it */
   hull: { bone: BoneName; at: THREE.Vector3 }[]; belly: THREE.Vector3
@@ -1003,7 +1067,7 @@ function catHull() {
  * pivots; its paws' soles (the back and front of what's lowest of each paw, within a centimetre) and its LOWS (for each pitch, the vertex
  * of that part that's then lowest); its crown and back; its body's box (its tail left out) */
 type Shape = { face: FaceShape | null; geo: THREE.BufferGeometry; ink: THREE.BufferGeometry; coat: THREE.Texture | null; rest: Record<BoneName, THREE.Vector3>
-  soles: { bone: BoneName; at: THREE.Vector3 }[]; crown: THREE.Vector3; back: THREE.Vector3; box: THREE.Box3
+  soles: { bone: BoneName; at: THREE.Vector3 }[]; mouth: THREE.Vector3; crown: THREE.Vector3; back: THREE.Vector3; box: THREE.Box3
   hull: { bone: BoneName; at: THREE.Vector3 }[]; belly: THREE.Vector3; scruff: THREE.Vector3; pads: Pads; tail: TailHull }
 /**
  * (item 1720) its ears laid flat back and its blink (the model's own morph targets, kept by scripts/stray-cat.mjs), moved here on each cat's
@@ -1272,7 +1336,8 @@ function shapeOf(src: THREE.Group): Shape {
   })
   tail.by = Int16Array.from(by)
   const coat = (cat.material as THREE.MeshStandardMaterial).map
-  const shape = { face, geo, ink, coat, rest, soles, crown: at('CatCrown').sub(rest.Head), back: at('CatBack').sub(rest.Body), box, hull, belly, scruff,
+  // (item 2010: its mouth, where what it's carrying in it is (its head's own frame): the front of its muzzle, under its nose)
+  const shape = { face, geo, ink, coat, rest, soles, mouth: new THREE.Vector3(0, 0.262, 0.287).sub(rest.Head), crown: at('CatCrown').sub(rest.Head), back: at('CatBack').sub(rest.Body), box, hull, belly, scruff,
     pads, tail }
   SHAPES.set(src, shape)
   return shape
@@ -1339,7 +1404,7 @@ export function makeFigure(gltf: { scene: THREE.Group }): Figure {
   // (item 1367: turned to its heading first, then pitched (a leap), then over about its length (a roll))
   root.rotation.order = 'YXZ'
   root.visible = false
-  return { face, root, bones, rest, mat, ink, hit, blob, soles: shape.soles, crown: shape.crown, back: shape.back, hull: shape.hull, belly: shape.belly,
+  return { face, root, bones, rest, mat, ink, hit, blob, soles: shape.soles, mouth: shape.mouth, crown: shape.crown, back: shape.back, hull: shape.hull, belly: shape.belly,
     scruff: shape.scruff, body: mesh, pads: shape.pads, padsNow: new Float32Array(3 * shape.pads.n), tail: shape.tail }
 }
 /** (item 1222) its coat: its own part of the picture they share (scripts/stray-cat.mjs: four side by side, each COAT_PX of its COAT_CELL,
@@ -1369,8 +1434,8 @@ type Run = { v: CatVisit; pts: THREE.Vector2[]; cum: number[]; total: number; st
   shelter: { stage: ShelterStage; t: number; most: number; face: 1 | -1; yaw: number; board: boolean } | null
   /** (item 1281) hurrying through the rain at its trot, all the way (never slowing to a walk; startled, its dash first all the same); how
    * long since someone close last turned it in the rain (s); its walk's pace (OUT_PACE coming out from under the eave, back up to its own);
-   * whether its way's ends fade (made again from where it was, the end it starts at is where it is: shown; under the eave at its end, shown) */
-  hurry: boolean; bolt: number; pace: number; fadeIn: boolean; fadeOut: boolean
+   * whether its way's whole from the corner it came round (turned back along it; not one made again from where it was), and whether it ends round one (not under the eave) */
+  hurry: boolean; bolt: number; pace: number; whole: boolean; leaves: boolean
   /** (item 1367) the stretch of its way it runs (catRomp), and the round of steps it's walking with (up to its gallop and down), since when (s) */
   romp: [number, number] | null; gk: GaitKind; gkT: number
   /** (item 1367) up onto the dumpster's lids (at its stop there): how it's going */
@@ -1402,7 +1467,23 @@ type Run = { v: CatVisit; pts: THREE.Vector2[]; cum: number[]; total: number; st
   /** (item 1851) its pace as it's shown (eased up from a stop and down to one), its round of steps as it goes: how much ground it covers a round
    * and how far it turns in one, eased; this frame's way on along its way; stepping round where it stands (0..1); the hand on its belly as it lies on
    * its back for him; its eyes narrowed */
-  vel: number; gs: number; ga: number; went: number; spin: number; rub: Rubbed; squint: number }
+  vel: number; gs: number; ga: number; went: number; spin: number; rub: Rubbed; squint: number
+  /** (item 2010) how far round its head and its back are to where it's off to, from its heading (radians, + to its left): coming round to it */
+  lead: number
+  /** (item 2010) at home in the yard: what it's off to or at (null at the front), the stretches of its way there it trots along (the house's sides), which way along the back it
+   * lies or sits; how fast asleep it is (0..1: its eyes shut); at the food drum, the beat it last saw begun, how long till it scrabbles again (s), its hips' height as it stands up
+   * at it; what it's pulled out of it (how much of the fish there is none of; null, nothing); getting out of it before it's done; how long the rain's kept it where it is (s) */
+  home: Errand | null; jogs: [number, number][]; along: 1 | -1; sleep: number; rum: RumStage | null; dug: number; hip: number; food: number | null; quit: boolean; held: number }
+/** (item 2010) how it's lived so far: how long in the yard and away (catHome's tally), its own clock (s of the game's pace), the last thing it did, how long since each and since
+ * it was last round at the front (that clock's) */
+type HomeState = { tally: HomeTally; t: number; last: HomePlace | null; since: Partial<Record<HomePlace, number>>; trip: number }
+/** how long it stays on where it's dry while it goes on raining, at the most (s); how low it goes in at the big carton's mouth, from how far before it */
+const RAIN_SIT = 150
+export const DEN_DUCK = 0.2
+/** the food drum's rim over the flat cardboard's top beside it */
+const RIM_UP = 0.188
+/** scratch for whether it's in the view at all */
+const EYE = { f: new THREE.Frustum(), m: new THREE.Matrix4(), s: new THREE.Sphere(undefined, 1) }
 /**
  * (item 1786) off its way to play in the cardboard box by the steps (game/world/catBox, guestbar/catBox): what it's at and for how long (s);
  * how far along its way it turned off, and where it comes back onto it; its walk off its way and back (the floor's frame, and how far along
@@ -1427,9 +1508,11 @@ type BoxRun = { stage: BoxStage; t: number; s0: number; s1: number; walk: THREE.
  * point on it `p0` and its up `n`), the floor's frame from the world's (`inv`), its heading and its foot's height in the floor's, points */
 const BX = { m: new THREE.Matrix4(), mi: new THREE.Matrix4(), ms: new THREE.Matrix4(), inv: new THREE.Matrix4(), p0: new THREE.Vector3(), n: new THREE.Vector3(),
   v: new THREE.Vector3(), w: new THREE.Vector3(), s: new THREE.Vector3(), a: new THREE.Vector2(), b: new THREE.Vector2(), yaw: 0, baseY: 0 }
+/** (item 2010; development only) come round to the front to be fed the next time, whatever it'd have drawn */
+const HOME_DEV = { beg: false }
 /** (item 1786, in development: __cats.box) a visit to the box asked for: sent to it whatever the draw says, its play's beats if given, and
  * (`hold`) kept at play there whatever goes on round it (its poses measured one by one) */
-const BOX_DEV = { force: false, plan: null as BoxPlan | null, hold: false }
+const BOX_DEV = { plan: null as BoxPlan | null, hold: false }
 /** a walk's lengths to each of its points */
 const cumOf = (pts: THREE.Vector2[]) => { const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + pts[i].distanceTo(pts[i - 1])); return c }
 /** (item 1786) how long it looks out at a poke (s); whether its pose is eased quickly at a stage (springing, landing, patting, rolling) */
@@ -1946,14 +2029,14 @@ const PERCH_S = { eye: 0.6, gather: 0.55, land: 0.3, turn: 0.9, edge: 0.6, peer:
 const PERCH_NEAR = 0.5, LID_TRUST = 0.02, LID_OPEN = 0.02
 const onLids = (s: PerchStage) => s === 'land' || s === 'turn' || s === 'perch' || s === 'edge' || s === 'peer'
 
-/** (item 1208) one thing at a time on the street: a cat passing or come to be fed (`visit`), or two fighting (`fight`: guestbar/catFight); none
- * come by till `quiet` (the game's minutes: a while after a fight); (item 1976) `yard`: the one that's come by is in the yard behind */
-export const CATS_OUT = { visit: false, fight: false, quiet: 0, yard: false }
+/** (item 1208) one thing at a time on the street: the cat that lives here out (`visit`: not shut in its carton), or two fighting (`fight`: guestbar/catFight, once it's in: `wanted`);
+ * not out again till `quiet` (the game's minutes: a while after a fight); (item 1976) `yard`: up and about in the yard behind */
+export const CATS_OUT = { visit: false, fight: false, quiet: 0, yard: false, wanted: false }
 
-export const StrayCat = memo(function StrayCat({ street: front, yard, ground, stone, bed }: { street: CatStreet; yard?: YardStreet | null; ground: number; stone: CatStone;
-  bed?: CatBed }) {
-  // (item 1976) the street it's on this visit: the front's lines, or the yard's behind the shop (one object, written over: every part of it below goes by
-  // it), and the group it's drawn in, turned half round there
+export const StrayCat = memo(function StrayCat({ street: front, yard, home, ground, stone, bed }: { street: CatStreet; yard?: YardStreet | null; home?: HomeMap | null; ground: number;
+  stone: CatStone; bed?: CatBed }) {
+  // (item 1976) the street it's on: the front's lines, or the yard's behind the shop (one object, written over: every part of it below goes by it), and the group it's drawn
+  // in, turned half round there
   const inYard = useRef(false)
   const street = useMemo<CatStreet>(() => ({ ...(inYard.current && yard ? yard : front) }), [front, yard])
   const holder = useRef<THREE.Group>(null)
@@ -1982,7 +2065,7 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
   useMemo(() => fishOnPlate(fishGltf.scene, 0, new THREE.Vector3(), new THREE.Quaternion()), [fishGltf])
   // (made as the shop loads: its program then, not when the first one comes by)
   useEffect(() => { warmLater(fig.root) }, [fig])
-  useEffect(() => () => { fig.mat.dispose(); fig.mat.map?.dispose(); fig.hit.geometry.dispose(); dropFace(fig); CATS_OUT.visit = CATS_OUT.yard = false }, [fig])
+  useEffect(() => () => { fig.mat.dispose(); fig.mat.map?.dispose(); fig.hit.geometry.dispose(); dropFace(fig); CATS_OUT.visit = CATS_OUT.yard = false; CAT_DEN.push[0] = 0; FOOD_DRUM_LID.nose?.(null) }, [fig])
   // (item 1720: the last near clap of thunder it's heard (scene/effects/lightning's THUNDER_JOLT.n): none from before it came); its fright now)
   const joltSeen = useRef(THUNDER_JOLT.n)
   const fright = useRef<Fright>(frightAt(-1))
@@ -2015,12 +2098,18 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
   const hand = useRef<{ on: boolean; px: number; py: number; el: HTMLElement | null; off: (() => void) | null }>(
     { on: false, px: 0, py: 0, el: null, off: null })
   const lastDrop = useRef(-1e9)
-  const fadeNow = useRef(0)
+  // (item 2010: which of the four's living here just now; how it's lived so far (as if it had been at home and away in their shares: round to the front before long); its pose
+  // put on at once, not eased into (drawn again after a while out of the view); the drum's lid up on its nose)
+  const coat = useRef<CatCoat>(CAT_COATS[Math.floor(Math.random() * CAT_COATS.length)])
+  const hm = useRef<HomeState>({ tally: { yard: 360, away: 240 }, t: 0, last: null, since: {}, trip: -1e9 })
+  const snap = useRef(true)
+  const nosing = useRef(false)
+  const loaded = useRef(0)
   const get = useThree((s) => s.get)
-  /** (item 1376) whether it can be taken up just now: out on the street, shown (not fading in or out), on the ground or up on the lids (not in
-   * a leap), not with the owner out to it with its fish, nothing else in hand (the owner carried), not in the shop's editor */
-  const canLift = (r: Run | null) => !!r && !r.lift && !GRABBING.on && !getEdit().on && !HOVER.paused && !HOVER.carry && fadeNow.current >= 0.95
+  /** (item 1376) whether it can be taken up just now: on the ground or up on the lids (not in a leap, nor head down in the food drum), not with the owner out to it with its fish, nothing else in hand (the owner carried), not in the shop's editor */
+  const canLift = (r: Run | null) => !!r && !r.lift && !GRABBING.on && !getEdit().on && !HOVER.paused && !HOVER.carry
     && !(r.beg && CAT_FEED.coming) && !(r.perch && (r.perch.stage === 'up' || r.perch.stage === 'down')) && r.hop?.stage !== 'air' && !r.box
+    && !(r.stop?.kind === 'rummage' && r.doing === 'stop' && rumDeep(RUM_NOW.stage)) && r.stop?.kind !== 'den'
   /** (item 1376) whether the pointer's still over it (its unseen box round its body; the pointer where it last was on the canvas) */
   const underPointer = (cam: THREE.Camera, ndc: THREE.Vector2) => {
     const box = fig.hit.geometry.boundingBox
@@ -2139,6 +2228,8 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
    * the street's, catGround) */
   const catFloor = (x: number, z: number) => {
     const g = catGround(x, z)
+    // (item 2010: up on the flat cardboard, on the low wall)
+    if (inYard.current && home) return homeTop(home, x, z) ?? g
     return street.steps ? Math.max(g, stepTop(street.steps, x, z)) : g
   }
   /** (item 1367) by the dumpster (up onto its lids and down again): the lids' top (lidTop) over them, else the ground before them as
@@ -2148,13 +2239,13 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     return y > -Infinity ? y : catGround(x, z)
   }
   /** (item 1281) its way (made again): its points (the floor's frame) and the length to each, from its start (each stop at its length);
-   * whether its ends fade (one made again from where it is starts there, shown); (item 1615) the hops on it (each where it springs and lands
-   * along it), and where it turns on the spot on it */
-  const setWay = (r: Run, way: readonly CatPoint[], fadeIn: boolean, fadeOut: boolean, stops: number[] = [], hops: readonly CatHop[] = [],
-    pivots: readonly CatPivot[] = []) => {
+   * whether it's whole from the corner it came round, and whether it ends round one; (item 1615) the hops on it (each where it springs and lands
+   * along it), and where it turns on the spot on it; (item 2010) the stretches of it at a trot */
+  const setWay = (r: Run, way: readonly CatPoint[], whole: boolean, leaves: boolean, stops: number[] = [], hops: readonly CatHop[] = [],
+    pivots: readonly CatPivot[] = [], jogs: readonly (readonly [number, number])[] = []) => {
     // (item 1341: round the puddles on it where there's earth to walk on, its stops where they were on it: catPuddles' dodgeWay; item 1615:
     // its hops' ends too, and where it turns on the spot, each a point of it)
-    const ends = [...hops.flatMap((h) => [h.at, h.to]), ...pivots.flatMap((v) => [v.at, v.to])]
+    const ends = [...hops.flatMap((h) => [h.at, h.to]), ...pivots.flatMap((v) => [v.at, v.to]), ...jogs.flat()]
     const { pts, stopAt } = dodgeWay(way, [...stops, ...ends], waterNow(), street.walkable ?? WATER_GROUND.walkable ?? undefined)
     r.pts = pts.map((p) => new THREE.Vector2(p.x, p.z))
     r.cum = [0]
@@ -2165,7 +2256,8 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     const k = stops.length + 2 * hops.length
     r.pivots = pivots.map((v, i) => ({ ...v, at: stopAt[k + 2 * i], to: stopAt[k + 2 * i + 1] }))
     r.hopNext = 0; r.hop = null
-    r.fadeIn = fadeIn; r.fadeOut = fadeOut
+    r.jogs = jogs.map((_, i) => [stopAt[k + 2 * pivots.length + 2 * i], stopAt[k + 2 * pivots.length + 2 * i + 1]])
+    r.whole = whole; r.leaves = leaves
     r.perch = null; r.play = null; r.romp = null
     // (item 1786: nor off it to the box)
     if (r.box) CAT_BOX.cat = CAT_BOX.inside = false
@@ -2193,20 +2285,122 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     cam.getWorldPosition(tmp.ear).applyMatrix4(tmp.inv)
     return Math.min(1, Math.max(0, (street.front - tmp.ear.z) / WALL_FADE))
   }
-  /** (item 1976) whether the view's on the yard, from behind the house (the floor's frame) */
-  const seenYard = () => {
-    const at = holder.current?.parent
-    return !!at && !!yard && at.worldToLocal(get().camera.getWorldPosition(tmp.v)).z < -(yard.front ?? 0)
+  // ---- (item 2010) at home in the yard, round to the front, and home again
+
+  /** what it's at at home, as a visit of its (its one stop, if it has one): nowhere it comes in from or goes out by */
+  const homeVisit = (coat: CatCoat, stops: CatStop[] = []): CatVisit => ({ coat, from: 0, to: 1, stops, turn: null, beg: false, yard: true })
+  /** a cat with nothing under way yet: come out of the big carton, or there as the shop's loaded */
+  const fresh = (coat: CatCoat): Run => ({ v: homeVisit(coat), pts: [], cum: [], total: 0, stopAt: [], next: 0, s: 0, dir: 1, doing: 'walk', stop: null, t: 0, waited: 0, trotT: 0, yaw: 0, ph: 0,
+    lookAt: null, beg: null, off: 0, shelter: null, hurry: false, bolt: 9, pace: 1, whole: false, leaves: false, romp: null, gk: false, gkT: 9, perch: null, play: null, turnZ: 0, pitch: 0,
+    rollSide: 1, lift: null, hops: [], hopNext: 0, hop: null, pivots: [], pet: null, fright: null, box: null, boxAt: null, vel: 0, gs: STRIDE, ga: 0, went: 0, spin: 0, rub: { k: 0, t: 0 },
+    squint: 0, lead: 0, home: null, jogs: [], along: 1, sleep: 0, rum: null, dug: 0, hip: RUM.hip, food: null, quit: false, held: 0 })
+  /** where it is at home, and what it's on there */
+  const hereNow = (r: Run): HomeAt => { const p = whereNow(r); return { ...p, on: homeOn(home!, p.x, p.z), face: r.along } }
+  /** whether anyone's within `d` of a point (the floor's frame) */
+  const crowded = (x: number, z: number, d: number) => people.current.some((q) => Math.hypot(q.x - x, q.z - z) < d)
+  /** whether the cardboard's corner stands where the yard's plan has it (moved in the shop's editor: it keeps off it) */
+  const denThere = () => {
+    const par = fig.root.parent
+    if (!par || !home || !CAT_DEN.mouth) return false
+    par.updateWorldMatrix(true, false)
+    const at = par.worldToLocal(CAT_DEN.mouth(tmp.w))
+    return Math.hypot(at.x - home.den.x, at.z - home.den.mouth) < 0.04
   }
-  /** a visit begun: which cat, its way (in development, any of its plan given) */
-  const begin = (over?: Partial<CatVisit>) => {
+  /** and the food drum, its lid down on it and free */
+  const drumThere = () => {
+    const par = fig.root.parent
+    if (!par || !home || !FOOD_DRUM_LID.nose || !FOOD_DRUM_LID.mid || FOOD_DRUM_LID.up() > LID_OPEN || !FOOD_DRUM_LID.mid(tmp.w)) return false
+    const at = par.worldToLocal(tmp.w)
+    return Math.hypot(at.x - home.drum.x, at.z - home.drum.z) < 0.05
+  }
+  /** whether it can be off to a place now: there, no one right by it, its box not just played in, no fish of its own on the ground at the front (it's the one in its mouth too) */
+  const placeOk = (r: Run, p: HomePlace) => {
+    const m = home!
+    switch (p) {
+      case 'den': return denThere() && !crowded(m.den.x, m.den.mouth, 0.6)
+      case 'pile': return denThere() && !crowded(m.pile.nest.x, m.pile.nest.z, 0.6)
+      case 'rummage': return denThere() && drumThere() && !crowded(m.rim.x, m.rim.z, 1.3) && !CAT_FEED.down && !CAT_FEED.coming
+      case 'box': return boxFrame() && boxOk(boxWhen(r, crowded(m.box, m.lane, BOX_CLEAR)))
+      default: return true
+    }
+  }
+  /**
+   * off to a place (catHome's errandTo, homeWay), from where it is (`from`, given): at its walk, at its dash (`dash`), at its trot in the rain; `side`, which side of the house it's round by to the
+   * front; `at`, a spot along the lane to look about from (how long there), or to eat what it's got in its mouth
+   */
+  const offTo = (r: Run, place: HomePlace, o: { from?: HomeAt; dash?: boolean; side?: 0 | 1; at?: { x?: number; secs: number } } = {}) => {
+    const m = home!, wetNow = wet.current.on, from = o.from ?? hereNow(r)
+    let e = errandTo(Math.random, m, place, o.side ?? tripSide(Math.random))
+    if (o.at) e = { ...e, kind: 'look', secs: o.at.secs, ...(o.at.x === undefined ? {} : { x: o.at.x, z: m.lane }) }
+    const w = homeWay(m, from, e)
+    // (no room for its run up to where it'd stop with a leaf: its fur instead)
+    if (e.kind === 'play' && w.stop < PLAY_RUN + 0.25) e = { ...e, kind: 'groom', secs: 7 }
+    r.v = homeVisit(r.v.coat, place === 'front' || place === 'box' ? [] : [{ kind: e.kind, x: e.x, secs: e.secs }])
+    setWay(r, w.pts, false, false, r.v.stops.length ? [w.stop] : [], w.hops, [], w.jogs)
+    r.home = e; r.stop = null; r.shelter = null; r.quit = false; r.held = 0; r.pace = 1; r.hurry = wetNow
+    if (!o.at) r.lookAt = null
+    r.doing = wetNow || o.dash ? 'trot' : 'walk'; r.trotT = o.dash ? 2.0 : 0
+    // (item 1786: its way goes on by the box: off it to it from there)
+    if (place === 'box') r.boxAt = boxPlanned(r)
+    // (item 1367: now and then a stretch at a run, clear of what it's off to and of its hops)
+    if (r.doing === 'walk' && r.food === null && r.boxAt === null) {
+      r.romp = catRomp(Math.random, r.total, [...r.stopAt.map((s) => stopSpan(e.kind, s)), ...r.hops.map((h): [number, number] => [h.at - 0.2, h.to + 0.2])], END_KEEP)
+    }
+    hint.current = catTipYard(r.v.coat)
+  }
+  /** on to the next thing, done with the last (catHome's goesOut, nextHome): round to the front once the yard's had its share, if there's nothing against it out there (the plate still down, a
+   * truck, two to fight: into the carton for that); what it has in its mouth eaten first, a little way off */
+  const nextThing = (r: Run, o: { from?: HomeAt; dash?: boolean } = {}) => {
+    const h = hm.current, was = r.home?.place, raining = wet.current.on
+    if (was) { h.last = was; h.since[was] = h.t }
+    if (r.food !== null) {
+      if (raining) offTo(r, 'under', { ...o, at: { secs: RUM_S.eat } })
+      else offTo(r, 'slab', { ...o, at: { x: slabSpot(hereNow(r).x), secs: RUM_S.eat } })
+      return
+    }
+    const out = !CATS_OUT.wanted && !CAT_FEED.down && !VAN_NOW.on && !r.fright && goesOut(h.tally, { wet: raining, free: CAT_FEED.free, since: h.t - h.trip })
+    offTo(r, out ? 'front' : nextHome(Math.random, { day: !isNight(getClock().minute), wet: raining, last: h.last, since: (p) => h.t - (h.since[p] ?? -1e9),
+      ok: (p) => placeOk(r, p), den: CATS_OUT.wanted }), o)
+  }
+  /** a spot along the lane a little way off `x`, on the slab clear of the corners: on the side there's the more room */
+  const slabSpot = (x: number, by = 0.9) => {
+    const m = home!, lo = m.sides[0] + m.round + 0.3, hi = m.sides[1] - m.round - 0.3
+    return Math.min(hi, Math.max(lo, hi - x > x - lo ? x + by : x - by))
+  }
+  /** round the corner from the one street to the other, the floor's frame turned half round with the group it's drawn in: the same spot in the world, facing the same way in it */
+  const turnOver = (r: Run, back: boolean) => {
+    goTo(back)
+    r.yaw = wrapPi(r.yaw + Math.PI)
+    for (const q of people.current) { q.x = -q.x; q.z = -q.z }
+    if (fig.root.parent) tmp.inv.copy(fig.root.parent.matrixWorld).invert()
+  }
+  /** its way's end come to, or what it was at there over: shut in the carton (false: put away); round the corner to the front, what it does there; round it again, home; else its next thing */
+  const legOver = (r: Run) => {
+    if (r.home?.place === 'den') { hm.current.last = 'den'; hm.current.since.den = hm.current.t; putAway(); return false }
+    if (r.home && r.home.place !== 'front') { nextThing(r); return true }
+    const p = whereNow(r), at = { x: -p.x, z: -p.z }
+    if (r.home) {
+      const from: 0 | 1 = r.home.side === 1 ? 0 : 1
+      turnOver(r, false)
+      visit(r, from, { at })
+      return true
+    }
+    if (r.beg) begOver(r)
+    if (r.pet || CAT_PET.coming) { r.pet = null; CAT_PET.gone = true }
+    CAT_PET.ok = CAT_PET.guestOk = false
+    CAT_FEED.sat = 0
+    turnOver(r, true)
+    hm.current.trip = hm.current.t
+    nextThing(r, { from: { ...at, on: 'ground' } })
+    return true
+  }
+  /** round at the front (`from` the side it's come round by, `at` where it is): what it does there on its way along it, as ever, till it's round a corner of it again (in development, any of its
+   * plan given) */
+  const visit = (r: Run, from: 0 | 1, { at, over }: { at?: CatPoint; over?: Partial<CatVisit> } = {}) => {
     const raining = wet.current.on && !over?.beg
-    // (item 1976: now and then to the yard behind, where the bins are; none in the rain: nowhere to keep dry there)
-    goTo(over ? !!over.yard : !raining && toYard(Math.random(), seenYard()))
-    const back = inYard.current
-    // (item 1204: come to be fed only while he's free to come out to it, half of those (in development, asked for: `come({ beg: true })`,
-    // from a side if asked); (item 1281) none in the rain
-    const beg = over?.beg ?? (!raining && !back && begs(CAT_FEED.free, Math.random()))
+    // (item 1204: come to be fed only while he's free to come out to it, half of those (in development, asked for: `come({ beg: true })`); (item 1281) none in the rain
+    const beg = over?.beg ?? (!raining && (HOME_DEV.beg || begs(CAT_FEED.free, Math.random())))
+    HOME_DEV.beg = false
     // (item 1292, the owner's 「花草穿過盤子?」: sat to be fed where the plate's to go down on clear ground, its rim clear of the tufts' blades
     // out there (catFeed's begSpot: moved along from its usual spot, the plate nearer it or further, as little as will do))
     const clear = beg ? plateClear() : undefined
@@ -2214,51 +2408,183 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     // own (catPuddles' begDry): come by as one not fed, till it's dried (in development, asked for: fed as asked))
     const water = waterNow(), wayX = (street.door[0] + street.door[1]) / 2
     const plan1 = () => {
-      if (back) return planYardVisit(Math.random, yard!)
       const p = planCatVisit(Math.random, street, beg, clear)
       return !p.beg || over?.beg || begDry(water, street.laneZ, p.stops[0].x, wayX) ? p : planCatVisit(Math.random, street, false)
     }
     let plan = plan1()
     // (item 1281: one coming by in the rain: no stops on the way, in at its trot straight to the eave)
     const board = raining && toBoard()
-    let wetWay = raining && !back ? planRainVisit(Math.random, street, board) : null
-    for (let i = 0; i < 40 && over?.from !== undefined && (wetWay ? wetWay.v.from : plan.from) !== over.from; i++) {
+    let wetWay = raining ? planRainVisit(Math.random, street, board) : null
+    for (let i = 0; i < 60 && (wetWay ? wetWay.v.from : plan.from) !== from; i++) {
       if (wetWay) wetWay = planRainVisit(Math.random, street, board)
       else plan = plan1()
     }
     // (item 1341: its stops on dry ground, moved along to the nearest or left out: catPuddles' dryVisit)
-    const v0 = { ...(wetWay ? wetWay.v : plan), ...over }
+    const v0: CatVisit = { ...(wetWay ? wetWay.v : plan), ...over, from, coat: r.v.coat, yard: false }
     const v = wetWay ? v0 : dryVisit(v0, street, water)
     const way = wetWay ? { pts: wetWay.pts, stopAt: [], hops: wetWay.hops, pivots: wetWay.pivots } : { ...catWay(v, street), hops: [], pivots: [] }
-    coatOn(fig, v.coat)
-    hint.current = catTipOf(v)
-    pointed.current = false
-    CATS_OUT.visit = true
-    CATS_OUT.yard = back
+    // (from where it is, right by where the front's way begins round its corner)
+    const lead = at ? Math.hypot(way.pts[0].x - at.x, way.pts[0].z - at.z) : 0
+    const pts = at && lead > 1e-3 ? [at, ...way.pts] : way.pts, on = pts === way.pts ? 0 : lead
+    r.v = v; r.home = null; r.stop = null; r.lookAt = null; r.quit = false; r.pace = 1; r.trotT = 0
+    setWay(r, pts, true, !wetWay?.under, way.stopAt.map((s) => s + on), way.hops.map((h) => ({ ...h, at: h.at + on, to: h.to + on })), way.pivots.map((q) => ({ ...q, at: q.at + on, to: q.to + on })))
+    r.doing = wetWay ? 'trot' : 'walk'; r.hurry = !!wetWay
+    r.shelter = wetWay?.under ? shelterOf(wetWay) : null
+    // (item 1367: now and then a stretch of its way at a run, clear of its stops (catPlay's catRomp); none hurrying through the rain)
+    if (!wetWay) r.romp = catRomp(Math.random, r.total, r.stopAt.map((s, i) => stopSpan(r.v.stops[i]?.kind, s)), END_KEEP)
     // (item 1354: this visit's number, for the owner's word seeing it sat by the door)
     CAT_FEED.visits += 1
-    const r: Run = { v, pts: [], cum: [], total: 0, stopAt: [], next: 0, s: 0, dir: 1, doing: wetWay ? 'trot' : 'walk', stop: null, t: 0, waited: 0, trotT: 0,
-      yaw: 0, ph: 0, lookAt: null, beg: null, off: 0, shelter: wetWay?.under ? shelterOf(wetWay) : null, hurry: !!wetWay, bolt: 9, pace: 1, fadeIn: true,
-      fadeOut: true, romp: null, gk: false, gkT: 9, perch: null, play: null, turnZ: 0, pitch: 0, rollSide: 1, lift: null, hops: [], hopNext: 0, hop: null,
-      pivots: [], pet: null, fright: null, box: null, boxAt: null, vel: 0, gs: STRIDE, ga: 0, went: 0, spin: 0, rub: { k: 0, t: 0 }, squint: 0 }
-    setWay(r, way.pts, true, !wetWay?.under, way.stopAt, way.hops, way.pivots)
-    // (item 1786: now and then off its way to play in the cardboard box, where its way goes by it: boxPlanned; item 2011: in the yard now)
-    if (!wetWay && back) r.boxAt = boxPlanned(r)
-    // (item 1367: now and then a stretch of its way at a run, clear of its stops (catPlay's catRomp); none hurrying through the rain)
-    // (item 1786: and clear of where it's off to the box)
-    if (!wetWay) r.romp = catRomp(Math.random, r.total, [...r.stopAt.map((at, i) => stopSpan(r.v.stops[i]?.kind, at)), ...boxSpan(r)], FADE_LEN)
-    r.yaw = Math.atan2(r.pts[1].x - r.pts[0].x, r.pts[1].y - r.pts[0].y)
+    hint.current = catTipOf(v)
+  }
+  /** out of the big carton, its lid pushed out before it: the one that went in, or another of the four in its place */
+  const comeOut = () => {
+    goTo(true)
+    const r = fresh(coat.current)
+    coatOn(fig, r.v.coat)
+    pointed.current = false
     run.current = r
     Object.assign(pose.current, zero())
+    snap.current = true
+    nextThing(r, { from: { x: home!.den.x, z: home!.den.deep, on: 'den' } })
+  }
+  /** as the shop's loaded: there already, asleep on the flat cardboard (none there to lie on: at its fur on the slab) */
+  const settle = () => {
+    goTo(true)
+    const m = home!, r = fresh(coat.current), bed = denThere()
+    const e = bed ? { ...errandTo(Math.random, m, 'pile'), secs: 26 + 16 * Math.random() } : { ...errandTo(Math.random, m, 'slab'), x: (m.sides[0] + m.steps[0]) / 2, kind: 'groom' as const, secs: 14 }
+    coatOn(fig, r.v.coat)
+    run.current = r
+    r.v = homeVisit(r.v.coat, [{ kind: e.kind, x: e.x, secs: e.secs }])
+    r.yaw = Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2
+    setWay(r, [{ x: e.x - 0.02, z: e.z }, { x: e.x, z: e.z }], false, false, [0.02])
+    r.home = e; r.s = r.stopAt[0]; r.doing = 'stop'; r.stop = r.v.stops[0]
+    arrive(r)
+    r.t = bed ? 12 : 1
+    if (bed) r.yaw = homeYaw('pile', r.along)!
+    r.sleep = bed ? 1 : 0
+    snap.current = true
+  }
+  /** in the big carton, its lid hung to behind it: out of sight, for a while; another of the four as like as not the next one out of it */
+  const putAway = () => {
+    const ck = getClock(), at = CAT_COATS.indexOf(coat.current)
+    run.current = null
+    nextAt.current = ck.day * 1440 + ck.minute + DEN_REST[0] + Math.random() * (DEN_REST[1] - DEN_REST[0])
+    if (Math.random() < DEN_SWAP) coat.current = CAT_COATS[(at + 1 + Math.floor(Math.random() * (CAT_COATS.length - 1))) % CAT_COATS.length]
+    CATS_OUT.visit = CATS_OUT.yard = false
+    CAT_DEN.push[0] = 0
+    DUMPSTER_LIDS.perch = -1
+    CAT_BOX.cat = CAT_BOX.inside = false
+    letLid()
+    leaf.visible = false
+    if (fish && !CAT_FEED.down) fish.visible = false
+    fig.root.visible = false
+    fig.hit.raycast = () => {}
+    // (item 1376: not under the pointer any more)
+    pointed.current = false
+    if (tagUp.current) { tagUp.current = false; setTip(null) }
+    if (shownGrab.current) grab(false)
+  }
+  /** come to where it's off to at home: which way along the back it lies or sits there (as it came; down off the lane, either), what it's called at it; the wet shaken off first, in out of the
+   * rain to lie or sit it out */
+  const arrive = (r: Run) => {
+    const e = r.home!, c = r.v.coat, sx = Math.sin(r.yaw), lies = e.kind === 'nap' || e.kind === 'watch'
+    r.along = Math.abs(sx) > 0.35 ? (sx > 0 ? 1 : -1) : Math.random() < 0.5 ? 1 : -1
+    r.rum = null; r.held = 0; r.quit = false
+    if (e.kind === 'rummage') rumAt(0, RUM_NOW)
+    if (wet.current.on && lies) r.t = -SHAKE_S
+    hint.current = e.place === 'pile' ? catTipNap(c) : e.place === 'rummage' ? catTipRummage(c) : e.place === 'wall' ? catTipWall(c)
+      : wet.current.on && underRoof(home!, e.x, e.z) ? catTipRoof(c) : catTipYard(c)
+  }
+  /** caught in the rain at home: under the roof (or in its box, its carton) at its trot; there already, it stays; on its way round the side to the front, on along it (the eave there's as near) */
+  const coverHome = (r: Run) => {
+    const e = r.home!, going = r.doing !== 'stop'
+    r.hurry = true
+    if (dryPlace(e.place) || (going && e.place === 'front' && whereNow(r).z < home!.lane - home!.round - 0.3)) { if (going) { r.doing = 'trot'; r.trotT = 0 } return }
+    if (r.home) { hm.current.last = e.place; hm.current.since[e.place] = hm.current.t }
+    offTo(r, nextHome(Math.random, { day: true, wet: true, last: e.place, since: () => 1e9, ok: (p) => placeOk(r, p), den: CATS_OUT.wanted }))
+  }
+  /** someone come too near it at home: out of the food drum first (`rumLeave`), then off at its dash: into the carton, or a good way along the lane from them, turned to look at them, or round
+   * the house's side */
+  const fleeHome = (r: Run, near: CatPoint) => {
+    const m = home!, e = r.home!
+    if (e.place === 'den') { if (r.doing !== 'stop') { r.doing = 'trot'; r.trotT = 2.0; r.bolt = 0 } return }
+    if (r.doing === 'stop' && r.stop?.kind === 'rummage' && rumLeave(r)) return
+    const at = hereNow(r), to = fleeTo(m, at, near, placeOk(r, 'den')), x = at.x + (near.x > at.x ? -1.8 : 1.8)
+    r.bolt = 0
+    hm.current.last = e.place; hm.current.since[e.place] = hm.current.t
+    if (to === 'den' && Math.random() < 0.6) offTo(r, 'den', { dash: true })
+    else if (x > m.sides[0] + m.round + 0.25 && x < m.sides[1] - m.round - 0.25) { offTo(r, 'slab', { dash: true, at: { x, secs: r.food === null ? 3 + 3 * Math.random() : RUM_S.eat } }); r.lookAt = new THREE.Vector2(near.x, near.z) }
+    else if (to !== 'den' && r.food === null && !CAT_FEED.down && !VAN_NOW.on) offTo(r, 'front', { dash: true, side: to })
+    else offTo(r, denThere() ? 'den' : 'slab', { dash: true })
+  }
+  /** (item 1720) a near clap of thunder at home: lain or sat in the dry, it stays there, pressed low; out of the food drum, off anything else, into the carton at its dash */
+  const frightHome = (r: Run) => {
+    const e = r.home!
+    if (r.doing === 'stop' && ((r.stop?.kind === 'nap' || r.stop?.kind === 'watch' || r.stop?.kind === 'den') && dryPlace(e.place))) return
+    if (r.doing === 'stop' && r.stop?.kind === 'rummage' && rumLeave(r)) return
+    r.bolt = 0
+    if (e.place === 'den' || !placeOk(r, 'den')) { if (r.doing === 'stop') nextThing(r, { dash: true }); else { r.doing = 'trot'; r.trotT = 2.0 } }
+    else offTo(r, 'den', { dash: true })
+  }
+  /** the food drum's lid let go of, if it's up on it: it falls shut */
+  const letLid = () => { if (nosing.current) { nosing.current = false; FOOD_DRUM_LID.nose?.(null) } }
+  /** out of the food drum before it's done (someone near, a fright, its lid opened over it), out over the rim and down: true if it's to get out first, false if it's off it already */
+  const rumLeave = (r: Run) => {
+    const { stage, k } = RUM_NOW
+    if (stage === 'rise' || stage === 'turn' || stage === 'eat' || stage === 'lick') return false
+    if (r.quit) return true
+    r.quit = true
+    if (stage === 'look') r.t = rumFrom('down')
+    else if (stage === 'in' || stage === 'dig') r.t = rumFrom('out') + (stage === 'in' ? (1 - k) * RUM_S.out : 0)
+    return true
+  }
+  /** at the food drum, beat by beat (catHome's rumAt): the lid up on its paw and then its back, its scrabbling, what it pulls out (what's left of a grilled fish), eaten; got out before it was done,
+   * off it goes once it's down */
+  const rummageOn = (r: Run, dt: number, wall: number) => {
+    let a = rumAt(r.t, RUM_NOW)
+    const up = rumLid(a.stage, a.k, a.t)
+    if (up === null) letLid()
+    else if (FOOD_DRUM_LID.nose?.(up)) nosing.current = true
+    else if (nosing.current || a.stage !== 'look') { nosing.current = false; if (rumLeave(r)) a = rumAt(r.t, RUM_NOW) }
+    if (a.stage !== r.rum) {
+      // (long enough at it to have found something)
+      if (a.stage === 'out' && r.dug > 3 && !CAT_FEED.down && !CAT_FEED.coming) { setCatFish(fishGltf.scene, 'Saury', 1); r.food = RUM.fish }
+      if (a.stage === 'lick') r.food = null
+      if (a.stage === 'dig') r.dug = 0
+      r.rum = a.stage
+    }
+    if (a.stage === 'dig') {
+      if (Math.floor((r.dug + dt) / 0.55) > Math.floor(r.dug / 0.55)) boxScratch(fig.bones.Head.getWorldPosition(BX.s), wall)
+      r.dug += dt
+    } else if (a.stage === 'eat' && r.food !== null) r.food = RUM.fish + (1 - RUM.fish) * a.k
+    if (r.quit && a.stage === 'turn') {
+      const p = whereNow(r)
+      r.bolt = 9
+      if (!crowded(p.x, p.z, HOME_NEAR.rummage!)) nextThing(r, { dash: true })
+    }
+  }
+  /** at its stop at home (false: put away): kept where it's dry while it goes on raining; two to fight, up from its sleep or its seat for that; over, on to the next thing */
+  const homeStop = (r: Run, dt: number, wall: number) => {
+    const e = r.home!, s = r.stop!, lies = s.kind === 'nap' || s.kind === 'watch'
+    if (s.kind === 'rummage') { rummageOn(r, dt, wall); if (r.home !== e || r.doing !== 'stop') return true }
+    if (lies && wet.current.on && dryPlace(e.place) && r.held < RAIN_SIT && r.t > s.secs - STRETCH_S - 0.5) { s.secs += dt; r.held += dt }
+    if (lies && CATS_OUT.wanted) s.secs = Math.min(s.secs, Math.max(r.t, 0) + STRETCH_S)
+    if (s.kind === 'look' && r.food !== null) r.food = RUM.fish + (1 - RUM.fish) * Math.min(1, r.t / s.secs)
+    if (r.t < s.secs) return true
+    r.food = null
+    return legOver(r)
   }
   /** (item 1281) where it is now (the floor's frame): along its way, and off it as far as it's stepped up to the fish */
   const whereNow = (r: Run): CatPoint => {
     pointAt(r, Math.min(r.total, Math.max(0, r.s)), tmp.a, tmp.d)
-    return { x: tmp.a.x + (r.doing === 'stop' && r.beg ? r.beg.k * r.beg.step : r.off), z: tmp.a.y }
+    // (item 2010: and up to the food drum's rim, and back from it)
+    const up = r.doing === 'stop' && r.stop?.kind === 'rummage' ? rumOff(RUM_NOW.stage, RUM_NOW.k) : 0
+    return { x: tmp.a.x + up + (r.doing === 'stop' && r.beg ? r.beg.k * r.beg.step : r.off), z: tmp.a.y }
   }
   /** (item 1281) caught out in the rain: off at its trot to the nearest cover (strayCats' rainCover: under the eave, or round a corner and
    * away); being fed, called off (it's still calling: he's not out yet) */
   const takeCover = (r: Run) => {
+    if (r.home) { coverHome(r); return }
     const at = whereNow(r)
     if (r.beg) begOver(r)
     const c = rainCover(street, at, r.yaw, toBoard())
@@ -2397,16 +2723,12 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     return { beg: !!r.v.beg, wet: wet.current.on, sheltered: boxSheltered(BX.a.x, BX.a.y, CAT_BOX.eave), shutting: SHOP.closing || SHOP.leaving,
       plate: CAT_FEED.down, petting: CAT_PET.coming, since: ck.day * 1440 + ck.minute - CAT_BOX.last, near }
   }
-  /** as a visit begins: whether it'll go to the box on its way (catBox's boxGoes), and where it turns off its way to it (null: it won't) */
+  /** off to the box (item 2010: its next thing at home): where it turns off its way to it (null: it's not to be gone to) */
   const boxPlanned = (r: Run) => {
-    const forced = BOX_DEV.force
-    BOX_DEV.force = false
-    if (!boxFrame() || !boxGoes(boxWhen(r, false), forced ? 0 : Math.random())) return null
+    if (!boxFrame() || !boxOk(boxWhen(r, false))) return null
     boxToFloor(BOX_SPOT.sniff.x, BOX_SPOT.sniff.z, BX.a)
-    return boxTurnOff(r.pts.map((q) => ({ x: q.x, z: q.y })), { x: BX.a.x, z: BX.a.y }, boxLine(BX.yaw, street.laneZ, street.sideX), r.stopAt, FADE_LEN)
+    return boxTurnOff(r.pts.map((q) => ({ x: q.x, z: q.y })), { x: BX.a.x, z: BX.a.y }, boxLine(BX.yaw, street.laneZ, street.sideX), r.stopAt, 0)
   }
-  /** the stretch of its way its runs keep clear of for the box: from short of where it turns off to past where it comes back */
-  const boxSpan = (r: Run): [number, number][] => (r.boxAt === null ? [] : [[r.boxAt - 0.4, r.boxAt + 1.0]])
   /** come to where it turns off its way: off to the box, if all's as it should be still (no one at it, no rain on it, ...) */
   const boxStart = (r: Run, s: number) => {
     if (!boxFrame()) return false
@@ -2479,7 +2801,7 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     if (v && !(CAT_FEED.free && !CAT_FEED.down && !CAT_FEED.call)) { bx.beg = null; boxBack(r, bx, bx.quit); return }
     r.box = null; r.stop = null
     CAT_BOX.cat = CAT_BOX.inside = false
-    hint.current = catTipHint(r.v.coat)
+    hint.current = catTipOf(r.v)
     if (v) {
       const way = catWay(v, street)
       setWay(r, way.pts, true, true, way.stopAt)
@@ -2538,6 +2860,8 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
         bx.hop = boxHop(BOX_SPOT.from, BOX_SPOT.land, catFloor(bx.x, bx.z) - BX.baseY, BOX.T)
         r.yaw = headingOf(BOX_SPOT.from, BOX_SPOT.land) + BX.yaw
         go('leap')
+        // (item 2010: from the first frame of it where it springs from: it was up level with the shop's floor for one)
+        bx.y = boxUnder(bx.x, bx.z)
       }
     } else if (st === 'leap' || st === 'leapOut') {
       const h = bx.hop!, a = boxHopAt(h, bx.t, HOP_AT)
@@ -2687,8 +3011,9 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
         K.rockX -= 0.6 * KICK.land.rock * dz; K.rockZ += 0.6 * KICK.land.rock * dx; K.flaps += 0.6 * KICK.land.flaps
         boxThump(heard(), 0.45, wall)
         CAT_BOX.inside = false
-        hint.current = catTipHint(r.v.coat)
+        hint.current = catTipOf(r.v)
         go('leapOut')
+        bx.y = boxUnder(bx.x, bx.z)
         return
       }
     }
@@ -2721,42 +3046,46 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
   // (item 1257: in development a hot update makes it again (its useMemo run again) while its visit goes on (a ref, kept, and what it's
   // called by): its new picture the whole of it, all four coats' pieces at once, till its coat's put on again, here)
   useEffect(() => { if (run.current) coatOn(fig, run.current.v.coat) }, [fig])
-  const end = (now: number, minute: number) => {
-    if (run.current?.beg) begOver(run.current)
-    // (item 1680: none out to be stroked; one he was coming to gone)
-    if (run.current?.pet || CAT_PET.coming) CAT_PET.gone = true
-    CAT_PET.ok = CAT_PET.guestOk = false
-    run.current = null
-    CATS_OUT.visit = CATS_OUT.yard = false
-    CAT_FEED.sat = 0
-    // (item 1367: off the lids, and its leaf gone with it)
-    DUMPSTER_LIDS.perch = -1
-    // (item 1786: and out of the box)
-    CAT_BOX.cat = CAT_BOX.inside = false
-    leaf.visible = false
-    fig.root.visible = false
-    fig.hit.raycast = () => {}
-    nextAt.current = now + (yard ? yardGap(catGap(minute, Math.random)) : catGap(minute, Math.random))
-    // (item 1376: not under the pointer any more)
-    pointed.current = false
-    if (shownGrab.current) grab(false)
-  }
   // (item 1709: the cat for the puddles out front: it keeps its paws out of them (game/world/catPuddles), but one it's put through splashes)
   useEffect(() => { PUDDLE_WADERS.more.add(fig.root); return () => { PUDDLE_WADERS.more.delete(fig.root) } }, [fig])
   // (in development: one called now, and how it's going, for the probes)
   useEffect(() => {
     if (!import.meta.env.DEV) return
     const w = window as unknown as { __cats?: unknown }
-    w.__cats = { come: (over?: Partial<CatVisit>) => begin(over), get run() { return run.current }, get nextAt() { return nextAt.current }, root: fig.root,
+    /** (item 2010) let go of what it's at, wherever it is */
+    const free = () => {
+      if (!run.current) { if (!home) return null; comeOut() }
+      const r = run.current!
+      if (r.beg) begOver(r)
+      r.pet = null; r.hop = null; r.food = null; r.stop = null; r.doing = 'walk'
+      letLid()
+      return r
+    }
+    /** put at home, off to `place` from where it is there (at the front, from before its carton) or from `from` */
+    const homeTo = (place: HomePlace, o?: { from?: HomeAt; side?: 0 | 1 }) => {
+      const r = free()
+      if (!r) return null
+      const from = o?.from ?? (inYard.current ? undefined : { x: home!.den.x, z: home!.den.mouth + 0.3, on: 'ground' as const })
+      if (!inYard.current) turnOver(r, true)
+      offTo(r, place, { from, side: o?.side })
+      return r
+    }
+    w.__cats = { come: (over?: Partial<CatVisit>) => {
+      if (over?.yard) return homeTo('slab')
+      const r = free()
+      if (!r) return null
+      if (inYard.current) turnOver(r, false)
+      visit(r, over?.from ?? 0, { over })
+      return r
+    }, home: homeTo, get tally() { return hm.current }, get map() { return home }, rum: RUM_NOW, den: CAT_DEN, dev: HOME_DEV, away: () => putAway(),
+      get run() { return run.current }, get nextAt() { return nextAt.current }, set nextAt(v) { nextAt.current = v }, root: fig.root,
       street, stone, fish, plate, bones: fig.bones, get wet() { return wet.current }, get people() { return people.current }, tufts: TUFT_ROOTS,
       ground: WATER_GROUND, get lid() { return street.lid }, get inYard() { return inYard.current }, leaf, lids: DUMPSTER_LIDS, under: (x: number, z: number) => binsUnder(x, z), lie: LIE,
       body: fig.body, crown: fig.crown, groundAt: (x: number, z: number) => catGround(x, z), floorAt: (x: number, z: number) => catFloor(x, z),
       // (item 1786: one called now to play in the box (its beats as given, `from` the side it comes by), how it's going there, its pose's numbers)
-      box: (o?: { plan?: BoxPlan; from?: 0 | 1; hold?: boolean }) => {
-        BOX_DEV.force = true; BOX_DEV.plan = o?.plan ?? null; BOX_DEV.hold = !!o?.hold; CAT_BOX.last = -1e9
-        const from = o?.from ?? 1
-        begin({ from, to: from === 0 ? 1 : 0, stops: [], turn: null, beg: false, yard: true })
-        return run.current?.boxAt ?? null
+      box: (o?: { plan?: BoxPlan; hold?: boolean }) => {
+        BOX_DEV.plan = o?.plan ?? null; BOX_DEV.hold = !!o?.hold; CAT_BOX.last = -1e9
+        return homeTo('box')?.boxAt ?? null
       }, get boxRun() { return run.current?.box ?? null }, boxPose: BOX_POSE, boxDev: BOX_DEV, feed: CAT_FEED, boxFrame: () => (boxFrame() ? BX : null) }
     return () => { delete w.__cats }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2828,7 +3157,8 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
   const standable = (x: number, z: number) => {
     // (item 1976: in the yard, its own ground (its puddles in the floor's frame, the yard's turned half round); at the front, not round behind the
     // house, among the bins)
-    if (street.walkable) return street.walkable(x, z) && !nearWater(WATER_GROUND.water, -x, -z, CAT_HALF + WATER_KEEP)
+    // (item 2010: and up on the flat cardboard and the low wall)
+    if (street.walkable) return (street.walkable(x, z) || (!!home && homeTop(home, x, z) !== null)) && !nearWater(WATER_GROUND.water, -x, -z, CAT_HALF + WATER_KEEP)
     if (yard?.front !== undefined && z < -yard.front) return false
     const w = WATER_GROUND.walkable
     if (w) return w(x, z) && !nearWater(WATER_GROUND.water, x, z, CAT_HALF + WATER_KEEP)
@@ -2882,12 +3212,19 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     r.lift = null
     r.yaw = l.yaw; r.pitch = 0; r.turnZ = 0; r.stop = null; r.perch = null; r.play = null; r.off = 0; r.t = 0; r.bolt = 9; r.lookAt = null
     lastDrop.current = performance.now()
+    // (item 2010: put down at home, on to the next thing from there; had enough of it, into its carton)
+    if (inYard.current) {
+      const from: HomeAt = { ...at, on: homeOn(home!, at.x, at.z), face: Math.sin(r.yaw) >= 0 ? 1 : -1 }
+      if (l.tired && placeOk(r, 'den')) offTo(r, 'den', { from, dash: true })
+      else nextThing(r, { from, dash: l.tired })
+      return
+    }
     if (wet.current.on) {
       const c = rainCover(street, at, r.yaw, toBoard())
       setWay(r, c.pts, false, !c.under, [], c.hops, c.pivots)
       r.hurry = true; r.doing = 'trot'; r.trotT = 0; r.pace = 1
       r.shelter = c.under ? shelterOf(c) : null
-    } else if (l.tired || l.back || !r.fadeOut || r.hops.length) {
+    } else if (l.tired || l.back || !r.leaves || r.hops.length) {
       // (item 1615: taken up on its way out from the dry spot on the steps: off out of the street the way it was going, not back onto that)
       const side: 0 | 1 = l.tired ? (Math.abs(at.x - street.sideX[0]) <= Math.abs(at.x - street.sideX[1]) ? 0 : 1) : l.back ? r.v.from : r.v.to
       const w = wayOff(street, at, side, r.yaw)
@@ -2896,7 +3233,7 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     } else {
       const w = rejoin(r.pts.map((q) => ({ x: q.x, z: q.y })), l.s, r.stopAt, l.next, at, standable)
       r.v = { ...r.v, stops: r.v.stops.slice(w.first) }
-      setWay(r, w.pts, false, r.fadeOut, w.stopAt)
+      setWay(r, w.pts, false, r.leaves, w.stopAt)
       r.hurry = false; r.shelter = null; r.doing = 'walk'; r.pace = OUT_PACE
     }
     hint.current = catTipOf({ ...r.v, beg: false })
@@ -3027,7 +3364,7 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
         posed(fig, sp)
       } else posed(fig, cur)
       root.quaternion.setFromAxisAngle(AX_Y, yaw)
-      root.position.set(d.x, catGround(d.x, d.z), d.z)
+      root.position.set(d.x, catFloor(d.x, d.z), d.z)
     }
     // (its shadow flat on the ground under it (under its scruff, as it hangs), smaller the higher it is; shown whole; no leaf)
     const cx = inHand && l.stage !== 'down' ? l.at.x : root.position.x, cz = inHand && l.stage !== 'down' ? l.at.z : root.position.z
@@ -3037,13 +3374,27 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     bl.quaternion.copy(L_Q)
     bl.position.set((cx - root.position.x) / CAT_SCALE, (gy - root.position.y) / CAT_SCALE, (cz - root.position.z) / CAT_SCALE).applyQuaternion(L_Q)
     bl.scale.setScalar(1 / (1 + 5 * Math.max(0, lowW - gy)))
-    fig.mat.opacity = 1
-    const bm = fig.body.material as THREE.Material
-    if (bm !== fig.mat) bm.opacity = 1
-    fadeNow.current = 1
-    if (fig.ink) { fig.ink.userData.fade = 1; fig.ink.visible = true }
     leaf.visible = false
     CAT_FEED.sat = 0
+  }
+  /** where the people about are (every few frames): their boxes' middles, in the floor's frame as it's drawn in; a truck coming in as many people stood along it (item 1977) */
+  const lookRound = (r: Run | null, dt0: number) => {
+    looked.current -= dt0
+    if (looked.current > 0) return
+    looked.current = 0.12
+    tmp.inv.copy(fig.root.parent!.matrixWorld).invert()
+    people.current.length = 0
+    // (item 1204: not the owner out to feed it: it waits for him, and he comes right up to it)
+    // (item 1680: nor the owner come out to stroke it)
+    const him = r?.beg && CAT_FEED.coming ? tmp.boss.copy(CAT_FEED.boss).applyMatrix4(tmp.inv) : r?.pet ? tmp.boss.copy(CAT_PET.boss).applyMatrix4(tmp.inv) : null
+    for (const b of FIGURE_BOXES) {
+      if (!b.userData.on) continue
+      b.getWorldPosition(tmp.v).applyMatrix4(tmp.inv)
+      if (him && Math.hypot(tmp.v.x - him.x, tmp.v.z - him.z) < 0.35) continue
+      people.current.push({ x: tmp.v.x, z: tmp.v.z })
+    }
+    const k = inYard.current ? -1 : 1
+    alongVan((x, z) => people.current.push({ x: k * x, z: k * z }))
   }
   useFrame((three, dt0) => {
     const dt = tick(Math.min(dt0, 0.1))
@@ -3062,7 +3413,8 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
         tmp.fp.applyQuaternion(CAT_FEED.plateQ).add(CAT_FEED.plateAt)
         placeIn(fish, fish.parent!, tmp.fp, tmp.fq.premultiply(CAT_FEED.plateQ), FISH_K, FISH_K, FISH_K)
       }
-      fish.visible = show
+      // (item 2010: what it has in its mouth, out of the food drum: put there as it's posed)
+      if (show || !run.current || run.current.food === null) fish.visible = show
     }
     // (item 1281: raining, for a cat: on once it's as hard as the customers have their umbrellas up, off only once it's eased well off; how
     // long it hasn't been)
@@ -3086,19 +3438,34 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
       }
     }
     if (took.current && !run.current) { took.current = false; hand.current.off?.() }
-    if (nextAt.current === null) nextAt.current = now + FIRST_CAT[0] + Math.random() * (FIRST_CAT[1] - FIRST_CAT[0])
+    const root = fig.root, h = hm.current
+    if (!root.parent || !yard || !home) return
+    h.t += dt
     if (!run.current) {
       CAT_PET.ok = CAT_PET.guestOk = false
       if (CAT_PET.coming) CAT_PET.gone = true
-      // (item 1208: none while two are fighting out there, nor for a while after; item 1225: none while the plate's left out there for him
-      // to fetch)
-      // (item 1977: nor while a delivery's truck is standing in its way along the road)
-      if (now < nextAt.current || CATS_OUT.fight || now < CATS_OUT.quiet || CAT_FEED.down || VAN_NOW.on) return
-      begin()
+      // (item 2010: shut in its carton, at home; as the shop's loaded, there already once the cardboard's in (or it isn't coming))
+      if (nextAt.current === null) {
+        loaded.current += dt0
+        if (!CAT_DEN.mouth && loaded.current < 6) return
+        nextAt.current = now
+        settle()
+      } else {
+        if (!CATS_OUT.fight) tallyOn(h.tally, true, dt)
+        // (the clock set back: not in there a day)
+        if (nextAt.current > now + 60) nextAt.current = now + DEN_REST[1]
+        // (item 1208: not while two are fighting out there or to come out of there for it, nor for a while after)
+        if (now < nextAt.current || CATS_OUT.fight || CATS_OUT.wanted || now < CATS_OUT.quiet) return
+        lookRound(null, dt0)
+        if (crowded(home.den.x, home.den.mouth, 0.7)) return
+        comeOut()
+      }
     }
     const r = run.current!
-    const root = fig.root
-    if (!root.parent) return
+    // (item 2010: how much of its time it's in the yard: catHome's tally; asleep there, no odds to the rat)
+    tallyOn(h.tally, inYard.current && inTheYard(yard, root.position.z), dt)
+    CATS_OUT.visit = true
+    CATS_OUT.yard = inYard.current && !(r.stop?.kind === 'nap' && r.sleep > 0.5)
     r.t += dt
     r.bolt += dt
     r.gkT += dt
@@ -3113,7 +3480,7 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     if (r.fright && ft > FRIGHT.calm + 2) r.fright = null
     const fr = frightAt(ft, fright.current)
     // (item 1974: lain under the menu board, its ears flicked at the drops)
-    faceOn(fig, r.doing === 'shelter' && r.shelter?.board && r.shelter.stage === 'sit' ? Math.max(fr.ears, boardEars(r.t)) : fr.ears, Math.max(fr.blink, r.squint))
+    faceOn(fig, r.doing === 'shelter' && r.shelter?.board && r.shelter.stage === 'sit' ? Math.max(fr.ears, boardEars(r.t)) : fr.ears, Math.max(fr.blink, r.squint, r.sleep))
     r.went = 0
     // (item 1376: taken up in the player's hand: that, and nothing else, till it's down and on its way again (let go before the frame came,
     // not taken up))
@@ -3124,24 +3491,8 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
       if (r.pet) { r.pet = null; CAT_PET.gone = true }
       liftOn(r, r.lift, Math.min(dt0, 0.05), dt, three.camera, three.gl.domElement); return
     }
-    // (where the people out front are (every few frames): their boxes' middles in the floor's frame)
-    looked.current -= dt0
-    if (looked.current <= 0) {
-      looked.current = 0.12
-      tmp.inv.copy(root.parent.matrixWorld).invert()
-      people.current.length = 0
-      // (item 1204: not the owner out to feed it: it waits for him, and he comes right up to it)
-      // (item 1680: nor the owner come out to stroke it)
-      const him = r.beg && CAT_FEED.coming ? tmp.boss.copy(CAT_FEED.boss).applyMatrix4(tmp.inv) : r.pet ? tmp.boss.copy(CAT_PET.boss).applyMatrix4(tmp.inv) : null
-      for (const b of FIGURE_BOXES) {
-        if (!b.userData.on) continue
-        b.getWorldPosition(tmp.v).applyMatrix4(tmp.inv)
-        if (him && Math.hypot(tmp.v.x - him.x, tmp.v.z - him.z) < 0.35) continue
-        people.current.push({ x: tmp.v.x, z: tmp.v.z })
-      }
-      // (item 1977: and a truck coming in: as many people stood along it)
-      alongVan((x, z) => people.current.push({ x, z }))
-    }
+    // (where the people about are)
+    lookRound(r, dt0)
     // (item 1367: up on the dumpster's lids, or in the air to or from them: through that first, minding no one and nothing else (off the lids
     // at once: perchOn); item 1615: so too a hop up or down the steps, gathered to it and landed)
     // (item 1786: so too off its way at the box, through all of it (boxOn: called off on its way there; in it, down out of sight))
@@ -3156,10 +3507,14 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     // (off once he's done, if it's still frightened)
     if (r.fright && !r.fright.ran && frightRuns(ft)) {
       if (aloft) { if (r.perch) r.perch.shoo = true }
+      // (item 2010: at home: into its carton, or pressed low where it lies in the dry)
+      else if (r.home) { r.fright.ran = true; frightHome(r) }
       else if (r.shelter || r.hurry) { r.fright.ran = true; if (r.doing === 'trot') r.trotT = 2.0 }
       else if (!r.pet && !(r.beg && r.beg.stage !== 'call')) { r.fright.ran = true; takeCover(r); r.trotT = 2.0; r.bolt = 0; r.perch = null; r.play = null }
     }
     pointAt(r, r.s, tmp.a, tmp.d)
+    // (item 2010: in at the big carton's mouth, or out of it: low under its lid)
+    const ducks = !!r.home && Math.abs(tmp.a.x - home.den.x) < 0.1 && tmp.a.y < home.den.mouth + DEN_DUCK
     const heading = { x: tmp.d.x * r.dir, z: tmp.d.y * r.dir }
     // (item 1680: the owner come out to stroke it, this visit: it stops where it is, turned to where he'll crouch, and waits for him, minding no
     // one else; he's done, or not there in PET_WAIT_MOST (called back in), on its way again)
@@ -3180,15 +3535,17 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     // (item 1281: sat out of the rain under the eave, it lets them come nearer before it runs out into it; item 1615: and up on the way in's
     // step, on its way to its spot there or out from it, the customers going in and out down the middle of it)
     const upOn = !!street.steps && stepTop(street.steps, tmp.a.x, tmp.a.y) > -Infinity
-    const yieldTo0 = aloft ? 'go' : catYield({ x: tmp.a.x, z: tmp.a.y }, heading, people.current, r.doing === 'shelter' || upOn ? SHELTER_NEAR : undefined)
+    const yieldTo0 = aloft ? 'go' : catYield({ x: tmp.a.x, z: tmp.a.y }, heading, people.current,
+      r.home && r.doing === 'stop' ? HOME_NEAR[r.home.place] : r.doing === 'shelter' || upOn ? SHELTER_NEAR : undefined)
     // (item 1204: up to him and at the fish, it minds no one else)
     const yieldTo = (r.beg && r.beg.stage !== 'call') || r.pet ? 'go' : yieldTo0
     // (someone close: off with a dash, on its way, or back the way it came if they're ahead of it (or level with it, crossing the strip);
     // trotting, someone close again turns it again (a second at least between))
     // (item 1281: in the rain, under the eave, or on a way made again from where it was (no way back off the street from there): off the
     // other way from them, round that corner)
-    if (yieldTo === 'run' && (r.hurry || r.shelter || !r.fadeIn)) {
-      if (r.bolt > 1.0) boltFrom(r, people.current.reduce((b, p) => (Math.hypot(p.x - tmp.a.x, p.z - tmp.a.y) < Math.hypot(b.x - tmp.a.x, b.z - tmp.a.y) ? p : b)))
+    if (yieldTo === 'run' && (r.hurry || r.shelter || !r.whole)) {
+      // (item 2010: at home, off from them there)
+      if (r.bolt > 1.0) (r.home ? fleeHome : boltFrom)(r, people.current.reduce((b, p) => (Math.hypot(p.x - tmp.a.x, p.z - tmp.a.y) < Math.hypot(b.x - tmp.a.x, b.z - tmp.a.y) ? p : b)))
     } else if (yieldTo === 'run' && (r.doing !== 'trot' || r.trotT < 1.0)) {
       const near = people.current.reduce((b, p) => (Math.hypot(p.x - tmp.a.x, p.z - tmp.a.y) < Math.hypot(b.x - tmp.a.x, b.z - tmp.a.y) ? p : b))
       if ((near.x - tmp.a.x) * heading.x + (near.z - tmp.a.y) * heading.z > -0.05) r.dir = r.dir === 1 ? -1 : 1
@@ -3208,7 +3565,9 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
         const p = people.current.find((q) => Math.hypot(q.x - tmp.a.x, q.z - tmp.a.y) < 1.2)
         r.lookAt = p ? new THREE.Vector2(p.x, p.z) : null
         // (waited long enough: back the way it came; (item 1281) on a way made again from where it was, out by the other side)
-        if (r.waited > WAIT_MOST && !r.fadeIn) {
+        // (item 2010: at home, something else instead)
+        if (r.waited > WAIT_MOST && r.home) nextThing(r)
+        else if (r.waited > WAIT_MOST && !r.whole) {
           const w = wayOff(street, whereNow(r), heading.x > 0 ? 0 : 1, r.yaw)
           setWay(r, w.pts, false, true, [], w.hops, w.pivots); r.doing = 'walk'
         }
@@ -3301,7 +3660,9 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     } else if (r.doing === 'stop') {
       // (item 1367: playing with a leaf: on along its way as its play has it)
       if (r.play) { const go = playAt(r.t).go; r.s = r.play.s0 + go; r.ph = (r.ph + (go - r.play.went) / CREEP_STRIDE) % 1; r.play.went = go }
-      if (r.t >= (r.stop?.secs ?? 0)) { r.doing = 'walk'; r.stop = null; r.next++; r.play = null }
+      // (item 2010: at home: what it does there, and on to the next thing)
+      if (r.home) { if (!homeStop(r, dt, wallTo(three.camera))) return }
+      else if (r.t >= (r.stop?.secs ?? 0)) { r.doing = 'walk'; r.stop = null; r.next++; r.play = null }
     } else if (r.doing === 'shelter' && r.shelter) {
       // (item 1281: under the eave: turned to sit along the steps (stepping round), the wet shaken off, sat watching it come down; a while
       // after it's stopped, up and a look round, and out slowly on the way it's facing; had enough of it and it's still coming down, on through
@@ -3350,17 +3711,18 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
       const dash = TROT + (DASH - TROT) * Math.min(1, Math.max(0, (r.trotT - (2.0 - DASH_S)) / 0.25))
       // (item 1367: now and then a stretch at a run, going on along its way with no one about: up from its walk through a trot to its gallop
       // and back down (catPlay's rompPace))
-      const rush = !trot && r.dir === 1 && !r.hurry && yieldTo === 'go' ? rompPace(r.romp, r.s) : 0
+      // (item 2010: and at a jog along the house's long sides)
+      const rush = !trot && r.dir === 1 && !r.hurry && yieldTo === 'go' ? Math.max(rompPace(r.romp, r.s), JOG.pace * jogAt(r.jogs, r.s)) : 0
       const mn = MANNER[r.v.coat], gait0 = WALK * mn.pace * r.pace
-      const v0 = trot ? (r.hurry ? Math.max(RAIN_TROT * catHurry(RAIN_NOW.k), dash) : dash) : gait0 + (GALLOP - gait0) * rush
-      const gk: GaitKind = trot ? true : rush > 0.45 ? 'gallop' : rush > 0.15
+      const v0 = ducks ? WALK * (trot ? 1.3 : 0.75) : trot ? (r.hurry ? Math.max(RAIN_TROT * catHurry(RAIN_NOW.k), dash) : dash) : gait0 + (GALLOP - gait0) * rush
+      const gk: GaitKind = ducks ? 'creep' : trot ? true : rush > 0.45 ? 'gallop' : rush > 0.15
       if (gk !== r.gk) { r.gk = gk; r.gkT = 0 }
       if (!trot && r.pace < 1) r.pace = Math.min(1, r.pace + dt * 0.15)
       // (item 1851: into its pace and out of it, not at it at once: slowed as it comes to where it'll stop, held back while it's still to turn the
       // way it's going (stepping round to it, not off sideways))
-      const stopNear = !trot && r.dir === 1 && r.next < r.stopAt.length ? r.stopAt[r.next] - (r.v.stops[r.next]?.kind === 'play' ? PLAY_RUN : 0) - r.s : Infinity
+      const stopNear = (!trot || r.home) && r.dir === 1 && r.next < r.stopAt.length ? r.stopAt[r.next] - (r.v.stops[r.next]?.kind === 'play' ? PLAY_RUN : 0) - r.s : Infinity
       const facing = trot ? 1 : Math.max(0.06, Math.cos(Math.min(Math.PI / 2, 1.15 * Math.abs(wrapPi(Math.atan2(tmp.d.x * r.dir, tmp.d.y * r.dir) - r.yaw)))))
-      const vTo = Math.min(v0 * facing, stopNear < Infinity ? 0.05 + Math.sqrt(0.5 * Math.max(0, stopNear)) : Infinity)
+      const vTo = Math.min(v0 * facing, stopNear < Infinity ? 0.05 + Math.sqrt((trot ? 2 : 0.5) * Math.max(0, stopNear)) : Infinity)
       r.vel += (vTo - r.vel) * (1 - Math.exp(-dt * (trot ? 14 : rush > 0 ? 9 : 5)))
       const v = r.vel
       let s = r.s + v * dt * r.dir
@@ -3372,9 +3734,10 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
       }
       // (item 1367: a play's run up to its stop begun short of it)
       const lead = r.v.stops[r.next]?.kind === 'play' ? PLAY_RUN : 0
-      if (r.doing === 'walk' && r.dir === 1 && r.next < r.stopAt.length && s >= r.stopAt[r.next] - lead) {
+      if ((r.doing === 'walk' || r.home) && r.dir === 1 && r.next < r.stopAt.length && s >= r.stopAt[r.next] - lead) {
         s = r.stopAt[r.next] - lead
         r.doing = 'stop'; r.stop = r.v.stops[r.next]; r.t = 0
+        if (r.home) arrive(r)
         if (r.stop?.kind === 'beg') begStart(r, r.stop.x, r.stop.gap)
         // (item 1367: up onto the dumpster's lids; a leaf to play with; a roll in the dust, this way or that)
         if (r.stop?.kind === 'perch') perchStart(r)
@@ -3384,7 +3747,7 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
       // (item 1786: come to where it turns off its way to the box by the steps: off to it, if all's still as it should be; gone on past it
       // (trotting, turned back) or not to go after all, on its way)
       if (r.boxAt !== null && r.dir === 1 && s >= r.boxAt) {
-        if (r.doing === 'walk' && !r.hurry && boxStart(r, r.boxAt)) s = r.boxAt
+        if (((r.doing === 'walk' && !r.hurry) || r.home) && boxStart(r, r.boxAt)) s = r.boxAt
         r.boxAt = null
       }
       // (item 1281: there, under the eave: stopped, to turn round and sit it out)
@@ -3395,9 +3758,10 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
       }
       r.s = s
       r.went = v * dt
-      r.ph = (r.ph + (v * dt) / (gk === 'gallop' ? GALLOP_STRIDE : gk ? TROT_STRIDE : STRIDE * mn.stride)) % 1
+      r.ph = (r.ph + (v * dt) / (gk === 'gallop' ? GALLOP_STRIDE : gk === 'creep' ? CREEP_STRIDE : gk ? TROT_STRIDE : STRIDE * mn.stride)) % 1
     }
-    if (r.doing !== 'shelter' && ((r.dir === 1 && r.s >= r.total) || (r.dir === -1 && r.s <= 0))) { end(now, ck.minute); return }
+    // (item 2010: its way's end: round the corner to the front, or home from it; its next thing at home)
+    if (r.doing !== 'shelter' && r.doing !== 'stop' && ((r.dir === 1 && r.s >= r.total) || (r.dir === -1 && r.s <= 0)) && !legOver(r)) return
     pointAt(r, Math.min(r.total, Math.max(0, r.s)), tmp.a, tmp.d)
     // (item 1354: sat by the door looking in (not one come to be fed: he goes out to that one): which visit, how far from the door's middle,
     // for the owner at his place to say something seeing it)
@@ -3412,7 +3776,7 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
       const stopOk = r.doing !== 'stop' || r.stop?.kind === 'sit' || r.stop?.kind === 'sniff' || r.stop?.kind === 'groom'
       const along = !r.v.yard && Math.abs(tmp.a.y - street.laneZ) < 0.02 && tmp.a.x >= street.sideX[0] + street.round && tmp.a.x <= street.sideX[1] - street.round
       let ok = along && stopOk && r.doing !== 'trot' && r.doing !== 'shelter' && !r.beg && !r.perch && !r.play && !r.shelter && !r.hurry && !wt.on && !r.fright
-        && Math.abs(r.off) < 1e-5 && r.s > FADE_LEN && r.total - r.s > FADE_LEN && !CAT_FEED.call && !CAT_FEED.down
+        && Math.abs(r.off) < 1e-5 && r.s > END_KEEP && r.total - r.s > END_KEEP && !CAT_FEED.call && !CAT_FEED.down
       let guestOk = false
       if (ok && root.parent) {
         root.parent.updateWorldMatrix(true, false)
@@ -3441,6 +3805,15 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     // (item 1786: at the box: its heading its own (boxOn))
     const bx = r.doing === 'stop' ? r.box : null
     if (r.doing === 'stop' && r.stop?.kind === 'perch') yawTo = !pc || pc.stage === 'eye' || pc.stage === 'gather' || pc.stage === 'up' || pc.stage === 'land' ? Math.PI : 0
+    // (item 2010: at home: along the flat cardboard, the wall or under the roof as it lies or sits there; at the food drum, then half round to the lane; to who had it off)
+    const hs = r.doing === 'stop' && r.home && !r.box && !r.perch ? r.stop : null
+    const rummages = hs?.kind === 'rummage'
+    if (hs) {
+      if (rummages) yawTo = Math.PI / 2 - (RUM_NOW.stage === 'turn' || RUM_NOW.stage === 'eat' || RUM_NOW.stage === 'lick' ? RUM.turn : 0)
+      else if (r.home!.place === 'wall') yawTo = (r.along * Math.PI) / 2
+      else if (hs.kind === 'look' && r.lookAt) yawTo = Math.atan2(r.lookAt.x - tmp.a.x, r.lookAt.y - tmp.a.y)
+      else yawTo = homeYaw(r.home!.place, r.along) ?? yawTo
+    }
     // (item 1281: under the eave, along the steps, turned out a little)
     if (r.doing === 'shelter' && r.shelter) yawTo = r.shelter.yaw
     // (item 1615: at a hop up, squared up to it as it gathers itself: facing along it from where it springs to where it lands; at one down off
@@ -3477,11 +3850,14 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     // (item 1851: on its feet, turned at the rate a cat steps round, its paws stepped round with it (spin: standing where it is; walking, its round
     // of steps the shorter and the quicker for it), not spun on the spot with its legs still)
     const afoot = !pc && !bx && !r.hop && !pv && !(r.doing === 'stop' && (r.play || r.stop?.kind === 'roll' || bg?.stage === 'roll' || bg?.stage === 'eat'))
-      && !(r.doing === 'shelter' && r.shelter?.stage === 'turn')
+      && !(r.doing === 'shelter' && r.shelter?.stage === 'turn') && !(hs && (hs.kind === 'den' || (hs.kind === 'nap' && r.t > NAP.tread) || (rummages && RUM_NOW.stage !== 'turn')))
     if (pc?.stage !== 'turn') {
       const by = dy * (1 - Math.exp(-dt * (pv ? 40 : r.hop ? 14 : r.doing === 'trot' || pc?.shoo ? 10 : 5)))
-      const most = afoot && r.doing !== 'trot' ? TURN_V * dt : Infinity, d = Math.max(-most, Math.min(most, by))
+      // (item 2010: startled round, quick, not all but at once: half a turn in a quarter of a second)
+      const most = afoot && r.doing !== 'trot' ? TURN_V * dt : r.doing === 'trot' && !r.hop ? 13 * dt : Infinity, d = Math.max(-most, Math.min(most, by))
       r.yaw += d
+      // (item 2010: its head and its back come round to where it's off to over a moment, at a corner of its way or as it stops: they were there in one frame)
+      r.lead += (Math.max(-1.2, Math.min(1.2, dy)) - r.lead) * (1 - Math.exp(-dt * 9))
       const still = afoot && r.doing !== 'walk' && r.doing !== 'trot', walking = afoot && r.doing === 'walk' && !r.gk
       r.spin += ((still && Math.abs(dy) > (r.spin > 0.5 ? 0.06 : 0.16) ? 1 : 0) - r.spin) * (1 - Math.exp(-dt * 14))
       if (r.spin > 0.02 || walking) {
@@ -3490,20 +3866,34 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
         if (all > 1e-6) { r.gs += (r.went / all - r.gs) * w; r.ga += (d / all - r.ga) * w }
       } else { r.gs = STRIDE * MANNER[r.v.coat].stride; r.ga = 0 }
     }
-    const offX = bg ? bg.k * bg.step : r.off
+    // (item 2010: in over the food drum's rim: its middle on as far as takes its hips over it)
+    if (rummages) rumIn(RUM_NOW.stage, RUM_NOW.k, RUM_IN)
+    const over = rummages ? RUM_IN.a * (RIM_REACH - RUM.short - CAT_SCALE * fig.rest.Body.z) : 0
+    const offX = bg ? bg.k * bg.step : rummages ? rumOff(RUM_NOW.stage, RUM_NOW.k) + over : r.off
     if (bx) root.position.set(bx.x, 0, bx.z)
     else if (pc) root.position.set(pc.x, binsUnder(pc.x, pc.z), pc.z)
     else root.position.set(tmp.a.x + offX, catFloor(tmp.a.x + offX, tmp.a.y), tmp.a.y)
     root.rotation.y = r.yaw
-    // (faded in from where it comes in, out to where it goes)
-    // (item 1281: a way made again from where it was not faded in at its start; one to the eave not faded out at its end)
-    const f = Math.min(1, Math.max(0, Math.min(r.fadeIn ? r.s : FADE_LEN, r.fadeOut ? r.total - r.s : FADE_LEN) / FADE_LEN))
-    fig.mat.opacity = f
-    // (item 1376: lit under the pointer, drawn in its glowing copy: faded as it is)
-    const bm = fig.body.material as THREE.Material
-    if (bm !== fig.mat) bm.opacity = f
-    fadeNow.current = f
-    if (fig.ink) { fig.ink.userData.fade = f; fig.ink.visible = f > 0.04 }
+    // (item 2010: the big carton's lid pushed up before it as it goes in or comes out)
+    const pushed = CAT_DEN.push[0]
+    CAT_DEN.push[0] = ducks || hs?.kind === 'den' ? denFlap(home.den.mouth - root.position.z, Math.cos(r.yaw) < 0 ? 1 : -1) : 0
+    if ((pushed === 0) !== (CAT_DEN.push[0] === 0)) boxPat(root.getWorldPosition(BX.s), wallTo(three.camera))
+    // (item 2010: asleep, in view or not: the rat comes out only then)
+    r.sleep += ((hs?.kind === 'nap' && r.t > NAP.tread + 4 && r.t < hs.secs - STRETCH_S - 1.5 ? 1 : 0) - r.sleep) * (1 - Math.exp(-dt * 1.5))
+    // (item 2010: out of the view altogether at home (behind the house, with the view in the shop, all day long): not drawn nor posed, till it's in it again: as it is then, at once)
+    if (inYard.current) {
+      const cam = three.camera
+      cam.updateMatrixWorld()
+      root.getWorldPosition(EYE.s.center)
+      EYE.s.radius = 1.6
+      if (!EYE.f.setFromProjectionMatrix(EYE.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)).intersectsSphere(EYE.s)) {
+        root.visible = false
+        leaf.visible = false
+        if (fish && r.food !== null) fish.visible = false
+        snap.current = true
+        return
+      }
+    }
     if (!root.visible) { root.visible = true; fig.hit.raycast = THREE.Mesh.prototype.raycast }
     // (its pose: what it's doing, eased into)
     const p = want.current
@@ -3601,8 +3991,10 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
       else landPose(p, Math.min(1, hp.t / HOP_LAND), r.t)
     } else if (r.doing === 'walk' || r.doing === 'trot') {
       const quickly: GaitKind = r.doing === 'trot' ? true : r.gk
-      if (quickly) gait(p, r.ph, quickly, r.t, undefined, mn, pv ? 0 : dy)
-      else gait(p, r.ph, false, r.t, pv ? STRIDE * mn.stride : r.gs, mn, pv ? 0 : dy, pv ? 0 : r.ga)
+      // (item 2010: low under the carton's lid)
+      if (ducks) gait(p, r.ph, 'creep', r.t)
+      else if (quickly) gait(p, r.ph, quickly, r.t, undefined, mn, pv ? 0 : r.lead)
+      else gait(p, r.ph, false, r.t, pv ? STRIDE * mn.stride : r.gs, mn, pv ? 0 : r.lead, pv ? 0 : r.ga)
       // (item 1367: from one round of steps to another (its walk, trot, gallop), its legs eased over to it, not snapped)
       if (r.doing === 'walk' && r.gkT < 0.15) p.gk = 0
       // (item 1615: turning out on the spot up on the step, its tail up as it stands there, hooked over at its tip, hardly swinging: its walk's
@@ -3619,6 +4011,22 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
       else if (pl.beat === 'bat') batPose(p, pl.k, r.t)
       else { sit(p, look, r.t); p.t3y += 0.3 * Math.sin(r.t * 4) }
     } else if (rl) overPose(p, rl.beat, rl.k, r.t, r.rollSide, r.rub)
+    // (item 2010: at home: the wet shaken off first (laid over it below); with what it's come off with, eaten; asleep on the flat cardboard; sat on the wall, or under the roof along the
+    // bins, its head out to the rain, a while at its fur; at the food drum; low in the carton)
+    else if (hs && r.t < 0) { stand(p, 0, r.t); p.t1x = 1.25; p.t2x = 0.15; p.t3x = -0.25 }
+    else if (hs?.kind === 'look' && r.food !== null) eat(p, r.t)
+    else if (hs?.kind === 'nap' && r.t < hs.secs - STRETCH_S) napPose(p, r.t, r.t, r.rollSide)
+    else if (hs?.kind === 'watch' && (r.home!.place === 'wall' || !mn.stretch || r.t < hs.secs - STRETCH_S)) {
+      if (r.home!.place === 'wall') wallSit(p, r.t)
+      else if (r.t > 6 && r.t < 11) groom(p, r.t)
+      else {
+        sit(p, -r.along * (0.6 + 0.35 * Math.sin(r.t * 0.35)), r.t)
+        if (r.along === 1) { p.t1y = -p.t1y; p.t2y = -p.t2y; p.t3y = -p.t3y }
+      }
+    }
+    else if (rummages) rummagePose(p, RUM_NOW, r.t)
+    else if (hs?.kind === 'den') { Object.assign(p, zero()); crouch(p); p.hx = 0.3 }
+    else if (hs?.kind === 'nap' || hs?.kind === 'watch') { Object.assign(p, zero()); stretchPose(p, (r.t - hs.secs + STRETCH_S) / STRETCH_S, r.t) }
     // (item 1851: sat a while, a stretch as it gets up, before it goes on)
     else if (mn.stretch && (r.stop?.kind === 'sit' || r.stop?.kind === 'groom') && r.stop.secs > STRETCH_S + 3 && r.t > r.stop.secs - STRETCH_S) {
       Object.assign(p, zero())
@@ -3629,21 +4037,29 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     else if (r.stop?.kind === 'sit') sit(p, 0.25 * Math.sin(r.t * 0.5), r.t)
     else stand(p, lookYaw(null), r.t)
     // (item 1851: stepping round where it stands, before it sits, sniffs or waits)
-    if (r.spin > 0.4 && afoot && r.doing !== 'walk' && r.doing !== 'trot') { const { hx, t1x, t2x, t3x } = p; gait(p, r.ph, false, r.t, r.gs, mn, dy, r.ga); if (pt || bg) { p.hx = hx; p.t1x = t1x; p.t2x = t2x; p.t3x = t3x } }
+    if (r.spin > 0.4 && afoot && r.doing !== 'walk' && r.doing !== 'trot') { const { hx, t1x, t2x, t3x } = p; gait(p, r.ph, false, r.t, r.gs, mn, r.lead, r.ga); if (pt || bg) { p.hx = hx; p.t1x = t1x; p.t2x = t2x; p.t3x = t3x } }
     r.squint += ((rl ? squint(rl.beat, r.t, r.rub) : 0) - r.squint) * (1 - Math.exp(-dt * 8))
     // (item 1720: frightened: pressed low, its fur on end, laid over what it's doing (its legs too, but not running, rolling or on the dumpster))
     if (fr.low > 0 || fr.puff > 0) frightOver(p, fr, !(r.doing === 'walk' || r.doing === 'trot') && !rl && !pc)
     const cur = pose.current
     // (item 1367: leaping, landing, pouncing, batting, rolling: quick, its legs and hips too (eased as slowly as sitting down, they lagged it))
     const quick = (!!pc && pc.stage !== 'perch' && pc.stage !== 'eye') || (!!pl && pl.beat !== 'spot' && pl.beat !== 'watch') || !!rl || !!r.hop
-      || (!!bx && boxQuick(bx))
-    easePose(cur, p, dt, quick ? 16 : 5)
+      || (!!bx && boxQuick(bx)) || (rummages && RUM_NOW.stage !== 'eat' && RUM_NOW.stage !== 'lick')
+    // (item 2010: into the view: as it is, not eased into it)
+    const snapped = snap.current
+    snap.current = false
+    if (snapped) Object.assign(cur, p)
+    else easePose(cur, p, dt, !quick ? 5 : rummages && (RUM_NOW.stage === 'rise' || RUM_NOW.stage === 'down') ? 8 : 16)
     // (item 1720: its fur up at once at the crack (eased slowly as it goes down again))
     if (fr.puff > cur.puff) cur.puff = fr.puff
     // (item 1281: shaking the wet off: the shake laid over the pose it's eased to)
     if (r.doing === 'shelter' && r.shelter?.stage === 'shake') {
       const sp = Object.assign(shown.current, cur)
       shakeOver(sp, r.shelter.t / SHAKE_S, r.shelter.t)
+      posed(fig, sp)
+    } else if (hs && r.t < 0) {
+      const sp = Object.assign(shown.current, cur)
+      shakeOver(sp, 1 + r.t / SHAKE_S, r.t + SHAKE_S)
       posed(fig, sp)
     } else if (bg?.stage === 'eat') {
       // (item 1292: eating, each bite laid over the pose it's eased to; none of it as it pushes its head up into his hand)
@@ -3664,8 +4080,10 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     const boxIn = !!bx && inBox(bx.stage)
     r.turnZ = boxIn ? bx!.tz : rl ? r.rollSide * overTurn(rl.beat, rl.k, rl.tw, rl.wl, r.rub) : r.turnZ * Math.exp(-dt * 10)
     // (item 1504: upright on the street, pitched as the ground under its paws has it: up onto the stepping stone with its forepaws)
-    const slope = !pc && !rl && !r.hop && !boxIn ? padsPitch(fig, root.position.x, root.position.z, r.yaw, catFloor) : 0
-    r.pitch = boxIn ? bx!.th : pc ? pc.th : r.hop ? r.hop.th : slope + (r.pitch - slope) * Math.exp(-dt * 10)
+    // (item 2010: level up on the flat cardboard and on the wall, whichever of its paws is past the edge)
+    const onTop = inYard.current ? homeTop(home, root.position.x, root.position.z) : null, topY = rummages ? home.pile.top : onTop
+    const slope = !pc && !rl && !r.hop && !boxIn && topY === null ? padsPitch(fig, root.position.x, root.position.z, r.yaw, inYard.current ? catGround : catFloor) : 0
+    r.pitch = boxIn ? bx!.th : pc ? pc.th : r.hop ? r.hop.th : slope + (snapped ? 0 : (r.pitch - slope) * Math.exp(-dt * 10))
     const th = r.pitch, tz = r.turnZ, turned = Math.abs(th) > 1e-4 || Math.abs(tz) > 1e-4
     root.rotation.set(-th, r.yaw, tz)
     if (rl && Math.abs(tz) > 0.5) headLaid(fig, tz)
@@ -3674,7 +4092,9 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
       const o = CAT_SCALE * ROLL_MID * Math.sin(tz)
       root.position.x += o * Math.cos(r.yaw); root.position.z -= o * Math.sin(r.yaw)
     }
-    const px = root.position.x, pz = root.position.z, under = pc ? binsUnder : boxIn ? boxUnder : catFloor, gy = under(px, pz)
+    // (item 2010: its paws on the ground it's on, not up on what it's facing or springing onto: the wall, the flat cardboard, the steps at the door)
+    const hu = r.hop, level = hu ? hu.h.y1 > hu.h.y0 && (hu.stage === 'gather' || (hu.stage === 'air' && hu.u <= 0.5)) : inYard.current
+    const px = root.position.x, pz = root.position.z, under = pc ? binsUnder : boxIn ? boxUnder : level ? catGround : catFloor, gy = topY ?? under(px, pz)
     // (item 1615: a hop up or down a step in the air: on its arc as a leap onto the lids, over the steps' top all the same)
     // (item 1786: so too its hop into the box and out)
     const hopY = r.hop?.stage === 'air' ? r.hop.y : bx && (bx.stage === 'leap' || bx.stage === 'leapOut') ? bx.y : null
@@ -3683,7 +4103,12 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     if (flying) root.position.y = Math.max((pc ? pc.y : hopY!) - low, standOn(fig, th, tz, px, pz, r.yaw, under))
     else if ((pc && onLids(pc.stage)) || (turned && (!!pc || Math.abs(tz) > 1e-4))) root.position.y = standOn(fig, th, tz, px, pz, r.yaw, under)
     // (item 1504: on its feet on the street (pitched or not), each paw on the ground under it)
-    else if (!pc) root.position.y = padsStand(fig, px, pz, r.yaw, th, under)
+    else if (!pc) root.position.y = padsStand(fig, px, pz, r.yaw, th, topY === null ? under : () => topY)
+    // (item 2010: in over the food drum's rim: its hips up from where they were as it stood at it, over the rim)
+    if (rummages) {
+      if (RUM_NOW.stage === 'look') r.hip = root.position.y + CAT_SCALE * fig.bones.Body.position.y - home.pile.top
+      else if (rumDeep(RUM_NOW.stage)) root.position.y = home.pile.top + r.hip + (RIM_UP + RUM.over - r.hip) * RUM_IN.y - CAT_SCALE * fig.bones.Body.position.y
+    }
     if (pl) root.position.y += pl.air
     if (r.doing === 'walk' && r.gk === 'gallop') root.position.y += CAT_SCALE * GAIT.air
     // (item 1720: its jump at the crack)
@@ -3696,7 +4121,7 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     // (item 1851: turned over, under its body where it lies (its root's moved off to its side for it: above), and as long as it is, not round)
     const lain = Math.min(1, Math.abs(Math.sin(tz / 2)) * 1.6)
     bl.position.set(-ROLL_MID * Math.sin(tz), (gy - root.position.y) / CAT_SCALE, 0.02 * lain).applyQuaternion(RQ)
-    bl.scale.setScalar(f / (1 + 5 * Math.max(0, root.position.y + low - gy)))
+    bl.scale.setScalar(1 / (1 + 5 * Math.max(0, root.position.y + low - gy)))
     bl.scale.x *= 1 - 0.3 * lain; bl.scale.z *= 1 + 0.15 * lain
     // (item 1367: the leaf, where its play has it: laid on the earth there, its edges clear of it however it's turned over; dithered in as it's
     // blown in, out as it's blown off)
@@ -3705,10 +4130,19 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
       const lift = Math.max(0, LEAF_W * Math.abs(Math.sin(L.flip)) - LEAF_H * Math.cos(L.flip))
       leaf.position.set(lx, catGround(lx, lz) + LEAF_UP + L.up + lift, lz)
       leaf.rotation.set(L.flip, Math.atan2(-tmp.d2.y, tmp.d2.x) + L.spin, 0)
-      ;(leaf.material as THREE.MeshToonMaterial).opacity = L.show * f
-      leaf.visible = L.show * f > 0.02
+      ;(leaf.material as THREE.MeshToonMaterial).opacity = L.show
+      leaf.visible = L.show > 0.02
     } else leaf.visible = false
     const B = fig.bones
+    // (item 2010: what it's pulled out of the food drum, held across its mouth by where it's bitten off)
+    if (r.food !== null && fish?.parent && !down) {
+      root.updateMatrixWorld(true)
+      B.Head.getWorldQuaternion(tmp.fq)
+      B.Head.localToWorld(tmp.fp.copy(fig.mouth)).add(tmp.x.set(FISH_HALF * FISH_K * r.food, 0, 0).applyQuaternion(tmp.fq))
+      biteFish(fishGltf.scene, r.food)
+      placeIn(fish, fish.parent, tmp.fp, tmp.fq, FISH_K, FISH_K, FISH_K)
+      fish.visible = true
+    }
     // (item 1204: the top of its head and of its back, the world's, for his hand stroking it (staff/Boss): its crown as it moves its head over
     // the fish, its back between its shoulders)
     if (r.beg) {
@@ -3730,25 +4164,28 @@ export const StrayCat = memo(function StrayCat({ street: front, yard, ground, st
     }
   })
   return (
-    <group ref={holder}>
-      <primitive object={fig.root}>
-        <primitive object={fig.hit} {...handlers} />
-        <primitive object={fig.blob}><BlobShadow r={0.17} /></primitive>
-      </primitive>
+    <>
+      <group ref={holder}>
+        <primitive object={fig.root}>
+          <primitive object={fig.hit} {...handlers} />
+          <primitive object={fig.blob}><BlobShadow r={0.17} /></primitive>
+        </primitive>
+        {/* (item 1367: the leaf it plays with now and then) */}
+        <primitive object={leaf} />
+        {/* (items 1226, 1306: its hearts up as he strokes it and as it thanks him) */}
+        <group ref={loveAt}>
+          {love > 0 && (
+            <Html center zIndexRange={zr(20, 10)} style={NO_POINTER}>
+              <span key={love} className="boss-joy guest-joy" aria-hidden="true">
+                {LOVE_BITS.map((i) => <i key={i} className="is-heart" style={{ '--i': i } as CSSProperties}><Glyph id="heart" size={14} /></i>)}
+              </span>
+            </Html>
+          )}
+        </group>
+      </group>
+      {/* (item 2010: the plate and the fish on it stay where he put them down, the cat gone home) */}
       {fish && <primitive object={fish} />}
       {plate && <primitive object={plate} />}
-      {/* (item 1367: the leaf it plays with now and then) */}
-      <primitive object={leaf} />
-      {/* (items 1226, 1306: its hearts up as he strokes it and as it thanks him) */}
-      <group ref={loveAt}>
-        {love > 0 && (
-          <Html center zIndexRange={zr(20, 10)} style={NO_POINTER}>
-            <span key={love} className="boss-joy guest-joy" aria-hidden="true">
-              {LOVE_BITS.map((i) => <i key={i} className="is-heart" style={{ '--i': i } as CSSProperties}><Glyph id="heart" size={14} /></i>)}
-            </span>
-          </Html>
-        )}
-      </group>
-    </group>
+    </>
   )
 })

@@ -9,7 +9,8 @@
  *
  * All one model, one picture (blender/cardboardarea.py), laid out by game/world/yard's PAPER and YARD_ROOF, in the room floor's frame.
  */
-import { memo, useEffect, useMemo } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import { SLAB_Y, type YardPlan } from '@/game/world/yard'
@@ -84,13 +85,58 @@ export function PaperPart({ name, width = 0.0016 }: { name: string; width?: numb
   return o ? <primitive object={o} /> : null
 }
 
+/** (item 2010) the big carton's hung lid for the cats (guestbar/strayCat, the two of guestbar/catFight): how far each of them has it pushed now (radians: + in, - out: game/world/catHome's
+ * denFlap); where its hinge is, over the mouth's middle (the world's; none: it isn't there) */
+export const CAT_DEN: { push: [number, number, number]; mouth: ((out: THREE.Vector3) => THREE.Vector3) | null } = { push: [0, 0, 0], mouth: null }
+/** how quickly it's pushed along (/s); let go of, a light thing hung by its fold: how fast it swings to and fro (rad/s) and how soon it's still (its damping) */
+const SWING = { push: 26, w: 8.5, z: 0.16 }
+/** the lid itself, turned about its fold: up on the back of whoever's going under it, swung to behind it */
+function DenFlap() {
+  const gltf = useGLTF(URL) as unknown as { scene: THREE.Group }
+  const flap = useMemo(() => {
+    const m = paperMesh(gltf.scene, 'PaperDenFlap')
+    if (!m) return null
+    const g = new THREE.Group()
+    g.position.copy(m.position)
+    m.position.set(0, 0, 0)
+    m.userData = { ...m.userData, noWorld: true }
+    g.add(m)
+    inkModel(g, () => false, { width: 0.0016, weld: true })
+    return g
+  }, [gltf])
+  useEffect(() => {
+    if (!flap) return
+    CAT_DEN.mouth = (out) => flap.getWorldPosition(out)
+    return () => { CAT_DEN.mouth = null; flap.traverse((q) => { const m = q as THREE.Mesh; if (m.isMesh && m.userData.inked && m.geometry !== SHAPES.get('PaperDenFlap')) m.geometry.dispose() }) }
+  }, [flap])
+  const st = useRef({ a: 0, v: 0, on: false })
+  useFrame((_, dt0) => {
+    const s = st.current, P = CAT_DEN.push
+    const to = Math.abs(P[0]) >= Math.abs(P[1]) && Math.abs(P[0]) >= Math.abs(P[2]) ? P[0] : Math.abs(P[1]) >= Math.abs(P[2]) ? P[1] : P[2]
+    if (!flap || (to === 0 && !s.on)) return
+    const dt = Math.min(dt0, 0.05)
+    s.on = true
+    if (to !== 0) {
+      const was = s.a
+      s.a += (to - s.a) * (1 - Math.exp(-dt * SWING.push))
+      s.v = dt > 1e-4 ? (s.a - was) / dt : 0
+    } else {
+      s.v += (-SWING.w * SWING.w * s.a - 2 * SWING.z * SWING.w * s.v) * dt
+      s.a += s.v * dt
+      if (Math.abs(s.a) < 0.004 && Math.abs(s.v) < 0.03) { s.a = s.v = 0; s.on = false }
+    }
+    flap.rotation.x = -s.a
+  })
+  return flap ? <primitive object={flap} /> : null
+}
+
 export const PaperArea = memo(function PaperArea({ plan }: { plan: YardPlan }) {
   const at: [number, number, number] = [plan.paper.x[0], SLAB_Y, plan.paper.back]
   return (
     <>
       <Movable id="yardpaper" label="紙箱回收區" ground={SLAB_Y}>
         <StaticBatch plain><group position={at} {...PAPER_SAY}><PaperPart name="PaperPile" /><PaperPart name="PaperDen" /></group></StaticBatch>
-        <group position={at} {...PAPER_SAY}><PaperPart name="PaperDenFlap" /></group>
+        <group position={at} {...PAPER_SAY}><DenFlap /></group>
       </Movable>
       <Movable id="yardroof" label="回收區遮雨棚" ground={SLAB_Y}>
         <StaticBatch plain><group position={at} {...ROOF_SAY}><PaperPart name="RoofFrame" /></group></StaticBatch>
