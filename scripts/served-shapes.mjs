@@ -29,11 +29,22 @@ export function readGlb(file) {
     if (type === 0x4e4f534a) doc = JSON.parse(data.toString()); else bin = data
     o += 8 + len
   }
+  /** `count` rows of `n` numbers of a type (`kind`), out of the view of them `view`, `at` bytes into it */
+  const rows = (view, at, kind, count, n) => {
+    const v = doc.bufferViews[view], [size, get] = TYPES[kind]
+    const step = v.byteStride || size * n, off = (v.byteOffset || 0) + (at || 0), dv = new DataView(bin.buffer, bin.byteOffset, bin.byteLength)
+    const out = new Float32Array(count * n)
+    for (let k = 0; k < count; k++) for (let c = 0; c < n; c++) out[k * n + c] = dv[get](off + k * step + c * size, true)
+    return out
+  }
   const read = (i) => {
-    const a = doc.accessors[i], v = doc.bufferViews[a.bufferView], [size, get] = TYPES[a.componentType], n = PARTS[a.type]
-    const step = v.byteStride || size * n, off = (v.byteOffset || 0) + (a.byteOffset || 0), dv = new DataView(bin.buffer, bin.byteOffset, bin.byteLength)
-    const out = new Float32Array(a.count * n)
-    for (let k = 0; k < a.count; k++) for (let c = 0; c < n; c++) out[k * n + c] = dv[get](off + k * step + c * size, true)
+    const a = doc.accessors[i], n = PARTS[a.type], few = a.sparse
+    const out = a.bufferView === undefined ? new Float32Array(a.count * n) : rows(a.bufferView, a.byteOffset, a.componentType, a.count, n)
+    // (item 2024: one that's nearly all nothing (the lobster's swelling: its meat's, none of its shell's) is kept as only what isn't, and which)
+    if (few) {
+      const what = rows(few.values.bufferView, few.values.byteOffset, a.componentType, few.count, n)
+      rows(few.indices.bufferView, few.indices.byteOffset, few.indices.componentType, few.count, 1).forEach((k, j) => { for (let c = 0; c < n; c++) out[k * n + c] = what[j * n + c] })
+    }
     return out
   }
   return { doc, read }

@@ -102,8 +102,8 @@ export function usePrep(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
   // a quicker one checks more often, a tired one less often, a skilled one gets a better price
   // (item 1645: what the stock keeper may spend, past nought on the suppliers' credit (game/money/economy's stockBudget))
   const budget = stockBudget(savings)
-  const restockRef = useRef({ budget, menuBy, hired, active, lang })
-  restockRef.current = { budget, menuBy, hired, active, lang }
+  const restockRef = useRef({ budget, savings, menuBy, hired, active, lang })
+  restockRef.current = { budget, savings, menuBy, hired, active, lang }
   const lastRound = useRef<Record<string, number>>({})
   return { aiRef, crewDayRef, crewNow, lastRound, prep, prepJoined, prepRef, prepSaid, restockRef, setCrewDay, setPrep, wantedRef }
 }

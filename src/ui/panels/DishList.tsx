@@ -11,6 +11,7 @@ import { starsOf } from '@/game/kitchen/taste'
 import { idealSteps, recipeSteps, timingTips } from '@/game/kitchen/research'
 import { byKind, menuKindName, menuKindOf, offMenu, type MenuKind } from '@/game/kitchen/menuMix'
 import { menuPrice } from '@/game/money/economy'
+import { GARNISH, SHISO } from '@/game/stock/supplies'
 import { Glyph, Stars } from '@/ui/art/GameIcons'
 import { DishArt } from '@/ui/art/DishArt'
 import { FitLine } from '@/ui/kit/FitLine'
@@ -56,11 +57,21 @@ const MADE: Record<string, (q: number, lang: Lang) => string> = {
   Potato: (q, lang) => t(lang, `馬鈴薯 ${q} 顆`, `じゃがいも${q}個`, `${q} potato${q > 1 ? 'es' : ''}`),
   ShrimpSkewer: (q, lang) => t(lang, `蝦 ${q} 尾`, `海老${q}尾`, `${q} prawn${q > 1 ? 's' : ''}`),
   'cut:SweetPotato': (_q, lang) => t(lang, '地瓜片（四分之一顆）', 'さつまいも（4分の1本）', 'sweet potato (a quarter)'),
+  // (item 2024: the ayu, the sardines and the pork made another way)
+  ExtraFish: (q, lang) => t(lang, `香魚 ${q} 尾`, `鮎${q}尾`, `${q} ayu`),
+  Iwashi: (q, lang) => t(lang, `沙丁魚 ${q} 尾`, `いわし${q}尾`, `${q} sardine${q > 1 ? 's' : ''}`),
+  PorkBelly: (q, lang) => t(lang, `五花肉 ${q} 份`, `豚バラ${q}人前`, `pork belly (${q} portion${q > 1 ? 's' : ''})`),
 }
 /** (item 1362) and what's done to it at the board first, before its station */
 const PREP: Record<string, [string, string, string]> = {
   Fries: ['在砧板削皮、切條', 'まな板で皮をむき、切る', 'Peeled and cut at the board'],
   Tempura: ['在砧板切地瓜片、沾麵衣', 'まな板で切り、衣をつける', 'Sliced and battered at the board'],
+  // (item 2024: how the house's own are made ready)
+  IseEbi: ['活龍蝦縱剖兩半，殼朝下放烤網', '活けのまま縦に半割り、殻を下に網へ', 'Split lengthwise alive, onto the net shell down'],
+  Kinki: ['去鱗、去內臟，整尾上串', 'うろこと内臓を取り、一尾のまま串を打つ', 'Scaled and cleaned, skewered whole'],
+  OdoriAyu: ['兩尾彎成游水的樣子串起，鰭和尾抹化粧鹽', '二尾を泳ぐ姿に串打ち、ひれと尾に化粧塩', 'Two skewered as if swimming, fins and tails packed in salt'],
+  ToroIwashi: ['背開攤平、抽掉中骨，皮面朝炭火', '背開きにして中骨を抜き、皮目を炭火へ', 'Opened down the back, the bone out, skin side to the coals'],
+  EbiMaki: ['蝦包一片紫蘇，外面捲五花肉，兩捲一串', '海老を大葉で包み、豚バラを巻いて二つ刺す', 'Each prawn in a shiso leaf, pork belly round it, two to a stick'],
 }
 const pick = (lang: Lang, x: [string, string, string]) => x[lang === 'ja' ? 1 : lang === 'en' ? 2 : 0]
 
@@ -87,12 +98,13 @@ export function DishList({ dish, lang, shelf, recipes, entries, partCost, onPubl
    * seasonings; off the fire its eggs, oil, nori */
   const needs = (r: Recipe) => {
     const item = findItem(dish, r.part.id), kd = kitchenDish(r.part.id)
-    // (item 1362: one made of the shop's own food, what of it goes into one: the fries' potato, the tempura's prawn and sweet potato)
-    const bits = kd?.madeOf ? Object.entries(kd.madeOf).map(([k, q]) => MADE[k]?.(q, lang) ?? stockNameOf(k, lang) ?? k)
+    // (item 1362: one made of the shop's own food, what of it goes into one: the fries' potato, the tempura's prawn and sweet potato; item 2024: off the fire too)
+    const from = kd?.madeOf ?? (item as { madeOf?: Record<string, number> } | undefined)?.madeOf, leaves = kd ? kd.shiso : GARNISH[r.part.id]?.[SHISO]
+    const bits = from ? Object.entries(from).map(([k, q]) => MADE[k]?.(q, lang) ?? stockNameOf(k, lang) ?? k)
       : [stockNameOf(r.part.id, lang) ?? (item ? nameIn(lang, item) : r.part.name)]
     for (const k of r.part.dabs) bits.push(SEASON_NAME[lang][k])
     if (kd?.eggs) bits.push(t(lang, `蛋 ${kd.eggs} 顆`, `卵 ${kd.eggs}個`, `${kd.eggs} egg${kd.eggs > 1 ? 's' : ''}`))
-    if (kd?.shiso) bits.push(t(lang, `紫蘇 ${kd.shiso} 片`, `大葉${kd.shiso}枚`, `${kd.shiso} shiso leaves`))
+    if (leaves) bits.push(t(lang, `紫蘇 ${leaves} 片`, `大葉${leaves}枚`, `${leaves} shiso leaves`))
     if (kd?.batter) bits.push(t(lang, '天婦羅粉', '天ぷら粉', 'tempura flour'))
     if (kd?.oil) bits.push(t(lang, '炸油', '揚げ油', 'frying oil'))
     if (kd?.nori) bits.push(t(lang, '海苔', '海苔', 'nori'))
@@ -110,7 +122,7 @@ export function DishList({ dish, lang, shelf, recipes, entries, partCost, onPubl
     if (!roast) return { list: [], tips: [] }
     const s = r.best.steps ?? idealSteps(r.part.dabs)
     const secs = Math.round((roast.times[r.part.id] ?? 30) * (r.best.doneness ?? 1.1))
-    return { list: recipeSteps(s, secs, donenessWord(r.best.doneness ?? 1.1, lang), lang), tips: timingTips(s, lang) }
+    return { list: [...(PREP[r.part.id] ? [pick(lang, PREP[r.part.id])] : []), ...recipeSteps(s, secs, donenessWord(r.best.doneness ?? 1.1, lang), lang)], tips: timingTips(s, lang) }
   }
   /** how it's made, under its row: its stars, what goes in, step by step, what it costs and what's left of its price */
   const made = (r: Recipe | undefined, parts: Part[], price: number) => {

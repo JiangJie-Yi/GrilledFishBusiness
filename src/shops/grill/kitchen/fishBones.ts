@@ -110,6 +110,22 @@ export const BONE_MAT = new THREE.MeshToonMaterial({ vertexColors: true })
  */
 export type HeadPart = { geo: THREE.BufferGeometry; mat: THREE.Material; on: THREE.Matrix4 }
 export const FISH_HEADS = keep(import.meta.hot, 'FISH_HEADS', new Map<string, HeadPart[]>())
+/** (item 2024) where the spines lie of what isn't one fish down its middle (x along it, its head to -x, z across: the bones' own frame), how far round each is and how big: two ayu side by
+ * side; none under a lobster, what's left of it all its shell (FISH_HEADS' own, for its) */
+const SPINES: Readonly<Record<string, readonly (readonly [number, number, number, number])[]>> = { IseEbi: [], OdoriAyu: [[-0.0067, -0.0269, 0, 0.83], [0.0067, 0.0269, 0, 0.8]] }
+const ONE_SPINE = [[0, 0, 0, 1]] as const
+/** a kind's bones without its head */
+export function spinesOf(id: string | undefined): THREE.Group {
+  const g = new THREE.Group()
+  for (const [x, z, yaw, size] of (id === undefined ? undefined : SPINES[id]) ?? ONE_SPINE) {
+    const m = new THREE.Mesh(BONES_GEO, BONE_MAT)
+    m.position.set(x, 0, z); m.rotation.y = yaw; m.scale.setScalar(size)
+    m.raycast = () => {}
+    g.add(m)
+  }
+  g.name = 'fish-spine'
+  return g
+}
 /** a head to lay on a kind's bones: its own, or, with none of them eaten yet (small fish; a page just loaded), the plain one */
 export function headOn(id: string | undefined): THREE.Group {
   const g = new THREE.Group(), own = id === undefined ? undefined : FISH_HEADS.get(id)

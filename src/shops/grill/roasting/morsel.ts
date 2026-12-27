@@ -14,7 +14,7 @@ import { nowAndThen } from '@/scene/render/steadyLoop'
 import { EYE_LOOKS, MAX_BITES, TEETH, addCharring, newBites, type Bites, type Looks } from './foodLook'
 import { laidOut, laySettles, leaveLaid } from './plateLay'
 import type { Piece } from './piece'
-import { BONES_GEO, BONE_MAT, FISH_HEADS, headOn, type HeadPart } from '@/shops/grill/kitchen/fishBones'
+import { FISH_HEADS, headOn, spinesOf, type HeadPart } from '@/shops/grill/kitchen/fishBones'
 
 /** eaten out of the hand, not with chopsticks */
 const HANDY = new Set(['Onigiri'])
@@ -89,9 +89,8 @@ function leaveBones(p: Piece, id: number, head: boolean, w: Whole) {
     if (g.children.length > 1 && g.children[1].visible !== head) g.children[1].visible = head
     return
   }
-  const g = new THREE.Group(), m = new THREE.Mesh(BONES_GEO, BONE_MAT)
-  m.raycast = () => {}
-  g.add(m)
+  const g = new THREE.Group()
+  g.add(spinesOf(p.id))
   g.name = 'plate-bones'
   g.userData.of = p.key
   g.userData.fish = p.id
@@ -103,20 +102,22 @@ function leaveBones(p: Piece, id: number, head: boolean, w: Whole) {
   g.scale.setScalar(BONES_SIZE * Math.min(1, p.crowd ?? 1))
   on.add(g)
   all.push(g)
+  // (item 2024: its shell, there in the frame the last of what was in it is up: nothing under it before then)
+  if (head) { ownHead(p, w, g); g.add(headOn(p.id)) }
 }
 /** its own head for the bones of its kind (kitchen/fishBones), of the first of them eaten: what the chopsticks left of it before its last mouthful, as brown and as salted as it is */
 function ownHead(p: Piece, w: Whole, bones: THREE.Object3D) {
-  const cut = w.cuts[w.cuts.length - 1]
-  if (FISH_HEADS.has(p.id) || !cut?.a) return
+  const shell = SHELLS.has(p.id), cut = w.left[w.left.length - 1]
+  if (FISH_HEADS.has(p.id) || !cut) return
   bones.updateWorldMatrix(true, false)
   const off = bones.matrixWorld.clone().invert(), parts: HeadPart[] = [], bites = newBites(), looks = {} as Record<string, unknown>
   within(bites, w.box)
-  ball(bites, 0, cut.at, cut.r, cut.a, 0, null, true)
-  bites.uBiteCount.value = 1
+  w.left.forEach((c, i) => ball(bites, i, c.at, c.r, c.a, 0, null, !!c.a))
+  bites.uBiteCount.value = w.left.length
   for (const [k, u] of Object.entries(p.looks)) looks[k] = { value: u.value instanceof THREE.Vector3 ? u.value.clone() : u.value }
   for (const m of p.food) {
     m.updateWorldMatrix(true, false)
-    const geo = endOf(m.geometry, cut.at.x - cut.r * 0.6), on = off.clone().multiply(m.matrixWorld)
+    const geo = shell ? shellOf(m.geometry) : endOf(m.geometry, cut.at.x - cut.r * 0.6), on = off.clone().multiply(m.matrixWorld)
     if (!geo) continue
     const mat = (matOf(m) as THREE.MeshToonMaterial).clone(), eye = /^Fish(Eye|Pupil)/.test(mat.name)
     addCharring(mat, eye ? EYE_LOOKS : (looks as unknown as Looks), eye ? newBites() : bites)
@@ -131,11 +132,22 @@ function ownHead(p: Piece, w: Whole, bones: THREE.Object3D) {
   if (parts.length) FISH_HEADS.set(p.id, parts)
 }
 /** the triangles of a food's shape that reach below `x` along it: its own points, a list of its own */
-function endOf(orig: THREE.BufferGeometry, x: number): THREE.BufferGeometry | null {
+function endOf(orig: THREE.BufferGeometry, x: number) {
+  const pos = orig.attributes.position
+  return some(orig, (a, b, c) => Math.min(pos.getX(a), pos.getX(b), pos.getX(c)) < x)
+}
+/** (item 2024) and a lobster's, but for its meat: that's what of it swells in the heat (its model's own shape key) */
+function shellOf(orig: THREE.BufferGeometry) {
+  const grown = orig.morphAttributes.position?.[0], pos = orig.attributes.position, rel = orig.morphTargetsRelative
+  if (!grown) return some(orig, () => true)
+  const still = (i: number) => Math.hypot(grown.getX(i) - (rel ? 0 : pos.getX(i)), grown.getY(i) - (rel ? 0 : pos.getY(i)), grown.getZ(i) - (rel ? 0 : pos.getZ(i))) < 1e-4
+  return some(orig, (a, b, c) => still(a) && still(b) && still(c))
+}
+function some(orig: THREE.BufferGeometry, keeps: (a: number, b: number, c: number) => boolean): THREE.BufferGeometry | null {
   const pos = orig.attributes.position, idx = orig.index, at: number[] = []
   for (let i = 0; i + 2 < (idx ? idx.count : pos.count); i += 3) {
     const a = idx ? idx.getX(i) : i, b = idx ? idx.getX(i + 1) : i + 1, c = idx ? idx.getX(i + 2) : i + 2
-    if (Math.min(pos.getX(a), pos.getX(b), pos.getX(c)) < x) at.push(a, b, c)
+    if (keeps(a, b, c)) at.push(a, b, c)
   }
   if (!at.length) return null
   const geo = new THREE.BufferGeometry()
@@ -197,10 +209,13 @@ function chunksOf(orig: THREE.BufferGeometry, labels: Uint8Array, n: number): Ch
 
 /** one mouthful out of it: the hollow it leaves (a ball; `a`, the way in: everything beyond it gone too, off an end) */
 type Cut = { at: THREE.Vector3; r: number; a: THREE.Vector3 | null }
-/** all of them, the last (what's left then) having none; where on its skin each is picked at, and what's in the tips of it */
-type Whole = { box: THREE.Box3; cuts: Cut[]; tops: THREE.Vector3[]; lumps: THREE.BufferGeometry[] }
+/** all of them, the last (what's left then) having none; where on its skin each is picked at, and what's in the tips of it; and how what's left on the plate of it once the last is had
+ * is cut (a fish's head; a lobster's shell) */
+type Whole = { box: THREE.Box3; cuts: Cut[]; tops: THREE.Vector3[]; lumps: THREE.BufferGeometry[]; left: Cut[] }
 const WHOLES = new WeakMap<THREE.BufferGeometry, Map<string, Whole>>()
-const FISH = new Set(['Aji', 'ExtraFish', 'Hokke', 'Mackerel', 'Nodoguro', 'Saury'])
+const FISH = new Set(['Aji', 'ExtraFish', 'Hokke', 'Mackerel', 'Nodoguro', 'Saury', 'Kinki'])
+/** (item 2024) what leaves bones, a fish or the two ayu on their skewers; and what leaves its shell, empty, only as the last of it goes */
+const BONY = new Set([...FISH, 'OdoriAyu']), SHELLS = new Set(['IseEbi'])
 
 /** the skin of a food where a straight line down through it (`x`, `z` across `u` and `v` from its middle) meets it from above, and from below */
 const RAY = new THREE.Raycaster(), PROBE = new THREE.Mesh(NONE, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))
@@ -240,6 +255,12 @@ function wholeOf(id: string, geo: THREE.BufferGeometry, up: THREE.Vector3, cuts:
     return a < b ? [a, b] : [-lz / 2, lz / 2]
   }
   const out: Cut[] = [], tops: THREE.Vector3[] = []
+  /** ... only what of it is on the one side (`sd`) of its middle: one of two side by side */
+  const acrossOn = (x: number, sd: number): [number, number] => {
+    let a = 9, b = -9
+    for (let i = 0; i < pos.count; i++) { V.fromBufferAttribute(pos, i).sub(mid); const q = V.dot(Z); if (Math.abs(V.dot(X) - x) > 0.03 || q * sd < 0.02) continue; a = Math.min(a, q); b = Math.max(b, q) }
+    return a < b ? [a, b] : [sd * 0.05, sd * 0.15]
+  }
   /** its skin over (x, z), from above: a little nearer its middle if there's nothing of it there */
   const skin = (x: number, z: number) => { for (let k = 1; k > 0.1; k -= 0.2) { const s = skinAt(geo, on(x * k, z * k), up); if (s) return s } return null }
   const topAt = (x: number, z: number) => skin(x, z)?.p ?? on(x, z).addScaledVector(up, high / 2)
@@ -251,17 +272,30 @@ function wholeOf(id: string, geo: THREE.BufferGeometry, up: THREE.Vector3, cuts:
     out.push({ at: top.clone().addScaledVector(up, r / 1.08 - d), r, a: null }); tops.push(top)
   }
   /** all of it past `x` along it, broken off a little aslant (`turn`), what's there picked at `from` further on */
-  const past = (x: number, turn: number, from: number, r = 0.2) => {
+  const offPast = (x: number, turn: number, r = 0.2): Cut => {
     const a = new THREE.Vector3().copy(X).multiplyScalar(-Math.cos(turn)).addScaledVector(Z, Math.sin(turn))
-    out.push({ at: on(x, 0).addScaledVector(a, -r * 0.9), r, a }); tops.push(topAt(x + from, 0))
+    return { at: on(x, 0).addScaledVector(a, -r * 0.9), r, a }
   }
+  const past = (x: number, turn: number, from: number) => { out.push(offPast(x, turn)); tops.push(topAt(x + from, 0)) }
   const h = lx / 2, n = cuts - 1
+  let left: Cut[] = []
   if (FISH.has(id)) {
     // (three flakes off the fillet uppermost, from behind the head on; then the tail's half off its bones, and the belly's, the head left to last)
     for (const x of [-0.18, -0.03, 0.12]) { const [p, q] = across(x * lx, 0.03); hollow(x * lx, (p + q) / 2, 0.55, Math.min(0.37 * (q - p), 0.1) + 0.012) }
     past(0.03 * lx, 0.12, 0.1 * lx)
     past(-0.27 * lx, -0.1, 0.14 * lx)
     tops.push(topAt(-0.36 * lx, 0))
+    left = [out[out.length - 1]]
+  } else if (id === 'OdoriAyu') {
+    // (item 2024: three flakes off the one nearer them, then three off the other, along each from behind its head; the last their tails, their heads and bones left)
+    for (const sd of [1, -1]) for (const x of [-0.17, 0, 0.17]) { const [p, q] = acrossOn(x * lx, sd); hollow(x * lx, (p + q) / 2, 0.6, Math.min(0.4 * (q - p), 0.085) + 0.012) }
+    tops.push(topAt(0.34 * lx, 0.2 * lz))
+    left = [offPast(-0.28 * lx, 0)]
+  } else if (id === 'IseEbi') {
+    // (item 2024: the lobster's tail meat out of its shell, three mouthfuls from each half, from its fan's end up; the last its miso out of its head)
+    for (const sd of [1, -1]) for (const [x, z, half] of [[0.2, 0.047, 0.052], [0.11, 0.056, 0.058], [0.02, 0.062, 0.062]]) hollow(x - mid.x, sd * z - mid.dot(Z), 0.6, half)
+    tops.push(topAt(-0.17 - mid.x, 0.075 - mid.dot(Z)))
+    left = [...out]
   } else if (id === 'NetMochi') {
     // (one rice cake, the half of it nearer them and the rest, then the other)
     const half = (sd: number) => { out.push({ at: on(sd * h * 0.56, lz * 0.42), r: 0.07, a: null }); tops.push(topAt(sd * h * 0.52, lz * 0.26)) }
@@ -275,7 +309,7 @@ function wholeOf(id: string, geo: THREE.BufferGeometry, up: THREE.Vector3, cuts:
     for (let i = 0; i < n; i++) past(h - step * (i + 1), (i % 2 ? -1 : 1) * 0.2, step * 0.5)
     tops.push(topAt((-h + (h - step * n)) / 2, 0))
   }
-  w = { box: box.clone().expandByScalar(0.06), cuts: out, tops, lumps: tops.map((c, i) => lumpAt(geo, c, up, i)) }
+  w = { box: box.clone().expandByScalar(0.06), cuts: out, left, tops, lumps: tops.map((c, i) => lumpAt(geo, c, up, i)) }
   kinds.set(key, w)
   return w
 }
@@ -589,7 +623,7 @@ function flaky(p: Piece, id: number, m: Meal, food: THREE.Mesh, tips: Tips | und
   // (the last of it: all that was left up off the plate, bones and all but them)
   lift(p, last && up)
   // (a fish's bones: its spine bare once the tail's half is off it, its head with it as the last goes)
-  if (FISH.has(p.id) && off >= SPINE_AT) leaveBones(p, id, last && up, whole)
+  if (BONY.has(p.id) ? off >= SPINE_AT : SHELLS.has(p.id) && last && up) leaveBones(p, id, last && up, whole)
   const eaten = m.of === 'grill' && m.k >= TEETH_K
   if (up && !eaten && tips && tips.chop.scale.x > 0.5) {
     const key = `${p.key}:${m.done}`, bit = h.bits[0]

@@ -10,7 +10,8 @@ import { ON_DUTY, SHOP, LATE, dutyDay, idleTick, STAFF_IDLE, STAFF_SKILLS, STAFF
 import { crewWord } from '@/game/world/speechPace'
 import { LINES } from '@/data/lines'
 import { BUYING } from '@/shops/grill/till/paying'
-import { keeperEvery, keepsDry, restockOrder } from '@/game/money/economy'
+import { costOf, keeperEvery, keepsDry, restockOrder } from '@/game/money/economy'
+import { money as sumSaid } from '@/data/currency'
 import { marketDay, pricesOn } from '@/game/money/market'
 import { isSupply, supplyName } from '@/game/stock/supplies'
 import { UI } from '@/data/i18n'
@@ -98,7 +99,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
   useEffect(() => {
     const id = window.setInterval(() => {
       if (paused()) return
-      const { budget, menuBy, hired, active, lang } = restockRef.current
+      const { budget, savings, menuBy, hired, active, lang } = restockRef.current
       // (item 1645: past nought, on the suppliers' credit down to the line where it closes (game/money/economy's stockBudget))
       let money = budget
       for (const d of DISHES) {
@@ -126,11 +127,12 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         if (tossed.length && DISHES[active].id === d.id) talk('stock', UI[lang].tossed(personName(keeper ?? buyer, lang), tossed.map(([k, n]) => {
           const it = ALL_ITEMS.get(k) ?? d.bases.find((b) => b.id === k)
           return `${(it ? ingredientName(it, lang) : null) ?? k} ${n}`
-        }).join('、')))
+          // (item 2024: and what they'd cost: a kinki gone off unsold is as much as a night's wages)
+        }).join('、'), sumSaid(tossed.reduce((n, [k, q]) => n + costOf(ALL_ITEMS.get(k) ?? { price: 0 }) * q, 0))))
         // (item 787: nothing bought from six in the morning on, half gone by the opening and out the morning after; item 1977: what's ordered comes in a van: by how
         // fast each good goes, with what's on its way counted in)
         const { buy, cost, fuel } = plan
-          ? restockOrder(d, menuBy[d.id] ?? [], withOrders(stockRef.current), money, effective(buyer, fatigue, LATE.on) * 100, undefined, pricesOn(marketDay(clock)), { ...plan, pace: ON_ORDER.pace })
+          ? restockOrder(d, menuBy[d.id] ?? [], withOrders(stockRef.current), money, effective(buyer, fatigue, LATE.on) * 100, undefined, pricesOn(marketDay(clock)), { ...plan, pace: ON_ORDER.pace }, savings)
           : { buy: {} as Record<string, number>, cost: 0, fuel: 0 }
         if (!cost && !fuel) continue
         money -= cost + fuel

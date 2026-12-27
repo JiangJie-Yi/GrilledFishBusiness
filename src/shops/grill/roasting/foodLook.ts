@@ -33,11 +33,12 @@ export const EYE_LOOKS: Looks = { uChar: { value: 0 }, uSear: { value: 0 }, uSal
   uCookA: { value: 0.3 }, uCookB: { value: 0.3 }, uOil: { value: 0 }, uSide: { value: new THREE.Vector3(1, 0, 0) } }
 
 /** what each food is inside, cooked: what a bite shows (its picture is only its outside) */
-const FLESH: Record<string, string> = {
+export const FLESH: Record<string, string> = {
   Saury: '#e9dcc6', Mackerel: '#e6d6c0', Aji: '#efe4d2', Iwashi: '#d9c8b2', ExtraFish: '#f3ead9', Shishamo: '#f0e2c8', Nodoguro: '#f6efe2',
   Hokke: '#f3e9d6', Salmon: '#f39a68', Buri: '#ead2bb', Gindara: '#f8f1e4', Squid: '#fbf6ec', ShrimpSkewer: '#fbdccb', Scallop: '#fbf1dc',
   Yakitori: '#f4e2c9', PorkBelly: '#e4b08c', Sausage: '#e9a583', BloodCake: '#4a2a26', Onigiri: '#fdfaf0', NetMochi: '#fffdf6',
   GrilledShiitake: '#f3e6cd', KingOyster: '#f8efdd', GrilledCorn: '#f7dc86', Eggplant: '#e4dcae', Negi: '#eef0cf', Onion: '#f6eed6',
+  IseEbi: '#fdeee2', Kinki: '#fbf3e6', OdoriAyu: '#f3ead9', ToroIwashi: '#dcc9b0', EbiMaki: '#fbdccb',
   Carrot: '#f29a4c', Gobo: '#e8d9ba', Daikon: '#f8f5ea', Tomato: '#ee6a4a', Cucumber: '#dce9b0', Okra: '#d5e2a0', Shishito: '#cfe093',
   Piman: '#c3dc8c', Paprika: '#f4a55c', Asparagus: '#dbe7a8', Potato: '#f6dd96', SweetPotato: '#f5cd6a',
 }
@@ -47,6 +48,7 @@ const PLAIN_FLESH = '#f1e2c8'
 const INSIDE: Record<string, number> = {
   Yakitori: 1, ShrimpSkewer: 1, Scallop: 1, GrilledShiitake: 1, KingOyster: 1, Asparagus: 1, Gobo: 1, Squid: 1,
   Saury: 2, Mackerel: 2, Aji: 2, Iwashi: 2, ExtraFish: 2, Shishamo: 2, Nodoguro: 2, Hokke: 2, Salmon: 2, Buri: 2, Gindara: 2,
+  Kinki: 2, OdoriAyu: 2, ToroIwashi: 2, IseEbi: 1, EbiMaki: 1,
   Onigiri: 3, GrilledCorn: 3, Negi: 4, Onion: 4, PorkBelly: 4, Tomato: 5, Cucumber: 5, Okra: 5, Shishito: 5, Piman: 5, Paprika: 5, Eggplant: 5,
 }
 

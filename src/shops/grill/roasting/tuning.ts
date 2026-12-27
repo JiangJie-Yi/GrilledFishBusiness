@@ -95,7 +95,9 @@ export const BOWL_R = 0.4
  * plate (game/tray's TONG_TAKE_S for the first, TONG_S each after) and to go back down (s)
  */
 /** (item 276) what drips fat onto the coals as it grills: the oily fish and the meats */
-export const FATTY = /^(Saury|saury|Mackerel|mackerel|Salmon|Buri|Gindara|Hokke|Nodoguro|Iwashi|Aji|ayu|Shishamo|ExtraFish|PorkBelly|Sausage|Yakitori)$/
+export const FATTY = /^(Saury|saury|Mackerel|mackerel|Salmon|Buri|Gindara|Hokke|Nodoguro|Iwashi|Aji|ayu|Shishamo|ExtraFish|PorkBelly|Sausage|Yakitori|Kinki|OdoriAyu|ToroIwashi|EbiMaki)$/
+/** (item 2024, 「炎と煙が立ち上る」: 強火快烤，油滴到炭上竄火) how many times as often as the others' fat flares up on the coals: the opened sardines', their skin down to a high flame; the kinki's */
+export const FLARES: Readonly<Record<string, number>> = { ToroIwashi: 5, Kinki: 3, EbiMaki: 1.5 }
 export const TRAY_REST = 0.03 + 0.023
 export const TRAY_YAW = Math.atan2(0.59, 0.81)
 /** which way along the table the plating place is from the bowl (+1 or -1 along STACK_DIR); the tray stands 13 cm that way from the bowl's

@@ -70,13 +70,16 @@ import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
 import { coalAwaited, coalPace, coalStep, coalTakesRound, FIRE_LOW, fireCall, ownersCoal, coalMarkOf, FIRE_COLD, KINDLED_BY, KINDLING, laidBy, lightStep, lightTo, LIT, LIGHT_AT, HOT_AT, keptRate, roastRate } from '@/game/kitchen/fireTend'
 import { inSight, looksSoon, nextTrip, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kitchen/chefFlow'
 import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
+import { netFree } from '@/game/kitchen/netSpots'
 import { boardColumn, boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { fetchSays, ordersForCook } from '@/game/kitchen/kitchenCrew'
 import { entryPull, mainPull, pickOrders, takesAt, tooDear } from '@/game/kitchen/orderPick'
+import { isTreat, occasionOf, TREAT_IDS, treatPull, treatsOf } from '@/game/guests/purse'
+import { treatServed } from './guestbar/treatServed'
 import { pullOf as foodPull } from '@/data/appeal'
 import { CALLED_IN_MS, WALK_SEND_MS, type TicketKind, type TicketLine } from '@/game/kitchen/orderTickets'
 import { addWares, leftBehind, noWares, wareCount } from '@/game/service/ware'
-import { coalCharge, fairPrice } from '@/game/money/economy'
+import { coalCharge, fairPrice, takesOf } from '@/game/money/economy'
 import { getClock, minutesNow } from '@/ui/kit/clockStore'
 import { crewAnswer, crewCharmed, crewEcho, crewPraised } from '@/shops/grill/staff/crewTalk'
 import { charmOrders } from '@/data/charmLines'
@@ -139,9 +142,9 @@ import { askMotion } from '@/game/guests/motion'
 import { doesCue, nodsToEcho } from '@/game/guests/motionCues'
 import { loadOf } from '@/game/staff/crewMood'
 import { atHisFire, fireLeft, KITCHEN_SLID, DASHING, FED, SIDE_EATING, OWNER_DUE, CARRIED_NODES, OWNER_OUT, type ReadyPlate, ON_ITS_WAY, IN_HAND, EAT_PHASE, EAT_FEEL, PLATE_FACES, SAY_SEATED, BOWLS, RICE_AGAIN, RICE_SEATS, SIDE_SALE, FIRE_TEND, SKEWERS, CHOPS_USED, CHOPS_OFF, SEAT_LEFT, SEATS_UNCLEARED, GRIPES, gripe, meterWater, SUPPLIES, SICK, PLATING, READY_SLOTS, PLATES_OUT, PLATER_OUT, HELPER_OUT, OWNER_GRILL, FETCHER, SEAT_STICKS, SEAT_BONES, SEAT_SCRAPS, GUEST_DRANK, WHOLE_FISH, ALONG, drinkFor, hintCursor, PLATES_SET, SEATS_TAKEN, SERVICE, PANTRY, GRILL_COUNTERS, GRILL_OFFSET, GRILL_SCALE, GRILL_SEATS, FIRE_SHIFT, KITCHEN_DROP, LAY, toGrillScene, COOK_NOTCH, SOUS_NOTCH, seatTurn, seatLabel, LOW_RACK, PLATE_RACK } from './bar'
-import { freshFactor, sickChance } from '@/game/stock/freshness'
+import { freshFactor, sickChance, stalestOf } from '@/game/stock/freshness'
 import { NO_POINTER, zr } from '@/scene/interact/htmlProps'
-import { GAZE_AT, baseName, SIDE_LEAD, SIDE_MOST, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH, BALL_OVER, IN_FRONT } from './roasting/tuning'
+import { GAZE_AT, baseName, SIDE_LEAD, SIDE_MOST, TURN_AT, TURN_S, FIRE_SIDE, FIRE_INV, DONE_TINT, BURNT_TINT, CHAR_START, CHAR_FULL, FACE_CAMERA, SIPS, SOUP_TASTE, DISH_TASTE, FAN_GAIN, FAN_MAX, FAN_FADE, FAN_RISE, FAN_BURN, FIRE_FANNED_MAX, FAN_OVER_BURN, SIDE_EAT_S, FLIGHT_SECONDS, PIERCE_MS, LAY_DIR, STACK_DIR, ON_BOARD, ONE, PLATE_R, SLOT_GAP, PER_LAYER, PER_PLATE, ASH_GAIN, ASH_TINT, PLATE_STEP, DISH_TOP, BASKET_TOP, CONTAINER_TIP, BOWL_TOP, BOWL_R, FATTY, FLARES, TRAY_REST, TRAY_SIDE, TRAY_OFF, TONG_LEN, TONG_REST_OUT, TONG_LIE, TONG_LIFT_S, TONG_BACK_S, TONG_WAIT_MS, type TongPhase, TONG_X, TONG_Y, TONG_Z, TONG_M, TONG_QR, TONG_QU, TONG_AT, TONG_REST_TIP, BONE_SCALE, BONES_TIP, BOWL_PUSH, BOWL_RIM, EDIT_PIECES, DRAG_PIECES, PLATE_TOP, EAT_SECONDS, GUEST_EAT_SECONDS, BITES_PER_PIECE, UP, ZERO, SIZZLE_AT, HAND_OFFSET, BUCKET_SCALE, BIN_R, ROD_WS, TRASH_R, TRASH_H, FLOOR_BUCKET, FLOOR_TRASH, BALL_OVER, IN_FRONT } from './roasting/tuning'
 import { type Guest, MAX_SEATED, COUPLE_HIM, COUPLE_HER, PATIENCE } from './roasting/guests'
 import { tvEased, tvRound } from './roasting/tvRound'
 import { BAR_SEATS, BAR_AT_SCENE, BAR_FOOD_SCALE, PLATING_FRAME, SKEWER_SCALE, SKEWER_DROP, skewerHolderAt, skewerUsedAt, PLATING_DIR, readyFoodAt, TURN_Q, LOW_AT, REST_RAY, REST_STALE, TRAY_SPOT, TRAY_REST_MS, REST_SIDE, REST_ACROSS, REST_LONG, REST_ROLL, REST_BOX, drawnUp, seatFoodAt, HOVER_GLOW, PLATE_MIDDLE } from './roasting/barPlaces'
@@ -156,7 +159,7 @@ import { CHEF_TRIP, CHEF_CARRY, toRingPlace, crewPlaces } from './roasting/crew'
 import { hurry } from './roasting/rush'
 import { alongOf, carryInTongs, dropIt, homeward, leaveOff, takeUp, teethNow } from './roasting/tongsCarry'
 import { CHEF_TURN, glance, leaveTurn, lookIn, nextTurn, noneDue, turnDue, turning, turnLate, turnsFirst, turnWay } from './roasting/turnOver'
-import { DABBING, dabFrom, dabTop, handDabs, inHisHand, putOn, type Spice } from './roasting/handDabs'
+import { SHOWN, DABBING, dabFrom, dabTop, handDabs, inHisHand, putOn, type Spice } from './roasting/handDabs'
 import { dabOn, dabWaits, inAir, letUp, type DabLot } from '@/game/staff/dabs'
 import { BOUT, busyOf, flankLead, offFirst } from '@/game/staff/fireActs'
 import { comesOff, dueLong, isDue, leftPace, outOfHeat, takenFrom } from '@/game/staff/ownerDue'
@@ -3296,7 +3299,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const kind = kindOf(id).kind, cap = dishCap(blessed, seated)
       // (item 1965: and sat at the bar, their fish first)
       const main = (parts: readonly { id: string }[]) => (seated ? mainPull(orders, parts) : 1)
-      const theirs = (e: { parts: readonly { id: string }[]; price: number }) => entryPull(e) * likes(kind, e.parts, e.price) * main(e.parts), food = (x: string) => foodPull(x) * likes(kind, [{ id: x }]) * main([{ id: x }])
+      // (item 2024: the dearest dishes had by those with an occasion for them and the money, one or two of a night, and nobody else (game/guests/purse))
+      const treats = treatsOf(SHOP.day), treatFor = () => treatPull({ id, day: SHOP.day, stars: CROWD.stars, seated, treated: treats.has(id), had: treats.size })
+      const theirs = (e: NonNullable<typeof entries>[number]) => (isTreat(fairPrice(e)) ? treatFor() : entryPull(e) * likes(kind, e.parts, e.price) * main(e.parts)), food = (x: string) => foodPull(x) * likes(kind, [{ id: x }]) * main([{ id: x }])
       // (item 1945: what they'd have had anyway, and on top of it the one more they're drawn to)
       const usual = seated ? appetite(id, want, cap) : Math.min(want, cap)
       let lastPrice = 0
@@ -3312,6 +3317,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         // those who'd ordered them sat hours); to take away (item 1780) in a pulp clamshell of its own, the egg-drop soup not at all (a
         // takeaway with one was never ready before, 'cooking' 228 shop minutes: its box was packed only with what's grilled))
         if (!sideAllowed(orders, e.parts.map((pt) => pt.id), seated)) return false
+        const treat = isTreat(fairPrice(e))
+        if (treat && !devNext && !treatFor()) return false
         // (item 1973: to take away, only what there's a box and a bag for)
         if (by && !boxed(e.parts.map((pt) => pt.id))) return false
         // (to take away, only what can be grilled and packed in time, with all they've asked for so far (game/guests/lastOrders' takesOrder; item
@@ -3336,6 +3343,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         const kept: Record<string, number> = {}
         for (const q of warm) kept[q.id] = (kept[q.id] ?? 0) + 1
         if (onOrderEntry?.(e.key, id, reuse, pays, kept)) {
+          if (treat) treats.set(id, occasionOf(id, SHOP.day, CROWD.stars) ?? 'celebrate')
           // (its prep: rice washed and cooked, the soup, what's rinsed)
           meterWater('cooking', e.parts.length)
           for (const q of again) revive(q)
@@ -4156,7 +4164,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         Object.entries(dish.dabs).filter(([k, n]) => n > 0 && k !== 'water').map(([k]) => k).sort().join()
       // (and as fresh as what it was made from: a tired fish tastes of it)
       // (and as they're feeling: a dirty toilet, or one with no paper, sours what they eat after it)
-      const fresh = PANTRY.used[dish.id] ?? PANTRY.fresh[dish.id] ?? 100
+      // (item 2024: one made of the shop's own fish as fresh as those are, not always just in)
+      const fresh = stalestOf(Object.keys(takesOf(DISHES[0], dish.id)), (x) => PANTRY.used[x] ?? PANTRY.fresh[x])
       const taste = Math.max(0, tasteOf(dish) * freshFactor(fresh) - (asOrdered ? 0 : 15) - (WC_GRUMBLE.get(g.id) ?? 0))
       // (made with what wasn't fit to eat: likely as not it upsets their stomach, and they're off to the toilet)
       const sick = Math.random() < sickChance(fresh)
@@ -4366,7 +4375,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
   // (round grains and drops, crisp-edged (item 242: they were squares))
   const grainMaterial = useMemo(() => new THREE.PointsMaterial({ size: 0.024, sizeAttenuation: true, vertexColors: true, map: SOFT_DOT, alphaTest: 0.5 }), [])
   /** (`onto`, item 1829: off the owner's fingers onto a piece, all along what's on its rod: most of them stay on it, the rest go on past) */
-  const emit = (kind: Seasoning, from: THREE.Vector3, count: number, onto?: Piece) => {
+  const emit = (kind: Seasoning, from: THREE.Vector3, count: number, onto?: Piece, snow = false) => {
     const { pos, col, vel, life } = grains
     const c = GRAIN_COLORS[kind]
     for (let n = 0; n < count; n++) {
@@ -4380,7 +4389,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       life[i] = 0.9
       if (!onto) continue
       alongOf(onto, 0.15 + 0.75 * Math.random(), GRAIN_TO)
-      const dx = GRAIN_TO.x + (Math.random() - 0.5) * 0.08 - pos[i * 3], dz = GRAIN_TO.z + (Math.random() - 0.5) * 0.08 - pos[i * 3 + 2], t = inAir(Math.hypot(dx, dz))
+      const dx = GRAIN_TO.x + (Math.random() - 0.5) * 0.08 - pos[i * 3], dz = GRAIN_TO.z + (Math.random() - 0.5) * 0.08 - pos[i * 3 + 2], t = snow ? Math.sqrt((2 * Math.max(0.1, from.y - GRAIN_TO.y)) / GRAIN_FALL) * (0.85 + 0.3 * Math.random()) : inAir(Math.hypot(dx, dz))
       vel[i * 3] = dx / t; vel[i * 3 + 1] = letUp(from.y - GRAIN_TO.y, t, GRAIN_FALL); vel[i * 3 + 2] = dz / t
       if (Math.random() < 0.7) life[i] = t
     }
@@ -4398,7 +4407,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     if (byHand && fr) dabFrom(fr, LOT_AT); else { dabTop(p, LOT_AT); LOT_AT.y += 0.16 }
     for (const k of one.kinds) {
       coat(p, k, DAB * share)
-      emit(k, LOT_AT, Math.round((byHand && (one.how === 'spoon' || k === 'salt') ? 54 : 30) * share), p)
+      // (item 2024: from up high, twice as much of it, falling by itself)
+      const snow = byHand && k === 'salt' && SHOWN.has(p.id)
+      emit(k, LOT_AT, Math.round((snow ? 120 : byHand && (one.how === 'spoon' || k === 'salt') ? 54 : 30) * share), p, snow)
       if (first) seasonSound(k)
     }
     // (item 1866: off a brush a drop or two runs down past it onto the coals: they hiss, a wisp of smoke goes up)
@@ -5569,8 +5580,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       held.sort(firstOrderedFirst)
       for (let i = 0; i < held.length; i++) {
         const p = held[i]
-        let free = -1
-        for (let k = 0; k < spots.length; k++) if (!taken.has(k)) { free = k; break }
+        const free = netFree(taken, spots.length, !!roast.netWhole?.includes(p.id))
         if (free < 0) break
         p.netSpot = free
         taken.add(free)
@@ -5910,8 +5920,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             sizzleBurst(p.node.getWorldPosition(SIZZLE_AT), 1)
             WISP_FEED.to?.({ key: `done-${p.key}`, at: [0, 0.05, 0], on: p.node })
           }
-          if (FATTY.test(p.id) && r > 0.33 && r < 1.1 && heatOf() > 0.15 && Math.random() < dt * 0.14) {
-            FIRE_FLARE.fat = Math.max(FIRE_FLARE.fat, 0.55 + 0.45 * Math.random())
+          // (item 2024: the fattest of them oftener, and higher (tuning's FLARES))
+          const flares = FLARES[p.id] ?? 1
+          if (FATTY.test(p.id) && r > (flares > 1 ? 0.15 : 0.33) && r < 1.1 && heatOf() > 0.15 && Math.random() < dt * 0.14 * flares) {
+            FIRE_FLARE.fat = Math.max(FIRE_FLARE.fat, (flares > 1 ? 0.8 : 0.55) + (flares > 1 ? 0.2 : 0.45) * Math.random())
             sizzleBurst(p.node.getWorldPosition(SIZZLE_AT), 0.8)
           }
         }
@@ -5973,6 +5985,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             p.flight = 1
             // (and steaming, as its customer has it before them (item 1831: only at the plating place, before))
             WISP_FEED.to?.({ key: `seat-${p.key}`, at: [0, STEAM_FROM, 0], on: p.node })
+            // (item 2024: the lobster, the kinki: those by them look round at it (guestbar/treatServed))
+            if (TREAT_IDS.has(p.id)) treatServed({ dish: p.id, name: nameOf(p.id), guest: p.guest, seat: p.seat, at: p.node.getWorldPosition(SIZZLE_AT), near: guests.current, lang,
+              free: (id) => guests.current.some((g) => g.id === id && (g.state === 'waiting' || g.state === 'eating')) && !SAY_SEATED.away(id), say: (text, id) => onSay?.('guest', text, id) })
           } else if (SERVICE.carried.has(p.key)) {
             // (on the server's tray, where they hold it: its spot moved with it, as above; the bar hands it in its own frame)
             // (item 1133: and noted, for the server's frame to move it on with its plate this frame (CARRIED_NODES))

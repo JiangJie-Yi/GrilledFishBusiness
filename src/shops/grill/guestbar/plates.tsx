@@ -11,7 +11,7 @@ import { CLEAN_AT, STACK_CAP } from '@/game/service/plates'
 import { PLATE_KINDS } from '@/game/service/plateKinds'
 import { plateGoes } from '@/game/service/tray'
 import { PLATING, WHOLE_FISH, type DrinkId } from '@/shops/grill/bar'
-import { BONES_GEO, BONE_MAT, headOn } from '@/shops/grill/kitchen/fishBones'
+import { BONES_GEO, BONE_MAT, headOn, spinesOf } from '@/shops/grill/kitchen/fishBones'
 import type { Laid } from '@/shops/grill/roasting/morsel'
 import { inkModel } from '@/scene/render/inkHull'
 import { HeldCup } from '@/shops/grill/decor/cupTube'
@@ -29,12 +29,17 @@ function FishHead({ id }: { id?: string }) {
   const head = useMemo(() => headOn(id), [id])
   return <primitive object={head} />
 }
+/** (item 2024) its spine: two of them, or none, by its kind */
+function Spines({ id }: { id: string }) {
+  const bones = useMemo(() => spinesOf(id), [id])
+  return <primitive object={bones} />
+}
 /** (item 1947) and the bones of what was eaten off it, where the chopsticks left them: the ones that lay there while it was being eaten gone as these come */
 function LaidBones({ laid }: { laid: readonly Laid[] }) {
   useLayoutEffect(() => { for (const b of laid) b.from.removeFromParent() }, [laid])
   return laid.map((b, i) => (
     <group key={i} name="plate-bones" position={b.at} rotation-y={b.yaw} scale={b.size}>
-      <mesh geometry={BONES_GEO} material={BONE_MAT} />
+      <Spines id={b.fish} />
       <FishHead id={b.fish} />
     </group>
   ))

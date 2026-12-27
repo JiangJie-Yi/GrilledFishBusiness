@@ -5,7 +5,9 @@ import { nameIn, type Lang } from './i18n'
 export type Storage = 'frozen' | 'chilled' | 'ambient'
 
 const FROZEN = new Set(['ExtraFish', 'Saury', 'Mackerel', 'Aji', 'Iwashi', 'Shishamo', 'Salmon', 'Hokke', 'Buri', 'Gindara', 'Nodoguro',
-  'ShrimpSkewer', 'Squid', 'Scallop', 'Edamame'])
+  'ShrimpSkewer', 'Squid', 'Scallop', 'Edamame',
+  // (item 2024: these three made of the ayu, the sardines, the prawns and the pork: where the second cook goes for them)
+  'OdoriAyu', 'ToroIwashi', 'EbiMaki'])
 // (and the seasonings that keep dry: salt, the peanut powder, shichimi; the sauces, once opened, go in the fridge)
 // (the rice balls' rice too: white rice keeps at room temperature, in its sacks by the sake (the owner's))
 // (the onions and burdock in their sacks on the floor too; the leeks, the daikon and the carrots chilled (the carrots moved to the fridge, the
@@ -65,6 +67,8 @@ const STOCK_NAMES: Record<string, Names & { has?: Partial<Names> }> = {
   // is, not grilled)
   ShrimpSkewer: { zh: '鮮蝦', ja: '海老', en: 'Shrimp' },
   Scallop: { zh: '干貝', ja: 'ホタテ', en: 'Scallop' },
+  // (item 2024: come in alive, in damp sawdust; the kinki whole on ice)
+  IseEbi: { zh: '伊勢龍蝦（活）', ja: '伊勢海老（活）', en: 'Live spiny lobster' },
   Yakitori: { zh: '雞腿肉', ja: '鶏もも肉', en: 'Chicken thigh' },
   PorkBelly: { zh: '豬五花', ja: '豚バラ', en: 'Pork belly' },
   NetMochi: { zh: '年糕', ja: '餅', en: 'Mochi' },

@@ -24,6 +24,10 @@ const HOW: Record<Spice, DabHow> = { salt: 'pinch', soy: 'brush', milk: 'brush',
 /** (s) how long it can wait for him: over the fire; set down off it (its plate waits with it). (Item 1866: 5 over the fire, and what he'd no time for by then
  * went on by itself: now he's at each for as long as it takes, with a row of them waiting) */
 const WAIT = { fire: 14, off: 2.5 }
+/** (item 2024, off the owner's list of a robata's: salt flung on by the handful) what's salted from up high for all to see: his hand well over it, half as long again at it, twice the
+ * salt off his fingers falling by itself like snow (Roasting's lotOn) */
+export const SHOWN: ReadonlySet<string> = new Set(['IseEbi', 'Kinki', 'OdoriAyu', 'ToroIwashi'])
+const HIGH = 0.64, SHOWN_S = 1.5
 /** set down off the fire no further from his place than this, his hand comes over it (the tray by the fire; not the plating place, two metres and more off) */
 const NEAR = 1.7
 
@@ -99,7 +103,7 @@ function overFood(p: Piece, kind: Spice, how: DabHow, u: number, L: number) {
   const far = OUT.length() || 1
   OUT.divideScalar(far)
   if (how === 'brush') P.addScaledVector(OUT, SKIN)
-  else P.y = Math.max(P.y, kind === 'lemon' ? P.y : dabTop(p, Q).y) + (kind === 'lemon' ? OVER.lemon : OVER[how])
+  else P.y = Math.max(P.y, kind === 'lemon' ? P.y : dabTop(p, Q).y) + (kind === 'lemon' ? OVER.lemon : kind === 'salt' && SHOWN.has(p.id) ? HIGH : OVER[how])
   // (the handle back toward him, the flatter the further off it is)
   const flat = L > 0 ? THREE.MathUtils.clamp((far - LEANS.from) / 1.1, 0.42, 0.93) : 0
   HAND.copy(P).addScaledVector(OUT, flat * L)
@@ -111,6 +115,7 @@ function goRound(f: THREE.Object3D, tools: readonly RowTool[], held: RowTool | n
   const t = tools.find((x) => x.kind === kind) ?? null
   if (HELD.tool !== t) letGoOf()
   // (the player has it in hand: his own hand empty over it, as before)
+  G.dabHigh = kind === 'salt' && SHOWN.has(one.on.id)
   if (!t || held === t) { HELD.tool = null; G.dabHandOn = false; return }
   const L = legOf(D, ROUND_NOW), pinch = kind === 'salt', long = kind === 'salt' || kind === 'lemon' ? 0 : gripOf(t).length() * HOLD_AT
   HELD.tool = t; HELD.frame = f; HELD.long = long
@@ -198,7 +203,8 @@ export function handDabs(f: THREE.Object3D, dt: number, free: boolean, here: boo
   there = here
   if (!D.now || D.t === 0) roundOf(busy, ROUND_NOW)
   mostFirst(D, far)
-  const begun = stepDabs(D, dt, free, dabS(busy), whereIs, lot, DAB_AT, ROUND_NOW)
+  const next = D.now ? undefined : D.line[0]
+  const begun = stepDabs(D, dt, free, dabS(busy) * (next?.kinds[0] === 'salt' && SHOWN.has(next.on.id) ? SHOWN_S : 1), whereIs, lot, DAB_AT, ROUND_NOW)
   if (!D.now) { if (was) { G.dabUntil = 0; G.dabHandOn = false; letGoOf() } return false }
   if (begun) G.dab = D.now.how
   f.localToWorld(dabTop(D.now.on, G.dabAt))

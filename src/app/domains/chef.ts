@@ -1,7 +1,8 @@
 // (item 1140: out of App.tsx) the chef: cooking, the menu he makes, his talk; buying in and restocking
 import { type Dish as DishInfo, DISHES } from '@/data/menu'
-import { type Seasoning, findItem, signature, recipeKey, MENU_MIN, MENU_MAX, partName, SEASON_NAME } from '@/data/recipes'
-import { takesOf, partCost, menuPrice, goodsOf, roomFor, costOf, averageOrder, eachOrder, topUpOrder, hasFood, takeNeed, stockBudget } from '@/game/money/economy'
+import { type Seasoning, findItem, signature, recipeKey, MENU_MIN, MENU_MAX, partName, SEASON_NAME, HOUSE_DISHES, withWay } from '@/data/recipes'
+import { money as sumSaid } from '@/data/currency'
+import { takesOf, partCost, menuPrice, goodsOf, roomFor, costOf, averageOrder, eachOrder, topUpOrder, hasFood, takeNeed, stockBudget, dearGood } from '@/game/money/economy'
 import { dishName, understand, bestDabs, expectedTaste, cookable } from '@/game/kitchen/chefChat'
 import { nameIn, tl } from '@/data/i18n'
 import { ingredientName } from '@/data/storage'
@@ -77,10 +78,10 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     })
     return made
   }
-  /** the dishes not yet tried, the best first (a less able chef is less sure which those are) */
+  /** the dishes not yet tried, the best first (a less able chef is less sure which those are); (item 2024) none of what's dear to buy (the lobster, the kinki): made only when it's asked for by name */
   const untriedIdeas = (d: DishInfo, skill: number) => {
     const tried = (id: string, dabs: Seasoning[]) => !!notes[id]?.tries.some((tr) => signature(tr.dabs).join('+') === dabs.join('+'))
-    return trialIdeas(d).filter((x) => !tried(x.id, x.dabs))
+    return trialIdeas(d).filter((x) => !dearGood(x.id) && !tried(x.id, x.dabs))
       .map((x) => ({ ...x, guess: x.taste + (Math.random() - 0.5) * (1 - skill) * 40 }))
       .sort((a, b) => b.guess - a.guess)
   }
@@ -102,7 +103,8 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
     const cooks = cooksNow(d)
     const listed = new Set(entriesOf(d.id).map((e) => e.key))
     // (item 1977: and what's ordered counted with it: a new shop's menu is made up while its first van's still unloading)
-    const pool = trialIdeas(d).filter((x) => !listed.has(recipeKey(x.id, x.dabs)) && hasFood(d, withOrders(stock), x.id))
+    // (item 2024: nor what's dear to buy, the lobster and the kinki: put on by the owner, or not at all)
+    const pool = trialIdeas(d).filter((x) => !dearGood(x.id) && !listed.has(recipeKey(x.id, x.dabs)) && hasFood(d, withOrders(stock), x.id))
       .map((x) => ({ ...x, pick: x.taste + Math.random() * 18 })).sort((a, b) => b.pick - a.pick)
     // (the menu's every section with something in it (item 470, the owner's 「菜單在整合一下」): the dishes off the fire (the fried, the egg's,
     // the rice's, the soup's) put up first, one each that's in stock; the grill's after them, the best first)
@@ -173,7 +175,8 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
         const chose = intent.dabs === null
         const best = bestDabs(d, intent.id)
         // (left to him, a less able chef sometimes reaches for the second best)
-        const dabs = intent.dabs ?? (best.length ? [Math.random() < skill || best.length < 2 ? best[0] : best[1]] : [])
+        // (item 2024: one named for how it's made, always so, whatever else is on it)
+        const dabs = intent.dabs ?? withWay(intent.id, best.length ? [Math.random() < skill || best.length < 2 ? best[0] : best[1]] : [])
         const exp = expectedTaste(d, intent.id, dabs)
         const made = chefCook(d, [{ id: intent.id, dabs, taste: exp }], 1, skill)
         const name = nameOf(intent.id, dabs)
@@ -183,6 +186,15 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
       case 'batch': {
         const made = chefCook(d, untriedIdeas(d, skill), intent.n, skill)
         reply = made.length ? T.batch(made.map((m) => m.name)) : T.batchNone()
+        break
+      }
+      case 'fresh': {
+        // (item 2024) the house's new dishes not tried yet, each made its own way, those there's food for; the rest, what to buy in first and for how much
+        const left = HOUSE_DISHES.filter((id) => !notes[id]?.tries.length), can = left.filter((id) => hasFood(d, stock, id))
+        const made = chefCook(d, can.map((id) => { const dabs = withWay(id, []); return { id, dabs, taste: expectedTaste(d, id, dabs) } }), can.length, skill)
+        const short = left.filter((id) => !can.includes(id)).flatMap((id) => Object.keys(takesOf(d, id)).filter((k) => !(stock[k] > 0)))
+          .filter((k, i, all) => all.indexOf(k) === i).map((k) => { const g = findItem(d, k)!; return `${ingredientName(g, lang)} ${sumSaid(dayPrice(g, marketDay(getClock())))}` })
+        reply = [made.length ? T.batch(made.map((m) => m.name)) : '', short.length ? T.newNeeds(short) : ''].filter(Boolean).join(lang === 'en' ? ' ' : '') || T.newNone()
         break
       }
       case 'menu': {
@@ -222,7 +234,7 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
         const label = intent.food[lang]
         const have = intent.ids.filter((id) => hasFood(d, stock, id))
         const idea = untriedIdeas(d, skill).find((x) => have.includes(x.id))
-          ?? have.map((id) => ({ id, dabs: bestDabs(d, id).slice(0, 1) }))
+          ?? have.filter((id) => !dearGood(id)).map((id) => ({ id, dabs: bestDabs(d, id).slice(0, 1) }))
             .sort((a, b) => expectedTaste(d, b.id, b.dabs) - expectedTaste(d, a.id, a.dabs))[0]
         if (!idea) {
           reply = T.byKindNone(label)
@@ -307,7 +319,8 @@ export function useChef(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: Shop
       if (!n) continue
       if (ai) book('revenue', -x.price * n)
       book('food', -costOf(x) * n)
-      const parts = (x as { includes?: Record<string, number> }).includes ?? { [x.id]: 1 }
+      // (item 2024: one made of the shop's own food, what it's made of: there were portions of the dish itself in the stock)
+      const parts = takesOf(dish, x.id)
       setStock((st) => {
         const next = { ...st }
         for (const [k, q] of Object.entries(parts)) next[k] = (next[k] ?? 0) + q * n

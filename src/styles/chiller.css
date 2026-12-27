@@ -340,6 +340,11 @@
   user-select: none;
 }
 
+/* (item 2024) a dear good's own, the only one on its card: what it costs in it, the whole row */
+.chiller-dear {
+  grid-column: 1 / -1;
+}
+
 .chiller-btn:hover {
   background: #2f6f9f;
 }

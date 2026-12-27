@@ -118,8 +118,10 @@ export type Roast = {
   tray?: [number, number, number]
   /** items toasted on the little grill net over the coals rather than on a skewer (they puff up as they cook) */
   net?: string[]
-  /** where the net holds them (x, z in the dish): one per spot, the rest wait until a spot frees up */
+  /** where the net holds them (x, z in the dish): one per spot, the rest wait until a spot frees up; the last is its middle, for `netWhole` */
   netSpots?: [number, number][]
+  /** (item 2024) of the net's, what takes the whole of it, on its middle: nothing else there with it (game/kitchen/netSpots) */
+  netWhole?: string[]
   /** skewers that turn on their stick to face the camera (flat food, seen side-on otherwise) */
   faceCamera?: string[]
   /** soups set on the table (not roasted): clicked a few times to drink */
@@ -178,10 +180,18 @@ export const DISHES: Dish[] = [
       { id: 'Buri', name: '鰤魚', ja: '鰤', en: 'Yellowtail', price: yen(880), kcal: 260 },
       { id: 'Gindara', name: '銀鱈', ja: '銀鱈', en: 'Black Cod', price: yen(1280), kcal: 250 },
       { id: 'Nodoguro', name: '紅喉', ja: 'のどぐろ', en: 'Blackthroat Seaperch', price: yen(2800), kcal: 200 },
+      // (item 2024, the owner's 「這邊的品項加入一下，價格也參考下。」: five off a robata's list of what's most asked for, at its prices. The lobster and the kinki come in as themselves, one at a time
+      // (game/money/economy's `dear`); the ayu on its dancing skewer, the opened sardines (his 「就沙丁魚，大肥沙丁魚是品名，看起來像是烹料的方法不同」) and the prawn rolled in pork are the shop's own ayu,
+      // sardines, prawns and pork belly made another way (`madeOf`), nothing more to keep; each named for how it's made (data/recipes' HOUSE_WAY))
+      { id: 'IseEbi', name: '伊勢龍蝦', ja: '伊勢海老', en: 'Spiny Lobster', price: yen(19800), kcal: 330 },
+      { id: 'Kinki', name: '喜知次', ja: 'きんき', en: 'Kinki Rockfish', price: yen(14300), kcal: 350 },
+      { id: 'OdoriAyu', name: '鹽烤香魚踊串', ja: '鮎の塩焼き 踊り串', en: 'Dancing Salt-Grilled Ayu', price: yen(2200), kcal: 220, madeOf: { ExtraFish: 2 } },
+      { id: 'ToroIwashi', name: '大肥沙丁魚', ja: '大とろいわし', en: 'Fatty Sardine', price: yen(1628), kcal: 340, madeOf: { Iwashi: 2 } },
       { id: 'GrilledCorn', name: '玉米', ja: 'とうもろこし', en: 'Grilled Corn', price: yen(380), kcal: 120 },
       { id: 'GrilledShiitake', name: '香菇', ja: '椎茸', en: 'Shiitake', price: yen(330), kcal: 15 },
       { id: 'Onigiri', name: '飯糰', ja: 'おにぎり', en: 'Soy Onigiri', price: yen(250), kcal: 220 },
       { id: 'ShrimpSkewer', name: '蝦串', ja: '海老串', en: 'Shrimp', price: yen(450), kcal: 60 },
+      { id: 'EbiMaki', name: '蝦捲串', ja: 'えび巻串', en: 'Pork-Wrapped Prawn', price: yen(660), kcal: 210, madeOf: { ShrimpSkewer: 1, PorkBelly: 1 } },
       { id: 'Sausage', name: '香腸', ja: 'ソーセージ', en: 'Sausage', price: yen(450), kcal: 190 },
       { id: 'Potato', name: '馬鈴薯', ja: 'じゃがいも', en: 'Potato', price: yen(400), kcal: 130 },
       { id: 'SweetPotato', name: '地瓜', ja: 'さつまいも', en: 'Sweet Potato', price: yen(380), kcal: 170 },
@@ -223,6 +233,8 @@ export const DISHES: Dish[] = [
       // (item 630, the owner's 「客人很容易等太久……或是把烤物時間縮短」: a quarter shorter, the fish half an hour of the shop's minutes)
       times: { Fish: 30, ExtraFish: 30, Saury: 26, Mackerel: 34, Aji: 26, Iwashi: 19, Shishamo: 15, Salmon: 30, Hokke: 34,
         Buri: 30, Gindara: 34, Nodoguro: 30, GrilledCorn: 23, GrilledShiitake: 15, Onigiri: 19, ShrimpSkewer: 15,
+        // (item 2024: the lobster's halves on the net, the thick kinki as long as the hokke, two ayu on their skewers, the opened sardines quick over a high flame, the pork round the prawns done through)
+        IseEbi: 36, Kinki: 34, OdoriAyu: 32, ToroIwashi: 15, EbiMaki: 19,
         Sausage: 19, Potato: 41, SweetPotato: 41,
         Yakitori: 23, PorkBelly: 23, Squid: 19, Shishito: 11,  KingOyster: 15, Asparagus: 11, Okra: 11, Scallop: 15, BloodCake: 15,
         Onion: 19, Negi: 11, Carrot: 15, Gobo: 15, Daikon: 19,
@@ -231,20 +243,24 @@ export const DISHES: Dish[] = [
       names: { Fish: '香魚', ExtraFish: '香魚', Saury: '秋刀魚', Mackerel: '鯖魚', Aji: '竹筴魚', Iwashi: '沙丁魚', Shishamo: '柳葉魚',
         Salmon: '鮭魚', Hokke: '花魚', Buri: '鰤魚', Gindara: '銀鱈', Nodoguro: '紅喉', GrilledCorn: '玉米', GrilledShiitake: '香菇', Onigiri: '飯糰',
         ShrimpSkewer: '蝦串', Sausage: '香腸', Potato: '馬鈴薯', SweetPotato: '地瓜',
+        IseEbi: '伊勢龍蝦', Kinki: '喜知次', OdoriAyu: '香魚踊串', ToroIwashi: '大肥沙丁魚', EbiMaki: '蝦捲串',
         Yakitori: '雞肉串', PorkBelly: '五花串', Squid: '魷魚', Shishito: '獅子唐',  KingOyster: '杏鮑菇', Asparagus: '蘆筍', Okra: '秋葵', Scallop: '干貝', BloodCake: '米血',
         Onion: '洋蔥', Negi: '大蔥', Carrot: '紅蘿蔔', Gobo: '牛蒡', Daikon: '白蘿蔔',
         Tomato: '番茄', Cucumber: '小黃瓜', Eggplant: '茄子', Piman: '青椒', Paprika: '甜椒',
         NetMochi: '年糕' },
-      loose: ['Potato', 'SweetPotato', 'NetMochi', 'Onigiri', 'Onion', 'Daikon'],
+      loose: ['Potato', 'SweetPotato', 'NetMochi', 'Onigiri', 'Onion', 'Daikon', 'IseEbi'],
       // toasted on the grill net, which holds three at a time between them (the rest wait their turn)
       // (the onion rounds and the daikon steak too: too wide for the ring of skewers, as they're done at a robata anyway)
-      net: ['NetMochi', 'Onigiri', 'Onion', 'Daikon'],
-      faceCamera: ['ShrimpSkewer'],
+      net: ['NetMochi', 'Onigiri', 'Onion', 'Daikon', 'IseEbi'],
+      // (item 2024: the lobster, split, its two halves side by side: the whole of the net to itself)
+      netWhole: ['IseEbi'],
+      faceCamera: ['ShrimpSkewer', 'EbiMaki'],
       drinks: ['MisoSoup', 'Sake'],
       // the net's three spots (x, z); the model's mochi sits on the first, its onigiri on the second. In a row across the net as the grill's
       // camera sees it (its across is (0.84, -0.55) in the model's x and z), 0.22 apart: two of them stood nearly one behind the other, and
       // two rice balls there (each standing, 20 cm across) looked piled one on the other (the owner: they can't be stacked like this)
-      netSpots: [[-0.173, 0.138], [-0.016, -0.025], [0.195, -0.104]],
+      // (item 2024: and the last its middle, for what takes the whole of it (`netWhole`))
+      netSpots: [[-0.173, 0.138], [-0.016, -0.025], [0.195, -0.104], [0, 0]],
       // just outside the stones, to the upper right of the fire as the camera sees it
       // (kept clear of the corn skewer at -55°, which used to stand right in front of it)
       // plates and dishes on the right of the fire as the camera sees it, the box and the bucket on the left
@@ -290,7 +306,7 @@ export const DISHES: Dish[] = [
       // (Roasting moves net items between the net's spots; listing them here keeps Dish from treating them as
       // skewers on the fire ring)
       slots: { NetMochi: [[0.1, 0.07], [0.06, -0.11]], Onigiri: [[0.06, -0.11], [-0.11, 0.0]], Onion: [[0.06, -0.11], [-0.11, 0.0]],
-        Daikon: [[0.06, -0.11], [0.1, 0.07]],
+        Daikon: [[0.06, -0.11], [0.1, 0.07]], IseEbi: [[0, 0], [0, 0]],
         // a second bowl of soup behind the first
         MisoSoup: [[2.201, 0.009]] },
       // the miso soup and the sake taken out to try (the shop shut; open, the soup's ladled from the pot to each customer's place): at the
@@ -315,9 +331,14 @@ export const DISHES: Dish[] = [
 
 const DIGITS = '〇一二三四五六七八九'
 
-/** 25 -> 二十五, 120 -> 一百二十, 1280 -> 一千二百八十: the way prices are brushed on menu strips (item 1738: the yen's thousands too). */
-export function toChineseNumber(n: number): string {
+/** 25 -> 二十五, 120 -> 一百二十, 1280 -> 一千二百八十: the way prices are brushed on menu strips (item 1738: the yen's thousands too; item 2024: 19800 -> 一萬九千八百, the ten thousand as the page's language
+ * writes it, `wan`). */
+export function toChineseNumber(n: number, wan: '萬' | '万' = '萬'): string {
   if (n === 0) return DIGITS[0]
+  if (n >= 10000) {
+    const rest = n % 10000
+    return `${toChineseNumber(Math.floor(n / 10000), wan)}${wan}${rest ? (rest < 1000 ? '〇' : '') + toChineseNumber(rest, wan) : ''}`
+  }
   if (n >= 1000) {
     const rest = n % 1000
     return `${DIGITS[Math.floor(n / 1000)]}千${rest ? (rest < 100 ? '〇' : '') + toChineseNumber(rest) : ''}`
@@ -333,10 +354,10 @@ export function toChineseNumber(n: number): string {
   return parts.join('')
 }
 
-/** a price on a menu board or a tag (item 1738): in the currency shown, in kanji numerals where it's brushed so (in yen and NT$, whole);
+/** a price on a menu board or a tag (item 1738): in the currency shown, in kanji numerals where it's brushed so (in yen and NT$, whole; `ja`: as Japanese writes them, 万);
  * in figures in English, and in US dollars (4.95: the cents have no kanji a board would brush) */
-export function boardPrice(ntd: number, kanji: boolean, cur: Currency = currencyNow()): string {
+export function boardPrice(ntd: number, kanji: boolean | 'ja', cur: Currency = currencyNow()): string {
   if (cur === 'USD') return moneyFigure(ntd, cur)
   const n = Math.round(inCurrency(ntd, cur))
-  return kanji ? toChineseNumber(n) : String(n)
+  return kanji ? toChineseNumber(n, kanji === 'ja' ? '万' : '萬') : String(n)
 }

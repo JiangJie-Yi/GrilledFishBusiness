@@ -41,7 +41,7 @@ let TAG_TOPS_NOW = tagTops(2)
 const TAG_PX: [number, number] = [56, 256]
 const TAG_FONT = '"LXGW WenKai TC", "Noto Serif TC", serif'
 /** a tag: a dish, or (`head`) the plaque before a section's dishes; `en`: in English, written along it from the top down, what goes on it (`note`) smaller beside its name (item 1938) */
-type TagRow = BoardRow & { en?: boolean }
+type TagRow = BoardRow & { en?: boolean; ja?: boolean }
 /** how many go on the first row (item 716, game/kitchen/menuTags: the two rows even, broken where a section begins near the middle) */
 const splitOf = (rows: TagRow[]) => tagSplit(rows.map((r) => !!r.head), TAG_COLS)
 /** words along a tag, from the top down (turned a quarter round to the right, as a book's back reads), their line's middle at `x`, as big as `size` at most and `most` long */
@@ -122,7 +122,7 @@ function paintTags(g: CanvasRenderingContext2D, rows: TagRow[]) {
     }
     // (the dish down it, as big as fits, a long one in two columns read right then left, split where its seasoning starts (佐…, …焼き);
     // its price in kanji under it, smaller)
-    const chars = [...r.name], price = [...boardPrice(r.price, true)]
+    const chars = [...r.name], price = [...boardPrice(r.price, r.ja ? 'ja' : true)]
     const at = chars.length <= 6 ? chars.length : r.name.indexOf('佐') > 1 ? [...r.name.slice(0, r.name.indexOf('佐'))].length
       : r.name.indexOf('焼き') > 1 ? [...r.name.slice(0, r.name.indexOf('焼き'))].length : Math.ceil(chars.length / 2)
     const cols = at >= chars.length ? [chars] : [chars.slice(0, at), chars.slice(at)]
@@ -193,7 +193,7 @@ function tagsGeometry(n: number, split: number, z0: number, z1: number, tops: [n
 /** what the tags say: the menu's dishes in its order, each once, in the page's language (item 1938: in English the shop's Japanese had been on them); before each
  * section's, where there's more than one, its plaque (item 471: 烤物, 炸物… as the menu board has them, item 470) */
 function tagRows(lang: string): TagRow[] {
-  const en = lang === 'en', rows: TagRow[] = boardRows(SHOP_MENU.dishes, en ? 'en' : lang === 'ja' ? 'ja' : 'zh').map((r) => (en ? { ...r, en } : r))
+  const en = lang === 'en', rows: TagRow[] = boardRows(SHOP_MENU.dishes, en ? 'en' : lang === 'ja' ? 'ja' : 'zh').map((r) => (en ? { ...r, en } : lang === 'ja' ? { ...r, ja: true } : r))
   // (a section's plaque never left last on the wall without a dish after it)
   const kept = rows.slice(0, TAG_COLS * 2)
   return kept.length && kept[kept.length - 1].head ? kept.slice(0, -1) : kept
@@ -329,7 +329,7 @@ export function MenuTags({ z0, z1 }: { z0: number; z1: number }) {
     const g = c.getContext('2d')!
     paintTags(g, rows)
     TAG_TEX.needsUpdate = true
-    const text = rows.map((r) => r.name + (r.note ?? '') + boardPrice(r.price, !r.en)).join('')
+    const text = rows.map((r) => r.name + (r.note ?? '') + boardPrice(r.price, r.en ? false : r.ja ? 'ja' : true)).join('')
     void document.fonts?.load(`700 40px "LXGW WenKai TC"`, text).then(() => {
       if (TAG_ROWS_NOW !== rows) return
       paintTags(g, rows)

@@ -10,7 +10,7 @@ import { CUPS, CUPS_START } from '@/game/stock/cupStock'
 import { consumablesStart } from '@/game/stock/consumables'
 import { feature, scenario } from './bdd'
 import { DISHES } from '@/data/menu'
-import { LEAN_PAR, PAR, REORDER_AT, SIDE_LOW, SIDE_PAR, inPacks, keepsDry, orderedLean, parOf, restockOrder, topUpOrder, goodsOf, costOf, type Stock } from '@/game/money/economy'
+import { LEAN_PAR, PAR, REORDER_AT, SIDE_LOW, SIDE_PAR, inPacks, keepsDry, orderedLean, parOf, restockOrder, topUpOrder, goodsOf, plainGoods, costOf, type Stock } from '@/game/money/economy'
 import { storageOf } from '@/data/storage'
 import { CHARCOAL, SEASON_GOODS, SEASON_PAR } from '@/game/stock/supplies'
 import type { Entry } from '@/data/recipes'
@@ -80,7 +80,7 @@ feature('倉儲自動補貨', () => {
     when('一鍵補貨', (w) => { w.o = topUpOrder(grill, w.stock) })
     then('庫存超過的那樣不再買', (w) => { expect(w.o.buy[w.rich]).toBeUndefined() })
     and('其他每樣都補到 PAR，調味料各補到常備量，總價是它們成本的總和', (w) => {
-      const rest = goodsOf(grill).filter((g) => g.id !== w.rich)
+      const rest = plainGoods(grill).filter((g) => g.id !== w.rich)
       // (the sides' rice and soup to a day's worth: item 207)
       for (const g of rest) expect(w.o.buy[g.id]).toBe(parOf(g.id))
       for (const g of SEASON_GOODS) expect(w.o.buy[g.id]).toBe(SEASON_PAR)
@@ -124,7 +124,7 @@ feature('倉儲自動補貨', () => {
 feature('會壞的東西不囤（第 343 項）', () => {
   scenario('冷藏的備三份、常溫的兩份，用到剩一份才再叫；冷凍的照舊備到十份', ({ given, then, and }) => {
     given('菜單上一樣冷藏、一樣常溫、一樣冷凍的，各只剩一份', (w) => {
-      const lean = grill.items.filter((x) => orderedLean(x.id))
+      const lean = plainGoods(grill).filter((x) => orderedLean(x.id))
       w.chilled = lean.find((x) => storageOf(x.id) === 'chilled')!.id
       w.ambient = lean.find((x) => storageOf(x.id) === 'ambient')!.id
       w.frozen = grill.items.find((x) => storageOf(x.id) === 'frozen')!.id
@@ -138,7 +138,7 @@ feature('會壞的東西不囤（第 343 項）', () => {
   })
   scenario('會壞的還有兩份就不叫', ({ given, then }) => {
     given('冷藏的剩兩份', (w) => {
-      w.chilled = grill.items.filter((x) => orderedLean(x.id)).find((x) => storageOf(x.id) === 'chilled')!.id
+      w.chilled = plainGoods(grill).filter((x) => orderedLean(x.id)).find((x) => storageOf(x.id) === 'chilled')!.id
       w.o = restockOrder(grill, [entryOf(w.chilled)], { [w.chilled]: 2, ...SIDES_FULL } as Stock, 1e9, 60)
     })
     then('不叫', (w) => { expect(w.o.buy[w.chilled] ?? 0).toBe(0) })
@@ -148,7 +148,7 @@ feature('會壞的東西不囤（第 343 項）', () => {
 feature('會壞的照用量備（第 343 項）', () => {
   scenario('上一輪到這一輪用掉很多：下一輪備一輪半的量，最多十份', ({ given, then, and }) => {
     given('一樣冷藏的，上一輪用掉 6 份，現在剩一份', (w) => {
-      w.chilled = grill.items.filter((x) => orderedLean(x.id)).find((x) => storageOf(x.id) === 'chilled')!.id
+      w.chilled = plainGoods(grill).filter((x) => orderedLean(x.id)).find((x) => storageOf(x.id) === 'chilled')!.id
       w.o = restockOrder(grill, [entryOf(w.chilled)], { [w.chilled]: 1, ...SIDES_FULL } as Stock, 1e9, 60, { [w.chilled]: 6 })
       w.o2 = restockOrder(grill, [entryOf(w.chilled)], { [w.chilled]: 1, ...SIDES_FULL } as Stock, 1e9, 60, { [w.chilled]: 20 })
     })

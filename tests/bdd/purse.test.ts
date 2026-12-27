@@ -1,0 +1,189 @@
+import { expect } from 'vitest'
+import { feature, scenario } from './bdd'
+import { comesAlone, comesAt, kindOf, KINDS, type GuestKind } from '@/data/guests'
+import { DISHES } from '@/data/menu'
+import { yen } from '@/data/osaka'
+import { besidesWay, findItem, HOUSE_DISHES, MENU_MIN, partName, recipeKey, signature, type Entry, type Seasoning } from '@/data/recipes'
+import { TREAT_ORDER, TREAT_SEEN, TREAT_SERVED } from '@/data/treatLines'
+import { dishCap, FLOW_KINDS, wantOf } from '@/game/guests/flow'
+import { nameFor, isTreat, LOOK_PLACES, OCCASION_OF, occasionOf, TREAT_IDS, treatPull, TREATS_MOST, treatsOf, whoLooks, type Occasion } from '@/game/guests/purse'
+import { likes, worthTo } from '@/game/guests/tastes'
+import { entryPull, mainPull, pickOrders, takesAt } from '@/game/kitchen/orderPick'
+import { sideAllowed } from '@/game/kitchen/station'
+import { trialIdeas } from '@/game/kitchen/research'
+import { mixFirst, standardsFirst } from '@/game/kitchen/menuMix'
+import { costOf, DEAR_HAND, dearGood, fairPrice, menuPrice, partCost } from '@/game/money/economy'
+import { ageFresh, INEDIBLE } from '@/game/stock/freshness'
+import { AGE_PER_GAME_MIN } from '@/game/stock/freshness'
+
+// (item 2024, the owner's 「這邊的品項加入一下，價格也參考下」: the lobster at ¥19,800 and the kinki at ¥14,300: who has one, how often, and what the shop makes of it)
+
+/** a small seeded random (mulberry32): the same every run */
+const rng = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) | 0
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+const grill = DISHES.find((x) => x.id === 'grilledfish')!
+/** a dish on the menu as the kitchen puts it up: `Potato|salt+miso` */
+const dish = (id: string, dabs: Seasoning[]): Entry => {
+  const item = findItem(grill, id)!, on = signature(dabs)
+  const part = { id, dabs: on, name: partName(item, item.name, id, on, 'zh', 'grill'), ja: partName(item, item.name, id, on, 'ja', 'grill') }
+  return { key: recipeKey(id, on), shop: 'grilledfish', name: part.name, ja: part.ja, price: menuPrice(grill, part), parts: [part] }
+}
+const LOBSTER = dish('IseEbi', ['salt']), KINKI = dish('Kinki', ['salt'])
+/** the kitchen's own menu of forty, as makeMenu makes it up (nothing dear in it) */
+const forty = (rand: () => number): Entry[] => {
+  const pool = trialIdeas(grill).filter((x) => !dearGood(x.id)).map((x) => ({ ...x, pick: x.taste + rand() * 18 })).sort((a, b) => b.pick - a.pick)
+  const per = new Map<string, number>()
+  const chosen = pool.filter((x) => { const n = per.get(x.id) ?? 0; if (n >= 2) return false; per.set(x.id, n + 1); return true })
+  return mixFirst(standardsFirst(chosen, []), [], MENU_MIN.grilledfish ?? 1).slice(0, 40).map((x) => dish(x.id, x.dabs))
+}
+/** those who sit down in a night of the shop's, in the order they come (their numbers), about thirty: by the kinds the hours bring (data/guests) */
+const HOURS = [16.6, 17, 17.3, 17.7, 18, 18.2, 18.5, 18.8, 19, 19.2, 19.4, 19.7, 20, 20.2, 20.5, 20.8, 21, 21.3, 21.7, 22, 22.4, 22.8, 23.2, 23.6, 24, 24.4, 24.8, 25.2].map((h) => Math.round(h * 60) % 1440)
+const sat = (rand: () => number) => HOURS.map((m) => { for (;;) { const id = 1 + Math.floor(rand() * 9e6); if (comesAt(id, m) && comesAlone(id, m)) return id } })
+
+type Night = { food: number; treats: string[]; spoiled: number }
+/** one night's orders at the bar off `menu`: every customer's own rolls the same whatever's on it */
+const night = (menu: readonly Entry[], ids: readonly number[], day: number, stars: number | null, have: Record<string, number>): Night => {
+  const flow = FLOW_KINDS[day % FLOW_KINDS.length], had = new Map<number, string>()
+  let food = 0
+  for (const id of ids) {
+    const rand = rng(id * 7 + day), kind = kindOf(id).kind, orders: string[] = []
+    const treat = () => treatPull({ id, day, stars, seated: true, treated: had.has(id), had: had.size })
+    const want = Math.min(Math.max(1, wantOf(flow, rand(), rand())), dishCap(false))
+    // (the same dishes whether or not they've one of the dear ones first: that one's picked first, by its own roll)
+    pickOrders(menu, want, (e) => {
+      const dear = isTreat(fairPrice(e))
+      if (dear && (!treat() || !(have[e.parts[0].id] > 0))) return false
+      if (!sideAllowed(orders, e.parts.map((p) => p.id), true)) return false
+      if (rand() > takesAt(e.price, worthTo(id, fairPrice(e)))) return false
+      orders.push(...e.parts.map((p) => p.id))
+      if (dear) { had.set(id, e.parts[0].id); have[e.parts[0].id]-- }
+      food += e.price - e.parts.reduce((n, p) => n + partCost(grill, p), 0)
+      return true
+    }, rand, (e) => (isTreat(fairPrice(e)) ? treat() : entryPull(e) * likes(kind, e.parts, e.price) * mainPull(orders, e.parts)))
+  }
+  return { food, treats: [...had.values()], spoiled: 0 }
+}
+/** `nights` in a row with the two of them on the menu as well as the forty, and the same nights without: one of each kept in (bought when there's none, with ten times its cost in hand), gone off after its time */
+const run = (nights: number, stars: number | null, seed: number, cash = 200000) => {
+  const rand = rng(seed), more: number[] = [], lobsters: number[] = [], kinkis: number[] = []
+  let lost = 0
+  const fresh: Record<string, number> = { IseEbi: 100, Kinki: 100 }, have: Record<string, number> = { IseEbi: 0, Kinki: 0 }
+  const plain = forty(rng(seed + 1)), both = [...plain, LOBSTER, KINKI]
+  for (let d = 0; d < nights; d++) {
+    const ids = sat(rand), without = night(plain, ids, d, stars, {})
+    for (const id of ['IseEbi', 'Kinki']) if (!have[id] && cash >= DEAR_HAND * costOf(findItem(grill, id)!)) { have[id] = 1; fresh[id] = 100 }
+    const withThem = night(both, ids, d, stars, have)
+    let waste = 0
+    // (a day's ageing in the case; past eating, thrown out)
+    for (const id of ['IseEbi', 'Kinki']) {
+      if (!have[id]) continue
+      fresh[id] = ageFresh(id, fresh[id], 1440 * AGE_PER_GAME_MIN)
+      if (fresh[id] < INEDIBLE) { have[id] = 0; waste += costOf(findItem(grill, id)!) }
+    }
+    lost += waste
+    more.push(withThem.food - without.food - waste)
+    lobsters.push(withThem.treats.filter((t) => t === 'IseEbi').length)
+    kinkis.push(withThem.treats.filter((t) => t === 'Kinki').length)
+  }
+  const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length
+  return { more: mean(more), most: Math.max(...more), least: Math.min(...more), lobsters: mean(lobsters), kinkis: mean(kinkis), any: mean(lobsters.map((n, i) => Number(n + kinkis[i] > 0))),
+    each: Math.max(...lobsters.map((n, i) => n + kinkis[i])), lost: lost / nights }
+}
+
+feature('伊勢龍蝦、喜知次是誰點的（第 2024 項）', () => {
+  scenario('點得起的是談成案子的上班族、慶祝的、熟客老饕、觀光客；小孩與學生從來不點', ({ given, then, and, but }) => {
+    const NEVER: GuestKind[] = ['kid', 'kidGirl', 'schoolboy', 'schoolgirl', 'collegeStudent', 'delinquent', 'policeOfficer', 'postman', 'monk']
+    given('一家四顆星的店，來過的六萬位客人、三個晚上', (w) => {
+      w.by = new Map<GuestKind, { n: number; on: number; what: Set<Occasion> }>()
+      for (let id = 1; id <= 60000; id++) for (let day = 0; day < 3; day++) {
+        const k = kindOf(id).kind, o = occasionOf(id, day, 4), s = w.by.get(k) ?? { n: 0, on: 0, what: new Set() }
+        s.n++
+        if (o) { s.on++; s.what.add(o) }
+        w.by.set(k, s)
+      }
+    })
+    then('小孩、學生、值勤的，一次都沒有', (w) => { for (const k of NEVER) { expect(w.by.get(k).n, k).toBeGreaterThan(1000); expect(w.by.get(k).on, k).toBe(0) } })
+    and('上班族是談成案子，粉領與太太是慶祝，大叔與阿公是犒賞自己，觀光客是專程來吃', (w) => {
+      for (const [k, o] of [['salaryman', 'host'], ['officeLady', 'celebrate'], ['uncle', 'regular'], ['foreignTourist', 'traveller']] as const) expect([...w.by.get(k).what], k).toEqual([o])
+    })
+    and('每一種都是一百位裡幾位，跟訂的差不多', (w) => {
+      for (const [k, [, share]] of Object.entries(OCCASION_OF)) { const s = w.by.get(k as GuestKind); expect(Math.abs(s.on / s.n - share), k).toBeLessThan(0.02) }
+    })
+    but('同一位客人同一晚問幾次都一樣', () => { for (let id = 1; id < 400; id++) expect(occasionOf(id, 9, 4)).toBe(occasionOf(id, 9, 4)) })
+  })
+
+  scenario('店的名聲不到三顆星，沒有人會點', ({ then, and }) => {
+    then('兩顆半、還沒有評價：都是零', () => {
+      expect(nameFor(2.5)).toBe(0)
+      expect(nameFor(null)).toBe(0)
+      for (let id = 1; id < 5000; id++) { expect(occasionOf(id, 1, 2.5)).toBeNull(); expect(occasionOf(id, 1, null)).toBeNull() }
+    })
+    and('三顆星有一些，三顆半快一倍，四顆星全部，四顆六以上再多一點', () => {
+      expect(nameFor(3)).toBeCloseTo(0.4)
+      expect(nameFor(3.5)).toBeCloseTo(0.9)
+      expect(nameFor(4)).toBe(1)
+      expect(nameFor(4.8)).toBeGreaterThan(1)
+    })
+  })
+
+  scenario('一晚最多一兩份，外帶不點，一個人只點一份', ({ given, then, and }) => {
+    given('一位今天有好事的客人', (w) => { w.id = 1; while (!occasionOf(w.id, 5, 4)) w.id++ })
+    then('坐著、還沒點過、今晚不到兩份：會點', (w) => { expect(treatPull({ id: w.id, day: 5, stars: 4, seated: true, treated: false, had: TREATS_MOST - 1 })).toBeGreaterThan(100) })
+    and('外帶、點過了、今晚已經兩份：都不點', (w) => {
+      const o = { id: w.id, day: 5, stars: 4, seated: true, treated: false, had: 0 }
+      expect(treatPull({ ...o, seated: false })).toBe(0)
+      expect(treatPull({ ...o, treated: true })).toBe(0)
+      expect(treatPull({ ...o, had: TREATS_MOST })).toBe(0)
+    })
+    and('隔天重新算', () => { treatsOf(3).set(7, 'host'); expect(treatsOf(3).size).toBe(1); expect(treatsOf(4).size).toBe(0) })
+  })
+
+  scenario('三百個晚上：菜單多了這兩道，平均一晚多賺八百到兩千', ({ given, when, then, and }) => {
+    given('四顆星的店，一晚二十八位坐下來，菜單是廚房排的四十道', () => {})
+    when('同樣的客人，菜單有沒有這兩道各跑一次，三家店、每家三百晚', (w) => {
+      w.all = [11, 23, 37].map((s) => run(300, 4, s))
+      const mean = (f: (r: ReturnType<typeof run>) => number) => w.all.reduce((n: number, r: ReturnType<typeof run>) => n + f(r), 0) / w.all.length
+      w.r = { more: mean((r) => r.more), most: Math.max(...w.all.map((r: ReturnType<typeof run>) => r.most)), least: Math.min(...w.all.map((r: ReturnType<typeof run>) => r.least)), lobsters: mean((r) => r.lobsters),
+        kinkis: mean((r) => r.kinkis), any: mean((r) => r.any), lost: mean((r) => r.lost), each: Math.max(...w.all.map((r: ReturnType<typeof run>) => r.each)) }
+      if (process.env.PURSE_OUT) require('node:fs').writeFileSync(process.env.PURSE_OUT, JSON.stringify({ r: w.r, all: w.all, by: [3, 3.3, 3.5, 3.8, 4, 4.7].map((s) => [s, run(300, s, 11), run(300, s, 23)]) }, null, 1))
+    })
+    then('平均一晚多賺 NT$800 到 2,000（扣掉壞掉丟的）', (w) => { expect(w.r.more).toBeGreaterThan(800); expect(w.r.more).toBeLessThan(2000) })
+    and('名聲普通（三顆半）也在這個範圍；只有三顆星就不划算', () => {
+      const plain = [run(300, 3.5, 11).more], low = run(200, 3, 11).more
+      for (const m of plain) { expect(m).toBeGreaterThan(800); expect(m).toBeLessThan(2000) }
+      expect(low).toBeLessThan(200)
+    })
+    and('最好的一晚也不過多賺五千', (w) => { expect(w.r.most).toBeLessThan(5000) })
+    and('兩三晚看得到一次，一晚不超過兩份', (w) => { expect(1 / w.r.any).toBeGreaterThan(1.3); expect(1 / w.r.any).toBeLessThan(3); expect(w.r.each).toBeLessThanOrEqual(TREATS_MOST) })
+    and('兩顆半星的店進了貨也沒人點，壞掉是虧的', () => { const r = run(120, 2.5, 7); expect(r.lobsters + r.kinkis).toBe(0); expect(r.more).toBeLessThan(0) })
+  }, 60000)
+
+  scenario('上桌時旁邊的人轉頭看', ({ then, and }) => {
+    then('左右三個位子以內的，最近的先看，也是他開口', () => {
+      const near = [{ id: 1, seat: 0 }, { id: 2, seat: 3 }, { id: 3, seat: 4 }, { id: 4, seat: 6 }, { id: 5, seat: 9 }, { id: 6, seat: -1 }]
+      const l = whoLooks(4, 3, near)
+      expect(l.map((x) => x.id)).toEqual([2, 4])
+      expect(l[0].after).toBeLessThan(l[1].after)
+      expect(LOOK_PLACES).toBe(3)
+    })
+    and('點的時候、看的時候、上桌的時候，三語各兩三句，該填的都填得到', () => {
+      const pools = [...Object.values(TREAT_ORDER), TREAT_SEEN, TREAT_SERVED]
+      for (const p of pools) for (const lang of ['zh', 'ja', 'en'] as const) { expect(p[lang].length).toBeGreaterThanOrEqual(2); expect(p[lang].length).toBeLessThanOrEqual(3) }
+      for (const p of Object.values(TREAT_ORDER)) for (const l of [...p.zh, ...p.ja, ...p.en]) expect(l).toContain('{l}')
+      for (const l of [...TREAT_SEEN.zh, ...TREAT_SEEN.ja, ...TREAT_SEEN.en]) expect(l).toContain('{d}')
+    })
+  })
+  scenario('哪些算大菜：伊勢龍蝦與喜知次，別的都不是', ({ then }) => {
+    then('五千日圓以上的只有這兩道', () => {
+      expect([...TREAT_IDS].sort()).toEqual(['IseEbi', 'Kinki'])
+      expect(isTreat(yen(2800))).toBe(false)
+      expect(KINDS.length).toBeGreaterThan(20)
+      expect(HOUSE_DISHES).toHaveLength(5)
+      expect(besidesWay('IseEbi', ['salt'])).toEqual([])
+    })
+  })
+})
