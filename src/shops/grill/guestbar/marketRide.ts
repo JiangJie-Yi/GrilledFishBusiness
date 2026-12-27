@@ -41,6 +41,7 @@ import { shownAt } from './vanModel'
 import { VAN_NOW } from './vanNow'
 import { SPEED } from './walking'
 import { YARD_PLACE } from './yardPlace'
+import { atStacks } from './doorBoxes'
 
 /** open, not till the first moments are over; how often he looks whether he can set out (ms) */
 const OPEN_SETTLE_MS = 9000, TRY_MS = 500
@@ -384,6 +385,8 @@ function stood(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, shad
   const over = Math.max(overTread(o.position.z, o.position.y), onFloor(par, { pts: w.pts, d: w.d, yaw: r.yaw }, o.position, dt, o.userData.ownerPose as OwnerPose | undefined))
   if (shade) { shade.position.y = -over / STAFF_SCALE; shade.scale.setScalar(shadeSize(over)) }
   o.updateWorldMatrix(true, false)
+  // (item 1999: the ground before the goods by the front door his as he goes over it)
+  if (r.step === 'in' || r.step === 'out') atStacks(LANTERN_WALKER, o.getWorldPosition(AT))
 }
 /** by the ring at the till, stood as he came along it: the way through there's no wider than he is (game/staff/firstGate has him along it, as he's drawn), the ring to his right on his way out, to his
  * left on his way in, and he looks round to it as far as `k`; where the key is on it (the world's; null: no ring there) */

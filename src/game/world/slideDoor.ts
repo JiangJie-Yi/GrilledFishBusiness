@@ -155,6 +155,8 @@ export function doorShown(k: number, opening: boolean): number {
  * quicker as it goes, to DOOR_DRAWN of its way, let go there and back to their side, the leaf rolling on open from the speed it was let go
  * at, slowing to its stop. `hand` how far their hand's out to the pull (0 to 1), `drawn` how far open it's been slid (as shown, 0 to 1) */
 export const DOOR_PULL_S = 1.2, DOOR_DRAWN = 0.45
+/** (item 2012) how high up the leaf a hand slides it, of how big they are (their height 1.07): on its stile, on their toes, under the pull: that's over their heads, and their arms are short */
+export const DOOR_HAND_UP = 0.78
 /** the beat's times (s): the hand on the pull; let go; back to their side */
 const PULL_ON_S = 0.3, PULL_LET_S = 0.7, PULL_BACK_S = 1.0
 /** the leaf's speed as it's let go (shown a second: drawn quicker and quicker, from still, to DOOR_DRAWN), and how long it rolls on after */

@@ -20,7 +20,7 @@ export function groundOf(way: THREE.Vector3[], world: (v: THREE.Vector3) => THRE
 }
 
 /** everyone about, this frame (passBy's, the world's), and how each was going (a second of the game's, smoothed) */
-const ABOUT = { stamp: -1, f: 0, list: [] as number[], skip: null as ((id: string) => boolean) | null }
+const ABOUT = { stamp: -1, f: 0, list: [] as number[], ids: [] as (string | undefined)[], skip: null as ((id: string) => boolean) | null }
 type Going = { x: number; z: number; vx: number; vz: number; t: number; f: number }
 const GOING = new Map<THREE.Object3D, Going>()
 const V = new THREE.Vector3()
@@ -47,6 +47,7 @@ function note(_role: unknown, o: THREE.Object3D) {
   }
   g.f = ABOUT.f
   if (o.name === 'BossFollow' && g.vx * g.vx + g.vz * g.vz > OWNER_STOOD * OWNER_STOOD) return
+  ABOUT.ids.push(id)
   // (stepping aside: stood where they're stepping to, from the next go on)
   if (aside?.to) {
     const L = ABOUT.list
@@ -92,13 +93,24 @@ function alongTheirs(o: THREE.Object3D, g: Going) {
 function aboutNow(skip: (id: string) => boolean) {
   const t = typeof document !== 'undefined' && document.timeline ? Number(document.timeline.currentTime) : performance.now()
   if (t !== ABOUT.stamp) {
-    ABOUT.stamp = t; ABOUT.f++; ABOUT.skip = skip; ABOUT.list.length = 0
+    ABOUT.stamp = t; ABOUT.f++; ABOUT.skip = skip; ABOUT.list.length = ABOUT.ids.length = 0
     FIGURES.forEach(note)
     // (item 2032: and the owner's scooter outside, on its stand or with him, gone round as someone stood there is)
     goneRound(thereToo)
     if ((ABOUT.f & 127) === 0) for (const [o, g] of GOING) if (g.f < ABOUT.f - 120) GOING.delete(o)
   }
   return ABOUT.list
+}
+
+/** ... but `me`, one of them himself (item 1999: carrying in what's by the front door, seen by those on their way as anyone at work is) */
+const REST: number[] = []
+function restNow(skip: (id: string) => boolean, me: string, too?: readonly number[]) {
+  const L = aboutNow(skip), at = ABOUT.ids.indexOf(me)
+  if (at < 0 && !too?.length) return L
+  REST.length = 0
+  for (let i = 0; i < L.length; i++) if (at < 0 || i < at * EACH || i >= (at + 1) * EACH) REST.push(L[i])
+  if (too) for (let i = 0; i < too.length; i++) REST.push(too[i])
+  return REST
 }
 
 /** a body turned sideways, its half (the world's) */
@@ -126,13 +138,13 @@ function wayAt(s: number, out: number[]) {
 /**
  * A frame of it: `d` along the way, to `end` of it (the way's own measure), at `speed` (its own a second); those `skip` says (by id) left out. How
  * fast they go on (their pace's share) given back; their step aside left in the ground (offOf). `floor`: where there's room to step aside to, the shop's own
- * floor if not said (item 1977: a supplier's driver, on the pavement too)
+ * floor if not said (item 1977: a supplier's driver, on the pavement too); `me`: himself, if `skip` doesn't leave him out, and `too` those of them he's to go by after all (passBy's, the world's)
  */
-export function goBy(g: Ground, d: number, end: number, speed: number, dt: number, skip: (id: string) => boolean, floor: (x: number, z: number) => boolean = floorAt) {
+export function goBy(g: Ground, d: number, end: number, speed: number, dt: number, skip: (id: string) => boolean, floor: (x: number, z: number) => boolean = floorAt, me?: string, too?: readonly number[]) {
   ON.g = g; ON.d = d
   // (item 2032: the owner's scooter out there in his hands, across their way: waited for till it's off, not squeezed by)
   if (g.pass.waited) { wayAt(0, HERE); g.pass.waited = waitedFor(g.pass.waited, HERE[0], HERE[1]) }
-  const { x, z } = g.pass, k = passStep(g.pass, wayAt, (end - d) * g.perM, speed * g.perM, aboutNow(skip), floor, dt)
+  const { x, z } = g.pass, k = passStep(g.pass, wayAt, (end - d) * g.perM, speed * g.perM, me ? restNow(skip, me, too) : aboutNow(skip), floor, dt)
   stepping(g, x, z, dt)
   return k
 }
@@ -174,19 +186,36 @@ function toDoor(_role: unknown, o: THREE.Object3D) {
   const w = o.userData.onWay as OnWay | undefined, id = o.userData.staffId
   if (!w || !o.visible || !o.parent || w.path.length < 2 || performance.now() - w.at > 250 || (typeof id === 'string' && DW.skip?.(id))) return
   const m = o.parent.matrixWorld.elements, perM = Math.hypot(m[0], m[2]), going = GOING.get(o), v = going ? Math.hypot(going.vx, going.vz) : 0
-  if (perM < 1e-6) return
+  if (perM > 1e-6) onToIt(w.path, w.d, w.back, v, m, perM)
+}
+/** one `d` along `path` (its frame's to the world: `m`), going at `v` (the world's): how far they've to go to it, noted with `v`; Infinity, not at it before long */
+function onToIt(path: THREE.Vector3[], d: number, back: boolean, v: number, m: ArrayLike<number>, perM: number) {
   const most = Math.min(DOOR_LOOK, Math.max(v, DOOR_IN.pace) * DOOR_IN.ahead)
-  let i = 1, a = w.d
-  while (i < w.path.length - 1 && a > w.path[i].distanceTo(w.path[i - 1])) { a -= w.path[i].distanceTo(w.path[i - 1]); i++ }
+  let i = 1, a = d
+  while (i < path.length - 1 && a > path[i].distanceTo(path[i - 1])) { a -= path[i].distanceTo(path[i - 1]); i++ }
   for (let s = 0; s <= most; s += DOOR_STEP) {
-    const p = w.path[i - 1], q = w.path[i], len = q.distanceTo(p), k = len > 1e-6 ? Math.min(1, Math.max(0, a / len)) : 1
+    const p = path[i - 1], q = path[i], len = q.distanceTo(p), k = len > 1e-6 ? Math.min(1, Math.max(0, a / len)) : 1
     const lx = p.x + (q.x - p.x) * k, lz = p.z + (q.z - p.z) * k, x = m[0] * lx + m[8] * lz + m[12] - DW.x, z = m[2] * lx + m[10] * lz + m[14] - DW.z
     const at = Math.min(DW.len, Math.max(0, x * DW.ux + z * DW.uz))
-    if (Math.hypot(x - DW.ux * at, z - DW.uz * at) < IN_DOORWAY) { TO_DOOR.push(s, v); return }
+    if (Math.hypot(x - DW.ux * at, z - DW.uz * at) < IN_DOORWAY) { TO_DOOR.push(s, v); return s }
     // (a step on along their way; its end come to: nowhere near it)
-    a += (w.back ? -DOOR_STEP : DOOR_STEP) / perM
-    if (a > len) { if (i >= w.path.length - 1) return; a -= len; i++ } else if (a < 0) { if (i <= 1) return; i--; a += w.path[i].distanceTo(w.path[i - 1]) }
+    a += (back ? -DOOR_STEP : DOOR_STEP) / perM
+    if (a > len) { if (i >= path.length - 1) return Infinity; a -= len; i++ } else if (a < 0) { if (i <= 1) return Infinity; i--; a += path[i].distanceTo(path[i - 1]) }
   }
+  return Infinity
+}
+const WORLD = new THREE.Matrix4().elements
+/** (item 1999: after doorGoers, for the same doorway) one on a way of the world's, `d` along it at `v`: how far he's to go to it; Infinity, not on his way through it */
+export const alsoToDoor = (way: THREE.Vector3[], d: number, v: number) => onToIt(way, d, false, v, WORLD, 1)
+/** whether (x, z) is by the way's first `first` metres, no further than `by` from it (the world's), and not off along it himself (`go`, the way he's going; null, stood there) */
+export function byItsFirst(g: Ground, x: number, z: number, go: { x: number; z: number } | null, first: number, by: number) {
+  const { xz, at, perM } = g
+  for (let i = 1; i < at.length && at[i - 1] * perM < first; i++) {
+    const a = (i - 1) * 2, b = i * 2, ux = xz[b] - xz[a], uz = xz[b + 1] - xz[a + 1], l2 = ux * ux + uz * uz
+    const most = Math.min(1, (first - at[i - 1] * perM) / (Math.sqrt(l2) || 1)), k = l2 > 1e-9 ? Math.min(most, Math.max(0, ((x - xz[a]) * ux + (z - xz[a + 1]) * uz) / l2)) : 0
+    if (Math.hypot(xz[a] + ux * k - x, xz[a + 1] + uz * k - z) < by) return !go || go.x * ux + go.z * uz < 0.5 * Math.sqrt(l2)
+  }
+  return false
 }
 /**
  * (item 1977) Whether anyone about (but those `skip` says) is walking along the stretch from (x0, z0) to (x1, z1) (the world's), no further than `half` to either side of it, toward
@@ -201,6 +230,19 @@ export function comingAlong(x0: number, z0: number, x1: number, z1: number, half
     if ((L[end] - L[i + 1]) * ux + (L[end + 1] - L[i + 2]) * uz < -0.3) return true
   }
   return false
+}
+/** (item 1999) how far on before (x, z), going along (ux, uz) (all the world's), the nearest of those about is, `from` on at the least, no further than `half` to either side of that line;
+ * Infinity, nobody is. Those `skip` says left out, and of those `but` says (by id) */
+export function nextAhead(x: number, z: number, ux: number, uz: number, from: number, half: number, skip: (id: string) => boolean, but: (id: string) => boolean) {
+  const L = aboutNow(skip)
+  let near = Infinity
+  for (let i = 0; i + EACH <= L.length; i += EACH) {
+    const id = ABOUT.ids[i / EACH]
+    if (id !== undefined && but(id)) continue
+    const dx = L[i + 1] - x, dz = L[i + 2] - z, s = dx * ux + dz * uz
+    if (s > from && s < near && Math.abs(dx * uz - dz * ux) < half) near = s
+  }
+  return near
 }
 /** before the door, coming in (goBy's just been asked): someone in the way on from it yet, going through it or coming at them */
 export const waitsOutside = (g: Ground) => g.pass.wantK < 1 || g.pass.side !== 0

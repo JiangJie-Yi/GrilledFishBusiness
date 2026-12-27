@@ -67,6 +67,12 @@ export function useOwnerTill(viewCore: ViewCore, moneyCore: MoneyCore, shopCore:
     window.addEventListener('jgs-till', on)
     return () => window.removeEventListener('jgs-till', on)
   }, [setTillOpen, setOffice])
+  // (item 2031: a page of the office's asked for from the room upstairs: the ledger on his desk, the calendar on its wall)
+  useEffect(() => {
+    const on = (e: Event) => { setTillOpen(false); setOffice((e as CustomEvent<'ledger' | 'rota'>).detail) }
+    window.addEventListener('jgs-office', on)
+    return () => window.removeEventListener('jgs-office', on)
+  }, [setTillOpen, setOffice])
   // ---- the owner's clothes (item 376, the owner's 「老闆可客製化服裝」): their panel opened by a click on him in the room (Boss's jgs-outfit,
   // a second click shuts it); what's chosen is the panel's and his own (game/bossOutfit's store), nothing here drawn again for it. Upstairs
   // the closet and the chest of drawers open it and only open it (`detail` 'open', item 556, the owner's 「壁櫥沒有老闆的衣服選項可以點」: it

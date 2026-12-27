@@ -8,6 +8,7 @@ import { Reputation, Office } from '@/app/lazyPanels'
 import { ReviewPop } from '@/ui/panels/ReviewPop'
 import { FireControl } from '@/shops/grill/kitchen/FireControl'
 import { COAL_BRIDGE, TILL_CASH } from '@/shops/grill/bar'
+import { riceNow } from '@/shops/grill/kitchen/riceStore'
 import { Fullness } from '@/ui/hud/Fullness'
 import { FULL_KCAL } from '@/app/dishes'
 import { tl, UI, nameIn } from '@/data/i18n'
@@ -17,7 +18,7 @@ import { cashFigure, cashText } from '@/data/cash'
 import { Glyph, StarIcon } from '@/ui/art/GameIcons'
 import { askStartOver } from '@/ui/panels/StartOver'
 import { Notebook } from '@/ui/panels/Notebook'
-import { partCost, SHOP_COST } from '@/game/money/economy'
+import { menuPrice, partCost, SHOP_COST } from '@/game/money/economy'
 import { personName } from '@/data/people'
 import { MENU_MAX, type Entry } from '@/data/recipes'
 import { stampSound, tabSound } from '@/ui/kit/uiSound'
@@ -198,7 +199,8 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
                 {/* (and what's in its drawer, the float and the cash customers' bills, not in the cash till it's taken out (item 195)) */}
                 <p><span>{tl(lang, '收銀機裡（還沒取出）', 'レジの中（未回収）', 'In the till, not taken')}</span>
                   <b className="money">{cashFigure(drawerTotal(TILL_CASH.drawer))}</b></p>
-                <p><span>{tl(lang, '供品費用', 'お供え', 'Offerings')}</span><b className="money">−{moneyFigure(ledger.offering ?? 0)}</b></p>
+                {/* (the shrine's offerings while they were paid for in cash; a bottle of the shop's own since item 2027, so only in books from before it) */}
+                {(ledger.offering ?? 0) > 0 && <p><span>{tl(lang, '供品費用', 'お供え', 'Offerings')}</span><b className="money">−{moneyFigure(ledger.offering ?? 0)}</b></p>}
                 <p><span>{tl(lang, '宣傳費（買評價）', '宣伝費（クチコミ）', 'Promotion (reviews)')}</span><b className="money">−{moneyFigure(ledger.promo ?? 0)}</b></p>
                 {/* (item 696: what's gone on gifts for the staff; item 1679, their dinners out and trips with it) */}
                 <p><span>{tl(lang, '員工福利', '福利厚生', 'Staff perks')}</span><b className="money">−{moneyFigure(ledger.gift ?? 0)}</b></p>
@@ -253,7 +255,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             )}
             book={(
               <Notebook dish={dish} lang={lang} notes={notes} entries={entriesOf(dish.id)}
-                partCost={(p) => partCost(dish, p)}
+                partCost={(p) => partCost(dish, p, riceNow())} putAt={(p) => menuPrice(dish, p, riceNow())}
                 chef={(() => { const c = staffOf(dish.id, 'chef')[0]; return c ? personName(c, lang) : null })()}
                 talk={talkBy[dish.id] ?? []} onTalk={(text) => chefChat(dish, text)} {...menuOps} />
             )}
@@ -263,7 +265,7 @@ export function AppStage({ chatCore, viewCore, moneyCore, shopCore, kitchenCore,
             onReset={askStartOver}
             hired={hired[dish.id] ?? {}}
             rollsLeft={rolls.left} onRoll={rollApplicants}
-            onHire={(w) => hire(dish.id, [w])}
+            onHire={(w, lodged) => hire(dish.id, [w], lodged)}
             today={dutyDay(ai)}
             onSwap={(w, out) => setHired((h) => {
               const { [out.id]: was, ...rest } = h[dish.id] ?? {}

@@ -62,7 +62,7 @@ export const VIEW_SPOTS: ViewSpot[] = [
   { id: 'genkan', zh: '玄關', ja: '玄関', en: 'Entrance', anchor: 'look-door', back: 4.4, up: 3.2, shift: [-1.5, 0], from: [0.4, 0.92], fov: 45,
     about: { zh: '入口：門簾、魚燈、鞋櫃、招財貓台', ja: '入口：暖簾、魚の提灯、下駄箱、招き猫の台', en: 'The entrance: noren, fish lantern, shoe rack, lucky cats' } },
   { id: 'altar', zh: '小神龕', ja: '神棚', en: 'Shrine', anchor: 'look-altar', back: 2.3, up: -0.3, aimUp: 0.4, shift: [0, 0.5], fov: 33,
-    about: { zh: '神棚與供桌：點御神酒供酒，可招來更多客人', ja: '神棚と供え台：御神酒を供えると客が増える', en: 'The household shrine: offer sake to bring more customers' } },
+    about: { zh: '神棚與供桌：點御神酒供一瓶清酒，客人、點單、氣氛都變好', ja: '神棚と供え台：御神酒を供えると客も注文も雰囲気も上向く', en: 'The household shrine: offer a bottle of sake for more guests, orders and cheer' } },
   { id: 'window', zh: '窗口', ja: '丸窓', en: 'Window', anchor: 'look-window', back: 3.0, up: 0.5, shift: [-0.73, 0.53], faceOn: true, fov: 40,
     about: { zh: '牆上的圓窗：白天是竹影，夜晚有月光與飄浮的塵埃', ja: '丸窓：昼は竹の影、夜は月明かりと舞う塵', en: 'The round window: bamboo shadows by day, moonlight and drifting dust by night' } },
   { id: 'drinks', zh: '飲品櫃', ja: '飲み物', en: 'Drinks', anchor: 'look-fridge', back: 6.2, up: 1.6, aimUp: 0.4, from: [0.808, -0.589], shift: [1.13, 0.32], fov: 38,

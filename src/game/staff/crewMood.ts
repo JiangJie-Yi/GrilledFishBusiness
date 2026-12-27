@@ -84,8 +84,8 @@ export const PRESS_ON = 0.55
 export const PRESS_OFF = 0.4
 export const PRESS_HOLD = 1500
 /** (item 1118) whom the waiting customers press: those they wait on, the cooks and the servers, while they're at their work (an idle
- * moment, nothing in hand: nothing to sweat over); not the cashier, nor the stock keeper */
-export const LOADED_ROLES: ReadonlySet<Role> = new Set<Role>(['chef', 'sous', 'server'])
+ * moment, nothing in hand: nothing to sweat over); not the cashier, nor the stock keeper; (item 2029) the part-timers with the servers: the dirty places and the washing up are theirs */
+export const LOADED_ROLES: ReadonlySet<Role> = new Set<Role>(['chef', 'sous', 'server', 'part'])
 export const loadFor = (role: Role, idle: boolean, load: number) => (LOADED_ROLES.has(role) && !idle ? load : 0)
 /** (item 1118) a customer's complaint (RUSH: when, and where in the world, x and z, their seat): heard by the nearest HEAR_MOST of the staff
  * within HEAR_R of it (`closer`: how many of the others are nearer it), the nearer the sooner (HEAR_LAG, and up to HEAR_LAG_FAR more at the

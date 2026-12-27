@@ -1,5 +1,5 @@
 // (item 1960) What those living upstairs take up and put back, where it lies while nobody has it: the pads on the console's dock, their phones on the charger, their mugs on the table, the stick
-// vacuum in its dock, the stuffed fish on the safe, the towels as they're hung out and the clothes as they're folded, what's left of the washing in its basket; a box
+// vacuum in its dock, the stuffed fish on its stool, the towels as they're hung out and the clothes as they're folded, what's left of the washing in its basket; a box
 // half packed by the stair's head while two of them get on so badly that one's about to move out. All of
 // it one draw, and its lines another, however much of it there is just now: the shapes put together once, the list of which are drawn written again as it changes.
 import { useEffect, useMemo, useRef } from 'react'
@@ -30,14 +30,16 @@ function lying(): { name: string; at: THREE.Matrix4 | null }[] {
   // (sat on a cushion, 7 cm of it under them and 3 into it)
   for (let k = 0; k < 3; k++) out.push({ name: `LifeMug${k}`, at: from(seatOf(k), FLOOR + 0.04, MUG_AT[0], MUG_AT[1], MUG_AT[2]) })
   out.push({ name: 'LifeVac', at: from(SPOTS.dock, FLOOR, 0.02, VAC.up, 0.37) }, { name: 'LifeVacHead', at: from(SPOTS.dock, FLOOR, 0.02, VAC.up - VAC.len, 0.37) })
-  // (on its side along the safe's top, its head to the window)
-  out.push({ name: 'HeldFish', at: mat4(-0.965, 0.61, -1.12, -Math.PI / 2, 0.1, Math.PI / 2, 0.75) })
+  // (on its side along the little stool by the shelf (item 2031: on the safe's top, before the safe went to the owner's desk), on its folded blanket)
+  out.push({ name: 'HeldFish', at: mat4(-0.837, 0.432, -1.15, -Math.PI / 2, 0.1 + Math.PI / 2, Math.PI / 2, 0.75) })
   for (let n = 0; n < 4; n++) out.push({ name: `LifeTowel${n}`, at: from(SPOTS.rack, FLOOR, hungAt(n), 0.662, 0.46) })
   for (let n = 0; n < 5; n++) out.push({ name: `LifePile${n}`, at: null })
   for (let n = 0; n < 4; n++) out.push({ name: `LifeWash${n}`, at: null })
   out.push({ name: 'LifeWashSleeve', at: null }, { name: 'LifeBox', at: null })
   return out
 }
+/** (item 2031) the vacuum as it stands in its dock, for its lit copy (rooms/dorm/lit): its shapes and where they are in the room */
+export const dockedVac = (life: Life) => lying().flatMap((t) => { const p = /^LifeVac/.test(t.name) ? life.part(t.name, true) : null; return p && t.at ? [{ geo: p.geo, at: t.at }] : [] })
 /** the box half packed, named when it's pointed at: what it means, and that there's something to be done about it yet */
 const BOX_TIP = nameOver('收到一半的私物箱', '有人在找房子了。點他們其中一個，找兩人談談')
 /** the washing's basket this full (of nine) shows each of its lumps, the lowest first, and the sleeve over its rim */

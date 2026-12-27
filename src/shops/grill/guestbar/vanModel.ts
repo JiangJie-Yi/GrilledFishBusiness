@@ -115,8 +115,9 @@ export const BOX: Readonly<Record<BoxKind, { w: number; h: number; d: number }>>
   foam: { w: 0.32, h: 0.148, d: 0.22 }, carton: { w: 0.3, h: 0.18, d: 0.22 }, crate: { w: 0.3, h: 0.224, d: 0.22 }, coal: { w: 0.3, h: 0.158, d: 0.21 }, jug: { w: 0.188, h: 0.28, d: 0.184 },
 }
 const BOX_NODE: Readonly<Record<BoxKind, string>> = { foam: 'BoxFoam', carton: 'BoxCarton', crate: 'BoxCrate', coal: 'BoxCoal', jug: 'BoxJug' }
-/** boxes there may be about at once (a van's most, game/stock/deliveries); of a bottle of water and a carton of charcoal, one */
-const SLOTS = 6
+/** boxes there may be about at once: a van's most (game/stock/deliveries), and (item 1999) what others have left by the front door and hasn't been carried in; of a bottle of water and a
+ * carton of charcoal, fewer (a carton drawn for any more than that) */
+const SLOTS = 20, LONE = 4
 const MANY: readonly BoxKind[] = ['foam', 'carton', 'crate'], ONE: readonly BoxKind[] = ['coal', 'jug']
 /** (the airbrush's a shade darker low down (Person3D): a box's shape is put this far up it, moved back down by its part) */
 const UP = 0.45
@@ -189,7 +190,7 @@ export function vanModel(scene: THREE.Object3D) {
     slots.push(s)
     its.push(Object.fromEntries(MANY.map((k) => [k, boxPart(k, s)])) as Record<BoxKind, THREE.Group>)
   }
-  const lone = Object.fromEntries(ONE.map((k) => [k, boxPart(k, slots[0])])) as Record<BoxKind, THREE.Group>
+  const lone = Object.fromEntries(ONE.map((k) => [k, Array.from({ length: LONE }, () => boxPart(k, slots[0]))])) as Record<BoxKind, THREE.Group[]>
   const b = rigidFigure(boxes, bp, paint, bb, 0.005)
   b.mesh.castShadow = b.mesh.receiveShadow = true
   for (const m of [b.mesh, b.ink]) if (m) { m.raycast = NO_RAY; m.frustumCulled = false }
@@ -198,10 +199,14 @@ export function vanModel(scene: THREE.Object3D) {
   const cargo: Cargo = {
     root: boxes, slots,
     show: (i, kind) => {
-      for (const k of MANY) its[i][k].scale.setScalar(k === kind ? 1 : 0)
+      let as = kind
       for (const k of ONE) {
-        if (k === kind) { slots[i].add(lone[k]); lone[k].scale.setScalar(1) } else if (lone[k].parent === slots[i]) lone[k].scale.setScalar(0)
+        for (const g of lone[k]) if (g.parent === slots[i]) g.scale.setScalar(0)
+        if (k !== kind) continue
+        const g = lone[k].find((x) => x.scale.x === 0)
+        if (g) { slots[i].add(g); g.scale.setScalar(1) } else as = 'carton'
       }
+      for (const k of MANY) its[i][k].scale.setScalar(k === as ? 1 : 0)
     },
   }
   made = { from: scene, truck, cargo }

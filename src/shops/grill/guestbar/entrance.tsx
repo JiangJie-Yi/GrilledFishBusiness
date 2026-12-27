@@ -155,8 +155,8 @@ function EntranceImpl({ at, mark }: { at: THREE.Vector3; mark: string }) {
     // (item 1686: the wind's way in the world, the way in's frame's along the street)
     if (front.current) WIND_W.set(WIND_NOW.dir, 0, 0).transformDirection(front.current.matrixWorld)
     // (the rain heard inside (item 623): fuller with the way in's door open, a little more from up under the roof; item 1686: louder as a
-    // typhoon's gust drives it against the front)
-    rainHum.set(Math.min(1, RAIN_NOW.k * (1 + 0.25 * WIND_NOW.gust)), DOOR_OPEN.k, FLOOR.up ? 1 : 0)
+    // typhoon's gust drives it against the front; item 2031: up there, by its own window and the balcony's door)
+    rainHum.set(Math.min(1, RAIN_NOW.k * (1 + 0.25 * WIND_NOW.gust)), FLOOR.up ? FLOOR.open : DOOR_OPEN.k, FLOOR.up ? 1 : 0)
     // (item 1686: the menu board rocked by the gusts on its downwind feet)
     const mr = menuRock.current
     if (mr && (WIND_NOW.k > 0.005 || mr.rotation.z !== 0)) {
