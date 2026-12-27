@@ -87,8 +87,8 @@ export type Offer = { day: number; stalls: readonly Stall[]; special: Rare | nul
 export const OFF = [0.15, 0.4] as const, UNDER_DAY = [0.15, 0.35] as const
 /** portions on a stall, the fewest and the most */
 export const ON_STALL = [4, 8] as const
-/** how often there's a rare fish; after so many trips without one there always is (never having had any, after the first: a new player's to meet one within the week) */
-export const RARE = 0.3, RARE_SURE = 3, FIRST_SURE = 1
+/** how often there's a rare fish; after so many trips without one there always is (never having had any, there's one the first time he goes: what the ice box and its three uses are for, shown at once) */
+export const RARE = 0.3, RARE_SURE = 3, FIRST_SURE = 0
 /** with all eight in his book the fish lady keeps him one: never more than so many trips without */
 export const KEPT_SURE = 2
 const SHELLS: ReadonlySet<string> = new Set(['ShrimpSkewer', 'Scallop', 'Squid'])

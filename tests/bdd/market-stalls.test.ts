@@ -116,9 +116,10 @@ feature('老闆去市集：什麼時候去、攤上有什麼、買什麼回來�
       expect(share).toBeGreaterThan(0.3); expect(share).toBeLessThan(0.5)
       for (let i = 0; i + 4 <= has.length; i++) expect(has.slice(i, i + 4).some(Boolean)).toBe(true)
     })
-    and('第一次最晚在第二趟，玩家開店第一週就看得到', (w) => {
-      expect((w.t as { day: number; offer: Offer }[]).findIndex((t) => t.offer.special)).toBeLessThanOrEqual(1)
-      expect((w.t as { day: number; offer: Offer }[]).find((t) => t.offer.special)!.day).toBeLessThanOrEqual(7)
+    and('一尾都還沒帶回來過的，第一趟就有：馬上看得到冰盒跟三種用法', (w) => {
+      expect((w.t as { day: number; offer: Offer }[])[0].offer.special).not.toBeNull()
+      expect((w.t as { day: number; offer: Offer }[])[0].day).toBeLessThanOrEqual(5)
+      for (const day of DAYS) expect(offerOf(day, monthOf(day), 0).special).not.toBeNull()
     })
     and('一年下來八種都遇得到，都在牠的季節裡', (w) => {
       const got = new Set<string>()
