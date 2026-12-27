@@ -10,7 +10,7 @@ import { ONIGIRI_TRAY, RICE, SUPPLIES } from '@/shops/grill/bar'
 import { heightOn, lowOf, riceDown, SACK } from '@/shops/grill/dining/riceSackShape'
 import { ballInCase, ballsFromCase, dishUp, riceDoes, riceWord } from '@/shops/grill/kitchen/riceServed'
 import {
-  binMix, claimsSack, leavesBin, nextBag, opensSack, potIn, potOn, measured, pourRuns, RICE_BIN, riceInBin, riceNow, riceTick, sackBusy, sackDown, sackIn, sacksIn, sackToOpen, setUsual, sackNext, slidesSack, takesBin, takesSack,
+  binMix, claimsSack, leavesBin, nextBag, opensSack, potIn, potOn, measured, pourRuns, RICE_BIN, riceInBin, riceNow, riceTick, riceWhere, sackBusy, sackDown, sackIn, sacksIn, sackToOpen, setUsual, sackNext, slidesSack, takesBin, takesSack,
 } from '@/shops/grill/kitchen/riceStore'
 
 const at = (day: number, h: number, m = 0) => day * 1440 + h * 60 + m
@@ -91,6 +91,15 @@ feature('草蓆上的每一袋（第 2021 項）', () => {
     when('用掉 60 份，再倒一次', (w) => { shop.stock -= 60; riceTick(0.016); RICE_BIN.arms = w.b; w.b.at = 'arms'; pourRuns(); RICE_BIN.ran = 1; sackIn(); w.empty = w.b.full; sackDown(); riceTick(0.016) })
     then('這袋空了，前面沒有袋子了，要開的是平常補的日之光', (w) => { expect(w.empty).toBe(0); expect(RICE_BIN.front).toEqual([]); expect(sackToOpen()?.kind).toBe('hino') })
     and('玩家特別買的米不會自己被打開', () => { setUsual('koshi'); expect(sackToOpen()).toBeNull(); setUsual('hino') })
+  })
+  scenario('正在倒的那兩秒，貨架上的數字加起來還是一樣多', ({ given, when, then }) => {
+    given('桶裡剩 20 份，開著一袋 10 公斤的絹光，後面一袋日之光', () => { begin(['kinukyo', 'hino'], 20); opensSack(RICE_BIN.pile[0]); riceTick(0.016) })
+    when('抱起來開始倒', (w) => { w.b = nextBag(); RICE_BIN.arms = w.b; w.b.at = 'arms'; pourRuns() })
+    then('倒到一半，開著的少多少，桶裡就多多少', () => {
+      let last = riceWhere().bin
+      for (const ran of [0.2, 0.5, 0.8, 1]) { RICE_BIN.ran = ran; const at = riceWhere(); expect(at.sewn + at.open + at.bin).toBeCloseTo(shop.stock, 6); expect(at.bin).toBeGreaterThan(last); last = at.bin }
+      sackIn(); sackDown(); const at = riceWhere(); expect(at.sewn + at.open + at.bin).toBeCloseTo(shop.stock, 6); expect(at.bin).toBeCloseTo(last, 6)
+    })
   })
   scenario('有人正要倒前面那一袋，這時點越光：不會開到他腳邊，倒完換它', ({ given, when, then, and }) => {
     given('前面開著一袋日之光，倉儲過來要倒它', (w) => {

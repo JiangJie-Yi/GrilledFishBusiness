@@ -89,10 +89,11 @@ if (!RICE_BIN.read && typeof localStorage !== 'undefined') {
 keepsInSave(RICE_KEY, () => (RICE_BIN.held ? riceText(RICE_BIN.held, RICE_BIN.usual) : null))
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __riceBin: RICE_BIN })
 
-/** (item 2021) where all the shop's rice is (portions): sewn up, in the opened ones, in the bin; what's of the stock and in none of them is out of it: washed, cooked, in the case */
+/** (item 2021) where all the shop's rice is (portions): sewn up, in the opened ones, in the bin; what's of the stock and in none of them is out of it: washed, cooked, in the case. (What's run
+ * out of a sack that's being poured is the bin's already, and not that sack's as well) */
 export function riceWhere() {
-  const h = RICE_BIN.held
-  return { sewn: h ? sewnIn(h).reduce((n, id) => n + sackHolds(id), 0) : 0, open: h ? tidy(openIn(h).reduce((n, s) => n + s.left, 0)) : 0, bin: riceInBin() }
+  const h = RICE_BIN.held, ran = RICE_BIN.pouring ? RICE_BIN.ran * RICE_BIN.amount : 0
+  return { sewn: h ? sewnIn(h).reduce((n, id) => n + sackHolds(id), 0) : 0, open: h ? tidy(openIn(h).reduce((n, s) => n + s.left, 0) - ran) : 0, bin: riceInBin() }
 }
 /** (item 2021) how many of a rice there are sewn up, and stood open */
 export function sacksKept(kind: RiceId) {

@@ -60,7 +60,7 @@ export const RICE_KINDS: Record<RiceId, RiceKind> = {
     about: { zh: '香氣與甜味最濃', ja: '香りと甘みが濃い', en: 'Sweetest, fragrant' }, best: ['Rice'], bag: { cloth: '#dba63a', ink: '#1c1512', band: '#2f5d3a' } },
   kinukyo: { id: 'kinukyo', zh: '絹光', ja: 'きぬひかり', en: 'Kinuhikari', from: { zh: '京都・滋賀', ja: '京都・滋賀', en: 'Kyoto and Shiga' }, origin: { zh: '京都跟滋賀', ja: '京都と滋賀', en: 'Kyoto and Shiga' },
     kg: 10, yen: 5480, bite: { sticky: 2, sweet: 2, scent: 2, spring: 3, grain: 3 },
-    about: { zh: '量大便宜，清爽', ja: '大袋で割安、さっぱり', en: 'Big, cheap and light' }, best: ['Omurice', 'HandRoll'], bag: { cloth: '#c3a67a', ink: '#2c2015', band: '#5a4a9c', jute: true } },
+    about: { zh: '量大便宜，清爽', ja: '大袋で割安、さっぱり', en: 'Big, cheap and light' }, best: ['Omurice', 'HandRoll'], bag: { cloth: '#c3a67a', ink: '#2c2015', band: '#5a4a9c' } },
 }
 export const RICE_IDS = Object.keys(RICE_KINDS) as RiceId[]
 /** the shelves they're bought off, as the owner's picture has them: what's grown in Osaka, and what's from next door */
