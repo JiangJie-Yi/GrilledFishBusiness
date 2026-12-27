@@ -909,10 +909,10 @@ export const TILL_APP = (() => {
  * printed, or onto their phone. The sheet's words in the page's language. Drawn over TILL_APP's picture (the cards' shadows were most of what
  * the app's picture took, before item 1543 painted them once)
  */
-export const CARD_WORDS: Record<Lang, { dish: string; drink: string; title: string; tap: string; ok: string; print: string; saved: string; none: string; carrier: string; paper: string }> = {
-  zh: { dish: '料理', drink: '飲料', title: '刷卡結帳', tap: '請感應或插入卡片', ok: '刷卡成功', print: '發票列印中', saved: '發票已存入載具', none: '發票紙用完了', carrier: '載具', paper: '紙本發票' },
-  ja: { dish: '料理', drink: 'お飲み物', title: 'カード決済', tap: 'カードをかざしてください', ok: '決済完了', print: 'レシート印刷中', saved: '電子レシートに保存しました', none: '用紙切れです', carrier: '電子レシート', paper: '紙のレシート' },
-  en: { dish: 'Dish', drink: 'Drink', title: 'Card payment', tap: 'Tap or insert the card', ok: 'Approved', print: 'Printing the invoice', saved: 'Invoice saved to the phone', none: 'Out of paper', carrier: 'E-invoice', paper: 'Paper invoice' },
+export const CARD_WORDS: Record<Lang, { dish: string; drink: string; free: string; title: string; tap: string; ok: string; print: string; saved: string; none: string; carrier: string; paper: string }> = {
+  zh: { dish: '料理', drink: '飲料', free: '招待', title: '刷卡結帳', tap: '請感應或插入卡片', ok: '刷卡成功', print: '發票列印中', saved: '發票已存入載具', none: '發票紙用完了', carrier: '載具', paper: '紙本發票' },
+  ja: { dish: '料理', drink: 'お飲み物', free: 'サービス', title: 'カード決済', tap: 'カードをかざしてください', ok: '決済完了', print: 'レシート印刷中', saved: '電子レシートに保存しました', none: '用紙切れです', carrier: '電子レシート', paper: '紙のレシート' },
+  en: { dish: 'Dish', drink: 'Drink', free: 'On the house', title: 'Card payment', tap: 'Tap or insert the card', ok: 'Approved', print: 'Printing the invoice', saved: 'Invoice saved to the phone', none: 'Out of paper', carrier: 'E-invoice', paper: 'Paper invoice' },
 }
 export type CardStep = 'ring' | 'card' | 'ok' | 'print' | 'saved' | 'none'
 /** the sale: what each dish and drink rung up comes to (the dishes first, `items` of them), the bill, the one paying, how many of them are rung
@@ -926,7 +926,11 @@ export function drawCardSale(g: G, clock: Clock, lang: Lang, step: CardStep, s: 
   // (the order: what's rung up so far, on the panel's frame again)
   if (ART) g.drawImage(ART.base, PANEL.x, PANEL.y, PANEL.w, PANEL.h, PANEL.x, PANEL.y, PANEL.w, PANEL.h)
   const lines: Line[] = []
-  for (let i = 0; i < s.rung; i++) lines.push({ name: i < s.items ? t.dish : t.drink, unit: s.parts[i], n: 1, pic: i < s.items ? DISH_PIC : DRINK_PIC })
+  // (item 2023: a small dish on the house, at nothing)
+  for (let i = 0; i < s.rung; i++) {
+    const free = i >= s.items && s.parts[i] === 0, dish = i < s.items || free
+    lines.push({ name: free ? t.free : dish ? t.dish : t.drink, unit: s.parts[i], n: 1, pic: dish ? DISH_PIC : DRINK_PIC })
+  }
   panel(g, lines, { seq: s.payer, method: 1, steppers: false })
   if (step === 'ring') return
   // (the sheet: dimmed behind, a white card in the middle)

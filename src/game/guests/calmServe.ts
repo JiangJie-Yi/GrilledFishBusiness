@@ -13,6 +13,7 @@
  * as the cook takes its food up; the kitchen's queue; how long one being seen to stays past the end of their patience.
  */
 import { CALM, type CalmKind } from './calm'
+import type { Face } from './guestFace'
 
 /** the steps of each way, in their order */
 export type CalmStep = 'word' | 'walk' | 'bow' | 'make' | 'carry' | 'there' | 'fetch' | 'got'
@@ -39,6 +40,19 @@ export const calmedBy = (since: number, now: number, limit: number, share: numbe
  * on a dish on its way; no longer than this, whatever's holding it up */
 export const CALM_HOLD: Record<CalmKind, number> = { greet: 8, sorry: 30, side: 70, drink: 0 }
 export const staysFor = (over: number, kind: CalmKind | null) => kind !== null && over <= CALM_HOLD[kind]
+
+/** how one just seen to looks for a while (a face of game/guests/guestFace's, none before they've eaten), so many steps easier than they did: from cross by way of a
+ * flat face to a smile, or from in tears; with no face to ease (their patience hardly gone), a smile */
+const EASIER: readonly (readonly Face[])[] = [['rage', 'cross', 'flat', 'smile'], ['cry', 'sad', 'flat', 'smile']]
+export function easedFace(was: Face | null, up: number): Face | null {
+  if (was === 'love' || up <= 0) return was
+  const way = was === null ? null : EASIER.find((w) => w.includes(was))
+  return way ? way[Math.min(way.length - 1, way.indexOf(was!) + up)] : 'smile'
+}
+/** how many steps each way eases them by, and for how long (ms) */
+export const EASED_STEPS: Record<CalmKind, number> = { greet: 1, sorry: 2, side: 2, drink: 2 }
+export const EASED_MS = 5000
+export type Eased = { face: Face | null; until: number }
 
 /** where a dish on the house has got to: asked for, being made, on the serving counter, in somebody's hands, before them; or let go of (they went first,
  * the shop shut, nothing left to make it of) */

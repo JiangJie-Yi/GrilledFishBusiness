@@ -9,10 +9,12 @@
  * (Item 1673, the owner's 「菜單新增毛豆之類的小菜，給客人道歉時可用，就不用主菜了」: a small plate off the menu first (edamame, chilled
  * tofu, pickles: game/kitchen/sideDish), the cheapest of them to make; only with none of them on the menu in stock, one of its own dishes
  * as before.)
+ * (Item 2023, the owner's 「如果送小菜會真的有人料理有人端去送。」: it's made and carried out now, so only what's made off the fire can be given
+ * (madeSide), and rather one they've not ordered themselves; what's promised others and not begun on yet is counted out of the stock (lessOwed).)
  */
 import { DISHES } from '@/data/menu'
 import { findItem, partEn, type Entry } from '@/data/recipes'
-import { sectionOf } from '@/data/kitchenDishes'
+import { KITCHEN_IDS, sectionOf } from '@/data/kitchenDishes'
 import { canServe, entryCost, needOf, portionsLeft, takeNeed, type Stock } from '@/game/money/economy'
 import { isSide } from '@/game/kitchen/sideDish'
 
@@ -39,11 +41,27 @@ export function sideFit(e: Entry) {
   return sec !== 'soup' && sec !== 'drink'
 }
 
-/** the dish given to calm a grown-up kept waiting, off tonight's `menu` as `stock` stands; null: none of the menu's in stock to give */
-export function calmSideOf(menu: readonly Entry[], stock: Stock): CalmSide | null {
+/** (item 2023) what's made for it on the spot and carried out to them: a dish of the board's, the stove's or the fryer's (a grilled one would wait its turn on the
+ * fire with what everybody's ordered) */
+export const madeSide = (e: Entry) => sideFit(e) && KITCHEN_IDS.has(e.parts[0].id)
+
+/** (item 2023) the stock less a portion of each dish promised already and not begun on yet: its food's taken only as the cook takes it up */
+export function lessOwed(stock: Stock, menu: readonly Entry[], owed: readonly string[]): Stock {
+  let left = stock
+  for (const id of owed) {
+    const e = menu.find((x) => x.parts.length === 1 && x.parts[0].id === id)
+    left = (e && takeNeed(left, needOf(e))) ?? left
+  }
+  return left
+}
+
+/** the dish given to calm a grown-up kept waiting, off tonight's `menu` as `stock` stands; null: none of the menu's in stock to give. (Item 2023: `fit`, which of
+ * them can be given; `not`, what they've ordered themselves, given only with nothing else to) */
+export function calmSideOf(menu: readonly Entry[], stock: Stock, fit: (e: Entry) => boolean = sideFit, not: readonly string[] = []): CalmSide | null {
+  if (not.length) return calmSideOf(menu.filter((e) => !not.includes(e.parts[0].id)), stock, fit) ?? calmSideOf(menu, stock, fit)
   let best: Entry | null = null, bestCost = Infinity, bestLeft = 0, bestSide = false
   for (const e of menu) {
-    if (!sideFit(e) || !canServe(e, stock)) continue
+    if (!fit(e) || !canServe(e, stock)) continue
     const cost = entryCost(e), left = portionsLeft(e, stock), side = isSide(e)
     // (item 1673: a small plate before any other dish, whatever it costs)
     if (bestSide && !side) continue

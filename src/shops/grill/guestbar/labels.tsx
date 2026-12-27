@@ -36,6 +36,7 @@ import { OPENING, capOff, nearOf, openHands, placeOpening } from './uncapping'
 import { capIs, opensAtPlace } from '@/game/guests/uncap'
 import { parcelHand } from './parcelGift'
 import { menuHand } from './barMenus'
+import { pressCalm, sideFor } from './calmRun'
 import { qrHand } from './qrScan'
 import type { PlaceAt } from './seatTrays'
 import { HELD_CUP_R, HeldCup, PulledCup } from '@/shops/grill/decor/cupTube'
@@ -145,7 +146,7 @@ const CalmButton = memo(function CalmButton({ id, lang }: { id: number; lang: La
   const td = treat ? DRINKS.find((d) => d.id === treat) : undefined, tc = treat ? unitCost(treat) : 0
   // (item 1582: the dish a grown-up'd be given, off tonight's menu as the stock stands as the ways are opened (App's, game/calmSide): which,
   // what it's on the menu for and what it costs the shop; none in stock, greyed and said why. It was edamame at a flat NT$30, not on the menu)
-  const side = !kid && open ? CALM_ASK.sideNow?.() ?? null : null
+  const side = !kid && open ? sideFor(id) : null
   const label: Record<CalmKind, string> = { greet: t3('招呼', '声かけ', 'A word'), sorry: t3('道歉', 'お詫び', 'Apologise'),
     side: side ? t3(`送${side.names.zh}（成本 ${money(side.cost)}）`, `${side.names.ja}をサービス（原価 ${money(side.cost)}）`, `Give ${side.names.en} (cost ${money(side.cost)})`)
       : t3('送小菜（缺貨）', 'サービス（品切れ）', 'A dish (out of stock)'),
@@ -169,7 +170,7 @@ const CalmButton = memo(function CalmButton({ id, lang }: { id: number; lang: La
         title={t3('客人等太久了：安撫他', 'お待たせしすぎ：なだめる', 'Kept waiting too long: calm them')}><Glyph id="heart" size={11} className="is-lead" />{t3('安撫', 'なだめる', 'Calm')}</button>
       {open && calmLeft(st.used, kid).map((k) => (
         <button key={k} type="button" className="calm-opt" title={tip[k]} disabled={(k === 'drink' && !treat) || (k === 'side' && !side)}
-          onClick={(e) => { e.stopPropagation(); CALM_ASK.q.push({ id, kind: k }); setOpen(false) }}>
+          onClick={(e) => { e.stopPropagation(); pressCalm(id, k); setOpen(false) }}>
           <Glyph id={CALM_ICON[k]} size={11} className="is-lead" />{label[k]}</button>
       ))}
     </span>

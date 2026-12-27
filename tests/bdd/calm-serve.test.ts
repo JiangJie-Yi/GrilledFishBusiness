@@ -1,8 +1,11 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { CALM, type CalmKind } from '@/game/guests/calm'
-import { CALM_HOLD, CALM_STEPS, GIVEN, backInQueue, calmedBy, carryOut, handOver, letGo, newTreat, queueTreat, setOut, staysFor, takeUp, treatOn, treatStep, whoGreets,
+import { CALM_HOLD, CALM_STEPS, EASED_STEPS, GIVEN, backInQueue, calmedBy, carryOut, easedFace, handOver, letGo, newTreat, queueTreat, setOut, staysFor, takeUp, treatOn, treatStep, whoGreets,
   type Free, type Treat } from '@/game/guests/calmServe'
+import { BOW, BOW_LEN, BOW_OVER, BOW_TAKEN, bowAt, claspAt } from '@/game/staff/bow'
+import { ticketHead, ticketTitle } from '@/ui/kit/ticketWords'
+import type { Ticket } from '@/game/kitchen/orderTickets'
 
 /** a kitchen's order waiting to be made */
 type Want = { guest: number; id: string; treat?: boolean }
@@ -124,5 +127,36 @@ feature('誰去招呼（第 2023 項：離他最近、手上有空的人）', ()
     but('老闆手上正忙：換最近有空的人', () => { expect(who([{ id: 'owner', far: 1, free: false }, { id: 'ren', far: 4, free: true }])).toBe('ren') })
     and('大家都在忙：最近的那位一邊做一邊應一聲', () => { expect(who([{ id: 'owner', far: 3, free: false }, { id: 'ren', far: 1.2, free: false }])).toBe('ren') })
     and('店裡一個人都沒有：沒有人', () => { expect(whoGreets([])).toBeNull() })
+  })
+})
+
+feature('安撫看得到（第 2023 項：臉色跟著好起來、鞠躬有節奏、單子寫招待）', () => {
+  scenario('安撫完臉色真的變好', ({ then, and, but }) => {
+    then('氣炸了的人被道歉：變成面無表情，不會一下子就笑', () => { expect(easedFace('rage', EASED_STEPS.sorry)).toBe('flat') })
+    and('不高興的人被道歉、被送小菜：笑了', () => { expect(easedFace('cross', EASED_STEPS.sorry)).toBe('smile'); expect(easedFace('cross', EASED_STEPS.side)).toBe('smile') })
+    and('不高興的人被招呼一聲：緩和一格', () => { expect(easedFace('cross', EASED_STEPS.greet)).toBe('flat') })
+    and('哭喪著臉的也一樣', () => { expect(easedFace('sad', EASED_STEPS.sorry)).toBe('smile') })
+    but('本來就吃得很開心的不變', () => { expect(easedFace('love', EASED_STEPS.side)).toBe('love') })
+    and('還沒擺臉色的：給一個笑容', () => { expect(easedFace(null, EASED_STEPS.greet)).toBe('smile') })
+  })
+
+  scenario('鞠躬：先開口、手收到身前，彎下去停一下，再慢慢直起來', ({ then, and }) => {
+    then('開口的時候還站直', () => { expect(bowAt(0.2)).toBe(0); expect(claspAt(BOW.clasp)).toBe(1) })
+    and('彎到底停住 0.9 秒，大約三十度', () => {
+      for (const t of [0, 0.3, 0.6, BOW.held]) expect(bowAt(BOW.from + BOW.down + t * 0.999)).toBeCloseTo(1)
+      expect((BOW_OVER * 180) / Math.PI).toBeCloseTo(30, 0)
+    })
+    and('直起來比彎下去慢', () => { expect(BOW.up).toBeGreaterThan(BOW.down) })
+    and('中間不會跳（每一格 1/60 秒最多動 6%）', () => {
+      for (let t = 0, was = 0; t <= BOW_LEN; t += 1 / 60) { const k = bowAt(t); expect(Math.abs(k - was)).toBeLessThan(0.06); was = k }
+    })
+    and('停完客人才消氣，整個鞠躬不到三秒', () => { expect(BOW_TAKEN).toBeLessThan(BOW_LEN); expect(BOW_LEN).toBeLessThan(3) })
+    and('做完手放開、人站直', () => { expect(bowAt(BOW_LEN)).toBe(0); expect(claspAt(BOW_LEN)).toBe(0) })
+  })
+
+  scenario('廚房的單子寫「招待」和座位', ({ given, then, and }) => {
+    given('3 號座的招待單', (w) => { w.t = { id: -9, kind: 'treat', seat: 3, lines: [], minute: 1140 } as unknown as Ticket })
+    then('標題是 招待・3 號座', (w) => { expect(ticketTitle(w.t, 'zh')).toBe('招待・3 號座') })
+    and('單頭短短的，三種語言都有座位號', (w) => { for (const l of ['zh', 'ja', 'en'] as const) { expect(ticketHead(w.t, l)).toContain('3'); expect(ticketHead(w.t, l).length).toBeLessThanOrEqual(8) } })
   })
 })

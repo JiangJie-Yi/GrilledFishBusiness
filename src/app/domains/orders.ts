@@ -23,7 +23,7 @@ import { startingSupplies } from '@/game/stock/supplies'
 import { useRef, useEffect, useCallback } from 'react'
 import { BOSS_FX } from '@/shops/grill/staff/Boss'
 import { tl, nameIn } from '@/data/i18n'
-import { calmSideOf } from '@/game/guests/calmSide'
+import { calmSideOf, lessOwed, madeSide } from '@/game/guests/calmSide'
 import { cardFee, platformCut } from '@/game/money/costs'
 import { type Dish as DishInfo, DISHES } from '@/data/menu'
 import { drawerTotal, floatOf, refundFor } from '@/game/money/till'
@@ -164,10 +164,14 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
     // (a customer kept waiting given a dish on the house (item 348, game/calm); item 1582: one off tonight's menu from its stock, the cheapest
     // to make (game/calmSide): a portion of it out of stock, what it costs to make the shop's food, the log says which and what it's on the
     // menu for; it was a plate of edamame at a flat NT$30, not on the menu)
-    const sideNow = () => calmSideOf(Object.values(menuByRef.current).flat(), stockRef.current)
-    CALM_ASK.sideNow = sideNow
-    CALM_ASK.giveSide = () => {
-      const s = sideNow(), lang = langRef.current
+    // (item 2023, the owner's 「如果送小菜會真的有人料理有人端去送。」: made and carried out to them now (guestbar/calmRun), so off the fire (madeSide), and out of stock and
+    // booked as the cook takes its food up (`takeSide`: the one promised, or with none of it left by then another), not at the press of the button; those promised
+    // and not begun on yet (`owed`) counted out)
+    const menuNow = () => Object.values(menuByRef.current).flat()
+    CALM_ASK.sideNow = (not, owed = []) => { const m = menuNow(); return calmSideOf(m, lessOwed(stockRef.current, m, owed), madeSide, not) }
+    CALM_ASK.takeSide = (dish, not, only) => {
+      const m = menuNow(), lang = langRef.current
+      const s = calmSideOf(m.filter((e) => e.parts[0].id === dish), stockRef.current, madeSide) ?? (only ? null : calmSideOf(m, stockRef.current, madeSide, not))
       if (!s) return null
       shiftStockRef.current(s.take)
       book('food', s.cost, 'calmSide')
@@ -175,6 +179,11 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
         `お待たせしたお客さんに${s.names.ja}を一皿サービス（メニュー価格 ${money(s.price)}、原価 ${money(s.cost)}）`,
         `${s.names.en} on the house for a customer kept waiting (menu ${money(s.price)}, cost ${money(s.cost)})`))
       return s
+    }
+    // (item 2023: before them: a line of their bill, at nothing (one with no bill to pay hasn't one))
+    CALM_ASK.onSide = (guest, dish) => {
+      const t = bills.current[DISHES[0].id]?.[guest]
+      if (t && !t.settled) (t.side ??= []).push({ id: `treat:${dish}`, price: 0 })
     }
     // (item 1293: a child calmed with a drink taken from the fridge on the house: what the bottle cost the shop into its food, as the dish's;
     // not on their bill; the log says what they had (item 1582: and what it sells for, beside what it was bought for))
@@ -206,7 +215,7 @@ export function useOrders(chatCore: ChatCore, moneyCore: MoneyCore, kitchenCore:
       if (card) { setPaidTick((n) => n + 1); book('cardFee', cardFee(amount)) }
       else book('tillIn', amount)
     }
-    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.sideNow = null; CALM_ASK.giveSide = null; CALM_ASK.onTreat = null; SIDE_SALE.sell = () => false; SUPPLIES.again = () => true }
+    return () => { TILL_CASH.onTake = null; TILL_CASH.onPaid = null; TILL_CASH.onSettle = null; CALM_ASK.sideNow = null; CALM_ASK.takeSide = null; CALM_ASK.onSide = null; CALM_ASK.onTreat = null; SIDE_SALE.sell = () => false; SUPPLIES.again = () => true }
   }, [langRef, sellSideRef, bills, owing, setPaidTick, book, setLedger, menuByRef, stockRef, shiftStockRef])
   /** a customer walked out: take back the price of what they didn't eat */
   const refund = (ids: string[], d: DishInfo, guest?: number, why?: string) => {
