@@ -18,9 +18,11 @@ import { ingredientName } from '@/data/storage'
 import { personName } from '@/data/people'
 import { ALL_ITEMS } from '@/app/dishes'
 import { isLate, lastCall, takesAway, hoursEndBy, crewPay, tallyPay } from '@/game/world/hours'
-import { getClock, advanceClock } from '@/ui/kit/clockStore'
+import { getClock, advanceClock, minutesNow } from '@/ui/kit/clockStore'
 import { effective, workFatigue, tireNow, activityOf, restPerHour, isTired } from '@/data/staff'
 import { bossTire, BOSS_BODY, bossRest } from '@/game/staff/bossStamina'
+import { restGain } from '@/game/staff/dormRest'
+import { REST_UP } from '@/game/world/dormNow'
 import { atItFor, dutyOf, wantsAt, worksOn } from '@/game/staff/shifts'
 import { seatHours } from '@/game/staff/rotaPlan'
 import { PART_ENDS } from '@/game/staff/partWords'
@@ -202,13 +204,14 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
             // opening on, one for the early part till the shutting)
             const working = aiRef.current.ai && aiRef.current.shop === shop && worksOn(st, rotaDay(true)) && ON_DUTY.in.has(wid) && !ON_DUTY.out.has(wid)
             // (by the game's clock: a minute of it a second, sped up with the game)
-            // (faster in the deep night, and as their special skills make it (the owner's); resting, not below what a run of days leaves)
+            // (faster in the deep night, and as their special skills make it (the owner's); resting, not below what a run of days leaves; item 2031: quicker a while after a mug of tea, a bath with
+            // salts in it or a lie-down upstairs)
             // (at work, as they're about (the owner's): busy, tiring; standing by, hardly; slacking, getting a little back (data/staff's
             // workFatigue); the cashier idle while no one's paying)
             // (item 1409: with two there, while it isn't theirs)
             if (working && atCounter(w.role)) idleTick(wid, TILL_STATE.k < 0 || PAYING.seat !== (COUNTER_CREW.get(wid) ?? 'chair'), GAME_SPEED.value * 5)
             const fatigue = working ? workFatigue(st.fatigue, tireNow(w, LATE.on) * blessBuffs(BLESS.on).tire, activityOf(STAFF_IDLE.get(wid)), GAME_SPEED.value * 5 / 60)
-              : Math.max(Math.min(st.fatigue, st.floor ?? 0), st.fatigue - restPerHour / 60 * GAME_SPEED.value * 5)
+              : Math.max(Math.min(st.fatigue, st.floor ?? 0), st.fatigue - restPerHour / 60 * GAME_SPEED.value * 5 * restGain(REST_UP.get(wid), minutesNow()))
             if (w.skills?.length) STAFF_SKILLS.set(wid, w.skills)
             else STAFF_SKILLS.delete(wid)
             STRAIN.nerve.set(wid, nerveOf(w))
