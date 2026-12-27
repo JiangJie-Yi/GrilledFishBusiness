@@ -7,7 +7,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { scooterSays } from '@/data/scooterText'
-import { STAND_AT, STOOD, waysOf, type Pose, type Ways } from '@/game/stock/scooterRide'
+import { boxGone, STAND_AT, STOOD, waysOf, type Pose, type Ways } from '@/game/stock/scooterRide'
 import { hhmm } from '@/game/world/clock'
 import { ROAD_FROM } from '@/game/world/yard'
 import { BlobShadow } from '@/scene/effects/BlobShadow'
@@ -18,6 +18,7 @@ import { getEdit } from '@/shops/grill/edit'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { langNow } from '@/shops/grill/staff/Boss'
 import { MARKET } from '@/shops/grill/stock/marketNow'
+import { minutesNow } from '@/ui/kit/clockStore'
 import { GRAVEL_Y } from './fixedSizes'
 import { dropMarketRide } from './marketRide'
 import { putAway } from './rideMoves'
@@ -104,7 +105,7 @@ export const OwnerScooter = memo(function OwnerScooter() {
     if (ms - n.wallAt > 300) { n.wallAt = ms; n.wall = Math.min(1, Math.max(0, (FRONT - f.worldToLocal(V.copy(camera.position)).z) / INSIDE)) }
     // (nobody's out on it in the developer mode: stood there, to be moved; after it, he's taken up from the start of whatever part of it he's at)
     const editing = getEdit().on
-    if (editing && !n.editing) { dropMarketRide(); putAway(bike) }
+    if (editing && !n.editing) { dropMarketRide(); putAway(bike); SCOOTER.boxAt = null }
     n.editing = editing
     // (in his hands: where it is and how it's held is marketRide's)
     const { phase } = MARKET.trip, had = !!SCOOTER.at, home = !had && phase !== 'away' && phase !== 'coming', here = editing || home
@@ -122,9 +123,10 @@ export const OwnerScooter = memo(function OwnerScooter() {
     n.marks = home || editing ? Math.max(0, n.marks - dt / SMOOTHED) : 1
     marks.show(n.marks)
     if (pointed.current && ms - n.told > 400) { n.told = ms; if (editing) leave(); else setTip(words()) }
-    // (its places for those walking by: moved, or taken out)
+    // (its places for those walking by: moved, or taken out; the market's empty box still on the shop's floor, a night gone by: out with the rubbish)
     if (ms - n.looked > 1000) {
       n.looked = ms
+      if (SCOOTER.boxAt !== null && boxGone(SCOOTER.boxAt, minutesNow())) { SCOOTER.boxAt = null; putAway(bike) }
       SCOOTER.by.length = 0
       const w = home ? waysNow() : null
       if (w) besideIt(w.stand, (x, z) => { f.localToWorld(V.set(x, 0, z)); SCOOTER.by.push(V.x, V.z) })

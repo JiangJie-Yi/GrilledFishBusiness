@@ -67,6 +67,8 @@ export function putBack(s: Scooter, key: ScooterPart) {
   p.position.copy(h.at)
   p.quaternion.copy(h.turn)
 }
+/** parts of it carried off (the helmet on him, the box of fish in the shop): drawn wherever it is itself, in sight or not; all of them on it again, only as it's in sight */
+export const apart = (s: Scooter, on: boolean) => { s.mesh.frustumCulled = !on; if (s.ink) s.ink.frustumCulled = !on }
 /** whether a part's there to be seen */
 export const shows = (s: Scooter, key: ScooterPart, on: boolean) => { s.part[key].scale.setScalar(on ? 1 : 0) }
 

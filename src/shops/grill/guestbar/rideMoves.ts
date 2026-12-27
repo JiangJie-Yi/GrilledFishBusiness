@@ -10,7 +10,7 @@ import {
   thrown, wheelUp, type Pose, type RideStep, type Roll, type Ways,
 } from '@/game/stock/scooterRide'
 import { smooth } from '@/game/stock/vanRun'
-import { BARS_PARKED, hold, homeOf, newStance, PARKED, putBack, shows, type Scooter, type ScooterPart, type Stance } from './scooterModel'
+import { apart, BARS_PARKED, hold, homeOf, newStance, PARKED, putBack, shows, type Scooter, type ScooterPart, type Stance } from './scooterModel'
 
 /** what's heard of it, where it is */
 export type RideSound = 'strap' | 'toss' | 'pok' | 'upright' | 'stand' | 'bump' | 'hop' | 'key' | 'kick' | 'catch' | 'off' | 'heave' | 'open' | 'shut' | 'crate' | 'hair'
@@ -41,8 +41,8 @@ const UP_L = grip('him', 0.17, 0.7, 0.2), UP_R = grip('him', -0.17, 0.7, 0.2), P
 const CHIN_L = grip('him', 0.052, 0.468, 0.222), CHIN_R = grip('him', -0.052, 0.468, 0.222), CATCH_L = grip('him', 0.13, 0.62, 0.29), CATCH_R = grip('him', -0.13, 0.62, 0.29)
 const BAND_L = grip('him', 0.25, 0.71, 0), BAND_R = grip('him', -0.25, 0.71, 0), KNOT_L = grip('him', 0.2, 0.68, -0.14), KNOT_R = grip('him', -0.2, 0.68, -0.14)
 /** the box of fish by its near end as he lifts it, by its two ends in his arms, and on one hand under it */
-const BOX_L = grip('crate', 0.09, 0.07, 0.096), BOX_R = grip('crate', 0.09, 0.07, -0.096), END_L = grip('crate', 0.152, 0.052, 0.01), END_R = grip('crate', -0.152, 0.052, 0.01), HUG_R = grip('crate', -0.05, -0.012, -0.01)
-export const CRATE_GRIPS = { left: END_L, right: END_R, under: HUG_R } as const
+const BOX_L = grip('crate', 0.09, 0.07, 0.096), BOX_R = grip('crate', 0.09, 0.07, -0.096), END_L = grip('crate', 0.152, 0.052, 0.01), END_R = grip('crate', -0.152, 0.052, 0.01), HUG_R = grip('crate', -0.085, -0.012, -0.01), HUG_L = grip('crate', 0.085, -0.012, -0.01)
+export const CRATE_GRIPS = { left: END_L, right: END_R, under: HUG_L } as const
 
 /** him, this frame: where he stands (`up` how high his round bottom is), which way he faces; leant forward, his head bowed and turned to his left (radians), pressed down (+) or stretched up (-); on
  * the seat, held as it is */
@@ -604,6 +604,7 @@ export function handAt(m: Moves, env: RideEnv, side: 0 | 1, dt: number): THREE.V
 /** taken up at the start of a step without those before it (the time skipped, the page loaded again): all of it as it would be there */
 export function setUp(m: Moves, env: RideEnv, step: RideStep) {
   const { bike, ways: w, him: h, q } = m, part = bike.part, riding = step === 'heard'
+  apart(bike, true)
   goOn(m, step)
   Object.assign(q, PARKED)
   for (const key of ['helmet', 'strap', 'key', 'crate', 'crateLid'] as const) { putBack(bike, key); part[key].scale.setScalar(1) }
@@ -623,6 +624,7 @@ export function setUp(m: Moves, env: RideEnv, step: RideStep) {
 }
 /** all of it back on the scooter as it stands parked: nothing of his on it, nothing of it with him */
 export function putAway(bike: Scooter) {
+  apart(bike, false)
   for (const key of ['helmet', 'strap', 'key', 'crate', 'crateLid'] as const) { putBack(bike, key); bike.part[key].scale.setScalar(1) }
   for (const key of ['strap', 'crate', 'crateLid', 'lampHead', 'lampTail', 'key', 'legL', 'legR'] as const) shows(bike, key, false)
   bike.part.legR.rotation.x = 0

@@ -5,7 +5,7 @@ import { groundTop } from '@/game/world/doorGround'
 import { parking } from '@/game/world/yard'
 import { KEEPS, PACE, roadOf, TRUCK } from '@/game/stock/vanRun'
 import {
-  AT_BOX, AT_HELMET, AT_LIFT, BESIDE, BIKE, CATCHES, CROSS, DOFF, HEAVED, HEAVES, HOLDS, KICKS, OUTLINE, RIDE, SAT, STAND_AT, STOOD, TAKES, TOSS, TURN, WAITS, follow, heave, landsOn, leanOf, lengthOf,
+  AT_BOX, AT_HELMET, AT_LIFT, BESIDE, BIKE, CATCHES, CROSS, DOFF, HEAVED, HEAVES, HOLDS, KICKS, OUTLINE, RIDE, SAT, STAND_AT, STOOD, TAKES, TOSS, TURN, WAITS, boxGone, fits, follow, heave, landsOn, leanOf, lengthOf,
   newPose, nextOf, nodOf, onBike, partOf, rollTo, standIn, steerOf, thrown, waysOf, wheelUp, type Pose, type RideStep, type Roll, type Ways,
 } from '@/game/stock/scooterRide'
 import { PHASES } from '@/game/stock/marketTrip'
@@ -208,14 +208,14 @@ feature('門口的機車：停著、牽出去、騎回來（第 2032 項）', ()
     })
   })
 
-  scenario('一步接一步：拿鑰匙、戴安全帽、牽車、發動、騎走；回來停好、抱魚箱進門、掛鑰匙', ({ given, then, and }) => {
+  scenario('一步接一步：拿鑰匙、戴安全帽、牽車、發動、騎走；回來停好、抱魚箱進門、掛鑰匙、把魚倒進冰盒', ({ given, then, and }) => {
     const inOrder = () => { const all: RideStep[] = ['till']; for (let s = nextOf('till'); s; s = nextOf(s)) all.push(s); return all }
     given('從離開爐台那一步數起', (w) => { w.all = inOrder() })
     then('每一步剛好一次，最後回到爐台', (w) => {
       expect(new Set(w.all).size).toBe(w.all.length)
       expect(w.all[w.all.length - 1]).toBe('back')
       const at = (s: RideStep) => w.all.indexOf(s)
-      for (const [a, b] of [['key', 'out'], ['helmet', 'push'], ['mount', 'start'], ['start', 'ride'], ['come', 'off'], ['stand', 'doff'], ['lid', 'lift'], ['lift', 'shut'], ['shut', 'in'], ['hang', 'down']] as const) expect(at(a)).toBeLessThan(at(b))
+      for (const [a, b] of [['key', 'out'], ['helmet', 'push'], ['mount', 'start'], ['start', 'ride'], ['come', 'off'], ['stand', 'doff'], ['lid', 'lift'], ['lift', 'shut'], ['shut', 'in'], ['hang', 'carry'], ['carry', 'tip'], ['tip', 'down']] as const) expect(at(a)).toBeLessThan(at(b))
     })
     and('跟市集那趟的階段對得上：出門、不在、回來、搬進來、到家', (w) => {
       const parts = (w.all as RideStep[]).map(partOf).filter((p, i, a) => p !== a[i - 1])
@@ -223,6 +223,13 @@ feature('門口的機車：停著、牽出去、騎回來（第 2032 項）', ()
     })
     and('跳過時間或重新整理，從那個階段的開頭接著做；已經到家就不用做', () => {
       expect(PHASES.map(landsOn)).toEqual([null, 'till', 'away', 'heard', 'doff'])
+    })
+    and('魚一倒進冰盒就算到家了，手上的空箱還是照樣放好才回爐台', () => {
+      for (const s of ['tip', 'aside', 'down'] as const) { expect(fits(s, 'unloading')).toBe(true); expect(fits(s, 'home')).toBe(true) }
+      expect(fits('back', 'home')).toBe(true)
+      expect(fits('carry', 'home')).toBe(false)
+      expect(fits('in', 'home')).toBe(false)
+      expect(fits('till', 'home')).toBe(false)
     })
     and('在車旁邊做的事不拖：出門到看左右不到九秒，回來下車到抱起魚箱不到八秒', () => {
       const sum = (steps: readonly (keyof typeof TAKES)[]) => steps.reduce((n, s) => n + TAKES[s], 0)
@@ -234,6 +241,13 @@ feature('門口的機車：停著、牽出去、騎回來（第 2032 項）', ()
       expect(WAITS.by).toBeGreaterThan(0)
       expect(WAITS.by).toBeLessThan(RIDE.road / 2)
     })
+  })
+
+  scenario('市集的空箱放在店裡，隔天早上跟垃圾一起收走', ({ given, then, and }) => {
+    const at = (day: number, h: number, m = 0) => day * 1440 + h * 60 + m
+    given('第 3 天 16:24 放下', (w) => { w.put = at(3, 16, 24) })
+    then('當天晚上、過了午夜都還在', (w) => { for (const now of [at(3, 16, 30), at(3, 23, 59), at(4, 2, 30), at(4, 3, 59)]) expect(boxGone(w.put, now)).toBe(false) })
+    and('凌晨四點以後就不在了，跳到隔天也一樣', (w) => { for (const now of [at(4, 4), at(4, 16), at(7, 1)]) expect(boxGone(w.put, now)).toBe(true) })
   })
 
   scenario('踩兩下才發動；安全帽拋起來剛好落在頭上，脫下來拋回後照鏡', ({ given, then, and }) => {

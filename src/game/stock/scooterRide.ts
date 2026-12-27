@@ -162,25 +162,30 @@ export const HOLDS = {
 // ---- what he does, one thing after another
 /** every step of it in its order, and which part of the trip it's in (game/stock/marketTrip): its key off the ring by the till, out to it, his helmet on, wheeled to the road, got on, started, a
  * look either way, off; at the market; heard coming, ridden in, got off, its tail swung round, stood; his helmet off, its box opened, the fish lifted out and the box shut, in with it, the key
- * hung back, the fish put down, and back to his place */
+ * hung back, on to the ice box; a rare one tipped onto the ice, the empty box put down out of the way (with nothing rare in it, that at once), and back to his place */
 const STEPS = [
   ['till', 'leaving'], ['key', 'leaving'], ['out', 'leaving'], ['helmet', 'leaving'], ['upright', 'leaving'], ['push', 'leaving'], ['mount', 'leaving'], ['start', 'leaving'], ['look', 'leaving'], ['ride', 'leaving'],
   ['away', 'away'],
   ['heard', 'coming'], ['come', 'coming'], ['off', 'coming'], ['heave', 'coming'], ['stand', 'coming'],
-  ['doff', 'unloading'], ['lid', 'unloading'], ['lift', 'unloading'], ['shut', 'unloading'], ['in', 'unloading'], ['hang', 'unloading'], ['carry', 'unloading'], ['down', 'unloading'],
-  ['back', 'home'],
+  ['doff', 'unloading'], ['lid', 'unloading'], ['lift', 'unloading'], ['shut', 'unloading'], ['in', 'unloading'], ['hang', 'unloading'], ['carry', 'unloading'], ['tip', 'unloading'],
+  ['aside', 'home'], ['down', 'home'], ['back', 'home'],
 ] as const satisfies readonly (readonly [string, TripPhase])[]
 export type RideStep = (typeof STEPS)[number][0]
 const placeOf = (s: RideStep) => STEPS.findIndex(([x]) => x === s)
 export const partOf = (s: RideStep): TripPhase => STEPS[placeOf(s)][1]
+/** whether he can be at a step with the trip in that part of it: at the ice box it's done with as the fish's put in, whatever's still in his hands then */
+export const fits = (s: RideStep, p: TripPhase) => partOf(s) === p || (placeOf(s) >= placeOf('tip') && (p === 'unloading' || p === 'home'))
 /** the step after it; null: done */
 export const nextOf = (s: RideStep): RideStep | null => STEPS[placeOf(s) + 1]?.[0] ?? null
 /** where he's taken up on it again in a part of the trip come to without him (the time skipped over, the page loaded again): from the start of it; null: he's at home */
 export const landsOn = (p: TripPhase): RideStep | null => (p === 'home' ? null : STEPS.find(([, x]) => x === p)![0])
 /** how long each takes (s; walking, wheeling and riding as far as they go). It's kicked twice to start it: the first never does. Its engine `catches` so far into that */
 export const TAKES = {
-  key: 0.95, helmet: 1.6, upright: 0.9, mount: 0.78, start: 1.95, look: 1.05, heard: 1.1, off: 1.05, heave: 1.25, stand: 0.6, doff: 1.65, lid: 1.15, lift: 1.0, shut: 0.55, hang: 0.85, down: 1.5,
+  key: 0.95, helmet: 1.6, upright: 0.9, mount: 0.78, start: 1.95, look: 1.05, heard: 1.1, off: 1.05, heave: 1.25, stand: 0.6, doff: 1.65, lid: 1.15, lift: 1.0, shut: 0.55, hang: 0.85, tip: 1.55, down: 1.5,
 } as const
+/** the market's empty box, on the shop's floor since `put` (minutes from day 0): out with the night's rubbish, once the shop's been through a night since (at four, nobody in it) */
+const RUBBISH = 4 * 60
+export const boxGone = (put: number, now: number) => Math.floor((now - RUBBISH) / 1440) !== Math.floor((put - RUBBISH) / 1440)
 export const KICKS = [0.5, 0.96] as const, CATCHES = KICKS[1] + 0.2
 /** he waits for whoever's in his way so long (s), then comes on by, slowly (`by`: so fast) */
 export const WAITS = { cross: 9, road: 12, van: 14, by: 0.6 } as const

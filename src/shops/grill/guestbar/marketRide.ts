@@ -1,10 +1,10 @@
 // (item 2032, the owner's 「好天氣時，老闆會騎著機車外出採買生鮮食」) The owner off to the market on his scooter, and home again with a box of fish: from his place at the fire by the till for its key, out at
 // the door to where it stands; what he does at it (guestbar/rideMoves) down the road and out of sight; gone, till the trip's clock has him home (shops/grill/stock/marketNow has the trip, and
-// moves on as each part of it's seen done here); ridden in, stood, the box carried in and put down by the cook table, the key hung back, and home to his fire. The figure of him is
+// moves on as each part of it's seen done here); ridden in, stood, the key hung back, a rare fish tipped onto the ice of the market's box (kitchen/IceBox), and home to his fire. The figure of him is
 // lanternRound's, his own hidden at his place (OWNER_OUT, his job 'market'): one round at a time, that component asks this one each frame. With nobody to see it, or the time skipped over,
 // the clock has him wherever he'd be, and he's taken up on it from there. What he says as he goes and comes is the market's (app/domains/market).
 import * as THREE from 'three'
-import { AT_HELMET, AT_LIFT, CROSS, follow, landsOn, newPose, nextOf, onBike, partOf, TAKES, type RideStep } from '@/game/stock/scooterRide'
+import { AT_HELMET, AT_LIFT, CROSS, fits, follow, landsOn, newPose, nextOf, onBike, partOf, TAKES, type RideStep } from '@/game/stock/scooterRide'
 import { smooth } from '@/game/stock/vanRun'
 import { HOOD_DUTY } from '@/game/kitchen/hoodDuty'
 import { keep } from '@/game/system/hotKeep'
@@ -26,6 +26,7 @@ import { COMMUTERS, turnEase } from '@/shops/grill/staff/commuteWalk'
 import { FIRST_LINE, SECOND_LINE, firstLineIn, secondLineIn, waitLag } from '@/shops/grill/staff/ownerHands'
 import { gone, MARKET, parked, unpacked } from '@/shops/grill/stock/marketNow'
 import { keyInSound, keysSound } from '@/shops/grill/till/tillSounds'
+import { minutesNow } from '@/ui/kit/clockStore'
 import { LANTERN_WALKER, STONE_CANDLE } from './candleParts'
 import type { OwnerPose } from './doorStand'
 import { STAFF_SCALE } from './fixedSizes'
@@ -54,16 +55,18 @@ const HEARD_OFF = 2.8, OFF_FAST = 2.6
 type Walk = { pts: THREE.Vector3[]; cum: number[]; d: number; key: number }
 type Ride = {
   step: RideStep; t: number; yaw: number; m: Moves; env: RideEnv; own: ScooterOwn; way: Walk | null
-  /** which way he faces at his fire; how long he's been turning back to it; where the fish is put down (the way in's frame) and which way he's turned to it */
-  homeYaw: number; turned: number; down: THREE.Vector3; downYaw: number
+  /** which way he faces at his fire; how long he's been turning back to it; where his box is put down (the way in's frame), which way he's turned to it and to the ice; where he's stood to put it
+   * down once he's tipped a rare one onto that (null: nothing rare in it, put down as he comes) */
+  homeYaw: number; turned: number; down: THREE.Vector3; downYaw: number; beside: THREE.Vector3 | null
   /** what's done once in a step; his figure as it's drawn */
   done: Set<string>; model: THREE.Object3D | null
   /** where the owner's view is left at the road's corner: where it was, how it was turned, how long since (s) */
   view: { at: THREE.Object3D; from: THREE.Vector3; yaw: number; t: number } | null
 }
-const TRIP = keep(import.meta.hot, 'marketRide', { current: null as Ride | null })
+/** him out on it now (null: he isn't) */
+export const TRIP = keep(import.meta.hot, 'marketRide', { current: null as Ride | null })
 const CROSSING: Crossing = { gate: -1, to: 0, side: 0 }, AT = new THREE.Vector3(), GO = new THREE.Vector3(), W = new THREE.Vector3(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), T = newPose()
-const HOLD_L = new THREE.Vector3(), HOLD_R = new THREE.Vector3(), KEY = new THREE.Vector3(), HEAR = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), BOX = new THREE.Box3()
+const HOLD_L = new THREE.Vector3(), HOLD_R = new THREE.Vector3(), KEY = new THREE.Vector3(), HEAR = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), BOX = new THREE.Box3(), P4 = new THREE.Matrix4()
 let tried = 0, waits = false, waited = 0
 
 /** let go of: his own back at his place, the scooter its component's again (stood, or not there), nothing of it left on him */
@@ -81,8 +84,8 @@ export function dropMarketRide(o?: THREE.Object3D) {
   him.visible = false
   him.scale.setScalar(STAFF_SCALE)
   if (r.view) { if (FOLLOW_STAND_IN.obj === r.view.at) FOLLOW_STAND_IN.obj = null; r.view.at.removeFromParent() }
-  // (the fish stays where he's put it down; the rest of it's back on the scooter)
-  if (r.step !== 'back') putAway(r.own.bike)
+  // (its box stays where he's put it down; the rest of it's back on the scooter)
+  if (r.step !== 'back') { putAway(r.own.bike); SCOOTER.boxAt = null }
   SCOOTER.at = SCOOTER.on = null
   SCOOTER.keyOut = MARKET.trip.phase !== 'home' && MARKET.trip.phase !== 'leaving'
   ownerAway('market', false)
@@ -170,20 +173,24 @@ function wayOut(from: THREE.Vector3, own: ScooterOwn, par: THREE.Object3D, x: nu
   const fr = BOSS_BED.frame, way = fr && BOSS_BED.cat?.(from, own.floor.localToWorld(new THREE.Vector3(x, 0, z)), CAT_FEED.groundW)
   return way && way.length > 1 ? way.map((p) => par.worldToLocal(fr.localToWorld(p.clone()))) : null
 }
-/** where the fish goes: before the market's ice box by the cook table, or where that would be (the way in's frame); and where he stands to put it down (the world's) */
+/** where the fish goes (scooterNow's CRATE_SPOT; the world's): before the market's ice box, to tip it in (null: none there); where his own box is put down, him before that; and which way he's
+ * turned at both (the way in's frame) */
 function crateSpot(par: THREE.Object3D, own: ScooterOwn, scene: THREE.Object3D) {
-  const ice = scene.getObjectByName('look-icebox'), at = new THREE.Vector3(), stand = new THREE.Vector3(), size = own.floor.getWorldScale(W).x
+  const ice = scene.getObjectByName('look-icebox'), at = new THREE.Vector3(), front = new THREE.Vector3(0, 0, 1), size = own.floor.getWorldScale(W).x, S = CRATE_SPOT
+  let tip: THREE.Vector3 | null = null
   if (ice) {
-    // (its front's its own +z: the box of fish on the floor before that)
     ice.updateWorldMatrix(true, false)
-    GO.set(0, 0, 1).transformDirection(ice.matrixWorld)
-    ice.getWorldPosition(at).addScaledVector(GO, CRATE_SPOT.before * size)
-    stand.copy(at).addScaledVector(GO, CRATE_SPOT.off * size)
+    front.transformDirection(ice.matrixWorld)
+    ice.getWorldPosition(at)
+    tip = at.clone().addScaledVector(front, S.ice * size)
+    at.addScaledVector(GO.set(1, 0, 0).transformDirection(ice.matrixWorld), S.side * size).addScaledVector(front, S.out * size)
   } else {
-    own.floor.localToWorld(at.set(CRATE_SPOT.x, 0, CRATE_SPOT.z))
-    own.floor.localToWorld(stand.set(CRATE_SPOT.x + Math.sin(CRATE_SPOT.from) * CRATE_SPOT.off, 0, CRATE_SPOT.z + Math.cos(CRATE_SPOT.from) * CRATE_SPOT.off))
+    own.floor.localToWorld(at.set(S.x, 0, S.z))
+    front.set(Math.sin(S.from), 0, Math.cos(S.from)).transformDirection(own.floor.matrixWorld)
   }
-  return { at: par.worldToLocal(at), stand }
+  const stand = at.clone().addScaledVector(front, S.off * size)
+  front.transformDirection(P4.copy(par.matrixWorld).invert())
+  return { at, stand, tip, yaw: Math.atan2(-front.x, -front.z) }
 }
 
 // ---- off with him
@@ -217,9 +224,10 @@ function setOut(o: THREE.Object3D, par: THREE.Object3D, dt: number, now: number,
   return true
 }
 function begin(o: THREE.Object3D, par: THREE.Object3D, own: ScooterOwn, step: RideStep, homeYaw: number): Ride {
-  const r: Ride = { step, t: 0, yaw: homeYaw, m: newMoves(own.bike, own.ways()!), env: envOf(o, par, own), own, way: null, homeYaw, turned: 0, down: new THREE.Vector3(), downYaw: 0, done: new Set(), model: null, view: null }
+  const r: Ride = { step, t: 0, yaw: homeYaw, m: newMoves(own.bike, own.ways()!), env: envOf(o, par, own), own, way: null, homeYaw, turned: 0, down: new THREE.Vector3(), downYaw: 0, beside: null, done: new Set(), model: null, view: null }
   TRIP.current = r
   waited = 0
+  SCOOTER.boxAt = null
   ownerAway('market', true)
   o.scale.setScalar(STAFF_SCALE)
   o.rotation.set(0, homeYaw, 0)
@@ -286,10 +294,10 @@ function atRing(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, sha
   stood(r, o, par, dt, shade)
   return key
 }
-/** the scooter's key in his right hand; put away */
+/** the scooter's key in his right hand; or gone from it (into his pocket, onto its ring) */
 function keyInHand(r: Ride, o: THREE.Object3D, on: boolean) {
   const { bike, floor } = r.own, hand = o.getObjectByName('BossHandL'), part = bike.part.key
-  if (!on || !hand) { shows(bike, 'key', false); return }
+  if (!on || !hand) { putBack(bike, 'key'); shows(bike, 'key', false); return }
   if (part.parent !== hand) { hand.add(part); part.position.copy(drawnCentre(o, hand)); part.quaternion.identity() }
   part.scale.setScalar(floor.getWorldScale(W).x / (hand.getWorldScale(P).x || 1))
 }
@@ -319,7 +327,7 @@ export function marketRide(o: THREE.Object3D, par: THREE.Object3D, dt: number, n
   const r = TRIP.current!, { phase } = MARKET.trip
   if (OWNER_OUT.by !== 'market' || SCOOTER.own !== r.own) { dropMarketRide(o); return false }
   // (moved on without him: time he's home (the trip's clock says), or the time skipped over. Done with already: his own at his place)
-  if (partOf(r.step) !== phase) {
+  if (!fits(r.step, phase)) {
     const step = landsOn(phase)
     if (!step) { dropMarketRide(o); return false }
     if (step !== nextOf(r.step)) putAway(r.own.bike)
@@ -416,13 +424,13 @@ function ashore(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now
       if (home) carries()
       if (!r.way) {
         // (the way he'd come out to it from where the fish goes, the other way about; none to be found: put away as it is)
-        const spot = crateSpot(par, own, scene), fr = BOSS_BED.frame, [x, z] = onBike(m.at, AT_LIFT.along, AT_HELMET.from)
-        const pts = home && fr ? wayOut(fr.worldToLocal(spot.stand.clone()), own, par, x, z) : null
+        const spot = crateSpot(par, own, scene), fr = BOSS_BED.frame, [x, z] = onBike(m.at, AT_LIFT.along, AT_HELMET.from), rare = MARKET.trip.crate?.special ? spot.tip : null
+        const pts = home && fr ? wayOut(fr.worldToLocal((rare ?? spot.stand).clone()), own, par, x, z) : null
         if (!pts) { if (t > 3) { if (home) unpacked(); dropMarketRide(o) } return }
-        r.down.copy(spot.at)
         r.way = laid([o.position.clone(), ...pts.reverse()], par, scene)
-        const last = pts[pts.length - 1]
-        r.downYaw = Math.atan2(spot.at.x - last.x, spot.at.z - last.z)
+        par.worldToLocal(r.down.copy(spot.at))
+        r.downYaw = spot.yaw
+        r.beside = rare && par.worldToLocal(spot.stand)
       }
       const { key } = r.way
       if (!walk(r, o, par, dt, now, shade, key || 1e-3, home ? LADEN : 1)) return
@@ -450,11 +458,12 @@ function ashore(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now
       if (t >= TAKES.hang) on()
       return
     }
-    case 'carry':
+    case 'carry': case 'aside':
       carries()
-      if (walk(r, o, par, dt, now, shade, lengthOf(r.way!), LADEN)) on()
+      if (walk(r, o, par, dt, now, shade, lengthOf(r.way!), LADEN)) to(r, r.step === 'carry' && r.beside ? 'tip' : 'down')
       return
-    case 'down': if (putsDown(r, o, par, dt, shade, once, carries)) { unpacked(); r.way = null; on() } return
+    case 'tip': if (tipsIn(r, o, par, dt, shade, once, carries)) { r.way = { ...laid([o.position.clone(), r.beside!], par, scene), key: 0 }; on() } return
+    case 'down': if (putsDown(r, o, par, dt, shade, once, carries)) { SCOOTER.boxAt = minutesNow(); r.way = null; on() } return
     case 'back': {
       const mine = OWNER_OUT.own as THREE.Object3D | null | undefined, fr = BOSS_BED.frame
       ud.holdR = ud.holdL = undefined
@@ -477,10 +486,39 @@ function ashore(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now
   }
 }
 
-/** got down with the box of fish, onto the floor before him, and up again; with something special in it, proud of it: its lid up, the cold coming off it. True: done */
+/** the cold off the fish as its box is opened, now and then through a step (s) */
+function cold(r: Ride, once: (key: string, at?: number) => boolean, at: readonly number[]) {
+  at.forEach((s, i) => { if (once(`cold${i}`, s)) puff(r.own.bike.part.crate.localToWorld(AT.set(i % 2 ? 0.05 : -0.06, 0.13, 0.01)), 0, 0, 0.13) })
+}
+/** at the ice box with a rare one: its box's lid up, and drawn back with it as the ice box's own goes up (kitchen/IceBox's, as the fish is given it); a step in, and it's tipped out over the rim onto
+ * the ice, a shake to be sure, and back to his chest. When he gives it (s): it's seen in the air some 0.4 after, on the ice 0.3 after that. True: done */
+const GIVES = 0.22, TIPPED = 0.95
+function tipsIn(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, shade: THREE.Object3D | null, once: (key: string, at?: number) => boolean, carries: () => void) {
+  const { t, m, env, own } = r, ud = o.userData, w = r.way!, { crate, crateLid } = own.bike.part, seg = (a: number, b: number) => smooth((t - a) / (b - a))
+  const back = seg(0.08, 0.3) * (1 - seg(0.42, 0.56)), over = seg(0.46, 0.7) * (1 - seg(1.12, 1.4)), near = seg(0.42, 0.66) * (1 - seg(1.14, 1.44)) * CRATE_SPOT.nearer
+  r.yaw = turnEase(r.yaw, r.downYaw, dt)
+  along(w.pts, w.cum, w.d, o.position, GO)
+  o.position.x += Math.sin(r.downYaw) * near; o.position.z += Math.cos(r.downYaw) * near
+  stood(r, o, par, dt, shade)
+  carries()
+  const s = env.size, shake = t > 0.78 && t < 1.08 ? Math.sin((t - 0.78) * (4 * Math.PI) / 0.3) : 0
+  crate.position.y += (0.1 * over - 0.03 * back + 0.012 * shake) / s
+  crate.position.z += (0.03 * over - 0.03 * back) / s
+  crate.rotation.x = TIPPED * over + 0.07 * shake - 0.08 * back
+  crateLid.rotation.x = -seg(0.05, 0.24) * (1 - seg(1.24, 1.38))
+  ud.holdR = gripAt(m, env, CRATE_GRIPS.left, HOLD_L); ud.holdL = gripAt(m, env, CRATE_GRIPS.right, HOLD_R)
+  ud.leanBy = 0.13 * over - 0.06 * back
+  cold(r, once, [0.2, 0.52, 0.66])
+  if (once('gives', GIVES)) unpacked()
+  if (once('shut', 1.36)) boxDown('foam', crate.getWorldPosition(AT), 0)
+  return t >= TAKES.tip
+}
+/** got down with the box, onto the floor before him, and up again (no ice box there for a rare one: its lid up, the cold coming off it, proud of it). True: done */
 const SQUAT = { bend: 0.42, squat: 0.24, back: 0.06, nod: 0.2 }, PROUD_S = 0.55
 function putsDown(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, shade: THREE.Object3D | null, once: (key: string, at?: number) => boolean, carries: () => void) {
-  const { t, m, env, own } = r, ud = o.userData, { crate, crateLid } = own.bike.part, special = !!MARKET.trip.crate?.special
+  const { t, m, env, own } = r, ud = o.userData, { crate, crateLid } = own.bike.part
+  if (once('rare') && MARKET.trip.crate?.special) r.done.add('proud')
+  const special = r.done.has('proud')
   r.yaw = turnEase(r.yaw, r.downYaw, dt)
   stood(r, o, par, dt, shade)
   if (once('go')) { carries(); par.updateWorldMatrix(true, false); par.attach(crate); m.p0.copy(crate.position); m.q0.copy(crate.quaternion) }
@@ -493,13 +531,13 @@ function putsDown(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, s
   ud.holdR = held ? gripAt(m, env, CRATE_GRIPS.left, HOLD_L) : undefined
   ud.holdL = held ? gripAt(m, env, CRATE_GRIPS.right, HOLD_R) : undefined
   ud.armR = ud.armL = 1
-  if (once('down', 0.6)) boxDown('foam', crate.getWorldPosition(AT), 0)
+  if (once('down', 0.6)) { boxDown('foam', crate.getWorldPosition(AT), 0); unpacked() }
   if (special) {
     crateLid.rotation.x = -1.2 * smooth((t - 0.86) / 0.24)
     ud.leanBy = -0.1 * smooth((t - 0.8) / 0.25)
-    for (const [i, at] of [0.95, 1.05, 1.16, 1.3].entries()) if (once(`cold${i}`, at)) puff(crate.localToWorld(AT.set(i % 2 ? 0.05 : -0.06, 0.13, 0.01)), 0, 0, 0.13)
+    cold(r, once, [0.95, 1.05, 1.16, 1.3])
   }
   return t >= TAKES.down + (special ? PROUD_S : 0)
 }
 
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __marketRide: { TRIP, putBack } })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __marketRide: { TRIP } })
