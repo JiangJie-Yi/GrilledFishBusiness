@@ -5,7 +5,7 @@ import { groundTop } from '@/game/world/doorGround'
 import { parking } from '@/game/world/yard'
 import { KEEPS, PACE, roadOf, TRUCK } from '@/game/stock/vanRun'
 import {
-  AT_BOX, AT_HELMET, AT_LIFT, BESIDE, BIKE, CATCHES, CROSS, DOFF, HEAVED, HEAVES, HOLDS, KICKS, OUTLINE, RIDE, SAT, STAND_AT, STOOD, TAKES, TOSS, TURN, WAITS, boxGone, fits, follow, heave, landsOn, leanOf, lengthOf,
+  AT_BOX, AT_HELMET, AT_LIFT, BESIDE, BIKE, CATCHES, CROSS, DOFF, HEAVED, HEAVES, HOLDS, KICKS, LEAP, OUTLINE, RIDE, SAT, STAND_AT, STOOD, TAKES, TOSS, TURN, WAITS, boxGone, fits, follow, heave, landsOn, leanOf, lengthOf,
   newPose, nextOf, nodOf, onBike, partOf, rollTo, standIn, steerOf, thrown, waysOf, wheelUp, type Pose, type RideStep, type Roll, type Ways,
 } from '@/game/stock/scooterRide'
 import { PHASES } from '@/game/stock/marketTrip'
@@ -40,12 +40,17 @@ const along = (w: Ways, which: 'push' | 'ride' | 'home', to = Infinity) => {
   return Array.from({ length: n + 1 }, (_, i) => { const p = newPose(); follow(from, way, (len * i) / n, p); return p })
 }
 const heaved = (w: Ways) => Array.from({ length: 81 }, (_, i) => { const p = newPose(); heave(w, i / 80, p); return p })
-/** how far his hand has to go to it from its shoulder, stood in the bike's frame facing it (`lean`: so far forward, radians) */
-const SHOULDER = { side: 0.126, up: 0.46 }
-const reach = (at: { along: number; left: number }, hand: 1 | -1, to: { along: number; left: number; up: number }, lean: number) => {
+/** his arm as he's drawn: his shoulder, so far to a side of him and so high; how far the middle of his hand goes from it, to a side or up, and out before him. The curb's stone he stands on by it, over
+ * the gravel under its wheels */
+const ARM = { side: 0.176, up: 0.399, most: 0.28, ahead: 0.37 }, STONE = 0.032
+type Place = { along: number; left: number; up: number }
+/** how much of his arm's length his hand has to go to it, stood in the bike's frame facing it (`turn`: from square to it toward its front, `lean`: so far forward, radians; `off` the stone, on his toes;
+ * `tall`: drawn up by so much) */
+const reach = (at: { along: number; left: number }, hand: 1 | -1, to: Place, { turn = 0, lean = 0, off = 0, tall = 0 }) => {
   // (facing the bike from its left, his left hand's toward its front)
-  const s = [at.along + hand * SHOULDER.side, at.left - Math.sin(lean) * SHOULDER.up, SHOULDER.up * Math.cos(lean)]
-  return Math.hypot(to.along - s[0], to.left - s[1], to.up - s[2])
+  const c = Math.cos(turn), s = Math.sin(turn), high = ARM.up * (1 + tall), on = Math.sin(lean) * high
+  const a = to.along - (at.along + hand * c * ARM.side + s * on), l = to.left - (at.left + hand * s * ARM.side - c * on)
+  return Math.hypot((c * a + s * l) / ARM.most, (to.up - STONE - off - high * Math.cos(lean)) / ARM.most, (s * a - c * l) / ARM.ahead)
 }
 
 feature('門口的機車：停著、牽出去、騎回來（第 2032 項）', () => {
@@ -163,16 +168,25 @@ feature('門口的機車：停著、牽出去、騎回來（第 2032 項）', ()
     and('在平地上就是地面的高度', () => { expect(wheelUp(() => -0.462, 0, 6, 0, 1)).toBeCloseTo(-0.462, 9) })
   })
 
-  scenario('老闆站在街這一側，手短也搆得到把手、座墊和袋蓋', ({ given, then, and }) => {
-    given('手往前最多 0.336、往旁邊最多 0.25', (w) => { w.most = 0.345 })
-    then('牽車時一手把手、一手座墊，身體只微微前傾', (w) => {
-      expect(reach(BESIDE, 1, HOLDS.grip, 0.09)).toBeLessThan(w.most)
-      expect(reach(BESIDE, -1, HOLDS.seat, 0.09)).toBeLessThan(w.most)
+  scenario('老闆站在街這一側，手短也搆得到把手、座墊和袋蓋：搆不到的踮腳、跳起來，手不伸長', ({ given, then, and }) => {
+    given('他的手臂就那麼長（肩膀 0.4 高，手往旁邊、往上 0.28，往前 0.37）', () => {})
+    then('牽車時一手握把手的尾端、一手扶座墊，身體只微微前傾', () => {
+      expect(reach(BESIDE, 1, { ...HOLDS.grip, left: HOLDS.grip.left + 0.025, up: HOLDS.grip.up - 0.02 }, { turn: 0.3, lean: 0.12 })).toBeLessThan(1)
+      expect(reach(BESIDE, -1, HOLDS.seat, { turn: 0.3, lean: 0.12 })).toBeLessThan(1)
     })
-    and('站到車尾掀得到袋蓋', (w) => { expect(reach(AT_BOX, -1, HOLDS.lid, 0.09)).toBeLessThan(w.most) })
-    and('坐上去，兩手搭得到兩邊的把手', (w) => {
-      const s = [SHOULDER.side, SAT.up + SHOULDER.up, SAT.along]
-      expect(Math.hypot(HOLDS.grip.left - s[0], HOLDS.grip.up - s[1], HOLDS.grip.along - s[2])).toBeLessThan(w.most)
+    and('踮腳伸直了，掀得到袋蓋', () => {
+      expect(reach(AT_BOX, -1, HOLDS.lid, { lean: 0.08 })).toBeGreaterThan(1)
+      expect(reach(AT_BOX, -1, HOLDS.lid, { lean: 0.08, off: 0.05, tall: 0.13 })).toBeLessThan(0.95)
+    })
+    and('後照鏡上的安全帽要跳起來拿，跳到最高點拋出去，人先落地，帽子才落到頭上', () => {
+      const up = LEAP.high * 4 * ((TOSS.hold - LEAP.from) / (LEAP.to - LEAP.from)) * (1 - (TOSS.hold - LEAP.from) / (LEAP.to - LEAP.from))
+      expect(up).toBeGreaterThan(0.09)
+      expect(TOSS.hold).toBeGreaterThan(LEAP.from)
+      expect(Math.abs(TOSS.go - (LEAP.from + LEAP.to) / 2)).toBeLessThan(0.03)
+      expect(LEAP.to).toBeLessThan(TOSS.land - 0.1)
+    })
+    and('坐上去，兩手搭得到兩邊的把手', () => {
+      expect(Math.hypot((HOLDS.grip.left - ARM.side) / ARM.most, (HOLDS.grip.up - SAT.up - ARM.up) / ARM.most, (HOLDS.grip.along - SAT.along) / ARM.ahead)).toBeLessThan(1)
     })
     and('他不會站進車裡，也不會站到緣石外的車道上', (w) => {
       const v = ways()

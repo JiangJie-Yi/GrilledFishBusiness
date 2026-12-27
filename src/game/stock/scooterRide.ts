@@ -149,10 +149,10 @@ export function wheelUp(top: (x: number, z: number) => number, x: number, z: num
 // ---- him with it (its own frame)
 /** where he stands to wheel it, and to its box (a little further back once its lid's up, his head clear of it); for the helmet on its mirror, his face clear of that (walked up to it as far as
  * `from`, a half step short of there); sat on it (his round bottom in the seat: so high his own ground is) */
-export const BESIDE = { along: 0.1, left: 0.42 } as const
-export const AT_BOX = { along: -0.24, left: 0.5 } as const
-export const AT_LIFT = { along: -0.33, left: 0.5 } as const
-export const AT_HELMET = { along: 0.385, left: 0.69, from: 0.75 } as const
+export const BESIDE = { along: 0.06, left: 0.42 } as const
+export const AT_BOX = { along: -0.13, left: 0.5 } as const
+export const AT_LIFT = { along: -0.27, left: 0.5 } as const
+export const AT_HELMET = { along: 0.335, left: 0.69, from: 0.75 } as const
 export const SAT = { along: 0.1, up: 0.3 } as const
 /** where his hands are on it: its near grip (and either grip as he rides: `left` mirrored) and the seat's near edge, to wheel it; the helmet's rim on its mirror; its box's lid's hind corner; its lock */
 export const HOLDS = {
@@ -190,9 +190,11 @@ export const KICKS = [0.5, 0.96] as const, CATCHES = KICKS[1] + 0.2
 /** he waits for whoever's in his way so long (s), then comes on by, slowly (`by`: so fast) */
 export const WAITS = { cross: 9, road: 12, van: 14, by: 0.6 } as const
 
-/** his helmet, tossed from the mirror up over and onto his head, and off it again onto the mirror (his short arms don't go up over his head): when he has hold of it, lets it go, it lands and his
- * strap's done up; undone, off his head, caught, hung (s into each); how high its middle goes over where it's let go and where it's caught, the higher of the two */
-export const TOSS = { hold: 0.24, go: 0.48, land: 0.88, strap: 1.32, over: 0.23 } as const
+/** his helmet, tossed from the mirror up over and onto his head, and off it again onto the mirror (his short arms don't go up over his head, nor to the mirror's: he jumps for it, `LEAP`): when he has
+ * hold of it, lets it go, it lands and his strap's done up; undone, off his head, on the mirror, still there (s into each); how high its middle goes over where it's let go and where it lands, the
+ * higher of the two */
+export const LEAP = { from: 0.24, to: 0.66, high: 0.15 } as const
+export const TOSS = { hold: 0.34, go: 0.46, land: 0.88, strap: 1.3, over: 0.27 } as const
 export const DOFF = { strap: 0.38, go: 0.66, land: 0.98, hung: 1.12, band: [1.2, 1.45], over: 0.2 } as const
 /** thrown from `from` high to `to` high, `k` of the way through the air: how high it is (its fall as anything's; `over` the higher of the two at the top of it) */
 export function thrown(from: number, to: number, over: number, k: number): number {

@@ -47,6 +47,8 @@ const OPEN_SETTLE_MS = 9000, TRY_MS = 500
 const HANDS_BUSY = 25, PATIENCE = 60, LONGEST = 45, HOME_TURN = 1.2
 /** no further from his way than this (the way in's units) the key's ring is in his reach; the half step he takes to it, how far he leans; the fish in his arms, how fast he walks with it */
 const KEY_FAR = 0.68, KEY_IN = 0.1, KEY_LEAN = 0.13, LADEN = 0.86
+/** how far his body goes after his hands of itself as he's at his scooter (guestbar/ownerWalker's, his arms no longer than they are): rideMoves has him jump and stretch for things already */
+const AT_SCOOTER = { top: 0, lean: 0.15, tall: 0.12, squat: 0.03, toes: 0.05, hop: 0, turn: 0.3, step: 0.05, own: 0.1 } as const
 /** the door's steps, where they have him (lanternRound's) */
 const STEPS = { from: -1.08, over: 0.18 }
 /** the engine heard from down the road as he comes, and after he's gone (s; the floor's units a second) */
@@ -92,7 +94,7 @@ export function dropMarketRide(o?: THREE.Object3D) {
 }
 function letGo(o: THREE.Object3D) {
   const ud = o.userData
-  ud.holdR = ud.holdL = ud.after = undefined
+  ud.holdR = ud.holdL = ud.after = ud.reachRoom = undefined
   ud.stoop = ud.armOut = ud.riding = ud.noBrolly = false
   ud.armR = ud.armL = ud.leanBy = ud.sipHead = 0
   fadeOwner(o, 1)
@@ -351,12 +353,13 @@ export function marketRide(o: THREE.Object3D, par: THREE.Object3D, dt: number, n
     ud.riding = m.him.sat || r.step === 'mount' || r.step === 'off'
     ud.leanBy = m.him.sat ? 0 : m.him.lean
     ud.sipHead = -m.him.bow
+    ud.reachRoom = AT_SCOOTER
     ud.after = wears
     const l = handAt(m, env, 0, dt), h = handAt(m, env, 1, dt)
     ud.holdR = l ? HOLD_L.copy(l) : undefined; ud.holdL = h ? HOLD_R.copy(h) : undefined
     ud.armR = ud.armL = 1
     if (shade) {
-      const over = Math.max(0, m.him.up - env.top(m.him.x, m.him.z))
+      const over = Math.max(0, m.him.up + m.him.air - env.top(m.him.x, m.him.z))
       shade.position.y = -over / STAFF_SCALE
       shade.scale.setScalar(m.him.sat ? 0.001 : shadeSize(over))
     }
@@ -408,7 +411,7 @@ function ashore(r: Ride, o: THREE.Object3D, par: THREE.Object3D, dt: number, now
   const once = (key: string, at = 0) => { if (t < at || r.done.has(key)) return false; r.done.add(key); return true }
   SCOOTER.at = null
   ud.riding = false
-  ud.after = undefined
+  ud.after = ud.reachRoom = undefined
   ud.leanBy = ud.sipHead = 0
   /** the fish in his arms: both hands on it, or his left under it, his right at something else */
   const carries = (free: THREE.Vector3 | null = null) => {
