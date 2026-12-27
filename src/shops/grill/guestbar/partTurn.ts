@@ -16,7 +16,7 @@ export const WALKERS: readonly number[] = Array.from({ length: PLACES.server + P
  * till, their work beside them (the sink, the bins), off everybody's way to and from the sink, the racks, the plating place, the crates and the fire (measured: 0.55 and 0.34 from the nearest
  * of them). Stood clear of what's on the floor there as the servers' places are (GuestBar3D's clearHome)
  */
-export const PART_AT: readonly { along: number; lay: number; gate: number; face: readonly [number, number] }[] = [
+export const PART_STANDS: readonly { along: number; lay: number; gate: number; face: readonly [number, number] }[] = [
   { along: 2.36, lay: 3.42, gate: 0, face: [-0.45, -0.89] },
   { along: 2.42, lay: 2.74, gate: 0, face: [-0.2, -0.98] },
 ]
@@ -38,4 +38,4 @@ export function partTurn(sees: PartSees, does: PartDeeds): PartJob | null {
 /** the aisle swept with customers in: when it was last swept (the game's minutes: the getting ready's as the doors opened, or a round of theirs begun), whose round it is (their number on the
  * floor's list; -1 nobody's), and whether what's swept was swept so: to be done again from the first as the bar's wound up */
 export const PART_ROUND = keep(import.meta.hot, 'PART_ROUND', { at: 0, by: -1, used: false })
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __partRound: PART_ROUND, __partAt: PART_AT })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __partRound: PART_ROUND, __partAt: PART_STANDS })

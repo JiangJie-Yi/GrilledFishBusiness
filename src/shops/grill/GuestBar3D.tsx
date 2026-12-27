@@ -237,7 +237,7 @@ import { ARRIVE_LATE, COMPANION, LAST_CALL, LATE_IN, LODGERS, ON_DUTY, OWNER_AT,
 import { floorHeld, keptOutside } from '@/game/staff/handover'
 import { onBreak } from '@/game/staff/mealBreak'
 import { calledBack, dutyBeside, stockBy, SWEEP_EVERY, sweepsNow } from '@/game/staff/partTime'
-import { FIRST_PART, PART_AT, PART_ROUND, partTurn, SINK_WAY, sinkWants, WALKERS } from './guestbar/partTurn'
+import { FIRST_PART, PART_STANDS, PART_ROUND, partTurn, SINK_WAY, sinkWants, WALKERS } from './guestbar/partTurn'
 import { offOnStock, PART_STOCK, stockAtIt, stockDue, stockLent } from './guestbar/partStock'
 import { HALF_STEP, SETS_OFF, STANDS_FREE, setOffPace, stillTurning } from '@/game/staff/setOff'
 import { benchToFan, dropGuestFan, fanFrame, fanTurn, guestFanStep, passToFan, type GuestFanRun } from './guestbar/guestFan'
@@ -903,9 +903,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       const way = [at, mid.clone().addScaledVector(c.lay, 0.42), mid.clone().addScaledVector(c.lay, -0.5), mid.clone().addScaledVector(c.lay, -aisleOf(c) - 0.08)]
       return { at, yaw: Math.atan2(-c.lay.x, -c.lay.z), counter: i, way }
     })
-    // (item 2029: and after them the part-timers', further in, out of everybody's way (partTurn's PART_AT), out by the gate nearest)
+    // (item 2029: and after them the part-timers', further in, out of everybody's way (partTurn's PART_STANDS), out by the gate nearest)
     const c0 = counters[0]
-    return [...gates, ...PART_AT.map((p) => {
+    return [...gates, ...PART_STANDS.map((p) => {
       const g = gates[Math.min(p.gate, gates.length - 1)], at = c0.at.clone().addScaledVector(c0.along, p.along).addScaledVector(c0.lay, p.lay)
       return { at, yaw: Math.atan2(c0.along.x * p.face[0] + c0.lay.x * p.face[1], c0.along.z * p.face[0] + c0.lay.z * p.face[1]), counter: g.counter, way: [at, ...g.way.slice(1)] }
     })]
