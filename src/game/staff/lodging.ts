@@ -19,6 +19,8 @@ export const MANAGER_ASKS = 2
 export const ASK_FROM = 40
 /** days before asking again after a no, or after turning an offer down */
 export const ASK_AGAIN = 7
+/** (item 1993) asked and not answered: asked again so many days on (said once in the log and gone from sight, a request was never made again: one had waited 38 days for its answer) */
+export const ASK_REMIND = 3
 /** a no to someone who asked: a little hurt */
 export const NO_BOND = -4
 /** asked to move out when they wanted to stay */
@@ -57,7 +59,7 @@ export type Lodging = { lives?: boolean; lodgeAsk?: number; lodgeNo?: number; bo
 /** whether they ask today: wanting it, not living in, not asked already, not turned down (or turning one down) within ASK_AGAIN days, fond
  * enough; (item 1975) a manager once they've been in MANAGER_ASKS nights (`nights`, how many they've worked) */
 export function asksToday(id: string, r: Lodging, today: number, role?: Role, nights = Infinity) {
-  if (!wantsLodging(id, role) || r.lives || r.lodgeAsk !== undefined || (role === 'manager' && nights < MANAGER_ASKS)) return false
+  if (!wantsLodging(id, role) || r.lives || (r.lodgeAsk !== undefined && today - r.lodgeAsk < ASK_REMIND) || (role === 'manager' && nights < MANAGER_ASKS)) return false
   if (r.lodgeNo !== undefined && today - r.lodgeNo < ASK_AGAIN) return false
   return (r.bond ?? 50) >= ASK_FROM
 }

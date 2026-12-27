@@ -159,6 +159,7 @@ export function AppCanvas({ chatCore, viewCore, moneyCore, shopCore, kitchenCore
             guestsBy={guestsBy}
             crewOf={(id) => (id === dish.id ? crewNow : [])} onGuests={setShopGuests}
             livingOf={(id) => (CANDIDATES[id] ?? []).filter((w) => hired[id]?.[w.id]?.lives).map((w) => ({ id: w.id, role: w.role, look: w.look }))}
+            othersOf={(id) => (CANDIDATES[id] ?? []).filter((w) => hired[id]?.[w.id] && !hired[id][w.id].lives).map((w) => ({ id: w.id, role: w.role, look: w.look, bond: hired[id][w.id].bond ?? 50 }))}
             phone={phone} inUse={DISHES.map((d) => d.id).filter((id) => [ordersBy.closed[id], ordersBy.open[id]].some((o) => Object.values(o ?? {}).some((n) => n > 0)))} />}
           </SteadyLoop>
         </Canvas></StillWhileMade>}

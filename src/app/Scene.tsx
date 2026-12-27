@@ -132,6 +132,8 @@ type SceneProps = {
   /** everyone hired who lives upstairs, on today's shift or not (item 339: the room upstairs drew today's crew, and as the shop shut and the
    * shift turned over to tomorrow's the one who'd just come up the stair was swapped for another, there in bed already) */
   livingOf?: (dishId: string) => CrewMember[]
+  /** (item 1993) the rest of those hired, who don't live in, and how fond they are of the owner: some of them are up there too, of a day (game/staff/dropIn) */
+  othersOf?: (dishId: string) => (CrewMember & { bond: number })[]
   onWalkOut: (ids: string[], dish: DishInfo, guest?: number, why?: string) => void
   /** a customer's visit scored as they go (game/reputation): for the shop's rating */
   onVisit: (v: Visit) => void
@@ -190,7 +192,7 @@ const LOCK_NEAR = 0.75
 /** (item 1678) where the grill's kitchen (its model, Roasting, the fire and its smoke) stands: FIRE_SHIFT, slid with the counters away from the
  * till (KITCHEN_SLID); the bar's group under it set back by as much, so the room it draws stays where it was */
 const KITCHEN_AT = FIRE_SHIFT.clone().add(KITCHEN_SLID)
-export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, heat, frame, menuFolded = false, onOffFire, onEat, onNotice, resetView, pins = false, view, onView, ai, prep = false, research, lang, spotOn, chefOf, crowdOf, crewOf, livingOf, guestsBy, onWalkOut, onVisit, onGuests, notes, inUse, phone, entriesOf, onOrderEntry,
+export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, heat, frame, menuFolded = false, onOffFire, onEat, onNotice, resetView, pins = false, view, onView, ai, prep = false, research, lang, spotOn, chefOf, crowdOf, crewOf, livingOf, othersOf, guestsBy, onWalkOut, onVisit, onGuests, notes, inUse, phone, entriesOf, onOrderEntry,
   onOrder, onAddCharcoal, onSay, blessed = false, onDrink, dorm = false, onDormDrawn }: SceneProps) {
   const groups = useRef<(THREE.Group | null)[]>([])
   const controls = useRef<OrbitControlsImpl>(null)
@@ -1184,7 +1186,7 @@ export function Scene({ omiki, active, orders, theme, sky, reducedMotion, fire, 
       {/* (the staff room upstairs, a scene of its own off to the side (item 325)); those living in it up there while the shop's shut (item 339) */}
       {(dorm || bossDorm) && (
         <Suspense fallback={null}>
-          <DormRoom crew={(livingOf ?? crewOf)(DISHES[active]?.id ?? DISHES[0].id)} open={ai} fallback={HOUSE_CHEF}
+          <DormRoom crew={(livingOf ?? crewOf)(DISHES[active]?.id ?? DISHES[0].id)} others={othersOf?.(DISHES[active]?.id ?? DISHES[0].id)} open={ai} fallback={HOUSE_CHEF}
             working={crewOf(DISHES[active]?.id ?? DISHES[0].id).map((m) => m.id)} />
           {dorm && <Drawn onDrawn={onDormDrawn} />}
           {/* (item 1950: and for the owner's view, gone up there with him) */}
