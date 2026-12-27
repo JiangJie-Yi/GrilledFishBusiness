@@ -45,7 +45,6 @@ const S = keep(import.meta.hot, 'CALM_RUNS', {
   /** how many lines have been said (`says`) */
   said: 0,
 })
-if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __calm: S })
 const tell = () => { for (const f of S.subs) f() }
 const sub = (f: () => void) => { S.subs.add(f); return () => { S.subs.delete(f) } }
 const put = (r: CalmRun, to: Partial<CalmRun>) => { const n = { ...r, ...to }; S.runs.set(r.id, n); tell(); return n }
@@ -93,7 +92,7 @@ const LOST_MS = 1500, DRINK_MOST = 90000
 const HANDS_FULL: ReadonlySet<string> = new Set(['hold', 'pierce', 'dab', 'taste', 'drink', 'cord', 'lids'])
 
 const ownerIn = (now: number) => now - OWNER_AT.hereAt < STALE && !OWNER_OUT.on
-const ownerIdle = (now: number) => ownerIn(now) && !HANDS_FULL.has(OWNER_AT.act) && !OWNER_GRILL.on
+const ownerIdle = (now: number) => ownerIn(now) && !HANDS_FULL.has(OWNER_AT.act) && !OWNER_GRILL.on && !OWNER_GRILL.fanning
 /** `by` says it: each of the lines in its turn (App picks one a night (commute's lineOf), the same for everybody seen to that evening) */
 function says(by: string, pool: Pool) {
   const n = S.said++, on = <T,>(a: readonly T[]) => (a.length > 1 ? [...a.slice(n % a.length), ...a.slice(0, n % a.length)] : a)
@@ -118,7 +117,7 @@ function calls(id: number, by: string, pool: Pool, now: number) {
   if (by === 'owner') { if (ownerIn(now)) Object.assign(OWNER_CALM, { kind: 'greet', guest: id, at: now, x: p.x, z: p.z }) }
   else {
     const free = CALM_FLOOR.free(by)
-    CREW_NOD.set(by, free ? { at: now, wave: true } : { at: now, wave: true, hand: true })
+    CREW_NOD.set(by, free ? { at: now, wave: true, over: true } : { at: now, wave: true, hand: true })
     STAFF_GAZE.set(by, { x: p.x, z: p.z, from: now, until: now + 2200, works: !free })
   }
   if (at) GAZE.set(id, { x: at.x, z: at.z, from: now + 200, until: now + 2400, nod: true })
@@ -315,3 +314,4 @@ export function calmGot(guest: number, had = true) {
 
 /** the shop shut for the day: nothing more of any of it */
 export function calmShut() { for (const r of [...S.runs.values()]) letOff(r); S.answers.length = 0 }
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __calm: S, __calmFloor: CALM_FLOOR, __ownerCalm: OWNER_CALM, __calmPress: pressCalm })

@@ -264,7 +264,8 @@ import { CAT_FEED, CAT_MEAL, COAL_ROUND, FRIDGE_MODEL, SEEN, SELF_DRINK, drinkGo
 import { CALM_ASK, PREP_JOB, RICE_ERRAND, SIDE_EATING, kidTreat, seatAlong, WATER_DISP, UTILITY } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
 import { CALM_FLOOR, calmGot, calmRound, calmShut, sorryBow, sorryNext, sorryTake, treatSaid, treatServed, treatTake } from './guestbar/calmRun'
-import { BOW_LEN } from '@/game/staff/bow'
+import { BOW_LEN, BOW_OVER, bowAt, bowFace, claspAt } from '@/game/staff/bow'
+import { floorBow } from './staff/ownerBow'
 import { HANDS_BUSY, MENU_HANDS } from '@/game/guests/pastime'
 import { CHOP_HOLDS, DRINK_DUE, chopsOut, chopsUp } from '@/game/guests/chopHold'
 import { dashSweep, dashTurn, soyIn, soySet } from './guestbar/condiments'
@@ -16362,6 +16363,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (w.phase === 'stoolPush') o.userData.lean = TIDY_LEAN * tidyBend(w.t) || undefined
         // (item 1842: a small bow to one asked if they'd like the bill)
         if (w.phase === 'askAt') o.userData.lean = ASK_LEAN * askBow(w.t) || undefined
+        // (item 2023: the bow to one kept waiting, from the waist, their hands together before them)
+        o.userData.bow = w.phase === 'sorryAt' ? BOW_OVER * bowAt(w.t) || undefined : undefined
+        o.userData.clasp = w.phase === 'sorryAt' ? claspAt(w.t) || undefined : undefined
+        if (w.phase === 'sorryAt') { o.userData.face = bowFace(w.t); if (ownerServes) o.userData.stoop = floorBow(w.t) }
         // (item 1820: swayed forward a little, from their feet, as the hand goes behind them to their waist with the cloth off its hook; back up as
         // they set off)
         const bows = w.phase === 'clothHook' && w.t > hookLen((w.hang ?? -1) >= 0, (w.take ?? -1) >= 0) - HOOK_BEAT.back && (w.take ?? -1) >= 0

@@ -1,6 +1,7 @@
 import { KITCHEN_IDS } from '@/data/kitchenDishes'
 import { OFF_BENCH, ON_BENCH, VERDICT } from '@/data/talkLines'
 import { orderLine, sayNow } from './staff/talkNow'
+import { ownerBows } from './staff/ownerBow'
 import { cookSeconds, sideAllowed } from '@/game/kitchen/station'
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { SKEWER_POOL, skewerTotal, takeSkewer, usedSkewer, washAll } from '@/game/kitchen/skewers'
@@ -2875,7 +2876,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     const gone = space === 'open' && fireLeft(), called = isDue(OWNER_DUE, SEEN.ms), calledLong = dueLong(OWNER_DUE, SEEN.ms)
     // (asked each time: a piece taken up just now makes him busy for what comes after in the same step; item 1829: as one to be turned over first does)
     // (item 1866: nor in the middle of seasoning one, but for what can't wait; the brush on its way back to its pot's no matter)
-    const busy = () => handLive && (CHEF_CARRY.key !== null || turnsFirst() || (dabOn(DABBING) && !OWNER_GRILL.late))
+    // (item 2023: nor bowing to a customer kept waiting: up from it first)
+    const busy = () => handLive && (CHEF_CARRY.key !== null || turnsFirst() || ownerBows() || (dabOn(DABBING) && !OWNER_GRILL.late))
     // (item 845: how many of the orders wait in their stores for him; item 1525: the floor's helper is the third cook now, so it's only the
     // torch's (item 1562) to call him with none)
     // (item 1975: and how many of those he could go for, the board with room for them, counted as sendCook does)
@@ -6008,7 +6010,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
             // (with him away from it (washing up by hand, tasting, a drink), it waits by the fire till he's back (item 203: it went over to the
             // plating place by itself, through the air, nobody at the fire))
             const owner = atHisFire() && !dueLong(OWNER_DUE, SEEN.ms)
-            if (owner && CHEF_CARRY.key === null && !turnsFirst() && !OWNER_GRILL.late && !dabOn(DABBING) && plateReady(p)) takeUp(p, 'toPlate')
+            if (owner && CHEF_CARRY.key === null && !turnsFirst() && !OWNER_GRILL.late && !dabOn(DABBING) && !ownerBows() && plateReady(p)) takeUp(p, 'toPlate')
           } else if (!SERVICE.claimed.has(p.key) && PLATING.slots[p.readyAt]?.seat !== p.seat) {
             // (its slot taken up, or freed, without it: it goes to a slot of its own again, from where it is)
             p.readyAt = undefined
@@ -6409,7 +6411,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       }
       // (nothing of that for them to do: what he's to put on one with his hand first, then one that's due to be turned, or that one first if it's waited
       // long; a look at another now and then)
-      const free = there && !torch && C.key === null && CHEF_TURN.key === null, fans = now < G.fanUntil, pierces = now < G.pierceUntil
+      const free = there && !torch && C.key === null && CHEF_TURN.key === null && !ownerBows(), fans = now < G.fanUntil, pierces = now < G.pierceUntil
       const dabs = handDabs(fr, dt, free && !G.fanning && !fans && !pierces && (DABBING.now !== null || !turnLate()), there, lotOn, tools, drag.current?.tool ?? null, farOn)
       if (free) {
         if (dabs || fans || pierces) { leaveOff(); if (fans && !dabs) lookIn(fr) }
