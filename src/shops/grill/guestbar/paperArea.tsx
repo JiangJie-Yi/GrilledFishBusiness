@@ -9,15 +9,16 @@
  *
  * All one model, one picture (blender/cardboardarea.py), laid out by game/world/yard's PAPER and YARD_ROOF, in the room floor's frame.
  */
-import { memo, useEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
-import { SLAB_Y, type YardPlan } from '@/game/world/yard'
+import { SLAB_Y, type PaperMove, type YardPlan } from '@/game/world/yard'
 import { NO_RAY } from '@/scene/interact/pickable'
 import { inkModel } from '@/scene/render/inkHull'
 import { StaticBatch } from '@/scene/render/StaticBatch'
 import { nameOver } from '@/shops/grill/bar'
+import { getEdit } from '@/shops/grill/edit'
 import { Movable } from '@/shops/grill/editor/Movable'
 import { followLang } from './langPrint'
 
@@ -86,8 +87,31 @@ export function PaperPart({ name, width = 0.0016 }: { name: string; width?: numb
 }
 
 /** (item 2010) the big carton's hung lid for the cats (guestbar/strayCat, the two of guestbar/catFight): how far each of them has it pushed now (radians: + in, - out: game/world/catHome's
- * denFlap); where its hinge is, over the mouth's middle (the world's; none: it isn't there) */
-export const CAT_DEN: { push: [number, number, number]; mouth: ((out: THREE.Vector3) => THREE.Vector3) | null } = { push: [0, 0, 0], mouth: null }
+ * denFlap); the group the cardboard's laid out in, wherever it stands now (none: it isn't there) */
+export const CAT_DEN: { push: [number, number, number]; at: THREE.Object3D | null } = { push: [0, 0, 0], at: null }
+const INV = new THREE.Matrix4(), REL = new THREE.Matrix4(), E = REL.elements
+/** (item 2010, the owner dragging the cardboard about in the shop's editor: the cats' home stayed where the plan had it, never got to any more, every night after) how it stands now from
+ * where the plan has it, in the floor's frame (`floor`); undefined, not known yet (the model not in); null, there's none. Looked at again a few times a second, each frame in the editor */
+export function usePaperMove(plan: YardPlan | null, floor: { current: THREE.Object3D | null }): PaperMove | null | undefined {
+  const [by, setBy] = useState<PaperMove | null | undefined>(undefined)
+  const next = useRef(0), waited = useRef(0)
+  useFrame((_, dt) => {
+    next.current -= dt
+    if (by === undefined) waited.current += dt
+    const g = CAT_DEN.at, f = floor.current
+    if (!plan || (next.current > 0 && !getEdit().on)) return
+    next.current = 0.25
+    if (!g || !f) { if (by === undefined && waited.current >= 6) setBy(null); return }
+    f.updateWorldMatrix(true, false)
+    g.updateWorldMatrix(true, false)
+    REL.multiplyMatrices(INV.copy(f.matrixWorld).invert(), g.matrixWorld)
+    const x = E[12] - plan.paper.x[0], z = E[14] - plan.paper.back, up = E[13] - SLAB_Y, size = Math.hypot(E[8], E[9], E[10])
+    // (tipped over: as good as turned round)
+    const turn = E[5] < 0.99 * Math.hypot(E[4], E[5], E[6]) ? Math.PI : Math.atan2(E[8], E[10])
+    if (!by || Math.abs(x - by.x) + Math.abs(z - by.z) + Math.abs(up - by.up) > 0.004 || Math.abs(size - by.size) + Math.abs(turn - by.turn) > 0.004) setBy({ x, z, turn, size, up })
+  })
+  return by
+}
 /** how quickly it's pushed along (/s); let go of, a light thing hung by its fold: how fast it swings to and fro (rad/s) and how soon it's still (its damping) */
 const SWING = { push: 26, w: 8.5, z: 0.16 }
 /** the lid itself, turned about its fold: up on the back of whoever's going under it, swung to behind it */
@@ -106,8 +130,8 @@ function DenFlap() {
   }, [gltf])
   useEffect(() => {
     if (!flap) return
-    CAT_DEN.mouth = (out) => flap.getWorldPosition(out)
-    return () => { CAT_DEN.mouth = null; flap.traverse((q) => { const m = q as THREE.Mesh; if (m.isMesh && m.userData.inked && m.geometry !== SHAPES.get('PaperDenFlap')) m.geometry.dispose() }) }
+    CAT_DEN.at = flap.parent
+    return () => { CAT_DEN.at = null; flap.traverse((q) => { const m = q as THREE.Mesh; if (m.isMesh && m.userData.inked && m.geometry !== SHAPES.get('PaperDenFlap')) m.geometry.dispose() }) }
   }, [flap])
   const st = useRef({ a: 0, v: 0, on: false })
   useFrame((_, dt0) => {

@@ -16,11 +16,11 @@ import type { WallFace } from '@/game/world/stoneWall'
 import { seigaiha } from '@/scene/props/edoPatterns'
 import { GROUND_WET, STREET_PLAN, ShopGround, streetGround, type GroundMore } from './ground'
 import { EARTH_Y, GRAVEL_Y } from './fixedSizes'
-import { PAPER, ROAD_FROM, ROAD_Y, SIDE_PLOT, SLAB_Y, backWay, parking, roofOver, yardPlan } from '@/game/world/yard'
+import { PAPER, ROAD_FROM, ROAD_Y, SIDE_PLOT, SLAB_Y, backWay, parking, roofOver, yardPlan, type YardPlan } from '@/game/world/yard'
 import { YARD_PLACE } from './yardPlace'
 import { Paving } from './paving'
 import { Backyard, FrontGarden, SideGarden, yardFeet } from './backyard'
-import { PaperArea } from './paperArea'
+import { PaperArea, usePaperMove } from './paperArea'
 import { YardLamp } from './yardLamp'
 import { FloodPool } from './floodPool'
 import { FOOD_DRUM } from './foodDrum'
@@ -850,11 +850,6 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     const bed: CatBed = { x: [gravel[0], gravel[2]], z0: curbZ - P.curbW, z1: curbZ, curb: P.curbTop, gravel: GRAVEL_Y }
     return { catStreet: street, catStone: stone, catBed: bed }
   }, [ground, a1, gl, l0, D, baseDrop, counters, c])
-  /** (item 1976) the yard as the cats go through it: in by the same strips of earth along the building's two ends */
-  const catYard = useMemo(() => (yard ? yardStreet(yard.plan, { sides: catStreet.sideX, all: ground.all, meter: gutter?.keep[1] ?? null, lids: DUMPSTER.lid, scale: DUMPSTER.scale,
-    earth: EARTH_Y, front: -catStreet.backZ }) : null), [yard, catStreet, ground, gutter])
-  /** (item 2010) and as the one that lives there has it: where it sleeps, plays, rummages and sits, and round to where its way along the front begins */
-  const catHome = useMemo(() => (yard && catYard ? homeMap(yard.plan, catYard, -catStreet.backZ) : null), [yard, catYard, catStreet])
   // (item 1786, the owner's 「放門口旁，偶爾小貓會進去玩耍」: the cardboard box; item 1816, his 「紙箱移到這位置」, round to the earth at the foot of the
   // building's side wall; item 2011, his 「把側邊的紙箱與種菜區對調」: in the yard among the cardboard to be collected, its front to the lane, under the roof
   // over it (`eave`, as the yard's street has it, turned half round with it: a cat goes to it in the rain as well: game/world/catBox), and the kitchen's pots
@@ -943,10 +938,7 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
       {catBoxAt && catEave && <Movable id="catbox" label="紙箱" ground={SLAB_Y}>
         <group position={catBoxAt} rotation-y={Math.PI}><CatBox eave={catEave} /></group>
       </Movable>}
-      {/* (item 1192: now and then a stray cat by on the street before the shop; item 2010: the one that lives in the yard behind, round to the front) */}
-      <StrayCat street={catStreet} yard={catYard} home={catHome} ground={EARTH_Y} stone={catStone} bed={catBed} />
-      {/* (item 1208: now and then by night two of them fighting out there) */}
-      <CatFight street={catStreet} yard={catYard} home={catHome} ground={EARTH_Y} stone={catStone} />
+      <Cats street={catStreet} stone={catStone} bed={catBed} plan={yard?.plan ?? null} all={ground.all} meter={gutter?.keep[1] ?? null} />
       {/* (item 1190's light over the bins, thrown from where item 1256 took its lamp away, is the floodlight's on the shop front's top since
           item 1368: entrance.tsx's binflood) */}
       {/* the genkan: its stones laid crazy-paving in pebble-wash, the shoe-off stone at the step, the threshold, the polished keyaki step
@@ -955,6 +947,23 @@ function RoomFloorImpl({ counters, drop }: { counters: Counter[]; drop: number }
     </group>
   )
 }
+/** (item 1192: now and then a stray cat by on the street before the shop; item 2010: the one that lives in the yard behind, round to the front; item 1208: now and then by night two of them
+ * fighting out there) and their yard, its home in it wherever the cardboard stands now (moved in the shop's editor) */
+const Cats = memo(function Cats({ street, stone, bed, plan, all, meter }: { street: CatStreet; stone: CatStone; bed: CatBed; plan: YardPlan | null; all: Rect; meter: Rect | null }) {
+  const floor = useRef<THREE.Group>(null)
+  const paper = usePaperMove(plan, floor)
+  /** (item 1976) the yard as the cats go through it: in by the same strips of earth along the building's two ends */
+  const yard = useMemo(() => (plan ? yardStreet(plan, { sides: street.sideX, all, meter, lids: DUMPSTER.lid, scale: DUMPSTER.scale, earth: EARTH_Y, front: -street.backZ, paper: paper ?? undefined }) : null),
+    [plan, street, all, meter, paper])
+  /** (item 2010) and as the one that lives there has it: where it sleeps, plays, rummages and sits, and round to where its way along the front begins (null: not known yet) */
+  const home = useMemo(() => (plan && yard && paper !== undefined ? homeMap(plan, yard, -street.backZ, paper) : null), [plan, yard, street, paper])
+  return (
+    <group ref={floor}>
+      <StrayCat street={street} yard={yard} home={home} ground={EARTH_Y} stone={stone} bed={bed} />
+      <CatFight street={street} yard={yard} home={home} ground={EARTH_Y} stone={stone} />
+    </group>
+  )
+})
 /**
  * The rush mat (茣蓙) under the rice sacks and the sake barrels (item 717, the owner's 「紅框地板鋪草蓆」, bar.ts's RICE_MAT), woven as a real
  * one is (item 766, the owner's 「草蓆要真實且好看些」: it was one flat straw colour ruled with lines, its rush running along it): its rush

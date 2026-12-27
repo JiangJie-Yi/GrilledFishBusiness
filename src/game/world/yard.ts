@@ -132,6 +132,16 @@ export function paperRects(p: YardPlan): { pile: Rect; box: Rect; den: Rect; pos
     posts: R.posts.flatMap((x) => R.rows.map((z) => inPaper(p, [x - w, x + w], [z - w, z + w]))),
   }
 }
+/** (item 2010) how the cardboard (its stack and its big carton, one piece of the shop's editor) stands from where the plan has it: along and out (the floor's frame), turned (radians)
+ * about the corner it's laid out from, its size, how far up off the slab */
+export type PaperMove = { x: number; z: number; turn: number; size: number; up: number }
+export const PAPER_PUT: PaperMove = { x: 0, z: 0, turn: 0, size: 1, up: 0 }
+/** and one of its rects (paperRects' stack or carton) as it stands: all it takes of the ground */
+export function movedPaper(p: YardPlan, r: Rect, by: PaperMove): Rect {
+  const c = Math.cos(by.turn) * by.size, s = Math.sin(by.turn) * by.size, ox = p.paper.x[0], oz = p.paper.back, xs: number[] = [], zs: number[] = []
+  for (const x of [r[0] - ox, r[2] - ox]) for (const z of [r[1] - oz, r[3] - oz]) { xs.push(x * c + z * s); zs.push(z * c - x * s) }
+  return [ox + by.x + Math.min(...xs), oz + by.z + Math.min(...zs), ox + by.x + Math.max(...xs), oz + by.z + Math.max(...zs)]
+}
 export const roofOver = (p: YardPlan): Rect => inPaper(p, YARD_ROOF.x, [YARD_ROOF.drip, YARD_ROOF.back])
 
 /** how high the foot stands behind the shop at (x, z): from the stock room's floor out over the landing and down its steps to the slab (each step's edge eased
