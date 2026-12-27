@@ -5,6 +5,7 @@
  * flames and the meter are drawn by the kitchen (shops/grill/kitchen/SoupBurner, Stove) and decor/meters.
  */
 import { OPEN_AT } from '@/game/world/hours'
+import { heatNow, heatRate, type Heat, type SoupPot } from './soup'
 
 export type GasId = 'soup' | 'fryer' | 'pan'
 export const GAS_BURNERS: { id: GasId; zh: string; ja: string; en: string }[] = [
@@ -18,6 +19,12 @@ export const GAS_KW = { soup: [0, 0.9, 4.6] as const, fryer: 6.4, pan: 3.2 }
 /** town gas (13A): 45 MJ a m³, 12.5 kWh */
 export const KWH_A_M3 = 12.5
 
+/** (item 2003, the owner's 「瓦斯開關要牽線移到櫃子下面，且能手動開關。」) the soup's rings just now: out with the main cock at the meter shut, or the cock in the cupboard under them (`tap`); else as their own cocks
+ * have them, those left to themselves lit in the shut shop only under a pot being heated */
+export const soupRings = (s: { main: boolean; tap: boolean; open: boolean; heat: Heat; pot: SoupPot }): 0 | 1 | 2 =>
+  !s.main || !s.tap || (s.heat === 'auto' && !s.open && s.pot.state !== 'heating') ? 0 : heatNow(s.heat, s.pot)
+/** how fast the pot on them heats up: not at all with their gas shut off */
+export const soupWarms = (tap: boolean, heat: Heat, pot: SoupPot) => (tap ? heatRate(heatNow(heat, pot)) : 0)
 /** whether the main cock, on the pipe up to the meter, is open: through business till the shop's shut up and the staff go; before the doors open, from the first of the crew in, or while
  * something's on (a pot of soup the owner's heating with the shop shut) */
 export const mainOpen = (s: { open: boolean; leaving: boolean; crew: boolean; used: boolean }) => (s.open ? !s.leaving : s.used || (s.crew && !s.leaving))

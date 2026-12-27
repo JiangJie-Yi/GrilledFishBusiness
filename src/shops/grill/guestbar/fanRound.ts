@@ -13,7 +13,7 @@ import { setOffPace } from '@/game/staff/setOff'
 import { BOSS_TURN, FIRST_GATE, turnPace } from '@/game/staff/firstGate'
 import { GATE_TURNS, crossingAhead, gateGo, gatesLeft, type Crossing } from '@/game/staff/gateTurn'
 import { shadeSize } from '@/game/staff/doorSteps'
-import { VIEW_NOW } from '@/scene/kit/viewNow'
+import { atHearth } from '@/shops/grill/kitchen/hearthHands'
 import { BOSS_BED, CAT_FEED, OWNER_GRILL, OWNER_OUT, SELF_GRILL, bossAway, ownerAway, ownerReady, ownerWaited } from '@/shops/grill/bar'
 import { FAN_CORD, TUG_D, folkDone, switchFan } from '@/shops/grill/decor/wallFan'
 import { BOSS_DRINK, BOSS_TASTE } from '@/shops/grill/staff/Boss'
@@ -63,7 +63,7 @@ function setOut(o: THREE.Object3D, par: THREE.Object3D, now: number, scene: THRE
   if (OWNER_OUT.by !== null || bossAway() || BOSS_TASTE.at || BOSS_DRINK.at || now - OWNER_AT.hereAt > 600 || HOOD_DUTY.wait || CAT_FEED.coming) return false
   // (open, his fire quiet; shut, nobody at it, the hood over it seen to first, and the crew off home, not in his way along the aisle)
   if (open ? now - SHOP.openedAt < OPEN_SETTLE_MS || OWNER_GRILL.over > 0 || OWNER_GRILL.onBoard > 0
-    : SHOP.leaving || HOOD_DUTY.due || OWNER_GRILL.over > 0 || SELF_GRILL.on || (OWNER_GRILL.lit && VIEW_NOW.id === 'grill')) return false
+    : SHOP.leaving || HOOD_DUTY.due || OWNER_GRILL.over > 0 || SELF_GRILL.on || (OWNER_GRILL.lit && atHearth())) return false
   const boss = scene.getObjectByName('BossFollow')
   if (!boss) return false
   fr.updateWorldMatrix(true, false); par.updateWorldMatrix(true, false); boss.updateWorldMatrix(true, false)

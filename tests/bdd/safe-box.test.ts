@@ -2,9 +2,13 @@
 // 錢在哪裡（錢袋、保險箱）只是位置；帳上的存款 savingsOf 與手上現金 cashInHand 在放進保險箱前後都不變（賒帳上限、收店線讀的是它們，第 1645 項）
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
+import { CASH, unitsOf } from '@/data/cash'
+import type { Currency } from '@/data/currency'
+import { STRAP, layStack, placedStacks, safeStacks, sizeOfStack, stacksTotal, tidyStacks, type SafeStack } from '@/game/money/safeStacks'
+import { STASH_COLS, STASH_ROWS } from '@/game/play/stash'
 import { bagToSafe, intoBag, intoSafe, newSafeBox, safeFrom, safeHolds, type SafeBox } from '@/game/money/safeBox'
 import { cashInHand, savingsOf, stockBudget, type CashBooks } from '@/game/money/economy'
-import { SAFE_BEAT, SAFE_DROP, SAFE_LATEST, crouchOf, dialOf, doorOf, lodgerWatch, reachOf, safeBeat, safeClear, safeDropS, safeGo, safeLate, safeNext, safeRewind, safeStartS,
+import { LOOK_S, SAFE_BEAT, SAFE_DROP, SAFE_LATEST, crouchOf, dialOf, doorOf, lookAt, lodgerWatch, reachOf, safeBeat, safeClear, safeDropS, safeGo, safeLate, safeNext, safeRewind, safeStartS,
   safeTripS, safeTurnBack, type LodgerNow, type Watch } from '@/game/staff/safeTrip'
 import { CLIMB_S, SLEEP_TO, WALK_MPS, lightOutAt } from '@/game/staff/dormLife'
 import { OPEN_AT, CLOSE_AT } from '@/game/world/hours'
@@ -271,5 +275,51 @@ feature('老闆不在員工面前開保險箱', () => {
       box = again.box
       expect(box).toEqual({ bag: 0, safe: 50000 })
     })
+  })
+})
+
+// ---- 第 2013 項，店主 12-27：「保險箱要做的跟藏寶箱一樣。」：點了打得開，裡面的錢照現在的幣別、實際的金額，一疊一疊放在格子裡
+/** 每一疊佔的格子：不疊在別疊上、不超出箱子 */
+const squares = (lies: Record<string, { at: readonly [number, number] }>) => {
+  const on = new Set<string>()
+  for (const [id, { at: [x, y] }] of Object.entries(lies)) {
+    const [w, h] = sizeOfStack(id)
+    for (let i = x; i < x + w; i++) for (let j = y; j < y + h; j++) {
+      expect(i >= 0 && i < STASH_COLS && j >= 0 && j < STASH_ROWS && !on.has(`${i},${j}`), `${id} 在 ${i},${j}`).toBe(true)
+      on.add(`${i},${j}`)
+    }
+  }
+}
+feature('點開保險箱：裡面的錢放在跟藏寶箱一樣的格子裡', () => {
+  scenario('台、美、日三種幣別，多少錢都一塊不差、都放得下', ({ given, then, and }) => {
+    const sums = [0, 1, 7, 680, 4999, 15500, 99999, 123456, 312450, 1234567, 45678901]
+    const all: { cur: Currency; units: number; list: SafeStack[] }[] = []
+    given('保險箱裡從 0 元到四千多萬', () => { for (const cur of ['NTD', 'JPY', 'USD'] as const) for (const n of sums) { const units = unitsOf(n, cur); all.push({ cur, units, list: safeStacks(units, cur) }) } })
+    then('一疊一疊加起來就是保險箱裡的錢', () => { for (const { units, list } of all) expect(stacksTotal(list)).toBe(units) })
+    and('只有那種幣別有的面額，最大的鈔票每一百張綁成一束', () => {
+      for (const { cur, list } of all) for (const s of list) {
+        expect(CASH[cur].all).toContain(s.v)
+        if (s.straps) expect(s.n).toBe(s.straps * STRAP)
+        else expect(s.n).toBeLessThan(STRAP)
+      }
+    })
+    and('每一疊都有自己的格子，不重疊、不超出', () => { for (const { list } of all) { const lies = tidyStacks(list); expect(Object.keys(lies).length).toBe(list.length); squares(lies) } })
+  })
+  scenario('跟藏寶箱一樣可以自己擺：移到空格、跟別疊對調；錢變了又放不下就重新排好', ({ given, when, then, and }) => {
+    const list = safeStacks(312450, 'NTD')
+    let lies = tidyStacks(list)
+    given('312,450 元：三束千元鈔、12 張千元鈔、4 張百元鈔、一個 50 元', () => { expect(list.map((s) => [s.id, s.n])).toEqual([['s0', 100], ['s1', 100], ['s2', 100], ['n1000', 12], ['n100', 4], ['c50', 1]]) })
+    when('把硬幣拿到右下角', () => { lies = layStack(lies, 'c50', [10, 6])! })
+    then('它就在那裡，其他的沒動', () => { expect(lies.c50.at).toEqual([10, 6]); expect(lies.s0.at).toEqual([0, 0]); squares(lies) })
+    when('把第一束放到百元鈔上', () => { lies = layStack(lies, 's0', lies.n100.at)! })
+    then('兩疊對調', () => { expect(lies.n100.at).toEqual([0, 0]); squares(lies) })
+    and('放到箱子外面不行', () => { expect(layStack(lies, 's1', [10, 0])).toBeNull() })
+    and('同樣的錢再打開，還是擺成那樣', () => { expect(placedStacks(list, lies)).toEqual(lies) })
+    and('多了一種面額（312,455 元）就重新排好', () => { const more = safeStacks(312455, 'NTD'); expect(placedStacks(more, lies)).toEqual(tidyStacks(more)) })
+  })
+  scenario('點了：轉盤先轉、把手扳下、門才開；關的時候倒著回去', ({ then, and }) => {
+    then('一開始門關著、把手沒動', () => { expect(lookAt(0)).toEqual({ dial: 0, lever: 0, door: 0 }) })
+    and('把手扳到底以前門不會動', () => { for (let t = 0; t <= LOOK_S; t += 0.01) { const p = lookAt(t); if (p.lever < 0.999) expect(p.door).toBe(0); if (p.lever > 0) expect(p.dial).toBeCloseTo(0.45, 5) } })
+    and('到時間門全開', () => { expect(lookAt(LOOK_S).door).toBeCloseTo(1, 5); expect(lookAt(LOOK_S).lever).toBe(1) })
   })
 })

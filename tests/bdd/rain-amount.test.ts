@@ -8,14 +8,14 @@ import {
 // (item 1821, the owner's 「下雨細節得做到，可以用0-100%來量化。」: a rain day rained all evening at 45 to 87 %, never a drizzle and never a break)
 const rainDays = () => Array.from({ length: 2000 }, (_, i) => weatherOf(i + 1)).filter((w) => w.sky === 'rain')
 const clockOf = (m: number) => m % (24 * 60)
-/** the shop's hours, each minute (session minutes: 16:30 to 04:30) */
+/** the shop's hours, each minute (session minutes: 16:30 to 02:30) */
 const HOURS = Array.from({ length: 10 * 60 }, (_, i) => 16 * 60 + 30 + i)
 const evening = (w: Weather) => w.spells!.filter((s) => s.to > EVENING[0] && s.from < EVENING[1])
 
 feature('雨天的雨一陣一陣，大小從 10% 到 100%（第 1821 項）', () => {
   scenario('每個雨夜分成三到六段，每段有自己的大小，段與段之間慢慢變', ({ given, then, and }) => {
     given('兩千天裡的每一個雨天', (w) => { w.ws = rainDays() })
-    then('16:00 到 04:30 之間有三到六段在下的雨，三段、六段的晚上都有', (w) => {
+    then('16:00 到 02:30 之間有三到六段在下的雨，三段、六段的晚上都有', (w) => {
       const n = (w.ws as Weather[]).map((x) => evening(x).filter((s) => s.k > 0).length)
       expect(Math.min(...n)).toBe(SPELLS[0])
       expect(Math.max(...n)).toBe(SPELLS[1])

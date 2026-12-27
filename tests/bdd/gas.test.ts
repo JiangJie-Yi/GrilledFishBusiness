@@ -1,6 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { coldOil, FRYER_WARM, fryerOn, GAS_BURNERS, GAS_KW, gasOver, KWH_A_M3, OIL_BAND, OIL_READY, OIL_ROOM, OIL_SET, oilStep, type Oil } from '@/game/kitchen/gas'
+import { coldOil, FRYER_WARM, fryerOn, GAS_BURNERS, GAS_KW, gasOver, KWH_A_M3, OIL_BAND, OIL_READY, OIL_ROOM, OIL_SET, oilStep, soupRings, soupWarms, type Oil } from '@/game/kitchen/gas'
+import { emptyPot, HEAT_S, potTick, setSoup } from '@/game/kitchen/soup'
 import { dialOf, freshMeter, GAS_BASE, GAS_TIERS, gasText, meterAdd, METER_START, monthBill, nextDay, tierCost, todayOf, type Meter } from '@/game/money/utilities'
 import { OPEN_AT } from '@/game/world/hours'
 import { YEN } from '@/data/osaka'
@@ -16,6 +17,16 @@ feature('廚房的瓦斯：湯鍋、油炸機、平底鍋爐照開著的時間�
     when('各開一小時', (w) => { w.off = gasOver(60, { soup: 0, fryer: 0, pan: 0 }); w.low = gasOver(60, { soup: 1, fryer: 0, pan: 0 }); w.high = gasOver(60, { soup: 2, fryer: 0, pan: 0 }) })
     then('關著一點都沒有', (w) => { expect(w.off).toEqual({}) })
     and('小火一小時約 0.07 度，大火是它的五倍', (w) => { expect(w.low.soup).toBeCloseTo(GAS_KW.soup[1] / KWH_A_M3, 6); expect(w.low.soup).toBeCloseTo(0.072, 3); expect(w.high.soup / w.low.soup).toBeGreaterThan(5) })
+  })
+  // (item 2003, the owner's 「瓦斯開關要牽線移到櫃子下面，且能手動開關。」)
+  scenario('湯鍋下面櫃子裡的瓦斯栓：關著時爐火熄掉、點不著，打開就接著燒（第 2003 項）', ({ given, when, then, and, but }) => {
+    const s = { main: true, tap: true, open: true, heat: 'auto' as const, pot: { state: 'hot' as const, left: 0 } }
+    given('營業中，湯在小火上保溫', () => { expect(soupRings(s)).toBe(1) })
+    when('把櫃子裡的瓦斯栓關上', () => {})
+    then('火就熄了，爐子自己的旋鈕開到強火也點不著', () => { expect(soupRings({ ...s, tap: false })).toBe(0); expect(soupRings({ ...s, tap: false, heat: 2 })).toBe(0) })
+    and('剛下鍋的湯不會變熱，也不會少一秒', (w) => { w.pot = potTick(setSoup(), 60 * soupWarms(false, 'auto', setSoup())).pot; expect(w.pot).toEqual(setSoup()) })
+    but('打開之後照原本的時間煮好', (w) => { expect(soupRings({ ...s, pot: w.pot })).toBe(1); expect(potTick(w.pot, HEAT_S * soupWarms(true, 'auto', w.pot)).hot).toBe(true) })
+    and('打烊後空鍋子不點火，錶旁邊的總開關關著也不點', () => { expect(soupRings({ ...s, open: false, pot: emptyPot() })).toBe(0); expect(soupRings({ ...s, main: false })).toBe(0) })
   })
   scenario('平底鍋爐：有鍋子在上面煎才算', ({ then }) => {
     then('煎 3 分鐘約 0.013 度', () => { expect(gasOver(60, { soup: 0, fryer: 0, pan: 3 }).pan).toBeCloseTo((GAS_KW.pan * 3) / 60 / KWH_A_M3, 6) })
