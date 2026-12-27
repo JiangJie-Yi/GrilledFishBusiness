@@ -113,7 +113,7 @@ html[lang='en'] .menu-title-en { display: none; }
 .rel-stand-disc { stroke: var(--rel-paper); stroke-width: 1.4; }
 .rel-stand-fill { fill: var(--rel-paper); }
 .rel-stand-line { fill: none; stroke: var(--rel-paper); stroke-linecap: round; stroke-linejoin: round; }
-.rel-feel { stroke: transparent; stroke-width: 14; cursor: pointer; }
+.rel-feel { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
 /* (and in a line under the chart, how they stand and why) */
 .rel-says { display: flex; align-items: center; justify-content: center; gap: 8px; width: min(100%, 520px); height: 20px; margin: 0; color: var(--rel-soft); font-size: 12px; }
 .rel-says b { flex: none; font-size: 13px; }

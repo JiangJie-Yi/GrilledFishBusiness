@@ -11,6 +11,7 @@ import { enterHome, newDay, newHome, stepHome, type Home, type HomeCtx } from '@
 import type { HomeAct } from '@/game/staff/dormActs'
 import { greetOf, roll, type Ties } from '@/game/staff/romance'
 import { NATURE_IDS } from '@/data/natures'
+import { placeMarks } from '@/ui/panels/relStand'
 
 const mate = (id: string, over: Partial<HeartMate> = {}): HeartMate => ({ id, female: false, years: 26, lives: true, companion: false, on: true, worn: false, nature: 'gentle', nerve: 74, charm: 74, bond: 40, ...over })
 type Life = { crew: HeartMate[]; pairs?: Record<string, number>; ties?: Ties; three?: Three | null; did?: Record<string, number> }
@@ -143,6 +144,22 @@ feature('熟悉、打情罵俏、曖昧、交往，一步一步來', () => {
     then('關心她的那個月走到曖昧；什麼都沒做的，好感不夠，還在熟悉', (w) => { expect(w.cared.ties[w.k].r).toBe(3); expect(w.not.ties[w.k].r ?? 0).toBeLessThan(2) })
     and('走到最後才會是她開口說想留在老闆身邊', (w) => { expect(readyWith(w.cared.ties, 'she')).toBe(true); expect(readyWith(w.not.ties, 'she')).toBe(false); expect(readyWith({ [w.k]: { n: 9, h: STEP_AT[3].h, r: 3 } }, 'she')).toBe(false) })
     and('只算老闆為她做的事（送禮、道謝、泡茶），扣好感的不算', () => { expect(didForHer([{ d: 3, k: 'gift', v: 4 }, { d: 3, k: 'thanks', v: 2 }, { d: 3, k: 'gift', v: -1 }, { d: 2, k: 'gift', v: 4 }, { d: 3, k: 'shared', v: 2 }], 3)).toBe(2) })
+  })
+})
+
+feature('關係圖上看得到每一對', () => {
+  scenario('不管幾個員工圍成一圈，兩個人之間的記號都不會被頭像蓋住，也不會疊在一起', ({ then }) => {
+    then('五到十三個人，隔壁、隔一個、對面的各一對，記號離每張臉、離彼此都夠遠', () => {
+      for (let n = 5; n <= 13; n++) {
+        const at = (k: number) => { const a = -Math.PI / 2 + (2 * Math.PI * k) / n; return { x: 150 + Math.cos(a) * 112, y: 150 + Math.sin(a) * 112 } }
+        const faces = Array.from({ length: n }, (_, k) => at(k)), lines = [[0, 1], [n - 1, 1], [2, 4], [0, n >> 1]].map(([a, b]) => ({ a: at(a), b: at(b) }))
+        const marks = placeMarks(lines, [{ x: 150, y: 150, r: 29 }, ...faces.map((f) => ({ ...f, r: 29 }))], { x: 150, y: 150 })
+        for (const [i, m] of marks.entries()) {
+          for (const f of [{ x: 150, y: 150 }, ...faces]) expect(Math.hypot(m.x - f.x, m.y - f.y), `${n} 人的第 ${i} 對`).toBeGreaterThan(28)
+          for (const o of marks.slice(i + 1)) expect(Math.hypot(m.x - o.x, m.y - o.y), `${n} 人的第 ${i} 對`).toBeGreaterThan(18)
+        }
+      }
+    })
   })
 })
 

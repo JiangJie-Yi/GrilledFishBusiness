@@ -23,7 +23,7 @@ import { OWNER, type Three } from '@/game/staff/courtship'
 import { mayTalk } from '@/game/staff/friction'
 import { OWNER_HEART, heartOf, mateOf } from '@/game/staff/heartDay'
 import { standOf, type Stand } from '@/game/staff/heartSay'
-import { placeMarks, standMark, STAND_LOOK, STAND_ORDER } from './relStand'
+import { lineOf, placeMarks, standMark, STAND_LOOK, STAND_ORDER } from './relStand'
 import { partnerOf, ROOF_DELTA, type Ties } from '@/game/staff/romance'
 import { money } from '@/data/currency'
 
@@ -157,7 +157,9 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, night
     .map((l) => ({ ...l, look: STAND_LOOK[l.is.stand] })).filter((l) => l.always || l.look)
   const telling = lines.filter((l) => l.look).sort((x, y) => STAND_ORDER.indexOf(x.is.stand) - STAND_ORDER.indexOf(y.is.stand) || y.v - x.v)
   const marks = placeMarks(telling.map((l) => ({ a: l.from, b: l.to })), [{ x: MID, y: MID, r: FACE / 2 + 9 }, ...spots.map((s) => ({ x: s.x, y: s.y, r: FACE / 2 + 9 })),
-    ...spots.filter((s) => scoldsWithin(hired[s.w.id].scolds, today) > 0).map((s) => ({ x: s.x + (MID - s.x) * 0.36, y: s.y + (MID - s.y) * 0.36, r: 17 }))])
+    // (nor of what's by the faces: how they get on with the one picked, the houses, the owner's scoldings)
+    ...spots.map((s) => ({ x: s.x + FACE * 0.52, y: s.y + FACE * 0.2, r: 16 })), ...[{ x: MID, y: MID }, ...spots.filter((s) => hired[s.w.id].lives)].map((s) => ({ x: s.x + FACE * 0.62, y: s.y - FACE * 0.62, r: 16 })),
+    ...spots.filter((s) => scoldsWithin(hired[s.w.id].scolds, today) > 0).map((s) => ({ x: s.x + (MID - s.x) * 0.36, y: s.y + (MID - s.y) * 0.36, r: 17 }))], { x: MID, y: MID })
   const feel = (l: { key: string; a: string; b: string }) => ({ onPointerEnter: () => setOver(l.key), onPointerLeave: () => setOver((k) => (k === l.key ? null : k)),
     onClick: () => setPick({ id: l.a === OWNER || l.b === sel?.id ? l.b : l.a, at: performance.now() }) })
   const told = lines.find((l) => l.key === over) ?? telling.find((l) => l.a === sel?.id || l.b === sel?.id) ?? null
@@ -180,9 +182,9 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, night
                 opacity={own ? (l.on ? 0.95 : 0.35) : theirs || l.key === over ? 0.95 : l.on ? 0.4 : 0.2} />
             })}
             {/* (item 1960: something between them: their stage's colour, over the rest, and its mark; the pointer's anywhere near a line, not on its two pixels) */}
-            {telling.map((l) => <line key={l.key} x1={l.from.x} y1={l.from.y} x2={l.to.x} y2={l.to.y} stroke={l.look!.ink} strokeWidth={l.look!.w + (l.key === over ? 1 : 0)} strokeDasharray={l.look!.dash} strokeLinecap="round" />)}
+            {telling.map((l, k) => <path key={l.key} d={lineOf(l.from, l.to, marks[k].q)} fill="none" stroke={l.look!.ink} strokeWidth={l.look!.w + (l.key === over ? 1 : 0)} strokeDasharray={l.look!.dash} strokeLinecap="round" />)}
             {/* (those with something to tell felt over the rest where they cross, and their marks over those: a heart pointed at is what's told of) */}
-            {[...lines.filter((l) => !l.look), ...telling].map((l) => <line key={l.key} x1={l.from.x} y1={l.from.y} x2={l.to.x} y2={l.to.y} className="rel-feel" {...feel(l)} />)}
+            {[...lines.filter((l) => !l.look), ...telling].map((l) => <path key={l.key} d={lineOf(l.from, l.to, l.look && marks[telling.indexOf(l)].q)} className="rel-feel" {...feel(l)} />)}
             {telling.map((l, k) => <g key={l.key} className="rel-stand-at" {...feel(l)}>{standMark(marks[k].x, marks[k].y, l.look!)}</g>)}
             {/* (item 1694: and on it, a cross little face by each told off by him this past week) */}
             {spots.filter((s) => scoldsWithin(hired[s.w.id].scolds, today) > 0).map((s) => (

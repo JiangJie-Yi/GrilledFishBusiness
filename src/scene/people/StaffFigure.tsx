@@ -847,6 +847,7 @@ const HOME_HINT: Record<DormDoing, readonly [string, string, string]> = {
   book: ['在看書', '読書中', 'Reading'],
   manga: ['在看漫畫', '漫画を読んでいる', 'Reading a comic'],
   phone: ['在滑手機', 'スマホを見ている', 'On their phone'],
+  call: ['在講電話', '電話中', 'On a call'],
   diary: ['在寫日記', '日記を書いている', 'Writing their diary'],
   stretch: ['在做伸展', 'ストレッチ中', 'Stretching'],
   vacuum: ['在吸地板', '掃除機をかけている', 'Vacuuming'],

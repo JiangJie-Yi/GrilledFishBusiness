@@ -313,7 +313,7 @@ function amends(q: PoseIn) {
   O.l.x += 0.015 * sin(t * 5) * (t < 2 ? 1 : 0); O.a.ht = look * (t < 2 ? 0.45 + 0.4 * sin(t * 2.4 + q.side) : 0.95)
   const bow = bump(t, 2.1, 2.72, 2.74, 2.95), ow = bump(t, 2.72, 2.86, 3.7, 4.2)
   O.a.bend = 0.19 * bow - 0.05 * ow; O.a.nod = 0.055 * bow - 0.07 * ow; O.a.hn = 0.16 * bow; O.a.squash = -0.03 * bump(t, 2.72, 2.8, 2.9, 3.1)
-  to(NEAR, ow, S * 0.09, 0.86, 0.3, 0.4); NEAR.arm = 0.55 * ow
+  to(NEAR, ow, S * 0.09, 0.86, 0.3, 0.4); NEAR.arm = armOut(NEAR, NEAR === O.r ? 1 : -1) * ow
   O.face = t < 2.7 ? 'sad' : t < 3.5 ? 'surprised' : 'shy'
   if (t > 2.72 && t < 3.6) mark('alarm')
   if (t > 3.9 && t < 5.8) laugh(t - 3.9, 1.9, 0.9)

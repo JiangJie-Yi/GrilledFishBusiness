@@ -195,10 +195,10 @@ function begin(h: Home, p: HomePerson, act: HomeAct, beats: Beat[]) {
   else if (own) p.seat = p.seat >= 0 && !seatsTaken(h, p).has(p.seat) ? p.seat : seatFor(h, p)
   else p.seat = beats.some((b) => b.at === 'fold') ? 3 : -1
 }
-function beginSolo(h: Home, p: HomePerson, act: SoloAct) {
+function beginSolo(h: Home, p: HomePerson, act: SoloAct, ctx: HomeCtx) {
   p.pair = null
   const r = h.rnd()
-  begin(h, p, act, beatsOf(act, r, !placesTaken(h, p, []).has('mat'))); p.r = r
+  begin(h, p, act, beatsOf(act, r, !placesTaken(h, p, []).has('mat') && !sceneDue(h, ctx))); p.r = r
   if (act === 'practice') { p.game = gameOf(r, h.picked); h.picked = null }
 }
 function beginPair(h: Home, p: HomePerson, pair: HomePair, side: Side) { p.pair = pair; p.side = side; begin(h, p, pair.act, pairBeats(pair.act, side, pair.seats[side], pair.way)) }
@@ -220,7 +220,9 @@ type Choice = { act: SoloAct } | { act: PairAct; ids: readonly string[] }
 function choose(h: Home, p: HomePerson, ctx: HomeCtx, any = false, no?: ReadonlySet<HomeAct>): Choice | null {
   const now = nowOf(h, p, ctx), me = { ...ctx.of(p.id) }, owner = p.id === OWNER_AT_HOME, can = (q: HomePerson) => (any ? !q.pair && !q.next && !q.due : askable(q))
   const list: [Choice, number][] = [], seat = p.seat >= 0 ? p.seat : seatFor(h, p)
-  for (const act of SOLO_ACTS) if ((!owner || act === 'tea' || act === 'tv') && !(seat === 3 && ON_TABLE.has(act))) list.push([{ act }, weightOf(act, me, now) * (owner ? 0.6 : 1)])
+  // (something between two of them still to be seen today: the open mat's left for it, mostly)
+  const kept = sceneDue(h, ctx) ? MAT_KEPT : 1
+  for (const act of SOLO_ACTS) if ((!owner || act === 'tea' || act === 'tv') && !(seat === 3 && ON_TABLE.has(act))) list.push([{ act }, weightOf(act, me, now) * (owner ? 0.6 : 1) * (needsOf(act).includes('mat') ? kept : 1)])
   for (const q of h.who.values()) {
     if (q === p || !can(q)) continue
     const their = nowOf(h, q, ctx, [p]), ours = nowOf(h, p, ctx, [q]), k = together(ctx.bond(p.id, q.id)) * (owner || q.id === OWNER_AT_HOME ? 1.6 : 1), you = { ...ctx.of(q.id) }, ids = [p.id, q.id]
@@ -234,6 +236,15 @@ function choose(h: Home, p: HomePerson, ctx: HomeCtx, any = false, no?: Readonly
   // (their two cushions before the television for the game: nobody else on them)
   const held = (c: Choice) => (c.act === 'game' && 'ids' in c ? gameSeatsHeld(h, c.ids) : c.act === 'practice' && seatsTaken(h, p).has(1))
   return pick(list.map(([c, w]) => [c, no?.has(c.act) || held(c) ? 0 : w] as [Choice, number]), h.rnd())
+}
+/** how much less any of them take to what's done on the open mat while a scene of two of theirs is still to come */
+const MAT_KEPT = 0.15
+/** whether how it stands between any of those up here has something to show for it that's not been seen yet today */
+function sceneDue(h: Home, ctx: HomeCtx): boolean {
+  const l = [...h.who.keys()], three = ctx.trio?.()
+  if (three && three.ids.every((id) => h.who.has(id)) && !h.seen.has(sceneKey(three.act, three.ids))) return true
+  for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const s = ctx.scene?.(l[i], l[j]); if (s?.act && !h.seen.has(sceneKey(s.act, [l[i], l[j]]))) return true }
+  return false
 }
 const gameSeatsHeld = (h: Home, but: readonly string[]) => [...h.who.values()].some((q) => !but.includes(q.id) && (q.seat === 1 || q.seat === 2))
 const sceneKey = (act: PairAct, ids: readonly string[]) => `${act}|${[...ids].sort().join('|')}`
@@ -279,7 +290,7 @@ function idle(h: Home, p: HomePerson, ctx: HomeCtx, s: number) {
 function goOn(h: Home, p: HomePerson, ctx: HomeCtx) {
   if (p.due) { if (p.next) { p.next.pair.over = true; p.next = null } idle(h, p, ctx, 3); return }
   if (p.next) { const n = p.next; p.next = null; if (!n.pair.over) { beginPair(h, p, n.pair, n.side); return } }
-  if (p.wish) { const w = p.wish; p.wish = null; if (ctx.table) { beginSolo(h, p, w); return } }
+  if (p.wish) { const w = p.wish; p.wish = null; if (ctx.table) { beginSolo(h, p, w, ctx); return } }
   // (what they come up with first that there's a way through to)
   let c: Choice | null = null
   const no = new Set<HomeAct>()
@@ -299,7 +310,7 @@ function goOn(h: Home, p: HomePerson, ctx: HomeCtx) {
       if (q === p) beginPair(h, p, pair, i as Side)
       else { q.next = { pair, side: i as Side }; closeUp(q) }
     }
-  } else beginSolo(h, p, c.act)
+  } else beginSolo(h, p, c.act, ctx)
 }
 /** whether everyone of it can get to one of its places, past whoever else is about */
 function roomFor(h: Home, act: SceneAct, ids: readonly string[]) {
@@ -326,7 +337,7 @@ export function enterHome(h: Home, id: string, k: number, from: Pt | null, ctx: 
   const c = choose(h, p, ctx, true)
   if (!c) { goOn(h, p, ctx); return p }
   if ('ids' in c) atOnce(h, newPair(h, c.act, c.ids))
-  else { beginSolo(h, p, c.act); midway(h, p) }
+  else { beginSolo(h, p, c.act, ctx); midway(h, p) }
   return p
 }
 /** all of them there already, at it a little while (one of heartScenes': from its start, to be seen whole) */
@@ -405,9 +416,8 @@ export function setAct(h: Home, id: string, act: HomeAct, other: string | readon
     return true
   }
   endPair(p)
-  beginSolo(h, p, act as SoloAct)
+  beginSolo(h, p, act as SoloAct, ctx)
   if (there) midway(h, p, 0.05)
-  void ctx
   return true
 }
 

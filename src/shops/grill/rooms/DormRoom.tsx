@@ -714,7 +714,7 @@ const Resident = memo(function Resident({ m, k, marks, open, quilt, off, life, l
         moving = p.moving
         const at = !p.way && p.low >= 1 && !!p.beats[p.n]?.main
         playing = at && p.act === 'handheld'
-        doing = !p.act ? 'idle' : p.act === 'tv' ? 'watch' : p.act
+        doing = !p.act ? 'idle' : p.act === 'tv' ? 'watch' : p.call ? 'call' : p.act
         zzNow.current = at && p.act === 'nap'
         break
       }
