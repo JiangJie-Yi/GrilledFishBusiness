@@ -1,6 +1,7 @@
 // (item 1961, the owner's 「目前這邊客人閒下來時，很多都在看書，這邊要均衡一下，多半會是在滑手機，大多是考生才會看書，但也不一定，然後有些會看menu，有的小學生還會帶功課來寫，會坐比較久一些。」)
 // What each customer sat at the bar passes the time with (game/guests/pastime), as the shop has it: a spell at a time, their own kind's way, but never too many in a row at the same
-// thing; books and word cards out more with the exams near; the menu out of their place's drawer, which slides out for it. And the primary pupils at their homework
+// thing; books and word cards out more with the exams near; the menu out of the drawer at their place (item 1966's, their phone's too), one of the shop's twelve (item 1964) if there's one in
+// it. And the primary pupils at their homework
 // (game/guests/homework): stepped here, their questions asked (data/homeworkLines), what it looks like in scene/people/homeworkPose and guestbar/homework; they and who they came
 // with stay on for it once they've eaten (`staysForHomework`). GuestBar3D calls it once a frame.
 import * as THREE from 'three'
@@ -9,7 +10,10 @@ import { HOMEWORK_ASKS, type HomeworkAsk } from '@/data/homeworkLines'
 import type { Lang } from '@/data/i18n'
 import { hash } from '@/scene/people/Person3D'
 import { bringsHomework, newHomework, staysOn, stepHomework, type Homework } from '@/game/guests/homework'
-import { AT_DRAWER, AT_IT, MENU_FOR, examsNear, readingOf, roundTheBar, varied, type Moment, type Pastime } from '@/game/guests/pastime'
+import { DRINK_DUE } from '@/game/guests/chopHold'
+import { AT_IT, MENU_HANDS, examsNear, readingOf, roundTheBar, varied, type Moment, type Pastime } from '@/game/guests/pastime'
+import { PHONES_AWAY } from '@/game/guests/seatDrawer'
+import { HANDS_DUE } from '@/game/guests/uncap'
 import { roomBeside } from '@/game/service/placeSetting'
 import { unit2 } from '@/game/staff/commute'
 import type { GuestView } from '@/game/types'
@@ -17,8 +21,10 @@ import { keep } from '@/game/system/hotKeep'
 import { dateOfDay } from '@/game/world/doorTv'
 import { GUEST_SAYING, echoAfter, guestBreath, guestPace } from '@/game/world/speechPace'
 import { WORKS } from '@/scene/people/homeworkPose'
-import { BAR_GATES, DRAWER_HELD, GRILL_BAR_TOP, GRILL_COUNTERS, KITCHEN, RICE_SEATS, sauceSide, type Seat } from '@/shops/grill/bar'
+import { BAR_GATES, GRILL_BAR_TOP, GRILL_COUNTERS, KITCHEN, RICE_SEATS, sauceSide, type Seat } from '@/shops/grill/bar'
+import { menuToHand, menusInHand } from './barMenus'
 import type { Shown } from './seats'
+import { holdTray } from './seatTrays'
 
 /** each pupil's homework this visit (kept through a hot update) */
 const HOMEWORK = keep(import.meta.hot, 'HOMEWORK', new Map<number, Homework>())
@@ -26,14 +32,14 @@ const HOMEWORK = keep(import.meta.hot, 'HOMEWORK', new Map<number, Homework>())
 const DONE_AT = new Map<number, number>()
 /** what a pupil's had set down beside their plate this visit (still there till they're gone) */
 const HAD = new Map<number, { rice: boolean; dish: boolean }>()
-/** the drawers this holds out, by place (DRAWER_HELD is the stock keeper's too) */
-const DRAWERS = new Set<number>()
 /** the pastimes looked over this often (s), and how long before a spell's end the next is made up (longer than anything takes to put away) */
-const LOOK_EVERY = 0.4, AHEAD = 2.6
+const LOOK_EVERY = 0.4, AHEAD = 3
 let look = 0
 /** what each place along the bar's at just now (filled in afresh each look over them), and which that is of each seat (its number's not its turn: roundTheBar) */
 const ROW: (Pastime | null)[] = [], TURN = { of: null as readonly Seat[] | null, at: [] as number[] }
 const MOMENT: Moment = {}, TO_MATE = new THREE.Vector3()
+/** (item 1966) not at their phone with that in the drawer at their place */
+const NO_PHONE = (what: Pastime) => what === 'phone'
 /** how far over the bar's top the book lies: on the paper laid at each place */
 const ON_PAPER = 0.0025
 /** what the day is, as far as it matters here: its weekday (0 a Sunday), exams near */
@@ -42,6 +48,8 @@ const TODAY = { day: -1, weekday: 5, exams: false }
 export type PassingNow = {
   /** nothing before customer `id` on the bar at place `seat`, nor in a server's hands on its way there */
   clear: (id: number, seat: number) => boolean
+  /** whether something of theirs is on its way to place `seat` in somebody's hands */
+  coming: (seat: number) => boolean
   /** a word of a customer's */
   say: (id: number, text: string) => void
   /** seats to spare, nobody waiting for one, not near closing */
@@ -71,14 +79,15 @@ export function passingFrame(shown: readonly Shown[], guests: readonly GuestView
     if (TURN.of !== seats) { TURN.of = seats; TURN.at = roundTheBar(seats) }
     pastimes(shown, clock)
   }
-  // (the menu taken out of the drawer, or put back)
+  // (the menu taken out of the drawer at their place, or put back; shut and put back sooner with what they've ordered on its way to them, or as they'd be up off their stool)
+  for (const id of MENU_HANDS.keys()) if (findShown(shown, id)?.phase !== 'sit') MENU_HANDS.delete(id)
   for (const s of shown) {
-    const out = s.phase === 'sit' && AT_DRAWER.has(s.id)
-    if (out && !DRAWERS.has(s.seat) && !DRAWER_HELD.has(s.seat)) { DRAWERS.add(s.seat); DRAWER_HELD.add(s.seat) }
-    else if (!out && DRAWERS.has(s.seat)) { DRAWERS.delete(s.seat); DRAWER_HELD.delete(s.seat) }
+    const h = MENU_HANDS.get(s.id)
+    if (!h) continue
+    if (h.out > 0) holdTray(s.seat, h.out)
+    if (h.has && (now.coming(s.seat) || DRINK_DUE.has(s.id))) HANDS_DUE.add(s.id)
   }
-  for (const n of DRAWERS) if (!shown.some((s) => s.seat === n)) { DRAWERS.delete(n); DRAWER_HELD.delete(n) }
-  for (const id of AT_DRAWER) if (!findShown(shown, id)) AT_DRAWER.delete(id)
+  menusInHand((seat) => { for (const s of shown) if (s.seat === seat && s.phase === 'sit') return !!MENU_HANDS.get(s.id)?.has; return false })
   // ---- the homework
   const nowMs = performance.now()
   for (const s of shown) {
@@ -151,7 +160,8 @@ function pastimes(shown: readonly Shown[], clock: number) {
     let a = AT_IT.get(s.id)
     if (!a) AT_IT.set(s.id, (a = { first: spell, spell: spell - 1, what: 'look', was: null, next: null, reading: readingOf(kind, s.id, TODAY.exams) }))
     MOMENT.exams = TODAY.exams
-    MOMENT.bar = MENU_FOR.has(s.id)
+    MOMENT.bar = !s.menu && menuToHand(s.seat)
+    MOMENT.not = PHONES_AWAY.has(s.id) ? NO_PHONE : undefined
     if (a.spell !== spell) {
       MOMENT.fresh = spell === a.first
       a.was = a.spell === spell - 1 && spell !== a.first ? a.what : null

@@ -190,17 +190,16 @@ export function tooAlike(row: readonly (Pastime | null | undefined)[], at: numbe
 /** what one's at for a spell, by who's either side of them: their own way, but if that made too many in a row at it, their next */
 export function varied(kind: GuestKind, id: number, spell: number, reading: Reading | null, row: readonly (Pastime | null | undefined)[], at: number, m: Moment = PLAIN): Pastime {
   const own = pastimeOf(kind, id, spell, reading, m)
-  return tooAlike(row, at, own) ? pastimeOf(kind, id, spell, reading, { ...m, not: (what) => tooAlike(row, at, what) }) : own
+  return tooAlike(row, at, own) ? pastimeOf(kind, id, spell, reading, { ...m, not: (what) => !!m.not?.(what) || tooAlike(row, at, what) }) : own
 }
 /** what a customer sat at the bar passes this spell of theirs with, as the shop has it (guestbar/passing: by who's either side of them, the menus there are); what they did the one
  * before and do the next (null: not known yet), so what's in their hands isn't put away and taken out again; what they've along to read (with exams near, more of them have) */
 export type AtIt = { first: number; spell: number; what: Pastime; was: Pastime | null; next: Pastime | null; reading: Reading | null }
 /** each one's (not in it: their own way, pastimeOf) */
 export const AT_IT = keep(import.meta.hot, 'AT_IT', new Map<number, AtIt>())
-/** those with a hand down at their place's drawer, for the menu or putting it back (FolkFigure says; the bar has the drawer out for it) */
-export const AT_DRAWER = keep(import.meta.hot, 'AT_DRAWER', new Set<number>())
-/** whether there's a menu for customer `id` to look at: one's kept in each place's drawer; the shop's own count of them has the say once there is one (item 1964: set `has`) */
-export const MENU_FOR: { has: (id: number) => boolean } = keep(import.meta.hot, 'MENU_FOR', { has: () => true })
+/** (item 1966) those with the shop's menu in their hands, or at the drawer at their place for it (FolkFigure says: how far out they have that, 0 .. 1; whether it's in their hands, not the
+ * drawer): the one drawer there, and one of the shop's twelve menus (guestbar/passing, guestbar/barMenus) */
+export const MENU_HANDS = keep(import.meta.hot, 'MENU_HANDS', new Map<number, { out: number; has: boolean; back: number }>())
 
 /** a paperback's covers (scene/people/readLook's): a bookstore's kraft paper cover, a novel's own (a picture and its band), an illustrated
  * one (a light novel, a picture book), a travel guide */
@@ -233,8 +232,45 @@ export const HANDS_BUSY = keep(import.meta.hot, 'HANDS_BUSY', new Map<number, 0 
 // ---- a spell at it, beat by beat
 export type ReadBeat = 'out' | 'read' | 'turn' | 'snap' | 'point' | 'up' | 'away'
 /** how long taking it out (and opening it) and putting it away take, each thing (s) */
-export const READ_OUT_S: Record<Reading, number> = { book: 0.95, cards: 0.6, paper: 1.05, menu: 1.1 }
-export const READ_AWAY_S: Record<Reading, number> = { book: 0.85, cards: 0.55, paper: 0.95, menu: 0.95 }
+export const READ_OUT_S: Record<Reading, number> = { book: 0.95, cards: 0.6, paper: 1.05, menu: 2.7 }
+export const READ_AWAY_S: Record<Reading, number> = { book: 0.85, cards: 0.55, paper: 0.95, menu: 2.5 }
+/**
+ * (item 1966) The menu, `t` s into having it out of the drawer at their place and opened, or into shutting it and putting it back: how far out the drawer is (`out`); how far the menu is on
+ * its way into it (`way`: 0 before them, 1 lying in it), whether it's in their hands (`has`); the right hand, `k` of the way `from` one thing `to` the next (their side, the drawer's pull,
+ * the menu, its cover); how far the left's on its corner of it (`left`); how far it's shut (`shut`, 1 .. 0), how far their eyes are down at the drawer (`down`)
+ */
+export type MenuHands = { out: number; way: number; has: boolean; from: MenuGrip; to: MenuGrip; k: number; left: number; shut: number; down: number }
+export type MenuGrip = 'side' | 'pull' | 'menu' | 'cover'
+export const newMenuHands = (): MenuHands => ({ out: 0, way: 1, has: false, from: 'side', to: 'side', k: 0, left: 0, shut: 1, down: 0 })
+const st = (x: number, a: number, b: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
+/** what the right hand's at, from when: there by the next one's time less the way to it */
+const TAKES: readonly (readonly [number, number, MenuGrip])[] = [[0, 0.35, 'pull'], [0.7, 0.92, 'menu'], [1.6, 1.85, 'pull'], [2.12, 2.36, 'cover']]
+const PUTS: readonly (readonly [number, number, MenuGrip])[] = [[0, 0, 'cover'], [0.42, 0.67, 'pull'], [0.97, 1.17, 'menu'], [1.82, 1.98, 'pull'], [2.24, 2.5, 'side']]
+function gripOf(all: typeof TAKES, first: MenuGrip, t: number, o: MenuHands) {
+  o.from = first; o.to = all[0][2]; o.k = st(t, all[0][0], all[0][1] || 1e-6)
+  for (let i = 1; i < all.length; i++) if (t >= all[i][0]) { o.from = all[i - 1][2]; o.to = all[i][2]; o.k = st(t, all[i][0], all[i][1]) }
+  return o
+}
+export function menuHands(beat: 'out' | 'away', t: number, o: MenuHands): MenuHands {
+  if (beat === 'out') {
+    gripOf(TAKES, 'side', t, o)
+    o.out = st(t, 0.35, 0.7) * (1 - st(t, 1.85, 2.12))
+    o.has = t >= 0.92
+    o.way = 1 - st(t, 0.95, 1.6)
+    o.left = st(t, 1.15, 1.6)
+    o.shut = 1 - st(t, 2.34, READ_OUT_S.menu)
+    o.down = st(t, 0.1, 0.4) * (1 - st(t, 1.05, 1.5))
+    return o
+  }
+  gripOf(PUTS, 'cover', t, o)
+  o.out = st(t, 0.67, 0.97) * (1 - st(t, 1.98, 2.24))
+  o.has = t < 1.82
+  o.way = st(t, 1.17, 1.8)
+  o.left = 1 - st(t, 1.17, 1.45)
+  o.shut = st(t, 0.05, 0.42)
+  o.down = st(t, 0.4, 0.7) * (1 - st(t, 2.1, 2.5))
+  return o
+}
 /** each thing's beats: which, how likely, its shortest and its longest (s). The first is the one read on with (its filler). A page of a book
  * turned every eight seconds or so; a word card flipped every three; the newspaper turned now and then, and a shake to straighten it */
 export const READ_KINDS: Record<Reading, readonly (readonly [ReadBeat, number, number, number])[]> = {

@@ -19,7 +19,8 @@ import { phoneLeft } from './lostPhones'
 /** a customer's place as the bar has it (its frame): their place's middle, the way along the bar (their left) and over it (to the kitchen), its top; where its card is from that middle
  * (along, up, over: roasting/lipPlan's cardAt); which place it is */
 export type QrSeat = PlaceAt & { card: readonly [number, number, number]; n: number }
-/** `from`, `into`: out of the drawer at their place to begin with, into it at the end (else their pocket); `hand`, where it was in their own hand as it began to be put away (the bar's frame) */
+/** `from`, `into`: out of the drawer at their place to begin with, into it at the end (else their pocket); `hand`, where it was in their own hand as it began, had out already (item 1961: most
+ * at it as they wait; the bar's frame) */
 type Act = { id: number; what: QrAct; t0: number; seat: QrSeat; read: boolean; sent: boolean; beat: QrBeat; from: boolean; into: boolean; drawer: DrawerBeat; hand: { at: THREE.Vector3; q: THREE.Quaternion } | null }
 /** those out now, by whose; how many of each there've been; `order`, `pay`: what the card's used for (QR_USE), each put off by hand to measure a night without it (tests/e2e/_night1965.mjs,
  * outside git) */
@@ -44,7 +45,7 @@ const ease = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * 
 /** how far an act is: which part of it (up out of the drawer, the act itself, into the drawer), so far into that (s) and into the act (0 .. 1); all of it done, over */
 const AT = { stage: 'act' as 'up' | 'act' | 'in', t: 0, k: 0, over: false }
 function actAt(a: Act, now: number) {
-  const B = QR_BEATS[a.what], S = QR_S[a.what], k1 = a.into ? B.away : 1, k0 = a.hand ? k1 : a.from ? B.up : 0, before = a.from ? PHONE_OUT_S : 0, main = (k1 - k0) * S, t = Math.max(0, now - a.t0)
+  const B = QR_BEATS[a.what], S = QR_S[a.what], k1 = a.into ? B.away : 1, k0 = a.hand && a.into ? k1 : a.hand || a.from ? B.up : 0, before = a.from ? PHONE_OUT_S : 0, main = (k1 - k0) * S, t = Math.max(0, now - a.t0)
   AT.stage = t < before ? 'up' : t < before + main || !a.into ? 'act' : 'in'
   AT.t = AT.stage === 'in' ? t - before - main : t
   AT.k = AT.stage === 'up' ? k0 : AT.stage === 'in' ? k1 : Math.min(1, k0 + (t - before) / S)
@@ -58,7 +59,15 @@ export function phoneInTray(st: PlaceAt, seat: number, m: THREE.Matrix4) {
 }
 /** its frame (the bar's: up it, its face to -z) as it is `now`, into `m`; how big it's drawn as it comes out of their pocket */
 export function qrPhoneAt(a: Act, now: number, m: THREE.Matrix4) {
-  const at = actAt(a, now), b = qrBeat(a.what, at.k, a.beat), c = a.seat.card
+  const at = actAt(a, now), b = qrBeat(a.what, at.k, a.beat)
+  phoneOnWay(a, b, m)
+  // (item 1966: come from where it was in their own hand)
+  if (a.hand && at.t < PASS_S) { const e = ease(at.t / PASS_S); m.decompose(P, Q, SIZE); m.compose(P.lerp(a.hand.at, 1 - e), Q.slerp(a.hand.q, 1 - e), S) }
+  return b
+}
+/** (its way through each part of it, AT) */
+function phoneOnWay(a: Act, b: QrBeat, m: THREE.Matrix4) {
+  const at = AT, c = a.seat.card
   if (at.stage !== 'act') {
     // (item 1966: between their eyes and the drawer)
     const d = at.stage === 'up' ? phoneOut(at.t, a.drawer) : phoneIn(at.t, a.drawer)
@@ -68,9 +77,7 @@ export function qrPhoneAt(a: Act, now: number, m: THREE.Matrix4) {
       m.compose(P, Q.setFromAxisAngle(Y, Math.atan2(a.seat.lay.x, a.seat.lay.z)).multiply(T.setFromAxisAngle(X, mix(LEAN, Math.PI / 2 + tip, flat * flat * (3 - 2 * flat)))), S)
     }
     if (at.stage === 'up') b.page = 'off'
-    // (item 1966: come from where it was in their own hand)
-    if (a.hand && at.t < PASS_S) { const e = ease(at.t / PASS_S); m.decompose(P, Q, SIZE); m.compose(P.lerp(a.hand.at, 1 - e), Q.slerp(a.hand.q, 1 - e), S) }
-    return b
+    return
   }
   // (up out of the pocket clear of the bar's edge first, then in over it)
   const rise = Math.min(1, b.up * 1.35), over = Math.max(0, b.up * 1.35 - 0.35)
@@ -78,23 +85,23 @@ export function qrPhoneAt(a: Act, now: number, m: THREE.Matrix4) {
   P.copy(a.seat.mid).addScaledVector(a.seat.along, w(0)).addScaledVector(a.seat.lay, w(2) + 0.006 * b.tap).setY(a.seat.top + w(1) - 0.004 * b.tap)
   Q.setFromAxisAngle(Y, Math.atan2(a.seat.lay.x, a.seat.lay.z)).multiply(T.setFromAxisAngle(X, mix(mix(1.2, LEAN, b.up), AIM, b.over) - 0.06 * b.tap))
   m.compose(P, Q, S)
-  return b
 }
 
-/** one takes theirs out (their figure free of all else: GuestBar3D sees to that); (item 1966) or, `held` the part of their figure it's in, puts it away out of that hand. False, as many as are
- * drawn are out */
+/** one takes theirs out (their figure free of all else: GuestBar3D sees to that), or, `held` the part of their figure it's in already, goes on with it out of that hand (item 1966: puts it away,
+ * out of that only). False, as many as are drawn are out */
 export function qrBegin(id: number, what: QrAct, seat: QrSeat, now: number, held?: THREE.Object3D) {
   if (QR.acts.has(id)) return true
   if (QR.acts.size >= QR_MOST) return false
   const from = SEAT_TRAYS.phones.get(seat.n) === id
   let hand: Act['hand'] = null
-  if (what === 'stow') {
-    if (!held || SEAT_TRAYS.phones.has(seat.n)) return false
+  if (what === 'stow' && (!held || SEAT_TRAYS.phones.has(seat.n))) return false
+  if (held && !from) {
     held.updateWorldMatrix(true, false); seat.frame.updateWorldMatrix(true, false)
     hand = { at: new THREE.Vector3(), q: new THREE.Quaternion() }
     M.copy(seat.frame.matrixWorld).invert().multiply(held.matrixWorld).multiply(PHONE_IN_HAND).decompose(hand.at, hand.q, SIZE)
-    // (nothing's eaten, drunk or poured till it's in: a hand at something, as at the soy)
-    PHONES_AWAY.add(id); DASHING.add(id)
+    // (nothing's eaten, drunk or poured till it's in: a hand at something, as at the soy; theirs gone from their own hand as it's here)
+    PHONES_AWAY.add(id)
+    if (what === 'stow') DASHING.add(id)
   }
   QR.acts.set(id, { id, what, t0: now, seat, read: false, sent: false, beat: newQrBeat(), from, into: what === 'stow', drawer: newDrawerBeat(), hand })
   return true
@@ -104,9 +111,8 @@ const heard = (a: Act) => a.seat.frame.localToWorld(HEARD.copy(a.seat.mid).addSc
 /** over, or up off their stool in the middle of it: their hands free again; one that never got into the drawer theirs to have out again */
 function letGo(a: Act) {
   QR.acts.delete(a.id)
-  if (a.what !== 'stow') return
-  DASHING.delete(a.id)
-  if (SEAT_TRAYS.phones.get(a.seat.n) !== a.id) PHONES_AWAY.delete(a.id)
+  if (a.what === 'stow') DASHING.delete(a.id)
+  if (a.hand && SEAT_TRAYS.phones.get(a.seat.n) !== a.id) PHONES_AWAY.delete(a.id)
 }
 /** one whose phone's out, this frame: `sent` the moment their order's off, or what they owe's in; `over` once it's away again; else null (nothing out: `over`) */
 export function qrTurn(id: number, now: number): 'sent' | 'over' | null {
@@ -171,7 +177,7 @@ export function qrHand(id: number, now: number, out: DashHand): DashHand | null 
   a.seat.frame.localToWorld(out.at.set(GRIP[0], GRIP[1], GRIP[2]).applyMatrix4(M))
   // (their eyes on it; on the card while it's held to that)
   a.seat.frame.localToWorld(b.over > 0.5 ? out.look.copy(a.seat.mid).addScaledVector(a.seat.along, a.seat.card[0]).addScaledVector(a.seat.lay, a.seat.card[2]).setY(a.seat.top + a.seat.card[1]) : out.look.setFromMatrixPosition(M))
-  out.out = Math.min(1, b.up * 1.6)
+  out.out = Math.min(1, b.up * 1.6) * (a.hand ? ease(AT.t / TAKE_S) : 1)
   out.held = b.up > 0.05
   out.tip = 0
   return out

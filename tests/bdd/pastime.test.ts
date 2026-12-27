@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { KINDS, kindOf, type GuestKind } from '@/data/guests'
-import { ALIKE_MOST, CARRIES, COVERS, PASTIMES, PHONES_MOST, READ_AWAY_S, READ_KINDS, READ_OUT_S, READINGS, coverOf, examsNear, handsBusy, pastimeOf, readBeat, readingOf, roundTheBar, tooAlike, varied, type Pastime, type ReadBeat, type Reading } from '@/game/guests/pastime'
+import { ALIKE_MOST, CARRIES, COVERS, PASTIMES, PHONES_MOST, READ_AWAY_S, READ_KINDS, READ_OUT_S, READINGS, coverOf, examsNear, handsBusy, menuHands, newMenuHands, pastimeOf, readBeat, readingOf, roundTheBar, tooAlike, varied, type Pastime, type ReadBeat, type Reading } from '@/game/guests/pastime'
 
 /** each pastime's share of the spells of `n` customers of a kind, 40 spells each, sat at the bar (the shop's menu at hand); `exams`: some near */
 function shares(kind: GuestKind, n = 400, from = 1, exams = false) {
@@ -135,6 +135,13 @@ feature('客人等菜時手上做的事照身分不同（第 1332 項）', () =>
     and('沒有菜單：一個也沒有', () => { expect(share(true, false)).toBe(0) })
   })
 
+  scenario('手機收在抽屜裡的人不會又「在滑手機」（第 1966 項）', ({ then }) => {
+    then('輪到滑手機的改做別的，隔壁兩邊都一樣時也是', () => {
+      const m = { not: (what: Pastime) => what === 'phone' }
+      for (let id = 1; id <= 800; id++) { expect(varied('salaryman', id, 1, null, [null, null, null], 1, m)).not.toBe('phone'); expect(varied('salaryman', id, 1, null, ['chin', null, 'chin', 'chin'], 1, m)).not.toBe('phone') }
+    })
+  })
+
   scenario('每種客人都有設定，書的封面照身分挑', ({ then, and }) => {
     then('每一種客人都有手上的事與要帶的東西', () => { for (const k of KINDS) { expect(PASTIMES[k.kind]).toBeTruthy(); expect(CARRIES[k.kind]).toBeTruthy() } })
     and('小學生的書是繪本那種、觀光客多半是旅遊書', () => {
@@ -196,6 +203,26 @@ feature('看東西的節奏（第 1332 項）', () => {
 
   scenario('同一位客人同一刻問幾次都一樣', ({ then }) => {
     then('一樣', () => { expect(readBeat('book', 42, 7.3, 24)).toEqual(readBeat('book', 42, 7.3, 24)) })
+  })
+})
+
+feature('等餐時翻菜單：從座位抽屜拿出來，看完放回去（第 1961、1966 項）', () => {
+  /** 每 0.02 秒看一次 */
+  const run = (beat: 'out' | 'away') => { const all = []; for (let t = 0; t <= (beat === 'out' ? READ_OUT_S : READ_AWAY_S).menu + 1e-9; t += 0.02) all.push({ t, ...menuHands(beat, t, newMenuHands()) }); return all }
+  scenario('拿出來：拉開抽屜、拿起菜單、推回抽屜，才翻開', ({ given, then, and }) => {
+    const w: { all: ReturnType<typeof run> } = { all: [] }
+    given('一整段動作', () => { w.all = run('out') })
+    then('抽屜全拉開了，菜單才離開抽屜', () => { for (const a of w.all) if (a.way < 1 && a.way > 0) expect(a.out, `${a.t}`).toBe(1) })
+    and('手先搭在拉把上才拉，抽屜動的時候手一直在拉把上', () => { for (const a of w.all) if (a.out > 0 && a.out < 1) expect([a.from, a.to, a.k], `${a.t}`).toEqual([a.t < 1 ? 'side' : 'menu', 'pull', 1]) })
+    and('菜單到了面前、抽屜推回去了，才翻開', () => { for (const a of w.all) if (a.shut < 1) expect(a.way + a.out, `${a.t}`).toBe(0) })
+    and('最後兩手拿著、翻開了、抽屜關著', () => expect(w.all.at(-1)).toMatchObject({ out: 0, way: 0, has: true, left: 1, shut: 0, down: 0, to: 'cover' }))
+  })
+  scenario('放回去：闔上、拉開抽屜、放好，再推回去', ({ given, then, and }) => {
+    const w: { all: ReturnType<typeof run> } = { all: [] }
+    given('一整段動作', () => { w.all = run('away') })
+    then('闔好了才去拉抽屜', () => { for (const a of w.all) if (a.out > 0) expect(a.shut, `${a.t}`).toBe(1) })
+    and('抽屜全拉開了，菜單才放進去；放好了才推', () => { for (const a of w.all) { if (a.way > 0 && a.way < 1) expect(a.out, `${a.t}`).toBe(1); if (a.t > 1.5 && a.out < 1) expect(a.way, `${a.t}`).toBe(1) } })
+    and('最後抽屜關著、菜單在裡面、兩手都空了', () => expect(w.all.at(-1)).toMatchObject({ out: 0, way: 1, has: false, left: 0, to: 'side', down: 0 }))
   })
 })
 

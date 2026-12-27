@@ -251,7 +251,7 @@ import { LIP_H, STOOL_STEPPERS, STOOL_WAITS, STOOL_WAIT_MOST, GUESTS_AFOOT, FRID
 import { CAT_FEED, COAL_ROUND, SEEN, SELF_DRINK, drinkGone, emptyOf, pullOut, seenLately } from './bar'
 import { CALM_ASK, PREP_JOB, RICE_ERRAND, SIDE_EATING, kidTreat, seatAlong, WATER_DISP, UTILITY } from './bar'
 import { TREAT_GULP } from '@/game/guests/calm'
-import { HANDS_BUSY } from '@/game/guests/pastime'
+import { HANDS_BUSY, MENU_HANDS } from '@/game/guests/pastime'
 import { CHOP_HOLDS, DRINK_DUE, chopsOut, chopsUp } from '@/game/guests/chopHold'
 import { dashSweep, dashTurn, soyIn, soySet } from './guestbar/condiments'
 import { OPENING, besideIt, capOff, capShut, openEnd, openTurn, toastDue } from './guestbar/uncapping'
@@ -1388,7 +1388,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     + (RICE_SEATS.has(n) || SOUP_SEATS.has(n) || SAKE_SEATS.has(n) || KITCHEN.seats.has(n) ? 1 : 0)
   /** (item 1961) nothing before customer `id` at place `n`, nor in a server's hands for them: room for a pupil's homework there */
   const placeClear = (id: number, n: number) => leftAt(n) === 0 && !IN_HAND.has(id)
-  const passing = useRef<PassingNow>({ clear: () => false, say: () => {}, room: false, day: 1, lang: 'zh' })
+  /** what's theirs on its way to place `n` in a server's hands */
+  const comingTo = (n: number) => waiters.current.some((x) => x.seat === n && (x.phase === 'go' || x.phase === 'set' || x.phase === 'bowlGo'))
+  const passing = useRef<PassingNow>({ clear: () => false, coming: () => false, say: () => {}, room: false, day: 1, lang: 'zh' })
   /** (item 1608) a server at place `n` clearing it or on their way to, or their tray down by it */
   const clearingAt = (n: number) => waiters.current.some((x) => (x.seat === n && (x.phase === 'clearGo' || x.phase === 'clearTake')) || x.put?.seat === n)
   /** (item 1842) whether someone sat at place `n` is eating, or waiting on their food */
@@ -4325,13 +4327,18 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   const paysOn = (s: Shown) => paysSat(QR, s.id, mateOf(s), cashierIn())
   /** their phone out for it, on this frame: 'sent' as it's done (what they'd like sent; what they've had paid), 'over' as it's away again; null, at it, or waiting for their hands to be free */
   const phoneAct = (s: Shown, what: QrAct): 'sent' | 'over' | null => {
-    if (QR.acts.has(s.id)) return qrTurn(s.id, clock.current)
-    const f = frame.current, busy = s.sipAt !== undefined || s.soupSipAt !== undefined || !!s.toast || DASHING.has(s.id) || (HANDS_BUSY.get(s.id) ?? 0) > 0 || gasshoOn(s.gassho, clock.current * 1000)
+    // (item 1961: whatever they're passing the time with put by for it (HANDS_DUE); at their phone already, on with that, out of the hand it's in)
+    if (QR.acts.has(s.id)) { HANDS_DUE.add(s.id); return qrTurn(s.id, clock.current) }
+    const held = SEAT_TRAYS.phones.get(s.seat) === s.id ? undefined : PHONES_HELD.get(s.id)
+    if (!held) HANDS_DUE.add(s.id)
+    const f = frame.current, busy = s.sipAt !== undefined || s.soupSipAt !== undefined || !!s.toast || DASHING.has(s.id) || (!held && (HANDS_BUSY.get(s.id) ?? 0) > 0) || gasshoOn(s.gassho, clock.current * 1000)
     if (!f || busy || (s.slideT !== undefined && s.slideT < STOOL_SLIDE_S)) return null
     if (chopsOut(CHOP_HOLDS.get(s.id))) { DRINK_DUE.add(s.id); return null }
-    qrBegin(s.id, what, placeOf(s.seat)!, clock.current)
+    qrBegin(s.id, what, placeOf(s.seat)!, clock.current, held)
     return null
   }
+  /** (item 1961) the shop's menu out of `s`'s hands: shut and back in the drawer at their place first, if they're at it. Whether it is */
+  const menuBy = (s: Shown) => { if (!MENU_HANDS.has(s.id)) return true; HANDS_DUE.add(s.id); return false }
   /** (item 1966, the owner's 「供客人放置menu或是手機」) the first of their food before them, `s`'s phone in their hand yet: into the drawer at their place, for most, before anything's eaten */
   const stowPhone = (s: Shown) => {
     const held = PHONES_HELD.get(s.id), busy = s.sipAt !== undefined || s.soupSipAt !== undefined || !!s.toast || !!s.menu || !!s.qr || !!s.upFor || DASHING.has(s.id) || chopsUp(CHOP_HOLDS.get(s.id))
@@ -4373,7 +4380,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
   /** (item 1964) one with a menu before them, or waiting for it: called out once they've gone down it, sooner with their food on its way to them; none coming, the card at their place after all,
    * or called out as it is */
   const readsMenu = (s: Shown) => {
-    const at = menuTurn(s.seat, clock.current, waiters.current.some((x) => x.seat === s.seat && (x.phase === 'go' || x.phase === 'set' || x.phase === 'bowlGo')))
+    const at = menuTurn(s.seat, clock.current, comingTo(s.seat))
+    // (item 1961: before them now, whatever they were passing the time with put by)
+    if (at === 'reads' || at === 'told') HANDS_DUE.add(s.id)
     if (at === 'waits' || at === 'reads') return
     const said = SAY_SEATED.lines.get(s.id)
     if (at !== 'told') s.menu = undefined
@@ -6999,10 +7008,10 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       // (done: first down to their drawer for a tissue, then it to their mouth (item 269))
       // (item 1565: once their chopsticks are back on their rest: FolkFigure lays them down as they've done, the frame's 'sit' begins it then)
       // (item 1961: a pupil with homework left, and who they came with, stay on for it a while: the frame's 'sit' sees to it)
-      else if (s.phase === 'sit' && g.state === 'done') { if (chopsOut(CHOP_HOLDS.get(s.id)) || DASHING.has(s.id) || staysForHomework(s.id, clock.current, guests, seats, passing.current.room)) continue; s.wipeAt = performance.now(); DRAWER_KICK.set(s.seat, s.wipeAt) }
+      else if (s.phase === 'sit' && g.state === 'done') { if (chopsOut(CHOP_HOLDS.get(s.id)) || DASHING.has(s.id) || MENU_HANDS.has(s.id) || staysForHomework(s.id, clock.current, guests, seats, passing.current.room)) continue; s.wipeAt = performance.now(); DRAWER_KICK.set(s.seat, s.wipeAt) }
       // (item 1565: in a huff with their chopsticks in hand (their rice before them), up once they're laid down: the frame's 'sit' sees to it)
-      // (item 1961: nor with their homework out: put away first)
-      else if (s.phase === 'sit' && (chopsOut(CHOP_HOLDS.get(s.id)) || atHomework(s.id))) { s.upFor = 'leave'; continue }
+      // (item 1961: nor with their homework out, or the menu in their hands: put away first)
+      else if (s.phase === 'sit' && (chopsOut(CHOP_HOLDS.get(s.id)) || atHomework(s.id) || MENU_HANDS.has(s.id))) { s.upFor = 'leave'; continue }
       else { s.phase = 'leave'; s.t = 0 }
       marked = true
     }
@@ -7628,7 +7637,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         g?.position.copy(st.stool).addScaledVector(backOf(st, SEAT_BACK), SEAT_PULL.get(s.seat) ?? 0)
         if (g) g.rotation.y = st.yaw
         if (s.qr === 'order') ordersOn(s)
-        else if (s.qr === 'stow' && qrTurn(s.id, clock.current) === 'over') s.qr = undefined
+        else if (s.qr === 'stow') { HANDS_DUE.add(s.id); if (qrTurn(s.id, clock.current) === 'over') s.qr = undefined }
         if (s.menu) readsMenu(s)
         // (item 1495: done, and someone in the till's line up in the room waiting for it there for a while yet (or on their way to where it waits): sat on till
         // they're about to go down for their shoes (roomSoon), not stood behind them in the room's way the while: the second in line a body's length further in
@@ -7753,7 +7762,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const guest = guestsRef.current.find((x) => x.id === s.id)
         if (guest) s.items = guest.items
         // (item 1565: done, their chopsticks laid down since (the effect on the list left it): a tissue to their mouth now)
-        if (guest?.state === 'done' && !s.wipeAt && !s.leaving && !dashing && !chopsOut(CHOP_HOLDS.get(s.id)) && !staysForHomework(s.id, clock.current, guestsRef.current, seats, passing.current.room)) { s.wipeAt = performance.now(); DRAWER_KICK.set(s.seat, s.wipeAt); redraw() }
+        if (guest?.state === 'done' && !s.wipeAt && !s.leaving && !dashing && !chopsOut(CHOP_HOLDS.get(s.id)) && !staysForHomework(s.id, clock.current, guestsRef.current, seats, passing.current.room) && menuBy(s)) { s.wipeAt = performance.now(); DRAWER_KICK.set(s.seat, s.wipeAt); redraw() }
         // (item 1565: the tissue they wiped their mouth with by their plate as their hand puts it there, not as they're done (it lay there
         // before they'd reached for it))
         const due = tissueDue.current.get(s.id)
@@ -7773,7 +7782,8 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         // (item 1565: up off their stool (for the fridge, the toilet, or away in a huff) only with their chopsticks down on the rest: in hand,
         // laid down first (FolkFigure, told by DRINK_DUE, as for a sip) and up once they're down, their mind made up meanwhile (`upFor`). Up
         // with them in hand, the pair had gone back onto the rest at once as they stood (FolkFigure's chopsDown, walking))
-        const handFull = chopsOut(CHOP_HOLDS.get(s.id)) || dashing || !handEmpty(s.id)
+        // (item 1961: nor with the menu in their hands: back in the drawer first, guestbar/passing)
+        const handFull = chopsOut(CHOP_HOLDS.get(s.id)) || dashing || !handEmpty(s.id) || MENU_HANDS.has(s.id)
         // (item 1947: nor off for a drink or some water from food just set before them, their mind made up all the same: once it's eaten)
         const hot = FED.has(s.id) || !onlySoup(s.id)
         if (hot && SICK.has(s.id) && (s.upFor === 'fridge' || s.upFor === 'water')) s.upFor = undefined
@@ -8746,7 +8756,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     // (item 1961: what each of them passes the time with, and the primary pupils' homework: guestbar/passing)
     const pn = passing.current
     pn.room = seats.length - SEATS_TAKEN.size >= 2 && !BENCH.ids.length && !LAST_CALL.on && !SHOP.closing
-    pn.day = getClock().day; pn.lang = lang; pn.clear = placeClear; pn.say = pairSay
+    pn.day = getClock().day; pn.lang = lang; pn.clear = placeClear; pn.coming = comingTo; pn.say = pairSay
     passingFrame(shown, guestsRef.current, seats, tick(dt), clock.current, frame.current, pn)
     // (item 1966: the first of their food come, their phone put away for it: before their hands go together, and before a bite)
     for (const s of shown) if (s.phase === 'sit' && !s.fed && (FED.has(s.id) || !onlySoup(s.id))) { s.fed = true; stowPhone(s) }

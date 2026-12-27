@@ -2,7 +2,7 @@ import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { kindOf, type GuestKind } from '@/data/guests'
 import {
-  cardInstead, fetchMenu, FETCH_FROM, FETCH_MOST, hurried, layMenu, menuAt, menuBeat, MENUS, menusDue, newMenus, onPile, READ, returnMenu, stowMenu, takeMenu, TAKE_OUT, wantsMenu, type Menu,
+  cardInstead, fetchMenu, FETCH_FROM, FETCH_MOST, hurried, layMenu, menuAt, menuBeat, menuHeld, menuKept, MENUS, menusDue, newMenus, onPile, READ, returnMenu, stowMenu, takeMenu, TAKE_OUT, wantsMenu, type Menu,
 } from '@/game/service/menus'
 
 /** 一位那種客人 */
@@ -104,6 +104,18 @@ feature('收銀台旁那一疊菜單', () => {
       expect(menuBeat(-0.05)).toMatchObject({ out: 0, stow: 0 })
     })
     and('接著翻開看，跟別人拿給他的一樣', () => expect(menuBeat(READ.lift[1]).cover).toBeCloseTo(1))
+  })
+
+  scenario('等餐時拿自己抽屜裡那份來翻，一樣算在十二份裡（第 1961 項跟第 1966 項同一個抽屜）', ({ given, when, then, and, but }) => {
+    const w: { all: Menu[] } = { all: [] }
+    given('3 號座的抽屜裡有一份，5 號座沒有', () => { w.all = newMenus(); const m = takeMenu(w.all, 0, 3)!; layMenu(m, 0); stowMenu(m) })
+    then('3 號座的客人有得翻，5 號座沒有', () => { expect(menuKept(w.all, 3)).toBe(true); expect(menuKept(w.all, 5)).toBe(false) })
+    when('他拿在手上', () => menuHeld(w.all, 3, true))
+    then('抽屜裡就沒有了，那一疊還是十一份，總數沒變', () => { expect(menuAt(w.all, 3)).toBeNull(); expect(onPile(w.all)).toHaveLength(MENUS - 1); expect(w.all).toHaveLength(MENUS) })
+    and('外場不會去收他手上這份', () => expect(menusDue(w.all, 3, FETCH_MOST)).toEqual([]))
+    when('看完放回去', () => menuHeld(w.all, 3, false))
+    then('回到同一個抽屜，等人來收', () => { expect(menuAt(w.all, 3)?.at).toBe('drawer'); expect(menusDue(w.all, 3, FETCH_MOST)).toHaveLength(1) })
+    but('外場已經在走過來收的那份，就不再拿', () => { menuAt(w.all, 3)!.by = 0; expect(menuKept(w.all, 3)).toBe(false) })
   })
 
   scenario('抽屜裡積了幾份，有空的人才去收一趟，從近的開始', ({ given, then, and }) => {

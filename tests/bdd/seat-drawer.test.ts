@@ -3,6 +3,8 @@ import { feature, scenario } from './bdd'
 import { isChild, kindOf } from '@/data/guests'
 import { forgetsPhone, newDrawerBeat, PHONE_IN_S, PHONE_OUT_S, phoneFound, phoneIn, phoneOut, phonesDue, stowsNow, stowsPhone, type LostPhone } from '@/game/guests/seatDrawer'
 import { newQrBeat, QR_BEATS, QR_S, qrBeat } from '@/game/guests/qrOrder'
+import { EDGE, MENU_SIZE, MENU_SLOT, SAT_BACK, TRAY, wayIn } from '@/game/service/seatTray'
+import { SIT_BACK } from '@/shops/grill/bar'
 
 const FOLK = Array.from({ length: 3000 }, (_, i) => i + 1)
 
@@ -39,6 +41,26 @@ feature('座位底下的抽屜：客人放手機', () => {
     and('拿出來最後在眼前、抽屜關著', () => { const b = w.took.at(-1)!; expect([b.way, b.out, b.left].map((x) => +x.toFixed(2))).toEqual([0, 0, 0]) })
   })
 
+  scenario('東西進抽屜的路：繞過吧台邊、從底下進去，不穿過檯面', ({ given, then, and }) => {
+    const w: { all: { k: number; along: number; up: number; over: number; tip: number }[] } = { all: [] }
+    const half = MENU_SIZE.D / 2
+    given('一份菜單從面前（桌面上方 0.15）收進拉開的抽屜', () => {
+      w.all = []
+      for (let k = 0; k <= 1.0001; k += 0.02) w.all.push({ k, ...wayIn(half, MENU_SLOT, [0.07, 0.15, -0.24, -0.71], TRAY.sat, k, { along: 0, up: 0, over: 0, tip: 0 }) })
+    })
+    then('從原來拿著的地方出發，最後平放在抽屜裡', () => {
+      expect(w.all[0]).toMatchObject({ along: 0.07, up: 0.15, over: -0.24, tip: -0.71 })
+      const end = w.all.at(-1)!
+      expect(end.along).toBeCloseTo(TRAY.x); expect(end.up).toBeCloseTo(TRAY.y + TRAY.floor + MENU_SLOT[1]); expect(end.over).toBeCloseTo(TRAY.z - TRAY.sat + MENU_SLOT[2]); expect(end.tip).toBeCloseTo(0)
+    })
+    and('每一刻：在檯面高度的那一段都在吧台邊外面', () => {
+      for (const a of w.all) for (const s of [-1, 0, 1]) {
+        const over = a.over + s * half * Math.cos(a.tip), up = a.up - s * half * Math.sin(a.tip)
+        if (up < 0 && up > TRAY.y) expect(over, `${a.k.toFixed(2)} ${s}`).toBeLessThan(EDGE + 0.004)
+      }
+    })
+    and('客人坐的位置跟吧台記的一樣', () => expect(SAT_BACK).toBe(SIT_BACK))
+  })
   scenario('偶爾有人忘了拿', ({ given, then }) => {
     const w = { put: [] as number[] }
     given('手機還在抽屜裡就要走的人', () => { w.put = FOLK.filter(stowsPhone) })

@@ -7,8 +7,8 @@ import { isChild, kindOf } from '@/data/guests'
 
 /** how many there are in all */
 export const MENUS = 12
-/** where one is: on the pile, in a server's hands, open before a customer, in the drawer at their place */
-export type MenuAt = 'pile' | 'staff' | 'open' | 'drawer'
+/** where one is: on the pile, in a server's hands, open before a customer, in the drawer at their place; (item 1961) in both their hands, had out of that again to pass the time with */
+export type MenuAt = 'pile' | 'staff' | 'open' | 'drawer' | 'hand'
 /** one of them: which; where; how high on the pile (the later put back the higher); the place it's at or meant for (-1: none); the server with it, or on their way for it (-1: none);
  * when it was laid before a customer (the bar's clock, s), and whether what they'd like's been called out since */
 export type Menu = { readonly n: number; at: MenuAt; up: number; seat: number; by: number; t0: number; told: boolean }
@@ -29,6 +29,12 @@ export function layMenu(m: Menu, now: number) { m.at = 'open'; m.by = -1; m.t0 =
 export const menuAt = (all: readonly Menu[], seat: number) => all.find((m) => m.seat === seat && (m.at === 'open' || m.at === 'drawer')) ?? null
 /** done with, into the drawer */
 export function stowMenu(m: Menu) { m.at = 'drawer'; m.told = true }
+/** (item 1961) whether there's one in the drawer at `seat` for whoever's sat there to have out again (or they have it): no server on their way for it */
+export const menuKept = (all: readonly Menu[], seat: number) => all.some((m) => m.seat === seat && (m.at === 'hand' || (m.at === 'drawer' && m.by < 0)))
+/** (item 1961) taken out of the drawer at `seat` in their hands (`has`), or back in it */
+export function menuHeld(all: readonly Menu[], seat: number, has: boolean) {
+  for (const m of all) if (m.seat === seat && m.at === (has ? 'drawer' : 'hand')) { m.at = has ? 'hand' : 'drawer'; m.by = -1; return }
+}
 /** out of the drawer into server `by`'s hands */
 export function fetchMenu(m: Menu, by: number) { m.at = 'staff'; m.by = by; m.seat = -1 }
 /** 「還」: back onto the pile, on top of it */

@@ -5,14 +5,15 @@
  * time, nothing made; GuestBar3D walks the servers and says when a customer's at theirs.
  */
 import * as THREE from 'three'
-import { FETCH_FROM, FETCH_MOST, fetchMenu, hurried, layMenu, MENU_ASK, MENU_WAIT, menuAt, menuBeat, menusDue, newMenus, onPile, READ, returnMenu, stowMenu, takeMenu, TAKE_OUT, type Menu } from '@/game/service/menus'
+import { FETCH_FROM, FETCH_MOST, fetchMenu, hurried, layMenu, MENU_ASK, MENU_WAIT, menuAt, menuBeat, menuHeld, menuKept, menusDue, newMenus, onPile, READ, returnMenu, stowMenu, takeMenu, TAKE_OUT, type Menu } from '@/game/service/menus'
+import { MENU_SIZE, MENU_SLOT } from '@/game/service/seatTray'
 import { keep } from '@/game/system/hotKeep'
 import type { DashHand } from '@/scene/people/FolkFigure'
 import { phoneInTray } from './qrScan'
 import { facing, holdTray, intoTray, inTray, SEAT_TRAYS, TRAY, type PlaceAt } from './seatTrays'
 
 /** one of them shut (blender/barmenu.py): across, head to foot, thick; as it lies its foot's to the reader (+z), its spine on their right (+x), its hinge half way up that */
-export const MENU = { W: 0.148, D: 0.21, T: 0.006 } as const
+export const MENU = MENU_SIZE
 /** where one is just now, the world's: its back board's frame (its size in it), how far its cover's over (0 shut .. 1 flat beside it); `seen`, drawn out of the pile */
 type Pose = { p: THREE.Vector3; q: THREE.Quaternion; cover: number; seen: boolean; from: THREE.Vector3; fromQ: THREE.Quaternion }
 /** `want`, by place: who there wants one, since when, and the server off for it (-1: none); `pile`, its foot on the till; `ver` up as the pile's count changes; `given`, `back`, `without`: how
@@ -43,7 +44,7 @@ function placeAt(st: PlaceAt, over: number, p: THREE.Vector3, q: THREE.Quaternio
   q.copy(QF.multiply(facing(st, 0, Q)))
 }
 /** where it lies in the drawer (across it, up off its felt, back from its front) */
-const SLOT = [0, 0.0006, 0.127] as const, FLAT = [0, PAPER_UP, BEFORE, 0] as const
+const SLOT = MENU_SLOT, FLAT = [0, PAPER_UP, BEFORE, 0] as const
 /** in the drawer at `seat`, as that stands now; or `k` (0 .. 1) of the way into it from before the customer */
 function trayAt(st: PlaceAt, seat: number, k: number, p: THREE.Vector3, q: THREE.Quaternion) {
   const tip = k >= 1 ? 0 : intoTray(st, seat, MENU.D / 2, SLOT, FLAT, k, p)
@@ -246,6 +247,12 @@ export function menuAsk(seat: number, id: number, now: number) {
 }
 /** whether one's before the customer at `seat`, or on its way there */
 export const menuFor = (seat: number) => BAR_MENUS.want.has(seat) || menuAt(BAR_MENUS.list, seat)?.at === 'open'
+/** (item 1961) whether whoever's sat at `seat` has one to pass the time with: in the drawer there (not under their phone in it), or in their hands */
+export const menuToHand = (seat: number) => menuKept(BAR_MENUS.list, seat) && !SEAT_TRAYS.phones.has(seat)
+/** (item 1961) those had out of the drawers in customers' hands (`has`, by place; drawn there by their figures: scene/people/FolkFigure), and back in them: once a frame */
+export function menusInHand(has: (seat: number) => boolean) {
+  for (const m of BAR_MENUS.list) if (m.at === 'drawer' || m.at === 'hand') { const h = has(m.seat); if (h !== (m.at === 'hand')) menuHeld(BAR_MENUS.list, m.seat, h) }
+}
 /** what a customer who asked for one is at, this frame: waiting for it, reading, what they'd like to be called out now ('told', once), done with it ('over'); 'without': none's coming.
  * `food`: theirs is on its way to them, so they're done with it at once */
 export function menuTurn(seat: number, now: number, food: boolean): 'waits' | 'reads' | 'told' | 'over' | 'without' {
@@ -356,6 +363,7 @@ export function menusOpen(now: number, seatAt: (seat: number) => PlaceAt | null)
   for (const m of BAR_MENUS.list) {
     const a = BAR_MENUS.at[m.n]
     if (m.at === 'staff') continue
+    if (m.at === 'hand') { a.seen = false; continue }
     const st = m.at === 'pile' ? null : seatAt(m.seat)
     if (!st) { a.seen = false; continue }
     if (m.at === 'open') openAt(st, m.seat, now - m.t0, a)
