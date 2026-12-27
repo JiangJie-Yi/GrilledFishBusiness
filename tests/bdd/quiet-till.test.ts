@@ -93,6 +93,18 @@ feature('沒有客人時，櫃台的人不瞎忙（第 1654 項：「測到這�
     })
   })
 
+  scenario('正在滑手機或跟人聊天時（第 1959 項），輪到的小事先等著；手機一收就先去做', ({ given, when, then, and }) => {
+    given('坐在收銀台滑手機的掌櫃', (w) => { w.s = newQuiet(seeded(4)); w.r = seeded(5) })
+    when('滑了一分鐘，中間早就輪到一件小事', (w) => { w.busy = false; for (let t = 0; t < 60; t += 0.05) { quietStep(w.s, 0.05, 'service', jobsOf('stool'), w.r, null, true); if (w.s.act !== 'rest') w.busy = true } })
+    then('手機沒有被打斷', (w) => { expect(w.busy).toBe(false); expect(w.s.wait).toBeLessThan(0) })
+    and('手機收起來，望一眼的時間裡就開始做那件小事', (w) => {
+      let t = 0
+      while (w.s.act === 'rest' && t < 9) { quietStep(w.s, 0.05, 'service', jobsOf('stool'), w.r); t += 0.05 }
+      expect(w.s.act).not.toBe('rest')
+      expect(t).toBeLessThanOrEqual(QUIET.lookLen[1] + 0.2)
+    })
+  })
+
   scenario('一有正事就放下小事；正事做完先坐定，不會馬上接著忙', ({ given, when, then, and }) => {
     given('正在擦檯面', (w) => {
       w.s = newQuiet(seeded(6))

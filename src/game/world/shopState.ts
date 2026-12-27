@@ -176,7 +176,8 @@ export const GAZE = keep(import.meta.hot, 'GAZE', new Map<number, Gaze>())
  * from their own moment; StaffFigure turns to it while they're free and stood). They called it to the wall, their eyes on nothing */
 // (item 1800: `y` as a customer's (GAZE), them leant back a little at the waist to it; `turn`, how far round the whole of them may go to it,
 // stood free: a look of nobody's but their own, so any other (a word with a colleague, a customer come in) is taken over it)
-export type StaffGaze = { x: number; z: number; from: number; until: number; y?: number; turn?: number }
+/** (item 1959) `crew`: at a colleague, a nod or a word in passing: one at their phone looks up over it and goes on, not put away as for a customer */
+export type StaffGaze = { x: number; z: number; from: number; until: number; y?: number; turn?: number; crew?: boolean; works?: boolean }
 export const STAFF_GAZE = keep(import.meta.hot, 'STAFF_GAZE', new Map<string, StaffGaze>())
 /** (item 1118) where each of the staff is (the world's x, z) and whether they're sweating just now, kept as they're drawn (StaffFigure; the one of them shown: the plater's two figures, the
  * kitchen's and the floor's, one at a time; `seen` when, performance.now()'s, so one gone a moment counts for nothing): a customer's complaint heard by the nearest two of them (game/staff/crewMood's

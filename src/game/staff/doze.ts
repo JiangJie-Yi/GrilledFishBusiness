@@ -196,7 +196,8 @@ export const DOZE_SIGNALS = keep(import.meta.hot, 'DOZE_SIGNALS', { till: 0, cra
 export const CALL_MS = 1500
 export const CRASH_MS = 900
 export const CRASH_NEAR = 4.5
-/** whether someone's at the till to pay or waiting to now (`nowMs`, performance.now()): it wakes the cashier (`role`), (item 1549) and the manager beside her */
+/** whether someone's at the till to pay or waiting to now (`nowMs`, performance.now()): it wakes the cashier (`role`), (item 1549) and the manager beside her. (item 1959: or its phone's ringing, or a
+ * takeaway's customer's come up for their bag (quietTill's tillWants); and their own phones are put away for it) */
 export const tillCalls = (role: string, nowMs: number) => (role === 'cashier' || role === 'manager') && nowMs - DOZE_SIGNALS.till < CALL_MS
 /** whether a glass broke on the floor near (x, z) just now: it wakes anyone */
 export function crashNear(x: number, z: number, nowMs: number) {

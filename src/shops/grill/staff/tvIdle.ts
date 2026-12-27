@@ -22,7 +22,7 @@ import { SMALL } from '@/game/staff/moodCues'
 import { keep } from '@/game/system/hotKeep'
 import { tvOn } from '@/shops/grill/dining/doorTvSet'
 import { CREW_ROLES, DOOR_TV, moodFor, OWNER_AT, OWNER_CHAT, SHOP, STAFF_GAZE, STAFF_IDLE, STAFF_TALK, type StaffGaze } from '@/game/world/shopState'
-import { cameOf, newView, newWatch, OUT_OF_SIGHT, scoreStep, STAFF_PULL, STAFF_TV, tvSay, tvTopic, TV_SCORE, TV_WATCH, tvView, watchStep, type TvTopic, type TvView, type Watch } from '@/game/world/tvWatch'
+import { cameOf, newView, newWatch, OUT_OF_SIGHT, lookNow, scoreStep, STAFF_PULL, STAFF_TV, staffTurn, tvSay, tvTopic, TV_SCORE, TV_WATCH, tvView, watchStep, type TvTopic, type TvView, type Watch } from '@/game/world/tvWatch'
 import { businessDay } from '@/game/world/weather'
 import { getClock } from '@/ui/kit/clockStore'
 import { sayOver } from './crewTalk'
@@ -64,7 +64,7 @@ export function tvIdle(t: number, lang: Lang) {
   for (const [id, s] of DOZE_SEEN) {
     let x = S.who.get(id)
     const g = STAFF_GAZE.get(id), theirs = !!g && g !== x?.gaze && ms < g.until
-    const now = IDLE_NOW.get(id), free = ms - s.seen < 500 && s.free && s.awake && (STAFF_IDLE.get(id) ?? 0) >= STAFF_TV.after && !theirs && !NUDGES.has(id) && !speaking(id, ms) && now !== 'phone' && now !== 'talk'
+    const now = IDLE_NOW.get(id), free = ms - s.seen < 500 && s.free && s.awake && (now === 'tv' || (STAFF_IDLE.get(id) ?? 0) >= STAFF_TV.after) && !theirs && !NUDGES.has(id) && !speaking(id, ms) && now !== 'phone' && now !== 'talk'
     if (!x) {
       const role = CREW_ROLES.get(id)
       if (!free || (role && OUT_OF_SIGHT.has(role))) continue
@@ -72,7 +72,11 @@ export function tvIdle(t: number, lang: Lang) {
       S.who.set(id, x)
     }
     // (their eyes, eight tenths of the way up them)
-    if (free && !x.w.on) tvView(s.x, s.y + s.tall * 0.8, s.z, s.facing, DOOR_TV, x.view, STAFF_TV.turn + EYES)
+    if (free && !x.w.on) {
+      tvView(s.x, s.y + s.tall * 0.8, s.z, s.facing, DOOR_TV, x.view, (x.gaze.turn = staffTurn(s.standing, true)) + EYES)
+      // (item 1959: turned to it for something to do, it's now they look)
+      if (now === 'tv' && x.view.can) lookNow(x.w, t, STAFF_TV.look[0])
+    }
     const was = x.w.on, at = watchStep(x.w, t, free && x.view.can, now === 'tv' ? 1 : STAFF_PULL[show], Math.random, STAFF_TV)
     if (at) {
       watching++
