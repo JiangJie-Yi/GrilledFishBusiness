@@ -2753,7 +2753,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
         endSelfGrill('bad')
         return
       }
-      if (G.cat) collectCat(p); else collect(p)
+      // (item 1995: the cat's onto its plate; that not out on his table (its model not in yet), onto his own: not left on the fire to burn)
+      if (G.cat && (M.plate.on || r < 1.35)) collectCat(p); else collect(p)
       if (!p.collected) return
       if (G.offAt > 1.6) S.say = 'slip'
       if (atHisFire() && !inBasket(p) && !!p.container) takeUp(p, 'toPlate')
