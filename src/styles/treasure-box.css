@@ -1,5 +1,5 @@
-/* ---- (items 1879, 1979) the treasure chest under the beckoning cats, opened (ui/panels/TreasureBox): the chest's own picture, seen into from above, every
-   size in squares of its lining (--q); its veil the register's manual's ---- */
+/* ---- (items 1879, 1979) the treasure chest under the beckoning cats, opened (ui/panels/TreasureBox), and the safe upstairs (item 2013, ui/panels/SafeBox), both
+   ui/panels/StashBox: the box's own picture, seen into from above, every size in squares of its lining (--q); its veil the register's manual's ---- */
 .treasure-box {
   --q: clamp(34px, min(5.3vw, 8.1vh), 72px);
   position: relative; display: grid; justify-items: center; color: #f6e8cc; font: 14px/1.3 var(--brush); white-space: nowrap; user-select: none; -webkit-user-select: none;
@@ -51,6 +51,10 @@ html[lang='en'] .treasure-chest > h2 { letter-spacing: 0.04em; text-indent: 0.04
 .treasure-new {
   position: absolute; top: 1px; right: 1px; padding: 2px 4px 3px; border-radius: 3px; background: var(--hanko); color: #fff3e6; font: 700 11px/1 var(--brush); box-shadow: 0 1px 2px rgb(0 0 0 / 0.45); pointer-events: none;
 }
+/* (how many lie together: the safe's money; and what's said on its lining with nothing in it) */
+.treasure-n { position: absolute; right: 5px; bottom: 5px; padding: 2px 5px 3px; border-radius: 3px; background: rgb(20 14 10 / 0.88); color: var(--g); font: 700 13px/1 var(--brush); font-variant-numeric: tabular-nums; pointer-events: none; }
+.treasure-none { position: absolute; inset: 0; display: grid; justify-items: center; gap: 6px; width: fit-content; height: fit-content; margin: auto; padding: 14px 24px 16px; border-radius: 7px; background: rgb(25 17 12 / 0.94); color: #d9d3bb; font-size: 15px; }
+.treasure-none > :first-child { font-size: 20px; font-weight: 700; }
 /* (where the one carried would lie: green where it goes, red where it doesn't; the one it changes places with, where that one'd go) */
 .treasure-spot { z-index: 1; border-radius: 5px; background: rgb(96 200 104 / 0.36); box-shadow: inset 0 0 0 2px #8bea92; pointer-events: none; }
 .treasure-spot.is-not { background: rgb(222 66 48 / 0.4); box-shadow: inset 0 0 0 2px #ff9079; }
@@ -94,16 +98,18 @@ p.treasure-name > small { flex: none; margin-left: auto; padding: 2px 6px 3px; b
 .treasure-album > footer { display: grid; margin: 0 calc(var(--q) * 0.22) calc(var(--q) * 0.16); padding: 6px 12px 7px; border-top: 1px solid #c8b289; text-align: center; }
 .treasure-album .treasure-name small { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--hanko); font-variant-numeric: tabular-nums; }
 
-/* (two wooden tags hung from the chest's foot by red cords: laid out again; the album) */
+/* (two wooden tags hung from the chest's foot by red cords: laid out again; the album, or, the safe's, what's in it all told) */
 .treasure-tags { display: flex; justify-content: center; gap: 22px; }
-.treasure-tags button {
-  position: relative; display: inline-flex; align-items: center; gap: 7px; margin-top: 9px; padding: 7px 16px 8px; border: 1px solid #4a2f18; border-radius: 4px; background: #dcb981; color: #2c190c; font: 700 15px/1 var(--brush); cursor: pointer;
+.treasure-tags :is(button, output) {
+  position: relative; display: inline-flex; align-items: center; gap: 7px; margin-top: 9px; padding: 7px 16px 8px; border: 1px solid #4a2f18; border-radius: 4px; background: #dcb981; color: #2c190c; font: 700 15px/1 var(--brush);
   box-shadow: inset 0 1px 0 #f3dcae, 0 3px 7px rgb(0 0 0 / 0.45); transform-origin: 50% -10px; transition: rotate 0.18s cubic-bezier(0.2, 1.6, 0.4, 1), background-color 0.12s;
 }
-.treasure-tags button::before { content: ''; position: absolute; left: calc(50% - 1px); top: -11px; width: 2px; height: 12px; background: #b5301f; }
+.treasure-tags :is(button, output)::before { content: ''; position: absolute; left: calc(50% - 1px); top: -11px; width: 2px; height: 12px; background: #b5301f; }
+.treasure-tags button { cursor: pointer; }
 .treasure-tags button:hover { background: #ecd09c; rotate: -2deg; }
 .treasure-tags button:active { rotate: 1deg; }
 .treasure-tags button:focus-visible { outline: 2px solid #f6c552; outline-offset: 2px; }
+.treasure-tags b { font-size: 17px; font-variant-numeric: tabular-nums; }
 .treasure-tags small { font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; }
 
 /* (something new for it: a card at the foot of the screen (ui/hud/TreasureFound), a few seconds, longer while it's pointed at) */

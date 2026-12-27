@@ -238,7 +238,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
         // the rest off home the same way)
         const few = opened && SHOP.few ? lastCrew((crewDayRef.current ?? []).filter((p) => !p.off).map((p) => ({ id: p.m.id, role: p.m.role, place: p.place }))) : null
         // (item 1858: each by what they're down for on the rota, the shop run by hand or by itself; item 1975: their shift's eight hours, there being a place for them (game/staff/rotaPlan's
-        // seatHours: the early shift's off home at 00:30, the middle one's in from 18:00, the late one's from 20:30), the auto-run's own hours for each job gone)
+        // seatHours: the early shift's off home at 00:30, the middle one's in from 17:30, the late one's from 18:30 (item 2008)), the auto-run's own hours for each job gone)
         const rota = restockRef.current.hired[aiRef.current.shop] ?? {}, night = rotaDay(opened), tonight = businessDay(c.day, c.minute)
         const down = wantedRef.current.filter((w) => rota[w.id]).map((w) => ({ id: w.id, role: w.role, duty: dutyOf(rota[w.id], night) })), hours = seatHours(down)
         // (those sent home early on a quiet night, off for the rest of it; and out on their break, one after another once the busiest's over, someone in to stand in for them
@@ -417,7 +417,7 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       const drawn = energyOver(k * 60, on)
       // (item 1970: the gas: the main cock open or shut, the fryer's oil kept hot by its thermostat, and what the soup's burner, the fryer's and the pan stove have burnt over the tick)
       const early = prepRef.current && PREP_CREW.came.size > 0
-      GAS.main = mainOpen({ open: aiRef.current.ai, leaving: SHOP.leaving, crew: early, used: soupWants() || STOVE.on })
+      GAS.main = mainOpen({ open: aiRef.current.ai, leaving: SHOP.leaving, crew: early, used: (GAS.tap && soupWants()) || STOVE.on })
       GAS.fryer = GAS.main && (fryerOn({ open: aiRef.current.ai, closing: SHOP.closing, minute: getClock().minute, crew: early, covered: CARE.covered }) || FRYER.down > 0.05)
       // (come back to a game with the shop open already: the oil hot, as it would be)
       if (!gasSeen.current) { gasSeen.current = true; if (aiRef.current.ai && !SHOP.closing) GAS.oil = { at: OIL_SET, lit: false } }

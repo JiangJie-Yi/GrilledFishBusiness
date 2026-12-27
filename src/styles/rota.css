@@ -111,16 +111,14 @@ button.rota-cell:focus-visible { outline: 2px solid #a8401f; outline-offset: -2p
 .rota-word.is-short { color: var(--short); }
 .rota-word.is-note { opacity: 0.8; }
 
-/* (one's own week along the foot of their card: today's hours in words, then a night a box, its day of the week over it: filled, they work it; hollow, they're off; today's framed) */
+/* (one's own week along the foot of their card: today's hours in words (item 2007: in the same two lines as the nights after them, no frame round it all), then a night a box, its day of the week over it: filled, they work it; hollow, they're off; today's framed) */
 .ofc-week {
-  grid-column: 2 / -1;
-  justify-self: start;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  max-width: 100%;
-  padding: 3px 6px 4px 8px;
-  border: 1px solid var(--rule);
+  gap: 2px;
+  margin-left: -5px;
+  padding: 1px 3px 1px 5px;
+  border: 0;
   border-radius: 8px;
   background: transparent;
   color: inherit;
@@ -128,10 +126,11 @@ button.rota-cell:focus-visible { outline: 2px solid #a8401f; outline-offset: -2p
   cursor: pointer;
 }
 .ofc-week:hover { background: rgb(59 42 32 / 0.06); }
-.ofc-week-now { min-width: 104px; margin-right: 5px; font-size: 13px; font-weight: 700; text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ofc-day { display: grid; justify-items: center; gap: 2px; padding: 1px 2px 2px; border: 1.5px solid transparent; border-radius: 6px; }
+.ofc-week-now { display: grid; gap: 2px; min-width: 86px; margin-right: 6px; text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ofc-week-now b { font-size: 13px; line-height: 18px; }
+.ofc-day { display: grid; justify-items: center; gap: 2px; padding: 1px 1px 2px; border: 1.5px solid transparent; border-radius: 6px; }
 .ofc-day.is-today { border-color: #a8401f; }
-.ofc-day small { font-size: 11px; line-height: 1.1; white-space: nowrap; }
+:is(.ofc-day, .ofc-week-now) small { font-size: 11px; line-height: 1.1; white-space: nowrap; }
 .duty-box { display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 18px; border: 1.5px solid var(--early); border-radius: 4px; background: var(--early); color: #fff; font-size: 11px; font-style: normal; font-weight: 700; line-height: 1; white-space: nowrap; }
 .duty-box.is-mid { border-color: var(--mid); background: var(--mid); }
 .duty-box.is-late { border-color: var(--late); background: var(--late); }

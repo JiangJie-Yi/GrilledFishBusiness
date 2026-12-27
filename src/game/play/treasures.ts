@@ -5,9 +5,10 @@ import { kindOf, type GuestKind } from '@/data/guests'
 import { TREASURE_BY, TREASURES, type Source, type TreasureId } from '@/data/treasures'
 import { SAKE_NOTES } from '@/game/kitchen/sakeTasting'
 import type { DayRecord } from '@/game/money/daySummary'
+import { STASH_COLS, STASH_ROWS, stashRules, type Spot } from './stash'
 
 /** the chest's squares: twelve across, seven down (all there is to get takes 63 of the 84: room to lay them as one likes) */
-export const TREASURE_COLS = 12, TREASURE_ROWS = 7
+export const TREASURE_COLS = STASH_COLS, TREASURE_ROWS = STASH_ROWS
 /** what the books tell: the days' sheets, the customers all told, the rating and how many reviews it's of, how many of the sakes the owner's
  * tasted, whether the staff's been on a trip, whether the bar's been full */
 export type TreasureBooks = { days: readonly Pick<DayRecord, 'day' | 'revenue' | 'made'>[]; guests: number; stars: number | null; reviews: number; tasted: number; trip: boolean; house: boolean }
@@ -39,38 +40,16 @@ export function treasureAt(id: TreasureId, b: TreasureBooks): { n: number; of: n
   }
   return null
 }
-/** where one lies: the square its top left corner's in, from the chest's own */
-export type Spot = readonly [x: number, y: number]
+export type { Spot }
 /** one got: the day it was (null: the shop's own, or got before the day was noted), who gave it, where it lies, and whether it's not been looked at yet */
 export type Kept = { day: number | null; by?: GuestKind; at?: Spot; fresh?: true }
 export type Got = Partial<Record<TreasureId, Kept>>
 const idsIn = (got: Got) => TREASURES.filter((t) => t.id in got).map((t) => t.id)
 
 // ---------------------------------------------------------------- where they lie
-const inside = (id: TreasureId, [x, y]: Spot) => { const [w, h] = TREASURE_BY[id].size; return x >= 0 && y >= 0 && x + w <= TREASURE_COLS && y + h <= TREASURE_ROWS }
-const meet = (a: TreasureId, [ax, ay]: Spot, b: TreasureId, [bx, by]: Spot) => {
-  const [aw, ah] = TREASURE_BY[a].size, [bw, bh] = TREASURE_BY[b].size
-  return ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah
-}
-/** those under `id` laid at `at` */
-const under = (got: Got, id: TreasureId, at: Spot) => idsIn(got).filter((o) => o !== id && got[o]!.at && meet(id, at, o, got[o]!.at!))
-/** one laid somewhere else in the chest: as it all lies then; on another (one alone, and room for that where this was), the two change places; null, it
- * doesn't go there */
-export function laid(got: Got, id: TreasureId, at: Spot): Got | null {
-  const mine = got[id]
-  if (!mine || !inside(id, at)) return null
-  const there = under(got, id, at), next = { ...got, [id]: { ...mine, at } }
-  if (!there.length) return next
-  if (there.length > 1 || !mine.at) return null
-  const [o] = there, back = mine.at
-  if (!inside(o, back) || meet(id, at, o, back) || under(next, o, back).length) return null
-  return { ...next, [o]: { ...got[o]!, at: back } }
-}
-/** the first place there's room for one, a column at a time from the left */
-function roomFor(got: Got, id: TreasureId): Spot | null {
-  for (let x = 0; x < TREASURE_COLS; x++) for (let y = 0; y < TREASURE_ROWS; y++) if (inside(id, [x, y]) && !under(got, id, [x, y]).length) return [x, y]
-  return null
-}
+// (game/play/stash's rules, the safe's money lies by the same)
+const { inside, under, laid, roomFor } = stashRules<TreasureId, Kept>((id) => TREASURE_BY[id].size, (got) => idsIn(got))
+export { laid }
 /** all of them laid afresh, the biggest first from the left */
 export function tidied(got: Got): Got {
   const area = (id: TreasureId) => TREASURE_BY[id].size[0] * TREASURE_BY[id].size[1]

@@ -9,7 +9,9 @@ import { Glyph } from '@/ui/art/GameIcons'
 import type { GlyphId } from '@/ui/art/glyphs'
 import { Avatar } from '@/ui/art/Avatar'
 import { CharmTag } from '@/ui/art/CharmTag'
+import { MateTag } from '@/ui/art/MateTag'
 import { NatureTag } from '@/ui/art/NatureTag'
+import type { OwnerTie } from '@/game/staff/companion'
 import type { Natured } from '@/game/staff/nature'
 import { FitLine } from '@/ui/kit/FitLine'
 import type { Look, Role } from '@/data/staff'
@@ -28,10 +30,10 @@ import { StaffSheet, type SheetOf } from './StaffSheet'
 export type StaffPopAt = { id: string; x: number; y: number; sheet?: boolean
   /** the office's panel, across: the card stood beside it (it covered the faces next to the one clicked), and the roster's foot, under which it's put with no room beside */
   by?: { left: number; right: number; foot: number } }
-/** (item 1860) whose card it is: their name, their picture, their job and shift in a line, and what their sheet shows; (item 1969) what they're like (none: the owner, that's you) */
-export type StaffPopWho = { id: string; name: string; look: Look; role: Role | 'owner'; about: string; sheet: SheetOf; w?: Natured & { role: Role } }
+/** (item 1860) whose card it is: their name, their picture, their job and shift in a line, and what their sheet shows; (item 1969) what they're like (none: the owner, that's you); (item 2007) and what they are to him */
+export type StaffPopWho = { id: string; name: string; look: Look; role: Role | 'owner'; about: string; sheet: SheetOf; w?: Natured & { role: Role }; tie?: OwnerTie | null }
 /** how wide the card is with the sheet out, and the room left for it down the screen */
-const SHEET_W = 336, SHEET_H = 560
+const SHEET_W = 336, SHEET_H = 630
 export type AfterButton = { id: string; label: string; hint: string; why: string | null }
 /** (item 1610) after work's things, each its picture before its word: thanks a heart, a beer two glasses, shogi a piece, the ball game a ball,
  * tea a cup, a late bite a bowl, home town a house */
@@ -71,7 +73,7 @@ export const StaffPop = memo(function StaffPop({ lang, at, name, who, praiseOk, 
   const top = Math.max(12, Math.min(window.innerHeight - (out ? SHEET_H : after ? 206 : 166), by && beside === null ? by.foot + 6 : at.y - 20))
   const fast = Math.round((URGE_PACE - 1) * 100)
   // (items 1969, 1945: what they're like and their charm, in a line of their own: after a long name the two ran under the card's ×)
-  const tags = who?.w && <span className="staff-pop-tags"><NatureTag w={who.w} lang={lang} /><CharmTag w={who.w} lang={lang} /></span>
+  const tags = who?.w && <span className="staff-pop-tags"><MateTag tie={who.tie} female={who.look.female} lang={lang} /><NatureTag w={who.w} lang={lang} /><CharmTag w={who.w} lang={lang} /></span>
   // (on the page itself, over the office)
   return createPortal(
     <div className={`staff-pop${out ? ' is-sheet' : ''}`} role="dialog" aria-label={name} style={{ left, top }}>

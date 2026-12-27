@@ -13,7 +13,7 @@ const days = Array.from({ length: 1100 }, (_, i) => i + 1)
 const monthOf = (d: number) => dateAt({ day: d, minute: 12 * 60 }).getMonth()
 const skyCount = (sky: string) => days.filter((d) => weatherOf(d).sky === sky).length
 const stormDays = () => days.filter((d) => isThunder(d)).map((d) => weatherOf(d))
-/** the minutes of a session (16:00 to 04:30 the next morning), each tenth of a minute */
+/** the minutes of a session (16:00 to 02:30 the next morning), each tenth of a minute */
 const span = (from: number, to: number, step = 0.1) => Array.from({ length: Math.round((to - from) / step) }, (_, i) => from + i * step)
 const clockOf = (m: number) => (m >= 24 * 60 ? m - 24 * 60 : m)
 

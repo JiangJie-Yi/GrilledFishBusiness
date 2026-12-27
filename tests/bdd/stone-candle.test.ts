@@ -40,9 +40,9 @@ feature('門口石燈籠裡是蠟燭，由老闆每天傍晚走出去親手點�
     and('點過第 3 晚，同一晚就不用再去', () => { expect(candleDue(3, at(20), litOn(3))).toBe(false); expect(candleDue(4, at(3), litOn(3))).toBe(false) })
     and('隔天傍晚是新的一晚，又要去點', () => { expect(candleDue(4, LIGHT_FROM, litOn(3))).toBe(true) })
   })
-  scenario('白天、與打烊（04:30）以後都不出去點', ({ then, and }) => {
+  scenario('白天、與打烊（02:30）以後都不出去點', ({ then, and }) => {
     then('16:59 還不用去', () => { expect(candleDue(3, at(16, 59), NEW_CANDLE)).toBe(false) })
-    and('04:30 店已經關了，沒點就算了', () => { expect(candleDue(4, at(4, 30), NEW_CANDLE)).toBe(false); expect(candleDue(4, at(5, 30), NEW_CANDLE)).toBe(false) })
+    and('02:30 店已經關了，沒點就算了', () => { expect(candleDue(4, at(2, 30), NEW_CANDLE)).toBe(false); expect(candleDue(4, at(5, 30), NEW_CANDLE)).toBe(false) })
     and('白天不去', () => { expect(candleDue(4, at(10), NEW_CANDLE)).toBe(false) })
   })
   scenario('點了的蠟燭整夜亮著，天亮燒完自己熄', ({ then, and, but }) => {

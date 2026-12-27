@@ -14,7 +14,9 @@ import type { BondNote, Rota } from '@/game/staff/shifts'
 import { everTogether, worksOn } from '@/game/staff/shifts'
 import { Avatar } from '@/ui/art/Avatar'
 import { CharmTag } from '@/ui/art/CharmTag'
+import { MateTag } from '@/ui/art/MateTag'
 import { NatureTag } from '@/ui/art/NatureTag'
+import { ownerTie } from '@/game/staff/companion'
 import { Glyph } from '@/ui/art/GameIcons'
 import { GLYPHS } from '@/ui/art/glyphs'
 import { FitLine } from '@/ui/kit/FitLine'
@@ -80,6 +82,8 @@ const house = (x: number, y: number) => (
 const heart = (x: number, y: number) => (
   <path className="rel-heart" transform={`translate(${x} ${y})`} d="M0 6 C-7 1 -7 -5 -3 -5.5 C-1.2 -5.7 -0.3 -4.6 0 -3.6 C0.3 -4.6 1.2 -5.7 3 -5.5 C7 -5 7 1 0 6 Z" />
 )
+/** (item 2007) the one married to him: the tag's two rings by their face, where his companion has the heart */
+const rings = (x: number, y: number) => <g transform={`translate(${x - 8} ${y - 8})`} className="rel-rings">{GLYPHS.rings.map((p, k) => <path key={k} d={p.d} strokeWidth={p.stroke} className={p.stroke ? '' : 'is-stone'} />)}</g>
 /** (item 1694) one told off by the owner of late: a cross little face (ui/art/glyphs' crossFace) on the line from him to them, red told off
  * often (game/staff/scold's scoldedOften). Drawn in the glyph's own 16 box, centred on the point */
 const scoldMark = (x: number, y: number, often: boolean) => (
@@ -193,7 +197,7 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, night
                 bubble by one asking to stay (item 696)) */}
             {house(MID + FACE * 0.62, MID - FACE * 0.62)}
             {spots.filter((s) => hired[s.w.id].lives).map((s) => <g key={s.w.id}>{house(s.x + FACE * 0.62, s.y - FACE * 0.62)}</g>)}
-            {spots.filter((s) => hired[s.w.id].companion).map((s) => <g key={s.w.id}>{heart(s.x - FACE * 0.62, s.y - FACE * 0.58)}</g>)}
+            {spots.map((s) => { const tie = ownerTie(hired[s.w.id]); return tie && <g key={s.w.id}>{(tie === 'married' ? rings : heart)(s.x - FACE * 0.62, s.y - FACE * 0.58)}</g> })}
             {spots.filter((s) => (hired[s.w.id].compAsk ?? -1) >= 0).map((s) => <g key={s.w.id}>{bubble(s.x - FACE * 0.7, s.y - FACE * 0.72)}</g>)}
           </svg>
           <span className="rel-face is-owner" style={{ left: MID - FACE / 2, top: MID - FACE / 2 }} title={t3('老闆（你）', '店主（あなた）', 'Owner (you)')}>
@@ -251,13 +255,12 @@ export function Relations({ people, hired, pairs, ties = {}, atmos, today, night
             <header className="rel-who">
               <Avatar id={sel.id} look={sel.look} role={sel.role} size={52} />
               <span className="rel-who-id">
-                <b>{name}</b>
+                <b>{name}<MateTag tie={ownerTie(r)} female={sel.look.female} lang={lang} /></b>
                 <small>{roleName(sel.role)}・{sel.look.female ? t3('女', '女性', 'F') : t3('男', '男性', 'M')}・{sel.years}{t3('歲', '歳', ' yrs')}<NatureTag w={sel} lang={lang} /><CharmTag w={sel} lang={lang} /></small>
               </span>
               <span className="rel-chips">
                 <em className={worksOn(r, night) ? 'is-on' : ''}>{worksOn(r, night) ? t3('今天上班', '今日は出勤', 'On today') : t3('今天休息', '今日は休み', 'Off today')}</em>
                 {r.lives && <em className="is-dorm">{t3('住二樓', '二階住まい', 'Lives in')}</em>}
-                {r.companion && <em className="is-mate">{t3('陪伴', '付き添い', 'Companion')}</em>}
                 {/* (item 1684: going out with one of the others, or at odds with them) */}
                 {mate && <em className={mate.s === 'dating' ? 'is-mate' : ''}>{mate.s === 'dating' ? t3('交往中', '交際中', 'Going out') : t3('吵架中', 'けんか中', 'At odds')}{colon}{personName(mate.w, lang)}</em>}
                 {/* (item 1694: how often told off this past week) */}
