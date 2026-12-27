@@ -541,7 +541,8 @@ f.box(-0.40, 0.40, 1.53, 1.565, -0.05, 0.012, "wood", DARK, bev=0.004)
 YB, YF, ZB, ZF = 1.585, 1.475, 0.0, -0.52
 for x in (-0.30, 0.30):
     f.tube([(x, 1.545, -0.03), (x, 1.462, -0.44)], 0.0125, 6, "wood", DARK, sm=False)
-    f.tube([(x, 1.27, -0.032), (x, 1.486, -0.30)], 0.0105, 6, "wood", DARK, sm=False)
+    # (its foot on the front of the sliding door's head (item 2018): it stood on the post under that, right across the leaf's way, its panes through it)
+    f.tube([(x, (HEAD + TOP) / 2 + 0.002, -0.091), (x, 1.486, -0.30)], 0.0105, 6, "wood", DARK, sm=False)
 f.box(-0.415, 0.415, 1.452, 1.474, -0.47, -0.444, "wood", DARK, bev=0.003)
 NW, half = 13, 0.45
 xs = [(-half + 2 * half * i / (NW * 4)) for i in range(NW * 4 + 1)]
