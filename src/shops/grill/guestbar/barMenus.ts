@@ -70,7 +70,7 @@ export const MENU_PHASES: ReadonlySet<string> = new Set(['menuGo', 'menuUp', 'me
 /** (their pace's seconds) at the pile: the hand on the top one, it up off it, before them; at a place: it down before the customer, let go of, a little bow; at a drawer: the right hand to its
  * pull, it out, in for the menu, up with it, the drawer pushed home with the left; (item 1966) for a phone somebody's left, that up before their eyes, a look at it, and into their apron's pocket; back on the pile: down, let go of,
  * squared */
-export const TAKE = { grab: 0.4, s: 1.05 }, LAY = { from: 0.12, down: 0.8, let: 0.95, s: 1.6 }, GET = { reach: 0.35, out: 0.65, in: 0.85, up: 1.5, shut: 1.8, s: 1.9 }, FIND = { reach: 0.35, out: 0.65, in: 0.9, up: 1.5, shut: 1.8, look: 2.35, pocket: 2.8, s: 3.05 }, DOWN = { from: 0.1, down: 0.65, let: 0.75, s: 1.35 }
+export const TAKE = { grab: 0.4, s: 1.25 }, LAY = { from: 0.12, down: 0.8, let: 0.95, s: 1.6 }, GET = { reach: 0.35, out: 0.65, in: 0.85, up: 1.5, shut: 1.8, s: 1.9 }, FIND = { reach: 0.35, out: 0.65, in: 0.9, up: 1.5, shut: 1.8, look: 2.35, pocket: 2.8, s: 3.05 }, DOWN = { from: 0.1, down: 0.85, let: 0.95, s: 1.55 }
 /** before them as they walk with it, its cover out, its head up, leant back a little (their own frame; its middle), and how far down its sides their hands are */
 const HOLD = new THREE.Vector3(0, 0.485, 0.27), HOLD_Q = new THREE.Quaternion().setFromEuler(E.set(1.22, 0, 0)), SIDE = 0.018, LOW = 0.035
 const carryAt = (o: THREE.Object3D, i: number, p: THREE.Vector3, q: THREE.Quaternion) => {
@@ -84,6 +84,16 @@ const from = (a: Pose) => { a.from.copy(a.p); a.fromQ.copy(a.q) }
 const between = (a: Pose, p: THREE.Vector3, q: THREE.Quaternion, k: number, arch: number) => {
   a.p.lerpVectors(a.from, p, k); a.p.y += arch * Math.sin(Math.PI * k)
   a.q.slerpQuaternions(a.fromQ, q, k)
+}
+/** how far over the pile's top they go to and from it: the bell stands between it and the server, and its button came up through them */
+const LIFT = 0.1
+/** `a` from where it was kept to `p`, `u` (0 .. 1) of the time gone: up to `high` first, across, and down; turned as it goes across */
+const overIt = (a: Pose, p: THREE.Vector3, q: THREE.Quaternion, u: number, high: number) => {
+  const across = ease((u - 0.18) / 0.6)
+  a.p.lerpVectors(a.from, p, across)
+  a.p.y = a.from.y + (high - a.from.y) * ease(u / 0.42)
+  a.p.y += (p.y - a.p.y) * ease((u - 0.6) / 0.4)
+  a.q.slerpQuaternions(a.fromQ, q, across)
 }
 /** the hand at a side of one (+1 its right, as it's read): by its edge, low down it */
 const gripAt = (a: Pose, sd: number, size: number, out: THREE.Vector3) => out.set(sd * (MENU.W / 2 + SIDE) * size, 0, (MENU.D / 2 - LOW) * size).applyQuaternion(a.q).add(a.p)
@@ -175,9 +185,9 @@ export function menuPose(w: { phase: string; t: number; menu?: MenuJob }, o: THR
       if (last && pileAt(onPile(B.list).length - 1, last.n, P2, Q2)) { V.set((MENU.W / 2) * size, 0.012 * size, 0.03 * size).applyQuaternion(Q2).add(P2); H.right.lerpVectors(RH, V, ease(w.t / TAKE.grab)) } else H.right.copy(RH)
       H.left.copy(LH)
     } else {
-      const k = span(w.t, TAKE.grab, TAKE.s - 0.1)
+      const u = clamp01((w.t - TAKE.grab) / (TAKE.s - 0.1 - TAKE.grab)), k = ease(u)
       P2.copy(a.p); Q2.copy(a.q)
-      between(a, P2, Q2, k, 0.1 * size)
+      overIt(a, P2, Q2, u, a.from.y + LIFT * size)
       gripAt(a, 1, size, H.right)
       H.left.lerpVectors(LH, gripAt(a, -1, size, V), ease(k * 1.3 - 0.2))
     }
@@ -224,8 +234,8 @@ export function menuPose(w: { phase: string; t: number; menu?: MenuJob }, o: THR
     } else { H.right.copy(RH); H.left.copy(LH) }
   } else if (w.phase === 'menuDown') {
     // (onto the pile, all of them at once, let go of, the pile patted square)
-    const n0 = onPile(B.list).length, k = span(w.t, DOWN.from, DOWN.down)
-    j.got.forEach((m, i) => { const b = B.at[m.n]; if (w.t < DOWN.from) from(b); pileAt(n0 + i, m.n, P2, Q2); between(b, P2, Q2, k, 0.07 * size) })
+    const n0 = onPile(B.list).length, u = clamp01((w.t - DOWN.from) / (DOWN.down - DOWN.from)), k = ease(u)
+    j.got.forEach((m, i) => { const b = B.at[m.n]; if (w.t < DOWN.from) from(b); pileAt(n0 + i, m.n, P2, Q2); overIt(b, P2, Q2, u, P2.y + LIFT * size) })
     if (a) { gripAt(a, 1, size, H.right); H.left.lerpVectors(gripAt(a, -1, size, V), LH, k) } else {
       const back = span(w.t, DOWN.let + 0.3, DOWN.s), pat = Math.sin(Math.PI * clamp01((w.t - DOWN.let) / 0.3)), last = onPile(B.list).at(-1)
       if (last) pileAt(n0 - 1, last.n, P2, Q2)

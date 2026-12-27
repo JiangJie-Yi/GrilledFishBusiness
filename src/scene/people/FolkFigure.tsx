@@ -8,7 +8,7 @@ import { PEST_SEEN } from '@/game/world/pests'
 import { callAt, PHONE_AWAY_S, PHONE_OUT_S, newPhoneDoes, newPhoneFlow, newPhoneSpan, phoneAt, phoneDoes, phoneFlows, phoneHabit, type PhoneDoes, type PhoneFlow, type PhoneSpan } from '@/game/people/phoneActs'
 import { FOLK_STANCE, hungOn, thanksLean } from '@/game/world/doorGround'
 import { GUEST_CALLS, lineFree, ringGuest, ringsAt } from '@/game/guests/guestCalls'
-import { AT_IT, HANDS_BUSY, MENU_HANDS, coverOf, handsBusy, menuHands, newMenuHands, pastimeOf, readBeat, readingOf, READ_AWAY_S, READ_OUT_S, type MenuGrip, type Pastime, type ReadAt, type Reading } from '@/game/guests/pastime'
+import { AT_IT, HANDS_BUSY, MENU_HANDS, coverOf, handsBusy, menuHands, menuPutsBy, newMenuHands, pastimeOf, readBeat, readingOf, READ_AWAY_S, READ_OUT_S, type MenuGrip, type Pastime, type ReadAt, type Reading } from '@/game/guests/pastime'
 import { BACK, MENU_SIZE, MENU_SLOT, SAT_BACK, TRAY, wayIn, type OnWay } from '@/game/service/seatTray'
 import { PHONES_AWAY } from '@/game/guests/seatDrawer'
 import { PENCIL, WORKS, workPose, type WorkPose } from './homeworkPose'
@@ -1315,7 +1315,8 @@ function menuPose(beat: 'out' | 'away', t: number, hold: THREE.Vector3, lp: THRE
   }
   // (still seen as it's let go of in there: the one lying in the drawer drawn from then (guestbar/menuPile), never neither)
   r.shown = m.has || (beat === 'away' && t < 1.92) ? 1 : 0
-  r.free = 1 - m.left
+  // (the right hand's till the left's on it: half way between the two as the left came for it, it hung in the air with neither on it)
+  r.free = 1 - m.by
   roundFront(rp, REST.R, RD_FREE, m.left)
   r.rr = RD_HAND.menu * m.left
   const a = menuGrip(RD_V, m.from, bar, u, lean), b = menuGrip(RD_V2, m.to, bar, u, lean), near = (m.from === 'pull' && m.to === 'menu' && beat === 'out') || (m.from === 'menu' && m.to === 'pull' && beat === 'away')
@@ -2383,14 +2384,14 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     // (item 1947: and for a bottle still to be opened)
     // (item 1966: with the shop's menu in them, that's shut and back in the drawer at their place first: put by for their food too, on its way to them; not gone out of their hands.
     // One there'd hardly be time to read before the spell's over isn't taken out)
-    const mb = menuBack.current, menuOn = MENU_HANDS.get(id)
+    const mb = menuBack.current, menuOn = MENU_HANDS.get(id), menuBy = menuPutsBy(menuOn)
     if (mb.spell !== spellNow || idleNow !== 'menu') { mb.spell = spellNow; mb.at = -1; mb.off = false }
     if (idleNow === 'menu' && !mb.off) {
-      if (menuOn?.has && mb.at < 0 && HANDS_DUE.has(id)) mb.at = t - Math.max(0, menuOn.back)
+      if (menuOn && menuBy === 'away' && mb.at < 0 && (HANDS_DUE.has(id) || eating)) mb.at = t - Math.max(0, menuOn.back)
       if (mb.at >= 0 ? t - mb.at >= READ_AWAY_S.menu : !menuOn && spellS * (spellNow + 1) - (t + id * 9) < READ_OUT_S.menu + READ_AWAY_S.menu + 1.5) mb.off = true
     }
     const putsBack = mb.at >= 0 && !mb.off
-    const handsFor = handsWanted(id, motionPlays.current, nowMs) || (HANDS_DUE.has(id) && !putsBack) || (A.on && (A.s.mood === 'joy' || A.s.mood === 'anger' || A.s.mood === 'sorrow'))
+    const handsFor = handsWanted(id, motionPlays.current, nowMs) || (HANDS_DUE.has(id) && !putsBack && menuBy !== 'first') || (A.on && (A.s.mood === 'joy' || A.s.mood === 'anger' || A.s.mood === 'sorrow'))
     // (item 1864: stood with a briefcase or a shopping bag in that hand, nothing else in it: the phone came out in the hand the case hung from)
     // (item 1951: over by the wall for a call, straight out with it; their case is by their stool)
     const calls = !!ringing?.there
@@ -2398,7 +2399,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     // (item 1966: nor with it in the drawer at their place, or on its way in)
     const stowed = PHONES_AWAY.has(id)
     const showPhone = handsIdle && !eating && !talk && !poseNow && (!gazing || calls) && !soupNow && !praying && !handsFor && idleNow === 'phone' && !stowed
-    const showRead = !!reading && handsIdle && (!eating || putsBack) && !talk && !poseNow && !gazing && !soupNow && !praying && !handsFor && (idleNow === 'read' || (idleNow === 'menu' && !mb.off))
+    const showRead = !!reading && handsIdle && (!eating || putsBack || menuBy === 'first') && !talk && !poseNow && !gazing && !soupNow && !praying && !handsFor && (idleNow === 'read' || (idleNow === 'menu' && !mb.off))
     // (how tall they stand, for the dust a running child kicks up (DustPuffs' footDust: a grown-up customer never does, and it's never
     // asked of them): a child's measured once for each shape, its copies sharing it (item 374: every customer's skinned mesh was posed vertex
     // by vertex for it as they came in, three's bone sums for each vertex garbage, the most the shop made after the door's sound)
@@ -2564,8 +2565,8 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     if (rb && reading === 'menu') {
       const at = rb.beat === 'out' ? menuHands('out', rb.k * READ_OUT_S.menu, RD_MH) : rb.beat === 'away' ? menuHands('away', rb.k * READ_AWAY_S.menu, RD_MH) : null
       let h = MENU_HANDS.get(id)
-      if (!h) MENU_HANDS.set(id, (h = { out: 0, has: false, back: -1 }))
-      h.out = at ? at.out : 0; h.has = at ? at.has : true; h.back = rb.beat === 'away' ? rb.k * READ_AWAY_S.menu : -1
+      if (!h) MENU_HANDS.set(id, (h = { out: 0, has: false, back: -1, taking: false }))
+      h.out = at ? at.out : 0; h.has = at ? at.has : true; h.back = rb.beat === 'away' ? rb.k * READ_AWAY_S.menu : -1; h.taking = rb.beat === 'out'
     } else if (menuOn) MENU_HANDS.delete(id)
     if (import.meta.env?.DEV) { fig.root.userData.readThing = rb ? reading : null; fig.root.userData.readBeat = rb ? rb.beat : null; fig.root.userData.readK = rb ? rb.k : 0 }
     // (item 1336, dev: how far through a sip they are (-1 none), for the probes to find one under way)
