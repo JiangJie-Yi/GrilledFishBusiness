@@ -24,14 +24,14 @@ import { CREW_ROLES, CREW_SPOTS, GAZE, OWNER_AT, STAFF_GAZE, STAFF_SAY } from '@
 import { getClock } from '@/ui/kit/clockStore'
 import { ticketCross, ticketDown, ticketDraft, ticketSend } from '@/ui/kit/ticketStore'
 import { calmDoneSound, calmTapSound } from '@/ui/kit/uiSound'
-import { CALM_ASK, KITCHEN, OWNER_GRILL, OWNER_OUT, seatLabel } from '@/shops/grill/bar'
+import { CALM_ASK, FUMING, KITCHEN, OWNER_GRILL, OWNER_OUT, seatLabel } from '@/shops/grill/bar'
 
 type Pool = Parameters<typeof STAFF_SAY.say>[1]
 
 /** one being seen to: which way, how far on (`step` of calmServe's CALM_STEPS), who's at it (one of the staff, 'owner'; null: nobody yet), since when (performance.now()'s: `at` the press,
- * `stepAt` this step), when it was done (0: not yet; it's told of a moment longer) or let go of (`off`); the last of their patience given back, and when; the dish's names. Never changed in
+ * `stepAt` this step), when it was done (0: not yet; it's told of a moment longer) or let go of (`off`); the last of their patience given back, when, and how far gone it was till then (FUMING's); the dish's names. Never changed in
  * place: another each time, so the strip's drawn again only as it changes */
-export type CalmRun = { id: number; kind: CalmKind; seat: number; step: number; by: string | null; at: number; stepAt: number; doneAt: number; off: boolean; gave: number; gaveAt: number
+export type CalmRun = { id: number; kind: CalmKind; seat: number; step: number; by: string | null; at: number; stepAt: number; doneAt: number; off: boolean; gave: number; gaveAt: number; was: number
   names: CalmSide['names'] | null }
 
 const S = keep(import.meta.hot, 'CALM_RUNS', {
@@ -126,8 +126,8 @@ function calls(id: number, by: string, pool: Pool, now: number) {
 const answers = (id: number, kind: CalmKind, pool: Pool, after: number, now: number) => { S.answers.push({ id, kind, at: now + after, pool }) }
 /** so much of their patience back, now (Roasting's); told of over their head if there was any to give back */
 function gives(r: CalmRun, share: number, now: number, dish = false): Partial<CalmRun> {
-  const got = CALM_ASK.give?.(r.id, share, r.kind, undefined, dish) ?? 0
-  return got > 0 ? { gave: got, gaveAt: now } : {}
+  const was = FUMING.get(r.id) ?? 0, got = CALM_ASK.give?.(r.id, share, r.kind, undefined, dish) ?? 0
+  return got > 0 ? { gave: got, gaveAt: now, was } : {}
 }
 const ends = (r: CalmRun, to: Partial<CalmRun>, now: number) => { calmDoneSound(); return put(r, { ...to, step: CALM_STEPS[r.kind].length - 1, stepAt: now, doneAt: now }) }
 
@@ -151,7 +151,7 @@ export function pressCalm(id: number, kind: CalmKind): boolean {
   const now = performance.now(), p = CALM_FLOOR.spot(id) ?? { x: 0, z: 0 }
   CALM_ASK.used.set(id, [...used, kind])
   calmTapSound()
-  let r = put({ id, kind, seat, step: 0, by: null, at: now, stepAt: now, doneAt: 0, off: false, gave: 0, gaveAt: 0, names: side?.names ?? null }, {})
+  let r = put({ id, kind, seat, step: 0, by: null, at: now, stepAt: now, doneAt: 0, off: false, gave: 0, gaveAt: 0, was: 0, names: side?.names ?? null }, {})
   if (kind === 'sorry') { S.bows.delete(id); return true }
   // (the word of it, whichever way: the owner's own promise of a dish or a drink, if he's in to give it)
   const by = (kind !== 'greet' && ownerIn(now) ? 'owner' : whoGreets(near(p, now))?.id) ?? 'owner', own = by === 'owner'
