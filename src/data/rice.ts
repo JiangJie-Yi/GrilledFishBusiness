@@ -30,8 +30,8 @@ export type RiceKind = {
   about: Says
   /** what it's best for, of what the shop makes with it */
   best: readonly RiceDish[]
-  /** its bag's colours: the cloth or paper, the big letters, the band (the UI's own; the picture on the bag is scripts/rice-art's) */
-  bag: { cloth: string; ink: string; band: string }
+  /** its bag's colours: the cloth or paper, the big letters, the band (the UI's own; the picture on the bag is scripts/rice-art's); woven of jute (the rest are paper) */
+  bag: { cloth: string; ink: string; band: string; jute?: boolean }
 }
 
 /** the rice the shop's always had: what a game from before there were others has, what's ordered as a rule till the player says otherwise */
@@ -42,7 +42,7 @@ export const RICE_PLAIN_COST = 540
 export const RICE_KINDS: Record<RiceId, RiceKind> = {
   hino: { id: 'hino', zh: '日之光', ja: 'ひのひかり', en: 'Hinohikari', from: { zh: '大阪', ja: '大阪', en: 'Osaka' }, origin: { zh: '大阪', ja: '大阪', en: 'Osaka' },
     kg: 5, yen: 2980, bite: { sticky: 3, sweet: 3, scent: 2, spring: 3, grain: 3 },
-    about: { zh: '冷了也好吃', ja: '冷めてもうまい', en: 'Good even cold' }, best: ['Rice', 'Onigiri'], bag: { cloth: '#b98f55', ink: '#1d1712', band: '#c8402c' } },
+    about: { zh: '冷了也好吃', ja: '冷めてもうまい', en: 'Good even cold' }, best: ['Rice', 'Onigiri'], bag: { cloth: '#b98f55', ink: '#1d1712', band: '#c8402c', jute: true } },
   kinunose: { id: 'kinunose', zh: '絹光米', ja: 'キヌヒカリ', en: 'Kinuhikari', from: { zh: '大阪・能勢', ja: '大阪・能勢', en: 'Nose, Osaka' }, origin: { zh: '大阪能勢', ja: '大阪の能勢', en: 'Nose, in Osaka' },
     kg: 5, yen: 3180, bite: { sticky: 2, sweet: 2, scent: 2, spring: 3, grain: 3 },
     about: { zh: '潔白清爽，不黏', ja: '白くて粘らない', en: 'White and light' }, best: ['Omurice', 'HandRoll'], bag: { cloth: '#f3f1ea', ink: '#22507d', band: '#2f6ea5' } },
@@ -57,12 +57,17 @@ export const RICE_KINDS: Record<RiceId, RiceKind> = {
     about: { zh: '有彈性，甜味溫和', ja: '弾力、やさしい甘み', en: 'Springy, gently sweet' }, best: ['Rice', 'Onigiri', 'Omurice', 'HandRoll'], bag: { cloth: '#cfe6e4', ink: '#11575d', band: '#2b8f95' } },
   koshi: { id: 'koshi', zh: '越光', ja: 'コシヒカリ', en: 'Koshihikari', from: { zh: '兵庫・丹波篠山', ja: '兵庫・丹波篠山', en: 'Tamba-Sasayama' }, origin: { zh: '兵庫丹波篠山', ja: '兵庫の丹波篠山', en: 'Tamba-Sasayama, in Hyogo' },
     kg: 5, yen: 4280, bite: { sticky: 4, sweet: 5, scent: 4, spring: 3, grain: 3 },
-    about: { zh: '香氣與甜味最濃', ja: '香りと甘みが濃い', en: 'Richest scent, sweetest' }, best: ['Rice'], bag: { cloth: '#dba63a', ink: '#1c1512', band: '#2f5d3a' } },
+    about: { zh: '香氣與甜味最濃', ja: '香りと甘みが濃い', en: 'Sweetest, fragrant' }, best: ['Rice'], bag: { cloth: '#dba63a', ink: '#1c1512', band: '#2f5d3a' } },
   kinukyo: { id: 'kinukyo', zh: '絹光', ja: 'きぬひかり', en: 'Kinuhikari', from: { zh: '京都・滋賀', ja: '京都・滋賀', en: 'Kyoto and Shiga' }, origin: { zh: '京都跟滋賀', ja: '京都と滋賀', en: 'Kyoto and Shiga' },
     kg: 10, yen: 5480, bite: { sticky: 2, sweet: 2, scent: 2, spring: 3, grain: 3 },
-    about: { zh: '量大便宜，清爽', ja: '大袋で割安、さっぱり', en: 'Big, cheap and light' }, best: ['Omurice', 'HandRoll'], bag: { cloth: '#c3a67a', ink: '#2c2015', band: '#5a4a9c' } },
+    about: { zh: '量大便宜，清爽', ja: '大袋で割安、さっぱり', en: 'Big, cheap and light' }, best: ['Omurice', 'HandRoll'], bag: { cloth: '#c3a67a', ink: '#2c2015', band: '#5a4a9c', jute: true } },
 }
 export const RICE_IDS = Object.keys(RICE_KINDS) as RiceId[]
+/** the shelves they're bought off, as the owner's picture has them: what's grown in Osaka, and what's from next door */
+export const RICE_SHELVES: readonly { id: string; says: Says; rices: readonly RiceId[] }[] = [
+  { id: 'osaka', says: { zh: '大阪在地', ja: '大阪の米', en: 'Grown in Osaka' }, rices: ['hino', 'kinunose', 'kinumusume', 'inochi'] },
+  { id: 'near', says: { zh: '關西周邊', ja: '関西の米', en: 'From nearby' }, rices: ['mizukagami', 'koshi', 'kinukyo'] },
+]
 export const isRice = (id: unknown): id is RiceId => typeof id === 'string' && Object.hasOwn(RICE_KINDS, id)
 export const riceKindName = (id: RiceId, lang: Lang) => RICE_KINDS[id][lang]
 

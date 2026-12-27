@@ -6,7 +6,7 @@ import { RICE_GRAMS, RICE_IDS, RICE_KINDS, RICE_PLAIN_COST, RICE_PRAISE, riceAns
 import { RICE_FULL } from '@/game/kitchen/rice'
 import {
   BIN_LOW, BIN_MOST, LYING_MOST, OPEN_MOST, RICE_CAP, RICE_KEPT, RICE_SACK, SEWN_MOST, asKept, heldNow, inBin, inBinPouring, nextOpen, nextSewn, openIn, opened, pourOf, pouredIn, poursAt, readRice, readUsual,
-  riceText, sacksCame, sewnIn, useNext, wantsPour, type RiceHeld,
+  riceText, sacksCame, sewnIn, asNext, wantsPour, type RiceHeld,
 } from '@/game/kitchen/riceBin'
 import {
   RICE_STOCK, bagsHold, blend, gramsOf, hundredCost, isPlain, mainRice, mainShare, mixCost, mixSuits, portionsOf, praiseOdds, praiseOf, pure, riceCostIn, riceGood, riceGoodIn, riceIn, riceSaid, sackCost, sackHolds, suits,
@@ -113,13 +113,13 @@ feature('米有七種（第 2021 項）', () => {
     let h: RiceHeld = { sacks: 0, stock: 0 }
     given('前面開著日之光與越光，桶裡剩 30 份', () => { h = opened(opened({ ...sacksCame({ sacks: 0, stock: 0 }, ['hino', 'koshi']), stock: 150 }, 0)!, 0)!; expect(inBin(h, 0)).toBe(30); expect(openIn(h).map((s) => s.kind)).toEqual(['hino', 'koshi']) })
     then('沒說的話，先開的先用', () => { expect(nextOpen(h)).toBe(0) })
-    when('指定越光', () => { h = useNext(h, 1) })
+    when('指定越光', () => { h = asNext(h, 1) })
     then('下一次倒的是越光', () => { expect(nextOpen(h)).toBe(1); h = pouredIn({ ...h, stock: 140 }, 60, 20); expect(openIn(h).map((s) => s.kind)).toEqual(['hino']); expect(mainRice(h.mix)).toBe('koshi') })
     and('倒完就回到先開的先用', () => { expect(h.chosen).toBeUndefined() })
     and('2 公斤的小袋，桶裡放得下整袋就倒，不用等到見底', () => {
       const s = opened(sacksCame({ sacks: 0, stock: 50 }, ['inochi']), 0)!
       expect(wantsPour(s, 0)).toBe(false); expect(poursAt(s)).toBe(BIN_LOW)
-      expect(poursAt(useNext(s, 0))).toBe(BIN_MOST - 24); expect(wantsPour(useNext(s, 0), 0)).toBe(true)
+      expect(poursAt(asNext(s, 0))).toBe(BIN_MOST - 24); expect(wantsPour(asNext(s, 0), 0)).toBe(true)
     })
   })
 
@@ -153,7 +153,7 @@ feature('舊存檔的米（第 2021 項）', () => {
   })
   scenario('新的存檔：種類、開著的、桶裡的比例、指定哪一袋、平常補哪一種都記得', ({ given, then, and }) => {
     let h: RiceHeld = { sacks: 0, stock: 0 }
-    given('前面開著越光與 10 公斤的絹光，後面一袋水鏡', () => { h = useNext(opened(opened(sacksCame({ sacks: 0, stock: 20, mix: pure('koshi') }, ['koshi', 'kinukyo', 'mizukagami']), 0)!, 0)!, 1) })
+    given('前面開著越光與 10 公斤的絹光，後面一袋水鏡', () => { h = asNext(opened(opened(sacksCame({ sacks: 0, stock: 20, mix: pure('koshi') }, ['koshi', 'kinukyo', 'mizukagami']), 0)!, 0)!, 1) })
     then('存起來再讀是同一個樣子', () => { expect(readRice(riceText(h, 'mizukagami'))).toEqual(h); expect(readUsual(riceText(h, 'mizukagami'))).toBe('mizukagami') })
     and('壞掉的、不認得的當日之光，不會多出米', () => {
       expect(readRice('{"sacks":2,"stock":100,"sewn":["koshi","？"],"open":[{"kind":"koshi","left":999},{"kind":"no","left":-4}],"chosen":7,"mix":{"no":1}}')).toEqual({ sacks: 2, stock: 100, sewn: ['koshi', 'hino'], open: [{ kind: 'koshi', left: 60 }] })

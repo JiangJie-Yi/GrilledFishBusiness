@@ -19,10 +19,10 @@ export type SackModel = Record<(typeof SACK_PARTS)[number], SackPart>
 /** (blender/ricesacks.py) stood, its middle's so far off the ground; lying, its underside so far below it; its mouth rolled down and its foot, from its middle; how wide it is in the body and at
  * its roll; the rice in it: its rim's and its top's height full; the measure's middle, stood in that */
 export const SACK = { stands: 0.21, under: 0.05, top: 0.148, sag: 0.02, mouth: 0.1595, foot: -0.207, body: 0.146, cuff: 0.166, heap: 0.126, crown: 0.179, masu: [0.052, 0.182, 0.036] } as const
-/** how big one is beside a 5 kg one: how wide, how long, and how thick it lies. The big one's twice the rice, half of it in its thickness: one a quarter longer and wider there's no room for on
- * the mat */
+/** how big one is beside the model's: how wide, how long, and how thick it lies. The big one's twice the rice, half of it in its thickness: one a quarter longer and wider there's no room for
+ * on the mat */
 export type SackSize = { w: number; l: number; t: number }
-const SIZES: Record<number, SackSize> = { 2: { w: 0.78, l: 0.78, t: 0.8 }, 5: { w: 1, l: 1, t: 1 }, 10: { w: 1.07, l: 1.1, t: 1.25 } }
+const SIZES: Record<number, SackSize> = { 2: { w: 0.76, l: 0.76, t: 0.78 }, 5: { w: 0.96, l: 0.96, t: 0.97 }, 10: { w: 1.03, l: 1.08, t: 1.22 } }
 export const sackSize = (kind: RiceId): SackSize => SIZES[RICE_KINDS[kind].kg]
 /** the rice's as low as it goes in one stood open: how far down from full */
 const DOWN = 0.27
@@ -106,14 +106,16 @@ export function sackPoints(model: SackModel, kind: RiceId) {
     W.Rolled = rolled * (1 - s.empty); W.Empty = rolled * s.empty
     const packed = s.folded >= 0.42, half = 1 - 0.5 * ease(s.folded / 0.42)
     // (pressed down on what it's on and out to its sides, or drawn up; folded in half, foot to mouth)
-    const a = 1 - 0.15 * s.squash * s.stood, b = 1 + 0.07 * s.squash * s.stood, c = 1 - 0.24 * s.squash * lie, d = 1 + 0.05 * s.squash * lie
+    const a = 1 - 0.15 * s.squash * s.stood, b = 1 + 0.07 * s.squash * s.stood, c = 1 - 0.24 * s.squash * lie * (1 - 0.7 * s.over), d = 1 + 0.05 * s.squash * lie
     const deep = thick * lie + wide * s.stood, foot = SACK.stands * long * s.stood, under = SACK.under * thick * lie
     const pressed = (i: number) => {
       if (a === 1 && c === 1 && half === 1 && wide === 1) return
       for (let j = starts[i] * 3, e = j + parts[i].p.length; j < e; j += 3) {
         p[j] *= wide * b * d
         p[j + 1] = ((p[j + 1] * long + foot) * a - foot) * d * half
-        p[j + 2] = (p[j + 2] * deep * b + under) * c - under
+        // (what hangs down round the one it's on isn't pressed into that)
+        const z = p[j + 2] * deep * b
+        p[j + 2] = z > -under ? (z + under) * c - under : z
       }
     }
     if (packed) { gone(0, 0, 0, 0); gone(1, 0, 0, 0) } else { mixed(0); mixed(1); pressed(0); pressed(1) }

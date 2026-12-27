@@ -37,24 +37,35 @@ export const binHints = (id: RiceId, left: string | null, sewn: number, lang: La
 export const BIN_NAME = { zh: '白米桶', ja: '米びつ', en: 'Rice bin' } as const
 export const BIN_HINT = { zh: '點一下看米的貨架', ja: 'クリックで米の棚を見る', en: 'Click for the rice shelf' } as const
 
-/** on an opened sack's card, and the stock's shelf of them */
-export const riceUi = (lang: Lang) => ({
+/** on an opened sack's card */
+export const sackCardUi = (lang: Lang) => ({
   left: of(lang, '剩', '残り', 'Left'),
   of: (kg: number) => of(lang, `一袋 ${kg} kg`, `1袋 ${kg} kg`, `${kg} kg bag`),
-  bite: of(lang, '口感', '食感', 'Bite'),
-  bowl: (g: number) => of(lang, `一碗 ${g} g`, `1杯 ${g} g`, `A bowl (${g} g)`),
+  bowl: (g: number) => of(lang, `一碗 ${g} g`, `1杯 ${g} g`, `A bowl, ${g} g`),
   best: of(lang, '最合', '合う', 'Best for'),
   next: of(lang, '接著用這袋', '次はこの袋を使う', 'Use this one next'),
   isNext: of(lang, '接著就用這袋', '次に使う袋', 'Next to be used'),
-  /** when it'll go in: with the bin down to that */
-  when: (bin: string, at: string) => of(lang, `米桶剩 ${bin}，用到 ${at} 就倒這袋`, `米びつ残り ${bin}、${at} になったら移す`, `Bin: ${bin}. This goes in at ${at}`),
-  shelf: of(lang, '米的貨架', '米の棚', 'The rice shelf'),
-  per100: of(lang, '每 100 g', '100 g', '100 g'),
-  /** what there is by the bin, and all of it with what's in the bin */
-  all: (kg: string) => of(lang, `店裡 ${kg}`, `店に ${kg}`, `${kg} in`),
-  bags: (sewn: number, open: number) => of(lang, `沒開 ${sewn} 袋・開著 ${open} 袋`, `未開封 ${sewn}・開封 ${open}`, `${sewn} sealed, ${open} open`),
-  buy: of(lang, '買一袋', '1袋買う', 'Buy one'),
-  usual: of(lang, '平常補這一種', '普段はこれを補充', 'Restock with this'),
-  isUsual: of(lang, '平常補的', '普段の米', 'The usual'),
-  full: of(lang, '放不下了', '置ききれない', 'No room'),
+  /** when it'll go in: with the bin down to that; and the other one, after it */
+  when: (bin: string, at: string) => of(lang, `米桶剩 ${bin}，用到 ${at} 就倒進去`, `米びつ残り ${bin}。${at} になったら移す`, `${bin} in the bin. Goes in at ${at}`),
+  soon: of(lang, '米桶快空了，馬上倒進去', '米びつが少ない。まもなく移す', 'The bin is low. Going in shortly'),
+  after: (id: RiceId) => of(lang, `先用另一袋${RICE_KINDS[id].zh}`, `先に${RICE_KINDS[id].ja}を使う`, `${RICE_KINDS[id].en} goes in first`),
+})
+/** on the stock's shelf of them */
+export const shelfUi = (lang: Lang) => ({
+  title: of(lang, '米的貨架', '米の棚', 'Rice'),
+  /** all there is of it in the shop */
+  all: (kg: string) => of(lang, `店裡 ${kg}`, `店内 ${kg}`, `${kg} in the shop`),
+  bin: of(lang, '米桶', '米びつ', 'Rice bin'),
+  open: of(lang, '開著', '開封', 'Open'), sewn: of(lang, '沒開', '未開封', 'Sealed'), out: of(lang, '鍋裡', '釜', 'Cooked'),
+  /** how many bags of one there are */
+  have: (sewn: number, open: number) => (!sewn && !open ? of(lang, '店裡沒有', 'なし', 'None in')
+    : [sewn && of(lang, `沒開 ${sewn}`, `未開封 ${sewn}`, `${sewn} sealed`), open && of(lang, `開著 ${open}`, `開封 ${open}`, `${open} open`)].filter(Boolean).join(lang === 'en' ? ', ' : '・')),
+  best: (id: RiceId) => `${of(lang, '最合', '合う', 'Best for')} ${riceBestFor(id, lang)}`,
+  buy: of(lang, '買一袋', '1袋買う', 'Buy'),
+  buyTip: (id: RiceId, cost: string) => of(lang, `買一袋${RICE_KINDS[id].zh} ${RICE_KINDS[id].kg} kg，${cost}`, `${RICE_KINDS[id].ja} ${RICE_KINDS[id].kg} kg を1袋、${cost}`, `Order a ${RICE_KINDS[id].kg} kg bag of ${RICE_KINDS[id].en}, ${cost}`),
+  usual: of(lang, '平常補這種', '普段はこれ', 'Usual order'),
+  usualTip: of(lang, '自動補貨跟米見底時，買的是這一種', '自動補充や米が少ないときはこれを買う', 'What the auto restock buys when the rice runs low'),
+  full: of(lang, '放不下了', '置ききれない', 'No room for more'),
+  /** (researching) a rice ball taken out to try */
+  taste: of(lang, '拿一顆飯糰試', 'おにぎりを試す', 'Try a rice ball'),
 })

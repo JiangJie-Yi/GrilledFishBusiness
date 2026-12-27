@@ -16,7 +16,10 @@ the thread and the wood. The model has the first one's; the game moves it over t
 
 Run:
     node scripts/rice-art.mjs
-    blender -b --factory-startup --python blender/ricesacks.py -- <project path> [preview.png]
+    blender -b --factory-startup --python blender/ricesacks.py -- <project path> [preview.png | icons]
+
+`icons`: the interface's pictures of them (public/food/rice-sacks.webp, ui/art/RiceSackArt.tsx): eight by two of 168 by 224, in data/rice's order: sewn up, and stood open; the eighth the
+bin they go in. The model isn't written.
 """
 import math
 import os
@@ -32,6 +35,7 @@ from ricekit import *  # noqa: E402,F403
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PROJECT = argv[0] if argv else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PREVIEW = argv[1] if len(argv) > 1 else None
+ICONS = PREVIEW == "icons"
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 seed(2021)
@@ -482,8 +486,9 @@ if PREVIEW:
     sc.world = world
     sc.view_settings.view_transform = "Standard"
     sc.render.engine = "BLENDER_EEVEE"
-    bpy.ops.mesh.primitive_plane_add(size=14, location=(0, 0, 0))
-    active().data.materials.append(pbr("Floor", (0.8, 0.8, 0.8), rough=0.9))
+    if not ICONS:
+        bpy.ops.mesh.primitive_plane_add(size=14, location=(0, 0, 0))
+        active().data.materials.append(pbr("Floor", (0.8, 0.8, 0.8), rough=0.9))
     ink = bpy.data.materials.new("Ink")
     ink.use_nodes = True
     ink.node_tree.nodes.clear()
@@ -492,10 +497,21 @@ if PREVIEW:
     ink.node_tree.links.new(em.outputs[0], out.inputs[0])
     ink.use_backface_culling = True
 
-    def one(kind, shape, at, turn, lies, size=1.0, line=True):
-        """a sack of a kind made up so, put down there: as the game mixes it"""
+    def inked(me, M, size):
+        """the line round it"""
+        h_ = bpy.data.objects.new("h", me.copy())
+        bpy.context.collection.objects.link(h_)
+        h_.data.materials.clear()
+        h_.data.materials.append(ink)
+        h_.data.flip_normals()
+        sm = h_.modifiers.new("s", "DISPLACE")
+        sm.strength, sm.mid_level = -0.004 / size, 0.0
+        h_.matrix_world = M
+
+    def one(kind, shape, at, turn, lies, size=1.0, line=True, long=None, spot=None):
+        """a sack of a kind made up so, put down there (`spot`: in the world as it is): as the game mixes it"""
         k = KINDS.index(kind)
-        M = Matrix.Translation(P(at[0], at[1] + (0 if lies else STAND * size), at[2])) @ Matrix.Rotation(math.radians(turn), 4, "Z") @ Matrix.Scale(size, 4)
+        M = Matrix.Translation(spot or P(at[0], at[1] + (0 if lies else STAND * size), at[2])) @ Matrix.Rotation(math.radians(turn), 4, "Z") @ Matrix.Diagonal((size, size, long or size, 1))
         if lies:
             M = M @ Matrix.Rotation(math.radians(-90), 4, "X")
         for s, o in SHAPED:
@@ -525,15 +541,7 @@ if PREVIEW:
             bpy.context.collection.objects.link(c)
             c.matrix_world = M
             if line and o is not seam:
-                h_ = bpy.data.objects.new("h", me.copy())
-                bpy.context.collection.objects.link(h_)
-                h_.data.materials.clear()
-                h_.data.materials.append(ink)
-                sm = h_.modifiers.new("s", "DISPLACE")
-                sm.strength, sm.mid_level = 0.004 / size, 0.0
-                h_.data.flip_normals() if hasattr(h_.data, "flip_normals") else None
-                sm.strength = -0.004 / size
-                h_.matrix_world = M
+                inked(me, M, size)
 
     def shot(name, at_, to_, lens, w=900, h=700):
         cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
@@ -547,6 +555,51 @@ if PREVIEW:
         bpy.ops.render.render(write_still=True)
     for o in parts:
         o.hide_render = True
+    if ICONS:
+        # (flat on to them, from a little over them; each well behind the last, so none of them's shadow is on another. As big beside one another as they are in the shop: dining/riceSackShape's SIZES)
+        from mathutils import Vector
+        lt.rotation_euler = (0.62, -0.42, 0.25)
+        lt.data.energy = 2.6
+        look = Matrix.Rotation(math.radians(90 - 24), 4, "X")
+        right, up, back = (look.to_3x3() @ Vector(v) for v in ((1, 0, 0), (0, 1, 0), (0, 0, 1)))
+        CELL = (168, 224)
+        w = 0.452
+        h = w * CELL[1] / CELL[0]
+        for i, kind in enumerate(KINDS):
+            wide, long_ = {"inochi": (0.76, 0.76), "kinukyo": (1.03, 1.08)}.get(kind, (0.96, 0.96))
+            for row, shape in enumerate(("Shut", "Rolled")):
+                # (stood on one line, whatever its height)
+                foot = STAND * long_ * math.cos(math.radians(24)) + 0.146 * wide * math.sin(math.radians(24))
+                one(kind, shape, None, -9 if row else 7, False, wide, long=long_, spot=right * ((i - 3.5) * w - 0.008) + up * ((0.5 - row) * h - h / 2 + 0.02 + foot) - back * (4.0 * (i * 2 + row)))
+        # (and the bin, its lid on)
+        was = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=os.path.join(PROJECT, "public", "models", "riceBin.glb"))
+        size = 0.74
+        foot = 0.235 * size * math.sin(math.radians(24))
+        bin_ = [o for o in bpy.data.objects if o not in was]
+        root_ = next(o for o in bin_ if o.name.startswith("RiceBin") and o.type == "EMPTY")
+        root_.rotation_mode = "XYZ"
+        root_.matrix_world = Matrix.Translation(right * (3.5 * w - 0.03) + up * (0.5 * h - h / 2 + 0.03 + foot) - back * 64) @ Matrix.Rotation(math.radians(6), 4, "Z") @ Matrix.Scale(size, 4)
+        bpy.context.view_layer.update()
+        for o in bin_:
+            if o.type == "MESH":
+                inked(o.data, o.matrix_world.copy(), size)
+        cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
+        bpy.context.collection.objects.link(cam)
+        cam.data.type, cam.data.ortho_scale, cam.data.clip_end = "ORTHO", 8 * w, 200
+        cam.matrix_world = Matrix.Translation(back * 5) @ look
+        sc.camera = cam
+        for o in parts:
+            o.hide_render = True
+        sc.render.film_transparent = True
+        sc.render.resolution_x, sc.render.resolution_y = 8 * CELL[0], 2 * CELL[1]
+        im = sc.render.image_settings
+        im.file_format, im.color_mode, im.quality = "WEBP", "RGBA", 88
+        sc.render.filepath = os.path.join(PROJECT, "public", "food", "rice-sacks.webp")
+        bpy.ops.render.render(write_still=True)
+        print("ICONS_DONE")
+        sys.stdout.flush()
+        os._exit(0)
     # (as in the owner's picture: three lying, two open before them)
     one("hino", "", (0.0, DOWN, -0.12), 92, True)
     one("hino", "Over", (0.02, DOWN + 0.17, -0.12), 86, True)

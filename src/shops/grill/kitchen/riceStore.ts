@@ -3,20 +3,21 @@
 // dining/riceBin and riceSacks, which leave their parts here for whoever's at it to move the frame their hands do (guestbar/ricePour, guestbar/riceBowl). A module of its own that imports
 // little: read by all of them as they load.
 // (Item 2021, the owner's 「米袋要這樣放(圖1)，然後可以通過觸發來打開米袋」) Each sack that's seen is one of its own here (`Bag`): lying sewn up at the back, opened and stood at the front, or in
-// somebody's arms, so it's the very one clicked that opens and the very one poured that goes. The one at the front nearer the bin (place 0) is always the one used next.
+// somebody's arms, so it's the very one clicked that opens and the very one poured that goes. Of two at the front, the one nearer the bin (place 0) is always the one used next: whoever takes
+// it can't get at the other past it. One on its own stands at the far place (1), before the pile, where it's seen from the room, and there's room to get to it.
 import { useSyncExternalStore } from 'react'
 import type * as THREE from 'three'
 import { keep } from '@/game/system/hotKeep'
 import { keepsInSave } from '@/game/system/savePoint'
 import { keptText } from '@/ui/kit/saveStore'
 import { RICE_PLAIN, type RiceId } from '@/data/rice'
-import { RICE_FULL } from '@/game/kitchen/rice'
+import { RICE_FULL, setOn, type Kama } from '@/game/kitchen/rice'
 import {
-  asKept, BIN_MOST, heldNow, inBinPouring, LYING_MOST, nextOpen, nextSewn, onMat, opened, openIn, pouredIn, pourOf, readUsual, RICE_KEY, riceText, sacksCame, sewnIn, tippedOut, useNext, wantsPour, type RiceHeld,
+  asKept, asNext, BIN_MOST, heldNow, inBinPouring, LYING_MOST, nextOpen, nextSewn, oneOpen, onMat, opened, openIn, pouredIn, pourOf, readUsual, RICE_KEY, riceText, sacksCame, sewnIn, tippedOut, wantsPour,
+  type RiceHeld,
 } from '@/game/kitchen/riceBin'
 import { pure, riceIn, RICE_LEAST, RICE_STOCK, sackHolds, tidy, type RiceMix } from '@/game/kitchen/riceKinds'
 import { OPEN_S } from '@/game/kitchen/sackOpen'
-import { setOn, type Kama } from '@/game/kitchen/rice'
 import { businessDay } from '@/game/world/weather'
 import { getClock } from '@/ui/kit/clockStore'
 import { SHOP } from '@/game/world/shopState'
@@ -36,8 +37,10 @@ export type SackParts = { all: THREE.Object3D; wide: number; long: number
   shape: (s: Readonly<SackShape>, cup?: THREE.Matrix4 | null) => void }
 /** (item 2021) one of the sacks that's seen */
 export type Bag = { id: number; kind: RiceId; at: 'pile' | 'front' | 'arms'
-  /** which place of those there it has: from the bottom of the pile up; at the front, from the bin */
+  /** which place of those there it has: from the bottom of the pile up; at the front, from the bin (less than 0: not given one yet) */
   place: number
+  /** how many lay on it as it was opened */
+  under: number
   /** how much of what it holds is in it (0..1) */
   full: number
   /** being opened: how far on in it (s of the shop's own time; less than 0: it isn't), and by whom ('': the player) */
@@ -84,6 +87,16 @@ if (!RICE_BIN.read && typeof localStorage !== 'undefined') {
 keepsInSave(RICE_KEY, () => (RICE_BIN.held ? riceText(RICE_BIN.held, RICE_BIN.usual) : null))
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __riceBin: RICE_BIN })
 
+/** (item 2021) where all the shop's rice is (portions): sewn up, in the opened ones, in the bin; what's of the stock and in none of them is out of it: washed, cooked, in the case */
+export function riceWhere() {
+  const h = RICE_BIN.held
+  return { sewn: h ? sewnIn(h).reduce((n, id) => n + sackHolds(id), 0) : 0, open: h ? tidy(openIn(h).reduce((n, s) => n + s.left, 0)) : 0, bin: riceInBin() }
+}
+/** (item 2021) how many of a rice there are sewn up, and stood open */
+export function sacksKept(kind: RiceId) {
+  const h = RICE_BIN.held
+  return { sewn: h ? sewnIn(h).filter((id) => id === kind).length : 0, open: h ? openIn(h).filter((s) => s.kind === kind).length : 0 }
+}
 /** out of the bin already, of the stock: in the washing bowl, in the cooker, in the rice balls' case (each of them by its weight) */
 export const riceOut = () => tidy(RICE_BIN.out + (RICE.kama.state === 'cooking' ? RICE.batch : RICE.kama.state === 'done' ? RICE.rice : 0) + ONIGIRI_TRAY.n * riceIn(RICE_STOCK))
 /** what's in the bin (portions) */
@@ -115,7 +128,7 @@ export function sacksIn(kinds: readonly RiceId[], stock: number) {
 export function setUsual(kind: RiceId) { RICE_BIN.usual = kind; tell() }
 
 // ---- the sacks that are seen
-const bagOf = (kind: RiceId, at: Bag['at'], place: number, comes: boolean): Bag => ({ id: RICE_BIN.next++, kind, at, place, full: 1, t: -1, by: '', comes, parts: null })
+const bagOf = (kind: RiceId, at: Bag['at'], place: number, comes: boolean): Bag => ({ id: RICE_BIN.next++, kind, at, place, under: 0, full: 1, t: -1, by: '', comes, parts: null })
 /** those there already kept for as many of `kinds` as they are, in turn; new ones for the rest */
 function matched(had: readonly Bag[], kinds: readonly RiceId[], make: (kind: RiceId) => Bag): Bag[] {
   let k = 0
@@ -126,19 +139,22 @@ function matched(had: readonly Bag[], kinds: readonly RiceId[], make: (kind: Ric
     return had[i]
   })
 }
-/** the sacks seen made to agree with those kept (each frame; nothing's done while they do) */
-function seesTo(h: RiceHeld) {
+/** the sacks seen made to agree with those kept (each frame; nothing's done while they do): whether there was anything to do */
+function seesTo(h: RiceHeld): boolean {
   const B = RICE_BIN, lying = sewnIn(h).slice(0, sacksBy()), open = openIn(h), first = B.next === 1
-  if (B.pile.length !== lying.length || B.pile.some((b, i) => b.kind !== lying[i])) B.pile = matched(B.pile, lying, (kind) => bagOf(kind, 'pile', 0, !first))
+  let news = false
+  if (B.pile.length !== lying.length || B.pile.some((b, i) => b.kind !== lying[i])) { news = true; B.pile = matched(B.pile, lying, (kind) => bagOf(kind, 'pile', 0, !first)) }
   B.pile.forEach((b, i) => { b.at = 'pile'; b.place = i; b.full = 1 })
-  if (B.front.length !== open.length || B.front.some((b, i) => b.kind !== open[i].kind)) B.front = matched(B.front, open.map((s) => s.kind), (kind) => bagOf(kind, 'front', -1, false))
+  if (B.front.length !== open.length || B.front.some((b, i) => b.kind !== open[i].kind)) { news = true; B.front = matched(B.front, open.map((s) => s.kind), (kind) => bagOf(kind, 'front', -1, false)) }
   B.front.forEach((b, i) => {
     if (b !== B.arms) b.at = 'front'
     if (!(B.pouring && b === B.arms)) b.full = open[i].left / sackHolds(b.kind)
   })
-  // (their places: the next one's nearest the bin, the other's beside it)
+  // (their places: of two the next one's nearest the bin, the other past it; one on its own stays where it is)
   const i = nextOpen(h)
-  B.front.forEach((b, k) => { b.place = k === i ? 0 : 1 })
+  if (B.front.length > 1) B.front.forEach((b, k) => { b.place = k === i ? 0 : 1 })
+  else if (B.front.length && B.front[0].place < 0) B.front[0].place = 1
+  return news
 }
 /** the sack that's to be used next: at the front, or, none opened, the one that'll be (null: there's none) */
 export function nextBag(): Bag | null {
@@ -168,16 +184,18 @@ export const bagHas = (b: Bag) => tidy(b.full * sackHolds(b.kind))
 
 /**
  * (item 2021, 「通過觸發來打開米袋」) One of those lying there opened, `by` whom ('': the player's click): its seam pulled off, stood at the front, its neck rolled down (dining/riceSacks plays
- * it, game/kitchen/sackOpen's). False: there are two at the front already, or it isn't lying there
+ * it, game/kitchen/sackOpen's). The player's is the one used next, before what was open already: they opened it to have it. False: there are two at the front already, or it isn't lying there
  */
 export function opensSack(b: Bag, by = ''): boolean {
-  const B = RICE_BIN, k = B.pile.indexOf(b), next = B.held && k >= 0 ? opened(B.held, k) : null
-  if (!next) return false
+  const B = RICE_BIN, k = B.pile.indexOf(b), after = B.held && k >= 0 ? opened(B.held, k) : null
+  if (!after) return false
+  const next = by === '' && openIn(after).length > 1 ? asNext(after, openIn(after).length - 1) : after
+  b.under = B.pile.length - 1 - k
   B.held = next
   B.pile = B.pile.filter((x) => x !== b)
   B.front = [...B.front, b]
   B.opens++
-  b.at = 'front'; b.t = 0; b.by = by; b.comes = false
+  b.at = 'front'; b.place = -1; b.t = 0; b.by = by; b.comes = false
   // (one gone from the mat: what's counted there with it)
   if (B.mat > 0) B.mat--
   SEEN.sacks = next.sacks
@@ -186,10 +204,10 @@ export function opensSack(b: Bag, by = ''): boolean {
   return true
 }
 /** the player's word: this one next (it changes places with the one that was) */
-export function useSack(b: Bag) {
+export function sackNext(b: Bag) {
   const B = RICE_BIN, i = B.front.indexOf(b)
   if (!B.held || i < 0 || B.arms) return false
-  B.held = useNext(B.held, i)
+  B.held = asNext(B.held, i)
   seesTo(B.held)
   tell()
   return true
@@ -278,6 +296,7 @@ export function sackDown() {
   const b = RICE_BIN.arms
   RICE_BIN.arms = null
   if (b && RICE_BIN.front.includes(b)) b.at = 'front'
+  if (b) tell()
 }
 /** they were taken off it part way: a sack that's been begun on is in, one that hadn't been back where it stood; what was in their arms down out of them */
 export function binDropped() {
@@ -297,11 +316,11 @@ export function riceTick(dt: number) {
   const out = riceOut(), was = RICE_BIN.held
   // (not while one's being poured: it's still counted a sack till it's all in; what's come or gone meanwhile's seen after)
   if (RICE_BIN.pouring) SEEN.stock = NaN
-  else if (!was || stock !== SEEN.stock || out !== SEEN.out) { SEEN.stock = stock; SEEN.out = out; RICE_BIN.held = heldNow(was, stock, out) }
+  else if (!was || stock !== SEEN.stock || out !== SEEN.out) { SEEN.stock = stock; SEEN.out = out; const h = heldNow(was, stock, out); RICE_BIN.held = was ? h : oneOpen(h) }
   const sewn = sacksSewn()
   RICE_BIN.mat = onMat(RICE_BIN.mat, SEEN.sacks, sewn, !SHOP.open, LYING_MOST)
   SEEN.sacks = sewn
-  seesTo(RICE_BIN.held!)
+  if (seesTo(RICE_BIN.held!)) tell()
   const want = Math.min(BIN_MOST, riceInBin())
   RICE_BIN.level = RICE_BIN.level < 0 ? want : RICE_BIN.level + (want - RICE_BIN.level) * (1 - Math.exp(-dt * (RICE_BIN.pouring ? 12 : 3.5)))
 }

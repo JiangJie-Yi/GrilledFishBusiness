@@ -9,7 +9,7 @@ import { boxesLeft, carryIn, coming, place, withComing, type Orders } from '@/ga
 import { ONIGIRI_TRAY, RICE, SUPPLIES } from '@/shops/grill/bar'
 import { ballInCase, ballsFromCase, dishUp, riceDoes, riceWord } from '@/shops/grill/kitchen/riceServed'
 import {
-  binMix, nextBag, opensSack, potIn, potOn, measured, pourRuns, RICE_BIN, riceInBin, riceNow, riceTick, sackDown, sackIn, sacksIn, sackToOpen, setUsual, useSack,
+  binMix, nextBag, opensSack, potIn, potOn, measured, pourRuns, RICE_BIN, riceInBin, riceNow, riceTick, sackDown, sackIn, sacksIn, sackToOpen, setUsual, sackNext,
 } from '@/shops/grill/kitchen/riceStore'
 
 const at = (day: number, h: number, m = 0) => day * 1440 + h * 60 + m
@@ -65,11 +65,8 @@ feature('草蓆上的每一袋（第 2021 項）', () => {
     and('同一袋不能再開一次', (w) => { expect(opensSack(w.koshi)).toBe(false) })
     when('再點水鏡', () => { expect(opensSack(RICE_BIN.pile[1])).toBe(true); riceTick(0.016) })
     then('前面兩袋了，第三袋不開', () => { expect(opensSack(RICE_BIN.pile[0])).toBe(false); expect(RICE_BIN.pile).toHaveLength(1); expect(RICE_BIN.front).toHaveLength(2) })
-    and('先開的那袋先用，站在靠米桶的位置；指定水鏡，兩袋就換位置', (w) => {
-      expect(nextBag()).toBe(w.koshi); expect(w.koshi.place).toBe(0)
-      expect(useSack(RICE_BIN.front[1])).toBe(true)
-      expect(nextBag()!.kind).toBe('mizukagami'); expect(RICE_BIN.front.map((b) => b.place)).toEqual([1, 0])
-    })
+    and('剛打開的水鏡先用，站在靠米桶、拿得到的位置；越光留在外面', () => { expect(nextBag()!.kind).toBe('mizukagami'); expect(RICE_BIN.front.map((b) => b.place)).toEqual([1, 0]) })
+    and('指定越光，兩袋就換位置', (w) => { expect(sackNext(w.koshi)).toBe(true); expect(nextBag()).toBe(w.koshi); expect(RICE_BIN.front.map((b) => b.place)).toEqual([0, 1]) })
   })
   scenario('倒進米桶：從前面那袋倒，倒完那袋才不見，剩下的站回去', ({ given, when, then, and }) => {
     given('桶裡剩 20 份，前面開著一袋 10 公斤的絹光', () => { begin(['kinukyo', 'hino'], 20); opensSack(RICE_BIN.pile[0]); riceTick(0.016) })

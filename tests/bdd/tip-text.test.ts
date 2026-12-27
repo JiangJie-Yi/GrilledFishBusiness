@@ -1,8 +1,8 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
 import { tipIn } from '@/data/tipText'
-import { RICE_IDS } from '@/data/rice'
-import { binHints, riceBestFor, riceUi, SACK_HINTS, sackTitle } from '@/data/riceText'
+import { RICE_IDS, RICE_SHELVES } from '@/data/rice'
+import { binHints, riceBestFor, SACK_HINTS, sackCardUi, sackTitle, shelfUi } from '@/data/riceText'
 import { KEY_HELP, keyHelp } from '@/data/registerKeys'
 import { manualKeys, REGISTER_MANUAL } from '@/data/registerManual'
 
@@ -47,8 +47,12 @@ feature('滑鼠指著東西時的標籤（日文、英文）', () => {
       expect(binHints('koshi', '3.1 kg', 2, 'zh')).toEqual(['越光 剩 3.1 kg', '旁邊 2 袋沒開'])
       expect(binHints('hino', null, 0, 'zh')).toEqual(['桶裡沒有米了', '沒有沒開的米袋'])
       for (const id of RICE_IDS) {
-        const words = (l: 'zh' | 'ja' | 'en') => [sackTitle(id, l), sackTitle(id, l, '3.2 kg'), ...binHints(id, '3.2 kg', 1, l), ...binHints(id, null, 0, l), riceBestFor(id, l), ...Object.values(riceUi(l)).map((v) => (typeof v === 'function' ? (v as (...a: never[]) => string)(...(['1', '2'] as never[])) : v)),
-          ...Object.values(SACK_HINTS).map((h) => h[l])]
+        const words = (l: 'zh' | 'ja' | 'en') => {
+          const card = sackCardUi(l), shelf = shelfUi(l)
+          return [sackTitle(id, l), sackTitle(id, l, '3.2 kg'), ...binHints(id, '3.2 kg', 1, l), ...binHints(id, null, 0, l), riceBestFor(id, l), ...Object.values(SACK_HINTS).map((h) => h[l]),
+            card.of(5), card.bowl(80), card.when('3.2 kg', '1.7 kg'), card.after(id), shelf.all('14.2 kg'), shelf.have(0, 0), shelf.have(2, 1), shelf.best(id), shelf.buyTip(id, '¥2,980'),
+            ...[...Object.values(card), ...Object.values(shelf)].filter((v) => typeof v === 'string'), ...RICE_SHELVES.map((s) => s.says[l])]
+        }
         for (const s of words('en')) expect(s, s).not.toMatch(/[\u3040-\u30ff\u3400-\u9fff]/)
         for (const s of words('zh')) expect(s, s).not.toMatch(/[\u3041-\u309f\u30a1-\u30fa]/)
         for (const s of words('ja')) expect(s, s).not.toMatch(/[裡邊倒這]/)

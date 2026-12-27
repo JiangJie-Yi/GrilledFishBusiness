@@ -1,12 +1,13 @@
 // The rice bin's sounds (item 1952), made on the spot with WebAudio as the room's others are (pulpSound.ts): its cedar lid lifted off and stood against it (a hollow knock), the thread
 // pulled out of a sack's mouth (a run of quick clicks through paper), a sack's rice running in (a long dry hiss, hollow at first over the bin's bottom, brighter as it fills), the empty
 // shaken and folded (kraft paper), the lid down on its rim (the knock lower, a puff of air under it), the measure pushed into the rice and tipped out into a bowl (a short crunch, a
-// short patter). Each as loud as the bin's near the view, off to its side.
+// short patter). Each as loud as the bin's near the view, off to its side. (Item 2021) A sack heaved up (its rice shifting in it), set down on its foot or on another (a dull thud, the rice
+// settling after it), its mouth turned down outside (paper, or jute: lower and rougher).
 import * as THREE from 'three'
 import { gate, heard, sharedAudio } from '@/scene/interact/sfx'
 import { noiseBuffer } from './noiseBank'
 
-export type RiceSound = 'lift' | 'stand' | 'shut' | 'rip' | 'pour' | 'paper' | 'fold' | 'dip' | 'tip'
+export type RiceSound = 'lift' | 'stand' | 'shut' | 'rip' | 'pour' | 'paper' | 'fold' | 'dip' | 'tip' | 'heave' | 'set' | 'roll'
 let ac: AudioContext | null = null
 function ctx() {
   if (ac) return ac.state === 'running' ? ac : null
@@ -18,12 +19,13 @@ const AT = new THREE.Vector3()
 /** how long a sack takes to run out (s: game/staff/ricePour's, at a walker's ordinary pace) */
 const RUNS = 2.75
 
-export function riceSound(at: THREE.Vector3, kind: RiceSound) {
+/** `jute`: of a sack woven of it, not of paper; `loud`: so much of how loud it is as a rule */
+export function riceSound(at: THREE.Vector3, kind: RiceSound, jute = false, loud = 1) {
   const a = ctx()
   const { near, pan } = heard(AT.copy(at))
   if (!a || near < 0.02 || !gate(`rice-${kind}`, 120)) return
   const t = a.currentTime, out = a.createGain(), side = a.createStereoPanner()
-  out.gain.value = near
+  out.gain.value = near * loud
   side.pan.value = pan
   out.connect(side).connect(a.destination)
   /** a burst of noise through a filter, so loud, so long after */
@@ -52,7 +54,23 @@ export function riceSound(at: THREE.Vector3, kind: RiceSound) {
   else if (kind === 'rip') {
     // (stitch after stitch, quicker as it goes)
     for (let i = 0, at = 0; i < 22; i++) { burst('rice-stitch', 0.014, (x) => (1 - x) ** 2, 0.1, 'bandpass', 2600 + i * 60, 1.4, 0.05 + 0.02 * (i / 22), at); at += 0.036 - 0.018 * (i / 22) }
-    burst('rice-tear', 0.5, (x) => 0.4 + 0.6 * Math.sin(Math.PI * x), 0.25, 'highpass', 1500, 0.4, 0.035, 0.04)
+    burst('rice-tear', 0.5, (x) => 0.4 + 0.6 * Math.sin(Math.PI * x), 0.25, 'highpass', jute ? 800 : 1500, 0.4, 0.035, 0.04)
+  } else if (kind === 'heave') {
+    burst('rice-shift', 0.22, (x) => Math.sin(Math.PI * x) * (0.6 + 0.4 * Math.random()), 0.3, 'bandpass', 1500, 0.6, 0.075)
+    burst('rice-cloth', 0.18, (x) => Math.sin(Math.PI * x) ** 2, 0.45, 'bandpass', jute ? 520 : 1100, 0.7, 0.07, 0.03)
+  } else if (kind === 'set') {
+    const o = a.createOscillator(), g = a.createGain()
+    o.type = 'sine'
+    o.frequency.setValueAtTime(128, t); o.frequency.exponentialRampToValueAtTime(62, t + 0.09)
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.2)
+    o.connect(g).connect(out)
+    o.start(t); o.stop(t + 0.22)
+    burst('rice-thud', 0.09, (x) => (1 - x) ** 2, 0.8, 'lowpass', 520, 0.5, 0.2)
+    burst('rice-settle', 0.3, (x) => (1 - x) ** 1.6 * (0.5 + 0.5 * Math.random()), 0.12, 'highpass', 2600, 0.4, 0.05, 0.03)
+  } else if (kind === 'roll') {
+    const f = jute ? 700 : 2100
+    burst('rice-turn', 0.2, (x) => Math.sin(Math.PI * Math.min(1, x * 1.4)) * (0.55 + 0.45 * Math.random()), jute ? 0.4 : 0.16, 'bandpass', f, 0.7, 0.1)
+    burst('rice-turn', 0.16, (x) => (1 - x) * (0.5 + 0.5 * Math.random()), jute ? 0.4 : 0.16, 'bandpass', f * 1.25, 0.7, 0.07, 0.19)
   } else if (kind === 'pour') {
     // (hollow over the bottom, the note of it going up as the bin fills under it)
     const low = burst('rice-body', RUNS, (x) => Math.min(1, x * 14) * Math.min(1, (1 - x) * 7) * (0.86 + 0.14 * Math.random()), 0.55, 'bandpass', 620, 0.9, 0.3, 0.12)

@@ -4,10 +4,13 @@ import * as THREE from 'three'
 import { useGLTF } from '@react-three/drei'
 import { inkModel } from '@/scene/render/inkHull'
 import { reflectStudio } from '@/scene/render/studio'
-import { BIN_MOST, goOf } from '@/game/kitchen/riceBin'
+import { pageLang } from '@/scene/people/phoneDraw'
+import { BIN_HINT, BIN_NAME, binHints } from '@/data/riceText'
+import { BIN_MOST } from '@/game/kitchen/riceBin'
+import { mainRice, RICE_LEAST, RICE_STOCK, riceSaid } from '@/game/kitchen/riceKinds'
 import { askPantry, SUPPLIES, tipOver } from '@/shops/grill/bar'
 import { getEdit } from '@/shops/grill/edit'
-import { RICE_BIN, riceInBin, riceTick, sacksBy, type BinParts } from '@/shops/grill/kitchen/riceStore'
+import { binMix, RICE_BIN, riceInBin, riceTick, sacksSewn, type BinParts } from '@/shops/grill/kitchen/riceStore'
 
 /**
  * The rice bin (item 1952, the owner's 「把原本的保溫桶改成白米桶，旁邊除了有米袋也有米桶，米袋都倒進去保存，烹飪時會挖米桶的米」; blender/ricebin.py): cedar staves in two hoops, a lid
@@ -63,10 +66,10 @@ function measureful() {
   g.setIndex(index)
   return g
 }
-const says = () => {
-  if (SUPPLIES.has('Onigiri') < 0) return '煮飯從這裡量米'
-  const n = riceInBin(), k = sacksBy()
-  return `${n < 0.5 ? '桶裡沒有米了' : `桶裡還有 ${goOf(n)} 合`}・${k ? `旁邊 ${k} 袋沒開` : '旁邊沒有米袋了'}｜煮飯從這裡量米，快沒了就再開一袋倒進來｜點一下開常溫區補貨`
+/** pointed at: which rice there is most of in it, and how much there's left; how many sacks there are that aren't opened */
+const tells = () => {
+  const lang = pageLang(), n = riceInBin()
+  return tipOver(BIN_NAME[lang], SUPPLIES.has(RICE_STOCK) < 0 ? '' : `${binHints(mainRice(binMix()), n < RICE_LEAST ? null : riceSaid(n), sacksSewn(), lang).join('・')}｜${BIN_HINT[lang]}`)
 }
 
 export function RiceBin() {
@@ -133,9 +136,8 @@ export function RiceBin() {
     if (glass.visible !== any) glass.visible = any
   })
   return (
-    <group onPointerOver={(e) => { if (getEdit().on) return; tipOver('【常溫食材】白米桶', says()).onPointerOver(e) }}
-      onPointerOut={(e) => { if (getEdit().on) return; tipOver('【常溫食材】白米桶', '').onPointerOut(e) }}
-      onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; askPantry('ambient', 'sack', undefined, 'Onigiri') }}>
+    <group onPointerOver={(e) => { if (getEdit().on) return; tells().onPointerOver(e) }} onPointerOut={(e) => { if (getEdit().on) return; tells().onPointerOut(e) }}
+      onClick={(e) => { e.stopPropagation(); if (getEdit().on) return; askPantry('ambient', 'sack', undefined, RICE_STOCK) }}>
       <primitive object={made.root} />
       {/* (where whoever's at it goes to and turns to: GuestBar3D's marks) */}
       <group name="rice-bin" />

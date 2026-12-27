@@ -99,7 +99,7 @@ export function nextSewn(h: RiceHeld, by: number, usual: RiceId = RICE_PLAIN): n
 /** which of the opened ones the bin's filled out of next (-1: none's open): the one the player's said, else the one that's been open longest */
 export const nextOpen = (h: RiceHeld) => (openIn(h).length ? Math.min(h.chosen ?? 0, openIn(h).length - 1) : -1)
 /** (item 2021) the player's word: this one next */
-export const useNext = (h: RiceHeld, i: number): RiceHeld => heldOf(h.stock, sewnIn(h), openIn(h), h.mix, i)
+export const asNext = (h: RiceHeld, i: number): RiceHeld => heldOf(h.stock, sewnIn(h), openIn(h), h.mix, i)
 
 /** how many of the `sacks` stand on the mat by the bin, `was` of the `before` till now (`was` less than 0: not known). One's brought out of the cupboard as more come, with the shop shut
  * (`quiet`), or with none left there to pour: none stood there all at once where he's just taken one from, his back to it */
@@ -159,8 +159,11 @@ export function readRice(text: string | null): RiceHeld | null {
 export function readUsual(text: string | null): RiceId {
   try { const id = (JSON.parse(text ?? 'null') as { usual?: unknown } | null)?.usual; return isRice(id) ? id : RICE_PLAIN } catch { return RICE_PLAIN }
 }
-/** (item 2021) a game from before sacks were opened and stood at the front, two of them or more by its bin: one of them's stood there open, as they are from now on; not a grain more or less */
+/** (item 2021) with two of them or more by the bin and none open: one's stood at the front open, as one is in any shop that's running (a new shop's first day; a game from before they were
+ * opened); not a grain more or less */
+export const oneOpen = (h: RiceHeld): RiceHeld => (h.sacks >= 2 && !openIn(h).length ? opened(h, 0) ?? h : h)
+/** (item 2021) as it was kept: one from before sacks were opened and stood at the front has one of them stood so */
 export function asKept(text: string | null): RiceHeld | null {
   const h = readRice(text)
-  try { return h && h.sacks >= 2 && !((JSON.parse(text ?? 'null') as { v?: unknown } | null)?.v) ? opened(h, 0) ?? h : h } catch { return h }
+  try { return h && !((JSON.parse(text ?? 'null') as { v?: unknown } | null)?.v) ? oneOpen(h) : h } catch { return h }
 }

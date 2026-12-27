@@ -695,6 +695,8 @@ const RELAIDS: [string, string[]][] = [
   [BINS_OUT, ['dumpster', 'recyclecart', 'fooddrum', 'crates', 'supplies', 'poster-nagisa', 'poster-kamome', 'poster-aozora']],
   // (item 1952, the owner's 「旁邊除了有米袋也有米桶」: the sacks laid out afresh round the rice bin: what was kept for the old ones dropped once)
   ['jgs-edit-relaid-1952', ['ricesacks', 'ricebin']],
+  // (item 2021, the owner's 「米袋要這樣放(圖1)」: the sacks laid out as in his picture, the bin a little nearer the kitchen for them: what was kept for either dropped once)
+  ['jgs-edit-relaid-2021', ['ricesacks', 'ricebin']],
   // (item 1965, the owner's 「座位看有沒有辦法騰出10個位置，座位要平均」: ten places where there were eight, each and the lamps between them somewhere else along the bar, the
   // side counter's numbered from 5 (from 4): what was kept for the pieces at the old places dropped once)
   ['jgs-edit-relaid-1965', ['stool', 'chopsticks', 'chopstickpair', 'soydish'].flatMap((k) => Array.from({ length: 10 }, (_, n) => `${k}${n}`))

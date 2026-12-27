@@ -1,0 +1,75 @@
+/* ---- (item 2021) the seven rices, each in its own bag (ui/art/RiceSackArt): the stock's shelf of them (shops/grill/stock/RiceShelf), four to a board, each over the ticket on the
+   board's edge, the last place the shop's own bin's; and an opened sack's card (stock/SackCard), up by a click on it in the room ---- */
+.rice-sack-art { display: block; aspect-ratio: 3 / 4; background-repeat: no-repeat; }
+
+.rice-board h4 { margin: 0; padding: 0 14px; color: var(--ink-soft); font-size: 12px; line-height: 20px; }
+.rice-board + .rice-board { margin-top: 8px; }
+.rice-board ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0 10px; list-style: none; }
+.rice-board li,
+.rice-binbay > button { display: grid; align-content: start; gap: 2px; min-width: 0; color: var(--ink); font-size: 11px; line-height: 14px; }
+.rice-board li > :not(.rice-stand, .rice-ticket) { margin-inline: 5px; }
+/* (they stand on the board; the ticket on its edge, one length of wood from the first to the last) */
+.rice-stand { position: relative; display: grid; place-items: end center; height: 98px; }
+.rice-stand .rice-sack-art { width: 74px; margin-bottom: -4px; filter: drop-shadow(0 2px 2px rgb(40 24 10 / 0.35)); }
+.rice-ticket { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-bottom: 3px; padding: 3px 9px; background: #8a6440; box-shadow: inset 0 1px 0 #b58a5e, inset 0 -2px 0 #6b4a2c; }
+.rice-ticket > * { background: #fffaf0; color: #3b2a20; font-size: 11px; line-height: 15px; font-variant-numeric: tabular-nums; }
+.rice-ticket > b { flex: none; padding-left: 5px; margin-right: -5px; }
+.rice-ticket > .fit-line { flex: 1; min-width: 0; padding-right: 5px; text-align: right; }
+.rice-name { font-size: 15px; font-weight: 700; line-height: 18px; }
+.rice-from { color: var(--ink-soft); }
+.rice-best { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--ink-soft); }
+.rice-best .game-icon { flex: none; }
+.rice-best .fit-line { flex: 1; min-width: 0; }
+.rice-have { font-weight: 700; color: var(--fresh-ink); font-variant-numeric: tabular-nums; }
+.rice-have.is-none { font-weight: 400; color: var(--ink-soft); }
+.rice-have em { margin-left: 4px; font-style: normal; color: var(--good-ink); cursor: help; }
+.rice-board li > .chiller-btn { min-width: 0; padding: 4px 5px; border: 0; font-family: inherit; font-size: 12px; line-height: 16px; }
+.rice-board li > .chiller-btn .fit-line { max-width: 100%; }
+.rice-board label { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 0; color: var(--ink-soft); line-height: 16px; cursor: pointer; }
+.rice-board label input { flex: none; width: 13px; height: 13px; margin: 0; accent-color: #c4442f; cursor: inherit; }
+.rice-board label .fit-line { flex: 1; min-width: 0; }
+.rice-board label:hover,
+.rice-board .is-usual label { color: var(--ink); }
+.rice-board .is-usual label { font-weight: 700; }
+/* (the bin: how much there is in all, a bar of where it is, and each of them) */
+.rice-binbay > button { width: 100%; padding: 0; border: 0; background: none; font: inherit; text-align: inherit; cursor: pointer; }
+.rice-binbay > button > :not(.rice-stand, .rice-ticket) { margin-inline: 5px; }
+.rice-board li.rice-binbay > button { margin-inline: 0; }
+.rice-binbay .chiller-taken { position: absolute; top: 8px; right: 6px; }
+.rice-binbay.is-taken { border-radius: 8px; background: color-mix(in srgb, #c4442f 10%, transparent); }
+.rice-where { display: flex; gap: 1px; height: 7px; margin: 3px 0 2px; border-radius: 3px; background: var(--pill); overflow: hidden; }
+.rice-where i { flex: 1 0 2px; background: #8a6440; }
+.rice-where .is-open { background: #c9a978; }
+.rice-where .is-out { background: #d08a1c; }
+.rice-row { display: flex; align-items: baseline; gap: 4px; line-height: 17px; font-variant-numeric: tabular-nums; }
+.rice-row > .fit-line { flex: 1; min-width: 0; color: var(--ink-soft); }
+.rice-row > b { flex: none; }
+
+.sack-card {
+  width: min(440px, calc(100vw - 32px)); box-sizing: border-box; color: #2a1a10; background: rgb(251 246 234 / 0.98); border: 3px solid #5a3d28; border-radius: 10px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35); font: 14px/1.3 var(--brush); white-space: nowrap; --soft: #6f5745; --scale: rgb(90 61 40 / 0.14);
+}
+.sack-card > header { display: flex; align-items: baseline; gap: 10px; padding: 8px 14px; background: var(--wood-bar); box-shadow: var(--wood-bar-lip); color: #f6e8cc; }
+.sack-card > header b { flex: none; font-size: 18px; }
+.sack-card > header .fit-line { flex: 1; min-width: 0; font-size: 13px; }
+.sack-card > header .panel-x { align-self: center; }
+.sack-bites { display: grid; grid-template-columns: 138px minmax(0, 1fr); align-items: end; gap: 16px; padding: 12px 18px 10px 14px; }
+.sack-bites .rice-sack-art { width: 138px; filter: drop-shadow(0 4px 4px rgb(40 24 10 / 0.35)); }
+.sack-about { margin-bottom: 8px; font-size: 17px; font-weight: 700; }
+.sack-bites ul { display: grid; gap: 7px; margin: 0 0 4px; padding: 0; list-style: none; }
+.sack-bites li { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 13px; line-height: 16px; }
+.sack-bites li > span:last-child { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.sack-bites li i { height: 9px; border-radius: 2px; background: var(--scale); }
+.sack-bites li i.is-on { background: var(--band); }
+.sack-left { display: block; height: 6px; margin: 0 14px; border-radius: 3px; background: var(--scale); overflow: hidden; }
+.sack-left i { display: block; height: 100%; border-radius: inherit; background: var(--band); transition: width 0.4s; }
+.sack-figures { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 14px; padding: 8px 16px 12px 14px; }
+.sack-figures > div { display: grid; align-content: start; min-width: 0; }
+.sack-label { font-size: 12px; line-height: 16px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.sack-value { font-size: 20px; font-weight: 700; line-height: 26px; font-variant-numeric: tabular-nums; }
+.sack-card > footer { display: flex; align-items: center; gap: 12px; padding: 9px 14px 10px; border-top: 1px solid rgb(90 61 40 / 0.2); }
+.sack-card > footer .fit-line { flex: 1; min-width: 0; font-size: 13px; color: var(--soft); }
+.sack-next { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border: 0; border-radius: 999px; background: #c4442f; color: #fff6e6; font: 700 14px/18px var(--brush); cursor: pointer; }
+.sack-next:hover { background: #a8352a; }
+.sack-next:disabled { opacity: 0.45; cursor: default; }
+.sack-next.is-next { background: rgb(47 107 69 / 0.14); color: #24593a; cursor: default; }
