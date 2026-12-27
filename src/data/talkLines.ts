@@ -136,6 +136,12 @@ export const ITADAKI: SaidPool = {
   en: ["Let's eat!", 'Looks great, digging in!', 'Thanks for the food!', 'Here it is, dig in!', 'Smells so good. A photo first.', 'Finally!',
     w('Perfect for a wet night. Dig in!', { wet: true }), w('Midnight snack time!', { late: true })],
 }
+/** (item 1967) too much wasabi, gone up their nose */
+export const WASABI_HOT: SaidPool = {
+  zh: ['嗆、嗆到了！', '哇！鼻子——！', '放太多了…眼淚都出來了', '水！水！'],
+  ja: ['つ、つーん！', 'は、鼻にきたっ！', 'つけすぎた…涙が出る', 'み、水！'],
+  en: ['Oof, my nose!', 'Too much wasabi!', "Whoa… I'm tearing up", 'Water! Water!'],
+}
 /** a toast with the one they came with */
 export const KANPAI: SaidPool = {
   zh: ['乾杯！', '乾啦！', '來，乾杯～！', '敬今天！', '辛苦了，乾杯！', '隨意隨意～',

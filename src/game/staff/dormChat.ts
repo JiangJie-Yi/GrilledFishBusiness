@@ -23,8 +23,6 @@ export const NEW_DAYS = 2
 export const CHAT_GAP: readonly [number, number] = [35, 70]
 export const CHAT_MOST = 4
 export const REPLY_AFTER = 0.8
-/** sat there awake this long (s), both, before the first word */
-export const SETTLED_S = 6
 
 /**
  * What two of them talk of (the `k`th word tonight, `day` the business day): how it stands between them first, a spat or new love above

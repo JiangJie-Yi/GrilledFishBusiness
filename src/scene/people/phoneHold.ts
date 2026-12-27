@@ -11,6 +11,9 @@ import { GLASS, PHONE } from './phoneLook'
  * glass right where the ring spreads.
  */
 export type PhoneWho = 'folk' | 'staff' | 'boss'
+/** (item 1966) the customers with their own phone in their hand just now (not on a call), and the part of their figure it's in (FolkFigure; PHONE_IN_HAND, where in that): put away from there
+ * into the drawer at their place as their food comes (guestbar/qrScan) */
+export const PHONES_HELD = new Map<number, THREE.Object3D>()
 export type { PhoneStance }
 
 const V3 = THREE.Vector3, Q = THREE.Quaternion

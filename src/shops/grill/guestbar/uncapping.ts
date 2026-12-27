@@ -10,6 +10,7 @@ import { gasshoOn } from '@/game/guests/pairTalk'
 import { HANDS_BUSY } from '@/game/guests/pastime'
 import { HANDS_DUE, UNCAP_AFTER, UNCAP_S, UNCAP_SIP, capKind, newUncap, opensAtPlace, uncapAt, uncapHeard } from '@/game/guests/uncap'
 import type { DashHand } from '@/scene/people/FolkFigure'
+import { WORKS } from '@/scene/people/homeworkPose'
 import { DASHING, type DrinkId } from '@/shops/grill/bar'
 import { cupped } from '@/shops/grill/dining/drinkKinds'
 import { bottleSize } from '@/shops/grill/dining/drinkLine'
@@ -56,7 +57,7 @@ export function openTurn(s: Shown, now: number, done: boolean, toast: boolean, b
   if (done || s.leaving || s.wipeAt || !capShut(s)) return false
   HANDS_DUE.add(s.id)
   if (chopsOut(CHOP_HOLDS.get(s.id)) || s.t < 4) DRINK_DUE.add(s.id)
-  if (s.t < UNCAP_AFTER || s.sipAt !== undefined || s.soupSipAt !== undefined || s.toast || (HANDS_BUSY.get(s.id) ?? 0) > 0 || chopsOut(CHOP_HOLDS.get(s.id)) || !handEmpty(s.id) || gasshoOn(s.gassho, now * 1000)) return true
+  if (s.t < UNCAP_AFTER || s.sipAt !== undefined || s.soupSipAt !== undefined || s.toast || (HANDS_BUSY.get(s.id) ?? 0) > (WORKS.has(s.id) ? 1 : 0) || chopsOut(CHOP_HOLDS.get(s.id)) || !handEmpty(s.id) || gasshoOn(s.gassho, now * 1000)) return true
   s.capAt = now
   s.capDone = s.capBack = s.capHeard = false
   DASHING.add(s.id)

@@ -1,5 +1,6 @@
 // (item 1684, the owner's 「關係好後再一樓工作時的互動也會有變化」) Two of the staff at work downstairs coming near each other: a couple (game/
 // staff/romance's dating) nod, smile shyly and, a hand free, give a little wave; good friends nod and smile; at odds, one looks away, cross.
+// (Item 1960: teasing, one grins and the other goes shy; something between them, both of them do.)
 // Short (a nod NOD_S, a look LOOK_S, a wave WAVE_S), at most once in GREET_GAP for a pair; nothing of where they go or what they're at
 // changes (StaffFigure turns the head and body only, a free hand only), so none of it's in anyone's way or through anything.
 import { memo, useRef } from 'react'
@@ -37,7 +38,7 @@ export const CrewGreet = memo(function CrewGreet() {
     const { ties, pairs } = TIES_NOW
     // (nothing between any two of them worth a greeting: nothing to look at)
     let any = false
-    for (const t of Object.values(ties)) if (t.s) { any = true; break }
+    for (const t of Object.values(ties)) if (t.s || t.q || (t.r ?? 0) >= 2) { any = true; break }
     if (!any) for (const v of Object.values(pairs)) if (v >= 80) { any = true; break }
     // (item 1694: or one of them sore from the owner's telling-off just now)
     if (!any && SCOLD_NOW.size) any = true
@@ -106,6 +107,16 @@ export const CrewGreet = memo(function CrewGreet() {
         look(who, at.get(other)!.p, true)
         // (item 1827: in passing, their face alone)
         moodFor(who, 'mad', LOOK_S * 1000, { size: 0 })
+        continue
+      }
+      // (item 1960: something between them: their eyes meet, the one goes red and looks down at their work, then the other; teasing, a grin and a nod, the other one shy)
+      if (how === 'shy' || how === 'tease') {
+        const first = ties[k]?.by === b ? b : a, other = first === a ? b : a
+        look(first, at.get(other)!.p)
+        look(other, at.get(first)!.p)
+        moodFor(first, how === 'shy' ? 'shy' : 'happy', LOOK_S * 1000 + 300, { size: 0 })
+        moodFor(other, 'shy', LOOK_S * 1000 + (how === 'shy' ? 700 : 300), { size: 0 })
+        if (how === 'tease') CREW_NOD.set(first, { at: now, wave: false })
         continue
       }
       // (a couple: a nod, a shy smile, a little wave going by; friends: a nod and a smile. Stood near each other, a look and a smile)

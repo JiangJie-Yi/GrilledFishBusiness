@@ -26,8 +26,9 @@ export const CLOSE_HARD = 30, CLOSE_LAST = 20
 /** (item 1842) and past closing, how long food set before them keeps them sat at it (it does for as long as they like till then: the last dish of a busy night was eaten up well
  * before this): up to pay for what they've had after it, the rest given back, not sat there the night through over a plate they never get to */
 export const FED_LATE = 90
-/** how long past closing an order to take away may be packed at the latest, to be taken at all: as long as those sat in are let stay */
-export const PACK_BY = CLOSE_HARD
+/** how long past closing an order to take away may be packed at the latest, to be taken at all. (Item 1965: it was CLOSE_HARD, as long as those sat in are let stay: the last of them told five
+ * o'clock and handed over at half past, the two still in kept on for it, the bar cleared and swept round them) */
+export const PACK_BY = 20
 /**
  * Whether an order to take away's taken, `left` minutes before closing: each of its dishes `cookMin` minutes on the fire as it burns now, `ahead`
  * skewers waiting for the fire before it, `each` minutes a skewer (eachMin): packed within PACK_BY of closing, or told there and then that orders are over for
@@ -62,9 +63,9 @@ export function dinersFirst<T extends { id: string }>(board: readonly T[], owed:
 /** how many a night are told it's too late for one: after that word's got round, no one more comes in for one */
 export const TURNED_MOST = 2
 
-/** how long past closing one not packed yet is still cooked for (PACK_BY: as long as any was taken for), and how much longer one that's all but done is given; the
+/** how long past closing one not packed yet is still cooked for (as long as those sat in are waited for at their food), and how much longer one that's all but done is given; the
  * longest any's waited for, the shop shut early by hand with one only just taken; and how much longer they stay once it's been settled, for its customer to be off */
-export const OWED_HARD = PACK_BY, NEARLY = 10, OWED_MOST = 60, OWED_LAST = CLOSE_LAST
+export const OWED_HARD = CLOSE_HARD, NEARLY = 10, OWED_MOST = 60, OWED_LAST = CLOSE_LAST
 /**
  * What's done about an order still here `late` minutes after closing, at the game's minute `now`, the fire wanting `left` more minutes for it (Infinity: something of
  * it not on yet): waited for; or, not packed by OWED_HARD nor by when it was to be, and not about to be, sorry said and its money given back; or packed and still

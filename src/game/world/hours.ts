@@ -44,16 +44,20 @@ export const isLate = (minute: number) => {
   const m = ((Math.floor(minute) % 1440) + 1440) % 1440
   return m >= LATE_FROM && m < LATE_TO
 }
-/** the last half hour before closing (the owner's): no one more sat down to eat in, only takeaways and deliveries */
-export const LAST_CALL_MIN = 30
+/** how long before closing nobody more's sat down to eat in, only takeaways and deliveries from then. (Item 1965: an hour, 03:30; it was the last half hour, the owner's of 2026-11-08: from coming in
+ * to going out is two hours of the night, so the last of them were up and off at six, the crew at a quarter more for the night and a quarter for the overtime) */
+export const LAST_CALL_MIN = 60
 /** (item 1858) the same under the auto-run, sooner: those sat down in the last hour before it waited over an hour for their first dish, five of the crew kept two hours and a half past closing for
- * them at a quarter more for the night and a quarter for the overtime: more than what they left */
-export const AUTO_CALL_MIN = 75
+ * them at a quarter more for the night and a quarter for the overtime: more than what they left. (Item 1965: 03:00, it was 03:15: on three nights in nine one or two were sat down between the two
+ * of them, and the crew was half an hour longer over it for the 280 NT$ each leaves) */
+export const AUTO_CALL_MIN = 90
+/** the last half hour before closing, when those come for a takeaway or a delivery come the more often (the owner's; game/guests/takeout) */
+export const LATE_TAKE_MIN = 30
 export const lastCall = (minute: number, lead = LAST_CALL_MIN) => {
   const m = ((Math.floor(minute) % 1440) + 1440) % 1440
   return inHours(m) && ((CLOSE_AT - m + 1440) % 1440) <= lead
 }
-/** whether a customer's let in to sit down and eat at this minute: in the hours, before the last half hour */
+/** whether a customer's let in to sit down and eat at this minute: in the hours, before the last orders */
 export const seatsOpen = (minute: number) => inHours(minute) && !lastCall(minute)
 /** how many minutes after its hour something happened (the shop opened after OPEN_AT, shut after CLOSE_AT; before it, less than 0), the
  * day's clock going round: the nearer way, within twelve hours either side (the owner's, 2026-11-10: the day's sheet says how late) */

@@ -178,7 +178,7 @@ feature('員工沒事做的時候（第 1958、1959 項）', () => {
       }
     })
     and('一個話題裡沒有兩段一樣的開頭', () => { for (const t of IDLE_TOPICS) expect(new Set(IDLE_TALK[t].map((k) => k[0][0])).size).toBe(IDLE_TALK[t].length) })
-    and('講電話的四種場合各至少十二段', () => { for (const l of Object.values(PHONE_CALLS)) expect(l.length).toBeGreaterThanOrEqual(12) })
+    and('講電話的五種場合各至少十二段', () => { for (const l of Object.values(PHONE_CALLS)) expect(l.length).toBeGreaterThanOrEqual(12) })
   })
   scenario('每一段閒暇的長度像人：手機十幾秒到四十幾秒，急性子的短一點', ({ then }) => {
     then('手機最短 16 秒、最長 44 秒；急性子的六成', () => { expect(idleFor('phone', 'cool', 0)).toBe(IDLE_S.phone[0]); expect(idleFor('phone', 'cool', 1)).toBe(IDLE_S.phone[1]); expect(idleFor('phone', 'hasty', 1)).toBeCloseTo(IDLE_S.phone[1] * 0.6) })

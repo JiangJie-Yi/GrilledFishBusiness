@@ -133,9 +133,16 @@ export function tillNights(from: number, come: readonly number[]): ReadonlySet<n
   return new Set(come.map((n, i) => ({ n, day: from + i })).filter((x) => x.n >= TILL_GUESTS).sort((a, b) => b.n - a.n || weekday(b.day) - weekday(a.day))
     .slice(0, TILL_NIGHTS).map((x) => x.day))
 }
-/** how many customers a night is worth a third on the floor for, the middle shift (and so two of them from 18:00 till 02:00, not from 20:30 till 00:30: an ordinary night; not a wet
- * one), and a stock keeper of its own */
-export const MID_AT = 32, STOCK_AT = 16
+/** how many customers a night is worth a third on the floor for, the middle shift (and so two of them from 18:00 till 02:00, not from 20:30 till 00:30), and a stock keeper of its own.
+ * (Item 1965: a full night's, no ordinary one's (it was 32): two nights alike but for that, 36 customers each, 88 dishes without a third and 79 with, 1,500 NT$ more in wages) */
+export const MID_AT = 44, STOCK_AT = 16
+/** (item 1965, the owner's 「每位員工的效益最大化，盡可能不有閒置狀況」 (1902) and a night that pays its way) which nights of the week those are, by the calendar: Monday, Wednesday, Friday and Saturday,
+ * so never two running without one. On an ordinary night the 55 to 85 drinks that go are a couple of hours' work for him, and the bins twice, out of the eight hours he's paid some 2,200 NT$ for; the
+ * two fridges hold three nights' of them, the toilet rolls and the tissues as many, and the last of the bags are out by the morning with him or without */
+export const STOCK_DAYS: ReadonlySet<number> = new Set([1, 3, 5, 6])
+/** whether business day `day` has one, `guests` expected: a full night always; and a shop's very `first`, its fridges empty */
+export const stockNight = (day: number, guests: number, first = false) =>
+  guests >= STOCK_AT && (first || guests >= MID_AT || STOCK_DAYS.has(dateAt({ day, minute: 0 }).getDay()))
 /**
  * The crew a night of so many customers is worth, the ones it can least do without first; `till`: one of the nights with someone at the till. (Item 1975) Two halves of eight hours:
  * the second cook and a server open it, the third cook and the second server close it, the four of them in together from 20:30 till 00:30, and the stock keeper in the middle, the
@@ -143,13 +150,15 @@ export const MID_AT = 32, STOCK_AT = 16
  * one from 20:30, 23,445 against 23,425; the owner's own at the fire, the third cook's hands were the ones worth having.) An ordinary night's six against the four of them alone,
  * measured too: the two halves' four cost 3,600 less, had 29 customers and 62 dishes against 33 and 84, somebody waiting three hours for their first bite, and left the shop much the same
  */
-export function crewFor(guests: number, till = false): Need[] {
+export function crewFor(guests: number, till = false, stock = true): Need[] {
   const out: Need[] = [{ role: 'chef', duty: 'early' }, { role: 'server', duty: 'early' }, { role: 'sous', duty: 'late' }, { role: 'server', duty: 'late' }]
-  if (guests >= STOCK_AT) out.push({ role: 'stock', duty: 'mid' })
+  if (stock && guests >= STOCK_AT) out.push({ role: 'stock', duty: 'mid' })
   if (guests >= MID_AT) out.push({ role: 'server', duty: 'mid' })
   if (till) out.push({ role: 'manager', duty: 'all' })
   return out
 }
+/** and business day `day`'s own, by its place in the week as well (stockNight) */
+export const crewOn = (day: number, guests: number, till = false, first = false) => crewFor(guests, till, stockNight(day, guests, first))
 /** who can take a place: its own job's; the kitchen's two each other's; the till's, the manager first, then a cashier */
 const jobsFor = (role: Role): readonly Role[] => (role === 'manager' ? ['manager', 'cashier'] : role === 'chef' ? ['chef', 'sous'] : role === 'sous' ? ['sous', 'chef'] : [role])
 /** the jobs a night's opened and closed by, one after the other: one down for the whole of it is both */
@@ -161,10 +170,10 @@ export const NIGHTS_MOST = 5
  * of its crew to whoever of that job has the fewest nights so far (the best of them, all even), NIGHTS_MOST at most; nobody left for the opening or the closing, the one down for the
  * other of the two is in for both, the four hours over sooner than a temp at a fifth more; nor for that, the place stays open (a temp's, on the floor and at the board). With too few of
  * them for two every night (two on the floor, say), the quieter nights have the one the whole of it, sooner than the two together on five and nobody of the shop's own on the other
- * two; and a third on the floor only with enough left for two every night after it. The cells in `keep` (the player's own) are left as they are and counted. Back: each one's week, by
- * weekSlot
+ * two; and a third on the floor only with enough left for two every night after it. The cells in `keep` (the player's own) are left as they are and counted; `first`: the shop's never
+ * opened yet (stockNight). Back: each one's week, by weekSlot
  */
-export function planWeek(hands: readonly Hand[], from: number, come: readonly number[], keep: Readonly<Record<string, readonly (Duty | undefined)[]>> = {}): Record<string, Duty[]> {
+export function planWeek(hands: readonly Hand[], from: number, come: readonly number[], keep: Readonly<Record<string, readonly (Duty | undefined)[]>> = {}, first = false): Record<string, Duty[]> {
   const week: Record<string, Duty[]> = {}, nights: Record<string, number> = {}
   const kept = (id: string, slot: number) => keep[id]?.[slot]
   for (const h of hands) {
@@ -181,7 +190,7 @@ export function planWeek(hands: readonly Hand[], from: number, come: readonly nu
       const d = kept(h.id, slot)
       return !d || d === 'off' ? [] : (d === 'all' && HALVED.has(h.role) ? ['early', 'late'] as const : [d]).map((duty) => ({ role: h.role, duty }))
     })
-    for (const need of crewFor(n, till.has(day))) {
+    for (const need of crewOn(day, n, till.has(day), first && day === from)) {
       const jobs = jobsFor(need.role), at = has.findIndex((x) => jobs.includes(x.role) && (x.duty === need.duty || !HALVED.has(need.role)))
       if (at >= 0) { has.splice(at, 1); continue }
       if (HALVED.has(need.role) && (need.duty === 'mid' || put.some((h) => jobs.includes(h.role))) && left(jobs) - 1 < bare(jobs, k) * (need.duty === 'mid' ? 2 : 1)) { open.push(need); continue }
@@ -210,13 +219,13 @@ const crewWord = (on: readonly { role: Role; duty: Duty }[]) => on.filter((x) =>
 export function weekPlanned(mine: Readonly<Record<string, Rota>>, hands: readonly Hand[], days: readonly DayRecord[], from: number, skyOf: (day: number) => Sky,
   { hold = false, open = false, only }: { hold?: boolean; open?: boolean; only?: readonly string[] } = {}): Record<string, Rota> {
   const come = Array.from({ length: WEEK_DAYS }, (_, i) => expectGuests(days, skyOf(from + i), skyOf)), keep: Record<string, (Duty | undefined)[]> = {}
-  const made = hold && hands.every((h) => mine[h.id]?.week), till = tillNights(from, come)
-  const right = new Set(come.flatMap((n, i) => (made && crewWord(hands.map((h) => ({ role: h.role, duty: dutyOf(mine[h.id], from + i) }))) === crewWord(crewFor(n, till.has(from + i))) ? [weekSlot(from + i)] : [])))
+  const made = hold && hands.every((h) => mine[h.id]?.week), till = tillNights(from, come), first = !days.some((d) => d.guests > 0)
+  const right = new Set(come.flatMap((n, i) => (made && crewWord(hands.map((h) => ({ role: h.role, duty: dutyOf(mine[h.id], from + i) }))) === crewWord(crewOn(from + i, n, till.has(from + i), first && !i)) ? [weekSlot(from + i)] : [])))
   const fresh = only && hands.filter((h) => only.includes(h.id)), standing = (h: Hand, d: Duty, s: number) => !mine[h.id]?.own?.[s] && !(open && s === weekSlot(from)) && HALVED.has(h.role)
     && (d === 'all' || (h.role === 'sous' && d === 'early') || (h.role === 'chef' && d === 'late')) && !!fresh?.some((f) => jobsFor(h.role).includes(f.role))
   for (const h of hands) keep[h.id] = weekFrom(mine[h.id], from).map((d, s) =>
     (only ? !only.includes(h.id) && !standing(h, d, s) : (hold && mine[h.id]?.own?.[s]) || (open && s === weekSlot(from)) || right.has(s)) ? d : undefined)
-  const week = planWeek(hands, from, come, keep)
+  const week = planWeek(hands, from, come, keep, first)
   // (every night the same crew as it has: who's in is left as it was too, a place there's nobody for left open and no one moved about over it)
   const words = (dutyAt: (id: string) => readonly Duty[]) => Array.from({ length: WEEK_DAYS }, (_, s) => crewWord(hands.map((h) => ({ role: h.role, duty: dutyAt(h.id)[s] })))).join('|')
   if (made && words((id) => weekFrom(mine[id], from)) === words((id) => week[id])) return { ...mine }

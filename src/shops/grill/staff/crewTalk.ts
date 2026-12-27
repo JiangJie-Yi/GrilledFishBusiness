@@ -34,6 +34,7 @@ import { busyUntil, WORD_LATE } from '@/game/money/payTalk'
 import { crewBreath, crewPace, crewWord, echoAfter, holdFor } from '@/game/world/speechPace'
 import { talkPart } from '@/game/staff/talkTime'
 import { replaces } from '@/scene/kit/hot'
+import { EAVE_SAY } from '@/data/eaveLines'
 
 /** those in the shop and at work just now, the owner first */
 export const inShop = () => ['owner', ...[...ON_DUTY.in.keys()].filter((id) => !ON_DUTY.out.has(id))]
@@ -131,6 +132,8 @@ export function crewWelcome(lang: Lang): { id: string; after: number }[] {
 /** (item 1929) what one run in out of the rain with nothing over them says at the door (`in`), lent the shop's umbrella as they go (`lent`), or, that one
  * out already, off home at a run (`run`) */
 export const soakedWord = (lang: Lang, what: keyof typeof SOAKED_SAY) => line(SOAKED_SAY[what][lang])
+/** (item 1974) and what one come in under the eave out of it to wait their turn says to themselves, and once it's over */
+export const eaveWord = (lang: Lang, what: keyof typeof EAVE_SAY) => line(EAVE_SAY[what][lang])
 /** (item 1929) and one of the floor calling them in out of it, once they've said so, in place of the welcome: who, and how long after (as crewWelcome) */
 export function crewSoaked(lang: Lang): { id: string; after: number }[] {
   if (!due('welcome', 2500)) return []

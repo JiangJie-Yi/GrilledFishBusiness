@@ -113,6 +113,19 @@ export function placeThings(soySide: number): { name: string; shape: Round | Rec
   ]
 }
 
+/** (item 1961) a pupil's exercise book folded over on itself, as it lies beside the plate they've eaten off: a page's half width and height, its middle this far out and in */
+export const BOOK_BESIDE = { along: 0.21, lay: -0.132, half: [0.064, 0.089] } as const
+/**
+ * Which side of their plate there's room for it with the meal's things still there (+1 the customer's left, -1 their right; 0 neither): on the right, the hand that writes, if it's
+ * free. The rice was on the soy's side, a dish from the stove on the other; past the ends of the widest plate there's no room at all
+ */
+export function roomBeside(kind: PlateKind, soySide: number, rice: boolean, dish: boolean): 1 | -1 | 0 {
+  const plate = plateShape(kind), { along, lay, half } = BOOK_BESIDE
+  if (Math.abs(along - plate.at[0]) < half[0] + plate.half[0] && Math.abs(lay - plate.at[1]) < half[1] + plate.half[1]) return 0
+  const s = soySide < 0 ? -1 : 1, free = (side: 1 | -1) => (side === s ? !rice : !dish)
+  return free(-1) ? -1 : free(1) ? 1 : 0
+}
+
 /**
  * An offset from a plate's middle, as it lies on the counter (the bar's frame), put into the plate's own (item 1689): what's left with a
  * dirty plate (its customer's empty, their tissue) is drawn inside the plate's group, which is turned (yaw about up, three's rotation.y) to

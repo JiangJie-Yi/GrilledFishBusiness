@@ -8,13 +8,14 @@ import { LINES } from '@/data/lines'
 
 // (item 1837: takeaways taken round closing were never made or never handed over, the staff gone home on them)
 feature('打烊前後的外帶不丟單（第 1837 項）', () => {
-  scenario('收單前先估：打烊後 30 分內裝得好的才收', ({ given, then, but, and }) => {
+  scenario('收單前先估：打烊後 20 分內裝得好的才收', ({ given, then, but, and }) => {
     given('廚房照平常的速度，前面沒有人在等火', (w) => { w.each = eachMin([]); w.ahead = 0 })
-    then('離打烊 20 分鐘，烤半小時的魚收：打烊後 25 分裝好', (w) => { expect(readyIn([30], w.ahead, w.each) - 20).toBe(25); expect(takesOrder([30], 20, w.ahead, w.each)).toBe(true) })
+    then('離打烊 25 分鐘，烤半小時的魚收：打烊後 20 分裝好', (w) => { expect(readyIn([30], w.ahead, w.each) - 25).toBe(20); expect(takesOrder([30], 25, w.ahead, w.each)).toBe(true) })
     but('離打烊 10 分鐘，烤半小時的魚就不收', (w) => { expect(takesOrder([30], 10, w.ahead, w.each)).toBe(false) })
     and('只剩 1 分鐘打烊，烤 5 分鐘的青辣椒照樣收', (w) => { expect(takesOrder([5], 1, w.ahead, w.each)).toBe(true) })
     and('一張單裡有一道來不及，就不收那一道', (w) => { expect(takesOrder([5, 30], 1, w.ahead, w.each)).toBe(false) })
-    and('時限跟內用客人最晚坐到幾點一樣', () => { expect(PACK_BY).toBe(CLOSE_HARD) })
+    // (item 1965: handed over by five, the bar cleared and the last two home by half past)
+    and('時限比內用客人最晚坐到的早：交出去的時候，內用的也差不多吃完了', () => { expect(PACK_BY).toBeLessThan(CLOSE_HARD); expect(PACK_BY + FETCH_MIN).toBeLessThanOrEqual(CLOSE_HARD) })
   })
   // (item 1837, the Commander's: on the phone, through an app, or come in for it, the same)
   scenario('電話、外送、走進來的，同一套規則', ({ then, and }) => {
@@ -46,7 +47,7 @@ feature('打烊前後的外帶不丟單（第 1837 項）', () => {
   })
   // (item 1837: a quiet night, nothing on, whoever brings the charcoal shaping rice balls: reckoned by the fire of that moment, a dish that could be made would be turned down)
   scenario('火只是一時弱下去，照廚房平常保持的火力估', ({ given, then, but, and }) => {
-    given('離打烊半小時，要一條烤 35 分鐘的鯖魚，前面沒有人在等', (w) => { w.takes = (fire: number) => takesOrder([35 / keptRate(fire)], 30, 0, AHEAD_MIN) })
+    given('離打烊 40 分鐘，要一條烤 35 分鐘的鯖魚，前面沒有人在等', (w) => { w.takes = (fire: number) => takesOrder([35 / keptRate(fire)], 40, 0, AHEAD_MIN) })
     then('火弱到兩成、炭正要添，照樣收', (w) => { expect(w.takes(0.2)).toBe(true); expect(keptRate(0.2)).toBe(roastRate(FIRE_LOW)) })
     but('火快滅了，照餘火估，趕不上就不收', (w) => { expect(w.takes(FIRE_OUT - 0.04)).toBe(false) })
     and('火旺的時候，照旺的估', () => { expect(keptRate(0.8)).toBe(roastRate(0.8)) })
@@ -120,7 +121,7 @@ feature('打烊前後的外帶不丟單（第 1837 項）', () => {
     and('說好的時間到了還沒好，才道歉退錢', (w) => { expect(lateFate(w.o, 45, w.close + 45)).toBe('sorry') })
     and('再怎麼久也不超過收店後一小時', (w) => { expect(lateFate({ ...w.o, due: 1200 }, OWED_MOST, w.close + OWED_MOST)).toBe('sorry') })
   })
-  scenario('收下的單都趕得上：照預估，打烊後 30 分內裝好，留下的人還在的時候交到手上', ({ then, and }) => {
+  scenario('收下的單都趕得上：照預估，打烊後 20 分內裝好，留下的人還在的時候交到手上', ({ then, and }) => {
     const taken = (check: (ready: number, left: number) => void) => {
       let n = 0
       for (let left = 0; left <= 60; left++) for (const cook of [0, 5, 12, 20, 30]) for (const ahead of [0, 3, 8]) for (const each of [3, 6, 12]) {
@@ -129,7 +130,7 @@ feature('打烊前後的外帶不丟單（第 1837 項）', () => {
       expect(n).toBeGreaterThan(0)
     }
     then('從打烊前一小時到最後一分鐘，收下的每一張都在時限內裝好，輪不到道歉', () => { taken((ready, left) => expect(ready).toBeLessThanOrEqual(left + OWED_HARD)) })
-    and('裝好以後，還有半小時交到客人手上', () => { expect(OWED_MOST - PACK_BY).toBe(30) })
+    and('裝好以後，還有四十分鐘交到客人手上', () => { expect(OWED_MOST - PACK_BY).toBe(40) })
   })
   scenario('一晚最多跟兩位客人說收單了', ({ then }) => { then('之後就不再有人專程進來問', () => { expect(TURNED_MOST).toBe(2) }) })
 })

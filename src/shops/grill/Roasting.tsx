@@ -62,11 +62,11 @@ import { steady } from '@/scene/kit/steadyProps'
 import { PLACE_BUSY } from '@/scene/people/crewActing'
 import { StaffFigure, StaffWarm } from '@/scene/people/StaffFigure'
 import { coalAwaited, coalPace, coalStep, coalTakesRound, FIRE_LOW, fireCall, ownersCoal, coalMarkOf, FIRE_COLD, KINDLED_BY, KINDLING, laidBy, lightStep, lightTo, LIT, LIGHT_AT, HOT_AT, keptRate, roastRate } from '@/game/kitchen/fireTend'
-import { inSight, nextTrip, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kitchen/chefFlow'
+import { inSight, looksSoon, nextTrip, seenStep, TEND_AT, tendOf, UNSEEN } from '@/game/kitchen/chefFlow'
 import { cookAgain, nothingLeft, without } from '@/game/kitchen/cookAgain'
 import { boardColumn, boardRoom, freeRingSlot } from '@/game/kitchen/fireSlots'
 import { fetchSays, ordersForCook } from '@/game/kitchen/kitchenCrew'
-import { entryPull, pickOrders, takesAt, tooDear } from '@/game/kitchen/orderPick'
+import { entryPull, mainPull, pickOrders, takesAt, tooDear } from '@/game/kitchen/orderPick'
 import { pullOf as foodPull } from '@/data/appeal'
 import { CALLED_IN_MS, WALK_SEND_MS, type TicketKind, type TicketLine } from '@/game/kitchen/orderTickets'
 import { addWares, leftBehind, noWares, wareCount } from '@/game/service/ware'
@@ -106,7 +106,7 @@ import { phoneList, phoneMark, phonePaused, phoneRung } from '@/ui/kit/phoneStor
 import { ticketCross, ticketDown, ticketDraft, ticketIn, ticketKeep, ticketSend } from '@/ui/kit/ticketStore'
 import { PHONE } from '@/shops/grill/till/phoneState'
 import { tabTotal } from '@/game/money/till'
-import { CLOSE_AT, OPEN_AT } from '@/game/world/hours'
+import { CLOSE_AT, LATE_TAKE_MIN, OPEN_AT, lastCall as inLast } from '@/game/world/hours'
 import { hhmm } from '@/game/world/clock'
 import { DISHES, type Seasoning, PULL_LEAST } from '@/data/menu'
 import { findItem, partName, type Seasoning as Dab } from '@/data/recipes'
@@ -2324,6 +2324,8 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ai])
   const chefClock = useRef(0)
+  /** (item 1965) whether he'd something in his hands the frame before (looksSoon) */
+  const chefFull = useRef(false)
   const guests = useRef<Guest[]>([])
   /** the shop's seconds since the last takeaway order (game/takeout) */
   const takeoutClock = useRef(0)
@@ -2716,9 +2718,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // and that they do is told (FETCHER.due), so that he comes back for them)
     // (item 1393: nor one off today, finishing up to go home, nor one not in at the board yet: they wait for him; item 1975: nor the third cook, the second in again: back to his own work)
     // (item 1562: nor while he's at the torch, over at the owner's place at the fire or on his way there or back)
-    const out = PLATER_OUT.id === FETCHER.id, on = T.phase !== 'idle'
+    // (item 1965: out for the floor he's told of them as well, not only at the plating's jobs: the only cook in, she looks at what's to be done the moment she's back)
+    const out = PLATER_OUT.id === FETCHER.id || HELPER_OUT.id === FETCHER.id, on = T.phase !== 'idle'
     FETCHER.due = null
-    if (!(seenLately(T.seenAt) || out) || HELPER_OUT.id === FETCHER.id || TORCH.who === 'second' || !ON_DUTY.in.has(FETCHER.id ?? '') || crew.some((m) => m.id === FETCHER.id && (m.off || m.turns))) return
+    if (!(seenLately(T.seenAt) || out) || TORCH.who === 'second' || !ON_DUTY.in.has(FETCHER.id ?? '') || crew.some((m) => m.id === FETCHER.id && (m.off || m.turns))) return
     // (no more than the board has room for (game/fireSlots): its raw skewers waiting there counted; full, he waits by it. Item 1844: whether
     // it's run down goes by all that's raw on it, the rice balls and the mochi lying loose along its back too: as much there to be put on)
     let onBoard = 0, raw = 0
@@ -3194,7 +3197,9 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       const pool = devNext && entries ? entries.filter((e) => e.parts.every((pt) => devNext.includes(pt.id)) && (!TAKEOUT_NEXT_DEV.sets || e.parts.length > 1)) : entries
       // (item 1946: and by what their kind goes for, how they look at a price, how much they eat (game/guests/tastes))
       const kind = kindOf(id).kind, cap = dishCap(blessed, seated)
-      const theirs = (e: { parts: readonly { id: string }[]; price: number }) => entryPull(e) * likes(kind, e.parts, e.price), food = (x: string) => foodPull(x) * likes(kind, [{ id: x }])
+      // (item 1965: and sat at the bar, their fish first)
+      const main = (parts: readonly { id: string }[]) => (seated ? mainPull(orders, parts) : 1)
+      const theirs = (e: { parts: readonly { id: string }[]; price: number }) => entryPull(e) * likes(kind, e.parts, e.price) * main(e.parts), food = (x: string) => foodPull(x) * likes(kind, [{ id: x }]) * main([{ id: x }])
       // (item 1945: what they'd have had anyway, and on top of it the one more they're drawn to)
       const usual = seated ? appetite(id, want, cap) : Math.min(want, cap)
       let lastPrice = 0
@@ -3368,7 +3373,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // neither on it nor counted as sat, one more let in at the door than the cap has room for; item 1775, told by tellCrowd, above)
     tellCrowd()
     const crowdIn = CROWD_TOLD.n, crowdMost = CROWD_TOLD.cap
-    // (no one more sat down in the last half hour before closing (game/hours' lastCall): takeaways only then, below)
+    // (no one more sat down from the last orders on (game/hours' lastCall): takeaways only then, below)
     // (every stool taken, still one comes in if there's room on the bench to wait)
     const crowdArrive = onOrder && !SHOP.closing && !LAST_CALL.on && comesIn(mood) && (seated.length < MAX_SEATED || (bar && BENCH.ids.length < BENCH_SEATS)) && guestClock.current > (7 + Math.random() * 6) * crowd * fl.gap(dayK) * hourGap(getClock().minute) * showerGap(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) / (RATING_FLOW.more * charmMore(PULL))
     // (one at the door: in if the crowd's cap lets them, a roll of their own for the place it may reach (crowdCap's mayComeIn); else they
@@ -3508,7 +3513,7 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
     // (item 1837: one come in too late for one, told so at the till, counted till they're out again: no more than two stood in the genkan)
     if (onOrder && bar && !SHOP.closing && comesIn(mood) && TAKEOUT.orders.filter((o) => !o.gone).length + (PHONE.ring || PHONE.take ? 1 : 0) + (TAKEOUT_NIGHT.ask ? 1 : 0) < TAKEOUT_MAX &&
       // (item 1707: more of them while a thunderstorm's on, those kept in by it ringing or on the apps)
-      (takeoutClock.current > takeoutGap(LAST_CALL.on, crowd) * stormTakeaway(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) * (0.6 + Math.random() * 0.8)
+      (takeoutClock.current > takeoutGap(inLast(getClock().minute, LATE_TAKE_MIN), crowd) * stormTakeaway(weatherOf(businessDay(getClock().day, getClock().minute)), getClock().minute) * (0.6 + Math.random() * 0.8)
         || (import.meta.env.DEV && TAKEOUT_NEXT_DEV.dishes.length > 0 && takeoutClock.current > 3))) {
       takeoutClock.current = 0
       // (through an app, rung in or walked in for; nothing on the menu to be made in time any more, they walk in)
@@ -6252,6 +6257,10 @@ function RoastingImpl({ url, roast, itemIds, quantities, active, instant = false
       chefClock.current += dt
       // (item 1829: his hands free, at once for one that can't wait)
       // (item 1858: his next thing sooner with a lot waiting, as his hands are)
+      // (item 1965: and his hands come free of what was in them, his next look soon after)
+      const full = CHEF_CARRY.key !== null || turnsFirst()
+      if (chefFull.current && !full) chefClock.current = looksSoon(chefClock.current, chef.pace * hurry())
+      chefFull.current = full
       if (chefClock.current > chef.pace * hurry() || (OWNER_GRILL.late && CHEF_CARRY.key === null && !turnsFirst())) {
         chefClock.current = 0
         runChef()

@@ -45,3 +45,33 @@ export function upstairs(open: boolean, walkingOut: boolean, downFor: number | n
   if (!open) return !walkingOut
   return downFor !== null && downFor < downTotal
 }
+
+// ---- (item 1960) Lights out up there: all of them at once. Each went to bed as they came out of their bath, the table folded away from before whoever was still
+// sat at it; now they sit up together (a late bite, a word, the television) till the last of them's back from theirs, and put the light out.
+/** how long after the last bath (the clock's minutes) */
+export const SIT_UP = 10
+/** the light's out by then (the clock's minute of the day), whoever's still to come */
+export const LAST_LIGHT = 6 * 60 + 30
+/** one living in, of a night: up there now (at work or on their way: not yet), their turn in the bath tonight */
+export type SitsUp = { here: boolean; bath: { from: number; to: number } | null }
+/** when the light goes out tonight (the clock's minutes from day 0), null while somebody's yet to come up (`minute` the clock's minute of the day, `now` its minutes from day 0; `sit` how
+ * long they sit up after the last bath: none the night one of them's not to be alone) */
+export function lightOutAt(minute: number, now: number, all: readonly SitsUp[], sit = SIT_UP): number | null {
+  const m = ((minute % 1440) + 1440) % 1440, from = now - m
+  let at = from + SLEEP_FROM
+  if (m < LAST_LIGHT) for (const a of all) {
+    if (!a.here) return null
+    if (a.bath && now > a.bath.from - 12 * 60) at = Math.max(at, a.bath.to + sit)
+  }
+  return Math.min(at, from + LAST_LIGHT)
+}
+/** whether they've gone to bed */
+export function lightsOut(minute: number, now: number, all: readonly SitsUp[], sit = SIT_UP): boolean {
+  if (dormDoing(minute) !== 'sleep') return false
+  const at = lightOutAt(minute, now, all, sit)
+  return at !== null && now >= at
+}
+/** each up in their own time of a morning: this many of the clock's minutes after SLEEP_TO (0..WAKE_SPREAD) */
+export const WAKE_SPREAD = 4
+/** up (or down) the stair a step at a time: each step's lift quick, then a moment on it (k 0..1 over six steps) */
+export const stepped = (k: number) => { const s = Math.max(0, Math.min(1, k)) * 6, f = s - Math.floor(s), e = Math.min(1, f / 0.55); return (Math.floor(s) + e * e * (3 - 2 * e)) / 6 }

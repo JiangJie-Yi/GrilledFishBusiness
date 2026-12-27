@@ -1,17 +1,28 @@
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
-import { KINDS, type GuestKind } from '@/data/guests'
-import { CARRIES, COVERS, PASTIMES, READ_AWAY_S, READ_KINDS, READ_OUT_S, READINGS, coverOf, handsBusy, pastimeOf, readBeat, readingOf, type Pastime, type ReadBeat, type Reading } from '@/game/guests/pastime'
+import { KINDS, kindOf, type GuestKind } from '@/data/guests'
+import { ALIKE_MOST, CARRIES, COVERS, PASTIMES, PHONES_MOST, READ_AWAY_S, READ_KINDS, READ_OUT_S, READINGS, coverOf, examsNear, handsBusy, menuHands, newMenuHands, pastimeOf, readBeat, readingOf, roundTheBar, tooAlike, varied, type Pastime, type ReadBeat, type Reading } from '@/game/guests/pastime'
 
-/** each pastime's share of the spells of `n` customers of a kind, 40 spells each */
-function shares(kind: GuestKind, n = 400, from = 1) {
-  const count: Record<Pastime, number> = { look: 0, phone: 0, chin: 0, read: 0 }
+/** each pastime's share of the spells of `n` customers of a kind, 40 spells each, sat at the bar (the shop's menu at hand); `exams`: some near */
+function shares(kind: GuestKind, n = 400, from = 1, exams = false) {
+  const count: Record<Pastime, number> = { look: 0, phone: 0, chin: 0, read: 0, menu: 0, homework: 0 }
   for (let id = from; id < from + n; id++) {
-    const r = readingOf(kind, id)
-    for (let s = 0; s < 40; s++) count[pastimeOf(kind, id, s, r)]++
+    const r = readingOf(kind, id, exams)
+    for (let s = 0; s < 40; s++) count[pastimeOf(kind, id, s, r, { bar: true, fresh: s === 0, exams })]++
   }
   const all = n * 40
-  return { look: count.look / all, phone: count.phone / all, chin: count.chin / all, read: count.read / all }
+  return { look: count.look / all, phone: count.phone / all, chin: count.chin / all, read: count.read / all, menu: count.menu / all }
+}
+/** the whole shop's: each kind by how many of them come */
+function shopShares(exams = false) {
+  const sum = { look: 0, phone: 0, chin: 0, read: 0, menu: 0 }
+  let total = 0
+  for (const k of KINDS) {
+    const s = shares(k.kind, 200, 1, exams)
+    for (const p of ['look', 'phone', 'chin', 'read', 'menu'] as const) sum[p] += s[p] * k.weight
+    total += k.weight
+  }
+  return { look: sum.look / total, phone: sum.phone / total, chin: sum.chin / total, read: sum.read / total, menu: sum.menu / total }
 }
 /** every beat of a spell, sampled every 50 ms: [beat, n, its length] in order, each once */
 const beatsOf = (reading: Reading, seed: number, len: number) => {
@@ -24,10 +35,12 @@ const beatsOf = (reading: Reading, seed: number, len: number) => {
 }
 
 feature('客人等菜時手上做的事照身分不同（第 1332 項）', () => {
-  scenario('高中生大多在翻單字本或看書，滑手機的時候少', ({ when, then, and }) => {
-    when('四百位男高中生、四百位女高中生，各四十段', (w) => { w.boys = shares('schoolboy'); w.girls = shares('schoolgirl') })
-    then('看書或翻單字本的時候在四成以上', (w) => { expect(w.boys.read).toBeGreaterThan(0.4); expect(w.girls.read).toBeGreaterThan(0.4) })
-    and('滑手機兩成左右（以前三成三）', (w) => { expect(w.boys.phone).toBeLessThan(0.22); expect(w.girls.phone).toBeLessThan(0.22) })
+  scenario('高中生平常也是滑手機的多，考試前那一週才多半在看書、翻單字本（第 1961 項，店主：「大多是考生才會看書，但也不一定」）', ({ when, then, and }) => {
+    when('四百位男高中生、四百位女高中生，各四十段；平常與考試前', (w) => {
+      w.boys = shares('schoolboy'); w.girls = shares('schoolgirl'); w.boysEx = shares('schoolboy', 400, 1, true); w.girlsEx = shares('schoolgirl', 400, 1, true)
+    })
+    then('平常看書或翻單字本的時候不到兩成五，滑手機的一半以上', (w) => { for (const s of [w.boys, w.girls]) { expect(s.read).toBeLessThan(0.25); expect(s.read).toBeGreaterThan(0.08); expect(s.phone).toBeGreaterThan(0.5) } })
+    and('考試前看書的超過一半，滑手機的不到三成五', (w) => { for (const s of [w.boysEx, w.girlsEx]) { expect(s.read).toBeGreaterThan(0.5); expect(s.phone).toBeLessThan(0.35) } })
     and('帶單字本的最多', () => {
       const n = { book: 0, cards: 0, paper: 0, none: 0 }
       for (let id = 1; id <= 400; id++) n[readingOf('schoolgirl', id) ?? 'none']++
@@ -36,13 +49,13 @@ feature('客人等菜時手上做的事照身分不同（第 1332 項）', () =>
     })
   })
 
-  scenario('老爺爺、老奶奶、小學生不滑手機', ({ then, and }) => {
-    then('老爺爺、老奶奶一段都沒有', () => { expect(shares('grandpa').phone).toBe(0); expect(shares('grandma').phone).toBe(0) })
-    and('小學生也沒有', () => { expect(shares('kid').phone).toBe(0) })
-    and('老爺爺多半看報紙', () => {
+  scenario('老爺爺、老奶奶很少滑手機，小學生沒有手機', ({ then, and }) => {
+    then('老爺爺、老奶奶不到五分之一的時候', () => { expect(shares('grandpa').phone).toBeLessThan(0.2); expect(shares('grandma').phone).toBeLessThan(0.2) })
+    and('小學生一段也沒有', () => { expect(shares('kid').phone).toBe(0); expect(shares('kidGirl').phone).toBe(0) })
+    and('看報紙的老爺爺大約一半', () => {
       let paper = 0
       for (let id = 1; id <= 400; id++) if (readingOf('grandpa', id) === 'paper') paper++
-      expect(paper / 400).toBeGreaterThan(0.6)
+      expect(paper / 400).toBeGreaterThan(0.4)
     })
   })
 
@@ -71,20 +84,62 @@ feature('客人等菜時手上做的事照身分不同（第 1332 項）', () =>
     })
   })
 
-  scenario('整間店來的客人（照各種客人的人數），滑手機的不到四分之一，看東西的兩成以上', ({ when, then, and }) => {
-    when('每種客人照它的人數加權', (w) => {
-      let total = 0
-      const sum = { look: 0, phone: 0, chin: 0, read: 0 }
-      for (const k of KINDS) {
-        const s = shares(k.kind, 200)
-        for (const p of ['look', 'phone', 'chin', 'read'] as const) sum[p] += s[p] * k.weight
-        total += k.weight
+  scenario('整間店來的客人（照各種客人的人數），六成左右在滑手機，看書的不到一成（第 1961 項，店主：「多半會是在滑手機」「有些會看menu」）', ({ when, then, and }) => {
+    when('每種客人照它的人數加權；平常與考試前', (w) => { w.all = shopShares(); w.exams = shopShares(true) })
+    then('滑手機五成五到六成五', (w) => { expect(w.all.phone).toBeGreaterThan(0.55); expect(w.all.phone).toBeLessThan(0.65) })
+    and('看書、單字本、報紙合起來不到一成（以前兩成多）', (w) => { expect(w.all.read).toBeLessThan(0.1); expect(w.all.read).toBeGreaterThan(0.03) })
+    and('翻菜單的一成到一成六', (w) => { expect(w.all.menu).toBeGreaterThan(0.1); expect(w.all.menu).toBeLessThan(0.16) })
+    and('發呆張望、托著下巴也都還在', (w) => { expect(w.all.look).toBeGreaterThan(0.08); expect(w.all.chin).toBeGreaterThan(0.05) })
+    and('考試前看書的多一些，滑手機的還是一半以上', (w) => { expect(w.exams.read).toBeGreaterThan(w.all.read * 1.4); expect(w.exams.phone).toBeGreaterThan(0.5) })
+  })
+
+  scenario('考試前一週到考試那兩天算「考試近了」（第 1961 項）', ({ then, and }) => {
+    then('段考前三天、考試當天算；考完、還早不算', () => { expect(examsNear(10, 11)).toBe(true); expect(examsNear(10, 14)).toBe(true); expect(examsNear(10, 16)).toBe(false); expect(examsNear(10, 1)).toBe(false) })
+    and('跨月也算得到：六月底的考試，六月二十二日起', () => { expect(examsNear(6, 22)).toBe(true); expect(examsNear(6, 15)).toBe(false) })
+    and('跨年：一月中的考試，十二月底還早', () => { expect(examsNear(12, 30)).toBe(false); expect(examsNear(1, 9)).toBe(true) })
+  })
+
+  scenario('吧台一排人不會整排都做同一件事（第 1961 項）', ({ when, then, and }) => {
+    when('一排十位客人各坐四十段，六十個晚上', (w) => {
+      w.worst = 0; w.few = 0; w.looks = 0
+      for (let night = 0; night < 60; night++) {
+        const row: (Pastime | null)[] = Array(10).fill(null), ids = row.map((_, i) => night * 97 + i * 13 + 1)
+        for (let s = 0; s < 40; s++) {
+          for (let i = 0; i < 10; i++) {
+            const k = kindOf(ids[i]).kind, r = readingOf(k, ids[i])
+            row[i] = null
+            row[i] = varied(k, ids[i], s, r, row, i, { bar: true, fresh: s === 0 })
+            if (tooAlike(row, i, row[i]!)) w.worst++
+          }
+          if (s > 0) { w.looks++; if (new Set(row).size < 3) w.few++ }
+        }
       }
-      w.all = { look: sum.look / total, phone: sum.phone / total, chin: sum.chin / total, read: sum.read / total }
     })
-    then('滑手機的不到四分之一（以前是三分之一）', (w) => { expect(w.all.phone).toBeLessThan(0.25) })
-    and('看書、單字本、報紙的兩成以上', (w) => { expect(w.all.read).toBeGreaterThan(0.2) })
-    and('發呆張望、托著下巴也都還在', (w) => { expect(w.all.look).toBeGreaterThan(0.2); expect(w.all.chin).toBeGreaterThan(0.1) })
+    then(`沒有連著 ${PHONES_MOST + 1} 個人都在滑手機，也沒有連著 ${ALIKE_MOST + 1} 個人都在做別的同一件事`, (w) => { expect(w.worst).toBe(0) })
+    and('隨時看過去，幾乎都有三種以上不同的姿勢', (w) => { expect(w.few / w.looks).toBeLessThan(0.05) })
+  })
+
+  scenario('轉角兩邊的座位也算隔壁（第 1961 項）', ({ given, then, and }) => {
+    let turn: number[] = []
+    given('長邊從轉角往門口編 0～4 號，側邊從閘門往轉角編 5～9 號', () => {
+      const long = [0, 1, 2, 3, 4].map((i) => ({ counter: 0, mid: { x: i * 0.7, z: 0 } })), side = [4, 3, 2, 1, 0].map((i) => ({ counter: 1, mid: { x: -0.4, z: 0.5 + i * 0.7 } }))
+      turn = roundTheBar([...long, ...side])
+    })
+    then('沿著吧台走一圈：門口那端的 4 號排頭，0 號接著轉角過去的 9 號，5 號排尾', () => expect(turn).toEqual([4, 3, 2, 1, 0, 9, 8, 7, 6, 5]))
+    and('只有一排時照號碼', () => expect(roundTheBar([0, 1, 2].map((i) => ({ counter: 0, mid: { x: i, z: 0 } })))).toEqual([0, 1, 2]))
+  })
+
+  scenario('剛坐下時翻菜單的最多；店裡沒有菜單就不翻（第 1961 項）', ({ then, and }) => {
+    const share = (fresh: boolean, bar = true) => { let n = 0; for (let id = 1; id <= 2000; id++) if (pastimeOf('salaryman', id, 0, null, { bar, fresh }) === 'menu') n++; return n / 2000 }
+    then('剛坐下的比後來多一倍以上', () => { expect(share(true)).toBeGreaterThan(share(false) * 1.9) })
+    and('沒有菜單：一個也沒有', () => { expect(share(true, false)).toBe(0) })
+  })
+
+  scenario('手機收在抽屜裡的人不會又「在滑手機」（第 1966 項）', ({ then }) => {
+    then('輪到滑手機的改做別的，隔壁兩邊都一樣時也是', () => {
+      const m = { not: (what: Pastime) => what === 'phone' }
+      for (let id = 1; id <= 800; id++) { expect(varied('salaryman', id, 1, null, [null, null, null], 1, m)).not.toBe('phone'); expect(varied('salaryman', id, 1, null, ['chin', null, 'chin', 'chin'], 1, m)).not.toBe('phone') }
+    })
   })
 
   scenario('每種客人都有設定，書的封面照身分挑', ({ then, and }) => {
@@ -148,6 +203,26 @@ feature('看東西的節奏（第 1332 項）', () => {
 
   scenario('同一位客人同一刻問幾次都一樣', ({ then }) => {
     then('一樣', () => { expect(readBeat('book', 42, 7.3, 24)).toEqual(readBeat('book', 42, 7.3, 24)) })
+  })
+})
+
+feature('等餐時翻菜單：從座位抽屜拿出來，看完放回去（第 1961、1966 項）', () => {
+  /** 每 0.02 秒看一次 */
+  const run = (beat: 'out' | 'away') => { const all = []; for (let t = 0; t <= (beat === 'out' ? READ_OUT_S : READ_AWAY_S).menu + 1e-9; t += 0.02) all.push({ t, ...menuHands(beat, t, newMenuHands()) }); return all }
+  scenario('拿出來：拉開抽屜、拿起菜單、推回抽屜，才翻開', ({ given, then, and }) => {
+    const w: { all: ReturnType<typeof run> } = { all: [] }
+    given('一整段動作', () => { w.all = run('out') })
+    then('抽屜全拉開了，菜單才離開抽屜', () => { for (const a of w.all) if (a.way < 1 && a.way > 0) expect(a.out, `${a.t}`).toBe(1) })
+    and('手先搭在拉把上才拉，抽屜動的時候手一直在拉把上', () => { for (const a of w.all) if (a.out > 0 && a.out < 1) expect([a.from, a.to, a.k], `${a.t}`).toEqual([a.t < 1 ? 'side' : 'menu', 'pull', 1]) })
+    and('菜單到了面前、抽屜推回去了，才翻開', () => { for (const a of w.all) if (a.shut < 1) expect(a.way + a.out, `${a.t}`).toBe(0) })
+    and('最後兩手拿著、翻開了、抽屜關著', () => expect(w.all.at(-1)).toMatchObject({ out: 0, way: 0, has: true, left: 1, shut: 0, down: 0, to: 'cover' }))
+  })
+  scenario('放回去：闔上、拉開抽屜、放好，再推回去', ({ given, then, and }) => {
+    const w: { all: ReturnType<typeof run> } = { all: [] }
+    given('一整段動作', () => { w.all = run('away') })
+    then('闔好了才去拉抽屜', () => { for (const a of w.all) if (a.out > 0) expect(a.shut, `${a.t}`).toBe(1) })
+    and('抽屜全拉開了，菜單才放進去；放好了才推', () => { for (const a of w.all) { if (a.way > 0 && a.way < 1) expect(a.out, `${a.t}`).toBe(1); if (a.t > 1.5 && a.out < 1) expect(a.way, `${a.t}`).toBe(1) } })
+    and('最後抽屜關著、菜單在裡面、兩手都空了', () => expect(w.all.at(-1)).toMatchObject({ out: 0, way: 1, has: false, left: 0, to: 'side', down: 0 }))
   })
 })
 

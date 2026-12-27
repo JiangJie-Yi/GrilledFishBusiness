@@ -1,3 +1,5 @@
+import { OPEN_AT } from '@/game/world/hours'
+
 /**
  * Who does what in the kitchen while the shop's open (the owner's three-way split): the owner, the head chef (大廚), is at the fire, taking
  * things on and off it; the second cook (二廚) fetches each order out of its store and skewers it at the board; the third cook (三廚) plates,
@@ -18,7 +20,9 @@ export const platerFree = (isFetcher: boolean, fetching: boolean) => !(isFetcher
 const BOARD_LOW = 1
 /**
  * (item 1844) what's made of the orders waiting in their stores with room for them on the board (`trip`): the second cook sent for them (`go`), or
- * told that they wait (`bare`: no more than BOARD_LOW raw on the board, nor any coming; `some`): he's at something else (`out`) or out for others of
+ * told that they wait (`bare`: no more than BOARD_LOW raw on the board, nor any coming; `some`): he's at something else (`out`: at the plating's jobs, or out on the floor lending a hand; item 1965:
+ * not told while out on the floor, the only cook in came back from every plate she carried knowing of none, and took a dish or the next plate: an hour and more at two in the morning with seven
+ * orders in their stores, the board and the fire bare) or out for others of
  * them (`on`), or on his own with all else there is for him as well (`lone`: no third cook), when he goes as it's their turn (`called`, by
  * `fetchTurn`), not whenever the grill looks round: between two of his jobs it sent him off before the soup there wasn't a drop of
  */
@@ -27,15 +31,17 @@ export function fetchSays(s: { trip: boolean; out: boolean; on: boolean; lone: b
   if (s.out || s.on || (s.lone && !s.called)) return s.on || s.onBoard > BOARD_LOW ? 'some' : 'bare'
   return 'go'
 }
-/** (item 1844) how many times running he goes for them while this many still wait, before one of the other things (else the once) */
-const TRIPS_RUN = 2, TRIPS_WAIT = 3
+/** (item 1844) how many times running he goes for them while this many still wait, before one of the other things (else the once); (item 1965) and with two trips' worth and more waiting, on
+ * till they're down to fewer: a trip brings two or three customers theirs in half the time a dish at the stove takes for one, and all but five hours of a night there's only the one cook in */
+const TRIPS_RUN = 2, TRIPS_WAIT = 3, MANY_RUN = 4, MANY_WAIT = 6
+const tripsRun = (waiting: number) => (waiting >= MANY_WAIT ? MANY_RUN : waiting >= TRIPS_WAIT ? TRIPS_RUN : 1)
 /**
  * (item 1844) with no third cook, the second both plates and fetches: when he's to go for the orders waiting in their stores, among all else there
  * is for him. They weren't among what he picked from at all: he went only if the grill happened to look while he stood with nothing on, and
  * turning round at his place used that moment up. At x2 he went for them 3 of the 12 times he was free, eight orders in their stores and the
  * board and the fire bare for as long as 43 s, a stir of the soup and the daikon before them.
  * With the board run down (`bare`) they come `first`, before what else somebody's waiting on, and turn about with it: back from them (`trips`, how
- * many times running), one of those; or once more for them first, TRIPS_WAIT or more still `waiting` (a trip's soon made, and two or three
+ * many times running), one of those; or once more for them first, TRIPS_WAIT or more still `waiting` (tripsRun: a trip's soon made, and two or three
  * customers' at a time; a dish at the stove is one's, and takes more than twice as long). Otherwise `after` those, before the odd jobs of a quiet
  * moment. `plates`: the plating place bare with food on the fire, plates for it before he goes. A pot to be put on (`pots`: the day's first of rice
  * and of soup, one empty with somebody sat waiting on it, a tokkuri long asked for) goes before them all the same: soon done, seldom, and the whole
@@ -46,8 +52,25 @@ export function fetchTurn(s: { lone: boolean; due: null | 'some' | 'bare'; trips
   /** clean plates at the plating place or on their way to it, those in the racks, and what's on the fire */
   plates: number; racks: number; onFire: number }): 'plates' | 'first' | 'after' | null {
   if (!s.lone || !s.due) return null
-  if (s.due === 'some' || s.pots || s.trips >= (s.waiting >= TRIPS_WAIT ? TRIPS_RUN : 1)) return 'after'
+  if (s.due === 'some' || s.pots || s.trips >= tripsRun(s.waiting)) return 'after'
   return s.plates <= 0 && s.racks > 0 && s.onFire > 0 ? 'plates' : 'first'
+}
+
+/** (item 1965) till when of an afternoon the evening's rice is left to the owner to say he'll wash and to go and wash (game/kitchen/rice's riceErrandDue): half an hour before the doors open */
+export const OWNER_RICE_BY = OPEN_AT - 30
+/**
+ * (item 1965, and item 1117's 「再還未營業前員工就應該得陸續先進店裡來忙一些前置作業。」) what a cook who's in before the doors open does next, the rice-ball counter set out (`ready`): the evening's soup
+ * (`soup`: none in the pot; a few minutes' work, and it heats by itself), its rice (`rice`: none put on for tonight, the owner not at it nor off to it) from OWNER_RICE_BY on, then plates out to
+ * the plating place (`plates`: it's short of them). All three were begun on once the doors were open: with the one cook in, the first customers' fish lay an hour and a quarter in its store before
+ * anybody came for it, and as many as five of them had given up on half of what they'd ordered
+ */
+export const beforeDoors = (s: { minute: number; ready: boolean; soup: boolean; rice: boolean; plates: boolean }): 'soup' | 'rice' | 'plates' | null =>
+  !s.ready ? null : s.soup ? 'soup' : s.rice && s.minute >= OWNER_RICE_BY ? 'rice' : s.plates ? 'plates' : null
+/** (item 1965) whose the kitchen's getting ready is, of those down for the early shift, in right behind the floor's (game/staff/commute's arrivalsOf): the second cook, who sets the rice-ball
+ * counter out (game/service/counterCare's careWho), or the third with no second */
+export function readiesKitchen(crew: readonly (Cook & { id: string })[]): ReadonlySet<string> {
+  const who = crew.find((w) => w.role === 'chef') ?? crew.find((w) => w.role === 'sous')
+  return new Set(who ? [who.id] : [])
 }
 
 /**
@@ -86,6 +109,17 @@ export const seatsFirst = (s: { bench: number; dirty: number; serversBusy: boole
 
 /** (item 842) how long a customer's bowls or tokkuri wait on the busy third cook before a free hand fills or pours them (the game's minutes) */
 export const HELP_AFTER = 10
+/** (item 1965) all three places at the plating place taken: what comes off the fire for a fourth customer can only wait beside it (up to an hour and a quarter, and as often as not its customer
+ * was gone by then); and how many jobs of her own come between two she carries out, one only with it full */
+const PLACES_FULL = 3, OWN_BETWEEN = 2
+/**
+ * (item 1965) whether the only cook in carries what's plated out before her own next job, the oldest of it having stood `wait` minutes, the floor all at something. With orders or a dish of hers
+ * somebody waits on (`owed`) turn about with those (`own`, how many of them she's done since she last carried one), OWN_BETWEEN to each, one with the plating place full: one out and back is nine minutes
+ * for one dish, a trip to the stores six for two or three customers'. Over four nights with one server in and her the only cook, what came off the fire stood there 33 minutes on average and 96 at
+ * the most, ten plates at three in the morning, while she washed skewers, filled the low rack and put the next pot of rice on
+ */
+export const carriesFirst = (s: { wait: number; plated: number; serversBusy: boolean; owed: boolean; own: number }) =>
+  s.serversBusy && s.wait >= HELP_AFTER && (!s.owed || s.own >= (s.plated >= PLACES_FULL ? 1 : OWN_BETWEEN))
 /** (item 1037, the Tester window's 890) how long a customer's bowls wait on the busy third cook before the second cook leaves his board to
  * fill them himself (the game's minutes; the servers lend a hand at HELP_AFTER): at HELP_AFTER he was out for them 34 to 47 times an
  * evening, the orders waiting on him to be fetched and skewered meanwhile, every grilled dish the later to the plating place (from the

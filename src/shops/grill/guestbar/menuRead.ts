@@ -107,6 +107,12 @@ type Reader = {
    * before this is called, so it's put back from here first */
   at: THREE.Vector3
 }
+/** (item 1974) what's walked by wayTo and walkOn: a reader's way, or that of one in under the eave out of the rain (guestbar/eaveWait) */
+export type Walk = Pick<Reader, 'path' | 'n' | 'd' | 'len' | 'vel' | 'way2' | 'way3'>
+export const newWalk = (): Walk => {
+  const path: Reader['path'] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+  return { path, way2: [path[0], path[1]], way3: [...path], n: 2, d: 0, len: 0, vel: 0 }
+}
 /** each takeaway's visit: their reads of it, how long since the last ended (s), whether they've turned their head to it, how long they've
  * stood out there (s), and their glance's time left (s) */
 type Visit = { reads: number; since: number; glanced: boolean; stood: number; glance: number; gaze: Gaze }
@@ -117,6 +123,11 @@ type Seen = { dish: FrontDish; at: number; passed: boolean; ordered: boolean; th
  * over their feet */
 export type Thought = { obj: THREE.Object3D; dish: FrontDish | null; at: number; until: number; h: number }
 
+/** (item 1974) where the way in crosses the line they walk along out there, with no board in the scene to have it from */
+export function laneFrom(cs: Counter[]) {
+  doorFrame(cs)
+  if (!SLATE.ok) doorInto(DOOR_LANE.x, READ_Z, SLATE.lane)
+}
 export const BOARD_READ = keep(import.meta.hot, 'BOARD_READ', {
   readers: new Map<number, Reader>(),
   visits: new Map<number, Visit>(),
@@ -233,7 +244,7 @@ const PA_N = new THREE.Vector3()
 
 // ---- the doorway's frame (bar's doorAt), worked out once for the counters as they stand
 const DOOR = { cs: null as Counter[] | null, o: new THREE.Vector3(), x: new THREE.Vector3(), z: new THREE.Vector3() }
-function doorFrame(cs: Counter[]) {
+export function doorFrame(cs: Counter[]) {
   if (DOOR.cs === cs) return
   DOOR.cs = cs
   DOOR.o.copy(doorAt(cs, 0, 0))
@@ -243,7 +254,7 @@ function doorFrame(cs: Counter[]) {
 const DF = new THREE.Vector3()
 const doorX = (p: THREE.Vector3) => DF.copy(p).sub(DOOR.o).dot(DOOR.x)
 const doorZ = (p: THREE.Vector3) => DF.copy(p).sub(DOOR.o).dot(DOOR.z)
-const doorInto = (x: number, z: number, out: THREE.Vector3) => out.copy(DOOR.o).addScaledVector(DOOR.x, x).addScaledVector(DOOR.z, z).setY(0)
+export const doorInto = (x: number, z: number, out: THREE.Vector3) => out.copy(DOOR.o).addScaledVector(DOOR.x, x).addScaledVector(DOOR.z, z).setY(0)
 
 const SP = { p: new THREE.Vector3(), f: new THREE.Vector3() }
 /** where it is this frame, and the places before it (false: no board in the scene) */
@@ -332,7 +343,7 @@ function think(id: number, obj: THREE.Object3D | undefined, dish: FrontDish | nu
   BOARD_READ.ver++
 }
 /** set their way: from where they are to `a` (and on to `b`) */
-function wayTo(r: Reader, from: THREE.Vector3, a: THREE.Vector3, b?: THREE.Vector3) {
+export function wayTo(r: Walk, from: THREE.Vector3, a: THREE.Vector3, b?: THREE.Vector3) {
   r.path[0].copy(from).setY(0); r.path[1].copy(a).setY(0)
   r.n = 2
   if (b) { r.path[2].copy(b).setY(0); r.n = 3 }
@@ -343,7 +354,7 @@ function wayTo(r: Reader, from: THREE.Vector3, a: THREE.Vector3, b?: THREE.Vecto
 const WK = new THREE.Vector3()
 /** a step along their way (eased in and out) at up to `most` (the world's units a second), their place and facing on it; brought to a stop
  * while someone's just ahead of them on it; true once they're at its end */
-function walkOn(r: Reader, v: BoardWaiter, most: number, step: number, o: THREE.Object3D | undefined) {
+export function walkOn(r: Walk, v: BoardWaiter, most: number, step: number, o: THREE.Object3D | undefined) {
   const left = r.len - r.d
   let d = r.d, i = 0
   while (i < r.n - 2 && d > r.path[i].distanceTo(r.path[i + 1])) { d -= r.path[i].distanceTo(r.path[i + 1]); i++ }
@@ -436,6 +447,13 @@ function giveWay(r: Reader, v: BoardWaiter, step: number, o: THREE.Object3D | un
 }
 /** their hand up toward `up` (0..1) at HAND_S a lift */
 const handTo = (r: Reader, up: number, step: number) => { r.reach = up > r.reach ? Math.min(up, r.reach + step / HAND_S) : Math.max(up, r.reach - step / HAND_S) }
+/** (item 1974) the rain come on while they're over at it: let go of where they are, which is written into `at` (not over there: left as it is) */
+export function leaveBoard(v: BoardWaiter, at: THREE.Vector3) {
+  const r = BOARD_READ.readers.get(v.id)
+  if (!r) return
+  at.copy(r.at)
+  letGo(v, r, false)
+}
 /** let go of them: their hand down, their look let be, counted as read */
 function letGo(v: BoardWaiter, r: Reader | undefined, read: boolean) {
   if (r) { r.gaze.until = 0; if (GAZE.get(v.id) === r.gaze) GAZE.delete(v.id) }

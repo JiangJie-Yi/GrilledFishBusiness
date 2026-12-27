@@ -6,6 +6,9 @@
   --money: #1d6b34;
   --bond-mid: #75685a;
   --bond-warm: #25733c;
+  /* (item 1960: the relations chart's small print, and the paper its marks are cut out of) */
+  --rel-soft: #6b5645;
+  --rel-paper: #fffaf0;
   /* (item 1861: the sheet solid, its frame the panels' one; four rules, here and in panels.css, each laid a thinner glass over the last) */
   background: var(--sheet);
   border: 3px solid #5a3d28;
@@ -229,6 +232,8 @@
     --money: #9fe3ae;
     --bond-mid: #a89c8c;
     --bond-warm: #5cba78;
+    --rel-soft: #cdbda6;
+    --rel-paper: #2b2521;
     --seat-ring: rgb(246 236 216 / 0.45);
   }
   :root:not([data-theme='light']) .ofc-person,
@@ -245,6 +250,8 @@
   --money: #9fe3ae;
   --bond-mid: #a89c8c;
   --bond-warm: #5cba78;
+  --rel-soft: #cdbda6;
+  --rel-paper: #2b2521;
   /* (item 1063: the open seats' dashed rings, light on the dark (menu-board.css's .ofc-seat-ring)) */
   --seat-ring: rgb(246 236 216 / 0.45);
 }
@@ -582,7 +589,7 @@
   :root:not([data-theme='light']) .office .rel-ask, :root:not([data-theme='light']) .office .rel-mate { background: rgb(217 84 110 / 0.16); }
   :root:not([data-theme='light']) .office .rel-ask p, :root:not([data-theme='light']) .office .rel-mate p { color: #f0dcd4 !important; }
   :root:not([data-theme='light']) .office .rel-ask button, :root:not([data-theme='light']) .office .rel-mate button, :root:not([data-theme='light']) .office .rel-gift { background: rgb(255 255 255 / 0.06); border-color: rgb(246 236 216 / 0.28); }
-  :root:not([data-theme='light']) .office .rel-ask button:first-child { background: #d9546e; border-color: #a3324a; color: #fff !important; }
+  :root:not([data-theme='light']) .office .rel-ask button.is-yes { background: #d9546e; border-color: #a3324a; color: #fff !important; }
   :root:not([data-theme='light']) .office .rel-gift:not(:disabled):hover { background: rgb(255 255 255 / 0.13); }
   :root:not([data-theme='light']) .office .rel-gift em { color: #a99a8c !important; }
   :root:not([data-theme='light']) .office .rel-gift.is-love em { color: #ff8fa8 !important; }
@@ -620,7 +627,7 @@
 :root[data-theme='dark'] .office .rel-ask, :root[data-theme='dark'] .office .rel-mate { background: rgb(217 84 110 / 0.16); }
 :root[data-theme='dark'] .office .rel-ask p, :root[data-theme='dark'] .office .rel-mate p { color: #f0dcd4 !important; }
 :root[data-theme='dark'] .office .rel-ask button, :root[data-theme='dark'] .office .rel-mate button, :root[data-theme='dark'] .office .rel-gift { background: rgb(255 255 255 / 0.06); border-color: rgb(246 236 216 / 0.28); }
-:root[data-theme='dark'] .office .rel-ask button:first-child { background: #d9546e; border-color: #a3324a; color: #fff !important; }
+:root[data-theme='dark'] .office .rel-ask button.is-yes { background: #d9546e; border-color: #a3324a; color: #fff !important; }
 :root[data-theme='dark'] .office .rel-gift:not(:disabled):hover { background: rgb(255 255 255 / 0.13); }
 :root[data-theme='dark'] .office .rel-gift em { color: #a99a8c !important; }
 :root[data-theme='dark'] .office .rel-gift.is-love em { color: #ff8fa8 !important; }

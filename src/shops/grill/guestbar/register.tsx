@@ -32,6 +32,7 @@ import { CashModels, CashPile, useCash, useCashShape } from '@/shops/grill/till/
 import { changeShapes, CUP_MOST, cupShape, NOTE_UP, REG_CUPS, REG_WELLS, shareOf, tenderShape, WELL_MOST, wellShape } from '@/shops/grill/till/cashModel'
 import { cashName, cashText, isNote, piecesOf } from '@/data/cash'
 import { currencyNow, type Currency } from '@/data/currency'
+import { PAY_SHORT } from '@/game/world/payStep'
 import { CHANGE_SLIP_STEPS, CHANGE_STEPS, newTrayNow, NOTE_STEPS, takeOut, trayAt, trayBeats, type Denom, type TrayNow } from '@/game/money/till'
 import { CARD_DONE, CARD_OK, CARD_TAP, CARRIER, cardAt, FEED_K, fedOut, invoiceOf, lastRung, newScanNow, PAY_TAP, RING_MOST, ringGo, RUNG_K, scanAt, SLIP_STEPS, takesUp, TORN_K } from '@/game/money/invoice'
 import { cashierIn, LATE_GRIPE, TILL_CASH, TILL_STATE, POINTER_HINT, tipOver, PAY_REACH, PAY_HANDS, TILL_COUNT, TILL_PREP } from '@/shops/grill/bar'
@@ -49,6 +50,7 @@ import { getClock } from '@/ui/kit/clockStore'
 import { dateAt } from '@/game/world/clock'
 import { tl } from '@/data/i18n'
 import { FOLK_FIT } from './decorTex'
+import { MenuPile } from './menuPile'
 import { PEOPLE_SCALE } from './fixedSizes'
 
 /** the boxes on the till's low shelf, each its own piece, and its name in the developer panel */
@@ -254,10 +256,17 @@ function RegisterImpl({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       </Movable>
       <Movable id="till-ingot" label="元寶"><StaticBatch plain>
       <group position={at} rotation-y={yaw}>
-      {/* a gold ingot (元寶) on its red stand, for wealth, between the bell and the cat (blender/tilldesk.py) */}
-      <group position={[-0.3, top, -0.34]} rotation-y={0.3} scale={1.5}><TillDeskPiece name="TillIngot" /></group>
+      {/* a gold ingot (元寶) on its red stand, for wealth, by the money tree (blender/tilldesk.py); item 1964, the owner's 「元寶往左移」: 21 cm along to it, the menus where it stood */}
+      <group position={[-0.09, top, -0.34]} rotation-y={0.3} scale={1.5}><TillDeskPiece name="TillIngot" /></group>
       </group>
       </StaticBatch></Movable>
+      <Movable id="till-menus" label="菜單（一疊）">
+      <group position={at} rotation-y={yaw}>
+      {/* (item 1964, the owner's 「然後增加一疊menu，總共12份」) the shop's twelve menus in a pile (guestbar/menuPile), at the till's corner by the gate, their covers read from the
+          customers' side; fewer of them as they're taken along the bar */}
+      <group position={[-0.417, top, -0.32]} rotation-y={Math.PI + 0.07}><MenuPile /></group>
+      </group>
+      </Movable>
       <Movable id="till-tree" label="招財樹"><StaticBatch plain>
       <group position={at} rotation-y={yaw}>
       {/* a money tree (pachira) in its red pot, by the cat (blender/tilldesk.py) */}
@@ -391,6 +400,8 @@ const CUST_HELD = { note: -1, change: -1, noteTray: new THREE.Vector3(), changeT
   cg: null as THREE.Object3D | null, root: null as THREE.Object3D | null, slip: -1, slipTray: new THREE.Vector3(), slipOff: new THREE.Vector3(),
   ig: null as THREE.Object3D | null, thing: null as THREE.Object3D | null, thingOff: new THREE.Vector3() }
 const FOLLOW_H = new THREE.Vector3()
+/** (item 1953) from the middle of their hand to their note's, held out before it by its near end: over the tray's middle with their hand short of that (PAY_SHORT) */
+const NOTE_OFF = new THREE.Vector3(PAY_SHORT.note[0], -0.02, PAY_SHORT.note[1])
 function followHand(hand: THREE.Vector3) {
   const h = CUST_HELD
   if (!h.root || (h.note < 0 && h.change < 0 && h.slip < 0 && !h.thing)) return
@@ -398,7 +409,7 @@ function followHand(hand: THREE.Vector3) {
   if (h.thing) h.thing.position.copy(FOLLOW_H).add(h.thingOff)
   if (h.slip >= 0 && h.ig) slipUp(h.ig, FOLLOW_H)
   if (h.note >= 0 && h.tg) {
-    h.tg.position.lerpVectors(FOLLOW_H, h.noteTray, h.note)
+    h.tg.position.copy(FOLLOW_H).add(NOTE_OFF).lerp(h.noteTray, h.note)
     h.tg.position.y += Math.sin(Math.PI * h.note) * 0.03
   }
   if (h.change >= 0 && h.cg) {
@@ -612,8 +623,11 @@ const FLAT_DOWN = 0.018, IN_PALM = PREP_UNDER + 0.0052, SLIP_OUT = 0.018, SLIP_U
 /** the customer's hand at the scanner (from its window's middle: their phone out before it, 1.6 cm over the glass) and at the reader (from its
  * middle, their card out over its screen), and how they hold each: from their hand's middle to the phone's (its screen up, and face down) and
  * the card's */
-const SCAN_HAND = new THREE.Vector3(0, 0.044, -0.056), CARD_HAND = new THREE.Vector3(0, 0.05, -0.04)
-const PHONE_FWD = 0.056, PHONE_Y = [0.02, -0.025] as const, CARD_OFF = new THREE.Vector3(0, -0.022, 0.05)
+// (item 1953: each held by its near end, so the hand's as far short of the machine as that lets it; the phone out the way their arm goes, SCAN_YAW round from
+// straight across the counter)
+const SCAN_YAW = 0.7, PHONE_FWD = 0.085, PHONE_OUT = [Math.sin(SCAN_YAW) * PHONE_FWD, Math.cos(SCAN_YAW) * PHONE_FWD] as const
+const SCAN_HAND = new THREE.Vector3(-PHONE_OUT[0], 0.044, -PHONE_OUT[1]), CARD_HAND = new THREE.Vector3(0, 0.05, -0.075)
+const PHONE_Y = [0.02, -0.025] as const, PHONE_Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), SCAN_YAW), CARD_OFF = new THREE.Vector3(0, -0.022, 0.085)
 /** her hand over from the last dish to the tablet's button to settle the bill, at the longest, and back from it by (the payment's own time) */
 const TO_PAY = 0.08, RING_BACK = 0.29
 /** her hand from what she's at on the tablet to a card that's come (s) */
@@ -893,7 +907,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       let lift = tn.lift
       if (sn.reach > 0) { PAYER_AT.copy(SPOT.scan).add(SCAN_HAND); reach = sn.reach; lift = sn.lift; thing = 'phone' }
       else if (card && tn.grip === 'note') { PAYER_AT.copy(SPOT.reader).add(CARD_HAND); reach = tn.reach; thing = 'card' }
-      else { onTray(0, tn.grip === 'note' ? NOTE_HAND : CHANGE_HAND, 0, PAYER_AT); reach = tn.grip === 'change' && !takesUp(TILL_STATE.change, card, paper) ? 0 : tn.reach }
+      // (item 1953: at the tray's near edge, not over its middle; its own frame's turned round to them)
+      else { const at = PAY_SHORT[tn.grip]; onTray(at[0], tn.grip === 'note' ? NOTE_HAND : CHANGE_HAND, at[1], PAYER_AT); reach = tn.grip === 'change' && !takesUp(TILL_STATE.change, card, paper) ? 0 : tn.reach }
       if (lift > 0) PAYER_AT.y += Math.max(0, top + PAYER_LIFT - PAYER_AT.y) * lift
       // (the cashier's: her other hand where it is as she sits idle; her working hand by her, ready, where what it's at doesn't take it)
       CASH_A.set(seat.ready[0], top + seat.ready[1], seat.ready[2])
@@ -1070,7 +1085,7 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
         tg.quaternion.copy(MONEY_Q)
         if (k < 0.46) {
           const drop = smooth(0.4, 0.46, k)
-          tg.position.lerpVectors(PAY_H, TV_S, drop)
+          tg.position.copy(PAY_H).add(NOTE_OFF).lerp(TV_S, drop)
           tg.position.y += Math.sin(Math.PI * drop) * 0.03
           if (theirs) { CUST_HELD.note = drop; CUST_HELD.noteTray.copy(TV_S) }
         } else if (held === 'note') {
@@ -1179,8 +1194,8 @@ function RegisterLive({ at, yaw, top, lang }: { at: THREE.Vector3; yaw: number; 
       if (held?.visible) {
         if (thing === 'phone') {
           const over = smooth(0.45, 0.95, reach)
-          held.quaternion.setFromAxisAngle(X_AXIS, Math.PI / 2).multiply(SLIP_Q.setFromAxisAngle(UP, Math.PI * over))
-          CUST_HELD.thingOff.set(0, PHONE_Y[0] + (PHONE_Y[1] - PHONE_Y[0]) * over, PHONE_FWD)
+          held.quaternion.setFromAxisAngle(X_AXIS, Math.PI / 2).multiply(SLIP_Q.setFromAxisAngle(UP, Math.PI * over)).premultiply(PHONE_Q)
+          CUST_HELD.thingOff.set(PHONE_OUT[0], PHONE_Y[0] + (PHONE_Y[1] - PHONE_Y[0]) * over, PHONE_OUT[1])
           held.scale.setScalar(FOLK_FIT * folkSpec(payer).size * PEOPLE_SCALE * out)
         } else {
           held.quaternion.copy(CARD_Q)

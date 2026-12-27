@@ -39,7 +39,7 @@ export function inWith(id: string, on: ReadonlyMap<string, Span>): string[] {
 export type Short = { from: number; to: number; n: number; none: boolean }
 /** the ones who can be short of hands, the kitchen's two jobs one of them (each does the other's with nobody else in); the till can't, whoever serves rings them up with nobody at it */
 export const SIDES: readonly (readonly Role[])[] = [['chef', 'sous'], ['server'], ['stock']]
-/** where those jobs are short on a night: `in_` the hours of those of them down for it (hoursOn's), `needs` the crew the night's worth (rotaPlan's crewFor) */
+/** where those jobs are short on a night: `in_` the hours of those of them down for it (hoursOn's), `needs` the crew the night's worth (rotaPlan's crewOn) */
 export function shortOf(side: readonly Role[], in_: readonly Span[], needs: readonly Need[]): Short[] {
   const hours = seatHours(needs.map((n, i) => ({ id: String(i), ...n }))), want = needs.flatMap((n, i) => { const s = side.includes(n.role) && hours.get(String(i)); return s ? [s] : [] }), out: Short[] = []
   for (let m = NIGHT[0]; m < NIGHT[1]; m += 30) {

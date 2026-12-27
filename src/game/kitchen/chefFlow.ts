@@ -34,6 +34,11 @@ export type ChefPhase = 'idle' | 'toStore' | 'taking' | 'toBoard' | 'prepping'
 /** seconds: taking it out of where it's kept; preparing it on the board */
 export const TAKE_S = 0.7
 export const PREP_S = 1.6
+/** (item 1965) the clock of the owner's next look round at his fire and his board (every `pace` s) as his hands come free: a breath off it at the most. What he'd in them put down just after
+ * the last, he stood for the best part of a second with nothing, two hundred times a night, the next thing lying before him */
+export const LOOK_S = 0.12
+export const looksSoon = (clock: number, pace: number) => Math.max(clock, pace - LOOK_S)
+
 /** (item 1825) the last of preparing a skewered one: its rod pushed through it, this long on the real clock however fast the shop runs (the
  * rod growing in through it, roasting/rod's; the cook's hands shoving it in) */
 export const PUSH_S = 0.6

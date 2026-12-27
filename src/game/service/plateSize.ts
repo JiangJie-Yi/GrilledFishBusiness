@@ -37,6 +37,8 @@ export const PLATE_LIP = { foot: 0.01, top: 0, high: 0.0073 }
 /** the foot under a plate with corners: how far in from its edge all round, and how high the edge is over what it stands on (blender/
  * tableware.py; the tray's rim is under it: game/service/obon) */
 export const PLATE_FOOT = { in: 0.0235, up: 0.0086 }
+/** and under the round ones, the big and the small (ROUND_PROFILE's and ROUND_FOOT there): further in, the edge 8 mm up */
+export const ROUND_FOOT = 0.0396
 /** how far up one plate stands on another in a stack with nothing between them, off the models (blender/tableware.py; half a
  * millimetre over touching): nested in one its own shape, stood on its lip where it's another's. The cornered ones laid the same way round,
  * within 5 degrees (turned further they stand on each other's lips, as on a longer one's: 1.8 cm) */

@@ -31,7 +31,8 @@
  */
 import type { Role } from '@/data/staff'
 
-export type CrewEmote = 'none' | 'alarm' | 'anger' | 'shy' | 'sparkle' | 'gloom' | 'sweat' | 'note' | 'doze'
+// (item 1960: `heart`, two of them sweet on each other upstairs: asked for by the room there, never by how the evening's going)
+export type CrewEmote = 'none' | 'alarm' | 'anger' | 'shy' | 'sparkle' | 'gloom' | 'sweat' | 'note' | 'doze' | 'heart'
 
 export type CrewFeel = 'shy' | 'happy' | 'mad' | 'proud' | 'surprised'
 

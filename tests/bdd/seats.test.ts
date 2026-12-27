@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { expect } from 'vitest'
 import { feature, scenario } from './bdd'
@@ -105,6 +106,14 @@ feature('吧台的座位：全店 10 個，兩座吧台各 5 個，每個座位�
     then('兩頭的座位照舊，每座吧台多出來的中間那個是滿的一盒', (w) => { expect(keptBoxes(w.kept, SEATS_PER)).toEqual([10, 20, BOX_SHEETS, 30, 40, 50, 60, BOX_SHEETS, 70, 80]) })
     and('存檔裡只有前面幾個座位的，其他都當滿的', () => { expect(keptBoxes([10, 20, 30], SEATS_PER)).toEqual([10, 20, BOX_SHEETS, 30, ...Array(6).fill(BOX_SHEETS)]) })
     and('十個座位的存檔原樣讀回來', () => { const k = Array.from({ length: 10 }, (_, i) => i * 7); expect(keptBoxes(k, SEATS_PER)).toEqual(k) })
+  })
+
+  scenario('鞋櫃一個座位一格：第九、第十位的鞋子不會放進別人那一格', ({ given, then }) => {
+    given('鞋櫃的模型（一格一扇門）', (w) => {
+      const b = readFileSync('public/models/shoeCab.glb'), nodes = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()).nodes as { name?: string }[]
+      w.doors = nodes.flatMap((n) => { const m = /^ShoeDoor[LR](\d+)$/.exec(n.name ?? ''); return m ? [+m[1]] : [] }).sort((a: number, b: number) => a - b)
+    })
+    then('每個座位各有一格，格號就是座位的順序', (w) => { expect(w.doors).toEqual(GRILL_SEATS.map((_, i) => i)) })
   })
 
   scenario('吊燈掛在每兩位客人中間（店主要的）', ({ given, then, and }) => {

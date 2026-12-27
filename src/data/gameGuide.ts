@@ -10,7 +10,7 @@
 export type Tri = { zh: string; ja: string; en: string }
 /** what's drawn by a line: one of the staff's emotes (scene/crewEmote's stickers), the customers' anger and steam, or a glyph of the game's */
 export type GuideIcon =
-  | 'alarm' | 'anger' | 'shy' | 'sparkle' | 'gloom' | 'sweat' | 'note' | 'doze'
+  | 'alarm' | 'anger' | 'shy' | 'sparkle' | 'gloom' | 'sweat' | 'note' | 'doze' | 'sweet'
   | 'steam' | 'cross' | 'hop' | 'faceSmile' | 'faceFlat' | 'faceCross' | 'faceRage' | 'faceSad' | 'faceCry'
   | 'box' | 'person' | 'notes' | 'calendar' | 'refresh' | 'coin' | 'heart' | 'fast' | 'eye' | 'gamepad' | 'thumb' | 'receipt' | 'call' | 'drop' | 'bolt' | 'people' | 'list' | 'search' | 'globe' | 'tools' | 'ban' | 'undo'
 export type GuideLine = { icon: GuideIcon; head: Tri; text: Tri }
@@ -42,13 +42,13 @@ export const GAME_GUIDE: GuidePage[] = [
       { icon: 'receipt', head: t('結帳', '会計', 'Paying'),
         text: t('吃完到櫃檯付錢：付現進收銀機，刷卡在平板旁的刷卡機。收銀員先問載具，沒有載具就印發票。櫃檯最多請兩位，老闆也能拖過去幫忙。', '食べ終えたらレジで会計。現金はレジスター、カードはタブレット横の端末で。電子レシートか聞いて、なければ紙を印刷。レジは二人まで、店主を運んで手伝わせてもいい。', 'Done, they pay at the till: cash in the register, cards at the reader by the tablet. They’re asked for their e-invoice barcode; without one it’s printed. Two can work the counter, and the owner can be put there too.') },
       { icon: 'call', head: t('外帶與外送', '持ち帰りと出前', 'Takeaway, delivery'),
-        text: t('外送平台的單和外帶電話都從櫃檯的手機進來：響了，櫃檯的人去接，沒人在就點它自己接。做好裝袋，放在櫃檯後面等人來；外送員拿了就走，外帶的客人先付錢再拿。點手機看今天的單，忙不過來可以暫停接單。', 'デリバリーの注文も持ち帰りの電話も、レジのスマホに入る。鳴ったらレジ係が出る。誰もいなければクリックで受ける。できたら袋に詰めてレジの後ろへ。配達員は受け取るだけ、持ち帰りの客は会計してから受け取る。スマホを押すと今日の注文、手一杯なら受付を止められる。', 'Delivery orders and takeaway calls come in on the phone on the counter: whoever is there takes them, or click it yourself. Packed, they wait behind the till. Riders just collect; takeaway customers pay first. Click the phone for the day’s orders, or to pause them when you can’t keep up.') },
+        text: t('外送平台的單和外帶電話都從櫃檯的手機進來：響了，櫃檯的人去接；沒人在時，外送平台的單會自動接，電話由外場過去接，也可以點它自己接。做好裝袋，放在櫃檯後面等人來；外送員拿了就走，外帶的客人先付錢再拿。點手機看今天的單，忙不過來可以暫停接單。', 'デリバリーの注文も持ち帰りの電話も、レジのスマホに入る。鳴ったらレジ係が出る。誰もいなければ、アプリの注文は自動で受付、電話はホールが出る。クリックで受けてもいい。できたら袋に詰めてレジの後ろへ。配達員は受け取るだけ、持ち帰りの客は会計してから受け取る。スマホを押すと今日の注文、手一杯なら受付を止められる。', 'Delivery orders and takeaway calls come in on the phone on the counter: whoever is there takes them. With nobody there, an app’s order is accepted by itself and a server comes round for a call, or click it yourself. Packed, they wait behind the till. Riders just collect; takeaway customers pay first. Click the phone for the day’s orders, or to pause them when you can’t keep up.') },
       { icon: 'heart', head: t('評價', '評判', 'Reviews'),
         text: t('等太久、菜不好吃會扣分；評價越好，上門的客人越多。', '待たせすぎや味が悪いと評価が下がる。評判が良いほど客が増える。', 'Long waits and poor dishes cost you; the better your reviews, the more customers come.') },
       { icon: 'coin', head: t('成本與定價', '原価と値段', 'Cost and price'),
         text: t('每道菜有食材成本，售價自己定。賣得越多、評價越好，就越賺。', '料理ごとに原価があり、値段は自分で決める。', 'Each dish costs its ingredients; you set the price.') },
       { icon: 'calendar', head: t('深夜與收店', '深夜と閉店', 'Late and closing'),
-        text: t('過了午夜是深夜。04:00 最後點餐，客人走光、員工下班後，結算這一天。', '零時を過ぎたら深夜。04:00 ラストオーダー、客が帰りスタッフが上がると一日の締め。', 'Past midnight it\'s late night. Last orders at 04:00; once everyone\'s gone home, the day is totted up.') },
+        text: t('過了午夜是深夜。03:30 最後點餐，客人走光、員工下班後，結算這一天。', '零時を過ぎたら深夜。03:30 ラストオーダー、客が帰りスタッフが上がると一日の締め。', 'Past midnight it\'s late night. Last orders at 03:30; once everyone\'s gone home, the day is totted up.') },
       { icon: 'fast', head: t('加速', '早送り', 'Faster'),
         text: t('右上的快轉鍵是兩倍速；閉店時「前往下一個營業日」可以跳過等待。', '右上の早送りで2倍速。閉店中は「次の営業日へ」で待ち時間を飛ばせる。', 'Fast-forward top right doubles the speed; while shut, "Next business day" skips the wait.') },
     ],
@@ -85,6 +85,10 @@ export const GAME_GUIDE: GuidePage[] = [
         text: t('店裡很忙，或剛被催促：身體往前傾、動作變快。', '店が忙しい、または急かされた。前のめりで手早くなる。', 'The shop\'s busy, or you just hurried them: leaning in, quicker.') },
       { icon: 'note', head: t('音符', '鼻歌', 'Humming'),
         text: t('跟大家處得好又不忙，偶爾哼起歌來。', '仲が良くて忙しくない時、時々鼻歌。', 'Getting on well and not pressed: humming now and then.') },
+      { icon: 'sweet', head: t('愛心', 'ハート', 'A heart'),
+        text: t('住二樓的兩個人互有好感，在樓上打情罵俏、餵點心、靠著肩膀的時候。走到哪一步、為什麼，看「經營 → 關係」。', '二階で暮らす二人が好き合って、からかったり、食べさせたり、肩を寄せたりしている時。どこまで進んだか、なぜかは「経営 → 関係」で。', 'Two who live upstairs and like each other, teasing, sharing a bite or leaning close. How far it has gone, and why: Business, then Relations.') },
+      { icon: 'gamepad', head: t('二樓的生活', '二階の暮らし', 'Life upstairs'),
+        text: t('沒上班的人在樓上看書、看漫畫、打掃、聊天。點電視櫃上的主機，會有人來打電動，老闆有空也會上來。同住的兩個人吵起來，點其中一個就能去勸架；一直不管，會有人搬走。', '仕事のない人は二階で本や漫画、掃除、おしゃべり。テレビ台のゲーム機を押すと誰かが遊び、店主も手が空けば上がってくる。同じ部屋の二人がけんかを始めたら、どちらかを押して仲裁を。放っておくと出て行く人も。', 'Off work, they read, tidy up and chat upstairs. Click the console by the TV and somebody plays; the owner comes up too when he is free. When two up there quarrel, click one of them to sit them down; let it go on and one moves out.') },
       { icon: 'thumb', head: t('稱讚與催促', '褒める・急かす', 'Praise, hurry'),
         text: t('點員工：稱讚（上班滿 4 小時、一天一次，好感 +3）；催促（一陣子變快，好感略降，隔一陣子才能再催）。', 'スタッフを押す：褒める（4時間以上勤務で1日1回、好感+3）。急かす（しばらく速くなるが好感は少し下がる）。', 'Click one of them: Praise (after 4 hours on, once a day, +3) or Hurry (quicker a while, a little less fond).') },
     ],

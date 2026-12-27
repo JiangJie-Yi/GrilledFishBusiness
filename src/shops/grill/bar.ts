@@ -56,6 +56,7 @@ import { newDue, readyFor, stillDue } from '@/game/staff/ownerDue'
 import { minutesNow } from '@/ui/kit/clockStore'
 import { GAME_SPEED } from '@/scene/kit/speed'
 import { yen as ofYen } from '@/data/osaka'
+import { PAY_AT_X, PAY_FOOT_X, PAY_ROUND, PAY_STEP_Z, PAY_TURN } from '@/game/world/payStep'
 import { currencyNow, moneyFigure, onCurrency } from '@/data/currency'
 import { unitsOf } from '@/data/cash'
 import { replaces } from '@/scene/kit/hot'
@@ -1564,6 +1565,14 @@ replaces(import.meta.hot, onCurrency(() => {
 export const SAFE_TRIP = keep(import.meta.hot, 'SAFE_TRIP', { on: false, t: 0, walk: 2.4, put: false, at: 0, back: 0 as 0 | 1 | 2, forced: false })
 // (a page kept over a hot reload from before `back` was)
 SAFE_TRIP.back ??= 0
+/** (item 1960) the owner up in the room with those living in for a while (game/staff/ownerVisit): `on` from his foot on the stair till he's down it again (staff/Boss: not drawn
+ * downstairs meanwhile; rooms/dorm/OwnerVisit draws him up there), `t` how long since (s, the game's), `len` how long he means to stay; `leave`, his time's up or he's wanted, for
+ * `left` s now; `gone`, down out of sight on its steps again (the room's, while it's looked at: `seen`); `done` the last of the day's visits he made; `asked`, the player's asked him
+ * up there; `at`, when he set off (performance.now()), `last` the same by the clock (its minutes from day 0); the player looking in on them up there: `since` when, `eyes` last
+ * (performance.now()); `talk`, two at odds up there he's asked up to sit down (the player's click on one of them: rooms/dorm/homeNow's sitDown) */
+export const HOME_VISIT = keep(import.meta.hot, 'HOME_VISIT', { on: false, t: 0, len: 0, leave: false, left: 0, gone: false, seen: -1e9, done: '', asked: -1e9, at: -1e9, can: false, game: false, last: -1e9, eyes: -1e9, since: -1e9,
+  talk: null as readonly [string, string] | null })
+if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __homeVisit: HOME_VISIT })
 /** (item 1741) whether each of those living in could see the owner at the safe this frame, as the room upstairs draws them (rooms/DormRoom's
  * Resident, while it's drawn: `at`, performance.now()); rooms/safeWatch reckons it from the clock and the shop besides, the room or not */
 export const SAFE_EYES = keep(import.meta.hot, 'SAFE_EYES', new Map<string, { sees: boolean; at: number }>())
@@ -1721,32 +1730,29 @@ export const billOf = (items: number, drink?: DrinkId) => Math.max(1, items) * 3
 /** the figures on the register's displays: a number with its thousands comma, in the currency shown (item 1738: NT$ and yen whole, US
  * dollars to the cent; it was the books' NT$ figure, under a yen sign on the till's screen) */
 export const yen = (n: number) => moneyFigure(n)
-/** (items 1219, 1356, 1382) how much further in along the till than its middle those paying stand (see payOf): before the change tray on
- * the walnut stand behind the partition, the tray's middle 10 cm to their right (their right hand straight out over the partition to it),
- * and clear of the genkan's step past them (at 0.44 a grown-up's side went 2.7 cm into its kamachi) */
-const PAY_BACK = 0.38
-/** (item 1356) how far in along the till from its middle those paying stood before (item 1219's PAY_BACK): where a server hands a takeaway
+/** (item 1356) how far in along the till from its middle those paying stood at first (item 1219): where a server hands a takeaway
  * over at the genkan's step is still found from there (payOf's `front`) */
 const TILL_FRONT = 0.17
 /**
- * Where a customer pays on the way out: they stand before the till (on the floor of the room, just short of the
- * genkan's step), reached from the aisle by a lane past the bar's end, and go on from there to the door.
+ * Where a customer pays on the way out: up on the small step before the till (item 1953: game/world/payStep), before the change tray on the
+ * walnut stand behind its partition (items 1356, 1382), turned a little to it (payYaw); reached from the aisle, and on from there
+ * to the door. `foot`: before the step's front, where they go up it from and come down it to; `round`: its corner, for one who's been waiting
+ * in the genkan's corner by the till
  */
 export function payOf(cs: Counter[]) {
   const c0 = cs[0]
   const at = (along: number, lay: number) => c0.at.clone().addScaledVector(c0.along, roomEnd(c0) + along).addScaledVector(c0.lay, lay)
-  // (stood a step back from the counter's marble edge, which comes to their chest: close, it went into them)
-  // (item 1219: and PAY_BACK further in along the till than its middle: the takeaway waiting in the genkan's corner was taken in off the
-  // sliding door (guestbar/service's TAKEOUT_WAIT), and stood 0.3 from those paying, in them, both a good 0.3 round)
-  // (items 1356 and 1382: and before the change tray, on the walnut stand behind the till's partition (the partition's top as high as their
-  // heads): their right hand up over it and down to the tray, straight out from them)
-  // (item 1356: the lane's turn up to the till no further along it than their place: at 0.4, their place at 0.37, they came up to the till
-  // 3 cm off it and stepped across to it)
-  const pay = TILL.along - PAY_BACK, lay = TILL.lay - TILL.D / 2 - 0.46
-  // (item 1356: and where they stood before, `front` (TILL_FRONT in along it): where a server hands a takeaway over at the genkan's step is
-  // found from it (GuestBar3D's takeoutWay), as it was: found from where those paying stand now, it was 6 cm further from the customer
+  // (item 1356: and where they stood at first, `front` (TILL_FRONT in along it): where a server hands a takeaway over at the genkan's step is
+  // found from it (GuestBar3D's takeoutWay), as it was: found from where those paying stood then, it was 6 cm further from the customer
   // waiting for it, tests/e2e/_tw1356.mjs)
-  return { spot: at(pay, lay), lane: at(Math.min(0.4, pay), lay), aisle: at(0.4, -aisleOf(c0)), front: at(TILL.along - TILL_FRONT, lay) }
+  const front = at(TILL.along - TILL_FRONT, TILL.lay - TILL.D / 2 - 0.46)
+  return { spot: doorAt(cs, PAY_AT_X, PAY_STEP_Z), foot: doorAt(cs, PAY_FOOT_X, PAY_STEP_Z), round: doorAt(cs, PAY_ROUND.x, PAY_ROUND.z), aisle: at(0.4, -aisleOf(c0)), front }
+}
+
+/** (item 1953) which way one paying there is turned: to the counter, and round a little to the tray */
+export const payYaw = (cs: Counter[]) => {
+  const { lay, along } = cs[0], c = Math.cos(PAY_TURN), s = Math.sin(PAY_TURN)
+  return Math.atan2(lay.x * c + along.x * s, lay.z * c + along.z * s)
 }
 
 /** how tall the raised lip along the counters' cook's side stands over their tops (item 416, the owner's 「客人區與老闆的圍牆架高一些，最少兩倍」:
@@ -1962,10 +1968,11 @@ export function crewAway(out: { id: string | null; walker: Shown | null }, id: s
  * `queued`, how many of the orders wait in their stores for the second cook (Roasting): the torch (kitchen/torch, item 1562) calls him only
  * with none; `due` (item 1975), how many of them he could go for now (kitchenCrew's ordersForCook): he's off his board to help out only with none; `seats` (item 1975), somebody's on
  * the bench with a place left dirty and the floor all at something: ahead of what the only cook in gets ready for later
+ * (item 1965) `carry`: what's plated out has waited, the floor all at something: carried by the only cook in before her own next job (kitchenCrew's carriesFirst), `own` how many of those she's done since the last she carried
  * (item 1842) `stays`: there's some of the closing up left for him with the shop left: not off home yet (CrewWalk), back out to it from his board
  */
 export const HELPER_OUT = keep(import.meta.hot, 'HELPER_OUT', { id: null as string | null, walker: null as Shown | null, home: new THREE.Vector3(), face: new THREE.Vector3(0, 0, 1),
-  homeSet: false, atBoard: false, spareAt: -Infinity, wanted: false, heldFrom: -1, queued: 0, due: 0, stays: false, seats: false })
+  homeSet: false, atBoard: false, spareAt: -Infinity, wanted: false, heldFrom: -1, queued: 0, due: 0, stays: false, seats: false, carry: false, own: 9 })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __helperOut: HELPER_OUT })
 /** the dish dryer in the sink's cabinet (game/plates' Dryer: what's in it, its time left); `open`, its door down (0..1) to load or unload it
  * (Sink.tsx draws it, GuestBar3D runs it) */

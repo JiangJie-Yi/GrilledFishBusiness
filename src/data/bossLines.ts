@@ -152,7 +152,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
     { zh: '魚還剩幾條……', ja: '魚、あと何尾だ……', en: 'How many fish left…' },
     { zh: '今晚有點冷清啊。', ja: '今夜はちょっと静かだな。', en: 'Quiet night tonight.', when: ['empty'] },
   ],
-  // (00:00-04:00: the deep night)
+  // (00:00-03:30: the deep night)
   openLate: [
     { zh: '夜深了，火別太大。', ja: '夜も更けた、火は控えめに。', en: 'Late now, easy on the fire.', when: ['lit'] },
     { zh: '末班車都走了，還有客人呢。', ja: '終電も行ったのに、まだ客がいる。', en: "The last train's gone and they're still here.", when: ['guests'] },
@@ -164,7 +164,7 @@ export const BOSS_LINES: Record<BossSituation, BossLine[]> = {
     { zh: '再撐幾個小時。', ja: 'あと何時間か、踏ん張ろう。', en: 'A few more hours.' },
     { zh: '沒客人了，等下一位吧。', ja: '客が引けたな、次を待とう。', en: 'No one in. Wait for the next.', when: ['empty'] },
   ],
-  // (04:00 on: the last orders, the shop shutting)
+  // (03:30 on: the last orders, the shop shutting)
   openLast: [
     { zh: '最後點餐囉。', ja: 'ラストオーダーだ。', en: 'Last orders now.' },
     { zh: '今天的最後一條魚！', ja: '今日最後の一尾だ！', en: 'Last fish of the day!', when: ['food'] },

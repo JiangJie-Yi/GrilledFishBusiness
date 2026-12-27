@@ -31,11 +31,14 @@ feature('收店後飯糰台不留食材，開店前再擺出來（第 1972 項�
       expect(counterWants({ ...night, closing: true, leaving: true })).toBe('away')
     })
   })
-  scenario('誰去做', ({ then, and }) => {
+  scenario('誰去做', ({ then, and, but }) => {
     then('收的是三廚，擺的是二廚', () => { expect(careWho('away', [second(), third()])).toBe('third'); expect(careWho('out', [second(), third()])).toBe('second') })
     and('那一位在忙或沒來，另一位去', () => { expect(careWho('away', [second(), third(false)])).toBe('second'); expect(careWho('out', [third()])).toBe('third') })
     and('兩位都在忙就等一下', () => { expect(careWho('away', [second(false), third(false)])).toBe('') })
     and('一位廚師都沒請，老闆自己來', () => { expect(careWho('away', [])).toBe(CARE_OWNER); expect(careWho('out', [])).toBe(CARE_OWNER) })
+    // (item 1965, a whole night: the only cook in stood half an hour at it from half past four on, the one server at the till, every place dirty, the owner with his fire out and nothing to do)
+    and('打烊後廚房只剩一位：老闆的火收了，他來收，廚師去外場幫忙', () => { expect(careWho('away', [second()], true)).toBe(CARE_OWNER); expect(careWho('away', [second()])).toBe('second') })
+    but('廚房有兩位、或是開店前要擺出來，照舊', () => { expect(careWho('away', [second(), third()], true)).toBe('third'); expect(careWho('out', [second()], true)).toBe('second') })
   })
   scenario('跳時間、重新整理進來，也是收好的樣子', ({ then, and, but }) => {
     const s = { to: 'away' as const, open: false, skipped: false, hadCooks: false, waited: 0 }

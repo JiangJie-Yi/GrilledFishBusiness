@@ -5,6 +5,7 @@ import { BAR_TOP } from './barPlaces'
 import { TRAY_WOOD, BAR_BASE_WOOD, panelBox } from './common'
 import { COVE_GLOW, ROUNDED_SLAB } from './barTop'
 import { DRAWER, BarPiece } from './barTableware'
+import { TRAY } from '@/shops/grill/guestbar/seatTrays'
 
 function BarCounterImpl({ c, gate, noTop = false, butt = false }: { c: Counter; gate?: Gate
   /** its far end runs into the first counter's side */
@@ -64,6 +65,8 @@ function BarCounterImpl({ c, gate, noTop = false, butt = false }: { c: Counter; 
           <group key={n} position={[x, BAR_TOP, 0]}>
             {/* (the case its drawer runs in, under the top's edge on the customer's side, to their right: BarDrawers draws the drawer) */}
             <group position={[DRAWER.x, -0.06, DRAWER.z]}><BarPiece name="BarDrawerCase" grain={n} /></group>
+            {/* (item 1966: and the shallow one's, for a menu and their phone) */}
+            <group position={[TRAY.x, TRAY.y, TRAY.z]}><BarPiece name="BarTrayCase" grain={n + 1} /></group>
             {/* (each customer's plate is set down a little back of the middle of their place and cleared away by GuestBar3D) in front of it,
                 nearest them, the pair of chopsticks laid across, their tips to the customer's left (+x) up on the rest, which lies across
                 them; behind on the left the little soy dish (on the right instead at a seat where it'd be off the top, by the gate) */}

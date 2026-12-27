@@ -82,6 +82,10 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   gave?: boolean
   /** (item 1957) their phone out, or about to be, at their place (guestbar/qrScan): for what they'd like, off the card there; for what they've had, paid on it */
   qr?: QrAct
+  /** (item 1966) the first of their food's come: their phone, in their hand till then, put away for it (or not) */
+  fed?: boolean
+  /** (item 1964) a menu asked for, on its way to them or before them, what they'd like to be called out over it (guestbar/barMenus) */
+  menu?: boolean
   /** (item 1565) minded to get up (for the fridge, the toilet, or away in a huff) and waiting for their chopsticks to be laid down on the rest
    * first: up with them in hand, the pair had gone back onto the rest at once as they stood */
   upFor?: 'fridge' | 'wc' | 'leave' | 'water' | 'call'
@@ -109,9 +113,9 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   toast?: boolean; toasted?: boolean; toastSaid?: boolean; stretchAt?: number
   /** (a mouthful of their miso soup under way since (the bar's clock), and when the next is due (item 345)) */
   soupSipAt?: number; soupNext?: number
-  /** (item 1870) what they do with the shared soy or seven spice this meal (undefined not thought of yet, null nothing), whether they have; since when
-   * they've been eating a dish from the stove, for it */
-  dash?: Dash | null; dashed?: boolean; sideAt?: number
+  /** (item 1870) what they do with the shared soy, seven spice and wasabi this meal, in turn (undefined not thought of yet), how many of them they have; since when
+   * they've been eating a dish from the stove, for it; (item 1967) when too much wasabi goes up their nose (the bar's clock) */
+  dashes?: Dash[]; dashN?: number; sideAt?: number; hotAt?: number
   /** how many drinks they've had from the fridge (item 210: another when one's drunk, up to DRINKS_MAX) */
   drinks?: number
   /** (item 1178) the empties of those before the one they have now (brought back to the crate by the fridges): cleared with their plate, and
@@ -165,6 +169,8 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** (item 1501) going out, where along their way they stop to take their shoes out of their cubby, settled as they set off: after the till, on
    * their way to the door (their cubby nearer the door than the step: game/guests/shoesOut); 0 at the genkan's step as before */
   shoesLate?: number
+  /** (item 1953) how much nearer the counter than a grown-up they are up on the step before the till just now (game/world/payStep's payNearer) */
+  payNear?: number
   /** how far along their way they'd come last frame, and whether they've stood still since (a pause: shoes, paying, getting up) */
   lastD?: number; still?: boolean
   /** (off to the toilet, or to the fridge for a drink) where, and the way there from their stool; told to go home
@@ -183,6 +189,11 @@ export type Shown = { /** (item 1721's tail) how long they've waited to get on t
   /** what they've fetched from the fridge, stood by their plate */
   drink?: DrinkId
   leaving?: boolean
+  /** (item 1965) `leaving`, and not in a huff: done while off their stool; and sat on it again for what's theirs there yet before they go (game/guests/qrOrder's sitsAgain) */
+  doneAway?: boolean
+  again?: boolean
+  /** (item 1965) going, with nothing to pay at the till: straight out the way they came in, not by it; settled as they set off */
+  straight?: boolean
   /** what they've ordered, for their bill at the till on the way out */
   items?: number
   /** how much of them shows (fading out as they go out of the door) */
@@ -322,6 +333,8 @@ export const TRAY_ERRANDS = new Set(['tidyGo', 'tidy', 'washGo', 'wash', 'handGo
   'strayGo2', 'strayUp2', 'strayPass',
   // (item 1877: to a paper cup lying there, up in the right hand, to the water dispenser with it)
   'cupGo', 'cupUp', 'cupCarry', 'cupPut',
+  // (item 1964: a menu off the pile on the till to a customer's place in both hands, and back onto it from the drawers)
+  'menuGo', 'menuUp', 'menuTo', 'menuLay', 'menuFor', 'menuGet', 'menuBack', 'menuDown',
   // (item 1300: to the fridge for a drink of their own, drunk, the empty to the bins by the sink)
   'sipGo', 'sipIn', 'sipTake', 'sipStep', 'sipOpen', 'sipDrink', 'sipBinGo', 'sipBin'])
 /** figures placed where they are at least once since they were put in the scene (till then hidden, item 242) */

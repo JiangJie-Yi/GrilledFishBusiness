@@ -2,6 +2,7 @@
 // their Japanese and English, looked up as the label's drawn (ui/HoverTip), each line of a hint on its own ('｜' between them, '・' too); a
 // few with a number in them matched by their shape. What isn't here is shown as it was written.
 import type { Lang } from './i18n'
+import { CONSOLE_NAME, GAMES, GAME_NAMES } from './dormGames'
 import { TV_LIST } from './tvChannels'
 
 export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
@@ -128,6 +129,11 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   料理台: ['調理台', 'Cook counter'],
   菜單: ['お品書き', 'Menu'],
   點一下打開菜單: ['クリックでお品書きを開く', 'Click to open the menu'],
+  // (item 1966: the drawer under the bar at each place)
+  座位抽屜: ['席の引き出し', 'Drawer at this place'],
+  給客人放菜單或手機: ['お客さんのお品書きやスマホ用', 'For a customer’s menu or phone'],
+  客人忘了拿的手機: ['お客さんの忘れ物のスマホ', 'A phone somebody left'],
+  點一下收到櫃檯保管: ['クリックでレジに預かる', 'Click to keep it at the till'],
   魚骨: ['魚の骨', 'Fish bones'],
   吃剩的魚骨: ['食べ終えた魚の骨', 'All that’s left of the fish'],
   點一下丟進廚餘桶: ['クリックで生ゴミ入れへ', 'Click to put them in the food waste bin'],
@@ -139,14 +145,14 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   外帶與外送的菜裝在這裡: ['持ち帰りと出前の料理をここに詰める', 'Takeaway and delivery orders are packed in here'],
   '裝好蓋上蓋子、綁上繩子，外場拿去收銀台交給客人': ['詰め終えたら蓋をして紐を掛け、ホールが会計へ運んでお客さんに渡す',
     'Once full it’s shut and tied, and a server takes it to the till for the customer'],
-  // (item 1870: the soy and the seven spice two places share)
-  醬料吊架: ['醤油・七味の吊り棚', 'Hung condiment shelf'],
-  '竹節掛鉤掛在吧台內側的小木架，兩個座位共用': ['竹の鉤でカウンターに掛けた小棚、二席で共用', 'A little shelf hung on bamboo hooks, shared by two seats'],
-  '底板的圓孔剛好卡住瓶身': ['底板の丸穴に瓶がぴったり収まる', 'Its two round holes hold the pot and the jar'],
-  醬油壺: ['醤油差し', 'Soy sauce pot'],
-  '染付青海波的醬油差し，客人拿去倒在醬油碟或淋在烤物上': ['染付・青海波の醤油差し、醤油皿に注いだり焼き物にかけたり', 'Blue and white; customers pour it in their dish or over their food'],
-  七味罐: ['七味入れ', 'Seven-spice jar'],
-  '青瓷的七味唐辛子罐，客人掀開蓋子撒在烤物上': ['青磁の七味入れ、蓋を開けて焼き物に振る', 'Celadon; customers flip the cap and shake it over their food'],
+  // (items 1870, 1967: the soy, the wasabi and the seven spice two places share)
+  醬料盤: ['薬味の盆', 'Condiment tray'],
+  '擺在隔板上緣的小漆盤，醬油、山葵、七味兩個座位共用': ['付け台に置いた小さな塗り盆、醤油・わさび・七味を二席で共用', 'A little lacquer tray on the ledge: soy, wasabi and seven spice, shared by two seats'],
+  醬油壺: ['醤油差し', 'Soy sauce pitcher'],
+  '染付的醬油差し，客人拿去倒在醬油碟或淋在烤物上': ['染付の醤油差し、醤油皿に注いだり焼き物にかけたり', 'Blue and white; customers pour it in their dish or over their food'],
+  七味罐: ['七味入れ', 'Seven-spice gourd'],
+  '朱漆的瓢簞，客人掀開木塞把七味撒在烤物上': ['朱塗りの瓢箪、木の栓を開けて焼き物に振る', 'A vermilion gourd; customers flip its stopper and shake it over their food'],
+  '現磨的山葵泥，客人挖一點攪進醬油碟，挖太多會嗆到': ['おろしたてのわさび、醤油に少し溶いて。つけすぎると鼻にツンとくる', 'Freshly grated; customers stir a little into their soy. Too much goes up the nose'],
   // (item 1780: the takeaways' pulp clamshells on the serving counter, for what's made at the stove, the fryer and the board)
   外帶紙餐盒: ['持ち帰り用の紙容器', 'Takeaway pulp box'],
   '玉子燒、炸物、手卷、小菜外帶裝在這裡': ['玉子焼き、揚げ物、手巻き、小鉢の持ち帰りはこれに詰める', 'Tamagoyaki, fried food, hand rolls and small plates go out in these'],
@@ -350,6 +356,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   子母垃圾桶: ['ゴミ収集コンテナ', 'Waste container'],
   野貓: ['野良猫', 'Stray cat'],
   網狀垃圾桶: ['メッシュのゴミ箱', 'Mesh wastebasket'],
+  收到一半的私物箱: ['荷造り途中の私物の箱', 'A box, half packed'],
   鐵鋁罐回收桶: ['缶用ごみ箱', 'Can bin'],
   玻璃瓶回收桶: ['びん用ごみ箱', 'Glass bottle bin'],
   廚餘回收桶: ['生ごみ回収容器', 'Food waste drum'],
@@ -494,6 +501,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '前面有人，打不開': ['前に人がいて開かない', 'Someone’s in the way'],
   '客人坐著，等他走了再開': ['お客さんが座っている、帰ってから', 'A customer’s sat there: wait till they go'],
   客滿時客人坐在這裡等位子: ['満席のときお客さんがここで待つ', 'Where customers wait when it’s full'],
+  '付錢時站上來，手就搆得到零錢盤': ['お会計のときここに上がると、つり銭受けに手が届く', 'Step up here to pay and the tray’s in reach'],
   '很乾淨・點一下沖水': ['きれい・クリックで流す', 'Clean · click to flush'],
   '拖出來，放到桌上或客人面前': ['引き出して、台やお客さんの前へ', 'Drag it out, onto a table or before a customer'],
   拖曳移動: ['ドラッグで移動', 'Drag to move'],
@@ -551,6 +559,7 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '點一下，牠會探出頭來看你': ['クリックすると顔を出してこちらを見る', 'Click: it pops its head out to look at you'],
   '店裡的可燃垃圾，綁好袋子丟這裡': ['店の燃えるゴミは袋を縛ってここへ', 'The shop’s burnable rubbish goes in here, bagged and tied'],
   '清運車來時整台吊起倒空，資源回收在旁邊的三個桶': ['収集車がまるごと持ち上げて空ける。資源ごみは隣の三つの箱へ', 'The collection truck lifts it whole to empty it; the recycling goes in the three bins beside it'],
+  '有人在找房子了。點他們其中一個，找兩人談談': ['部屋を探し始めた人がいる。どちらかを押して、三人で話そう', 'Somebody is looking for a room. Click either of the two and sit them down'],
   '房間的垃圾丟這裡；滿了拿下樓，倒進後院的子母垃圾桶': ['部屋のゴミはここへ。いっぱいになったら下へ持って行き、裏庭のゴミ収集コンテナへ', 'The room’s rubbish goes in here; once it’s full it’s taken down to the waste container out in the yard'],
   // (item 1976: the yard behind the shop: its door, what's kept by the tap, the town's street lamp; and the stones and the nandina at the front's corner)
   後門: ['裏口', 'Back door'],
@@ -694,6 +703,16 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   點一下敲敲門: ['クリックでノック', 'Click to knock'],
   電視: ['テレビ', 'TV'],
   關著: ['消えている', 'Off'],
+  // (item 1960: the game console by it: who a click has at it)
+  [CONSOLE_NAME.zh]: [CONSOLE_NAME.ja, CONSOLE_NAME.en],
+  '左鍵：叫他們收起來': ['左クリック：もう終わりにさせる', 'Left-click: call it a day'],
+  '左鍵：關掉': ['左クリック：消す', 'Left-click: off'],
+  '左鍵：叫兩個人來玩一場': ['左クリック：ふたり呼んで一戦', 'Left-click: get two of them playing'],
+  '左鍵：找老闆上來一起玩': ['左クリック：店主を呼んで一緒に', 'Left-click: have the owner up for a game'],
+  '左鍵：叫人來練一場': ['左クリック：ひとりで特訓', 'Left-click: get in some practice'],
+  '左鍵：看示範畫面': ['左クリック：デモを見る', 'Left-click: watch the demo'],
+  '大家在睡覺，先別開': ['みんな寝ているのでまた後で', 'Everyone’s asleep: not now'],
+  '打電動中': ['ゲーム中', 'A game’s on'],
   '左鍵打開、右鍵換台': ['左クリックでつける、右クリックで次のチャンネル', 'Left-click on, right-click next channel'],
   '左鍵關掉、右鍵靜音': ['左クリックで消す、右クリックで消音', 'Left-click off, right-click mute'],
   '左鍵關掉、右鍵開聲音': ['左クリックで消す、右クリックで音を出す', 'Left-click off, right-click sound on'],
@@ -898,6 +917,8 @@ export const TIP_TEXT: Record<string, [ja: string, en: string]> = {
   '兩個座位共用的竹編小垃圾桶，放用過的紙巾': ['二席で共用の竹編みの小さなごみ箱、使ったティッシュ用', 'A little woven bamboo bin for used tissues, shared by two places'],
 }
 
+/** (item 1960) a console game by its Chinese name, in the page's language */
+const gameIn = (zh: string, lang: 'ja' | 'en') => { const g = GAMES.find((x) => GAME_NAMES[x].zh === zh); return g ? GAME_NAMES[g][lang] : zh }
 /** what's put together with a number in it: its shape, and the same said in Japanese and in English */
 const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   // (items 1715, 1716: what the meters have counted today, and read)
@@ -933,6 +954,9 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^(\d+) 位客人在看，耐心只掉一半$/, (m) => `${m[1]}人が見ている（我慢の減りが半分）`, (m) => `${m[1]} watching: patience lost half as fast`],
   // (the television's channel (item 660): its number, and what's on, looked up as a name is)
   // (the televisions' channels: data/tvChannels)
+  // (item 1960: the game console's: what's on it, what a right click puts on next)
+  [/^正在玩：(.+)$/, (m) => `プレイ中：${gameIn(m[1], 'ja')}`, (m) => `Now playing: ${gameIn(m[1], 'en')}`],
+  [/^右鍵：換成(.+)$/, (m) => `右クリック：${gameIn(m[1], 'ja')}に替える`, (m) => `Right-click: ${gameIn(m[1], 'en')}`],
   [/^第 (\d+) 台：(.+)$/, (m) => `${m[1]}：${TV_LIST[Number(m[1]) - 1]?.name.ja ?? m[2]}`, (m) => `Channel ${m[1]}: ${TV_LIST[Number(m[1]) - 1]?.name.en ?? m[2]}`],
   [/^點一下抽一張$/, () => 'クリックで1枚取る', () => 'Click to take one'],
   // (item 1388: the stone lantern's candle; item 1811: how much of it's burnt, after 點著・ or 熄著・; item 1652: the matches left in its box)
@@ -942,6 +966,8 @@ const SHAPES: [RegExp, (m: string[]) => string, (m: string[]) => string][] = [
   [/^空了，開店前會換新的一盒$/, () => '空、開店前に新しい箱に替える', () => 'Empty: a new box goes in before opening'],
   [/^一個座位一盒衛生紙（(\d+)\/(\d+)）$/, (m) => `一席にティッシュ一箱（${m[1]}/${m[2]}）`, (m) => `A box of tissues to each place (${m[1]}/${m[2]})`],
   [/^點一下拉開$/, () => 'クリックで引き出す', () => 'Click to pull it out'],
+  // (item 1964: the pile of menus on the till)
+  [/^疊著 (\d+) 份，共 (\d+) 份$/, (m) => `ここに ${m[1]} 冊、全部で ${m[2]} 冊`, (m) => `${m[1]} here, ${m[2]} in all`],
   [/^衛生紙 (\d+)\/(\d+)$/, (m) => `ティッシュ ${m[1]}/${m[2]}`, (m) => `Tissues ${m[1]}/${m[2]}`],
   [/^點衛生紙抽一張$/, () => 'ティッシュをクリックで1枚', () => 'Click the tissues for one'],
   [/^一般垃圾 (\d+)%（竹籤、魚骨、衛生紙）$/, (m) => `燃えるゴミ ${m[1]}%（竹串・魚の骨・ティッシュ）`, (m) => `Rubbish ${m[1]}% (skewers, fish bones, tissues)`],

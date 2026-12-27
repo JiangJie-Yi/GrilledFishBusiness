@@ -75,12 +75,15 @@ feature('外帶袋從櫃台沒有隔板的那一端遞給客人（第 1409 項�
     })
   })
   scenario('客人把袋子收回身邊，不碰到櫃台，也不碰到自己的臉', ({ given, then, and }) => {
-    // 大人站在付錢的位置（地板比檯面低 78 公分）：頭連頭髮左右各 24.7、前後各 23.5、上下各 22 公分，手收在身體右前側
-    const size = 0.823, head: Pt = [-0.661, -0.09, -0.83], r = [0.247, 0.22, 0.235], c = carriedAt(size)
-    const rest: Pt = [-0.661 + c[0] * size, -0.78 + (c[1] + 0.02) * size, -0.847 + c[2] * size], way = takeWay(rest, -0.661, size), at: [number, number, number][] = []
+    // 大人站在付錢的位置（第 1953 項的踏台上，比檯面低 53.5 公分）：頭連頭髮左右各 24.7、前後各 23.5、上下各 22 公分，手收在身體右前側
+    const size = 0.823, head: Pt = [-0.642, 0.155, -0.688], r = [0.247, 0.22, 0.235], c = carriedAt(size)
+    const rest: Pt = [-0.642 + c[0] * size, -0.535 + (c[1] + 0.02) * size, -0.705 + c[2] * size], way = takeWay(rest, -0.642, size), at: [number, number, number][] = []
     given('客人的手從櫃台上把袋子帶回來，一路分成 80 格', () => { for (let i = 0; i <= 80; i++) at.push([...alongWay(way, i / 80, [0, 0, 0])] as [number, number, number]) })
     then('袋子先退出檯面，才往下放', () => {
-      for (const p of at) expect(into(['袋子', p[0] - 0.053, p[0] + 0.053, p[1] - 0.205, p[1] + 0.01, p[2] - 0.077, p[2] + 0.077], ['檯面', -0.93, 0.37, -0.69, 0, -0.465, 0.455])).toBeLessThan(0)
+      // （石板 4.8 公分厚，竹編的櫃身比它退進去 10 公分）
+      for (const p of at) for (const q of [['石板', -0.93, 0.37, -0.048, 0, -0.465, 0.455], ['櫃身', -0.86, 0.3, -0.69, -0.048, -0.365, 0.455]] as const) {
+        expect(into(['袋子', p[0] - 0.053, p[0] + 0.053, p[1] - 0.205, p[1] + 0.01, p[2] - 0.077, p[2] + 0.077], [...q]), `${q[0]}，袋子在 ${p.map((x) => x.toFixed(2))}`).toBeLessThan(0)
+      }
     })
     and('經過臉旁邊時，袋子和臉之間還有空隙', () => {
       for (const p of at) {
