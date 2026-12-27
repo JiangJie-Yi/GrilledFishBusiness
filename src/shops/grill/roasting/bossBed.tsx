@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { NAMED_PIECES } from '@/data/editText'
-import { BOSS_BED, FLOOR_CHECK, FUTON, SEATS_SAT, seatsOf } from '@/shops/grill/bar'
+import { BOSS_BED, FLOOR_CHECK, FUTON, FUTON_ROOM, SEATS_SAT, seatsOf } from '@/shops/grill/bar'
 import { useGLTF } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { keepOut } from '@/game/kitchen/hearthGuard'
@@ -229,9 +229,9 @@ const STAND_CLEAR = 0.66
  * (the map's rectangles: before a door) */
 function futonFits(f: FloorMap, u: number, v: number, du: number, dv: number, keepOut: [number, number, number, number][] = [], tall: FloorMap | null = null) {
   // (item 1557, the owner's 「記得睡覺的時候要選對地方，勿穿模」: as wide as its quilt lies over it, out past the mattress either side 16 cm
-  // in the air, not the mattress's width (the quilt's corner over the kabuto's stand beside it))
-  const half = FUTON.L * GRILL_SCALE / 2, wide = Math.max(FUTON.W, FUTON.quiltW) * GRILL_SCALE / 2 + 0.06
-  const eu = du ? half + 0.06 : wide, ev = dv ? half + 0.06 : wide
+  // in the air, not the mattress's width (the quilt's corner over the kabuto's stand beside it); item 2030: bar.ts's FUTON_ROOM)
+  const half = FUTON.L * GRILL_SCALE / 2, wide = FUTON_ROOM.wide * GRILL_SCALE, long = FUTON_ROOM.long * GRILL_SCALE
+  const eu = du ? long : wide, ev = dv ? long : wide
   if (f.taken(u - eu, u + eu, v - ev, v + ev)) return null
   if (keepOut.some(([u0, u1, v0, v1]) => u + eu > u0 && u - eu < u1 && v + ev > v0 && v - ev < v1)) return null
   // (item 1475, the owner's 「不准穿模」: and as far round as he reaches where he stands off its head, a step back (FOLD_BACK): he lays it out

@@ -453,6 +453,11 @@ if (import.meta.env?.DEV && typeof window !== 'undefined') (window as unknown as
  * quilt's corner 25 cm into that stand all the same: midway between the door's strip and the stand now, and clear of the door's sill down the
  * wall behind it and of its panel slid open there) */
 export const FUTON = { W: 0.62, L: 1.25, top: 0.07, out: 0.51, along: -1.2, quiltW: 0.78 }
+/** (item 2030) how far either way from its middle a place has to be clear for it (the bar's units; bossBed's futonFits): a hand past the
+ * mattress all round. Its quilt hangs out further at the sides, 9 cm over the floor: nearly to its hem, no hand's margin past that (the map's
+ * squares are 5 cm): the sill the staff's door runs in now (item 2018) is 22 cm out from the wall, the first stool's seat 1.81 m out where it's
+ * sat at, the quilt 1.56 m wide; with 6 cm past the hem as well, there was no room for it between them */
+export const FUTON_ROOM = { wide: Math.max(FUTON.W / 2 + 0.03, FUTON.quiltW / 2 - 0.02), long: FUTON.L / 2 + 0.03 }
 /** (item 1287) the owner's ways from his fire (Roasting's BossBedWays, in the grill's frame): `path` to where he stands at his futon's foot to
  * lay it out, `up` to the staff's door and through it (his bath, item 1244; the room upstairs, item 637), `down` from behind that door to where
  * he stands at his futon (down from his bath); where its foot and its head lie, the door (behind it, at the stair's foot) and the floor before

@@ -5,8 +5,9 @@ import {
   CHEST_BY_BREATH, FOLD, HANDS, LAP, OVER_OWNER, OVER_STAFF, QUILT, SHAKE, coverSat, creaseAt, edgeShort, foldsOf, handOn, holdsAfter, layQuilt, newQuilt, quiltSway,
   shoulderRock, slipOf, stirOf, type QuiltOver, type QuiltPose,
 } from '@/game/staff/sleepQuilt'
-import { AISLE, FUTON, SIT_BACK } from '@/shops/grill/bar'
+import { FLOOR_FAR, FUTON, FUTON_ROOM, GRILL_COUNTERS, seatsOf } from '@/shops/grill/bar'
 import { BASES } from '@/shops/grill/edit'
+import { PEOPLE_SCALE } from '@/shops/grill/guestbar/fixedSizes'
 // @ts-expect-error (a plain script, no types of its own)
 import { quiltFlat } from '../../scripts/quilt-flat.mjs'
 
@@ -67,6 +68,14 @@ const longAt = (P: Float64Array, i: number, a = 0, b = R - 1) => { let s = 0; fo
 const MID = (C - 1) / 2
 /** what's in a model's file (its JSON) */
 const glb = (name: string) => { const b = readFileSync(new URL(`../../public/models/${name}.glb`, import.meta.url)); return JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))) }
+/** the boxes of what's named so in a model, and of all under it (each its own points': none of those asked for is moved or turned) */
+type Box = { min: number[]; max: number[] }
+function boxes(j: ReturnType<typeof glb>, name: RegExp): Box[] {
+  const of = (n: { children?: number[]; mesh?: number }): Box[] => [...(n.mesh === undefined ? [] : j.meshes[n.mesh].primitives.map((p: { attributes: { POSITION: number } }) => j.accessors[p.attributes.POSITION])), ...(n.children ?? []).flatMap((c) => of(j.nodes[c]))]
+  const found = j.nodes.filter((n: { name: string }) => name.test(n.name)).flatMap(of)
+  expect(found.length, String(name)).toBeGreaterThan(0)
+  return found
+}
 /** how much its edge's strip is turned from one place across it to the next, at the most (rad; an even fold: little; over it on one side of a place and beside it on the other, twisted there: a
  * third of the way round and more) */
 function twist(P: Float64Array) {
@@ -271,7 +280,7 @@ feature('老闆睡覺的棉被：蓋到鼻子下、看得到身體、搖醒時�
   // (item 1557's 「記得睡覺的時候要選對地方，勿穿模」, with the quilt's corner in the kabuto's stand: it still was, 25 cm of its foot)
   scenario('地鋪鋪在員工門與頭盔木台中間：攤著、被搖、坐起來，被子都不會壓進旁邊的東西', ({ given, then, and }) => {
     // (the bar's units: two metres of the world's; each place of the quilt: along the wall from the door's middle, out from the wall)
-    const said = (name: string, file: string) => +new RegExp(`${name} = ([\\d.]+)`).exec(readFileSync(new URL(`../../src/shops/grill/dining/${file}.tsx`, import.meta.url), 'utf8'))![1]
+    const said = (name: string, file: string) => +new RegExp(`${name} = (-?[\\d.]+)`).exec(readFileSync(new URL(`../../src/shops/grill/${file}`, import.meta.url), 'utf8'))![1]
     given('被子攤著、被搖、坐起來時，每一點在哪裡', (w) => {
       const poses: Partial<QuiltPose>[] = [{}]
       for (let t = 0; t < 2.6; t += 0.05) poses.push({ shakes: shaken(t), slip: slipOf(shaken(t)) })
@@ -279,22 +288,31 @@ feature('老闆睡覺的棉被：蓋到鼻子下、看得到身體、搖醒時�
       w.at = poses.flatMap((p) => { const P = laid(p); return Array.from({ length: R * C }, (_, i) => [Math.abs(FUTON.along) + FUTON.L / 2 - P[i * 3 + 2], FUTON.out - Math.abs(P[i * 3])]) })
     })
     given('木台靠近被子的那一側，與員工門的中線離多遠', (w) => {
-      const along = said('KSTAND_ALONG', 'staffDoor')
-      const j = glb('kabutostand'), body = j.meshes[j.nodes.find((n: { name: string }) => n.name === 'KabutoStandBody').mesh]
-      w.stand = along + BASES.kabutostand[2] - Math.max(...body.primitives.map((p: { attributes: { POSITION: number } }) => j.accessors[p.attributes.POSITION].max[0]))
+      w.stand = said('KSTAND_ALONG', 'dining/staffDoor.tsx') + BASES.kabutostand[2] - Math.max(...boxes(glb('kabutostand'), /^KabutoStandBody$/).map((b) => b.max[0]))
       expect(w.stand).toBeGreaterThan(1.5)
     })
     then('被子最靠木台的那一點，離它至少 6 公分', (w) => { let far = 0; for (const [a] of w.at) far = Math.max(far, a); expect((w.stand - far) * 2).toBeGreaterThan(0.06) })
     and('員工門往這邊滑開時，門板從牆與被子中間過去，離被子至少 1 公分', (w) => {
-      const j = glb('wcDoor'), of = (n: { children?: number[]; mesh?: number }): { min: number[]; max: number[] }[] => [...(n.mesh === undefined ? [] : j.meshes[n.mesh].primitives.map((p: { attributes: { POSITION: number } }) => j.accessors[p.attributes.POSITION])),
-        ...(n.children ?? []).flatMap((c) => of(j.nodes[c]))]
-      const panel = of(j.nodes.find((n: { name: string }) => n.name === 'StaffDoorPanel')), thick = Math.max(...panel.map((a) => -a.min[0])), half = Math.max(...panel.map((a) => a.max[2]))
-      const face = said('DOOR_OUT', 'wc') + thick, end = said('STAFF_SLIDE', 'staffDoor') + half
+      const panel = boxes(glb('wcDoor'), /^StaffDoorPanel$/), thick = Math.max(...panel.map((a) => -a.min[0])), half = Math.max(...panel.map((a) => a.max[2]))
+      const face = said('DOOR_OUT', 'dining/wc.tsx') + thick, end = said('STAFF_SLIDE', 'dining/staffDoor.tsx') + half
       let least = 9
       for (const [a, out] of w.at) if (a < end + 0.01) least = Math.min(least, out - face)
       expect(least * 2).toBeGreaterThan(0.01)
     })
-    and('另一側離吧台的椅子至少 6 公分（椅子半徑 21 公分）', (w) => { let far = 0; for (const [, out] of w.at) far = Math.max(far, 2 * FUTON.out - out); expect((AISLE + 0.5 - SIT_BACK - 0.105 - far) * 2).toBeGreaterThan(0.06) })
+    and('另一側最近的那張椅子，拉到坐著的位置時椅腳離被子也至少 3 公分（晚上收進吧台下就更遠）', (w) => {
+      const c = GRILL_COUNTERS[0], q = seatsOf(GRILL_COUNTERS)[0].stool.clone().sub(c.at)
+      w.stool = { along: q.dot(c.along) / c.along.lengthSq() - said('STAFF_DOOR_AT', 'guestbar/decorTex.ts') - (c.slid ?? 0), out: q.dot(c.lay) / c.lay.lengthSq() - FLOOR_FAR }
+      const past = (v: number, a: number, b: number) => Math.max(a * PEOPLE_SCALE - v, v - b * PEOPLE_SCALE, 0)
+      let least = 9
+      for (const { min, max } of boxes(glb('stool'), /^StoolLeg\d$/)) for (const [a, out] of w.at) least = Math.min(least, Math.hypot(past(a - w.stool.along, min[2], max[2]), past(2 * FUTON.out - out - w.stool.out, min[0], max[0])))
+      expect(least * 2).toBeGreaterThan(0.03)
+    })
+    and('找地方時看的那一塊（對到地圖 5 公分一格）放得下：碰不到敷居、那張椅子的座面、木台', (w) => {
+      const [wide, long] = [FUTON_ROOM.wide, FUTON_ROOM.long].map((v) => Math.ceil((v * 2) / 0.05 - 1e-6) * 0.025)
+      expect(FUTON.out - wide).toBeGreaterThan(Math.max(...boxes(glb('wcDoor'), /^StaffDoorRail(Sill|End|Post)$/).map((b) => -b.min[0])))
+      expect(FUTON.out + wide).toBeLessThan(w.stool.out - Math.max(...boxes(glb('stool'), /^StoolSeat$/).map((b) => b.max[0])) * PEOPLE_SCALE)
+      expect(Math.abs(FUTON.along) + long).toBeLessThan(w.stand)
+    })
     and('頭那頭也不擋到員工門（門中線兩側各留 95 公分）', () => { expect((Math.abs(FUTON.along) - FUTON.L / 2) * 2).toBeGreaterThan(0.95) })
   })
   scenario('員工睡覺也是同一套：照他們的身材，被子蓋到鼻子下面', ({ given, then, and }) => {
