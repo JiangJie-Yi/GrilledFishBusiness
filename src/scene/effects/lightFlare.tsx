@@ -115,13 +115,14 @@ void main() {
     vec3 cold = mix(vec3(0.42, 0.66, 1.0), mix(vColour, vec3(1.0), 0.55), exp(-u * 4.5));
     c += vAmp.z * (line * cold + veil * vec3(0.40, 0.62, 1.0));
   }
-  // (the haze: a broad soft ring, orange within and deep red out, fuller toward the picture's middle, never quite even round)
+  // (the haze: a warm bloom falling off all the way out, wider than it's tall as a film lens draws it, and one arc of it lit up on the side toward the
+  // picture's middle: orange within, deep red out; an even ring round it is a flat disc to the eye)
   if (vAmp.w > 0.002) {
-    float e = (q - 0.47) / 0.27, ring = exp(-e * e), a = atan(vAt.y, vAt.x);
+    float p = length(vAt * vec2(0.96, 1.34)) / max(vShape.x, 1e-4), far = max(0.0, 1.0 - p * p);
     float side = dot(vAt / max(r, 1e-4), vMid / max(length(vMid), 1e-4)) * min(1.0, length(vMid) * 1.6);
-    float even = (0.72 + 0.34 * side) * (0.93 + 0.07 * sin(a * 3.0 + vColour.g * 9.0));
-    vec3 red = mix(vec3(1.0, 0.40, 0.15), vec3(0.86, 0.07, 0.06), smoothstep(0.30, 0.78, q));
-    c += vAmp.w * win * (ring * even * red * 1.25 + 0.60 * exp(-q * 3.4) * vec3(1.0, 0.30, 0.14));
+    float e = (p - 0.50) / (p > 0.50 ? 0.28 : 0.19), arc = exp(-e * e) * smoothstep(-0.30, 1.0, side);
+    vec3 red = mix(vec3(1.0, 0.42, 0.16), vec3(0.80, 0.05, 0.08), smoothstep(0.22, 0.72, p));
+    c += vAmp.w * far * far * (1.05 * exp(-p * 3.0) + 0.95 * arc) * red;
   }
   // (a grain too fine to see, so the long skirt doesn't step on a dark wall)
   c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
