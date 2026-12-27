@@ -86,7 +86,7 @@ type SceneProps = {
   /** a customer took a drink from the grill's fridge */
   onDrink?: (guest: number, drink: DrinkId) => void
   /** the omiki (御神酒) at the shrine by the door: when it was offered (performance.now), and offering it again */
-  omiki: { pouredAt: number | null; onPour: () => void }
+  omiki: { pouredAt: number | null; onPour: () => void; onLight?: () => void }
   /** the omiki's been offered: customers order more */
   blessed?: boolean
   active: number

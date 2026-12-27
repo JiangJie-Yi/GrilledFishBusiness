@@ -685,7 +685,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     /** the shop's open: shut, nobody's in the room and the plates are back where they started */
     open?: boolean
     /** the omiki (御神酒) offered at the shrine by the door (poured when, and offering it again) */
-    omiki?: { pouredAt: number | null; onPour: () => void }
+    omiki?: { pouredAt: number | null; onPour: () => void; onLight?: () => void }
     /** the servers on the floor: they carry what's plated at the plating place to the customers, clear the plates done with, and wash them.
      * (Item 1393: by their place (game/staff/handover's floorPlaces), null one with nobody at it; `off`, here and below: no longer wanted
      * today, what they're at finished and then home) */
