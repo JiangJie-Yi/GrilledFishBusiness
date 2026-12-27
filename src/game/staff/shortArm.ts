@@ -28,43 +28,63 @@ export type Room = { slow?: number; top: number; lean: number; tall: number; squ
   /** and how far back from it they may be moved, bent in over it already (sat: along their stool) */ back?: number
   /** how far they may step nearer to it (without an edge known: any way; with one, along it) */ step?: number
   /** how far up off the floor they go over that edge, their belly on it (a jump's `hop`); then how far they slide on over it, their feet in the air, and how far bent for that (`lean`, else) */
-  over?: number; slide?: number; bend?: number }
+  over?: number; slide?: number; bend?: number
+  /** (the pose's own: a glass at their mouth, a hand up on their hat) how much further than an arm one at their own head may be, their body not going after it; none: what's by their head, bent over it, is a
+   * thing as any other */ own?: number
+  /** what they have in hand they never let go of, however far off it's put (his tongs, out over the fire) */ keeps?: boolean }
+const AT_HEAD = 0.1
 /** stood, after something (a hook on the wall, a shelf): a step to it, and all the rest */
-export const REACHING: Room = { top: 0, lean: 0.75, tall: 0.3, squat: 0.2, toes: 0.07, hop: 0.75, turn: 0.7, step: 0.25 }
+export const REACHING: Room = { top: 0, lean: 0.75, tall: 0.3, squat: 0.2, toes: 0.07, hop: 0.75, turn: 0.7, step: 0.25, own: AT_HEAD }
 /** in the air already (game/guests/fridgeHop) */
 export const HOPPING: Room = { ...REACHING, toes: 0, hop: 0, step: 0 }
 /** in at an open fridge: sideways, that arm's shoulder first, and drawn out long: their head's wider than its opening (a child's isn't: they lean in); in the air already if they jump
  * (game/guests/fridgeHop) */
 export const FETCHING: Room = { ...REACHING, lean: 0.08, tall: 0.42, hop: 0, turn: 0.95, step: 0 }, CHILD_FETCHING: Room = { ...FETCHING, lean: 0.4 }
 /** sat: from the waist up, off their seat a little; and the pose's own (a stretch, a wave, a cheer: nothing they're after): their arms are as long as they are */
-export const SAT: Room = { top: 0, lean: 0.6, tall: 0.28, squat: 0.1, toes: 0.05, hop: 0, turn: 0.6 }
+export const SAT: Room = { top: 0, lean: 0.6, tall: 0.28, squat: 0.1, toes: 0.05, hop: 0, turn: 0.6, own: AT_HEAD }
 /** sat at the bar (or stood at the till), its top `top` over what they're on and its edge `edge` before their middle: pulled up to it, up off their seat and over it */
-export const overEdge = (top: number, edge: number): Room => ({ top, edge, lean: 0.95, tall: 0.4, squat: 0, toes: 0.06, hop: 0.45, over: 0.35, slide: 0.35, bend: 1.2, turn: 0.8, step: 0.18, back: 0.25, slow: 0.4 })
+export const overEdge = (top: number, edge: number): Room => ({ top, edge, lean: 0.95, tall: 0.4, squat: 0, toes: 0.06, hop: 0.45, over: 0.35, slide: 0.35, bend: 1.2, turn: 0.8, step: 0.18, back: 0.25, slow: 0.4, own: AT_HEAD })
 /** stood at the till, its top as high as a little one's chin: up on it by their arms more than lying over it (`top` and `edge` as they're sat at the bar) */
 export const atTill = (top: number, edge: number): Room => ({ ...overEdge(top, edge), lean: 0.7, tall: 0.5, over: 0.3, slide: 0.2, bend: 0.85 })
-export const POSED: Room = { top: 0, lean: 0.06, tall: 0.05, squat: 0, toes: 0, hop: 0, turn: 0 }
+export const POSED: Room = { top: 0, lean: 0.06, tall: 0.05, squat: 0, toes: 0, hop: 0, turn: 0, own: AT_HEAD }
 /** bent right over a counter it's nearer its edge they go over, this far before their middle (at `whole` of a lean and more: a little one's from the waist) */
 const EDGE = { at: 0.1, whole: 0.5, high: [0.45, 0.51] } as const
 /** and further over, their belly on it and their feet in the air, for what's on the far side of it (radians; no higher than `up` for it) */
 const OVER = { most: 1.05, up: 0.3 } as const
 /** someone of the shop's after something: on a counter for the most part, its edge this far off their middle and its top just under their hands; with both their hands at it (a board, a sink, a broom),
  * not off the floor; drawn out more than bent (bent right over the bar for the far end of a place they cleared, a server lay out flat over it, their feet as high as its top, all the while
- * they were at it); by the bar, in between two of its customers (the way in to it straight before them, as far as that: GuestBar3D's besideSeat); and on their way with something held out before them */
-export const AT_WORK: Room = { top: 0, edge: 0.4, lean: 0.7, tall: 0.5, squat: 0.2, toes: 0.07, hop: 0.6, over: 0.3, slide: 0.15, bend: 0.8, turn: 0.7, step: 0.3, slow: 0.25 }
-export const WORKING: Room = { ...AT_WORK, hop: 0 }, BY_THE_BAR: Room = { ...WORKING, top: 0.57, edge: 0.74, step: 0.12, slow: 0.4 }
+ * they were at it); at home upstairs or on their phone (`AT_HOME`), it's as much at their own head; by the bar, in between two of its customers (the way in to it straight before them, as far as that: GuestBar3D's besideSeat); and on their way with something held out before them */
+export const AT_WORK: Room = { top: 0, edge: 0.4, lean: 0.8, tall: 0.5, squat: 0.2, toes: 0.07, hop: 0.6, over: 0.3, slide: 0.2, bend: 0.95, turn: 0.7, step: 0.3, slow: 0.25 }
+export const WORKING: Room = { ...AT_WORK, hop: 0 }, AT_HOME: Room = { ...WORKING, own: AT_HEAD }, BY_THE_BAR: Room = { ...WORKING, top: 0.57, edge: 0.74, step: 0.12, slow: 0.4 }
 /** the owner in his notch at the fire: the seasonings' ledge as high as his shoulder, the fire past it: stood up at it on his toes (bent over it he's no nearer, for all that it had him off the
  * floor and drawn out half as long again most of the night); the rest's his tongs' (bossTongs' tongsTo) */
-export const AT_THE_FIRE: Room = { top: 0.63, edge: 0.26, lean: 0.35, tall: 0.3, squat: 0, toes: 0.07, hop: 0, over: 0.07, turn: 0.7, step: 0.12, slow: 0.25 }
+export const AT_THE_FIRE: Room = { top: 0.63, edge: 0.26, lean: 0.35, tall: 0.3, squat: 0, toes: 0.07, hop: 0, over: 0.07, turn: 0.7, step: 0.12, slow: 0.25, keeps: true }
 /** and with no fire on (its lids, the hood's cord): right over it */
 export const OVER_THE_LEDGE: Room = { ...AT_THE_FIRE, lean: 0.95, tall: 0.5, slide: 0.35, bend: 1.2 }
 /** (their chest turned to what they hold out to a side of them: a tray, by the bins) */
-export const CARRYING: Room = { top: 0, lean: 0.15, tall: 0.05, squat: 0, toes: 0, hop: 0, turn: 0.6 }
+export const CARRYING: Room = { top: 0, lean: 0.15, tall: 0.05, squat: 0, toes: 0, hop: 0, turn: 0.6, own: AT_HEAD }
 /** and held up over something (the sink's top) on the way: drawn up tall under it */
 export const LIFTING: Room = { ...CARRYING, tall: 0.3, toes: 0.07 }
 /** drawing open or shutting a drinks fridge's door: after its handle as it comes round, a step with it */
 export const AT_THE_LEAF: Room = { ...REACHING, lean: 0.4, hop: 0, step: 0.35 }
 /** a hand put further off than this is at something where they aren't (gone home from their board, their hands left at it): it hangs at their side */
 export const LOST = 1.9
+/** and one at something they've walked away from, or that's off past all they can lean and step: let go of (0 not at all .. 1 it hangs at their side), by how far off its shoulder it is along the
+ * floor, further straight out before them (`dz`, the way they face) than to a side of them or behind (a cook's hands were still at his board, out behind his back, two seconds into his way across the
+ * kitchen). Something high up isn't: they jump for that */
+const LET_GO = { side: 0.85, ahead: 0.45, over: 0.25 } as const
+export function letGo(dx: number, dz: number): number {
+  const d = Math.hypot(dx, dz), from = LET_GO.side + LET_GO.ahead * Math.max(0, d > 1e-9 ? dz / d : 0)
+  return ramp(d, from, from + LET_GO.over)
+}
+/** a glass at their mouth, a hand up at their brow, further off than their arm goes: how far they bring their head down to it (their measure), `d` its distance as an arm goes, `up` how much of that is
+ * up from the shoulder, `most` how far it may be: no more than `DUCK`, their neck drawn in */
+const DUCK = 0.1
+export function headDown(d: number, up: number, most: number): number {
+  if (d <= most || up <= 0) return 0
+  const flat = Math.max(0, d * d - up * up)
+  return Math.min(DUCK, up, up - Math.sqrt(Math.max(0, most * most - flat)))
+}
 /** how late the body is after its hands (s of the shop's) */
 export const REACH_LATE = 0.075
 /** (and a step nearer: their feet go under them) */

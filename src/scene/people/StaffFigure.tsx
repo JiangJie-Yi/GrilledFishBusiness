@@ -30,7 +30,7 @@ import { airbrush, gradientMap } from './Person3D'
 import { cloneFigure, growParts, HAND_BIG, moreParts, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { addSleeves, bodyRound, reachArm, sleeveCuff, sleeveShare } from './sleeves'
 import { applyReach, newFigureReach, undoReach } from './bodyReach'
-import { AT_WORK, BY_THE_BAR, CARRYING, LIFTING, POSED, SAT, WORKING } from '@/game/staff/shortArm'
+import { AT_HOME, AT_WORK, BY_THE_BAR, CARRYING, LIFTING, POSED, SAT, WORKING } from '@/game/staff/shortArm'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
 import { warmLater } from '@/scene/render/Prewarm'
 import { holdVeil } from '@/scene/render/Later'
@@ -2411,7 +2411,7 @@ function StaffFigureImpl({ id, role, look: who, moving = false, seated = false, 
       fig.tray.matrixWorldNeedsUpdate = true
     }
     // (item 2012, last of all: their hands no further off than a short arm goes, their body after them; sat, from the waist up; at something of the shop's, off the floor for it if need be)
-    applyReach(reaching, dt, satK > 0.5 ? SAT : walk > 0.5 && !(job?.trayOff && !aside) ? ((job?.trayLift ?? 0) > 0.12 ? LIFTING : CARRYING) : job?.byBar ? BY_THE_BAR : reachK.current > 0.002 ? AT_WORK : home || phoning || holder || job?.prep || job?.shape !== undefined || job?.scrub !== undefined || job?.sweep !== undefined || job?.mopping !== undefined
+    applyReach(reaching, dt, satK > 0.5 ? SAT : walk > 0.5 && !(job?.trayOff && !aside) ? ((job?.trayLift ?? 0) > 0.12 ? LIFTING : CARRYING) : job?.byBar ? BY_THE_BAR : reachK.current > 0.002 ? AT_WORK : home || phoning ? AT_HOME : holder || job?.prep || job?.shape !== undefined || job?.scrub !== undefined || job?.sweep !== undefined || job?.mopping !== undefined
       || job?.floorWipe !== undefined || job?.broom || job?.mop || oneK.current > 0.002 || toCloth > 0.001 ? WORKING : POSED)
   })
   // (clicked: the owner's ways with them (App's popover, item 348); the same handler from one redraw to the next (item 374: a new one each
