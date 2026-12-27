@@ -301,6 +301,8 @@ import { DOOR_BOUND, DOOR_INV, DOOR_OPEN, DOOR_PULL, DOOR_PULLERS, RAIN_NOW } fr
 import { DOOR_PULL_S, doorPullBeat } from '@/game/world/slideDoor'
 import { DOOR_STOPS, SHOE_ROW, thanksLean } from '@/game/world/doorGround'
 import { SOUP_AGAIN_S, eatingFrame, handEmpty, onlySoup, sipFits, soupFits, soupLeft } from './guestbar/eating'
+import { HomeworkOnBar } from './guestbar/homework'
+import { atHomework, passingFrame, staysForHomework, type PassingNow } from './guestbar/passing'
 import { setTable } from './guestbar/sideBite'
 import { offTill, seatGuest, shadeUnder, staffStand, standAt, standGuest, standOf, standStaff } from './guestbar/doorStand'
 import { GROUND_FADE, groundShow } from '@/game/world/groundEdge'
@@ -1372,6 +1374,9 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
    * the kitchen's dishes (one up and gone before those were handed over) */
   const leftAt = (n: number) => leftOnPlace(n, runs.current) + (SEAT_LEFT.has(n) ? 1 : 0)
     + (RICE_SEATS.has(n) || SOUP_SEATS.has(n) || SAKE_SEATS.has(n) || KITCHEN.seats.has(n) ? 1 : 0)
+  /** (item 1961) nothing before customer `id` at place `n`, nor in a server's hands for them: room for a pupil's homework there */
+  const placeClear = (id: number, n: number) => leftAt(n) === 0 && !IN_HAND.has(id)
+  const passing = useRef<PassingNow>({ clear: () => false, say: () => {}, room: false, day: 1, lang: 'zh' })
   /** (item 1608) a server at place `n` clearing it or on their way to, or their tray down by it */
   const clearingAt = (n: number) => waiters.current.some((x) => (x.seat === n && (x.phase === 'clearGo' || x.phase === 'clearTake')) || x.put?.seat === n)
   /** (item 1842) whether someone sat at place `n` is eating, or waiting on their food */
@@ -6911,9 +6916,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
       if (s.phase.startsWith('wc')) s.leaving = true
       // (done: first down to their drawer for a tissue, then it to their mouth (item 269))
       // (item 1565: once their chopsticks are back on their rest: FolkFigure lays them down as they've done, the frame's 'sit' begins it then)
-      else if (s.phase === 'sit' && g.state === 'done') { if (chopsOut(CHOP_HOLDS.get(s.id)) || DASHING.has(s.id)) continue; s.wipeAt = performance.now(); DRAWER_KICK.set(s.seat, s.wipeAt) }
+      // (item 1961: a pupil with homework left, and who they came with, stay on for it a while: the frame's 'sit' sees to it)
+      else if (s.phase === 'sit' && g.state === 'done') { if (chopsOut(CHOP_HOLDS.get(s.id)) || DASHING.has(s.id) || staysForHomework(s.id, clock.current, guests, seats, passing.current.room)) continue; s.wipeAt = performance.now(); DRAWER_KICK.set(s.seat, s.wipeAt) }
       // (item 1565: in a huff with their chopsticks in hand (their rice before them), up once they're laid down: the frame's 'sit' sees to it)
-      else if (s.phase === 'sit' && chopsOut(CHOP_HOLDS.get(s.id))) { s.upFor = 'leave'; continue }
+      // (item 1961: nor with their homework out: put away first)
+      else if (s.phase === 'sit' && (chopsOut(CHOP_HOLDS.get(s.id)) || atHomework(s.id))) { s.upFor = 'leave'; continue }
       else { s.phase = 'leave'; s.t = 0 }
       marked = true
     }
@@ -7643,7 +7650,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         const guest = guestsRef.current.find((x) => x.id === s.id)
         if (guest) s.items = guest.items
         // (item 1565: done, their chopsticks laid down since (the effect on the list left it): a tissue to their mouth now)
-        if (guest?.state === 'done' && !s.wipeAt && !s.leaving && !dashing && !chopsOut(CHOP_HOLDS.get(s.id))) { s.wipeAt = performance.now(); DRAWER_KICK.set(s.seat, s.wipeAt); redraw() }
+        if (guest?.state === 'done' && !s.wipeAt && !s.leaving && !dashing && !chopsOut(CHOP_HOLDS.get(s.id)) && !staysForHomework(s.id, clock.current, guestsRef.current, seats, passing.current.room)) { s.wipeAt = performance.now(); DRAWER_KICK.set(s.seat, s.wipeAt); redraw() }
         // (item 1565: the tissue they wiped their mouth with by their plate as their hand puts it there, not as they're done (it lay there
         // before they'd reached for it))
         const due = tissueDue.current.get(s.id)
@@ -7669,7 +7676,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
         if (hot && SICK.has(s.id) && (s.upFor === 'fridge' || s.upFor === 'water')) s.upFor = undefined
         if (s.upFor === 'leave') {
           if (handFull) DRINK_DUE.add(s.id)
-          else { s.upFor = undefined; s.phase = 'leave'; s.t = 0; redraw() }
+          else if (!atHomework(s.id)) { s.upFor = undefined; s.phase = 'leave'; s.t = 0; redraw() }
         } else if (treat && fridges) {
           if (handFull) DRINK_DUE.add(s.id)
           else {
@@ -8631,6 +8638,11 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
     }
     // (item 1947: what each of them eats, a mouthful at a time: guestbar/eating)
     eatingFrame(shown, tick(dt), clock.current, frame.current)
+    // (item 1961: what each of them passes the time with, and the primary pupils' homework: guestbar/passing)
+    const pn = passing.current
+    pn.room = seats.length - SEATS_TAKEN.size >= 2 && !BENCH.ids.length && !LAST_CALL.on && !SHOP.closing
+    pn.day = getClock().day; pn.lang = lang; pn.clear = placeClear; pn.say = pairSay
+    passingFrame(shown, guestsRef.current, seats, tick(dt), clock.current, frame.current, pn)
     // (item 1526: their food first come, sat: some put their hands together for it, a beat after its hop, once their hands are free (no drink
     // at their mouth, no phone or book going away; still full after GASSHO_WAIT, none), and say so (開動了) as their hands meet)
     const nowG = clock.current * 1000
@@ -16989,6 +17001,7 @@ function GuestBar3DImpl({ guests, at, length = 3.6, drawCounter = true, lang, to
           </group>
         )}
         {given && <><SkewerBunch of={platerSkewers} /><SkewerBunch of={serverSkewers} /></>}
+        <HomeworkOnBar />
         {given && (
           <group ref={platerBall} visible={false}>
             {/* (a rice ball in the making, and with its band of nori) */}

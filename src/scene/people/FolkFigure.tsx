@@ -8,7 +8,8 @@ import { PEST_SEEN } from '@/game/world/pests'
 import { callAt, PHONE_AWAY_S, PHONE_OUT_S, newPhoneDoes, newPhoneFlow, newPhoneSpan, phoneAt, phoneDoes, phoneFlows, phoneHabit, type PhoneDoes, type PhoneFlow, type PhoneSpan } from '@/game/people/phoneActs'
 import { FOLK_STANCE, hungOn, thanksLean } from '@/game/world/doorGround'
 import { GUEST_CALLS, lineFree, ringGuest, ringsAt } from '@/game/guests/guestCalls'
-import { HANDS_BUSY, coverOf, handsBusy, pastimeOf, readBeat, readingOf, READ_OUT_S, type Pastime, type ReadAt, type Reading } from '@/game/guests/pastime'
+import { AT_DRAWER, AT_IT, HANDS_BUSY, coverOf, handsBusy, pastimeOf, readBeat, readingOf, READ_OUT_S, type Pastime, type ReadAt, type Reading } from '@/game/guests/pastime'
+import { PENCIL, WORKS, workPose, type WorkPose } from './homeworkPose'
 import { faceNow, gladShows, holdFace, newFaceLife, type FaceLife } from '@/game/staff/faceLife'
 import { GAZE, LATE } from '@/game/world/shopState'
 import { GUEST_SAYING, guestVoice, mouthAt } from '@/game/world/speechPace'
@@ -69,7 +70,7 @@ import { phoneBuzz } from './phoneBuzz'
 import { bowTo, newPhonePose, phoneFinger, phonePose, PHONE_IN_HAND, type PhoneNear } from './phoneHold'
 import { PHONE_CASES, phonePieces } from './phoneLook'
 import { phoneScreens, PHONE_SCREEN, PHONE_UNIFORMS, screenGlow, screenUniforms, showScreen } from './phoneScreen'
-import { BOOK, CARDS, PAPER, cardHole, cardRing, coverOffset, leafHinge, printAtlas, readPieces, tipHinge, type ReadPart } from './readLook'
+import { BOOK, CARDS, MENU, PAPER, cardHole, cardRing, coverOffset, leafHinge, printAtlas, readPieces, tipHinge, type ReadPart } from './readLook'
 import { cloneFigure, growParts, HAND_BIG, paintable, releaseFigure, rigidFigure, thinWithFade, type SkinPiece } from './rigidSkin'
 import { addSleeves, armOf, bodyRound, PHONE_CUFF, reachArm, sleeveCuff, sleeveShare } from './sleeves'
 import { bakeable, colourVertices } from '@/scene/render/StaticBatch'
@@ -457,6 +458,9 @@ const EAT = newEatBeat(), OWN_MEAL = newMeal()
  * (a child sits lower to it: their hand under the bowl was sunk in its edge); how long taking it up or putting it down takes (s), and how much of that's the hand's way out to it */
 const RICE_HELD = new THREE.Vector3(0.12, 0.45, 0.43), RICE_HAND = new THREE.Vector3(0.028, -0.02, -0.012), RICE_SIDE = new THREE.Vector3(0.105, 0.045, -0.02), RICE_OVER = 0.105
 const RICE_UP_S = 0.6, RICE_REACH_K = 0.38
+/** (item 1961) a pupil's hands at their homework, and the pencil's way; how far they lean in over it at most, and how far their arm goes out to it */
+const WORK_L = new THREE.Vector3(), WORK_R = new THREE.Vector3(), PENCIL_V = new THREE.Vector3(), PENCIL_Q = new THREE.Quaternion()
+const LEAN_WORK = 0.46, ARM_WORK = ARM_MOST
 const RICE_AT = new THREE.Vector3(), RICE_BAR = new THREE.Vector3(), RICE_MID = new THREE.Vector3(), RICE_GRIP = new THREE.Vector3()
 /** that hand's place `k` (0 on the bar's edge .. 1 up before the chest with it) of the way through taking it up, `rp` its place without; the bowl's foot on the bar
  * RICE_BAR, and as it's carried RICE_MID (the body's frame) */
@@ -599,7 +603,7 @@ const PIC = { none: 0, outfit: 1, face: 2, knit: 3, hair: 8, cap: 9, gloss: 10 }
 // (item 1565: and the tissue from their drawer, in the right hand)
 // (item 1864: what's on their back, and the belts it's on by (none of them on it put down))
 const FOLK_BONES = ['body', 'head', 'handL', 'handR', 'chop', 'chopL', 'chopR', 'phone', 'carried', 'parked',
-  'book', 'bookR', 'bookLeaf', 'bookTip', 'cards', 'cardLeaf', 'paper', 'paperR', 'paperLeaf', 'paperTip', 'tissue', 'armL', 'armR', 'worn', 'belts', 'armLCuff', 'armRCuff',
+  'book', 'bookR', 'bookLeaf', 'bookTip', 'cards', 'cardLeaf', 'paper', 'paperR', 'paperLeaf', 'paperTip', 'menu', 'menuR', 'menuLeaf', 'menuTip', 'pencil', 'tissue', 'armL', 'armR', 'worn', 'belts', 'armLCuff', 'armRCuff',
   // (item 1946: what's pinned or tied to their front: a crest, a ribbon, a belt of tools, not over a raincoat; a long tail of hair down their back, gone in
   // under one; and the cord sewn round a wide sleeve's mouth, under its sleeve)
   'pins', 'tail', 'trimL', 'trimR',
@@ -1115,42 +1119,54 @@ const phBack = (x: number) => { const c = 1.6, k = Math.max(0, Math.min(1, x)) -
 // put back the same way
 /** where the left hand holds each thing (the body's frame); the thing's turn there (up and back toward the face), turned to them a little (the
  * cards, held to the left of the face); the hands' own turns */
-const RD_HOLD: Record<Reading, THREE.Vector3> = { book: new THREE.Vector3(0.115, 0.43, 0.33), cards: new THREE.Vector3(0.09, 0.4, 0.36), paper: new THREE.Vector3(0.2, 0.46, 0.36) }
-const RD_TILT: Record<Reading, number> = { book: 0.95, cards: 0.45, paper: 0.8 }
-const RD_YAW: Record<Reading, number> = { book: 0, cards: 0.2, paper: 0 }
-const RD_HAND: Record<Reading, number> = { book: 0.5, cards: 0.45, paper: 0.35 }
-const RD_HAND_R: Record<Reading, number> = { book: 0.5, cards: 0.2, paper: 0.35 }
+const RD_HOLD: Record<Reading, THREE.Vector3> = { book: new THREE.Vector3(0.115, 0.43, 0.33), cards: new THREE.Vector3(0.09, 0.4, 0.36), paper: new THREE.Vector3(0.2, 0.46, 0.36),
+  menu: new THREE.Vector3(0.14, 0.41, 0.37) }
+const RD_TILT: Record<Reading, number> = { book: 0.95, cards: 0.45, paper: 0.8, menu: 0.86 }
+const RD_YAW: Record<Reading, number> = { book: 0, cards: 0.2, paper: 0, menu: 0 }
+const RD_HAND: Record<Reading, number> = { book: 0.5, cards: 0.45, paper: 0.35, menu: 0.45 }
+const RD_HAND_R: Record<Reading, number> = { book: 0.5, cards: 0.2, paper: 0.35, menu: 0.45 }
 /** how far they lean in over it; their head's tip down to it */
-const RD_LEAN: Record<Reading, number> = { book: 0.05, cards: 0.03, paper: 0.03 }
+const RD_LEAN: Record<Reading, number> = { book: 0.05, cards: 0.03, paper: 0.03, menu: 0.06 }
 /** how far over the bar's top the left hand's middle is kept at least (sat at the bar): its lowest over it (a book's foot is a little over the
  * hand, a newspaper's lower edge under it) */
-const RD_OVER: Record<Reading, number> = { book: 0.03, cards: 0.03, paper: 0.06 }
-const RD_PITCH: Record<Reading, number> = { book: -0.38, cards: -0.28, paper: -0.3 }
+const RD_OVER: Record<Reading, number> = { book: 0.03, cards: 0.03, paper: 0.06, menu: 0.04 }
+const RD_PITCH: Record<Reading, number> = { book: -0.38, cards: -0.28, paper: -0.3, menu: -0.36 }
 /** where each is kept: inside the jacket at the chest (the book in its inner pocket, the newspaper folded in there, the word cards in the
  * shirt's breast pocket), the left hand's middle just before the chest there as it slips in (the body's round middle about 0.225 out at
  * 0.5 up, 0.25 at 0.4: tests/e2e/_body1332); and drawn out from there straight before taking it up, as far as the thing is deep before the
  * hand and more (it grows out of the hand as it's drawn: at the hip, the phone's place, a book or a newspaper grew inside the body and
  * under the bar's top) */
 const RD_POCKET: Record<Reading, THREE.Vector3> = { book: new THREE.Vector3(0.06, 0.5, 0.225), cards: new THREE.Vector3(0.09, 0.47, 0.225),
-  paper: new THREE.Vector3(0.08, 0.48, 0.23) }
+  paper: new THREE.Vector3(0.08, 0.48, 0.23), menu: new THREE.Vector3() }
+/** (item 1961) the menu's kept in their place's drawer instead, under the bar's edge on their left (roasting/barTableware's DRAWER): the hand down into it, up out of it with the menu
+ * before it's opened (from the bar's top in their frame) */
+const RD_MENU_IN = new THREE.Vector3(0.18, -0.045, 0.41), RD_MENU_UP = new THREE.Vector3(-0.015, 0.16, -0.035)
+/** how the hand's turned there and how far back the thing lies: up against the chest in the jacket; flat in the drawer, the fingers down to it */
+const keptTurn = (r: Reading) => (r === 'menu' ? 0.3 : -0.6), keptTilt = (r: Reading) => (r === 'menu' ? 1.2 : 0.12)
 const RD_DRAWN = new THREE.Vector3(0.015, 0.025, 0.12)
 /** the left hand's middle from the thing (its own frame): behind its lower outer corner, the corner in the fist; the cards' foot in the fist */
 const RD_GRIP: Record<Reading, THREE.Vector3> = {
   book: new THREE.Vector3(BOOK.w - 0.02, -BOOK.h / 2 - 0.015, BOOK.t + 0.02).applyAxisAngle(new THREE.Vector3(0, 1, 0), BOOK.v),
   cards: new THREE.Vector3(0, -CARDS.h / 2 - 0.05, 0),
   paper: new THREE.Vector3(PAPER.w + 0.015, -0.07, PAPER.t + 0.02).applyAxisAngle(new THREE.Vector3(0, 1, 0), PAPER.v),
+  menu: new THREE.Vector3(MENU.w - 0.012, -MENU.h / 2 + 0.005, MENU.t + 0.02).applyAxisAngle(new THREE.Vector3(0, 1, 0), MENU.v),
 }
 /** the right hand's, on the other half (turned with it as it shuts), or by the cards' free side, ready */
 const RD_GRIP_R: Record<Reading, THREE.Vector3> = {
   book: new THREE.Vector3(-(BOOK.w - 0.02), -BOOK.h / 2 - 0.015, BOOK.t + 0.02).applyAxisAngle(new THREE.Vector3(0, 1, 0), -BOOK.v),
   cards: new THREE.Vector3(-CARDS.w / 2 - 0.075, -0.035, -0.02),
   paper: new THREE.Vector3(-(PAPER.w + 0.015), -0.07, PAPER.t + 0.02).applyAxisAngle(new THREE.Vector3(0, 1, 0), -PAPER.v),
+  menu: new THREE.Vector3(-(MENU.w - 0.012), -MENU.h / 2 + 0.005, MENU.t + 0.02).applyAxisAngle(new THREE.Vector3(0, 1, 0), -MENU.v),
 }
+/** (item 1961) those that open in two halves, a leaf between them */
+type Folding = 'book' | 'paper' | 'menu'
+const FOLD: Record<Folding, { readonly w: number; readonly h: number; readonly v: number; readonly gap: number }> = { book: BOOK, paper: PAPER, menu: MENU }
 /** where the right hand takes a leaf turning it, from the leaf's outer half's hinge (its frame, flat): the book's top outer corner, the
  * newspaper's top edge three quarters out; the hand's middle a little past it and before it (the corner in the mitten) */
-const RD_TAKE: Record<'book' | 'paper', THREE.Vector3> = {
+const RD_TAKE: Record<Folding, THREE.Vector3> = {
   book: new THREE.Vector3(BOOK.w / 2 + 0.012, BOOK.h / 2 + 0.012, -0.03),
   paper: new THREE.Vector3(PAPER.w / 4, PAPER.h / 2 + 0.014, -0.03),
+  menu: new THREE.Vector3(MENU.w / 2 + 0.012, MENU.h / 2 + 0.012, -0.03),
 }
 /** the word card's free edge (its middle, the side away from the ring), from its hole, and the right hand's middle off it (past it, before it) */
 const CARD_HOLE = cardHole(new THREE.Vector3())
@@ -1178,13 +1194,13 @@ function rdAt(out: THREE.Vector3, p: THREE.Vector3, reading: Reading, hold: THRE
 /** the right hand's grip on the thing's other half (turned with it as it shuts), in the body's frame */
 function rightGrip(out: THREE.Vector3, reading: Reading, hold: THREE.Vector3) {
   out.copy(RD_GRIP_R[reading])
-  if (reading !== 'cards') out.applyAxisAngle(UP, -RD_POSE.shut * (Math.PI - 2 * (reading === 'book' ? BOOK.v : PAPER.v)))
+  if (reading !== 'cards') out.applyAxisAngle(UP, -RD_POSE.shut * (Math.PI - 2 * FOLD[reading].v))
   return rdAt(out, out, reading, hold)
 }
 /** where the right hand is on a leaf turned `leaf` over the spine, its outer half `tip` further (the thing's frame): before its face while
  * it lies on the left page, round to its back as it goes over (on the right page its back's up), never through the page under it */
-function onLeaf(out: THREE.Vector3, reading: 'book' | 'paper', leaf: number, tip: number) {
-  const f = reading === 'book' ? BOOK : PAPER, take = RD_TAKE[reading], over = Math.PI - 2 * f.v
+function onLeaf(out: THREE.Vector3, reading: Folding, leaf: number, tip: number) {
+  const f = FOLD[reading], take = RD_TAKE[reading], over = Math.PI - 2 * f.v
   leafHinge(f, out)
   out.add(RD_Q.set(f.w / 2, 0, 0).applyAxisAngle(UP, f.v + leaf))
   return out.add(RD_Q.set(take.x, take.y, take.z * Math.cos(Math.PI * Math.min(1, Math.max(0, leaf / over)))).applyAxisAngle(UP, f.v + leaf + tip))
@@ -1234,6 +1250,23 @@ function offBody(p: THREE.Vector3) {
   }
   return p
 }
+/** (item 1961) where the finger stops as it goes down the menu: the skewers' pictures on the right page, two by three, then the list on the left (each how far out from the spine, its
+ * height from the page's middle: the hand's middle, the finger before it) */
+const MENU_STOPS: readonly (readonly [number, number])[] = [[-0.1, 0.05], [-0.05, 0.045], [-0.09, -0.02], [0.06, 0.0], [0.075, -0.05]]
+const MENU_FROM = 0.14, MENU_TO = 0.86
+/** the pointing hand's middle, `k` through going down it (the body's frame): out over the first, a stop on each with a little tap, and home to its corner */
+function pointAt(out: THREE.Vector3, k: number, hold: THREE.Vector3) {
+  const n = MENU_STOPS.length, q = THREE.MathUtils.clamp((k - MENU_FROM) / (MENU_TO - MENU_FROM), 0, 0.9999) * n, i = Math.floor(q), f = q - i
+  const to = MENU_STOPS[i], from = MENU_STOPS[Math.max(0, i - 1)], e = phSm(f / 0.4)
+  const x = from[0] + (to[0] - from[0]) * e, y = from[1] + (to[1] - from[1]) * e
+  // (lifted a little on its way to the next, down on it, a tap)
+  const off = 0.05 + 0.016 * Math.sin(Math.PI * Math.min(1, f / 0.4)) - 0.01 * Math.sin(Math.PI * THREE.MathUtils.clamp((f - 0.45) / 0.25, 0, 1))
+  out.set(x, y - 0.035, -off).applyAxisAngle(UP, x < 0 ? -MENU.v : MENU.v)
+  rdAt(out, out, 'menu', hold)
+  const c = 1 - phSm(k / MENU_FROM) + phSm((k - MENU_TO) / (1 - MENU_TO))
+  return c > 0 ? out.lerp(rightGrip(RD_V3, 'menu', hold), Math.min(1, c)) : out
+}
+const RD_KEPT = new THREE.Vector3()
 /** `bar`: the bar's top in their frame (sat at it; else far below); `cam`: a camera hung on their chest (CAM_READ) */
 function readPose(rb: ReadAt, reading: Reading, t: number, id: number, lp: THREE.Vector3, rp: THREE.Vector3, bar: number, cam: boolean) {
   const r = RD_POSE, k = rb.k
@@ -1243,19 +1276,24 @@ function readPose(rb: ReadAt, reading: Reading, t: number, id: number, lp: THREE
   const H = RD_H.copy(RD_HOLD[reading])
   H.y = Math.max(H.y, bar + RD_OVER[reading]) + 0.004 * Math.sin(t * 1.7 + id)
   if (cam) H.add(CAM_READ)
+  // (item 1961: where it comes from and goes back to, and just out of there)
+  const menu = reading === 'menu', side = cam && !menu
+  const pocket = menu ? RD_KEPT.copy(RD_MENU_IN) : side ? RD_POCKET_SIDE : RD_POCKET[reading]
+  if (menu) RD_KEPT.y += Math.max(0.1, bar)
+  const drawnBy = menu ? RD_MENU_UP : side ? RD_DRAWN_SIDE : RD_DRAWN, turn0 = keptTurn(reading), tilt0 = keptTilt(reading)
   switch (rb.beat) {
     case 'out': {
       r.lean *= phSm((k - 0.3) / 0.7)
       r.shut = 1
       lp.copy(REST.L)
       r.lr = 0
-      const pocket = cam ? RD_POCKET_SIDE : RD_POCKET[reading], drawn = RD_V2.copy(pocket).add(cam ? RD_DRAWN_SIDE : RD_DRAWN)
+      const drawn = RD_V2.copy(pocket).add(drawnBy)
       if (k < 0.3) {
         // (up into the jacket for it first, round the front of the body (straight there from the side, the hand went through it))
         const e = phSm(k / 0.3)
         roundFront(rp, REST.R, pocket, e)
-        r.rr = -0.6 * e
-        r.tilt = 0.12
+        r.rr = turn0 * e
+        r.tilt = tilt0
         r.yaw = 0
         r.shown = 0
         return r
@@ -1265,8 +1303,8 @@ function readPose(rb: ReadAt, reading: Reading, t: number, id: number, lp: THREE
         // a little behind), the hand clear of the chest by more than it's deep)
         const q = (k - 0.3) / 0.18
         rp.copy(pocket).lerp(drawn, 1 - (1 - q) * (1 - q))
-        r.rr = -0.6
-        r.tilt = 0.12
+        r.rr = turn0
+        r.tilt = tilt0
         r.yaw = 0
         r.shown = k < 0.34 ? 0 : 1
         return r
@@ -1275,8 +1313,8 @@ function readPose(rb: ReadAt, reading: Reading, t: number, id: number, lp: THREE
       // face over the chest, not at the chest), the right hand coming to its cover's edge and swinging it open)
       const e = phBack((k - 0.48) / 0.52), s = phSm((k - 0.48) / 0.3)
       rp.copy(drawn).lerp(H, e)
-      r.rr = -0.6 + (RD_HAND[reading] + 0.6) * s
-      r.tilt = 0.12 + (RD_TILT[reading] - 0.12) * s
+      r.rr = turn0 + (RD_HAND[reading] - turn0) * s
+      r.tilt = tilt0 + (RD_TILT[reading] - tilt0) * s
       r.yaw *= s
       r.shut = 1 - phSm((k - 0.66) / 0.28)
       const c = phSm((k - 0.58) / 0.25)
@@ -1289,26 +1327,26 @@ function readPose(rb: ReadAt, reading: Reading, t: number, id: number, lp: THREE
       // of the jacket again and down)
       r.shut = phSm((k - 0.08) / 0.28)
       r.lean *= 1 - phSm(k / 0.6)
-      const pocket = cam ? RD_POCKET_SIDE : RD_POCKET[reading], drawn = RD_V2.copy(pocket).add(cam ? RD_DRAWN_SIDE : RD_DRAWN)
+      const drawn = RD_V2.copy(pocket).add(drawnBy)
       if (k < 0.38) rp.copy(H)
       else if (k < 0.62) {
         const e = phSm((k - 0.38) / 0.24)
         rp.copy(H).lerp(drawn, e)
-        r.rr = RD_HAND[reading] + (-0.6 - RD_HAND[reading]) * e
-        r.tilt = RD_TILT[reading] + (0.12 - RD_TILT[reading]) * e
+        r.rr = RD_HAND[reading] + (turn0 - RD_HAND[reading]) * e
+        r.tilt = RD_TILT[reading] + (tilt0 - RD_TILT[reading]) * e
         r.yaw *= 1 - e
       } else if (k < 0.78) {
         const q = (k - 0.62) / 0.16
         rp.copy(drawn).lerp(pocket, q * q)
-        r.rr = -0.6
-        r.tilt = 0.12
+        r.rr = turn0
+        r.tilt = tilt0
         r.yaw = 0
         r.shown = 0
       } else {
         const e = phSm((k - 0.78) / 0.22)
         roundFront(rp, pocket, REST.R, e)
-        r.rr = -0.6 * (1 - e)
-        r.tilt = 0.12
+        r.rr = turn0 * (1 - e)
+        r.tilt = tilt0
         r.yaw = 0
         r.shown = 0
       }
@@ -1325,6 +1363,13 @@ function readPose(rb: ReadAt, reading: Reading, t: number, id: number, lp: THREE
       r.tilt -= 0.12 * e
       r.lean = RD_LEAN[reading] * (1 - 0.8 * e)
       break
+    }
+    case 'point': {
+      // (item 1961: a finger down the menu's pictures, a stop at each, on to the list)
+      rp.copy(H)
+      pointAt(lp, k, H)
+      r.lr = RD_HAND_R[reading] - 0.25 * (phSm(k / MENU_FROM) - phSm((k - MENU_TO) / (1 - MENU_TO)))
+      return r
     }
     case 'snap': {
       // (the newspaper shaken straight: both hands out and up with a jerk, the sheets pulled flatter, the loose page fluttering, and back)
@@ -1357,7 +1402,7 @@ function readPose(rb: ReadAt, reading: Reading, t: number, id: number, lp: THREE
       // (a page: lifted at its corner (its outer half curling up first), pushed up over the spine, laid down on the right, the inner half
       // falling ahead and the outer after it; the hand round in front of the pages to the corner, with it till it's down, and back down the
       // outer edge to its own corner)
-      const f = reading === 'book' ? BOOK : PAPER, over = Math.PI - 2 * f.v, up = Math.PI / 2 - f.v + 0.15
+      const f = FOLD[reading], over = Math.PI - 2 * f.v, up = Math.PI / 2 - f.v + 0.15
       let leaf = 0, tip = 0
       if (k < 0.22) { leaf = 0; tip = 0 }
       else if (k < 0.34) { const q = phSm((k - 0.22) / 0.12); leaf = 0.2 * q; tip = 0.55 * q }
@@ -1390,7 +1435,25 @@ function readPose(rb: ReadAt, reading: Reading, t: number, id: number, lp: THREE
 
 /** (item 1332) each piece of what they read is made in its thing's own frame: its root's */
 const READ_ROOT: Record<ReadPart, FolkBone> = { book: 'book', bookR: 'book', bookLeaf: 'book', bookTip: 'book', cards: 'cards', cardLeaf: 'cards',
-  paper: 'paper', paperR: 'paper', paperLeaf: 'paper', paperTip: 'paper' }
+  paper: 'paper', paperR: 'paper', paperLeaf: 'paper', paperTip: 'paper', menu: 'menu', menuR: 'menu', menuLeaf: 'menu', menuTip: 'menu' }
+/** (item 1961) a primary pupil's pencil: its lead down (-y), as long and as thick as scene/people/homeworkPose's, about the hand's middle on it: six sides of it, its cut wood, its lead,
+ * the band and the rubber on its end (52 triangles) */
+function pencilShapes(): { geo: THREE.BufferGeometry; colour: string; flat?: boolean }[] {
+  const { l, r, hold } = PENCIL, tube = (a: number, b: number, ra: number, rb: number) => {
+    const g = new THREE.CylinderGeometry(rb, ra, b - a, 6, 1, true)
+    return g.translate(0, (a + b) / 2 - hold, 0)
+  }
+  // (its end shut across, no point in its middle)
+  const cap = new THREE.BufferGeometry(), at: number[] = [], up: number[] = []
+  for (let i = 0; i < 6; i++) { const t = (i / 6) * Math.PI * 2; at.push(Math.sin(t) * r, l - hold, Math.cos(t) * r); up.push(0, 1, 0) }
+  cap.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); cap.setAttribute('normal', new THREE.Float32BufferAttribute(up, 3))
+  cap.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(12).fill(0), 2)); cap.setIndex([0, 1, 5, 1, 4, 5, 1, 2, 4, 2, 3, 4])
+  return [
+    { geo: tube(0, 0.007, 0.0005, r * 0.3), colour: '#2c2c33' }, { geo: tube(0.007, 0.024, r * 0.3, r), colour: '#e8c594' },
+    { geo: tube(0.024, l - 0.024, r, r), colour: '#2f8f6d', flat: true }, { geo: tube(l - 0.024, l - 0.014, r * 1.06, r * 1.06), colour: '#c9ced6' },
+    { geo: tube(l - 0.014, l, r, r), colour: '#e98390' }, { geo: cap, colour: '#e98390' },
+  ]
+}
 /** what's held in the hands, at rest in its part's own frame (or `frame`'s, moved by its part): the chopsticks, their bite, the phone (its
  * screen lit), the briefcase, what they read */
 type Held = { part: FolkBone; geo: THREE.BufferGeometry; colour?: string; flat?: boolean; inked?: boolean; pic?: number; frame?: FolkBone; tint?: Tint['tint'] }
@@ -1404,6 +1467,8 @@ function heldShapes(inCase: boolean): Held[] {
     { part: 'point', geo: phoneFinger(), colour: '#f0c8a0', inked: true, tint: 'skin' },
     // (item 1565: the tissue from their drawer, wiped over the mouth: scene/people/barHands)
     { part: 'tissue', geo: tissueShape(), colour: '#f7f5ef', inked: true },
+    // (item 1961: in every figure, as what they read is: one shape for every customer)
+    ...pencilShapes().map((p): Held => ({ part: 'pencil', ...p })),
   ]
   if (inCase) {
     // (as Person3D's Briefcase: its handle, its body (inked), two latches; in hand as it hangs, by the stool stood on its end)
@@ -1476,6 +1541,7 @@ function template(scene: THREE.Group, hair: string, acc: string[], inCase: boole
   group('pins', body)
   group('tail', head, TAIL_IN.clone().sub(NECK))
   group('tissue', handL)
+  group('pencil', handL)
   {
     // (item 1729, the owner's 「其他角色也跟老闆一樣長出肩膀，就照老闆的版型去做」: their sleeves, the owner's (scene/people/sleeves), on the
     // body as their hands are, turned toward them; kept out of their body's and head's round)
@@ -1504,6 +1570,10 @@ function template(scene: THREE.Group, hair: string, acc: string[], inCase: boole
   const paper = group('paper', handR)
   group('paperR', paper)
   group('paperTip', group('paperLeaf', paper, leafHinge(PAPER, new THREE.Vector3())), tipHinge(PAPER, new THREE.Vector3()))
+  // (item 1961: the shop's menu, as the book)
+  const menu = group('menu', handR)
+  group('menuR', menu)
+  group('menuTip', group('menuLeaf', menu, leafHinge(MENU, new THREE.Vector3())), tipHinge(MENU, new THREE.Vector3()))
   root.updateMatrixWorld(true)
   const bones = FOLK_BONES.map((n) => groups.get(n)!)
   // ---- every piece of the figure in its frame, with its part, its picture or its colour, inked or not, shadowed or not
@@ -1589,7 +1659,7 @@ function template(scene: THREE.Group, hair: string, acc: string[], inCase: boole
   mesh.castShadow = true
   mesh.receiveShadow = true
   // (what's held starts put away)
-  for (const n of ['chop', 'phone', 'point', 'carried', 'parked', 'book', 'cards', 'paper', 'tissue']) groups.get(n)!.scale.setScalar(0)
+  for (const n of ['chop', 'phone', 'point', 'carried', 'parked', 'book', 'cards', 'paper', 'menu', 'pencil', 'tissue']) groups.get(n)!.scale.setScalar(0)
   const t = { root, tints, down }
   templates.set(key, t)
   return t
@@ -1754,11 +1824,12 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     const root = cloneFigure(t.root) as THREE.Group
     const get = (n: string) => root.getObjectByName(n) ?? null
     return { root, tints: t.tints, down: t.down, worn: get('worn'), belts: get('belts'), body: get('body')!, head: get('head'), handL: get('handL'), handR: get('handR'), chop: get('chop'), chopL: get('chopL'), chopR: get('chopR'),
-      pins: get('pins'), tail: get('tail'), trimL: get('trimL'), trimR: get('trimR'), phone: get('phone'), point: get('point'), carried: get('carried'), parked: get('parked'), tissue: get('tissue'), mesh: root.getObjectByName('FolkMesh') as THREE.SkinnedMesh,
+      pins: get('pins'), tail: get('tail'), trimL: get('trimL'), trimR: get('trimR'), phone: get('phone'), point: get('point'), carried: get('carried'), parked: get('parked'), tissue: get('tissue'), pencil: get('pencil'), mesh: root.getObjectByName('FolkMesh') as THREE.SkinnedMesh,
       face: null as { value: THREE.Vector2 } | null, screen: null as ReturnType<typeof folkMaterial>['screen'] | null,
       // (item 1332: what they read and its moving parts)
       read: { book: get('book'), bookR: get('bookR'), bookLeaf: get('bookLeaf'), bookTip: get('bookTip'), cards: get('cards'), cardLeaf: get('cardLeaf'),
-        paper: get('paper'), paperR: get('paperR'), paperLeaf: get('paperLeaf'), paperTip: get('paperTip') } }
+        paper: get('paper'), paperR: get('paperR'), paperLeaf: get('paperLeaf'), paperTip: get('paperTip'),
+        menu: get('menu'), menuR: get('menuR'), menuLeaf: get('menuLeaf'), menuTip: get('menuTip') } }
   }, [gltf, spec])
   // (their skeleton's picture let go as they go)
   useEffect(() => () => releaseFigure(fig.root), [fig])
@@ -2223,13 +2294,19 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     const gazeNow = GAZE.get(id), gazing = !!gazeNow && gazeNow.until > performance.now()
     // (dev: every one of them at one pastime, or reading one thing, to see it played (window.__idleAs = 'read', window.__readAs = 'cards'))
     const askedNow = import.meta.env?.DEV ? (globalThis as { __idleAs?: string }).__idleAs : undefined
-    const forced = askedNow === 'look' || askedNow === 'phone' || askedNow === 'chin' || askedNow === 'read' ? askedNow : null
+    const forced = askedNow === 'look' || askedNow === 'phone' || askedNow === 'chin' || askedNow === 'read' || askedNow === 'menu' ? askedNow : null
     // (item 1951: on a call (game/guests/guestCalls), it's that they're at, whatever the spell; on their way to take it over by the wall, or just rung off, only looking about)
     const ringing = GUEST_CALLS.on.get(id)
     if (ringing) rungOff.current = t
-    const idleNow: Pastime = ringing ? (ringing.there ? 'phone' : 'look') : t - rungOff.current < 5 && t >= rungOff.current ? 'look' : forced ?? idle
+    // (item 1961: at the bar, what the shop has them at (guestbar/passing): their own way, but by who's either side of them; a primary pupil at their homework (its
+    // book on the bar), put away before anything else is done. A spell of theirs just over before the shop's told: the one it's due)
+    const spellS = 12 + 18 * hash(id, 7), spellNow = Math.floor((t + id * 9) / spellS)
+    const atIt = walking || tread ? undefined : AT_IT.get(id), work = walking ? undefined : WORKS.get(id), over = !!atIt && atIt.spell !== spellNow
+    const idleNow: Pastime = ringing ? (ringing.there ? 'phone' : 'look') : t - rungOff.current < 5 && t >= rungOff.current ? 'look'
+      : work ? 'homework' : forced ?? (atIt ? (over ? atIt.next ?? atIt.what : atIt.what) : idle)
+    const wasAt = forced ?? (atIt ? (over ? atIt.what : atIt.was) : null), nextAt = forced ?? (atIt && !over ? atIt.next : null)
     const readAs = import.meta.env?.DEV ? (globalThis as { __readAs?: string }).__readAs : undefined
-    const reading: Reading | null = readAs === 'book' || readAs === 'cards' || readAs === 'paper' ? readAs : spec.reading ?? (forced === 'read' ? 'book' : null)
+    const reading: Reading | null = idleNow === 'menu' ? 'menu' : readAs === 'book' || readAs === 'cards' || readAs === 'paper' ? readAs : (atIt ? atIt.reading : spec.reading) ?? (forced === 'read' ? 'book' : null)
     // (item 1332: a mouthful of their soup under way: both hands at the bowl, so not at their phone or what they read meanwhile (the shop holds
     // the soup back while they are: HANDS_BUSY below))
     const soupK = !walking && soup ? soup() : -1
@@ -2244,7 +2321,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     const calls = !!ringing?.there
     const handsIdle = (!walking || (settled && stoodFor.current > (calls ? STAND_CALL_S : STAND_PHONE_S) && !held)) && !(spec.briefcase && (walking || ground) && !calls)
     const showPhone = handsIdle && !eating && !talk && !poseNow && (!gazing || calls) && !soupNow && !praying && !handsFor && idleNow === 'phone'
-    const showRead = !!reading && handsIdle && !eating && !talk && !poseNow && !gazing && !soupNow && !praying && !handsFor && idleNow === 'read'
+    const showRead = !!reading && handsIdle && !eating && !talk && !poseNow && !gazing && !soupNow && !praying && !handsFor && (idleNow === 'read' || idleNow === 'menu')
     // (how tall they stand, for the dust a running child kicks up (DustPuffs' footDust: a grown-up customer never does, and it's never
     // asked of them): a child's measured once for each shape, its copies sharing it (item 374: every customer's skinned mesh was posed vertex
     // by vertex for it as they came in, three's bone sums for each vertex garbage, the most the shop made after the door's sound)
@@ -2351,16 +2428,17 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     const cheering = showing && hold.beat === 'rest' && actFirst(ch.s, ch.shop)
     if (walking) { /* (down already) */ }
     else if (sipping && hold.beat !== 'rest') { /* (and here) */ }
-    else chopStep(hold, wantsChops({ eating: eating && !inHand, sat: true, drinkDue: DRINK_DUE.has(id) && between(mealNow), sipping, praying: praying || cheering, wiping: pose === 'Wipe' }), pm ? dt : 99)
+    else chopStep(hold, wantsChops({ eating: eating && !inHand && !work, sat: true, drinkDue: DRINK_DUE.has(id) && between(mealNow), sipping, praying: praying || cheering, wiping: pose === 'Wipe' }), pm ? dt : 99)
     if (chops && !walking) { if (CHOP_HOLDS.get(id) !== hold) CHOP_HOLDS.set(id, hold) }
     else if (CHOP_HOLDS.get(id) === hold) CHOP_HOLDS.delete(id)
     /** eating with them in hand; taking them up or laying them down */
-    const eatNow = eating && !sipping && hold.beat === (inHand ? 'rest' : 'hold') && !(inHand && cheering)
+    const eatNow = eating && !sipping && hold.beat === (inHand ? 'rest' : 'hold') && !(inHand && (cheering || !!work))
+    // (item 1961: their homework: whatever else their hands are wanted for first; the pencil put down on the page meanwhile (guestbar/homework draws it there))
+    const workNow = !!work && !sipping && !soupNow && !poseNow && !praying && !handsFor && hold.beat === 'rest'
     handEats.current = eatNow && inHand
     const chopMove = !!pm && (hold.beat === 'take' || hold.beat === 'put')
     // (item 625: where they are with their phone through this spell at it; item 1951: everybody's one table (game/people/phoneActs), and all that's seen of
     // it: where the phone is, what the finger's at, what the screen shows, how they take it)
-    const spellS = 12 + 18 * hash(id, 7), spellNow = Math.floor((t + id * 9) / spellS)
     // (item 1951: a spell of it just begun, a call instead now and then: how far into it is theirs to say; something else come up in the middle of it (their food), it's cut short)
     if (showPhone && !ringing && phoneSince.current === null && !phoneOften && lineFree() && (forced ? GUEST_CALLS.ask === id : ringsAt(spec.kind, id, spellNow))) ringGuest(id, spec.kind, false, !walking && seat === SEAT)
     const gc = GUEST_CALLS.on.get(id)
@@ -2377,7 +2455,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
       // (come to it part way through the spell (they've just sat down, or stopped talking): taken out of the pocket first all the same)
       if (since < PHONE_OUT_S) { if (pb.beat !== 'out' && pb.beat !== 'away') { pb.beat = 'out'; pb.k = since / PHONE_OUT_S; pb.n = -1; pb.len = PHONE_OUT_S } }
       // (the spell after at it too: kept out, a press and on to the next thing on it, not put away and taken straight out again)
-      else if (pb.beat === 'away' && (forced ? forced === 'phone' : pastimeAt(spellNow + 1, reading) === 'phone')) { pb.beat = 'tap'; pb.len = PHONE_AWAY_S }
+      else if (pb.beat === 'away' && (atIt || forced ? nextAt : pastimeAt(spellNow + 1, reading)) === 'phone') { pb.beat = 'tap'; pb.len = PHONE_AWAY_S }
       else if (pb.beat === 'out') { pb.beat = 'read'; pb.k *= 0.5 }
       // (dev: held at a moment of it, to look at (window.__phoneSpan = { beat: 'type', k: 0.3, len: 3, app: 'chat' }))
       if (import.meta.env?.DEV) Object.assign(pb, (globalThis as { __phoneSpan?: Partial<PhoneSpan> }).__phoneSpan)
@@ -2394,15 +2472,18 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
       if (fresh && rb.beat !== 'out' && rb.beat !== 'away') { rb.beat = 'out'; rb.k = (t - readSince.current!) / READ_OUT_S[reading]; rb.n = -1; rb.len = READ_OUT_S[reading] }
       // (the spell before at it too: read on (from the right page), not taken out again; the spell after at it too: a page turned to go on
       // with, not put away)
-      else if (!fresh && rb.beat === 'out' && (forced ? forced === 'read' : pastimeAt(spellNow - 1, reading) === 'read')) { rb.beat = 'read'; rb.k = 0; rb.n = -3 }
-      else if (rb.beat === 'away' && (forced ? forced === 'read' : pastimeAt(spellNow + 1, reading) === 'read')) { rb.beat = 'turn'; rb.n = -2 }
+      else if (!fresh && rb.beat === 'out' && (atIt || forced ? wasAt : pastimeAt(spellNow - 1, reading)) === idleNow) { rb.beat = 'read'; rb.k = 0; rb.n = -3 }
+      else if (rb.beat === 'away' && (atIt || forced ? nextAt : pastimeAt(spellNow + 1, reading)) === idleNow) { rb.beat = 'turn'; rb.n = -2 }
     }
     // (item 1332: what their hands are about, for the shop to hold back a mouthful of soup (both hands) or a sip (the right) till they're free)
     // (item 1951: on a call, both: no sip with it at the ear)
-    const busy = gc ? 2 : handsBusy(rb ? rb.beat : null, pb ? pb.beat : null, readShown.current > 0 || phoneShown.current > 0)
+    const busy = gc ? 2 : work ? (work.h.at === 'on' && work.h.beat !== 'turn' ? 1 : 2) : handsBusy(rb ? rb.beat : null, pb ? pb.beat : null, readShown.current > 0 || phoneShown.current > 0)
     if (HANDS_BUSY.get(id) !== busy) HANDS_BUSY.set(id, busy)
     // (dev: the beat on the phone's part, for the probes to find one at it; and what they read and their beat at it)
     if (import.meta.env?.DEV && fig.phone) fig.phone.userData.beat = pb ? pb.beat : null
+    // (item 1961: the menu out of their place's drawer, or back into it: slid out for it meanwhile (guestbar/passing))
+    const atDrawer = !!rb && reading === 'menu' && (rb.beat === 'out' ? rb.k < 0.5 : rb.beat === 'away' && rb.k > 0.42)
+    if (AT_DRAWER.has(id) !== atDrawer) { if (atDrawer) AT_DRAWER.add(id); else AT_DRAWER.delete(id) }
     if (import.meta.env?.DEV) { fig.root.userData.readThing = rb ? reading : null; fig.root.userData.readBeat = rb ? rb.beat : null; fig.root.userData.readK = rb ? rb.k : 0 }
     // (item 1336, dev: how far through a sip they are (-1 none), for the probes to find one under way)
     if (import.meta.env?.DEV) fig.root.userData.sipK = sipping && !souping && !dashNow ? sipK : -1
@@ -2411,6 +2492,8 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     // (item 1600: the cheek on the hand (the chin pastime): sat, with nothing to eat, not talking or drinking, nor looking at someone, the hands
     // not wanted for anything else; let go of meanwhile, taken up again after)
     const chinNow = !walking && !ground && idleNow === 'chin' && !eating && !talk && !poseNow && !handsFor && !sipping && !gazing && !praying
+    // (dev: what they're passing the time with as it's seen, for the counts of an evening's)
+    if (import.meta.env?.DEV) fig.root.userData.pastime = gc?.there && showPhone ? 'call' : talk ? 'talk' : workNow ? 'homework' : showPhone ? 'phone' : showRead ? reading : chinNow ? 'chin' : idleNow === 'look' ? 'look' : 'busy'
     phoneLean.current += ((pb ? pp.lean : rb && reading ? (rb.beat === 'up' ? 0.01 : reading !== 'cards' && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? -0.01 : RD_LEAN[reading]) : chinNow ? CHEEK_LEAN : 0) - phoneLean.current) * follow(dt, 5)
     const b = fig.body
     // (item 1356: up on their toes for a reach over the till's counter (TILL_RISE))
@@ -2426,7 +2509,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     // (leaning in to reach their plate, if it's further than the arm goes (below); item 1565: and in for their chopsticks on the rest as they
     // take them up or lay them down, done eating or not (laid down when they'd done, they'd not leaned at all), and quicker: in over them by
     // the time the hand's there)
-    eatLean.current += (((eating || chopMove || dashNow) && !walking ? leanWant.current : 0) - eatLean.current) * follow(dt, chopMove ? 9 : 4)
+    eatLean.current += (((eating || chopMove || dashNow || workNow) && !walking ? leanWant.current : 0) - eatLean.current) * follow(dt, chopMove ? 9 : 4)
     // (item 1134: and a little bow of thanks, when asked (a takeaway's bag in hand): down, a beat, up)
     const thanks = thanksLean(bow?.() ?? 0)
     b.rotation.x = walk * 0.08 + eatLean.current + phoneLean.current + thanks + (stoop?.() ?? 0) + mx.lean - SIP_LEAN * gulpBig * drinks * (0.4 + 0.6 * gulpNow.tip)
@@ -2476,6 +2559,15 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
     const savour = chewing && (chewFace(mouth, false) === 'good' || mood === 'joy' || hash(id * 3 + mouth.n, 31) > 0.75)
     // (the chewing face's two halves by turns (item 368: it was the chewing face and their idle one): pressed shut, and between)
     const jaw = jawNow.shut > 0.5
+    // (item 1961: their homework: where their hands, their pencil and their head are at it (scene/people/homeworkPose))
+    let wp: WorkPose | null = null
+    if (workNow && work && fig.head && neckAt) {
+      fig.body.updateWorldMatrix(true, false)
+      EAT_LIPS.copy(SIP_LIPS)
+      fig.head.updateMatrix(); EAT_LIPS.sub(neckAt).applyMatrix4(fig.head.matrix)
+      wp = workPose(work, fig.body, t, id, EAT_LIPS, WORK_L.copy(REST.L), WORK_R.copy(REST.R))
+    }
+    if (work) work.held = !!wp && wp.pencil
     // (the head: looking about by beats while they sit, down at the phone or the plate, nodding as they talk)
     if (fig.head) {
       let yaw = 0, pitch = 0, roll = 0
@@ -2485,7 +2577,8 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
         const n = Math.floor((t + id * 3.1) / beat)
         yaw = (hash(id * 7 + n, 1) - 0.5) * 0.9
         pitch = (hash(id * 7 + n, 2) - 0.6) * 0.3
-        if (eating) { pitch = -0.28 + (hash(id * 7 + n, 3) > 0.7 ? 0.3 : 0); yaw *= 0.3 }
+        if (eating && !work) { pitch = -0.28 + (hash(id * 7 + n, 3) > 0.7 ? 0.3 : 0); yaw *= 0.3 }
+        else if (wp) { yaw = wp.yaw; pitch = wp.pitch; roll = wp.roll }
         else if (pb && pd) {
           // (item 625: down at it, the eyes going over it (a small turn now and then); up from it a while, looking about; item 1600: as far down as it takes to see
           // the screen where it's held just now; item 1951: down with it as it's taken out and put away, a nod to what's on it or what's said, over to it at the ear)
@@ -2501,6 +2594,11 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
           // (a book's or a newspaper's half opened or shut, a page turned, swings up toward the face over the spine: the head up out of its
           // way meanwhile (the probe had a newspaper's page 6 mm into the face, a book's 2 cm from it), watching it go over)
           if (rb.beat === 'up') { pitch = reading === 'cards' ? 0.1 : 0.02; yaw *= reading === 'cards' ? 0.3 : 0.8 }
+          // (item 1961: down at the drawer by their left as the menu comes out of it or goes back; down its page after their finger)
+          else if (reading === 'menu' && (rb.beat === 'out' || rb.beat === 'away')) {
+            const d = rb.beat === 'out' ? 1 - phSm((rb.k - 0.38) / 0.3) : phSm((rb.k - 0.3) / 0.3), s = rb.beat === 'out' ? phSm((rb.k - 0.6) / 0.4) : 1 - phSm(rb.k / 0.4)
+            pitch = base * s - 0.36 * d; yaw = 0.42 * d
+          } else if (rb.beat === 'point') { pitch = base - 0.02 - 0.05 * phSm(rb.k); yaw = 0.1 - 0.16 * phSm(rb.k) }
           else if (reading === 'cards' && (rb.beat === 'out' || rb.beat === 'away')) { pitch = base * (rb.beat === 'out' ? phSm((rb.k - 0.4) / 0.6) : 1 - phSm(rb.k / 0.6)); yaw *= 0.3 }
           else if (rb.beat === 'out') { pitch = 0.04 + (base - 0.04) * phSm((rb.k - 0.8) / 0.2); yaw *= 0.3 }
           else if (rb.beat === 'away') { pitch = 0.04; yaw *= 0.3 }
@@ -2673,6 +2771,12 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
         lr = inHand ? -0.25 : -0.7 - 0.6 * eb.up
         onEdge(rp, barNow)
         rr = -0.3
+      } else if (wp) {
+        // (item 1961: the pencil in the right hand, the left on the page; leant in over it as far as it takes, their arms no longer than they are)
+        lp.copy(WORK_L); rp.copy(WORK_R)
+        leanWant.current = Math.min(LEAN_WORK, Math.max(0, (Math.max(lp.distanceTo(SHOULDER_R), rp.distanceTo(SHOULDER_L)) - ARM) * 1.3))
+        clampReach(lp, SHOULDER_R, ARM_WORK); clampReach(rp, SHOULDER_L, ARM_WORK)
+        lr = wp.rightTurn; rr = wp.leftTurn
       } else if (pb) {
         // (item 625: the phone in the left hand before the chest, the right at its screen, through the beat; item 1951: as everybody's is (./phoneHold), held up over
         // the bar's top and out over a camera on their chest)
@@ -3129,8 +3233,8 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
       const kL = Math.max(swapK, feL, dashNow?.held ? 1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.12, 0.25) : 0, grip * (1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.03, 0.06)),
         // (item 1951: and on their phone's glass, the finger where the ring is; the other hand with it)
         pb ? 1 - THREE.MathUtils.smoothstep(L.position.distanceTo(lp), 0.05, 0.14) : 0,
-        follow(dt, tillHand ? 30 : eating || sipping || chopMove ? 24 : rb && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
-      const kR = Math.max(swapK, feR, riceGrip, bothK * (1 - THREE.MathUtils.smoothstep(Rh.position.distanceTo(rp), 0.12, 0.25)), pb ? 1 - THREE.MathUtils.smoothstep(Rh.position.distanceTo(rp), 0.05, 0.14) : 0, follow(dt, souping ? 24 : rb && (rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
+        follow(dt, tillHand ? 30 : wp ? 26 : eating || sipping || chopMove ? 24 : rb && (rb.beat === 'turn' || rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || onPull ? 28 : gearOn ? 16 : 10))
+      const kR = Math.max(swapK, feR, riceGrip, bothK * (1 - THREE.MathUtils.smoothstep(Rh.position.distanceTo(rp), 0.12, 0.25)), pb ? 1 - THREE.MathUtils.smoothstep(Rh.position.distanceTo(rp), 0.05, 0.14) : 0, follow(dt, souping ? 24 : rb && (rb.beat === 'out' || rb.beat === 'away') ? 40 : pb || rb || wp || onPull ? 28 : gearOn ? 16 : 10))
       // (item 676, the owner's 「客人會穿越」: the hand on a side that's up against something as they walk by it drawn in to their side, as one does
       // squeezing past (whoever moves them says which, on their group: tuckL / tuckR); coming in by the cats' stand at the door, the passage
       // narrower than their arms, their hands went 13 to 19 cm into it)
@@ -3265,11 +3369,22 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
           const c = fig.read.cardLeaf
           if (c) { cardHoleAt(c.position, r.card); c.rotation.x = r.card }
         } else {
-          const book = reading === 'book', half = book ? fig.read.bookR : fig.read.paperR
-          const leaf = book ? fig.read.bookLeaf : fig.read.paperLeaf, tip = book ? fig.read.bookTip : fig.read.paperTip
-          if (half) half.rotation.y = -r.shut * (Math.PI - 2 * (book ? BOOK.v : PAPER.v))
+          const half = reading === 'book' ? fig.read.bookR : reading === 'menu' ? fig.read.menuR : fig.read.paperR
+          const leaf = reading === 'book' ? fig.read.bookLeaf : reading === 'menu' ? fig.read.menuLeaf : fig.read.paperLeaf
+          const tip = reading === 'book' ? fig.read.bookTip : reading === 'menu' ? fig.read.menuTip : fig.read.paperTip
+          if (half) half.rotation.y = -r.shut * (Math.PI - 2 * FOLD[reading].v)
           if (leaf) leaf.rotation.y = r.leaf
           if (tip) tip.rotation.y = r.tip
+        }
+      }
+      // (item 1961: the pencil in it, pointing as it's held in the body's frame whatever the hand's own turn; its other end down to rub with)
+      if (fig.pencil) {
+        const show = !!wp && wp.pencil
+        fig.pencil.scale.setScalar(show ? 1 : 0)
+        if (show && wp) {
+          PENCIL_Q.copy(L.quaternion).invert()
+          fig.pencil.quaternion.setFromUnitVectors(UP, PENCIL_V.copy(wp.axis).multiplyScalar(wp.flip ? -1 : 1).applyQuaternion(PENCIL_Q))
+          fig.pencil.position.copy(PENCIL_V).multiplyScalar(wp.flip ? -(PENCIL.l - 2 * PENCIL.hold) : 0)
         }
       }
       // (item 1133: where the reaching hand is now, for what's held in it)
@@ -3508,6 +3623,7 @@ function FolkFigureImpl({ id, eating: eatingDrawn, eats, walking, still, sat, cl
       fig.read.book?.scale.setScalar(th === 'book' ? s : 0)
       fig.read.cards?.scale.setScalar(th === 'cards' ? s : 0)
       fig.read.paper?.scale.setScalar(th === 'paper' ? s : 0)
+      fig.read.menu?.scale.setScalar(th === 'menu' ? s : 0)
     }
     // (item 1138: not while they're up from their place a while: it's lying by their stool)
     const isAway = away?.() ?? false
