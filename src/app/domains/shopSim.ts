@@ -174,9 +174,10 @@ export function useShopSim(chatCore: ChatCore, moneyCore: MoneyCore, shopCore: S
       // (the owner too (item 444): at his fire with the shop open, tiring, busy while someone's waiting for their food; with it shut, resting,
       // faster asleep on his futon down here (game/bossStamina))
       if (fifth) {
-        const hours = GAME_SPEED.value * 5 / 60
+        // (item 2027: with Ebisu's blessing on the shop, less of the same hours is felt)
+        const hours = GAME_SPEED.value * 5 / 60 * (aiRef.current.ai ? blessBuffs(BLESS.on).tire : 1)
         const busy = (guestsRef.current[aiRef.current.shop] ?? []).some((g) => g.state === 'waiting')
-        const f = aiRef.current.ai ? bossTire(BOSS_BODY.fatigue, hours * blessBuffs(BLESS.on).tire, busy, LATE.on) : bossRest(BOSS_BODY.fatigue, hours, BOSS_BODY.bed === 'asleep')
+        const f = aiRef.current.ai ? bossTire(BOSS_BODY.fatigue, hours, busy, LATE.on) : bossRest(BOSS_BODY.fatigue, hours, BOSS_BODY.bed === 'asleep')
         // (item 1671: kept at the save points with the rest of the game (device's), not as it changes)
         if (Math.abs(f - BOSS_BODY.fatigue) > 1e-6) {
           BOSS_BODY.fatigue = f
