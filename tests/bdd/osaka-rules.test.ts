@@ -21,7 +21,7 @@ feature('第 210 項：其餘的規則照大阪的小店自己判斷（店主 20
     then('16:30 比平常少（間隔 1.3 倍）', () => { expect(hourGap(at(16, 30))).toBeCloseTo(1.3, 6) })
     and('20:00 最多（間隔 0.7 倍）', () => { expect(hourGap(at(20))).toBeCloseTo(0.7, 6) })
     and('午夜有第二波（比 23:00 多）', () => { expect(hourGap(at(0))).toBeLessThan(hourGap(at(23))) })
-    and('03:00 以後很少', () => { expect(hourGap(at(3))).toBeGreaterThan(1.7) })
+    and('打烊前最少', () => { expect(hourGap(at(2, 29))).toBeGreaterThan(1.6) })
     and('兩個時間點之間是漸變的，不會突然跳', () => { expect(hourGap(at(18, 30))).toBeCloseTo(0.85, 6) })
     and('營業時間外是 1', () => { expect(hourGap(at(10))).toBe(1) })
   })

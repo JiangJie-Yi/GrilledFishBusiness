@@ -43,8 +43,11 @@ export const oilCovered = (s: { out: boolean; frying: boolean; lifted: boolean }
 export const potShut = (s: { out: boolean; soup: number; lidOff: boolean }) => !s.out && s.soup <= 0 && !s.lidOff
 /** what the round has to see to at them as the counter's put away (`away`) or set out: put away, what's left of the soup poured out and the pot shut, but for a pot the owner's put on for the
  * evening to come (`over`: it's not that), and the oil covered, not before it's cooled enough; set out, whichever's shut opened */
-export const endsFor = (away: boolean, s: { soup: number; over: boolean; oil: number; covered: boolean; shut: boolean }): Ends =>
-  away ? { soup: s.over ? s.soup : 0, pot: s.over || s.soup <= 0, fryer: true, rests: coversIn(s.oil) } : { soup: 0, pot: s.shut, fryer: s.covered, rests: 0 }
+export const endsFor = (away: boolean, s: { soup: number; over: boolean; oil: number; covered: boolean; shut: boolean; tap: boolean; fire: boolean }): Ends =>
+  away ? { soup: s.over ? s.soup : 0, pot: s.over || s.soup <= 0, fryer: true, rests: coversIn(s.oil), tap: s.tap && !s.fire } : { soup: 0, pot: s.shut, fryer: s.covered, rests: 0, tap: !s.tap }
+/** (item 2003: the soup's gas has a cock of its own in the cupboard under it, for anybody's hand: `tap` above, open; `fire`, a pot that's to be on the fire yet. Shut off with the counter put away, opened as it's
+ * set out) in the open shop, the counter set out: shut, with the soup to be on the fire: somebody's to go and open it again */
+export const tapWanted = (s: { open: boolean; leaving: boolean; out: boolean; tap: boolean; fire: boolean }) => s.open && !s.leaving && s.out && !s.tap && s.fire
 /** whether the only cook in puts it away before they lend the floor a hand with the closing up: still out, nobody else at it (`taken`), nobody waiting for a bowl of the soup; the shop left, for as
  * long as they're kept in for it (`kept`). (The floor could have them in the very frame they'd said the kitchen was done, and then on from one thing there to the next till the shop was left: some
  * nights nobody was seen putting it away, it was only found so) */
@@ -52,7 +55,7 @@ export const careFirst = (s: { out: boolean; taken: boolean; soupAsked: boolean;
 
 /** how long it may lie as it isn't meant to be with nobody coming to it, before it's seen to have been seen to (s of the game): shut, the owner on his own a while, he's his fire to leave
  * first; open, before anyone's to make something at it */
-export const CARE_WAITS = { shut: 45, open: 60 } as const
+export const CARE_WAITS = { shut: 45, open: 60, /** (item 2003) the soup's gas shut off in the open shop: opened all the same, everybody busy */ tap: 15 } as const
 /** the hours skipped over, or the page opened: so long after, all's still taken to be as it would be by then (s of the game): the shop shut, the fire out, only a moment later */
 export const SETTLE_S = 3
 /** whether it's simply taken as done: the hours only just skipped over, the page opened afresh, the shop shut on it with every cook gone home, or nobody come to it in all that time */

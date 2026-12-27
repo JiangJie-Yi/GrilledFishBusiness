@@ -13,20 +13,20 @@ const total = (n: Partial<Record<GuestKind, number>>) => Object.values(n).reduce
 const share = (n: Partial<Record<GuestKind, number>>, k: GuestKind[]) => k.reduce((a, x) => a + (n[x] ?? 0), 0) / total(n)
 const top = (n: Partial<Record<GuestKind, number>>, k = 3) => Object.entries(n).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0)).slice(0, k).map(([x]) => x as GuestKind)
 /** a minute in the middle of each part of the night */
-const MIDDLES = { afterSchool: at('17:30'), dinner: at('19:45'), evening: at('22:15'), midnight: at('00:30'), deep: at('02:30'), dawn: at('04:00') }
+const MIDDLES = { afterSchool: at('17:30'), dinner: at('19:45'), evening: at('22:15'), midnight: at('00:00'), deep: at('01:30') }
 
 feature('晝夜的客群明顯不同（第 377 項：「晝夜變換時也得很明顯是不同客群(EX:小孩不會出現在深夜)」）', () => {
-  scenario('一整晚分成六段：放學後、晚餐、晚上、午夜、深夜、清晨', ({ then }) => {
+  scenario('一整晚分成五段：放學後、晚餐、晚上、午夜、深夜（第 2008 項：02:30 打烊，沒有清晨了）', ({ then }) => {
     then('每一段的時間對得上', () => {
       expect(crowdPart(at('16:30'))).toBe('afterSchool')
       expect(crowdPart(at('18:29'))).toBe('afterSchool')
       expect(crowdPart(at('18:30'))).toBe('dinner')
       expect(crowdPart(at('21:00'))).toBe('evening')
       expect(crowdPart(at('23:30'))).toBe('midnight')
-      expect(crowdPart(at('01:29'))).toBe('midnight')
-      expect(crowdPart(at('01:30'))).toBe('deep')
-      expect(crowdPart(at('03:30'))).toBe('dawn')
-      expect(CROWD_PARTS.map((p) => p.part)).toEqual(['afterSchool', 'dinner', 'evening', 'midnight', 'deep', 'dawn'])
+      expect(crowdPart(at('00:29'))).toBe('midnight')
+      expect(crowdPart(at('00:30'))).toBe('deep')
+      expect(crowdPart(at('02:29'))).toBe('deep')
+      expect(CROWD_PARTS.map((p) => p.part)).toEqual(['afterSchool', 'dinner', 'evening', 'midnight', 'deep'])
     })
   })
 
@@ -56,11 +56,12 @@ feature('晝夜的客群明顯不同（第 377 項：「晝夜變換時也得很
     and('午夜最多的是下班的、收工的、樂團與夜裡的常客，沒有學生與老人家', (w) => {
       for (const k of top(w.parts.midnight)) expect(['salaryman', 'collegeStudent', 'gyaru', 'delinquent', 'bosozoku', 'bandman', 'offShiftChef', 'uncle']).toContain(k)
     })
-    and('深夜最多的是計程車司機、暴走族、不良少年、護理師、工地夜班', (w) => {
-      for (const k of top(w.parts.deep)) expect(['taxiDriver', 'bosozoku', 'delinquent', 'nurse', 'constructionWorker']).toContain(k)
+    and('深夜最多的是計程車司機、暴走族、不良少年、護理師、工地夜班、魚市場的師傅', (w) => {
+      for (const k of top(w.parts.deep)) expect(['taxiDriver', 'bosozoku', 'delinquent', 'nurse', 'constructionWorker', 'marketWorker']).toContain(k)
     })
-    and('清晨最多的是魚市場的人，其次計程車司機', (w) => {
-      expect(top(w.parts.dawn, 2)).toEqual(['marketWorker', 'taxiDriver'])
+    and('趕去上工的魚市場師傅深夜才來，十一點半以前沒有', (w) => {
+      expect(w.parts.deep.marketWorker).toBeGreaterThan(w.parts.midnight.marketWorker ?? 0)
+      for (const p of ['afterSchool', 'dinner', 'evening']) expect(w.parts[p].marketWorker ?? 0).toBe(0)
     })
     and('任兩段最多的前三種都不完全一樣', (w) => {
       const tops = Object.values(w.parts).map((n) => top(n as Partial<Record<GuestKind, number>>).sort().join(','))

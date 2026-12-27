@@ -64,14 +64,14 @@ export function dishesOn(flow: FlowKind, blessed = false, steps = 40) {
 }
 
 /**
- * How busy the night is by the clock (item 210: an izakaya off Osaka's Tenjinbashi-suji, open 16:30 to 04:30): a few as the shop opens, the
+ * How busy the night is by the clock (item 210: an izakaya off Osaka's Tenjinbashi-suji, open 16:30 to 02:30): a few as the shop opens, the
  * crowd after work from six, busiest from seven to nine, quieter from ten, a second round of them come on from other bars about midnight,
  * then fewer and fewer till the last. The gap between customers at this minute of the day, against the day's usual (under 1 busier), the
  * day's own pattern (FLOWS) on top of it; between its hours, the way from one to the next (outside the hours, 1).
  */
 export const HOUR_GAP: [number, number][] = [
   [16 * 60 + 30, 1.3], [18 * 60, 1], [19 * 60, 0.7], [21 * 60, 0.7], [22 * 60, 1], [23 * 60, 1.15], [24 * 60, 0.95], [25 * 60, 1.1],
-  [26 * 60, 1.5], [27 * 60, 1.8], [28 * 60 + 30, 1.9],
+  [26 * 60, 1.5], [26 * 60 + 30, 1.7],
 ]
 export function hourGap(minute: number) {
   let m = ((Math.floor(minute) % 1440) + 1440) % 1440

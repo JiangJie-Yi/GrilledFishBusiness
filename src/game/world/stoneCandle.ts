@@ -30,7 +30,7 @@ export const LIGHT_FROM = SKIES.find((s) => s.sky === 'dusk')?.from ?? 17 * 60
 export const DARK_FROM = SKIES.find((s) => s.sky === 'night')?.from ?? 18 * 60 + 30
 /** it's burnt down as the day comes (the sky's day, 06:30), as item 1318 had it lit till then */
 export const OUT_AT = SKIES.find((s) => s.sky === 'day')?.from ?? 6 * 60 + 30
-/** not gone out to light after the shop's shut for the night (04:30): no one's coming, and it'd be burnt down by daybreak */
+/** not gone out to light after the shop's shut for the night (02:30): no one's coming, and it'd be burnt down by daybreak */
 export const DUE_TILL = CLOSE_AT
 /** how long it gutters before it's out (game minutes): its flame down to nothing over them */
 export const GUTTER_MIN = 15

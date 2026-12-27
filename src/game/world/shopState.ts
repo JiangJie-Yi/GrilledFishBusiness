@@ -132,8 +132,8 @@ export const STAFF_TIRED = keep(import.meta.hot, 'STAFF_TIRED', new Set<string>(
 /** each of the staff's special skills (data/staff's SKILLS), and whether it's the deep night (game/hours' isLate): App keeps both */
 export const STAFF_SKILLS = keep(import.meta.hot, 'STAFF_SKILLS', new Map<string, SkillId[]>())
 export const LATE = keep(import.meta.hot, 'LATE', { on: false })
-/** the last half hour before closing (game/hours' lastCall): no one more sat down, takeaways only (App keeps it) */
-export const LAST_CALL = keep(import.meta.hot, 'LAST_CALL', { on: false })
+/** the last hour before closing (game/hours' lastCall): no one more sat down, takeaways only; and the last half hour of it (`take`, item 2008), nothing more taken to go either (App keeps it) */
+export const LAST_CALL = keep(import.meta.hot, 'LAST_CALL', { on: false, take: false })
 if (import.meta.env?.DEV && typeof window !== 'undefined') Object.assign(window, { __staffState: { STAFF_SKILLS, STAFF_TIRED, LATE } })
 /** how fast this one of the staff gets about and gets things done: half, worn out, and as their skills make it now (data/staff's paceOf) */
 /** each of the staff's pace for how they feel for the owner (game/affinity's bondPace), and the shop's atmosphere's on them all (moodPace):

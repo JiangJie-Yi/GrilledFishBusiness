@@ -16,7 +16,7 @@ export function DayTip({ lang, tip, onGo, onLater }: { lang: Lang; tip: TipId
   const t = (zh: string, ja: string, en: string) => tl(lang, zh, ja, en)
   const line: Record<TipId, [string, string, string]> = {
     grill: [t('自己烤一條魚', '自分で魚を焼く', 'Grill a fish yourself'),
-      t('打烊時到火烤灶台：噴燈點炭、夾魚上火、翻面、撒鹽', '閉店中に炉端で：炭に火、魚をのせ、返して塩', 'At the grill while shut: light the coals, fish on, turn it, salt'),
+      t('打烊時哪個視角都能動手：噴燈點炭、夾魚上火、撒鹽', '閉店中はどの視点でも：炭に火、魚をのせ、塩をふる', 'While shut, from any view: light the coals, fish on, salt'),
       t('去灶台', '炉端へ', 'To the grill')],
     altar: [t('供一杯御神酒', '御神酒を供える', 'Offer sake at the shrine'),
       t('神棚的供桌上點御神酒，供一杯，客人會多一些', '神棚の御神酒を押して一杯、客が少し増える', 'Click the sacred sake on the shrine: a few more customers'),

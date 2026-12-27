@@ -22,7 +22,7 @@ export const SIP_AGAIN: readonly [number, number] = [150, 330]
 /** the game's minutes at the least from one person's to the next's: never two at the fridge together, nor one straight after another */
 export const SIP_APART = 50
 
-/** the shop's night it is: from one closing (04:30) to the next (the game's minutes, from the first day's midnight) */
+/** the shop's night it is: from one closing (02:30) to the next (the game's minutes, from the first day's midnight) */
 export const sipNight = (minutes: number) => Math.floor((minutes - CLOSE_AT) / 1440)
 /** the owner's hours after closing (till ten in the morning: his night's done, a can of beer); the rest of the day tea */
 export const ownerLate = (minuteOfDay: number) => minuteOfDay >= CLOSE_AT && minuteOfDay < 10 * 60

@@ -1,7 +1,7 @@
 /**
  * (item 1645, the owner's 「這邊有bug，事件就是當營運資金已經見底了，員工都會瞎等? 老闆還是再說一樣的話。這邊要怎安排?」) A night the auto-run
  * can't open (the menu's food not in and not to be had, or no cook to make one): the owner calls it off and sends those come in for it home
- * (data/commuteLines' NIGHT_OFF_CALL), not kept waiting from 15:40 till closing time at 04:30, as they were, night after night. Called no
+ * (data/commuteLines' NIGHT_OFF_CALL), not kept waiting from 15:40 till closing time at 02:30, as they were, night after night. Called no
  * sooner than half an hour past the opening (NIGHT_OFF_FROM), and only once the auto-run's looked NIGHT_OFF_TRIES times running and found
  * no way to open (buying in, a menu made, the standards put up take it a few of its steps, turned on late or not; counted in its steps, not
  * the clock's minutes, so the same at x2). With the suppliers' credit run out as well (game/money/economy's stockBudget: what it needs to

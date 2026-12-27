@@ -6,7 +6,7 @@ import { FUTON_AT, FUTON_REST, WAKE_AT, bossTire, sleepsDown } from '@/game/staf
 import { CLOSE_AT, OPEN_AT, isLate } from '@/game/world/hours'
 
 // (item 1624, the owner's 「疲勞值太快用完，再開一個fork，專門做參數調整。」) A business night's fatigue, minute by minute by the shop's own
-// numbers (data/fatigue): from opening at 16:30 till the work's done at 04:45 (closing up after 04:30), busy `busy` of the time and
+// numbers (data/fatigue): from opening at 16:30 till the work's done at 02:45 (closing up after 02:30, item 2008), busy `busy` of the time and
 // standing by the rest (the auto-run keeps them busy 91-97% of it: item 1490's night); off from then till the next opening.
 const DONE = 1440 + CLOSE_AT + 15
 const AT = (h: number, m = 0) => (h < 12 ? 1440 : 0) + h * 60 + m
@@ -47,18 +47,18 @@ feature('疲勞：一個營業晚上的曲線（第 1624 項）', () => {
     })
   })
 
-  scenario('自動經營的晚上（九成五的時間有事做），體力 70 以上的人撐得完，最弱的也是收店前兩小時內才累', ({ then, and, but }) => {
+  scenario('自動經營的晚上（九成五的時間有事做），體力 70 以上的人撐得完，最弱的也撐得到打烊（第 2008 項：十小時）', ({ then, and, but }) => {
     then('體力 70 以上的人（年輕的全部、中年的大部分）做完整晚都沒有累', () => {
       for (const s of STAMINAS.filter((x) => x >= 70)) expect(night(s, AUTO_BUSY).tired).toBeNull()
     })
-    and('體力最低的（48）也要到 02:30 以後才累', () => {
+    and('體力最低的（48）打烊前不會累倒，可是也快到了', () => {
       const n = night(48, AUTO_BUSY)
-      expect(n.tired).not.toBeNull()
-      expect(n.tired!).toBeGreaterThanOrEqual(AT(2, 30))
+      expect(n.tired ?? Infinity).toBeGreaterThanOrEqual(AT(2, 30))
+      expect(n.end).toBeGreaterThan(TIRED_AT - 5)
     })
-    but('一刻不停的晚上，最弱的 02:00 以後、中等的（70）收店前後才累', () => {
+    but('一刻不停的晚上，最弱的 02:00 以後才累、中等的（70）撐得完', () => {
       expect(night(48, 1).tired!).toBeGreaterThanOrEqual(AT(2))
-      expect(night(70, 1).tired!).toBeGreaterThanOrEqual(AT(4))
+      expect(night(70, 1).tired).toBeNull()
     })
   })
 
@@ -100,7 +100,7 @@ feature('疲勞：一個營業晚上的曲線（第 1624 項）', () => {
       }
       w.end = f
     })
-    then('04:30 收店時還沒累壞', (w) => { expect(w.atClose).toBeLessThan(TIRED_AT) })
+    then('02:30 收店時還沒累壞', (w) => { expect(w.atClose).toBeLessThan(TIRED_AT) })
     and('收完店累到打地舖', (w) => { expect(sleepsDown(w.end)).toBe(true) })
     and('在地舖上睡，開店前就自己醒了', (w) => { expect((w.end - WAKE_AT) / FUTON_REST).toBeLessThan(OFF_HOURS) })
     and('沒那麼忙（七成的時間有人在等）的晚上，就上樓睡', () => {

@@ -116,16 +116,16 @@ feature('買的東西要等送來，搬進倉庫才算庫存（第 1977 項）',
 feature('叫貨會算等貨的時間（第 1977 項：「自動經營不會因為要等貨就缺料」）', () => {
   scenario('什麼時候叫', ({ then, and }) => {
     then('收店前叫明天的，下午叫還缺的，營業中只補等不及的，快打烊就不補了', () => {
-      expect(buyPhase(4 * 60 + 5)).toBe('close')
+      expect(buyPhase(2 * 60 + 5)).toBe('close')
       expect(buyPhase(14 * 60)).toBe('day')
       expect(buyPhase(20 * 60)).toBe('night')
-      expect(buyPhase(3 * 60)).toBeNull()
+      expect(buyPhase(1 * 60)).toBeNull()
       expect(buyPhase(9 * 60)).toBeNull()
     })
     and('收店前叫的，明天下午三點到；中午以後叫的照車程', () => {
-      expect(wantedFrom(at(4, 4, 5))).toBe(at(4, 0) + WANTED_AT)
+      expect(wantedFrom(at(4, 2, 5))).toBe(at(4, 0) + WANTED_AT)
       expect(wantedFrom(at(4, 20))).toBeUndefined()
-      const o = place({ next: 9, list: [] }, { Salmon: 5 }, 1, at(4, 4, 5), { open: true, wanted: wantedFrom(at(4, 4, 5)) }).orders.list[0]
+      const o = place({ next: 9, list: [] }, { Salmon: 5 }, 1, at(4, 2, 5), { open: true, wanted: wantedFrom(at(4, 2, 5)) }).orders.list[0]
       expect(o.due).toBe(at(4, 15))
     })
   })
@@ -158,7 +158,7 @@ feature('叫貨會算等貨的時間（第 1977 項：「自動經營不會因�
       w.menu = [entryOf('Yakitori'), entryOf('PorkBelly')]
       w.stock = { ...besides(), Yakitori: 4, PorkBelly: 0 }
     })
-    when('收店前叫貨', (w) => { w.o = restockOrder(grill, w.menu, w.stock, 1e9, 60, undefined, undefined, { ...buyPlan(4 * 60 + 5)!, pace: { Yakitori: 12 / NIGHT_HOURS } }) })
+    when('收店前叫貨', (w) => { w.o = restockOrder(grill, w.menu, w.stock, 1e9, 60, undefined, undefined, { ...buyPlan(2 * 60 + 5)!, pace: { Yakitori: 12 / NIGHT_HOURS } }) })
     then('雞肉串叫到夠賣一晚', (w) => { expect(4 + w.o.buy.Yakitori).toBeGreaterThanOrEqual(12) })
     and('新菜先照一般的量備', (w) => { expect(w.o.buy.PorkBelly).toBeGreaterThanOrEqual(LEAN_PAR.chilled); expect(w.o.buy.PorkBelly).toBe(likely(PACE_NEW, NIGHT_HOURS)) })
   })

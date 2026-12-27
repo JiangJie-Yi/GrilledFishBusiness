@@ -35,6 +35,33 @@ export function opaqueHit(o: THREE.Object3D) {
   return !mats.some((x) => x.userData?.fadeCopy || (x.transparent && x.opacity < 0.9))
 }
 
+/** (item 2000) whether it takes a press or a click itself (its own r3f handlers), not only a pointing (a name shown) */
+export function takesPress(o: THREE.Object3D) {
+  const h = (o as { __r3f?: { handlers?: { onPointerDown?: unknown; onClick?: unknown } } }).__r3f?.handlers
+  return !!(h?.onPointerDown || h?.onClick)
+}
+
+const MET: THREE.Intersection[] = []
+/**
+ * (item 2000) What's solid (opaqueHit) on the ray nearer than `near`, if anything is; `but`, the asker's own group, left out. People aren't looked at: a
+ * skinned body's rays are dear, and r3f's hovered tells who's under the pointer (FigureHit). The whole scene's gone through: for a press, or a move that's found something
+ */
+export function solidBefore(ray: THREE.Raycaster, world: THREE.Object3D, near: number, but?: THREE.Object3D) {
+  const was = ray.far
+  const look = (o: THREE.Object3D) => {
+    if (o === but || (!o.visible && !o.userData.drawnElsewhere)) return
+    if ((o as THREE.Mesh).isMesh && !(o as THREE.SkinnedMesh).isSkinnedMesh && o.layers.test(ray.layers)) o.raycast(ray, MET)
+    for (const c of o.children) look(c)
+  }
+  ray.far = near
+  MET.length = 0
+  look(world)
+  ray.far = was
+  const met = MET.find((h) => opaqueHit(h.object))?.object ?? null
+  MET.length = 0
+  return met
+}
+
 /**
  * Whether anything from what a ray hit up to the group whose handler has the event now (not that group) has handlers of its own (r3f's), so
  * answers the pointer itself: a click there is a click on it, not on nothing (item 418: a click on a wall or a counter's bare face is one on

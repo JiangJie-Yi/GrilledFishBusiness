@@ -15,6 +15,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import type { Rect } from '@/game/world/groundLayout'
+import { FOLIAGE, isFoliage } from '@/scene/props/foliage'
 import { BACK_DOOR, CRATES, PAPER, SIDE_PLOT, SLAB_Y, paperRects, type YardPlan } from '@/game/world/yard'
 import { lightOn } from '@/game/world/roomLights'
 import { closedInkShape, inkBoxes, inkModel, inkTogether } from '@/scene/render/inkHull'
@@ -59,7 +60,8 @@ export function yardMesh(scene: THREE.Object3D, name: string, other?: THREE.Mate
     }
     SHAPES.set(name, g)
   }
-  const m = new THREE.Mesh(g, other ?? yardAtlas(src.material as THREE.MeshStandardMaterial))
+  // (item 2006: the nandina in the one material every plant's leaves have)
+  const m = new THREE.Mesh(g, other ?? (isFoliage(src.material as THREE.Material) ? FOLIAGE : yardAtlas(src.material as THREE.MeshStandardMaterial)))
   m.name = name
   m.castShadow = true
   m.receiveShadow = true

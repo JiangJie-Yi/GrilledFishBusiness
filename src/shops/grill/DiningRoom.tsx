@@ -96,7 +96,7 @@ function DiningWallImpl({ c, from, to, far, lampId, lampName, top, door, altar =
   /** stretches of it (along it) where something stands against it: nothing hung there, no post */
   clear?: [number, number][]
   /** its shelf an altar instead (by the door), and the omiki (御神酒) offered at it: when it was poured, and offering it again */
-  altar?: boolean | { pouredAt: number | null; onPour: () => void }
+  altar?: boolean | { pouredAt: number | null; onPour: () => void; onLight?: () => void }
   /** its pendant lamps' edit ids (this, then their number) and their name in the list (each counter's its own) */
   lampId: string
   lampName: string

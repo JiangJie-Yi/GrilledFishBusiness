@@ -22,7 +22,7 @@ import { tabSound } from '@/ui/kit/uiSound'
  * (Item 1858, the owner's 「這樣要有個排班表，對吧?!」) The week's rota, a page of the office's: who's in on each of the next seven nights, and for which part of it, a cell a click goes round, or
  * painted along by dragging; and under each night how many customers it's likely to bring, what those down for it are paid, and how many it takes to pay for them, green when enough are
  * expected and red when not (game/staff/rotaPlan: the auto-run's own reckoning), held at the top as the people go by. (Item 1948, his 「看不太懂班表的排法，且避免漸層」) A cell's the night from
- * 16:30 to 04:30, a flat bar lying over the hours they're in, one colour a shift; the busiest hours, 18:00 to 22:00, a faint tint down the whole column behind them; and where a job's
+ * 16:30 to 02:30, a flat bar lying over the hours they're in, one colour a shift; the busiest hours, 18:00 to 22:00, a faint tint down the whole column behind them; and where a job's
  * short of hands, a line under its people with those hours marked out in red, how many more in them (game/staff/rotaView). (Item 1975) Shifts of eight hours, their break in the middle
  * of them; the kitchen's two jobs short or not together, each doing the other's with nobody else in
  */

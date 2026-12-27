@@ -50,7 +50,7 @@ export const SHOWER_CHANCE = 0.35
 /** how many of the clock's minutes a shower takes to come on (twice that to go off) */
 export const RAIN_EASE = 8
 /** (item 1821) a rain day's evening, its spells counted over it (session minutes: from the shop's getting ready to its closing) */
-export const EVENING = [16 * 60, 28.5 * 60] as const
+export const EVENING = [OPEN_AT - 30, CLOSE_AT + 24 * 60] as const
 /** (item 1821) how many spells an evening has; how hard one is; how many minutes it takes going from one to the next (the more there's between
  * them the longer, so it's always seen to come on and go off); how many of the joins between two have a pause in them (two an evening at the
  * most) and how many minutes one is */
