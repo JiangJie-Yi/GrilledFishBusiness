@@ -70,8 +70,8 @@ export function Balcony({ life, mat, door, glass, view, thing }: { life: Life; m
     const near = (ref: RefObject<THREE.Group | null>) => heard(ref.current ? ref.current.localToWorld(DOOR_W.copy(DOOR_AT)) : DOOR_W).near
     return {
       door: thing(doorTip, () => {
-        // (not slid shut on somebody going through it)
-        if (GLASS.open && doorway(AT_HOME.h, AT_HOME.walkers.values()) === 'through') return
+        // (not slid shut on somebody going through it, and said so: item 2031, a click that nothing came of)
+        if (GLASS.open && doorway(AT_HOME.h, AT_HOME.walkers.values()) === 'through') { setTip({ title: '陽台', hint: '有人正要走過去，等一下' }); return }
         GLASS.theirs = false
         slide(!GLASS.open, 0.6, DOOR.s); setTip(doorTip())
       }, undefined, 'balcony'),

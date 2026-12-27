@@ -226,7 +226,8 @@ const PENDANT_LIGHT = 4
 // (item 1960: the first of them lent to the lamp in the room upstairs while that's the floor looked at (scene/props/floors' UP_LAMP): hung over its low table, as bright as that lamp is; its own
 // again as the shop's looked at. LENT whose it is)
 const LENT: { by: object | null } = { by: null }
-const UP_LIGHT = { intensity: 13, distance: 13 }
+/** (item 2031: that room's twice as big as it was: its light falls off more gently, so the kitchen, the desk and the walls are lit by it too, no more of it on the heads of those right under it) */
+const UP_LIGHT = { intensity: 9, distance: 18, decay: 1.2 }
 function PendantLight({ y, z = 0 }: { y: number; z?: number }) {
   const lamp = useRef<THREE.PointLight | null>(null)
   useEffect(() => {
@@ -240,12 +241,14 @@ function PendantLight({ y, z = 0 }: { y: number; z?: number }) {
       l.position.set(UP_LAMP.x, UP_LAMP.y, UP_LAMP.z)
       l.intensity = UP_LIGHT.intensity * UP_LAMP.k
       l.distance = UP_LIGHT.distance
+      l.decay = UP_LIGHT.decay
       return
     }
     const hour = pendantByHour(skyNow())
     const want = getLights().on ? PENDANT_LIGHT * hour.share : 0
     if (l.intensity !== want) l.intensity = want
     if (l.distance !== hour.reach) l.distance = hour.reach
+    if (l.decay !== 2) l.decay = 2
   })
   const first = pendantByHour(skyNow())
   return <AnchoredLight light={lamp} position={[0, y, z]} color="#ffb46a" intensity={getLights().on ? PENDANT_LIGHT * first.share : 0} distance={first.reach} decay={2} />

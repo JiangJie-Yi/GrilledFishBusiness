@@ -22,8 +22,10 @@ const OF: Readonly<Partial<Record<LitId, readonly string[]>>> = {
   radio: ['TgRadio', 'MvRadioDial'], ledger: ['DormLedgerOpen', 'DormLedgerShut'], desk: ['TgDeskLamp'], sink: ['TgSink', 'MvSinkKnob', 'Dc0', 'Dc1', 'Dc2', 'Cp0', 'Cp1', 'Cp2'],
   tv: ['TgTv'], console: ['LifeConsole'], chest: ['TgChest'], safe: ['DormSafe', 'DormSafeDoor', 'DormSafeDial', 'DormSafeHandle'], bath: ['DormBathDoor'],
 }
-/** those with something on them to be read: less of the glow */
-const READ: Readonly<Partial<Record<LitId, number>>> = { calendar: 0.3, clock: 0.45, duty: 0.35, pudding0: 0.5, pudding1: 0.5, pudding2: 0.5, books: 0.6, washer: 0.6, closet: 0.7, curtain: 0.7, window: 0.5, fridge: 0.6, noodles: 0.7 }
+/** how much of the glow (scene/interact/hoverGlow) a thing up here takes: the room's materials are lit a little from within already, and at the whole of it each of them was one flat yellow, the plant not
+ * green nor the brazier wood; less again for one with something on it to be read, or as big as the curtain */
+const GLOW_K = 0.4
+const READ: Readonly<Partial<Record<LitId, number>>> = { calendar: 0.26, clock: 0.3, duty: 0.3, books: 0.34, curtain: 0.28, window: 0.3 }
 /** a soft rim on the floor: where a futon goes, round the stair's opening, along the balcony's rails (middle, width, depth; the room's metres) */
 const RIM: Readonly<Partial<Record<LitId, readonly [x: number, z: number, w: number, d: number]>>> = {
   bed0: [OWN_X[0], -2.44, 0.72, 1.36], bed1: [OWN_X[1], -2.44, 0.72, 1.36], bed2: [OWN_X[2], -2.44, 0.72, 1.36],
@@ -83,7 +85,7 @@ export function makeLit(room: Room): Lit {
   const make = (id: LitId): One => {
     const g = new THREE.Group(), one: One = { g, parts: [], mid: new THREE.Vector3() }
     g.name = `dorm-lit-${id}`
-    g.userData.glowK = READ[id] ?? 1
+    g.userData.glowK = READ[id] ?? GLOW_K
     box.makeEmpty()
     const put = (geo: THREE.BufferGeometry, mat: THREE.Material, p: Piece | null, at: THREE.Matrix4 | null) => {
       const m = new THREE.Mesh(geo, laid(mat))

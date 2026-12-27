@@ -1591,7 +1591,7 @@ const OwnerAlone = memo(function OwnerAlone({ living, marks }: { living: readonl
 const ROOM_NOW: RoomNow = { living: [], laid: BEDS_LAID, lain: LAIN, screens: BEDS_NOW.screens }
 const NOW_IN = (living: readonly Living[]) => { ROOM_NOW.living = living; return ROOM_NOW }
 /** the lamp over the table lit by day: this much of it to be seen */
-const LAMP_BY_DAY = 0.4
+const LAMP_BY_DAY = 0.3
 /** (item 1244) where the bath is heard from: its door's middle and the tub's water, in the world (the room's frame's, each frame) */
 const DOOR_W = new THREE.Vector3(), TUB_W = new THREE.Vector3(), LAMP_W = new THREE.Vector3()
 /** the tub's lid's back board and the one laid on it (blender/dorm.py's DormTubLid), off the tub onto its front board while someone's in
